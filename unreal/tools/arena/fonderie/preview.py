@@ -24,6 +24,8 @@ from mathutils import Matrix, Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import fonderie_look as look   # noqa: E402
+sys.path.insert(0, os.path.join(HERE, "..", "foule"))
+import foule   # noqa: E402
 
 REPO = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
 PBR = os.path.join(REPO, "assets", "textures", "pbr")
@@ -232,6 +234,35 @@ def surface(m):
     principled(c, rough, m["metal"] * (1.0 - haze), S(nm.outputs[0]), (rgb(RENDER["fog_color"]), haze * H["gain"]))
 
 
+def mould(px, py, spot):
+    """Moule du Contremaître incrusté (même calcul que build_fonderie_kit.mould_code) : plaque, lèvre, rainure."""
+    m = look.MOULD
+    qy = S.math("ABSOLUTE", py)
+    iron = None
+    for x, y, hx, hy, deg, r, flare in [m["runner"]] + list(m["parts"]):
+        ca, sa = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+        ox, oy = px - x, qy - y
+        ax = S.math("ABSOLUTE", ox * ca + oy * sa) - (hx - r)
+        along = S.math("MAXIMUM", S.math("MINIMUM", (ox * ca + oy * sa) / hx, 1.0), -1.0)
+        ay = S.math("ABSOLUTE", oy * ca - ox * sa) - (1.0 + along * flare) * hy + r
+        ux, uy = S.math("MAXIMUM", ax, 0.0), S.math("MAXIMUM", ay, 0.0)
+        d = S.math("SQRT", ux * ux + uy * uy) + S.math("MINIMUM", S.math("MAXIMUM", ax, ay), 0.0) - r
+        iron = d if iron is None else S.math("MINIMUM", iron, d)
+    slot = None
+    for x, y, hx, hy, deg in m["slots"]:
+        ca, sa = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+        ox, oy = px - x, qy - y
+        d = S.math("MAXIMUM", S.math("ABSOLUTE", ox * ca + oy * sa) - hx, S.math("ABSOLUTE", oy * ca - ox * sa) - hy)
+        slot = d if slot is None else S.math("MINIMUM", slot, d)
+    hold = (m["calm"] + (1.0 - m["calm"]) * step(m["calm_from"], m["calm_to"], S.math("SQRT", px * px + py * py))) \
+        * (0.55 + 0.45 * step(0.34, 0.6, noise(vec(px + 2.2, py + 2.2), 0.31, 4.0)))
+    plate = (1.0 - step(-0.02, 0.02, iron)) * hold
+    lip = ((1.0 - step(0.06, 0.11, S.math("ABSOLUTE", iron))) * 0.95 + (1.0 - step(0.02, 0.045, S.math("ABSOLUTE", iron + 0.42))) * 0.45) * hold \
+        * step(0.36, 0.56, noise(vec(px + 0.6, py + 0.6), 1.7, 3.0))
+    groove = S.math("MAXIMUM", 1.0 - step(0.02, 0.05, S.math("ABSOLUTE", iron + 0.09)), (1.0 - step(-0.02, 0.03, slot)) * 1.6) * hold
+    return plate, lip, groove
+
+
 def floor(joint):
     f = look.court_floor(ARENA) if DEBORDEMENT else look.FLOOR
     mean, _ = look.TEXTURES[f["tex"]]
@@ -261,6 +292,11 @@ def floor(joint):
     # mousse des bords, suie autour des îlots et des feux
     edge = S.math("MAXIMUM", S.math("ABSOLUTE", px), S.math("ABSOLUTE", py))
     c = cmix(c, f["moss"], step(0.52, 0.7, spot * 0.5 + noise(flat, 0.45, 3.0) * 0.6) * step(f["moss_from"], f["moss_to"], edge) * 0.8)
+    plate = 0.0
+    if not DEBORDEMENT:
+        plate, lip, groove = mould(px, py, spot)
+        c = cmix(c, cscale(cscale(vec(*look.MOULD["iron"]), 0.7 + 0.6 * macro), 0.75 + 0.5 * spot), plate * 0.94)
+        c = cscale(cmix(c, look.MOULD["lip"], lip * 0.75), 1.0 - groove * look.MOULD["groove"])
     soot = 0.0
     spots = [(i["pos"], max(i["size"][0], i["size"][2]) * 0.5) for i in ARENA["islands"]["items"]]
     for (gx, gz), r in spots:
@@ -280,6 +316,8 @@ def floor(joint):
     rough = rough * (1.0 - f["slab_gloss"] + 1.5 * f["slab_gloss"] * rc)
     rough = rough + (f["rough_wet"] - rough) * wet
     rough = (rough + (f["puddle_rough"] - rough) * pud + (crack + chip) * 0.25 + (1.0 - sharp) * f["wear_rough"]).sat()
+    if not DEBORDEMENT:
+        rough = rough + (look.MOULD["rough"] + 0.25 * spot - rough) * (plate * (1.0 - pud) * 0.8)
     bump = S.node("ShaderNodeBump", {"Strength": 0.7, "Distance": 0.014, "Height": 1.0 - crack * 0.6 - chip * 0.4})
     nm = S.node("ShaderNodeNormalMap", {"Strength": f["normal"] * (1.0 - pud), "Color": tex(f["tex"], "normal", uv, False)}, uv_map="UVMap")
     S.put(bump.inputs["Normal"], S(nm.outputs[0]))
@@ -855,6 +893,27 @@ def develop(exr, png, eye, fwd, right):
         Y.mean(), (Y < .03).mean(), q.mean(), "{:.2f}".format(float(s(o[sky]).mean())) if sky.mean() > .002 else "hors champ")
 
 
+def horde(sc, grains, co, a):
+    from PIL import Image
+    import OpenEXR
+    sc.view_layers[0].use_pass_object_index = True
+    crowd = foule.Crowd(ARENA["half"])
+    for name in a.vues or foule.VIEWS:
+        eye, fwd, right = camera(*foule.VIEWS[name], foule.PITCH)
+        co.location, co.rotation_mode, co.rotation_quaternion = eye, "QUATERNION", fwd.to_track_quat("-Z", "Y")
+        crowd.show(name)
+        foule.follow_lights(crowd.cast, fwd, foule.rim("fonderie"), lambda c: rgb(c))
+        place_grains(sc, grains, eye, fwd, right)
+        exr, png = os.path.join(tempfile.mkdtemp(), "v.exr"), os.path.join(a.dossier, "foule_fonderie_{}.png".format(name))
+        sc.render.filepath = exr
+        bpy.ops.render.render(write_still=True)
+        develop(exr, png, eye, fwd, right)
+        index = next(v.pixels for p in OpenEXR.File(exr).parts for k, v in p.channels.items() if "Index" in k and "aterial" not in k)
+        m = foule.measure(np.asarray(Image.open(png).convert("RGB"), "f") / 255, index)
+        foule.record(os.path.join(a.dossier, "mesures.json"), "fonderie_" + name, m)
+        print(foule.tell("fonderie " + name, m), flush=True)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("dossier")
@@ -864,6 +923,7 @@ def main():
     ap.add_argument("--blend")
     ap.add_argument("--debordement", action="store_true", help="grande cour du PvP (sans son mobilier : mur central, Fanaux, bannières)")
     ap.add_argument("--sans-reflets", action="store_true", help="sans les reflets des lampes (contrôle R40)")
+    ap.add_argument("--foule", action="store_true", help="30 ennemis, un boss et le héros (vues de foule.py), avec la mesure de l'image")
     ap.add_argument("--sans-ennemis", action="store_true", help="sans les ennemis (mesure de leur contraste avec le fond)")
     a = ap.parse_args()
     sc, grains, _ = build_scene()
@@ -887,6 +947,9 @@ def main():
     sc.collection.objects.link(co)
     sc.camera = co
     os.makedirs(a.dossier, exist_ok=True)
+    if a.foule:
+        horde(sc, grains, co, a)
+        return
     for name in a.vues or VIEWS:
         hero, yaw, pitch, foes = VIEWS[name]
         eye, fwd, right = camera(hero, yaw, pitch)

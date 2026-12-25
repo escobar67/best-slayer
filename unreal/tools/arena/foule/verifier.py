@@ -1,0 +1,29 @@
+"""Relit mesures.json, écrit par foule.py au rendu : la règle V8 tient dans les cinq vues de chaque arène, de nuit comme de jour.
+
+  python3 verifier.py      0 : tenue ; 1 : ce qui ne l'est pas, une ligne par défaut
+"""
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PLACES = ("fonderie", "nuit", "jour", "radome")
+VIEWS = ("centre", "coin_ne", "coin_se", "coin_so", "coin_no")
+
+rule = json.load(open(os.path.join(HERE, "foule.json"), encoding="utf-8"))
+kept = json.load(open(os.path.join(HERE, "mesures.json"), encoding="utf-8"))
+faults = []
+for place in PLACES:
+    for view in VIEWS:
+        got = kept.get("{}_{}".format(place, view))
+        if got is None:
+            faults.append("{} {} : pas mesurée".format(place, view))
+            continue
+        if got["noir"] > rule["dark_share"]:
+            faults.append("{} {} : {:.0%} de pixels presque noirs".format(place, view, got["noir"]))
+        seen = got["ennemis"]
+        held = sum(e["ok"] for e in seen)
+        if held < rule["detached_share"] * len(seen):
+            faults.append("{} {} : {} ennemis sur {} détachés".format(place, view, held, len(seen)))
+print("\n".join(faults) or "foule : {} vues tiennent la règle".format(len(PLACES) * len(VIEWS)))
+sys.exit(1 if faults else 0)

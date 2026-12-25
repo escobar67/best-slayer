@@ -887,8 +887,8 @@ def sky_material(name, code, scalars, vectors, sun=None, sun_pin="SunDir"):
 
 def build_skies(day, moon, obs_moon, sun):
     night = sky_material("M_Cour_CielNuit", NIGHT_CODE, {"Clouds": 1.0, "Ribbon": 0.35, "Rift": 1.0},
-                         {"Zenith": (0.036, 0.044, 0.072), "Horizon": (0.13, 0.15, 0.2), "CloudLit": (0.24, 0.27, 0.34),
-                          "CloudDark": (0.066, 0.074, 0.102), "MoonGlow": (0.45, 0.5, 0.62), "Nebula": (0.3, 0.33, 0.42),
+                         {"Zenith": (0.043, 0.053, 0.088), "Horizon": (0.13, 0.15, 0.2), "CloudLit": (0.24, 0.27, 0.34),
+                          "CloudDark": (0.088, 0.099, 0.136), "MoonGlow": (0.45, 0.5, 0.62), "Nebula": (0.3, 0.33, 0.42),
                           "RiftCore": (1.5, 1.05, 2.3), "RiftGlow": (0.42, 0.12, 0.74)},
                          moon, "MoonDir")
     make_instance("Nuit_Ciel", night)

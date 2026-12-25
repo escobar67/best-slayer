@@ -1,0 +1,10 @@
+{
+	"_doc": "Lumière des personnages seuls (canal d'éclairage 1, sans ombre), qui suit la caméra : le décor garde sa nuit et chaque ennemi s'en détache, où que regarde le joueur (audit V8). lux = contour qui vient de derrière les corps ; second = part du contour de l'autre côté ; side_deg = écart à l'axe de la caméra ; pitch_deg = hauteur ; front_lux, front_side_deg, front_pitch_deg = visage du corps, éclairé de trois quarts côté caméra. Une arène absente n'a pas cette lumière. Mesures : unreal/tools/arena/foule.",
+	"arenes": {
+		"fonderie": {"lux": 4.6, "second": 0.6, "color": "#B9D2F2", "side_deg": 42, "pitch_deg": 34, "front_lux": 1.0, "front_side_deg": 38, "front_pitch_deg": 30, "front_color": "#D8DCE6"},
+		"cour": {"lux": 12.0, "second": 0.6, "color": "#B4C6F0", "side_deg": 42, "pitch_deg": 34, "front_lux": 1.6, "front_side_deg": 38, "front_pitch_deg": 30, "front_color": "#D3DAEA"},
+		"cour_jour": {"lux": 22.0, "second": 0.6, "color": "#FFF1DC", "side_deg": 45, "pitch_deg": 40, "front_lux": 5.0, "front_side_deg": 38, "front_pitch_deg": 30, "front_color": "#F2EEE6"},
+		"radome": {"lux": 11.0, "second": 0.6, "color": "#A9CCFF", "side_deg": 42, "pitch_deg": 30, "front_lux": 4.5, "front_side_deg": 38, "front_pitch_deg": 30, "front_color": "#C4DAFF"},
+		"astres_morts": {"lux": 12.0, "second": 0.6, "color": "#B4C6F0", "side_deg": 42, "pitch_deg": 34, "front_lux": 1.6, "front_side_deg": 38, "front_pitch_deg": 30, "front_color": "#D3DAEA"}
+	}
+}

@@ -1,0 +1,4786 @@
+{
+ "fonderie_centre": {
+  "noir": 0.03381076388888889,
+  "moyenne": 0.23209976486577705,
+  "brule": 0.0005338541666666666,
+  "ennemis": [
+   {
+    "id": 2,
+    "corps": 1.99,
+    "lisere": 5.95,
+    "contour": 0.5,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 3,
+    "corps": 0.65,
+    "lisere": 1.08,
+    "contour": 0.12,
+    "clair": false,
+    "ok": false
+   },
+   {
+    "id": 5,
+    "corps": 3.36,
+    "lisere": 6.09,
+    "contour": 0.49,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 6,
+    "corps": 2.93,
+    "lisere": 4.64,
+    "contour": 0.6,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 7,
+    "corps": 1.65,
+    "lisere": 3.68,
+    "contour": 0.21,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 8,
+    "corps": 1.44,
+    "lisere": 3.01,
+    "contour": 0.17,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 9,
+    "corps": 2.14,
+    "lisere": 4.79,
+    "contour": 0.53,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 10,
+    "corps": 2.74,
+    "lisere": 4.36,
+    "contour": 0.55,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 11,
+    "corps": 1.85,
+    "lisere": 3.15,
+    "contour": 0.52,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 12,
+    "corps": 2.8,
+    "lisere": 6.16,
+    "contour": 0.5,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 14,
+    "corps": 3.43,
+    "lisere": 5.75,
+    "contour": 0.51,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 15,
+    "corps": 3.17,
+    "lisere": 6.99,
+    "contour": 0.45,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 16,
+    "corps": 2.93,
+    "lisere": 7.32,
+    "contour": 0.46,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 17,
+    "corps": 1.36,
+    "lisere": 3.13,
+    "contour": 0.33,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 18,
+    "corps": 2.1,
+    "lisere": 4.01,
+    "contour": 0.53,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 19,
+    "corps": 1.48,
+    "lisere": 3.79,
+    "contour": 0.33,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 20,
+    "corps": 3.76,
+    "lisere": 6.58,
+    "contour": 0.67,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 21,
+    "corps": 4.47,
+    "lisere": 9.73,
+    "contour": 0.43,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 22,
+    "corps": 2.03,
+    "lisere": 4.59,
+    "contour": 0.35,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 23,
+    "corps": 2.74,
+    "lisere": 7.11,
+    "contour": 0.49,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 24,
+    "corps": 2.26,
+    "lisere": 5.7,
+    "contour": 0.4,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 25,
+    "corps": 2.51,
+    "lisere": 5.99,
+    "contour": 0.38,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 26,
+    "corps": 3.01,
+    "lisere": 6.49,
+    "contour": 0.53,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 27,
+    "corps": 1.19,
+    "lisere": 2.79,
+    "contour": 0.47,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 28,
+    "corps": 1.81,
+    "lisere": 3.61,
+    "contour": 0.38,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 29,
+    "corps": 1.29,
+    "lisere": 2.12,
+    "contour": 0.08,
+    "clair": false,
+    "ok": false
+   },
+   {
+    "id": 30,
+    "corps": 1.24,
+    "lisere": 3.27,
+    "contour": 0.34,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 31,
+    "corps": 1.22,
+    "lisere": 3.27,
+    "contour": 0.34,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 32,
+    "corps": 4.69,
+    "lisere": 9.17,
+    "contour": 0.59,
+    "clair": true,
+    "ok": true
+   }
+  ],
+  "vus": 29,
+  "detaches": 27,
+  "deux_fois": 17,
+  "corps_median": 2.14,
+  "tenu": true
+ },
+ "fonderie_coin_ne": {
+  "noir": 0.10569444444444444,
+  "moyenne": 0.2050019151708143,
+  "brule": 0.00014756944444444445,
+  "ennemis": [
+   {
+    "id": 2,
+    "corps": 2.74,
+    "lisere": 7.63,
+    "contour": 0.5,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 3,
+    "corps": 4.42,
+    "lisere": 7.55,
+    "contour": 0.67,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 4,
+    "corps": 2.01,
+    "lisere": 4.67,
+    "contour": 0.35,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 5,
+    "corps": 3.47,
+    "lisere": 6.05,
+    "contour": 0.67,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 6,
+    "corps": 2.49,
+    "lisere": 5.15,
+    "contour": 0.6,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 8,
+    "corps": 3.06,
+    "lisere": 5.27,
+    "contour": 0.68,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 9,
+    "corps": 2.22,
+    "lisere": 5.33,
+    "contour": 0.42,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 11,
+    "corps": 2.01,
+    "lisere": 4.56,
+    "contour": 0.27,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 12,
+    "corps": 3.56,
+    "lisere": 7.26,
+    "contour": 0.89,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 13,
+    "corps": 3.99,
+    "lisere": 10.19,
+    "contour": 0.5,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 16,
+    "corps": 5.22,
+    "lisere": 9.91,
+    "contour": 0.7,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 19,
+    "corps": 1.57,
+    "lisere": 3.78,
+    "contour": 0.47,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 20,
+    "corps": 6.72,
+    "lisere": 12.14,
+    "contour": 0.73,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 21,
+    "corps": 3.76,
+    "lisere": 8.01,
+    "contour": 0.55,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 22,
+    "corps": 3.4,
+    "lisere": 7.74,
+    "contour": 0.64,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 23,
+    "corps": 1.41,
+    "lisere": 2.65,
+    "contour": 0.09,
+    "clair": false,
+    "ok": false
+   },
+   {
+    "id": 24,
+    "corps": 2.03,
+    "lisere": 4.14,
+    "contour": 0.29,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 25,
+    "corps": 2.47,
+    "lisere": 5.94,
+    "contour": 0.47,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 26,
+    "corps": 1.94,
+    "lisere": 7.69,
+    "contour": 0.23,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 27,
+    "corps": 2.29,
+    "lisere": 4.67,
+    "contour": 0.35,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 28,
+    "corps": 3.37,
+    "lisere": 8.84,
+    "contour": 0.52,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 29,
+    "corps": 2.58,
+    "lisere": 5.24,
+    "contour": 0.35,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 30,
+    "corps": 1.92,
+    "lisere": 3.98,
+    "contour": 0.41,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 31,
+    "corps": 2.62,
+    "lisere": 5.42,
+    "contour": 0.43,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 32,
+    "corps": 2.91,
+    "lisere": 6.32,
+    "contour": 0.46,
+    "clair": true,
+    "ok": true
+   }
+  ],
+  "vus": 25,
+  "detaches": 24,
+  "deux_fois": 21,
+  "corps_median": 2.62,
+  "tenu": true
+ },
+ "fonderie_coin_se": {
+  "noir": 0.1424826388888889,
+  "moyenne": 0.20168620372949425,
+  "brule": 5.208333333333334e-05,
+  "ennemis": [
+   {
+    "id": 2,
+    "corps": 3.16,
+    "lisere": 6.82,
+    "contour": 0.52,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 3,
+    "corps": 4.43,
+    "lisere": 9.5,
+    "contour": 0.68,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 4,
+    "corps": 3.24,
+    "lisere": 7.81,
+    "contour": 0.57,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 5,
+    "corps": 2.3,
+    "lisere": 5.84,
+    "contour": 0.55,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 6,
+    "corps": 3.85,
+    "lisere": 8.31,
+    "contour": 0.57,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 7,
+    "corps": 7.49,
+    "lisere": 13.72,
+    "contour": 0.62,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 8,
+    "corps": 2.15,
+    "lisere": 4.26,
+    "contour": 0.34,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 9,
+    "corps": 2.99,
+    "lisere": 7.56,
+    "contour": 0.39,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 10,
+    "corps": 1.54,
+    "lisere": 3.61,
+    "contour": 0.26,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 11,
+    "corps": 3.28,
+    "lisere": 8.2,
+    "contour": 0.55,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 12,
+    "corps": 4.3,
+    "lisere": 8.72,
+    "contour": 0.41,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 13,
+    "corps": 4.01,
+    "lisere": 10.78,
+    "contour": 0.54,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 15,
+    "corps": 1.67,
+    "lisere": 5.06,
+    "contour": 0.85,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 16,
+    "corps": 4.9,
+    "lisere": 9.81,
+    "contour": 0.64,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 17,
+    "corps": 3.03,
+    "lisere": 5.69,
+    "contour": 0.42,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 18,
+    "corps": 2.36,
+    "lisere": 5.14,
+    "contour": 0.43,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 19,
+    "corps": 3.99,
+    "lisere": 8.31,
+    "contour": 0.6,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 20,
+    "corps": 2.34,
+    "lisere": 9.26,
+    "contour": 0.22,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 21,
+    "corps": 5.19,
+    "lisere": 8.49,
+    "contour": 0.77,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 22,
+    "corps": 2.82,
+    "lisere": 7.1,
+    "contour": 0.55,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 23,
+    "corps": 2.44,
+    "lisere": 4.98,
+    "contour": 0.45,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 24,
+    "corps": 3.75,
+    "lisere": 8.96,
+    "contour": 0.52,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 25,
+    "corps": 3.0,
+    "lisere": 6.23,
+    "contour": 0.48,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 26,
+    "corps": 3.17,
+    "lisere": 5.4,
+    "contour": 0.57,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 27,
+    "corps": 3.68,
+    "lisere": 8.36,
+    "contour": 0.62,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 28,
+    "corps": 2.0,
+    "lisere": 5.31,
+    "contour": 0.46,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 30,
+    "corps": 3.76,
+    "lisere": 6.43,
+    "contour": 0.7,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 31,
+    "corps": 5.23,
+    "lisere": 11.54,
+    "contour": 0.59,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 32,
+    "corps": 3.59,
+    "lisere": 6.16,
+    "contour": 0.73,
+    "clair": true,
+    "ok": true
+   }
+  ],
+  "vus": 29,
+  "detaches": 29,
+  "deux_fois": 26,
+  "corps_median": 3.24,
+  "tenu": true
+ },
+ "fonderie_coin_so": {
+  "noir": 0.09954427083333334,
+  "moyenne": 0.21367645927224838,
+  "brule": 0.00022569444444444443,
+  "ennemis": [
+   {
+    "id": 2,
+    "corps": 2.5,
+    "lisere": 7.3,
+    "contour": 0.49,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 3,
+    "corps": 3.82,
+    "lisere": 6.06,
+    "contour": 0.63,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 4,
+    "corps": 4.95,
+    "lisere": 6.69,
+    "contour": 0.74,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 5,
+    "corps": 1.58,
+    "lisere": 3.9,
+    "contour": 0.26,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 6,
+    "corps": 2.34,
+    "lisere": 5.95,
+    "contour": 0.37,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 7,
+    "corps": 2.82,
+    "lisere": 6.36,
+    "contour": 0.41,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 8,
+    "corps": 2.38,
+    "lisere": 4.33,
+    "contour": 0.6,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 9,
+    "corps": 3.91,
+    "lisere": 8.27,
+    "contour": 0.48,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 10,
+    "corps": 3.66,
+    "lisere": 8.68,
+    "contour": 0.47,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 11,
+    "corps": 3.57,
+    "lisere": 7.63,
+    "contour": 0.45,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 12,
+    "corps": 2.65,
+    "lisere": 5.71,
+    "contour": 0.39,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 13,
+    "corps": 2.11,
+    "lisere": 4.86,
+    "contour": 0.4,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 14,
+    "corps": 2.53,
+    "lisere": 5.83,
+    "contour": 0.46,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 15,
+    "corps": 4.13,
+    "lisere": 9.45,
+    "contour": 0.55,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 16,
+    "corps": 3.55,
+    "lisere": 6.48,
+    "contour": 0.59,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 17,
+    "corps": 2.32,
+    "lisere": 5.4,
+    "contour": 0.51,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 18,
+    "corps": 4.59,
+    "lisere": 9.21,
+    "contour": 0.59,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 19,
+    "corps": 3.7,
+    "lisere": 6.79,
+    "contour": 0.6,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 22,
+    "corps": 3.68,
+    "lisere": 6.42,
+    "contour": 0.67,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 23,
+    "corps": 3.23,
+    "lisere": 7.91,
+    "contour": 0.43,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 25,
+    "corps": 3.29,
+    "lisere": 6.0,
+    "contour": 0.62,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 26,
+    "corps": 2.13,
+    "lisere": 5.6,
+    "contour": 0.3,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 27,
+    "corps": 3.71,
+    "lisere": 6.05,
+    "contour": 0.61,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 28,
+    "corps": 1.71,
+    "lisere": 3.59,
+    "contour": 0.2,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 29,
+    "corps": 2.82,
+    "lisere": 4.76,
+    "contour": 0.46,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 31,
+    "corps": 3.11,
+    "lisere": 5.95,
+    "contour": 0.49,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 32,
+    "corps": 1.13,
+    "lisere": 2.28,
+    "contour": 0.2,
+    "clair": false,
+    "ok": false
+   }
+  ],
+  "vus": 27,
+  "detaches": 26,
+  "deux_fois": 24,
+  "corps_median": 3.11,
+  "tenu": true
+ },
+ "fonderie_coin_no": {
+  "noir": 0.09954861111111112,
+  "moyenne": 0.2158234251184069,
+  "brule": 0.0016319444444444445,
+  "ennemis": [
+   {
+    "id": 2,
+    "corps": 2.24,
+    "lisere": 5.37,
+    "contour": 0.52,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 3,
+    "corps": 1.62,
+    "lisere": 3.85,
+    "contour": 0.36,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 4,
+    "corps": 5.27,
+    "lisere": 9.4,
+    "contour": 0.6,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 5,
+    "corps": 5.78,
+    "lisere": 12.56,
+    "contour": 0.59,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 6,
+    "corps": 2.76,
+    "lisere": 6.82,
+    "contour": 0.37,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 8,
+    "corps": 3.11,
+    "lisere": 6.24,
+    "contour": 0.61,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 9,
+    "corps": 1.97,
+    "lisere": 4.62,
+    "contour": 0.35,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 10,
+    "corps": 2.99,
+    "lisere": 6.16,
+    "contour": 0.65,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 11,
+    "corps": 2.55,
+    "lisere": 7.15,
+    "contour": 0.51,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 12,
+    "corps": 4.77,
+    "lisere": 7.75,
+    "contour": 0.75,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 13,
+    "corps": 2.04,
+    "lisere": 3.92,
+    "contour": 0.35,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 15,
+    "corps": 2.01,
+    "lisere": 3.89,
+    "contour": 0.26,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 16,
+    "corps": 2.67,
+    "lisere": 4.68,
+    "contour": 0.43,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 17,
+    "corps": 4.04,
+    "lisere": 7.14,
+    "contour": 0.75,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 18,
+    "corps": 2.16,
+    "lisere": 5.55,
+    "contour": 0.41,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 19,
+    "corps": 1.49,
+    "lisere": 3.08,
+    "contour": 0.28,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 20,
+    "corps": 4.63,
+    "lisere": 7.57,
+    "contour": 0.77,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 21,
+    "corps": 4.13,
+    "lisere": 8.54,
+    "contour": 0.47,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 23,
+    "corps": 2.41,
+    "lisere": 5.06,
+    "contour": 0.48,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 24,
+    "corps": 1.11,
+    "lisere": 2.55,
+    "contour": 0.26,
+    "clair": false,
+    "ok": false
+   },
+   {
+    "id": 25,
+    "corps": 2.0,
+    "lisere": 3.46,
+    "contour": 0.33,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 26,
+    "corps": 1.51,
+    "lisere": 2.98,
+    "contour": 0.11,
+    "clair": false,
+    "ok": false
+   },
+   {
+    "id": 27,
+    "corps": 5.87,
+    "lisere": 11.22,
+    "contour": 0.81,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 29,
+    "corps": 1.9,
+    "lisere": 4.56,
+    "contour": 0.44,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 30,
+    "corps": 1.77,
+    "lisere": 3.34,
+    "contour": 0.35,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 31,
+    "corps": 2.01,
+    "lisere": 6.14,
+    "contour": 0.5,
+    "clair": true,
+    "ok": true
+   }
+  ],
+  "vus": 26,
+  "detaches": 24,
+  "deux_fois": 19,
+  "corps_median": 2.325,
+  "tenu": true
+ },
+ "nuit_centre": {
+  "noir": 0.10265625,
+  "moyenne": 0.17949727560219117,
+  "brule": 0.0,
+  "ennemis": [
+   {
+    "id": 2,
+    "corps": 3.18,
+    "lisere": 7.36,
+    "contour": 0.62,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 3,
+    "corps": 2.63,
+    "lisere": 5.66,
+    "contour": 0.54,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 4,
+    "corps": 1.86,
+    "lisere": 4.38,
+    "contour": 0.29,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 5,
+    "corps": 2.9,
+    "lisere": 6.34,
+    "contour": 0.34,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 6,
+    "corps": 2.72,
+    "lisere": 5.59,
+    "contour": 0.47,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 7,
+    "corps": 1.53,
+    "lisere": 4.03,
+    "contour": 0.23,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 8,
+    "corps": 1.98,
+    "lisere": 5.05,
+    "contour": 0.41,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 9,
+    "corps": 1.96,
+    "lisere": 5.65,
+    "contour": 0.33,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 10,
+    "corps": 2.47,
+    "lisere": 4.82,
+    "contour": 0.43,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 11,
+    "corps": 1.9,
+    "lisere": 3.93,
+    "contour": 0.43,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 12,
+    "corps": 2.14,
+    "lisere": 4.78,
+    "contour": 0.42,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 13,
+    "corps": 2.2,
+    "lisere": 4.1,
+    "contour": 0.21,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 14,
+    "corps": 3.3,
+    "lisere": 5.76,
+    "contour": 0.51,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 15,
+    "corps": 2.48,
+    "lisere": 7.01,
+    "contour": 0.33,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 16,
+    "corps": 1.82,
+    "lisere": 5.71,
+    "contour": 0.31,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 17,
+    "corps": 1.93,
+    "lisere": 5.18,
+    "contour": 0.29,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 18,
+    "corps": 1.82,
+    "lisere": 3.8,
+    "contour": 0.41,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 19,
+    "corps": 1.74,
+    "lisere": 4.65,
+    "contour": 0.24,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 20,
+    "corps": 1.84,
+    "lisere": 3.79,
+    "contour": 0.5,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 21,
+    "corps": 2.84,
+    "lisere": 7.27,
+    "contour": 0.29,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 22,
+    "corps": 1.7,
+    "lisere": 4.93,
+    "contour": 0.27,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 23,
+    "corps": 1.81,
+    "lisere": 5.66,
+    "contour": 0.35,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 24,
+    "corps": 1.38,
+    "lisere": 3.63,
+    "contour": 0.31,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 25,
+    "corps": 3.07,
+    "lisere": 7.43,
+    "contour": 0.33,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 26,
+    "corps": 2.48,
+    "lisere": 5.63,
+    "contour": 0.52,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 27,
+    "corps": 2.49,
+    "lisere": 6.45,
+    "contour": 0.4,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 28,
+    "corps": 1.84,
+    "lisere": 3.92,
+    "contour": 0.24,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 29,
+    "corps": 2.06,
+    "lisere": 4.46,
+    "contour": 0.26,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 30,
+    "corps": 1.44,
+    "lisere": 3.33,
+    "contour": 0.32,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 31,
+    "corps": 1.89,
+    "lisere": 5.27,
+    "contour": 0.26,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 32,
+    "corps": 3.81,
+    "lisere": 8.64,
+    "contour": 0.52,
+    "clair": true,
+    "ok": true
+   }
+  ],
+  "vus": 31,
+  "detaches": 31,
+  "deux_fois": 15,
+  "corps_median": 1.98,
+  "tenu": true
+ },
+ "nuit_coin_ne": {
+  "noir": 0.09370659722222222,
+  "moyenne": 0.19132439404309654,
+  "brule": 0.0,
+  "ennemis": [
+   {
+    "id": 2,
+    "corps": 2.22,
+    "lisere": 5.83,
+    "contour": 0.55,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 3,
+    "corps": 2.47,
+    "lisere": 4.55,
+    "contour": 0.49,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 4,
+    "corps": 2.33,
+    "lisere": 7.43,
+    "contour": 0.36,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 5,
+    "corps": 3.31,
+    "lisere": 7.01,
+    "contour": 0.67,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 6,
+    "corps": 2.2,
+    "lisere": 6.47,
+    "contour": 0.43,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 7,
+    "corps": 2.67,
+    "lisere": 6.34,
+    "contour": 0.36,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 8,
+    "corps": 2.91,
+    "lisere": 6.55,
+    "contour": 0.46,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 9,
+    "corps": 2.12,
+    "lisere": 7.32,
+    "contour": 0.33,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 11,
+    "corps": 1.98,
+    "lisere": 5.55,
+    "contour": 0.37,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 12,
+    "corps": 2.11,
+    "lisere": 5.33,
+    "contour": 0.56,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 13,
+    "corps": 2.13,
+    "lisere": 6.81,
+    "contour": 0.36,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 14,
+    "corps": 3.33,
+    "lisere": 8.51,
+    "contour": 0.41,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 16,
+    "corps": 2.29,
+    "lisere": 6.14,
+    "contour": 0.38,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 18,
+    "corps": 3.18,
+    "lisere": 8.99,
+    "contour": 0.47,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 19,
+    "corps": 1.64,
+    "lisere": 5.88,
+    "contour": 0.29,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 20,
+    "corps": 3.81,
+    "lisere": 8.66,
+    "contour": 0.49,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 21,
+    "corps": 3.24,
+    "lisere": 7.81,
+    "contour": 0.46,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 22,
+    "corps": 1.86,
+    "lisere": 4.29,
+    "contour": 0.19,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 23,
+    "corps": 2.0,
+    "lisere": 4.41,
+    "contour": 0.26,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 24,
+    "corps": 2.24,
+    "lisere": 5.03,
+    "contour": 0.27,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 25,
+    "corps": 2.26,
+    "lisere": 5.74,
+    "contour": 0.33,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 26,
+    "corps": 2.21,
+    "lisere": 5.38,
+    "contour": 0.49,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 27,
+    "corps": 2.12,
+    "lisere": 5.23,
+    "contour": 0.31,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 28,
+    "corps": 1.92,
+    "lisere": 4.05,
+    "contour": 0.29,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 29,
+    "corps": 1.98,
+    "lisere": 5.7,
+    "contour": 0.38,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 30,
+    "corps": 2.39,
+    "lisere": 5.97,
+    "contour": 0.36,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 31,
+    "corps": 2.35,
+    "lisere": 4.85,
+    "contour": 0.28,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 32,
+    "corps": 3.35,
+    "lisere": 6.31,
+    "contour": 0.51,
+    "clair": true,
+    "ok": true
+   }
+  ],
+  "vus": 28,
+  "detaches": 28,
+  "deux_fois": 23,
+  "corps_median": 2.25,
+  "tenu": true
+ },
+ "nuit_coin_se": {
+  "noir": 0.06464409722222222,
+  "moyenne": 0.21387062521518813,
+  "brule": 0.0,
+  "ennemis": [
+   {
+    "id": 2,
+    "corps": 3.44,
+    "lisere": 5.89,
+    "contour": 0.62,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 3,
+    "corps": 2.38,
+    "lisere": 3.87,
+    "contour": 0.87,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 4,
+    "corps": 1.56,
+    "lisere": 3.65,
+    "contour": 0.37,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 5,
+    "corps": 2.64,
+    "lisere": 6.41,
+    "contour": 0.47,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 6,
+    "corps": 3.34,
+    "lisere": 8.18,
+    "contour": 0.52,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 7,
+    "corps": 2.98,
+    "lisere": 4.82,
+    "contour": 0.68,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 8,
+    "corps": 1.48,
+    "lisere": 3.05,
+    "contour": 0.28,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 9,
+    "corps": 2.79,
+    "lisere": 6.59,
+    "contour": 0.39,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 10,
+    "corps": 1.82,
+    "lisere": 4.23,
+    "contour": 0.36,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 11,
+    "corps": 2.42,
+    "lisere": 4.47,
+    "contour": 0.4,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 12,
+    "corps": 1.82,
+    "lisere": 3.79,
+    "contour": 0.38,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 13,
+    "corps": 1.99,
+    "lisere": 4.17,
+    "contour": 0.33,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 14,
+    "corps": 2.11,
+    "lisere": 3.5,
+    "contour": 0.5,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 15,
+    "corps": 2.49,
+    "lisere": 5.61,
+    "contour": 0.44,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 16,
+    "corps": 2.1,
+    "lisere": 5.11,
+    "contour": 0.37,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 17,
+    "corps": 1.54,
+    "lisere": 2.74,
+    "contour": 0.25,
+    "clair": false,
+    "ok": false
+   },
+   {
+    "id": 18,
+    "corps": 2.38,
+    "lisere": 5.09,
+    "contour": 0.49,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 19,
+    "corps": 3.66,
+    "lisere": 6.62,
+    "contour": 0.78,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 20,
+    "corps": 1.98,
+    "lisere": 4.3,
+    "contour": 0.49,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 21,
+    "corps": 3.81,
+    "lisere": 6.8,
+    "contour": 0.72,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 22,
+    "corps": 2.19,
+    "lisere": 5.3,
+    "contour": 0.38,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 23,
+    "corps": 1.34,
+    "lisere": 2.61,
+    "contour": 0.17,
+    "clair": false,
+    "ok": false
+   },
+   {
+    "id": 24,
+    "corps": 2.99,
+    "lisere": 6.24,
+    "contour": 0.48,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 25,
+    "corps": 1.5,
+    "lisere": 2.96,
+    "contour": 0.27,
+    "clair": false,
+    "ok": false
+   },
+   {
+    "id": 26,
+    "corps": 1.97,
+    "lisere": 3.91,
+    "contour": 0.83,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 27,
+    "corps": 2.67,
+    "lisere": 4.66,
+    "contour": 0.42,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 28,
+    "corps": 2.56,
+    "lisere": 4.72,
+    "contour": 0.47,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 29,
+    "corps": 1.9,
+    "lisere": 3.85,
+    "contour": 0.39,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 30,
+    "corps": 3.35,
+    "lisere": 7.43,
+    "contour": 0.64,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 31,
+    "corps": 1.39,
+    "lisere": 3.64,
+    "contour": 0.37,
+    "clair": false,
+    "ok": true
+   }
+  ],
+  "vus": 30,
+  "detaches": 27,
+  "deux_fois": 18,
+  "corps_median": 2.285,
+  "tenu": true
+ },
+ "nuit_coin_so": {
+  "noir": 0.11261284722222223,
+  "moyenne": 0.19008298696710452,
+  "brule": 0.0,
+  "ennemis": [
+   {
+    "id": 2,
+    "corps": 2.95,
+    "lisere": 6.0,
+    "contour": 0.6,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 3,
+    "corps": 3.4,
+    "lisere": 7.47,
+    "contour": 0.54,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 5,
+    "corps": 1.54,
+    "lisere": 3.23,
+    "contour": 0.17,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 6,
+    "corps": 1.63,
+    "lisere": 3.8,
+    "contour": 0.16,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 7,
+    "corps": 2.68,
+    "lisere": 4.8,
+    "contour": 0.44,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 8,
+    "corps": 2.68,
+    "lisere": 7.72,
+    "contour": 0.49,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 9,
+    "corps": 1.93,
+    "lisere": 8.19,
+    "contour": 0.27,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 10,
+    "corps": 2.06,
+    "lisere": 4.06,
+    "contour": 0.26,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 11,
+    "corps": 2.95,
+    "lisere": 7.18,
+    "contour": 0.32,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 12,
+    "corps": 1.66,
+    "lisere": 3.64,
+    "contour": 0.32,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 13,
+    "corps": 1.65,
+    "lisere": 5.06,
+    "contour": 0.38,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 14,
+    "corps": 1.79,
+    "lisere": 4.44,
+    "contour": 0.18,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 15,
+    "corps": 2.84,
+    "lisere": 7.17,
+    "contour": 0.43,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 16,
+    "corps": 2.58,
+    "lisere": 4.67,
+    "contour": 0.46,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 17,
+    "corps": 1.49,
+    "lisere": 3.21,
+    "contour": 0.13,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 18,
+    "corps": 1.56,
+    "lisere": 4.09,
+    "contour": 0.24,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 19,
+    "corps": 2.95,
+    "lisere": 6.98,
+    "contour": 0.51,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 20,
+    "corps": 1.56,
+    "lisere": 3.72,
+    "contour": 0.32,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 21,
+    "corps": 2.48,
+    "lisere": 4.37,
+    "contour": 0.51,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 22,
+    "corps": 1.81,
+    "lisere": 3.17,
+    "contour": 0.48,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 23,
+    "corps": 1.92,
+    "lisere": 4.96,
+    "contour": 0.33,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 24,
+    "corps": 2.63,
+    "lisere": 5.07,
+    "contour": 0.48,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 25,
+    "corps": 2.12,
+    "lisere": 4.74,
+    "contour": 0.38,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 26,
+    "corps": 1.79,
+    "lisere": 3.36,
+    "contour": 0.3,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 28,
+    "corps": 1.53,
+    "lisere": 4.39,
+    "contour": 0.32,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 29,
+    "corps": 1.16,
+    "lisere": 2.69,
+    "contour": 0.41,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 30,
+    "corps": 1.57,
+    "lisere": 3.27,
+    "contour": 0.24,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 31,
+    "corps": 2.84,
+    "lisere": 6.51,
+    "contour": 0.49,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 32,
+    "corps": 1.51,
+    "lisere": 3.94,
+    "contour": 0.22,
+    "clair": false,
+    "ok": true
+   }
+  ],
+  "vus": 29,
+  "detaches": 29,
+  "deux_fois": 13,
+  "corps_median": 1.92,
+  "tenu": true
+ },
+ "nuit_coin_no": {
+  "noir": 0.14940104166666668,
+  "moyenne": 0.18010164825803018,
+  "brule": 0.0,
+  "ennemis": [
+   {
+    "id": 2,
+    "corps": 2.76,
+    "lisere": 6.89,
+    "contour": 0.51,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 3,
+    "corps": 1.59,
+    "lisere": 4.34,
+    "contour": 0.32,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 4,
+    "corps": 2.96,
+    "lisere": 6.57,
+    "contour": 0.47,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 5,
+    "corps": 2.9,
+    "lisere": 7.99,
+    "contour": 0.41,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 6,
+    "corps": 1.92,
+    "lisere": 5.97,
+    "contour": 0.35,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 8,
+    "corps": 2.51,
+    "lisere": 5.45,
+    "contour": 0.41,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 9,
+    "corps": 1.41,
+    "lisere": 3.98,
+    "contour": 0.32,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 10,
+    "corps": 2.08,
+    "lisere": 5.25,
+    "contour": 0.57,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 11,
+    "corps": 1.81,
+    "lisere": 6.0,
+    "contour": 0.32,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 12,
+    "corps": 2.07,
+    "lisere": 4.07,
+    "contour": 0.43,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 13,
+    "corps": 1.88,
+    "lisere": 3.78,
+    "contour": 0.21,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 14,
+    "corps": 1.46,
+    "lisere": 3.44,
+    "contour": 0.27,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 15,
+    "corps": 1.34,
+    "lisere": 3.28,
+    "contour": 0.27,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 16,
+    "corps": 2.74,
+    "lisere": 5.21,
+    "contour": 0.39,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 17,
+    "corps": 2.79,
+    "lisere": 6.19,
+    "contour": 0.49,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 18,
+    "corps": 2.11,
+    "lisere": 6.31,
+    "contour": 0.43,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 19,
+    "corps": 1.84,
+    "lisere": 4.38,
+    "contour": 0.34,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 21,
+    "corps": 2.62,
+    "lisere": 5.71,
+    "contour": 0.6,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 22,
+    "corps": 1.84,
+    "lisere": 5.58,
+    "contour": 0.26,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 23,
+    "corps": 2.08,
+    "lisere": 4.79,
+    "contour": 0.46,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 24,
+    "corps": 1.58,
+    "lisere": 4.3,
+    "contour": 0.21,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 25,
+    "corps": 1.93,
+    "lisere": 4.53,
+    "contour": 0.29,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 26,
+    "corps": 2.67,
+    "lisere": 6.6,
+    "contour": 0.53,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 27,
+    "corps": 1.81,
+    "lisere": 3.7,
+    "contour": 0.46,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 28,
+    "corps": 2.07,
+    "lisere": 5.9,
+    "contour": 0.19,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 29,
+    "corps": 2.71,
+    "lisere": 7.78,
+    "contour": 0.35,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 30,
+    "corps": 2.06,
+    "lisere": 5.54,
+    "contour": 0.3,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 31,
+    "corps": 2.42,
+    "lisere": 6.97,
+    "contour": 0.44,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 32,
+    "corps": 2.21,
+    "lisere": 4.09,
+    "contour": 0.39,
+    "clair": true,
+    "ok": true
+   }
+  ],
+  "vus": 29,
+  "detaches": 29,
+  "deux_fois": 17,
+  "corps_median": 2.07,
+  "tenu": true
+ },
+ "jour_centre": {
+  "noir": 0.0006336805555555555,
+  "moyenne": 0.3541992995923253,
+  "brule": 0.0,
+  "ennemis": [
+   {
+    "id": 2,
+    "corps": 1.13,
+    "lisere": 2.01,
+    "contour": 0.64,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 3,
+    "corps": 2.28,
+    "lisere": 3.82,
+    "contour": 0.71,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 4,
+    "corps": 1.31,
+    "lisere": 2.6,
+    "contour": 0.38,
+    "clair": false,
+    "ok": false
+   },
+   {
+    "id": 5,
+    "corps": 3.29,
+    "lisere": 6.23,
+    "contour": 0.56,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 6,
+    "corps": 2.98,
+    "lisere": 5.42,
+    "contour": 0.71,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 7,
+    "corps": 1.12,
+    "lisere": 2.42,
+    "contour": 0.26,
+    "clair": false,
+    "ok": false
+   },
+   {
+    "id": 8,
+    "corps": 0.73,
+    "lisere": 1.47,
+    "contour": 0.56,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 9,
+    "corps": 1.99,
+    "lisere": 4.65,
+    "contour": 0.52,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 10,
+    "corps": 2.11,
+    "lisere": 3.55,
+    "contour": 0.57,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 11,
+    "corps": 2.12,
+    "lisere": 4.03,
+    "contour": 0.63,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 12,
+    "corps": 2.06,
+    "lisere": 4.07,
+    "contour": 0.5,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 13,
+    "corps": 1.4,
+    "lisere": 2.5,
+    "contour": 0.33,
+    "clair": false,
+    "ok": false
+   },
+   {
+    "id": 14,
+    "corps": 2.36,
+    "lisere": 4.06,
+    "contour": 0.57,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 15,
+    "corps": 2.99,
+    "lisere": 6.71,
+    "contour": 0.55,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 16,
+    "corps": 1.8,
+    "lisere": 4.62,
+    "contour": 0.43,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 17,
+    "corps": 1.76,
+    "lisere": 3.73,
+    "contour": 0.43,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 18,
+    "corps": 1.98,
+    "lisere": 3.6,
+    "contour": 0.7,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 19,
+    "corps": 1.62,
+    "lisere": 3.78,
+    "contour": 0.4,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 20,
+    "corps": 2.4,
+    "lisere": 4.37,
+    "contour": 0.71,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 21,
+    "corps": 2.96,
+    "lisere": 6.49,
+    "contour": 0.4,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 22,
+    "corps": 1.31,
+    "lisere": 3.24,
+    "contour": 0.38,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 23,
+    "corps": 1.54,
+    "lisere": 3.96,
+    "contour": 0.47,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 24,
+    "corps": 1.17,
+    "lisere": 2.69,
+    "contour": 0.44,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 25,
+    "corps": 2.1,
+    "lisere": 4.32,
+    "contour": 0.47,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 26,
+    "corps": 3.02,
+    "lisere": 5.79,
+    "contour": 0.72,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 27,
+    "corps": 1.61,
+    "lisere": 3.89,
+    "contour": 0.55,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 28,
+    "corps": 1.22,
+    "lisere": 2.61,
+    "contour": 0.55,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 29,
+    "corps": 1.95,
+    "lisere": 4.12,
+    "contour": 0.4,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 30,
+    "corps": 1.36,
+    "lisere": 3.06,
+    "contour": 0.48,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 31,
+    "corps": 1.68,
+    "lisere": 4.08,
+    "contour": 0.37,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 32,
+    "corps": 3.68,
+    "lisere": 6.99,
+    "contour": 0.6,
+    "clair": true,
+    "ok": true
+   }
+  ],
+  "vus": 31,
+  "detaches": 28,
+  "deux_fois": 13,
+  "corps_median": 1.95,
+  "tenu": true
+ },
+ "jour_coin_ne": {
+  "noir": 0.0010807291666666667,
+  "moyenne": 0.32961310109195635,
+  "brule": 0.0,
+  "ennemis": [
+   {
+    "id": 2,
+    "corps": 1.37,
+    "lisere": 2.78,
+    "contour": 0.58,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 3,
+    "corps": 3.02,
+    "lisere": 5.24,
+    "contour": 0.66,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 4,
+    "corps": 0.98,
+    "lisere": 2.38,
+    "contour": 0.47,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 5,
+    "corps": 2.16,
+    "lisere": 3.59,
+    "contour": 0.64,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 6,
+    "corps": 2.4,
+    "lisere": 5.89,
+    "contour": 0.56,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 7,
+    "corps": 1.3,
+    "lisere": 2.55,
+    "contour": 0.38,
+    "clair": false,
+    "ok": false
+   },
+   {
+    "id": 8,
+    "corps": 3.19,
+    "lisere": 5.72,
+    "contour": 0.65,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 9,
+    "corps": 1.08,
+    "lisere": 2.86,
+    "contour": 0.45,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 11,
+    "corps": 1.51,
+    "lisere": 3.69,
+    "contour": 0.43,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 12,
+    "corps": 2.35,
+    "lisere": 4.98,
+    "contour": 0.61,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 13,
+    "corps": 1.82,
+    "lisere": 4.91,
+    "contour": 0.45,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 14,
+    "corps": 2.15,
+    "lisere": 4.5,
+    "contour": 0.56,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 16,
+    "corps": 2.28,
+    "lisere": 5.2,
+    "contour": 0.52,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 18,
+    "corps": 3.55,
+    "lisere": 6.96,
+    "contour": 0.71,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 19,
+    "corps": 2.0,
+    "lisere": 5.69,
+    "contour": 0.47,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 20,
+    "corps": 4.01,
+    "lisere": 8.12,
+    "contour": 0.59,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 21,
+    "corps": 2.73,
+    "lisere": 5.53,
+    "contour": 0.54,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 22,
+    "corps": 2.52,
+    "lisere": 5.46,
+    "contour": 0.46,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 23,
+    "corps": 2.39,
+    "lisere": 5.01,
+    "contour": 0.38,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 24,
+    "corps": 2.68,
+    "lisere": 5.65,
+    "contour": 0.59,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 25,
+    "corps": 2.41,
+    "lisere": 5.87,
+    "contour": 0.47,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 26,
+    "corps": 2.09,
+    "lisere": 4.15,
+    "contour": 0.57,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 27,
+    "corps": 2.53,
+    "lisere": 5.69,
+    "contour": 0.51,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 28,
+    "corps": 2.38,
+    "lisere": 4.99,
+    "contour": 0.49,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 29,
+    "corps": 1.7,
+    "lisere": 3.9,
+    "contour": 0.53,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 30,
+    "corps": 2.41,
+    "lisere": 5.7,
+    "contour": 0.49,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 31,
+    "corps": 1.25,
+    "lisere": 2.53,
+    "contour": 0.41,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 32,
+    "corps": 3.93,
+    "lisere": 7.23,
+    "contour": 0.71,
+    "clair": true,
+    "ok": true
+   }
+  ],
+  "vus": 28,
+  "detaches": 27,
+  "deux_fois": 20,
+  "corps_median": 2.365,
+  "tenu": true
+ },
+ "jour_coin_se": {
+  "noir": 0.0004904513888888889,
+  "moyenne": 0.3065091276132455,
+  "brule": 0.0,
+  "ennemis": [
+   {
+    "id": 2,
+    "corps": 2.82,
+    "lisere": 5.04,
+    "contour": 0.69,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 3,
+    "corps": 2.44,
+    "lisere": 3.57,
+    "contour": 0.91,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 4,
+    "corps": 1.77,
+    "lisere": 4.24,
+    "contour": 0.44,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 5,
+    "corps": 2.41,
+    "lisere": 5.92,
+    "contour": 0.45,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 6,
+    "corps": 2.97,
+    "lisere": 6.52,
+    "contour": 0.59,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 7,
+    "corps": 3.1,
+    "lisere": 5.66,
+    "contour": 0.72,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 8,
+    "corps": 1.51,
+    "lisere": 3.65,
+    "contour": 0.39,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 9,
+    "corps": 2.79,
+    "lisere": 6.89,
+    "contour": 0.42,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 10,
+    "corps": 1.66,
+    "lisere": 3.77,
+    "contour": 0.47,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 11,
+    "corps": 2.66,
+    "lisere": 5.22,
+    "contour": 0.53,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 12,
+    "corps": 1.74,
+    "lisere": 3.97,
+    "contour": 0.49,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 13,
+    "corps": 2.16,
+    "lisere": 5.22,
+    "contour": 0.42,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 14,
+    "corps": 2.1,
+    "lisere": 3.63,
+    "contour": 0.56,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 15,
+    "corps": 2.28,
+    "lisere": 5.5,
+    "contour": 0.5,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 16,
+    "corps": 2.21,
+    "lisere": 5.36,
+    "contour": 0.46,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 17,
+    "corps": 1.77,
+    "lisere": 3.38,
+    "contour": 0.44,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 18,
+    "corps": 2.56,
+    "lisere": 5.8,
+    "contour": 0.55,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 19,
+    "corps": 3.58,
+    "lisere": 6.06,
+    "contour": 0.82,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 20,
+    "corps": 1.66,
+    "lisere": 3.68,
+    "contour": 0.53,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 21,
+    "corps": 3.07,
+    "lisere": 5.74,
+    "contour": 0.71,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 22,
+    "corps": 2.13,
+    "lisere": 5.18,
+    "contour": 0.44,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 23,
+    "corps": 1.5,
+    "lisere": 2.86,
+    "contour": 0.34,
+    "clair": false,
+    "ok": false
+   },
+   {
+    "id": 24,
+    "corps": 2.42,
+    "lisere": 5.13,
+    "contour": 0.52,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 25,
+    "corps": 1.65,
+    "lisere": 3.61,
+    "contour": 0.29,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 26,
+    "corps": 1.74,
+    "lisere": 3.75,
+    "contour": 0.81,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 27,
+    "corps": 2.59,
+    "lisere": 4.62,
+    "contour": 0.43,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 28,
+    "corps": 3.01,
+    "lisere": 6.14,
+    "contour": 0.61,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 29,
+    "corps": 2.18,
+    "lisere": 4.59,
+    "contour": 0.47,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 30,
+    "corps": 2.67,
+    "lisere": 5.33,
+    "contour": 0.67,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 31,
+    "corps": 1.33,
+    "lisere": 3.48,
+    "contour": 0.43,
+    "clair": false,
+    "ok": true
+   }
+  ],
+  "vus": 30,
+  "detaches": 29,
+  "deux_fois": 20,
+  "corps_median": 2.245,
+  "tenu": true
+ },
+ "jour_coin_so": {
+  "noir": 0.0009548611111111111,
+  "moyenne": 0.29169004002937526,
+  "brule": 0.0,
+  "ennemis": [
+   {
+    "id": 2,
+    "corps": 2.6,
+    "lisere": 5.28,
+    "contour": 0.68,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 3,
+    "corps": 3.57,
+    "lisere": 6.5,
+    "contour": 0.6,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 5,
+    "corps": 1.83,
+    "lisere": 3.72,
+    "contour": 0.41,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 6,
+    "corps": 1.86,
+    "lisere": 4.0,
+    "contour": 0.33,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 7,
+    "corps": 2.95,
+    "lisere": 5.17,
+    "contour": 0.62,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 8,
+    "corps": 2.9,
+    "lisere": 7.75,
+    "contour": 0.52,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 9,
+    "corps": 2.05,
+    "lisere": 7.56,
+    "contour": 0.41,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 10,
+    "corps": 2.5,
+    "lisere": 5.19,
+    "contour": 0.44,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 11,
+    "corps": 2.58,
+    "lisere": 6.01,
+    "contour": 0.48,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 12,
+    "corps": 2.08,
+    "lisere": 4.62,
+    "contour": 0.42,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 13,
+    "corps": 1.7,
+    "lisere": 4.63,
+    "contour": 0.49,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 14,
+    "corps": 1.78,
+    "lisere": 3.83,
+    "contour": 0.32,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 15,
+    "corps": 2.76,
+    "lisere": 6.46,
+    "contour": 0.52,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 16,
+    "corps": 2.45,
+    "lisere": 3.86,
+    "contour": 0.74,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 17,
+    "corps": 1.58,
+    "lisere": 3.39,
+    "contour": 0.4,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 18,
+    "corps": 1.79,
+    "lisere": 3.98,
+    "contour": 0.46,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 19,
+    "corps": 3.11,
+    "lisere": 6.15,
+    "contour": 0.67,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 20,
+    "corps": 1.88,
+    "lisere": 4.52,
+    "contour": 0.4,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 21,
+    "corps": 2.45,
+    "lisere": 4.21,
+    "contour": 0.58,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 22,
+    "corps": 2.12,
+    "lisere": 3.97,
+    "contour": 0.61,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 23,
+    "corps": 2.14,
+    "lisere": 5.24,
+    "contour": 0.47,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 24,
+    "corps": 3.24,
+    "lisere": 5.72,
+    "contour": 0.63,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 25,
+    "corps": 2.21,
+    "lisere": 4.69,
+    "contour": 0.52,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 26,
+    "corps": 2.08,
+    "lisere": 4.05,
+    "contour": 0.52,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 28,
+    "corps": 1.73,
+    "lisere": 4.68,
+    "contour": 0.46,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 29,
+    "corps": 1.3,
+    "lisere": 2.95,
+    "contour": 0.53,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 30,
+    "corps": 1.59,
+    "lisere": 3.29,
+    "contour": 0.38,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 31,
+    "corps": 2.79,
+    "lisere": 5.26,
+    "contour": 0.6,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 32,
+    "corps": 1.43,
+    "lisere": 3.62,
+    "contour": 0.32,
+    "clair": false,
+    "ok": true
+   }
+  ],
+  "vus": 29,
+  "detaches": 29,
+  "deux_fois": 18,
+  "corps_median": 2.12,
+  "tenu": true
+ },
+ "jour_coin_no": {
+  "noir": 0.0005555555555555556,
+  "moyenne": 0.35124739201307065,
+  "brule": 0.0,
+  "ennemis": [
+   {
+    "id": 2,
+    "corps": 2.6,
+    "lisere": 4.75,
+    "contour": 0.68,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 3,
+    "corps": 1.71,
+    "lisere": 3.79,
+    "contour": 0.5,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 4,
+    "corps": 3.27,
+    "lisere": 5.92,
+    "contour": 0.61,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 5,
+    "corps": 3.13,
+    "lisere": 6.78,
+    "contour": 0.55,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 6,
+    "corps": 1.97,
+    "lisere": 4.96,
+    "contour": 0.48,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 8,
+    "corps": 2.63,
+    "lisere": 4.43,
+    "contour": 0.64,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 9,
+    "corps": 1.55,
+    "lisere": 3.65,
+    "contour": 0.45,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 10,
+    "corps": 1.85,
+    "lisere": 3.91,
+    "contour": 0.7,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 11,
+    "corps": 1.36,
+    "lisere": 3.4,
+    "contour": 0.45,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 12,
+    "corps": 2.94,
+    "lisere": 4.94,
+    "contour": 0.74,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 13,
+    "corps": 1.65,
+    "lisere": 2.97,
+    "contour": 0.38,
+    "clair": false,
+    "ok": false
+   },
+   {
+    "id": 14,
+    "corps": 0.87,
+    "lisere": 1.69,
+    "contour": 0.42,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 15,
+    "corps": 0.91,
+    "lisere": 1.82,
+    "contour": 0.41,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 16,
+    "corps": 2.48,
+    "lisere": 4.7,
+    "contour": 0.56,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 17,
+    "corps": 2.48,
+    "lisere": 4.18,
+    "contour": 0.63,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 18,
+    "corps": 1.66,
+    "lisere": 3.96,
+    "contour": 0.56,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 19,
+    "corps": 1.44,
+    "lisere": 3.1,
+    "contour": 0.46,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 21,
+    "corps": 2.73,
+    "lisere": 5.08,
+    "contour": 0.74,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 22,
+    "corps": 2.05,
+    "lisere": 4.89,
+    "contour": 0.48,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 23,
+    "corps": 1.84,
+    "lisere": 3.48,
+    "contour": 0.57,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 24,
+    "corps": 1.16,
+    "lisere": 2.67,
+    "contour": 0.38,
+    "clair": false,
+    "ok": false
+   },
+   {
+    "id": 25,
+    "corps": 1.83,
+    "lisere": 3.72,
+    "contour": 0.43,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 26,
+    "corps": 2.47,
+    "lisere": 5.08,
+    "contour": 0.72,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 27,
+    "corps": 1.8,
+    "lisere": 3.2,
+    "contour": 0.53,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 28,
+    "corps": 1.96,
+    "lisere": 4.58,
+    "contour": 0.51,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 29,
+    "corps": 1.83,
+    "lisere": 3.97,
+    "contour": 0.46,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 30,
+    "corps": 1.89,
+    "lisere": 3.82,
+    "contour": 0.47,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 31,
+    "corps": 2.01,
+    "lisere": 4.28,
+    "contour": 0.62,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 32,
+    "corps": 2.82,
+    "lisere": 4.76,
+    "contour": 0.76,
+    "clair": true,
+    "ok": true
+   }
+  ],
+  "vus": 29,
+  "detaches": 27,
+  "deux_fois": 12,
+  "corps_median": 1.89,
+  "tenu": true
+ },
+ "radome_centre": {
+  "noir": 0.04887152777777778,
+  "moyenne": 0.26962569716543966,
+  "brule": 0.0,
+  "ennemis": [
+   {
+    "id": 2,
+    "corps": 0.79,
+    "lisere": 2.1,
+    "contour": 0.69,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 4,
+    "corps": 2.29,
+    "lisere": 5.39,
+    "contour": 0.31,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 5,
+    "corps": 2.44,
+    "lisere": 4.99,
+    "contour": 0.57,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 6,
+    "corps": 5.08,
+    "lisere": 9.43,
+    "contour": 0.7,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 7,
+    "corps": 1.59,
+    "lisere": 3.74,
+    "contour": 0.33,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 8,
+    "corps": 3.11,
+    "lisere": 9.94,
+    "contour": 0.54,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 9,
+    "corps": 2.97,
+    "lisere": 8.38,
+    "contour": 0.51,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 10,
+    "corps": 2.14,
+    "lisere": 4.27,
+    "contour": 0.74,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 12,
+    "corps": 3.57,
+    "lisere": 7.87,
+    "contour": 0.64,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 14,
+    "corps": 5.37,
+    "lisere": 10.65,
+    "contour": 0.64,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 15,
+    "corps": 4.34,
+    "lisere": 10.82,
+    "contour": 0.47,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 16,
+    "corps": 2.49,
+    "lisere": 6.32,
+    "contour": 0.5,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 17,
+    "corps": 2.1,
+    "lisere": 8.01,
+    "contour": 0.43,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 18,
+    "corps": 5.85,
+    "lisere": 10.32,
+    "contour": 0.73,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 19,
+    "corps": 2.15,
+    "lisere": 5.28,
+    "contour": 0.37,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 20,
+    "corps": 5.19,
+    "lisere": 9.21,
+    "contour": 0.75,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 22,
+    "corps": 2.26,
+    "lisere": 7.14,
+    "contour": 0.53,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 23,
+    "corps": 2.52,
+    "lisere": 6.7,
+    "contour": 0.42,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 24,
+    "corps": 0.93,
+    "lisere": 3.33,
+    "contour": 0.64,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 25,
+    "corps": 4.27,
+    "lisere": 10.85,
+    "contour": 0.56,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 27,
+    "corps": 1.19,
+    "lisere": 2.67,
+    "contour": 0.85,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 28,
+    "corps": 1.6,
+    "lisere": 3.75,
+    "contour": 0.25,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 29,
+    "corps": 1.76,
+    "lisere": 4.65,
+    "contour": 0.34,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 31,
+    "corps": 1.32,
+    "lisere": 3.35,
+    "contour": 0.46,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 32,
+    "corps": 3.13,
+    "lisere": 7.68,
+    "contour": 0.6,
+    "clair": true,
+    "ok": true
+   }
+  ],
+  "vus": 25,
+  "detaches": 25,
+  "deux_fois": 18,
+  "corps_median": 2.44,
+  "tenu": true
+ },
+ "radome_coin_ne": {
+  "noir": 0.02234375,
+  "moyenne": 0.2858469565138277,
+  "brule": 0.0,
+  "ennemis": [
+   {
+    "id": 2,
+    "corps": 1.8,
+    "lisere": 4.01,
+    "contour": 0.58,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 3,
+    "corps": 3.69,
+    "lisere": 6.44,
+    "contour": 0.55,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 4,
+    "corps": 1.9,
+    "lisere": 4.9,
+    "contour": 0.66,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 6,
+    "corps": 1.94,
+    "lisere": 4.99,
+    "contour": 0.63,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 8,
+    "corps": 5.82,
+    "lisere": 10.34,
+    "contour": 0.85,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 9,
+    "corps": 1.74,
+    "lisere": 5.15,
+    "contour": 0.53,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 11,
+    "corps": 1.99,
+    "lisere": 4.74,
+    "contour": 0.52,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 12,
+    "corps": 3.21,
+    "lisere": 8.38,
+    "contour": 0.54,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 13,
+    "corps": 2.31,
+    "lisere": 5.66,
+    "contour": 0.46,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 14,
+    "corps": 3.45,
+    "lisere": 7.94,
+    "contour": 0.6,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 15,
+    "corps": 2.38,
+    "lisere": 7.18,
+    "contour": 0.5,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 16,
+    "corps": 8.65,
+    "lisere": 25.06,
+    "contour": 0.18,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 17,
+    "corps": 4.3,
+    "lisere": 10.63,
+    "contour": 0.52,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 18,
+    "corps": 5.41,
+    "lisere": 9.53,
+    "contour": 0.78,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 19,
+    "corps": 2.59,
+    "lisere": 8.66,
+    "contour": 0.37,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 20,
+    "corps": 4.8,
+    "lisere": 12.62,
+    "contour": 0.52,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 21,
+    "corps": 2.2,
+    "lisere": 6.08,
+    "contour": 0.63,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 22,
+    "corps": 1.5,
+    "lisere": 4.03,
+    "contour": 0.5,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 23,
+    "corps": 1.45,
+    "lisere": 3.61,
+    "contour": 0.32,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 24,
+    "corps": 2.52,
+    "lisere": 7.35,
+    "contour": 0.6,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 26,
+    "corps": 2.22,
+    "lisere": 6.91,
+    "contour": 0.3,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 27,
+    "corps": 2.1,
+    "lisere": 6.15,
+    "contour": 0.5,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 28,
+    "corps": 1.54,
+    "lisere": 4.37,
+    "contour": 0.54,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 29,
+    "corps": 4.27,
+    "lisere": 11.5,
+    "contour": 0.37,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 30,
+    "corps": 2.22,
+    "lisere": 4.35,
+    "contour": 0.44,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 32,
+    "corps": 2.62,
+    "lisere": 7.45,
+    "contour": 0.54,
+    "clair": true,
+    "ok": true
+   }
+  ],
+  "vus": 26,
+  "detaches": 26,
+  "deux_fois": 18,
+  "corps_median": 2.3449999999999998,
+  "tenu": true
+ },
+ "radome_coin_se": {
+  "noir": 0.03736545138888889,
+  "moyenne": 0.29959677539582263,
+  "brule": 0.0,
+  "ennemis": [
+   {
+    "id": 2,
+    "corps": 0.79,
+    "lisere": 2.29,
+    "contour": 0.66,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 3,
+    "corps": 4.23,
+    "lisere": 8.72,
+    "contour": 0.77,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 4,
+    "corps": 2.24,
+    "lisere": 7.28,
+    "contour": 0.39,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 5,
+    "corps": 1.53,
+    "lisere": 5.61,
+    "contour": 0.44,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 6,
+    "corps": 3.53,
+    "lisere": 9.45,
+    "contour": 0.43,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 7,
+    "corps": 4.24,
+    "lisere": 9.75,
+    "contour": 0.54,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 8,
+    "corps": 1.89,
+    "lisere": 5.67,
+    "contour": 0.34,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 9,
+    "corps": 2.17,
+    "lisere": 7.58,
+    "contour": 0.32,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 10,
+    "corps": 2.5,
+    "lisere": 8.88,
+    "contour": 0.27,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 11,
+    "corps": 1.18,
+    "lisere": 3.48,
+    "contour": 0.22,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 12,
+    "corps": 1.68,
+    "lisere": 5.8,
+    "contour": 0.47,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 13,
+    "corps": 2.31,
+    "lisere": 6.98,
+    "contour": 0.35,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 14,
+    "corps": 4.16,
+    "lisere": 9.03,
+    "contour": 0.7,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 15,
+    "corps": 4.6,
+    "lisere": 12.57,
+    "contour": 0.38,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 16,
+    "corps": 1.64,
+    "lisere": 4.65,
+    "contour": 0.58,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 17,
+    "corps": 2.94,
+    "lisere": 7.56,
+    "contour": 0.44,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 18,
+    "corps": 1.16,
+    "lisere": 3.3,
+    "contour": 0.63,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 19,
+    "corps": 4.93,
+    "lisere": 12.64,
+    "contour": 0.51,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 20,
+    "corps": 1.54,
+    "lisere": 8.42,
+    "contour": 0.27,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 21,
+    "corps": 3.13,
+    "lisere": 6.86,
+    "contour": 0.67,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 22,
+    "corps": 2.59,
+    "lisere": 9.01,
+    "contour": 0.37,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 23,
+    "corps": 3.5,
+    "lisere": 12.34,
+    "contour": 0.38,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 24,
+    "corps": 3.64,
+    "lisere": 12.35,
+    "contour": 0.45,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 25,
+    "corps": 3.22,
+    "lisere": 7.74,
+    "contour": 0.49,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 26,
+    "corps": 3.54,
+    "lisere": 9.98,
+    "contour": 0.55,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 27,
+    "corps": 1.51,
+    "lisere": 4.38,
+    "contour": 0.52,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 28,
+    "corps": 2.98,
+    "lisere": 8.99,
+    "contour": 0.44,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 30,
+    "corps": 4.05,
+    "lisere": 6.63,
+    "contour": 0.45,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 31,
+    "corps": 4.56,
+    "lisere": 9.75,
+    "contour": 0.41,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 32,
+    "corps": 6.36,
+    "lisere": 14.44,
+    "contour": 0.76,
+    "clair": true,
+    "ok": true
+   }
+  ],
+  "vus": 30,
+  "detaches": 30,
+  "deux_fois": 21,
+  "corps_median": 2.96,
+  "tenu": true
+ },
+ "radome_coin_so": {
+  "noir": 0.11032552083333333,
+  "moyenne": 0.31735869710560816,
+  "brule": 0.0,
+  "ennemis": [
+   {
+    "id": 2,
+    "corps": 0.58,
+    "lisere": 1.71,
+    "contour": 0.68,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 3,
+    "corps": 7.67,
+    "lisere": 15.58,
+    "contour": 0.5,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 4,
+    "corps": 6.84,
+    "lisere": 14.15,
+    "contour": 0.89,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 5,
+    "corps": 1.27,
+    "lisere": 3.9,
+    "contour": 0.44,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 6,
+    "corps": 1.06,
+    "lisere": 3.06,
+    "contour": 0.58,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 7,
+    "corps": 0.78,
+    "lisere": 2.2,
+    "contour": 0.7,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 8,
+    "corps": 0.51,
+    "lisere": 1.22,
+    "contour": 0.9,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 9,
+    "corps": 2.66,
+    "lisere": 7.68,
+    "contour": 0.67,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 10,
+    "corps": 2.32,
+    "lisere": 6.85,
+    "contour": 0.52,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 11,
+    "corps": 2.31,
+    "lisere": 6.0,
+    "contour": 0.43,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 12,
+    "corps": 1.4,
+    "lisere": 3.4,
+    "contour": 0.36,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 13,
+    "corps": 0.62,
+    "lisere": 1.91,
+    "contour": 0.64,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 14,
+    "corps": 1.62,
+    "lisere": 4.41,
+    "contour": 0.34,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 15,
+    "corps": 3.87,
+    "lisere": 12.44,
+    "contour": 0.42,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 16,
+    "corps": 2.67,
+    "lisere": 6.32,
+    "contour": 0.54,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 17,
+    "corps": 1.42,
+    "lisere": 4.36,
+    "contour": 0.61,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 18,
+    "corps": 1.68,
+    "lisere": 4.23,
+    "contour": 0.57,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 19,
+    "corps": 3.2,
+    "lisere": 7.57,
+    "contour": 0.45,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 22,
+    "corps": 1.83,
+    "lisere": 3.67,
+    "contour": 0.58,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 23,
+    "corps": 1.08,
+    "lisere": 3.46,
+    "contour": 0.53,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 25,
+    "corps": 1.01,
+    "lisere": 2.97,
+    "contour": 0.54,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 26,
+    "corps": 1.91,
+    "lisere": 6.94,
+    "contour": 0.38,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 27,
+    "corps": 3.32,
+    "lisere": 8.08,
+    "contour": 0.43,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 28,
+    "corps": 1.21,
+    "lisere": 3.59,
+    "contour": 0.48,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 29,
+    "corps": 1.36,
+    "lisere": 3.88,
+    "contour": 0.89,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 30,
+    "corps": 1.46,
+    "lisere": 3.66,
+    "contour": 0.5,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 31,
+    "corps": 2.4,
+    "lisere": 6.66,
+    "contour": 0.47,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 32,
+    "corps": 1.43,
+    "lisere": 3.8,
+    "contour": 0.38,
+    "clair": false,
+    "ok": true
+   }
+  ],
+  "vus": 28,
+  "detaches": 28,
+  "deux_fois": 10,
+  "corps_median": 1.54,
+  "tenu": true
+ },
+ "radome_coin_no": {
+  "noir": 0.06200520833333333,
+  "moyenne": 0.28010288917843534,
+  "brule": 0.0,
+  "ennemis": [
+   {
+    "id": 2,
+    "corps": 1.34,
+    "lisere": 4.1,
+    "contour": 0.55,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 3,
+    "corps": 2.24,
+    "lisere": 7.06,
+    "contour": 0.4,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 4,
+    "corps": 6.81,
+    "lisere": 16.95,
+    "contour": 0.48,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 5,
+    "corps": 4.65,
+    "lisere": 14.78,
+    "contour": 0.44,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 6,
+    "corps": 2.3,
+    "lisere": 7.79,
+    "contour": 0.35,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 8,
+    "corps": 4.23,
+    "lisere": 7.46,
+    "contour": 0.8,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 9,
+    "corps": 4.13,
+    "lisere": 11.87,
+    "contour": 0.37,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 10,
+    "corps": 4.87,
+    "lisere": 12.91,
+    "contour": 0.63,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 11,
+    "corps": 1.17,
+    "lisere": 4.59,
+    "contour": 0.28,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 12,
+    "corps": 5.0,
+    "lisere": 10.43,
+    "contour": 0.51,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 13,
+    "corps": 2.12,
+    "lisere": 5.42,
+    "contour": 0.54,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 14,
+    "corps": 1.54,
+    "lisere": 4.71,
+    "contour": 0.36,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 15,
+    "corps": 1.21,
+    "lisere": 3.48,
+    "contour": 0.32,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 16,
+    "corps": 4.4,
+    "lisere": 8.99,
+    "contour": 0.45,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 17,
+    "corps": 6.7,
+    "lisere": 13.23,
+    "contour": 0.75,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 18,
+    "corps": 1.31,
+    "lisere": 4.47,
+    "contour": 0.37,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 19,
+    "corps": 3.22,
+    "lisere": 9.17,
+    "contour": 0.41,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 20,
+    "corps": 3.47,
+    "lisere": 9.19,
+    "contour": 0.45,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 22,
+    "corps": 2.09,
+    "lisere": 5.72,
+    "contour": 0.41,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 23,
+    "corps": 2.65,
+    "lisere": 5.06,
+    "contour": 0.61,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 24,
+    "corps": 2.21,
+    "lisere": 5.58,
+    "contour": 0.47,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 25,
+    "corps": 4.33,
+    "lisere": 12.32,
+    "contour": 0.54,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 26,
+    "corps": 1.66,
+    "lisere": 4.88,
+    "contour": 0.36,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 27,
+    "corps": 6.15,
+    "lisere": 15.29,
+    "contour": 0.52,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 28,
+    "corps": 4.38,
+    "lisere": 8.63,
+    "contour": 0.82,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 29,
+    "corps": 1.74,
+    "lisere": 6.16,
+    "contour": 0.34,
+    "clair": false,
+    "ok": true
+   },
+   {
+    "id": 30,
+    "corps": 2.54,
+    "lisere": 8.14,
+    "contour": 0.33,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 31,
+    "corps": 2.51,
+    "lisere": 9.19,
+    "contour": 0.42,
+    "clair": true,
+    "ok": true
+   },
+   {
+    "id": 32,
+    "corps": 4.79,
+    "lisere": 9.67,
+    "contour": 0.65,
+    "clair": true,
+    "ok": true
+   }
+  ],
+  "vus": 29,
+  "detaches": 29,
+  "deux_fois": 22,
+  "corps_median": 2.65,
+  "tenu": true
+ }
+}

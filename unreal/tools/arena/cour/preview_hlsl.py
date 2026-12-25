@@ -1,7 +1,9 @@
 """Images de la Cour sans Unreal : le vrai décor C++ (preview_export.sh) habillé par le HLSL de build_cour.py.
 
-Usage : python3 preview_hlsl.py <decor.bin> <nuit|jour|obs> <dossier> [vue ...] [--px=1280] [--spp=48] [--t=0] [--pos=x,y,z --to=x,y,z --fov=]
+Usage : python3 preview_hlsl.py <decor.bin> <nuit|jour|obs|radome> <dossier> [vue ...] [--px=1280] [--spp=48] [--t=0] [--pos=x,y,z --to=x,y,z --fov=]
 Besoins : pip install bpy slangpy OpenEXR ; apt install mesa-vulkan-drivers (Vulkan logiciel).
+
+Le Radôme passe par le même outil (radome/preview_export.sh, HLSL de build_radome.py, valeurs d'arena_render_radome.json).
 
 Trois temps : Cycles donne, par pixel, le point, la normale et les couleurs du sommet ; chaque nœud HLSL est exécuté dessus ;
 Cycles éclaire la scène avec ces matières et les valeurs d'arena_render_cour.json, puis brouillard, brume, flammes, courbe
@@ -25,12 +27,19 @@ sys.path.insert(0, HERE)
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
 opts = dict(a[2:].split("=", 1) for a in sys.argv[1:] if a.startswith("--") and "=" in a)
 sys.argv = sys.argv[:1]
-import check_cour as built   # noqa: E402  exécute build_cour.py avec un faux moteur et garde ses nœuds
+sys.path.insert(0, os.path.join(HERE, "..", "foule"))
+import foule   # noqa: E402
+RADOME = args[1] == "radome"
+if RADOME:
+    sys.path.insert(0, os.path.join(HERE, "..", "radome"))
+    import check_radome as built   # noqa: E402
+else:
+    import check_cour as built   # noqa: E402  exécute build_cour.py avec un faux moteur et garde ses nœuds
 
 REPO, (PATH, PLACE, OUT), VIEWS = built.REPO, args[:3], args[3:]
 PX, SPP, TIME, SS = int(opts.get("px", 1280)), int(opts.get("spp", 48)), float(opts.get("t", 0)), 2
 W, H = PX * SS, PX * SS * 9 // 16
-TITLE = {"nuit": "Nuit", "jour": "Jour", "obs": "Obs"}[PLACE]
+TITLE = {"nuit": "Nuit", "jour": "Jour", "obs": "Obs", "radome": "Radome"}[PLACE]
 DAY = PLACE == "jour"
 TMP = os.path.join(OUT, "_travail_" + PLACE)
 os.makedirs(TMP, exist_ok=True)
@@ -40,6 +49,14 @@ render = json.load(open(os.path.join(REPO, "unreal/BestSlayer/Data/arena_render_
 grade = json.load(open(os.path.join(REPO, "assets/data/arena_grade.json"), encoding="utf-8"))
 look = {**layout["lighting_peint"], **(({**layout["lighting_jour"], **layout["lighting_peint_jour"], **render["jour"]}) if DAY else render["observatoire"] if PLACE == "obs" else render["nuit"])}
 linear = built.script["rgb"]
+if RADOME:   # mêmes valeurs que ABSRadomeArenaActor::BuildLighting
+    own = json.load(open(os.path.join(REPO, "unreal/BestSlayer/Data/arena_render_radome.json"), encoding="utf-8"))
+    arena = json.load(open(os.path.join(REPO, "assets/data/arena_radome.json"), encoding="utf-8"))
+    look = {**arena["look_aaa"], **arena["look_" + arena["time_of_day"]]}
+    profile = grade["profiles"][arena.get("grade_profile_" + arena["time_of_day"], arena["grade_profile"])]
+    look.update(exposure=grade["tonemap"]["exposure"], fog_color=profile.get("fog_color", look.get("fog_color", "#808080")), fog_density=profile.get("fog_density_min", look.get("fog_density", .0012)),
+                vignette_alpha=own["vignette_intensity"])
+    render = {**own, "fog_top_m": 0}
 
 
 # --- HLSL ---------------------------------------------------------------------------------------------------------------
@@ -55,7 +72,9 @@ def gpu(a):
 def load_textures():
     """Toutes les textures et leurs niveaux réduits dans un seul tampon."""
     rows, place, at = [], {}, 0
-    for key, (path, kind) in built.script["TEXTURES"].items():
+    table = {n + "_" + k: ("radome/{}_{}.png".format(n, k), kind) for n in ("asphalt", "concrete", "panel", "rock", "rust", "tundra")
+             for k, kind in (("albedo", "color"), ("normal", "normal"), ("rough", "grey"))} if RADOME else built.script["TEXTURES"]
+    for key, (path, kind) in table.items():
         a = np.asarray(Image.open(os.path.join(REPO, "assets/textures", path)).convert("RGB"), dtype="f") / 255
         if kind == "color":
             a = np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4)
@@ -91,16 +110,18 @@ struct Tx
 };
 #define Texture2DSample(T, S, U) T.pick(U)
 #define Texture2DSampleLevel(T, S, U, L) T.get(U, L)
+#define Texture2DSampleGrad(T, S, U, X, Y) T.get(U, log2(max(max(length(X), length(Y)) * T.size, 1.0)))
+#define RAYHITGROUPSHADER 1
 """
 PIN = {"Pos": "I[0].xyz", "VN": "I[1].xyz", "VC": "I[2].xyz", "VA": "I[2].w", "Uv": "I[3].xy", "TimeS": "gTime", "CamVec": "I[0].xyz",
-       "SunDir": None, "Right": "I[4].xyz", "Up": "I[5].xyz"}
+       "SunDir": None, "Right": "I[4].xyz", "Up": "I[5].xyz", "Bary": "I[3].xy", "Depth": "I[3].z", "Obj": "I[5].xyz"}
 ROWS = 6
 kernels = {}
 
 
 def instance_values(name):
     """Paramètres de l'instance, à défaut ceux de la matière maîtresse."""
-    mi = "/Game/BestSlayer/Arena/Cour/MI_Cour_{}_{}".format(TITLE, name)
+    mi = "/Game/BestSlayer/Arena/Radome/MI_Radome_" + name if RADOME else "/Game/BestSlayer/Arena/Cour/MI_Cour_{}_{}".format(TITLE, name)
     parent = built.parents[mi]
     out = {}
     for (cls, mat), e in built.parameters:
@@ -117,7 +138,7 @@ def run(name, data, only=None):
     n = len(data)
     if name not in kernels:
         parent, values = instance_values(name)
-        nodes = [e for e in built.customs if e.owner == parent and (only is None or e.props["description"].rsplit("_", 1)[1] in only)]
+        nodes = [e for e in built.customs if e.owner == parent and (only is None or e.props["description"].rsplit("_", 1)[-1] in only)]
         body, calls = "", ""
         for k, e in enumerate(nodes):
             params, call, consts = [], [], ""
@@ -125,7 +146,7 @@ def run(name, data, only=None):
                 key = pin.props["input_name"]
                 src = e.links[key]
                 if src.cls == "MaterialExpressionTextureObjectParameter":
-                    at, size = tex_place[src.props["parameter_name"]]
+                    at, size = tex_place[src.props["texture"].name.split("/")[-1] if RADOME else src.props["parameter_name"]]
                     tile = 13.0 if src.props["parameter_name"] == "Bruit" else float(values["Tile"])
                     consts += "Tx {} = {{ {}, {}, {} }};\n".format(key, at, size, tile)
                 elif src.cls == "MaterialExpressionScalarParameter":
@@ -136,10 +157,10 @@ def run(name, data, only=None):
                     params.append("float4 " + key)
                     call.append("I[0]")
                 else:
-                    text = PIN[key]
-                    params.append("{} {}".format("float" if text in ("gTime", "I[2].w") else "float2" if text.endswith(".xy") else "float3", key))
+                    text = "I[4].xyz" if RADOME and key == "CamVec" and name != "Ciel" else PIN[key]
+                    params.append("{} {}".format("float" if text in ("gTime", "I[2].w", "I[3].z") else "float2" if text.endswith(".xy") else "float3", key))
                     call.append(text)
-            body += "float3 node{}({})\n{{\n{}{}\n}}\n".format(k, ", ".join(params), consts, e.props["code"])
+            body += "float3 node{}({})\n{{\n{}{}\n}}\n".format(k, ", ".join(params), consts, e.props["code"].replace("float2(0.01, 0.0) / Tile", "float2(gPix, 0.0) / Tile").replace("float2(0.0, 0.01) / Tile", "float2(0.0, gPix) / Tile"))
             calls += "    gOut[i * {} + {}] = float4(node{}({}), 1.0);\n".format(len(nodes), k, k, ", ".join(call))
         text = PRE + body + """
 [shader("compute")][numthreads(64, 1, 1)] void main(uint3 id : SV_DispatchThreadID)
@@ -150,7 +171,7 @@ def run(name, data, only=None):
 {1}}}
 """.format(ROWS, calls)
         module = device.load_module_from_source("prev_" + name, text)
-        kernels[name] = (device.create_compute_kernel(device.link_program([module], [module.entry_point("main")])), [e.props["description"].rsplit("_", 1)[1] for e in nodes])
+        kernels[name] = (device.create_compute_kernel(device.link_program([module], [module.entry_point("main")])), [{"RadomeCiel": "couleur", "RadomeEtalonnage": "couleur", "RadomeLampe": "lueur"}.get(e.props["description"], e.props["description"].rsplit("_", 1)[-1]) for e in nodes])
     kernel, names = kernels[name]
     result = np.zeros((n, len(names), 4), "f")
     for a in range(0, n, 1 << 19):
@@ -238,6 +259,39 @@ def material(name):
     return m
 
 
+def put(block, name, v, nm, uv, col, tris, frame, shadow):
+    n = len(v)
+    if name not in mats:
+        mats[name] = material(name)
+    index = list(mats).index(name) + 1
+    me = bpy.data.meshes.new(name)
+    me.vertices.add(n)
+    me.vertices.foreach_set("co", ((v @ frame[:3] + frame[3]) * UE2B).astype("f").ravel())
+    me.loops.add(tris.size)
+    me.loops.foreach_set("vertex_index", tris.ravel())
+    me.polygons.add(len(tris))
+    me.polygons.foreach_set("loop_start", np.arange(0, tris.size, 3))
+    me.update(calc_edges=True)
+    me.normals_split_custom_set_from_vertices(((nm @ frame[:3]) * (1, -1, 1)).tolist())
+    one = np.ones((n, 1), "f")
+    misc = np.concatenate([uv, one * (index + 64 * (len(blocks) - 1)), one], 1)
+    for attr, value in (("loc", np.concatenate([v * 0.01, one], 1)), ("ln", np.concatenate([nm, one], 1)),
+                        ("vc", np.concatenate([col[:, :3], one], 1)), ("misc", misc)):
+        me.color_attributes.new(attr, "FLOAT_COLOR", "POINT").data.foreach_set("color", value.astype("f").ravel())
+    me.color_attributes.new("alpha", "FLOAT_COLOR", "POINT")
+    me.materials.append(mats[name])
+    ob = bpy.data.objects.new(block + "_" + name, me)
+    ob.visible_shadow = bool(shadow) and name != "Drap"
+    if block == "OmbreSud":   # bloc bShadowOnly
+        ob.visible_camera = ob.visible_diffuse = ob.visible_glossy = False
+    ob["alpha"] = float(col[0, 3])
+    scene.collection.objects.link(ob)
+    if name == "Drap":   # motif tissé : la quatrième voie voyage dans le bleu de la normale locale, inutile ici
+        ln = np.concatenate([nm, one], 1)
+        ln[:, 2] += 10 * (col[:, 3] > .5)
+        me.color_attributes["ln"].data.foreach_set("color", ln.astype("f").ravel())
+
+
 reader = Reader(PATH)
 mats, blocks, sprites, mist = {}, [], [], []
 for _ in range(reader.i()):
@@ -257,37 +311,45 @@ for _ in range(reader.i()):
         if name == "Brume":
             mist += sorted({(float(z), float(c)) for z, c in zip(v[:, 2], col[:, 0])})
             continue
-        if name not in mats:
-            mats[name] = material(name)
-        index = list(mats).index(name) + 1
-        me = bpy.data.meshes.new(name)
-        me.vertices.add(n)
-        me.vertices.foreach_set("co", ((v @ frame[:3] + frame[3]) * UE2B).astype("f").ravel())
-        me.loops.add(tris.size)
-        me.loops.foreach_set("vertex_index", tris.ravel())
-        me.polygons.add(len(tris))
-        me.polygons.foreach_set("loop_start", np.arange(0, tris.size, 3))
-        me.update(calc_edges=True)
-        me.normals_split_custom_set_from_vertices(((nm @ frame[:3]) * (1, -1, 1)).tolist())
-        one = np.ones((n, 1), "f")
-        misc = np.concatenate([uv, one * (index + 64 * (len(blocks) - 1)), one], 1)
-        for attr, value in (("loc", np.concatenate([v * 0.01, one], 1)), ("ln", np.concatenate([nm, one], 1)),
-                            ("vc", np.concatenate([col[:, :3], one], 1)), ("misc", misc)):
-            me.color_attributes.new(attr, "FLOAT_COLOR", "POINT").data.foreach_set("color", value.astype("f").ravel())
-        me.color_attributes.new("alpha", "FLOAT_COLOR", "POINT")
-        me.materials.append(mats[name])
-        ob = bpy.data.objects.new(block + "_" + name, me)
-        ob.visible_shadow = bool(shadow) and name != "Drap"
-        if block == "OmbreSud":   # bloc bShadowOnly
-            ob.visible_camera = ob.visible_diffuse = ob.visible_glossy = False
-        ob["alpha"] = float(col[0, 3])
-        scene.collection.objects.link(ob)
-        if name == "Drap":   # motif tissé : la quatrième voie voyage dans le bleu de la normale locale, inutile ici
-            ln = np.concatenate([nm, one], 1)
-            ln[:, 2] += 10 * (col[:, 3] > .5)
-            me.color_attributes["ln"].data.foreach_set("color", ln.astype("f").ravel())
+        put(block, name, v, nm, uv, col, tris, frame, shadow)
 
-lights = [(reader.i(), reader.take("<f4", 3)) for _ in range(reader.i())]
+lights = [(reader.i(), reader.take("<f4", 7 if RADOME else 3)) for _ in range(reader.i())]
+if RADOME:   # modules GLB, posés comme ABSRadomeArenaActor::BuildModules
+    poses = [(reader.text(), reader.take("<f4", 12).reshape(4, 3).astype("d")) for _ in range(reader.i())]
+    pieces = [(reader.text(), reader.text(), reader.text(), reader.i()) for _ in range(reader.i())]
+    blocks.append(np.array([[1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, 0]], "d"))
+    shapes = {}
+    folder = os.path.join(REPO, "assets/models/environment")
+    for path in ["radome/env_radome_{}.glb".format(n) for n in ("socle_a", "socle_b", "annexe_gauche", "annexe_droite", "breche", "montagnes", "nature")] + ["fonderie/env_fonderie_caisses.glb", "fonderie/env_fonderie_poutrelles.glb"]:
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=os.path.join(folder, path))
+        view_layer.update()
+        for ob in [o for o in bpy.data.objects if o not in before]:
+            if ob.type == "MESH":
+                me = ob.data
+                me.transform(ob.matrix_world)
+                me.calc_loop_triangles()
+                co, no, tri = np.empty(len(me.vertices) * 3, "f"), np.empty(len(me.loops) * 3, "f"), np.empty(len(me.loop_triangles) * 3, "i4")
+                me.vertices.foreach_get("co", co)
+                me.corner_normals.foreach_get("vector", no)
+                me.loop_triangles.foreach_get("loops", tri)
+                at = np.empty(len(me.loops), "i4")
+                me.loops.foreach_get("vertex_index", at)
+                shapes[(path.split("_", 2)[2][:-4], ob.name.split(".")[0])] = co.reshape(-1, 3)[at] * (100, -100, 100), no.reshape(-1, 3) * (1, -1, 1), tri.reshape(-1, 3)
+            bpy.data.objects.remove(ob)
+    for module, node, mat, shadow in pieces:
+        v, nm, tris = shapes.get((module, node)) or shapes[("nature", node)]
+        where = [f for m, f in poses if m == module]
+        if not where or mat == "Neige":   # plaques découpées par un masque : pas dans cet aperçu
+            continue
+        if mat == "Herbe":
+            where = where[::2]
+        big = np.concatenate([v @ f[:3] + f[3] for f in where])
+        turned = np.concatenate([nm @ f[:3] for f in where])
+        turned /= np.maximum(np.linalg.norm(turned, axis=1), 1e-6)[:, None]
+        n, k = len(v), len(where)
+        put("Module_" + node, mat, big, turned, np.zeros((n * k, 2)), np.tile([.5, 0, 0, 1], (n * k, 1)),
+            np.concatenate([tris + n * i for i in range(k)]), blocks[-1], shadow and not module.startswith("montagne"))
 
 
 # --- Lumières (lux et candelas de BSCourArenaActor) ---------------------------------------------------------------------
@@ -312,19 +374,26 @@ def godot_to_blender(x, y, z):
     return (-z, -x, y)
 
 
-sun = built.script["sun_direction"](look["moon_rotation_deg"] if not DAY else look["sun_rotation_deg"])
-for share, gloss in ((render["star_specular"], 1), (1 - render["star_specular"], 0)):   # SpecularScale : une part avec reflet, une part sans
-    lamp("SUN", linear(look["moon_color"]), look["moon_energy"] * render["star_lux_per_energy"] * share, math.radians(look.get("moon_soft_deg", .9)),
-         direction=[-c for c in godot_to_blender(*sun)], specular=gloss)
-lamp("SUN", linear((1, .87, .70) if DAY else (.80, .83, .90)), render["day_fill_lux" if DAY else "night_fill_lux"], .01, direction=godot_to_blender(sun[0], -math.hypot(sun[0], sun[2]) * math.tan(math.radians(render["fill_elevation_deg"])), sun[2]), shadow=False, specular=0)
-rim = lamp("SUN", linear(look["rim_color"]), look["rim_energy"] * render["rim_lux_per_energy"], .01, direction=(1, 0, 0), shadow=False, specular=0)
-lamp("POINT", linear(look["hero_light_color"]), math.pi * look["hero_light_energy"] * render["hero_cd_per_energy"], .1,
-     at=godot_to_blender(*look["hero_light_offset"]), shadow=False, specular=.2)
-CD = {0: ((1, .62, .32), look["candle_energy"] * render["candle_cd_per_energy"]), 1: (linear(look["brazier_color"]), look["brazier_energy"] * render["brazier_cd_per_energy"]),
-      2: (linear(look["focal_color"]), look["focal_energy"] * render["focal_cd_per_energy"]), 3: ((1, .32, .08), render["door_spill_cd"]),
-      4: (linear((1, .9, .77) if DAY else (.72, .79, .92)), render["day_gallery_cd" if DAY else "gallery_cd"])}
-for kind, p in lights:
-    lamp("POINT", CD[kind][0], math.pi * CD[kind][1], {2: 1.2, 4: .6}.get(kind, .14), at=p * UE2B, shadow=kind == 1 and bool(render.get("brazier_shadows", 0)), specular=0 if kind in (0, 1, 2, 4) else .5)
+sun = built.script["sun_direction"](look["sun_rotation_deg"] if RADOME or DAY else look["moon_rotation_deg"])
+if RADOME:
+    lamp("SUN", linear(look["sun_color"]), look["sun_energy"] * render["sun_lux_per_energy"], math.radians(look["sun_soft_deg"]), direction=[-c for c in godot_to_blender(*sun)])
+    back = built.script["sun_direction"](look["rim_rotation_deg"])
+    lamp("SUN", linear(look["rim_color"]), look["rim_energy"] * render["rim_lux_per_energy"], .01, direction=[-c for c in godot_to_blender(*back)], shadow=False, specular=0)
+    for kind, li in lights:
+        lamp("POINT", li[3:6], math.pi * li[6] * render[("accent_cd_per_energy", "dome_cd_per_energy", "lamp_cd_per_energy")[kind]], .12, at=li[:3] * UE2B, shadow=False, specular=0)
+else:
+    for share, gloss in ((render["star_specular"], 1), (1 - render["star_specular"], 0)):   # SpecularScale : une part avec reflet, une part sans
+        lamp("SUN", linear(look["moon_color"]), look["moon_energy"] * render["star_lux_per_energy"] * share, math.radians(look.get("moon_soft_deg", .9)),
+             direction=[-c for c in godot_to_blender(*sun)], specular=gloss)
+    lamp("SUN", linear((1, .87, .70) if DAY else (.80, .83, .90)), render["day_fill_lux" if DAY else "night_fill_lux"], .01, direction=godot_to_blender(sun[0], -math.hypot(sun[0], sun[2]) * math.tan(math.radians(render["fill_elevation_deg"])), sun[2]), shadow=False, specular=0)
+    rim = lamp("SUN", linear(look["rim_color"]), look["rim_energy"] * render["rim_lux_per_energy"], .01, direction=(1, 0, 0), shadow=False, specular=0)
+    hero_lamp = lamp("POINT", linear(look["hero_light_color"]), math.pi * look["hero_light_energy"] * render["hero_cd_per_energy"], .1,
+         at=godot_to_blender(*look["hero_light_offset"]), shadow=False, specular=.2)
+    CD = {0: ((1, .62, .32), look["candle_energy"] * render["candle_cd_per_energy"]), 1: (linear(look["brazier_color"]), look["brazier_energy"] * render["brazier_cd_per_energy"]),
+          2: (linear(look["focal_color"]), look["focal_energy"] * render["focal_cd_per_energy"]), 3: ((1, .32, .08), render["door_spill_cd"]),
+          4: (linear((1, .9, .77) if DAY else (.72, .79, .92)), render["day_gallery_cd" if DAY else "gallery_cd"])}
+    for kind, p in lights:
+        lamp("POINT", CD[kind][0], math.pi * CD[kind][1], {2: 1.2, 4: .6}.get(kind, .14), at=p * UE2B, shadow=kind == 1 and bool(render.get("brazier_shadows", 0)), specular=0 if kind in (0, 1, 2, 4) else .5)
 
 
 def sky(directions):
@@ -339,8 +408,8 @@ dome = np.stack([np.cos(lat) * np.cos(lon), np.cos(lat) * np.sin(lon), np.sin(la
 panorama = sky(dome)
 if not os.environ.get("BS_GARDER_BAS"):
     panorama[dome[:, 2] < 0] = np.array(linear(look["fog_color"])) * .25   # LowerHemisphereColor
-ambient = np.array(linear(look["ambient_color"]))
-panorama *= (ambient * .33 + ambient @ (.2126, .7152, .0722) * .67) * look["ambient_energy"] * render["sky_light_per_energy"] * render["day_sky_gain" if DAY else "night_sky_gain"] * (np.array(render["day_sky_tint"]) if DAY else 1)
+ambient = np.array(linear(look.get("ambient_color", "#FFFFFF")))
+panorama *= look["ambient_energy"] * render["sky_light_per_energy"] if RADOME else (ambient * .33 + ambient @ (.2126, .7152, .0722) * .67) * look["ambient_energy"] * render["sky_light_per_energy"] * render["day_sky_gain" if DAY else "night_sky_gain"] * (np.array(render["day_sky_tint"]) if DAY else 1)
 env = bpy.data.images.new("ciel", 1024, 512, float_buffer=True, is_data=True)
 env.pixels.foreach_set(np.concatenate([panorama, np.ones((len(panorama), 1))], 1).astype("f").ravel())
 world = bpy.data.worlds.new("Ciel")
@@ -350,7 +419,8 @@ t = world.node_tree.nodes.new("ShaderNodeTexEnvironment")
 t.image = env
 world.node_tree.links.new(t.outputs[0], world.node_tree.nodes["Background"].inputs[0])
 
-if "sans" not in opts:   # héros de 1,8 m au centre
+HORDE = "foule" in opts   # --foule=1 : 30 ennemis, un boss et le héros, vues et mesure de foule.py
+if "sans" not in opts and not HORDE:   # héros de 1,8 m au centre
     bpy.ops.mesh.primitive_cylinder_add(radius=.3, depth=1.8, location=(0, 0, .9))
     m = bpy.data.materials.new("Heros")
     m.use_nodes = True
@@ -414,7 +484,7 @@ def fog(eye, points):
     length = np.linalg.norm(path, axis=1)
     total = np.zeros(len(points))
     d1 = look["fog_density"] * render["fog_density_scale"] / 10
-    d2, off = (.012 if DAY else .04), render["fog_top_m"] - 20
+    d2, off = (0 if RADOME else .012 if DAY else .04), render["fog_top_m"] - 20
     for k in range(24):
         h = eye[2] + path[:, 2] * (k + .5) / 24
         total += (d1 * np.exp2(-render["fog_height_falloff"] * .1 * h) + d2 * np.exp2(-.2 * np.maximum(h - off, 0))) / 24
@@ -458,7 +528,7 @@ def blur(a, radius):
     k = np.exp(-np.arange(-3 * radius, 3 * radius + 1) ** 2 / (2 * radius ** 2))
     k /= k.sum()
     for axis in (0, 1):
-        a = np.apply_along_axis(lambda r: np.convolve(r, k, "same"), axis, a)
+        a = np.apply_along_axis(lambda r: np.convolve(r, k)[len(k) // 2:][:len(r)], axis, a)
     return a
 
 
@@ -472,12 +542,39 @@ def far_colors(ids, base):
         node.inputs["Base Color"].default_value = (*mean_color.get(name, (.15, .15, .15)), 1)
 
 
-for view in VIEWS or ["jeu", "nord", "est"]:
+if "ciel" in opts:   # --ciel=12 : le ciel seul, regard au nord, à 12 degrés de hauteur
+    up_deg = math.radians(float(opts["ciel"]))
+    gx, gy = np.meshgrid(np.linspace(-1, 1, 1280) * math.tan(math.radians(51)), np.linspace(1, -1, 720) * math.tan(math.radians(51)) * 9 / 16)
+    seen = np.stack([math.cos(up_deg) - gy * math.sin(up_deg), -gx, math.sin(up_deg) + gy * math.cos(up_deg)], -1).reshape(-1, 3)
+    seen = sky(seen / np.linalg.norm(seen, axis=1)[:, None]) * .6 * 1.4
+    seen = np.clip(seen * (2.51 * seen + .03) / (seen * (2.43 * seen + .59) + .14), 0, 1) ** (1 / 2.2)
+    Image.fromarray((seen * 255).astype("u1").reshape(720, 1280, 3)).save(os.path.join(OUT, "ciel_{}.png".format(PLACE)))
+    sys.exit(0)
+if "plan" in opts:   # --plan=30 : sol vu de dessus, nord en haut, ± 30 m, sans lumière
+    half, side = float(opts["plan"]), 1000
+    gx, gz = np.meshgrid((np.arange(side) + .5) / side * 2 * half - half, (np.arange(side) + .5) / side * 2 * half - half)
+    spots = np.stack([-gz.ravel() * 100, gx.ravel() * 100, 0 * gx.ravel(), np.full(side * side, 2 * half / side)], 1)
+    flat = run("Piste" if RADOME else "Sol", rows(side * side, r0=spots, r1=np.tile([0, 0, 1], (side * side, 1)), r2=np.ones((side * side, 4)), r3=np.zeros((side * side, 4)), r4=np.tile([0, 0, 1], (side * side, 1))))["couleur"]
+    Image.fromarray((np.clip(flat * 2.5, 0, 1) ** (1 / 2.2) * 255).astype("u1").reshape(side, side, 3)).save(os.path.join(OUT, "plan_{}.png".format(PLACE)))
+    sys.exit(0)
+crowd = foule.Crowd(26.0, 27.0 if RADOME else None, boss="recycleur" if RADOME else "astrarique") if HORDE else None
+view_layer.use_pass_object_index = HORDE
+if HORDE:
+    fill = {"radome": "character_fill_lux", "jour": "day_character_fill_lux"}.get(PLACE, "night_character_fill_lux")
+    foule.fixed_lights(crowd.cast, [-c for c in godot_to_blender(*sun)], render.get(fill, -1), render.get(fill.replace("fill", "key"), 0), linear)
+for view in VIEWS or (list(foule.VIEWS) if HORDE else ["jeu", "nord", "est"]):
     pos, to, fov = CAMS.get(view, CAMS["jeu"])
     if "pos" in opts:
         pos, to = (tuple(map(float, opts[k].split(","))) for k in ("pos", "to"))
     fov = float(opts.get("fov", fov))
     eye, target = np.array(godot_to_blender(*pos)), np.array(godot_to_blender(*to))
+    if HORDE:
+        at, aim, _ = foule.camera(*foule.VIEWS[view])
+        eye, target, fov = np.array(at), np.array(at + aim), 102.0
+        spot, _ = crowd.show(view)
+        if not RADOME:
+            hero_lamp.location = np.array(godot_to_blender(spot[0], 0, spot[1])) + np.array(godot_to_blender(*look["hero_light_offset"]))
+        foule.follow_lights(crowd.cast, aim, foule.rim({"nuit": "cour", "jour": "cour_jour", "obs": "astres_morts"}.get(PLACE, PLACE)), linear)
     quat = Vector(target - eye).to_track_quat("-Z", "Y")
     cam.location, cam.rotation_euler = eye, quat.to_euler()
     cam_data.lens_unit, cam_data.angle = "FOV", math.radians(fov)
@@ -485,11 +582,13 @@ for view in VIEWS or ["jeu", "nord", "est"]:
     focal = W / 2 / math.tan(math.radians(fov) / 2)
     e = math.radians(look.get("rim_elevation_deg", 12))
     flat = Vector((-front[0], -front[1], 0)).normalized()
-    rim.rotation_euler = Vector((flat.x * math.cos(e), flat.y * math.cos(e), -math.sin(e))).to_track_quat("-Z", "Y").to_euler()
+    if not RADOME:
+        rim.rotation_euler = Vector((flat.x * math.cos(e), flat.y * math.cos(e), -math.sin(e))).to_track_quat("-Z", "Y").to_euler()
 
     # 1. points et sommets, un échantillon par pixel
     c.max_bounces = 0
     g = shoot(os.path.join(TMP, "g.exr"), 1, False)
+    foule_index = next(iter(g[next(k for k in g if "Index" in k)].values())) if HORDE else None
     c.max_bounces = 3
     code = np.rint(stack(g["Misc"], "RGB")[:, 2]).astype(int)
     ids, block_of = np.where(code > 0, code % 64, 0), np.maximum(code, 0) // 64
@@ -509,13 +608,14 @@ for view in VIEWS or ["jeu", "nord", "est"]:
         facing = np.clip(np.abs(((position[hit] - eye) * normal[hit]).sum(1)) / distance[hit], .15, 1)
         pixel = distance[hit] / focal / np.sqrt(facing) * .8
         data = rows(len(hit), r0=np.concatenate([loc[hit] * 100, pixel[:, None]], 1), r1=ln[hit],
-                    r2=np.concatenate([vc[hit], motif[hit, None]], 1), r3=misc[hit, :2])
+                    r2=np.concatenate([vc[hit], motif[hit, None]], 1), r3=np.concatenate([misc[hit, :2], distance[hit, None] * 100], 1),
+                    r4=(eye - position[hit]) / distance[hit, None] * (1, -1, 1))
         out = run(name, data)
         # occlusion de matière : elle n'assombrit que l'indirect dans Unreal ; ici, moitié sur la couleur
-        base[hit] = out["couleur"] * (1 - .5 * (1 - out["creux"][:, :1]))
-        mat3[hit] = out["matiere"]
-        emit[hit] = out.get("lueur", 0)
-        turned = out["normale"]
+        base[hit] = out["couleur"] * (1 - .5 * (1 - out["creux"][:, :1])) if "creux" in out else out.get("couleur", 0)
+        mat3[hit] = out.get("matiere", (.6, 0, .4))
+        emit[hit] = out.get("lueur", out.get("reflet", 0))
+        turned = out.get("normale", ln[hit])
         world_n = np.zeros_like(turned)
         for b in np.unique(block_of[hit]):
             s = block_of[hit] == b
@@ -564,8 +664,11 @@ for view in VIEWS or ["jeu", "nord", "est"]:
     image = image / (1 - np.minimum(image, .999))
     exposure = look.get("exposure", 1.05 if PLACE == "obs" else layout.get("lighting_jour" if DAY else "lighting_peint").get("tonemap_exposure", 1.15))
     image *= 2 ** render["exposure_ev"] * exposure
+    if RADOME:   # contraste et saturation du post-traitement, comme l'acteur
+        grey = (image @ np.array([.2722, .6741, .0537]))[..., None]
+        image = (np.maximum(grey + (image - grey) * look["saturation"], 0) / .18) ** look["contrast"] * .18
     small = image[: H // SS // 4 * 4, : W // SS // 4 * 4].reshape(H // SS // 4, 4, W // SS // 4, 4, 3).mean((1, 3))
-    halo = sum(blur(np.minimum(small, 20), r) for r in (2, 6, 16)) / 3
+    halo = sum(blur(np.minimum(small, 20), r * PX / 1280) for r in (2, 6, 16)) / 3
     halo = np.stack([np.asarray(Image.fromarray(halo[..., k].astype("f")).resize((W // SS, H // SS), Image.BICUBIC)) for k in range(3)], -1)
     image = image * (1 - .08 * look["glow_intensity"]) + halo * .08 * look["glow_intensity"]
     yy, xx = np.mgrid[-1:1:image.shape[0] * 1j, -1:1:image.shape[1] * 1j]
@@ -575,6 +678,10 @@ for view in VIEWS or ["jeu", "nord", "est"]:
     image = np.where(image <= .0031308, image * 12.92, 1.055 * image ** (1 / 2.4) - .055)
     flat_rows = rows(image.shape[0] * image.shape[1], r0=image.reshape(-1, 3))
     image = run("Etalonnage", flat_rows)["couleur"].reshape(image.shape)
-    path = os.path.join(OUT, "{}_{}.png".format(PLACE, opts.get("nom", view)))
+    path = os.path.join(OUT, "{}{}_{}.png".format("foule_" * HORDE, PLACE, opts.get("nom", view)))
     Image.fromarray((np.clip(image, 0, 1) * 255 + .5).astype("u1")).save(path)
     print("écrit", path, flush=True)
+    if HORDE:
+        m = foule.measure(np.clip(image, 0, 1), foule_index.reshape(H, W)[::SS, ::SS])
+        foule.record(os.path.join(OUT, "mesures.json"), PLACE + "_" + view, m)
+        print(foule.tell(PLACE + " " + view, m), flush=True)

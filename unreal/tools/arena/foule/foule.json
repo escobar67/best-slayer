@@ -1,0 +1,11 @@
+{
+	"_doc": "Horde des aperçus d'arène (foule.py). dark_below : luminance affichée sous laquelle un pixel est presque noir ; dark_share : part permise ; body_ratio : corps contre décor derrière lui ; edge_ratio : liseré contre ce décor ; color_gap, color_share : part du contour dont l'écart CIELAB avec le décor qui le touche dépasse color_gap ; detached_share : part des ennemis qui doivent tenir la règle ; min_pixels : aire à 960 px de large sous laquelle un ennemi ne compte pas. height_m : hauteurs du jeu (unreal/tools/models.json).",
+	"dark_below": 0.1, "dark_share": 0.15, "body_ratio": 2.0, "edge_ratio": 3.0, "color_gap": 20.0, "color_share": 0.4, "detached_share": 0.9, "min_pixels": 60,
+	"composition": {"faucheur": 14, "tireur": 5, "petard": 5, "tank": 3, "fissureur": 3},
+	"height_m": {"faucheur": 2.0, "tireur": 1.7, "petard": 1.1, "tank": 2.13, "fissureur": 1.2},
+	"boss": {
+		"contremaitre": {"glb": "bos_contremaitre_robot.glb", "clip": "idle", "height_m": 9.41},
+		"astrarique": {"glb": "bos_astrarique_tripo.glb", "clip": "idle", "height_m": 6.67},
+		"recycleur": {"glb": "bos_grand_recycleur_tripo.glb", "clip": "idle", "height_m": 6.97}
+	}
+}

@@ -9,6 +9,7 @@
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Presentation/BSCharacterRimActor.h"
 #include "Presentation/BSPresentationData.h"
 
 namespace
@@ -179,6 +180,10 @@ AActor* BSArenaStage::FindOrSpawnBossDoor(UWorld& World, const FBSArenaStage& St
 
 void BSArenaStage::SpawnCharacterFill(UWorld& World, const FBSArenaStage& Stage)
 {
+	if (Stage.IsValid())
+	{
+		ABSCharacterRim::Raise(World, Stage.MapId);
+	}
 	const FBSPresentationData& P = FBSPresentationData::Get();
 	const float FillLux = Stage.ResolveCharacterFillLux(P.CharacterFillLux);
 	// Première lumière directionnelle de l'arène : la lune de La Fonderie, le soleil du Radôme
