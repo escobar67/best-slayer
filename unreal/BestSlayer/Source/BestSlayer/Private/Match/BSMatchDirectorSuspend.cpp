@@ -70,6 +70,7 @@ bool ABSMatchDirector::Suspend()
 		Save.Offers.Add(Offer);
 	}
 	Save.Offers.Append(KeptOffers);
+	if (!NemesisOffer.Card.IsEmpty()) { Save.Offers.Add(NemesisOffer); } // la carte du bourreau volait encore
 	P->FillSave(Save);
 	const FBSMatchVitals Vitals = Rig->GetVitals();
 	Save.Player.Health = static_cast<double>(Vitals.Health);

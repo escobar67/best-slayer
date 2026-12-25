@@ -5,6 +5,7 @@
 #undef main
 
 #include "Enemies/BSEnemyFx.h"
+#include "Enemies/BSNemesisFx.h"
 #include "Enemies/BSEnemySpecialBrains.h"
 #include "BSBestiaryFixture.h"
 #include "Enemies/BSLateAttack.h"
@@ -297,6 +298,14 @@ int main(int Argc, char** Argv)
 	Shots.push_back({"tard_garde", {.1f, .45f, .8f, .88f}, {},
 		[&](FBSVfxMesh& G, FBSVfxMesh&) { BSEnemyFx::DiveLine(G, FVector(430, 90, 100), FVector(-400, -80, 100), std::min(TimeS / .9f, 1.f), View0(), Green, DiveLook); },
 		[&] { DrawBody(Reaper, FVector(700, -200, 0)); }});
+	// Ton bourreau : la carte volée au bout de son fil, dans la foule, puis rendue à sa mort
+	const FVector ThiefAt(330, 60, 0), ThiefTop(0, 0, 205);
+	const auto ThiefDraw = [&](FBSVfxMesh& G, FBSVfxMesh& D) {
+		if (TimeS < 1.f) { BSNemesisFx::Held(G, D, BSNemesisFx::Aloft(ThiefAt + ThiefTop, FVector(-260, 60, 0), TimeS), ThiefAt + FVector(0, 28, 148), View0()); }
+		else { BSNemesisFx::Freed(G, D, ThiefAt + ThiefTop + FVector(0, 0, BSNemesisFx::LiftCm), Hero + FVector(0, 0, 115), TimeS - 1.f, View0()); } };
+	Shots.push_back({"bourreau", {.4f, 1.12f, 1.5f, 1.72f}, {}, ThiefDraw, [&] { if (TimeS < 1.f) { DrawBody(Reaper, ThiefAt); } }});
+	Shots.push_back({"bourreau_foule", {.4f, 1.12f, 1.5f, 1.72f}, {}, ThiefDraw,
+		[&] { for (size_t I = 5; I < Crowd.size(); ++I) { DrawBody(Reaper, Crowd[I]); } if (TimeS < 1.f) { DrawBody(Reaper, ThiefAt); } }});
 	// Bestiaire : l'entaille sur l'esquive, la note en cône, la hotte déversée, la ferraille qui vole puis se renverse
 	const auto Compass = Body("arpenteur"), Bell = Body("bourdon"), Gleaner = Body("glaneur"), GleanerPour = Body("glaneur_verse");
 	const auto Move = [](const std::string& Key) { for (const auto& One : BSBestiaryFixture::enemiesAfter) { if ("types." + Key == One.Key) { return One.Number; } } std::printf("clé absente : %s\n", Key.c_str()); return 1.f; };

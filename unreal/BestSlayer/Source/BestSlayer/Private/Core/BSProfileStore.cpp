@@ -60,6 +60,15 @@ namespace BSProfileStoreDetail
 		Out.Set("boss_ids", M.Bosses);
 		Out.Set("banc", M.Stamps);
 		Out.Set("essais", M.Tried);
+		if (!M.Stake.empty())
+		{
+			FBSSaveValue& Stake = Out.Edit("bourreau");
+			Stake.Set("carte", M.Stake);
+			Stake.Set("nom", M.StakeName);
+			Stake.Set("rarete", M.StakeRarity);
+		}
+		if (M.bByNemesis) { Out.Set("par_bourreau", true); }
+		if (M.bOffBook) { Out.Set("hors_bourreau", true); }
 		if (M.Pace < 1.0) { Out.Set("pace", M.Pace); }
 		return Out;
 	}
@@ -88,6 +97,11 @@ namespace BSProfileStoreDetail
 		M.Stamps = Int(V["banc"]);
 		M.Tried = V["essais"].AsText();
 		M.Pace = V["pace"].AsDouble(1.0);
+		M.Stake = V["bourreau"]["carte"].AsText();
+		M.StakeName = V["bourreau"]["nom"].AsText();
+		M.StakeRarity = V["bourreau"]["rarete"].AsText();
+		M.bByNemesis = V["par_bourreau"].AsBool(false);
+		M.bOffBook = V["hors_bourreau"].AsBool(false);
 		return M;
 	}
 
@@ -949,6 +963,13 @@ void FBSProfileStore::KeepPromise(const std::string& Card)
 	}
 }
 
+void FBSProfileStore::AvengeNemesis(const FBSNemesisPlan& Plan)
+{
+	const FBSNemesisPlan Held = NemesisPlan();
+	if (Held.TypeId != Plan.TypeId || Held.Card != Plan.Card) { return; }
+	Choose("bourreau", [](FBSSaveValue& P) { BSNemesis::Clear(P); });
+}
+
 void FBSProfileStore::RememberLaunch(const FBSSaveValue& Launch)
 {
 	if (Profile["last_launch"] != Launch)
@@ -1073,6 +1094,12 @@ bool FBSProfileStore::Count(const FUnkept& Match)
 	Run.Set("seed", M.Seed);
 	LastReport = BSMetaModel::ApplyMatch(Profile, Run, Config.Meta);
 	LastReport.Hearth = BSHearth::Apply(Profile, Run, Config.Hearth);
+	if (Result == EBSMatchResult::Lost && !M.bOffBook
+		&& BSNemesis::Fall(Profile, {M.Killer, M.Hero, M.Wave, M.Stake, M.StakeName, M.StakeRarity, M.bByNemesis}, Config.Hearth[BSNemesis::Key]))
+	{
+		LastReport.Hearth.Stolen = Profile[BSNemesis::Key]["nom"].AsText();
+		LastReport.Hearth.Beaten = Int(Profile[BSNemesis::Key]["fois"]);
+	}
 
 	FBSSaveValue Entry = FBSSaveValue::Object();
 	Entry.Set("seed", M.Seed);

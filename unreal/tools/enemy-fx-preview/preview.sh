@@ -4,6 +4,7 @@
 # Filtre « relief » : cône et fissure sur une rampe et une estrade.
 # Filtre « tard » : deuxièmes attaques, plaques de rupture, liens et entaille des Élites.
 # Filtre « bestiaire » : Arpenteur, Bourdon et Glaneur.
+# Filtre « bourreau » : la carte volée par ton dernier tueur, puis rendue.
 # Rendu logiciel approché (vfx-preview), avec les vrais modèles posés. Sans $GODOT, Soigneur et Volant sont absents.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -42,6 +43,6 @@ fi
 g++ -std=c++20 -O2 -DBS_CLOUD_TESTS -I"$BS_HERE/shim" -I"$BS_SRC/Public" -I"$BS_SRC/Private/Tests" -I"$BS_OUT" -o "$BS_OUT/preview" "$HERE/preview.cpp" \
 	"$BS_SRC"/Private/Hero/Common/BSFlatJson.cpp "$BS_SRC"/Private/UI/BSHudModels.cpp "$BS_SRC"/Private/Vfx/BSVfx{Types,Sim,Config,Recipes,Feedback}.cpp \
 	"$BS_SRC"/Private/Presentation/BS{ArrivalFx,AssembleModel,BossArrival,EndShot,ForgeDoorModel,Remains}.cpp "$BS_SRC"/Private/Hero/Control/BSHeroPoseMath.cpp "$BS_SRC"/Private/Bosses/BSRecycleurLogic.cpp \
-	"$BS_SRC"/Private/Vfx/BS{DemainFx,AaaRift}.cpp "$BS_SRC"/Private/Hub/BSHubWaveFx.cpp "$BS_SRC"/Private/Items/BSItemCueFx.cpp "$BS_SRC"/Private/Enemies/BSEnemy{Fx,SpecialBrains,Rules,Brains}.cpp "$BS_SRC"/Private/Enemies/BSLateAttack.cpp "$BS_SRC"/Private/Combat/BSCombatMath.cpp
+	"$BS_SRC"/Private/Vfx/BS{DemainFx,AaaRift}.cpp "$BS_SRC"/Private/Hub/BSHubWaveFx.cpp "$BS_SRC"/Private/Items/BSItemCueFx.cpp "$BS_SRC"/Private/Enemies/BSEnemy{Fx,SpecialBrains,Rules,Brains}.cpp "$BS_SRC"/Private/Enemies/BSLateAttack.cpp "$BS_SRC"/Private/Enemies/BSNemesisFx.cpp "$BS_SRC"/Private/Combat/BSCombatMath.cpp
 "$BS_OUT/preview" "$BS_OUT/raw" "$BS_OUT/corps" "${2:-}"
 python3 "$HERE/../vfx-preview/sheet.py" "$BS_OUT/raw" "$DEST" 3

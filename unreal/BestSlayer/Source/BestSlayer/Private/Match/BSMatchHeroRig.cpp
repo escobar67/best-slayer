@@ -41,6 +41,7 @@
 #include "Presentation/BSPresentationData.h"
 #include "Progression/BSItemCatalog.h"
 #include "Waves/BSMatchFeed.h"
+#include "Waves/BSWaveWorld.h"
 
 namespace
 {
@@ -768,6 +769,8 @@ void UBSMatchHeroRig::TellHurt(const FVector& From, bool bRumble)
 void UBSMatchHeroRig::NoteStriker(const AActor* Source, const FName& SourceId, const FName& Tag)
 {
 	Striker = BSMatchPlay::StrikerOf(BSEnemyWorld::IdOf(Source), SourceId, Tag);
+	const UBSWaveSpawnInfo* Info = UBSWaveSpawnInfo::Of(Source);
+	bStrikerNemesis = Info && Info->bNemesis;
 }
 
 void UBSMatchHeroRig::HandleHurt(const FBSHeroHurtInfo& Hurt)

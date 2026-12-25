@@ -2,6 +2,7 @@
 // Cloud : bash unreal/tools/cloud-tests/run.sh interface. PC : BestSlayer.Interface.*
 // Aperçus : BS_MENU_DUMP=<dossier> bash unreal/tools/cloud-tests/run.sh interface ; python3 unreal/tools/menu_previews.py <dossier>
 #include "BSTestMacros.h"
+#include "Enemies/BSNemesisLines.h"
 
 #if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
 
@@ -1340,6 +1341,64 @@ BS_TEST(FBSRunHudScreensTest, "BestSlayer.Interface.ScreensDrawClean")
 	BS_PASS;
 }
 
+
+BS_TEST(FBSRunHudPaybackTest, "BestSlayer.Interface.CarteReprise")
+{
+	using namespace BSRunHudTestUtil;
+	// Offre reprise à « Ton bourreau » : son titre, et la carte volée se reconnaît parmi les trois
+	const FPlay P(TEXT("fantassin"), {TEXT("lame_aiguisee")});
+	FBSRunOfferView V = Offer(P, {TEXT("vitalite_super_rare"), TEXT("oeil_chasseur"), TEXT("recharge_super_rare")});
+	BS_EQ("trois cartes", V.Cards.Num(), 3);
+	V.bBoss = true;
+	V.BatchTotal = 1;
+	for (FBSOfferCard& Card : V.Cards) { Card.bPayback = true; }
+	V.Cards[1].bYours = true;
+	for (const float W : {1440.f, 1920.f, 2520.f})
+	{
+		FRecorder C(W);
+		BSRunOfferBoard::Paint(C, V);
+		BS_TRUE("écran propre", Fault(C, W < 1500.f ? "hub_bourreau_offre_4_3" : (W > 2000.f ? "hub_bourreau_offre_21_9" : "hub_bourreau_offre")).IsEmpty());
+		BS_TRUE("sa revanche, pas un boss", C.HasText(TEXT("REVANCHE !")) && !C.HasText(TEXT("RÉCOMPENSE DU BOSS !")));
+		BS_TRUE("la sienne est marquée", C.HasText(TEXT("LA TIENNE")));
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSRunHudNemesisNewsTest, "BestSlayer.Interface.TonTueur")
+{
+	using namespace BSRunHudTestUtil;
+	// Sa sortie, sa mort, son départ : lisibles sur une ligne en plein combat comme sur deux au calme, du 4:3 au 21:9
+	FBSNemesisPlan Plan;
+	Plan.TypeId = TEXT("tireur");
+	Plan.CardName = BS_N("Plaques de blindage");
+	FBSNemesisPlan Blown = Plan;
+	Blown.TypeId = TEXT("petard");
+	const TArray<TArray<FString>> Said = {{BSNemesisLines::ArrivesTitle(), BSNemesisLines::Arrives(Plan)}, {BSNemesisLines::AvengedTitle(), BSNemesisLines::Avenged(Plan)},
+		{BSNemesisLines::ArrivesTitle(), BSNemesisLines::Escapes(Plan)}, {BSNemesisLines::ArrivesTitle(), BSNemesisLines::Escapes(Blown)}};
+	for (const float W : {1440.f, 1920.f, 2520.f})
+	{
+		FRecorder C(W);
+		C.Gradient({0.f, 0.f, W, 1080.f}, false, {{0.f, FBSMenuColor::Hex(0x2B3340u)}, {1.f, FBSMenuColor::Hex(0x17191Eu)}});
+		float Top = 60.f;
+		for (int32 I = 0; I < Said.Num() * 2; ++I)
+		{
+			const TArray<FString>& Words = Said[I % Said.Num()];
+			FBSRunHudNewsQueue Queue;
+			FBSRunHudNews News;
+			News.Title = BSLangue::Show(Words[0]);
+			News.Sub = BSLangue::Show(Words[1]);
+			News.Color = FBSMenuColor::Hex(I % Said.Num() == 1 ? 0xFFC93Cu : 0xC8915Au);
+			News.LifeS = 3.2f;
+			Queue.Say(News);
+			Queue.Update(false, 0.f);
+			Queue.Update(false, 0.7f);
+			BS_TRUE("visible", BSRunHudAnnounce::Paint(C, Queue, Top, I < Said.Num(), 1.f, false) > 0.f);
+			Top += I < Said.Num() ? 90.f : 140.f;
+		}
+		BS_TRUE("écran propre", Fault(C, W < 1500.f ? "hub_bourreau_annonces_4_3" : (W > 2000.f ? "hub_bourreau_annonces_21_9" : "hub_bourreau_annonces")).IsEmpty());
+	}
+	BS_PASS;
+}
 
 BS_TEST(FBSRunHudFaceDownTest, "BestSlayer.Interface.FaceDownCards")
 {

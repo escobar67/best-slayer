@@ -940,7 +940,7 @@ int32 UBSMatchHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementList&
 		TextCentered(Out, Layer, Geo, Cx, Under, Left, Readable(BodyFont, 18.f, S, BasePx), WithAlpha(Palette::TextDim, A));
 		Under += Row(28.f) * S;
 	}
-	if (L.Kind == EBSWaveLineKind::BreakNext) { Under += BSHudGuides::PaintComing(Geo, Out, Layer, Under, D.GetRun().GetFlow().GetNewcomers(), A, GuideStyle(S)); }
+	if (L.Kind == EBSWaveLineKind::BreakNext) { Under += BSHudGuides::PaintComing(Geo, Out, Layer, Under, D.GetRun().GetFlow().GetNewcomers(), A, GuideStyle(S), D.GetRun().GetFlow().IsNemesisNear() ? &D.GetRun().GetFlow().GetNemesis() : nullptr); }
 	if (!Event.IsEmpty()) { Under += BSHudGuides::PaintEvent(Geo, Out, Layer, Under, Event, bUrgent, GuideStyle(S)); }
 	OutBottom = Under;
 	if (bEscort)

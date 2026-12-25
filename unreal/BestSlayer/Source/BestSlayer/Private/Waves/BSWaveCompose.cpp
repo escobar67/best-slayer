@@ -315,3 +315,20 @@ TArray<FBSWaveEntry> BSWaveCompose::InsertElites(const TArray<FBSWaveEntry>& Que
 	}
 	return Out;
 }
+
+bool BSWaveCompose::PlaceNemesis(TArray<FBSWaveEntry>& Queue, const FString& TypeId, int32 Pick, const FBSWaveTables& T)
+{
+	if (Queue.Num() == 0)
+	{
+		return false;
+	}
+	FBSWaveEntry* Found = Queue.FindByPredicate([](const FBSWaveEntry& E) { return E.bElite; });
+	if (!Found) { Found = Queue.FindByPredicate([&TypeId](const FBSWaveEntry& E) { return E.TypeId == TypeId; }); }
+	FBSWaveEntry& Place = Found ? *Found : Queue[0];
+	if (!Place.bElite) { Place.InPlaceOf = Place.TypeId; }
+	Place.TypeId = TypeId;
+	Place.bElite = true;
+	Place.bNemesis = true;
+	if (Place.Affix.IsEmpty() && T.Affixes.Num() > 0) { Place.Affix = T.Affixes[FMath::Abs(Pick) % T.Affixes.Num()]; }
+	return true;
+}

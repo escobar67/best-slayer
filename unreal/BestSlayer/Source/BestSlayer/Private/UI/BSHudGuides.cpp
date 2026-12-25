@@ -5,6 +5,7 @@
 #include "Core/BSProfileSubsystem.h"
 #include "CoreGlobals.h"
 #include "Enemies/BSBestiaryLines.h"
+#include "Enemies/BSNemesisLines.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Match/BSMatchPlay.h"
@@ -12,6 +13,8 @@
 
 namespace BSHudGuidesImpl
 {
+	/** Cuivre de « Ton bourreau » : un danger annoncé, pas une attaque. */
+	const FLinearColor NemesisInk(FColor(226, 170, 112));
 	/** Cadre où un lieu compte comme visible (part de l'image). */
 	constexpr float Safe = 0.86f;
 	/** Largeur de la leçon du K.O. (px à 1080p). */
@@ -230,16 +233,26 @@ void BSHudGuides::PaintLesson(const FGeometry& Geo, FSlateWindowElementList& Out
 		BSHudPaint::WithAlpha(BSHudPaint::Palette::Ivory, 0.95f * Look.Alpha), 1.3f, 3);
 }
 
-float BSHudGuides::PaintComing(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float Top, const FString& NewIds, float Alpha, const FStyle& Look)
+float BSHudGuides::PaintComing(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float Top, const FString& NewIds, float Alpha, const FStyle& Look, const FBSNemesisPlan* Nemesis)
 {
 	using namespace BSHudPaint;
-	if (NewIds.IsEmpty()) { return 0.f; }
+	if (Nemesis && !NewIds.IsEmpty())
+	{
+		// Les nouveaux gardent leur règle, le bourreau tient en une ligne : son annonce redira la carte
+		const float Lesson = PaintComing(Geo, Out, Layer, Top, NewIds, Alpha, Look);
+		FString Unsaid;
+		const FString Near = BSNemesisLines::Prowls(*Nemesis, Unsaid);
+		if (Near.IsEmpty()) { return Lesson; }
+		TextCentered(Out, Layer, Geo, Geo.GetLocalSize().X * 0.5f, Top + Lesson, BSHudGuidesImpl::Label(Near), Readable(Look.Body, 21.f, Look.S, Look.BasePx), WithAlpha(BSHudGuidesImpl::NemesisInk, 0.95f * Alpha), 2.f * Look.S);
+		return Lesson + 32.f * Look.S;
+	}
+	if (NewIds.IsEmpty() && !Nemesis) { return 0.f; }
 	const UBSProfileSubsystem* Kept = UBSProfileSubsystem::Get();
 	FString Rule;
-	const FString Line = BSBestiaryLines::Coming(NewIds, Kept ? FString(UTF8_TO_TCHAR(Kept->GetStore().LastFoe().c_str())) : FString(), Rule);
+	const FString Line = Nemesis ? BSNemesisLines::Prowls(*Nemesis, Rule) : BSBestiaryLines::Coming(NewIds, Kept ? FString(UTF8_TO_TCHAR(Kept->GetStore().LastFoe().c_str())) : FString(), Rule);
 	if (Line.IsEmpty()) { return 0.f; }
 	const float Cx = Geo.GetLocalSize().X * 0.5f;
-	TextCentered(Out, Layer, Geo, Cx, Top, BSHudGuidesImpl::Label(Line), Readable(Look.Body, 21.f, Look.S, Look.BasePx), WithAlpha(Palette::Ivory, 0.95f * Alpha), 2.f * Look.S);
+	TextCentered(Out, Layer, Geo, Cx, Top, BSHudGuidesImpl::Label(Line), Readable(Look.Body, 21.f, Look.S, Look.BasePx), WithAlpha(Nemesis ? BSHudGuidesImpl::NemesisInk : Palette::Ivory, 0.95f * Alpha), 2.f * Look.S);
 	if (Rule.IsEmpty()) { return 32.f * Look.S; }
 	// Gris sur un ciel de crépuscule, la règle ne se lisait pas : ivoire, sur un voile d'encre
 	const FText Words = BSHudGuidesImpl::Label(Rule);
