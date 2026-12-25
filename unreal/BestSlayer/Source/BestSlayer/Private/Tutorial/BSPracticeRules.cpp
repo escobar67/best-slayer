@@ -1,6 +1,7 @@
 #include "Tutorial/BSPracticeRules.h"
 
 #include "Enemies/BSBestiaryLines.h"
+#include "Core/BSLangue.h"
 
 namespace BSPracticeRulesDetail
 {
@@ -47,7 +48,7 @@ TArray<FString> BSPractice::FoeOrder()
 FString BSPractice::FoeLabel(const FString& TypeId)
 {
 	FString Title, Rule;
-	return BSBestiaryLines::Line(TypeId, Title, Rule) ? Title : TypeId;
+	return BSBestiaryLines::Line(TypeId, Title, Rule) ? FString(BSLangue::Tr(Title)) : TypeId;
 }
 
 TArray<FString> BSPractice::BossOrder()

@@ -14,7 +14,7 @@ namespace BSPvpHudUtil
 	inline FBSPvpHudFrame Frame()
 	{
 		FBSPvpHudFrame F;
-		F.BossName = TEXT("Le Contremaître");
+		F.BossName = BS_TR("Le Contremaître"); // déjà dans la langue du joueur (BSPvpScreens)
 		F.AffixLabels = {{TEXT("rapide"), TEXT("Rapide")}, {TEXT("blinde"), TEXT("Blindé")}, {TEXT("incendiaire"), TEXT("Incendiaire")}, {TEXT("instable"), TEXT("Instable")}};
 		F.Players.Add({1, TEXT("Fantassin"), false, {}});
 		F.Players.Add({2, TEXT("Sévère"), true, {1240.f, 470.f}});
@@ -122,7 +122,7 @@ BS_TEST(FBSPvpHudVerdictTest, "BestSlayer.PvP.HudVerdict")
 {
 	BSPvpHudUtil::FStage S;
 	S.Run(1.f);
-	S.Hud.Feed.Push(TEXT("decided"), TEXT("Issue"), TEXT("Raison"), EBSPvpTone::Ally);
+	S.Hud.Feed.Push(TEXT("decided"), BS_SAMPLE("Issue"), BS_SAMPLE("Raison"), EBSPvpTone::Ally);
 	S.Hud.Feed.Tick(0.5f);
 	BSPvpRec::FCanvas All;
 	BSPvpHudView::Draw(All, S.Hud);
@@ -277,7 +277,7 @@ BS_TEST(FBSPvpHudKoTest, "BestSlayer.PvP.HudMiseATerre")
 	S.Run(1.f);
 	S.World.Match.OnHeroKilled(2, 1);
 	S.Run(0.3f);
-	BS_TRUE("le joueur le lit au centre", S.Says(TEXT("breach"), TEXT("Vous mettez")));
+	BS_TRUE("le joueur le lit au centre", S.Says(TEXT("breach"), TEXT("Tu mets")));
 	BS_TRUE("et l'entend", S.Sounds.Contains(S.Hud.Cfg.KoSound));
 	// Son Fanal frappé pendant qu'il est ailleurs : une alerte, pas une par coup
 	S.Sounds.Reset();
@@ -289,12 +289,12 @@ BS_TEST(FBSPvpHudKoTest, "BestSlayer.PvP.HudMiseATerre")
 	S.Hud.Update(BSPvpMatchUtil::Dt, S.World.Match, {Blow}, S.F);
 	int32 Rings = 0;
 	for (const FString& Name : S.Hud.TakeSounds()) { Rings += Name == S.Hud.Cfg.DangerSound ? 1 : 0; }
-	BS_TRUE("alerte du Fanal", S.Says(TEXT("breach"), TEXT("Votre Fanal")) && Rings == 1);
+	BS_TRUE("alerte du Fanal", S.Says(TEXT("breach"), TEXT("Ton Fanal")) && Rings == 1);
 	S.F.bFanalWay = true;
 	S.F.FanalRad = 2.3f; // derrière, à droite : la flèche dit où aller
 	S.Run(0.5f);
 	BS_TRUE("alerte du Fanal : tout tient", Check(S.Hud, "hud_alerte"));
-	// Une seule personne sur toutes les annonces : « vous »
+	// Une seule personne sur toutes les annonces : « tu », comme dans le reste du jeu
 	for (const TCHAR* Key : {TEXT("overflow"), TEXT("overflow_sub"), TEXT("overflow_sub_one"), TEXT("overflow_line"), TEXT("breach_closed"), TEXT("gift_in"),
 		TEXT("send_in"), TEXT("champion_in"), TEXT("cursed"), TEXT("defeat_sub"), TEXT("fanal_hit"), TEXT("ko_mine"), TEXT("ko_me"),
 		TEXT("../hud.my_fanal"), TEXT("../lobby.team_mine"), TEXT("../team.mine"), TEXT("../end.reason.fanal_lost"), TEXT("../end.reason.fanal_won"), TEXT("../end.reason.timeout_lost"), TEXT("../end.reason.timeout_won")})
@@ -302,13 +302,13 @@ BS_TEST(FBSPvpHudKoTest, "BestSlayer.PvP.HudMiseATerre")
 		const FString Name(Key);
 		const FString Line = S.Hud.Tr(Name.StartsWith(TEXT("../")) ? FString(TEXT("pvp.")) + Name.Mid(3, Name.Len() - 3) : FString(TEXT("pvp.msg.")) + Name);
 		BS_FALSE("texte présent", Line.Contains(TEXT("pvp.")));
-		for (const TCHAR* We : {TEXT("Ton "), TEXT("TON "), TEXT(" ton "), TEXT("Tu "), TEXT(" tu "), TEXT(" ta "), TEXT("notre"), TEXT("Notre"), TEXT("NOTRE"), TEXT("nous"), TEXT("Nous")}) { BS_FALSE("vouvoiement", Line.Contains(We)); }
+		for (const TCHAR* We : {TEXT("Votre"), TEXT("VOTRE"), TEXT("votre"), TEXT("Vos "), TEXT(" vos "), TEXT("Vous"), TEXT("VOUS"), TEXT("vous"), TEXT("notre"), TEXT("Notre"), TEXT("NOTRE"), TEXT("nous"), TEXT("Nous")}) { BS_FALSE("tutoiement", Line.Contains(We)); }
 	}
 	S.World.Match.OnHeroKilled(3, 4);
 	S.World.Match.OnHeroKilled(1, 2);
 	S.Run(0.3f);
 	BS_TRUE("l'allié tombé, dans le fil", S.Says(TEXT("feed"), TEXT("à terre")));
-	BS_TRUE("son propre vainqueur", S.Says(TEXT("feed"), TEXT("vous met à terre")));
+	BS_TRUE("son propre vainqueur", S.Says(TEXT("feed"), TEXT("te met à terre")));
 	BS_TRUE("mise à terre : tout tient", Check(S.Hud, "hud_ko"));
 	BS_PASS;
 }

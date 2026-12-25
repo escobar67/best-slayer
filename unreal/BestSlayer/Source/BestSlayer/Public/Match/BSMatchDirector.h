@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Bosses/BSBossTeam.h"
 #include "Core/BSRunSave.h"
 #include "Enemies/BSBestiaryMeet.h"
 #include "GameFramework/Actor.h"
@@ -130,6 +131,10 @@ public:
 		void Read(const FBSFlatJson& Feel);
 	};
 	const FFinale& GetFinale() const { return Finale; }
+	/** Tous les alliés présents ont déjà vu entrer ce boss. Nul en solo. */
+	TFunction<bool(const FString& /*BossId*/)> AlliesKnowBoss;
+	/** Un boss fait son entrée : les survivants s'en vont, les cartes attendent. */
+	bool IsBossEntering() const { return bEntrance; }
 	/** Boss vaincu : chaque joueur présent a reçu son offre ; à qui tient les absents de garder la leur. */
 	DECLARE_MULTICAST_DELEGATE_OneParam(FOnBossReward, const FString& /*MinRarity*/);
 	FOnBossReward OnBossReward;
@@ -171,6 +176,8 @@ public:
 	const TArray<FString>& GetFallenBosses() const { return FallenBosses; }
 	/** Type de l'ennemi qui a frappé le joueur de ce poste en dernier ; vide : décor. */
 	FString GetStriker() const;
+	/** Boss debout le plus entamé : son identifiant et la vie qui lui reste, en % (1 à 100) ; 0 : aucun. */
+	int32 GetBossLeft(FString& OutId) const;
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") int32 GetAliveEnemies() const { return Enemies.Num(); }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") ABSBossBase* GetBoss() const { return Boss.Get(); }
 	/** Boss debout ; deux avec le mutateur Double Boss. GetBoss est celui que le joueur vient de frapper. */
@@ -267,6 +274,12 @@ private:
 	/** Niveau, cartes et objets pris, vers les menus, seulement quand ils changent. */
 	void PublishBuild();
 	void SpawnBoss(const FBSMatchBossOrder& Order);
+	/** L'arène se vide devant le boss (bosses.json > retreat) : survivants, tirs et zones de la vague. */
+	void ClearForBoss(const ABSBossBase& Arriving, const FVector& Feet);
+	/** Fin de l'entrée : la garde se réveille, les cartes retenues s'ouvrent. */
+	void TickEntrance();
+	/** Un joueur est parti ou revenu : les boss debout changent de taille avec l'équipe. */
+	void FollowTeam(float Dt);
 	// --- Mutateurs et objets (BSMatchDirectorBuild.cpp) ---
 	/** Mutateurs de la partie : règles des boss, ennemis, nuit, et leur bannière à venir. */
 	void StartMutators();
@@ -315,6 +328,9 @@ private:
 	void SyncStats();
 
 	UFUNCTION() void HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero);
+	/** Chassé par un boss : pas une élimination, mais son expérience reste à l'équipe. */
+	UFUNCTION() void HandleEnemyLeft(ABSEnemyBase* Enemy);
+	int32 XpOf(const ABSEnemyBase& Enemy, const UBSWaveSpawnInfo& Info);
 	UFUNCTION() void HandleBossDied();
 	UFUNCTION() void HandleBossPhase(int32 Phase);
 	UFUNCTION() void HandleBossAdds(ABSBossBase* Caller, FName Type, const TArray<FVector>& Points);
@@ -385,7 +401,8 @@ private:
 	/** Dernier relevé envoyé aux menus : niveau et or restent lisibles une fois la progression fermée. */
 	FBSMatchFeedRun Facts;
 	int32 ShownLevel = 0;
-	int32 ShownCards = -1;
+	/** Empreinte de la liste des cartes déjà envoyée. */
+	uint32 ShownSign = 0;
 	bool bHeroDown = false;
 
 	TArray<TWeakObjectPtr<ABSEnemyBase>> Enemies;
@@ -396,8 +413,13 @@ private:
 	{
 		float Health = -1.f;
 		double HitAt = -100.0;
+		/** Phase au dernier relevé : dit lequel des deux boss vient d'en changer. */
+		int32 Phase = 1;
 	};
 	TArray<FBossSeen> BossSeen;
+	/** Un boss au moins est encore dans son entrée. */
+	bool bEntrance = false;
+	FBSBossTeam BossTeam;
 	/** Boss qui n'est pas le dernier : il tombe sans carillon de victoire. */
 	bool bQuietDeath = false;
 	FBSMatchLoot Loot;

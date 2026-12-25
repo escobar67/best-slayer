@@ -46,10 +46,10 @@ namespace BSTutorialTestUtil
 	inline const FBSMenuCatalog& Catalog()
 	{
 		static FBSMenuCatalog Built;
-		static bool bBuilt = false;
-		if (!bBuilt)
+		static int32 Read = 0;
+		if (Read != BSLangue::Revision())
 		{
-			bBuilt = true;
+			Read = BSLangue::Revision();
 			TArray<FString> Errors;
 			BSMenuCatalog::Build(LoadFiles(), FBSMenuAvailability(), Built, Errors);
 		}
@@ -128,7 +128,7 @@ namespace BSTutorialTestUtil
 		}
 		return FString();
 	}
-	inline FBSMenuHubLabel Label(const FString& Text, float X, float Y, bool bInside, float Distance, const FBSMenuColor& Tint, const TCHAR* Sub = TEXT(""))
+	inline FBSMenuHubLabel Label(const FString& Text, float X, float Y, bool bInside, float Distance, const FBSMenuColor& Tint, const FString& Sub = TEXT(""))
 	{
 		FBSMenuHubLabel L;
 		L.Text = Text;
@@ -145,7 +145,7 @@ namespace BSTutorialTestUtil
 		return {Label(Catalog().T(TEXT("tuto.station.wardrobe")), 300.f, 470.f, false, 11.f, FBSMenuColor{0.4f, 0.8f, 1.f, 1.f}),
 			Label(Catalog().T(TEXT("tuto.station.rift")), 640.f, 420.f, false, 7.f, FBSMenuColor::Hex(0xA45CFF)),
 			Label(Catalog().T(TEXT("tuto.station.cards")), 1330.f, 430.f, true, 1.8f, BSMenuTint::Gold),
-			Label(FString(TEXT("MANNEQUIN")), 960.f, 350.f, false, 5.f, BSMenuTint::Steel, TEXT("42  ·  Finisher  ·  118 dégâts/s"))};
+			Label(BS_SAMPLE("MANNEQUIN", "DUMMY"), 960.f, 350.f, false, 5.f, BSMenuTint::Steel, BS_SAMPLE("42  ·  Finisher  ·  118 dégâts/s", "42  ·  Finisher  ·  118 damage/s"))};
 	}
 }
 
@@ -266,6 +266,18 @@ BS_TEST(FBSTutorialKeysTest, "BestSlayer.Tutorial.Touches")
 	BSTutorial::SetKeySource(nullptr);
 	FBSBindings B = BSSettingsModel::DefaultBindings();
 	const FBSKeyLayout Layout;
+	// La touche affichée suit le clavier du joueur, jamais la langue du jeu
+	FString Shown[2];
+	const FBSKeyLayout Boards[] = {FBSKeyLayout(), FBSKeyLayout::Azerty()};
+	for (int32 I = 0; I < 2; ++I)
+	{
+		for (const TCHAR* Id : {TEXT("move_forward"), TEXT("move_left"), TEXT("move_back"), TEXT("move_right"), TEXT("lock_target"), TEXT("ultimate")})
+		{
+			Shown[I] = Shown[I] + BSTutorialKeys::Label(B, Boards[I], Id, false);
+		}
+	}
+	BS_TRUE("QWERTY", Shown[0] == FString(TEXT("WASDQE")));
+	BS_TRUE("AZERTY", Shown[1] == FString(TEXT("ZQSDAE")));
 	const auto Label = [&B, &Layout](const TCHAR* Action, bool bPad) { return BSTutorialKeys::Label(B, Layout, FString(Action), bPad); };
 	BS_TRUE("marche au stick gauche", Label(TEXT("move_left"), true) == FString(TEXT("Stick G")));
 	BSSettingsModel::Assign(B, "look_left", "F");
@@ -649,8 +661,8 @@ BS_TEST(FBSTutorialMovesTest, "BestSlayer.Tutorial.NomDesEnchainements")
 BS_TEST(FBSPracticeScreensTest, "BestSlayer.Practice.Ecrans")
 {
 	using namespace BSTutorialTestUtil;
-	const TArray<FBSPracticeBoss> Bosses = {{TEXT("contremaitre"), TEXT("Le Contremaître")}, {TEXT("mere_crachat"), TEXT("La Mère-Crachat")},
-		{TEXT("grand_recycleur"), TEXT("Le Grand Recycleur")}, {TEXT("astrarique"), TEXT("L'Astrarique")}};
+	const TArray<FBSPracticeBoss> Bosses = {{TEXT("contremaitre"), BS_TR("Le Contremaître")}, {TEXT("mere_crachat"), BS_TR("La Mère-Crachat")},
+		{TEXT("grand_recycleur"), BS_TR("Le Grand Recycleur")}, {TEXT("astrarique"), BS_TR("L'Astrarique")}};
 	for (const float W : {1920.f, 1440.f})
 	{
 		for (const bool bPad : {false, true})
@@ -665,14 +677,14 @@ BS_TEST(FBSPracticeScreensTest, "BestSlayer.Practice.Ecrans")
 			P.Input(EBSMenuInput::Accept);
 			BS_TRUE("premier boss invoqué", ArgOf(P, TEXT("summon")) == FString(TEXT("contremaitre")));
 			BS_TRUE("bouton du Bourdon", P.GetPage().Find(TEXT("foe.bourdon")) != nullptr);
-			P.SetNotice(Catalog().Texts.Format(TEXT("practice.sheet.summoned"), {TEXT("Le Contremaître")}));
+			P.SetNotice(Catalog().Texts.Format(TEXT("practice.sheet.summoned"), {BS_TR("Le Contremaître")}));
 			Wait(P, 0.5f);
 			FBSPracticeOverlay O(Catalog());
 			O.Aim = Aim();
 			O.Env.bPad = bPad;
 			O.Hero = Fighter(TEXT("severe"));
 			O.Dps = 1284;
-			O.Boss = TEXT("Le Contremaître");
+			O.Boss = BS_TR("Le Contremaître");
 			O.BossRatio = 0.62f;
 			O.Tick(0.1f);
 			BS_TRUE("combat lisible", OverlayFlaws(O, FString(TEXT("hub_entrainement")) + Tail, W).IsEmpty());
@@ -696,10 +708,10 @@ BS_TEST(FBSPracticeScreensTest, "BestSlayer.Practice.Ecrans")
 		FBSPracticeOverlay O(Catalog());
 		O.Aim = Aim();
 		O.Hero = Fighter(TEXT("severe"));
-		O.Boss = TEXT("Le Contremaître");
+		O.Boss = BS_TR("Le Contremaître");
 		O.BossRatio = 1.f;
 		O.Danger.bIntro = true;
-		O.Danger.NoteReveal(TEXT("Le Contremaître"), TEXT("Maître des fourneaux"), FBSMenuColor::Hex(0xFF7A1F));
+		O.Danger.NoteReveal(BS_TR("Le Contremaître"), BS_SAMPLE("Maître des fourneaux", "Master of the Furnaces"), FBSMenuColor::Hex(0xFF7A1F));
 		for (int32 I = 0; I < 8; ++I) { O.Tick(0.1f); }
 		BS_TRUE("entrée du boss lisible", OverlayFlaws(O, FString(TEXT("hub_entrainement_entree")) + Tail, W).IsEmpty());
 		O.Danger.bIntro = false;

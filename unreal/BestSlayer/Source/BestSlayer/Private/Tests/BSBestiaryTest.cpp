@@ -6,6 +6,7 @@
 #ifdef BS_CLOUD_TESTS
 
 #include "BSBestiaryRig.h"
+#include "Enemies/BSBestiaryLines.h"
 
 using namespace BSBestiaryTest;
 
@@ -472,6 +473,53 @@ BS_TEST(FBSBestiaryGuaranteed, "BestSlayer.Bestiary.NewTypeIsSeenOnItsWave")
 		}
 	}
 	BS_TRUE("ils reviennent ensuite", Late > 1000);
+	BS_PASS;
+}
+
+BS_TEST(FBSBestiaryPromise, "BestSlayer.Bestiary.AnnouncedTypeComes")
+{
+	// La pause annonce tout type qui s'ouvre à la vague suivante : jamais là avant, et le plus souvent là tout de suite
+	int32 Told = 0;
+	int32 Kept = 0;
+	for (uint64 Seed = 1; Seed <= 200; ++Seed)
+	{
+		FBSWaveTables T;
+		Tables(Seed, T);
+		FBSRngStreams Rng;
+		Rng.BeginMatch(Seed);
+		for (int32 W = 2; W <= 20; ++W)
+		{
+			std::set<std::string> Seen;
+			for (const FBSWaveEntry& E : BSWaveCompose::Compose(W, TEXT(""), 1, T, *Rng.Stream(TEXT("waves")), *Rng.Stream(TEXT("spawns")))) { Seen.insert(std::string(*E.TypeId)); }
+			for (const FBSWaveValue& V : T.TypeUnlock)
+			{
+				if (static_cast<int32>(V.Value) > W) { BS_TRUE("jamais avant l'annonce", Seen.count(std::string(*V.Id)) == 0); }
+				if (static_cast<int32>(V.Value) != W) { continue; }
+				++Told;
+				Kept += Seen.count(std::string(*V.Id)) ? 1 : 0;
+			}
+		}
+	}
+	std::printf("  annoncés %d, venus %d\n", Told, Kept);
+	BS_TRUE("annonce tenue", Told > 1000 && Kept >= Told * 85 / 100);
+	BS_PASS;
+}
+
+BS_TEST(FBSBestiaryLessons, "BestSlayer.Bestiary.EveryKillerHasALesson")
+{
+	for (const TCHAR* Id : {TEXT("faucheur"), TEXT("tireur"), TEXT("tank"), TEXT("petard"), TEXT("fissureur"), TEXT("soigneur"), TEXT("volant"), TEXT("arpenteur"), TEXT("bourdon"),
+		TEXT("glaneur"), TEXT("contremaitre"), TEXT("mere_crachat"), TEXT("grand_recycleur"), TEXT("astrarique")})
+	{
+		const BSBestiaryLines::FLesson* L = BSBestiaryLines::Lesson(Id);
+		BS_TRUE("leçon courte", L != nullptr && FString(L->Rule).Len() > 20 && FString(L->Rule).Len() <= 68);
+		BS_TRUE("le K.O. dit qui et comment", BSBestiaryLines::Fell(Id).Contains(TEXT(" t'a eu. ")));
+	}
+	BS_TRUE("inconnu : rien", BSBestiaryLines::Fell(TEXT("")).IsEmpty() && BSBestiaryLines::Fell(TEXT("duel")).IsEmpty());
+	FString Rule;
+	BS_TRUE("un nouveau", BSBestiaryLines::Coming(TEXT("tireur"), TEXT("faucheur"), Rule) == FString(TEXT("À partir d'ici : Tireur")) && Rule.IsEmpty());
+	BS_TRUE("deux nouveaux, et celui qui t'a battu garde sa leçon", BSBestiaryLines::Coming(TEXT("tireur,petard"), TEXT("petard"), Rule) == FString(TEXT("À partir d'ici : Tireur, Pétard")) && Rule.StartsWith(TEXT("Un Pétard t'a eu la dernière fois.")));
+	BS_TRUE("rien de neuf : rien", BSBestiaryLines::Coming(TEXT(""), TEXT("petard"), Rule).IsEmpty() && Rule.IsEmpty());
+	BS_FALSE("les Élites aussi", BSBestiaryLines::Coming(BSBestiaryLines::EliteId(), TEXT(""), Rule).IsEmpty());
 	BS_PASS;
 }
 

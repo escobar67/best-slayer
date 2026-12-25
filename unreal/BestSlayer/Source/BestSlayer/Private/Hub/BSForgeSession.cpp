@@ -1,4 +1,5 @@
 #include "Hub/BSForgeSession.h"
+#include "Core/BSLangue.h"
 
 namespace BSForgeSessionDetail
 {
@@ -150,15 +151,15 @@ FBSForgeSheet FBSForgeSession::Build(const FBSForgeAccess& Access, const FBSHero
 	// --- Arme : une ligne par voie ---
 	if (const FBSForgeHero* Hero = Config.FindHero(HeroId))
 	{
-		Out.Weapon = Hero->Weapon;
+		Out.Weapon = BSLangue::Tr(Hero->Weapon);
 		for (const FBSForgeTrack& Track : Hero->Tracks)
 		{
 			FBSForgeSheetRow Row;
 			Row.Kind = EBSForgeRowKind::Track;
 			Row.Action = Track.Action();
 			Row.Id = Track.Id;
-			Row.Label = Track.Label;
-			Row.Desc = Track.Desc;
+			Row.Label = BSLangue::Tr(Track.Label);
+			Row.Desc = BSLangue::Tr(Track.Desc);
 			Row.Art = FString(TEXT("v3/forge_")) + HeroId + TEXT("_") + Track.Id + TEXT(".png");
 			Row.Rank = Forge.TrackRank(Track.Id);
 			Row.Max = Track.MaxRank;
@@ -184,10 +185,10 @@ FBSForgeSheet FBSForgeSession::Build(const FBSForgeAccess& Access, const FBSHero
 			Row.Action = Mutation->Id;
 			Row.Id = Mutation->Id;
 			Row.Pair = Mutation->Pair;
-			Row.Label = Mutation->Label;
-			Row.Desc = Mutation->Desc;
-			Row.Toll = Mutation->Toll;
-			if (!Row.Toll.IsEmpty()) { Row.Note = FString(TEXT("En échange : ")) + Row.Toll + TEXT("."); }
+			Row.Label = BSLangue::Tr(Mutation->Label);
+			Row.Desc = BSLangue::Tr(Mutation->Desc);
+			Row.Toll = Mutation->Toll.IsEmpty() ? FString() : BSLangue::Tr(Mutation->Toll);
+			if (!Row.Toll.IsEmpty()) { Row.Note = BS_SAY("En échange : %s.", Row.Toll); }
 			Row.Art = FString(TEXT("../../unreal/BestSlayer/Data/forge/mut_")) + Mutation->Id + TEXT(".png");
 			Row.Required = Required;
 			Row.bDone = Forge.Mutations().Contains(Mutation->Id);
@@ -214,7 +215,7 @@ FBSForgeSheet FBSForgeSession::Build(const FBSForgeAccess& Access, const FBSHero
 			Row.Kind = EBSForgeRowKind::Mutation;
 			Row.Action = Mutation.Id;
 			Row.Id = Mutation.Id;
-			Row.Label = Mutation.Label;
+			Row.Label = BSLangue::Tr(Mutation.Label);
 			Row.Desc = Data.Texts.Get(TEXT("forge.mutations_open"));
 			Row.Art = FString(TEXT("v3/forge_mut_")) + Mutation.Id + TEXT(".png");
 			Row.Required = Required;
@@ -233,11 +234,10 @@ FBSForgeSheet FBSForgeSession::Build(const FBSForgeAccess& Access, const FBSHero
 		Row.Kind = EBSForgeRowKind::Debt;
 		Row.Action = TEXT("debt");
 		Row.Id = Row.Action;
-		Row.Label = TEXT("Dette de la Faille");
-		Row.Desc = TEXT("Ton prochain coup mortel est effacé : tu te relèves et tout recule.");
-		Row.Lead = TEXT("Efface un coup mortel.");
-		Row.Note = bEither ? TEXT("Payée tout de suite, jusqu’à la fin. Si tu la signes, l’autre dette se ferme.")
-			: TEXT("La Faille se paie tout de suite, sur tes PV max, jusqu’à la fin de la partie.");
+		Row.Label = BS_TR("Dette de la Faille");
+		Row.Desc = BS_TR("Ton prochain coup mortel est effacé : tu te relèves et tout recule.");
+		Row.Note = bEither ? BS_TR("Payée tout de suite, jusqu’à la fin. Si tu la signes, l’autre dette se ferme.")
+			: BS_TR("La Faille se paie tout de suite, sur tes PV max, jusqu’à la fin de la partie.");
 		Row.Art = TEXT("../../unreal/BestSlayer/Data/forge/dette.png");
 		Row.Rank = Forge.Snapshot().Debts;
 		Row.Max = Config.DebtDust.Num();
@@ -254,9 +254,8 @@ FBSForgeSheet FBSForgeSession::Build(const FBSForgeAccess& Access, const FBSHero
 			Other.Kind = EBSForgeRowKind::Debt;
 			Other.Action = TEXT("pact");
 			Other.Id = Other.Action;
-			Other.Label = Config.PactLabel;
-			Other.Desc = Config.PactDesc;
-			Other.Lead = TEXT("Ton ombre frappe.");
+			Other.Label = BSLangue::Tr(Config.PactLabel);
+			Other.Desc = BSLangue::Tr(Config.PactDesc);
 			Other.Note = Row.Note;
 			Other.Art = TEXT("../../unreal/BestSlayer/Data/forge/dette_ombre.png");
 			Other.Rank = Forge.HasPact() ? 1 : 0;
@@ -274,9 +273,9 @@ FBSForgeSheet FBSForgeSession::Build(const FBSForgeAccess& Access, const FBSHero
 		Row.Kind = EBSForgeRowKind::Reroll;
 		Row.Action = TEXT("reroll");
 		Row.Id = Row.Action;
-		Row.Label = TEXT("Relance de cartes");
-		Row.Desc = TEXT("Une relance de plus pour tes prochains niveaux.");
-		Row.Note = TEXT("Vulcain en vend tant que tu as de l’or, chaque fois plus cher.");
+		Row.Label = BS_TR("Relance de cartes");
+		Row.Desc = BS_TR("Une relance de plus pour tes prochains niveaux.");
+		Row.Note = BS_TR("Vulcain en vend tant que tu as de l’or, chaque fois plus cher.");
 		Row.Art = TEXT("../../unreal/BestSlayer/Data/forge/relance.png");
 		Row.Rank = Forge.Snapshot().Rerolls;
 		Row.Required = Config.RerollRankNeeded();
@@ -289,7 +288,7 @@ FBSForgeSheet FBSForgeSession::Build(const FBSForgeAccess& Access, const FBSHero
 	{
 		FBSForgeSheetItem Item;
 		Item.Id = Owned.Id;
-		Item.Name = Owned.Name;
+		Item.Name = BSLangue::Tr(Owned.Name);
 		Item.Count = Owned.Count;
 		Item.bEnchanted = !Owned.EnchantId.IsEmpty();
 		if (const FBSItemDef* Def = Items.Owned(Owned.Id)) { Item.Emblem = BSForgeSheetModel::ItemEmblem(Data.CardArt, *Def); }
@@ -299,7 +298,7 @@ FBSForgeSheet FBSForgeSession::Build(const FBSForgeAccess& Access, const FBSHero
 			if (Rarity.Id == Owned.Rarity)
 			{
 				Item.RarityRank = Rank;
-				Item.RarityLabel = Rarity.Label;
+				Item.RarityLabel = BSLangue::Tr(Rarity.Label);
 				Item.RarityColor = Rarity.Color;
 			}
 			++Rank;
@@ -315,8 +314,8 @@ FBSForgeSheet FBSForgeSession::Build(const FBSForgeAccess& Access, const FBSHero
 			Row.Kind = EBSForgeRowKind::Enchant;
 			Row.Action = Id;
 			Row.Id = Id;
-			Row.Label = Def->Label;
-			Row.Desc = Def->Desc;
+			Row.Label = BSLangue::Tr(Def->Label);
+			Row.Desc = BSLangue::Tr(Def->Desc);
 			Row.Art = BSForgeSessionDetail::EnchantArt(Id);
 			Row.bDone = Item.bEnchanted;
 			const TArray<FBSItemStat> Gain = Config.Enchants.StatsFor(Id, Owned.Rarity);
@@ -334,11 +333,14 @@ FBSForgeSheet FBSForgeSession::Build(const FBSForgeAccess& Access, const FBSHero
 			Row.Kind = EBSForgeRowKind::Burn;
 			Row.Action = FString(TEXT("burn:")) + Owned.Id;
 			Row.Id = Ember;
-			Row.Label = FBSItemCatalog::TextOf(Config.EmberNames, Fuel->Family, TEXT("Brûler"));
-			Row.Desc = FBSItemCatalog::TextOf(Config.EmberTexts, Fuel->Family, FString());
+			Row.Label = BSLangue::Tr(FBSItemCatalog::TextOf(Config.EmberNames, Fuel->Family, BS_N("Brûler")));
+			Row.Desc = BSLangue::Tr(FBSItemCatalog::TextOf(Config.EmberTexts, Fuel->Family, FString()));
 			// Ce qui part, ce qui reste : la règle exacte de FBSWeaponForge::Burn
-			Row.Note = (Owned.Count > 1 ? FString(TEXT("Un exemplaire de ")) + Owned.Name : Owned.Name) + (Fuel->Special.IsEmpty() ? TEXT(" perd ses bonus") : TEXT(" perd ses bonus et son effet"))
-				+ TEXT(" pour toute la partie. La carte compte encore pour tes transformations") + (Item.bEnchanted ? TEXT(" et garde son bonus de sève.") : TEXT("."));
+			const bool bGesture = !Fuel->Special.IsEmpty();
+			const FString Lost = Owned.Count > 1
+				? (bGesture ? BS_SAY("Un exemplaire de %s perd ses bonus et son effet pour toute la partie.", Item.Name) : BS_SAY("Un exemplaire de %s perd ses bonus pour toute la partie.", Item.Name))
+				: (bGesture ? BS_SAY("%s perd ses bonus et son effet pour toute la partie.", Item.Name) : BS_SAY("%s perd ses bonus pour toute la partie.", Item.Name));
+			Row.Note = Lost + TEXT(" ") + (Item.bEnchanted ? BS_TR("La carte compte encore pour tes transformations et garde son bonus de sève.") : BS_TR("La carte compte encore pour tes transformations."));
 			Row.Art = FString(TEXT("../../unreal/BestSlayer/Data/forge/braise_")) + Fuel->Family + TEXT(".png");
 			Row.bDone = Forge.IsBurned(Owned.Id);
 			if (!Row.bDone) { Row.Line = BSForgeSheetModel::Preview(StatMap, Stats, Fuel->Stats, Scales, Data.Texts, -1); }
@@ -419,11 +421,11 @@ FBSForgeAnswer FBSForgeSession::Told(const FString& Request, EBSForgeRefusal Rea
 	if (Out.bOk)
 	{
 		const bool bMutation = Forge.GetConfig().FindMutation(Request) != nullptr;
-		const TCHAR* const Own = ReadBurn(Request, Item) ? TEXT("L’objet a brûlé. Sa braise est à toi.")
-			: Request == TEXT("debt") ? TEXT("La Faille te doit une mort.")
-			: Request == TEXT("pact") ? TEXT("Ton ombre marche avec toi.")
-			: Request == TEXT("reroll") ? TEXT("Une relance de plus.") : nullptr;
-		Out.Text = Own ? FString(Own) : Data.Texts.Get(bEnchant ? TEXT("forge.enchanted") : bMutation ? TEXT("forge.mutated") : TEXT("forge.bought"));
+		if (ReadBurn(Request, Item)) { Out.Text = BS_TR("L’objet a brûlé. Sa braise est à toi."); }
+		else if (Request == TEXT("debt")) { Out.Text = BS_TR("La Faille te doit une mort."); }
+		else if (Request == TEXT("pact")) { Out.Text = BS_TR("Ton ombre marche avec toi."); }
+		else if (Request == TEXT("reroll")) { Out.Text = BS_TR("Une relance de plus."); }
+		else { Out.Text = Data.Texts.Get(bEnchant ? TEXT("forge.enchanted") : bMutation ? TEXT("forge.mutated") : TEXT("forge.bought")); }
 	}
 	else
 	{

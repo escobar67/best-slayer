@@ -111,6 +111,17 @@ bool FBSWaveFlow::IsBossNext() const
 		|| (Tables.Mode.MidBossAfterWaves.IsValidIndex(MidIndex) && Wave >= Tables.Mode.MidBossAfterWaves[MidIndex]);
 }
 
+FString FBSWaveFlow::GetNewcomers() const
+{
+	FString Out;
+	if (Stage != EBSWaveStage::Break || IsBossNext()) { return Out; }
+	for (const auto& Row : Tables.TypeUnlock)
+	{
+		if (FMath::RoundToInt(static_cast<float>(Row.Value)) == Wave + 1) { Out = Out.IsEmpty() ? Row.Id : Out + FString(TEXT(",")) + Row.Id; }
+	}
+	return Out.IsEmpty() && Wave + 1 == Tables.EliteFromWave ? FString(TEXT("elites")) : Out;
+}
+
 double FBSWaveFlow::SoloBreakSeconds(const FBSWaveInput& In) const
 {
 	return FMath::Max(Tables.BreakTime, In.MinBreakSeconds);

@@ -40,6 +40,8 @@ struct BESTSLAYER_API FBSXpCurve
 	/** F4 : partage aux coéquipiers proches (m, part reçue). */
 	float ShareDistanceM = 15.f;
 	float ShareFraction = 1.f;
+	/** Part d'une gemme ramassée par un allié que garde un joueur à terre, où qu'il soit tombé (`xp_downed_share`) ; 0 : rien, comme dans Godot. */
+	float DownedShare = 0.f;
 	/** Rayon d'attraction des gemmes (m), avant les objets. */
 	float PickupRadiusM = 3.f;
 	float GemMagnetAccel = 45.f;

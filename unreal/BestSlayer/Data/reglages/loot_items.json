@@ -787,7 +787,7 @@
 			"shape": "burst",
 			"at": "blow",
 			"radius": 2.8,
-			"damage": 49.0,
+			"damage": 53.0,
 			"delay": 0.8
 		},
 		"geste_sceau_prede": {
@@ -810,7 +810,7 @@
 			"on": "dash_end",
 			"shape": "path",
 			"half_width": 1.0,
-			"damage": 18.0,
+			"damage": 20.0,
 			"delay": 0.15,
 			"pulses": 4,
 			"interval": 0.35,

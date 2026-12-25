@@ -1,4 +1,5 @@
 #include "UI/Menus/BSMenuDraw.h"
+#include "Core/BSLangue.h"
 
 #include "UI/BSComfort.h"
 #include "UI/Menus/BSKeyGlyph.h"
@@ -391,7 +392,7 @@ void BSMenuDraw::Punch(IBSMenuCanvas& C, const FBSMenuPoint& Center, float Size,
 
 void BSMenuDraw::NewTag(IBSMenuCanvas& C, float RightX, float BaselineY)
 {
-	const FString Word = TEXT("Nouveau");
+	const FString Word = BS_TR("Nouveau");
 	const FBSMenuTextStyle Style = BSMenuDraw::Strong(19.f, BSMenuTint::GoldLight);
 	const float W = C.TextWidth(Word, Style);
 	const FBSMenuRect R{RightX - W - 40.f, BaselineY - 23.f, W + 40.f, 32.f};

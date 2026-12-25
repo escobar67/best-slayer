@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "UI/Menus/BSMenuBench.h"
 #include "UI/Menus/BSMenuCatalog.h"
 #include "UI/Menus/BSMenuHearth.h"
 #include "UI/Menus/BSMenuPage.h"
@@ -97,6 +98,13 @@ public:
 	void PresetSeed(const FString& Code) { Launch.SeedText = Code; }
 	/** Entrée qui reçoit le focus à l'ouverture : celle par où le joueur était parti. À appeler avant Resize ; inconnue, elle est ignorée. */
 	void StartOn(const FString& Id) { StartId = Id; }
+	/** Même profil, relu dans une autre langue : les choix en cours restent. */
+	void Reread(const FBSMenuProfile& Fresh)
+	{
+		const bool bTeam = Profile.bTeam;
+		Profile = Fresh;
+		Profile.bTeam = bTeam;
+	}
 
 	EBSMenuHomePhase GetPhase() const { return Phase; }
 	const FBSMenuLaunch& GetLaunch() const { return Launch; }
@@ -146,14 +154,9 @@ private:
 	void PaintMain(IBSMenuCanvas& C) const;
 	void PaintHero(IBSMenuCanvas& C) const;
 	void PaintSetup(IBSMenuCanvas& C) const;
-	void BuildBench(TArray<FBSMenuItem>& Out) const;
 	void PaintBench(IBSMenuCanvas& C) const;
-	/** Poinçons des épreuves choisies. */
-	int32 StampCount() const;
-	/** Poinçons qui compteront vraiment : une partie courte en compte peu. */
-	int32 StampsKept() const;
-	/** Pourquoi cette épreuve ne sert à rien avec la difficulté choisie ; vide : elle compte. */
-	FString WhyIdle(const FBSMenuTrial& Trial) const;
+	FBSMenuBench Bench() const;
+	/** Une épreuve sans effet avec la difficulté choisie se décoche. */
 	void DropIdleTrials();
 	bool CanBench() const { return Profile.Hearth.bOn && Profile.Hearth.bWon && !Profile.bTeam && Catalog.Trials.Num() > 0; }
 	/** Pourquoi cette arène ne s'ouvre pas ; vide : elle s'ouvre. */

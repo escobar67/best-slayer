@@ -1,4 +1,6 @@
 #include "Net/BSNetEvents.h"
+
+#include "Enemies/BSSurvivorExit.h"
 #include "Net/BSNetSounds.h"
 #include "Net/BSNetWire.h"
 
@@ -315,7 +317,7 @@ namespace BSNetEvents
 		case EBSNetEvent::Hazard: return TEXT("nvfffbcfft");
 		case EBSNetEvent::Egg: return TEXT("nvfffft");
 		case EBSNetEvent::Marker: return TEXT("nvcffb");
-		case EBSNetEvent::Downs: return TEXT("(kffv)");
+		case EBSNetEvent::Downs: return TEXT("(kffvk)");
 		case EBSNetEvent::Fx: return TEXT("tP");
 		case EBSNetEvent::Match: return TEXT("tP");
 		case EBSNetEvent::Poi: return TEXT("nvttcb");
@@ -345,7 +347,8 @@ namespace BSNetEvents
 		case EBSNetEvent::Enemy:
 			return E.IntAt(1) > 0 && E.IntAt(1) < EntityKinds().Num() && E.NumAt(3) > 0.f && E.NumAt(7) > 0.f;
 		case EBSNetEvent::Kill:
-			return E.IntAt(0) != 0 && E.IntAt(2) >= 0 && E.IntAt(2) <= static_cast<int32>(EBSNetKill::Fall);
+			return E.IntAt(0) != 0 && E.IntAt(2) >= 0 && E.IntAt(2) <= static_cast<int32>(EBSNetKill::Rift)
+				&& (E.IntAt(2) < static_cast<int32>(EBSNetKill::Flee) || E.IntAt(1) == 0); // un départ n'a pas de tueur
 		case EBSNetEvent::Shot:
 			return Between(E.NumAt(3), 0.f, 1000.f) && Between(E.NumAt(4), 0.f, 20.f) && Between(E.NumAt(6), 0.f, 60.f);
 		case EBSNetEvent::Hero:
@@ -651,4 +654,15 @@ bool FBSNetStatus::FromEvent(const FBSNetEvent& Event, FBSNetStatus& Out)
 	Out.Clock = FMath::Clamp(Event.IntAt(11), 0, 360000);
 	Out.Special = Event.TextAt(12);
 	return true;
+}
+
+EBSNetKill BSNetExit::ToNet(EBSExitStyle Style)
+{
+	return Style == EBSExitStyle::None ? EBSNetKill::Hit : static_cast<EBSNetKill>(static_cast<int32>(EBSNetKill::Flee) + static_cast<int32>(Style) - 1);
+}
+
+EBSExitStyle BSNetExit::FromNet(EBSNetKill How)
+{
+	const int32 Rank = static_cast<int32>(How) - static_cast<int32>(EBSNetKill::Flee) + 1;
+	return Rank >= 1 && Rank <= static_cast<int32>(EBSExitStyle::Rift) ? static_cast<EBSExitStyle>(Rank) : EBSExitStyle::None;
 }

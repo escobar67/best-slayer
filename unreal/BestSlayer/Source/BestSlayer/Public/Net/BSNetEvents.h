@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Net/BSNetInput.h"
+#include "Core/BSLangue.h"
 
 class FBSNetReader;
 class FBSNetWriter;
@@ -59,8 +60,18 @@ enum class EBSNetEvent : uint8
 	Count = 24
 };
 
-/** Manière de mourir. */
-enum class EBSNetKill : uint8 { Hit = 0, Fuse = 1, Fall = 2 };
+/** Manière de disparaître. À partir de Flee, il n'est pas mort : il cède l'arène à un boss (EBSExitStyle, dans le même ordre). */
+enum class EBSNetKill : uint8 { Hit = 0, Fuse = 1, Fall = 2, Flee = 3, Blast = 4, Magnet = 5, Rift = 6 };
+
+enum class EBSExitStyle : uint8;
+
+namespace BSNetExit
+{
+	/** Départ d'un survivant sur le fil ; Hit pour None. */
+	BESTSLAYER_API EBSNetKill ToNet(EBSExitStyle Style);
+	/** None : une vraie mort. */
+	BESTSLAYER_API EBSExitStyle FromNet(EBSNetKill How);
+}
 
 /** Geste d'un héros rejoué par les invités (présentation seulement). Attack à Special : numéros réservés, plus envoyés (trames de commandes). Item : rang sur deux chiffres puis objet, ou « * » puis effet. Pace : BSNetMotion::Pack. */
 enum class EBSNetHeroAct : uint8 { None = 0, Attack = 1, Dash = 2, Jump = 3, Skill = 4, Ultimate = 5, Special = 6, Transform = 7, Left = 8, Item = 9, Pace = 10, Breath = 11, Overflow = 12 };
@@ -205,7 +216,8 @@ struct BESTSLAYER_API FBSNetWhisper
 
 namespace BSNetEvents
 {
-	constexpr int32 TextMax = 64;
+	/** Une annonce voyage en français avec ses morceaux (BSLangue::Pack) ; chacun la lit dans sa langue. */
+	constexpr int32 TextMax = 200;
 	/** Champs libres au plus : le plus long est un coup de boss (FBSNetStrike::ToEvent), six valeurs et ses directions. */
 	constexpr int32 ParamsMax = 13;
 	constexpr int32 GroupMax = 8;

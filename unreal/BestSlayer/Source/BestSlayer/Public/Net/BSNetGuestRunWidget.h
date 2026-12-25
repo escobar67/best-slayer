@@ -13,6 +13,7 @@
 #include "UI/Hud/BSRunOfferReserve.h"
 #include "UI/Menus/BSMenuCatalog.h"
 #include "UI/Menus/BSTextFit.h"
+#include "Core/BSLangue.h"
 #include "BSNetGuestRunWidget.generated.h"
 
 class ABSNetGuestController;
@@ -67,6 +68,8 @@ private:
 	FBSFlatJson Loot;
 	FBSTransformations Forms;
 	FBSRunHudStatBook Book;
+	/** Langue des noms et des libellés déjà lus (BSLangue::Revision). */
+	int32 BookLangue = 1;
 	FBSRunHudBoard Board;
 	FBSRunHudView View;
 	FBSRunHudSheetView Sheet;
@@ -82,6 +85,9 @@ private:
 	FBSRunFirstOffers First;
 	float DownFor = 0.f;
 	int32 SeenPicked = -1;
+	/** Ce que la pause et l'écran de fin montrent déjà : signature des cartes et niveau. */
+	uint32 SentSign = 0;
+	int32 SentLevel = -1;
 	/** Mutateurs dont les images sont déjà demandées. */
 	TArray<FString> SeenRules;
 	/** XP de bourse pleine déjà annoncée. */

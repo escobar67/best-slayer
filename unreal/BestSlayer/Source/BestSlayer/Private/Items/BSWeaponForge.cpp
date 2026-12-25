@@ -3,6 +3,7 @@
 #include "Items/BSItemGesture.h"
 
 #include "BSItemsJson.h"
+#include "Core/BSLangue.h"
 
 #include <cmath>
 
@@ -561,34 +562,38 @@ EBSForgeRefusal FBSWeaponForge::Burn(const FString& ItemId, const FBSForgeAccess
 	return EBSForgeRefusal::None;
 }
 
+FString FBSForgeNote::Told() const
+{
+	return Toll.IsEmpty() ? Effect : Effect + TEXT(" ") + BS_SAY("En échange : %s.", Toll);
+}
+
 TArray<FBSForgeNote> FBSWeaponForge::Notes(int32 DebtsSpent) const
 {
 	TArray<FBSForgeNote> Out;
+	const FString Folder = TEXT("../../unreal/BestSlayer/Data/forge/");
 	for (const FString& Id : State.Mutations)
 	{
-		if (const FBSForgeMutation* M = Config->FindMutation(Id)) { Out.Add(FBSForgeNote{M->Label, M->Toll.IsEmpty() ? M->Desc : M->Desc + TEXT(" ") + M->Toll + TEXT(".")}); }
+		const FBSForgeMutation* M = Config->FindMutation(Id);
+		if (M == nullptr) { continue; }
+		Out.Add(FBSForgeNote{BSLangue::Tr(M->Label), BSLangue::Tr(M->Desc), M->Toll.IsEmpty() ? FString() : FString(BSLangue::Tr(M->Toll)), BS_TR("Mutation"), Folder + TEXT("mut_") + Id + TEXT(".png")});
 	}
 	for (const FBSTextPair& Ember : Config->Embers)
 	{
 		int32 Lit = 0;
 		for (const FString& Gift : State.Gifts) { Lit += Gift == Ember.Value ? 1 : 0; }
 		if (Lit == 0) { continue; }
-		const FString Name = FBSItemCatalog::TextOf(Config->EmberNames, Ember.Key, Ember.Key);
-		Out.Add(FBSForgeNote{Lit > 1 ? Name + TEXT(" ×") + FString::FromInt(Lit) : Name, FBSItemCatalog::TextOf(Config->EmberTexts, Ember.Key, FString())});
+		const FString Name = BSLangue::Tr(FBSItemCatalog::TextOf(Config->EmberNames, Ember.Key, Ember.Key));
+		Out.Add(FBSForgeNote{Lit > 1 ? Name + TEXT(" ×") + FString::FromInt(Lit) : Name, BSLangue::Tr(FBSItemCatalog::TextOf(Config->EmberTexts, Ember.Key, FString())), FString(), BS_TR("Braise"), Folder + TEXT("braise_") + Ember.Key + TEXT(".png")});
 	}
+	const auto Price = [](double Kept) { return BS_SAY("−%d %% de PV max", FMath::RoundToInt(100.0 * (1.0 - Kept))); };
 	if (State.Debts > 0)
 	{
 		const int32 Left = FMath::Max(State.Debts - DebtsSpent, 0);
-		const int32 Lost = FMath::RoundToInt(100.0 * (1.0 - FMath::Pow(Config->DebtHealth, static_cast<double>(State.Debts))));
-		Out.Add(FBSForgeNote{State.Debts > 1 ? FString(TEXT("Dettes de la Faille ×")) + FString::FromInt(State.Debts) : FString(TEXT("Dette de la Faille")),
-			(Left > 0 ? FString::FromInt(Left) + (Left > 1 ? TEXT(" restantes : chacune efface un coup mortel.") : TEXT(" restante : elle efface un coup mortel."))
-				: FString(State.Debts > 1 ? TEXT("Soldées : elles t’ont relevé.") : TEXT("Soldée : elle t’a relevé."))) + TEXT(" −") + FString::FromInt(Lost) + TEXT(" % de PV max.")});
+		const FString Fate = Left > 0 ? BS_COUNT(Left, "%d restante : elle efface un coup mortel.", "%d restantes : chacune efface un coup mortel.")
+			: FString(State.Debts > 1 ? BS_TR("Soldées : elles t’ont relevé.") : BS_TR("Soldée : elle t’a relevé."));
+		Out.Add(FBSForgeNote{State.Debts > 1 ? BS_SAY("Dettes de la Faille ×%d", State.Debts) : FString(BS_TR("Dette de la Faille")), Fate, Price(FMath::Pow(Config->DebtHealth, static_cast<double>(State.Debts))), BS_TR("Dette"), Folder + TEXT("dette.png")});
 	}
-	if (HasPact())
-	{
-		const int32 Lost = FMath::RoundToInt(100.0 * (1.0 - Config->PactHealth()));
-		Out.Add(FBSForgeNote{Config->PactLabel, Config->PactDesc + TEXT(" −") + FString::FromInt(Lost) + TEXT(" % de PV max.")});
-	}
+	if (HasPact()) { Out.Add(FBSForgeNote{BSLangue::Tr(Config->PactLabel), BSLangue::Tr(Config->PactDesc), Price(Config->PactHealth()), BS_TR("Dette"), Folder + TEXT("dette_ombre.png")}); }
 	return Out;
 }
 
@@ -637,32 +642,32 @@ FString FBSWeaponForge::RefusalText(EBSForgeRefusal Reason, const TArray<FBSReso
 	{
 	case EBSForgeRefusal::None: return FString();
 	case EBSForgeRefusal::Unavailable: break;
-	case EBSForgeRefusal::Unknown: return TEXT("Service inconnu");
-	case EBSForgeRefusal::MaxRank: return TEXT("Arme au rang maximal");
-	case EBSForgeRefusal::TrackMax: return TEXT("Voie au maximum");
-	case EBSForgeRefusal::MutationActive: return TEXT("Mutation active");
+	case EBSForgeRefusal::Unknown: return BS_TR("Service inconnu");
+	case EBSForgeRefusal::MaxRank: return BS_TR("Arme au rang maximal");
+	case EBSForgeRefusal::TrackMax: return BS_TR("Voie au maximum");
+	case EBSForgeRefusal::MutationActive: return BS_TR("Mutation active");
 	case EBSForgeRefusal::RankRequired:
-		return FString(TEXT("Arme +")) + FString::FromInt(Config->MutationRankFor(State.Mutations.Num())) + TEXT(" requise");
+		return BS_SAY("Arme +%d requise", Config->MutationRankFor(State.Mutations.Num()));
 	case EBSForgeRefusal::Cost:
 	{
 		// Vide si le joueur a gagné de quoi payer depuis le refus : la phrase générale sert alors
 		const FString Missing = Wallet->Refusal(Cost);
-		if (!Missing.IsEmpty()) { return Missing; }
+		if (!Missing.IsEmpty()) { return BSLangue::Show(Missing); }
 		break;
 	}
-	case EBSForgeRefusal::NoEffect: return TEXT("Sans effet : déjà au maximum");
-	case EBSForgeRefusal::EnchantNotOwned: return TEXT("Objet absent");
-	case EBSForgeRefusal::Enchanted: return TEXT("Déjà enchanté");
-	case EBSForgeRefusal::EnchantNotOffered: return TEXT("Proposition expirée");
-	case EBSForgeRefusal::PathClosed: return TEXT("Tu as pris l’autre voie");
-	case EBSForgeRefusal::MutationMax: return TEXT("Deux mutations par partie");
-	case EBSForgeRefusal::WeaponUnfinished: return FString(TEXT("Arme +")) + FString::FromInt(Config->RerollRankNeeded()) + TEXT(" requise");
-	case EBSForgeRefusal::DebtMax: return TEXT("La Faille ne prête plus");
-	case EBSForgeRefusal::NotBurnable: return TEXT("Cet objet ne brûle pas");
-	case EBSForgeRefusal::Burned: return TEXT("Déjà brûlé");
+	case EBSForgeRefusal::NoEffect: return BS_TR("Sans effet : déjà au maximum");
+	case EBSForgeRefusal::EnchantNotOwned: return BS_TR("Objet absent");
+	case EBSForgeRefusal::Enchanted: return BS_TR("Déjà enchanté");
+	case EBSForgeRefusal::EnchantNotOffered: return BS_TR("Proposition expirée");
+	case EBSForgeRefusal::PathClosed: return BS_TR("Tu as pris l’autre voie");
+	case EBSForgeRefusal::MutationMax: return BS_TR("Deux mutations par partie");
+	case EBSForgeRefusal::WeaponUnfinished: return BS_SAY("Arme +%d requise", Config->RerollRankNeeded());
+	case EBSForgeRefusal::DebtMax: return BS_TR("La Faille ne prête plus");
+	case EBSForgeRefusal::NotBurnable: return BS_TR("Cet objet ne brûle pas");
+	case EBSForgeRefusal::Burned: return BS_TR("Déjà brûlé");
 	case EBSForgeRefusal::Count: break;
 	}
-	return TEXT("Le forgeron est disponible entre les vagues");
+	return BS_TR("Le forgeron est disponible entre les vagues");
 }
 
 void FBSWeaponForge::Restore(const FBSForgeSnapshot& Data)

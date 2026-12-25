@@ -710,6 +710,24 @@ void UBSModelPresenter::TickCorpse(ABSEnemyBase* Enemy, float Dt)
 {
 	const int32 Phase = static_cast<int32>(Enemy->GetPhase());
 	USkeletalMeshComponent* Body = Enemy->GetMesh();
+	if (Enemy->HasLeft())
+	{
+		// Il cède l'arène, vivant : sa matière se défait en route, sans chute, ni souffle, ni cendre
+		const float K = Enemy->GetExit().Undone(Enemy->GetExitTime());
+		CorpseParts.Follow(*Enemy, *Body, CorpseSkin, K, Enemy->GetExit().Size(Enemy->GetExitTime())); // lanterne du Soigneur
+		if (K <= 0.f || CorpseEnd < -1.5f) { return; }
+		if (!CorpseSkin.IsWorn())
+		{
+			CorpseSkin.Measure(*Body);
+			if (!CorpseSkin.Wear(*Body, FBSDissolveSkin::SharedLook(), FBSDissolveSkin::SharedLook().TintOf(Enemy->EnemyId.ToString())))
+			{
+				CorpseEnd = -2.f; // matériau absent : il reste entier jusqu'au bout de sa sortie
+				return;
+			}
+		}
+		CorpseSkin.Set(*Body, K);
+		return;
+	}
 	if (Phase != BSClipRules::EnemyDead)
 	{
 		LastLivePhase = Phase;
@@ -753,6 +771,7 @@ void UBSModelPresenter::TickCorpse(ABSEnemyBase* Enemy, float Dt)
 	CorpseBreath.Tick(*Enemy, *Body, Look, Look.TintOf(Enemy->EnemyId.ToString()), K, &CorpseSkin);
 	SetBodyLift(-100.f * Look.SinkM * FMath::Clamp(K, 0.f, 1.f));
 	CorpseSkin.Set(*Body, K);
+	CorpseParts.Follow(*Enemy, *Body, CorpseSkin, K);
 }
 
 // --- Ennemis (enemy_animator.gd) -----------------------------------------------------------------------------------
@@ -796,7 +815,7 @@ void UBSModelPresenter::TickEnemy(ABSEnemyBase* Enemy, float Dt)
 	{
 		const UBSGameDataSubsystem* Data = PresenterGameData(this);
 		const FBSEnemyData* E = Data ? Data->FindEnemy(Enemy->EnemyId) : nullptr;
-		Rate = FMath::Clamp(Speed / FMath::Max(E ? E->Speed : 3.f, 0.1f), 0.6f, 1.6f);
+		Rate = FMath::Clamp(Speed / FMath::Max(E ? E->Speed : 3.f, 0.1f), 0.6f, FMath::Max(1.6f, Enemy->GetStrideMax()));
 	}
 	if (Want != Playing || (Instance && Instance->IsCurrentFinished() && bLoop))
 	{
@@ -1398,6 +1417,7 @@ void UBSModelPresenter::TickEnemyAnimator(ABSEnemyBase* Enemy, float Dt)
 	In.RecoverTime = E ? E->Recover : 0.6f;
 	In.GroundSpeedMS = HorizontalSpeedMS(Enemy);
 	In.MoveSpeedMS = E ? E->Speed : 3.f;
+	In.MoveRateRun = Enemy->GetStrideMax();
 	In.Health = Enemy->GetHealth();
 	// Sens du coup dans le repère Godot du modèle (+X droite, −Z devant)
 	In.LastHitPushLocal = FVector(FVector::DotProduct(StruckPushWorld, Enemy->GetActorRightVector()), 0.0,

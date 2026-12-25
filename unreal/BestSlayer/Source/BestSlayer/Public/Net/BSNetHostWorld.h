@@ -308,6 +308,8 @@ private:
 	bool Describe(const FThing& Thing, int64 Tick, FBSNetEvent& Out, bool& bLater) const;
 	void MoveProp(const FThing& Thing);
 	FVector SafeFeet(int32 Slot) const;
+	/** Bilan de l'équipe à cet instant, un par héros. */
+	TArray<FBSTeamMate> TeamNow() const;
 	void EndMatch(bool bWon, const FString& Reason);
 
 	IBSNetHostHooks& Hooks;

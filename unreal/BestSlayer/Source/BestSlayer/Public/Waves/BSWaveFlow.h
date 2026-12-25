@@ -219,6 +219,8 @@ public:
 	bool HoldsPaceClock() const { return bHoldsPace; }
 	/** Un boss vient après la pause en cours. */
 	bool IsBossNext() const;
+	/** Pendant une pause : types qui sortent pour la première fois à la vague suivante (« tireur,petard »), ou « elites » ; vide : rien de neuf, ou un boss. Ne tire aucun hasard. */
+	FString GetNewcomers() const;
 	/** Ennemis encore à annoncer / déjà annoncés. */
 	int32 GetQueuedCount() const { return Queue.Num(); }
 	int32 GetAnnouncedCount() const;

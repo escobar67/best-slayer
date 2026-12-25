@@ -1,5 +1,14 @@
 {
 	"_nouveau": [
+		"contremaitre.retreat",
+		"contremaitre.arrival_short",
+		"mere_crachat.retreat",
+		"mere_crachat.arrival_short",
+		"grand_recycleur.retreat",
+		"grand_recycleur.arrival_short",
+		"astrarique.retreat",
+		"astrarique.arrival_short",
+		"coop.leave_delay_s",
 		"contact",
 		"contremaitre.coop_hint",
 		"contremaitre.model.shatter.vanish.hot_tint",
@@ -68,12 +77,24 @@
 		"rear_reach": 5.2
 	},
 	"coop": {
-		"health_per_extra_hero": 0.75
+		"health_per_extra_hero": 0.75,
+		"leave_delay_s": 4.0
 	},
 	"contremaitre": {
+		"retreat": {
+			"_doc": "Survivants de la vague à l'arrivée du boss : style flee (ils courent jusqu'au bord le plus proche et sautent par-dessus), blast (soufflés par la chute), magnet (arrachés par l'aimant), rift (aspirés par la Faille). start_s premier départ, spread_s retard du plus éloigné, move_s durée de chacun, speed_ms, lift_m, sprint_ms (pointe de celui qui part du milieu), pace (au plus tant de fois sa vitesse de marche : sa foulée suit ; trop lent pour le bord, il saute et se défait en pleine course). Avant leur départ ils reculent (back_ms) en tremblant (shiver_deg). short : arrivée courte. Leur XP reste, sans butin.",
+			"style": "flee", "start_s": 0.5, "spread_s": 0.6, "move_s": 3.9, "speed_ms": 6.0, "sprint_ms": 13.0, "pace": 2.2, "back_ms": 1.0, "shiver_deg": 4.0,
+			"short": {"start_s": 0.25, "spread_s": 0.2, "move_s": 2.05, "sprint_ms": 16.0}
+		},
+		"arrival_short": {
+			"_doc": "Boss déjà vu entrer par toute l'équipe : ces valeurs remplacent celles de arrival. Un seul coup, celui qui arrache la porte.",
+			"intro_time": 2.6, "hits": [[0.35, 1.0, 1.0, 0.0, 9.0, 0.8, 0.28]], "windup_s": 0.35, "creak_t": 0.1, "fall_s": 0.5,
+			"walk": [0.55, 1.9], "steps": 3, "turn_s": 0.4, "reveal_t": 1.9, "after_walk_s": 0.7,
+			"broken": {"walk": [0.3, 1.7], "reveal_t": 1.8}
+		},
 		"coop_hint": {
 			"title": "À plusieurs",
-			"text": "Son grappin tient un allié ? Frappez la machine : le treuil lâche."
+			"text": "Son grappin tient un allié ? Frappe la machine : le treuil lâche."
 		},
 		"model": {
 			"clip_alias": {
@@ -242,6 +263,14 @@
 		}
 	},
 	"mere_crachat": {
+		"retreat": {
+			"style": "blast", "start_s": 2.2, "spread_s": 0.12, "move_s": 0.55, "speed_ms": 17.0, "lift_m": 1.6, "back_ms": 1.3, "shiver_deg": 6.0,
+			"short": {"start_s": 1.05, "spread_s": 0.08, "move_s": 0.45}
+		},
+		"arrival_short": {
+			"intro_time": 2.5, "launch_t": 0.1, "land_t": 1.05, "roar_t": 1.4, "reveal_t": 1.5, "whistle_lead_s": 0.8,
+			"aftershocks": [[1.22, 0.4], [1.4, 0.22]], "launch_dist_m": 18.0, "apex_m": 16.0, "turn_delay_s": 0.15, "turn_s": 0.35, "land_frame_s": 0.5
+		},
 		"coop_hint": {
 			"title": "À plusieurs",
 			"text": "Deux œufs brisés coup sur coup, par deux héros : l'acide la secoue deux fois plus."
@@ -432,9 +461,18 @@
 		}
 	},
 	"grand_recycleur": {
+		"retreat": {
+			"style": "magnet", "start_s": 0.8, "spread_s": 0.7, "move_s": 0.9, "lift_m": 1.4, "back_ms": 0.9, "shiver_deg": 4.0,
+			"short": {"start_s": 0.15, "spread_s": 0.3, "move_s": 0.75}
+		},
+		"arrival_short": {
+			"_doc": "spin.close_up 0 : les scies montent en régime sans gros plan.",
+			"intro_time": 2.7, "lift_t": 0.15, "flight_s": 0.6, "snap_every_s": 0.05, "snap_min_s": 0.03, "build_end_t": 1.4, "join_delay_s": 0.12, "reveal_delay_s": 0.15,
+			"spin": {"in_s": 0.1, "ramp_s": 0.35, "out_s": 0.1, "close_up": 0}
+		},
 		"coop_hint": {
 			"title": "À plusieurs",
-			"text": "Prenez-le en tenaille : frappé de deux côtés à la fois, il se disloque."
+			"text": "Prends-le en tenaille avec un allié : frappé des deux côtés, il se disloque."
 		},
 		"pincer": {
 			"window": 1.0,
@@ -590,9 +628,16 @@
 		}
 	},
 	"astrarique": {
+		"retreat": {
+			"style": "rift", "start_s": 0.6, "spread_s": 0.4, "move_s": 1.2, "lift_m": 1.1, "back_ms": 0.9, "shiver_deg": 4.0,
+			"short": {"start_s": 0.1, "spread_s": 0.15, "move_s": 0.8}
+		},
+		"arrival_short": {
+			"intro_time": 2.6, "crack_t": 0.05, "open": [0.1, 0.7], "emerge": [0.7, 1.35], "roar_t": 1.4, "reveal_t": 1.5, "close_t": 1.6, "close_s": 0.6, "tremor_s": 0.2
+		},
 		"coop_hint": {
 			"title": "À plusieurs",
-			"text": "Frappez-la de deux côtés opposés à la fois : sa garde s'ouvre."
+			"text": "Frappe-la avec un allié, chacun d'un côté : sa garde s'ouvre."
 		},
 		"pincer": {
 			"window": 1.0,

@@ -220,7 +220,7 @@ void FBSRecyclerShow::TickShot(ABSGrandRecycleur& Boss, const FBSAssembleModel& 
 	// Réglage « Plans cinématiques » lu une fois par arrivée ; une fin de partie garde sa caméra
 	if (!CloseUpWanted.IsSet())
 	{
-		CloseUpWanted = BSMenuOptions::CinematicOf(BSMenuDataLoader::LoadSettings()) == 0;
+		CloseUpWanted = BSMenuOptions::CinematicOf(BSMenuDataLoader::LoadSettings()) == 0 && Arrive.N(TEXT("spin.close_up"), 1.f) > 0.f;
 	}
 	const UBSEndStage* End = Boss.GetWorld()->GetSubsystem<UBSEndStage>();
 	if (!Viewer || !CloseUpWanted.GetValue() || (End && End->IsActive()) || Saws.Num() == 0 || !Build.SawShot(T, Saws3, Eye))

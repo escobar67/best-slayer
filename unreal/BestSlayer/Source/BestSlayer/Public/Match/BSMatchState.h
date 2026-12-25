@@ -218,6 +218,9 @@ public:
 	float SecondsToRespawn(int32 Slot) const;
 	/** Part de réanimation de Slot (0 à 1). */
 	float ReviveRatio(int32 Slot) const;
+	/** Pour le bilan de l'équipe : alliés relevés par ce joueur, et ses chutes. */
+	int32 RevivesGivenBy(int32 Slot) const { return CountOf(RevivesGiven, Slot); }
+	int32 FallsOf(int32 Slot) const { return CountOf(Falls, Slot); }
 	float EnrageMult() const { return BSMatchRules::EnrageMultiplier(PaceClock(), Config.Mode, FinalFrom); }
 	/** Le boss final est entré : la rage compte à partir de là. */
 	void NoteFinalBoss() { if (FinalFrom < 0.0) { FinalFrom = PaceClock(); } }
@@ -277,6 +280,8 @@ private:
 	TArray<FDown> Downs;
 	TArray<FSlotCount> HitsThisTick;
 	TArray<FSlotCount> RevivesReceived;
+	TArray<FSlotCount> RevivesGiven;
+	TArray<FSlotCount> Falls;
 	TArray<FBSMatchPlayerStats> Players;
 	FBSMatchRunStats Stats;
 	TArray<FBSMatchEvent> Events;

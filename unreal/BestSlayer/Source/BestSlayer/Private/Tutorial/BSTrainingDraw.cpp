@@ -1,4 +1,5 @@
 #include "Tutorial/BSTrainingDraw.h"
+#include "Core/BSLangue.h"
 
 namespace BSTrainingDrawDetail
 {
@@ -197,7 +198,7 @@ void BSTrainingDraw::Vitals(IBSMenuCanvas& C, const IBSTrainingOverlay& View, fl
 	if (bShield)
 	{
 		// Triche de l'Entraînement : dite au bout de la lame, là où une partie compte les vies de réserve
-		C.Text(Room.Right() - 6.f, Room.Y + 30.f * Zoom, FString(TEXT("Invincible")), BSMenuDraw::Strong(20.f, BSMenuTint::SteelLight).Aligned(EBSMenuAlign::Right));
+		C.Text(Room.Right() - 6.f, Room.Y + 30.f * Zoom, BS_TR("Invincible"), BSMenuDraw::Strong(20.f, BSMenuTint::SteelLight).Aligned(EBSMenuAlign::Right));
 	}
 
 	struct FPiece
@@ -206,15 +207,15 @@ void BSTrainingDraw::Vitals(IBSMenuCanvas& C, const IBSTrainingOverlay& View, fl
 		const TCHAR* Name;
 		float Ready;
 	};
-	const FPiece All[] = {{TEXT("dash"), TEXT("Dash"), ReadyOf(Hero.Dash)}, {TEXT("skill"), TEXT("Compétence"), ReadyOf(Hero.Skill)},
-		{TEXT("ultimate"), TEXT("Ultime"), Hero.Ultimate}};
+	const FPiece All[] = {{TEXT("dash"), BS_N("Dash"), ReadyOf(Hero.Dash)}, {TEXT("skill"), BS_N("Compétence"), ReadyOf(Hero.Skill)},
+		{TEXT("ultimate"), BS_N("Ultime"), Hero.Ultimate}};
 	TArray<FBSRunHudSlot> Row;
 	for (int32 I = 0; I < FBSRunHudFocus::Skills; ++I)
 	{
 		const FPiece& P = All[I];
 		FBSRunHudSlot S;
 		S.Icon = KitIcon(Hero.Id, FString(P.Piece));
-		S.Name = P.Name;
+		S.Name = BSLangue::Tr(FString(P.Name));
 		S.Key = BSTutorial::KeyName(FString(P.Piece), View.Env.bPad);
 		S.bShown = P.Ready >= 0.f;
 		S.bGauge = I == 2;

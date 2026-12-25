@@ -73,6 +73,7 @@ void ABSBossBase::BeginPlay()
 		return;
 	}
 	Boss = *Found;
+	bShortArrival = bShortArrival && Boss.UseShortArrival();
 	Common = GameData->GetData().BossCommon;
 	TelegraphColor = Boss.TelegraphColor;
 	BSBossRiposteRules::ScaleCooldowns(Boss.Attacks, RiposteCooldownMult);
@@ -148,6 +149,22 @@ void ABSBossBase::AddStaggerAmount(float Amount)
 		Enter(EBSBossState::Stunned);
 		OnStaggered.Broadcast();
 	}
+	EmitStagger();
+}
+
+void ABSBossBase::ScaleForTeam(int32 Heroes)
+{
+	const float More = BSBossRules::CoopHealthMult(Heroes, Common.CoopHealthPerHero) / BSBossRules::CoopHealthMult(TeamSize, Common.CoopHealthPerHero);
+	const float Harder = FBSBossStagger::ThresholdFor(1.f, Common.CoopStaggerPerHero, Heroes) / FBSBossStagger::ThresholdFor(1.f, Common.CoopStaggerPerHero, TeamSize);
+	TeamSize = FMath::Max(Heroes, 1);
+	if (IsDead())
+	{
+		return;
+	}
+	Health *= More;
+	MaxHealth *= More;
+	Stagger.Rescale(Harder);
+	OnBossHealthChanged.Broadcast(Health, MaxHealth);
 	EmitStagger();
 }
 

@@ -21,6 +21,7 @@
 #include "Hero/Control/BSHeroLockComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
 #include "Match/BSMatchHeroRig.h"
+#include "Presentation/BSBossStage.h"
 #include "Presentation/BSPresentationData.h"
 #include "PvP/BSHeroRoster.h"
 #include "PvP/BSPvpHeroes.h"
@@ -365,7 +366,8 @@ void UBSHeroViewComponent::TickCrowd(float Dt, USpringArmComponent& Boom, APlaye
 	const float User = FBSHeroCameraRules::UserPitch(static_cast<float>(FRotator::NormalizeAxis(Look.Pitch)), PitchAddDeg, P.PitchMinDeg, P.PitchMaxDeg);
 	PitchAddDeg = FBSHeroCameraRules::PitchAssist(User, -CameraConfig.CrowdExtraPitchDeg * Crowd.Weight, P.PitchMinDeg, P.PitchMaxDeg);
 	const float Total = User + PitchAddDeg;
-	if (!FMath::IsNearlyEqual(Total, static_cast<float>(FRotator::NormalizeAxis(Look.Pitch)), 0.0005f))
+	// Vue tenue par l'entrée d'un boss : la part de foule suit son cours, mais l'image n'en bouge pas, ni pendant ni au retour
+	if (!UBSBossStage::HoldsView(GetWorld()) && !FMath::IsNearlyEqual(Total, static_cast<float>(FRotator::NormalizeAxis(Look.Pitch)), 0.0005f))
 	{
 		Look.Pitch = Total;
 		Player.SetControlRotation(Look);

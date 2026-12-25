@@ -454,7 +454,7 @@ BS_TEST(FBSEconomyShadow, "BestSlayer.Economie.Dette.LOmbreOuLaVie")
 	for (const FBSForgeSheetRow& Row : R.Build().Rows) { Debts += Row.Kind == EBSForgeRowKind::Debt ? 1 : 0; }
 	BS_EQ("deux offres à l'écran", Debts, 2);
 	const TArray<FBSForgeNote> Notes = R.Session.GetForge().Notes();
-	BS_TRUE("la fiche dit le prix", Notes[Notes.Num() - 1].Effect.Contains(TEXT("−15 % de PV max")));
+	BS_TRUE("la fiche dit le prix", Notes[Notes.Num() - 1].Told().Contains(TEXT("−15 % de PV max")));
 	BS_PASS;
 }
 

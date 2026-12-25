@@ -16,6 +16,7 @@ Private/UI/Menus/BSMenuAddress.cpp
 Private/Net/BSNetCode.cpp
 Private/Net/BSNetHandshake.cpp
 Private/Net/BSNetWire.cpp
+Private/UI/Menus/BSMenuBench.cpp
 Private/UI/Menus/BSMenuCanvas.cpp
 Private/UI/Menus/BSMenuCatalog.cpp
 Private/UI/Menus/BSMenuDraw.cpp

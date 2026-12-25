@@ -33,16 +33,20 @@ cat > "$out/main.cpp" <<'CPP'
 int main()
 {
 	int Passed = 0;
+	std::vector<BSCloud::FCase*> Drawing; // tests qui ont dessiné : rejoués en anglais (BSLangueProbe.h)
 	for (auto& C : BSCloud::Cases())
 	{
 		BSCloud::Current() = C.Name;
 		const int Before = BSCloud::Failures();
+		if (BSCloud::DrewHook()) { BSCloud::DrewHook()() = false; }
 		C.Body();
+		if (BSCloud::DrewHook() && BSCloud::DrewHook()()) { Drawing.push_back(&C); }
 		if (BSCloud::Failures() == Before) { ++Passed; std::printf("ok      %s\n", C.Name); }
 		else { std::printf("ÉCHEC   %s\n", C.Name); }
 	}
+	const int Tongue = Drawing.empty() ? 0 : BSCloud::ReplayHook()(Drawing);
 	std::printf("\n%d / %zu tests verts\n", Passed, BSCloud::Cases().size());
-	return BSCloud::Failures() == 0 ? 0 : 1;
+	return BSCloud::Failures() + Tongue == 0 ? 0 : 1;
 }
 CPP
 # Un objet par fichier, compilés en parallèle (un processus par cœur)

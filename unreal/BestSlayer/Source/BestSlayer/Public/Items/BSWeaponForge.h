@@ -181,6 +181,14 @@ struct BESTSLAYER_API FBSForgeNote
 {
 	FString Name;
 	FString Effect;
+	/** Ce que l'achat coûte jusqu'à la fin (« −7 % de PV max ») ; vide : rien. */
+	FString Toll;
+	/** « Mutation », « Braise » ou « Dette ». */
+	FString Kind;
+	/** Image, relative à assets/ui. */
+	FString Art;
+	/** L'effet, puis son prix. */
+	FString Told() const;
 };
 
 /** Forge en cours de partie, pour la suspension (le portefeuille a son propre instantané). */

@@ -127,6 +127,9 @@ public:
 	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Boss")
 	float IntroTimeOverride = -1.f;
 
+	/** Tous les joueurs l'ont déjà vu entrer : arrivée courte (bosses.json > <id> > arrival_short), posée avant BeginPlay. */
+	bool bShortArrival = false;
+
 	/** Boss final de la partie (partie_courte.json > boss_is_final), posé par les vagues : armure à paliers. */
 	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Boss")
 	bool bFinalBoss = false;
@@ -207,6 +210,9 @@ public:
 	void StepBoss(float Dt);
 
 	virtual void Tick(float DeltaSeconds) override;
+
+	/** L'équipe compte maintenant Heroes joueurs : PV actuels et maximaux, seuil et jauge de déséquilibre changent ensemble, à la même part. */
+	void ScaleForTeam(int32 Heroes);
 
 	/** Il quitte l'arène sans mourir (PvP) : ses zones et ses effets d'attaque en cours s'effacent. */
 	void DropDanger() { CleanupEffects(); ClearZones(); DropBarrages(); }

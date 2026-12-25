@@ -31,6 +31,9 @@ struct FBSRunHudStatPart
 	float Weight = 0.f;
 	/** La source aide le héros (une recharge plus courte aide). */
 	bool bGood = true;
+	/** Gain de niveau, ou perte due aux rendements décroissants : la fiche leur donne leur couleur et leur mot. */
+	bool bLevels = false;
+	bool bSoftCap = false;
 };
 
 /** Famille d'une ligne : la fiche range l'attaque et le kit à gauche, le reste à droite. */

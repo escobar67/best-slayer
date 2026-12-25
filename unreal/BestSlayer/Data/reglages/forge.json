@@ -37,7 +37,7 @@
 		"max": 2,
 		"gold_each": [
 			75,
-			260
+			300
 		],
 		"list": {
 			"faille_ouverte": {
@@ -308,7 +308,7 @@
 	},
 	"reroll": {
 		"gold": 60,
-		"growth": 1.4,
+		"growth": 1.25,
 		"rank": 4
 	},
 	"burn": {

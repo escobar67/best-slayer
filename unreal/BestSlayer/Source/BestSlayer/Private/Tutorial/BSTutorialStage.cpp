@@ -38,6 +38,7 @@
 #include "UI/Menus/BSMenuTravel.h"
 #include "Vfx/BSVfxRecipes.h"
 #include "Vfx/BSVfxWorld.h"
+#include "Core/BSLangue.h"
 
 namespace BSTutorialStageDetail
 {
@@ -595,7 +596,7 @@ void ABSTutorialStage::ReadScreen()
 		const FBSMenuStation& S = Stations[I];
 		const FVector2D Plan(S.X, S.Z);
 		FBSMenuHubLabel Label;
-		Label.Text = S.Title;
+		Label.Text = PC->GetCatalog().T(FString(TEXT("tuto.station.")) + S.Id); // la langue peut changer pendant la leçon
 		Label.Tint = S.Color;
 		Label.bInside = I == NearStation;
 		Label.Distance = static_cast<float>(FVector2D::Distance(At, Plan));
@@ -610,10 +611,10 @@ void ABSTutorialStage::ReadScreen()
 			continue; // un mannequin au repos se passe de nom : l'écran reste dégagé
 		}
 		FBSMenuHubLabel Label;
-		Label.Text = TEXT("MANNEQUIN");
+		Label.Text = BS_TR("MANNEQUIN");
 		Label.Sub = FString::FromInt(Target.Meter.GetLast());
-		if (!Target.Meter.GetLastMove().IsEmpty()) { Label.Sub += TEXT("  ·  ") + Target.Meter.GetLastMove(); }
-		Label.Sub += FString::Printf(TEXT("  ·  %d dégâts/s"), FMath::RoundToInt(Target.Meter.Dps(Overlay->Time)));
+		if (!Target.Meter.GetLastMove().IsEmpty()) { Label.Sub += TEXT("  ·  ") + BSLangue::Tr(Target.Meter.GetLastMove()); }
+		Label.Sub += FString(TEXT("  ·  ")) + BS_SAY("%d dégâts/s", FMath::RoundToInt(Target.Meter.Dps(Overlay->Time)));
 		Label.Distance = static_cast<float>(FVector2D::Distance(At, Target.At));
 		Label.bInFront = Project(PointAt(Target.At, BSMenuHub::DummyLabelHeight), Label.Anchor);
 		Overlay->Labels.Add(Label);

@@ -12,6 +12,7 @@
 #include "Net/BSNetProps.h"
 #include "Net/BSNetReplica.h"
 #include "Net/BSNetReplicator.h"
+#include "Enemies/BSSurvivorExit.h"
 #include "Net/BSNetSounds.h"
 #include "Net/BSNetWire.h"
 
@@ -165,6 +166,10 @@ BS_TEST(FBSNetSoundsTest, "BestSlayer.Net.TeamSounds")
 	BS_TRUE("alertes d'attaque", BSNetSounds::IsBossAlert(FString(TEXT("contremaitre.ram_start"))) && BSNetSounds::IsBossAlert(FString(TEXT("mere_crachat.jet_lock")))
 		&& BSNetSounds::IsBossAlert(FString(TEXT("bos_astrarique_windup_dial")))
 		&& BSNetSounds::IsBossAlert(FString(TEXT("boss_impact_astrarique"))));
+	for (const EBSExitStyle Style : {EBSExitStyle::Flee, EBSExitStyle::Blast, EBSExitStyle::Magnet, EBSExitStyle::Rift})
+	{
+		BS_TRUE("la vague qui cède l'arène s'entend chez l'invité", BSNetSounds::IsBossAlert(BSExitCue::Of(Style)) && BSNetSounds::SafeName(BSExitCue::Of(Style), false));
+	}
 	BS_FALSE("déjà jouée par l'invité", BSNetSounds::IsBossAlert(FString(TEXT("boss.windup"))));
 	BS_FALSE("mort jouée par la copie", BSNetSounds::IsBossAlert(FString(TEXT("bos_astrarique_death"))));
 	BS_FALSE("fin d'une salve", BSNetSounds::IsBossAlert(FString(TEXT("mere_crachat.mortar_land"))));

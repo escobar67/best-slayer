@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Core/BSLangue.h"
 #include "Hero/Common/BSHeroStats.h"
 #include "Progression/BSItemCatalog.h"
 
@@ -104,7 +105,7 @@ public:
 	/** Poinçons mis en jeu dans la partie : somme de ses épreuves. */
 	int32 Stamps() const;
 	/** « 1 poinçon », « 5 poinçons ». */
-	static FString StampText(int32 Stamps) { return FString::FromInt(Stamps) + FString(Stamps > 1 ? TEXT(" poinçons") : TEXT(" poinçon")); }
+	static FString StampText(int32 Stamps) { return Stamps > 1 ? BS_PACK("%d poinçons", Stamps) : BS_PACK("%d poinçon", Stamps); }
 
 	/** Pose les modificateurs de ce camp sous « mutator:<id> » ; rejouable sans doubler. Renvoie le nombre posé. */
 	int32 ApplyTo(FBSHeroStats& Stats, EBSMutatorSide Side) const;

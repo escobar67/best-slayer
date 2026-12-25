@@ -1,4 +1,5 @@
 #include "UI/Menus/BSMenuHubLayout.h"
+#include "Core/BSLangue.h"
 
 #include "UI/Menus/BSMenuHearth.h"
 
@@ -1586,11 +1587,11 @@ FString BSMenuHubLayout::SightText(int32 Sight, const FBSMenuHearth& State)
 		if (!State.Works.IsValidIndex(Sight)) { return FString(); }
 		const FBSMenuHearthWork& W = State.Works[Sight];
 		const FString Head = W.Name + FString(TEXT(" · "));
-		if (W.Lit == 0 && W.Have == 0) { return Head + FString(TEXT("couve encore. ")) + W.How; }
-		return Head + FString::FromInt(W.Lit) + FString(TEXT(" sur ")) + FString::FromInt(W.Pieces.Num()) + FString(W.Lit == W.Pieces.Num() ? TEXT(". Il ne s'éteindra plus.") : TEXT(". ")) + (W.Lit == W.Pieces.Num() ? FString() : W.How);
+		if (W.Lit == 0 && W.Have == 0) { return Head + BS_TR("couve encore.") + FString(TEXT(" ")) + W.How; }
+		return Head + (W.Lit == W.Pieces.Num() ? BS_SAY("%d sur %d. Il ne s'éteindra plus.", W.Lit, W.Pieces.Num()) : BS_SAY("%d sur %d. %s", W.Lit, W.Pieces.Num(), W.How));
 	}
 	const int32 Trophy = Sight - NumBasins;
 	if (!State.Trophies.IsValidIndex(Trophy)) { return FString(); }
 	const FBSMenuTrophy& T = State.Trophies[Trophy];
-	return T.bOwned ? T.Object + FString(TEXT(" · ")) + T.Text : FString(TEXT("Socle vide · ")) + T.Name + FString(TEXT(" n'a encore rien laissé ici."));
+	return T.bOwned ? T.Object + FString(TEXT(" · ")) + T.Text : BS_SAY("Socle vide · %s n'a encore rien laissé ici.", T.Name);
 }

@@ -120,8 +120,6 @@ struct BESTSLAYER_API FBSForgeSheetRow
 	FString Note;
 	/** Mutation : sa contrepartie, courte ; vide sans contrepartie. */
 	FString Toll;
-	/** Dette : ce qu'elle donne, en trois mots, devant les PV max qu'elle prend. */
-	FString Lead;
 	/** Illustration (chemin d'assets/ui). */
 	FString Art;
 	FBSForgeStatLine Line;

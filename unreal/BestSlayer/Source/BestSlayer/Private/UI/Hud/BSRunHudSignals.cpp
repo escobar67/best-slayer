@@ -1,4 +1,5 @@
 #include "UI/Hud/BSRunHudSignals.h"
+#include "Core/BSLangue.h"
 
 #include "UI/Menus/BSMenuDraw.h"
 
@@ -184,13 +185,13 @@ float FBSRunHudSignalTuning::AlphaAt(float AgeS) const
 
 FString BSRunHudSignals::Who(const FBSRunHudSignalMark& Mark)
 {
-	return Mark.bMine ? FString(TEXT("Toi")) : !Mark.Name.IsEmpty() ? Mark.Name : FString(TEXT("J")) + FString::FromInt(Mark.Slot);
+	return Mark.bMine ? BS_TR("Toi") : !Mark.Name.IsEmpty() ? Mark.Name : BS_SAY("J%d", Mark.Slot);
 }
 
 FString BSRunHudSignals::Caption(const FBSRunHudSignalMark& Mark, const FBSRunHudSignalTuning& Tuning)
 {
 	const FString Name = Who(Mark);
-	return Mark.DistM >= Tuning.ShowDistanceFromM ? Name + FString(TEXT(" · ")) + FString::FromInt(FMath::RoundToInt(Mark.DistM)) + FString(TEXT(" m")) : Name;
+	return Mark.DistM >= Tuning.ShowDistanceFromM ? Name + FString(TEXT(" · ")) + BS_SAY("%d m", FMath::RoundToInt(Mark.DistM)) : Name;
 }
 
 float BSRunHudSignals::TopTaken(const FBSRunHudSignalEye& Eye)
@@ -406,7 +407,7 @@ void BSRunHudSignals::PaintSpots(IBSMenuCanvas& C, const TArray<FBSRunHudSignalS
 		}
 		if (Names.Num() > 0 && M.DistM >= Tuning.ShowDistanceFromM)
 		{
-			Names.Add(FString(TEXT("· ")) + FString::FromInt(FMath::RoundToInt(M.DistM)) + FString(TEXT(" m")));
+			Names.Add(FString(TEXT("· ")) + BS_SAY("%d m", FMath::RoundToInt(M.DistM)));
 			Inks.Add(BSMenuDraw::Number(Words.Px, BSMenuTint::Ink.WithA(A)));
 		}
 		float Across = Names.Num() > 0 ? 0.f : C.TextWidth(Text, Words);

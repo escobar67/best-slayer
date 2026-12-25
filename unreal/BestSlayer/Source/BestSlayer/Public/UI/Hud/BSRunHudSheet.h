@@ -17,6 +17,11 @@ struct FBSRunHudMutator
 	FBSMenuColor Color = FBSMenuColor::Hex(0xBE8CFF);
 	/** Image peinte, relative à assets/ui ; vide : le texte seul. */
 	FString Emblem = FString();
+	/** Achat de la forge (« Mutation », « Braise », « Dette ») : sa part de la pause, avec image, effet seul et prix. */
+	FString Kind = FString();
+	FString Art = FString();
+	FString Bare = FString();
+	FString Toll = FString();
 };
 
 struct FBSRunHudSheetView

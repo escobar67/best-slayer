@@ -1,4 +1,5 @@
 #include "Hub/BSForgeSubsystem.h"
+#include "Core/BSLangueLoader.h"
 
 #include "Data/BSGamePaths.h"
 #include "Hub/BSForgeRemote.h"
@@ -28,7 +29,6 @@
 #include "Match/BSMatchGameMode.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Match/BSMatchPlayerController.h"
-#include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Progression/BSProgressionSubsystem.h"
 #include "Progression/BSRunProgression.h"
@@ -206,15 +206,14 @@ bool UBSForgeSubsystem::LoadForgeData()
 	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("stats.json"), StatsJson, Errors);
 	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("currencies.json"), Currencies, Errors);
 	bOk &= BSFlatJsonLoader::LoadFile(BSGamePaths::Asset(TEXT("ui/cards/card_art.json")), Data.CardArt, Errors);
-	FString Po;
-	const FString PoPath = BSGamePaths::Asset(TEXT("i18n/fr.po"));
-	if (FFileHelper::LoadFileToString(Po, *PoPath))
+	const FString Po = BSLangueLoader::French();
+	if (!Po.IsEmpty())
 	{
 		Data.Texts.ParsePo(Po);
 	}
 	else
 	{
-		Errors.Add(PoPath + TEXT(" illisible"));
+		Errors.Add(TEXT("i18n/fr.po illisible"));
 		bOk = false;
 	}
 	bOk = bOk && Data.Items.Load(Loot, ForgeJson, StatsJson, Errors);

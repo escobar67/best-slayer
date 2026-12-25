@@ -3,6 +3,7 @@
 #include "../UI/Menus/BSMenuSlateCanvas.h"
 #include "BSNetOfferCards.h"
 #include "BestSlayer.h"
+#include "Bosses/BSBossBase.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/TextRenderComponent.h"
@@ -31,6 +32,7 @@
 #include "UI/Menus/BSMenuSeed.h"
 #include "UI/Menus/BSMenuSubsystem.h"
 #include "UI/Menus/BSMenuWidget.h"
+#include "Core/BSLangue.h"
 
 namespace BSNetGuestRunImpl
 {
@@ -159,7 +161,14 @@ const FBSRunHudStatBook& UBSNetGuestRunWidget::BookOf(FBSNetGuestWorld& World)
 	const FString& Hero = World.GetMine().HeroId;
 	const int32 At = BSMenuCatalog::HeroIds().Find(Hero);
 	const FBSProgressionData* Data = World.GetProgression();
-	if (Data && Book.HeroId() != Hero && Files.Heroes.IsValidIndex(At))
+	const bool bOtherLangue = BookLangue != BSLangue::Revision();
+	if (bOtherLangue)
+	{
+		BookLangue = BSLangue::Revision();
+		TArray<FString> Unused;
+		BSMenuCatalog::Build(Files, FBSMenuAvailability(), Catalog, Unused);
+	}
+	if (Data && (bOtherLangue || Book.HeroId() != Hero) && Files.Heroes.IsValidIndex(At))
 	{
 		Book.Load(Hero, Files.Heroes[At], Data->Stats, Data->Xp.PickupRadiusM, Catalog.Texts);
 		if (Textures) { Textures->LoadAhead(BSRunHudArt::AllEmblems(CardArt, &Loot, BSRunHudArt::EFor::Run, Hero)); }
@@ -281,13 +290,15 @@ void UBSNetGuestRunWidget::WatchOffers(FBSNetGuestWorld& World, const ABSNetGues
 	const FBSRunFirstOffers::EBeat Beat = bReserve ? First.Tick(Dt, Waiting, Cards->IsOfferOpen(), bCalm) : FBSRunFirstOffers::EBeat::None;
 	if (Beat == FBSRunFirstOffers::EBeat::Explain)
 	{
-		World.TellPlayer(TEXT("Ta réserve"), BSTutorial::ReservePhrase(PC.IsOnGamepad()));
+		World.TellPlayer(BS_N("Ta réserve"), BSTutorial::ReservePhrase(PC.IsOnGamepad()));
 		if (UBSProfileSubsystem* Kept = UBSProfileSubsystem::Get()) { Kept->GetStore().MarkGuideSeen("cartes"); }
 	}
 	if (!bFresh || (Menus && Menus->IsMenuOpen())) { return; }
 	const bool bAsked = UBSInputBinder::WasJustPressed(PC, TEXT("open_offer"));
 	const bool bAfterFall = bOpenOwed && (DownFor > BSNetGuestRunImpl::DownBeforeOffersS || !bDown);
 	if (bReserve && !bAsked && !bAfterFall && Beat != FBSRunFirstOffers::EBeat::Open && !Cards->IsOfferOpen()) { return; }
+	const ABSBossBase* Entering = World.GetBoss();
+	if (Entering && Entering->GetBossState() == EBSBossState::Intro && !bAsked && !Cards->IsOfferOpen()) { return; } // comme chez l'hôte : aucune carte sur l'entrée du boss
 	bOpenOwed = false;
 	if (!Cards->IsOfferOpen()) { World.PinOffer(BSNetGuestScreens::NextOffer(Now.Offers, Asked)); }
 	for (int32 I = 0; I < Now.Offers.Num(); ++I)
@@ -315,11 +326,14 @@ void UBSNetGuestRunWidget::DescribeCards(TArray<FBSRunOfferExtra>& Out, int32& O
 	if (!Data) { return; }
 	if (World->GetSlotState()) { OutRerolls = RerollsFor(*World); }
 	const FBSRunHudStatBook& Now = BookOf(*World);
-	const UBSProfileSubsystem* Kept = UBSProfileSubsystem::Get();
+	UBSProfileSubsystem* Kept = UBSProfileSubsystem::Get();
+	const bool bHidden = World->GetMutators().HasHook(TEXT("offer_face_down"));
 	for (const FBSItemDef& Def : Shown)
 	{
 		Out.Add(BSRunHudFill::Extra(World->GetMine(), Def, CardArt, Now, Data->Stats, Forms, World->GetMine().Stats));
 		Out.Last().bNew = Kept && BSHearth::IsNew("carte", BSSaveJson::ToUtf8(Def.Id), Kept->GetStore().Get());
+		if (Kept) { Kept->GetStore().KeepPromise(BSSaveJson::ToUtf8(Def.Id)); } // montrée : la Veilleuse ne la doit plus
+		Out.Last().bFaceDown = bHidden && Out.Num() > 1; // comme chez l'hôte : la première se montre toujours
 	}
 }
 
@@ -335,6 +349,7 @@ void UBSNetGuestRunWidget::DescribeBuild(FBSMenuRun& Out)
 	TArray<FBSRunHudMutator> Built = BSRunHudFill::Gained(*Mine->Stats, Data->Stats, Forms);
 	BSRunHudFill::AddForge(Built, UBSForgeSubsystem::NotesIn(GetWorld()));
 	BSRunHudFill::Pause(Out, Rows, Built, BSRunHudFill::Active(World->GetMutators(), CardArt));
+	BSRunHudFill::MarkPause(Out, UBSForgeSubsystem::StateIn(GetWorld()));
 }
 
 void UBSNetGuestRunWidget::FillFoes(const FBSNetGuestWorld& World, const ABSNetGuestController& PC)
@@ -397,6 +412,17 @@ void UBSNetGuestRunWidget::FillView(FBSNetGuestWorld& World, const ABSNetGuestCo
 		for (int32 I = FMath::Max(SeenPicked, 0); SeenPicked >= 0 && I < Mine.Picked.Num(); ++I) { Board.PushItem(BSRunHudFill::Item(Mine.Picked[I], 1, CardArt)); }
 		SeenPicked = Mine.Picked.Num();
 		View.Items = BSRunHudFill::Items(Mine.Picked, CardArt);
+	}
+	if (UBSMenuSubsystem* Menus = GetWorld()->GetSubsystem<UBSMenuSubsystem>())
+	{
+		// L'invité aussi retrouve ses cartes en pause et au bilan
+		const uint32 Sign = BSRunHudFill::SignOf(Mine.Picked);
+		if (Sign != SentSign || Mine.Level != SentLevel)
+		{
+			SentSign = Sign;
+			SentLevel = Mine.Level;
+			Menus->SetBuild(Mine.Level, BSRunHudFill::Cards(Mine.Picked, CardArt));
+		}
 	}
 	BSRunHudFill::MarkForge(View, UBSForgeSubsystem::StateIn(GetWorld()));
 	View.Level = Mine.Level;

@@ -1,5 +1,6 @@
 #include "PvP/BSPvpVitals.h"
 
+#include "Core/BSLangue.h"
 #include "PvP/BSPvpForgeBand.h"
 
 namespace BSPvpVitalsImpl
@@ -383,7 +384,7 @@ void FBSPvpVitals::DrawAbility(IBSPvpCanvas& C, int32 Index) const
 		C.Outline(TArray<FBSMenuPoint>{FBSMenuPoint{F.X, F.Y}, FBSMenuPoint{F.Right(), F.Y}, FBSMenuPoint{F.Right(), F.Bottom()}, FBSMenuPoint{F.X, F.Bottom()}}, 2.f, Cfg.Pal.Ink.WithA(Flash));
 	}
 	FString Inside;
-	if (!bReady && K.Now.bGauge) { Inside = FString::FromInt(FMath::FloorToInt(K.Now.Ready * 100.f)) + TEXT(" %"); }
+	if (!bReady && K.Now.bGauge) { Inside = FString::FromInt(FMath::FloorToInt(K.Now.Ready * 100.f)) + BSLangue::PercentSign(); }
 	else if (!bReady && K.LeftS > Cfg.Tuning.AbilitySecondsMin) { Inside = FString::FromInt(FMath::CeilToInt(K.LeftS)); }
 	const float Px = K.Now.bGauge ? 22.f : 28.f;
 	if (!Inside.IsEmpty()) { C.Text(Inner.X, Inner.Y + Inner.H * 0.5f - Px * 0.66f, Inside, Number, Px, Cfg.Pal.Ink, EBSMenuAlign::Center, Inner.W); }

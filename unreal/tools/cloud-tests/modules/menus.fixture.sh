@@ -65,7 +65,12 @@ with open(dst, "w", encoding="utf-8") as f:
         f.write(f"{{{c(n)}, {{\n" + "".join(f"{{{c(k)}, {v!r}f, {c(t) if t is not None else 'nullptr'}}},\n" for k, v, t in out) + "}},\n")
     f.write("}; return M; }\n")
     f.write("inline const char* Hearth() { return\n" + "\n".join(c(l) for l in open(os.path.join(repo, "unreal/BestSlayer/Data/foyer.json"), encoding="utf-8")) + "; }\n")
-    f.write("inline const char* Po() { return\n" + "\n".join(c(l) for l in open(os.path.join(repo, "assets/i18n/fr.po"), encoding="utf-8")) + "; }\n")
+    # Textes comme le jeu les lit (BSLangueLoader) : fichier commun, puis ajouts d'Unreal dans l'ordre des noms
+    for fn, lang in (("Po", "fr"), ("PoEn", "en")):
+        own = os.path.join(repo, "unreal/BestSlayer/Data/reglages/i18n", lang)
+        paths = [os.path.join(repo, "assets/i18n", lang + ".po")] + [os.path.join(own, n) for n in sorted(os.listdir(own)) if n.endswith(".po")]
+        lines = [l for p in paths for l in open(p, encoding="utf-8").read().split("\n") + ["", ""]]
+        f.write(f"inline const char* {fn}() {{ return\n" + "\n".join(c(l + "\n") for l in lines) + "; }\n")
     f.write("inline const std::vector<std::vector<const char*>>& Licenses() { static const std::vector<std::vector<const char*>> M = {\n")
     for l in json.load(open(src["credits.json"], encoding="utf-8"))["license_files"]:
         lines = open(os.path.join(repo, l["path"].replace("res://", "")), encoding="utf-8").read().split("\n")

@@ -1,4 +1,5 @@
 #include "UI/Hud/BSRunHudBoard.h"
+#include "Core/BSLangue.h"
 
 #include "UI/BSComfort.h"
 #include "UI/Hud/BSRunHudStats.h"
@@ -296,7 +297,7 @@ void FBSRunHudBoard::PaintProgress(IBSMenuCanvas& C) const
 	const float Base = Y + 34.f;
 	FBSMenuTextStyle Rank = BSMenuDraw::Strong(22.f, BSMenuTint::Ink);
 	Rank.Shadow = 2.f;
-	const FString Level = FString(TEXT("Niveau ")) + FString::FromInt(ShownLevel());
+	const FString Level = BS_SAY("Niveau %d", ShownLevel());
 	C.Text(X, Base, Level, Rank, View.bReduceMotion ? 1.f : 1.f + 0.25f * Flash);
 	float At = X + C.TextWidth(Level, Rank) + 30.f;
 	for (const FBSRunHudResource& R : View.Resources)
@@ -321,7 +322,7 @@ void FBSRunHudBoard::PaintProgress(IBSMenuCanvas& C) const
 		At += IconSide + 9.f;
 		FBSMenuTextStyle Count = bLive ? BSMenuDraw::Number(20.f, Pulse > 0.01f ? BoardWhite : BSMenuTint::Ink) : BSMenuDraw::Body(18.f, BSMenuTint::Dim);
 		Count.Shadow = 2.f;
-		const FString Text = bLive ? FString::FromInt(View.DebtsLeft) : FString(TEXT("soldée"));
+		const FString Text = bLive ? FString::FromInt(View.DebtsLeft) : BS_TR("soldée");
 		C.Text(At, Base, Text, Count);
 		At += C.TextWidth(Text, Count) + 20.f;
 	}
@@ -331,7 +332,7 @@ void FBSRunHudBoard::PaintProgress(IBSMenuCanvas& C) const
 		const FBSMenuLayer L(C, InOut(OverflowAge, 0.15f, Tuning.OverflowS, 0.4f));
 		FBSMenuTextStyle Say = BSMenuDraw::Strong(20.f, BSMenuTint::Ink);
 		Say.Shadow = 2.f;
-		const FString Line = FString(TEXT("Plein : +")) + FString::FromInt(OverflowXp) + FString(TEXT(" XP"));
+		const FString Line = BS_SAY("Plein : +%d XP", OverflowXp);
 		C.Box({At, Base - 23.f, C.TextWidth(Line, Say) + 20.f, 33.f}, Ink.WithA(0.82f)); // lisible aussi sur un sol clair
 		C.Text(At + 10.f, Base, Line, Say);
 	}
@@ -389,7 +390,7 @@ void FBSRunHudBoard::PaintOffer(IBSMenuCanvas& C, float X, float Base) const
 	// Beaucoup d'offres oubliées : un rappel toutes les dix secondes ; sans battement en mode photosensible
 	const float Cycle = FMath::Fmod(Clock, FMath::Max(Tuning.InsistEveryS, 1.f));
 	const float Call = FMath::Max(Fall(SinceOffers, 0.8f), bInsist ? Fall(Cycle, 0.8f) : 0.f) * (View.bPhotosensitive ? 0.35f : 1.f);
-	const FString Label = FString(View.Offers > 1 ? TEXT("OFFRES ×") : TEXT("OFFRE ×")) + FString::FromInt(View.Offers);
+	const FString Label = BS_COUNT(View.Offers, "OFFRE ×%d", "OFFRES ×%d");
 	FBSMenuTextStyle Style = BSMenuDraw::Strong(bInsist ? 24.f : 21.f, BSMenuTint::GoldLight);
 	Style.Shadow = 2.f;
 	const float KeyW = View.OfferKey.IsEmpty() ? 0.f : BSMenuDraw::KeyWidth(C, View.OfferKey) + 14.f;
@@ -417,10 +418,10 @@ void FBSRunHudBoard::PaintOffer(IBSMenuCanvas& C, float X, float Base) const
 		C.Box({X + 8.f, Base - 14.f, 11.f, 16.f}, BSMenuTint::GoldLight);
 	}
 	// Ce qu'il faut savoir avant de les ouvrir, sur une ligne au-dessus
-	FString More = View.BossOffers > 0 ? FString(TEXT("dont ")) + FString::FromInt(View.BossOffers) + FString(TEXT(" de boss")) : FString();
+	FString More = View.BossOffers > 0 ? BS_SAY("dont %d de boss", View.BossOffers) : FString();
 	if (View.Rerolls >= 0)
 	{
-		const FString Left = View.Rerolls == 0 ? FString(TEXT("aucune relance")) : FString::FromInt(View.Rerolls) + FString(View.Rerolls > 1 ? TEXT(" relances") : TEXT(" relance"));
+		const FString Left = View.Rerolls == 0 ? BS_TR("aucune relance") : BS_COUNT(View.Rerolls, "%d relance", "%d relances");
 		More = More.IsEmpty() ? Left : More + FString(TEXT("  ·  ")) + Left;
 	}
 	if (!More.IsEmpty())

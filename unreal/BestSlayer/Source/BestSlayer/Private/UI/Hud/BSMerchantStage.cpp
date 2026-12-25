@@ -11,6 +11,7 @@
 #include "UI/Hud/BSMerchantScreen.h"
 #include "UI/Hud/BSRunHudStats.h"
 #include "UI/Menus/BSMenuSubsystem.h"
+#include "Core/BSLangue.h"
 
 namespace BSMerchantStageDetail
 {
@@ -25,9 +26,9 @@ namespace BSMerchantStageDetail
 			for (const FBSMerchantEntry& E : Stall->Entries)
 			{
 				FBSMerchantRow Row;
-				Row.Name = E.Item.Name;
+				Row.Name = BSLangue::Tr(E.Item.Name);
 				Row.Rarity = E.Item.Rarity;
-				Row.Description = E.Item.Description;
+				Row.Description = BSLangue::ShowLines(E.Item.Description);
 				Row.Curse = E.Curse;
 				Row.Pitch = E.Pitch;
 				Row.Emblem = BSRunHudArt::Emblem(Art, E.Item);
