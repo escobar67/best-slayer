@@ -111,6 +111,8 @@ BS_TEST(FBSNetCodeFaultTest, "BestSlayer.Net.CodeFautes")
 	BS_TRUE("épelé sans lettre qui rime", BSNetCode::Spoken(TEXT("K7MP-4R2X")) == FString(TEXT("Kilo 7 Marteau Piston, 4 Rouille 2 Xylophone")));
 	for (const TCHAR* Not : {TEXT("192.168.1.20"), TEXT("ami.example"), TEXT("localhost"), TEXT("[fe80::1]:24680"), TEXT("PC-LEA24"), TEXT("maison-pc"), TEXT("gamespc2"), TEXT("SALON24"), TEXT("bureauxx")}) { BS_TRUE("adresse, pas un code", !BSNetCode::IsMeant(Not)); }
 	for (const TCHAR* Yes : {TEXT("K7MP-4R2X"), TEXT("k7mp4r2x"), TEXT("K7MP 4R2"), TEXT("K7OP-4R2X")}) { BS_TRUE("voulu comme un code", BSNetCode::IsMeant(Yes)); }
+	for (const TCHAR* Both : {TEXT("gamespc2"), TEXT("nasb-maze"), TEXT("bureauxx")}) { BS_TRUE("nom, ou code mal recopié", BSNetCode::IsDoubtful(Both) && !BSNetCode::IsMeant(Both)); }
+	for (const TCHAR* Sure : {TEXT("SALON24"), TEXT("maison-pc"), TEXT("PC-LEA24"), TEXT("K7MP-4R2X"), TEXT("ami.example")}) { BS_TRUE("aucun doute", !BSNetCode::IsDoubtful(Sure)); }
 	BS_PASS;
 }
 
@@ -141,8 +143,21 @@ BS_TEST(FBSNetLanTest, "BestSlayer.Net.PartiesDuReseauLocal")
 		Host.Take(TEXT("192.168.1.9:50000"), Ask, Tell, 5000, Reply);
 		Said += Reply.Num() > 0 ? 1 : 0;
 	}
-	BS_EQ("avalanche : 30 réponses par seconde", Said, 30);
-	BS_EQ("carte fabriquée pour les seules réponses", Made, 31);
+	BS_EQ("avalanche : dix réponses par seconde à la même adresse", Said, BSNetLan::AnswersPerS);
+	BS_EQ("carte fabriquée pour les seules réponses", Made, BSNetLan::AnswersPerS + 1);
+	Host.Take(TEXT("192.168.1.9:50001"), Ask, Tell, 5000, Reply);
+	BS_EQ("changer de port n'y change rien", Reply.Num(), 0);
+	Host.Take(TEXT("192.168.1.10:50000"), Ask, Tell, 5000, Reply);
+	BS_TRUE("un poste bavard ne fait pas taire l'hôte pour un autre", Reply.Num() > 0);
+	Said = 0;
+	for (int32 I = 0; I < 1000; ++I)
+	{
+		Host.Take(FString(TEXT("10.0.")) + FString::FromInt(I / 250) + TEXT(".") + FString::FromInt(I % 250 + 1) + TEXT(":50000"), Ask, Tell, 7000, Reply);
+		Said += Reply.Num() > 0 ? 1 : 0;
+	}
+	BS_EQ("mille adresses : une limite pour tous", Said, BSNetLan::AnswersPerSAll);
+	Host.Take(TEXT("192.168.1.9:50000"), Ask, Tell, 8000, Reply);
+	BS_TRUE("la seconde d'après, on répond de nouveau", Reply.Num() > 0);
 	const TArray<uint8> Link = {0xB1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
 	BS_FALSE("la liaison de partie passe son chemin", Host.Take(TEXT("192.168.1.9:50000"), Link, Tell, 0, Reply));
 

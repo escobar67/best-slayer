@@ -133,8 +133,20 @@ bool FBSNetLanHost::Take(const FString& From, const TArray<uint8>& Bytes, TFunct
 	{
 		WindowMs = NowMs;
 		InWindow = 0;
+		Askers.Reset();
 	}
-	if (++InWindow <= BSNetLan::AnswersPerS) { OutReply = BSNetLan::Answer(Nonce, Card()); }
+	if (InWindow >= BSNetLan::AnswersPerSAll) { return true; }
+	const FString Asking = BSNetAddress::Parse(From, 1024).Address;
+	FAsker* Asker = Askers.FindByPredicate([&Asking](const FAsker& A) { return A.Host == Asking; });
+	if (!Asker)
+	{
+		Asker = &Askers.AddDefaulted_GetRef();
+		Asker->Host = Asking;
+	}
+	if (Asker->Count >= BSNetLan::AnswersPerS) { return true; }
+	++Asker->Count;
+	++InWindow;
+	OutReply = BSNetLan::Answer(Nonce, Card());
 	return true;
 }
 

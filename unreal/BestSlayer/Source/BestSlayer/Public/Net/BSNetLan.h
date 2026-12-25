@@ -45,7 +45,9 @@ namespace BSNetLan
 	constexpr int64 AskEveryMs = 1500;
 	constexpr int64 ForgetMs = 5000;
 	/** Réponses par seconde au plus, pour tout le monde. */
-	constexpr int32 AnswersPerS = 30;
+	constexpr int32 AnswersPerS = 10;
+	/** Et pour tout le réseau : un poste bavard ne fait pas taire l'hôte pour les autres. */
+	constexpr int32 AnswersPerSAll = 200;
 	constexpr int32 ShownMax = 6;
 
 	BESTSLAYER_API TArray<uint8> Ask(uint32 Nonce);
@@ -68,6 +70,9 @@ public:
 private:
 	int64 WindowMs = -1;
 	int32 InWindow = 0;
+	/** Réponses déjà données à chaque adresse dans la seconde, sans le port : en changer ne donne pas droit à plus. */
+	struct FAsker { FString Host; int32 Count = 0; };
+	TArray<FAsker> Askers;
 };
 
 /** Chercheur : tient la liste des salons vus. */
