@@ -96,6 +96,8 @@ namespace BSRunOfferBoard
 	/** Place d'une carte sur un écran de cette largeur (base 1080 de haut). */
 	BESTSLAYER_API FBSMenuRect CardRect(float Width, int32 Index, int32 Count, float Lift = 0.f);
 	BESTSLAYER_API FBSMenuRect RerollRect(float Width);
+	/** Carte sans ses mots, pour un autre comptoir (étal du Marchand) : fond, image peinte haute de ArtTall, mot de rareté et ses crans, bords. Aim : 0 à 1. */
+	BESTSLAYER_API void PaintBlank(IBSMenuCanvas& C, const FBSMenuRect& R, float ArtTall, EBSRarity Rarity, const FString& Emblem, float Aim, float Clock);
 	/** Les cartes seules, sans voile, titre ni relance (tutoriel) ; vrai si la carte visée n'a pas tout pu dire. */
 	BESTSLAYER_API bool PaintCards(IBSMenuCanvas& C, const FBSRunOfferView& V);
 	BESTSLAYER_API void Paint(IBSMenuCanvas& C, const FBSRunOfferView& V);

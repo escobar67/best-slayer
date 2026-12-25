@@ -62,5 +62,5 @@ private:
 	bool bStatusBad = false;
 	float StatusAt = -10.f;
 	float BoughtAt = -10.f;
-	void PaintRow(IBSMenuCanvas& C, const FBSMenuItem& Item, const FBSMerchantRow& Row, int32 Index) const;
+	void PaintRow(IBSMenuCanvas& C, const FBSMenuItem& Item, const FBSMerchantRow& Row, int32 Index, float ArtTall) const;
 };

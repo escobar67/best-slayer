@@ -1380,7 +1380,7 @@ BS_TEST(FBSRunHudPaybackTest, "BestSlayer.Interface.CarteReprise")
 		FRecorder C(W);
 		BSRunOfferBoard::Paint(C, V);
 		BS_TRUE("écran propre", Fault(C, W < 1500.f ? "hub_bourreau_offre_4_3" : (W > 2000.f ? "hub_bourreau_offre_21_9" : "hub_bourreau_offre")).IsEmpty());
-		BS_TRUE("sa revanche, pas un boss", C.HasText(TEXT("REVANCHE !")) && !C.HasText(TEXT("RÉCOMPENSE DU BOSS !")));
+		BS_TRUE("sa revanche, pas un boss", C.HasText(TEXT("Revanche !")) && !C.HasText(TEXT("Récompense du boss !")));
 		BS_TRUE("la sienne est marquée", C.HasText(TEXT("LA TIENNE")));
 	}
 	BS_PASS;
