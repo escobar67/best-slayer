@@ -203,7 +203,7 @@ FString BSNetPlay::TextKey(const FString& Code, bool bRefused)
 	{
 		return FString(TEXT("net.refuse.")) + Code;
 	}
-	for (const TCHAR* Asked : {TEXT("empty"), TEXT("bad_address"), TEXT("bad_port"), TEXT("bind_failed")})
+	for (const TCHAR* Asked : {TEXT("empty"), TEXT("bad_address"), TEXT("bad_port"), TEXT("bind_failed"), TEXT("code_typo"), TEXT("code_letters"), TEXT("code_length"), TEXT("code_silent")})
 	{
 		if (Code == FString(Asked)) { return FString(TEXT("net.fail.")) + Code; }
 	}

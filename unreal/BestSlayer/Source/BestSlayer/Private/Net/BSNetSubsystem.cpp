@@ -22,6 +22,7 @@
 #include "Misc/DateTime.h"
 #include "Misc/PackageName.h"
 #include "Misc/Parse.h"
+#include "Net/BSNetCode.h"
 #include "Net/BSNetGuestGameMode.h"
 #include "Net/BSNetOverlayWidget.h"
 #include "Net/BSNetPvpGameMode.h"
@@ -50,7 +51,7 @@ namespace BSNetSubsystemImpl
 	}
 
 	FAutoConsoleCommandWithWorldAndArgs GNetCommand(TEXT("bs.Net"),
-		TEXT("Jeu en ligne : host [port] | join <adresse[:port]> | hero <id> | ready | unready | start | leave | status."),
+		TEXT("Jeu en ligne : host [port] | join <code ou adresse[:port]> | hero <id> | ready | unready | start | leave | status."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&NetCommand));
 }
 
@@ -130,6 +131,9 @@ bool UBSNetSubsystem::EnsureData()
 		const bool bRules = BSNetFiles::Load(Config, Catalog, Errors);
 		const bool bBuild = BSNetFiles::LoadBuild(Build, Errors);
 		bDataOk = bRules && bBuild;
+		FString Why;
+		Finder.Reset(BSNetSessions::Make(Config, Why));
+		if (!Why.IsEmpty()) { UE_LOG(LogBestSlayer, Warning, TEXT("Réseau : %s"), *Why); }
 		FBSFlatJson Hud;
 		if (BSFlatJsonLoader::LoadDataFile(TEXT("hud.json"), Hud, Errors)) { SignalTuning.Load(Hud, Errors); }
 		for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Error, TEXT("Réseau : %s"), *Error); }
@@ -187,9 +191,19 @@ FString UBSNetSubsystem::Host(int32 Port, const FString& HeroId)
 	Leave();
 	Drop();
 	if (!EnsureData()) { return Fail(TEXT("net.status.host_failed")); }
+	SearchSocket.Reset();
 	OpenPort = Port > 0 ? Port : Config.Port;
 	FString Error;
-	if (!OpenSocket(OpenPort, Error)) { return Error; }
+	bool bOpen = OpenSocket(OpenPort, Error);
+	// Port pris (autre jeu sur ce poste) : les suivants, que le code sait dire
+	for (int32 I = 1; !bOpen && Port <= 0 && I < BSNetCode::Ports; ++I)
+	{
+		OpenPort = Config.Port + I;
+		bOpen = OpenSocket(OpenPort, Error);
+	}
+	if (!bOpen) { return Error; }
+	TableSerial = Random.Next();
+	SharesS = -100.0; // le port a pu changer, donc les codes
 	DropWorlds();
 	HostWorld = MakeUnique<FBSNetHostWorld>(*this);
 	HostSession = MakeUnique<FBSNetHostSession>(*Link, *HostWorld, Random, Config, Catalog, Build);
@@ -212,8 +226,9 @@ FString UBSNetSubsystem::Join(const FString& Address, const FString& HeroId)
 	Drop();
 	if (!EnsureData()) { return Fail(TEXT("net.notice.connect_failed")); }
 	// L'adresse d'abord : une faute de frappe n'ouvre rien
-	const BSNetAddress::FTarget Target = BSNetAddress::Parse(Address, Config.Port);
-	if (!Target.IsOk()) { return Fail(BSNetPlay::TextKey(Target.Error, false)); }
+	const FBSNetWay Way = Finder->Resolve(Address, NowMs());
+	if (!Way.IsOk()) { return Fail(BSNetPlay::TextKey(Way.Error, false)); }
+	SearchSocket.Reset();
 	FString Error;
 	if (!OpenSocket(0, Error)) { return Error; }
 	DropWorlds();
@@ -224,13 +239,14 @@ FString UBSNetSubsystem::Join(const FString& Address, const FString& HeroId)
 	Link->Events = GuestSession.Get();
 	FBSNetTicket Ticket;
 	const bool bTicket = BSNetFiles::ReadTicket(Ticket);
-	const FString Code = GuestSession->Join(Address, HeroId, bTicket ? &Ticket : nullptr, NowMs(), NowUnix());
+	const FString Code = GuestSession->Join(Way.Address, HeroId, bTicket ? &Ticket : nullptr, NowMs(), NowUnix());
 	if (!Code.IsEmpty())
 	{
 		Drop();
 		return Fail(BSNetPlay::TextKey(Code, false));
 	}
 	JoinAddress = Address;
+	bJoinByCode = Way.bByCode;
 	Tell(FString());
 	return FString();
 }
@@ -398,6 +414,7 @@ bool UBSNetSubsystem::Step(float DeltaTime)
 	// Tous partis avant d'être prêts : l'hôte attendait du monde, il ne part pas seul sans le redemander
 	if (bStartDue && HostSession.IsValid() && HostSession->GetSlots().Guests().Num() == 0) { bStartDue = false; }
 	if (bStartDue) { StartWhenReady(); }
+	SearchNearby();
 	PublishView(); // avant tout changement de carte : la carte suivante sait qu'une partie en ligne l'ouvre
 	OpenDueArena();
 	if (bQuitDue)
@@ -420,11 +437,74 @@ bool UBSNetSubsystem::Step(float DeltaTime)
 	return true;
 }
 
+void UBSNetSubsystem::TakeDatagram(const FString& From, const TArray<uint8>& Bytes, int64 Now)
+{
+	if (HostSession.IsValid() && Finder.IsValid() && BSNetLan::IsMine(Bytes))
+	{
+		TArray<uint8> Reply;
+		if (HostSession->GetState() == EBSNetState::Offline) { return; } // salon fermé : il ne s'annonce plus
+		Finder->HostTake(From, Bytes, BSNetSessions::CardOf(HostSession->GetLobby(), Build, IsOnlineMatch(), TableSerial, CodesOf(Shares)), Now, Reply);
+		if (Reply.Num() > 0 && Socket.IsValid()) { Socket->SendTo(From, Reply); }
+		return;
+	}
+	if (Link.IsValid()) { Link->Receive(From, Bytes, Now); }
+}
+
+void UBSNetSubsystem::SearchNearby()
+{
+	UWorld* World = PlayWorld();
+	const UBSMenuSubsystem* Menus = World ? World->GetSubsystem<UBSMenuSubsystem>() : nullptr;
+	if (!Menus || !Menus->IsOnlineShown() || IsOnline() || Socket.IsValid())
+	{
+		SearchSocket.Reset();
+		if (!Menus || !Menus->IsOnlineShown()) { bSearchFailed = false; }
+		return;
+	}
+	if (bSearchFailed || !EnsureData()) { return; }
+	const int64 Now = NowMs();
+	if (!SearchSocket.IsValid())
+	{
+		SearchSocket = MakeUnique<FBSNetUdpSocket>();
+		FString Why;
+		if (!SearchSocket->Open(0, Why) || !SearchSocket->AllowBroadcast())
+		{
+			UE_LOG(LogBestSlayer, Warning, TEXT("Réseau : recherche de salons impossible (%s)"), *Why);
+			SearchSocket.Reset();
+			bSearchFailed = true;
+			return;
+		}
+		Finder->SearchStart(Random.Next(), Build);
+	}
+	TArray<uint8> Ask;
+	for (const FString& To : Finder->SearchTick(FBSNetUdpSocket::LocalAddresses(), Now, Ask)) { SearchSocket->SendTo(To, Ask); }
+	SearchSocket->Poll([this, Now](const FString& From, const TArray<uint8>& Bytes) { Finder->SearchTake(From, Bytes, Now); }, Now);
+}
+
+TArray<FString> UBSNetSubsystem::CodesOf(const TArray<FString>& Addresses) const
+{
+	TArray<FString> Out;
+	for (const FString& Text : Addresses)
+	{
+		const BSNetAddress::FTarget Target = BSNetAddress::Parse(Text, Config.Port);
+		Out.Add(Target.IsOk() && Finder.IsValid() ? Finder->CodeOf(Target.Address, Target.Port) : FString());
+	}
+	return Out;
+}
+
+int32 UBSNetSubsystem::ReadResume(FString& OutAddress) const
+{
+	if (!bResumeTicket || !bDataOk) { return 0; }
+	const double Left = static_cast<double>(ResumeTicket.AliveUnix) + FBSNetTicket::WindowS(Config) - static_cast<double>(NowUnix());
+	if (Left < 1.0 || !ResumeTicket.Usable(ResumeTicket.Target, NowUnix(), FBSNetTicket::WindowS(Config), Build.DataVersion)) { return 0; }
+	OutAddress = ResumeTicket.Target;
+	return FMath::FloorToInt(static_cast<float>(Left));
+}
+
 void UBSNetSubsystem::Pump()
 {
 	if (!Link.IsValid()) { return; }
 	const int64 Now = NowMs();
-	Socket->Poll(*Link, Now);
+	Socket->Poll([this, Now](const FString& From, const TArray<uint8>& Bytes) { TakeDatagram(From, Bytes, Now); }, Now);
 	if (Socket->TakeResolveFailure() && GuestSession.IsValid() && GuestSession->GetState() == EBSNetState::Joining)
 	{
 		GuestSession->OnConnectFailed(); // nom introuvable : dit tout de suite, sans attendre le délai de connexion
@@ -473,7 +553,8 @@ void UBSNetSubsystem::TakeNotices()
 		const bool bRefused = Notice.Kind == FBSNetNotice::EKind::Refused;
 		if (GuestSession.IsValid() && !Notice.Code.IsEmpty() && (bRefused || Notice.Kind == FBSNetNotice::EKind::Closed))
 		{
-			Tell(BSNetPlay::TextKey(Notice.Code, bRefused), ArgsOf(Notice)); // l'écran a une phrase pour un motif inconnu
+			const bool bSilent = bJoinByCode && (Notice.Code == TEXT("connect_failed") || Notice.Code == TEXT("connect_timeout"));
+			Tell(BSNetPlay::TextKey(bSilent ? FString(TEXT("code_silent")) : Notice.Code, bRefused), ArgsOf(Notice)); // l'écran a une phrase pour un motif inconnu
 		}
 		if (Notice.Kind == FBSNetNotice::EKind::LaunchDropped) { Tell(TEXT("net.notice.launch_dropped")); } // lu dans le salon rouvert
 		UE_LOG(LogBestSlayer, Log, TEXT("Réseau : avis %d, joueur %d, « %s »"), static_cast<int32>(Notice.Kind), Notice.Slot, *Notice.Code);
@@ -1036,9 +1117,21 @@ void UBSNetSubsystem::PublishSession(UBSMenuSubsystem& Menus)
 			Shares = GetShareAddresses();
 		}
 		Facts.Addresses = Shares;
+		Facts.Codes = CodesOf(Shares);
 		Facts.Nat = GetNat();
 	}
 	else if (GuestSession.IsValid()) { Facts.PingMs = GetPingMs(); }
+	if (Facts.State == EBSNetState::Offline && SearchSocket.IsValid())
+	{
+		Facts.bSearching = true;
+		Facts.Found = Finder->Found(NowMs());
+		if (FPlatformTime::Seconds() - ResumeReadS >= 1.0)
+		{
+			ResumeReadS = FPlatformTime::Seconds();
+			bResumeTicket = BSNetFiles::ReadTicket(ResumeTicket);
+		}
+		Facts.ResumeS = ReadResume(Facts.ResumeAddress);
+	}
 	Facts.Address = JoinAddress;
 	Facts.Name = MyName;
 	Facts.Notice = Told;

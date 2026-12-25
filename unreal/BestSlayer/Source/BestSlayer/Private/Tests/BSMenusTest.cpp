@@ -17,6 +17,7 @@
 #include "UI/Menus/BSMenuHubLayout.h"
 #include "UI/Menus/BSMenuHubParts.h"
 #include "UI/Menus/BSMenuLoading.h"
+#include "Net/BSNetCode.h"
 #include "UI/Menus/BSMenuAddress.h"
 #include "UI/Menus/BSMenuOnline.h"
 #include "UI/Menus/BSMenuOptions.h"
@@ -1037,7 +1038,7 @@ BS_TEST(FBSMenusOnlineTest, "BestSlayer.Menus.CoopEnLigne")
 	BS_TRUE("texte sans adresse : rien ne change", Door.GetAddress() == FString(TEXT("82.64.10.7:24680")));
 	Door.Input(EBSMenuInput::Up);
 	Door.Pasted(TEXT("Salut, on joue ce soir ?"));
-	BS_TRUE("texte sans adresse : refusé et dit", Door.GetAddress() == FString(TEXT("82.64.10.7:24680")) && ShowsText(Door, TEXT("ne contient pas d'adresse")));
+	BS_TRUE("texte sans adresse : refusé et dit", Door.GetAddress() == FString(TEXT("82.64.10.7:24680")) && ShowsText(Door, TEXT("ni code ni adresse")));
 	Door.Pasted(TEXT("82.64.10.7:99999"));
 	BS_TRUE("port impossible : dit tout de suite", ShowsText(Door, TEXT("Port invalide")));
 	const int32 Quiet = Door.Events.Num();
@@ -1094,7 +1095,15 @@ BS_TEST(FBSMenusOnlineTest, "BestSlayer.Menus.CoopEnLigne")
 	Pad.Resize(1920.f);
 	Pad.Input(EBSMenuInput::Down);
 	Pad.Input(EBSMenuInput::Accept);
-	BS_TRUE("pavé ouvert sur le 1", Pad.GetPage().FocusId() == FString(TEXT("key:1")));
+	BS_TRUE("pavé ouvert sur les signes d'un code", Pad.GetPage().FocusId() == FString(TEXT("key:2")) && Pad.GetPage().Find(TEXT("key:Z")) != nullptr && Pad.GetPage().Find(TEXT("key:0")) == nullptr);
+	{
+		const FBSMenuRect Other = Pad.GetPage().Find(TEXT("page"))->Rect;
+		Pad.PointerDown({Other.X + 5.f, Other.Y + 5.f});
+		Pad.Env.bPad = true;
+		Pad.Input(EBSMenuInput::Left);
+		for (int32 I = 0; I < 3 && !(Pad.GetPage().FocusId() == FString(TEXT("key:1"))); ++I) { Pad.Input(EBSMenuInput::Left); }
+	}
+	BS_TRUE("page des adresses, sur le 1", Pad.GetPage().FocusId() == FString(TEXT("key:1")));
 	Pad.Input(EBSMenuInput::Accept);
 	Pad.Input(EBSMenuInput::Right);
 	Pad.Input(EBSMenuInput::Accept);
@@ -1221,7 +1230,8 @@ namespace BSMenusTestUtil
 		V.Difficulty = Full().DefaultDifficulty;
 		V.Map = Full().Maps[0].Id;
 		V.Modes = {TEXT("complete"), TEXT("tranche")};
-		V.Addresses = {{TEXT("192.168.1.20:24680"), EBSMenuOnlineReach::Local}, {TEXT("100.94.12.7:24680"), EBSMenuOnlineReach::Tunnel}, {TEXT("82.64.10.7:24680"), EBSMenuOnlineReach::Public}};
+		V.Addresses = {{TEXT("192.168.1.20"), EBSMenuOnlineReach::Local, BSNetCode::Make(TEXT("192.168.1.20"), 0)}, {TEXT("100.94.12.7"), EBSMenuOnlineReach::Tunnel, BSNetCode::Make(TEXT("100.94.12.7"), 0)},
+			{TEXT("82.64.10.7"), EBSMenuOnlineReach::Public, BSNetCode::Make(TEXT("82.64.10.7"), 0)}};
 		V.Nat = TEXT("cgnat");
 		V.PingMs = 38;
 		return V;
@@ -1235,6 +1245,116 @@ namespace BSMenusTestUtil
 		}
 		return Out;
 	}
+}
+
+BS_TEST(FBSMenusCodeTest, "BestSlayer.Menus.CodeEtSalonsVoisins")
+{
+	using namespace BSMenusTestUtil;
+	const FString Code = BSNetCode::Make(TEXT("82.64.10.7"), 0);
+	const FString Raw = Code.Replace(TEXT("-"), TEXT(""));
+	// Clavier : minuscules, sans tiret, à la suite
+	FBSMenuOnline Door(Full(), FBSMenuOnlineView());
+	Door.Resize(1920.f);
+	Wait(Door, 0.6f);
+	Door.Input(EBSMenuInput::Down);
+	Door.Input(EBSMenuInput::Accept);
+	for (int32 I = 0; I < Raw.Len(); ++I) { Door.Typed(Raw.Mid(I, 1).ToLower()); }
+	BS_TRUE("écrit en majuscules avec son tiret", ShowsText(Door, *Code) && PaintFlaws(Door, "coop_code_tape").IsEmpty());
+	Door.Input(EBSMenuInput::Accept);
+	BS_TRUE("code envoyé", LastArg(Door, TEXT("online.join")) == Raw.ToLower());
+	Wait(Door, 2.1f);
+	Door.Events.Reset();
+	Door.Input(EBSMenuInput::Up);
+	Door.Pasted(FString(TEXT("Mon salon : ")) + Code + TEXT(" !"));
+	BS_TRUE("collé d'un message", Door.GetAddress() == Code && Door.GetPage().FocusId() == FString(TEXT("join")));
+	// Deux signes inversés : dit avant tout appel
+	const FString Twisted = Raw.Mid(1, 1) + Raw.Mid(0, 1) + Raw.Mid(2, 6);
+	Door.Input(EBSMenuInput::Up);
+	Door.Pasted(Twisted);
+	BS_TRUE("faute vue sur place", ShowsText(Door, TEXT("deux inversés")) && !Door.HasEvent(TEXT("online.join")));
+	Door.Pasted(TEXT("K7OP-4R2X"));
+	BS_TRUE("O refusé, avec la raison", ShowsText(Door, TEXT("ni 0, ni 1")));
+
+	// Manette : huit appuis, puis Se connecter sous le pouce
+	FBSMenuOnline Pad(Full(), FBSMenuOnlineView());
+	Pad.Env.bPad = true;
+	Pad.Resize(1920.f);
+	Pad.Input(EBSMenuInput::Down);
+	Pad.Input(EBSMenuInput::Accept);
+	Wait(Pad, 0.6f);
+	for (int32 I = 0; I < Raw.Len(); ++I)
+	{
+		const FBSMenuRect K = Pad.GetPage().Find(FString(TEXT("key:")) + Raw.Mid(I, 1))->Rect;
+		Pad.PointerDown({K.X + 4.f, K.Y + 4.f});
+		Pad.Env.bPad = true;
+	}
+	BS_TRUE("code complet : le focus va à la connexion", Pad.GetPage().FocusId() == FString(TEXT("join")) && PaintFlaws(Pad, "coop_code_pave").IsEmpty());
+
+	// Même réseau : rien à taper
+	FBSMenuOnlineView V;
+	V.bSearching = true;
+	FBSMenuOnline Home(Full(), V);
+	Home.Resize(1920.f);
+	Wait(Home, 0.6f);
+	BS_TRUE("personne : c'est dit", ShowsText(Home, TEXT("Aucun pour l'instant")) && PaintFlaws(Home, "coop_voisins_aucun").IsEmpty());
+	const TCHAR* const Whys[] = {TEXT(""), TEXT(""), TEXT("full"), TEXT("playing"), TEXT("old_me")};
+	const TCHAR* const Names[] = {TEXT("Camille des Trois Forges"), TEXT(""), TEXT("Léa"), TEXT("MMMMMMMMMMMMWWWWWWWWWWWW"), TEXT("Noé")};
+	for (int32 I = 0; I < 5; ++I)
+	{
+		FBSMenuOnlineFound Row;
+		Row.Address = FString(TEXT("192.168.1.2")) + FString::FromInt(I) + TEXT(":24680");
+		Row.Name = Names[I];
+		Row.Mode = Full().DefaultMode;
+		Row.Players = I == 2 ? 4 : 2;
+		Row.Why = Whys[I];
+		V.Found.Add(Row);
+	}
+	V.ResumeS = 42;
+	V.ResumeAddress = TEXT("192.168.1.30:24680");
+	Home.SetView(V);
+	for (const float W : {1440.f, 1920.f, 2520.f})
+	{
+		Home.Resize(W);
+		Wait(Home, 0.3f);
+		BS_TRUE("salons voisins propres", PaintFlaws(Home, W < 1500.f ? "coop_voisins_4_3" : (W > 2000.f ? "coop_voisins_21_9" : "coop_voisins"), W).IsEmpty());
+	}
+	Home.Resize(1920.f);
+	{
+		// Tout s'atteint à la croix, la colonne de droite comprise
+		TArray<FString> Seen;
+		Seen.Add(Home.GetPage().FocusId());
+		for (int32 At = 0; At < Seen.Num(); ++At)
+		{
+			for (const EBSMenuInput Step : {EBSMenuInput::Up, EBSMenuInput::Down, EBSMenuInput::Left, EBSMenuInput::Right})
+			{
+				FBSMenuPage Try = Home.GetPage();
+				Try.Focus = Try.IndexOf(Seen[At]);
+				if (Try.Move(Step) && !Seen.Contains(Try.FocusId())) { Seen.Add(Try.FocusId()); }
+			}
+		}
+		BS_EQ("tout s'atteint à la manette", Seen.Num(), Home.GetPage().Items.Num());
+	}
+	const auto Press = [&Home](const TCHAR* Id)
+	{
+		const FBSMenuRect R = Home.GetPage().Find(Id)->Rect;
+		Home.PointerMove({R.X + 9.f, R.Y + 9.f});
+		Home.PointerDown({R.X + 9.f, R.Y + 9.f});
+	};
+	Press(TEXT("found:192.168.1.24:24680"));
+	BS_TRUE("autre version : qui doit se mettre à jour", !Home.HasEvent(TEXT("online.join")) && ShowsText(Home, TEXT("plus ancien que celui de Noé")));
+	Press(TEXT("found:192.168.1.20:24680"));
+	BS_TRUE("un appui : rejoint", LastArg(Home, TEXT("online.join")) == FString(TEXT("192.168.1.20:24680")));
+	Wait(Home, 2.1f);
+	Press(TEXT("resume"));
+	BS_TRUE("place gardée : reprise sans code", LastArg(Home, TEXT("online.join")) == FString(TEXT("192.168.1.30:24680")));
+
+	FBSMenuOnlineNotice Old;
+	Old.Key = TEXT("refuse.protocol");
+	Old.Args = {{TEXT("guest"), TEXT("110")}, {TEXT("host"), TEXT("113")}};
+	BS_TRUE("version : à l'invité de mettre à jour", BSMenuOnline::NoticeText(Full().Texts, Old).Contains(TEXT("Ton jeu est plus ancien")));
+	Old.Args[0].Value = TEXT("114");
+	BS_TRUE("version : à l'hôte de mettre à jour", BSMenuOnline::NoticeText(Full().Texts, Old).Contains(TEXT("jeu de l'hôte est plus ancien")));
+	BS_PASS;
 }
 
 BS_TEST(FBSMenusLobbyOrderTest, "BestSlayer.Menus.SalonDesordre")
@@ -1370,25 +1490,33 @@ BS_TEST(FBSMenusLobbyTest, "BestSlayer.Menus.Salon")
 		}
 		return false;
 	};
-	BS_TRUE("adresse locale en clair", Shows(TEXT("192.168.1.20")));
-	BS_TRUE("adresse publique masquée", !Shows(TEXT("82.64.10.7")));
+	const FString Near = V.Addresses[0].Code;
+	const FString Far = V.Addresses[2].Code;
+	BS_TRUE("code du réseau local en clair, plus d'adresse", Shows(*Near) && !Shows(TEXT("192.168")));
+	BS_TRUE("Internet impossible : dit, sans promettre", Shows(TEXT("Par Internet, impossible")));
+	BS_TRUE("code d'Internet masqué", !Shows(*Far) && !Shows(TEXT("82.64")));
 	V.Nat = TEXT("open");
 	Host.SetView(V);
 	const FBSMenuRect Public = Host.GetPage().Find(TEXT("address:2"))->Rect;
 	Host.PointerMove({Public.X + 5.f, Public.Y + 5.f});
 	Host.PointerDown({Public.X + 5.f, Public.Y + 5.f});
-	BS_TRUE("adresse copiée", LastArg(Host, TEXT("copy")) == FString(TEXT("82.64.10.7:24680")));
+	BS_TRUE("adresse copiée", LastArg(Host, TEXT("copy")) == Far);
 	Wait(Host, 0.2f);
-	BS_TRUE("copie confirmée", Shows(TEXT("Copiée")) && PaintFlaws(Host, "coop_equipe_copie").IsEmpty());
-	BS_TRUE("copier ne montre rien", !Shows(TEXT("82.64.10.7")));
+	BS_TRUE("à dicter : pas tant qu'il est masqué", !Shows(TEXT("À dicter")) && Shows(TEXT("adresse de ta box")));
+	BS_TRUE("copie confirmée", Shows(TEXT("Copié")) && PaintFlaws(Host, "coop_equipe_copie").IsEmpty());
+	BS_TRUE("copier ne montre rien", !Shows(*Far));
 	Host.PointerDown({Host.GetPage().Find(TEXT("show"))->Rect.X + 9.f, Host.GetPage().Find(TEXT("show"))->Rect.Y + 9.f});
 	Wait(Host, 0.3f);
-	BS_TRUE("montrée par son propre bouton", Shows(TEXT("82.64.10.7")) && PaintFlaws(Host, "coop_equipe_montree").IsEmpty());
+	BS_TRUE("montrée par son propre bouton", Shows(*Far) && PaintFlaws(Host, "coop_equipe_montree").IsEmpty());
 	Host.Resize(1440.f);
 	BS_TRUE("montrée en 4:3", PaintFlaws(Host, "coop_equipe_montree_4_3", 1440.f).IsEmpty());
 	Host.Resize(1920.f);
-	Host.Input(EBSMenuInput::Accept);
-	BS_TRUE("masquée de nouveau", !Shows(TEXT("82.64.10.7")));
+	const FBSMenuRect Told = Host.GetPage().Find(TEXT("address:2"))->Rect;
+	Host.PointerMove({Told.X + 5.f, Told.Y + 5.f});
+	Wait(Host, 0.3f);
+	BS_TRUE("épelé pour le téléphone", Shows(TEXT("À dicter")) && PaintFlaws(Host, "coop_equipe_dicter").IsEmpty());
+	Host.PointerDown({Host.GetPage().Find(TEXT("show"))->Rect.X + 9.f, Host.GetPage().Find(TEXT("show"))->Rect.Y + 9.f});
+	BS_TRUE("masqué de nouveau", !Shows(*Far));
 	// Noms, puis retrait d'un absent : question, demande unique, place rendue
 	const TCHAR* const People[] = {TEXT("Juan"), TEXT("MMMMMMMMMMMMWWWWWWWWWWWW"), TEXT("Camille des Trois Forges"), TEXT("")};
 	for (int32 I = 0; I < 4; ++I) { V.Players[I].Name = People[I]; }
