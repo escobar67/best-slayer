@@ -241,6 +241,8 @@ namespace BSSettingsModel
 
 	/** Échelle 3D à appliquer : celle du joueur, réduite pour ne pas dépasser MaxLines lignes (4K en 1080 : 0,5). */
 	BESTSLAYER_API double EffectiveRenderScale(int32 WindowHeight, double Wanted, bool bNative, int32 MaxLines = RenderHeight);
+	/** Qualité du jeu (0 basse à 3 épique) → r.MaterialQualityLevel, qu'Unreal numérote 0 bas, 2 moyen, 1 haut, 3 épique. Règle le détail des corps. */
+	constexpr int32 MaterialQualityLevel(int32 Quality) { return Quality <= 0 ? 0 : (Quality == 1 ? 2 : (Quality == 2 ? 1 : 3)); }
 	/** « fr » ou « en », d'après le réglage et la langue du système (« fr_CA », « de-DE »). */
 	BESTSLAYER_API std::string LanguageOf(int32 Setting, const std::string& SystemLocale);
 

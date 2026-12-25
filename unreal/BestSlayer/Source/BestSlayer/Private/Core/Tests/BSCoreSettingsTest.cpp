@@ -70,6 +70,18 @@ BS_TEST(FBSCoreSettingsRead, "BestSlayer.Core.Reglages.LectureTolerante")
 	BS_PASS;
 }
 
+BS_TEST(FBSCoreSettingsMaterialQuality, "BestSlayer.Core.Reglages.QualiteDesMatieres")
+{
+	// Unreal numérote 0 bas, 1 haut, 2 moyen, 3 épique : la qualité Moyenne du jeu doit donner le calcul moyen, pas le haut
+	constexpr int32 Expected[4] = {0, 2, 1, 3};
+	for (int32 Quality = 0; Quality < 4; ++Quality)
+	{
+		BS_EQ("niveau des matières", BSSettingsModel::MaterialQualityLevel(Quality), Expected[Quality]);
+	}
+	BS_EQ("sous la borne", BSSettingsModel::MaterialQualityLevel(-1), 0);
+	BS_PASS;
+}
+
 BS_TEST(FBSCoreSettingsRender, "BestSlayer.Core.Reglages.ImageEtLangue")
 {
 	for (const BSCoreGodotGolden::FScale& G : BSCoreGodotGolden::Scales)
