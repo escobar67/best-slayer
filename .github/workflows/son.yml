@@ -1,7 +1,7 @@
 name: Contrôle du son (Unreal)
 
 # Rejoue les règles de mixage sur les vraies données : fichiers et niveaux (check_sounds.py), puis combat simulé de 8 à 30 ennemis,
-# avec et sans boss (check_melee_mix.py) : toute annonce dont le coup va toucher doit s'entendre. Aucun moteur requis, environ cinq minutes.
+# avec et sans boss (check_melee_mix.py) : toute annonce dont le coup va toucher doit s'entendre. Aucun moteur requis, environ cinq minutes et 2,5 Go au plus fort.
 on:
   pull_request:
     branches: [main]

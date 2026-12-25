@@ -299,6 +299,16 @@ need(all(b > a + 0.4 for a, b in zip(stairs, stairs[1:])), f"les 4 raretés ne m
 rows.append(f"raretés 1 à 4 : {np.round(stairs, 1)}")
 need(files_of("boss_victory") != files_of("level_up"), "boss vaincu = niveau gagné")
 
+CLACK_MIN = 0.10           # part de l'énergie d'une explosion au-dessus de 2 kHz : sans claquement, elle se perd dans les graves
+
+for blast in ("explosion", "petard_explosion"):
+    for f in files_of(blast):
+        x = measure(f)["x"]
+        p = (np.abs(np.fft.rfft(x, axis=0)) ** 2).reshape(len(x) // 2 + 1, -1).sum(1)
+        share = p[np.fft.rfftfreq(len(x), 1 / D.SR) >= 2000].sum() / p.sum()
+        need(share >= CLACK_MIN, f"{f} : {share:.0%} de l'énergie au-dessus de 2 kHz (au moins {CLACK_MIN:.0%})")
+
+
 def belly(x):
     """Le ventre du son : 40 à 90 Hz, tranches de 100 ms (dB)."""
     y = D.sos("bp", [40, 90], x)

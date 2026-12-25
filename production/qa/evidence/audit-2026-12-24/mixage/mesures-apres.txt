@@ -1,55 +1,56 @@
 scène                          LUFS   MENACES masquées / nettes                boss  coup du héros masqué  retrait : temps, perte, allers-retours/s
-8 ennemis                     -12.9             0% /  89% (179)                                       0%      30%  -0.9 dB  0.16
-15 ennemis                    -11.8             0% /  80% (356)                                       2%      33%  -0.9 dB  0.05
-30 ennemis                    -10.2             1% /  58% (723)                                       7%      36%  -1.1 dB  0.03
-mêlée serrée                  -10.6             0% /  68% (600)                                       8%      36%  -1.1 dB  0.03
-30 ennemis + contremaitre      -9.9             3% /  53% (723)     0% /  75% ( 51)                  11%      39%  -1.2 dB  0.43
-30 ennemis + grand_recycleur   -9.9             2% /  51% (723)     0% /  79% ( 48)                  15%      39%  -1.1 dB  0.41
-30 ennemis + mere_crachat      -9.9             2% /  50% (723)     5% /  80% ( 41)                  13%      38%  -1.2 dB  0.35
-30 ennemis + astrarique       -10.0             0% /  55% (723)     0% /  69% ( 39)                   7%      39%  -1.1 dB  0.33
-contremaitre seul             -13.8                                 0% / 100% ( 33)                   4%      14%  -0.5 dB  0.42
-grand_recycleur seul          -13.5                                 0% / 100% ( 31)                   6%      13%  -0.4 dB  0.40
-mere_crachat seul             -13.9                                 0% / 100% ( 26)                   3%      12%  -0.4 dB  0.35
-astrarique seul               -15.0                                 0% / 100% ( 26)                   1%      11%  -0.4 dB  0.33
-  arpenteur.point                     110  masquée   5%  nette  58%  écart médian   4.3 dB
-  arpenteur.trace                     274  masquée   7%  nette  53%  écart médian   3.5 dB
-  astrarique.alignment                 10  masquée   0%  nette 100%  écart médian  15.4 dB
-  astrarique.dark_side                 11  masquée   0%  nette  55%  écart médian   3.1 dB
-  astrarique.dial                      11  masquée   0%  nette  73%  écart médian   8.9 dB
-  astrarique.orbits                    10  masquée   0%  nette  80%  écart médian  14.3 dB
-  astrarique.pendulum                  12  masquée   0%  nette 100%  écart médian  13.8 dB
-  astrarique.perigee                   11  masquée   0%  nette  82%  écart médian  10.9 dB
+8 ennemis                     -12.7             0% /  88% (179)                                       0%      30%  -0.6 dB  0.16
+15 ennemis                    -11.6             0% /  78% (356)                                       1%      33%  -0.7 dB  0.05
+30 ennemis                    -10.1             2% /  55% (723)                                       4%      36%  -0.8 dB  0.03
+mêlée serrée                  -10.4             0% /  68% (600)                                       4%      36%  -0.8 dB  0.03
+30 ennemis + contremaitre      -9.8             3% /  47% (723)     0% /  76% ( 51)                   9%      39%  -0.8 dB  0.43
+30 ennemis + grand_recycleur   -9.8             2% /  45% (723)     0% /  79% ( 48)                   8%      39%  -0.8 dB  0.41
+30 ennemis + mere_crachat      -9.8             3% /  44% (723)     5% /  80% ( 41)                   8%      38%  -0.8 dB  0.35
+30 ennemis + astrarique        -9.9             2% /  48% (723)     0% /  69% ( 39)                   5%      39%  -0.8 dB  0.33
+contremaitre seul             -13.8                                 0% / 100% ( 33)                   4%      14%  -0.3 dB  0.42
+grand_recycleur seul          -13.4                                 0% / 100% ( 31)                   6%      13%  -0.2 dB  0.40
+mere_crachat seul             -13.9                                 0% / 100% ( 26)                   3%      12%  -0.2 dB  0.35
+astrarique seul               -14.9                                 0% / 100% ( 26)                   1%      11%  -0.2 dB  0.33
+la foule seule monte de +2.6 dB de 8 à 30 ennemis (8 ennemis -21.2 LUFS, 15 ennemis -20.1 LUFS, 30 ennemis -18.7 LUFS, mêlée serrée -18.6 LUFS)
+  arpenteur.point                     110  masquée   3%  nette  66%  écart médian   5.3 dB
+  arpenteur.trace                     274  masquée   2%  nette  64%  écart médian   4.5 dB
+  astrarique.alignment                 10  masquée   0%  nette 100%  écart médian  15.0 dB
+  astrarique.dark_side                 11  masquée   0%  nette  45%  écart médian   2.6 dB
+  astrarique.dial                      11  masquée   0%  nette  82%  écart médian   9.2 dB
+  astrarique.orbits                    10  masquée   0%  nette  80%  écart médian  13.7 dB
+  astrarique.pendulum                  12  masquée   0%  nette 100%  écart médian  13.0 dB
+  astrarique.perigee                   11  masquée   0%  nette  82%  écart médian  12.1 dB
   bourdon.overload                     98  masquée   0%  nette 100%  écart médian  13.6 dB
-  bourdon.swing                       212  masquée   0%  nette  69%  écart médian   4.6 dB
-  contremaitre.chain                   12  masquée   0%  nette 100%  écart médian   9.5 dB
-  contremaitre.exhaust                 10  masquée   0%  nette  90%  écart médian   9.5 dB
-  contremaitre.furnace                 10  masquée   0%  nette 100%  écart médian  11.2 dB
-  contremaitre.hook                    10  masquée   0%  nette  80%  écart médian   8.2 dB
-  contremaitre.leap                    10  masquée   0%  nette 100%  écart médian  10.6 dB
+  bourdon.swing                       212  masquée   0%  nette  63%  écart médian   4.0 dB
+  contremaitre.chain                   12  masquée   0%  nette 100%  écart médian   8.6 dB
+  contremaitre.exhaust                 10  masquée   0%  nette  90%  écart médian  13.5 dB
+  contremaitre.furnace                 10  masquée   0%  nette 100%  écart médian   9.5 dB
+  contremaitre.hook                    10  masquée   0%  nette  80%  écart médian  11.3 dB
+  contremaitre.leap                    10  masquée   0%  nette 100%  écart médian   8.5 dB
   contremaitre.pilon                   12  masquée   0%  nette  67%  écart médian   9.1 dB
-  contremaitre.purge                   10  masquée   0%  nette  60%  écart médian   5.2 dB
-  contremaitre.ram                     10  masquée   0%  nette  80%  écart médian   7.7 dB
-  faucheur                           2391  masquée   1%  nette  55%  écart médian   3.6 dB
-  fissureur                           224  masquée   0%  nette  68%  écart médian   4.5 dB
-  glaneur.dump                        119  masquée   0%  nette  74%  écart médian   5.1 dB
-  glaneur.hook                        172  masquée   1%  nette  68%  écart médian   4.7 dB
-  grand_recycleur.claws                10  masquée   0%  nette  80%  écart médian  12.3 dB
-  grand_recycleur.cubes                10  masquée   0%  nette 100%  écart médian   8.2 dB
-  grand_recycleur.magnet               10  masquée   0%  nette  80%  écart médian   9.0 dB
+  contremaitre.purge                   10  masquée   0%  nette  60%  écart médian   4.6 dB
+  contremaitre.ram                     10  masquée   0%  nette  90%  écart médian   8.5 dB
+  faucheur                           2391  masquée   1%  nette  50%  écart médian   3.0 dB
+  fissureur                           224  masquée   0%  nette  61%  écart médian   3.9 dB
+  glaneur.dump                        119  masquée   0%  nette  54%  écart médian   3.3 dB
+  glaneur.hook                        172  masquée   0%  nette  57%  écart médian   4.0 dB
+  grand_recycleur.claws                10  masquée   0%  nette  70%  écart médian  12.1 dB
+  grand_recycleur.cubes                10  masquée   0%  nette 100%  écart médian  10.6 dB
+  grand_recycleur.magnet               10  masquée   0%  nette  90%  écart médian   8.7 dB
   grand_recycleur.meltdown             10  masquée   0%  nette  80%  écart médian   6.5 dB
-  grand_recycleur.press                10  masquée   0%  nette 100%  écart médian  10.6 dB
-  grand_recycleur.rebuild              10  masquée   0%  nette  90%  écart médian  10.9 dB
-  grand_recycleur.saws                 10  masquée   0%  nette 100%  écart médian  12.7 dB
-  grand_recycleur.scrap                 9  masquée   0%  nette  67%  écart médian   4.2 dB
-  mere_crachat.brood                   10  masquée   0%  nette 100%  écart médian   9.8 dB
-  mere_crachat.glands                   9  masquée  22%  nette  56%  écart médian   6.6 dB
-  mere_crachat.gulp                     9  masquée   0%  nette 100%  écart médian   7.4 dB
-  mere_crachat.jet                     10  masquée   0%  nette 100%  écart médian  11.4 dB
-  mere_crachat.mortar                  10  masquée   0%  nette  90%  écart médian  10.5 dB
-  mere_crachat.pounce                  10  masquée   0%  nette  70%  écart médian   4.6 dB
-  mere_crachat.pustules                 9  masquée   0%  nette 100%  écart médian  10.9 dB
-  petard                              387  masquée   5%  nette  44%  écart médian   2.1 dB
-  tank                                479  masquée   2%  nette  63%  écart médian   4.4 dB
-  tireur                              841  masquée   2%  nette  56%  écart médian   3.8 dB
-  volant                              220  masquée   2%  nette  54%  écart médian   3.6 dB
+  grand_recycleur.press                10  masquée   0%  nette 100%  écart médian  11.7 dB
+  grand_recycleur.rebuild              10  masquée   0%  nette  90%  écart médian  10.0 dB
+  grand_recycleur.saws                 10  masquée   0%  nette 100%  écart médian  13.1 dB
+  grand_recycleur.scrap                 9  masquée   0%  nette  67%  écart médian   4.0 dB
+  mere_crachat.brood                   10  masquée   0%  nette 100%  écart médian  14.4 dB
+  mere_crachat.glands                   9  masquée  22%  nette  67%  écart médian   6.2 dB
+  mere_crachat.gulp                     9  masquée   0%  nette 100%  écart médian   6.8 dB
+  mere_crachat.jet                     10  masquée   0%  nette 100%  écart médian  10.6 dB
+  mere_crachat.mortar                  10  masquée   0%  nette  90%  écart médian   9.9 dB
+  mere_crachat.pounce                  10  masquée   0%  nette  60%  écart médian   4.2 dB
+  mere_crachat.pustules                 9  masquée   0%  nette 100%  écart médian  10.0 dB
+  petard                              387  masquée   6%  nette  45%  écart médian   2.4 dB
+  tank                                479  masquée   1%  nette  60%  écart médian   3.9 dB
+  tireur                              841  masquée   6%  nette  45%  écart médian   2.3 dB
+  volant                              220  masquée   2%  nette  64%  écart médian   4.5 dB
 tout passe
