@@ -209,7 +209,7 @@ void FBSRunProgression::StripStats()
 int32 FBSRunProgression::AddXp(int32 Slot, int32 Amount)
 {
 	FBSPlayerProgress* P = FindPlayer(Slot);
-	if (!bRunning || !P || !P->bAlive || Amount <= 0)
+	if (!bRunning || !P || (!P->bAlive && Data->Xp.DownedShare <= 0.f) || Amount <= 0)
 	{
 		return 0;
 	}

@@ -84,8 +84,10 @@ public:
 	void DropForKill(const FVector& Feet, const FBSKillLoot& Loot, int32 Wave);
 	/** Pose au sol des ressources déjà tirées pour ce joueur, même quand bXpOnly retient le butin ordinaire. */
 	void DropLoot(const FVector& Feet, int32 Slot, const TArray<FBSResourceAmount>& Gains);
-	/** Lâche seulement l'expérience : le premier de deux boss à tomber (son butin attend la fin du combat). */
+	/** Lâche seulement l'expérience, attirée aussitôt : un survivant chassé par un boss. */
 	void DropXp(const FVector& Feet, int32 Xp);
+	/** Premier de deux boss vaincu : son expérience et sa part (`currencies.json > sources.twin`), aussitôt ; la grande récompense attend le second. */
+	void DropForTwin(const FVector& Feet, int32 Xp, int32 Wave);
 	/** Récompense d'un boss : part aussitôt vers les joueurs. */
 	void DropForBoss(const FVector& Feet, int32 Xp, int32 Wave);
 	/** Fin de vague : prime éventuelle (bPayPrime), et tout ce qui est au sol vient aux joueurs. */

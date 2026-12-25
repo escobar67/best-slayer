@@ -549,6 +549,17 @@ void UBSProgressionSubsystem::DropXp(const FVector& Feet, int32 Xp)
 	if (IsRunning()) { SpawnGem(Feet, Xp, true); }
 }
 
+void UBSProgressionSubsystem::DropForTwin(const FVector& Feet, int32 Xp, int32 Wave)
+{
+	if (!IsRunning()) { return; }
+	SpawnGem(Feet, Xp, true);
+	if (bXpOnly || !Data.Drops.Has(TEXT("twin"))) { return; }
+	for (const FHeroEntry& H : Heroes)
+	{
+		SpawnLoot(Feet, H.Slot, Run->RollDrops(H.Slot, TEXT("twin"), Wave), true);
+	}
+}
+
 void UBSProgressionSubsystem::DropForBoss(const FVector& Feet, int32 Xp, int32 Wave)
 {
 	if (!IsRunning())
