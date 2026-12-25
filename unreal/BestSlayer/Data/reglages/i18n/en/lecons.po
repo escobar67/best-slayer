@@ -201,3 +201,9 @@ msgstr "Held their ground"
 
 msgid "Trois chutes, et te revoilà. Tiens, c'est la carte que je gardais pour un vainqueur : elle te rend de la vie. Prends-la d'avance."
 msgstr "Three falls, and here you are again. Take this card, I was keeping it for a winner: it gives you health back. Have it early."
+
+msgid "%s, et %d autre"
+msgstr "%s, and %d more"
+
+msgid "%s, et %d autres"
+msgstr "%s, and %d more"

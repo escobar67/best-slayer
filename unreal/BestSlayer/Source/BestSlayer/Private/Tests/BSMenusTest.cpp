@@ -3838,6 +3838,8 @@ BS_TEST(FBSMenusTeamBenchTest, "BestSlayer.Menus.Foyer.BancAuSalon")
 		Guest.Input(EBSMenuInput::Accept);
 		Wait(Guest, 0.6f);
 		BS_TRUE("sa feuille ne fait que se lire", Guest.IsOnBench() && !Guest.GetPage().Find(TEXT("trial:t_garde"))->bEnabled && ShowsText(Guest, TEXT("ces poinçons sont pour toi aussi")));
+		BS_TRUE("elle nomme ce qu'il gagnera, jamais le Banc qu'il a sous les yeux", ShowsText(Guest, TEXT("Titre · Sans les gants, et 2 autres"))
+			&& !ShowsText(Guest, TEXT("tu ouvres : Le banc")));
 		BS_TRUE("feuille de l'invité lisible", PaintFlaws(Guest, (std::string("coop_banc_invite") + Tail).c_str(), W).IsEmpty());
 		G.Trials.Reset();
 		Guest.SetView(G);

@@ -50,12 +50,25 @@ FString FBSMenuBench::Aim(bool& bReached) const
 	const int32 Stamps = Kept();
 	const bool bShort = Count() > Stamps;
 	const FBSMenuHearthPiece* Next = nullptr;
-	for (const FBSMenuHearthPiece& P : Hearth.Bench) { if (Next == nullptr && !P.bOwned) { Next = &P; } }
+	int32 Others = 0;
+	for (const FBSMenuHearthPiece& P : Hearth.Bench)
+	{
+		// Une page se lit, elle ne se gagne pas : celle du Banc porte son nom, et la ligne semblait promettre le Banc lui-même
+		if (P.bOwned || P.Kind == FString(TEXT("page"))) { continue; }
+		if (Next != nullptr && P.Stamps > Stamps) { break; }
+		Others += Next != nullptr ? 1 : 0; // gagner ouvre aussi toutes les marches d'avant : la plus haute est nommée
+		Next = &P;
+	}
 	bReached = Next != nullptr && Stamps >= Next->Stamps;
 	if (Next == nullptr) { return BS_TR("Le Banc n'a plus rien à te donner. Reste l'orgueil."); }
-	if (bReached) { return BS_SAY("Gagne ainsi et tu ouvres : %s", Next->Name); }
-	if (bShort) { return BS_SAY("%d poinçons, en partie complète : %s", Next->Stamps, Next->Name); }
-	return BSLangue::Fill(BSLangue::Plural(Next->Stamps, BS_TR("À %d poinçon : %s"), BS_TR("À %d poinçons : %s")), {FString::FromInt(Next->Stamps), Next->Name});
+	const FString Prize = BSMenuHearth::KindName(Next->Kind) + FString(TEXT(" · ")) + Next->Name;
+	if (bReached)
+	{
+		const FString All = Others == 0 ? Prize : BSLangue::Fill(BSLangue::Plural(Others, BS_TR("%s, et %d autre"), BS_TR("%s, et %d autres")), {Prize, FString::FromInt(Others)});
+		return BS_SAY("Gagne ainsi et tu ouvres : %s", All);
+	}
+	if (bShort) { return BS_SAY("%d poinçons, en partie complète : %s", Next->Stamps, Prize); }
+	return BSLangue::Fill(BSLangue::Plural(Next->Stamps, BS_TR("À %d poinçon : %s"), BS_TR("À %d poinçons : %s")), {FString::FromInt(Next->Stamps), Prize});
 }
 
 void FBSMenuBench::Build(TArray<FBSMenuItem>& Out, float X, float W) const
