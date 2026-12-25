@@ -115,10 +115,10 @@ void FBSPvpSlateCanvas::EmitText(float X, float BaselineY, const FString& Text, 
 	Draw(Layer + 1, FVector2f(0.f, 0.f), Color);
 }
 
-void FBSPvpSlateCanvas::EmitImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, float Alpha)
+void FBSPvpSlateCanvas::EmitImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint)
 {
 	const FSlateBrush* Brush = Textures != nullptr ? Textures->Drawn(Path, Uv.W >= 1.f ? FMath::Max(R.W, R.H) * S * Geo.GetAccumulatedLayoutTransform().GetScale() : 1e9f) : nullptr;
-	if (Brush == nullptr || Alpha <= 0.f || !FSlateApplication::IsInitialized())
+	if (Brush == nullptr || Tint.A <= 0.f || !FSlateApplication::IsInitialized())
 	{
 		return;
 	}
@@ -132,7 +132,8 @@ void FBSPvpSlateCanvas::EmitImage(const FString& Path, const FBSMenuRect& R, con
 		Span = Proxy->SizeUV;
 	}
 	const FSlateRenderTransform& T = Geo.GetAccumulatedRenderTransform();
-	const FColor Color(255, 255, 255, static_cast<uint8>(FMath::RoundToInt(FMath::Clamp(Alpha, 0.f, 1.f) * 255.f)));
+	const auto Byte = [](float V) { return static_cast<uint8>(FMath::RoundToInt(FMath::Clamp(V, 0.f, 1.f) * 255.f)); };
+	const FColor Color(Byte(Tint.R), Byte(Tint.G), Byte(Tint.B), Byte(Tint.A));
 	TArray<FSlateVertex> Verts;
 	for (int32 K = 0; K < 4; ++K)
 	{

@@ -836,6 +836,8 @@ void FBSMenuOptionsScreen::OnConfirmed(const FBSMenuEvent& E)
 	Events.Add(E);
 }
 
+EBSMatter FBSMenuOptionsScreen::Stuff() const { return EBSMatter::Brass; }
+
 void FBSMenuOptionsScreen::OnPaint(IBSMenuCanvas& C) const
 {
 	using namespace BSMenuOptionsDetail;
@@ -853,7 +855,7 @@ void FBSMenuOptionsScreen::OnPaint(IBSMenuCanvas& C) const
 	}
 	const FBSMenuLayer Layer(C, K, 0.f, 14.f * (1.f - K));
 	const FBSMenuRect F = Frame();
-	BSMenuDraw::Panel(C, F, Steel.WithA(0.8f), 0.9f);
+	BSMenuDraw::Panel(C, F, Steel.WithA(0.8f), 0.94f, EBSMatter::Brass);
 	C.Text(F.X + 48.f, F.Y + 84.f, BS_TR("Options"), BSMenuDraw::Title(60.f));
 	const float TabX = BSMenuDraw::KeyHintRight(C, F.Right() - 48.f, F.Y + 80.f, FString(Env.bPad ? TEXT("RB") : *Env.NextTabKey), BS_TR("Onglets"));
 	BSMenuDraw::KeyHintRight(C, TabX - 4.f, F.Y + 80.f, FString(Env.bPad ? TEXT("LB") : *Env.PrevTabKey), FString());
@@ -978,7 +980,7 @@ void FBSMenuOptionsScreen::PaintCapture(IBSMenuCanvas& C) const
 	C.Box({0.f, 0.f, C.Width(), IBSMenuCanvas::Height}, FBSMenuColor{0.f, 0.f, 0.f, 0.62f * K});
 	const FBSMenuLayer Layer(C, K, 0.f, 12.f * (1.f - K));
 	const FBSMenuRect B = BSMenuDraw::ConfirmBox(Width);
-	BSMenuDraw::Panel(C, B, Steel, 0.97f);
+	BSMenuDraw::Panel(C, B, Steel, 0.98f, EBSMatter::Brass);
 	C.Text(B.X + 48.f, B.Y + 52.f, (Keys->IsForPad() ? BS_TR("MANETTE") : BS_TR("CLAVIER ET SOURIS")), BSMenuDraw::Label(18.f, Steel));
 	C.TextFit(B.X + 48.f, B.Y + 108.f, B.W - 96.f, Keys->ActionLabel(), BSMenuDraw::Title(44.f), 30.f);
 	(void)C.Paragraph(B.X + 48.f, B.Y + 166.f, B.W - 96.f, Keys->Message(), BSMenuDraw::Body(22.f), 31.f, 3);

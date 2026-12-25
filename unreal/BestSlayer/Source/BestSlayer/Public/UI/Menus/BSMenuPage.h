@@ -129,6 +129,9 @@ public:
 };
 
 /** Fenêtre « Oui / Non » : le focus commence sur Non, un appui distrait n'abandonne jamais une partie. */
+/** Matières des écrans (BSMenuDraw.h). */
+enum class EBSMatter : uint8;
+
 struct FBSMenuConfirm
 {
 	bool bOpen = false;
@@ -152,6 +155,8 @@ public:
 	FBSMenuScreen& operator=(const FBSMenuScreen&) = delete;
 
 	FBSMenuEnv Env;
+	/** De quoi est faite la fenêtre qui demande confirmation : la matière du lieu, l'ardoise par défaut. */
+	virtual EBSMatter Stuff() const;
 	TArray<FBSMenuEvent> Events;
 	TArray<EBSMenuSound> Sounds;
 

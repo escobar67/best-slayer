@@ -283,7 +283,8 @@ void IBSPvpCanvas::Text(float X, float Top, const FString& Text, EBSMenuFont Fon
 	{
 		Left += (AreaW - DrawnWidth(Text, Font, Px)) * (Align == EBSMenuAlign::Center ? 0.5f : 1.f);
 	}
-	Aligned = AreaW > 0.f ? Align : EBSMenuAlign::Left;
+	bAnchored = AreaW > 0.f;
+	Aligned = bAnchored ? Align : EBSMenuAlign::Left;
 	EmitText(Left, Top + ShiftY + Ascent(Font) * Px, Text, Font, Px, C.Fade(Alpha01), LetterGap);
 }
 
@@ -293,10 +294,10 @@ float IBSPvpCanvas::DrawnWidth(const FString& Text, EBSMenuFont Font, float Px) 
 	return LetterGap == 0.f ? W : W + LetterGap * static_cast<float>(FMath::Max(BSPvpText::Letters(Text) - 1, 0));
 }
 
-void IBSPvpCanvas::ImageUv(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, float InAlpha)
+void IBSPvpCanvas::ImageTinted(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint)
 {
 	Flush();
-	EmitImage(Path, FBSMenuRect{R.X, R.Y + ShiftY, R.W, R.H}, Uv, InAlpha * Alpha01);
+	EmitImage(Path, FBSMenuRect{R.X, R.Y + ShiftY, R.W, R.H}, Uv, Tint.Fade(Alpha01));
 }
 
 void IBSPvpCanvas::NineSlice(const FString& Path, const FBSMenuRect& R, float MarginX, float MarginY, float SrcW, float SrcH, float InAlpha)
@@ -313,7 +314,7 @@ void IBSPvpCanvas::NineSlice(const FString& Path, const FBSMenuRect& R, float Ma
 		for (int32 I = 0; I < 3; ++I)
 		{
 			const FBSMenuRect Q{Xs[I], Ys[J] + ShiftY, Xs[I + 1] - Xs[I], Ys[J + 1] - Ys[J]};
-			if (Q.W > 0.f && Q.H > 0.f) { EmitImage(Path, Q, FBSMenuRect{U[I], V[J], U[I + 1] - U[I], V[J + 1] - V[J]}, InAlpha * Alpha01); }
+			if (Q.W > 0.f && Q.H > 0.f) { EmitImage(Path, Q, FBSMenuRect{U[I], V[J], U[I + 1] - U[I], V[J + 1] - V[J]}, FBSMenuColor{1.f, 1.f, 1.f, InAlpha * Alpha01}); }
 		}
 	}
 }
@@ -741,8 +742,7 @@ namespace BSPvpDrawImpl
 				else { Out->RectV({R.X, R.Y + R.H * A, R.W, R.H * (B - A)}, Stops[I].Color, Stops[I + 1].Color); }
 			}
 		}
-		/** Ces images ne se teintent pas : une icône assombrie laisse voir sa plaque d'encre à la place. */
-		virtual void DrawImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint) override { Out->ImageUv(Path, R, Uv, Tint.A * FMath::Max(Tint.R, FMath::Max(Tint.G, Tint.B))); }
+		virtual void DrawImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint) override { Out->ImageTinted(Path, R, Uv, Tint); }
 		virtual void DrawTextLine(float X, float BaselineY, const FString& Text, const FBSMenuTextStyle& Style, float Scale) override
 		{
 			const float Px = Style.Px * Scale;
@@ -750,7 +750,7 @@ namespace BSPvpDrawImpl
 			const float Left = X - (Style.Align == EBSMenuAlign::Center ? W * 0.5f : (Style.Align == EBSMenuAlign::Right ? W : 0.f));
 			const bool bWas = Out->bExactText;
 			Out->bExactText = bWas || bExactText;
-			Out->Text(Left, BaselineY - IBSPvpCanvas::Ascent(Style.Font) * Px, Text, Style.Font, Px, Style.Color);
+			Out->Text(Left, BaselineY - IBSPvpCanvas::Ascent(Style.Font) * Px, Text, Style.Font, Px, Style.Color, Style.Align, W);
 			Out->bExactText = bWas;
 		}
 		virtual void DrawGlow(const FBSMenuRect& R, float Spread, const FBSMenuColor& C) override { Out->Glow(R, Spread, C); }
@@ -899,18 +899,19 @@ void FBSPvpFitCanvas::EmitText(float X, float BaselineY, const FString& Text, EB
 	P.Style.Align = Aligned;
 	P.Style.Tracking = Px > 0.f ? Gap * 1000.f / Px : 0.f;
 	P.bExact = bExactText;
+	P.bAnchored = bAnchored;
 	P.R = FBSMenuRect{X, BaselineY, TextWidth(Text, Font, Px) + (Gap == 0.f ? 0.f : Gap * static_cast<float>(FMath::Max(BSPvpText::Letters(Text) - 1, 0))), Px};
 	Parts.Add(P);
 }
 
-void FBSPvpFitCanvas::EmitImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, float InAlpha)
+void FBSPvpFitCanvas::EmitImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint)
 {
 	FPart P;
 	P.Kind = 2;
 	P.Text = Path;
 	P.R = R;
 	P.Uv = Uv;
-	P.Style.Color.A = InAlpha;
+	P.Style.Color = Tint;
 	Parts.Add(P);
 }
 
@@ -933,7 +934,7 @@ void FBSPvpFitCanvas::Finish()
 	protected:
 		virtual void DrawBox(const FBSMenuRect&, const FBSMenuColor&) override {}
 		virtual void DrawGradient(const FBSMenuRect&, bool, const TArray<FBSMenuStop>&) override {}
-		virtual void DrawImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint) override { Out.PutImage(Path, R, Uv, Tint.A); }
+		virtual void DrawImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint) override { Out.PutImage(Path, R, Uv, Tint); }
 		virtual void DrawTextLine(float X, float BaselineY, const FString& Text, const FBSMenuTextStyle& Style, float Scale) override
 		{
 			const float Share = Style.Align == EBSMenuAlign::Center ? 0.5f : (Style.Align == EBSMenuAlign::Right ? 1.f : 0.f);
@@ -971,7 +972,7 @@ void FBSPvpFitCanvas::Finish()
 			// Un texte centré à la main se reconnaît à sa place au milieu de sa plaque : il doit grandir des deux côtés
 			FBSMenuTextStyle Style = P.Style;
 			const float Mid = P.R.X + P.R.W * 0.5f;
-			if (Style.Align == EBSMenuAlign::Left)
+			if (Style.Align == EBSMenuAlign::Left && !P.bAnchored)
 			{
 				float Small = 1.0e9f;
 				for (int32 J = 0; J < I; ++J)

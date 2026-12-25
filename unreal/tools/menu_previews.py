@@ -84,7 +84,8 @@ class Painter:
 		im = im.resize((w, h), Image.LANCZOS, box=(u * im.width, v * im.height, min(im.width, (u + uw) * im.width), min(im.height, (v + vh) * im.height)))
 		t = d["c"]
 		if t != [1, 1, 1, 1]:
-			im = Image.merge("RGBA", [ch.point(lambda p, k=k: min(255, round(p * k))) for ch, k in zip(im.split(), t)])
+			im = Image.merge("RGBA", [ch.point(lambda p, k=min(k, 1): round(p * k)) # comme Linear de BSMenuSlateCanvas : une teinte s'arrête à 1
+				 for ch, k in zip(im.split(), t)])
 		self.over(im, x, y)
 
 	def font(self, f, px):

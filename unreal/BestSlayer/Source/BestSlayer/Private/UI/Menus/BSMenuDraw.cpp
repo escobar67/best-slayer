@@ -13,14 +13,61 @@ namespace BSMenuDrawDetail
 		const TCHAR* File;
 		float W;
 		float H;
-		/** Bord gardé à sa taille (px). */
-		float Edge;
 	};
 
 	const FBoard& BoardOf(EBSMatter Kind)
 	{
-		static const FBoard All[] = {{TEXT("ardoise"), 1560.f, 1000.f, 34.f}, {TEXT("fer"), 1200.f, 900.f, 32.f}, {TEXT("bois"), 1400.f, 1000.f, 16.f}, {TEXT("cuivre"), 1120.f, 84.f, 10.f}};
+		static const FBoard All[] = {{TEXT("ardoise"), 1560.f, 1000.f}, {TEXT("fer"), 1200.f, 900.f}, {TEXT("bois"), 1400.f, 1000.f}, {TEXT("cuivre"), 1120.f, 84.f},
+			{TEXT("trousse"), 1560.f, 1000.f}, {TEXT("laiton"), 1400.f, 1000.f}, {TEXT("brut"), 1100.f, 820.f}};
 		return All[static_cast<int32>(Kind)];
+	}
+
+	/** Fondu entre les deux moitiés d'une plaque : assez large pour qu'aucune marche ne se voie, en bandes d'opacité décroissante. */
+	constexpr float MeldPx = 40.f;
+	constexpr int32 MeldSteps = 5;
+
+	/** Une bande d'un axe de la plaque : où elle va (px), d'où elle vient dans la planche (0 à 1) selon qu'on la prend du début ou de la fin, part de la fin. */
+	struct FSlab
+	{
+		float To = 0.f;
+		float Size = 0.f;
+		float FromStart = 0.f;
+		float FromEnd = 0.f;
+		float Span = 0.f;
+		float End = 0.f;
+	};
+
+	/** Coupe un axe en deux moitiés parties chacune de leur bord, puis en bandes pour le fondu du milieu ; plus long que la planche, il s'étire sans couture. */
+	TArray<FSlab> Slabs(float At, float Long, float Board)
+	{
+		TArray<FSlab> Out;
+		const float K = FMath::Max(Long / Board, 1.f);
+		const auto Add = [&Out, At, Long, Board, K](float From, float To, float End)
+		{
+			FSlab S;
+			S.To = At + From;
+			S.Size = To - From;
+			S.FromStart = From / K / Board;
+			S.FromEnd = 1.f - (Long - From) / K / Board;
+			S.Span = S.Size / K / Board;
+			S.End = End;
+			Out.Add(S);
+		};
+		if (Long >= Board - 1.f)
+		{
+			Add(0.f, Long, 0.f);
+			return Out;
+		}
+		const float Meld = FMath::Min(MeldPx, Long * 0.4f);
+		const float Start = static_cast<float>(FMath::RoundToInt((Long - Meld) * 0.5f));
+		Add(0.f, Start, 0.f);
+		for (int32 I = 0; I < MeldSteps; ++I)
+		{
+			const float Wide = Meld / static_cast<float>(MeldSteps);
+			Add(Start + Wide * static_cast<float>(I), Start + Wide * static_cast<float>(I + 1), static_cast<float>(I + 1) / static_cast<float>(MeldSteps + 1));
+		}
+		Add(Start + Meld, Long, 1.f);
+		return Out;
 	}
 
 	FString BoardFile(const TCHAR* Name) { return FString(TEXT("../../unreal/BestSlayer/Data/matieres/")) + Name + TEXT(".png"); }
@@ -135,11 +182,12 @@ namespace BSMenuDrawDetail
 		}
 		else
 		{
-			const float Mid = Track.X + Track.W * 0.5f;
-			C.TextFit(Mid, Base, Track.W - 36.f, It.Value, Value);
+			const FBSMenuRect Choice = BSMenuDraw::ChoiceTrack(R);
+			const float Mid = Choice.X + Choice.W * 0.5f;
+			C.TextFit(Mid, Base, Choice.W - 40.f, It.Value, Value);
 			const FBSMenuTextStyle Arrow = BSMenuDraw::Strong(26.f, (G > 0.5f ? SteelLight : Soft).WithA((0.8f + 0.2f * G) * On)).Aligned(EBSMenuAlign::Center);
-			C.Text(Track.X + 10.f, Base + 1.f, FString(TEXT("‹")), Arrow);
-			C.Text(Track.Right() - 10.f, Base + 1.f, FString(TEXT("›")), Arrow);
+			C.Text(Choice.X + 10.f, Base + 1.f, FString(TEXT("‹")), Arrow);
+			C.Text(Choice.Right() - 10.f, Base + 1.f, FString(TEXT("›")), Arrow);
 		}
 	}
 
@@ -220,46 +268,77 @@ FBSMenuTextStyle BSMenuDraw::Number(float Px, const FBSMenuColor& C)
 
 void BSMenuDraw::Matter(IBSMenuCanvas& C, const FBSMenuRect& R, EBSMatter Kind, float Shade, float Alpha)
 {
-	const BSMenuDrawDetail::FBoard& B = BSMenuDrawDetail::BoardOf(Kind);
+	using namespace BSMenuDrawDetail;
+	const FBoard& B = BoardOf(Kind);
 	if (R.W <= 0.f || R.H <= 0.f) { return; }
-	const FString File = BSMenuDrawDetail::BoardFile(B.File);
-	const float Edge = FMath::Min(B.Edge, FMath::Min(R.W, R.H) * 0.4f);
-	// Le milieu se coupe à l'échelle 1 ; plus grand que la planche, il s'étire
-	const float InW = B.W - 2.f * B.Edge;
-	const float InH = B.H - 2.f * B.Edge;
-	const float CutW = FMath::Min(R.W - 2.f * Edge, InW);
-	const float CutH = FMath::Min(R.H - 2.f * Edge, InH);
-	// Le morceau pris dépend de la place : deux plaques voisines ne montrent pas les mêmes rayures
-	const float Slide = FMath::Fmod(FMath::Abs(R.X * 0.0137f + R.Y * 0.0071f), 1.f);
-	const float FromX[4] = {0.f, B.Edge + (InW - CutW) * Slide, B.W - B.Edge, B.W};
-	const float FromY[4] = {0.f, B.Edge + (InH - CutH) * Slide, B.H - B.Edge, B.H};
-	const float SizeX[3] = {B.Edge, CutW, B.Edge};
-	const float SizeY[3] = {B.Edge, CutH, B.Edge};
-	const float ToX[4] = {R.X, R.X + Edge, R.Right() - Edge, R.Right()};
-	const float ToY[4] = {R.Y, R.Y + Edge, R.Bottom() - Edge, R.Bottom()};
-	const FBSMenuColor Tint{Shade, Shade, Shade, Alpha};
-	for (int32 Row = 0; Row < 3; ++Row)
+	const FString File = BoardFile(B.File);
+	// La teinte d'une image s'arrête à 1 dans le jeu : une plaque éclairée part de plus bas, elle ne dépasse pas
+	const float Lit = FMath::Min(Shade, 1.f);
+	const TArray<FSlab> Columns = Slabs(R.X, R.W, B.W);
+	const TArray<FSlab> Rows = Slabs(R.Y, R.H, B.H);
+	for (const FSlab& Row : Rows)
 	{
-		for (int32 Col = 0; Col < 3; ++Col)
+		for (const FSlab& Col : Columns)
 		{
-			C.Image(File, {ToX[Col], ToY[Row], ToX[Col + 1] - ToX[Col], ToY[Row + 1] - ToY[Row]},
-				FBSMenuRect{FromX[Col] / B.W, FromY[Row] / B.H, SizeX[Col] / B.W, SizeY[Row] / B.H}, Tint);
+			// Les coins de la planche qui se partagent ce morceau ; posés l'un sur l'autre, ils rendent ensemble l'opacité demandée
+			float Weights[4] = {(1.f - Col.End) * (1.f - Row.End), Col.End * (1.f - Row.End), (1.f - Col.End) * Row.End, Col.End * Row.End};
+			float Above[4];
+			float Over = 0.f;
+			for (int32 I = 3; I >= 0; --I)
+			{
+				Above[I] = Alpha * Weights[I] / FMath::Max(1.f - Over, 0.0001f);
+				Over += Alpha * Weights[I];
+			}
+			for (int32 I = 0; I < 4; ++I)
+			{
+				if (Weights[I] <= 0.f) { continue; }
+				C.Image(File, {Col.To, Row.To, Col.Size, Row.Size},
+					FBSMenuRect{(I & 1) != 0 ? Col.FromEnd : Col.FromStart, (I & 2) != 0 ? Row.FromEnd : Row.FromStart, Col.Span, Row.Span},
+					FBSMenuColor{Lit, Lit, Lit, FMath::Min(Above[I], 1.f)});
+			}
 		}
 	}
+}
+
+void BSMenuDraw::ProofPlate(IBSMenuCanvas& C, const FBSMenuRect& R, int32 Cut, float Shade, float Alpha)
+{
+	using namespace BSMenuDrawDetail;
+	// Quatre plaques peintes l'une sous l'autre : deux voisines ne se ressemblent pas. Plus étroite, elle perd du milieu, jamais ses coins ni ses couleurs de chauffe
+	const float Lit = FMath::Min(Shade, 1.f);
+	const float K = R.H / 152.f;
+	const FString File = BoardFile(TEXT("acier"));
+	const float Top = static_cast<float>(FMath::Abs(Cut) % 4) * 0.25f;
+	for (const FSlab& S : Slabs(R.X, R.W, 640.f * K))
+	{
+		const FBSMenuRect To{S.To, R.Y, S.Size, R.H};
+		// D'abord la fin de la plaque, puis son début qui s'efface par-dessus : ensemble, l'opacité demandée
+		const float Over = Alpha * (1.f - S.End);
+		if (S.End > 0.f) { C.Image(File, To, {S.FromEnd, Top, S.Span, 0.2375f}, FBSMenuColor{Lit, Lit, Lit, FMath::Min(Alpha * S.End / FMath::Max(1.f - Over, 0.0001f), 1.f)}); }
+		if (S.End < 1.f) { C.Image(File, To, {S.FromStart, Top, S.Span, 0.2375f}, FBSMenuColor{Lit, Lit, Lit, Over}); }
+	}
+}
+
+FString BSMenuDraw::PlaceArt(const TCHAR* Name) { return FString(TEXT("../../unreal/BestSlayer/Data/lieux/")) + Name; }
+
+void BSMenuDraw::Place(IBSMenuCanvas& C, const TCHAR* Name, float FocusX, float Shade, float Alpha)
+{
+	C.Box({0.f, 0.f, C.Width(), IBSMenuCanvas::Height}, FBSMenuColor{0.f, 0.f, 0.f, Alpha});
+	C.ImageCover(PlaceArt(Name), {0.f, 0.f, C.Width(), IBSMenuCanvas::Height}, {FocusX, 0.5f}, FBSMenuColor{Shade, Shade, Shade, Alpha});
 }
 
 TArray<FString> BSMenuDraw::MatterFiles()
 {
 	TArray<FString> Out;
-	for (const TCHAR* Name : {TEXT("fer"), TEXT("cuivre"), TEXT("ardoise"), TEXT("bois"), TEXT("etendard")}) { Out.Add(BSMenuDrawDetail::BoardFile(Name)); }
+	for (const TCHAR* Name : {TEXT("fer"), TEXT("cuivre"), TEXT("ardoise"), TEXT("bois"), TEXT("trousse"), TEXT("laiton"), TEXT("brut"), TEXT("acier"), TEXT("etendard"), TEXT("etendard_2")}) { Out.Add(BSMenuDrawDetail::BoardFile(Name)); }
+	for (const TCHAR* Name : {TEXT("banc.jpg"), TEXT("etal.jpg"), TEXT("victoire.jpg"), TEXT("defaite.jpg"), TEXT("vulcain.png")}) { Out.Add(PlaceArt(Name)); }
 	return Out;
 }
 
-void BSMenuDraw::Banner(IBSMenuCanvas& C, const FBSMenuRect& R, const FBSMenuColor& Dye, float Life)
+void BSMenuDraw::Banner(IBSMenuCanvas& C, const FBSMenuRect& R, const FBSMenuColor& Dye, float Life, bool bOther)
 {
 	const float K = FMath::Clamp(Life, 0.02f, 1.f);
 	// Déroulé depuis la hampe : la pointe descend avec le bas du tissu
-	C.Image(BSMenuDrawDetail::BoardFile(TEXT("etendard")), {R.X, R.Y, R.W, R.H * K}, FBSMenuRect{0.f, 1.f - K, 1.f, K}, Dye);
+	C.Image(BSMenuDrawDetail::BoardFile(bOther ? TEXT("etendard_2") : TEXT("etendard")), {R.X, R.Y, R.W, R.H * K}, FBSMenuRect{0.f, 1.f - K, 1.f, K}, Dye);
 	C.Gradient({R.X + R.W * 0.05f, R.Y, R.W * 0.9f, FMath::Min(46.f, R.H * K)}, false, {{0.f, FBSMenuColor{0.f, 0.f, 0.f, 0.6f}}, {1.f, FBSMenuColor{0.f, 0.f, 0.f, 0.f}}});
 	const FBSMenuRect Rod{R.X - 12.f, R.Y - 9.f, R.W + 24.f, 13.f};
 	C.Gradient(Rod, false, {{0.f, FBSMenuColor{0.30f, 0.32f, 0.34f, 1.f}}, {0.35f, FBSMenuColor{0.17f, 0.18f, 0.2f, 1.f}}, {1.f, FBSMenuColor{0.05f, 0.055f, 0.065f, 1.f}}});
@@ -283,15 +362,15 @@ void BSMenuDraw::Groove(IBSMenuCanvas& C, float X, float Y, float W, float Alpha
 
 void BSMenuDraw::PrimaryFace(IBSMenuCanvas& C, const FBSMenuRect& R, float Glow, float Press)
 {
-	const float Lit = 0.80f + 0.32f * Glow - 0.18f * Press;
+	const float Lit = 0.80f + 0.20f * Glow - 0.18f * Press;
 	if (Glow > 0.01f) { C.Glow(R, 16.f, BSMenuTint::Copper.WithA(0.34f * Glow)); }
 	Matter(C, R, EBSMatter::Copper, Lit);
 	if (Glow > 0.01f) { C.Frame({R.X + 1.f, R.Y + 1.f, R.W - 2.f, R.H - 2.f}, 2.f, FBSMenuColor{1.f, 0.87f, 0.7f, 0.85f * Glow}); }
 }
 
-void BSMenuDraw::Panel(IBSMenuCanvas& C, const FBSMenuRect& R, const FBSMenuColor& Accent, float Alpha)
+void BSMenuDraw::Panel(IBSMenuCanvas& C, const FBSMenuRect& R, const FBSMenuColor& Accent, float Alpha, EBSMatter Kind)
 {
-	Matter(C, R, EBSMatter::Iron, 0.72f, Alpha);
+	Matter(C, R, Kind, Kind == EBSMatter::Iron ? 0.72f : 0.86f, Alpha);
 	if (Accent.A > 0.f)
 	{
 		const float Inset = FMath::Min(4.f, R.H * 0.1f);
@@ -540,6 +619,12 @@ FBSMenuRect BSMenuDraw::SliderTrack(const FBSMenuRect& Row)
 	return FBSMenuRect{Left, Row.Y, Row.Right() - (bNarrow ? 92.f : 110.f) - Left, Row.H};
 }
 
+FBSMenuRect BSMenuDraw::ChoiceTrack(const FBSMenuRect& Row)
+{
+	const float Left = SliderTrack(Row).X;
+	return FBSMenuRect{Left, Row.Y, Row.Right() - (Row.W < 700.f ? 8.f : 24.f) - Left, Row.H};
+}
+
 void BSMenuDraw::Item(IBSMenuCanvas& C, const FBSMenuItem& It, bool, float Time)
 {
 	switch (It.Kind)
@@ -574,13 +659,13 @@ FBSMenuRect BSMenuDraw::ConfirmBox(float Width)
 	return FBSMenuRect{Width * 0.5f - 390.f, 370.f, 780.f, 330.f};
 }
 
-void BSMenuDraw::ConfirmWindow(IBSMenuCanvas& C, const FBSMenuConfirm& Confirm, const FBSMenuTexts&, const FBSMenuEnv& Env)
+void BSMenuDraw::ConfirmWindow(IBSMenuCanvas& C, const FBSMenuConfirm& Confirm, const FBSMenuTexts&, const FBSMenuEnv& Env, EBSMatter Kind)
 {
 	const float K = Env.bReduceMotion ? 1.f : Ease(Confirm.Time, 0.f, 0.16f);
 	C.Box({0.f, 0.f, C.Width(), IBSMenuCanvas::Height}, FBSMenuColor{0.f, 0.f, 0.f, 0.62f * K});
 	const FBSMenuLayer Layer(C, K, 0.f, 12.f * (1.f - K));
 	const FBSMenuRect B = ConfirmBox(C.Width());
-	Panel(C, B, BSMenuTint::Copper, 0.97f);
+	Panel(C, B, BSMenuTint::Copper, 0.98f, Kind);
 	C.TextFit(B.X + 48.f, B.Y + 82.f, B.W - 96.f, Confirm.Title, Title(44.f), 30.f);
 	C.Paragraph(B.X + 48.f, B.Y + 130.f, B.W - 96.f, Confirm.Text, Body(22.f), 31.f, 3);
 	for (int32 I = 0; I < Confirm.Page.Items.Num(); ++I)
