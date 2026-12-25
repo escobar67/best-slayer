@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://unreal/tools/cloud-tests/modules/ressenti_golden.golden.gd" id="1"]
+
+[node name="RessentiGolden" type="Node"]
+script = ExtResource("1")
