@@ -50,7 +50,6 @@ TSharedPtr<FBSHeroPoseSetup> BSHeroDress::Build(const FString& Hero, const USkel
 	if (FPaths::FileExists(Path) && BSFlatJsonLoader::LoadFile(Path, File, Errors))
 	{
 		Out->Cloth.Load(File, Hero);
-		Out->Wind.Load(File, HeroDressArenaId(Mesh.GetWorld()));
 	}
 	HeroDressErrors(Errors);
 	int32 Lost = 0;
@@ -63,6 +62,17 @@ TSharedPtr<FBSHeroPoseSetup> BSHeroDress::Build(const FString& Hero, const USkel
 		UE_LOG(LogBestSlayer, Warning, TEXT("Étoffe de %s : %d os absents du modèle, elle reste raide. Relancer prepare-models.ps1 puis import_models.py."), *Hero, Lost);
 	}
 	return Out;
+}
+
+bool BSHeroDress::ReadWind(UWorld* World, FBSClothWind& Out)
+{
+	const FString Arena = HeroDressArenaId(World);
+	FBSFlatJson File;
+	TArray<FString> Errors;
+	const FString Path = BSGamePaths::Project(TEXT("Data/etoffes.json"));
+	if (FPaths::FileExists(Path) && BSFlatJsonLoader::LoadFile(Path, File, Errors)) { Out.Load(File, Arena); }
+	HeroDressErrors(Errors);
+	return !Arena.IsEmpty();
 }
 
 void BSHeroDress::Dress(USkeletalMeshComponent& Mesh, FName Hero)

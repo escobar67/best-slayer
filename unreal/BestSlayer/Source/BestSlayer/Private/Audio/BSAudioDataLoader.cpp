@@ -73,6 +73,33 @@ namespace
 		}
 	}
 
+	/** `tempo` et `end_themes` d'audio.json, puis ceux de music_score par-dessus (thème par thème ; end_themes en bloc). */
+	void TempoAndEnds(const TSharedPtr<FJsonObject>& Music, FBSMusicConfig& Out)
+	{
+		if (const TSharedPtr<FJsonObject> Tempo = ObjOf(Music, TEXT("tempo")))
+		{
+			for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Tempo->Values)
+			{
+				const TSharedPtr<FJsonObject>* T = nullptr;
+				if (Pair.Key.StartsWith(TEXT("_")) || !Pair.Value->TryGetObject(T) || T == nullptr)
+				{
+					continue;
+				}
+				const int32 Known = Out.Tempo.IndexOfByPredicate([&Pair](const FBSTempo& E) { return E.Theme == Pair.Key; });
+				FBSTempo& Entry = Known != INDEX_NONE ? Out.Tempo[Known] : Out.Tempo.AddDefaulted_GetRef();
+				Entry.Theme = Pair.Key;
+				Entry.Bpm = NumOr(*T, TEXT("bpm"), Out.Bpm);
+				Entry.BeatsPerBar = FMath::RoundToInt(NumOr(*T, TEXT("beats_per_bar"), static_cast<float>(Out.BeatsPerBar)));
+			}
+		}
+		if (const TSharedPtr<FJsonObject> End = ObjOf(Music, TEXT("end_themes")))
+		{
+			Out.EndVictory = StrOr(End, TEXT("victory"), FString());
+			Out.EndDefeat = StrOr(End, TEXT("defeat"), FString());
+			Out.EndDraw = StrOr(End, TEXT("draw"), FString());
+		}
+	}
+
 	void ListTable(const TSharedPtr<FJsonObject>& Obj, FBSStringListTable& Out)
 	{
 		if (!Obj.IsValid())
@@ -127,6 +154,8 @@ namespace
 		if (const TSharedPtr<FJsonObject> L = ObjOf(Overlay, TEXT("low_life_filter")))
 		{
 			Out.LowLife.Hz = NumOr(L, TEXT("hz"), 0.f);
+			Out.LowLife.PushShare = FMath::Clamp(NumOr(L, TEXT("push_share"), Out.LowLife.PushShare), 0.f, 1.f);
+			Out.LowLife.MusicDb = FMath::Min(NumOr(L, TEXT("music_db"), Out.LowLife.MusicDb), 0.f);
 			Out.LowLife.RampS = FMath::Max(NumOr(L, TEXT("ramp_s"), Out.LowLife.RampS), 0.05f);
 		}
 		if (const TSharedPtr<FJsonObject> H = ObjOf(Overlay, TEXT("hurt_levels")))
@@ -406,29 +435,7 @@ void FBSAudioDataLoader::ParseMusic(const TSharedPtr<FJsonObject>& Music, FBSMus
 	Out.bBarSync = BoolOr(Music, TEXT("bar_sync"), true);
 	Out.Bpm = NumOr(Music, TEXT("bpm"), 120.f);
 	Out.BeatsPerBar = FMath::RoundToInt(NumOr(Music, TEXT("beats_per_bar"), 4.f));
-	const TSharedPtr<FJsonObject> Tempo = ObjOf(Music, TEXT("tempo"));
-	if (Tempo.IsValid())
-	{
-		for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Tempo->Values)
-		{
-			const TSharedPtr<FJsonObject>* T = nullptr;
-			if (Pair.Key.StartsWith(TEXT("_")) || !Pair.Value->TryGetObject(T) || T == nullptr)
-			{
-				continue;
-			}
-			FBSTempo& Entry = Out.Tempo.AddDefaulted_GetRef();
-			Entry.Theme = Pair.Key;
-			Entry.Bpm = NumOr(*T, TEXT("bpm"), Out.Bpm);
-			Entry.BeatsPerBar = FMath::RoundToInt(NumOr(*T, TEXT("beats_per_bar"), static_cast<float>(Out.BeatsPerBar)));
-		}
-	}
-	const TSharedPtr<FJsonObject> End = ObjOf(Music, TEXT("end_themes"));
-	if (End.IsValid())
-	{
-		Out.EndVictory = StrOr(End, TEXT("victory"), FString());
-		Out.EndDefeat = StrOr(End, TEXT("defeat"), FString());
-		Out.EndDraw = StrOr(End, TEXT("draw"), FString());
-	}
+	TempoAndEnds(Music, Out);
 	FloatTable(ObjOf(Music, TEXT("theme_gain_db")), Out.ThemeGainDb);
 	ListTable(ObjOf(Music, TEXT("arena_themes")), Out.ArenaThemes);
 	Out.ArenaRotateWaves = FMath::RoundToInt(NumOr(Music, TEXT("arena_rotate_waves"), 2.f));
@@ -553,7 +560,23 @@ void FBSAudioDataLoader::ApplyOverlay(const TSharedPtr<FJsonObject>& Overlay, FB
 		Floats3(Json, TEXT("boss_first"), Score.BossFirst);
 		Score.FullAt[0] = NumOr(Json, TEXT("drums_full_at"), Score.FullAt[0]);
 		Score.FullAt[1] = NumOr(Json, TEXT("bright_full_at"), Score.FullAt[1]);
+		if (const TArray<TSharedPtr<FJsonValue>>* Melee = nullptr; Json->TryGetArrayField(TEXT("boss_melee"), Melee) && Melee->Num() >= 2)
+		{
+			Score.BossMelee[0] = static_cast<float>((*Melee)[0]->AsNumber());
+			Score.BossMelee[1] = static_cast<float>((*Melee)[1]->AsNumber());
+		}
 		Score.CrowdFloor = FMath::Max(FMath::RoundToInt(NumOr(Json, TEXT("crowd_floor"), static_cast<float>(Score.CrowdFloor))), 1);
+		Score.BaseFullAt = NumOr(Json, TEXT("base_full_at"), Score.BaseFullAt);
+		Floats3(Json, TEXT("menu"), Score.Menu);
+		Score.EnterFadeS = NumOr(Json, TEXT("enter_fade_s"), Score.EnterFadeS);
+		Score.CutFadeS = NumOr(Json, TEXT("cut_fade_s"), Score.CutFadeS);
+		Score.PhaseBreakS = NumOr(Json, TEXT("phase_break_s"), Score.PhaseBreakS);
+		FloatTable(ObjOf(Json, TEXT("boss_hold_s")), Score.BossHoldS);
+		FloatTable(ObjOf(Json, TEXT("tonic")), Score.Tonic);
+		StringTable(ObjOf(Json, TEXT("finale")), Score.Finale);
+		FloatTable(ObjOf(Json, TEXT("theme_gain_db")), Out.Music.ThemeGainDb);
+		Out.Music.ThemeFadeS = NumOr(Json, TEXT("theme_fade_s"), Out.Music.ThemeFadeS);
+		TempoAndEnds(Json, Out.Music);
 	}
 }
 

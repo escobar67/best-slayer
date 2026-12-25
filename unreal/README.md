@@ -138,7 +138,7 @@ Règles :
   les autres valeurs se lisent au lancement. `check_models.py --etoffes <id> <glb>` échoue si une étoffe activée n'a pas
   ses os, s'étire en rideau (plus de 3 fois et de 6 cm) ou laisse des miettes. Tout corps de héros est habillé par
   `Hero/Control/BSHeroDress` (toi, tes alliés, le hub, le tutoriel). Aperçu sans Unreal, avec la vraie simulation :
-  `tools/cloth-preview/render.py`. Clips, os ou chaînes changés : relancer aussi `tools/cloth-preview/bake_clips.py`,
+  `tools/cloth-preview/render.py` (corps vivant compris ; `pres` en dernier argument : le dos de près). Clips, os ou chaînes changés : relancer aussi `tools/cloth-preview/bake_clips.py`,
   qui refait les vrais gestes joués par les tests `BestSlayer.HeroCloth`.
 - Non porté (à refaire côté Unreal) : chaîne vivante du Contremaître (`chaine_vivante.gd`, SpringBone), variété de foule
   (`feedback.json > crowd_variety`).
