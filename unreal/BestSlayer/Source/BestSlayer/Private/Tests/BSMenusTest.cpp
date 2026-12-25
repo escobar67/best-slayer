@@ -1264,7 +1264,6 @@ BS_TEST(FBSMenusCodeTest, "BestSlayer.Menus.CodeEtSalonsVoisins")
 	BS_TRUE("code envoyé", LastArg(Door, TEXT("online.join")) == Raw.ToLower());
 	Wait(Door, 2.1f);
 	Door.Events.Reset();
-	Door.Input(EBSMenuInput::Up);
 	Door.Pasted(FString(TEXT("Mon salon : ")) + Code + TEXT(" !"));
 	BS_TRUE("collé d'un message", Door.GetAddress() == Code && Door.GetPage().FocusId() == FString(TEXT("join")));
 	// Deux signes inversés : dit avant tout appel

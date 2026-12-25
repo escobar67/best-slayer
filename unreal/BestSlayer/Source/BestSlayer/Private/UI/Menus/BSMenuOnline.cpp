@@ -1361,11 +1361,15 @@ void FBSMenuOnline::PaintFound(IBSMenuCanvas& C) const
 	using namespace BSMenuOnlineDetail;
 	const float W = FMath::Min(Width - 72.f - FoundX, 640.f);
 	const float Top = FoundTop + (View.ResumeS > 0 ? 62.f + 78.f : 0.f);
+	// Voile sous la colonne : le portail du décor est clair juste derrière ces textes
+	float Low = Top + (View.bSearching ? 122.f : 76.f);
+	for (const FBSMenuItem& It : Page.Items) { if (It.Id.StartsWith(TEXT("found:"))) { Low = FMath::Max(Low, It.Rect.Bottom()); } }
+	C.Box({FoundX - 24.f, FoundTop - 48.f, W + 48.f, Low + 24.f - (FoundTop - 48.f)}, InkGround.WithA(0.66f));
 	if (View.ResumeS > 0) { BSMenuDraw::Section(C, FoundX, FoundTop - 16.f, W, FString(TEXT("Ta place est gardée"))); }
 	BSMenuDraw::Section(C, FoundX, Top - 16.f, W, FString(TEXT("Salons sur ton réseau")));
 	if (View.Found.Num() == 0)
 	{
-		C.Paragraph(FoundX, Top + 34.f, W, FString(View.bSearching ? TEXT("Aucun pour l'instant. Dès qu'un ami ouvre le sien chez toi, il s'affiche ici.") : TEXT("La recherche n'a pas pu démarrer. Le code marche quand même.")), BSMenuDraw::Body(22.f, Soft), 30.f, 3);
+		C.Paragraph(FoundX, Top + 34.f, W, FString(View.bSearching ? TEXT("Aucun pour l'instant. Quand un ami en ouvre un chez toi, il apparaît ici tout seul.") : TEXT("La recherche n'a pas pu démarrer. Le code marche quand même.")), BSMenuDraw::Body(22.f, Soft), 30.f, 3);
 		if (View.bSearching) { PaintSweep(C, FoundX, Top + 104.f, W); }
 		return;
 	}
@@ -1387,12 +1391,12 @@ void FBSMenuOnline::PaintFound(IBSMenuCanvas& C) const
 		const FBSMenuTextStyle StateStyle = bOpen ? BSMenuDraw::Number(24.f, Ink) : BSMenuDraw::Body(22.f, Dim);
 		const float Room = R.W - 72.f - C.TextWidth(State, StateStyle);
 		const FString Name = BSMenuOnline::CleanName(Host->Name);
-		C.TextFit(R.X + 24.f, R.Y + 34.f, Room, Name.IsEmpty() ? FString(TEXT("Salon sans nom")) : Name, BSMenuDraw::Strong(26.f, bOpen ? Ink : Soft), 22.f);
+		C.TextFit(R.X + 24.f, R.Y + 34.f, R.W - 48.f, Name.IsEmpty() ? FString(TEXT("Salon sans nom")) : Name, BSMenuDraw::Strong(26.f, bOpen ? Ink : Soft), 22.f);
 		FString Mode;
 		for (const FBSMenuChoice& One : Catalog.Modes) { if (One.Id == Host->Mode) { Mode = One.Label; } }
 		if (Host->Mode == Catalog.Versus.Id) { Mode = Catalog.Versus.Label; }
 		C.TextFit(R.X + 24.f, R.Y + 64.f, Room, Mode, BSMenuDraw::Body(22.f, bOpen ? Soft : Dim), 22.f);
-		C.Text(R.Right() - 24.f, R.Y + 49.f, State, StateStyle.Aligned(EBSMenuAlign::Right));
+		C.Text(R.Right() - 24.f, R.Y + 64.f, State, StateStyle.Aligned(EBSMenuAlign::Right));
 	}
 }
 
