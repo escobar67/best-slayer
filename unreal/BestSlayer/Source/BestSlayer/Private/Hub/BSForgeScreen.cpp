@@ -17,6 +17,9 @@ namespace BSForgeScreenDetail
 	const FBSMenuColor Warn{0.91f, 0.81f, 0.85f, 1.f};
 	const FBSMenuColor Ember{1.f, 0.46f, 0.13f, 1.f};
 	const FBSMenuColor HotWhite{1.f, 0.93f, 0.78f, 1.f};
+	/** Braise sombre sous un texte clair : le mot « Brûler » reste lisible pendant que le bouton brûle. */
+	const FBSMenuColor CoalDark = FBSMenuColor::Hex(0x3A140A);
+	const FBSMenuColor Coal = FBSMenuColor::Hex(0x8A3010);
 
 	constexpr float RowTop = 270.f;
 	constexpr float RowStep = 112.f;
@@ -1073,22 +1076,22 @@ void FBSForgeScreen::PaintDetail(IBSMenuCanvas& C, const FLayout& L) const
 	const FBSMenuRect& B = Button->Rect;
 	const bool bCan = Row->CanBuy();
 	// Au clavier ou à la manette le bouton est toujours prêt ; à la souris il s'allume au survol
-	const float Lit = bCan ? FMath::Max(Page.FocusId() == TEXT("pay") ? Button->Glow : 0.f, Heat()) : 0.f;
+	const float Burnt = HoldAction.IsEmpty() ? 0.f : FMath::Clamp(HoldS / BurnHoldS, 0.f, 1.f);
+	const float Lit = bCan && Burnt <= 0.f ? FMath::Max(Page.FocusId() == TEXT("pay") ? Button->Glow : 0.f, Heat()) : 0.f;
 	C.Box(B, bCan ? Iron.WithA(0.95f) : IronDark.WithA(0.9f));
 	if (Lit > 0.f) { C.Gradient(B, false, {{0.f, GoldLight.WithA(Lit)}, {1.f, Gold.WithA(Lit)}}); }
-	if (Button->Press > 0.f && bCan) { C.Box(B, HotWhite.WithA((Env.bPhotosensitive ? 0.1f : 0.35f) * Button->Press)); }
-	const float Burnt = HoldAction.IsEmpty() ? 0.f : FMath::Clamp(HoldS / BurnHoldS, 0.f, 1.f);
+	if (Button->Press > 0.f && bCan && Burnt <= 0.f) { C.Box(B, HotWhite.WithA((Env.bPhotosensitive ? 0.1f : 0.35f) * Button->Press)); }
 	if (Burnt > 0.f)
 	{
 		// Le feu gagne le bouton de gauche à droite, sa crête vive en tête
 		const FBSMenuRect Fire{B.X, B.Y, B.W * Burnt, B.H};
-		C.Gradient(Fire, true, {{0.f, Ember.WithA(0.45f)}, {1.f, Ember.WithA(0.95f)}});
+		C.Gradient(Fire, true, {{0.f, CoalDark}, {1.f, Coal}});
 		C.Box({Fire.Right() - 3.f, B.Y, 3.f, B.H}, HotWhite.WithA(Env.bPhotosensitive ? 0.5f : 0.9f));
 	}
 	C.Frame(B, bCan ? 2.f : 1.f, bCan ? Mix(Gold, GoldLight, Lit) : Ink.WithA(0.18f));
 	const FString KeyName = Env.bPad ? TEXT("A") : TEXT("Entrée");
 	Key(C, B.X + 18.f, B.Y + 42.f, KeyName);
-	C.Text(B.X + B.W * 0.5f, B.Y + 47.f, BSMenuFormat::Upper(Verb()), Title(32.f, bCan ? Mix(GoldLight, FBSMenuColor::Hex(0x1C160E), Burnt > 0.f ? 0.f : Lit) : Ink.WithA(0.4f)).Aligned(EBSMenuAlign::Center));
+	C.Text(B.X + B.W * 0.5f, B.Y + 47.f, BSMenuFormat::Upper(Verb()), Title(32.f, bCan ? (Burnt > 0.f ? HotWhite : Mix(GoldLight, FBSMenuColor::Hex(0x1C160E), Lit)) : Ink.WithA(0.4f)).Aligned(EBSMenuAlign::Center));
 	if (!Row->Refusal.IsEmpty())
 	{
 		// Un refus répété secoue la phrase au lieu de la répéter

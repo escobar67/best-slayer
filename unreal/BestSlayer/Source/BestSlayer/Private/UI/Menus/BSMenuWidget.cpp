@@ -382,6 +382,12 @@ FReply UBSMenuWidget::NativeOnKeyUp(const FGeometry& InGeometry, const FKeyEvent
 	return Super::NativeOnKeyUp(InGeometry, InKeyEvent);
 }
 
+void UBSMenuWidget::NativeOnFocusLost(const FFocusEvent& InFocusEvent)
+{
+	Super::NativeOnFocusLost(InFocusEvent);
+	if (Screen.IsValid()) { Screen->Release(); }
+}
+
 FReply UBSMenuWidget::NativeOnAnalogValueChanged(const FGeometry& InGeometry, const FAnalogInputEvent& InAnalogEvent)
 {
 	const FKey Key = InAnalogEvent.GetKey();
