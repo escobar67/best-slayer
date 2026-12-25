@@ -53,6 +53,8 @@ protected:
 	/** Annonce à garder à l'écran hors d'un coup (débris en vol). */
 	virtual bool NeedsOmen() const { return false; }
 	void SendGauge(int32 Value, const FVector& From, float FlightS);
+	/** Redit la jauge de temps en temps : un invité entré en cours de partie n'a pas vu ses changements. */
+	void RemindGauge(int32 Value, float Dt);
 	/** Pièces du modèle montrées une à une : os « Prefix1 » à « Prefix5 ». */
 	void ShowSteps(int32 Count) { WantedSteps = Count; }
 	/** Os d'où part l'effet, ou ce point au-dessus des pieds si le modèle manque. */
@@ -68,6 +70,7 @@ private:
 	void OpenFloor(const FVector& At, float ReachCm) const;
 	void ApplySteps();
 	mutable FBSFloorPatch Floor;
+	float SinceGaugeS = 0.f;
 	bool bSees = true;
 	int32 WantedSteps = 0;
 	int32 AppliedSteps = -1;

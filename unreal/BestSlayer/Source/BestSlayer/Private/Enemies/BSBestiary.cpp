@@ -55,6 +55,7 @@ namespace BSBestiaryActorDetail
 	constexpr int32 Steps = 5;
 	/** Valeur de jauge qui dit à l'invité « hotte renversée ». */
 	constexpr int32 Spilled = 99;
+	constexpr float RemindS = 2.f;
 }
 
 // ---------------------------------------------------------------- Commun
@@ -273,6 +274,16 @@ void ABSBestiaryFoe::SendGauge(int32 Value, const FVector& From, float FlightS)
 	Cue.Seconds = FlightS;
 	Cue.Zone = Value;
 	SendCue(Cue);
+	SinceGaugeS = 0.f;
+}
+
+void ABSBestiaryFoe::RemindGauge(int32 Value, float Dt)
+{
+	SinceGaugeS += Dt;
+	if (Value > 0 && SinceGaugeS >= BSBestiaryActorDetail::RemindS)
+	{
+		SendGauge(Value, GetFeet(), 0.f);
+	}
 }
 
 FVector ABSBestiaryFoe::BoneOr(FName Bone, float UpCm) const
@@ -427,6 +438,7 @@ void ABSBourdon::OnStep(float Dt)
 		ShowRung(Brain.Gauge.GetRung());
 		SendGauge(ShownRung, GetFeet(), 0.f);
 	}
+	RemindGauge(ShownRung, Dt);
 }
 
 float ABSBourdon::IncomingMultiplier(const FVector& From, bool bArea) const
@@ -574,6 +586,7 @@ void ABSGlaneur::OnStep(float Dt)
 		ShowSteps(ShownLoad);
 		SendGauge(ShownLoad, GetFeet(), 0.f);
 	}
+	RemindGauge(ShownLoad, Dt);
 	StepFlying(Dt);
 }
 
