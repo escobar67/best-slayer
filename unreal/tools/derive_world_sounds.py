@@ -451,23 +451,27 @@ def voice_breche(key, r=0.85):
 # Une prise ne sert qu'à un moment : ni l'effort, ni la douleur, ni la mort ne se répètent l'un l'autre.
 CAST = {
     # Fantassin : homme jeune, voix de poitrine (pack « Male Adventurer »), les prises les plus basses
-    "fantassin": (voice_fantassin, ["aventurier_attack1", ("aventurier_attack5", 0, None, 1.22), "aventurier_jump0", "aventurier_jump1", "aventurier_attack8"],
-        ["aventurier_hurt5", "aventurier_hurt7", ("aventurier_hurt3", 0, .3, .85)], ["aventurier_hurt1"], ("aventurier_death0", 0, 1.35, .82), "aventurier_attackbig4"),
+    "fantassin": (voice_fantassin, ["aventurier_attack1", ("aventurier_attack5", 0, None, 1.32), "aventurier_jump0", ("aventurier_jump1", 0, None, 1.08), "aventurier_attack8"],
+        ["aventurier_hurt5", "aventurier_hurt7", ("aventurier_hurt3", 0, .3, .85)], ["aventurier_hurt1", "aventurier_hurt4", ("aventurier_hurt6", 0, None, .82)],
+        [("aventurier_death0", 0, 1.35, .82), ("aventurier_attackbig5", 0, 1.2, .8)], ["aventurier_attackbig4", ("aventurier_attackbig1", 0, None, 1.1), "aventurier_attackbig3"]),
     # Sévère : femme mûre, grave, tenue (cicifyre, type 3) ; elle meurt dans un soupir qui descend
     "severe": (voice_severe, ["femme3_attack1", "femme3_jump1", "femme3_jump2", "femme3_jump3", ("femme3_attack2", 0, .33, .95)],
-        ["femme3_damaged1", ("femme3_damaged2", 0, .36, .92)], ["femme3_damaged3"], ("femme3_healed1", 0, .6, .95), ("femme3_attack3", 0, .4, .84)),
+        ["femme3_damaged1", ("femme3_damaged2", 0, .36, .92)], ["femme3_damaged3", ("femme3_t2damaged1", 0, None, .93), ("femme3_t2damaged3", 0, None, .76)],
+        [("femme3_healed1", 0, .6, .95), ("femme3_healed2", 0, .7, 1.2)], [("femme3_attack3", 0, .4, .84), ("femme3_t2attack1", 0, None, .95), ("femme3_t2attack3", 0, None, .78)]),
     # Demain-9 : femme jeune, voix de gorge claire et cassante (Nocturnal_Vanguard) ; l'effort n'en garde que l'attaque
     "demain_9": (voice_demain, [("nocturne_3", 0, .46, .85), ("nocturne_7", 0, .24, 1.06), ("nocturne_5", 0, .22, 1.12), ("nocturne_7", .3, .24, 1.1)],
-        [("nocturne_1", 0, .3, 1.0), ("nocturne_1", .28, .44, 1.12)], [("nocturne_6", 0, .62, 1.12)], "nocturne_4", ("nocturne_cri", .42, .6, .95)),
+        [("nocturne_1", 0, .3, 1.0), ("nocturne_1", .28, .44, 1.12)], [("nocturne_6", 0, .62, 1.12), ("nocturne_2", 0, .6, .64), ("nocturne_6", .3, .5, 1.02)],
+        ["nocturne_4", ("nocturne_4", .3, .8, 1.12)], [("nocturne_cri", .42, .6, .95), ("nocturne_cri", 0, .5, .66), ("nocturne_cri", .85, .6, .56)]),
     # Brèche : homme, une montagne ; une seule poitrine du souffle au cri (EmoPreben)
     "breche": (voice_breche, [("peine_3", 0, .26, 1.0), ("peine_3", .28, .28, 1.0), ("peine_3", .14, .24, .9), ("peine_3", .4, .26, 1.12)],
-        ["peine_5", ("peine_1", 0, None, 1.22)], [("peine_4", 0, .62, .85)], ("peine_6", 0, .8, .8), ("peine_2", 0, .57, .66)),
+        ["peine_5", ("peine_1", 0, None, 1.22)], [("peine_4", 0, .62, .85), ("peine_4", .16, .46, .95), ("peine_4", .05, .5, .76)],
+        [("peine_6", 0, .8, .8), ("peine_6", .12, .7, .9)], [("peine_2", 0, .57, .66), ("peine_2", .08, .49, .74), ("peine_2", 0, .5, .6)]),
 }
 for who, (voice, efforts, pains, big, dying, ult) in CAST.items():
     add("voix_{}_effort".format(who), -17, lambda i, v=voice, k=efforts: v(k[i]), len(efforts))
     add("voix_{}_douleur".format(who), -15, lambda i, v=voice, k=pains: v(k[i]), len(pains))
     add("voix_{}_douleur_forte".format(who), -13, lambda i, v=voice, k=big: v(k[i]), len(big))
-    add("voix_{}_ultime".format(who), -13, lambda i, v=voice, k=ult: room(v(k), 0.9, -13, 4500), 1)
+    add("voix_{}_ultime".format(who), -13, lambda i, v=voice, k=ult: room(v(k[i]), 0.9, -13, 4500), len(ult))
 
 
 def dying(who):
@@ -488,7 +492,7 @@ def dying(who):
 
 for who in CAST:
     add("mort_corps_" + who, -13, dying(who), 1)
-    add("voix_{}_mort".format(who), -13, lambda i, w=who: room(fade(CAST[w][0](CAST[w][4])[:n(1.5)], 0, .2), 1.1, -16, 3500), 1)
+    add("voix_{}_mort".format(who), -13, lambda i, w=who: room(fade(CAST[w][0](CAST[w][4][i])[:n(1.5)], 0, .2), 1.1, -16, 3500), 2)
 
 
 # --- S11 : le coup reçu a trois tailles ------------------------------------------------------------------------------
@@ -523,30 +527,13 @@ add("impact_feu", -16, lambda i: M((bp(dec(S(pick(["feu_02", "feu_04", "feu_06"]
 # --- S6, S7 : annonces des ennemis -----------------------------------------------------------------------------------
 
 
-def fuse(stage):
-    """Mèche du Pétard : un tic sec, qui monte d'une tierce à chaque palier."""
-    def make(i):
-        r = pick(VAR, i) ** 0.5 * 2 ** (stage * 4 / 12)
-        tick = dec(S(pick(["clac_1", "clac_2", "clac_3"], i), 0.85 * r), 0.09)
-        toc = dec(tone([(1180 * r, 0), (2510 * r, -5), (3890 * r, -11)], 0.12, 0.16), 0.13)
-        hiss = hp(dec(S("feu_01", 1.2, 0.3 + 0.1 * i, 0.12), 0.12), 2500)
-        return M((sat(tick, 8), 0, 0), (toc, 0, -3), (hiss, 0.01, -12 + 3 * stage))
-    return make
-
-
-for stage in range(3):
-    add("meche_{}".format(stage + 1), -11, fuse(stage), 3)
-
+# Pétard, Faucheur et Tireur : derive_mix_sounds.py
 # Fissureur : la roche craque d'abord (500 Hz à 4 kHz), le grondement vient dessous
 add("telegraph_fissureur", -11, lambda i: M((sat(bp(S(pick(["rochecasse_03", "rochetombe_04"], i), 0.8), 400, 5000), 7), 0, 2),
     (bp(S(pick(["rochecasse_02", "eboulement"], i), 0.9, 0.0, 0.7), 450, 4500), 0.12, -3), (sat(bp(S("rochetombe_08", 0.85), 400, 5000), 6), 0.34, 0),
     (sat(bp(S("rochecasse_03", 0.95), 400, 5000), 6), 0.52, 1), (lp(S("rocher_roule", 0.9), 300), 0, -8), d=0.85), 2)
 add("fissureur_eruption", -10, lambda i: room(M((sat(S("roche_brise", 0.8 * pick(VAR, i)), 6), 0, 2), (bp(S(pick(["rochecasse_01", "rochetombe_01", "rochetombe_03"], i), 0.8), 350, 6000), 0.01, 1),
     (lp(dec(S("explosion_a", 0.9), 0.7), 400), 0, -2), (hp(S("pierres_03", 0.9), 500), 0.18, -10)), 0.6, -16, 3500), 3)
-# Tireur : la corde claque tout de suite, puis la tension monte jusqu'au tir
-add("telegraph_tireur", -11, alt(lambda i: M((dec(tone([(620 - 45 * i, 0), (1240 - 90 * i, -6), (1870 - 130 * i, -9)], 0.14, 0.2), 0.16), 0, -1), (sat(hp(dec(S("glu_03", 1.4), 0.12), 500), 6), 0, 0),
-    (swell(bp(sweep(fit(S("glu_01", 1.2 + 0.08 * i), 0.55), 0.8, 1.5), 500, 5000), 1.2), 0.05, -4),
-    (sweep(tone([(700 - 50 * i, 0), (1400 - 100 * i, -7)], 0.55, 2.5, 0.03), 0.9, 1.5)[:n(0.5)], 0.06, -8), d=0.62)), 2)
 add("telegraph_astrarique", -11, lambda i: room(M((dec(S("cloche_2", 1.12), 0.7), 0, 0), (dec(S("verre_01", 0.9), 0.12), 0, -2), (dec(S("cloche_2", 1.68), 0.6), 0.16, -3),
     (swell(rev(dec(S("cloche_3", 1.0), 0.8)[:n(0.5)]), 2), 0.18, -7), d=0.75), 0.8, -17, 6000), 1)
 
@@ -574,7 +561,53 @@ def base(name, gain):
     return (hp(lp(G(name), 9000), 150), 0, gain)
 
 
-SAME_STUFF = {"contremaitre_attack_purge", "grand_recycleur_attack_scrap", "grand_recycleur_windup_rebuild", "mere_crachat_windup_mortar", "astrarique_attack_orbits", "astrarique_attack_pendulum", "astrarique_windup_dial", "contremaitre_attack_chain", "contremaitre_windup_chain", "contremaitre_windup_hook", "contremaitre_windup_leap", "contremaitre_windup_ram", "grand_recycleur_attack_claws", "grand_recycleur_attack_cubes", "grand_recycleur_attack_meltdown", "grand_recycleur_windup_meltdown"}
+SAME_STUFF = {"grand_recycleur_windup_magnet", "mere_crachat_windup_brood", "mere_crachat_windup_pounce", "mere_crachat_windup_pustules", "contremaitre_attack_purge", "grand_recycleur_attack_scrap", "grand_recycleur_windup_rebuild", "mere_crachat_windup_mortar", "astrarique_attack_orbits", "astrarique_attack_pendulum", "astrarique_windup_dial", "contremaitre_attack_chain", "contremaitre_windup_chain", "contremaitre_windup_hook", "contremaitre_windup_leap", "contremaitre_windup_ram", "grand_recycleur_attack_claws", "grand_recycleur_attack_cubes", "grand_recycleur_attack_meltdown", "grand_recycleur_windup_meltdown"}
+
+
+# I1 : l'attaque franche d'une préparation, 60 à 120 ms, propre au geste. Sans elle, le son s'ouvrait presque muet et la mêlée
+# le couvrait. Chacune met trois bandes au moins entre 800 Hz et 6 kHz : c'est là que les coups du héros laissent la place.
+def snapped(*parts, t60=.13):
+    """Des matières qui claquent ensemble, coupées court et serrées."""
+    return fade(sat(hp(M(*[(dec(S(k, r), t60), t, g) for k, r, t, g in parts]), 350), 7)[:n(.12)], 0, .05)
+
+
+EDGE = {
+    "contremaitre_windup_exhaust": lambda: snapped(("verrou_1", 1.25, 0, 0), ("tole_04", 1.7, 0, -1), ("vapeur_2", 1.5, 0, -3)),
+    "contremaitre_windup_purge": lambda: snapped(("clac_2", .8, 0, 0), ("fonte_33", 1.5, 0, 0), ("etincelle", .9, .005, -4)),
+    "contremaitre_windup_pilon": lambda: snapped(("enclume_4", 1.5, 0, 0), ("lame_01", 1.0, 0, -2), ("fonte_2", 1.8, 0, -3)),
+    "contremaitre_windup_ram": lambda: snapped(("vapeur_4", 1.4, 0, 0), ("metalclaque", 1.3, 0, 0), ("clac_1", .9, .03, -2)),
+    "contremaitre_windup_hook": lambda: snapped(("griffe_1", 1.3, 0, 0), ("chaine_03", 1.5, 0, 0), ("tinte_3", 1.0, 0, -4)),
+    "contremaitre_windup_chain": lambda: snapped(("chaine_01", 1.3, 0, 0), ("claque_04", 1.3, 0, -1), ("tinte_2", 1.2, 0, -5)),
+    "mere_crachat_windup_mortar": lambda: snapped(("creature1_bug_01", .9, 0, 0), ("glu_03", 1.8, 0, 0), ("claque_06", 1.5, 0, -2)),
+    "mere_crachat_windup_gulp": lambda: snapped(("cri_bete_02", 1.4, 0, 1), ("glu_01", 1.7, 0, 0), ("claque_02", 1.6, 0, -3)),
+    "mere_crachat_windup_jet": lambda: snapped(("creature2_die_01", 1.0, 0, 1), ("vapeur_3", 1.6, 0, 0), ("glu_04", 1.8, 0, -1)),
+    "mere_crachat_windup_glands": lambda: snapped(("creature1_hurt_01", 1.0, 0, 0), ("bulle_2", 2.2, 0, 0), ("cuir_2", 1.6, 0, 0)),
+    "mere_crachat_windup_pounce": lambda: snapped(("griffe_1", .9, 0, 0), ("creature2_bug_07", .8, 0, 1), ("claque_01", 1.4, 0, -1)),
+    "mere_crachat_windup_pustules": lambda: snapped(("slime_slime_05", 2.0, 0, 0), ("bois_craque", 1.1, 0, -1), ("creature1_cute_02", 1.0, .01, -4)),
+    "mere_crachat_windup_brood": lambda: snapped(("insecte_2", 1.2, 0, 1), ("creature2_bug_10", 1.0, 0, 0), ("bulle_1", 2.0, 0, -4)),
+    "astrarique_windup_dark_side": lambda: snapped(("verrecasse_03", .8, 0, 0), ("laser_01", 1.2, 0, 0), ("cloche_2", 1.9, 0, -4)),
+    "astrarique_windup_perigee": lambda: snapped(("cristal_2", 1.5, 0, 0), ("objpierre_02", 1.4, 0, 0), ("verre_04", 1.0, 0, -2)),
+    "astrarique_windup_orbits": lambda: snapped(("cristal_1", 1.2, 0, 0), ("verre_01", .9, 0, -1), ("fiole_05", 1.3, 0, -2)),
+    "grand_recycleur_windup_scrap": lambda: snapped(("tole_03", 1.4, 0, 0), ("pieces_4", 1.0, 0, 0), ("metalclaque", 1.5, 0, -1)),
+    "grand_recycleur_windup_claws": lambda: snapped(("couteau_2", .8, 0, 1), ("lame_03", 1.2, 0, 0), ("griffe_1", 1.1, 0, -2)),
+    "grand_recycleur_windup_magnet": lambda: snapped(("arcsol", .8, 0, 0), ("aimant", 1.7, 0, 0), ("arcboucle", 1.0, 0, -3)),
+    "grand_recycleur_windup_press": lambda: snapped(("metalsourd_01", .9, 0, 0), ("vapeur_4", .8, 0, 0), ("fonte_2", 1.0, 0, -2)),
+    "grand_recycleur_windup_cubes": lambda: snapped(("gamelle_1", 1.3, 0, 0), ("froisse_1", 1.5, 0, 1), ("tole_05", 1.6, 0, -2)),
+}
+
+
+def pulsed(x, start, end):
+    """Battement qui accélère de start à end coups par seconde."""
+    turn = np.cumsum(np.linspace(start, end, len(x))) / SR
+    return x * (.12 + .88 * (.5 + .5 * np.cos(2 * np.pi * turn)) ** 1.5)
+
+
+def edge(x, name):
+    """Pose l'attaque franche 1,5 dB sous le plus fort du geste."""
+    if name not in EDGE:
+        return x
+    hit = EDGE[name]()
+    return M((x, 0, 0), (hit, 0, punch(x) - punch(hit) - 1.5))
 
 
 def boss(name, level, d, make, takes=2, wet=-19, old=None, old_gain=-17):
@@ -582,6 +615,7 @@ def boss(name, level, d, make, takes=2, wet=-19, old=None, old_gain=-17):
         x = make(i)
         if old:
             x = M((x, 0, 0), base(old, old_gain))
+        x = edge(x[:n(d)] if d else x, name)
         return room(fade(x[:n(d)], 0, 0.05), 0.7, wet, 4500, seed=11 + i) if d else room(x, 1.0, wet, 4500, seed=11 + i)
     add("bos_" + name, level, alt(full, name in SAME_STUFF), takes)
 
@@ -611,24 +645,28 @@ boss(CT + "attack_leap", -10, None, lambda i: M((S("ressort_7", .6 * pick(VAR, i
 MC = "mere_crachat_"
 boss(MC + "windup_mortar", -11, 0.9, lambda i: M((seq(["glu_02", "glu_01", "glu_03"], [0, .3, .55, .74], [0, 0, -3, 6], [.6, .75, .95, 1.2], .3), 0, 0),
     (swell(bp(S("cri_bete_04", .8), 200, 3000), 1), .2, -5)), old="bos_mere_crachat_windup_mortar_1")
-boss(MC + "windup_brood", -11, 0.7, lambda i: M((seq(["insecte_0", "insecte_4", "insecte_2"], [0, .11, .2, .3, .38, .47, .54], [0] * 7, [.6, .7, .65, .8, .75, .9, 1.0], .16, 700), 0, 0),
-    (seq(["bulle_1", "bulle_2"], [0, .2, .38, .54], [0, 0, 0, 1], [1.0, 1.2, 1.4, 1.7], .15, 400), 0, 0)), old="bos_mere_crachat_windup_brood_1", old_gain=-20)
+boss(MC + "windup_brood", -11, 0.7, lambda i: M((seq(["insecte_0", "insecte_4", "insecte_2"], [0, .11, .2, .3, .38, .47, .54], [0] * 7, [.9, 1.0, .95, 1.15, 1.1, 1.3, 1.45], .16, 1500), 0, 2),
+    (seq(["bulle_1", "bulle_2"], [0, .2, .38, .54], [0, 0, 0, 1], [1.3, 1.5, 1.8, 2.1], .1, 900), 0, -5)), old="bos_mere_crachat_windup_brood_1", old_gain=-20)
 boss(MC + "windup_gulp", -11, 1.4, lambda i: M((dec(S("glu_02", .7), .25), 0, 2), (swell(rev(S("rugit_3", .75, 0, 1.0)), 1.2)[-n(1.25):], .1, 0), (swell(bp(sweep(fit(S("souffle_fantome"), 1.4), .8, 1.8), 300, 5000), 1.5)[:n(1.25)], .08, 2)),
     old="bos_mere_crachat_windup_gulp_1")
 boss(MC + "attack_mortar", -10, None, lambda i: M((dec(S("explosion_b", 1.1), .4), 0, 0), (S(pick(["glu_01", "glu_04"], i), .7), 0, 1), (S("cri_bete_04", .7), .02, -5)), old="bos_mere_crachat_attack_mortar_1")
 boss(MC + "attack_brood", -10, None, lambda i: M((seq(["bulle_2", "glu_03", "bulle_1", "glu_01"], [0, .09, .17, .3], [0, 0, -1, -2], [.8, .9, 1.1, 1.0], .4), 0, 0), (S("insecte_0", .7), .1, -4)), old="bos_mere_crachat_attack_brood_1")
 boss(MC + "attack_gulp", -10, None, lambda i: M((hp(sat(S("rugit_3", 1.0 * pick(VAR, i)), 12), 220), 0, 3), (S("rugit_2", .9), 0, -5), (hp(S("glu_02", .8), 250), .02, 4), (bp(S("cri_bete_02", .6), 300, 4000), 0, 1)), old="bos_mere_crachat_attack_gulp_1")
+# Jet : trois secondes de pression. Elle inspire, la gorge se remplit de plus en plus serrée, puis le jet part.
+boss(MC + "windup_jet", -11, 3.0, lambda i: M((swell(bp(sweep(fit(S("souffle_fantome"), 4.0), .7, 1.6)[:n(2.95)], 300, 5000), .8), 0, 0),
+    (seq(["glu_01", "bulle_1", "glu_03", "bulle_2"], [.5, 1.0, 1.42, 1.78, 2.08, 2.33, 2.54, 2.72, 2.87], [-3, -3, -2, -2, -1, -1, 0, 1, 2], np.linspace(.9, 1.7, 9), .16, 300), 0, 1)),
+    old="bos_mere_crachat_windup_jet_1", old_gain=-6)
 # Ripostes : la note haute du geste tombe juste avant le coup (préparation dans reglages/bosses.json, tenue par check_sounds.py).
 # Purge : la trappe du fourneau cède en deux crans. Échappements : trois tuyaux qui tapent, la pression monte derrière lui.
 boss(CT + "windup_purge", -11, .54, lambda i: M((dec(S("fonte_21", .7), .25), 0, -5), (dec(S("verrou_1", .6), .1), .2, 0), (swell(bp(rev(S("feu_06", .8, 0, .45)), 200, 5000), 1.5), 0, 0),
     (dec(S("tole_05", .75), .16), .37, 5), (dec(S("fonte_16", .8), .16), .37, 3)))
 boss(CT + "attack_purge", -10, None, lambda i: M((sat(S("feu_06", .6 * pick(VAR, i)), 6), 0, 0), (dec(S("metalclaque", .7), .3), 0, 1), (S("feu_01", .55), .12, -5), (lp(S("explosion_b", .7), 220), 0, -2)))
-boss(CT + "windup_exhaust", -11, .74, lambda i: M((seq(["tole_02", "tole_04"], [0, .2, .4], [-2, -2, -2], [1.5, 1.25, 1.0], .14, 300), 0, 0), (swell(hp(rev(S("vapeur_2", .9, 0, .58)), 600), 2), 0, 3),
-    (dec(S("pompe_1", 1.2), .15), .55, 4), (dec(S("tole_01", .8), .14), .55, 4)))
+boss(CT + "windup_exhaust", -11, .74, lambda i: M((swell(hp(rev(S("vapeur_2", 1.3, 0, .6)), 1800), 1.2), 0, 6), (hp(tone([(1180, 0), (1770, -4)], .6, .9, .05, .02), 900), .08, -6),
+    (hp(dec(S("tole_04", 1.7), .1), 1200), .55, 2)))
 boss(CT + "attack_exhaust", -10, None, lambda i: M((S("vapeur_4", 1.1 * pick(VAR, i)), 0, 3), (sat(S("feu_02", .9), 5), 0, 0), (dec(S("fonte_10", 1.0), .4), 0, -2), (hp(S("vapeur_1", 1.2), 800), .1, -4)))
 # Pustules : des cloques qui gonflent, chacune plus aiguë, puis la peau se tend. Glandes : une pression lente, un seul couinement.
-boss(MC + "windup_pustules", -11, .54, lambda i: M((seq(["slime_slime_02", "slime_slime_05"], [0, .13, .24, .33, .4], [-3, -2, -1, 1, 5], [.8, 1.0, 1.25, 1.55, 1.9], .13, 250), 0, 0),
-    (swell(bp(sweep(fit(S("cuir_1", .8), .7), .7, 1.6)[:n(.42)], 300, 6000), 1.5), 0, -4)))
+boss(MC + "windup_pustules", -11, .54, lambda i: M((seq(["slime_slime_02", "slime_slime_05"], [0, .13, .24, .33, .4], [-1, -1, 0, 1, 4], [.55, .68, .85, 1.05, 1.35], .1, 120), 0, 2),
+    (swell(bp(sweep(fit(S("cuir_1", .8), .7), .6, 1.1)[:n(.42)], 150, 1800), 1.5), 0, -6)))
 boss(MC + "attack_pustules", -10, None, lambda i: M((dec(S(pick(["bulle_1", "bulle_2"], i), .6), .3), 0, 4), (dec(S("slime_slime_07", .7 * pick(VAR, i)), .25), 0, -3), (dec(S("claque_04", .8), .15), 0, 4), (dec(S("glu_03", .8), .4), .05, -9)))
 boss(MC + "windup_glands", -11, .74, lambda i: M((swell(bp(sweep(fit(S("creature2_bug_12", .6), 1.0), .5, 1.3)[:n(.62)], 250, 5000), 1.6), 0, 0), (swell(hp(rev(S("glu_04", .7, 0, .6)), 200), 1.5), 0, -3),
     (dec(S("creature1_hurt_02", .7), .14), .54, 3)))
@@ -664,10 +702,10 @@ boss(AS + "parallax", -9, None, lambda i: M((S("verrebrise", .7), 0, 0), (dec(S(
 
 GR = "grand_recycleur_"
 boss(GR + "windup_claws", -11, 0.8, lambda i: seq(["couteau_1", "lame_03", "couteau_2"], [0, .2, .4, .6], [0, 0, 1, 2], [.7, .75, .85, .95], .4, 300), old="bos_grand_recycleur_windup_claws_1")
-boss(GR + "windup_press", -11, 0.9, lambda i: M((S("vapeur_2", .6, 0, .7), 0, 2), (swell(bp(sweep(fit(S("pompe_1"), .9), 1.3, .6), 150, 3000), .7)[:n(.8)], 0, 0), (dec(S("metalsourd_01", .5), .2), 0, 1), (dec(S("metalsourd_05", .5), .15), .72, 2)), old="bos_grand_recycleur_windup_press_1")
-boss(GR + "windup_cubes", -11, 0.9, lambda i: M((S("froisse_1", .8, 0, .8), 0, 1), (seq(["tole_02", "tole_04", "tole_01"], [0, .24, .48, .7], [0, 0, 0, 1], [.8, .7, .6, .5], .25, 200), 0, 1)), old="bos_grand_recycleur_windup_cubes_1")
-boss(GR + "windup_saws", -11, 0.7, lambda i: M((bp(sweep(fit(S("scie"), 1.2), .7, 2.2)[:n(.68)], 300, 8000), 0, 1), (dec(S("tinte_3", .8), .15), 0, 0)), old="bos_grand_recycleur_windup_saws_1")
-boss(GR + "windup_magnet", -11, 0.8, lambda i: M((bp(sweep(fit(S("bourdon_elec"), 1.2), .5, 1.6)[:n(.78)], 120, 5000), 0, 1), (swell(hp(fit(S("pieces_4", 1.0), .75), 1500), 1.5), .03, -3), (dec(S("aimant", .9), .3), 0, 0)), old="bos_grand_recycleur_windup_magnet_1")
+boss(GR + "windup_press", -11, 0.9, lambda i: M((swell(lp(S("vapeur_2", .45, 0, .66), 1400), .8), 0, 1), (swell(bp(sweep(fit(S("pompe_1"), .9), 1.3, .5), 100, 1300), .6)[:n(.66)], 0, 3), (dec(S("metalsourd_01", .5), .2), 0, 1), (dec(S("metalsourd_05", .5), .15), .72, 2)), old="bos_grand_recycleur_windup_press_1")
+boss(GR + "windup_cubes", -11, 0.9, lambda i: M((dec(S("froisse_1", .8), .1), 0, -2), (seq(["gamelle_1", "tole_04", "gamelle_1"], [0, .22, .44, .66], [0, 0, 1, 2], [1.0, 1.15, 1.35, 1.6], .11, 500), 0, 3)), old="bos_grand_recycleur_windup_cubes_1")
+boss(GR + "windup_saws", -11, 0.7, lambda i: M((hp(sweep(fit(S("scie"), 1.2), 1.0, 2.6)[:n(.68)], 1300), 0, 3), (dec(S("tinte_3", .8), .15), 0, 0)), old="bos_grand_recycleur_windup_saws_1")
+boss(GR + "windup_magnet", -11, 0.8, lambda i: M((swell(pulsed(bp(sweep(fit(S("bourdon_elec"), 1.2), .5, 1.2)[:n(.78)], 120, 2200), 5.2, 13), .9), 0, 5), (swell(bp(fit(S("pieces_4", .7), .75), 900, 3500), 2.5), .03, -8), (dec(S("aimant", .9), .3), 0, 0), (dec(S("aimant", 1.1), .13), .66, 9)), old="bos_grand_recycleur_windup_magnet_1")
 boss(GR + "windup_meltdown", -11, 1.0, lambda i: M(*[(fade(bp(S("sirene_1", r, 0, .22), 250, 4000), .003, .03), t, g) for t, r, g in ((0, .7, 0), (.25, .52, 0), (.5, .7, 1), (.75, .52, 4.5))],
     (swell(S("vapeur_5", .7, 0, .9), 1.5), .05, 0)), old="bos_grand_recycleur_windup_meltdown_1")
 boss(GR + "attack_claws", -10, None, lambda i: M((S("lame_03", .7 * pick(VAR, i)), 0, 0), (S("metaltombe_2", .8), .06, 0), (S("bambou_16", .8), 0, 0)), old="bos_grand_recycleur_attack_claws_1")
@@ -702,7 +740,6 @@ for who in PHASE:
 
 # --- S9 : le coup part, le coup passe --------------------------------------------------------------------------------
 
-add("faucheur_frappe", -12, lambda i: M((sat(hp(S(pick(["bambou_11", "bambou_12", "bambou_20"], i), 1.15 * pick(VAR, i)), 250), 5), 0, 0), (hp(dec(S(pick(["lame_01", "lame_03", "couteau_3"], i), 1.1), .2), 1200), .02, -4)), 3)
 add("tank_masse", -9, lambda i: room(M((sat(S(pick(["claque_01", "claque_06", "claque_04"], i), .75), 5), 0, 1), (dec(S(pick(["fonte_10", "fonte_2", "fonte_21"], i), .8), .6), 0, 0),
     (bp(S(pick(["rochecasse_01", "rochetombe_01", "rochetombe_03"], i), .8, 0 if i == 0 else .15), 300, 6000), .015, 0), (lp(dec(S("boule_chute", .9, .07), .5), 250), 0, -1)), .6, -17, 3500), 3)
 add("ennemi_frappe", -13, lambda i: M((hp(S(pick(["bambou_14", "bambou_16"], i), 1.0 * pick(VAR, i)), 200), 0, 0), (dec(S("choc_01", .8), .1), 0, -8)), 2)
@@ -777,9 +814,10 @@ add("menu_survol", -18, lambda i: hp(dec(S(pick(["carte_1", "carte_2", "carte_3"
 # Verrouillage de cible : une pince de forge se referme (mors, puis cran) ; changer de cible : le cran seul
 add("cible_prise", -17, lambda i: M((hp(dec(S(pick(["clac_1", "clac_2"], i), 1.0), .12), 220), 0, 0), (bp(dec(S(pick(["metalsourd_04", "metalsourd_06"], i), 1.15), .14), 180, 2600), .012, -3), (hp(dec(S(pick(["verrou_1", "verrou_2"], i), 1.3 - .15 * i), .08), 700), .07, -7)), 2)
 add("cible_change", -19, lambda i: M((hp(dec(S("verrou_2", 1.25 * pick(VAR, i)), .07), 500), 0, 0), (bp(dec(S("clac_3", 1.3), .06), 300, 4000), .008, -6)), 2)
-# Deux battements : le grave pour le ventre (au-dessus du grave de la musique des boss, voir check_sounds.py), un « toc » de 300 à 800 Hz pour les petites enceintes
+# Deux battements : le grave pour le ventre (au-dessus du grave de la musique des boss, voir check_sounds.py), un « toc » de 300 à 800 Hz et son claquement (650 à 1700 Hz) pour les petites enceintes
 add("coeur", -15, lambda i: M(*[p for t, g in ((0, 0), (.21, -4)) for p in ((sat(lp(dec(S("coeur", 1.1, 0, .25), .3), 160), 5), t, g + 7),
-    (bp(dec(S("bois_09", 1.3), .1), 300, 800), t, g + 1), (dec(tone([(410, 0), (630, -5)], .09, .1), .09), t, g - 6))]), 1)
+    (bp(dec(S("bois_09", 1.3), .1), 300, 800), t, g + 1), (dec(tone([(410, 0), (630, -5)], .09, .1), .09), t, g - 6),
+    (bp(dec(S("bois_09", 2.1), .05), 650, 1700), t + .004, g))]), 1)
 
 # --- S13 : les lieux ---------------------------------------------------------------------------------------------------
 
@@ -877,7 +915,9 @@ def main():
             x = master(x, level)
         path = os.path.join(OUT, name + ".ogg")
         for _ in range(4):   # le codage dépasse la crête demandée : on relit, on baisse
-            sf.write(path, x.astype(np.float32), SR, format="OGG", subtype="VORBIS")
+            with sf.SoundFile(path, "w", SR, 1, format="OGG", subtype="VORBIS") as out:   # par morceaux : un long son d'un bloc fait tomber la bibliothèque
+                for k in range(0, len(x), SR):
+                    out.write(x[k:k + SR].astype(np.float32))
             top = np.abs(sf.read(path)[0]).max()
             if top <= 0.97:
                 break

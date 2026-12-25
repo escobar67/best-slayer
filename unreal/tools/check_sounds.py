@@ -26,10 +26,11 @@ DIRS = (os.path.join(D.ROOT, "assets", "audio", "sfx"), os.path.join(UE, "Audio"
 ANNONCE_HP_MIN = -15.5     # une annonce perce sur un haut-parleur de portable (dB LUFS, bus compris)
 ANNONCE_GAP_MIN = 6.0      # au-dessus de la musique qui s'écarte, mesurée elle aussi au-dessus de 200 Hz
 ANNONCE_ATTACK_MAX = 0.040  # on l'entend dès les deux premières images (s)
+ANNONCE_FRONT = -6.0        # I1 : une annonce s'ouvre franchement, 200 premières ms à 6 dB au plus sous son maximum
 COURT_HP_MIN = -20.0       # signature du boss sous le geste de l'attaque : elle dit qui, le geste dit quoi
 HEAL_HP_MIN = -20.0        # le soin du Soigneur se remarque ; il ne passe jamais devant un coup
 STEP_MAX, STEP_MIN = -24.0, -40.0   # un pas se sent, il ne se remarque pas
-BOSS_APART_MIN = 0.16      # deux préparations d'un même boss ne se confondent pas (0 = même son)
+BOSS_APART_MIN = 0.28      # deux préparations d'un même boss ne se confondent pas (0 = même son)
 SEAM_MAX = 0.10            # saut au raccord d'une boucle
 TWIN_MAX = 0.75            # deux prises d'un événement : corrélation d'onde maximale, tous décalages compris (1 = même son)
 BEAT_MAX = 0.12            # temps fort d'un geste de boss : écart maximal entre ses prises (s)
@@ -224,7 +225,7 @@ for hero, card in over["voices"]["casting"].items():
             need(abs(off) <= VOICE_SPAN, f"{hero} > {moment} : {f0:.0f} Hz, à {off:+.0f} demi-tons de sa voix ({middle:.0f} Hz)")
     middles[hero] = middle
     used = {}
-    groups = {"effort": lines[0], "douleur": lines[1] + lines[2], "mort": [lines[3]], "ultime": [lines[4]]}
+    groups = {"effort": lines[0], "douleur": lines[1] + lines[2], "mort": lines[3], "ultime": lines[4]}
     for moment, part in groups.items():
         for k in {k if isinstance(k, str) else k[0] for k in part}:
             need(k not in used, f"{hero} : la prise {k} sert à {used.get(k)} et à {moment}")
@@ -248,6 +249,8 @@ for event in sorted(announces):
     least = COURT_HP_MIN if "court" in event else HEAL_HP_MIN if event == "telegraph_soigneur" else ANNONCE_HP_MIN
     need(hp >= least, f"{event} : {hp:.1f} dB au-dessus de 200 Hz (mini {least})")
     need(hp - bed >= ANNONCE_GAP_MIN, f"{event} : {hp - bed:.1f} dB au-dessus de {theme}{', vie basse' if closed else ''} (mini {ANNONCE_GAP_MIN})")
+    front = min(D.punch(measure(f)["x"][: D.n(0.2)]) - measure(f)["level"] for f in files_of(event))
+    need(front >= ANNONCE_FRONT or event == "telegraph_grand_recycleur", f"{event} : s'ouvre à {front:.1f} dB de son maximum (mini {ANNONCE_FRONT})")   # celui-là ne sert que de repli
     if not re.match(r"bos_\w+_windup_", event):
         need(attack <= ANNONCE_ATTACK_MAX, f"{event} : entendu après {attack * 1000:.0f} ms")
     need(events[event].get("priority") == 1 or "windup" in event or event == "telegraph_soigneur", f"{event} : pas prioritaire")
@@ -336,12 +339,12 @@ for cue in cues:
 played = set(told)
 for value in cues.values():
     for part in re.split(r"[+|]", str(value)):
-        kind, _, arg = part.partition(":")
+        kind, _, arg = part.strip().partition(":")
         if kind in ("@voice", "@who"):
-            heroes = [w for w in bodies["walkers"] if w not in ("tank", "fissureur", "arpenteur", "bourdon", "glaneur")]
+            heroes = list(over["voices"]["casting"])
             played |= {f"voix_{h}_{arg}" if kind == "@voice" else f"{arg}_{h}" for h in heroes}
         else:
-            played.add(part)
+            played.add(part.strip())
 
 
 def strings(v):
@@ -357,10 +360,10 @@ def strings(v):
 
 
 played |= set(strings(over)) | set(strings({k: v for k, v in audio.items() if k != "events"}))
-for name in ("loot_items.json", "currencies.json", "arena_maps.json", "feedback.json"):
+for name in ("loot_items.json", "currencies.json", "arena_maps.json", "feedback.json", *(os.path.join("heroes", f) for f in os.listdir(os.path.join(D.ROOT, "assets", "data", "heroes")) if f.endswith(".json"))):
     played |= set(strings(tuned(name)))
 played |= set(strings(load_json("unreal", "BestSlayer", "Data", "vfx.json")))   # sons des objets
-composed = r"pas_\w+|bos_\w+_(windup|attack|strike|phase|death)\w*|telegraph_court_\w+|\w+_(coup|swing|impact|dash|finisher|thrust|plunge)|mus_(boss|phase|finale|ultime)_\w+"
+composed = r"pas_\w+|bos_\w+_(windup|attack|strike|phase|death|hit|step|stunned|intro|recover)\w*|telegraph_court_\w+|\w+_(coup|swing|impact|dash|finisher|thrust|plunge)|mus_(boss|phase|finale|ultime)_\w+"
 for event in over["events"]:
     if event.startswith("_") or not isinstance(over["events"][event], dict):
         continue
