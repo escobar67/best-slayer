@@ -262,7 +262,7 @@ void UBSEliteComponent::PlantTrophy()
 	Trophy->SetRelativeTransform(AtRest.GetRelativeTransform(Joint));
 	Trophy->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Trophy->SetReceivesDecals(false);
-	Trophy->SetLightingChannels(true, true, false); // éclairé comme le corps
+	Trophy->SetLightingChannels(Body->LightingChannels.bChannel0, Body->LightingChannels.bChannel1, Body->LightingChannels.bChannel2); // un corps sombre a sa lampe : ses trophées aussi
 	Trophy->ComponentTags.Add(TrophyTag);
 	Trophy->RegisterComponent();
 	const TArray<FName> Slots = Trophy->GetMaterialSlotNames();
