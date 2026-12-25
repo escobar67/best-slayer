@@ -215,14 +215,65 @@ bool FBSPresentationData::Load(const FString& Path, FBSPresentationData& Out, TA
 
 	if (const TSharedPtr<FJsonObject> B = Child(Root, TEXT("boss_close")))
 	{
-		Num(B, TEXT("extra_distance_m"), Out.BossCloseExtraDistanceM);
-		Num(B, TEXT("top_screen"), Out.BossFraming.TopScreen);
-		Num(B, TEXT("hero_screen"), Out.BossFraming.HeroScreen);
-		Num(B, TEXT("hero_keep_m"), Out.BossFraming.HeroKeepM);
-		Num(B, TEXT("max_tilt_deg"), Out.BossFraming.MaxTiltDeg);
-		Num(B, TEXT("tilt_k"), Out.BossTiltK);
-		Num(B, TEXT("near_m"), Out.BossCloseNearM);
-		Num(B, TEXT("far_m"), Out.BossCloseFarM);
+		FBSBossFraming& R = Out.BossFraming;
+		Num(B, TEXT("extra_distance_m"), R.ExtraArmM);
+		Num(B, TEXT("drop_m"), R.DropM);
+		Num(B, TEXT("floor_m"), R.FloorM);
+		Num(B, TEXT("fov_add_deg"), R.FovAddDeg);
+		Num(B, TEXT("fov_ceiling_deg"), R.FovCeilingDeg);
+		Num(B, TEXT("top_screen"), R.TopScreen);
+		Num(B, TEXT("side_screen"), R.SideScreen);
+		Num(B, TEXT("hero_screen"), R.HeroScreen);
+		Num(B, TEXT("hero_keep_m"), R.HeroKeepM);
+		Num(B, TEXT("hero_last_keep_m"), R.HeroLastKeepM);
+		Num(B, TEXT("max_tilt_deg"), R.MaxTiltDeg);
+		if (const TSharedPtr<FJsonObject> Corner = Child(B, TEXT("corner")))
+		{
+			Num(Corner, TEXT("max_tilt_deg"), R.CornerTiltDeg);
+			Num(Corner, TEXT("fov_add_deg"), R.CornerFovAddDeg);
+			Num(Corner, TEXT("fov_ceiling_deg"), R.CornerCeilingDeg);
+			Num(Corner, TEXT("drop_m"), R.CornerDropM);
+			Num(Corner, TEXT("tall_from_m"), R.TallFromM);
+			Num(Corner, TEXT("tall_full_m"), R.TallFullM);
+			Num(Corner, TEXT("free_from_m"), R.CornerFromM);
+			Num(Corner, TEXT("free_full_m"), R.CornerFullM);
+		}
+		Num(B, TEXT("rest_pitch_deg"), R.RestPitchDeg);
+		Num(B, TEXT("look_free_deg"), R.LookFreeDeg);
+		Num(B, TEXT("look_share"), R.LookShare);
+		Num(B, TEXT("aside_near_deg"), R.AsideNearDeg);
+		Num(B, TEXT("aside_far_deg"), R.AsideFarDeg);
+		Num(B, TEXT("tilt_k"), Out.BossPace.K);
+		Num(B, TEXT("max_tilt_deg_s"), Out.BossPace.MaxTiltDegS);
+		Num(B, TEXT("max_arm_m_s"), Out.BossPace.MaxArmMS);
+		Num(B, TEXT("max_fov_deg_s"), Out.BossPace.MaxFovDegS);
+		Num(B, TEXT("hold_s"), Out.BossPace.HoldS);
+		Num(B, TEXT("fall_m_s"), Out.BossPace.FallMS);
+		Num(B, TEXT("bone_pad_m"), Out.BossBonePadM);
+		if (const TSharedPtr<FJsonObject> Bones = Child(B, TEXT("bones")))
+		{
+			for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Bones->Values)
+			{
+				const TArray<TSharedPtr<FJsonValue>>* Names = nullptr;
+				if (!Pair.Value.IsValid() || !Pair.Value->TryGetArray(Names) || !Names) { continue; }
+				TArray<FName>& List = Out.BossBones.FindOrAdd(FName(*Pair.Key));
+				for (const TSharedPtr<FJsonValue>& Name : *Names) { List.Add(FName(*Name->AsString())); }
+			}
+		}
+	}
+	if (const TSharedPtr<FJsonObject> A = Child(Root, TEXT("camera_arm")))
+	{
+		float Count = 0.f;
+		Num(A, TEXT("whiskers"), Count);
+		Out.CameraArm.Whiskers = FMath::Clamp(FMath::RoundToInt(Count), 0, 4);
+		Num(A, TEXT("step_deg"), Out.CameraArm.StepDeg);
+		Num(A, TEXT("shorten_k"), Out.CameraArm.ShortenK);
+		Num(A, TEXT("shorten_m_s"), Out.CameraArm.ShortenMS);
+		Num(A, TEXT("extend_k"), Out.CameraArm.ExtendK);
+		Num(A, TEXT("extend_m_s"), Out.CameraArm.ExtendMS);
+		Num(A, TEXT("hold_s"), Out.CameraArm.HoldS);
+		Num(A, TEXT("body_margin_m"), Out.CameraBodyMarginM);
+		Num(A, TEXT("boss_flesh_m"), Out.CameraBossFleshM);
 	}
 	if (const TSharedPtr<FJsonObject> F = Child(Root, TEXT("character_fill")))
 	{

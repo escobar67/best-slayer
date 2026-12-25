@@ -1243,6 +1243,11 @@ BS_TEST(FBSRunHudKeysTest, "BestSlayer.Interface.FirstMatchKeys")
 		FBSRunHudView V = HudView(P);
 		V.Keys = BSRunHudFill::KeyRows(Lessons, World().Menu.Texts, KeysOf);
 		BS_EQ("sept gestes", V.Keys.Num(), 7);
+		// Unreal en ajoute un, le verrouillage de cible (reglages/tutorial.json) : le panneau doit le loger aussi
+		FBSRunHudKeyRow Lock;
+		Lock.Label = TEXT("Fixer une cible");
+		Lock.Keys.Add(TEXT("A"));
+		V.Keys.Add(Lock);
 		B.Update(V, 0.1f);
 		FRecorder Never(W);
 		B.Paint(Never, 1.f, 1.f);

@@ -19,6 +19,7 @@
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Hero/BSHeroCharacter.h"
+#include "Hero/Control/BSHeroDress.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Presentation/BSBladePresenter.h"
@@ -119,7 +120,9 @@ void UBSModelPresenter::InitializeComponent()
 	// Canal 1 : contre-lumière réservée aux personnages (ABSGameMode, presentation.json > character_fill)
 	SkMesh->SetLightingChannels(true, true, false);
 	SkMesh->SetAnimationMode(EAnimationMode::AnimationBlueprint);
-	SkMesh->SetAnimInstanceClass(UBSClipAnimInstance::StaticClass());
+	// Tout corps de héros a sa cape ou sa robe vivante, joué ici ou reçu du réseau
+	if (Model->ScaleFrom == TEXT("hero_stature")) { BSHeroDress::Dress(*SkMesh, ModelId); }
+	else { SkMesh->SetAnimInstanceClass(UBSClipAnimInstance::StaticClass()); }
 	// Les ennemis loin de la caméra gardent leur pose sans rien calculer en trop
 	SkMesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
 	bHasModel = true;

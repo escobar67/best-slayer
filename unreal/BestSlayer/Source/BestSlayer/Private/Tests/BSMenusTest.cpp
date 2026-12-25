@@ -890,7 +890,8 @@ BS_TEST(FBSMenusPassageTest, "BestSlayer.Menus.Passage")
 	BS_TRUE("plusieurs astuces courtes", Quick.Num() >= 2);
 	// La Frappe au rebond s'explique au chargement, en un coup d'œil, et aucune astuce n'affiche sa clé
 	BS_EQ("astuce du rebond, tirée dès que le réglage d'Unreal l'ajoute", BSMenuLoading::QuickTip(Full().Texts, BSMenuLoading::ReboundTip, BSMenuLoading::ReboundTip - 1), BSMenuLoading::ReboundTip);
-	for (int32 No = 1; No <= BSMenuLoading::ReboundTip; ++No)
+	BS_EQ("astuce du verrouillage, courte aussi", BSMenuLoading::QuickTip(Full().Texts, BSMenuLoading::LockTip, BSMenuLoading::LockTip - 1), BSMenuLoading::LockTip);
+	for (int32 No = 1; No <= BSMenuLoading::LockTip; ++No)
 	{
 		BS_FALSE("texte, pas une clé", BSMenuLoading::TipLine(Full().Texts, TEXT("tip"), No).StartsWith(TEXT("loading.")) || BSMenuLoading::TipLine(Full().Texts, TEXT("quip"), No).StartsWith(TEXT("loading.")));
 	}
@@ -2010,6 +2011,10 @@ BS_TEST(FBSMenusOptionsTest, "BestSlayer.Menus.Options")
 			Wait(S, 0.3f);
 		}
 		BS_TRUE("onglet lisible", PaintFlaws(S, Names[I]).IsEmpty());
+		for (const FBSMenuItem& A : S.GetPage().Items)
+		{
+			BS_TRUE("ligne au-dessus de l'aide", A.Rect.Bottom() < 905.f || A.Id == FString(TEXT("close")) || A.Id == FString(TEXT("defaults")) || A.Id == FString(TEXT("default_keys")));
+		}
 		S.Input(EBSMenuInput::NextTab);
 	}
 	S.Input(EBSMenuInput::Back);
@@ -2210,8 +2215,8 @@ BS_TEST(FBSMenusKeysTest, "BestSlayer.Menus.Touches")
 		BS_TRUE("le reste se vide d'un appui", S.Keys->ClearLoss(TEXT("sheet"), false).IsEmpty());
 		BS_TRUE("Interagir, lui, se vide après confirmation", S.Keys->ClearLoss(TEXT("interact"), false).Contains(TEXT("Interagir")));
 		Click(TEXT("pad:jump"));
-		S.KeyPressed(TEXT("Gamepad_LeftThumbstick"));
-		BS_TRUE("bouton de manette posé", !S.WantsKey() && Label(TEXT("pad:jump")) == FString(TEXT("L3")));
+		S.KeyPressed(TEXT("Gamepad_DPad_Left"));
+		BS_TRUE("bouton de manette posé", !S.WantsKey() && Label(TEXT("pad:jump")) == FString(TEXT("Croix ←")));
 		Click(TEXT("pad:dash"));
 		Wait(S, 8.2f);
 		BS_FALSE("sans appui, la capture s'arrête", S.WantsKey());

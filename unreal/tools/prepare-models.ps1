@@ -5,6 +5,7 @@
 # - Tous : pose de liaison ramenée à la pose de repos (glb_rest_pose.py).
 # - Tank, Pétard, Tireur (bloc « relief ») : normales et rugosité cuites ajoutées (glb_add_relief.py), détails chauds du
 #   Tank (relief\tank_warm.png) ; Fissureur : détails chauds seuls (relief\fissureur_warm.png) ; Tank et Tireur (bloc « smooth_normals ») : normales soudées (glb_smooth_normals.py).
+# - Héros à cape, robe ou voile (BestSlayer\Data\etoffes.json) : os d'étoffe et poids ajoutés (glb_cloth.py), contrôlés.
 # Usage : powershell -ExecutionPolicy Bypass -File unreal\tools\prepare-models.ps1 [-KeepGodotExport]
 # -KeepGodotExport : garde un GLB « godot_export » déjà présent dans SourceArt (copié d'un autre poste) au lieu de le refaire.
 param([switch]$KeepGodotExport)
@@ -12,6 +13,7 @@ param([switch]$KeepGodotExport)
 $ErrorActionPreference = "Stop"
 $Root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $Models = (Get-Content (Join-Path $PSScriptRoot "models.json") -Raw -Encoding UTF8 | ConvertFrom-Json).models
+$Cloth = (Get-Content (Join-Path $Root "unreal\BestSlayer\Data\etoffes.json") -Raw -Encoding UTF8 | ConvertFrom-Json).heroes
 $Python = if (Get-Command py -ErrorAction SilentlyContinue) { "py" } else { "python" }
 
 function Find-Godot {
@@ -92,6 +94,13 @@ foreach ($m in $Models) {
         if ($m.smooth_normals) {
             & $Python (Join-Path $PSScriptRoot "glb_smooth_normals.py") $dst $m.smooth_normals.angle_deg
             if ($LASTEXITCODE -ne 0) { throw "Lissage des normales en échec : $dst" }
+        }
+        # Étoffes : chaînes d'os de la cape, de la robe ou du voile. Sans elles la simulation n'a rien à bouger (V3).
+        if ($Cloth.PSObject.Properties.Name -contains $m.id) {
+            & $Python (Join-Path $PSScriptRoot "glb_cloth.py") $m.id $dst
+            if ($LASTEXITCODE -ne 0) { throw "Os d'étoffe non posés : $dst" }
+            & $Python (Join-Path $PSScriptRoot "check_models.py") "--etoffes" $m.id $dst
+            if ($LASTEXITCODE -ne 0) { throw "Étoffe activée sans ses os : $dst" }
         }
         Write-Host ("{0} prêt : {1}" -f $m.id, $dst)
     } catch {
