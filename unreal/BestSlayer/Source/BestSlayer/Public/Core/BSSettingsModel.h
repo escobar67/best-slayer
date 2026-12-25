@@ -173,6 +173,9 @@ struct FBSGameSettings
 	int32 KeyArt = 0;
 	/** Un appui garde l'attaque ou la fiche tenue ; le suivant la relâche. */
 	bool bHoldToggle = false;
+	/** Les sons du monde arrivent pareils aux deux oreilles ; écarts entre fort et faible réduits. */
+	bool bMono = false;
+	bool bNight = false;
 	/** Sons importants écrits à l'écran, avec leur direction. */
 	bool bCaptions = false;
 	/** Solo : vitesse du jeu, 0,8 à 1. */
@@ -225,6 +228,8 @@ namespace BSSettingsModel
 		V.Number("audio", "ambience", S.Ambience, 0.0, 1.0);
 		V.Number("audio", "voices", S.Voices, 0.0, 1.0);
 		V.Number("audio", "ui", S.Interface, 0.0, 1.0);
+		V.Flag("audio", "mono", S.bMono);
+		V.Flag("audio", "night_mode", S.bNight);
 
 		V.Number("gameplay", "mouse_sensitivity", S.MouseSensitivity, 0.1, 3.0);
 		V.Number("gameplay", "gamepad_sensitivity", S.PadSensitivity, 0.1, 3.0);

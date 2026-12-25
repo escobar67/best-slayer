@@ -3,6 +3,7 @@
 
   python3 -m venv /tmp/bs-musique/venv && /tmp/bs-musique/venv/bin/pip install numpy scipy soundfile
   /tmp/bs-musique/venv/bin/python unreal/tools/music/construire.py [thème… | hub | motifs]     puis controle.py
+  python3 unreal/tools/music/construire.py creux     refait la seule place des coups (ROOM) sur les couches déjà rendues, une fois
 
 Sources : assets/audio/music (pistes CC0 du jeu Godot, jamais modifiées) et deux banques de prises CC0 (banc.py, 2 Go téléchargés
 une fois). Sorties : unreal/BestSlayer/Audio/music/*.ogg et Audio/sfx/ue_mus_*.ogg, importées par import_audio.py.
@@ -25,9 +26,24 @@ SOURCE = ROOT / "assets/audio/music"
 OUT = ROOT / "unreal/BestSlayer/Audio"
 
 
+# Les chocs tombent entre 60 et 110 Hz : la couche basse de trois boss leur laisse la place (M2). L'Astrarique n'y a presque rien.
+ROOM = {name + end: -4.0 for name in ("boss_contremaitre", "boss_grand_recycleur", "boss_mere_crachat") for end in ("", "_final")}
+CARVED = "place des coups"
+
+
+def carved(x, db):
+    """Creux en cloche de 60 à 110 Hz (centre 81 Hz), sans déphasage ; la boucle entière d'un bloc, donc sans couture."""
+    f = np.fft.rfftfreq(len(x), 1 / banc.RATE)
+    bell = np.exp(-0.5 * (np.log2(np.maximum(f, 1) / 81.0) / 0.42) ** 4)
+    return np.fft.irfft(np.fft.rfft(x, axis=0) * (10 ** (db * bell / 20))[:, None], len(x), axis=0)
+
+
 def write(path, samples, quality="4"):
+    path, tag = Path(path), []
+    if path.stem[-2:] == "_0" and path.stem[:-2] in ROOM:
+        samples, tag = carved(samples, ROOM[path.stem[:-2]]), ["-metadata", "comment=" + CARVED]
     subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "f32le", "-ac", "2", "-ar", str(banc.RATE), "-i", "-",
-                    "-c:a", "libvorbis", "-q:a", quality, "-map_metadata", "-1", str(path)],
+                    "-c:a", "libvorbis", "-q:a", quality, "-map_metadata", "-1", *tag, str(path)],
                    check=True, input=samples.astype(np.float32).tobytes())
 
 
@@ -56,6 +72,16 @@ def keep_score(name, notes):
         book.write("{\n" + ",\n".join("{}: {}".format(json.dumps(k), json.dumps(scores[k], separators=(",", ":"))) for k in sorted(scores)) + "\n}\n")
 
 
+def carve():
+    for name in ROOM:
+        path = OUT / "music" / (name + "_0.ogg")
+        with sf.SoundFile(path) as f:
+            done, samples = f.comment == CARVED, f.read(dtype="float32")
+        if not done:
+            write(path, samples, "5")   # un codage de plus : un cran de qualité au-dessus
+        print(name, "déjà fait" if done else "creusé", flush=True)
+
+
 def hub():
     track = read("hub")
     chant, breath, places = motif.hub(track)
@@ -79,6 +105,8 @@ def motifs():
 
 
 def main():
+    if sys.argv[1:] == ["creux"]:
+        return carve()
     banc.fetch()
     names = sys.argv[1:] or [*couches.THEMES, "hub", "motifs"]
     for name in names:

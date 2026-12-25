@@ -576,6 +576,17 @@ void FBSNetHostWorld::HandleCue(const FBSEnemyCue& Cue)
 	{
 		return;
 	}
+	if (Cue.Kind == EBSEnemyCue::WallSlam && Session && Session->World())
+	{
+		// Un corps jeté contre un mur : sa copie chez l'invité ne connaît pas le choc
+		FBSNetSound Heard;
+		Heard.Name = TEXT("enemy.wall_slam");
+		Heard.Who = Cue.Enemy->EnemyId.ToString();
+		Heard.Flags = FBSNetSound::Placed;
+		Heard.At = BSNetSpace::ToNet(Cue.At);
+		Session->World()->Push(Heard.ToEvent());
+		return;
+	}
 	const bool bWire = Cue.Kind == EBSEnemyCue::LateOpen && Cue.Other.IsValid(), bEcho = Cue.Kind == EBSEnemyCue::Echo;
 	if (bWire || bEcho || Cue.Kind == EBSEnemyCue::Swap)
 	{

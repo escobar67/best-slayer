@@ -9,12 +9,14 @@
 Outils et niveaux de derive_world_sounds.py ; contrôle : check_sounds.py.
 """
 import derive_world_sounds as D
-from derive_world_sounds import M, S, add, alt, bp, dec, hp, lp, n, pick, rev, room, swell, sweep, tone
+from derive_world_sounds import M, S, add, alt, bp, dec, hp, lp, n, pick, rev, room, snapped, swell, sweep, tone
 
 D.SOUNDS.clear()   # seulement les nôtres
 
 # --- Arpenteur ----------------------------------------------------------------------------------------------------------
-add("arpenteur_telegraph", -11, alt(lambda i: M((dec(S("verrou_2", 1.5), .10), 0, 0), (dec(tone([(1480 * (1 + .09 * i), 0), (2217 * (1 + .06 * i), -4), (3960 * (1 - .05 * i), -9)], .6, .45, vib=.004), .5), 0, -5),
+# Annonce : le compas s'ouvre d'un coup sec, sa corde vibre haut (4 à 9 kHz, au-dessus de la mêlée), puis le cliquet compte
+add("arpenteur_telegraph", -11, alt(lambda i: M((snapped(("verrou_2", 1.5, 0, 1), ("cle_01", 1.7, 0, 0), ("couteau_1", 1.3, 0, -2), t60=.16), 0, 1),
+    (dec(tone([(1480 * (1 + .09 * i), -8), (3960 * (1 - .05 * i), 0), (6350 * (1 + .04 * i), 0), (8600 * (1 - .04 * i), 0)], .6, .6, vib=.004), .6, .18), 0, 0),
     *[(dec(S("cle_01", 1.9 + .12 * k), .05), .07 + .085 * k * (1 - .055 * k), -7 + 1.1 * k) for k in range(6)], (swell(rev(dec(S("lame_01", .9), .5)), 1.6), .1, -9), d=.72)), takes=2)
 add("arpenteur_voc", -15, lambda i: M((dec(S(pick(["ressort_1", "ressort_7", "grince_1"], i), pick([1.5, 1.35, 1.7], i)), .35), 0, 0), (dec(S("cle_02", 1.6), .08), .02, -6), d=.5), takes=3)
 add("arpenteur_trace", -9, alt(lambda i: room(M((S("lame_03", .82), 0, 0), (dec(S("couteau_2", .7), .25), 0, -2), (hp(dec(S("laser_01", .5), .4), 250), .015, -6),
@@ -52,7 +54,10 @@ add("bourdon_hit", -14, lambda i: M((dec(S(pick(["enclume_1", "enclume_4", "font
 add("bourdon_body", -14, lambda i: M((dec(S(pick(["metalsourd_01", "metalsourd_04", "metalsourd_05"], i), .7), .2), 0, 0), (dec(S(pick(["fonte_27", "fonte_10", "fonte_16"], i), .7), .3), 0, -5), d=.4), takes=3)
 
 # --- Glaneur ------------------------------------------------------------------------------------------------------------
-add("glaneur_telegraph", -10.5, alt(lambda i: M((dec(S("tole_02", 1.15), .16), 0, 0), (dec(S("griffe_1", .9), .35), .03, -3), (swell(S("chaine_01", 1.1, 0, .55), 1.4), .08, -4), (dec(S("couteau_3", .8), .2), .3, -4), d=.68)), takes=2)
+# Annonce : la hotte cogne d'un bloc, la tôle résonne à 0,8 à 1,3 kHz (sa bande à lui), puis la chaîne se tend
+add("glaneur_telegraph", -10.5, alt(lambda i: M((snapped(("tole_02", 1.15, 0, 1), ("gamelle_1", 1.0, 0, 0), ("claque_04", 1.3, 0, -3), t60=.16), 0, -2),
+    (dec(tone([(800 * (1 + .05 * i), 0), (1015 * (1 + .05 * i), 0), (1290 * (1 + .05 * i), 0), (1880, -4), (4300, -9)], .6, .5, vib=.006), .45, .16), 0, 0),
+    (swell(S("chaine_01", 1.1, 0, .55), 1.4), .08, -9), (dec(S("couteau_3", .8), .2), .3, -10), d=.68)), takes=2)
 add("glaneur_voc", -15, lambda i: M((dec(S(pick(["gamelle_1", "tole_04", "tole_05"], i), pick([1.0, .9, 1.1], i)), .25), 0, 0), (dec(S("chaine_03", pick([.9, 1.1, 1.0], i)), .4), .03, -4), d=.55), takes=3)
 add("glaneur_hook", -10, alt(lambda i: room(M((dec(S("griffe_1", .7), .3), 0, 0), (dec(S("couteau_1", .75), .2), 0, -2), (dec(S("metalclaque", .9), .16), .03, -2), (dec(S("tole_03", 1.1), .25), .06, -7)), .35, -19)), takes=2)
 add("glaneur_catch", -14, alt(lambda i: M((dec(S("tole_04", 1.0), .16), 0, 0), (dec(S("metaltombe_1", 1.25), .3), .01, -3), (dec(S("tinte_3", 1.0), .2), .05, -9), d=.45)), takes=3)
