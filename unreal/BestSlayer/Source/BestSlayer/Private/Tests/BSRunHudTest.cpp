@@ -1146,6 +1146,7 @@ BS_TEST(FBSRunHudScreensTest, "BestSlayer.Interface.ScreensDrawClean")
 		S.HeroName = H.Name;
 		S.Role = H.Role;
 		S.Art = H.Art;
+		S.Cut = H.Cut;
 		S.FaceUv = H.FaceUv;
 		S.Ground = H.Ground;
 		S.Color = H.Color;
@@ -1202,7 +1203,8 @@ BS_TEST(FBSRunHudScreensTest, "BestSlayer.Interface.ScreensDrawClean")
 		FRecorder Full(W);
 		BSRunHudSheet::Paint(Full, S, 1.f, false);
 		BS_TRUE("fiche pleine propre", Fault(Full, bMain ? "hub_partie_fiche_pleine" : (W < 1900.f ? "hub_partie_fiche_pleine_4_3" : "hub_partie_fiche_pleine_21_9")).IsEmpty());
-		for (const TCHAR* Word : {TEXT("Boutiques"), TEXT("forge."), TEXT("Forge :"), TEXT("Enchantements"), TEXT("Mutations"), TEXT("Transformations"), TEXT("Mutateurs")})
+		// Bourse pleine : l'usage de l'or se tait en premier, celui des ressources rares reste
+		for (const TCHAR* Word : {TEXT("Mutations"), TEXT("Transformations"), TEXT("Mutateurs"), TEXT("Ton héros en six chiffres")})
 		{
 			bool bSeen = false;
 			for (const FRecorder::FLine& L : Full.Lines) { bSeen = bSeen || L.Text.Contains(Word) || L.Text.Contains(BSMenuFormat::Upper(Word)); }
@@ -1483,6 +1485,7 @@ BS_TEST(FBSRunHudBlendsTest, "BestSlayer.Interface.CrossedCardsReadBothFamilies"
 		S.HeroName = H.Name;
 		S.Role = H.Role;
 		S.Art = H.Art;
+		S.Cut = H.Cut;
 		S.FaceUv = H.FaceUv;
 		S.Ground = H.Ground;
 		S.Color = H.Color;

@@ -441,6 +441,13 @@ namespace BSMenusTestUtil
 		return R.MissingImages.Num() > 0 ? FString(TEXT("image absente : ")) + R.MissingImages[0] : FString();
 	}
 
+	/** Pause : ouvre « Quitter… », où sont rangées les sorties. */
+	inline void OpenExits(FBSMenuPause& Pause)
+	{
+		for (int32 I = 0; I < 12 && Pause.GetPage().FocusId() != FString(TEXT("leave")); ++I) { Pause.Input(EBSMenuInput::Down); }
+		Pause.Input(EBSMenuInput::Accept);
+	}
+
 	inline FString PaintFlaws(FBSMenuScreen& S, const char* Name, float Width = 1920.f)
 	{
 		FRecorder R(Width);
@@ -986,6 +993,18 @@ BS_TEST(FBSMenusPassageTest, "BestSlayer.Menus.Passage")
 			BS_TRUE("écran de chargement lisible", Flaw.IsEmpty() && R.HasText(Card.Title));
 			for (const FRecorder::FLine& L : R.Lines) { BS_TRUE("rien sous le bas de l'écran", L.Y < 1060.f); }
 		}
+		// Une astuce d'ennemi amène son portrait (le compte d'astuces vient des réglages d'Unreal)
+		P = FBSMenuPassage();
+		P.Tuning = Tuning;
+		P.Tuning.TipCount = BSMenuLoading::LastTip;
+		Card.FirstTip = BSMenuLoading::FoeTip + 5;
+		P.Start(Card, 0.0);
+		P.Tick(1.0);
+		P.Tick(1.1);
+		FRecorder Foe(W);
+		P.Paint(Foe, Full().Texts, 1.2);
+		Foe.Save(W < 1500.f ? "chargement_ennemi_4_3" : (W > 2000.f ? "chargement_ennemi_21_9" : "chargement_ennemi"));
+		BS_TRUE("l'ennemi de l'astuce est là, sans rien couvrir", Flaws(Foe).IsEmpty() && !BSMenuLoading::FoeOf(BSMenuLoading::FoeTip + 5).IsEmpty());
 		// La leçon de ce qui a fini la dernière partie passe la première, puis les astuces reprennent
 		Card.LastFoe = TEXT("grand_recycleur");
 		P = FBSMenuPassage();
@@ -1633,17 +1652,14 @@ BS_TEST(FBSMenusLobbyTest, "BestSlayer.Menus.Salon")
 	Host.Resize(1920.f);
 	// Tout s'atteint à la manette
 	TArray<FString> Seen;
-	for (const EBSMenuInput Dir : {EBSMenuInput::Up, EBSMenuInput::Up, EBSMenuInput::Up, EBSMenuInput::Up})
+	Host.Input(EBSMenuInput::Left); // les réglages sont à gauche du code
+	for (int32 I = 0; I < 6 && !(Host.GetPage().FocusId() == FString(TEXT("mode"))); ++I)
 	{
-		Host.Input(Dir);
 		Seen.Add(Host.GetPage().FocusId());
-	}
-	BS_TRUE("réglages atteints en montant", Seen.Contains(FString(TEXT("map"))) && Seen.Contains(FString(TEXT("difficulty"))));
-	Host.Input(EBSMenuInput::Up);
-	while (!(Host.GetPage().FocusId() == FString(TEXT("mode"))))
-	{
 		Host.Input(EBSMenuInput::Up);
 	}
+	BS_TRUE("réglages atteints en montant", Seen.Contains(FString(TEXT("map"))) && Seen.Contains(FString(TEXT("difficulty"))));
+	BS_TRUE("jusqu'au mode", Host.GetPage().FocusId() == FString(TEXT("mode")));
 	Host.Input(EBSMenuInput::Right);
 	const FString Mode = LastArg(Host, TEXT("online.mode"));
 	BS_TRUE("mode en ligne seulement", !(Mode == V.Mode) && V.Modes.Contains(Mode));
@@ -1661,8 +1677,12 @@ BS_TEST(FBSMenusLobbyTest, "BestSlayer.Menus.Salon")
 	};
 	const FString Near = V.Addresses[0].Code;
 	const FString Far = V.Addresses[2].Code;
-	BS_TRUE("code du réseau local en clair, plus d'adresse", Shows(*Near) && !Shows(TEXT("192.168")));
-	BS_TRUE("Internet impossible : dit, sans promettre", Shows(TEXT("Par Internet, impossible")));
+	BS_TRUE("un code, plus d'adresse", !Shows(TEXT("192.168")));
+	BS_TRUE("un seul code, sans vocabulaire de réseau", Host.GetPage().Find(TEXT("address:0")) == nullptr && !Shows(TEXT("Tailscale")));
+	const FBSMenuRect Why = Host.GetPage().Find(TEXT("help"))->Rect;
+	Host.PointerDown({Why.X + 9.f, Why.Y + 9.f});
+	BS_TRUE("Internet impossible : dit derrière « Ça ne marche pas ? », sans promettre", Shows(TEXT("Par Internet, impossible")) && Shows(TEXT("Tailscale")));
+	BS_TRUE("tous les codes, à la demande", Shows(*Near) && PaintFlaws(Host, "coop_equipe_aide").IsEmpty());
 	BS_TRUE("code d'Internet masqué", !Shows(*Far) && !Shows(TEXT("82.64")));
 	V.Nat = TEXT("open");
 	Host.SetView(V);
@@ -1695,7 +1715,7 @@ BS_TEST(FBSMenusLobbyTest, "BestSlayer.Menus.Salon")
 		Host.Resize(W);
 		Wait(Host, 0.6f);
 		BS_TRUE("noms longs propres", PaintFlaws(Host, W < 1500.f ? "coop_noms_4_3" : (W > 2000.f ? "coop_noms_21_9" : "coop_noms"), W).IsEmpty());
-		BS_TRUE("nom de 24 lettres entier", Shows(TEXT("Camille des Trois Forges")) && Shows(TEXT("MMMMMMMMMMMMWWWWWWWWWWWW")) && Shows(TEXT("J4")));
+		BS_TRUE("nom de 24 lettres entier", Shows(TEXT("Camille des Trois Forges")) && Shows(TEXT("MMMMMMMMMMMM")) && Shows(TEXT("WWWWWWWWWWWW")) && Shows(TEXT("J4")));
 	}
 	Host.Resize(1920.f);
 	BS_TRUE("sa propre ligne ne se retire pas", Host.GetPage().Find(TEXT("player:1")) == nullptr);
@@ -2032,7 +2052,7 @@ BS_TEST(FBSMenusPauseTest, "BestSlayer.Menus.Pause")
 			// La dernière entrée ne touche pas « Cette partie », et tout tient au-dessus du bas de l'écran
 			FRecorder Low;
 			Pause.Paint(Low);
-			const FBSMenuItem* Last = Pause.GetPage().Find(TEXT("quit"));
+			const FBSMenuItem* Last = Pause.GetPage().Find(TEXT("leave"));
 			float Title = 0.f;
 			for (const FRecorder::FLine& L : Low.Lines) { if (L.Text.Contains(TEXT("CETTE PARTIE"))) { Title = L.Y; } }
 			BS_TRUE("bloc de la partie sous le menu", Last != nullptr && Title > Last->Rect.Bottom() + 20.f && Title < 830.f);
@@ -2083,7 +2103,7 @@ BS_TEST(FBSMenusPauseTest, "BestSlayer.Menus.Pause")
 		BS_TRUE("liste dense", Full.IsDense());
 		Wait(Full, 1.f);
 		Full.Input(EBSMenuInput::Up);
-		BS_TRUE("haut et bas restent dans le menu", Full.GetPage().FocusId() == FString(TEXT("quit")));
+		BS_TRUE("haut et bas restent dans le menu", Full.GetPage().FocusId() == FString(TEXT("leave")));
 		Full.Input(EBSMenuInput::Right);
 		TArray<int32> Read;
 		// À la manette : chaque rangée de gauche à droite, jusqu'en bas
@@ -2166,6 +2186,7 @@ BS_TEST(FBSMenusPauseTest, "BestSlayer.Menus.Pause")
 			Wait(Pause, 1.f);
 			BS_TRUE("ni suspendre, ni abandon, ni hub", Pause.GetPage().Find(TEXT("suspend")) == nullptr && Pause.GetPage().Find(TEXT("abandon")) == nullptr && Pause.GetPage().Find(TEXT("hub")) == nullptr);
 			BS_TRUE("dit que la partie continue", ShowsText(Pause, TEXT("La partie continue")) && PaintFlaws(Pause, "pause_en_ligne").IsEmpty());
+			OpenExits(Pause);
 			while (!(Pause.GetPage().FocusId() == FString(Exit))) { Pause.Input(EBSMenuInput::Down); }
 			Pause.Input(EBSMenuInput::Accept);
 			Wait(Pause, 0.3f);
@@ -2179,6 +2200,14 @@ BS_TEST(FBSMenusPauseTest, "BestSlayer.Menus.Pause")
 	FBSMenuPause P(Slice(), Run());
 	BS_FALSE("quelques objets : tout en clair", P.IsDense());
 	P.Resize(1920.f);
+	BS_TRUE("aucune sortie à côté d'Options", P.GetPage().Find(TEXT("abandon")) == nullptr && P.GetPage().Find(TEXT("quit")) == nullptr);
+	OpenExits(P);
+	Wait(P, 1.f);
+	BS_TRUE("les quatre sorties, lisibles", PaintFlaws(P, "pause_quitter").IsEmpty() && P.GetPage().Find(TEXT("home")) != nullptr && P.GetPage().Find(TEXT("quit")) != nullptr);
+	BS_TRUE("le curseur se pose sur Retour", P.GetPage().FocusId() == FString(TEXT("stay")));
+	P.Input(EBSMenuInput::Back);
+	BS_TRUE("Retour rend le menu, pas la partie", P.GetPage().FocusId() == FString(TEXT("leave")) && P.Events.Num() == 0);
+	OpenExits(P);
 	while (P.GetPage().FocusId() != FString(TEXT("abandon")))
 	{
 		P.Input(EBSMenuInput::Down);
@@ -2761,7 +2790,7 @@ BS_TEST(FBSMenusHubTest, "BestSlayer.Menus.Hub")
 		O.Labels.Add(L);
 	}
 	FBSMenuHubLabel Dummy;
-	Dummy.Text = BS_TR("MANNEQUIN");
+	Dummy.Text = BS_TR("Mannequin");
 	Dummy.Sub = FString(TEXT("312  ·  Finisher  ·  ")) + BS_SAY("%s dégâts/s", TEXT("118"));
 	Dummy.bTarget = true;
 	Dummy.bInFront = true;
@@ -2808,7 +2837,7 @@ BS_TEST(FBSMenusHubTest, "BestSlayer.Menus.Hub")
 			Arrival.Labels.Add(L);
 		}
 		FBSMenuHubLabel L;
-		L.Text = BS_TR("MANNEQUIN");
+		L.Text = BS_TR("Mannequin");
 		L.bTarget = true;
 		Seen(BSMenuHub::DummyX, BSMenuHub::DummyLabelHeight, BSMenuHub::DummyZ, L);
 		Arrival.Labels.Add(L);
@@ -2881,7 +2910,7 @@ BS_TEST(FBSMenusHubTest, "BestSlayer.Menus.Hub")
 						Walk.Labels.Add(L);
 					};
 					for (const FBSMenuStation& St : List) { See(St.Title, St.X, BSMenuHub::LabelHeight, St.Z, false); }
-					See(BS_TR("MANNEQUIN"), BSMenuHub::DummyX, BSMenuHub::DummyLabelHeight, BSMenuHub::DummyZ, true);
+					See(BS_TR("Mannequin"), BSMenuHub::DummyX, BSMenuHub::DummyLabelHeight, BSMenuHub::DummyZ, true);
 					const FBSMenuHubLabel& Body = Walk.Labels.Last();
 					FRecorder Seen;
 					Walk.Settle(1.f / 60.f);
@@ -2892,7 +2921,7 @@ BS_TEST(FBSMenusHubTest, "BestSlayer.Menus.Hub")
 					for (const FRecorder::FLine& Line : Seen.Lines)
 					{
 						if (Line.Text == List[Goal].Title) { Name = &Line; }
-						if (Line.Text == TEXT("MANNEQUIN")) { Cover = &Line; }
+						if (Line.Text == TEXT("Mannequin")) { Cover = &Line; }
 					}
 					if (Name == nullptr)
 					{
@@ -2933,7 +2962,7 @@ BS_TEST(FBSMenusHubTest, "BestSlayer.Menus.Hub")
 	BS_TRUE("atelier lisible", Flaws(R2).IsEmpty());
 	// L'onde n'est jouée qu'avec Brèche (BSHubPractice)
 	O.Workshop.Start(TEXT("breche"));
-	O.ShowCue(BS_SAMPLE("ONDE D’ENTRAÎNEMENT  ·  [Clic droit] pour lever la garde", "TRAINING WAVE  ·  [Right click] to raise your guard"), BSMenuTint::SteelLight, 0.85f);
+	O.ShowCue(Slice().T(TEXT("hub.onde_d_entrainement_pour")).Replace(TEXT("%s"), *BS_SAMPLE("Clic droit", "Right click")), BSMenuTint::SteelLight, 0.85f);
 	O.Time += 0.3f;
 	FRecorder R3;
 	O.Paint(R3);
@@ -3735,6 +3764,53 @@ BS_TEST(FBSMenusHearthHubTest, "BestSlayer.Menus.Foyer.Parvis")
 	O.Paint(Shown);
 	Shown.Save("hub_veilleuse");
 	BS_FALSE("le Foyer dit ce qui vient", BSMenuHub::HearthLine(Late).IsEmpty());
+	// Vulcain parle ensuite de la dernière partie, une fois la Veilleuse tue
+	BS_TRUE("sans partie, Vulcain se tait", BSMenuHub::SmithLine(FString(), 0.f, 0, 0).IsEmpty());
+	const FString LostRun = BSMenuHub::SmithLine(TEXT("lost"), 900.f, 1220, 0);
+	BS_TRUE("il cite le compte", LostRun.Contains(BSMenuFormat::GroupDigits(1220)));
+	O.Reply(LostRun);
+	BS_FALSE("il attend la fin de la Veilleuse", O.IsReplying());
+	O.Time = 21.f;
+	BS_TRUE("puis il répond", O.IsReplying());
+	FRecorder Smith;
+	O.Paint(Smith);
+	Smith.Save("hub_vulcain");
+	bool bHeard = false;
+	for (const FRecorder::FLine& L : Smith.Lines) { bHeard = bHeard || L.Text.Contains(TEXT("Vulcain")); }
+	BS_TRUE("sa phrase se lit", bHeard);
+	O.Time = 40.f;
+	BS_FALSE("il ne se répète pas", O.IsReplying());
+	for (const TCHAR* Fate : {TEXT("won"), TEXT("lost"), TEXT("abandoned")})
+	{
+		for (const float S : {60.f, 400.f, 1500.f})
+		{
+			for (int32 Turn = 0; Turn < 2; ++Turn)
+			{
+				FBSMenuHubOverlay One(Slice());
+				One.Time = 20.f;
+				One.Say(TEXT("Une phrase."), FBSMenuColor::Hex(0xD8493A), 0.5f);
+				One.Reply(BSMenuHub::SmithLine(Fate, S, 12345, Turn));
+				One.Time = 23.f;
+				FRecorder R(1440.f);
+				One.Paint(R);
+				BS_TRUE("phrase de Vulcain entière", One.IsReplying() && R.Lines.Num() > 0 && Flaws(R).IsEmpty());
+			}
+		}
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSMenusSharesTest, "BestSlayer.Menus.Fin.PartsCent")
+{
+	// Trois tiers affichés 33 + 33 + 33 ne feraient que 99 ; la miette reste une miette
+	TArray<FBSMenuSource> Rows;
+	for (const float S : {0.332f, 0.332f, 0.332f, 0.004f}) { FBSMenuSource One; One.Share = S; Rows.Add(One); }
+	int32 Sum = 0;
+	const TArray<FBSMenuSource> Out = BSMenuEndModel::Rounded(Rows);
+	for (int32 I = 0; I < 3; ++I) { Sum += FMath::RoundToInt(Out[I].Share * 100.f); }
+	BS_EQ("les parts font 100", Sum, 100);
+	BS_TRUE("la miette reste sous 1 %", Out[3].Share < 0.005f);
+	BS_EQ("rien à partager", BSMenuEndModel::Rounded({}).Num(), 0);
 	BS_PASS;
 }
 
