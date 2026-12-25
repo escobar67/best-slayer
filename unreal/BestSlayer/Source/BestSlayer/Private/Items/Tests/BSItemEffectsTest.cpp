@@ -415,6 +415,32 @@ BS_TEST(FBSItemFxSecondWind, "BestSlayer.Items.Effects.SecondWind")
 	BS_PASS;
 }
 
+/** Débordement : la vague ne réarme plus la cape ; l'élimination d'un héros ou 120 s, oui (pvp.json > combat > last_breath_*). */
+BS_TEST(FBSItemFxDuelBreath, "BestSlayer.Items.Effects.CapeEnDuel")
+{
+	BSItemEffectsTestUtil::FArenaDouble A;
+	A.Wear(TEXT("last_breath"));
+	const auto Step = [&A](int32 Tick) { A.Tick = Tick; A.Effects.SetDuelBreath(true, 7200); };
+	Step(0);
+	A.Health = 20.f;
+	BS_FALSE("première mort annulée", A.Hurt(50.f));
+	Step(600);
+	for (int32 i = 0; i < 100; ++i) { A.Effects.OnKill(99, FVector(9, 0, 0), TEXT("combo")); }
+	BS_EQ("cent monstres ne la réarment pas", A.CuesOf(TEXT("last_breath"), EBSItemCue::Ready), 0);
+	Step(7199);
+	BS_EQ("pas encore", A.CuesOf(TEXT("last_breath"), EBSItemCue::Ready), 0);
+	Step(7200);
+	BS_EQ("120 s : prête, et ça se voit", A.CuesOf(TEXT("last_breath"), EBSItemCue::Ready), 1);
+	A.Health = 10.f;
+	BS_FALSE("elle sauve de nouveau", A.Hurt(50.f));
+	A.Effects.SetDuelBreath(false, 7200);
+	Step(20000);
+	A.Effects.SetDuelBreath(false, 7200);
+	A.Health = 10.f;
+	BS_TRUE("last_breath_per_life à 0 : plus de cape", A.Hurt(50.f) && A.Health <= 0.f);
+	BS_PASS;
+}
+
 BS_TEST(FBSItemFxRealBody, "BestSlayer.Items.Effects.HookedOnRealHeroBody")
 {
 	BSItemEffectsTestUtil::FArenaDouble A;

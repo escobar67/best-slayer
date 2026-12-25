@@ -18,9 +18,6 @@
 
 namespace BSPvpHeroesImpl
 {
-	/** Gerbe grise d'un coup plafonné : au plus une toutes les 12 images de jeu (`capped_feedback.every_ticks`). */
-	constexpr double CappedEveryS = 12.0 / 60.0;
-
 	UBSPvpHeroTag* BadgeOf(ACharacter& Hero)
 	{
 		return Hero.CreateDefaultSubobject<UBSPvpHeroTag>(TEXT("Insigne"));
@@ -78,6 +75,7 @@ void UBSPvpHeroTag::Watch(int32 InTick)
 		if (GuardMark.IsValid()) { GuardMark->Leave(); }
 	}
 	Rig->SetDuelRules(Rules.UltMonsterMult, Rules.DashCooldownFloorMult, Guard.HealShare(Tick, Rules));
+	Rig->SetDuelKit(Rules.UltTelegraphMinS, Rules.RustMarkHeroS, Rules.LastBreathPerLife > 0, Rules.LastBreathRechargeS);
 }
 
 void UBSPvpHeroTag::Forget()
@@ -86,6 +84,7 @@ void UBSPvpHeroTag::Forget()
 	ResidueBase = 0.f;
 	Credit.Forget();
 	Guard.Respawn(Tick, Rules);
+	if (UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(GetOwner())) { Rig->RearmBreath(); } // une cape prête à chaque vie
 }
 
 void UBSPvpHeroTag::Fall()
@@ -97,7 +96,7 @@ void UBSPvpHeroTag::Fall()
 void UBSPvpHeroTag::ShowDenied(const FVector& FromCm)
 {
 	const double Now = GetWorld()->GetTimeSeconds();
-	if (Now - CappedAt < BSPvpHeroesImpl::CappedEveryS)
+	if (Now - CappedAt < Rules.CappedEveryTicks / static_cast<double>(FBSPvpDuelGuard::Tps))
 	{
 		return;
 	}
@@ -139,7 +138,7 @@ int32 UBSPvpHeroTag::Take(const FBSHitPacket& Packet)
 		: BSCombatMath::ResolveDamageExact(Packet.BaseDamage, Packet.DamageStat, Packet.bCrit, Packet.CritDamage, 0.f, 0.f, Packet.bPhysical);
 	// Garde, mutateurs et armure de la victime comptent avant l'échelle PvP, comme dans Combat.apply
 	const float Taken = State.IncomingMult * (State.bGuarding ? Rules.GuardDamageMult : 1.f);
-	Hit.PveDamage = BSCombatMath::ResolveDamageExact(Raw * Taken, 1.f, false, 1.f, 0.f, State.Armor, Packet.bPhysical);
+	Hit.PveDamage = BSPvpDuel::Incoming(Raw * Taken, State.Armor, Packet.bPhysical, Mine->GetMaxHealth(), ItemHealth ? ItemHealth() : 0.f, Rules);
 	Hit.KnockbackMS = Packet.Knockback;
 	Hit.BaseStaggerTicks = State.HurtStaggerTicks;
 	Hit.bSeenOpen = bSeenOpen;

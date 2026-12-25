@@ -79,6 +79,8 @@ public:
 	const FBSItemEffects* GetEffects() const { return Effects.Get(); }
 	/** Partie reprise : éliminations à faire avant que la Cape du Dernier Souffle se réarme. */
 	void RestoreBreath(int32 KillsLeft);
+	/** Duel : cape permise ou non ; RechargeS > 0 : réarmée par le temps, plus par les monstres. */
+	void SetDuelBreath(bool bAllowed, float RechargeS);
 	/** Héros dont l'hôte décide la vie et la mort : la cape attend son annonce (Breathe) au lieu de se déclencher. */
 	void FollowToldDeaths();
 	void Breathe();

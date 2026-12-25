@@ -238,6 +238,8 @@ public:
 	/** Réglages, catalogue de stats (`stats.json` aplati) et monde. Remet tout à zéro. */
 	void Configure(const FBSBrecheConfig& InConfig, const FBSFlatJson& StatsJson, IBSBrecheWorld* InWorld);
 	const FBSBrecheConfig& GetConfig() const { return Config; }
+	/** Duel : préparation d'ultime d'au moins MinS secondes, pour qu'un adversaire ait le temps de la voir. */
+	void HoldUltWindup(float MinS) { Config.UltWindup = FMath::Max(Config.UltWindup, MinS); }
 	/**
 	 * Réapparition : PV pleins, garde, volées, ondes et Bastion effacés ; la jauge et les objets sont gardés. Les états
 	 * ouverts sont refermés par leurs événements de fin (au tick suivant). Demandée pendant un tick, elle attend sa fin.

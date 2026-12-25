@@ -405,6 +405,14 @@ void ABSPvpDirector::WireFighter(FBSPvpFighter& F)
 			return Weak.IsValid() ? Weak->WeighDuel(Packet, AttackerSlot, bUltimate, bEmpowered) : 0.f;
 		};
 	}
+	if (UBSPvpHeroTag* Tag = F.Badge.Get())
+	{
+		Tag->ItemHealth = [Weak = Progress, Slot]
+		{
+			const FBSHeroStats* Sheet = Weak.IsValid() ? Weak->StatsOf(Slot) : nullptr;
+			return Sheet ? BSPvpDuel::ItemHealth(*Sheet) : 0.f;
+		};
+	}
 	UBSMatchHeroRig* Rig = F.Rig.Get();
 	Rig->OnHit.AddWeakLambda(this, [this, Slot](const FBSMatchHit& Hit) { NoteHit(Slot, Hit); });
 	UBSProgressionSubsystem* P = Progress.Get();
@@ -934,6 +942,8 @@ void ABSPvpDirector::Play(const FBSPvpEvent& E)
 		}
 		break;
 	case EBSPvpEventType::HeroDown:
+		// Une élimination de héros réarme la Cape du Dernier Souffle de celui qui l'a faite
+		if (const FBSPvpFighter* Slayer = FindFighter(E.Id); Slayer && Slayer->Rig.IsValid()) { Slayer->Rig->RearmBreath(); }
 		// Le coup qui met à terre se sent, pour celui qui l'a porté seulement
 		if (UBSBossStage* Stage = E.Id == LocalSlot ? World.GetSubsystem<UBSBossStage>() : nullptr) { Stage->AddShake(BSPvpDirectorImpl::KoShake); }
 		break;

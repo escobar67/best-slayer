@@ -245,6 +245,11 @@ void UBSHeroItemsComponent::RestoreBreath(int32 KillsLeft)
 	Effects->LoadState(Kept);
 }
 
+void UBSHeroItemsComponent::SetDuelBreath(bool bAllowed, float RechargeS)
+{
+	if (Effects.IsValid()) { Effects->SetDuelBreath(bAllowed, FMath::RoundToInt(RechargeS * 60.f)); }
+}
+
 void UBSHeroItemsComponent::FollowToldDeaths()
 {
 	if (Hook.IsValid()) { Hook->bToldDeaths = true; }

@@ -137,6 +137,7 @@ TSharedRef<FBSPvpScreenData> FBSPvpScreenData::Read()
 	D->Enemy = BSPvpDraw::Hex(Match.EnemyColor, D->Enemy);
 	D->Hud = FBSPvpHudConfig::Load(HudJson);
 	D->Vitals = FBSPvpVitalsConfig::Load(HudJson, D->Tuning);
+	D->Vitals.bSentTeamColor = Match.bBarSentTeamColor;
 	D->Vitals.SetFoeBars(BSPvpDraw::Hex(Match.BarFill, D->Vitals.BarFill), BSPvpDraw::Hex(Match.BarTrail, D->Vitals.BarTrail), BSPvpDraw::Hex(Match.BarEmpty, D->Vitals.BarEmpty));
 	D->Lobby = FBSPvpLobbyConfig::Load(HudJson);
 	D->End = FBSPvpEndConfig::Load(HudJson);

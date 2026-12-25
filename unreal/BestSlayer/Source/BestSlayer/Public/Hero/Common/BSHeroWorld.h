@@ -94,6 +94,8 @@ public:
 	virtual bool TargetCenter(uint64 Id, FVector& OutCenter) const = 0;
 	/** Faux si la cible est morte ou a disparu. */
 	virtual bool IsAlive(uint64 Id) const = 0;
+	/** La cible est un héros adverse (Débordement). */
+	virtual bool IsHero(uint64 Id) const { return false; }
 	/** La cible prépare une attaque (télégraphe en cours : Contre-temps de Demain-9). */
 	virtual bool IsWindingUp(uint64 Id) const = 0;
 	/**

@@ -104,6 +104,8 @@ struct BESTSLAYER_API FBSPvpVitalsConfig
 	FBSPvpPalette Pal;
 	FBSMenuColor BossFill = FBSMenuColor::Hex(0xC4201A), BossTop = FBSMenuColor::Hex(0xFF5A3C), BossTrail = FBSMenuColor::Hex(0xF4E6C8);
 	FBSMenuColor BossBack = FBSMenuColor::Hex(0x120C0E), BossFrame = FBSMenuColor::Hex(0xB9A88A);
+	/** Vie d'un monstre envoyé à la couleur de l'envoyeur (pvp.json > enemy_bar > sent_team_color). */
+	bool bSentTeamColor = true;
 	FBSMenuColor BarFill = FBSMenuColor::Hex(0xA89F92), BarTrail = FBSMenuColor::Hex(0xEDE4D3), BarEmpty = FBSMenuColor::Hex(0x15131A);
 	float AbilityGapPx = 18.f;
 	struct FAim

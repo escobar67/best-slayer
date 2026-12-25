@@ -179,6 +179,10 @@ struct BESTSLAYER_API FBSPvpCombatConfig
 {
 	float ArmorK = 150.f;
 	float ArmorCap = 0.5f;
+	/** Part de l'armure qui compte contre le feu, la foudre et la Faille d'un héros ; 0 : aucune. */
+	float ArmorNonPhysicalRatio = 0.f;
+	/** Rendement décroissant des PV max gagnés par les objets, face à un héros ; 0 : ils comptent en entier. */
+	float ItemHealthSoftCapK = 0.f;
 	float DamageScale = 0.17f;
 	TArray<FBSPvpNamed> HeroDamageDealt;
 	TArray<FBSPvpNamed> HeroDamageTaken;
@@ -199,6 +203,8 @@ struct BESTSLAYER_API FBSPvpCombatConfig
 	float KnockbackMax = 17.f;
 	int32 DashInvulnTicks = 6;
 	float UltInvulnWindupMaxS = 0.3f;
+	/** Préparation d'ultime au moins aussi longue (s) : l'adversaire a le temps de la voir ; 0 : celle du héros. */
+	float UltTelegraphMinS = 0.f;
 	float UltInvulnTotalMaxS = 0.4f;
 	float ReadDodgeDamageBonus = 0.25f;
 	float ExecutionBonusMax = 1.25f;
@@ -206,6 +212,10 @@ struct BESTSLAYER_API FBSPvpCombatConfig
 	float CritChanceMax = 0.5f;
 	/** Invulnérabilité entre héros après un coup reçu (`i_frames_global`). */
 	int32 HitInvulnTicks = 0;
+	/** Vrai : la protection après un coup de monstre n'arrête pas les héros. */
+	bool bMonsterIframesSeparate = true;
+	/** Au plus une gerbe grise de coup plafonné en tant de ticks. */
+	int32 CappedEveryTicks = 12;
 	bool bDashStrikeInvulnerable = false;
 	float DashCooldownFloorMult = 0.6f;
 	/** Jauge d'ultime : part de PV max qui vaut un point, part des gains pris aux monstres, part gardée à la mort. */
@@ -216,6 +226,11 @@ struct BESTSLAYER_API FBSPvpCombatConfig
 	/** Blessure : soins réduits après un coup de héros. */
 	float HealWoundMult = 0.5f;
 	float HealWoundTimeS = 4.f;
+	/** Emprise du Fantassin sur un héros (s) ; 0 : comme sur un monstre. */
+	float RustMarkHeroS = 0.f;
+	/** Cape du Dernier Souffle : 0 la coupe dans ce mode ; se réarme à l'élimination d'un héros ou après la recharge (0 : règle du solo). */
+	int32 LastBreathPerLife = 1;
+	float LastBreathRechargeS = 0.f;
 	float LastBreathInvulnS = 0.75f;
 	float SpawnInvulnS = 2.f;
 	bool bSpawnInvulnBreaks = true;

@@ -76,6 +76,7 @@ Private/PvP/Tests/BSPvpScreensTest.cpp
 Private/PvP/Tests/BSPvpFxTest.cpp
 Private/PvP/Tests/BSPvpVitalsTest.cpp
 Private/PvP/Tests/BSPvpDuelGuardTest.cpp
+Private/PvP/Tests/BSPvpSettingsTest.cpp
 Private/PvP/Tests/BSPvpOfferBandTest.cpp
 Private/PvP/Tests/BSPvpForgeTest.cpp
 Private/PvP/Tests/BSPvpForgeBandTest.cpp

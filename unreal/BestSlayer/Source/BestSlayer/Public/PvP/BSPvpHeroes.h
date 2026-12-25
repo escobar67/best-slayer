@@ -39,6 +39,9 @@ public:
 	/** Dégâts d'un coup de l'emplacement donné aux règles du duel (bonus rabotés, critique plafonné, coup renforcé par une esquive lue) ; vide : ceux du paquet. */
 	TFunction<float(const FBSHitPacket& Packet, int32 AttackerSlot, bool bUltimate, bool bEmpowered)> Weigh;
 
+	/** PV max que ce héros doit à ses objets (BSPvpDuel::ItemHealth) ; vide : aucun. */
+	TFunction<float()> ItemHealth;
+
 	/** Partie menée ailleurs : ce que vaut un coup ici (0 : rien de montré), sans dégâts ; l'hôte juge. Vide : partie jouée ici. */
 	TFunction<int32(const FBSHitPacket&)> Mirror;
 	/** Règles du duel, posées par le directeur. */

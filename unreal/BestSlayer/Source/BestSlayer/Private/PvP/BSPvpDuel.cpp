@@ -84,6 +84,29 @@ float BSPvpDuel::CritDamage(float PveCritDamage, const FBSPvpMatchConfig& Match)
 	return 1.f + Match.CritDamageRatio * (PveCritDamage - 1.f);
 }
 
+float BSPvpDuel::HealthWeight(float MaxHealth, float ItemHealth, const FBSPvpCombatConfig& Cfg)
+{
+	const float Own = MaxHealth - ItemHealth;
+	if (Cfg.ItemHealthSoftCapK <= 0.f || ItemHealth <= 0.f || Own <= 0.f) { return 1.f; }
+	const float B = ItemHealth / Own;
+	return (1.f + B) / (1.f + B / (1.f + B / Cfg.ItemHealthSoftCapK));
+}
+
+float BSPvpDuel::Incoming(float Raw, float Armor, bool bPhysical, float MaxHealth, float ItemHealth, const FBSPvpCombatConfig& Cfg)
+{
+	const float Cut = BSPvpCombatRules::ArmorReduction(bPhysical ? Armor : Armor * Cfg.ArmorNonPhysicalRatio, Cfg);
+	return Raw * (1.f - Cut) * HealthWeight(MaxHealth, ItemHealth, Cfg);
+}
+
+float BSPvpDuel::ItemHealth(const FBSHeroStats& Stats)
+{
+	const FBSStatValue* Health = Stats.Find(TEXT("max_health"));
+	if (!Health) { return 0.f; }
+	FBSStatValue Own = *Health;
+	Own.Mods.RemoveAll([](const FBSStatValue::FMod& M) { return M.Source.StartsWith(TEXT("item:")) || M.Source.StartsWith(TEXT("transfo:")); });
+	return FMath::Max(Health->Get() - Own.Get(), 0.f);
+}
+
 float BSPvpDuel::PowerBonus(const FBSHeroStats& Stats)
 {
 	float B = 0.f;
