@@ -213,7 +213,7 @@ def cuivre(rng):
 
 
 def cuir(rng):
-    """Trousse de cuir déroulée : grain serré, plis de roulage, deux coutures au bord."""
+    """Trousse de cuir huilé, presque noir, froid : grain serré, plis de roulage, deux coutures au bord. Seuls les bords usés tirent vers le brun."""
     w, h = 1560, 1000
     y, x = np.mgrid[0:h, 0:w].astype(np.float32)
     # Grain : cellules de Voronoï serrées, comme une peau tannée
@@ -235,11 +235,11 @@ def cuir(rng):
     stitch = step(np.abs(along % 15 - 7.5), 5.4, 4.4) * step(np.abs(d - 17), 2.3, 1.3)
     relief = cell * 1.5 + np.minimum(d, 9) * 0.8 - seam * 3.0 + stitch * 3.4 - crease * 2.2 + wear * 7
     light, shine = lit(relief, 0.62, 0.40, 0.30, 14)
-    tone = 0.158 * (1 + 0.24 * wear + 0.10 * cell - 0.30 * crease) * (1.14 - 0.30 * y / h)
-    rgb = tone[..., None] * light[..., None] * np.array([1.30, 0.92, 0.66])
-    rgb += (shine * 0.16)[..., None] * np.array([1.0, 0.86, 0.70])
-    rgb = rgb * (1 - 0.35 * step(d, 9, 0))[..., None] + (step(d, 4, 0) * 0.07)[..., None] * np.array([1.0, 0.75, 0.5])
-    rgb = np.where(stitch[..., None] > 0.02, rgb * (1 - stitch[..., None]) + stitch[..., None] * np.array([0.47, 0.385, 0.27]) * np.clip(light, 0.6, 1.3)[..., None], rgb)
+    tone = 0.084 * (1 + 0.24 * wear + 0.10 * cell - 0.30 * crease) * (1.14 - 0.30 * y / h)
+    rgb = tone[..., None] * light[..., None] * np.array([0.88, 0.97, 1.12])
+    rgb += (shine * 0.10)[..., None] * np.array([0.74, 0.88, 1.0])
+    rgb = rgb * (1 - 0.35 * step(d, 9, 0))[..., None] + (step(d, 4, 0) * 0.085)[..., None] * np.array([1.0, 0.82, 0.64])
+    rgb = np.where(stitch[..., None] > 0.02, rgb * (1 - stitch[..., None]) + stitch[..., None] * np.array([0.27, 0.29, 0.31]) * np.clip(light, 0.6, 1.3)[..., None], rgb)
     save("trousse", rgb, step(d, -0.8, 0.8) * 0.99)
 
 
@@ -288,7 +288,7 @@ def brut(rng):
     d = np.minimum(border(w, h) - 1, (corner - 20) * 0.707) - 0.9 * noise(rng, w, h, 40, 11)
     relief = fine * 4 + lines * 0.8 + np.minimum(d, 5) * 1.3 + age * 2
     light, shine = lit(relief, 0.8, 0.48, 0.5, 26)
-    tone = 0.158 * (1 + 0.30 * lines + 0.6 * fine + 0.16 * age) * (1.16 - 0.34 * y / h)
+    tone = 0.084 * (1 + 0.30 * lines + 0.6 * fine + 0.16 * age) * (1.16 - 0.34 * y / h)
     rgb = tone[..., None] * light[..., None] * np.array([0.93, 1.0, 1.08])
     rgb += (shine * 0.12)[..., None] * np.array([0.9, 0.97, 1.0])
     rgb += (step(d, 0.2, 1.4) * step(d, 4.6, 2.6) * (0.34 - 0.22 * y / h))[..., None] * np.array([0.88, 0.96, 1.0])

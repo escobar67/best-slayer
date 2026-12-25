@@ -8,11 +8,11 @@ namespace BSMenuPauseDetail
 	using namespace BSMenuTint;
 
 	constexpr float Left = 112.f;
-	constexpr float MenuW = 500.f;
+	constexpr float MenuW = 440.f;
 	// La trousse déroulée derrière les textes
 	constexpr float RollX = 44.f;
 	constexpr float RollTop = 34.f;
-	constexpr float RollH = 984.f;
+	constexpr float RollMost = 984.f;
 
 	struct FRarity
 	{
@@ -417,7 +417,7 @@ void FBSMenuPause::Rebuild()
 		Y += 22.f;
 		Entry(TEXT("stay"), T(TEXT("menu.back")));
 	}
-	RunY = FMath::Max(770.f, Y + 32.f);
+	RunY = Y + 52.f;
 	bDense = !FitsOpen();
 	BuildTiles();
 	for (int32 I = 0; bDense && !bCombos && I < Tiles.Num(); ++I)
@@ -543,8 +543,8 @@ void FBSMenuPause::OnPaint(IBSMenuCanvas& C) const
 	const float W = C.Width();
 	const float K = Env.bReduceMotion ? 1.f : BSMenuDraw::Ease(Time, 0.f, 0.18f);
 	// L'arène figée reste visible autour de la trousse du héros, déroulée par-dessus
-	C.Box({0.f, 0.f, W, IBSMenuCanvas::Height}, InkGround.WithA(0.42f * K));
-	C.Gradient({0.f, 960.f, W, 120.f}, false, {{0.f, InkGround.WithA(0.f)}, {0.45f, InkGround.WithA(0.82f * K)}, {1.f, InkGround.WithA(0.94f * K)}});
+	C.Box({0.f, 0.f, W, IBSMenuCanvas::Height}, InkGround.WithA(0.26f * K));
+	C.Gradient({0.f, 940.f, W, 140.f}, false, {{0.f, InkGround.WithA(0.f)}, {0.55f, InkGround.WithA(0.72f * K)}, {1.f, InkGround.WithA(0.86f * K)}});
 	PaintRoll(C, K);
 	const FBSMenuHero* H = Catalog.Hero(Run.Hero);
 	{
@@ -593,17 +593,41 @@ void FBSMenuPause::OnPaint(IBSMenuCanvas& C) const
 	if (bDense && !bCombos && !bInList) { BSMenuDraw::KeyHintRight(C, HX, 1048.f, FString(TEXT("Droite")), BS_TR("Lire les effets")); }
 }
 
-/** La trousse de cuir : le rabat du menu à gauche, la partie longue à droite qui sort de l'écran, deux sangles bouclées entre elles. */
+float FBSMenuPause::SheetBottom() const
+{
+	using namespace BSMenuPauseDetail;
+	if (bCombos)
+	{
+		const FBSMenuHero* H = Catalog.Hero(Run.Hero);
+		const int32 N = FMath::Max(H != nullptr ? H->Combos.Num() : 0, 1);
+		return 200.f + FMath::Min(790.f / static_cast<float>(N), 128.f) * static_cast<float>(N);
+	}
+	if (bDense) { return DetailTop + DetailH; }
+	const bool bNarrow = (SheetW() - 20.f) * 0.5f < 440.f;
+	int32 Objects = 0;
+	int32 Augments = 0;
+	for (const FBSMenuPicked& P : Run.Picked) { ++(P.bAugment ? Augments : Objects); }
+	const int32 Notes = Run.Forms.Num() + Run.Mutators.Num();
+	const float Aug = Augments > 0 ? 52.f + AugStep(bNarrow) * static_cast<float>((Augments + 1) / 2) : 90.f;
+	const float Obj = Objects > 0 ? 54.f + ObjStep(bNarrow) * static_cast<float>((Objects + 1) / 2) : 90.f;
+	return 394.f + Aug + Obj + (Notes > 0 ? 14.f + NoteH * static_cast<float>((Notes + 1) / 2) : -30.f);
+}
+
+/** La trousse de cuir, coupée à la mesure de son contenu : le rabat du menu à gauche, la fiche à droite, deux sangles bouclées entre elles ; l'arène vit autour. */
 void FBSMenuPause::PaintRoll(IBSMenuCanvas& C, float K) const
 {
 	using namespace BSMenuPauseDetail;
 	const float Slide = 26.f * (1.f - K);
-	const FBSMenuRect Flap{RollX - Slide, RollTop, Left - 24.f + MenuW + 22.f - RollX, RollH};
-	const FBSMenuRect Long{SheetX() - 46.f + Slide, RollTop, C.Width() + 70.f - SheetX() + 46.f, RollH};
+	int32 Lines = 0;
+	for (const int64 Told : {static_cast<int64>(Run.Kills), static_cast<int64>(Run.Dealt), static_cast<int64>(Run.Taken), static_cast<int64>(Run.Gold)}) { Lines += Told >= 0 ? 1 : 0; }
+	const float FlapEnd = Lines > 0 ? RunY + 98.f * static_cast<float>((Lines + 1) / 2) + 44.f : RunY;
+	const FBSMenuRect Flap{RollX - Slide, RollTop, Left - 24.f + MenuW + 22.f - RollX, FMath::Clamp(FlapEnd - RollTop, 520.f, RollMost)};
+	const FBSMenuRect Long{SheetX() - 46.f + Slide, RollTop, SheetW() + 92.f, FMath::Clamp(SheetBottom() + 40.f - RollTop, 520.f, RollMost)};
+	const float Low = RollTop + FMath::Min(Flap.H, Long.H) - 176.f;
 	const FBSMenuColor Shadow{0.f, 0.f, 0.f, 0.7f * K};
 	C.Glow(Flap.Grow(-10.f), 34.f, Shadow);
 	C.Glow(Long.Grow(-10.f), 34.f, Shadow);
-	for (const float Y : {RollTop + 132.f, RollTop + 770.f})
+	for (const float Y : {RollTop + 132.f, Low})
 	{
 		const FBSMenuRect Strap{Flap.Right() - 58.f, Y, Long.X - Flap.Right() + 104.f, 46.f};
 		C.Glow(Strap.Grow(-6.f), 14.f, Shadow);
@@ -611,7 +635,7 @@ void FBSMenuPause::PaintRoll(IBSMenuCanvas& C, float K) const
 	}
 	BSMenuDraw::Matter(C, Flap, EBSMatter::Leather, 0.84f, K);
 	BSMenuDraw::Matter(C, Long, EBSMatter::Leather, 0.84f, K);
-	for (const float Y : {RollTop + 132.f, RollTop + 770.f})
+	for (const float Y : {RollTop + 132.f, Low})
 	{
 		// La boucle, sur le bord de la partie longue : un cadre d'acier et son ardillon
 		const FBSMenuRect Tongue{Long.X - 14.f, Y + 3.f, 30.f, 40.f};
@@ -632,9 +656,9 @@ void FBSMenuPause::PaintPocket(IBSMenuCanvas& C, const FBSMenuRect& R, bool bEmp
 {
 	C.Gradient(R, false, {{0.f, FBSMenuColor{0.f, 0.f, 0.f, bEmpty ? 0.3f : 0.62f}}, {0.18f, FBSMenuColor{0.f, 0.f, 0.f, bEmpty ? 0.16f : 0.48f}}, {1.f, FBSMenuColor{0.f, 0.f, 0.f, bEmpty ? 0.1f : 0.4f}}});
 	C.Box({R.X, R.Y, R.W, 2.f}, FBSMenuColor{0.f, 0.f, 0.f, 0.6f});
-	C.Box({R.X, R.Bottom(), R.W, 1.f}, FBSMenuColor{1.f, 0.84f, 0.64f, 0.16f});
+	C.Box({R.X, R.Bottom(), R.W, 1.f}, FBSMenuColor{0.72f, 0.84f, 1.f, 0.14f});
 	// Couture : des points écartés, sur les trois côtés fermés de la poche
-	const FBSMenuColor Thread{0.62f, 0.51f, 0.36f, 0.75f};
+	const FBSMenuColor Thread{0.40f, 0.44f, 0.48f, 0.7f};
 	const int32 Rows = FMath::FloorToInt((R.H - 10.f) / 15.f);
 	for (int32 I = 0; I < Rows; ++I)
 	{
@@ -672,10 +696,10 @@ void FBSMenuPause::PaintRun(IBSMenuCanvas& C) const
 		{
 			continue;
 		}
-		const float X = Left + 250.f * static_cast<float>(I % 2);
+		const float X = Left + 222.f * static_cast<float>(I % 2);
 		const float Y = RunY + 62.f + 98.f * static_cast<float>(I / 2);
-		C.TextFit(X, Y, 236.f, BSMenuFormat::GroupDigits(Tile.Value), BSMenuDraw::Number(42.f), 26.f);
-		C.Text(X, Y + 28.f, T(Tile.Key), BSMenuDraw::Body(19.f, Dim));
+		C.TextFit(X, Y, 208.f, BSMenuFormat::GroupDigits(Tile.Value), BSMenuDraw::Number(42.f), 26.f);
+		C.TextFit(X, Y + 28.f, 212.f, T(Tile.Key), BSMenuDraw::Body(19.f, Dim));
 		++I;
 	}
 }
@@ -834,7 +858,7 @@ void FBSMenuPause::PaintDense(IBSMenuCanvas& C, float X, float W) const
 		const FBSMenuRect R = TileRect(I);
 		const bool bOn = I == Chosen;
 		C.Gradient(R, false, {{0.f, FBSMenuColor{0.f, 0.f, 0.f, 0.66f}}, {0.2f, FBSMenuColor{0.f, 0.f, 0.f, 0.5f}}, {1.f, FBSMenuColor{0.f, 0.f, 0.f, 0.42f}}});
-		C.Box({R.X, R.Bottom(), R.W, 1.f}, FBSMenuColor{1.f, 0.84f, 0.64f, 0.14f});
+		C.Box({R.X, R.Bottom(), R.W, 1.f}, FBSMenuColor{0.72f, 0.84f, 1.f, 0.12f});
 		if (bOn) { C.Box(R, Steel.WithA(0.2f)); }
 		if (bOn) { C.Frame(R, 1.f, TileOf(Page.FocusId()) >= 0 ? Ink : Steel.WithA(0.7f)); }
 		float Tx = R.X + 14.f;
