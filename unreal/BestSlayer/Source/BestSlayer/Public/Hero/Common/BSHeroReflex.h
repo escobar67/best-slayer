@@ -46,6 +46,10 @@ struct BESTSLAYER_API FBSHeroReflexConfig
 	/** `heroes/<id>.json > dash_attack.invulnerable_ticks` : début protégé de la percée ; −1 = toute la ruée. */
 	int32 DashStrikeGuardTicks = -1;
 
+	/** Percée martelée : une deuxième dans ce délai garde cette part de ses dégâts (`dash_attack.tire_s`, `tire_mult`) ; 0 = jamais. */
+	int32 RushTireTicks = 0;
+	float RushTireMult = 1.f;
+
 	bool HasStep() const { return StepM > 0.f || FinisherStepM > 0.f; }
 	bool HasRebound() const { return ReboundTo > 0; }
 
@@ -69,6 +73,8 @@ struct BESTSLAYER_API FBSHeroReflexConfig
 		TemperBonus = Hero(TEXT("attack.temper_bonus"), 0.f);
 		StepM = Hero(TEXT("attack.step_m"), 0.f);
 		FinisherStepM = Hero(TEXT("attack.finisher_step_m"), 0.f);
+		RushTireTicks = Whole(Hero(TEXT("dash_attack.tire_s"), 0.f) * 60.f);
+		RushTireMult = Hero(TEXT("dash_attack.tire_mult"), 1.f);
 		DashStrikeGuardTicks = Whole(Hero(TEXT("dash_attack.invulnerable_ticks"), -1.f));
 	}
 };
@@ -136,6 +142,7 @@ public:
 		bThrownUp = bThrownUp && (bLocked || !bGrounded);
 		if (Held != EBSHeroAction::None && !bLocked && --HeldTicks <= 0) { Held = EBSHeroAction::None; }
 		if (SinceStrike >= 0) { ++SinceStrike; }
+		if (RushTired > 0) { --RushTired; }
 		if (HeatLeft > 0 && --HeatLeft == 0) { LoseHeat(); }
 	}
 
@@ -198,6 +205,13 @@ public:
 
 	/** Une ruée part (attaque de dash, percée) : elle a son propre numéro de frappe, hors du compte du combo. */
 	void RushStarted() { ++Rushes; }
+	/** Part des dégâts de la percée qui part, comptée une fois à son départ : martelée, elle s'essouffle. */
+	float RushYield()
+	{
+		const float Out = RushTired > 0 ? Config.RushTireMult : 1.f;
+		RushTired = Config.RushTireTicks;
+		return Out;
+	}
 	/** Numéro de frappe de la ruée en cours, négatif : jamais celui d'un coup du combo. */
 	int32 RushBlow() const { return -Rushes; }
 
@@ -412,6 +426,7 @@ private:
 	bool bSwingFinisher = false;
 	int32 Swing = 0;
 	int32 Rushes = 0;
+	int32 RushTired = 0;
 	FClick Clicks[ClickSlots];
 	bool bThrownUp = false;
 	bool bTemper = false;

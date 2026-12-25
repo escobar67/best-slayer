@@ -4,7 +4,9 @@
     "attack.temper_bonus",
     "attack.step_m",
     "attack.finisher_step_m",
-    "dash_attack.invulnerable_ticks"
+    "dash_attack.invulnerable_ticks",
+    "dash_attack.tire_s",
+    "dash_attack.tire_mult"
   ],
   "attack": {
     "heat_bonus": 0.13,
@@ -13,7 +15,9 @@
     "finisher_step_m": 1.2
   },
   "dash_attack": {
-    "invulnerable_ticks": 4
+    "invulnerable_ticks": 4,
+    "tire_s": 1.5,
+    "tire_mult": 0.75
   },
   "ultimate": {
     "damage": 24.0,
