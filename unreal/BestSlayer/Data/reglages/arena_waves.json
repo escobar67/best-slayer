@@ -132,16 +132,16 @@
 				"astrarique": 0.65
 			},
 			"targets": {
-				"_doc": "Durées voulues, choisies et non mesurées. Boss final : 150 s pour un joueur moyen, assez pour voir ses trois phases deux fois sans lasser ; 110 s au moins pour qu’un bon build se sente sans sauter une phase, 210 s au plus, bien avant la rage (300 s). Partie : 15 à 25 min, une séance courte qui laisse le temps de finir un build. Les bancs BossRiposte et Equilibre lisent ces nombres.",
+				"_doc": "Durées voulues, choisies et non mesurées. Boss final : 150 s pour un joueur moyen, assez pour voir ses trois phases deux fois sans lasser ; 110 s au moins pour qu’un bon build se sente sans sauter une phase, 210 s au plus, bien avant la rage (300 s). Partie : 13 à 25 min, une séance courte qui laisse le temps de finir un build ; mieux vaut finir à 13 min que rallonger la partie par de l’attente entre deux vagues (8 s). Les bancs BossRiposte et Equilibre lisent ces nombres.",
 				"final_boss_s": 150,
 				"final_boss_min_s": 110,
 				"final_boss_max_s": 210,
-				"run_min_min": 15,
+				"run_min_min": 13,
 				"run_max_min": 25
 			}
 		}
 	},
 	"wave_duration": 46,
-	"break_time": 14.0,
+	"break_time": 8.0,
 	"health_growth_per_wave": 0.72
 }
