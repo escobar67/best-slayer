@@ -163,10 +163,10 @@ BS_TEST(FBSBestiaryBell, "BestSlayer.Bestiary.HammeringMakesTheBellAnswer")
 			BS_TRUE("il ne devient pas un sac", Mash.KillS < 9.f);
 		}
 	}
-	// Se taire à temps : jamais de note, et presque pas plus long
+	// Un geste, puis se taire : jamais de note (le temps que ça coûte : KeepingSilentIsNotSlower, sur les vrais kits)
 	const float Early = BellHealth(3);
 	const float Hit = HeroDps(0, 3) * 0.3f;
-	const FBellRun Calm = Ring(2, 0.3f, 0.85f, Hit, Early);
+	const FBellRun Calm = Ring(1, 0.85f, 0.85f, Hit, Early);
 	BS_EQ("souffler à temps : jamais de note", Calm.Overloads, 0);
 	BS_PASS;
 }
@@ -221,11 +221,13 @@ BS_TEST(FBSBestiaryGauge, "BestSlayer.Bestiary.GaugeRules")
 	// Sceau posé, échos, objets : ils ne rompent pas le silence, et l'usent jusqu'à la note
 	for (int32 i = 0; i < 3; ++i) { Wait(0.4f); G.Strike(T, Blow(1, EBSBellGesture::Silent, 0.1f)); }
 	BS_TRUE("une zone posée ne rompt pas le silence", G.IsSilent(T));
-	const FBSBellAnswer Born = G.Strike(T, Blow(1, EBSBellGesture::Ultimate, 0.4f));
+	FBSBellBlow Fresh = Blow(1, EBSBellGesture::Ultimate, 0.4f);
+	Fresh.Number = 9; // un nouvel ultime, pas la suite du précédent
+	const FBSBellAnswer Born = G.Strike(T, Fresh);
 	BS_TRUE("le geste né dans le silence traverse en entier", Born.bInSilence && FMath::Abs(Born.Mult - T.SilentMult) < 1e-4f && !G.IsFull(T));
 	G.Strike(T, Blow(1, EBSBellGesture::Silent, 0.1f));
 	BS_TRUE("les coups muets la font déborder", G.IsFull(T));
-	BS_NEAR("la suite du geste garde son bonus", G.Strike(T, Blow(1, EBSBellGesture::Ultimate, 0.1f)).Mult, T.SilentMult, 1e-4);
+	BS_NEAR("la suite du geste garde son bonus", G.Strike(T, Fresh).Mult, T.SilentMult, 1e-4);
 	G.Close();
 	G.Reopen();
 	Wait(0.2f);
