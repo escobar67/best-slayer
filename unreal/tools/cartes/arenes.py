@@ -3,7 +3,9 @@
 
     python3 unreal/tools/cartes/arenes.py SOURCES    → unreal/BestSlayer/Data/maps/<arène>.jpg (1600×667)
 
-SOURCES contient les rendus hors moteur des décors (aperçus des chantiers cour, radome, decor-fonderie et duel), nommés comme dans VUES.
+SOURCES contient des rendus hors moteur des décors du jeu, sans personnage, nommés comme dans VUES :
+- radome.png, fonderie.png, duel.png : `python3 unreal/tools/cartes/vues_arenes.py SOURCES` ;
+- cour_nuit.png, cour_jour.png : vue « nord » de `unreal/tools/arena/cour/preview_hlsl.py <decor.bin> nuit|jour SOURCES nord`.
 Chaque vue garde l'heure du jeu : la Cour de nuit et de jour, le Radôme au crépuscule, la Fonderie sous la lune.
 """
 import os
@@ -17,24 +19,14 @@ import peinture as P
 L, H = 1600, 667
 RACINE = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 SORTIE = os.path.join(RACINE, "unreal/BestSlayer/Data/maps")
-# nom : fichier, haut du cadre (part de la hauteur), exposition, (personnage à effacer : x0, y0, x1, y1, décalage en x) en parts de l'image
+# nom : fichier, haut du cadre (part de la hauteur), exposition
 VUES = {
-    "cour": ("cour_nuit.png", .0, 1.75, None),
-    "cour_jour": ("cour_jour.png", .0, 1.0, None),
-    "radome": ("radome.jpg", .0, 1.12, (.345, .515, .43, .76, -.11)),
-    "fonderie": ("fonderie.png", .06, 1.45, (.33, .36, .445, .80, .20)),
-    "defaut": ("duel.png", .06, 1.30, None),
+    "cour": ("cour_nuit.png", .0, 1.75),
+    "cour_jour": ("cour_jour.png", .0, 1.0),
+    "radome": ("radome.png", .0, 1.10),
+    "fonderie": ("fonderie.png", .0, 1.3),
+    "defaut": ("duel.png", .0, .72),  # l'arène de duel, qui sert aussi d'image de repli
 }
-
-
-def effacer(im, ou):
-    """Recouvre le personnage d'essai avec le sol voisin, bords fondus."""
-    h, l = im.shape[:2]
-    x0, y0, x1, y1, d = ou
-    m = np.zeros((h, l), np.float32)
-    m[int(y0 * h):int(y1 * h), int(x0 * l):int(x1 * l)] = 1
-    m = P.flou(m, l * .006)[..., None]
-    return im * (1 - m) + np.roll(im, -int(d * l), 1) * m
 
 
 def braises(im, graine, n=42):
@@ -56,10 +48,8 @@ def braises(im, graine, n=42):
 
 
 def peindre(nom, source):
-    f, haut, expo, trou = VUES[nom]
+    f, haut, expo = VUES[nom]
     im = np.asarray(Image.open(os.path.join(source, f)).convert("RGB"), np.float32) / 255
-    if trou:
-        im = effacer(im, trou)
     h = int(im.shape[1] * H / L)
     y = min(int(haut * im.shape[0]), im.shape[0] - h)
     im = np.asarray(Image.fromarray((np.clip(im[y:y + h], 0, 1) * 255).astype(np.uint8)).resize((L, H), Image.LANCZOS), np.float32) / 255
@@ -69,7 +59,8 @@ def peindre(nom, source):
     masse = P.flou(im, 38)
     im = np.clip(im + (im - masse) * .55, 0, 1)
     lum = im.mean(-1, keepdims=True)
-    im = np.clip(lum + (im - lum) * 1.22, 0, 1)
+    vif = im.max(-1, keepdims=True) - im.min(-1, keepdims=True)
+    im = np.clip(lum + (im - lum) * (1.32 - .40 * P.lisse(vif, .15, .55)), 0, 1)  # les gris se teintent, les couleurs vives ne crient pas
     # Trait d'encre là où les valeurs s'opposent
     g = P.flou(im.mean(-1), 1.1)
     trait = np.hypot(*np.gradient(g))
