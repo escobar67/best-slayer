@@ -972,14 +972,28 @@ BS_TEST(FBSRunHudSignalsTest, "BestSlayer.Interface.TeamSignals")
 			// Aperçu : barre, annonce et viseur au gabarit du HUD de combat
 			FRecorder C(W);
 			const float Mid = W * 0.5f;
-			C.Text(Mid, 60.f, BS_TR("Le Contremaître"), BSMenuDraw::Title(30.f).Aligned(EBSMenuAlign::Center));
-			C.Text(Mid - 347.f, 88.f, FString(TEXT("PHASE II")), BSMenuDraw::Label(18.f, BSMenuTint::Soft));
-			C.Box({Mid - 360.f, 100.f, 720.f, 26.f}, FBSMenuColor{0.05f, 0.03f, 0.03f, 0.95f});
-			C.Box({Mid - 357.f, 103.f, 470.f, 20.f}, FBSMenuColor{0.55f, 0.1f, 0.08f, 1.f});
-			C.Box({Mid - 110.f, 146.f, 220.f, 8.f}, FBSMenuColor{0.85f, 0.8f, 0.68f, 0.8f});
-			C.Box({Mid - 380.f, 174.f, 760.f, 116.f}, BSMenuTint::InkGround.WithA(0.6f));
-			C.Text(Mid, 228.f, FString(TEXT("PHASE II")), BSMenuDraw::Title(44.f, BSMenuTint::Copper).Aligned(EBSMenuAlign::Center));
-			C.Text(Mid, 268.f, BS_TR("Le Contremaître"), BSMenuDraw::Body(20.f).Aligned(EBSMenuAlign::Center));
+			FBSBossBarModel Chief;
+			Chief.Start({0.66f, 0.33f}, 1.f);
+			Chief.SetStagger(62.f, 100.f);
+			for (int32 I = 0; I < 200; ++I) { Chief.Update(600.f, 1000.f, 0.016f); }
+			FBSRunHudBoss::From(BS_TR("Le Contremaître"), FBSHudTuning()).Paint(C, Chief, 1.f, 1.f, 1.f);
+			FBSRunHudNewsQueue Queue;
+			FBSRunHudNews News;
+			News.Kind = EBSAnnounce::Phase;
+			News.Title = TEXT("PHASE II");
+			News.Sub = BS_TR("Le Contremaître");
+			Queue.Say(News);
+			Queue.Update(false, 0.f);
+			Queue.Update(false, 0.7f);
+			FBSMenuRect Plate;
+			BSRunHudAnnounce::Paint(C, Queue, FBSRunHudBoss().Bottom(1.f) + 12.f, true, 1.f, false, &Plate);
+			const FBSMenuRect Life = FBSRunHudBoss().Bar(W, 1.f);
+			for (int32 I = 0; I < Spots.Num(); ++I)
+			{
+				if (Spots[I].Lead >= 0) { continue; }
+				const FBSMenuRect R = BSRunHudSignals::Footprint(Spots[I], Four[I], T, W);
+				for (const FBSMenuRect& O : {Life, Plate}) { BS_FALSE("ni sur la vraie barre, ni sur la vraie annonce", R.X < O.Right() && O.X < R.Right() && R.Y < O.Bottom() && O.Y < R.Bottom()); }
+			}
 			C.Box({Mid - 2.f, 538.f, 4.f, 4.f}, BSMenuTint::Ink);
 			BSRunHudSignals::PaintSpots(C, Spots, Four, T, World().Menu.PlayerColors, Busy, 1.f, false);
 			C.Save(W < 1500.f ? "hud_signaux_boss_4_3" : (W > 2000.f ? "hud_signaux_boss_21_9" : "hud_signaux_boss"));
