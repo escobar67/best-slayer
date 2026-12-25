@@ -41,14 +41,14 @@ namespace
 	{
 		FBSPoseSkeleton S;
 		TArray<FVector> At;
-		const auto Put = [&S, &At](const FString& Name, int32 Parent, const FVector& Cm)
+		const auto Put = [&S, &At](const FString& Name, int32 Parent, const FVector& SpotCm)
 		{
 			S.Names.Add(Name);
 			S.Parents.Add(Parent);
 			FBSPoseBone B;
-			B.Pos = Parent < 0 ? Cm : Cm - At[Parent];
+			B.Pos = Parent < 0 ? SpotCm : SpotCm - At[Parent];
 			S.Rest.Add(B);
-			At.Add(Cm);
+			At.Add(SpotCm);
 			return S.Names.Num() - 1;
 		};
 		const auto Body = [&Put](const TCHAR* Name, int32 Parent, double X, double Z) { return Put(FString(TEXT("mixamorig_")) + Name, Parent, FVector(X, 0.0, Z)); };
