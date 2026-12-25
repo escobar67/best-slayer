@@ -108,13 +108,14 @@ BS_TEST(FBSPvpDuelBalanceTest, "BestSlayer.PvP.DuelEquilibre")
 		const float Leads[2] = {BrecheLead(Stages[I], Was, M, true, &KillWas), BrecheLead(Stages[I], Now, M, false, &KillNow)};
 		std::printf("        Brèche, %s : avance x%.2f -> x%.2f ; elle tue en %.1f s -> %.1f s\n", Names[I], Leads[0], Leads[1], KillWas, KillNow);
 		for (int32 K = 0; K < 2; ++K) { Low[K] = FMath::Min(Low[K], Leads[K]); High[K] = FMath::Max(High[K], Leads[K]); }
-		BS_TRUE("Brèche ne s'effondre plus en cours de partie", Leads[1] > 0.95f && Leads[1] < 1.35f);
+		BS_TRUE("Brèche ne s'effondre plus en cours de partie", Leads[1] > 1.05f && Leads[1] < 1.35f);
 		BS_TRUE("un duel dure entre 6 et 16 s", KillNow > 6.f && KillNow < 16.f);
 	}
 	BS_TRUE("son avance varie moins du début à la fin", High[1] / Low[1] < High[0] / Low[0]);
 	const float FixWas = BSPvpFindNamed(Was.HeroDamageTaken, TEXT("breche"), 1.f);
 	const float FixNow = BSPvpFindNamed(Now.HeroDamageTaken, TEXT("breche"), 1.f);
-	BS_TRUE("correctif de dégâts subis nettement plus petit", FixNow - 1.f < 0.6f * (FixWas - 1.f));
+	BS_NEAR("dégâts subis : le correctif de Godot, tel quel", FixNow, FixWas, 1e-6);
+	BS_NEAR("dégâts infligés aussi", BSPvpFindNamed(Now.HeroDamageDealt, TEXT("breche"), 1.f), BSPvpFindNamed(Was.HeroDamageDealt, TEXT("breche"), 1.f), 1e-6);
 	BS_PASS;
 }
 #endif
