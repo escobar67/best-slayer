@@ -105,12 +105,11 @@ void FBSDissolveSkin::Measure(const USkeletalMeshComponent& Mesh)
 
 bool FBSDissolveSkin::Wear(USkeletalMeshComponent& Mesh, const FBSDissolveLook& Look, const FLinearColor& Tint)
 {
-	const BSDissolveSkinDetail::FShared& Shared = BSDissolveSkinDetail::DissolveSettings();
 	if (IsWorn())
 	{
 		return true;
 	}
-	if (!Look.bEnabled || !Mesh.GetSkeletalMeshAsset() || Shared.Material.IsEmpty())
+	if (!Look.bEnabled || !Mesh.GetSkeletalMeshAsset() || BSDissolveSkinDetail::DissolveSettings().Material.IsEmpty())
 	{
 		return false;
 	}
@@ -124,11 +123,30 @@ bool FBSDissolveSkin::Wear(USkeletalMeshComponent& Mesh, const FBSDissolveLook& 
 		Measure(Mesh);
 	}
 	FallbackHeightM = Look.HeightM;
+	Cover(Mesh, *Master, Look, Tint);
+	// La surbrillance de préparation montrerait encore les morceaux partis
+	Mesh.SetOverlayMaterial(nullptr);
+	Set(Mesh, 0.f);
+	return IsWorn();
+}
+
+void FBSDissolveSkin::WearAlso(UMeshComponent& Rider, const FBSDissolveLook& Look, const FLinearColor& Tint)
+{
+	UMaterialInterface* Master = IsWorn() ? SharedMaterial() : nullptr;
+	if (Master)
+	{
+		Cover(Rider, *Master, Look, Tint);
+	}
+}
+
+void FBSDissolveSkin::Cover(UMeshComponent& Mesh, UMaterialInterface& Master, const FBSDissolveLook& Look, const FLinearColor& Tint)
+{
+	const BSDissolveSkinDetail::FShared& Shared = BSDissolveSkinDetail::DissolveSettings();
 	const float Seed = static_cast<float>(Mesh.GetUniqueID() % 997) * 0.731f;
 	for (int32 Slot = 0; Slot < Mesh.GetNumMaterials(); ++Slot)
 	{
 		UMaterialInterface* Worn = Mesh.GetMaterial(Slot);
-		UMaterialInstanceDynamic* Skin = UMaterialInstanceDynamic::Create(Master, &Mesh);
+		UMaterialInstanceDynamic* Skin = UMaterialInstanceDynamic::Create(&Master, &Mesh);
 		if (!Skin)
 		{
 			continue;
@@ -152,10 +170,6 @@ bool FBSDissolveSkin::Wear(USkeletalMeshComponent& Mesh, const FBSDissolveLook& 
 		Mesh.SetMaterial(Slot, Skin);
 		Skins.Add(Skin);
 	}
-	// La surbrillance de préparation montrerait encore les morceaux partis
-	Mesh.SetOverlayMaterial(nullptr);
-	Set(Mesh, 0.f);
-	return IsWorn();
 }
 
 void FBSDissolveSkin::Set(const USkeletalMeshComponent& Mesh, float Progress)

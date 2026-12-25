@@ -1050,6 +1050,27 @@
 			"tag": "ConvoiEpave"
 		},
 		{
+			"id": "trophees_elite",
+			"path": "props/prp_trophees_elite",
+			"kind": "static",
+			"source": "unreal_props",
+			"parts": [
+				"prp_trophees_elite"
+			],
+			"owner": "match",
+			"game_scale": {
+				"file": "trophees_elite.json (unreal/BestSlayer/Data)",
+				"key": "types > size : armes plantées dans le dos des Élites (UBSEliteComponent), ancrage à l'origine, dos vers -Z glTF",
+				"value_at_export": 1.0
+			},
+			"required_clips": [],
+			"look": {
+				"file": "aucun",
+				"key": "carte cuite par unreal/tools/blender/elite_trophy.py : matériaux du GLB ; gouttières teintes en jeu (EmissiveFactor, Glow)"
+			},
+			"tag": "TropheesElite"
+		},
+		{
 			"id": "autel_pacte",
 			"path": "props/prp_autel_pacte",
 			"kind": "static",

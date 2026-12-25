@@ -180,7 +180,7 @@ void ABSAaaWorld::StepBodies(float Dt)
 			const float Level = bFlash ? Body.Flash.Now() : 0.f;
 			const float Idle = bElite ? HitConfig.EliteRim : 0.f;
 			const bool bHit = Level * Body.Flash.Strength > Idle;
-			Mid->SetVectorParameterValue(TEXT("Color"), bHit ? Body.Flash.Color() : BSAaaHitDetail::Silver);
+			Mid->SetVectorParameterValue(TEXT("Color"), bHit ? Body.Flash.Color() : bElite ? FMath::Lerp(BSAaaHitDetail::Silver, Elite->GetAffixColor(), 0.6f) : BSAaaHitDetail::Silver);
 			Mid->SetScalarParameterValue(TEXT("Strength"), FMath::Max(Level * Body.Flash.Strength, Idle));
 			Mid->SetScalarParameterValue(TEXT("Core"), bHit ? Level * Body.Flash.Emission : 0.f);
 			Mid->SetScalarParameterValue(TEXT("Sharpness"), bHit ? HitConfig.Sharpness : 3.2f);
