@@ -1644,6 +1644,7 @@ void ABSVfxWorld::Tick(float DeltaSeconds)
 	Sim.SetFrozen(ABSAaaWorld::IsHitstop(this));
 	Sim.SetBladeCalm(FMath::FInterpTo(Sim.GetBladeCalm(), ABSAaaWorld::DangerNear(this), DeltaSeconds, 12.f));
 	Sim.SetDangers(ABSAaaWorld::DangerGap(this));
+	Sim.Sight = ABSAaaWorld::SightLines(this);
 	Sim.Step(DeltaSeconds);
 
 	if (const ABSVfxWorld* Main = Leader.Get())
@@ -1717,7 +1718,7 @@ void ABSVfxWorld::PushLights()
 		}
 	}
 	Sim.ZoneLights(Wanted);
-	Wanted.Sort([](const FBSVfxLight& A, const FBSVfxLight& B) { return A.Now() > B.Now(); });
+	FBSVfxSim::RankLights(Wanted); // une lampe de danger n'est jamais prise par un coup plus vif
 	for (int32 I = 0; I < Lamps.Num(); ++I)
 	{
 		UPointLightComponent* Lamp = Lamps[I];

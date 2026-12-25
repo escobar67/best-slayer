@@ -12,7 +12,6 @@
 #include "Enemies/BSEnemyBase.h"
 #include "Enemies/BSEnemyCues.h"
 #include "Enemies/BSEnemyProjectile.h"
-#include "Enemies/BSEnemyTypes.h"
 #include "Enemies/Elites/BSEliteComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -444,12 +443,9 @@ float ABSAaaWorld::DangerNear(const UObject* Context)
 	{
 		Near = FMath::Max(Near, BSAaaZone::Presence(Zone.Mark.Gap(Hero)));
 	}
-	for (TActorIterator<ABSTank> It(W->GetWorld()); It; ++It)
+	for (TActorIterator<ABSEnemyBase> It(W->GetWorld()); It; ++It)
 	{
-		if (It->IsConeShown())
-		{
-			Near = FMath::Max(Near, BSAaaZone::Presence(BSAaaZone::ConeGap(It->GetActorLocation(), It->GetActorForwardVector(), It->SlamReachCm(), It->GetSlamHalfAngleDeg(), Hero)));
-		}
+		Near = FMath::Max(Near, BSAaaZone::Presence(It->DangerGapCm(Hero)));
 	}
 	return Near;
 }
@@ -461,31 +457,45 @@ TFunction<float(const FVector&)> ABSAaaWorld::DangerGap(const UObject* Context)
 	{
 		return nullptr;
 	}
-	struct FCone { FVector Feet, Fwd; float ReachCm, HalfDeg; };
 	TArray<FBSAaaZoneMark> Marks;
-	TArray<FCone> Cones;
+	TArray<FBSAttackZone> Omens;
 	for (const FZone& Zone : W->Zones)
 	{
 		Marks.Add(Zone.Mark);
 	}
-	for (TActorIterator<ABSTank> It(W->GetWorld()); It; ++It)
+	for (TActorIterator<ABSEnemyBase> It(W->GetWorld()); It; ++It)
 	{
-		if (It->IsConeShown())
-		{
-			Cones.Add(FCone{It->GetActorLocation(), It->GetActorForwardVector(), It->SlamReachCm(), It->GetSlamHalfAngleDeg()});
-		}
+		Omens.Append(It->DangerZones());
 	}
-	if (Marks.Num() == 0 && Cones.Num() == 0)
+	if (Marks.Num() == 0 && Omens.Num() == 0)
 	{
 		return nullptr;
 	}
-	return [Marks, Cones](const FVector& Point)
+	return [Marks, Omens](const FVector& Point)
 	{
-		float Gap = 1.0e6f;
+		float Gap = FBSAttackZone::GapTo(Omens, Point);
 		for (const FBSAaaZoneMark& Mark : Marks) { Gap = FMath::Min(Gap, Mark.Gap(Point)); }
-		for (const FCone& Cone : Cones) { Gap = FMath::Min(Gap, BSAaaZone::ConeGap(Cone.Feet, Cone.Fwd, Cone.ReachCm, Cone.HalfDeg, Point)); }
 		return Gap;
 	};
+}
+
+FBSVfxSight ABSAaaWorld::SightLines(const UObject* Context)
+{
+	FBSVfxSight Out;
+	const ABSAaaWorld* W = Find(Context);
+	const APlayerController* PC = W ? W->GetWorld()->GetFirstPlayerController() : nullptr;
+	if (!PC || !PC->PlayerCameraManager)
+	{
+		return Out;
+	}
+	Out.Eye = PC->PlayerCameraManager->GetCameraLocation();
+	for (TActorIterator<ABSEnemyBase> It(W->GetWorld()); It; ++It)
+	{
+		if (!It->IsDead()) { Out.Points.Add(It->GetActorLocation()); }
+		for (const FBSAttackZone& Omen : It->DangerZones()) { Out.Points.Add(Omen.Middle()); }
+	}
+	for (const FZone& Zone : W->Zones) { Out.Points.Add(Zone.Mark.Center); }
+	return Out;
 }
 
 bool ABSAaaWorld::IsHitstop(const UObject* Context)

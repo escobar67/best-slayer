@@ -87,6 +87,11 @@ public:
 	bool IsBusy() const { return Attack != EBSBestiaryAttack::None; }
 	/** Forme du coup en cours : les mêmes zones sont dessinées et blessent. */
 	TArray<FBSAttackZone> Zones(const FVector& Feet, const FVector& Forward) const;
+	/** Les mêmes zones tant qu'elles menacent encore, de l'annonce au coup. */
+	TArray<FBSAttackZone> Dangers(EBSEnemyPhase Phase, const FVector& Feet, const FVector& Forward) const
+	{
+		return BSDangerRules::IsLive(Phase) ? Zones(Feet, Forward) : TArray<FBSAttackZone>();
+	}
 	const FBSBestiaryMove& Current() const { return Shown; }
 	/** Étourdi : le coup en cours est perdu. */
 	void Drop() { Attack = EBSBestiaryAttack::None; }

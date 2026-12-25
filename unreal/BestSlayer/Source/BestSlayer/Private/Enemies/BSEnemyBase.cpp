@@ -1264,6 +1264,11 @@ TArray<FBSAttackZone> ABSEnemyBase::LateZones() const
 	return BSLateRules::BodyZones(Late.T, From, Forward());
 }
 
+TArray<FBSAttackZone> ABSEnemyBase::DangerZones() const
+{
+	return bLateNow && !IsDead() && BSDangerRules::IsLive(Phase) ? LateZones() : TArray<FBSAttackZone>();
+}
+
 void ABSEnemyBase::GatherLateAllies(TArray<FBSLateAlly>& OutAllies, TArray<ABSEnemyBase*>& OutActors) const
 {
 	for (TActorIterator<ABSEnemyBase> It(GetWorld()); It; ++It)

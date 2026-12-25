@@ -57,6 +57,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Tank") float GetSlamProgress() const;
 	/** Vrai tant que le cône du coup est annoncé au sol. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Tank") bool IsConeShown() const { return bConeShown; }
+	virtual TArray<FBSAttackZone> DangerZones() const override;
 	/** Bouclier baissé (récupération, ou garde rompue) : dos et face exposés. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Tank") bool IsShieldLowered() const { return Phase == EBSEnemyPhase::Recover || IsPoiseBroken(); }
 
@@ -93,6 +94,7 @@ public:
 	ABSPetard();
 
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Pétard") float GetBlastRadiusCm() const { return Brain.T.Radius; }
+	virtual TArray<FBSAttackZone> DangerZones() const override;
 	virtual float GetFuseLeft() const override { return bFuseLit && !IsDead() ? FMath::Max(WindupDuration - PhaseTime, 0.f) : -1.f; }
 
 	/** Un tic de mèche (son de minuterie, étincelle) ; bFirst = la mèche s'allume. */

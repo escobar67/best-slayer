@@ -443,6 +443,62 @@ BS_TEST(FBSLateZonesTest, "BestSlayer.EnemiesLate.ZonesTeachPlacement")
 	BS_PASS;
 }
 
+namespace BSEnemyLateTest
+{
+	/** GapCm contre la vraie distance au point blessé le plus proche, sur une grille autour de la zone. */
+	bool GapIsTrue(const TArray<FBSAttackZone>& Zones)
+	{
+		std::vector<FVector> Hurt;
+		for (int32 X = -1300; X <= 1300; X += 10) { for (int32 Y = -1300; Y <= 1300; Y += 10) { if (Inside(Zones, FVector(X, Y, 0))) { Hurt.push_back(FVector(X, Y, 0)); } } }
+		if (Hurt.empty()) { return false; }
+		for (int32 X = -1200; X <= 1200; X += 170)
+		{
+			for (int32 Y = -1200; Y <= 1200; Y += 170)
+			{
+				double Best = 1.0e9;
+				for (const FVector& H : Hurt) { Best = FMath::Min(Best, (H - FVector(X, Y, 0)).Size()); }
+				if (FMath::Abs(Best - static_cast<double>(FBSAttackZone::GapTo(Zones, FVector(X, Y, 0)))) > 15.0) { return false; }
+			}
+		}
+		return true;
+	}
+}
+
+BS_TEST(FBSDangerGapTest, "BestSlayer.EnemiesLate.AmbienceYieldsToEveryDanger")
+{
+	const FVector O = FVector::ZeroVector, X(1, 0, 0);
+	BS_NEAR("rien d'annoncé : aucun danger", FBSAttackZone::GapTo(TArray<FBSAttackZone>(), O), FBSAttackZone::NoGap, 1.f);
+	BS_TRUE("de l'annonce au coup, pas après", BSDangerRules::IsLive(EBSEnemyPhase::Windup) && BSDangerRules::IsLive(EBSEnemyPhase::Active)
+		&& !BSDangerRules::IsLive(EBSEnemyPhase::Recover) && !BSDangerRules::IsLive(EBSEnemyPhase::Move));
+	// Deuxième attaque de chaque type
+	for (const char* Type : {"faucheur", "tank", "petard", "fissureur", "volant", "soigneur"})
+	{
+		BS_TRUE(Type, LT::GapIsTrue(BSLateRules::Zones(LT::Late(Type), O, FVector(3, 1, 0), 700.f)));
+	}
+	const auto One = [](const FBSAttackZone& Z) { TArray<FBSAttackZone> Out; Out.Add(Z); return Out; };
+	// Fissureur : sa fissure ordinaire
+	const FBSFissure Crack = FBSFissure::Make(FBSFissureurTuning::FromData(LT::Of("fissureur")), FVector(100, 50, 0), X);
+	const FBSAttackZone CrackZone = BSDangerRules::OfFissure(Crack);
+	int32 Apart = 0;
+	for (int32 Px = -600; Px <= 900; Px += 19) { for (int32 Py = -400; Py <= 400; Py += 19) { Apart += CrackZone.Contains(FVector(Px, Py, 0)) != Crack.Contains(FVector(Px, Py, 0), Crack.LengthCm) ? 1 : 0; } }
+	BS_EQ("fissure : le danger lu est celui qui blesse", Apart, 0);
+	BS_TRUE("fissure", LT::GapIsTrue(One(CrackZone)));
+	// Volant : ligne de piqué, bornée comme le piqué
+	const FBSVolantTuning Fly = FBSVolantTuning::FromData(LT::Of("volant"));
+	const FBSAttackZone Dive = BSDangerRules::OfDive(FVector(-300, 0, 140), FVector(300, 0, 0), Fly);
+	BS_TRUE("piqué", LT::GapIsTrue(One(Dive)));
+	BS_NEAR("piqué : au milieu de la ligne", Dive.GapCm(O), 0.f, 0.1f);
+	BS_NEAR("piqué : quatre mètres à côté", Dive.GapCm(FVector(0, 400, 0)), 400.f - Fly.HitRadius, 1.f);
+	BS_NEAR("piqué : pas plus loin que sa portée", BSDangerRules::OfDive(O, FVector(5000, 0, 0), Fly).FarCm, Fly.DiveMaxDistance, 1.f);
+	BS_TRUE("visé sur place, il ne couvre pas l'arène", BSDangerRules::OfDive(O, O, Fly).GapCm(FVector(900, 0, 0)) > 800.f);
+	// Tank : cône ; Pétard : boule de feu
+	const FBSTankTuning Tank = FBSTankTuning::FromData(LT::Of("tank"));
+	BS_TRUE("cône du Tank", LT::GapIsTrue(One(FBSAttackZone::Arc(O, X, 0.f, Tank.SlamReach(), Tank.SlamHalfAngle))));
+	const float Blast = FBSPetardTuning::FromData(LT::Of("petard")).Radius;
+	BS_NEAR("mèche : deux mètres hors de la boule de feu", BSDangerRules::OfBlast(O, Blast).GapCm(FVector(0, static_cast<double>(Blast) + 200.0, 0)), 200.f, 0.1f);
+	BS_PASS;
+}
+
 BS_TEST(FBSLateDodgeTest, "BestSlayer.EnemiesLate.DodgeableOnFoot")
 {
 	// Axe figé, le héros marche vers l'abri le plus proche : il doit sortir sans dash, partant du milieu de la zone

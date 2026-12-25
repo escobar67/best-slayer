@@ -481,6 +481,13 @@ void ABSFissureur::StepFissures(float Dt)
 	}
 }
 
+TArray<FBSAttackZone> ABSFissureur::DangerZones() const
+{
+	TArray<FBSAttackZone> Out;
+	for (const FOpenFissure& Open : Fissures) { Out.Add(BSDangerRules::OfFissure(Open.Zone)); }
+	return Out;
+}
+
 void ABSFissureur::DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const
 {
 	const BSEnemyFx::FView View{Camera, AIClock(), EnergyRef};
@@ -984,6 +991,16 @@ void ABSVolant::OnStep(float Dt)
 	{
 		HideOmen();
 	}
+}
+
+TArray<FBSAttackZone> ABSVolant::DangerZones() const
+{
+	TArray<FBSAttackZone> Out = Super::DangerZones();
+	if (!IsDead() && !IsLateAttacking() && BSDangerRules::IsLive(Phase))
+	{
+		Out.Add(BSDangerRules::OfDive(Phase == EBSEnemyPhase::Windup ? GetFeet() : Brain.GetDiveFrom(), Brain.GetAimPoint(), Brain.T));
+	}
+	return Out;
 }
 
 void ABSVolant::DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const
