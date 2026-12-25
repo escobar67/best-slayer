@@ -70,9 +70,9 @@ void ABSTrainingStage::WriteSounds(IBSTrainingOverlay& View)
 	if (BSFlatJsonLoader::LoadDataFile(TEXT("hud.json"), Hud, Errors)) { View.Captions.Load(Hud); }
 	UBSAudioSubsystem* Audio = GetWorld() != nullptr ? GetWorld()->GetSubsystem<UBSAudioSubsystem>() : nullptr;
 	if (Audio == nullptr) { return; }
-	Audio->OnCueHeard.AddWeakLambda(this, [&View](const FString& CueName, const FVector& At, bool bPlace)
+	Audio->OnCueHeard.AddWeakLambda(this, [&View](const FString& CueName, const FVector& At, bool bPlace, const FString& Who)
 	{
-		if (View.bCaptions) { View.Captions.Hear(CueName, At, bPlace); }
+		if (View.bCaptions) { View.Captions.Hear(CueName, At, bPlace, Who); }
 	});
 }
 

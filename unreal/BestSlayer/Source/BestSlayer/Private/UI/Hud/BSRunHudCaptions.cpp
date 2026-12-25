@@ -21,11 +21,13 @@ void FBSRunHudCaptions::Load(const FBSFlatJson& Hud)
 	}
 }
 
-void FBSRunHudCaptions::Hear(const FString& Cue, const FVector& At, bool bPlace)
+void FBSRunHudCaptions::Hear(const FString& Cue, const FVector& At, bool bPlace, const FString& Who)
 {
+	const FString Own = Who.IsEmpty() ? FString() : Cue + FString(TEXT("@")) + Who;
 	const FWord* Mine = nullptr;
 	for (const FWord& W : Words)
 	{
+		if (!Own.IsEmpty() && W.Cue == Own) { Mine = &W; break; }
 		if (W.Cue == Cue) { Mine = &W; }
 	}
 	if (Mine == nullptr || Mine->Text.IsEmpty()) { return; }

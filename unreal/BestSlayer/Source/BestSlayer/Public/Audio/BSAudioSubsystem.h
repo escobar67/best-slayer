@@ -65,7 +65,7 @@ public:
 	DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnBossCue, const FString& /*CueName*/, const FVector& /*At*/, const FString& /*Who*/);
 	FOnBossCue OnBossCue;
 	/** Tout son déclenché sur ce poste, chez l'hôte comme chez l'invité : le HUD en tire les sous-titres. bPlace faux : il vient de partout. */
-	DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnCueHeard, const FString& /*CueName*/, const FVector& /*At*/, bool /*bPlace*/);
+	DECLARE_MULTICAST_DELEGATE_FourParams(FOnCueHeard, const FString& /*CueName*/, const FVector& /*At*/, bool /*bPlace*/, const FString& /*Who*/);
 	FOnCueHeard OnCueHeard;
 
 	/** Comme Cue, DelayS plus tard (temps du jeu : figé en pause). Ex. impacts du mortier égrenés (`sound_stagger_s`). */

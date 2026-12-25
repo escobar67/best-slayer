@@ -1,5 +1,5 @@
 {
-  "_doc": "Écran de chargement : cinq astuces propres à Unreal, la 10e sur la Frappe au rebond, la 11e sur le verrouillage de cible, 12 à 14 sur l'Arpenteur, le Bourdon et le Glaneur (BSMenuLoading::TipLine). first_offers (U12) : joueur neuf, ses `openings` premiers choix s'ouvrent seuls après `calm_s` secondes de calme entre deux vagues, puis la réserve est expliquée une fois ; `max_matches` : parties finies au-delà desquelles on n'aide plus. comfort (U7, U15) : hud_calm_* = secondes sans combat, départ et retour du HUD ; hold_latch_s = appui à partir duquel « Appuyer » garde l'attaque tenue. announce_queue (U7) : file d'annonces du haut (temps de lecture, oubli, temps à l'écran quand une autre attend). sound_captions (U15) : sons de danger écrits à l'écran ; cue = déclencheur d'audio_cues.json, rank = priorité (3 : boss ; 2 : danger proche ; 1 : le reste).",
+  "_doc": "Écran de chargement : cinq astuces propres à Unreal, la 10e sur la Frappe au rebond, la 11e sur le verrouillage de cible, 12 à 14 sur l'Arpenteur, le Bourdon et le Glaneur (BSMenuLoading::TipLine). first_offers (U12) : joueur neuf, ses `openings` premiers choix s'ouvrent seuls après `calm_s` secondes de calme entre deux vagues, puis la réserve est expliquée une fois ; `max_matches` : parties finies au-delà desquelles on n'aide plus. comfort (U7, U15) : hud_calm_* = secondes sans combat, départ et retour du HUD ; hold_latch_s = appui à partir duquel « Appuyer » garde l'attaque tenue. announce_queue (U7) : file d'annonces du haut (temps de lecture, oubli, temps à l'écran quand une autre attend ; boss_rest_s = répit sans coup de boss avant une annonce ordinaire). sound_captions (U15) : sons de danger écrits à l'écran ; cue = déclencheur d'audio_cues.json, suivi de @ennemi si la ligne ne vaut que pour lui, rank = priorité (3 : boss ; 2 : danger proche ; 1 : le reste).",
   "_nouveau": [
     "first_offers",
     "comfort",
@@ -23,7 +23,8 @@
   "announce_queue": {
     "read_s": 1.1,
     "stale_s": 6.0,
-    "busy_s": 1.6
+    "busy_s": 1.6,
+    "boss_rest_s": 1.2
   },
   "sound_captions": {
     "life_s": 1.8,
@@ -132,6 +133,51 @@
       {
         "cue": "soigneur.heal",
         "text": "Un ennemi en soigne d'autres",
+        "rank": 1
+      },
+      {
+        "cue": "enemy.windup@arpenteur",
+        "text": "L'Arpenteur vise ton esquive",
+        "rank": 2
+      },
+      {
+        "cue": "enemy.windup@bourdon",
+        "text": "Le Bourdon arme son coup",
+        "rank": 1
+      },
+      {
+        "cue": "enemy.windup@glaneur",
+        "text": "Le Glaneur arme son coup",
+        "rank": 1
+      },
+      {
+        "cue": "bourdon.rise",
+        "text": "Le Bourdon va éclater",
+        "rank": 2
+      },
+      {
+        "cue": "bourdon.ring_4",
+        "text": "Le Bourdon sonne fort",
+        "rank": 1
+      },
+      {
+        "cue": "bourdon.ring_5",
+        "text": "Le Bourdon sonne fort",
+        "rank": 1
+      },
+      {
+        "cue": "bourdon.silence",
+        "text": "Tintement : coup renforcé",
+        "rank": 1
+      },
+      {
+        "cue": "glaneur.catch",
+        "text": "Le Glaneur ramasse un mort",
+        "rank": 1
+      },
+      {
+        "cue": "glaneur.spill",
+        "text": "La hotte du Glaneur se vide",
         "rank": 1
       },
       {

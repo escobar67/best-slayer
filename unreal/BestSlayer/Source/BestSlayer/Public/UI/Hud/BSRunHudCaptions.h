@@ -31,7 +31,8 @@ public:
 	void Load(const FBSFlatJson& Hud);
 	void Load(const TArray<FWord>& InWords) { Words = InWords; }
 	/** Un déclencheur sonore vient de partir ; les sons sans sous-titre sont ignorés. */
-	void Hear(const FString& Cue, const FVector& At, bool bPlace);
+	/** Who : qui sonne ; une ligne « son@qui » passe avant celle du son seul. */
+	void Hear(const FString& Cue, const FVector& At, bool bPlace, const FString& Who = FString());
 	void Update(float Dt);
 	void Clear() { Lines.Reset(); }
 	/** Au plus deux lignes, la plus importante en bas ; rien au-dessus de Ceiling. */

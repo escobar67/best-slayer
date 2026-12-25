@@ -194,9 +194,9 @@ void UBSPvpHudWidget::Setup(const TSharedRef<FBSPvpScreenData>& InData, UBSMenuT
 	if (UBSAudioSubsystem* Audio = GetWorld() ? GetWorld()->GetSubsystem<UBSAudioSubsystem>() : nullptr)
 	{
 		Audio->OnCueHeard.RemoveAll(this);
-		Audio->OnCueHeard.AddWeakLambda(this, [this](const FString& CueName, const FVector& At, bool bPlace)
+		Audio->OnCueHeard.AddWeakLambda(this, [this](const FString& CueName, const FVector& At, bool bPlace, const FString& Who)
 		{
-			if (Vitals && Data.IsValid() && Data->Options.bCaptions) { Vitals->Captions.Hear(CueName, At, bPlace); }
+			if (Vitals && Data.IsValid() && Data->Options.bCaptions) { Vitals->Captions.Hear(CueName, At, bPlace, Who); }
 		});
 	}
 	Band = MakeUnique<FBSPvpOfferBand>(Data->Band, Data->Catalog.Texts);
