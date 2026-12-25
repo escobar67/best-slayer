@@ -1,5 +1,5 @@
 {
-	"_doc": "Signe des Élites, indépendant de la lumière : les armes de chasseurs vaincus, plantées dans leur dos (prp_trophees_elite.glb, unreal/tools/blender/elite_trophy.py). Les gouttières des lames luisent de la couleur du premier affixe. types > bone : os qui les porte ; at_m : point d'ancrage au repos, en mètres du jeu, dans le repère du modèle (droite, dos, haut) ; lean_deg : inclinaison vers l'arrière ; size : échelle. glow : force des gouttières. Un type absent ne porte rien. Aperçus : unreal/tools/arena/foule.",
+	"_doc": "Signe des Élites, indépendant de la lumière : les armes de chasseurs vaincus, plantées dans leur dos (prp_trophees_elite.glb, unreal/tools/blender/elite_trophy.py). Les gouttières des lames luisent de la couleur du premier affixe. types > bone : os qui les porte ; at_m : point d'ancrage au repos, en mètres du jeu, dans le repère du modèle (droite, dos, haut) ; lean_deg : inclinaison vers l'arrière ; size : échelle ; mesh : son propre modèle à la place des armes (le Glaneur, dont la hotte est déjà pleine de lames, brandit les capes cousues de ses victimes). glow : force des gouttières. Un type absent ne porte rien. Aperçus : unreal/tools/arena/foule.",
 	"mesh": "res://assets/models/props/prp_trophees_elite.glb",
 	"glow": 3.0,
 	"types": {
@@ -12,6 +12,6 @@
 		"volant": {"bone": "Frame", "at_m": [0, 0.1, 0.95], "lean_deg": 35, "size": 0.95},
 		"arpenteur": {"bone": "hips", "at_m": [0, 0.2, 2.15], "lean_deg": 12, "size": 1.15},
 		"bourdon": {"bone": "torso", "at_m": [0, 0.25, 1.95], "lean_deg": 8, "size": 1.15},
-		"glaneur": {"bone": "Hotte", "at_m": [0, 0.75, 2.2], "lean_deg": 12, "size": 1.2}
+		"glaneur": {"bone": "Hotte", "at_m": [0, 0.75, 2.2], "lean_deg": 12, "size": 1.35, "mesh": "res://assets/models/props/prp_banniere_glaneur.glb"}
 	}
 }

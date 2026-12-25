@@ -10,7 +10,7 @@ class FBSFlatJson;
  */
 struct BESTSLAYER_API FBSEliteTrophy
 {
-	/** Chemin `res://` du modèle, commun à tous. */
+	/** Chemin `res://` du modèle : les armes communes à tous, ou celui du type (la bannière du Glaneur). */
 	FString Mesh;
 	/** Force des gouttières des lames, teintes de la couleur de l'affixe. */
 	float Glow = 1.f;

@@ -12,6 +12,7 @@ bool FBSEliteTrophy::Load(const FBSFlatJson& Json, const FString& TypeId)
 		return false;
 	}
 	AtM = FVector(static_cast<double>(Json.NumberOr(FBSFlatJson::Key(At, 0), 0.f)), static_cast<double>(Json.NumberOr(FBSFlatJson::Key(At, 1), 0.f)), static_cast<double>(Json.NumberOr(FBSFlatJson::Key(At, 2), 0.f)));
+	Mesh = Json.TextOr(Head + TEXT("mesh"), Mesh);
 	LeanDeg = Json.NumberOr(Head + TEXT("lean_deg"), 0.f);
 	Size = Json.NumberOr(Head + TEXT("size"), 1.f);
 	Glow = Json.NumberOr(TEXT("glow"), Glow);
