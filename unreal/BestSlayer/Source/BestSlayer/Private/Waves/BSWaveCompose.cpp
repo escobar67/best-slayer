@@ -79,11 +79,27 @@ namespace
 		}
 	}
 
+	/** Un type qui arrive à cette vague y est toujours, payé sur son budget ; rien n'est tiré au sort. */
+	double BuyWaveNewcomers(int32 W, double Left, const FBSWaveTables& T, TArray<FBSWaveValue>& Spent, TArray<FBSWaveEntry>& Queue)
+	{
+		for (const FString& Id : T.Newcomers)
+		{
+			const double Cost = FBSWaveTables::ValueOf(T.TypeCosts, Id, 0.0);
+			if (Cost > 0.0 && Cost <= Left + BSWaveComposeEps && W == static_cast<int32>(FBSWaveTables::ValueOf(T.TypeUnlock, Id, 1.0)))
+			{
+				Left -= Cost;
+				AddWaveSpent(Spent, Id, Cost);
+				Queue.Add(NormalWaveEntry(Id));
+			}
+		}
+		return Left;
+	}
+
 	/** Feu d'artifice, Garde : chaque type de Share reçoit sa part, le reste est acheté parmi les autres types. */
 	void BuyWaveQuota(int32 W, double Total, const FBSWaveSpecial& Sp, const FBSWaveTables& T, FBSGameRng& Waves, TArray<FBSWaveEntry>& Queue)
 	{
 		TArray<FBSWaveValue> Spent;
-		double Left = Total;
+		double Left = BuyWaveNewcomers(W, Total, T, Spent, Queue);
 		for (const FBSWaveValue& Share : Sp.Share)
 		{
 			if (!FBSWaveTables::HasValue(T.TypeCosts, Share.Id) || !BSWaveCompose::IsUnlocked(Share.Id, W, T))
@@ -207,7 +223,8 @@ TArray<FBSWaveEntry> BSWaveCompose::Compose(int32 W, const FString& Special, int
 	{
 		// R4 : les parts max ne valent que pour les vagues qui gardent le tirage normal
 		TArray<FBSWaveValue> Spent;
-		BuyWaveEntries(W, Total, Total, Sp.bHasTypes ? Sp.Types : T.TypeWeights, Sp.bHasTypes ? nullptr : &T.TypeMaxShare,
+		const double Left = BuyWaveNewcomers(W, Total, T, Spent, Queue);
+		BuyWaveEntries(W, Total, Left, Sp.bHasTypes ? Sp.Types : T.TypeWeights, Sp.bHasTypes ? nullptr : &T.TypeMaxShare,
 			Spent, T, Waves, Queue);
 	}
 	Waves.Shuffle(Queue);

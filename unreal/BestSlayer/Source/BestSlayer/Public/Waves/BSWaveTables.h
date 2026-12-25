@@ -134,6 +134,8 @@ struct BESTSLAYER_API FBSWaveSelection
 	 * faucheur, tireur, tank et petard : les autres sont retirés du tirage, jamais remplacés après coup.
 	 */
 	TArray<FString> AvailableTypes;
+	/** Graine de la partie : ordre d'arrivée des types de `type_unlock_shuffle`. 0 : ordre du fichier. */
+	uint64 Seed = 0;
 };
 
 struct BESTSLAYER_API FBSWaveTables
@@ -222,6 +224,8 @@ struct BESTSLAYER_API FBSWaveTables
 	TArray<FBSWaveValue> TypeWeights;
 	TArray<FBSWaveValue> TypeMaxShare;
 	TArray<FBSWaveValue> TypeUnlock;
+	/** Types dont l'ordre d'arrivée change d'une partie à l'autre : chacun est garanti à la vague qui l'ouvre. Vide : aucun. */
+	TArray<FString> Newcomers;
 	TArray<FBSWaveSpecial> Specials;
 	TArray<FString> Affixes;
 

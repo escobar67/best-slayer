@@ -1,5 +1,6 @@
 #include "Waves/BSWaveTables.h"
 
+#include "Progression/BSGameRng.h"
 #include "Progression/BSProgressionNum.h"
 
 namespace
@@ -70,6 +71,36 @@ namespace
 			}
 		}
 		return Out;
+	}
+
+	/**
+	 * type_unlock_shuffle : les vagues d'ouverture de ces types s'échangent entre eux selon la graine de la partie. Rien n'est
+	 * pris aux flux des vagues : la même graine, partie reprise comprise, donne le même ordre.
+	 */
+	void ShuffleWaveNewcomers(const FBSWaveSource& Src, uint64 Seed, FBSWaveTables& Out)
+	{
+		const FString Key = TEXT("type_unlock_shuffle");
+		TArray<int32> Rows;
+		for (const FString& Id : Src.Json(Key).Texts(Src.Path(Key)))
+		{
+			for (int32 Row = 0; Row < Out.TypeUnlock.Num(); ++Row)
+			{
+				if (Out.TypeUnlock[Row].Id == Id)
+				{
+					Out.Newcomers.Add(Id);
+					Rows.Add(Row);
+				}
+			}
+		}
+		uint64 Draw = Seed != 0 ? FBSRngStreams::DeriveSeed(Seed, TEXT("bestiaire")) : 0;
+		for (int32 i = Rows.Num() - 1; i > 0 && Draw != 0; --i)
+		{
+			const int32 Other = static_cast<int32>(Draw % static_cast<uint64>(i + 1));
+			Draw /= static_cast<uint64>(i + 1);
+			const double Kept = Out.TypeUnlock[Rows[i]].Value;
+			Out.TypeUnlock[Rows[i]].Value = Out.TypeUnlock[Rows[Other]].Value;
+			Out.TypeUnlock[Rows[Other]].Value = Kept;
+		}
 	}
 
 	TArray<FBSWavePortalStep> ReadPortalSteps(const FBSFlatJson& J, const FString& Prefix)
@@ -365,6 +396,7 @@ bool FBSWaveTables::Build(const FBSFlatJson& Waves, const FBSFlatJson& Enemies, 
 	Out.TypeWeights = ReadWaveValues(Src.Json(Weights), Src.Path(Weights));
 	Out.TypeUnlock = ReadWaveValues(Src.Json(TEXT("type_unlock_wave")), Src.Path(TEXT("type_unlock_wave")));
 	Out.TypeMaxShare = ReadWaveValues(Src.Json(TEXT("type_max_share")), Src.Path(TEXT("type_max_share")));
+	ShuffleWaveNewcomers(Src, Selection.Seed, Out);
 	const FString SpecialRoot = Src.Path(TEXT("specials"));
 	const FBSFlatJson& SpecialJson = Src.Json(TEXT("specials"));
 	for (const FString& Id : ChildIds(SpecialJson, SpecialRoot))

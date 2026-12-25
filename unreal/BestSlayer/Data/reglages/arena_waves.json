@@ -24,9 +24,24 @@
 		"modes.complete.final_boss_pool",
 		"modes.complete.final_boss_health",
 		"modes.complete.final_boss_damage_mult",
-		"modes.complete.mid_boss_health_share"
+		"modes.complete.mid_boss_health_share",
+		"type_weights.arpenteur",
+		"type_weights.bourdon",
+		"type_weights.glaneur",
+		"type_unlock_wave.arpenteur",
+		"type_unlock_wave.bourdon",
+		"type_unlock_wave.glaneur",
+		"type_max_share.arpenteur",
+		"type_max_share.bourdon",
+		"type_max_share.glaneur",
+		"type_unlock_shuffle"
 	],
 	"_doc": "Boss de la partie et de la difficulté, réglages propres à Unreal.",
+	"_doc_bestiaire": "Arpenteur, Bourdon et Glaneur arrivent aux vagues 3, 10 et 15, seules vagues sans leçon neuve. type_unlock_shuffle : la graine de la partie échange ces trois vagues entre eux.",
+	"type_weights": {"arpenteur": 1.0, "bourdon": 1.0, "glaneur": 1.0},
+	"type_unlock_wave": {"glaneur": 3, "bourdon": 10, "arpenteur": 15},
+	"type_max_share": {"arpenteur": 0.12, "bourdon": 0.15, "glaneur": 0.12},
+	"type_unlock_shuffle": ["glaneur", "bourdon", "arpenteur"],
 	"difficulties": {
 		"normal": {
 			"boss_health_mult": 1.0,
