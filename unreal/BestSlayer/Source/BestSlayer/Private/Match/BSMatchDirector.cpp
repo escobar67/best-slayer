@@ -289,7 +289,7 @@ bool ABSMatchDirector::TryStart()
 			if (bLoot) { Loot.Begin(*P->GetRun(), Found->HeroId.ToString()); }
 			for (const FString& Error : LootErrors) { UE_LOG(LogBestSlayer, Error, TEXT("Partie, objets : %s"), *Error); }
 			bGivenBack = ResumeProgress();
-			if (bGivenBack) { StartMutators(); StartNemesis(); }
+			if (bGivenBack) { StartMutators(); }
 		}
 		else
 		{
@@ -627,7 +627,6 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 	{
 		return;
 	}
-	TickNemesis(DeltaSeconds);
 	FBSMatchWorldInput World;
 	ReadHero(World);
 	if (ReadAllies) { ReadAllies(World); }
@@ -1015,7 +1014,6 @@ void ABSMatchDirector::PlayWaveEvent(const FBSWaveEvent& E)
 				Enemies.Add(Enemy);
 				if (bEntrance) { Enemy->StandGuard(true); } // la garde du boss attend la fin de son entrée
 				Meet.Watch(Enemy);
-				if (Order.Entry.bNemesis) { MeetNemesis(*Enemy); }
 			}
 		}
 		break;
@@ -1375,7 +1373,6 @@ void ABSMatchDirector::HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero)
 	UBSProgressionSubsystem* P = Progress.Get();
 	if (!Info || !P || Enemy->GetHealth() > 0.f)
 	{
-		if (Info && Info->bNemesis) { LoseNemesis(*Enemy); }
 		return; // retiré sans avoir été vaincu : pas de butin
 	}
 	const FBSEliteTables* Elites = !Enemy->IsLeaving() && !Info->bElite && Run->LastWord() ? UBSEliteDataSubsystem::Find(this) : nullptr;
@@ -1386,7 +1383,6 @@ void ABSMatchDirector::HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero)
 	Kill.bElite = Info->bElite;
 	Kill.Affix = Info->Affix;
 	P->DropForKill(Feet, Kill, Info->Wave);
-	if (Info->bNemesis) { AvengeOnNemesis(*Enemy); }
 }
 
 int32 ABSMatchDirector::XpOf(const ABSEnemyBase& Enemy, const UBSWaveSpawnInfo& Info)
@@ -1402,7 +1398,6 @@ void ABSMatchDirector::HandleEnemyLeft(ABSEnemyBase* Enemy)
 {
 	const UBSWaveSpawnInfo* Info = Enemy ? UBSWaveSpawnInfo::Of(Enemy) : nullptr;
 	UBSProgressionSubsystem* P = Progress.Get();
-	if (Info && Info->bNemesis && IsRunning() && !bFinished) { LoseNemesis(*Enemy); }
 	if (Info && P && IsRunning() && !bFinished) { P->DropXp(FloorAt(BSWaveWorld::ToArena(Enemy->GetExit().From, GetActorLocation())), XpOf(*Enemy, *Info)); }
 }
 

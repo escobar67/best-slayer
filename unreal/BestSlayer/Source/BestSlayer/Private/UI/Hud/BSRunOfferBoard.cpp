@@ -255,33 +255,6 @@ namespace BSRunOfferBoardDetail
 		BSMenuDraw::Punch(C, {R.X + R.W * 0.5f, R.Y + ArtH * 0.54f}, 132.f, 0.f);
 	}
 
-	/** « Ton bourreau » : au bas de l'image, le fil barbelé rompu de part et d'autre de « La tienne ». */
-	void Yours(IBSMenuCanvas& C, const FBSMenuRect& R)
-	{
-		const FBSMenuColor Copper = FBSMenuColor::Hex(0xE2AA70u);
-		const float Cx = R.X + R.W * 0.5f;
-		const float Y = R.Y + ArtH - 22.f;
-		C.Gradient({R.X + 2.f, Y - 26.f, R.W - 4.f, 48.f}, false, {{0.f, Ink.WithA(0.f)}, {0.4f, Ink.WithA(0.82f)}, {1.f, Ink.WithA(0.9f)}});
-		const FString Word = BSMenuFormat::Upper(BS_TR("La tienne"));
-		const FBSMenuTextStyle S = BSMenuDraw::Strong(22.f, Copper).Aligned(EBSMenuAlign::Center);
-		C.Text(Cx, Y + 8.f, Word, S);
-		const float Gap = C.TextWidth(Word, S) * 0.5f + 18.f;
-		for (const float Side : {-1.f, 1.f})
-		{
-			// Il pend là où il a cassé ; ses barbes ne se répètent pas d'un côté à l'autre
-			const float Edge = Cx + Side * (R.W * 0.5f - 2.f);
-			const float End = Cx + Side * Gap;
-			const float Drop = Side < 0.f ? 9.f : 4.f;
-			C.Stroke({{Edge, Y - 6.f}, {Edge - Side * 34.f, Y - 1.f}, {End + Side * 16.f, Y + 1.f}, {End, Y + Drop}}, 2.f, Copper);
-			for (const float At : {Side < 0.f ? 0.3f : 0.22f, Side < 0.f ? 0.72f : 0.6f})
-			{
-				const float X = Edge + (End - Edge) * At;
-				C.Stroke({{X - 4.f, Y - 7.f}, {X + 4.f, Y + 6.f}}, 2.f, Copper);
-				C.Stroke({{X + 5.f, Y - 5.f}, {X - 5.f, Y + 4.f}}, 2.f, Copper);
-			}
-		}
-	}
-
 	/** Dessine une carte ; renvoie vrai si tout n'a pas tenu dessus. */
 	bool Card(IBSMenuCanvas& C, const FBSRunOfferView& V, int32 Index)
 	{
@@ -329,7 +302,6 @@ namespace BSRunOfferBoardDetail
 		{
 			Art(C, {Shell.X + 2.f, Shell.Y + 2.f, Shell.W - 4.f, ArtH + Grow}, More.Emblem, More.Ground, Rarity, 0.4f + 0.6f * Aim);
 			C.Gradient({Shell.X, Shell.Y + ArtH, Shell.W, Shell.H - ArtH}, false, {{0.f, OfferWhite.WithA(0.f)}, {0.25f, OfferWhite.WithA(0.03f)}, {1.f, FBSMenuColor{0.f, 0.f, 0.f, 0.3f}}});
-			if (Item.bYours) { Yours(C, R); }
 		}
 
 		const float Cx = R.X + R.W * 0.5f;
@@ -589,7 +561,7 @@ void BSRunOfferBoard::Paint(IBSMenuCanvas& C, const FBSRunOfferView& V)
 	C.Box({0.f, 0.f, Wide, IBSMenuCanvas::Height}, Ink.WithA(0.6f * Veil));
 	C.Gradient({0.f, 0.f, Wide, IBSMenuCanvas::Height}, false, {{0.f, Ink.WithA(0.6f * Veil)}, {0.35f, Ink.WithA(0.f)}, {0.65f, Ink.WithA(0.f)}, {1.f, Ink.WithA(0.65f * Veil)}});
 
-	FString Title = V.Cards.Num() > 0 && V.Cards[0].bPayback ? BS_TR("Revanche !") : V.bBoss ? BS_TR("Récompense du boss !") : BS_SAY("Niveau %d !", V.Level);
+	FString Title = V.bBoss ? BS_TR("Récompense du boss !") : BS_SAY("Niveau %d !", V.Level);
 	if (V.BatchTotal > 1)
 	{
 		Title = Title + FString(TEXT("  (")) + FString::FromInt(V.BatchIndex) + FString(TEXT("/")) + FString::FromInt(V.BatchTotal) + FString(TEXT(")"));

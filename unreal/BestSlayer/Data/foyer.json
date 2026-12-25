@@ -1,24 +1,5 @@
 {
  "_doc": "Le Foyer (propre à Unreal, sans équivalent Godot) : ce qui met fin à une partie donne une braise de sa couleur et chauffe un ouvrage du hub. Règles : BSHearth.h. Fichier absent : tout est éteint, rien n'est verrouillé. Aucune puissance ici : cartes, mutateurs et arènes élargissent le choix, le reste se voit ou se lit.",
- "_doc_bourreau": "Ton bourreau (BSNemesis.h) : ton dernier tueur garde une de tes cartes et revient une fois dans la partie suivante, à la place d'une Élite et sans être plus fort. `types` : ennemis qui peuvent prendre la place. `vague_vol` : avant cette vague, il ne prend rien. Retour : moitié de la vague de ta mort, entre `vague_min` (5 : il te laisse prendre quelques cartes d'abord) et `vague_max`. `rarete_max` : la carte la plus rare qu'il peut prendre. Bloc absent : tout est éteint.",
- "bourreau": {
-  "types": [
-   "faucheur",
-   "tireur",
-   "tank",
-   "petard",
-   "fissureur",
-   "soigneur",
-   "volant",
-   "arpenteur",
-   "bourdon",
-   "glaneur"
-  ],
-  "vague_vol": 3,
-  "vague_min": 5,
-  "vague_max": 10,
-  "rarete_max": "super_rare"
- },
  "_doc_couts": "Prix en braises du n-ième palier payé dans un même ouvrage (la Couronne a les siens) ; un palier déjà possédé (ancien profil) ne compte pas.",
  "couts": [
   1,

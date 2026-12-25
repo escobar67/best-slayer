@@ -38,8 +38,6 @@ struct FBSRunOfferSave
 {
 	int32 Level = 0;
 	FString MinRarity;
-	/** Carte qui doit y être ; vide : tirage libre. */
-	FString Card;
 };
 
 /**

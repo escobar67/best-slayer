@@ -37,9 +37,6 @@ struct FBSHearthReport
 	bool bValid = false;
 	/** « un Tireur » ; vide après une victoire. */
 	std::string KillerName;
-	/** « Ton bourreau » : nom français de la carte qu'il garde, et fois où il a gagné ; vide et 0 : la partie n'a rien changé. */
-	std::string Stolen;
-	int32 Beaten = 0;
 	/** Aucune braise n'a pris : vagues à tenir la prochaine fois pour que celle-ci prenne ; 0 : au moins une a pris. */
 	int32 WavesShort = 0;
 	/** Graine déjà jouée : la partie a payé moitié moins. */

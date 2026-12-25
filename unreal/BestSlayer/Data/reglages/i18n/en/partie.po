@@ -896,9 +896,6 @@ msgstr "Need %s more gold"
 msgid "Ta bourse : %s or"
 msgstr "Your gold: %s"
 
-msgid "Revanche !"
-msgstr "Payback!"
-
 msgid "Récompense du boss !"
 msgstr "Boss reward!"
 

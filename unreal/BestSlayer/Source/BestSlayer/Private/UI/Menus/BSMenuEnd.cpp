@@ -2,7 +2,6 @@
 #include "Core/BSLangue.h"
 
 #include "Enemies/BSBestiaryLines.h"
-#include "Enemies/BSNemesisLines.h"
 #include "UI/Menus/BSMenuDraw.h"
 
 namespace BSMenuEndDetail
@@ -384,9 +383,7 @@ FString BSMenuEndModel::Cause(const FBSMenuEndRun& Run)
 	if (Run.bWon) { return FString(); }
 	// « Plus aucune vie » (BSMatchPlay::ReasonText) ne dit rien de plus que le nom du tueur
 	const bool bFell = Run.Cause.IsEmpty() || Run.Cause == BS_TR("Plus aucune vie");
-	const FBSMenuHearthGain& Gain = Run.Mastery.Hearth;
-	if (bFell && !Gain.Killer.IsEmpty() && !Gain.Stolen.IsEmpty() && Gain.Beaten > 1) { return BSNemesisLines::Again(Gain.Killer, Gain.Beaten); }
-	return bFell && !Gain.Killer.IsEmpty() ? BS_SAY("%s t'a eu", Gain.Killer) : Run.Cause;
+	return bFell && !Run.Mastery.Hearth.Killer.IsEmpty() ? BS_SAY("%s t'a eu", Run.Mastery.Hearth.Killer) : Run.Cause;
 }
 
 FString BSMenuEndModel::BossLeftText(const FBSMenuEndRun& Run)
@@ -839,7 +836,7 @@ void FBSMenuEnd::PaintLost(IBSMenuCanvas& C, float Veil) const
 	}
 }
 
-/** Sous « Défaite » : la vie qui restait au boss, ce qui a tué, comment le battre, la carte volée, puis la partie en une ligne. */
+/** Sous « Défaite » : la vie qui restait au boss, ce qui a tué, comment le battre, puis la partie en une ligne. */
 void FBSMenuEnd::PaintVerdict(IBSMenuCanvas& C, float X, float W) const
 {
 	using namespace BSMenuEndDetail;
@@ -862,7 +859,6 @@ void FBSMenuEnd::PaintVerdict(IBSMenuCanvas& C, float X, float W) const
 		C.Frame(Track, 1.f, Red.WithA(0.45f));
 	}
 	const BSBestiaryLines::FLesson* Foe = BSBestiaryLines::Lesson(Run.FoeId);
-	const FString Stolen = Foe ? Run.Mastery.Hearth.Stolen : FString();
 	float Y = 276.f;
 	const FString Cause = BSMenuEndModel::Cause(Run);
 	if (!Cause.IsEmpty())
@@ -874,8 +870,6 @@ void FBSMenuEnd::PaintVerdict(IBSMenuCanvas& C, float X, float W) const
 		Y += 42.f;
 	}
 	if (Foe) { Y = C.Paragraph(X, Y, BarW, BSLangue::Tr(FString(Foe->Rule)), BSMenuDraw::Body(23.f, Ink), 30.f, 3) + 8.f; }
-	// Carte volée : le cuivre de son annonce en jeu
-	if (!Stolen.IsEmpty()) { Y = C.Paragraph(X, Y, BarW, BSNemesisLines::Keeps(Stolen), BSMenuDraw::Body(21.f, FBSMenuColor{0.95f, 0.72f, 0.50f, 1.f}), 28.f, 2) + 8.f; }
 	(void)C.Paragraph(X, Y, BarW, BSMenuEndModel::Subtitle(Texts, Run, H != nullptr ? H->Name : FString()), BSMenuDraw::Body(20.f), 27.f, 2);
 }
 
