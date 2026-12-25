@@ -36,6 +36,7 @@
 #include "Net/BSNetBossStrikes.h"
 #include "Net/BSNetCareer.h"
 #include "Net/BSNetMotion.h"
+#include "Net/BSNetPvpMirror.h"
 #include "Net/BSNetReplicator.h"
 #include "Net/BSNetSounds.h"
 #include "Net/BSNetFixedZone.h"
@@ -292,6 +293,7 @@ bool FBSNetHostWorld::JoinMatch(UWorld& InWorld)
 			FBSNetWhisper To;
 			To.Slot = Slot;
 			To.Cue = FString(TEXT("boss.vocal"));
+			To.Rank = static_cast<int32>(EBSAnnounce::Line);
 			Whisper(To, BossName, Line, BSNetHostWorldImpl::HabitColor, BSNetHostWorldImpl::HabitSayS);
 		});
 	}
@@ -537,7 +539,7 @@ void FBSNetHostWorld::Detach(bool bKeepAllies)
 	Zones.Reset();
 	ShownWaves.Reset();
 	RunningWaves.Reset();
-	SeenToastAt = -1.0;
+	SeenToast = 0;
 	Director = nullptr;
 	Duel = nullptr;
 	World = nullptr;
@@ -565,6 +567,18 @@ void FBSNetHostWorld::HandleCue(const FBSEnemyCue& Cue)
 		Told.Mark.Origin = BSNetSpace::ToNet(Cue.At);
 		Told.Mark.Span = bWire ? FVector::ZeroVector : BSNetSpace::ToNet(bEcho ? Cue.Dir * static_cast<double>(Cue.LengthCm) : Cue.Dir);
 		Told.Mark.Width = static_cast<float>(Cue.WidthCm / BSNetSpace::CmPerM);
+		Told.Mark.WarnS = Cue.Seconds;
+		Marks.Add(Told);
+		return;
+	}
+	if (Cue.Kind == EBSEnemyCue::BestiaryOpen || Cue.Kind == EBSEnemyCue::BestiaryGauge)
+	{
+		FFoeMark Told;
+		Told.Enemy = Cue.Enemy;
+		Told.Mark.What = Cue.Kind == EBSEnemyCue::BestiaryOpen ? FBSNetFoeMark::Strike : FBSNetFoeMark::Gauge;
+		Told.Mark.Other = Cue.Zone;
+		Told.Mark.Origin = BSNetSpace::ToNet(Cue.At);
+		Told.Mark.Span = BSNetSpace::ToNet(Cue.Dir * static_cast<double>(Cue.LengthCm));
 		Told.Mark.WarnS = Cue.Seconds;
 		Marks.Add(Told);
 		return;
@@ -867,7 +881,7 @@ void FBSNetHostWorld::ScanFoes()
 			if (F.Enemy == Told.Enemy) { Told.Mark.Foe = F.Id; }
 			if (Told.Other.IsValid() && F.Enemy == Told.Other) { Told.Mark.Other = F.Id; }
 		}
-		if (Told.Mark.What == FBSNetFoeMark::Echo || (Told.Mark.Foe > 0 && Told.Mark.Other > 0)) { R.Push(Told.Mark.ToEvent()); }
+		if (Told.Mark.What == FBSNetFoeMark::Echo || (Told.Mark.Foe > 0 && (Told.Mark.Other > 0 || Told.Mark.What == FBSNetFoeMark::Gauge))) { R.Push(Told.Mark.ToEvent()); }
 	}
 	Marks.Reset();
 	for (int32 I = Foes.Num() - 1; I >= 0; --I)
@@ -1005,6 +1019,10 @@ void FBSNetHostWorld::PublishLasting(int64 Tick)
 		{
 			if (S->Paces[I] != 0 && S->Paces[I] != BSNetMotion::Pack(I, 1.f)) { Lasting.Add(BSNetHostWorldImpl::HeroEvent(S->Slot, EBSNetHeroAct::Pace, FString(), S->Paces[I])); }
 		}
+	}
+	if (const ABSPvpDirector* Lead = Duel.Get())
+	{
+		for (const FBSPvpEvent& E : Lead->RecallItems()) { Lasting.Add(BSNetPvpMirror::Fact(E)); }
 	}
 	Session->World()->SetLasting(Lasting);
 	TellDrops();
@@ -1452,11 +1470,27 @@ void FBSNetHostWorld::ShowItem(FSeat& Seat, const FBSItemDef& Item)
 	PushHero(Seat.Slot, EBSNetHeroAct::Item, Seat.ShownItems.Last());
 }
 
+void FBSNetHostWorld::ShowGifts(FSeat& Seat)
+{
+	if (Duel.IsValid()) { return; } // le Débordement n'en vend pas
+	const bool bMine = Seat.Slot == LocalSlot;
+	const UBSForgeSubsystem* Smith = bMine && World.IsValid() ? World->GetSubsystem<UBSForgeSubsystem>() : nullptr;
+	const TArray<FString> Gifts = Smith ? Smith->LocalGifts() : (Seat.Forge.IsValid() ? Seat.Forge->GetForge().Snapshot().Gifts : TArray<FString>());
+	UBSMatchHeroRig* Rig = bMine ? nullptr : Seat.Driver.GetRig();
+	if (Rig) { Rig->FollowForge(Gifts); }
+	for (; Seat.ShownGifts < Gifts.Num(); ++Seat.ShownGifts)
+	{
+		Seat.ShownItems.Add(FString::Printf(TEXT("%02d*"), Seat.ShownItems.Num() + 1) + Gifts[Seat.ShownGifts]);
+		PushHero(Seat.Slot, EBSNetHeroAct::Item, Seat.ShownItems.Last());
+	}
+}
+
 void FBSNetHostWorld::ScanShops(int64 Tick)
 {
 	if (Tick % BSNetHostWorldImpl::ShopEvery != 0) { return; }
 	for (const TUniquePtr<FSeat>& S : Seats)
 	{
+		ShowGifts(*S);
 		if (!S->bRemote || S->bAbsent) { continue; }
 		FBSNetShop Now = ReadShop(S->Slot);
 		if (Now == S->Shop) { continue; }
@@ -1667,20 +1701,20 @@ void FBSNetHostWorld::PublishMatch(int64 Tick)
 	}
 	R.SetTeam(Team);
 
-	double Newest = SeenToastAt;
 	for (const FBSMatchToast& Toast : D->GetToasts())
 	{
-		if (Toast.At <= SeenToastAt)
+		if (Toast.Serial <= SeenToast)
 		{
 			continue;
 		}
-		Newest = FMath::Max(Newest, Toast.At);
+		SeenToast = Toast.Serial;
 		if (Toast.bBig && !Toast.bPersonal)
 		{
-			Whisper(FBSNetWhisper(), Toast.Title, Toast.Sub, Toast.Color, static_cast<float>(Toast.LifeS));
+			FBSNetWhisper ToAll;
+			ToAll.Rank = static_cast<int32>(Toast.Kind);
+			Whisper(ToAll, Toast.Title, Toast.Sub, Toast.Color, static_cast<float>(Toast.LifeS));
 		}
 	}
-	SeenToastAt = Newest;
 }
 
 TArray<FBSNetPlace> FBSNetHostWorld::ReadPlaces() const
@@ -1970,6 +2004,7 @@ FBSNetSlotState FBSNetHostWorld::ReadSlot(int32 Slot)
 		{
 			Out.bForgeOpen = ForgeAccessOf(*Smithing).IsOpen();
 			Out.Forged = Forge->GetForge().Snapshot();
+			if (const UBSMatchHeroRig* Debtor = Smithing->Driver.GetRig()) { Out.Forged.DebtsSpent = Debtor->GetDebtsUsed(); }
 		}
 	}
 	Out.RunStats = ReadRun(Slot);

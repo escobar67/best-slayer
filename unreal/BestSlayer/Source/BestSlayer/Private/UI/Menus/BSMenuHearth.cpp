@@ -1,6 +1,7 @@
 #include "UI/Menus/BSMenuHearth.h"
 
 #include "UI/Menus/BSMenuCatalog.h"
+#include "UI/BSComfort.h"
 #include "UI/Menus/BSMenuDraw.h"
 
 namespace BSMenuHearthDetail
@@ -29,7 +30,7 @@ namespace BSMenuHearthDetail
 		C.Stroke(Out, T, Tint);
 	}
 
-	FString Count(int32 N, const TCHAR* One, const TCHAR* Many) { return FString::FromInt(N) + FString(N > 1 ? Many : One); }
+	FString Counted(int32 N, const TCHAR* One, const TCHAR* Many) { return FString::FromInt(N) + FString(N > 1 ? Many : One); }
 
 	/** Palier payé que la dernière partie n'a pas pu ouvrir : elle en ouvrait déjà d'autres. */
 	const TCHAR* const PaidText = TEXT("Payé. Il s'ouvre à la fin de ta prochaine partie.");
@@ -276,6 +277,8 @@ void BSMenuHearth::PaintBreak(IBSMenuCanvas& C, const FBSMenuRect& R, const FBSM
 	const float X = R.X + R.W * 0.49f;
 	const float W = R.Right() - 58.f - X;
 	const FBSMenuColor Shade{0.f, 0.f, 0.f, 0.75f};
+	// Suie sous les mots : une fissure qui passe dessous ne les coupe plus
+	C.Glow({X + 14.f, R.Y + 92.f, W - 40.f, R.H - 150.f}, 44.f, FBSMenuColor{0.03f, 0.026f, 0.022f, 0.82f});
 	C.Text(X, R.Y + 98.f, KindName(B.Kind), BSMenuDraw::Strong(21.f, Pale));
 	FBSMenuTextStyle Big = BSMenuDraw::Title(50.f, Ink);
 	TArray<FString> Lines = C.Wrap(B.Name, Big, W);
@@ -294,7 +297,11 @@ void BSMenuHearth::PaintBreak(IBSMenuCanvas& C, const FBSMenuRect& R, const FBSM
 		C.TextFit(X, Y, W, Lines[I], Big, 24.f);
 		Y += Big.Px * 0.94f;
 	}
-	Y = C.Paragraph(X, Y + 4.f, W, B.Use, BSMenuDraw::Body(21.f, Soft), 28.f, 3);
+	// L'effet entier, toujours : un texte long se resserre au lieu d'être coupé
+	const float Floor = R.Bottom() - (B.Others.IsEmpty() ? 26.f : 88.f);
+	float Px = 21.f;
+	while (Px > 18.f && Y + 4.f + static_cast<float>(C.Wrap(B.Use, BSMenuDraw::Body(Px, Soft), W).Num() - 1) * Px * 1.32f > Floor) { Px -= 1.f; }
+	Y = C.Paragraph(X, Y + 4.f, W, B.Use, BSMenuDraw::Body(Px, Soft), Px * 1.32f, 6);
 	if (!B.Others.IsEmpty()) { C.Paragraph(X, FMath::Max(Y + 12.f, R.Bottom() - 66.f), W, B.Others, BSMenuDraw::Body(19.f, BSMenuTint::Steel), 25.f, 2); }
 }
 
@@ -314,7 +321,7 @@ void BSMenuHearth::PaintGain(IBSMenuCanvas& C, const FBSMenuRect& R, const FBSMe
 	const float W = R.Right() - 22.f - X;
 	const FBSMenuTextStyle Small = BSMenuDraw::Body(19.f, Soft);
 	const FBSMenuTextStyle Head = BSMenuDraw::Strong(21.f, Ink);
-	const FString Title = Gain.Total == 0 ? FString(bLit ? TEXT("Une braise d'avant a pris") : TEXT("Trop court pour une braise")) : BSMenuHearthDetail::Count(Gain.Total, TEXT(" braise"), TEXT(" braises"));
+	const FString Title = Gain.Total == 0 ? FString(bLit ? TEXT("Une braise d'avant a pris") : TEXT("Trop court pour une braise")) : BSMenuHearthDetail::Counted(Gain.Total, TEXT(" braise"), TEXT(" braises"));
 	C.Text(X, R.Y + 34.f, Title, Head);
 	const float Used = C.TextWidth(Title, Head) + 14.f;
 	if (Gain.Total > 0) { C.TextFit(X + Used, R.Y + 34.f, W - Used, Gain.bReplayed ? FString(TEXT("Graine déjà jouée : moitié moins.")) : Gain.Why, Small, 18.f); }
@@ -355,7 +362,7 @@ void BSMenuHearth::PaintGain(IBSMenuCanvas& C, const FBSMenuRect& R, const FBSMe
 	else if (Gain.WavesShort > 0)
 	{
 		Big = TEXT("Rien n'a pris");
-		Under = FString(TEXT("La prochaine fois, tiens ")) + BSMenuHearthDetail::Count(Gain.WavesShort, TEXT(" vague."), TEXT(" vagues."));
+		Under = FString(TEXT("La prochaine fois, tiens ")) + BSMenuHearthDetail::Counted(Gain.WavesShort, TEXT(" vague."), TEXT(" vagues."));
 	}
 	else if (Gain.Next.Name.IsEmpty())
 	{
@@ -365,7 +372,7 @@ void BSMenuHearth::PaintGain(IBSMenuCanvas& C, const FBSMenuRect& R, const FBSMe
 	else
 	{
 		Big = FString(TEXT("Bientôt : ")) + Gain.Next.Name;
-		Under = bPaid ? FString(BSMenuHearthDetail::PaidText) : Gain.NextWork + FString(TEXT(", encore ")) + BSMenuHearthDetail::Count(Gain.NextCost - Gain.NextHave, TEXT(" braise"), TEXT(" braises"));
+		Under = bPaid ? FString(BSMenuHearthDetail::PaidText) : Gain.NextWork + FString(TEXT(", encore ")) + BSMenuHearthDetail::Counted(Gain.NextCost - Gain.NextHave, TEXT(" braise"), TEXT(" braises"));
 	}
 	C.TextFit(X, R.Y + 112.f, W, Big, BSMenuDraw::Title(bLit ? 31.f : 28.f, bLit || Gain.Candles > 0 ? GoldLight : Ink), 21.f);
 	if (!Gain.Next.Name.IsEmpty() && Gain.WavesShort == 0 && !bPaid)
@@ -547,10 +554,24 @@ void FBSMenuHearthScreen::PaintBrick(IBSMenuCanvas& C, const FBSMenuItem& It, co
 		C.Gradient(R, false, {{0.f, Tint.WithA(0.02f)}, {1.f, Tint.WithA(0.13f)}});
 		const FBSMenuTextStyle Name = R.W < 130.f ? BSMenuDraw::Body(18.f, Ink) : BSMenuDraw::Strong(18.f, Ink);
 		const TArray<FString> Lines = C.Wrap(P->Name, Name, R.W - (R.W < 130.f ? 2.f : 12.f));
-		for (int32 I = 0; I < FMath::Min(Lines.Num(), 2); ++I) { C.TextFit(R.X + (R.W < 130.f ? 2.f : 10.f), R.Y + 23.f + 20.f * static_cast<float>(I), R.W - (R.W < 130.f ? 2.f : 12.f), Lines[I], Name, 18.f); }
+		// Trop peu de place pour tout le nom : il se lit dans la fiche, la case garde un grand signe et le compte
+		const bool bSign = Lines.Num() > 2 || (R.W < 130.f && BSComfort::Get().TextScale > 1.15f);
+		for (int32 I = 0; !bSign && I < Lines.Num(); ++I)
+		{
+			C.TextFit(R.X + (R.W < 130.f ? 2.f : 10.f), R.Y + 23.f + 20.f * static_cast<float>(I), R.W - (R.W < 130.f ? 2.f : 12.f), Lines[I], Name, 18.f);
+		}
+		if (bSign)
+		{
+			BSMenuHearth::PaintSign(C, Kind, {Mid.X, R.Y + 27.f}, 32.f, Mark);
+			const FString Count = bBench ? FString::FromInt(P->Stamps) : FString::FromInt(State.Works[Spot.Column].Have) + FString(TEXT(" / ")) + FString::FromInt(State.Works[Spot.Column].Cost);
+			C.Text(Mid.X, R.Y + 74.f, Count, BSMenuDraw::Number(18.f, Soft).Aligned(EBSMenuAlign::Center));
+			if (P->bWorn) { C.Circle({R.Right() - 14.f, Mid.Y}, 4.f, 0.f, Tint); }
+			if (It.Glow > 0.01f) { C.Frame(R.Grow(2.f), 2.f, SteelLight.WithA(0.95f * It.Glow)); }
+			return;
+		}
 		BSMenuHearth::PaintSign(C, Kind, {R.X + 21.f, R.Y + 67.f}, 21.f, Mark);
 		const bool bPaid = !bBench && State.Works[Spot.Column].Have >= State.Works[Spot.Column].Cost;
-		const FString Left = bBench ? Count(P->Stamps, TEXT(" poinçon"), TEXT(" poinçons")) : bPaid ? FString(TEXT("payé")) : FString::FromInt(State.Works[Spot.Column].Have) + FString(TEXT(" / ")) + FString::FromInt(State.Works[Spot.Column].Cost);
+		const FString Left = bBench ? Counted(P->Stamps, TEXT(" poinçon"), TEXT(" poinçons")) : bPaid ? FString(TEXT("payé")) : FString::FromInt(State.Works[Spot.Column].Have) + FString(TEXT(" / ")) + FString::FromInt(State.Works[Spot.Column].Cost);
 		if (!bBench && !bPaid && static_cast<float>(State.Works[Spot.Column].Cost) * 21.f < R.W - 66.f) { BSMenuHearth::PaintEmbers(C, R.X + 40.f, R.Y + 67.f, State.Works[Spot.Column].Have, State.Works[Spot.Column].Cost, Tint); }
 		else if (!bBench || R.W > 150.f) { C.Text(R.X + 40.f, R.Y + 74.f, Left, BSMenuDraw::Number(18.f, Soft)); }
 		else { C.Text(R.X + 40.f, R.Y + 74.f, FString::FromInt(P->Stamps), BSMenuDraw::Number(18.f, Soft)); }
@@ -629,7 +650,7 @@ void FBSMenuHearthScreen::PaintSheet(IBSMenuCanvas& C) const
 			else
 			{
 				Head(FString(TEXT("Bougie ")) + FString::FromInt(At + 1), FString(TEXT("Mèche froide")));
-				Say(At == State.Candles.Num() ? FString(TEXT("Encore ")) + Count(State.CandleCost - State.CandleHave, TEXT(" braise"), TEXT(" braises")) + FString(TEXT(". Elle gardera ton héros, ta vague et ce qui t'a eu.")) : FString(TEXT("Les autres d'abord.")), Soft);
+				Say(At == State.Candles.Num() ? FString(TEXT("Encore ")) + Counted(State.CandleCost - State.CandleHave, TEXT(" braise"), TEXT(" braises")) + FString(TEXT(". Elle gardera ton héros, ta vague et ce qui t'a eu.")) : FString(TEXT("Les autres d'abord.")), Soft);
 			}
 			Say(TEXT("Vingt-quatre bougies, une par heure de nuit. Elles ne donnent rien. Elles éclairent."), Dim);
 		}
@@ -685,11 +706,11 @@ void FBSMenuHearthScreen::PaintSheet(IBSMenuCanvas& C) const
 			Say(BSMenuHearth::KindUse(P->Kind), Dim);
 			if (P->Kind == FString(TEXT("lueur")) || P->Kind == FString(TEXT("voile"))) { Action = P->bWorn ? TEXT("Retirer") : TEXT("Porter"); }
 		}
-		else if (P->Stamps > 0) { Say(FString(TEXT("Gagne une partie avec ")) + Count(P->Stamps, TEXT(" poinçon"), TEXT(" poinçons")) + FString(TEXT(" en jeu, ou plus.")), Soft); if (P->Stamps > State.ShortStamps) { Say(TEXT("En partie complète seulement."), Dim); } }
+		else if (P->Stamps > 0) { Say(FString(TEXT("Gagne une partie avec ")) + Counted(P->Stamps, TEXT(" poinçon"), TEXT(" poinçons")) + FString(TEXT(" en jeu, ou plus.")), Soft); if (P->Stamps > State.ShortStamps) { Say(TEXT("En partie complète seulement."), Dim); } }
 		else if (bNamed && W != nullptr)
 		{
 			if (P->Kind != FString(TEXT("page"))) { Say(Catalog.HearthNote(P->Kind, P->Target), Soft); }
-			Say(W->Have >= W->Cost ? FString(PaidText) : FString(TEXT("Il manque ")) + Count(W->Cost - W->Have, TEXT(" braise."), TEXT(" braises.")), Dim);
+			Say(W->Have >= W->Cost ? FString(PaidText) : FString(TEXT("Il manque ")) + Counted(W->Cost - W->Have, TEXT(" braise."), TEXT(" braises.")), Dim);
 			if (!W->bWinsOnly) { Action = W->bChosen ? TEXT("Laisser faire") : TEXT("Attiser l'ouvrage"); }
 		}
 		else { Say(Before > 1 ? FString::FromInt(Before) + FString(TEXT(" paliers à rallumer avant lui.")) : FString(TEXT("Un palier à rallumer avant lui.")), Dim); }
@@ -739,7 +760,7 @@ void FBSMenuHearthScreen::PaintFoot(IBSMenuCanvas& C) const
 		if (bLit) { BSMenuHearth::PaintFlame(C, {Mid, R.Bottom() - 6.f - Tall}, 24.f, State.Candles[I].bWon ? GoldLight : Gold, Env.bReduceMotion ? 0.f : Time + 1.3f * static_cast<float>(I)); }
 		if (It.Glow > 0.01f) { C.Frame(R, 2.f, SteelLight.WithA(0.95f * It.Glow)); }
 	}
-	const FString Say = Count(State.Candles.Num(), TEXT(" bougie sur "), TEXT(" bougies sur ")) + FString::FromInt(State.CandleTotal) + (State.Nights > 0 ? FString(TEXT("  ·  ")) + Count(State.Nights, TEXT(" nuit veillée"), TEXT(" nuits veillées")) : FString());
+	const FString Say = Counted(State.Candles.Num(), TEXT(" bougie sur "), TEXT(" bougies sur ")) + FString::FromInt(State.CandleTotal) + (State.Nights > 0 ? FString(TEXT("  ·  ")) + Counted(State.Nights, TEXT(" nuit veillée"), TEXT(" nuits veillées")) : FString());
 	C.Text(Edge, 1062.f, Say, BSMenuDraw::Body(19.f, Soft));
 }
 
@@ -799,7 +820,7 @@ void FBSMenuHearthScreen::OnPaint(IBSMenuCanvas& C) const
 		const FString Full = W != nullptr ? W->Name : BenchName;
 		const FBSMenuTextStyle Name = BSMenuDraw::Title(bShort ? 24.f : NamePx, It.Glow > 0.5f ? Ink : Soft).Aligned(EBSMenuAlign::Center);
 		C.Text(R.X + R.W * 0.5f, R.Y + 38.f, !bShort ? Full : (W != nullptr ? W->Label : FString(TEXT("Banc"))), Name);
-		const FString Under = W == nullptr ? (State.bWon ? Count(State.Stamps, TEXT(" poinçon"), TEXT(" poinçons")) : FString(TEXT("fermé")))
+		const FString Under = W == nullptr ? (State.bWon ? Counted(State.Stamps, TEXT(" poinçon"), TEXT(" poinçons")) : FString(TEXT("fermé")))
 			: FString::FromInt(W->Lit) + FString(TEXT(" / ")) + FString::FromInt(W->Pieces.Num());
 		C.Text(R.X + R.W * 0.5f, R.Y + 67.f, Under, BSMenuDraw::Number(19.f, Dim).Aligned(EBSMenuAlign::Center));
 		if (It.Glow > 0.01f) { C.Frame(R.Grow(2.f), 2.f, SteelLight.WithA(0.95f * It.Glow)); }

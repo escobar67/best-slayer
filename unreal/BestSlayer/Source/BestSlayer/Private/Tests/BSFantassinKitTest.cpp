@@ -8,6 +8,7 @@
 #if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
 
 #include "BSCombatTestUtil.h"
+#include "Core/BSHoldLatch.h"
 #include "BSFakeHeroWorld.h"
 #include "BSHeroTestData.h"
 #include "Combat/BSFantassinKit.h"
@@ -28,6 +29,8 @@ namespace BSFantassinKitTestUtil
 	struct FWorld : public FBSFakeHeroWorld
 	{
 		TArray<uint64> Pulled;
+		TArray<uint64> Heroes;
+		virtual bool IsHero(uint64 Id) const override { return Heroes.Contains(Id); }
 		virtual void PullToward(uint64 Id, const FVector& Center, float Strength) override { Pulled.Add(Id); }
 	};
 
@@ -321,6 +324,33 @@ BS_TEST(FBSFantassinKitStormTest, "BestSlayer.Fantassin.TempeteDevorante")
 	BS_PASS;
 }
 
+/** Débordement : l'adversaire voit venir l'ultime (0,4 s) et porte l'Emprise 3 s ; un monstre, comme en solo. */
+BS_TEST(FBSFantassinKitDuelTest, "BestSlayer.Fantassin.EnDuel")
+{
+	FFantassinRig R;
+	const uint64 Foe = R.World.AddTarget(FVector(4, 0, 0));
+	const uint64 Beast = R.World.AddTarget(FVector(4, 2, 0));
+	R.World.Heroes.Add(Foe);
+	R.Kit.HoldUltWindup(0.4f);
+	R.Kit.HeroMarkS = 3.f;
+	R.Mark(Foe, 1);
+	R.Mark(Beast, 1);
+	R.Run(Ticks60(3.f) + 2);
+	BS_EQ("héros : effacée en 3 s", R.Kit.MarksOn(Foe), 0);
+	BS_EQ("monstre : encore là", R.Kit.MarksOn(Beast), 1);
+	R.Kit.GetGauge().SetCharge(R.C().ChargeMax);
+	R.Ultimate();
+	R.Run(Ticks60(0.4f));
+	BS_EQ("0,4 s pour réagir", R.Count(EBSFantassinEvent::UltRelease), 0);
+	BS_TRUE("protégé jusqu'au départ", R.Combat.IsInvulnerable());
+	R.Step();
+	BS_EQ("puis elle part", R.Count(EBSFantassinEvent::UltRelease), 1);
+	const float Held = R.C().UltWindup;
+	R.Kit.HoldUltWindup(0.1f);
+	BS_NEAR("ne raccourcit jamais", R.C().UltWindup, Held, 1e-4f);
+	BS_PASS;
+}
+
 BS_TEST(FBSFantassinKitStormEndTest, "BestSlayer.Fantassin.FinDeLaTempete")
 {
 	FFantassinRig R;
@@ -421,6 +451,48 @@ BS_TEST(FBSFantassinAbandonTest, "BestSlayer.Fantassin.Charge.AbandonThrowsNothi
 		R.Next.bAttackHeld = false;
 		R.Step();
 		BS_EQ("et part", R.CountCombat(EBSCombatEvent::LungeStart), 1);
+	}
+	BS_PASS;
+}
+
+// « Appuyer au lieu de Maintenir » : même boucle que les contrôleurs (Follow à chaque image, héros lu dans sa vraie simulation)
+BS_TEST(FBSFantassinLatchTest, "BestSlayer.Fantassin.Charge.AppuiAccrocheAuKO")
+{
+	for (const bool bFollow : {true, false})
+	{
+		FFantassinRig R;
+		FBSHoldLatch Latch;
+		double Now = 0.0;
+		bool bHeld = false;
+		const auto Play = [&](int32 Ticks)
+		{
+			for (int32 I = 0; I < Ticks; ++I)
+			{
+				if (bFollow && Latch.Follow(!R.Combat.IsDead())) { bHeld = false; }
+				R.Next.bAttackHeld = bHeld;
+				R.Step();
+				Now += 1.0 / 60.0;
+			}
+		};
+		BS_TRUE("l'appui frappe", Latch.Press(Now));
+		R.Next.bAttackPressed = true;
+		bHeld = true;
+		Play(30);
+		bHeld = Latch.Release(Now, true);
+		BS_TRUE("bouton rendu : l'attaque reste accrochée", bHeld && Latch.IsLatched());
+		Play(30);
+		BS_TRUE("et la charge monte sans la main", R.Combat.IsCharging());
+		FBSIncomingHit Deadly;
+		Deadly.Damage = 100000.f;
+		R.Combat.ReceiveHit(Deadly);
+		BS_TRUE("K.O.", R.Combat.IsDead());
+		Play(5);
+		BS_EQ("à terre : décrochée", Latch.IsLatched(), !bFollow);
+		R.Combat.Reset(0.5f, 1.f);
+		Play(120);
+		BS_EQ("au retour, rien n'est tenu à la place du joueur", bHeld, !bFollow);
+		BS_EQ("et aucune charge ne monte seule", R.Combat.IsCharging() && bFollow, false);
+		BS_TRUE("le prochain appui frappe au lieu de relâcher", !bFollow || Latch.Press(Now));
 	}
 	BS_PASS;
 }

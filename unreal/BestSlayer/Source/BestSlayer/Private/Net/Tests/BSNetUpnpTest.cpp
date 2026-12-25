@@ -1,5 +1,6 @@
 #include "../../Tests/BSTestMacros.h"
 #include "BSNetTestKit.h"
+#include "Net/BSNetCode.h"
 #include "Net/BSNetUpnp.h"
 
 #if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
@@ -29,6 +30,14 @@ namespace BSNetUpnpTestImpl
 		/** Ne connaît que les ouvertures sans fin (erreur 725). */
 		bool bForever = false;
 		std::string Mapped;
+		/** Ports déjà menés à un autre PC de la maison ; bSilent : la box remplacerait sans rien dire. */
+		std::vector<int32> Held;
+		bool bSilent = false;
+		bool IsHeld(const std::string& Request) const
+		{
+			for (const int32 P : Held) { if (Request.find("<NewExternalPort>" + std::to_string(P) + "<") != std::string::npos) { return true; } }
+			return false;
+		}
 		int32 Talks = 0;
 
 		virtual std::vector<FBSNetUpnpAnswer> Discover(const std::vector<std::string>& Messages, int32 TimeoutMs) override
@@ -57,7 +66,12 @@ namespace BSNetUpnpTestImpl
 			{
 				return Reply("<s:Envelope><s:Body><u:R><NewExternalIPAddress>" + External + "</NewExternalIPAddress></u:R></s:Body></s:Envelope>");
 			}
-			if (Request.find("#AddPortMapping\"") != std::string::npos && !bRefuse)
+			if (Request.find("#GetSpecificPortMappingEntry\"") != std::string::npos)
+			{
+				return bSilent && IsHeld(Request) ? Reply("<s:Body><NewInternalPort>24680</NewInternalPort><NewInternalClient>192.168.1.31</NewInternalClient></s:Body>")
+					: Reply("<UPnPError><errorCode>714</errorCode></UPnPError>", 500);
+			}
+			if (Request.find("#AddPortMapping\"") != std::string::npos && !bRefuse && (bSilent || !IsHeld(Request)))
 			{
 				if (bForever && Request.find("<NewLeaseDuration>0<") == std::string::npos)
 				{
@@ -95,6 +109,22 @@ BS_TEST(FBSNetUpnpOpenTest, "BestSlayer.Net.Upnp.Ouverture")
 	FFakeGateway Old;
 	Old.bForever = true;
 	BS_TRUE("box qui n'ouvre que sans fin", BSNetUpnp::Open(Old, 24680, C).IsMapped());
+	// Deux PC derrière la même box : le second prend le port d'à côté, et son code le dit
+	for (const bool bSilent : {false, true})
+	{
+		FFakeGateway Shared;
+		Shared.Held = {24680, 24681};
+		Shared.bSilent = bSilent;
+		const FBSNetUpnpResult Second = BSNetUpnp::Open(Shared, 24680, C);
+		BS_TRUE("port d'à côté", Second.IsMapped() && Second.Gateway.OuterPort == 24682);
+		BS_TRUE("mené au port du jeu", Shared.Mapped.find("<NewExternalPort>24682<") != std::string::npos && Shared.Mapped.find("<NewInternalPort>24680<") != std::string::npos);
+		BS_TRUE("le code le dit", BSNetCode::Read(BSNetCode::Make(Second.PublicAddress, Second.Gateway.OuterPort - C.Port)).PortStep == 24682 - C.Port);
+		Shared.Mapped.clear();
+		BS_TRUE("renouvelé au même endroit", BSNetUpnp::Renew(Shared, Second.Gateway, 24680, C) && Shared.Mapped.find("<NewExternalPort>24682<") != std::string::npos);
+		BS_TRUE("refermé", BSNetUpnp::Close(Shared, Second.Gateway, 24680) && Shared.Mapped.empty());
+		Shared.Held = {24680, 24681, 24682, 24683, 24684, 24685};
+		BS_TRUE("tous pris : dit", BSNetUpnp::Open(Shared, 24680, C).Nat == EBSNetNat::Failed);
+	}
 	BS_TRUE("durée zéro acceptée", Old.Mapped.find("<NewLeaseDuration>0<") != std::string::npos);
 	BS_PASS;
 }

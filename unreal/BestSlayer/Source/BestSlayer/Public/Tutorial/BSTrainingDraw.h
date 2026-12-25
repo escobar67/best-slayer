@@ -5,6 +5,10 @@
 #include "CoreMinimal.h"
 #include "Hero/Common/BSFlatJson.h"
 #include "Tutorial/BSTutorialModel.h"
+#include "UI/BSHudModels.h"
+#include "UI/Hud/BSRunHudCaptions.h"
+#include "UI/Hud/BSRunHudFocus.h"
+#include "UI/Hud/BSRunHudGauges.h"
 #include "UI/Menus/BSMenuDraw.h"
 #include "UI/Menus/BSMenuHub.h"
 
@@ -43,6 +47,14 @@ struct FBSTrainingHero
 	float Ultimate = 0.f;
 	/** Écart du viseur pendant l'attaque (0..1). */
 	float Spread = 0.f;
+	/** Rythme et chaleur, second appui et croissants : ce que montre le HUD de partie. */
+	FBSRunHudBeat Beat;
+	FString Again;
+	float AgainS = 0.f;
+	float AgainShare = 0.f;
+	FBSRunHudCrescents Crescents;
+	/** Pince posée sur la cible verrouillée. */
+	FBSLockSpot Lock;
 };
 
 /** Affichage par-dessus le jeu, sans focus : le widget lui donne le temps et le dessine. */
@@ -58,11 +70,24 @@ public:
 	/** Option « Taille du HUD » du joueur (0,8 à 1,3). */
 	float Scale = 1.f;
 	float Time = 0.f;
-	void Tick(float Dt) { Time += Dt; OnTick(Dt); }
+	/** Le même HUD qu'en partie : vie, viseur, sons écrits. */
+	FBSHealthBarModel Life;
+	FBSRunHudFocus Focus;
+	FBSRunHudCaptions Captions;
+	bool bCaptions = false;
+	/** Oreille du joueur, pour dire d'où vient un son. */
+	FVector Ear = FVector::ZeroVector;
+	float EarYaw = 0.f;
+	/** Éclat d'une capacité revenue (1 → 0), dans l'ordre des plaques. */
+	float ReadyFlash[FBSRunHudFocus::Skills] = {0.f, 0.f, 0.f};
+	void Tick(float Dt);
 	virtual void Paint(IBSMenuCanvas& C) const = 0;
 
 protected:
 	virtual void OnTick(float) {}
+
+private:
+	float WasReady[FBSRunHudFocus::Skills] = {1.f, 1.f, 1.f};
 };
 
 /**
@@ -74,7 +99,15 @@ class BESTSLAYER_API FBSTrainingScaled : public IBSMenuCanvas
 public:
 	FBSTrainingScaled(IBSMenuCanvas& InOut, float InScale, float InHook) : Out(InOut), K(InScale), Hook(InHook) {}
 	virtual float Width() const override { return Out.Width() / K; }
-	virtual float TextWidth(const FString& Text, const FBSMenuTextStyle& Style) const override { return Out.TextWidth(Text, Style.At(TextPx(Style.Px))) / K; }
+	virtual float Reduction() const override { return Out.Reduction() * K; }
+	virtual float TextWidth(const FString& Text, const FBSMenuTextStyle& Style) const override
+	{
+		const bool bWas = Out.bExactText;
+		Out.bExactText = bWas || bExactText;
+		const float W = Out.TextWidth(Text, Style.At(TextPx(Style.Px))) / K;
+		Out.bExactText = bWas;
+		return W;
+	}
 	virtual FBSMenuPoint ImageSize(const FString& Path) const override { return Out.ImageSize(Path); }
 
 protected:
@@ -83,15 +116,35 @@ protected:
 	virtual void DrawImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint) override { Out.Image(Path, Big(R), Uv, Tint); }
 	virtual void DrawTextLine(float X, float BaselineY, const FString& Text, const FBSMenuTextStyle& Style, float TextScale) override;
 	virtual void DrawGlow(const FBSMenuRect& R, float Spread, const FBSMenuColor& C) override { Out.Glow(Big(R), Spread * K, C); }
+	virtual void DrawPoly(const TArray<FBSMenuPoint>& Points, const FBSMenuColor& C) override { Out.Poly(Big(Points), C); }
+	virtual void DrawStroke(const TArray<FBSMenuPoint>& Points, float T, const FBSMenuColor& C) override { Out.Stroke(Big(Points), T * K, C); }
+	virtual void DrawMesh(const FBSMenuMeshRef& M, const FBSMenuPlace& At, float Alpha) override { Out.Mesh(M, {At.K * K, At.X * K, DownY(At.Y)}, Alpha); }
 
 private:
 	IBSMenuCanvas& Out;
 	float K;
 	float Hook;
-	/** HUD réduit : le texte s'arrête à 18 px, sous quoi il ne se lit plus. */
-	float TextPx(float Px) const { return FMath::Max(Px * K, FMath::Min(Px, 18.f)); }
+	/** HUD réduit : le texte s'arrête à 20 px, sous quoi il ne se lit plus du canapé ; la lettre d'une touche suit la touche. */
+	float TextPx(float Px) const { return bExactText ? Px * K : FMath::Max(Px * K, FMath::Min(Px, 20.f)); }
 	float DownY(float Y) const { return Hook + (Y - Hook) * K; }
+	TArray<FBSMenuPoint> Big(const TArray<FBSMenuPoint>& Points) const
+	{
+		TArray<FBSMenuPoint> Moved;
+		for (const FBSMenuPoint& P : Points) { Moved.Add(FBSMenuPoint{P.X * K, DownY(P.Y)}); }
+		return Moved;
+	}
 	FBSMenuRect Big(const FBSMenuRect& R) const { return FBSMenuRect{R.X * K, DownY(R.Y), R.W * K, R.H * K}; }
+};
+
+/** Surface plus étroite que l'écran : ce qui se centre sur Width() se centre dans la place qu'un panneau laisse. */
+class BESTSLAYER_API FBSTrainingRoom final : public FBSTrainingScaled
+{
+public:
+	FBSTrainingRoom(IBSMenuCanvas& InOut, float InRoom) : FBSTrainingScaled(InOut, 1.f, 0.f), Room(InRoom) {}
+	virtual float Width() const override { return Room; }
+
+private:
+	float Room;
 };
 
 namespace BSTrainingDraw
@@ -102,10 +155,18 @@ namespace BSTrainingDraw
 	/** Suite de pastilles de touches ; renvoie le bord droit. */
 	BESTSLAYER_API float Keys(IBSMenuCanvas& C, float X, float BaselineY, const TArray<FString>& Names);
 	BESTSLAYER_API float KeysWidth(const IBSMenuCanvas& C, const TArray<FString>& Names);
-	/** Texte centré sur un voile sombre qui s'éteint aux deux bouts, filet teinté dessous. */
-	BESTSLAYER_API void Ribbon(IBSMenuCanvas& C, float BaselineY, const FString& Text, const FBSMenuTextStyle& Style, const FBSMenuColor& Tint);
-	/** Vie, dash, compétence et ultime, en bas au centre des Room premiers pixels (un panneau ouvert prend le reste). */
-	BESTSLAYER_API void Vitals(IBSMenuCanvas& C, const FBSTrainingHero& Hero, bool bPad, bool bShield, float Room, const FBSMenuColor& LowTint);
+	/** Texte centré (sur Mid, sinon sur l'écran) dans un voile sombre qui s'éteint aux deux bouts, filet teinté dessous. */
+	BESTSLAYER_API void Ribbon(IBSMenuCanvas& C, float BaselineY, const FString& Text, const FBSMenuTextStyle& Style, const FBSMenuColor& Tint, float Mid = -1.f);
+	/** Autour du viseur : rythme, esquive, capacité revenue. Zoom : option « Taille du HUD ». */
+	BESTSLAYER_API void Around(IBSMenuCanvas& C, const IBSTrainingOverlay& View, float Zoom);
+	/**
+	 * Lame, capacités et sons écrits de la partie (BSRunHudGauges), à la même place. LowTint : rouge vu par ce joueur ; Wanted et
+	 * WantedWord : action demandée par la leçon et son nom, écrit à côté de sa plaque ; bShield : le héros ne perd pas de vie.
+	 */
+	BESTSLAYER_API void Vitals(IBSMenuCanvas& C, const IBSTrainingOverlay& View, float Zoom, const FBSMenuColor& LowTint, bool bShield = false,
+		const FString& Wanted = FString(), const FString& WantedWord = FString());
+	/** Place du bloc du héros sur une surface large de W. */
+	BESTSLAYER_API FBSMenuRect HeroRoom(float W, float Zoom);
 	/** Image d'assets/ui d'une pièce du kit (« skill », « ultimate », « dash »). */
 	BESTSLAYER_API FString KitIcon(const FString& HeroId, const FString& Piece);
 	/** Voile et panneau titré ; K : avancée de l'entrée (0..1). */

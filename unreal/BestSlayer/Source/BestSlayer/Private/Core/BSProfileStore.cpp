@@ -59,6 +59,7 @@ namespace BSProfileStoreDetail
 		Out.Set("boss_ids", M.Bosses);
 		Out.Set("banc", M.Stamps);
 		Out.Set("essais", M.Tried);
+		if (M.Pace < 1.0) { Out.Set("pace", M.Pace); }
 		return Out;
 	}
 
@@ -85,6 +86,7 @@ namespace BSProfileStoreDetail
 		M.Bosses = V["boss_ids"].AsText();
 		M.Stamps = Int(V["banc"]);
 		M.Tried = V["essais"].AsText();
+		M.Pace = V["pace"].AsDouble(1.0);
 		return M;
 	}
 
@@ -106,14 +108,18 @@ namespace BSProfileStoreDetail
 	/** Arrondi au dixième, comme snappedf(x, 0.1). */
 	double Tenth(double V) { return std::floor(V / 0.1 + 0.5) * 0.1; }
 
-	/** Meilleur temps : la plus petite durée d'une victoire. */
-	void Best(FBSSaveValue& V, double Duration)
+	/**
+	 * Meilleur temps : la plus petite durée d'une victoire. Une victoire à pleine vitesse passe toujours devant une partie
+	 * ralentie, qui garde sa marque (« best_pace », écrite seulement quand elle existe).
+	 */
+	void Best(FBSSaveValue& V, const FBSMatchMeasures& M)
 	{
 		const double Before = V["best_time"].AsDouble();
-		if (Before <= 0.0 || Duration < Before)
-		{
-			V.Set("best_time", Duration);
-		}
+		const bool bSlow = M.Pace < 0.999;
+		const bool bWasSlow = V["best_pace"].AsDouble(1.0) < 0.999;
+		if (Before > 0.0 && (bSlow != bWasSlow ? bSlow : M.Duration >= Before)) { return; }
+		V.Set("best_time", M.Duration);
+		if (bSlow || bWasSlow) { V.Set("best_pace", bSlow ? M.Pace : 1.0); }
 	}
 }
 
@@ -846,6 +852,7 @@ FBSProfileSummary FBSProfileStore::Summary() const
 	Out.GoldEarned = S["gold_earned"].AsInt();
 	Out.TimePlayed = S["time_played"].AsDouble();
 	Out.BestTime = S["best_time"].AsDouble();
+	Out.BestPace = S["best_pace"].AsDouble(1.0);
 	Out.BestLevel = Int(S["best_level"]);
 	Out.Pm = Int(Profile["meta"]["pm"]);
 	Out.Rank = BSMetaModel::RankProgress(Out.Pm, Config.Meta);
@@ -1019,7 +1026,7 @@ void FBSProfileStore::AddHeroStats(EBSMatchResult Result, const FBSMatchMeasures
 	H.Set("best_time", H["best_time"].AsDouble());
 	if (Result == EBSMatchResult::Won)
 	{
-		BSProfileStoreDetail::Best(H, M.Duration);
+		BSProfileStoreDetail::Best(H, M);
 	}
 }
 
@@ -1045,7 +1052,7 @@ bool FBSProfileStore::Count(const FUnkept& Match)
 	Stats.Set("best_level", std::max<int64>(Stats["best_level"].AsInt(), M.Level));
 	if (Result == EBSMatchResult::Won)
 	{
-		Best(Stats, M.Duration);
+		Best(Stats, M);
 	}
 	AddHeroStats(Result, M);
 	if (!Match.Id.empty())

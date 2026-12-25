@@ -43,6 +43,8 @@ namespace BSMenuFormat
 	BESTSLAYER_API FString Clock(float Seconds);
 	/** « 12:34 » ou « — » pour une durée nulle (record jamais posé). */
 	BESTSLAYER_API FString ClockOrDash(float Seconds);
+	/** Record de temps ; posé en jeu ralenti, il dit à quelle vitesse : « 12:34 à 80 % ». */
+	BESTSLAYER_API FString RecordTime(float Seconds, float Pace);
 	/** Multiplicateur en pourcentage signé : 1,24 → « +24 % », 0,92 → « −8 % », 1 → « 0 % ». */
 	BESTSLAYER_API FString SignedPercent(float Multiplier);
 	/** Part 0..1 : « 42 % », « < 1 % » plutôt que « 0 % » pour une part non nulle. */

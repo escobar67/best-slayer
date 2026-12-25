@@ -319,15 +319,17 @@ namespace BSRunOfferBoardDetail
 			C.Text(Cx, Y, I == 1 && NameLines.Num() > 2 ? NameLines[I] + FString(TEXT(" …")) : NameLines[I], Name);
 			Y += 30.f;
 		}
-		FString Tags;
+		// Une carte croisée dit d'abord ce qu'elle marie
+		FString Tags = BSMenuFormat::Upper(More.Families);
 		for (const EBSCardTag T : BSOfferMath::TagsFor(Item))
 		{
+			if (!More.Families.IsEmpty()) { break; }
 			const FString Next = Tags.IsEmpty() ? TagOf(T) : Tags + FString(TEXT("  ·  ")) + TagOf(T);
 			if (C.TextWidth(Next, BSMenuDraw::Label(18.f)) <= R.W - 36.f) { Tags = Next; }
 		}
 		if (!Tags.IsEmpty())
 		{
-			C.Text(Cx, Y, Tags, BSMenuDraw::Label(18.f, BSMenuTint::Steel).Aligned(EBSMenuAlign::Center));
+			C.Text(Cx, Y, Tags, BSMenuDraw::Label(18.f, More.Families.IsEmpty() ? BSMenuTint::Steel : BSMenuTint::Gold).Aligned(EBSMenuAlign::Center));
 			Y += 12.f;
 		}
 		else { Y -= 16.f; }
@@ -487,13 +489,41 @@ FBSMenuRect BSRunOfferBoard::RerollRect(float Width)
 	return FBSMenuRect{(Width - 340.f) * 0.5f, CardTop + CardH + 34.f, 340.f, 46.f};
 }
 
+namespace BSRunOfferBoardDetail
+{
+	/** Moment de la sortie où les autres cartes sont parties et où la carte prise est encore pleine. */
+	constexpr float HoldShare = 0.55f;
+	/** Fin de la sortie, une fois la carte lue (s). */
+	constexpr float LeaveS = BSRunOfferBoard::ExitS * (1.f - HoldShare);
+}
+
+float BSRunOfferBoard::ExitShare(float Age, bool bReveal)
+{
+	using namespace BSRunOfferBoardDetail;
+	if (!bReveal) { return FMath::Clamp(Age / ExitS, 0.f, 1.f); }
+	const float Late = Age - (RevealS - LeaveS);
+	return Late <= 0.f ? FMath::Clamp(Age / ExitS, 0.f, HoldShare) : FMath::Min(HoldShare + Late / ExitS, 1.f);
+}
+
+float BSRunOfferBoard::SkipReveal(float Age, bool bReveal)
+{
+	return bReveal && Age >= RevealSkipAfterS ? FMath::Max(Age, RevealS - BSRunOfferBoardDetail::LeaveS) : Age;
+}
+
+bool BSRunOfferBoard::IsReveal(const TArray<FBSRunOfferExtra>& Extras, int32 Chosen, bool bBoss)
+{
+	return !bBoss && Extras.IsValidIndex(Chosen) && Extras[Chosen].bFaceDown;
+}
+
 void BSRunOfferBoard::Paint(IBSMenuCanvas& C, const FBSRunOfferView& V)
 {
 	using namespace BSRunOfferBoardDetail;
 	const float Wide = C.Width();
 	const float Mid = Wide * 0.5f;
 	const bool bOut = V.Exit >= 0.f;
-	const float Veil = V.Scrim * (bOut && V.Waiting == 0 ? 1.f - V.Exit : 1.f);
+	// Carte révélée : le voile et le titre tiennent pendant qu'on la lit, puis partent avec elle
+	const float Stay = !bOut ? 1.f : (V.bReveal ? FMath::Min((1.f - V.Exit) / (1.f - HoldShare), 1.f) : 1.f - V.Exit);
+	const float Veil = V.Scrim * (bOut && V.Waiting == 0 ? Stay : 1.f);
 	// Le jeu reste visible derrière : voile sombre et bords plus denses, jamais d'image plein écran
 	C.Box({0.f, 0.f, Wide, IBSMenuCanvas::Height}, Ink.WithA(0.6f * Veil));
 	C.Gradient({0.f, 0.f, Wide, IBSMenuCanvas::Height}, false, {{0.f, Ink.WithA(0.6f * Veil)}, {0.35f, Ink.WithA(0.f)}, {0.65f, Ink.WithA(0.f)}, {1.f, Ink.WithA(0.65f * Veil)}});
@@ -505,7 +535,7 @@ void BSRunOfferBoard::Paint(IBSMenuCanvas& C, const FBSRunOfferView& V)
 	}
 	const float TitleIn = BSMenuDraw::Ease(V.SinceOpen, 0.f, 0.3f);
 	{
-		const FBSMenuLayer L(C, (bOut ? 1.f - V.Exit : TitleIn) * V.Scrim, 0.f, V.bReduceMotion ? 0.f : (1.f - TitleIn) * 12.f);
+		const FBSMenuLayer L(C, (bOut ? Stay : TitleIn) * V.Scrim, 0.f, V.bReduceMotion ? 0.f : (1.f - TitleIn) * 12.f);
 		const FBSMenuColor Tone = V.bBoss ? BSMenuTint::GoldLight : BSMenuTint::Ink;
 		const FBSMenuTextStyle S = BSMenuDraw::Title(66.f, Tone).Aligned(EBSMenuAlign::Center);
 		C.Text(Mid, CardTop - 78.f, Title, S);

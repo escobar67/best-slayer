@@ -112,6 +112,8 @@ struct BESTSLAYER_API FBSDemain9HitInfo
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Demain-9") FVector Direction = FVector::ForwardVector;
 	/** Coup renforcé par une esquive lue. */
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Demain-9") bool bEmpowered = false;
+	/** Numéro de la frappe (FBSKitHit::Blow) : le même pour tous les ennemis qu'elle touche. */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Demain-9") int32 Blow = 0;
 	/** Point d'impact à la surface de la cible, à mi-hauteur du corps (cm). */
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Demain-9") FVector ImpactPoint = FVector::ZeroVector;
 	/** Corps de la cible au moment du coup : pieds, rayon et hauteur (cm). */

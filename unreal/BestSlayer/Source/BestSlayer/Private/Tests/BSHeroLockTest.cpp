@@ -221,12 +221,44 @@ BS_TEST(FBSHeroLockFlickTest, "BestSlayer.Camera.Cible.Gestes")
 				Many.Press(Dt);
 				Many.Wait(0.4f, Fps);
 				Flick(Many, Deg, Seconds);
-				Many.Wait(0.4f, Fps);
+				Many.Wait(0.6f, Fps);
 				BS_EQ("cinq cibles : la voisine, une seule, et gardée", Many.Lock.GetTarget(), 2);
 				Flick(Many, -Deg, Seconds);
 				Many.Wait(0.4f, Fps);
 				BS_EQ("puis retour", Many.Lock.GetTarget(), 1);
 			}
+		}
+		// La main change de cible, se repose un instant, puis revient au milieu du tapis : ce retour ne demande rien
+		for (const float Pause : {0.f, 0.06f, 0.1f, 0.15f, 0.25f, 0.4f})
+		{
+			for (const float Seconds : {0.15f, 0.3f, 0.6f})
+			{
+				FLockScene S;
+				S.Foes = {LockFoe(1, -25.f, 8.f), LockFoe(2, 0.f, 8.f), LockFoe(3, 25.f, 8.f)};
+				S.Press(Dt);
+				S.Wait(0.8f, Fps);
+				Flick(S, 40.f, 0.12f);
+				S.Wait(Pause, Fps);
+				Flick(S, -35.f, Seconds);
+				S.Wait(0.2f, Fps);
+				BS_EQ("retour de la main : la cible choisie reste", S.Lock.GetTarget(), 3);
+				Flick(S, -30.f, 0.12f);
+				S.Wait(0.2f, Fps);
+				BS_EQ("le geste suivant, lui, compte", S.Lock.GetTarget(), 2);
+			}
+		}
+		// Deux gestes du même côté, main relevée du tapis entre les deux
+		for (const float Pause : {0.12f, 0.2f, 0.3f})
+		{
+			FLockScene S;
+			S.Foes = {LockFoe(1, 0.f, 8.f), LockFoe(2, 20.f, 8.f), LockFoe(3, 40.f, 8.f)};
+			S.Press(Dt);
+			S.Wait(0.8f, Fps);
+			Flick(S, 30.f, 0.1f);
+			S.Wait(Pause, Fps);
+			Flick(S, 30.f, 0.1f);
+			S.Wait(0.2f, Fps);
+			BS_EQ("deux gestes du même côté : deux cibles plus loin", S.Lock.GetTarget(), 3);
 		}
 		for (const float DegS : {90.f, 180.f, 300.f})
 		{

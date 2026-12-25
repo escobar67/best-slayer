@@ -203,6 +203,11 @@ bool UBSHeroCombatComponent::IsAlive(uint64 Id) const
 	return Hittable ? Hittable->CanReceiveHeroHit() : A->ActorHasTag(EnemyTag);
 }
 
+bool UBSHeroCombatComponent::IsHero(uint64 Id) const
+{
+	return Cast<IBSHeroDamageable>(KnownActor(Id)) != nullptr;
+}
+
 bool UBSHeroCombatComponent::IsWindingUp(uint64 Id) const
 {
 	const ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(KnownActor(Id));

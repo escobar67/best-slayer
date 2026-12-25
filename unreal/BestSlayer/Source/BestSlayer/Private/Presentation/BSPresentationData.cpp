@@ -233,6 +233,9 @@ bool FBSPresentationData::Load(const FString& Path, FBSPresentationData& Out, TA
 			Num(Corner, TEXT("fov_add_deg"), R.CornerFovAddDeg);
 			Num(Corner, TEXT("fov_ceiling_deg"), R.CornerCeilingDeg);
 			Num(Corner, TEXT("drop_m"), R.CornerDropM);
+			Num(Corner, TEXT("shoulder"), R.CornerShoulder);
+			Num(Corner, TEXT("hold_s"), Out.BossPace.CornerHoldS);
+			Num(Corner, TEXT("back_m_s"), Out.BossPace.CornerBackMS);
 			Num(Corner, TEXT("tall_from_m"), R.TallFromM);
 			Num(Corner, TEXT("tall_full_m"), R.TallFullM);
 			Num(Corner, TEXT("free_from_m"), R.CornerFromM);

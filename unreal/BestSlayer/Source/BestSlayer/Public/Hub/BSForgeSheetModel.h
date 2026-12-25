@@ -73,10 +73,10 @@ namespace BSForgeSheetModel
 	BESTSLAYER_API FString Delta(const FBSForgeShown& Before, const FBSForgeShown& After);
 	/**
 	 * Effet de ces stats d'objet sur le héros, sur une copie : la première stat de la table qui change, ou à défaut la
-	 * première visée. bValid faux si aucune n'est connue du héros. Text traduit les clés « sheet.* ».
+	 * première visée. Times −1 : ce que le héros perd si l'objet part. bValid faux si aucune n'est connue du héros. Text traduit les clés « sheet.* ».
 	 */
 	BESTSLAYER_API FBSForgeStatLine Preview(const FBSItemStatMap& StatMap, const FBSHeroStats& Stats, const TArray<FBSItemStat>& ItemStats,
-		const FBSForgeStatScales& Scales, const FBSMenuTexts& Texts);
+		const FBSForgeStatScales& Scales, const FBSMenuTexts& Texts, int32 Times = 1);
 
 	/** Emblème d'un objet (chemin d'assets/ui) d'après `cards/card_art.json` : Unique, objet, pièce du kit, famille, repli. */
 	BESTSLAYER_API FString ItemEmblem(const FBSFlatJson& CardArt, const FBSItemDef& Item);
@@ -99,7 +99,11 @@ enum class EBSForgeRowKind : uint8
 	Mutation,
 	/** Mutations encore fermées : une seule ligne. */
 	Locked,
-	Enchant
+	Enchant,
+	/** Dette de la Faille, relance de cartes (onglet de l'arme), objet à brûler (onglet des objets). */
+	Debt,
+	Reroll,
+	Burn
 };
 
 struct BESTSLAYER_API FBSForgeSheetRow
@@ -108,8 +112,12 @@ struct BESTSLAYER_API FBSForgeSheetRow
 	/** Demande à la forge : « track:<voie> », mutation ou bonus. Vide si la ligne est verrouillée. */
 	FString Action;
 	FString Id;
+	/** Mutations d'un héros : celles d'une même paire s'excluent. */
+	FString Pair;
 	FString Label;
 	FString Desc;
+	/** Ce que ça coûte en plus du prix, dit dans la fiche. */
+	FString Note;
 	/** Illustration (chemin d'assets/ui). */
 	FString Art;
 	FBSForgeStatLine Line;
@@ -151,6 +159,19 @@ struct BESTSLAYER_API FBSForgeSheet
 	int32 WeaponRank = 0;
 	int32 WeaponMax = 0;
 	TArray<FBSForgeSheetRow> Rows;
+	/** Mutations propres au héros, par paires ; vide : l'onglet n'existe pas. */
+	TArray<FBSForgeSheetRow> Mutations;
+	int32 MutationsHeld = 0;
+	int32 MutationMax = 0;
+	/** Une mutation se paie tout de suite. */
+	bool MutationReady() const
+	{
+		for (const FBSForgeSheetRow& Row : Mutations)
+		{
+			if (Row.CanBuy()) { return true; }
+		}
+		return false;
+	}
 	TArray<FBSForgeSheetItem> Items;
 	/** Bourse, dans l'ordre d'affichage (Need = 0). */
 	TArray<FBSForgeCost> Purse;

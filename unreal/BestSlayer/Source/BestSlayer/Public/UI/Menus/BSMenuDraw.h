@@ -45,6 +45,12 @@ namespace BSMenuDraw
 	/** Largeur d'une pastille de touche. */
 	BESTSLAYER_API float KeyWidth(const IBSMenuCanvas& C, const FString& Key);
 	BESTSLAYER_API void Key(IBSMenuCanvas& C, float X, float BaselineY, const FString& Name);
+	/** Hauteur d'une touche dessinée au fil d'un texte ; suit la taille des textes choisie par le joueur. */
+	BESTSLAYER_API float KeyHeight(const IBSMenuCanvas& C);
+	/** Hauteur H, ou plus si la surface est réduite : la lettre d'une touche fait toujours 18 px à l'écran. */
+	BESTSLAYER_API float KeyHeight(const IBSMenuCanvas& C, float H);
+	/** Étiquette au bout d'une entrée de menu : une touche dessinée si c'en est une, sinon un mot encadré (« NOUVEAU »). */
+	BESTSLAYER_API void Tag(IBSMenuCanvas& C, float X, float MidY, const FString& Text, const FBSMenuColor& Tint);
 	/** Rangée de losanges de difficulté : Filled pleins sur Total. */
 	BESTSLAYER_API void Pips(IBSMenuCanvas& C, float X, float BaselineY, int32 Filled, int32 Total, const FBSMenuColor& Tint);
 

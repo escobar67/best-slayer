@@ -7,6 +7,7 @@
 #include "Match/BSMatchPlay.h"
 #include "UI/BSCombatHud.h"
 #include "UI/BSHudModels.h"
+#include "UI/BSHudReading.h"
 #include "UI/Hud/BSRunHudGauges.h"
 #include "BSMatchHud.generated.h"
 
@@ -66,7 +67,11 @@ public:
 		bFeed = Box.W > 0.f;
 		if (bFeed) { FeedBox = Box; } // gardée à la disparition : le repère redescend en glissant
 	}
-	bool IsAnnouncing() const { return Wave.Banner().Kind != EBSBannerKind::None; }
+	bool IsAnnouncing() const { return Reading.News.IsShowing() || Show.CardAge < Show.CardS; }
+	/** Part du HUD de progression encore montrée : il s'efface avec le calme. */
+	float CalmAlpha() const { return Reading.Calm.Alpha(); }
+	/** Part gardée pendant un coup de boss : niveau, ressources et objets attendent. */
+	float StillAlpha() const { return Reading.Still(); }
 	/** Place de la vie et des capacités (hud.json), et confort choisi par le joueur. */
 	FBSRunHudGaugeLayout GaugeLayout() const;
 	bool WantsOfferReserve() const { return bOfferReserve; }
@@ -175,6 +180,12 @@ private:
 	/** Touche choisie par le joueur pour cette action, sur l'appareil qu'il tient. */
 	FString KeyLabel(const TCHAR* ActionId) const;
 	bool OnPad() const;
+
+	/** Calme, viseur, annonces et sons écrits : les mêmes que chez l'invité. */
+	void WatchReading(const ABSMatchDirector& D, float Dt);
+	FBSHudReading Reading;
+	/** Dernière annonce de la partie déjà lue (FBSMatchToast::Serial). */
+	int32 HeardToast = 0;
 
 	static constexpr int32 SlotCount = 3;
 	FSlot Slots[SlotCount];

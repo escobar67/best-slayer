@@ -1,11 +1,19 @@
 {
-	"_doc": "Butin des quatre affixes d'Élite propres à Unreal ; un matériau rare monte d'un rang au son (rarete_2).",
+	"_doc": "Cendre et Poussière : leur vrai usage dans Unreal (Brasier et Dette de la Faille, à la forge). Butin des quatre affixes d'Élite propres à Unreal ; un matériau rare monte d'un rang au son (rarete_2).",
 	"_nouveau": [
 		"sources.elite.by_affix.permutant",
 		"sources.elite.by_affix.remanent",
 		"sources.elite.by_affix.parasite",
 		"sources.elite.by_affix.galvanisant"
 	],
+	"resources": {
+		"ash": {
+			"usage": "Brasier de la forge : brûle un objet, rend sa braise."
+		},
+		"rift_dust": {
+			"usage": "Dette de la Faille, à la forge : efface un coup mortel."
+		}
+	},
 	"sources": {
 		"elite": {
 			"by_affix": {

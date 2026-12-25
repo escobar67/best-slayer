@@ -17,6 +17,8 @@ namespace
 {
 	/** Un autre boss ne prend l'image que s'il est nettement plus près : deux boss à égale distance ne se la disputent pas. */
 	constexpr double BossCameraSwitch = 0.75;
+	/** Image relevée d'au moins cela (degrés) : un bras qui va et vient la ferait pomper, il reste donc court un moment. */
+	constexpr float BossCameraRaisedDeg = 1.f;
 }
 
 const ABSBossBase* FBSBossCamera::Choose(const ACharacter& Hero, double RangeCm)
@@ -37,7 +39,7 @@ const ABSBossBase* FBSBossCamera::Choose(const ACharacter& Hero, double RangeCm)
 	return Best;
 }
 
-void FBSBossCamera::Update(const ACharacter& Hero, const USpringArmComponent& Boom, float VerticalFovDeg, const FBSCameraData& Data, float DeltaSeconds)
+void FBSBossCamera::Update(const ACharacter& Hero, USpringArmComponent& Boom, float VerticalFovDeg, const FBSCameraData& Data, float DeltaSeconds)
 {
 	const FBSPresentationData& P = FBSPresentationData::Get();
 	const FBSGameSettings& Mine = UBSSettingsSubsystem::Current();
@@ -53,10 +55,12 @@ void FBSBossCamera::Update(const ACharacter& Hero, const USpringArmComponent& Bo
 	FBSBossFraming Rules = P.BossFraming;
 	// Un champ qui respire donne le mal de mer à ceux qui ont demandé des mouvements réduits
 	if (Mine.bReduceMotion) { Rules.FovAddDeg = 0.f; }
+	UBSHeroArmComponent* Own = Cast<UBSHeroArmComponent>(&Boom);
 	const USkeletalMeshComponent* Mesh = Framed ? Framed->GetMesh() : nullptr;
 	if (!Mesh || !Mine.bBossFraming)
 	{
 		Lens.Step(Rules, P.BossPace, nullptr, DeltaSeconds);
+		if (Own) { Own->SetBossStance(Lens.Shoulder.Value * 100.f, 0.f); }
 		return;
 	}
 
@@ -78,7 +82,6 @@ void FBSBossCamera::Update(const ACharacter& Hero, const USpringArmComponent& Bo
 	// Place libre derrière le joueur, mesurée sur le plus long bras possible : la réponse ne dépend pas de la caméra en cours
 	Scene.TallM = Framed->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() * 2.f / 100.f;
 	const float LongestM = Scene.ArmM + Rules.ExtraArmM;
-	const UBSHeroArmComponent* Own = Cast<UBSHeroArmComponent>(&Boom);
 	FBSArmEase::FFan Fan;
 	if (Own)
 	{
@@ -116,6 +119,7 @@ void FBSBossCamera::Update(const ACharacter& Hero, const USpringArmComponent& Bo
 		if (RealM < WantM - 0.01f) { Scene.FreeArmM = RealM; }
 	}
 	Lens.Step(Rules, P.BossPace, &Scene, DeltaSeconds);
+	if (Own) { Own->SetBossStance(Lens.Shoulder.Value * 100.f, Lens.Tilt.Value > BossCameraRaisedDeg ? P.BossPace.CornerHoldS : 0.f); }
 }
 
 float FBSBossCamera::ArmLengthCm(const FBSCameraData& Data) const

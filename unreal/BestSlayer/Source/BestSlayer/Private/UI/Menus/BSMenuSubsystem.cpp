@@ -1,4 +1,5 @@
 #include "Tutorial/BSTutorialModel.h"
+#include "UI/Menus/BSKeyGlyph.h"
 #include "UI/Menus/BSMenuSubsystem.h"
 
 #include "Core/BSCoreMenuBridge.h"
@@ -1662,7 +1663,7 @@ void UBSMenuSubsystem::HandlePractice(FBSHubPractice::EBeat Beat)
 	const bool bWindup = Beat == FBSHubPractice::EBeat::Windup;
 	const UBSSettingsSubsystem* Mine = UBSSettingsSubsystem::Get();
 	const FString Skill = Mine != nullptr ? Mine->KeyLabel(TEXT("skill"), Overlay->Env.bPad) : FString(Overlay->Env.bPad ? TEXT("LT") : TEXT("Clic droit"));
-	const FString Text = Catalog.T(bWindup ? TEXT("hub.onde_d_entrainement_pour") : TEXT("hub.onde_bloquee_pour_relancer")).Replace(TEXT("%s"), *Skill);
+	const FString Text = Catalog.T(bWindup ? TEXT("hub.onde_d_entrainement_pour") : TEXT("hub.onde_bloquee_pour_relancer")).Replace(TEXT("%s"), *BSKeyGlyph::Spoken(Skill, Overlay->Env.bPad ? BSKeyGlyph::EPad::Yes : BSKeyGlyph::EPad::No));
 	Overlay->ShowCue(Text, bWindup ? BSMenuTint::SteelLight : BSMenuTint::Gold, bWindup ? FBSHubPractice::WindupS : 1.1f);
 	PlaySound(bWindup ? EBSMenuSound::Mode : EBSMenuSound::Accept);
 }
@@ -1675,7 +1676,7 @@ void UBSMenuSubsystem::HandleComboCue(const FString& Kind)
 	}
 	const UBSSettingsSubsystem* Mine = UBSSettingsSubsystem::Get();
 	const FString Attack = Mine != nullptr ? Mine->KeyLabel(TEXT("attack"), Overlay->Env.bPad) : FString(Overlay->Env.bPad ? TEXT("RT") : TEXT("Clic gauche"));
-	const FString Text = BSTutorial::ComboTextFor(Catalog.Texts, Kind, Attack);
+	const FString Text = BSTutorial::ComboTextFor(Catalog.Texts, Kind, BSKeyGlyph::Spoken(Attack, Overlay->Env.bPad ? BSKeyGlyph::EPad::Yes : BSKeyGlyph::EPad::No));
 	if (Text.IsEmpty())
 	{
 		return;

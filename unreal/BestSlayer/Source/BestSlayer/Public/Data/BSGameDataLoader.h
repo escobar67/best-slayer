@@ -15,6 +15,8 @@ public:
 	/** Héros, ennemis et boss repris dans la partie courte. */
 	static const TArray<FName>& SliceHeroes();
 	static const TArray<FName>& SliceEnemies();
+	/** Types propres à Unreal, décrits dans Data/reglages : sans leur fiche, ils n'existent pas (aucune erreur). */
+	static const TArray<FName>& AddedEnemies();
 	static const TArray<FName>& SliceBosses();
 
 	/**

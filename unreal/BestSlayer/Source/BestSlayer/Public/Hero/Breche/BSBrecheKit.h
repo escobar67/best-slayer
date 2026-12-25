@@ -238,6 +238,8 @@ public:
 	/** Réglages, catalogue de stats (`stats.json` aplati) et monde. Remet tout à zéro. */
 	void Configure(const FBSBrecheConfig& InConfig, const FBSFlatJson& StatsJson, IBSBrecheWorld* InWorld);
 	const FBSBrecheConfig& GetConfig() const { return Config; }
+	/** Duel : préparation d'ultime d'au moins MinS secondes, pour qu'un adversaire ait le temps de la voir. */
+	void HoldUltWindup(float MinS) { Config.UltWindup = FMath::Max(Config.UltWindup, MinS); }
 	/**
 	 * Réapparition : PV pleins, garde, volées, ondes et Bastion effacés ; la jauge et les objets sont gardés. Les états
 	 * ouverts sont refermés par leurs événements de fin (au tick suivant). Demandée pendant un tick, elle attend sa fin.
@@ -330,6 +332,8 @@ public:
 	bool IsCastingUltimate() const { return UltWindupLeft >= 0; }
 	/** Fin de partie : coup, garde, bélier, charge et ultime s'arrêtent sans porter. */
 	void StandDown();
+	/** Une onde de duel ouvre sa garde et son bélier : le stock est perdu, rien ne part. */
+	void BreakGuard();
 	int32 BastionWalls() const { return Bastion.Num(); }
 	int32 ActiveVolleys() const { return Volleys.Num(); }
 	int32 ActiveWaves() const { return Waves.Num(); }
@@ -372,7 +376,7 @@ private:
 		bool bNoCrit = false;
 		/** Type « physique » (soumis à l'armure) au lieu de « faille ». */
 		bool bPhysical = false;
-		/** Coup du combo qui l'a lancé (0 : aucun), et sa Trempe : le rempart touche plus tard. */
+		/** Numéro de la frappe qui l'a lancé (FBSKitHit::Blow : combo, course du bélier, 0 pour le reste), et sa Trempe : le rempart touche plus tard. */
 		int32 Swing = 0;
 		bool bTemper = false;
 	};

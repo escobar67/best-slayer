@@ -97,6 +97,9 @@ namespace BSMenuLoading
 	constexpr int32 ReboundTip = 10;
 	/** Suivante, propre à Unreal aussi : le verrouillage de cible. */
 	constexpr int32 LockTip = 11;
+	/** Arpenteur, Bourdon, Glaneur : une astuce chacun, à la suite. */
+	constexpr int32 FoeTip = 12;
+	constexpr int32 LastTip = 14;
 	/** Ligne d'une astuce ; Kind : « tip » (le conseil) ou « quip » (la petite phrase). */
 	BESTSLAYER_API FString TipLine(const FBSMenuTexts& Texts, const TCHAR* Kind, int32 No);
 	/** Astuce à montrer d'abord, tirée par Roll : une qui se lit en un coup d'œil, l'écran peut ne durer que MinShowS. */

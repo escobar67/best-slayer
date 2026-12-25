@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Hero/Common/BSHeroWorld.h"
 #include "Items/BSHeroInventory.h"
+#include "Items/BSItemGesture.h"
 #include "Progression/BSItemCatalog.h"
 
 /**
@@ -120,6 +121,8 @@ struct BESTSLAYER_API FBSItemEffectsConfig
 	struct FVampireKill { float Heal = 0.f; } VampireKill;
 	struct FHourglass { float Cut = 0.f; } Hourglass;
 	struct FLastBreath { FArea Burst; float Invuln = 0.f; int32 RiposteTicks = 0; float RiposteHeal = 0.f; float RiposteHealCap = 0.f; int32 RechargeKills = 0; float Ring = 0.f; float Shake = 0.f; } LastBreath;
+	/** Dette de la Faille : le coup mortel suivant est effacé, une fois par dette. */
+	struct FRiftDebt { FArea Burst; float Heal = 0.f; float Shake = 0.f; } RiftDebt;
 	struct FBulwarkPulse { FArea Area; float ArmorRatio = 0.f; int32 CooldownTicks = 0; } BulwarkPulse;
 
 	bool Load(const FBSItemCatalog& Catalog, const FBSFlatJson& LootItems, TArray<FString>& OutErrors);
@@ -127,6 +130,8 @@ struct BESTSLAYER_API FBSItemEffectsConfig
 	FString Color(const FString& Effect) const { return FBSItemCatalog::TextOf(Colors, Effect, TEXT("#ffffff")); }
 
 	TArray<FBSTextPair> Colors;
+	/** Gestes des cartes croisées, des mutations et des braises ; vide sans réglages. */
+	TArray<FBSItemGesture> Gestures;
 };
 
 /** Règles pures des effets (testées seules, sans monde). */
@@ -166,6 +171,8 @@ struct BESTSLAYER_API FBSItemEffectsState
 	int32 BreathKillsLeft = 0;
 	int32 RiposteEndTick = 0;
 	float RiposteHealed = 0.f;
+	/** Dettes de la Faille déjà consommées. */
+	int32 DebtsUsed = 0;
 };
 
 /**
@@ -184,8 +191,10 @@ public:
 	 * Une attaque du héros a touché Hits ennemis ; At = pieds du premier touché. À appeler une fois par coup de mêlée ou
 	 * par tir qui touche, jamais pour une compétence ni pour un effet. bRush : seulement la percée et l'Estoc
 	 * (`start_lunge` de Godot), qui ne chargent pas le Gant de Surcharge ; le Bélier de Brèche, lui, le charge (faux).
+	 * Blow : FBSKitHit::Blow, une frappe ne compte qu'une fois pour les gestes, même si elle touche image après image.
 	 */
-	void OnAttackHits(int32 Hits, const FVector& At, bool bRush = false);
+	static constexpr int32 NotABlow = -2147483647;
+	void OnAttackHits(int32 Hits, const FVector& At, bool bRush = false, int32 Blow = 0);
 	/**
 	 * Dernier coup du combo (première frappe seulement) : explosion à Center. Renvoie les ennemis touchés, à ajouter à
 	 * ceux du coup avant OnAttackHits (mêlée).
@@ -197,6 +206,10 @@ public:
 	void OnDashEnd(const FVector& From, const FVector& To);
 	/** Ennemi tué par le héros ; HitTag = étiquette du coup mortel (coupe les chaînes d'effets). */
 	void OnKill(uint64 VictimId, const FVector& VictimFeet, const FString& HitTag);
+	/** Coups portés par le kit cette image, étiquettes comprises (gestes « kit »). */
+	void OnKitHit(uint64 TargetId, const FVector& Feet, const FString& Tag);
+	/** Une fois par image, avant tout le reste : les frappes en attente partent. */
+	void Tick();
 	/** Dégâts vraiment infligés par le héros : soigne pendant la riposte du Second souffle. */
 	void OnHitDealt(float Dealt);
 
@@ -206,6 +219,11 @@ public:
 	bool TrySecondWind(float Damage);
 	/** La Cape du Dernier Souffle se déclenche, sans condition : le poste qui décide des morts l'a dit. */
 	void Breathe();
+	/**
+	 * Débordement, à redire à chaque pas : cape permise ou non ; RechargeTicks > 0 : elle se réarme après ce temps, et les
+	 * éliminations de monstres ne comptent plus (LoadState la réarme à l'élimination d'un héros).
+	 */
+	void SetDuelBreath(bool bAllowed, int32 RechargeTicks);
 	/** Déclenchements de la cape depuis la création. */
 	int32 GetBreaths() const { return Breaths; }
 	/** Après la perte de PV. */
@@ -218,7 +236,12 @@ public:
 	/** Reprend un état de SaveState sur l'horloge actuelle du héros. */
 	void LoadState(const FBSItemEffectsState& Saved);
 	/** Nouvelle partie : compteurs, recharges et bouclier à zéro, cape prête. */
-	void Reset() { State = FBSItemEffectsState(); }
+	void Reset()
+	{
+		State = FBSItemEffectsState();
+		Moves = FBSItemGestureState();
+	}
+	const FBSItemGestureState& GetMoves() const { return Moves; }
 
 	/** Étiquette de dégâts d'un effet : ce coup ne compte pas comme une attaque. */
 	static bool IsEffectTag(const FString& Tag);
@@ -240,10 +263,20 @@ private:
 	void KillPulse();
 	void Thorns(const FBSItemHurt& Hurt);
 	void BloodNova(const FBSItemHurt& Hurt);
+	void GiveWard(float Shield, int32 DurationTicks);
+	/** Un événement du héros : tout geste porté qui l'attend compte, et part s'il est prêt (BSItemGesture.cpp). */
+	void Gesture(FBSItemGesture::EOn On, const FVector& Point, const FVector& From, int32 Hits = 1, const FString& Tag = FString(), int32 Blow = 0);
+	void Launch(int32 Index, const FVector& Point, const FVector& From);
+	void Pulse(const FBSItemGestureState::FPending& Now, bool bLast);
+	void GestureLine(const FBSItemGesture& G, const FVector& Origin, const FVector& Dir, float Length, float Damage, TArray<uint64>& Struck, bool bLoud);
 
 	IBSItemEffectHost* Host;
 	const FBSItemEffectsConfig* Config;
 	const FBSItemSpecials* Specials;
 	FBSItemEffectsState State;
+	FBSItemGestureState Moves;
 	int32 Breaths = 0;
+	bool bBreathAllowed = true;
+	int32 BreathRecharge = 0;
+	int32 BreathReadyTick = 0;
 };

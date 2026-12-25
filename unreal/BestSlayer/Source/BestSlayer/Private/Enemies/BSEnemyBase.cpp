@@ -791,6 +791,10 @@ float ABSEnemyBase::ApplyResolvedHit(float Damage, float KnockbackMS, const FVec
 	{
 		Elite->NotifyStruck(AIClock());
 	}
+	if (!IsDead())
+	{
+		OnStruck(Source, Tag, KnockbackMS, From, bArea);
+	}
 	return Applied;
 }
 
@@ -819,6 +823,13 @@ void ABSEnemyBase::Stun(float Seconds)
 	{
 		StunLeft = BSEnemyRules::StunAfter(bAlready, StunLeft, Seconds);
 	}
+}
+
+void ABSEnemyBase::StunFromItem(float Seconds)
+{
+	static const FName Rest(TEXT("hit_reaction.item_stun_rest_s"));
+	static const FName EliteMult(TEXT("hit_reaction.item_stun_elite_mult"));
+	if (!IsDead()) { Stun(BSEnemyRules::ItemStun(Seconds, AI.GetReaction(Rest), AI.GetReaction(EliteMult, 1.f), IsElite(), AIClock(), ItemStunReadyAt)); }
 }
 
 bool ABSEnemyBase::IsElite() const
@@ -1020,6 +1031,10 @@ void ABSEnemyBase::Die(bool bByDamage, bool bCreditHero)
 	GetCharacterMovement()->DisableMovement();
 	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	OnDeath(bByDamage);
+	FBSEnemyCue Cue;
+	Cue.Kind = EBSEnemyCue::Died;
+	Cue.At = GetGroundPoint();
+	SendCue(Cue);
 	OnDied.Broadcast(this, bCreditHero);
 	// Le corps disparaît peu après (enemy_base.gd > _die) ; il n'entre plus dans la séparation ni les requêtes
 	SetLifeSpan(FMath::Max(DeathLingerSeconds, 0.05f));

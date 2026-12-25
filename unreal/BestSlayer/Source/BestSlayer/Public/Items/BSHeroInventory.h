@@ -13,6 +13,8 @@ public:
 	int32 Count(const FString& Special) const;
 	/** Ajoute un exemplaire ; un nom vide est ignoré. */
 	void Add(const FString& Special);
+	/** Retire un exemplaire, même avant qu'il arrive (objet brûlé puis rejoué) : le compte se rattrape. */
+	void Drop(const FString& Special);
 	void Reset() { Entries.Reset(); }
 
 private:

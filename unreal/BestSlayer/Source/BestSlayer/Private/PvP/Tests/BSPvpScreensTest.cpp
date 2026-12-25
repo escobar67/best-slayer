@@ -90,6 +90,12 @@ namespace BSPvpScreensUtil
 			Screen.Draw(C);
 			if (W == 1920.f) { C.Save(Name); }
 			if (W == 1440.f) { C.Save((std::string(Name) + "_4_3").c_str()); }
+			const FString Grown = BSPvpRec::GrownFault(W, [&](IBSPvpCanvas& Out) { Screen.Draw(Out); }, Name);
+			if (!Grown.IsEmpty())
+			{
+				std::printf("        %s @%d, texte réglé : %s\n", Name, static_cast<int>(W), *Grown);
+				return false;
+			}
 			const FString Bad = C.bBadNumber ? FString("sommet hors limites") : (!C.Outside().IsEmpty() ? FString("hors cadre ") + C.Outside() : (!C.RawKey().IsEmpty() ? FString("clé ") + C.RawKey()
 				: (C.Missing.Num() > 0 ? FString("police ") + C.Missing[0] : C.Overlap())));
 			if (!Bad.IsEmpty())

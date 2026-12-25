@@ -158,6 +158,8 @@ public:
 	 */
 	void Configure(const FBSSevereConfig& InConfig, const FBSHeroStats& Catalog);
 	const FBSSevereConfig& GetConfig() const { return Config; }
+	/** Duel : préparation d'ultime d'au moins MinS secondes, pour qu'un adversaire ait le temps de la voir. */
+	void HoldUltWindup(float MinS) { Config.UltWindup = FMath::Max(Config.UltWindup, MinS); }
 
 	/** Avance d'un tick (1/60 s). */
 	void Tick(const FBSSevereTickInput& In, IBSHeroWorld& World);

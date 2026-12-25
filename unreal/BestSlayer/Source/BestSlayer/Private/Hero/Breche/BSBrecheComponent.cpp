@@ -1340,6 +1340,7 @@ FBSKitHitResult UBSBrecheComponent::ApplyHit(uint64 Id, const FBSKitHit& Hit)
 		Info.FinalDamage = R.Final;
 		Info.bCrit = R.bCrit;
 		Info.Tag = FName(*Hit.Tag);
+		Info.Blow = Hit.Blow;
 		Info.DamageType = FName(*Hit.DamageType);
 		Info.Direction = Packet.Direction;
 		Info.bArea = Hit.bArea;

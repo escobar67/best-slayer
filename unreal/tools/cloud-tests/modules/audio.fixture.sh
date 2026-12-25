@@ -113,6 +113,16 @@ if isinstance(sc, dict):
     L.append("\tM.Score.bOn = true;")
     for k, name in [("prep","Prep"),("break","Break"),("wave","Wave"),("boss_intro","BossIntro"),("boss_first","BossFirst")]: three(sc, k, "M.Score." + name)
     L.append(f"\tM.Score.FullAt[0] = {f(num(sc,'drums_full_at',0.5))}; M.Score.FullAt[1] = {f(num(sc,'bright_full_at',0.75))}; M.Score.CrowdFloor = {round(num(sc,'crowd_floor',8))};")
+    three(sc, "menu", "M.Score.Menu")
+    if "boss_melee" in sc: L.append(f"\tM.Score.BossMelee[0] = {f(sc['boss_melee'][0])}; M.Score.BossMelee[1] = {f(sc['boss_melee'][1])};")
+    for k, name in [("base_full_at","BaseFullAt"),("enter_fade_s","EnterFadeS"),("cut_fade_s","CutFadeS"),("phase_break_s","PhaseBreakS")]:
+        L.append(f"\tM.Score.{name} = {f(num(sc,k,0))};")
+    if "theme_fade_s" in sc: L.append(f"\tM.ThemeFadeS = {f(sc['theme_fade_s'])};")
+    table(sc.get("boss_hold_s"), "Music.Score.BossHoldS", "num"); table(sc.get("tonic"), "Music.Score.Tonic", "num"); table(sc.get("finale"), "Music.Score.Finale"); table(sc.get("theme_gain_db"), "Music.ThemeGainDb", "num")
+    for th, tv in (sc.get("tempo") or {}).items():
+        if not th.startswith("_"): L.append(f"\tfor (int32 I = M.Tempo.Num() - 1; I >= 0; --I) {{ if (M.Tempo[I].Theme == {s(th)}) {{ M.Tempo.RemoveAt(I); }} }}\n\t{{ FBSTempo& T = M.Tempo.AddDefaulted_GetRef(); T.Theme = {s(th)}; T.Bpm = {f(tv['bpm'])}; T.BeatsPerBar = {round(num(tv,'beats_per_bar',4))}; }}")
+    et = sc.get("end_themes")
+    if isinstance(et, dict): L.append(f"\tM.EndVictory = {s(et.get('victory',''))}; M.EndDefeat = {s(et.get('defeat',''))}; M.EndDraw = {s(et.get('draw',''))};")
 for bid, bc in (a.get("boss_soundscape") or {}).items():
     if bid.startswith("_") or not isinstance(bc, dict): continue
     L.append(f"\t{{ FBSBossPresence& P = C.Presence.AddDefaulted_GetRef(); P.BossId = {s(bid)};")
@@ -132,7 +142,7 @@ if isinstance(ov.get("ready"), dict):
     L.append(f"\tC.Ready.MinS = {f(num(v,'min_s',0))}; C.Ready.QuietS = {f(num(v,'quiet_s',0))}; C.Ready.GapS = {f(num(v,'gap_s',0))}; C.Ready.SoftDb = {f(num(v,'soft_db',-8))};")
 if isinstance(ov.get("low_life_filter"), dict):
     v = ov["low_life_filter"]
-    L.append(f"\tC.LowLife.Hz = {f(num(v,'hz',0))}; C.LowLife.RampS = {f(max(num(v,'ramp_s',0.5),0.05))};")
+    L.append(f"\tC.LowLife.Hz = {f(num(v,'hz',0))}; C.LowLife.RampS = {f(max(num(v,'ramp_s',0.5),0.05))}; C.LowLife.PushShare = {f(num(v,'push_share',1))}; C.LowLife.MusicDb = {f(num(v,'music_db',0))};")
 if isinstance(ov.get("hurt_levels"), dict):
     v = ov["hurt_levels"]
     L.append(f"\tC.Hurt.bOn = true; C.Hurt.Light = {f(num(v,'light',0.07))}; C.Hurt.Heavy = {f(num(v,'heavy',0.2))};")

@@ -144,6 +144,22 @@ TArray<FBSRunHudMutator> BSRunHudFill::Gained(const FBSHeroStats& Stats, const F
 	return Out;
 }
 
+void BSRunHudFill::MarkForge(FBSRunHudView& View, const FBSForgeSnapshot& Forge)
+{
+	for (FBSRunHudItem& Item : View.Items)
+	{
+		Item.Burned = 0;
+		for (const FString& Id : Forge.Burned) { Item.Burned += Id == Item.Id ? 1 : 0; }
+	}
+	View.Debts = Forge.Debts;
+	View.DebtsLeft = FMath::Max(Forge.Debts - Forge.DebtsSpent, 0);
+}
+
+void BSRunHudFill::AddForge(TArray<FBSRunHudMutator>& Out, const TArray<FBSForgeNote>& Notes)
+{
+	for (const FBSForgeNote& N : Notes) { Out.Add(FBSRunHudMutator{N.Name, N.Effect, FBSMenuColor::Hex(0xE8A25Au)}); }
+}
+
 TArray<FBSRunHudMutator> BSRunHudFill::Active(const FBSMutatorSet& Mutators)
 {
 	TArray<FBSRunHudMutator> Out;
@@ -173,6 +189,10 @@ FBSRunOfferExtra BSRunHudFill::Extra(const FBSPlayerProgress& Player, const FBSI
 	FBSRunOfferExtra Out;
 	Out.Emblem = BSRunHudArt::Emblem(CardArt, Def);
 	if (Stats) { Out.Previews = Book.Preview(*Stats, StatsJson, Def, Player.Specials.Count(TEXT("twin_boomerang"))); }
+	if (Def.IsBlend())
+	{
+		Out.Families = FBSItemCatalog::TextOf(Forms.FamilyLabels, Def.Family, Def.Family) + TEXT("  +  ") + FBSItemCatalog::TextOf(Forms.FamilyLabels, Def.With, Def.With);
+	}
 	const FBSTransformationProgress P = Forms.CardProgress(Player.Picked, Player.HeroId, Def);
 	Out.Progress = P.Text;
 	if (P.bCompletes)

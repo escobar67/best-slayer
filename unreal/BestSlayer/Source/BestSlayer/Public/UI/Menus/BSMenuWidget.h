@@ -83,6 +83,8 @@ protected:
 		FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
 	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
 	virtual FReply NativeOnKeyUp(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
+	/** Un autre écran prend le clavier : le relâchement n'arrivera plus ici, un maintien en cours s'annule. */
+	virtual void NativeOnFocusLost(const FFocusEvent& InFocusEvent) override;
 	virtual FReply NativeOnKeyChar(const FGeometry& InGeometry, const FCharacterEvent& InCharEvent) override;
 	virtual FReply NativeOnAnalogValueChanged(const FGeometry& InGeometry, const FAnalogInputEvent& InAnalogEvent) override;
 	virtual FReply NativeOnMouseMove(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
@@ -95,6 +97,8 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UBSMenuTextures> Textures;
 	TSharedPtr<FBSMenuScreen> Screen;
 	TSharedPtr<FBSMenuHubOverlay> Overlay;
+	/** Mise en page des textes agrandis du Foyer, d'une image à l'autre. */
+	mutable FBSTextFit::FMemory TextRoom;
 	FBSMenuStickRepeat Stick;
 	/** Dernière touche choisie dans la page des commandes, peut-être encore tenue. */
 	FKey Taken;

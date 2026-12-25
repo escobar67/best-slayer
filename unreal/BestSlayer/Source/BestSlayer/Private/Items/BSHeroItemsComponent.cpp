@@ -234,7 +234,7 @@ void UBSHeroItemsComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
-void UBSHeroItemsComponent::RestoreBreath(int32 KillsLeft)
+void UBSHeroItemsComponent::RestoreBreath(int32 KillsLeft, int32 DebtsUsed)
 {
 	if (!Effects.IsValid())
 	{
@@ -242,7 +242,13 @@ void UBSHeroItemsComponent::RestoreBreath(int32 KillsLeft)
 	}
 	FBSItemEffectsState Kept = Effects->SaveState();
 	Kept.BreathKillsLeft = FMath::Max(KillsLeft, 0);
+	Kept.DebtsUsed = FMath::Max(DebtsUsed, 0);
 	Effects->LoadState(Kept);
+}
+
+void UBSHeroItemsComponent::SetDuelBreath(bool bAllowed, float RechargeS)
+{
+	if (Effects.IsValid()) { Effects->SetDuelBreath(bAllowed, FMath::RoundToInt(RechargeS * 60.f)); }
 }
 
 void UBSHeroItemsComponent::FollowToldDeaths()
@@ -328,7 +334,7 @@ void UBSHeroItemsComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 
 // --- Le kit parle --------------------------------------------------------------------------------------------------------
 
-void UBSHeroItemsComponent::NoteHit(AActor* Struck, const FString& Tag, int32 Final, bool bKilled)
+void UBSHeroItemsComponent::NoteHit(AActor* Struck, const FString& Tag, int32 Final, bool bKilled, int32 Blow)
 {
 	if (!Struck || !IsReady())
 	{
@@ -340,7 +346,7 @@ void UBSHeroItemsComponent::NoteHit(AActor* Struck, const FString& Tag, int32 Fi
 	float Radius = 0.f;
 	float Height = 0.f;
 	BSHeroItemsDetail::ItemTargetShape(*Struck, Feet, Radius, Height);
-	Feed->NoteHit(Key, Feet, Tag, Final, bKilled);
+	Feed->NoteHit(Key, Feet, Tag, Final, bKilled, Blow);
 }
 
 void UBSHeroItemsComponent::NoteFinisherAhead(bool bAddToHits)
@@ -350,7 +356,7 @@ void UBSHeroItemsComponent::NoteFinisherAhead(bool bAddToHits)
 
 void UBSHeroItemsComponent::HandleSevereHit(const FBSRosterHitInfo& Hit)
 {
-	NoteHit(Hit.Target, Hit.Tag.ToString(), Hit.FinalDamage, Hit.bKilled);
+	NoteHit(Hit.Target, Hit.Tag.ToString(), Hit.FinalDamage, Hit.bKilled, Hit.Blow);
 }
 
 void UBSHeroItemsComponent::HandleSevereEvent(const FBSSevereEventInfo& Info)
@@ -367,7 +373,7 @@ void UBSHeroItemsComponent::HandleSevereEvent(const FBSSevereEventInfo& Info)
 
 void UBSHeroItemsComponent::HandleDemain9Hit(const FBSDemain9HitInfo& Hit)
 {
-	NoteHit(Hit.Target, Hit.Tag.ToString(), Hit.FinalDamage, Hit.bKilled);
+	NoteHit(Hit.Target, Hit.Tag.ToString(), Hit.FinalDamage, Hit.bKilled, Hit.Blow);
 }
 
 void UBSHeroItemsComponent::HandleDemain9Event(const FBSDemain9EventInfo& Info)
@@ -382,7 +388,7 @@ void UBSHeroItemsComponent::HandleDemain9Event(const FBSDemain9EventInfo& Info)
 
 void UBSHeroItemsComponent::HandleBrecheHit(const FBSBrecheHitInfo& Hit)
 {
-	NoteHit(Hit.Target, Hit.Tag.ToString(), Hit.FinalDamage, Hit.bKilled);
+	NoteHit(Hit.Target, Hit.Tag.ToString(), Hit.FinalDamage, Hit.bKilled, Hit.Blow);
 }
 
 void UBSHeroItemsComponent::HandleBrecheEvent(const FBSBrecheEventInfo& Info)
@@ -408,7 +414,7 @@ void UBSHeroItemsComponent::HandleBrecheEvent(const FBSBrecheEventInfo& Info)
 
 void UBSHeroItemsComponent::HandleFantassinHit(AActor* Struck, const FBSHitPacket& Packet, int32 FinalDamage)
 {
-	NoteHit(Struck, BSHeroTags::Name(Packet.Tag), FinalDamage, !BSHeroItemsDetail::IsStanding(Struck));
+	NoteHit(Struck, BSHeroTags::Name(Packet.Tag), FinalDamage, !BSHeroItemsDetail::IsStanding(Struck), Packet.Blow);
 }
 
 void UBSHeroItemsComponent::HandleFantassinEvent(const FBSCombatEventData& Event)
@@ -533,7 +539,8 @@ void UBSHeroItemsComponent::CutDashCooldown(float Seconds)
 
 void UBSHeroItemsComponent::ResetDashCooldown()
 {
-	if (FBSDashModel* Dash = DashOfHero()) { Dash->CooldownTicksLeft = 0; }
+	// Rendu entier, mais jamais avant la fin du dash en cours : le plancher des coupes vaut aussi pour lui
+	if (const FBSDashModel* Dash = DashOfHero()) { CutDashCooldown(static_cast<float>(Dash->CooldownTicksLeft) / 60.f); }
 }
 
 void UBSHeroItemsComponent::ShowItemCue(const FBSItemCue& Cue)
@@ -799,7 +806,20 @@ FBSKitHitResult UBSHeroItemsComponent::ApplyHit(uint64 Id, const FBSKitHit& Hit)
 	return Result;
 }
 
+int32 UBSHeroItemsComponent::StrikeOne(AActor& Struck, float Damage, const FString& Tag, const FVector& FromFeetM)
+{
+	if (!IsReady() || Damage <= 0.f) { return 0; }
+	const uint64 Id = static_cast<uint64>(Struck.GetUniqueID());
+	Known.Add(Id, &Struck);
+	FBSKitHit Hit;
+	Hit.Damage = Damage / FMath::Max(DamageStat(), 0.01f);
+	Hit.From = FromFeetM;
+	Hit.Tag = Tag;
+	Hit.bArea = true; // arrêté par un mur, comme toute onde
+	return ApplyHit(Id, Hit).Final;
+}
+
 void UBSHeroItemsComponent::Stun(uint64 Id, float Seconds)
 {
-	if (ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(ActorOf(Id))) { Enemy->Stun(Seconds); }
+	if (ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(ActorOf(Id))) { Enemy->StunFromItem(Seconds); }
 }

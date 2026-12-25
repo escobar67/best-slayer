@@ -157,6 +157,11 @@ struct BESTSLAYER_API FBSVfxSpike
 	/** Tenu par l'arrêt sur image. */
 	bool bStill = false;
 	int32 Seed = 0;
+	/** Pièce ouvrée au lieu d'une pierre cassée (bSolid) : sa grande face regarde Face ; nul = pierre. */
+	FVector Face = FVector::ZeroVector;
+	float ThickCm = 0.f;
+	/** Largeur du sommet, en part de celle du pied. */
+	float TopRatio = 1.f;
 };
 
 /** Limite au sol d'un coup : aucune pierre posée pendant qu'elle vaut n'en sort de plus de 15 cm, pointe comprise. ReachCm nul : aucune limite. */

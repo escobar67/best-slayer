@@ -6,6 +6,7 @@
 
 #include "Enemies/BSEnemyFx.h"
 #include "Enemies/BSEnemySpecialBrains.h"
+#include "BSBestiaryFixture.h"
 #include "Enemies/BSLateAttack.h"
 #include "BSEnemyTestData.h"
 
@@ -296,6 +297,38 @@ int main(int Argc, char** Argv)
 	Shots.push_back({"tard_garde", {.1f, .45f, .8f, .88f}, {},
 		[&](FBSVfxMesh& G, FBSVfxMesh&) { BSEnemyFx::DiveLine(G, FVector(430, 90, 100), FVector(-400, -80, 100), std::min(TimeS / .9f, 1.f), View0(), Green, DiveLook); },
 		[&] { DrawBody(Reaper, FVector(700, -200, 0)); }});
+	// Bestiaire : l'entaille sur l'esquive, la note en cône, la hotte déversée, la ferraille qui vole puis se renverse
+	const auto Compass = Body("arpenteur"), Bell = Body("bourdon"), Gleaner = Body("glaneur"), GleanerPour = Body("glaneur_verse");
+	const auto Move = [](const std::string& Key) { for (const auto& One : BSBestiaryFixture::enemiesAfter) { if ("types." + Key == One.Key) { return One.Number; } } std::printf("clé absente : %s\n", Key.c_str()); return 1.f; };
+	const auto AddFoe = [&](const char* Name, const FBSAttackZone& Z, EBSLateKind Look, const std::vector<float>& Body3, const std::vector<float>& After, const FVector& At, const FLinearColor& Tint, float W, bool bDump) {
+		Shots.push_back({Name, {.9f * W, W + .08f, W + .25f, W + .9f},
+			[&, Z, Look, Tint, W, bDump](FBSVfxSim& S, float Now, float Dt) {
+				if (!Once(Now, Dt, W)) { return; }
+				if (bDump) { BSEnemyFx::DumpBurst(S, C, Z, FBSFloorPatch(), Tint); return; }
+				if (Look == EBSLateKind::Gust) { BSEnemyFx::BellBurst(S, C, Z, FBSFloorPatch(), Tint); return; }
+				TArray<FBSAttackZone> One;
+				One.Add(Z);
+				BSEnemyFx::ZoneBurst(S, C, One, FBSFloorPatch(), Look, Tint);
+			},
+			[&, Z, Look, Tint, W, At](FBSVfxMesh& G, FBSVfxMesh&) {
+				if (TimeS >= W) { return; }
+				BSEnemyFx::AttackZone(G, Z, FBSFloorPatch(), TimeS / W, Look, View0(), Tint);
+				if (Look == EBSLateKind::None) { BSEnemyFx::CompassThread(G, At + FVector(-17, 0, 120), Z, TimeS / W, View0(), Tint); }
+			},
+			[&, At, W] { DrawBody(TimeS < W ? Body3 : After, At); DrawBody(Reaper, FVector(520, -260, 0)); }});
+	};
+	const FVector FoeAt(560, 60, 0), FoeDir = (Hero - FoeAt).GetSafeNormal();
+	AddFoe("bestiaire_entaille", FBSAttackZone::Strip(FVector(-60, -190, 0), FVector(.75, 1, 0).GetSafeNormal(), 0.f, 520.f, 55.f), EBSLateKind::None, Compass, Compass, FVector(640, 40, 0), Violet,
+		Move("arpenteur.moves.trace.windup"), false);
+	AddFoe("bestiaire_note", FBSAttackZone::Arc(FoeAt, FoeDir, 0.f, 100.f * Move("bourdon.moves.overload.far"), Move("bourdon.moves.overload.half_angle")),
+		EBSLateKind::Gust, Bell, Bell, FoeAt, Red, Move("bourdon.moves.overload.windup"), false);
+	AddFoe("bestiaire_deverse", FBSAttackZone::Strip(FoeAt, FoeDir, 60.f, 640.f, 90.f), EBSLateKind::Vise, Gleaner, GleanerPour, FoeAt, Red, Move("glaneur.moves.dump.windup"), true);
+	Shots.push_back({"bestiaire_ramasse", {.3f, 1.05f, 1.3f, 1.9f},
+		[&](FBSVfxSim& S, float T, float Dt) { if (Once(T, Dt, .9f)) { BSEnemyFx::ScrapSpill(S, C, FVector(420, 60, 0), FVector(1, 0, 0), 5); } },
+		[&](FBSVfxMesh& G, FBSVfxMesh& D) {
+			const FVector From[3] = {FVector(200, -260, 60), FVector(560, -300, 60), FVector(330, 380, 60)};
+			for (int I = 0; I < 3; ++I) { const float K = (TimeS - .06f * static_cast<float>(I)) / .7f; if (K > 0.f && K < 1.f) { BSEnemyFx::ScrapFlight(G, D, From[I], FVector(440, 60, 200), K, View0()); } } },
+		[&] { DrawBody(Gleaner, FVector(420, 60, 0)); DrawBody(Reaper, FVector(560, -60, 0)); }});
 	for (size_t I = 0; I < Shots.size(); ++I)
 	{
 		const Shot& Sh = Shots[I];

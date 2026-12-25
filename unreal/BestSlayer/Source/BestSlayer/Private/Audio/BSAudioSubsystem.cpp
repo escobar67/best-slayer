@@ -206,7 +206,8 @@ void UBSAudioSubsystem::Tick(float DeltaTime)
 	TickVoices(DeltaTime);
 	TickPresence(DeltaTime);
 	TickHums(DeltaTime);
-	TickMusic(DeltaTime);
+	// Temps réel : l'arrêt sur image et le ralenti ne freinent pas la lecture des pistes
+	TickMusic(TickWorld != nullptr ? MusicClock.Step(TickWorld->GetRealTimeSeconds()) : DeltaTime);
 	TickHeart(DeltaTime);
 }
 
@@ -649,6 +650,7 @@ void UBSAudioSubsystem::PlayCue(const FString& CueName, FVector Location, const 
 void UBSAudioSubsystem::PlayCueInternal(const FString& CueName, bool bHasPos, const FVector& At, const FString& Who, bool bBoss)
 {
 	if (bBoss) { OnBossCue.Broadcast(CueName, At, Who); }
+	OnCueHeard.Broadcast(CueName, At, bHasPos, Who);
 	FBSCueContext Ctx;
 	Ctx.Who = Who;
 	Ctx.bBoss = bBoss;
@@ -1080,11 +1082,10 @@ void UBSAudioSubsystem::EnsureTheme(const FString& Theme, bool bLoop)
 		// La musique continue pendant la pause, étouffée par le passe-bas (`music_service.gd > _apply_pause_filter`)
 		Comp->bIsUISound = true;
 		Comp->bAlwaysPlay = true;   // jamais retirée par la limite de voix du moteur (couches calées entre elles)
-		Comp->SetLowPassFilterFrequency(MusicFilterHz);   // un thème qui naît pendant la pause ou à vie basse l'est déjà
-		Comp->SetLowPassFilterEnabled(MusicFilterHz < FBSWorldSoundRules::OpenHz - 1.f);
 		MusicComps.Add(Comp);
 		MusicCompTheme.Add(Index);
 		MusicCompLayer.Add(L);
+		MusicCompHz.Add(-1.f);
 	}
 }
 
@@ -1093,6 +1094,8 @@ void UBSAudioSubsystem::TickMusic(float Dt)
 	const FBSMusicConfig& M = Config.Music;
 	const UBSMatchFeed* F = Feed.Get();
 	FString Theme;
+	FBSMusicMoment Moment;
+	Moment.bPaused = GetWorld() != nullptr && GetWorld()->IsPaused();
 	float Layers[3] = {0.f, 0.f, 0.f};
 	if (F == nullptr || !F->IsLive())
 	{
@@ -1103,7 +1106,7 @@ void UBSAudioSubsystem::TickMusic(float Dt)
 		{
 			// Salon PvP (`music_service.gd`) : son thème propre, sinon celui de l'accueil
 			Theme = Wanted;
-			Layers[0] = 1.f;
+			Layers[0] = Layers[1] = Layers[2] = 1.f;
 		}
 		else
 		{
@@ -1141,6 +1144,15 @@ void UBSAudioSubsystem::TickMusic(float Dt)
 		Theme = FBSMusicModel::Targets(M, Boss ? EBSMusicPhase::Boss : EBSMusicPhase::Wave, Intensity, Boss ? Boss->BossId.ToString() : FString(), bHeroDead,
 			MapId, F->GetWave()).Theme;
 		FBSMusicModel::PvpLayers(M, Intensity, Boss != nullptr, bHeroDead, Layers);
+		if (Boss != nullptr)
+		{
+			Moment.BossId = Boss->BossId.ToString();
+			Moment.BossKey = Boss->GetUniqueID();
+			int32 PhaseCount = 1;
+			FBSMusicModel::BossPhaseOf(Boss->GetHealth() / FMath::Max(Boss->GetMaxHealth(), 1.f), Boss->GetBossData().PhaseThresholds,
+				Moment.BossPhase, PhaseCount);
+			Moment.BossPhases = PhaseCount;
+		}
 	}
 	else
 	{
@@ -1209,7 +1221,7 @@ void UBSAudioSubsystem::TickMusic(float Dt)
 				if (CurrentBoss.Get() != Boss)
 				{
 					CurrentBoss = Boss;
-					BossSeenAt = Clock;
+					BossSeenAt = MusicBossId == Boss->BossId.ToString() ? BossSeenAt : Clock;
 				}
 				const FBSBossData Data = Boss->GetBossData();
 				int32 BossPhase = 1;
@@ -1217,27 +1229,86 @@ void UBSAudioSubsystem::TickMusic(float Dt)
 				FBSMusicModel::BossPhaseOf(Boss->GetHealth() / FMath::Max(Boss->GetMaxHealth(), 1.f), Data.PhaseThresholds,
 					BossPhase, PhaseCount);
 				FBSMusicModel::BossLayers(M, Clock - BossSeenAt < Data.IntroTime, BossPhase, PhaseCount, bHeroDead, Layers);
+				if (!bHeroDead && Clock - BossSeenAt >= Data.IntroTime) { FBSMusicModel::BossMelee(M, Intensity, Layers); }
+				Moment.BossId = Boss->BossId.ToString();
+				Moment.BossKey = Boss->GetUniqueID();
+				Moment.BossPhase = BossPhase;
+				Moment.BossPhases = PhaseCount;
 			}
 		}
 	}
-	EnsureTheme(Theme);
-	const FString Playable = Mixer.PlayableTheme(Theme);
+	Moment.bOver = F != nullptr && (F->IsOver() || (F->HasDuel() && F->GetDuel().bOver));
+	MusicBossId = Moment.BossId;
+	EnsureTheme(Theme);   // chargés pendant le motif : pas d'à-coup à leur premier temps
+	const FString Finale = M.Score.Finale.Get(Theme);
+	EnsureTheme(Finale);
+	Moment.bFinaleReady = Mixer.ModeOf(Finale) == EBSMusicMode::Layers;
+	int32 BeatsPerBar = 0;
+	FBSMusicModel::TempoOf(M, Mixer.AppliedTheme(), Moment.BeatS, BeatsPerBar);
+	Moment.BeatS = Moment.BeatS > 0.f ? 60.f / Moment.BeatS : 0.f;
+	Moment.ToBeatS = SecondsToBeat(1.f);
+	const FBSMusicScene Scene = Scenes.Tick(M, Moment, Dt);
+	if (!Scene.Sting.IsEmpty())
+	{
+		Stings.Push(Scene.Sting, Scene.bStingOnBeat ? Moment.ToBeatS : 0.f);
+	}
+	if (Moment.bOver || F == nullptr || !F->IsLive())
+	{
+		Stings.Reset();   // un motif en attente ne sonne pas par-dessus la fin
+	}
+	// Dernière phase, ou chute du boss pendant elle : son thème de fin, s'il est importé
+	if (Moment.bFinaleReady && (Scene.bFinale || (Moment.BossId.IsEmpty() && Mixer.RequestedTheme() == Finale)))
+	{
+		Theme = Finale;
+	}
+	const FString Playable = Scene.bHold ? FString() : Mixer.PlayableTheme(Theme);
+	const bool bLayered = M.Score.bOn && Mixer.ModeOf(Playable) == EBSMusicMode::Layers;
+	if (bLayered && (Scene.bBreak || Moment.bPaused))
+	{
+		// Pause des cartes et nouvelle phase : la forge s'arrête, le morceau reste clair (plus de passe-bas, S50). Dernière phase : il se tait
+		for (int32 L = 0; L < FBSMusicModel::LayerCount; ++L)
+		{
+			Layers[L] = Scene.bAlone ? 0.f : FMath::Min(Layers[L], M.Score.Break[L]);
+		}
+	}
+	Mixer.SetMoment(Scene.bNow, Scene.FadeS);
 	Mixer.Request(M, Playable, Layers);
+	const FString Due = Stings.Tick(Dt);
+	if (!Due.IsEmpty())
+	{
+		PlayResolved(Due, false, FVector::ZeroVector);
+	}
 	const float DuckNow = FBSWorldSoundRules::DuckDb(Config.MusicPush, Voices.DuckDb(NowMs(), Config.DuckDb));
 	Mixer.Tick(M, Dt, DuckNow, FBSAudioRules::BusTrimDb(Config, TEXT("Musique")));
-	// Au calme, elle laisse aussi la place au lieu ; pas au hub, où elle est déjà basse
-	MusicDipDb = FBSWorldSoundRules::MusicDipDb(MusicPush.Tick(Config.MusicPush, Dt), DuckNow) + (bMenuWorld ? 0.f : Calm * Config.Places.CalmMusicDb);
+	// Au calme, elle laisse aussi la place au lieu ; pas au hub, où elle est déjà basse, ni en couches, déjà allégées (prep, break)
+	const float CalmDb = bMenuWorld || (M.Score.bOn && Mixer.ModeOf(Mixer.AppliedTheme()) == EBSMusicMode::Layers) ? 0.f : Calm * Config.Places.CalmMusicDb;
+	MusicDipDb = FBSWorldSoundRules::MusicDipDb(FBSWorldSoundRules::PushUnderFilter(MusicPush.Tick(Config.MusicPush, Dt), LowLifeHz, Config.LowLife), DuckNow) + CalmDb;
 	ApplyMusicCommands();
+}
+
+void UBSAudioSubsystem::UltimateReady()
+{
+	const FString Sting = FBSMusicScenes::UltimateSting(Config.Music, Mixer.AppliedTheme());
+	if (Sting.IsEmpty() || Config.FindEvent(Sting) == nullptr)
+	{
+		return;
+	}
+	Stings.Push(Sting, SecondsToBeat(2.f));
+}
+
+float UBSAudioSubsystem::SecondsToBeat(float PerBeat) const
+{
+	float Bpm = 0.f;
+	int32 Beats = 0;
+	FBSMusicModel::TempoOf(Config.Music, Mixer.AppliedTheme(), Bpm, Beats);
+	const int32 Index = Mixer.Find(Mixer.AppliedTheme());
+	return Index >= 0 ? FBSMusicModel::SecondsToNextBar(Mixer.Theme(Index).PositionS, Bpm * PerBeat, 1) : 0.f;
 }
 
 void UBSAudioSubsystem::ApplyMusicCommands()
 {
 	const UWorld* World = GetWorld();
 	const bool bPaused = World != nullptr && World->IsPaused();
-	// La pause étouffe plus que la vie basse : elle garde la main
-	const float FilterHz = bPaused ? PauseLowPassHz : LowLifeHz;
-	const bool bFilterChanged = FMath::Abs(FilterHz - MusicFilterHz) > 0.5f;
-	MusicFilterHz = FilterHz;
 	const float Bus = BusLinear(TEXT("Musique"));
 	for (int32 I = 0; I < MusicComps.Num(); ++I)
 	{
@@ -1247,6 +1318,15 @@ void UBSAudioSubsystem::ApplyMusicCommands()
 			continue;
 		}
 		const int32 Theme = MusicCompTheme[I];
+		// Avant Play : un thème qui part à vie basse ou en pause a déjà son filtre
+		const bool bLayered = Config.Music.Score.bOn && Mixer.Theme(Theme).Mode == EBSMusicMode::Layers;
+		const float FilterHz = FBSWorldSoundRules::MusicHz(bPaused, bLayered, LowLifeHz, PauseLowPassHz);
+		if (FMath::Abs(FilterHz - MusicCompHz[I]) > 0.5f)
+		{
+			MusicCompHz[I] = FilterHz;
+			Comp->SetLowPassFilterFrequency(FilterHz);
+			Comp->SetLowPassFilterEnabled(FilterHz < FBSWorldSoundRules::OpenHz - 1.f);
+		}
 		if (Mixer.Starts().Contains(Theme))
 		{
 			Comp->Play(0.f);   // les couches d'un thème démarrent ensemble, synchronisées
@@ -1254,11 +1334,6 @@ void UBSAudioSubsystem::ApplyMusicCommands()
 		else if (Mixer.Stops().Contains(Theme))
 		{
 			Comp->Stop();
-		}
-		if (bFilterChanged)
-		{
-			Comp->SetLowPassFilterFrequency(FilterHz);
-			Comp->SetLowPassFilterEnabled(FilterHz < FBSWorldSoundRules::OpenHz - 1.f);
 		}
 		const float Db = Mixer.LayerDb(Theme, MusicCompLayer[I]);
 		Comp->SetVolumeMultiplier(Db <= FBSMusicMixer::SilentDb ? 0.f : BSAudioMath::DbToLinear(Db + MusicDipDb) * Bus);

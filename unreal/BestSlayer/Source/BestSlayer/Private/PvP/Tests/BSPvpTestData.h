@@ -65,6 +65,11 @@ namespace BSPvpTestData
 	inline const IBSPvpNumbers& EndStage() { static const FFixtureNumbers N("pvp_fin.json"); return N; }
 	inline const IBSPvpNumbers& Outline() { static const FFixtureNumbers N("vfx_aaa.json"); return N; }
 	inline const IBSPvpNumbers& Progression() { static const FFixtureNumbers N("progression.json"); return N; }
+	inline const IBSPvpNumbers& Items() { static const FFixtureNumbers N("pvp_items.json"); return N; }
+	inline const IBSPvpNumbers& Hero(const char* Id) { static std::map<std::string, FFixtureNumbers> M; return M.try_emplace(Id, (std::string("heroes/") + Id + ".json").c_str()).first->second; }
+	/** Tels que le jeu Unreal les lit, Data/reglages compris. */
+	inline const IBSPvpNumbers& TunedPvp() { static const FFixtureNumbers N("reglages/pvp.json"); return N; }
+	inline const IBSPvpNumbers& TunedItems() { static const FFixtureNumbers N("reglages/pvp_items.json"); return N; }
 }
 
 #else
@@ -98,6 +103,11 @@ namespace BSPvpTestData
 		return N;
 	}
 	inline const IBSPvpNumbers& Progression() { return File(TEXT("progression.json")); }
+	inline const IBSPvpNumbers& Items() { return File(TEXT("pvp_items.json")); }
+	inline const IBSPvpNumbers& Hero(const char* Id) { return File(*(FString(TEXT("heroes/")) + UTF8_TO_TCHAR(Id) + TEXT(".json"))); }
+	/** Avec Data/reglages, sauf sous -BSSansReglages. */
+	inline const IBSPvpNumbers& TunedPvp() { return Pvp(); }
+	inline const IBSPvpNumbers& TunedItems() { return Items(); }
 }
 
 #endif

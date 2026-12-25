@@ -39,7 +39,7 @@ void FBSHeroLockConfig::Load(const FBSFlatJson& Json, TArray<FString>& OutErrors
 		{TEXT("lock.big_bonus"), &BigBonus}, {TEXT("lock.turn_k"), &TurnK}, {TEXT("lock.max_deg_s"), &MaxDegS}, {TEXT("lock.calm_deg_s"), &CalmDegS},
 		{TEXT("lock.rival_deg_s"), &RivalDegS}, {TEXT("lock.near_m"), &NearM}, {TEXT("lock.near_share"), &NearShare},
 		{TEXT("lock.follow_share"), &FollowShare}, {TEXT("lock.follow_k"), &FollowK}, {TEXT("lock.big_far_pitch_deg"), &BigFarPitchDeg},
-		{TEXT("lock.big_near_m"), &BigNearM}, {TEXT("lock.big_far_m"), &BigFarM}, {TEXT("lock.pause_deg_s"), &PauseDegS}, {TEXT("lock.pause_s"), &PauseS},
+		{TEXT("lock.big_near_m"), &BigNearM}, {TEXT("lock.big_far_m"), &BigFarM}, {TEXT("lock.pause_deg_s"), &PauseDegS}, {TEXT("lock.pause_s"), &PauseS}, {TEXT("lock.return_s"), &ReturnS},
 		{TEXT("lock.release_again_s"), &ReleaseAgainS}, {TEXT("lock.home_k"), &HomeK}, {TEXT("lock.home_deg_s"), &HomeDegS},
 		{TEXT("lock.pitch_min_deg"), &PitchMinDeg}, {TEXT("lock.pitch_max_deg"), &PitchMaxDeg}, {TEXT("lock.big_pitch_deg"), &BigPitchDeg},
 		{TEXT("lock.big_height_m"), &BigHeightM}, {TEXT("lock.lean_deg"), &LeanDeg}, {TEXT("lock.lean_k"), &LeanK}, {TEXT("lock.swipe_deg"), &SwipeDeg},
@@ -134,6 +134,7 @@ void FBSHeroLock::Take(int32 Id, const FBSLockView& View)
 	bMouseReady = false;
 	MouseRestS = 0.f;
 	AskedWay = 0;
+	ServedWay = 0;
 	bStickReady = false;
 	StickS = -1.f;
 }
@@ -155,6 +156,20 @@ int32 FBSHeroLock::MouseWay(const FBSHeroLockConfig& C, float YawDeg, float Dt)
 	MouseRestS = FMath::Abs(YawDeg) > C.PauseDegS * Dt ? 0.f : MouseRestS + Dt;
 	AskedS -= Dt;
 	if (AskedS <= 0.f) { AskedWay = 0; }
+	if (MouseRestS > 0.f) { ServedS -= Dt; }
+	if (ServedS <= 0.f) { ServedWay = 0; }
+	if (ServedWay != 0)
+	{
+		BackDeg = FMath::Max(BackDeg * FMath::Exp(-C.SwipeK * Dt) - YawDeg * static_cast<float>(ServedWay), 0.f);
+		if (BackDeg >= C.SwipeDeg)
+		{
+			// La main revient, elle ne demande rien : ce mouvement-là ne compte pas, le prochain oui
+			ServedWay = 0;
+			Swipe = 0.f;
+			bMouseReady = false;
+			return 0;
+		}
+	}
 	if (!bMouseReady)
 	{
 		bMouseReady = MouseRestS >= C.PauseS - 1e-4f;
@@ -162,6 +177,13 @@ int32 FBSHeroLock::MouseWay(const FBSHeroLockConfig& C, float YawDeg, float Dt)
 	}
 	Swipe = Swipe * FMath::Exp(-C.SwipeK * Dt) + YawDeg;
 	return FMath::Abs(Swipe) < C.SwipeDeg ? 0 : (Swipe > 0.f ? 1 : -1);
+}
+
+void FBSHeroLock::NoteServed(const FBSHeroLockConfig& C, int32 Way)
+{
+	ServedWay = Way;
+	ServedS = C.ReturnS;
+	BackDeg = 0.f;
 }
 
 FBSHeroLock::EEvent FBSHeroLock::Gesture(const FBSHeroLockConfig& C, const FBSLockHands& Hands, const FBSLockView& View, const TArray<FBSLockFoe>& Foes, int32 At, float Dt)
@@ -192,9 +214,11 @@ FBSHeroLock::EEvent FBSHeroLock::Gesture(const FBSHeroLockConfig& C, const FBSLo
 		{
 			Take(Foes[Next].Id, View);
 			SwitchLeftS = C.SwitchS;
+			if (Hands.Step == 0 && Flick != 0) { NoteServed(C, Flick); }
 			return EEvent::Switched;
 		}
 	}
+	if (Flick != 0) { NoteServed(C, Flick); }
 	// Personne de ce côté et le joueur insiste, par un second grand geste ou un stick tenu : il reprend la caméra
 	bool bInsists = StickS >= C.StickReleaseS;
 	if (Flick != 0 && FMath::Abs(Swipe) >= C.ReleaseDeg)

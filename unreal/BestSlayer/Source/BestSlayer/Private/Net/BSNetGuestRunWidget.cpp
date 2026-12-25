@@ -16,6 +16,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
+#include "Hub/BSForgeSubsystem.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Net/BSNetGuestGameMode.h"
 #include "Net/BSNetGuestHud.h"
@@ -25,6 +26,7 @@
 #include "Tutorial/BSTutorialModel.h"
 #include "UI/BSOfferScreenWidget.h"
 #include "UI/Hud/BSRunHudFill.h"
+#include "UI/BSComfort.h"
 #include "UI/Menus/BSMenuDataLoader.h"
 #include "UI/Menus/BSMenuSeed.h"
 #include "UI/Menus/BSMenuSubsystem.h"
@@ -117,7 +119,7 @@ void UBSNetGuestRunWidget::LoadData()
 	if (Textures)
 	{
 		// Cartes, fiche et tableau des joueurs s'ouvrent en plein combat : leurs images se lisent dès maintenant, hors du fil de jeu
-		Textures->LoadAhead(BSRunHudArt::AllEmblems(CardArt));
+		Textures->LoadAhead(BSRunHudArt::AllEmblems(CardArt, &Loot));
 		for (const auto& Known : Catalog.Heroes) { Textures->LoadAhead(Known.Art); }
 	}
 	FBSRunHudTuning T;
@@ -132,7 +134,6 @@ void UBSNetGuestRunWidget::LoadData()
 		T.Left = L.Left;
 		T.BarW = L.BarW;
 		T.BarTop = L.BarTop;
-		T.SlotsW = L.SlotRight + 3.f * L.SlotPx + 76.f;
 	}
 	Board.Configure(T, Catalog.Texts);
 	BSTutorial::SetKeySource([](const FString& Action, bool bPad)
@@ -327,7 +328,9 @@ void UBSNetGuestRunWidget::DescribeBuild(FBSMenuRun& Out)
 	const FBSPlayerProgress* Mine = Data ? &World->GetMine() : nullptr;
 	if (!Mine || !Mine->Stats) { return; }
 	const TArray<FBSRunHudStatRow> Rows = BookOf(*World).Rows(*Mine->Stats, BSRunHudFill::Sources(Mine->Picked, World->GetMutators(), Forms), Mine->Specials.Count(TEXT("twin_boomerang")));
-	BSRunHudFill::Pause(Out, Rows, BSRunHudFill::Gained(*Mine->Stats, Data->Stats, Forms), BSRunHudFill::Active(World->GetMutators()));
+	TArray<FBSRunHudMutator> Built = BSRunHudFill::Gained(*Mine->Stats, Data->Stats, Forms);
+	BSRunHudFill::AddForge(Built, UBSForgeSubsystem::NotesIn(GetWorld()));
+	BSRunHudFill::Pause(Out, Rows, Built, BSRunHudFill::Active(World->GetMutators()));
 }
 
 void UBSNetGuestRunWidget::FillFoes(const FBSNetGuestWorld& World, const ABSNetGuestController& PC)
@@ -390,6 +393,7 @@ void UBSNetGuestRunWidget::FillView(FBSNetGuestWorld& World, const ABSNetGuestCo
 		SeenPicked = Mine.Picked.Num();
 		View.Items = BSRunHudFill::Items(Mine.Picked, CardArt);
 	}
+	BSRunHudFill::MarkForge(View, UBSForgeSubsystem::StateIn(GetWorld()));
 	View.Level = Mine.Level;
 	View.XpShare = State && State->XpNeeded > 0 ? FMath::Clamp(static_cast<float>(State->Xp) / static_cast<float>(State->XpNeeded), 0.f, 1.f) : 0.f;
 	if (Data) { View.Resources = BSRunHudFill::Resources(Mine.Wallet, Data->Wallet, {TEXT("gold")}, false); }
@@ -474,6 +478,7 @@ void UBSNetGuestRunWidget::FillSheet(FBSNetGuestWorld& World, const ABSNetGuestC
 	{
 		Sheet.Resources = BSRunHudFill::Resources(Mine.Wallet, Data->Wallet, TArray<FString>(), true);
 		Sheet.Forms = BSRunHudFill::Gained(*Mine.Stats, Data->Stats, Forms);
+		BSRunHudFill::AddForge(Sheet.Forms, UBSForgeSubsystem::NotesIn(GetWorld()));
 		Sheet.Stats = BookOf(World).Rows(*Mine.Stats, BSRunHudFill::Sources(Mine.Picked, World.GetMutators(), Forms), Mine.Specials.Count(TEXT("twin_boomerang")));
 	}
 }
@@ -507,7 +512,8 @@ void UBSNetGuestRunWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 	WatchOffers(*World, *PC, InDeltaTime);
 	FillView(*World, *PC);
 	Board.Update(View, InDeltaTime);
-	const bool bSheet = UBSInputBinder::IsDown(*PC, TEXT("sheet")) && !World->GetBoard().bEnded && M->RunAlpha() > 0.f && !(Offer.IsValid() && Offer->IsOfferOpen());
+	if (World->GetBoard().bEnded || M->RunAlpha() <= 0.f) { SheetKey.Close(); }
+	const bool bSheet = SheetKey.Read(UBSInputBinder::IsDown(*PC, TEXT("sheet")), UBSSettingsSubsystem::Current().bHoldToggle) && !World->GetBoard().bEnded && M->RunAlpha() > 0.f && !(Offer.IsValid() && Offer->IsOfferOpen());
 	const float Was = SheetShown;
 	SheetShown = FMath::FInterpConstantTo(SheetShown, bSheet ? 1.f : 0.f, InDeltaTime, 1.f / BSNetGuestRunImpl::SheetFadeS);
 	SheetWait -= InDeltaTime;
@@ -517,6 +523,7 @@ void UBSNetGuestRunWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 		FillSheet(*World, *PC);
 	}
 	M->SetCovered(SheetShown);
+	Board.SetCalm(M->CalmAlpha(), M->StillAlpha());
 }
 
 int32 UBSNetGuestRunWidget::NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
@@ -526,11 +533,15 @@ int32 UBSNetGuestRunWidget::NativePaint(const FPaintArgs& Args, const FGeometry&
 	const UBSNetGuestHudWidget* M = Main.Get();
 	if (!bLive || !M || !Textures) { return Base; }
 	FBSMenuSlateCanvas Canvas(OutDrawElements, Base, AllottedGeometry, Textures);
+	const FBSComfort Comfort = BSComfort::Get();
 	if (const float Alpha = M->RunAlpha(); Alpha > 0.01f)
 	{
 		Board.PaintFoes(Canvas, Alpha);
-		Board.Paint(Canvas, Alpha, M->GetHudScale());
+		FBSTextFit::Run(Canvas, Comfort.TextScale, Comfort.bContrast, BoardFit, [&](IBSMenuCanvas& C) { Board.Paint(C, Alpha, M->GetHudScale()); });
 	}
-	if (SheetShown > 0.01f) { BSRunHudSheet::Paint(Canvas, Sheet, SheetShown, View.bReduceMotion); }
+	if (SheetShown > 0.01f)
+	{
+		FBSTextFit::Run(Canvas, Comfort.TextScale, Comfort.bContrast, SheetFit, [&](IBSMenuCanvas& C) { BSRunHudSheet::Paint(C, Sheet, SheetShown, View.bReduceMotion); });
+	}
 	return Canvas.LastLayer();
 }

@@ -38,7 +38,7 @@ bool FBSPvpDuelGuard::Watch(const FBSHeroDuelState& State, int32 Tick, const FBS
 
 bool FBSPvpDuelGuard::Blocks(const FBSHeroDuelState& State, int32 Tick, const FBSPvpCombatConfig& Cfg) const
 {
-	if (State.bDead || Tick < SafeUntil)
+	if (State.bDead || Tick < SafeUntil || (!Cfg.bMonsterIframesSeparate && State.bSoloInvulnerable))
 	{
 		return true;
 	}

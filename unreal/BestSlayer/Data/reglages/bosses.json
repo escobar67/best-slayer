@@ -2,6 +2,8 @@
 	"_nouveau": [
 		"contact",
 		"contremaitre.coop_hint",
+		"contremaitre.model.shatter.vanish.hot_tint",
+		"contremaitre.model.shatter.vanish.edge_energy",
 		"contremaitre.model.clip_alias.windup_purge",
 		"contremaitre.model.clip_alias.attack_purge",
 		"contremaitre.model.clip_alias.windup_exhaust",
@@ -20,6 +22,8 @@
 		"contremaitre.attacks.exhaust",
 		"contremaitre.attacks.gutters",
 		"mere_crachat.coop_hint",
+		"mere_crachat.model.shatter.vanish.hot_tint",
+		"mere_crachat.model.shatter.vanish.edge_energy",
 		"mere_crachat.model.clip_alias",
 		"mere_crachat.attacks.mortar.chain_to",
 		"mere_crachat.attacks.gulp.far",
@@ -30,6 +34,8 @@
 		"mere_crachat.attacks.glands",
 		"mere_crachat.attacks.pounce",
 		"grand_recycleur.coop_hint",
+		"grand_recycleur.model.shatter.vanish.hot_tint",
+		"grand_recycleur.model.shatter.vanish.edge_energy",
 		"grand_recycleur.pincer",
 		"grand_recycleur.model.clip_alias",
 		"grand_recycleur.attacks.claws.chain_to",
@@ -39,6 +45,8 @@
 		"grand_recycleur.attacks.scrap",
 		"grand_recycleur.attacks.rebuild",
 		"astrarique.coop_hint",
+		"astrarique.model.shatter.vanish.hot_tint",
+		"astrarique.model.shatter.vanish.edge_energy",
 		"astrarique.pincer",
 		"astrarique.model.clip_alias",
 		"astrarique.attacks.pendulum.echo_recover",
@@ -73,6 +81,13 @@
 				"attack_purge": "attack_furnace",
 				"windup_exhaust": "windup_ram",
 				"attack_exhaust": "attack_ram"
+			},
+			"shatter": {
+				"vanish": {
+					"edge_color": "#FF6000",
+					"hot_tint": 0.8,
+					"edge_energy": 0.35
+				}
 			}
 		},
 		"attacks": {
@@ -239,6 +254,12 @@
 				"attack_glands": "attack_mortar",
 				"windup_pounce": "windup_mortar",
 				"attack_pounce": "hop"
+			},
+			"shatter": {
+				"vanish": {
+					"hot_tint": 0.7,
+					"edge_energy": 0.35
+				}
 			}
 		},
 		"attacks": {
@@ -427,6 +448,13 @@
 				"attack_scrap": "attack_cubes",
 				"windup_rebuild": "windup_magnet",
 				"attack_rebuild": "attack_claws"
+			},
+			"shatter": {
+				"vanish": {
+					"edge_color": "#FFC61A",
+					"hot_tint": 0.7,
+					"edge_energy": 0.35
+				}
 			}
 		},
 		"attacks": {
@@ -578,6 +606,12 @@
 				"attack_perigee": "attack_dial",
 				"windup_dark_side": "windup_alignment",
 				"attack_dark_side": "attack_alignment"
+			},
+			"shatter": {
+				"vanish": {
+					"hot_tint": 0.7,
+					"edge_energy": 0.35
+				}
 			}
 		},
 		"attacks": {

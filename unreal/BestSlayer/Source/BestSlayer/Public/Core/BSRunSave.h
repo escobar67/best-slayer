@@ -23,6 +23,8 @@ struct FBSRunHeroSave
 	double SkillCooldown = 0.0;
 	/** Kills à faire avant que Second souffle revienne. */
 	int32 BreathKillsLeft = 0;
+	/** Dettes de la Faille déjà consommées. */
+	int32 DebtsUsed = 0;
 	/** Garde de Brèche. */
 	double GuardArmor = 0.0;
 	/** Offres complètes de suite sans carte rare (garantie). */
@@ -72,10 +74,14 @@ struct FBSRunSave
 	std::map<std::string, double> DamageSources;
 	int32 RespawnsUsed = 0;
 	int32 RerollsUsed = 0;
+	/** Relances achetées à la forge, pas encore jouées. */
+	int32 RerollsBonus = 0;
 	/** Mesures des objectifs de maîtrise. */
 	int32 MaxStreak = 0;
 	int32 BossesKilled = 0;
 	double BestBossTime = 0.0;
+	/** Vitesse de jeu la plus lente employée : suspendre ne l'efface pas. */
+	double Pace = 1.0;
 
 	FBSRunHeroSave Player;
 	FBSWallet::FSnapshot Wallet;

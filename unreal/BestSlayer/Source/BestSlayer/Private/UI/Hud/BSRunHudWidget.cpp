@@ -15,6 +15,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
+#include "Hub/BSForgeSubsystem.h"
 #include "InputCoreTypes.h"
 #include "Match/BSMatchDirector.h"
 #include "Match/BSMatchHeroRig.h"
@@ -26,6 +27,7 @@
 #include "Tutorial/BSTutorialModel.h"
 #include "UI/BSOfferScreenWidget.h"
 #include "UI/Hud/BSRunHudFill.h"
+#include "UI/BSComfort.h"
 #include "UI/Menus/BSMenuDataLoader.h"
 #include "UI/Menus/BSMenuSeed.h"
 #include "UI/Menus/BSMenuSubsystem.h"
@@ -97,7 +99,7 @@ void UBSRunHudWidget::LoadData()
 	if (Textures)
 	{
 		// Cartes, fiche et tableau des joueurs s'ouvrent en plein combat : leurs images se lisent dès maintenant, hors du fil de jeu
-		Textures->LoadAhead(BSRunHudArt::AllEmblems(CardArt));
+		Textures->LoadAhead(BSRunHudArt::AllEmblems(CardArt, &Loot));
 		for (const TCHAR* Stone : {TEXT("pierre"), TEXT("fissures")}) { Textures->LoadAhead(FString(TEXT("../../unreal/BestSlayer/Data/forge/")) + Stone + TEXT(".png")); }
 		for (const auto& Known : Catalog.Heroes) { Textures->LoadAhead(Known.Art); }
 	}
@@ -120,7 +122,6 @@ void UBSRunHudWidget::LoadData()
 		T.Left = L.Left;
 		T.BarW = L.BarW;
 		T.BarTop = L.BarTop;
-		T.SlotsW = L.SlotRight + 3.f * L.SlotPx + 76.f; // trois cases, deux écarts de 26 px et une marge
 	}
 	Board.Configure(T, Catalog.Texts);
 	BSTutorial::SetKeySource([](const FString& Action, bool bPad)
@@ -221,7 +222,14 @@ void UBSRunHudWidget::DescribeBuild(FBSMenuRun& Out)
 		return;
 	}
 	const TArray<FBSRunHudStatRow> Rows = BookOf(Player->HeroId, *P).Rows(*Stats, BSRunHudFill::Sources(Player->Picked, Run->Mutators(), Forms), Player->Specials.Count(TEXT("twin_boomerang")));
-	BSRunHudFill::Pause(Out, Rows, BSRunHudFill::Gained(*Stats, P->GetData().Stats, Forms), BSRunHudFill::Active(Run->Mutators()));
+	BSRunHudFill::Pause(Out, Rows, FormsOf(*Stats, P->GetData().Stats), BSRunHudFill::Active(Run->Mutators()));
+}
+
+TArray<FBSRunHudMutator> UBSRunHudWidget::FormsOf(const FBSHeroStats& HeroStats, const FBSFlatJson& StatsJson) const
+{
+	TArray<FBSRunHudMutator> Out = BSRunHudFill::Gained(HeroStats, StatsJson, Forms);
+	BSRunHudFill::AddForge(Out, UBSForgeSubsystem::NotesIn(GetWorld()));
+	return Out;
 }
 
 void UBSRunHudWidget::WatchReserve(const ABSMatchDirector& D, const ABSMatchPlayerController& PC, UBSProgressionSubsystem& Progress, float Dt)
@@ -387,6 +395,7 @@ void UBSRunHudWidget::FillView(const ABSMatchDirector& D, const ABSMatchPlayerCo
 		SeenPicked = Player->Picked.Num();
 		View.Items = BSRunHudFill::Items(Player->Picked, CardArt);
 	}
+	BSRunHudFill::MarkForge(View, UBSForgeSubsystem::StateIn(GetWorld()));
 	int32 Gold = 0;
 	D.GetProgress(View.Level, Gold, View.XpShare);
 	View.Resources = BSRunHudFill::Resources(Player->Wallet, Progress.GetData().Wallet, {TEXT("gold")}, false);
@@ -444,7 +453,7 @@ void UBSRunHudWidget::FillSheet(const ABSMatchDirector& D, const UBSProgressionS
 	Sheet.Items = View.Items;
 	if (const FBSHeroStats* Stats = Progress.StatsOf(Progress.LocalSlot))
 	{
-		Sheet.Forms = BSRunHudFill::Gained(*Stats, Progress.GetData().Stats, Forms);
+		Sheet.Forms = FormsOf(*Stats, Progress.GetData().Stats);
 		Sheet.Stats = BookOf(Player->HeroId, Progress).Rows(*Stats, BSRunHudFill::Sources(Player->Picked, Run->Mutators(), Forms), Player->Specials.Count(TEXT("twin_boomerang")));
 	}
 }
@@ -472,7 +481,8 @@ void UBSRunHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	Board.Update(View, bPaused ? 0.f : InDeltaTime);
 	M->SetFeedBox(Board.FeedBox(BaseWidth, M->GetHudScale()));
 
-	const bool bHeld = UBSInputBinder::IsDown(*PC, TEXT("sheet"));
+	if (bPaused || D->IsOver()) { SheetKey.Close(); }
+	const bool bHeld = SheetKey.Read(UBSInputBinder::IsDown(*PC, TEXT("sheet")), UBSSettingsSubsystem::Current().bHoldToggle);
 	const bool bSheet = bHeld && !bPaused && !D->IsOver() && !(Offer.IsValid() && Offer->IsOfferOpen());
 	const float Was = SheetShown;
 	SheetShown = FMath::FInterpConstantTo(SheetShown, bSheet ? 1.f : 0.f, InDeltaTime, 1.f / BSRunHudWidgetDetail::SheetFadeS);
@@ -484,6 +494,7 @@ void UBSRunHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		Sheet.Key = UBSSettingsSubsystem::Get() != nullptr ? UBSSettingsSubsystem::Get()->KeyLabel(TEXT("sheet"), PC->IsOnGamepad()) : FString();
 	}
 	M->SetCovered(SheetShown);
+	Board.SetCalm(M->CalmAlpha(), M->StillAlpha());
 }
 
 int32 UBSRunHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
@@ -496,11 +507,15 @@ int32 UBSRunHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Allo
 		return Base;
 	}
 	FBSMenuSlateCanvas Canvas(OutDrawElements, Base, AllottedGeometry, Textures);
+	const FBSComfort Comfort = BSComfort::Get();
 	if (const float Alpha = M->RunAlpha(); Alpha > 0.01f)
 	{
 		Board.PaintFoes(Canvas, Alpha);
-		Board.Paint(Canvas, Alpha, M->GetHudScale());
+		FBSTextFit::Run(Canvas, Comfort.TextScale, Comfort.bContrast, BoardFit, [&](IBSMenuCanvas& C) { Board.Paint(C, Alpha, M->GetHudScale()); });
 	}
-	if (SheetShown > 0.01f) { BSRunHudSheet::Paint(Canvas, Sheet, SheetShown, View.bReduceMotion); }
+	if (SheetShown > 0.01f)
+	{
+		FBSTextFit::Run(Canvas, Comfort.TextScale, Comfort.bContrast, SheetFit, [&](IBSMenuCanvas& C) { BSRunHudSheet::Paint(C, Sheet, SheetShown, View.bReduceMotion); });
+	}
 	return Canvas.LastLayer();
 }

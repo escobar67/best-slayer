@@ -55,7 +55,8 @@ namespace BSAaaHitDetail
 
 	EMatter MatterOf(const FName Id)
 	{
-		if (Id == TEXT("tank") || Id == TEXT("tireur") || Id == TEXT("contremaitre") || Id == TEXT("grand_recycleur")) { return EMatter::Metal; }
+		if (Id == TEXT("tank") || Id == TEXT("tireur") || Id == TEXT("contremaitre") || Id == TEXT("grand_recycleur")
+			|| Id == TEXT("arpenteur") || Id == TEXT("bourdon") || Id == TEXT("glaneur")) { return EMatter::Metal; }
 		return Id == TEXT("astrarique") || Id == TEXT("fissureur") ? EMatter::Stone : EMatter::Flesh;
 	}
 
@@ -184,6 +185,11 @@ void ABSAaaWorld::StepBodies(float Dt)
 			Mid->SetScalarParameterValue(TEXT("Strength"), FMath::Max(Level * Body.Flash.Strength, Idle));
 			Mid->SetScalarParameterValue(TEXT("Core"), bHit ? Level * Body.Flash.Emission : 0.f);
 			Mid->SetScalarParameterValue(TEXT("Sharpness"), bHit ? HitConfig.Sharpness : 3.2f);
+			// L'éclat reste autour du point touché ; le liseré permanent d'une Élite fait tout le corps
+			Mid->SetVectorParameterValue(TEXT("HitAt"), FLinearColor(Actor->GetActorTransform().TransformPosition(Body.HitLocal)));
+			Mid->SetVectorParameterValue(TEXT("HitDir"), FLinearColor(Actor->GetActorTransform().TransformVectorNoScale(Body.HitDirLocal)));
+			Mid->SetScalarParameterValue(TEXT("Reach"), bHit ? HitConfig.ReachOf(2.f * Actor->GetSimpleCollisionHalfHeight()) : 0.f);
+			Mid->SetScalarParameterValue(TEXT("Far"), HitConfig.FarOf(Level * Body.Flash.Strength, Idle));
 		}
 		else if (Body.bWearing)
 		{
@@ -224,7 +230,7 @@ void ABSAaaWorld::StepBodies(float Dt)
 	}
 }
 
-void ABSAaaWorld::Strike(AActor* Target, const FLinearColor& Color, bool bCrit, bool bHeavy)
+void ABSAaaWorld::Strike(AActor* Target, const FVector& At, const FLinearColor& Color, bool bCrit, bool bHeavy)
 {
 	FBody* Body = BodyOf(Target);
 	if (!Body)
@@ -242,6 +248,8 @@ void ABSAaaWorld::Strike(AActor* Target, const FLinearColor& Color, bool bCrit, 
 	if (Body->Show.Mix > 0.f)
 	{
 		Body->Flash = FBSAaaFlash::Hit(HitConfig, Color, bCrit, Body->Show.Mix, Body->Show.bPeak, Body->Show.bRimOnly);
+		Body->HitLocal = Target->GetActorTransform().InverseTransformPosition(At);
+		Body->HitDirLocal = Target->GetActorTransform().InverseTransformVectorNoScale((At - Target->GetActorLocation()).GetSafeNormal2D());
 	}
 	if (!Body->bRigid)
 	{
@@ -259,7 +267,8 @@ void ABSAaaWorld::EnemyHit(ABSEnemyBase* Enemy, const FVector&, float Applied, b
 		if (Body && W->Clock - Body->SoftAt < SoftEveryS) { return; }
 		if (Body) { Body->SoftAt = W->Clock; }
 		const UBSMatchHeroRig* Other = By && By != W->HeroPawn.Get() ? UBSMatchHeroRig::Of(By) : nullptr;
-		W->Strike(Enemy, Other ? BSAaaRecipes::HeroColor(W->Feedback, Other->HeroId.ToString(), W->HeroColor) : W->HeroColor, false, false);
+		const AActor* From = By ? By : W->HeroPawn.Get();
+		W->Strike(Enemy, BSAaaHitDetail::Contact(*Enemy, From ? From->GetActorLocation() : Enemy->GetActorLocation() + Enemy->GetActorForwardVector() * 200.0), Other ? BSAaaRecipes::HeroColor(W->Feedback, Other->HeroId.ToString(), W->HeroColor) : W->HeroColor, false, false);
 	}
 }
 
@@ -342,7 +351,7 @@ void ABSAaaWorld::WallSlam(const AActor* Enemy, const FVector& Point, const FVec
 	W->Vfx->Play(Struck, 0.7f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::WallSlam(Sim, Cfg, W->SlamSheet, Struck, Normal, TopCm > 0.f ? FloorZ - 100.f : FloorZ, SpeedMS); });
 	if (AActor* Body = const_cast<AActor*>(Enemy))
 	{
-		W->Strike(Body, FLinearColor(1.f, 0.95f, 0.85f), false, true);
+		W->Strike(Body, Struck, FLinearColor(1.f, 0.95f, 0.85f), false, true);
 	}
 }
 
@@ -653,7 +662,7 @@ void ABSAaaWorld::HeroStruck(AActor* Target, bool bCrit, bool bArea, bool bFinis
 	const bool bBig = bCrit || bFinisher || bHeavy;
 	// Un objet frappe à la couleur du métal : la teinte du héros reste celle de ses propres gestes
 	const FLinearColor Tint = bItem ? BSAaaRecipes::ItemSteel() : HeroColor;
-	Strike(Target, Tint, bCrit, bBig);
+	Strike(Target, At, Tint, bCrit, bBig);
 	// Un balayage qui touche une foule : un éclat plein, les suivants plus petits (même règle que l'entaille de Struck)
 	const bool bCrowd = LastStruckS == Clock;
 	LastStruckS = Clock;

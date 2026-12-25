@@ -17,8 +17,8 @@ class USpringArmComponent;
  */
 struct BESTSLAYER_API FBSBossCamera
 {
-	/** À chaque image, avant de placer le bras. VerticalFovDeg : champ vertical avant ce cadrage. */
-	void Update(const ACharacter& Hero, const USpringArmComponent& Boom, float VerticalFovDeg, const FBSCameraData& Data, float DeltaSeconds);
+	/** À chaque image, avant de placer le bras ; donne aussi au bras du héros son pas de côté. VerticalFovDeg : champ vertical avant ce cadrage. */
+	void Update(const ACharacter& Hero, USpringArmComponent& Boom, float VerticalFovDeg, const FBSCameraData& Data, float DeltaSeconds);
 
 	/** Longueur du bras (cm), recul de boss compris. */
 	float ArmLengthCm(const FBSCameraData& Data) const;

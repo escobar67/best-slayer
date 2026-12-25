@@ -54,3 +54,19 @@ private:
 	float HeldM = 0.f;
 	float LeftS = 0.f;
 };
+
+/**
+ * Pas de côté de l'objectif dos au mur (FBSBossFraming > CornerShoulder), rendu petit à petit devant un pilier : des sondes
+ * partent de l'attache vers l'objectif décalé de 1/3, 2/3, 3/3 puis 4/3 du pas voulu.
+ */
+struct BESTSLAYER_API FBSArmAside
+{
+	static constexpr int32 Feelers = 4;
+	/** Décalage (part du pas voulu) où va la sonde I. */
+	static float Share(int32 I) { return static_cast<float>(I + 1) / 3.f; }
+	/** Pas (m) à cette image. Reach : part de chemin libre de chaque sonde. */
+	float Step(float WantM, const TArray<float>& Reach, float Dt);
+
+private:
+	FBSCalmSpring Part;
+};

@@ -504,7 +504,7 @@ int main(int Argc, char** Argv)
 	Slam.Take(Feedback, TEXT("wall_slam"), TEXT("wall_slam"));
 	FBSAaaFlash Flash;
 	FBSAaaSquash Squash;
-	const FVector Foe(230, 0, 0);
+	const FVector Foe(230, 0, 0), HitPoint = Foe + FVector(-40, 0, 115);
 	// Corps touché : liseré du matériau et écrasement
 	const auto Dummy = [&](FScene& S, const FVector& At, const FProfile& Shape, const FLinearColor& Tone, float Idle)
 	{
@@ -516,8 +516,9 @@ int main(int Argc, char** Argv)
 			const float Level = Flash.IsAlive() ? Flash.Now() : 0.f;
 			const bool bHit = Level * Flash.Strength > Idle;
 			const FLinearColor Ink = bHit ? Flash.Color() : FLinearColor(0.75f, 0.85f, 1.f);
-			Body(At, Now, Tone, [=, &HitCfg](const FVector&, float Facing)
-				{ return Of(Hlsl::RIM_LOOK(F3(Ink), Facing, std::max(Level * Flash.Strength, Idle), bHit ? Level * Flash.Emission : 0.f, bHit ? HitCfg.Sharpness : 3.2f)); });
+			Body(At, Now, Tone, [=, &HitCfg](const FVector& P, float Facing)
+				{ return Of(Hlsl::RIM_LOOK(F3(Ink), Facing, F3(P), F3(HitPoint), F3(FVector(-1, 0, 0)), std::max(Level * Flash.Strength, Idle),
+					bHit ? Level * Flash.Emission : 0.f, bHit ? HitCfg.Sharpness : 3.2f, bHit ? HitCfg.ReachOf(180.f) : 0.f, HitCfg.FarOf(Level * Flash.Strength, Idle))); });
 		};
 	};
 	const auto Struck = [&](const char* Effect, bool bCrit, bool bBig, const FProfile& Shape, const FLinearColor& Tone, BSAaaRecipes::EMatter Matter, BSAaaRecipes::EWeight Weight)

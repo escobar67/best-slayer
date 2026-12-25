@@ -104,6 +104,8 @@ void FBSHealthBarModel::Update(float Current, float Max, float Dt)
 			{
 				// Coup net : la traînée tient l'ancienne valeur, puis fond (perte en deux temps, hud.gd) ; éclat, secousse
 				LastHit = SmallLoss * SafeMax;
+				LostFrom = FMath::Min(Ratio + SmallLoss, 1.f);
+				LostTo = Ratio;
 				SmallLoss = 0.f;
 				Held = 0.f;
 				SinceHit = 0.f;

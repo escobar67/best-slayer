@@ -1,0 +1,36 @@
+# Module bestiaire_heros (BestSlayer.Bestiary.*) : le Bourdon devant les quatre vrais kits, aux PV et à la puissance réels des vagues.
+# Fixture : bestiaire_heros.fixture.sh (celles de heros_reponse et de bestiaire).
+Private/Combat/BSCombatMath.cpp
+Private/Combat/BSAttackRunner.cpp
+Private/Combat/BSDashModel.cpp
+Private/Combat/BSFeedbackModels.cpp
+Private/Combat/BSHitGeometry.cpp
+Private/Combat/BSHeroCombat.cpp
+Private/Combat/BSFantassinKit.cpp
+Private/Hero/Common/BSFlatJson.cpp
+Private/Hero/Common/BSHeroStats.cpp
+Private/Hero/Common/BSHeroBody.cpp
+Private/Hero/Common/BSUltimateGauge.cpp
+Private/Hero/Common/BSKitBolts.cpp
+Private/Hero/Demain9/BSDemain9Config.cpp
+Private/Hero/Demain9/BSDemain9Kit.cpp
+Private/Hero/Severe/BSSevereConfig.cpp
+Private/Hero/Severe/BSSevereCrescents.cpp
+Private/Hero/Severe/BSSevereKit.cpp
+Private/Hero/Breche/BSBrecheConfig.cpp
+Private/Hero/Breche/BSBrecheKit.cpp
+Private/Net/BSNetWire.cpp
+Private/Net/BSNetInput.cpp
+Private/Net/BSNetTime.cpp
+Private/Net/BSNetPrediction.cpp
+Private/Net/BSNetHeroPredictor.cpp
+Private/Progression/BSGameRng.cpp
+Private/Waves/BSWaveTables.cpp
+Private/Waves/BSWaveCompose.cpp
+Private/Enemies/BSEnemyRules.cpp
+Private/Enemies/BSEnemyBrains.cpp
+Private/Enemies/BSEnemySpecialBrains.cpp
+Private/Enemies/BSLateAttack.cpp
+Private/Enemies/BSBestiaryBrains.cpp
+Private/Enemies/Elites/BSEliteRules.cpp
+Private/Tests/BSBestiaryHeroTest.cpp

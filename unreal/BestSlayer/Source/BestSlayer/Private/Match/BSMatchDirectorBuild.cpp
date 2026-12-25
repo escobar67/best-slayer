@@ -123,13 +123,13 @@ void ABSMatchDirector::TickMutators(float Dt)
 	}
 	const double Share = static_cast<double>(P->GetData().Mutators.BannerSeconds) / static_cast<double>(FMath::Max(Lines, 1));
 	// Les épreuves, choisies par le joueur, tiennent en une seule annonce
-	if (Stamps > 0) { Say(FString(TEXT("Banc d'épreuve  ·  ")) + FBSMutatorSet::StampText(Stamps), Trials, MatchThreatColor(2), true, FMath::Max(Share, FBSMatchToast::BigLifeS)); }
+	if (Stamps > 0) { Say(FString(TEXT("Banc d'épreuve  ·  ")) + FBSMutatorSet::StampText(Stamps), Trials, MatchThreatColor(2), true, EBSAnnounce::Event, FMath::Max(Share, FBSMatchToast::BigLifeS)); }
 	for (const FBSMutatorDef& M : P->Mutators().Active())
 	{
 		if (M.Epreuve > 0) { continue; }
 		const UBSProfileSubsystem* Kept = bTeamPlay ? nullptr : UBSProfileSubsystem::Get();
 		const bool bNew = Kept && BSHearth::IsNew("mutateur", BSSaveJson::ToUtf8(M.Id), Kept->GetStore().Get());
-		Say(FString(bNew ? TEXT("Nouveau mutateur : ") : TEXT("Mutateur : ")) + M.Label, M.Description, MatchThreatColor(M.Threat), true, FMath::Max(Share, FBSMatchToast::BigLifeS));
+		Say(FString(bNew ? TEXT("Nouveau mutateur : ") : TEXT("Mutateur : ")) + M.Label, M.Description, MatchThreatColor(M.Threat), true, EBSAnnounce::Event, FMath::Max(Share, FBSMatchToast::BigLifeS));
 	}
 	Chime(TEXT("transformation"));
 	if (bNightWaits)
@@ -210,7 +210,7 @@ void ABSMatchDirector::TakeItem(const FBSItemDef& Item)
 		const FLinearColor Color = BSVfxMath::HexToLinear(T.Color, FLinearColor(0.7f, 0.8f, 0.9f));
 		if (Hero) { UBSMatchAuraComponent::Gain(*Hero, Color, T.Scale); }
 		const FString Kind = T.bAwakening ? FString(TEXT("ÉVEIL : ")) : FString(TEXT("TRANSFORMATION : "));
-		Say(Kind + T.Name.ToUpper(), T.Sub, Color, true);
+		Say(Kind + T.Name.ToUpper(), T.Sub, Color, true, EBSAnnounce::Gain);
 		if (Toasts.Num() > 0) { Toasts.Last().bPersonal = true; }
 		Chime(TEXT("transformation"));
 		if (UBSBossStage* Stage = GetWorld()->GetSubsystem<UBSBossStage>()) { Stage->AddShake(MatchGainShake); }

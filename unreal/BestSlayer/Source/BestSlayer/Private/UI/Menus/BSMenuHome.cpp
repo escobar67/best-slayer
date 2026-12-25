@@ -695,7 +695,7 @@ void FBSMenuHome::PaintMain(IBSMenuCanvas& C) const
 	if (Profile.Games > 0)
 	{
 		const FString Line = Texts.Format(TEXT("menu.parties_victoires_eliminations_meilleur"),
-			{FString::FromInt(Profile.Games), FString::FromInt(Profile.Victories), BSMenuFormat::GroupDigits(Profile.Kills), BSMenuFormat::ClockOrDash(Profile.BestTime),
+			{FString::FromInt(Profile.Games), FString::FromInt(Profile.Victories), BSMenuFormat::GroupDigits(Profile.Kills), BSMenuFormat::RecordTime(Profile.BestTime, Profile.BestPace),
 				FString::FromInt(Profile.BestLevel)});
 		C.Text(Margin, Foot, Line, BSMenuDraw::Body(18.f, Dim));
 	}

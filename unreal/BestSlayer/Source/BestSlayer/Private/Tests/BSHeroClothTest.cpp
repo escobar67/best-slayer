@@ -41,14 +41,14 @@ namespace
 	{
 		FBSPoseSkeleton S;
 		TArray<FVector> At;
-		const auto Put = [&S, &At](const FString& Name, int32 Parent, const FVector& Cm)
+		const auto Put = [&S, &At](const FString& Name, int32 Parent, const FVector& SpotCm)
 		{
 			S.Names.Add(Name);
 			S.Parents.Add(Parent);
 			FBSPoseBone B;
-			B.Pos = Parent < 0 ? Cm : Cm - At[Parent];
+			B.Pos = Parent < 0 ? SpotCm : SpotCm - At[Parent];
 			S.Rest.Add(B);
-			At.Add(Cm);
+			At.Add(SpotCm);
 			return S.Names.Num() - 1;
 		};
 		const auto Body = [&Put](const TCHAR* Name, int32 Parent, double X, double Z) { return Put(FString(TEXT("mixamorig_")) + Name, Parent, FVector(X, 0.0, Z)); };
@@ -212,7 +212,7 @@ namespace
 		}
 
 		/** Joue un clip : AheadMs = vitesse vers l'avant, TurnDeg = virage (degrés/s), fondu de 0,12 s comme en jeu. */
-		void Go(const TCHAR* Name, double Seconds, double Rate, double AheadMs, double TurnDeg = 0.0)
+		void Go(const TCHAR* Name, double Seconds, double Rate, double AheadMs, double TurnDeg = 0.0, const TFunction<void()>& Each = TFunction<void()>())
 		{
 			const BSHeroClothClips::FClip* Clip = nullptr;
 			for (const BSHeroClothClips::FClip& One : Hero->Clips) { if (FString(One.Name) == Name) { Clip = &One; } }
@@ -232,6 +232,7 @@ namespace
 				Cloth.Tick(static_cast<float>(1.0 / Rate), World, Wind, FString(Name) == TEXT("coup"), true, Pose);
 				Deepest = FMath::Max(Deepest, Cloth.DeepestM());
 				Note();
+				if (Each) { Each(); }
 			}
 		}
 
@@ -271,6 +272,14 @@ namespace
 			for (int32 I = 0; I < Low.Num(); ++I) { Out = FMath::Max(Out, High[I].X - Low[I].X); }
 			return Out;
 		}
+	};
+
+	/** Un geste joué par FClothPlay. */
+	struct FClothMove
+	{
+		const TCHAR* Clip;
+		double Seconds;
+		double AheadMs;
 	};
 
 	const FVector ClothStill(0.0, 0.0, 0.0);
@@ -478,6 +487,69 @@ BS_TEST(FBSHeroClothHeavyRunTest, "BestSlayer.HeroCloth.CourseLourde")
 	double Back = 0.0;
 	for (const FVector& Tip : Play.Tips()) { Back = FMath::Min(Back, Tip.Y); }
 	BS_TRUE("elle traîne derrière", Back < -0.35);
+	BS_PASS;
+}
+
+BS_TEST(FBSHeroClothWideTest, "BestSlayer.HeroCloth.LargeurDeLaCape")
+{
+	// Vue de dos en permanence : dans la foulée, la cape du Fantassin garde sa largeur au lieu de se tasser sous l'épaule
+	FClothPlay Play(TEXT("fantassin"));
+	Play.Go(TEXT("repos"), 0.6, 60.0, 0.0);
+	Play.Go(TEXT("course"), 1.0, 60.0, 7.0);
+	double Narrowest = 1.0;
+	for (int32 F = 0; F < 60; ++F)
+	{
+		Play.Go(TEXT("course"), 1.0 / 60.0, 60.0, 7.0);
+		double Left = -1.0, Right = 1.0;
+		for (const FVector& Tip : Play.Tips()) { Left = FMath::Max(Left, Tip.X); Right = FMath::Min(Right, Tip.X); }
+		Narrowest = FMath::Min(Narrowest, Left - Right);
+	}
+	// Les bouts d'os sont en retrait des bords : 27 cm entre eux font plus de 33 cm de tissu (mesuré sur le modèle, cloth-preview)
+	BS_TRUE("27 cm au moins entre les bouts des deux bords", Narrowest > 0.27);
+	BS_PASS;
+}
+
+BS_TEST(FBSHeroClothTipSpeedTest, "BestSlayer.HeroCloth.PasDeSautDePointe")
+{
+	// Chemin le plus long d'un bout, vu du héros, d'une image à la suivante, dans les vrais gestes
+	const auto Leap = [](const TCHAR* Id, double Rate, const TArray<FClothMove>& Moves)
+	{
+		FClothPlay Play(Id);
+		Play.Go(TEXT("repos"), 0.6, Rate, 0.0);
+		TArray<FVector> Was = Play.Tips();
+		double Most = 0.0;
+		for (const FClothMove& Move : Moves)
+		{
+			Play.Go(Move.Clip, Move.Seconds, Rate, Move.AheadMs, 0.0, [&Play, &Was, &Most]
+			{
+				const TArray<FVector> Now = Play.Tips();
+				for (int32 I = 0; I < Now.Num(); ++I) { Most = FMath::Max(Most, (Now[I] - Was[I]).Size()); }
+				Was = Now;
+			});
+		}
+		return Most;
+	};
+	for (const TCHAR* Id : ClothHeroes)
+	{
+		BS_TRUE("coup final : 25 cm au plus par image", Leap(Id, 60.0, {{TEXT("coup"), 0.75, 2.5}, {TEXT("repos"), 0.4, 0.0}}) < 0.25);
+		BS_TRUE("dash et arrêt : 25 cm au plus par image", Leap(Id, 60.0, {{TEXT("course"), 0.4, 7.0}, {TEXT("dash"), 0.2, 20.0}, {TEXT("repos"), 0.4, 0.0}}) < 0.25);
+		BS_TRUE("à 30 images/s : la même allure", Leap(Id, 30.0, {{TEXT("coup"), 0.75, 2.5}, {TEXT("repos"), 0.4, 0.0}}) < 0.5);
+	}
+	BS_TRUE("la robe de Sévère part en course sans bond", Leap(TEXT("severe"), 60.0, {{TEXT("course"), 0.8, 6.5}}) < 0.14);
+	BS_PASS;
+}
+
+BS_TEST(FBSHeroClothWindWatchTest, "BestSlayer.HeroCloth.VentReluApresLArene")
+{
+	FBSWindWatch Hub, Match;
+	BS_TRUE("tout de suite", Hub.Due(0.016f) && Match.Due(0.016f));
+	BS_FALSE("puis pas à chaque image", Match.Due(0.016f));
+	BS_TRUE("une seconde après, l'arène a pu être posée", Match.Due(1.f));
+	Match.Found();
+	BS_FALSE("trouvée : plus jamais", Match.Due(10.f));
+	int32 Reads = 1;
+	for (int32 I = 0; I < 1000; ++I) { Reads += Hub.Due(0.5f) ? 1 : 0; }
+	BS_EQ("au hub, sans arène, elle cesse de chercher", Reads, 8);
 	BS_PASS;
 }
 

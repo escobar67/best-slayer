@@ -113,6 +113,8 @@ public:
 	void SetOnlineView(const FBSMenuOnlineView& View);
 	/** Montre la porte ou le salon (retour de partie, avis à lire). Un salon ouvert revient seul avec l'accueil. */
 	void OpenOnline();
+	/** L'écran « Coop en ligne » est affiché : le réseau cherche les salons voisins. */
+	bool IsOnlineShown() const { return Shown(EBSMenuScreenKind::Online) != nullptr; }
 	/** Invité dont la liaison est coupée : secondes avant l'abandon, à redonner aussi souvent que voulu ; faux : revenue. */
 	void SetReconnect(bool bLost, float Seconds = 0.f);
 

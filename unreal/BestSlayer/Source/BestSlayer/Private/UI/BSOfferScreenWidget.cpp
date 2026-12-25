@@ -210,7 +210,7 @@ void UBSOfferScreenWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 	if (ExitAge >= 0.f)
 	{
 		ExitAge += Dt;
-		if (ExitAge >= BSRunOfferBoard::ExitS)
+		if (ExitAge >= BSRunOfferBoard::ExitLength(IsRevealing()))
 		{
 			ExitAge = -1.f;
 			ExitCards.Reset();
@@ -253,6 +253,11 @@ int32 UBSOfferScreenWidget::CardAt(const FGeometry& Geo, const FBSMenuPoint& At)
 	return -1;
 }
 
+bool UBSOfferScreenWidget::IsRevealing() const
+{
+	return ExitAge >= 0.f && BSRunOfferBoard::IsReveal(ExitExtras, ExitChosen, ExitKind == EBSOfferKind::Boss);
+}
+
 void UBSOfferScreenWidget::TryReroll()
 {
 	if (!Queue.HasCards() || ExitAge >= 0.f || Rerolls < 0)
@@ -279,6 +284,12 @@ void UBSOfferScreenWidget::TryReroll()
 
 FReply UBSOfferScreenWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
+	if (IsRevealing())
+	{
+		// La touche qui a pris la carte, tenue, ne passe pas la lecture
+		if (!InKeyEvent.IsRepeat()) { ExitAge = BSRunOfferBoard::SkipReveal(ExitAge, true); }
+		return FReply::Handled();
+	}
 	if (!Queue.IsOpen())
 	{
 		return FReply::Unhandled();
@@ -364,6 +375,11 @@ FReply UBSOfferScreenWidget::NativeOnMouseMove(const FGeometry& InGeometry, cons
 
 FReply UBSOfferScreenWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
+	if (IsRevealing())
+	{
+		ExitAge = BSRunOfferBoard::SkipReveal(ExitAge, true);
+		return FReply::Handled();
+	}
 	if (!Queue.IsOpen())
 	{
 		return FReply::Unhandled();
@@ -412,7 +428,8 @@ int32 UBSOfferScreenWidget::NativePaint(const FPaintArgs& Args, const FGeometry&
 	V.LockShare = Queue.LockProgress();
 	V.bPressedLocked = Queue.PressedWhileLocked();
 	V.bPad = bGamepadLast;
-	V.Exit = bExit ? FMath::Clamp(ExitAge / BSRunOfferBoard::ExitS, 0.f, 1.f) : -1.f;
+	V.Exit = bExit ? BSRunOfferBoard::ExitShare(ExitAge, IsRevealing()) : -1.f;
+	V.bReveal = bExit && IsRevealing();
 	V.Chosen = ExitChosen;
 	V.Waiting = Queue.PendingCount();
 	V.RefusedIndex = RefusedIndex;

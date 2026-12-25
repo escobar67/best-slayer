@@ -152,6 +152,9 @@ public:
 	 * identiques. Repose les pactes par l'hôte : le héros doit déjà avoir ses stats.
 	 */
 	void Resume(const FBSRunSave& Save);
+	/** Vitesse de jeu du moment ; la plus lente marque le record de temps. */
+	void NotePace(double Now) { SlowestPace = FMath::Clamp(Now, 0.1, SlowestPace); }
+	double GetSlowestPace() const { return SlowestPace; }
 	bool IsStarted() const { return Host != nullptr; }
 	/** Mutateur Double Boss (`mutators.json > hooks`) : boss par combat, et part des PV de chacun. À poser après Begin. */
 	void SetBossRules(int32 Count, float HealthMult);
@@ -216,6 +219,8 @@ public:
 	// --- Lecture ----------------------------------------------------------------------------------------------------
 	const FBSMatchState& GetState() const { return State; }
 	const FBSWaveFlow& GetFlow() const { return Flow; }
+	/** Avancée de la partie en minutes : l’horloge, ou le numéro de vague pour qui va vite (E2, modes.<m>.wave_minutes). */
+	double ProgressMinutes() const { return BSMatchRules::ProgressMinutes(State.PaceClock(), Flow.GetWave(), State.GetConfig().Mode); }
 	const FBSEventDirector& GetEvents() const { return Events; }
 	const FBSRiftDirector& GetRift() const { return Rift; }
 	const FBSMatchChoice& GetChoice() const { return Choice; }
@@ -270,6 +275,7 @@ private:
 	int32 BossCount = 1;
 	float BossHealthMult = 1.f;
 	FBSMatchTwist Twist;
+	double SlowestPace = 1.0;
 	/** Ennemis abattus depuis la dernière relève. */
 	int32 RelayCount = 0;
 	/** Ennemis abattus depuis le dernier éclat. */

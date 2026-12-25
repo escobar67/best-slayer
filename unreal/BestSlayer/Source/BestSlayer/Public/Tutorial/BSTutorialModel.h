@@ -138,6 +138,8 @@ namespace BSTutorial
 	/** Touches réglées par le joueur (action, manette) ; vide ou non posée : touches de départ en AZERTY. */
 	BESTSLAYER_API void SetKeySource(FKeySource InSource);
 	/** Touches d'une liste d'actions, sans doublon : ZQSD tient en une pastille, le stick aussi. */
+	/** Même nom, dit dans une phrase (« Croix » plutôt que « A » sur une manette PlayStation) ; le dessin garde KeyName. */
+	BESTSLAYER_API FString SpokenKey(const FString& Action, bool bPad);
 	BESTSLAYER_API TArray<FString> KeyNames(const TArray<FString>& Actions, bool bPad);
 	BESTSLAYER_API EBSTutorialLesson LessonOf(const FString& GoalId);
 	/** Acier : gestes du héros ; rouge : danger ; or : récompense ; violet : Faille. */

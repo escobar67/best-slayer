@@ -45,6 +45,8 @@ struct BESTSLAYER_API FBSMatchVitals
 	/** Recharge restante de la compétence (s). */
 	float SkillCooldown = 0.f;
 	int32 BreathKillsLeft = 0;
+	/** Dettes de la Faille déjà consommées. */
+	int32 DebtsUsed = 0;
 	/** Brèche : armure gagnée en garde. */
 	float GuardArmor = 0.f;
 };
@@ -218,6 +220,8 @@ public:
 	void TakeItem(const FBSItemDef& Item);
 	/** Un exemplaire d'un effet spécial, d'où qu'il vienne (objet, Unique, transformation). bKitKnows : le kit l'a déjà compté. */
 	void TakeSpecial(const FString& Special, const FString& SourceId, bool bKitKnows = false);
+	/** Effets que la forge a donnés (« -effet » : retiré) : seuls les nouveaux se posent. Sans risque à rappeler. */
+	void FollowForge(const TArray<FString>& Gifts);
 	/** Soin de la partie (Sang Chaud) : jamais au-delà des PV max, jamais sur un mort. */
 	void Heal(float Amount);
 	FBSMatchVitals GetVitals() const;
@@ -242,6 +246,8 @@ public:
 	UBSHeroItemsComponent* GetItems() const;
 	/** Déclenchements de sa Cape du Dernier Souffle. */
 	int32 GetBreaths() const;
+	/** Dettes de la Faille qui ont déjà effacé un coup mortel. */
+	int32 GetDebtsUsed() const;
 	float GetAsideDb() const { return AsideDb; }
 
 	// --- Duel entre héros (PvP) --------------------------------------------------------------------------------------
@@ -249,6 +255,14 @@ public:
 	bool DescribeDuel(const FVector& FromCm, FBSHeroDuelState& Out) const;
 	/** Règles du mode, à reposer à chaque pas : part de la jauge prise aux monstres, plancher de recharge du dash, part des soins. */
 	void SetDuelRules(float MonsterGaugeMult, float DashCooldownFloor, float HealShare);
+	/**
+	 * Kit tel que ce mode le veut face aux héros, à reposer à chaque pas : préparation d'ultime d'au moins TelegraphS (0 :
+	 * inchangée), Emprise de RustS sur un héros (0 : inchangée), Cape du Dernier Souffle permise et réarmée après BreathS (0 :
+	 * par les éliminations de monstres, comme en solo).
+	 */
+	void SetDuelKit(float TelegraphS, float RustS, bool bBreath, float BreathS);
+	/** Cape du Dernier Souffle prête tout de suite. */
+	void RearmBreath();
 	/** Protection en cours retirée (réapparition rompue par une attaque). */
 	void DropProtection();
 	/** Jauge d'ultime du kit, modifiable ; nullptr tant qu'il n'est pas prêt. */

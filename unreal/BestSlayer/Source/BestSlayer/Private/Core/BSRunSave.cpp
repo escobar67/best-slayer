@@ -113,6 +113,8 @@ namespace BSRunSaveDetail
 		S.Field("desc", D.Description);
 		S.Each("stats", D.Stats, [](auto& In, FBSItemStat& Stat) { In.Field("key", Stat.Key); In.Field("value", Stat.Value); });
 		S.Field("family", D.Family);
+		S.Field("with", D.With);
+		S.Field("emblem", D.Emblem);
 		S.Field("special", D.Special);
 		S.Field("max_stacks", D.MaxStacks);
 		S.Field("hero", D.Hero);
@@ -156,9 +158,11 @@ namespace BSRunSaveDetail
 		S.Table("damage_sources", V.DamageSources);
 		S.Field("respawns_used", V.RespawnsUsed);
 		S.Field("rerolls_used", V.RerollsUsed);
+		S.Field("rerolls_bonus", V.RerollsBonus);
 		S.Field("max_streak", V.MaxStreak);
 		S.Field("bosses_killed", V.BossesKilled);
 		S.Field("best_boss_time", V.BestBossTime);
+		S.Field("pace", V.Pace);
 		S.Texts("mutators", V.Mutators);
 		S.Texts("used_bosses", V.UsedBosses);
 
@@ -185,6 +189,7 @@ namespace BSRunSaveDetail
 			In.Field("ult", P.Ultimate);
 			In.Field("skill_cd", P.SkillCooldown);
 			In.Field("breath_kills_left", P.BreathKillsLeft);
+			In.Field("debts_used", P.DebtsUsed);
 			In.Field("guard_armor", P.GuardArmor);
 			In.Field("pity", P.PityMisses);
 			In.Each("items", P.Items, [](auto& One, FBSItemDef& D) { Item(One, D); });
@@ -205,6 +210,10 @@ namespace BSRunSaveDetail
 				One.Field("rarity", X.Rarity);
 			});
 			In.Each("offers", V.Forge.Offers, [](auto& One, FBSForgeSnapshot::FOffer& X) { One.Field("item", X.ItemId); One.Texts("choices", X.Choices); });
+			In.Field("rerolls", V.Forge.Rerolls);
+			In.Field("debts", V.Forge.Debts);
+			In.Texts("burned", V.Forge.Burned);
+			In.Texts("gifts", V.Forge.Gifts);
 		});
 		S.Each("pacts", V.Pacts, [](auto& One, FBSPactCount& X) { One.Field("slot", X.Slot); One.Field("count", X.Count); });
 		S.Group("rift", [&V](auto& In)

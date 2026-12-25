@@ -502,7 +502,7 @@ def finish(B, rig, clips, out_path):
         bake_material(slot.material, kind, image, B.glow_color)
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
-    scene.cycles.samples = 16
+    scene.cycles.samples = getattr(B, "samples", 16)
     scene.render.bake.margin = 6
     bpy.ops.object.select_all(action="DESELECT")
     body.select_set(True)

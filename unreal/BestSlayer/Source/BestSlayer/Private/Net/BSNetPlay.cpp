@@ -1,5 +1,6 @@
 #include "Net/BSNetPlay.h"
 
+#include "Net/BSNetCode.h"
 #include "Net/BSNetConfig.h"
 #include "Net/BSNetHandshake.h"
 
@@ -149,6 +150,11 @@ float FBSNetSignalTuning::PopAt(float AgeS) const
 	return 1.f + Pop * FMath::Max(0.f, 1.f - AgeS / FMath::Max(PopS, 0.01f));
 }
 
+FVector2D BSNetPlay::Reticle(const FVector2D& Screen, double Drop)
+{
+	return FVector2D(Screen.X * 0.5, Screen.Y * 0.5 * (1.0 + Drop));
+}
+
 int32 BSNetPlay::PickSignal(const FVector2D& Center, double K, const TArray<FBSNetSignalTarget>& Targets, const FBSNetSignalTuning& Tuning)
 {
 	for (const EBSNetSignal Kind : {EBSNetSignal::Enemy, EBSNetSignal::Object})
@@ -192,13 +198,20 @@ FVector BSNetPlay::GroundOnPlane(const FVector& From, const FVector& Dir, double
 	return FVector(From.X + D.X * Dist, From.Y + D.Y * Dist, FloorZ);
 }
 
+FString BSNetPlay::WhySilent(const FString& Typed, const FString& Code)
+{
+	if (!(Code == FString(TEXT("connect_failed")) || Code == FString(TEXT("connect_timeout")))) { return Code; }
+	if (BSNetCode::IsDoubtful(Typed)) { return FString(TEXT("name_silent")); }
+	return BSNetCode::IsMeant(Typed) ? FString(TEXT("code_silent")) : Code;
+}
+
 FString BSNetPlay::TextKey(const FString& Code, bool bRefused)
 {
 	if (bRefused)
 	{
 		return FString(TEXT("net.refuse.")) + Code;
 	}
-	for (const TCHAR* Asked : {TEXT("empty"), TEXT("bad_address"), TEXT("bad_port"), TEXT("bind_failed")})
+	for (const TCHAR* Asked : {TEXT("empty"), TEXT("bad_address"), TEXT("bad_port"), TEXT("bind_failed"), TEXT("code_typo"), TEXT("code_letters"), TEXT("code_length"), TEXT("code_silent"), TEXT("name_silent")})
 	{
 		if (Code == FString(Asked)) { return FString(TEXT("net.fail.")) + Code; }
 	}

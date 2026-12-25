@@ -1,14 +1,190 @@
 {
-  "_doc": "Écran de chargement : deux astuces propres à Unreal, la 10e sur la Frappe au rebond et la 11e sur le verrouillage de cible (BSMenuLoading::TipLine). first_offers (U12) : joueur neuf, ses `openings` premiers choix s'ouvrent seuls après `calm_s` secondes de calme entre deux vagues, puis la réserve est expliquée une fois ; `max_matches` : parties finies au-delà desquelles on n'aide plus.",
+  "_doc": "Écran de chargement : cinq astuces propres à Unreal, la 10e sur la Frappe au rebond, la 11e sur le verrouillage de cible, 12 à 14 sur l'Arpenteur, le Bourdon et le Glaneur (BSMenuLoading::TipLine). first_offers (U12) : joueur neuf, ses `openings` premiers choix s'ouvrent seuls après `calm_s` secondes de calme entre deux vagues, puis la réserve est expliquée une fois ; `max_matches` : parties finies au-delà desquelles on n'aide plus. comfort (U7, U15) : hud_calm_* = secondes sans combat, départ et retour du HUD ; hold_latch_s = appui à partir duquel « Appuyer » garde l'attaque tenue. announce_queue (U7) : file d'annonces du haut (temps de lecture, oubli, temps à l'écran quand une autre attend ; boss_rest_s = répit sans coup de boss avant une annonce ordinaire). sound_captions (U15) : sons de danger écrits à l'écran ; cue = déclencheur d'audio_cues.json, suivi de @ennemi si la ligne ne vaut que pour lui, rank = priorité (3 : boss ; 2 : danger proche ; 1 : le reste).",
   "_nouveau": [
-    "first_offers"
+    "first_offers",
+    "comfort",
+    "announce_queue",
+    "sound_captions"
   ],
   "loading_screen": {
-    "tip_count": 11
+    "tip_count": 14
   },
   "first_offers": {
     "openings": 2,
     "calm_s": 1.2,
     "max_matches": 3
+  },
+  "comfort": {
+    "hud_calm_hold_s": 4.0,
+    "hud_calm_out_s": 0.8,
+    "hud_calm_in_s": 0.12,
+    "hold_latch_s": 0.3
+  },
+  "announce_queue": {
+    "read_s": 1.1,
+    "stale_s": 6.0,
+    "busy_s": 1.6,
+    "boss_rest_s": 1.2
+  },
+  "sound_captions": {
+    "life_s": 1.8,
+    "far_m": 45.0,
+    "lines": [
+      {
+        "cue": "boss.windup",
+        "text": "Le boss prépare un coup",
+        "rank": 3
+      },
+      {
+        "cue": "boss.vocal",
+        "text": "Le boss gronde",
+        "rank": 3
+      },
+      {
+        "cue": "boss.spawn",
+        "text": "Un boss arrive",
+        "rank": 3
+      },
+      {
+        "cue": "contremaitre.ram_start",
+        "text": "Le Contremaître charge",
+        "rank": 3
+      },
+      {
+        "cue": "contremaitre.leap_whistle",
+        "text": "Sifflement : il retombe",
+        "rank": 3
+      },
+      {
+        "cue": "contremaitre.gutters",
+        "text": "La fonte gronde sous le sol",
+        "rank": 3
+      },
+      {
+        "cue": "grand_recycleur.pincer",
+        "text": "Les pinces du Recycleur claquent",
+        "rank": 3
+      },
+      {
+        "cue": "mere_crachat.mortar_lob",
+        "text": "Un tir de mortier part",
+        "rank": 3
+      },
+      {
+        "cue": "mere_crachat.jet_lock",
+        "text": "La Mère-Crachat vise",
+        "rank": 3
+      },
+      {
+        "cue": "mere_crachat.gulp_spit",
+        "text": "La Mère-Crachat recrache",
+        "rank": 3
+      },
+      {
+        "cue": "enemy.fuse_tick",
+        "text": "Une mèche brûle",
+        "rank": 2
+      },
+      {
+        "cue": "enemy.fuse_tick_2",
+        "text": "Une mèche brûle",
+        "rank": 2
+      },
+      {
+        "cue": "enemy.fuse_tick_3",
+        "text": "Une mèche brûle",
+        "rank": 2
+      },
+      {
+        "cue": "petard.explode",
+        "text": "Explosion",
+        "rank": 2
+      },
+      {
+        "cue": "fissureur.warn",
+        "text": "Le sol craque",
+        "rank": 2
+      },
+      {
+        "cue": "volant.dive",
+        "text": "Un Volant pique",
+        "rank": 2
+      },
+      {
+        "cue": "elite.echo_warn",
+        "text": "La Faille se déchire",
+        "rank": 2
+      },
+      {
+        "cue": "enemy.late_warn",
+        "text": "Une attaque se prépare",
+        "rank": 2
+      },
+      {
+        "cue": "enemy.windup",
+        "text": "Un ennemi arme son coup",
+        "rank": 1
+      },
+      {
+        "cue": "enemy.shot",
+        "text": "Un tir part",
+        "rank": 1
+      },
+      {
+        "cue": "soigneur.heal",
+        "text": "Un ennemi en soigne d'autres",
+        "rank": 1
+      },
+      {
+        "cue": "enemy.windup@arpenteur",
+        "text": "L'Arpenteur vise ton esquive",
+        "rank": 2
+      },
+      {
+        "cue": "enemy.windup@bourdon",
+        "text": "Le Bourdon arme son coup",
+        "rank": 1
+      },
+      {
+        "cue": "enemy.windup@glaneur",
+        "text": "Le Glaneur arme son coup",
+        "rank": 1
+      },
+      {
+        "cue": "bourdon.rise",
+        "text": "Le Bourdon va éclater",
+        "rank": 2
+      },
+      {
+        "cue": "bourdon.ring_4",
+        "text": "Le Bourdon sonne fort",
+        "rank": 1
+      },
+      {
+        "cue": "bourdon.ring_5",
+        "text": "Le Bourdon sonne fort",
+        "rank": 1
+      },
+      {
+        "cue": "bourdon.silence",
+        "text": "Tintement : coup renforcé",
+        "rank": 1
+      },
+      {
+        "cue": "glaneur.catch",
+        "text": "Le Glaneur ramasse un mort",
+        "rank": 1
+      },
+      {
+        "cue": "glaneur.spill",
+        "text": "La hotte du Glaneur se vide",
+        "rank": 1
+      },
+      {
+        "cue": "match.gate_announce",
+        "text": "Une porte s'ouvre",
+        "rank": 1
+      }
+    ]
   }
 }

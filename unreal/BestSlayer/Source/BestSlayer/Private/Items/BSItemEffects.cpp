@@ -151,6 +151,14 @@ bool FBSItemEffectsConfig::Load(const FBSItemCatalog& Catalog, const FBSFlatJson
 		LastBreath.RiposteHealCap = R.F(TEXT("riposte_heal_cap"));
 		LastBreath.RechargeKills = R.Needed(TEXT("recharge_kills"));
 	}
+	{
+		const FReader R = Of(TEXT("dette_faille"));
+		RiftDebt.Burst.Radius = static_cast<float>(R.Opt(TEXT("radius"), 0.0));
+		RiftDebt.Burst.Damage = static_cast<float>(R.Opt(TEXT("damage"), 0.0));
+		RiftDebt.Burst.Knockback = static_cast<float>(R.Opt(TEXT("knockback"), 0.0));
+		RiftDebt.Heal = static_cast<float>(R.Opt(TEXT("heal"), 0.0));
+		RiftDebt.Shake = static_cast<float>(R.Opt(TEXT("shake"), 0.0));
+	}
 	BulwarkPulse.Area = Of(TEXT("bulwark_pulse")).Area();
 	BulwarkPulse.ArmorRatio = Of(TEXT("bulwark_pulse")).F(TEXT("armor_ratio"));
 	BulwarkPulse.CooldownTicks = Ticks(Of(TEXT("bulwark_pulse")).Get(TEXT("cooldown")));
@@ -178,6 +186,7 @@ bool FBSItemEffectsConfig::Load(const FBSItemCatalog& Catalog, const FBSFlatJson
 	Tint(TEXT("dash_echo"), TEXT("#99ccff"));
 	Tint(TEXT("last_breath"), TEXT("#ffd94d"));
 	Tint(TEXT("bulwark_pulse"), TEXT("#bac7d9"));
+	FBSItemGesture::LoadAll(LootItems, Gestures, OutErrors);
 	return OutErrors.Num() == Before;
 }
 
@@ -240,12 +249,12 @@ bool FBSItemEffects::IsEffectTag(const FString& Tag)
 	static const TCHAR* const Tags[] = {TEXT("kill_burst"), TEXT("blade_wave"), TEXT("blood_nova"), TEXT("thorns"),
 		TEXT("skill_empower"), TEXT("dash_through"), TEXT("kill_shards"), TEXT("whirl_cleave"), TEXT("kill_pulse"),
 		TEXT("guard_shock"), TEXT("skill_nova"), TEXT("dash_landing"), TEXT("dash_strike"), TEXT("skill_fan"),
-		TEXT("finisher_blast"), TEXT("chain"), TEXT("dash_echo"), TEXT("second_souffle"), TEXT("bulwark_pulse")};
+		TEXT("finisher_blast"), TEXT("chain"), TEXT("dash_echo"), TEXT("second_souffle"), TEXT("bulwark_pulse"), TEXT("dette_faille")};
 	for (const TCHAR* const T : Tags)
 	{
 		if (Tag == T) { return true; }
 	}
-	return false;
+	return FBSItemGesture::IsGestureTag(Tag);
 }
 
 FBSItemEffectsState FBSItemEffects::SaveState() const
@@ -331,7 +340,7 @@ void FBSItemEffects::StrikeLine(const FVector& Origin, const FVector& Dir, float
 
 // --- Attaques ------------------------------------------------------------------------------------------------------------
 
-void FBSItemEffects::OnAttackHits(int32 Hits, const FVector& At, bool bRush)
+void FBSItemEffects::OnAttackHits(int32 Hits, const FVector& At, bool bRush, int32 Blow)
 {
 	using namespace BSItemEffectsDetail;
 	if (Hits <= 0)
@@ -378,10 +387,12 @@ void FBSItemEffects::OnAttackHits(int32 Hits, const FVector& At, bool bRush)
 			Chain(Chains);
 		}
 	}
+	Gesture(FBSItemGesture::EOn::Attack, At, Host->HeroFeet(), Hits, FString(), Blow);
 }
 
 int32 FBSItemEffects::OnFinisher(const FVector& Center)
 {
+	Gesture(FBSItemGesture::EOn::Finisher, Center, Host->HeroFeet());
 	const int32 Count = Stacks(TEXT("finisher_blast"));
 	return Count > 0 ? StrikeArea(Center, Config->FinisherBlast.Area, Count, TEXT("finisher_blast"), TEXT(""), 0, 0.f, Config->FinisherBlast.Shake) : 0;
 }
@@ -434,10 +445,7 @@ void FBSItemEffects::OnSkillUsed()
 	const int32 Wards = Stacks(TEXT("skill_ward"));
 	if (Wards > 0)
 	{
-		// Pas de cumul de deux boucliers : le plus fort reste, la durée repart
-		const int32 Tick = Host->ItemTick();
-		State.Ward = FMath::Max(Tick < State.WardEndTick ? State.Ward : 0.f, Config->SkillWard.Shield * Wards);
-		State.WardEndTick = Tick + Config->SkillWard.DurationTicks;
+		GiveWard(Config->SkillWard.Shield * Wards, Config->SkillWard.DurationTicks);
 		Cue(TEXT("skill_ward"), EBSItemCue::Pulse, Feet, Feet, Config->SkillWard.Ring);
 	}
 	if (Stacks(TEXT("skill_dash_reset")) > 0)
@@ -445,12 +453,22 @@ void FBSItemEffects::OnSkillUsed()
 		Host->ResetDashCooldown();
 		Cue(TEXT("skill_dash_reset"), EBSItemCue::Pulse, Feet, Feet, 0.f);
 	}
+	Gesture(FBSItemGesture::EOn::Skill, Feet, Feet);
+}
+
+void FBSItemEffects::GiveWard(float Shield, int32 DurationTicks)
+{
+	// Pas de cumul de deux boucliers : le plus fort reste, la durée repart
+	const int32 Now = Host->ItemTick();
+	State.Ward = FMath::Max(Now < State.WardEndTick ? State.Ward : 0.f, Shield);
+	State.WardEndTick = FMath::Max(Now < State.WardEndTick ? State.WardEndTick : 0, Now + DurationTicks);
 }
 
 void FBSItemEffects::OnDashStart(const FVector& From)
 {
 	const int32 Echoes = Stacks(TEXT("dash_echo"));
 	if (Echoes > 0) { StrikeArea(From, Config->DashEcho.Area, Echoes, TEXT("dash_echo")); }
+	Gesture(FBSItemGesture::EOn::DashStart, From, From);
 }
 
 void FBSItemEffects::OnDashEnd(const FVector& From, const FVector& To)
@@ -485,6 +503,7 @@ void FBSItemEffects::OnDashEnd(const FVector& From, const FVector& To)
 		}
 		if (bTouched) { Cue(TEXT("dash_through"), EBSItemCue::Pulse, To, To, C.EndRing); }
 	}
+	Gesture(FBSItemGesture::EOn::DashEnd, To, From);
 }
 
 // --- Éliminations --------------------------------------------------------------------------------------------------------
@@ -503,6 +522,7 @@ void FBSItemEffects::OnKill(uint64 VictimId, const FVector& VictimFeet, const FS
 		KillPulse();
 		const int32 Bursts = Stacks(TEXT("kill_burst"));
 		if (Bursts > 0) { StrikeArea(VictimFeet, Config->KillBurst.Area, Bursts, TEXT("kill_burst"), TEXT("explosion"), VictimId); }
+		if (!FBSItemGesture::IsGestureTag(HitTag)) { Gesture(FBSItemGesture::EOn::Kill, VictimFeet, Feet, 1, HitTag); }
 	}
 	const int32 Vampires = Stacks(TEXT("vampire_kill"));
 	if (Vampires > 0) { Host->HealHero(Config->VampireKill.Heal * Vampires); }
@@ -512,7 +532,7 @@ void FBSItemEffects::OnKill(uint64 VictimId, const FVector& VictimFeet, const FS
 		Host->CutDashCooldown(Config->Hourglass.Cut * Glasses);
 		Host->CutSkillCooldown(Config->Hourglass.Cut * Glasses);
 	}
-	if (State.BreathKillsLeft > 0 && --State.BreathKillsLeft == 0)
+	if (BreathRecharge <= 0 && State.BreathKillsLeft > 0 && --State.BreathKillsLeft == 0)
 	{
 		Cue(TEXT("last_breath"), EBSItemCue::Ready, Feet, Feet, Config->LastBreath.Ring);
 	}
@@ -587,7 +607,8 @@ float FBSItemEffects::Absorb(float Damage)
 bool FBSItemEffects::TrySecondWind(float Damage)
 {
 	const float Health = Host->HeroHealth();
-	if (Health <= 0.f || Health - Damage > 0.f || State.BreathKillsLeft > 0 || Stacks(TEXT("last_breath")) <= 0)
+	const bool bCape = bBreathAllowed && State.BreathKillsLeft <= 0 && Stacks(TEXT("last_breath")) > 0;
+	if (Health <= 0.f || Health - Damage > 0.f || (!bCape && State.DebtsUsed >= Stacks(TEXT("dette_faille"))))
 	{
 		return false;
 	}
@@ -595,14 +616,39 @@ bool FBSItemEffects::TrySecondWind(float Damage)
 	return true;
 }
 
+void FBSItemEffects::SetDuelBreath(bool bAllowed, int32 RechargeTicks)
+{
+	bBreathAllowed = bAllowed;
+	BreathRecharge = RechargeTicks;
+	if (BreathRecharge > 0 && State.BreathKillsLeft > 0 && Host->ItemTick() >= BreathReadyTick)
+	{
+		State.BreathKillsLeft = 0;
+		Cue(TEXT("last_breath"), EBSItemCue::Ready, Host->HeroFeet(), Host->HeroFeet(), Config->LastBreath.Ring);
+	}
+}
+
 void FBSItemEffects::Breathe()
 {
 	const auto& C = Config->LastBreath;
 	++Breaths;
 	Host->SurviveAtOneHealth(C.Invuln);
+	// La cape d'abord : elle se réarme, une dette ne sert qu'une fois
+	if ((!bBreathAllowed || State.BreathKillsLeft > 0 || Stacks(TEXT("last_breath")) <= 0) && State.DebtsUsed < Stacks(TEXT("dette_faille")))
+	{
+		++State.DebtsUsed;
+		const auto& D = Config->RiftDebt;
+		Host->HealHero(Host->HeroMaxHealth() * D.Heal);
+		const FVector At = Host->HeroFeet();
+		TArray<uint64> Near;
+		Host->ItemWorld().QueryDisc(At, D.Burst.Radius, Near);
+		Cue(TEXT("dette_faille"), EBSItemCue::Burst, At, At, D.Burst.Radius, TEXT(""), D.Shake);
+		for (const uint64 Id : Near) { Strike(Id, TEXT("dette_faille"), D.Burst.Damage, D.Burst.Knockback, At, true); }
+		return;
+	}
 	State.RiposteEndTick = Host->ItemTick() + C.RiposteTicks;
 	State.RiposteHealed = 0.f;
 	State.BreathKillsLeft = C.RechargeKills;
+	BreathReadyTick = Host->ItemTick() + BreathRecharge;
 	// Étiquette « second_souffle » : les dégâts de l'onde ne dépendent pas des exemplaires
 	const FVector Feet = Host->HeroFeet();
 	TArray<uint64> Ids;
@@ -632,6 +678,15 @@ void FBSItemEffects::OnDamageTaken(const FBSItemHurt& Hurt)
 	{
 		return;
 	}
+	while (Moves.Each.Num() < Config->Gestures.Num()) { Moves.Each.Add(FBSItemGestureState::FOne()); }
+	for (int32 i = 0; i < Config->Gestures.Num(); ++i)
+	{
+		const FBSItemGesture& G = Config->Gestures[i];
+		if (G.StoreRatio > 0.f && Stacks(*G.Id) > 0) { Moves.Each[i].Stored = FMath::Min(Moves.Each[i].Stored + Hurt.Base * G.StoreRatio, G.StoreCap); }
+	}
+	FVector Attacker;
+	const bool bSeen = Hurt.AttackerId != 0 && Host->ItemWorld().TargetFeet(Hurt.AttackerId, Attacker);
+	Gesture(FBSItemGesture::EOn::Hurt, bSeen ? Attacker : Host->HeroFeet(), Host->HeroFeet());
 	const int32 Shocks = Stacks(TEXT("guard_shock"));
 	if (Shocks > 0 && BSItemEffectRules::Step(State.ShockBlows, 1, Config->GuardShock.BlowsNeeded) > 0)
 	{

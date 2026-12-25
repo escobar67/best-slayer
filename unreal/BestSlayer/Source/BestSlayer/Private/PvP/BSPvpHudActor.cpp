@@ -51,8 +51,14 @@ void ABSPvpHud::LoadCardTexts()
 	FBSMenuFiles Files;
 	BSMenuDataLoader::LoadFiles(Files, Errors);
 	HeroSheets = Files.Heroes;
+	TArray<FString> Ahead = BSRunHudArt::AllEmblems(CardArt, &Loot);
+	FBSFlatJson DuelCards;
+	if (BSFlatJsonLoader::LoadDataFile(TEXT("pvp_items.json"), DuelCards, Errors))
+	{
+		for (const FBSFlatJson::FEntry& Entry : DuelCards.Entries) { if (!Entry.bIsNumber && Entry.Key.EndsWith(TEXT(".embleme"))) { Ahead.Add(Entry.Text); } }
+	}
+	Images->LoadAhead(Ahead); // la première offre s'ouvre avec ses images
 	for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Warning, TEXT("Cartes du PvP : %s"), *Error); }
-	Images->LoadAhead(BSRunHudArt::AllEmblems(CardArt)); // la première offre s'ouvre avec ses images
 }
 
 bool ABSPvpHud::ReadOffer(int32 OfferId, FBSPvpBandOffer& Out)

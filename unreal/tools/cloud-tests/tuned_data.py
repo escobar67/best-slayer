@@ -19,8 +19,25 @@ def merge(base, tuning):
             base.pop(key, None)
         elif isinstance(value, dict) and isinstance(base.get(key), dict):
             merge(base[key], value)
+        elif isinstance(value, dict) and isinstance(base.get(key), list):
+            merge_by_id(base[key], value)
         else:
             base[key] = value
+
+
+def merge_by_id(rows, changes):
+    """Liste d'objets à « id » : retouche chacun par son id, ajoute les inconnus à la fin, `null` retire."""
+    for name, value in changes.items():
+        if name.startswith("_"):
+            continue
+        at = next((i for i, row in enumerate(rows) if isinstance(row, dict) and row.get("id") == name), -1)
+        if value is None:
+            if at >= 0:
+                rows.pop(at)
+            continue
+        if at < 0:
+            rows.append({"id": name})
+        merge(rows[at], value)
 
 
 def check(base, tuning, declared, path, out):
@@ -32,6 +49,8 @@ def check(base, tuning, declared, path, out):
             out.append(f"{where} : clé absente du jeu (faute de frappe, ou à déclarer dans _nouveau)")
         elif isinstance(value, dict) and isinstance(base[key], dict):
             check(base[key], value, declared, where, out)
+        elif isinstance(value, dict) and isinstance(base[key], list):
+            check({row["id"]: row for row in base[key] if isinstance(row, dict) and "id" in row}, value, declared, where, out)
         elif value is not None and kind(value) != kind(base[key]):
             out.append(f"{where} : {kind(value)} au lieu de {kind(base[key])}")
 

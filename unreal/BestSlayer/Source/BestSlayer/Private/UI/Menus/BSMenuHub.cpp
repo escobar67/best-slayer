@@ -1,5 +1,6 @@
 #include "UI/Menus/BSMenuHub.h"
 
+#include "UI/BSComfort.h"
 #include "UI/Menus/BSMenuDraw.h"
 
 namespace BSMenuHubDetail
@@ -369,7 +370,9 @@ void FBSMenuHubOverlay::PaintKindle(IBSMenuCanvas& C) const
 	FBSMenuBreak B;
 	B.Kind = P.Kind;
 	B.Name = P.Name;
-	B.Use = BSMenuHearth::KindUse(P.Kind).IsEmpty() ? FString(TEXT("Elle se lit au Foyer.")) : BSMenuHearth::KindUse(P.Kind);
+	// Ce que le gain fait, avec ses chiffres ; à défaut, où le retrouver
+	const FString Effect = P.Kind == FString(TEXT("carte")) || P.Kind == FString(TEXT("mutateur")) ? Catalog.HearthNote(P.Kind, P.Target) : FString();
+	B.Use = !Effect.IsEmpty() ? Effect : BSMenuHearth::KindUse(P.Kind).IsEmpty() ? FString(TEXT("Elle se lit au Foyer.")) : BSMenuHearth::KindUse(P.Kind);
 	B.Art = Catalog.HearthArt(P.Kind, P.Target);
 	B.Tint = Kindled.LitColors.IsValidIndex(Best) ? Kindled.LitColors[Best] : Gold;
 	for (int32 I = 0; I < Kindled.Lit.Num(); ++I)
@@ -638,11 +641,15 @@ void FBSMenuHubOverlay::PaintWorkshop(IBSMenuCanvas& C) const
 
 namespace BSMenuRecordsDetail
 {
-	constexpr float RowH = 78.f;
-	constexpr float RowTop = 388.f;
-	constexpr float HeroTop = 476.f;
 	constexpr float HeroH = 52.f;
 	constexpr float Gap = 48.f;
+	/** Agrandissement des textes demandé (0 à 0,5) : les rangées descendent et s'écartent d'autant. */
+	static float Extra() { return BSComfort::Get().TextScale - 1.f; }
+	static float Down(float Y, float More) { return Y + More * Extra(); }
+	static float RowH() { return Down(78.f, 36.f); }
+	static float GoalH() { return Down(80.f, 34.f); }
+	static float RowTop() { return Down(388.f, 150.f); }
+	static float HeroTop() { return Down(476.f, 60.f); }
 	/** Objectifs à gauche, parties à droite : date, niveau et graine demandent plus de place. */
 	static float GoalsW(const FBSMenuRect& R) { return (R.W - 112.f - Gap) * 0.44f; }
 	static float RunsW(const FBSMenuRect& R) { return (R.W - 112.f - Gap) * 0.56f; }
@@ -650,8 +657,12 @@ namespace BSMenuRecordsDetail
 	static FBSMenuRect Frame(float Width, const FBSMenuProfile& P)
 	{
 		FBSMenuRect R = BSMenuHubDetail::Shell(Width);
-		const float Lists = FMath::Max(80.f * static_cast<float>(FMath::Min(P.Objectives.Num(), 3)), RowH * static_cast<float>(FMath::Clamp(P.Recent.Num(), 1, FBSMenuRecords::MaxRuns)));
-		const float H = FMath::Min(FMath::Max(RowTop + Lists, HeroTop + HeroH * static_cast<float>(FMath::Max(P.Heroes.Num(), 1))) + 112.f, R.H);
+		// Grands textes : le cadre prend de la largeur, les lignes gardent leurs mots
+		const float Wide = FMath::Min(R.W * (1.f + 0.78f * Extra()), FMath::Max(Width - 48.f, R.W));
+		R.X -= (Wide - R.W) * 0.5f;
+		R.W = Wide;
+		const float Lists = FMath::Max(GoalH() * static_cast<float>(FMath::Min(P.Objectives.Num(), 3)), RowH() * static_cast<float>(FMath::Clamp(P.Recent.Num(), 1, FBSMenuRecords::MaxRuns)));
+		const float H = FMath::Min(FMath::Max(RowTop() + Lists, HeroTop() + HeroH * static_cast<float>(FMath::Max(P.Heroes.Num(), 1))) + 112.f, R.H);
 		R.Y += (R.H - H) * 0.5f;
 		R.H = H;
 		return R;
@@ -687,7 +698,7 @@ void FBSMenuRecords::Rebuild()
 		Swap.Id = TEXT("next_title");
 		Swap.Label = T(TEXT("meta.hub_title_button"));
 		Swap.Kind = EBSMenuItemKind::Button;
-		Swap.Rect = {RX - BSMenuRecordsDetail::Gap - 200.f, R.Y + 256.f, 200.f, 48.f};
+		Swap.Rect = {RX - BSMenuRecordsDetail::Gap - 200.f, R.Y + BSMenuRecordsDetail::Down(256.f, 70.f), 200.f, 48.f};
 		All.Add(Swap);
 	}
 	for (int32 I = 0; Tab == 0 && I < Profile.Recent.Num() && I < MaxRuns; ++I)
@@ -696,12 +707,12 @@ void FBSMenuRecords::Rebuild()
 		{
 			continue;
 		}
-		const float Y = R.Y + BSMenuRecordsDetail::RowTop + BSMenuRecordsDetail::RowH * static_cast<float>(I);
+		const float Y = R.Y + BSMenuRecordsDetail::RowTop() + BSMenuRecordsDetail::RowH() * static_cast<float>(I);
 		FBSMenuItem Replay;
 		Replay.Id = FString(TEXT("replay:")) + FString::FromInt(I);
 		Replay.Label = T(TEXT("Rejouer"));
 		Replay.Kind = EBSMenuItemKind::Button;
-		Replay.Rect = {RX + ColW - 116.f, Y + 14.f, 116.f, 46.f};
+		Replay.Rect = {RX + ColW - 116.f, Y + (BSMenuRecordsDetail::RowH() - 4.f - 46.f) * 0.5f, 116.f, 46.f};
 		FBSMenuItem Copy = Replay;
 		Copy.Id = FString(TEXT("copy:")) + FString::FromInt(I);
 		Copy.Label = Copied == I ? FString(TEXT("Copié")) : T(TEXT("Copier"));
@@ -789,6 +800,7 @@ void FBSMenuRecords::OnPaint(IBSMenuCanvas& C) const
 void FBSMenuRecords::PaintProgress(IBSMenuCanvas& C, const FBSMenuRect& R) const
 {
 	using namespace BSMenuHubDetail;
+	using BSMenuRecordsDetail::Down;
 	const float X = R.X + 56.f;
 	const float W = R.W - 112.f;
 	const float ColW = BSMenuRecordsDetail::GoalsW(R);
@@ -799,53 +811,54 @@ void FBSMenuRecords::PaintProgress(IBSMenuCanvas& C, const FBSMenuRect& R) const
 	const bool bMax = Rank >= Catalog.RankMax;
 	const int32 Lo = Catalog.RankThreshold(Rank);
 	const int32 Hi = Catalog.RankThreshold(Rank + 1);
-	C.Text(X, R.Y + 216.f, FString(TEXT("Maîtrise")), BSMenuDraw::Title(34.f));
-	C.Text(X + 150.f, R.Y + 216.f, Texts.Format(TEXT("meta.rank"), {FString::FromInt(Rank)}), BSMenuDraw::Strong(24.f, GoldLight));
-	C.Text(X + W, R.Y + 216.f, bMax ? FString::FromInt(Profile.Pm) + FString(TEXT(" PM  ·  ")) + T(TEXT("meta.rank_max")) : Texts.Format(TEXT("meta.rank_progress"), {BSMenuFormat::GroupDigits(Profile.Pm - Lo), BSMenuFormat::GroupDigits(Hi - Lo)}),
+	C.Text(X, R.Y + Down(216.f, 24.f), FString(TEXT("Maîtrise")), BSMenuDraw::Title(34.f));
+	C.Text(X + Down(150.f, 100.f), R.Y + Down(216.f, 24.f), Texts.Format(TEXT("meta.rank"), {FString::FromInt(Rank)}), BSMenuDraw::Strong(24.f, GoldLight));
+	C.Text(X + W, R.Y + Down(216.f, 24.f), bMax ? FString::FromInt(Profile.Pm) + FString(TEXT(" PM  ·  ")) + T(TEXT("meta.rank_max")) : Texts.Format(TEXT("meta.rank_progress"), {BSMenuFormat::GroupDigits(Profile.Pm - Lo), BSMenuFormat::GroupDigits(Hi - Lo)}),
 		BSMenuDraw::Body(20.f).Aligned(EBSMenuAlign::Right));
 	const float Ratio = bMax ? 1.f : static_cast<float>(Profile.Pm - Lo) / static_cast<float>(FMath::Max(Hi - Lo, 1));
-	BSMenuDraw::Bar(C, {X, R.Y + 232.f, W, 8.f}, Ratio * BSMenuDraw::Ease(Env.bReduceMotion ? 9.f : Time, 0.15f, 0.6f), Gold);
+	BSMenuDraw::Bar(C, {X, R.Y + Down(232.f, 32.f), W, 8.f}, Ratio * BSMenuDraw::Ease(Env.bReduceMotion ? 9.f : Time, 0.15f, 0.6f), Gold);
 	// Titre porté, déblocages récents
-	C.Text(X, R.Y + 272.f, FString(TEXT("Titre")), BSMenuDraw::Body(18.f, Dim));
+	C.Text(X, R.Y + Down(272.f, 60.f), FString(TEXT("Titre")), BSMenuDraw::Body(18.f, Dim));
 	const FString Worn = !Profile.Title.IsEmpty() ? Profile.Title : FString(Profile.bHasTitles ? TEXT("Aucun") : TEXT("Aucun titre gagné"));
-	C.TextFit(X, R.Y + 302.f, ColW - (Profile.bHasTitles ? 216.f : 0.f), Worn, BSMenuDraw::Strong(24.f, Profile.Title.IsEmpty() ? Soft : GoldLight), 18.f);
-	C.Text(RX, R.Y + 272.f, FString(TEXT("Déblocages récents")), BSMenuDraw::Body(18.f, Dim));
+	C.TextFit(X, R.Y + Down(302.f, 80.f), ColW - (Profile.bHasTitles ? 216.f : 0.f), Worn, BSMenuDraw::Strong(24.f, Profile.Title.IsEmpty() ? Soft : GoldLight), 18.f);
+	C.Text(RX, R.Y + Down(272.f, 60.f), FString(TEXT("Déblocages récents")), BSMenuDraw::Body(18.f, Dim));
 	FString Names;
 	for (const FString& One : Profile.Unlocks) { Names = Names + (Names.IsEmpty() ? TEXT("") : TEXT(", ")) + One; }
-	C.Paragraph(RX, R.Y + 298.f, RunW, Names.IsEmpty() ? T(TEXT("meta.hub_no_recent")) : BSMenuFormat::Upper(Names.Mid(0, 1)) + Names.Mid(1, Names.Len() - 1), BSMenuDraw::Body(20.f, Ink), 25.f, 2);
+	C.Paragraph(RX, R.Y + Down(298.f, 80.f), RunW, Names.IsEmpty() ? T(TEXT("meta.hub_no_recent")) : BSMenuFormat::Upper(Names.Mid(0, 1)) + Names.Mid(1, Names.Len() - 1), BSMenuDraw::Body(20.f, Ink), 25.f, 2);
 	// Objectifs en cours du profil, puis dernières parties
-	BSMenuDraw::Section(C, X, R.Y + 370.f, ColW, T(TEXT("meta.hub_objectives")));
+	BSMenuDraw::Section(C, X, R.Y + Down(370.f, 144.f), ColW, T(TEXT("meta.hub_objectives")));
 	for (int32 I = 0; I < FMath::Min(Profile.Objectives.Num(), 3); ++I)
 	{
 		const FBSMenuObjective& O = Profile.Objectives[I];
-		const float Y = R.Y + BSMenuRecordsDetail::RowTop + 4.f + 80.f * static_cast<float>(I);
-		BSMenuDraw::Panel(C, {X, Y, ColW, 68.f}, Gold.WithA(0.7f), 0.55f);
-		C.TextFit(X + 24.f, Y + 41.f, ColW - 134.f, O.Label, BSMenuDraw::Body(20.f, Ink), 17.f);
-		C.Text(X + ColW - 20.f, Y + 41.f, FString(TEXT("+")) + FString::FromInt(O.Pm) + FString(TEXT(" PM")), BSMenuDraw::Strong(20.f, GoldLight).Aligned(EBSMenuAlign::Right));
+		const float Y = R.Y + BSMenuRecordsDetail::RowTop() + 4.f + BSMenuRecordsDetail::GoalH() * static_cast<float>(I);
+		const float High = BSMenuRecordsDetail::GoalH() - 12.f;
+		BSMenuDraw::Panel(C, {X, Y, ColW, High}, Gold.WithA(0.7f), 0.55f);
+		C.TextFit(X + 24.f, Y + High * 0.5f + 7.f, ColW - 134.f, O.Label, BSMenuDraw::Body(20.f, Ink), 17.f);
+		C.Text(X + ColW - 20.f, Y + High * 0.5f + 7.f, FString(TEXT("+")) + FString::FromInt(O.Pm) + FString(TEXT(" PM")), BSMenuDraw::Strong(20.f, GoldLight).Aligned(EBSMenuAlign::Right));
 	}
 	if (Profile.Objectives.Num() == 0)
 	{
-		C.Paragraph(X, R.Y + 424.f, ColW, FString(TEXT("Tous les objectifs sont accomplis.")), BSMenuDraw::Body(20.f, Dim), 28.f);
+		C.Paragraph(X, R.Y + Down(424.f, 150.f), ColW, FString(TEXT("Tous les objectifs sont accomplis.")), BSMenuDraw::Body(20.f, Dim), 28.f);
 	}
-	BSMenuDraw::Section(C, RX, R.Y + 370.f, RunW, FString(TEXT("Dernières parties")));
+	BSMenuDraw::Section(C, RX, R.Y + Down(370.f, 144.f), RunW, FString(TEXT("Dernières parties")));
 	if (Profile.Recent.Num() == 0)
 	{
-		C.Paragraph(RX, R.Y + 424.f, RunW, FString(TEXT("Ta première partie s'affichera ici.")), BSMenuDraw::Body(20.f, Dim), 28.f);
+		C.Paragraph(RX, R.Y + Down(424.f, 150.f), RunW, FString(TEXT("Ta première partie s'affichera ici.")), BSMenuDraw::Body(20.f, Dim), 28.f);
 	}
 	for (int32 I = 0; I < Profile.Recent.Num() && I < MaxRuns; ++I)
 	{
-		const float Y = R.Y + BSMenuRecordsDetail::RowTop + BSMenuRecordsDetail::RowH * static_cast<float>(I);
+		const float Y = R.Y + BSMenuRecordsDetail::RowTop() + BSMenuRecordsDetail::RowH() * static_cast<float>(I);
 		const FString Seed = SeedOf(I);
 		const FString Info = Profile.RecentInfo.IsValidIndex(I) ? Profile.RecentInfo[I] : FString();
 		const FString Under = Info + (Info.IsEmpty() || Seed.IsEmpty() ? TEXT("") : TEXT("  ·  ")) + Seed;
-		C.Box({RX, Y + BSMenuRecordsDetail::RowH - 4.f, RunW, 1.f}, Steel.WithA(0.16f));
+		C.Box({RX, Y + BSMenuRecordsDetail::RowH() - 4.f, RunW, 1.f}, Steel.WithA(0.16f));
 		const bool bWon = Profile.Recent[I].StartsWith(TEXT("Victoire"));
-		C.Box({RX, Y + 14.f, 3.f, 46.f}, bWon ? Gold : Dim.WithA(0.5f));
+		C.Box({RX, Y + 14.f, 3.f, BSMenuRecordsDetail::RowH() - 32.f}, bWon ? Gold : Dim.WithA(0.5f));
 		const float TextW = RunW - 18.f - (Seed.IsEmpty() ? 0.f : 236.f);
-		C.TextFit(RX + 18.f, Y + (Under.IsEmpty() ? 44.f : 32.f), TextW, Profile.Recent[I], BSMenuDraw::Body(20.f, bWon ? Ink : Soft), 17.f);
+		C.TextFit(RX + 18.f, Y + (Under.IsEmpty() ? Down(44.f, 18.f) : Down(32.f, 14.f)), TextW, Profile.Recent[I], BSMenuDraw::Body(20.f, bWon ? Ink : Soft), 17.f);
 		if (!Under.IsEmpty())
 		{
-			C.TextFit(RX + 18.f, Y + 58.f, TextW, Under, BSMenuDraw::Body(18.f, Dim), 16.f);
+			C.TextFit(RX + 18.f, Y + Down(58.f, 36.f), TextW, Under, BSMenuDraw::Body(18.f, Dim), 16.f);
 		}
 	}
 }
@@ -853,6 +866,7 @@ void FBSMenuRecords::PaintProgress(IBSMenuCanvas& C, const FBSMenuRect& R) const
 void FBSMenuRecords::PaintFigures(IBSMenuCanvas& C, const FBSMenuRect& R) const
 {
 	using namespace BSMenuHubDetail;
+	using BSMenuRecordsDetail::Down;
 	const float X = R.X + 56.f;
 	const float W = R.W - 112.f;
 	const auto Rate = [](int32 Won, int32 Games) { return Games > 0 ? BSMenuFormat::Share(static_cast<float>(Won) / static_cast<float>(Games)) : FString(TEXT("—")); };
@@ -864,7 +878,7 @@ void FBSMenuRecords::PaintFigures(IBSMenuCanvas& C, const FBSMenuRect& R) const
 	const TArray<FTile> Tiles = {{TEXT("Parties"), BSMenuFormat::GroupDigits(Profile.Games)}, {TEXT("Victoires"), BSMenuFormat::GroupDigits(Profile.Victories)},
 		{TEXT("Défaites"), BSMenuFormat::GroupDigits(Profile.Defeats)}, {TEXT("Abandons"), BSMenuFormat::GroupDigits(Profile.Abandons)},
 		{TEXT("Taux de victoire"), Rate(Profile.Victories, Profile.Games)},
-		{TEXT("Temps de jeu"), BSMenuFormat::ClockOrDash(static_cast<float>(Profile.Played))}, {TEXT("Meilleur temps"), BSMenuFormat::ClockOrDash(Profile.BestTime)},
+		{TEXT("Temps de jeu"), BSMenuFormat::ClockOrDash(static_cast<float>(Profile.Played))}, {TEXT("Meilleur temps"), BSMenuFormat::RecordTime(Profile.BestTime, Profile.BestPace)},
 		{TEXT("Meilleur niveau"), Profile.BestLevel > 0 ? FString::FromInt(Profile.BestLevel) : FString(TEXT("—"))},
 		{TEXT("Éliminations"), BSMenuFormat::GroupDigits(Profile.Kills)}, {TEXT("Dégâts infligés"), BSMenuFormat::GroupDigits(Profile.Damage)}};
 	constexpr int32 PerRow = 5;
@@ -872,31 +886,31 @@ void FBSMenuRecords::PaintFigures(IBSMenuCanvas& C, const FBSMenuRect& R) const
 	for (int32 I = 0; I < Tiles.Num(); ++I)
 	{
 		const float CX = X + Cell * static_cast<float>(I % PerRow);
-		const float CY = R.Y + 238.f + 96.f * static_cast<float>(I / PerRow);
+		const float CY = R.Y + Down(238.f, 20.f) + Down(96.f, 24.f) * static_cast<float>(I / PerRow);
 		if (I % PerRow > 0)
 		{
 			C.Box({CX - 18.f, CY - 38.f, 1.f, 70.f}, Steel.WithA(0.2f));
 		}
 		C.TextFit(CX, CY, Cell - 34.f, Tiles[I].Value, BSMenuDraw::Number(40.f), 24.f);
-		C.Text(CX, CY + 30.f, Tiles[I].Label, BSMenuDraw::Body(20.f, Dim));
+		C.Text(CX, CY + Down(30.f, 14.f), Tiles[I].Label, BSMenuDraw::Body(20.f, Dim));
 	}
 	// Tableau par héros : chiffres alignés à droite sous leur titre
-	BSMenuDraw::Section(C, X, R.Y + 424.f, W, FString(TEXT("Par héros")));
+	BSMenuDraw::Section(C, X, R.Y + Down(424.f, 56.f), W, FString(TEXT("Par héros")));
 	if (Profile.Heroes.Num() == 0)
 	{
-		C.Text(X, R.Y + 478.f, FString(TEXT("Joue une partie pour remplir ce tableau.")), BSMenuDraw::Body(20.f, Dim));
+		C.Text(X, R.Y + Down(478.f, 60.f), FString(TEXT("Joue une partie pour remplir ce tableau.")), BSMenuDraw::Body(20.f, Dim));
 		return;
 	}
 	const TCHAR* const Heads[] = {TEXT("Parties"), TEXT("Victoires"), TEXT("Taux"), TEXT("Meilleur temps"), TEXT("Niveau max")};
 	const float Ends[] = {W * 0.46f, W * 0.59f, W * 0.69f, W * 0.86f, W};
-	for (int32 K = 0; K < 5; ++K) { C.Text(X + Ends[K], R.Y + 460.f, FString(Heads[K]), BSMenuDraw::Body(18.f, Dim).Aligned(EBSMenuAlign::Right)); }
+	for (int32 K = 0; K < 5; ++K) { C.Text(X + Ends[K], R.Y + Down(460.f, 60.f), FString(Heads[K]), BSMenuDraw::Body(18.f, Dim).Aligned(EBSMenuAlign::Right)); }
 	for (int32 I = 0; I < Profile.Heroes.Num(); ++I)
 	{
 		const FBSMenuHeroRecord& H = Profile.Heroes[I];
-		const float Y = R.Y + BSMenuRecordsDetail::HeroTop + BSMenuRecordsDetail::HeroH * static_cast<float>(I);
+		const float Y = R.Y + BSMenuRecordsDetail::HeroTop() + BSMenuRecordsDetail::HeroH * static_cast<float>(I);
 		C.Box({X, Y, W, 1.f}, Steel.WithA(0.16f));
 		C.TextFit(X, Y + 34.f, W * 0.36f, H.Name, BSMenuDraw::Title(26.f), 20.f);
-		const FString Values[] = {BSMenuFormat::GroupDigits(H.Games), BSMenuFormat::GroupDigits(H.Victories), Rate(H.Victories, H.Games), BSMenuFormat::ClockOrDash(H.BestTime),
+		const FString Values[] = {BSMenuFormat::GroupDigits(H.Games), BSMenuFormat::GroupDigits(H.Victories), Rate(H.Victories, H.Games), BSMenuFormat::RecordTime(H.BestTime, H.BestPace),
 			H.BestLevel > 0 ? FString::FromInt(H.BestLevel) : FString(TEXT("—"))};
 		for (int32 K = 0; K < 5; ++K) { C.Text(X + Ends[K], Y + 33.f, Values[K], BSMenuDraw::Number(22.f).Aligned(EBSMenuAlign::Right)); }
 	}

@@ -459,6 +459,34 @@ BS_TEST(FBSCoreRecordOnce, "BestSlayer.Core.Profil.PartieCompteeUneFois")
 	BS_PASS;
 }
 
+BS_TEST(FBSCorePaceMark, "BestSlayer.Core.Profil.RecordEnJeuRalentiMarque")
+{
+	using namespace BSCoreTestData;
+	FBSMemoryDisk Disk;
+	FBSProfileStore Store(Disk, SaveConfig());
+	Store.Load();
+	int64 Seed = 100;
+	const auto Win = [&Store, &Seed](double Seconds, double Pace)
+	{
+		FBSMatchMeasures M = Measures("fantassin", Seconds);
+		M.Seed = ++Seed;
+		M.Pace = Pace;
+		Store.BeginMatch(M.Seed, "arena_solo", M.Hero);
+		Store.RecordMatch(EBSMatchResult::Won, M);
+		return Store.Summary();
+	};
+	FBSProfileSummary Now = Win(400.0, 0.8);
+	BS_TRUE("premier record, ralenti : gardé avec sa marque", Now.BestTime == 400.0 && Now.BestPace == 0.8);
+	Now = Win(500.0, 1.0);
+	BS_TRUE("pleine vitesse : passe devant, sans marque", Now.BestTime == 500.0 && Now.BestPace == 1.0);
+	Now = Win(300.0, 0.8);
+	BS_TRUE("plus court mais ralenti : ne remplace pas", Now.BestTime == 500.0 && Now.BestPace == 1.0);
+	Now = Win(450.0, 1.0);
+	BS_TRUE("pleine vitesse, plus court : nouveau record", Now.BestTime == 450.0);
+	BS_TRUE("le héros suit la même règle", Store.Get()["hero_stats"]["fantassin"]["best_time"].AsDouble() == 450.0);
+	BS_PASS;
+}
+
 BS_TEST(FBSCoreHistory, "BestSlayer.Core.Profil.HistoriqueDeVingt")
 {
 	FBSMemoryDisk Disk;
@@ -1228,6 +1256,10 @@ BS_TEST(FBSCoreRunSave, "BestSlayer.Core.Suspension.PartieEntiere")
 	Offer.ItemId = TEXT("c");
 	Offer.Choices.Add(TEXT("d"));
 	Run.Forge.Offers.Add(Offer);
+	Run.Forge.Rerolls = 3;
+	Run.Forge.Debts = 1;
+	Run.Forge.Burned.Add(TEXT("cadence_commun"));
+	Run.Forge.Gifts.Add(TEXT("geste_braise_cadence"));
 	Run.Pacts.Add(FBSPactCount{1, 2});
 	Run.Rift.Opened = 1;
 	Run.Rift.Dry = 2;
@@ -1246,6 +1278,7 @@ BS_TEST(FBSCoreRunSave, "BestSlayer.Core.Suspension.PartieEntiere")
 	BS_NEAR("PV", Back.Player.Health, 83.25, 0.0);
 	BS_NEAR("stat d'objet", Back.Player.Items[0].Stats[0].Value, 0.1, 0.0);
 	BS_EQ("portes", Back.Waves.NextGates[1], 2);
+	BS_TRUE("braises, dette et relances de la forge", Back.Forge.Rerolls == 3 && Back.Forge.Debts == 1 && Back.Forge.Burned.Num() == 1 && Back.Forge.Burned[0] == Run.Forge.Burned[0] && Back.Forge.Gifts.Num() == 1 && Back.Forge.Gifts[0] == Run.Forge.Gifts[0]);
 	BS_EQ("prochain groupe", Back.Waves.NextGroup, 41);
 	BS_EQ("horloge", Back.Ticks, static_cast<int64>(18123));
 	BS_TRUE("offres en attente", Back.Offers.Num() == 2 && Back.Offers[0].Level == 9 && Back.Offers[1].MinRarity == TEXT("rare"));

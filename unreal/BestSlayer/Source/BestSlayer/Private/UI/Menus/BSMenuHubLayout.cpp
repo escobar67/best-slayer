@@ -1327,7 +1327,11 @@ namespace BSMenuHubLayoutDetail
 		constexpr double Air = 0.18;
 		const FVector Pure = ToLinear(C);
 		const double Top = FMath::Max(Pure.X, FMath::Max(Pure.Y, Pure.Z));
-		const FVector Out = Pure * (1.0 - Air) + FVector(1.0, 0.6, 0.28) * (Top * Air);
+		FVector Out = Pure * (1.0 - Air) + FVector(1.0, 0.6, 0.28) * (Top * Air);
+		// Un feu où le vert dépasse le reste vire au néon et prend toute la cour : il s'éteint d'autant et tire vers le cuivre
+		const double Neon = FMath::Max(0.0, Out.Y - FMath::Max(Out.X, Out.Z));
+		const double Grey = (Out.X + Out.Y + Out.Z) / 3.0;
+		Out = (Out + (FVector(Grey, Grey, Grey) - Out) * FMath::Min(1.6 * Neon, 0.5)) * (1.0 - FMath::Min(2.0 * Neon, 0.5));
 		// Le vert paraît bien plus clair que le rouge ou le violet à force égale : aucune vasque ne domine les autres
 		const double Seen = 0.2126 * Out.X + 0.7152 * Out.Y + 0.0722 * Out.Z;
 		return Out * FMath::Min(1.0, FMath::Sqrt(0.32 / FMath::Max(Seen, 0.01)));

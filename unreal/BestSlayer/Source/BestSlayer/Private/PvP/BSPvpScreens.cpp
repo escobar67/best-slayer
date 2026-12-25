@@ -13,9 +13,11 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
+#include "Hero/Common/BSFlatJsonLoader.h"
 #include "Hero/Control/BSHeroLensComponent.h"
 #include "Hero/Control/BSHeroViewComponent.h"
 #include "InputCoreTypes.h"
+#include "UI/BSHudReading.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Match/BSMatchPlayerController.h"
 #include "Misc/ConfigCacheIni.h"
@@ -27,6 +29,7 @@
 #include "PvP/BSPvpHeroes.h"
 #include "PvP/BSPvpMatchConfig.h"
 #include "UI/BSHudDataLoader.h"
+#include "UI/Menus/BSKeyGlyph.h"
 #include "UI/Menus/BSMenuDataLoader.h"
 #include "UI/Menus/BSMenuTransit.h"
 #include "Vfx/BSVfxWorld.h"
@@ -137,6 +140,7 @@ TSharedRef<FBSPvpScreenData> FBSPvpScreenData::Read()
 	D->Enemy = BSPvpDraw::Hex(Match.EnemyColor, D->Enemy);
 	D->Hud = FBSPvpHudConfig::Load(HudJson);
 	D->Vitals = FBSPvpVitalsConfig::Load(HudJson, D->Tuning);
+	D->Vitals.bSentTeamColor = Match.bBarSentTeamColor;
 	D->Vitals.SetFoeBars(BSPvpDraw::Hex(Match.BarFill, D->Vitals.BarFill), BSPvpDraw::Hex(Match.BarTrail, D->Vitals.BarTrail), BSPvpDraw::Hex(Match.BarEmpty, D->Vitals.BarEmpty));
 	D->Lobby = FBSPvpLobbyConfig::Load(HudJson);
 	D->End = FBSPvpEndConfig::Load(HudJson);
@@ -184,7 +188,18 @@ void UBSPvpHudWidget::Setup(const TSharedRef<FBSPvpScreenData>& InData, UBSMenuT
 	if (GConfig && GConfig->GetString(BSPvpScreensImpl::GuideSection, BSPvpScreensImpl::GuideKey, Kept, GGameUserSettingsIni)) { Kept.ParseIntoArray(Seen, TEXT(",")); }
 	Hud = MakeUnique<FBSPvpHud>(Data->Hud, Data->Catalog.Texts, Data->Ally, Data->Enemy, Seen);
 	Vitals = MakeUnique<FBSPvpVitals>(Data->Vitals, Data->Catalog.Texts, Data->Ally, Data->Enemy);
-	Vitals->SetComfort(Data->Options.bReduceMotion);
+	Vitals->SetComfort(Data->Options.bReduceMotion, Data->Options.bPhotosensitive);
+	FBSFlatJson HudFile;
+	TArray<FString> Errors;
+	if (BSFlatJsonLoader::LoadDataFile(TEXT("hud.json"), HudFile, Errors)) { Vitals->Captions.Load(HudFile); }
+	if (UBSAudioSubsystem* Audio = GetWorld() ? GetWorld()->GetSubsystem<UBSAudioSubsystem>() : nullptr)
+	{
+		Audio->OnCueHeard.RemoveAll(this);
+		Audio->OnCueHeard.AddWeakLambda(this, [this](const FString& CueName, const FVector& At, bool bPlace, const FString& Who)
+		{
+			if (Vitals && Data.IsValid() && Data->Options.bCaptions) { Vitals->Captions.Hear(CueName, At, bPlace, Who); }
+		});
+	}
 	Band = MakeUnique<FBSPvpOfferBand>(Data->Band, Data->Catalog.Texts);
 	Band->SetComfort(Data->Options.bReduceMotion);
 	Smithy = MakeUnique<FBSPvpForgeBand>(Data->Catalog.Texts, InDirector ? InDirector->Desk().ForgeConfig().AgainS : 0.3f);
@@ -249,7 +264,8 @@ bool UBSPvpHudWidget::TakeKey(const FKey& Key, bool bRepeat)
 		if (IsAccept(Key) && !bRepeat) { Leave(); }
 		return IsAccept(Key);
 	}
-	if (IsSend(Key) && Hud->IsAskedByAlly(*Match))
+	const bool bListing = Hud->IsListing(); // la liste des objets adverses cache le menu : il ne prend plus rien
+	if (IsSend(Key) && !bListing && Hud->IsAskedByAlly(*Match))
 	{
 		// Un allié attend l'accord quelques secondes : répond aussi menu fermé (GDD D5)
 		if (!bRepeat) { Hud->SendSelected(*Match); }
@@ -257,6 +273,7 @@ bool UBSPvpHudWidget::TakeKey(const FKey& Key, bool bRepeat)
 	}
 	if (UBSInputBinder::IsKeyOf(Key, TEXT("pvp_sends")))
 	{
+		if (bListing) { return true; }
 		// Un clic de stick part tout seul en plein combat : pour ouvrir, il se tient ; pour fermer, un appui suffit
 		if (BSPvpScreensImpl::IsStickClick(Key) && !Hud->IsMenuOpen())
 		{
@@ -289,7 +306,12 @@ bool UBSPvpHudWidget::TakeKey(const FKey& Key, bool bRepeat)
 		if (!bRepeat) { OpenForge(); }
 		return true;
 	}
-	if (Hud->IsMenuOpen())
+	if (Hud->IsMenuOpen() && bListing && IsBack(Key))
+	{
+		if (!bRepeat) { Hud->OpenMenu(false); }
+		return !IsDash(Key);
+	}
+	if (Hud->IsMenuOpen() && !bListing)
 	{
 		if (Key == EKeys::MouseScrollUp || Key == EKeys::MouseScrollDown) { Hud->MoveCursor(Key == EKeys::MouseScrollUp ? -1 : 1); return true; }
 		// Les flèches et chiffres réglés sur le héros lui restent ; la molette et son clic les remplacent dans le menu
@@ -722,6 +744,7 @@ void UBSPvpHudWidget::ReadVitals(const FBSPvpFighter& Me, FBSPvpVitalsFrame& Out
 		Out.Abilities[1] = FBSPvpAbility{Ready(Rig->GetSkillCooldown()), Icon(1), BSPvpScreensImpl::KeyName(TEXT("skill"), bPad, bPad ? TEXT("LT") : TEXT("CLIC D")), false};
 		Out.Abilities[2] = FBSPvpAbility{Rig->GetUltimate(), Icon(2), BSPvpScreensImpl::KeyName(TEXT("ultimate"), bPad, bPad ? TEXT("Y") : TEXT("E")), true};
 		Out.SinceAttackS = Rig->SinceAttack();
+		if (const AActor* Fighter = Rig->GetOwner()) { Out.Beat = FBSHudReading::BeatOf(*Fighter); }
 		Out.bAimed = !Me.bDown && IsFoeAimed(*Rig);
 	}
 	IBSPvpDesk& Desk = Director->Desk();
@@ -771,12 +794,20 @@ void UBSPvpHudWidget::ReadVitals(const FBSPvpFighter& Me, FBSPvpVitalsFrame& Out
 		if (To.Size2D() > 1.0) { Out.HurtRad = FMath::DegreesToRadians(static_cast<float>(FRotator::NormalizeAxis(To.Rotation().Yaw - PC->GetControlRotation().Yaw))); }
 		else { Out.HurtAgeS = 100.f; }
 	}
+	Out.bCaptions = Data->Options.bCaptions;
+	if (const APawn* Listener = PC ? PC->GetPawn() : nullptr)
+	{
+		Out.Ear = Listener->GetActorLocation();
+		Out.EarYaw = static_cast<float>(PC->GetControlRotation().Yaw);
+	}
 	Out.bQuitAsk = bQuitAsk;
 	Out.bQuitYes = bQuitYes;
 	Out.bHosts = Director->Witness != nullptr;
 	Out.bPad = bPad;
 	Out.bAim = !Match.IsFinished();
 	Out.AimDrop = UBSHeroViewComponent::AimScreenDrop(GetOwningPlayer());
+	Out.Lock = FBSHudReading::LockOf(GetOwningPlayer());
+	Out.bAimed = Out.bAimed && !Out.Lock.bOn; // une seule forme sur la cible
 }
 
 void UBSPvpHudWidget::ReadMonsters(FBSPvpVitalsFrame& Out, float Dt)
@@ -1005,6 +1036,7 @@ void UBSPvpHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	ReadMonsters(Life, Dt);
 	ReadThreats(*Me, Life);
 	Vitals->Update(Dt, Life);
+	const APlayerController* Viewer = GetOwningPlayer();
 	FBSPvpHudFrame Frame;
 	Frame.LocalSlot = D->LocalSlot;
 	ReadPlayers(Frame, Dt);
@@ -1013,10 +1045,12 @@ void UBSPvpHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	if (Frame.bPad && (Frame.MenuKey == TEXT("L3") || Frame.MenuKey == TEXT("R3"))) { Frame.MenuKey = Hud->TrF(TEXT("pvp.forge.held"), {{TEXT("key"), Frame.MenuKey}}); }
 	if (const std::string Send = BSPvpForgeRules::AcceptKey(BSPvpScreensImpl::MappedKeys()); !Frame.bPad && Send != "Enter") { Frame.SendKey = BSSettingsModel::LabelOf(Send); }
 	Frame.AffixLabels = Data->Affixes;
+	if (const FBSProgressionData* Sheet = D->Desk().Data()) { Frame.Cards = &Sheet->Duel; }
+	Frame.bFoeItems = bPlaying && !bQuitAsk && !Band->IsOpen() && !Smithy->IsOpen() && Viewer && UBSInputBinder::IsDown(*Viewer, TEXT("sheet"));
+	Frame.FoeItemsKey = BSPvpScreensImpl::KeyName(TEXT("sheet"), Frame.bPad, Frame.bPad ? TEXT("Vue") : TEXT("Tab"));
 	if (const ABSBossBase* Boss = SeenBoss.Get()) { Frame.BossName = Boss->GetBossData().Name; }
 	Frame.SkillsRect = Vitals->SkillsRect(BaseWidth);
 	Frame.VitalsRect = Vitals->VitalsRect();
-	const APlayerController* Viewer = GetOwningPlayer();
 	const ABSPvpFanal* Home = D->GetFanal(D->LocalTeam());
 	if (Viewer && Viewer->PlayerCameraManager && Home)
 	{
@@ -1049,7 +1083,9 @@ int32 UBSPvpHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Allo
 	{
 		return Base;
 	}
-	FBSPvpSlateCanvas C(OutDrawElements, Base, AllottedGeometry, Textures);
+	FBSPvpSlateCanvas Slate(OutDrawElements, Base, AllottedGeometry, Textures);
+	FBSPvpFitCanvas C(Slate);
+	BSKeyGlyph::SetPadShown(ArePadKeys());
 	if (ShownK > 0.01f)
 	{
 		C.SetMaster(ShownK);
@@ -1062,8 +1098,8 @@ int32 UBSPvpHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Allo
 	}
 	C.SetMaster(VerdictK);
 	BSPvpHudView::DrawVerdict(C, *Hud);
-	C.Flush();
-	return C.LastLayer();
+	C.Finish();
+	return Slate.LastLayer();
 }
 
 // --- Écrans pleins --------------------------------------------------------------------------------------------------
@@ -1102,10 +1138,11 @@ int32 UBSPvpPageWidget::NativePaint(const FPaintArgs& Args, const FGeometry& All
 	{
 		return Base;
 	}
-	FBSPvpSlateCanvas C(OutDrawElements, Base, AllottedGeometry, Textures);
+	FBSPvpSlateCanvas Slate(OutDrawElements, Base, AllottedGeometry, Textures);
+	FBSPvpFitCanvas C(Slate);
 	PageDraw(C);
-	C.Flush();
-	return C.LastLayer();
+	C.Finish();
+	return Slate.LastLayer();
 }
 
 FReply UBSPvpPageWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)

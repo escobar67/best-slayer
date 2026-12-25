@@ -65,7 +65,7 @@ bool FBSBossFraming::Project(const FScene& Scene, const FShot& Shot, const FPoin
 	const float Depth = X * FMath::Cos(Q) + Z * FMath::Sin(Q);
 	if (Depth < 0.1f) { return false; }
 	const float Half = FMath::Tan(FMath::DegreesToRadians((Scene.VerticalFovDeg + Shot.FovAddDeg) * 0.5f));
-	OutScreen.X = static_cast<double>((Point.SideM - Scene.ShoulderM * FramingLeft(Scene, Shot)) / (Depth * Half * Scene.Aspect));
+	OutScreen.X = static_cast<double>((Point.SideM - Scene.ShoulderM * FramingLeft(Scene, Shot) - Shot.ShoulderAddM) / (Depth * Half * Scene.Aspect));
 	OutScreen.Y = static_cast<double>((Z * FMath::Cos(Q) - X * FMath::Sin(Q)) / (Depth * Half));
 	return true;
 }
@@ -83,7 +83,9 @@ bool FBSBossFraming::Try(const FScene& Scene, float Effort, FShot& Out) const
 	float Height = 0.f;
 	FramingLens(Scene, Out, Back, Height);
 	// Le mur raccourcit aussi la descente : demandée plus longue, l'objectif arrive bien à la hauteur voulue
-	Out.DropM = FMath::Min(DropM * FramingRamp(Effort, 0.3f, 0.8f), FMath::Max(Height - FloorM, 0.f)) / FMath::Max(FramingLeft(Scene, Out), FramingLeastLeft);
+	const float Left = FramingLeft(Scene, Out);
+	Out.DropM = FMath::Min(DropM * FramingRamp(Effort, 0.3f, 0.8f), FMath::Max(Height - FloorM, 0.f)) / FMath::Max(Left, FramingLeastLeft);
+	Out.ShoulderAddM = FMath::Max(Scene.ShoulderM * (CornerShoulder - Left), 0.f);
 	FramingLens(Scene, Out, Back, Height);
 
 	const float Fov = Scene.VerticalFovDeg + Out.FovAddDeg;
@@ -119,6 +121,7 @@ FBSBossFraming FBSBossFraming::Cornered(const FScene& Scene) const
 	// Champ : mouvements réduits l'ont mis à zéro, il y reste
 	if (FovAddDeg > 0.f) { Out.FovAddDeg += (CornerFovAddDeg - FovAddDeg) * Share; }
 	Out.FovCeilingDeg += (CornerCeilingDeg - FovCeilingDeg) * Share;
+	if (CornerShoulder > 0.f) { Out.CornerShoulder = 1.f + (CornerShoulder - 1.f) * FramingRamp(-Scene.FreeArmM, -CornerFromM, -CornerFullM); }
 	return Out;
 }
 
@@ -146,6 +149,7 @@ FBSBossFraming::FShot FBSBossFraming::Solve(const FScene& Scene) const
 	const float Soft = Share * Share * (3.f - 2.f * Share);
 	Out.ExtraArmM *= Soft;
 	Out.DropM *= Soft;
+	Out.ShoulderAddM *= Soft;
 	Out.TiltDeg *= Soft;
 	Out.FovAddDeg *= Soft;
 	Out.Effort *= Soft;
@@ -191,6 +195,9 @@ void FBSBossLens::Step(const FBSBossFraming& Rules, const FPace& Pace, const FBS
 	if (Scene)
 	{
 		FBSBossFraming::FScene Held = *Scene;
+		const float LongestM = Held.ArmM + Rules.ExtraArmM;
+		Blocked.Step(FMath::Max(LongestM - Held.FreeArmM, 0.f), Pace.CornerHoldS, Pace.CornerBackMS, Dt);
+		if (Blocked.Value > 0.f) { Held.FreeArmM = FMath::Min(Held.FreeArmM, LongestM - Blocked.Value); }
 		if (Peaks.Num() != Held.Points.Num())
 		{
 			Peaks.Reset();
@@ -214,9 +221,11 @@ void FBSBossLens::Step(const FBSBossFraming& Rules, const FPace& Pace, const FBS
 	else
 	{
 		Forget();
+		Blocked.Clear();
 	}
 	Arm.Step(Want.ExtraArmM, Pace.K, Pace.MaxArmMS, Dt);
 	Drop.Step(Want.DropM, Pace.K, Pace.MaxArmMS, Dt);
+	Shoulder.Step(Want.ShoulderAddM, Pace.K, Pace.MaxArmMS, Dt);
 	Tilt.Step(Want.TiltDeg, Pace.K, Pace.MaxTiltDegS, Dt);
 	Steady.Step(Rest, Pace.K, Pace.MaxTiltDegS, Dt);
 	Fov.Step(Want.FovAddDeg, Pace.K, Pace.MaxFovDegS, Dt);
