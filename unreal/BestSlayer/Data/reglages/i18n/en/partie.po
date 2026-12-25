@@ -199,6 +199,12 @@ msgstr "Best streak"
 msgid "Dégâts infligés"
 msgstr "Damage dealt"
 
+msgid "DÉSÉQUILIBRE"
+msgstr "STAGGER"
+
+msgid "PHASE"
+msgstr "PHASE"
+
 msgid "ÉTOURDI"
 msgstr "STUNNED"
 

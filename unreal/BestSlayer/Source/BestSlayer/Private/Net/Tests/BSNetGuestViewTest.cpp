@@ -172,7 +172,7 @@ BS_TEST(FBSNetSoundsTest, "BestSlayer.Net.TeamSounds")
 	}
 	BS_FALSE("déjà jouée par l'invité", BSNetSounds::IsBossAlert(FString(TEXT("boss.windup"))));
 	BS_FALSE("mort jouée par la copie", BSNetSounds::IsBossAlert(FString(TEXT("bos_astrarique_death"))));
-	BS_FALSE("fin d'une salve", BSNetSounds::IsBossAlert(FString(TEXT("mere_crachat.mortar_land"))));
+	BS_TRUE("chaque chute du mortier (audit du 2026-12-25, I5)", BSNetSounds::IsBossAlert(FString(TEXT("mere_crachat.mortar_land"))) && BSNetSounds::IsBossAlert(FString(TEXT("mere_crachat.mortar_land_quiet"))));
 	BS_PASS;
 }
 

@@ -26,6 +26,8 @@ class BESTSLAYER_API UBSHeroLockComponent : public UActorComponent
 public:
 	/** Une cible est tenue : le stick ne tourne plus la caméra, il en change. */
 	bool IsLocked() const { return Lock.IsOn(); }
+	/** Cible tenue ; nulle sans verrouillage. */
+	const AActor* GetTarget() const { return Lock.IsOn() ? Held.Get() : nullptr; }
 	/** Geste de souris (degrés de l'image) ; vrai s'il est pris par le verrouillage. */
 	bool TakeLook(float YawDeg, float PitchDeg);
 	/** À chaque image, après les entrées et avant SolveAim. bCanAct : ni menu, ni cartes, ni pause ; UpSign : axe vertical choisi. */

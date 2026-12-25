@@ -1,5 +1,5 @@
 {
-	"_doc": "Cartes d'Unreal : une rareté plus haute ne montre jamais un chiffre plus petit, une carte rare change un geste, douze cartes croisent deux familles. Ramassage : même escalier de sons que l'écran des cartes (audio_cues.json > rarete_1 à rarete_4).",
+	"_doc": "Cartes d'Unreal : une rareté plus haute ne montre jamais un chiffre plus petit, une carte rare change un geste, douze cartes croisent deux familles. Ramassage : même escalier de sons que l'écran des cartes (audio_cues.json > rarete_1 à rarete_4). rarities.super_rare.color (M7) : violet éclairci, distinct du bleu Rare en vision sans rouge ou sans vert ; la même teinte est dans BSMenuRarity.",
 	"_nouveau": [
 		"gestes",
 		"items.cadence_de_guerre",
@@ -33,6 +33,11 @@
 		"special_params.dette_faille",
 		"gesture_growth_per_wave"
 	],
+	"rarities": {
+		"super_rare": {
+			"color": "#cc9eff"
+		}
+	},
 	"pickup_fx": {
 		"commun": {
 			"sound": "rarete_1"

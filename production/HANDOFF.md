@@ -11,6 +11,8 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-25 (Claude, fil « Pousser le jeu plus loin, sans PC ») : **« Ton tueur » retiré de la version Unreal**, à la demande de Juan David (idée jugée peu
+  claire et peu amusante). PR 570, 571 et 572 annulées ; ne pas la reproposer. Gardé : la réparation des modules de test `economie` et `equilibre`.
 - 2026-12-24 (Claude, fil « Porter les modèles 3D vers Unreal ») : **Rempart de Brèche en blocs de grès sculptés** (R83 à R85, seconde PR après la 566).
   `unreal/tools/blender/rempart_profile.py` relève le contour de la vitrine (creusé côté héros, recouvrement 0,86, silhouette validée par le contrôle AAA
   avant texture) dans `rempart_profile.json` ; `hero_weapons.py breche` bâtit voussoirs biseautés, noyau plein derrière les joints, bloc de gemme, bandeau,

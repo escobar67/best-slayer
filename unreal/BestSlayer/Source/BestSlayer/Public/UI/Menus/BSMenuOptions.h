@@ -65,6 +65,9 @@ struct FBSMenuSettings
 	int32 Language = 0;
 	/** Touches à maintenir (attaque, fiche) : un appui les garde tenues, le suivant les relâche. */
 	bool bHoldToggle = false;
+	/** Sons du monde pareils aux deux oreilles ; mode nuit : le fort baisse, le faible monte. */
+	bool bMono = false;
+	bool bNight = false;
 	/** Sons importants écrits, avec leur direction. */
 	bool bCaptions = false;
 	/** Vitesse du jeu en solo, 0,8 à 1. */

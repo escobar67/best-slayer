@@ -34,6 +34,8 @@ Private/UI/Menus/BSMenuSeed.cpp
 Private/UI/Menus/BSMenuTexts.cpp
 Private/UI/Hud/BSMerchantScreen.cpp
 Private/UI/Hud/BSRunHudAnnounce.cpp
+Private/UI/Hud/BSFoeBars.cpp
+Private/UI/Hud/BSRunHudBoss.cpp
 Private/UI/Hud/BSRunHudBoard.cpp
 Private/UI/Hud/BSRunHudCaptions.cpp
 Private/UI/Hud/BSRunHudFill.cpp

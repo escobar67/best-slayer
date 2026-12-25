@@ -20,6 +20,8 @@ namespace BSCoreMenuBridgeDetail
 		Link(M.Ambience, G.Ambience);
 		Link(M.Voices, G.Voices);
 		Link(M.Interface, G.Interface);
+		Link(M.bMono, G.bMono);
+		Link(M.bNight, G.bNight);
 		Link(M.WindowMode, G.WindowMode);
 		Link(M.bVSync, G.bVSync);
 		Link(M.FpsLimit, G.FpsCap);

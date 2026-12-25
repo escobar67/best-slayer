@@ -185,6 +185,51 @@ namespace
 			R.BudgetS = FMath::Max(NumOr(P, TEXT("budget_s"), R.BudgetS), 0.1f);
 			FloatTable(ObjOf(P, TEXT("events")), R.Events);
 		}
+		if (const TSharedPtr<FJsonObject> P = ObjOf(Overlay, TEXT("fx_push")))
+		{
+			FBSFxPushRules& R = Out.FxPush;
+			R.bOn = true;
+			R.NearM = NumOr(P, TEXT("near_m"), R.NearM);
+			R.P1Db = NumOr(P, TEXT("p1_db"), R.P1Db);
+			R.P2Db = NumOr(P, TEXT("p2_db"), R.P2Db);
+			R.P3Db = NumOr(P, TEXT("p3_db"), R.P3Db);
+			R.P4Db = NumOr(P, TEXT("p4_db"), R.P4Db);
+			R.AttackMs = NumOr(P, TEXT("attack_ms"), R.AttackMs);
+			R.HoldMs = NumOr(P, TEXT("hold_ms"), R.HoldMs);
+			R.ReleaseMs = NumOr(P, TEXT("release_ms"), R.ReleaseMs);
+			R.PunchMs = NumOr(P, TEXT("punch_ms"), R.PunchMs);
+			R.BudgetS = NumOr(P, TEXT("budget_s"), R.BudgetS);
+			R.BudgetOverS = NumOr(P, TEXT("budget_over_s"), R.BudgetOverS);
+			R.MineDb = NumOr(P, TEXT("mine_db"), R.MineDb);
+			R.CrowdNear = FMath::RoundToInt(NumOr(P, TEXT("crowd_near"), static_cast<float>(R.CrowdNear)));
+			R.CrowdDb = NumOr(P, TEXT("crowd_db"), R.CrowdDb);
+			R.CrowdFrom = NumOr(P, TEXT("crowd_from"), R.CrowdFrom);
+			R.CrowdFull = NumOr(P, TEXT("crowd_full"), R.CrowdFull);
+			FloatTable(ObjOf(P, TEXT("events")), R.Events);
+		}
+		if (const TSharedPtr<FJsonObject> D = ObjOf(Overlay, TEXT("danger")))
+		{
+			FBSDangerRules& R = Out.Danger;
+			R.bOn = true;
+			R.FullCount = FMath::Max(FMath::RoundToInt(NumOr(D, TEXT("full_count"), static_cast<float>(R.FullCount))), 1);
+			R.OtherDb = NumOr(D, TEXT("other_db"), R.OtherDb);
+			R.OtherHz = NumOr(D, TEXT("other_hz"), R.OtherHz);
+			R.BehindHz = NumOr(D, TEXT("behind_hz"), R.BehindHz);
+			R.UnseenShare = NumOr(D, TEXT("unseen_share"), R.UnseenShare);
+			R.MateM = NumOr(D, TEXT("mate_m"), R.MateM);
+			R.WindowS = NumOr(D, TEXT("window_s"), R.WindowS);
+			FloatTable(ObjOf(D, TEXT("reach_m")), R.Reach);
+			if (const TArray<TSharedPtr<FJsonValue>>* Also = nullptr; D->TryGetArrayField(TEXT("also"), Also))
+			{
+				for (const TSharedPtr<FJsonValue>& Value : *Also) { R.Also.Add(Value->AsString()); }
+			}
+		}
+		if (const TSharedPtr<FJsonObject> N = ObjOf(Overlay, TEXT("night")))
+		{
+			Out.Night.CompThresholdDb = NumOr(N, TEXT("threshold_db"), Out.Night.CompThresholdDb);
+			Out.Night.CompRatio = NumOr(N, TEXT("ratio"), Out.Night.CompRatio);
+			Out.Night.CompGainDb = NumOr(N, TEXT("gain_db"), Out.Night.CompGainDb);
+		}
 		if (const TSharedPtr<FJsonObject> D = ObjOf(Overlay, TEXT("master")))
 		{
 			Out.Master.CompThresholdDb = NumOr(D, TEXT("threshold_db"), Out.Master.CompThresholdDb);
@@ -198,6 +243,8 @@ namespace
 			Out.Bodies.bOn = true;
 			Out.Bodies.HardLandMs = NumOr(B, TEXT("hard_land_ms"), Out.Bodies.HardLandMs);
 			Out.Bodies.DashMs = NumOr(B, TEXT("dash_ms"), Out.Bodies.DashMs);
+			Out.Bodies.FoesMax = FMath::RoundToInt(NumOr(B, TEXT("foes_max"), 0.f));
+			Out.Bodies.SeenDb = NumOr(B, TEXT("seen_db"), 0.f);
 			StringTable(ObjOf(B, TEXT("floors")), Out.Bodies.Floors);
 			if (const TSharedPtr<FJsonObject> All = ObjOf(B, TEXT("walkers")))
 			{
@@ -546,6 +593,7 @@ void FBSAudioDataLoader::ApplyOverlay(const TSharedPtr<FJsonObject>& Overlay, FB
 	StringTable(ObjOf(Overlay, TEXT("enemy_vocals")), Out.EnemyVocals);
 	StringTable(ObjOf(Overlay, TEXT("enemy_deaths")), Out.EnemyDeaths);
 	ListTable(ObjOf(Overlay, TEXT("enemy_impacts")), Out.EnemyImpacts);
+	ListTable(ObjOf(Overlay, TEXT("hero_impacts")), Out.HeroImpacts);
 	StringTable(ObjOf(Overlay, TEXT("damage_types")), Out.DamageTypes);
 	StringTable(ObjOf(Overlay, TEXT("enemy_strikes")), Out.EnemyStrikes);
 	ParseWorldSound(Overlay, Out);

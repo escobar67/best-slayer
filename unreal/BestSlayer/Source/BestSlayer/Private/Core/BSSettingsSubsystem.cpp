@@ -62,6 +62,8 @@ namespace BSSettingsSubsystemDetail
 	{
 		FBSComfort Out = BSComfort::Get();
 		Out.TextScale = Now.TextScale;
+		Out.HudScale = static_cast<float>(Now.HudScale);
+		Out.HudOpacity = static_cast<float>(Now.HudOpacity);
 		Out.bContrast = Now.bHighContrast;
 		Out.KeyArt = static_cast<EBSKeyArt>(FMath::Clamp(Now.KeyArt, 0, 3));
 		Out.bHoldToggle = Now.bHoldToggle;
@@ -324,6 +326,7 @@ void UBSSettingsSubsystem::ApplyAudio(const UWorld& World) const
 	Bus(TEXT("Ambiance"), S.Ambience);
 	Bus(TEXT("Voix"), General * S.Voices);
 	Bus(TEXT("Interface"), General * S.Interface);
+	Audio->SetListening(S.bMono, S.bNight);
 }
 
 void UBSSettingsSubsystem::SetSoundShare(const UWorld& World, float Share)

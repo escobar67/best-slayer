@@ -8,7 +8,7 @@ python3 - "$BS_REPO/assets/data" "$BS_OUT/BSPvpJsonFixture.h" "$BS_OUT/reglages-
 import json, os, sys
 root, dst, tuned = sys.argv[1:4]
 files = ["pvp.json", "arena_debordement.json", "arena_waves.json", "enemies.json", "hud.json", "progression.json", "pvp_items.json"] + [f"heroes/{h}.json" for h in ("fantassin", "severe", "demain_9", "breche")]
-reglages = ["reglages/pvp.json", "reglages/pvp_items.json"] + [f"reglages/heroes/{h}.json" for h in ("fantassin", "severe", "demain_9", "breche")]  # tels que le jeu Unreal les lit
+reglages = ["reglages/pvp.json", "reglages/pvp_items.json", "reglages/hud.json"] + [f"reglages/heroes/{h}.json" for h in ("fantassin", "severe", "demain_9", "breche")]  # tels que le jeu Unreal les lit
 def flat(prefix, v, out):
     if isinstance(v, dict):
         for k, x in v.items():

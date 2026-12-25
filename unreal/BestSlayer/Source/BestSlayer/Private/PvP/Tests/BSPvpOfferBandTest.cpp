@@ -131,7 +131,7 @@ BS_TEST(FBSPvpOfferBandDrawTest, "BestSlayer.PvP.CartesAffichage")
 {
 	using namespace BSPvpOfferBandUtil;
 	// Arrange
-	const FBSPvpPalette Pal = FBSPvpHudConfig::Load(BSPvpTestData::Hud()).Pal;
+	const FBSPvpPalette Pal = FBSPvpHudConfig::Load(BSPvpTestData::TunedHud()).Pal;
 	FBSPvpOfferBand B(Config(), BSPvpRec::Texts());
 	B.Open(Offer(3, 2), false);
 	B.SetWaiting(2);

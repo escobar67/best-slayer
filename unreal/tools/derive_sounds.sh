@@ -108,13 +108,6 @@ i=0; for f in die_01 die_03; do i=$((i+1))
 done
 
 # --- Mère-Crachat (S30, S31) ---------------------------------------------------------------------------------------------
-# Verrou du laser : la prise du jeu (-24 LUFS, grave) noyée sous la charge ; on y ajoute un déclic métallique et un tintement
-# aigu (2,5-5 kHz, au-dessus de la charge) : « la cible est figée » s'entend pendant la charge
-ff -i "$src/bos_mere_crachat_lock_1.wav" -f lavfi -i "aevalsrc='min(t/0.002\,1)*exp(-t*9)*(sin(2*PI*2960*t)+0.6*sin(2*PI*4440*t)+0.3*sin(2*PI*5920*t))*(1+0.2*sin(2*PI*23*t))':s=48000:d=0.45" \
-	-f lavfi -i "anoisesrc=d=0.03:c=white:r=48000:a=0.9:seed=61" -filter_complex \
-	"[0:a]aresample=48000,highpass=f=120,afade=t=in:d=0.003[a];[1:a]highpass=f=2000,volume=0.8[p];[2:a]bandpass=f=3800:w=1,afade=t=in:d=0.002,afade=t=out:d=0.03[c];[a][p][c]amix=inputs=3:duration=longest:normalize=0" \
-	-ac 1 -c:a pcm_s16le "$out/ue_mc_lock_1.wav"
-lufs "$out/ue_mc_lock_1.wav" -14
 # Obus suivants de la salve : attaque seule de chaque prise d'impact (transitoire à 0 ms, 90 ms à décroissance exp.),
 # pour que la salve s'entende comme des impacts distincts et non comme un seul coup
 for i in 1 2 3; do

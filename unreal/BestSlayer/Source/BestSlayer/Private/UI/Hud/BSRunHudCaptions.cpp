@@ -25,11 +25,14 @@ void FBSRunHudCaptions::Load(const FBSFlatJson& Hud)
 void FBSRunHudCaptions::Hear(const FString& Cue, const FVector& At, bool bPlace, const FString& Who)
 {
 	const FString Own = Who.IsEmpty() ? FString() : Cue + FString(TEXT("@")) + Who;
+	// Du plus précis au plus vague : « boss.windup@contremaitre.ram », « boss.windup@contremaitre », « boss.windup »
 	const FWord* Mine = nullptr;
+	int32 Best = 0;
 	for (const FWord& W : Words)
 	{
-		if (!Own.IsEmpty() && W.Cue == Own) { Mine = &W; break; }
-		if (W.Cue == Cue) { Mine = &W; }
+		const int32 Fits = Own.IsEmpty() ? 0 : (W.Cue == Own ? 3 : (W.Cue.Contains(TEXT("@")) && Own.StartsWith(W.Cue + FString(TEXT("."))) ? 2 : 0));
+		const int32 Score = FMath::Max(Fits, W.Cue == Cue ? 1 : 0);
+		if (Score > Best) { Best = Score; Mine = &W; }
 	}
 	if (Mine == nullptr || Mine->Text.IsEmpty()) { return; }
 	for (FOne& One : Lines)

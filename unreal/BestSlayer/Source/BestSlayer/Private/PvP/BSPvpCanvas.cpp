@@ -318,6 +318,39 @@ void IBSPvpCanvas::NineSlice(const FString& Path, const FBSMenuRect& R, float Ma
 	}
 }
 
+void IBSPvpCanvas::Mesh(const FBSMenuMesh& M, const FBSMenuPlace& At, float MeshAlpha)
+{
+	const uint32 First = static_cast<uint32>(Batch.Points.Num());
+	for (int32 I = 0; I < M.Points.Num(); ++I) { Vertex(At.X + M.Points[I].X * At.K, At.Y + M.Points[I].Y * At.K, M.Colors[I].Fade(MeshAlpha)); }
+	for (const uint32 I : M.Tris) { Batch.Indices.Add(First + I); }
+}
+
+void IBSPvpCanvas::Glow(const FBSMenuRect& R, float Spread, const FBSMenuColor& C)
+{
+	// Le cœur, puis une couronne aux coins ronds qui s'éteint
+	constexpr int32 Turn = 5;
+	const FBSMenuPoint Corners[4] = {{R.Right(), R.Bottom()}, {R.X, R.Bottom()}, {R.X, R.Y}, {R.Right(), R.Y}};
+	const uint32 First = Vertex(Corners[0].X, Corners[0].Y, C);
+	for (int32 I = 1; I < 4; ++I) { Vertex(Corners[I].X, Corners[I].Y, C); }
+	Quad(First, First + 1, First + 2, First + 3);
+	uint32 Before = 0;
+	uint32 Start = 0;
+	for (int32 I = 0; I < 4; ++I)
+	{
+		for (int32 K = 0; K < Turn; ++K)
+		{
+			const float A = PI * 0.5f * (static_cast<float>(I) + static_cast<float>(K) / static_cast<float>(Turn - 1));
+			const uint32 Rim = Vertex(Corners[I].X + FMath::Cos(A) * Spread, Corners[I].Y + FMath::Sin(A) * Spread, C.WithA(0.f));
+			const uint32 Core = First + static_cast<uint32>(I);
+			if (I == 0 && K == 0) { Start = Rim; }
+			else if (K == 0) { Quad(Core - 1, Before, Rim, Core); }
+			else { Tri(Core, Before, Rim); }
+			Before = Rim;
+		}
+	}
+	Quad(First + 3, Before, Start, First);
+}
+
 void IBSPvpCanvas::Flush()
 {
 	if (Batch.IsEmpty()) { return; }
@@ -708,17 +741,22 @@ namespace BSPvpDrawImpl
 				else { Out->RectV({R.X, R.Y + R.H * A, R.W, R.H * (B - A)}, Stops[I].Color, Stops[I + 1].Color); }
 			}
 		}
-		virtual void DrawImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint) override { Out->ImageUv(Path, R, Uv, Tint.A); }
+		/** Ces images ne se teintent pas : une icône assombrie laisse voir sa plaque d'encre à la place. */
+		virtual void DrawImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint) override { Out->ImageUv(Path, R, Uv, Tint.A * FMath::Max(Tint.R, FMath::Max(Tint.G, Tint.B))); }
 		virtual void DrawTextLine(float X, float BaselineY, const FString& Text, const FBSMenuTextStyle& Style, float Scale) override
 		{
 			const float Px = Style.Px * Scale;
 			const float W = Ruler.TextWidth(Text, Style.Font, Px);
 			const float Left = X - (Style.Align == EBSMenuAlign::Center ? W * 0.5f : (Style.Align == EBSMenuAlign::Right ? W : 0.f));
+			const bool bWas = Out->bExactText;
+			Out->bExactText = bWas || bExactText;
 			Out->Text(Left, BaselineY - IBSPvpCanvas::Ascent(Style.Font) * Px, Text, Style.Font, Px, Style.Color);
+			Out->bExactText = bWas;
 		}
-		virtual void DrawGlow(const FBSMenuRect& R, float Spread, const FBSMenuColor& C) override { Out->Halo({R.X + R.W * 0.5f, R.Y + R.H * 0.5f}, FMath::Max(R.W, R.H) * 0.5f + Spread, C); }
+		virtual void DrawGlow(const FBSMenuRect& R, float Spread, const FBSMenuColor& C) override { Out->Glow(R, Spread, C); }
 		virtual void DrawPoly(const TArray<FBSMenuPoint>& Points, const FBSMenuColor& C) override { Out->Fill(Points, C); }
 		virtual void DrawStroke(const TArray<FBSMenuPoint>& Points, float T, const FBSMenuColor& C) override { Out->Outline(Points, T, C, false); }
+		virtual void DrawMesh(const FBSMenuMeshRef& M, const FBSMenuPlace& At, float Alpha) override { if (M) { Out->Mesh(*M, At, Alpha); } }
 
 	private:
 		IBSPvpCanvas* Out;
@@ -903,7 +941,7 @@ void FBSPvpFitCanvas::Finish()
 		}
 		virtual void DrawGlow(const FBSMenuRect&, float Number, const FBSMenuColor&) override
 		{
-			FBSPvpMesh Mesh = All[FMath::RoundToInt(Number)].Mesh;
+			FBSPvpMesh Mesh = All[FMath::RoundToInt(Number) - 1].Mesh;
 			if (bDense)
 			{
 				// Contraste : mêmes plaques épaissies que dans les menus
@@ -926,7 +964,7 @@ void FBSPvpFitCanvas::Finish()
 		if (P.Kind == 0)
 		{
 			for (int32 K = 0; K < P.Plates.Num(); ++K) { Fit.Box(P.Plates[K], FBSMenuColor{1.f, 1.f, 1.f, P.Solid[K]}); }
-			Fit.Glow(FBSMenuRect{0.f, 0.f, 1.f, 1.f}, static_cast<float>(I), FBSMenuColor{1.f, 1.f, 1.f, 1.f});
+			Fit.Glow(FBSMenuRect{0.f, 0.f, 1.f, 1.f}, static_cast<float>(I + 1), FBSMenuColor{1.f, 1.f, 1.f, 1.f}); // à partir de 1 : une lueur d'étendue nulle ne se dessine pas
 		}
 		else if (P.Kind == 1)
 		{

@@ -437,7 +437,7 @@ BS_TEST(FBSPvpItemsTellTest, "BestSlayer.PvP.ObjetsLisibles")
 {
 	const FBSPvpCards Cards = BSPvpItemsKit::Cards();
 	BSPvpMatchUtil::FWorld World(BSPvpMatchUtil::Setup(0.f));
-	const FBSPvpHudConfig Cfg = FBSPvpHudConfig::Load(BSPvpTestData::Hud());
+	const FBSPvpHudConfig Cfg = FBSPvpHudConfig::Load(BSPvpTestData::TunedHud());
 	FBSPvpHudFrame Frame;
 	Frame.Players.Add({1, TEXT("Fantassin"), false, {}});
 	Frame.Players.Add({2, TEXT("Demain-9"), true, {1240.f, 470.f}});

@@ -71,6 +71,7 @@ namespace BSPvpTestData
 	inline const IBSPvpNumbers& TunedHero(const char* Id) { static std::map<std::string, FFixtureNumbers> M; return M.try_emplace(Id, (std::string("reglages/heroes/") + Id + ".json").c_str()).first->second; }
 	inline const IBSPvpNumbers& TunedPvp() { static const FFixtureNumbers N("reglages/pvp.json"); return N; }
 	inline const IBSPvpNumbers& TunedItems() { static const FFixtureNumbers N("reglages/pvp_items.json"); return N; }
+	inline const IBSPvpNumbers& TunedHud() { static const FFixtureNumbers N("reglages/hud.json"); return N; }
 }
 
 #else
@@ -110,6 +111,7 @@ namespace BSPvpTestData
 	inline const IBSPvpNumbers& TunedHero(const char* Id) { return Hero(Id); }
 	inline const IBSPvpNumbers& TunedPvp() { return Pvp(); }
 	inline const IBSPvpNumbers& TunedItems() { return Items(); }
+	inline const IBSPvpNumbers& TunedHud() { return Hud(); }
 }
 
 #endif

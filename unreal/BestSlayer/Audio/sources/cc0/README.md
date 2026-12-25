@@ -45,8 +45,8 @@ une couche de la banque du jeu (`assets/audio/CREDITS.md`).
 | `oga_fiole_*` (4) | Vehicle | https://opengameart.org/content/fantasy-accessory-sfx-library |
 | `oga_pasfz_*` (12) | qubodup | https://opengameart.org/content/fantozzis-footsteps-grasssand-stone |
 | `oga_nocturne_cri` | Nocturnal_Vanguard | https://opengameart.org/content/female-exasperated-yell |
-| `oga_nocturne_*` (6) | Nocturnal_Vanguard | https://opengameart.org/content/female-hurt-grunts-groans |
-| `oga_femme3_*` (10) | cicifyre | https://opengameart.org/content/female-rpg-voice-starter-pack |
+| `oga_nocturne_*` (7) | Nocturnal_Vanguard | https://opengameart.org/content/female-hurt-grunts-groans |
+| `oga_femme3_*` (15 ; `t2` : dossier « Type 2 » du même pack) | cicifyre | https://opengameart.org/content/female-rpg-voice-starter-pack |
 | `oga_feuhub` | PagDev | https://opengameart.org/content/fireplace-sound-loop |
 | `oga_allumage` | qubodup | https://opengameart.org/content/flare-ignition |
 | `oga_generateur` | YCbCr | https://opengameart.org/content/generator-loop |
@@ -62,7 +62,7 @@ une couche de la banque du jeu (`assets/audio/CREDITS.md`).
 | `oga_vent_astral` | aquinn | https://opengameart.org/content/space-winds |
 | `oga_vapeur_*` (5) | bart | https://opengameart.org/content/steam-release-sounds |
 | `oga_bambou_*` (11) | qubodup | https://opengameart.org/content/swish-bamboo-stick-weapon-swhoshes |
-| `oga_aventurier_*` (11) | wolfwoot | https://opengameart.org/content/voice-clip-pack-male-adventurer-rpg |
+| `oga_aventurier_*` (16) | wolfwoot | https://opengameart.org/content/voice-clip-pack-male-adventurer-rpg |
 | `oga_vent_1` | IgnasD | https://opengameart.org/content/wind |
 | `oga_vent_2` | SketchMan3 | https://opengameart.org/content/wind-whoosh-loop |
 
@@ -71,3 +71,6 @@ Voix des héros, une personne par héros (fiches : `audio_cues.json > audio_over
 
 Les sons de l'Arpenteur, du Bourdon et du Glaneur (`unreal/tools/derive_bestiary_sounds.py`) sont des montages de ces
 mêmes prises CC0 ; aucune prise nouvelle.
+
+Les annonces, morts, matières et gestes ajoutés le 2026-12-25 (`unreal/tools/derive_mix_sounds.py`) sont des montages de ces
+mêmes prises, de la banque Godot et de synthèse.

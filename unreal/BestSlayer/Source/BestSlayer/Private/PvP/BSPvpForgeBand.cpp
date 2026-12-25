@@ -1,5 +1,6 @@
 #include "PvP/BSPvpForgeBand.h"
 
+#include "PvP/BSPvpVitals.h"
 #include "UI/Menus/BSMenuPause.h"
 #include "UI/Menus/BSMenuTexts.h"
 
@@ -449,7 +450,11 @@ FString FBSPvpForgeBand::WhyNot(const FBSForgeSheetRow& R) const
 FBSMenuRect FBSPvpForgeBand::Bounds(float W)
 {
 	using namespace BSPvpForgeBandImpl;
-	return FBSMenuRect{W - RightPx - PanelW, TopPx, PanelW, IBSPvpCanvas::Height - BottomPx - TopPx};
+	FBSMenuRect R{W - RightPx - PanelW, TopPx, PanelW, IBSPvpCanvas::Height - BottomPx - TopPx};
+	// En 4:3, l'étal arrive au-dessus de la lame et des compétences : il monte au lieu de les couvrir
+	const FBSMenuRect Life = FBSPvpVitals::Block(W);
+	if (R.X < Life.Right() + 10.f) { R.Y = FMath::Min(R.Y, Life.Y - 10.f - R.H); }
+	return R;
 }
 
 void FBSPvpForgeBand::Draw(IBSPvpCanvas& C, const FBSPvpPalette& Pal, bool bPad) const
