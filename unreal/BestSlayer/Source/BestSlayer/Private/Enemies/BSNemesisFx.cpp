@@ -42,7 +42,7 @@ namespace BSNemesisFxDetail
 		return Out;
 	}
 
-	void Card(FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FCardPlane& C, float Energy, const BSEnemyFx::FView& View)
+	void Card(FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FCardPlane& C, float Energy, const FLinearColor& Jewel, const BSEnemyFx::FView& View)
 	{
 		// Coin du haut coupé, comme le jeton d'un prêteur : la silhouette n'est pas celle d'une étiquette
 		const FVector Edge[5] = {C.P(-1.0, -1.0), C.P(1.0, -1.0), C.P(1.0, 0.62), C.P(0.46, 1.0), C.P(-1.0, 1.0)};
@@ -56,13 +56,15 @@ namespace BSNemesisFxDetail
 			const FLinearColor Tint = Bright(Gold, Energy * (0.65f + 0.7f * Run), View);
 			Stroke(Glow, Edge[I], Edge[(I + 1) % 5], W, W, View.Camera, Tint, Tint);
 		}
-		// Emblème : un losange taillé, moitié claire et moitié sombre
-		const FLinearColor Lightest = Bright(Gold, Energy * 1.1f, View), Darkest = Bright(Gold, Energy * 0.28f, View);
+		// Emblème : un losange taillé, moitié claire et moitié sombre, à la couleur de la rareté. Le cadre reste d'or : c'est une récompense
+		const FLinearColor Lightest = Bright(Jewel, Energy * 1.5f, View), Darkest = Bright(Jewel, Energy * 0.4f, View);
 		const FVector Top = C.P(0.0, 0.52), Low = C.P(0.0, -0.52), Left = C.P(-0.5, 0.0), Right = C.P(0.5, 0.0);
 		Glow.Tri(Top, Left, Low, Lightest, Lightest, Darkest, Clean, Clean, Clean);
 		Glow.Tri(Top, Low, Right, Darkest, Darkest, Darkest, Clean, Clean, Clean);
 	}
 }
+
+FLinearColor BSNemesisFx::PlainTint() { return BSNemesisFxDetail::Gold; }
 
 FVector BSNemesisFx::Aloft(const FVector& Head, const FVector& Velocity, float TimeS)
 {
@@ -72,11 +74,11 @@ FVector BSNemesisFx::Aloft(const FVector& Head, const FVector& Velocity, float T
 	return Head + Lag + FVector(0.0, 0.0, static_cast<double>(LiftCm + 5.f * FMath::Sin(TimeS * 1.9f)));
 }
 
-void BSNemesisFx::Held(FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FVector& At, const FVector& Hand, const BSEnemyFx::FView& View)
+void BSNemesisFx::Held(FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FVector& At, const FVector& Hand, const FLinearColor& Tint, const BSEnemyFx::FView& View)
 {
 	using namespace BSNemesisFxDetail;
 	const FCardPlane C = Facing(At, 1.0, 0.45f * FMath::Sin(View.TimeS * 1.3f), 0.10f * FMath::Sin(View.TimeS * 2.1f), View.Camera);
-	Card(Glow, Dust, C, 0.8f, View); // éteinte tant qu'elle est prise, elle ne brille qu'une fois rendue
+	Card(Glow, Dust, C, 0.8f, Tint, View); // éteinte tant qu'elle est prise, elle ne brille qu'une fois rendue
 	// Le fil : noué à l'épaule, il monte en s'affaissant et barre la carte en croix
 	const FLinearColor Wire = Bright(Copper, 2.4f, View);
 	const FVector Knot = C.P(0.0, -1.0);
@@ -105,7 +107,7 @@ void BSNemesisFx::Held(FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FVector& At, co
 	}
 }
 
-void BSNemesisFx::Freed(FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FVector& From, const FVector& To, float Age, const BSEnemyFx::FView& View)
+void BSNemesisFx::Freed(FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FVector& From, const FVector& To, float Age, const FLinearColor& Tint, const BSEnemyFx::FView& View)
 {
 	using namespace BSNemesisFxDetail;
 	if (Age < 0.f || Age >= FlightS) { return; }
@@ -122,7 +124,7 @@ void BSNemesisFx::Freed(FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FVector& From,
 	const FVector At = Place(Age);
 	const float Share = Age / FlightS;
 	const float Pop = 1.f + 0.35f * FMath::Clamp(1.f - Age / 0.22f, 0.f, 1.f);
-	Card(Glow, Dust, Facing(At, static_cast<double>(FMath::Lerp(1.15f, 0.45f, Share * Share) * Pop), 0.f, 0.5f * Share, View.Camera), 2.4f, View);
+	Card(Glow, Dust, Facing(At, static_cast<double>(FMath::Lerp(1.15f, 0.45f, Share * Share) * Pop), 0.f, 0.5f * Share, View.Camera), 2.4f, Tint, View);
 	FVector Last = At;
 	for (int32 I = 1; I <= 7; ++I)
 	{

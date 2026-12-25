@@ -15,15 +15,17 @@ namespace BSNemesisLines
 		return L ? FString(L->Short) : FString();
 	}
 
-	/** Pause d'avant sa vague ; OutRule : ce qu'il tient. Vide : rien à dire. */
-	inline FString Prowls(const FBSNemesisPlan& Plan, FString& OutRule)
+	/** Pause d'avant sa vague ; OutRule : ce qu'il tient, ou comment le battre s'il est aussi le seul nouveau (NewIds, voir BSBestiaryLines::Coming). Vide : rien à dire. */
+	inline FString Prowls(const FBSNemesisPlan& Plan, FString& OutRule, const FString& NewIds = FString())
 	{
 		OutRule = FString();
 		const FString Name = ShortName(Plan.TypeId);
 		if (Name.IsEmpty()) { return FString(); }
 		const FString Card = BSLangue::Tr(Plan.CardName);
-		OutRule = Plan.Times > 1 ? BS_SAY("Il t'a eu %d fois et garde « %s ». Tue-le pour la reprendre.", Plan.Times, Card)
-			: BS_SAY("Il garde « %s ». Tue-le pour la reprendre.", Card);
+		if (NewIds == Plan.TypeId) { OutRule = BSLangue::Tr(FString(BSBestiaryLines::Lesson(Plan.TypeId)->Rule)); } // son annonce dira la carte
+		else if (Plan.Times > 2) { OutRule = BS_SAY("Il t'a eu %d fois et garde « %s ». Tue-le pour la reprendre.", Plan.Times, Card); }
+		else if (Plan.Times == 2) { OutRule = BS_SAY("Il t'a eu deux fois et garde « %s ». Tue-le pour la reprendre.", Card); }
+		else { OutRule = BS_SAY("Il garde « %s ». Tue-le pour la reprendre.", Card); }
 		return BS_SAY("Ton tueur rôde : %s", BSLangue::Tr(Name));
 	}
 
@@ -31,7 +33,11 @@ namespace BSNemesisLines
 	inline FString ArrivesTitle() { return BS_N("Ton tueur"); }
 	inline FString Arrives(const FBSNemesisPlan& Plan) { return BS_PACK("%s. Il a « %s »", ShortName(Plan.TypeId), Plan.CardName); }
 	inline FString AvengedTitle() { return BS_N("Revanche"); }
-	inline FString Avenged(const FBSNemesisPlan& Plan) { return BS_PACK("Reprends « %s »", Plan.CardName); }
+	/** bMaxed : le joueur a déjà cette carte au maximum, l'offre ne peut pas la contenir. */
+	inline FString Avenged(const FBSNemesisPlan& Plan, bool bMaxed = false)
+	{
+		return bMaxed ? BS_PACK("« %s » est au maximum : prends-en une autre", Plan.CardName) : BS_PACK("Reprends « %s »", Plan.CardName);
+	}
 	/** Parti sans être vaincu ; le Pétard ne s'en va pas, il explose. */
 	inline FString Escapes(const FBSNemesisPlan& Plan)
 	{
@@ -39,6 +45,6 @@ namespace BSNemesisLines
 	}
 
 	/** Écran de fin : la cause quand il gagne encore (Killer : « Un Tireur »), puis ce qu'il emporte (Card déjà dans la langue du joueur). */
-	inline FString Again(const FString& Killer, int32 Beaten) { return BS_SAY("%s t'a eu %d fois", Killer, Beaten); }
+	inline FString Again(const FString& Killer, int32 Beaten) { return Beaten == 2 ? BS_SAY("%s t'a eu deux fois", Killer) : BS_SAY("%s t'a eu %d fois", Killer, Beaten); }
 	inline FString Keeps(const FString& Card) { return BS_SAY("Ton tueur garde « %s ». Reprends-la.", Card); }
 }
