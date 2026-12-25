@@ -1,0 +1,494 @@
+{
+	"_doc": [
+		"Étoffes vivantes des héros (Unreal seulement) : une seule fiche pour les os ajoutés aux modèles (unreal/tools/glb_cloth.py) et pour leur simulation (Hero/Control/BSHeroCloth).",
+		"Repère des points, zones et trous : mètres au repos, x = gauche du héros, y = derrière lui, z = haut.",
+		"chains : points = attaches des os de haut en bas, le dernier est l'ourlet. Deux chaînes qui se suivent sont voisines (tissu tendu entre elles).",
+		"Tissu reconnu par colours (une règle = conditions [r, v, b, min] toutes vraies) dans zones et hors de holes, ou whole_pieces : pièces entières comprises dans zones.",
+		"attach : fondu du corps vers l'étoffe, en os depuis l'attache. reach : distance aux chaînes où le tissu redevient corps (m). bridge : écart de poids à partir duquel un pont soudé au corps est retiré, à l'attache ; bridge_low : plus bas. crumb_gap : une petite pièce à plus de cette distance (m) de tout le reste est une miette, retirée.",
+		"Simulation : gravity m/s² ; stiffness = rappel vers la coupe d'origine, par os (1/s²) ; damping, drag (air), lift (air pris de face) en 1/s ; ripple = vagues ; inertia = part du mouvement du héros ressentie ; billow = gonflement en montée et en chute ; whip = fouet à l'arrêt du geste sur les clips whip_clips ; echo_s = retard du voile ; hem_weight = poids de l'ourlet ; max_swing_deg = penché le plus grand de toute la chaîne, max_side_deg = part de côté ; side_damping = freinage du va-et-vient de gauche à droite (1/s) ; follow = part du roulis du buste suivie ; turn_share = part d'un virage faite avec le héros, le reste ouvre l'étoffe ; spread = écart toléré entre chaînes voisines.",
+		"sleeve : manche refaite en miroir du bras droit, là où le modèle est vide sous la cape (os from vers os to, until = part de l'avant-bras couverte, grow = épaisseur, uv = couleur prise dans la texture).",
+		"Changer points, zones ou chaînes demande de relancer prepare-models.ps1 puis import_models.py ; le reste se lit au lancement."
+	],
+	"wind": {
+		"_doc": "Vent de chaque arène : direction (degrés, 0 = +X d'Unreal), vitesse et rafales en m/s, période des rafales en s. updraft : air chaud qui monte. Sans fiche : default.",
+		"default": {
+			"dir_deg": 35,
+			"speed": 0.5,
+			"gust": 0.4,
+			"gust_s": 4.0
+		},
+		"fonderie": {
+			"_doc": "Tirage des fours : peu de vent, de l'air chaud qui soulève les ourlets.",
+			"dir_deg": 90,
+			"speed": 0.4,
+			"gust": 0.35,
+			"gust_s": 5.5,
+			"updraft": 0.9
+		},
+		"radome": {
+			"_doc": "Crépuscule sous un dôme crevé : courant d'air franc, rafales longues.",
+			"dir_deg": 200,
+			"speed": 1.5,
+			"gust": 1.3,
+			"gust_s": 6.5
+		},
+		"cour": {
+			"_doc": "Astres morts : presque rien, puis un souffle lent venu de nulle part.",
+			"dir_deg": 310,
+			"speed": 0.35,
+			"gust": 1.6,
+			"gust_s": 9.0
+		},
+		"cour_jour": {
+			"dir_deg": 310,
+			"speed": 0.9,
+			"gust": 0.8,
+			"gust_s": 5.0
+		},
+		"astres_morts": {
+			"_doc": "Observatoire à ciel ouvert, en altitude.",
+			"dir_deg": 250,
+			"speed": 1.8,
+			"gust": 1.5,
+			"gust_s": 4.5,
+			"updraft": 0.3
+		}
+	},
+	"heroes": {
+		"fantassin": {
+			"_doc": "Laine lourde et déchirée : lente à partir, longue à retomber, claque au coup final. cape_d, _m, _g dans le dos ; cape_v et _w devant l'épaule.",
+			"enabled": true,
+			"gravity": 9.8,
+			"damping": 13,
+			"drag": 3.0,
+			"lift": 0.5,
+			"ripple": 0.4,
+			"inertia": 0.6,
+			"billow": 0.8,
+			"whip": 1.1,
+			"thickness": 0.022,
+			"hem_weight": 1.7,
+			"max_swing_deg": 50,
+			"max_side_deg": 14,
+			"side_damping": 12.0,
+			"follow": 0.2,
+			"turn_share": 0.8,
+			"whip_clips": [
+				"kit__combo_3",
+				"kit__spin",
+				"kit__charge_release",
+				"quaternius__ultimate",
+				"kit__dash_attack"
+			],
+			"colliders": [
+				{ "bone": "mixamorig_RightUpLeg", "to": "mixamorig_LeftUpLeg", "radius": 0.115 },
+				{ "bone": "mixamorig_LeftUpLeg", "to": "mixamorig_LeftLeg", "radius": 0.11 },
+				{ "bone": "mixamorig_RightUpLeg", "to": "mixamorig_RightLeg", "radius": 0.11 },
+				{ "bone": "mixamorig_LeftLeg", "to": "mixamorig_LeftFoot", "radius": 0.09 },
+				{ "bone": "mixamorig_RightLeg", "to": "mixamorig_RightFoot", "radius": 0.09 },
+				{ "bone": "mixamorig_Hips", "to": "mixamorig_Spine1", "radius": 0.125 },
+				{ "bone": "mixamorig_Spine1", "to": "mixamorig_Spine2", "radius": 0.115 }
+			],
+			"sleeve": {
+				"from": [
+					"mixamorig_RightArm",
+					"mixamorig_RightForeArm",
+					"mixamorig_RightHand"
+				],
+				"to": [
+					"mixamorig_LeftArm",
+					"mixamorig_LeftForeArm",
+					"mixamorig_LeftHand"
+				],
+				"until": 0.22,
+				"grow": 1.06,
+				"uv": [0.3288, 0.5658]
+			},
+			"sheets": [
+				{
+					"name": "cape",
+					"colours": [
+						[
+							[-1, 0.5, 0.5, 0.035],
+							[-1, -1, -1, -2.94]
+						],
+						[
+							[1, -1, 0, 0.05],
+							[0, -1, 1, 0.01],
+							[-1, 0, 0, -0.6]
+						]
+					],
+					"zones": [
+						[
+							[-0.03, -0.21, 0.25],
+							[0.42, 0.28, 1.3]
+						]
+					],
+					"holes": [
+						[
+							[-0.3, -0.3, 0.4],
+							[0.19, 0.095, 0.945]
+						],
+						[
+							[-0.3, 0.05, 0.4],
+							[0.045, 0.125, 0.9]
+						]
+					],
+					"attach": [0.05, 0.7],
+					"reach": [0.12, 0.2],
+					"mask_smooth": 6,
+					"mask_fade": [0.25, 0.5],
+					"bridge": 0.5,
+					"crumb_gap": 0.005,
+					"stiffness": [110, 34, 16, 9],
+					"spread": [0.82, 1.06],
+					"chains": [
+						{
+							"name": "cape_d",
+							"parent": "mixamorig_Spine2",
+							"points": [
+								[0.045, 0.115, 1.25],
+								[0.035, 0.13, 1.08],
+								[0.06, 0.165, 0.92],
+								[0.085, 0.175, 0.76],
+								[0.1, 0.185, 0.56]
+							]
+						},
+						{
+							"name": "cape_m",
+							"parent": "mixamorig_Spine2",
+							"points": [
+								[0.14, 0.125, 1.26],
+								[0.15, 0.145, 1.08],
+								[0.17, 0.17, 0.92],
+								[0.19, 0.16, 0.76],
+								[0.215, 0.15, 0.47]
+							]
+						},
+						{
+							"name": "cape_g",
+							"parent": "mixamorig_Spine2",
+							"points": [
+								[0.235, 0.08, 1.26],
+								[0.27, 0.09, 1.08],
+								[0.3, 0.05, 0.92],
+								[0.3, 0.04, 0.76],
+								[0.3, 0.04, 0.52]
+							]
+						},
+						{
+							"name": "cape_v",
+							"parent": "mixamorig_Spine2",
+							"points": [
+								[0.235, -0.04, 1.25],
+								[0.285, -0.04, 1.08],
+								[0.3, -0.06, 0.94],
+								[0.31, -0.05, 0.82]
+							]
+						},
+						{
+							"name": "cape_w",
+							"parent": "mixamorig_Spine2",
+							"points": [
+								[0.13, -0.125, 1.25],
+								[0.16, -0.135, 1.1],
+								[0.21, -0.12, 0.96]
+							]
+						}
+					]
+				}
+			]
+		},
+		"severe": {
+			"_doc": "Soie lourde bordée d'or : gonfle quand il monte, se referme en retard quand il redescend ; l'ourlet pèse et traîne au sol.",
+			"enabled": true,
+			"gravity": 8.2,
+			"damping": 8,
+			"drag": 1.2,
+			"lift": 0.4,
+			"ripple": 0.7,
+			"inertia": 0.5,
+			"billow": 1.5,
+			"whip": 0.9,
+			"thickness": 0.02,
+			"hem_weight": 1.6,
+			"max_swing_deg": 54,
+			"max_side_deg": 24,
+			"side_damping": 5.0,
+			"follow": 0.5,
+			"turn_share": 0.85,
+			"whip_clips": [
+				"kit__combo_3",
+				"kit__charge_release",
+				"kit__ultimate",
+				"kit__plunge",
+				"kit__dash_attack"
+			],
+			"colliders": [
+				{ "bone": "mixamorig_RightUpLeg", "to": "mixamorig_LeftUpLeg", "radius": 0.12 },
+				{ "bone": "mixamorig_LeftUpLeg", "to": "mixamorig_LeftLeg", "radius": 0.1 },
+				{ "bone": "mixamorig_RightUpLeg", "to": "mixamorig_RightLeg", "radius": 0.1 },
+				{ "bone": "mixamorig_LeftLeg", "to": "mixamorig_LeftFoot", "radius": 0.105 },
+				{ "bone": "mixamorig_RightLeg", "to": "mixamorig_RightFoot", "radius": 0.105 },
+				{ "bone": "mixamorig_Hips", "to": "mixamorig_Spine1", "radius": 0.15 }
+			],
+			"sheets": [
+				{
+					"name": "robe_g",
+					"closed": true,
+					"colours": [
+						[
+							[1, -1, 0, 0.16],
+							[1, 0, -1, 0.12],
+							[0, -1, 0, -0.42]
+						],
+						[
+							[1, 0, -1, 0.28]
+						]
+					],
+					"zones": [
+						[
+							[0.15, -0.21, -0.05],
+							[0.7, 0.32, 1.45]
+						],
+						[
+							[0, 0.0, -0.05],
+							[0.16, 0.32, 1.02]
+						],
+						[
+							[0.22, -0.35, -0.05],
+							[0.7, 0.0, 0.6]
+						]
+					],
+					"attach": [0.0, 0.9],
+					"reach": [0.2, 0.3],
+					"mask_smooth": 5,
+					"mask_fade": [0.25, 0.5],
+					"bridge": 0.5,
+					"stiffness": [70, 26, 12, 7, 5],
+					"spread": [0.6, 1.05],
+					"chains": [
+						{
+							"name": "robe_g_a",
+							"parent": "mixamorig_Spine",
+							"points": [
+								[0.17, 0.05, 1.12],
+								[0.155, 0.055, 0.9],
+								[0.14, 0.07, 0.68],
+								[0.12, 0.085, 0.46],
+								[0.11, 0.1, 0.24],
+								[0.1, 0.115, 0.03]
+							]
+						},
+						{
+							"name": "robe_g_b",
+							"parent": "mixamorig_Spine",
+							"points": [
+								[0.27, 0.09, 1.22],
+								[0.28, 0.11, 0.96],
+								[0.285, 0.115, 0.72],
+								[0.29, 0.13, 0.48],
+								[0.31, 0.18, 0.25],
+								[0.34, 0.24, 0.03]
+							]
+						},
+						{
+							"name": "robe_g_c",
+							"parent": "mixamorig_Spine1",
+							"points": [
+								[0.42, 0.0, 1.3],
+								[0.42, 0.02, 1.02],
+								[0.385, 0.02, 0.75],
+								[0.4, 0.03, 0.5],
+								[0.47, 0.05, 0.26],
+								[0.6, 0.08, 0.03]
+							]
+						},
+						{
+							"name": "robe_g_d",
+							"parent": "mixamorig_Spine",
+							"points": [
+								[0.25, -0.13, 1.22],
+								[0.24, -0.13, 0.96],
+								[0.275, -0.14, 0.72],
+								[0.29, -0.145, 0.48],
+								[0.32, -0.155, 0.25],
+								[0.36, -0.17, 0.03]
+							]
+						}
+					]
+				},
+				{
+					"name": "robe_d",
+					"closed": true,
+					"colours": [
+						[
+							[1, -1, 0, 0.16],
+							[1, 0, -1, 0.12],
+							[0, -1, 0, -0.42]
+						],
+						[
+							[1, 0, -1, 0.28]
+						]
+					],
+					"zones": [
+						[
+							[-0.7, -0.21, -0.05],
+							[-0.15, 0.32, 1.45]
+						],
+						[
+							[-0.16, 0.0, -0.05],
+							[0, 0.32, 1.02]
+						],
+						[
+							[-0.7, -0.35, -0.05],
+							[-0.22, 0.0, 0.6]
+						]
+					],
+					"attach": [0.0, 0.9],
+					"reach": [0.2, 0.3],
+					"mask_smooth": 5,
+					"mask_fade": [0.25, 0.5],
+					"bridge": 0.5,
+					"stiffness": [70, 26, 12, 7, 5],
+					"spread": [0.6, 1.05],
+					"chains": [
+						{
+							"name": "robe_d_a",
+							"parent": "mixamorig_Spine",
+							"points": [
+								[-0.17, 0.05, 1.12],
+								[-0.155, 0.055, 0.9],
+								[-0.14, 0.07, 0.68],
+								[-0.12, 0.085, 0.46],
+								[-0.11, 0.1, 0.24],
+								[-0.1, 0.115, 0.03]
+							]
+						},
+						{
+							"name": "robe_d_b",
+							"parent": "mixamorig_Spine",
+							"points": [
+								[-0.27, 0.09, 1.22],
+								[-0.28, 0.11, 0.96],
+								[-0.285, 0.115, 0.72],
+								[-0.29, 0.13, 0.48],
+								[-0.31, 0.18, 0.25],
+								[-0.34, 0.24, 0.03]
+							]
+						},
+						{
+							"name": "robe_d_c",
+							"parent": "mixamorig_Spine1",
+							"points": [
+								[-0.42, 0.0, 1.3],
+								[-0.42, 0.02, 1.02],
+								[-0.385, 0.02, 0.75],
+								[-0.4, 0.03, 0.5],
+								[-0.47, 0.05, 0.26],
+								[-0.6, 0.08, 0.03]
+							]
+						},
+						{
+							"name": "robe_d_d",
+							"parent": "mixamorig_Spine",
+							"points": [
+								[-0.25, -0.13, 1.22],
+								[-0.24, -0.13, 0.96],
+								[-0.275, -0.14, 0.72],
+								[-0.29, -0.145, 0.48],
+								[-0.32, -0.155, 0.25],
+								[-0.36, -0.17, 0.03]
+							]
+						}
+					]
+				}
+			]
+		},
+		"demain_9": {
+			"_doc": "Voile d'hologramme : il vit un temps après elle. echo_s : le mouvement du corps ne l'atteint qu'après ce délai, il rejoue le dash quand elle est déjà arrêtée.",
+			"enabled": true,
+			"gravity": 5.5,
+			"damping": 6.0,
+			"drag": 1.0,
+			"lift": 0.3,
+			"ripple": 0.45,
+			"inertia": 0.4,
+			"billow": 1.2,
+			"whip": 0.8,
+			"echo_s": 0.16,
+			"thickness": 0.02,
+			"max_swing_deg": 66,
+			"max_side_deg": 30,
+			"side_damping": 4.0,
+			"follow": 0.5,
+			"turn_share": 0.75,
+			"whip_clips": [
+				"kit__combo_3",
+				"kit__heel_echo",
+				"kit__charge_release",
+				"kit__ult_step",
+				"kit__dash_attack"
+			],
+			"colliders": [
+				{ "bone": "mixamorig_RightUpLeg", "to": "mixamorig_LeftUpLeg", "radius": 0.135 },
+				{ "bone": "mixamorig_RightUpLeg", "to": "mixamorig_RightLeg", "radius": 0.13 },
+				{ "bone": "mixamorig_LeftUpLeg", "to": "mixamorig_LeftLeg", "radius": 0.13 },
+				{ "bone": "mixamorig_RightLeg", "to": "mixamorig_RightFoot", "radius": 0.09 },
+				{ "bone": "mixamorig_LeftLeg", "to": "mixamorig_LeftFoot", "radius": 0.09 }
+			],
+			"sheets": [
+				{
+					"name": "voile",
+					"whole_pieces": true,
+					"bridge": 2.0,
+					"zones": [
+						[
+							[-0.4, -0.2, 0.5],
+							[0.045, 0.22, 1.31]
+						]
+					],
+					"attach": [0.0, 0.8],
+					"reach": [0.2, 0.34],
+					"stiffness": [50, 14, 6, 3],
+					"spread": [0.8, 1.06],
+					"chains": [
+						{
+							"name": "voile_av",
+							"parent": "mixamorig_Hips",
+							"points": [
+								[-0.14, -0.11, 1.18],
+								[-0.18, -0.13, 1.04],
+								[-0.2, -0.12, 0.9],
+								[-0.24, -0.08, 0.77],
+								[-0.3, -0.03, 0.66]
+							]
+						},
+						{
+							"name": "voile_c",
+							"parent": "mixamorig_Hips",
+							"points": [
+								[-0.18, -0.01, 1.19],
+								[-0.245, 0, 1.04],
+								[-0.285, 0.02, 0.9],
+								[-0.31, 0.03, 0.74],
+								[-0.335, 0.08, 0.54]
+							]
+						},
+						{
+							"name": "voile_ar",
+							"parent": "mixamorig_Hips",
+							"points": [
+								[-0.15, 0.06, 1.18],
+								[-0.2, 0.11, 1.04],
+								[-0.24, 0.13, 0.9],
+								[-0.28, 0.14, 0.76],
+								[-0.32, 0.13, 0.64]
+							]
+						}
+					]
+				}
+			]
+		}
+	}
+}
