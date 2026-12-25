@@ -459,7 +459,8 @@ void ABSNetSoigneur::EnterPhase(EBSEnemyPhase Before, EBSEnemyPhase After)
 		for (const FBSPatient& P : BSHealRules::Select(GetFeet(), Patients, Brain.T)) { Tended.Add(Actors[P.Index]); }
 		return;
 	}
-	if (After != EBSEnemyPhase::Active)
+	// L'impulsion est brève : un instantané perdu peut la sauter
+	if (After != EBSEnemyPhase::Active && !(Before == EBSEnemyPhase::Windup && After == EBSEnemyPhase::Recover))
 	{
 		return;
 	}
