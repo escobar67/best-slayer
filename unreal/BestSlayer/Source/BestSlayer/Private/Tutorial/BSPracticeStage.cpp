@@ -12,6 +12,7 @@
 #include "Components/SceneComponent.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Data/BSGamePaths.h"
+#include "Enemies/BSBestiaryLines.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Enemies/BSEnemyProjectile.h"
 #include "Engine/GameInstance.h"
@@ -474,6 +475,21 @@ void ABSPracticeStage::HandleBossPhase(int32 Phase)
 	if (Panel.IsValid()) { Panel->SetNotice(BSMatchPlay::BossLabel(BossId) + TEXT(" : phase ") + FString::FromInt(Phase)); }
 }
 
+void ABSPracticeStage::SummonFoe(const FString& TypeId)
+{
+	int32 Present = Adds.Num();
+	for (TActorIterator<ABSEnemyBase> It(GetWorld()); It; ++It) { Present += It->IsDead() ? 0 : 1; }
+	if (!BSPractice::FoeAllowed(Present))
+	{
+		if (Panel.IsValid()) { Panel->SetNotice(FString::Printf(TEXT("%d ennemis au plus. Tue-en un, ou vide le terrain."), BSPractice::MaxFoes)); }
+		return;
+	}
+	const FVector2D Me = BSWaveWorld::ToArena(HeroFeet(), GetActorLocation());
+	HandleAdds(nullptr, FName(*TypeId), {FreePoint(BSPracticeStageDetail::ReturnFarM, {Me}, 6.f)});
+	FString Title, Rule;
+	if (Panel.IsValid() && BSBestiaryLines::Line(TypeId, Title, Rule)) { Panel->SetNotice(Rule); }
+}
+
 void ABSPracticeStage::HandleAdds(ABSBossBase* Caller, FName Type, const TArray<FVector>& Points)
 {
 	using namespace BSPracticeStageDetail;
@@ -813,6 +829,10 @@ void ABSPracticeStage::OnScreenEvent(const FBSMenuEvent& Event)
 	if (Event.Id == TEXT("summon"))
 	{
 		Summon(Event.Arg);
+	}
+	else if (Event.Id == TEXT("foe"))
+	{
+		SummonFoe(Event.Arg);
 	}
 	else if (Event.Id == TEXT("clear"))
 	{

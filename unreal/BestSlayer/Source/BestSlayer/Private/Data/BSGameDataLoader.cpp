@@ -261,6 +261,12 @@ const TArray<FName>& FBSGameDataLoader::SliceEnemies()
 	return Ids;
 }
 
+const TArray<FName>& FBSGameDataLoader::AddedEnemies()
+{
+	static const TArray<FName> Ids = {TEXT("arpenteur"), TEXT("bourdon"), TEXT("glaneur")};
+	return Ids;
+}
+
 const TArray<FName>& FBSGameDataLoader::SliceBosses()
 {
 	static const TArray<FName> Ids = {TEXT("contremaitre"), TEXT("grand_recycleur"), TEXT("mere_crachat"), TEXT("astrarique")};
@@ -398,8 +404,8 @@ bool FBSGameDataLoader::ParseEnemy(FName Id, const TSharedPtr<FJsonObject>& Json
 	ReadNumberMap(Json, Out.Numbers);
 	ReadFlatNumberArrays(Json, Out.Numbers);
 	// Réglages d'apparence du type (Volant, Fissureur) : « look.<clé> », « fissure_look.<clé> »
-	// Deuxième attaque et jauge de rupture : « late_attack.<clé> », « poise.<clé> »
-	for (const TCHAR* Group : {TEXT("look"), TEXT("fissure_look"), TEXT("late_attack"), TEXT("poise")})
+	// Deuxième attaque et jauge de rupture : « late_attack.<clé> », « poise.<clé> » ; coups du bestiaire : « moves.<coup>.<clé> »
+	for (const TCHAR* Group : {TEXT("look"), TEXT("fissure_look"), TEXT("late_attack"), TEXT("poise"), TEXT("moves")})
 	{
 		const TSharedPtr<FJsonObject>* Look = nullptr;
 		if (!Json->TryGetObjectField(Group, Look) || !Look)
@@ -789,6 +795,15 @@ bool FBSGameDataLoader::LoadAll(const FString& DataDir, FBSGameData& OutData, TA
 			const TSharedPtr<FJsonObject> Type = GetJsonObject(Types, *EnemyId.ToString(), TEXT("enemies.json > types"), OutErrors);
 			FBSEnemyData Enemy;
 			if (Type.IsValid() && ParseEnemy(EnemyId, Type, Enemy, OutErrors))
+			{
+				OutData.Enemies.Add(EnemyId, Enemy);
+			}
+		}
+		for (const FName& EnemyId : AddedEnemies())
+		{
+			const TSharedPtr<FJsonObject>* Type = nullptr;
+			FBSEnemyData Enemy;
+			if (Types.IsValid() && Types->TryGetObjectField(EnemyId.ToString(), Type) && Type && ParseEnemy(EnemyId, *Type, Enemy, OutErrors))
 			{
 				OutData.Enemies.Add(EnemyId, Enemy);
 			}

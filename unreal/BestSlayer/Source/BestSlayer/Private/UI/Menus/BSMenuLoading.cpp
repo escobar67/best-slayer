@@ -248,6 +248,14 @@ FString BSMenuLoading::TipLine(const FBSMenuTexts& Texts, const TCHAR* Kind, int
 		return FString(Kind) == TEXT("tip") ? TEXT("Fixe une cible : la caméra la garde en vue. Sa touche est dans Commandes.")
 			: TEXT("Quitter un boss des yeux, c'est lui faire un cadeau.");
 	}
+	static const TCHAR* const FoeTips[][2] = {
+		{TEXT("L'Arpenteur coupe le tracé de ton esquive : sors de la ligne aussitôt."), TEXT("Il mesure, puis il découpe. Un métier.")},
+		{TEXT("Bourdon : tais-toi un instant, ton coup suivant cogne plus fort."), TEXT("Une cloche, ça se respecte. Ou ça se vend au poids.")},
+		{TEXT("Tue le Glaneur d'abord, par le dos : ce qui meurt près de lui l'arme."), TEXT("Rien ne se perd. Surtout pas toi.")}};
+	if (No >= FoeTip && No <= LastTip)
+	{
+		return FoeTips[No - FoeTip][FString(Kind) == TEXT("tip") ? 0 : 1];
+	}
 	return Texts.Get(FString(TEXT("loading.")) + Kind + TEXT(".") + FString::FromInt(No));
 }
 

@@ -31,7 +31,8 @@ namespace BSPvpFighterEchoImpl
 		FName Id;
 		if (const ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(&Target)) { Id = Enemy->EnemyId; }
 		else if (const ABSBossBase* Boss = Cast<ABSBossBase>(&Target)) { Id = Boss->BossId; }
-		if (Id == TEXT("tank") || Id == TEXT("tireur") || Id == TEXT("contremaitre") || Id == TEXT("grand_recycleur")) { return BSAaaRecipes::EMatter::Metal; }
+		if (Id == TEXT("tank") || Id == TEXT("tireur") || Id == TEXT("contremaitre") || Id == TEXT("grand_recycleur")
+			|| Id == TEXT("arpenteur") || Id == TEXT("bourdon") || Id == TEXT("glaneur")) { return BSAaaRecipes::EMatter::Metal; }
 		return Id == TEXT("astrarique") || Id == TEXT("fissureur") ? BSAaaRecipes::EMatter::Stone : BSAaaRecipes::EMatter::Flesh;
 	}
 }

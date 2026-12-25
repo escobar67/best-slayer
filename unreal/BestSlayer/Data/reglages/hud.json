@@ -1,5 +1,5 @@
 {
-  "_doc": "Écran de chargement : deux astuces propres à Unreal, la 10e sur la Frappe au rebond et la 11e sur le verrouillage de cible (BSMenuLoading::TipLine). first_offers (U12) : joueur neuf, ses `openings` premiers choix s'ouvrent seuls après `calm_s` secondes de calme entre deux vagues, puis la réserve est expliquée une fois ; `max_matches` : parties finies au-delà desquelles on n'aide plus. comfort (U7, U15) : hud_calm_* = secondes sans combat, départ et retour du HUD ; hold_latch_s = appui à partir duquel « Appuyer » garde l'attaque tenue. announce_queue (U7) : file d'annonces du haut (temps de lecture, oubli, temps à l'écran quand une autre attend). sound_captions (U15) : sons de danger écrits à l'écran ; cue = déclencheur d'audio_cues.json, rank = priorité (3 : boss ; 2 : danger proche ; 1 : le reste).",
+  "_doc": "Écran de chargement : cinq astuces propres à Unreal, la 10e sur la Frappe au rebond, la 11e sur le verrouillage de cible, 12 à 14 sur l'Arpenteur, le Bourdon et le Glaneur (BSMenuLoading::TipLine). first_offers (U12) : joueur neuf, ses `openings` premiers choix s'ouvrent seuls après `calm_s` secondes de calme entre deux vagues, puis la réserve est expliquée une fois ; `max_matches` : parties finies au-delà desquelles on n'aide plus. comfort (U7, U15) : hud_calm_* = secondes sans combat, départ et retour du HUD ; hold_latch_s = appui à partir duquel « Appuyer » garde l'attaque tenue. announce_queue (U7) : file d'annonces du haut (temps de lecture, oubli, temps à l'écran quand une autre attend). sound_captions (U15) : sons de danger écrits à l'écran ; cue = déclencheur d'audio_cues.json, rank = priorité (3 : boss ; 2 : danger proche ; 1 : le reste).",
   "_nouveau": [
     "first_offers",
     "comfort",
@@ -7,7 +7,7 @@
     "sound_captions"
   ],
   "loading_screen": {
-    "tip_count": 11
+    "tip_count": 14
   },
   "first_offers": {
     "openings": 2,

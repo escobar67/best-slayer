@@ -122,7 +122,8 @@ FVector2D BSWaveWorld::ToArena(const FVector& Location, const FVector& Origin)
 
 TArray<FString> BSWaveWorld::SpawnableTypes()
 {
-	return {TEXT("faucheur"), TEXT("tireur"), TEXT("tank"), TEXT("petard"), TEXT("fissureur"), TEXT("soigneur"), TEXT("volant")};
+	return {TEXT("faucheur"), TEXT("tireur"), TEXT("tank"), TEXT("petard"), TEXT("fissureur"), TEXT("soigneur"), TEXT("volant"),
+		TEXT("arpenteur"), TEXT("bourdon"), TEXT("glaneur")};
 }
 
 TSubclassOf<ABSEnemyBase> BSWaveWorld::ClassFor(const FString& TypeId, bool bElite)
@@ -154,6 +155,18 @@ TSubclassOf<ABSEnemyBase> BSWaveWorld::ClassFor(const FString& TypeId, bool bEli
 	if (TypeId == TEXT("volant"))
 	{
 		return bElite ? ABSEliteVolant::StaticClass() : ABSPlayVolant::StaticClass();
+	}
+	if (TypeId == TEXT("arpenteur"))
+	{
+		return bElite ? ABSEliteArpenteur::StaticClass() : ABSPlayArpenteur::StaticClass();
+	}
+	if (TypeId == TEXT("bourdon"))
+	{
+		return bElite ? ABSEliteBourdon::StaticClass() : ABSPlayBourdon::StaticClass();
+	}
+	if (TypeId == TEXT("glaneur"))
+	{
+		return bElite ? ABSEliteGlaneur::StaticClass() : ABSPlayGlaneur::StaticClass();
 	}
 	return nullptr;
 }

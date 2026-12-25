@@ -416,6 +416,13 @@ BS_TEST(FBSNetFoeMarkTest, "BestSlayer.Net.FoeMark")
 	BS_NEAR("à sa largeur", Out.Width, 1.4, 1e-3);
 	BS_FALSE("fil sans allié refusé", FBSNetFoeMark::FromEvent(Got[1], Out));
 	BS_TRUE("fil lu", FBSNetFoeMark::FromEvent(Got[2], Out) && Out.Foe == 12 && Out.Other == 31);
+	M.What = FBSNetFoeMark::Gauge;
+	M.Other = 0;
+	BS_TRUE("jauge vidée lue", FBSNetFoeMark::FromEvent(M.ToEvent(), Out) && Out.Other == 0);
+	M.What = FBSNetFoeMark::Strike;
+	BS_FALSE("coup sans nom refusé", FBSNetFoeMark::FromEvent(M.ToEvent(), Out));
+	M.Other = 4;
+	BS_TRUE("coup du bestiaire lu", FBSNetFoeMark::FromEvent(M.ToEvent(), Out) && Out.Other == 4 && Out.Foe == 12);
 	FBSNetStrike Strike;
 	BS_FALSE("un autre effet n'est pas pris pour lui", FBSNetFoeMark::FromEvent(Strike.ToEvent(), Out));
 	BS_PASS;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Enemies/BSBestiaryMeet.h"
 #include "Engine/StaticMesh.h"
 #include "Hub/BSForgeRemote.h"
 #include "Hero/Common/BSHeroStats.h"
@@ -371,6 +372,8 @@ private:
 	TArray<TWeakObjectPtr<ABSGroundPickup>> Leaving;
 	FBSNetZoneBoard Zones;
 	FBSNetGuestBoard Board;
+	/** Ennemis à règle que ce joueur n'a jamais croisés. */
+	FBSBestiaryMeet Meet;
 	/** Maillages de l'autel et du marchand, chargés avec l'arène. */
 	TMap<int32, TStrongObjectPtr<UStaticMesh>> MarkModels;
 	/** Rareté → son de prise d'une carte (loot_items.json > pickup_fx). */

@@ -73,15 +73,16 @@ struct BESTSLAYER_API FBSNetFissure
 };
 
 /**
- * Moment d'un ennemi que son état ne dit pas : allié au bout du fil du Soigneur, entaille du Rémanent, échange du Permutant.
+ * Moment d'un ennemi que son état ne dit pas : allié au bout du fil du Soigneur, entaille du Rémanent, échange du Permutant,
+ * coup (Strike) et jauge (Gauge) du bestiaire. Pour Strike, Other dit quel coup ; pour Gauge, combien.
  * Mètres et repère du protocole.
  */
 struct BESTSLAYER_API FBSNetFoeMark
 {
-	enum EWhat { Wire, Echo, Swap, WhatCount };
+	enum EWhat { Wire, Echo, Swap, Strike, Gauge, WhatCount };
 
 	int32 What = Wire;
-	/** Identifiants réseau ; 0 pour une entaille dont l'Élite est déjà mort. */
+	/** Identifiants réseau ; 0 pour une entaille dont l'Élite est déjà mort. Other : un nombre pour Strike et Gauge. */
 	int32 Foe = 0;
 	int32 Other = 0;
 	/** Départ (pieds) et vecteur jusqu'à l'arrivée. */

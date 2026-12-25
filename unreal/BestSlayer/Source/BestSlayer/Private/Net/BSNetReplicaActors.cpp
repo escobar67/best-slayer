@@ -1,6 +1,7 @@
 #include "Net/BSNetReplicaActors.h"
 
 #include "Audio/BSAudioSubsystem.h"
+#include "Bosses/BSBossHitTag.h"
 #include "Combat/BSCombatMath.h"
 #include "Combat/BSHittable.h"
 #include "Components/CapsuleComponent.h"
@@ -59,6 +60,8 @@ namespace BSNetReplicaImpl
 	float WindupOf(const FBSFissureurBrain& Brain) { return Brain.T.Burrow; }
 	float WindupOf(const FBSSoigneurBrain& Brain) { return Brain.T.Windup; }
 	float WindupOf(const FBSVolantBrain& Brain) { return Brain.T.Windup; }
+	/** Bestiaire : durée reçue avec le coup ; s'il n'est pas encore là, FollowAttack la corrige. */
+	float WindupOf(const FBSBestiaryBrain& Brain) { return Brain.IsBusy() ? Brain.Current().Windup : 0.8f; }
 
 	template <typename TFoe>
 	bool HasFuse(const TFoe&) { return false; }
@@ -71,6 +74,9 @@ namespace BSNetReplicaImpl
 	void OnStep(ABSNetFissureur& Foe, EBSEnemyPhase Before, EBSEnemyPhase After) { Foe.EnterPhase(Before, After); }
 	void OnStep(ABSNetSoigneur& Foe, EBSEnemyPhase Before, EBSEnemyPhase After) { Foe.EnterPhase(Before, After); }
 	void OnStep(ABSNetVolant& Foe, EBSEnemyPhase Before, EBSEnemyPhase After) { Foe.EnterPhase(Before, After); }
+	void OnStep(ABSNetArpenteur& Foe, EBSEnemyPhase Before, EBSEnemyPhase After) { Foe.EnterPhase(Before, After); }
+	void OnStep(ABSNetBourdon& Foe, EBSEnemyPhase Before, EBSEnemyPhase After) { Foe.EnterPhase(Before, After); }
+	void OnStep(ABSNetGlaneur& Foe, EBSEnemyPhase Before, EBSEnemyPhase After) { Foe.EnterPhase(Before, After); }
 
 	/** Ce qu'un ennemi montre à chaque image. */
 	template <typename TFoe>
@@ -78,6 +84,8 @@ namespace BSNetReplicaImpl
 	void OnFrame(ABSNetFissureur& Foe, float Dt) { Foe.StepShow(Dt); }
 	void OnFrame(ABSNetSoigneur& Foe, float Dt) { Foe.StepShow(Dt); }
 	void OnFrame(ABSNetVolant& Foe, float Dt) { Foe.StepShow(Dt); }
+	void OnFrame(ABSNetBourdon& Foe, float Dt) { Foe.StepShow(Dt); }
+	void OnFrame(ABSNetGlaneur& Foe, float Dt) { Foe.StepShow(Dt); }
 
 	template <typename TFoe>
 	void OnEnd(TFoe&, bool) {}
@@ -108,7 +116,7 @@ namespace BSNetReplicaImpl
 	}
 }
 
-/** Corps commun des sept ennemis : amie de chacun, elle lit leurs membres protégés sans les écrire sept fois. */
+/** Corps commun des dix ennemis : amie de chacun, elle lit leurs membres protégés sans les écrire dix fois. */
 struct FBSNetFoeRun
 {
 	template <typename TActor>
@@ -332,6 +340,52 @@ void ABSNetVolant::FollowHealth(float Ratio) { FBSNetFoeRun::FollowHealth(*this,
 void ABSNetVolant::ShowDeath(bool bFuse, bool bByHero) { FBSNetFoeRun::ShowDeath(*this, bFuse, bByHero); }
 void ABSNetVolant::OnDeath(bool bByDamage) { FBSNetFoeRun::OnDeath(*this, bByDamage); }
 
+void ABSNetArpenteur::Prepare(bool bInElite, const FString& Affix, const FString& Affix2, float InMaxHealth, float InScale) { FBSNetFoeRun::Prepare(*this, bInElite, Affix, Affix2, InMaxHealth, InScale); }
+void ABSNetArpenteur::SetupFromData(const FBSEnemyData& InData) { FBSNetFoeRun::SetupFromData<ABSNetArpenteur, ABSEliteArpenteur, ABSPlayArpenteur>(*this, InData); }
+void ABSNetArpenteur::BeginPlay() { FBSNetFoeRun::BeginPlay<ABSNetArpenteur, ABSEliteArpenteur>(*this); }
+void ABSNetArpenteur::Tick(float DeltaSeconds) { FBSNetFoeRun::Tick(*this, DeltaSeconds); }
+int32 ABSNetArpenteur::ReceiveHeroHit(const FBSHitPacket& Packet) { return FBSNetFoeRun::Feel(*this, Packet); }
+void ABSNetArpenteur::FollowPhase(EBSEnemyPhase Wanted, bool bLate) { FBSNetFoeRun::FollowPhase(*this, Wanted, bLate); }
+void ABSNetArpenteur::FollowPlates(int32 Lost) { ShowPlates(Lost); }
+void ABSNetArpenteur::FollowFlinch(bool bNow) { bShownFlinch = bNow; }
+void ABSNetArpenteur::FollowHealth(float Ratio) { FBSNetFoeRun::FollowHealth(*this, Ratio); }
+void ABSNetArpenteur::ShowDeath(bool bFuse, bool bByHero) { FBSNetFoeRun::ShowDeath(*this, bFuse, bByHero); }
+void ABSNetArpenteur::OnDeath(bool bByDamage) { FBSNetFoeRun::OnDeath(*this, bByDamage); }
+
+void ABSNetBourdon::Prepare(bool bInElite, const FString& Affix, const FString& Affix2, float InMaxHealth, float InScale) { FBSNetFoeRun::Prepare(*this, bInElite, Affix, Affix2, InMaxHealth, InScale); }
+void ABSNetBourdon::SetupFromData(const FBSEnemyData& InData) { FBSNetFoeRun::SetupFromData<ABSNetBourdon, ABSEliteBourdon, ABSPlayBourdon>(*this, InData); }
+void ABSNetBourdon::BeginPlay() { FBSNetFoeRun::BeginPlay<ABSNetBourdon, ABSEliteBourdon>(*this); }
+void ABSNetBourdon::Tick(float DeltaSeconds) { FBSNetFoeRun::Tick(*this, DeltaSeconds); }
+int32 ABSNetBourdon::ReceiveHeroHit(const FBSHitPacket& Packet)
+{
+	if (!CanReceiveHeroHit() || !FBSNetForeseen::Current() || !FBSNetForeseen::IsGesture(BSBossHitTag::Of(Packet.TagName, Packet.Tag).ToString()))
+	{
+		return FBSNetFoeRun::Feel(*this, Packet);
+	}
+	HearBlow(Packet); // même règle que l'hôte, pour un chiffre juste ; sa jauge corrige la nôtre
+	const int32 Guess = FBSNetFoeRun::Feel(*this, Packet);
+	EndBlow();
+	return Guess;
+}
+void ABSNetBourdon::FollowPhase(EBSEnemyPhase Wanted, bool bLate) { FBSNetFoeRun::FollowPhase(*this, Wanted, bLate); }
+void ABSNetBourdon::FollowPlates(int32 Lost) { ShowPlates(Lost); }
+void ABSNetBourdon::FollowFlinch(bool bNow) { bShownFlinch = bNow; }
+void ABSNetBourdon::FollowHealth(float Ratio) { FBSNetFoeRun::FollowHealth(*this, Ratio); }
+void ABSNetBourdon::ShowDeath(bool bFuse, bool bByHero) { FBSNetFoeRun::ShowDeath(*this, bFuse, bByHero); }
+void ABSNetBourdon::OnDeath(bool bByDamage) { FBSNetFoeRun::OnDeath(*this, bByDamage); }
+
+void ABSNetGlaneur::Prepare(bool bInElite, const FString& Affix, const FString& Affix2, float InMaxHealth, float InScale) { FBSNetFoeRun::Prepare(*this, bInElite, Affix, Affix2, InMaxHealth, InScale); }
+void ABSNetGlaneur::SetupFromData(const FBSEnemyData& InData) { FBSNetFoeRun::SetupFromData<ABSNetGlaneur, ABSEliteGlaneur, ABSPlayGlaneur>(*this, InData); }
+void ABSNetGlaneur::BeginPlay() { FBSNetFoeRun::BeginPlay<ABSNetGlaneur, ABSEliteGlaneur>(*this); }
+void ABSNetGlaneur::Tick(float DeltaSeconds) { FBSNetFoeRun::Tick(*this, DeltaSeconds); }
+int32 ABSNetGlaneur::ReceiveHeroHit(const FBSHitPacket& Packet) { return FBSNetFoeRun::Feel(*this, Packet); }
+void ABSNetGlaneur::FollowPhase(EBSEnemyPhase Wanted, bool bLate) { FBSNetFoeRun::FollowPhase(*this, Wanted, bLate); }
+void ABSNetGlaneur::FollowPlates(int32 Lost) { ShowPlates(Lost); }
+void ABSNetGlaneur::FollowFlinch(bool bNow) { bShownFlinch = bNow; }
+void ABSNetGlaneur::FollowHealth(float Ratio) { FBSNetFoeRun::FollowHealth(*this, Ratio); }
+void ABSNetGlaneur::ShowDeath(bool bFuse, bool bByHero) { FBSNetFoeRun::ShowDeath(*this, bFuse, bByHero); }
+void ABSNetGlaneur::OnDeath(bool bByDamage) { FBSNetFoeRun::OnDeath(*this, bByDamage); }
+
 // --- Gestes propres à chaque ennemi -----------------------------------------------------------------------------------
 
 void ABSNetTank::EnterPhase(EBSEnemyPhase Before, EBSEnemyPhase After)
@@ -539,6 +593,35 @@ void ABSNetVolant::DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& 
 	}
 }
 
+void ABSNetBourdon::EnterPhase(EBSEnemyPhase Before, EBSEnemyPhase After)
+{
+	FollowStep(Before, After);
+	if (After == EBSEnemyPhase::Active || After == EBSEnemyPhase::Recover)
+	{
+		Brain.Gauge.Release();
+	}
+	if (After == EBSEnemyPhase::Stunned || (After == EBSEnemyPhase::Move && Brain.Gauge.IsClosed()))
+	{
+		Brain.Gauge.Reopen();
+	}
+}
+
+void ABSNetBourdon::FollowAttack(EBSBestiaryAttack Kind, const FVector& From, const FVector& Span, float WarnS)
+{
+	Super::FollowAttack(Kind, From, Span, WarnS);
+	if (Kind == EBSBestiaryAttack::Overload)
+	{
+		Brain.Gauge.Close(); // raidie, et pas de silence à gagner pendant la note
+		UBSAudioSubsystem::Cue(this, TEXT("bourdon.rise"), GetActorLocation(), EnemyId.ToString());
+	}
+}
+
+void ABSNetBourdon::StepShow(float Dt)
+{
+	Brain.Gauge.SetDeaf(Phase == EBSEnemyPhase::Stunned);
+	Brain.Gauge.Step(Brain.T, Dt);
+}
+
 UClass* FBSNetFoe::ClassFor(const FString& EnemyId)
 {
 	if (EnemyId == TEXT("faucheur")) { return ABSNetFaucheur::StaticClass(); }
@@ -548,6 +631,9 @@ UClass* FBSNetFoe::ClassFor(const FString& EnemyId)
 	if (EnemyId == TEXT("fissureur")) { return ABSNetFissureur::StaticClass(); }
 	if (EnemyId == TEXT("soigneur")) { return ABSNetSoigneur::StaticClass(); }
 	if (EnemyId == TEXT("volant")) { return ABSNetVolant::StaticClass(); }
+	if (EnemyId == TEXT("arpenteur")) { return ABSNetArpenteur::StaticClass(); }
+	if (EnemyId == TEXT("bourdon")) { return ABSNetBourdon::StaticClass(); }
+	if (EnemyId == TEXT("glaneur")) { return ABSNetGlaneur::StaticClass(); }
 	return nullptr;
 }
 
@@ -560,6 +646,9 @@ FBSNetFoe* FBSNetFoe::Of(AActor* Actor)
 	if (ABSNetFissureur* E = Cast<ABSNetFissureur>(Actor)) { return E; }
 	if (ABSNetSoigneur* F = Cast<ABSNetSoigneur>(Actor)) { return F; }
 	if (ABSNetVolant* G = Cast<ABSNetVolant>(Actor)) { return G; }
+	if (ABSNetArpenteur* H = Cast<ABSNetArpenteur>(Actor)) { return H; }
+	if (ABSNetBourdon* I = Cast<ABSNetBourdon>(Actor)) { return I; }
+	if (ABSNetGlaneur* J = Cast<ABSNetGlaneur>(Actor)) { return J; }
 	return nullptr;
 }
 

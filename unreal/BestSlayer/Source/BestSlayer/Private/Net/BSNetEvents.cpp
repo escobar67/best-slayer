@@ -43,7 +43,8 @@ namespace BSNetEvents
 	{
 		static const TArray<FString> Kinds = { TEXT(""), TEXT("faucheur"), TEXT("tireur"), TEXT("tank"), TEXT("petard"),
 			TEXT("contremaitre"), TEXT("mere_crachat"), TEXT("grand_recycleur"), TEXT("astrarique"),
-			TEXT("fissureur"), TEXT("soigneur"), TEXT("volant") };
+			TEXT("fissureur"), TEXT("soigneur"), TEXT("volant"),
+			TEXT("arpenteur"), TEXT("bourdon"), TEXT("glaneur") };
 		return Kinds;
 	}
 

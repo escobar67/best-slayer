@@ -66,7 +66,7 @@ extern "C" void matiere(int n, const float* base, const float* rug, const float*
 		float nu, crasse, filet, poudre, r, m;
 		float t = lerp(0.5f, ton[i], force);
 		BsUsure(force, courbe[i], t, bruit[i], piece[2 * i + 1], BsDessus(V(nr, i), bruit[i]), CHOIX(3), P(20).y, dot(z, P(21)), vu, nu, crasse, filet, poudre);
-		float3 c = BsCouleur(V(base, i), force, t, bruit[i], piece[2 * i], vu, nu, crasse, filet, poudre, CHOIX(1), CHOIX(0).z, P(22).y, CHOIX(4), P(18), P(19), P(23));
+		float3 c = BsCouleur(V(base, i), force, t, bruit[i], piece[2 * i], vu, nu, crasse, filet, poudre, CHOIX(1), CHOIX(0).z, P(22).y, BsDessous(CHOIX(4), P(23), P(20).x, piece[2 * i + 1]), P(18), P(19), P(23));
 		float3 k = CHOIX(5);
 		BsRugMetal(rug[i], metal[i], force, t, nu, crasse, filet, poudre, CHOIX(2), k.z, k, P(20).z, r, m);
 		float o[9] = {c.x, c.y, c.z, r, m, nu, crasse, filet, poudre};

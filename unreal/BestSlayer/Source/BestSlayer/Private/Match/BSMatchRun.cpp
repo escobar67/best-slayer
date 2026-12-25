@@ -40,6 +40,7 @@ bool FBSMatchRun::Begin(const FBSMatchFiles& Files, const FBSMatchChoice& InChoi
 	Selection.Difficulty = MatchConfig.Difficulty;
 	Selection.Map = Choice.Map;
 	Selection.AvailableTypes = Choice.EnemyTypes;
+	Selection.Seed = Choice.Seed;
 	FBSWaveTables Tables;
 	FBSWaveTables::Build(Files.ArenaWaves, Files.Enemies, Files.ArenaMaps, Selection, Tables, OutErrors);
 	FBSEventsConfig EventsConfig;

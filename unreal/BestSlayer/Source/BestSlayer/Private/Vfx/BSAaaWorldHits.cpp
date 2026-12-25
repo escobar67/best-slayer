@@ -55,7 +55,8 @@ namespace BSAaaHitDetail
 
 	EMatter MatterOf(const FName Id)
 	{
-		if (Id == TEXT("tank") || Id == TEXT("tireur") || Id == TEXT("contremaitre") || Id == TEXT("grand_recycleur")) { return EMatter::Metal; }
+		if (Id == TEXT("tank") || Id == TEXT("tireur") || Id == TEXT("contremaitre") || Id == TEXT("grand_recycleur")
+			|| Id == TEXT("arpenteur") || Id == TEXT("bourdon") || Id == TEXT("glaneur")) { return EMatter::Metal; }
 		return Id == TEXT("astrarique") || Id == TEXT("fissureur") ? EMatter::Stone : EMatter::Flesh;
 	}
 
@@ -186,6 +187,7 @@ void ABSAaaWorld::StepBodies(float Dt)
 			Mid->SetScalarParameterValue(TEXT("Sharpness"), bHit ? HitConfig.Sharpness : 3.2f);
 			// L'éclat reste autour du point touché ; le liseré permanent d'une Élite fait tout le corps
 			Mid->SetVectorParameterValue(TEXT("HitAt"), FLinearColor(Actor->GetActorTransform().TransformPosition(Body.HitLocal)));
+			Mid->SetVectorParameterValue(TEXT("HitDir"), FLinearColor(Actor->GetActorTransform().TransformVectorNoScale(Body.HitDirLocal)));
 			Mid->SetScalarParameterValue(TEXT("Reach"), bHit ? HitConfig.ReachOf(2.f * Actor->GetSimpleCollisionHalfHeight()) : 0.f);
 			Mid->SetScalarParameterValue(TEXT("Far"), HitConfig.FarOf(Level * Body.Flash.Strength, Idle));
 		}
@@ -247,6 +249,7 @@ void ABSAaaWorld::Strike(AActor* Target, const FVector& At, const FLinearColor& 
 	{
 		Body->Flash = FBSAaaFlash::Hit(HitConfig, Color, bCrit, Body->Show.Mix, Body->Show.bPeak, Body->Show.bRimOnly);
 		Body->HitLocal = Target->GetActorTransform().InverseTransformPosition(At);
+		Body->HitDirLocal = Target->GetActorTransform().InverseTransformVectorNoScale((At - Target->GetActorLocation()).GetSafeNormal2D());
 	}
 	if (!Body->bRigid)
 	{

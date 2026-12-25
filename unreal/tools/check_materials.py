@@ -101,6 +101,8 @@ def check_conversions():
     got = material_look.tint_linear("#D2D8E0", 1.0)
     check(abs(got[0] - 0.644) < 0.002 and abs(got[2] - 0.745) < 0.002, "teinte #D2D8E0 → linéaire {}".format(got))
     src = open(os.path.join(TOOLS, "setup_materials.py"), encoding="utf-8").read()
+    check('in _enemies().get("types"' in src,
+          "setup_materials : les ennemis propres à Unreal (reglages/enemies.json) reçoivent le liseré des ennemis")
     check('"Brightness": 1.0' in src and "brightness=look.get(\"brightness\"" in src,
           "setup_materials : luminosité portée par la teinte, paramètre Brightness à 1")
     check("warm_glow_for(" in src and "détails chauds (warm_glow) absents" in src,
