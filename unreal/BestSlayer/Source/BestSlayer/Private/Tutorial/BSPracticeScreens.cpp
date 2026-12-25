@@ -35,11 +35,15 @@ void FBSPracticeOverlay::Paint(IBSMenuCanvas& C) const
 	{
 		const FBSMenuLayer Aimed(C, Still);
 		BSTrainingDraw::Crosshair(C, Aim, Hero.Spread);
+		if (!bDown) { BSTrainingDraw::Around(C, *this, FMath::Clamp(Scale, 0.8f, 1.3f)); }
 	}
 	const float Zoom = FMath::Clamp(Scale, 0.8f, 1.3f);
 	FBSTrainingScaled Low(C, Zoom, IBSMenuCanvas::Height);
 	const FBSMenuLayer Calm(Low, Still);
-	BSTrainingDraw::Vitals(Low, Hero, Env.bPad, bShield, Room / Zoom, Danger.Melee);
+	{
+		FBSTrainingRoom Free(C, Room);
+		BSTrainingDraw::Vitals(Free, *this, Zoom, Danger.Melee, bShield);
+	}
 	if (!Boss.IsEmpty() && Danger.BarAlpha() > 0.01f)
 	{
 		FBSTrainingScaled High(C, Zoom, 0.f);
@@ -61,6 +65,8 @@ void FBSPracticeOverlay::Paint(IBSMenuCanvas& C) const
 		const float KeyW = BSMenuDraw::KeyWidth(Low, KeyName);
 		BSMenuDraw::Key(Low, 48.f, 1032.f, KeyName);
 		Low.Text(48.f + KeyW + 12.f, 1032.f, FString(TEXT("Boss et réglages")), BSMenuDraw::Body(20.f));
+		const FString Who = Hero.Level > 0 ? Hero.Name + FString(TEXT("  ·  niveau ")) + FString::FromInt(Hero.Level) : Hero.Name;
+		Low.TextFit(48.f, 944.f, Low.Width() * 0.3f, Who, BSMenuDraw::Strong(20.f, Soft));
 		Low.Text(48.f, 988.f, BSMenuFormat::GroupDigits(Dps), BSMenuDraw::Number(34.f, Dps > 0 ? Ink : Dim));
 		Low.Text(48.f + Low.TextWidth(BSMenuFormat::GroupDigits(Dps), BSMenuDraw::Number(34.f)) + 10.f, 988.f, BSTutorial::Phrase(Catalog.Texts, TEXT("practice.sheet.dps")), BSMenuDraw::Body(19.f, Dim));
 	}

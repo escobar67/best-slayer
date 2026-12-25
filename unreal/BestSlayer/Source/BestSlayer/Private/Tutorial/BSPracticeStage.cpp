@@ -142,6 +142,7 @@ bool ABSPracticeStage::Begin(ABSTrainingController& InPlayer)
 	BSPractice::KeepOnGround(Arena.PlayHalfM, HalfSizeM, BossEdgeM);
 	Overlay = MakeShared<FBSPracticeOverlay>(InPlayer.GetCatalog());
 	ReadHero(*Overlay);
+	WriteSounds(*Overlay);
 	FBSTrainingShowTuning& Show = Overlay->Danger.Show;
 	const auto Num = [&Feel](const TCHAR* Key, float& Value) { Value = Feel.NumberOr(FString(TEXT("boss_show.")) + Key, Value); };
 	Num(TEXT("card_seconds"), Show.CardS);

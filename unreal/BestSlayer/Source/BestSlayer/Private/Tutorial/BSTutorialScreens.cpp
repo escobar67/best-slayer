@@ -97,6 +97,9 @@ void FBSTutorialOverlay::Paint(IBSMenuCanvas& C) const
 		const FBSMenuLayer Seen(C, Opacity);
 		PaintGuide(C);
 		BSTrainingDraw::Crosshair(C, Aim, Hero.Spread);
+		BSTrainingDraw::Around(C, *this, Zoom);
+		const FString Asked = WantedPiece();
+		BSTrainingDraw::Vitals(C, *this, Zoom, Danger.Melee, false, Asked, Asked.IsEmpty() ? FString() : Catalog.T(Asked == FString(TEXT("ultimate")) ? FString(TEXT("tuto.key.ult")) : FString(TEXT("tuto.key.")) + Asked));
 		FBSTrainingScaled Low(C, Zoom, IBSMenuCanvas::Height);
 		CueY = PaintKeys(Low);
 		FBSTrainingScaled High(C, Zoom, 0.f);
@@ -105,16 +108,17 @@ void FBSTutorialOverlay::Paint(IBSMenuCanvas& C) const
 	}
 	// Reproche, technique et réussite gardent toute leur force : l'opacité du HUD ne les efface pas
 	FBSTrainingScaled Cues(C, Zoom, IBSMenuCanvas::Height);
+	const float CueX = KeysRoom(C.Width(), Zoom) * 0.5f;
 	if (ComboAge < ComboS && HitAge >= CueS && !Combo.IsEmpty())
 	{
 		// Juste au-dessus des touches, comme dans Godot : ni les pieds ni la zone ne sont couverts. Même endroit que le reproche, qui passe avant elle
 		const FBSMenuLayer Layer(Cues, FMath::Clamp((ComboS - ComboAge) / 0.25f, 0.f, 1.f));
-		BSTrainingDraw::Ribbon(Cues, CueY, Combo, BSMenuDraw::Strong(26.f), SteelLight);
+		BSTrainingDraw::Ribbon(Cues, CueY, Combo, BSMenuDraw::Strong(26.f), SteelLight, CueX);
 	}
 	if (HitAge < CueS)
 	{
 		const FBSMenuLayer Layer(Cues, FMath::Clamp((CueS - HitAge) / 0.4f, 0.f, 1.f));
-		BSTrainingDraw::Ribbon(Cues, CueY, BSTutorial::MissedPhrase(Catalog.Texts, Env.bPad), BSMenuDraw::Strong(28.f), Danger.Melee);
+		BSTrainingDraw::Ribbon(Cues, CueY, BSTutorial::MissedPhrase(Catalog.Texts, Env.bPad), BSMenuDraw::Strong(28.f), Danger.Melee, CueX);
 	}
 	if (BannerAge < BannerS)
 	{
@@ -212,6 +216,21 @@ void FBSTutorialOverlay::PaintPlate(IBSMenuCanvas& C) const
 	C.Text(R.X + BSMenuDraw::KeyWidth(C, Menu) + 12.f, Hint, Catalog.T(TEXT("tuto.key.pause")), BSMenuDraw::Body(19.f));
 }
 
+FString FBSTutorialOverlay::WantedPiece() const
+{
+	const FBSTutorialGoal* Goal = IsFlashing() ? nullptr : Model.Current();
+	for (const TCHAR* Piece : {TEXT("dash"), TEXT("skill"), TEXT("ultimate")})
+	{
+		if (Goal != nullptr && Goal->Actions.Contains(FString(Piece))) { return FString(Piece); }
+	}
+	return FString();
+}
+
+float FBSTutorialOverlay::KeysRoom(float ScreenW, float Zoom)
+{
+	return BSTrainingDraw::HeroRoom(ScreenW, Zoom).X / Zoom - 24.f;
+}
+
 float FBSTutorialOverlay::PaintKeys(IBSMenuCanvas& C) const
 {
 	using namespace BSTutorialScreensDetail;
@@ -221,30 +240,22 @@ float FBSTutorialOverlay::PaintKeys(IBSMenuCanvas& C) const
 		FString Label;
 		float KeyW = 0.f;
 		float W = 0.f;
-		/** Part prête (1 : disponible) ; négatif : pas de recharge à montrer. */
-		float Ready = -1.f;
 		bool bWanted = false;
 	};
 	const FBSTutorialGoal* Goal = IsFlashing() ? nullptr : Model.Current();
 	const FBSMenuTextStyle Style = BSMenuDraw::Body(19.f, Soft);
 	TArray<FCell> Cells;
-	float Total = 0.f;
 	const float Gap = 30.f;
 	for (const FBSTutorialKeyRow& Row : Config.Keys)
 	{
 		const FString First = Row.Actions.Num() > 0 ? Row.Actions[0] : FString();
-		const bool bSkill = First == FString(TEXT("skill"));
-		const bool bUlt = First == FString(TEXT("ultimate"));
-		if ((bSkill && Hero.Skill < 0.f) || (bUlt && Hero.Ultimate < 0.f))
-		{
-			continue;
-		}
+		// Esquive, compétence et ultime ont leur plaque et leur touche sous la lame, comme en partie
+		if (First == FString(TEXT("dash")) || First == FString(TEXT("skill")) || First == FString(TEXT("ultimate"))) { continue; }
 		FCell Cell;
 		Cell.Keys = BSTutorial::KeyNames(Row.Actions, Env.bPad);
 		Cell.Label = Catalog.T(Row.Label);
 		Cell.KeyW = BSTrainingDraw::KeysWidth(C, Cell.Keys);
 		Cell.W = Cell.KeyW + 10.f + C.TextWidth(Cell.Label, Style);
-		Cell.Ready = bSkill ? 1.f - Hero.Skill : (bUlt ? Hero.Ultimate : (First == FString(TEXT("dash")) ? 1.f - Hero.Dash : -1.f));
 		if (Goal != nullptr)
 		{
 			for (const FString& Action : Goal->Actions)
@@ -252,31 +263,39 @@ float FBSTutorialOverlay::PaintKeys(IBSMenuCanvas& C) const
 				Cell.bWanted = Cell.bWanted || Row.Actions.Contains(Action);
 			}
 		}
-		Total += Cell.W + (Cells.Num() > 0 ? Gap : 0.f);
 		Cells.Add(Cell);
 	}
 	if (Cells.Num() == 0)
 	{
 		return 990.f;
 	}
-	// Écran étroit : le bandeau passe sur deux rangées plutôt que de rétrécir le texte
-	const float Room = C.Width() - 96.f;
-	const int32 Rows = Total > Room ? 2 : 1;
-	const int32 PerRow = Rows == 1 ? Cells.Num() : (Cells.Num() + 1) / 2;
+	// À gauche du héros, en autant de rangées qu'il faut : le texte garde sa taille et rien ne passe sous la lame
+	const float Room = KeysRoom(C.Width() * FMath::Clamp(Scale, 0.8f, 1.3f), FMath::Clamp(Scale, 0.8f, 1.3f)) - 48.f;
+	TArray<int32> Starts;
+	float Used = 0.f;
+	for (int32 I = 0; I < Cells.Num(); ++I)
+	{
+		if (I == 0 || Used + Gap + Cells[I].W > Room)
+		{
+			Starts.Add(I);
+			Used = Cells[I].W;
+		}
+		else { Used += Gap + Cells[I].W; }
+	}
+	const int32 Rows = Starts.Num();
 	const FBSMenuTextStyle Lit = Style.Tint(Ink);
 	for (int32 RowI = 0; RowI < Rows; ++RowI)
 	{
-		const int32 From = RowI * PerRow;
-		const int32 To = FMath::Min(From + PerRow, Cells.Num());
+		const int32 From = Starts[RowI];
+		const int32 To = RowI + 1 < Rows ? Starts[RowI + 1] : Cells.Num();
 		float RowW = 0.f;
 		for (int32 I = From; I < To; ++I)
 		{
 			RowW += Cells[I].W + (I > From ? Gap : 0.f);
 		}
 		const float Base = IBSMenuCanvas::Height - 34.f - 48.f * static_cast<float>(Rows - 1 - RowI);
-		float X = C.Width() * 0.5f - RowW * 0.5f;
-		C.Gradient({X - 70.f, Base - 29.f, RowW + 140.f, 46.f}, true,
-			{{0.f, InkGround.WithA(0.f)}, {0.08f, InkGround.WithA(0.68f)}, {0.92f, InkGround.WithA(0.68f)}, {1.f, InkGround.WithA(0.f)}});
+		float X = 48.f;
+		C.Gradient({0.f, Base - 29.f, X + RowW + 70.f, 46.f}, true, {{0.f, InkGround.WithA(0.68f)}, {0.85f, InkGround.WithA(0.68f)}, {1.f, InkGround.WithA(0.f)}});
 		for (int32 I = From; I < To; ++I)
 		{
 			const FCell& Cell = Cells[I];
@@ -286,12 +305,6 @@ float FBSTutorialOverlay::PaintKeys(IBSMenuCanvas& C) const
 				C.Box({X - 12.f, Base + 15.f, Cell.W + 24.f, 2.f}, SteelLight.WithA(0.95f));
 			}
 			BSTrainingDraw::Keys(C, X, Base, Cell.Keys);
-			if (Cell.Ready >= 0.f && Cell.Ready < 0.995f)
-			{
-				// En recharge : la touche s'éteint et se remplit
-				C.Box({X, Base - 21.f, Cell.KeyW, 30.f}, FBSMenuColor{0.f, 0.f, 0.f, 0.3f});
-				C.Box({X, Base + 7.f, Cell.KeyW * Cell.Ready, 2.f}, Hero.Color);
-			}
 			C.Text(X + Cell.KeyW + 10.f, Base, Cell.Label, Cell.bWanted ? Lit : Style);
 			X += Cell.W + Gap;
 		}

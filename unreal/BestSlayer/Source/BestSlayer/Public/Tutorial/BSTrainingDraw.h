@@ -5,6 +5,10 @@
 #include "CoreMinimal.h"
 #include "Hero/Common/BSFlatJson.h"
 #include "Tutorial/BSTutorialModel.h"
+#include "UI/BSHudModels.h"
+#include "UI/Hud/BSRunHudCaptions.h"
+#include "UI/Hud/BSRunHudFocus.h"
+#include "UI/Hud/BSRunHudGauges.h"
 #include "UI/Menus/BSMenuDraw.h"
 #include "UI/Menus/BSMenuHub.h"
 
@@ -43,6 +47,14 @@ struct FBSTrainingHero
 	float Ultimate = 0.f;
 	/** Écart du viseur pendant l'attaque (0..1). */
 	float Spread = 0.f;
+	/** Rythme et chaleur, second appui et croissants : ce que montre le HUD de partie. */
+	FBSRunHudBeat Beat;
+	FString Again;
+	float AgainS = 0.f;
+	float AgainShare = 0.f;
+	FBSRunHudCrescents Crescents;
+	/** Pince posée sur la cible verrouillée. */
+	FBSLockSpot Lock;
 };
 
 /** Affichage par-dessus le jeu, sans focus : le widget lui donne le temps et le dessine. */
@@ -58,11 +70,24 @@ public:
 	/** Option « Taille du HUD » du joueur (0,8 à 1,3). */
 	float Scale = 1.f;
 	float Time = 0.f;
-	void Tick(float Dt) { Time += Dt; OnTick(Dt); }
+	/** Le même HUD qu'en partie : vie, viseur, sons écrits. */
+	FBSHealthBarModel Life;
+	FBSRunHudFocus Focus;
+	FBSRunHudCaptions Captions;
+	bool bCaptions = false;
+	/** Oreille du joueur, pour dire d'où vient un son. */
+	FVector Ear = FVector::ZeroVector;
+	float EarYaw = 0.f;
+	/** Éclat d'une capacité revenue (1 → 0), dans l'ordre des plaques. */
+	float ReadyFlash[FBSRunHudFocus::Skills] = {0.f, 0.f, 0.f};
+	void Tick(float Dt);
 	virtual void Paint(IBSMenuCanvas& C) const = 0;
 
 protected:
 	virtual void OnTick(float) {}
+
+private:
+	float WasReady[FBSRunHudFocus::Skills] = {1.f, 1.f, 1.f};
 };
 
 /**
@@ -110,6 +135,17 @@ private:
 	FBSMenuRect Big(const FBSMenuRect& R) const { return FBSMenuRect{R.X * K, DownY(R.Y), R.W * K, R.H * K}; }
 };
 
+/** Surface plus étroite que l'écran : ce qui se centre sur Width() se centre dans la place qu'un panneau laisse. */
+class BESTSLAYER_API FBSTrainingRoom final : public FBSTrainingScaled
+{
+public:
+	FBSTrainingRoom(IBSMenuCanvas& InOut, float InRoom) : FBSTrainingScaled(InOut, 1.f, 0.f), Room(InRoom) {}
+	virtual float Width() const override { return Room; }
+
+private:
+	float Room;
+};
+
 namespace BSTrainingDraw
 {
 	BESTSLAYER_API void Crosshair(IBSMenuCanvas& C, const FBSTrainingAim& Aim, float Spread);
@@ -118,10 +154,18 @@ namespace BSTrainingDraw
 	/** Suite de pastilles de touches ; renvoie le bord droit. */
 	BESTSLAYER_API float Keys(IBSMenuCanvas& C, float X, float BaselineY, const TArray<FString>& Names);
 	BESTSLAYER_API float KeysWidth(const IBSMenuCanvas& C, const TArray<FString>& Names);
-	/** Texte centré sur un voile sombre qui s'éteint aux deux bouts, filet teinté dessous. */
-	BESTSLAYER_API void Ribbon(IBSMenuCanvas& C, float BaselineY, const FString& Text, const FBSMenuTextStyle& Style, const FBSMenuColor& Tint);
-	/** Vie, dash, compétence et ultime, en bas au centre des Room premiers pixels (un panneau ouvert prend le reste). */
-	BESTSLAYER_API void Vitals(IBSMenuCanvas& C, const FBSTrainingHero& Hero, bool bPad, bool bShield, float Room, const FBSMenuColor& LowTint);
+	/** Texte centré (sur Mid, sinon sur l'écran) dans un voile sombre qui s'éteint aux deux bouts, filet teinté dessous. */
+	BESTSLAYER_API void Ribbon(IBSMenuCanvas& C, float BaselineY, const FString& Text, const FBSMenuTextStyle& Style, const FBSMenuColor& Tint, float Mid = -1.f);
+	/** Autour du viseur : rythme, esquive, capacité revenue. Zoom : option « Taille du HUD ». */
+	BESTSLAYER_API void Around(IBSMenuCanvas& C, const IBSTrainingOverlay& View, float Zoom);
+	/**
+	 * Lame, capacités et sons écrits de la partie (BSRunHudGauges), à la même place. LowTint : rouge vu par ce joueur ; Wanted et
+	 * WantedWord : action demandée par la leçon et son nom, écrit à côté de sa plaque ; bShield : le héros ne perd pas de vie.
+	 */
+	BESTSLAYER_API void Vitals(IBSMenuCanvas& C, const IBSTrainingOverlay& View, float Zoom, const FBSMenuColor& LowTint, bool bShield = false,
+		const FString& Wanted = FString(), const FString& WantedWord = FString());
+	/** Place du bloc du héros sur une surface large de W. */
+	BESTSLAYER_API FBSMenuRect HeroRoom(float W, float Zoom);
 	/** Image d'assets/ui d'une pièce du kit (« skill », « ultimate », « dash »). */
 	BESTSLAYER_API FString KitIcon(const FString& HeroId, const FString& Piece);
 	/** Voile et panneau titré ; K : avancée de l'entrée (0..1). */
