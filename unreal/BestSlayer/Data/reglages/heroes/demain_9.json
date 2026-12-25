@@ -4,13 +4,15 @@
     "attack.temper_bonus",
     "attack.step_m",
     "attack.finisher_step_m",
-    "dash_attack.invulnerable_ticks"
+    "dash_attack.invulnerable_ticks",
+    "skill.mark_burst_ratio",
+    "skill.mark_burst_radius"
   ],
   "attack": {
     "combo_damage": [
-      17.5,
-      19.0,
-      46.0
+      21,
+      23,
+      50
     ],
     "heat_bonus": 0.14,
     "temper_bonus": 0.5,
@@ -19,5 +21,10 @@
   },
   "dash_attack": {
     "invulnerable_ticks": 4
+  },
+  "skill": {
+    "mark_bonus": 44.0,
+    "mark_burst_ratio": 0.5,
+    "mark_burst_radius": 3.0
   }
 }

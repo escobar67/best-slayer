@@ -492,6 +492,8 @@ private:
 	void ClearAnchor();
 	/** Retire la marque I et le signale. */
 	void ClearMark(int32 I, bool bConsumed);
+	/** Chaque marque récoltée par le retour éclate sur ses voisins (FBSDemain9Config::MarkBurstRatio). */
+	void BurstMarks(const TArray<uint64>& Harvested, IBSHeroWorld& World);
 	FBSKitHitResult KitHit(IBSHeroWorld& World, uint64 Id, float Damage, const FVector& Origin, const FString& Tag);
 	/** Ressenti d'un appui ou d'un écho de l'ultime : petite secousse sans gel, ou palier « ultimate » pour le coup final. */
 	void UltimateFeel(bool bFinal, const TArray<uint64>& Touched);

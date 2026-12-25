@@ -1376,6 +1376,13 @@ void ABSVfxWorld::OnDemain(const FBSDemain9EventInfo& Event)
 			BSVfxRecipes::DemainMark(Sim, Config, Event.TargetActor->GetActorLocation() + FVector(0, 0, Event.TargetActor->GetSimpleCollisionHalfHeight() + 35.f));
 		}
 		break;
+	case EBSDemain9EventKind::MarkCleared: // marque récoltée : elle éclate en morceaux de temps, à hauteur de poitrine
+		if (Event.Count > 0 && Event.RadiusCm > 0.f)
+		{
+			BSVfxRecipes::DemainEcho(Sim, Config, Event.To, Event.Direction, Event.RadiusCm * 0.6f);
+			Sim.TimeShards(Event.To + FVector(0, 0, 110), 10, Event.RadiusCm * 0.02f, 0.22f, Config.DemainRamp.Body);
+		}
+		break;
 	case EBSDemain9EventKind::UltimateWindup:
 		BSVfxRecipes::DemainCharge(Sim, Config, Feet, true);
 		break;

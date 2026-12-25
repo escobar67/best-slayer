@@ -42,6 +42,12 @@ struct BESTSLAYER_API FBSBrecheConfig
 	float SkillRange = 0.f;
 	float SkillCooldown = 0.f;
 	float GuardTime = 0.f;
+	/** L'onde de la Rupture grandit avec la portée des remparts (`attack.shock_follows_range`) ; faux : comme Godot. */
+	bool bShockFollowsRange = false;
+	/** Après des remparts jetés, le clic donne tout de suite la Rupture pendant ce temps (`skill.rupture_ticks`) ; 0 : non, comme Godot. */
+	int32 ThrowRuptureTicks = 0;
+	/** Crans de chaleur que le lancer rend à l'arme (`skill.rupture_heat`) : à trois, cette Rupture est une Trempe. */
+	int32 ThrowRuptureHeat = 0;
 	float GuardDamageMult = 1.f;
 	float ImpactConversion = 0.f;
 	float ImpactCap = 0.f;

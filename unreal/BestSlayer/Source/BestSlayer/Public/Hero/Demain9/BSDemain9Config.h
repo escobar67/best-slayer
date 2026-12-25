@@ -48,6 +48,9 @@ struct BESTSLAYER_API FBSDemain9Config
 	float ReturnTime = 0.f;
 	float MarkTime = 0.f;
 	float MarkBonus = 0.f;
+	/** La marque récoltée éclate : part du coup rendue aux autres ennemis, et rayon (`skill.mark_burst_*`) ; 0 : non, comme Godot. */
+	float MarkBurstRatio = 0.f;
+	float MarkBurstRadius = 0.f;
 	/** Plancher (s) des réductions de recharge (`cooldown_cut_floor`). */
 	float CooldownCutFloor = 0.f;
 	float OutboundDamageRatio = 0.f;

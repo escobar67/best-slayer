@@ -761,7 +761,7 @@ void FBSBrecheKit::ProcessSwing(const FBSBrecheTickInput& In, FVector& V)
 			Sides = 3;
 			Impact.bConvergence = true;
 			Impact.ConvergenceDistance = Config.Convergence * RangeMult;
-			Impact.Radius = Config.ShockRadius;
+			Impact.Radius = Config.ShockRadius * (Config.bShockFollowsRange ? RangeMult : 1.f);
 		}
 		LaunchRemparts(StrikeDirection, Config.Range * RangeMult, Sides, Impact);
 		if (Step == 2)
@@ -1184,6 +1184,12 @@ void FBSBrecheKit::ThrowGuard(const FVector& Dir, bool bRecast)
 	E.Ratio = Stock;
 	E.Dir = ThrowDir;
 	LaunchRemparts(ThrowDir, Config.SkillRange, 3, Impact);
+	if (Config.ThrowRuptureTicks > 0)
+	{
+		// La garde ne coupe plus le combo : elle le mène droit à la Rupture, l'acier encore chaud
+		RuptureTicks = FMath::Max(RuptureTicks, Config.ThrowRuptureTicks);
+		Body.Reflex.ShiftHeat(Config.ThrowRuptureHeat);
+	}
 	Stock = 0.f;
 	EmitSound(TEXT("skill_throw"), TEXT("breche_lance"), Position);
 	EmitSound(TEXT("skill_layer"), TEXT("breche_skill_layer"), Position);

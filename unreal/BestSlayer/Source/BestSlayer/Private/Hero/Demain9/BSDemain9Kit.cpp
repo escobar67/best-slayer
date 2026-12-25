@@ -1826,6 +1826,34 @@ void FBSDemain9Kit::OnDashHit(uint64 Id, IBSHeroWorld& World)
 	SetMark(Id, ClockS + Config.MarkTime, World);
 }
 
+void FBSDemain9Kit::BurstMarks(const TArray<uint64>& Harvested, IBSHeroWorld& World)
+{
+	if (Config.MarkBurstRatio <= 0.f || Config.MarkBurstRadius <= 0.f) { return; }
+	const float Damage = (Config.SkillDamage + Config.MarkBonus) * Config.MarkBurstRatio;
+	TArray<uint64> Struck; // un ennemi entre deux marques n'encaisse qu'un éclat
+	for (const uint64 Source : Harvested)
+	{
+		FVector At;
+		if (!World.TargetFeet(Source, At)) { continue; }
+		TArray<uint64> Near;
+		World.QueryDisc(At, Config.MarkBurstRadius, Near);
+		for (const uint64 Id : Near)
+		{
+			if (Id == Source || Struck.Contains(Id)) { continue; }
+			Struck.Add(Id);
+			KitHit(World, Id, Damage, At, TEXT("eclat_marque"));
+		}
+		for (int32 I = Events.Num() - 1; I >= 0; --I)
+		{
+			FBSDemain9EventData& E = Events[I];
+			if (E.Type != EBSDemain9Event::MarkCleared || E.TargetId != Source) { continue; }
+			E.Radius = Config.MarkBurstRadius; // l'affichage : l'éclat part de la marque
+			E.To = At;
+			break;
+		}
+	}
+}
+
 void FBSDemain9Kit::ReturnToAnchor(IBSHeroWorld& World)
 {
 	const FVector Start = Pos;
@@ -1859,6 +1887,7 @@ void FBSDemain9Kit::ReturnToAnchor(IBSHeroWorld& World)
 	bool bMarkedHit = false;
 	bool bMarkedCrit = false;
 	int32 Count = 0;
+	TArray<uint64> Harvested;
 	for (const uint64 Id : Targets)
 	{
 		const bool bMarked = IsMarked(Id);
@@ -1884,10 +1913,12 @@ void FBSDemain9Kit::ReturnToAnchor(IBSHeroWorld& World)
 				if (Marks[I].Id == Id) { ClearMark(I, true); }
 			}
 			bMarkedHit = true;
+			Harvested.Add(Id);
 			bMarkedCrit = bMarkedCrit || R.bCrit;
 			Feedback.FrozenTargets.Add(Id);
 		}
 	}
+	BurstMarks(Harvested, World);
 	// `Ret` peut avoir bougé (tableau agrandi) : on retrouve l'événement par son type
 	for (int32 I = Events.Num() - 1; I >= 0; --I)
 	{

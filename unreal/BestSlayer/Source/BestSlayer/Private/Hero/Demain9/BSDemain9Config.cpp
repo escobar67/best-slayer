@@ -85,6 +85,8 @@ bool FBSDemain9Config::Load(const FBSFlatJson& Hero, const FBSFlatJson& Controll
 	Out.ReturnTime = H.Num(TEXT("skill.return_time"));
 	Out.MarkTime = H.Num(TEXT("skill.mark_time"));
 	Out.MarkBonus = H.Num(TEXT("skill.mark_bonus"));
+	Out.MarkBurstRatio = H.Opt(TEXT("skill.mark_burst_ratio"), 0.f);
+	Out.MarkBurstRadius = H.Opt(TEXT("skill.mark_burst_radius"), 0.f);
 	Out.CooldownCutFloor = H.Opt(TEXT("skill.cooldown_cut_floor"), 0.f);
 	Out.OutboundDamageRatio = H.Num(TEXT("skill.outbound_damage_ratio"));
 
