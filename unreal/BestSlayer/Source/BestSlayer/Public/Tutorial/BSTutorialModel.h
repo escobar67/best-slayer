@@ -162,6 +162,8 @@ namespace BSTutorial
 	 */
 	BESTSLAYER_API FString Phrase(const FBSMenuTexts& Texts, const FString& Key);
 	/** Ligne de l'autel : niveaux gardés en réserve (touche à presser) ou partie mise en pause, selon le réglage. */
+	/** Après les premiers choix d'un joueur neuf : où vont les suivants, et la touche. */
+	BESTSLAYER_API FString ReservePhrase(bool bPad);
 	BESTSLAYER_API FString CardPhrase(const FBSMenuTexts& Texts, const FString& Key, bool bReserve, bool bPad);
 
 	/** Nom d'une technique réussie (`combo_cue` du héros : « charge_ready », « dash_followup »…) ; vide si Godot n'en dit rien. */

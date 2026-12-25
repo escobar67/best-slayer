@@ -143,7 +143,11 @@ void UBSCoreWorldLink::Sample()
 		{
 			Last.Mutators.push_back(BSSaveJson::ToUtf8(Def.Id));
 		}
+		Last.Stamps = Run->Mutators().Stamps();
 	}
+	Last.Killer = BSSaveJson::ToUtf8(Match->GetStriker());
+	Last.Bosses.clear();
+	for (const FString& Id : Match->GetFallenBosses()) { Last.Bosses += (Last.Bosses.empty() ? "" : ",") + BSSaveJson::ToUtf8(Id); }
 	bWon = Match->IsVictory();
 	const UBSNetSubsystem* Net = OnlineId.IsEmpty() ? nullptr : UBSNetSubsystem::Of(this);
 	FBSNetRun Mine;

@@ -185,9 +185,27 @@ TArray<FBSMenuStation> BSMenuHub::Stations(const FBSMenuCatalog& Catalog, const 
 		{TEXT("arena_door"), Catalog.T(TEXT("hub.porte_de_l_arene")), 0.f, -8.f, {1.f, 0.62f, 0.36f, 1.f}},
 		{TEXT("wardrobe"), Catalog.T(TEXT("hub.vestiaire")), -11.f, 3.f, {0.55f, 0.8f, 0.92f, 1.f}},
 		{TEXT("records"), Catalog.T(TEXT("hub.tableau_des_records")), 11.f, 3.f, {1.f, 0.82f, 0.5f, 1.f}},
-		{TEXT("options"), Catalog.T(TEXT("hub.etabli_options")), 11.f, -6.f, {0.72f, 0.85f, 0.7f, 1.f}},
+		{TEXT("foyer"), TEXT("LE FOYER"), 11.f, -6.f, {1.f, 0.62f, 0.3f, 1.f}},
 		{TEXT("combos"), Catalog.T(bFantassin ? TEXT("hub.guide_du_fantassin") : TEXT("hub.guide_de_combat")), -11.5f, -7.8f,
 			H != nullptr ? H->Color : BSMenuTint::Steel}};
+}
+
+FString BSMenuHub::HearthLine(const FBSMenuHearth& State)
+{
+	// L'ouvrage attisé reçoit les braises de mérite : c'est lui que le joueur attend
+	const FBSMenuHearthWork* Next = nullptr;
+	for (const FBSMenuHearthWork& W : State.Works)
+	{
+		if (W.Cost > 0 && (Next == nullptr || W.Cost - W.Have < Next->Cost - Next->Have || (W.Cost - W.Have == Next->Cost - Next->Have && W.bStoked))) { Next = &W; }
+	}
+	if (!State.bOn || Next == nullptr)
+	{
+		// Tout est rallumé : il reste les vingt-quatre bougies de la nuit
+		if (State.bOn && State.CandleTotal > 0) { return FString(TEXT("Bougies : ")) + FString::FromInt(State.Candles.Num()) + FString(TEXT(" sur ")) + FString::FromInt(State.CandleTotal); }
+		return FString(TEXT("Lueurs, voiles et trophées"));
+	}
+	const int32 Left = Next->Cost - Next->Have;
+	return Next->Name + FString(TEXT(" : encore ")) + FString::FromInt(Left) + FString(Left > 1 ? TEXT(" braises") : TEXT(" braise"));
 }
 
 int32 BSMenuHub::Nearest(const TArray<FBSMenuStation>& List, float X, float Z)
@@ -325,9 +343,85 @@ void FBSMenuHubOverlay::ShowCue(const FString& Text, const FBSMenuColor& Tint, f
 	CueS = Seconds;
 }
 
+void FBSMenuHubOverlay::Say(const FString& Text, const FBSMenuColor& Flame, float Seconds, float Delay)
+{
+	SaidText = Text;
+	SaidTint = Flame;
+	SaidAt = Time + Delay;
+	SaidS = Text.IsEmpty() ? 0.f : Seconds;
+}
+
+void FBSMenuHubOverlay::Kindle(const FBSMenuHearthGain& Gain)
+{
+	Kindled = Gain;
+	KindledAt = Time;
+}
+
+void FBSMenuHubOverlay::PaintKindle(IBSMenuCanvas& C) const
+{
+	using namespace BSMenuTint;
+	const float Age = Time - KindledAt;
+	if (Kindled.Lit.Num() == 0 || Age < 0.f || Age >= KindleS) { return; }
+	const FBSMenuLayer Layer(C, Env.bReduceMotion ? 1.f : FMath::Clamp((KindleS - Age) / 0.5f, 0.f, 1.f));
+	constexpr float Side = 92.f;
+	constexpr float Gap = 22.f;
+	const int32 Shown = FMath::Min(Kindled.Lit.Num(), 5);
+	const float Mid = C.Width() * 0.5f;
+	const float Left = Mid - (Side * static_cast<float>(Shown) + Gap * static_cast<float>(Shown - 1)) * 0.5f;
+	// Un voile sombre derrière : la scène du hub est claire à cet endroit
+	C.Gradient({Mid - 520.f, 60.f, 520.f, 330.f}, true, {{0.f, InkGround.WithA(0.f)}, {1.f, InkGround.WithA(0.72f)}});
+	C.Gradient({Mid, 60.f, 520.f, 330.f}, true, {{0.f, InkGround.WithA(0.72f)}, {1.f, InkGround.WithA(0.f)}});
+	FString Names;
+	for (int32 I = 0; I < Shown; ++I)
+	{
+		const float T = Env.bReduceMotion ? 3.f : Age - 0.16f * static_cast<float>(I);
+		const FBSMenuRect R{Left + (Side + Gap) * static_cast<float>(I), 166.f, Side, Side};
+		BSMenuHearth::PaintKindled(C, R, Kindled.Lit[I].Kind, Kindled.LitColors.IsValidIndex(I) ? Kindled.LitColors[I] : Gold, T, Env.bReduceMotion ? 0.f : Time);
+		if (I < 2) { Names = Names.IsEmpty() ? Kindled.Lit[I].Name : Names + FString(TEXT(", ")) + Kindled.Lit[I].Name; }
+	}
+	const int32 More = Kindled.Lit.Num() - 2;
+	if (More > 0) { Names = Names + FString(TEXT(" et ")) + FString::FromInt(More) + FString(More > 1 ? TEXT(" autres") : TEXT(" autre")); }
+	const FBSMenuLayer Text(C, Env.bReduceMotion ? 1.f : BSMenuDraw::Ease(Age, 0.3f, 0.25f));
+	const FBSMenuTextStyle Big = BSMenuDraw::Title(44.f, GoldLight);
+	const float W = FMath::Min(C.TextWidth(Names, Big), 960.f);
+	C.TextFit(Mid - W * 0.5f, 312.f, 960.f, Names, Big, 24.f);
+	const FString Use = Kindled.Lit.Num() == 1 ? BSMenuHearth::KindUse(Kindled.Lit[0].Kind) : FString(TEXT("Au Foyer, ")) + FString::FromInt(Kindled.Lit.Num()) + FString(TEXT(" paliers rallumés."));
+	C.Text(Mid, 350.f, Use.IsEmpty() ? FString(TEXT("Elle se lit au Foyer.")) : Use, BSMenuDraw::Body(22.f, Soft).Aligned(EBSMenuAlign::Center));
+}
+
+void FBSMenuHubOverlay::SetSight(const FString& Text, const FBSMenuColor& Tint)
+{
+	bSight = !Text.IsEmpty() && (SightText == Text || SightShare <= 0.f);
+	if (bSight)
+	{
+		SightText = Text;
+		SightTint = Tint;
+	}
+}
+
+void FBSMenuHubOverlay::PaintVoice(IBSMenuCanvas& C, const FString& Text, const FBSMenuColor& Tint, float Seen) const
+{
+	using namespace BSMenuHubDetail;
+	if (Seen <= 0.f || Text.IsEmpty()) { return; }
+	const FBSMenuLayer Layer(C, Seen);
+	const FBSMenuTextStyle St = BSMenuDraw::Body(22.f, Ink).Aligned(EBSMenuAlign::Left);
+	constexpr float FlameRoom = 40.f;
+	const float Most = FMath::Min(1080.f, C.Width() - 160.f) - FlameRoom - 52.f;
+	const TArray<FString> Lines = C.Wrap(Text, St, Most);
+	float Wide = 0.f;
+	for (const FString& Line : Lines) { Wide = FMath::Max(Wide, C.TextWidth(Line, St)); }
+	const float W = Wide + FlameRoom + 52.f;
+	const float H = 28.f + 30.f * static_cast<float>(Lines.Num());
+	const FBSMenuRect R{C.Width() * 0.5f - W * 0.5f, 962.f - H, W, H};
+	C.Box(R, InkGround.WithA(0.8f));
+	BSMenuHearth::PaintFlame(C, {R.X + 36.f, R.Y + H * 0.5f + 17.f}, 34.f, Tint, Env.bReduceMotion ? 0.f : Time);
+	for (int32 I = 0; I < Lines.Num(); ++I) { C.Text(R.X + 26.f + FlameRoom, R.Y + 36.f + 30.f * static_cast<float>(I), Lines[I], St); }
+}
+
 void FBSMenuHubOverlay::Settle(float Dt)
 {
 	constexpr float FadeS = 0.18f;
+	SightShare = Env.bReduceMotion ? (bSight ? 1.f : 0.f) : FMath::Clamp(SightShare + (bSight ? Dt : -Dt) / FadeS, 0.f, 1.f);
 	const TArray<int32> Wanted = BSMenuHub::NamesToShow(Labels, Workshop.IsOpen());
 	for (int32 I = 0; I < Labels.Num(); ++I)
 	{
@@ -471,6 +565,14 @@ void FBSMenuHubOverlay::Paint(IBSMenuCanvas& C) const
 		C.Box({C.Width() * 0.5f - W * 0.5f, 978.f, W, 52.f}, InkGround.WithA(0.72f));
 		C.Text(C.Width() * 0.5f, 1012.f, Line, St);
 	}
+	if (!Workshop.IsOpen())
+	{
+		const float Age = Time - SaidAt;
+		const float Said = Age >= 0.f && Age < SaidS ? (Env.bReduceMotion ? 1.f : FMath::Clamp(Age / 0.5f, 0.f, 1.f) * FMath::Clamp((SaidS - Age) / 0.6f, 0.f, 1.f)) : 0.f;
+		if (Said > 0.f) { PaintVoice(C, SaidText, SaidTint, Said); }
+		else { PaintVoice(C, SightText, SightTint, SightShare); }
+	}
+	PaintKindle(C);
 	const float CueAge = Time - CueAt;
 	if (CueAge >= 0.f && CueAge < CueS)
 	{

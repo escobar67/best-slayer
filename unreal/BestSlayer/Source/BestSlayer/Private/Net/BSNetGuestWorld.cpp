@@ -869,6 +869,16 @@ bool FBSNetGuestWorld::AskForge(const FString& Request)
 	return true;
 }
 
+void FBSNetGuestWorld::TellPlayer(const FString& Title, const FString& Sub)
+{
+	FBSNetToast Toast;
+	Toast.Title = Title;
+	Toast.Sub = Sub;
+	Toast.Color = FLinearColor(0.83f, 0.7f, 0.42f);
+	Toast.LifeS = 3.6f;
+	AddToast(Toast);
+}
+
 void FBSNetGuestWorld::SayForge(const FString& Text)
 {
 	FBSNetToast Toast;

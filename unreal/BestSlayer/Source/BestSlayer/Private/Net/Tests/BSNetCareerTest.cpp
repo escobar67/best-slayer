@@ -73,6 +73,28 @@ BS_TEST(FBSNetCareerOnce, "BestSlayer.NetCareer.CountedOnce")
 	BS_PASS;
 }
 
+BS_TEST(FBSNetCareerCause, "BestSlayer.NetCareer.CauseAndBossesTravel")
+{
+	// Ce que l'invité reçoit suffit à nourrir son Foyer : qui l'a tué, et les boss tombés
+	FBSNetRun Run;
+	Run.Wave = 6;
+	Run.Killer = FBSNetCareer::CodeOf(TEXT("tireur"));
+	Run.Bosses = FBSNetCareer::MaskOf({FString(TEXT("contremaitre")), FString(TEXT("astrarique"))});
+	FBSNetWriter W;
+	Run.Write(W);
+	FBSNetReader R(W.Bytes);
+	FBSNetRun Out;
+	Out.Read(R);
+	const FBSSaveValue Told = FBSNetCareer::RunOf(Out, TEXT("severe"));
+	BS_TRUE("tueur", Told["killer"].AsText() == "tireur");
+	BS_TRUE("boss", Told["bosses"].AsText() == "contremaitre,astrarique");
+	Out.Killer = FBSNetCareer::DuelMark;
+	BS_TRUE("un duel se dit duel", FBSNetCareer::RunOf(Out, TEXT("severe"))["killer"].AsText() == "duel");
+	Out.Killer = 250;
+	BS_TRUE("un numéro inconnu ne ment pas", FBSNetCareer::RunOf(Out, TEXT("severe"))["killer"].AsText().empty());
+	BS_PASS;
+}
+
 BS_TEST(FBSNetCareerCut, "BestSlayer.NetCareer.HostLostKeepsGains")
 {
 	using namespace BSNetCareerTests;

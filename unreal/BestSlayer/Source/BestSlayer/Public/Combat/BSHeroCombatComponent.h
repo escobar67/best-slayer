@@ -118,6 +118,8 @@ struct BESTSLAYER_API FBSHeroHurtInfo
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") float Health = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") float MaxHealth = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") TObjectPtr<AActor> Source = nullptr;
+	/** Identifiant de l'auteur, même mort (tir en vol, zone au sol). */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") FName SourceId;
 	/** Recul du coup (m/s, avant résistance) ; 0 si le héros n'est pas repoussé (super-armure, brûlure). */
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Combat") float Knockback = 0.f;
 	/** Le coup a porté, même si un bouclier a tout absorbé (Taken = 0) : éclair et son « hurt » jouent quand même. */

@@ -728,18 +728,29 @@ void FBSWaveFlow::AddAmbush(const TArray<FBSWaveEntry>& Entries, const TArray<FV
 
 void FBSWaveFlow::AddBossAdd(const FString& TypeId, const FVector2D& Point, const FBSWaveInput& In, TArray<FBSWaveEvent>& Out)
 {
-	if (Stage != EBSWaveStage::Boss || In.SpawnsRng == nullptr || !FBSWaveTables::HasValue(Tables.TypeCosts, TypeId))
+	if (Stage != EBSWaveStage::Boss)
+	{
+		return;
+	}
+	FBSWaveEntry Entry;
+	Entry.TypeId = TypeId;
+	AddExtra(Entry, Point, In, Out);
+}
+
+void FBSWaveFlow::AddExtra(const FBSWaveEntry& Entry, const FVector2D& Point, const FBSWaveInput& In, TArray<FBSWaveEvent>& Out)
+{
+	if ((Stage != EBSWaveStage::Boss && Stage != EBSWaveStage::Wave) || In.SpawnsRng == nullptr || !FBSWaveTables::HasValue(Tables.TypeCosts, Entry.TypeId))
 	{
 		return;
 	}
 	FBSWaveOrder Order;
-	Order.Entry.TypeId = TypeId;
+	Order.Entry = Entry;
 	Order.At = BSWavePlacer::KeepAway(BSWavePlacer::ClampToArena(Point, Tables), In.LivingHeroes, Tables.BossAddMinDistance, Tables);
-	Order.bBossAdd = true;
+	Order.bBossAdd = Stage == EBSWaveStage::Boss;
 	Order.AISeed = WaveAISeed(*In.SpawnsRng, NextGroupId, 0);
 	TArray<FBSWaveOrder> Orders;
 	Orders.Add(Order);
-	Announce(Orders, EBSWaveStage::Boss, false, true, Order.At, Out);
+	Announce(Orders, Stage, false, true, Order.At, Out);
 }
 
 TArray<FBSWaveTracked> FBSWaveFlow::RecoverEscaped(double Dt, const TArray<FBSWaveTracked>& Enemies, const FBSWaveInput& In)

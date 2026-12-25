@@ -8,7 +8,7 @@
 
 struct FBSMenuStation
 {
-	/** « arena_door », « wardrobe », « records », « options », « combos ». */
+	/** « arena_door », « wardrobe », « records », « foyer », « combos ». */
 	FString Id;
 	FString Title;
 	float X = 0.f;
@@ -115,6 +115,8 @@ namespace BSMenuHub
 	inline constexpr float SpawnZ = 6.f;
 
 	BESTSLAYER_API TArray<FBSMenuStation> Stations(const FBSMenuCatalog& Catalog, const FString& HeroId);
+	/** Sous le nom du Foyer, de près : ce qui s'y rallume bientôt. */
+	BESTSLAYER_API FString HearthLine(const FBSMenuHearth& State);
 	/** Station la plus proche à portée, −1 sinon. */
 	BESTSLAYER_API int32 Nearest(const TArray<FBSMenuStation>& List, float X, float Z);
 	/** Centre ramené dans l'écran, à Margin px des bords ; plus large que la zone utile : centré. */
@@ -151,6 +153,14 @@ public:
 	float Time = 0.f;
 	/** Consigne brève au centre bas (« ONDE D'ENTRAÎNEMENT · [clic droit]… »). */
 	void ShowCue(const FString& Text, const FBSMenuColor& Tint, float Seconds);
+	/** Phrase de la Veilleuse, à côté de sa flamme : dite une fois, à l'arrivée. */
+	void Say(const FString& Text, const FBSMenuColor& Flame, float Seconds, float Delay = 0.f);
+	/** Au retour de partie, ce qu'elle a rallumé : les briques tombent une à une en haut de l'écran, avec leur nom (KindleS secondes). */
+	void Kindle(const FBSMenuHearthGain& Gain);
+	static constexpr float KindleS = 5.f;
+	/** Ce que dit la vasque ou le socle voisin ; vide : le héros s'est éloigné. La Veilleuse passe d'abord. */
+	void SetSight(const FString& Text, const FBSMenuColor& Tint);
+	bool IsSaying() const { return Time >= SaidAt && Time - SaidAt < SaidS; }
 	/** La consigne s'efface tout de suite. */
 	void EndCue() { CueS = FMath::Min(CueS, Time - CueAt); }
 	/** Fait paraître et s'effacer les noms en douceur ; à appeler à chaque image une fois Labels rempli. */
@@ -163,6 +173,18 @@ private:
 	FBSMenuColor CueTint;
 	float CueAt = -10.f;
 	float CueS = 0.f;
+	FString SaidText;
+	FBSMenuColor SaidTint;
+	void PaintKindle(IBSMenuCanvas& C) const;
+	FBSMenuHearthGain Kindled;
+	float KindledAt = -100.f;
+	float SaidAt = -100.f;
+	float SaidS = 0.f;
+	FString SightText;
+	FBSMenuColor SightTint;
+	bool bSight = false;
+	float SightShare = 0.f;
+	void PaintVoice(IBSMenuCanvas& C, const FString& Text, const FBSMenuColor& Tint, float Seen) const;
 	/** Présence de chaque nom (0 à 1), par texte ; vide tant que Settle n'a pas servi. */
 	struct FPresence { FString Text; float Share = 0.f; };
 	TArray<FPresence> Presences;
