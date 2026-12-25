@@ -486,6 +486,10 @@ private:
 	void UseSkill(const FBSDemain9Input& In, IBSHeroWorld& World);
 	void KitUseSkill(const FVector& Direction, IBSHeroWorld& World);
 	void ReturnToAnchor(IBSHeroWorld& World);
+	/** Le retour coupe de Start à Finish : dégâts, marques récoltées, remboursements. */
+	void CutReturn(const FVector& Start, const FVector& Finish, float Share, IBSHeroWorld& World);
+	/** Bout de l'aller : d'où part l'écho laissé seul (FBSDemain9Config::EchoReturns). */
+	FVector OutboundEnd = FVector(0, 0, 0);
 	void StepBy(const FVector& Offset, IBSHeroWorld& World);
 	void MarkOutbound(const FVector& Start, const FVector& Finish, IBSHeroWorld& World);
 	void Mark(uint64 Id, float Duration, IBSHeroWorld& World);

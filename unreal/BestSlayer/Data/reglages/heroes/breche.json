@@ -9,7 +9,8 @@
     "skill.rupture_heat",
     "attack.shock_follows_range",
     "passive.resonance_per_hit",
-    "passive.resonance_max"
+    "passive.resonance_max",
+    "skill.click_throws_s"
   ],
   "attack": {
     "combo_damage": [
@@ -36,7 +37,8 @@
     "damage": 90.0,
     "rupture_ticks": 30,
     "rupture_heat": 3,
-    "cooldown": 4.2
+    "cooldown": 4.2,
+    "click_throws_s": 0.25
   },
   "ultimate": {
     "damage": 120.0

@@ -1618,6 +1618,21 @@ void FBSDemain9Kit::KitTick(IBSHeroWorld& World)
 		if (ReturnLeft <= 0.0)
 		{
 			ClearAnchor();
+			if (Config.EchoReturns > 0.f && !Body.IsDead())
+			{
+				FBSDemain9EventData& Alone = Emit(EBSDemain9Event::Return);
+				Alone.From = OutboundEnd;
+				Alone.To = Anchor;
+				Alone.Dir = D9FlatOf(Anchor - OutboundEnd).GetSafeNormal();
+				Alone.Tag = TEXT("echo_seul");
+				if (Config.DepartureEcho > 0.f)
+				{
+					Alone.Radius = Config.DepartureRadius;
+					Alone.bDisc = true;
+					KitArea(World, OutboundEnd, Config.DepartureRadius, Config.DepartureEcho, TEXT("retour"));
+				}
+				CutReturn(OutboundEnd, Anchor, Config.EchoReturns, World);
+			}
 		}
 	}
 	if (bUltReturn)
@@ -1715,6 +1730,7 @@ void FBSDemain9Kit::KitUseSkill(const FVector& Direction, IBSHeroWorld& World)
 	E.Dir = Direction;
 	const FVector Start = Pos;
 	StepBy(Direction * Config.SkillRange, World);
+	OutboundEnd = Pos;
 	MarkOutbound(Start, Pos, World);
 }
 
@@ -1858,6 +1874,7 @@ void FBSDemain9Kit::ReturnToAnchor(IBSHeroWorld& World)
 {
 	const FVector Start = Pos;
 	bAnchorHeld = false;
+	const float Waited = FMath::Clamp(1.f - static_cast<float>(ReturnLeft) / FMath::Max(AnchorDuration(), 0.01f), 0.f, 1.f);
 	const FVector Offset = D9FlatOf(Anchor - Start);
 	if (Offset.Size() > 0.001)
 	{
@@ -1877,6 +1894,18 @@ void FBSDemain9Kit::ReturnToAnchor(IBSHeroWorld& World)
 		Ret.bDisc = true;
 		KitArea(World, Start, Config.AnchorBurstRadius, Config.AnchorBurstDamage, TEXT("unique_anchor_burst"));
 	}
+	if (Config.DepartureEcho > 0.f && !Ret.bDisc)
+	{
+		// L'écho resté au départ frappe à sa place : rentrer tard ne fait plus perdre la foule qu'il quitte
+		Ret.Radius = Config.DepartureRadius;
+		Ret.bDisc = true;
+		KitArea(World, Start, Config.DepartureRadius, Config.DepartureEcho * (0.5f + 0.5f * Waited), TEXT("retour"));
+	}
+	CutReturn(Start, Finish, 1.f, World);
+}
+
+void FBSDemain9Kit::CutReturn(const FVector& Start, const FVector& Finish, float Share, IBSHeroWorld& World)
+{
 	if ((Start - Finish).SizeSquared() <= 0.01)
 	{
 		return;
@@ -1894,7 +1923,7 @@ void FBSDemain9Kit::ReturnToAnchor(IBSHeroWorld& World)
 		const float Bonus = bMarked ? Config.MarkBonus : 0.f;
 		// Contre-temps : le retour interrompt une préparation, quel que soit le recul
 		const bool bInWindup = Config.bCounterTime && World.IsWindingUp(Id);
-		const FBSKitHitResult R = KitHit(World, Id, Config.SkillDamage + Bonus, Start, bMarked ? TEXT("retour_marque") : TEXT("retour"));
+		const FBSKitHitResult R = KitHit(World, Id, (Config.SkillDamage + Bonus) * Share, Start, bMarked ? TEXT("retour_marque") : TEXT("retour"));
 		if (R.Final <= 0)
 		{
 			continue;

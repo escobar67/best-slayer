@@ -6,7 +6,10 @@
     "attack.finisher_step_m",
     "dash_attack.invulnerable_ticks",
     "skill.mark_burst_ratio",
-    "skill.mark_burst_radius"
+    "skill.mark_burst_radius",
+    "skill.echo_returns",
+    "skill.departure_echo",
+    "skill.departure_radius"
   ],
   "attack": {
     "combo_damage": [
@@ -25,6 +28,9 @@
   "skill": {
     "mark_bonus": 44.0,
     "mark_burst_ratio": 0.7,
-    "mark_burst_radius": 3.0
+    "mark_burst_radius": 3.0,
+    "echo_returns": 0.8,
+    "departure_echo": 125,
+    "departure_radius": 2.8
   }
 }

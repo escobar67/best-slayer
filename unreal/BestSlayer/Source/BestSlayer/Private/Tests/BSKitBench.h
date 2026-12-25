@@ -14,7 +14,8 @@
 
 namespace BSKitBench
 {
-	enum class EHand : uint8 { Mash, Lazy, Rhythm };
+	/** Slow : il attend de voir le coup fini, clique une demi-seconde après, et perd souvent l'enchaînement. */
+	enum class EHand : uint8 { Mash, Lazy, Rhythm, Slow };
 
 	struct FFight
 	{
@@ -29,6 +30,10 @@ namespace BSKitBench
 		int32 Hands = 3;
 		/** Images entre deux appuis sur la compétence : la relance (rappel de l'ancre, remparts jetés) vient donc après. */
 		int32 SkillGap = 30;
+		/** Maladroit : il presse la compétence n'importe quand, même au milieu d'un élan. */
+		bool bClumsy = false;
+		/** Images entre un coup et le clic suivant ; 0 : celles de la main (5 au rythme, 11 en retard, 26 très lent). */
+		int32 Delay = 0;
 		/** Où le héros se tient (m) : 0, sa place habituelle. Sévère seule se bat à toute distance, les autres sont au contact. */
 		double Stand = 0.0;
 	};
@@ -133,12 +138,12 @@ namespace BSKitBench
 			else
 			{
 				// Humain : vise le milieu de la fenêtre, à 4 images près, plus souvent proche que loin
-				if (Since == 0 && LastStrike != 0) { Due = T + (Plan.Hand == EHand::Rhythm ? 5 : 11) + (Roll(-4, 4) + Roll(-4, 4)) / 2; }
-				if (T == Due || (!H.IsAttacking() && T > Due + 20)) { H.Keys.bAttack = true; Due = FMath::Max(Due, T); }
+				if (Since == 0 && LastStrike != 0) { Due = T + (Plan.Delay > 0 ? Plan.Delay : Plan.Hand == EHand::Rhythm ? 5 : Plan.Hand == EHand::Slow ? 26 : 11) + (Roll(-4, 4) + Roll(-4, 4)) / 2; }
+				if (T == Due || (!H.IsAttacking() && T > Due + (Plan.Hand == EHand::Slow ? 32 : 20))) { H.Keys.bAttack = true; Due = FMath::Max(Due, T); }
 			}
 			LastStrike = Since;
 			// La compétence (et son rappel) part juste après un coup, jamais au milieu de son élan
-			if (Plan.bSkill && T >= NextSkill && (Since == 4 || !H.IsAttacking())) { H.Keys.bSkill = true; NextSkill = T + Plan.SkillGap; }
+			if (Plan.bSkill && T >= NextSkill && (Plan.bClumsy || Since == 4 || !H.IsAttacking())) { H.Keys.bSkill = true; NextSkill = T + Plan.SkillGap; }
 			H.Keys.bUlt = Plan.bUlt && T % 60 == 40;
 			if (Plan.bLively && T % 180 == 90)
 			{
@@ -195,7 +200,7 @@ namespace BSKitBench
 		static const char* const Own[] = {"unique_recall_blades", "unique_guard_burst", "unique_seal_burst", "unique_anchor_burst", "storm_undertow", "citadel_gravity",
 			"crown_pyres", "zero_point", "twin_boomerang", "storm_blades", "storm_rust", "echo_marks"};
 		std::string Key = std::string(*Hero) + (bTuned ? "+" : "-") + std::to_string(Plan.Foes) + "/" + std::to_string(static_cast<int32>(Plan.Hand))
-			+ (Plan.bSkill ? "s" : "") + (Plan.bUlt ? "u" : "") + (Plan.bLively ? "l" : "") + std::to_string(Plan.Seconds) + "@" + std::to_string(FMath::RoundToInt(static_cast<float>(Plan.Stand * 10.0))) + ":";
+			+ (Plan.bSkill ? "s" : "") + (Plan.bUlt ? "u" : "") + (Plan.bLively ? "l" : "") + (Plan.bClumsy ? "m" : "") + (Plan.Delay > 0 ? "d" + std::to_string(Plan.Delay) : std::string()) + (Plan.SkillGap != 30 ? "g" + std::to_string(Plan.SkillGap) : std::string()) + std::to_string(Plan.Seconds) + "@" + std::to_string(FMath::RoundToInt(static_cast<float>(Plan.Stand * 10.0))) + ":";
 		FBSHeroStats Worn = Neutral(bTuned, S, &Key);
 		FOwned Mine;
 		for (const char* Id : Own)

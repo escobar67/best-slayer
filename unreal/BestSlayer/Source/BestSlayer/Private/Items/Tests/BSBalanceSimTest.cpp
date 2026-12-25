@@ -712,6 +712,43 @@ BS_TEST(FBSBalanceReach, "BestSlayer.Equilibre.Distances")
 	BS_PASS;
 }
 
+BS_TEST(FBSBalanceSlow, "BestSlayer.Equilibre.JoueurLent")
+{
+	// Un joueur qui laisse filer le rythme ne perd jamais à lancer sa compétence : boss ou foule, kit nu ou monté, clic en retard ou à contretemps
+	for (const TCHAR* Hero : Heroes)
+	{
+		for (const bool bLate : {false, true})
+		{
+			FBSHeroStats S = BSKitBench::Neutral(true, nullptr);
+			if (bLate) { S.Find(TEXT("attack_speed_mult"))->Def.Base = 1.5f; S.Find(TEXT("skill_cooldown_mult"))->Def.Base = 0.7f; }
+			for (const int32 Foes : {1, 3, 8})
+			{
+				if (RunsAsked() > 0) { std::printf("lent %-10s %-4s %d :", *FString(Hero), bLate ? "tard" : "nu", Foes); }
+				// Clic du suivant, puis relance (rappel, lancer) : de la main vive à celle qui oublie
+				for (const auto& Late : {std::pair<int32, int32>{8, 30}, {11, 60}, {11, 90}, {17, 90}, {20, 150}, {26, 60}, {26, 240}})
+				{
+					BSKitBench::FFight Plan;
+					Plan.Hand = BSKitBench::EHand::Slow;
+					Plan.Delay = Late.first;
+					Plan.SkillGap = Late.second;
+					Plan.Foes = Foes;
+					Plan.Hands = 4;
+					Plan.bUlt = Plan.bLively = false;
+					Plan.bClumsy = Late.first % 2 == 0;
+					const double With = BSKitBench::Rate(Hero, true, &S, {}, Plan).Sum();
+					Plan.bSkill = Plan.bClumsy = false;
+					Plan.SkillGap = 30;
+					const double Gain = With / BSKitBench::Rate(Hero, true, &S, {}, Plan).Sum() - 1.0;
+					if (RunsAsked() > 0) { std::printf("  %d/%d:%+.0f", Late.first, Late.second, 100.0 * Gain); }
+					BS_TRUE("la compétence ne fait jamais perdre", Gain > 0.0);
+				}
+				if (RunsAsked() > 0) { std::printf("\n"); }
+			}
+		}
+	}
+	BS_PASS;
+}
+
 BS_TEST(FBSBalanceDash, "BestSlayer.Equilibre.Dash")
 {
 	// Dasher dès que possible, avec les deux mutations les plus fortes pour ce jeu, ne bat jamais le combo joué en rythme

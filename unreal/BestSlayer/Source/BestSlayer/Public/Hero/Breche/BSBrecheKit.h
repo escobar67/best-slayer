@@ -433,6 +433,8 @@ private:
 	void SyncStats();
 
 	// Combo et remparts
+	/** En garde depuis assez longtemps : le clic jette les remparts (FBSBrecheConfig::ClickThrowsS). */
+	bool ClickThrows() const;
 	EBSPressAnswer AttackAnswer(const FBSBrecheTickInput& In) const;
 	void RequestAttack(const FBSBrecheTickInput& In, FVector& V);
 	void StartSwing(const FBSBrecheTickInput& In);

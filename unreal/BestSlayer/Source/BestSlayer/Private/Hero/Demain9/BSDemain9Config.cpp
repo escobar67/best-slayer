@@ -85,6 +85,9 @@ bool FBSDemain9Config::Load(const FBSFlatJson& Hero, const FBSFlatJson& Controll
 	Out.ReturnTime = H.Num(TEXT("skill.return_time"));
 	Out.MarkTime = H.Num(TEXT("skill.mark_time"));
 	Out.MarkBonus = H.Num(TEXT("skill.mark_bonus"));
+	Out.DepartureEcho = H.Opt(TEXT("skill.departure_echo"), 0.f);
+	Out.DepartureRadius = H.Opt(TEXT("skill.departure_radius"), 2.8f);
+	Out.EchoReturns = H.Opt(TEXT("skill.echo_returns"), 0.f);
 	Out.MarkBurstRatio = H.Opt(TEXT("skill.mark_burst_ratio"), 0.f);
 	Out.MarkBurstRadius = H.Opt(TEXT("skill.mark_burst_radius"), 0.f);
 	Out.CooldownCutFloor = H.Opt(TEXT("skill.cooldown_cut_floor"), 0.f);

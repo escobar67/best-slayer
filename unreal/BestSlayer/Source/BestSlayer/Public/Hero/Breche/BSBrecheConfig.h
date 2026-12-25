@@ -46,6 +46,8 @@ struct BESTSLAYER_API FBSBrecheConfig
 	bool bShockFollowsRange = false;
 	/** Après des remparts jetés, le clic donne tout de suite la Rupture pendant ce temps (`skill.rupture_ticks`) ; 0 : non, comme Godot. */
 	int32 ThrowRuptureTicks = 0;
+	/** Un clic en garde jette les remparts, passé ce temps (`skill.click_throws_s`, la parade d'abord), et la garde finit toujours par un lancer ; 0 : non, comme Godot. */
+	float ClickThrowsS = 0.f;
 	/** Crans de chaleur que le lancer rend à l'arme (`skill.rupture_heat`) : à trois, cette Rupture est une Trempe. */
 	int32 ThrowRuptureHeat = 0;
 	float GuardDamageMult = 1.f;

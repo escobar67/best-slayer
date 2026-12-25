@@ -514,7 +514,7 @@ void FBSBrecheKit::TickInner(const FBSBrecheTickInput& In)
 		GuardLeft = FMath::Max(GuardLeft - TickSeconds, 0.f);
 		if (GuardLeft <= 0.f)
 		{
-			if (Stock > 0.f && Config.bAutoThrow)
+			if (Config.bAutoThrow && (Stock > 0.f || Config.ClickThrowsS > 0.f))
 			{
 				ThrowGuard(AimFlat(In), false);
 			}
@@ -643,8 +643,18 @@ void FBSBrecheKit::UpdateFacing(const FBSBrecheTickInput& In)
 // ---------------------------------------------------------------------------------------------------------------------
 // Combo : « Droite, gauche, rupture »
 
+bool FBSBrecheKit::ClickThrows() const
+{
+	return Config.ClickThrowsS > 0.f && GuardLeft > 0.f && ClockSeconds - GuardPosedAt >= static_cast<double>(Config.ClickThrowsS)
+		&& !Body.IsDead() && !Body.IsStaggered() && !Body.IsDashing() && !bCharging && UltWindupLeft < 0 && PlungeRecover <= 0;
+}
+
 EBSPressAnswer FBSBrecheKit::AttackAnswer(const FBSBrecheTickInput& In) const
 {
+	if (ClickThrows())
+	{
+		return EBSPressAnswer::Now; // le combo reprend par le lancer : un joueur lent ne perd plus la garde entière
+	}
 	if (Body.IsDead() || bCharging || (GuardLeft > 0.f && !Body.IsDashing()))
 	{
 		return EBSPressAnswer::Never; // en garde, le clic ne sert à rien : rien à garder
@@ -665,6 +675,12 @@ EBSPressAnswer FBSBrecheKit::AttackAnswer(const FBSBrecheTickInput& In) const
 void FBSBrecheKit::RequestAttack(const FBSBrecheTickInput& In, FVector& V)
 {
 	const bool bDashing = Body.IsDashing();
+	if (ClickThrows())
+	{
+		ThrowGuard(AimFlat(In), true);
+		WallSwing = 1.f;
+		return;
+	}
 	// Rupture chargée : clic juste après une Poussée pleine, au sol → coup 3 (convergence) tout de suite
 	if (RuptureTicks > 0 && !Body.IsDead() && !Body.IsStaggered() && In.bGrounded && !bAttacking && !bDashing)
 	{
