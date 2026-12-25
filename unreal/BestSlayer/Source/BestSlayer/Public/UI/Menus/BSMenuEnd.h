@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Match/BSTeamDeeds.h"
 #include "UI/Menus/BSMenuCatalog.h"
 #include "UI/Menus/BSMenuHearth.h"
 #include "UI/Menus/BSMenuPage.h"
@@ -54,6 +55,14 @@ struct FBSMenuEndRun
 	/** Partie en ligne : « Rejouer ensemble » ramène l'équipe au salon ; partir émet d'abord « online.leave ». */
 	bool bOnline = false;
 	bool bHost = false;
+	/** Défaite : ce qui a porté le dernier coup (« tireur ») ; sa leçon s'écrit sous son nom. */
+	FString FoeId;
+	/** Défaite face à un boss : son identifiant et la vie qui lui restait en % ; 0 : aucun. */
+	FString BossId;
+	int32 BossLeft = 0;
+	/** Équipe : ce que chacun a fait, et l'emplacement de ce joueur. Un seul nom ou aucun : rien ne s'affiche. */
+	TArray<FBSTeamMate> Team;
+	int32 MySlot = 0;
 };
 
 struct FBSMenuSource
@@ -95,6 +104,8 @@ namespace BSMenuEndModel
 	BESTSLAYER_API FString Kicker(const FBSMenuTexts& Texts, const FBSMenuEndRun& Run);
 	/** Une seule cause de défaite : ce qui a tué, sinon la règle qui a fini la partie (temps écoulé, abandon…). */
 	BESTSLAYER_API FString Cause(const FBSMenuEndRun& Run);
+	/** Face au nom de la cause : « Il lui restait 12 % », ou « Le Grand Recycleur : 12 % » si un autre a porté le coup. */
+	BESTSLAYER_API FString BossLeftText(const FBSMenuEndRun& Run);
 	BESTSLAYER_API FString Subtitle(const FBSMenuTexts& Texts, const FBSMenuEndRun& Run, const FString& HeroName);
 	BESTSLAYER_API FString Classify(const FBSMenuCatalog& Catalog, const FString& Tag);
 	/** D'où viennent les dégâts, du plus fort au plus faible ; « Autres coups » ferme la liste. */
@@ -144,6 +155,7 @@ private:
 
 	float Step(float Start, float Duration) const;
 	void PaintHead(IBSMenuCanvas& C) const;
+	void PaintTeam(IBSMenuCanvas& C) const;
 	void PaintLeft(IBSMenuCanvas& C) const;
 	void PaintRight(IBSMenuCanvas& C) const;
 	FString LeaveId() const { return FString(Run.bHub && !Run.bOnline ? TEXT("hub") : TEXT("home")); }

@@ -1,5 +1,6 @@
 #include "UI/Menus/BSMenuEnd.h"
 
+#include "Enemies/BSBestiaryLines.h"
 #include "UI/Menus/BSMenuDraw.h"
 
 namespace BSMenuEndDetail
@@ -337,6 +338,14 @@ FString BSMenuEndModel::Cause(const FBSMenuEndRun& Run)
 	return bFell && !Run.Mastery.Hearth.Killer.IsEmpty() ? Run.Mastery.Hearth.Killer + FString(TEXT(" t'a eu")) : Run.Cause;
 }
 
+FString BSMenuEndModel::BossLeftText(const FBSMenuEndRun& Run)
+{
+	const BSBestiaryLines::FLesson* Boss = Run.bWon || Run.BossLeft <= 0 ? nullptr : BSBestiaryLines::Lesson(Run.BossId);
+	if (Boss == nullptr) { return FString(); }
+	const FString Left = FString::FromInt(FMath::Min(Run.BossLeft, 100)) + FString(TEXT(" %"));
+	return Run.FoeId == Run.BossId ? FString(TEXT("Il lui restait ")) + Left : FString(Boss->Name) + FString(TEXT(" : ")) + Left;
+}
+
 float BSMenuEndModel::Slam(float T, float Start, float Duration, float From)
 {
 	if (Duration <= 0.f || T >= Start + Duration)
@@ -527,6 +536,7 @@ void FBSMenuEnd::OnPaint(IBSMenuCanvas& C) const
 	C.Gradient({0.f, 880.f, W, 200.f}, false, {{0.f, Side.WithA(0.f)}, {1.f, Side.WithA(0.88f * Veil)}});
 	PaintHead(C);
 	PaintLeft(C);
+	PaintTeam(C);
 	PaintRight(C);
 	const float B = Step(E.ButtonsAt, E.ButtonsS);
 	{
@@ -559,15 +569,67 @@ void FBSMenuEnd::PaintHead(IBSMenuCanvas& C) const
 	{
 		C.TextFit(Left, 64.f, 900.f, Kick, BSMenuDraw::Label(20.f, Gold));
 	}
-	C.Gradient({Left, 214.f, LeftW, 2.f}, true, {{0.f, Run.bWon ? Gold : Red}, {1.f, (Run.bWon ? Gold : Red).WithA(0.f)}});
-	float Y = 252.f;
+	const FString BossLeft = BSMenuEndModel::BossLeftText(Run);
+	if (BossLeft.IsEmpty())
+	{
+		C.Gradient({Left, 214.f, LeftW, 2.f}, true, {{0.f, Run.bWon ? Gold : Red}, {1.f, (Run.bWon ? Gold : Red).WithA(0.f)}});
+	}
+	else
+	{
+		// Le trait sous « Défaite » devient la vie du boss, arrêtée où le joueur l'a laissée ; elle descend de plein jusque-là
+		const float Share = static_cast<float>(FMath::Clamp(Run.BossLeft, 1, 100)) / 100.f;
+		const float Fall = Env.bReduceMotion ? 1.f : Step(E.HeadAt + E.HeadS, 0.9f);
+		const FBSMenuRect Track{Left, 210.f, LeftW, 9.f};
+		C.Box(Track, FBSMenuColor{0.f, 0.f, 0.f, 0.6f});
+		C.Box({Track.X, Track.Y, Track.W * FMath::Lerp(1.f, Share, Fall), Track.H}, Red);
+		C.Box({Track.X + Track.W * FMath::Lerp(1.f, Share, Fall) - 1.f, Track.Y - 5.f, 2.f, Track.H + 10.f}, Ink);
+		C.Frame(Track, 1.f, Red.WithA(0.45f));
+	}
+	const BSBestiaryLines::FLesson* Foe = Run.bWon ? nullptr : BSBestiaryLines::Lesson(Run.FoeId);
+	float Y = Foe ? 247.f : 252.f;
 	const FString Cause = BSMenuEndModel::Cause(Run);
 	if (!Cause.IsEmpty())
 	{
 		C.Text(Left, Y, Cause, BSMenuDraw::Strong(24.f, FBSMenuColor{0.96f, 0.42f, 0.34f, 1.f}));
-		Y += 34.f;
+		if (!BossLeft.IsEmpty()) { C.Text(Left + LeftW, Y, BossLeft, BSMenuDraw::Strong(20.f, Ink).Aligned(EBSMenuAlign::Right)); }
+		Y += Foe ? 28.f : 34.f;
+	}
+	if (Foe)
+	{
+		C.TextFit(Left, Y, LeftW + 60.f, Foe->Rule, BSMenuDraw::Body(20.f, Ink));
+		Y += 28.f;
 	}
 	C.TextFit(Left, Y, 900.f, BSMenuEndModel::Subtitle(Texts, Run, H != nullptr ? H->Name : FString()), BSMenuDraw::Body(22.f));
+}
+
+void FBSMenuEnd::PaintTeam(IBSMenuCanvas& C) const
+{
+	using namespace BSMenuEndDetail;
+	if (Run.Team.Num() < 2) { return; }
+	const FBSMenuEndTuning& E = Catalog.End;
+	const float X = C.Width() - 96.f - RightW;
+	const TArray<BSTeamDeeds::EDeed> Deeds = BSTeamDeeds::Share(Run.Team);
+	{
+		const FBSMenuLayer Head(C, Step(E.RightAt, E.ColS));
+		BSMenuDraw::Section(C, X, 70.f, RightW, FString(TEXT("Ensemble")));
+	}
+	const float RowH = Run.Team.Num() > 3 ? 56.f : 64.f;
+	for (int32 I = 0; I < Run.Team.Num(); ++I)
+	{
+		// Les équipiers arrivent l'un après l'autre, comme ils sont entrés dans l'arène
+		const float A = Step(E.RightAt + 0.15f + 0.18f * static_cast<float>(I), E.ColS);
+		const FBSMenuLayer Row(C, A, 24.f * (1.f - A));
+		const FBSTeamMate& M = Run.Team[I];
+		const FBSMenuHero* H = Catalog.Hero(M.HeroId);
+		const TArray<FBSMenuColor>& Hues = Catalog.PlayerColors;
+		const FBSMenuColor Hue = Hues.Num() > 0 && M.Slot > 0 ? Hues[(M.Slot - 1) % Hues.Num()] : Steel;
+		const float Y = 88.f + RowH * static_cast<float>(I);
+		C.Box({X, Y + 4.f, 4.f, RowH - 14.f}, Hue);
+		const FString Name = (H != nullptr ? H->Name : FString(TEXT("Équipier"))) + (M.Slot == Run.MySlot ? FString(TEXT(" (toi)")) : FString());
+		const FString Number = BSMenuFormat::GroupDigits(Deeds[I] == BSTeamDeeds::EDeed::Damage ? M.Damage : M.Kills);
+		C.TextFit(X + 18.f, Y + 21.f, RightW - 18.f, Name, BSMenuDraw::Body(18.f, Soft));
+		C.TextFit(X + 18.f, Y + 45.f, RightW - 18.f, BSTeamDeeds::Text(Deeds[I], M, Number), BSMenuDraw::Title(25.f, M.Slot == Run.MySlot ? GoldLight : Ink), 20.f);
+	}
 }
 
 void FBSMenuEnd::PaintLeft(IBSMenuCanvas& C) const

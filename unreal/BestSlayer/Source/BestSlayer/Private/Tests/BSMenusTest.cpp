@@ -950,6 +950,21 @@ BS_TEST(FBSMenusPassageTest, "BestSlayer.Menus.Passage")
 			BS_TRUE("écran de chargement lisible", Flaw.IsEmpty() && R.HasText(Card.Title));
 			for (const FRecorder::FLine& L : R.Lines) { BS_TRUE("rien sous le bas de l'écran", L.Y < 1060.f); }
 		}
+		// La leçon de ce qui a fini la dernière partie passe la première, puis les astuces reprennent
+		Card.LastFoe = TEXT("grand_recycleur");
+		P = FBSMenuPassage();
+		P.Tuning = Tuning;
+		P.Start(Card, 0.0);
+		P.Tick(1.0);
+		P.Tick(1.1);
+		FRecorder Lesson(W);
+		P.Paint(Lesson, Full().Texts, 1.2);
+		Lesson.Save(W < 1500.f ? "chargement_lecon_4_3" : (W > 2000.f ? "chargement_lecon_21_9" : "chargement_lecon"));
+		BS_TRUE("la leçon s'affiche", Flaws(Lesson).IsEmpty() && Lesson.HasText(TEXT("Le Grand Recycleur a fini ta dernière partie.")));
+		float Alpha = 0.f;
+		const int32 After = P.Tip(1.2 + static_cast<double>(Tuning.TipSeconds), Alpha);
+		BS_TRUE("ensuite une astuce ordinaire", After >= 1 && After <= Tuning.TipCount);
+		Card.LastFoe = FString();
 	}
 	BS_PASS;
 }
@@ -3369,6 +3384,96 @@ BS_TEST(FBSMenusHearthGainTest, "BestSlayer.Menus.Foyer.FinDePartie")
 			}
 		}
 	}
+	BS_PASS;
+}
+
+BS_TEST(FBSMenusAshTest, "BestSlayer.Menus.PauseCendre")
+{
+	using namespace BSMenusTestUtil;
+	FBSMenuRun R = Run();
+	FBSMenuPause Before(Slice(), R);
+	Before.Resize(1920.f);
+	Wait(Before, 1.f);
+	BS_FALSE("rien n'a brûlé : rien ne le dit", ShowsText(Before, TEXT("brûlée")));
+	R.Picked[1].Burned = 1;
+	R.Picked[3].Burned = 1;
+	R.Picked[0].Count = 3;
+	R.Picked[0].Burned = 1;
+	FBSMenuPause After(Slice(), R);
+	After.Resize(1920.f);
+	Wait(After, 1.f);
+	BS_TRUE("la carte brûlée à la forge se voit dans la pause", ShowsText(After, TEXT("Une brûlée.")) && PaintFlaws(After, "pause_cendre").IsEmpty());
+	BS_TRUE("cendre : tous les exemplaires, sinon non", R.Picked[1].IsAsh() && !R.Picked[0].IsAsh());
+	BS_PASS;
+}
+
+BS_TEST(FBSMenusEndTalesTest, "BestSlayer.Menus.FinRaconte")
+{
+	using namespace BSMenusTestUtil;
+	// Avant : « Un Tireur t'a eu », et rien d'autre. Après : ce qu'il restait au boss, et comment battre le Tireur
+	FBSMenuEndRun Run = End(false);
+	Run.Cause = TEXT("Plus aucune vie");
+	Run.Mastery.Hearth.Killer = TEXT("Un Tireur");
+	{
+		FBSMenuEnd Plain(Slice(), Run);
+		Plain.Resize(1920.f);
+		Wait(Plain, 5.f);
+		BS_FALSE("sans boss debout, aucun pourcentage de vie", ShowsText(Plain, TEXT("Il lui restait")) || ShowsText(Plain, TEXT("Recycleur : ")));
+	}
+	Run.FoeId = TEXT("tireur");
+	Run.BossId = TEXT("grand_recycleur");
+	Run.BossLeft = 12;
+	BS_TRUE("un autre a porté le coup : le boss est nommé", BSMenuEndModel::BossLeftText(Run) == FString(TEXT("Le Grand Recycleur : 12 %")));
+	for (const float W : {1440.f, 1920.f, 2520.f})
+	{
+		FBSMenuEnd Screen(Slice(), Run);
+		Screen.Resize(W);
+		Wait(Screen, 5.f);
+		BS_TRUE("défaite face au boss lisible", PaintFlaws(Screen, W < 1500.f ? "fin_boss_restant_4_3" : (W > 2000.f ? "fin_boss_restant_21_9" : "fin_boss_restant"), W).IsEmpty());
+		BS_TRUE("la leçon du tueur", ShowsText(Screen, TEXT("Son orbe file droit")));
+	}
+	Run.FoeId = Run.BossId;
+	BS_TRUE("le boss lui-même", BSMenuEndModel::BossLeftText(Run) == FString(TEXT("Il lui restait 12 %")));
+	Run.bWon = true;
+	BS_TRUE("gagné : rien", BSMenuEndModel::BossLeftText(Run).IsEmpty());
+
+	// Équipe : un haut fait chacun, jamais deux fois le même
+	FBSMenuEndRun Net = End(false);
+	Net.bOnline = true;
+	Net.Cause = TEXT("Plus aucune vie");
+	Net.Mastery.Hearth.Killer = TEXT("Le Contremaître");
+	Net.FoeId = TEXT("contremaitre");
+	Net.BossId = TEXT("contremaitre");
+	Net.BossLeft = 4;
+	Net.MySlot = 2;
+	const auto Mate = [](int32 Slot, const TCHAR* Hero, int32 Kills, int32 Damage, int32 Revives, int32 Falls)
+	{
+		FBSTeamMate M;
+		M.Slot = Slot;
+		M.HeroId = Hero;
+		M.Kills = Kills;
+		M.Damage = Damage;
+		M.Revives = Revives;
+		M.Falls = Falls;
+		return M;
+	};
+	Net.Team = {Mate(1, TEXT("severe"), 96, 61200, 0, 3), Mate(2, TEXT("fantassin"), 143, 48210, 0, 2), Mate(3, TEXT("breche"), 71, 30400, 4, 1), Mate(4, TEXT("demain_9"), 88, 39900, 1, 0)};
+	const TArray<BSTeamDeeds::EDeed> Deeds = BSTeamDeeds::Share(Net.Team);
+	BS_TRUE("chacun le sien", Deeds[0] == BSTeamDeeds::EDeed::Damage && Deeds[1] == BSTeamDeeds::EDeed::Kills && Deeds[2] == BSTeamDeeds::EDeed::Rescue && Deeds[3] == BSTeamDeeds::EDeed::Standing);
+	BS_TRUE("personne n'a rien fait : personne n'est humilié", BSTeamDeeds::Text(BSTeamDeeds::Share({Mate(1, TEXT("severe"), 0, 0, 0, 0), Mate(2, TEXT("severe"), 0, 0, 0, 0)})[0], Net.Team[0], TEXT("0")) == FString(TEXT("A tenu sa place")));
+	for (const float W : {1440.f, 1920.f})
+	{
+		FBSMenuEnd Screen(Slice(), Net);
+		Screen.Resize(W);
+		Wait(Screen, 5.f);
+		BS_TRUE("bilan d'équipe lisible", PaintFlaws(Screen, W < 1500.f ? "fin_equipe_4_3" : "fin_equipe", W).IsEmpty());
+		BS_TRUE("le sauveteur est nommé pour ça", ShowsText(Screen, TEXT("A relevé ses alliés 4 fois")) && ShowsText(Screen, TEXT("Jamais au sol")));
+	}
+	Net.Team = {Net.Team[1]};
+	FBSMenuEnd Alone(Slice(), Net);
+	Alone.Resize(1920.f);
+	Wait(Alone, 5.f);
+	BS_FALSE("seul : pas de bilan d'équipe", ShowsText(Alone, TEXT("Ensemble")));
 	BS_PASS;
 }
 

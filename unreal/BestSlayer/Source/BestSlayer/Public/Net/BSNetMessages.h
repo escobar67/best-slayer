@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Items/BSWeaponForge.h"
+#include "Match/BSTeamDeeds.h"
 #include "Net/BSNetHandshake.h"
 
 class FBSFlatJson;
@@ -350,6 +351,12 @@ struct BESTSLAYER_API FBSNetEnded
 	/** Débordement : équipe gagnante (0 aucune, 1 rouge, 2 bleue) et motif ; chaque poste en tire son résultat. */
 	int32 PvpWinner = 0;
 	FString PvpReason;
+	/** Boss debout à la défaite (FBSNetCareer::CodeOf ; 0 : aucun) et la vie qui lui restait, en %. */
+	int32 Boss = 0;
+	int32 BossLeft = 0;
+	/** Ce que chacun a fait, quatre au plus : le bilan d'équipe. */
+	static constexpr int32 TeamMax = 4;
+	TArray<FBSTeamMate> Team;
 	void Write(FBSNetWriter& W) const;
 	bool Read(FBSNetReader& R);
 };

@@ -740,6 +740,7 @@ void ABSMatchDirector::PublishState()
 		Facts.MaxHealth = R->GetMaxHealth();
 	}
 	Facts.Cause = Moment == EBSMatchPhase::Defeat ? BSMatchPlay::ReasonText(Run->GetState().GetReason()) : FString();
+	Facts.BossLeft = Moment == EBSMatchPhase::Defeat ? GetBossLeft(Facts.BossId) : 0;
 	Feed->SetRun(Facts);
 	PublishBuild();
 	Feed->SetPhase(Moment, Flow.GetWave());

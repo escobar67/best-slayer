@@ -85,6 +85,22 @@ void ABSMatchDirector::StartMutators()
 	UE_LOG(LogBestSlayer, Log, TEXT("Mutateurs : %s"), *FString::Join(GetMutatorNames(), TEXT(", ")));
 }
 
+int32 ABSMatchDirector::GetBossLeft(FString& OutId) const
+{
+	int32 Out = 0;
+	OutId = FString();
+	for (const TWeakObjectPtr<ABSBossBase>& One : Bosses)
+	{
+		const ABSBossBase* B = One.Get();
+		if (!B || B->IsDead() || B->GetMaxHealth() <= 0.f) { continue; }
+		const int32 Left = BSMatchPlay::LeftPercent(B->GetHealth() / B->GetMaxHealth());
+		if (Out != 0 && Left >= Out) { continue; }
+		Out = Left;
+		OutId = B->BossId.ToString();
+	}
+	return Out;
+}
+
 FString ABSMatchDirector::GetStriker() const { return Rig.IsValid() ? Rig->GetStriker() : FString(); }
 
 TArray<FString> ABSMatchDirector::GetMutatorNames() const

@@ -152,6 +152,8 @@ public:
 	void MarkGuideSeen(const std::string& Flag);
 	// --- Foyer (BSHearth) -----------------------------------------------------------------------------------------------
 	const FBSSaveValue& HearthData() const { return Config.Hearth; }
+	/** Ce qui a fini la dernière partie perdue (« tireur ») ; vide après une victoire ou sans Foyer. */
+	std::string LastFoe() const { return Profile["foyer"]["tueur"].AsText(); }
 	void StokeHearth(const std::string& Genre);
 	void WearHearth(const std::string& Kind, const std::string& Target);
 	/** Dernière partie choisie à l'accueil (carte, mode, difficulté) : objet « last_launch », inconnu de Godot qui le garde. */

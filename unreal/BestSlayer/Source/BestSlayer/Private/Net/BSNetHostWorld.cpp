@@ -735,11 +735,38 @@ ACharacter* FBSNetHostWorld::GetHeroOf(int32 Slot) const
 	return S ? S->Body.Get() : nullptr;
 }
 
+TArray<FBSTeamMate> FBSNetHostWorld::TeamNow() const
+{
+	TArray<FBSTeamMate> Out;
+	const ABSMatchDirector* D = Director.Get();
+	if (!D || !D->IsRunning()) { return Out; }
+	const FBSMatchState& State = D->GetRun().GetState();
+	for (const TUniquePtr<FSeat>& S : Seats)
+	{
+		FBSTeamMate M;
+		M.Slot = S->Slot;
+		M.HeroId = S->HeroId;
+		M.Kills = S->Kills;
+		M.Damage = S->Slot == LocalSlot ? State.GetDamageDealt() : S->Damage;
+		M.Revives = State.RevivesGivenBy(S->Slot);
+		M.Falls = State.FallsOf(S->Slot);
+		if (Out.Num() < FBSNetEnded::TeamMax) { Out.Add(M); }
+	}
+	return Out;
+}
+
 void FBSNetHostWorld::EndMatch(bool bWon, const FString& Reason)
 {
 	FBSNetEnded Result;
 	Result.Result = bWon ? FBSNetEnded::EResult::Won : FBSNetEnded::EResult::Lost;
 	Result.Reason = Reason;
+	Result.Team = TeamNow();
+	if (const ABSMatchDirector* D = bWon ? nullptr : Director.Get())
+	{
+		FString BossId;
+		Result.BossLeft = D->GetBossLeft(BossId);
+		Result.Boss = FBSNetCareer::CodeOf(BossId);
+	}
 	Session->MatchEnded(Result);
 	Detach(true);
 }
@@ -1387,7 +1414,8 @@ void FBSNetHostWorld::StepRescue()
 		const float Ratio = Rescue.ReviveRatio(S->Slot);
 		const float Wait = Rescue.SecondsToRespawn(S->Slot);
 		const FVector Feet = S->Driver.Position();
-		Downs.Int(S->Slot).Num(Wait < 0.f ? -1.0 : FMath::CeilToDouble(Wait)).Num(FMath::RoundToDouble(Ratio * BSNetHostWorldImpl::TombSteps) / BSNetHostWorldImpl::TombSteps).Vec(Feet);
+		Downs.Int(S->Slot).Num(Wait < 0.f ? -1.0 : FMath::CeilToDouble(Wait)).Num(FMath::RoundToDouble(Ratio * BSNetHostWorldImpl::TombSteps) / BSNetHostWorldImpl::TombSteps).Vec(Feet)
+			.Int(S->Driver.GetRig() ? FBSNetCareer::CodeOf(S->Driver.GetRig()->GetStriker()) : 0);
 		const int32 Step = FMath::RoundToInt(Ratio * static_cast<float>(BSNetHostWorldImpl::TombSteps));
 		const FLinearColor Hue = UBSNetOverlayWidget::SlotColor(S->Slot);
 		const FBSNetEvent Create = BSNetHostWorldImpl::Create(EBSNetEvent::Marker).Vec(Feet).Color(Hue)
@@ -1694,11 +1722,14 @@ void FBSNetHostWorld::PublishMatch(int64 Tick)
 	Status.bBossNext = Flow.IsBossNext();
 	const double Left = Flow.GetWaveLeft();
 	Status.WaveLeft = Left < 0.0 ? -1 : FMath::CeilToInt(static_cast<float>(Left));
-	Status.Special = Flow.GetWaveName(Run.GetRift().GetConfig().WaveLabel);
+	// En pause, ce champ dit ce que la vague suivante amène de neuf : chaque poste en fait sa phrase
+	Status.Special = Flow.GetStage() == EBSWaveStage::Break ? Flow.GetNewcomers() : Flow.GetWaveName(Run.GetRift().GetConfig().WaveLabel);
 	float Trip = 0.f;
 	if (D->GetEscort(Trip, Status.bEscorted)) { Status.Escort = FMath::Clamp(FMath::FloorToInt(Trip * 100.f), 0, 100); }
 	Status.Clock = FMath::FloorToInt(static_cast<float>(State.Clock()));
 	R.SetStatus(Status.Values(), Status.Special);
+	// L'écran de fin de l'hôte s'ouvre dès l'annonce du directeur : le bilan d'équipe l'attend déjà
+	if (UBSMatchFeed* Feed = UBSMatchFeed::Of(World.Get())) { Feed->SetTeam(TeamNow()); }
 	R.SetPlaces(static_cast<uint32>(Tick), ReadPlaces());
 
 	const UBSProgressionSubsystem* P = Progress();

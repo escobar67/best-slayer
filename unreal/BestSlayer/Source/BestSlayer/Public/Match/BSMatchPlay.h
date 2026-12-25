@@ -125,6 +125,8 @@ namespace BSMatchPlay
 	 * Sous « K.O. » : temps avant le retour (WaitS < 0 : pas de retour tout seul), puis ce qui peut le relever. Solo : vies
 	 * restantes. En équipe : relève en cours (Revive de 0 à 1), sinon l'aide possible s'il reste un allié connecté.
 	 */
+	/** Vie restante en %, arrondie au-dessus : un boss debout n'affiche jamais 0. */
+	BESTSLAYER_API int32 LeftPercent(float Share);
 	BESTSLAYER_API FString DownText(float WaitS, bool bSolo, int32 Lives, int32 Allies, float Revive);
 	/** Sous « Suspendre et quitter », quand c'est refusé ; vide si c'est possible. */
 	BESTSLAYER_API FString SuspendText(EBSSuspendBar Bar);

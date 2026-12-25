@@ -252,9 +252,24 @@ BS_TEST(FBSNetMatchTest, "BestSlayer.Net.Match")
 	BS_EQ("et retirée", T.B.World.Count(), 39);
 	FBSNetEnded End;
 	End.Result = FBSNetEnded::EResult::Won;
+	End.Boss = 13;
+	End.BossLeft = 12;
+	for (int32 Slot = 1; Slot <= 4; ++Slot)
+	{
+		FBSTeamMate M;
+		M.Slot = Slot;
+		M.HeroId = TEXT("fantassin");
+		M.Kills = 40 * Slot;
+		M.Damage = 9000 * Slot;
+		M.Revives = Slot - 1;
+		M.Falls = 4 - Slot;
+		End.Team.Add(M);
+	}
 	T.Host.Session.MatchEnded(End);
 	T.Run(1.0);
 	BS_EQ("fin reçue", T.B.Game.Ends, 1);
+	BS_TRUE("le bilan d'équipe arrive entier chez chacun", T.B.Game.Ended.Team.Num() == 4 && T.C.Game.Ended.Team.Num() == 4 && T.B.Game.Ended.Boss == 13 && T.B.Game.Ended.BossLeft == 12);
+	for (int32 I = 0; I < 4; ++I) { BS_TRUE("chaque ligne du bilan", T.B.Game.Ended.Team[I] == End.Team[I]); }
 	BS_EQ("chacun ses mesures", T.B.Game.Ended.Run.Kills, 30);
 	BS_TRUE("retour au salon", T.B.Session.GetState() == EBSNetState::Lobby && T.Host.Session.GetState() == EBSNetState::Hosting);
 	BS_FALSE("billet effacé", T.B.Game.bTicket);

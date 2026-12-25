@@ -858,6 +858,8 @@ void UBSMenuSubsystem::OpenEnd(bool bWon, const FString& Cause)
 			End.Boss = Facts.BossName.IsEmpty() ? End.Boss : Facts.BossName;
 			End.Map = Facts.MapId.IsEmpty() ? End.Map : Facts.MapId;
 			End.Cause = End.Cause.IsEmpty() ? Facts.Cause : End.Cause;
+			End.BossId = Facts.BossId;
+			End.BossLeft = Facts.BossLeft;
 		}
 	}
 	End.Time = RunTime;
@@ -868,8 +870,10 @@ void UBSMenuSubsystem::OpenEnd(bool bWon, const FString& Cause)
 	const FBSMenuOnlineView& Net = BSMenuSubsystemDetail::Session().Online;
 	End.bOnline = Net.Stage != EBSMenuOnlineStage::Offline;
 	End.bHost = Net.bHost;
+	End.MySlot = Net.MySlot;
+	if (End.bOnline && LiveFeed() != nullptr) { End.Team = LiveFeed()->GetTeam(); }
 	// La partie vient d'être comptée, à l'annonce de sa fin ; la partie courte, elle, ne compte pas
-	if (const UBSProfileSubsystem* Mine = UBSProfileSubsystem::Get(); Mine != nullptr && IsFullGame()) { End.Mastery = BSCoreMenuBridge::ToMenu(Mine->GetStore().GetLastReport(), Mine->GetStore().HearthData()); }
+	if (const UBSProfileSubsystem* Mine = UBSProfileSubsystem::Get(); Mine != nullptr && IsFullGame()) { End.Mastery = BSCoreMenuBridge::ToMenu(Mine->GetStore().GetLastReport(), Mine->GetStore().HearthData()); End.FoeId = bWon ? FString() : FString(UTF8_TO_TCHAR(Mine->GetStore().LastFoe().c_str())); }
 	bFreshGain = End.Mastery.Hearth.bKnown;
 	Push(EBSMenuScreenKind::End, MakeShared<FBSMenuEnd>(Catalog, End));
 }
@@ -1397,6 +1401,7 @@ void UBSMenuSubsystem::GoBehind(const FBSMenuLoadCard& Card, TFunction<void()> O
 	EnsureReady(); // les textes de l'écran de chargement
 	FBSMenuLoadCard Shown = Card;
 	Shown.bShowNow = bShowLoading;
+	if (const UBSProfileSubsystem* Mine = UBSProfileSubsystem::Get(); Mine != nullptr && Shown.bRun) { Shown.LastFoe = UTF8_TO_TCHAR(Mine->GetStore().LastFoe().c_str()); }
 	Shown.bReduceMotion = Settings.bReduceMotion;
 	UBSMenuTransit::Go(GetWorld(), Shown, Catalog.Texts, MoveTemp(OpenMap));
 }

@@ -176,6 +176,8 @@ public:
 	const TArray<FString>& GetFallenBosses() const { return FallenBosses; }
 	/** Type de l'ennemi qui a frappé le joueur de ce poste en dernier ; vide : décor. */
 	FString GetStriker() const;
+	/** Boss debout le plus entamé : son identifiant et la vie qui lui reste, en % (1 à 100) ; 0 : aucun. */
+	int32 GetBossLeft(FString& OutId) const;
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") int32 GetAliveEnemies() const { return Enemies.Num(); }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") ABSBossBase* GetBoss() const { return Boss.Get(); }
 	/** Boss debout ; deux avec le mutateur Double Boss. GetBoss est celui que le joueur vient de frapper. */

@@ -948,6 +948,19 @@ void FBSNetEnded::Write(FBSNetWriter& W) const
 	Run.Write(W);
 	W.U8(PvpWinner);
 	W.Text(PvpReason);
+	W.U8(Boss);
+	W.U8(BossLeft);
+	const int32 Mates = FMath::Min(Team.Num(), TeamMax);
+	W.U8(Mates);
+	for (int32 I = 0; I < Mates; ++I)
+	{
+		W.U8(Team[I].Slot);
+		W.Text(Team[I].HeroId);
+		W.I32(Team[I].Kills);
+		W.I32(Team[I].Damage);
+		W.U8(FMath::Min(Team[I].Revives, 255));
+		W.U8(FMath::Min(Team[I].Falls, 255));
+	}
 }
 
 bool FBSNetEnded::Read(FBSNetReader& R)
@@ -958,6 +971,21 @@ bool FBSNetEnded::Read(FBSNetReader& R)
 	Run.Read(R);
 	PvpWinner = R.U8();
 	PvpReason = R.Text(BSNetMessagesImpl::NameMax);
+	Boss = R.U8();
+	BossLeft = FMath::Min(R.U8(), 100);
+	const int32 Mates = R.U8();
+	if (Mates > TeamMax) { return false; }
+	for (int32 I = 0; I < Mates; ++I)
+	{
+		FBSTeamMate M;
+		M.Slot = R.U8();
+		M.HeroId = R.Text(BSNetMessagesImpl::NameMax);
+		M.Kills = FMath::Max(R.I32(), 0);
+		M.Damage = FMath::Max(R.I32(), 0);
+		M.Revives = R.U8();
+		M.Falls = R.U8();
+		Team.Add(M);
+	}
 	Result = static_cast<EResult>(FMath::Min(Raw, static_cast<int32>(EResult::Abandoned)));
 	return R.Done() && Raw <= static_cast<int32>(EResult::Abandoned) && PvpWinner <= 2;
 }

@@ -410,6 +410,11 @@ bool BSMatchPlay::IsPersonalNotice(const FString& What)
 	return What == TEXT("bought") || What == TEXT("chest") || What == TEXT("pact") || What == TEXT("looted") || What == TEXT("escorted");
 }
 
+int32 BSMatchPlay::LeftPercent(float Share)
+{
+	return FMath::Clamp(FMath::CeilToInt(Share * 100.f), 1, 100);
+}
+
 FString BSMatchPlay::DownText(float WaitS, bool bSolo, int32 Lives, int32 Allies, float Revive)
 {
 	if (!bSolo && Revive > 0.f)

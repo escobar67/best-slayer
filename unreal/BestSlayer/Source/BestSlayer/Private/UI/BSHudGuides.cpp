@@ -1,7 +1,9 @@
 #include "BSHudGuides.h"
 
 #include "Camera/PlayerCameraManager.h"
+#include "Core/BSProfileSubsystem.h"
 #include "CoreGlobals.h"
+#include "Enemies/BSBestiaryLines.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Match/BSMatchPlay.h"
@@ -202,6 +204,28 @@ int32 BSHudGuides::Paint(const FGeometry& Geo, FSlateWindowElementList& Out, int
 		TextCentered(Out, Layer + 1, Geo, Spot.X, Spot.Y - Size.Y * 0.5f, Far, F, WithAlpha(Palette::Ivory, A));
 	}
 	return Layer + 2;
+}
+
+void BSHudGuides::PaintLesson(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float Top, const FString& Line, const FStyle& Look)
+{
+	if (Line.IsEmpty()) { return; }
+	BSHudPaint::TextCentered(Out, Layer, Geo, Geo.GetLocalSize().X * 0.5f, Top, BSHudGuidesImpl::Label(Line), BSHudPaint::Readable(Look.Body, 21.f, Look.S, Look.BasePx),
+		BSHudPaint::WithAlpha(BSHudPaint::Palette::Ivory, 0.95f * Look.Alpha), 2.f * Look.S);
+}
+
+float BSHudGuides::PaintComing(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float Top, const FString& NewIds, float Alpha, const FStyle& Look)
+{
+	using namespace BSHudPaint;
+	if (NewIds.IsEmpty()) { return 0.f; }
+	const UBSProfileSubsystem* Kept = UBSProfileSubsystem::Get();
+	FString Rule;
+	const FString Line = BSBestiaryLines::Coming(NewIds, Kept ? FString(UTF8_TO_TCHAR(Kept->GetStore().LastFoe().c_str())) : FString(), Rule);
+	if (Line.IsEmpty()) { return 0.f; }
+	const float Cx = Geo.GetLocalSize().X * 0.5f;
+	TextCentered(Out, Layer, Geo, Cx, Top, BSHudGuidesImpl::Label(Line), Readable(Look.Body, 21.f, Look.S, Look.BasePx), WithAlpha(Palette::Ivory, 0.95f * Alpha), 2.f * Look.S);
+	if (Rule.IsEmpty()) { return 32.f * Look.S; }
+	TextCentered(Out, Layer, Geo, Cx, Top + 30.f * Look.S, BSHudGuidesImpl::Label(Rule), Readable(Look.Body, 18.f, Look.S, Look.BasePx), WithAlpha(Palette::TextDim, Alpha), 2.f * Look.S);
+	return 60.f * Look.S;
 }
 
 float BSHudGuides::PaintEvent(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float Top, const FString& Line, bool bUrgent, const FStyle& Look)

@@ -62,6 +62,8 @@ struct BESTSLAYER_API FBSNetMate
 	/** Retour automatique dans (s) ; −1 : aucun. */
 	float Seconds = -1.f;
 	float Revive = 0.f;
+	/** À terre : ce qui l'a mis au sol (« tireur »). */
+	FString Foe;
 };
 
 /** Bannière envoyée par l'hôte. */

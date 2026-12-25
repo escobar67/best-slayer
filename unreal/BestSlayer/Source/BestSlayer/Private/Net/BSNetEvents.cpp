@@ -315,7 +315,7 @@ namespace BSNetEvents
 		case EBSNetEvent::Hazard: return TEXT("nvfffbcfft");
 		case EBSNetEvent::Egg: return TEXT("nvfffft");
 		case EBSNetEvent::Marker: return TEXT("nvcffb");
-		case EBSNetEvent::Downs: return TEXT("(kffv)");
+		case EBSNetEvent::Downs: return TEXT("(kffvk)");
 		case EBSNetEvent::Fx: return TEXT("tP");
 		case EBSNetEvent::Match: return TEXT("tP");
 		case EBSNetEvent::Poi: return TEXT("nvttcb");
