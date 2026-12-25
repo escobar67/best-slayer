@@ -14,5 +14,13 @@
   },
   "dash_attack": {
     "invulnerable_ticks": 4
+  },
+  "ultimate": {
+    "damage": 24.0,
+    "charge_max": 150.0
+  },
+  "passive": {
+    "burst_damage": 11.0,
+    "rip_damage_per_mark": 15.0
   }
 }

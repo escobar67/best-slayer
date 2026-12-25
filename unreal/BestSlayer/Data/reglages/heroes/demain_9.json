@@ -10,9 +10,9 @@
   ],
   "attack": {
     "combo_damage": [
-      21,
-      23,
-      50
+      20,
+      22,
+      46
     ],
     "heat_bonus": 0.14,
     "temper_bonus": 0.5,
@@ -24,7 +24,7 @@
   },
   "skill": {
     "mark_bonus": 44.0,
-    "mark_burst_ratio": 0.5,
+    "mark_burst_ratio": 0.7,
     "mark_burst_radius": 3.0
   }
 }

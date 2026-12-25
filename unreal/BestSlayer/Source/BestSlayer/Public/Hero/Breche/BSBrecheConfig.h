@@ -74,6 +74,9 @@ struct BESTSLAYER_API FBSBrecheConfig
 	// --- breche.json > passive (« Acier résonant ») ---
 	float ArmorDamagePerPoint = 0.f;
 	float ArmorDamageCap = 0.f;
+	/** La Rupture, les remparts et la Citadelle montent à chaque ennemi déjà touché par le même coup (`passive.resonance_per_hit`, au plus `resonance_max` fois) ; 0 : comme Godot. */
+	float ResonancePerHit = 0.f;
+	int32 ResonanceMax = 0;
 
 	// --- breche.json > dash (Bélier) et dash_attack (onde d'arrivée) ---
 	float RamSpeed = 0.f;

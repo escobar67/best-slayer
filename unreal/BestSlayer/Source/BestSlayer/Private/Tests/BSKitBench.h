@@ -34,6 +34,8 @@ namespace BSKitBench
 	struct FRate
 	{
 		double Melee = 0.0, Skill = 0.0, Blows = 0.0;
+		/** D'où viennent les dégâts d'un combat seul (pas des moyennes). */
+		std::map<std::string, double> Tags;
 		double Sum() const { return Melee + Skill; }
 	};
 
@@ -159,6 +161,7 @@ namespace BSKitBench
 		}
 		FRate Out;
 		H.Split(Out.Melee, Out.Skill);
+		for (const auto& Tag : H.ByTag()) { Out.Tags[Tag.first] = Tag.second / Plan.Seconds; }
 		Out.Blows = static_cast<double>(H.Reflex().CurrentSwing());
 		Out.Melee /= Plan.Seconds; Out.Skill /= Plan.Seconds; Out.Blows /= Plan.Seconds;
 		return Out;

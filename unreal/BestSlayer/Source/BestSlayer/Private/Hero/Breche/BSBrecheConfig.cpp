@@ -105,6 +105,8 @@ bool FBSBrecheConfig::Parse(const FBSFlatJson& Hero, const FBSFlatJson& Controll
 
 	Out.ArmorDamagePerPoint = H.Num(TEXT("passive.armor_damage_per_point"));
 	Out.ArmorDamageCap = H.Num(TEXT("passive.armor_damage_cap"));
+	Out.ResonancePerHit = Hero.NumberOr(TEXT("passive.resonance_per_hit"), 0.f);
+	Out.ResonanceMax = FMath::RoundToInt(Hero.NumberOr(TEXT("passive.resonance_max"), 0.f));
 
 	Out.RamSpeed = H.Num(TEXT("dash.speed"));
 	Out.RamTicks = H.Int(TEXT("dash.ticks"));

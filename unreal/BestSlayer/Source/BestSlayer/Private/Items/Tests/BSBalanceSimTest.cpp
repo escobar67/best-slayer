@@ -217,6 +217,12 @@ namespace BSBalanceSim
 		};
 		for (const auto& E : Specials.Entries) { if (E.Count > 0) { Count(E.Id, E.Count); } }
 		for (const FString& Gift : Gifts) { if (!Gift.StartsWith(TEXT("-"))) { Count(Gift, 1); } }
+		if (std::getenv("BS_TRACE") && World(bTuned).Kits.size() && bCap == false)
+		{
+			std::printf("TR %s boss %.0f+%.0f few %.0f+%.0f many %.0f+%.0f x%.2f sk x%.2f eff %.1f |", *Hero, K.Boss.Melee, K.Boss.Skill, K.Few.Melee, K.Few.Skill, K.Many.Melee, K.Many.Skill, MeleeX, SkillX, G.Boss.Effect);
+			for (const auto& KS : BSKitBench::KitStats()) { const FBSStatValue* V = S.Find(FString(KS.first)); if (V && FMath::Abs(V->Get() - V->Def.Base) > 1e-3f) { std::printf(" %s=%.2f", KS.first, V->Get()); } }
+			std::printf(" haste=%.2f cd=%.2f\n", Of(TEXT("attack_speed_mult")), Of(TEXT("skill_cooldown_mult")));
+		}
 		FPower P;
 		P.Boss = Scale().Boss * (K.Boss.Melee * MeleeX + K.Boss.Skill * SkillX * (1.0 + G.Boss.SkillCut) + G.Boss.Effect * Damage);
 		const double Melee = 0.5 * (K.Few.Melee + K.Many.Melee), Skill = 0.5 * (K.Few.Skill + K.Many.Skill);
@@ -544,6 +550,25 @@ BS_TEST(FBSBalanceKits, "BestSlayer.Equilibre.Kits")
 			}
 		}
 		FForgeRun R(Hero, true);
+		if (bSay)
+		{
+			// Fin de partie type : cadence, recharge, trois cartes de kit et l'arme aux deux tiers
+			FBSHeroStats Late = BSKitBench::Neutral(true, nullptr);
+			const auto Set = [&Late](const TCHAR* K, float V) { Late.Find(K)->Def.Base = V; };
+			Set(TEXT("attack_speed_mult"), 1.5f); Set(TEXT("skill_cooldown_mult"), 0.6f); Set(TEXT("dash_cooldown_mult"), 0.75f);
+			Set(TEXT("ember_count_add"), 3.f); Set(TEXT("shard_count_add"), 4.f); Set(TEXT("crescent_count_add"), 2.f); Set(TEXT("braise_detonation_mult"), 1.5f); Set(TEXT("braise_pulses_add"), 1.f);
+			Set(TEXT("seal_contained_mult"), 1.f); Set(TEXT("sword_reach_mult"), 1.3f); Set(TEXT("recall_cut_mult"), 1.6f); Set(TEXT("rust_marks_add"), 1.f); Set(TEXT("rempart_range_mult"), 1.24f);
+			Set(TEXT("rempart_guard_mult"), 1.5f); Set(TEXT("ram_wave_mult"), 1.18f); Set(TEXT("echo_damage_mult"), 1.4f); Set(TEXT("kick_cooldown_cut"), 0.3f); Set(TEXT("runner_dash_refund"), 0.3f); Set(TEXT("outbound_mark"), 1.f);
+			for (const int32 Foes : {1, 8})
+			{
+				BSKitBench::FFight Plan;
+				Plan.Foes = Foes;
+				const auto One = BSKitBench::Fight(BSKitBench::WhichOf(Hero), true, Late, {}, Plan, 11u);
+				std::printf("tard %-10s %d :", *FString(Hero), Foes);
+				for (const auto& Tag : One.Tags) { std::printf(" %s %.0f", Tag.first.c_str(), Tag.second); }
+				std::printf("\n");
+			}
+		}
 		const FPower Bare = Measure(Hero, true, true, R.Stats, FBSInventory(), {});
 		for (const FBSItemDef& Item : R.Data.Items.Catalog.Items)
 		{
@@ -553,6 +578,7 @@ BS_TEST(FBSBalanceKits, "BestSlayer.Equilibre.Kits")
 			const FPower With = Measure(Hero, true, true, Copy, FBSInventory(), {});
 			if (bSay) { std::printf("  carte %-10s %-30s boss %+.0f %% vague %+.0f %%\n", *FString(Hero), *Item.Id, 100.0 * (With.Boss / Bare.Boss - 1.0), 100.0 * (With.Wave / Bare.Wave - 1.0)); }
 		}
+		double Slow = 0.0;
 		for (const float Haste : {1.f, 1.5f, 2.f, 2.5f})
 		{
 			FBSHeroStats Fast = BSKitBench::Neutral(true, nullptr);
@@ -562,6 +588,8 @@ BS_TEST(FBSBalanceKits, "BestSlayer.Equilibre.Kits")
 			Plan.Hand = BSKitBench::EHand::Mash;
 			const auto Y = BSKitBench::Rate(Hero, true, &Fast, {}, Plan);
 			if (bSay) { std::printf("  cadence %-10s x%.1f : %.2f frappes/s, %.0f dégâts/s\n", *FString(Hero), Haste, Y.Blows, Y.Melee); }
+			if (Haste <= 1.f) { Slow = Y.Blows; }
+			else if (FMath::Abs(Haste - 2.f) < 0.01f) { BS_TRUE("à cadence double, au moins 60 % de frappes en plus pour chacun (I2)", Y.Blows >= 1.6 * Slow); }
 		}
 	}
 	BS_PASS;
@@ -662,6 +690,9 @@ BS_TEST(FBSBalanceReport, "BestSlayer.Equilibre.Rapport")
 		double GoldBefore = 0.0;
 		for (int32 Case = 0; Case < 4; ++Case)
 		{
+			// BS_CAS=3 : un seul joueur (0 à 3), pour régler vite
+			const char* Only = std::getenv("BS_CAS");
+			if (Asked > 0 && Only && std::atoi(Only) != Case) { continue; }
 			const bool bTuned = Case > 0;
 			const double Use = Case == 2 ? UseSlow : UseFast;
 			const FMeanOf M = Many(Hero, Runs, bTuned, Use, Case != 1 && bTuned);

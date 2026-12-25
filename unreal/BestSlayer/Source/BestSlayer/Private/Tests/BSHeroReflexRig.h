@@ -13,7 +13,9 @@
 #include "Hero/Demain9/BSDemain9Kit.h"
 #include "Hero/Severe/BSSevereKit.h"
 #include "Net/BSNetInput.h"
+#include <map>
 #include <memory>
+#include <string>
 
 namespace BSReflexRig
 {
@@ -96,6 +98,8 @@ namespace BSReflexRig
 		virtual double Dealt() const = 0;
 		/** Dégâts du combo et des ruées, puis ceux de la compétence et de l'ultime. */
 		virtual void Split(double& OutMelee, double& OutSkill) const = 0;
+		/** Dégâts par étiquette de coup, pour savoir d'où vient la puissance. */
+		virtual std::map<std::string, double> ByTag() const = 0;
 		virtual int32 HitsTagged(const char* Tag) const = 0;
 		/** Numéro de frappe et cible de chaque touche du combo ou de la ruée (FBSKitHit::Blow), dans l'ordre. */
 		struct FBlowHit { int32 Blow = 0; uint64 Target = 0; };
@@ -176,6 +180,13 @@ namespace BSReflexRig
 			return Sum;
 		}
 		template <typename TWorld>
+		static std::map<std::string, double> TagsOf(const TWorld& World)
+		{
+			std::map<std::string, double> Out;
+			for (const auto& L : World.Log) { Out[std::string(*L.Hit.Tag)] += L.Hit.Damage; }
+			return Out;
+		}
+		template <typename TWorld>
 		static void SplitOf(const TWorld& World, double& OutMelee, double& OutSkill)
 		{
 			for (const auto& L : World.Log) { (L.Hit.bSkill ? OutSkill : OutMelee) += L.Hit.Damage; }
@@ -248,6 +259,7 @@ namespace BSReflexRig
 		virtual void PlaceTarget(uint64 Target, const FVector& Feet) override { World.Find(Target)->Feet = Feet; }
 		virtual double Dealt() const override { return SumOf(World); }
 		virtual void Split(double& OutMelee, double& OutSkill) const override { SplitOf(World, OutMelee, OutSkill); }
+		virtual std::map<std::string, double> ByTag() const override { return TagsOf(World); }
 		virtual int32 HitsTagged(const char* Tag) const override { return World.CountTag(Tag); }
 		virtual TArray<FBlowHit> Blows() const override { return BlowsOf(World); }
 
@@ -322,6 +334,7 @@ namespace BSReflexRig
 		virtual void PlaceTarget(uint64 Target, const FVector& Feet) override { World.Find(Target)->Feet = Feet; }
 		virtual double Dealt() const override { return SumOf(World); }
 		virtual void Split(double& OutMelee, double& OutSkill) const override { SplitOf(World, OutMelee, OutSkill); }
+		virtual std::map<std::string, double> ByTag() const override { return TagsOf(World); }
 		virtual int32 HitsTagged(const char* Tag) const override { return World.CountTag(Tag); }
 		virtual TArray<FBlowHit> Blows() const override { return BlowsOf(World); }
 	};

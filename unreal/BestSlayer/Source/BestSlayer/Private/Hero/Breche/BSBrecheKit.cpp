@@ -988,8 +988,15 @@ bool FBSBrecheKit::HitOnce(uint64 Id, int32 Registry, const FImpact& Impact, con
 		return false;
 	}
 	Registries[Registry].Ids.Add(Id);
-	const bool bFirst = Registries[Registry].Ids.Num() == 1;
-	const FBSKitHitResult R = KitHit(Id, Impact, Origin);
+	const int32 Before = Registries[Registry].Ids.Num() - 1;
+	const bool bFirst = Before == 0;
+	FImpact Struck = Impact;
+	if (Impact.bConvergence || Impact.bSkill || Impact.Tag == TEXT("citadelle"))
+	{
+		// Acier résonant : chaque ennemi pris par le même coup le fait sonner plus fort pour le suivant
+		Struck.Damage *= 1.f + Config.ResonancePerHit * static_cast<float>(FMath::Min(Before, Config.ResonanceMax));
+	}
+	const FBSKitHitResult R = KitHit(Id, Struck, Origin);
 	if (R.Final <= 0)
 	{
 		return false;
