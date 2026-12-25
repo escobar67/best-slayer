@@ -72,13 +72,20 @@ struct BESTSLAYER_API FBSPvpHudConfig
 	} Rancune;
 	struct FCurses { float SpacingPx = 8.f, HeightPx = 30.f, TextPx = 18.f; } Curses;
 	/** Menu d'envois en deux temps (`sends`, propre à Unreal) : la famille, puis l'envoi. Sans familles : une seule grille. */
-	struct FMenu
+	struct FMenuSize
 	{
 		float LeftPx = 48.f, BottomPx = 40.f, WidthPx = 696.f, CellHPx = 150.f, GapPx = 8.f, IconPx = 80.f, HeadHPx = 42.f, DetailHPx = 98.f;
 		float PricePx = 28.f, NamePx = 20.f, TitlePx = 26.f, EffectPx = 20.f, KeyPx = 18.f, OpenS = 0.18f, IdleAlpha = 0.86f, WaitingAlpha = 0.65f;
+	};
+	struct FMenu : FMenuSize
+	{
 		/** Au plus quatre envois par famille : une direction de la croix chacun. */
 		struct FFamily { FString Id; TArray<FString> Kinds; };
 		TArray<FFamily> Families;
+		/** Écran plus étroit que NarrowBelowPx (4:3) : un menu bas, qui passe sous les pieds du héros. */
+		FMenuSize Narrow;
+		float NarrowBelowPx = 0.f;
+		const FMenuSize& At(float W) const { return W < NarrowBelowPx ? Narrow : *this; }
 	} Menu;
 	struct FMarkers { float HeightM = 2.55f, IconPx = 22.f, TextPx = 20.f, MarginPx = 48.f, RefreshS = 0.1f, EdgePadPx = 12.f, BarWPx = 72.f, BarHPx = 5.f; } Markers;
 	struct FCompact
@@ -386,6 +393,8 @@ public:
 private:
 	void OnEvent(const FBSPvpEvent& E, const FBSPvpMatch& Match, const FBSPvpHudFrame& Frame);
 	void UpdateCells(const FBSPvpMatch& Match, const FBSPvpHudFrame& Frame);
+	/** Désigne un envoi ; désigné une deuxième fois, il part. Chiffre et croix suivent la même règle : rien ne part d'un double appui. */
+	void AimAt(FBSPvpMatch& Match, int32 Index);
 	void OpenFamily(int32 Index);
 	void UpdateFoeItems(float Dt, const FBSPvpMatch& Match, const FBSPvpHudFrame& Frame);
 	void UpdateOverflow();

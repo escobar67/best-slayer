@@ -841,14 +841,16 @@ void UBSPvpHudWidget::ReadMonsters(FBSPvpVitalsFrame& Out, float Dt)
 	const double Side = BSWaveWorld::ToArena(Me->GetActorLocation(), D->GetActorLocation()).X;
 	for (const ABSPvpDirector::FBody& B : D->GetBodies())
 	{
-		const ABSEnemyBase* Foe = B.Enemy.Get();
+		ABSEnemyBase* Foe = B.Enemy.Get();
 		const FBSPvpMonster* M = Foe ? D->GetMatch()->FindMonster(B.Id) : nullptr;
 		if (!M || Side * static_cast<double>(BSDebordementRules::Side(M->Zone)) <= 0.0)
 		{
 			continue;
 		}
 		FBSRunHudFoe Bar;
-		if (!Sight.Read(*Foe, M->Entry.bElite || M->bMiniboss, Bar)) { continue; }
+		// Élite : ses affixes s'écrivent, comme en solo ; un mini-boss ou un Champion sans affixe garde sa barre large
+		if (!Sight.Read(*Foe, Bar)) { continue; }
+		Bar.bElite = Bar.bElite || M->Entry.bElite || M->bMiniboss;
 		if (bLook && !IsClearTo(FBSFoeBarsSight::Above(*Foe), Foe)) { HiddenBars.Add(B.Id); }
 		if (HiddenBars.Contains(B.Id)) { continue; }
 		Bar.bSent = M->bSent && Data->Vitals.bSentTeamColor;

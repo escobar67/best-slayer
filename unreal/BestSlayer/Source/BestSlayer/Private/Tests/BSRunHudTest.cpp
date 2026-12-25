@@ -26,6 +26,7 @@
 #include "UI/Menus/BSTextFit.h"
 
 #include "BSCrowdField.h"
+#include "BSCrowdMotion.h"
 #include "BSLangueProbe.h"
 #if defined(BS_CLOUD_TESTS)
 #include "BSItemsJsonFixture.h"
@@ -971,14 +972,28 @@ BS_TEST(FBSRunHudSignalsTest, "BestSlayer.Interface.TeamSignals")
 			// Aperçu : barre, annonce et viseur au gabarit du HUD de combat
 			FRecorder C(W);
 			const float Mid = W * 0.5f;
-			C.Text(Mid, 60.f, BS_TR("Le Contremaître"), BSMenuDraw::Title(30.f).Aligned(EBSMenuAlign::Center));
-			C.Text(Mid - 347.f, 88.f, FString(TEXT("PHASE II")), BSMenuDraw::Label(18.f, BSMenuTint::Soft));
-			C.Box({Mid - 360.f, 100.f, 720.f, 26.f}, FBSMenuColor{0.05f, 0.03f, 0.03f, 0.95f});
-			C.Box({Mid - 357.f, 103.f, 470.f, 20.f}, FBSMenuColor{0.55f, 0.1f, 0.08f, 1.f});
-			C.Box({Mid - 110.f, 146.f, 220.f, 8.f}, FBSMenuColor{0.85f, 0.8f, 0.68f, 0.8f});
-			C.Box({Mid - 380.f, 174.f, 760.f, 116.f}, BSMenuTint::InkGround.WithA(0.6f));
-			C.Text(Mid, 228.f, FString(TEXT("PHASE II")), BSMenuDraw::Title(44.f, BSMenuTint::Copper).Aligned(EBSMenuAlign::Center));
-			C.Text(Mid, 268.f, BS_TR("Le Contremaître"), BSMenuDraw::Body(20.f).Aligned(EBSMenuAlign::Center));
+			FBSBossBarModel Chief;
+			Chief.Start({0.66f, 0.33f}, 1.f);
+			Chief.SetStagger(62.f, 100.f);
+			for (int32 I = 0; I < 200; ++I) { Chief.Update(600.f, 1000.f, 0.016f); }
+			FBSRunHudBoss::From(BS_TR("Le Contremaître"), FBSHudTuning()).Paint(C, Chief, 1.f, 1.f, 1.f);
+			FBSRunHudNewsQueue Queue;
+			FBSRunHudNews News;
+			News.Kind = EBSAnnounce::Phase;
+			News.Title = TEXT("PHASE II");
+			News.Sub = BS_TR("Le Contremaître");
+			Queue.Say(News);
+			Queue.Update(false, 0.f);
+			Queue.Update(false, 0.7f);
+			FBSMenuRect Plate;
+			BSRunHudAnnounce::Paint(C, Queue, FBSRunHudBoss().Bottom(1.f) + 12.f, true, 1.f, false, &Plate);
+			const FBSMenuRect Life = FBSRunHudBoss().Bar(W, 1.f);
+			for (int32 I = 0; I < Spots.Num(); ++I)
+			{
+				if (Spots[I].Lead >= 0) { continue; }
+				const FBSMenuRect R = BSRunHudSignals::Footprint(Spots[I], Four[I], T, W);
+				for (const FBSMenuRect& O : {Life, Plate}) { BS_FALSE("ni sur la vraie barre, ni sur la vraie annonce", R.X < O.Right() && O.X < R.Right() && R.Y < O.Bottom() && O.Y < R.Bottom()); }
+			}
 			C.Box({Mid - 2.f, 538.f, 4.f, 4.f}, BSMenuTint::Ink);
 			BSRunHudSignals::PaintSpots(C, Spots, Four, T, World().Menu.PlayerColors, Busy, 1.f, false);
 			C.Save(W < 1500.f ? "hud_signaux_boss_4_3" : (W > 2000.f ? "hud_signaux_boss_21_9" : "hud_signaux_boss"));
@@ -1719,6 +1734,8 @@ BS_TEST(FBSFoeBarsCrowdTest, "BestSlayer.Interface.CrowdBarsStayReadable")
 		FBSFoeBars Bars;
 		Bars.Configure(Now);
 		Bars.Update(Foes, FBSMenuRect{}, Sight, 0.016f);
+		BS_EQ("un balayage n'ouvre rien : les Élites seulement", BSCrowdField::Shown(Bars), 3 - (Foes[FBSFoeBars::Aimed(Foes, Sight, Now.AimPx)].bElite ? 0 : 1));
+		for (int32 I = 0; I < 10; ++I) { Bars.Update(Foes, FBSMenuRect{}, Sight, 0.016f); }
 		BS_EQ("blessés au loin, jamais frappés sous mes yeux : visé et Élites seulement", BSCrowdField::Shown(Bars), 3);
 		for (FBSRunHudFoe& F : Foes) { F.Health -= 0.1f; }
 		TArray<uint32> First;
@@ -1732,7 +1749,7 @@ BS_TEST(FBSFoeBarsCrowdTest, "BestSlayer.Interface.CrowdBarsStayReadable")
 				BS_TRUE("les mêmes barres d'une image à l'autre", I == 0 || !B.bPicked || First.Contains(B.Foe.Key));
 			}
 		}
-		BS_TRUE("un petit nombre", BSCrowdField::Shown(Bars) >= 5 && BSCrowdField::Shown(Bars) <= Now.Max);
+		BS_TRUE("un petit nombre", BSCrowdField::Shown(Bars) >= 5 && BSCrowdField::Shown(Bars) <= Now.Max + Now.Spare);
 		const int32 Aim = FBSFoeBars::Aimed(Foes, Sight, Now.AimPx);
 		BS_TRUE("quelqu'un sous le viseur", Aim >= 0);
 		for (const FBSFoeBars::FBar& B : Bars.All())
@@ -1755,6 +1772,50 @@ BS_TEST(FBSFoeBarsCrowdTest, "BestSlayer.Interface.CrowdBarsStayReadable")
 	TArray<FBSRunHudFoe> Two = BSCrowdField::Foes(1920.f);
 	Two[8].bLocked = true;
 	BS_EQ("la cible verrouillée passe avant", FBSFoeBars::Aimed(Two, {960.f, 540.f}, 14.f), 8);
+	BS_PASS;
+}
+#endif
+
+#if defined(BS_CLOUD_TESTS)
+/** La même foule, en mouvement : une barre ne clignote pas, un coup qui se charge se voit toujours. */
+BS_TEST(FBSFoeBarsMotionTest, "BestSlayer.Interface.CrowdBarsHoldStill")
+{
+	using namespace BSRunHudTestUtil;
+	FBSFoeBarsTuning Now;
+	Now.Load(TunedHud());
+	struct FTry { const char* Name; float W; int32 Fps; double HitEveryS; };
+	for (const FTry& T : {FTry{"16:9", 1920.f, 60, 0.45}, FTry{"4:3", 1440.f, 60, 0.45}, FTry{"21:9", 2520.f, 60, 0.45}, FTry{"16:9 rapide", 1920.f, 60, 0.35}, FTry{"16:9 à 30 images", 1920.f, 30, 0.45}, FTry{"16:9 à 144 images", 1920.f, 144, 0.45}})
+	{
+		const BSCrowdMotion::FSeen S = BSCrowdMotion::Watch(Now, T.W, T.Fps, 4, T.HitEveryS);
+		BSCrowdMotion::Say(T.Name, S);
+		BS_TRUE("aucune barre ne clignote", S.Flash <= 0.1 && S.Gap <= 0.1);
+		BS_TRUE("aucun nom d'Élite ne clignote", S.NameFlash <= 0.05);
+		BS_TRUE("un coup qui se charge a toujours sa barre ou sa marque", S.WindupNothing <= 0.0);
+		BS_TRUE("les Élites gardent leur barre", S.EliteNoBar <= 0.02);
+		BS_TRUE("elles se croisent à peine", S.Covered <= 0.06);
+		BS_TRUE("un petit nombre", S.Mean <= 8.5);
+	}
+	// Quinze coups en même temps : plus que de places ; ceux qui restent sans barre portent la marque rouge
+	FPlay P(TEXT("fantassin"), {});
+	FBSRunHudBoard B;
+	FBSRunHudTuning All;
+	All.Foes = Now;
+	B.Configure(All, World().Menu.Texts);
+	FBSRunHudView V = HudView(P);
+	V.Foes = BSCrowdField::Foes(1920.f);
+	V.Reticle = {960.f, 540.f};
+	for (int32 I = 0; I < V.Foes.Num(); I += 2) { V.Foes[I].bWindup = true; }
+	for (int32 I = 0; I < 120; ++I) { B.Update(V, 1.f / 60.f); }
+	int32 Marked = 0;
+	for (const FBSFoeBars::FBar& Bar : B.FoeBars().All())
+	{
+		if (Bar.Foe.bWindup) { BS_TRUE("barre ou marque", Bar.bPicked || Bar.bMarked); }
+		Marked += Bar.bMarked ? 1 : 0;
+	}
+	BS_TRUE("des marques prennent le relais", Marked > 0);
+	FRecorder C(1920.f);
+	B.PaintFoes(C, 1.f);
+	C.Save("hud_coups_charges");
 	BS_PASS;
 }
 #endif
@@ -2279,12 +2340,13 @@ namespace BSRarityBlindUtil
 		const float Z = Bend((0.0193f * O[0] + 0.1192f * O[1] + 0.9505f * O[2]) / 1.08883f);
 		return {116.f * Y - 16.f, 500.f * (X - Y), 200.f * (Y - Z)};
 	}
-	inline float Gap(const FString& One, const FString& Other, int32 Kind)
+	inline float Gap(const FBSMenuColor& One, const FBSMenuColor& Other, int32 Kind)
 	{
-		const FLab P = See(BSMenuRarity::Color(One), Kind);
-		const FLab Q = See(BSMenuRarity::Color(Other), Kind);
+		const FLab P = See(One, Kind);
+		const FLab Q = See(Other, Kind);
 		return FMath::Sqrt(FMath::Square(P.L - Q.L) + FMath::Square(P.A - Q.A) + FMath::Square(P.B - Q.B));
 	}
+	inline float Gap(const FString& One, const FString& Other, int32 Kind) { return Gap(BSMenuRarity::Color(One), BSMenuRarity::Color(Other), Kind); }
 }
 
 BS_TEST(FBSRarityBlindTest, "BestSlayer.Interface.RaretesDaltonisme")

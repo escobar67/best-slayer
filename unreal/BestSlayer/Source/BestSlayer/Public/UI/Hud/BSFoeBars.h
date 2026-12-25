@@ -41,10 +41,22 @@ struct FBSFoeBarsTuning
 {
 	/** Barres montrées à la fois ; 0 : toutes, sans tri ni écart. */
 	int32 Max = 0;
+	/** Places gardées libres pour les ennemis qui chargent un coup ; et barres en plus, le temps qu'une barre toute neuve ait été vue. */
+	int32 Spare = 0;
 	/** Secondes pendant lesquelles un ennemi frappé garde sa barre. */
 	float HitS = 2.5f;
 	/** Avance d'une barre déjà montrée sur une nouvelle (s) : les barres ne sautent pas d'un ennemi à l'autre. */
 	float KeepS = 0.8f;
+	/** Une barre qui vient de paraître reste au moins ce temps ; de même un nom d'Élite, montré ou retiré (s). */
+	float HoldS = 0.f;
+	/** Une barre qui vient de s'éteindre attend ce temps avant de revenir (s). */
+	float RestS = 0.f;
+	/** Montée de plus laissée à une barre déjà montrée, avant de la retirer (px). */
+	float SlackPx = 0.f;
+	/** Visée tenue ce temps avant qu'une barre s'ouvre : balayer la foule n'en allume pas. */
+	float AimOpenS = 0.f;
+	/** Une Élite plus loin que cette échelle passe après un ennemi ordinaire qui charge un coup. */
+	float EliteNear = 0.f;
 	/** Largeur : celle du corps × BodyK, entre ces bornes (px). */
 	float BodyK = 1.1f;
 	float MinPx = 40.f;
@@ -54,6 +66,8 @@ struct FBSFoeBarsTuning
 	/** Vide entre deux barres, et montée au plus avant de céder la place (px). */
 	float GapPx = 5.f;
 	float LiftPx = 48.f;
+	/** Sans place au-dessus : descente au plus, sur le corps (px). */
+	float DropPx = 0.f;
 	/** Descente au plus pour rester sous une plaque du haut de l'écran (barre du boss, annonce, alliés). */
 	float DuckPx = 90.f;
 	float FadeS = 0.12f;
@@ -87,8 +101,18 @@ public:
 		float Lift = 0.f;
 		bool bSeen = false;
 		bool bPicked = false;
+		/** Montrée à l'image d'avant. */
+		bool bWas = false;
 		/** Son nom d'Élite a la place de s'écrire. */
 		bool bNamed = true;
+		/** Depuis quand elle est montrée, son nom écrit ou non, et l'ennemi visé (s). */
+		float PickedS = 0.f;
+		float GoneS = 100.f;
+		float NamedS = 0.f;
+		float AimS = 0.f;
+		/** Il charge un coup et n'a pas de barre : une petite marque, ici. */
+		bool bMarked = false;
+		FBSMenuPoint Mark;
 	};
 
 	void Configure(const FBSFoeBarsTuning& In) { Tuning = In; }
@@ -99,6 +123,8 @@ public:
 	/** Opacité de la barre d'un ennemi : elle s'efface quand elle couvre le héros. */
 	float Veil(uint32 Key) const;
 	const TArray<FBar>& All() const { return Bars; }
+	/** Place d'une marque de coup qui se charge : une pointe vers l'ennemi, une barre derrière, comme les flèches de danger. */
+	static FBSMenuRect MarkRoom(const FBSMenuPoint& At);
 	/** Barre et nom d'une Élite, à leur place. */
 	FBSMenuRect Place(const FBar& B) const;
 	FBSMenuRect NameRoom(const FBar& B) const;

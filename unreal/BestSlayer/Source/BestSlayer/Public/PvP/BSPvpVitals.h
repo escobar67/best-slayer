@@ -153,6 +153,8 @@ public:
 	/** Vie, capacités, boss, K.O., avec le bandeau. */
 	void DrawScreen(IBSPvpCanvas& C) const;
 
+	/** Taille de HUD choisie par le joueur : lame, capacités, Rancune, niveau, bourse et sons écrits, depuis le bas de l'écran. */
+	static float Zoom();
 	/** Bloc du héros (lame, plaques et touches), à droite du milieu comme en solo : envois, cartes et messages s'arrêtent à lui. */
 	static FBSMenuRect Block(float W);
 	/** Une plaque : 0 esquive, 1 compétence, 2 ultime, 3 la Rancune (BSPvpHudView). */

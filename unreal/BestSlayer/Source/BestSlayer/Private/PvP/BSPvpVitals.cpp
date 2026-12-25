@@ -3,6 +3,7 @@
 #include "Core/BSLangue.h"
 #include "Hero/Common/BSFlatJson.h"
 #include "PvP/BSPvpForgeBand.h"
+#include "UI/BSComfort.h"
 #include "UI/Hud/BSRunHudBoss.h"
 
 namespace BSPvpVitalsImpl
@@ -146,35 +147,40 @@ void FBSPvpVitals::Update(float Dt, const FBSPvpVitalsFrame& InFrame)
 	Frame = InFrame;
 }
 
-FBSMenuRect FBSPvpVitals::Block(float W) { return BSRunHudGauges::Room(W, FBSRunHudGaugeLayout(), 1.f); }
+float FBSPvpVitals::Zoom() { return BSComfort::Get().HudScale; }
+
+FBSMenuRect FBSPvpVitals::Block(float W) { return BSRunHudGauges::Room(W, FBSRunHudGaugeLayout(), Zoom()); }
 
 FBSMenuRect FBSPvpVitals::Slot(float W, int32 Index)
 {
 	const FBSRunHudGaugeLayout L;
-	return FBSMenuRect{W * 0.5f + L.Side + (L.SlotPx + L.SlotGap) * static_cast<float>(Index), L.BladeY + 26.f, L.SlotPx, L.SlotPx};
+	const float K = Zoom();
+	return FBSMenuRect{W * 0.5f + (L.Side + (L.SlotPx + L.SlotGap) * static_cast<float>(Index)) * K, IBSPvpCanvas::Height - (IBSPvpCanvas::Height - L.BladeY - 26.f) * K, L.SlotPx * K, L.SlotPx * K};
 }
 
 FBSMenuRect FBSPvpVitals::Corner(float W)
 {
 	const FBSRunHudGaugeLayout L;
-	const float X = L.Left - 10.f;
-	return FBSMenuRect{X, L.BarTop - 76.f, Block(W).X - 10.f - X, IBSPvpCanvas::Height - L.BarTop + 36.f};
+	const float K = Zoom();
+	const float X = (L.Left - 10.f) * K;
+	return FBSMenuRect{X, IBSPvpCanvas::Height - (IBSPvpCanvas::Height - L.BarTop + 76.f) * K, Block(W).X - 10.f - X, (IBSPvpCanvas::Height - L.BarTop + 36.f) * K};
 }
 
 void FBSPvpVitals::DrawWorld(IBSPvpCanvas& C) const
 {
-	C.SetLayer(1.f, 0.f);
+	C.SetDim(BSComfort::Get().HudOpacity);
 	BSPvpDraw::OnMenus(C, [&](IBSMenuCanvas& Menu) { Board.PaintFoes(Menu, 1.f); });
 	DrawAim(C);
 	DrawNear(C);
 	DrawHurt(C);
 	DrawThreats(C);
 	C.Flush();
+	C.SetDim(1.f);
 }
 
 void FBSPvpVitals::DrawScreen(IBSPvpCanvas& C) const
 {
-	C.SetLayer(1.f, 0.f);
+	C.SetDim(BSComfort::Get().HudOpacity);
 	DrawHealth(C);
 	DrawForgeSign(C);
 	if (Boss.IsRevealed())
@@ -187,6 +193,7 @@ void FBSPvpVitals::DrawScreen(IBSPvpCanvas& C) const
 		BSPvpDraw::OnMenus(C, [&](IBSMenuCanvas& Menu) { Bar.Paint(Menu, Boss, 1.f, 1.f, 1.f); });
 	}
 	DrawCaptions(C);
+	C.SetDim(1.f); // à terre ou devant une question, tout se lit en plein
 	DrawDown(C);
 	DrawQuit(C);
 	C.SetLayer(1.f, 0.f);
@@ -225,9 +232,9 @@ void FBSPvpVitals::DrawHealth(IBSPvpCanvas& C) const
 	V.HeatMax = Frame.Beat.HeatMax;
 	BSPvpDraw::OnMenus(C, [&](IBSMenuCanvas& Menu)
 	{
-		BSRunHudGauges::PaintVitals(Menu, L, V, 1.f, 1.f);
-		BSRunHudGauges::PaintSlots(Menu, L, Slots, FBSRunHudCrescents(), Frame.bDown ? 0.35f : 1.f, 1.f);
-		Board.Paint(Menu, 1.f, 1.f);
+		BSRunHudGauges::PaintVitals(Menu, L, V, 1.f, Zoom());
+		BSRunHudGauges::PaintSlots(Menu, L, Slots, FBSRunHudCrescents(), Frame.bDown ? 0.35f : 1.f, Zoom());
+		Board.Paint(Menu, 1.f, Zoom());
 	});
 }
 
@@ -239,16 +246,17 @@ void FBSPvpVitals::DrawForgeSign(IBSPvpCanvas& C) const
 	const float Fresh = bReduceMotion ? 0.f : FMath::Clamp(1.f - ForgeAge / 0.6f, 0.f, 1.f);
 	const float A = Frame.bForgeShut ? 0.4f : 1.f;
 	const FString Said = Texts->Get(TEXT("pvp.vitals.forge"));
-	const float Sw = C.TextWidth(Said, Tech, 21.f);
-	const float Kw = BSPvpDraw::KeycapWidth(C, Frame.ForgeKey, 18.f);
+	const float K = Zoom();
+	const float Sw = C.TextWidth(Said, Tech, 21.f * K);
+	const float Kw = BSPvpDraw::KeycapWidth(C, Frame.ForgeKey, 18.f * K);
 	// Même plaque et même ligne que les cartes en réserve, à leur droite
 	const FBSRunHudGaugeLayout L;
-	const FBSMenuRect R{L.Left - 10.f + (Frame.Offers > 0 ? 262.f : 0.f), L.BarTop - 60.f, Sw + Kw + 46.f, 38.f};
+	const FBSMenuRect R{(L.Left - 10.f + (Frame.Offers > 0 ? 262.f : 0.f)) * K, ViewH - (ViewH - L.BarTop + 60.f) * K, Sw + Kw + 46.f * K, 38.f * K};
 	C.Rect(R, FBSMenuColor{0.027f, 0.035f, 0.051f, 0.82f * A});
 	C.Rect(FBSMenuRect{R.X, R.Y, 3.f, R.H}, Steel.WithA(A));
-	C.Text(R.X + 16.f, R.Y + 5.f, Said, Tech, 21.f, Cfg.Pal.Ink.WithA(A));
-	const FBSMenuRect Cap{R.X + 28.f + Sw, R.Y + (R.H - BSPvpDraw::KeycapHeight(18.f)) * 0.5f, Kw, BSPvpDraw::KeycapHeight(18.f)};
-	BSPvpDraw::Keycap(C, Cap.X, Cap.Y, Frame.ForgeKey, 18.f, Cfg.Pal, A);
+	C.Text(R.X + 16.f * K, R.Y + 5.f * K, Said, Tech, 21.f * K, Cfg.Pal.Ink.WithA(A));
+	const FBSMenuRect Cap{R.X + 28.f * K + Sw, R.Y + (R.H - BSPvpDraw::KeycapHeight(18.f * K)) * 0.5f, Kw, BSPvpDraw::KeycapHeight(18.f * K)};
+	BSPvpDraw::Keycap(C, Cap.X, Cap.Y, Frame.ForgeKey, 18.f * K, Cfg.Pal, A);
 	if (Fresh > 0.f && !Frame.bForgeShut)
 	{
 		const FBSMenuRect F = Cap.Grow(10.f * (1.f - Fresh));
@@ -262,10 +270,10 @@ void FBSPvpVitals::DrawCaptions(IBSPvpCanvas& C) const
 	// Au-dessus de la lame, comme en solo ; cartes ou forge ouvertes, leur place est prise : au-dessus du niveau
 	FBSMenuRect Over = Block(C.Width());
 	Over.Y -= Frame.bAsked ? 92.f : 40.f; // la ligne des refus, puis celle des accords, passent entre les deux
-	if (Frame.bBandOpen || Frame.bForgeOpen) { Over = FBSMenuRect{Corner(C.Width()).X, Frame.Offers > 0 ? 890.f : 972.f, 400.f, 20.f}; }
+	if (Frame.bBandOpen || Frame.bForgeOpen) { Over = FBSMenuRect{Corner(C.Width()).X, IBSPvpCanvas::Height - (Frame.Offers > 0 ? 190.f : 108.f) * Zoom(), 400.f, 20.f}; }
 	const bool bWas = C.bExactText;
 	C.bExactText = true; // ils s'agrandissent en bloc
-	BSPvpDraw::OnMenus(C, [&](IBSMenuCanvas& Menu) { Captions.PaintOver(Menu, Over, 1.f, Frame.Ear, Frame.EarYaw, 1.f); });
+	BSPvpDraw::OnMenus(C, [&](IBSMenuCanvas& Menu) { Captions.PaintOver(Menu, Over, Zoom(), Frame.Ear, Frame.EarYaw, 1.f); });
 	C.bExactText = bWas;
 }
 
