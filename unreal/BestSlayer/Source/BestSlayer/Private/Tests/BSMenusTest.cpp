@@ -3220,6 +3220,31 @@ BS_TEST(FBSMenusHearthHubTest, "BestSlayer.Menus.Foyer.Parvis")
 		Back.Time = 30.f + FBSMenuHubOverlay::KindleS + 1.f;
 		BS_TRUE("puis elle parle", Back.IsSaying());
 	}
+	// Le gain dit son effet, entier, pour chaque carte et chaque mutateur du jeu, avec la ligne « Et aussi » la plus longue
+	int32 Told = 0;
+	for (const FBSMenuHearthNote& Note : Slice().HearthNotes)
+	{
+		FBSMenuHearthGain One = Won;
+		while (One.Lit.Num() > 3) { One.Lit.RemoveAt(One.Lit.Num() - 1); }
+		const bool bCard = Note.Id.StartsWith(TEXT("carte:"));
+		if (Note.Text.IsEmpty() || (!bCard && !Note.Id.StartsWith(TEXT("mutateur:")))) { continue; }
+		if (!bCard) { while (One.Lit.Num() > 1) { One.Lit.RemoveAt(One.Lit.Num() - 1); } }
+		One.Lit[0].Kind = bCard ? TEXT("carte") : TEXT("mutateur");
+		One.Lit[0].Target = Note.Id.Mid(bCard ? 6 : 9, Note.Id.Len());
+		FBSMenuHubOverlay Back(Slice());
+		Back.Time = 30.f;
+		Back.Kindle(One);
+		Back.Time = 32.f;
+		FRecorder R(1440.f);
+		Back.Paint(R);
+		FString Read;
+		for (const FRecorder::FLine& L : R.Lines) { Read += L.Text + FString(TEXT(" ")); }
+		const FString Flaw = Flaws(R);
+		if (!Flaw.IsEmpty() || !Read.Contains(Note.Text)) { std::printf("  %s : %s\n", BSSaveJson::ToUtf8(Note.Id).c_str(), BSSaveJson::ToUtf8(Flaw).c_str()); }
+		BS_TRUE("effet dit en entier", Flaw.IsEmpty() && Read.Contains(Note.Text));
+		++Told;
+	}
+	BS_TRUE("toutes les cartes y passent", Told > 60);
 	BS_TRUE("la vasque monte puis revient à sa taille", BSMenuHubLayout::FlareScale(0.4f) > 1.8f && BSMenuHubLayout::FlareScale(0.f) == 1.f && BSMenuHubLayout::FlareScale(BSMenuHubLayout::FlareS) == 1.f);
 	// Toutes les phrases de la Veilleuse tiennent
 	const FBSSaveValue& All = Data()["paroles"];

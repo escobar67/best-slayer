@@ -369,7 +369,9 @@ void FBSMenuHubOverlay::PaintKindle(IBSMenuCanvas& C) const
 	FBSMenuBreak B;
 	B.Kind = P.Kind;
 	B.Name = P.Name;
-	B.Use = BSMenuHearth::KindUse(P.Kind).IsEmpty() ? FString(TEXT("Elle se lit au Foyer.")) : BSMenuHearth::KindUse(P.Kind);
+	// Ce que le gain fait, avec ses chiffres ; à défaut, où le retrouver
+	const FString Effect = P.Kind == FString(TEXT("carte")) || P.Kind == FString(TEXT("mutateur")) ? Catalog.HearthNote(P.Kind, P.Target) : FString();
+	B.Use = !Effect.IsEmpty() ? Effect : BSMenuHearth::KindUse(P.Kind).IsEmpty() ? FString(TEXT("Elle se lit au Foyer.")) : BSMenuHearth::KindUse(P.Kind);
 	B.Art = Catalog.HearthArt(P.Kind, P.Target);
 	B.Tint = Kindled.LitColors.IsValidIndex(Best) ? Kindled.LitColors[Best] : Gold;
 	for (int32 I = 0; I < Kindled.Lit.Num(); ++I)

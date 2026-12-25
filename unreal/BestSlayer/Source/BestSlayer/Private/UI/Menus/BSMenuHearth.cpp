@@ -276,6 +276,8 @@ void BSMenuHearth::PaintBreak(IBSMenuCanvas& C, const FBSMenuRect& R, const FBSM
 	const float X = R.X + R.W * 0.49f;
 	const float W = R.Right() - 58.f - X;
 	const FBSMenuColor Shade{0.f, 0.f, 0.f, 0.75f};
+	// Suie sous les mots : une fissure qui passe dessous ne les coupe plus
+	C.Glow({X + 14.f, R.Y + 92.f, W - 40.f, R.H - 150.f}, 44.f, FBSMenuColor{0.03f, 0.026f, 0.022f, 0.82f});
 	C.Text(X, R.Y + 98.f, KindName(B.Kind), BSMenuDraw::Strong(21.f, Pale));
 	FBSMenuTextStyle Big = BSMenuDraw::Title(50.f, Ink);
 	TArray<FString> Lines = C.Wrap(B.Name, Big, W);
@@ -294,7 +296,11 @@ void BSMenuHearth::PaintBreak(IBSMenuCanvas& C, const FBSMenuRect& R, const FBSM
 		C.TextFit(X, Y, W, Lines[I], Big, 24.f);
 		Y += Big.Px * 0.94f;
 	}
-	Y = C.Paragraph(X, Y + 4.f, W, B.Use, BSMenuDraw::Body(21.f, Soft), 28.f, 3);
+	// L'effet entier, toujours : un texte long se resserre au lieu d'être coupé
+	const float Floor = R.Bottom() - (B.Others.IsEmpty() ? 26.f : 88.f);
+	float Px = 21.f;
+	while (Px > 18.f && Y + 4.f + static_cast<float>(C.Wrap(B.Use, BSMenuDraw::Body(Px, Soft), W).Num() - 1) * Px * 1.32f > Floor) { Px -= 1.f; }
+	Y = C.Paragraph(X, Y + 4.f, W, B.Use, BSMenuDraw::Body(Px, Soft), Px * 1.32f, 6);
 	if (!B.Others.IsEmpty()) { C.Paragraph(X, FMath::Max(Y + 12.f, R.Bottom() - 66.f), W, B.Others, BSMenuDraw::Body(19.f, BSMenuTint::Steel), 25.f, 2); }
 }
 
