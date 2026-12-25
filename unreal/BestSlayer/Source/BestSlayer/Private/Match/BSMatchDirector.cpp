@@ -1003,6 +1003,7 @@ void ABSMatchDirector::PlayWaveEvent(const FBSWaveEvent& E)
 			if (ABSEnemyBase* Enemy = BSWaveWorld::SpawnOrder(GetWorld(), Order, Center, *Ground, Heroes, this))
 			{
 				Enemy->OnDied.AddUniqueDynamic(this, &ABSMatchDirector::HandleEnemyDied);
+				Enemy->OnLeft.AddUniqueDynamic(this, &ABSMatchDirector::HandleEnemyLeft);
 				Enemies.Add(Enemy);
 				if (bEntrance) { Enemy->StandGuard(true); } // la garde du boss attend la fin de son entrée
 				Meet.Watch(Enemy);
@@ -1193,14 +1194,15 @@ void ABSMatchDirector::ClearForBoss(const ABSBossBase& Arriving, const FVector& 
 		Near = FMath::Min(Near, Gap);
 		Far = FMath::Max(Far, Gap);
 	}
-	// L'aimant du Recycleur et la bouche de la Faille sont au-dessus du sol
-	const FVector Heart = Feet + FVector(0.0, 0.0, Tuning.Style == EBSExitStyle::Magnet || Tuning.Style == EBSExitStyle::Rift ? 280.0 : 0.0);
+	const FVector Heart = Tuning.HeartOver(Feet);
+	const FBSMatchConfig& Limits = Run->GetState().GetConfig();
+	const FBSExitArena Arena{GetActorLocation(), (Limits.ArenaRadius > 0.f ? Limits.ArenaRadius : Limits.ArenaHalfSize) * 100.f, Limits.ArenaRadius > 0.f};
 	for (const TWeakObjectPtr<ABSEnemyBase>& Enemy : Enemies)
 	{
 		if (!Enemy.IsValid() || Enemy->IsDead()) { continue; }
 		const FVector At = Enemy->GetActorLocation() - FVector(0.0, 0.0, Enemy->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
 		const float Rank = Far - Near > 1.0 ? static_cast<float>((FVector::Dist2D(At, Feet) - Near) / (Far - Near)) : 0.f;
-		Enemy->BeginExit(FBSSurvivorExit::Plan(Tuning, At, Heart, Rank));
+		Enemy->BeginExit(FBSSurvivorExit::Plan(Tuning, At, Heart, Rank, Arena));
 	}
 	for (TActorIterator<ABSEnemyProjectile> It(GetWorld()); It; ++It)
 	{
@@ -1339,12 +1341,7 @@ void ABSMatchDirector::HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero)
 		return;
 	}
 	const FVector Feet = Enemy->GetActorLocation() - FVector(0.f, 0.f, Enemy->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
-	const bool bLeft = Enemy->HasLeft();
-	if (bLeft)
-	{
-		// Chassé par le boss : pas une élimination, mais son expérience reste à l'équipe
-	}
-	else if (bKilledByHero)
+	if (bKilledByHero)
 	{
 		const int32 Winner = CreditOf(Enemy->GetKiller());
 		Run->NoteEnemyKilled(Winner);
@@ -1366,20 +1363,27 @@ void ABSMatchDirector::HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero)
 	const FBSEliteTables* Elites = !Enemy->IsLeaving() && !Info->bElite && Run->LastWord() ? UBSEliteDataSubsystem::Find(this) : nullptr;
 	if (Elites) { ABSEliteZone::SpawnZone(GetWorld(), BSEliteRules::AtWave(Elites->Affixes.Burst, Enemy->DamageScale), Enemy->GetActorLocation(), Enemy); }
 	if (!Info->bElite && !Enemy->IsLeaving()) { Run->Relay(Enemy->EnemyId.ToString(), BSWaveWorld::ToArena(Feet, GetActorLocation())); }
-	const UGameInstance* Game = GetGameInstance();
-	const UBSGameDataSubsystem* Data = Game ? Game->GetSubsystem<UBSGameDataSubsystem>() : nullptr;
-	const FBSEnemyData* Type = Data ? Data->FindEnemy(Enemy->EnemyId) : nullptr;
 	FBSKillLoot Kill;
-	Kill.Xp = BSMatchPlay::KillXp(Type ? Type->GetNumber(TEXT("xp"), 1.f) : 1.f, Info->XpMult, Info->XpScale);
-	Kill.Xp = Run->GetTwist().KillXp(Kill.Xp, XpCarry);
-	if (bLeft)
-	{
-		P->DropXp(FloorAt(BSWaveWorld::ToArena(Feet, GetActorLocation())), Kill.Xp);
-		return;
-	}
+	Kill.Xp = XpOf(*Enemy, *Info);
 	Kill.bElite = Info->bElite;
 	Kill.Affix = Info->Affix;
 	P->DropForKill(Feet, Kill, Info->Wave);
+}
+
+int32 ABSMatchDirector::XpOf(const ABSEnemyBase& Enemy, const UBSWaveSpawnInfo& Info)
+{
+	const UGameInstance* Game = GetGameInstance();
+	const UBSGameDataSubsystem* Data = Game ? Game->GetSubsystem<UBSGameDataSubsystem>() : nullptr;
+	const FBSEnemyData* Type = Data ? Data->FindEnemy(Enemy.EnemyId) : nullptr;
+	const auto Xp = BSMatchPlay::KillXp(Type ? Type->GetNumber(TEXT("xp"), 1.f) : 1.f, Info.XpMult, Info.XpScale);
+	return Run->GetTwist().KillXp(Xp, XpCarry);
+}
+
+void ABSMatchDirector::HandleEnemyLeft(ABSEnemyBase* Enemy)
+{
+	const UBSWaveSpawnInfo* Info = Enemy ? UBSWaveSpawnInfo::Of(Enemy) : nullptr;
+	UBSProgressionSubsystem* P = Progress.Get();
+	if (Info && P && IsRunning() && !bFinished) { P->DropXp(FloorAt(BSWaveWorld::ToArena(Enemy->GetExit().From, GetActorLocation())), XpOf(*Enemy, *Info)); }
 }
 
 // --- Fin de partie --------------------------------------------------------------------------------------------------

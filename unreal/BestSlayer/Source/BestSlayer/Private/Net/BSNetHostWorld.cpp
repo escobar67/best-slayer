@@ -934,8 +934,13 @@ void FBSNetHostWorld::ScanFoes()
 		if (!F.bDead && Enemy->IsDead())
 		{
 			F.bDead = true;
+			if (Enemy->HasLeft())
+			{
+				R.Kill(F.Id, 0, BSNetExit::ToNet(Enemy->GetExit().Style));
+				continue;
+			}
 			const bool bFuse = Enemy->EnemyId == TEXT("petard") && Enemy->GetHealth() > 0.f;
-			FSeat* Seat = bFuse || Enemy->HasLeft() ? nullptr : FindSeat(F.LastHitter);
+			FSeat* Seat = bFuse ? nullptr : FindSeat(F.LastHitter);
 			if (Seat) { ++Seat->Kills; }
 			R.Kill(F.Id, Seat ? -F.LastHitter : 0, bFuse ? EBSNetKill::Fuse : EBSNetKill::Hit);
 		}

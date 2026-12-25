@@ -4,6 +4,7 @@
 #include "Net/BSNetWire.h"
 #include "Net/BSNetGuestScreens.h"
 #include "BSNetTestKit.h"
+#include "Enemies/BSSurvivorExit.h"
 
 #if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
 
@@ -250,6 +251,20 @@ BS_TEST(FBSNetMatchTest, "BestSlayer.Net.Match")
 	T.Run(1.0);
 	BS_EQ("une mort montrée une fois", T.B.Game.Kills, 1);
 	BS_EQ("et retirée", T.B.World.Count(), 39);
+	BS_TRUE("avec son auteur", T.B.Game.HowSeen == EBSNetKill::Hit && T.B.Game.KillerSeen == 2);
+	// Un survivant chassé par le boss : l'invité sait qu'il part, comment, et que personne ne l'a tué
+	for (int32 Style = 1; Style <= static_cast<int32>(EBSExitStyle::Rift); ++Style)
+	{
+		const EBSExitStyle Out = static_cast<EBSExitStyle>(Style);
+		const int32 Leaver = T.Host.Game.Enemies[0];
+		T.Host.Game.Enemies.RemoveAt(0);
+		T.Host.Session.World()->Kill(Leaver, 0, BSNetExit::ToNet(Out));
+		T.Host.Session.World()->Remove(Leaver);
+		T.Run(0.5);
+		BS_TRUE("départ et non mort, chez A comme chez B", BSNetExit::FromNet(T.A.Game.HowSeen) == Out && BSNetExit::FromNet(T.B.Game.HowSeen) == Out);
+		BS_EQ("sans auteur", T.B.Game.KillerSeen, 0);
+	}
+	BS_TRUE("les vraies morts n'en sont pas", BSNetExit::FromNet(EBSNetKill::Hit) == EBSExitStyle::None && BSNetExit::FromNet(EBSNetKill::Fuse) == EBSExitStyle::None && BSNetExit::FromNet(EBSNetKill::Fall) == EBSExitStyle::None);
 	FBSNetEnded End;
 	End.Result = FBSNetEnded::EResult::Won;
 	End.Boss = 13;

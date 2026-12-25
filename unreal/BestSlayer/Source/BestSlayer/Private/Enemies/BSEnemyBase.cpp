@@ -209,6 +209,7 @@ TArray<AActor*> ABSEnemyBase::HeroesNear(const FVector& Center, float RadiusCm) 
 void ABSEnemyBase::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (bLeftArena) { StepGone(DeltaSeconds); }
 	if (IsDead())
 	{
 		return;
@@ -239,49 +240,69 @@ void ABSEnemyBase::BeginExit(const FBSSurvivorExit& Route)
 		return;
 	}
 	Exit = Route;
-	ExitT = 0.f;
+	ExitT = LastShiver = 0.f;
 	bStandGuard = false;
 	// L'étourdissement coupe tout ce qu'il préparait : bond, mèche, cône, fissures, deuxième attaque
 	SetPhase(EBSEnemyPhase::Stunned);
 	SetLateNow(false);
 	HideOmen();
 	DesiredVelocity = KnockbackVelocity = FVector::ZeroVector;
-	if (Route.Style == EBSExitStyle::Flee)
-	{
-		SetPhase(EBSEnemyPhase::Move);
-	}
-	else
-	{
-		GetCharacterMovement()->StopMovementImmediately();
-		GetCharacterMovement()->DisableMovement(); // sa place vient de la route, sans gravité ni bousculade
-	}
+	SetPhase(EBSEnemyPhase::Move); // sur ses jambes : il tremble, recule ou court
 }
 
 void ABSEnemyBase::StepExit(float Dt)
 {
 	ExitT += Dt;
-	if (Exit.IsOver(ExitT))
+	const FVector Feet = GetFeet();
+	const FVector Run = Exit.Run(ExitT, Feet);
+	if (Exit.Leaves(ExitT, Feet))
 	{
-		Health = 0.f; // parti pour de bon : ni butin perdu, ni mèche à finir
-		Die(false, false);
+		Leave(Exit.Gone(Feet, Run));
 		return;
 	}
-	if (Exit.Style == EBSExitStyle::Flee)
+	const bool bRuns = Exit.Style == EBSExitStyle::Flee && ExitT >= Exit.StartS;
+	Face(bRuns ? Run : Exit.Away * -1.0, Dt); // il recule en regardant ce qui arrive ; un fuyard lui tourne le dos
+	if (const float Shiver = Exit.Shiver(ExitT) - LastShiver; Shiver != 0.f)
 	{
-		const FVector Run = Exit.Run(ExitT);
-		Face(Run.IsNearlyZero() ? Exit.Away * -1.0 : Run, Dt); // il regarde la porte trembler, puis lui tourne le dos
-		ApplyDesiredVelocity(Run.IsNearlyZero() ? Run : SkirtObstacles(Separate(Run)), Dt);
-		Contacts.Reset();
-		bTouchedDecor = false;
-		PrevLocation = GetActorLocation();
-		CheckOutOfArena(Dt);
-		return;
+		AddActorWorldRotation(FRotator(0.0, static_cast<double>(Shiver), 0.0));
+		LastShiver += Shiver;
 	}
-	Face(Exit.Away * -1.0, Dt);
-	const FVector At = Exit.FeetAt(ExitT) + FVector(0.0, 0.0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
-	// Le souffle s'arrête au mur ; l'aimant et la Faille le tirent au travers de tout
-	SetActorLocation(At, Exit.Style == EBSExitStyle::Blast, nullptr, ETeleportType::None);
+	ApplyDesiredVelocity(bRuns ? SkirtObstacles(Separate(Run)) : Run, Dt);
+	Contacts.Reset();
+	bTouchedDecor = false;
 	PrevLocation = GetActorLocation();
+}
+
+void ABSEnemyBase::ShowLeaving(const FBSSurvivorExit& Route)
+{
+	if (!IsDead() && Route.IsOn()) { Leave(Route); }
+}
+
+void ABSEnemyBase::Leave(const FBSSurvivorExit& Route)
+{
+	Exit = Route;
+	ExitT = 0.f;
+	bLeftArena = true; // hors des règles dès maintenant ; la phase ne passe jamais à « mort » : ni dépouille, ni cri, ni gerbe
+	HideOmen();
+	SetTelegraph(0.f);
+	DesiredVelocity = KnockbackVelocity = FVector::ZeroVector;
+	GetCharacterMovement()->StopMovementImmediately();
+	GetCharacterMovement()->DisableMovement();
+	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	if (Route.Style == EBSExitStyle::Flee) { GetCharacterMovement()->Velocity = Route.Away * static_cast<double>(Route.SpeedCm); } // lue par l'animation
+	GoneScale = GetActorScale3D();
+	GoneFacing = FRotator(0.0, GetActorRotation().Yaw, 0.0);
+	OnLeft.Broadcast(this);
+	SetLifeSpan(Route.MoveS + 0.1f);
+}
+
+void ABSEnemyBase::StepGone(float Dt)
+{
+	ExitT += Dt;
+	const float Size = Exit.Size(ExitT);
+	const FVector At = Exit.FeetAt(ExitT) + FVector(0.0, 0.0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+	SetActorScale3D(GoneScale * static_cast<double>(Size));
+	SetActorLocationAndRotation(At, GoneFacing + FRotator(static_cast<double>(Exit.Tilt(ExitT)), 0.0, 0.0), false, nullptr, ETeleportType::TeleportPhysics);
 }
 
 void ABSEnemyBase::StepAI(float Dt)

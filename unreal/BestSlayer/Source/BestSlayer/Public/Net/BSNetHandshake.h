@@ -8,7 +8,7 @@ class FBSNetWriter;
 /** Identité d'un jeu : deux postes ne jouent ensemble que si tout est égal. */
 struct BESTSLAYER_API FBSNetBuild
 {
-	/** Version de ce protocole (109 : place du pas imposé dans les trames, chaleur dans l'accusé ; 110 : cause de la mort, boss et règles de partie dans le bilan ; 111 : forge de l'invité avec mutations, dettes, braises et relances ; 112 : Arpenteur, Bourdon et Glaneur, leurs coups et leurs jauges ; 113 : objets de duel, pris et en action ; 116 : boss déjà vus au salon, arrivée courte, épreuves du Banc et leurs poinçons, bilan d'équipe, boss restant et cause des K.O.). Les versions 1 à 6 sont celles du jeu Godot : les deux jeux ne se parlent pas. */
+	/** Version de ce protocole (109 : place du pas imposé dans les trames, chaleur dans l'accusé ; 110 : cause de la mort, boss et règles de partie dans le bilan ; 111 : forge de l'invité avec mutations, dettes, braises et relances ; 112 : Arpenteur, Bourdon et Glaneur, leurs coups et leurs jauges ; 113 : objets de duel, pris et en action ; 116 : boss déjà vus au salon, arrivée courte, épreuves du Banc et leurs poinçons, bilan d'équipe, boss restant et cause des K.O., départ sans mort des survivants). Les versions 1 à 6 sont celles du jeu Godot : les deux jeux ne se parlent pas. */
 	static constexpr int32 ProtocolVersion = 116;
 
 	int32 Protocol = ProtocolVersion;

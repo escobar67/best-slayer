@@ -19,14 +19,47 @@ FBSExitTuning FBSExitTuning::Load(const FBSFlatJson& Bosses, const FString& Boss
 	Out.MoveS = FMath::Max(Read(TEXT("move_s"), 1.f), 0.1f);
 	Out.SpeedMS = Read(TEXT("speed_ms"), 8.f);
 	Out.LiftM = Read(TEXT("lift_m"), 0.f);
+	Out.SprintMS = Read(TEXT("sprint_ms"), 0.f);
+	Out.BackMS = Read(TEXT("back_ms"), 0.f);
+	Out.ShiverDeg = Read(TEXT("shiver_deg"), 0.f);
 	return Out;
 }
 
-FBSSurvivorExit FBSSurvivorExit::Plan(const FBSExitTuning& Tuning, const FVector& Feet, const FVector& Centre, float Rank)
+namespace BSSurvivorExitDetail
+{
+	/** Temps de comprendre avant de reculer (s). */
+	constexpr float NoticeS = 0.25f;
+	/** Part de la course passée à trouver sa vitesse. */
+	constexpr float Stumble = 0.25f;
+	constexpr double AtEdgeCm = 80.0;
+	constexpr int32 Ways = 24;
+
+	float Ease(float U)
+	{
+		const float K = FMath::Clamp(U, 0.f, 1.f);
+		return K * K * (3.f - 2.f * K);
+	}
+}
+
+float FBSExitArena::ToEdge(const FVector& At, const FVector& Dir) const
+{
+	const double X = At.X - Middle.X, Y = At.Y - Middle.Y, Half = static_cast<double>(HalfCm);
+	if (bRound)
+	{
+		const double B = X * Dir.X + Y * Dir.Y, Out = X * X + Y * Y - Half * Half;
+		return Out >= 0.0 ? 0.f : static_cast<float>(-B + FMath::Sqrt(B * B - Out));
+	}
+	if (FMath::Abs(X) >= Half || FMath::Abs(Y) >= Half) { return 0.f; }
+	const double AlongX = FMath::Abs(Dir.X) > 1e-6 ? ((Dir.X > 0.0 ? Half : -Half) - X) / Dir.X : 1e9;
+	const double AlongY = FMath::Abs(Dir.Y) > 1e-6 ? ((Dir.Y > 0.0 ? Half : -Half) - Y) / Dir.Y : 1e9;
+	return static_cast<float>(FMath::Min(AlongX, AlongY));
+}
+
+FBSSurvivorExit FBSSurvivorExit::Plan(const FBSExitTuning& Tuning, const FVector& Feet, const FVector& Centre, float Rank, const FBSExitArena& Arena)
 {
 	FBSSurvivorExit Out;
 	Out.Style = Tuning.Style;
-	Out.From = Feet;
+	Out.From = Out.Edge = Feet;
 	Out.Heart = Centre;
 	const FVector Gap(Feet.X - Centre.X, Feet.Y - Centre.Y, 0.0);
 	Out.Away = Gap.Size() > 1.0 ? Gap.GetSafeNormal() : FVector(1, 0, 0);
@@ -34,26 +67,84 @@ FBSSurvivorExit FBSSurvivorExit::Plan(const FBSExitTuning& Tuning, const FVector
 	Out.MoveS = Tuning.MoveS;
 	Out.SpeedCm = Tuning.SpeedMS * 100.f;
 	Out.LiftCm = Tuning.LiftM * 100.f;
+	Out.BackCm = Tuning.BackMS * 100.f;
+	Out.ShiverDeg = Tuning.ShiverDeg;
+	if (Tuning.Style == EBSExitStyle::Flee && Arena.HalfCm > 0.f)
+	{
+		// Le bord le plus proche, jamais vers le boss : la vague s'éparpille au lieu de fuir en colonne
+		float Best = -1.f;
+		FVector Way = Out.Away;
+		for (int32 I = 0; I < BSSurvivorExitDetail::Ways; ++I)
+		{
+			const float Turn = 2.f * PI * static_cast<float>(I) / static_cast<float>(BSSurvivorExitDetail::Ways);
+			const FVector Dir(FMath::Cos(Turn), FMath::Sin(Turn), 0.0);
+			const float Far = Arena.ToEdge(Feet, Dir);
+			if (FVector::DotProduct(Dir, Out.Away) >= 0.1 && (Best < 0.f || Far < Best - 1.f)) { Best = Far; Way = Dir; }
+		}
+		Best = FMath::Max(Best, 0.f);
+		Out.Edge = Feet + Way * static_cast<double>(Best);
+		// Celui du milieu a le plus de chemin : il court plus vite, tous sautent à temps
+		const float RunS = FMath::Max(Out.MoveS * (1.f - 0.5f * BSSurvivorExitDetail::Stumble), 0.1f);
+		Out.SpeedCm = FMath::Clamp(1.12f * Best / RunS, Out.SpeedCm, FMath::Max(Out.SpeedCm, Tuning.SprintMS * 100.f));
+	}
 	return Out;
 }
 
-FVector FBSSurvivorExit::Run(float T) const
+FVector FBSSurvivorExit::Run(float T, const FVector& At) const
 {
-	if (Style != EBSExitStyle::Flee || T < StartS)
+	if (bGone || Style == EBSExitStyle::None) { return FVector::ZeroVector; }
+	if (T < StartS)
 	{
-		return FVector::ZeroVector;
+		// Il recule par à-coups devant ce qui arrive
+		const float Since = T - BSSurvivorExitDetail::NoticeS;
+		if (Since <= 0.f || BackCm <= 0.f) { return FVector::ZeroVector; }
+		return Away * static_cast<double>(BackCm * FMath::Min(Since / 0.2f, 1.f) * (0.65f + 0.35f * FMath::Sin(Since * 9.f)));
 	}
-	// Il démarre en trébuchant : pleine vitesse au quart de la course
-	const float Up = FMath::Clamp((T - StartS) / FMath::Max(MoveS * 0.25f, 0.01f), 0.f, 1.f);
-	return Away * static_cast<double>(SpeedCm * Up);
+	if (Style != EBSExitStyle::Flee) { return FVector::ZeroVector; }
+	// Il démarre en trébuchant, puis file droit vers son bord
+	const FVector Left(Edge.X - At.X, Edge.Y - At.Y, 0.0);
+	const float Up = FMath::Clamp((T - StartS) / FMath::Max(MoveS * BSSurvivorExitDetail::Stumble, 0.01f), 0.f, 1.f);
+	return (Left.Size() > 1.0 ? Left.GetSafeNormal() : Away) * static_cast<double>(SpeedCm * Up);
+}
+
+float FBSSurvivorExit::Shiver(float T) const
+{
+	if (bGone || T <= 0.f || T >= StartS || StartS <= 0.f) { return 0.f; }
+	const float K = FMath::Clamp(T / StartS, 0.f, 1.f);
+	return ShiverDeg * (0.35f + 0.65f * K) * FMath::Sin(T * 58.f + static_cast<float>(From.X + From.Y) * 0.01f);
+}
+
+bool FBSSurvivorExit::Leaves(float T, const FVector& At) const
+{
+	if (Style != EBSExitStyle::Flee) { return T + 1e-4f >= StartS; }
+	return T >= StartS && (IsOver(T) || FVector(Edge.X - At.X, Edge.Y - At.Y, 0.0).Size() < BSSurvivorExitDetail::AtEdgeCm);
+}
+
+FBSSurvivorExit FBSSurvivorExit::Gone(const FVector& Feet, const FVector& Dir) const
+{
+	FBSSurvivorExit Out = *this;
+	Out.bGone = true;
+	Out.From = Feet;
+	Out.StartS = 0.f;
+	if (Style == EBSExitStyle::Flee)
+	{
+		const FVector Flat(Dir.X, Dir.Y, 0.0);
+		Out.Away = Flat.Size() > 1e-3 ? Flat.GetSafeNormal() : Away;
+		Out.MoveS = VaultS;
+		Out.SpeedCm = 700.f;
+		Out.LiftCm = 150.f;
+	}
+	return Out;
 }
 
 FVector FBSSurvivorExit::FeetAt(float T) const
 {
-	const float U = FMath::Clamp((T - StartS) / FMath::Max(MoveS, 0.01f), 0.f, 1.f);
-	if (U <= 0.f || Style == EBSExitStyle::Flee || Style == EBSExitStyle::None)
+	const float U = PartOf(T);
+	if (U <= 0.f || Style == EBSExitStyle::None) { return From; }
+	if (Style == EBSExitStyle::Flee)
 	{
-		return From;
+		// Il s'élance par-dessus le bord et disparaît avant de retomber
+		return From + Away * static_cast<double>(SpeedCm * MoveS * U) + FVector(0, 0, LiftCm * FMath::Sin(U * PI * 0.6f));
 	}
 	if (Style == EBSExitStyle::Blast)
 	{
@@ -69,9 +160,35 @@ FVector FBSSurvivorExit::FeetAt(float T) const
 		return FVector(Flat.X, Flat.Y, Flat.Z + LiftCm * FMath::Sin(U * PI));
 	}
 	// Faille : la moitié du temps il flotte sans poids, puis tout bascule vers la bouche
-	const float Float = FMath::Clamp(U / 0.55f, 0.f, 1.f);
-	const float Rise = Float * Float * (3.f - 2.f * Float);
 	const float Suck = FMath::Square(FMath::Clamp((U - 0.5f) / 0.5f, 0.f, 1.f));
-	const FVector Hung = From + FVector(0, 0, LiftCm * Rise);
+	const FVector Hung = From + FVector(0, 0, LiftCm * BSSurvivorExitDetail::Ease(U / 0.55f));
 	return Hung + (Heart - Hung) * static_cast<double>(Suck);
+}
+
+float FBSSurvivorExit::Undone(float T) const
+{
+	const float U = PartOf(T);
+	// Avalé, il garde sa matière jusque dans le boss ; soufflé ou en fuite, il se défait en vol
+	const bool bSwallowed = Style == EBSExitStyle::Magnet || Style == EBSExitStyle::Rift;
+	return FMath::Clamp((U - (bSwallowed ? 0.85f : 0.3f)) / (bSwallowed ? 0.15f : 0.7f), 0.f, 1.f);
+}
+
+float FBSSurvivorExit::Size(float T) const
+{
+	if (Style != EBSExitStyle::Magnet && Style != EBSExitStyle::Rift) { return 1.f; }
+	return FMath::Lerp(1.f, 0.1f, BSSurvivorExitDetail::Ease((PartOf(T) - 0.55f) / 0.45f));
+}
+
+float FBSSurvivorExit::Tilt(float T) const
+{
+	// Il fait face au boss : soufflé il part à la renverse, tiré il pique du nez ; un fuyard plonge
+	const float K = BSSurvivorExitDetail::Ease(PartOf(T) / 0.6f);
+	switch (Style)
+	{
+	case EBSExitStyle::Blast: return 80.f * K;
+	case EBSExitStyle::Magnet: return -65.f * K;
+	case EBSExitStyle::Rift: return 50.f * K;
+	case EBSExitStyle::Flee: return -30.f * K;
+	default: return 0.f;
+	}
 }

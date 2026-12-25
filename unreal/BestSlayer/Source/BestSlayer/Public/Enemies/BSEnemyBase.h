@@ -63,6 +63,7 @@ enum class EBSEnemyGait : uint8 { Still, Forward, Back, Left, Right, TurnLeft, T
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FBSEnemyPhaseChanged, ABSEnemyBase*, Enemy, EBSEnemyPhase, NewPhase);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FBSEnemyDied, ABSEnemyBase*, Enemy, bool, bKilledByHero);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSEnemyLeft, ABSEnemyBase*, Enemy);
 
 /**
  * Base des ennemis de la partie courte (GDD IA ennemie ; repris de enemy_base.gd).
@@ -156,6 +157,8 @@ public:
 
 	UPROPERTY(BlueprintAssignable) FBSEnemyPhaseChanged OnPhaseChanged;
 	UPROPERTY(BlueprintAssignable) FBSEnemyDied OnDied;
+	/** Il cède l'arène à un boss, vivant : jamais suivi de OnDied, donc ni gerbe, ni cri, ni élimination. */
+	UPROPERTY(BlueprintAssignable) FBSEnemyLeft OnLeft;
 
 	/** Vrai si l'acteur est un héros (pour le crédit des morts : XP, récompenses). */
 	static bool IsHero(const AActor* Actor);
@@ -165,7 +168,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") EBSEnemyPhase GetPhase() const { return Phase; }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") float GetHealth() const { return Health; }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") float GetMaxHealth() const { return MaxHealth; }
-	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") bool IsDead() const { return Phase == EBSEnemyPhase::Dead; }
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") bool IsDead() const { return Phase == EBSEnemyPhase::Dead || bLeftArena; }
 
 	/** Corps affiché, lu à chaque image par UBSEnemyBody, même après la mort : hauteur ajoutée au maillage (cm). Sans effet sur les règles. */
 	virtual float StepBodyLift(float Dt) { return 0.f; }
@@ -232,8 +235,15 @@ public:
 	/** Un boss arrive : il cède l'arène (BSSurvivorExit). Ses attaques, ses annonces et sa mèche s'arrêtent à l'instant. */
 	void BeginExit(const FBSSurvivorExit& Route);
 	bool IsLeaving() const { return Exit.IsOn(); }
-	/** Parti de lui-même, sans qu'un héros l'achève : ni élimination, ni butin, ni dernier mot. */
-	bool HasLeft() const { return IsLeaving() && IsDead() && !Killer.IsValid(); }
+	/** Le même départ chez un invité, à l'instant où l'hôte l'annonce : Route part de ses pieds. */
+	void ShowLeaving(const FBSSurvivorExit& Route);
+	/** Parti vivant : hors des règles (IsDead), sans mort ni élimination. Son corps finit seulement sa sortie. */
+	bool HasLeft() const { return bLeftArena; }
+	/** Sa sortie à cet instant : allure du corps lue par la présentation. */
+	/** Une image de sa sortie, une fois parti. */
+	void StepGone(float Dt);
+	const FBSSurvivorExit& GetExit() const { return Exit; }
+	float GetExitTime() const { return ExitT; }
 	/** Garde d'un boss qui fait son entrée : au garde-à-vous, tournée vers le héros, elle ne frappe pas. Un coup de héros la réveille. */
 	void StandGuard(bool bOn) { bStandGuard = bOn; }
 	bool IsOnGuard() const { return bStandGuard; }
@@ -506,8 +516,14 @@ private:
 
 	FBSSurvivorExit Exit;
 	float ExitT = 0.f;
+	float LastShiver = 0.f;
 	bool bStandGuard = false;
+	bool bLeftArena = false;
+	/** Taille et cap du corps au moment où il s'en va. */
+	FVector GoneScale = FVector(1.0, 1.0, 1.0);
+	FRotator GoneFacing = FRotator::ZeroRotator;
 	void StepExit(float Dt);
+	void Leave(const FBSSurvivorExit& Route);
 
 	void CheckWallSlam();
 	bool StepLate(const FBSEnemySense& Sense, float Dt, IBSEnemyDice& Dice, FBSEnemyIntent& Out);

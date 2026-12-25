@@ -463,7 +463,9 @@ namespace BSNetTestKit
 			QuietSpawns += bLive ? 0 : 1;
 		}
 		virtual void RemoveReplica(int32 Id, bool bDying) override { Alive.RemoveAll([Id](int32 X) { return X == Id; }); }
-		virtual void KillReplica(int32 Id, int32 Killer, EBSNetKill How) override { ++Kills; }
+		virtual void KillReplica(int32 Id, int32 Killer, EBSNetKill How) override { ++Kills; HowSeen = How; KillerSeen = Killer; }
+		EBSNetKill HowSeen = EBSNetKill::Hit;
+		int32 KillerSeen = -1;
 		virtual void PlaceReplica(int32 Id, const FVector& Pos, double Yaw, const FVector& Vel) override {}
 		virtual void UpdateReplica(int32 Id, float HpRatio, int32 State) override {}
 		virtual void MoveProp(const FBSNetPropState& State) override {}

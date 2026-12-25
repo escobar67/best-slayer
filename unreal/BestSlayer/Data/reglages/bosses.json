@@ -82,9 +82,9 @@
 	},
 	"contremaitre": {
 		"retreat": {
-			"_doc": "Survivants de la vague à l'arrivée du boss : style flee (ils détalent), blast (soufflés par la chute), magnet (arrachés par l'aimant), rift (aspirés par la Faille). start_s premier départ, spread_s retard du plus éloigné, move_s durée de chacun, speed_ms, lift_m. short : arrivée courte. Leur XP reste, sans butin.",
-			"style": "flee", "start_s": 0.65, "spread_s": 0.8, "move_s": 1.5, "speed_ms": 9.0,
-			"short": {"start_s": 0.3, "spread_s": 0.25, "move_s": 1.1}
+			"_doc": "Survivants de la vague à l'arrivée du boss : style flee (ils courent jusqu'au bord le plus proche et sautent par-dessus), blast (soufflés par la chute), magnet (arrachés par l'aimant), rift (aspirés par la Faille). start_s premier départ, spread_s retard du plus éloigné, move_s durée de chacun, speed_ms, lift_m, sprint_ms (pointe de celui qui part du milieu). Avant leur départ ils reculent (back_ms) en tremblant (shiver_deg). short : arrivée courte. Leur XP reste, sans butin.",
+			"style": "flee", "start_s": 0.5, "spread_s": 0.6, "move_s": 2.7, "speed_ms": 9.0, "sprint_ms": 13.0, "back_ms": 1.0, "shiver_deg": 4.0,
+			"short": {"start_s": 0.25, "spread_s": 0.2, "move_s": 2.05, "sprint_ms": 16.0}
 		},
 		"arrival_short": {
 			"_doc": "Boss déjà vu entrer par toute l'équipe : ces valeurs remplacent celles de arrival. Un seul coup, celui qui arrache la porte.",
@@ -264,7 +264,7 @@
 	},
 	"mere_crachat": {
 		"retreat": {
-			"style": "blast", "start_s": 2.2, "spread_s": 0.12, "move_s": 0.55, "speed_ms": 17.0, "lift_m": 1.6,
+			"style": "blast", "start_s": 2.2, "spread_s": 0.12, "move_s": 0.55, "speed_ms": 17.0, "lift_m": 1.6, "back_ms": 1.3, "shiver_deg": 6.0,
 			"short": {"start_s": 1.05, "spread_s": 0.08, "move_s": 0.45}
 		},
 		"arrival_short": {
@@ -462,7 +462,7 @@
 	},
 	"grand_recycleur": {
 		"retreat": {
-			"style": "magnet", "start_s": 0.8, "spread_s": 0.7, "move_s": 0.9, "lift_m": 1.4,
+			"style": "magnet", "start_s": 0.8, "spread_s": 0.7, "move_s": 0.9, "lift_m": 1.4, "back_ms": 0.9, "shiver_deg": 4.0,
 			"short": {"start_s": 0.15, "spread_s": 0.3, "move_s": 0.75}
 		},
 		"arrival_short": {
@@ -629,7 +629,7 @@
 	},
 	"astrarique": {
 		"retreat": {
-			"style": "rift", "start_s": 0.6, "spread_s": 0.4, "move_s": 1.2, "lift_m": 1.1,
+			"style": "rift", "start_s": 0.6, "spread_s": 0.4, "move_s": 1.2, "lift_m": 1.1, "back_ms": 0.9, "shiver_deg": 4.0,
 			"short": {"start_s": 0.1, "spread_s": 0.15, "move_s": 0.8}
 		},
 		"arrival_short": {

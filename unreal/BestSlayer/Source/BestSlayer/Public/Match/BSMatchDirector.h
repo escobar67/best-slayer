@@ -328,6 +328,9 @@ private:
 	void SyncStats();
 
 	UFUNCTION() void HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero);
+	/** Chassé par un boss : pas une élimination, mais son expérience reste à l'équipe. */
+	UFUNCTION() void HandleEnemyLeft(ABSEnemyBase* Enemy);
+	int32 XpOf(const ABSEnemyBase& Enemy, const UBSWaveSpawnInfo& Info);
 	UFUNCTION() void HandleBossDied();
 	UFUNCTION() void HandleBossPhase(int32 Phase);
 	UFUNCTION() void HandleBossAdds(ABSBossBase* Caller, FName Type, const TArray<FVector>& Points);

@@ -1515,10 +1515,31 @@ void FBSNetGuestWorld::ForgetReplica(int32 Id)
 	}
 }
 
+void FBSNetGuestWorld::ShowLeaver(ABSEnemyBase& Leaver, EBSExitStyle Style)
+{
+	// Le boss qui les chasse est déjà là : même élan, même durée et même point d'arrivée que chez l'hôte
+	const ABSBossBase* Boss = nullptr;
+	for (const FCopy& One : Copies)
+	{
+		FBSNetReplicaBoss* Big = FBSNetReplicaBoss::Of(One.Actor.Get());
+		if (Big && (!Boss || Big->Body().GetBossState() == EBSBossState::Intro)) { Boss = &Big->Body(); }
+	}
+	FBSExitTuning Tuning = Boss ? FBSExitTuning::Load(BossesJson, Boss->BossId.ToString(), Boss->bShortArrival) : FBSExitTuning();
+	Tuning.Style = Style;
+	const FVector Feet = Leaver.GetFeet();
+	const FVector Heart = Boss ? Tuning.HeartOver(Boss->GetActorLocation() - FVector(0.0, 0.0, BSNetGuestWorldImpl::HalfHeight(*Boss))) : Feet - Leaver.GetActorForwardVector() * 1000.0;
+	Leaver.ShowLeaving(FBSSurvivorExit::Plan(Tuning, Feet, Heart, 0.f, FBSExitArena()).Gone(Feet, Leaver.GetVelocity()));
+}
+
 void FBSNetGuestWorld::KillReplica(int32 Id, int32 Killer, EBSNetKill How)
 {
 	const FCopy* Copy = FindCopy(Id);
 	AActor* Actor = Copy ? Copy->Actor.Get() : nullptr;
+	if (FBSNetFoe* Leaver = BSNetExit::FromNet(How) != EBSExitStyle::None ? FBSNetFoe::Of(Actor) : nullptr)
+	{
+		ShowLeaver(Leaver->Body(), BSNetExit::FromNet(How));
+		return;
+	}
 	const FPuppet* Mate = FindMate(Killer);
 	if (Duel.IsValid() && FBSNetFoe::Of(Actor)) { Duel->NoteKill(Killer); }
 	const UBSMatchHeroRig* Rig = Killer == Setup.MySlot ? Local.GetRig() : Mate ? Mate->Driver.GetRig() : nullptr;

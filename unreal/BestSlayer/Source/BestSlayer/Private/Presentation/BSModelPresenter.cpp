@@ -710,6 +710,23 @@ void UBSModelPresenter::TickCorpse(ABSEnemyBase* Enemy, float Dt)
 {
 	const int32 Phase = static_cast<int32>(Enemy->GetPhase());
 	USkeletalMeshComponent* Body = Enemy->GetMesh();
+	if (Enemy->HasLeft())
+	{
+		// Il cède l'arène, vivant : sa matière se défait en route, sans chute, ni souffle, ni cendre
+		const float K = Enemy->GetExit().Undone(Enemy->GetExitTime());
+		if (K <= 0.f || CorpseEnd < -1.5f) { return; }
+		if (!CorpseSkin.IsWorn())
+		{
+			CorpseSkin.Measure(*Body);
+			if (!CorpseSkin.Wear(*Body, FBSDissolveSkin::SharedLook(), FBSDissolveSkin::SharedLook().TintOf(Enemy->EnemyId.ToString())))
+			{
+				CorpseEnd = -2.f; // matériau absent : il reste entier jusqu'au bout de sa sortie
+				return;
+			}
+		}
+		CorpseSkin.Set(*Body, K);
+		return;
+	}
 	if (Phase != BSClipRules::EnemyDead)
 	{
 		LastLivePhase = Phase;

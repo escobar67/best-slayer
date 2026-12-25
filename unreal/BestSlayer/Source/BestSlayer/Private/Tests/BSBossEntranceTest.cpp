@@ -78,32 +78,55 @@ BS_TEST(FBSBossEntranceSurvivorsTest, "BestSlayer.Boss.Entrance.Survivors")
 			const FBSExitTuning Tuning = FBSExitTuning::Load(After, Id, Short == 1);
 			const FEntry Show = Play(After, Id, Short == 1);
 			BS_TRUE("après : ils cèdent l'arène", Tuning.IsOn());
-			BS_TRUE("le dernier est parti avant que le boss puisse frapper", Tuning.LastS() <= Show.IntroS - 0.4f);
-			BS_TRUE("et avant sa carte-titre, ou presque", Tuning.LastS() <= Show.RevealS + 0.15f);
-			const FVector Heart(0, 0, Tuning.Style == EBSExitStyle::Magnet || Tuning.Style == EBSExitStyle::Rift ? 280.0 : 0.0);
-			for (int32 K = 0; K < 3; ++K)
+			const bool bFlee = Tuning.Style == EBSExitStyle::Flee;
+			BS_TRUE("le dernier est parti avant que le boss puisse frapper", Tuning.LastS() <= Show.IntroS - (bFlee ? 0.f : 0.4f));
+			BS_TRUE("emportés avant sa carte-titre, ou presque", bFlee || Tuning.LastS() <= Show.RevealS + 0.15f);
+			const FVector Boss(0, -2700, 0), Heart = Tuning.HeartOver(Boss);
+			const FBSExitArena Arena{FVector::ZeroVector, 2850.f, true}; // Radôme
+			for (int32 K = 0; K < 5; ++K)
 			{
-				const FVector Feet = FVector(400, 300, 0) * static_cast<double>(1 + K);
-				const FBSSurvivorExit Route = FBSSurvivorExit::Plan(Tuning, Feet, Heart, 0.5f * static_cast<float>(K));
-				BS_TRUE("personne ne saute au départ", (Route.FeetAt(Route.StartS) - Feet).Size() < 1.0);
-				FVector Last = Feet;
-				double Jump = 0.0, Run = 0.0;
-				bool bAbove = true;
+				// Du plus proche du boss au bord opposé, en passant par le milieu : le plus long chemin
+				const FVector Start = FVector(300.0 * (K - 2), -1800.0 + 900.0 * K, 0.0);
+				const FBSSurvivorExit Route = FBSSurvivorExit::Plan(Tuning, Start, Heart, 0.25f * static_cast<float>(K), Arena);
+				FVector At = Start;
+				double Shake = 0.0, Backed = 0.0;
 				float T = 0.f;
-				for (; !Route.IsOver(T); T += 1.f / 60.f)
+				for (; !Route.Leaves(T, At); T += 1.f / 60.f)
 				{
-					const FVector At = Route.FeetAt(T);
-					Jump = FMath::Max(Jump, (At - Last).Size());
-					Run += static_cast<double>(FVector::DotProduct(Route.Run(T), Feet.GetSafeNormal())) / 60.0;
-					bAbove = bAbove && At.Z >= -1.0;
-					Last = At;
+					At = At + Route.Run(T, At) * (1.0 / 60.0);
+					if (T < Route.StartS)
+					{
+						Shake = FMath::Max(Shake, static_cast<double>(FMath::Abs(Route.Shiver(T))));
+						Backed = FMath::Max(Backed, static_cast<double>(FVector::DotProduct(At - Start, Route.Away)));
+					}
 				}
-				BS_TRUE("il part vraiment, à la fin de son tour", T <= Tuning.LastS() + 0.02f);
+				BS_TRUE("en attendant, il tremble", Route.StartS < 0.2f || Shake >= 1.0);
+				BS_TRUE("et recule, au lieu de rester figé sous le boss", Route.StartS < 0.8f || Backed >= 25.0);
+				if (Tuning.Style == EBSExitStyle::Blast && Short == 0) { BS_TRUE("sous l'ombre de la Mère-Crachat, plus d'un mètre", Backed > 120.0 && Backed < 400.0); }
+				BS_TRUE("il part à l'heure", T <= Tuning.LastS() + 0.02f);
+				if (bFlee) { BS_TRUE("il court jusqu'au bord de l'arène, d'où qu'il parte", At.Size() > 2850.0 - (Short == 0 ? 120.0 : 400.0)); }
+				if (bFlee) { BS_TRUE("jamais vers la porte d'où sort le boss", FVector::DotProduct(At - Start, Route.Away) > 0.0); }
+
+				// Parti : ce qui suit est une image, la même chez l'hôte et chez l'invité (Gone ne dépend que des pieds et de l'élan)
+				const FBSSurvivorExit Out = Route.Gone(At, Route.Run(T, At));
+				BS_TRUE("personne ne saute au départ", (Out.FeetAt(0.f) - At).Size() < 1.0 && Out.Undone(0.f) <= 0.f && Out.Size(0.f) >= 0.999f);
+				FVector Last = At;
+				double Jump = 0.0;
+				bool bAbove = true;
+				for (float G = 0.f; !Out.IsOver(G); G += 1.f / 60.f)
+				{
+					const FVector Now = Out.FeetAt(G);
+					Jump = FMath::Max(Jump, (Now - Last).Size());
+					bAbove = bAbove && Now.Z >= -1.0;
+					Last = Now;
+				}
+				Last = Out.FeetAt(Out.MoveS);
 				BS_TRUE("jamais sous le sol", bAbove);
-				BS_TRUE("le geste se suit des yeux", Jump < 260.0);
-				if (Tuning.Style == EBSExitStyle::Flee) { BS_TRUE("il court loin de la porte", Run > 700.0); }
-				else if (Tuning.Style == EBSExitStyle::Blast) { BS_TRUE("soufflé loin de la chute", FVector(Last.X, Last.Y, 0.0).Size() > Feet.Size() + 250.0); }
-				else { BS_TRUE("avalé par le boss", (Last - Heart).Size() < 0.2 * (Feet - Heart).Size()); }
+				BS_TRUE("le geste se suit des yeux", Jump < (Out.Size(Out.MoveS) < 1.f ? 400.0 : 60.0));
+				BS_TRUE("il ne reste rien de lui à la fin, sans mort", Out.Undone(Out.MoveS) >= 0.999f);
+				if (bFlee) { BS_TRUE("il saute par-dessus le bord", Last.Size() > At.Size() + 250.0 && Last.Z > 50.0); }
+				else if (Tuning.Style == EBSExitStyle::Blast) { BS_TRUE("soufflé loin de la chute, à la renverse", (Last - Boss).Size() > (At - Boss).Size() + 250.0 && Out.Tilt(Out.MoveS) > 45.f); }
+				else { BS_TRUE("avalé par le boss, tout petit", (Last - Heart).Size() < 1.0 && Out.Size(Out.MoveS) <= 0.11f); }
 			}
 		}
 	}
