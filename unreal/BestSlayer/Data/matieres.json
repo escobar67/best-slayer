@@ -118,7 +118,7 @@
 				0.01,
 				0.2
 			],
-			"saturation_max": 0.75,
+			"saturation_max": 0.85,
 			"ecart_rugosite_max": 0.12
 		},
 		"chair": {
@@ -288,11 +288,36 @@
 			"Bronze": "cuivre"
 		},
 		"cour": {
+			"Sol": "pierre",
+			"Pale": "pierre",
+			"Milieu": "pierre",
+			"Sombre": "pierre",
+			"Maconnerie": "pierre",
+			"Basalte": "pierre",
+			"Fut": "pierre",
+			"PaleMobile": "pierre",
+			"Dalle": "pierre",
 			"Incrustation": "fer",
 			"Bronze": "cuivre",
 			"BronzeMobile": "cuivre",
 			"Fer": "fer",
-			"Cire": "hors"
+			"Cire": "hors",
+			"Drap": "tissu",
+			"Sol (jour)": "pierre",
+			"Pale (jour)": "pierre",
+			"Milieu (jour)": "pierre",
+			"Sombre (jour)": "pierre",
+			"Maconnerie (jour)": "pierre",
+			"Basalte (jour)": "pierre",
+			"Fut (jour)": "pierre",
+			"PaleMobile (jour)": "pierre",
+			"Dalle (jour)": "pierre",
+			"Incrustation (jour)": "fer",
+			"Bronze (jour)": "cuivre",
+			"BronzeMobile (jour)": "cuivre",
+			"Fer (jour)": "fer",
+			"Cire (jour)": "hors",
+			"Drap (jour)": "tissu"
 		}
 	},
 	"modeles": {
@@ -306,12 +331,12 @@
 					"relief": 1.6,
 					"ton_couleur": 0.65,
 					"ton_rugosite": 0.18,
-					"usure": 0.1,
+					"usure": 0.0,
 					"arete": 0.5,
 					"creux": 0.6,
 					"metal": 0.55,
 					"nu": {
-						"teinte": "#978C80",
+						"teinte": "#6B635B",
 						"rugosite": 0.46,
 						"metal": 0.95
 					},
@@ -319,8 +344,9 @@
 						"gain": 1.0,
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
-						"rugosite_decalage": 0.033,
-						"compense": 1.0
+						"rugosite_decalage": 0.0,
+						"compense": 0.916,
+						"metal": 0.604
 					}
 				},
 				"B": {
@@ -330,12 +356,12 @@
 					"relief": 1.7,
 					"ton_couleur": 0.5,
 					"ton_rugosite": 0.18,
-					"usure": 0.2,
-					"arete": 0.55,
+					"usure": 0.0,
+					"arete": 0.5,
 					"creux": 0.5,
 					"metal": 0.05,
 					"nu": {
-						"teinte": "#76614F",
+						"teinte": "#6E5C4D",
 						"rugosite": 0.5,
 						"metal": 0.75
 					},
@@ -344,7 +370,8 @@
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
 						"rugosite_decalage": 0.0,
-						"compense": 1.0
+						"compense": 1.087,
+						"metal": 0.05
 					}
 				},
 				"C": {
@@ -367,8 +394,9 @@
 						"gain": 1.0,
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
-						"rugosite_decalage": 0.03,
-						"compense": 1.179
+						"rugosite_decalage": 0.027,
+						"compense": 1.12,
+						"metal": 0.0
 					}
 				}
 			},
@@ -379,15 +407,19 @@
 			"crasse": "#6B5F55",
 			"coule": {
 				"teinte": "#0B0705",
-				"cm": 16,
 				"force": 0.75,
 				"rugosite": 0.24
 			},
 			"poudre": {
 				"teinte": "#1B1715",
-				"force": 0.55
+				"force": {
+					"A": 0.35,
+					"B": 0.45,
+					"C": 0.3
+				}
 			},
-			"tenue": 0.8
+			"tenue": 0.8,
+			"pieces": true
 		},
 		"grand_recycleur": {
 			"_signature": "Ferraille pressée : épaves reconnaissables, rouille qui coule, vérins gras, peinture de chantier rayée par les griffes.",
@@ -399,21 +431,22 @@
 					"relief": 0.9,
 					"ton_couleur": 0.55,
 					"ton_rugosite": 0.1,
-					"usure": 0.07,
-					"arete": 0.35,
+					"usure": 0.0,
+					"arete": 0.4,
 					"creux": 0.6,
 					"metal": 0.4,
 					"nu": {
-						"teinte": "#8E8A86",
+						"teinte": "#7A7672",
 						"rugosite": 0.45,
 						"metal": 0.95
 					},
 					"accord": {
-						"gain": 1.497,
+						"gain": 1.644,
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
 						"rugosite_decalage": 0.0,
-						"compense": 1.0
+						"compense": 0.989,
+						"metal": 0.431
 					}
 				},
 				"B": {
@@ -423,21 +456,22 @@
 					"relief": 1.0,
 					"ton_couleur": 0.5,
 					"ton_rugosite": 0.12,
-					"usure": 0.22,
-					"arete": 0.7,
+					"usure": 0.0,
+					"arete": 0.5,
 					"creux": 0.5,
 					"metal": 0.05,
 					"nu": {
-						"teinte": "#5B3423",
-						"rugosite": 0.78,
-						"metal": 0.3
+						"teinte": "#4B4038",
+						"rugosite": 0.62,
+						"metal": 0.55
 					},
 					"accord": {
 						"gain": 1.0,
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
-						"rugosite_decalage": -0.037,
-						"compense": 1.086
+						"rugosite_decalage": -0.04,
+						"compense": 1.081,
+						"metal": 0.05
 					}
 				},
 				"C": {
@@ -447,7 +481,7 @@
 					"relief": 0.5,
 					"ton_couleur": 0.3,
 					"ton_rugosite": 0.12,
-					"usure": 0.12,
+					"usure": 0.04,
 					"arete": 0.35,
 					"creux": 0.5,
 					"metal": 0.8,
@@ -460,8 +494,9 @@
 						"gain": 1.0,
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
-						"rugosite_decalage": -0.135,
-						"compense": 1.023
+						"rugosite_decalage": -0.161,
+						"compense": 0.971,
+						"metal": 0.83
 					}
 				}
 			},
@@ -471,15 +506,15 @@
 			},
 			"crasse": "#6B5F55",
 			"coule": {
-				"teinte": "#5A2A10",
-				"cm": 18,
+				"teinte": "#5E3016",
 				"force": 0.7,
 				"rugosite": 0.82
 			},
 			"poudre": {
 				"teinte": "#6E6A66",
-				"force": 0.0
-			}
+				"force": {}
+			},
+			"pieces": true
 		},
 		"mere_crachat": {
 			"_signature": "Cuve de cuivre mangée par son propre acide, peau tendue de pustules ; le tout suinte et brille.",
@@ -491,7 +526,7 @@
 					"relief": 1.1,
 					"ton_couleur": 0.6,
 					"ton_rugosite": 0.12,
-					"usure": 0.08,
+					"usure": 0.03,
 					"arete": 0.35,
 					"creux": 0.5,
 					"metal": 0.6,
@@ -504,8 +539,9 @@
 						"gain": 1.0,
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
-						"rugosite_decalage": -0.008,
-						"compense": 1.0
+						"rugosite_decalage": 0.0,
+						"compense": 0.984,
+						"metal": 0.625
 					}
 				},
 				"B": {
@@ -520,7 +556,7 @@
 					"creux": 0.55,
 					"metal": 0.0,
 					"nu": {
-						"teinte": "#7A3A2A",
+						"teinte": "#3C2A20",
 						"rugosite": 0.4,
 						"metal": 0.0
 					},
@@ -528,8 +564,9 @@
 						"gain": 1.0,
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
-						"rugosite_decalage": -0.088,
-						"compense": 1.122
+						"rugosite_decalage": -0.099,
+						"compense": 1.142,
+						"metal": 0.0
 					}
 				},
 				"C": {
@@ -539,7 +576,7 @@
 					"relief": 0.9,
 					"ton_couleur": 0.55,
 					"ton_rugosite": 0.12,
-					"usure": 0.05,
+					"usure": 0.0,
 					"arete": 0.35,
 					"creux": 0.6,
 					"metal": 0.45,
@@ -553,7 +590,8 @@
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
 						"rugosite_decalage": 0.0,
-						"compense": 1.049
+						"compense": 1.034,
+						"metal": 0.483
 					}
 				}
 			},
@@ -563,15 +601,15 @@
 			},
 			"crasse": "#5A5230",
 			"coule": {
-				"teinte": "#3E4410",
-				"cm": 12,
-				"force": 0.8,
+				"teinte": "#4C4F1A",
+				"force": 0.85,
 				"rugosite": 0.14
 			},
 			"poudre": {
 				"teinte": "#6E6A66",
-				"force": 0.0
-			}
+				"force": {}
+			},
+			"pieces": true
 		},
 		"astrarique": {
 			"_signature": "Météorite de fer taillée : figures de Widmanstätten, laiton gravé de graduations, poussière d'étoile sur les faces du dessus.",
@@ -583,12 +621,12 @@
 					"relief": 1.0,
 					"ton_couleur": 0.7,
 					"ton_rugosite": 0.16,
-					"usure": 0.1,
-					"arete": 0.55,
+					"usure": 0.0,
+					"arete": 0.45,
 					"creux": 0.5,
 					"metal": 0.35,
 					"nu": {
-						"teinte": "#D9D3E2",
+						"teinte": "#A9A2B0",
 						"rugosite": 0.3,
 						"metal": 0.95
 					},
@@ -596,8 +634,9 @@
 						"gain": 1.0,
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
-						"rugosite_decalage": 0.151,
-						"compense": 1.0
+						"rugosite_decalage": 0.124,
+						"compense": 0.918,
+						"metal": 0.37
 					}
 				},
 				"B": {
@@ -607,12 +646,12 @@
 					"relief": 0.9,
 					"ton_couleur": 0.6,
 					"ton_rugosite": 0.12,
-					"usure": 0.15,
-					"arete": 0.6,
+					"usure": 0.05,
+					"arete": 0.45,
 					"creux": 0.6,
 					"metal": 0.75,
 					"nu": {
-						"teinte": "#D9B274",
+						"teinte": "#C29C5E",
 						"rugosite": 0.32,
 						"metal": 1.0
 					},
@@ -620,23 +659,24 @@
 						"gain": 1.0,
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
-						"rugosite_decalage": 0.178,
-						"compense": 1.0
+						"rugosite_decalage": 0.173,
+						"compense": 0.8,
+						"metal": 0.78
 					}
 				},
 				"C": {
-					"planche": "acier_affute",
+					"planche": "cristal_astral",
 					"famille": "cristal",
-					"carreau_cm": 160,
-					"relief": 0.4,
-					"ton_couleur": 0.25,
+					"carreau_cm": 110,
+					"relief": 0.7,
+					"ton_couleur": 0.8,
 					"ton_rugosite": 0.08,
 					"usure": 0.0,
-					"arete": 0.5,
-					"creux": 0.2,
+					"arete": 0.0,
+					"creux": 0.1,
 					"metal": 0.0,
 					"nu": {
-						"teinte": "#D8C8F0",
+						"teinte": "#5E3A78",
 						"rugosite": 0.2,
 						"metal": 0.0
 					},
@@ -644,8 +684,9 @@
 						"gain": 1.0,
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
-						"rugosite_decalage": 0.027,
-						"compense": 1.0
+						"rugosite_decalage": 0.008,
+						"compense": 1.036,
+						"metal": 0.0
 					}
 				}
 			},
@@ -656,14 +697,18 @@
 			"crasse": "#6B5F55",
 			"coule": {
 				"teinte": "#120C08",
-				"cm": 14,
 				"force": 0.0,
 				"rugosite": 0.35
 			},
 			"poudre": {
 				"teinte": "#C9CCE6",
-				"force": 0.55
-			}
+				"force": {
+					"A": 0.5,
+					"B": 0.22,
+					"C": 0.0
+				}
+			},
+			"pieces": true
 		},
 		"faucheur": {
 			"_signature": "Fer de faux passé à la pierre : stries d'affûtage le long du corps.",
@@ -675,7 +720,7 @@
 					"relief": 0.5,
 					"ton_couleur": 0.35,
 					"ton_rugosite": 0.12,
-					"usure": 0.07,
+					"usure": 0.035,
 					"arete": 0.42,
 					"creux": 0.5,
 					"metal": 0.55,
@@ -687,9 +732,10 @@
 					"accord": {
 						"gain": 1.0,
 						"saturation": 1.0,
-						"rugosite_echelle": 0.938,
-						"rugosite_decalage": 0.053,
-						"compense": 1.0
+						"rugosite_echelle": 0.876,
+						"rugosite_decalage": 0.08,
+						"compense": 0.8,
+						"metal": 0.563
 					}
 				},
 				"C": {
@@ -699,7 +745,7 @@
 					"relief": 0.7,
 					"ton_couleur": 0.35,
 					"ton_rugosite": 0.05,
-					"usure": 0,
+					"usure": 0.0,
 					"arete": 0,
 					"creux": 0.5,
 					"metal": 0,
@@ -711,9 +757,10 @@
 					"accord": {
 						"gain": 1.0,
 						"saturation": 1.0,
-						"rugosite_echelle": 0.548,
-						"rugosite_decalage": 0.365,
-						"compense": 1.051
+						"rugosite_echelle": 0.615,
+						"rugosite_decalage": 0.295,
+						"compense": 1.025,
+						"metal": 0.0
 					}
 				}
 			},
@@ -724,14 +771,14 @@
 			"crasse": "#6B5F55",
 			"coule": {
 				"teinte": "#120C08",
-				"cm": 14,
 				"force": 0.0,
 				"rugosite": 0.35
 			},
 			"poudre": {
 				"teinte": "#6E6A66",
-				"force": 0.0
-			}
+				"force": {}
+			},
+			"niveau": "simple"
 		},
 		"tank": {
 			"_signature": "Plaques de porte forgées, bouclier émaillé qui s'écaille.",
@@ -743,7 +790,7 @@
 					"relief": 0.7,
 					"ton_couleur": 0.4,
 					"ton_rugosite": 0.12,
-					"usure": 0.07,
+					"usure": 0.035,
 					"arete": 0.39,
 					"creux": 0.6,
 					"metal": 0.5,
@@ -756,8 +803,9 @@
 						"gain": 1.0,
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
-						"rugosite_decalage": 0.029,
-						"compense": 1.017
+						"rugosite_decalage": 0.014,
+						"compense": 0.977,
+						"metal": 0.52
 					}
 				},
 				"B": {
@@ -767,7 +815,7 @@
 					"relief": 0.6,
 					"ton_couleur": 0.3,
 					"ton_rugosite": 0.12,
-					"usure": 0.14,
+					"usure": 0.07,
 					"arete": 0.7,
 					"creux": 0.5,
 					"metal": 0.05,
@@ -781,7 +829,8 @@
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
 						"rugosite_decalage": 0.0,
-						"compense": 1.182
+						"compense": 1.082,
+						"metal": 0.05
 					}
 				},
 				"C": {
@@ -791,7 +840,7 @@
 					"relief": 0.8,
 					"ton_couleur": 0.35,
 					"ton_rugosite": 0.05,
-					"usure": 0,
+					"usure": 0.0,
 					"arete": 0,
 					"creux": 0.5,
 					"metal": 0,
@@ -804,8 +853,9 @@
 						"gain": 1.0,
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
-						"rugosite_decalage": 0.313,
-						"compense": 1.076
+						"rugosite_decalage": 0.338,
+						"compense": 1.029,
+						"metal": 0.0
 					}
 				}
 			},
@@ -816,14 +866,14 @@
 			"crasse": "#6B5F55",
 			"coule": {
 				"teinte": "#3A1C0E",
-				"cm": 10,
-				"force": 0.4,
+				"force": 0.0,
 				"rugosite": 0.8
 			},
 			"poudre": {
 				"teinte": "#6E6A66",
-				"force": 0.0
-			}
+				"force": {}
+			},
+			"niveau": "simple"
 		},
 		"petard": {
 			"_signature": "Obus de récupération : fonte martelée, bande d'émail orange.",
@@ -835,7 +885,7 @@
 					"relief": 0.6,
 					"ton_couleur": 0.4,
 					"ton_rugosite": 0.12,
-					"usure": 0.06,
+					"usure": 0.03,
 					"arete": 0.35,
 					"creux": 0.6,
 					"metal": 0.5,
@@ -848,8 +898,9 @@
 						"gain": 1.0,
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
-						"rugosite_decalage": -0.259,
-						"compense": 1.033
+						"rugosite_decalage": -0.296,
+						"compense": 1.003,
+						"metal": 0.517
 					}
 				},
 				"B": {
@@ -859,7 +910,7 @@
 					"relief": 0.6,
 					"ton_couleur": 0.3,
 					"ton_rugosite": 0.12,
-					"usure": 0.16,
+					"usure": 0.08,
 					"arete": 0.7,
 					"creux": 0.5,
 					"metal": 0.05,
@@ -872,8 +923,9 @@
 						"gain": 1.0,
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
-						"rugosite_decalage": -0.253,
-						"compense": 1.083
+						"rugosite_decalage": -0.28,
+						"compense": 1.053,
+						"metal": 0.05
 					}
 				}
 			},
@@ -884,14 +936,14 @@
 			"crasse": "#6B5F55",
 			"coule": {
 				"teinte": "#120C08",
-				"cm": 8,
-				"force": 0.4,
+				"force": 0.0,
 				"rugosite": 0.35
 			},
 			"poudre": {
 				"teinte": "#6E6A66",
-				"force": 0.0
-			}
+				"force": {}
+			},
+			"niveau": "simple"
 		},
 		"tireur": {
 			"_signature": "Pompe à acide : cuivre rongé, bidon peint, toile cirée.",
@@ -903,7 +955,7 @@
 					"relief": 0.7,
 					"ton_couleur": 0.4,
 					"ton_rugosite": 0.12,
-					"usure": 0.07,
+					"usure": 0.035,
 					"arete": 0.35,
 					"creux": 0.5,
 					"metal": 0.6,
@@ -916,8 +968,9 @@
 						"gain": 1.0,
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
-						"rugosite_decalage": -0.315,
-						"compense": 1.0
+						"rugosite_decalage": -0.338,
+						"compense": 0.851,
+						"metal": 0.611
 					}
 				},
 				"B": {
@@ -927,7 +980,7 @@
 					"relief": 0.5,
 					"ton_couleur": 0.3,
 					"ton_rugosite": 0.12,
-					"usure": 0.12,
+					"usure": 0.06,
 					"arete": 0.6,
 					"creux": 0.5,
 					"metal": 0.05,
@@ -940,8 +993,9 @@
 						"gain": 1.0,
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
-						"rugosite_decalage": -0.251,
-						"compense": 1.15
+						"rugosite_decalage": -0.268,
+						"compense": 1.055,
+						"metal": 0.05
 					}
 				},
 				"C": {
@@ -951,7 +1005,7 @@
 					"relief": 0.7,
 					"ton_couleur": 0.35,
 					"ton_rugosite": 0.05,
-					"usure": 0,
+					"usure": 0.0,
 					"arete": 0,
 					"creux": 0.5,
 					"metal": 0,
@@ -964,8 +1018,9 @@
 						"gain": 1.0,
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
-						"rugosite_decalage": -0.009,
-						"compense": 1.038
+						"rugosite_decalage": -0.002,
+						"compense": 1.075,
+						"metal": 0.0
 					}
 				}
 			},
@@ -976,14 +1031,14 @@
 			"crasse": "#6B5F55",
 			"coule": {
 				"teinte": "#3E4410",
-				"cm": 8,
-				"force": 0.5,
+				"force": 0.0,
 				"rugosite": 0.22
 			},
 			"poudre": {
 				"teinte": "#6E6A66",
-				"force": 0.0
-			}
+				"force": {}
+			},
+			"niveau": "simple"
 		},
 		"fissureur": {
 			"_signature": "Basalte fendu par sa propre chaleur : bulles, colonnes, tranches fraîches.",
@@ -995,7 +1050,7 @@
 					"relief": 0.9,
 					"ton_couleur": 0.45,
 					"ton_rugosite": 0.06,
-					"usure": 0.05,
+					"usure": 0.025,
 					"arete": 0.45,
 					"creux": 0.6,
 					"metal": 0,
@@ -1008,8 +1063,9 @@
 						"gain": 1.0,
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
-						"rugosite_decalage": 0.07,
-						"compense": 1.0
+						"rugosite_decalage": 0.058,
+						"compense": 1.013,
+						"metal": 0.0
 					}
 				}
 			},
@@ -1020,14 +1076,14 @@
 			"crasse": "#6B5F55",
 			"coule": {
 				"teinte": "#120C08",
-				"cm": 14,
 				"force": 0.0,
 				"rugosite": 0.35
 			},
 			"poudre": {
 				"teinte": "#6E6A66",
-				"force": 0.0
-			}
+				"force": {}
+			},
+			"niveau": "simple"
 		},
 		"soigneur": {
 			"_signature": "Encensoir de cuivre sous une bure usée.",
@@ -1039,21 +1095,22 @@
 					"relief": 0.5,
 					"ton_couleur": 0.4,
 					"ton_rugosite": 0.12,
-					"usure": 0.06,
-					"arete": 0.35,
+					"usure": 0.0,
+					"arete": 0.16,
 					"creux": 0.5,
 					"metal": 0.6,
 					"nu": {
-						"teinte": "#B5714A",
+						"teinte": "#7E5840",
 						"rugosite": 0.4,
 						"metal": 0.95
 					},
 					"accord": {
-						"gain": 1.235,
+						"gain": 1.0,
 						"saturation": 1.0,
-						"rugosite_echelle": 0.615,
-						"rugosite_decalage": 0.213,
-						"compense": 1.0
+						"rugosite_echelle": 1.0,
+						"rugosite_decalage": 0.045,
+						"compense": 0.891,
+						"metal": 0.6
 					}
 				},
 				"C": {
@@ -1063,7 +1120,7 @@
 					"relief": 0.7,
 					"ton_couleur": 0.3,
 					"ton_rugosite": 0.05,
-					"usure": 0,
+					"usure": 0.0,
 					"arete": 0,
 					"creux": 0.5,
 					"metal": 0,
@@ -1073,11 +1130,12 @@
 						"metal": 0
 					},
 					"accord": {
-						"gain": 1.075,
+						"gain": 1.0,
 						"saturation": 1.0,
-						"rugosite_echelle": 1.0,
-						"rugosite_decalage": 0.0,
-						"compense": 1.061
+						"rugosite_echelle": 0.831,
+						"rugosite_decalage": 0.129,
+						"compense": 1.019,
+						"metal": 0.0
 					}
 				}
 			},
@@ -1088,14 +1146,14 @@
 			"crasse": "#6B5F55",
 			"coule": {
 				"teinte": "#120C08",
-				"cm": 14,
 				"force": 0.0,
 				"rugosite": 0.35
 			},
 			"poudre": {
 				"teinte": "#6E6A66",
-				"force": 0.0
-			}
+				"force": {}
+			},
+			"niveau": "simple"
 		},
 		"volant": {
 			"_signature": "Tuyère de cuivre et peau tendue sur les ailes.",
@@ -1107,21 +1165,22 @@
 					"relief": 0.6,
 					"ton_couleur": 0.4,
 					"ton_rugosite": 0.12,
-					"usure": 0.06,
-					"arete": 0.35,
+					"usure": 0.0,
+					"arete": 0.16,
 					"creux": 0.5,
 					"metal": 0.6,
 					"nu": {
-						"teinte": "#B5714A",
+						"teinte": "#7E5840",
 						"rugosite": 0.4,
 						"metal": 0.95
 					},
 					"accord": {
-						"gain": 1.852,
+						"gain": 1.431,
 						"saturation": 1.0,
-						"rugosite_echelle": 0.698,
-						"rugosite_decalage": 0.18,
-						"compense": 1.0
+						"rugosite_echelle": 1.0,
+						"rugosite_decalage": 0.0,
+						"compense": 0.996,
+						"metal": 0.6
 					}
 				},
 				"B": {
@@ -1131,7 +1190,7 @@
 					"relief": 0.35,
 					"ton_couleur": 0.25,
 					"ton_rugosite": 0.1,
-					"usure": 0,
+					"usure": 0.0,
 					"arete": 0,
 					"creux": 0.5,
 					"metal": 0,
@@ -1141,11 +1200,12 @@
 						"metal": 0
 					},
 					"accord": {
-						"gain": 1.333,
+						"gain": 1.182,
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
-						"rugosite_decalage": -0.191,
-						"compense": 1.038
+						"rugosite_decalage": -0.192,
+						"compense": 1.067,
+						"metal": 0.0
 					}
 				}
 			},
@@ -1156,14 +1216,14 @@
 			"crasse": "#6B5F55",
 			"coule": {
 				"teinte": "#120C08",
-				"cm": 14,
 				"force": 0.0,
 				"rugosite": 0.35
 			},
 			"poudre": {
 				"teinte": "#6E6A66",
-				"force": 0.0
-			}
+				"force": {}
+			},
+			"niveau": "simple"
 		},
 		"fantassin": {
 			"_signature": "Acier de service, affûté chaque soir : stries fines, tabard brûlé aux bords.",
@@ -1179,7 +1239,7 @@
 					"relief": 0.35,
 					"ton_couleur": 0.22,
 					"ton_rugosite": 0.1,
-					"usure": 0.04,
+					"usure": 0.02,
 					"arete": 0.32,
 					"creux": 0.4,
 					"metal": 0.75,
@@ -1191,9 +1251,10 @@
 					"accord": {
 						"gain": 1.0,
 						"saturation": 1.0,
-						"rugosite_echelle": 0.585,
-						"rugosite_decalage": 0.154,
-						"compense": 1.0
+						"rugosite_echelle": 0.609,
+						"rugosite_decalage": 0.0,
+						"compense": 0.997,
+						"metal": 0.765
 					}
 				},
 				"C": {
@@ -1203,7 +1264,7 @@
 					"relief": 0.45,
 					"ton_couleur": 0.25,
 					"ton_rugosite": 0.05,
-					"usure": 0,
+					"usure": 0.0,
 					"arete": 0,
 					"creux": 0.4,
 					"metal": 0,
@@ -1215,9 +1276,10 @@
 					"accord": {
 						"gain": 1.0,
 						"saturation": 1.0,
-						"rugosite_echelle": 0.511,
-						"rugosite_decalage": 0.434,
-						"compense": 1.054
+						"rugosite_echelle": 0.521,
+						"rugosite_decalage": 0.447,
+						"compense": 1.04,
+						"metal": 0.0
 					}
 				}
 			},
@@ -1228,13 +1290,12 @@
 			"crasse": "#6B5F55",
 			"coule": {
 				"teinte": "#120C08",
-				"cm": 14,
 				"force": 0.0,
 				"rugosite": 0.35
 			},
 			"poudre": {
 				"teinte": "#6E6A66",
-				"force": 0.0
+				"force": {}
 			}
 		},
 		"severe": {
@@ -1247,7 +1308,7 @@
 					"relief": 0.35,
 					"ton_couleur": 0.22,
 					"ton_rugosite": 0.1,
-					"usure": 0.06,
+					"usure": 0.03,
 					"arete": 0.45,
 					"creux": 0.4,
 					"metal": 0.75,
@@ -1260,8 +1321,9 @@
 						"gain": 1.0,
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
-						"rugosite_decalage": -0.012,
-						"compense": 1.013
+						"rugosite_decalage": -0.023,
+						"compense": 1.032,
+						"metal": 0.767
 					}
 				},
 				"C": {
@@ -1271,7 +1333,7 @@
 					"relief": 0.45,
 					"ton_couleur": 0.25,
 					"ton_rugosite": 0.05,
-					"usure": 0,
+					"usure": 0.0,
 					"arete": 0,
 					"creux": 0.4,
 					"metal": 0,
@@ -1282,10 +1344,11 @@
 					},
 					"accord": {
 						"gain": 1.0,
-						"saturation": 0.865,
-						"rugosite_echelle": 0.659,
-						"rugosite_decalage": 0.298,
-						"compense": 1.066
+						"saturation": 0.934,
+						"rugosite_echelle": 0.622,
+						"rugosite_decalage": 0.281,
+						"compense": 1.066,
+						"metal": 0.0
 					}
 				}
 			},
@@ -1296,13 +1359,12 @@
 			"crasse": "#6B5F55",
 			"coule": {
 				"teinte": "#120C08",
-				"cm": 14,
 				"force": 0.0,
 				"rugosite": 0.35
 			},
 			"poudre": {
 				"teinte": "#6E6A66",
-				"force": 0.0
+				"force": {}
 			}
 		},
 		"breche": {
@@ -1315,7 +1377,7 @@
 					"relief": 0.4,
 					"ton_couleur": 0.2,
 					"ton_rugosite": 0.1,
-					"usure": 0.08,
+					"usure": 0.04,
 					"arete": 0.5,
 					"creux": 0.4,
 					"metal": 0.05,
@@ -1327,9 +1389,10 @@
 					"accord": {
 						"gain": 1.0,
 						"saturation": 1.0,
-						"rugosite_echelle": 0.769,
-						"rugosite_decalage": 0.029,
-						"compense": 1.137
+						"rugosite_echelle": 0.937,
+						"rugosite_decalage": -0.138,
+						"compense": 1.096,
+						"metal": 0.05
 					}
 				},
 				"C": {
@@ -1339,7 +1402,7 @@
 					"relief": 0.45,
 					"ton_couleur": 0.25,
 					"ton_rugosite": 0.05,
-					"usure": 0,
+					"usure": 0.0,
 					"arete": 0,
 					"creux": 0.4,
 					"metal": 0,
@@ -1353,7 +1416,8 @@
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
 						"rugosite_decalage": 0.0,
-						"compense": 1.072
+						"compense": 1.063,
+						"metal": 0.0
 					}
 				}
 			},
@@ -1364,13 +1428,12 @@
 			"crasse": "#6B5F55",
 			"coule": {
 				"teinte": "#120C08",
-				"cm": 14,
 				"force": 0.0,
 				"rugosite": 0.35
 			},
 			"poudre": {
 				"teinte": "#6E6A66",
-				"force": 0.0
+				"force": {}
 			}
 		},
 		"demain_9": {
@@ -1383,7 +1446,7 @@
 					"relief": 0.35,
 					"ton_couleur": 0.22,
 					"ton_rugosite": 0.1,
-					"usure": 0.06,
+					"usure": 0.03,
 					"arete": 0.45,
 					"creux": 0.4,
 					"metal": 0.75,
@@ -1394,10 +1457,11 @@
 					},
 					"accord": {
 						"gain": 1.0,
-						"saturation": 0.912,
-						"rugosite_echelle": 1.0,
-						"rugosite_decalage": -0.073,
-						"compense": 1.0
+						"saturation": 0.88,
+						"rugosite_echelle": 0.994,
+						"rugosite_decalage": -0.079,
+						"compense": 1.059,
+						"metal": 0.773
 					}
 				},
 				"B": {
@@ -1407,7 +1471,7 @@
 					"relief": 0.35,
 					"ton_couleur": 0.2,
 					"ton_rugosite": 0.1,
-					"usure": 0.06,
+					"usure": 0.03,
 					"arete": 0.5,
 					"creux": 0.4,
 					"metal": 0.05,
@@ -1419,9 +1483,10 @@
 					"accord": {
 						"gain": 1.0,
 						"saturation": 1.0,
-						"rugosite_echelle": 0.909,
-						"rugosite_decalage": 0.049,
-						"compense": 1.102
+						"rugosite_echelle": 0.944,
+						"rugosite_decalage": 0.0,
+						"compense": 1.083,
+						"metal": 0.05
 					}
 				},
 				"C": {
@@ -1431,7 +1496,7 @@
 					"relief": 0.45,
 					"ton_couleur": 0.25,
 					"ton_rugosite": 0.05,
-					"usure": 0,
+					"usure": 0.0,
 					"arete": 0,
 					"creux": 0.4,
 					"metal": 0,
@@ -1443,9 +1508,10 @@
 					"accord": {
 						"gain": 1.0,
 						"saturation": 1.0,
-						"rugosite_echelle": 0.816,
-						"rugosite_decalage": 0.158,
-						"compense": 1.039
+						"rugosite_echelle": 0.818,
+						"rugosite_decalage": 0.097,
+						"compense": 1.041,
+						"metal": 0.0
 					}
 				}
 			},
@@ -1456,13 +1522,12 @@
 			"crasse": "#6B5F55",
 			"coule": {
 				"teinte": "#120C08",
-				"cm": 14,
 				"force": 0.0,
 				"rugosite": 0.35
 			},
 			"poudre": {
 				"teinte": "#6E6A66",
-				"force": 0.0
+				"force": {}
 			}
 		}
 	}

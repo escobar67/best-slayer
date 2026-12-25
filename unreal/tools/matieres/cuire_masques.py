@@ -14,8 +14,6 @@ import sys
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import distance_transform_edt, gaussian_filter
-from scipy.spatial import cKDTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -74,6 +72,8 @@ def rasterize(uv, faces, size):
 
 def convexity(points, normals, mesh, radius):
     """Écart moyen des voisins sous le plan tangent, en part du rayon : > 0 sur une arête, < 0 dans un creux."""
+    from scipy.spatial import cKDTree
+
     rng = np.random.default_rng(5)
     tri = mesh["p"][mesh["faces"]]
     area = np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1)
@@ -94,6 +94,9 @@ def convexity(points, normals, mesh, radius):
 
 
 def bake(model_id, rules, folder):
+    from scipy.ndimage import distance_transform_edt, gaussian_filter      # ici seulement : le contrôle se passe de scipy
+    from scipy.spatial import cKDTree
+
     path = model_file(model_id, folder)
     gltf, binary = glb_np.load(path)
     mesh = glb_np.body(gltf, binary)

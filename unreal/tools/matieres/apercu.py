@@ -3,6 +3,7 @@ réglages (Data/matieres.json, looks du jeu), éclairés comme la Fonderie ou le
 
   python apercu.py <sortie.jpg> <modèle> [--vue jeu|contact|visage] [--lieu fonderie|radome] [--taille 960x540] [--ech 48]
          [--pose clip:part] [--exports dossier] [--viser x,y,z] [--point x,hauteur] [--recul m] [--seul avant|apres]
+         [--annonce 1] [--coup 1] [--fonte 0.5] [--cadre 0.28,0.72,0,1]
 Besoins : pip install bpy numpy pillow scipy. `--exports` : dossier des GLB sortis de Godot ou préparés (héros, Soigneur, Volant, ennemis).
 L'image montre l'avant à gauche, l'après à droite. Approché : Lumen (rebonds), TSR, brouillard et décor (un sol de pierre et un mur).
 """
@@ -25,7 +26,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.dirname(HERE)
 sys.path[:0] = [HERE, TOOLS, os.path.join(TOOLS, "arena", "fonderie")]
 ARGV, sys.argv = sys.argv, sys.argv[:1]
+import glb_np  # noqa: E402
 import material_look  # noqa: E402
+import matiere_noeuds  # noqa: E402
 import matiere_regles  # noqa: E402
 import preview as fonderie  # noqa: E402 — courbe du film, ciel et valeurs de la Fonderie
 import regards  # noqa: E402
@@ -57,65 +60,109 @@ def vec(v):
 
 SHADER = """
 FUNCTIONS
-shader matiere_plans(vector Zone0 = 0, vector Repos = 0, vector ReposN = 0, output vector UV1 = 0, output vector UV2 = 0)
+shader matiere_bruit(vector Repos = 0, output vector UV = 0)
 {
 	REGLAGES
-	vector Q = Repos;
-	vector Nr = normalize(ReposN);
-	float macro; float coule; float dessus; float pres;
-	BsBruits(Q, Nr, 0.0, MACRO[0], COULE[0], macro, coule, dessus, pres);
+	vector q = BsBruitUV(Repos, MACRO[0]);
+	UV = vector(q[0], 1.0 - q[1], 0);   // Unreal lit v vers le bas, Blender vers le haut
+}
+shader matiere_plans(vector Zone0 = 0, vector Repos = 0, vector ReposN = 0, float Bruit = 0.5, output vector UV1 = 0, output vector UV2 = 0)
+{
+	REGLAGES
 	vector P1; vector P2; float w1;
-	vector plan = BsChoix(Zone0, APLAN, BPLAN, CPLAN);
-	BsPlans(Q, Nr, macro, plan[0], P1, P2, w1);
-	UV1 = vector(P1[0], 1.0 - P1[1], 0);   // Unreal lit v vers le bas, Blender vers le haut
+	vector plan = BsChoix(BsUn(Zone0), APLAN, BPLAN, CPLAN);
+	BsPlans(Repos, normalize(ReposN), Bruit, plan[0], P1, P2, w1);
+	if (SIMPLE > 0.5) { P1 = BsPlan(Repos, normalize(ReposN), Bruit, plan[0]); }
+	UV1 = vector(P1[0], 1.0 - P1[1], 0);
 	UV2 = vector(P2[0], 1.0 - P2[1], 0);
 }
+// Bruit 3D de l'usure peinte et de la dissolution (nœud Noise d'Unreal, FBodyNoise de setup_materials.py)
+float hacher(vector p) { vector q = p * 0.3183099 + 0.1; q = (q - floor(q)) * 17.0; float h = q[0] * q[1] * q[2] * (q[0] + q[1] + q[2]); return h - floor(h); }
+float bruit3(vector p)
+{
+	vector i = floor(p); vector f = p - i; vector u = f * f * (3.0 - 2.0 * f);
+	float low = mix(mix(hacher(i), hacher(i + vector(1, 0, 0)), u[0]), mix(hacher(i + vector(0, 1, 0)), hacher(i + vector(1, 1, 0)), u[0]), u[1]);
+	float high = mix(mix(hacher(i + vector(0, 0, 1)), hacher(i + vector(1, 0, 1)), u[0]), mix(hacher(i + vector(0, 1, 1)), hacher(i + vector(1, 1, 1)), u[0]), u[1]);
+	return mix(low, high, u[2]);
+}
+// LIMB_LIGHT de setup_play_materials.py : l'annonce monte le long du membre qui frappe
+float membre(vector Q, vector A, vector B, float R)
+{
+	vector along = B - A; vector rel = Q - A;
+	float t = clamp(dot(rel, along) / max(dot(along, along), 0.001), 0, 1);
+	return R > 0.0 ? 1.0 - smoothstep(0.8, 1.35, length(rel - along * t) / R) : 0.0;
+}
 shader matiere(color Base = 0, float Rug0 = 0.5, float Met0 = 0, vector NCarte = 0, vector Zone0 = 0, float Courbe0 = 0.5, color Lueur = 0,
-	vector Repos = 0, vector ReposN = 0, vector A1 = 0, vector A2 = 0, vector B1 = 0, vector B2 = 0, vector C1 = 0, vector C2 = 0,
-	output color Couleur = 0, output float Rugosite = 0.5, output float Metal = 0, output vector Normale = 0, output color Emission = 0)
+	vector Repos = 0, vector ReposN = 0, float Bruit = 0.5, vector NPiece = 0, vector Piece0 = 0,
+	vector A1 = 0, vector A2 = 0, vector B1 = 0, vector B2 = 0, vector C1 = 0, vector C2 = 0,
+	output color Couleur = 0, output float Rugosite = 0.5, output float Metal = 0, output vector Normale = 0, output color Emission = 0, output float Opacite = 1)
 {
 	REGLAGES
 	vector Q = Repos;
 	vector Nr = normalize(ReposN);
 	vector c0 = (vector)Base;
 	// Ordre du maître : saturation de Godot (déjà faite sur l'image), teinte, usure des matières peintes
-	float grain = BsNoise(Q * GRIME_SCALE);
+	float grain = bruit3(Q * GRIME_SCALE);
 	c0 = c0 * TEINTE * mix(1.0 - GRIME, 1.0, grain);
 	float r0 = clamp(mix(RUG_MIN, 1.0, clamp(Rug0 * RUG_K * mix(GRIME_RUG, 1.0, grain), 0, 1)), 0, 1);
 	float m0 = max(Met0 * MET_K, MET_MIN);
 	vector Zone = Zone0 * ACTIF;
 	vector Qx = Dx(Q); vector Qy = Dy(Q);
 	float pas = max(length(Qx), length(Qy)) * PX;
-	float macro; float coule; float dessus; float pres;
-	BsBruits(Q, Nr, pas, MACRO[0], COULE[0], macro, coule, dessus, pres);
+	float force0 = BsForce(Zone);
+	Zone = BsUn(Zone);
+	float pres = force0 > 0.0 ? BsPres(pas, MACRO[2]) : 0.0;
+	float pieces = PIECES * ACTIF;
+	float vu = max(pres, pieces);
+	float macro = 0.5; float dessus = 0.0;
+	if (force0 > 0.0 && vu > 0.0) { macro = Bruit; dessus = BsDessus(Nr, Bruit); } else { vu = 0.0; }
 	vector plan = BsChoix(Zone, APLAN, BPLAN, CPLAN);
 	vector P1; vector P2; float w1;
 	BsPlans(Q, Nr, macro, plan[0], P1, P2, w1);
+	if (SIMPLE > 0.5) { P1 = BsPlan(Q, Nr, macro, plan[0]); w1 = 1.0; }
 	vector t1 = vector(0.5, 0.5, 0.5); vector t2 = t1;
-	float force = BsForce(Zone) * pres;
+	float force = force0 * pres;
 	if (force > 0.0) { t1 = BsChoix(Zone, A1, B1, C1); t2 = BsChoix(Zone, A2, B2, C2); }
 	vector g = (BsPente(t1, P1[2]) * w1 + BsPente(t2, P2[2]) * (1.0 - w1)) * (plan[1] * force);
 	float ton = mix(0.5, mix(t2[2], t1[2], w1), force);
+	float moyen = Piece0[0] * pieces; float etat = Piece0[1] * pieces;
 	float nu; float crasse; float filet; float poudre;
-	BsUsure(Zone, Courbe0, ton, macro, coule, dessus, BsChoix(Zone, AUSE, BUSE, CUSE), COULE[1], MACRO[2], nu, crasse, filet, poudre);
+	BsUsure(force0, Courbe0, ton, macro, etat, dessus, BsChoix(Zone, AUSE, BUSE, CUSE), COULE[1], dot(Zone, POUDREF), vu, nu, crasse, filet, poudre);
 	vector accord = BsChoix(Zone, AACCORD, BACCORD, CACCORD);
 	vector nupbr = BsChoix(Zone, ANUPBR, BNUPBR, CNUPBR);
-	Couleur = (color)BsCouleur(c0, Zone, ton, macro, nu, crasse, filet, poudre, accord, plan[2], MACRO[1], BsChoix(Zone, ANU, BNU, CNU), CRASSE, COULET, POUDRET);
-	BsRugMetal(r0, m0, Zone, ton, nu, crasse, filet, poudre, BsChoix(Zone, ARUG, BRUG, CRUG), accord[2], nupbr, COULE[2], Rugosite, Metal);
+	Couleur = (color)BsCouleur(c0, force0, ton, macro, moyen, vu, nu, crasse, filet, poudre, accord, plan[2], MACRO[1], BsChoix(Zone, ANU, BNU, CNU), CRASSE, COULET, POUDRET);
+	BsRugMetal(r0, m0, force0, ton, nu, crasse, filet, poudre, BsChoix(Zone, ARUG, BRUG, CRUG), nupbr[2], nupbr, COULE[2], Rugosite, Metal);
 	// Gradient de surface : la pente, connue dans la pose de repos, suit la surface posée
 	vector Px = Dx(P); vector Py = Dy(P);
 	vector R1 = cross(Py, N); vector R2 = cross(N, Px);
 	float det = dot(Px, R1);
 	vector pente = 0;
 	if (abs(det) > 1e-20) pente = (dot(g, Qx) * R1 + dot(g, Qy) * R2) / det;
-	// Q en cm, P en mètres : la pente (cm par cm) redevient sans unité
-	pente = pente * 0.01;
-	// Un filet comble le relief : film lisse
-	pente = pente * (1.0 - 0.6 * filet);
+	// Q en cm, P en mètres : la pente (cm par cm) redevient sans unité. Un filet comble le relief : film lisse
+	pente = pente * 0.01 * (1.0 - 0.6 * filet);
+	if (pieces > 0.0) pente = pente - (NPiece / max(dot(NPiece, N), 0.05) - N);
 	Normale = normalize(NCarte / max(dot(NCarte, N), 0.05) - pente);
 	float face = 1.0 - clamp(dot(Normale, I), 0, 1);   // Cycles : I va vers l'œil
+	float bord = 1.0 - clamp(dot(N, I), 0, 1);
 	Emission = Lueur + (color)(RIMC * (RIM * pow(face, 4.0)));
+	// Surcouches du jeu, additives : annonce (M_TelegraphOverlay) et coup reçu (M_AaaHitRim)
+	float trait = pow(bord, 3.2);
+	float lit = max(membre(Q, MA1, MB1, MR1), membre(Q, MA2, MB2, MR2));
+	Emission += (color)(ANNONCEC * (ANNONCE * 4.0 * max(trait * 0.10, trait * 0.10 + lit * (0.012 + 0.95 * trait * smoothstep(0.15, 0.6, trait)))));
+	Emission += (color)(COUPC * (pow(bord, 6.0) * COUP * 2.0 + COUP * 0.1));
 	Couleur = (color)max((vector)Couleur, vector(0, 0, 0));
+	if (FONTE > 0.0)
+	{
+		vector p = P * FONTEB;
+		float n = clamp((0.65 * bruit3(p) + 0.35 * bruit3(p * 2.3 + 7.1) - 0.22) / 0.56, 0, 1);
+		float v = mix(n, 1.0 - clamp(P[2] / FONTEH, 0, 1), FONTEP);
+		float cut = mix(-(FONTEL + FONTEC), 1.0, FONTE);
+		float edge = 1.0 - smoothstep(cut, cut + FONTEL, v);
+		float brule = 1.0 - smoothstep(cut + FONTEL, cut + FONTEL + FONTEC, v);
+		Opacite = v >= cut ? 1.0 : 0.0;
+		Couleur = mix(Couleur, FONTENOIR, clamp(brule * 0.7, 0, 1));
+		Emission = Emission * (1.0 - brule) + mix(FONTEBORD, FONTECHAUD, edge * edge) * (FONTEE * edge);
+	}
 }
 """
 
@@ -157,21 +204,63 @@ def script_node(tree, source, name, shader="matiere"):
     return node
 
 
-def shader_source(near, look, on, keep="matiere"):
+ETAT = {"annonce": 0.0, "coup": 0.0, "fonte": 0.0}
+
+
+def etats(model_id, path, high):
+    """Constantes des surcouches du jeu : annonce sur le membre qui frappe, coup reçu, dissolution."""
+    zero = (0, 0, 0)
+    v = {"ANNONCE": 0.0, "ANNONCEC": zero, "MA1": zero, "MB1": zero, "MR1": 0.0, "MA2": zero, "MB2": zero, "MR2": 0.0, "COUP": 0.0, "COUPC": zero, "FONTE": 0.0,
+         "FONTEB": 1.0, "FONTEH": 2.0, "FONTEP": .5, "FONTEL": .025, "FONTEC": .16, "FONTENOIR": zero, "FONTEBORD": zero, "FONTECHAUD": zero, "FONTEE": 0.0}
+    feedback, boss = data("assets", "data", "feedback.json"), data("assets", "data", "bosses.json").get(model_id, {})
+    lin = material_look.tint_linear
+    if model_id == "fantassin":
+        return v
+    if ETAT["coup"]:
+        v.update({"COUP": ETAT["coup"], "COUPC": lin(feedback["rim"]["hit_color"])})
+    if ETAT["fonte"]:
+        d = {**feedback["enemy_dissolve"], **data("unreal", "BestSlayer", "Data", "presentation.json")["dissolve"]}
+        v.update({"FONTE": ETAT["fonte"], "FONTEB": d["noise_scale"] * 2.0 / high, "FONTEH": high, "FONTEP": d["height_bias"], "FONTEL": d["edge_width"], "FONTEC": d["char_width"],
+                  "FONTENOIR": lin(d["char_color"]), "FONTEBORD": lin(d["edge_color"]), "FONTECHAUD": lin(d["hot_color"]), "FONTEE": d["edge_energy"] * d["edge_gain"]})
+    limbs = data("unreal", "BestSlayer", "Data", "animation.json")["strike_glow"].get(model_id, {}).get("default", [])
+    if ETAT["annonce"] and limbs:
+        color = boss.get("model", {}).get("telegraph") or feedback["telegraph"]["colors"].get(model_id, "#E0331F")
+        v.update({"ANNONCE": ETAT["annonce"], "ANNONCEC": lin(color)})
+        gltf, binary = glb_np.load(path)
+        mesh = glb_np.body(gltf, binary)
+        names = [gltf["nodes"][j].get("name", "") for j in gltf["skins"][0]["joints"]]
+        lead = mesh["os"][np.arange(len(mesh["p"])), mesh["poids"].argmax(1)]
+        k = 100 * matiere_regles.echelle(model_id)
+        for i, limb in enumerate(limbs[:2], 1):
+            # Le membre, au repos : l'axe long des points tenus par ses os (les écarts exacts du jeu sont dans les axes d'Unreal)
+            own = mesh["p"][np.isin(lead, [n for n, b in enumerate(names) if b in (limb["from"], limb.get("to"))])] * k
+            own = np.stack([own[:, 0], -own[:, 2], own[:, 1]], 1)
+            mid, axis = own.mean(0), np.linalg.svd(own - own.mean(0), full_matrices=False)[2][0]
+            lo, hi = np.percentile((own - mid) @ axis, (15, 85))
+            v.update({"MA%d" % i: mid + axis * lo, "MB%d" % i: mid + axis * hi, "MR%d" % i: limb["r"] * k})
+    return v
+
+
+def shader_source(near, look, on, keep="matiere", state=None):
     p = near or {"scalars": {}, "vectors": {}, "planches": {}}
     v = p["vectors"]
     parts = re.split(r"(?=^shader )", SHADER, flags=re.M)      # un fichier OSL ne porte qu'un shader
-    s = parts[0].replace("FUNCTIONS", osl_functions()) + next(t for t in parts if t.startswith("shader " + keep + "("))
+    extra = SHADER[SHADER.index("// Bruit 3D"):SHADER.index("shader matiere(color")] if keep == "matiere" else ""
+    s = parts[0].replace("FUNCTIONS", osl_functions()) + extra + next(t for t in parts if t.startswith("shader " + keep + "("))
+    if keep != "matiere":
+        s = s.split("// Bruit 3D")[0]
     values = {"ACTIF": "1.0" if on and v else "0.0", "TEINTE": vec(look["teinte"]), "GRIME_SCALE": "{:.6f}".format(look["WearScale"] * 1.6),
               "GRIME_RUG": str(look["WearRoughnessMin"]), "GRIME": str(look["Grime"]), "RUG_MIN": str(look["RoughnessMin"]),
               "RUG_K": str(look["RoughnessFactor"] * look["RoughnessScale"]), "MET_K": str(look["MetallicFactor"] * look["MetallicScale"]),
-              "MET_MIN": str(look["MetallicMin"]), "RIMC": vec(look["rim_color"]), "RIM": str(look["rim"]), "PX": "{:.4f}".format(bpy.context.scene.render.resolution_x / 1920.0),   # taille d'un pixel à l'écran du jeu
-             
-              "MACRO": vec(v.get("MacroReglage", (100, 0, 0))), "CRASSE": vec(v.get("CrasseTeinte", (1, 1, 1))),
-              "COULET": vec(v.get("CouleTeinte", (0, 0, 0))), "COULE": vec(v.get("CouleReglage", (10, 0, 0))), "POUDRET": vec(v.get("PoudreTeinte", (0, 0, 0)))}
-    for slot in matiere_regles.SLOTS:
-        for key, default in (("Plan", (100, 0, 0)), ("Accord", (1, 1, 0)), ("Rug", (1, 0, 0)), ("Use", (0, 0, 0)), ("NuPbr", (.5, 0, 0)), ("Nu", (0, 0, 0))):
-            values[slot + key.upper()] = vec(v.get(slot + key, default))
+              "MET_MIN": str(look["MetallicMin"]), "RIMC": vec(look["rim_color"]), "RIM": str(look["rim"]),
+              "PX": "{:.4f}".format(bpy.context.scene.render.resolution_x / 2560.0),   # taille d'un pixel à l'écran du jeu, en 1440p
+              "SIMPLE": "1.0" if p.get("niveau") == "simple" else "0.0", "PIECES": str(p["scalars"].get("PiecesForce", 0.0))}
+    for name, default in matiere_noeuds.VECTEURS:
+        key = {"CrasseTeinte": "CRASSE", "CouleTeinte": "COULET", "CouleReglage": "COULE", "PoudreTeinte": "POUDRET", "PoudreForce": "POUDREF",
+               "MacroReglage": "MACRO"}.get(name, name.upper())
+        values[key] = vec(v.get(name, default))
+    for key, value in (state or {}).items():
+        values[key] = vec(value) if np.ndim(value) else "{:.6f}".format(value)
     return s.replace("REGLAGES", "\n\t".join("{} {} = {};".format("vector" if v.startswith("vector") else "float", k, v) for k, v in values.items()))
 
 
@@ -250,12 +339,14 @@ def load(model_id, exports, pose, at, on):
     root.scale = (scale,) * 3
     root.location = at
     switch = []
+    bpy.context.view_layer.update()
+    high = max((o.matrix_world @ Vector(c)).z for o in meshes for c in o.bound_box)
     for o in meshes:
         for slot in o.material_slots:
             if slot.material and "bs" not in slot.material:
                 slot.material = slot.material.copy()
                 slot.material["bs"] = 1
-                switch.append(dress(slot.material, model_id, path, on))
+                switch.append(dress(slot.material, model_id, path, on, high))
     return meshes, switch
 
 
@@ -270,7 +361,7 @@ def freeze(arm):
         b.matrix_basis = Matrix((m[0:4], m[4:8], m[8:12], m[12:16]))
 
 
-def dress(mat, model_id, path, on):
+def dress(mat, model_id, path, on, high):
     """Remplace la matière importée par la copie du maître ; renvoie une fonction (actif) qui rebranche le calcul."""
     look = regards.look(model_id, mat.name.split(".")[0], path)
     tree = mat.node_tree
@@ -313,6 +404,7 @@ def dress(mat, model_id, path, on):
     if r:
         link(r.outputs[0], split.inputs[0])
     state = {}
+    over = etats(model_id, path, high)
     reads = {}
     rest = []
     for name in ("repos", "repos_n"):
@@ -320,10 +412,24 @@ def dress(mat, model_id, path, on):
         at.attribute_name = name
         rest.append(at.outputs["Vector"])
     if m and near:
+        bruit_uv = script_node(tree, shader_source(near, look, True, "matiere_bruit"), model_id + "_bruit", "matiere_bruit")
+        link(rest[0], bruit_uv.inputs["Repos"])
+        bruit = tex(bpy.data.images.load(matiere_regles.BRUIT, check_existing=True), True)
+        link(bruit_uv.outputs[0], bruit.inputs[0])
+        reads["Bruit"] = bruit.outputs[0]
+        if near["pieces"]:
+            px = np.asarray(Image.open(matiere_regles.pieces(model_id)), dtype=np.float32)[::-1] / 127.5 - 1.00392
+            up = np.stack([-px[..., 0], px[..., 1], np.ones(px.shape[:2], np.float32)], 2)      # v d'Unreal descend, celui de Blender monte
+            up /= np.linalg.norm(up, axis=2, keepdims=True)
+            bump = tree.nodes.new("ShaderNodeNormalMap")
+            link(tex(raw_image(model_id + "_pente", up * 0.5 + 0.5), True).outputs[0], bump.inputs["Color"])
+            reads["NPiece"] = bump.outputs[0]
+            reads["Piece0"] = tex(raw_image(model_id + "_piece", np.stack([px[..., 2], px[..., 3], px[..., 3] * 0], 2)), True).outputs[0]
         plans = script_node(tree, shader_source(near, look, True, "matiere_plans"), model_id + "_plans", "matiere_plans")
         link(m.outputs[0], plans.inputs["Zone0"])
         link(rest[0], plans.inputs["Repos"])
         link(rest[1], plans.inputs["ReposN"])
+        link(reads["Bruit"], plans.inputs["Bruit"])
         for slot, name in near["planches"].items():
             for i in "12":
                 t = tex(bpy.data.images.load(matiere_regles.planche(name), check_existing=True), True)
@@ -333,7 +439,7 @@ def dress(mat, model_id, path, on):
     def activate(active):
         if "node" in state:
             tree.nodes.remove(state["node"])
-        s = state["node"] = script_node(tree, shader_source(near, look, active), model_id)
+        s = state["node"] = script_node(tree, shader_source(near, look, active, state=over), model_id)
         if b:
             link(b.outputs[0], s.inputs["Base"])
         else:
@@ -357,7 +463,8 @@ def dress(mat, model_id, path, on):
             glow.inputs["Scale"].default_value = strength * look["glow"]
             link(e.outputs[0], glow.inputs[0])
             link(glow.outputs[0], s.inputs["Lueur"])
-        for out, pin in (("Couleur", "Base Color"), ("Rugosite", "Roughness"), ("Metal", "Metallic"), ("Normale", "Normal"), ("Emission", "Emission Color")):
+        for out, pin in (("Couleur", "Base Color"), ("Rugosite", "Roughness"), ("Metal", "Metallic"), ("Normale", "Normal"), ("Emission", "Emission Color"),
+                         ("Opacite", "Alpha")):
             link(s.outputs[out], bs.inputs[pin])
         bs.inputs["Emission Strength"].default_value = 1.0
         bs.inputs["Specular IOR Level"].default_value = look["Specular"]
@@ -514,9 +621,14 @@ def main():
     ap.add_argument("--recul", type=float, default=0)
     ap.add_argument("--cote", type=float, default=0, help="degrés autour du modèle")
     ap.add_argument("--seul", default="")
+    ap.add_argument("--cadre", default="", help="gauche,droite,bas,haut (0 à 1) : ne rend que cette part de l'image")
+    ap.add_argument("--annonce", type=float, default=0, help="0 à 1 : annonce lumineuse sur le membre qui frappe")
+    ap.add_argument("--coup", type=float, default=0, help="0 à 1 : éclat d'un coup reçu")
+    ap.add_argument("--fonte", type=float, default=0, help="0 à 1 : dissolution du corps")
     ap.add_argument("--voir", default="", help="sortie brute : Couleur, Rugosite, Metal, Normale")
     a = ap.parse_args(ARGV[1:])
     DEBUG = a.voir
+    ETAT.update(annonce=a.annonce, coup=a.coup, fonte=a.fonte)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     sc.render.engine, sc.cycles.device = "CYCLES", "CPU"
@@ -525,6 +637,9 @@ def main():
     sc.cycles.max_bounces, sc.cycles.sample_clamp_indirect = 3, 4
     sc.render.threads_mode, sc.render.threads = "FIXED", 3
     sc.render.resolution_x, sc.render.resolution_y = (int(v) for v in a.taille.split("x"))
+    if a.cadre:
+        sc.render.use_border = sc.render.use_crop_to_border = True
+        sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = (float(v) for v in a.cadre.split(","))
     cast = bpy.data.collections.new("Figurants")
     ids = a.modele.split(",")
     switches, x = [], 0.0

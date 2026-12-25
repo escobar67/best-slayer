@@ -1,4 +1,4 @@
-"""Planches de détail des corps (V5, V12) : onze matières carrelables de 1024 px, une signature par famille d'ennemi ou de boss.
+"""Planches de détail des corps (V5, V12) : douze matières carrelables de 1024 px, une signature par famille d'ennemi ou de boss.
 
 Une planche = un JPEG linéaire à trois canaux, un seul échantillon par lecture :
   R, G  pente du relief (dh/du, dh/dv ; 0,5 = plat, 0 et 1 = 45°), v vers le bas de l'image ;
@@ -137,18 +137,14 @@ def rivet(d):
 # --- Les planches ------------------------------------------------------------------------------------------------
 
 def fer_martele():
-    """Contremaître : fer battu à la main. Coups de marteau qui se recouvrent, une couture rivetée, grain de forge."""
+    """Contremaître : fer battu à la main. Coups de marteau qui se recouvrent, grain de forge. Pas de couture ici : une droite
+    répétée tourne en arc sur une pièce ronde ; les cordons et rivets sont posés à la main (pieces.py)."""
     d, who, _ = worley(11, 230, warp=0.012)
     depth = rng(12).uniform(0.4, 1.0, 230)[who]
     # Fond de coup = cuvette ronde ; deux coups voisins se coupent en une arête vive, polie par l'usage
     height = gaussian_filter(2.4 * depth * d[0] ** 2, 0.9, mode="wrap") + 0.0030 * (noise(13, 5, 3) - 0.5)
     ridge = step(0.0045, 0.0, d[1] - d[0])
     tone = 0.5 + 0.13 * ridge * step(0.35, 0.65, noise(15, 6, 3)) - 0.07 * step(0.022, 0.0, d[0]) * depth
-    seam = (V - 0.31 + 0.5) % 1 - 0.5
-    height += 0.0045 * step(-0.004, 0.004, seam) * step(0.24, 0.16, seam)
-    tone -= 0.30 * np.exp(-(seam / 0.005) ** 2)
-    for i in range(14):
-        stamp(height, tone, (i + 0.5) / 14, 0.31 + 0.034, 0.0125, rivet)
     cut = scratches(14, 90, (0.05, 0.25), width=0.8)
     sx, sy = slopes(height - 0.0007 * cut)
     gx, gy = photo_slopes(os.path.join(PBR, "porte_fer_forge", "normal.jpg"), 2)
@@ -318,6 +314,24 @@ def laiton_gradue():
     return sx, sy, tone
 
 
+def cristal_astral():
+    """Astrarique : quartz fumé. Grandes facettes planes à arêtes vives, voiles de fracture dedans, bulles et aiguilles prises dans la masse."""
+    d, who, vec = worley(141, 26, warp=0.0)
+    tilt = rng(142).normal(0, 0.16, (26, 2))[who]
+    height = gaussian_filter((vec[0] * tilt[..., 0] + vec[1] * tilt[..., 1]), 0.8, mode="wrap")
+    edge = step(0.007, 0.0, d[1] - d[0])
+    d2, who2, vec2 = worley(143, 90, warp=0.01)
+    tilt2 = rng(144).normal(0, 0.05, (90, 2))[who2]
+    height += vec2[0] * tilt2[..., 0] + vec2[1] * tilt2[..., 1]
+    veil = np.exp(-((noise(145, 5, 4) - 0.5) / 0.018) ** 2) * step(0.45, 0.65, noise(146, 3, 2))
+    needle = scratches(147, 70, (0.03, 0.12), width=0.8, bow=0.0)
+    bubble, _, _ = worley(148, 420)
+    bubble = np.exp(-(bubble[0] / 0.0045) ** 2) * step(0.5, 0.62, noise(149, 6, 2))
+    shade = rng(150).uniform(-1, 1, 26)[who]
+    sx, sy = slopes(height)
+    return sx, sy, 0.5 + 0.10 * shade + 0.34 * edge + 0.16 * veil + 0.14 * needle + 0.20 * bubble - 0.10 * step(0.02, 0.0, d2[1] - d2[0])
+
+
 def acier_affute():
     """Faucheur : lame passée à la meule. Traits serrés d'un seul sens, morfil, brèches, bleui de chauffe."""
     grind = noise(111, 6, 5, (0.05, 1.0))
@@ -345,7 +359,7 @@ def basalte():
 
 
 SHEETS = (fer_martele, email_ecaille, drap_brule, ferraille_compactee, peinture_chantier, peau_pustules, cuivre_ronge, roche_astre,
-          laiton_gradue, acier_affute, basalte)
+          laiton_gradue, cristal_astral, acier_affute, basalte)
 
 
 def seam_error(a):
@@ -355,8 +369,18 @@ def seam_error(a):
     return edge / inside
 
 
+def bruit():
+    """Bruit lent de toutes les matières : quatre motifs par carreau, valeurs étalées de 0 à 1. Remplace trois bruits calculés par pixel."""
+    a = noise(171, 4, 3)
+    rank = np.argsort(np.argsort(a.ravel())).reshape(N, N) / float(N * N)
+    small = np.asarray(Image.fromarray(np.float32(0.5 * rank + 0.5 * norm(a))).resize((256, 256), Image.BOX))
+    Image.fromarray(np.round(norm(small) * 255).astype(np.uint8), "L").save(os.path.join(HERE, "bruit.png"), optimize=True)
+
+
 def main(names):
     os.makedirs(OUT, exist_ok=True)
+    if not names or "bruit" in names:
+        bruit()
     for make in SHEETS:
         if names and make.__name__ not in names:
             continue

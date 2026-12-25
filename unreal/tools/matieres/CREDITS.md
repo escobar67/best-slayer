@@ -13,6 +13,7 @@ Grain tiré de photos CC0 1.0 (domaine public, sans attribution obligatoire) ; d
 | cuivre_ronge | `assets/textures/pbr/cuivre_patine` |
 | roche_astre | `assets/textures/pbr/pierre_grain` |
 | laiton_gradue | dessin seul |
+| cristal_astral | dessin seul |
 | acier_affute | dessin seul |
 | basalte | ambientCG Rock030 |
 
