@@ -12,7 +12,12 @@
     "heat_bonus": 0.13,
     "temper_bonus": 0.5,
     "step_m": 0.5,
-    "finisher_step_m": 1.2
+    "finisher_step_m": 1.2,
+    "combo_damage": [
+      15.0,
+      15.0,
+      48.0
+    ]
   },
   "dash_attack": {
     "invulnerable_ticks": 4,
@@ -20,11 +25,15 @@
     "tire_mult": 0.75
   },
   "ultimate": {
-    "damage": 24.0,
-    "charge_max": 150.0
+    "damage": 12.0,
+    "charge_max": 240.0
   },
   "passive": {
-    "burst_damage": 11.0,
-    "rip_damage_per_mark": 15.0
+    "burst_damage": 4.0,
+    "rip_damage_per_mark": 18.0
+  },
+  "skill": {
+    "damage": 6.5,
+    "return_cut_bonus": 4.0
   }
 }

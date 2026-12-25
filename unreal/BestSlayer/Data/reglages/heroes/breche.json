@@ -13,9 +13,9 @@
   ],
   "attack": {
     "combo_damage": [
-      21.0,
-      25.0,
-      49.0
+      22.0,
+      26.0,
+      51.0
     ],
     "heat_bonus": 0.13,
     "temper_bonus": 0.5,
@@ -33,7 +33,7 @@
     "resonance_max": 5
   },
   "skill": {
-    "damage": 84.0,
+    "damage": 90.0,
     "rupture_ticks": 30,
     "rupture_heat": 3,
     "cooldown": 4.2

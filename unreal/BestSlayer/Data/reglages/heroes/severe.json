@@ -7,26 +7,30 @@
   ],
   "attack": {
     "combo_damage": [
-      13.0,
-      16.0,
-      36.0
+      12.0,
+      14.0,
+      28.0
     ],
     "heat_bonus": 0.12,
     "temper_bonus": 0.42,
     "flight_haste_floor": 0.4,
-    "shard_damage": 5.0
+    "shard_damage": 10.0,
+    "finisher_bonus_per_extra": 44.0
   },
   "dash_attack": {
     "invulnerable_ticks": 4
   },
   "skill": {
-    "ember_damage": 3.0,
-    "detonation_damage": 38.0,
-    "detonation_per_pulse": 12.0
+    "ember_damage": 2.5,
+    "detonation_damage": 31.0,
+    "detonation_per_pulse": 15.0
   },
   "passive": {
     "braise": {
       "damage_per_stack": 5.0
     }
+  },
+  "stats": {
+    "move_speed": 7.0
   }
 }

@@ -90,10 +90,10 @@
 				"astrarique"
 			],
 			"final_boss_health": {
-				"contremaitre": 106000.0,
-				"mere_crachat": 90000.0,
-				"grand_recycleur": 104000.0,
-				"astrarique": 72000.0
+				"contremaitre": 140000.0,
+				"mere_crachat": 118000.0,
+				"grand_recycleur": 137000.0,
+				"astrarique": 94000.0
 			},
 			"final_boss_damage_mult": {
 				"contremaitre": 1.6,

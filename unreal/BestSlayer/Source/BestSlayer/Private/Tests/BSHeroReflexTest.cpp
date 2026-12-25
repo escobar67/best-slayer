@@ -496,6 +496,36 @@ BS_TEST(FBSReflexDashStrikeTest, "BestSlayer.Reponse.PerceeEngagee")
 	BS_PASS;
 }
 
+BS_TEST(FBSReflexRushTiredTest, "BestSlayer.Reponse.PerceeEssoufflee")
+{
+	// Fantassin : une deuxième percée dans la seconde et demie garde les trois quarts ; un vrai temps mort la rend entière
+	const auto Hit = [](bool bNew, int32 Rest)
+	{
+		const auto H = Make(0, bNew);
+		const uint64 Foe = H->AddTarget(FVector(3.0, 0, 0), 0.9f);
+		const auto Rush = [&H, Foe]
+		{
+			const double Before = H->Dealt();
+			H->Pos = FVector(0, 0, 0);
+			H->MoveTarget(Foe, 3.0);
+			H->Keys.bDash = true;
+			H->Step();
+			H->Keys.bAttack = true;
+			H->Step();
+			H->Run(24);
+			return H->Dealt() - Before;
+		};
+		const double First = Rush();
+		H->Run(Rest);
+		return First > 0.0 ? Rush() / First : 0.0;
+	};
+	std::printf("  deuxième percée : %.2f martelée, %.2f après deux secondes, %.2f sans réglage\n", Hit(true, 24), Hit(true, 120), Hit(false, 24));
+	BS_NEAR("martelée : trois quarts", Hit(true, 24), 0.75, 0.05);
+	BS_NEAR("reposée : entière", Hit(true, 120), 1.0, 0.02);
+	BS_NEAR("sans réglage : comme Godot", Hit(false, 24), 1.0, 0.02);
+	BS_PASS;
+}
+
 BS_TEST(FBSReflexReboundRulesTest, "BestSlayer.Reponse.FrappeAuRebond")
 {
 	for (int32 W = 0; W < HeroCount; ++W)
