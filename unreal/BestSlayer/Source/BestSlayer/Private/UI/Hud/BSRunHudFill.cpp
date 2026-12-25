@@ -173,6 +173,17 @@ TArray<FBSRunHudMutator> BSRunHudFill::Active(const FBSMutatorSet& Mutators, con
 	return Out;
 }
 
+bool BSRunHudFill::RulesMoved(const FBSMutatorSet& Mutators, TArray<FString>& Seen)
+{
+	const auto& Now = Mutators.Active();
+	bool bSame = Seen.Num() == Now.Num();
+	for (int32 I = 0; bSame && I < Now.Num(); ++I) { bSame = Seen[I] == Now[I].Id; }
+	if (bSame) { return false; }
+	Seen.Reset();
+	for (const FBSMutatorDef& M : Now) { Seen.Add(M.Id); }
+	return true;
+}
+
 void BSRunHudFill::Pause(FBSMenuRun& Out, const TArray<FBSRunHudStatRow>& Rows, const TArray<FBSRunHudMutator>& Forms, const TArray<FBSRunHudMutator>& Mutators)
 {
 	Out.Headline.Reset();

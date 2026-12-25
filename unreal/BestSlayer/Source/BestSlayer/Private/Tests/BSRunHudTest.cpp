@@ -528,6 +528,20 @@ BS_TEST(FBSRunHudCardArtTest, "BestSlayer.Interface.EveryCardHasItsOwnPicture")
 	BS_PASS;
 }
 
+BS_TEST(FBSRunHudRulesMovedTest, "BestSlayer.Interface.RulesMoved")
+{
+	using namespace BSRunHudTestUtil;
+	TArray<FString> Seen;
+	const FBSMutatorCatalog& All = World().Data.Mutators;
+	BS_FALSE("rien au départ", BSRunHudFill::RulesMoved(FBSMutatorSet(), Seen));
+	BS_TRUE("la liste arrive après le héros", BSRunHudFill::RulesMoved(FBSMutatorSet(All, {TEXT("cadence_folle")}), Seen));
+	BS_FALSE("la même liste ne relance rien", BSRunHudFill::RulesMoved(FBSMutatorSet(All, {TEXT("cadence_folle")}), Seen));
+	BS_TRUE("autre mutateur, même nombre", BSRunHudFill::RulesMoved(FBSMutatorSet(All, {TEXT("sang_chaud")}), Seen));
+	BS_TRUE("partie finie", BSRunHudFill::RulesMoved(FBSMutatorSet(), Seen));
+	BS_EQ("liste vidée", Seen.Num(), 0);
+	BS_PASS;
+}
+
 BS_TEST(FBSRunHudFillTest, "BestSlayer.Interface.ItemsAndResources")
 {
 	using namespace BSRunHudTestUtil;

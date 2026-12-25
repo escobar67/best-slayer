@@ -162,11 +162,12 @@ const FBSRunHudStatBook& UBSNetGuestRunWidget::BookOf(FBSNetGuestWorld& World)
 	if (Data && Book.HeroId() != Hero && Files.Heroes.IsValidIndex(At))
 	{
 		Book.Load(Hero, Files.Heroes[At], Data->Stats, Data->Xp.PickupRadiusM, Catalog.Texts);
-		if (Textures)
-		{
-			Textures->LoadAhead(BSRunHudArt::AllEmblems(CardArt, &Loot, BSRunHudArt::EFor::Run, Hero));
-			for (const FBSRunHudMutator& Rule : BSRunHudFill::Active(World.GetMutators(), CardArt)) { Textures->LoadAhead(Rule.Emblem); }
-		}
+		if (Textures) { Textures->LoadAhead(BSRunHudArt::AllEmblems(CardArt, &Loot, BSRunHudArt::EFor::Run, Hero)); }
+	}
+	// L'hôte peut envoyer ses mutateurs après le héros, ou en changer d'une partie à l'autre
+	if (Textures && BSRunHudFill::RulesMoved(World.GetMutators(), SeenRules))
+	{
+		for (const FBSRunHudMutator& Rule : BSRunHudFill::Active(World.GetMutators(), CardArt)) { Textures->LoadAhead(Rule.Emblem); }
 	}
 	return Book;
 }

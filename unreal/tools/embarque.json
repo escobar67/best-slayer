@@ -9,7 +9,7 @@
 		{ "racine": "projet", "motifs": ["Data/*.json"], "vital": true, "pour": "présentation, effets, sons" },
 		{ "racine": "projet", "motifs": ["Data/reglages/**/*.json"], "vital": true, "peut_etre_vide": true, "pour": "réglages propres à Unreal" },
 		{ "racine": "projet", "motifs": ["Data/gaits/*.json"], "vital": true, "pour": "allures fabriquées (course de Brèche)" },
-		{ "racine": "projet", "motifs": ["Data/forge/*.png"], "pour": "planches de la forge" },
+		{ "racine": "projet", "motifs": ["Data/forge/*.png", "Data/forge/petit/*.png"], "pour": "planches de la forge" },
 		{ "racine": "projet", "motifs": ["Data/cards/*.png", "Data/cards/petit/*.png"], "pour": "images des cartes propres à Unreal" },
 		{ "racine": "projet", "motifs": ["Data/maps/*.jpg"], "pour": "vues des arènes propres à Unreal" },
 		{ "racine": "projet", "motifs": ["Fonts/*.ttf"], "pour": "polices du jeu" },

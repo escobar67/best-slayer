@@ -101,9 +101,9 @@ namespace BSMenuTexturesDetail
 
 	const TCHAR* const SmallTag = TEXT("@petit");
 
-	bool IsCard(const FString& Path) { return Path.Contains(TEXT("/Data/cards/emblem_")); }
+	bool IsCard(const FString& Path) { return Path.Contains(TEXT("/Data/cards/emblem_")) || Path.Contains(TEXT("/Data/forge/mut_")); }
 
-	/** Petite image peinte pour elle-même (contour épais, sans étincelles) : Data/cards/petit/, même nom. Vide : cette image n'en a pas. */
+	/** Petite image peinte pour elle-même (contour épais, sans étincelles) : dossier petit/ à côté, même nom. Vide : cette image n'en a pas. */
 	FString OwnSmall(const FString& Path)
 	{
 		if (!IsCard(Path)) { return FString(); }
