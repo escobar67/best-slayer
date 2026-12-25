@@ -73,10 +73,10 @@ def foreign_share(track, layer, beats):
 
 
 def source_of(name):
-    """La piste d'origine, coupée et calée comme le rendu : (boucle, parties tenues, coups)."""
+    """La piste d'origine, coupée et calée comme le rendu, premier tour : (boucle, parties tenues, coups)."""
     theme = couches.THEMES[name]
-    loop = couches.sewn(couches.rolled(couches.loop_of(read(ROOT / "assets/audio/music" / (name + ".ogg")), theme), theme), theme)
-    return (loop, *couches.separate(couches.level_ride(loop, 240.0 / theme["bpm"])))
+    size = int(theme["bars"] * 240.0 / theme["bpm"] * RATE)
+    return tuple(x[:size] for x in couches.prepare(read(ROOT / "assets/audio/music" / (theme.get("source", name) + ".ogg")), theme)[:3])
 
 
 def forge_alone(layers, source, theme):
@@ -180,7 +180,7 @@ def theme_report(name):
     pause_hole, pause_dip, _ = seam(mix(SCORE["break"]))
     states = {k: round(loudness(mix(g)), 1) for k, g in
               (("pause", SCORE["break"]), ("vague calme", SCORE["wave"]), ("plein", (1, 1, 1)))}
-    original = read(ROOT / "assets/audio/music" / (name + ".ogg"))
+    original = read(ROOT / "assets/audio/music" / (theme.get("source", name) + ".ogg"))
     sheen = bright(mix(SCORE["break"])) - bright(original)
     beats = np.arange(theme["bars"] * 4 + 1) * 60.0 / theme["bpm"]
     size = int(theme["bars"] * 240.0 / theme["bpm"] * RATE)

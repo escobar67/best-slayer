@@ -10,6 +10,8 @@
  *   le thème du boss part de son premier temps.
  *   Changement de phase : la batterie se tait tout de suite, le motif (`mus_phase_<id>`) part sur le temps suivant, et tout
  *   revient sur la première barre après phase_break_s.
+ *   Dernière phase : le motif (`mus_finale_<id>`) sonne déjà dans le ton qui vient, et la barre suivante ouvre le thème de fin
+ *   du boss (`finale`), à son premier temps.
  *   Fin de partie : la piste de fin part tout de suite, l'ancien thème s'éteint en cut_fade_s jusqu'au silence.
  * Le temps est réel : ni l'arrêt sur image, ni le ralenti, ni la pause n'arrêtent la musique (FBSMusicClock).
  */
@@ -20,6 +22,8 @@ struct BESTSLAYER_API FBSMusicMoment
 	/** Acteur suivi : deux boss jumeaux ont le même nom, pas la même vie. */
 	uint32 BossKey = 0;
 	int32 BossPhase = 1;
+	/** Nombre de phases de ce boss ; 1 : pas de dernière phase à marquer. */
+	int32 BossPhases = 1;
 	/** Partie finie : la piste de fin est demandée. */
 	bool bOver = false;
 	/** Pause du jeu (cartes, menu). */
@@ -36,6 +40,8 @@ struct BESTSLAYER_API FBSMusicScene
 	bool bHold = false;
 	/** Batterie et voix coupées (changement de phase). */
 	bool bBreak = false;
+	/** Dernière phase du boss : son thème de fin (`finale`) prend la suite. Ne revient pas en arrière si le boss se soigne. */
+	bool bFinale = false;
 	/** S'applique tout de suite, sans attendre la barre, en FadeS secondes (≤ 0 : fondus ordinaires). */
 	bool bNow = false;
 	float FadeS = -1.f;
@@ -81,4 +87,5 @@ private:
 	int32 BossPhase = 0;
 	float HoldLeft = 0.f;
 	float BreakLeft = 0.f;
+	bool bFinaleOn = false;
 };

@@ -572,6 +572,7 @@ void FBSAudioDataLoader::ApplyOverlay(const TSharedPtr<FJsonObject>& Overlay, FB
 		Score.PhaseBreakS = NumOr(Json, TEXT("phase_break_s"), Score.PhaseBreakS);
 		FloatTable(ObjOf(Json, TEXT("boss_hold_s")), Score.BossHoldS);
 		FloatTable(ObjOf(Json, TEXT("tonic")), Score.Tonic);
+		StringTable(ObjOf(Json, TEXT("finale")), Score.Finale);
 		FloatTable(ObjOf(Json, TEXT("theme_gain_db")), Out.Music.ThemeGainDb);
 		Out.Music.ThemeFadeS = NumOr(Json, TEXT("theme_fade_s"), Out.Music.ThemeFadeS);
 		TempoAndEnds(Json, Out.Music);

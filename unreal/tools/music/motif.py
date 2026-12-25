@@ -93,6 +93,24 @@ def phase(tonic, beat):
     return reverb(p.samples, 0.26, 2.2, 0.75)
 
 
+def finale(tonic, beat):
+    """Dernière phase : l'étincelle dans le ton qui vient. Elle tient la dominante au lieu du triton : la barre suivante la résout."""
+    p = Piste(6 * beat + 2.4)
+    root = accorde(tonic, 45)
+    p.pose(coup("montee_longue", 0, 1.0, 5.0), max(4 * beat - 4.0, 0.0), -10)
+    for i, (n, at, d) in enumerate(((-4, 1.0, 0.5), (3, 1.5, 0.5), (7, 2.0, 3.0))):
+        at, length = at * beat, d * beat
+        p.pose(enclume(root + 24 + n, 1.6 if i == 2 else length + 0.1, 2, i), at, -1 if i == 2 else -5)
+        p.pose(enclume(root + 36 + n, 0.5, 2, i), at + beat / 4, -8, 0.4)
+        p.pose(cuivres("trombone", root + n, length * 0.92), at, -3 if i == 2 else -6, -0.3)
+        p.pose(cuivres("tuba", root + n - 12, length * 0.92), at, -6)
+        p.pose(vapeur(root + 12 + n, length, "Loud", seed=i), at, -3)
+        p.pose(coup("caisse", i, 0.8), at, -4)
+        p.pose(coup("tambour", i, 0.8), at, -11, 0.3)
+    p.pose(coup("gong_fort", 0, 0.8, 4.0), 2 * beat, -11)
+    return reverb(p.samples, 0.26, 2.2, 0.75)
+
+
 def _choeur_de_forge(p, at, notes, length, db):
     """Accord tenu : cordes, orgue, cors ; notes de bas en haut."""
     for k, n in enumerate(notes):
@@ -235,12 +253,14 @@ def hub(track):
 
 # Contrôle : nom livré -> (tonique, notes, départs en s)
 BOSS = {"contremaitre": (4, 113.0, 4.0), "grand_recycleur": (11, 84.0, 2.0), "mere_crachat": (0, 87.5, 2.0), "astrarique": (1, 94.0, 2.0)}
-TONIQUES = (0, 1, 2, 4, 9, 11)
+FINALES = {"contremaitre": 6, "grand_recycleur": 0, "mere_crachat": 9, "astrarique": 1}      # ton de la dernière phase
+TONIQUES = (0, 1, 2, 4, 6, 9, 11)
 LIVRES = {}
 for _id, (_t, _bpm, _last) in BOSS.items():
     _b = 60.0 / _bpm
     LIVRES["ue_mus_boss_" + _id] = (_t, (0, -5, -4, 6), [0.0, 1.5 * _b, 2.0 * _b, 3.0 * _b])
     LIVRES["ue_mus_phase_" + _id] = (_t, (-4, 3, 6), [1.0 * _b, 1.5 * _b, 2.0 * _b])
+    LIVRES["ue_mus_finale_" + _id] = (FINALES[_id], (-4, 3, 7), [1.0 * _b, 1.5 * _b, 2.0 * _b])
 for _t in TONIQUES:
     LIVRES["ue_mus_ultime_{}".format(_t)] = (_t, etincelle(_t), [0.0, 0.11, 0.22])
 LIVRES["bs_victoire"] = (0, NOTES[:6] + NOTES[:6] + (4,), list(debuts()[:6] * 0.60) + list(5.4 + debuts() * 0.60))

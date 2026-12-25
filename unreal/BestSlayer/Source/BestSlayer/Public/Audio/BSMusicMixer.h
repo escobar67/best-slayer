@@ -104,6 +104,8 @@ private:
 	float BarWait = -1.f;
 	bool bMomentNow = false;
 	float MomentFadeS = -1.f;
+	/** Fondu du thème qui sort : court entre un thème de boss et sa dernière phase (deux tons ne se mêlent pas) ; ≤ 0 : ordinaire. */
+	float LeaveFadeS = -1.f;
 	/** Le moment fort est passé : les couches reviennent d'un coup, sur la barre. */
 	bool bComeBack = false;
 	TArray<int32> StartList;

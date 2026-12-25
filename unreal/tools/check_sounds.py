@@ -331,7 +331,7 @@ def strings(v):
 played |= set(strings(over)) | set(strings({k: v for k, v in audio.items() if k != "events"}))
 for name in ("loot_items.json", "currencies.json", "arena_maps.json", "feedback.json"):
     played |= set(strings(tuned(name)))
-composed = r"pas_\w+|bos_\w+_(windup|attack|strike|phase|death)\w*|telegraph_court_\w+|\w+_(coup|swing|impact|dash|finisher|thrust|plunge)|mus_(boss|phase|ultime)_\w+"
+composed = r"pas_\w+|bos_\w+_(windup|attack|strike|phase|death)\w*|telegraph_court_\w+|\w+_(coup|swing|impact|dash|finisher|thrust|plunge)|mus_(boss|phase|finale|ultime)_\w+"
 for event in over["events"]:
     if event.startswith("_") or not isinstance(over["events"][event], dict):
         continue

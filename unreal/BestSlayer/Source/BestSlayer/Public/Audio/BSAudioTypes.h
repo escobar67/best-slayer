@@ -127,6 +127,8 @@ struct BESTSLAYER_API FBSMusicScore
 	FBSFloatTable Tonic;
 	/** Mêlée autour d'un boss : les voix (et la relève du pont) montent entre ces deux intensités ; second ≤ 0 : éteint. */
 	float BossMelee[2] = {0.f, 0.f};
+	/** Thème de boss → son thème de dernière phase, qui prend la suite sur la barre ; absent : le même thème, au plein. */
+	FBSStringTable Finale;
 };
 
 /** Réglages de la musique (`audio.json > music`, défauts = `music_model.gd > DEFAULTS`). */

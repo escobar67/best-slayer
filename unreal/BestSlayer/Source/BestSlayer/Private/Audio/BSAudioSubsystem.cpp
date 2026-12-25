@@ -1150,6 +1150,7 @@ void UBSAudioSubsystem::TickMusic(float Dt)
 			int32 PhaseCount = 1;
 			FBSMusicModel::BossPhaseOf(Boss->GetHealth() / FMath::Max(Boss->GetMaxHealth(), 1.f), Boss->GetBossData().PhaseThresholds,
 				Moment.BossPhase, PhaseCount);
+			Moment.BossPhases = PhaseCount;
 		}
 	}
 	else
@@ -1231,6 +1232,7 @@ void UBSAudioSubsystem::TickMusic(float Dt)
 				Moment.BossId = Boss->BossId.ToString();
 				Moment.BossKey = Boss->GetUniqueID();
 				Moment.BossPhase = BossPhase;
+				Moment.BossPhases = PhaseCount;
 			}
 		}
 	}
@@ -1246,6 +1248,13 @@ void UBSAudioSubsystem::TickMusic(float Dt)
 		Stings.Reset();   // un motif en attente ne sonne pas par-dessus la fin
 	}
 	EnsureTheme(Theme);   // chargé pendant le motif : pas d'à-coup à son premier temps
+	const FString Finale = M.Score.Finale.Get(Theme);
+	EnsureTheme(Finale);
+	// Dernière phase, ou chute du boss pendant elle : son thème de fin, s'il est importé
+	if (Mixer.ModeOf(Finale) == EBSMusicMode::Layers && (Scene.bFinale || (Moment.BossId.IsEmpty() && Mixer.RequestedTheme() == Finale)))
+	{
+		Theme = Finale;
+	}
 	const FString Playable = Scene.bHold ? FString() : Mixer.PlayableTheme(Theme);
 	const bool bLayered = M.Score.bOn && Mixer.ModeOf(Playable) == EBSMusicMode::Layers;
 	if (bLayered && (Scene.bBreak || Moment.bPaused))

@@ -9,12 +9,14 @@ Les trois ensemble : le morceau d'origine entier, plus la forge.
 Règle d'écriture : une note ajoutée est toujours une note que la piste joue déjà à cet instant (relevé des partiels, demi-mesure
 par demi-mesure). Le rythme des enclumes est celui du motif (motif.py).
 """
+import itertools
+
 import numpy as np
 from scipy.ndimage import median_filter, uniform_filter1d
 from scipy.signal import find_peaks
 
 import motif
-from banc import (RATE, Piste, archet, band, cordes, coup, cuivres, enclume, felee, loudness, peak_limit, reverb, scie, souffle_grave,
+from banc import (RATE, Piste, archet, band, bend, cordes, coup, cuivres, enclume, felee, loudness, peak_limit, reverb, scie, souffle_grave,
                   timbale, vapeur)
 
 FFT, HOP = 4096, 1024
@@ -28,7 +30,7 @@ FULL_LUFS = -14.0
 # couture = mesures de fondu de timbre au raccord (sewn) ; tail = queue du morceau gardée par-dessus la reprise (s).
 THEMES = {
     "arena":                {"bpm": 80.0, "start": 0.0, "bars": 36, "tonic": 0, "style": "nef", "roll": 0.007, "couture": 2},
-    "arena_cour_b":         {"bpm": 70.23, "start": 0.0, "bars": 20, "tonic": 2, "style": "nef", "tail": 1.6, "free": True},
+    "arena_cour_b":         {"bpm": 70.23, "start": 0.0, "bars": 20, "tonic": 2, "style": "nef", "tail": 1.6, "free": True, "couture": 1},
     "arena_fonderie_a":     {"bpm": 95.0, "start": 0.0, "bars": 32, "tonic": 0, "style": "forge"},
     "arena_fonderie_b":     {"bpm": 85.0, "start": 0.0, "bars": 38, "tonic": 9, "style": "forge", "roll": 0.048, "base_drums": 0.55, "air": 0.4, "couture": 2},
     "arena_radome_a":       {"bpm": 90.0, "start": 0.366, "bars": 86, "tonic": 4, "style": "verre", "tail": 0.45, "roll": -0.014, "couture": 2},
@@ -37,6 +39,12 @@ THEMES = {
     "boss_contremaitre":    {"bpm": 113.0, "start": 0.0, "bars": 20, "tonic": 4, "style": "forge", "passes": 3},
     "boss_grand_recycleur": {"bpm": 84.0, "start": 0.037, "bars": 40, "tonic": 11, "style": "broyeur", "tail": 0.015, "roll": 0.0205, "passes": 2, "base_drums": 0.40},
     "boss_mere_crachat":    {"bpm": 87.5, "start": 0.0, "bars": 45, "tonic": 0, "style": "gorge", "base_drums": 0.40, "couture": 2},
+    # Dernière phase : la même piste, passée par le caractère du boss (FINALES), puis son propre contre-chant.
+    # source = piste ; speed = demi-tons de bande accélérée ou ralentie (le tempo suit) ; bpm et tonic sont ceux du résultat
+    "boss_contremaitre_final":    {"source": "boss_contremaitre", "speed": 2, "bpm": 126.838, "start": 0.0, "bars": 20, "tonic": 6, "style": "forge", "passes": 2, "couture": 1},
+    "boss_grand_recycleur_final": {"source": "boss_grand_recycleur", "speed": 1, "bpm": 88.995, "start": 0.0349, "bars": 40, "tonic": 0, "style": "broyeur", "tail": 0.015, "roll": 0.0193, "base_drums": 0.40, "couture": 1},
+    "boss_mere_crachat_final":    {"source": "boss_mere_crachat", "speed": -3, "bpm": 73.578, "start": 0.0, "bars": 24, "take": 45, "tonic": 9, "style": "gorge", "base_drums": 0.40, "couture": 1},
+    "boss_astrarique_final":      {"source": "boss_astrarique", "bpm": 94.0, "start": 0.036, "bars": 32, "tonic": 1, "style": "horloge", "tail": 1.7, "couture": 1},
 }
 
 
@@ -44,8 +52,8 @@ THEMES = {
 #   plein  tout joue            sec    ni voix ni croches d'archets : la piste et l'enclume
 #   forge  la batterie de la piste s'arrête, la forge mène, archets en doubles croches
 #   pont   la piste recule derrière un tapis d'orgue et de cloches ; deux enclumes par mesure, puis la pression remonte.
-#          Ce qui se retire passe dans la couche 2 (la relève) : le jeu la monte avec la phase et la mêlée, donc au plus fort du
-#          combat le pont n'existe plus, sans saut de lecture
+#          En couche 2, la relève : forge serrée et cuivres sur ce tapis. Le jeu la monte avec la mêlée ; le pont garde
+#          sa couleur mais ne fait plus de creux
 #   serre  tout joue, archets en doubles croches, voix pleines
 SCENES = {
     "boss_contremaitre": ((0, "sec"), (4, "plein"), (20, "forge"), (32, "serre"), (40, "pont"), (48, "serre")),
@@ -55,11 +63,18 @@ SCENES = {
 
 
 def scenes_of(name, total):
-    """Scène de chaque mesure."""
+    """Scène de chaque mesure. Une dernière phase n'en a qu'une : tout joue, la forge en doubles croches."""
+    if name.endswith("_final"):
+        return ["final"] * total
     out = ["plein"] * total
     for begin, kind in SCENES.get(name, ()):
         out[begin:] = [kind] * (total - begin)
     return out
+
+
+def only(kind, scenes):
+    """Niveaux de gate : cette scène seule."""
+    return {k: 0.0 for k in set(scenes) - {kind}}
 
 
 # --- Boucle -----------------------------------------------------------------------------------------------------------
@@ -90,13 +105,13 @@ def rolled(loop, theme):
     return np.roll(loop, -int(round(theme.get("roll", 0.0) * RATE)), axis=0)
 
 
-def tinted(parts, theme, most=8.0):
+def tinted(parts, theme, most=8.0, bars=None, look=1.0):
     """couture (mesures) : le timbre des dernières mesures glisse vers celui des premières, et l'inverse, à mi-chemin sur la
     reprise. Le même filtre pour toutes les parties, réglé sur leur somme : le raccord est un fondu de couleur, pas une marche."""
-    bars, loop = theme["couture"], sum(parts)
+    bars, loop = bars or theme["couture"], sum(parts)
     size, hop = 4096, 1024
     span = int(bars * 240.0 / theme["bpm"] * RATE)
-    look = int(1.0 * RATE)
+    look = int(look * RATE)
     f = np.fft.rfftfreq(size, 1 / RATE)
     def color(x):
         power = np.mean([np.abs(np.fft.rfft(x[k:k + size].mean(1) * np.hanning(size))) ** 2 for k in range(0, len(x) - size, hop)], axis=0)
@@ -129,6 +144,100 @@ def sewn(loop, theme):
     ring = reverb(last, 0.5, 2.4, 0.5)[look:look + int(2.4 * RATE)]
     out[:len(ring)] += ring
     return out.astype(np.float32)
+
+
+def taped(track, theme):
+    """speed : la bande tourne plus vite ou plus lentement. Hauteur et tempo bougent ensemble, sans artefact."""
+    return bend(track, 2 ** (theme["speed"] / 12)) if theme.get("speed") else track
+
+
+def spliced(x, order, unit, fade):
+    """Morceaux de unit secondes remis dans l'ordre voulu. Le fondu finit juste avant le premier temps : l'attaque reste entière."""
+    count, f = int(round(len(order) * unit * RATE)), int(fade * RATE)
+    total = int(round(len(x) / RATE / unit))
+    out = np.zeros((count, 2), np.float32)
+    starts = [k for k in range(len(order)) if k == 0 or order[k] != (order[k - 1] + 1) % total]
+    ramp = np.linspace(0, 1, f, dtype=np.float32)[:, None]
+    for k, end in zip(starts, starts[1:] + [len(order)]):
+        a, b = int(round(k * unit * RATE)), int(round(end * unit * RATE))
+        piece = x[(int(round(order[k] * unit * RATE)) + np.arange(-f, b - a)) % len(x)].copy()
+        piece[:f] *= ramp
+        piece[-f:] *= 1 - ramp
+        out[np.arange(a - f, b) % count] += piece
+    return out
+
+
+def turn_orders(track, theme):
+    """Tours : les mêmes phrases dans un autre ordre, jamais deux fois à la même place ; on garde l'ordre aux raccords les plus doux."""
+    bars, passes = theme["bars"], theme.get("passes", 1)
+    unit = 8 if bars % 8 == 0 else 4
+    size, count = int(unit * 240.0 / theme["bpm"] * RATE), bars // unit
+    f = np.fft.rfftfreq(RATE, 1 / RATE)
+    edges = np.searchsorted(f, np.geomspace(60, 12000, 13))
+    def color(first):
+        x = track[np.arange(first, first + RATE) % len(track)].mean(1)
+        power = np.abs(np.fft.rfft(x * np.hanning(RATE))) ** 2
+        return 10 * np.log10([power[a:b].sum() + 1e-9 for a, b in zip(edges[:-1], edges[1:])])
+    heads, tails = [color(k * size) for k in range(count)], [color((k + 1) * size - RATE) for k in range(count)]
+    step = np.array([[np.abs(h - t).mean() for h in heads] for t in tails])
+    turns = [tuple(range(count))]
+    while len(turns) < passes:
+        free = [o for o in itertools.permutations(range(count)) if all(a != b for t in turns for a, b in zip(o, t))]
+        last = len(turns) == passes - 1
+        turns.append(min(free, key=lambda o: step[turns[-1][-1], o[0]] + sum(step[a, b] for a, b in zip(o, o[1:])) + last * step[o[-1], 0]))
+    return [k * unit + b for t in turns for k in t for b in range(unit)]
+
+
+# Ce que la dernière phase fait à la piste, un traitement par boss :
+#   contremaitre     la cadence s'emballe (un ton plus haut, 127 au lieu de 113) ; tous les huit temps forts, il coupe le souffle
+#   grand_recycleur  il broie sa propre musique : croches découpées, redites, bloquées
+#   mere_crachat     la bande ralentit (tierce mineure plus bas), le cœur bat double ; elle avale la fin de chaque phrase
+#   astrarique       le ciel tourne à l'envers : tout ce qui tient est joué à rebours, les coups restent à l'endroit
+BROYE = ((0, 1, 2, 3, 4, 5, 6, 7), (0, 1, 2, 0, 1, 2, 6, 7), (4, 5, 4, 5, 2, 3, 6, 7), (0, 1, 0, 1, 0, 0, 0, 0))
+
+
+def swallowed(x, beat, every):
+    """La fin de chaque phrase glisse vers le grave et s'éteint, comme une bande qu'on freine."""
+    size, out = int(beat * RATE), x.copy()
+    for end in range(int(round(every * beat * RATE)), len(x) + 1, int(round(every * beat * RATE))):
+        t = np.arange(size) / size
+        at = end - size + (t - 0.42 * t ** 2) * size
+        low = at.astype(int)
+        part = (at - low)[:, None]
+        out[end - size:end] = ((1 - part) * x[low] + part * x[np.minimum(low + 1, len(x) - 1)]) * (1 - 0.75 * t ** 2)[:, None]
+    return out.astype(np.float32)
+
+
+def prepare(track, theme):
+    """(morceau entier, parties tenues, coups, instants des temps), tous tours compris, traitement de dernière phase fait."""
+    whole = {**theme, "bars": theme.get("take", theme["bars"])}
+    bar, passes = 240.0 / theme["bpm"], theme.get("passes", 1)
+    loop = level_ride(sewn(rolled(loop_of(taped(track, theme), whole), whole), whole), bar)
+    tenues, coups = separate(loop)
+    beats = beats_of(loop, whole)
+    boss = theme["name"][5:-6] if theme["name"].endswith("_final") else ""
+    if boss == "astrarique":
+        tenues = tenues[::-1].copy()
+    order, per = list(range(theme["bars"])), 1            # en mesures
+    if passes > 1:
+        order = turn_orders(loop, theme)
+    if boss == "mere_crachat":
+        order = list(range(16, 40))
+    if boss == "grand_recycleur":
+        order, per = [b * 8 + e for b in order for e in BROYE[b % 4]], 8
+    if order != list(range(whole["bars"] * per)):
+        unit = bar / per
+        tenues, coups = spliced(tenues, order, unit, 0.05 if per == 1 else 0.012), spliced(coups, order, unit, 0.006)
+        drift = beats - np.arange(len(beats)) * bar / 4   # chaque temps garde le jeu de sa phrase
+        source = [order[k * per // 4] // per * 4 + k % 4 for k in range(len(order) * 4 // per)]
+        beats = np.arange(len(source) + 1) * bar / 4 + np.append(drift[source], 0.0)
+    if boss == "contremaitre":      # le souffle coupé : dernier temps de la huitième mesure, rien ne sort
+        t = np.arange(len(tenues)) / RATE % (8 * bar)
+        hush = np.interp(t, [0, 7.75 * bar - 0.012, 7.75 * bar, 8 * bar - 0.012, 8 * bar - 0.004], [1, 1, 0.03, 0.03, 1])[:, None].astype(np.float32)
+        tenues, coups = tenues * hush, coups * hush
+    if boss == "mere_crachat":
+        tenues, coups = swallowed(tenues, bar / 4, 32), swallowed(coups, bar / 4, 32)
+    return tenues + coups, tenues, coups, beats
 
 
 def level_ride(track, bar, amount=0.5, most=4.5):
@@ -429,12 +538,12 @@ def write_forge(p, bars, dense, scenes):
         if style in ("nef", "verre") and d >= 0.5:
             for s in (0, 6, 12):
                 forge.pose(coup("etouffe", s + bar, 0.8, 0.8), p.at(base + s), -9, 0.3)
-        if bar % 8 == 7:   # relance avant une nouvelle phrase
+        if bar % 8 == 7 or bar == bars - 1:   # relance avant une nouvelle phrase, et avant la reprise
             forge.pose(coup("montee", 0, 1.0, 1.6), p.at(base + 15) + (p.at(base + 15) - p.at(base + 14)) - 1.45, -15)
             for k in range(4):
                 forge.pose(timbale(motif.accorde(p.root(base + 15), 40), k, k > 1), p.at(base + 12 + k), -14 + 2 * k)
         # Archets graves : la fondamentale en croches, accent toutes les trois (la boiterie du marteau)
-        fast = scene in ("forge", "serre")
+        fast = scene in ("forge", "serre", "final")
         for s in range(0, 16, 1 if fast else 2):
             if (d < 0.5 or scene == "sec") and s not in (0, 6, 12):
                 continue
@@ -580,13 +689,102 @@ def play_quote(p, q):
         p.voix.pose(scie(line, 0.5), p.at(q["bar"] * 16), -9, 0.35)
 
 
+MIROIR = tuple(-n for n in motif.NOTES)
+REBOURS = tuple(motif.NOTES[::-1])
+
+
+def chant(p, bars, notes, temps, every, low, high, hands, late=0, length=None):
+    """Contre-chant : le contour voulu, sur les notes de l'accord du moment. Une note qui sort de l'accord s'arrête avec lui.
+    late = départ en doubles croches (canon) ; hands = ((prise(note, s, tour), dB, côté)…)."""
+    top = motif.accorde(p.tonic, low + 5)
+    for first in range(0, bars, every):
+        for i, (n, at, d) in enumerate(zip(notes, motif.debuts(temps), temps)):
+            s, stop = first * 16 + late + int(at * 4), first * 16 + late + int((at + d) * 4)
+            if s >= bars * 16:
+                continue
+            note = nearest(p.allowed(s), top + n, low, high)
+            if note is None:
+                continue
+            end = s + 1
+            while end < min(stop, bars * 16 - 1) and p.allowed(end)[note % 12]:
+                end += 1
+            begin = p.at(s)
+            seconds = round(max(p.at(end) - begin, 0.12), 2)
+            for take, db, pan in hands:
+                p.voix.pose(take(note, seconds if length is None else min(seconds, length), i), begin, db, pan)
+            p.held(note, begin, seconds * 0.95)
+
+
+def write_finale(p, bars):
+    """La dernière phase : une idée par boss, pas plus de bruit."""
+    boss = p.theme["name"][5:-6]
+    long = tuple(2 * t for t in motif.TEMPS)
+    if boss == "contremaitre":
+        # L'enclume doublée : chaque coup a son écho une double croche plus tard, à l'octave ; le motif élargi aux trombones dessous
+        for bar in range(bars):
+            for i, (step, n) in enumerate(STEPS):
+                s = bar * 16 + step % 16
+                if step // 16 != bar % 2 or (bar % 8 == 7 and step % 16 >= 12):
+                    continue
+                note = nearest(p.allowed(s), motif.accorde(p.tonic, 67) + n, 60, 84)
+                if note is not None:
+                    p.forge.pose(enclume(note + 12, 0.3, 2, bar + i), p.at(s) + (p.at(s + 1) - p.at(s)), -5, -0.5 * (-1) ** i)
+            if bar % 8 == 7:        # le souffle coupé : seul le cliquet remonte, puis tout retombe
+                for k in range(6):
+                    p.forge.pose(coup("cliquet", k, 1.2 + 0.08 * k, 0.12), p.at(bar * 16 + 12) + k * (p.at(bar * 16 + 13) - p.at(bar * 16 + 12)) * 0.62, -12 + k, 0)
+            if bar % 8 == 0:
+                p.forge.pose(coup("gong_fort", bar, 1.0, 2.0), p.at(bar * 16), -14)
+        chant(p, bars, motif.NOTES, long, 5, 40, 58, ((lambda n, s, i: cuivres("trombone", n, s, 0.02, 0.2), -1, -0.3), (lambda n, s, i: cuivres("tuba", max(n - 12, 29), s, 0.02, 0.2), -5, 0.3),
+                                                     (lambda n, s, i: vapeur(n + 12, s, "Loud", i), -6, 0.0)))
+    elif boss == "grand_recycleur":
+        # Il recrache le motif à l'envers, chaque note hachée en croches, puis en doubles
+        for first in range(0, bars, 4):
+            s = first * 16
+            for i, (n, d) in enumerate(zip(REBOURS, (8, 8, 8, 8, 12, 4, 16))):
+                every = 1 if i in (4, 5) else 2
+                for k in range(0, d - (6 if i == 6 else 0), every):
+                    note = nearest(p.allowed(s + k), motif.accorde(p.tonic, 50) + n, 45, 62)
+                    begin = p.at(s + k)
+                    length = round((p.at(s + k + 1) - p.at(s + k)) * every * 0.62, 3)
+                    p.voix.pose(cuivres("trombone", note, length, 0.008, 0.05), begin, -2 - 3 * (k % 4 > 0), 0.35 * (-1) ** i)
+                    p.voix.pose(vapeur(note + 12, length, "Loud", i), begin, -6 - 3 * (k % 4 > 0), -0.35 * (-1) ** i)
+                    p.held(note, begin, length)
+                s += d
+        for bar in range(3, bars, 4):       # la machine se bloque : tambours de frein en rafale
+            for k in range(8):
+                p.forge.pose(coup("tambour", k + bar, 0.7 + 0.05 * k, 0.4), p.at(bar * 16 + 8 + k), -13 + k, 0.5 * (-1) ** k)
+    elif boss == "mere_crachat":
+        # Le cœur bat double sous la bande ralentie ; tuba et souffle portent le motif au plus grave, l'orgue répond en miroir
+        for bar in range(bars):
+            for s, v in ((0, -2), (3, -6), (8, -3), (11, -7)):
+                p.forge.pose(coup("caisse", s + bar, 0.7), p.at(bar * 16 + s), v - 2)
+                p.forge.pose(coup("peau", s + bar, 0.62, 1.2), p.at(bar * 16 + s), v - 4, 0.15)
+            for s in (2, 5, 6, 7, 10, 13, 14, 15):
+                p.forge.pose(coup("bois", s + bar, 1.05 if s % 2 else 0.9, 0.35), p.at(bar * 16 + s), -15 + (s > 12) * 3, 0.5 * (-1) ** s)
+        chant(p, bars, motif.NOTES, long, 6, 33, 50, ((lambda n, s, i: cuivres("tuba", n, s, 0.05, 0.3), -1, -0.2), (lambda n, s, i: cuivres("trombone", n + 12, s, 0.05, 0.3), -4, 0.2),
+                                                     (lambda n, s, i: souffle_grave(n, s, i), -7, 0.0)))
+        chant(p, bars, MIROIR, motif.TEMPS, 6, 62, 79, ((lambda n, s, i: vapeur(n, s, "Loud", i, 3.0), -6, 0.4), (lambda n, s, i: cordes("altos", n, s, 0.05, 0.3), -8, 0.4)), late=52)
+    elif boss == "astrarique":
+        # Deux horloges : cloches tous les trois temps contre la mesure de quatre ; le motif et son miroir en canon d'une mesure
+        for k, s in enumerate(range(0, bars * 16, 12)):
+            notes = [n for n in range(67, 89) if p.allowed(s)[n % 12]][::-1]
+            bell = notes[k * 2 % len(notes)]
+            p.voix.pose(felee(bell, 1.6), p.at(s), -6, 0.6 * np.cos(k * np.pi / 4))
+            p.held(bell, p.at(s), 0.45)
+            p.forge.pose(enclume(bell, 0.5, 1, k), p.at(s), -10, 0.6 * np.cos(k * np.pi / 4))
+        for s in range(0, bars * 16):
+            p.forge.pose(coup("cliquet", s, 1.5 if s % 3 else 1.2, 0.08), p.at(s), -21 + 4 * (s % 3 == 0), 0.7 * (-1) ** s)
+        chant(p, bars, motif.NOTES, motif.TEMPS, 4, 64, 81, ((lambda n, s, i: cordes("violons", n, s, 0.03, 0.2), -2, -0.4), (lambda n, s, i: vapeur(n - 12, s, "Loud", i), -6, -0.4)))
+        chant(p, bars, MIROIR, motif.TEMPS, 4, 50, 67, ((lambda n, s, i: cuivres("cor", min(n, 64), s, 0.03, 0.2), -2, 0.4), (lambda n, s, i: scie([(n + 12, s)], 0.3, i), -10, 0.4)), late=16)
+
+
 def dense_of(theme, scenes):
     """Densité par mesure : phrases de 4 mesures, de plus en plus pleines d'un tour à l'autre."""
     shapes = {0: (0.3, 0.7, 0.4, 1.0), 1: (0.7, 1.0, 0.5, 1.0), 2: (0.2, 0.7, 1.0, 1.0), 3: (1.0, 1.0, 0.6, 1.0)}
     out = []
     for bar in range(len(scenes)):
         turn = bar // theme["bars"] if theme.get("passes", 1) > 1 else (bar // 16) % 2
-        out.append({"forge": 1.0, "serre": 1.0, "sec": 0.3}.get(scenes[bar], shapes[turn % 4][(bar // 4) % 4]))
+        out.append({"forge": 1.0, "serre": 1.0, "final": 1.0, "sec": 0.3}.get(scenes[bar], shapes[turn % 4][(bar // 4) % 4]))
     return out
 
 
@@ -604,57 +802,46 @@ def gate(scenes, bar, count, levels, fade):
 
 
 def compose(track, theme):
-    """(trois couches, partition). Les couches ont la même durée : passes × boucle."""
-    loop = sewn(rolled(loop_of(track, theme), theme), theme)
+    """(trois couches, partition, morceau de départ). Les couches ont la même durée : passes × boucle."""
+    loop, tenues, coups, beats = prepare(track, theme)
     bar = 4 * 60.0 / theme["bpm"]
-    loop = level_ride(loop, bar)
-    tenues, coups = separate(loop)
-    beats = beats_of(loop, theme)
     table, bass = salience(tenues, beats)
-    strength = onsets(np.concatenate([loop, loop[:RATE]]))
-    passes = theme.get("passes", 1)
-    size = len(loop)
-    bars = theme["bars"] * passes
-    beats_all = np.concatenate([beats[:-1] + k * size / RATE for k in range(passes)] + [[beats[-1] + (passes - 1) * size / RATE]])
-    hits = (np.tile(strength[0][:int(round(size / RATE * strength[1]))], passes), strength[1])
-    p = Partition(size * passes, beats_all, np.tile(table, (passes, 1)), np.tile(bass, passes), theme, hits)
+    bars = theme["bars"] * theme.get("passes", 1)
+    p = Partition(len(loop), beats, table, bass, theme, onsets(np.concatenate([loop, loop[:RATE]])))
     scenes = scenes_of(theme["name"], bars)
     dense = dense_of(theme, scenes)
     p.quotes = find_quotes(p, bars, scenes)
     write_forge(p, bars, dense, scenes)
     write_voices(p, bars, dense, scenes)
+    if scenes[0] == "final":
+        write_finale(p, bars)
     # Dernier réglage : l'attaque des prises a sa propre lenteur, on la mesure sur le rendu et on la rattrape
-    late, _ = lag_of(attacks(loop)[0], attacks(p.forge.samples[:size])[0], RATE / 48)
+    size = int(theme["bars"] * bar * RATE)
+    late, _ = lag_of(attacks(loop[:size])[0], attacks(p.forge.samples[:size])[0], RATE / 48)
     if abs(late) < 0.03:
         for part in (p.forge, p.archets, p.releve):
             part.samples = np.roll(part.samples, -int(round(late * RATE)), axis=0)
     if "air" in theme:       # piste sombre : sans sa batterie, il lui faut un peu d'aigu pour rester claire à la pause
         tenues = tenues + theme["air"] * band(tenues, low=2500)
-    tenues, coups = np.tile(tenues, (passes, 1)), np.tile(coups, (passes, 1))
-    held = tenues * gate(scenes, bar, len(tenues), {"pont": 0.3}, 0.25)
-    hits = coups * gate(scenes, bar, len(coups), {"pont": 0.0, "forge": 0.0}, 0.03)
-    releve = (tenues - held) + coups * gate(scenes, bar, len(coups), {k: 0.0 for k in ("plein", "sec", "forge", "serre")}, 0.03)
-    tenues, coups = held, hits
+    tenues = tenues * gate(scenes, bar, len(tenues), {"pont": 0.3}, 0.25)
+    coups = coups * gate(scenes, bar, len(coups), {"pont": 0.0, "forge": 0.0}, 0.03)
     full = loudness(loop)
     def at_level(samples, relative):
         return samples * 10 ** ((full + relative - loudness(samples)) / 20)
-    # Même gain pour la forge et sa relève : elles sont la même main
-    level = 10 ** ((full - 7.0 - loudness(p.forge.samples)) / 20)
-    forge = reverb(peak_limit(p.forge.samples * level, -3.0, circular=True), 0.16, 1.6, 0.8, circular=True)
-    if np.abs(p.releve.samples).max() > 0:
-        releve = releve + reverb(peak_limit(p.releve.samples * level, -4.0, circular=True), 0.16, 1.6, 0.8, circular=True)
+    forge = reverb(peak_limit(at_level(p.forge.samples, -7.0), -3.0, circular=True), 0.16, 1.6, 0.8, circular=True)
     archets = reverb(at_level(p.archets.samples, -10.0), 0.12, 1.4, 0.7, circular=True)
-    voix = reverb(at_level(p.voix.samples, -6.5), 0.3, 2.6, 0.65, circular=True)
+    voix = reverb(at_level(p.voix.samples, -6.5 if scenes[0] != "final" else -4.0), 0.3, 2.6, 0.65, circular=True)
     kept = theme.get("base_drums", DRUMS_IN_BASE)
-    if np.abs(p.tapis.samples).max() > 0:       # le tapis du pont prend la place de la piste, au même niveau
-        inside = gate(scenes, bar, len(tenues), {k: 0.0 for k in ("plein", "sec", "forge", "serre")}, 0.4)
+    if "pont" in scenes:       # le tapis du pont prend la place de la piste ; la relève, celle de sa batterie
+        inside = gate(scenes, bar, len(tenues), only("pont", scenes), 0.4)[:, 0] > 0.99
         bed = reverb(p.tapis.samples, 0.4, 3.2, 0.6, circular=True)
-        active = bed[inside[:, 0] > 0.99]
-        bed = bed * 10 ** ((full - 5.0 - loudness(active)) / 20)
-        tenues = tenues + bed
-    layers = [tenues + kept * coups, (1 - kept) * coups + forge + archets, voix + releve]
+        tenues = tenues + bed * 10 ** ((full - 5.0 - loudness(bed[inside])) / 20)
+        releve = reverb(peak_limit(p.releve.samples, -4.0, circular=True), 0.16, 1.6, 0.8, circular=True)
+        voix = voix + releve * 10 ** ((full - 1.0 - loudness(releve[inside])) / 20)
+    layers = [tenues + kept * coups, (1 - kept) * coups + forge + archets, voix]
     if theme.get("couture"):       # les notes ajoutées ont leur propre couleur : le mélange entier passe aussi au raccord
         layers = tinted(layers, theme)
+        layers = tinted(layers, theme, 4.0, 0.25, 0.25)      # et de près : le dernier temps vers le premier
     # Même gain pour les trois : le mélange plein tient sous 0 dB à FULL_LUFS
     total = sum(layers)
     gain = 10 ** ((FULL_LUFS - loudness(total)) / 20)

@@ -50,6 +50,7 @@ FBSMusicScene FBSMusicScenes::Tick(const FBSMusicConfig& Cfg, const FBSMusicMome
 		BossId = Now.BossId;
 		BossKey = Now.BossKey;
 		BossPhase = Now.BossPhase;
+		bFinaleOn = false;
 		HoldLeft = 0.f;
 		BreakLeft = 0.f;
 		// Seulement un boss qui a son motif ; un autre garde le passage ordinaire d'un thème à l'autre
@@ -65,6 +66,7 @@ FBSMusicScene FBSMusicScenes::Tick(const FBSMusicConfig& Cfg, const FBSMusicMome
 		// Le jumeau prend la suite : même thème, pas de nouvelle arrivée, mais ses phases à lui
 		BossKey = Now.BossKey;
 		BossPhase = Now.BossPhase;
+		bFinaleOn = false;
 	}
 	else if (!BossId.IsEmpty() && Now.BossPhase > BossPhase)
 	{
@@ -72,7 +74,8 @@ FBSMusicScene FBSMusicScenes::Tick(const FBSMusicConfig& Cfg, const FBSMusicMome
 		if (HoldLeft <= 0.f && Score.PhaseBreakS > 0.f && Score.BossHoldS.Has(BossId))
 		{
 			BreakLeft = Score.PhaseBreakS;
-			Out.Sting = FString(TEXT("mus_phase_")) + BossId;
+			const bool bLast = Now.BossPhases > 1 && BossPhase >= Now.BossPhases && Score.Finale.Has(FBSMusicModel::BossTheme(BossId));
+			Out.Sting = FString(bLast ? TEXT("mus_finale_") : TEXT("mus_phase_")) + BossId;
 			Out.bStingOnBeat = true;
 		}
 	}
@@ -83,6 +86,9 @@ FBSMusicScene FBSMusicScenes::Tick(const FBSMusicConfig& Cfg, const FBSMusicMome
 	}
 	Out.bHold = HoldLeft > 0.f;
 	Out.bBreak = BreakLeft > 0.f;
+	// En pause, rien ne change de thème : la bascule attend la barre, une fois le jeu repris
+	bFinaleOn = bFinaleOn || (!Now.bPaused && !Out.bHold && !Out.bBreak && Now.BossPhases > 1 && BossPhase >= Now.BossPhases);
+	Out.bFinale = bFinaleOn;
 	if (Out.bHold || Out.bBreak || Now.bOver || Now.bPaused)
 	{
 		Out.bNow = true;

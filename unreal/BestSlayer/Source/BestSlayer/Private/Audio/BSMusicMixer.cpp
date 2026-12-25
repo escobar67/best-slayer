@@ -156,6 +156,12 @@ void FBSMusicMixer::UpdateBarSync(const FBSMusicConfig& Cfg, float Dt)
 		return;
 	}
 	const bool bThemeChanged = CurrentTheme != AppliedThemeName;
+	if (bThemeChanged)
+	{
+		const bool bSameBoss = !CurrentTheme.IsEmpty() && !AppliedThemeName.IsEmpty()
+			&& (Cfg.Score.Finale.Get(AppliedThemeName) == CurrentTheme || Cfg.Score.Finale.Get(CurrentTheme) == AppliedThemeName);
+		LeaveFadeS = bSameBoss ? Cfg.Score.CutFadeS : -1.f;
+	}
 	AppliedThemeName = CurrentTheme;
 	for (int32 L = 0; L < FBSMusicModel::LayerCount; ++L)
 	{
@@ -213,7 +219,7 @@ void FBSMusicMixer::Tick(const FBSMusicConfig& Cfg, float Dt, float DuckDbNow, f
 		const bool bApplied = T.Name == AppliedThemeName;
 		bool bAudible = false;
 		T.bEntering = T.bEntering && bApplied;
-		float FadeS = bApplied ? (T.bEntering && Cfg.Score.EnterFadeS > 0.f ? Cfg.Score.EnterFadeS : -1.f) : Cfg.ThemeFadeS;
+		float FadeS = bApplied ? (T.bEntering && Cfg.Score.EnterFadeS > 0.f ? Cfg.Score.EnterFadeS : -1.f) : (LeaveFadeS > 0.f ? LeaveFadeS : Cfg.ThemeFadeS);
 		if (MomentFadeS > 0.f && !T.bEntering)   // un thème qui entre garde son attaque
 		{
 			FadeS = MomentFadeS;

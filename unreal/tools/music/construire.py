@@ -37,7 +37,7 @@ def read(name):
 
 
 def theme(name):
-    layers, partition, _ = couches.compose(read(name), couches.THEMES[name])
+    layers, partition, _ = couches.compose(read(couches.THEMES[name].get("source", name)), couches.THEMES[name])
     for i, layer in enumerate(layers):
         write(OUT / "music" / "{}_{}.ogg".format(name, i), layer)
     keep_score(name, partition.notes)
@@ -70,6 +70,7 @@ def motifs():
     for boss_id, (tonic, bpm, last) in motif.BOSS.items():
         write(OUT / "sfx" / "ue_mus_boss_{}.ogg".format(boss_id), banc.master(motif.boss(tonic, 60 / bpm, last), -13.0), "5")
         write(OUT / "sfx" / "ue_mus_phase_{}.ogg".format(boss_id), banc.master(motif.phase(tonic, 60 / bpm), -13.5), "5")
+        write(OUT / "sfx" / "ue_mus_finale_{}.ogg".format(boss_id), banc.master(motif.finale(motif.FINALES[boss_id], 60 / bpm), -13.0), "5")
     for tonic in motif.TONIQUES:
         write(OUT / "sfx" / "ue_mus_ultime_{}.ogg".format(tonic), banc.master(motif.ultime(tonic), -17.0), "5")
     for name, make, lufs in (("bs_victoire", motif.victoire, -14.0), ("bs_defaite", motif.defaite, -16.0), ("bs_egalite", motif.egalite, -15.0)):
