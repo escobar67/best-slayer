@@ -153,7 +153,8 @@ arrivée du Contremaître par la porte (`contremaitre.intro` / `contremaitre.ste
 - **Tours** : un thème à plusieurs tours change de scène (`couches.py > SCENES`) : forge sans batterie, pont, archets serrés,
   et ses phrases changent d'ordre (`turn_orders`). Le pont suit le combat : en première phase il respire ; quand la mêlée monte
   (`boss_melee`), la relève y joue sa propre forge et ses cuivres. Rien ne saute dans la lecture, le calage tient.
-- **Dernière phase** : le thème passe la main, sur la barre, à `boss_<id>_final` (`music_score > finale`, motif `mus_finale_<id>`). Il ne revient
+- **Dernière phase** : le thème passe la main, sur la barre, à `boss_<id>_final` (`music_score > finale`, motif `mus_finale_<id>`) joué seul,
+  trois à six temps avant). Il ne revient
   pas si le boss se soigne et sonne jusqu'à sa chute. Contremaître : cadence montée d'un ton, enclume doublée. Recycleur : son thème broyé
   en croches, un demi-ton plus haut. Mère-Crachat : la bande ralentit, le cœur bat double. Astrarique : le ciel à l'envers, cloches à trois
   contre quatre. Table absente ou fichier non importé : le thème continue, comme avant.

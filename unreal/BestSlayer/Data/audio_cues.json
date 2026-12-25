@@ -145,7 +145,7 @@
 			"theme_fade_s": 1.2,
 			"phase_break_s": 1.2,
 			"boss_hold_s": { "contremaitre": 3.717, "grand_recycleur": 3.571, "mere_crachat": 3.429, "astrarique": 3.191 },
-			"_doc_finale": "Dernière phase : le thème du boss passe la main, sur la barre, à un morceau à lui (couches.py > prepare et write_finale). Contremaître : la cadence s'emballe, un ton plus haut, enclume doublée. Recycleur : il broie son thème en croches. Mère-Crachat : la bande ralentit, le cœur bat double. Astrarique : le ciel tourne à l'envers, deux horloges à trois contre quatre.",
+			"_doc_finale": "Dernière phase : le thème du boss se tait sous le motif, puis passe la main, sur la barre, à un morceau à lui (couches.py > prepare et write_finale). Contremaître : la cadence s'emballe, un ton plus haut, enclume doublée. Recycleur : il broie son thème en croches. Mère-Crachat : la bande ralentit, le cœur bat double. Astrarique : le ciel tourne à l'envers, deux horloges à trois contre quatre.",
 			"finale": { "boss_contremaitre": "boss_contremaitre_final", "boss_grand_recycleur": "boss_grand_recycleur_final", "boss_mere_crachat": "boss_mere_crachat_final", "boss_astrarique": "boss_astrarique_final" },
 			"_doc_tempo": "Tempo mesuré de chaque piste (contrôle : unreal/tools/music/controle.py). Le fichier commence sur un premier temps et dure un nombre entier de mesures.",
 			"tempo": {
@@ -546,7 +546,7 @@
 			"_g10": "Verrouillage de cible : une pince de forge se referme ; un cran quand elle change de cible.",
 			"lock_take": {"volume_db": -8, "bus": "Interface", "priority": 4, "pitch_var": 0.03, "ui": true, "min_interval_s": 0.1, "files": ["ue_cible_prise_1.ogg", "ue_cible_prise_2.ogg"]},
 			"lock_switch": {"volume_db": -9, "bus": "Interface", "priority": 4, "pitch_var": 0.05, "ui": true, "min_interval_s": 0.1, "files": ["ue_cible_change_1.ogg", "ue_cible_change_2.ogg"]},
-			"low_health": {"volume_db": -4, "bus": "Effets", "priority": 2, "pitch_var": 0.0, "files": ["ue_coeur_1.ogg"]},
+			"low_health": {"volume_db": -2.5, "bus": "Effets", "priority": 2, "pitch_var": 0.0, "files": ["ue_coeur_1.ogg"]},
 			"_179": "S13 : les lieux. « places » dit où et quand ; les boucles tiennent leur place, les autres sont rares.",
 			"lieu_brasier": {"volume_db": -14, "bus": "Ambiance", "priority": 4, "pitch_var": 0.0, "loop": true, "files": ["ue_lieu_brasier_1.ogg"]},
 			"lieu_fourneau": {"volume_db": -11, "bus": "Ambiance", "priority": 4, "pitch_var": 0.0, "loop": true, "files": ["ue_lieu_fourneau_1.ogg"]},
@@ -603,7 +603,7 @@
 			}
 		},
 		"ready": {"_doc": "Compétence prête : toujours dite, sauf recharge réduite sous min_s. À pleine voix au répit ; soft_db plus bas si le dernier coup date de moins de quiet_s, ou si elle a été dite à pleine voix il y a moins de gap_s.", "min_s": 1.5, "quiet_s": 1.0, "gap_s": 6.0, "soft_db": -5.0},
-		"low_life_filter": {"_doc": "S19 : sous music > low_health_ratio, la musique s'étouffe à hz en ramp_s ; le cœur et les coups restent nets. push_share : part du creux music_push gardée filtre fermé (les deux ne s'ajoutent pas). music_db : baisse de la musique filtre fermé, pour que le grave du cœur passe devant le sien.", "hz": 1400.0, "ramp_s": 0.5, "push_share": 0.35, "music_db": -3.0},
+		"low_life_filter": {"_doc": "S19 : sous music > low_health_ratio, la musique s'étouffe à hz en ramp_s ; le cœur et les coups restent nets. push_share : part du creux music_push gardée filtre fermé (les deux ne s'ajoutent pas). music_db : baisse de la musique filtre fermé, pour que le grave du cœur passe devant le sien.", "hz": 1400.0, "ramp_s": 0.5, "push_share": 0.35, "music_db": -1.5},
 		"hurt_levels": {"_doc": "Part de la vie perdue d'un coup : sous light, petit ; à partir de heavy, grave.", "light": 0.07, "heavy": 0.2},
 		"near_miss": {
 			"_doc": "Raté de peu : frappe partie à moins de start_m, passée à moins de reach_m[type] de centre à centre, sans coup reçu window_s après sa fin ; tir qui passe à moins de shot_m et vole encore.",

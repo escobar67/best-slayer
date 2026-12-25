@@ -196,7 +196,9 @@ def turn_orders(track, theme):
 #   grand_recycleur  il broie sa propre musique : croches découpées, redites, bloquées
 #   mere_crachat     la bande ralentit (tierce mineure plus bas), le cœur bat double ; elle avale la fin de chaque phrase
 #   astrarique       le ciel tourne à l'envers : tout ce qui tient est joué à rebours, les coups restent à l'endroit
-BROYE = ((0, 1, 2, 3, 4, 5, 6, 7), (0, 1, 2, 0, 1, 2, 6, 7), (4, 5, 4, 5, 2, 3, 6, 7), (0, 1, 0, 1, 0, 0, 0, 0))
+BROYE = ((0, 1, 2, 3, 4, 5, 6, 7), (0, 1, 2, 0, 1, 2, 6, 7), (4, 5, 4, 5, 2, 3, 6, 7), (0, 1, 0, 1, 0, 0, 0, 0),
+         (6, 7, 4, 5, 2, 3, 0, 1), (0, 0, 2, 2, 4, 4, 6, 6), (0, 1, 2, 3, 2, 3, 3, 3))
+BROYAGE = (0, 1, 2, 3, 0, 4, 1, 6, 2, 5, 0, 3, 4, 1, 5, 6)      # seize mesures avant de se répéter ; il se bloque toutes les quatre
 
 
 def swallowed(x, beat, every):
@@ -227,7 +229,7 @@ def prepare(track, theme):
     if boss == "mere_crachat":
         order = list(range(16, 40))
     if boss == "grand_recycleur":
-        order, per = [b * 8 + e for b in order for e in BROYE[b % 4]], 8
+        order, per = [b * 8 + e for k, b in enumerate(order) for e in BROYE[BROYAGE[k % len(BROYAGE)]]], 8
     if order != list(range(whole["bars"] * per)):
         unit = bar / per
         tenues, coups = spliced(tenues, order, unit, 0.05 if per == 1 else 0.012), spliced(coups, order, unit, 0.006)

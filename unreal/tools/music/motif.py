@@ -83,7 +83,7 @@ def phase(tonic, beat):
         p.pose(coup("cliquet", i, 1.0 + 0.06 * i, 0.25), beat * (1 - 0.78 ** i) * 1.35, -16 + i, 0.5 - 0.2 * i)
     for i, (n, at, d) in enumerate(((-4, 1.0, 0.5), (3, 1.5, 0.5), (6, 2.0, 2.0))):
         at, length = at * beat, d * beat
-        p.pose(enclume(root + 24 + n, 1.6 if i == 2 else length + 0.1, 2, i), at, -1 if i == 2 else -5)
+        p.pose(enclume(root + 24 + n, 1.2 if i == 2 else length + 0.1, 2, i), at, -1 if i == 2 else -5)
         p.pose(cuivres("trombone", root + n, length * 0.9), at, -3 if i == 2 else -6, -0.3)
         p.pose(cuivres("cor", root + 12 + n - (12 if root + 12 + n > 62 else 0), length * 0.9), at, -7, 0.3)
         p.pose(vapeur(root + 12 + n, length, seed=i, falls=7.0 if i == 2 else 0.0), at, -3)
@@ -97,18 +97,18 @@ def finale(tonic, beat):
     """Dernière phase : l'étincelle dans le ton qui vient. Elle tient la dominante au lieu du triton : la barre suivante la résout."""
     p = Piste(6 * beat + 2.4)
     root = accorde(tonic, 45)
-    p.pose(coup("montee_longue", 0, 1.0, 5.0), max(4 * beat - 4.0, 0.0), -10)
-    for i, (n, at, d) in enumerate(((-4, 1.0, 0.5), (3, 1.5, 0.5), (7, 2.0, 3.0))):
+    p.pose(coup("montee", 0, 1.0, 1.55), 3 * beat - 1.55, -10)      # finie avant la bascule la plus proche
+    for i, (n, at, d) in enumerate(((-4, 1.0, 0.5), (3, 1.5, 0.5), (7, 2.0, 1.5))):
         at, length = at * beat, d * beat
-        p.pose(enclume(root + 24 + n, 1.6 if i == 2 else length + 0.1, 2, i), at, -1 if i == 2 else -5)
+        p.pose(enclume(root + 24 + n, 1.2 if i == 2 else length + 0.1, 2, i), at, -1 if i == 2 else -5)
         p.pose(enclume(root + 36 + n, 0.5, 2, i), at + beat / 4, -8, 0.4)
         p.pose(cuivres("trombone", root + n, length * 0.92), at, -3 if i == 2 else -6, -0.3)
         p.pose(cuivres("tuba", root + n - 12, length * 0.92), at, -6)
         p.pose(vapeur(root + 12 + n, length, "Loud", seed=i), at, -3)
         p.pose(coup("caisse", i, 0.8), at, -4)
         p.pose(coup("tambour", i, 0.8), at, -11, 0.3)
-    p.pose(coup("gong_fort", 0, 0.8, 4.0), 2 * beat, -11)
-    return reverb(p.samples, 0.26, 2.2, 0.75)
+    p.pose(coup("gong_fort", 0, 0.8, 2.0), 2 * beat, -14)
+    return reverb(p.samples, 0.2, 1.4, 0.75)
 
 
 def _choeur_de_forge(p, at, notes, length, db):

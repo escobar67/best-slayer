@@ -526,9 +526,15 @@ namespace BSMusicTestKit
 	FBSMusicScene Step(const FBSMusicConfig& M, FBSMusicMixer& Mix, FBSMusicScenes& Scenes, const FBSMusicMoment& Moment,
 		const TCHAR* Theme, float Drums = 1.f)
 	{
-		const FBSMusicScene Scene = Scenes.Tick(M, Moment, 1.f / 60.f);
+		FBSMusicMoment Now = Moment;
+		int32 Beats = 0;
+		FBSMusicModel::TempoOf(M, Mix.AppliedTheme(), Now.BeatS, Beats);
+		Now.ToBeatS = FBSMusicModel::SecondsToNextBar(Mix.Theme(Mix.Find(Mix.AppliedTheme())).PositionS, Now.BeatS, 1);
+		Now.BeatS = 60.f / Now.BeatS;
+		const FBSMusicScene Scene = Scenes.Tick(M, Now, 1.f / 60.f);
 		const float Down = Scene.bBreak || Moment.bPaused ? M.Score.Break[1] : 1.f;
-		const float L[3] = {1.f, FMath::Min(Drums, Down), 1.f};
+		const float Alone = Scene.bAlone ? 0.f : 1.f;
+		const float L[3] = {Alone, FMath::Min(Drums, Down) * Alone, Alone};
 		Mix.SetMoment(Scene.bNow, Scene.FadeS);
 		Mix.Request(M, Scene.bHold ? FString() : FString(Theme), L);
 		Mix.Tick(M, 1.f / 60.f, 0.f, 0.f);
@@ -722,6 +728,7 @@ BS_TEST(FBSMusicFinaleTest, "BestSlayer.Audio.Musique.LaDernierePhaseASonTheme")
 	FBSMusicMoment Now;
 	Now.BossId = TEXT("contremaitre");
 	Now.BossPhases = 3;
+	Now.bFinaleReady = true;
 	const auto Run = [&](float Seconds, FBSMusicScene& Out)
 	{
 		FString Heard;
@@ -780,6 +787,38 @@ BS_TEST(FBSMusicFinaleTest, "BestSlayer.Audio.Musique.LaDernierePhaseASonTheme")
 	Lone.BossId = TEXT("astrarique");
 	for (int32 K = 0; K < 600; ++K) { Scene = Single.Tick(M, Lone, 1.f / 60.f); }
 	BS_TRUE("boss à une seule phase : jamais", !Scene.bFinale);
+	// Thème de fin pas importé : une phase comme les autres, jamais un motif qui annonce un ton qui ne vient pas
+	Lone.BossPhases = Lone.BossPhase = 3;
+	Scene = Single.Tick(M, Lone, 1.f / 60.f);
+	BS_TRUE("thème de fin absent : motif de phase", Scene.Sting == FString(TEXT("mus_phase_astrarique")) && Scene.bBreak && !Scene.bAlone);
+	for (int32 K = 0; K < 600; ++K) { Scene = Single.Tick(M, Lone, 1.f / 60.f); }
+	BS_TRUE("et pas de bascule", !Scene.bFinale);
+	// Où que tombe la phase dans la mesure : l'ancien ton se tait, le motif a ses trois temps, puis la barre
+	for (int32 Offset = 0; Offset < 127; Offset += 5)
+	{
+		FBSMusicMixer Again;
+		FBSMusicScenes Fresh;
+		BSMusicTestKit::Start(M, Again);
+		const int32 Final = Again.AddTheme(Last, EBSMusicMode::Layers, 75.7f, true);
+		Now.BossKey = 9;
+		Now.BossPhase = 2;
+		FBSMusicScene Turn;
+		for (int32 K = 0; K < 720 + Offset; ++K) { Turn = BSMusicTestKit::Step(M, Again, Fresh, Now, *First); }
+		Now.BossPhase = 3;
+		const int32 Before = Again.Find(First);
+		const float Beat = Bar / 4.f;
+		const float StingAt = FBSMusicModel::SecondsToNextBar(Again.Theme(Before).PositionS, 113.f, 1);
+		float At = 0.f, OldAtSting = -1.f;
+		while (Again.AppliedTheme() != Last && At < 9.f)
+		{
+			Turn = BSMusicTestKit::Step(M, Again, Fresh, Now, Turn.bFinale ? *Last : *First);
+			At += 1.f / 60.f;
+			if (OldAtSting < 0.f && At >= StingAt + Beat) { OldAtSting = Again.Theme(Before).Vol[0]; }
+		}
+		BS_TRUE("dernière note entendue avant la bascule, sans vide de plus d'une mesure", At - StingAt > 2.95f * Beat && At - StingAt < 6.1f * Beat);
+		BS_TRUE("l'ancien ton est muet à la première note", OldAtSting >= 0.f && OldAtSting < 0.001f);
+		BS_TRUE("la fin part de son premier temps", Again.Theme(Final).PositionS < 0.02f);
+	}
 	BS_PASS;
 }
 
@@ -789,7 +828,7 @@ BS_TEST(FBSMusicDipsTest, "BestSlayer.Audio.Mixage.LesBaissesNeSAdditionnentPas"
 	const FBSAudioConfig& Cfg = BSAudioTestData::Config();
 	const float Open = FBSWorldSoundRules::OpenHz;
 	BS_NEAR("vie haute : creux entier", FBSWorldSoundRules::PushUnderFilter(-6.f, Open, Cfg.LowLife), -6.f, 1e-3);
-	BS_NEAR("vie basse : l'annonce ne creuse plus que 2,1 dB sous une musique baissée de 3", FBSWorldSoundRules::PushUnderFilter(-6.f, Cfg.LowLife.Hz, Cfg.LowLife), -5.1f, 0.01f);
+	BS_NEAR("vie basse : l'annonce ne creuse plus que 2,1 dB sous une musique baissée de 1,5", FBSWorldSoundRules::PushUnderFilter(-6.f, Cfg.LowLife.Hz, Cfg.LowLife), -3.6f, 0.01f);
 	BS_NEAR("pause, en couches : claire même à vie basse", FBSWorldSoundRules::MusicHz(true, true, Cfg.LowLife.Hz, 900.f), Open, 1e-3);
 	BS_NEAR("pause, piste unique : étouffée", FBSWorldSoundRules::MusicHz(true, false, Open, 900.f), 900.f, 1e-3);
 	for (const TCHAR* Id : {TEXT("mus_boss_astrarique"), TEXT("mus_phase_contremaitre"), TEXT("mus_ultime_11")})

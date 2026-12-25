@@ -1238,20 +1238,25 @@ void UBSAudioSubsystem::TickMusic(float Dt)
 	}
 	Moment.bOver = F != nullptr && (F->IsOver() || (F->HasDuel() && F->GetDuel().bOver));
 	MusicBossId = Moment.BossId;
+	EnsureTheme(Theme);   // chargés pendant le motif : pas d'à-coup à leur premier temps
+	const FString Finale = M.Score.Finale.Get(Theme);
+	EnsureTheme(Finale);
+	Moment.bFinaleReady = Mixer.ModeOf(Finale) == EBSMusicMode::Layers;
+	int32 BeatsPerBar = 0;
+	FBSMusicModel::TempoOf(M, Mixer.AppliedTheme(), Moment.BeatS, BeatsPerBar);
+	Moment.BeatS = Moment.BeatS > 0.f ? 60.f / Moment.BeatS : 0.f;
+	Moment.ToBeatS = SecondsToBeat(1.f);
 	const FBSMusicScene Scene = Scenes.Tick(M, Moment, Dt);
 	if (!Scene.Sting.IsEmpty())
 	{
-		Stings.Push(Scene.Sting, Scene.bStingOnBeat ? SecondsToBeat(1.f) : 0.f);
+		Stings.Push(Scene.Sting, Scene.bStingOnBeat ? Moment.ToBeatS : 0.f);
 	}
 	if (Moment.bOver || F == nullptr || !F->IsLive())
 	{
 		Stings.Reset();   // un motif en attente ne sonne pas par-dessus la fin
 	}
-	EnsureTheme(Theme);   // chargé pendant le motif : pas d'à-coup à son premier temps
-	const FString Finale = M.Score.Finale.Get(Theme);
-	EnsureTheme(Finale);
 	// Dernière phase, ou chute du boss pendant elle : son thème de fin, s'il est importé
-	if (Mixer.ModeOf(Finale) == EBSMusicMode::Layers && (Scene.bFinale || (Moment.BossId.IsEmpty() && Mixer.RequestedTheme() == Finale)))
+	if (Moment.bFinaleReady && (Scene.bFinale || (Moment.BossId.IsEmpty() && Mixer.RequestedTheme() == Finale)))
 	{
 		Theme = Finale;
 	}
@@ -1259,10 +1264,10 @@ void UBSAudioSubsystem::TickMusic(float Dt)
 	const bool bLayered = M.Score.bOn && Mixer.ModeOf(Playable) == EBSMusicMode::Layers;
 	if (bLayered && (Scene.bBreak || Moment.bPaused))
 	{
-		// Pause des cartes et nouvelle phase : la forge s'arrête, le morceau reste clair (plus de passe-bas, S50)
+		// Pause des cartes et nouvelle phase : la forge s'arrête, le morceau reste clair (plus de passe-bas, S50). Dernière phase : il se tait
 		for (int32 L = 0; L < FBSMusicModel::LayerCount; ++L)
 		{
-			Layers[L] = FMath::Min(Layers[L], M.Score.Break[L]);
+			Layers[L] = Scene.bAlone ? 0.f : FMath::Min(Layers[L], M.Score.Break[L]);
 		}
 	}
 	Mixer.SetMoment(Scene.bNow, Scene.FadeS);

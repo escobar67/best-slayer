@@ -73,9 +73,10 @@ FBSMusicScene FBSMusicScenes::Tick(const FBSMusicConfig& Cfg, const FBSMusicMome
 		BossPhase = Now.BossPhase;
 		if (HoldLeft <= 0.f && Score.PhaseBreakS > 0.f && Score.BossHoldS.Has(BossId))
 		{
-			BreakLeft = Score.PhaseBreakS;
-			const bool bLast = Now.BossPhases > 1 && BossPhase >= Now.BossPhases && Score.Finale.Has(FBSMusicModel::BossTheme(BossId));
-			Out.Sting = FString(bLast ? TEXT("mus_finale_") : TEXT("mus_phase_")) + BossId;
+			bAlone = Now.bFinaleReady && Now.BossPhases > 1 && BossPhase >= Now.BossPhases;
+			// Un peu avant la barre visée : elle ne doit pas nous échapper d'une image
+			BreakLeft = bAlone ? FMath::Max(Score.PhaseBreakS, Now.ToBeatS + FinaleLeadBeats * Now.BeatS - 0.05f) : Score.PhaseBreakS;
+			Out.Sting = FString(bAlone ? TEXT("mus_finale_") : TEXT("mus_phase_")) + BossId;
 			Out.bStingOnBeat = true;
 		}
 	}
@@ -86,8 +87,9 @@ FBSMusicScene FBSMusicScenes::Tick(const FBSMusicConfig& Cfg, const FBSMusicMome
 	}
 	Out.bHold = HoldLeft > 0.f;
 	Out.bBreak = BreakLeft > 0.f;
+	Out.bAlone = Out.bBreak && bAlone;
 	// En pause, rien ne change de thème : la bascule attend la barre, une fois le jeu repris
-	bFinaleOn = bFinaleOn || (!Now.bPaused && !Out.bHold && !Out.bBreak && Now.BossPhases > 1 && BossPhase >= Now.BossPhases);
+	bFinaleOn = bFinaleOn || (!Now.bPaused && !Out.bHold && !Out.bBreak && Now.bFinaleReady && Now.BossPhases > 1 && BossPhase >= Now.BossPhases);
 	Out.bFinale = bFinaleOn;
 	if (Out.bHold || Out.bBreak || Now.bOver || Now.bPaused)
 	{
