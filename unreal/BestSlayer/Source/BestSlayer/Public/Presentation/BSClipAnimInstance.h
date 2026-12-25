@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimInstanceProxy.h"
+#include "Animation/BSBodyDriver.h"
 #include "Presentation/BSClipRules.h"
 #include "BSClipAnimInstance.generated.h"
 
@@ -28,6 +29,14 @@ struct FBSBoneSpin
 	float Angle = 0.f;
 };
 
+/** Geste d'un boss prêt à poser : os, rotations (rad) et montée du corps (cm) dans le repère du maillage. */
+struct FBSBodyGesture
+{
+	TArray<FName> Bones;
+	TArray<FVector> Turns;
+	FVector Lift = FVector::ZeroVector;
+};
+
 /** Chaîne posée par la physique (BSBossRemains) : os du poing au crochet, et leurs articulations plus le bout, dans le repère du maillage. */
 struct FBSBoneRope
 {
@@ -48,14 +57,20 @@ struct FBSClipAnimProxy : public FAnimInstanceProxy
 	FVector FlinchAxis = FVector::ZeroVector;
 	float FlinchAngle = 0.f;
 	TArray<TPair<FName, float>> FlinchBones;
+	FBSBodyGesture Gesture;
 	TArray<FBSBoneSpin> Spins;
 	FBSBoneRope Rope;
 	/** Os de bras → os d'en face, parents d'abord. */
 	TArray<TPair<FName, FName>> ArmPairs;
+	/** Corps vivant : jambes, pieds, regard, choc, souffle (BSBodyPose). Éteint ou non relié : fondu enchaîné d'origine. */
+	FBSBodyRunner Living;
 
 protected:
 	virtual void PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds) override;
 	virtual bool Evaluate(FPoseContext& Output) override;
+	/** Pose avant les pieds : clips (et allure), penché du coup, pièces tournantes, geste de riposte. */
+	void EvaluateClips(FPoseContext& Output);
+	void EvaluateRope(FPoseContext& Output) const;
 };
 
 /**
@@ -100,10 +115,14 @@ public:
 
 	/** Os qui tournent sur eux-mêmes par-dessus le clip ; liste vide : aucun. */
 	void SetSpins(const TArray<FBSBoneSpin>& InSpins) { Spins = InSpins; }
-	/** Os tournés par le geste d'une riposte de boss, en plus des pièces qui tournent. */
-	void SetTurns(const TArray<FBSBoneSpin>& InTurns) { Turns = InTurns; }
-	/** Pièces qui tournent, puis os du geste. */
-	TArray<FBSBoneSpin> GetSpins() const { TArray<FBSBoneSpin> All = Spins; All.Append(Turns); return All; }
+	const TArray<FBSBoneSpin>& GetSpins() const { return Spins; }
+	/** Os tournés par le geste d'une riposte de boss, sous les pieds tenus et le choc ; geste vide : aucun. */
+	void SetGesture(const FBSBodyGesture& InGesture);
+	const FBSBodyGesture& GetGesture() const { return Gesture; }
+
+	/** Corps vivant de ce personnage ; à régler une fois par le présentateur. */
+	FBSBodyDriver& Body() { return Living; }
+	const FBSBodyDriver& Body() const { return Living; }
 
 	/** Chaîne couchée par la physique, à la place du clip ; vide : aucune. */
 	void SetRope(const FBSBoneRope& InRope) { Rope = InRope; }
@@ -129,11 +148,12 @@ private:
 	FVector FlinchAxis = FVector::ZeroVector;
 	float FlinchAngle = 0.f;
 	TArray<FBSBoneSpin> Spins;
-	TArray<FBSBoneSpin> Turns;
+	FBSBodyGesture Gesture;
 	FBSBoneRope Rope;
 	TArray<TPair<FName, FName>> ArmPairs;
+	FBSBodyDriver Living;
 
 	/** Lâche les Count clips les plus anciens. */
 	void DropOldest(int32 Count);
-	static void Advance(FBSClipPlayback& Clip, float Dt);
+	void Advance(FBSClipPlayback& Clip, float Dt) const;
 };
