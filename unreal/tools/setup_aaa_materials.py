@@ -178,7 +178,9 @@ return float3(Red, Green, Blue) * (1.0 - Vignette * smoothstep(0.35, 1.0, r));
 """
 
 RIM_LOOK = r"""
-return Color * (pow(saturate(1.0 - Facing), max(Sharpness, 0.1)) * Strength + Core);
+// Reach 0 = tout le corps ; sinon l'éclat vit autour du point touché, Far = ce qui reste du liseré plus loin
+float near = Reach > 1.0 ? 1.0 - smoothstep(0.3 * Reach, Reach, length(P - At)) : 1.0;
+return Color * (pow(saturate(1.0 - Facing), max(Sharpness, 0.1)) * Strength * lerp(Far, 1.0, near) + Core * near);
 """
 
 # Aura : P et BladeFrom en cm relatifs à la caméra ; BladeRadius 0 = toute l'arme
@@ -628,8 +630,9 @@ def grow(mat, code, inputs, what):
 
 def hit_rim():
     mat = overlay("M_AaaHitRim")
-    em = custom(mat, "Liseré : lumière", RIM_LOOK, [("Color", vector(mat, "Color", (1, 1, 1, 1), -1200, 0), ""), ("Facing", facing(mat, -1200, 200), "")]
-                + scalars(mat, [("Strength", 0.0), ("Core", 0.0), ("Sharpness", 2.0)]), F3, -500, 0)
+    em = custom(mat, "Liseré : lumière", RIM_LOOK, [("Color", vector(mat, "Color", (1, 1, 1, 1), -1200, 0), ""), ("Facing", facing(mat, -1200, 200), ""),
+                 ("P", pixel_position(mat, -1200, -250), ""), ("At", camera_relative(mat, "HitAt", -1400, -400), "")]
+                + scalars(mat, [("Strength", 0.0), ("Core", 0.0), ("Sharpness", 2.0), ("Reach", 0.0), ("Far", 1.0)]), F3, -500, 0)
     link(em, "", MP.MP_EMISSIVE_COLOR, "M_AaaHitRim")
     grow(mat, "return Out * 0.4;", [], "Liseré : décollement")
     finish(mat)
