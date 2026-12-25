@@ -774,8 +774,8 @@ add("boss_vaincu", -13, lambda i: room(M((dec(S("gong_1", .45), 2.5), 0, 0), (lp
 
 add("menu_retour", -18, lambda i: M((dec(S("bois_05", .9), .1), 0, 0), (dec(S("cuir_1", 1.1), .12), .01, -8)), 1)
 add("menu_survol", -18, lambda i: hp(dec(S(pick(["carte_1", "carte_2", "carte_3"], i), 1.2 * pick(VAR, i)), .07), 500), 3)
-# Deux battements : le grave pour le ventre, un « toc » de 300 à 800 Hz pour les petites enceintes
-add("coeur", -15, lambda i: M(*[p for t, g in ((0, 0), (.21, -4)) for p in ((lp(dec(S("coeur", 1.1, 0, .25), .3), 160), t, g + 2),
+# Deux battements : le grave pour le ventre (au-dessus du grave de la musique des boss, voir check_sounds.py), un « toc » de 300 à 800 Hz pour les petites enceintes
+add("coeur", -15, lambda i: M(*[p for t, g in ((0, 0), (.21, -4)) for p in ((sat(lp(dec(S("coeur", 1.1, 0, .25), .3), 160), 5), t, g + 7),
     (bp(dec(S("bois_09", 1.3), .1), 300, 800), t, g + 1), (dec(tone([(410, 0), (630, -5)], .09, .1), .09), t, g - 6))]), 1)
 
 # --- S13 : les lieux ---------------------------------------------------------------------------------------------------

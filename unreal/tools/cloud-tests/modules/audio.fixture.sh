@@ -142,7 +142,7 @@ if isinstance(ov.get("ready"), dict):
     L.append(f"\tC.Ready.MinS = {f(num(v,'min_s',0))}; C.Ready.QuietS = {f(num(v,'quiet_s',0))}; C.Ready.GapS = {f(num(v,'gap_s',0))}; C.Ready.SoftDb = {f(num(v,'soft_db',-8))};")
 if isinstance(ov.get("low_life_filter"), dict):
     v = ov["low_life_filter"]
-    L.append(f"\tC.LowLife.Hz = {f(num(v,'hz',0))}; C.LowLife.RampS = {f(max(num(v,'ramp_s',0.5),0.05))}; C.LowLife.PushShare = {f(num(v,'push_share',1))};")
+    L.append(f"\tC.LowLife.Hz = {f(num(v,'hz',0))}; C.LowLife.RampS = {f(max(num(v,'ramp_s',0.5),0.05))}; C.LowLife.PushShare = {f(num(v,'push_share',1))}; C.LowLife.MusicDb = {f(num(v,'music_db',0))};")
 if isinstance(ov.get("hurt_levels"), dict):
     v = ov["hurt_levels"]
     L.append(f"\tC.Hurt.bOn = true; C.Hurt.Light = {f(num(v,'light',0.07))}; C.Hurt.Heavy = {f(num(v,'heavy',0.2))};")

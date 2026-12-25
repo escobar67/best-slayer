@@ -589,7 +589,7 @@
 			}
 		},
 		"ready": {"_doc": "Compétence prête : toujours dite, sauf recharge réduite sous min_s. À pleine voix au répit ; soft_db plus bas si le dernier coup date de moins de quiet_s, ou si elle a été dite à pleine voix il y a moins de gap_s.", "min_s": 1.5, "quiet_s": 1.0, "gap_s": 6.0, "soft_db": -5.0},
-		"low_life_filter": {"_doc": "S19 : sous music > low_health_ratio, la musique s'étouffe à hz en ramp_s ; le cœur et les coups restent nets. push_share : part du creux music_push gardée filtre fermé (les deux ne s'ajoutent pas).", "hz": 1400.0, "ramp_s": 0.5, "push_share": 0.35},
+		"low_life_filter": {"_doc": "S19 : sous music > low_health_ratio, la musique s'étouffe à hz en ramp_s ; le cœur et les coups restent nets. push_share : part du creux music_push gardée filtre fermé (les deux ne s'ajoutent pas). music_db : baisse de la musique filtre fermé, pour que le grave du cœur passe devant le sien.", "hz": 1400.0, "ramp_s": 0.5, "push_share": 0.35, "music_db": -3.0},
 		"hurt_levels": {"_doc": "Part de la vie perdue d'un coup : sous light, petit ; à partir de heavy, grave.", "light": 0.07, "heavy": 0.2},
 		"near_miss": {
 			"_doc": "Raté de peu : frappe partie à moins de start_m, passée à moins de reach_m[type] de centre à centre, sans coup reçu window_s après sa fin ; tir qui passe à moins de shot_m et vole encore.",

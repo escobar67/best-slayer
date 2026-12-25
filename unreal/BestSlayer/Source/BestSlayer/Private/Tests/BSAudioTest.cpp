@@ -789,7 +789,7 @@ BS_TEST(FBSMusicDipsTest, "BestSlayer.Audio.Mixage.LesBaissesNeSAdditionnentPas"
 	const FBSAudioConfig& Cfg = BSAudioTestData::Config();
 	const float Open = FBSWorldSoundRules::OpenHz;
 	BS_NEAR("vie haute : creux entier", FBSWorldSoundRules::PushUnderFilter(-6.f, Open, Cfg.LowLife), -6.f, 1e-3);
-	BS_NEAR("vie basse, filtre fermé : 2,1 dB au lieu de 6", FBSWorldSoundRules::PushUnderFilter(-6.f, Cfg.LowLife.Hz, Cfg.LowLife), -2.1f, 0.01f);
+	BS_NEAR("vie basse : l'annonce ne creuse plus que 2,1 dB sous une musique baissée de 3", FBSWorldSoundRules::PushUnderFilter(-6.f, Cfg.LowLife.Hz, Cfg.LowLife), -5.1f, 0.01f);
 	BS_NEAR("pause, en couches : claire même à vie basse", FBSWorldSoundRules::MusicHz(true, true, Cfg.LowLife.Hz, 900.f), Open, 1e-3);
 	BS_NEAR("pause, piste unique : étouffée", FBSWorldSoundRules::MusicHz(true, false, Open, 900.f), 900.f, 1e-3);
 	for (const TCHAR* Id : {TEXT("mus_boss_astrarique"), TEXT("mus_phase_contremaitre"), TEXT("mus_ultime_11")})

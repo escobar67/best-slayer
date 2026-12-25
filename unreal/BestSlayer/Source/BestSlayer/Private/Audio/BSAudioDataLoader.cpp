@@ -155,6 +155,7 @@ namespace
 		{
 			Out.LowLife.Hz = NumOr(L, TEXT("hz"), 0.f);
 			Out.LowLife.PushShare = FMath::Clamp(NumOr(L, TEXT("push_share"), Out.LowLife.PushShare), 0.f, 1.f);
+			Out.LowLife.MusicDb = FMath::Min(NumOr(L, TEXT("music_db"), Out.LowLife.MusicDb), 0.f);
 			Out.LowLife.RampS = FMath::Max(NumOr(L, TEXT("ramp_s"), Out.LowLife.RampS), 0.05f);
 		}
 		if (const TSharedPtr<FJsonObject> H = ObjOf(Overlay, TEXT("hurt_levels")))

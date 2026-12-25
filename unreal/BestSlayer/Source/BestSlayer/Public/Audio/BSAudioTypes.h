@@ -260,6 +260,8 @@ struct BESTSLAYER_API FBSLowLifeFilter
 	float RampS = 0.5f;
 	/** Part du creux devant les coups gardée quand la musique est étouffée : l'aigu où vivent les annonces est déjà libre. */
 	float PushShare = 1.f;
+	/** Baisse de la musique filtre fermé (dB, ≤ 0) : le grave du cœur passe devant le sien. */
+	float MusicDb = 0.f;
 };
 
 /** Taille d'un coup reçu, en part de la vie (`hurt_levels`). */
