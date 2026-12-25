@@ -34,6 +34,9 @@ namespace BSCoreMenuBridgeDetail
 		Link(M.PadSensitivity, G.PadSensitivity);
 		Link(M.bInvertY, G.bInvertY);
 		Link(M.bAimAssist, G.bAimAssist);
+		Link(M.LockMode, G.LockMode);
+		Link(M.bLockNext, G.bLockNext);
+		Link(M.bBossFraming, G.bBossFraming);
 		Link(M.bOfferReserve, G.bOfferReserve);
 		Link(M.bAimCursor, G.bAimCursor);
 		Link(M.bHitstop, G.bHitstop);
@@ -226,7 +229,7 @@ TArray<BSCoreMenuBridge::FCommandLine> BSCoreMenuBridge::Commands(const FBSBindi
 		}
 		return Text.IsEmpty() ? BSSettingsModel::LabelOf(std::string(), Layout) : Text;
 	};
-	for (const char* Id : {"attack", "skill", "ultimate", "jump", "dash", "interact", "open_offer", "sheet", "team_signal"})
+	for (const char* Id : {"attack", "skill", "ultimate", "jump", "dash", "interact", "open_offer", "sheet", "team_signal", "lock_target"})
 	{
 		Out.Add(FCommandLine{FString(BSSettingsModel::FindAction(Id)->Label), Label(Id, EBSBindSlot::Keyboard), Label(Id, EBSBindSlot::Gamepad), Id});
 	}
@@ -293,6 +296,7 @@ FBSMenuProfile BSCoreMenuBridge::ToMenu(const FBSProfileStore& Store, const std:
 		else if (Store.IsSuspendDamaged()) { Out.SuspendedWhy = TEXT("Fichier abîmé : perdue, comptée en abandon"); }
 	}
 	Out.Last = LaunchFromSave(Store.Get()["last_launch"]);
+	Out.Hearth = Hearth(Store.Get(), Store.HearthData(), HeroName);
 	return Out;
 }
 
@@ -314,6 +318,172 @@ FBSMenuMasteryReport BSCoreMenuBridge::ToMenu(const FBSMetaReport& Report)
 	return Out;
 }
 
+namespace BSCoreMenuBridgeDetail
+{
+	FString Fr(const std::string& Utf8) { return BSSaveJson::FromUtf8(Utf8); }
+
+	FBSMenuHearthPiece ToPiece(const FBSHearthPiece& P, const FBSSaveValue& Data)
+	{
+		FBSMenuHearthPiece Out;
+		Out.Kind = Fr(P.Kind);
+		Out.Target = Fr(P.Target);
+		Out.Name = Fr(P.Name);
+		if (P.Kind == "page") { Out.Text = Fr(Data["pages"][P.Target]["texte"].AsText()); }
+		return Out;
+	}
+
+	/** Couleur d'un ouvrage ; le Banc d'épreuve n'a pas de genre : acier pâle. */
+	FBSMenuColor WorkColor(const std::string& Genre, const FBSSaveValue& Data)
+	{
+		const FBSSaveValue& All = Data["ouvrages"];
+		for (int32 i = 0; i < All.Num(); ++i)
+		{
+			if (All.At(i)["id"].AsText() == Genre) { return BSMenuHearth::ParseColor(Fr(All.At(i)["couleur"].AsText())); }
+		}
+		return FBSMenuColor::Hex(0xCFE3E6);
+	}
+
+	/** Texte d'un ouvrage : « nom » (Trait) ou « ouvrage » (La Cible). */
+	FString WorkText(const std::string& Genre, const char* Field, const FBSSaveValue& Data)
+	{
+		const FBSSaveValue& All = Data["ouvrages"];
+		for (int32 i = 0; i < All.Num(); ++i)
+		{
+			if (All.At(i)["id"].AsText() == Genre) { return Fr(All.At(i)[Field].AsText()); }
+		}
+		return FString();
+	}
+
+	/** « un Tireur » → « Un Tireur » : aucun nom de tueur ne commence par une lettre accentuée. */
+	std::string Raised(std::string Text)
+	{
+		if (!Text.empty() && Text[0] >= 'a' && Text[0] <= 'z') { Text[0] = static_cast<char>(Text[0] - 'a' + 'A'); }
+		return Text;
+	}
+}
+
+FBSMenuHearth BSCoreMenuBridge::Hearth(const FBSSaveValue& Profile, const FBSSaveValue& HearthData, const std::function<FString(const std::string&)>& HeroName)
+{
+	using namespace BSCoreMenuBridgeDetail;
+	FBSMenuHearth Out;
+	Out.bOn = BSHearth::IsOn(HearthData);
+	if (!Out.bOn) { return Out; }
+	const FBSSaveValue& Block = Profile["foyer"];
+	Out.Line = Fr(BSHearth::Line(Profile, HearthData));
+	// La Veilleuse brûle de la couleur de la dernière fin : l'or d'une victoire, sinon ce qui a tué
+	const std::string Last = Block["derniere"]["result"].AsText() == "won" ? std::string("or") : BSHearth::GenreOf(Block["derniere"]["killer"].AsText(), HearthData);
+	Out.Flame = Block["derniere"].IsObject() ? WorkColor(Last, HearthData) : FBSMenuColor::Hex(0xE8B07A);
+	for (const FBSHearthWork& W : BSHearth::Works(Profile, HearthData))
+	{
+		FBSMenuHearthWork Work;
+		Work.Genre = Fr(W.Genre);
+		Work.Label = Fr(W.Label);
+		Work.Name = Fr(W.Name);
+		Work.How = Fr(W.How);
+		Work.Color = BSMenuHearth::ParseColor(Fr(W.Color));
+		Work.Lit = W.Lit;
+		Work.Have = W.Have;
+		Work.Cost = W.Cost;
+		Work.bStoked = W.bStoked;
+		Work.bWinsOnly = W.bWinsOnly;
+		Work.bChosen = Block["attise"].AsText() == W.Genre;
+		for (size_t i = 0; i < W.Pieces.size(); ++i)
+		{
+			FBSMenuHearthPiece Piece = ToPiece(W.Pieces[i], HearthData);
+			Piece.bOwned = W.Owned[i];
+			Piece.bWorn = Block["porte"][W.Pieces[i].Kind].AsText() == W.Pieces[i].Target && !W.Pieces[i].Target.empty();
+			if (W.Pieces[i].Kind == "arene" && !W.Owned[i]) { Out.DarkArenas.Add(FBSMenuDarkArena{Piece.Target, Work.Name}); }
+			Work.Pieces.Add(Piece);
+		}
+		Out.Works.Add(Work);
+	}
+	std::vector<int32> Needs;
+	const std::vector<FBSHearthPiece> Proofs = BSHearth::BenchSteps(HearthData, Needs);
+	for (size_t i = 0; i < Proofs.size(); ++i)
+	{
+		FBSMenuHearthPiece Piece = ToPiece(Proofs[i], HearthData);
+		Piece.Stamps = Needs[i];
+		Piece.bOwned = BSHearth::Owns(Proofs[i].Kind, Proofs[i].Target, Profile);
+		Piece.bWorn = Block["porte"][Proofs[i].Kind].AsText() == Proofs[i].Target;
+		Out.Bench.Add(Piece);
+	}
+	Out.Stamps = static_cast<int32>(std::clamp<int64>(Block["banc"].AsInt(), 0, 99));
+	Out.bWon = BSHearth::HasWon(Profile);
+	Out.ShortWave = static_cast<int32>(HearthData["banc_court"]["vague"].AsInt());
+	Out.ShortStamps = static_cast<int32>(HearthData["banc_court"]["poincons"].AsInt());
+	const FBSSaveValue& Trophies = HearthData["trophees"];
+	for (int32 i = 0; i < Trophies.Num(); ++i)
+	{
+		const FBSSaveValue& T = Trophies.At(i);
+		Out.Trophies.Add(FBSMenuTrophy{Fr(T["boss"].AsText()), Fr(T["nom"].AsText()), Fr(T["objet"].AsText()), Fr(T["texte"].AsText()), Block["boss"].ContainsText(T["boss"].AsText())});
+	}
+	const FBSHearthCrown Crown = BSHearth::Crown(Profile, HearthData);
+	Out.bCrown = Crown.bOpen;
+	Out.CandleTotal = Crown.Total;
+	Out.CandleHave = Crown.Have;
+	Out.CandleCost = Crown.Cost;
+	Out.Nights = Crown.Nights;
+	for (const FBSHearthCandle& C : Crown.Lit)
+	{
+		Out.Candles.Add(FBSMenuCandle{HeroName ? HeroName(C.Hero) : Fr(C.Hero), FString(TEXT("Vague ")) + FString::FromInt(C.Wave) + (C.Killer.empty() ? FString(TEXT(". Partie gagnée.")) : FString(TEXT(". Dernier coup : ")) + Fr(C.Killer) + FString(TEXT("."))), C.Killer.empty()});
+	}
+	const std::vector<std::string> Veil = BSHearth::WornColors("voile", Profile, HearthData);
+	Out.bVeil = !Veil.empty();
+	if (Out.bVeil) { Out.Veil = BSMenuHearth::ParseColor(Fr(Veil[0])); }
+	return Out;
+}
+
+FBSMenuMasteryReport BSCoreMenuBridge::ToMenu(const FBSMetaReport& Report, const FBSSaveValue& HearthData)
+{
+	using namespace BSCoreMenuBridgeDetail;
+	FBSMenuMasteryReport Out = ToMenu(Report);
+	const FBSHearthReport& From = Report.Hearth;
+	FBSMenuHearthGain& Gain = Out.Hearth;
+	Gain.bKnown = From.bValid;
+	if (!From.bValid) { return Out; }
+	Gain.Killer = Fr(Raised(From.KillerName));
+	Gain.WavesShort = From.WavesShort;
+	Gain.bReplayed = From.bReplayed;
+	Gain.Candles = From.Candles;
+	Gain.bNight = From.bNight;
+	for (const FBSHearthEmber& E : From.Embers)
+	{
+		Gain.Total += E.Count;
+		const bool bWax = E.Genre == "bougie";
+		const FString Work = bWax ? FString(TEXT("Bougies")) : WorkText(E.Genre, "nom", HearthData);
+		FBSMenuHearthEmber* Mine = nullptr;
+		for (FBSMenuHearthEmber& Had : Gain.Embers) { if (Had.Work == Work) { Mine = &Had; } }
+		if (Mine == nullptr)
+		{
+			Gain.Embers.Add(FBSMenuHearthEmber{WorkColor(bWax ? std::string("or") : E.Genre, HearthData), Work, 0});
+			Mine = &Gain.Embers.Last();
+		}
+		Mine->Count += E.Count;
+	}
+	struct FReason { const char* Why; const TCHAR* Text; };
+	for (const FReason& One : {FReason{"chute", TEXT("chute")}, FReason{"deja_chaud", TEXT("même chute")}, FReason{"victoire", TEXT("victoire")}, FReason{"chemin", TEXT("chemin")}, FReason{"boss", TEXT("boss")}, FReason{"record", TEXT("record")}})
+	{
+		int32 Sum = 0;
+		for (const FBSHearthEmber& E : From.Embers) { Sum += E.Why == One.Why ? E.Count : 0; }
+		if (Sum > 0) { Gain.Why = Gain.Why + (Gain.Why.IsEmpty() ? FString() : FString(Dot)) + One.Text + FString(TEXT(" ")) + FString::FromInt(Sum); }
+	}
+	for (const FBSHearthPiece& P : From.Lit)
+	{
+		Gain.Lit.Add(ToPiece(P, HearthData));
+		Gain.LitColors.Add(WorkColor(P.Genre, HearthData));
+		Gain.LitGenres.Add(Fr(P.Genre));
+	}
+	if (From.Next.IsValid())
+	{
+		Gain.Next = ToPiece(From.Next, HearthData);
+		Gain.NextColor = WorkColor(From.Next.Genre, HearthData);
+		Gain.NextHave = From.NextHave;
+		Gain.NextCost = From.NextCost;
+		Gain.NextWork = WorkText(From.Next.Genre, "ouvrage", HearthData);
+	}
+	return Out;
+}
+
 FBSSaveValue BSCoreMenuBridge::LaunchToSave(const FBSMenuLaunch& Launch)
 {
 	FBSSaveValue Out = FBSSaveValue::Object();
@@ -321,6 +491,7 @@ FBSSaveValue BSCoreMenuBridge::LaunchToSave(const FBSMenuLaunch& Launch)
 	Out.Set("map", BSSaveJson::ToUtf8(Launch.Map));
 	Out.Set("mode", BSSaveJson::ToUtf8(Launch.Mode));
 	Out.Set("difficulty", BSSaveJson::ToUtf8(Launch.Difficulty));
+	for (const FString& Trial : Launch.Trials) { Out.EditArray("epreuves").Add(FBSSaveValue(BSSaveJson::ToUtf8(Trial))); }
 	return Out;
 }
 
@@ -332,5 +503,6 @@ FBSMenuLaunch BSCoreMenuBridge::LaunchFromSave(const FBSSaveValue& Saved)
 	Out.Map = BSSaveJson::FromUtf8(Saved["map"].AsText());
 	Out.Mode = BSSaveJson::FromUtf8(Saved["mode"].AsText());
 	Out.Difficulty = BSSaveJson::FromUtf8(Saved["difficulty"].AsText());
+	for (int32 i = 0; i < Saved["epreuves"].Num(); ++i) { Out.Trials.Add(BSSaveJson::FromUtf8(Saved["epreuves"].At(i).AsText())); }
 	return Out;
 }

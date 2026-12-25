@@ -1,6 +1,14 @@
 {
-  "_doc": "Écran de chargement : la 10e astuce, propre à Unreal, explique la Frappe au rebond (BSMenuLoading::TipLine).",
+  "_doc": "Écran de chargement : deux astuces propres à Unreal, la 10e sur la Frappe au rebond et la 11e sur le verrouillage de cible (BSMenuLoading::TipLine). first_offers (U12) : joueur neuf, ses `openings` premiers choix s'ouvrent seuls après `calm_s` secondes de calme entre deux vagues, puis la réserve est expliquée une fois ; `max_matches` : parties finies au-delà desquelles on n'aide plus.",
+  "_nouveau": [
+    "first_offers"
+  ],
   "loading_screen": {
-    "tip_count": 10
+    "tip_count": 11
+  },
+  "first_offers": {
+    "openings": 2,
+    "calm_s": 1.2,
+    "max_matches": 3
   }
 }

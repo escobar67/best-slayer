@@ -4,6 +4,7 @@
 #include "Match/BSMatchEvents.h"
 #include "Match/BSMatchRules.h"
 #include "Match/BSMatchState.h"
+#include "Match/BSMatchTwist.h"
 #include "Progression/BSGameRng.h"
 #include "Waves/BSWaveFlow.h"
 
@@ -154,6 +155,11 @@ public:
 	bool IsStarted() const { return Host != nullptr; }
 	/** Mutateur Double Boss (`mutators.json > hooks`) : boss par combat, et part des PV de chacun. À poser après Begin. */
 	void SetBossRules(int32 Count, float HealthMult);
+	/** Mutateurs qui touchent vagues, boss et vies : juste après Begin, avant une reprise et le premier pas. */
+	void SetTwist(const FBSMatchTwist& InTwist);
+	const FBSMatchTwist& GetTwist() const { return Twist; }
+	/** Boss de mi-parcours déjà venus. */
+	const TArray<FString>& GetUsedMidBosses() const { return UsedMidBosses; }
 	/** Boss encore debout dans le combat en cours. */
 	int32 GetBossesUp() const { return BossesUp; }
 
@@ -175,6 +181,10 @@ public:
 	void NoteBossPhase() { State.LockRevives(); }
 	/** Renfort demandé par le boss, placé et annoncé par les vagues. */
 	void AddBossAdd(const FString& TypeId, const FVector2D& Point);
+	/** Épreuve « La relève » : un ennemi abattu pendant une vague (jamais un Élite) est remplacé une fois sur N, là où il est tombé. */
+	void Relay(const FString& TypeId, const FVector2D& Point);
+	/** Épreuve « Garde rapprochée » : des Élites sortent de part et d'autre du boss ; bPhase : il en rappelle en changeant de phase. */
+	void CallGuard(const FVector2D& BossAt, bool bPhase);
 	void SetOfferOpen(bool bOpen) { State.SetOfferOpen(bOpen); }
 	void Abandon();
 	/**
@@ -257,6 +267,9 @@ private:
 	bool bFinalBossUp = false;
 	int32 BossCount = 1;
 	float BossHealthMult = 1.f;
+	FBSMatchTwist Twist;
+	/** Ennemis abattus depuis la dernière relève. */
+	int32 RelayCount = 0;
 	int32 BossesUp = 0;
 	bool bFinished = false;
 

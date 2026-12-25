@@ -169,6 +169,7 @@ public:
 	void RumbleBy(float Trauma);
 	/** Plan de fin de partie : la caméra tourne lentement autour du héros, tournée d'abord vers Focus s'il existe. */
 	void StartEndShot(AActor* Focus);
+	bool IsEndShot() const { return bEndShot; }
 	/** Tangage de départ de la caméra (degrés). */
 	float GetStartPitchDeg() const { return CameraData.PitchDeg; }
 
@@ -188,6 +189,8 @@ public:
 	bool WasStruck() const;
 	/** Le dernier coup annoncé par OnHurt a étourdi le héros ; à lire pendant l'annonce. */
 	bool WasStaggered() const { return bLastStaggered; }
+	/** Type de l'ennemi ou du boss du dernier coup reçu ; vide : décor, zone au sol. */
+	const FString& GetStriker() const { return Striker; }
 	/** Coup encaissé sans étourdissement, dit par l'hôte : entendu et montré, sans interrompre le geste. bRumble : la manette le sent. */
 	void TellHurt(const FVector& From, bool bRumble = false);
 	/** Son d'un coup reçu, à la taille de la part de vie perdue ; négative : inconnue, taille moyenne. */
@@ -308,6 +311,8 @@ private:
 	bool bHidden = false;
 	bool bInputLocked = false;
 	bool bLastStaggered = false;
+	FString Striker;
+	void NoteStriker(const AActor* Source, const FName& SourceId, const FName& Tag);
 	/** Direction voulue dans le monde et regard de la caméra, tels que reçus. */
 	FVector HeldMove = FVector::ZeroVector;
 	float LookYaw = 0.f;

@@ -448,7 +448,7 @@ void FBSPvpVitals::DrawAim(IBSPvpCanvas& C) const
 	{
 		return;
 	}
-	const FBSMenuPoint Mid{C.Width() * 0.5f, ViewH * 0.5f};
+	const FBSMenuPoint Mid{C.Width() * 0.5f, ViewH * 0.5f * (1.f + Frame.AimDrop)};
 	const float K = A.Size;
 	const float Rim = A.OutlinePx * K;
 	const FBSMenuColor Light = A.Color.WithA(Alpha);

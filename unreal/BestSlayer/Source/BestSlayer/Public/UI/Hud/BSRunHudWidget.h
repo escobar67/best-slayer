@@ -8,6 +8,7 @@
 #include "UI/Hud/BSRunHudSheet.h"
 #include "UI/Hud/BSRunHudStats.h"
 #include "UI/Hud/BSRunOfferBoard.h"
+#include "UI/Hud/BSRunOfferReserve.h"
 #include "UI/Menus/BSMenuCatalog.h"
 #include "BSRunHudWidget.generated.h"
 
@@ -75,6 +76,8 @@ private:
 	float DownFor = 0.f;
 	/** Le héros est tombé avec des offres en réserve : elles s'ouvriront dès que possible. */
 	bool bOpenOwed = false;
+	/** Joueur neuf : ses premières cartes s'ouvrent d'elles-mêmes. */
+	FBSRunFirstOffers First;
 	float BaseWidth = 1920.f;
 	/** Taille du héros pour les barres qui l'évitent (feedback.json > hero_readability.hero). */
 	float HeroTallM = 1.9f;

@@ -27,6 +27,7 @@ namespace BSTutorialModelDetail
 		{TEXT("ultimate"), TEXT("E"), TEXT("Y")},
 		{TEXT("interact"), TEXT("F"), TEXT("X")},
 		{TEXT("open_offer"), TEXT("C"), TEXT("LB")},
+		{TEXT("lock_target"), TEXT("A"), TEXT("R3")},
 	};
 
 	static FVector2D Point(const FBSFlatJson& Json, const FString& Key, const FVector2D& Fallback)
@@ -326,6 +327,13 @@ FString BSTutorial::Phrase(const FBSMenuTexts& Texts, const FString& Key)
 		if (Key == FString(Row.Key)) { return FString(Row.Text); }
 	}
 	return Texts.Get(Key);
+}
+
+FString BSTutorial::ReservePhrase(bool bPad)
+{
+	const FString Open = KeyName(TEXT("open_offer"), bPad);
+	return IsUnset(Open) ? FString(TEXT("Tes prochaines cartes t'attendront. Donne une touche à la réserve dans les options."))
+		: FBSMenuTexts::Fill(TEXT("Tes prochaines cartes t'attendront ici. [%s] les ouvre quand tu veux, même en plein combat."), {Open});
 }
 
 FString BSTutorial::CardPhrase(const FBSMenuTexts& Texts, const FString& Key, bool bReserve, bool bPad)

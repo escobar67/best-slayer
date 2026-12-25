@@ -425,6 +425,7 @@ void ABSTrainingController::PlaySound(EBSMenuSound Sound) const
 	case EBSMenuSound::HeroLock: Name = TEXT("hero_lock"); break;
 	case EBSMenuSound::Mode: Name = TEXT("menu_mode_pick"); break;
 	case EBSMenuSound::Victory: Name = TEXT("victory"); break;
+	case EBSMenuSound::Kindle: Name = TEXT("foyer.palier"); break;
 	}
 	UBSAudioSubsystem::Cue(this, FString(Name), FVector::ZeroVector, FString(), false, false);
 }

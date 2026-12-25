@@ -215,6 +215,26 @@ TArray<FBSWaveEntry> BSWaveCompose::Compose(int32 W, const FString& Special, int
 	return InsertElites(Queue, Elites, W, Sp.bElitesFirst, T, Spawns, Heroes);
 }
 
+namespace BSWaveComposeDetail
+{
+	/** Une valeur au hasard parmi List, différente de Not ; Not s'il n'y a rien d'autre. */
+	FString Other(const TArray<FString>& List, const FString& Not, FBSGameRng& Spawns)
+	{
+		TArray<FString> Left = List;
+		Left.RemoveAll([&Not](const FString& Id) { return Id == Not; });
+		return Left.Num() > 0 ? Left[Spawns.PickIndex(Left.Num())] : Not;
+	}
+
+	FBSWaveEntry Partner(const FBSWaveEntry& First, const TArray<FString>& Unlocked, const FBSWaveTables& T, FBSGameRng& Spawns)
+	{
+		FBSWaveEntry Out;
+		Out.bElite = true;
+		Out.TypeId = Other(Unlocked, First.TypeId, Spawns);
+		Out.Affix = Other(T.Affixes, First.Affix, Spawns);
+		return Out;
+	}
+}
+
 TArray<FBSWaveEntry> BSWaveCompose::InsertElites(const TArray<FBSWaveEntry>& Queue, int32 N, int32 W, bool bFirst,
 	const FBSWaveTables& T, FBSGameRng& Spawns, int32 Heroes)
 {
@@ -223,6 +243,7 @@ TArray<FBSWaveEntry> BSWaveCompose::InsertElites(const TArray<FBSWaveEntry>& Que
 	{
 		return Queue;
 	}
+	using BSWaveComposeDetail::Partner;
 	struct FRanked
 	{
 		int32 Rank = 0;
@@ -267,6 +288,7 @@ TArray<FBSWaveEntry> BSWaveCompose::InsertElites(const TArray<FBSWaveEntry>& Que
 		while (K < Elites.Num() && Elites[K].Rank == i)
 		{
 			Out.Add(Elites[K].Entry);
+			if (T.bElitePairs) { Out.Add(Partner(Elites[K].Entry, Unlocked, T, Spawns)); }
 			++K;
 		}
 		if (i < Normals)

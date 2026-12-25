@@ -1034,6 +1034,7 @@ float UBSBrecheComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 		Info.Health = Kit.GetBody().GetHealth();
 		Info.MaxHealth = Kit.GetBody().GetMaxHealth();
 		Info.Source = Packet.Source.Get();
+		Info.SourceId = Packet.SourceId;
 		Info.Trauma = R.Trauma;
 		OnHeroHurtBP.Broadcast(Info);
 	}

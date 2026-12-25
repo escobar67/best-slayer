@@ -9,6 +9,7 @@
 #include "UI/Hud/BSRunHudSheet.h"
 #include "UI/Hud/BSRunHudStats.h"
 #include "UI/Hud/BSRunOfferBoard.h"
+#include "UI/Hud/BSRunOfferReserve.h"
 #include "UI/Menus/BSMenuCatalog.h"
 #include "BSNetGuestRunWidget.generated.h"
 
@@ -74,6 +75,8 @@ private:
 	TArray<int32> Queued;
 	bool bCardsWanted = false;
 	bool bOpenOwed = false;
+	/** Joueur neuf : ses premières cartes s'ouvrent d'elles-mêmes, comme chez l'hôte. */
+	FBSRunFirstOffers First;
 	float DownFor = 0.f;
 	int32 SeenPicked = -1;
 	/** XP de bourse pleine déjà annoncée. */

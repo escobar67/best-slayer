@@ -17,8 +17,8 @@ namespace BSSettingsModelDetail
 	const TCHAR* const Camera = TEXT("Caméra");
 	const TCHAR* const Offers = TEXT("Offres d'amélioration");
 
-	/** Caméra au stick : suspendue pendant une offre. */
-	const std::vector<std::string> OfferSuspended = {"look_left", "look_right", "look_up", "look_down"};
+	/** Caméra au stick et changement de cible : suspendus pendant une offre. */
+	const std::vector<std::string> OfferSuspended = {"look_left", "look_right", "look_up", "look_down", "target_prev", "target_next"};
 	/** Pause et retour, plein écran, pause à la manette. */
 	const std::vector<std::string> Reserved = {"Escape", "F11", "Gamepad_Special_Right"};
 
@@ -327,10 +327,14 @@ const std::vector<FBSInputActionDef>& BSSettingsModel::Actions()
 		{"attack", TEXT("Attaque (combo)"), Fight, "LeftMouseButton", "Gamepad_RightTrigger", {}, false},
 		{"skill", TEXT("Compétence"), Fight, "RightMouseButton", "Gamepad_LeftTrigger", {}, false},
 		{"ultimate", TEXT("Ultime"), Fight, "E", "Gamepad_FaceButton_Top", {}, false},
+		{"lock_target", TEXT("Verrouiller une cible"), Fight, "Q", "Gamepad_RightThumbstick", {}, false},
+		// À la manette, un coup de stick droit change de cible : pas de touche à prendre
+		{"target_prev", TEXT("Cible à gauche"), Fight, "MouseScrollUp", "", {}, false},
+		{"target_next", TEXT("Cible à droite"), Fight, "MouseScrollDown", "", {}, false},
 		{"sheet", TEXT("Fiche du héros (tenir)"), Screen, "Tab", "Gamepad_Special_Left", {}, false},
 		{"interact", TEXT("Interagir"), Screen, "F", "Gamepad_FaceButton_Left", {}, false},
 		{"team_signal", TEXT("Signal à l'équipe (coop)"), Screen, "MiddleMouseButton", "Gamepad_DPad_Down", {"G"}, false},
-		{"pvp_sends", TEXT("Envois de monstres (PvP)"), Screen, "B", "Gamepad_RightThumbstick", {}, false},
+		{"pvp_sends", TEXT("Envois de monstres (PvP)"), Screen, "B", "Gamepad_LeftThumbstick", {}, false},
 		{"look_left", TEXT("Caméra gauche"), Camera, "", "Gamepad_RightStick_Left", {}, false},
 		{"look_right", TEXT("Caméra droite"), Camera, "", "Gamepad_RightStick_Right", {}, false},
 		{"look_up", TEXT("Caméra haut"), Camera, "", "Gamepad_RightStick_Up", {}, false},
@@ -559,6 +563,8 @@ FBSBindings BSSettingsModel::ReadBindings(const FBSSaveValue& Saved)
 		{
 			const FBSSaveValue& V = Saved[A.Id][Name];
 			const std::string Key = Canonical(V.AsText());
+			// Sauvegarde d'avant le verrouillage : R3 y était le défaut des envois, pas un choix ; il revient à la cible, partout
+			if (std::string("pvp_sends") == A.Id && Key == "Gamepad_RightThumbstick" && !Saved["lock_target"][Name].IsText()) { continue; }
 			// Un texte vide est un choix (touche cédée à une autre action) ; une touche absente reprend son défaut
 			if (V.IsText() && (Key.empty() || (IsBindable(Key) && CanServe(A.Id, Key) && SlotOf(Key) == Slot)))
 			{

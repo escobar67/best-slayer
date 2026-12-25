@@ -1,6 +1,7 @@
 #include "UI/Hud/BSRunHudWidget.h"
 
 #include "Core/BSInputBinder.h"
+#include "Core/BSProfileSubsystem.h"
 #include "Core/BSSettingsSubsystem.h"
 #include "../Menus/BSMenuSlateCanvas.h"
 #include "BestSlayer.h"
@@ -125,8 +126,15 @@ void UBSRunHudWidget::LoadData()
 		const UBSSettingsSubsystem* Kept = UBSSettingsSubsystem::Get();
 		return Kept != nullptr ? BSTutorialKeys::Label(Kept->GetStore().GetBindings(), Kept->GetKnownLayout(), Action, bPad) : FString();
 	});
+	const FBSMenuProfile Known = BSMenuDataLoader::LoadProfile();
+	const UBSProfileSubsystem* Kept = UBSProfileSubsystem::Get();
+	if (Known.Games < Files.Hud.IntOr(TEXT("first_offers.max_matches"), 0) && Kept != nullptr && !Kept->GetStore().IsGuideSeen("cartes"))
+	{
+		First.Openings = Files.Hud.IntOr(TEXT("first_offers.openings"), 0);
+		First.CalmS = Files.Hud.NumberOr(TEXT("first_offers.calm_s"), First.CalmS);
+	}
 	// Aide des touches des premières parties ; le tutoriel ne compte pas
-	if (BSMenuDataLoader::LoadProfile().Games < Files.Hud.IntOr(TEXT("controls_hint.max_matches"), 3)
+	if (Known.Games < Files.Hud.IntOr(TEXT("controls_hint.max_matches"), 3)
 		&& BSFlatJsonLoader::LoadDataFile(TEXT("tutorial.json"), Lessons, Errors))
 	{
 		Board.ShowKeys(Files.Hud.NumberOr(TEXT("controls_hint.show_s"), 25.f), Files.Hud.NumberOr(TEXT("controls_hint.fade_s"), 0.6f), Files.Hud.NumberOr(TEXT("controls_hint.top_px"), 96.f));
@@ -225,7 +233,16 @@ void UBSRunHudWidget::WatchReserve(const ABSMatchDirector& D, const ABSMatchPlay
 	const bool bAsked = UBSInputBinder::WasJustPressed(PC, TEXT("open_offer"));
 	// À terre, rien d'autre à faire : c'est le bon moment pour choisir. Tombé avec un boss, l'ouverture attend la fin de sa chute
 	const bool bAfterFall = bOpenOwed && (DownFor > BSRunHudWidgetDetail::DownBeforeOffersS || !D.IsHeroDown());
-	if ((bAsked || bAfterFall) && Progress.OpenReserve()) { bOpenOwed = false; }
+	const EBSMatchStage Stage = D.GetRun().GetState().GetStage();
+	const bool bCalm = (Stage == EBSMatchStage::Prep || Stage == EBSMatchStage::Break) && !D.IsHeroDown() && !Progress.bHoldLevelOffers;
+	const FBSRunFirstOffers::EBeat Beat = PC.IsPiloted() || !M || !M->WantsOfferReserve() ? FBSRunFirstOffers::EBeat::None
+		: First.Tick(Dt, Progress.PendingCount(), Offer.IsValid() && Offer->IsOfferOpen(), bCalm);
+	if ((bAsked || bAfterFall || Beat == FBSRunFirstOffers::EBeat::Open) && Progress.OpenReserve()) { bOpenOwed = false; }
+	if (Beat == FBSRunFirstOffers::EBeat::Explain)
+	{
+		if (ABSMatchDirector* Teller = PC.FindDirector()) { Teller->Announce(TEXT("Ta réserve"), BSTutorial::ReservePhrase(PC.IsOnGamepad()), FLinearColor(0.83f, 0.7f, 0.42f)); }
+		if (UBSProfileSubsystem* Kept = UBSProfileSubsystem::Get()) { Kept->GetStore().MarkGuideSeen("cartes"); }
+	}
 }
 
 void UBSRunHudWidget::FillAllies(const UBSProgressionSubsystem& Progress)

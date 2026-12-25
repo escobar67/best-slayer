@@ -44,6 +44,7 @@ private:
 	FBSEliteEchoSpec Echo;
 	FBSFloorPatch Ground;
 	TWeakObjectPtr<AActor> SourceActor;
+	FName SourceId;
 	float Seconds = 0.f;
 	float Accumulated = 0.f;
 	bool bStruck = false;

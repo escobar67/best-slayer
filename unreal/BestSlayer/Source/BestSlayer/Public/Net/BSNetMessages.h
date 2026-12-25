@@ -159,6 +159,9 @@ struct BESTSLAYER_API FBSNetRun
 	int32 MaxStreak = 0;
 	int32 BossesKilled = 0;
 	float BestBossS = 0.f;
+	/** Ce qui l'a frappé en dernier (FBSNetCareer::CodeOf) et boss tombés, un bit chacun : braises et trophées du Foyer. */
+	int32 Killer = 0;
+	int32 Bosses = 0;
 	void Write(FBSNetWriter& W) const;
 	void Read(FBSNetReader& R);
 	bool operator==(const FBSNetRun& O) const;
