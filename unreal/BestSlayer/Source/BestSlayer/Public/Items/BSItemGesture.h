@@ -84,6 +84,9 @@ struct BESTSLAYER_API FBSItemGesture
 	int32 WardTicks = 0;
 	float CutSkill = 0.f;
 	float CutDash = 0.f;
+	/** Ce héros gagne DashFor s de dash à la place du reste de compétence : la sienne a un plancher de recharge. */
+	FString DashHero;
+	float DashFor = 0.f;
 	bool bResetDash = false;
 	float Shake = 0.f;
 	/** Force ajoutée par exemplaire porté au-delà du premier (1 = double). */

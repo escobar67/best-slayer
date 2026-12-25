@@ -92,6 +92,8 @@ bool FBSItemGesture::LoadAll(const FBSFlatJson& LootItems, TArray<FBSItemGesture
 		G.WardTicks = Ticks(N(TEXT("ward_time")));
 		G.CutSkill = N(TEXT("cut_skill"));
 		G.CutDash = N(TEXT("cut_dash"));
+		G.DashHero = LootItems.TextOr(Root + TEXT("dash_hero"), FString());
+		G.DashFor = N(TEXT("dash_for"));
 		G.bResetDash = LootItems.BoolOr(Root + TEXT("reset_dash"), false);
 		G.Shake = N(TEXT("shake"));
 		G.Stack = N(TEXT("stack"), 1.f);
@@ -203,7 +205,9 @@ void FBSItemEffects::Launch(int32 Index, const FVector& Point, const FVector& Fr
 	++Moves.Fired;
 	if (G.Heal > 0.f) { Host->HealHero(Host->HeroMaxHealth() * G.Heal * Count); }
 	if (G.Ward > 0.f) { GiveWard(G.Ward * Count, G.WardTicks); }
-	if (G.CutSkill > 0.f) { Host->CutSkillCooldown(G.CutSkill * Count); }
+	const bool bDashInstead = !G.DashHero.IsEmpty() && G.DashHero == Host->ItemHero();
+	if (bDashInstead) { Host->CutDashCooldown(G.DashFor * Count); }
+	else if (G.CutSkill > 0.f) { Host->CutSkillCooldown(G.CutSkill * Count); }
 	if (G.CutDash > 0.f) { Host->CutDashCooldown(G.CutDash * Count); }
 	if (G.bResetDash) { Host->ResetDashCooldown(); }
 	if (G.Heal > 0.f || G.Ward > 0.f || G.CutSkill > 0.f || G.CutDash > 0.f || G.bResetDash) { Cue(*G.Id, EBSItemCue::Pulse, Feet, Feet, 0.f, *G.Sound); }
@@ -271,7 +275,8 @@ void FBSItemEffects::Pulse(const FBSItemGestureState::FPending& Now, bool bLast)
 		return;
 	}
 	const bool bFinal = bLast && G.Pulses > 1;
-	const float Damage = ((G.Damage + Host->HeroArmor() * G.ArmorRatio) * Count + Now.Bonus) * (bLast ? G.LastMult : 1.f);
+	const float Damage = ((G.Damage + Host->HeroArmor() * G.ArmorRatio) * Count + Now.Bonus) * (bLast ? G.LastMult : 1.f)
+		* (1.f + Config->GestureGrowth * static_cast<float>(FMath::Max(Host->ItemWave() - 1, 0)));
 	if (G.Shape == EShape::Burst)
 	{
 		const bool bPull = G.Pull > 0.f && !bFinal;

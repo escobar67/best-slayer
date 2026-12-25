@@ -30,7 +30,8 @@
 		"items.reflexes_vifs.special",
 		"items.coeur_reacteur_maudit.stats.max_health_x",
 		"special_labels",
-		"special_params.dette_faille"
+		"special_params.dette_faille",
+		"gesture_growth_per_wave"
 	],
 	"pickup_fx": {
 		"commun": {
@@ -222,7 +223,7 @@
 			"rarity": "super_rare",
 			"family": "puissance",
 			"with": "cadence",
-			"description": "Tous les 12 coups, huit lames partent en rosace autour de toi. +15 % de dégâts.",
+			"description": "Tous les 12 coups, huit lames partent en rosace là où tu frappes. +15 % de dégâts.",
 			"stats": {
 				"damage_mult": 0.15
 			},
@@ -274,7 +275,7 @@
 			"rarity": "rare",
 			"family": "puissance",
 			"with": "recharge",
-			"description": "Tous les 8 coups, ta compétence gagne 0,6 s. +8 % de dégâts.",
+			"description": "Tous les 8 coups, ta compétence gagne 0,6 s (Demain-9 : son dash gagne 0,3 s). +8 % de dégâts.",
 			"stats": {
 				"damage_mult": 0.08
 			},
@@ -476,12 +477,12 @@
 			"on": "attack",
 			"every": 12,
 			"shape": "fan",
-			"at": "hero",
+			"at": "blow",
 			"count": 8,
 			"spread_deg": 45,
 			"length": 5,
 			"half_width": 0.6,
-			"damage": 22,
+			"damage": 15,
 			"knockback": 3
 		},
 		"geste_faim_rouge": {
@@ -524,7 +525,9 @@
 			"points": 1.5,
 			"on": "attack",
 			"every": 8,
-			"cut_skill": 0.6
+			"cut_skill": 0.6,
+			"dash_hero": "demain_9",
+			"dash_for": 0.3
 		},
 		"geste_battement": {
 			"points": 2.0,
@@ -532,7 +535,7 @@
 			"every": 14,
 			"heal": 0.02,
 			"shape": "burst",
-			"at": "hero",
+			"at": "blow",
 			"radius": 3.0,
 			"damage": 12,
 			"knockback": 6
@@ -610,7 +613,7 @@
 			"shape": "burst",
 			"at": "blow",
 			"radius": 2.4,
-			"damage": 7,
+			"damage": 10,
 			"delay": 0.3,
 			"pulses": 4,
 			"interval": 0.35
@@ -623,7 +626,7 @@
 			"at": "blow",
 			"length": 6,
 			"half_width": 0.8,
-			"damage": 18,
+			"damage": 35,
 			"knockback": 2
 		},
 		"geste_lame_aimant": {
@@ -636,7 +639,7 @@
 			"shape": "burst",
 			"at": "blow",
 			"radius": 4.2,
-			"damage": 24,
+			"damage": 67,
 			"pull": 9
 		},
 		"geste_lame_fendue": {
@@ -652,7 +655,7 @@
 			"spread_deg": 50,
 			"length": 5,
 			"half_width": 0.6,
-			"damage": 26,
+			"damage": 59,
 			"knockback": 1
 		},
 		"geste_contre_pied": {
@@ -660,7 +663,7 @@
 			"on": "dash_end",
 			"shape": "path",
 			"half_width": 1.1,
-			"damage": 52,
+			"damage": 73,
 			"delay": 0.45,
 			"knockback": 1,
 			"cooldown": 2.5
@@ -673,7 +676,7 @@
 			"at": "hero",
 			"length": 9,
 			"half_width": 0.8,
-			"damage": 38,
+			"damage": 75,
 			"knockback": 2,
 			"cooldown": 2.5
 		},
@@ -688,7 +691,7 @@
 			"shape": "burst",
 			"at": "blow",
 			"radius": 1.7,
-			"damage": 26,
+			"damage": 31,
 			"delay": 0.2,
 			"pulses": 3,
 			"interval": 0.25,
@@ -706,18 +709,18 @@
 			"at": "hero",
 			"length": 13,
 			"half_width": 1.4,
-			"damage": 52,
+			"damage": 118,
 			"knockback": 6
 		},
 		"geste_dette_de_fer": {
 			"points": 2.5,
 			"on": "finisher",
 			"store_ratio": 1.0,
-			"store_cap": 110,
+			"store_cap": 250,
 			"shape": "burst",
 			"at": "blow",
 			"radius": 2.6,
-			"damage": 8,
+			"damage": 20,
 			"knockback": 5,
 			"shake": 0.25
 		},
@@ -731,7 +734,7 @@
 			"spread_deg": 20,
 			"length": 6,
 			"half_width": 0.6,
-			"damage": 34,
+			"damage": 79,
 			"knockback": 4
 		},
 		"geste_harpon": {
@@ -740,7 +743,7 @@
 			"shape": "burst",
 			"at": "hero",
 			"radius": 6.0,
-			"damage": 18,
+			"damage": 25,
 			"pull": 12,
 			"stun": 0.35,
 			"cooldown": 2.5
@@ -750,7 +753,7 @@
 			"on": "dash_end",
 			"ward": 4,
 			"ward_time": 2.5,
-			"cut_skill": 0.6,
+			"cut_skill": 0.7,
 			"cooldown": 2.5
 		},
 		"geste_soleil_froid": {
@@ -760,7 +763,7 @@
 			"shape": "back",
 			"at": "blow",
 			"half_width": 1.0,
-			"damage": 20,
+			"damage": 20.0,
 			"delay": 0.55
 		},
 		"geste_nid": {
@@ -770,7 +773,7 @@
 			"shape": "burst",
 			"at": "blow",
 			"radius": 3.2,
-			"damage": 31,
+			"damage": 58.0,
 			"delay": 0.7,
 			"knockback": 4
 		},
@@ -784,7 +787,7 @@
 			"shape": "burst",
 			"at": "blow",
 			"radius": 2.8,
-			"damage": 60,
+			"damage": 49.0,
 			"delay": 0.8
 		},
 		"geste_sceau_prede": {
@@ -797,17 +800,17 @@
 			"shape": "burst",
 			"at": "blow",
 			"radius": 4.0,
-			"damage": 8,
+			"damage": 24,
 			"pull": 9,
 			"heal": 0.008,
-			"cut_skill": 0.3
+			"cut_skill": 0.45
 		},
 		"geste_trainee": {
 			"points": 2.5,
 			"on": "dash_end",
 			"shape": "path",
 			"half_width": 1.0,
-			"damage": 14,
+			"damage": 18.0,
 			"delay": 0.15,
 			"pulses": 4,
 			"interval": 0.35,
@@ -819,7 +822,7 @@
 			"shape": "burst",
 			"at": "hero",
 			"radius": 4.0,
-			"damage": 4,
+			"damage": 7,
 			"pull": 8,
 			"knockback": 7,
 			"delay": 0.25,
@@ -835,7 +838,7 @@
 			"shape": "burst",
 			"at": "blow",
 			"radius": 2.4,
-			"damage": 17,
+			"damage": 30,
 			"delay": 0.6
 		},
 		"geste_point_mort": {
@@ -845,7 +848,7 @@
 			"shape": "burst",
 			"at": "blow",
 			"radius": 2.8,
-			"damage": 14,
+			"damage": 40,
 			"stun": 0.9
 		},
 		"geste_couloir": {
@@ -858,7 +861,7 @@
 			"cooldown": 0.5,
 			"shape": "back",
 			"half_width": 1.1,
-			"damage": 38
+			"damage": 100
 		},
 		"geste_paradoxe": {
 			"points": 2.5,
@@ -872,7 +875,7 @@
 			"shape": "burst",
 			"at": "blow",
 			"radius": 3.0,
-			"damage": 38,
+			"damage": 88,
 			"delay": 0.3,
 			"knockback": 2
 		},
@@ -881,7 +884,12 @@
 			"on": "kill",
 			"after_dash": 2,
 			"reset_dash": true,
-			"cut_skill": 0.4
+			"cut_skill": 0.8,
+			"shape": "burst",
+			"at": "blow",
+			"radius": 3.0,
+			"damage": 80,
+			"knockback": 2
 		},
 		"geste_temps_mort": {
 			"points": 2.5,
@@ -890,7 +898,7 @@
 			"shape": "burst",
 			"at": "hero",
 			"radius": 3.4,
-			"damage": 16,
+			"damage": 46,
 			"stun": 0.8
 		},
 		"geste_braise_puissance": {
@@ -900,7 +908,7 @@
 			"shape": "burst",
 			"at": "blow",
 			"radius": 2.6,
-			"damage": 16,
+			"damage": 15,
 			"knockback": 4,
 			"stack": 0.5
 		},
@@ -958,6 +966,19 @@
 			"cut_skill": 0.4,
 			"stack": 0.5,
 			"cooldown": 2
+		},
+		"geste_dette_ombre": {
+			"points": 2.5,
+			"on": "attack",
+			"every": 8,
+			"shape": "line",
+			"at": "hero",
+			"length": 9,
+			"half_width": 1.0,
+			"damage": 60,
+			"knockback": 2,
+			"delay": 0.15,
+			"color": "#b8a2d8"
 		}
 	},
 	"special_labels": {
@@ -979,7 +1000,7 @@
 		"geste_faim_rouge": "Sous 60 % de PV, une élimination sur 3 te soigne et déchire ses voisins.",
 		"geste_poing": "Ton 3e coup cogne le sol, plus fort avec ton armure.",
 		"geste_croix": "Ton premier coup après la compétence ouvre une croix de 9 m.",
-		"geste_pressee": "Tous les 8 coups, ta compétence gagne 0,6 s.",
+		"geste_pressee": "Tous les 8 coups, ta compétence gagne 0,6 s (Demain-9 : 0,3 s de dash).",
 		"geste_battement": "Tous les 14 coups, ton cœur bat : un soin et une onde.",
 		"geste_grele": "Tous les 14 coups, trois plaques tombent sur ta cible.",
 		"geste_surchauffe": "Ta compétence laisse 4 vagues autour de toi.",
@@ -996,5 +1017,6 @@
 			"knockback": 18.0,
 			"shake": 0.9
 		}
-	}
+	},
+	"gesture_growth_per_wave": 0.04
 }
