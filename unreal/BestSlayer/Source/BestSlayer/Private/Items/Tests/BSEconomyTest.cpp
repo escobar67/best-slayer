@@ -47,7 +47,7 @@ namespace BSEconomyTestUtil
 			for (int32 I = 0; I < 7; ++I)
 			{
 				A.Effects.OnAttackHits(1, FVector(2, 0, 0));
-				Run(8);
+				Run(9);
 			}
 			A.Effects.OnFinisher(FVector(2, 0, 0));
 			Run(30);
@@ -261,10 +261,15 @@ BS_TEST(FBSEconomyMagnet, "BestSlayer.Economie.Gestes.AimantTireLesEnnemis")
 	FArena A(true);
 	A.Wear(TEXT("geste_aimant"));
 	const uint64 Foe = A.AddFoe(4.0, 0.0);
-	A.Effects.OnAttackHits(11, FVector(2, 0, 0));
-	BS_EQ("pas avant 12 coups", A.Hits(TEXT("geste_aimant")), 0);
-	A.Effects.OnAttackHits(1, FVector(2, 0, 0));
-	BS_EQ("au douzième", A.Hits(TEXT("geste_aimant"), Foe), 1);
+	// Chaque frappe en touche dix : les frappes comptent, pas les ennemis
+	for (int32 I = 0; I < 8; ++I)
+	{
+		for (int32 K = 0; K < 10; ++K) { A.Effects.OnAttackHits(1, FVector(2, 0, 0)); }
+		A.Tick += 10;
+	}
+	BS_EQ("pas avant 9 coups", A.Hits(TEXT("geste_aimant")), 0);
+	A.Effects.OnAttackHits(10, FVector(2, 0, 0));
+	BS_EQ("au neuvième", A.Hits(TEXT("geste_aimant"), Foe), 1);
 	// Le recul part de derrière la cible : il la ramène vers le héros
 	BS_TRUE("le recul la ramène", A.Log[0].Hit.From.X > 4.0);
 	BS_PASS;
@@ -422,6 +427,9 @@ BS_TEST(FBSEconomyDebt, "BestSlayer.Economie.Dette.UneMortEffaceeContreDesPv")
 	A.Health = 10.f;
 	BS_TRUE("une dette ne sert qu'une fois", A.Hurt(50.f));
 	BS_NEAR("mort", A.Health, 0.0, 1e-4);
+	const auto& Forge = R.Session.GetForge();
+	const auto Says = [&Forge](int32 Spent) { const TArray<FBSForgeNote> All = Forge.Notes(Spent); return All[All.Num() - 1].Effect; };
+	BS_TRUE("la fiche compte ce qui reste", Says(0).Contains(TEXT("2 restantes")) && Says(1).Contains(TEXT("1 restante")) && Says(2).Contains(TEXT("Soldées")));
 	BS_PASS;
 }
 
@@ -474,9 +482,36 @@ BS_TEST(FBSEconomyScreen, "BestSlayer.Economie.Ecran.TroisOnglets")
 	BS_TRUE("Objets", S.IsOnItems());
 	S.Input(EBSMenuInput::Up);
 	BS_TRUE("le Brasier ferme la liste", S.SelectedRow()->Kind == EBSForgeRowKind::Burn);
+	const FBSForgeSheetRow Doomed = *S.SelectedRow();
+	BS_TRUE("la perte est chiffrée avant de brûler", Doomed.Line.bValid && !Doomed.Line.Before.IsEmpty() && !(Doomed.Line.Before == Doomed.Line.After));
+	BS_TRUE("la règle dit ce qui reste", Doomed.Note.Contains(TEXT("perd ses bonus")) && Doomed.Note.Contains(TEXT("transformations")));
+	const auto Wait = [&S](int32 Ticks) { for (int32 I = 0; I < Ticks; ++I) { S.Tick(1.f / 60.f); } };
 	S.Input(EBSMenuInput::Accept);
-	BS_TRUE("achat demandé", S.Events.Num() == 1);
+	Wait(20);
+	S.Release();
+	Wait(60);
+	BS_TRUE("un appui bref ne brûle rien", S.Events.IsEmpty());
+	S.Input(EBSMenuInput::Accept);
+	Wait(20);
+	S.Input(EBSMenuInput::Up);
+	Wait(60);
+	BS_TRUE("changer de ligne arrête le feu", S.Events.IsEmpty());
+	S.Input(EBSMenuInput::Down);
+	const FBSMenuItem* Button = S.GetPage().Find(TEXT("pay"));
+	BS_TRUE("le bouton", Button != nullptr && S.SelectedRow()->Kind == EBSForgeRowKind::Burn);
+	const FBSMenuPoint On{Button->Rect.X + 30.f, Button->Rect.Y + 20.f};
+	S.PointerMove(On);
+	S.PointerDown(On);
+	Wait(20);
+	S.PointerMove({5.f, 5.f});
+	Wait(60);
+	BS_TRUE("quitter le bouton à la souris arrête le feu", S.Events.IsEmpty());
+	S.PointerUp();
+	S.Input(EBSMenuInput::Accept);
+	Wait(60);
+	BS_TRUE("tenu jusqu'au bout : achat demandé, une seule fois", S.Events.Num() == 1);
 	BS_SAME("à la bonne ligne", S.Events[0].Arg, FString(TEXT("burn:lame_aiguisee")));
+	S.Release();
 	S.Input(EBSMenuInput::NextTab);
 	BS_TRUE("retour à l'arme", !S.IsOnItems() && !S.IsOnMutations());
 	BS_PASS;
@@ -505,6 +540,8 @@ BS_TEST(FBSEconomyPreviews, "BestSlayer.Economie.Ecran.Apercus")
 			if (Steps == 0) { S.Input(EBSMenuInput::Up); }
 			if (Steps == 1) { S.Input(EBSMenuInput::Up); S.Input(EBSMenuInput::Up); }
 			for (int32 I = 0; I < 60; ++I) { S.Tick(1.f / 60.f); }
+			// Le Brasier, touche tenue à mi-chemin : le feu gagne le bouton
+			if (Steps == 2) { S.Input(EBSMenuInput::Accept); for (int32 I = 0; I < 30; ++I) { S.Tick(1.f / 60.f); } }
 			BSForgeTestUtil::FForgeRecorder C(1920.f);
 			S.Paint(C);
 			BS_TRUE("l'écran se peint", C.Calls > 50);

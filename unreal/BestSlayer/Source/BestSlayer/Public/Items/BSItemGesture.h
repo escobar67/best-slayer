@@ -16,7 +16,7 @@ struct BESTSLAYER_API FBSItemGesture
 {
 	enum class EOn : uint8
 	{
-		/** Coup d'attaque qui touche (mêmes coups que les cartes « tous les N coups »). */
+		/** Frappe d'attaque qui touche : une par geste d'arme, qu'elle touche un ennemi ou dix. */
 		Attack,
 		/** Coup du kit dont l'étiquette est dans Tags (compétence, ultime, lames…). */
 		Kit,
@@ -86,7 +86,10 @@ struct BESTSLAYER_API FBSItemGesture
 	float CutDash = 0.f;
 	bool bResetDash = false;
 	float Shake = 0.f;
+	/** Force ajoutée par exemplaire porté au-delà du premier (1 = double). */
+	float Stack = 1.f;
 
+	float Power(int32 Worn) const { return Worn <= 0 ? 0.f : 1.f + static_cast<float>(Worn - 1) * Stack; }
 	static bool IsGestureTag(const FString& Tag) { return Tag.StartsWith(TEXT("geste_")); }
 	/** Lit `gestes` dans l'ordre du fichier ; une valeur inconnue est une erreur nommée. */
 	static bool LoadAll(const FBSFlatJson& LootItems, TArray<FBSItemGesture>& Out, TArray<FString>& OutErrors);
@@ -117,6 +120,8 @@ struct BESTSLAYER_API FBSItemGestureState
 	TArray<FPending> Pending;
 	int32 DashTick = -100000;
 	int32 SkillTick = -100000;
+	/** Dernière frappe comptée par les gestes « tous les N coups ». */
+	int32 BlowTick = -100000;
 	int32 Dashes = 0;
 	int32 Skills = 0;
 	/** Gestes partis depuis la création (tests, simulation). */

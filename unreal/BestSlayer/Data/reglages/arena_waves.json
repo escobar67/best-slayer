@@ -63,7 +63,7 @@
 	"modes": {
 		"complete": {
 			"_doc": "Quatre boss finaux possibles, tirés de la graine de la partie. PV et dégâts du créneau final par boss ; l'Astrarique en a moins, sa garde fait le reste. Le Grand Recycleur ne vient jamais avant la fin.",
-			"wave_minutes": 1.05,
+			"wave_minutes": 1.06,
 			"rage_after_final": 300,
 			"final_boss": "random",
 			"final_boss_pool": [

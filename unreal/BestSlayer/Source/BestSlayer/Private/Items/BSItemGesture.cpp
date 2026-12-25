@@ -11,6 +11,8 @@ namespace BSItemGestureDetail
 	constexpr int32 WarnTicks = 15;
 	/** Frappes en attente au plus : la plus vieille cède, la foule reste lisible. */
 	constexpr int32 MaxPending = 12;
+	/** Les touches d'un même geste d'arme arrivent dans cette fenêtre : une seule frappe, quel que soit le nombre d'ennemis. */
+	constexpr int32 BlowTicks = 8;
 	/** Point derrière la cible d'où part le recul qui l'attire (m), sous la distance où un mur compte. */
 	constexpr double PullBehind = 0.3;
 
@@ -94,6 +96,7 @@ bool FBSItemGesture::LoadAll(const FBSFlatJson& LootItems, TArray<FBSItemGesture
 		G.CutDash = N(TEXT("cut_dash"));
 		G.bResetDash = LootItems.BoolOr(Root + TEXT("reset_dash"), false);
 		G.Shake = N(TEXT("shake"));
+		G.Stack = N(TEXT("stack"), 1.f);
 		const bool bDisc = G.Shape == EShape::Burst;
 		const bool bBlade = G.Shape == EShape::Line || G.Shape == EShape::Fan || G.Shape == EShape::Cross;
 		if (bDisc && G.Radius <= 0.f) { OutErrors.Add(FString(TEXT("loot_items.json > ")) + Root + TEXT("radius : doit être positif")); }
@@ -150,6 +153,14 @@ void FBSItemEffects::Gesture(FBSItemGesture::EOn On, const FVector& Point, const
 	}
 	const int32 Now = Host->ItemTick();
 	while (Moves.Each.Num() < All.Num()) { Moves.Each.Add(FBSItemGestureState::FOne()); }
+	// « Tous les N coups » compte les frappes, pas les ennemis touchés : une foule ne multiplie pas les déclenchements
+	bool bNewBlow = true;
+	if (On == FBSItemGesture::EOn::Attack)
+	{
+		bNewBlow = Now - Moves.BlowTick >= BSItemGestureDetail::BlowTicks;
+		if (bNewBlow) { Moves.BlowTick = Now; }
+		Hits = 1;
+	}
 	if (On == FBSItemGesture::EOn::DashStart) { ++Moves.Dashes; }
 	if (On == FBSItemGesture::EOn::DashStart || On == FBSItemGesture::EOn::DashEnd) { Moves.DashTick = Now; }
 	if (On == FBSItemGesture::EOn::Skill)
@@ -167,6 +178,7 @@ void FBSItemEffects::Gesture(FBSItemGesture::EOn On, const FVector& Point, const
 		if (G.AfterDashTicks > 0 && Now - Moves.DashTick > G.AfterDashTicks) { continue; }
 		if (G.AfterSkillTicks > 0 && Now - Moves.SkillTick > G.AfterSkillTicks) { continue; }
 		if (Window > 0 && One.SpentWindow == Window) { continue; }
+		if (G.Every > 1 && !bNewBlow) { continue; }
 		if (BSItemEffectRules::Step(One.Counter, Hits, G.Every) <= 0) { continue; }
 		if (G.StoreRatio > 0.f && One.Stored <= 0.f) { continue; } // rien n'a été encaissé : rien à rendre
 		One.SpentWindow = Window;
@@ -179,7 +191,7 @@ void FBSItemEffects::Launch(int32 Index, const FVector& Point, const FVector& Fr
 {
 	using namespace BSItemGestureDetail;
 	const FBSItemGesture& G = Config->Gestures[Index];
-	const int32 Count = Stacks(*G.Id);
+	const float Count = G.Power(Stacks(*G.Id));
 	const FVector Feet = Host->HeroFeet();
 	++Moves.Fired;
 	if (G.Heal > 0.f) { Host->HealHero(Host->HeroMaxHealth() * G.Heal * Count); }
@@ -200,6 +212,8 @@ void FBSItemEffects::Launch(int32 Index, const FVector& Point, const FVector& Fr
 	P.Point = G.At == FBSItemGesture::EAt::Blow ? Point : G.At == FBSItemGesture::EAt::Front ? Feet + P.Dir * G.Ahead : Feet;
 	if (G.On == FBSItemGesture::EOn::DashStart && G.At == FBSItemGesture::EAt::Hero) { P.Point = From; }
 	if (G.Shape == FBSItemGesture::EShape::Path || G.Shape == FBSItemGesture::EShape::Back) { P.Point = Point; }
+	// Un coup reçu se renvoie : les lances partent du héros, vers l'attaquant
+	if (G.On == FBSItemGesture::EOn::Hurt && G.Shape == FBSItemGesture::EShape::Fan) { P.Point = Feet; }
 	P.Left = G.Pulses;
 	P.Bonus = Moves.Each[Index].Stored;
 	Moves.Each[Index].Stored = 0.f;
@@ -244,8 +258,8 @@ void FBSItemEffects::Pulse(const FBSItemGestureState::FPending& Now, bool bLast)
 {
 	using EShape = FBSItemGesture::EShape;
 	const FBSItemGesture& G = Config->Gestures[Now.Gesture];
-	const int32 Count = Stacks(*G.Id);
-	if (Count <= 0)
+	const float Count = G.Power(Stacks(*G.Id));
+	if (Count <= 0.f)
 	{
 		return;
 	}
@@ -290,7 +304,8 @@ void FBSItemEffects::Pulse(const FBSItemGestureState::FPending& Now, bool bLast)
 	bool bLoud = true;
 	for (const FVector& Dir : BSItemEffectRules::FanDirs(Now.Dir, G.Shape == EShape::Fan ? G.Count : 1, G.SpreadDeg))
 	{
-		GestureLine(G, Now.Point + Dir * 0.5, Dir, G.Length, Damage, Struck, bLoud);
+		// Partie d'une cible, la lame la prend aussi
+		GestureLine(G, Now.Point + Dir * (G.At == FBSItemGesture::EAt::Blow ? 0.3 : 0.5), Dir, G.Length, Damage, Struck, bLoud);
 		bLoud = false;
 	}
 }
