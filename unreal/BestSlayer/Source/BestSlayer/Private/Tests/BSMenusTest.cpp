@@ -8,6 +8,7 @@
 #if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
 
 #include "Core/BSCoreMenuBridge.h"
+#include "UI/BSComfort.h"
 #include "UI/Menus/BSMenuEnd.h"
 #include "UI/Menus/BSMenuHearth.h"
 #include "UI/Menus/BSMenuHome.h"
@@ -438,7 +439,28 @@ namespace BSMenusTestUtil
 		FRecorder R(Width);
 		S.Paint(R);
 		R.Save(Name);
-		const FString Flaw = Flaws(R);
+		FString Flaw = Flaws(R);
+		if (Flaw.IsEmpty())
+		{
+			// Le même écran, textes réglés à 150 % : rien de coupé, rien hors de l'écran, et les petits textes ont grandi
+			const FBSComfort Was = BSComfort::Get();
+			FBSComfort Now = Was;
+			Now.TextScale = BSComfort::TextMax;
+			BSComfort::Set(Now);
+			FRecorder Far(Width);
+			S.Paint(Far);
+			BSComfort::Set(Was);
+			Far.Save(TCHAR_TO_UTF8(*(FString(Name) + FString(TEXT("_150")))));
+			Flaw = Flaws(Far);
+			const auto Mean = [](const FRecorder& One)
+			{
+				float Sum = 0.f;
+				for (const FRecorder::FLine& L : One.Lines) { Sum += L.Px / static_cast<float>(One.Lines.Num()); }
+				return Sum;
+			};
+			if (!Flaw.IsEmpty()) { Flaw = FString(TEXT("à 150 %, ")) + Flaw; }
+			else if (R.Lines.Num() > 0 && Mean(Far) < Mean(R) * 1.03f) { Flaw = FString(TEXT("les textes ne grandissent pas")); }
+		}
 #if defined(BS_CLOUD_TESTS)
 		if (!Flaw.IsEmpty())
 		{
