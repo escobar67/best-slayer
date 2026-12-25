@@ -136,7 +136,10 @@ Règles :
   donne les chaînes d'os (`tools/glb_cloth.py`, lancé par `prepare-models.ps1`), leur simulation
   (`Hero/Control/BSHeroCloth`) et le vent de chaque arène. Points, zones ou chaînes changés : refaire les étapes 1 à 3 ;
   les autres valeurs se lisent au lancement. `check_models.py --etoffes <id> <glb>` échoue si une étoffe activée n'a pas
-  ses os. Aperçu sans Unreal, avec la vraie simulation : `tools/cloth-preview/render.py`.
+  ses os, s'étire en rideau (plus de 3 fois et de 6 cm) ou laisse des miettes. Tout corps de héros est habillé par
+  `Hero/Control/BSHeroDress` (toi, tes alliés, le hub, le tutoriel). Aperçu sans Unreal, avec la vraie simulation :
+  `tools/cloth-preview/render.py`. Clips, os ou chaînes changés : relancer aussi `tools/cloth-preview/bake_clips.py`,
+  qui refait les vrais gestes joués par les tests `BestSlayer.HeroCloth`.
 - Non porté (à refaire côté Unreal) : chaîne vivante du Contremaître (`chaine_vivante.gd`, SpringBone), variété de foule
   (`feedback.json > crowd_variety`).
 
