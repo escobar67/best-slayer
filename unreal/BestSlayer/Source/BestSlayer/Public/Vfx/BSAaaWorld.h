@@ -245,6 +245,8 @@ private:
 		FVector BaseScale = FVector::OneVector, SetScale = FVector::ZeroVector;
 		FBSVfxFlashGate::FShow Show;
 		double SoftAt = -1.0;
+		/** Point touché, dans le repère du corps : l'éclat le suit. */
+		FVector HitLocal = FVector::ZeroVector;
 		bool bRigid = false, bWearing = false, bScaled = false;
 	};
 	TArray<FBody> Bodies;
@@ -254,7 +256,7 @@ private:
 	FBody* BodyOf(AActor* Actor);
 	void Release(FBody& Body);
 	void StepBodies(float Dt);
-	void Strike(AActor* Target, const FLinearColor& Color, bool bCrit, bool bHeavy);
+	void Strike(AActor* Target, const FVector& At, const FLinearColor& Color, bool bCrit, bool bHeavy);
 	UFUNCTION() void HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero);
 
 	/** Annonces des ennemis (BSEnemyCues) : choc au mur. */
