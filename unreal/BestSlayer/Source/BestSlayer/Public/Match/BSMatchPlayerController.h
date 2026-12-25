@@ -54,6 +54,12 @@ public:
 	/** Options du joueur : sensibilité de la souris et du stick, axe vertical inversé. */
 	void SetLookOptions(float Mouse, float Pad, bool bInvertY);
 
+	/**
+	 * Ce que la main du joueur a demandé au regard depuis la dernière lecture (degrés, sans signe : lacet, tangage). La
+	 * rotation du contrôleur ne le dit pas : l'aide de foule, le verrou et les mises en scène la changent aussi.
+	 */
+	FVector2D TakeLookAsked();
+
 	/** Le pilote de contrôle tient le héros et la caméra : les commandes du joueur ne les touchent plus. */
 	void SetPiloted(bool bOn) { bPiloted = bOn; }
 	bool IsPiloted() const { return bPiloted; }
@@ -74,11 +80,6 @@ protected:
 private:
 	void BuildInput();
 	void AddLook(float YawDeg, float PitchDeg);
-	/**
-	 * Ce que la main du joueur a demandé au regard depuis la dernière lecture (degrés, sans signe : lacet, tangage). La
-	 * rotation du contrôleur ne le dit pas : l'aide de foule, le verrou et les mises en scène la changent aussi.
-	 */
-	FVector2D TakeLookAsked();
 	bool AllowsKey(uint32 Button) const;
 	void AskSkip() const;
 	UBSMatchHeroRig* Rig() const;

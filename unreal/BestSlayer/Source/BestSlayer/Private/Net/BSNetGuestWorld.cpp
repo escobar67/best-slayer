@@ -1524,7 +1524,14 @@ void FBSNetGuestWorld::ShowLeaver(ABSEnemyBase& Leaver, EBSExitStyle Style)
 		FBSNetReplicaBoss* Big = FBSNetReplicaBoss::Of(One.Actor.Get());
 		if (Big && (!Boss || Big->Body().GetBossState() == EBSBossState::Intro)) { Boss = &Big->Body(); }
 	}
-	FBSExitTuning Tuning = Boss ? FBSExitTuning::Load(BossesJson, Boss->BossId.ToString(), Boss->bShortArrival) : FBSExitTuning();
+	if (!ExitRules.IsValid())
+	{
+		ExitRules = MakeShared<FBSFlatJson>();
+		TArray<FString> Errors;
+		BSFlatJsonLoader::LoadDataFile(TEXT("bosses.json"), *ExitRules, Errors);
+		for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Error, TEXT("Départ des survivants : %s"), *Error); }
+	}
+	FBSExitTuning Tuning = Boss ? FBSExitTuning::Load(*ExitRules, Boss->BossId.ToString(), Boss->bShortArrival) : FBSExitTuning();
 	Tuning.Style = Style;
 	const FVector Feet = Leaver.GetFeet();
 	const FVector Heart = Boss ? Tuning.HeartOver(Boss->GetActorLocation() - FVector(0.0, 0.0, BSNetGuestWorldImpl::HalfHeight(*Boss))) : Feet - Leaver.GetActorForwardVector() * 1000.0;

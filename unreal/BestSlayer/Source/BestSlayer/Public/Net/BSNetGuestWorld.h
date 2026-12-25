@@ -374,6 +374,8 @@ private:
 	TUniquePtr<FBSNetHeroPredictor> Predictor;
 	TArray<TUniquePtr<FPuppet>> Puppets;
 	TArray<FCopy> Copies;
+	/** `bosses.json` aplati, lu au premier survivant qui s'en va : une vague entière part dans la même seconde. */
+	TSharedPtr<FBSFlatJson> ExitRules;
 	/** Butin ramassé, qui finit de disparaître. */
 	TArray<TWeakObjectPtr<ABSGroundPickup>> Leaving;
 	FBSNetZoneBoard Zones;
