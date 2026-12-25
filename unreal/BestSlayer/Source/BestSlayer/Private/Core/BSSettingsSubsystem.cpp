@@ -62,6 +62,8 @@ namespace BSSettingsSubsystemDetail
 	{
 		FBSComfort Out = BSComfort::Get();
 		Out.TextScale = Now.TextScale;
+		Out.HudScale = static_cast<float>(Now.HudScale);
+		Out.HudOpacity = static_cast<float>(Now.HudOpacity);
 		Out.bContrast = Now.bHighContrast;
 		Out.KeyArt = static_cast<EBSKeyArt>(FMath::Clamp(Now.KeyArt, 0, 3));
 		Out.bHoldToggle = Now.bHoldToggle;

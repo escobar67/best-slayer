@@ -13,6 +13,7 @@
 #include "PvP/BSPvpDuel.h"
 #include "PvP/BSPvpHud.h"
 #include "PvP/BSPvpVitals.h"
+#include "UI/BSComfort.h"
 
 namespace BSPvpVitalsUtil
 {
@@ -231,6 +232,85 @@ BS_TEST(FBSPvpVitalsPlayTest, "BestSlayer.PvP.CombatAffichage")
 	BS_PASS;
 }
 
+BS_TEST(FBSPvpHudSizeTest, "BestSlayer.PvP.TailleOpacite")
+{
+	// Arrange : une Élite, une offre, une malédiction, le menu d'envois et un son écrit
+	const FBSComfort Was = BSComfort::Get();
+	for (const float Size : {0.75f, 1.25f, 1.3f})
+	{
+		FBSComfort Now = Was;
+		Now.HudScale = Size;
+		BSComfort::Set(Now);
+		for (const float W : {1920.f, 1440.f, 2520.f})
+		{
+			const FBSMenuRect Block = FBSPvpVitals::Block(W);
+			BS_NEAR("le bloc du solo, à la même taille", Block.X, BSRunHudGauges::Room(W, FBSRunHudGaugeLayout(), Size).X, 0.01);
+			BS_NEAR("les capacités suivent", FBSPvpVitals::Slot(W, 2).W, FBSRunHudGaugeLayout().SlotPx * Size, 0.01);
+			BS_TRUE("tout reste dans l'image", FBSPvpVitals::Corner(W).Bottom() <= 1080.f && FBSPvpVitals::Corner(W).Right() < Block.X);
+		}
+		FBSPvpVitals V = BSPvpVitalsUtil::Make();
+		FBSPvpVitalsFrame F = BSPvpVitalsUtil::Frame();
+		F.Offers = 2;
+		F.Purse = {{TEXT("astral/res_or.png"), 1245}, {TEXT("astral/res_ferrite.png"), 104}};
+		for (int32 I = 0; I < 30; ++I) { V.Update(0.05f, F); }
+		TArray<FString> Known;
+		for (const FBSPvpHintConfig& H : FBSPvpHudConfig::Load(BSPvpTestData::TunedHud()).Hints) { Known.Add(FBSPvpGuide::FlagOf(H.Id)); }
+		FBSPvpHud Hud(FBSPvpHudConfig::Load(BSPvpTestData::TunedHud()), BSPvpRec::Texts(), FBSMenuColor::Hex(0xBCD0E6), FBSMenuColor::Hex(0xE8A25A), Known);
+		BSPvpMatchUtil::FWorld World(BSPvpMatchUtil::Setup(700.f));
+		FBSPvpHudFrame Seen;
+		Seen.Players.Add({1, TEXT("Fantassin"), false, {}});
+		const auto Play = [&](int32 Frames)
+		{
+			for (int32 I = 0; I < Frames; ++I)
+			{
+				World.Match.SetHeroes(World.Heroes);
+				World.Match.Step(BSPvpMatchUtil::Dt, World.Ground, TArray<FVector2D>());
+				World.Clear(EBSPvpTeam::Rouge, 1);
+				Hud.Update(BSPvpMatchUtil::Dt, World.Match, World.Match.TakeEvents(), Seen);
+			}
+		};
+		Play(600);
+		Hud.CurseChips.Add({TEXT("weapon_marks"), BS_SAMPLE("Marques usées", "Worn marks")});
+		Hud.CurseChips.Add({TEXT("extra_shooter"), BS_SAMPLE("Tireurs en plus", "More shooters")});
+		const bool bBig = Size > 1.f;
+		// Act / Assert : rien ne se recouvre, ni au repos ni menu ouvert
+		BS_TRUE("taille : tout tient", BSPvpVitalsUtil::Fits(V, Hud, bBig ? "pvp_taille_grand" : "pvp_taille_petit"));
+		BS_TRUE("taille : tout tient en 4:3", BSPvpVitalsUtil::Fits(V, Hud, bBig ? "pvp_taille_grand_4x3" : "pvp_taille_petit_4x3", 1440.f));
+		F.bSendsOpen = true;
+		V.Update(0.016f, F);
+		Hud.OpenMenu(true);
+		Hud.PressDigit(World.Match, 0);
+		Play(20);
+		Hud.CurseChips.Reset();
+		BS_TRUE("menu d'envois : tout tient", BSPvpVitalsUtil::Fits(V, Hud, bBig ? "pvp_taille_envois_grand" : "pvp_taille_envois_petit"));
+		for (const float W : {1920.f, 1440.f, 2520.f}) { BS_TRUE("menu à gauche de la lame", BSPvpHudView::MenuBounds(W, Hud).Right() < FBSPvpVitals::Block(W).X); }
+	}
+	// Opacité : le HUD pâlit, sauf une question ou un menu ouvert
+	{
+		FBSComfort Now = Was;
+		Now.HudOpacity = 0.5f;
+		BSComfort::Set(Now);
+		FBSPvpVitals V = BSPvpVitalsUtil::Make();
+		FBSPvpVitalsFrame F = BSPvpVitalsUtil::Frame();
+		F.Offers = 0;
+		const auto Brightest = [&]()
+		{
+			V.Update(0.5f, F);
+			BSPvpRec::FCanvas C;
+			V.DrawScreen(C);
+			float Out = 0.f;
+			for (const auto& B : C.Boxes) { Out = FMath::Max(Out, B.Alpha); }
+			return Out;
+		};
+		const float Pale = Brightest();
+		BS_TRUE("vie et capacités pâlies", Pale > 0.3f && Pale <= 0.501f);
+		F.bQuitAsk = true;
+		BS_TRUE("la question d'abandon reste pleine", Brightest() > 0.9f);
+	}
+	BSComfort::Set(Was);
+	BS_PASS;
+}
+
 BS_TEST(FBSPvpCrowdTest, "BestSlayer.PvP.FouleLisible")
 {
 	// Arrange : trente monstres devant le héros, les mêmes qu'en solo, un sur six envoyé par l'adversaire
@@ -246,6 +326,10 @@ BS_TEST(FBSPvpCrowdTest, "BestSlayer.PvP.FouleLisible")
 		{
 			F.Monsters[I].bSent = true;
 			F.Monsters[I].Tint = V.SentTint(false);
+		}
+		for (FBSRunHudFoe& One : F.Monsters)
+		{
+			if (One.bElite) { One.Title = BSLangue::Upper(One.Key % 2 == 0 ? BS_TR("Rapide") + TEXT(" · ") + BS_TR("Blindé") : BS_TR("Parasite")); }
 		}
 		F.Offers = 2;
 		F.Purse = {{TEXT("astral/res_or.png"), 1245}, {TEXT("astral/res_ferrite.png"), 104}};
@@ -293,6 +377,7 @@ BS_TEST(FBSPvpCrowdTest, "BestSlayer.PvP.FouleLisible")
 		Play(10);
 		BS_TRUE("envois en combat : tout tient", BSPvpVitalsUtil::Fits(V, Hud, W == 1920.f ? "pvp_foule_envois" : "pvp_foule_envois_4x3", W));
 		Hud.PressDigit(World.Match, 3);
+		Hud.PressDigit(World.Match, 3);
 		Play(10);
 		BS_TRUE("après l'envoi : tout tient", BSPvpVitalsUtil::Fits(V, Hud, W == 1920.f ? "pvp_foule_recharge" : "pvp_foule_recharge_4x3", W));
 	}
@@ -327,10 +412,6 @@ BS_TEST(FBSPvpCaptionsTest, "BestSlayer.PvP.SonsEcrits")
 
 BS_TEST(FBSPvpKeyNamesTest, "BestSlayer.PvP.TouchesDessinees")
 {
-		for (FBSRunHudFoe& One : F.Monsters)
-		{
-			if (One.bElite) { One.Title = BSLangue::Upper(One.Key % 2 == 0 ? BS_TR("Rapide") + TEXT(" · ") + BS_TR("Blindé") : BS_TR("Parasite")); }
-		}
 	// Arrange / Act / Assert : chaque libellé du mode devient une touche dessinée, « tenu » reste écrit à côté
 	bool bHeld = false;
 	TArray<FString> Names = BSPvpDraw::KeyNames(TEXT("CLIC D"), bHeld);
@@ -381,7 +462,6 @@ BS_TEST(FBSPvpDuelPowerTest, "BestSlayer.PvP.PuissanceDuel")
 	S.AddModifier(TEXT("attack_speed_mult"), EBSStatLayer::Add, 0.4f, TEXT("a"));
 	// Act / Assert
 	BS_NEAR("somme des bonus", BSPvpDuel::PowerBonus(S), 0.7, 1e-4);
-		Hud.PressDigit(World.Match, 3);
 	BS_NEAR("coup hors cadence", BSPvpDuel::DamageStat(S, TEXT("skill"), false, Cfg), BSPvpCombatRules::PowerFactor(0.7f, 0.f, Cfg), 1e-4);
 	BS_NEAR("combo : la cadence partage le plafond", BSPvpDuel::DamageStat(S, TEXT("combo"), false, Cfg), BSPvpCombatRules::PowerFactor(0.7f, S.Get(TEXT("attack_speed_mult")) - 1.f, Cfg), 1e-4);
 	// 40 d'armure gagnée par Brèche, 0,005 par point : +0,2, comme pvp_hero_combat.gd

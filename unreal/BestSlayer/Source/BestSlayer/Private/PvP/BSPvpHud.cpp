@@ -4,6 +4,7 @@
 
 #include "Progression/BSPvpCards.h"
 #include "PvP/BSPvpVitals.h"
+#include "UI/BSComfort.h"
 #include "UI/Hud/BSRunHudBoss.h"
 
 namespace BSPvpHudImpl
@@ -1318,6 +1319,7 @@ namespace BSPvpHudViewImpl
 		const FBSPvpPalette& Pal = H.Cfg.Pal;
 		const FBSMenuRect R = BSPvpHudView::RancuneRect(C.Width(), H);
 		const float P = H.Pulse / FMath::Max(K.PulseS, 0.01f);
+		const float Z = FBSPvpVitals::Zoom();
 		const FBSMenuRect Inner = BSPvpDraw::Bezel(C, R.Grow(3.f * P));
 		const float Wait = BSPvpHudModel::WaitRatio(H.Next);
 		const FBSMenuColor Lit = BSPvpDraw::Mix(Pal.Ink, FBSMenuColor{}, 0.4f * P);
@@ -1325,7 +1327,7 @@ namespace BSPvpHudViewImpl
 		if (Wait > 0.f)
 		{
 			BSPvpDraw::Sector(C, Inner, Wait, FBSMenuColor{0.f, 0.f, 0.f, 0.62f});
-			C.Text(Inner.X, Inner.Y + Inner.H * 0.5f - K.WaitPx * 0.66f, BSPvpHudModel::ClockText(static_cast<float>(FMath::CeilToInt(H.Next.WaitS))), Num, K.WaitPx, Pal.Ink, EBSMenuAlign::Center, Inner.W);
+			C.Text(Inner.X, Inner.Y + Inner.H * 0.5f - K.WaitPx * Z * 0.66f, BSPvpHudModel::ClockText(static_cast<float>(FMath::CeilToInt(H.Next.WaitS))), Num, K.WaitPx * Z, Pal.Ink, EBSMenuAlign::Center, Inner.W);
 		}
 		if (H.bAffordable)
 		{
@@ -1333,17 +1335,17 @@ namespace BSPvpHudViewImpl
 			const FBSMenuRect F = R.Grow(-R.W * 0.1f);
 			C.Outline(TArray<FBSMenuPoint>{FBSMenuPoint{F.X, F.Y}, FBSMenuPoint{F.Right(), F.Y}, FBSMenuPoint{F.Right(), F.Bottom()}, FBSMenuPoint{F.X, F.Bottom()}}, 2.f, H.Ally.WithA(0.9f));
 		}
-		const float Kw = BSPvpDraw::KeycapWidth(C, H.MenuKey, K.KeyPx);
-		BSPvpDraw::Keycap(C, R.X + (R.W - Kw) * 0.5f, R.Bottom() + 17.f, H.MenuKey, K.KeyPx, Pal, H.bAffordable ? 1.f : 0.55f, H.bAffordable ? &H.Ally : nullptr);
-		const float Ax = R.Right() + 14.f;
-		const float Ay = R.Y + R.H * 0.5f - K.AmountPx * 0.66f;
+		const float Kw = BSPvpDraw::KeycapWidth(C, H.MenuKey, K.KeyPx * Z);
+		BSPvpDraw::Keycap(C, R.X + (R.W - Kw) * 0.5f, R.Bottom() + 17.f * Z, H.MenuKey, K.KeyPx * Z, Pal, H.bAffordable ? 1.f : 0.55f, H.bAffordable ? &H.Ally : nullptr);
+		const float Ax = R.Right() + 14.f * Z;
+		const float Ay = R.Y + R.H * 0.5f - K.AmountPx * Z * 0.66f;
 		const FString Held = FString::FromInt(FMath::TruncToInt(H.Rancune));
-		C.Text(Ax, Ay, Held, Num, K.AmountPx, Lit);
+		C.Text(Ax, Ay, Held, Num, K.AmountPx * Z, Lit);
 		for (const FBSPvpHud::FGain& G : H.Gains)
 		{
 			const float T = FMath::Clamp(G.Age / FMath::Max(K.GainS, 0.01f), 0.f, 1.f);
 			const FString Text = H.TrF(TEXT("pvp.hud.gain"), {{TEXT("n"), FString::FromInt(FMath::RoundToInt(G.Amount))}});
-			C.Text(Ax + C.TextWidth(Held, Num, K.AmountPx) + 16.f, Ay + 8.f - K.GainRisePx * T, Text, Num, K.GainPx, Pal.Ink.WithA(1.f - T * T));
+			C.Text(Ax + C.TextWidth(Held, Num, K.AmountPx * Z) + 16.f * Z, Ay + (8.f - K.GainRisePx * T) * Z, Text, Num, K.GainPx * Z, Pal.Ink.WithA(1.f - T * T));
 		}
 	}
 
@@ -1352,14 +1354,16 @@ namespace BSPvpHudViewImpl
 	{
 		const FBSPvpHudConfig::FCurses& K = H.Cfg.Curses;
 		const FBSMenuRect V = BSPvpHudView::RancuneRect(C.Width(), H);
+		const float Z = FBSPvpVitals::Zoom();
+		const float Px = K.TextPx * Z;
 		float Width = 0.f;
-		for (const FBSPvpHud::FChip& Chip : H.CurseChips) { Width = FMath::Max(Width, C.TextWidth(Chip.Text, Tech, K.TextPx) + 46.f); }
+		for (const FBSPvpHud::FChip& Chip : H.CurseChips) { Width = FMath::Max(Width, C.TextWidth(Chip.Text, Tech, Px) + 46.f * Z); }
 		for (int32 I = 0; I < H.CurseChips.Num(); ++I)
 		{
-			const FBSMenuRect R{V.Right() + 14.f + (Width + K.SpacingPx) * static_cast<float>(I / 2), V.Bottom() + 10.f + (K.HeightPx + K.SpacingPx) * static_cast<float>(I % 2), Width, K.HeightPx};
+			const FBSMenuRect R{V.Right() + (14.f * Z) + (Width + K.SpacingPx) * static_cast<float>(I / 2), V.Bottom() + (10.f + (K.HeightPx + K.SpacingPx) * static_cast<float>(I % 2)) * Z, Width, K.HeightPx * Z};
 			BSPvpDraw::Plate(C, R, 5.f, H.Cfg.Pal, 0.9f, &H.Enemy);
-			BSPvpDraw::Glyph(C, H.CurseChips[I].Kind, FBSMenuRect{R.X + 7.f, R.Y + (R.H - 22.f) * 0.5f, 22.f, 22.f}, H.Enemy);
-			C.Text(R.X + 36.f, R.Y + (R.H - K.TextPx * 1.26f) * 0.5f, H.CurseChips[I].Text, Tech, K.TextPx, H.Cfg.Pal.Ink);
+			BSPvpDraw::Glyph(C, H.CurseChips[I].Kind, FBSMenuRect{R.X + 7.f * Z, R.Y + (R.H - 22.f * Z) * 0.5f, 22.f * Z, 22.f * Z}, H.Enemy);
+			C.Text(R.X + 36.f * Z, R.Y + (R.H - Px * 1.26f) * 0.5f, H.CurseChips[I].Text, Tech, Px, H.Cfg.Pal.Ink);
 		}
 	}
 
@@ -1658,10 +1662,6 @@ namespace BSPvpHudViewImpl
 			C.Text(Ax + Step * static_cast<float>(Affixes.Num()) + 4.f, Mid - M.EffectPx * 0.66f, Label, Tech, M.EffectPx, H.Ally);
 			Room -= Block + 18.f;
 		}
-		const TArray<FString> Lines = BSPvpDraw::Wrap(C, EBSMenuFont::Body, Cell.Effect, M.EffectPx, Room);
-		for (int32 I = 0; I < Lines.Num() && I < 2; ++I) { C.Text(X, R.Y + 39.f + M.EffectPx * 1.25f * static_cast<float>(I), Lines[I], EBSMenuFont::Body, M.EffectPx, Pal.Ink); }
-	}
-
 		if (bLine)
 		{
 			const TArray<FString> Two = BSPvpDraw::Wrap(C, EBSMenuFont::Body, Cell.Effect, M.EffectPx, Room);
@@ -1674,6 +1674,10 @@ namespace BSPvpHudViewImpl
 			}
 			return;
 		}
+		const TArray<FString> Lines = BSPvpDraw::Wrap(C, EBSMenuFont::Body, Cell.Effect, M.EffectPx, Room);
+		for (int32 I = 0; I < Lines.Num() && I < 2; ++I) { C.Text(X, R.Y + 39.f + M.EffectPx * 1.25f * static_cast<float>(I), Lines[I], EBSMenuFont::Body, M.EffectPx, Pal.Ink); }
+	}
+
 	/** Menu d'envois : un seul bloc à gauche du héros. En-tête (où on est, recharge commune), case choisie, puis les choix. */
 	void DrawSends(IBSPvpCanvas& C, const FBSPvpHud& H)
 	{
@@ -1834,7 +1838,8 @@ FBSMenuRect BSPvpHudView::FoeItemRow(float W, const FBSPvpHud& Hud, int32 Index)
 void BSPvpHudView::Draw(IBSPvpCanvas& C, const FBSPvpHud& Hud)
 {
 	using namespace BSPvpHudViewImpl;
-	C.SetLayer(1.f, 0.f);
+	const float Seen = BSComfort::Get().HudOpacity;
+	C.SetDim(Seen);
 	DrawMarkers(C, Hud);
 	DrawVeil(C, Hud);
 	if (Hud.bBoss)
@@ -1853,20 +1858,24 @@ void BSPvpHudView::Draw(IBSPvpCanvas& C, const FBSPvpHud& Hud)
 	if (Hud.FoeItemsAmount > 0.01f)
 	{
 		// Tenue ouverte, elle prend la place des astuces et du menu d'envois ; les alertes passent par-dessus
+		C.SetDim(1.f); // un panneau ouvert se lit en plein
 		C.SetLayer(Hud.FoeItemsAmount, (1.f - Hud.FoeItemsAmount) * 12.f);
 		DrawFoeItems(C, Hud);
-		C.SetLayer(1.f, 0.f);
+		C.SetDim(Seen);
 		DrawMessages(C, Hud, {TEXT("breach"), TEXT("feed"), TEXT("refusal"), TEXT("alert")});
 		C.Flush();
+		C.SetDim(1.f);
 		return;
 	}
 	if (Hud.MenuAmount > 0.01f && Hud.Cells.Num() > 0)
 	{
+		C.SetDim(1.f);
 		C.SetLayer(Hud.MenuAmount, (1.f - Hud.MenuAmount) * 20.f);
 		DrawSends(C, Hud);
-		C.SetLayer(1.f, 0.f);
+		C.SetDim(Seen);
 	}
 	DrawMessages(C, Hud, {TEXT("breach"), TEXT("feed"), TEXT("refusal"), TEXT("guide"), TEXT("alert")});
+	C.SetDim(1.f); // un allié attend une réponse
 	DrawConfirm(C, Hud);
 	C.Flush();
 }
