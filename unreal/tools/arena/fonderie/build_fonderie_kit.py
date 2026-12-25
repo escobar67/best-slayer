@@ -351,6 +351,8 @@ def mould_code(m=look.MOULD):
     return """
 float iron = 1e3;
 float slot = 1e3;
+float run = 0.0;      // le long du bord de la pièce la plus proche
+float2 out_way = 0.0; // et sa sortie
 {{
     static const float4 box[{n}] = {{ {boxes} }};
     static const float4 turn[{n}] = {{ {turns} }};   // cosinus, sinus, arrondi, évasement
@@ -362,7 +364,14 @@ float slot = 1e3;
         float2 o = q - box[k].xy;
         float2 l = float2(turn[k].x * o.x + turn[k].y * o.y, -turn[k].y * o.x + turn[k].x * o.y);
         float2 a = abs(l) - box[k].zw * float2(1.0, 1.0 + turn[k].w * clamp(l.x / box[k].z, -1.0, 1.0)) + turn[k].z;
-        iron = min(iron, length(max(a, 0.0)) + min(max(a.x, a.y), 0.0) - turn[k].z);
+        float e = length(max(a, 0.0)) + min(max(a.x, a.y), 0.0) - turn[k].z;
+        if (e < iron)
+        {{
+            iron = e;
+            run = a.x > a.y ? l.y : l.x;
+            float2 g = (a.x > a.y ? float2(1.0, 0.0) : float2(0.0, 1.0)) * sign(l);
+            out_way = float2(turn[k].x * g.x - turn[k].y * g.y, turn[k].y * g.x + turn[k].x * g.y) * float2(1.0, p.y < 0.0 ? -1.0 : 1.0);
+        }}
     }}
     for (int j = 0; j < {ns}; j++)
     {{
@@ -371,15 +380,28 @@ float slot = 1e3;
         slot = min(slot, max(a.x, a.y));
     }}
 }}
-float hold = lerp({calm}, 1.0, smoothstep({calm_from}, {calm_to}, length(p))) * (0.55 + 0.45 * smoothstep(0.34, 0.6, FN_N1(p * 0.31 + 2.2)));
-float plate = smoothstep(0.02, -0.02, iron) * hold;
-float rim = (smoothstep(0.11, 0.06, abs(iron)) * 0.95 + smoothstep(0.045, 0.02, abs(iron + 0.42)) * 0.45) * hold * smoothstep(0.36, 0.56, FN_N3(p * 1.7 + 0.6));
-float groove = max(smoothstep(0.05, 0.02, abs(iron + 0.09)), smoothstep(0.03, -0.02, slot) * 1.6) * hold;
+float hold = lerp({calm}, 1.0, smoothstep({calm_from}, {calm_to}, length(p)));
+float2 stud = float2((frac(run / {bolt_step} + 0.5) - 0.5) * {bolt_step}, iron + {bolt_in});
+float bolt = length(stud);
+iron = min(iron, max(abs(frac(run / {lug_step}) - 0.5) * {lug_step} - {lug_half}, abs(iron - {lug_out} * 0.5) - {lug_out} * 0.6));   // ergots
+float plate = smoothstep(0.008, -0.008, iron) * hold;
+float head = smoothstep({bolt_r} + 0.005, {bolt_r} - 0.005, bolt) * hold;
+float rim = max(smoothstep({lip_half} + 0.004, {lip_half} - 0.004, abs(iron)), smoothstep(0.014, 0.008, abs(slot - 0.012)) * step(iron, 0.0));
+rim = max(rim * lerp(0.45, 1.0, smoothstep(0.38, 0.56, FN_N3(p * 1.7 + 0.6))) * hold, head * 0.75);
+float dent = (iron + {groove_at}) / {groove_half};
+float groove = max(smoothstep(1.1, 0.7, abs(dent)), smoothstep(0.004, -0.004, slot));
+groove = max(groove, smoothstep(0.022, 0.012, abs(bolt - {bolt_r} - 0.012))) * hold;
+col *= 1.0 - 0.45 * smoothstep(0.16, 0.0, iron) * step(0.0, iron) * hold;   // crasse tassée contre la fonte
+// l'arête plonge vers la rainure, la tête du boulon vers son bord (même repère que les fissures)
+float2 fall = -out_way * clamp(dent, -1.0, 1.0) * step(abs(dent), 1.4);
+lip += {bump} * hold * fall.yx;
 """.format(n=len(rows), boxes=", ".join("float4({})".format(", ".join(num(v) for v in r[:4])) for r in rows),
            turns=", ".join("float4({}, {}, {}, {})".format(num(math.cos(math.radians(r[4]))), num(math.sin(math.radians(r[4]))), num(r[5]), num(r[6])) for r in rows),
            ns=len(m["slots"]), cuts=", ".join("float4({})".format(", ".join(num(v) for v in r[:4])) for r in m["slots"]),
            cut_turns=", ".join("float2({}, {})".format(num(math.cos(math.radians(r[4]))), num(math.sin(math.radians(r[4])))) for r in m["slots"]),
-           calm=num(m["calm"]), calm_from=num(m["calm_from"]), calm_to=num(m["calm_to"]))
+           calm=num(m["calm"]), calm_from=num(m["calm_from"]), calm_to=num(m["calm_to"]),
+           bolt_step=num(m["bolt"][0]), bolt_in=num(m["bolt"][1]), bolt_r=num(m["bolt"][2]), lug_step=num(m["lug"][0]), lug_half=num(m["lug"][1]), lug_out=num(m["lug"][2]),
+           lip_half=num(m["lip_half"]), groove_at=num(m["groove_at"]), groove_half=num(m["groove_half"]), bump=num(m["bump"]))
 
 
 def floor_code(arena, f=look.FLOOR, mould=False):
@@ -437,9 +459,9 @@ rough *= 1.0 - {gloss} + 1.5 * {gloss} * own.z;
 rough = lerp(rough, {rough_wet}, wet);
 rough = saturate(lerp(rough, {puddle_rough}, pud) + (crack + chip) * 0.25 + worn * {wear_rough});
 {mould_rough}
-""".format(mould=mould_code() + "col = lerp(col, {} * (0.7 + 0.6 * macro) * (0.75 + 0.5 * spot), plate * 0.94);\ncol = lerp(col, {}, rim * 0.75);\ncol *= 1.0 - groove * {};".format(
+""".format(mould=mould_code() + "col = lerp(col, {} * (0.7 + 0.6 * macro) * (0.75 + 0.5 * spot), plate);\ncol = lerp(col, {}, rim);\ncol *= 1.0 - groove * {};".format(
                f3(look.MOULD["iron"]), f3(look.MOULD["lip"]), num(look.MOULD["groove"])) if mould else "",
-           mould_rough="rough = lerp(rough, {} + 0.25 * spot, plate * (1.0 - pud) * 0.8);".format(num(look.MOULD["rough"])) if mould else "",
+           mould_rough="rough = lerp(lerp(lerp(rough, {} + 0.16 * spot, plate * (1.0 - pud)), {}, rim * (1.0 - pud)), 0.9, groove * (1.0 - pud));".format(num(look.MOULD["rough"]), num(look.MOULD["lip_rough"])) if mould else "",
            tile=num(f["tile"]), mean=f3(mean), sat=num(f["sat"]), albedo=f3(f["albedo"]), tone=num(f["tone"]), drift=num(f["drift"]),
            crack_from=num(1.0 - f["crack_share"]), crack_scale=num(f["crack_scale"]), crack_dark=num(1.0 - f["crack_dark"]), chip_gain=num(f["chip"]), edge_wear=num(f["edge_wear"]), gloss=num(f["slab_gloss"]),
            wear=f3(f["wear"]), moss=f3(f["moss"]), soot=soot, soot_color=f3(f["soot"]), joint=f3(f["joint"]),

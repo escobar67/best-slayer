@@ -234,33 +234,49 @@ def surface(m):
     principled(c, rough, m["metal"] * (1.0 - haze), S(nm.outputs[0]), (rgb(RENDER["fog_color"]), haze * H["gain"]))
 
 
-def mould(px, py, spot):
-    """Moule du Contremaître incrusté (même calcul que build_fonderie_kit.mould_code) : plaque, lèvre, rainure."""
+def mould(px, py):
+    """Moule du Contremaître incrusté (même calcul que build_fonderie_kit.mould_code) : plaque, arête, rainure, crasse, creux."""
     m = look.MOULD
     qy = S.math("ABSOLUTE", py)
-    iron = None
+    iron = run = None
     for x, y, hx, hy, deg, r, flare in [m["runner"]] + list(m["parts"]):
         ca, sa = math.cos(math.radians(deg)), math.sin(math.radians(deg))
         ox, oy = px - x, qy - y
-        ax = S.math("ABSOLUTE", ox * ca + oy * sa) - (hx - r)
-        along = S.math("MAXIMUM", S.math("MINIMUM", (ox * ca + oy * sa) / hx, 1.0), -1.0)
-        ay = S.math("ABSOLUTE", oy * ca - ox * sa) - (1.0 + along * flare) * hy + r
+        lx, ly = ox * ca + oy * sa, oy * ca - ox * sa
+        ax = S.math("ABSOLUTE", lx) - (hx - r)
+        along = S.math("MAXIMUM", S.math("MINIMUM", lx / hx, 1.0), -1.0)
+        ay = S.math("ABSOLUTE", ly) - (1.0 + along * flare) * hy + r
         ux, uy = S.math("MAXIMUM", ax, 0.0), S.math("MAXIMUM", ay, 0.0)
         d = S.math("SQRT", ux * ux + uy * uy) + S.math("MINIMUM", S.math("MAXIMUM", ax, ay), 0.0) - r
-        iron = d if iron is None else S.math("MINIMUM", iron, d)
+        side = S.math("GREATER_THAN", ax, ay)
+        go = lx + (ly - lx) * side
+        if iron is None:
+            iron, run = d, go
+        else:
+            run = run + (go - run) * S.math("LESS_THAN", d, iron)
+            iron = S.math("MINIMUM", iron, d)
     slot = None
     for x, y, hx, hy, deg in m["slots"]:
         ca, sa = math.cos(math.radians(deg)), math.sin(math.radians(deg))
         ox, oy = px - x, qy - y
         d = S.math("MAXIMUM", S.math("ABSOLUTE", ox * ca + oy * sa) - hx, S.math("ABSOLUTE", oy * ca - ox * sa) - hy)
         slot = d if slot is None else S.math("MINIMUM", slot, d)
-    hold = (m["calm"] + (1.0 - m["calm"]) * step(m["calm_from"], m["calm_to"], S.math("SQRT", px * px + py * py))) \
-        * (0.55 + 0.45 * step(0.34, 0.6, noise(vec(px + 2.2, py + 2.2), 0.31, 4.0)))
-    plate = (1.0 - step(-0.02, 0.02, iron)) * hold
-    lip = ((1.0 - step(0.06, 0.11, S.math("ABSOLUTE", iron))) * 0.95 + (1.0 - step(0.02, 0.045, S.math("ABSOLUTE", iron + 0.42))) * 0.45) * hold \
-        * step(0.36, 0.56, noise(vec(px + 0.6, py + 0.6), 1.7, 3.0))
-    groove = S.math("MAXIMUM", 1.0 - step(0.02, 0.05, S.math("ABSOLUTE", iron + 0.09)), (1.0 - step(-0.02, 0.03, slot)) * 1.6) * hold
-    return plate, lip, groove
+    near = lambda half, soft, x: 1.0 - step(half - soft, half + soft, S.math("ABSOLUTE", x))
+    hold = m["calm"] + (1.0 - m["calm"]) * step(m["calm_from"], m["calm_to"], S.math("SQRT", px * px + py * py))
+    pitch, inset, radius = m["bolt"]
+    bx, by = (S.math("FRACT", run / pitch + 0.5) - 0.5) * pitch, iron + inset
+    bolt = S.math("SQRT", bx * bx + by * by)
+    pitch, half, reach = m["lug"]
+    iron = S.math("MINIMUM", iron, S.math("MAXIMUM", S.math("ABSOLUTE", S.math("FRACT", run / pitch) - 0.5) * pitch - half, S.math("ABSOLUTE", iron - reach * 0.5) - reach * 0.6))
+    plate = (1.0 - step(-0.008, 0.008, iron)) * hold
+    head = (1.0 - step(radius - 0.005, radius + 0.005, bolt)) * hold
+    inside = S.math("LESS_THAN", iron, 0.0)
+    lip = S.math("MAXIMUM", near(m["lip_half"], 0.004, iron), near(0.011, 0.003, slot - 0.012) * inside)
+    lip = S.math("MAXIMUM", lip * (0.45 + 0.55 * step(0.38, 0.56, noise(vec(px + 0.6, py + 0.6), 1.7, 3.0))) * hold, head * 0.75)
+    dent = near(m["groove_half"] * 0.9, m["groove_half"] * 0.2, iron + m["groove_at"])
+    groove = S.math("MAXIMUM", S.math("MAXIMUM", dent, 1.0 - step(-0.004, 0.004, slot)), near(0.017, 0.005, bolt - radius - 0.012)) * hold
+    grime = (1.0 - step(0.0, 0.16, iron)) * (1.0 - inside) * hold
+    return plate, lip, groove, grime
 
 
 def floor(joint):
@@ -292,11 +308,12 @@ def floor(joint):
     # mousse des bords, suie autour des îlots et des feux
     edge = S.math("MAXIMUM", S.math("ABSOLUTE", px), S.math("ABSOLUTE", py))
     c = cmix(c, f["moss"], step(0.52, 0.7, spot * 0.5 + noise(flat, 0.45, 3.0) * 0.6) * step(f["moss_from"], f["moss_to"], edge) * 0.8)
-    plate = 0.0
+    plate = groove = lip = 0.0
     if not DEBORDEMENT:
-        plate, lip, groove = mould(px, py, spot)
-        c = cmix(c, cscale(cscale(vec(*look.MOULD["iron"]), 0.7 + 0.6 * macro), 0.75 + 0.5 * spot), plate * 0.94)
-        c = cscale(cmix(c, look.MOULD["lip"], lip * 0.75), 1.0 - groove * look.MOULD["groove"])
+        plate, lip, groove, grime = mould(px, py)
+        c = cscale(c, 1.0 - 0.45 * grime)
+        c = cmix(c, cscale(cscale(vec(*look.MOULD["iron"]), 0.7 + 0.6 * macro), 0.75 + 0.5 * spot), plate)
+        c = cscale(cmix(c, look.MOULD["lip"], lip), 1.0 - groove * look.MOULD["groove"])
     soot = 0.0
     spots = [(i["pos"], max(i["size"][0], i["size"][2]) * 0.5) for i in ARENA["islands"]["items"]]
     for (gx, gz), r in spots:
@@ -317,8 +334,11 @@ def floor(joint):
     rough = rough + (f["rough_wet"] - rough) * wet
     rough = (rough + (f["puddle_rough"] - rough) * pud + (crack + chip) * 0.25 + (1.0 - sharp) * f["wear_rough"]).sat()
     if not DEBORDEMENT:
-        rough = rough + (look.MOULD["rough"] + 0.25 * spot - rough) * (plate * (1.0 - pud) * 0.8)
-    bump = S.node("ShaderNodeBump", {"Strength": 0.7, "Distance": 0.014, "Height": 1.0 - crack * 0.6 - chip * 0.4})
+        dry = 1.0 - pud
+        rough = rough + (look.MOULD["rough"] + 0.16 * spot - rough) * (plate * dry)
+        rough = rough + (look.MOULD["lip_rough"] - rough) * (lip * dry)
+        rough = rough + (0.9 - rough) * (groove * dry)
+    bump = S.node("ShaderNodeBump", {"Strength": 0.7, "Distance": 0.014, "Height": 1.0 - crack * 0.6 - chip * 0.4 - groove})
     nm = S.node("ShaderNodeNormalMap", {"Strength": f["normal"] * (1.0 - pud), "Color": tex(f["tex"], "normal", uv, False)}, uv_map="UVMap")
     S.put(bump.inputs["Normal"], S(nm.outputs[0]))
     lean = cscale(vec(ra - 0.5, rb - 0.5), 2.0 * f["slab_tilt"] * (1.0 - pud))
@@ -897,19 +917,25 @@ def horde(sc, grains, co, a):
     from PIL import Image
     import OpenEXR
     sc.view_layers[0].use_pass_object_index = True
+    sc.view_layers[0].use_pass_diffuse_color = sc.view_layers[0].use_pass_glossy_color = True
     crowd = foule.Crowd(ARENA["half"])
+    if foule.rim("fonderie"):   # le contour remplace l'appoint fixe (BSArenaStage::SpawnCharacterFill)
+        for o in [o for o in bpy.data.objects if o.name.startswith("Personnages")]:
+            bpy.data.objects.remove(o)
     for name in a.vues or foule.VIEWS:
         eye, fwd, right = camera(*foule.VIEWS[name], foule.PITCH)
         co.location, co.rotation_mode, co.rotation_quaternion = eye, "QUATERNION", fwd.to_track_quat("-Z", "Y")
         crowd.show(name)
-        foule.follow_lights(crowd.cast, fwd, foule.rim("fonderie"), lambda c: rgb(c))
+        foule.follow_lights(crowd, fwd, foule.rim("fonderie"), lambda c: rgb(c))
         place_grains(sc, grains, eye, fwd, right)
         exr, png = os.path.join(tempfile.mkdtemp(), "v.exr"), os.path.join(a.dossier, "foule_fonderie_{}.png".format(name))
         sc.render.filepath = exr
         bpy.ops.render.render(write_still=True)
         develop(exr, png, eye, fwd, right)
-        index = next(v.pixels for p in OpenEXR.File(exr).parts for k, v in p.channels.items() if "Index" in k and "aterial" not in k)
-        m = foule.measure(np.asarray(Image.open(png).convert("RGB"), "f") / 255, index)
+        ch = {k: v.pixels for p in OpenEXR.File(exr).parts for k, v in p.channels.items()}
+        index = next(v for k, v in ch.items() if "Index" in k and "aterial" not in k)
+        own = sum(next(v for k, v in ch.items() if w in k)[..., :3] for w in ("Diffuse Color", "Glossy Color"))
+        m = foule.measure(np.asarray(Image.open(png).convert("RGB"), "f") / 255, index, own, crowd.who)
         foule.record(os.path.join(a.dossier, "mesures.json"), "fonderie_" + name, m)
         print(foule.tell("fonderie " + name, m), flush=True)
 

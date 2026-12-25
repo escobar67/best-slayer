@@ -64,8 +64,12 @@ MOULD = {
     # fentes noires : grille du foyer dans le torse, doigts, lames des jambières
     "slots": ((11.7, 0.0, 2.0, 0.13, 0), (11.7, 0.85, 1.9, 0.13, 0), (11.7, 1.7, 1.6, 0.13, 0), (-3.4, 11.2, 0.8, 0.07, -4), (-3.4, 12.1, 0.8, 0.07, -4), (-12.6, 4.1, 3.6, 0.1, 5),
               (14.0, 5.5, 0.1, 2.1, 24), (3.2, 10.9, 0.1, 1.0, -8), (18.5, 0.45, 0.1, 0.35, 0)),
-    "iron": (0.030, 0.0205, 0.0155), "lip": (0.175, 0.160, 0.140), "groove": 0.6, "rough": 0.33,
-    "calm_from": 3.0, "calm_to": 10.0, "calm": 0.38,   # au centre, le motif s'efface : les zones de danger y restent seules
+    # fonte plus sombre et plus lisse que la pierre, arête polie par les pas, rainure où la suie s'est tassée (demi-largeurs en m)
+    "iron": (0.0175, 0.0135, 0.0110), "lip": (0.074, 0.068, 0.060), "groove": 0.86, "rough": 0.25, "lip_rough": 0.2,
+    "lip_half": 0.0175, "groove_at": 0.046, "groove_half": 0.025, "bump": 0.55,
+    # boulons le long du bord (pas, retrait, rayon) et ergots qui verrouillent chaque pièce dans la pierre (pas, demi-largeur, saillie)
+    "bolt": (0.8, 0.2, 0.052), "lug": (2.4, 0.10, 0.12),
+    "calm_from": 3.0, "calm_to": 9.0, "calm": 0.55,   # au centre, le motif se fait discret : les zones de danger y restent seules
 }
 
 FLOOR = {
