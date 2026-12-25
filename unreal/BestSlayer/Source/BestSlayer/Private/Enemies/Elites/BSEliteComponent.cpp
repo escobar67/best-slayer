@@ -120,11 +120,12 @@ bool UBSEliteComponent::Promote(FName TypeId, int32 AISeed, FBSEnemyData& Data, 
 	Body->AddActorWorldOffset(FVector(0.f, 0.f, HalfHeight * (Scale - 1.f)), false, nullptr, ETeleportType::TeleportPhysics);
 	// Au-dessus de tout le modèle : les ailes relevées du Volant ne cachent plus son nom
 	const ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(Body);
-	BuildLabel(FMath::Max(HalfHeight * Scale, Enemy ? (Enemy->GetModelTopCm() - HalfHeight) * Scale : 0.f));
+	HeadCm = FMath::Max(2.f * HalfHeight, Enemy ? Enemy->GetModelTopCm() : 0.f) * Scale;
+	BuildLabel();
 	return true;
 }
 
-void UBSEliteComponent::BuildLabel(float HeadCm)
+void UBSEliteComponent::BuildLabel()
 {
 	if (Worn.First.IsEmpty())
 	{
@@ -160,8 +161,21 @@ void UBSEliteComponent::BuildLabel(float HeadCm)
 	LabelComponent->SetCastShadow(false);
 	LabelComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	LabelComponent->RegisterComponent();
-	LabelComponent->SetWorldLocation(GetOwner()->GetActorLocation() + FVector(0.f, 0.f, HeadCm + LabelLiftCm));
+	PlaceLabel(0.0);
 	SetComponentTickEnabled(true);
+}
+
+void UBSEliteComponent::PlaceLabel(double TrophyTopCm)
+{
+	const ACharacter* Body = Cast<ACharacter>(GetOwner());
+	if (!LabelComponent || !Body) { return; }
+	LabelAtCm = static_cast<float>(BSEliteStack::LabelCm(HeadCm, TrophyTopCm, LabelLiftCm));
+	LabelComponent->SetWorldLocation(Body->GetActorLocation() + FVector(0.f, 0.f, LabelAtCm - Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
+}
+
+double UBSEliteComponent::GetCardFromCm() const
+{
+	return BSEliteStack::CardFromCm(HeadCm, LabelAtCm, LabelLiftCm);
 }
 
 void UBSEliteComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
@@ -214,6 +228,9 @@ void UBSEliteComponent::PlantTrophy()
 		return; // le modèle peut arriver après la promotion
 	}
 	bTrophySought = true;
+	// Les grands modèles dépassent leur capsule (coiffe du Soigneur, compas de l'Arpenteur) : leur nom passe au-dessus d'eux
+	HeadCm = FMath::Max(HeadCm, static_cast<float>(Model->GetImportedBounds().GetBox().Max.Z * Body->GetRelativeScale3D().Z) * GetBodyScale());
+	PlaceLabel(0.0);
 	FBSEliteTrophy Spot;
 	if (!Spot.Load(Shared->GetTrophies(), Enemy->EnemyId.ToString()))
 	{
@@ -263,14 +280,7 @@ void UBSEliteComponent::PlantTrophy()
 		}
 	}
 	Trophy->SetVisibility(Body->IsVisible());
-	if (LabelComponent)
-	{
-		const double Top = static_cast<double>(Enemy->GetActorLocation().Z) + Spot.InBody(1.0).Z * GetBodyScale() - static_cast<double>(Enemy->GetSimpleCollisionHalfHeight())
-			+ Arms->GetBounds().GetBox().Max.Z * static_cast<double>(Spot.Size * GetBodyScale());
-		FVector At = LabelComponent->GetComponentLocation();
-		At.Z = FMath::Max(At.Z, Top + static_cast<double>(LabelLiftCm) * 0.5);
-		LabelComponent->SetWorldLocation(At);
-	}
+	PlaceLabel(Spot.TopCm(Arms->GetBounds().GetBox().Max.Z, static_cast<double>(GetBodyScale())));
 }
 
 void UBSEliteComponent::SetLabelShown(bool bShown)

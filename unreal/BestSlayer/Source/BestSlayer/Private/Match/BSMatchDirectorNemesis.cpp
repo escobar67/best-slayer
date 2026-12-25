@@ -33,6 +33,13 @@ namespace BSMatchNemesisDetail
 		const double Model = static_cast<double>(Enemy.GetModelTopCm() * (Elite ? Elite->GetBodyScale() : 1.f));
 		return FMath::Max(Model, 2.0 * static_cast<double>(Enemy.GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
 	}
+
+	/** D'où compter la hauteur de la carte : au-dessus des trophées et de l'étiquette d'un Élite. */
+	FVector CardFrom(const ABSEnemyBase& Enemy)
+	{
+		const UBSEliteComponent* Elite = Enemy.FindComponentByClass<UBSEliteComponent>();
+		return Enemy.GetFeet() + FVector(0.0, 0.0, FMath::Max(TallOf(Enemy), Elite ? Elite->GetCardFromCm() : 0.0));
+	}
 }
 
 FLinearColor ABSMatchDirector::NemesisCardTint() const
@@ -76,7 +83,7 @@ void ABSMatchDirector::MeetNemesis(ABSEnemyBase& Enemy)
 		const BSEnemyFx::FView View{Camera, static_cast<float>(Self->GetWorld()->GetTimeSeconds()), Ref};
 		const FVector Feet = Self->GetFeet();
 		const double Tall = BSMatchNemesisDetail::TallOf(*Self);
-		const FVector At = BSNemesisFx::Aloft(Feet + FVector(0.0, 0.0, Tall), Self->GetVelocity(), View.TimeS);
+		const FVector At = BSNemesisFx::Aloft(BSMatchNemesisDetail::CardFrom(*Self), Self->GetVelocity(), View.TimeS);
 		BSNemesisFx::Held(Glow, Dust, At, Feet + FVector(0.0, 0.0, Tall * 0.72) + Self->GetActorRightVector() * 28.0, Tint, View);
 	});
 }
@@ -98,7 +105,7 @@ void ABSMatchDirector::AvengeOnNemesis(const ABSEnemyBase& Enemy)
 	ABSVfxWorld* Vfx = ABSVfxWorld::Find(this);
 	const AActor* Hero = Rig.IsValid() ? Rig->GetOwner() : nullptr;
 	if (!Vfx || !Hero) { return; }
-	const FVector From = Enemy.GetFeet() + FVector(0.0, 0.0, BSMatchNemesisDetail::TallOf(Enemy) + static_cast<double>(BSNemesisFx::LiftCm));
+	const FVector From = BSMatchNemesisDetail::CardFrom(Enemy) + FVector(0.0, 0.0, static_cast<double>(BSNemesisFx::LiftCm));
 	Vfx->SetOverlay(BSMatchNemesisDetail::Overlay, [WeakHero = TWeakObjectPtr<const AActor>(Hero), From, Tint = NemesisCardTint(), Ref = Vfx->GetEnergyRef(), Born = GetWorld()->GetTimeSeconds()](const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust)
 	{
 		const AActor* To = WeakHero.Get();

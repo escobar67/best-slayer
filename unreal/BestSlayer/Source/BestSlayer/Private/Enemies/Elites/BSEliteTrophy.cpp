@@ -29,3 +29,19 @@ FVector FBSEliteTrophy::Up() const
 	const double Lean = FMath::DegreesToRadians(static_cast<double>(LeanDeg));
 	return FVector(0.0, -FMath::Sin(Lean), FMath::Cos(Lean));
 }
+
+double FBSEliteTrophy::TopCm(double ArmsTopCm, double Grown) const
+{
+	return (AtM.Z * 100.0 + ArmsTopCm * static_cast<double>(Size)) * Grown;
+}
+
+double BSEliteStack::LabelCm(double HeadCm, double TrophyTopCm, double LiftCm)
+{
+	return FMath::Max(HeadCm + LiftCm, TrophyTopCm + LiftCm * 0.5);
+}
+
+double BSEliteStack::CardFromCm(double HeadCm, double LabelAtCm, double LiftCm)
+{
+	constexpr double SwayCm = 6.0; // la carte se balance de 5 cm
+	return FMath::Max(HeadCm, LabelAtCm - LiftCm + SwayCm);
+}

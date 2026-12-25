@@ -1,6 +1,7 @@
 // Personnages détachés du décor (audit V8). Cloud : unreal/tools/cloud-tests/run.sh horde.
 
 #include "BSTestMacros.h"
+#include "Enemies/BSNemesisFx.h"
 #include "Enemies/Elites/BSEliteTrophy.h"
 #include "Hero/Common/BSFlatJson.h"
 #include "Presentation/BSCharacterRim.h"
@@ -85,5 +86,37 @@ BS_TEST(FBSEliteTrophyTest, "BestSlayer.Horde.Elite.TropheesSurChaqueType")
 	}
 	FBSEliteTrophy None;
 	BS_FALSE("Type sans réglage : rien", None.Load(Json, TEXT("inconnu")));
+	BS_PASS;
+}
+
+BS_TEST(FBSEliteStackTest, "BestSlayer.Horde.Elite.CarteTropheesEtEtiquetteSansGene")
+{
+	FBSFlatJson Json;
+	BS_TRUE("trophees_elite.json se lit", BSRimTestKit::Read(Json, TEXT("trophees_elite.json")));
+	// Hauteurs du jeu (tools/models.json) ; pointe de la hallebarde dans prp_trophees_elite.glb ; Élite 1,6 fois plus grand
+	struct FTall { const TCHAR* Type; double Metres; };
+	const FTall Tall[] = {{TEXT("faucheur"), 2.0}, {TEXT("tank"), 2.13}, {TEXT("petard"), 1.1}, {TEXT("tireur"), 1.7}, {TEXT("fissureur"), 1.2}, {TEXT("soigneur"), 2.86}, {TEXT("volant"), 2.25},
+		{TEXT("arpenteur"), 3.34}, {TEXT("bourdon"), 2.58}, {TEXT("glaneur"), 3.12}};
+	constexpr double Lift = 45.0, HalfLetters = 13.0, ArmsTop = 134.9, Grown = 1.6;
+	int32 Raised = 0;
+	for (const FTall& One : Tall)
+	{
+		FBSEliteTrophy Spot;
+		BS_TRUE("Réglage du type", Spot.Load(Json, One.Type));
+		const double Head = One.Metres * 100.0 * Grown, Arms = Spot.TopCm(ArmsTop, Grown);
+		const double Label = BSEliteStack::LabelCm(Head, Arms, Lift);
+		BS_TRUE("L'étiquette passe au-dessus de la tête et des trophées", Label - HalfLetters >= Head && Label - HalfLetters >= Arms);
+		const double From = BSEliteStack::CardFromCm(Head, Label, Lift);
+		// La carte se balance : son coin le plus bas est celui du creux
+		for (float T = 0.f; T < 4.f; T += 0.1f)
+		{
+			const double Low = From + static_cast<double>(BSNemesisFx::LiftCm + 5.f * FMath::Sin(T * 1.9f) - BSNemesisFx::HalfHeightCm);
+			BS_TRUE("La carte passe au-dessus de l'étiquette", Low > Label + HalfLetters);
+		}
+		BS_TRUE("Et reste tout près : jamais plus d'un mètre de vide", From + static_cast<double>(BSNemesisFx::LiftCm - BSNemesisFx::HalfHeightCm) - Label < 100.0);
+		Raised += Arms > Head ? 1 : 0;
+	}
+	BS_TRUE("Presque partout les trophées dépassent la tête : sans la règle, la carte les coupait", Raised >= 8);
+	BS_NEAR("Sans trophées ni étiquette : au-dessus de la tête, comme avant", static_cast<float>(BSEliteStack::CardFromCm(200.0, 0.0, Lift)), 200.f, 0.01f);
 	BS_PASS;
 }

@@ -28,4 +28,15 @@ struct BESTSLAYER_API FBSEliteTrophy
 	FVector InBody(double BodyScale) const;
 	/** Vers où pointe la hampe dans ce même repère. */
 	FVector Up() const;
+	/** Pointe des armes au-dessus des pieds (cm), corps d'Élite grandi de Grown ; ArmsTopCm : haut du modèle des trophées. */
+	double TopCm(double ArmsTopCm, double Grown) const;
 };
+
+/** Ce qui se lit au-dessus d'un Élite, du bas vers le haut : corps, trophées, étiquette, carte volée. En cm au-dessus des pieds. */
+namespace BSEliteStack
+{
+	/** Milieu de l'étiquette : LiftCm au-dessus de la tête, ou juste au-dessus des trophées s'ils montent plus haut. TrophyTopCm : 0 sans trophées. */
+	BESTSLAYER_API double LabelCm(double HeadCm, double TrophyTopCm, double LiftCm);
+	/** D'où compter la hauteur de la carte volée (BSNemesisFx::Aloft) : la tête, ou plus haut si l'étiquette est montée. LabelAtCm : 0 sans étiquette. */
+	BESTSLAYER_API double CardFromCm(double HeadCm, double LabelAtCm, double LiftCm);
+}
