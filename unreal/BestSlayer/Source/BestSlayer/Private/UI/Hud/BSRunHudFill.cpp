@@ -2,6 +2,7 @@
 #include "Core/BSLangue.h"
 
 #include "Progression/BSStatTools.h"
+#include "UI/BSCardArt.h"
 #include "UI/Menus/BSMenuDraw.h"
 #include "UI/Menus/BSMenuPause.h"
 
@@ -161,11 +162,27 @@ void BSRunHudFill::AddForge(TArray<FBSRunHudMutator>& Out, const TArray<FBSForge
 	for (const FBSForgeNote& N : Notes) { Out.Add(FBSRunHudMutator{N.Name, N.Effect, FBSMenuColor::Hex(0xE8A25Au)}); }
 }
 
-TArray<FBSRunHudMutator> BSRunHudFill::Active(const FBSMutatorSet& Mutators)
+TArray<FBSRunHudMutator> BSRunHudFill::Active(const FBSMutatorSet& Mutators, const FBSFlatJson& CardArt)
 {
 	TArray<FBSRunHudMutator> Out;
-	for (const FBSMutatorDef& M : Mutators.Active()) { Out.Add(FBSRunHudMutator{BSLangue::Tr(M.Label), BSLangue::Tr(M.Description)}); }
+	for (const FBSMutatorDef& M : Mutators.Active())
+	{
+		FBSRunHudMutator Line{BSLangue::Tr(M.Label), BSLangue::Tr(M.Description)};
+		Line.Emblem = BSCardArt::Mutator(CardArt, M.Id);
+		Out.Add(Line);
+	}
 	return Out;
+}
+
+bool BSRunHudFill::RulesMoved(const FBSMutatorSet& Mutators, TArray<FString>& Seen)
+{
+	const auto& Now = Mutators.Active();
+	bool bSame = Seen.Num() == Now.Num();
+	for (int32 I = 0; bSame && I < Now.Num(); ++I) { bSame = Seen[I] == Now[I].Id; }
+	if (bSame) { return false; }
+	Seen.Reset();
+	for (const FBSMutatorDef& M : Now) { Seen.Add(M.Id); }
+	return true;
 }
 
 void BSRunHudFill::Pause(FBSMenuRun& Out, const TArray<FBSRunHudStatRow>& Rows, const TArray<FBSRunHudMutator>& Forms, const TArray<FBSRunHudMutator>& Mutators)
@@ -180,8 +197,8 @@ void BSRunHudFill::Pause(FBSMenuRun& Out, const TArray<FBSRunHudStatRow>& Rows, 
 	}
 	Out.Forms.Reset();
 	Out.Mutators.Reset();
-	for (const FBSRunHudMutator& M : Forms) { Out.Forms.Add(FBSMenuNote{M.Name, M.Effect, M.Color}); }
-	for (const FBSRunHudMutator& M : Mutators) { Out.Mutators.Add(FBSMenuNote{M.Name, M.Effect, M.Color}); }
+	for (const FBSRunHudMutator& M : Forms) { Out.Forms.Add(FBSMenuNote{M.Name, M.Effect, M.Color, M.Emblem}); }
+	for (const FBSRunHudMutator& M : Mutators) { Out.Mutators.Add(FBSMenuNote{M.Name, M.Effect, M.Color, M.Emblem}); }
 }
 
 FBSRunOfferExtra BSRunHudFill::Extra(const FBSPlayerProgress& Player, const FBSItemDef& Def, const FBSFlatJson& CardArt, const FBSRunHudStatBook& Book,
@@ -189,6 +206,7 @@ FBSRunOfferExtra BSRunHudFill::Extra(const FBSPlayerProgress& Player, const FBSI
 {
 	FBSRunOfferExtra Out;
 	Out.Emblem = BSRunHudArt::Emblem(CardArt, Def);
+	Out.Ground = CardArt.TextOr(TEXT("ground"), FString());
 	if (Stats) { Out.Previews = Book.Preview(*Stats, StatsJson, Def, Player.Specials.Count(TEXT("twin_boomerang"))); }
 	if (Def.IsBlend())
 	{

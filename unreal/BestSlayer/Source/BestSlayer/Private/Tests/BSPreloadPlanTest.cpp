@@ -2,6 +2,7 @@
 
 #include "BSTestMacros.h"
 #include "Loading/BSPreloadPlan.h"
+#include "UI/BSCardArt.h"
 #include "UI/Hud/BSRunHudStats.h"
 #include "UI/Menus/BSMenuLoading.h"
 
@@ -218,6 +219,44 @@ BS_TEST(FBSCardArtAheadTest, "BestSlayer.Livrable.Cards.ArtAhead")
 	BS_EQ("aucune carte ne lit son image en s'ouvrant", Late, 0);
 	BS_TRUE("la liste reste celle des cartes", Ahead.Num() > 50 && Ahead.Num() < 90);
 	std::printf("        %d images de cartes prêtes avant la première offre\n", Ahead.Num());
+	BS_PASS;
+}
+
+BS_TEST(FBSCardArtByModeTest, "BestSlayer.Livrable.Cards.ArtByMode")
+{
+	using namespace BSPreloadPlanTestKit;
+	const FBSFlatJson Art = FromFixture(BSLivrableFixture::OwnArt);
+	const FBSFlatJson Loot = FromFixture(BSLivrableFixture::Loot);
+	const TArray<FString> Whole = BSRunHudArt::AllEmblems(Art, &Loot);
+	const TArray<FString> Duel = BSRunHudArt::AllEmblems(Art, &Loot, BSRunHudArt::EFor::Duel);
+	// Tous les mutateurs : aucun ne se lit pour la première fois à l'écran
+	int32 Mutators = 0;
+	for (const FBSFlatJson::FEntry& E : Art.Entries)
+	{
+		if (!E.Key.StartsWith(TEXT("mutators."))) { continue; }
+		++Mutators;
+		const FString Picture = BSCardArt::Mutator(Art, E.Key.Mid(9, 99));
+		BS_TRUE("mutateur préparé", Whole.Contains(Picture));
+		BS_FALSE("pas de mutateur en duel", Duel.Contains(Picture));
+	}
+	BS_TRUE("les mutateurs du jeu", Mutators > 20);
+	for (const TCHAR* Hero : {TEXT("fantassin"), TEXT("severe"), TEXT("breche"), TEXT("demain_9")})
+	{
+		const TArray<FString> Run = BSRunHudArt::AllEmblems(Art, &Loot, BSRunHudArt::EFor::Run, FString(Hero));
+		int32 Late = 0;
+		for (int32 I = 0; I < Loot.ArrayNum(TEXT("items")); ++I)
+		{
+			const FString Row = FBSFlatJson::Key(TEXT("items"), I);
+			FBSItemDef Item;
+			Item.Id = Loot.TextOr(FBSFlatJson::Key(Row, FString(TEXT("id"))), FString());
+			Item.Hero = Loot.TextOr(FBSFlatJson::Key(Row, FString(TEXT("hero"))), FString());
+			Item.Emblem = Loot.TextOr(FBSFlatJson::Key(Row, FString(TEXT("emblem"))), FString());
+			if ((Item.Hero.IsEmpty() || Item.Hero == FString(Hero)) && !Run.Contains(BSRunHudArt::Emblem(Art, Item))) { ++Late; }
+		}
+		BS_EQ("toute carte de ce héros est prête", Late, 0);
+		BS_TRUE("les autres héros et le PvP n'occupent pas la mémoire", Run.Num() * 10 < Whole.Num() * 7);
+		std::printf("        %s : %d images sur %d\n", *FString(Hero), Run.Num(), Whole.Num());
+	}
 	BS_PASS;
 }
 #endif

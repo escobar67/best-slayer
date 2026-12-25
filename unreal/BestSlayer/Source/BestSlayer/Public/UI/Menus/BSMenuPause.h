@@ -36,6 +36,8 @@ struct FBSMenuNote
 	FString Name;
 	FString Effect;
 	FBSMenuColor Color;
+	/** Image peinte, relative à assets/ui ; vide : une barre de couleur. */
+	FString Emblem = FString();
 };
 
 /** État de la partie au moment de la pause. Une valeur négative n'est pas connue du jeu : elle ne s'affiche pas. */

@@ -101,10 +101,23 @@ namespace BSMenuTexturesDetail
 
 	const TCHAR* const SmallTag = TEXT("@petit");
 
-	/** Version réduite pour les petites cases ; faux si l'image est déjà petite. Marche hors du fil de jeu. */
-	bool Reduce(const FImage& Big, FImage& OutSmall)
+	bool IsCard(const FString& Path) { return Path.Contains(TEXT("/Data/cards/emblem_")) || Path.Contains(TEXT("/Data/forge/mut_")); }
+
+	/** Petite image peinte pour elle-même (contour épais, sans étincelles) : dossier petit/ à côté, même nom. Vide : cette image n'en a pas. */
+	FString OwnSmall(const FString& Path)
+	{
+		if (!IsCard(Path)) { return FString(); }
+		const FString Full = FileOf(Path);
+		const FString Own = FPaths::Combine(FPaths::GetPath(Full), TEXT("petit"), FPaths::GetCleanFilename(Full));
+		return FPaths::FileExists(Own) ? Own : FString();
+	}
+
+	/** Version pour les petites cases ; faux si l'image est déjà petite. Marche hors du fil de jeu. */
+	bool Reduce(const FString& Path, const FImage& Big, FImage& OutSmall)
 	{
 		constexpr int32 Px = UBSMenuTextures::SmallPx;
+		const FString Own = OwnSmall(Path);
+		if (!Own.IsEmpty() && FImageUtils::LoadImage(*Own, OutSmall)) { return true; }
 		if (Big.SizeX <= Px || Big.SizeY <= 0) { return false; }
 		Big.ResizeTo(OutSmall, Px, FMath::Max(Px * Big.SizeY / Big.SizeX, 1), ERawImageFormat::BGRA8, EGammaSpace::sRGB);
 		return true;
@@ -130,6 +143,13 @@ const FSlateBrush* UBSMenuTextures::Keep(const FString& Name, UTexture2D* Textur
 	return Brush.Get();
 }
 
+const FSlateBrush* UBSMenuTextures::KeepBoth(const FString& Path, const FString& File, const FImage& Big, const FImage* Small)
+{
+	const FString Name = Path + BSMenuTexturesDetail::SmallTag;
+	if (Small != nullptr && !Brushes.Contains(Name)) { Keep(Name, FImageUtils::CreateTexture2DFromImage(*Small), File); }
+	return Brushes.Contains(Path) ? Brushes.FindRef(Path).Get() : Keep(Path, FImageUtils::CreateTexture2DFromImage(Big), File);
+}
+
 const FSlateBrush* UBSMenuTextures::Find(const FString& Path)
 {
 	if (const TSharedPtr<FSlateBrush>* Known = Brushes.Find(Path))
@@ -142,7 +162,28 @@ const FSlateBrush* UBSMenuTextures::Find(const FString& Path)
 	}
 	const FString Full = BSMenuTexturesDetail::FileOf(Path);
 	UBSRunPreload::NoteStall(this, Path);
-	return Keep(Path, !Path.IsEmpty() && FPaths::FileExists(Full) ? FImageUtils::ImportFileAsTexture2D(Full) : nullptr, Full);
+	Ahead.Remove(Path);
+	FImage Big;
+	FImage Small;
+	if (Path.IsEmpty() || !FPaths::FileExists(Full) || !FImageUtils::LoadImage(*Full, Big)) { return Keep(Path, nullptr, Full); }
+	return KeepBoth(Path, Full, Big, BSMenuTexturesDetail::Reduce(Path, Big, Small) ? &Small : nullptr);
+}
+
+bool UBSMenuTextures::IsComing(const FString& Path)
+{
+	if (OnTheWay.Contains(Path)) { return true; }
+	if (Ahead.Remove(Path) == 0) { return false; }
+	Ahead.Insert(Path, 0);
+	return true;
+}
+
+const FSlateBrush* UBSMenuTextures::Drawn(const FString& Path, float OnScreen)
+{
+	const bool bSmall = OnScreen <= static_cast<float>(SmallPx);
+	if (bSmall && BSMenuTexturesDetail::IsCard(Path)) { return FindSmall(Path); }
+	if (!Brushes.Contains(Path) && IsInGameThread() && IsComing(Path)) { return nullptr; }
+	const FSlateBrush* Big = Find(Path);
+	return bSmall && Big != nullptr && static_cast<float>(Big->ImageSize.X) > OnScreen * 2.5f ? FindSmall(Path) : Big;
 }
 
 void UBSMenuTextures::LoadAhead(const FString& Path)
@@ -174,7 +215,7 @@ void UBSMenuTextures::PumpAhead()
 			const TSharedPtr<FImage> Pixels = MakeShared<FImage>();
 			const TSharedPtr<FImage> Reduced = MakeShared<FImage>();
 			const bool bRead = FImageUtils::LoadImage(*Full, *Pixels);
-			const bool bReduced = bRead && BSMenuTexturesDetail::Reduce(*Pixels, *Reduced);
+			const bool bReduced = bRead && BSMenuTexturesDetail::Reduce(Path, *Pixels, *Reduced);
 			AsyncTask(ENamedThreads::GameThread, [Weak, Path, Full, Pixels, Reduced, bRead, bReduced]()
 			{
 				UBSMenuTextures* Self = Weak.Get();
@@ -183,16 +224,7 @@ void UBSMenuTextures::PumpAhead()
 					return;
 				}
 				Self->OnTheWay.Remove(Path);
-				// L'écran a pu s'ouvrir avant et la lire lui-même
-				if (bRead && !Self->Brushes.Contains(Path))
-				{
-					if (UTexture2D* Texture = FImageUtils::CreateTexture2DFromImage(*Pixels)) { Self->Keep(Path, Texture, Full); }
-				}
-				const FString Small = Path + BSMenuTexturesDetail::SmallTag;
-				if (bReduced && !Self->Brushes.Contains(Small))
-				{
-					if (UTexture2D* Texture = FImageUtils::CreateTexture2DFromImage(*Reduced)) { Self->Keep(Small, Texture, Full); }
-				}
+				if (bRead) { Self->KeepBoth(Path, Full, *Pixels, bReduced ? Reduced.Get() : nullptr); }
 				Self->PumpAhead();
 			});
 		});
@@ -206,21 +238,18 @@ const FSlateBrush* UBSMenuTextures::FindSmall(const FString& Path)
 	{
 		return Known->Get();
 	}
-	if (!IsInGameThread())
+	if (!IsInGameThread() || Brushes.Contains(Path))
 	{
-		return Find(Path); // écran de chargement : l'image entière est déjà là, la réduite peut-être pas
+		return Find(Path); // écran de chargement, ou image déjà petite : l'entière est là
 	}
-	const FString Full = BSMenuTexturesDetail::FileOf(Path);
-	UBSRunPreload::NoteStall(this, Name);
-	FImage Big;
+	if (IsComing(Path)) { return nullptr; }
+	// Une carte vue seulement en petit ne charge pas sa grande image
 	FImage Small;
-	if (!FImageUtils::LoadImage(*Full, Big) || !BSMenuTexturesDetail::Reduce(Big, Small))
-	{
-		const FSlateBrush* Same = Find(Path);
-		Brushes.Add(Name, Brushes.FindRef(Path)); // ne relit pas le fichier à chaque image
-		return Same;
-	}
-	return Keep(Name, FImageUtils::CreateTexture2DFromImage(Small), Full);
+	const FString Own = BSMenuTexturesDetail::OwnSmall(Path);
+	if (!Own.IsEmpty() && FImageUtils::LoadImage(*Own, Small)) { return Keep(Name, FImageUtils::CreateTexture2DFromImage(Small), Own); }
+	const FSlateBrush* Big = Find(Path);
+	const TSharedPtr<FSlateBrush> Both = Brushes.FindRef(Name);
+	return Both.IsValid() ? Both.Get() : Big;
 }
 
 void UBSMenuWidget::NativeOnInitialized()

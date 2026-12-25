@@ -55,6 +55,7 @@ if DEBORDEMENT:   # comme ABSPvpArena::BuildCourt : cour, îlots et décor calm�
                   bay_fill_color=fill["color"], bay_fill_cd=fill["energy"] * RENDER["alcove_cd_per_energy"], bay_fill_range_m=fill["range_m"])
 
 SANS_ENNEMIS = "--sans-ennemis" in sys.argv   # contrôle : masque des ennemis (contraste avec le fond)
+CHAMP = 102.0   # largeur du champ de la caméra de jeu (degrés) ; cartes/vues_arenes.py le resserre
 SANS_REFLETS = "--sans-reflets" in sys.argv   # contrôle : l'écart avec et sans reflets des lampes doit rester faible
 
 # vue : position du héros (x, z de Godot), lacet du regard (degrés, 0 = nord, 90 = est), tangage, figurants
@@ -813,7 +814,7 @@ def develop(exr, png, eye, fwd, right):
     h, w = z.shape
     # brouillard de hauteur exponentiel d'Unreal, couleur explicite
     up = np.array(right.cross(fwd))
-    t = math.tan(math.radians(51))
+    t = math.tan(math.radians(CHAMP / 2))
     xs, ys = np.meshgrid((np.arange(w) + .5) / w * 2 - 1, (1 - (np.arange(h) + .5) / h * 2) * h / w)
     ray = np.array(fwd)[None, None] + np.array(right)[None, None] * (xs * t)[..., None] + up[None, None] * (ys * t)[..., None]
     n = np.linalg.norm(ray, axis=-1)
@@ -882,7 +883,7 @@ def main():
     sc.render.image_settings.file_format = "OPEN_EXR_MULTILAYER"
     sc.view_layers[0].use_pass_z = True
     cam = bpy.data.cameras.new("cam")
-    cam.sensor_width, cam.angle, cam.clip_end = 36, math.radians(102), 3000
+    cam.sensor_width, cam.angle, cam.clip_end = 36, math.radians(CHAMP), 3000
     co = bpy.data.objects.new("cam", cam)
     sc.collection.objects.link(co)
     sc.camera = co

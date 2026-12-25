@@ -2,6 +2,7 @@
 #include "Core/BSLangue.h"
 
 #include "Progression/BSStatTools.h"
+#include "UI/BSCardArt.h"
 
 namespace BSRunHudStatsDetail
 {
@@ -212,42 +213,53 @@ FString BSRunHudFormat::Named(const FString& Template, const TArray<FString>& Pa
 
 // --- Emblèmes -------------------------------------------------------------------------------------------------------
 
-namespace BSRunHudArtDetail
-{
-	FString Path(const FString& Key) { return FString(TEXT("cards/emblem_")) + Key + FString(TEXT(".png")); }
-}
-
-TArray<FString> BSRunHudArt::AllEmblems(const FBSFlatJson& CardArt, const FBSFlatJson* Loot)
+TArray<FString> BSRunHudArt::AllEmblems(const FBSFlatJson& CardArt, const FBSFlatJson* Loot, EFor For, const FString& Hero)
 {
 	TArray<FString> Out;
-	const auto Put = [&Out](const FString& Key) 
+	const auto Once = [&Out](const FString& File) { if (!Out.Contains(File)) { Out.Add(File); } };
+	const auto Put = [&Once, &CardArt](const FString& Key) { Once(BSCardArt::File(CardArt, Key)); };
+	// Objets du butin, avec le héros à qui chacun est réservé
+	const FString Items = FString(TEXT("items."));
+	TMap<FString, FString> Owners;
+	for (int32 I = 0; Loot && I < Loot->ArrayNum(TEXT("items")); ++I)
 	{
-		const FString File = BSRunHudArtDetail::Path(Key);
-		if (!Out.Contains(File)) { Out.Add(File); }
-	};
+		const FString Row = FBSFlatJson::Key(TEXT("items"), I);
+		const FString Owner = Loot->TextOr(FBSFlatJson::Key(Row, FString(TEXT("hero"))), FString());
+		Owners.Add(Loot->TextOr(FBSFlatJson::Key(Row, FString(TEXT("id"))), FString()), Owner);
+		const FString Own = Loot->TextOr(FBSFlatJson::Key(Row, FString(TEXT("emblem"))), FString());
+		if (!Own.IsEmpty() && (Hero.IsEmpty() || Owner.IsEmpty() || Owner == Hero)) { Once(Own); }
+	}
 	Put(CardArt.TextOr(TEXT("fallback"), TEXT("defaut")));
 	Put(CardArt.TextOr(TEXT("unique"), TEXT("unique")));
 	const TArray<FString> Kits = CardArt.Texts(TEXT("hero_kits"));
 	for (const FBSFlatJson::FEntry& Entry : CardArt.Entries)
 	{
 		if (Entry.bIsNumber) { continue; }
-		const bool bHero = Entry.Key.StartsWith(TEXT("heroes."));
-		if (bHero) { for (const FString& Piece : Kits) { Put(Entry.Text + FString(TEXT("_")) + Piece); } }
-		if (bHero || Entry.Key.StartsWith(TEXT("families.")) || Entry.Key.StartsWith(TEXT("items."))) { Put(Entry.Text); }
+		if (Entry.Key.StartsWith(TEXT("heroes.")))
+		{
+			if (!Hero.IsEmpty() && Entry.Key != FString(TEXT("heroes.")) + Hero) { continue; }
+			for (const FString& Piece : Kits) { Put(Entry.Text + FString(TEXT("_")) + Piece); }
+			Put(Entry.Text);
+		}
+		else if (Entry.Key.StartsWith(Items))
+		{
+			const FString* Owner = Owners.Find(Entry.Key.Mid(Items.Len(), Entry.Key.Len() - Items.Len()));
+			if (For == EFor::Run && Loot && !Owner) { continue; } // objet du PvP
+			if (Owner && !Owner->IsEmpty() && !Hero.IsEmpty() && *Owner != Hero) { continue; }
+			Put(Entry.Text);
+		}
+		else if (Entry.Key.StartsWith(TEXT("families.")) || Entry.Key.StartsWith(TEXT("uniques.")) || (For == EFor::All && Entry.Key.StartsWith(TEXT("mutators.")))) { Put(Entry.Text); }
 	}
-	for (int32 I = 0; Loot && I < Loot->Entries.Num(); ++I)
-	{
-		const FBSFlatJson::FEntry& Entry = Loot->Entries[I];
-		if (!Entry.bIsNumber && Entry.Key.StartsWith(TEXT("items.")) && Entry.Key.EndsWith(TEXT(".emblem"))) { Out.Add(Entry.Text); }
-	}
+	const FString Ground = CardArt.TextOr(TEXT("ground"), FString());
+	if (!Ground.IsEmpty()) { Out.Add(Ground); }
 	return Out;
 }
 
 FString BSRunHudArt::Emblem(const FBSFlatJson& CardArt, const FBSItemDef& Item)
 {
 	if (!Item.Emblem.IsEmpty()) { return Item.Emblem; }
-	using BSRunHudArtDetail::Path;
-	if (Item.IsUnique()) { return Path(CardArt.TextOr(TEXT("unique"), TEXT("unique"))); }
+	const auto Path = [&CardArt](const FString& Name) { return BSCardArt::File(CardArt, Name); };
+	if (Item.IsUnique()) { return BSCardArt::Unique(CardArt, Item.Name); }
 	FString Key;
 	if (CardArt.Text(FString(TEXT("items.")) + Item.Id, Key)) { return Path(Key); }
 	if (!Item.Hero.IsEmpty() && CardArt.Text(FString(TEXT("heroes.")) + Item.Hero, Key))

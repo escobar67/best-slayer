@@ -22,7 +22,10 @@ FString BSDataTuning::FileFor(const FString& DataPath)
 	const FString Root = UBSGameDataSubsystem::ResolveDataDirectory() + TEXT("/");
 	FString Full = FPaths::ConvertRelativePathToFull(DataPath);
 	FPaths::NormalizeFilename(Full);
-	return Full.StartsWith(Root) ? Directory() / Full.RightChop(Root.Len()) : FString();
+	if (Full.StartsWith(Root)) { return Directory() / Full.RightChop(Root.Len()); }
+	// Listes d'images d'assets/ui : mêmes règles, dans reglages/ui
+	const FString Ui = BSGamePaths::Asset(TEXT("ui")) + TEXT("/");
+	return Full.StartsWith(Ui) ? Directory() / TEXT("ui") / Full.RightChop(Ui.Len()) : FString();
 }
 
 namespace BSDataTuningDetail

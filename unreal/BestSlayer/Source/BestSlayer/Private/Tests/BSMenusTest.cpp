@@ -353,11 +353,11 @@ namespace BSMenusTestUtil
 	}
 	inline TArray<FBSMenuPicked> Loot()
 	{
-		return {Pick(TEXT("lame"), BS_SAMPLE("Lame affûtée", "Honed Blade"), TEXT("commun"), BS_SAMPLE("+12 % de dégâts", "+12% damage"), TEXT("cards/emblem_cadence.png")),
-			Pick(TEXT("aimant"), BS_SAMPLE("Aimant de récolte", "Harvest Magnet"), TEXT("rare"), BS_SAMPLE("Ramasse l'or de plus loin", "Picks up gold from farther away"), TEXT("cards/emblem_aimant.png")),
-			Pick(TEXT("arc"), BS_SAMPLE("Arc de foudre", "Lightning Arc"), TEXT("legendaire"), BS_SAMPLE("Le finisher frappe trois ennemis proches", "The finisher hits three nearby enemies"), TEXT("cards/emblem_armure.png"), false, TEXT("chain_lightning")),
-			Pick(TEXT("moulinet"), BS_SAMPLE("Moulinet élargi", "Wider Whirl"), TEXT("epique"), BS_SAMPLE("Le Moulinet touche 25 % plus loin.", "Whirl reaches 25% farther."), TEXT("cards/emblem_fantassin_attack.png"), true),
-			Pick(TEXT("rappel"), BS_SAMPLE("Rappel vif", "Swift Recall"), TEXT("rare"), BS_SAMPLE("La lame revient plus vite et recharge la percée.", "The blade returns faster and recharges the thrust."), TEXT("cards/emblem_fantassin_skill.png"), true)};
+		return {Pick(TEXT("lame"), BS_SAMPLE("Lame affûtée", "Honed Blade"), TEXT("commun"), BS_SAMPLE("+12 % de dégâts", "+12% damage"), TEXT("../../unreal/BestSlayer/Data/cards/emblem_lame_affutee.png")),
+			Pick(TEXT("aimant"), BS_SAMPLE("Aimant de récolte", "Harvest Magnet"), TEXT("rare"), BS_SAMPLE("Ramasse l'or de plus loin", "Picks up gold from farther away"), TEXT("../../unreal/BestSlayer/Data/cards/emblem_aimant_rouille.png")),
+			Pick(TEXT("arc"), BS_SAMPLE("Arc de foudre", "Lightning Arc"), TEXT("legendaire"), BS_SAMPLE("Le finisher frappe trois ennemis proches", "The finisher hits three nearby enemies"), TEXT("../../unreal/BestSlayer/Data/cards/emblem_gant_surcharge.png"), false, TEXT("chain_lightning")),
+			Pick(TEXT("moulinet"), BS_SAMPLE("Moulinet élargi", "Wider Whirl"), TEXT("epique"), BS_SAMPLE("Le Moulinet touche 25 % plus loin.", "Whirl reaches 25% farther."), TEXT("../../unreal/BestSlayer/Data/cards/emblem_tempete_elargie.png"), true),
+			Pick(TEXT("rappel"), BS_SAMPLE("Rappel vif", "Swift Recall"), TEXT("rare"), BS_SAMPLE("La lame revient plus vite et recharge la percée.", "The blade returns faster and recharges the thrust."), TEXT("../../unreal/BestSlayer/Data/cards/emblem_boomerang_jumeau.png"), true)};
 	}
 	inline FBSMenuRun Run()
 	{
@@ -370,7 +370,7 @@ namespace BSMenusTestUtil
 		R.Health = 84.f;
 		R.MaxHealth = 120.f;
 		R.Headline = {{BS_TR("Dégâts"), BS_SAMPLE("×1,12", "×1.12"), 1}, {BS_TR("Vitesse de déplacement"), TEXT("7 m/s"), 0}, {BS_TR("Recharge de compétence"), BS_SAMPLE("2,87 s", "2.87 s"), 1}};
-		R.Mutators = {{BS_TR("Gravité Lunaire"), BS_TR("Sauts et dash plus longs, chutes lentes."), FBSMenuColor::Hex(0xBE8CFF)}};
+		R.Mutators = {{BS_TR("Gravité Lunaire"), BS_TR("Sauts et dash plus longs, chutes lentes."), FBSMenuColor::Hex(0xBE8CFF), TEXT("../../unreal/BestSlayer/Data/cards/emblem_mut_gravite_lunaire.png")}};
 		R.Kills = 96;
 		R.Dealt = 18432;
 		R.Picked = Loot();
@@ -381,7 +381,7 @@ namespace BSMenusTestUtil
 		FBSMenuEndRun E;
 		E.bWon = bWon;
 		E.Boss = TEXT("Le Contremaître");
-		E.Cause = bWon ? FString() : FString(BS_SAMPLE("Tombé face au Contremaître", "Fell to The Foreman"));
+		E.Cause = bWon ? FString() : FString(BS_SAMPLE("Tombé face au Contremaître", "Fell to the Foreman"));
 		E.Hero = TEXT("fantassin");
 		E.Map = TEXT("fonderie");
 		E.Wave = 3;

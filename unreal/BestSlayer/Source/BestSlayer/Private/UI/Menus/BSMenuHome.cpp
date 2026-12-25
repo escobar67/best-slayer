@@ -352,8 +352,11 @@ void FBSMenuHome::PaintBench(IBSMenuCanvas& C) const
 			const float Side = Trial.Stamps > 1 ? 13.f * (D == 0 ? -1.f : 1.f) : 0.f;
 			BSMenuDraw::Punch(C, {R.X + 43.f + Side, R.Y + R.H * 0.5f}, 34.f, It.bOn ? 1.f : 0.f);
 		}
-		C.TextFit(R.X + 84.f, R.Y + 33.f, R.W - 104.f, Trial.Label, BSMenuDraw::Strong(22.f, !It.bEnabled ? Dim : (It.bOn || It.Glow > 0.5f ? Ink : Soft)));
-		C.TextFit(R.X + 84.f, R.Y + 59.f, R.W - 104.f, It.bEnabled ? Trial.Text : WhyIdle(Trial), BSMenuDraw::Body(19.f, It.bOn ? Soft : Dim), 18.f);
+		const FString Art = Catalog.HearthArt(TEXT("mutateur"), Trial.Id);
+		const float ArtW = Art.IsEmpty() ? 0.f : R.H;
+		if (ArtW > 0.f) { C.Image(Art, {R.Right() - R.H - 2.f, R.Y + 2.f, R.H - 4.f, R.H - 4.f}, {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{1.f, 1.f, 1.f, It.bEnabled ? 1.f : 0.45f}); }
+		C.TextFit(R.X + 84.f, R.Y + 33.f, R.W - 104.f - ArtW, Trial.Label, BSMenuDraw::Strong(22.f, !It.bEnabled ? Dim : (It.bOn || It.Glow > 0.5f ? Ink : Soft)));
+		C.TextFit(R.X + 84.f, R.Y + 59.f, R.W - 104.f - ArtW, It.bEnabled ? Trial.Text : WhyIdle(Trial), BSMenuDraw::Body(19.f, It.bOn ? Soft : Dim), 18.f);
 	}
 }
 

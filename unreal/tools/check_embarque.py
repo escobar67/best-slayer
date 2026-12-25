@@ -4,7 +4,8 @@
   python3 unreal/tools/check_embarque.py --autotest  vérifie que le contrôle attrape les oublis connus
 
 Refuse : un chemin bâti hors de BSGamePaths, un fichier lu que embarque.json n'embarque pas ou qui n'existe pas, un nouveau
-lecteur de fichiers inconnu, un asset chargé par son nom hors des dossiers cuits, un écart entre embarque.json et DefaultGame.ini.
+lecteur de fichiers inconnu, un asset chargé par son nom hors des dossiers cuits, un écart entre embarque.json et DefaultGame.ini,
+une image en niveaux de gris (le moteur la garde sur un canal : elle s'affiche en rouge).
 """
 import re
 import sys
@@ -123,17 +124,36 @@ def check_data(cfg, packed):
             shape = re.compile(re.escape("assets/" + value[len("res://assets/"):]).replace("%s", "[^/]+"))
             if not any(shape.fullmatch(k) for k in packed):
                 out.append(f"{where} nomme « {value} », absent du jeu empaqueté")
+        elif isinstance(value, str) and value.startswith("../../unreal/BestSlayer/") and value.endswith("/"):
+            if not any(k.startswith("projet/" + value[len("../../unreal/BestSlayer/"):]) for k in packed):
+                out.append(f"{where} nomme le dossier « {value} », vide dans le jeu empaqueté")
         elif isinstance(value, str) and value.startswith("../../unreal/BestSlayer/") and "projet/" + value[len("../../unreal/BestSlayer/"):] not in packed:
             out.append(f"{where} nomme « {value} », absent du jeu empaqueté")
 
     for path in [*(repo / "assets/data").rglob("*.json"), repo / "assets/ui/cards/card_art.json", repo / "assets/ui/maps/map_art.json",
                  repo / "assets/ui/credits.json", *(embarquer.PROJECT / "Data").rglob("*.json")]:
         walk(embarquer.load(path), path.relative_to(repo).as_posix())
+    # Chaque clé de la liste d'images d'Unreal a son fichier
+    art = embarquer.load(embarquer.PROJECT / "Data/reglages/ui/cards/card_art.json")
+    keys = {k for group in ("items", "renamed", "uniques", "mutators") for k in art[group].values()} | {"defaut", "puissance", "cadence", "vitalite", "armure", "canalisation", "recharge"}
+    for key in sorted(keys):
+        if f"projet/Data/cards/emblem_{key}.png" not in packed:
+            out.append(f"reglages/ui/cards/card_art.json : image « {key} » absente du jeu empaqueté")
+    # Et chaque image de carte sa petite version, pour les cases de 32 à 64 px
+    for name in sorted(k for k in packed if k.startswith(("projet/Data/cards/emblem_", "projet/Data/forge/mut_"))):
+        folder, file = name.rsplit("/", 1)
+        if f"{folder}/petit/{file}" not in packed:
+            out.append(f"{name} : sans petite image ({folder[7:]}/petit, unreal/tools/cartes/cartes.py)")
     globs = {f"{r['racine']}:{m}" for r in cfg["fichiers"] for m in r["motifs"]}
     for name, pattern in cfg["chemins_calcules"].items():
         if not name.startswith("_") and pattern not in globs:
             out.append(f"embarque.json > chemins_calcules > {name} : le motif « {pattern} » n'est dans aucun groupe embarqué")
     return out
+
+
+def is_grey(head):
+    """PNG à un seul canal de couleur (gris, ou gris et transparence), d'après ses 26 premiers octets."""
+    return head[:8] == b"\x89PNG\r\n\x1a\n" and head[25] in (0, 4)
 
 
 def check_bundle(cfg):
@@ -144,6 +164,10 @@ def check_bundle(cfg):
         for f in manifest["fichiers"]:
             if (Path(tmp) / "Embarque" / f["chemin"]).stat().st_size != f["octets"]:
                 errors.append(f"{f['chemin']} mal copié")
+            if f["chemin"].endswith(".png"):
+                with open(Path(tmp) / "Embarque" / f["chemin"], "rb") as image:
+                    if is_grey(image.read(26)):
+                        errors.append(f"{f['chemin']} en niveaux de gris : l'enregistrer en couleurs, sinon le moteur l'affiche en rouge")
     bad = [p for p in packed if "_local" in p or p.endswith(".import")]
     return packed, manifest, errors + [f"{p} ne doit jamais partir" for p in bad]
 
@@ -166,7 +190,10 @@ def selftest(cfg, packed):
     sane = check_code(cfg, [("Private/Neuf.cpp", 'BSFlatJsonLoader::LoadFile(BSGamePaths::Project(TEXT("Data/coop.json")), J, E); LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));')], packed)
     if not check_config(cfg, "[/Script/UnrealEd.ProjectPackagingSettings]\n"):
         missed.append("configuration vide")
-    print(f"Autotest : {len(planted) + 1 - len(missed)}/{len(planted) + 1} oublis vus, {len(sane)} fausse alerte")
+    ihdr = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\1\0\0\0\1\x08"
+    if not (is_grey(ihdr + b"\0") and is_grey(ihdr + b"\4")) or is_grey(ihdr + b"\2") or is_grey(ihdr + b"\6"):
+        missed.append("image en gris")
+    print(f"Autotest : {len(planted) + 2 - len(missed)}/{len(planted) + 2} oublis vus, {len(sane)} fausse alerte")
     return [f"oubli non vu : {m}" for m in missed] + sane
 
 

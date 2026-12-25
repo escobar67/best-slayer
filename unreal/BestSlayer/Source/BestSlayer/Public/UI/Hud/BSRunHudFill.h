@@ -26,7 +26,9 @@ namespace BSRunHudFill
 	BESTSLAYER_API TArray<FBSRunHudMutator> Gained(const FBSHeroStats& Stats, const FBSFlatJson& StatsJson, const FBSTransformations& Forms);
 	/** Mutations, braises et dettes, à la suite des transformations. */
 	BESTSLAYER_API void AddForge(TArray<FBSRunHudMutator>& Out, const TArray<FBSForgeNote>& Notes);
-	BESTSLAYER_API TArray<FBSRunHudMutator> Active(const FBSMutatorSet& Mutators);
+	BESTSLAYER_API TArray<FBSRunHudMutator> Active(const FBSMutatorSet& Mutators, const FBSFlatJson& CardArt);
+	/** Vrai quand la liste des mutateurs n'est plus celle de Seen, qui prend alors la nouvelle. */
+	BESTSLAYER_API bool RulesMoved(const FBSMutatorSet& Mutators, TArray<FString>& Seen);
 	/** Pause : les trois stats mises en avant, écrites comme dans la fiche, puis transformations et mutateurs. */
 	BESTSLAYER_API void Pause(FBSMenuRun& Out, const TArray<FBSRunHudStatRow>& Rows, const TArray<FBSRunHudMutator>& Forms, const TArray<FBSRunHudMutator>& Mutators);
 	/** Aide des touches : gestes et touches du tutoriel (tutorial.json > keys) ; KeysOf donne les touches réglées d'une liste d'actions. */

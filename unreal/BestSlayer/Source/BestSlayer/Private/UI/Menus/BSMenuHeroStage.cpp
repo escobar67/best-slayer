@@ -3,15 +3,6 @@
 
 #include "UI/Menus/BSMenuDraw.h"
 
-namespace BSMenuHeroStageDetail
-{
-	/** Emblème peint de la pièce : emblem_<héros>.png pour l'attaque, puis _skill, _passive, _ultimate. */
-	FString Emblem(const FString& Hero, const FString& Piece)
-	{
-		return FString(TEXT("cards/emblem_")) + Hero + FString(TEXT("_")) + Piece + FString(TEXT(".png"));
-	}
-}
-
 void BSMenuHeroStage::BuildTiles(TArray<FBSMenuItem>& Out, const FBSMenuCatalog& Catalog, const FString& Chosen, float Width)
 {
 	const float H = IsNarrow(Width) ? 148.f : 104.f;
@@ -160,7 +151,7 @@ void BSMenuHeroStage::PaintSheet(IBSMenuCanvas& C, const FBSMenuRect& R, const F
 	for (const FBSMenuKitPiece& Piece : H.Kit)
 	{
 		C.Box({X, Y, 64.f, 64.f}, FBSMenuColor{0.f, 0.f, 0.f, 0.4f});
-		C.Image(BSMenuHeroStageDetail::Emblem(H.Id, Piece.Piece), {X + 2.f, Y + 2.f, 60.f, 60.f}, {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{});
+		C.Image(Piece.Art, {X + 2.f, Y + 2.f, 60.f, 60.f}, {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{});
 		C.Frame({X, Y, 64.f, 64.f}, 1.f, H.Color.WithA(0.45f));
 		const float TX = X + 84.f;
 		C.TextFit(TX, Y + 25.f, W - 84.f - 118.f, Piece.Name, BSMenuDraw::Title(29.f), 22.f);

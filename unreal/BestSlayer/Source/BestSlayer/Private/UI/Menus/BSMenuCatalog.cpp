@@ -1,6 +1,8 @@
 #include "UI/Menus/BSMenuCatalog.h"
 #include "Core/BSLangue.h"
 
+#include "UI/BSCardArt.h"
+
 namespace BSMenuCatalogDetail
 {
 	/** Illustration d'un héros : zones en pixels (hero_portraits.gd), fond relevé sur l'image. */
@@ -126,7 +128,7 @@ namespace BSMenuCatalogDetail
 			for (const FString& Piece : Pieces)
 			{
 				H.Kit.Add(FBSMenuKitPiece{Piece, Out.T(Path(TEXT("hero.kit"), Piece)), Say(J, Path(Piece, TEXT("name"))),
-					Out.T(Path(TEXT("hero"), H.Id, Piece))});
+					Out.T(Path(TEXT("hero"), H.Id, Piece)), BSCardArt::File(Files.CardArt, H.Id + FString(TEXT("_")) + Piece)});
 			}
 			const int32 Combos = J.ArrayNum(TEXT("combo_help"));
 			for (int32 C = 0; C < Combos; ++C)
@@ -430,6 +432,7 @@ namespace BSMenuCatalogDetail
 	/** Textes des cartes et des mutateurs, et épreuves du Banc d'épreuve dans l'ordre du fichier. */
 	void BuildHearth(const FBSMenuFiles& Files, FBSMenuCatalog& Out)
 	{
+		Out.CardFallback = BSCardArt::File(Files.CardArt, Files.CardArt.TextOr(TEXT("fallback"), TEXT("defaut")));
 		const int32 N = Files.Items.ArrayNum(TEXT("items"));
 		for (int32 I = 0; I < N; ++I)
 		{
@@ -437,13 +440,13 @@ namespace BSMenuCatalogDetail
 			const FString Id = Files.Items.TextOr(Path(Row, TEXT("id")), FString());
 			const FString Emblem = Files.CardArt.TextOr(FString(TEXT("items.")) + Id, FString());
 			Out.HearthNotes.Add(FBSMenuHearthNote{FString(TEXT("carte:")) + Id, Say(Files.Items, Path(Row, TEXT("description"))),
-				Emblem.IsEmpty() ? FString() : FString(TEXT("cards/emblem_")) + Emblem + FString(TEXT(".png"))});
+				Emblem.IsEmpty() ? FString() : BSCardArt::File(Files.CardArt, Emblem)});
 		}
 		for (const FString& Id : Children(Files.Mutators, TEXT("mutators")))
 		{
 			const FString Row = FString(TEXT("mutators.")) + Id;
 			const FString Text = Say(Files.Mutators, Path(Row, TEXT("desc")));
-			Out.HearthNotes.Add(FBSMenuHearthNote{FString(TEXT("mutateur:")) + Id, Text, FString()});
+			Out.HearthNotes.Add(FBSMenuHearthNote{FString(TEXT("mutateur:")) + Id, Text, BSCardArt::Mutator(Files.CardArt, Id)});
 			const int32 Stamps = Files.Mutators.IntOr(Path(Row, TEXT("epreuve")), 0);
 			if (Stamps > 0) { Out.Trials.Add(FBSMenuTrial{Id, Say(Files.Mutators, Path(Row, TEXT("label")), Id), Text, Stamps, Files.Mutators.NumberOr(Path(Row, TEXT("hooks.no_lives")), 0.f) > 0.f}); }
 		}
@@ -513,6 +516,17 @@ FString FBSMenuCatalog::HearthArt(const FString& Kind, const FString& Target) co
 		if (Note.Id == Id) { return Note.Art; }
 	}
 	return FString();
+}
+
+TArray<FString> FBSMenuCatalog::TrialArt() const
+{
+	TArray<FString> Out;
+	for (const FBSMenuTrial& Trial : Trials)
+	{
+		const FString Art = HearthArt(TEXT("mutateur"), Trial.Id);
+		if (!Art.IsEmpty()) { if (!Out.Contains(Art)) { Out.Add(Art); } }
+	}
+	return Out;
 }
 
 int32 FBSMenuCatalog::RankFor(int32 Pm) const

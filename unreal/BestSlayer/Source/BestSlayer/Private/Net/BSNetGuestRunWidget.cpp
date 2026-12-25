@@ -112,15 +112,13 @@ void UBSNetGuestRunWidget::LoadData()
 	BSMenuDataLoader::LoadFiles(Files, Errors);
 	BSMenuCatalog::Build(Files, FBSMenuAvailability(), Catalog, Errors);
 	BSFlatJsonLoader::LoadFile(BSGamePaths::Asset(TEXT("ui/cards/card_art.json")), CardArt, Errors);
-	FBSFlatJson Loot;
 	if (BSFlatJsonLoader::LoadDataFile(TEXT("loot_items.json"), Loot, Errors)) { Forms.Load(Loot, Errors); }
 	FBSFlatJson Rules;
 	BSFlatJsonLoader::LoadDataFile(TEXT("progression.json"), Rules, Errors);
 	for (const FString& E : Errors) { UE_LOG(LogBestSlayer, Warning, TEXT("HUD de l'invité : %s"), *E); }
 	if (Textures)
 	{
-		// Cartes, fiche et tableau des joueurs s'ouvrent en plein combat : leurs images se lisent dès maintenant, hors du fil de jeu
-		Textures->LoadAhead(BSRunHudArt::AllEmblems(CardArt, &Loot));
+		// Le tableau des joueurs s'ouvre en plein combat : ses images se lisent dès maintenant, hors du fil de jeu
 		for (const auto& Known : Catalog.Heroes) { Textures->LoadAhead(Known.Art); }
 	}
 	FBSRunHudTuning T;
@@ -172,6 +170,12 @@ const FBSRunHudStatBook& UBSNetGuestRunWidget::BookOf(FBSNetGuestWorld& World)
 	if (Data && (bOtherLangue || Book.HeroId() != Hero) && Files.Heroes.IsValidIndex(At))
 	{
 		Book.Load(Hero, Files.Heroes[At], Data->Stats, Data->Xp.PickupRadiusM, Catalog.Texts);
+		if (Textures) { Textures->LoadAhead(BSRunHudArt::AllEmblems(CardArt, &Loot, BSRunHudArt::EFor::Run, Hero)); }
+	}
+	// L'hôte peut envoyer ses mutateurs après le héros, ou en changer d'une partie à l'autre
+	if (Textures && BSRunHudFill::RulesMoved(World.GetMutators(), SeenRules))
+	{
+		for (const FBSRunHudMutator& Rule : BSRunHudFill::Active(World.GetMutators(), CardArt)) { Textures->LoadAhead(Rule.Emblem); }
 	}
 	return Book;
 }
@@ -338,7 +342,7 @@ void UBSNetGuestRunWidget::DescribeBuild(FBSMenuRun& Out)
 	const TArray<FBSRunHudStatRow> Rows = BookOf(*World).Rows(*Mine->Stats, BSRunHudFill::Sources(Mine->Picked, World->GetMutators(), Forms), Mine->Specials.Count(TEXT("twin_boomerang")));
 	TArray<FBSRunHudMutator> Built = BSRunHudFill::Gained(*Mine->Stats, Data->Stats, Forms);
 	BSRunHudFill::AddForge(Built, UBSForgeSubsystem::NotesIn(GetWorld()));
-	BSRunHudFill::Pause(Out, Rows, Built, BSRunHudFill::Active(World->GetMutators()));
+	BSRunHudFill::Pause(Out, Rows, Built, BSRunHudFill::Active(World->GetMutators(), CardArt));
 }
 
 void UBSNetGuestRunWidget::FillFoes(const FBSNetGuestWorld& World, const ABSNetGuestController& PC)
@@ -394,6 +398,7 @@ void UBSNetGuestRunWidget::FillView(FBSNetGuestWorld& World, const ABSNetGuestCo
 	const FBSNetGuestBoard& Now = World.GetBoard();
 	const FBSProgressionData* Data = World.GetProgression();
 	const FBSNetSlotState* State = World.GetSlotState();
+	BookOf(World); // le héros connu, ses cartes se lisent avant la première offre
 	if (Mine.Picked.Num() < SeenPicked) { Board.Restart(); }
 	if (Mine.Picked.Num() != SeenPicked)
 	{
@@ -478,7 +483,7 @@ void UBSNetGuestRunWidget::FillSheet(FBSNetGuestWorld& World, const ABSNetGuestC
 		Sheet.Health = Rig->GetHealth();
 		Sheet.MaxHealth = Rig->GetMaxHealth();
 	}
-	Sheet.Mutators = BSRunHudFill::Active(World.GetMutators());
+	Sheet.Mutators = BSRunHudFill::Active(World.GetMutators(), CardArt);
 	Sheet.Seed = BSMenuSeed::Encode(World.GetSetup().Seed);
 	Sheet.Items = View.Items;
 	Sheet.Key = BSNetGuestRunImpl::KeyOf(TEXT("sheet"), PC.IsOnGamepad());

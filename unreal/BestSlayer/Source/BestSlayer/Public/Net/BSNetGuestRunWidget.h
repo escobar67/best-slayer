@@ -65,6 +65,7 @@ private:
 	FBSFlatJson CardArt;
 	/** Touches enseignées (tutorial.json), pour l'aide des premières parties. */
 	FBSFlatJson Lessons;
+	FBSFlatJson Loot;
 	FBSTransformations Forms;
 	FBSRunHudStatBook Book;
 	/** Langue des noms et des libellés déjà lus (BSLangue::Revision). */
@@ -84,6 +85,8 @@ private:
 	FBSRunFirstOffers First;
 	float DownFor = 0.f;
 	int32 SeenPicked = -1;
+	/** Mutateurs dont les images sont déjà demandées. */
+	TArray<FString> SeenRules;
 	/** XP de bourse pleine déjà annoncée. */
 	int32 SeenOverflow = 0;
 	bool bIconsRead = false;
