@@ -3,6 +3,8 @@
 
 #include "../../Tests/BSTestMacros.h"
 
+#include <cstdio>
+
 #if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
 
 #include "BSPvpMatchUtil.h"

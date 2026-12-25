@@ -36,6 +36,7 @@
 #include "Net/BSNetBossStrikes.h"
 #include "Net/BSNetCareer.h"
 #include "Net/BSNetMotion.h"
+#include "Net/BSNetPvpMirror.h"
 #include "Net/BSNetReplicator.h"
 #include "Net/BSNetSounds.h"
 #include "Net/BSNetFixedZone.h"
