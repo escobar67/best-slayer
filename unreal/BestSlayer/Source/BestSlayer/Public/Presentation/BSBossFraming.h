@@ -35,6 +35,8 @@ struct BESTSLAYER_API FBSBossFraming
 	float CornerFovAddDeg = 0.f;
 	float CornerCeilingDeg = 0.f;
 	float CornerDropM = 0.f;
+	/** Épaule gardée dos au mur, en part de celle du jeu, pour tout boss. Nul : le mur la réduit comme le bras. */
+	float CornerShoulder = 0.f;
 	float TallFromM = 7.f;
 	float TallFullM = 8.f;
 	float CornerFromM = 4.5f;
@@ -81,6 +83,8 @@ struct BESTSLAYER_API FBSBossFraming
 	{
 		float ExtraArmM = 0.f;
 		float DropM = 0.f;
+		/** Pas de côté de l'objectif une fois posé : un mur dans le dos réduit l'épaule, et le héros cacherait l'arme du boss. */
+		float ShoulderAddM = 0.f;
 		float TiltDeg = 0.f;
 		float FovAddDeg = 0.f;
 		float Effort = 0.f;
@@ -154,6 +158,9 @@ struct BESTSLAYER_API FBSBossLens
 		/** Tenue (s) et retombée (m/s) des hauteurs suivies. */
 		float HoldS = 1.2f;
 		float FallMS = 2.5f;
+		/** Dos au mur : une fois raccourci, le bras le reste CornerHoldS, puis se rallonge à CornerBackMS. Des piliers à la suite ne font pas pomper l'image. */
+		float CornerHoldS = 0.f;
+		float CornerBackMS = 5.f;
 	};
 
 	/** Scene : points de l'image, toujours dans le même ordre pour un même boss ; nul s'il n'y a rien à cadrer. */
@@ -163,6 +170,7 @@ struct BESTSLAYER_API FBSBossLens
 
 	FBSCalmSpring Arm;
 	FBSCalmSpring Drop;
+	FBSCalmSpring Shoulder;
 	FBSCalmSpring Tilt;
 	FBSCalmSpring Fov;
 	/** Relevé qu'il faudrait pour le corps au repos, bras baissés : lui seul entraîne le viseur. */
@@ -172,4 +180,6 @@ struct BESTSLAYER_API FBSBossLens
 
 private:
 	TArray<FBSHeldPeak> Peaks;
+	/** Ce qui manque au plus long bras (m). */
+	FBSHeldPeak Blocked;
 };

@@ -6,6 +6,12 @@ namespace
 	constexpr float ArmEdgeFromM = 0.3f;
 	constexpr float ArmEdgeFullM = 1.f;
 	constexpr float ArmFarM = 1000.f;
+	/** Pas de côté : chemin libre en deçà duquel il est fermé, au-delà duquel il est ouvert ; marge, vivacité (1/s), pas par seconde. */
+	constexpr float ArmAsideShut = 0.6f;
+	constexpr float ArmAsideOpen = 0.85f;
+	constexpr float ArmAsideMargin = 0.55f;
+	constexpr float ArmAsideK = 14.f;
+	constexpr float ArmAsidePerS = 4.f;
 }
 
 float FBSArmEase::Carry(float FreeM, float Out, float In)
@@ -52,4 +58,18 @@ float FBSArmEase::Step(const FConfig& C, float FullM, const FFan& Fan, float Dt)
 	Cut.Step(HeldM, bShorten ? C.ShortenK : C.ExtendK, bShorten ? C.ShortenMS : C.ExtendMS, Dt);
 	Cut.Value = FMath::Clamp(FMath::Max(Cut.Value, Must), 0.f, FMath::Max(FullM, 0.f));
 	return FullM - Cut.Value;
+}
+
+float FBSArmAside::Step(float WantM, const TArray<float>& Reach, float Dt)
+{
+	float Free = 1.f;
+	for (int32 I = 0; I < Reach.Num(); ++I)
+	{
+		// Un mur de biais ne coupe que la fin du chemin : seul un vrai obstacle arrête le pas, bien avant de l'atteindre
+		const float Open = FMath::Clamp((Reach[I] - ArmAsideShut) / (ArmAsideOpen - ArmAsideShut), 0.f, 1.f);
+		const float Before = FMath::Clamp(Share(I) - ArmAsideMargin, 0.f, 1.f);
+		Free = FMath::Min(Free, Before + (1.f - Before) * Open);
+	}
+	Part.Step(Free, ArmAsideK, ArmAsidePerS, Dt);
+	return WantM * FMath::Clamp(Part.Value, 0.f, 1.f);
 }

@@ -108,4 +108,47 @@ BS_TEST(FBSArmEaseTest, "BestSlayer.Camera.BrasContreLesMurs")
 	BS_PASS;
 }
 
+BS_TEST(FBSArmAsideTest, "BestSlayer.Camera.PasDeCote")
+{
+	// Dos au mur, objectif à 2 m et 0,3 m à droite, pas voulu de 1,3 m : un pilier rond tourne autour du héros
+	const float WantM = 1.3f;
+	const auto PointAt = [WantM](float Part, float& OutDeg, float& OutFar)
+	{
+		const float Y = 0.3f + WantM * Part;
+		OutDeg = FMath::RadiansToDegrees(FMath::Atan2(Y, 2.f));
+		OutFar = FMath::Sqrt(4.f + Y * Y);
+	};
+	for (const int32 Fps : {30, 60, 144})
+	{
+		const float Dt = 1.f / static_cast<float>(Fps);
+		FBSArmAside Now;
+		float Worst = 0.f, Least = 10.f, Last = 0.f;
+		for (int32 I = 0; I < 5 * Fps; ++I)
+		{
+			const float PillarDeg = 100.f - 45.f * FMath::Max(static_cast<float>(I) * Dt - 1.f, 0.f);
+			const auto Reach = [&PointAt, PillarDeg](float Part)
+			{
+				float Deg = 0.f, Far = 0.f;
+				PointAt(Part, Deg, Far);
+				return ArmFree(Deg, PillarDeg, 1.5f, 0.2f, Far) / Far;
+			};
+			TArray<float> Seen;
+			for (int32 K = 0; K < FBSArmAside::Feelers; ++K) { Seen.Add(Reach(FBSArmAside::Share(K))); }
+			const float Part = Now.Step(WantM, Seen, Dt) / WantM;
+			const float Put = (0.3f + WantM * Part) * Reach(Part);
+			if (I == Fps) { BS_TRUE("place libre : le pas entier", Part > 0.98f); }
+			// Une fois le pilier dans l'axe du bras lui-même, c'est le bras qui raccourcit (BrasContreLesMurs)
+			if (I > Fps && PillarDeg > 30.f)
+			{
+				Worst = FMath::Max(Worst, FMath::Abs(Put - Last) / Dt);
+				Least = FMath::Min(Least, Part);
+			}
+			Last = Put;
+		}
+		std::printf("  pas de cote a %d images/s : %.1f m/s au plus, reste %.0f %% devant le pilier\n", Fps, static_cast<double>(Worst), 100.0 * static_cast<double>(Least));
+		BS_TRUE("devant un pilier, l'objectif revient sans saut", Worst < 6.f && Least < 0.3f);
+	}
+	BS_PASS;
+}
+
 #endif
