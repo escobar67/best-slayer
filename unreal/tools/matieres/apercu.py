@@ -239,12 +239,12 @@ def etats(model_id, path, high):
         # Un boss s'évapore à sa couleur (BSBossRemains.cpp), un ennemi mêle la sienne au liseré (BSDissolve.cpp)
         vanish = {**boss.get("model", {}).get("shatter", {}).get("vanish", {}),
                   **tuned("bosses.json").get(model_id, {}).get("model", {}).get("shatter", {}).get("vanish", {})}
-        own = d["body_colors"].get(model_id)
-        edge = np.array(lin(vanish.get("edge_color") or d["edge_color"]))
-        if own and not vanish:
+        own, coal = d["body_colors"].get(model_id), d.get("ember_colors", {}).get(model_id)
+        edge = np.array(lin(vanish.get("edge_color") or coal or d["edge_color"]))
+        if own and not coal and not vanish:
             edge = edge + (np.array(lin(own)) - edge) * d["body_mix"]
         hot = np.array(lin(d["hot_color"]))
-        hot = hot + (edge - hot) * vanish.get("hot_tint", 0.0)
+        hot = hot + (edge - hot) * (vanish.get("hot_tint", 0.0) if vanish else d.get("hot_tint", 0.0))
         v.update({"FONTE": ETAT["fonte"], "FONTEB": d["noise_scale"] * 2.0 / high, "FONTEH": high, "FONTEP": d["height_bias"], "FONTEL": d["edge_width"], "FONTEC": d["char_width"],
                   "FONTENOIR": lin(d["char_color"]), "FONTEBORD": tuple(edge), "FONTECHAUD": tuple(hot), "FONTEE": vanish.get("edge_energy", d["edge_energy"]) * d["edge_gain"]})
     limbs = data("unreal", "BestSlayer", "Data", "animation.json")["strike_glow"].get(model_id, {}).get("default", [])

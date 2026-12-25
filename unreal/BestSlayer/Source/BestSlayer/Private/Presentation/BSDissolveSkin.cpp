@@ -194,7 +194,7 @@ void FBSDissolveSkin::Cover(UMeshComponent& Mesh, UMaterialInterface& Master, co
 			Skin->K2_CopyMaterialInstanceParameters(Worn);
 		}
 		Skin->SetVectorParameterValue(TEXT("DissolveEdge"), Tint);
-		Skin->SetVectorParameterValue(TEXT("DissolveHot"), Look.Hot);
+		Skin->SetVectorParameterValue(TEXT("DissolveHot"), Look.HotOf(Tint));
 		Skin->SetVectorParameterValue(TEXT("DissolveChar"), Look.Char);
 		Skin->SetScalarParameterValue(TEXT("DissolveEnergy"), Look.EdgeEnergy * Shared.EdgeGain);
 		Skin->SetScalarParameterValue(TEXT("DissolveEdgeWidth"), Look.EdgeWidth);

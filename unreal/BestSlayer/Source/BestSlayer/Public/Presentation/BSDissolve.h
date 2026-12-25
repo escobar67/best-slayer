@@ -39,12 +39,16 @@ struct BESTSLAYER_API FBSDissolveLook
 		const float Reached = (1.f - Bite) * (1.f - FMath::Clamp(Height, 0.f, 1.f));
 		return 1.f - FMath::Clamp((FMath::Clamp(Progress, 0.f, 1.f) - Reached) / Bite, 0.f, 1.f);
 	}
-	/** Liseré d'un ennemi : braise pâle teintée de la couleur de son corps. */
+	/** Part de la teinte de l'ennemi dans le cœur du liseré ; 0 : la braise pâle commune à tous. */
+	float HotTint = 0.f;
+	/** Liseré d'un ennemi : la braise de son type, ou la braise pâle teintée de la couleur de son corps. */
 	FLinearColor TintOf(const FString& EnemyId) const;
+	/** Cœur du liseré pour un corps de cette teinte. */
+	FLinearColor HotOf(const FLinearColor& Tint) const { return BSVfxMath::Mix(Hot, Tint, FMath::Clamp(HotTint, 0.f, 1.f)); }
 
 private:
 	struct FTint { FString Id; FLinearColor Color; };
-	TArray<FTint> Tints;
+	TArray<FTint> Tints, Coals;
 };
 
 namespace BSDissolve

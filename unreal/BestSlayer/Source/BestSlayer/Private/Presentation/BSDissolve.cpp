@@ -34,22 +34,32 @@ void FBSDissolveLook::Load(const FBSFlatJson& Feedback, const FBSFlatJson& Prese
 	SinkM = Num(TEXT("sink_m"), SinkM);
 	Sound = Presentation.TextOr(TEXT("dissolve.sound"), FString());
 	SmokeAlpha = Num(TEXT("smoke_alpha"), SmokeAlpha);
-	Tints.Reset();
-	const FString Prefix(TEXT("dissolve.body_colors."));
-	for (const FBSFlatJson::FEntry& Entry : Presentation.Entries)
+	HotTint = Presentation.NumberOr(TEXT("dissolve.hot_tint"), 0.f);
+	const auto Colors = [&Presentation](const TCHAR* Name, TArray<FTint>& Out)
 	{
-		if (!Entry.bIsNumber && Entry.Key.StartsWith(Prefix))
+		Out.Reset();
+		const FString Prefix = FString(TEXT("dissolve.")) + Name + TEXT(".");
+		for (const FBSFlatJson::FEntry& Entry : Presentation.Entries)
 		{
-			FTint Tint;
-			Tint.Id = Entry.Key.Mid(Prefix.Len(), Entry.Key.Len() - Prefix.Len());
-			Tint.Color = BSVfxMath::HexToLinear(Entry.Text, FLinearColor(1.f, 1.f, 1.f));
-			Tints.Add(Tint);
+			if (!Entry.bIsNumber && Entry.Key.StartsWith(Prefix))
+			{
+				FTint Tint;
+				Tint.Id = Entry.Key.Mid(Prefix.Len(), Entry.Key.Len() - Prefix.Len());
+				Tint.Color = BSVfxMath::HexToLinear(Entry.Text, FLinearColor(1.f, 1.f, 1.f));
+				Out.Add(Tint);
+			}
 		}
-	}
+	};
+	Colors(TEXT("body_colors"), Tints);
+	Colors(TEXT("ember_colors"), Coals);
 }
 
 FLinearColor FBSDissolveLook::TintOf(const FString& EnemyId) const
 {
+	for (const FTint& Coal : Coals)
+	{
+		if (Coal.Id == EnemyId) { return Coal.Color; }
+	}
 	for (const FTint& Tint : Tints)
 	{
 		if (Tint.Id == EnemyId)
@@ -72,7 +82,7 @@ void BSDissolve::Ash(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSDissolveL
 		E.Speed = 0.6f;
 		E.Life = 1.4f;
 		E.Radius = SizeCm * 0.5f;
-		Sim.Burst(Cfg.Bursts.Embers, E, Middle, Up, BSVfxMath::Mix(Tint, Look.Hot, 0.5f));
+		Sim.Burst(Cfg.Bursts.Embers, E, Middle, Up, BSVfxMath::Mix(Tint, Look.HotOf(Tint), 0.5f));
 	}
 	if (Part(Look.Smoke) > 0)
 	{

@@ -203,5 +203,15 @@ BS_TEST(FBSEndStageDissolveTest, "BestSlayer.Presentation.EndStage.Dissolve")
 	FBSDissolveLook Toned;
 	Toned.Load(Feedback, Scene);
 	BS_NEAR("presentation.json règle l'éclat du liseré", Toned.EdgeEnergy, 0.15f, 0.0001f);
+	// Sans braise propre, tous partent dans la même braise crème ; avec, chaque type garde sa couleur jusqu'au cœur du liseré
+	BS_NEAR("réglage absent : le cœur reste crème", Toned.HotOf(Toned.TintOf(TEXT("tank"))).B, Toned.Hot.B, 0.0001f);
+	Scene.AddNumber(TEXT("dissolve.hot_tint"), 0.85f);
+	Scene.AddText(TEXT("dissolve.body_colors.tank"), TEXT("#333B4A"));
+	Scene.AddText(TEXT("dissolve.ember_colors.tank"), TEXT("#6388AE"));
+	Scene.AddText(TEXT("dissolve.ember_colors.faucheur"), TEXT("#B8452E"));
+	Toned.Load(Feedback, Scene);
+	const FLinearColor Steel = Toned.HotOf(Toned.TintOf(TEXT("tank"))), Rust = Toned.HotOf(Toned.TintOf(TEXT("faucheur")));
+	BS_TRUE("le Tank part en bleu acier, le Faucheur en rouille", Steel.B > 1.5f * Steel.R && Rust.R > 2.f * Rust.B);
+	BS_TRUE("jamais crème", Steel.R < 0.4f * Toned.Hot.R && Rust.B < 0.4f * Toned.Hot.B);
 	BS_PASS;
 }
