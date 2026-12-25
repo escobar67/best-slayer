@@ -187,7 +187,7 @@ void UBSWorldSoundSubsystem::TickBody(UBSAudioSubsystem& Audio, FHeardBody& Body
 
 	// Un ennemi devant la caméra se voit : ses pas s'effacent un peu ; dans le dos, ils sont le seul avertissement
 	const float AsideDb = Enemy != nullptr ? (Seen(At) ? Cfg.Bodies.SeenDb : 0.f) : (Body.Rig.IsValid() ? Body.Rig->GetAsideDb() : 0.f);
-	const UBSAudioSubsystem::FAside Low(&Audio, AsideDb);
+	const UBSAudioSubsystem::FAside Low(&Audio, AsideDb, Enemy == nullptr);
 	if (Heard.bStep && (Enemy == nullptr || FBSWorldSoundRules::FoeHeard(Cfg.Bodies, CloserFoes(At))))
 	{
 		const FString Step = FBSWorldSoundRules::StepEvent(Cfg.Bodies, Audio.GetSoundMap(), Walker);

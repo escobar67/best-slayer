@@ -46,6 +46,19 @@ private:
 	float SpentS = 0.f;
 };
 
+/**
+ * De qui vient le son en cours de lancement : son recul, et s'il est du joueur de ce poste. Se lit à la source (le corps qui le lance),
+ * pas au nom : le même coup est à moi ou à mon allié. Chez l'hôte comme chez l'invité, le corps d'un allié a un recul, le mien n'en a pas.
+ */
+struct BESTSLAYER_API FBSVoiceScope
+{
+	float Db = 0.f;
+	bool bMine = false;
+
+	/** Un corps lance ses sons avec InDb de recul ; bHero faux : ce n'est pas un héros (pas d'un ennemi, matière touchée). */
+	FBSVoiceScope Open(float InDb, bool bHero) const;
+};
+
 struct BESTSLAYER_API FBSDangerMix
 {
 	/** Ce que l'événement annonce : jamais retiré, lui. Une annonce non prioritaire (soin du Soigneur) n'est pas un danger. */
@@ -56,10 +69,12 @@ struct BESTSLAYER_API FBSDangerMix
 	static float Score(const FBSDangerRules& Rules, const FString& EventId, EBSDangerCall Kind, float DistM, float MateDistM, bool bBehind);
 	/** Au premier plan : toute sa force. Sinon Rules.OtherDb et Rules.OtherHz. Sans règle, tout y est ; ce qui couvre le héros, toujours. */
 	static bool Front(const FBSDangerRules& Rules, bool bCovers, int32 Rank);
-	/** Baisse (dB ≤ 0) d'un son qui n'annonce rien, né parmi Voices sons en cours : plus la mêlée est dense, plus le danger domine. */
-	static float CrowdDb(const FBSFxPushRules& Rules, const FBSSoundEventDef& Ev, EBSDangerCall Kind, int32 Voices);
-	/** Creux propre à un son (dB ≤ 0) : 0 pour une annonce et pour l'interface. */
-	static float PushDb(const FBSFxPushRules& Rules, const FBSSoundEventDef& Ev, EBSDangerCall Kind, int32 Priority);
+	/** La foule peut baisser ce son : ni une annonce, ni l'interface, ni un événement d'Events, ni un son du joueur. */
+	static bool InCrowd(const FBSFxPushRules& Rules, const FBSSoundEventDef& Ev, EBSDangerCall Kind, bool bMine);
+	/** Baisse (dB ≤ 0) d'un son de la foule né parmi Voices sons en cours, dont Closer autres de la foule sont plus près du héros. */
+	static float CrowdDb(const FBSFxPushRules& Rules, int32 Priority, int32 Voices, int32 Closer);
+	/** Creux propre à un son (dB ≤ 0) : 0 pour une annonce et pour l'interface, Rules.MineDb au plus pour un son du joueur. */
+	static float PushDb(const FBSFxPushRules& Rules, const FBSSoundEventDef& Ev, EBSDangerCall Kind, int32 Priority, bool bMine);
 	/** Creux du moment d'un son né il y a AgeS s : son claquement passe entier, puis sa queue s'efface. */
 	static float DipDb(const FBSFxPushRules& Rules, float PushDb, float Share, float AgeS);
 	/** Passe-bas (Hz) d'un son du monde ; 0 : aucun. */

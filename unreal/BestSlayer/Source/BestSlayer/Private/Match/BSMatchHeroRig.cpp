@@ -498,6 +498,7 @@ void UBSMatchHeroRig::PlayImpact(const FBSMatchHit& Hit)
 	{
 		return;
 	}
+	const UBSAudioSubsystem::FAside Matter(this, AsideDb, Cast<ABSEnemyBase>(Target) == nullptr);   // un corps d'ennemi appartient à la foule
 	for (const FString& Layer : ImpactLayers) { Audio->PlayEvent(Layer, At); }
 }
 

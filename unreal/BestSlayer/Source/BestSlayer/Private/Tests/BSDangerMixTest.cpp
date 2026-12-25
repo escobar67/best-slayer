@@ -87,8 +87,14 @@ BS_TEST(FBSDangerPushTest, "BestSlayer.Audio.Premier.LaMeleeSEcarte")
 	const auto Dip = [&Cfg, &Rules](const TCHAR* Id)
 	{
 		const FBSSoundEventDef* Ev = Cfg.FindEvent(Id);
-		return Ev != nullptr ? FBSDangerMix::PushDb(Rules, *Ev, FBSDangerMix::Of(Cfg, Id, Ev->Priority), Ev->Priority) : 1.f;
+		return Ev != nullptr ? FBSDangerMix::PushDb(Rules, *Ev, FBSDangerMix::Of(Cfg, Id, Ev->Priority), Ev->Priority, false) : 1.f;
 	};
+	const auto DipMine = [&Cfg, &Rules](const TCHAR* Id)
+	{
+		const FBSSoundEventDef* Ev = Cfg.FindEvent(Id);
+		return Ev != nullptr ? FBSDangerMix::PushDb(Rules, *Ev, EBSDangerCall::None, Ev->Priority, true) : -99.f;
+	};
+	BS_EQ("le cœur à vie basse, jamais", FMath::Min(Dip(TEXT("low_health")), DipMine(TEXT("low_health"))), 0.f);
 	BS_TRUE("la lame du héros s'écarte", Dip(TEXT("fantassin_swing")) < 0.f);
 	BS_TRUE("la mort d'un ennemi aussi", Dip(TEXT("enemy_die")) < 0.f);
 	BS_EQ("une annonce jamais", Dip(TEXT("telegraph_faucheur")), 0.f);
@@ -116,7 +122,7 @@ BS_TEST(FBSDangerPushTest, "BestSlayer.Audio.Premier.LaMeleeSEcarte")
 	BS_EQ("le claquement part entier", FBSDangerMix::DipDb(Rules, -6.f, 1.f, 0.f), 0.f);
 	BS_EQ("puis sa queue s'efface", FBSDangerMix::DipDb(Rules, -6.f, 1.f, 1.f), -6.f);
 
-	BS_TRUE("l'impact du héros recule moins que le reste", Dip(TEXT("fantassin_impact")) >= -3.f && Dip(TEXT("breche_finisher")) >= -3.f && Dip(TEXT("tank_masse")) < -3.f);
+	BS_TRUE("l'impact du héros recule moins que le reste", DipMine(TEXT("fantassin_impact")) >= -3.f && DipMine(TEXT("breche_finisher")) >= -3.f && Dip(TEXT("tank_masse")) < -3.f);
 
 	// Une annonce toutes les 0,2 s pendant 12 s : la mêlée épuise son budget, un boss non
 	const auto Held = [&Rules](bool bBoss)
@@ -134,11 +140,41 @@ BS_TEST(FBSDangerPushTest, "BestSlayer.Audio.Premier.LaMeleeSEcarte")
 	BS_TRUE("sous une pluie d'annonces, le coup du héros revient", Held(false) < 0.45f && Held(false) > 0.1f);
 	BS_TRUE("un boss garde son creux entier", Held(true) > 0.95f);
 
-	const auto Crowd = [&Cfg, &Rules](const TCHAR* Id, int32 Voices)
+	const auto Heard = [&Cfg, &Rules](const TCHAR* Id, int32 Voices, int32 Closer, bool bMine)
 	{
 		const FBSSoundEventDef* Ev = Cfg.FindEvent(Id);
-		return Ev != nullptr ? FBSDangerMix::CrowdDb(Rules, *Ev, FBSDangerMix::Of(Cfg, Id, Ev->Priority), Voices) : 1.f;
+		if (Ev == nullptr) { return 1.f; }
+		return FBSDangerMix::InCrowd(Rules, *Ev, FBSDangerMix::Of(Cfg, Id, Ev->Priority), bMine) ? FBSDangerMix::CrowdDb(Rules, Ev->Priority, Voices, Closer) : 0.f;
 	};
+	const auto Crowd = [&Heard](const TCHAR* Id, int32 Voices) { return Heard(Id, Voices, 30, false); };
+	BS_EQ("les plus proches gardent leur force", Heard(TEXT("ailes_volant"), 40, Rules.CrowdNear - 1, false), 0.f);
+	BS_TRUE("les suivants non", Heard(TEXT("ailes_volant"), 40, Rules.CrowdNear, false) < 0.f);
+
+	// Mes sons, à la source : le même poste, hôte ou invité, a mon corps sans recul et celui des alliés en retrait
+	const TCHAR* Kit[] = {TEXT("fantassin_swing"), TEXT("fantassin_dash"), TEXT("tenue_fantassin"), TEXT("severe_envol"), TEXT("breche_dash"), TEXT("demain_dash"),
+		TEXT("severe_swing"), TEXT("reflect"), TEXT("fantassin_ult_release"), TEXT("low_health"), TEXT("crit"), TEXT("hurt")};
+	constexpr float AllyDb = -6.f;
+	for (const bool bGuest : {false, true})
+	{
+		const FBSVoiceScope World;   // rien d'ouvert : la partie, les ennemis, le son d'équipe reçu de l'hôte
+		const FBSVoiceScope Me = World.Open(0.f, true);
+		const FBSVoiceScope Ally = World.Open(AllyDb, true);
+		BS_TRUE(bGuest ? "invité : mon corps est à moi" : "hôte : mon corps est à moi", Me.bMine && Me.Db == 0.f);
+		BS_TRUE("mon allié, non", !Ally.bMine && Ally.Db == AllyDb);
+		BS_TRUE("la partie, non", !World.bMine);
+		BS_TRUE("sa lame, jouée par le chemin commun, reste à lui", !Ally.Open(0.f, true).bMine);
+		BS_TRUE("mon murmure « prêt » reste à moi", Me.Open(-4.f, true).bMine);
+		BS_TRUE("les pas d'un ennemi, même sans recul, ne sont pas à moi", !World.Open(0.f, false).bMine);
+		BS_TRUE("le corps d'ennemi que je touche est à la foule", !Me.Open(0.f, false).bMine);
+		for (const TCHAR* Id : Kit)
+		{
+			BS_TRUE("ce son du héros existe", Cfg.HasEvent(Id));
+			BS_EQ("la foule ne baisse jamais mes sons", Heard(Id, 48, 40, Me.bMine), 0.f);
+			BS_TRUE("ils ne s'écartent presque pas d'une annonce", DipMine(Id) >= -4.f);
+		}
+		BS_TRUE("ceux d'un allié suivent la foule", Heard(TEXT("severe_envol"), 48, 40, Ally.bMine) < 0.f);
+	}
+
 	BS_EQ("à quelques-uns, chaque son garde sa place", Crowd(TEXT("ailes_volant"), 4), 0.f);
 	BS_TRUE("dans la foule, le secondaire s'efface", Crowd(TEXT("ailes_volant"), 40) < -3.f);
 	BS_TRUE("une frappe, moitié moins", Crowd(TEXT("glaneur_hook"), 40) == 0.5f * Crowd(TEXT("ailes_volant"), 40));

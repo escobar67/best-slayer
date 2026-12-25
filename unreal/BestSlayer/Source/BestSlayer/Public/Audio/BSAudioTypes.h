@@ -320,7 +320,11 @@ struct BESTSLAYER_API FBSFxPushRules
 	/** Secondes de creux entier que la mêlée peut prendre aux coups, oubliées en BudgetOverS secondes ; 0 : sans limite. */
 	float BudgetS = 0.f;
 	float BudgetOverS = 4.f;
-	/** De CrowdFrom à CrowdFull sons en cours, un son du bus Effets naît jusqu'à CrowdDb plus bas (moitié en P2) ; un événement d'Events jamais. */
+	/** Un son du joueur ne s'écarte jamais plus que cela (dB), quel qu'il soit ; Events peut dire moins. */
+	float MineDb = -60.f;
+	/** Sons du monde les plus proches du héros, jamais baissés par la foule. */
+	int32 CrowdNear = 0;
+	/** De CrowdFrom à CrowdFull sons en cours, un son du bus Effets naît jusqu'à CrowdDb plus bas (moitié en P2) ; ni un événement d'Events, ni le joueur. */
 	float CrowdDb = 0.f;
 	float CrowdFrom = 0.f;
 	float CrowdFull = 1.f;

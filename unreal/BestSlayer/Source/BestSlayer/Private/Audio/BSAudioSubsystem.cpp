@@ -345,6 +345,7 @@ FString UBSAudioSubsystem::CombatCue(const FBSCombatEventInfo& Info)
 void UBSAudioSubsystem::HandleCombatEvent(const FBSCombatEventInfo& Info)
 {
 	const FString Cue = CombatCue(Info);
+	const FAside Mine(this, 0.f);
 	if (!Cue.IsEmpty()) { PlayCueInternal(Cue, true, HeroLocation(), HeroId, false); }
 }
 
@@ -370,6 +371,7 @@ FString UBSAudioSubsystem::FantassinCue(const FBSFantassinEventData& Event)
 void UBSAudioSubsystem::HandleFantassinEvent(const FBSFantassinEventData& Event)
 {
 	const FString Cue = FantassinCue(Event);
+	const FAside Mine(this, 0.f);
 	if (!Cue.IsEmpty()) { PlayCueInternal(Cue, true, Event.At * 100.0, HeroId, false); } // positions du kit en mètres
 }
 
@@ -381,6 +383,7 @@ void UBSAudioSubsystem::HandleHitLanded(const FBSHitLandedInfo& Hit)
 
 void UBSAudioSubsystem::PlayHit(const FBSHitLandedInfo& Hit, const FVector& From)
 {
+	const FAside Blade(this, 0.f);   // la mienne, ou celle d'un allié déjà mis en retrait par son corps
 	PlayCueInternal(TEXT("hero.impact"), true, From, HeroId, false);
 	AActor* Target = Hit.Target;
 	if (!IsValid(Target))
@@ -406,6 +409,7 @@ void UBSAudioSubsystem::PlayHit(const FBSHitLandedInfo& Hit, const FVector& From
 		Id = HitEnemy->EnemyId.ToString();
 	}
 	FBSAudioRules::ImpactLayers(Config, Kind, Id, false, true, Hit.FinalDamage, LayerScratch);
+	const FAside Matter(this, 0.f, Kind != EBSImpactTarget::Enemy);   // un corps d'ennemi appartient à la foule
 	for (const FString& Layer : LayerScratch)
 	{
 		PlayResolved(Layer, true, At);
@@ -421,6 +425,7 @@ void UBSAudioSubsystem::HandleHeroHurt(const FBSHeroHurtInfo& Hurt)
 		HeroHpRatio = FMath::Clamp(Hurt.Health / Hurt.MaxHealth, 0.f, 1.f);
 	}
 	const FVector At = HeroLocation();
+	const FAside Mine(this, 0.f);
 	if (Hurt.bReadDodge)
 	{
 		PlayCueInternal(TEXT("hero.read_dodge"), true, At, HeroId, false);
@@ -451,6 +456,7 @@ void UBSAudioSubsystem::HandleHeroDied()
 		static_cast<int64>(Config.VoiceMinGapS * 1000.f), static_cast<int64>(Config.VoiceTelegraphGuardS * 1000.f)))
 	{
 		LastVoiceMs = Now;
+		const FAside Mine(this, 0.f);
 		PlayResolved(Line, true, HeroLocation());
 	}
 }
@@ -676,20 +682,20 @@ FString UBSAudioSubsystem::AttackOf(const FString& Who, const FVector& At) const
 	return Near == nullptr || Near->GetCurrentAttack().IsNone() ? FString() : Near->GetCurrentAttack().ToString();
 }
 
-UBSAudioSubsystem::FAside::FAside(const UObject* Context, float Db)
+UBSAudioSubsystem::FAside::FAside(const UObject* Context, float Db, bool bHero)
 {
-	const UWorld* World = Db < 0.f && Context ? Context->GetWorld() : nullptr;
+	const UWorld* World = Context ? Context->GetWorld() : nullptr;
 	Audio = World ? World->GetSubsystem<UBSAudioSubsystem>() : nullptr;
 	if (UBSAudioSubsystem* Mine = Audio.Get())
 	{
-		Before = Mine->AsideDb;
-		Mine->AsideDb = FMath::Min(Before, Db);
+		Before = Mine->Scope;
+		Mine->Scope = Before.Open(Db, bHero);
 	}
 }
 
 UBSAudioSubsystem::FAside::~FAside()
 {
-	if (UBSAudioSubsystem* Mine = Audio.Get()) { Mine->AsideDb = Before; }
+	if (UBSAudioSubsystem* Mine = Audio.Get()) { Mine->Scope = Before; }
 }
 
 void UBSAudioSubsystem::PlayResolved(const FString& EventId, bool bHasPos, const FVector& At)
@@ -702,7 +708,7 @@ void UBSAudioSubsystem::PlayResolved(const FString& EventId, bool bHasPos, const
 	}
 	const int64 Now = NowMs();
 	// En retrait : compté à part, pour ne jamais faire taire le même son joué par le joueur
-	const bool bAside = AsideDb < 0.f;
+	const bool bAside = Scope.Db < 0.f;
 	const FString Voice = bAside ? EventId + TEXT("+") : EventId;
 	const int32 Priority = bAside && Ev->Priority != FBSVoiceModel::P1 ? FMath::Min(Ev->Priority + 1, 4) : Ev->Priority;
 	if (Voices.IsDuplicate(Voice, bHasPos, At, Now, Config.DedupMs, Config.DedupRadiusM * 100.f))
@@ -802,15 +808,23 @@ void UBSAudioSubsystem::PlayResolved(const FString& EventId, bool bHasPos, const
 	}
 	const float Pitch = FBSAudioRules::FinalPitch(*Ev, FBSVoiceModel::VariationPitch(CosmeticU(), FBSAudioRules::PitchVarOf(Config, *Ev)));
 	const float VariationDb = FBSVoiceModel::VariationVolumeDb(CosmeticU(), Config.VolumeVariationDb);
-	const float Db = FBSAudioRules::FinalVolumeDb(Config, *Ev, VariationDb, DistanceDb, Voices.DuckDb(Now, Config.DuckDb)) + AsideDb
+	const float Db = FBSAudioRules::FinalVolumeDb(Config, *Ev, VariationDb, DistanceDb, Voices.DuckDb(Now, Config.DuckDb)) + Scope.Db
 		+ (Ev->Bus == TEXT("Ambiance") ? AmbienceLiftDb() : 0.f);
-	MusicPush.Feed(Config.MusicPush, EventId, Priority, DistanceDb + AsideDb);
+	MusicPush.Feed(Config.MusicPush, EventId, Priority, DistanceDb + Scope.Db);
 	// Une annonce prend le premier plan ou s'efface derrière plus grave qu'elle ; au premier plan, la mêlée s'écarte devant elle
 	const EBSDangerCall Kind = bUi ? EBSDangerCall::None : FBSDangerMix::Of(Config, EventId, Ev->Priority);
 	float CallDb = 0.f;
 	float CallHz = 0.f;
 	if (Kind != EBSDangerCall::None) { RankCall(EventId, Kind, At, Now, CallDb, CallHz); }
-	else if (!bUi) { CallDb = FBSDangerMix::CrowdDb(Config.FxPush, *Ev, Kind, Active.Num()); }
+	float CrowdM = -1.f;
+	if (!bUi && FBSDangerMix::InCrowd(Config.FxPush, *Ev, Kind, Scope.bMine))
+	{
+		// Les plus proches gardent leur force : la foule grossit, le fond seul s'efface
+		CrowdM = static_cast<float>(FVector::Dist(At, HeroLocation())) / 100.f;
+		int32 Closer = 0;
+		for (const FActiveVoice& Other : Active) { Closer += Other.CrowdM >= 0.f && Other.CrowdM < CrowdM ? 1 : 0; }
+		CallDb = FBSDangerMix::CrowdDb(Config.FxPush, Ev->Priority, Active.Num(), Closer);
+	}
 	const float Linear = BSAudioMath::DbToLinear(Db + CallDb) * BusLinear(Ev->Bus);
 	UAudioComponent* Comp = nullptr;
 	if (bUi)
@@ -858,7 +872,8 @@ void UBSAudioSubsystem::PlayResolved(const FString& EventId, bool bHasPos, const
 	V.bP4 = Priority >= 4;
 	V.Mouth = Mouth;
 	V.Priority = Priority;
-	V.PushDb = bUi ? 0.f : FBSDangerMix::PushDb(Config.FxPush, *Ev, Kind, Ev->Priority);
+	V.PushDb = bUi ? 0.f : FBSDangerMix::PushDb(Config.FxPush, *Ev, Kind, Ev->Priority, Scope.bMine);
+	V.CrowdM = CrowdM;
 }
 
 void UBSAudioSubsystem::RankCall(const FString& EventId, EBSDangerCall Kind, const FVector& At, int64 Now, float& OutDb, float& OutHz)

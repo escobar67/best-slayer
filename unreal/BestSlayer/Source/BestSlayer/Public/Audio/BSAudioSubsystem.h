@@ -146,19 +146,20 @@ public:
 
 	/**
 	 * Tant qu'il vit, les sons lancés ici sortent plus bas (Db, négatif) et cèdent leur voix avant ceux du joueur : les coups
-	 * d'un allié s'entendent sans couvrir les annonces. 0 : sans effet.
+	 * d'un allié s'entendent sans couvrir les annonces. 0 : ce sont ceux du joueur, que la foule ne baisse jamais (FBSVoiceScope) ;
+	 * bHero faux : ce n'est pas un héros qui les lance.
 	 */
 	class BESTSLAYER_API FAside
 	{
 	public:
-		FAside(const UObject* Context, float Db);
+		FAside(const UObject* Context, float Db, bool bHero = true);
 		~FAside();
 		FAside(const FAside&) = delete;
 		FAside& operator=(const FAside&) = delete;
 
 	private:
 		TWeakObjectPtr<UBSAudioSubsystem> Audio;
-		float Before = 0.f;
+		FBSVoiceScope Before;
 	};
 
 	/**
@@ -237,8 +238,8 @@ private:
 	FBSMusicClock MusicClock;
 	FRandomStream Cosmetic;
 	TArray<FString> ResolvedScratch;
-	/** Recul des sons en cours de lancement (dB, FAside). */
-	float AsideDb = 0.f;
+	/** De qui viennent les sons en cours de lancement (FAside). */
+	FBSVoiceScope Scope;
 	TArray<FString> LayerScratch;
 
 	/** Fichier → son chargé (nullptr mémorisé : absent, signalé une fois). */
@@ -278,6 +279,8 @@ private:
 		/** Creux devant une annonce (dB ≤ 0), et temps depuis le départ du son. */
 		float PushDb = 0.f;
 		float Age = 0.f;
+		/** Distance au héros d'un son de la foule (m) ; négative : pas de la foule. */
+		float CrowdM = -1.f;
 	};
 	TArray<FActiveVoice> Active;
 	int64 LastVoiceMs = -1;

@@ -200,6 +200,8 @@ namespace
 			R.PunchMs = NumOr(P, TEXT("punch_ms"), R.PunchMs);
 			R.BudgetS = NumOr(P, TEXT("budget_s"), R.BudgetS);
 			R.BudgetOverS = NumOr(P, TEXT("budget_over_s"), R.BudgetOverS);
+			R.MineDb = NumOr(P, TEXT("mine_db"), R.MineDb);
+			R.CrowdNear = FMath::RoundToInt(NumOr(P, TEXT("crowd_near"), static_cast<float>(R.CrowdNear)));
 			R.CrowdDb = NumOr(P, TEXT("crowd_db"), R.CrowdDb);
 			R.CrowdFrom = NumOr(P, TEXT("crowd_from"), R.CrowdFrom);
 			R.CrowdFull = NumOr(P, TEXT("crowd_full"), R.CrowdFull);

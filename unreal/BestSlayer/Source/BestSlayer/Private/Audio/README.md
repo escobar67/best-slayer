@@ -211,12 +211,15 @@ arrivée du Contremaître par la porte (BSBossArrival joue `bos_contremaitre_int
 - Premier plan (I3) : une annonce dont la zone couvre le héros (`danger > reach_m`, Élite et attaque tardive comprises) n'est jamais
   baissée, un boss non plus. Parmi celles qui ne peuvent pas le toucher, trois gardent leur force, le reste perd 3 dB. Nouvelle
   attaque ou portée plus longue : monter `reach_m`, `check_melee_mix.py` échoue sinon.
-- Un registre par ennemi : Tireur 600 à 1600 Hz, mèche 1 à 2,7 kHz, Faucheur 2 à 5,5 kHz, Arpenteur 4 à 9 kHz, trois raies franches
-  chacun ; deux prises de suite d'un même ennemi sont à une tierce. Un nouvel ennemi prend une place libre.
+- Un registre par ennemi : Tireur 600 à 1600 Hz, mèche 1 à 2,7 kHz, Glaneur 0,8 à 1,3 kHz puis 1,9 kHz, Faucheur 1,3 à 3,5 kHz, Arpenteur 4 à 9 kHz, trois ou quatre raies
+  franches chacun ; le plus fréquent (Faucheur) reste sous 4 kHz : trop aigu, il fatigue ; deux prises de suite d'un même ennemi sont à une tierce. Un nouvel ennemi prend une place libre.
 - Retrait (B1) : une annonce qui couvre le héros écarte le reste, l'impact et le finisher du héros de 3 dB seulement. `punch_ms` : un
   coup garde son claquement entier. `budget_s` : la mêlée ne peut pas le tenir en permanence ; un boss, si.
-- Foule : de `crowd_from` à `crowd_full` sons en cours, le secondaire (pas, morts, cris) naît plus bas. Annonces et événements nommés
-  dans `fx_push > events` gardent leur niveau.
+- Foule : de `crowd_from` à `crowd_full` sons en cours, le secondaire (pas, morts, cris) naît plus bas, sauf les `crowd_near` sons les
+  plus proches du héros. Annonces et événements nommés dans `fx_push > events` gardent leur niveau.
+- Le joueur ne s'efface pas : tout son lancé par le héros de cet écran échappe à la foule et ne s'écarte pas de plus de `mine_db`.
+  Jugé à la source (`FBSVoiceScope`, ouvert par `FAside`), jamais par une liste de noms : un nouveau son de héros n'a rien à
+  déclarer. Un son lancé par un ennemi ou une matière touchée ouvre `FAside(..., false)`.
 - Une annonce nouvelle s'appelle `telegraph_*` ou `bos_<boss>_windup_*`, priorité 1, ou se déclare dans `danger > also` ; elle
   s'ouvre à 6 dB au plus de son maximum dans ses 200 premières ms (`EDGE` dans `derive_world_sounds.py`, contrôlé).
 - Pas des ennemis (I4) : `bodies > foes_max` plus proches ; `seen_db` de moins devant la caméra que dans le dos.
