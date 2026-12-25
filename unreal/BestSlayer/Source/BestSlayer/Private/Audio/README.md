@@ -57,13 +57,13 @@ Chaque ligne s'ajoute juste après l'appel Blueprint cité (le Blueprint reste a
 | `Private/Bosses/BSContremaitre.cpp` ~322, `SetHookStep` : si `Step == EBSHookStep::Anchored` | `UBSAudioSubsystem::Cue(this, TEXT("contremaitre.hook_planted"), HookPoint, TEXT("contremaitre"), true);` | contremaitre.gd:271 |
 | `Private/Bosses/BSContremaitre.cpp` ~605, après `BP_OnRamStart(RamDir)` | `UBSAudioSubsystem::Cue(this, TEXT("contremaitre.ram_start"), GetActorLocation(), TEXT("contremaitre"), true);` | contremaitre.gd:544 |
 | `Private/Bosses/BSContremaitre.cpp` ~732, après `BP_OnLeapWhistle(LeapTo)` | `UBSAudioSubsystem::Cue(this, TEXT("contremaitre.leap_whistle"), LeapTo + FVector(0, 0, 600), TEXT("contremaitre"), true);` | contremaitre.gd:653 |
-| `Private/UI/BSOfferScreenWidget.cpp` ~255, après `BP_OnOfferShown(...)` | `UBSAudioSubsystem::Cue(this, TEXT("ui.offer_open"), FVector::ZeroVector, FString(), false, false);` puis `ui.rarity_flash_high` si le rang ≥ 4, sinon `ui.rarity_flash` | levelup_ui.gd:815, 954 |
+| `Private/UI/BSOfferScreenWidget.cpp` ~255, après `BP_OnOfferShown(...)` | `UBSAudioSubsystem::Cue(this, TEXT("ui.offer_open"), FVector::ZeroVector, FString(), false, false);` (le son de chaque rareté vient de la carte elle-même) | levelup_ui.gd:815, 954 |
 | `Private/UI/BSOfferScreenWidget.cpp` ~202 et ~432, après `BP_OnSelectionMoved(...)` | `UBSAudioSubsystem::Cue(this, TEXT("ui.card_hover"), FVector::ZeroVector, FString(), false, false);` | levelup_ui.gd:579 |
 | `Private/UI/BSOfferScreenWidget.cpp` ~233, après `BP_OnCardChosen(...)` | `UBSAudioSubsystem::Cue(this, TEXT("ui.card_pick"), FVector::ZeroVector, FString(), false, false);` | levelup_ui.gd:1058 |
 
 Pas encore de système dans Unreal (lignes à poser quand il existera) : choc contre un mur (`enemy.wall_slam`,
 enemy_base.gd:978), gemme d'expérience (`pickup.gem`, xp_gem.gd:67), montée de niveau (`hero.level_up`),
-arrivée du Contremaître par la porte (`contremaitre.intro` / `contremaitre.step`, boss_door_arrival.gd).
+arrivée du Contremaître par la porte (BSBossArrival joue `bos_contremaitre_intro` et `bos_contremaitre_step` lui-même).
 `match.gate_announce` n'est joué qu'en PvP dans Godot.
 
 ## Écarts connus (non tranchés, signalés)
@@ -203,6 +203,20 @@ arrivée du Contremaître par la porte (`contremaitre.intro` / `contremaitre.ste
   boss ne creusent plus rien : leur annonce l'a déjà fait. L'ancien `DuckDb` du modèle ne sert que si `music_push` est éteint.
   Vie basse (S19) : `low_life_filter`.
 - Contrôle : `python3 unreal/tools/check_sounds.py --mesures`. Refaire les sons : `derive_world_sounds.py`.
+
+## Audit final du 2026-12-25 (`audits/final-2026-12-25/3-son.md`) : le danger se détache de la mêlée
+
+- Règles pures : `BSDangerMix` (tests `BestSlayer.Audio.Premier.*`), réglages `fx_push`, `danger`, `night`. Tout se déduit de la
+  place des sons et du héros local : hôte et invité ont chacun leur premier plan, sans message réseau.
+- Premier plan (I3) : les deux annonces les plus graves gardent leur force (distance rapportée à la portée de l'attaque ; plus
+  grave dans le dos ; moins si un allié est plus près), et tout boss. Les autres baissent de `other_db` et passent sous `other_hz`.
+- Retrait (B1) : une annonce de premier plan écarte tout le reste de 6 dB. `punch_ms` : un coup garde son claquement
+  entier, seule sa queue s'efface. Une annonce, l'interface et un coup grave reçu ne s'écartent jamais.
+- Une annonce nouvelle s'appelle `telegraph_*` ou `bos_<boss>_windup_*`, priorité 1, ou se déclare dans `danger > also` ; elle
+  s'ouvre à 6 dB au plus de son maximum dans ses 200 premières ms (`EDGE` dans `derive_world_sounds.py`, contrôlé).
+- Pas des ennemis (I4) : `bodies > foes_max` plus proches ; `seen_db` de moins devant la caméra que dans le dos.
+- Contrôles : `check_sounds.py` (fichiers), `check_melee_mix.py` (30 ennemis et boss simulés, deux minutes ; `--rendu f.wav`
+  pour l'entendre, `--ancien` sans les règles). Sons de cette passe : `derive_mix_sounds.py`.
 
 ## Reste à faire (hors de ce dossier)
 

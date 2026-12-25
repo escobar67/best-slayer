@@ -222,6 +222,8 @@ struct BESTSLAYER_API FBSMasterDynamics
 	/** Défauts d'AudioEffectCompressor (attack_us 20, release_ms 250) et d'AudioEffectHardLimiter (ceiling −0,3 dB). */
 	float CompAttackMs = 0.02f;
 	float CompReleaseMs = 250.f;
+	/** Gain rendu après le compresseur (dB) : 0 chez Godot. */
+	float CompGainDb = 0.f;
 	float LimiterCeilingDb = -0.3f;
 	float LimiterReleaseMs = 100.f;
 };
@@ -300,6 +302,53 @@ struct BESTSLAYER_API FBSMusicPushRules
 	FBSFloatTable Events;
 };
 
+/** Les autres sons s'écartent devant une annonce proche (`fx_push`, B1) : creux (dB) par priorité ou par événement, et son enveloppe. */
+struct BESTSLAYER_API FBSFxPushRules
+{
+	bool bOn = false;
+	/** Une annonce d'ennemi n'écarte rien au-delà (m) ; un boss écarte toujours. */
+	float NearM = 10.f;
+	float P1Db = 0.f;
+	float P2Db = 0.f;
+	float P3Db = 0.f;
+	float P4Db = 0.f;
+	float AttackMs = 30.f;
+	float HoldMs = 300.f;
+	float ReleaseMs = 150.f;
+	/** Claquement d'un son, jamais entamé (ms) : seule sa queue s'efface. */
+	float PunchMs = 60.f;
+	FBSFloatTable Events;
+};
+
+/** Qui parle au premier plan (`danger`, I3) : la distance au héros rapportée à la portée de l'attaque. */
+struct BESTSLAYER_API FBSDangerRules
+{
+	bool bOn = false;
+	/** Annonces d'ennemis en cours à pleine voix ; les suivantes baissent de OtherDb et passent sous OtherHz. */
+	int32 FullCount = 3;
+	float OtherDb = 0.f;
+	float OtherHz = 0.f;
+	/** Passe-bas (Hz) d'une annonce venue de derrière la caméra. */
+	float BehindHz = 0.f;
+	/** Ce que le joueur ne voit pas passe avant : sa distance compte pour cette part. */
+	float UnseenShare = 1.f;
+	/** Ennemi plus près d'un allié que de moi : autant de mètres en plus. */
+	float MateM = 0.f;
+	/** Une annonce occupe sa place ce temps-là (s). */
+	float WindowS = 0.7f;
+	FBSFloatTable Reach;
+	/** Annonces dont le nom ne le dit pas. */
+	TArray<FString> Also;
+};
+
+/** Compresseur du mode nuit (`night`) : écarts réduits, le faible remonté. */
+struct BESTSLAYER_API FBSNightRules
+{
+	float CompThresholdDb = -18.f;
+	float CompRatio = 4.f;
+	float CompGainDb = 4.f;
+};
+
 /** Qui marche et comment (`bodies > walkers`). */
 struct BESTSLAYER_API FBSWalkerDef
 {
@@ -322,6 +371,9 @@ struct BESTSLAYER_API FBSBodyRules
 	/** Vitesse de chute (m/s) d'une réception lourde ; vitesse à plat au-delà de laquelle on glisse (dash) sans poser le pied. */
 	float HardLandMs = 11.f;
 	float DashMs = 13.f;
+	/** Ennemis dont on entend les pas, les plus proches seulement ; 0 : tous. SeenDb (≤ 0) : plus bas devant la caméra. */
+	int32 FoesMax = 0;
+	float SeenDb = 0.f;
 	/** Carte → matière du sol. */
 	FBSStringTable Floors;
 	TArray<FBSWalkerDef> Walkers;
@@ -404,6 +456,11 @@ struct BESTSLAYER_API FBSAudioConfig
 	FBSHurtLevels Hurt;
 	FBSNearMissRules NearMiss;
 	FBSMusicPushRules MusicPush;
+	FBSFxPushRules FxPush;
+	FBSDangerRules Danger;
+	FBSNightRules Night;
+	/** Matière d'un héros sous les coups d'un autre (`hero_impacts`). */
+	FBSStringListTable HeroImpacts;
 	FBSBodyRules Bodies;
 	FBSPlaces Places;
 

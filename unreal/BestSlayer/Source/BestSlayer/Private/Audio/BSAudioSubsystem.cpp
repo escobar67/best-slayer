@@ -650,13 +650,13 @@ void UBSAudioSubsystem::PlayCue(const FString& CueName, FVector Location, const 
 void UBSAudioSubsystem::PlayCueInternal(const FString& CueName, bool bHasPos, const FVector& At, const FString& Who, bool bBoss)
 {
 	if (bBoss) { OnBossCue.Broadcast(CueName, At, Who); }
-	OnCueHeard.Broadcast(CueName, At, bHasPos, Who);
 	FBSCueContext Ctx;
 	Ctx.Who = Who;
 	Ctx.bBoss = bBoss;
 	Ctx.HeroSfx = &HeroSfx;
 	Ctx.ReadDodgeSound = ReadDodgeSound;
 	if (bBoss && CueName == TEXT("boss.windup")) { Ctx.Attack = AttackOf(Who, At); }
+	OnCueHeard.Broadcast(CueName, At, bHasPos, Ctx.Attack.IsEmpty() ? Who : Who + TEXT(".") + Ctx.Attack);
 	FBSAudioRules::ResolveCue(Config, Cues, CueName, Ctx, ResolvedScratch);
 	for (const FString& Ev : ResolvedScratch)
 	{
@@ -805,7 +805,12 @@ void UBSAudioSubsystem::PlayResolved(const FString& EventId, bool bHasPos, const
 	const float Db = FBSAudioRules::FinalVolumeDb(Config, *Ev, VariationDb, DistanceDb, Voices.DuckDb(Now, Config.DuckDb)) + AsideDb
 		+ (Ev->Bus == TEXT("Ambiance") ? AmbienceLiftDb() : 0.f);
 	MusicPush.Feed(Config.MusicPush, EventId, Priority, DistanceDb + AsideDb);
-	const float Linear = BSAudioMath::DbToLinear(Db) * BusLinear(Ev->Bus);
+	// Une annonce prend le premier plan ou s'efface derrière plus grave qu'elle ; au premier plan, la mêlée s'écarte devant elle
+	const EBSDangerCall Kind = bUi ? EBSDangerCall::None : FBSDangerMix::Of(Config, EventId, Ev->Priority);
+	float CallDb = 0.f;
+	float CallHz = 0.f;
+	if (Kind != EBSDangerCall::None) { RankCall(EventId, Kind, At, Now, CallDb, CallHz); }
+	const float Linear = BSAudioMath::DbToLinear(Db + CallDb) * BusLinear(Ev->Bus);
 	UAudioComponent* Comp = nullptr;
 	if (bUi)
 	{
@@ -821,6 +826,11 @@ void UBSAudioSubsystem::PlayResolved(const FString& EventId, bool bHasPos, const
 	{
 		Comp = UGameplayStatics::SpawnSoundAtLocation(this, Sound, At, FRotator::ZeroRotator, Linear, Pitch, 0.f, PanOnly,
 			nullptr, true);
+		if (Comp != nullptr && CallHz > 0.f)
+		{
+			Comp->SetLowPassFilterEnabled(true);
+			Comp->SetLowPassFilterFrequency(CallHz);
+		}
 		if (Comp != nullptr && Ev->Priority == FBSVoiceModel::P1)
 		{
 			// Télégraphe (P1) : le moteur classe ses voix par priorité × volume ; un P1 lointain, ramené à son plancher,
@@ -847,10 +857,36 @@ void UBSAudioSubsystem::PlayResolved(const FString& EventId, bool bHasPos, const
 	V.bP4 = Priority >= 4;
 	V.Mouth = Mouth;
 	V.Priority = Priority;
+	V.PushDb = bUi ? 0.f : FBSDangerMix::PushDb(Config.FxPush, *Ev, Kind, Ev->Priority);
+}
+
+void UBSAudioSubsystem::RankCall(const FString& EventId, EBSDangerCall Kind, const FVector& At, int64 Now, float& OutDb, float& OutHz)
+{
+	bool bView = false;
+	const FVector View = ListenerLocation(bView);
+	const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(this, 0);
+	const bool bBehind = bView && Camera != nullptr && FVector::DotProduct(At - View, Camera->GetCameraRotation().Vector()) < 0.0;
+	const FVector Me = HeroLocation();
+	const float DistM = static_cast<float>(FVector::Dist(At, Me)) / 100.f;
+	float MateM = -1.f;
+	for (TActorIterator<ACharacter> It(GetWorld()); Kind == EBSDangerCall::Enemy && It; ++It)
+	{
+		const UBSMatchHeroRig* Rig = *It != Hero.Get() ? UBSMatchHeroRig::Of(*It) : nullptr;
+		if (Rig == nullptr || Rig->IsDead()) { continue; }
+		const float Far = static_cast<float>(FVector::Dist(At, It->GetActorLocation())) / 100.f;
+		MateM = MateM < 0.f ? Far : FMath::Min(MateM, Far);
+	}
+	const int32 Rank = Calls.Take(Config.Danger, At, FBSDangerMix::Score(Config.Danger, EventId, Kind, DistM, MateM, bBehind), Now);
+	const bool bFront = FBSDangerMix::Front(Config.Danger, Kind, Rank);
+	OutDb = bFront ? 0.f : Config.Danger.OtherDb;
+	OutHz = FBSDangerMix::FilterHz(Config.Danger, Kind, bFront, bBehind);
+	if (bFront && (Kind == EBSDangerCall::Boss || DistM <= Config.FxPush.NearM)) { FxPush.Feed(Config.FxPush); }
 }
 
 void UBSAudioSubsystem::TickVoices(float Dt)
 {
+	const bool bPushed = FxPush.Now() > 0.f;
+	const float Share = FxPush.Tick(Config.FxPush, Dt);
 	const UWorld* World = GetWorld();
 	const bool bPaused = World != nullptr && World->IsPaused();
 	for (int32 I = Active.Num() - 1; I >= 0; --I)
@@ -863,7 +899,17 @@ void UBSAudioSubsystem::TickVoices(float Dt)
 			Active.RemoveAt(I);
 			continue;
 		}
-		if (V.LengthS <= 0.f || (bPaused && !Comp->bIsUISound))
+		if (bPaused && !Comp->bIsUISound)
+		{
+			continue;
+		}
+		V.Age += Dt;
+		const float DipDb = FBSDangerMix::DipDb(Config.FxPush, V.PushDb, Share, V.Age);
+		if (V.PushDb < 0.f && (Share > 0.f || bPushed))
+		{
+			Comp->SetVolumeMultiplier(V.BaseLinear * BSAudioMath::DbToLinear(DipDb));
+		}
+		if (V.LengthS <= 0.f)
 		{
 			continue;
 		}
@@ -879,7 +925,7 @@ void UBSAudioSubsystem::TickVoices(float Dt)
 			StopVoice(I);
 			continue;
 		}
-		const float StartDb = BSAudioMath::LinearToDb(FMath::Max(V.BaseLinear, 1e-6f));
+		const float StartDb = BSAudioMath::LinearToDb(FMath::Max(V.BaseLinear, 1e-6f)) + DipDb;
 		Comp->SetVolumeMultiplier(BSAudioMath::DbToLinear(StartDb + (AmbienceSilentDb - StartDb) * T));
 	}
 	// Ambiance : fondus d'entrée et de sortie
@@ -1525,7 +1571,7 @@ void UBSAudioSubsystem::TickHeart(float Dt)
 	LowLifeHz = FBSWorldSoundRules::LowLifeHz(LowLifeHz, bFight && Life > 0.f && Life < Config.Music.LowHealthRatio, Config.LowLife, Dt);
 	if (FBSAudioRules::LowHealthBeat(Life, Config.Music.LowHealthRatio, bFight, Dt, HeartLeftS))
 	{
-		PlayResolved(TEXT("low_health"), false, FVector::ZeroVector);
+		PlayCueInternal(TEXT("hero.low_life"), false, FVector::ZeroVector, FString(), false);
 	}
 }
 
@@ -1629,17 +1675,9 @@ void UBSAudioSubsystem::ApplyMasterDynamics()
 	}
 	// Compresseur puis limiteur dur : les sons s'additionnent sans saturer (boss, explosions, foule). Godot : −12 dB, 3:1 ;
 	// ici −6 dB, 2:1 (audio_cues.json > master) : la musique s'écarte déjà devant les coups, le mixage ne pompe plus (S14).
-	const FBSMasterDynamics& D = Config.Master;
+	const FBSMasterDynamics D = FBSDangerMix::Dynamics(Config, bNight);
 	USubmixEffectDynamicsProcessorPreset* Comp = NewObject<USubmixEffectDynamicsProcessorPreset>(this);
-	FSubmixEffectDynamicsProcessorSettings CompSettings;
-	CompSettings.DynamicsProcessorType = ESubmixEffectDynamicsProcessorType::Compressor;
-	CompSettings.ThresholdDb = D.CompThresholdDb;
-	CompSettings.Ratio = D.CompRatio;
-	CompSettings.AttackTimeMsec = FMath::Max(D.CompAttackMs, 1.f);   // 20 µs chez Godot, 1 ms au plus court ici
-	CompSettings.ReleaseTimeMsec = D.CompReleaseMs;
-	CompSettings.KneeBandwidthDb = 0.f;   // genou franc et sans anticipation, comme le compresseur de Godot
-	CompSettings.LookAheadMsec = 0.f;
-	Comp->SetSettings(CompSettings);
+	SetCompressor(*Comp);
 	USubmixEffectDynamicsProcessorPreset* Limit = NewObject<USubmixEffectDynamicsProcessorPreset>(this);
 	FSubmixEffectDynamicsProcessorSettings LimitSettings;
 	LimitSettings.DynamicsProcessorType = ESubmixEffectDynamicsProcessorType::Limiter;
@@ -1655,6 +1693,30 @@ void UBSAudioSubsystem::ApplyMasterDynamics()
 	MasterLimiter = Limit;
 	UAudioMixerBlueprintLibrary::AddMasterSubmixEffect(this, MasterCompressor);
 	UAudioMixerBlueprintLibrary::AddMasterSubmixEffect(this, MasterLimiter);
+}
+
+void UBSAudioSubsystem::SetCompressor(USubmixEffectDynamicsProcessorPreset& Comp) const
+{
+	const FBSMasterDynamics D = FBSDangerMix::Dynamics(Config, bNight);
+	FSubmixEffectDynamicsProcessorSettings CompSettings;
+	CompSettings.DynamicsProcessorType = ESubmixEffectDynamicsProcessorType::Compressor;
+	CompSettings.ThresholdDb = D.CompThresholdDb;
+	CompSettings.Ratio = D.CompRatio;
+	CompSettings.OutputGainDb = D.CompGainDb;
+	CompSettings.AttackTimeMsec = FMath::Max(D.CompAttackMs, 1.f);   // 20 µs chez Godot, 1 ms au plus court ici
+	CompSettings.ReleaseTimeMsec = D.CompReleaseMs;
+	CompSettings.KneeBandwidthDb = 0.f;   // genou franc et sans anticipation, comme le compresseur de Godot
+	CompSettings.LookAheadMsec = 0.f;
+	Comp.SetSettings(CompSettings);
+}
+
+void UBSAudioSubsystem::SetListening(bool bInMono, bool bInNight)
+{
+	// Mono : un son du monde arrive pareil aux deux oreilles ; les suivants le prennent, ceux qui sonnent finissent en place
+	if (PanOnly != nullptr) { PanOnly->Attenuation.bSpatialize = !bInMono; }
+	if (bNight == bInNight) { return; }
+	bNight = bInNight;
+	if (USubmixEffectDynamicsProcessorPreset* Comp = Cast<USubmixEffectDynamicsProcessorPreset>(MasterCompressor)) { SetCompressor(*Comp); }
 }
 
 void UBSAudioSubsystem::ApplyArenaReverb()

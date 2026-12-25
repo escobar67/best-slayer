@@ -489,9 +489,9 @@ void UBSMatchHeroRig::PlayImpact(const FBSMatchHit& Hit)
 	{
 		FBSAudioRules::ImpactLayers(Audio->GetConfig(), EBSImpactTarget::Enemy, Foe->EnemyId.ToString(), false, true, Hit.Damage, ImpactLayers);
 	}
-	else if (UBSMatchHeroRig::Of(Target))
+	else if (const UBSMatchHeroRig* Rival = UBSMatchHeroRig::Of(Target))
 	{
-		FBSAudioRules::ImpactLayers(Audio->GetConfig(), EBSImpactTarget::Hero, FString(), false, true, Hit.Damage, ImpactLayers);
+		FBSAudioRules::ImpactLayers(Audio->GetConfig(), EBSImpactTarget::Hero, Rival->HeroId.ToString(), false, true, Hit.Damage, ImpactLayers);
 	}
 	else
 	{

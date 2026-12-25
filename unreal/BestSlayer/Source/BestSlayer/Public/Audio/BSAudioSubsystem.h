@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Audio/BSAudioRules.h"
 #include "Audio/BSAudioTypes.h"
+#include "Audio/BSDangerMix.h"
 #include "Audio/BSMusicMixer.h"
 #include "Audio/BSMusicScenes.h"
 #include "Audio/BSVoiceModel.h"
@@ -21,6 +22,7 @@ class UAudioComponent;
 class USoundAttenuation;
 class USoundBase;
 class USoundEffectSubmixPreset;
+class USubmixEffectDynamicsProcessorPreset;
 class UReverbEffect;
 
 /**
@@ -64,7 +66,7 @@ public:
 	/** Réplique sonore d'un boss qui vient de partir (nom, place, boss) : la coop la redit aux invités. */
 	DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnBossCue, const FString& /*CueName*/, const FVector& /*At*/, const FString& /*Who*/);
 	FOnBossCue OnBossCue;
-	/** Tout son déclenché sur ce poste, chez l'hôte comme chez l'invité : le HUD en tire les sous-titres. bPlace faux : il vient de partout. */
+	/** Tout son déclenché sur ce poste, chez l'hôte comme chez l'invité : le HUD en tire les sous-titres. Who : qui sonne, et pour une annonce de boss « boss.attaque ». bPlace faux : il vient de partout. */
 	DECLARE_MULTICAST_DELEGATE_FourParams(FOnCueHeard, const FString& /*CueName*/, const FVector& /*At*/, bool /*bPlace*/, const FString& /*Who*/);
 	FOnCueHeard OnCueHeard;
 
@@ -118,6 +120,8 @@ public:
 	/** Volume d'un bus voulu par le joueur (0..1 ; Musique, Effets, Ambiance, Voix, Interface). */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Son")
 	void SetBusVolume(const FString& Bus, float Linear);
+	/** Écoute choisie dans les options : sons du monde pareils aux deux oreilles, écarts réduits la nuit. */
+	void SetListening(bool bInMono, bool bInNight);
 
 	/** Volume d'un bus pour un son tenu hors de ce sous-système (boucle d'une mise en scène). */
 	float GetBusLinear(const FString& Bus) const { return BusLinear(Bus); }
@@ -188,6 +192,8 @@ private:
 
 	// Lecture
 	void PlayResolved(const FString& EventId, bool bHasPos, const FVector& At);
+	/** Place d'une annonce parmi celles en cours : retrait et passe-bas s'il y a plus grave ; sinon la mêlée s'écarte. */
+	void RankCall(const FString& EventId, EBSDangerCall Kind, const FVector& At, int64 Now, float& OutDb, float& OutHz);
 	void PlayCueInternal(const FString& CueName, bool bHasPos, const FVector& At, const FString& Who, bool bBoss);
 	/** bOptional : fichier facultatif (couches `<thème>_<i>` d'une musique) ; son absence n'est ni signalée ni comptée. */
 	USoundBase* SoundFor(const FString& File, const FString& Folder, bool bOptional = false);
@@ -212,6 +218,7 @@ private:
 	void StartPresence(ABSBossBase* Boss);
 	void TickPresence(float Dt);
 	void ApplyMasterDynamics();
+	void SetCompressor(USubmixEffectDynamicsProcessorPreset& Comp) const;
 	void ApplyArenaReverb();
 	/** Ambiance et réverbération de la carte, une fois la partie commencée (FBSAudioRules::ArenaSounds). */
 	void SoundArena();
@@ -268,6 +275,9 @@ private:
 		bool bP4 = false;
 		FString Mouth;
 		int32 Priority = 3;
+		/** Creux devant une annonce (dB ≤ 0), et temps depuis le départ du son. */
+		float PushDb = 0.f;
+		float Age = 0.f;
 	};
 	TArray<FActiveVoice> Active;
 	int64 LastVoiceMs = -1;
@@ -350,6 +360,9 @@ private:
 	void TickHeart(float Dt);
 	/** La musique s'écarte devant les coups (`music_push`) ; creux du moment, déjà diminué du ducking. */
 	FBSMusicPush MusicPush;
+	FBSFxPush FxPush;
+	FBSDangerRank Calls;
+	bool bNight = false;
 	float MusicDipDb = 0.f;
 	/** Fond et points des lieux remontés entre les vagues, musique baissée en même temps (`places > calm_*`), 0..1. */
 	float Calm = 0.f;

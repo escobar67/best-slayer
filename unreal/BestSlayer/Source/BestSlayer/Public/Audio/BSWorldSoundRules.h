@@ -157,6 +157,8 @@ struct BESTSLAYER_API FBSWorldSoundRules
 	static float LowLifeHz(float NowHz, bool bLow, const FBSLowLifeFilter& Filter, float Dt);
 	/** `pas_<sol>_<poids>` ; "" si le sol ou le poids manque. */
 	static FString StepEvent(const FBSBodyRules& Rules, const FString& MapId, const FBSWalkerDef& Walker);
+	/** Un pas d'ennemi s'entend-il : Closer ennemis vivants sont plus près du héros que lui. */
+	static bool FoeHeard(const FBSBodyRules& Rules, int32 Closer) { return Rules.FoesMax <= 0 || Closer < Rules.FoesMax; }
 	/** Attente avant l'événement rare N du point Index (s) : hachage dans [MinS, MaxS], sans hasard de jeu. */
 	static float RareDelay(const FBSPlacePoint& Point, int32 Index, int32 N);
 	/** Ancien ducking des télégraphes (−4 dB sans rampe, tout le son) : éteint dès que l'enveloppe et son budget font ce travail. */

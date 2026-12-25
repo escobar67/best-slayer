@@ -4,6 +4,7 @@
 #include "Audio/BSAudioSubsystem.h"
 #include "Bosses/BSBossBase.h"
 #include "Combat/BSHeroCombatComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Enemies/BSEnemyBase.h"
@@ -13,6 +14,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Net/BSNetReplicaActors.h"
 #include "UI/Menus/BSMenuHubActor.h"
@@ -131,6 +133,26 @@ void UBSWorldSoundSubsystem::FindBodies(const UBSAudioSubsystem& Audio)
 	}
 }
 
+bool UBSWorldSoundSubsystem::Seen(const FVector& At) const
+{
+	const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(this, 0);
+	return Camera != nullptr && FVector::DotProduct(At - Camera->GetCameraLocation(), Camera->GetCameraRotation().Vector()) > 0.0;
+}
+
+int32 UBSWorldSoundSubsystem::CloserFoes(const FVector& At) const
+{
+	const ACharacter* Me = MyHero();
+	if (Me == nullptr) { return 0; }
+	const double Far = FVector::DistSquared(At, Me->GetActorLocation());
+	int32 Closer = 0;
+	for (const FHeardBody& Body : Bodies)
+	{
+		const ABSEnemyBase* Foe = Body.Walker != INDEX_NONE ? Cast<ABSEnemyBase>(Body.Who.Get()) : nullptr;
+		Closer += Foe != nullptr && !Foe->IsDead() && FVector::DistSquared(Foe->GetActorLocation(), Me->GetActorLocation()) < Far ? 1 : 0;
+	}
+	return Closer;
+}
+
 void UBSWorldSoundSubsystem::TickBody(UBSAudioSubsystem& Audio, FHeardBody& Body, float Dt)
 {
 	using namespace BSWorldSoundActors;
@@ -163,8 +185,10 @@ void UBSWorldSoundSubsystem::TickBody(UBSAudioSubsystem& Audio, FHeardBody& Body
 	}
 	const FBSBodySounds Heard = Body.Tracker.Tick(In, Walker.StrideM, Cfg.Bodies.HardLandMs, Cfg.Bodies.DashMs);
 
-	const UBSAudioSubsystem::FAside Low(&Audio, Body.Rig.IsValid() ? Body.Rig->GetAsideDb() : 0.f);
-	if (Heard.bStep)
+	// Un ennemi devant la caméra se voit : ses pas s'effacent un peu ; dans le dos, ils sont le seul avertissement
+	const float AsideDb = Enemy != nullptr ? (Seen(At) ? Cfg.Bodies.SeenDb : 0.f) : (Body.Rig.IsValid() ? Body.Rig->GetAsideDb() : 0.f);
+	const UBSAudioSubsystem::FAside Low(&Audio, AsideDb);
+	if (Heard.bStep && (Enemy == nullptr || FBSWorldSoundRules::FoeHeard(Cfg.Bodies, CloserFoes(At))))
 	{
 		const FString Step = FBSWorldSoundRules::StepEvent(Cfg.Bodies, Audio.GetSoundMap(), Walker);
 		if (!Step.IsEmpty()) { Audio.PlayEvent(Step, Ground); }
