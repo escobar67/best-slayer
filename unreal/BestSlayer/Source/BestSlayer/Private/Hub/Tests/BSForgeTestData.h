@@ -2,6 +2,7 @@
 
 // Partie de test pour la forge : vraies données, un héros, une bourse. Sert aux tests et aux aperçus.
 
+#include "Core/BSLangue.h"
 #include "Hub/BSForgeSession.h"
 #include "../../Items/Tests/BSItemsTestData.h"
 
@@ -21,11 +22,12 @@ namespace BSForgeTestUtil
 	inline const FBSForgeData& ForgeData(bool bTuned = false)
 	{
 		static FBSForgeData Both[2];
-		static bool bReady[2] = {false, false};
+		static int32 Read[2] = {0, 0}; // relu quand la langue change
 		FBSForgeData& D = Both[bTuned ? 1 : 0];
-		if (!bReady[bTuned ? 1 : 0])
+		if (Read[bTuned ? 1 : 0] != BSLangue::Revision())
 		{
-			bReady[bTuned ? 1 : 0] = true;
+			Read[bTuned ? 1 : 0] = BSLangue::Revision();
+			D = FBSForgeData();
 			const BSItemsTestData::FShipped Shipped(bTuned);
 			D.Items = Shipped.Data;
 			D.Wallet = Shipped.WalletConfig;

@@ -1,0 +1,3 @@
+# Module langue (BestSlayer.Langue.*) : textes du jeu en français et en anglais (Core/BSLangue.h).
+# Fixture : langue.fixture.sh (contrôle de tous les textes par check_textes.py, puis en.po comme le jeu le lit).
+Private/Tests/BSLangueTest.cpp

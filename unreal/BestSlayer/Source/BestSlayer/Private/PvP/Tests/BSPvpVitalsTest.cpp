@@ -87,7 +87,7 @@ BS_TEST(FBSPvpVitalsPlayTest, "BestSlayer.PvP.CombatAffichage")
 	BSPvpMatchUtil::FWorld World(BSPvpMatchUtil::Setup(700.f));
 	FBSPvpHud Hud(FBSPvpHudConfig::Load(BSPvpTestData::Hud()), BSPvpRec::Texts(), FBSMenuColor::Hex(0xBCD0E6), FBSMenuColor::Hex(0xE8A25A), TArray<FString>());
 	FBSPvpHudFrame Seen;
-	Seen.BossName = TEXT("Le Contremaître");
+	Seen.BossName = BS_TR("Le Contremaître");
 	Seen.Players.Add({1, TEXT("Fantassin"), false, {}});
 	Seen.Players.Add({2, TEXT("Sévère"), true, {1240.f, 470.f}});
 	World.Match.SetHeroes(World.Heroes);
@@ -167,7 +167,7 @@ BS_TEST(FBSPvpVitalsPlayTest, "BestSlayer.PvP.CombatAffichage")
 	F.bBoss = true;
 	F.BossMaxHealth = 4000.f;
 	F.BossHealth = 2300.f;
-	F.BossName = TEXT("Le Contremaître");
+	F.BossName = BS_TR("Le Contremaître");
 	F.HurtAgeS = 100.f;
 	F.Abilities[2].Ready = 1.f;
 	Hud.bBoss = true;

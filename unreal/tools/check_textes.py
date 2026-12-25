@@ -1,0 +1,346 @@
+#!/usr/bin/env python3
+"""Contrôle des textes que le joueur lit : aucun en dur, tous en français et en anglais, une seule voix.
+
+Usage : check_textes.py            contrôle tout, code 1 s'il manque quelque chose
+        check_textes.py --autotest vérifie que le contrôle attrape les oublis connus
+        check_textes.py --manque   écrit seulement les phrases sans anglais, prêtes à coller dans un .po
+
+Ce qui est refusé :
+- un texte français écrit dans le code sans passer par BS_TR, BS_N, BS_SAY, BS_LIVE, BS_COUNT ou BS_PACK ;
+- le nom ou la description d'une donnée dessinés sans BSLangue::Tr ou Show, dans un fichier que les tests du cloud ne voient pas ;
+- une phrase du code, d'un JSON ou d'un .po sans anglais ;
+- des trous différents (%d, %s, {n}) entre le français et l'anglais ;
+- « vous », « votre » ou un verbe en -ez (sauf VOUS_PERMIS) et le tiret long.
+Mode d'emploi pour ajouter un texte : unreal/BestSlayer/Data/reglages/i18n/README.md.
+"""
+import json
+import pathlib
+import re
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "unreal/tools/cloud-tests"))
+import tuned_data  # noqa: E402
+
+CODE = ROOT / "unreal/BestSlayer/Source/BestSlayer"
+OWN = ROOT / "unreal/BestSlayer/Data"
+MARKS = r"\b(BS_TR|BS_SAY|BS_LIVE|BS_COUNT|BS_N|BS_PACK)\s*\("
+LITERAL = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
+
+# Champs affichés de chaque fichier de données (dernière clé du chemin, ou chemin entier après « / »)
+SHOWN = {
+    "arena_waves.json": r"(label|sub|reward_label|wave_label|wave_sub)$",
+    "bosses.json": r"^adaptive\.lines\.|(^|\.)(epithet|name)$|\.coop_hint\.(text|title)$",
+    "currencies.json": r"\.(label|short|usage)$",
+    "enemies.json": r"^elite\..*\.label$",
+    "events.json": r"\.(label|sub)$|\.pitches\.",
+    "forge.json": r"\.(desc|label|weapon)$",
+    "foyer.json": r"\.(dit|lu|nom|objet|ouvrage|texte|titre)$",
+    "heroes": r"^combo_help\..*\.effect$|^role$|^(?!look|attach|entrance|cape|vfx|animation|orbit).*\bname$|\.release_name$",
+    "hud.json": r"^sound_captions\..*\.text$",
+    "loot_items.json": r"_labels\.|\.(description|name|label|sub)$",
+    "meta.json": r"\.(label|name)$",
+    "mutators.json": r"\.(label|desc)$",
+    "pvp_items.json": r"\.(description|name)$",
+    "tutorial.json": r"\.label$",
+    "credits.json": r"\.role$|^sections\.\d+\.title$",
+}
+# Crédits : noms, auteurs et licences restent tels quels, sauf leurs mots français
+CREDIT_NAMES = r"\.(name|author|license|notice)$"
+CREDIT_FRENCH = re.compile(r"\b(de|des|du|et|les|sons|son|pour|libre|ressources|prises|disponible)\b", re.I)
+# Phrases où « vous » parle vraiment à plusieurs
+VOUS_PERMIS = set()
+# Mots en -ez qui ne sont pas des verbes à la deuxième personne du pluriel
+EZ = {"nez", "chez", "assez", "rez", "rendez"}
+# Même texte dans les deux langues : pas de traduction à écrire
+SAME = re.compile(r"^[\W\d_]*$")
+
+
+def read_po(path):
+    out, mode, key, value = {}, None, "", ""
+
+    def plain(s):
+        return re.sub(r"\\(.)", lambda m: "\n" if m[1] == "n" else m[1], s)
+    for line in path.read_text(encoding="utf-8").split("\n") + ['msgid ""']:
+        line = line.strip()
+        if line.startswith("msgid "):
+            if mode == 2 and key:
+                out[key] = value
+            key, value, mode = plain(line[7:-1]), "", 1
+        elif line.startswith("msgstr "):
+            value, mode = plain(line[8:-1]), 2
+        elif line.startswith('"'):
+            if mode == 1:
+                key += plain(line[1:-1])
+            else:
+                value += plain(line[1:-1])
+    return out
+
+
+def tables():
+    out = []
+    for lang in ("fr", "en"):
+        table = read_po(ROOT / f"assets/i18n/{lang}.po")
+        for path in sorted((OWN / "reglages/i18n" / lang).glob("*.po")):
+            table.update(read_po(path))
+        out.append(table)
+    return out
+
+
+def bare(source):
+    """Le code sans ses commentaires, lignes gardées."""
+    pattern = r'"(?:[^"\\\n]|\\.)*"|/\*.*?\*/|//[^\n]*'
+    return re.sub(pattern, lambda m: m[0] if m[0][0] == '"' else re.sub(r"[^\n]", "", m[0]), source, flags=re.S)
+
+
+def calls(source):
+    """(marque, début, fin, texte des arguments) de chaque BS_…( ), parenthèses et guillemets suivis."""
+    for m in re.finditer(MARKS, source):
+        i, depth, quoted = m.end(), 1, False
+        while depth and i < len(source):
+            c = source[i]
+            if quoted:
+                i += c == "\\"
+                quoted = c != '"' if c != "\\" else True
+            elif c == '"':
+                quoted = True
+            else:
+                depth += (c == "(") - (c == ")")
+            i += 1
+        yield m[1], m.end(), i - 1, source[m.end():i - 1]
+
+
+def unescape(s):
+    s = re.sub(r"\\u([0-9A-Fa-f]{4})", lambda m: chr(int(m[1], 16)), s)
+    return re.sub(r"\\(.)", lambda m: {"n": "\n", "t": "\t"}.get(m[1], m[1]), s)
+
+
+def phrases_of(mark, args):
+    """Les phrases d'un appel : la première pour BS_TR et ses pareils, les deux accords pour BS_COUNT."""
+    rest = args.lstrip() if mark != "BS_COUNT" else args
+    found = []
+    if mark == "BS_COUNT":
+        texts = LITERAL.findall(rest)
+        found = texts[-2:]
+    elif rest.startswith('"'):
+        run = re.match(r'(?:"(?:[^"\\\n]|\\.)*"\s*)+', rest)
+        found = ["".join(LITERAL.findall(run[0]))]
+    return [unescape(t) for t in found]
+
+
+def sources():
+    for path in sorted(CODE.rglob("*")):
+        if path.suffix in (".cpp", ".h") and "Tests" not in path.parts and not re.search(r"Test|Recorder|Golden", path.name) and path.name != "BSLangue.h":
+            yield path, bare(path.read_text(encoding="utf-8"))
+
+
+# Instructions qui n'écrivent rien à l'écran : journal, erreurs de lecture, moteur
+QUIET = re.compile(r"UE_LOG|Error|ensure|check\w*\(|Problems?\b|IConsole|ConsoleVar|UPROPERTY|UFUNCTION|UCLASS|USTRUCT|UENUM|UMETA|static_assert"
+                   r"|Damaged|OutWhy|Failure|CreateDefaultSubobject|AddInfo|printf|Report|Note\(|Trace|Material|Parameter|SetScalar|SetVector", re.I)
+FRENCH = re.compile("[àâäéèêëîïôöùûüçœÀÂÉÈÊÎÔÛÇŒ«»’]")
+# Fichiers sans texte pour le joueur, ou dont les mots français sont des noms (touches, matières) traduits au dessin
+KEYS = {"BSSettingsModel.cpp", "BSKeyGlyph.cpp", "BSPvpCanvas.cpp", "BSTutorialKeys.cpp"}
+TOOLS = re.compile(r"Probe|Pilot|Bench|ShotTool|Console|Capture|BSOpeningRules|BSNetUpnp|VfxConfig")
+# Vus et gardés : noms de fichiers dans une erreur, mentions légales en anglais, langue écrite dans sa langue, repères de lecture
+KEPT = re.compile(r"\.json|^Unreal® Engine|Epic Games|^Français$|^ \((?:à gauche|à droite)\)$|^Ouvre |^Jeu en ligne : host|^bûcher$|^îlot $|^Foyer : |^objet au maximum$|^offre déjà prise$|std::|push_back|FString")
+
+
+def is_key_name(text):
+    """Nom de touche : reste français dans le code, BSKeyGlyph et BSPvpDraw::KeyNames le traduisent au dessin."""
+    return text in {"Échap", "Entrée", "ENTRÉE", "ÉCHAP", "Retour arrière", "à régler", "Clic gauche", "Clic droit", "relâcher"}
+
+
+# Champ d'une donnée, français par nature, posé tel quel dans un dessin
+RAW = re.compile(r"\b(?:FromString|MatchText|WrappedCentered)\(.*(?:\b(?:BossName|BossEpithet)\b|\b(?:Item|Data|Def|GetBossData\(\))(?:\.|->)(?:Name|Description|Epithet|Label|Sub)\b)")
+
+
+def tested():
+    """Fichiers que les tests du cloud compilent : leurs écrans sont rejoués en anglais (BSLangueProbe.h)."""
+    lists = (ROOT / "unreal/tools/cloud-tests/modules").glob("*.txt")
+    return {line.split("#")[0].strip() for one in lists for line in one.read_text(encoding="utf-8").splitlines()}
+
+
+def raw_fields(code=None):
+    """Noms et descriptions dessinés sans passer par la langue, dans les fichiers que seul le moteur compile."""
+    seen = tested()
+    out = []
+    for path, source in code if code is not None else sources():
+        if path.relative_to(CODE).as_posix() in seen or TOOLS.search(path.name):
+            continue
+        for number, line in enumerate(source.split("\n"), 1):
+            if RAW.search(line) and "BSLangue::" not in line:
+                out.append((f"{path.relative_to(CODE)}:{number}", line.strip()))
+    return out
+
+
+def hard_coded(code=None):
+    """Textes français écrits dans une instruction ordinaire, hors marques."""
+    out = []
+    for path, source in code if code is not None else sources():
+        if path.name in KEYS or TOOLS.search(path.name):
+            continue
+        blank = list(source)
+        for _, start, end, _ in calls(source):
+            for k in range(start, end):
+                if blank[k] == '"':
+                    blank[k] = "'"
+        at = 0
+        for part in re.split(r"(?<=[;{}])", "".join(blank)):
+            first, at = at, at + len(part)
+            if QUIET.search(part):
+                continue
+            for m in LITERAL.finditer(part):
+                text = unescape(m[1])
+                words = re.findall(r"[A-Za-zÀ-ÿœ’']{2,}", text)
+                if (FRENCH.search(text) and words and any(len(w) > 1 for w in words) or len(words) >= 3 and " " in text.strip()) and not is_key_name(text) and not KEPT.search(text):
+                    out.append((f"{path.relative_to(CODE)}:{source.count(chr(10), 0, first + m.start()) + 1}", text))
+    return out
+
+
+def data_files():
+    base = ROOT / "assets/data"
+    for path in sorted(base.rglob("*.json")):
+        name = path.relative_to(base).as_posix()
+        rule = SHOWN.get("heroes" if name.startswith("heroes/") else name)
+        if rule is None:
+            continue
+        data = json.loads(path.read_text(encoding="utf-8"))
+        over = OWN / "reglages" / name
+        if over.exists():
+            tuned_data.merge(data, json.loads(over.read_text(encoding="utf-8")))
+        yield name, data, rule
+    yield "foyer.json", json.loads((OWN / "foyer.json").read_text(encoding="utf-8")), SHOWN["foyer.json"]
+    yield "credits.json", json.loads((ROOT / "assets/ui/credits.json").read_text(encoding="utf-8")), SHOWN["credits.json"]
+
+
+def data_texts():
+    def walk(path, value):
+        if isinstance(value, dict):
+            for key, inner in value.items():
+                if not key.startswith("_"):
+                    yield from walk(f"{path}.{key}" if path else key, inner)
+        elif isinstance(value, list):
+            for i, inner in enumerate(value):
+                yield from walk(f"{path}.{i}", inner)
+        elif isinstance(value, str):
+            yield path, value
+    for name, data, rule in data_files():
+        for path, text in walk("", data):
+            french = name == "credits.json" and re.search(CREDIT_NAMES, path) and CREDIT_FRENCH.search(text) and "Godot" not in text
+            if (re.search(rule, path) or french) and text.strip():
+                yield f"{name}:{path}", text
+
+
+def unique_names():
+    """Tous les noms d'Uniques que BSUniqueGenerator peut composer."""
+    data = json.loads((ROOT / "assets/data/loot_items.json").read_text(encoding="utf-8"))
+    over = OWN / "reglages/loot_items.json"
+    tuned_data.merge(data, json.loads(over.read_text(encoding="utf-8")))
+    made = data["unique_generator"]
+    for prefix in made["prefixes"]:
+        for owner in made["owners"]:
+            word = owner
+            for article, joined in (("le ", "du "), ("les ", "des ")):
+                if owner.startswith(article):
+                    word = joined + owner[len(article):]
+                    break
+            else:
+                word = ("d'" if FRENCH.match(owner[0]) or owner[0].lower() in "aeiouyh" else "de ") + owner
+            yield f"{prefix} {word}"
+
+
+def has_english(text, en):
+    """Comme BSLangue::Tr, puis ShowLines : phrase entière, sinon ligne à ligne, « +12 % dégâts » par son libellé."""
+    if text in en or SAME.match(text):
+        return True
+    lines = text.split("\n")
+    if len(lines) > 1:
+        return all(has_english(line, en) for line in lines)
+    bonus = re.match(r"^[+\-−×][\d  .,]*(?:[  ]?%)?[  ]*(.+?)$", text)
+    return bool(bonus) and bonus[1] != text and bonus[1] in en
+
+
+def holes(text):
+    return sorted(re.findall(r"%(?:\.\d)?[dsSf]|\{[a-z_0-9]+\}", text.replace("%%", "")))
+
+
+def voice(text):
+    """Ce qui casse la voix du jeu dans une phrase française ; vide : rien."""
+    if text in VOUS_PERMIS:
+        return ""
+    if re.search(r"\b(vous|votre|vos)\b", text, re.I):
+        return "« vous »"
+    for word in re.findall(r"\b\w+ez\b", text, re.I):
+        if word.lower() not in EZ:
+            return f"« {word} »"
+    return "tiret long" if re.search(r"[—–]", text) else ""
+
+
+def selftest():
+    """Oublis plantés : chacun doit être attrapé, et son écriture correcte acceptée."""
+    here = CODE / "Private/Match/BSPlante.cpp"
+    faults = []
+
+    def expect(what, got, wanted):
+        if bool(got) != wanted:
+            faults.append(f"autotest : {what} : {'laissé passer' if wanted else 'refusé à tort'}")
+    expect("phrase en dur", hard_coded([(here, 'Say(TEXT("La porte est fermée"));')]), True)
+    expect("phrase marquée", hard_coded([(here, 'Say(BS_TR("La porte est fermée"));')]), False)
+    expect("nom de boss brut", raw_fields([(here, "Text(FText::FromString(Data.Name));")]), True)
+    expect("nom de boss traduit", raw_fields([(here, "Text(FText::FromString(BSLangue::Tr(Data.Name)));")]), False)
+    expect("phrase sans anglais", not has_english("La porte est fermée", {}), True)
+    expect("bonus lu par son libellé", not has_english("+12 % dégâts", {"dégâts": "damage"}), False)
+    expect("vous", voice("Vous gagnez"), True)
+    expect("verbe en -ez", voice("Appuyez ici"), True)
+    expect("tu", voice("Tu gagnes assez d'or"), False)
+    expect("trous différents", holes("Vague %d") != holes("Wave"), True)
+    return faults
+
+
+def main():
+    if "--autotest" in sys.argv:
+        faults = selftest()
+        for fault in faults:
+            print(fault)
+        return 1 if faults else 0
+    fr, en = tables()
+    said = {}  # phrase → premier endroit
+    keys = {}
+    for path, source in sources():
+        for mark, start, _, args in calls(source):
+            where = f"{path.relative_to(CODE)}:{source.count(chr(10), 0, start) + 1}"
+            for text in phrases_of(mark, args):
+                said.setdefault(text, where)
+    for where, text in data_texts():
+        said.setdefault(text, where)
+    for text in unique_names():
+        said.setdefault(text, "nom d'Unique composé (loot_items.json:unique_generator)")
+    missing = {text: where for text, where in said.items() if not has_english(text, en)}
+    if "--manque" in sys.argv:
+        for text, where in missing.items():
+            quoted = text.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+            print(f'#: {where}\nmsgid "{quoted}"\nmsgstr ""\n')
+        return 0
+    faults = [f"sans anglais : {where} : {text!r}" for text, where in missing.items()]
+    faults += [f"en dur : {where} : {text!r}" for where, text in hard_coded()]
+    faults += [f"dessiné sans traduction : {where} : {line}" for where, line in raw_fields()]
+    for key in sorted(set(fr) | set(en)):
+        dotted = re.fullmatch(r"[a-z0-9_]+(\.[a-z0-9_]+)+", key) is not None
+        if dotted and key not in fr:
+            faults.append(f"clé sans français : {key}")
+        if key not in en or not en[key]:
+            faults.append(f"clé sans anglais : {key}")
+        elif holes(en[key]) != holes(fr[key] if dotted and key in fr else key):
+            faults.append(f"trous différents : {key} : {holes(fr.get(key, key))} / {holes(en[key])}")
+        keys[key] = dotted
+    lines = [(f"fr.po {k}", v) for k, v in fr.items() if keys.get(k)] + [(where, text) for text, where in said.items()]
+    faults += [f"voix ({voice(text)}) : {where} : {text}" for where, text in lines if voice(text)]
+    faults += [f"tiret long en anglais : {k} : {v}" for k, v in en.items() if re.search(r"[—–]", v) and (k in said or keys.get(k))]
+    for fault in faults:
+        print(fault)
+    print(f"Textes : {len(said)} phrases du code et des données, {len(fr)} clés, {len(en)} traductions, {len(faults)} défaut(s)")
+    return 1 if faults else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
