@@ -103,6 +103,8 @@ struct BESTSLAYER_API FBSBrecheHurtInfo
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") float Health = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") float MaxHealth = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") TObjectPtr<AActor> Source = nullptr;
+	/** Identifiant de l'auteur, même mort (tir en vol, zone au sol). */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") FName SourceId;
 	/** Force de la secousse demandée par ce coup : la manette vibre pareil. */
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") float Trauma = 0.f;
 };

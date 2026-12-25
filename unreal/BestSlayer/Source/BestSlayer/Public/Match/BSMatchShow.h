@@ -75,6 +75,8 @@ public:
 	static constexpr float LightHeightCm = 100.f;
 
 	void Add(const FLinearColor& Color);
+	/** Lueur choisie au Foyer : remplace la précédente, plus discrète qu'une transformation ; vide l'enlève. */
+	void Wear(const TArray<FLinearColor>& Tints);
 	int32 Num() const { return Colors.Num(); }
 	/** Feet : pieds du héros (cm). bOn faux (héros à terre) : plus de nouvelles braises, la lueur s'éteint. */
 	void Tick(float Dt, const FVector& Feet, bool bOn);
@@ -97,6 +99,8 @@ private:
 	void Birth(int32 Index, const FVector& Feet);
 
 	TArray<FLinearColor> Colors;
+	/** Premières couleurs : celles de la lueur portée. */
+	int32 Worn = 0;
 	TArray<FMote> Pool;
 	float Clock = 0.f;
 	float Power = 0.f;

@@ -34,6 +34,7 @@
 #include "Match/BSMatchPlay.h"
 #include "Net/BSNetBossDangers.h"
 #include "Net/BSNetBossStrikes.h"
+#include "Net/BSNetCareer.h"
 #include "Net/BSNetMotion.h"
 #include "Net/BSNetReplicator.h"
 #include "Net/BSNetSounds.h"
@@ -2018,6 +2019,7 @@ FBSNetRun FBSNetHostWorld::ReadRun(int32 Slot)
 		Out.Damage = S->Damage;
 		Out.Level = Sheet ? Sheet->Level : 0;
 		Out.DurationS = P2->GetMatch()->Clock();
+		Out.Killer = FBSNetCareer::DuelMark;
 		return Out;
 	}
 	if (!D || !D->IsRunning() || !S)
@@ -2033,6 +2035,9 @@ FBSNetRun FBSNetHostWorld::ReadRun(int32 Slot)
 	Out.MaxStreak = Team.MaxStreak;
 	Out.BossesKilled = Team.BossesKilled;
 	Out.BestBossS = static_cast<float>(Team.BestBossTime);
+	const UBSMatchHeroRig* Rig = S->Driver.GetRig();
+	Out.Killer = Rig ? FBSNetCareer::CodeOf(Rig->GetStriker()) : 0;
+	Out.Bosses = FBSNetCareer::MaskOf(D->GetFallenBosses());
 	const UBSProgressionSubsystem* P = Progress();
 	const FBSRunProgression* Run = P ? P->GetRun() : nullptr;
 	if (const FBSPlayerProgress* Player = Run ? Run->Player(Slot) : nullptr) { Out.Level = Player->Level; }

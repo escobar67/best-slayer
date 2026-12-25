@@ -64,6 +64,28 @@ struct FBSMenuChoice
 	FString Art;
 	FString Tag;
 	bool bLocked = false;
+	/** Difficulté : vies de réserve en solo. */
+	int32 Lives = 0;
+	/** Mode : dernière vague. */
+	int32 Waves = 0;
+};
+
+/** Épreuve du Banc d'épreuve : un malus choisi, qui vaut un ou deux poinçons (mutators.json > epreuve). */
+struct FBSMenuTrial
+{
+	FString Id;
+	FString Label;
+	FString Text;
+	int32 Stamps = 1;
+	/** Elle retire les vies de réserve : sans objet quand la difficulté n'en laisse aucune. */
+	bool bNeedsLives = false;
+};
+
+/** Texte d'une carte (« carte:id ») ou d'un mutateur (« mutateur:id »). */
+struct FBSMenuHearthNote
+{
+	FString Id;
+	FString Text;
 };
 
 struct FBSMenuCreditEntry
@@ -142,6 +164,9 @@ struct FBSMenuFiles
 	FBSFlatJson MapArt;
 	FBSFlatJson Waves;
 	FBSFlatJson Meta;
+	/** Cartes et mutateurs : leurs textes au Foyer, et les épreuves du Banc d'épreuve. */
+	FBSFlatJson Items;
+	FBSFlatJson Mutators;
 	FBSFlatJson Credits;
 	/** Version du jeu et formulaire des bugs (alpha.json). */
 	FBSFlatJson Alpha;
@@ -198,6 +223,8 @@ struct BESTSLAYER_API FBSMenuCatalog
 	FBSMenuEndTuning End;
 	TArray<FBSMenuTagRule> TagRules;
 	TArray<FBSMenuObjective> Objectives;
+	TArray<FBSMenuTrial> Trials;
+	TArray<FBSMenuHearthNote> HearthNotes;
 	int32 RankMax = 50;
 	float RankBase = 100.f;
 	float RankExponent = 1.5f;
@@ -211,6 +238,8 @@ struct BESTSLAYER_API FBSMenuCatalog
 	/** Points cumulés pour atteindre un rang : base × rang^exposant (meta_model.gd > rank_threshold). */
 	int32 RankThreshold(int32 Rank) const;
 	int32 RankFor(int32 Pm) const;
+	/** Ce que fait une carte ou un mutateur, ou l'ambiance d'une arène ; vide pour le reste. */
+	FString HearthNote(const FString& Kind, const FString& Target) const;
 };
 
 namespace BSMenuCatalog

@@ -7,6 +7,9 @@
 
 #include "CoreMinimal.h"
 
+struct FBSMenuColor;
+struct FBSMenuHearth;
+
 enum class EBSMenuHubMat : uint8 { Floor, Pale, Mid, Dark, Cloth, Iron, Bronze, Wood, Straw, Slate, Flame, Cold, Far, Core, Void, Count };
 
 struct FBSMenuHubFace
@@ -43,14 +46,20 @@ struct FBSMenuHubFire
 	float H = 0.6f;
 	/** Part de la gerbe d'étincelles : réduite sous une hotte, qui la couperait. */
 	float Spark = 1.f;
+	/** Flamme d'un ouvrage du Foyer : elle prend sa couleur (linéaire, 0..1). Faux : feu ordinaire. */
+	bool bTint = false;
+	FVector Tint = FVector(1.0, 0.27, 0.035);
 };
 
 /** Flamme peinte (planche animée 8 × 8) debout face à la caméra : le moteur et l'aperçu en font un quadrilatère. */
 struct FBSMenuHubTongue
 {
-	enum class ESheet : uint8 { Fire, Candle, Embers, Count };
+	/** Hue : la planche du feu, en couleur d'ouvrage. */
+	enum class ESheet : uint8 { Fire, Candle, Embers, Hue, Count };
 
 	ESheet Sheet = ESheet::Fire;
+	/** Couleur linéaire (0..1). */
+	FVector Tint = FVector(1.0, 0.27, 0.035);
 	/** Rang de son feu, ou nombre de feux + rang de sa mèche. */
 	int32 Source = 0;
 	/** Milieu du bord bas, hauteur et largeur (m). */
@@ -94,6 +103,8 @@ struct FBSMenuHubDecor
 	/** Mèches allumées : bougies et lanternes. */
 	TArray<FVector> Wicks;
 	TArray<FBSMenuHubProp> Props;
+	/** Socles de l'allée et pièces prises aux boss : hors de Faces, dont hub_decor.glb garde l'empreinte. */
+	TArray<FBSMenuHubFace> Trophies;
 	/** Centre et rayon du voile du portail. */
 	FVector PortalCenter = FVector(0, 0, 0);
 	float PortalRadius = 0.f;
@@ -105,6 +116,26 @@ namespace BSMenuHubLayout
 	inline constexpr float HalfX = 15.f;
 	inline constexpr float HalfZ = 10.f;
 	BESTSLAYER_API FBSMenuHubDecor Build();
+	/** Vasques de l'allée, dans l'ordre des ouvrages du Foyer, et socles des boss dans celui des trophées (m, au sol). */
+	inline constexpr int32 NumBasins = 6;
+	inline constexpr int32 NumPlinths = 4;
+	BESTSLAYER_API FVector BasinAt(int32 Work);
+	BESTSLAYER_API FVector PlinthAt(int32 Trophy);
+	/**
+	 * Le parvis selon le Foyer du joueur : chaque vasque brûle de la couleur de son ouvrage, à la hauteur de ses paliers, et reste
+	 * éteinte tant qu'il n'a rien reçu ; la forge garde la couleur de la dernière fin ; les bougies se rallument avec l'ensemble ;
+	 * les pièces des boss vaincus sont posées sur leur socle. Foyer éteint dans les données : rien ne change.
+	 */
+	/** Vasque où brûle ce feu ; -1 : la forge ou un feu ordinaire. */
+	BESTSLAYER_API int32 BasinOf(const FBSMenuHubFire& Fire);
+	inline constexpr float FlareS = 5.f;
+	/** Flambée d'une vasque, Age secondes après : elle monte vite, retombe lentement, finit exactement à 1. */
+	BESTSLAYER_API float FlareScale(float Age);
+	BESTSLAYER_API void Dress(FBSMenuHubDecor& Plan, const FBSMenuHearth& State);
+	/** Ce que dit la vasque ou le socle devant lequel se tient le héros (−1 : aucun) : vasques d'abord, puis socles. */
+	BESTSLAYER_API int32 SightAt(float X, float Z);
+	BESTSLAYER_API FBSMenuColor SightTint(int32 Sight, const FBSMenuHearth& State);
+	BESTSLAYER_API FString SightText(int32 Sight, const FBSMenuHearth& State);
 	/** Langues de feu et braises à l'instant Clock (s) : toujours le même nombre de faces, dans le même ordre. */
 	BESTSLAYER_API void BuildFires(const TArray<FBSMenuHubFire>& Fires, float Clock, TArray<FBSMenuHubFace>& Faces);
 	/** Les mêmes feux et les mèches en flammes peintes, douces au bord ; même nombre et même ordre à chaque instant. */

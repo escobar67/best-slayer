@@ -125,7 +125,7 @@ namespace
 		FBSMatchRun Run;
 		FMatchRunEconomy Economy;
 		FMatchRunGround Ground;
-		struct FEnemy { int32 HoldsWave = 0; int32 Ticks = 0; };
+		struct FEnemy { int32 HoldsWave = 0; int32 Ticks = 0; bool bElite = false; FString Type; FVector2D At; };
 		TArray<FEnemy> Enemies;
 		int32 EnemyTicks = 240;
 		int32 BossTicks = 3600;
@@ -206,6 +206,9 @@ namespace
 						FEnemy N;
 						N.HoldsWave = O.HoldsWave;
 						N.Ticks = EnemyTicks;
+						N.bElite = O.Entry.bElite;
+						N.Type = O.Entry.TypeId;
+						N.At = O.At;
 						Enemies.Add(N);
 						++Spawned;
 						Elites += O.Entry.bElite ? 1 : 0;
@@ -224,6 +227,7 @@ namespace
 				BossHealth.Add(B.Health);
 				Note(B.Id);
 				BossLeft = BossTicks;
+				Run.CallGuard(FVector2D(0.0, 0.0), false);
 			}
 			for (const FBSEventNotice& N : Run.TakeNotices())
 			{
@@ -243,8 +247,10 @@ namespace
 			{
 				if (--Enemies[i].Ticks <= 0)
 				{
+					const FEnemy Down = Enemies[i];
 					Enemies.RemoveAt(i);
 					Run.NoteEnemyKilled(1);
+					if (!Down.bElite) { Run.Relay(Down.Type, Down.At); }
 					Economy.Grant(1, Economy.Progress->RollDrops(1, TEXT("normal"), Run.GetFlow().GetWave()));
 				}
 			}
@@ -465,6 +471,99 @@ BS_TEST(FBSMatchRunDefeat, "BestSlayer.MatchRun.Defaite")
 	for (int32 i = 0; i < 600; ++i) { S.Step(); }
 	BS_EQ("plus rien ne sort", S.Spawned, Before);
 	BS_TRUE("plus d'interaction", !S.Run.Interact(1).IsEmpty());
+	BS_PASS;
+}
+
+BS_TEST(FBSMatchRunTwist, "BestSlayer.MatchRun.Epreuves")
+{
+	// Une seule vie et presque aucune pause : la règle se sent dans la partie entière, pas seulement dans ses tables
+	const auto UntilOver = [](const FBSMatchTwist& Twist, int32& OutDeaths)
+	{
+		FMatchRunSim S;
+		S.bInteract = false;
+		S.Begin(MatchRunChoice(5));
+		S.Run.SetTwist(Twist);
+		int32 Waves = 0;
+		for (int32 i = 0; i < 100 * 60; ++i) { S.Step(); Waves = FMath::Max(Waves, S.Run.GetFlow().GetWave()); }
+		OutDeaths = 0;
+		for (int32 i = 0; i < 5 * 3600 && !S.Run.GetState().IsOver(); ++i)
+		{
+			if (!S.Run.GetState().IsDown(1)) { S.Run.NoteHeroDied(1, FVector2D(0.0, 0.0)); ++OutDeaths; }
+			S.Step();
+		}
+		return Waves;
+	};
+	int32 Plain = 0;
+	int32 Bare = 0;
+	const int32 WavesPlain = UntilOver(FBSMatchTwist(), Plain);
+	FBSMatchTwist Hard;
+	Hard.bNoLives = true;
+	Hard.Break = 0.35;
+	const int32 WavesHard = UntilOver(Hard, Bare);
+	std::printf("  100 s de jeu : vague %d, puis vague %d sans pause ; chutes avant la défaite : %d puis %d\n", WavesPlain, WavesHard, Plain, Bare);
+	BS_EQ("dernière chance : la première chute finit la partie", Bare, 1);
+	BS_TRUE("sans elle, il restait des vies", Plain > 1);
+	BS_TRUE("sans pause, les vagues arrivent plus vite", WavesHard >= WavesPlain);
+	BS_PASS;
+}
+
+BS_TEST(FBSMatchRunRules, "BestSlayer.MatchRun.EpreuvesQuiChangentLesRegles")
+{
+	int32 Foes[2] = {};
+	int32 Guards[2] = {};
+	int32 Rifts[2] = {};
+	int32 Done = 0;
+	for (uint64 Seed = 1; Seed <= 6; ++Seed)
+	{
+		for (int32 With = 0; With < 2; ++With)
+		{
+			// La relève : la vague finit quand même, avec un ennemi de plus sur trois environ
+			FMatchRunSim A;
+			A.Begin(MatchRunChoice(Seed, TEXT("tranche")));
+			FBSMatchTwist Relays;
+			Relays.RelayEvery = With ? 4 : 0;
+			A.Run.SetTwist(Relays);
+			A.Play();
+			Foes[With] += A.Spawned;
+			Done += A.Run.GetState().GetOutcome() == EBSMatchOutcome::Victory ? 1 : 0;
+
+			// Garde rapprochée : des Élites pendant le boss, qui ne le retiennent pas
+			FMatchRunSim B;
+			B.Begin(MatchRunChoice(Seed, TEXT("tranche")));
+			FBSMatchTwist Guard;
+			Guard.GuardStart = With ? 2 : 0;
+			Guard.GuardPhase = With ? 1 : 0;
+			B.Run.SetTwist(Guard);
+			bool bCalled = false;
+			for (int32 i = 0; i < 60 * 3600 && !B.Run.GetState().IsOver(); ++i)
+			{
+				const int32 Before = B.Elites;
+				B.Step();
+				if (B.Run.GetState().GetStage() != EBSMatchStage::Boss) { continue; }
+				Guards[With] += B.Elites - Before;
+				if (!bCalled) { bCalled = true; B.Run.CallGuard(FVector2D(0.0, 0.0), true); }
+			}
+			Done += B.Run.GetState().GetOutcome() == EBSMatchOutcome::Victory ? 1 : 0;
+
+			// Murs minces : bien plus de Failles, jamais pendant un boss
+			FMatchRunSim C;
+			C.Begin(MatchRunChoice(Seed));
+			FBSMatchTwist Thin;
+			Thin.RiftChance = With ? 1.0 : 0.0;
+			Thin.RiftMax = With ? 10 : 0;
+			C.Run.SetTwist(Thin);
+			C.Play();
+			Rifts[With] += C.RiftWaves;
+			BS_EQ("aucun portail pendant un boss", C.PoiDuringBoss, 0);
+			Done += C.Run.GetState().GetOutcome() == EBSMatchOutcome::Victory ? 1 : 0;
+		}
+	}
+	std::printf("  six graines : relève %d ennemis contre %d ; garde %d Élites de boss contre %d ; Failles %d contre %d\n", Foes[1], Foes[0], Guards[1], Guards[0], Rifts[1], Rifts[0]);
+	BS_EQ("toutes les parties vont au bout", Done, 36);
+	BS_TRUE("relève : un quart à la moitié d'ennemis en plus", Foes[1] > Foes[0] * 5 / 4 && Foes[1] < Foes[0] * 3 / 2);
+	BS_EQ("sans l'épreuve, pas de garde", Guards[0], 0);
+	BS_EQ("trois Élites par boss : deux d'escorte, un rappelé", Guards[1], 18);
+	BS_TRUE("Failles au moins deux fois plus fréquentes", Rifts[1] >= Rifts[0] * 2 && Rifts[1] >= 30);
 	BS_PASS;
 }
 

@@ -91,6 +91,7 @@ private:
 	FBSOrbState Orb;
 	FName DamageType = TEXT("faille");
 	TWeakObjectPtr<AActor> Shooter;
+	FName ShooterId;
 	/** Héros crédité du renvoi (source des dégâts) et son multiplicateur de dégâts au moment du coup. */
 	TWeakObjectPtr<AActor> Reflector;
 	float ReflectorDamageStat = 1.f;

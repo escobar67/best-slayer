@@ -42,6 +42,8 @@ struct BESTSLAYER_API FBSOfferRequest
 	FString MinRarity;
 	/** Clés de stats sans effet pour ce héros (BSLootOffer::CappedKitStats). */
 	TArray<FString> ExcludedStats;
+	/** Cartes que le joueur n'a pas encore ouvertes au Foyer. */
+	TArray<FString> LockedItems;
 	int32 PityMisses = 0;
 	/** Relance ou carte de remplacement : flux « loot_reroll », sans décaler les offres suivantes. */
 	bool bReroll = false;

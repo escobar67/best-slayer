@@ -182,6 +182,7 @@ bool UBSProgressionSubsystem::BeginRun(int64 Seed, const FString& Mode)
 	PlayedS = 0.0;
 	LastPhase = EBSMatchPhase::Prep;
 	Run = MakeUnique<FBSRunProgression>(Data);
+	Run->SetLocked(LockedCards, LockedMutators);
 	Run->Begin(static_cast<uint64>(Seed), Mode);
 	BindRunEvents();
 	return true;

@@ -96,6 +96,8 @@ public:
 	/** Les données doivent vivre plus longtemps que la partie. */
 	explicit FBSRunProgression(FBSProgressionData&&) = delete;
 
+	/** Foyer du joueur : cartes et mutateurs pas encore ouverts, retirés des tirages. À poser avant Begin ; vide : tout sort. */
+	void SetLocked(const TArray<FString>& Cards, const TArray<FString>& InMutators) { LockedCards = Cards; LockedMutators = InMutators; }
 	/** Nouvelle partie : tout est remis à zéro. Mode : clé de `count_by_mode` (« complete », « tranche »…) pour les mutateurs. */
 	void Begin(uint64 Seed, const FString& Mode);
 	/** Fin de partie : offres annulées, ressources expirées ; plus aucune demande n'est acceptée. */
@@ -111,6 +113,11 @@ public:
 	const FBSMutatorSet& Mutators() const { return ActiveMutators; }
 	/** Remplace les mutateurs tirés (reprise, essai) et les repose sur les héros branchés. */
 	void SetMutators(const TArray<FString>& Ids);
+	/**
+	 * Ajoute les épreuves choisies par le joueur. Le tirage de la partie est refait avec la même graine, sans ce qui pèse au même
+	 * endroit qu'elles : jamais « deux fois plus fragile » par malchance. Mode vide : les mutateurs en place ne sont pas retirés.
+	 */
+	void AddTrials(const TArray<FString>& Trials, uint64 Seed, const FString& Mode);
 
 	/** Inscrit un joueur (emplacement 1 à 10) ; faux si l'emplacement est pris ou invalide. */
 	bool AddPlayer(int32 Slot, const FString& HeroId);
@@ -189,6 +196,8 @@ private:
 	FBSOfferLedger Ledger;
 	FBSRerollState Rerolls;
 	FBSMutatorSet ActiveMutators;
+	TArray<FString> LockedCards;
+	TArray<FString> LockedMutators;
 	bool bRunning = false;
 	/** 0 : tous les joueurs inscrits. */
 	int32 LootShare = 0;

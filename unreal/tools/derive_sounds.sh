@@ -191,5 +191,11 @@ ff -f lavfi -i "aevalsrc='min(t/0.002\,1)*(sin(2*PI*(330*t-190*t*t))*exp(-t*26)+
 	-ac 1 -c:a pcm_s16le "$out/ue_chaleur_perdue_1.wav"
 lufs "$out/ue_chaleur_perdue_1.wav" -23
 
+# --- Foyer : un palier s'ouvre. La brique tombe (enclume), le feu prend dessus, une cloche lointaine reste ------------
+ff -i "$cc0/oga_enclume_1.ogg" -i "$cc0/oga_enclume_4.ogg" -i "$cc0/oga_allumage.ogg" -i "$cc0/oga_cloche_3.ogg" -filter_complex \
+	"[0:a]aresample=48000,$trim,$(pitch 0.62),volume=1.0[a];[1:a]aresample=48000,$trim,$(pitch 0.9),adelay=8|8,volume=0.5[b];[2:a]aresample=48000,$trim,$(pitch 0.85),lowpass=f=6500,afade=t=out:st=0.7:d=0.5,adelay=90|90,volume=0.9[c];[3:a]aresample=48000,$trim,$(pitch 0.75),lowpass=f=3800,afade=t=out:st=0.5:d=1.0,adelay=170|170,volume=0.38[d];[a][b][c][d]amix=inputs=4:duration=longest:normalize=0,aecho=0.7:0.35:43|71:0.16|0.1,atrim=0:1.75,afade=t=out:st=1.2:d=0.55" \
+	-ac 1 -c:a pcm_s16le "$out/ue_foyer_palier_1.wav"
+lufs "$out/ue_foyer_palier_1.wav" -17
+
 for f in "$out"/ue_*.wav; do tail0 "$f"; done
 ls "$out" | wc -l

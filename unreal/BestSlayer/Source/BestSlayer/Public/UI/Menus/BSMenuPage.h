@@ -32,7 +32,7 @@ enum class EBSMenuInput : uint8
 };
 
 /** Sons d'interface, traduits en Cue par le moteur (audio_cues.json). */
-enum class EBSMenuSound : uint8 { Focus, Accept, Back, Refuse, Open, HeroFocus, HeroLock, Mode, Victory };
+enum class EBSMenuSound : uint8 { Focus, Accept, Back, Refuse, Open, HeroFocus, HeroLock, Mode, Victory, Kindle };
 
 /** Demande au jeu : « launch », « resume », « quit »… et son argument. */
 struct FBSMenuEvent
