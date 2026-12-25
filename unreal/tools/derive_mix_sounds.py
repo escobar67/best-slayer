@@ -42,7 +42,7 @@ BLADE = ["lame_01", "couteau_2", "lame_03", "couteau_1", "couteau_3"]
 
 
 # Chacun son registre, trois raies franches : à dix ennemis, deux annonces de types différents ne se couvrent plus.
-# Tireur 600 à 1600 Hz, mèche 1 à 2,7 kHz, Faucheur 2 à 5,5 kHz, Arpenteur 4 à 9 kHz
+# Tireur 600 à 1600 Hz, mèche 1 à 2,7 kHz, Glaneur 0,8 à 1,3 kHz, Faucheur 2 à 3,5 kHz, Arpenteur 4 à 9 kHz
 
 TALL = [1.0, .8, 1.26, .92, 1.15]   # et deux prises de suite (jamais la même) sont à une tierce : deux Faucheurs restent deux
 
@@ -53,9 +53,9 @@ def warn(x, hold=.15, t60=.33):
 
 
 def reaper(i):
-    r = pick(TALL, i)
+    r = pick([1.02, .7, 1.12, .79, .9], i)   # le plus fréquent de tous : jamais dans le strident
     draw = snapped((pick(BLADE, i), 1.0 * r, 0, 1), (pick(["griffe_1", "metalclaque", "fonte_33"], i), 1.35 * r, 0, -1), (pick(["claque_04", "claque_06", "claque_01"], i), 1.4, 0, -3), t60=.2)
-    ring = tone([(1320 * r, -10), (2140 * r, 0), (3470 * r, 0), (5450 * r, 0)], .45, .8, vib=.004)
+    ring = tone([(1320 * r, -4), (2140 * r, 0), (3470 * r, -1), (5450 * r, -7)], .45, .8, vib=.004) * 2.6
     rise = swell(bp(sweep(fit(S(pick(["griffe_1", "lame_03", "grince_1"], i), .9), .7), .8 * r, 1.5 * r)[:n(.46)], 700, 7000), 1.2)
     return M((warn(M((draw, 0, -5), (ring, .0, 0), (hp(G("telegraph_faucheur_{}".format(1 + i % 2), r), 250), 0, -9))), 0, 0), (rise, .04, -16), d=.5)
 
@@ -103,15 +103,31 @@ def old(name, r=1.0):
     return D.rate(x / (np.abs(x).max() + 1e-9), r)
 
 
-def signed(name, *click, under=-6, low=900, high=5000):
-    """Un son grave d'origine et son claquement (low à high Hz), posé under dB sous lui (niveau entendu)."""
-    x, c = old(name), bp(snapped(*click, t60=.18), low, high)
+def above(x, hz):
+    """Énergie au-dessus de hz."""
+    p = np.abs(np.fft.rfft(x)) ** 2
+    return float(p[np.fft.rfftfreq(len(x), 1 / D.SR) >= hz].sum())
+
+
+def burst(name, *click, share=.13):
+    """Une explosion d'origine et son claquement de 1 à 4 kHz, dosé pour que share de l'énergie du son passe au-dessus de 2 kHz."""
+    x, c = old(name), bp(snapped(*click, t60=.16), 1000, 4000)
+    c = c / np.sqrt(above(c, 2000))
+    rest, own = float((x ** 2).sum()) * len(x) / 2, above(x, 2000)
+    whole = above(c, 0)
+    k = max((share * rest - own) / max(1 - share * whole, .05), 0) ** .5
+    return M((x, 0, 0), (c * k, 0, 0))
+
+
+def signed(name, *click, under=-6):
+    """Un son grave d'origine et son claquement, posé under dB sous lui (niveau entendu)."""
+    x, c = old(name), bp(snapped(*click, t60=.18), 900, 5000)
     return M((x, 0, 0), (c, 0, punch(x) - punch(c) + under))
 
 
 CRACK = ["rochecasse_01", "rochecasse_02", "rochecasse_03"]
-add("explosion", -13, lambda i: signed("explosion_{}.wav".format(i + 1), (pick(CRACK, i), 1.3, 0, 0), (pick(["claque_01", "claque_04", "claque_06"], i), 1.3, 0, 0), ("etincelle", .8, .01, -3), under=1, low=2000, high=9000), 3)
-add("petard_explosion", -11, lambda i: signed("petard_explosion_{}.wav".format(i + 1), (pick(["metalclaque", "tole_05"], i), 1.2, 0, 0), (pick(CRACK, i + 1), 1.5, 0, 0), ("pieces_4", 1.2, .02, -2), under=1, low=2000, high=9000), 2)
+add("explosion", -13, lambda i: burst("explosion_{}.wav".format(i + 1), (pick(CRACK, i), 1.3, 0, 0), (pick(["claque_01", "claque_04", "claque_06"], i), 1.3, 0, 0), ("etincelle", .8, .01, -3), share=.06), 3)
+add("petard_explosion", -11, lambda i: burst("petard_explosion_{}.wav".format(i + 1), (pick(["metalclaque", "tole_05"], i), 1.2, 0, 0), (pick(CRACK, i + 1), 1.5, 0, 0), ("pieces_4", 1.2, .02, -2)), 2)
 STUFF = {"contremaitre": (["enclume_1", "fonte_33", "enclume_4"], "tole_04"), "grand_recycleur": (["metalclaque", "tole_01", "metaltombe_2"], "pieces_4"),
          "mere_crachat": (["glu_01", "claque_02", "glu_03"], "cuirtombe"), "astrarique": (["verrecasse_01", "cristal_1", "verrecasse_03"], "objpierre_03")}
 for who, (hits, under) in STUFF.items():
