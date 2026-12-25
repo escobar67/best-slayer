@@ -577,12 +577,18 @@ void FBSMenuHearthScreen::PaintBrick(IBSMenuCanvas& C, const FBSMenuItem& It, co
 		else if (!bBench || R.W > 150.f) { C.Text(R.X + 40.f, R.Y + 74.f, Left, BSMenuDraw::Number(18.f, Soft)); }
 		else { C.Text(R.X + 40.f, R.Y + 74.f, FString::FromInt(P->Stamps), BSMenuDraw::Number(18.f, Soft)); }
 	}
-	else if (bBench && !bTrophy)
+	else
 	{
-		C.Text(Mid.X - 18.f, R.Y + 26.f, FString::FromInt(P->Stamps), BSMenuDraw::Number(20.f, Mark).Aligned(EBSMenuAlign::Center));
-		BSMenuHearth::PaintSign(C, Kind, {Mid.X + 14.f, Mid.Y}, 21.f, Mark);
+		// Ce que la brique a donné, en toutes lettres : son nom s'il tient, sinon sa nature ; un signe seulement quand rien ne tient
+		const FBSMenuTextStyle Cutting = BSMenuDraw::Strong(18.f, Mark).Aligned(EBSMenuAlign::Center);
+		const FString Won = bTrophy ? State.Trophies[Spot.Row - TrophyRow].Object : P->Name;
+		const FString Before = bBench && !bTrophy ? FString::FromInt(P->Stamps) + FString(TEXT("  ·  ")) : FString();
+		const FString Plain = bTrophy ? BS_TR("Pièce de boss") : BSMenuHearth::KindName(Kind);
+		const float Room = R.W - 16.f;
+		const FString Word = C.TextWidth(Before + Won, Cutting) <= Room ? Before + Won : (C.TextWidth(Before + Plain, Cutting) <= Room ? Before + Plain : FString());
+		if (!Word.IsEmpty()) { C.Text(Mid.X, Mid.Y + 6.f, Word, Cutting); }
+		else { BSMenuHearth::PaintSign(C, Kind, Mid, 22.f, Mark); }
 	}
-	else { BSMenuHearth::PaintSign(C, Kind, Mid, 22.f, Mark); }
 	if (P != nullptr && P->bWorn) { C.Circle({R.Right() - 14.f, Mid.Y}, 4.f, 0.f, Tint); }
 	if (It.Glow > 0.01f)
 	{
@@ -594,7 +600,7 @@ void FBSMenuHearthScreen::PaintBrick(IBSMenuCanvas& C, const FBSMenuItem& It, co
 void FBSMenuHearthScreen::PaintShaft(IBSMenuCanvas& C, const FBSMenuRect& R, int32 Cut) const
 {
 	using namespace BSMenuHearthDetail;
-	BSMenuDraw::Stone(C, R, 40 + Cut, FBSMenuColor{0.34f, 0.35f, 0.38f, 1.f}, FBSMenuColor{0.f, 0.f, 0.f, 0.f});
+	BSMenuDraw::Stone(C, R, 40 + Cut, FBSMenuColor{0.5f, 0.51f, 0.54f, 1.f}, FBSMenuColor{0.f, 0.f, 0.f, 0.f});
 	const FBSMenuColor Joint{0.f, 0.f, 0.f, 0.5f};
 	int32 Course = 0;
 	for (float Y = R.Bottom(); Y > R.Y + 1.f; Y -= Pitch * 0.5f, ++Course)
@@ -606,7 +612,14 @@ void FBSMenuHearthScreen::PaintShaft(IBSMenuCanvas& C, const FBSMenuRect& R, int
 		C.Box({R.X + R.W * Shift, Y - Tall, 2.f, Tall}, Joint);
 		if (Course % 3 == 1) { C.Box({R.X + R.W * (Shift - 0.36f), Y - Tall, 2.f, Tall}, Joint); }
 	}
-	C.Gradient(R, false, {{0.f, InkGround.WithA(0.82f)}, {1.f, InkGround.WithA(0.12f)}});
+	C.Gradient(R, false, {{0.f, InkGround.WithA(0.74f)}, {1.f, InkGround.WithA(0.08f)}});
+	// La braise du bas monte dans le conduit
+	const auto Ember = [](float Y)
+	{
+		const float Low = FMath::Clamp((Y - 480.f) / (Hearthstone - 480.f), 0.f, 1.f);
+		return FBSMenuColor{1.f, 0.42f, 0.13f, 0.13f * Low * Low};
+	};
+	C.Gradient(R, false, {{0.f, Ember(R.Y)}, {0.5f, Ember(R.Y + R.H * 0.5f)}, {1.f, Ember(R.Bottom())}});
 }
 
 void FBSMenuHearthScreen::PaintSheet(IBSMenuCanvas& C) const
@@ -616,7 +629,8 @@ void FBSMenuHearthScreen::PaintSheet(IBSMenuCanvas& C) const
 	const FBSMenuRect R = SheetRect();
 	const FBSMenuHearthWork* W = State.Works.IsValidIndex(Spot.Column) ? &State.Works[Spot.Column] : nullptr;
 	const FBSMenuColor Tint = W != nullptr ? W->Color : (Spot.Row >= TrophyRow ? Gold : SteelLight);
-	BSMenuDraw::Panel(C, R, Spot.Column >= 0 ? Tint : Steel, 0.86f);
+	BSMenuDraw::Matter(C, R.Grow(8.f), EBSMatter::Slate, 0.78f);
+	C.Gradient({R.X + 20.f, R.Y, R.W - 40.f, 2.f}, true, {{0.f, (Spot.Column >= 0 ? Tint : Steel).WithA(0.f)}, {0.5f, Spot.Column >= 0 ? Tint : Steel}, {1.f, (Spot.Column >= 0 ? Tint : Steel).WithA(0.f)}});
 	const float X = R.X + 34.f;
 	const float In = R.W - 64.f;
 	float Y = R.Y + 52.f;
@@ -772,6 +786,20 @@ void FBSMenuHearthScreen::OnPaint(IBSMenuCanvas& C) const
 	const float Wd = C.Width();
 	C.Box({0.f, 0.f, Wd, IBSMenuCanvas::Height}, InkGround.WithA(0.72f * K));
 	C.Gradient({0.f, 520.f, Wd, 560.f}, false, {{0.f, InkGround.WithA(0.f)}, {1.f, InkGround.WithA(0.85f * K)}});
+	{
+		// Le mur de la salle, et le feu sous les sept conduits : plus il y a de paliers rallumés, plus il éclaire
+		int32 Warm = 0;
+		int32 Of = 0;
+		for (const FBSMenuHearthWork& W : State.Works) { Warm += W.Lit; Of += W.Pieces.Num(); }
+		BSMenuDraw::Matter(C, {-60.f, -60.f, Wd + 120.f, IBSMenuCanvas::Height + 120.f}, EBSMatter::Slate, 0.62f, 0.9f * K);
+		C.Gradient({0.f, 0.f, Wd, 300.f}, false, {{0.f, InkGround.WithA(0.6f * K)}, {1.f, InkGround.WithA(0.f)}});
+		const FBSMenuRect First = ColumnRect(0);
+		const float Span = ColumnRect(BenchColumn).Right() - First.X;
+		const float Heat = 0.26f + 0.3f * static_cast<float>(Warm) / static_cast<float>(FMath::Max(Of, 1));
+		const FBSMenuColor Fire{1.f, 0.42f, 0.13f, 1.f};
+		C.Gradient({0.f, 330.f, Wd, 750.f}, false, {{0.f, Fire.WithA(0.f)}, {(Hearthstone - 330.f) / 750.f, Fire.WithA(0.2f * Heat * K)}, {1.f, Fire.WithA(0.f)}});
+		C.Glow({First.X + 120.f, Hearthstone - 40.f, Span - 240.f, FootH + 60.f}, 230.f, Fire.WithA(Heat * K));
+	}
 	const FBSMenuLayer Layer(C, K, 0.f, 14.f * (1.f - K));
 	C.Text(Edge - 2.f, 122.f, BS_TR("Le Foyer"), BSMenuDraw::Title(66.f));
 	int32 Lit = 0;
@@ -807,6 +835,11 @@ void FBSMenuHearthScreen::OnPaint(IBSMenuCanvas& C) const
 			PaintShaft(C, {Whole.X, Up.Y, Whole.W, BrickRect(Col, TrophyRow).Bottom() - Up.Y}, Col + 1);
 		}
 	}
+	// La pierre d'âtre : une seule dalle sous les sept conduits, leurs noms gravés dessus
+	{
+		const float Right = ColumnRect(BenchColumn).Right();
+		BSMenuDraw::Matter(C, {Edge - 14.f, Hearthstone, Right - Edge + 28.f, FootH + 12.f}, EBSMatter::Slate, 0.9f);
+	}
 	for (const FBSMenuItem& It : Page.Items)
 	{
 		const FSpot Spot = SpotOf(It.Id);
@@ -815,15 +848,15 @@ void FBSMenuHearthScreen::OnPaint(IBSMenuCanvas& C) const
 		const FBSMenuRect& R = It.Rect;
 		const FBSMenuHearthWork* W = State.Works.IsValidIndex(Spot.Column) ? &State.Works[Spot.Column] : nullptr;
 		const FBSMenuColor Tint = W != nullptr ? W->Color : SteelLight;
-		C.Box(R, FBSMenuColor{0.022f, 0.024f, 0.03f, 0.9f});
 		if (W != nullptr && W->bStoked) { C.Gradient(R, false, {{0.f, Tint.WithA(0.34f)}, {1.f, Tint.WithA(0.04f)}}); }
 		C.Box({R.X, R.Y, R.W, 3.f}, Tint.WithA(W == nullptr || W->Lit > 0 || W->Have > 0 ? 0.95f : 0.3f));
 		const FString Full = W != nullptr ? W->Name : BenchName;
 		const FBSMenuTextStyle Name = BSMenuDraw::Title(bShort ? 24.f : NamePx, It.Glow > 0.5f ? Ink : Soft).Aligned(EBSMenuAlign::Center);
 		C.Text(R.X + R.W * 0.5f, R.Y + 38.f, !bShort ? Full : (W != nullptr ? W->Label : BS_TR("Banc")), Name);
 		const FString Under = W == nullptr ? (State.bWon ? BSMenuHearthDetail::Stamps(State.Stamps) : BS_TR("fermé"))
-			: FString::FromInt(W->Lit) + FString(TEXT(" / ")) + FString::FromInt(W->Pieces.Num());
-		C.Text(R.X + R.W * 0.5f, R.Y + 67.f, Under, BSMenuDraw::Number(19.f, Dim).Aligned(EBSMenuAlign::Center));
+			: (bShort ? FString() : W->Label + FString(TEXT("  ·  "))) + FString::FromInt(W->Lit) + FString(TEXT(" / ")) + FString::FromInt(W->Pieces.Num());
+		// Sous le nom, ce qui chauffe l'ouvrage : « Trait » dit ce que « La Cible » attend
+		C.TextFit(R.X + R.W * 0.5f, R.Y + 67.f, R.W - 6.f, Under, BSMenuDraw::Strong(19.f, Soft).Aligned(EBSMenuAlign::Center), 18.f);
 		if (It.Glow > 0.01f) { C.Frame(R.Grow(2.f), 2.f, SteelLight.WithA(0.95f * It.Glow)); }
 	}
 	// Les flammes par-dessus les briques : chacune se tient sur la dernière ouverte
