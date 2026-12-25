@@ -355,16 +355,16 @@ void FBSPvpLobby::DrawPlate(IBSPvpCanvas& C, int32 Item) const
 	Y += WhoPx * 1.26f + 2.f;
 
 	const FBSPvpHeroCard* Card = CardOf(Choices[Slot - 1]);
-	const FString Name = BSMenuFormat::Upper(Card != nullptr ? Card->Name : Texts->Get(TEXT("pvp.lobby.random")));
+	const FString Name = Card != nullptr ? Card->Name : Texts->Get(TEXT("pvp.lobby.random"));
 	float Px = Slot == 1 ? Cfg.NamePx : Cfg.NameSmallPx;
 	// Chevrons toujours comptés : le nom ne bouge pas quand le focus arrive
 	const float Chevron = Px * 0.3f + 12.f;
 	const float Room = R.W - 2.f * Chevron;
-	const float Full = EngravedWidth(C, Name, EBSMenuFont::Title, Px, 3.f);
+	const float Full = EngravedWidth(C, Name, EBSMenuFont::Title, Px, 0.f);
 	if (Full > Room) { Px *= Room / Full; }
-	const float NameW = EngravedWidth(C, Name, EBSMenuFont::Title, Px, 3.f);
+	const float NameW = EngravedWidth(C, Name, EBSMenuFont::Title, Px, 0.f);
 	const float NameX = bRight ? R.Right() - (bOn ? Chevron : 0.f) - NameW : R.X + (bOn ? Chevron : 0.f);
-	Engraved(C, NameX, Y, Name, EBSMenuFont::Title, Px, 3.f, bOn ? Ink : Ink.WithA(0.86f));
+	Engraved(C, NameX, Y, Name, EBSMenuFont::Title, Px, 0.f, bOn ? Ink : Ink.WithA(0.86f));
 	if (bOn)
 	{
 		const float My = Y + Px * 0.66f;
@@ -447,23 +447,23 @@ void FBSPvpLobby::DrawFuse(IBSPvpCanvas& C) const
 		C.Halo(FBSMenuPoint{L.X + L.W * 0.5f, Cy}, 44.f, Color.WithA(0.3f * Energy));
 		BSPvpDraw::TeamShape(C, bMine, L, BSPvpDraw::Mix(Color, White, 0.12f).WithA(0.95f * Energy));
 	}
-	// « MAINTENIR [ENTRÉE] POUR ALLUMER LA MÈCHE »
+	// « Maintiens [Entrée] pour allumer la mèche »
 	const float Px = Cfg.LabelPx + 3.f;
-	const FString Before = BSMenuFormat::Upper(Texts->Get(TEXT("pvp.lobby.hold")));
-	const FString After = BSMenuFormat::Upper(Texts->Get(TEXT("pvp.lobby.light_fuse")));
+	const FString Before = Texts->Get(TEXT("pvp.lobby.hold"));
+	const FString After = Texts->Get(TEXT("pvp.lobby.light_fuse"));
 	const FString Key = Texts->Get(bPad ? TEXT("end.pad_replay") : TEXT("end.key_replay"));
 	const FBSPvpPalette Pal;
-	const float Wa = EngravedWidth(C, Before, EBSMenuFont::Label, Px, 3.f);
+	const float Wa = EngravedWidth(C, Before, EBSMenuFont::Label, Px, 0.f);
 	const float Wk = BSPvpDraw::KeycapWidth(C, Key, 18.f);
-	const float Wb = EngravedWidth(C, After, EBSMenuFont::Label, Px, 3.f);
+	const float Wb = EngravedWidth(C, After, EBSMenuFont::Label, Px, 0.f);
 	const float Total = Wa + Wk + Wb + 28.f;
 	const float X = C.Width() * 0.5f - Total * 0.5f;
 	const float Y = R.Y + 56.f;
 	const FBSMenuColor Say = Ink.WithA(bActive ? 0.92f : 0.6f);
-	Engraved(C, X, Y, Before, EBSMenuFont::Label, Px, 3.f, Say);
+	Engraved(C, X, Y, Before, EBSMenuFont::Label, Px, 0.f, Say);
 	const bool bDown = bHolding || bIgniting;
 	BSPvpDraw::Keycap(C, X + Wa + 14.f, Y + (Px * 1.26f - BSPvpDraw::KeycapHeight(18.f)) * 0.5f + (bDown ? 1.f : 0.f), Key, 18.f, Pal, 1.f, bDown ? &Lit : nullptr);
-	Engraved(C, X + Wa + Wk + 28.f, Y, After, EBSMenuFont::Label, Px, 3.f, Say);
+	Engraved(C, X + Wa + Wk + 28.f, Y, After, EBSMenuFont::Label, Px, 0.f, Say);
 }
 
 void FBSPvpLobby::Draw(IBSPvpCanvas& C) const
@@ -483,7 +483,7 @@ void FBSPvpLobby::Draw(IBSPvpCanvas& C) const
 
 	const float M = Cfg.MarginPx;
 	Engraved(C, M, 48.f, BSMenuFormat::Upper(Texts->Get(TEXT("pvp.lobby.kicker"))), EBSMenuFont::Label, Cfg.KickerPx + 2.f, 5.f, Ink.WithA(0.7f));
-	Engraved(C, M, 48.f + Cfg.KickerPx * 1.5f, BSMenuFormat::Upper(Texts->Get(TEXT("pvp.lobby.title"))), EBSMenuFont::Title, Cfg.TitlePx, 9.f, Ink);
+	Engraved(C, M, 48.f + Cfg.KickerPx * 1.5f, Texts->Get(TEXT("pvp.lobby.title")), EBSMenuFont::Title, Cfg.TitlePx, 0.f, Ink);
 	C.Text(M, 48.f + Cfg.KickerPx * 1.5f + Cfg.TitlePx * 1.22f, Texts->Get(TEXT("pvp.lobby.subtitle")), EBSMenuFont::Body, Cfg.RulePx, Ink.WithA(0.78f));
 	DrawColumn(C, false);
 	DrawColumn(C, true);
