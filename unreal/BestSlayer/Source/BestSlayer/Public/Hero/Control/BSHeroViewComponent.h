@@ -7,6 +7,7 @@
 #include "Hero/Control/BSHeroKitPort.h"
 #include "BSHeroViewComponent.generated.h"
 
+class APlayerController;
 class UCameraComponent;
 class ACharacter;
 class USpringArmComponent;
