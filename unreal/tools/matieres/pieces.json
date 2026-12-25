@@ -22,6 +22,13 @@
 	],
 	"grand_recycleur": [
 		{"type": "pans", "emplacements": "ABC", "force": 0.24, "lent": 0.12, "cm": 64},
+		{"type": "plaque", "os": ["press"], "cote": "face", "centre": [0, -80, 512], "taille": [56, 116], "angle": 2, "ton": 0.3, "etat": 0.8, "profondeur": 90},
+		{"type": "plaque", "os": ["chest", "press"], "cote": "face", "centre": [102, -75, 372], "taille": [40, 150], "angle": 0, "ton": 0.2, "etat": 0.75, "profondeur": 50},
+		{"type": "zone", "os": ["chest", "press"], "centre": [-104, -75, 385], "rayons": [40, 70, 120], "etat": -0.95, "ton": 0.0, "grain": 34},
+		{"type": "zone", "os": ["chest", "press"], "centre": [70, -70, 485], "rayons": [40, 60, 52], "etat": -0.9, "ton": 0.0, "grain": 30},
+		{"type": "coulure", "os": ["chest"], "boite": [-300, 300, -130, 40, 180, 640], "de": [-240, 240], "z": 600, "longueur": 330, "ecart": 82, "largeur": 24},
+		{"type": "coulure", "os": ["thigh_L", "thigh_R"], "de": [-230, 230], "z": 268, "longueur": 150, "ecart": 64, "largeur": 20},
+		{"type": "zone", "os": ["saw_L"], "centre": [188, 0, 491], "rayons": [76, 90, 76], "coeur": 0.62, "etat": 0.9, "ton": 0.45, "grain": 14, "fondu": 0.1, "miroir": 0},
 		{"type": "plaque", "os": ["thigh_L"], "cote": "face", "centre": [142, -40, 192], "taille": [66, 72], "angle": -14, "ton": 0.62, "miroir": 0, "profondeur": 60},
 		{"type": "plaque", "os": ["shin_R"], "cote": "face", "centre": [-172, -40, 82], "taille": [58, 46], "angle": 12, "ton": 0.55, "profondeur": 70},
 		{"type": "plaque", "os": ["chest"], "cote": "face", "centre": [0, -60, 500], "taille": [58, 92], "angle": 3, "ton": 0.5, "profondeur": 60},

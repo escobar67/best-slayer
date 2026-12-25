@@ -153,7 +153,7 @@ def zone(f, at, p, n, s):
     q = np.linalg.norm((p - np.array(s["centre"], float)) / np.array(s["rayons"], float), axis=1)
     rag = 0.55 * (noise(p / s.get("grain", 24), 30) - 0.5) + 0.30 * (noise(p / (0.3 * s.get("grain", 24)), 31) - 0.5)
     soft = s.get("fondu", 0.16)
-    w = step(1 + soft, 1 - soft, q + rag)
+    w = step(1 + soft, 1 - soft, q + rag) * step(s.get("coeur", 0) - 0.06, s.get("coeur", 0) + 0.06, q if s.get("coeur") else 1.0)      # coeur : anneau, le milieu reste tel quel
     f.add(at, 0.0, s.get("ton", 0.0) * w, s.get("etat", 0.0) * w)
     if s.get("lisere"):
         f.add(at, 0.0, s["lisere"] * np.exp(-((q + rag - 1) / 0.07) ** 2))
