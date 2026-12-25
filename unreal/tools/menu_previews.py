@@ -73,10 +73,13 @@ class Painter:
 		path = UI / d["p"]
 		if not path.exists():
 			return
-		if d["p"] not in self.images:
-			self.images[d["p"]] = Image.open(path).convert("RGBA")
-		im = self.images[d["p"]]
 		u, v, uw, vh = d["uv"]
+		small = path.parent / "petit" / path.name
+		if d["r"][2] / uw <= 112 and small.exists(): # comme UBSMenuTextures::Drawn
+			path = small
+		if path not in self.images:
+			self.images[path] = Image.open(path).convert("RGBA")
+		im = self.images[path]
 		x, y, w, h = self.px(d["r"])
 		im = im.resize((w, h), Image.LANCZOS, box=(u * im.width, v * im.height, min(im.width, (u + uw) * im.width), min(im.height, (v + vh) * im.height)))
 		t = d["c"]
