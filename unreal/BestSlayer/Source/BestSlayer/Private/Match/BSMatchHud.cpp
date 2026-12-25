@@ -26,6 +26,7 @@
 #include "Match/BSMatchDirector.h"
 #include "Match/BSMatchGameMode.h"
 #include "Match/BSMatchHeroRig.h"
+#include "Match/BSHudWords.h"
 #include "Match/BSMatchPlay.h"
 #include "Match/BSMatchPlayerController.h"
 #include "Presentation/BSBossStage.h"
@@ -918,17 +919,9 @@ int32 UBSMatchHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementList&
 		return Boss->IsDead() ? Layer + 9 : PaintStagger(Geo, Out, Layer + 9, S, Y0 + H + 10.f * S);
 	}
 
-	FString Line;
 	const FBSWaveLine& L = Wave.Line();
-	const bool bSoon = L.Seconds >= 0;
-	switch (L.Kind)
-	{
-	case EBSWaveLineKind::Prepare: Line = L.Seconds >= 0 ? BS_LIVE("Prépare-toi : %d", L.Seconds) : BS_TR("Prépare-toi"); break;
-	case EBSWaveLineKind::Wave: Line = BSMatchPlay::WaveText(L.Wave, L.Total, Special); break;
-	case EBSWaveLineKind::BreakNext:
-	case EBSWaveLineKind::BreakFinal: Line = D.GetRun().GetFlow().IsBossNext() ? (bSoon ? BS_LIVE("Boss dans %d s", L.Seconds) : BS_TR("Boss")) : bSoon ? BS_LIVE("Vague suivante dans %d s", L.Seconds) : BS_TR("Vague suivante"); break;
-	default: return Layer;
-	}
+	const FString Line = BSHudWords::Wave(L, D.GetRun().GetFlow().IsBossNext(), Special);
+	if (Line.IsEmpty()) { return Layer; }
 	bool bUrgent = false;
 	const FString Event = D.GetEventLine(bUrgent);
 	float Share = 0.f;
@@ -942,9 +935,7 @@ int32 UBSMatchHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementList&
 	float Under = 24.f * S + LineSize.Y + 10.f * S;
 	if (L.Kind == EBSWaveLineKind::Wave)
 	{
-		FString Counts = BSLangue::IsOne(D.GetAliveEnemies()) ? BS_LIVE("%d ennemi", D.GetAliveEnemies()) : BS_LIVE("%d ennemis", D.GetAliveEnemies());
-		if (!Remain.IsEmpty()) { Counts += FString(TEXT("  ·  ")) + Remain; }
-		const FText Left = MatchText(Counts);
+		const FText Left = MatchText(BSHudWords::Foes(D.GetAliveEnemies(), Remain));
 		TextCentered(Out, Layer, Geo, Cx, Under, Left, Readable(BodyFont, 18.f, S, BasePx), WithAlpha(Palette::TextDim, A));
 		Under += Row(28.f) * S;
 	}
@@ -958,7 +949,7 @@ int32 UBSMatchHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementList&
 		Box(Out, Layer, Geo, FVector2f(Cx - Wide * 0.5f - 2.f * S, Under - 2.f * S), FVector2f(Wide + 4.f * S, 10.f * S), WithAlpha(Palette::Ink, 0.78f * A));
 		Box(Out, Layer + 1, Geo, FVector2f(Cx - Wide * 0.5f, Under), FVector2f(Wide * Share, 6.f * S), WithAlpha(Tone, A));
 		OutBottom = Under + 12.f * S + Row(30.f) * S;
-		const FString Words = bNear ? BS_LIVE("Escorte : %d %%", FMath::FloorToInt(Share * 100.f)) : BS_TR("Convoi arrêté : reste près de lui pour l'escorter");
+		const FString Words = BSHudWords::Escort(bNear, FMath::FloorToInt(Share * 100.f));
 		TextCentered(Out, Layer + 1, Geo, Cx, Under + 12.f * S, MatchText(Words), Readable(BodyFont, 18.f, S, BasePx), WithAlpha(bNear ? Palette::Ivory : Palette::TextDim, A), 2.f * S);
 	}
 	return Layer + 2;
@@ -1051,7 +1042,7 @@ int32 UBSMatchHudWidget::PaintStall(const FGeometry& Geo, FSlateWindowElementLis
 		{{0.f, WithAlpha(Palette::Ink, 0.f)}, {0.15f, WithAlpha(Palette::Ink, 0.7f * A)}, {0.85f, WithAlpha(Palette::Ink, 0.7f * A)}, {1.f, WithAlpha(Palette::Ink, 0.f)}});
 	Text(Out, Layer + 2, Geo, FVector2f(X, Y - 6.f * S), MatchText(BS_TR("Marchand Louche")), HeadF, WithAlpha(Palette::Ivory, A));
 	const FBSMerchantEntry* Front = Stall.Entries.FindByPredicate([](const FBSMerchantEntry& E) { return !E.bSold; });
-	const FString Patter = Front ? BS_SAY("« %s »", BSLangue::ShowKept(Front->Pitch)) : BS_TR("« Plus rien à vendre. »");
+	const FString Patter = BSHudWords::Patter(Front ? Front->Pitch : FString());
 	WrappedCentered(Out, Layer + 2, Geo, X + W * 0.5f, Y + 34.f * S, W, Patter, LineF, WithAlpha(Palette::TextDim, A), 1.1f, 2);
 	Y += HeadH;
 	const ABSMatchPlayerController* Buyer = Cast<ABSMatchPlayerController>(GetOwningPlayer());
@@ -1072,14 +1063,9 @@ int32 UBSMatchHudWidget::PaintStall(const FGeometry& Geo, FSlateWindowElementLis
 		WrappedCentered(Out, Layer + 2, Geo, Mid, Y + 39.f * S, Room, BSMerchantWords::RarityAndDiscount(E.Item.Rarity, E.Discount), LineF, Tone, 1.1f, 1);
 		// Ce que l'objet fait, puis son prix caché, annoncé avant l'achat ; violet de la Faille, le rouge reste aux coups
 		const bool bCursed = !E.Curse.IsEmpty();
-		WrappedCentered(Out, Layer + 2, Geo, Mid, Y + 64.f * S, Room, BSLangue::ShowLinesKept(E.Item.Description), LineF, WithAlpha(Palette::Ivory, 0.9f * Dim * A), 1.1f, bCursed ? 2 : 3);
-		if (bCursed) { WrappedCentered(Out, Layer + 2, Geo, Mid, Y + 114.f * S, Room, BS_SAY("Maudit : %s", BSLangue::ShowKept(E.Curse)), LineF, WithAlpha(MatchCurse, Dim * A), 1.1f, 1); }
-		FString Price = BS_TR("Vendu");
-		if (!E.bSold)
-		{
-			Price = BS_SAY("%d or", E.Price);
-			if (!bCan) { Price += FString(TEXT("  ·  ")) + BS_SAY("il manque %d", Short); }
-		}
+		WrappedCentered(Out, Layer + 2, Geo, Mid, Y + BSHudWords::StallTextTop * S, Room, BSLangue::ShowLinesKept(E.Item.Description), LineF, WithAlpha(Palette::Ivory, 0.9f * Dim * A), 1.1f, BSHudWords::StallLines(bCursed));
+		if (bCursed) { WrappedCentered(Out, Layer + 2, Geo, Mid, Y + BSHudWords::StallCurseTop * S, Room, BSHudWords::Curse(E.Curse), LineF, WithAlpha(MatchCurse, Dim * A), 1.1f, 1); }
+		const FString Price = BSHudWords::Price(E.bSold, E.Price, Short);
 		Text(Out, Layer + 2, Geo, FVector2f(X + 16.f * S, Y + H - 34.f * S), MatchText(Price), KeyF, WithAlpha(bCan ? Palette::Gold : Palette::TextDim, Dim * A));
 		if (bCan)
 		{
@@ -1289,14 +1275,16 @@ int32 UBSMatchHudWidget::PaintChoice(const FGeometry& Geo, FSlateWindowElementLi
 	}
 	const bool bPad = OnPad();
 	const auto Pick = [bPad](const TCHAR* Pad, const TCHAR* Board) { return FString(bPad ? Pad : Board); };
-	const FString Go = Pick(TEXT("Start"), TEXT("Entrée"));
-	const FString Leave = Pick(TEXT("Vue"), TEXT("Retour arrière"));
+	using EPending = ABSMatchPlayerController::EConfirm;
+	const BSHudWords::EChoice At = PC->GetPendingConfirm() == EPending::Quit ? BSHudWords::EChoice::ConfirmQuit
+		: PC->GetPendingConfirm() == EPending::NewGame ? BSHudWords::EChoice::ConfirmNew
+		: PC->IsAtStart() ? BSHudWords::EChoice::Start : PC->IsHalted() ? BSHudWords::EChoice::Pause : BSHudWords::EChoice::Over;
+	const FString Go = At == BSHudWords::EChoice::Pause ? Pick(TEXT("Start"), TEXT("Échap")) : Pick(TEXT("Start"), TEXT("Entrée"));
 	TArray<BSHudPaint::FKeyWord> Keys;
-	if (PC->GetPendingConfirm() == ABSMatchPlayerController::EConfirm::Quit) { Keys = {{Leave, BS_TR("encore une fois pour quitter le jeu")}}; }
-	else if (PC->GetPendingConfirm() == ABSMatchPlayerController::EConfirm::NewGame) { Keys = {{Pick(TEXT("Croix ↑"), TEXT("Entrée")), BS_TR("encore une fois pour abandonner cette partie")}}; }
-	else if (PC->IsAtStart()) { Keys = {{Go, BS_TR("jouer")}, {Leave, BS_TR("quitter")}}; }
-	else if (PC->IsHalted()) { Keys = {{Pick(TEXT("Start"), TEXT("Échap")), BS_TR("reprendre")}, {Pick(TEXT("Croix ↑"), TEXT("Entrée")), BS_TR("nouvelle partie")}, {Leave, BS_TR("quitter")}}; }
-	else { Keys = {{Go, BS_TR("rejouer")}, {Leave, BS_TR("quitter")}}; }
+	for (const BSHudWords::FKeySaid& One : BSHudWords::Choice(At))
+	{
+		Keys.Add({One.bLeave ? Pick(TEXT("Vue"), TEXT("Retour arrière")) : One.bNew ? Pick(TEXT("Croix ↑"), TEXT("Entrée")) : Go, One.Words});
+	}
 	const float Pulse = bReduceMotion ? 1.f : 0.75f + 0.25f * FMath::Sin(Clock * 3.f);
 	return BSHudPaint::KeyLine(Out, Layer, Geo, Cx, Y + 14.f * S, Keys, Readable(NumberFont, 22.f, S, BasePx), S, A * Pulse);
 }

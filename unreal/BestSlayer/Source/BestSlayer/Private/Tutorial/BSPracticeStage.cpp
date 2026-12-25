@@ -29,6 +29,7 @@
 #include "Match/BSMatchHeroRig.h"
 #include "Match/BSMatchHud.h"
 #include "Match/BSMatchMarker.h"
+#include "Match/BSHudWords.h"
 #include "Match/BSMatchPlay.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -466,14 +467,14 @@ void ABSPracticeStage::HandleBossDied()
 	Hold(DeathBeat);
 	Overlay->Danger.NoteDeath();
 	Publish();
-	if (Panel.IsValid()) { Panel->SetNotice(BS_SAY("%s : vaincu", BSMatchPlay::BossLabel(BossId))); }
+	if (Panel.IsValid()) { Panel->SetNotice(BSHudWords::Beaten(BSMatchPlay::BossLabel(BossId))); }
 }
 
 void ABSPracticeStage::HandleBossPhase(int32 Phase)
 {
 	Hold(PhaseBeat);
 	Overlay->Danger.NotePhase();
-	if (Panel.IsValid()) { Panel->SetNotice(BS_SAY("%s : phase %d", BSMatchPlay::BossLabel(BossId), Phase)); }
+	if (Panel.IsValid()) { Panel->SetNotice(BSHudWords::Phase(BSMatchPlay::BossLabel(BossId), Phase)); }
 }
 
 void ABSPracticeStage::SummonFoe(const FString& TypeId)
@@ -482,7 +483,7 @@ void ABSPracticeStage::SummonFoe(const FString& TypeId)
 	for (TActorIterator<ABSEnemyBase> It(GetWorld()); It; ++It) { Present += It->IsDead() ? 0 : 1; }
 	if (!BSPractice::FoeAllowed(Present))
 	{
-		if (Panel.IsValid()) { Panel->SetNotice(BS_SAY("%d ennemis au plus. Tue-en un, ou vide le terrain.", BSPractice::MaxFoes)); }
+		if (Panel.IsValid()) { Panel->SetNotice(BSHudWords::FieldFull(BSPractice::MaxFoes)); }
 		return;
 	}
 	const FVector2D Me = BSWaveWorld::ToArena(HeroFeet(), GetActorLocation());

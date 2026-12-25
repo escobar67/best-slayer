@@ -220,7 +220,7 @@ void FBSPracticePanel::OnPaint(IBSMenuCanvas& C) const
 	if (!Notice.IsEmpty())
 	{
 		const float Lit = Env.bReduceMotion ? 1.f : FMath::Clamp(NoticeAge / 0.15f, 0.f, 1.f);
-		C.TextFit(X, InfoY + 6.f, W, Notice, BSMenuDraw::Strong(21.f, SteelLight.WithA(Lit)), 18.f);
+		C.Paragraph(X, InfoY + 2.f, W, Notice, BSMenuDraw::Strong(20.f, SteelLight.WithA(Lit)), 25.f, 2); // la règle d'un ennemi prend deux lignes
 	}
 	BSMenuDraw::Section(C, X, BossY - 8.f, W, Catalog.T(TEXT("practice.sheet.bosses")));
 	if (const FBSMenuItem* Hero = Page.Find(TEXT("invincible")))

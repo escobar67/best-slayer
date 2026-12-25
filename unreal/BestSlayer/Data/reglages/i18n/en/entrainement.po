@@ -95,4 +95,4 @@ msgid "Fixer une cible"
 msgstr "Lock on to a target"
 
 msgid "%s : vaincu"
-msgstr "%s: defeated"
+msgstr "%s defeated"

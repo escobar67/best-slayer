@@ -25,6 +25,7 @@ Private/UI/Menus/BSMenuPause.cpp
 Private/UI/Menus/BSMenuTexts.cpp
 # Même HUD qu'en partie : lame, capacités, viseur, sons écrits
 Private/Match/BSMatchPlay.cpp
+Private/Match/BSHudWords.cpp
 Private/UI/BSHudModels.cpp
 Private/UI/Hud/BSLockMark.cpp
 Private/UI/Hud/BSRunHudBoard.cpp
@@ -41,3 +42,4 @@ Private/Combat/BSHitGeometry.cpp
 Private/Hero/Common/BSHeroStats.cpp
 Private/Progression/BSStatTools.cpp
 Private/Tests/BSTutorialTest.cpp
+Private/Tests/BSHudWordsTest.cpp

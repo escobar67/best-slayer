@@ -95,18 +95,6 @@ namespace BSNetGuestHudImpl
 		default: return BSHudPaint::Palette::Ivory;
 		}
 	}
-
-	/** Refus de l'hôte, en clair ; vide : rien à dire au joueur. */
-	FString RefusalText(const FString& Code)
-	{
-		if (Code == TEXT("maxed")) { return BS_TR("Tu en as déjà le maximum : choisis une autre carte"); }
-		if (Code == TEXT("no_rerolls")) { return BS_TR("Plus de relance"); }
-		if (Code == TEXT("stale")) { return BS_TR("Les cartes viennent de changer : choisis de nouveau"); }
-		if (Code == TEXT("stale_stall")) { return BS_TR("L'étal vient de changer"); }
-		if (Code == TEXT("match_over") || Code == TEXT("no_hero") || Code == TEXT("unknown_offer")) { return FString(); }
-		if (Code == TEXT("host_only")) { return BS_TR("Réservé à l'hôte pour l'instant"); }
-		return BSMatchPlay::RefusalText(Code); // marchand, autel et portail : les mots de la partie seule
-	}
 }
 
 // --- AHUD ----------------------------------------------------------------------------------------------------------------
@@ -973,16 +961,8 @@ int32 UBSNetGuestHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementLi
 	if (bBossUp) { return PaintBossBar(Geo, Out, Layer, S, OutBottom); }
 
 	const FBSWaveLine& L = Wave.Line();
-	const bool bSoon = L.Seconds >= 0;
-	FString Line;
-	switch (L.Kind)
-	{
-	case EBSWaveLineKind::Prepare: Line = L.Seconds >= 0 ? BS_LIVE("Prépare-toi : %d", L.Seconds) : BS_TR("Prépare-toi"); break;
-	case EBSWaveLineKind::Wave: Line = BSMatchPlay::WaveText(L.Wave, L.Total, Now.Special); break;
-	case EBSWaveLineKind::BreakNext:
-	case EBSWaveLineKind::BreakFinal: Line = Now.bBossNext || L.Kind == EBSWaveLineKind::BreakFinal ? (bSoon ? BS_LIVE("Boss dans %d s", L.Seconds) : BS_TR("Boss")) : bSoon ? BS_LIVE("Vague suivante dans %d s", L.Seconds) : BS_TR("Vague suivante"); break;
-	default: return Layer;
-	}
+	const FString Line = BSHudWords::Wave(L, Now.bBossNext || L.Kind == EBSWaveLineKind::BreakFinal, Now.Special);
+	if (Line.IsEmpty()) { return Layer; }
 	const FBSNetPlace* Timed = Now.Places.FindByPredicate([](const FBSNetPlace& P) { return P.Seconds >= 0.f; });
 	A = HudAlpha() * Reading.Goal(L.Seconds > 0 || Timed || Now.Escort >= 0);
 	const FSlateFontInfo LineF = Readable(TitleFont, 30.f, S, BasePx);
@@ -992,9 +972,7 @@ int32 UBSNetGuestHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementLi
 	OutBottom = Under;
 	if (L.Kind == EBSWaveLineKind::Wave)
 	{
-		FString Counts = BSLangue::IsOne(Now.Alive) ? BS_LIVE("%d ennemi", Now.Alive) : BS_LIVE("%d ennemis", Now.Alive);
-		if (!Remain.IsEmpty()) { Counts += FString(TEXT("  ·  ")) + Remain; }
-		TextCentered(Out, Layer, Geo, Cx, Under, Say(Counts), Readable(BodyFont, 18.f, S, BasePx), WithAlpha(Palette::TextDim, A));
+		TextCentered(Out, Layer, Geo, Cx, Under, Say(BSHudWords::Foes(Now.Alive, Remain)), Readable(BodyFont, 18.f, S, BasePx), WithAlpha(Palette::TextDim, A));
 		OutBottom = Under + Row(28.f) * S;
 	}
 	if (Timed)
@@ -1017,7 +995,7 @@ float UBSNetGuestHudWidget::PaintEscort(const FGeometry& Geo, FSlateWindowElemen
 	const FLinearColor Tone = Now.bEscorted ? Palette::Gold : Palette::TextDim;
 	Box(Out, Layer, Geo, FVector2f(Cx - Wide * 0.5f - 2.f * S, Top - 2.f * S), FVector2f(Wide + 4.f * S, 10.f * S), WithAlpha(Palette::Ink, 0.78f * A));
 	Box(Out, Layer + 1, Geo, FVector2f(Cx - Wide * 0.5f, Top), FVector2f(Wide * static_cast<float>(Now.Escort) / 100.f, 6.f * S), WithAlpha(Tone, A));
-	const FString Words = Now.bEscorted ? BS_LIVE("Escorte : %d %%", Now.Escort) : BS_TR("Convoi arrêté : reste près de lui pour l'escorter");
+	const FString Words = BSHudWords::Escort(Now.bEscorted, Now.Escort);
 	TextCentered(Out, Layer + 1, Geo, Cx, Top + 12.f * S, Say(Words), Readable(BodyFont, 18.f, S, BasePx), WithAlpha(Now.bEscorted ? Palette::Ivory : Palette::TextDim, A), 2.f * S);
 	return Top + 12.f * S + Row(30.f) * S;
 }
@@ -1030,7 +1008,7 @@ int32 UBSNetGuestHudWidget::PaintBanners(const FGeometry& Geo, FSlateWindowEleme
 	const bool bFight = Now.Alive > 0 || (Foe.IsValid() && !bBarClosed);
 	Layer = Reading.PaintNews(Out, Layer, Geo, FMath::Max(Above + 12.f * S, bFight ? 0.f : (Tuning.BannerTopPx + 30.f) * S), bFight, HudScale, HudAlpha(), bReduceMotion);
 	constexpr float RefusalS = 2.5f;
-	if (const FString Why = RefusalText(Now.Refusal); !Why.IsEmpty() && Now.RefusalAgeS < RefusalS)
+	if (const FString Why = BSHudWords::GuestRefusal(Now.Refusal); !Why.IsEmpty() && Now.RefusalAgeS < RefusalS)
 	{
 		TextCentered(Out, Layer + 3, Geo, Geo.GetLocalSize().X * 0.5f, Geo.GetLocalSize().Y * 0.59f, Say(Why), Readable(BodyFont, 22.f, S, BasePx),
 			WithAlpha(Palette::Ivory, ToastAlpha(Now.RefusalAgeS, RefusalS) * HudOpacity), 2.f * S);
@@ -1088,7 +1066,7 @@ int32 UBSNetGuestHudWidget::PaintStall(const FGeometry& Geo, FSlateWindowElement
 		{{0.f, WithAlpha(Palette::Ink, 0.f)}, {0.15f, WithAlpha(Palette::Ink, 0.7f * A)}, {0.85f, WithAlpha(Palette::Ink, 0.7f * A)}, {1.f, WithAlpha(Palette::Ink, 0.f)}});
 	Text(Out, Layer + 2, Geo, FVector2f(X, Y - 6.f * S), Say(BS_TR("Marchand Louche")), ReadableFixed(TitleFont, 30.f, S, BasePx), WithAlpha(Palette::Ivory, A));
 	const FBSNetShop::FItem* Front = Stock.FindByPredicate([](const FBSNetShop::FItem& E) { return !E.bSold; });
-	const FString Patter = Front ? BS_SAY("« %s »", BSLangue::ShowKept(Front->Pitch)) : BS_TR("« Plus rien à vendre. »");
+	const FString Patter = BSHudWords::Patter(Front ? Front->Pitch : FString());
 	WrappedCentered(Out, Layer + 2, Geo, X + W * 0.5f, Y + 34.f * S, W, Patter, LineF, WithAlpha(Palette::TextDim, A), 1.1f, 2);
 	Y += HeadH;
 	const ABSNetGuestController* Buyer = Cast<ABSNetGuestController>(GetOwningPlayer());
@@ -1111,14 +1089,9 @@ int32 UBSNetGuestHudWidget::PaintStall(const FGeometry& Geo, FSlateWindowElement
 		// Rareté et remise en mots : jamais la couleur seule
 		WrappedCentered(Out, Layer + 2, Geo, Mid, Y + 39.f * S, Room, BSMerchantWords::RarityAndDiscount(Item.Rarity, E.Discount / 100.0), LineF, Tone, 1.1f, 1);
 		const bool bCursed = !E.Curse.IsEmpty();
-		WrappedCentered(Out, Layer + 2, Geo, Mid, Y + 64.f * S, Room, BSLangue::ShowLinesKept(Item.Description), LineF, WithAlpha(Palette::Ivory, 0.9f * Dim * A), 1.1f, bCursed ? 2 : 3);
-		if (bCursed) { WrappedCentered(Out, Layer + 2, Geo, Mid, Y + 114.f * S, Room, BS_SAY("Maudit : %s", BSLangue::ShowKept(E.Curse)), LineF, WithAlpha(Curse, Dim * A), 1.1f, 1); }
-		FString Price = BS_TR("Vendu");
-		if (!E.bSold)
-		{
-			Price = BS_SAY("%d or", E.Price);
-			if (!bCan) { Price += FString(TEXT("  ·  ")) + BS_SAY("il manque %d", Short); }
-		}
+		WrappedCentered(Out, Layer + 2, Geo, Mid, Y + BSHudWords::StallTextTop * S, Room, BSLangue::ShowLinesKept(Item.Description), LineF, WithAlpha(Palette::Ivory, 0.9f * Dim * A), 1.1f, BSHudWords::StallLines(bCursed));
+		if (bCursed) { WrappedCentered(Out, Layer + 2, Geo, Mid, Y + BSHudWords::StallCurseTop * S, Room, BSHudWords::Curse(E.Curse), LineF, WithAlpha(Curse, Dim * A), 1.1f, 1); }
+		const FString Price = BSHudWords::Price(E.bSold, E.Price, Short);
 		Text(Out, Layer + 2, Geo, FVector2f(X + 16.f * S, Y + H - 34.f * S), Say(Price), KeyF, WithAlpha(bCan ? Palette::Gold : Palette::TextDim, Dim * A));
 		if (bCan)
 		{
