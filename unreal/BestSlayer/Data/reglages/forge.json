@@ -1,5 +1,5 @@
 {
-	"_doc": "Forge d’Unreal (E6, E7 de l’audit du 2026-12-24), posée par-dessus assets/data/forge.json. mutations.list : une mutation avec `hero` n’est proposée qu’à lui ; deux mutations d’une même `pair` s’excluent ; `special` = le geste qu’elle donne (loot_items.json > gestes) ; `max` par partie. tranchant et resonance ne servent plus qu’au Débordement. reroll : une relance de cartes coûte gold × growth^achetées, une fois l’arme au rang maximal. burn : brûler un exemplaire coûte `ash` (1re, 2e, 3e fois et suivantes), retire ses bonus et rend la braise de sa famille ; debt : `dust` par dette, PV max × max_health_x tout de suite, un coup mortel effacé plus tard.",
+	"_doc": "Forge d’Unreal (E6, E7 de l’audit du 2026-12-24), posée par-dessus assets/data/forge.json. mutations.list : une mutation avec `hero` n’est proposée qu’à lui ; deux mutations d’une même `pair` s’excluent ; `special` = le geste qu’elle donne (loot_items.json > gestes) ; `max` par partie. tranchant et resonance ne servent plus qu’au Débordement. reroll : une relance de cartes coûte gold × growth^achetées, une fois l’arme au rang maximal. burn : brûler un exemplaire coûte `ash` (1re, 2e, 3e fois et suivantes), retire ses bonus et rend la braise de sa famille ; cost.late_from / late_mult : or des rangs à partir de late_from. mutations.gold_each : or de la 1re, de la 2e. toll / stats : la contrepartie d’une mutation, écrite et posée. debt.pact : l’autre dette, un geste contre des PV max ; on n’en signe qu’une des deux. reroll.rank : rang d’arme qui ouvre la relance. debt : `dust` par dette, PV max × max_health_x tout de suite, un coup mortel effacé plus tard.",
 	"_nouveau": [
 		"mutations.max",
 		"mutations.list.faille_ouverte",
@@ -28,184 +28,288 @@
 		"mutations.list.temps_mort",
 		"reroll",
 		"burn",
-		"debt"
+		"debt",
+		"cost.late_from",
+		"cost.late_mult",
+		"mutations.gold_each"
 	],
 	"mutations": {
 		"max": 2,
+		"gold_each": [
+			75,
+			260
+		],
 		"list": {
 			"faille_ouverte": {
 				"label": "Faille ouverte",
 				"desc": "Ton coup final laisse une fente debout dans l’air : elle mord 4 fois.",
 				"hero": "fantassin",
 				"pair": "finisher",
-				"special": "geste_faille_ouverte"
+				"special": "geste_faille_ouverte",
+				"toll": "−6 % de vitesse d’attaque",
+				"stats": {
+					"attack_speed_mult": -0.06
+				}
 			},
 			"taille_croix": {
 				"label": "Taille en croix",
 				"desc": "Ton coup final part aussi en croix, 3 m de chaque côté.",
 				"hero": "fantassin",
 				"pair": "finisher",
-				"special": "geste_taille_croix"
+				"special": "geste_taille_croix",
+				"toll": "−7 % de PV max",
+				"stats": {
+					"max_health_x": 0.93
+				}
 			},
 			"lame_aimant": {
 				"label": "Lame-aimant",
 				"desc": "Ta lame boomerang ramène vers elle tout ce qu’elle touche.",
 				"hero": "fantassin",
 				"pair": "lame",
-				"special": "geste_lame_aimant"
+				"special": "geste_lame_aimant",
+				"toll": "compétence 15 % plus lente",
+				"stats": {
+					"skill_cooldown_mult": 0.15
+				}
 			},
 			"lame_fendue": {
 				"label": "Lame fendue",
 				"desc": "Ta lame boomerang se fend sur sa cible : deux éclats filent derrière.",
 				"hero": "fantassin",
 				"pair": "lame",
-				"special": "geste_lame_fendue"
+				"special": "geste_lame_fendue",
+				"toll": "−7 % de PV max",
+				"stats": {
+					"max_health_x": 0.93
+				}
 			},
 			"contre_pied": {
 				"label": "Contre-pied",
 				"desc": "Une demi-seconde après ton dash, ta trace tranche ce qui te suit. Prêt toutes les 2,5 s.",
 				"hero": "fantassin",
 				"pair": "dash",
-				"special": "geste_contre_pied"
+				"special": "geste_contre_pied",
+				"toll": "dash 10 % plus lent",
+				"stats": {
+					"dash_cooldown_mult": 0.1
+				}
 			},
 			"estoc_vide": {
 				"label": "Estoc vidé",
 				"desc": "Ton premier coup après un dash perce sur 9 m. Prêt toutes les 2,5 s.",
 				"hero": "fantassin",
 				"pair": "dash",
-				"special": "geste_estoc_vide"
+				"special": "geste_estoc_vide",
+				"toll": "−8 d’armure",
+				"stats": {
+					"armor": -8
+				}
 			},
 			"marteau": {
 				"label": "Marteau-pilon",
 				"desc": "Tes remparts lancés frappent sur place, trois coups de suite.",
 				"hero": "breche",
 				"pair": "remparts",
-				"special": "geste_marteau"
+				"special": "geste_marteau",
+				"toll": "−8 % de vitesse",
+				"stats": {
+					"move_speed_mult": -0.08
+				}
 			},
 			"mur_roulant": {
 				"label": "Mur roulant",
 				"desc": "Tes remparts lancés poussent un mur de 13 m droit devant.",
 				"hero": "breche",
 				"pair": "remparts",
-				"special": "geste_mur_roulant"
+				"special": "geste_mur_roulant",
+				"toll": "−8 d’armure",
+				"stats": {
+					"armor": -8
+				}
 			},
 			"dette_de_fer": {
 				"label": "Dette de fer",
-				"desc": "Tout ce que tu encaisses se rend d’un bloc à ton coup final, 110 dégâts au plus.",
+				"desc": "Tout ce que tu encaisses se rend d’un bloc à ton coup final, 250 dégâts au plus.",
 				"hero": "breche",
 				"pair": "garde",
-				"special": "geste_dette_de_fer"
+				"special": "geste_dette_de_fer",
+				"toll": "−7 % de PV max",
+				"stats": {
+					"max_health_x": 0.93
+				}
 			},
 			"epines": {
 				"label": "Épines de bastion",
 				"desc": "Un coup reçu sur deux renvoie cinq lances vers les ennemis.",
 				"hero": "breche",
 				"pair": "garde",
-				"special": "geste_epines"
+				"special": "geste_epines",
+				"toll": "−6 % de vitesse d’attaque",
+				"stats": {
+					"attack_speed_mult": -0.06
+				}
 			},
 			"harpon": {
 				"label": "Harpon",
 				"desc": "La fin de ton dash tire tout le monde à toi, à 6 m à la ronde. Prêt toutes les 2,5 s.",
 				"hero": "breche",
 				"pair": "dash",
-				"special": "geste_harpon"
+				"special": "geste_harpon",
+				"toll": "dash 20 % plus lent",
+				"stats": {
+					"dash_cooldown_mult": 0.2
+				}
 			},
 			"socle": {
 				"label": "Socle",
 				"desc": "La fin de ton dash te donne un bouclier et avance ta compétence. Prêt toutes les 2,5 s.",
 				"hero": "breche",
 				"pair": "dash",
-				"special": "geste_socle"
+				"special": "geste_socle",
+				"toll": "−5 % de dégâts",
+				"stats": {
+					"damage_mult": -0.05
+				}
 			},
 			"soleil_froid": {
 				"label": "Soleil froid",
 				"desc": "Ton coup final revient vers toi et coupe tout sur le retour.",
 				"hero": "severe",
 				"pair": "finisher",
-				"special": "geste_soleil_froid"
+				"special": "geste_soleil_froid",
+				"toll": "−6 % de vitesse d’attaque",
+				"stats": {
+					"attack_speed_mult": -0.06
+				}
 			},
 			"nid": {
 				"label": "Nid de braises",
 				"desc": "Ton coup final pose un nid. Un instant plus tard, il éclate.",
 				"hero": "severe",
 				"pair": "finisher",
-				"special": "geste_nid"
+				"special": "geste_nid",
+				"toll": "−7 % de PV max",
+				"stats": {
+					"max_health_x": 0.93
+				}
 			},
 			"sceau_jumeau": {
 				"label": "Sceau jumeau",
 				"desc": "Le Sceau de braise explose une deuxième fois au même endroit.",
 				"hero": "severe",
 				"pair": "sceau",
-				"special": "geste_sceau_jumeau"
+				"special": "geste_sceau_jumeau",
+				"toll": "compétence 15 % plus lente",
+				"stats": {
+					"skill_cooldown_mult": 0.15
+				}
 			},
 			"sceau_prede": {
 				"label": "Sceau prédateur",
 				"desc": "Le Sceau aspire les ennemis, te soigne un peu et revient plus vite.",
 				"hero": "severe",
 				"pair": "sceau",
-				"special": "geste_sceau_prede"
+				"special": "geste_sceau_prede",
+				"toll": "−5 % de dégâts",
+				"stats": {
+					"damage_mult": -0.05
+				}
 			},
 			"trainee": {
 				"label": "Traînée ardente",
 				"desc": "Ton dash laisse derrière toi un sillage de cendre. Prêt toutes les 2,5 s.",
 				"hero": "severe",
 				"pair": "dash",
-				"special": "geste_trainee"
+				"special": "geste_trainee",
+				"toll": "dash 20 % plus lent",
+				"stats": {
+					"dash_cooldown_mult": 0.2
+				}
 			},
 			"pas_de_cendre": {
 				"label": "Pas de cendre",
 				"desc": "Au départ du dash, ton double attire les ennemis, puis explose. Prêt toutes les 2,5 s.",
 				"hero": "severe",
 				"pair": "dash",
-				"special": "geste_pas_de_cendre"
+				"special": "geste_pas_de_cendre",
+				"toll": "−7 % de PV max",
+				"stats": {
+					"max_health_x": 0.93
+				}
 			},
 			"deuxieme_passage": {
 				"label": "Deuxième passage",
 				"desc": "Ton coup final se rejoue tout seul, une demi-seconde plus tard.",
 				"hero": "demain_9",
 				"pair": "combo",
-				"special": "geste_deuxieme_passage"
+				"special": "geste_deuxieme_passage",
+				"toll": "−6 % de vitesse d’attaque",
+				"stats": {
+					"attack_speed_mult": -0.06
+				}
 			},
 			"point_mort": {
 				"label": "Point mort",
 				"desc": "Ton coup final fige les ennemis touchés presque une seconde.",
 				"hero": "demain_9",
 				"pair": "combo",
-				"special": "geste_point_mort"
+				"special": "geste_point_mort",
+				"toll": "−7 % de PV max",
+				"stats": {
+					"max_health_x": 0.93
+				}
 			},
 			"couloir": {
 				"label": "Couloir",
 				"desc": "Ton Aller-retour coupe tout entre sa cible et toi.",
 				"hero": "demain_9",
 				"pair": "ancre",
-				"special": "geste_couloir"
+				"special": "geste_couloir",
+				"toll": "−7 % de PV max",
+				"stats": {
+					"max_health_x": 0.93
+				}
 			},
 			"paradoxe": {
 				"label": "Paradoxe",
 				"desc": "Chaque écho fait éclater l’air autour de sa cible.",
 				"hero": "demain_9",
 				"pair": "ancre",
-				"special": "geste_paradoxe"
+				"special": "geste_paradoxe",
+				"toll": "compétence 15 % plus lente",
+				"stats": {
+					"skill_cooldown_mult": 0.15
+				}
 			},
 			"avance_rapide": {
 				"label": "Avance rapide",
-				"desc": "Une élimination juste après un dash te rend ton dash.",
+				"desc": "Une élimination juste après un dash te rend ton dash et éclate sur ses voisins.",
 				"hero": "demain_9",
 				"pair": "dash",
-				"special": "geste_avance_rapide"
+				"special": "geste_avance_rapide",
+				"toll": "−7 % de PV max",
+				"stats": {
+					"max_health_x": 0.93
+				}
 			},
 			"temps_mort": {
 				"label": "Temps mort",
 				"desc": "La fin de ton dash fige les ennemis tout près. Prêt toutes les 2,5 s.",
 				"hero": "demain_9",
 				"pair": "dash",
-				"special": "geste_temps_mort"
+				"special": "geste_temps_mort",
+				"toll": "dash 20 % plus lent",
+				"stats": {
+					"dash_cooldown_mult": 0.2
+				}
 			}
 		}
 	},
 	"reroll": {
 		"gold": 60,
-		"growth": 1.5
+		"growth": 1.4,
+		"rank": 4
 	},
 	"burn": {
 		"ash": [
@@ -252,10 +356,22 @@
 	},
 	"debt": {
 		"dust": [
-			3,
-			5
+			3
 		],
 		"max_health_x": 0.88,
-		"special": "dette_faille"
+		"special": "dette_faille",
+		"pact": {
+			"label": "Dette de l’ombre",
+			"desc": "+12 % de dégâts. Toutes les 8 frappes, ton ombre traverse tout sur 9 m devant toi.",
+			"special": "geste_dette_ombre",
+			"stats": {
+				"max_health_x": 0.85,
+				"damage_mult_x": 1.12
+			}
+		}
+	},
+	"cost": {
+		"late_from": 4,
+		"late_mult": 1.25
 	}
 }

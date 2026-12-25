@@ -4,7 +4,7 @@
     python3 unreal/tools/forge_art.py [planche.jpg]
 
 Rien de neuf n'est dessiné : chaque image monte des pièces déjà peintes du jeu (assets/ui).
-Écrit unreal/BestSlayer/Data/forge/{braise_*,dette,relance}.png (256 px). Les mutations de geste (mut_*) et les cartes viennent de cartes/.
+Écrit unreal/BestSlayer/Data/forge/{braise_*,dette,dette_ombre,relance}.png (256 px). Les mutations de geste (mut_*) et les cartes viennent de cartes/.
 Demande numpy et Pillow.
 """
 import os
@@ -85,6 +85,13 @@ def forge():
     shard = life.copy()
     shard[..., 3] *= smooth(bite, 0.215, 0.205)
     out["dette"] = add_light(stack(place(eaten, 0.47, 0.53, 0.98), place(shard, 0.57, 0.44, 0.80, 16, alpha=0.9)), place(np.concatenate([np.ones((BIG, BIG, 3), np.float32), rim[..., None].astype(np.float32)], -1), 0.47, 0.53, 0.98)[..., 3:] * np.array([0.85, 0.70, 1.0]))
+
+    # --- Dette de l'ombre : la lame du héros, et la sienne derrière, plus grande, que la Faille tient
+    blade = load("cards/emblem_puissance.png")
+    ghost = recolor(blade, ((0.03, 0.02, 0.05), (0.24, 0.17, 0.33), (0.62, 0.52, 0.76)), sat=(0.25, 0.5))
+    ghost[..., 3] *= smooth(noise((BIG, BIG), 16, 31) * 0.5 + (0.62 - y) * 1.1, 0.32, 0.62)
+    halo = blur(place(ghost, 0.40, 0.45, 1.06, -13)[..., 3], 9)[..., None] * np.array([0.52, 0.38, 0.72]) * 0.55
+    out["dette_ombre"] = stack(add_light(place(ghost, 0.40, 0.45, 1.06, -13), halo), place(blade, 0.60, 0.58, 0.72, 13))
 
     # --- Relance : trois cartes du jeu, la roue de la cadence les rebat
     def card(name, face):

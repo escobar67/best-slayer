@@ -407,9 +407,9 @@ BS_TEST(FBSEconomyDebt, "BestSlayer.Economie.Dette.UneMortEffaceeContreDesPv")
 	BS_TRUE("signée", R.Buy(TEXT("debt")).bOk);
 	BS_EQ("3 poussières", R.Purse.Amount(TEXT("rift_dust")), 5);
 	BS_NEAR("12 % des PV max tout de suite", R.Stats.Get(TEXT("max_health")), Full * 0.88f, 0.6);
-	BS_TRUE("deuxième, 5 poussières", R.Buy(TEXT("debt")).bOk && R.Purse.Amount(TEXT("rift_dust")) == 0);
 	R.Purse.SetAmount(TEXT("rift_dust"), 50);
-	BS_TRUE("pas de troisième", R.Buy(TEXT("debt")).Reason == EBSForgeRefusal::DebtMax);
+	BS_TRUE("pas de deuxième", R.Buy(TEXT("debt")).Reason == EBSForgeRefusal::DebtMax);
+	BS_TRUE("l'autre dette se ferme", R.Buy(TEXT("pact")).Reason == EBSForgeRefusal::PathClosed);
 
 	FArena A(true);
 	A.Wear(TEXT("dette_faille"));
@@ -429,7 +429,102 @@ BS_TEST(FBSEconomyDebt, "BestSlayer.Economie.Dette.UneMortEffaceeContreDesPv")
 	BS_NEAR("mort", A.Health, 0.0, 1e-4);
 	const auto& Forge = R.Session.GetForge();
 	const auto Says = [&Forge](int32 Spent) { const TArray<FBSForgeNote> All = Forge.Notes(Spent); return All[All.Num() - 1].Effect; };
-	BS_TRUE("la fiche compte ce qui reste", Says(0).Contains(TEXT("2 restantes")) && Says(1).Contains(TEXT("1 restante")) && Says(2).Contains(TEXT("Soldées")));
+	BS_TRUE("la fiche compte ce qui reste", Says(0).Contains(TEXT("1 restante")) && Says(1).Contains(TEXT("Soldée")));
+	BS_PASS;
+}
+
+BS_TEST(FBSEconomyShadow, "BestSlayer.Economie.Dette.LOmbreOuLaVie")
+{
+	FForgeRun R(TEXT("severe"), true);
+	const float Full = R.Stats.Get(TEXT("max_health"));
+	const float Bare = R.Stats.Get(TEXT("damage_mult"));
+	R.Purse.SetAmount(TEXT("rift_dust"), 8);
+	BS_TRUE("signée", R.Buy(TEXT("pact")).bOk && R.Purse.Amount(TEXT("rift_dust")) == 5);
+	BS_NEAR("15 % des PV max", R.Stats.Get(TEXT("max_health")), Full * 0.85f, 0.6);
+	BS_NEAR("12 % de dégâts", R.Stats.Get(TEXT("damage_mult")), Bare * 1.12f, 1e-3);
+	BS_TRUE("la Dette de la Faille se ferme", R.Buy(TEXT("debt")).Reason == EBSForgeRefusal::PathClosed);
+	BS_TRUE("une seule fois", R.Buy(TEXT("pact")).Reason == EBSForgeRefusal::DebtMax);
+	const FBSForgeSnapshot Kept = R.Session.GetForge().Snapshot();
+	BS_TRUE("un geste donné au héros", Kept.Gifts.Contains(TEXT("geste_dette_ombre")) && Kept.Debts == 0);
+	FForgeRun Again(TEXT("severe"), true);
+	Again.Session.Restore(Kept, Again.Stats);
+	BS_NEAR("la reprise la garde", Again.Stats.Get(TEXT("max_health")), Full * 0.85f, 0.6);
+	BS_TRUE("et l'autre reste fermée", Again.Session.GetForge().HasPact());
+	int32 Debts = 0;
+	for (const FBSForgeSheetRow& Row : R.Build().Rows) { Debts += Row.Kind == EBSForgeRowKind::Debt ? 1 : 0; }
+	BS_EQ("deux offres à l'écran", Debts, 2);
+	const TArray<FBSForgeNote> Notes = R.Session.GetForge().Notes();
+	BS_TRUE("la fiche dit le prix", Notes[Notes.Num() - 1].Effect.Contains(TEXT("−15 % de PV max")));
+	BS_PASS;
+}
+
+BS_TEST(FBSEconomyTolls, "BestSlayer.Economie.Mutations.UneContrepartieVisible")
+{
+	for (const TCHAR* Hero : Heroes)
+	{
+		FForgeRun R(Hero, true);
+		MaxWeapon(R);
+		R.Give(5000, 99, 9, 0);
+		for (const FBSForgeSheetRow& Row : R.Build().Mutations)
+		{
+			BS_TRUE("écrite sur la ligne et dans la fiche", Row.Toll.Len() > 8 && Row.Toll.Len() <= 30 && Row.Note.Contains(*Row.Toll) && !Row.Line.bValid);
+			FForgeRun One(Hero, true);
+			MaxWeapon(One);
+			One.Give(5000, 99, 9, 0);
+			One.Stats.Find(TEXT("armor"))->Def.Base = 40.f; // la fiche du héros, absente de ce banc
+			const auto Sum = [](const FBSHeroStats& St)
+			{
+				TArray<float> Out;
+				for (const TCHAR* K : {TEXT("max_health"), TEXT("armor"), TEXT("attack_speed_mult"), TEXT("damage_mult"), TEXT("move_speed_mult"), TEXT("dash_cooldown_mult"), TEXT("skill_cooldown_mult")}) { Out.Add(St.Get(K)); }
+				return Out;
+			};
+			const TArray<float> Before = Sum(One.Stats);
+			BS_TRUE("prise", One.Buy(*Row.Action).bOk);
+			const TArray<float> After = Sum(One.Stats);
+			int32 Lost = 0;
+			for (int32 I = 0; I < Before.Num(); ++I) { Lost += (I < 5 ? After[I] < Before[I] - 1e-4f : After[I] > Before[I] + 1e-4f) ? 1 : 0; }
+			BS_EQ("une seule stat baisse", Lost, 1);
+		}
+	}
+	// Les derniers rangs coûtent plus : finir l'arme ou prendre la deuxième mutation
+	const FForgeRun Any(TEXT("severe"), true);
+	const FBSForgeConfig& Rules = Any.Data.Items.Forge;
+	int32 Weapon = 0;
+	for (int32 Rank = 0; Rank < Rules.MaxRank; ++Rank) { Weapon += Rules.RankCost(Rank)[0].Amount; }
+	BS_TRUE("arme finie et deux mutations : hors de prix", Weapon + Rules.MutationGolds[0] + Rules.MutationGolds[1] > 1400);
+	BS_PASS;
+}
+
+BS_TEST(FBSEconomyGrowth, "BestSlayer.Economie.Gestes.MontentAvecLaVague")
+{
+	const auto Shot = [](int32 Wave)
+	{
+		FArena A(true);
+		A.Wave = Wave;
+		A.Wear(TEXT("geste_croix"));
+		A.AddFoe(2.0, 0.0);
+		A.Effects.OnSkillUsed();
+		A.Effects.OnAttackHits(1, FVector(2, 0, 0), false, 1);
+		return A.Log.Num() > 0 ? A.Log[0].Hit.Damage : 0.f;
+	};
+	BS_NEAR("vague 1 : le chiffre écrit", Shot(1), 40.0, 1e-3);
+	BS_NEAR("hors partie aussi", Shot(0), 40.0, 1e-3);
+	BS_NEAR("vague 20 : +76 %", Shot(20), 70.4, 1e-2);
+	const auto Pressed = [](const TCHAR* Hero, float& Dash)
+	{
+		FArena A(true);
+		A.HeroName = Hero;
+		A.Wear(TEXT("geste_pressee"));
+		A.AddFoe(2.0, 0.0);
+		for (int32 I = 1; I <= 8; ++I) { A.Effects.OnAttackHits(1, FVector(2, 0, 0), false, I); }
+		Dash = A.DashCut;
+		return A.SkillCut;
+	};
+	float Dash = 0.f;
+	BS_NEAR("Lame pressée : la compétence", Pressed(TEXT("severe"), Dash), 0.6, 1e-4);
+	BS_NEAR("pas le dash", Dash, 0.0, 1e-4);
+	BS_NEAR("Demain-9 : pas la compétence", Pressed(TEXT("demain_9"), Dash), 0.0, 1e-4);
+	BS_NEAR("mais le dash", Dash, 0.3, 1e-4);
 	BS_PASS;
 }
 
@@ -443,9 +538,17 @@ BS_TEST(FBSEconomyReroll, "BestSlayer.Economie.Relance.OrSansFond")
 	};
 	FForgeRun R(TEXT("demain_9"), true);
 	R.Give(5000, 0, 0, 0);
-	BS_TRUE("arme finie d'abord", R.Buy(TEXT("reroll")).Reason == EBSForgeRefusal::WeaponUnfinished);
-	MaxWeapon(R);
-	R.Give(5000, 0, 0, 0);
+	BS_TRUE("arme +4 d'abord", R.Buy(TEXT("reroll")).Reason == EBSForgeRefusal::WeaponUnfinished);
+	R.Give(5000, 99, 0, 0);
+	int32 Rank = 0;
+	while (Rank < 4)
+	{
+		for (const FBSForgeSheetRow& Row : R.Build().Rows)
+		{
+			if (Row.Kind == EBSForgeRowKind::Track && Row.CanBuy() && Rank < 4 && R.Buy(*Row.Action).bOk) { ++Rank; }
+		}
+	}
+	R.Purse.SetAmount(TEXT("gold"), 5000);
 	FCountTill Till(R.Purse);
 	int32 Last = 0;
 	for (int32 I = 0; I < 6; ++I)
@@ -457,7 +560,7 @@ BS_TEST(FBSEconomyReroll, "BestSlayer.Economie.Relance.OrSansFond")
 		Last = Price;
 	}
 	BS_EQ("six relances données", Till.Given, 6);
-	BS_EQ("1 248 or dépensés", 5000 - R.Purse.Amount(TEXT("gold")), 1248);
+	BS_EQ("981 or dépensés", 5000 - R.Purse.Amount(TEXT("gold")), 981);
 	BS_PASS;
 }
 
