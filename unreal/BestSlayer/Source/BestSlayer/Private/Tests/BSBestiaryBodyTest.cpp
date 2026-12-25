@@ -91,7 +91,7 @@ BS_TEST(FBSBestiaryCompassTest, "BestSlayer.Body.ArpenteurSurSesPointes")
 	const auto Tip = [&Rig](const char* Bone, double Side)
 	{
 		const FBSPoseSkeleton& S = Rig.Model.Skeleton;
-		const FVector Home(Side * 60.8, Side * 9.9, 3.4);
+		const FVector Home(Side * 61.6, Side * 10.0, 0.0); // bout de l'aiguille dans enm_arpenteur.glb
 		return Rig.World().ToParent(S.Global(Rig.Pose, S.Find(FString(Bone))).ToParent(S.Global(S.Rest, S.Find(FString(Bone))).ToLocal(Home)));
 	};
 	for (const double Speed : {0.0, 340.0})
