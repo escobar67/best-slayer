@@ -53,6 +53,13 @@ namespace BSItemsTestData
 			Data.Load(Loot, Forge, StatsJson, Errors);
 			WalletConfig.Load(Currencies, Errors);
 		}
+		/** Données partagées, lues une seule fois : l'équilibre joue des milliers de combats. */
+		static const FShipped& Once(bool bTuned)
+		{
+			static const FShipped Tuned(true);
+			static const FShipped Godot(false);
+			return bTuned ? Tuned : Godot;
+		}
 		FBSHeroStats FreshStats() const
 		{
 			FBSHeroStats S;

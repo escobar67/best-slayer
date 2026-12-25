@@ -35,7 +35,7 @@
 		"list": {
 			"faille_ouverte": {
 				"label": "Faille ouverte",
-				"desc": "Ton coup final ouvre une entaille au sol : elle mord 4 fois.",
+				"desc": "Ton coup final laisse une fente debout dans l’air : elle mord 4 fois.",
 				"hero": "fantassin",
 				"pair": "finisher",
 				"special": "geste_faille_ouverte"
@@ -63,14 +63,14 @@
 			},
 			"contre_pied": {
 				"label": "Contre-pied",
-				"desc": "Une demi-seconde après ton dash, ta trace tranche ce qui te suit.",
+				"desc": "Une demi-seconde après ton dash, ta trace tranche ce qui te suit. Prêt toutes les 2,5 s.",
 				"hero": "fantassin",
 				"pair": "dash",
 				"special": "geste_contre_pied"
 			},
 			"estoc_vide": {
 				"label": "Estoc vidé",
-				"desc": "Ton premier coup après un dash perce sur 9 m.",
+				"desc": "Ton premier coup après un dash perce sur 9 m. Prêt toutes les 2,5 s.",
 				"hero": "fantassin",
 				"pair": "dash",
 				"special": "geste_estoc_vide"
@@ -105,14 +105,14 @@
 			},
 			"harpon": {
 				"label": "Harpon",
-				"desc": "La fin de ton dash tire tout le monde à toi, à 6 m à la ronde.",
+				"desc": "La fin de ton dash tire tout le monde à toi, à 6 m à la ronde. Prêt toutes les 2,5 s.",
 				"hero": "breche",
 				"pair": "dash",
 				"special": "geste_harpon"
 			},
 			"socle": {
 				"label": "Socle",
-				"desc": "La fin de ton dash te donne un bouclier et avance ta compétence.",
+				"desc": "La fin de ton dash te donne un bouclier et avance ta compétence. Prêt toutes les 2,5 s.",
 				"hero": "breche",
 				"pair": "dash",
 				"special": "geste_socle"
@@ -126,7 +126,7 @@
 			},
 			"nid": {
 				"label": "Nid de braises",
-				"desc": "Ton coup final pose un nid. Une seconde plus tard, il éclate.",
+				"desc": "Ton coup final pose un nid. Un instant plus tard, il éclate.",
 				"hero": "severe",
 				"pair": "finisher",
 				"special": "geste_nid"
@@ -147,14 +147,14 @@
 			},
 			"trainee": {
 				"label": "Traînée ardente",
-				"desc": "Ton dash laisse derrière toi un sillage de feu.",
+				"desc": "Ton dash laisse derrière toi un sillage de feu. Prêt toutes les 2,5 s.",
 				"hero": "severe",
 				"pair": "dash",
 				"special": "geste_trainee"
 			},
 			"pas_de_cendre": {
 				"label": "Pas de cendre",
-				"desc": "Au départ du dash, ton double attire les ennemis, puis explose.",
+				"desc": "Au départ du dash, ton double attire les ennemis, puis explose. Prêt toutes les 2,5 s.",
 				"hero": "severe",
 				"pair": "dash",
 				"special": "geste_pas_de_cendre"
@@ -196,7 +196,7 @@
 			},
 			"temps_mort": {
 				"label": "Temps mort",
-				"desc": "La fin de ton dash fige les ennemis tout près.",
+				"desc": "La fin de ton dash fige les ennemis tout près. Prêt toutes les 2,5 s.",
 				"hero": "demain_9",
 				"pair": "dash",
 				"special": "geste_temps_mort"
@@ -246,7 +246,7 @@
 			"recharge": {
 				"special": "geste_braise_recharge",
 				"label": "Braise filante",
-				"desc": "Ton dash coupe sur sa trace et avance ta compétence."
+				"desc": "Ton dash coupe sur sa trace et avance ta compétence (toutes les 2 s)."
 			}
 		}
 	},

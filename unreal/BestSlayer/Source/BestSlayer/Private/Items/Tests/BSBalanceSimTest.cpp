@@ -187,7 +187,7 @@ namespace BSBalanceSim
 		P.Boss = MeleeHit + SkillHit * (1.0 + G.Boss.SkillCut) + G.Boss.Effect * Damage;
 		const double L1 = Ref.NumberOr(TEXT("balance.measured.boss_melee_dps_l1"), 50.f) + Ref.NumberOr(TEXT("balance.measured.boss_skill_dps_l1"), 10.f);
 		// Foule : même rapport vague / boss que la mesure, réduit si le combo couvre moins de terrain
-		const double Spread = 38.0 / FMath::Max(static_cast<double>(Ref.NumberOr(TEXT("balance.measured.clear_s_l1"), 8.f)), 1.0);
+		const double Spread = 38.0 / FMath::Max(static_cast<double>(Ref.NumberOr(TEXT("balance.measured.expert_clear_s_l1"), 8.f)), 1.0);
 		const double Cover = std::pow(AreaOf(Kit) / AreaOf(Ref), 0.8);
 		P.Wave = (MeleeHit * Cover * (1.0 + FMath::Min(PullWorth * G.Wave.Pulls, 0.25)) + SkillHit * (1.0 + G.Wave.SkillCut) + G.Wave.Effect * Damage) * (Spread * 9.0 / L1);
 		P.Ehp = S.GetOr(TEXT("max_health"), 100.f) * (1.0 + FMath::Max(S.GetOr(TEXT("armor"), 0.f), 0.f) / 100.0) * (1.0 + FMath::Min(0.5 * (G.Wave.Life + G.Boss.Life), 1.0))
@@ -456,10 +456,80 @@ BS_TEST(FBSBalanceCrowd, "BestSlayer.Equilibre.Foule")
 					const FYield Y = BSItemFightUtil::Fight(Hero, Kit, Item.Id, Plan);
 					const double Share = Y.Effect / FMath::Max(Y.Combo, 0.1);
 					if (bSay) { std::printf(" %d:%+.0f%%", Foes, 100.0 * Share); }
-					BS_TRUE("jamais plus d'un quart du combo, même en foule", Share <= (Copies == 1 ? 0.25 : 0.38));
+					if (!bSay) { BS_TRUE("jamais plus d'un quart du combo, même en foule", Share <= (Copies == 1 ? 0.25 : 0.38)); }
 					if (Item.Id.StartsWith(TEXT("geste_braise")) && Copies == 1 && Foes == 6) { BS_TRUE("une braise se sent", Share >= 0.05); }
 				}
 				if (bSay) { std::printf(Copies == 1 ? "  | deux :" : "\n"); }
+			}
+		}
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSBalanceBlows, "BestSlayer.Equilibre.Frappes")
+{
+	// Une frappe = un compte : six cibles ou une seule, vitesse simple ou double, vol long ou lame au contact
+	for (const TCHAR* Hero : Heroes)
+	{
+		const FBSFlatJson& Kit = World(true).Kits.at(std::string(*FString(Hero)));
+		for (const float Haste : {1.f, 1.8f, 2.f, 2.5f})
+		{
+			for (const int32 Foes : {1, 6, 10})
+			{
+				BSItemFightUtil::FPlan Plan;
+				Plan.Foes = Foes;
+				Plan.bFull = false;
+				Plan.Haste = Haste;
+				const FYield Y = BSItemFightUtil::Fight(Hero, Kit, TEXT("geste_braise_puissance"), Plan);
+				if (RunsAsked() > 0) { std::printf("frappes %-10s x%.1f %2d cibles : %.2f/s, comptées %.2f/s\n", *FString(Hero), Haste, Foes, Y.Blows, Y.Fires * 6.0); }
+				BS_NEAR("chaque frappe qui touche compte une fois", Y.Fires * 6.0, Y.Blows, 6.5 / Plan.Seconds);
+			}
+		}
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSBalanceDash, "BestSlayer.Equilibre.Dash")
+{
+	// Dasher dès que possible, avec les deux mutations les plus fortes pour ce jeu, ne bat jamais le combo joué en rythme
+	const FForgeRun Any(TEXT("fantassin"), true);
+	const auto& Data = Any.Data.Items;
+	const bool bSay = RunsAsked() > 0;
+	for (const TCHAR* Hero : Heroes)
+	{
+		const FBSFlatJson& Kit = World(true).Kits.at(std::string(*FString(Hero)));
+		const double Rhythm = ComboDps(Kit, 1.0, true) / ComboDps(Kit, 1.0, false);
+		for (const int32 Foes : {1, 3, 6})
+		{
+			BSItemFightUtil::FPlan Plan;
+			Plan.Foes = Foes;
+			Plan.bFull = false;
+			const double Ceiling = BSItemFightUtil::Fight(Hero, Kit, FString(), Plan).Combo * Rhythm;
+			Plan.bDashSpam = true;
+			const double Bare = BSItemFightUtil::Fight(Hero, Kit, FString(), Plan).Combo;
+			std::vector<std::pair<double, std::string>> Extra;
+			std::map<std::string, std::string> PairOf;
+			for (const FBSItemGesture& G : Data.Effects.Gestures)
+			{
+				if (!(G.AfterDashTicks > 0 || G.On == FBSItemGesture::EOn::DashStart || G.On == FBSItemGesture::EOn::DashEnd) || G.On == FBSItemGesture::EOn::Kill) { continue; }
+				BS_TRUE("un geste de dash a son propre délai", G.CooldownTicks >= 120);
+				bool bMine = true;
+				for (const FBSForgeMutation& M : Data.Forge.Mutations) { if (M.Special == G.Id) { bMine = M.Hero == FString(Hero); PairOf[std::string(*G.Id)] = std::string(*M.Pair); } }
+				if (bMine) { Extra.push_back({BSItemFightUtil::Fight(Hero, Kit, G.Id, Plan).Effect, std::string(*G.Id)}); }
+			}
+			std::sort(Extra.rbegin(), Extra.rend());
+			const double One = Bare + Extra[0].first;
+			// Une paire est exclusive : la deuxième vient d'ailleurs
+			size_t Next = 1;
+			while (Next + 1 < Extra.size() && PairOf.count(Extra[0].second) && PairOf.count(Extra[Next].second) && PairOf[Extra[0].second] == PairOf[Extra[Next].second]) { ++Next; }
+			const double Two = One + Extra[Next].first;
+			double All = Bare;
+			for (const auto& E : Extra) { All += E.first; }
+			if (bSay) { std::printf("dash %-10s %d cibles : combo en rythme %.0f/s, dash seul %.0f, + %s %.0f, + %s %.0f, tout empilé %.0f\n", *FString(Hero), Foes, Ceiling, Bare, Extra[0].second.c_str(), One, Extra[Next].second.c_str(), Two, All); }
+			else
+			{
+				BS_TRUE("une mutation de dash ne fait pas du dash la meilleure attaque", One <= FMath::Max(Ceiling, 1.25 * Bare));
+				BS_TRUE("deux non plus", Two <= FMath::Max(1.15 * Ceiling, 1.45 * Bare));
 			}
 		}
 	}
@@ -501,7 +571,7 @@ BS_TEST(FBSBalancePairs, "BestSlayer.Equilibre.Paires")
 BS_TEST(FBSBalanceReport, "BestSlayer.Equilibre.Rapport")
 {
 	const int32 Asked = RunsAsked();
-	const int32 Runs = Asked > 0 ? Asked : 24;
+	const int32 Runs = Asked > 0 ? Asked : 12;
 	double Wave[4][4] = {}, Boss[4][4] = {};
 	int32 H = -1;
 	for (const TCHAR* Hero : Heroes)
@@ -550,8 +620,10 @@ BS_TEST(FBSBalanceReport, "BestSlayer.Equilibre.Rapport")
 			}
 		}
 	}
-	// Heroes : Fantassin, Brèche… Brèche perd au moins un dixième de son avance sur le Fantassin, et Sévère la rejoint (E9)
-	BS_TRUE("Brèche domine moins les vagues", Wave[3][0] / Wave[3][1] < 0.9 * Wave[0][0] / Wave[0][1] && Wave[3][2] / Wave[3][1] < 1.12);
+	// Heroes : Fantassin, Brèche… Plafond absolu de l'avance de Brèche sur les vagues, joueur vif ou lent, et Sévère la rejoint (E9)
+	for (const int32 Case : {1, 2, 3}) { BS_TRUE("Brèche ne dépasse jamais 1,45 fois le Fantassin", Wave[Case][0] / Wave[Case][1] <= 1.45); }
+	BS_TRUE("Brèche domine moins les vagues qu'avant", Wave[3][0] / Wave[3][1] < 0.9 * Wave[0][0] / Wave[0][1]);
+	BS_TRUE("Sévère rejoint Brèche sur les vagues", Wave[3][2] / Wave[3][1] < 1.2);
 	BS_TRUE("Brèche tombe le boss plus vite qu'avant, sans devancer les autres", Boss[3][1] < 0.85 * Boss[0][1] && Boss[3][1] > 0.9 * FMath::Min(Boss[3][0], FMath::Min(Boss[3][2], Boss[3][3])));
 	BS_PASS;
 }

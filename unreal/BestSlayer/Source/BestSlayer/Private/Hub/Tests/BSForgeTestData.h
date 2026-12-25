@@ -86,7 +86,7 @@ namespace BSForgeTestUtil
 	/** Un joueur entre deux vagues. */
 	struct FForgeRun
 	{
-		BSItemsTestData::FShipped Shipped;
+		const BSItemsTestData::FShipped& Shipped;
 		FBSHeroStats Stats;
 		FBSWallet Purse;
 		FBSGameRng Craft;
@@ -96,7 +96,7 @@ namespace BSForgeTestUtil
 		const FBSForgeData& Data;
 
 		explicit FForgeRun(const TCHAR* HeroId, bool bTuned = false)
-			: Shipped(bTuned), Stats(Shipped.FreshStats()), Purse(ForgeData(bTuned).Wallet), Craft(4242),
+			: Shipped(BSItemsTestData::FShipped::Once(bTuned)), Stats(Shipped.FreshStats()), Purse(ForgeData(bTuned).Wallet), Craft(4242),
 			Session(ForgeData(bTuned), HeroId, HeroJson(HeroId), 2.5f), Data(ForgeData(bTuned))
 		{
 			Match.Configure(Data.Items.StatMap, Data.Items.Transformations, HeroId);

@@ -17,7 +17,7 @@ namespace BSItemEffectsTestUtil
 		struct FHitLog { uint64 Id = 0; FBSKitHit Hit; };
 		struct FDeath { uint64 Id = 0; FVector Feet = FVector(0, 0, 0); FString Tag; };
 
-		BSItemsTestData::FShipped Shipped;
+		const BSItemsTestData::FShipped& Shipped;
 		FBSItemSpecials Specials;
 		FBSItemEffects Effects;
 		TArray<FFoe> Foes;
@@ -41,7 +41,7 @@ namespace BSItemEffectsTestUtil
 		float Healed = 0.f;
 
 		/** bTuned : données d'Unreal (Data/reglages), au lieu de celles de Godot. */
-		explicit FArenaDouble(bool bTuned = false) : Shipped(bTuned), Effects(*this, Shipped.Data.Effects, Specials) {}
+		explicit FArenaDouble(bool bTuned = false) : Shipped(BSItemsTestData::FShipped::Once(bTuned)), Effects(*this, Shipped.Data.Effects, Specials) {}
 
 		void Wear(const TCHAR* Special, int32 N = 1) { for (int32 i = 0; i < N; ++i) { Specials.Add(Special); } }
 		uint64 AddFoe(double X, double Y, float InHealth = 1000.f)
