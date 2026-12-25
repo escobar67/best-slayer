@@ -247,7 +247,7 @@ def follow_lights(crowd, fwd, spec, linear):
     lamps.append((crowd.cast, 1, spec["front_side_deg"], spec["front_pitch_deg"], spec["front_lux"], spec["front_color"], True))
     lamps.append((crowd.dark, -1, spec["side_deg"], spec["pitch_deg"], spec["lux"] * spec.get("sombres_plus", SHARED["sombres"]["plus"]), spec["color"], True))   # le fer noir ne renvoie que des reflets
     for cast, way, side, pitch, lux, color, shine in lamps:
-        if lux <= 0:
+        if lux <= 0 or not cast.all_objects:   # une collection vide éclairerait tout
             continue
         li = bpy.data.lights.new("Contour", "SUN")
         li.energy, li.color, li.angle, li.use_shadow = lux, linear(color), .02, False

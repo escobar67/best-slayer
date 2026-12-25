@@ -44,6 +44,32 @@ namespace
 	struct FTex { int Size = 0; std::vector<unsigned char> Data; };
 	std::vector<FTex> Sheets;
 
+	/** Vraie arène en fond (BS_FOND, écrit par arena/foule/foule.py > backdrop) : la mêlée se juge avec ses 30 ennemis. */
+	struct FBack
+	{
+		int Head[3] = {};
+		float Cam[12] = {};                         // œil, sens du regard, pieds du héros, sens du héros
+		std::vector<float> Foes;                    // pieds (cm), puis 1 pour un Élite
+		std::vector<float> Pixels;                  // rouge, vert, bleu, profondeur, sol libre
+		FVector At(int I) const { return FVector(Cam[I], Cam[I + 1], Cam[I + 2]); }
+		bool Load(const char* Path)
+		{
+			FILE* F = std::fopen(Path, "rb");
+			if (!F) { return false; }
+			bool bOk = std::fread(Head, 4, 3, F) == 3 && Head[0] == W && Head[1] == H && std::fread(Cam, 4, 12, F) == 12;
+			if (bOk)
+			{
+				Foes.resize(Head[2] * 4);
+				Pixels.resize(W * H * 5);
+				bOk = std::fread(Foes.data(), 4, Foes.size(), F) == Foes.size() && std::fread(Pixels.data(), 4, Pixels.size(), F) == Pixels.size();
+			}
+			std::fclose(F);
+			return bOk;
+		}
+	};
+	FBack Back;
+	bool bBack = false;
+
 	/** Sommet : couleur, puis huit valeurs libres. */
 	struct V { FVector P; float A[12] = {}; };
 	/** Rend la couleur du pixel ; Px reçoit le fond déjà dessiné. */
@@ -97,11 +123,10 @@ namespace
 		}
 	}
 
-	Px Lit(const FVector& P, const FVector& N, Px Base)
+	/** Ce que les lampes des effets ajoutent à une surface. */
+	Px Lamps(const FVector& P, const FVector& N, Px Base)
 	{
-		const FVector Sun = FVector(-0.35, -0.5, 0.8).GetSafeNormal();
-		const float K = 0.35f + 0.9f * Sat((float)FVector::DotProduct(N, Sun));
-		Px O = Base * K;
+		Px O{};
 		for (const FBSVfxLight& L : Lights)
 		{
 			const FVector To = L.At - P;
@@ -111,6 +136,11 @@ namespace
 			O = O + Px{Base.R * L.Color.R * Fall, Base.G * L.Color.G * Fall, Base.B * L.Color.B * Fall};
 		}
 		return O;
+	}
+	Px Lit(const FVector& P, const FVector& N, Px Base)
+	{
+		const FVector Sun = FVector(-0.35, -0.5, 0.8).GetSafeNormal();
+		return Base * (0.35f + 0.9f * Sat((float)FVector::DotProduct(N, Sun))) + Lamps(P, N, Base);
 	}
 	const FShade LitShade = [](const float* A, const FVector& P, const FVector& N, float, float, Px) { return Lit(P, N, Px{A[0], A[1], A[2]}); };
 
@@ -284,15 +314,25 @@ namespace
 			{
 				const FVector Ray = View.Fwd + View.Right * ((X + 0.5 - W * 0.5) / Focal) - View.Up * ((Y + 0.5 - H * 0.5) / Focal);
 				Px& O = Img[Y * W + X];
-				const float Far = Ray.Z < -0.001 ? (float)(-View.At.Z / Ray.Z) : 1.0e6f;
+				const float* Real = bBack ? &Back.Pixels[(Y * W + X) * 5] : nullptr;
+				const float Far = Real ? Real[3] : Ray.Z < -0.001 ? (float)(-View.At.Z / Ray.Z) : 1.0e6f;
 				const FVector P = View.At + Ray * Far;
 				const Px Fog{0.012f, 0.014f, 0.020f};
+				if (Real && (Real[4] < 0.5f || Far > 6000.f))
+				{
+					// Décor et corps déjà éclairés par leur arène : les lampes des effets s'y ajoutent
+					O = Px{Real[0], Real[1], Real[2]};
+					Depth[Y * W + X] = Far;
+					if (Far < 6000.f) { O = O + Lamps(P, View.Fwd * -1.0, O); }
+					continue;
+				}
 				if (Far > 6000.f) { O = Fog; continue; }
 				Depth[Y * W + X] = Far;
 				const float Tx = (float)P.X / 200.f, Ty = (float)P.Y / 200.f;
 				const float Joint = std::min({Tx - std::floor(Tx), Ty - std::floor(Ty), 1 - Tx + std::floor(Tx), 1 - Ty + std::floor(Ty)});
 				const float Tone = (0.05f + 0.022f * Rnd(std::floor(Tx), std::floor(Ty)) + 0.02f * (Fbm((float)P.X * 0.03f, (float)P.Y * 0.03f) - 0.5f)) * (Joint < 0.012f ? 0.45f : 1.f);
 				Px Base{Tone, Tone * 0.97f, Tone * 0.95f};
+				if (Real) { Base = Px{Real[0], Real[1], Real[2]}; }
 				if (S.Day > 0.f) { Base = S.bPale ? Px{Tone * 1.9f, Tone * 2.5f, Tone * 3.5f} : Px{Tone * SunFloor, Tone * SunFloor, Tone * SunFloor * 1.03f}; }
 				Px Em{};
 				for (const FBSAaaZoneMark& Z : S.Zones)
@@ -309,6 +349,7 @@ namespace
 					Base = Mix(Base, Of(Hlsl::ZONE_PAINT(F3(Z.Color), S.Day)), Op);
 					Em = Em * (1 - Op) + Light * Op;
 				}
+				if (Real) { O = Base + Lamps(P, FVector(0, 0, 1), Base) + Em; continue; }
 				O = Mix(Lit(P, FVector(0, 0, 1), Base) * (1.f + 0.8f * S.Day) + Em, Fog, Smooth(1800.f, 6000.f, Far));
 			}
 		}
@@ -473,6 +514,11 @@ int main(int Argc, char** Argv)
 		}
 		else { std::printf("planche %s absente\n", *Sheet.Name); return 1; }
 		Sheets.push_back(T);
+	}
+	if (const char* Path = std::getenv("BS_FOND"))
+	{
+		bBack = Back.Load(Path);
+		if (!bBack) { std::printf("fond %s illisible, ou pas en %d x %d\n", Path, W, H); return 1; }
 	}
 	const FLinearColor Green(0.2f, 1.f, 0.05f), Red(0.9f, 0.1f, 0.05f), Violet(0.42f, 0.13f, 1.f), Teal(0.05f, 0.9f, 0.7f), Steel(0.10f, 0.10f, 0.11f), Flesh(0.13f, 0.09f, 0.07f), Toadskin(0.07f, 0.10f, 0.05f);
 	const FVector Fw(1, 0, 0), Up(0, 0, 1), O(0, 0, 0);
@@ -736,6 +782,28 @@ int main(int Argc, char** Argv)
 				Body(Guard, {{0, 0}, {3.5f, 1}, {4.5f, 60}, {3, 105}, {0, 120}}, FLinearColor(.25f, .27f, .3f), [&](const FVector& P, float Facing) {
 					const float Go = T * Aura.GlintSpeed; return Of(Hlsl::AURA_LOOK(F3(P - View.At), F3(Guard - View.At), F3(Axis), F3(Aura.Color), F3(Aura.Core), T, Facing, Aura.Speed, Aura.Density, Aura.Energy, Aura.Glint, Aura.GlintWidthCm,
 						Aura.Now(), 16.f, 120.f, std::max(Aura.MaskFromCm, 0.f), std::max(Aura.MaskToCm, 1.f), Aura.GlintFromCm + (Aura.GlintToCm - Aura.GlintFromCm) * (Go - std::floor(Go)))); }, &Own, Axis); }; }, FVector(-380, 70, 230), FVector(60, 0, 110)},
+		// Tout à la fois, dans la vraie arène (BS_FOND) : 30 ennemis, 3 Élites, la zone qui va frapper et l'ultime du Fantassin
+		{"melee", {.36f, .42f, .48f, .6f}, [&](FScene& S, float T) {
+			if (!bBack) { return; }
+			const FVector Hero = Back.At(6), Way = Back.At(9);
+			View = FBSAaaView::LookAt(Back.At(0), Back.At(0) + Back.At(3) * 100.0);
+			S.bHero = false;
+			FVector Hot = Hero + Way * 520.0;
+			for (int I = 0; I + 3 < (int)Back.Foes.size(); I += 4)
+			{
+				const FVector Foe(Back.Foes[I], Back.Foes[I + 1], 0);
+				if (Back.Foes[I + 3] > 0.5f && FVector::DotProduct(Foe - Hero, Way) > 350.0) { Hot = Foe + (Hero - Foe).GetSafeNormal() * 260.0; break; }
+				S.Sim.Sight.Points.Add(Foe + Up * 100);
+			}
+			S.Sim.Sight.Eye = View.At;
+			S.Zones.clear();
+			S.Zones.push_back(Zone(0, Hot, 240, 240, 0, Red, .62f + T * .4f, 0, 37));
+			S.Sim.SetDangers([Hot](const FVector& P) { return std::max((float)(P - Hot).Size() - 240.f, 0.f); });
+			if (T < .3f) { BSVfxRecipes::FantassinStormGather(S.Sim, C, Hero, 8, T / .3f); }
+			else if (T < .3f + Dt) { BSVfxRecipes::FantassinStormRelease(S.Sim, C, Hero + Up * 50, Hero, 8); }
+			if (T >= .3f) { for (int I = 0; I < 8; ++I) { const FVector D = BSVfxMath::Yaw(Way, 45.f * I);
+				BSVfxRecipes::FantassinBladeCross(S.Sim, C, Hero + Up * 110 + D * (80 + (T - .3f) * 1500), BSVfxRecipes::FantassinBladeAxis(C, D), BSVfxRecipes::FantassinBladeSpin(I, T), 1.f, .4f); } } },
+			FVector(-560, 60, 330), FVector(250, 0, 90), 51.f},
 		{"equipes_debordement", {.03f, .06f, .1f, .13f}, [&](FScene& S, float) {
 			S.bTeams = true;
 			S.Actors = [&] {
