@@ -611,8 +611,9 @@ void FBSPvpItems::StepGuard(FCarrier& C)
 	for (FCarrier& Foe : Carriers)
 	{
 		if (!IsFoe(C, Foe) || !Foe.Body.bAlive || FVector2D::Distance(C.Body.At, Foe.Body.At) > static_cast<double>(Cfg.Guard.RadiusM)) { continue; }
+		// Esquivée, l'onde ne fait rien : ni armure perdue, ni message
+		if (!Host->BreakHero(Foe.Slot, C.Slot, C.Body.At, Cfg.Guard.KnockbackMS, Cfg.Guard.HitShare * Foe.Body.MaxHealth)) { continue; }
 		Foe.CutEnd = Tick + Ticks(Cfg.Guard.ArmorCutS);
-		Host->BreakHero(Foe.Slot, C.Slot, C.Body.At, Cfg.Guard.KnockbackMS, Cfg.Guard.HitShare * Foe.Body.MaxHealth);
 		Host->SetBonus(Foe.Slot, BSPvpItemsDetail::Guard, TEXT("armor"), EBSStatLayer::Mult, 1.f - Cfg.Guard.ArmorCut);
 		Host->Tell(C.Slot, BSPvpItemsDetail::Guard, TEXT("cut"), Foe.Slot, Cfg.Guard.ArmorCutS);
 	}

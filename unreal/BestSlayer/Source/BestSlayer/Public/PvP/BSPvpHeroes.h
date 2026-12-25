@@ -61,8 +61,8 @@ public:
 	int32 KilledBy() const { return Credit.Slot; }
 	/** Coup de grâce d'un objet de duel, porté par l'emplacement donné. Vrai si le héros tombe ; faux s'il esquive, revient ou garde un souffle. */
 	bool Finish(int32 BySlot, AActor& By);
-	/** Onde d'un objet de duel : ouvre la garde, coupe le geste, repousse, retire Damage PV sans tuer. Control rend l'étourdissement permis. */
-	void Break(int32 BySlot, AActor& By, const FVector& From, float SpeedMS, float Damage, TFunctionRef<int32(int32)> Control);
+	/** Onde d'un objet de duel : ouvre la garde, coupe le geste, repousse, retire Damage PV sans tuer. Control rend l'étourdissement permis. Faux s'il l'esquive. */
+	bool Break(int32 BySlot, AActor& By, const FVector& From, float SpeedMS, float Damage, TFunctionRef<int32(int32)> Control);
 	/** Nouvelle vie : le passé est oublié, il est protégé jusqu'à sa première attaque. */
 	void Forget();
 	/** Il tombe : une part de sa jauge d'ultime est perdue. */

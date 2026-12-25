@@ -51,7 +51,7 @@ public:
 	virtual bool ReapHero(int32 Slot, int32 Victim) override;
 	virtual void BounceFrom(int32 Slot, uint64 Target, float RangeM, float Damage) override;
 	virtual void PushMonsters(int32 Slot, float RadiusM, float SpeedMS) override;
-	virtual void BreakHero(int32 Slot, int32 By, const FVector2D& From, float SpeedMS, float Damage) override;
+	virtual bool BreakHero(int32 Slot, int32 By, const FVector2D& From, float SpeedMS, float Damage) override;
 	virtual void DropPurse(int32 Slot, int32 Gold, const FVector2D& At) override;
 	virtual float SlowScale(int32 Slot) const override;
 	virtual void Tell(int32 Slot, const FString& Item, const FString& Moment, int32 Other, float Seconds) override;

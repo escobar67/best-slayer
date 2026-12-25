@@ -217,13 +217,13 @@ bool UBSPvpHeroTag::Finish(int32 BySlot, AActor& By)
 	return Mine->GetHealth() <= 0.f;
 }
 
-void UBSPvpHeroTag::Break(int32 BySlot, AActor& By, const FVector& From, float SpeedMS, float Damage, TFunctionRef<int32(int32)> Control)
+bool UBSPvpHeroTag::Break(int32 BySlot, AActor& By, const FVector& From, float SpeedMS, float Damage, TFunctionRef<int32(int32)> Control)
 {
 	AActor* Hero = GetOwner();
 	IBSHeroDamageable* Body = Cast<IBSHeroDamageable>(Hero);
 	UBSMatchHeroRig* Mine = UBSMatchHeroRig::Of(Hero);
 	FBSHeroDuelState State;
-	if (Mirror || !Body || !Mine || !CanBeHit() || !Mine->DescribeDuel(From, State) || Guard.Blocks(State, Tick, Rules)) { return; }
+	if (Mirror || !Body || !Mine || !CanBeHit() || !Mine->DescribeDuel(From, State) || Guard.Blocks(State, Tick, Rules)) { return false; }
 	BSPvpHeroes::BreakGuard(*Hero);
 	const float Push = BSPvpCombatRules::Knockback(SpeedMS, Rules) * 100.f;
 	const float Before = Mine->GetHealth();
@@ -250,6 +250,7 @@ void UBSPvpHeroTag::Break(int32 BySlot, AActor& By, const FVector& From, float S
 		// Déjà étourdi deux fois : il recule, son geste continue
 		Walker->LaunchCharacter((Hero->GetActorLocation() - From).GetSafeNormal2D() * Push, true, false);
 	}
+	return true;
 }
 
 void BSPvpHeroes::BreakGuard(const AActor& Hero)

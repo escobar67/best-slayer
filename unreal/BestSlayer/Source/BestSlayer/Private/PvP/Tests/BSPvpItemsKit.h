@@ -5,7 +5,7 @@
 #include "BSPvpSettingsKit.h"
 #include "Progression/BSPvpCards.h"
 #include "PvP/BSPvpItems.h"
-#include "PvP/BSPvpMatchState.h"
+#include "PvP/BSPvpMatch.h"
 
 namespace BSPvpItemsKit
 {
@@ -22,6 +22,10 @@ namespace BSPvpItemsKit
 		int32 Gold = 0, Purses = 0, Reaped = 0, ReapedHero = 0, Bounces = 0;
 		float LastBounce = 0.f;
 		float Tenacity = 1.f;
+		/** Ce héros esquive l'onde. */
+		int32 Dodges = 0;
+		/** Les mêmes moments, tels que l'hôte les dit à tous (FBSPvpItemsRig::Tell). */
+		TArray<FBSPvpEvent> Events;
 
 		virtual void HealBy(int32 Slot, float Amount) override { Healed[Slot] += Amount; }
 		virtual void SetBonus(int32 Slot, const FString& Item, const FString& Stat, EBSStatLayer Layer, float Value) override
@@ -38,16 +42,29 @@ namespace BSPvpItemsKit
 		virtual bool ReapHero(int32 Slot, int32 Victim) override { ReapedHero = Victim; return true; }
 		virtual void BounceFrom(int32 Slot, uint64 Target, float RangeM, float Damage) override { ++Bounces; LastBounce = Damage; }
 		virtual void PushMonsters(int32 Slot, float RadiusM, float SpeedMS) override {}
-		virtual void BreakHero(int32 Slot, int32 By, const FVector2D& From, float SpeedMS, float Damage) override
+		virtual bool BreakHero(int32 Slot, int32 By, const FVector2D& From, float SpeedMS, float Damage) override
 		{
+			if (Dodges == Slot) { return false; }
 			FBroken& B = Broken.AddDefaulted_GetRef();
 			B.Slot = Slot;
 			B.From = From;
 			B.Damage = Damage;
+			return true;
 		}
 		virtual void DropPurse(int32 Slot, int32 InGold, const FVector2D& At) override { Gold += InGold; ++Purses; }
 		virtual float SlowScale(int32 Slot) const override { return Tenacity; }
-		virtual void Tell(int32 Slot, const FString& Item, const FString& Moment, int32 Other, float Seconds) override { Told.Add(Item + FString(TEXT(":")) + Moment); }
+		virtual void Tell(int32 Slot, const FString& Item, const FString& Moment, int32 Other, float Seconds) override 
+		{
+			Told.Add(Item + FString(TEXT(":")) + Moment);
+			FBSPvpEvent& E = Events.AddDefaulted_GetRef();
+			E.Type = EBSPvpEventType::ItemMoment;
+			E.Slot = Slot;
+			E.Team = BSPvpTeams::ForSlot(Slot);
+			E.Kind = Item;
+			E.Text = Moment;
+			E.Id = Other;
+			E.Amount = Seconds;
+		}
 
 		float Of(int32 Slot, const TCHAR* Stat) const
 		{

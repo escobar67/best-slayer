@@ -76,7 +76,7 @@ public:
 	/** Repousse les monstres autour de Slot, sans dégâts. */
 	virtual void PushMonsters(int32 Slot, float RadiusM, float SpeedMS) = 0;
 	/** Coupe la garde ou le geste de Slot, le repousse, et lui retire Damage PV sans jamais le tuer. */
-	virtual void BreakHero(int32 Slot, int32 By, const FVector2D& From, float SpeedMS, float Damage) = 0;
+	virtual bool BreakHero(int32 Slot, int32 By, const FVector2D& From, float SpeedMS, float Damage) = 0;
 	virtual void DropPurse(int32 Slot, int32 Gold, const FVector2D& At) = 0;
 	/** Durée d'un ralentissement après la Ténacité de la victime (0 à 1). */
 	virtual float SlowScale(int32 Slot) const = 0;
