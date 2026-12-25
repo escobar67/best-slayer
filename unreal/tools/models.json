@@ -313,6 +313,90 @@
 			"tag": "Volant"
 		},
 		{
+			"id": "arpenteur",
+			"path": "enemies/enm_arpenteur",
+			"lods": 3,
+			"source": "unreal_props",
+			"native_height_m": 3.34,
+			"game_scale": {
+				"file": "enemies.json",
+				"key": "1 (échelle native) × feedback.json > crowd_variety > looks",
+				"value_at_export": 1.0
+			},
+			"game_height_m": 3.34,
+			"required_clips": [
+				"idle",
+				"move",
+				"attack_windup",
+				"attack",
+				"point_windup",
+				"point",
+				"hit",
+				"death"
+			],
+			"look": {
+				"file": "enemies.json",
+				"key": "look > default ; cartes cuites par unreal/tools/blender/enemy_bestiary.py"
+			},
+			"tag": "Arpenteur"
+		},
+		{
+			"id": "bourdon",
+			"path": "enemies/enm_bourdon",
+			"lods": 3,
+			"source": "unreal_props",
+			"native_height_m": 2.58,
+			"game_scale": {
+				"file": "enemies.json",
+				"key": "1 (échelle native) × feedback.json > crowd_variety > looks",
+				"value_at_export": 1.0
+			},
+			"game_height_m": 2.58,
+			"required_clips": [
+				"idle",
+				"move",
+				"attack_windup",
+				"attack",
+				"overload_windup",
+				"overload",
+				"hit",
+				"death"
+			],
+			"look": {
+				"file": "enemies.json",
+				"key": "look > default ; cartes cuites par unreal/tools/blender/enemy_bestiary.py"
+			},
+			"tag": "Bourdon"
+		},
+		{
+			"id": "glaneur",
+			"path": "enemies/enm_glaneur",
+			"lods": 3,
+			"source": "unreal_props",
+			"native_height_m": 3.12,
+			"game_scale": {
+				"file": "enemies.json",
+				"key": "1 (échelle native) × feedback.json > crowd_variety > looks",
+				"value_at_export": 1.0
+			},
+			"game_height_m": 3.12,
+			"required_clips": [
+				"idle",
+				"move",
+				"attack_windup",
+				"attack",
+				"dump_windup",
+				"dump",
+				"hit",
+				"death"
+			],
+			"look": {
+				"file": "enemies.json",
+				"key": "look > default ; cartes cuites par unreal/tools/blender/enemy_bestiary.py"
+			},
+			"tag": "Glaneur"
+		},
+		{
 			"id": "contremaitre",
 			"path": "bosses/bos_contremaitre_robot",
 			"native_height_m": 2.99,

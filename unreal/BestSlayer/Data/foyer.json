@@ -507,6 +507,18 @@
    "genre": "trait",
    "nom": "un Volant"
   },
+  "arpenteur": {
+   "genre": "faille",
+   "nom": "un Arpenteur"
+  },
+  "bourdon": {
+   "genre": "lame",
+   "nom": "un Bourdon"
+  },
+  "glaneur": {
+   "genre": "lame",
+   "nom": "un Glaneur"
+  },
   "contremaitre": {
    "genre": "lame",
    "nom": "le Contremaître"
@@ -932,6 +944,30 @@
   {
    "si": "mort.soigneur",
    "dit": "Un Soigneur t'a tué. Je vais faire comme si je n'avais rien vu."
+  },
+  {
+   "si": "mort.arpenteur",
+   "dit": "Un Arpenteur a mesuré ton esquive. Tu l'as refaite pile au même endroit."
+  },
+  {
+   "si": "mort.arpenteur",
+   "dit": "Il note où tu passes. Passe donc à travers les autres, ça les occupera."
+  },
+  {
+   "si": "mort.bourdon",
+   "dit": "Cinq coups d'affilée sur un Bourdon. On t'a entendu d'ici."
+  },
+  {
+   "si": "mort.bourdon",
+   "dit": "Laisse-le se taire. Oui, toi aussi."
+  },
+  {
+   "si": "mort.glaneur",
+   "dit": "Le Glaneur t'a jeté tes propres morts à la tête. Commence par lui."
+  },
+  {
+   "si": "mort.glaneur",
+   "dit": "Sa hotte est dans son dos. Le tien aussi, remarque."
   },
   {
    "si": "mort.contremaitre",
