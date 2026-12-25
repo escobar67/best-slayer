@@ -216,12 +216,12 @@ void FBSAudioRules::ImpactLayers(const FBSAudioConfig& Cfg, EBSImpactTarget Targ
 	bool bFromHero, int32 FinalDamage, TArray<FString>& Out)
 {
 	Out.Reset();
-	if (Target == EBSImpactTarget::Hero || bSoft || !bFromHero || FinalDamage <= 0)
+	if (bSoft || !bFromHero || FinalDamage <= 0)
 	{
 		return;
 	}
 	const TArray<FString>* List = Target == EBSImpactTarget::Boss ? Cfg.BossImpacts.Find(TargetId)
-		: Cfg.EnemyImpacts.Find(TargetId);
+		: (Target == EBSImpactTarget::Hero ? Cfg.HeroImpacts.Find(TargetId) : Cfg.EnemyImpacts.Find(TargetId));
 	if (List != nullptr)
 	{
 		for (const FString& Layer : *List)

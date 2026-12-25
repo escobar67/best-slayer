@@ -41,6 +41,7 @@
 #include "Presentation/BSPresentationData.h"
 #include "Progression/BSItemCatalog.h"
 #include "Waves/BSMatchFeed.h"
+#include "Waves/BSWaveWorld.h"
 
 namespace
 {
@@ -490,14 +491,15 @@ void UBSMatchHeroRig::PlayImpact(const FBSMatchHit& Hit)
 	{
 		FBSAudioRules::ImpactLayers(Audio->GetConfig(), EBSImpactTarget::Enemy, Foe->EnemyId.ToString(), false, true, Hit.Damage, ImpactLayers);
 	}
-	else if (UBSMatchHeroRig::Of(Target))
+	else if (const UBSMatchHeroRig* Rival = UBSMatchHeroRig::Of(Target))
 	{
-		FBSAudioRules::ImpactLayers(Audio->GetConfig(), EBSImpactTarget::Hero, FString(), false, true, Hit.Damage, ImpactLayers);
+		FBSAudioRules::ImpactLayers(Audio->GetConfig(), EBSImpactTarget::Hero, Rival->HeroId.ToString(), false, true, Hit.Damage, ImpactLayers);
 	}
 	else
 	{
 		return;
 	}
+	const UBSAudioSubsystem::FAside Matter(this, AsideDb, Cast<ABSEnemyBase>(Target) == nullptr);   // un corps d'ennemi appartient à la foule
 	for (const FString& Layer : ImpactLayers) { Audio->PlayEvent(Layer, At); }
 }
 
@@ -768,6 +770,8 @@ void UBSMatchHeroRig::TellHurt(const FVector& From, bool bRumble)
 void UBSMatchHeroRig::NoteStriker(const AActor* Source, const FName& SourceId, const FName& Tag)
 {
 	Striker = BSMatchPlay::StrikerOf(BSEnemyWorld::IdOf(Source), SourceId, Tag);
+	const UBSWaveSpawnInfo* Info = UBSWaveSpawnInfo::Of(Source);
+	bStrikerNemesis = Info && Info->bNemesis;
 }
 
 void UBSMatchHeroRig::HandleHurt(const FBSHeroHurtInfo& Hurt)

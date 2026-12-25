@@ -20,6 +20,8 @@ namespace BSCoreMenuBridgeDetail
 		Link(M.Ambience, G.Ambience);
 		Link(M.Voices, G.Voices);
 		Link(M.Interface, G.Interface);
+		Link(M.bMono, G.bMono);
+		Link(M.bNight, G.bNight);
 		Link(M.WindowMode, G.WindowMode);
 		Link(M.bVSync, G.bVSync);
 		Link(M.FpsLimit, G.FpsCap);
@@ -462,6 +464,8 @@ FBSMenuMasteryReport BSCoreMenuBridge::ToMenu(const FBSMetaReport& Report, const
 	Gain.bKnown = From.bValid;
 	if (!From.bValid) { return Out; }
 	Gain.Killer = Fr(Raised(BSSaveJson::ToUtf8(Said(From.KillerName))));
+	Gain.Stolen = Fr(BSSaveJson::ToUtf8(Said(From.Stolen)));
+	Gain.Beaten = From.Beaten;
 	Gain.WavesShort = From.WavesShort;
 	Gain.bReplayed = From.bReplayed;
 	Gain.Candles = From.Candles;

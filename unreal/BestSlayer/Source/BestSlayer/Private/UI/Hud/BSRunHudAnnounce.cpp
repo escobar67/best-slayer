@@ -76,8 +76,9 @@ float FBSRunHudNewsQueue::Alpha() const
 	return In() * (Leaving >= 0.f ? FMath::Clamp(1.f - Leaving / FMath::Max(Tuning.OutS, 0.01f), 0.f, 1.f) : 1.f);
 }
 
-float BSRunHudAnnounce::Paint(IBSMenuCanvas& C, const FBSRunHudNewsQueue& Queue, float Top, bool bSlim, float Alpha, bool bReduceMotion)
+float BSRunHudAnnounce::Paint(IBSMenuCanvas& C, const FBSRunHudNewsQueue& Queue, float Top, bool bSlim, float Alpha, bool bReduceMotion, FBSMenuRect* OutRoom)
 {
+	if (OutRoom) { *OutRoom = FBSMenuRect{}; }
 	const float A = Queue.Alpha() * Alpha;
 	if (!Queue.IsShowing() || A <= 0.005f) { return Top; }
 	const FBSRunHudNews& N = Queue.Current();
@@ -122,5 +123,6 @@ float BSRunHudAnnounce::Paint(IBSMenuCanvas& C, const FBSRunHudNewsQueue& Queue,
 	// Le filet se rétracte vers le centre : ce qu'il reste de temps à la lire
 	const float Rule = (Wide - 120.f) * Queue.Left();
 	C.Gradient({Cx - Rule * 0.5f, Top + High - 1.f, Rule, 2.f}, true, {{0.f, N.Color.WithA(0.f)}, {0.2f, N.Color.WithA(0.85f)}, {0.8f, N.Color.WithA(0.85f)}, {1.f, N.Color.WithA(0.f)}});
+	if (OutRoom) { *OutRoom = FBSMenuRect{Cx - Wide * 0.5f, Top, Wide, High}; }
 	return Top + High;
 }

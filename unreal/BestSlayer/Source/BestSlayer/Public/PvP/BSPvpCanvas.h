@@ -74,6 +74,10 @@ public:
 	void SetLetterGap(float Px) { LetterGap = Px; }
 	/** Largeur dessinée, espace entre les lettres compris. */
 	float DrawnWidth(const FString& Text, EBSMenuFont Font, float Px) const;
+	/** Triangles déjà calculés (lame de vie, plaques), agrandis et posés en At, avec l'opacité et le décalage courants. */
+	void Mesh(const FBSMenuMesh& M, const FBSMenuPlace& At, float MeshAlpha);
+	/** Lueur autour d'un rectangle : pleine dedans, éteinte à Spread px. */
+	void Glow(const FBSMenuRect& R, float Spread, const FBSMenuColor& C);
 	/** Émet les formes en attente ; à appeler en fin de dessin. */
 	void Flush();
 

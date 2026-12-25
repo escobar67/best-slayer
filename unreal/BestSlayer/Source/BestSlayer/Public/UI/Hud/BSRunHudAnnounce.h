@@ -83,7 +83,7 @@ namespace BSRunHudAnnounce
 {
 	/**
 	 * Top : sous la ligne de vague ou la barre du boss. bSlim : une ligne basse, pendant un combat ; sinon un titre et son
-	 * sous-titre. Rend le bas du dessin.
+	 * sous-titre. Rend le bas du dessin ; OutRoom : la plaque, vide s'il n'y a rien.
 	 */
-	BESTSLAYER_API float Paint(IBSMenuCanvas& C, const FBSRunHudNewsQueue& Queue, float Top, bool bSlim, float Alpha, bool bReduceMotion);
+	BESTSLAYER_API float Paint(IBSMenuCanvas& C, const FBSRunHudNewsQueue& Queue, float Top, bool bSlim, float Alpha, bool bReduceMotion, FBSMenuRect* OutRoom = nullptr);
 }

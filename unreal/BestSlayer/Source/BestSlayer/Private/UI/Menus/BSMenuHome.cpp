@@ -199,6 +199,10 @@ void FBSMenuHome::BuildMain(TArray<FBSMenuItem>& Out) const
 	Entry(TEXT("tutorial"), T(TEXT("menu.tutorial")));
 	Entry(TEXT("hub"), T(TEXT("menu.hub")));
 	Entry(TEXT("options"), T(TEXT("pause.options")));
+	if (Profile.bOfferCaptions)
+	{
+		Entry(TEXT("captions"), Profile.bCaptions ? BS_TR("Sous-titrer les sons : oui") : BS_TR("Sous-titrer les sons : non"), BS_TR("Chaque danger s'écrit, avec sa direction."));
+	}
 	Entry(TEXT("quit"), T(TEXT("pause.quit")));
 	// Entrées secondaires, deux par ligne sous un filet
 	Y += 34.f;
@@ -217,6 +221,12 @@ void FBSMenuHome::BuildMain(TArray<FBSMenuItem>& Out) const
 	Minor(TEXT("credits"), T(TEXT("menu.credits")));
 	Minor(TEXT("practice"), T(TEXT("menu.practice")), T(TEXT("menu.practice_tag")));
 	if (!Catalog.BugUrl.IsEmpty()) { Minor(TEXT("bug"), T(TEXT("menu.report_bug"))); }
+}
+
+void FBSMenuHome::SetCaptions(bool bOn)
+{
+	Profile.bCaptions = bOn;
+	Rebuild();
 }
 
 void FBSMenuHome::BuildHero(TArray<FBSMenuItem>& Out) const
@@ -425,6 +435,12 @@ void FBSMenuHome::OnAccept(const FBSMenuItem& Item)
 	{
 		Sound(EBSMenuSound::Accept);
 		Go(EBSMenuHomePhase::Hero);
+	}
+	else if (Is(Id, TEXT("captions")))
+	{
+		Sound(EBSMenuSound::Mode);
+		SetCaptions(!Profile.bCaptions);
+		Emit(TEXT("captions"), Profile.bCaptions ? TEXT("1") : TEXT("0"));
 	}
 	else if (Id.StartsWith(TEXT("hero:")) || Is(Id, TEXT("choose")))
 	{
@@ -777,8 +793,8 @@ void FBSMenuHome::PaintHints(IBSMenuCanvas& C) const
 	if (Phase == EBSMenuHomePhase::Main && Page.FocusId() == FString(TEXT("versus")))
 	{
 		// Le nom du mode ne dit ni la règle ni contre qui : les deux se lisent sous la liste, avant d'entrer
-		// (à droite quand une partie suspendue allonge la liste jusqu'en bas)
-		const FBSMenuItem* Resume = Page.Find(TEXT("resume"));
+		// (à droite quand une partie suspendue ou les sous-titres allongent la liste jusqu'en bas)
+		const bool Resume = Page.Find(TEXT("resume")) != nullptr || Page.Find(TEXT("captions")) != nullptr;
 		const float At = Resume ? C.Width() - 72.f : 132.f;
 		const EBSMenuAlign Side = Resume ? EBSMenuAlign::Right : EBSMenuAlign::Left;
 		C.Text(At, Y - 98.f, T(TEXT("menu.debordement_hint")), BSMenuDraw::Body(22.f, Soft).Aligned(Side));

@@ -17,14 +17,6 @@ namespace BSRunHudBoardDetail
 
 	float FeedTextW(float ScreenW) { return FMath::Clamp(ScreenW * 0.25f - 68.f, 260.f, 430.f); }
 
-	/** Barre d'un ennemi, dessinée au-dessus du point donné. */
-	FBSMenuRect FoeBar(const FBSRunHudFoe& F)
-	{
-		const float K = FMath::Clamp(F.Near, 0.45f, 1.f);
-		const float W = F.bElite ? 132.f * FMath::Max(K, 0.7f) : FMath::Max(96.f * K, 80.f);
-		const float H = F.bElite ? 9.f : FMath::Max(8.f * K, 7.f);
-		return FBSMenuRect{F.X - W * 0.5f, F.Y - H, W, H};
-	}
 	/** Vie au-dessus de 60 % : le vert de la fiche et de la pause. */
 	constexpr FBSMenuColor Fit60{0.62f, 0.86f, 0.58f, 1.f};
 
@@ -89,6 +81,7 @@ namespace BSRunHudBoardDetail
 void FBSRunHudBoard::Configure(const FBSRunHudTuning& InTuning, const FBSMenuTexts& InTexts)
 {
 	Tuning = InTuning;
+	Bars.Configure(Tuning.Foes);
 	Texts = InTexts;
 }
 
@@ -102,7 +95,7 @@ void FBSRunHudBoard::Restart()
 	Feed.Reset();
 	Counters.Reset();
 	ItemCounts.Reset();
-	Trails.Reset();
+	Bars.Restart();
 }
 
 void FBSRunHudBoard::Update(const FBSRunHudView& InView, float Dt)
@@ -160,48 +153,12 @@ void FBSRunHudBoard::Update(const FBSRunHudView& InView, float Dt)
 		if (Feed[I].Age >= Tuning.FeedLifeS) { Feed.RemoveAt(I); }
 	}
 
-	// Traînées des ennemis : la perte reste blanche un court instant, puis rejoint la vie
-	for (FTrail& T : Trails) { T.bSeen = false; }
-	for (const FBSRunHudFoe& F : InView.Foes)
+	TArray<FBSMenuRect> Shut = InView.Shut;
+	if (InView.Allies.Num() > 0)
 	{
-		FTrail* Mine = nullptr;
-		for (FTrail& T : Trails)
-		{
-			if (T.Key == F.Key) { Mine = &T; }
-		}
-		if (!Mine)
-		{
-			FTrail New;
-			New.Key = F.Key;
-			New.Shown = F.bElite ? F.Health : 1.f;
-			New.Last = New.Shown;
-			New.Hold = 0.12f;
-			Trails.Add(New);
-			Mine = &Trails.Last();
-		}
-		Mine->bSeen = true;
-		Mine->Since = F.Health < Mine->Last - 0.0005f ? 0.f : Mine->Since + Dt;
-		if (Mine->Since <= 0.f) { Mine->Hold = 0.12f; }
-		Mine->Last = F.Health;
-		Mine->Hold -= Dt;
-		if (Mine->Hold <= 0.f) { Mine->Shown -= FMath::Max((Mine->Shown - F.Health) * 9.f, 0.25f) * Dt; }
-		Mine->Shown = FMath::Max(Mine->Shown, F.Health);
-		// Une barre posée sur le héros s'efface presque : il se lit d'abord
-		FBSMenuRect Bar = BSRunHudBoardDetail::FoeBar(F);
-		if (F.bElite && !F.Title.IsEmpty())
-		{
-			// Ses affixes, écrits au-dessus, débordent souvent de la barre
-			const float Tw = FMath::Max(11.f * static_cast<float>(F.Title.Len()) + 20.f, Bar.W);
-			Bar = FBSMenuRect{F.X - Tw * 0.5f, Bar.Y - 27.f, Tw, Bar.H + 27.f};
-		}
-		const FBSMenuRect Me = InView.Hero.Grow(Tuning.HeroMarginPx);
-		const bool bOver = InView.Hero.W > 0.f && Bar.X < Me.Right() && Bar.Right() > Me.X && Bar.Y < Me.Bottom() && Bar.Bottom() > Me.Y;
-		Mine->Veil = bOver ? FMath::Max(Mine->Veil - Tuning.FoeFadePerS * Dt, Tuning.FoeFaded) : FMath::Min(Mine->Veil + Tuning.FoeFadePerS * Dt, 1.f);
+		Shut.Add(FBSMenuRect{(Tuning.Left - 6.f) * SeenZoom, 34.f * SeenZoom, 330.f * SeenZoom, (74.f * static_cast<float>(InView.Allies.Num()) - 10.f) * SeenZoom});
 	}
-	for (int32 I = Trails.Num() - 1; I >= 0; --I)
-	{
-		if (!Trails[I].bSeen) { Trails.RemoveAt(I); }
-	}
+	Bars.Update(InView.Foes, InView.Hero, InView.Reticle, Dt, Shut);
 	View = InView;
 	bStarted = true;
 }
@@ -228,15 +185,6 @@ void FBSRunHudBoard::PushOverflow(int32 Xp)
 	OverflowAge = 0.f;
 }
 
-float FBSRunHudBoard::FoeVeil(uint32 Key) const
-{
-	for (const FTrail& T : Trails)
-	{
-		if (T.Key == Key) { return T.Veil; }
-	}
-	return 1.f;
-}
-
 float FBSRunHudBoard::SinceCount(const FString& Id) const
 {
 	for (const FCounter& K : Counters)
@@ -261,6 +209,7 @@ void FBSRunHudBoard::Paint(IBSMenuCanvas& C, float Alpha, float Zoom) const
 {
 	if (!bStarted || Alpha <= 0.005f) { return; }
 	const float K = FMath::Max(Zoom, 0.1f);
+	SeenZoom = K;
 	const FBSMenuLayer Fade(C, Alpha);
 	if (!View.bQuiet)
 	{
@@ -568,43 +517,4 @@ float FBSRunHudBoard::PaintAllies(IBSMenuCanvas& C) const
 		Y += 74.f;
 	}
 	return Y;
-}
-
-void FBSRunHudBoard::PaintFoes(IBSMenuCanvas& C, float Alpha) const
-{
-	using namespace BSRunHudBoardDetail;
-	if (Alpha <= 0.005f) { return; }
-	const FBSMenuLayer L(C, Alpha);
-	// Deux passes : les Élites restent au-dessus de la foule
-	for (int32 Pass = 0; Pass < 2; ++Pass)
-	{
-		for (const FBSRunHudFoe& F : View.Foes)
-		{
-			if (F.bElite != (Pass == 1)) { continue; }
-			const FTrail* Mine = nullptr;
-			for (const FTrail& T : Trails)
-			{
-				if (T.Key == F.Key) { Mine = &T; }
-			}
-			const FBSMenuRect R = FoeBar(F);
-			const FBSMenuLayer Clear(C, Mine ? Mine->Veil : 1.f); // presque effacée quand elle couvre le héros
-			C.Box(R.Grow(4.f), Ink.WithA(0.55f)); // détachée d'un décor orangé ou d'un sol clair
-			C.Box(R.Grow(2.f), Ink.WithA(0.92f));
-			if (!F.bElite) { C.Frame(R.Grow(2.f), 1.f, BoardWhite.WithA(0.24f)); } // la part perdue se voit aussi dans le noir
-			if (Mine && Mine->Shown > F.Health + 0.002f) { C.Box({R.X, R.Y, R.W * FMath::Clamp(Mine->Shown, 0.f, 1.f), R.H}, BoardWhite); }
-			const FBSMenuColor Fill = F.bElite ? F.Tint : BSMenuTint::Red;
-			C.Box({R.X, R.Y, R.W * FMath::Clamp(F.Health, 0.f, 1.f), R.H}, Fill);
-			C.Box({R.X, R.Y, R.W * FMath::Clamp(F.Health, 0.f, 1.f), FMath::Max(R.H * 0.3f, 1.5f)}, BoardWhite.WithA(0.28f));
-			if (Mine && Mine->Since < 0.12f) { C.Box(R, BoardWhite.WithA(View.bPhotosensitive ? 0.2f : 0.55f * (1.f - Mine->Since / 0.12f))); }
-			if (F.bElite)
-			{
-				C.Frame(R.Grow(3.f), 1.f, F.Tint.WithA(0.8f));
-				FBSMenuTextStyle Name = BSMenuDraw::Strong(BSComfort::Grown(20.f), F.Tint).Aligned(EBSMenuAlign::Center);
-				Name.Shadow = 2.f;
-				const float Tw = C.TextWidth(F.Title, Name) + 20.f;
-				C.Gradient({F.X - Tw * 0.5f, R.Y - 7.f - Name.Px, Tw, Name.Px + 3.f}, true, {{0.f, Ink.WithA(0.f)}, {0.15f, Ink.WithA(0.8f)}, {0.85f, Ink.WithA(0.8f)}, {1.f, Ink.WithA(0.f)}});
-				C.Text(F.X, R.Y - 9.f, F.Title, Name);
-			}
-		}
-	}
 }

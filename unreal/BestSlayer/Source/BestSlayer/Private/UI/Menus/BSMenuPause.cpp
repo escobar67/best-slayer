@@ -19,12 +19,12 @@ namespace BSMenuPauseDetail
 
 	const FRarity* Table(int32& OutNum)
 	{
-		// Teintes de loot_items.json > rarities, du plus rare au plus commun
+		// Teintes de loot_items.json > rarities, du plus rare au plus commun. Super rare clair, Rare foncé : sans rouge ou sans vert, seule la clarté les sépare
 		static const FRarity Rows[] = {
 			{TEXT("unique"), BS_N("Unique"), {0.957f, 0.933f, 1.000f, 1.f}},
 			{TEXT("legendaire"), BS_N("Légendaire"), {1.000f, 0.788f, 0.235f, 1.f}},
 			{TEXT("epique"), BS_N("Épique"), {1.000f, 0.247f, 0.643f, 1.f}},
-			{TEXT("super_rare"), BS_N("Super rare"), {0.639f, 0.357f, 1.000f, 1.f}},
+			{TEXT("super_rare"), BS_N("Super rare"), {0.800f, 0.620f, 1.000f, 1.f}},
 			{TEXT("rare"), BS_N("Rare"), {0.239f, 0.482f, 1.000f, 1.f}},
 			{TEXT("commun"), BS_N("Commun"), {0.604f, 0.627f, 0.651f, 1.f}},
 		};

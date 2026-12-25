@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "UI/Hud/BSFoeBars.h"
 #include "UI/Menus/BSMenuCanvas.h"
 #include "UI/Menus/BSMenuTexts.h"
 
@@ -127,22 +128,6 @@ struct FBSRunHudAlly
 	float Revive = 0.f;
 };
 
-/** Barre de vie d'un ennemi, déjà projetée à l'écran (pixels de la base 1080p). */
-struct FBSRunHudFoe
-{
-	/** Identité stable de l'ennemi, pour sa traînée. */
-	uint32 Key = 0;
-	float X = 0.f;
-	float Y = 0.f;
-	float Health = 1.f;
-	/** Échelle due à la distance (1 = au contact). */
-	float Near = 1.f;
-	bool bElite = false;
-	/** Affixes d'une Élite (« RAPIDE · BLINDÉ ») et leur couleur. */
-	FString Title;
-	FBSMenuColor Tint;
-};
-
 /** Ce que la partie montre maintenant. */
 struct FBSRunHudView
 {
@@ -165,6 +150,10 @@ struct FBSRunHudView
 	TArray<FBSRunHudFoe> Foes;
 	/** Héros à l'écran (base 1080) ; largeur nulle : à terre ou hors champ. */
 	FBSMenuRect Hero;
+	/** Viseur (base 1080) : l'ennemi dessous garde sa barre ; négatif : aucun. */
+	FBSMenuPoint Reticle{-1.f, -1.f};
+	/** Plaques du haut (barre du boss, annonce ; base 1080) : aucune barre d'ennemi ne passe dessous. Les alliés s'y ajoutent seuls. */
+	TArray<FBSMenuRect> Shut;
 	/** Rien ne se superpose au bas gauche : étal du marchand ouvert, héros à terre… */
 	bool bQuiet = false;
 	/** Des ennemis sont en vie : la rangée d'objets s'efface, elle revient au calme ou à chaque gain. */
@@ -191,10 +180,8 @@ struct FBSRunHudTuning
 	/** Objets portés : secondes à l'écran après un gain ou le dernier ennemi, puis en combat ils s'effacent. */
 	float ItemsHoldS = 4.f;
 	float ItemsFadeS = 0.35f;
-	/** feedback.json > hero_readability.bars : barres d'ennemis qui couvrent le héros. */
-	float HeroMarginPx = 24.f;
-	float FoeFaded = 0.1f;
-	float FoeFadePerS = 8.f;
+	/** Barres de vie des ennemis. */
+	FBSFoeBarsTuning Foes;
 };
 
 /** État animé du HUD de progression. */
@@ -215,7 +202,7 @@ public:
 	/** InStill : part gardée pendant un coup de boss (FBSHudReading::Still), même pour ce qui vient de changer. */
 	void SetCalm(float Share, float InStill) { Calm = Share; Still = InStill; }
 	/** Barres des ennemis, sous le reste du HUD ; elles gardent leur taille. */
-	void PaintFoes(IBSMenuCanvas& C, float Alpha) const;
+	void PaintFoes(IBSMenuCanvas& C, float Alpha) const { Bars.Paint(C, Alpha, View.bPhotosensitive); }
 
 	/** Niveau et part d'XP affichés (la barre rattrape la vraie valeur). */
 	int32 ShownLevel() const { return FMath::FloorToInt(Shown + 1.0e-4f); }
@@ -228,14 +215,14 @@ public:
 	/** Place des objets ramassés à l'écran (base 1080), pour que rien ne s'y pose ; largeur nulle : aucun. */
 	FBSMenuRect FeedBox(float ScreenW, float Zoom) const;
 	/** Opacité de la barre d'un ennemi : elle s'efface quand elle couvre le héros. */
-	float FoeVeil(uint32 Key) const;
+	float FoeVeil(uint32 Key) const { return Bars.Veil(Key); }
+	const FBSFoeBars& FoeBars() const { return Bars; }
 	/** Opacité de la rangée d'objets portés. */
 	float ItemsShown() const { return ItemsAlpha; }
 
 private:
 	struct FFeed { FBSRunHudItem Item; float Age = 0.f; };
 	struct FCounter { FString Id; int32 Count = 0; float Since = 100.f; };
-	struct FTrail { uint32 Key = 0; float Shown = 1.f; float Hold = 0.f; float Since = 100.f; float Last = 1.f; float Veil = 1.f; bool bSeen = false; };
 
 	void PaintProgress(IBSMenuCanvas& C) const;
 	void PaintItems(IBSMenuCanvas& C) const;
@@ -268,5 +255,7 @@ private:
 	TArray<FFeed> Feed;
 	TArray<FCounter> Counters;
 	TArray<FCounter> ItemCounts;
-	TArray<FTrail> Trails;
+	FBSFoeBars Bars;
+	/** Taille de HUD de la dernière image dessinée. */
+	mutable float SeenZoom = 1.f;
 };

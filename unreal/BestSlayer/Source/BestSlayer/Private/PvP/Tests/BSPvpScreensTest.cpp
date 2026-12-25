@@ -163,7 +163,7 @@ BS_TEST(FBSPvpEndModelTest, "BestSlayer.PvP.FinBilan")
 BS_TEST(FBSPvpEndScreenTest, "BestSlayer.PvP.FinEcran")
 {
 	using namespace BSPvpScreensUtil;
-	const FBSPvpEndConfig Cfg = FBSPvpEndConfig::Load(BSPvpTestData::Hud());
+	const FBSPvpEndConfig Cfg = FBSPvpEndConfig::Load(BSPvpTestData::TunedHud());
 	FBSPvpEndScreen S(Cfg, BSPvpRec::Texts(), Data(EBSPvpEndResult::Won, TEXT("fanal")));
 	S.Update(1.f);
 	BSPvpRec::FCanvas Early;
@@ -404,7 +404,7 @@ BS_TEST(FBSPvpLobbyModelTest, "BestSlayer.PvP.SalonRegles")
 BS_TEST(FBSPvpLobbyScreenTest, "BestSlayer.PvP.SalonEcran")
 {
 	using namespace BSPvpScreensUtil;
-	const FBSPvpLobbyConfig Cfg = FBSPvpLobbyConfig::Load(BSPvpTestData::Hud());
+	const FBSPvpLobbyConfig Cfg = FBSPvpLobbyConfig::Load(BSPvpTestData::TunedHud());
 	FBSPvpLobby L(Cfg, BSPvpRec::Texts(), Heroes(), TEXT("fantassin"), 1234);
 	BS_EQ("ouvert sur « Lancer »", L.GetFocus(), static_cast<int32>(FBSPvpLobby::FocusLaunch));
 	BS_TRUE("bot caché", L.IsHidden(2) && !L.IsHidden(1));
@@ -462,7 +462,7 @@ BS_TEST(FBSPvpLobbyScreenTest, "BestSlayer.PvP.SalonEcran")
 /** Décor du salon : cadrage de Godot, lumières qui suivent le choix, plongée du lancement, adresse relue. */
 BS_TEST(FBSPvpLobbyShowTest, "BestSlayer.PvP.SalonDecor")
 {
-	const FBSPvpLobbyShowConfig Cfg = FBSPvpLobbyShowConfig::Load(BSPvpTestData::Hud());
+	const FBSPvpLobbyShowConfig Cfg = FBSPvpLobbyShowConfig::Load(BSPvpTestData::TunedHud());
 	FBSPvpLobbyShow Show(Cfg);
 	const FBSPvpLobbyShow::FView Home = Show.View();
 	BS_NEAR("caméra : avant d'Unreal = -z de Godot", Home.Eye.X, -80.0, 0.01);

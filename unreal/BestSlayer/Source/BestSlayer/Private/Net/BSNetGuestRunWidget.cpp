@@ -4,16 +4,12 @@
 #include "BSNetOfferCards.h"
 #include "BestSlayer.h"
 #include "Bosses/BSBossBase.h"
-#include "Camera/PlayerCameraManager.h"
-#include "Components/CapsuleComponent.h"
-#include "Components/TextRenderComponent.h"
 #include "Core/BSHearth.h"
 #include "Core/BSInputBinder.h"
 #include "Core/BSProfileSubsystem.h"
 #include "Core/BSSettingsSubsystem.h"
 #include "Data/BSGamePaths.h"
 #include "Enemies/BSEnemyBase.h"
-#include "Enemies/Elites/BSEliteComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
@@ -26,6 +22,7 @@
 #include "Tutorial/BSTutorialKeys.h"
 #include "Tutorial/BSTutorialModel.h"
 #include "UI/BSOfferScreenWidget.h"
+#include "UI/Hud/BSFoeBarsSight.h"
 #include "UI/Hud/BSRunHudFill.h"
 #include "UI/BSComfort.h"
 #include "UI/Menus/BSMenuDataLoader.h"
@@ -37,20 +34,9 @@
 
 namespace BSNetGuestRunImpl
 {
-	/** Mêmes repères que le HUD de la partie seule (BSRunHudWidget.cpp). */
-	constexpr float FoeFarM = 32.f;
-	constexpr float FoeNearM = 9.f;
-	constexpr float FoeSmallest = 0.6f;
-	constexpr float FoeLiftCm = 28.f;
 	constexpr float DownBeforeOffersS = 0.8f;
 	constexpr float SheetFadeS = 0.12f;
 	constexpr float SheetRefreshS = 0.2f;
-
-	FBSMenuColor Tint(const FLinearColor& C)
-	{
-		const FColor S = C.ToFColorSRGB();
-		return FBSMenuColor{static_cast<float>(S.R) / 255.f, static_cast<float>(S.G) / 255.f, static_cast<float>(S.B) / 255.f, 1.f};
-	}
 
 	FString KeyOf(const TCHAR* Action, bool bPad)
 	{
@@ -117,6 +103,8 @@ void UBSNetGuestRunWidget::LoadData()
 	if (BSFlatJsonLoader::LoadDataFile(TEXT("loot_items.json"), Loot, Errors)) { Forms.Load(Loot, Errors); }
 	FBSFlatJson Rules;
 	BSFlatJsonLoader::LoadDataFile(TEXT("progression.json"), Rules, Errors);
+	FBSFlatJson Feel;
+	BSFlatJsonLoader::LoadDataFile(TEXT("feedback.json"), Feel, Errors);
 	for (const FString& E : Errors) { UE_LOG(LogBestSlayer, Warning, TEXT("HUD de l'invité : %s"), *E); }
 	if (Textures)
 	{
@@ -128,6 +116,12 @@ void UBSNetGuestRunWidget::LoadData()
 	T.FeedMax = Files.Hud.IntOr(TEXT("pickup_feed.max_lines"), T.FeedMax);
 	T.FeedLifeS = Files.Hud.NumberOr(TEXT("pickup_feed.life_s"), T.FeedLifeS);
 	T.FeedFadeS = Files.Hud.NumberOr(TEXT("pickup_feed.fade_s"), T.FeedFadeS);
+	T.Foes.Load(Files.Hud);
+	T.Foes.HeroMarginPx = Feel.NumberOr(TEXT("hero_readability.bars.hero_margin_px"), T.Foes.HeroMarginPx);
+	T.Foes.Faded = Feel.BoolOr(TEXT("hero_readability.enabled"), true) ? Feel.NumberOr(TEXT("hero_readability.bars.faded_alpha"), T.Foes.Faded) : 1.f;
+	T.Foes.VeilPerS = Feel.NumberOr(TEXT("hero_readability.bars.fade_per_s"), T.Foes.VeilPerS);
+	HeroTallM = Feel.NumberOr(TEXT("hero_readability.hero.height_m"), HeroTallM);
+	HeroWideM = Feel.NumberOr(TEXT("hero_readability.hero.width_m"), HeroWideM);
 	T.InsistFrom = Rules.IntOr(TEXT("offer_band.insistent_from"), T.InsistFrom);
 	T.InsistEveryS = Rules.NumberOr(TEXT("offer_band.insistent_pulse_every"), T.InsistEveryS);
 	if (const UBSNetGuestHudWidget* M = Main.Get())
@@ -356,48 +350,19 @@ void UBSNetGuestRunWidget::DescribeBuild(FBSMenuRun& Out)
 
 void UBSNetGuestRunWidget::FillFoes(const FBSNetGuestWorld& World, const ABSNetGuestController& PC)
 {
-	using namespace BSNetGuestRunImpl;
 	View.Foes.Reset();
+	View.Hero = FBSMenuRect{};
 	View.bFight = false;
-	const APlayerCameraManager* Camera = PC.PlayerCameraManager;
-	const FVector From = Camera ? Camera->GetCameraLocation() : FVector::ZeroVector;
-	const FRotator Facing = Camera ? Camera->GetCameraRotation() : FRotator::ZeroRotator;
-	const float TanHalf = Camera ? FMath::Tan(FMath::DegreesToRadians(Camera->GetFOVAngle() * 0.5f)) : 1.f;
-	const float Aspect = BaseWidth / IBSMenuCanvas::Height;
+	const FBSFoeBarsSight Sight(&PC, BaseWidth);
+	const bool bShow = Sight.IsValid() && !World.GetBoard().bEnded;
+	View.Reticle = Sight.Reticle();
+	if (const ACharacter* Me = Cast<ACharacter>(PC.GetPawn()); Me && bShow && DownFor <= 0.f) { View.Hero = Sight.Hero(*Me, HeroTallM, HeroWideM); }
 	for (TActorIterator<ABSEnemyBase> It(GetWorld()); It; ++It)
 	{
-		ABSEnemyBase* Foe = *It;
-		if (Foe->IsDead()) { continue; }
+		if (It->IsDead()) { continue; }
 		View.bFight = true;
-		if (!Camera || World.GetBoard().bEnded || Foe->GetMaxHealth() <= 0.f || !Foe->CanReceiveHeroHit()) { continue; }
-		const UBSEliteComponent* Elite = Foe->FindComponentByClass<UBSEliteComponent>();
-		const bool bElite = Elite && Elite->IsPromoted();
-		if (bElite)
-		{
-			if (UTextRenderComponent* Old = Foe->FindComponentByClass<UTextRenderComponent>(); Old && Old->IsVisible()) { Old->SetVisibility(false); }
-		}
-		else if (Foe->GetHealth() >= Foe->GetMaxHealth() - 0.5f) { continue; }
-		const FVector Head = Foe->GetActorLocation() + FVector(0.f, 0.f, Foe->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + FoeLiftCm);
-		const FVector Seen = Facing.UnrotateVector(Head - From);
-		const float FarM = static_cast<float>(Seen.Size()) / 100.f;
-		if (Seen.X < 50.0 || (!bElite && FarM > FoeFarM)) { continue; }
-		const float Deep = static_cast<float>(Seen.X) * TanHalf;
-		const float X = 0.5f + 0.5f * static_cast<float>(Seen.Y) / Deep;
-		const float Y = 0.5f - 0.5f * static_cast<float>(Seen.Z) * Aspect / Deep;
-		if (X < 0.f || X > 1.f || Y < 0.f || Y > 1.f) { continue; }
 		FBSRunHudFoe F;
-		F.Key = Foe->GetUniqueID();
-		F.X = X * BaseWidth;
-		F.Y = Y * IBSMenuCanvas::Height;
-		F.Health = FMath::Clamp(Foe->GetHealth() / Foe->GetMaxHealth(), 0.f, 1.f);
-		F.Near = FMath::Clamp(FoeNearM / FMath::Max(FarM, 0.1f), FoeSmallest, 1.f);
-		F.bElite = bElite;
-		if (bElite)
-		{
-			F.Title = Elite->GetLabel();
-			F.Tint = Tint(Elite->GetAffixColor());
-		}
-		View.Foes.Add(F);
+		if (bShow && Sight.Read(**It, F)) { View.Foes.Add(F); }
 	}
 }
 
@@ -450,6 +415,7 @@ void UBSNetGuestRunWidget::FillView(FBSNetGuestWorld& World, const ABSNetGuestCo
 		const FBSRunHudGaugeLayout L = M->GaugeLayout();
 		View.bReduceMotion = L.bReduceMotion;
 		View.bPhotosensitive = L.bPhotosensitive;
+		View.Shut = M->TopPlates();
 	}
 	View.Allies.Reset();
 	for (const FBSNetMate& M : Now.Mates)

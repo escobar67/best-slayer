@@ -176,7 +176,7 @@ namespace BSPvpRec
 
 	/** Le même écran avec la taille de texte à 100 et 150 % : premier défaut, ou vide. À 150 %, les petits textes grandissent vraiment. */
 	template <typename TPaint>
-	FString GrownFault(float W, TPaint&& Paint, const char* Name)
+	FString GrownFault(float W, TPaint&& Paint, const char* Name, float Shot = 1920.f)
 	{
 		const FBSComfort Was = BSComfort::Get();
 		float Mean[2] = {0.f, 0.f};
@@ -190,7 +190,14 @@ namespace BSPvpRec
 			FBSPvpFitCanvas Fit(C);
 			Paint(static_cast<IBSPvpCanvas&>(Fit));
 			Fit.Finish();
-			if (I == 1 && W == 1920.f) { C.Save((std::string(Name) + "_150").c_str()); }
+			if (I == 0)
+			{
+				FCanvas Direct(W);
+				Paint(static_cast<IBSPvpCanvas&>(Direct));
+				Direct.Flush();
+				if (C.Triangles != Direct.Triangles) { BSComfort::Set(Was); return FString("dessins perdus : ") + FString::FromInt(Direct.Triangles - C.Triangles); }
+			}
+			if (I == 1 && W == Shot) { C.Save((std::string(Name) + "_150").c_str()); }
 			for (const FTextBox& B : C.Boxes) { Mean[I] += B.R.H / FMath::Max(static_cast<float>(C.Boxes.Num()), 1.f); }
 			Bad = C.bBadNumber ? FString("sommet") : (!C.Outside().IsEmpty() ? FString("hors cadre ") + C.Outside() : C.Overlap());
 		}

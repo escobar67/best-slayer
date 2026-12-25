@@ -504,6 +504,8 @@ void UBSMenuSubsystem::OpenHome(EBSMenuHomePhase Phase)
 	}
 	// Au salon, l'équipe joue avec toutes les arènes ; seul, le Foyer dit lesquelles sont rallumées
 	Profile.bTeam = BSMenuSubsystemDetail::Session().Online.Stage == EBSMenuOnlineStage::Lobby;
+	Profile.bOfferCaptions = Profile.Games == 0 && Profile.Suspended.IsEmpty();
+	Profile.bCaptions = Settings.bCaptions;
 	const TSharedPtr<FBSMenuHome> Home = MakeShared<FBSMenuHome>(Catalog, Profile, Phase);
 	Home->bWardrobe = Hub.IsValid() && Phase == EBSMenuHomePhase::Hero;
 	if (Phase == EBSMenuHomePhase::Main) { Home->StartOn(BSMenuSubsystemDetail::Session().HomeFocus); }
@@ -1172,11 +1174,18 @@ void UBSMenuSubsystem::OnMenuEvent(EBSMenuScreenKind Kind, const FBSMenuEvent& E
 			{
 				Entry.Screen->Env.bReduceMotion = Settings.bReduceMotion;
 				Entry.Screen->Env.bPhotosensitive = Settings.bPhotosensitive;
+				if (Entry.Kind == EBSMenuScreenKind::Home) { static_cast<FBSMenuHome&>(*Entry.Screen).SetCaptions(Settings.bCaptions); }
 			}
 			ApplySettings();
 			BSCoreMenuBridge::SaveSettings(Settings, Before);
 			Reword();
 		}
+	}
+	else if (Id == TEXT("captions"))
+	{
+		const FBSMenuSettings Before = Settings;
+		Settings.bCaptions = Event.Arg == TEXT("1");
+		BSCoreMenuBridge::SaveSettings(Settings, Before);
 	}
 	else if (Id == TEXT("measure"))
 	{

@@ -47,6 +47,8 @@ struct BESTSLAYER_API FBSOfferRequest
 	int32 PityMisses = 0;
 	/** Relance ou carte de remplacement : flux « loot_reroll », sans décaler les offres suivantes. */
 	bool bReroll = false;
+	/** Offre de revanche et sa relance : flux « payback », pour que les offres suivantes restent celles de la graine. */
+	bool bPayback = false;
 };
 
 /** Contexte donné au générateur d'Uniques (Items/). */

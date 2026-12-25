@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "UI/BSHudModels.h"
 #include "UI/Hud/BSRunHudAnnounce.h"
+#include "UI/Hud/BSRunHudBoss.h"
 #include "UI/Hud/BSRunHudCaptions.h"
 #include "UI/Hud/BSRunHudFocus.h"
 #include "UI/Hud/BSRunHudGauges.h"
@@ -62,9 +63,17 @@ public:
 		float Zoom, float Alpha, bool bReduceMotion, bool bPhotosensitive) const;
 	/** L'annonce en cours, sous TopPx (pixels du widget) ; bSlim : une ligne, pendant un combat. */
 	int32 PaintNews(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, float TopPx, bool bSlim, float Zoom, float Alpha, bool bReduceMotion) const;
+	/** Plaques du haut à la dernière image (base 1080) : la colonne du boss ou de la vague, puis l'annonce. */
+	const TArray<FBSMenuRect>& TopPlates() const { return Plates; }
 	/** Sons écrits, au-dessus de la lame. */
 	int32 PaintCaptions(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, const APlayerController* Player, const FBSRunHudGaugeLayout& Layout,
 		float Zoom, float Alpha) const;
+
+	/** Barre du boss, la même pour tous ; OutBottom : bas du bloc (pixels du widget), où se rangent les annonces. */
+	static int32 PaintBoss(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, const FBSRunHudBoss& Bar, const FBSBossBarModel& Model, float Alpha, float Under,
+		float Zoom, FBSTextFit::FMemory& Memory, float& OutBottom);
+	/** Couleur de Slate, telle que les menus l'attendent. */
+	static FBSMenuColor Ink(const FLinearColor& Color);
 
 	/** Chaleur et crans pour la lame. */
 	const FBSRunHudBeat& Beat() const { return Pulse; }
@@ -84,10 +93,12 @@ public:
 	mutable FBSTextFit::FMemory Gauges;
 	mutable FBSTextFit::FMemory Board;
 	mutable FBSTextFit::FMemory Said;
+	mutable FBSTextFit::FMemory BossText;
 
 private:
 	FBSRunHudBeat Pulse;
 	float Quiet = 1.f;
+	mutable TArray<FBSMenuRect> Plates;
 	EBSBannerKind HeardKind = EBSBannerKind::None;
 	int32 HeardWave = 0;
 };

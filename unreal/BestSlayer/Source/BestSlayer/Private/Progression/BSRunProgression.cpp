@@ -240,7 +240,7 @@ float FBSRunProgression::PickupRadiusM(int32 Slot) const
 	return Data->Xp.PickupRadiusM + (P && P->Stats ? P->Stats->Get(TEXT("pickup_radius_add")) : 0.f);
 }
 
-TArray<FBSItemDef> FBSRunProgression::Roll(FBSPlayerProgress& P, bool bBoss, const FString& MinRarity, bool bReroll, int32 Count)
+TArray<FBSItemDef> FBSRunProgression::Roll(FBSPlayerProgress& P, bool bBoss, const FString& MinRarity, bool bReroll, int32 Count, bool bPayback)
 {
 	const bool bFull = Count <= 0;
 	if (bDuelCards && !bBoss && MinRarity.IsEmpty()) { return RollDuel(P, bReroll, bFull); }
@@ -253,13 +253,14 @@ TArray<FBSItemDef> FBSRunProgression::Roll(FBSPlayerProgress& P, bool bBoss, con
 	R.MinRarity = MinRarity;
 	R.PityMisses = P.PityMisses;
 	R.bReroll = bReroll;
+	R.bPayback = bPayback;
 	R.LockedItems = LockedCards;
 	if (P.Stats)
 	{
 		R.Luck = BSProgressionNum::Exact(P.Stats->Get(TEXT("luck")));
 		R.ExcludedStats = BSLootOffer::CappedKitStats(Data->Items, P.HeroId, *P.Stats, Data->Stats);
 	}
-	const TArray<FBSItemDef> Out = BSLootOffer::RollChoices(Data->Items, Data->Offers, Rng, R, MakeUnique);
+	const TArray<FBSItemDef> Out = BSLootOffer::RollChoices(Data->Items, Data->Offers, Rng, R, bPayback ? FBSUniqueMaker() : MakeUnique); // un Unique avancerait ceux de la partie
 	if (bFull && !bBoss && Out.Num() > 0) { P.PityMisses = BSLootOffer::HasGoodCard(Out) ? 0 : P.PityMisses + 1; }
 	return Out;
 }
@@ -305,18 +306,23 @@ void FBSRunProgression::KeepPromise(FBSPlayerProgress& P, TArray<FBSItemDef>& Ca
 	const FBSItemDef* Card = Data->Items.Find(Due);
 	if (Card && Card->RarityRank() < FBSItemCatalog::RarityRank(MinRarity)) { return; } // offre d'un rang plus haut : elle attend la suivante
 	P.Promised = FString();
-	if (!Card || BSLootOffer::IsMaxed(*Card, P.Inventory) || Cards.ContainsByPredicate([&Due](const FBSItemDef& One) { return One.Id == Due; })) { return; }
+	if (Card) { PutCard(Cards, *Card, P.Inventory); }
+}
+
+void FBSRunProgression::PutCard(TArray<FBSItemDef>& Cards, const FBSItemDef& Card, const FBSInventory& Owned)
+{
+	if (BSLootOffer::IsMaxed(Card, Owned) || Cards.ContainsByPredicate([&Card](const FBSItemDef& One) { return One.Id == Card.Id; })) { return; }
 	// À la place de la carte de même famille, sinon de la moins rare : jamais deux fois la même famille dans une offre
 	int32 Place = 0;
 	for (int32 I = 1; I < Cards.Num(); ++I) { if (Cards[I].RarityRank() < Cards[Place].RarityRank()) { Place = I; } }
 	for (int32 I = 0; I < Cards.Num(); ++I)
 	{
-		if (!Card->Family.IsEmpty() && (Cards[I].Family == Card->Family || Cards[I].With == Card->Family)) { Place = I; }
+		if (!Card.Family.IsEmpty() && (Cards[I].Family == Card.Family || Cards[I].With == Card.Family)) { Place = I; }
 	}
-	Cards[Place] = *Card;
+	Cards[Place] = Card;
 }
 
-int32 FBSRunProgression::OpenOffer(int32 Slot, bool bBoss, int32 Level, const FString& MinRarity)
+int32 FBSRunProgression::OpenOffer(int32 Slot, bool bBoss, int32 Level, const FString& MinRarity, const FString& Card)
 {
 	FBSPlayerProgress* P = FindPlayer(Slot);
 	if (!bRunning || !P)
@@ -326,9 +332,12 @@ int32 FBSRunProgression::OpenOffer(int32 Slot, bool bBoss, int32 Level, const FS
 	FString Floor = MinRarity.IsEmpty() && bBoss ? FString(TEXT("epique")) : MinRarity;
 	const int32 Least = FMath::RoundToInt(static_cast<float>(ActiveMutators.Hook(TEXT("offer_min_rarity"), 0.0)));
 	if (!bBoss && Least > FBSItemCatalog::RarityRank(Floor)) { Floor = FBSItemCatalog::RarityId(Least); }
-	TArray<FBSItemDef> Rolled = Roll(*P, bBoss, Floor, false, 0);
-	KeepPromise(*P, Rolled, Floor);
-	return Rolled.Num() > 0 ? Ledger.Register(Slot, Rolled, bBoss, Level, Floor) : -1;
+	const FBSItemDef* Known = Card.IsEmpty() ? nullptr : Data->Items.Find(Card);
+	TArray<FBSItemDef> Rolled = Roll(*P, bBoss, Floor, false, 0, Known != nullptr);
+	const FBSItemDef* Due = Rolled.Num() == 0 ? nullptr : Known;
+	if (Due) { PutCard(Rolled, *Due, P->Inventory); }
+	else { KeepPromise(*P, Rolled, Floor); }
+	return Rolled.Num() > 0 ? Ledger.Register(Slot, Rolled, bBoss, Level, Floor, Due ? Card : FString()) : -1;
 }
 
 TArray<FBSItemDef> FBSRunProgression::RollStock(int32 Slot, FBSGameRng& Stream, int32 Count, const FString& MinRarity) const
@@ -369,6 +378,7 @@ void FBSRunProgression::RefreshOffer(int32 Slot, int32 OfferId)
 	}
 	const bool bBoss = Offer->bBoss;
 	const FString MinRarity = Offer->MinRarity;
+	const bool bPayback = !Offer->Payback.IsEmpty();
 	const TArray<FBSItemDef> Old = Offer->Cards;
 	TArray<FBSItemDef> Fresh;
 	bool bChanged = false;
@@ -382,7 +392,7 @@ void FBSRunProgression::RefreshOffer(int32 Slot, int32 OfferId)
 		bChanged = true;
 		for (int32 Try = 0; Try < BSRunProgressionDetail::ReplaceTries; ++Try)
 		{
-			const TArray<FBSItemDef> Drawn = Roll(*P, bBoss, MinRarity, true, 1);
+			const TArray<FBSItemDef> Drawn = Roll(*P, bBoss, MinRarity, true, 1, bPayback);
 			if (Drawn.Num() == 0) { break; }
 			const FBSItemDef& New = Drawn[0];
 			if (!BSRunProgressionDetail::HasCard(Old, New.Id) && !BSRunProgressionDetail::HasCard(Fresh, New.Id)
@@ -451,7 +461,11 @@ EBSOfferRefusal FBSRunProgression::Reroll(int32 Slot, int32 OfferId)
 	{
 		return EBSOfferRefusal::NoRerolls;
 	}
-	Ledger.Replace(Slot, OfferId, Roll(*FindPlayer(Slot), bBoss, MinRarity, true, 0));
+	FBSPlayerProgress& P = *FindPlayer(Slot);
+	const FBSItemDef* Due = Data->Items.Find(Ledger.Find(OfferId)->Payback);
+	TArray<FBSItemDef> Fresh = Roll(P, bBoss, MinRarity, true, 0, Due != nullptr);
+	if (Due && Fresh.Num() > 0) { PutCard(Fresh, *Due, P.Inventory); } // la relance change les autres, jamais la carte reprise
+	Ledger.Replace(Slot, OfferId, Fresh);
 	return EBSOfferRefusal::None;
 }
 
@@ -476,6 +490,8 @@ TArray<FBSOfferCard> FBSRunProgression::Cards(int32 OfferId) const
 		C.KitPiece = Item.Kit;
 		C.bHeroAugment = !Item.Hero.IsEmpty();
 		C.Owned = P ? P->Inventory.Count(Item.Id) : 0;
+		C.bPayback = !Offer->Payback.IsEmpty();
+		C.bYours = C.bPayback && Item.Id == Offer->Payback;
 		Out.Add(C);
 	}
 	return Out;

@@ -159,8 +159,9 @@ public:
 	 * Tire une offre et l'enregistre ; renvoie son identifiant, −1 si refus. Solo : à l'ouverture de l'écran. Coop : tout
 	 * de suite au niveau gagné, pour que les cartes ne dépendent pas du moment où le joueur les regarde.
 	 * MinRarity : rareté minimale des cartes (« rare », « epique »…) ; vide, une récompense (bBoss) est épique ou mieux.
+	 * Card : carte qui doit s'y trouver, sauf si le joueur en a déjà le maximum ; la promesse de la Veilleuse attend alors la suivante.
 	 */
-	int32 OpenOffer(int32 Slot, bool bBoss, int32 Level = 0, const FString& MinRarity = FString());
+	int32 OpenOffer(int32 Slot, bool bBoss, int32 Level = 0, const FString& MinRarity = FString(), const FString& Card = FString());
 	/** Avant l'affichage d'une offre en réserve : remplace les cartes devenues invalides (objet au maximum). */
 	void RefreshOffer(int32 Slot, int32 OfferId);
 	/** Le joueur prend la carte Index : stats posées, inventaire à jour, Events.ItemTaken. */
@@ -199,7 +200,7 @@ public:
 private:
 	FBSPlayerProgress* FindPlayer(int32 Slot);
 	EBSOfferRefusal OfferRefusal(int32 Slot, int32 OfferId) const;
-	TArray<FBSItemDef> Roll(FBSPlayerProgress& P, bool bBoss, const FString& MinRarity, bool bReroll, int32 Count);
+	TArray<FBSItemDef> Roll(FBSPlayerProgress& P, bool bBoss, const FString& MinRarity, bool bReroll, int32 Count, bool bPayback = false);
 	/** Offre de niveau du Débordement : attaque, défense, spéciale. */
 	TArray<FBSItemDef> RollDuel(FBSPlayerProgress& P, bool bReroll, bool bFull);
 	void Take(FBSPlayerProgress& P, const FBSItemDef& Item);
@@ -210,6 +211,8 @@ private:
 	FBSOfferLedger Ledger;
 	FBSRerollState Rerolls;
 	FBSMutatorSet ActiveMutators;
+	/** Met Card dans l'offre, sans deux cartes d'une même famille. */
+	static void PutCard(TArray<FBSItemDef>& Cards, const FBSItemDef& Card, const FBSInventory& Owned);
 	void KeepPromise(FBSPlayerProgress& P, TArray<FBSItemDef>& Cards, const FString& MinRarity) const;
 	TArray<FString> LockedCards;
 	TArray<FString> LockedMutators;

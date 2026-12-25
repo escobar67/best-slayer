@@ -171,16 +171,25 @@ int32 FBSHudReading::PaintFocus(FSlateWindowElementList& Out, int32 Layer, const
 
 int32 FBSHudReading::PaintNews(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, float TopPx, bool bSlim, float Zoom, float Alpha, bool bReduceMotion) const
 {
+	Plates.Reset();
+	if (bSlim && TopPx > 0.f)
+	{
+		const float Px = BSHudPaint::Scale1080(Geo);
+		const FBSMenuRect Bar = FBSRunHudBoss().Bar(static_cast<float>(Geo.GetLocalSize().X) / Px, FMath::Max(Zoom, 0.1f));
+		Plates.Add(FBSMenuRect{Bar.X, 0.f, Bar.W, TopPx / Px});
+	}
 	if (!News.IsShowing() || Alpha <= 0.01f) { return Layer; }
 	const FBSComfort Comfort = BSComfort::Get();
 	const float K = FMath::Max(Zoom, 0.1f);
+	FBSMenuRect Plate;
 	const float From = TopPx / BSHudPaint::Scale1080(Geo) / K;
 	FBSMenuSlateCanvas Canvas(Out, Layer, Geo, nullptr);
 	FBSTextFit::Run(Canvas, Comfort.TextScale, Comfort.bContrast, Said, [&](IBSMenuCanvas& C)
 	{
 		FBSRunHudZoom High(C, K, 0.f, 0.f);
-		BSRunHudAnnounce::Paint(High, News, From, bSlim, Alpha, bReduceMotion);
+		BSRunHudAnnounce::Paint(High, News, From, bSlim, Alpha, bReduceMotion, &Plate);
 	});
+	if (Plate.W > 0.f) { Plates.Add(FBSMenuRect{Plate.X * K, Plate.Y * K, Plate.W * K, Plate.H * K}); }
 	return Canvas.LastLayer();
 }
 
@@ -191,5 +200,18 @@ int32 FBSHudReading::PaintCaptions(FSlateWindowElementList& Out, int32 Layer, co
 	if (!bCaptions || !Pawn || Captions.Shown().Num() == 0 || Alpha <= 0.01f) { return Layer; }
 	FBSMenuSlateCanvas Canvas(Out, Layer, Geo, nullptr);
 	Captions.PaintOver(Canvas, BSRunHudGauges::Room(Canvas.Width(), Layout, Zoom), Zoom, Pawn->GetActorLocation(), static_cast<float>(Player->GetControlRotation().Yaw), Alpha);
+	return Canvas.LastLayer();
+}
+
+FBSMenuColor FBSHudReading::Ink(const FLinearColor& Color) { return BSHudReadingDetail::Shown(Color); }
+
+int32 FBSHudReading::PaintBoss(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, const FBSRunHudBoss& Bar, const FBSBossBarModel& Model, float Alpha, float Under,
+	float Zoom, FBSTextFit::FMemory& Memory, float& OutBottom)
+{
+	const float K = FMath::Max(Zoom, 0.1f);
+	const FBSComfort Comfort = BSComfort::Get();
+	OutBottom = Bar.Bottom(K) * BSHudPaint::Scale1080(Geo);
+	FBSMenuSlateCanvas Canvas(Out, Layer, Geo, nullptr);
+	FBSTextFit::Run(Canvas, Comfort.TextScale, Comfort.bContrast, Memory, [&](IBSMenuCanvas& C) { Bar.Paint(C, Model, Alpha, Under, K); });
 	return Canvas.LastLayer();
 }

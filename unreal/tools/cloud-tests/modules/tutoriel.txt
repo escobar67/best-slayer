@@ -28,6 +28,8 @@ Private/Match/BSMatchPlay.cpp
 Private/Match/BSHudWords.cpp
 Private/UI/BSHudModels.cpp
 Private/UI/Hud/BSLockMark.cpp
+Private/UI/Hud/BSFoeBars.cpp
+Private/UI/Hud/BSRunHudBoss.cpp
 Private/UI/Hud/BSRunHudBoard.cpp
 Private/UI/Hud/BSRunHudCaptions.cpp
 Private/UI/Hud/BSRunHudFocus.cpp

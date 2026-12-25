@@ -24,6 +24,9 @@ Private/Items/BSItemFeed.cpp
 Private/Progression/BSLootOffer.cpp
 Private/UI/Menus/BSMenuCanvas.cpp
 Private/UI/Menus/BSMenuDraw.cpp
+Private/UI/BSComfort.cpp
+Private/UI/Menus/BSTextFit.cpp
+Private/UI/Menus/BSKeyGlyph.cpp
 Private/UI/Menus/BSMenuPage.cpp
 Private/UI/Menus/BSMenuTexts.cpp
 Private/Hub/BSForgeSheetModel.cpp

@@ -112,7 +112,7 @@ BS_TEST(FBSPvpForgeBandDenyTest, "BestSlayer.PvP.ForgeRefus")
 	const FString Asked = Forge(B);
 	const TArray<FString> Heard = B.TakeSounds();
 	BSPvpRec::FCanvas C;
-	B.Draw(C, FBSPvpHudConfig::Load(BSPvpTestData::Hud()).Pal, false);
+	B.Draw(C, FBSPvpHudConfig::Load(BSPvpTestData::TunedHud()).Pal, false);
 	// Assert
 	BS_TRUE("rien n'est demandé, la carte visée est choisie", Asked.IsEmpty() && B.Selected() == 1);
 	BS_TRUE("un refus s'entend", Heard.Contains(TEXT("ui.refuse")));
@@ -139,7 +139,7 @@ BS_TEST(FBSPvpForgeBandEnchantTest, "BestSlayer.PvP.ForgeRenfort")
 	BS_TRUE("objet et renfort dans la demande", Want.StartsWith(TEXT("lame_aiguisee|")));
 	BS_TRUE("enchantement posé : la carte reste le temps de le voir", Serve(R, B, Want) && B.GetPages().Num() == 3 && Row(B).bDone);
 	BSPvpRec::FCanvas C;
-	B.Draw(C, FBSPvpHudConfig::Load(BSPvpTestData::Hud()).Pal, false);
+	B.Draw(C, FBSPvpHudConfig::Load(BSPvpTestData::TunedHud()).Pal, false);
 	BS_TRUE("et le dit", C.HasText(TEXT("Enchantement posé")) && Fault(C).IsEmpty());
 	B.Refresh(R.Build()); // de l'or ramassé pendant l'éclat
 	BS_TRUE("rien ne s'y rachète", Forge(B).IsEmpty() && B.GetPages().Num() == 3);
@@ -269,7 +269,7 @@ BS_TEST(FBSPvpForgeBandDrawTest, "BestSlayer.PvP.ForgeAffichage")
 {
 	using namespace BSPvpForgeBandUtil;
 	// Arrange
-	const FBSPvpHudConfig Look = FBSPvpHudConfig::Load(BSPvpTestData::Hud());
+	const FBSPvpHudConfig Look = FBSPvpHudConfig::Load(BSPvpTestData::TunedHud());
 	for (const TCHAR* Hero : {TEXT("fantassin"), TEXT("severe"), TEXT("demain_9"), TEXT("breche")})
 	{
 		FRun R(Hero);
@@ -334,7 +334,7 @@ BS_TEST(FBSPvpForgeBandDrawTest, "BestSlayer.PvP.ForgeAffichage")
 BS_TEST(FBSPvpForgeSignsTest, "BestSlayer.PvP.ForgeReperes")
 {
 	// Arrange
-	FBSPvpVitals V(FBSPvpVitalsConfig::Load(BSPvpTestData::Hud(), FBSHudTuning()), BSPvpRec::Texts(), FBSMenuColor::Hex(0xBCD0E6), FBSMenuColor::Hex(0xE8A25A));
+	FBSPvpVitals V(FBSPvpVitalsConfig::Load(BSPvpTestData::TunedHud(), FBSHudTuning()), BSPvpRec::Texts(), FBSMenuColor::Hex(0xBCD0E6), FBSMenuColor::Hex(0xE8A25A));
 	FBSPvpVitalsFrame F;
 	F.Health = 1086.f;
 	F.MaxHealth = 1120.f;
@@ -354,7 +354,7 @@ BS_TEST(FBSPvpForgeSignsTest, "BestSlayer.PvP.ForgeReperes")
 	BSPvpRec::FCanvas C;
 	V.DrawScreen(C);
 	C.Save("forge_bourse");
-	BS_TRUE("les quatre ressources", C.HasText(TEXT("12450")) && C.HasText(TEXT("104")) && C.HasText(TEXT("38")) && C.HasText(TEXT("12")));
+	BS_TRUE("les quatre ressources", C.HasText(BSLangue::Whole(12450)) && C.HasText(TEXT("104")) && C.HasText(TEXT("38")) && C.HasText(TEXT("12")));
 	const FString Bad = BSPvpForgeBandUtil::Fault(C);
 	if (!Bad.IsEmpty()) { std::printf("        bourse : %s\n", *Bad); }
 	BS_TRUE("rien de superposé", Bad.IsEmpty());
@@ -369,7 +369,7 @@ BS_TEST(FBSPvpForgeSignsTest, "BestSlayer.PvP.ForgeReperes")
 		B.Open(R.Build());
 		Wait(B, 1.f);
 		BSPvpMatchUtil::FWorld Fight(BSPvpMatchUtil::Setup(700.f));
-		FBSPvpHud Top(FBSPvpHudConfig::Load(BSPvpTestData::Hud()), BSPvpRec::Texts(), FBSMenuColor::Hex(0xBCD0E6), FBSMenuColor::Hex(0xE8A25A), TArray<FString>());
+		FBSPvpHud Top(FBSPvpHudConfig::Load(BSPvpTestData::TunedHud()), BSPvpRec::Texts(), FBSMenuColor::Hex(0xBCD0E6), FBSMenuColor::Hex(0xE8A25A), TArray<FString>());
 		for (int32 I = 0; I < 120; ++I)
 		{
 			Fight.Match.SetHeroes(Fight.Heroes);
@@ -395,6 +395,7 @@ BS_TEST(FBSPvpForgeSignsTest, "BestSlayer.PvP.ForgeReperes")
 		for (const float W : {1920.f, 1440.f, 2520.f})
 		{
 			BSPvpRec::FCanvas All(W);
+			Top.FeedBottom = FBSPvpForgeBand::Bounds(W).Y;
 			V.DrawWorld(All);
 			BSPvpHudView::Draw(All, Top);
 			V.DrawScreen(All);
@@ -412,7 +413,7 @@ BS_TEST(FBSPvpForgeSignsTest, "BestSlayer.PvP.ForgeReperes")
 				BS_TRUE("flèche hors du panneau", At.X + 30.f <= FBSPvpForgeBand::Bounds(W).X);
 				BS_TRUE("dans l'axe du danger, hors du viseur", (Off.GetSafeNormal() - Way).Size() < 0.01 && Off.Size() > 230.0);
 			}
-			BS_TRUE("ni les capacités", FBSPvpForgeBand::Bounds(W).Bottom() <= V.SkillsRect(W).Y);
+			BS_TRUE("ni les capacités", (FBSPvpForgeBand::Bounds(W).Bottom() <= FBSPvpVitals::Block(W).Y || FBSPvpForgeBand::Bounds(W).X >= FBSPvpVitals::Block(W).Right()));
 		}
 		// Joueur qui marche aux flèches et frappe avec 1 : l'aide ne montre plus ces touches
 		B.bPageKeys = false;
@@ -431,7 +432,7 @@ BS_TEST(FBSPvpForgeSignsTest, "BestSlayer.PvP.ForgeReperes")
 	BS_TRUE("frappé : le repère grise au lieu de disparaître", Alpha() < 0.5f * Lit && Alpha() > 0.2f);
 	// La consigne de première partie attend qu'un achat soit à portée, puis nomme la touche du joueur
 	BSPvpMatchUtil::FWorld World(BSPvpMatchUtil::Setup(700.f));
-	FBSPvpHud Hud(FBSPvpHudConfig::Load(BSPvpTestData::Hud()), BSPvpRec::Texts(), FBSMenuColor::Hex(0xBCD0E6), FBSMenuColor::Hex(0xE8A25A), TArray<FString>());
+	FBSPvpHud Hud(FBSPvpHudConfig::Load(BSPvpTestData::TunedHud()), BSPvpRec::Texts(), FBSMenuColor::Hex(0xBCD0E6), FBSMenuColor::Hex(0xE8A25A), TArray<FString>());
 	FBSPvpHudFrame Seen;
 	Seen.ForgeKey = TEXT("G");
 	World.Match.SetHeroes(World.Heroes);

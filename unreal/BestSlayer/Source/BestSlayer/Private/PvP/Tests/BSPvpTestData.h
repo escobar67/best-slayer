@@ -70,6 +70,7 @@ namespace BSPvpTestData
 	/** Tels que le jeu Unreal les lit, Data/reglages compris. */
 	inline const IBSPvpNumbers& TunedPvp() { static const FFixtureNumbers N("reglages/pvp.json"); return N; }
 	inline const IBSPvpNumbers& TunedItems() { static const FFixtureNumbers N("reglages/pvp_items.json"); return N; }
+	inline const IBSPvpNumbers& TunedHud() { static const FFixtureNumbers N("reglages/hud.json"); return N; }
 }
 
 #else
@@ -108,6 +109,7 @@ namespace BSPvpTestData
 	/** Avec Data/reglages, sauf sous -BSSansReglages. */
 	inline const IBSPvpNumbers& TunedPvp() { return Pvp(); }
 	inline const IBSPvpNumbers& TunedItems() { return Items(); }
+	inline const IBSPvpNumbers& TunedHud() { return Hud(); }
 }
 
 #endif

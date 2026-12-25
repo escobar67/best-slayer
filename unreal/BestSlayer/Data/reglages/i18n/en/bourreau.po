@@ -1,0 +1,53 @@
+# « Ton bourreau » : ton dernier tueur revient avec une de tes cartes (Core/BSNemesis.h).
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Ton tueur"
+msgstr "Your nemesis"
+
+msgid "Ton tueur rôde : %s"
+msgstr "Your nemesis is near: %s"
+
+msgid "Il garde « %s ». Tue-le pour la reprendre."
+msgstr "It holds your “%s”. Kill it to take it back."
+
+msgid "Il t'a eu %d fois et garde « %s ». Tue-le pour la reprendre."
+msgstr "It got you %d times and holds your “%s”. Kill it to take it back."
+
+msgid "Il t'a eu deux fois et garde « %s ». Tue-le pour la reprendre."
+msgstr "It got you twice and holds your “%s”. Kill it to take it back."
+
+msgid "%s. Il a « %s »"
+msgstr "%s. It has your “%s”"
+
+msgid "Revanche"
+msgstr "Payback"
+
+msgid "Reprends « %s »"
+msgstr "Take back “%s”"
+
+msgid "« %s » est au maximum : prends-en une autre"
+msgstr "“%s” is maxed out: pick another one"
+
+msgid "Il s'en va avec « %s ». Il reviendra."
+msgstr "It leaves with your “%s”. It will be back."
+
+msgid "Il a sauté avec « %s ». Il reviendra."
+msgstr "It blew up with your “%s”. It will be back."
+
+msgid "REVANCHE !"
+msgstr "PAYBACK!"
+
+msgid "La tienne"
+msgstr "Yours"
+
+msgid "%s t'a eu deux fois"
+msgstr "%s got you twice"
+
+msgid "%s t'a eu %d fois"
+msgstr "%s got you %d times"
+
+msgid "Ton tueur garde « %s ». Reprends-la."
+msgstr "Your nemesis holds your “%s”. Take it back."

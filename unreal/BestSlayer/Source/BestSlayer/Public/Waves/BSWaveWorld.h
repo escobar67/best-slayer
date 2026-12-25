@@ -25,6 +25,8 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Vagues") FString Affix2;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Vagues") bool bAmbush = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Vagues") bool bBossAdd = false;
+	/** « Ton bourreau » : il tient une carte du joueur. */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Vagues") bool bNemesis = false;
 	/** XP = valeur du type × XpMult (Élite) × XpScale (palier de temps et coop). */
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Vagues") int32 XpMult = 1;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Vagues") float XpScale = 1.f;

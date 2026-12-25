@@ -180,3 +180,6 @@ msgid "pvp.end.fanal"
 msgstr "Fanal %s %%"
 msgid "pvp.lobby.hold"
 msgstr "Maintiens"
+
+msgid "hud.ko_title"
+msgstr "K.O."

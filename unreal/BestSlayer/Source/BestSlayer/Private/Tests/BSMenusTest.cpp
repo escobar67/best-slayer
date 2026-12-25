@@ -746,6 +746,21 @@ BS_TEST(FBSMenusHomeTest, "BestSlayer.Menus.Accueil")
 	Warn.Input(EBSMenuInput::Accept);
 	Wait(Warn, 1.f);
 	BS_FALSE("un appui distrait ne lance rien", Warn.HasEvent(TEXT("launch")));
+	// Première visite : les sous-titres de sons se proposent dès l'accueil, puis disparaissent avec la première partie
+	FBSMenuProfile First = Profile();
+	BS_TRUE("rien à proposer à un habitué", FBSMenuHome(Slice(), First).GetPage().Find(TEXT("captions")) == nullptr);
+	First.bOfferCaptions = true;
+	FBSMenuHome Offer(Slice(), First);
+	Offer.Resize(1920.f);
+	Offer.StartOn(TEXT("captions"));
+	Wait(Offer, 0.5f);
+	const FBSMenuItem* Say = Offer.GetPage().Find(TEXT("captions"));
+	BS_TRUE("proposés, éteints", Say != nullptr && Say->Label.EndsWith(TEXT("non")));
+	BS_TRUE("accueil lisible avec la proposition", PaintFlaws(Offer, "accueil, sous-titres proposés").IsEmpty());
+	for (int32 I = 0; I < 12 && Offer.GetPage().FocusId() != FString(TEXT("captions")); ++I) { Offer.Input(EBSMenuInput::Down); }
+	Offer.Input(EBSMenuInput::Accept);
+	BS_TRUE("un appui les allume", Offer.HasEvent(TEXT("captions")) && Offer.GetPage().Find(TEXT("captions"))->Label.EndsWith(TEXT("oui")));
+	BS_TRUE("sans perdre sa place", Offer.GetPage().FocusId() == FString(TEXT("captions")));
 	// Retour à l'accueil : le focus revient sur Jouer, un Retour de plus ne quitte pas le jeu
 	FBSMenuHome Main(Slice(), Profile());
 	Main.Resize(1920.f);
@@ -3505,6 +3520,37 @@ BS_TEST(FBSMenusAshTest, "BestSlayer.Menus.PauseCendre")
 	Wait(After, 1.f);
 	BS_TRUE("la carte brûlée à la forge se voit dans la pause", ShowsText(After, TEXT("Brûlée : ne fait plus effet")) && ShowsText(After, TEXT("1 sur 3 brûlée.")) && PaintFlaws(After, "pause_cendre").IsEmpty());
 	BS_TRUE("cendre : tous les exemplaires, sinon non", R.Picked[1].IsAsh() && !R.Picked[0].IsAsh());
+	BS_PASS;
+}
+
+BS_TEST(FBSMenusEndNemesisTest, "BestSlayer.Menus.FinTonBourreau")
+{
+	using namespace BSMenusTestUtil;
+	// Le plus long nom de carte qu'il puisse prendre, une fois puis deux, seul puis face à un boss entamé
+	FBSMenuEndRun Run = End(false);
+	Run.Cause = BS_TR("Plus aucune vie");
+	Run.FoeId = TEXT("tireur");
+	Run.Mastery.Hearth.Killer = BS_TR("Un Tireur");
+	Run.Mastery.Hearth.Stolen = BS_TR("Plaques de blindage");
+	for (const int32 Beaten : {1, 2})
+	{
+		Run.Mastery.Hearth.Beaten = Beaten;
+		for (const int32 Left : {0, 12})
+		{
+			Run.BossId = TEXT("grand_recycleur");
+			Run.BossLeft = Left;
+			for (const float W : {1440.f, 1920.f, 2520.f})
+			{
+				FBSMenuEnd Screen(Slice(), Run);
+				Screen.Resize(W);
+				Wait(Screen, 5.f);
+				const std::string Name = std::string("fin_bourreau") + (Beaten > 1 ? "_encore" : "") + (Left > 0 ? "_boss" : "") + (W < 1500.f ? "_4_3" : (W > 2000.f ? "_21_9" : ""));
+				BS_TRUE("lisible", PaintFlaws(Screen, Name.c_str(), W).IsEmpty());
+				BS_TRUE("la carte qu'il garde", ShowsText(Screen, TEXT("Plaques de blindage")));
+				BS_TRUE("et comment le battre", ShowsText(Screen, TEXT("Son orbe file droit")));
+			}
+		}
+	}
 	BS_PASS;
 }
 

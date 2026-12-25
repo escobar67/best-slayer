@@ -151,6 +151,7 @@ namespace BSLangueProbe
 		if (Now == EBSLangue::Fr || Text.IsEmpty()) { return; }
 		const std::string S = Judged(Text);
 		if (Now == EBSLangue::En && FrenchFigure(S)) { Note("chiffre à la française", *Text); }
+		if (S.find_first_not_of("IVX /") == std::string::npos) { return; } // chiffres romains d'une phase
 		if (!BSLangue::HasWords(S.c_str())) { return; }
 		if (Now == EBSLangue::Essai)
 		{

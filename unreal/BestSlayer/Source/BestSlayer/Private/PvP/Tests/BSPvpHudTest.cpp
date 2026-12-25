@@ -8,6 +8,7 @@
 #include "BSPvpMatchUtil.h"
 #include "BSPvpRecorder.h"
 #include "PvP/BSPvpHud.h"
+#include "PvP/BSPvpVitals.h"
 
 namespace BSPvpHudUtil
 {
@@ -15,7 +16,7 @@ namespace BSPvpHudUtil
 	{
 		FBSPvpHudFrame F;
 		F.BossName = BS_TR("Le Contremaître"); // déjà dans la langue du joueur (BSPvpScreens)
-		F.AffixLabels = {{TEXT("rapide"), TEXT("Rapide")}, {TEXT("blinde"), TEXT("Blindé")}, {TEXT("incendiaire"), TEXT("Incendiaire")}, {TEXT("instable"), TEXT("Instable")}};
+		F.AffixLabels = {{TEXT("rapide"), BS_SAMPLE("Rapide", "Swift")}, {TEXT("blinde"), BS_SAMPLE("Blindé", "Armored")}, {TEXT("incendiaire"), BS_SAMPLE("Incendiaire", "Incendiary")}, {TEXT("instable"), BS_SAMPLE("Instable", "Unstable")}};
 		F.Players.Add({1, TEXT("Fantassin"), false, {}});
 		F.Players.Add({2, TEXT("Sévère"), true, {1240.f, 470.f}});
 		F.Players.Add({3, TEXT("Demain-9"), true, {620.f, 520.f}});
@@ -33,7 +34,7 @@ namespace BSPvpHudUtil
 		TArray<FString> Seen;
 
 		explicit FStage(float Offset = 0.f)
-			: World(BSPvpMatchUtil::Setup(Offset)), Hud(FBSPvpHudConfig::Load(BSPvpTestData::Hud()), BSPvpRec::Texts(), BSPvpDraw::Hex(World.Match.GetSetup().Match.AllyColor, FBSMenuColor{}),
+			: World(BSPvpMatchUtil::Setup(Offset)), Hud(FBSPvpHudConfig::Load(BSPvpTestData::TunedHud()), BSPvpRec::Texts(), BSPvpDraw::Hex(World.Match.GetSetup().Match.AllyColor, FBSMenuColor{}),
 				BSPvpDraw::Hex(World.Match.GetSetup().Match.EnemyColor, FBSMenuColor{}), TArray<FString>())
 		{
 			World.Heroes.Add(BSPvpMatchUtil::Hero(3, FVector2D(-22.0, 4.0)));
@@ -90,7 +91,7 @@ namespace BSPvpHudUtil
 
 BS_TEST(FBSPvpHudFeedTest, "BestSlayer.PvP.HudMessages")
 {
-	const FBSPvpHudConfig Cfg = FBSPvpHudConfig::Load(BSPvpTestData::Hud());
+	const FBSPvpHudConfig Cfg = FBSPvpHudConfig::Load(BSPvpTestData::TunedHud());
 	BS_EQ("cinq zones", Cfg.Zones.Num(), 5);
 	BS_TRUE("genres lus", Cfg.Kinds.Num() >= 14);
 	BS_TRUE("consignes lues", Cfg.Hints.Num() >= 5);
@@ -141,7 +142,7 @@ BS_TEST(FBSPvpHudVerdictTest, "BestSlayer.PvP.HudVerdict")
 
 BS_TEST(FBSPvpHudGuideTest, "BestSlayer.PvP.HudConsignes")
 {
-	const FBSPvpHudConfig Cfg = FBSPvpHudConfig::Load(BSPvpTestData::Hud());
+	const FBSPvpHudConfig Cfg = FBSPvpHudConfig::Load(BSPvpTestData::TunedHud());
 	FBSPvpGuide G;
 	G.Configure(Cfg, TArray<FString>());
 	FBSPvpGuide::FContext Ctx;
@@ -210,6 +211,85 @@ BS_TEST(FBSPvpHudPlayTest, "BestSlayer.PvP.HudEnPartie")
 		const FBSMenuRect Line = BSPvpHudView::ZoneRect(C, S.Hud, TEXT("feed"), 0);
 		const FBSMenuRect Gauge = BSPvpHudView::GaugeRect(W, S.Hud, 1);
 		BS_TRUE("le fil ne couvre pas la jauge adverse", Line.X >= Gauge.Right() || Line.Y >= Gauge.Bottom());
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSPvpHudSendsTest, "BestSlayer.PvP.EnvoisDeuxTemps")
+{
+	using namespace BSPvpHudUtil;
+	// Arrange : de la Rancune, tout ouvert ; menu ouvert en plein combat
+	FStage S(100.f);
+	S.F.bPad = true;
+	S.F.MenuKey = TEXT("L3");
+	S.F.SendKey = TEXT("A");
+	S.Run(100.f);
+	const TArray<FBSPvpHud::FFamily>& Fam = S.Hud.Families;
+	BS_EQ("trois familles", Fam.Num(), 3);
+	int32 Placed = 0;
+	for (const FBSPvpHud::FFamily& One : Fam)
+	{
+		BS_TRUE("une direction de la croix par envoi", One.Cells.Num() >= 1 && One.Cells.Num() <= 4 && !One.Name.IsEmpty());
+		Placed += One.Cells.Num();
+	}
+	BS_EQ("aucun envoi perdu", Placed, S.Hud.Cells.Num());
+	// Act / Assert : premier temps, rien ne part
+	S.Hud.OpenMenu(true);
+	const float Purse = S.World.Match.RancuneOf(EBSPvpTeam::Rouge);
+	BS_EQ("on choisit d'abord la famille", S.Hud.Family, -1);
+	S.Run(0.3f, false);
+	BS_TRUE("familles : tout tient", Check(S.Hud, "envois_familles"));
+	S.Hud.PressWay(S.World.Match, 0);
+	BS_EQ("gauche : les monstres", S.Hud.Family, 0);
+	BS_TRUE("rien n'est parti", S.World.Match.RancuneOf(EBSPvpTeam::Rouge) >= Purse);
+	S.Run(0.1f, false);
+	BS_TRUE("envois : tout tient", Check(S.Hud, "envois_monstres"));
+	// Second temps : une direction désigne, la même encore envoie
+	S.Hud.PressWay(S.World.Match, 2);
+	BS_EQ("droite : le troisième", S.Hud.Cursor, Fam[0].Cells[2]);
+	S.Hud.PressWay(S.World.Match, 0);
+	BS_EQ("gauche : le premier", S.Hud.Cursor, Fam[0].Cells[0]);
+	S.World.Match.TakeEvents();
+	const float Before = S.World.Match.RancuneOf(EBSPvpTeam::Rouge);
+	S.Hud.PressWay(S.World.Match, 0);
+	BS_TRUE("la même direction envoie", S.World.Match.RancuneOf(EBSPvpTeam::Rouge) < Before);
+	S.Run(0.2f, false);
+	BS_TRUE("recharge commune relevée une fois", S.Hud.TeamWaitS > 0.f);
+	BSPvpRec::FCanvas Wait;
+	BSPvpHudView::Draw(Wait, S.Hud);
+	int32 Said = 0;
+	for (const BSPvpRec::FTextBox& B : Wait.Boxes) { Said += B.Text.Contains(BSPvpHudModel::ClockText(static_cast<float>(FMath::CeilToInt(S.Hud.TeamWaitS)))) && B.Text.Contains(S.Hud.Tr(TEXT("pvp.refuse.cooldown"))) ? 1 : 0; }
+	BS_EQ("écrite une seule fois", Said, 1);
+	BS_TRUE("recharge : tout tient", Check(S.Hud, "envois_recharge"));
+	// Retour : envois, puis familles, puis fermeture
+	BS_TRUE("recule aux familles", S.Hud.StepBack() && S.Hud.Family == -1);
+	BS_FALSE("puis se ferme", S.Hud.StepBack());
+	// Deux envois : haut et bas changent l'affixe du Champion, sans rien envoyer
+	S.Hud.PressWay(S.World.Match, 2);
+	BS_EQ("droite : les champions", S.Hud.Family, 2);
+	S.Hud.PressWay(S.World.Match, 0);
+	const FString Was = S.Hud.Affix;
+	const float Kept = S.World.Match.RancuneOf(EBSPvpTeam::Rouge);
+	S.Hud.PressWay(S.World.Match, 3);
+	BS_TRUE("bas : un autre affixe", S.Hud.Affix != Was && S.World.Match.RancuneOf(EBSPvpTeam::Rouge) == Kept);
+	S.F.bPad = false;
+	S.Run(0.1f, false);
+	BS_TRUE("champion : tout tient", Check(S.Hud, "envois_champions"));
+	// Au clavier : un chiffre pour la famille, un pour l'envoi ; la touche d'envoi fait de même
+	S.Run(12.f);
+	S.Hud.OpenMenu(false);
+	S.Hud.OpenMenu(true);
+	S.Hud.PressDigit(S.World.Match, 0);
+	BS_EQ("1 : la famille", S.Hud.Family, 0);
+	const float Held = S.World.Match.RancuneOf(EBSPvpTeam::Rouge);
+	S.Hud.PressDigit(S.World.Match, 0);
+	BS_TRUE("1 encore : l'envoi part", S.World.Match.RancuneOf(EBSPvpTeam::Rouge) < Held);
+	// Les cases restent à gauche du héros, grandes, aux trois formats
+	for (const float W : {1440.f, 1920.f, 2520.f})
+	{
+		const FBSMenuRect All = BSPvpHudView::MenuBounds(W, S.Hud);
+		BS_TRUE("ni sur la lame ni sur les compétences", All.X >= 0.f && All.Right() < FBSPvpVitals::Block(W).X && All.Bottom() <= 1080.f);
+		BS_TRUE("cases assez grandes", BSPvpHudView::MenuCell(W, S.Hud, 0).W >= 160.f);
 	}
 	BS_PASS;
 }

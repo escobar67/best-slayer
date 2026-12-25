@@ -213,7 +213,7 @@ BS_TEST(FBSWorldSoundFloorTest, "BestSlayer.Audio.Corps.SolEtPoidsDeclares")
 	const FBSWalkerDef* Severe = Cfg.Bodies.Find(TEXT("severe"));
 	BS_TRUE("Sévère flotte : aucun pas", Severe && FBSWorldSoundRules::StepEvent(Cfg.Bodies, TEXT("cour"), *Severe).IsEmpty());
 	BS_TRUE("mais sa tenue s'entend", Severe && Cfg.HasEvent(Severe->Gear) && Cfg.HasEvent(Severe->Rustle));
-	BS_TRUE("un Faucheur ne pèse pas", Cfg.Bodies.Find(TEXT("faucheur")) == nullptr);
+	BS_TRUE("un Faucheur marche léger (audit du 2026-12-25, I6)", Cfg.Bodies.Find(TEXT("faucheur")) != nullptr && Cfg.Bodies.Find(TEXT("faucheur"))->Weight == TEXT("leger"));
 	for (const FBSWalkerDef& W : Cfg.Bodies.Walkers)
 	{
 		for (const FString& Id : {W.Gear, W.Rustle, W.Jump, W.Land, W.LandHard})
