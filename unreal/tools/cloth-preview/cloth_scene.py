@@ -273,7 +273,7 @@ def simulate(model, hero, frames, arena="default", spec=None, alive=True):
             f.write(struct.pack("<2d", len(frames), 100.0 / scale))
             for dt, whip, place, yaw, pose in frames:
                 turn = yaw - np.pi / 2
-                f.write(struct.pack("<10d", dt, float(whip), 0, 0, np.sin(turn / 2), np.cos(turn / 2), *place, 0.01 * scale))
+                f.write(struct.pack("<11d", dt, float(whip), float(place[2] <= 0.0), 0, 0, np.sin(turn / 2), np.cos(turn / 2), *place, 0.01 * scale))
                 f.write(bones(pose))
         done = subprocess.run([build(), *paths, hero, arena, "vivante" if alive else "figee", "1" if hero == "fantassin" else "0"], check=True, capture_output=True, text=True).stdout.split()
         turns = np.fromfile(paths[3]).reshape(len(frames), -1, 4)

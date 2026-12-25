@@ -64,14 +64,14 @@ int main(int Count, char** Args)
 	double Spent = 0.0;
 	for (int F = 0; F < static_cast<int>(Head[0]); ++F)
 	{
-		double Now[2];
+		double Now[3];
 		In.read(reinterpret_cast<char*>(Now), sizeof(Now));
 		const FBSPoseBone World = ReadBone(In);
 		TArray<FBSPoseBone> Locals;
 		for (int32 I = 0; I < S.Num(); ++I) { Locals.Add(ReadBone(In)); }
 		if (bArm) { Arm.Apply(S, Locals); }
 		const auto T0 = std::chrono::steady_clock::now();
-		if (bAlive) { Cloth.Tick(static_cast<float>(Now[0]), World, Wind, Now[1] > 0.5, Locals); }
+		if (bAlive) { Cloth.Tick(static_cast<float>(Now[0]), World, Wind, Now[1] > 0.5, Now[2] > 0.5, Locals); }
 		Spent += std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - T0).count();
 		Deepest = FMath::Max(Deepest, Cloth.DeepestM());
 		for (int32 I = 0; I < S.Num(); ++I)

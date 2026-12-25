@@ -76,6 +76,9 @@ private:
 	FBSHeroCloth Cloth;
 	/** Le geste en cours fait claquer l'étoffe (coup final, dash offensif, ultime). */
 	bool bWhip = false;
+	bool bGrounded = true;
+	/** Heure du monde à la dernière mise à jour (s) ; négative : jamais. */
+	double SeenAtS = -1.0;
 	FBSHeroCapeArm CapeArm;
 	int32 SeenSerial = 0;
 	/** Dernière pose de séquence montrée, et pose dont part le fondu de la suivante (vide : les clips du jeu). */

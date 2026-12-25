@@ -2,7 +2,9 @@
 
 #if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
 
+#include "Hero/Control/BSHeroCape.h"
 #include "Hero/Control/BSHeroCloth.h"
+#include "BSHeroClothClips.inl"
 
 #ifdef BS_CLOUD_TESTS
 #include "BSClothFixture.h"
@@ -12,7 +14,7 @@
 #endif
 
 // Étoffes vivantes (constat V3 de l'audit) sur la vraie fiche Data/etoffes.json : ce que le joueur voit bouger dans le
-// dos du héros. Squelette d'essai simple ; le vrai modèle est jugé en images par tools/cloth-preview.
+// dos du héros. FClothRun : squelette d'essai simple. FClothPlay : vrai squelette et vrais clips du jeu (BSHeroClothClips.inl).
 
 namespace
 {
@@ -89,6 +91,7 @@ namespace
 		double Swing = 0.0;
 		double Deepest = 0.0;
 		bool bWhip = false;
+		bool bGrounded = true;
 
 		explicit FClothRun(const TCHAR* Hero, const TCHAR* Arena = TEXT("default"))
 		{
@@ -110,7 +113,7 @@ namespace
 				Swing += 14.0 / Rate;
 				Pose[Skeleton.Find(TEXT("mixamorig_LeftUpLeg"))].Rot = FBSPoseQuat::AroundAxis(FVector(1.0, 0.0, 0.0), Stride * FMath::Sin(Swing));
 				Pose[Skeleton.Find(TEXT("mixamorig_RightUpLeg"))].Rot = FBSPoseQuat::AroundAxis(FVector(1.0, 0.0, 0.0), -Stride * FMath::Sin(Swing));
-				Cloth.Tick(static_cast<float>(1.0 / Rate), World, Wind, bWhip, Pose);
+				Cloth.Tick(static_cast<float>(1.0 / Rate), World, Wind, bWhip, bGrounded, Pose);
 				Deepest = FMath::Max(Deepest, Cloth.DeepestM());
 			}
 		}
@@ -133,6 +136,140 @@ namespace
 				}
 			}
 			return Sum / static_cast<double>(Count);
+		}
+	};
+
+	/** Le vrai corps du héros dans les vrais clips du jeu, vu de lui : gauche, devant et haut en mètres. */
+	struct FClothPlay
+	{
+		const BSHeroClothClips::FHero* Hero = nullptr;
+		FBSHeroClothConfig Config;
+		FBSPoseSkeleton Skeleton;
+		FBSHeroCloth Cloth;
+		FBSClothWind Wind;
+		FBSPoseBone World;
+		FBSHeroCapeArm Arm;
+		TArray<FBSPoseBone> Pose;
+		TArray<FBSPoseBone> From;
+		double Yaw = 0.0;
+		double Deepest = 0.0;
+		/** Bornes des bouts de chaînes, vus du héros, depuis le dernier Watch ; et leur hauteur moyenne sous le bassin. */
+		TArray<FVector> Low;
+		TArray<FVector> High;
+		double HemSum = 0.0;
+		int32 HemCount = 0;
+
+		explicit FClothPlay(const TCHAR* Id)
+		{
+			for (const BSHeroClothClips::FHero& One : BSHeroClothClips::Heroes) { if (FString(One.Id) == Id) { Hero = &One; } }
+			Config.Load(ClothFile(), Id);
+			Wind.Load(ClothFile(), TEXT("default"));
+			for (int32 I = 0; I < Hero->Bones; ++I)
+			{
+				const double* R = Hero->Rest + I * 8;
+				FBSPoseBone B;
+				B.Rot = FBSPoseQuat(R[0], R[1], R[2], R[3]);
+				B.Pos = FVector(R[4], R[5], R[6]);
+				B.Scale = R[7];
+				Skeleton.Names.Add(Hero->Names[I]);
+				Skeleton.Parents.Add(Hero->Parents[I]);
+				Skeleton.Rest.Add(B);
+			}
+			World.Scale = 0.01 * Hero->Stature;
+			FBSPoseFrame Frame;
+			Frame.UnitsPerM = 100.0 / Hero->Stature;
+			Cloth.Setup(Skeleton, Frame, Config, 0.4f);
+			Arm.Bind(Skeleton);
+			Pose = Skeleton.Rest;
+			Watch();
+		}
+
+		void Watch()
+		{
+			Low.Reset();
+			High.Reset();
+			HemSum = 0.0;
+			HemCount = 0;
+			Deepest = 0.0;
+		}
+
+		void Read(const BSHeroClothClips::FClip& Clip, double Seconds, TArray<FBSPoseBone>& Out) const
+		{
+			const double At = (Clip.bLoop ? std::fmod(Seconds, Clip.Seconds) : FMath::Min(Seconds, Clip.Seconds)) / Clip.Seconds * (Clip.Frames - 1);
+			const int32 First = FMath::Min(static_cast<int32>(At), Clip.Frames - 2);
+			const double Part = At - First;
+			const int32 Width = 3 + Hero->Moving * 4;
+			const int32* A = Clip.Data + First * Width;
+			const int32* B = A + Width;
+			Out = Skeleton.Rest;
+			Out[0].Pos = (FVector(A[0], A[1], A[2]) * (1.0 - Part) + FVector(B[0], B[1], B[2]) * Part) * 0.01;
+			for (int32 I = 0; I < Hero->Moving; ++I)
+			{
+				const int32* P = A + 3 + I * 4;
+				const int32* Q = B + 3 + I * 4;
+				Out[I].Rot = FBSPoseQuat::Slerp(FBSPoseQuat(P[0], P[1], P[2], P[3]).Normalized(), FBSPoseQuat(Q[0], Q[1], Q[2], Q[3]).Normalized(), Part);
+			}
+		}
+
+		/** Joue un clip : AheadMs = vitesse vers l'avant, TurnDeg = virage (degrés/s), fondu de 0,12 s comme en jeu. */
+		void Go(const TCHAR* Name, double Seconds, double Rate, double AheadMs, double TurnDeg = 0.0)
+		{
+			const BSHeroClothClips::FClip* Clip = nullptr;
+			for (const BSHeroClothClips::FClip& One : Hero->Clips) { if (FString(One.Name) == Name) { Clip = &One; } }
+			const int32 Count = FMath::RoundToInt(static_cast<float>(Seconds * Rate));
+			const TArray<FBSPoseBone> Was = From;
+			TArray<FBSPoseBone> Now;
+			for (int32 F = 0; F < Count; ++F)
+			{
+				const double T = F / Rate;
+				Read(*Clip, T, Now);
+				From = Now;
+				if (Was.Num() == Now.Num() && T < 0.12) { for (int32 I = 0; I < Now.Num(); ++I) { Now[I] = FBSPoseBone::Mix(Was[I], Now[I], T / 0.12); } }
+				Yaw += FMath::DegreesToRadians(TurnDeg) / Rate;
+				World.Rot = FBSPoseQuat::AroundAxis(FVector(0.0, 0.0, 1.0), Yaw);
+				World.Pos = World.Pos + World.Rot.Rotate(FVector(0.0, AheadMs / Rate, 0.0));
+				Pose = Now;
+				Cloth.Tick(static_cast<float>(1.0 / Rate), World, Wind, FString(Name) == TEXT("coup"), true, Pose);
+				Deepest = FMath::Max(Deepest, Cloth.DeepestM());
+				Note();
+			}
+		}
+
+		TArray<FVector> Tips() const
+		{
+			TArray<FVector> Out;
+			const TArray<FVector> P = Cloth.Points();
+			int32 At = -1;
+			for (const FBSClothSheet& Sheet : Config.Sheets)
+			{
+				for (const FBSClothChain& Chain : Sheet.Chains)
+				{
+					At += Chain.Bones.Num() + 1;
+					Out.Add(World.Rot.Inverse().Rotate(P[At] - World.Pos));
+				}
+			}
+			return Out;
+		}
+
+		void Note()
+		{
+			const TArray<FVector> Tip = Tips();
+			if (Low.Num() == 0) { Low = Tip; High = Tip; }
+			const double Hips = World.Child(Skeleton.Global(Pose, 0)).Pos.Z;
+			for (int32 I = 0; I < Tip.Num(); ++I)
+			{
+				Low[I] = FVector(FMath::Min(Low[I].X, Tip[I].X), FMath::Min(Low[I].Y, Tip[I].Y), FMath::Min(Low[I].Z, Tip[I].Z));
+				High[I] = FVector(FMath::Max(High[I].X, Tip[I].X), FMath::Max(High[I].Y, Tip[I].Y), FMath::Max(High[I].Z, Tip[I].Z));
+				HemSum += Tip[I].Z + World.Pos.Z - Hips;
+				++HemCount;
+			}
+		}
+
+		double Widest() const
+		{
+			double Out = 0.0;
+			for (int32 I = 0; I < Low.Num(); ++I) { Out = FMath::Max(Out, High[I].X - Low[I].X); }
+			return Out;
 		}
 	};
 
@@ -203,8 +340,7 @@ BS_TEST(FBSHeroClothBodyTest, "BestSlayer.HeroCloth.JamaisDansLeCorps")
 			Run.Go(0.3, Rate, FVector(5.0, -7.0, 0.0), 0.3); // choc lourd, de travers
 			Run.Go(0.2, Rate, FVector(0.0, 20.0, 0.0), 0.3); // dash
 			Run.Go(0.6, Rate, ClothStill);
-			// Les capsules ont 2 cm d'épaisseur de tissu de marge : au-delà, une jambe se verrait au travers
-			BS_TRUE("jamais à travers une jambe", Run.Deepest < 0.02);
+			BS_TRUE("jamais à travers une jambe", Run.Deepest < 0.003);
 			const TArray<FVector> P = Run.Cloth.Points();
 			int32 At = 0;
 			for (const FBSClothSheet& Sheet : Run.Config.Sheets)
@@ -269,8 +405,8 @@ BS_TEST(FBSHeroClothCharacterTest, "BestSlayer.HeroCloth.CaractereDeChacun")
 		TArray<FBSPoseBone> Pose = Plain.Skeleton.Rest;
 		Pose[Chest].Rot = FBSPoseQuat::AroundAxis(FVector(0.0, 0.0, 1.0), FMath::Min(I / 6.0, 1.0) * 1.05);
 		TArray<FBSPoseBone> Other = Pose;
-		Plain.Cloth.Tick(1.f / 60.f, Plain.World, Plain.Wind, false, Pose);
-		Whipped.Cloth.Tick(1.f / 60.f, Whipped.World, Whipped.Wind, true, Other);
+		Plain.Cloth.Tick(1.f / 60.f, Plain.World, Plain.Wind, false, true, Pose);
+		Whipped.Cloth.Tick(1.f / 60.f, Whipped.World, Whipped.Wind, true, true, Other);
 		const TArray<FVector> A = Plain.Cloth.Points();
 		const TArray<FVector> B = Whipped.Cloth.Points();
 		for (int32 P = 0; P < A.Num(); ++P) { Apart = FMath::Max(Apart, (A[P] - B[P]).Size()); }
@@ -305,6 +441,110 @@ BS_TEST(FBSHeroClothWindTest, "BestSlayer.HeroCloth.VentDesArenes")
 	Windy.World.Pos = Windy.World.Pos + FVector(20.0, 0.0, 0.0);
 	Windy.Go(1.0 / 60.0, 60.0, ClothStill);
 	for (const FVector& P : Windy.Cloth.Points()) { BS_TRUE("étoffe près du corps", (P - Windy.World.Pos).Size() < 2.0); }
+	BS_PASS;
+}
+
+BS_TEST(FBSHeroClothRealClipsTest, "BestSlayer.HeroCloth.VraisClips")
+{
+	for (const TCHAR* Id : ClothHeroes)
+	{
+		for (const double Rate : {30.0, 60.0, 144.0})
+		{
+			FClothPlay Play(Id);
+			BS_TRUE("le vrai modèle a son étoffe", Play.Cloth.IsActive());
+			Play.Go(TEXT("repos"), 0.5, Rate, 0.0);
+			Play.Go(TEXT("course"), 1.2, Rate, 7.0);
+			Play.Go(TEXT("dash"), 0.2, Rate, 20.0);
+			Play.Go(TEXT("course"), 0.6, Rate, -4.5);
+			Play.Go(TEXT("coup"), 0.75, Rate, 2.0);
+			Play.Go(TEXT("choc"), 0.7, Rate, -7.0);
+			Play.Go(TEXT("course"), 0.6, Rate, 7.0, 300.0);
+			BS_TRUE("dans les vrais gestes, l'étoffe n'entre pas dans le corps (5 mm au plus)", Play.Deepest < 0.005);
+		}
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSHeroClothHeavyRunTest, "BestSlayer.HeroCloth.CourseLourde")
+{
+	// Laine lourde du Fantassin : elle traîne derrière lui, elle ne bat pas d'un côté à l'autre et ne remonte pas en ceinture
+	FClothPlay Play(TEXT("fantassin"));
+	Play.Go(TEXT("repos"), 0.6, 60.0, 0.0);
+	Play.Go(TEXT("course"), 1.0, 60.0, 7.0);
+	Play.Watch();
+	Play.Go(TEXT("course"), 1.6, 60.0, 7.0);
+	BS_TRUE("moins de 20 cm d'un côté à l'autre", Play.Widest() < 0.20);
+	BS_TRUE("ourlet sous le bassin", Play.HemSum / Play.HemCount < 0.0);
+	double Back = 0.0;
+	for (const FVector& Tip : Play.Tips()) { Back = FMath::Min(Back, Tip.Y); }
+	BS_TRUE("elle traîne derrière", Back < -0.35);
+	BS_PASS;
+}
+
+BS_TEST(FBSHeroClothTurnTest, "BestSlayer.HeroCloth.Virage")
+{
+	for (const TCHAR* Id : ClothHeroes)
+	{
+		FClothPlay Play(Id);
+		Play.Go(TEXT("course"), 1.0, 60.0, 7.0);
+		for (int32 Quarter = 0; Quarter < 8; ++Quarter)
+		{
+			Play.Go(TEXT("course"), 0.1, 60.0, 7.0, 300.0);
+			// Toute la chaîne tient dans ses bornes : aucun os à l'horizontale
+			const TArray<FVector> P = Play.Cloth.Points();
+			int32 At = 0;
+			for (const FBSClothSheet& Sheet : Play.Config.Sheets)
+			{
+				for (const FBSClothChain& Chain : Sheet.Chains)
+				{
+					const FVector Whole = (P[At + Chain.Bones.Num()] - P[At]).GetSafeNormal();
+					const FVector Cut = Chain.Points.Last() - Chain.Points[0];
+					if (Cut.GetSafeNormal().Z < -0.8) { BS_TRUE("elle pend, même en virage serré", Whole.Z < -0.3); }
+					At += Chain.Bones.Num() + 1;
+				}
+			}
+		}
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSHeroClothFirstFrameTest, "BestSlayer.HeroCloth.DejaEnPlace")
+{
+	for (const TCHAR* Id : ClothHeroes)
+	{
+		// Première image, puis réapparition : l'étoffe est déjà tombée, on ne la voit pas se déplier
+		FClothPlay Play(Id);
+		for (int32 Life = 0; Life < 2; ++Life)
+		{
+			Play.World.Pos = Play.World.Pos + FVector(12.0, 0.0, 0.0);
+			Play.Go(TEXT("repos"), 1.0 / 60.0, 60.0, 0.0);
+			const TArray<FVector> First = Play.Tips();
+			Play.Go(TEXT("repos"), 0.25, 60.0, 0.0);
+			const TArray<FVector> Later = Play.Tips();
+			for (int32 I = 0; I < First.Num(); ++I) { BS_TRUE("elle ne tombe pas sous les yeux du joueur : moins de 5 cm en un quart de seconde", (First[I] - Later[I]).Size() < 0.05); }
+		}
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSHeroClothJumpFloorTest, "BestSlayer.HeroCloth.SolAuSommetDuSaut")
+{
+	// Au sommet du saut le héros ne monte plus ni ne descend : le sol reste en bas, pas sous ses pieds
+	FClothRun Run(TEXT("severe"));
+	Run.Wind = FBSClothWind();
+	Run.Go(1.0, 60.0, ClothStill);
+	Run.bGrounded = false;
+	Run.Go(0.3, 60.0, FVector(0.0, 0.0, 5.0));
+	FClothRun Told = Run;
+	Told.bGrounded = true;
+	Run.Go(0.4, 60.0, ClothStill);
+	Told.Go(0.4, 60.0, ClothStill);
+	double Lowest = 1.0;
+	for (const FVector& P : Run.Cloth.Points()) { Lowest = FMath::Min(Lowest, P.Z - Run.World.Pos.Z); }
+	double Held = 1.0;
+	for (const FVector& P : Told.Cloth.Points()) { Held = FMath::Min(Held, P.Z - Told.World.Pos.Z); }
+	BS_TRUE("posé au sol, l'ourlet s'y arrête", Held > -1e-6);
+	BS_TRUE("en l'air, il pend plus bas que les pieds", Lowest < Held - 0.01);
 	BS_PASS;
 }
 

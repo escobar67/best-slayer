@@ -64,7 +64,15 @@ struct BESTSLAYER_API FBSHeroClothConfig
 	float EchoS = 0.f;
 	float HemWeight = 1.f;
 	float ThicknessM = 0.02f;
+	/** Écart le plus grand de chaque os à la verticale de sa coupe, toute la chaîne comprise (degrés), et part de côté. */
 	float MaxSwingDeg = 100.f;
+	float MaxSideDeg = 90.f;
+	/** Freinage du va-et-vient de gauche à droite (1/s). */
+	float SideDamping = 0.f;
+	/** Part du roulis du buste que la coupe suit : 1, l'étoffe est cousue au buste ; 0, elle pend du héros. */
+	float Follow = 1.f;
+	/** Part d'un virage que l'étoffe fait avec le héros ; le reste l'ouvre vers l'extérieur. */
+	float TurnShare = 0.f;
 	float TeleportM = 2.5f;
 
 	void Load(const FBSFlatJson& File, const FString& HeroId);
@@ -86,14 +94,14 @@ public:
 	const TArray<FString>& MissingBones() const { return Missing; }
 	/**
 	 * Avance l'étoffe et écrit la rotation de ses os dans Locals. World : modèle → monde (mètres). bWhip : un coup qui
-	 * claque est en cours.
+	 * claque est en cours. bGrounded : le héros a les pieds au sol, dit par le personnage. Dt : temps réel écoulé, même long.
 	 */
-	void Tick(float Dt, const FBSPoseBone& World, const FBSClothWind& Wind, bool bWhip, TArray<FBSPoseBone>& Locals);
-	/** Repart de la pose animée (réapparition, changement de modèle). */
+	void Tick(float Dt, const FBSPoseBone& World, const FBSClothWind& Wind, bool bWhip, bool bGrounded, TArray<FBSPoseBone>& Locals);
+	/** Repart d'une étoffe déjà en place (réapparition, changement de modèle). */
 	void Reset() { bStarted = false; }
-	/** Points simulés (monde, mètres), chaîne après chaîne, attaches comprises. */
+	/** Points montrés (monde, mètres), chaîne après chaîne, attaches comprises. */
 	TArray<FVector> Points() const;
-	/** Plus grande pénétration d'un point dans le corps au dernier pas (m), pour les tests. */
+	/** Plus grande pénétration d'un point dans le corps montré (m), pour les tests. */
 	double DeepestM() const;
 
 	static constexpr double StepS = 1.0 / 120.0;
@@ -104,6 +112,8 @@ private:
 		int32 Bone = -1;
 		/** Direction au repos (repère de l'os) et longueur (m) jusqu'au point suivant. */
 		FVector Along = FVector::ZeroVector;
+		/** Même direction, dans le repère du modèle debout. */
+		FVector Hang = FVector::ZeroVector;
 		double LengthM = 0.0;
 		double Stiffness = 0.0;
 	};
@@ -120,6 +130,9 @@ private:
 		FBSPoseQuat TurnA;
 		FBSPoseQuat TurnB;
 		FVector AnchorVel = FVector::ZeroVector;
+		/** Rotation du premier os quand le modèle est debout au repos, et penché du corps en trop (radians). */
+		FBSPoseQuat Stand;
+		double Tilt = 0.0;
 	};
 	/** Deux points voisins de chaînes voisines. */
 	struct FLink
@@ -146,13 +159,19 @@ private:
 	};
 
 	void Place(const FBSPoseBone& World, const TArray<FBSPoseBone>& Locals);
-	void Start(const TArray<FBSPoseBone>& Locals);
+	/** Oriente l'étoffe comme le héros, emmenée par un buste qui tournoie ; rend l'angle tourné depuis l'image d'avant. */
+	double Face(const FBSPoseBone& World, double Seconds);
+	void Start(const TArray<FBSPoseBone>& Locals, const FBSClothWind& Wind);
 	void Step(double U, const FBSClothWind& Wind, bool bWhip);
-	void Constrain(const TArray<FBSPoseQuat>& Turns);
+	void Constrain();
+	/** Direction de l'os J ramenée dans ses bornes : arrière, avant et côtés du héros. */
+	FVector Bound(const FChain& Chain, int32 J, const FVector& Dir) const;
+	/** Sort les os du corps et du sol sans changer leur longueur. */
+	void Settle(TArray<FVector>& P, double GroundZ) const;
 	/** Déplacement qui sort P du corps ; nul s'il est dehors. */
 	FVector PushOut(const FVector& P, int32 I, int32 J) const;
 	FVector NormalAt(const FChain& Chain, int32 J) const;
-	void Write(double Blend, const FBSPoseBone& World, TArray<FBSPoseBone>& Locals) const;
+	void Write(double Blend, const FBSPoseBone& World, TArray<FBSPoseBone>& Locals);
 
 	FBSPoseSkeleton Skeleton;
 	FBSPoseFrame Frame;
@@ -167,6 +186,10 @@ private:
 	TArray<FVector> X;
 	TArray<FVector> Old;
 	TArray<FVector> V;
+	/** Points montrés, sortis du corps affiché ; puis tampons d'un pas, gardés pour ne rien allouer par image. */
+	TArray<FVector> Seen;
+	TArray<FVector> Before;
+	TArray<FVector> Shoved;
 	/** Voisins de chaque point sur les chaînes d'à côté (−1 : bord). */
 	TArray<int32> SideA;
 	TArray<int32> SideB;
@@ -177,6 +200,11 @@ private:
 	FVector Eased = FVector::ZeroVector;
 	FVector FrameVel = FVector::ZeroVector;
 	FVector LastPos = FVector::ZeroVector;
+	/** Orientation du héros et sa droite (monde) ; part de son virage faite à chaque pas (radians). */
+	FBSPoseQuat Heading;
+	FVector Side = FVector(0.0, 1.0, 0.0);
+	double SpinStep = 0.0;
+	bool bWarming = false;
 	double FloorZ = 0.0;
 	double DebtS = 0.0;
 	double TimeS = 0.0;
