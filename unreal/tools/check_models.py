@@ -18,6 +18,8 @@ JSON du jeu ↔ GLB du dépôt. Sort en erreur (code 1) au premier écart listé
 - étoffes : un héros dont la cape est activée (heroes/<id>.json > cape ou Data/etoffes.json > heroes) a ses os d'étoffe
   dans le modèle préparé, sans qu'un os ni un clip du jeu ait bougé (glb_cloth.py), sans triangle étiré en rideau
   (plus de 3 fois et de 6 cm dans les clips du héros) ni miette flottante (glb_cloth_fit.py, essayé ici sur un cas connu) ;
+- corps des héros : chez l'hôte, chez l'invité, au hub et au tutoriel, tous passent par UBSModelPresenter, qui leur pose
+  l'étoffe (BSHeroDress) ; aucun autre fichier ne remet le lecteur de clips simple sur un héros ;
 Usage : python3 unreal/tools/check_models.py
         python3 unreal/tools/check_models.py --etoffes <id> <fichier.glb>   (étoffe seule, après prepare-models.ps1)
         python3 unreal/tools/check_models.py --sens <fichier.glb>...   (sens seul, après prepare-models.ps1)
@@ -265,6 +267,33 @@ def check_cloth_tools(errors):
         errors.append("glb_cloth_fit.py : une miette isolée n'est plus vue, ou une pièce tenue est accusée")
 
 
+def check_hero_bodies(errors):
+    """Le héros local, ses alliés (hôte et invité), le hub et le tutoriel : même corps habillé, donc même étoffe."""
+    source = os.path.join(TOOLS, "..", "BestSlayer", "Source", "BestSlayer", "Private")
+
+    def read(*path):
+        with open(os.path.join(source, *path), encoding="utf-8") as f:
+            return f.read()
+
+    presenter = read("Presentation", "BSModelPresenter.cpp")
+    if not re.search(r'ScaleFrom == TEXT\("hero_stature"\)\) \{ BSHeroDress::Dress\(', presenter):
+        errors.append("BSModelPresenter.cpp n'habille plus les héros (BSHeroDress::Dress) : les alliés auraient une cape raide")
+    show = load(os.path.join(TOOLS, "..", "BestSlayer", "Data", "presentation.json"))["models"]
+    for mid in load(glb_cloth.SPEC)["heroes"]:
+        if show.get(mid, {}).get("scale_from") != "hero_stature":
+            errors.append("presentation.json > {} : scale_from n'est pas hero_stature, son étoffe resterait raide".format(mid))
+    for path in (("Net", "BSNetHostWorld.cpp"), ("Net", "BSNetGuestWorld.cpp"), ("UI", "Menus", "BSMenuHubActor.cpp")):
+        if "BSMatchHeroes::ClassFor(" not in read(*path):
+            errors.append("{} ne crée plus ses héros par BSMatchHeroes : vérifier qu'ils ont leur étoffe".format(path[-1]))
+    if len(re.findall(r"Model = MatchHeroModel\(", read("Match", "BSMatchHeroes.cpp"))) != 3:
+        errors.append("BSMatchHeroes.cpp : un héros n'a plus son UBSModelPresenter")
+    for folder, _, files in os.walk(source):
+        for name in files:
+            if name.endswith(".cpp") and name not in ("BSModelPresenter.cpp", "BSHeroDress.cpp", "BSHeroEntranceComponent.cpp"):
+                if re.search(r"SetAnimInstanceClass\(UBS(Clip|HeroPose)AnimInstance", read(folder, name)):
+                    errors.append("{} pose lui-même un lecteur de clips : un héros y perdrait son étoffe".format(name))
+
+
 def check_cloth(mid, glb, errors):
     """Modèle exporté : étoffe posée sur une copie, comme prepare-models.ps1, puis comparée à l'original."""
     spec = load(glb_cloth.SPEC)
@@ -405,6 +434,7 @@ def main():
             check_cloth(mid, glb, errors)
     check_cloth_data(models, errors)
     check_cloth_tools(errors)
+    check_hero_bodies(errors)
 
     bosses = load(os.path.join(DATA, "bosses.json"))
     by_path = {"res://assets/models/{}.glb".format(m["path"]): mid for mid, m in models.items() if m.get("source") != "godot_export"}
