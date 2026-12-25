@@ -46,6 +46,8 @@ struct BESTSLAYER_API FBSExitTuning
 	float SpeedMS = 8.f, LiftM = 0.f;
 	/** Pointe de vitesse de celui qui a la moitié de l'arène à traverser (m/s) ; 0 : tous à SpeedMS. */
 	float SprintMS = 0.f;
+	/** Fuite : au plus tant de fois sa vitesse de marche, et ses jambes suivent jusque-là ; 0 : sans limite, comme avant. */
+	float Pace = 0.f;
 	/** Avant son départ : recul devant le boss (m/s) et tremblement du corps (degrés de lacet). */
 	float BackMS = 0.f, ShiverDeg = 0.f;
 
@@ -88,13 +90,15 @@ struct BESTSLAYER_API FBSSurvivorExit
 	FVector Away = FVector(1, 0, 0);
 	/** Fuyard : le point du bord où il court. */
 	FVector Edge = FVector::ZeroVector;
-	float StartS = 0.f, MoveS = 1.f, SpeedCm = 0.f, LiftCm = 0.f, BackCm = 0.f, ShiverDeg = 0.f;
+	float StartS = 0.f, MoveS = 1.f, SpeedCm = 0.f, LiftCm = 0.f, BackCm = 0.f, ShiverDeg = 0.f, Pace = 0.f;
 	/** Vrai une fois parti : seule la place (FeetAt) et l'allure du corps comptent encore. */
 	bool bGone = false;
 
 	/** Rank : 0 pour le plus proche du boss, 1 pour le plus éloigné. */
 	static FBSSurvivorExit Plan(const FBSExitTuning& Tuning, const FVector& Feet, const FVector& Centre, float Rank, const FBSExitArena& Arena);
 	bool IsOn() const { return Style != EBSExitStyle::None; }
+	/** Chacun fuit à la mesure de ses jambes : un Tank ne file pas comme un Pétard. OwnCm : sa vitesse de marche (cm/s). */
+	void KeepPace(float OwnCm) { if (Style == EBSExitStyle::Flee && Pace > 0.f && OwnCm > 0.f) { SpeedCm = FMath::Min(SpeedCm, Pace * OwnCm); } }
 
 	/** Course à plat (cm/s) depuis At : il court ou recule lui-même et contourne le décor. */
 	FVector Run(float T, const FVector& At) const;

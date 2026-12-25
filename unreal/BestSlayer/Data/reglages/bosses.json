@@ -82,8 +82,8 @@
 	},
 	"contremaitre": {
 		"retreat": {
-			"_doc": "Survivants de la vague à l'arrivée du boss : style flee (ils courent jusqu'au bord le plus proche et sautent par-dessus), blast (soufflés par la chute), magnet (arrachés par l'aimant), rift (aspirés par la Faille). start_s premier départ, spread_s retard du plus éloigné, move_s durée de chacun, speed_ms, lift_m, sprint_ms (pointe de celui qui part du milieu). Avant leur départ ils reculent (back_ms) en tremblant (shiver_deg). short : arrivée courte. Leur XP reste, sans butin.",
-			"style": "flee", "start_s": 0.5, "spread_s": 0.6, "move_s": 2.7, "speed_ms": 9.0, "sprint_ms": 13.0, "back_ms": 1.0, "shiver_deg": 4.0,
+			"_doc": "Survivants de la vague à l'arrivée du boss : style flee (ils courent jusqu'au bord le plus proche et sautent par-dessus), blast (soufflés par la chute), magnet (arrachés par l'aimant), rift (aspirés par la Faille). start_s premier départ, spread_s retard du plus éloigné, move_s durée de chacun, speed_ms, lift_m, sprint_ms (pointe de celui qui part du milieu), pace (au plus tant de fois sa vitesse de marche : sa foulée suit ; trop lent pour le bord, il saute et se défait en pleine course). Avant leur départ ils reculent (back_ms) en tremblant (shiver_deg). short : arrivée courte. Leur XP reste, sans butin.",
+			"style": "flee", "start_s": 0.5, "spread_s": 0.6, "move_s": 3.9, "speed_ms": 6.0, "sprint_ms": 13.0, "pace": 2.2, "back_ms": 1.0, "shiver_deg": 4.0,
 			"short": {"start_s": 0.25, "spread_s": 0.2, "move_s": 2.05, "sprint_ms": 16.0}
 		},
 		"arrival_short": {

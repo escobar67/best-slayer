@@ -241,8 +241,10 @@ public:
 	bool HasLeft() const { return bLeftArena; }
 	/** Une image de sa sortie, une fois parti. */
 	void StepGone(float Dt);
-	/** Un boss arrive (écran d'un invité) : ses annonces s'effacent, comme chez l'hôte. */
-	void DropOmens();
+	/** Un boss arrive (écran d'un invité) : ses annonces s'effacent et ses jambes pourront courir, comme chez l'hôte. */
+	void FeelBoss(const FBSExitTuning& Retreat) { StrideMax = Retreat.Pace; DropOmens(); }
+	/** En fuite : jusqu'où sa foulée accélère (fois sa marche) ; 0 : réglage habituel. */
+	float GetStrideMax() const { return StrideMax; }
 	/** Sa sortie : allure du corps lue par la présentation. */
 	const FBSSurvivorExit& GetExit() const { return Exit; }
 	float GetExitTime() const { return ExitT; }
@@ -521,12 +523,14 @@ private:
 	FBSSurvivorExit Exit;
 	float ExitT = 0.f;
 	float LastShiver = 0.f;
+	float StrideMax = 0.f;
 	bool bStandGuard = false;
 	bool bLeftArena = false;
 	/** Taille et cap du corps au moment où il s'en va. */
 	FVector GoneScale = FVector(1.0, 1.0, 1.0);
 	FRotator GoneFacing = FRotator::ZeroRotator;
 	void StepExit(float Dt);
+	void DropOmens();
 	void Leave(const FBSSurvivorExit& Route);
 
 	void CheckWallSlam();

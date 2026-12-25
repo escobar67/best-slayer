@@ -815,7 +815,7 @@ void UBSModelPresenter::TickEnemy(ABSEnemyBase* Enemy, float Dt)
 	{
 		const UBSGameDataSubsystem* Data = PresenterGameData(this);
 		const FBSEnemyData* E = Data ? Data->FindEnemy(Enemy->EnemyId) : nullptr;
-		Rate = FMath::Clamp(Speed / FMath::Max(E ? E->Speed : 3.f, 0.1f), 0.6f, 1.6f);
+		Rate = FMath::Clamp(Speed / FMath::Max(E ? E->Speed : 3.f, 0.1f), 0.6f, FMath::Max(1.6f, Enemy->GetStrideMax()));
 	}
 	if (Want != Playing || (Instance && Instance->IsCurrentFinished() && bLoop))
 	{
@@ -1417,6 +1417,7 @@ void UBSModelPresenter::TickEnemyAnimator(ABSEnemyBase* Enemy, float Dt)
 	In.RecoverTime = E ? E->Recover : 0.6f;
 	In.GroundSpeedMS = HorizontalSpeedMS(Enemy);
 	In.MoveSpeedMS = E ? E->Speed : 3.f;
+	In.MoveRateRun = Enemy->GetStrideMax();
 	In.Health = Enemy->GetHealth();
 	// Sens du coup dans le repère Godot du modèle (+X droite, −Z devant)
 	In.LastHitPushLocal = FVector(FVector::DotProduct(StruckPushWorld, Enemy->GetActorRightVector()), 0.0,

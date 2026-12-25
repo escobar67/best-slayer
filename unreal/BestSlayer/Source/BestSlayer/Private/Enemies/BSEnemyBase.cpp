@@ -240,6 +240,8 @@ void ABSEnemyBase::BeginExit(const FBSSurvivorExit& Route)
 		return;
 	}
 	Exit = Route;
+	Exit.KeepPace(BSUnits::Meters(Data.Speed));
+	StrideMax = Exit.Pace;
 	ExitT = LastShiver = 0.f;
 	bStandGuard = false;
 	// L'étourdissement coupe tout ce qu'il préparait : bond, mèche, cône, fissures, deuxième attaque

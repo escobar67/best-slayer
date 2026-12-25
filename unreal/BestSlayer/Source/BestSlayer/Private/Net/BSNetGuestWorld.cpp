@@ -1244,12 +1244,12 @@ AActor* FBSNetGuestWorld::MakeFoe(UWorld& InWorld, int32 Id, const FBSNetEvent& 
 		if (E.TextAt(5) == UBSBossStage::TwinTag) { Big->Tags.Add(UBSBossStage::TwinTag); } // la porte et la caméra restent au premier
 		BSNetGuestWorldImpl::Finish(*Big, Feet + FVector(0.0, 0.0, Up), YawDeg);
 		Big->SetActorLocation(Feet + FVector(0.0, 0.0, BSNetGuestWorldImpl::HalfHeight(*Big)));
-		if (!Duel.IsValid() && RetreatFor(*Big).IsOn())
+		if (const FBSExitTuning Retreat = !Duel.IsValid() ? RetreatFor(*Big) : FBSExitTuning(); Retreat.IsOn())
 		{
 			// L'hôte vient de couper tout ce que la vague préparait : ici non plus, aucune fissure ne s'ouvre pendant l'entrée
 			for (const FCopy& One : Copies)
 			{
-				if (FBSNetFoe* Left = FBSNetFoe::Of(One.Actor.Get())) { Left->Body().DropOmens(); }
+				if (FBSNetFoe* Left = FBSNetFoe::Of(One.Actor.Get())) { Left->Body().FeelBoss(Retreat); }
 			}
 		}
 		if (UBSMatchFeed* Feed = UBSMatchFeed::Of(&InWorld)) { Feed->NotifyBoss(Big); }

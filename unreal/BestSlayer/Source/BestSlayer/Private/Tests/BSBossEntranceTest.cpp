@@ -9,6 +9,8 @@
 #include "Hero/Control/BSHeroCameraRules.h"
 #include "Presentation/BSBossArrival.h"
 
+#include <cstdio>
+
 namespace BSBossEntranceTestKit
 {
 	const TCHAR* const Bosses[] = {TEXT("contremaitre"), TEXT("mere_crachat"), TEXT("grand_recycleur"), TEXT("astrarique")};
@@ -129,6 +131,51 @@ BS_TEST(FBSBossEntranceSurvivorsTest, "BestSlayer.Boss.Entrance.Survivors")
 				else { BS_TRUE("avalé par le boss, tout petit", (Last - Heart).Size() < 1.0 && Out.Size(Out.MoveS) <= 0.11f); }
 			}
 		}
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSBossEntranceStrideTest, "BestSlayer.Boss.Entrance.Stride")
+{
+	// Marche de chacun (enemies.json) ; sans jambes tenues, le clip ne va pas plus vite que son allure maximale : le reste glisse
+	const struct { const TCHAR* Id; double OwnMS; } Foes[] = {{TEXT("faucheur"), 4.0}, {TEXT("tireur"), 3.5}, {TEXT("tank"), 2.8}, {TEXT("petard"), 6.0},
+		{TEXT("fissureur"), 2.4}, {TEXT("soigneur"), 3.6}, {TEXT("arpenteur"), 3.4}, {TEXT("bourdon"), 2.9}, {TEXT("glaneur"), 3.4}};
+	constexpr double UsualRate = 1.6; // animation.json > enemies > move_rate
+	FBSFlatJson After;
+	BS_TRUE("données", BSVfxTestData::LoadTuned(TEXT("bosses"), After));
+	const FBSExitArena Arena{FVector::ZeroVector, 2850.f, true};
+	const FVector Boss(0, -2700, 0);
+	for (int32 Short = 0; Short < 2; ++Short)
+	{
+		const FBSExitTuning Tuning = FBSExitTuning::Load(After, TEXT("contremaitre"), Short == 1);
+		BS_TRUE("une allure maximale, plus haute que la marche", Tuning.Pace > UsualRate && Tuning.Pace <= 2.5f);
+		double WorstOld = 0.0, WorstNew = 0.0;
+		int32 Reached = 0, All = 0;
+		for (const auto& F : Foes)
+		{
+			for (int32 K = 0; K < 60; ++K)
+			{
+				const double Turn = 2.399963 * K, Far = 2650.0 * FMath::Sqrt((K + 0.5) / 60.0);
+				const FVector Start(Far * FMath::Cos(Turn), Far * FMath::Sin(Turn), 0.0);
+				if ((Start - Boss).Size() < 500.0) { continue; }
+				FBSSurvivorExit Route = FBSSurvivorExit::Plan(Tuning, Start, Boss, 0.5f, Arena);
+				const double Free = Route.SpeedCm * 0.01;
+				Route.KeepPace(static_cast<float>(F.OwnMS * 100.0));
+				const double Kept = Route.SpeedCm * 0.01;
+				WorstOld = FMath::Max(WorstOld, 1.0 - FMath::Min(UsualRate * F.OwnMS / Free, 1.0));
+				WorstNew = FMath::Max(WorstNew, 1.0 - FMath::Min(Tuning.Pace * F.OwnMS / Kept, 1.0));
+				FVector At = Start;
+				float T = 0.f;
+				for (; !Route.Leaves(T, At); T += 1.f / 60.f) { At = At + Route.Run(T, At) * (1.0 / 60.0); }
+				BS_TRUE("parti à l'heure, au bord ou non", T <= Tuning.LastS() + 0.02f);
+				++All;
+				Reached += (At - Route.Edge).Size() < 120.0 ? 1 : 0;
+			}
+		}
+		std::printf("  fuite %s : le sol file de %.0f %% de trop sous les pieds au pire avant, %.0f %% après ; %d départs sur %d au bord\n", Short ? "courte" : "entière", 100.0 * WorstOld, 100.0 * WorstNew, static_cast<int>(Reached), static_cast<int>(All));
+		BS_TRUE("sans cette limite, les pieds glissaient", WorstOld > 0.3);
+		BS_TRUE("la foulée suit la course", WorstNew < 0.01);
+		BS_TRUE("presque tous atteignent le bord", Reached * 100 >= All * (Short == 1 ? 60 : 90));
 	}
 	BS_PASS;
 }

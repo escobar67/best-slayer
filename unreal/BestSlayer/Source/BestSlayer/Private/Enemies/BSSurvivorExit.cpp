@@ -20,6 +20,7 @@ FBSExitTuning FBSExitTuning::Load(const FBSFlatJson& Bosses, const FString& Boss
 	Out.SpeedMS = Read(TEXT("speed_ms"), 8.f);
 	Out.LiftM = Read(TEXT("lift_m"), 0.f);
 	Out.SprintMS = Read(TEXT("sprint_ms"), 0.f);
+	Out.Pace = FMath::Max(Read(TEXT("pace"), 0.f), 0.f);
 	Out.BackMS = Read(TEXT("back_ms"), 0.f);
 	Out.ShiverDeg = Read(TEXT("shiver_deg"), 0.f);
 	return Out;
@@ -69,6 +70,7 @@ FBSSurvivorExit FBSSurvivorExit::Plan(const FBSExitTuning& Tuning, const FVector
 	Out.LiftCm = Tuning.LiftM * 100.f;
 	Out.BackCm = Tuning.BackMS * 100.f;
 	Out.ShiverDeg = Tuning.ShiverDeg;
+	Out.Pace = Tuning.Pace;
 	if (Tuning.Style == EBSExitStyle::Flee && Arena.HalfCm > 0.f)
 	{
 		// Le bord le plus proche, jamais vers le boss : la vague s'éparpille au lieu de fuir en colonne
