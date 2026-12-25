@@ -160,7 +160,8 @@ void FBSTutorialOverlay::PaintPlate(IBSMenuCanvas& C) const
 		FString Text0 = Catalog.T(TEXT("tuto.where"));
 		Text0 = Swap(Text0, TEXT(" (à gauche)"), FString());
 		Text0 = Swap(Text0, TEXT(" (à droite)"), FString());
-		Where = SplitDots(Env.bPad ? Swap(Text0, TEXT("Échap"), TEXT("Start")) : Text0);
+		Text0 = Swap(Swap(Text0, TEXT(" (left)"), FString()), TEXT(" (right)"), FString());
+		Where = SplitDots(Env.bPad ? Swap(Swap(Text0, TEXT("Échap"), TEXT("Start")), TEXT("Esc"), TEXT("Start")) : Text0);
 	}
 	const FBSMenuTextStyle Small = BSMenuDraw::Body(20.f, Soft);
 	const FBSMenuRect R{36.f, 32.f, W, 122.f + (Where.Num() > 0 ? 8.f + 30.f * static_cast<float>(Where.Num()) : 0.f)};
@@ -478,8 +479,8 @@ void FBSTutorialEnd::Rebuild()
 	const float W = (R.W - 112.f - 2.f * Gap) / 3.f;
 	const float X = R.X + 56.f;
 	const float Y = R.Bottom() - 108.f;
-	Page.Set({Button(TEXT("home"), Texts.Get(TEXT("pause.back_home")), X, W, Y), Button(TEXT("wardrobe"), FString(TEXT("Autre héros")), X + W + Gap, W, Y),
-		Button(TEXT("close"), FString(TEXT("Rester ici")), X + 2.f * (W + Gap), W, Y)}, TEXT("close")); // un saut de trop ne doit pas quitter le mode
+	Page.Set({Button(TEXT("home"), Texts.Get(TEXT("pause.back_home")), X, W, Y), Button(TEXT("wardrobe"), BS_TR("Autre héros"), X + W + Gap, W, Y),
+		Button(TEXT("close"), BS_TR("Rester ici"), X + 2.f * (W + Gap), W, Y)}, TEXT("close")); // un saut de trop ne doit pas quitter le mode
 }
 
 void FBSTutorialEnd::OnAccept(const FBSMenuItem& Item)
@@ -695,8 +696,8 @@ void FBSTutorialWardrobe::OnPaint(IBSMenuCanvas& C) const
 	const float K = Enter(Env, Time);
 	C.Box({0.f, 0.f, Width, IBSMenuCanvas::Height}, InkGround.WithA(0.84f * K));
 	const FBSMenuLayer Layer(C, K, 0.f, 14.f * (1.f - K));
-	C.Text(Width * 0.5f, 142.f, FString(TEXT("Vestiaire")), BSMenuDraw::Title(64.f).Aligned(EBSMenuAlign::Center));
-	C.Text(Width * 0.5f, 188.f, FString(TEXT("Changer de héros recommence la liste d'actions.")), BSMenuDraw::Body(22.f).Aligned(EBSMenuAlign::Center));
+	C.Text(Width * 0.5f, 142.f, BS_TR("Vestiaire"), BSMenuDraw::Title(64.f).Aligned(EBSMenuAlign::Center));
+	C.Text(Width * 0.5f, 188.f, BS_TR("Changer de héros recommence la liste d'actions."), BSMenuDraw::Body(22.f).Aligned(EBSMenuAlign::Center));
 	for (int32 I = 0; I < Catalog.Heroes.Num() && I < Page.Items.Num(); ++I)
 	{
 		const FBSMenuHero& H = Catalog.Heroes[I];
@@ -756,7 +757,7 @@ void FBSTutorialWardrobe::OnPaint(IBSMenuCanvas& C) const
 		C.TextFit(Mid - RoleW * 0.5f, R.Bottom() - 28.f, R.W - 32.f, It.Note, Role);
 		if (It.bOn)
 		{
-			const FString Tag(TEXT("Actuel"));
+			const FString Tag = BS_TR("Actuel");
 			const FBSMenuTextStyle Style = BSMenuDraw::Strong(18.f, InkGround);
 			const float TagW = C.TextWidth(Tag, Style) + 24.f;
 			C.Box({R.X, R.Y, TagW, 32.f}, SteelLight);

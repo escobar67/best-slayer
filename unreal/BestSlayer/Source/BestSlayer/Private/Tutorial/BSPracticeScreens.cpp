@@ -1,4 +1,5 @@
 #include "Tutorial/BSPracticeScreens.h"
+#include "Core/BSLangue.h"
 
 namespace BSPracticeScreensDetail
 {
@@ -52,7 +53,7 @@ void FBSPracticeOverlay::Paint(IBSMenuCanvas& C) const
 		const float X = (Room / Zoom - W) * 0.5f;
 		High.Gradient({X - 60.f, 26.f, W + 120.f, 84.f}, true, {{0.f, InkGround.WithA(0.f)}, {0.15f, InkGround.WithA(0.62f)}, {0.85f, InkGround.WithA(0.62f)}, {1.f, InkGround.WithA(0.f)}});
 		High.TextFit(X, 66.f, W - 130.f, Boss, BSMenuDraw::Title(34.f), 24.f);
-		High.Text(X + W, 66.f, FString(TEXT("Phase ")) + FString::FromInt(BossPhase), BSMenuDraw::Strong(20.f, Soft).Aligned(EBSMenuAlign::Right));
+		High.Text(X + W, 66.f, BS_SAY("Phase %d", BossPhase), BSMenuDraw::Strong(20.f, Soft).Aligned(EBSMenuAlign::Right));
 		const FBSMenuRect Bar{X, 80.f, W, 14.f};
 		High.Box(Bar, FBSMenuColor{0.f, 0.f, 0.f, 0.6f});
 		High.Box({Bar.X, Bar.Y, W * FMath::Clamp(BossTrail, 0.f, 1.f), Bar.H}, FBSMenuColor{1.f, 0.82f, 0.62f, 0.75f});
@@ -64,8 +65,8 @@ void FBSPracticeOverlay::Paint(IBSMenuCanvas& C) const
 		const FString KeyName(Env.bPad ? TEXT("Vue") : TEXT("F1"));
 		const float KeyW = BSMenuDraw::KeyWidth(Low, KeyName);
 		BSMenuDraw::Key(Low, 48.f, 1032.f, KeyName);
-		Low.Text(48.f + KeyW + 12.f, 1032.f, FString(TEXT("Boss et réglages")), BSMenuDraw::Body(20.f));
-		const FString Who = Hero.Level > 0 ? Hero.Name + FString(TEXT("  ·  niveau ")) + FString::FromInt(Hero.Level) : Hero.Name;
+		Low.Text(48.f + KeyW + 12.f, 1032.f, BS_TR("Boss et réglages"), BSMenuDraw::Body(20.f));
+		const FString Who = Hero.Level > 0 ? BS_SAY("%s  ·  niveau %d", Hero.Name, Hero.Level) : Hero.Name;
 		Low.TextFit(48.f, 944.f, Low.Width() * 0.3f, Who, BSMenuDraw::Strong(20.f, Soft));
 		Low.Text(48.f, 988.f, BSMenuFormat::GroupDigits(Dps), BSMenuDraw::Number(34.f, Dps > 0 ? Ink : Dim));
 		Low.Text(48.f + Low.TextWidth(BSMenuFormat::GroupDigits(Dps), BSMenuDraw::Number(34.f)) + 10.f, 988.f, BSTutorial::Phrase(Catalog.Texts, TEXT("practice.sheet.dps")), BSMenuDraw::Body(19.f, Dim));
@@ -73,7 +74,7 @@ void FBSPracticeOverlay::Paint(IBSMenuCanvas& C) const
 	if (bDown)
 	{
 		FBSTrainingScaled Middle(C, Zoom, 560.f);
-		BSTrainingDraw::Ribbon(Middle, 560.f, FString(TEXT("À terre. Tu reviens dans l'arène.")), BSMenuDraw::Strong(30.f), Red);
+		BSTrainingDraw::Ribbon(Middle, 560.f, BS_TR("À terre. Tu reviens dans l'arène."), BSMenuDraw::Strong(30.f), Red);
 	}
 }
 
@@ -231,7 +232,7 @@ void FBSPracticePanel::OnPaint(IBSMenuCanvas& C) const
 		BSMenuDraw::Section(C, X, Up->Rect.Y - 18.f, W, Catalog.T(TEXT("practice.sheet.progress")));
 		if (Level > 0)
 		{
-			C.Text(X + W, Up->Rect.Y - 18.f, FString(TEXT("Niveau ")) + FString::FromInt(Level), BSMenuDraw::Strong(20.f, Ink).Aligned(EBSMenuAlign::Right));
+			C.Text(X + W, Up->Rect.Y - 18.f, BS_SAY("Niveau %d", Level), BSMenuDraw::Strong(20.f, Ink).Aligned(EBSMenuAlign::Right));
 		}
 	}
 	DrawItems(C);

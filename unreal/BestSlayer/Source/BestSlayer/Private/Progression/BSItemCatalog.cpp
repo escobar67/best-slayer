@@ -1,4 +1,5 @@
 #include "Progression/BSItemCatalog.h"
+#include "Core/BSLangue.h"
 
 #include "Hero/Common/BSFlatJson.h"
 #include "Progression/BSProgressionNum.h"
@@ -312,8 +313,8 @@ FString FBSItemCatalog::Describe(const TArray<FBSItemStat>& Stats, const FString
 	for (const FBSItemStat& S : Stats)
 	{
 		FString Label = TextOf(StatLabels, S.Key, S.Key);
-		if (S.Key == TEXT("skill_cooldown_mult")) { Label = TEXT("de temps de recharge de la compétence"); }
-		if (S.Key == TEXT("skill_cooldown_mult_x")) { Label = TEXT("temps de recharge de la compétence"); }
+		if (S.Key == TEXT("skill_cooldown_mult")) { Label = BS_N("de temps de recharge de la compétence"); }
+		if (S.Key == TEXT("skill_cooldown_mult_x")) { Label = BS_N("temps de recharge de la compétence"); }
 		if (S.Key.EndsWith(TEXT("_x")) || S.Key.EndsWith(TEXT("_factor")))
 		{
 			Line(FString(TEXT("×")) + Decimal2(S.Value) + TEXT(" ") + Label);

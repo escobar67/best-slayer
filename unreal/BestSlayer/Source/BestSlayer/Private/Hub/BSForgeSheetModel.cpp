@@ -3,6 +3,7 @@
 #include "Progression/BSProgressionNum.h"
 #include "Progression/BSStatTools.h"
 #include "UI/Menus/BSMenuTexts.h"
+#include "Core/BSLangue.h"
 
 namespace BSForgeSheetModelDetail
 {
@@ -18,43 +19,43 @@ namespace BSForgeSheetModelDetail
 	const TArray<FStatRow>& Rows()
 	{
 		static const TArray<FStatRow> List = {
-			{TEXT("max_health"), TEXT("PV max"), TEXT("int")},
-			{TEXT("damage_mult"), TEXT("Dégâts"), TEXT("mult")},
-			{TEXT("attack_speed_mult"), TEXT("Vitesse d'attaque"), TEXT("mult")},
-			{TEXT("move_speed_mult"), TEXT("Vitesse de déplacement"), TEXT("mult")},
-			{TEXT("crit_chance"), TEXT("Chance de critique"), TEXT("pct")},
-			{TEXT("crit_damage"), TEXT("Dégâts critiques"), TEXT("mult")},
-			{TEXT("armor"), TEXT("Armure"), TEXT("armor")},
-			{TEXT("pickup_radius_add"), TEXT("Rayon de ramassage de l’XP"), TEXT("m")},
-			{TEXT("skill_damage_mult"), TEXT("Dégâts de compétence"), TEXT("mult")},
-			{TEXT("skill_cooldown_mult"), TEXT("Recharge de compétence"), TEXT("mult")},
-			{TEXT("dash_cooldown_mult"), TEXT("Recharge du dash"), TEXT("mult")},
-			{TEXT("luck"), TEXT("Chance"), TEXT("num")},
-			{TEXT("knockback_resist"), TEXT("Résistance au recul"), TEXT("pct")},
-			{TEXT("resist_physique"), TEXT("Résistance physique"), TEXT("pct")},
-			{TEXT("resist_feu"), TEXT("Résistance feu"), TEXT("pct")},
-			{TEXT("resist_foudre"), TEXT("Résistance foudre"), TEXT("pct")},
-			{TEXT("resist_faille"), TEXT("Résistance faille"), TEXT("pct")},
+			{TEXT("max_health"), BS_N("PV max"), TEXT("int")},
+			{TEXT("damage_mult"), BS_N("Dégâts"), TEXT("mult")},
+			{TEXT("attack_speed_mult"), BS_N("Vitesse d'attaque"), TEXT("mult")},
+			{TEXT("move_speed_mult"), BS_N("Vitesse de déplacement"), TEXT("mult")},
+			{TEXT("crit_chance"), BS_N("Chance de critique"), TEXT("pct")},
+			{TEXT("crit_damage"), BS_N("Dégâts critiques"), TEXT("mult")},
+			{TEXT("armor"), BS_N("Armure"), TEXT("armor")},
+			{TEXT("pickup_radius_add"), BS_N("Rayon de ramassage de l’XP"), TEXT("m")},
+			{TEXT("skill_damage_mult"), BS_N("Dégâts de compétence"), TEXT("mult")},
+			{TEXT("skill_cooldown_mult"), BS_N("Recharge de compétence"), TEXT("mult")},
+			{TEXT("dash_cooldown_mult"), BS_N("Recharge du dash"), TEXT("mult")},
+			{TEXT("luck"), BS_N("Chance"), TEXT("num")},
+			{TEXT("knockback_resist"), BS_N("Résistance au recul"), TEXT("pct")},
+			{TEXT("resist_physique"), BS_N("Résistance physique"), TEXT("pct")},
+			{TEXT("resist_feu"), BS_N("Résistance feu"), TEXT("pct")},
+			{TEXT("resist_foudre"), BS_N("Résistance foudre"), TEXT("pct")},
+			{TEXT("resist_faille"), BS_N("Résistance faille"), TEXT("pct")},
 			{TEXT("plunge_damage_mult"), TEXT("sheet.plunge_damage"), TEXT("mult")},
 			{TEXT("ram_damage_mult"), TEXT("sheet.ram_damage"), TEXT("mult")},
 			{TEXT("eruption_damage_mult"), TEXT("sheet.eruption_damage"), TEXT("mult")},
 			{TEXT("pique_damage_mult"), TEXT("sheet.pique_damage"), TEXT("mult")},
-			{TEXT("rempart_range_mult"), TEXT("Portée des remparts"), TEXT("mult")},
-			{TEXT("seisme_radius_mult"), TEXT("Portée du séisme"), TEXT("mult")},
-			{TEXT("rempart_guard_mult"), TEXT("Impact maximal stocké"), TEXT("mult")},
-			{TEXT("blade_range_mult"), TEXT("Portée de la lame"), TEXT("mult")},
-			{TEXT("blade_return_mult"), TEXT("Dégâts de retour de la lame"), TEXT("mult")},
+			{TEXT("rempart_range_mult"), BS_N("Portée des remparts"), TEXT("mult")},
+			{TEXT("seisme_radius_mult"), BS_N("Portée du séisme"), TEXT("mult")},
+			{TEXT("rempart_guard_mult"), BS_N("Impact maximal stocké"), TEXT("mult")},
+			{TEXT("blade_range_mult"), BS_N("Portée de la lame"), TEXT("mult")},
+			{TEXT("blade_return_mult"), BS_N("Dégâts de retour de la lame"), TEXT("mult")},
 			{TEXT("blade_count_add"), TEXT("sheet.blades"), TEXT("int")},
-			{TEXT("braise_radius_mult"), TEXT("Rayon du Sceau de braise"), TEXT("mult")},
-			{TEXT("braise_detonation_mult"), TEXT("Dégâts de base de la détonation"), TEXT("mult")},
-			{TEXT("crescent_count_add"), TEXT("Croissants par enchaînement"), TEXT("int")},
-			{TEXT("anchor_time_mult"), TEXT("Fenêtre de retour"), TEXT("mult")},
-			{TEXT("echo_damage_mult"), TEXT("Dégâts des échos"), TEXT("mult")},
-			{TEXT("runner_heal_mult"), TEXT("Soin de Temps volé"), TEXT("mult")},
-			{TEXT("runner_dash_refund"), TEXT("Recharge de dash récupérée au retour"), TEXT("pct")},
-			{TEXT("ram_wave_mult"), TEXT("Rayon de l’onde du Bélier"), TEXT("mult")},
-			{TEXT("braise_interval_mult"), TEXT("Intervalle entre les pulsations"), TEXT("mult")},
-			{TEXT("recall_cut_mult"), TEXT("Dégâts bonus de base du coup de rappel"), TEXT("mult")},
+			{TEXT("braise_radius_mult"), BS_N("Rayon du Sceau de braise"), TEXT("mult")},
+			{TEXT("braise_detonation_mult"), BS_N("Dégâts de base de la détonation"), TEXT("mult")},
+			{TEXT("crescent_count_add"), BS_N("Croissants par enchaînement"), TEXT("int")},
+			{TEXT("anchor_time_mult"), BS_N("Fenêtre de retour"), TEXT("mult")},
+			{TEXT("echo_damage_mult"), BS_N("Dégâts des échos"), TEXT("mult")},
+			{TEXT("runner_heal_mult"), BS_N("Soin de Temps volé"), TEXT("mult")},
+			{TEXT("runner_dash_refund"), BS_N("Recharge de dash récupérée au retour"), TEXT("pct")},
+			{TEXT("ram_wave_mult"), BS_N("Rayon de l’onde du Bélier"), TEXT("mult")},
+			{TEXT("braise_interval_mult"), BS_N("Intervalle entre les pulsations"), TEXT("mult")},
+			{TEXT("recall_cut_mult"), BS_N("Dégâts bonus de base du coup de rappel"), TEXT("mult")},
 			{TEXT("sword_reach_mult"), TEXT("sheet.sword_reach"), TEXT("mult")},
 			{TEXT("rust_marks_add"), TEXT("sheet.rust_marks"), TEXT("int")},
 			{TEXT("armor_power_mult"), TEXT("sheet.armor_power_cap"), TEXT("pct")},
@@ -82,6 +83,11 @@ namespace BSForgeSheetModelDetail
 		static const FString S(TEXT("−"));
 		return S;
 	}
+	/** « 25 % » ou « 3 PV » ; l'anglais colle le pour-cent et écrit « 3 HP ». */
+	FString WithUnit(const FString& Number, const FString& Unit)
+	{
+		return Unit == TEXT("%") ? BSLangue::Percent(Number) : Number + Nbsp() + BSLangue::Tr(Unit);
+	}
 	double RoundTo(double Value, int32 Decimals)
 	{
 		const double K = std::pow(10.0, Decimals);
@@ -102,7 +108,7 @@ FString BSForgeSheetModel::Digits(double Value, int32 Decimals)
 	int64 Rest = Whole % Scale;
 	if (Rest != 0)
 	{
-		Out = Out + TEXT(",");
+		Out = Out + BSLangue::Comma();
 		for (int64 Unit = Scale / 10; Unit > 0 && Rest != 0; Unit /= 10)
 		{
 			Out = Out + FString::FromInt(static_cast<int32>(Rest / Unit));
@@ -141,8 +147,8 @@ FBSForgeShown BSForgeSheetModel::Show(const FString& Format, double Value)
 	{
 		Out.Number = RoundTo(Value, 0);
 		const double Cut = static_cast<double>(BSStatTools::ArmorReduction(static_cast<float>(Value))) * 100.0;
-		Out.DetailHead = Minus() + Digits(Cut, 0) + Nbsp() + TEXT("%");
-		Out.DetailTail = TEXT("dégâts physiques");
+		Out.DetailHead = Minus() + BSLangue::Percent(Digits(Cut, 0));
+		Out.DetailTail = BS_TR("dégâts physiques");
 	}
 	else
 	{
@@ -150,7 +156,7 @@ FBSForgeShown BSForgeSheetModel::Show(const FString& Format, double Value)
 		Out.Unit = Format;
 	}
 	Out.Text = Digits(Out.Number, 2);
-	if (!Out.Unit.IsEmpty()) { Out.Text = Out.Text + Nbsp() + Out.Unit; }
+	if (!Out.Unit.IsEmpty()) { Out.Text = WithUnit(Out.Text, Out.Unit); }
 	return Out;
 }
 
@@ -161,7 +167,7 @@ FString BSForgeSheetModel::Delta(const FBSForgeShown& Before, const FBSForgeShow
 	{
 		// ×1,2 → ×1,5 : le joueur gagne 25 %, ce que ni l'un ni l'autre nombre ne dit
 		const double Share = RoundTo((After.Number / Before.Number - 1.0) * 100.0, 0);
-		return std::fabs(Share) < 0.5 ? FString() : (Share > 0.0 ? FString(TEXT("+")) : FString()) + Digits(Share, 0) + Nbsp() + TEXT("%");
+		return std::fabs(Share) < 0.5 ? FString() : (Share > 0.0 ? FString(TEXT("+")) : FString()) + BSLangue::Percent(Digits(Share, 0));
 	}
 	const double Gap = RoundTo(After.Number - Before.Number, 2);
 	if (!Before.bHasDelta || !After.bHasDelta || !(Before.Unit == After.Unit) || std::fabs(Gap) < 0.005)
@@ -169,7 +175,7 @@ FString BSForgeSheetModel::Delta(const FBSForgeShown& Before, const FBSForgeShow
 		return FString();
 	}
 	FString Out = (Gap > 0.0 ? FString(TEXT("+")) : FString()) + Digits(Gap, 2);
-	if (!After.Unit.IsEmpty()) { Out = Out + Nbsp() + After.Unit; }
+	if (!After.Unit.IsEmpty()) { Out = WithUnit(Out, After.Unit); }
 	return Out;
 }
 
@@ -280,7 +286,7 @@ FBSForgeStatLine BSForgeSheetModel::Preview(const FBSItemStatMap& StatMap, const
 		const FBSForgeShown B = Show(Format, FMath::Max(After * Mul + Add, Floor));
 		const FString Label(Row.Label);
 		Out.bValid = true;
-		Out.Label = Label.StartsWith(TEXT("sheet.")) ? Texts.Get(Label) : Label;
+		Out.Label = Label.StartsWith(TEXT("sheet.")) ? Texts.Get(Label) : BSLangue::Tr(Label);
 		Out.Before = A.Text;
 		Out.After = B.Text;
 		Out.Delta = Delta(A, B);

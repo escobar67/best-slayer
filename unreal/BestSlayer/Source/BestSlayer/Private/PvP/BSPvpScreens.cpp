@@ -34,6 +34,7 @@
 #include "UI/Menus/BSMenuTransit.h"
 #include "Vfx/BSVfxWorld.h"
 #include "Waves/BSWaveWorld.h"
+#include "Core/BSLangue.h"
 
 namespace BSPvpScreensImpl
 {
@@ -153,12 +154,11 @@ TSharedRef<FBSPvpScreenData> FBSPvpScreenData::Read()
 	for (const FString& Id : Foes.Children(TEXT("elite.affixes")))
 	{
 		FString Label;
-		if (Foes.Text(TEXT("elite.affixes.") + Id + TEXT(".label"), Label)) { D->Affixes.Add({Id, Label}); }
+		if (Foes.Text(TEXT("elite.affixes.") + Id + TEXT(".label"), Label)) { D->Affixes.Add({Id, BSLangue::Tr(Label)}); }
 	}
 	FBSMenuFiles Files;
 	BSMenuDataLoader::LoadFiles(Files, Errors);
 	BSMenuCatalog::Build(Files, BSMenuCatalog::FullGame(TArray<FString>()), D->Catalog, Errors);
-	BSPvpText::Complete(D->Catalog.Texts);
 	for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Warning, TEXT("Écrans du PvP : %s"), *Error); }
 	return D;
 }
@@ -774,7 +774,7 @@ void UBSPvpHudWidget::ReadVitals(const FBSPvpFighter& Me, FBSPvpVitalsFrame& Out
 		Out.bBoss = true;
 		Out.BossHealth = Boss->GetHealth();
 		Out.BossMaxHealth = Boss->GetMaxHealth();
-		Out.BossName = Boss->GetBossData().Name;
+		Out.BossName = BSLangue::ShowKept(Boss->GetBossData().Name);
 	}
 	Out.HurtAgeS = HurtAge;
 	const APlayerController* PC = GetOwningPlayer();
@@ -1036,7 +1036,7 @@ void UBSPvpHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	if (Frame.bPad && (Frame.MenuKey == TEXT("L3") || Frame.MenuKey == TEXT("R3"))) { Frame.MenuKey = Hud->TrF(TEXT("pvp.forge.held"), {{TEXT("key"), Frame.MenuKey}}); }
 	if (const std::string Send = BSPvpForgeRules::AcceptKey(BSPvpScreensImpl::MappedKeys()); !Frame.bPad && Send != "Enter") { Frame.SendKey = BSSettingsModel::LabelOf(Send); }
 	Frame.AffixLabels = Data->Affixes;
-	if (const ABSBossBase* Boss = SeenBoss.Get()) { Frame.BossName = Boss->GetBossData().Name; }
+	if (const ABSBossBase* Boss = SeenBoss.Get()) { Frame.BossName = BSLangue::ShowKept(Boss->GetBossData().Name); }
 	Frame.SkillsRect = Vitals->SkillsRect(BaseWidth);
 	Frame.VitalsRect = Vitals->VitalsRect();
 	const APlayerController* Viewer = GetOwningPlayer();
@@ -1055,10 +1055,7 @@ void UBSPvpHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	Hud->Update(Dt, *Match, News, Frame);
 	for (const FBSTransformationDef& Form : D->TakeForms())
 	{
-		// Les données du solo tutoient par endroits : ces lignes ont leur version vouvoyée
-		const FString Key = FString(TEXT("pvp.form.")) + Form.Id;
-		const FString Said = Hud->Tr(Key);
-		Hud->Feed.Push(TEXT("form"), Hud->TrF(Form.bAwakening ? TEXT("pvp.msg.awakening") : TEXT("pvp.msg.form"), {{TEXT("name"), Form.Name}}), Said == Key || Said.IsEmpty() ? Form.Sub : Said);
+		Hud->Feed.Push(TEXT("form"), Hud->TrF(Form.bAwakening ? TEXT("pvp.msg.awakening") : TEXT("pvp.msg.form"), {{TEXT("name"), BSLangue::Tr(Form.Name)}}), BSLangue::Tr(Form.Sub));
 	}
 	PlaySounds();
 	KeepGuides();
