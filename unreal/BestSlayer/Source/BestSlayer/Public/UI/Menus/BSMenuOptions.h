@@ -70,6 +70,11 @@ struct FBSMenuSettings
 	float ScreenShake = 1.f;
 	float Vibration = 1.f;
 	bool bAimAssist = true;
+	/** Verrouillage de cible : 0 appuyer, 1 tenir, 2 jamais ; bLockNext : la suivante est prise à la mort de la cible. */
+	int32 LockMode = 0;
+	bool bLockNext = true;
+	/** Caméra qui recule et se relève devant un boss géant. */
+	bool bBossFraming = true;
 	/** Niveaux et récompenses en réserve : les cartes attendent la touche au lieu de couper le combat. */
 	bool bOfferReserve = true;
 	/** Viseur au centre de l'écran. */

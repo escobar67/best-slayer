@@ -203,6 +203,15 @@ BS_TEST(FBSHudFocusTest, "BestSlayer.Interface.RhythmReadsAtTheReticle")
 	F.Paint(C, 960.f, 540.f, 1.f, 1.f, false, false);
 	for (const FBSMenuRect& R : C.Forms) { BS_TRUE("à moins de 90 px du viseur", FMath::Abs(R.X - 960.f) < 90.f && FMath::Abs(R.Y - 540.f) < 90.f); }
 	BS_TRUE("quelque chose est dessiné", C.Forms.Num() > 0);
+	// Boss aux bras levés : le viseur descend à hauteur de la vie. Rien de ce qui l'entoure ne la couvre
+	FCounter Low;
+	F.Paint(Low, 960.f, 900.f, 1.f, 1.f, false, false);
+	const FBSMenuRect Life = BSRunHudGauges::Room(1920.f, FBSRunHudGaugeLayout(), 1.f);
+	for (const FBSMenuRect& R : Low.Forms) { BS_TRUE("la vie reste dégagée", R.Bottom() < Life.Y || R.Right() < Life.X); }
+	// « L3 TENU » : le stick dessiné, puis le mot
+	FCounter Held;
+	BSKeyGlyph::Draw(Held, 0.f, 20.f, TEXT("L3 TENU"), 33.f, 1.f, BSKeyGlyph::EPad::Yes, 0.f);
+	BS_TRUE("touche tenue : dessin et mot", Held.Says(TEXT("TENU")) && !Held.Says(TEXT("L3")) && BSKeyGlyph::Width(Held, TEXT("L3 TENU"), 33.f) > BSKeyGlyph::Width(Held, TEXT("L3"), 33.f) + 30.f);
 	for (int32 I = 0; I < 60; ++I) { F.Update(Off, Ready, Frame); }
 	FCounter Empty;
 	F.Paint(Empty, 960.f, 540.f, 1.f, 1.f, false, false);

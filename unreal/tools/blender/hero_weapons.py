@@ -7,9 +7,10 @@ en tire des versions allégées pour le combat, GLB propres à Unreal (source «
   triangles, tranchant ébréché compris, sans pli), ses coquilles et ses fissures de lave cuites depuis la fine en cartes
   1024. Couché à plat, corde le long de −Z glTF, ventre vers +X, longueur crescent_shape > length (0,56 m) : la place,
   l'axe et la longueur de l'éclat du jeu (obsidian_shard.gd). Plus large et plus épais que lui, comme la vitrine.
-- wpn_remparts_breche : le Rempart v2 reconstruit en volume d'après le concept (coque en demi-œuf, couronne d'arcades,
-  gemmes d'améthyste dans un cadre hexagonal d'or, doublure de fer riveté au creux, crochet au sommet), dans la boîte,
-  le pivot et l'axe du modèle Tripo du jeu : nœuds RempartL et RempartR sous « Equipment », à (±0,69 ; 0,63) m.
+- wpn_remparts_breche : le Rempart v2 en blocs de grès sculptés (hero_weapons_breche.py), sur le contour de la vitrine
+  creusé côté héros (rempart_profile.py) : voussoirs biseautés, bloc de gemme, bandeau, deux arcades percées dans l'axe
+  de la caméra du jeu, doublure de fer foncé à traverses. Nœuds RempartL et RempartR sous « Equipment », à (±0,69 ; 0,63) m,
+  comme le modèle Tripo du jeu.
 
 Usage :  python3 unreal/tools/blender/hero_weapons.py [severe|breche ...]
 Sortie : unreal/tools/props/wpn_severe_eclats.glb, unreal/tools/props/wpn_remparts_breche.glb

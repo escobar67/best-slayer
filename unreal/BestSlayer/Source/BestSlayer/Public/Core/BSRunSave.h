@@ -85,6 +85,9 @@ struct FBSRunSave
 	std::vector<std::string> UsedBosses;
 	TArray<FBSPactCount> Pacts;
 	FBSRiftCounters Rift;
+	/** Épreuves « La relève » et « Derniers mots » : ennemis abattus depuis la dernière fois. */
+	int32 RelayCount = 0;
+	int32 WordCount = 0;
 	/** Dans l'ordre où elles s'ouvriront. */
 	TArray<FBSRunOfferSave> Offers;
 	/** Esquives que les boss ont retenues. */

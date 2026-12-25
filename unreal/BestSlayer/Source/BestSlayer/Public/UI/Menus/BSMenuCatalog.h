@@ -86,6 +86,8 @@ struct FBSMenuHearthNote
 {
 	FString Id;
 	FString Text;
+	/** Emblème de la carte, relatif à assets/ui ; vide pour un mutateur. */
+	FString Art;
 };
 
 struct FBSMenuCreditEntry
@@ -167,6 +169,8 @@ struct FBSMenuFiles
 	/** Cartes et mutateurs : leurs textes au Foyer, et les épreuves du Banc d'épreuve. */
 	FBSFlatJson Items;
 	FBSFlatJson Mutators;
+	/** Emblème de chaque carte (card_art.json) ; illisible : le signe du palier à la place. */
+	FBSFlatJson CardArt;
 	FBSFlatJson Credits;
 	/** Version du jeu et formulaire des bugs (alpha.json). */
 	FBSFlatJson Alpha;
@@ -240,6 +244,8 @@ struct BESTSLAYER_API FBSMenuCatalog
 	int32 RankFor(int32 Pm) const;
 	/** Ce que fait une carte ou un mutateur, ou l'ambiance d'une arène ; vide pour le reste. */
 	FString HearthNote(const FString& Kind, const FString& Target) const;
+	/** Illustration d'un palier : emblème de la carte ou vignette de l'arène ; vide : il n'en a pas. */
+	FString HearthArt(const FString& Kind, const FString& Target) const;
 };
 
 namespace BSMenuCatalog

@@ -10,6 +10,7 @@
 #include "EnhancedInputSubsystems.h"
 #include "Hero/Control/BSHeroEntranceComponent.h"
 #include "Hero/Control/BSHeroInput.h"
+#include "Hero/Control/BSHeroLockComponent.h"
 #include "Hero/Control/BSHeroViewComponent.h"
 #include "InputAction.h"
 #include "InputCoreTypes.h"
@@ -24,6 +25,7 @@
 #include "Match/BSMatchPlay.h"
 #include "Presentation/BSPresentationData.h"
 #include "UI/BSOfferScreenWidget.h"
+#include "UI/Menus/BSMenuSubsystem.h"
 
 namespace
 {
@@ -263,7 +265,10 @@ void ABSMatchPlayerController::OnLookMouse(const FInputActionValue& Value)
 	const FVector2D D = Value.Get<FVector2D>();
 	if (bStartMenu) { return; }
 	const float DegPerPx = FMath::RadiansToDegrees(FBSPresentationData::Get().MouseRadPerPx) * MouseScale;
-	AddLook(D.X * DegPerPx, D.Y * DegPerPx * LookUpSign);
+	const float YawDeg = static_cast<float>(D.X) * DegPerPx;
+	const float PitchDeg = static_cast<float>(D.Y) * DegPerPx * LookUpSign;
+	UBSHeroLockComponent* Lock = GetPawn() ? GetPawn()->FindComponentByClass<UBSHeroLockComponent>() : nullptr;
+	if (!Lock || !Lock->TakeLook(YawDeg, PitchDeg)) { AddLook(YawDeg, PitchDeg); }
 }
 
 void ABSMatchPlayerController::OnLookStick(const FInputActionValue& Value)
@@ -520,7 +525,8 @@ void ABSMatchPlayerController::PlayerTick(float DeltaTime)
 		return; // le héros attend, on choisit
 	}
 	const UBSHeroViewComponent* Look = GetPawn() ? GetPawn()->FindComponentByClass<UBSHeroViewComponent>() : nullptr;
-	if (!StickLook.IsNearlyZero())
+	UBSHeroLockComponent* Lock = GetPawn() ? GetPawn()->FindComponentByClass<UBSHeroLockComponent>() : nullptr;
+	if (!StickLook.IsNearlyZero() && !(Lock && Lock->IsLocked()))
 	{
 		const float DegS = FMath::RadiansToDegrees(FBSPresentationData::Get().GamepadRadS) * PadScale;
 		float YawDeg = static_cast<float>(StickLook.X) * DegS * DeltaTime;
@@ -532,6 +538,12 @@ void ABSMatchPlayerController::PlayerTick(float DeltaTime)
 	if (!R || bPiloted)
 	{
 		return;
+	}
+	if (Lock)
+	{
+		const UBSMenuSubsystem* Menus = GetWorld()->GetSubsystem<UBSMenuSubsystem>();
+		const bool bCanAct = !bHalted && !bOfferShown && !bStickLookOff && !IsChoosing() && !(Menus && Menus->IsMenuOpen());
+		Lock->Drive(*this, StickLook, LookUpSign, bCanAct, DeltaTime);
 	}
 	// Déplacement relatif au lacet de la caméra ; la visée suit la caméra
 	const FRotator View = GetControlRotation();

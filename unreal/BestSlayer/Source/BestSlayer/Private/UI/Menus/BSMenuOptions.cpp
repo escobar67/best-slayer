@@ -13,7 +13,7 @@ namespace BSMenuOptionsDetail
 	// Page des commandes : deux colonnes, sans défilement
 	constexpr float KeyColumn = 552.f;
 	constexpr float KeyCap = 142.f;
-	constexpr float KeyPitch = 46.f;
+	constexpr float KeyPitch = 44.f;
 	constexpr float KeyGroupH = 52.f;
 
 	FString KeyId(const FString& Action, bool bPad) { return FString(bPad ? TEXT("pad:") : TEXT("key:")) + Action; }
@@ -39,6 +39,9 @@ namespace BSMenuOptionsDetail
 	// Page confort : deux colonnes aussi, lignes plus hautes (lue par qui a besoin de grand)
 	constexpr int32 ComfortTab = 3;
 	constexpr float ComfortPitch = 60.f;
+	// Page du jeu : douze lignes au-dessus de l'aide
+	constexpr int32 PlayTab = 2;
+	constexpr float PlayPitch = 53.f;
 
 	/** Réglages que pose un profil : en toucher un, c'est quitter le profil. */
 	const TCHAR* const ProfileRows[] = {TEXT("quality"), TEXT("rays"), TEXT("shadows"), TEXT("fx"), TEXT("lines"), TEXT("render_scale"), TEXT("adaptive"), TEXT("taa"), TEXT("ssao"), TEXT("glow")};
@@ -68,6 +71,7 @@ namespace BSMenuOptionsDetail
 		{TEXT("Ultime"), TEXT("E"), TEXT("Y")},
 		{TEXT("Saut"), TEXT("Espace"), TEXT("A")},
 		{TEXT("Dash"), TEXT("Maj gauche"), TEXT("RB")},
+		{TEXT("Verrouiller une cible"), TEXT("A"), TEXT("R3")},
 		{TEXT("Interagir"), TEXT("F"), TEXT("X")},
 		{TEXT("Ouvrir les cartes en réserve"), TEXT("C"), TEXT("LB")},
 		{TEXT("Fiche du héros (tenir)"), TEXT("Tab"), TEXT("Vue")},
@@ -104,6 +108,7 @@ FBSMenuSettings BSMenuOptions::Clamp(const FBSMenuSettings& In)
 	S.TextScale = FMath::Clamp(S.TextScale, BSComfort::TextMin, BSComfort::TextMax);
 	S.KeyArt = FMath::Clamp(S.KeyArt, 0, 2);
 	S.GameSpeed = FMath::Clamp(S.GameSpeed, 0.8f, 1.f);
+	S.LockMode = FMath::Clamp(S.LockMode, 0, 2);
 	S.MouseSensitivity = FMath::Clamp(S.MouseSensitivity, 0.1f, 3.f);
 	S.PadSensitivity = FMath::Clamp(S.PadSensitivity, 0.1f, 3.f);
 	S.Fov = FMath::Clamp(S.Fov, 60.f, 110.f);
@@ -174,6 +179,9 @@ FString BSMenuOptions::HelpOf(const FString& Id)
 		{TEXT("pad"), TEXT("Vitesse de la caméra au stick droit.")},
 		{TEXT("invert"), TEXT("Pousser vers le haut fait regarder vers le bas.")},
 		{TEXT("assist"), TEXT("Le stick ralentit près d'un ennemi et les coups se tournent vers lui.")},
+		{TEXT("lock"), TEXT("Garde ta caméra sur un ennemi : un appui, ou tant que tu tiens la touche. Bouge la vue d'un coup sec pour changer de cible.")},
+		{TEXT("lock_next"), TEXT("Ta cible tombe : la plus proche dans ton champ prend sa place.")},
+		{TEXT("boss_framing"), TEXT("La caméra recule et se relève pour te montrer le boss entier, avec le bras qui prépare son coup.")},
 		{TEXT("aim_cursor"), TEXT("Petit viseur au centre : il s'écarte à chaque attaque et cerne l'ennemi à portée.")},
 		{TEXT("hitstop"), TEXT("L'image se fige un court instant quand un coup porte.")},
 		{TEXT("numbers"), TEXT("Taille des dégâts affichés au-dessus des ennemis.")},
@@ -251,7 +259,7 @@ void FBSMenuOptionsScreen::Rebuild()
 	}
 	float Y = F.Y + 206.f;
 	Heads.Reset();
-	const float Pitch = Tab == VideoTab ? VideoPitch : (Tab == ComfortTab ? ComfortPitch : 68.f);
+	const float Pitch = Tab == VideoTab ? VideoPitch : (Tab == ComfortTab ? ComfortPitch : (Tab == PlayTab ? PlayPitch : 68.f));
 	float RowX = X;
 	float RowW = W;
 	auto Row = [&](const TCHAR* Id, const FString& Label, EBSMenuItemKind Kind, const FString& Value, float Ratio)
@@ -360,6 +368,10 @@ void FBSMenuOptionsScreen::Rebuild()
 			Switch(TEXT("invert"), T(TEXT("options.inverser_l_axe_vertical")), Settings.bInvertY);
 		}
 		Switch(TEXT("assist"), T(TEXT("options.aim_assist")), Settings.bAimAssist);
+		const TCHAR* Locks[] = {TEXT("Appuyer"), TEXT("Tenir"), TEXT("Jamais")};
+		Pick(TEXT("lock"), FString(TEXT("Verrouillage de cible")), FString(Locks[Settings.LockMode]));
+		Switch(TEXT("lock_next"), FString(TEXT("Cible suivante automatique")), Settings.bLockNext);
+		Out[Out.Num() - 1].bEnabled = Settings.LockMode < 2;
 		Switch(TEXT("aim_cursor"), T(TEXT("options.aim_cursor")), Settings.bAimCursor);
 		Switch(TEXT("reserve"), T(TEXT("options.offer_reserve")), Settings.bOfferReserve);
 		Slide(TEXT("vibration"), T(TEXT("options.vibrations")));
@@ -387,6 +399,7 @@ void FBSMenuOptionsScreen::Rebuild()
 		Switch(TEXT("captions"), FString(TEXT("Sous-titrer les sons")), Settings.bCaptions);
 		const TCHAR* Shots[] = {TEXT("options.cinematic_camera.full"), TEXT("options.cinematic_camera.reduced"), TEXT("options.cinematic_camera.off")};
 		Pick(TEXT("cinematic"), FString(TEXT("Plans de cinéma")), T(Shots[Settings.Cinematic]));
+		Switch(TEXT("boss_framing"), FString(TEXT("Cadrer les géants")), Settings.bBossFraming);
 		Switch(TEXT("motion"), FString(TEXT("Moins d'animation")), Settings.bReduceMotion);
 		Switch(TEXT("flash"), T(TEXT("options.attenuer_les_flashs")), Settings.bPhotosensitive);
 	}
@@ -702,6 +715,9 @@ void FBSMenuOptionsScreen::OnAdjust(const FBSMenuItem& Item, int32 Step)
 	else if (Is(TEXT("glow"))) { Settings.bGlow = !Settings.bGlow; }
 	else if (Is(TEXT("aim_cursor"))) { Settings.bAimCursor = !Settings.bAimCursor; }
 	else if (Is(TEXT("hitstop"))) { Settings.bHitstop = !Settings.bHitstop; }
+	else if (Is(TEXT("lock"))) { Settings.LockMode = Cycle(Settings.LockMode, Step, 3); }
+	else if (Is(TEXT("lock_next"))) { Settings.bLockNext = !Settings.bLockNext; }
+	else if (Is(TEXT("boss_framing"))) { Settings.bBossFraming = !Settings.bBossFraming; }
 	else if (Is(TEXT("assist"))) { Settings.bAimAssist = !Settings.bAimAssist; }
 	else { return; }
 	Touched(Item.Id);

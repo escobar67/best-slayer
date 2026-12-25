@@ -62,6 +62,14 @@ namespace BSMenuDraw
 	BESTSLAYER_API FBSMenuRect ConfirmBox(float Width);
 	BESTSLAYER_API void ConfirmWindow(IBSMenuCanvas& C, const FBSMenuConfirm& Confirm, const FBSMenuTexts& Texts, const FBSMenuEnv& Env);
 
+	/** Pierre de la forge (Data/forge/pierre.png), un morceau différent par Cut ; Shade : lumière reçue ; Fire : couleur de ses fissures, éteintes si transparente. */
+	BESTSLAYER_API void Stone(IBSMenuCanvas& C, const FBSMenuRect& R, int32 Cut, const FBSMenuColor& Shade, const FBSMenuColor& Fire);
+	/** Coup de poinçon : creux tant que l'épreuve n'est pas prise, métal frappé ensuite (Lit : 0 à 1). */
+	BESTSLAYER_API void Punch(IBSMenuCanvas& C, const FBSMenuPoint& Center, float Size, float Lit);
+
+	/** Étiquette « Nouveau » du Foyer : une braise et le mot, son bord droit à RightX. */
+	BESTSLAYER_API void NewTag(IBSMenuCanvas& C, float RightX, float BaselineY);
+
 	/** Entrée en scène : départ rapide, arrivée douce (1 − (1 − t)³). */
 	BESTSLAYER_API float Ease(float T, float Start, float Duration);
 }

@@ -33,7 +33,7 @@ struct BESTSLAYER_API FBSOfferCard
 	/** Augment de kit : pièce modifiée (`attack`, `skill`, `ultimate`, `passive`) ; vide sinon. */
 	FString KitPiece;
 	bool bHeroAugment = false;
-	/** Exemplaires déjà possédés (0 = « Nouveau »). */
+	/** Exemplaires déjà possédés (0 : aucun). */
 	int32 Owned = 0;
 };
 

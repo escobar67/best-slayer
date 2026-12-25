@@ -213,6 +213,11 @@ namespace BSRunSaveDetail
 			In.Field("dry", V.Rift.Dry);
 			In.Field("last_wave", V.Rift.LastWave);
 		});
+		S.Group("trials", [&V](auto& In)
+		{
+			In.Field("relay", V.RelayCount);
+			In.Field("word", V.WordCount);
+		});
 		S.Each("offers", V.Offers, [](auto& One, FBSRunOfferSave& X) { One.Field("level", X.Level); One.Field("rarity", X.MinRarity); });
 		S.Group("habits", [&V](auto& In)
 		{

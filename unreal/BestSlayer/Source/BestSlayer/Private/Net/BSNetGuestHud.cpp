@@ -334,7 +334,7 @@ bool UBSNetGuestHudWidget::IsFoeAimed(const UBSMatchHeroRig& Rig) const
 		return false;
 	}
 	const FVector From = PC->PlayerCameraManager->GetCameraLocation();
-	const FVector To = From + PC->PlayerCameraManager->GetCameraRotation().Vector() * Sight.TargetRangeM * 100.f;
+	const FVector To = From + UBSHeroViewComponent::AimAxis(*PC) * Sight.TargetRangeM * 100.f;
 	FCollisionObjectQueryParams Solid;
 	Solid.AddObjectTypesToQuery(ECC_WorldStatic);
 	Solid.AddObjectTypesToQuery(ECC_Pawn);
@@ -602,7 +602,8 @@ int32 UBSNetGuestHudWidget::PaintSight(const FGeometry& Geo, FSlateWindowElement
 	{
 		return Layer;
 	}
-	const FVector2f Mid = FVector2f(Geo.GetLocalSize()) * 0.5f;
+	FVector2f Mid = FVector2f(Geo.GetLocalSize()) * 0.5f;
+	Mid.Y *= 1.f + UBSHeroViewComponent::AimScreenDrop(GetOwningPlayer());
 	const float K = S * Sight.Size;
 	const float Rim = Sight.Outline * K;
 	const float Wide = FMath::Max(Sight.Width * K, 1.f);

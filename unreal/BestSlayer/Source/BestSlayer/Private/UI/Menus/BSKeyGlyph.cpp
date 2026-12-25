@@ -329,6 +329,22 @@ namespace BSKeyGlyphDetail
 		const TCHAR* const P = *Name;
 		return Name.Len() >= 3 && P[1] == ' ' && P[0] != ' ' && (Name.Len() == 3 || P[3] == ' ');
 	}
+
+	/** « L3 TENU » : la touche, puis le mot à côté. Rend la touche seule ; vide : pas de mot. */
+	FString HeldKey(const FString& Name)
+	{
+		const FString Tail(TEXT(" TENU"));
+		return Name.EndsWith(Tail) ? Name.Mid(0, Name.Len() - Tail.Len()) : FString();
+	}
+
+	float HeldWidth(const IBSMenuCanvas& C, float H)
+	{
+		const bool bBefore = C.bExactText;
+		C.bExactText = true;
+		const float W = C.TextWidth(FString(TEXT("TENU")), Letter(H, 0.56f));
+		C.bExactText = bBefore;
+		return W;
+	}
 }
 
 void BSKeyGlyph::SetPadShown(bool bPad) { BSKeyGlyphDetail::bPadShown = bPad; }
@@ -338,6 +354,7 @@ float BSKeyGlyph::Width(const IBSMenuCanvas& C, const FString& Name, float H, EP
 {
 	using namespace BSKeyGlyphDetail;
 	if (Name.IsEmpty()) { return 0.f; }
+	if (const FString Held = HeldKey(Name); !Held.IsEmpty()) { return Width(C, Held, H, Pad) + H * 0.25f + HeldWidth(C, H); }
 	if (IsRow(Name))
 	{
 		float W = 0.f;
@@ -352,6 +369,13 @@ void BSKeyGlyph::Draw(IBSMenuCanvas& C, float X, float MidY, const FString& Name
 	using namespace BSKeyGlyphDetail;
 	if (Name.IsEmpty() || Alpha <= 0.f) { return; }
 	const FBSMenuLayer Layer(C, Alpha);
+	if (const FString Held = HeldKey(Name); !Held.IsEmpty())
+	{
+		Draw(C, X, MidY, Held, H, 1.f, Pad, Press);
+		const float Word = HeldWidth(C, H);
+		Say(C, X + Width(C, Held, H, Pad) + H * 0.25f + Word * 0.5f, MidY, FString(TEXT("TENU")), Letter(H, 0.56f));
+		return;
+	}
 	if (IsRow(Name))
 	{
 		for (int32 I = 0; I < Name.Len(); I += 2)

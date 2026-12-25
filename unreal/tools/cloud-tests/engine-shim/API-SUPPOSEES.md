@@ -10,6 +10,12 @@ Lot « hud » (25/12/2026) :
 
 - `GameFramework/InputDeviceSubsystem.h` : UInputDeviceSubsystem::GetMostRecentlyUsedHardwareDevice, FHardwareDeviceIdentifier (InputClassName, HardwareDeviceIdentifier) ; `HAL/PlatformMisc.h` : FPlatformMisc::GetPlatformUserForUserIndex, FPlatformUserId (BSSettingsSubsystem.cpp ; page Epic de l'API Python relue). Sert seulement à deviner une manette PlayStation : en cas d'erreur, vider le corps de WatchPadFamily, le choix manuel des Options reste.
 
+Lot « caméra » (24/12/2026) :
+
+- `GameFramework/SpringArmComponent.h` : BlendLocations, virtuelle protégée redéfinie (BSHeroArmComponent.h) ; signature `(const FVector& DesiredArmLocation, const FVector& TraceHitLocation, bool bHitSomething, float DeltaTime)`, sans const (Epic l'a retiré à la demande du forum 275523)
+- `GameFramework/PlayerController.h` : HiddenPrimitiveComponents, `TArray<TWeakObjectPtr<UPrimitiveComponent>>` public (BSHeroLensComponent.cpp ; docs Epic 4.27 et 5.x)
+- `Components/SkinnedMeshComponent.h` : GetParentBone(FName), rend None à la racine ; `Components/SceneComponent.h` : IsAttachedTo (BSHeroLensComponent.cpp)
+
 Lot « livrable » (24/12/2026), les plus neuves d'abord :
 
 - `Windows/WindowsHWrapper.h` : GetActiveWindow, MonitorFromWindow, GetMonitorInfoW, MONITORINFOEXW, EnumDisplaySettingsW, DEVMODEW (BSScreenRate.cpp) ; user32 est déjà lié pour BSKeyboardLayout.cpp

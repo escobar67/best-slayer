@@ -1192,6 +1192,64 @@ BS_TEST(FBSRunHudScreensTest, "BestSlayer.Interface.ScreensDrawClean")
 }
 
 
+BS_TEST(FBSRunHudFaceDownTest, "BestSlayer.Interface.FaceDownCards")
+{
+	using namespace BSRunHudTestUtil;
+	// Épreuve « Face cachée » : une carte visible, marquée « Nouveau » ; des deux autres, la rareté et rien d'autre
+	const FPlay P(TEXT("fantassin"), {TEXT("lame_aiguisee")});
+	const TArray<FString> Ids = {TEXT("vitalite_epique"), TEXT("recharge_legendaire"), TEXT("puissance_epique")};
+	FBSRunOfferView V = Offer(P, Ids);
+	BS_EQ("trois cartes", V.Cards.Num(), 3);
+	V.Extras[0].bNew = true;
+	for (int32 I = 1; I < 3; ++I) { V.Extras[I].bFaceDown = true; }
+	FRecorder C;
+	BSRunOfferBoard::Paint(C, V);
+	BS_TRUE("écran propre", Fault(C, "hub_partie_cartes_cachees").IsEmpty());
+	BS_TRUE("la première se lit et porte sa marque", C.HasText(V.Cards[0].Name) && C.HasText(TEXT("Nouveau")));
+	for (int32 I = 1; I < 3; ++I)
+	{
+		BS_FALSE("le nom reste caché", C.HasText(V.Cards[I].Name));
+		for (const FString& Line : V.Cards[I].EffectLines) { BS_FALSE("l'effet aussi", C.HasText(Line)); }
+	}
+	BS_TRUE("on dit pourquoi", C.HasText(TEXT("Tu la verras en la prenant.")));
+
+	// Prise, elle reste lisible 1,2 s au moins et rend la main en 1,5 s au plus ; un appui passe
+	BS_TRUE("à lire : la carte cachée prise, pas les autres", BSRunOfferBoard::IsReveal(V.Extras, 1, false) && !BSRunOfferBoard::IsReveal(V.Extras, 0, false) && !BSRunOfferBoard::IsReveal(V.Extras, 1, true));
+	int32 Full = 0;
+	int32 Frames = 0;
+	for (float Age = 0.f; Age < BSRunOfferBoard::ExitLength(true); Age += 1.f / 60.f)
+	{
+		++Frames;
+		V.Exit = BSRunOfferBoard::ExitShare(Age, true);
+		V.Chosen = 1;
+		V.bReveal = true;
+		FRecorder Frame;
+		BSRunOfferBoard::Paint(Frame, V);
+		Full += V.Exit <= 0.5501f && Frame.HasText(V.Cards[1].Name) ? 1 : 0;
+		if (Frames == 40) { BS_TRUE("écran propre", Fault(Frame, "hub_partie_cartes_revelee").IsEmpty()); }
+	}
+	BS_TRUE("pleine et nommée 1,2 s au moins", Full >= 72);
+	BS_TRUE("rien ne traîne au-delà de 1,5 s", Frames <= 91 && BSRunOfferBoard::ExitShare(BSRunOfferBoard::RevealS, true) >= 0.999f);
+	BS_NEAR("un appui trop tôt, celui du choix, ne passe rien", BSRunOfferBoard::SkipReveal(0.1f, true), 0.1f, 0.f);
+	BS_TRUE("un appui ensuite la fait partir en moins de 0,2 s", BSRunOfferBoard::RevealS - BSRunOfferBoard::SkipReveal(0.4f, true) < 0.2f && BSRunOfferBoard::ExitShare(BSRunOfferBoard::SkipReveal(0.4f, true), true) < 0.56f);
+	BS_TRUE("une carte visible part comme avant", BSRunOfferBoard::ExitLength(false) == BSRunOfferBoard::ExitS && BSRunOfferBoard::SkipReveal(0.1f, false) == 0.1f);
+	V.bReveal = false;
+
+	// Prise, elle se montre ; celle d'un boss ne se cache jamais
+	V.Exit = 0.3f;
+	V.Chosen = 1;
+	FRecorder Taken;
+	BSRunOfferBoard::Paint(Taken, V);
+	BS_TRUE("révélée à la prise", Taken.HasText(V.Cards[1].Name) && !Taken.HasText(V.Cards[2].Name));
+	V.Exit = -1.f;
+	V.Chosen = -1;
+	V.bBoss = true;
+	FRecorder Boss;
+	BSRunOfferBoard::Paint(Boss, V);
+	BS_TRUE("récompense de boss visible", Boss.HasText(V.Cards[1].Name) && Boss.HasText(V.Cards[2].Name));
+	BS_PASS;
+}
+
 BS_TEST(FBSRunHudKeysTest, "BestSlayer.Interface.FirstMatchKeys")
 {
 	using namespace BSRunHudTestUtil;
@@ -1214,6 +1272,11 @@ BS_TEST(FBSRunHudKeysTest, "BestSlayer.Interface.FirstMatchKeys")
 		FBSRunHudView V = HudView(P);
 		V.Keys = BSRunHudFill::KeyRows(Lessons, World().Menu.Texts, KeysOf);
 		BS_EQ("sept gestes", V.Keys.Num(), 7);
+		// Unreal en ajoute un, le verrouillage de cible (reglages/tutorial.json) : le panneau doit le loger aussi
+		FBSRunHudKeyRow Lock;
+		Lock.Label = TEXT("Fixer une cible");
+		Lock.Keys.Add(TEXT("A"));
+		V.Keys.Add(Lock);
 		B.Update(V, 0.1f);
 		FRecorder Never(W);
 		B.Paint(Never, 1.f, 1.f);

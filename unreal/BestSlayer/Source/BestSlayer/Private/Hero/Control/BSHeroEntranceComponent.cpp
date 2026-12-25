@@ -4,9 +4,9 @@
 #include "BestSlayer.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
-#include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
+#include "Hero/Control/BSHeroDress.h"
 #include "Hero/Control/BSHeroPoseAnimInstance.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Presentation/BSModelPresenter.h"
@@ -79,7 +79,7 @@ void UBSHeroEntranceComponent::BeginPlay()
 	}
 	Lean.Load(Feedback);
 	if (Config.Load(HeroJson)) { Show.Setup(Config, Feedback); }
-	SeatAnimation(HeroJson);
+	SeatAnimation();
 }
 
 FName UBSHeroEntranceComponent::ResolveHeroId()
@@ -107,7 +107,7 @@ void UBSHeroEntranceComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
-void UBSHeroEntranceComponent::SeatAnimation(const FBSFlatJson& HeroJson)
+void UBSHeroEntranceComponent::SeatAnimation()
 {
 	const ACharacter* Hero = Cast<ACharacter>(GetOwner());
 	USkeletalMeshComponent* Mesh = Hero ? Hero->GetMesh() : nullptr;
@@ -118,12 +118,11 @@ void UBSHeroEntranceComponent::SeatAnimation(const FBSFlatJson& HeroJson)
 	{
 		return; // héros en formes simples : pas de squelette à mettre en scène
 	}
-	const TSharedPtr<FBSHeroPoseSetup> Built = MakeShared<FBSHeroPoseSetup>();
+	// Le présentateur a déjà posé l'étoffe (BSHeroDress) : ses réglages sont repris, la mise en scène s'y ajoute
+	UBSHeroPoseAnimInstance* Dressed = Cast<UBSHeroPoseAnimInstance>(Mesh->GetAnimInstance());
+	const TSharedPtr<FBSHeroPoseSetup> Built = Dressed && Dressed->GetSetup().IsValid()
+		? MakeShared<FBSHeroPoseSetup>(*Dressed->GetSetup()) : BSHeroDress::Build(HeroId.ToString(), *Mesh);
 	Built->Entrance = Config;
-	Built->Cape.Load(HeroJson);
-	Built->bCapeArm = Built->Cape.bEnabled;
-	// Décalage des rafales propre à chaque héros : deux capes voisines ne battent pas ensemble
-	Built->GustPhase = static_cast<float>(GetOwner()->GetUniqueID() % 64) * 0.1f;
 	TArray<UAnimSequence*> Used;
 	for (const FString& Name : Config.ClipNames())
 	{
@@ -139,15 +138,20 @@ void UBSHeroEntranceComponent::SeatAnimation(const FBSFlatJson& HeroJson)
 	}
 	PoseSetup = Built;
 
-	// Copié avant le remplacement : le lecteur précédent est détruit par SetAnimInstanceClass
-	UBSHeroPoseAnimInstance* Kept = NewObject<UBSHeroPoseAnimInstance>(Mesh);
-	Kept->TakeOver(*Before);
-	Mesh->SetAnimInstanceClass(UBSHeroPoseAnimInstance::StaticClass());
-	Body = Cast<UBSHeroPoseAnimInstance>(Mesh->GetAnimInstance());
-	if (UBSHeroPoseAnimInstance* Pose = Body.Get())
+	if (!Dressed)
 	{
-		Pose->TakeOver(*Kept);
-		Pose->Configure(PoseSetup, Used);
+		// Copié avant le remplacement : le lecteur précédent est détruit par SetAnimInstanceClass
+		UBSHeroPoseAnimInstance* Kept = NewObject<UBSHeroPoseAnimInstance>(Mesh);
+		Kept->TakeOver(*Before);
+		Mesh->SetAnimInstanceClass(UBSHeroPoseAnimInstance::StaticClass());
+		Dressed = Cast<UBSHeroPoseAnimInstance>(Mesh->GetAnimInstance());
+		if (Dressed) { Dressed->TakeOver(*Kept); }
+	}
+	Body = Dressed;
+	if (Dressed)
+	{
+		Dressed->Configure(PoseSetup, Used);
+		Dressed->ReadWind(); // l'arène a pu être posée depuis l'habillage
 		// La pose de cette image est calculée après cette mise en scène
 		Mesh->AddTickPrerequisiteComponent(this);
 	}

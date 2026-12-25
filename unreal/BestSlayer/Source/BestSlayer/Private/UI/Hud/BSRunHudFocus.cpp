@@ -97,7 +97,9 @@ void FBSRunHudFocus::Paint(IBSMenuCanvas& C, float X, float Y, float K, float Al
 	{
 		const float A = FMath::Clamp(SinceBack / 0.08f, 0.f, 1.f) * Fade(SinceBack - 0.5f, GlintS - 0.5f);
 		const float Side = 34.f * K;
-		const FBSMenuRect R{X + 44.f * K, Y + 26.f * K, Side, Side};
+		// Devant un boss aux bras levés, le viseur descend jusqu'à la lame : l'icône passe à sa gauche
+		const bool bLow = Y > IBSMenuCanvas::Height * 0.6f;
+		const FBSMenuRect R{bLow ? X - 44.f * K - Side : X + 44.f * K, Y + 26.f * K, Side, Side};
 		C.Box(R.Grow(2.f * K), Night.WithA(0.6f * A));
 		C.Image(Icons[Shown], R, {0.f, 0.f, 1.f, 1.f}, Hot.WithA(A));
 		Bar(C, {R.X, R.Bottom() + 3.f * K, Side, 2.f * K}, Bone.WithA(A));

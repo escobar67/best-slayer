@@ -50,7 +50,7 @@ void BSTrainingDraw::Crosshair(IBSMenuCanvas& C, const FBSTrainingAim& Aim, floa
 		return;
 	}
 	const float X = C.Width() * 0.5f;
-	const float Y = IBSMenuCanvas::Height * 0.5f;
+	const float Y = IBSMenuCanvas::Height * 0.5f * (1.f + Aim.Drop);
 	const float K = Aim.Size;
 	const float Rim = Aim.Outline * K;
 	const auto Bar = [&C, &Aim, Rim](float Cx, float Cy, float W, float H)

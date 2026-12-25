@@ -79,7 +79,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Partie") int32 Seed = 1;
 	/** Mutateurs imposés, séparés par des virgules (essai, capture) ; « off » : aucun ; vide : ceux tirés au sort par la partie. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Partie") FString Mutators;
-	/** Épreuves du Banc d'épreuve choisies à l'accueil (« t_hate,t_peau_nue ») : elles s'ajoutent au tirage. Solo seulement. */
+	/** Épreuves du Banc d'épreuve choisies à l'accueil (« t_face_cachee,t_derniers_mots ») : elles s'ajoutent au tirage. Solo seulement. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Partie") FString Epreuves;
 	/** Porte d'entrée du Contremaître. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Partie") TObjectPtr<AActor> BossDoor;

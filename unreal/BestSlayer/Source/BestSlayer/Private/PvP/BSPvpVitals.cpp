@@ -454,7 +454,7 @@ void FBSPvpVitals::DrawNear(IBSPvpCanvas& C) const
 	const float A = Frame.bDown || Frame.bQuitAsk ? 0.f : 1.f;
 	if (A <= 0.f) { return; }
 	const float X = C.Width() * 0.5f;
-	const float Y = ViewH * 0.5f;
+	const float Y = ViewH * 0.5f * (1.f + Frame.AimDrop); // devant un boss aux bras levés, le viseur descend
 	BSPvpDraw::OnMenus(C, [&](IBSMenuCanvas& Menu) { Focus.Paint(Menu, X, Y, 1.f, A, bReduceMotion, false); });
 	if (NearLife > 0.01f)
 	{
@@ -474,7 +474,7 @@ void FBSPvpVitals::DrawAim(IBSPvpCanvas& C) const
 	{
 		return;
 	}
-	const FBSMenuPoint Mid{C.Width() * 0.5f, ViewH * 0.5f};
+	const FBSMenuPoint Mid{C.Width() * 0.5f, ViewH * 0.5f * (1.f + Frame.AimDrop)};
 	const float K = A.Size;
 	const float Rim = A.OutlinePx * K;
 	const FBSMenuColor Light = A.Color.WithA(Alpha);

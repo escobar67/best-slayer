@@ -345,12 +345,11 @@ void FBSMenuHome::PaintBench(IBSMenuCanvas& C) const
 			C.Box({R.X, R.Y, 3.f, R.H}, SteelLight);
 		}
 		C.Frame(R, 1.f, (It.Glow > 0.5f ? SteelLight : Steel).WithA(0.18f + 0.6f * It.Glow));
-		// Un cran par poinçon, plein quand l'épreuve est prise
+		// Un coup de poinçon par poinçon : en creux dans la plaque, puis frappé quand l'épreuve est prise
 		for (int32 D = 0; D < Trial.Stamps; ++D)
 		{
-			const FBSMenuRect Notch{R.X + 26.f + 16.f * static_cast<float>(D), R.Y + 22.f, 9.f, 30.f};
-			if (It.bOn) { C.Box(Notch, SteelLight); }
-			else { C.Frame(Notch, 1.5f, Dim.WithA(0.8f)); }
+			const float Side = Trial.Stamps > 1 ? 13.f * (D == 0 ? -1.f : 1.f) : 0.f;
+			BSMenuDraw::Punch(C, {R.X + 43.f + Side, R.Y + R.H * 0.5f}, 34.f, It.bOn ? 1.f : 0.f);
 		}
 		C.TextFit(R.X + 84.f, R.Y + 33.f, R.W - 104.f, Trial.Label, BSMenuDraw::Strong(22.f, !It.bEnabled ? Dim : (It.bOn || It.Glow > 0.5f ? Ink : Soft)));
 		C.TextFit(R.X + 84.f, R.Y + 59.f, R.W - 104.f, It.bEnabled ? Trial.Text : WhyIdle(Trial), BSMenuDraw::Body(19.f, It.bOn ? Soft : Dim), 18.f);
@@ -814,6 +813,7 @@ void FBSMenuHome::PaintSetup(IBSMenuCanvas& C) const
 		const float Top = R.Bottom() - 16.f - 22.f * static_cast<float>(Rows - 1);
 		C.TextFit(R.X + 18.f, Top - 25.f, R.W - 36.f, M->Label, BSMenuDraw::Title(31.f, Ink.WithA(It.bEnabled ? 1.f : 0.65f)), 24.f);
 		C.Paragraph(R.X + 18.f, Top, R.W - 36.f, Line, Small, 22.f, 3);
+		if (It.bEnabled && Profile.Hearth.IsNew(FString(TEXT("arene")), M->Id)) { BSMenuDraw::NewTag(C, R.Right() - 10.f, R.Y + 33.f); }
 		C.Frame(R, 1.f, Steel.WithA(0.2f + 0.4f * G));
 		if (It.bOn)
 		{

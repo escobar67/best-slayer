@@ -82,6 +82,8 @@ struct BESTSLAYER_API FBSPvpVitalsFrame
 	/** Viseur montré ; ennemi visé et à portée ; secondes depuis la dernière attaque. */
 	bool bAim = true;
 	bool bAimed = false;
+	/** Place du viseur sous le centre (part de la demi-hauteur) quand un boss lève les bras. */
+	float AimDrop = 0.f;
 	/** Forge ouverte : les flèches de danger s'arrêtent avant son panneau. */
 	bool bForgeOpen = false;
 	float SinceAttackS = 100.f;

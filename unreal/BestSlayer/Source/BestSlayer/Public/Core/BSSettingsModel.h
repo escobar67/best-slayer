@@ -153,6 +153,12 @@ struct FBSGameSettings
 	int32 Cinematic = 0;
 	bool bAimCursor = true;
 	bool bAimAssist = true;
+	/** Verrouillage de cible : 0 appuyer pour prendre et lâcher, 1 tenir, 2 désactivé (jamais imposé). */
+	int32 LockMode = 0;
+	/** Cible verrouillée abattue : la suivante est prise toute seule. */
+	bool bLockNext = true;
+	/** La caméra recule et se relève pour garder un boss géant entier. */
+	bool bBossFraming = true;
 	/** Solo : les niveaux gagnés attendent la touche « ouvrir une offre » au lieu de couper le combat. */
 	bool bOfferReserve = true;
 	/** Essai : plafond de dégâts par seconde au lieu de la longue invulnérabilité. */
@@ -232,6 +238,9 @@ namespace BSSettingsModel
 		V.Choice("gameplay", "cinematic_camera", S.Cinematic, {"full", "reduced", "off"});
 		V.Flag("gameplay", "aim_cursor", S.bAimCursor);
 		V.Flag("gameplay", "aim_assist", S.bAimAssist);
+		V.Choice("gameplay", "target_lock", S.LockMode, {"toggle", "hold", "off"});
+		V.Flag("gameplay", "target_lock_next", S.bLockNext);
+		V.Flag("gameplay", "boss_framing", S.bBossFraming);
 		V.Flag("gameplay", "offer_reserve", S.bOfferReserve);
 		V.Flag("gameplay", "damage_cap", S.bDamageCap);
 		// Bornes les plus larges entre hud.json et l'écran des options : aucune valeur proposée au joueur n'est refusée

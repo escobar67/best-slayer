@@ -256,7 +256,11 @@ int32 FBSTextFit::Solve()
 			}
 			// À cheval sur le bord d'une plaque : la mise en page a poussé ce texte dehors
 			bAstride = bAstride || (J < At[I] && bPlate && C.Color.A >= 0.1f && C.R.H >= 20.f && C.R.W >= 40.f && Touch(Home, C.R, -2.f));
-			if (C.Color.A >= 0.1f && Touch(Now[I], C.R, 0.f) && !Touch(Home, C.R, 0.f)) { Walls.Add(C.R); }
+			if (C.Color.A < 0.1f || Touch(Home, C.R, 0.f)) { continue; }
+			// Un mot agrandi garde 8 px avec son voisin de gauche ou de droite (curseur, icône), s'il les avait
+			const FBSMenuRect Wide{C.R.X - 8.f, C.R.Y, C.R.W + 16.f, C.R.H};
+			const FBSMenuRect& Wall = Touch(Home, Wide, 0.f) ? C.R : Wide;
+			if (Touch(Now[I], Wall, 0.f)) { Walls.Add(Wall); }
 		}
 		if (Quiet(L)) { continue; }
 		const bool bHomeInside = Inside(Home, Frame, 1.f);
