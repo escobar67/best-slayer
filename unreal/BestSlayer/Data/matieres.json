@@ -1529,6 +1529,266 @@
 				"teinte": "#6E6A66",
 				"force": {}
 			}
+		},
+		"arpenteur": {
+			"_signature": "Instrument de mesure : acier gradué affûté, arc et bagues de laiton terni, lanières et voile brûlés.",
+			"emplacements": {
+				"A": {
+					"planche": "acier_affute",
+					"famille": "fer",
+					"carreau_cm": 80,
+					"relief": 0.5,
+					"ton_couleur": 0.35,
+					"ton_rugosite": 0.12,
+					"usure": 0.035,
+					"arete": 0.45,
+					"creux": 0.5,
+					"metal": 0.6,
+					"nu": {
+						"teinte": "#B4B0AA",
+						"rugosite": 0.38,
+						"metal": 1
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 0.985,
+						"rugosite_decalage": 0.0,
+						"compense": 0.935,
+						"metal": 0.609
+					}
+				},
+				"B": {
+					"planche": "laiton_gradue",
+					"famille": "laiton",
+					"carreau_cm": 60,
+					"relief": 0.4,
+					"ton_couleur": 0.25,
+					"ton_rugosite": 0.1,
+					"usure": 0.03,
+					"arete": 0.45,
+					"creux": 0.45,
+					"metal": 0.7,
+					"nu": {
+						"teinte": "#D9B274",
+						"rugosite": 0.38,
+						"metal": 1
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 1.0,
+						"rugosite_decalage": 0.0,
+						"compense": 0.94,
+						"metal": 0.711
+					}
+				},
+				"C": {
+					"planche": "drap_brule",
+					"famille": "tissu",
+					"carreau_cm": 70,
+					"relief": 0.7,
+					"ton_couleur": 0.35,
+					"ton_rugosite": 0.05,
+					"usure": 0,
+					"arete": 0,
+					"creux": 0.5,
+					"metal": 0,
+					"nu": {
+						"teinte": "#1A120E",
+						"rugosite": 0.95,
+						"metal": 0
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 0.825,
+						"rugosite_decalage": 0.046,
+						"compense": 0.994,
+						"metal": 0
+					}
+				}
+			},
+			"macro": {
+				"cm": 70,
+				"force": 0.2
+			},
+			"crasse": "#6B5F55",
+			"coule": {
+				"teinte": "#120C08",
+				"force": 0,
+				"rugosite": 0.35
+			},
+			"poudre": {
+				"teinte": "#6E6A66",
+				"force": {}
+			},
+			"niveau": "simple"
+		},
+		"bourdon": {
+			"_signature": "Cloche de bronze martelée, tôles de fer rivetées, bandages de toile.",
+			"emplacements": {
+				"A": {
+					"planche": "cuivre_ronge",
+					"famille": "cuivre",
+					"carreau_cm": 110,
+					"relief": 0.7,
+					"ton_couleur": 0.4,
+					"ton_rugosite": 0.12,
+					"usure": 0.03,
+					"arete": 0.4,
+					"creux": 0.55,
+					"metal": 0.6,
+					"nu": {
+						"teinte": "#B5714A",
+						"rugosite": 0.42,
+						"metal": 0.95
+					},
+					"accord": {
+						"gain": 1.301,
+						"saturation": 1.0,
+						"rugosite_echelle": 1.0,
+						"rugosite_decalage": 0.0,
+						"compense": 0.807,
+						"metal": 0.609
+					}
+				},
+				"B": {
+					"planche": "fer_martele",
+					"famille": "fer",
+					"carreau_cm": 90,
+					"relief": 0.7,
+					"ton_couleur": 0.35,
+					"ton_rugosite": 0.12,
+					"usure": 0.035,
+					"arete": 0.45,
+					"creux": 0.5,
+					"metal": 0.55,
+					"nu": {
+						"teinte": "#A8A29C",
+						"rugosite": 0.42,
+						"metal": 1
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 1.0,
+						"rugosite_decalage": 0.0,
+						"compense": 0.972,
+						"metal": 0.554
+					}
+				},
+				"C": {
+					"planche": "drap_brule",
+					"famille": "tissu",
+					"carreau_cm": 80,
+					"relief": 0.7,
+					"ton_couleur": 0.35,
+					"ton_rugosite": 0.05,
+					"usure": 0,
+					"arete": 0,
+					"creux": 0.5,
+					"metal": 0,
+					"nu": {
+						"teinte": "#1A120E",
+						"rugosite": 0.95,
+						"metal": 0
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 0.736,
+						"rugosite_decalage": 0.149,
+						"compense": 1.076,
+						"metal": 0
+					}
+				}
+			},
+			"macro": {
+				"cm": 90,
+				"force": 0.2
+			},
+			"crasse": "#5F544A",
+			"coule": {
+				"teinte": "#1E2A1C",
+				"force": 0.18,
+				"rugosite": 0.4
+			},
+			"poudre": {
+				"teinte": "#6E6A66",
+				"force": {}
+			},
+			"niveau": "simple"
+		},
+		"glaneur": {
+			"_signature": "Chiffonnier de ferraille : hotte de tôles récupérées, masque de fer blanchi, toile et cuir.",
+			"emplacements": {
+				"A": {
+					"planche": "ferraille_compactee",
+					"famille": "fer",
+					"carreau_cm": 90,
+					"relief": 0.7,
+					"ton_couleur": 0.35,
+					"ton_rugosite": 0.12,
+					"usure": 0.04,
+					"arete": 0.45,
+					"creux": 0.5,
+					"metal": 0.5,
+					"nu": {
+						"teinte": "#A8A29C",
+						"rugosite": 0.42,
+						"metal": 1
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 0.776,
+						"rugosite_decalage": 0.12,
+						"compense": 0.9,
+						"metal": 0.503
+					}
+				},
+				"C": {
+					"planche": "drap_brule",
+					"famille": "tissu",
+					"carreau_cm": 70,
+					"relief": 0.7,
+					"ton_couleur": 0.35,
+					"ton_rugosite": 0.05,
+					"usure": 0,
+					"arete": 0,
+					"creux": 0.5,
+					"metal": 0,
+					"nu": {
+						"teinte": "#1A120E",
+						"rugosite": 0.95,
+						"metal": 0
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 0.795,
+						"rugosite_decalage": 0.091,
+						"compense": 1.019,
+						"metal": 0
+					}
+				}
+			},
+			"macro": {
+				"cm": 80,
+				"force": 0.2
+			},
+			"crasse": "#6B5F55",
+			"coule": {
+				"teinte": "#2A160C",
+				"force": 0.12,
+				"rugosite": 0.45
+			},
+			"poudre": {
+				"teinte": "#6E6A66",
+				"force": {}
+			},
+			"niveau": "simple"
 		}
 	}
 }
