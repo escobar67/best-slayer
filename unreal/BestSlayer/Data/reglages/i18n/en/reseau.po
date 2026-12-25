@@ -1,0 +1,311 @@
+# Textes anglais propres à Unreal : Coop en ligne et Débordement. Le français est la clé. Mode d'emploi : ../README.md
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Tu en as déjà le maximum : choisis une autre carte"
+msgstr "You already have the maximum: pick another card"
+
+msgid "Plus de relance"
+msgstr "No rerolls left"
+
+msgid "Les cartes viennent de changer : choisis de nouveau"
+msgstr "The cards just changed: pick again"
+
+msgid "L'étal vient de changer"
+msgstr "The stall just changed"
+
+msgid "Réservé à l'hôte pour l'instant"
+msgstr "Host only for now"
+
+msgid "Ta réserve"
+msgstr "Your reserve"
+
+msgid "%s, à relever · %d m"
+msgstr "%s, needs a revive · %d m"
+
+msgid "%s rejoint le salon"
+msgstr "%s joined the lobby"
+
+msgid "%s est de retour"
+msgstr "%s is back"
+
+msgid "%s quitte la partie"
+msgstr "%s left the run"
+
+msgid "Connexion rétablie"
+msgstr "Connection restored"
+
+msgid "La partie commence dès que tout le monde a chargé."
+msgstr "The run starts as soon as everyone has loaded."
+
+msgid "tenu"
+msgstr "hold"
+
+msgid "Le Débordement n'a pas pu démarrer. Le reste du jeu n'est pas touché."
+msgstr "The Overflow couldn't start. The rest of the game isn't affected."
+
+msgid "le mode"
+msgstr "the mode"
+
+msgid "la difficulté"
+msgstr "the difficulty"
+
+msgid "la carte"
+msgstr "the map"
+
+msgid "Pas de réponse. Réessaie."
+msgstr "No answer. Try again."
+
+msgid "Le presse-papiers ne contient pas d'adresse."
+msgstr "There's no address in the clipboard."
+
+msgid "{name} est parti."
+msgstr "{name} left."
+
+msgid "L'hôte t'a retiré du salon."
+msgstr "The host removed you from the lobby."
+
+msgid "Tous les invités sont partis : départ annulé."
+msgstr "All guests have left: launch cancelled."
+
+msgid "La liaison avec l'hôte est perdue. Tes gains de cette partie sont gardés."
+msgstr "The link to the host is lost. What you earned this run is kept."
+
+msgid "Départ…"
+msgstr "Leaving…"
+
+msgid "Facultatif. Sans nom, tu es J1, J2, J3 ou J4."
+msgstr "Optional. With no name, you're P1, P2, P3 or P4."
+
+msgid "Ouvrir un salon"
+msgstr "Open a lobby"
+
+msgid "Ouverture du salon…"
+msgstr "Opening the lobby…"
+
+msgid "Tu choisis la partie, tes amis te rejoignent."
+msgstr "You choose the run, your friends join you."
+
+msgid "Masquer"
+msgstr "Hide"
+
+msgid "Afficher"
+msgstr "Show"
+
+msgid "Connexion…"
+msgstr "Connecting…"
+
+msgid "Chiffres"
+msgstr "Digits"
+
+msgid "Lettres et crochets"
+msgstr "Letters and brackets"
+
+msgid "Lettres"
+msgstr "Letters"
+
+msgid "Coller"
+msgstr "Paste"
+
+msgid "Tout effacer"
+msgstr "Clear all"
+
+msgid "Effacer"
+msgstr "Delete"
+
+msgid "Valider"
+msgstr "Confirm"
+
+msgid "Choisir et se dire prêt"
+msgstr "Choose and ready up"
+
+msgid "L'hôte est prévenu…"
+msgstr "The host has been told…"
+
+msgid "Changer de héros"
+msgstr "Switch hero"
+
+msgid "Masquer l'adresse Internet"
+msgstr "Hide Internet address"
+
+msgid "Afficher l'adresse Internet"
+msgstr "Show Internet address"
+
+msgid "Lancement…"
+msgstr "Starting…"
+
+msgid "L'hôte a changé %s."
+msgstr "The host changed %s."
+
+msgid "Retirer %s ?"
+msgstr "Remove %s?"
+
+msgid "Sa place redevient libre. L'adresse du salon ne change pas : un retour reste possible."
+msgstr "Their slot opens up. The lobby address stays the same: they can come back."
+
+msgid "Retirer du salon"
+msgstr "Remove from lobby"
+
+msgid "Quitter le salon ?"
+msgstr "Leave the lobby?"
+
+msgid "La partie se lance sans toi. Tu ne pourras pas la rejoindre en cours."
+msgstr "The run is starting without you. You won't be able to join midway."
+
+msgid "Ta place redevient libre. Tu pourras revenir par la même adresse."
+msgstr "Your slot opens up. You can come back with the same address."
+
+msgid "Jusqu'à quatre joueurs contre les mêmes vagues. L'un ouvre le salon, les autres le rejoignent par son adresse."
+msgstr "Up to four players against the same waves. One opens the lobby, the others join with its address."
+
+msgid "Ton nom"
+msgstr "Your name"
+
+msgid "Sans nom"
+msgstr "No name"
+
+msgid "Rejoindre un ami"
+msgstr "Join a friend"
+
+msgid "Connexion à l'hôte…"
+msgstr "Connecting to host…"
+
+msgid "%d sur %d"
+msgstr "%d of %d"
+
+msgid "Ton salon"
+msgstr "Your lobby"
+
+msgid "Salon rejoint"
+msgstr "Lobby joined"
+
+msgid "joueurs : %s"
+msgstr "players: %s"
+
+msgid "L'adresse à donner à tes amis est à l'étape suivante."
+msgstr "The address to give your friends is on the next step."
+
+msgid "Partie finie. Change de héros si tu veux, puis relance."
+msgstr "Run over. Switch heroes if you like, then start again."
+
+msgid "Partie finie. Change de héros si tu veux, puis redis-toi prêt."
+msgstr "Run over. Switch heroes if you like, then ready up again."
+
+msgid "Place libre, tenue par un bot"
+msgstr "Open slot, held by a bot"
+
+msgid "Place libre"
+msgstr "Open slot"
+
+msgid "PRÊT"
+msgstr "READY"
+
+msgid "Retrait…"
+msgstr "Removing…"
+
+msgid "Héros inconnu"
+msgstr "Unknown hero"
+
+msgid "À donner à tes amis"
+msgstr "Give this to your friends"
+
+msgid "Même réseau"
+msgstr "Same network"
+
+msgid "Réseau privé"
+msgstr "Private network"
+
+msgid "Par Internet"
+msgstr "Over the Internet"
+
+msgid "Internet injoignable"
+msgstr "Internet unreachable"
+
+msgid "Copiée"
+msgstr "Copied"
+
+msgid "Copier l'adresse"
+msgstr "Copy address"
+
+msgid "Ouverture du port sur ta box…"
+msgstr "Opening the port on your router…"
+
+msgid "Port ouvert sur ta box : tes amis peuvent passer par Internet."
+msgstr "Port open on your router: your friends can join over the Internet."
+
+msgid "Ton opérateur bloque l'accès par Internet. Avec Tailscale ou ZeroTier chez chacun, donne l'adresse du réseau privé."
+msgstr "Your provider blocks access from the Internet. With Tailscale or ZeroTier on every PC, share the private network address."
+
+msgid "Deux box se suivent : pas d'accès par Internet. Avec Tailscale ou ZeroTier chez chacun, donne l'adresse du réseau privé."
+msgstr "Two routers in a row: no access from the Internet. With Tailscale or ZeroTier on every PC, share the private network address."
+
+msgid "Par Internet, ouvre toi-même le port UDP sur ta box, ou passe par Tailscale ou ZeroTier."
+msgstr "To play over the Internet, open the UDP port on your router yourself, or use Tailscale or ZeroTier."
+
+msgid "Les deux camps"
+msgstr "Both sides"
+
+msgid "L'équipe"
+msgstr "The team"
+
+msgid "Partie finie, l'équipe est toujours là."
+msgstr "Run over, the team is still here."
+
+msgid "Liaison lente, %d ms"
+msgstr "Slow link, %d ms"
+
+msgid "Liaison %d ms"
+msgstr "Link %d ms"
+
+msgid "Contre"
+msgstr "Versus"
+
+msgid "La partie"
+msgstr "The run"
+
+msgid "Tu es prêt"
+msgstr "You're ready"
+
+msgid "L'hôte lance la partie quand toute l'équipe a choisi."
+msgstr "The host starts the run once the whole team has chosen."
+
+msgid "Ctrl V"
+msgstr "Ctrl V"
+
+msgid "Quitter la partie"
+msgstr "Leave the run"
+
+msgid "Ta place est gardée encore %d s."
+msgstr "Your slot is held for %d more s."
+
+msgid "Le délai est passé : l'hôte peut libérer ta place."
+msgstr "Time's up: the host can free your slot."
+
+msgid "Si tu quittes, tes gains de cette partie restent acquis."
+msgstr "If you leave, you keep what you earned this run."
+
+msgid "Retour à l'accueil…"
+msgstr "Back to main menu…"
+
+msgid "Le délai est passé, ta place est libérée. Tes gains sont gardés."
+msgstr "Time's up, your slot has been freed. What you earned is kept."
+
+msgid "Quitter la partie ?"
+msgstr "Leave the run?"
+
+msgid "Attendre"
+msgstr "Wait"
+
+msgid "Connexion perdue"
+msgstr "Connection lost"
+
+msgid "Reconnexion à l'hôte. Ta place est gardée encore %d s."
+msgstr "Reconnecting to host. Your slot is held for %d more s."
+
+msgid "Reconnexion à l'hôte…"
+msgstr "Reconnecting to host…"
+
+msgid "Reconnecté"
+msgstr "Reconnected"

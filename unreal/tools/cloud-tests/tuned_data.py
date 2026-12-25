@@ -84,4 +84,5 @@ def main():
         out.write_text(json.dumps(value, ensure_ascii=False), "utf-8")
 
 
-main()
+if __name__ == "__main__":
+    main()

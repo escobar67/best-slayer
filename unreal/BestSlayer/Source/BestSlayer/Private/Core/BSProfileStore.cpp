@@ -1,4 +1,5 @@
 #include "Core/BSProfileStore.h"
+#include "Core/BSLangue.h"
 
 #include <algorithm>
 #include <cmath>
@@ -375,7 +376,7 @@ bool FBSProfileStore::StillOwner()
 	bOwnsLock = false;
 	bReadOnly = true;
 	bMayRetake = true;
-	Notify(TEXT("Le jeu a été ouvert ailleurs pendant une pause : tes parties seront enregistrées quand l'autre sera fermé."));
+	Notify(BS_TR("Le jeu a été ouvert ailleurs pendant une pause : tes parties seront enregistrées quand l'autre sera fermé."));
 	return false;
 }
 
@@ -462,7 +463,7 @@ void FBSProfileStore::Retake()
 	bQuiet = false;
 	if (!bReadOnly)
 	{
-		Notify(TEXT("Ta sauvegarde est de nouveau disponible : ta progression est enregistrée."));
+		Notify(BS_TR("Ta sauvegarde est de nouveau disponible : ta progression est enregistrée."));
 	}
 }
 
@@ -568,7 +569,7 @@ void FBSProfileStore::Load(const std::string* Foreign)
 	bMayRetake = bReadOnly;
 	if (bReadOnly)
 	{
-		Notify(TEXT("Le jeu est déjà ouvert : tes parties seront enregistrées quand l'autre sera fermé."));
+		Notify(BS_TR("Le jeu est déjà ouvert : tes parties seront enregistrées quand l'autre sera fermé."));
 	}
 	else
 	{
@@ -590,14 +591,14 @@ void FBSProfileStore::Load(const std::string* Foreign)
 		bReadOnly = true;
 		bMayRetake = true;
 		ReleaseLock();
-		Notify(TEXT("Ta sauvegarde est tenue par un autre programme : tes parties seront enregistrées dès qu'elle sera libre."));
+		Notify(BS_TR("Ta sauvegarde est tenue par un autre programme : tes parties seront enregistrées dès qu'elle sera libre."));
 	}
 	if (Config.Meta.Num() == 0)
 	{
 		// Sans meta.json, compléter le profil viderait les objectifs du joueur
 		bReadOnly = true;
 		bMayRetake = false;
-		Notify(TEXT("Il manque des fichiers au jeu : rien ne sera enregistré, pour protéger ta progression. Vérifie l'installation."));
+		Notify(BS_TR("Il manque des fichiers au jeu : rien ne sera enregistré, pour protéger ta progression. Vérifie l'installation."));
 	}
 	FBSSaveValue Waiting;
 	if (!bReadOnly && !HasSound() && ReadSealed(TempFile, Waiting))
@@ -610,7 +611,7 @@ void FBSProfileStore::Load(const std::string* Foreign)
 		}
 		if (Disk.Rename(TempFile, ProfileFile))
 		{
-			Notify(TEXT("Ta sauvegarde était abîmée : la copie la plus récente a été restaurée."));
+			Notify(BS_TR("Ta sauvegarde était abîmée : la copie la plus récente a été restaurée."));
 		}
 	}
 	bool bAnyFile = false;
@@ -639,7 +640,7 @@ void FBSProfileStore::Load(const std::string* Foreign)
 			bReadOnly = true;
 			bMayRetake = false;
 			Profile = Data;
-			Notify(TEXT("Ce profil vient d'une version plus récente du jeu : il est ouvert en lecture seule."));
+			Notify(BS_TR("Ce profil vient d'une version plus récente du jeu : il est ouvert en lecture seule."));
 		}
 		else
 		{
@@ -647,7 +648,7 @@ void FBSProfileStore::Load(const std::string* Foreign)
 			Complete();
 			if (bImport)
 			{
-				Notify(TEXT("Ton profil de la version Godot a été repris : statistiques, maîtrise et déblocages sont là."));
+				Notify(BS_TR("Ton profil de la version Godot a été repris : statistiques, maîtrise et déblocages sont là."));
 			}
 			if (Before < SchemaVersion || bLeft || bImport)
 			{
@@ -656,7 +657,7 @@ void FBSProfileStore::Load(const std::string* Foreign)
 		}
 		if (K > 0 && !bHeld && !bLeft)
 		{
-			Notify(TEXT("Ta sauvegarde était abîmée : la copie de secours la plus récente a été restaurée."));
+			Notify(BS_TR("Ta sauvegarde était abîmée : la copie de secours la plus récente a été restaurée."));
 		}
 	}
 	if (!bFound)
@@ -666,7 +667,7 @@ void FBSProfileStore::Load(const std::string* Foreign)
 		{
 			Profile = Migrate(Data, Config.Meta);
 			Complete();
-			Notify(TEXT("Ton profil de la version Godot a été repris : statistiques, maîtrise et déblocages sont là."));
+			Notify(BS_TR("Ton profil de la version Godot a été repris : statistiques, maîtrise et déblocages sont là."));
 			Save("import_godot");
 		}
 		else
@@ -674,7 +675,7 @@ void FBSProfileStore::Load(const std::string* Foreign)
 			if (Disk.Exists(ProfileFile) && !bReadOnly)
 			{
 				SetCorruptAside();
-				Notify(TEXT("Ta sauvegarde était illisible : un nouveau profil a été créé (l'ancien fichier est conservé)."));
+				Notify(BS_TR("Ta sauvegarde était illisible : un nouveau profil a été créé (l'ancien fichier est conservé)."));
 			}
 			Profile = Blank();
 			Complete();
@@ -815,7 +816,7 @@ bool FBSProfileStore::Save(const std::string& Reason)
 	{
 		if (!bAgain)
 		{
-			Fail(bWritten ? TEXT("Impossible de remplacer la sauvegarde") : TEXT("Impossible d'écrire la sauvegarde"));
+			Fail(bWritten ? BS_TR("Impossible de remplacer la sauvegarde") : BS_TR("Impossible d'écrire la sauvegarde"));
 		}
 		return false;
 	}
@@ -833,7 +834,7 @@ bool FBSProfileStore::Save(const std::string& Reason)
 	}
 	if (bAgain)
 	{
-		Notify(TEXT("Ta progression est de nouveau enregistrée."));
+		Notify(BS_TR("Ta progression est de nouveau enregistrée."));
 	}
 	return true;
 }
@@ -1127,9 +1128,9 @@ void FBSProfileStore::RecordMatch(EBSMatchResult Result, const FBSMatchMeasures&
 	if (!KeepMatches("match_" + BSMetaModel::ResultId(Result)) && bReadOnly)
 	{
 		// Sans reprise possible, le dire à chaque partie : l'annonce du lancement est loin
-		Notify(bMayRetake ? TEXT("Partie pas encore enregistrée : elle le sera quand ta sauvegarde sera libre. Ne ferme pas le jeu avant.")
-			: (Config.Meta.Num() == 0 ? TEXT("Partie non enregistrée : il manque des fichiers au jeu.")
-				: TEXT("Partie non enregistrée : ton profil vient d'une version plus récente du jeu.")));
+		Notify(bMayRetake ? BS_TR("Partie pas encore enregistrée : elle le sera quand ta sauvegarde sera libre. Ne ferme pas le jeu avant.")
+			: (Config.Meta.Num() == 0 ? BS_TR("Partie non enregistrée : il manque des fichiers au jeu.")
+				: BS_TR("Partie non enregistrée : ton profil vient d'une version plus récente du jeu.")));
 	}
 }
 
@@ -1251,7 +1252,7 @@ bool FBSProfileStore::SaveSuspend(const FBSSaveValue& Data)
 {
 	if (bReadOnly || !Data.IsObject())
 	{
-		Notify(TEXT("Impossible de suspendre : ta sauvegarde n'est pas accessible. La partie continue."));
+		Notify(BS_TR("Impossible de suspendre : ta sauvegarde n'est pas accessible. La partie continue."));
 		return false;
 	}
 	FBSSaveValue Full = Data;
@@ -1266,7 +1267,7 @@ bool FBSProfileStore::SaveSuspend(const FBSSaveValue& Data)
 	{
 		// La partie continue : un « .tmp » complet ne doit pas revenir au prochain lancement
 		ClearFile(std::string(BSProfileStoreDetail::SuspendFile) + ".tmp");
-		Notify(TEXT("La partie n'a pas pu être suspendue : le disque refuse l'écriture. Elle continue."));
+		Notify(BS_TR("La partie n'a pas pu être suspendue : le disque refuse l'écriture. Elle continue."));
 		return false;
 	}
 	MatchId.clear();
@@ -1284,7 +1285,7 @@ FBSSaveValue FBSProfileStore::ReadSuspend()
 	}
 	if (bReadOnly)
 	{
-		Notify(TEXT("La partie suspendue ne peut pas être reprise : ta sauvegarde n'est pas accessible."));
+		Notify(BS_TR("La partie suspendue ne peut pas être reprise : ta sauvegarde n'est pas accessible."));
 		return FBSSaveValue();
 	}
 	FBSSaveValue Data;
@@ -1292,25 +1293,25 @@ FBSSaveValue FBSProfileStore::ReadSuspend()
 	if (!Disk.Read(BSProfileStoreDetail::SuspendFile, Bytes))
 	{
 		// Tenue par un autre programme, pas abîmée
-		Notify(TEXT("La partie suspendue ne peut pas être lue pour l'instant : son fichier est bloqué. Réessaie."));
+		Notify(BS_TR("La partie suspendue ne peut pas être lue pour l'instant : son fichier est bloqué. Réessaie."));
 		return FBSSaveValue();
 	}
 	const bool bSound = BSSaveJson::Unseal(Bytes, Data);
 	const FBSSaveValue Raw = SuspendInfo();
 	if (bSound && !IsSameGame(Data))
 	{
-		Notify(TEXT("Le jeu a été mis à jour : cette partie ne peut plus être reprise. Elle ne compte pas comme un abandon."));
+		Notify(BS_TR("Le jeu a été mis à jour : cette partie ne peut plus être reprise. Elle ne compte pas comme un abandon."));
 		return FBSSaveValue();
 	}
 	if (!bSound)
 	{
 		if (!Disk.Remove(BSProfileStoreDetail::SuspendFile))
 		{
-			Notify(TEXT("La partie suspendue ne peut pas être reprise : son fichier est bloqué."));
+			Notify(BS_TR("La partie suspendue ne peut pas être reprise : son fichier est bloqué."));
 			return FBSSaveValue();
 		}
 		CountUnplayed(Raw);
-		Notify(TEXT("La partie suspendue ne peut pas être reprise (fichier modifié ou abîmé) : elle compte comme un abandon."));
+		Notify(BS_TR("La partie suspendue ne peut pas être reprise (fichier modifié ou abîmé) : elle compte comme un abandon."));
 		return FBSSaveValue();
 	}
 	return Data;

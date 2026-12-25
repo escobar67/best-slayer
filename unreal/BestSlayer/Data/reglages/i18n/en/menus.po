@@ -1,0 +1,1307 @@
+# Textes anglais propres à Unreal : Accueil, options, pause, fin de partie, sauvegarde, crédits. Le français est la clé. Mode d'emploi : ../README.md
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "héros %s"
+msgstr "hero %s"
+
+msgid "titre « %s »"
+msgstr "title “%s”"
+
+msgid "Stick gauche"
+msgstr "Left stick"
+
+msgid "Stick droit"
+msgstr "Right stick"
+
+msgid "Se déplacer"
+msgstr "Move"
+
+msgid "Viser"
+msgstr "Aim"
+
+msgid "Acheter à l'étal"
+msgstr "Buy at the stall"
+
+msgid "Pause"
+msgstr "Pause"
+
+msgid "%s  ·  %s  ·  %s"
+msgstr "%s  ·  %s  ·  %s"
+
+msgid "niv. %d"
+msgstr "lv. %d"
+
+msgid "niveau %d"
+msgstr "level %d"
+
+msgid "vague %d"
+msgstr "wave %d"
+
+msgid "avant la première vague"
+msgstr "before the first wave"
+
+msgid "Partie illisible"
+msgstr "Unreadable run"
+
+msgid "Jeu mis à jour : perdue, sans abandon compté"
+msgstr "Game updated: run lost, not counted as abandoned"
+
+msgid "Fichier abîmé : perdue, comptée en abandon"
+msgstr "Damaged file: run lost, counted as abandoned"
+
+msgid "Vague %d. Partie gagnée."
+msgstr "Wave %d. Run won."
+
+msgid "Vague %d. Dernier coup : %s."
+msgstr "Wave %d. Killing blow: %s."
+
+msgid "Bougies"
+msgstr "Candles"
+
+msgid "chute"
+msgstr "fall"
+
+msgid "même chute"
+msgstr "same fall"
+
+msgid "victoire"
+msgstr "victory"
+
+msgid "chemin"
+msgstr "progress"
+
+msgid "boss"
+msgstr "boss"
+
+msgid "record"
+msgstr "record"
+
+msgid "Carte : %d. Processeur : %d. Une RTX 3070 fait environ 500."
+msgstr "GPU: %d. CPU: %d. An RTX 3070 scores around 500."
+
+msgid "Le jeu a été ouvert ailleurs pendant une pause : tes parties seront enregistrées quand l'autre sera fermé."
+msgstr "The game was opened elsewhere during a pause: your runs will save once the other one is closed."
+
+msgid "Ta sauvegarde est de nouveau disponible : ta progression est enregistrée."
+msgstr "Your save is available again: your progress is saved."
+
+msgid "Le jeu est déjà ouvert : tes parties seront enregistrées quand l'autre sera fermé."
+msgstr "The game is already open: your runs will save once the other one is closed."
+
+msgid "Ta sauvegarde est tenue par un autre programme : tes parties seront enregistrées dès qu'elle sera libre."
+msgstr "Another program is holding your save: your runs will save as soon as it lets go."
+
+msgid "Il manque des fichiers au jeu : rien ne sera enregistré, pour protéger ta progression. Vérifie l'installation."
+msgstr "Game files are missing: nothing will be saved, to protect your progress. Check your installation."
+
+msgid "Ta sauvegarde était abîmée : la copie la plus récente a été restaurée."
+msgstr "Your save was damaged: the most recent copy has been restored."
+
+msgid "Ton profil de la version Godot a été repris : statistiques, maîtrise et déblocages sont là."
+msgstr "Your Godot version profile has been carried over: stats, mastery and unlocks are all here."
+
+msgid "Ta progression est de nouveau enregistrée."
+msgstr "Your progress is being saved again."
+
+msgid "Partie pas encore enregistrée : elle le sera quand ta sauvegarde sera libre. Ne ferme pas le jeu avant."
+msgstr "Run not saved yet: it will be once your save is free. Don't close the game before then."
+
+msgid "Partie non enregistrée : il manque des fichiers au jeu."
+msgstr "Run not saved: game files are missing."
+
+msgid "Partie non enregistrée : ton profil vient d'une version plus récente du jeu."
+msgstr "Run not saved: your profile comes from a newer version of the game."
+
+msgid "Impossible de suspendre : ta sauvegarde n'est pas accessible. La partie continue."
+msgstr "Can't suspend: your save can't be reached. The run goes on."
+
+msgid "La partie n'a pas pu être suspendue : le disque refuse l'écriture. Elle continue."
+msgstr "The run couldn't be suspended: the disk refuses to write. It goes on."
+
+msgid "La partie suspendue ne peut pas être reprise : ta sauvegarde n'est pas accessible."
+msgstr "The suspended run can't be resumed: your save can't be reached."
+
+msgid "La partie suspendue ne peut pas être lue pour l'instant : son fichier est bloqué. Réessaie."
+msgstr "The suspended run can't be read right now: its file is locked. Try again."
+
+msgid "Le jeu a été mis à jour : cette partie ne peut plus être reprise. Elle ne compte pas comme un abandon."
+msgstr "The game has been updated: this run can't be resumed. It doesn't count as abandoned."
+
+msgid "La partie suspendue ne peut pas être reprise : son fichier est bloqué."
+msgstr "The suspended run can't be resumed: its file is locked."
+
+msgid "La partie suspendue ne peut pas être reprise (fichier modifié ou abîmé) : elle compte comme un abandon."
+msgstr "The suspended run can't be resumed (file modified or damaged): it counts as abandoned."
+
+msgid "Tes options étaient illisibles : elles sont revenues au départ (l'ancien fichier est conservé)."
+msgstr "Your options were unreadable: they're back to default (the old file is kept)."
+
+msgid "Tes options sont tenues par un autre programme : elles reviendront au prochain lancement."
+msgstr "Another program is holding your options: they'll be back next time you launch."
+
+msgid "La sauvegarde n'a pas pu être écrite. Le jeu réessaie chaque minute et à la fermeture."
+msgstr "Your save couldn't be written. The game retries every minute and when it closes."
+
+msgid "Ton profil de la version Godot n'a pas pu être lu. Relance le jeu avant de jouer pour le reprendre."
+msgstr "Your Godot version profile couldn't be read. Restart the game before playing to carry it over."
+
+msgid "La partie suspendue est illisible : elle compte comme un abandon."
+msgstr "The suspended run is unreadable: it counts as abandoned."
+
+msgid "La partie n'a pas pu reprendre. Elle est gardée : réessaie depuis l'accueil."
+msgstr "The run couldn't resume. It's kept: try again from the main menu."
+
+msgid "La partie suspendue n'a pas pu être reprise."
+msgstr "The suspended run couldn't be resumed."
+
+msgid "Sauvegarde"
+msgstr "Save"
+
+msgid "Tes options sont tenues par un autre programme : le jeu réessaiera à la fermeture."
+msgstr "Another program is holding your options: the game will retry when it closes."
+
+msgid "Tes options n'ont pas pu être enregistrées. Le jeu réessaiera à la fermeture."
+msgstr "Your options couldn't be saved. The game will retry when it closes."
+
+msgid "Appuie sur un bouton de la manette. Start ou Échap pour annuler."
+msgstr "Press a controller button. Start or Esc to cancel."
+
+msgid "Appuie sur une touche ou un bouton de la souris. Échap pour annuler."
+msgstr "Press a key or a mouse button. Esc to cancel."
+
+msgid "Cette touche ne peut pas être choisie. Essaie-en une autre."
+msgstr "That key can't be used. Try another one."
+
+msgid "La molette ne se maintient pas. Choisis une autre touche."
+msgstr "The wheel can't be held. Pick another key."
+
+msgid "%s sert déjà à : %s. Échanger ?"
+msgstr "%s is already used for: %s. Swap?"
+
+msgid "%s sert déjà à : %s. Plus aucun bouton pour : %s. Continuer ?"
+msgstr "%s is already used for: %s. No button left for: %s. Continue?"
+
+msgid "%s sert déjà à : %s. Plus aucune touche pour : %s. Continuer ?"
+msgstr "%s is already used for: %s. No key left for: %s. Continue?"
+
+msgid "(abîmé)"
+msgstr "(damaged)"
+
+msgid "Best Slayer ne peut pas commencer : des fichiers du jeu manquent.\n\nDécompresse de nouveau l'archive entière dans un dossier vide, puis relance. Si ton antivirus a mis un fichier de côté, rends-le au jeu."
+msgstr "Best Slayer can't start: game files are missing.\n\nExtract the whole archive again into an empty folder, then relaunch. If your antivirus quarantined a file, give it back to the game."
+
+msgid "Il manque des sons ou des images à Best Slayer.\n\nTu peux jouer, mais tu n'entendras ou ne verras pas tout. Pour réparer : décompresse de nouveau l'archive entière."
+msgstr "Best Slayer is missing some sounds or images.\n\nYou can play, but you won't hear or see everything. To fix it, extract the whole archive again."
+
+msgid "Manquant :"
+msgstr "Missing:"
+
+msgid "… et %d autre"
+msgstr "… and %d more"
+
+msgid "… et %d autres"
+msgstr "… and %d more"
+
+msgid "Liste complète : %s"
+msgstr "Full list: %s"
+
+msgid "TENU"
+msgstr "HELD"
+
+msgid "Bientôt disponible"
+msgstr "Coming soon"
+
+msgid "Deux moitiés, un mur bas, un Fanal par camp."
+msgstr "Two halves, a low wall, one Beacon per side."
+
+msgid "2 contre 2. Un bot tient chaque place libre."
+msgstr "2 versus 2. A bot fills every open slot."
+
+msgid "La même pour tous"
+msgstr "Same for everyone"
+
+msgid "Les deux camps affrontent les mêmes vagues."
+msgstr "Both sides face the same waves."
+
+msgid "%d vagues, %d boss"
+msgstr "%d waves, %d boss"
+
+msgid "plusieurs|%d vagues, %d boss"
+msgstr "%d waves, %d bosses"
+
+msgid "Partie courte"
+msgstr "Short run"
+
+msgid "%d vagues, 1 boss"
+msgstr "%d waves, 1 boss"
+
+msgid "%s t'a eu"
+msgstr "%s got you"
+
+msgid "Partie terminée"
+msgstr "Run over"
+
+msgid "Rejouer ensemble"
+msgstr "Play again together"
+
+msgid "Quitter l'équipe"
+msgstr "Leave the team"
+
+msgid "Accueil"
+msgstr "Main menu"
+
+msgid "Résumé"
+msgstr "Summary"
+
+msgid "Quitter l'équipe ?"
+msgstr "Leave the team?"
+
+msgid "Tu es l'hôte : le salon se ferme et tes amis sont renvoyés à l'accueil."
+msgstr "You're the host: the lobby closes and your friends go back to the main menu."
+
+msgid "Rester"
+msgstr "Stay"
+
+msgid "+%d objectif"
+msgstr "+%d objective"
+
+msgid "+%d objectifs"
+msgstr "+%d objectives"
+
+msgid "des dégâts"
+msgstr "of the damage"
+
+msgid "Débloqué"
+msgstr "Unlocked"
+
+msgid "Kit"
+msgstr "Kit"
+
+msgid "Éteinte. %s la rallume, au Foyer."
+msgstr "Dark. %s relights it, at the Hearth."
+
+msgid "Déjà le cas en %s : rien à retirer, rien à gagner."
+msgstr "Already so in %s: nothing to take away, nothing to gain."
+
+msgid "Coop en ligne"
+msgstr "Online co-op"
+
+msgid "Choisir"
+msgstr "Choose"
+
+msgid "vide = au hasard"
+msgstr "empty = random"
+
+msgid "%d poinçon en jeu"
+msgstr "%d stamp in play"
+
+msgid "%d poinçons en jeu"
+msgstr "%d stamps in play"
+
+msgid "Sans épreuve"
+msgstr "No trials"
+
+msgid "En solo seulement"
+msgstr "Solo only"
+
+msgid "Après ta première victoire"
+msgstr "After your first victory"
+
+msgid "Lancer la partie"
+msgstr "Start run"
+
+msgid "Garder ces épreuves"
+msgstr "Keep these trials"
+
+msgid "poinçon"
+msgstr "stamp"
+
+msgid "poinçons"
+msgstr "stamps"
+
+msgid "Partie courte : %d poinçons comptent, pas plus."
+msgstr "Short run: %d stamps count, no more."
+
+msgid "Coche ce que tu acceptes de subir. Tout se cumule."
+msgstr "Tick what you're willing to suffer. It all stacks."
+
+msgid "Le Banc n'a plus rien à te donner. Reste l'orgueil."
+msgstr "The Bench has nothing left to give you. Pride remains."
+
+msgid "%d poinçons, en partie complète : %s"
+msgstr "%d stamps, on a full run: %s"
+
+msgid "Gagne ainsi et tu ouvres : %s"
+msgstr "Win like this and you unlock: %s"
+
+msgid "À %d poinçon : %s"
+msgstr "At %d stamp: %s"
+
+msgid "À %d poinçons : %s"
+msgstr "At %d stamps: %s"
+
+msgid "Lancer une nouvelle partie ?"
+msgstr "Start a new run?"
+
+msgid "Choix du héros"
+msgstr "Choose your hero"
+
+msgid "Préparer la partie"
+msgstr "Set up the run"
+
+msgid "Banc d'épreuve"
+msgstr "Proving Bench"
+
+msgid "Code incomplet ou mal recopié"
+msgstr "Code incomplete or mistyped"
+
+msgid "Allié et adversaires sont des bots pour l'instant."
+msgstr "Allies and opponents are bots for now."
+
+msgid "Licences des polices, en entier"
+msgstr "Font licenses, in full"
+
+msgid "Frappe-le pour mesurer tes dégâts"
+msgstr "Hit it to measure your damage"
+
+msgid "%s dégâts/s"
+msgstr "%s damage/s"
+
+msgid "LE FOYER"
+msgstr "THE HEARTH"
+
+msgid "Bougies : %d sur %d"
+msgstr "Candles: %d of %d"
+
+msgid "Lueurs, voiles et trophées"
+msgstr "Glows, veils and trophies"
+
+msgid "%s : prêt pour ta prochaine partie"
+msgstr "%s: ready for your next run"
+
+msgid "%s : encore %d braise"
+msgstr "%s: %d ember to go"
+
+msgid "%s : encore %d braises"
+msgstr "%s: %d embers to go"
+
+msgid "Elle se lit au Foyer."
+msgstr "Read it at the Hearth."
+
+msgid "Et aussi : %s"
+msgstr "Also: %s"
+
+msgid "Entraîne-toi sur le mannequin, puis franchis la Porte de l'Arène"
+msgstr "Practice on the dummy, then step through the Arena Gate"
+
+msgid "Atelier terminé"
+msgstr "Workshop complete"
+
+msgid "Touche le mannequin avec"
+msgstr "Hit the dummy with"
+
+msgid "Atelier de combos"
+msgstr "Combo workshop"
+
+msgid "Progression"
+msgstr "Progress"
+
+msgid "Statistiques"
+msgstr "Statistics"
+
+msgid "Copié"
+msgstr "Copied"
+
+msgid "Records"
+msgstr "Records"
+
+msgid "Onglets"
+msgstr "Tabs"
+
+msgid "Maîtrise"
+msgstr "Mastery"
+
+msgid "%d PM"
+msgstr "%d MP"
+
+msgid "Aucun titre gagné"
+msgstr "No titles earned"
+
+msgid "Déblocages récents"
+msgstr "Recent unlocks"
+
+msgid "+%d PM"
+msgstr "+%d MP"
+
+msgid "Tous les objectifs sont accomplis."
+msgstr "All objectives complete."
+
+msgid "Dernières parties"
+msgstr "Recent runs"
+
+msgid "Ta première partie s'affichera ici."
+msgstr "Your first run will show up here."
+
+msgid "Parties"
+msgstr "Runs"
+
+msgid "Victoires"
+msgstr "Victories"
+
+msgid "Défaites"
+msgstr "Defeats"
+
+msgid "Abandons"
+msgstr "Abandoned"
+
+msgid "Taux de victoire"
+msgstr "Win rate"
+
+msgid "Temps de jeu"
+msgstr "Time played"
+
+msgid "Meilleur temps"
+msgstr "Best time"
+
+msgid "Meilleur niveau"
+msgstr "Best level"
+
+msgid "Par héros"
+msgstr "By hero"
+
+msgid "Joue une partie pour remplir ce tableau."
+msgstr "Play a run to fill this board."
+
+msgid "Taux"
+msgstr "Rate"
+
+msgid "Niveau max"
+msgstr "Max level"
+
+msgid "Arrêter l’entraînement"
+msgstr "Stop practicing"
+
+msgid "S’entraîner sur le mannequin"
+msgstr "Practice on the dummy"
+
+msgid "%s n'aura plus de bouton à la manette."
+msgstr "%s will have no controller button."
+
+msgid "%s n'aura plus de touche au clavier ni à la souris."
+msgstr "%s will have no keyboard key or mouse button."
+
+msgid "Cette case attend un bouton de la manette."
+msgstr "This slot is waiting for a controller button."
+
+msgid "Cette case attend une touche du clavier ou un bouton de la souris."
+msgstr "This slot is waiting for a keyboard key or a mouse button."
+
+msgid "%s prendra %s."
+msgstr "%s will use %s."
+
+msgid "%s n'aura plus de bouton."
+msgstr "%s will have no button."
+
+msgid "%s n'aura plus de touche."
+msgstr "%s will have no key."
+
+msgid "%s gardera %s."
+msgstr "%s will keep %s."
+
+msgid "Frappe au rebond : un seul clic juste après l'impact chauffe ton arme."
+msgstr "Rebound strike: a single click right after impact heats your weapon."
+
+msgid "Marteler, c'est pour les forgerons pressés."
+msgstr "Hammering is for blacksmiths in a hurry."
+
+msgid "Fixe une cible : la caméra la garde en vue. Sa touche est dans Commandes."
+msgstr "Lock a target: the camera keeps it in view. The key is under Controls."
+
+msgid "Quitter un boss des yeux, c'est lui faire un cadeau."
+msgstr "Taking your eyes off a boss is a gift to it."
+
+msgid "L'Arpenteur coupe le tracé de ton esquive : sors de la ligne aussitôt."
+msgstr "The Surveyor cuts across the path of your dodge: get off the line at once."
+
+msgid "Il mesure, puis il découpe. Un métier."
+msgstr "He measures, then he cuts. A trade like any other."
+
+msgid "Bourdon : tais-toi un instant, ton coup suivant cogne plus fort."
+msgstr "Drone: go quiet for a moment, your next hit lands harder."
+
+msgid "Une cloche, ça se respecte. Ou ça se vend au poids."
+msgstr "A bell deserves respect. Or it sells by weight."
+
+msgid "Tue le Glaneur d'abord, par le dos : ce qui meurt près de lui l'arme."
+msgstr "Kill the Gleaner first, from behind: whatever dies near him arms him."
+
+msgid "Rien ne se perd. Surtout pas toi."
+msgstr "Nothing goes to waste. Least of all you."
+
+msgid "Verrouiller une cible"
+msgstr "Lock on"
+
+msgid "Interagir"
+msgstr "Interact"
+
+msgid "Ouvrir les cartes en réserve"
+msgstr "Open reserved cards"
+
+msgid "Fiche du héros (tenir)"
+msgstr "Hero sheet (hold)"
+
+msgid "Règle tous les sons du jeu d'un coup."
+msgstr "Sets every game sound at once."
+
+msgid "Musique des menus, des vagues et des boss."
+msgstr "Menu, wave and boss music."
+
+msgid "Coups, explosions, ennemis et héros."
+msgstr "Hits, explosions, enemies and heroes."
+
+msgid "Bruits de fond de l'arène : machines, vent, foule."
+msgstr "Arena background noise: machines, wind, crowds."
+
+msgid "Cris des boss et répliques des personnages."
+msgstr "Boss roars and character lines."
+
+msgid "Sons des menus, des cartes et des ramassages."
+msgstr "Menu, card and pickup sounds."
+
+msgid "« Ce PC » suit la mesure de ta machine. « 60 images/s » coupe les rayons et vise la fluidité."
+msgstr "“This PC” follows your machine's score. “60 fps” turns ray tracing off and goes for smoothness."
+
+msgid "Quelques secondes de calcul, image figée, puis les réglages de ce PC se posent tout seuls."
+msgstr "A few seconds of number crunching on a frozen image, then this PC's settings fall into place."
+
+msgid "Le plein écran fenêtré laisse passer d'un programme à l'autre sans coupure."
+msgstr "Borderless fullscreen lets you switch programs without a hitch."
+
+msgid "Taille de la fenêtre ou du plein écran. Sans effet en plein écran fenêtré, qui prend tout l'écran."
+msgstr "Window or fullscreen size. No effect in borderless fullscreen, which takes the whole screen."
+
+msgid "Évite que l'image se déchire, au prix d'un léger retard des commandes."
+msgstr "Keeps the image from tearing, at the cost of slightly slower controls."
+
+msgid "Plafonne les images par seconde : moins de bruit et de chaleur."
+msgstr "Caps frames per second: less noise, less heat."
+
+msgid "Monte-la si les ennemis se perdent dans les coins sombres de l'arène."
+msgstr "Raise it if enemies get lost in the arena's dark corners."
+
+msgid "Lumières, reflets et effets. À baisser si le jeu saccade."
+msgstr "Lights, reflections and effects. Lower it if the game stutters."
+
+msgid "Lumière et ombres plus justes, calculées par la carte graphique. Le réglage le plus coûteux."
+msgstr "More accurate light and shadows, computed by your graphics card. The most expensive setting."
+
+msgid "Finesse avant agrandissement. 1080p suffit souvent en 4K : l'image est reconstruite, les textes restent nets."
+msgstr "Sharpness before upscaling. 1080p is often enough on a 4K screen: the image is rebuilt and text stays crisp."
+
+msgid "Baisse la finesse de la 3D pour gagner en fluidité ; les textes restent nets."
+msgstr "Lowers 3D sharpness for a smoother game; text stays crisp."
+
+msgid "Quand la vague est trop lourde, la 3D perd un peu de finesse au lieu de saccader, puis la retrouve."
+msgstr "When a wave gets too heavy, 3D loses a little sharpness instead of stuttering, then gets it back."
+
+msgid "Finesse des ombres, à part de la qualité graphique."
+msgstr "Shadow sharpness, separate from graphics quality."
+
+msgid "Quantité de particules et de lumières des effets."
+msgstr "How many particles and lights effects use."
+
+msgid "Largeur de ce que montre la caméra. Plus large : on voit venir, mais tout est plus petit."
+msgstr "How wide the camera sees. Wider: you see things coming, but everything is smaller."
+
+msgid "Adoucit les bords et reconstruit la finesse perdue. À couper si l'image paraît floue."
+msgstr "Smooths edges and rebuilds lost detail. Turn it off if the image looks blurry."
+
+msgid "Ombres douces dans les creux et sous les objets."
+msgstr "Soft shadows in corners and under objects."
+
+msgid "Lueur autour des lumières vives et des effets."
+msgstr "Glow around bright lights and effects."
+
+msgid "Force des vibrations de la manette."
+msgstr "Strength of controller vibration."
+
+msgid "Force des secousses de caméra aux impacts."
+msgstr "Strength of camera shake on impact."
+
+msgid "Vitesse de la caméra à la souris."
+msgstr "Camera speed with the mouse."
+
+msgid "Vitesse de la caméra au stick droit."
+msgstr "Camera speed with the right stick."
+
+msgid "Pousser vers le haut fait regarder vers le bas."
+msgstr "Pushing up looks down."
+
+msgid "Le stick ralentit près d'un ennemi et les coups se tournent vers lui."
+msgstr "The stick slows down near an enemy and your hits turn toward it."
+
+msgid "Garde ta caméra sur un ennemi : un appui, ou tant que tu tiens la touche. Bouge la vue d'un coup sec pour changer de cible."
+msgstr "Keeps your camera on an enemy: one press, or as long as you hold the key. Flick the view to switch targets."
+
+msgid "Ta cible tombe : la plus proche dans ton champ prend sa place."
+msgstr "Your target drops: the nearest one in view takes its place."
+
+msgid "La caméra recule et se relève pour te montrer le boss entier, avec le bras qui prépare son coup."
+msgstr "The camera pulls back and rises to show the whole boss, including the arm winding up its hit."
+
+msgid "Petit viseur au centre : il s'écarte à chaque attaque et cerne l'ennemi à portée."
+msgstr "Small center reticle: it spreads with each attack and frames the enemy in range."
+
+msgid "L'image se fige un court instant quand un coup porte."
+msgstr "The image freezes for a split second when a hit lands."
+
+msgid "Taille des dégâts affichés au-dessus des ennemis."
+msgstr "Size of the damage shown above enemies."
+
+msgid "Taille de la vie, des capacités, de l'or et des objets pendant la partie."
+msgstr "Size of health, abilities, gold and items during a run."
+
+msgid "Rend l'affichage de la partie plus discret."
+msgstr "Makes the in-game display more discreet."
+
+msgid "Français ou anglais, tout de suite. En ligne, chacun garde la sienne."
+msgstr "French or English, right away. Online, everyone keeps their own."
+
+msgid "Agrandit tous les textes, en partie et dans les menus. Joue de loin : 130 % ou plus."
+msgstr "Enlarges all text, in-game and in menus. Playing from the couch: 130% or more."
+
+msgid "Textes plus clairs, fonds plus sombres, ombres plus nettes."
+msgstr "Brighter text, darker backgrounds, sharper shadows."
+
+msgid "Dessin des boutons à l'écran. Si ta manette n'est pas reconnue, choisis-la ici."
+msgstr "Button icons on screen. If your controller isn't recognized, pick it here."
+
+msgid "Écrit les sons qui préviennent d'un danger, avec leur direction."
+msgstr "Writes out the sounds that warn of danger, with their direction."
+
+msgid "Appuyer : un appui garde l'attaque ou la fiche tenue, le suivant la relâche."
+msgstr "Press: one press keeps attacking or keeps the sheet open, the next one releases."
+
+msgid "Ralentit toute la partie en solo. En ligne, le jeu reste à 100 %."
+msgstr "Slows the whole game down in solo. Online, it stays at 100%."
+
+msgid "Change les couleurs de danger pour qu'elles restent faciles à distinguer."
+msgstr "Changes danger colors so they stay easy to tell apart."
+
+msgid "Arrivée et mort des boss et du héros : complets, plan fixe, ou sans coupure."
+msgstr "Boss and hero entrances and deaths: full, fixed shot, or no cut."
+
+msgid "Les cartes attendent ta touche au lieu de couper le combat."
+msgstr "Cards wait for your key instead of interrupting the fight."
+
+msgid "Moins de secousses et de mouvements de caméra ; menus sans animation."
+msgstr "Less shake and camera motion; menus without animation."
+
+msgid "Adoucit les éclairs blancs et les lumières qui clignotent."
+msgstr "Softens white flashes and flickering lights."
+
+msgid "Confort"
+msgstr "Comfort"
+
+msgid "Oui"
+msgstr "Yes"
+
+msgid "Non"
+msgstr "No"
+
+msgid "Ambiance"
+msgstr "Ambience"
+
+msgid "Très haute"
+msgstr "Very high"
+
+msgid "Selon la qualité"
+msgstr "Match quality"
+
+msgid "Ce PC"
+msgstr "This PC"
+
+msgid "Belle image"
+msgstr "Best looking"
+
+msgid "Personnalisée"
+msgstr "Custom"
+
+msgid "Image réglée pour"
+msgstr "Graphics tuned for"
+
+msgid "Écran"
+msgstr "Screen"
+
+msgid "Taille"
+msgstr "Size"
+
+msgid "Automatique"
+msgstr "Automatic"
+
+msgid "Luminosité"
+msgstr "Brightness"
+
+msgid "Finesse adaptative"
+msgstr "Adaptive sharpness"
+
+msgid "Tout l'écran"
+msgstr "Full screen size"
+
+msgid "3D calculée en"
+msgstr "3D rendered at"
+
+msgid "Finesse de la 3D"
+msgstr "3D sharpness"
+
+msgid "Lumière et détail"
+msgstr "Light and detail"
+
+msgid "Qualité graphique"
+msgstr "Graphics quality"
+
+msgid "Rayons matériels"
+msgstr "Hardware ray tracing"
+
+msgid "Carte sans rayons"
+msgstr "Card can't ray trace"
+
+msgid "Mesurer ce PC"
+msgstr "Benchmark this PC"
+
+msgid "Mesurer à nouveau"
+msgstr "Benchmark again"
+
+msgid "Appuyer"
+msgstr "Press"
+
+msgid "Tenir"
+msgstr "Hold"
+
+msgid "Jamais"
+msgstr "Never"
+
+msgid "Verrouillage de cible"
+msgstr "Target lock"
+
+msgid "Cible suivante automatique"
+msgstr "Auto next target"
+
+msgid "Lire"
+msgstr "Reading"
+
+msgid "Celle du système"
+msgstr "System language"
+
+msgid "Langue"
+msgstr "Language"
+
+msgid "Taille des textes"
+msgstr "Text size"
+
+msgid "Contraste élevé"
+msgstr "High contrast"
+
+msgid "Selon la manette"
+msgstr "Match controller"
+
+msgid "Boutons affichés"
+msgstr "Button icons"
+
+msgid "Taille des dégâts"
+msgstr "Damage size"
+
+msgid "Jouer"
+msgstr "Playing"
+
+msgid "Attaque et fiche"
+msgstr "Attack and sheet"
+
+msgid "Maintenir"
+msgstr "Hold"
+
+msgid "Vitesse en solo"
+msgstr "Solo speed"
+
+msgid "Sous-titrer les sons"
+msgstr "Sound captions"
+
+msgid "Plans de cinéma"
+msgstr "Cinematic shots"
+
+msgid "Cadrer les géants"
+msgstr "Frame giants"
+
+msgid "Moins d'animation"
+msgstr "Reduce motion"
+
+msgid "Valeurs par défaut"
+msgstr "Default settings"
+
+msgid "Touches d'origine"
+msgstr "Default keys"
+
+msgid "Page %d / %d"
+msgstr "Page %d / %d"
+
+msgid "Bouton déjà pris"
+msgstr "Button already in use"
+
+msgid "Touche déjà prise"
+msgstr "Key already in use"
+
+msgid "Remplacer"
+msgstr "Replace"
+
+msgid "Échanger"
+msgstr "Swap"
+
+msgid "Aucun appui : rien n'a changé."
+msgstr "Nothing pressed: nothing changed."
+
+msgid "Rétablir les touches ?"
+msgstr "Restore keys?"
+
+msgid "Clavier, souris et manette reprennent toutes leurs touches d'origine."
+msgstr "Keyboard, mouse and controller all go back to their original keys."
+
+msgid "Rétablir les réglages ?"
+msgstr "Restore settings?"
+
+msgid "Son, vidéo, jeu et confort reviennent à leurs valeurs par défaut."
+msgstr "Sound, video, game and comfort go back to their default values."
+
+msgid "Vider ce bouton ?"
+msgstr "Clear this button?"
+
+msgid "Vider cette touche ?"
+msgstr "Clear this key?"
+
+msgid "Vider"
+msgstr "Clear"
+
+msgid "Options"
+msgstr "Options"
+
+msgid "Clavier et souris"
+msgstr "Keyboard and mouse"
+
+msgid "Manette"
+msgstr "Controller"
+
+msgid "Pas encore mesuré."
+msgstr "Not benchmarked yet."
+
+msgid "%s : changer. %s : origine. %s : vider."
+msgstr "%s: change. %s: default. %s: clear."
+
+msgid "Entrée ou clic : changer. Tab : origine. Retour arrière : vider."
+msgstr "Enter or click: change. Tab: default. Backspace: clear."
+
+msgid "Cette action ne répond plus ici."
+msgstr "This action no longer responds here."
+
+msgid "Répond aussi à %s."
+msgstr "Also responds to %s."
+
+msgid "Échap, F11 et %s restent fixes."
+msgstr "Esc, F11 and %s can't be changed."
+
+msgid "Clavier, souris"
+msgstr "Keyboard, mouse"
+
+msgid "MANETTE"
+msgstr "CONTROLLER"
+
+msgid "CLAVIER ET SOURIS"
+msgstr "KEYBOARD AND MOUSE"
+
+msgid "Actuelle : %s"
+msgstr "Current: %s"
+
+msgid "Augment"
+msgstr "Augment"
+
+msgid "Objet"
+msgstr "Item"
+
+msgid "Transformation"
+msgstr "Transformation"
+
+msgid "Mutateur de la partie"
+msgstr "Run mutator"
+
+msgid "Partie gardée, à reprendre depuis l'accueil"
+msgstr "Run kept, resume it from the main menu"
+
+msgid "Quitter le jeu ?"
+msgstr "Quit the game?"
+
+msgid "Tu es l'hôte : la partie s'arrête pour toute l'équipe."
+msgstr "You're the host: the run ends for the whole team."
+
+msgid "L'équipe continue sans toi. Tes gains de cette partie restent acquis."
+msgstr "The team carries on without you. You keep what you earned this run."
+
+msgid "Suspendre la partie ?"
+msgstr "Suspend the run?"
+
+msgid "Suspendre"
+msgstr "Suspend"
+
+msgid "Abandonner ?"
+msgstr "Abandon?"
+
+msgid "Retourner au hub ?"
+msgstr "Back to the hub?"
+
+msgid "Revenir à l'accueil ?"
+msgstr "Back to the main menu?"
+
+msgid "Tu quittes la séance en cours."
+msgstr "You're leaving the current session."
+
+msgid "La partie en cours sera perdue."
+msgstr "The current run will be lost."
+
+msgid "Menu"
+msgstr "Menu"
+
+msgid "La partie continue pendant ce temps."
+msgstr "The run goes on in the meantime."
+
+msgid "Quitter sans garder la partie"
+msgstr "Quit without keeping the run"
+
+msgid "Objets et augments"
+msgstr "Items and augments"
+
+msgid "Lire les effets"
+msgstr "Read the effects"
+
+msgid "Transformations et mutateurs"
+msgstr "Transformations and mutators"
+
+msgid "Portail de la Faille"
+msgstr "Rift portal"
+
+msgid "Une partie suspendue t'attend : reprends-la, ou lance-en une nouvelle."
+msgstr "A suspended run is waiting for you: resume it, or start a new one."
+
+msgid "%s à %d %%"
+msgstr "%s at %d%%"
+
+msgid "Création"
+msgstr "Creation"
+
+msgid "Conception, direction artistique et développement"
+msgstr "Design, art direction and development"
+
+msgid "Polices"
+msgstr "Fonts"
+
+msgid "Sons"
+msgstr "Sounds"
+
+msgid "Sons d'attaque du Fantassin, coups critiques, étoffes de Sévère"
+msgstr "Fantassin attack sounds, critical hits, Sévère's cloth"
+
+msgid "Feu de Sévère"
+msgstr "Sévère's fire"
+
+msgid "Sons de Brèche, de Demain-9, de Sévère, alertes des ennemis, sélection des héros, arrivées, portes des vagues"
+msgstr "Sounds for Brèche, Demain-9 and Sévère, enemy alerts, hero select, entrances, wave gates"
+
+msgid "Sélection des héros"
+msgstr "Hero select"
+
+msgid "Apparition des ennemis"
+msgstr "Enemy spawns"
+
+msgid "Portail de Faille"
+msgstr "Rift portal"
+
+msgid "Choix du mode, début de partie, relève en coop, ondes et boules de feu, impacts de projectiles de boss, portes des vagues"
+msgstr "Mode select, run start, co-op revive, shockwaves and fireballs, boss projectile impacts, wave gates"
+
+msgid "Sons communs : interface, alertes, explosions"
+msgstr "Shared sounds: interface, alerts, explosions"
+
+msgid "Sons de feu"
+msgstr "Fire sounds"
+
+msgid "Pas, voix, annonces, frappes, boss, raretés et lieux"
+msgstr "Footsteps, voices, announcements, strikes, bosses, rarities and places"
+
+msgid "Musique"
+msgstr "Music"
+
+msgid "Hub et tutoriel"
+msgstr "Hub and tutorial"
+
+msgid "Vagues, Cour des Astres"
+msgstr "Waves, Court of Stars"
+
+msgid "Vagues, Radôme 12"
+msgstr "Waves, Radome 12"
+
+msgid "Vagues, La Fonderie"
+msgstr "Waves, The Foundry"
+
+msgid "Salon du mode Débordement"
+msgstr "Overflow mode lobby"
+
+msgid "Version Unreal : instruments du motif et des couches de combat"
+msgstr "Unreal version: instruments for the main theme and combat layers"
+
+msgid "Modèles, animations et matières"
+msgstr "Models, animations and materials"
+
+msgid "Animations reciblées de l'ultime du Fantassin et de Brèche, référence de posture"
+msgstr "Retargeted animations for the Fantassin's and Brèche's ultimates, posture reference"
+
+msgid "Squelette des héros et animations d'origine"
+msgstr "Hero skeleton and original animations"
+
+msgid "Corps, têtes et mains de base des héros"
+msgstr "Base bodies, heads and hands for the heroes"
+
+msgid "Anatomie de base du Fantassin"
+msgstr "Base anatomy for the Fantassin"
+
+msgid "Relief du cuir et de la pierre du Fantassin (Leather030, Concrete034, Rock035)"
+msgstr "Leather and stone relief for the Fantassin (Leather030, Concrete034, Rock035)"
+
+msgid "Moteur"
+msgstr "Engine"
+
+msgid "espace"
+msgstr "space"
+
+msgid "puis"
+msgstr "then"
+
+msgid "pause"
+msgstr "pause"
+
+msgid "maintenu"
+msgstr "held"
+
+msgid "relâcher"
+msgstr "release"
+
+msgid "Offres d'amélioration"
+msgstr "Upgrade offers"
+
+msgid "Retour arrière"
+msgstr "Backspace"
+
+msgid "Verr. Maj"
+msgstr "Caps Lock"
+
+msgid "Inser"
+msgstr "Insert"
+
+msgid "Suppr"
+msgstr "Delete"
+
+msgid "Début"
+msgstr "Home"
+
+msgid "Fin"
+msgstr "End"
+
+msgid "Page ↑"
+msgstr "Page ↑"
+
+msgid "Page ↓"
+msgstr "Page ↓"
+
+msgid "Clic gauche"
+msgstr "Left click"
+
+msgid "Clic droit"
+msgstr "Right click"
+
+msgid "Clic molette"
+msgstr "Middle click"
+
+msgid "Souris 4"
+msgstr "Mouse 4"
+
+msgid "Souris 5"
+msgstr "Mouse 5"
+
+msgid "Molette ↑"
+msgstr "Wheel ↑"
+
+msgid "Molette ↓"
+msgstr "Wheel ↓"
+
+msgid "Vue"
+msgstr "View"
+
+msgid "Cible à gauche"
+msgstr "Target left"
+
+msgid "Cible à droite"
+msgstr "Target right"
+
+msgid "Signal à l'équipe (coop)"
+msgstr "Team signal (co-op)"
+
+msgid "Caméra gauche"
+msgstr "Camera left"
+
+msgid "Caméra droite"
+msgstr "Camera right"
+
+msgid "Caméra haut"
+msgstr "Camera up"
+
+msgid "Caméra bas"
+msgstr "Camera down"
+
+msgid "Carte précédente"
+msgstr "Previous card"
+
+msgid "Carte suivante"
+msgstr "Next card"
+
+msgid "Relancer (maintenir)"
+msgstr "Reroll (hold)"
+
+msgid "60 images/s"
+msgstr "60 fps"
+
+msgid "Source Sans 3 © 2010-2020 Adobe, nom réservé « Source »"
+msgstr "Source Sans 3 © 2010-2020 Adobe, with Reserved Font Name “Source”"
+
+msgid "\"Oculus Audio Pack 01\" by Oculus VR, LLC, licensed under CC BY 4.0 (creativecommons.org/licenses/by/4.0). Sons découpés, transposés, filtrés et superposés pour le jeu."
+msgstr "\"Oculus Audio Pack 01\" by Oculus VR, LLC, licensed under CC BY 4.0 (creativecommons.org/licenses/by/4.0). Sounds cut, pitched, filtered and layered for the game."
+
+msgid "Fireball by qubodup (freesound.org/s/442827), licensed under CC BY 4.0 (creativecommons.org/licenses/by/4.0). Son découpé, filtré et superposé pour le jeu."
+msgstr "Fireball by qubodup (freesound.org/s/442827), licensed under CC BY 4.0 (creativecommons.org/licenses/by/4.0). Sound cut, filtered and layered for the game."
+
+msgid "Prises Freesound"
+msgstr "Freesound recordings"
+
+msgid "Cinematic Series (sons gratuits)"
+msgstr "Cinematic Series (free sounds)"
+
+msgid "Libre de droits (BOOM Library)"
+msgstr "Royalty-free (BOOM Library)"
+
+msgid "Libre de droits (Sonniss)"
+msgstr "Royalty-free (Sonniss)"
+
+msgid "Libre de droits (Flame Sound)"
+msgstr "Royalty-free (Flame Sound)"
+
+msgid "Kenney et OpenGameArt"
+msgstr "Kenney and OpenGameArt"
+
+msgid "Kenney (kenney.nl) et contributeurs d'OpenGameArt"
+msgstr "Kenney (kenney.nl) and OpenGameArt contributors"
+
+msgid "Prises OpenGameArt de la version Unreal"
+msgstr "OpenGameArt recordings for the Unreal version"
+
+msgid "nene, voix de Helena Kesti et Matias Lindgren"
+msgstr "nene, vocals by Helena Kesti and Matias Lindgren"
+
+msgid "Versilian Studios et contributeurs"
+msgstr "Versilian Studios and contributors"
+
+msgid "Conditions d'utilisation de Mixamo"
+msgstr "Mixamo Terms of Use"
+
+msgid "CC0 1.0 (ressources)"
+msgstr "CC0 1.0 (assets)"
+
+msgid "Pavé 0"
+msgstr "Num 0"
+
+msgid "Pavé 1"
+msgstr "Num 1"
+
+msgid "Pavé 2"
+msgstr "Num 2"
+
+msgid "Pavé 3"
+msgstr "Num 3"
+
+msgid "Pavé 4"
+msgstr "Num 4"
+
+msgid "Pavé 5"
+msgstr "Num 5"
+
+msgid "Pavé 6"
+msgstr "Num 6"
+
+msgid "Pavé 7"
+msgstr "Num 7"
+
+msgid "Pavé 8"
+msgstr "Num 8"
+
+msgid "Pavé 9"
+msgstr "Num 9"
+
+msgid "Pavé *"
+msgstr "Num *"
+
+msgid "Pavé +"
+msgstr "Num +"
+
+msgid "Pavé -"
+msgstr "Num -"
+
+msgid "Pavé ."
+msgstr "Num ."
+
+msgid "Pavé /"
+msgstr "Num /"
+
+msgid "Croix ↑"
+msgstr "D-pad ↑"
+
+msgid "Stick G ↑"
+msgstr "Left stick ↑"
+
+msgid "Stick D ↑"
+msgstr "Right stick ↑"
+
+msgid "Croix ↓"
+msgstr "D-pad ↓"
+
+msgid "Stick G ↓"
+msgstr "Left stick ↓"
+
+msgid "Stick D ↓"
+msgstr "Right stick ↓"
+
+msgid "Croix ←"
+msgstr "D-pad ←"
+
+msgid "Stick G ←"
+msgstr "Left stick ←"
+
+msgid "Stick D ←"
+msgstr "Right stick ←"
+
+msgid "Croix →"
+msgstr "D-pad →"
+
+msgid "Stick G →"
+msgstr "Left stick →"
+
+msgid "Stick D →"
+msgstr "Right stick →"
+
+msgid "Maj gauche"
+msgstr "Left Shift"

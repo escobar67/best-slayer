@@ -1,0 +1,95 @@
+# Textes anglais propres à Unreal : Tutoriel et entraînement. Le français est la clé. Mode d'emploi : ../README.md
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Phase %d"
+msgstr "Phase %d"
+
+msgid "Boss et réglages"
+msgstr "Boss and settings"
+
+msgid "%s  ·  niveau %d"
+msgstr "%s  ·  level %d"
+
+msgid "À terre. Tu reviens dans l'arène."
+msgstr "Down. You'll be back in the arena."
+
+msgid "%s : phase %d"
+msgstr "%s: phase %d"
+
+msgid "%d ennemis au plus. Tue-en un, ou vide le terrain."
+msgstr "%d enemies at most. Kill one, or clear the field."
+
+msgid "Terrain vidé"
+msgstr "Field cleared"
+
+msgid "Invincible"
+msgstr "Invincible"
+
+msgid "TOUCHÉ  ·  sors de la zone rouge avant l'impact"
+msgstr "HIT  ·  leave the red zone before impact"
+
+msgid "Tutoriel · %s   %d / %d"
+msgstr "Tutorial · %s   %d / %d"
+
+msgid "Tutoriel terminé !"
+msgstr "Tutorial complete!"
+
+msgid "Si tu survis, tu gagnes de l'or, de la poussière de Faille et une carte rare ou mieux."
+msgstr "If you survive, you earn gold, Rift dust and a rare card or better."
+
+msgid "dégâts/s · 5 s"
+msgstr "damage/s · 5 s"
+
+msgid "Tes prochaines cartes t'attendront. Donne une touche à la réserve dans les options."
+msgstr "Your next cards will be waiting. Bind a key to the reserve in the options."
+
+msgid "Tes prochaines cartes t'attendront ici. [%s] les ouvre quand tu veux, même en plein combat."
+msgstr "Your next cards will wait for you here. [%s] opens them whenever you like, even mid-fight."
+
+msgid "Chaque niveau gagné met 3 cartes en réserve, mais aucune touche ne les ouvre. Le cadre et les losanges donnent la rareté."
+msgstr "Each level up puts 3 cards in reserve, but no key opens them. The frame and diamonds show rarity."
+
+msgid "Chaque niveau gagné met 3 cartes en réserve. Appuie sur [%s] quand tu veux : tu en gardes une. Le cadre et les losanges donnent la rareté."
+msgstr "Each level up puts 3 cards in reserve. Press [%s] whenever you like: you keep one. The frame and diamonds show rarity."
+
+msgid "FRAPPE AU REBOND  ·  un seul [%s], juste après l'impact : ton arme chauffe"
+msgstr "STRIKE THE REBOUND  ·  a single [%s], right after impact: your weapon heats up"
+
+msgid "CLIC JUSTE  ·  ton arme chauffe"
+msgstr "PERFECT CLICK  ·  your weapon heats up"
+
+msgid "ARME BRÛLANTE  ·  finis ton combo : c'est la Trempe"
+msgstr "BURNING WEAPON  ·  finish your combo: that's the Quench"
+
+msgid "TREMPE  ·  toute la chaleur dans un seul coup"
+msgstr "QUENCH  ·  all the heat in a single blow"
+
+msgid "CHALEUR PERDUE  ·  un seul [%s], juste après l'impact"
+msgstr "HEAT LOST  ·  a single [%s], right after impact"
+
+msgid "Autre héros"
+msgstr "Another hero"
+
+msgid "Rester ici"
+msgstr "Stay here"
+
+msgid "Vestiaire"
+msgstr "Locker room"
+
+msgid "Changer de héros recommence la liste d'actions."
+msgstr "Switching heroes restarts the action list."
+
+msgid "Actuel"
+msgstr "Current"
+
+msgid "MANNEQUIN"
+msgstr "DUMMY"
+
+msgid "%d dégâts/s"
+msgstr "%d damage/s"
+
+msgid "Fixer une cible"
+msgstr "Lock a target"
