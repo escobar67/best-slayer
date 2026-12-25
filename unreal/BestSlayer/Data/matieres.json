@@ -1,5 +1,5 @@
 {
-	"_doc": "Matière de près (V5, V12) et finition commune (V16), propres à Unreal. `modeles` : une signature par corps, trois emplacements (A, B, C) posés par le masque unreal/tools/matieres/masques/<id>_matiere.png. Par emplacement : planche (matieres/planches), famille de finition, carreau_cm (côté réel d'une répétition : 1024 px / carreau = densité), relief, ton_couleur et ton_rugosite (dessin de la planche sur la couleur et la rugosité), metal, usure (partout), arete (sur les arêtes), creux (crasse), nu (matière du dessous). macro : variation à grande échelle (cm, force). coule : filets qui descendent. sauf : matériaux du modèle laissés tels quels (armes : le masque suit les UV du corps). poudre : dépôt sur les faces du dessus. `accord` est ÉCRIT par matieres/accorder.py : ne pas l'éditer. Lu par setup_materials.py ; contrôlé par check_matieres.py.",
+	"_doc": "Matière de près (V5, V12) et finition commune (V16), propres à Unreal. `modeles` : une signature par corps, trois emplacements (A, B, C) posés par le masque unreal/tools/matieres/masques/<id>_matiere.png. Par emplacement : planche (matieres/planches), famille de finition, carreau_cm (côté réel d'une répétition : 1024 px / carreau = densité), relief, ton_couleur et ton_rugosite (dessin de la planche sur la couleur et la rugosité), metal, usure (partout), arete (sur les arêtes), creux (crasse), nu (matière du dessous). macro : variation à grande échelle (cm, force). coule : filets qui descendent. sauf : matériaux du modèle laissés tels quels (armes : le masque suit les UV du corps). poudre : dépôt sur les faces du dessus. laque : couleur d'une tôle récupérée ailleurs (pieces.json, `etat` 1 exactement), à la place de la poudre. `accord` est ÉCRIT par matieres/accorder.py : ne pas l'éditer. Lu par setup_materials.py ; contrôlé par check_matieres.py.",
 	"_familles": "Une seule règle pour héros, ennemis, boss et décors : bornes de la moyenne d'une matière en jeu (couleur linéaire, réglages compris). ecart_rugosite_max : contraste de brillance de la carte avant détail.",
 	"familles": {
 		"fer": {
@@ -422,7 +422,7 @@
 			"pieces": true
 		},
 		"grand_recycleur": {
-			"_signature": "Ferraille pressée : épaves reconnaissables, rouille qui coule, vérins gras, peinture de chantier rayée par les griffes.",
+			"_signature": "Ferraille pressée : épaves reconnaissables (une portière vert d'eau sur la colonne), rouille qui coule, vérins gras, peinture de chantier rayée par les griffes.",
 			"emplacements": {
 				"A": {
 					"planche": "ferraille_compactee",
@@ -445,7 +445,7 @@
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
 						"rugosite_decalage": 0.0,
-						"compense": 0.855,
+						"compense": 0.852,
 						"metal": 0.446
 					}
 				},
@@ -470,7 +470,7 @@
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
 						"rugosite_decalage": -0.048,
-						"compense": 1.101,
+						"compense": 1.1,
 						"metal": 0.05
 					}
 				},
@@ -510,6 +510,7 @@
 				"force": 0.7,
 				"rugosite": 0.82
 			},
+			"laque": "#678E8B",
 			"poudre": {
 				"teinte": "#6E6A66",
 				"force": {}

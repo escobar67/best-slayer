@@ -104,10 +104,11 @@ USURE_SIMPLE = _code(_USURE.replace("ETAT", "0.0").replace("COULE", "0.0").repla
 
 _COULEUR = """
 return M.BsCouleur(Base, Zone.w, Planches.w, Bruits.x, MOYEN, Bruits.w, Etat.x, Etat.y, Etat.z, Etat.w, M.BsChoix(Zone.xyz, AAccord, BAccord, CAccord),
-	M.BsChoix(Zone.xyz, APlan, BPlan, CPlan).z, Macro.y, M.BsChoix(Zone.xyz, ANu, BNu, CNu), Crasse, TEINTES);
+	M.BsChoix(Zone.xyz, APlan, BPlan, CPlan).z, Macro.y, NU, Crasse, TEINTES);
 """
-COULEUR = _code(_COULEUR.replace("MOYEN", "Piece.z").replace("TEINTES", "CouleT, PoudreT"))
-COULEUR_SIMPLE = _code(_COULEUR.replace("MOYEN", "0.0").replace("TEINTES", "Base, Base"))
+COULEUR = _code(_COULEUR.replace("MOYEN", "Piece.z").replace("TEINTES", "CouleT, PoudreT")
+                .replace("NU", "M.BsDessous(M.BsChoix(Zone.xyz, ANu, BNu, CNu), PoudreT, Coule.x, Piece.w)"))
+COULEUR_SIMPLE = _code(_COULEUR.replace("MOYEN", "0.0").replace("TEINTES", "Base, Base").replace("NU", "M.BsChoix(Zone.xyz, ANu, BNu, CNu)"))
 
 RUG_METAL = _code("""
 float r, m;
@@ -181,7 +182,7 @@ def brancher(o, mat, couleur, rugosite, metal, normale, complet=True):
                         + (piece + [("Coule", v["CouleReglage"]), ("Poudres", v["PoudreForce"])] if plein else []) + choix("Use"), f4, -1300, y)
         teinte = o.custom(mat, "Matiere couleur", COULEUR if plein else COULEUR_SIMPLE, commun + [("Base", couleur), ("Bruits", bruits), ("Etat", etat),
                           ("Macro", v["MacroReglage"]), ("Crasse", v["CrasseTeinte"])]
-                          + (piece + [("CouleT", v["CouleTeinte"]), ("PoudreT", v["PoudreTeinte"])] if plein else []) + choix("Accord", "Plan", "Nu"), f3, -1000, y)
+                          + (piece + [("CouleT", v["CouleTeinte"]), ("PoudreT", v["PoudreTeinte"]), ("Coule", v["CouleReglage"])] if plein else []) + choix("Accord", "Plan", "Nu"), f3, -1000, y)
         rm = o.custom(mat, "Matiere rugosite metal", RUG_METAL, commun + [("Rugosite", rugosite), ("Metal", metal), ("Etat", etat),
                       ("Coule", v["CouleReglage"])] + choix("Rug", "NuPbr"), f2, -1000, y + 200)
         pente = o.custom(mat, "Matiere pente", PENTE, [("Planches", planches), ("Qx", qx), ("Qy", qy), ("Px", px), ("Py", py), ("N", n), ("Etat", etat)],

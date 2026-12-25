@@ -128,7 +128,7 @@ def griffes(f, at, p, n, s, u, v, face):
         d = np.abs(v - off - 0.10 * half * q ** 2) / np.maximum(width, 0.05)
         cut = np.clip(1 - d ** 2, 0, 1) * (width > 0.1)
         lip = np.exp(-((d - 1.25) / 0.3) ** 2) * (width > 0.4)
-        f.add(at, -0.55 * width * cut + 0.18 * width * lip, 0.45 * lip - 0.25 * cut, step(0.0, 0.35, cut), face)
+        f.add(at, -0.55 * width * cut + 0.18 * width * lip, 0.45 * lip - 0.25 * cut, step(0.0, 0.35, cut) * s.get("etat", 1.0), face)
 
 
 def coulure(f, at, p, n, s):

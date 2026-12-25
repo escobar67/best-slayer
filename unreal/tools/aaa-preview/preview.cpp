@@ -517,7 +517,7 @@ int main(int Argc, char** Argv)
 			const bool bHit = Level * Flash.Strength > Idle;
 			const FLinearColor Ink = bHit ? Flash.Color() : FLinearColor(0.75f, 0.85f, 1.f);
 			Body(At, Now, Tone, [=, &HitCfg](const FVector& P, float Facing)
-				{ return Of(Hlsl::RIM_LOOK(F3(Ink), Facing, F3(P), F3(HitPoint), std::max(Level * Flash.Strength, Idle),
+				{ return Of(Hlsl::RIM_LOOK(F3(Ink), Facing, F3(P), F3(HitPoint), F3(FVector(-1, 0, 0)), std::max(Level * Flash.Strength, Idle),
 					bHit ? Level * Flash.Emission : 0.f, bHit ? HitCfg.Sharpness : 3.2f, bHit ? HitCfg.ReachOf(180.f) : 0.f, HitCfg.FarOf(Level * Flash.Strength, Idle))); });
 		};
 	};

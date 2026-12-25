@@ -1,5 +1,5 @@
 {
-	"_doc": "Pièces posées à la main sur chaque boss (pieces.py les cuit dans tools/matieres/pieces/). cm du jeu, pose de repos : x vers la gauche du boss, y vers son dos, z vers le haut. `os` : fin du nom des os visés ; `boite` : x, x, y, y, z, z ; `miroir` : la même pièce de l'autre côté du plan x = cette valeur ; `emplacements` : lettres de matieres.json. `etat` : +1 métal nu, -1 coulure ; `ton` : -1 à 1. Après un changement : pieces.py, accorder.py, check_matieres.py.",
+	"_doc": "Pièces posées à la main sur chaque boss (pieces.py les cuit dans tools/matieres/pieces/). cm du jeu, pose de repos : x vers la gauche du boss, y vers son dos, z vers le haut. `os` : fin du nom des os visés ; `boite` : x, x, y, y, z, z ; `miroir` : la même pièce de l'autre côté du plan x = cette valeur ; `emplacements` : lettres de matieres.json. `etat` : +1 métal nu (1 exactement : laqué, si le corps a une `laque`), -1 coulure ; `ton` : -1 à 1. Après un changement : pieces.py, accorder.py, check_matieres.py.",
 	"contremaitre": [
 		{"type": "pans", "emplacements": "AB", "force": 0.13, "lent": 0.10, "cm": 80},
 		{"type": "soudure", "os": ["Leg"], "boite": [70, 290, -200, 20, 120, 330], "miroir": 46, "normale": [0.25, 0, 1], "point": [188, 0, 212], "largeur": 5, "rivets": 24, "rivet_cm": 4.2, "emplacements": "B"},
@@ -22,7 +22,7 @@
 	],
 	"grand_recycleur": [
 		{"type": "pans", "emplacements": "ABC", "force": 0.24, "lent": 0.12, "cm": 64},
-		{"type": "plaque", "os": ["press"], "cote": "face", "centre": [0, -80, 512], "taille": [56, 116], "angle": 2, "ton": 0.3, "etat": 0.8, "profondeur": 90},
+		{"type": "plaque", "os": ["press"], "cote": "face", "centre": [0, -80, 512], "taille": [56, 116], "angle": 2, "ton": 0.3, "etat": 1.0, "profondeur": 90},
 		{"type": "plaque", "os": ["chest", "press"], "cote": "face", "centre": [102, -75, 372], "taille": [40, 150], "angle": 0, "ton": 0.2, "etat": 0.75, "profondeur": 50},
 		{"type": "zone", "os": ["chest", "press"], "centre": [-104, -75, 385], "rayons": [40, 70, 120], "etat": -0.95, "ton": 0.0, "grain": 34},
 		{"type": "zone", "os": ["chest", "press"], "centre": [70, -70, 485], "rayons": [40, 60, 52], "etat": -0.9, "ton": 0.0, "grain": 30},
@@ -36,7 +36,7 @@
 		{"type": "plaque", "os": ["chest"], "cote": "dos", "centre": [92, 150, 330], "taille": [70, 96], "angle": 8, "ton": -0.24, "profondeur": 90},
 		{"type": "soudure", "os": ["chest"], "boite": [-130, 130, -120, -40, 250, 460], "normale": [0, 0, 1], "point": [0, 0, 338], "largeur": 5, "rivets": 20, "rivet_cm": 4},
 		{"type": "soudure", "os": ["fore_L", "arm_L"], "normale": [0.6, -0.2, 0.75], "point": [255, 0, 352], "largeur": 5, "rivets": 18, "miroir": 0},
-		{"type": "griffes", "os": ["claw_low_L"], "cote": "face", "centre": [285, -90, 225], "angle": 68, "longueur": 96, "nombre": 4, "ecart": 13, "largeur": 3.8, "miroir": 0, "profondeur": 120},
+		{"type": "griffes", "os": ["claw_low_L"], "cote": "face", "centre": [285, -90, 225], "angle": 68, "longueur": 96, "etat": 0.9, "nombre": 4, "ecart": 13, "largeur": 3.8, "miroir": 0, "profondeur": 120},
 		{"type": "zone", "os": ["claw_low_L", "claw_up_L"], "centre": [215, -165, 180], "rayons": [48, 48, 44], "etat": 0.9, "ton": 0.18, "grain": 20, "miroir": 0},
 		{"type": "coulure", "os": ["chest"], "boite": [-300, 300, -130, 40, 120, 480], "de": [-280, 280], "z": 470, "longueur": 150, "ecart": 38, "largeur": 9},
 		{"type": "coulure", "os": ["thigh_L", "thigh_R", "shin_L", "shin_R"], "de": [-260, 260], "z": 236, "longueur": 130, "ecart": 27, "largeur": 8, "tour": true},
