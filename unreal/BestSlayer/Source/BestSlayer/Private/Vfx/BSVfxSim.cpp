@@ -371,17 +371,17 @@ void FBSVfxSim::AddParticle(const FParticle& P)
 	{
 		return;
 	}
-	// Plafond atteint : un coup prend la place de l'ambiance, sinon de la particule la plus proche de sa fin
+	// Plafond atteint : l'étage le plus bas cède d'abord, puis, à étage égal, la particule la plus proche de sa fin
+	const auto Weight = [](const FParticle& Q) { return Q.bAmbient ? 10.f : 2.f * static_cast<float>(Q.Tier) + FMath::Min(Q.Age / FMath::Max(Q.Life, 0.01f), 1.f); };
 	int32 Worst = -1;
-	float WorstAge = 0.5f;
-	for (int32 I = 0; I < Particles.Num(); ++I)
+	float Most = 2.f * static_cast<float>(P.Tier) + 0.5f;
+	for (int32 I = 0; I < Particles.Num() && Most < 10.f; ++I)
 	{
-		const float Share = Particles[I].bAmbient ? 2.f : Particles[I].Age / FMath::Max(Particles[I].Life, 0.01f);
-		if (Share > WorstAge)
+		const float Share = Weight(Particles[I]);
+		if (Share > Most)
 		{
-			WorstAge = Share;
+			Most = Share;
 			Worst = I;
-			if (Particles[I].bAmbient) { break; }
 		}
 	}
 	if (Worst >= 0)
@@ -393,7 +393,7 @@ void FBSVfxSim::AddParticle(const FParticle& P)
 		// L'éclair d'une touche passe avant une poussière : il prend la place de la plus ancienne
 		for (FParticle& Old : Particles)
 		{
-			if (Old.Kind != EBSVfxPart::Flare)
+			if (Old.Kind != EBSVfxPart::Flare && Old.Tier >= P.Tier)
 			{
 				Old = P;
 				return;
@@ -529,6 +529,10 @@ void FBSVfxSim::NoteFoeBlow(const FVector& At, float ReachCm)
 
 void FBSVfxSim::Fit(FBSVfxSpike& Stone) const
 {
+	if (Stone.bSolid && Stone.Omen == 0 && !Stone.bFoe && !bFoeStones)
+	{
+		Sight.Clear(Stone);
+	}
 	if (Fence.ReachCm <= 0.f || !Stone.bSolid)
 	{
 		return;
@@ -1229,6 +1233,57 @@ void FBSVfxSim::EmitZone(FBSVfxZone& Z, float Dt)
 	}
 }
 
+namespace BSVfxSightDetail
+{
+	/** Hauteur de la ligne œil-point au-dessus du pied de la pierre ; négatif si elle ne passe pas par elle. */
+	float Over(const FVector& Eye, const FVector& Point, const FBSVfxSpike& Stone)
+	{
+		const FVector Way(Point.X - Eye.X, Point.Y - Eye.Y, 0.0);
+		const FVector Mid = Stone.Base + Stone.Dir * static_cast<double>(Stone.HeightCm * 0.5f);
+		const FVector To(Mid.X - Eye.X, Mid.Y - Eye.Y, 0.0);
+		const double Far = Way.Size();
+		const double K = Far > 1.0 ? (To.X * Way.X + To.Y * Way.Y) / (Far * Far) : -1.0;
+		if (K <= 0.0 || K >= 1.0 || (To - Way * K).Size() > static_cast<double>(Stone.WidthCm) * 0.6)
+		{
+			return -1.f;
+		}
+		return static_cast<float>(FMath::Max(Eye.Z + (Point.Z - Eye.Z) * K - Stone.Base.Z, 0.0));
+	}
+}
+
+float FBSVfxSight::LowestOver(const FBSVfxSpike& Stone) const
+{
+	float Low = -1.f;
+	for (const FVector& Point : Points)
+	{
+		const float Pass = BSVfxSightDetail::Over(Eye, Point, Stone);
+		if (Pass >= 0.f && (Low < 0.f || Pass < Low)) { Low = Pass; }
+	}
+	return Low;
+}
+
+bool FBSVfxSight::Hides(const FBSVfxSpike& Stone, const FVector& Point) const
+{
+	const float Pass = BSVfxSightDetail::Over(Eye, Point, Stone);
+	return Pass >= 0.f && Pass < Stone.HeightCm * static_cast<float>(FMath::Abs(Stone.Dir.Z));
+}
+
+void FBSVfxSight::Clear(FBSVfxSpike& Stone) const
+{
+	constexpr float LowWallCm = 140.f, SlackCm = 12.f, StubCm = 45.f;
+	const float Pass = LowestOver(Stone);
+	if (Pass >= 0.f && Pass < Stone.HeightCm)
+	{
+		Stone.HeightCm = FMath::Clamp(Pass - SlackCm, StubCm, LowWallCm);
+	}
+}
+
+void FBSVfxSim::RankLights(TArray<FBSVfxLight>& Lights)
+{
+	const auto Rank = [](const FBSVfxLight& L) { return L.Tier == EBSVfxTier::None ? EBSVfxTier::Strike : L.Tier; };
+	Lights.Sort([Rank](const FBSVfxLight& A, const FBSVfxLight& B) { return Rank(A) != Rank(B) ? Rank(A) < Rank(B) : A.Now() > B.Now(); });
+}
+
 void FBSVfxSim::ZoneLights(TArray<FBSVfxLight>& Out) const
 {
 	for (const FBSVfxZone& Z : Zones)
@@ -1247,6 +1302,7 @@ void FBSVfxSim::ZoneLights(TArray<FBSVfxLight>& Out) const
 			* (1.f + Z.Kind.Flicker * FBSVfxZone::FlickerAt(Z.Age * Z.Kind.FlickerHz) + 1.5f * Z.Kick);
 		L.RangeCm = (bLane ? Z.A * 0.75f : Z.A) * Z.Kind.LightRangeMult;
 		L.Energy *= Quiet(Z.Tier, Z.At);
+		L.Tier = Z.Tier;
 		L.Life = 1.f;
 		Out.Add(L);
 	}

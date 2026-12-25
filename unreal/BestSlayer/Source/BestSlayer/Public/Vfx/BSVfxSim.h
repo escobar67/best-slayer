@@ -164,6 +164,20 @@ struct BESTSLAYER_API FBSVfxSpike
 	float TopRatio = 1.f;
 };
 
+/** Ce que le joueur doit voir derrière un grand décor : ennemis (à la poitrine) et dangers (au sol), depuis l'œil. Vide : rien à garder. */
+struct BESTSLAYER_API FBSVfxSight
+{
+	FVector Eye = FVector::ZeroVector;
+	TArray<FVector> Points;
+
+	/** Plus bas passage de la vue au-dessus de cette pierre (cm depuis son pied) ; négatif si elle ne gêne personne. */
+	float LowestOver(const FBSVfxSpike& Stone) const;
+	/** Cette pierre, debout, cache-t-elle ce point ? */
+	bool Hides(const FBSVfxSpike& Stone, const FVector& Point) const;
+	/** Rabaisse la pierre à 1,4 m au plus, et plus bas s'il le faut, quand elle cache un de ces points. */
+	void Clear(FBSVfxSpike& Stone) const;
+};
+
 /** Limite au sol d'un coup : aucune pierre posée pendant qu'elle vaut n'en sort de plus de 15 cm, pointe comprise. ReachCm nul : aucune limite. */
 struct BESTSLAYER_API FBSVfxFence
 {
@@ -511,6 +525,8 @@ public:
 	 * Dangers de cette image : InGap rend la distance à plat (cm) d'un point au danger le plus proche, 0 dedans. Vide : aucun danger ;
 	 * l'étage Ambient remonte alors en douceur.
 	 */
+	/** Ennemis et dangers à garder visibles : une pierre du héros qui les cacherait naît plus basse. */
+	FBSVfxSight Sight;
 	void SetDangers(const TFunction<float(const FVector&)>& InGap);
 	/** Part de lumière gardée en At par une pièce de cet étage (1 = pleine). */
 	float Quiet(EBSVfxTier InTier, const FVector& At) const;
@@ -530,8 +546,16 @@ public:
 	bool IsEmpty() const;
 	int32 Count(EBSVfxPart Kind) const;
 	const TArray<FBSVfxLight>& GetLights() const { return Lights; }
+	int32 CountParticles(EBSVfxTier InTier) const
+	{
+		int32 N = 0;
+		for (const FParticle& P : Particles) { N += P.Tier == InTier ? 1 : 0; }
+		return N;
+	}
 	/** Lumières continues de cette image (zones, lumières tenues), à la suite des lumières brèves. */
 	void ZoneLights(TArray<FBSVfxLight>& Out) const;
+	/** Ordre d'attribution des lampes du monde, en nombre compté : l'étage d'abord (danger, coup, ambiance), puis la force. */
+	static void RankLights(TArray<FBSVfxLight>& Lights);
 	const TArray<FBSVfxCrater>& GetCraters() const { return Craters; }
 	const TArray<FBSVfxWave>& GetWaves() const { return Waves; }
 	const TArray<FBSVfxZone>& GetZones() const { return Zones; }

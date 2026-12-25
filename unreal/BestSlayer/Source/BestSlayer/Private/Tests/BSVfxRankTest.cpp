@@ -118,6 +118,33 @@ BS_TEST(FBSVfxRankBudgetTest, "BestSlayer.Vfx.Etages.DangerJamaisEvince")
 		BSVfxRecipes::ItemWhirl(Sim, C, Origin, 300.f, FLinearColor(.3f, .6f, 1.f));
 		BSVfxRecipes::DemainKick(Sim, C, Origin, Ahead, I % 3, true);
 	}
+	// Particules : un nuage de danger, puis trois fois le plafond en ambiance et en coups
+	FBSVfxSim Cloud;
+	Cloud.Budget = C.Budget;
+	const FBSVfxEmit Many = [] { FBSVfxEmit E; E.Count = 60; return E; }();
+	{
+		const FBSVfxTierScope Threat(Cloud, EBSVfxTier::Danger);
+		Cloud.Burst(C.Bursts.Embers, Many, Origin, Ahead, FLinearColor(1.f, .1f, .05f));
+	}
+	const int32 Omens = Cloud.CountParticles(EBSVfxTier::Danger);
+	BS_TRUE("Le danger a ses braises", Omens > 20);
+	for (int32 I = 0; I < 3 * C.Budget.Particles / 60; ++I)
+	{
+		const FBSVfxTierScope Other(Cloud, I % 2 ? EBSVfxTier::Ambient : EBSVfxTier::Strike);
+		Cloud.Burst(C.Bursts.Embers, Many, Origin, Ahead, FLinearColor(.2f, .5f, 1.f));
+	}
+	BS_EQ("Aucune braise de danger évincée", Cloud.CountParticles(EBSVfxTier::Danger), Omens);
+	BS_TRUE("Les coups passent avant l'ambiance", Cloud.CountParticles(EBSVfxTier::Strike) > 4 * Cloud.CountParticles(EBSVfxTier::Ambient));
+	// Lampes : le danger d'abord, même plus faible
+	TArray<FBSVfxLight> Lamps;
+	const auto Lamp = [&Lamps](EBSVfxTier Tier, float Energy) { FBSVfxLight L; L.Tier = Tier; L.Energy = Energy; L.Life = 1.f; L.Rise = 0.f; Lamps.Add(L); };
+	Lamp(EBSVfxTier::Ambient, 9.f);
+	Lamp(EBSVfxTier::Strike, 5.f);
+	Lamp(EBSVfxTier::None, 8.f);
+	Lamp(EBSVfxTier::Danger, 1.f);
+	Lamp(EBSVfxTier::Danger, 2.f);
+	FBSVfxSim::RankLights(Lamps);
+	BS_TRUE("Lampes : dangers, puis coups, puis ambiance", Lamps[0].Energy == 2.f && Lamps[1].Energy == 1.f && Lamps[2].Energy == 8.f && Lamps[3].Energy == 5.f && Lamps[4].Energy == 9.f);
 	int32 Threats = 0, Strikes = 0;
 	for (const FBSVfxSpear& L : Sim.GetSpears()) { Threats += L.Tier == EBSVfxTier::Danger ? 1 : 0; Strikes += L.Tier == EBSVfxTier::Strike ? 1 : 0; }
 	BS_TRUE("Le budget est plein", Sim.GetSpears().Num() == Sim.Budget.Spears);
@@ -174,5 +201,64 @@ BS_TEST(FBSVfxRankUltimateTest, "BestSlayer.Vfx.Etages.UltimesTroisFoisPlusGrand
 	{
 		BS_TRUE("Pointe dans la portée", FMath::Sqrt(T.Base.X * T.Base.X + T.Base.Y * T.Base.Y) <= 1050.0);
 	}
+	BS_PASS;
+}
+
+BS_TEST(FBSVfxRankSightTest, "BestSlayer.Vfx.Etages.UltimeNeCacheNiEnnemiNiDanger")
+{
+	using namespace BSVfxRankKit;
+	FBSVfxConfig C;
+	BS_TRUE("Réglages", Load(C));
+	// Caméra de jeu : 3,9 m derrière, 1,1 m à droite, regard 10° plus bas. Trente ennemis de 5 à 20 m, un danger au sol à 11 m
+	FBSVfxSight Sight;
+	Sight.Eye = FVector(-384, 110, 228);
+	for (int32 I = 0; I < 30; ++I)
+	{
+		const FVector D = BSVfxMath::Yaw(Ahead, -48.f + 96.f * BSVfxMath::Hash(I, 5));
+		Sight.Points.Add(D * static_cast<double>(FMath::Lerp(500.f, 2000.f, BSVfxMath::Hash(I, 6))) + FVector(0, 0, 100));
+	}
+	Sight.Points.Add(FVector(1100, 150, 0));
+	const auto Hidden = [&](const FBSVfxSim& Sim)
+	{
+		int32 N = 0;
+		for (const FVector& Point : Sight.Points)
+		{
+			bool bLost = false;
+			for (const FBSVfxSpike& Wall : Sim.GetSpikes()) { bLost = bLost || (Wall.bSolid && Sight.Hides(Wall, Point)); }
+			N += bLost ? 1 : 0;
+		}
+		return N;
+	};
+	const auto Under = [&](const FBSVfxSight& Seen, auto Play)
+	{
+		FBSVfxSim Sim;
+		Sim.Budget = C.Budget;
+		Sim.Sight = Seen;
+		Play(Sim, C);
+		return Sim;
+	};
+	const auto Citadel = [](FBSVfxSim& S, const FBSVfxConfig& K) { BSVfxRecipes::BrecheCitadelWalls(S, K, Origin, Ahead, 830.f, .48f); };
+	const FBSVfxSim Blind = Under(FBSVfxSight(), Citadel), Open = Under(Sight, Citadel);
+	BS_TRUE("Sans la règle, les pans cachent une partie de la horde", Hidden(Blind) >= 5);
+	BS_EQ("Avec elle, tout reste visible", Hidden(Open), 0);
+	int32 Tall = 0;
+	for (const FBSVfxSpike& Wall : Open.GetSpikes())
+	{
+		BS_TRUE("Un pan baissé fait 1,4 m au plus", Wall.HeightCm <= 140.f || Sight.LowestOver(Wall) < 0.f || Sight.LowestOver(Wall) >= Wall.HeightCm);
+		Tall += Wall.HeightCm > 200.f ? 1 : 0;
+	}
+	BS_TRUE("La citadelle garde des tours hautes là où rien n'est caché", Tall >= 5);
+	const FBSVfxSim Needles = Under(Sight, [](FBSVfxSim& S, const FBSVfxConfig& K) { BSVfxRecipes::DemainUltimate(S, K, Origin, 0.f); });
+	const FBSVfxSim Crown = Under(Sight, [](FBSVfxSim& S, const FBSVfxConfig& K) { BSVfxRecipes::SevereWave(S, K, Origin, Ahead, 1050.f, 33.f, .34f, false); });
+	const FBSVfxSim Jaws = Under(Sight, [](FBSVfxSim& S, const FBSVfxConfig& K) { BSVfxRecipes::FantassinStormRelease(S, K, Origin, Origin, 8); });
+	BS_EQ("Demain-9", Hidden(Needles), 0);
+	BS_EQ("Sévère", Hidden(Crown), 0);
+	BS_EQ("Fantassin", Hidden(Jaws), 0);
+	// Une pierre qui annonce un coup ennemi ne se baisse jamais
+	FBSVfxSpike Omen = Blind.GetSpikes()[0];
+	Omen.Omen = 7;
+	const float Tallness = Omen.HeightCm;
+	Under(Sight, [&Omen](FBSVfxSim& S, const FBSVfxConfig&) { S.Fit(Omen); });
+	BS_NEAR("Danger intact", Omen.HeightCm, Tallness, 0.1f);
 	BS_PASS;
 }
