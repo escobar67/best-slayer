@@ -109,6 +109,10 @@ public:
 	TArray<FBSForgeNote> LocalNotes() const;
 	/** Les mêmes, ici ou chez l'hôte ; vide sans forge. */
 	static TArray<FBSForgeNote> NotesIn(const UWorld* World);
+	/** Objets brûlés et dettes du poste, pour la rangée d'objets et le repère du HUD ; vide sans forge. DebtsSpent est à jour. */
+	static FBSForgeSnapshot StateIn(const UWorld* World);
+	/** Dettes déjà consommées : par son héros ici, d'après l'hôte pour un invité. */
+	int32 LocalDebtsSpent() const;
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;

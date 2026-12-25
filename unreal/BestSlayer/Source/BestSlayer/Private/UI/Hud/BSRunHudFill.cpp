@@ -144,6 +144,17 @@ TArray<FBSRunHudMutator> BSRunHudFill::Gained(const FBSHeroStats& Stats, const F
 	return Out;
 }
 
+void BSRunHudFill::MarkForge(FBSRunHudView& View, const FBSForgeSnapshot& Forge)
+{
+	for (FBSRunHudItem& Item : View.Items)
+	{
+		Item.Burned = 0;
+		for (const FString& Id : Forge.Burned) { Item.Burned += Id == Item.Id ? 1 : 0; }
+	}
+	View.Debts = Forge.Debts;
+	View.DebtsLeft = FMath::Max(Forge.Debts - Forge.DebtsSpent, 0);
+}
+
 void BSRunHudFill::AddForge(TArray<FBSRunHudMutator>& Out, const TArray<FBSForgeNote>& Notes)
 {
 	for (const FBSForgeNote& N : Notes) { Out.Add(FBSRunHudMutator{N.Name, N.Effect, FBSMenuColor::Hex(0xE8A25Au)}); }

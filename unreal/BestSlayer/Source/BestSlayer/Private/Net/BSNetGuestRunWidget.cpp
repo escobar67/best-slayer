@@ -372,6 +372,7 @@ void UBSNetGuestRunWidget::FillView(FBSNetGuestWorld& World, const ABSNetGuestCo
 		SeenPicked = Mine.Picked.Num();
 		View.Items = BSRunHudFill::Items(Mine.Picked, CardArt);
 	}
+	BSRunHudFill::MarkForge(View, UBSForgeSubsystem::StateIn(GetWorld()));
 	View.Level = Mine.Level;
 	View.XpShare = State && State->XpNeeded > 0 ? FMath::Clamp(static_cast<float>(State->Xp) / static_cast<float>(State->XpNeeded), 0.f, 1.f) : 0.f;
 	if (Data) { View.Resources = BSRunHudFill::Resources(Mine.Wallet, Data->Wallet, {TEXT("gold")}, false); }

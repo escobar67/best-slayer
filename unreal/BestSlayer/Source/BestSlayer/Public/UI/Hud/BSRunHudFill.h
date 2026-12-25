@@ -18,6 +18,8 @@ namespace BSRunHudFill
 	BESTSLAYER_API FBSRunHudItem Item(const FBSItemDef& Def, int32 Count, const FBSFlatJson& CardArt);
 	/** Objets regroupés par exemplaires : du plus rare au plus courant, puis les plus nombreux, puis par nom. */
 	BESTSLAYER_API TArray<FBSRunHudItem> Items(const TArray<FBSItemDef>& Picked, const FBSFlatJson& CardArt);
+	/** Ce que la forge a changé dans la vue : objets brûlés, dettes signées et restantes. */
+	BESTSLAYER_API void MarkForge(FBSRunHudView& View, const FBSForgeSnapshot& Forge);
 	/** Always : ressources montrées même à zéro ; bAll : toutes (fiche). */
 	BESTSLAYER_API TArray<FBSRunHudResource> Resources(const FBSWallet& Wallet, const FBSWalletConfig& Config, const TArray<FString>& Always, bool bAll);
 	/** Transformations réellement posées sur le héros (source « transfo:<id> » dans ses stats). */

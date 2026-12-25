@@ -372,6 +372,7 @@ void UBSRunHudWidget::FillView(const ABSMatchDirector& D, const ABSMatchPlayerCo
 		SeenPicked = Player->Picked.Num();
 		View.Items = BSRunHudFill::Items(Player->Picked, CardArt);
 	}
+	BSRunHudFill::MarkForge(View, UBSForgeSubsystem::StateIn(GetWorld()));
 	int32 Gold = 0;
 	D.GetProgress(View.Level, Gold, View.XpShare);
 	View.Resources = BSRunHudFill::Resources(Player->Wallet, Progress.GetData().Wallet, {TEXT("gold")}, false);

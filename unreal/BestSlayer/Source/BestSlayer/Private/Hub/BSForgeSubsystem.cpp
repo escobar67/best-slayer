@@ -336,13 +336,32 @@ TArray<FString> UBSForgeSubsystem::LocalGifts() const
 
 TArray<FBSForgeNote> UBSForgeSubsystem::LocalNotes() const
 {
-	return Forged.IsValid() ? Forged->GetForge().Notes() : TArray<FBSForgeNote>();
+	return Forged.IsValid() ? Forged->GetForge().Notes(LocalDebtsSpent()) : TArray<FBSForgeNote>();
 }
 
 TArray<FBSForgeNote> UBSForgeSubsystem::NotesIn(const UWorld* World)
 {
 	const UBSForgeSubsystem* Smith = World ? World->GetSubsystem<UBSForgeSubsystem>() : nullptr;
 	return Smith ? Smith->LocalNotes() : TArray<FBSForgeNote>();
+}
+
+int32 UBSForgeSubsystem::LocalDebtsSpent() const
+{
+	if (Remote != nullptr) { return Remote->ForgeState().DebtsSpent; }
+	const ABSMatchDirector* D = Director();
+	return D != nullptr && D->GetRig() != nullptr ? D->GetRig()->GetDebtsUsed() : 0;
+}
+
+FBSForgeSnapshot UBSForgeSubsystem::StateIn(const UWorld* World)
+{
+	const UBSForgeSubsystem* Smith = World ? World->GetSubsystem<UBSForgeSubsystem>() : nullptr;
+	FBSForgeSnapshot Out;
+	if (Smith && Smith->Forged.IsValid())
+	{
+		Out = Smith->Forged->GetForge().Snapshot();
+		Out.DebtsSpent = Smith->LocalDebtsSpent();
+	}
+	return Out;
 }
 
 void UBSForgeSubsystem::HandleItem(int32 TakenSlot, const FBSItemDef& Item)

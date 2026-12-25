@@ -531,7 +531,7 @@ EBSForgeRefusal FBSWeaponForge::Burn(const FString& ItemId, const FBSForgeAccess
 	return EBSForgeRefusal::None;
 }
 
-TArray<FBSForgeNote> FBSWeaponForge::Notes() const
+TArray<FBSForgeNote> FBSWeaponForge::Notes(int32 DebtsSpent) const
 {
 	TArray<FBSForgeNote> Out;
 	for (const FString& Id : State.Mutations)
@@ -548,9 +548,11 @@ TArray<FBSForgeNote> FBSWeaponForge::Notes() const
 	}
 	if (State.Debts > 0)
 	{
+		const int32 Left = FMath::Max(State.Debts - DebtsSpent, 0);
 		const int32 Lost = FMath::RoundToInt(100.0 * (1.0 - FMath::Pow(Config->DebtHealth, static_cast<double>(State.Debts))));
 		Out.Add(FBSForgeNote{State.Debts > 1 ? FString(TEXT("Dettes de la Faille ×")) + FString::FromInt(State.Debts) : FString(TEXT("Dette de la Faille")),
-			FString(TEXT("Un coup mortel effacé par dette. −")) + FString::FromInt(Lost) + TEXT(" % de PV max.")});
+			(Left > 0 ? FString::FromInt(Left) + (Left > 1 ? TEXT(" restantes : chacune efface un coup mortel.") : TEXT(" restante : elle efface un coup mortel."))
+				: FString(State.Debts > 1 ? TEXT("Soldées : elles t’ont relevé.") : TEXT("Soldée : elle t’a relevé."))) + TEXT(" −") + FString::FromInt(Lost) + TEXT(" % de PV max.")});
 	}
 	return Out;
 }

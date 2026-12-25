@@ -91,7 +91,7 @@
 			},
 			"dette_de_fer": {
 				"label": "Dette de fer",
-				"desc": "Tout ce que tu encaisses se rend d’un bloc à ton coup final.",
+				"desc": "Tout ce que tu encaisses se rend d’un bloc à ton coup final, 110 dégâts au plus.",
 				"hero": "breche",
 				"pair": "garde",
 				"special": "geste_dette_de_fer"

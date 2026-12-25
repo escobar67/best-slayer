@@ -311,9 +311,12 @@ FBSForgeSheet FBSForgeSession::Build(const FBSForgeAccess& Access, const FBSHero
 			Row.Id = Ember;
 			Row.Label = FBSItemCatalog::TextOf(Config.EmberNames, Fuel->Family, TEXT("Brûler"));
 			Row.Desc = FBSItemCatalog::TextOf(Config.EmberTexts, Fuel->Family, FString());
-			Row.Note = Owned.Name + (Owned.Count > 1 ? TEXT(" : un exemplaire part en cendres, avec ses bonus.") : TEXT(" part en cendres, avec ses bonus."));
+			// Ce qui part, ce qui reste : la règle exacte de FBSWeaponForge::Burn
+			Row.Note = (Owned.Count > 1 ? FString(TEXT("Un exemplaire de ")) + Owned.Name : Owned.Name) + (Fuel->Special.IsEmpty() ? TEXT(" perd ses bonus") : TEXT(" perd ses bonus et son effet"))
+				+ TEXT(" pour toute la partie. La carte compte encore pour tes transformations") + (Item.bEnchanted ? TEXT(" et garde son bonus de sève.") : TEXT("."));
 			Row.Art = FString(TEXT("../../unreal/BestSlayer/Data/forge/braise_")) + Fuel->Family + TEXT(".png");
 			Row.bDone = Forge.IsBurned(Owned.Id);
+			if (!Row.bDone) { Row.Line = BSForgeSheetModel::Preview(StatMap, Stats, Fuel->Stats, Scales, Data.Texts, -1); }
 			Row.Cost = CostRows(Price);
 			Row.Refusal = Row.bDone ? FString() : RefusalOf(Forge.BurnRefusal(Owned.Id, Access, Items), Price);
 			Item.Rows.Add(Row);

@@ -73,10 +73,10 @@ namespace BSForgeSheetModel
 	BESTSLAYER_API FString Delta(const FBSForgeShown& Before, const FBSForgeShown& After);
 	/**
 	 * Effet de ces stats d'objet sur le héros, sur une copie : la première stat de la table qui change, ou à défaut la
-	 * première visée. bValid faux si aucune n'est connue du héros. Text traduit les clés « sheet.* ».
+	 * première visée. Times −1 : ce que le héros perd si l'objet part. bValid faux si aucune n'est connue du héros. Text traduit les clés « sheet.* ».
 	 */
 	BESTSLAYER_API FBSForgeStatLine Preview(const FBSItemStatMap& StatMap, const FBSHeroStats& Stats, const TArray<FBSItemStat>& ItemStats,
-		const FBSForgeStatScales& Scales, const FBSMenuTexts& Texts);
+		const FBSForgeStatScales& Scales, const FBSMenuTexts& Texts, int32 Times = 1);
 
 	/** Emblème d'un objet (chemin d'assets/ui) d'après `cards/card_art.json` : Unique, objet, pièce du kit, famille, repli. */
 	BESTSLAYER_API FString ItemEmblem(const FBSFlatJson& CardArt, const FBSItemDef& Item);

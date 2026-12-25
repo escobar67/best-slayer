@@ -243,6 +243,8 @@ public:
 	UBSHeroItemsComponent* GetItems() const;
 	/** Déclenchements de sa Cape du Dernier Souffle. */
 	int32 GetBreaths() const;
+	/** Dettes de la Faille qui ont déjà effacé un coup mortel. */
+	int32 GetDebtsUsed() const;
 	float GetAsideDb() const { return AsideDb; }
 
 	// --- Duel entre héros (PvP) --------------------------------------------------------------------------------------

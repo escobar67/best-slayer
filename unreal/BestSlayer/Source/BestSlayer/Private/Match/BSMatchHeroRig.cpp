@@ -978,6 +978,12 @@ int32 UBSMatchHeroRig::GetBreaths() const
 	return Items && Items->GetEffects() ? Items->GetEffects()->GetBreaths() : 0;
 }
 
+int32 UBSMatchHeroRig::GetDebtsUsed() const
+{
+	const UBSHeroItemsComponent* Items = GetItems();
+	return Items && Items->GetEffects() ? Items->GetEffects()->GetState().DebtsUsed : 0;
+}
+
 FBSMatchVitals UBSMatchHeroRig::GetVitals() const
 {
 	FBSMatchVitals Out;

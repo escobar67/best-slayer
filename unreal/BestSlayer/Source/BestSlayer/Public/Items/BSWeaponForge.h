@@ -179,6 +179,8 @@ struct BESTSLAYER_API FBSForgeSnapshot
 	/** Relances achetées, dettes prises, objets brûlés dans l'ordre. */
 	int32 Rerolls = 0;
 	int32 Debts = 0;
+	/** Dettes déjà consommées : tenu par les effets du héros, ajouté ici pour le voyage vers un invité seulement. */
+	int32 DebtsSpent = 0;
 	TArray<FString> Burned;
 	/** Effets donnés, dans l'ordre des achats (Specials). */
 	TArray<FString> Gifts;
@@ -258,8 +260,8 @@ public:
 	/** Phrase montrée au joueur pour ce refus. */
 	FString RefusalText(EBSForgeRefusal Reason, const TArray<FBSResourceAmount>& Cost) const;
 
-	/** Mutations tenues, braises puis dettes signées. */
-	TArray<FBSForgeNote> Notes() const;
+	/** Mutations tenues, braises puis dettes signées ; DebtsSpent : celles qui ont déjà effacé un coup mortel. */
+	TArray<FBSForgeNote> Notes(int32 DebtsSpent = 0) const;
 	const FBSForgeSnapshot& Snapshot() const { return State; }
 	/** Reprend un instantané : rangs bornés, mutations et bonus inconnus des données actuelles ignorés.
 	 * Ne touche pas aux stats : appeler Apply ensuite. */

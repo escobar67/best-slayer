@@ -57,6 +57,7 @@ public:
 protected:
 	virtual void Rebuild() override;
 	virtual void OnTick(float Dt) override;
+	virtual void OnRelease() override;
 	virtual void OnAccept(const FBSMenuItem& Item) override;
 	virtual void OnBack() override { Sound(EBSMenuSound::Back); Emit(TEXT("close")); }
 	virtual bool OnInput(EBSMenuInput In) override;
@@ -100,6 +101,10 @@ private:
 	float UnlockAt = -10.f;
 	/** Changement de ligne, d'objet ou d'onglet : la fiche se repose. */
 	float ChangeAt = -10.f;
+	/** Brasier : objet dont on tient la touche, depuis combien de temps ; vide : aucun maintien. */
+	FString HoldAction;
+	float HoldS = 0.f;
+	bool bHoldByPointer = false;
 
 	const TArray<FBSForgeSheetRow>& Rows() const;
 	FLayout Layout() const;
@@ -113,7 +118,10 @@ private:
 	FBSMenuRect RowRect(const FLayout& L, int32 Index) const;
 	/** Mot d'une ligne déjà prise. */
 	FString DoneWord(const FBSForgeSheetRow& Row) const;
-	void Pay();
+	/** bPointer : demandé par un clic sur le bouton ; le quitter arrête un maintien. */
+	void Pay(bool bPointer = false);
+	/** Brasier : le maintien avance, ou s'arrête si la ligne, le prix ou le pointeur ont bougé. */
+	void TickHold(float Dt);
 	FString Verb() const;
 	/** 1 à la frappe, 0 quand le métal est froid. */
 	float Heat() const;

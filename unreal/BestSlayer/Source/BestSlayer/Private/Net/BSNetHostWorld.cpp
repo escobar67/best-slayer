@@ -1983,6 +1983,7 @@ FBSNetSlotState FBSNetHostWorld::ReadSlot(int32 Slot)
 		{
 			Out.bForgeOpen = ForgeAccessOf(*Smithing).IsOpen();
 			Out.Forged = Forge->GetForge().Snapshot();
+			if (const UBSMatchHeroRig* Debtor = Smithing->Driver.GetRig()) { Out.Forged.DebtsSpent = Debtor->GetDebtsUsed(); }
 		}
 	}
 	Out.RunStats = ReadRun(Slot);
