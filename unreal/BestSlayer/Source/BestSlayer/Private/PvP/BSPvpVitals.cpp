@@ -7,8 +7,8 @@ namespace BSPvpVitalsImpl
 	constexpr float ViewH = IBSPvpCanvas::Height;
 	constexpr EBSMenuFont Tech = EBSMenuFont::Label;
 	constexpr EBSMenuFont Number = EBSMenuFont::Number;
-	/** Teintes de la vie (combat_hud_model.gd) : jade mat, ivoire chaud, rouge d'alerte. */
-	const FBSMenuColor HpHigh = FBSMenuColor::Hex(0x4CB88A);
+	/** Teintes de la vie (combat_hud_model.gd) : acier, ivoire chaud, rouge d'alerte. */
+	const FBSMenuColor HpHigh = FBSMenuColor::Hex(0xC4D0D6); // acier : le vert dit un tir ennemi
 	const FBSMenuColor HpMid = FBSMenuColor::Hex(0xE8DFC6);
 	const FBSMenuColor HpTrail = FBSMenuColor::Hex(0x8F8676);
 	const FBSMenuColor Steel = FBSMenuColor::Hex(0x9EC6CE);
@@ -147,6 +147,7 @@ void FBSPvpVitals::Update(float Dt, const FBSPvpVitalsFrame& InFrame)
 	using namespace BSPvpVitalsImpl;
 	const bool bLevelUp = InFrame.Level > Frame.Level && TimeS > 0.f;
 	TimeS += Dt;
+	Captions.Update(Dt);
 	LevelFlash = bLevelUp ? 1.f : FMath::Max(LevelFlash - Dt / 0.8f, 0.f);
 	for (int32 I = 0; I < 3; ++I)
 	{
@@ -201,6 +202,14 @@ void FBSPvpVitals::Update(float Dt, const FBSPvpVitalsFrame& InFrame)
 	AimTarget = Toward(AimTarget, InFrame.bAimed && InFrame.bAim, Cfg.Aim.TargetFadeS);
 	DownShown = Toward(DownShown, InFrame.bDown, 0.2f);
 	QuitShown = Toward(QuitShown, InFrame.bQuitAsk, 0.15f);
+	float Ready[FBSRunHudFocus::Skills];
+	for (int32 I = 0; I < FBSRunHudFocus::Skills; ++I)
+	{
+		Ready[I] = InFrame.Abilities[I].Ready;
+		Focus.SetIcon(I, InFrame.Abilities[I].Icon);
+	}
+	Focus.Update(InFrame.Beat, Ready, Dt);
+	NearLife = Toward(NearLife, !InFrame.bDown && (InFrame.HurtAgeS < 2.f || Health.Band() == EBSHpBand::Low), 0.15f);
 	Frame = InFrame;
 }
 
@@ -247,6 +256,7 @@ void FBSPvpVitals::DrawWorld(IBSPvpCanvas& C) const
 		}
 	}
 	DrawAim(C);
+	DrawNear(C);
 	DrawHurt(C);
 	DrawThreats(C);
 	C.Flush();
@@ -262,6 +272,7 @@ void FBSPvpVitals::DrawScreen(IBSPvpCanvas& C) const
 	}
 	C.SetLayer(1.f, 0.f);
 	DrawBoss(C);
+	DrawCaptions(C);
 	DrawDown(C);
 	DrawQuit(C);
 	C.SetLayer(1.f, 0.f);
@@ -289,7 +300,7 @@ void FBSPvpVitals::DrawHealth(IBSPvpCanvas& C) const
 	const FBSMenuRect Now{R.X, R.Y, R.W * Health.Ratio(), R.H};
 	Relief(C, Now, Fill);
 	const float Flash = FMath::Max(Health.HitFlash(), Health.HealFlash());
-	if (Flash > 0.f && Now.W > 0.f) { C.Rect(Now, White(0.5f * Flash)); }
+	if (Flash > 0.f && Now.W > 0.f) { C.Rect(Now, White((bPhotosensitive ? 0.15f : 0.5f) * Flash)); }
 	C.NineSlice(TEXT("v3/hp_frame_1x.png"), FBSMenuRect{Left, Top, T.VitalsWidthPx, FrameH}, 12.f, 6.f, 480.f, 26.f);
 	const FString Hp = FString::FromInt(Health.ShownCurrent()) + TEXT(" / ") + FString::FromInt(Health.ShownMax());
 	C.Text(Left, Top - 32.f, Hp, Number, 24.f, Cfg.Pal.Ink);
@@ -297,7 +308,7 @@ void FBSPvpVitals::DrawHealth(IBSPvpCanvas& C) const
 	const FBSMenuRect Xp{Left + 10.f, Top + FrameH + 8.f, T.VitalsWidthPx - 20.f, 4.f};
 	C.Rect(Xp.Grow(1.f), Black(0.55f));
 	C.Rect(FBSMenuRect{Xp.X, Xp.Y, Xp.W * FMath::Clamp(Frame.XpShare, 0.f, 1.f), Xp.H}, BSPvpDraw::Mix(Steel, White(1.f), LevelFlash));
-	if (LevelFlash > 0.f) { C.Rect(Xp.Grow(2.f), White(0.35f * LevelFlash)); }
+	if (LevelFlash > 0.f) { C.Rect(Xp.Grow(2.f), White((bPhotosensitive ? 0.12f : 0.35f) * LevelFlash)); }
 	const FString Rank = BSPvpText::Fill(Texts->Get(TEXT("hud.ally.level")), {{TEXT("level"), FString::FromInt(Frame.Level)}});
 	C.Text(Left, Top - 28.f, Rank, Tech, 20.f, BSPvpDraw::Mix(Cfg.Pal.Ink, White(1.f), LevelFlash), EBSMenuAlign::Right, T.VitalsWidthPx - 6.f);
 	// Bourse : entre la vie et le niveau, ce qu'il faut pour la forge
@@ -367,7 +378,7 @@ void FBSPvpVitals::DrawAbility(IBSPvpCanvas& C, int32 Index) const
 	const float Flash = BSHudMath::FlashAlpha(K.SinceReadyS, Cfg.Tuning.ReadyFlash);
 	if (Flash > 0.f)
 	{
-		C.Rect(Inner, White(0.4f * Flash));
+		C.Rect(Inner, White((bPhotosensitive ? 0.15f : 0.4f) * Flash));
 		const FBSMenuRect F = R.Grow(bReduceMotion ? 0.f : 10.f * (1.f - Flash));
 		C.Outline(TArray<FBSMenuPoint>{FBSMenuPoint{F.X, F.Y}, FBSMenuPoint{F.Right(), F.Y}, FBSMenuPoint{F.Right(), F.Bottom()}, FBSMenuPoint{F.X, F.Bottom()}}, 2.f, Cfg.Pal.Ink.WithA(Flash));
 	}
@@ -404,7 +415,7 @@ void FBSPvpVitals::DrawBoss(IBSPvpCanvas& C) const
 		const FBSMenuColor Base = BSPvpDraw::Mix(Cfg.BossFill, Cfg.BossTop, 0.5f * Low);
 		for (const FBSMenuPoint& P : Shape) { Tones.Add(BSPvpDraw::Mix(Cfg.BossTop, Base, FMath::Clamp((P.Y - Inner.Y) / Inner.H, 0.f, 1.f))); }
 		C.Fill(Shape, Tones);
-		if (Boss.HitFlash() > 0.f) { C.Fill(Shape, White(0.55f * Boss.HitFlash())); }
+		if (Boss.HitFlash() > 0.f) { C.Fill(Shape, White((bPhotosensitive ? 0.15f : 0.55f) * Boss.HitFlash())); }
 	}
 	C.Outline(Spike(R, 1.f), 2.f, Cfg.BossFrame);
 	for (int32 I = 0; I < Boss.Anchors().Num(); ++I)
@@ -437,6 +448,33 @@ void FBSPvpVitals::DrawStagger(IBSPvpCanvas& C, float Top) const
 	C.Rect(R.Grow(1.5f), Black(0.75f));
 	C.Rect(R, Cfg.BossBack);
 	C.Rect(FBSMenuRect{R.X, R.Y, R.W * Boss.StaggerRatio(), R.H}, Tone);
+}
+
+void FBSPvpVitals::DrawCaptions(IBSPvpCanvas& C) const
+{
+	if (!Frame.bCaptions || Frame.bQuitAsk) { return; }
+	const FBSMenuRect Life = VitalsRect();
+	const bool bWas = C.bExactText;
+	C.bExactText = true; // ils s'agrandissent en bloc
+	BSPvpDraw::OnMenus(C, [&](IBSMenuCanvas& Menu) { Captions.PaintOver(Menu, {Life.X - 4.f, Life.Y - 38.f, Life.W, Life.H}, 1.f, Frame.Ear, Frame.EarYaw, 1.f); });
+	C.bExactText = bWas;
+}
+
+void FBSPvpVitals::DrawNear(IBSPvpCanvas& C) const
+{
+	using namespace BSPvpVitalsImpl;
+	const float A = Frame.bDown || Frame.bQuitAsk ? 0.f : 1.f;
+	if (A <= 0.f) { return; }
+	const float X = C.Width() * 0.5f;
+	const float Y = ViewH * 0.5f * (1.f + Frame.AimDrop); // devant un boss aux bras levés, le viseur descend
+	BSPvpDraw::OnMenus(C, [&](IBSMenuCanvas& Menu) { Focus.Paint(Menu, X, Y, 1.f, A, bReduceMotion, bPhotosensitive, Frame.Lock); });
+	if (NearLife > 0.01f)
+	{
+		constexpr float Wide = 92.f;
+		const FBSMenuRect R{X - Wide * 0.5f, FMath::Max(Y + 54.f, FBSRunHudFocus::Seats(X, Y, 1.f, Frame.Lock).Dash.Bottom() + 9.f), Wide, 5.f};
+		C.Rect(R.Grow(2.f), Black(0.7f * NearLife));
+		C.Rect(FBSMenuRect{R.X, R.Y, R.W * Health.Ratio(), R.H}, (Health.Band() == EBSHpBand::Low ? Cfg.Pal.Alert : HpMid).WithA(NearLife));
+	}
 }
 
 void FBSPvpVitals::DrawAim(IBSPvpCanvas& C) const

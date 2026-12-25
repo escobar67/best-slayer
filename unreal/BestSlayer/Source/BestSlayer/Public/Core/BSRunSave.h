@@ -80,6 +80,8 @@ struct FBSRunSave
 	int32 MaxStreak = 0;
 	int32 BossesKilled = 0;
 	double BestBossTime = 0.0;
+	/** Vitesse de jeu la plus lente employée : suspendre ne l'efface pas. */
+	double Pace = 1.0;
 
 	FBSRunHeroSave Player;
 	FBSWallet::FSnapshot Wallet;

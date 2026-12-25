@@ -74,6 +74,10 @@ struct BESTSLAYER_API FBSNetToast
 	float AgeS = 0.f;
 	/** Ligne discrète au-dessus de la vie (achat, coffre), sinon grande annonce au centre haut. */
 	bool bSmall = false;
+	/** Rang dans la file d'annonces. */
+	EBSAnnounce Kind = EBSAnnounce::Event;
+	/** Ordre d'arrivée, posé par AddToast : le HUD ne dit chaque annonce qu'une fois. */
+	int32 Serial = 0;
 };
 
 /** État de partie à afficher chez l'invité ; tenu par FBSNetGuestWorld, lu par UBSNetGuestHudWidget. */
@@ -173,6 +177,8 @@ public:
 	const FBSNetGuestBoard& GetBoard() const { return Board; }
 	/** Boss à l'écran, le plus ancien d'abord ; nul sans boss. */
 	ABSBossBase* GetBoss() const;
+	/** Tous les boss debout. */
+	TArray<const ABSBossBase*> GetBosses() const;
 	UBSMatchHeroRig* GetRig() const { return Local.GetRig(); }
 	/** Héros d'un joueur (le sien compris), pour l'affichage. */
 	ACharacter* GetHeroOf(int32 Slot) const;
@@ -331,6 +337,7 @@ private:
 	/** Pose l'objet sur les stats affichées ; renvoie les transformations qu'il achève, posées elles aussi. */
 	TArray<FBSTransformationDef> NoteItem(const FBSItemDef& Item);
 	void AddToast(const FBSNetToast& Toast);
+	int32 LastToast = 0;
 	void PlayWhisper(const FString& Cue) const;
 	/** Son d'équipe envoyé par l'hôte, avec sa secousse. */
 	void PlayTeamSound(const FBSNetEvent& Event) const;

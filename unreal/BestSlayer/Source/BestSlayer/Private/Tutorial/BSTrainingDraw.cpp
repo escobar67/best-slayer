@@ -2,25 +2,38 @@
 
 namespace BSTrainingDrawDetail
 {
-	using namespace BSMenuTint;
+	/** Vie moyenne (combat_hud_model.gd). */
+	const FBSMenuColor HpMid = FBSMenuColor::Hex(0xE8DFC6);
 
-	/** Case d'une capacité : icône, recharge qui descend, touche dessous. Ready : part disponible (0..1). */
-	static void Slot(IBSMenuCanvas& C, const FBSMenuRect& R, const FString& Icon, float Ready, const FString& KeyName, const FBSMenuColor& Tint)
+	FBSRunHudGaugeLayout Layout(const FBSMenuEnv& Env)
 	{
-		const bool bReady = Ready >= 0.995f;
-		C.Box(R, InkGround.WithA(0.78f));
-		const float Lit = bReady ? 1.f : 0.45f;
-		C.Image(Icon, {R.X + 6.f, R.Y + 6.f, R.W - 12.f, R.H - 12.f}, {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{Lit, Lit, Lit, 1.f});
-		if (!bReady)
-		{
-			const float Left = R.H * (1.f - FMath::Clamp(Ready, 0.f, 1.f));
-			C.Box({R.X, R.Y, R.W, Left}, FBSMenuColor{0.f, 0.f, 0.f, 0.55f});
-			C.Box({R.X, R.Y + Left - 1.f, R.W, 2.f}, Tint.WithA(0.8f));
-		}
-		C.Frame(R, 1.f, bReady ? Tint.WithA(0.85f) : Steel.WithA(0.25f));
-		const float KeyW = BSMenuDraw::KeyWidth(C, KeyName);
-		BSMenuDraw::Key(C, R.X + (R.W - KeyW) * 0.5f, R.Bottom() + 27.f, KeyName);
+		FBSRunHudGaugeLayout L;
+		L.bReduceMotion = Env.bReduceMotion;
+		L.bPhotosensitive = Env.bPhotosensitive;
+		return L;
 	}
+
+	/** Part prête d'une capacité ; négative : absente. */
+	float ReadyOf(float Cooldown) { return Cooldown < 0.f ? -1.f : 1.f - Cooldown; }
+}
+
+void IBSTrainingOverlay::Tick(float Dt)
+{
+	Time += Dt;
+	Life.SetReduceMotion(Env.bReduceMotion);
+	Life.Update(Hero.Health, Hero.MaxHealth, Dt);
+	const float Ready[FBSRunHudFocus::Skills] = {BSTrainingDrawDetail::ReadyOf(Hero.Dash), BSTrainingDrawDetail::ReadyOf(Hero.Skill), Hero.Ultimate};
+	for (int32 I = 0; I < FBSRunHudFocus::Skills; ++I)
+	{
+		constexpr float FlashS = 0.35f;
+		ReadyFlash[I] = Ready[I] >= 1.f && WasReady[I] < 1.f && WasReady[I] >= 0.f ? 1.f : FMath::Max(ReadyFlash[I] - Dt / FlashS, 0.f);
+		WasReady[I] = Ready[I];
+	}
+	const TCHAR* const Pieces[] = {TEXT("dash"), TEXT("skill"), TEXT("ultimate")};
+	for (int32 I = 0; I < FBSRunHudFocus::Skills; ++I) { Focus.SetIcon(I, BSTrainingDraw::KitIcon(Hero.Id, FString(Pieces[I]))); }
+	Focus.Update(Hero.Beat, Ready, Dt);
+	Captions.Update(Dt);
+	OnTick(Dt);
 }
 
 void FBSTrainingAim::Read(const FBSFlatJson& Hud)
@@ -133,11 +146,11 @@ float BSTrainingDraw::Keys(IBSMenuCanvas& C, float X, float BaselineY, const TAr
 	return X;
 }
 
-void BSTrainingDraw::Ribbon(IBSMenuCanvas& C, float BaselineY, const FString& Text, const FBSMenuTextStyle& Style, const FBSMenuColor& Tint)
+void BSTrainingDraw::Ribbon(IBSMenuCanvas& C, float BaselineY, const FString& Text, const FBSMenuTextStyle& Style, const FBSMenuColor& Tint, float At)
 {
 	using namespace BSMenuTint;
-	const float Mid = C.Width() * 0.5f;
-	const float W = FMath::Min(C.TextWidth(Text, Style) + 240.f, C.Width() - 48.f);
+	const float Mid = At > 0.f ? At : C.Width() * 0.5f;
+	const float W = FMath::Min(C.TextWidth(Text, Style) + 240.f, 2.f * FMath::Min(Mid, C.Width() - Mid) - 24.f);
 	const float Up = Style.Px * 1.15f;
 	const float H = Style.Px * 1.85f;
 	const FBSMenuRect R{Mid - W * 0.5f, BaselineY - Up, W, H};
@@ -160,55 +173,70 @@ FString BSTrainingDraw::KitIcon(const FString& HeroId, const FString& Piece)
 	return FString(TEXT("v3/icon_")) + HeroId + FString(bUltimate ? TEXT("_ult.png") : TEXT("_skill.png"));
 }
 
-void BSTrainingDraw::Vitals(IBSMenuCanvas& C, const FBSTrainingHero& Hero, bool bPad, bool bShield, float Room, const FBSMenuColor& LowTint)
+FBSMenuRect BSTrainingDraw::HeroRoom(float W, float Zoom)
 {
-	using namespace BSMenuTint;
+	return BSRunHudGauges::Room(W, FBSRunHudGaugeLayout(), Zoom);
+}
+
+void BSTrainingDraw::Around(IBSMenuCanvas& C, const IBSTrainingOverlay& View, float Zoom)
+{
+	View.Focus.Paint(C, C.Width() * 0.5f, IBSMenuCanvas::Height * 0.5f * (1.f + View.Aim.Drop), Zoom, 1.f, View.Env.bReduceMotion, View.Env.bPhotosensitive, View.Hero.Lock);
+}
+
+void BSTrainingDraw::Vitals(IBSMenuCanvas& C, const IBSTrainingOverlay& View, float Zoom, const FBSMenuColor& LowTint, bool bShield,
+	const FString& Wanted, const FString& WantedWord)
+{
+	using namespace BSTrainingDrawDetail;
+	const FBSTrainingHero& Hero = View.Hero;
+	const FBSRunHudGaugeLayout L = Layout(View.Env);
+	FBSRunHudVitals V = FBSRunHudVitals::From(View.Life, HpMid, LowTint);
+	V.Heat = Hero.Beat.Heat;
+	V.HeatMax = Hero.Beat.HeatMax;
+	BSRunHudGauges::PaintVitals(C, L, V, 1.f, Zoom);
+	const FBSMenuRect Room = HeroRoom(C.Width(), Zoom);
+	if (bShield)
+	{
+		// Triche de l'Entraînement : dite au bout de la lame, là où une partie compte les vies de réserve
+		C.Text(Room.Right() - 6.f, Room.Y + 30.f * Zoom, FString(TEXT("Invincible")), BSMenuDraw::Strong(20.f, BSMenuTint::SteelLight).Aligned(EBSMenuAlign::Right));
+	}
+
 	struct FPiece
 	{
 		const TCHAR* Piece;
-		const TCHAR* Action;
+		const TCHAR* Name;
 		float Ready;
 	};
-	const FPiece All[] = {{TEXT("dash"), TEXT("dash"), Hero.Dash < 0.f ? -1.f : 1.f - Hero.Dash},
-		{TEXT("skill"), TEXT("skill"), Hero.Skill < 0.f ? -1.f : 1.f - Hero.Skill}, {TEXT("ultimate"), TEXT("ultimate"), Hero.Ultimate}};
-	int32 Shown = 0;
-	for (const FPiece& P : All)
+	const FPiece All[] = {{TEXT("dash"), TEXT("Dash"), ReadyOf(Hero.Dash)}, {TEXT("skill"), TEXT("Compétence"), ReadyOf(Hero.Skill)},
+		{TEXT("ultimate"), TEXT("Ultime"), Hero.Ultimate}};
+	TArray<FBSRunHudSlot> Row;
+	for (int32 I = 0; I < FBSRunHudFocus::Skills; ++I)
 	{
-		Shown += P.Ready >= 0.f ? 1 : 0;
-	}
-	const float Side = 66.f;
-	float Gap = 14.f;
-	for (const FPiece& P : All)
-	{
-		// Un long nom de touche (« Retour arrière ») écarte les cases : les pastilles ne se touchent jamais
-		if (P.Ready >= 0.f) { Gap = FMath::Max(Gap, BSMenuDraw::KeyWidth(C, BSTutorial::KeyName(FString(P.Action), bPad)) + 12.f - Side); }
-	}
-	const float BarW = FMath::Clamp(Room - 480.f, 300.f, 420.f);
-	const float Total = BarW + 28.f + static_cast<float>(Shown) * (Side + Gap) - Gap;
-	const float X = (Room - Total) * 0.5f;
-	const float Y = 954.f;
-	const float Ratio = Hero.MaxHealth > 0.f ? FMath::Clamp(Hero.Health / Hero.MaxHealth, 0.f, 1.f) : 0.f;
-	const FString Name = Hero.Level > 0 ? Hero.Name + FString(TEXT("  ·  niveau ")) + FString::FromInt(Hero.Level) : Hero.Name;
-	C.Gradient({X - 40.f, Y - 14.f, BarW + 60.f, 88.f}, true, {{0.f, InkGround.WithA(0.f)}, {0.15f, InkGround.WithA(0.6f)}, {0.85f, InkGround.WithA(0.6f)}, {1.f, InkGround.WithA(0.f)}});
-	C.TextFit(X, Y + 16.f, BarW - 120.f, Name, BSMenuDraw::Strong(20.f, Soft));
-	C.Text(X + BarW, Y + 18.f, FString::FromInt(FMath::CeilToInt(Hero.Health)) + FString(TEXT(" / ")) + FString::FromInt(FMath::RoundToInt(Hero.MaxHealth)),
-		BSMenuDraw::Number(22.f).Aligned(EBSMenuAlign::Right));
-	const FBSMenuRect Bar{X, Y + 30.f, BarW, 16.f};
-	BSMenuDraw::Bar(C, Bar, Ratio, Ratio < 0.3f ? LowTint : FBSMenuColor{0.5f, 0.78f, 0.46f, 1.f});
-	if (bShield)
-	{
-		C.Frame(Bar.Grow(4.f), 2.f, GoldLight.WithA(0.9f));
-	}
-	float SlotX = X + BarW + 28.f;
-	for (const FPiece& P : All)
-	{
-		if (P.Ready < 0.f)
+		const FPiece& P = All[I];
+		FBSRunHudSlot S;
+		S.Icon = KitIcon(Hero.Id, FString(P.Piece));
+		S.Name = P.Name;
+		S.Key = BSTutorial::KeyName(FString(P.Piece), View.Env.bPad);
+		S.bShown = P.Ready >= 0.f;
+		S.bGauge = I == 2;
+		S.Ready = FMath::Clamp(P.Ready, 0.f, 1.f);
+		S.Flash = View.ReadyFlash[I];
+		if (I == 1 && !Hero.Again.IsEmpty())
 		{
-			continue;
+			S.Again = Hero.Again;
+			S.AgainS = Hero.AgainS;
+			S.AgainShare = Hero.AgainShare;
 		}
-		BSTrainingDrawDetail::Slot(C, {SlotX, Y - 14.f, Side, Side}, KitIcon(Hero.Id, FString(P.Piece)), P.Ready, BSTutorial::KeyName(FString(P.Action), bPad), Hero.Color);
-		SlotX += Side + Gap;
+		else if (Wanted == FString(P.Piece) && S.Ready >= 1.f)
+		{
+			// La leçon attend cette touche : sa plaque s'allume comme pour un second appui, avec son nom
+			S.bLesson = true;
+			S.Again = WantedWord;
+			S.AgainShare = -1.f;
+		}
+		Row.Add(S);
 	}
+	BSRunHudGauges::PaintSlots(C, L, Row, Hero.Crescents, 1.f, Zoom);
+	if (View.bCaptions) { View.Captions.PaintOver(C, Room, Zoom, View.Ear, View.EarYaw, 1.f); }
 }
 
 void BSTrainingDraw::Shell(IBSMenuCanvas& C, const FBSMenuRect& R, float K, const FString& Title, const FBSMenuColor& Accent)
@@ -224,5 +252,8 @@ void FBSTrainingScaled::DrawTextLine(float X, float BaselineY, const FString& Te
 {
 	FBSMenuTextStyle Grown = Style.At(TextPx(Style.Px));
 	Grown.Shadow = Style.Shadow * K;
+	const bool bWas = Out.bExactText;
+	Out.bExactText = bWas || bExactText;
 	Out.Text(X * K, DownY(BaselineY), Text, Grown, TextScale);
+	Out.bExactText = bWas;
 }

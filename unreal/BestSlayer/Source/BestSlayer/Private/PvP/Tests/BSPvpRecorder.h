@@ -11,6 +11,7 @@
 
 #include "BSMenuFixture.h"
 #include "PvP/BSPvpCanvas.h"
+#include "UI/BSComfort.h"
 #include "UI/Menus/BSMenuTexts.h"
 
 namespace BSPvpRec
@@ -162,6 +163,30 @@ namespace BSPvpRec
 		float W;
 		std::string Dump;
 	};
+
+	/** Le même écran avec la taille de texte à 100 et 150 % : premier défaut, ou vide. À 150 %, les petits textes grandissent vraiment. */
+	template <typename TPaint>
+	FString GrownFault(float W, TPaint&& Paint, const char* Name)
+	{
+		const FBSComfort Was = BSComfort::Get();
+		float Mean[2] = {0.f, 0.f};
+		FString Bad;
+		for (int32 I = 0; I < 2 && Bad.IsEmpty(); ++I)
+		{
+			FBSComfort Now = Was;
+			Now.TextScale = I == 0 ? 1.f : BSComfort::TextMax;
+			BSComfort::Set(Now);
+			FCanvas C(W);
+			FBSPvpFitCanvas Fit(C);
+			Paint(static_cast<IBSPvpCanvas&>(Fit));
+			Fit.Finish();
+			if (I == 1 && W == 1920.f) { C.Save((std::string(Name) + "_150").c_str()); }
+			for (const FTextBox& B : C.Boxes) { Mean[I] += B.R.H / FMath::Max(static_cast<float>(C.Boxes.Num()), 1.f); }
+			Bad = C.bBadNumber ? FString("sommet") : (!C.Outside().IsEmpty() ? FString("hors cadre ") + C.Outside() : C.Overlap());
+		}
+		BSComfort::Set(Was);
+		return Bad.IsEmpty() && Mean[1] < Mean[0] * 1.05f ? FString("les textes ne grandissent pas") : Bad;
+	}
 }
 
 #endif

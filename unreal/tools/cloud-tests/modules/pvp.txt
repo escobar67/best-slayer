@@ -44,6 +44,12 @@ Private/UI/Hud/BSRunHudStats.cpp
 Private/UI/Hud/BSRunOfferBoard.cpp
 Private/UI/Menus/BSMenuCatalog.cpp
 Private/UI/Menus/BSMenuDraw.cpp
+Private/UI/BSComfort.cpp
+Private/UI/Hud/BSRunHudFocus.cpp
+Private/UI/Hud/BSRunHudCaptions.cpp
+Private/UI/Hud/BSLockMark.cpp
+Private/UI/Menus/BSKeyGlyph.cpp
+Private/UI/Menus/BSTextFit.cpp
 Private/UI/Menus/BSMenuPage.cpp
 Private/UI/Menus/BSMenuPause.cpp
 Private/UI/Menus/BSMenuSeed.cpp

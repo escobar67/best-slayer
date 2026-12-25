@@ -72,6 +72,7 @@ private:
 	float ChimeAt = -1.f;
 	FVector FallAt = FVector::ZeroVector;
 	double SlowUntil = -1.0;
+	float Pace = 1.f;
 	/** Renfort annoncé au sol, qui sort un instant après. */
 	struct FAdd
 	{

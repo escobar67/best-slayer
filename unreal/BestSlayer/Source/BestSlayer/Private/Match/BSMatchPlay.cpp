@@ -239,11 +239,6 @@ void FBSMatchCooldown::Update(float Ratio, float Dt)
 	Last = Ratio;
 }
 
-double BSMatchPlay::AnnounceAt(double Now, double LastAt, double LifeS)
-{
-	return FMath::Clamp(LastAt + LifeS, Now, Now + 2.0 * LifeS);
-}
-
 FString BSMatchPlay::ClockText(double Seconds)
 {
 	const int32 S = FMath::Max(static_cast<int32>(Seconds), 0);

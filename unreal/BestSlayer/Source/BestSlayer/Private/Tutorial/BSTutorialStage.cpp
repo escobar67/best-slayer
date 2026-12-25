@@ -183,6 +183,7 @@ bool ABSTutorialStage::Begin(ABSTrainingController& InPlayer)
 	BSTrainingHeroes::SetShield(InPlayer.GetPawn(), true);
 	Overlay = MakeShared<FBSTutorialOverlay>(Catalog, Config, Model);
 	ReadHero(*Overlay);
+	WriteSounds(*Overlay);
 	OnSettings();
 	InPlayer.SetOverlay(Overlay);
 	BindCombos();

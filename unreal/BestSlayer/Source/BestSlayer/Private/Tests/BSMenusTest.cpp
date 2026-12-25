@@ -8,6 +8,7 @@
 #if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
 
 #include "Core/BSCoreMenuBridge.h"
+#include "UI/BSComfort.h"
 #include "UI/Menus/BSMenuEnd.h"
 #include "UI/Menus/BSMenuHearth.h"
 #include "UI/Menus/BSMenuHome.h"
@@ -435,12 +436,35 @@ namespace BSMenusTestUtil
 		return R.MissingImages.Num() > 0 ? FString(TEXT("image absente : ")) + R.MissingImages[0] : FString();
 	}
 
-	inline FString PaintFlaws(const FBSMenuScreen& S, const char* Name, float Width = 1920.f)
+	inline FString PaintFlaws(FBSMenuScreen& S, const char* Name, float Width = 1920.f)
 	{
 		FRecorder R(Width);
 		S.Paint(R);
 		R.Save(Name);
-		const FString Flaw = Flaws(R);
+		FString Flaw = Flaws(R);
+		if (Flaw.IsEmpty())
+		{
+			// Le même écran, textes réglés à 150 % : rien de coupé, rien hors de l'écran, et les petits textes ont grandi
+			const FBSComfort Was = BSComfort::Get();
+			FBSComfort Now = Was;
+			Now.TextScale = BSComfort::TextMax;
+			BSComfort::Set(Now);
+			S.Resize(Width);
+			FRecorder Far(Width);
+			S.Paint(Far);
+			BSComfort::Set(Was);
+			S.Resize(Width);
+			Far.Save(TCHAR_TO_UTF8(*(FString(Name) + FString(TEXT("_150")))));
+			Flaw = Flaws(Far);
+			const auto Mean = [](const FRecorder& One)
+			{
+				float Sum = 0.f;
+				for (const FRecorder::FLine& L : One.Lines) { Sum += L.Px / static_cast<float>(One.Lines.Num()); }
+				return Sum;
+			};
+			if (!Flaw.IsEmpty()) { Flaw = FString(TEXT("à 150 %, ")) + Flaw; }
+			else if (R.Lines.Num() > 0 && Mean(Far) < Mean(R) * 1.03f) { Flaw = FString(TEXT("les textes ne grandissent pas")); }
+		}
 #if defined(BS_CLOUD_TESTS)
 		if (!Flaw.IsEmpty())
 		{
@@ -2414,6 +2438,48 @@ BS_TEST(FBSMenusKeysTest, "BestSlayer.Menus.Touches")
 		BS_FALSE("sans appui, la capture s'arrête", S.WantsKey());
 		Wait(S, 0.4f);
 		BS_TRUE("page des commandes propre", PaintFlaws(S, W < 1500.f ? "options_commandes_4_3" : (bMain ? "options_commandes_partie" : "options_commandes_21_9"), W).IsEmpty());
+		// Textes à 150 % : touches et noms vraiment plus grands, et toutes les lignes en deux pages
+		{
+			const auto Sizes = [&S, W](const TCHAR* Text)
+			{
+				FRecorder R(W);
+				S.Paint(R);
+				float Px = 0.f;
+				for (const FRecorder::FLine& Row : R.Lines) { Px = Row.Text == FString(Text) ? FMath::Max(Px, Row.Px) : Px; }
+				return Px;
+			};
+			const auto Cases = [&S](TArray<FString>& Ids)
+			{
+				for (const FBSMenuItem& It : S.GetPage().Items)
+				{
+					if ((It.Id.StartsWith(TEXT("key:")) || It.Id.StartsWith(TEXT("pad:"))) && !Ids.Contains(It.Id)) { Ids.Add(It.Id); }
+				}
+			};
+			TArray<FString> Small;
+			Cases(Small);
+			const float KeyPx = Sizes(TEXT("Z"));
+			const float NamePx = Sizes(TEXT("Avancer"));
+			const FBSComfort Was = BSComfort::Get();
+			FBSComfort Now = Was;
+			Now.TextScale = BSComfort::TextMax;
+			BSComfort::Set(Now);
+			S.Resize(W);
+			TArray<FString> Big;
+			Cases(Big);
+			BS_TRUE("touches 40 % plus grandes", Sizes(TEXT("Z")) > KeyPx * 1.4f);
+			BS_TRUE("noms plus grands", Sizes(TEXT("Avancer")) > NamePx * 1.2f);
+			BS_TRUE("une page ne suffit pas", S.GetPage().Find(TEXT("keys_page")) != nullptr && Big.Num() < Small.Num());
+			Click(TEXT("keys_page"));
+			Cases(Big);
+			BS_EQ("deux pages : toutes les cases", Big.Num(), Small.Num());
+			FRecorder Second(W);
+			S.Paint(Second);
+			Second.Save(W < 1500.f ? "options_commandes2_4_3_150" : (bMain ? "options_commandes2_150" : "options_commandes2_21_9_150"));
+			BS_TRUE("seconde page propre", Flaws(Second).IsEmpty());
+			BSComfort::Set(Was);
+			S.Resize(W);
+			BS_TRUE("retour à la taille d'origine : une seule page", S.GetPage().Find(TEXT("keys_page")) == nullptr);
+		}
 		Click(TEXT("default_keys"));
 		S.Input(EBSMenuInput::Left);
 		S.Input(EBSMenuInput::Accept);

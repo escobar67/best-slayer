@@ -27,6 +27,7 @@ public:
 	/** Tenus par UBSForgeSubsystem, qui retire le widget avant de les libérer. */
 	const FBSForgeNotice* Notice = nullptr;
 	const FBSMenuTexts* Texts = nullptr;
+	mutable FBSTextFit::FMemory TextRoom;
 
 protected:
 	virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,

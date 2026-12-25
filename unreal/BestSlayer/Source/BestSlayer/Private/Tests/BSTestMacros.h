@@ -41,6 +41,9 @@ namespace BSCloud
 	static BSCloud::FRegister Class##_Reg(Pretty, &Class##_Body); \
 	static void Class##_Body()
 #define BS_EQ(What, A, B) BSCloud::Eq(What, A, B)
+#ifndef TCHAR_TO_UTF8
+#define TCHAR_TO_UTF8(S) S // sans moteur, un TCHAR est déjà un char
+#endif
 #define BS_NEAR(What, A, B, Tol) BSCloud::Near(What, static_cast<double>(A), static_cast<double>(B), Tol)
 #define BS_TRUE(What, X) BSCloud::True(What, static_cast<bool>(X))
 #define BS_FALSE(What, X) BSCloud::True(What, !static_cast<bool>(X))

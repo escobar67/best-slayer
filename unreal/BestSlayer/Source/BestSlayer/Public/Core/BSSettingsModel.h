@@ -166,6 +166,17 @@ struct FBSGameSettings
 	double HudScale = 1.0;
 	double HudOpacity = 1.0;
 	double UiScale = 1.25;
+	/** 1 à 1,5 : tous les textes, menus et HUD (BSComfort). */
+	double TextScale = 1.0;
+	bool bHighContrast = false;
+	/** Dessin des boutons : 0 selon la manette, 1 Xbox, 2 PlayStation. */
+	int32 KeyArt = 0;
+	/** Un appui garde l'attaque ou la fiche tenue ; le suivant la relâche. */
+	bool bHoldToggle = false;
+	/** Sons importants écrits à l'écran, avec leur direction. */
+	bool bCaptions = false;
+	/** Solo : vitesse du jeu, 0,8 à 1. */
+	double GameSpeed = 1.0;
 	/** 0 aucun, 1 protanopie, 2 deutéranopie, 3 tritanopie. */
 	int32 Colorblind = 0;
 	/** 0 langue du système, 1 français, 2 anglais. */
@@ -236,6 +247,12 @@ namespace BSSettingsModel
 		V.Number("gameplay", "hud_scale", S.HudScale, 0.75, 1.3);
 		V.Number("gameplay", "hud_opacity", S.HudOpacity, 0.4, 1.0);
 		V.Number("gameplay", "ui_scale", S.UiScale, 0.9, 1.6);
+		V.Number("gameplay", "text_scale", S.TextScale, 1.0, 1.5);
+		V.Flag("gameplay", "high_contrast", S.bHighContrast);
+		V.Choice("gameplay", "key_art", S.KeyArt, {"auto", "xbox", "playstation", "switch"});
+		V.Flag("gameplay", "hold_toggle", S.bHoldToggle);
+		V.Flag("gameplay", "sound_captions", S.bCaptions);
+		V.Number("gameplay", "game_speed", S.GameSpeed, 0.8, 1.0);
 		V.Choice("gameplay", "colorblind_mode", S.Colorblind, {"none", "protanopia", "deuteranopia", "tritanopia"});
 		V.Choice("gameplay", "language", S.Language, {"auto", "fr", "en"});
 	}

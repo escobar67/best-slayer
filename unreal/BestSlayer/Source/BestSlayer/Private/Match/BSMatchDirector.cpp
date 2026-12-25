@@ -1,5 +1,8 @@
 #include "Match/BSMatchDirector.h"
 
+#include "UI/BSComfort.h"
+#include "Net/BSNetSubsystem.h"
+#include "Core/BSSettingsSubsystem.h"
 #include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
 #include "Bosses/BSBossBase.h"
@@ -95,40 +98,23 @@ FVector ABSMatchDirector::FloorAt(const FVector2D& Point) const
 	return Ground.IsValid() && Ground->FindFloor(Point, Feet) ? Feet : BSWaveWorld::ToWorld(Point, GetActorLocation());
 }
 
-void ABSMatchDirector::Say(const FString& Title, const FString& Sub, const FLinearColor& Color, bool bBig, double LifeS)
+void ABSMatchDirector::Say(const FString& Title, const FString& Sub, const FLinearColor& Color, bool bBig, EBSAnnounce Kind, double LifeS)
 {
 	FBSMatchToast Toast;
 	Toast.Title = Title;
 	Toast.Sub = Sub;
 	Toast.Color = Color;
 	Toast.bBig = bBig;
+	Toast.Kind = Kind;
 	Toast.LifeS = LifeS;
-	const double Now = GetWorld()->GetTimeSeconds();
-	Toast.At = Now;
-	if (bBig)
-	{
-		// Deux annonces dans la même pause (événement et Faille) : l'une après l'autre
-		const int32 Last = Toasts.FindLastByPredicate([](const FBSMatchToast& T) { return T.bBig; });
-		if (Last != INDEX_NONE) { Toast.At = BSMatchPlay::AnnounceAt(Now, Toasts[Last].At, Toasts[Last].LifeS); }
-	}
+	Toast.At = GetWorld()->GetTimeSeconds();
+	Toast.Serial = ++LastToast;
 	Toasts.Add(Toast);
 	constexpr int32 Kept = 12;
 	if (Toasts.Num() > Kept)
 	{
 		Toasts.RemoveAt(0);
 	}
-}
-
-void ABSMatchDirector::SayNow(const FString& Title, const FString& Sub, const FLinearColor& Color)
-{
-	Say(Title, Sub, Color, true);
-	// Le HUD montre la dernière ajoutée : elle passe devant celle à l'écran
-	const double Now = GetWorld()->GetTimeSeconds();
-	for (FBSMatchToast& T : Toasts)
-	{
-		if (T.bBig && T.At > Now) { T.At += FBSMatchToast::BigLifeS; }
-	}
-	Toasts.Last().At = Now;
 }
 
 void ABSMatchDirector::Sound(const TCHAR* Name, const FVector& At, const FString& Who, bool bBoss) const
@@ -343,7 +329,7 @@ void ABSMatchDirector::WatchHabits(UBSMatchHeroRig& Hero)
 		{
 			return;
 		}
-		SayNow(BossName, Line, MatchSayCopper);
+		Say(BossName, Line, MatchSayCopper, true, EBSAnnounce::Line);
 		if (Toasts.Num() > 0) { Toasts.Last().bPersonal = true; }
 		// « Il a compris » : la voix du boss accompagne sa réplique
 		if (const ABSBossBase* B = Boss.Get()) { Sound(TEXT("boss.vocal"), B->GetActorLocation(), B->BossId.ToString(), true); }
@@ -576,14 +562,22 @@ void ABSMatchDirector::TickBossDeath(float Dt)
 	if (CorpseHits.Num() == 0 && ChimeAt < 0.f && HeldOffers.Num() == 0) { DeathAge = -1.f; }
 }
 
+void ABSMatchDirector::KeepPace()
+{
+	const UBSNetSubsystem* Net = UBSNetSubsystem::Of(this);
+	const float Wanted = BSComfort::Pace(UBSSettingsSubsystem::Current().GameSpeed, IsRunning() && Run->GetState().IsSolo() && !(Net && Net->IsOnline()));
+	if (IsRunning()) { Run->NotePace(Wanted); }
+	const bool bOver = SlowUntil >= 0.0 && GetWorld()->GetRealTimeSeconds() >= SlowUntil;
+	if (!bOver && (SlowUntil >= 0.0 || FMath::IsNearlyEqual(Wanted, Pace))) { return; }
+	SlowUntil = -1.0;
+	Pace = Wanted;
+	UGameplayStatics::SetGlobalTimeDilation(this, Pace);
+}
+
 void ABSMatchDirector::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	if (SlowUntil >= 0.0 && GetWorld()->GetRealTimeSeconds() >= SlowUntil)
-	{
-		SlowUntil = -1.0;
-		UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
-	}
+	KeepPace();
 	if (!IsRunning() && (bHold || bFailed || !TryStart()))
 	{
 		if (!bHold && !bFailed && (WaitS += DeltaSeconds) > 8.f)
@@ -632,7 +626,7 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 	if (Rig.IsValid() && !bHeroDown && Meet.Step(Rig->GetOwner()->GetActorLocation(), MetTitle, MetSub))
 	{
 		// Première rencontre : chacun la lit sur son écran, selon son propre profil
-		Say(MetTitle, MetSub, MatchSaySteel, true, MeetLineS);
+		Say(MetTitle, MetSub, MatchSaySteel, true, EBSAnnounce::Event, MeetLineS);
 		Toasts.Last().bPersonal = true;
 	}
 	World.Ground = Ground.Get();
@@ -698,7 +692,7 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 		if (Rage > 1.f && !bEnraged && !B->IsDead())
 		{
 			bEnraged = true;
-			Say(TEXT("Le boss enrage"), TEXT("Ses coups font de plus en plus mal : finis-le vite"), MatchSayCopper, true);
+			Say(TEXT("Le boss enrage"), TEXT("Ses coups font de plus en plus mal : finis-le vite"), MatchSayCopper, true, EBSAnnounce::Phase);
 			TeamSound(TEXT("match.stage_start"), false, B->GetActorLocation(), true);
 		}
 	}
@@ -932,7 +926,7 @@ void ABSMatchDirector::PlayWaveEvents()
 	{
 		if (bFinished) { continue; }
 		SpawnBoss(Order);
-		if (Order.bTwin) { Say(TEXT("Ils sont deux"), TEXT("Un second boss entre dans l'arène"), MatchSayCopper, true); }
+		if (Order.bTwin) { Say(TEXT("Ils sont deux"), TEXT("Un second boss entre dans l'arène"), MatchSayCopper, true, EBSAnnounce::Phase); }
 	}
 }
 
@@ -1216,7 +1210,7 @@ void ABSMatchDirector::HandleBossDied()
 			if (Corpse.IsValid()) { Corpse->Destroy(); }
 			Corpse = Boss;
 			if (Bosses.Num() > 0) { Boss = Bosses[0]; }
-			Say(TEXT("Il en reste un"), TEXT("L'autre se bat toujours"), MatchSayCopper, true);
+			Say(TEXT("Il en reste un"), TEXT("L'autre se bat toujours"), MatchSayCopper, true, EBSAnnounce::Phase);
 			return;
 		}
 		UBSProgressionSubsystem* P = Progress.Get();

@@ -122,6 +122,18 @@ namespace BSTutorialTestUtil
 #else
 		void Put(const FString&) { ++Calls; }
 #endif
+		virtual void DrawPoly(const TArray<FBSMenuPoint>& Points, const FBSMenuColor& C) override { Shape("poly", Points, 0.f, C); }
+		virtual void DrawStroke(const TArray<FBSMenuPoint>& Points, float T, const FBSMenuColor& C) override { Shape("stroke", Points, T, C); }
+#if defined(BS_CLOUD_TESTS)
+		void Shape(const char* Kind, const TArray<FBSMenuPoint>& Points, float T, const FBSMenuColor& C)
+		{
+			std::string S;
+			for (const FBSMenuPoint& P : Points) { S += (S.empty() ? "[" : ",[") + N(P.X) + "," + N(P.Y) + "]"; }
+			Put(std::string("\"k\":\"") + Kind + "\",\"p\":[" + S + "],\"w\":" + N(T) + ",\"c\":" + C4(C));
+		}
+#else
+		void Shape(const char*, const TArray<FBSMenuPoint>&, float, const FBSMenuColor&) { Put(FString()); }
+#endif
 		virtual void DrawBox(const FBSMenuRect& R, const FBSMenuColor& C) override
 		{
 #if defined(BS_CLOUD_TESTS)

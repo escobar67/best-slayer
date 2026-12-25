@@ -455,6 +455,67 @@ BS_TEST(FBSTutorialOverlayTest, "BestSlayer.Tutorial.Affichage")
 	BS_PASS;
 }
 
+BS_TEST(FBSTrainingSameHudTest, "BestSlayer.Tutorial.MemeHudQuEnPartie")
+{
+	using namespace BSTutorialTestUtil;
+	FBSFlatJson Lines;
+	Lines.AddText(TEXT("sound_captions.lines.0.cue"), TEXT("enemy.windup"));
+	Lines.AddText(TEXT("sound_captions.lines.0.text"), TEXT("Un ennemi arme son coup"));
+	for (const float Zoom : {0.8f, 1.f, 1.3f})
+	{
+		for (const float W : {1920.f, 1440.f, 2520.f})
+		{
+			// Arrange : la lame est celle de la partie, le bandeau des touches s'arrête avant elle
+			FBSTutorialModel M;
+			M.Reset(Shipped());
+			FBSTutorialOverlay O(Catalog(), Shipped(), M);
+			O.Hero = Fighter(TEXT("severe"));
+			O.Scale = Zoom;
+			O.Tick(0.1f);
+			FRecorder R(W);
+			// Act
+			O.Paint(R);
+			// Assert
+			const FString Life = FString::FromInt(FMath::RoundToInt(O.Hero.Health));
+			BS_TRUE("vie écrite sur la lame", R.HasText(Life));
+			BS_TRUE("place à gauche du héros", BSTrainingDraw::HeroRoom(W, Zoom).X > 420.f);
+			// Un son écrit ne se montre qu'avec l'option
+			O.Captions.Load(Lines);
+			O.Captions.Hear(TEXT("enemy.windup"), FVector(0.0, 500.0, 0.0), true);
+			O.Tick(0.1f);
+			FRecorder Quiet(W);
+			O.Paint(Quiet);
+			BS_FALSE("option coupée", Quiet.HasText(TEXT("Un ennemi arme son coup, à droite")));
+			O.bCaptions = true;
+			FRecorder Told(W);
+			O.Paint(Told);
+			BS_TRUE("son écrit", Told.HasText(TEXT("Un ennemi arme son coup, à droite")));
+			BS_TRUE("tout tient", OverlayFlaws(O, FString(TEXT("hub_tuto_sons")), W).IsEmpty());
+		}
+	}
+	// Une étape qui demande l'esquive nomme sa plaque
+	FBSTutorialModel M;
+	M.Reset(Shipped());
+	FBSTutorialOverlay O(Catalog(), Shipped(), M);
+	O.Hero = Fighter(TEXT("severe"));
+	bool bAsked = false;
+	for (const FBSTutorialGoal& G : Shipped().Goals)
+	{
+		if (G.Actions.Contains(FString(TEXT("dash"))))
+		{
+			FRecorder R;
+			O.Tick(0.1f);
+			O.Paint(R);
+			bAsked = R.HasText(Catalog().T(TEXT("tuto.key.dash")));
+			break;
+		}
+		M.Record(G.Event, G.Amount);
+		O.Tick(3.f);
+	}
+	BS_TRUE("la plaque attendue porte son nom", bAsked);
+	BS_PASS;
+}
+
 BS_TEST(FBSTutorialPanelsTest, "BestSlayer.Tutorial.Panneaux")
 {
 	using namespace BSTutorialTestUtil;

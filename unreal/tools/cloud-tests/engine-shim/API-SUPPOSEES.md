@@ -6,6 +6,10 @@
 
 Aucune compilation MSVC n'a encore confirmé ces noms. En cas d'erreur sur le PC, commencer ici.
 
+Lot « hud » (25/12/2026) :
+
+- `GameFramework/InputDeviceSubsystem.h` : UInputDeviceSubsystem::GetMostRecentlyUsedHardwareDevice, FHardwareDeviceIdentifier (InputClassName, HardwareDeviceIdentifier) ; `HAL/PlatformMisc.h` : FPlatformMisc::GetPlatformUserForUserIndex, FPlatformUserId (BSSettingsSubsystem.cpp ; page Epic de l'API Python relue). Sert seulement à deviner une manette PlayStation : en cas d'erreur, vider le corps de WatchPadFamily, le choix manuel des Options reste.
+
 Lot « caméra » (24/12/2026) :
 
 - `GameFramework/SpringArmComponent.h` : BlendLocations, virtuelle protégée redéfinie (BSHeroArmComponent.h) ; signature `(const FVector& DesiredArmLocation, const FVector& TraceHitLocation, bool bHitSomething, float DeltaTime)`, sans const (Epic l'a retiré à la demande du forum 275523)

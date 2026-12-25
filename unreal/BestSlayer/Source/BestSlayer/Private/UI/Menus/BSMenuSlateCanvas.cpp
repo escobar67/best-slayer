@@ -229,3 +229,18 @@ void FBSMenuSlateCanvas::DrawStroke(const TArray<FBSMenuPoint>& Points, float T,
 	for (const FBSMenuPoint& P : Points) { Line.Add(Pos(P.X, P.Y)); }
 	BSHudPaint::Lines(Out, Layer, Geo, Line, FMath::Max(T * S, 1.f), BSMenuSlateDetail::Linear(C));
 }
+
+void FBSMenuSlateCanvas::DrawMesh(const FBSMenuMeshRef& M, const FBSMenuPlace& At, float Alpha)
+{
+	Enter(TEXT("forme"));
+	TArray<FVector2f> Verts;
+	TArray<FLinearColor> Colors;
+	Verts.Reserve(M->Points.Num());
+	Colors.Reserve(M->Points.Num());
+	for (int32 I = 0; I < M->Points.Num(); ++I)
+	{
+		Verts.Add(Pos(At.X + M->Points[I].X * At.K, At.Y + M->Points[I].Y * At.K));
+		Colors.Add(BSMenuSlateDetail::Linear(M->Colors[I].Fade(Alpha)));
+	}
+	BSHudPaint::Mesh(Out, Layer, Geo, Verts, Colors, M->Tris);
+}

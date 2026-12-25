@@ -27,6 +27,7 @@
 #include "Tutorial/BSTutorialModel.h"
 #include "UI/BSOfferScreenWidget.h"
 #include "UI/Hud/BSRunHudFill.h"
+#include "UI/BSComfort.h"
 #include "UI/Menus/BSMenuDataLoader.h"
 #include "UI/Menus/BSMenuSeed.h"
 #include "UI/Menus/BSMenuSubsystem.h"
@@ -121,7 +122,6 @@ void UBSRunHudWidget::LoadData()
 		T.Left = L.Left;
 		T.BarW = L.BarW;
 		T.BarTop = L.BarTop;
-		T.SlotsW = L.SlotRight + 3.f * L.SlotPx + 76.f; // trois cases, deux écarts de 26 px et une marge
 	}
 	Board.Configure(T, Catalog.Texts);
 	BSTutorial::SetKeySource([](const FString& Action, bool bPad)
@@ -481,7 +481,8 @@ void UBSRunHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	Board.Update(View, bPaused ? 0.f : InDeltaTime);
 	M->SetFeedBox(Board.FeedBox(BaseWidth, M->GetHudScale()));
 
-	const bool bHeld = UBSInputBinder::IsDown(*PC, TEXT("sheet"));
+	if (bPaused || D->IsOver()) { SheetKey.Close(); }
+	const bool bHeld = SheetKey.Read(UBSInputBinder::IsDown(*PC, TEXT("sheet")), UBSSettingsSubsystem::Current().bHoldToggle);
 	const bool bSheet = bHeld && !bPaused && !D->IsOver() && !(Offer.IsValid() && Offer->IsOfferOpen());
 	const float Was = SheetShown;
 	SheetShown = FMath::FInterpConstantTo(SheetShown, bSheet ? 1.f : 0.f, InDeltaTime, 1.f / BSRunHudWidgetDetail::SheetFadeS);
@@ -493,6 +494,7 @@ void UBSRunHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		Sheet.Key = UBSSettingsSubsystem::Get() != nullptr ? UBSSettingsSubsystem::Get()->KeyLabel(TEXT("sheet"), PC->IsOnGamepad()) : FString();
 	}
 	M->SetCovered(SheetShown);
+	Board.SetCalm(M->CalmAlpha(), M->StillAlpha());
 }
 
 int32 UBSRunHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
@@ -505,11 +507,15 @@ int32 UBSRunHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Allo
 		return Base;
 	}
 	FBSMenuSlateCanvas Canvas(OutDrawElements, Base, AllottedGeometry, Textures);
+	const FBSComfort Comfort = BSComfort::Get();
 	if (const float Alpha = M->RunAlpha(); Alpha > 0.01f)
 	{
 		Board.PaintFoes(Canvas, Alpha);
-		Board.Paint(Canvas, Alpha, M->GetHudScale());
+		FBSTextFit::Run(Canvas, Comfort.TextScale, Comfort.bContrast, BoardFit, [&](IBSMenuCanvas& C) { Board.Paint(C, Alpha, M->GetHudScale()); });
 	}
-	if (SheetShown > 0.01f) { BSRunHudSheet::Paint(Canvas, Sheet, SheetShown, View.bReduceMotion); }
+	if (SheetShown > 0.01f)
+	{
+		FBSTextFit::Run(Canvas, Comfort.TextScale, Comfort.bContrast, SheetFit, [&](IBSMenuCanvas& C) { BSRunHudSheet::Paint(C, Sheet, SheetShown, View.bReduceMotion); });
+	}
 	return Canvas.LastLayer();
 }

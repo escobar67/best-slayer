@@ -238,6 +238,12 @@ FString BSMenuFormat::ClockOrDash(float Seconds)
 	return Seconds > 0.f ? Clock(Seconds) : FString(TEXT("—"));
 }
 
+FString BSMenuFormat::RecordTime(float Seconds, float Pace)
+{
+	const FString Time = ClockOrDash(Seconds);
+	return Seconds > 0.f && Pace < 0.999f ? Time + FString(TEXT(" à ")) + FString::FromInt(FMath::RoundToInt(Pace * 100.f)) + FString(TEXT(" %")) : Time;
+}
+
 FString BSMenuFormat::SignedPercent(float Multiplier)
 {
 	const int32 Percent = FMath::RoundToInt((Multiplier - 1.f) * 100.f);

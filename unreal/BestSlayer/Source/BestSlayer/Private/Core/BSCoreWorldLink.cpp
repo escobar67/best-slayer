@@ -125,6 +125,7 @@ void UBSCoreWorldLink::Sample()
 	}
 	Last.Seed = Match->Seed;
 	Last.Duration = State.Clock();
+	Last.Pace = Match->GetRun().GetSlowestPace();
 	Last.Kills = State.GetKills();
 	Last.DamageDealt = State.GetDamageDealt();
 	Last.Wave = Stats.Wave;

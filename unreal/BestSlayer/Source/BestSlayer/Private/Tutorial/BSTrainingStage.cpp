@@ -16,6 +16,7 @@
 #include "Match/BSMatchHeroRig.h"
 #include "Tutorial/BSTrainingController.h"
 #include "UI/BSHudDataLoader.h"
+#include "UI/BSHudReading.h"
 
 namespace BSTrainingStageDetail
 {
@@ -60,6 +61,19 @@ bool ABSTrainingStage::Begin(ABSTrainingController& InPlayer)
 		UE_LOG(LogBestSlayer, Warning, TEXT("Entraînement : %s"), *Error);
 	}
 	return true;
+}
+
+void ABSTrainingStage::WriteSounds(IBSTrainingOverlay& View)
+{
+	FBSFlatJson Hud;
+	TArray<FString> Errors;
+	if (BSFlatJsonLoader::LoadDataFile(TEXT("hud.json"), Hud, Errors)) { View.Captions.Load(Hud); }
+	UBSAudioSubsystem* Audio = GetWorld() != nullptr ? GetWorld()->GetSubsystem<UBSAudioSubsystem>() : nullptr;
+	if (Audio == nullptr) { return; }
+	Audio->OnCueHeard.AddWeakLambda(this, [&View](const FString& CueName, const FVector& At, bool bPlace, const FString& Who)
+	{
+		if (View.bCaptions) { View.Captions.Hear(CueName, At, bPlace, Who); }
+	});
 }
 
 ACharacter* ABSTrainingStage::Hero() const
@@ -108,6 +122,13 @@ void ABSTrainingStage::ReadHero(IBSTrainingOverlay& View) const
 	Out.Dash = R->GetDashCooldown();
 	Out.Skill = R->GetSkillCooldown();
 	Out.Ultimate = R->GetUltimate();
+	Out.Beat = FBSHudReading::BeatOf(*R->GetOwner());
+	Out.Lock = FBSHudReading::LockOf(PC);
+	if (!R->GetSkillAgain(Out.Again, Out.AgainS, Out.AgainShare)) { Out.Again.Reset(); }
+	if (!R->GetCrescents(Out.Crescents.Total, Out.Crescents.Ready, Out.Crescents.Next)) { Out.Crescents.Total = 0; }
+	View.bCaptions = PC->GetSettings().bCaptions;
+	View.Ear = R->GetOwner()->GetActorLocation();
+	View.EarYaw = static_cast<float>(PC->GetControlRotation().Yaw);
 	Out.Spread = 1.f - FMath::Clamp((R->SinceAttack() - SpreadHoldS) / FMath::Max(SpreadBackS, 0.01f), 0.f, 1.f);
 }
 

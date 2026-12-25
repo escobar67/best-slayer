@@ -46,6 +46,13 @@ namespace BSPvpVitalsUtil
 			BSPvpHudView::Draw(C, Hud);
 			V.DrawScreen(C);
 			if (W == 1920.f) { C.Save(Name); }
+			const auto Whole = [&](IBSPvpCanvas& Out) { V.DrawWorld(Out); BSPvpHudView::Draw(Out, Hud); V.DrawScreen(Out); };
+			const FString Grown = BSPvpRec::GrownFault(W, Whole, Name);
+			if (!Grown.IsEmpty())
+			{
+				std::printf("        %s @%d, texte réglé : %s\n", Name, static_cast<int>(W), *Grown);
+				return false;
+			}
 			const FString Bad = C.bBadNumber ? FString("sommet") : (!C.Outside().IsEmpty() ? C.Outside() : (!C.RawKey().IsEmpty() ? C.RawKey() : (C.Missing.Num() > 0 ? C.Missing[0] : C.Overlap())));
 			if (!Bad.IsEmpty())
 			{
@@ -198,6 +205,73 @@ BS_TEST(FBSPvpVitalsPlayTest, "BestSlayer.PvP.CombatAffichage")
 	V.DrawScreen(C);
 	C.Save("combat_abandon");
 	BS_TRUE("les deux réponses sont écrites", C.HasText(TEXT("Oui, abandonner")) && C.HasText(TEXT("Non, continuer")));
+	BS_PASS;
+}
+
+BS_TEST(FBSPvpCaptionsTest, "BestSlayer.PvP.SonsEcrits")
+{
+	// Arrange : une ligne connue, un son derrière et à droite
+	FBSPvpVitals V = BSPvpVitalsUtil::Make();
+	FBSFlatJson Lines;
+	Lines.AddText(TEXT("sound_captions.lines.0.cue"), TEXT("enemy.windup"));
+	Lines.AddText(TEXT("sound_captions.lines.0.text"), TEXT("Un ennemi arme son coup"));
+	V.Captions.Load(Lines);
+	V.Captions.Hear(TEXT("enemy.windup"), FVector(0.0, 500.0, 0.0), true);
+	FBSPvpVitalsFrame F = BSPvpVitalsUtil::Frame();
+	// Act : sans l'option, puis avec
+	V.Update(0.2f, F);
+	BSPvpRec::FCanvas Off;
+	V.DrawScreen(Off);
+	F.bCaptions = true;
+	V.Update(0.2f, F);
+	BSPvpRec::FCanvas On;
+	V.DrawScreen(On);
+	// Assert
+	BS_FALSE("option coupée : rien", Off.HasText(TEXT("Un ennemi arme son coup, à droite")));
+	BS_TRUE("option active : le son et son côté", On.HasText(TEXT("Un ennemi arme son coup, à droite")));
+	const FBSPvpHud Hud(FBSPvpHudConfig::Load(BSPvpTestData::Hud()), BSPvpRec::Texts(), FBSMenuColor::Hex(0xBCD0E6), FBSMenuColor::Hex(0xE8A25A), TArray<FString>());
+	BS_TRUE("tout tient, à toute taille de texte", BSPvpVitalsUtil::Fits(V, Hud, "combat_sons"));
+	BS_PASS;
+}
+
+BS_TEST(FBSPvpKeyNamesTest, "BestSlayer.PvP.TouchesDessinees")
+{
+	// Arrange / Act / Assert : chaque libellé du mode devient une touche dessinée, « tenu » reste écrit à côté
+	bool bHeld = false;
+	TArray<FString> Names = BSPvpDraw::KeyNames(TEXT("CLIC D"), bHeld);
+	BS_TRUE("clic droit", Names.Num() == 1 && Names[0] == FString(TEXT("Clic droit")) && !bHeld);
+	Names = BSPvpDraw::KeyNames(TEXT("B TENU"), bHeld);
+	BS_TRUE("touche tenue", Names.Num() == 1 && Names[0] == FString(TEXT("B")) && bHeld);
+	Names = BSPvpDraw::KeyNames(TEXT("CROIX ← →"), bHeld);
+	BS_TRUE("les deux sens de la croix", Names.Num() == 2 && Names[0] == FString(TEXT("Croix ←")) && Names[1] == FString(TEXT("Croix →")));
+	Names = BSPvpDraw::KeyNames(TEXT("A, B"), bHeld);
+	BS_TRUE("deux touches", Names.Num() == 2 && Names[1] == FString(TEXT("B")));
+	BS_PASS;
+}
+
+BS_TEST(FBSPvpNearTest, "BestSlayer.PvP.PresDuViseur")
+{
+	// Arrange : compétence en recharge, puis revenue
+	FBSPvpVitals V = BSPvpVitalsUtil::Make();
+	FBSPvpVitalsFrame F = BSPvpVitalsUtil::Frame();
+	F.Monsters.Empty();
+	const auto Near = [&V]() { BSPvpRec::FCanvas C; V.DrawWorld(C); return C; };
+	V.Update(0.016f, F);
+	const int32 Before = Near().Images.Num();
+	// Act
+	F.Abilities[1].Ready = 1.f;
+	V.Update(0.016f, F);
+	V.Update(0.2f, F);
+	// Assert : son icône s'allume près du viseur, puis s'éteint
+	BS_TRUE("la compétence revient sous les yeux", Near().Images.Num() == Before + 1 && Near().Images.Contains(F.Abilities[1].Icon));
+	for (int32 I = 0; I < 120; ++I) { V.Update(0.016f, F); }
+	BS_EQ("puis elle s'efface", Near().Images.Num(), Before);
+	// La vie ne s'y montre qu'après un coup
+	const int32 Calm = Near().Triangles;
+	F.HurtAgeS = 0.1f;
+	F.HurtRad = 0.f;
+	for (int32 I = 0; I < 12; ++I) { V.Update(0.016f, F); }
+	BS_TRUE("vie sous le viseur après un coup", Near().Triangles > Calm);
 	BS_PASS;
 }
 

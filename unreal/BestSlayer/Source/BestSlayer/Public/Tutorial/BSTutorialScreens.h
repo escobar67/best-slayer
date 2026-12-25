@@ -50,6 +50,8 @@ public:
 protected:
 	virtual void OnTick(float Dt) override;
 
+	/** Place laissée à gauche du bloc du héros, sur une surface déjà agrandie de Zoom. */
+	static float KeysRoom(float ScreenW, float Zoom);
 private:
 	const FBSMenuCatalog& Catalog;
 	const FBSTutorialConfig& Config;
@@ -64,6 +66,8 @@ private:
 	FBSMenuColor LessonTint(const FString& GoalId) const;
 	/** Rend la ligne de base libre au-dessus du bandeau des touches. */
 	float PaintKeys(IBSMenuCanvas& C) const;
+	/** Capacité demandée par l'étape en cours (« dash », « skill », « ultimate ») ; vide : aucune. */
+	FString WantedPiece() const;
 	void PaintGuide(IBSMenuCanvas& C) const;
 };
 

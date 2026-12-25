@@ -1,5 +1,7 @@
 #include "Tutorial/BSPracticeStage.h"
 
+#include "UI/BSComfort.h"
+#include "Core/BSSettingsSubsystem.h"
 #include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
 #include "Bosses/BSBossBase.h"
@@ -141,6 +143,7 @@ bool ABSPracticeStage::Begin(ABSTrainingController& InPlayer)
 	BSPractice::KeepOnGround(Arena.PlayHalfM, HalfSizeM, BossEdgeM);
 	Overlay = MakeShared<FBSPracticeOverlay>(InPlayer.GetCatalog());
 	ReadHero(*Overlay);
+	WriteSounds(*Overlay);
 	FBSTrainingShowTuning& Show = Overlay->Danger.Show;
 	const auto Num = [&Feel](const TCHAR* Key, float& Value) { Value = Feel.NumberOr(FString(TEXT("boss_show.")) + Key, Value); };
 	Num(TEXT("card_seconds"), Show.CardS);
@@ -366,7 +369,7 @@ void ABSPracticeStage::EndSlow()
 	if (SlowUntil >= 0.0)
 	{
 		SlowUntil = -1.0;
-		UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
+		UGameplayStatics::SetGlobalTimeDilation(this, Pace);
 	}
 }
 
@@ -935,6 +938,12 @@ void ABSPracticeStage::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	if (SlowUntil >= 0.0 && GetWorld()->GetRealTimeSeconds() >= SlowUntil) { EndSlow(); }
+	// Vitesse choisie dans les options : le tutoriel et l'entraînement se jouent toujours seul
+	if (const float Wanted = BSComfort::Pace(UBSSettingsSubsystem::Current().GameSpeed, true); SlowUntil < 0.0 && !FMath::IsNearlyEqual(Wanted, Pace))
+	{
+		Pace = Wanted;
+		UGameplayStatics::SetGlobalTimeDilation(this, Pace);
+	}
 	if (!Overlay.IsValid() || (!bStarted && !TryStart()))
 	{
 		return;

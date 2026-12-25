@@ -77,11 +77,20 @@ public:
 	/** Émet les formes en attente ; à appeler en fin de dessin. */
 	void Flush();
 
+	/** Dessins déjà prêts, sans décalage ni opacité (FBSPvpFitCanvas). */
+	void PutMesh(const FBSPvpMesh& Mesh) { EmitMesh(Mesh); }
+	void PutText(float X, float BaselineY, const FString& Text, EBSMenuFont Font, float Px, const FBSMenuColor& C, float Gap) { EmitText(X, BaselineY, Text, Font, Px, C, Gap); }
+	void PutImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, float Alpha) { EmitImage(Path, R, Uv, Alpha); }
+	/** Vrai : la lettre d'une touche dessinée garde sa taille quand les textes grandissent. */
+	bool bExactText = false;
+
 protected:
 	virtual void EmitMesh(const FBSPvpMesh& Mesh) = 0;
 	/** Texte aligné à gauche, ligne de base à BaselineY ; Gap : px entre deux lettres. */
 	virtual void EmitText(float X, float BaselineY, const FString& Text, EBSMenuFont Font, float Px, const FBSMenuColor& C, float Gap) = 0;
 	virtual void EmitImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, float Alpha) = 0;
+	/** Alignement demandé pour le texte en cours d'émission ; EmitText reçoit toujours son bord gauche. */
+	EBSMenuAlign Aligned = EBSMenuAlign::Left;
 
 private:
 	uint32 Vertex(float X, float Y, const FBSMenuColor& C);
@@ -92,6 +101,42 @@ private:
 	float Master = 1.f;
 	float ShiftY = 0.f;
 	float LetterGap = 0.f;
+};
+
+/**
+ * Taille de texte réglable et plancher de lecture (FBSTextFit) pour les écrans du PvP, mis en page au pixel : on dessine
+ * ici, puis Finish pose tout sur la vraie surface, chaque texte aussi grand que sa plaque et ses voisins le permettent.
+ */
+class BESTSLAYER_API FBSPvpFitCanvas final : public IBSPvpCanvas
+{
+public:
+	explicit FBSPvpFitCanvas(IBSPvpCanvas& InInner) : Inner(InInner) {}
+	virtual float Width() const override { return Inner.Width(); }
+	virtual float TextWidth(const FString& Text, EBSMenuFont Font, float Px) const override { return Inner.TextWidth(Text, Font, Px); }
+	void Finish();
+
+protected:
+	virtual void EmitMesh(const FBSPvpMesh& Mesh) override;
+	virtual void EmitText(float X, float BaselineY, const FString& Text, EBSMenuFont Font, float Px, const FBSMenuColor& C, float Gap) override;
+	virtual void EmitImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, float Alpha) override;
+
+private:
+	struct FPart
+	{
+		/** 0 : maillage, 1 : texte, 2 : image. */
+		int32 Kind = 0;
+		FBSPvpMesh Mesh;
+		/** Une plaque par forme du maillage, pour que les textes restent dedans. */
+		TArray<FBSMenuRect> Plates;
+		TArray<float> Solid;
+		FString Text;
+		FBSMenuTextStyle Style;
+		FBSMenuRect R;
+		FBSMenuRect Uv;
+		bool bExact = false;
+	};
+	IBSPvpCanvas& Inner;
+	TArray<FPart> Parts;
 };
 
 /** Textes à trous nommés de `fr.po` (« {send} ×{n} »). */
@@ -151,6 +196,11 @@ namespace BSPvpDraw
 	/** Filet horizontal fondu aux deux bouts. */
 	BESTSLAYER_API void Rule(IBSPvpCanvas& C, float CenterX, float Y, float Half, const FBSMenuColor& Color, float W = 1.f);
 	/** Cabochon de touche ; Line : filet épais de cette couleur. Rend sa largeur. */
+	/** Pictogrammes d'une étiquette du jeu : « CLIC D » → « Clic droit », « MOLETTE, 1 2 3 » → deux dessins, « C TENU » → « C » (bHeld). */
+	/** Dessine avec le code des menus et du HUD solo sur la surface du PvP. */
+	BESTSLAYER_API void OnMenus(IBSPvpCanvas& C, TFunctionRef<void(IBSMenuCanvas&)> Paint);
+	BESTSLAYER_API TArray<FString> KeyNames(const FString& Label, bool& bHeld);
+	/** Touche dessinée (BSKeyGlyph), dans la hauteur KeycapHeight ; Line : soulignée de cette couleur. Rend la largeur. */
 	BESTSLAYER_API float Keycap(IBSPvpCanvas& C, float X, float Y, const FString& Label, float Px, const FBSPvpPalette& Pal, float Alpha = 1.f, const FBSMenuColor* Line = nullptr);
 	BESTSLAYER_API float KeycapWidth(const IBSPvpCanvas& C, const FString& Label, float Px);
 	inline float KeycapHeight(float Px) { return Px * 1.45f; }

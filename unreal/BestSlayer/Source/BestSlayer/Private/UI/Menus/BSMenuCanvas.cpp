@@ -99,6 +99,29 @@ void IBSMenuCanvas::Stroke(const TArray<FBSMenuPoint>& Points, float T, const FB
 	}
 }
 
+void IBSMenuCanvas::Mesh(const FBSMenuMeshRef& M, const FBSMenuPlace& At, float Alpha)
+{
+	if (M != nullptr && M->Tris.Num() > 0 && Alpha * CurrentAlpha > 0.002f) { DrawMesh(M, FBSMenuPlace{At.K, At.X + ShiftX, At.Y + ShiftY}, Alpha * CurrentAlpha); }
+}
+
+void IBSMenuCanvas::DrawMesh(const FBSMenuMeshRef& M, const FBSMenuPlace& At, float Alpha)
+{
+	for (int32 I = 0; I + 2 < M->Tris.Num(); I += 3)
+	{
+		TArray<FBSMenuPoint> Points;
+		FBSMenuColor Mean{0.f, 0.f, 0.f, 0.f};
+		for (int32 K = 0; K < 3; ++K)
+		{
+			const int32 V = static_cast<int32>(M->Tris[I + K]);
+			const FBSMenuPoint& P = M->Points[V];
+			const FBSMenuColor& C = M->Colors[V];
+			Points.Add(FBSMenuPoint{At.X + P.X * At.K, At.Y + P.Y * At.K});
+			Mean = FBSMenuColor{Mean.R + C.R / 3.f, Mean.G + C.G / 3.f, Mean.B + C.B / 3.f, Mean.A + C.A * Alpha / 3.f};
+		}
+		if (Mean.A > 0.002f) { DrawPoly(Points, Mean); }
+	}
+}
+
 void IBSMenuCanvas::Circle(const FBSMenuPoint& Center, float Radius, float T, const FBSMenuColor& C)
 {
 	constexpr int32 Sides = 48;
@@ -187,7 +210,12 @@ void IBSMenuCanvas::TextFit(float X, float BaselineY, float MaxWidth, const FStr
 	}
 	// Trop long même au plancher : on garde les mots entiers qui tiennent
 	const TArray<FString> Lines = Wrap(InText, Small, MaxWidth - TextWidth(FString(TEXT(" …")), Small));
-	if (Lines.Num() > 0)
+	if (Lines.Num() == 1 && Lines[0] == InText)
+	{
+		// Un seul mot (un pseudo) ne se coupe pas : il rapetisse
+		Text(X, BaselineY, InText, Style.At(Style.Px * MaxWidth / W));
+	}
+	else if (Lines.Num() > 0)
 	{
 		Text(X, BaselineY, Lines[0] + FString(TEXT(" …")), Small);
 	}

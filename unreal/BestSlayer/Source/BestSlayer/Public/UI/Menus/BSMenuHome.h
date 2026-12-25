@@ -28,6 +28,8 @@ struct FBSMenuHeroRecord
 	int32 Victories = 0;
 	/** Secondes ; 0 : aucune victoire. */
 	float BestTime = 0.f;
+	/** Vitesse de jeu de ce record : sous 1, il porte sa marque. */
+	float BestPace = 1.f;
 	int32 BestLevel = 0;
 };
 
@@ -42,6 +44,8 @@ struct FBSMenuProfile
 	int32 BestLevel = 0;
 	/** Secondes ; 0 : aucun record. */
 	float BestTime = 0.f;
+	/** Vitesse de jeu de ce record : sous 1, il porte sa marque. */
+	float BestPace = 1.f;
 	int32 Pm = 0;
 	int64 Damage = 0;
 	/** Temps de jeu (s). */

@@ -293,6 +293,7 @@ bool FBSNetHostWorld::JoinMatch(UWorld& InWorld)
 			FBSNetWhisper To;
 			To.Slot = Slot;
 			To.Cue = FString(TEXT("boss.vocal"));
+			To.Rank = static_cast<int32>(EBSAnnounce::Line);
 			Whisper(To, BossName, Line, BSNetHostWorldImpl::HabitColor, BSNetHostWorldImpl::HabitSayS);
 		});
 	}
@@ -538,7 +539,7 @@ void FBSNetHostWorld::Detach(bool bKeepAllies)
 	Zones.Reset();
 	ShownWaves.Reset();
 	RunningWaves.Reset();
-	SeenToastAt = -1.0;
+	SeenToast = 0;
 	Director = nullptr;
 	Duel = nullptr;
 	World = nullptr;
@@ -1700,20 +1701,20 @@ void FBSNetHostWorld::PublishMatch(int64 Tick)
 	}
 	R.SetTeam(Team);
 
-	double Newest = SeenToastAt;
 	for (const FBSMatchToast& Toast : D->GetToasts())
 	{
-		if (Toast.At <= SeenToastAt)
+		if (Toast.Serial <= SeenToast)
 		{
 			continue;
 		}
-		Newest = FMath::Max(Newest, Toast.At);
+		SeenToast = Toast.Serial;
 		if (Toast.bBig && !Toast.bPersonal)
 		{
-			Whisper(FBSNetWhisper(), Toast.Title, Toast.Sub, Toast.Color, static_cast<float>(Toast.LifeS));
+			FBSNetWhisper ToAll;
+			ToAll.Rank = static_cast<int32>(Toast.Kind);
+			Whisper(ToAll, Toast.Title, Toast.Sub, Toast.Color, static_cast<float>(Toast.LifeS));
 		}
 	}
-	SeenToastAt = Newest;
 }
 
 TArray<FBSNetPlace> FBSNetHostWorld::ReadPlaces() const

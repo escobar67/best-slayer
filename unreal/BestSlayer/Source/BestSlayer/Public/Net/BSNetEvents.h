@@ -184,7 +184,7 @@ struct BESTSLAYER_API FBSNetBatch
  */
 /**
  * À qui s'adresse une annonce « announced », sa taille et son son : quatrième texte de l'événement.
- * « big » : tout le monde, en grand ; « small:3:item_gain » : le joueur 3 seulement, en petit, avec ce son.
+ * « big » : tout le monde, en grand ; « small:3:item_gain » : le joueur 3 seulement, en petit, avec ce son ; « |4 » à la fin : son rang.
  */
 struct BESTSLAYER_API FBSNetWhisper
 {
@@ -193,6 +193,10 @@ struct BESTSLAYER_API FBSNetWhisper
 	bool bBig = true;
 	/** Événement d'audio.json ; vide : aucun. */
 	FString Cue;
+	/** Rang dans la file d'annonces (EBSAnnounce) ; 1, un événement, ne s'écrit pas. */
+	int32 Rank = RankEvent;
+	static constexpr int32 RankEvent = 1;
+	static constexpr int32 RankMax = 4;
 	bool IsFor(int32 MySlot) const { return Slot == 0 || Slot == MySlot; }
 	FString ToText() const;
 	/** Texte inconnu : une grande annonce pour tous, sans son. */

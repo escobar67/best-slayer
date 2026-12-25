@@ -459,6 +459,34 @@ BS_TEST(FBSCoreRecordOnce, "BestSlayer.Core.Profil.PartieCompteeUneFois")
 	BS_PASS;
 }
 
+BS_TEST(FBSCorePaceMark, "BestSlayer.Core.Profil.RecordEnJeuRalentiMarque")
+{
+	using namespace BSCoreTestData;
+	FBSMemoryDisk Disk;
+	FBSProfileStore Store(Disk, SaveConfig());
+	Store.Load();
+	int64 Seed = 100;
+	const auto Win = [&Store, &Seed](double Seconds, double Pace)
+	{
+		FBSMatchMeasures M = Measures("fantassin", Seconds);
+		M.Seed = ++Seed;
+		M.Pace = Pace;
+		Store.BeginMatch(M.Seed, "arena_solo", M.Hero);
+		Store.RecordMatch(EBSMatchResult::Won, M);
+		return Store.Summary();
+	};
+	FBSProfileSummary Now = Win(400.0, 0.8);
+	BS_TRUE("premier record, ralenti : gardé avec sa marque", Now.BestTime == 400.0 && Now.BestPace == 0.8);
+	Now = Win(500.0, 1.0);
+	BS_TRUE("pleine vitesse : passe devant, sans marque", Now.BestTime == 500.0 && Now.BestPace == 1.0);
+	Now = Win(300.0, 0.8);
+	BS_TRUE("plus court mais ralenti : ne remplace pas", Now.BestTime == 500.0 && Now.BestPace == 1.0);
+	Now = Win(450.0, 1.0);
+	BS_TRUE("pleine vitesse, plus court : nouveau record", Now.BestTime == 450.0);
+	BS_TRUE("le héros suit la même règle", Store.Get()["hero_stats"]["fantassin"]["best_time"].AsDouble() == 450.0);
+	BS_PASS;
+}
+
 BS_TEST(FBSCoreHistory, "BestSlayer.Core.Profil.HistoriqueDeVingt")
 {
 	FBSMemoryDisk Disk;

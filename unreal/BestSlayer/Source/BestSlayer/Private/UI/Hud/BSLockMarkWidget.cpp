@@ -6,7 +6,7 @@
 #include "Core/BSSettingsSubsystem.h"
 #include "GameFramework/PlayerController.h"
 #include "Hero/Control/BSHeroLockComponent.h"
-#include "UI/Hud/BSLockMark.h"
+#include "UI/BSHudReading.h"
 
 namespace
 {
@@ -31,34 +31,67 @@ namespace
 	}
 }
 
+FBSLockSpot UBSLockMarkWidget::Spot(const UBSHeroLockComponent& Held, const APlayerController& Player, const FVector2f& Size, float* OutAlpha, float* OutOpen)
+{
+	FBSLockSpot Out;
+	FVector At;
+	float HalfCm = 0.f;
+	float AgeS = 0.f;
+	float Grip = 0.f;
+	if (!Player.PlayerCameraManager || Size.Y < 1.f || !Held.GetMark(At, HalfCm, AgeS, Grip)) { return Out; }
+	FVector2D Way;
+	FVector2f Share(0.5f, 0.5f);
+	if (BSHudGuides::AimAt(&Player, At, Size.X / Size.Y, 1.f, Way, &Share)) { return Out; } // hors de l'image : le regard y va déjà
+	const FBSGameSettings& Mine = UBSSettingsSubsystem::Current();
+	const float Away = static_cast<float>(FMath::Max(FVector::Dist(Player.PlayerCameraManager->GetCameraLocation(), At), 50.0));
+	const float HalfPx = HalfCm / Away * 960.f / FMath::Tan(FMath::DegreesToRadians(Player.PlayerCameraManager->GetFOVAngle() * 0.5f));
+	Out.bOn = true;
+	Out.X = Share.X * Size.X / Size.Y * IBSMenuCanvas::Height;
+	Out.Y = Share.Y * IBSMenuCanvas::Height;
+	Out.R = FBSLockMark::Radius(HalfPx) * static_cast<float>(Mine.HudScale);
+	if (OutAlpha) { *OutAlpha = FBSLockMark::Alpha(AgeS, Grip) * static_cast<float>(Mine.HudOpacity); }
+	if (OutOpen) { *OutOpen = FBSLockMark::Opening(AgeS, Grip, Mine.bReduceMotion); }
+	return Out;
+}
+
+void UBSLockMarkWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+	const UBSHeroLockComponent* Held = Source.Get();
+	const float Idle[FBSRunHudFocus::Skills] = {1.f, 1.f, 1.f};
+	Pulse.Update(Held && Held->GetOwner() ? FBSHudReading::BeatOf(*Held->GetOwner()) : FBSRunHudBeat(), Idle, InDeltaTime);
+}
+
 int32 UBSLockMarkWidget::NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
 	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
 {
 	const int32 Layer = Super::NativePaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId, InWidgetStyle, bParentEnabled) + 1;
 	const UBSHeroLockComponent* Held = Source.Get();
 	const APlayerController* PC = GetOwningPlayer();
-	FVector At;
-	float HalfCm = 0.f;
-	float AgeS = 0.f;
-	float Grip = 0.f;
-	if (!Held || !PC || !PC->PlayerCameraManager || !Held->GetMark(At, HalfCm, AgeS, Grip)) { return Layer; }
+	if (!Held || !PC) { return Layer; }
+	float A = 0.f;
+	float Open = 0.f;
 	const FVector2f Size(AllottedGeometry.GetLocalSize());
-	const float Aspect = Size.X / FMath::Max(Size.Y, 1.f);
-	FVector2D Way;
-	FVector2f Spot(0.5f, 0.5f);
-	if (BSHudGuides::AimAt(PC, At, Aspect, 1.f, Way, &Spot)) { return Layer; } // hors de l'image : le regard y va déjà
+	const FBSLockSpot At = Spot(*Held, *PC, Size, &A, &Open);
+	if (!At.bOn) { return Layer; }
 	const FBSGameSettings& Mine = UBSSettingsSubsystem::Current();
-	const float Scale = BSHudPaint::Scale1080(AllottedGeometry);
-	const float Away = static_cast<float>(FMath::Max(FVector::Dist(PC->PlayerCameraManager->GetCameraLocation(), At), 50.0));
-	const float HalfPx = HalfCm / Away * 960.f / FMath::Tan(FMath::DegreesToRadians(PC->PlayerCameraManager->GetFOVAngle() * 0.5f));
-	const float R = FBSLockMark::Radius(HalfPx) * Scale * static_cast<float>(Mine.HudScale);
-	const float Open = FBSLockMark::Opening(AgeS, Grip, Mine.bReduceMotion);
-	const float A = FBSLockMark::Alpha(AgeS, Grip) * static_cast<float>(Mine.HudOpacity);
-	const FVector2f Mid(Spot.X * Size.X, Spot.Y * Size.Y);
+	const float Px = Size.Y / IBSMenuCanvas::Height;
+	const float Won = Pulse.Gain();
+	Open = FMath::Max(Open, FBSLockMark::BeatOpening(At.R, Pulse.JawAlpha(), Pulse.Gap(), Pulse.Loss(), Mine.bReduceMotion));
+	// Mouvements réduits : la pince ne bouge pas, elle s'épaissit tant que la fenêtre est ouverte
+	const float Bold = Mine.bReduceMotion && Pulse.Gap() < 1.f ? 1.5f * Pulse.JawAlpha() : 0.f;
+	const FLinearColor Ivory = FMath::Lerp(BSHudPaint::Palette::Ivory, FLinearColor::White, Won);
+	const FVector2f Mid(At.X * Px, At.Y * Px);
+	const float R = At.R * Px;
 	for (const bool bLong : {false, true})
 	{
-		PaintLockJaw(OutDrawElements, Layer, AllottedGeometry, Mid, FBSLockMark::Jaw(bLong, R, Open, 2.f * Scale), BSHudPaint::WithAlpha(BSHudPaint::Palette::Ink, A * 0.85f));
-		PaintLockJaw(OutDrawElements, Layer + 1, AllottedGeometry, Mid, FBSLockMark::Jaw(bLong, R, Open, 0.f), BSHudPaint::WithAlpha(BSHudPaint::Palette::Ivory, A));
+		if (Won > 0.f && !Mine.bPhotosensitive)
+		{
+			PaintLockJaw(OutDrawElements, Layer, AllottedGeometry, Mid, FBSLockMark::Jaw(bLong, R, Open, 6.f * Px), BSHudPaint::WithAlpha(FLinearColor::White, 0.35f * A * Won));
+		}
+		PaintLockJaw(OutDrawElements, Layer + 1, AllottedGeometry, Mid, FBSLockMark::Jaw(bLong, R, Open, (FBSLockMark::RimPx + Bold) * Px),
+			BSHudPaint::WithAlpha(BSHudPaint::Palette::Ink, A * FBSLockMark::RimAlpha));
+		PaintLockJaw(OutDrawElements, Layer + 2, AllottedGeometry, Mid, FBSLockMark::Jaw(bLong, R, Open, Bold * Px), BSHudPaint::WithAlpha(Ivory, A));
 	}
-	return Layer + 2;
+	return Layer + 3;
 }

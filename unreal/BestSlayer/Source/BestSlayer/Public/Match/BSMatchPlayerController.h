@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Core/BSHoldLatch.h"
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
 #include "Hero/Control/BSHeroKeyWatch.h"
@@ -102,6 +103,8 @@ private:
 	void OnLookStickStop(const FInputActionValue& Value);
 	void OnAttack(const FInputActionValue& Value);
 	void OnAttackStop(const FInputActionValue& Value);
+	/** Attaque tenue sans garder le bouton (option de confort). */
+	FBSHoldLatch Latch;
 	void OnJump(const FInputActionValue& Value);
 	void OnDash(const FInputActionValue& Value);
 	void OnSkill(const FInputActionValue& Value);
