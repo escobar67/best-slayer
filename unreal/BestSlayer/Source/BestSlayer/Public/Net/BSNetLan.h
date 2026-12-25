@@ -62,8 +62,8 @@ namespace BSNetLan
 class BESTSLAYER_API FBSNetLanHost
 {
 public:
-	/** Vrai si le datagramme était pour lui ; OutReply vide : pas de réponse. */
-	bool Take(const FString& From, const TArray<uint8>& Bytes, const FBSNetLanCard& Card, int64 NowMs, TArray<uint8>& OutReply);
+	/** Vrai si le datagramme était pour lui ; OutReply vide : pas de réponse. Card n'est fabriquée que pour répondre. */
+	bool Take(const FString& From, const TArray<uint8>& Bytes, TFunctionRef<FBSNetLanCard()> Card, int64 NowMs, TArray<uint8>& OutReply);
 
 private:
 	int64 WindowMs = -1;

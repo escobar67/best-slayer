@@ -123,7 +123,7 @@ TArray<FString> BSNetLan::Targets(const TArray<FString>& Mine, int32 Port, int32
 	return Out;
 }
 
-bool FBSNetLanHost::Take(const FString& From, const TArray<uint8>& Bytes, const FBSNetLanCard& Card, int64 NowMs, TArray<uint8>& OutReply)
+bool FBSNetLanHost::Take(const FString& From, const TArray<uint8>& Bytes, TFunctionRef<FBSNetLanCard()> Card, int64 NowMs, TArray<uint8>& OutReply)
 {
 	OutReply.Reset();
 	if (!BSNetLan::IsMine(Bytes)) { return false; }
@@ -134,7 +134,7 @@ bool FBSNetLanHost::Take(const FString& From, const TArray<uint8>& Bytes, const 
 		WindowMs = NowMs;
 		InWindow = 0;
 	}
-	if (++InWindow <= BSNetLan::AnswersPerS) { OutReply = BSNetLan::Answer(Nonce, Card); }
+	if (++InWindow <= BSNetLan::AnswersPerS) { OutReply = BSNetLan::Answer(Nonce, Card()); }
 	return true;
 }
 

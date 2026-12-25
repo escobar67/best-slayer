@@ -30,7 +30,7 @@ public:
 	/** Hôte : code à donner pour cette adresse ; vide s'il n'y en a pas. */
 	virtual FString CodeOf(const FString& Address, int32 OpenPort) const = 0;
 	/** Hôte : datagramme reçu sur la prise de partie. Vrai s'il était pour la recherche ; OutReply à renvoyer s'il n'est pas vide. */
-	virtual bool HostTake(const FString& From, const TArray<uint8>& Bytes, const FBSNetLanCard& Card, int64 NowMs, TArray<uint8>& OutReply) = 0;
+	virtual bool HostTake(const FString& From, const TArray<uint8>& Bytes, TFunctionRef<FBSNetLanCard()> Card, int64 NowMs, TArray<uint8>& OutReply) = 0;
 	/** Invité : commence à chercher. */
 	virtual void SearchStart(uint32 Nonce, const FBSNetBuild& Build) = 0;
 	/** Invité : datagrammes à envoyer maintenant, un par adresse rendue ; Mine : adresses de ce poste. */
@@ -47,7 +47,7 @@ class BESTSLAYER_API FBSNetDirectSessions : public IBSNetSessionService
 public:
 	explicit FBSNetDirectSessions(int32 InPort) : Port(InPort) {}
 	virtual FString CodeOf(const FString& Address, int32 OpenPort) const override;
-	virtual bool HostTake(const FString& From, const TArray<uint8>& Bytes, const FBSNetLanCard& Card, int64 NowMs, TArray<uint8>& OutReply) override;
+	virtual bool HostTake(const FString& From, const TArray<uint8>& Bytes, TFunctionRef<FBSNetLanCard()> Card, int64 NowMs, TArray<uint8>& OutReply) override;
 	virtual void SearchStart(uint32 Nonce, const FBSNetBuild& Build) override;
 	virtual TArray<FString> SearchTick(const TArray<FString>& Mine, int64 NowMs, TArray<uint8>& OutBytes) override;
 	virtual void SearchTake(const FString& From, const TArray<uint8>& Bytes, int64 NowMs) override { Search.Take(From, Bytes, NowMs); }

@@ -11,7 +11,7 @@ FString FBSNetDirectSessions::CodeOf(const FString& Address, int32 OpenPort) con
 	return BSNetCode::Make(Address, OpenPort - Port);
 }
 
-bool FBSNetDirectSessions::HostTake(const FString& From, const TArray<uint8>& Bytes, const FBSNetLanCard& Card, int64 NowMs, TArray<uint8>& OutReply)
+bool FBSNetDirectSessions::HostTake(const FString& From, const TArray<uint8>& Bytes, TFunctionRef<FBSNetLanCard()> Card, int64 NowMs, TArray<uint8>& OutReply)
 {
 	return Host.Take(From, Bytes, Card, NowMs, OutReply);
 }
