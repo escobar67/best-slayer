@@ -281,7 +281,7 @@ def _lab(picture):
 
 def measure(picture, index, albedo=None, who=None):
     """picture : H × W × 3 affichée (0 à 1) ; index : numéro de figurant par pixel ; albedo : couleur propre de la matière (linéaire),
-    pour savoir si l'éclairage la délave ; who : type de chaque figurant."""
+    pour savoir si l'éclairage la couvre d'un reflet pâle ; who : type de chaque figurant."""
     from scipy.ndimage import binary_dilation, binary_erosion, find_objects, gaussian_filter
     w = np.array([.2126, .7152, .0722])
     shown = picture @ w
@@ -316,20 +316,18 @@ def measure(picture, index, albedo=None, who=None):
         out["ennemis"].append({"id": k, "corps": round(float(ratio), 2), "lisere": round(float(line), 2), "contour": round(cut, 2), "clair": bool(bright), "ok": bool(ok),
                                "aire": int(me.sum() / px / px), "centre": [round((x.start + x.stop) / 2 / picture.shape[1], 3), round((y.start + y.stop) / 2 / picture.shape[0], 3)]})
         if albedo is not None:
-            pale = np.clip(albedo[y, x][me], 0, 1)
-            own = _lab(np.where(pale <= .0031308, pale * 12.92, 1.055 * np.maximum(pale, 1e-6) ** (1 / 2.4) - .055))[:, 1:]
-            tinted = np.linalg.norm(own, axis=-1) >= RULES["tinted"]
-            now = lab[y, x][me][tinted]
-            # part de la matière colorée devenue claire et grise à l'écran : du chrome ou de l'os, quel que soit le corps
-            washed = (now[:, 0] > 55) & (np.linalg.norm(now[:, 1:], axis=-1) < .4 * np.linalg.norm(own[tinted], axis=-1))
-            out["ennemis"][-1]["lave"] = round(float(washed.mean()), 3) if tinted.sum() > max(20, .1 * me.sum()) else 0.0   # un œil ou une lentille ne font pas un corps coloré
+            own = np.clip(albedo[y, x][me], 0, 1)
+            own = _lab(np.where(own <= .0031308, own * 12.92, 1.055 * np.maximum(own, 1e-6) ** (1 / 2.4) - .055))[:, 0]
+            now = lab[y, x][me][:, 0]
+            # part du corps couverte d'un reflet pâle, bien plus clair que sa matière : du chrome, plus une couleur
+            out["ennemis"][-1]["reflet"] = round(float(((now > RULES["glare_light"]) & (now > own + RULES["glare_over"])).mean()), 3)
         if who:
             out["ennemis"][-1]["type"] = who[k]   # « + » : Élite
     seen = out["ennemis"]
     out["vus"], out["detaches"] = len(seen), sum(e["ok"] for e in seen)
     out["deux_fois"] = sum(e["clair"] for e in seen)
     out["corps_median"] = float(np.median([e["corps"] for e in seen])) if seen else 0
-    out["laves"] = sum(e.get("lave", 0) > RULES["washed_share"] for e in seen)
+    out["reflet"] = float(np.mean([e.get("reflet", 0) for e in seen])) if seen else 0.0
     out["tenu"] = out["noir"] <= RULES["dark_share"] and out["detaches"] >= RULES["detached_share"] * out["vus"]
     return out
 
@@ -356,8 +354,8 @@ def backdrop(path, crowd, picture, position, index, eye, fwd, hero, yaw):
 
 
 def tell(name, m):
-    return "{} : noirs {:.1%}, moyenne {:.3f}, brûlé {:.1%}, ennemis détachés {}/{} (corps/sol médian {:.2f}), sans couleur {} {}".format(
-        name, m["noir"], m["moyenne"], m["brule"], m["detaches"], m["vus"], m["corps_median"], m["laves"], "OK" if m["tenu"] else "HORS RÈGLE")
+    return "{} : noirs {:.1%}, moyenne {:.3f}, brûlé {:.1%}, ennemis détachés {}/{} (corps/sol médian {:.2f}), reflets pâles {:.1%} {}".format(
+        name, m["noir"], m["moyenne"], m["brule"], m["detaches"], m["vus"], m["corps_median"], m["reflet"], "OK" if m["tenu"] else "HORS RÈGLE")
 
 
 def record(path, name, m):

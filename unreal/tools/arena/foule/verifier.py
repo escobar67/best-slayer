@@ -23,8 +23,6 @@ for place in PLACES:
             continue
         if got.get("reglages") != stamp(place):
             faults.append("{} {} : réglages changés depuis la mesure, image à refaire (foule.py)".format(place, view))
-        if got["laves"] > rule["washed_foes"]:
-            faults.append("{} {} : {} ennemis virent au chrome ou au beige".format(place, view, got["laves"]))
         if not any(e.get("type", "").endswith("+") for e in got["ennemis"]):
             faults.append("{} {} : aucun Élite visible".format(place, view))
         if got["noir"] > rule["dark_share"]:
@@ -33,5 +31,8 @@ for place in PLACES:
         held = sum(e["ok"] for e in seen)
         if held < rule["detached_share"] * len(seen):
             faults.append("{} {} : {} ennemis sur {} détachés".format(place, view, held, len(seen)))
+    glare = [kept[k]["reflet"] for k in kept if k.startswith(place + "_")]
+    if glare and sum(glare) / len(glare) > rule["glare_share"][place]:
+        faults.append("{} : {:.1%} des corps sous un reflet pâle, ils virent au chrome".format(place, sum(glare) / len(glare)))
 print("\n".join(faults) or "foule : {} vues tiennent la règle".format(len(PLACES) * len(VIEWS)))
 sys.exit(1 if faults else 0)

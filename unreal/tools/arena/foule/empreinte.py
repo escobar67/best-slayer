@@ -22,8 +22,12 @@ def _read(path):
         return _plain(json.load(f))
 
 
+# seuils de verifier.py : les changer ne change ni l'image ni la mesure
+GATES = ("dark_share", "detached_share", "glare_share")
+
+
 def stamp(place):
     arena, light = PLACES[place]
     rim = _read(os.path.join(DATA, "contour_personnages.json"))
-    seen = [rim.pop("arenes")[arena], rim, _read(os.path.join(DATA, light)), _read(os.path.join(DATA, "trophees_elite.json")), _read(os.path.join(HERE, "foule.json"))]
+    seen = [rim.pop("arenes")[arena], rim, _read(os.path.join(DATA, light)), _read(os.path.join(DATA, "trophees_elite.json")), {k: v for k, v in _read(os.path.join(HERE, "foule.json")).items() if k not in GATES}]
     return hashlib.sha256(json.dumps(seen, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
