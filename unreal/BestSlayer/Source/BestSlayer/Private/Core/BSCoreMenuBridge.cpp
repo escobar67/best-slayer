@@ -132,6 +132,7 @@ namespace BSCoreMenuBridgeDetail
 			Row.Games = static_cast<int32>(-One.first);
 			Row.Victories = static_cast<int32>(H["won"].AsInt());
 			Row.BestTime = static_cast<float>(H["best_time"].AsDouble());
+			Row.BestPace = static_cast<float>(H["best_pace"].AsDouble(1.0));
 			Row.BestLevel = static_cast<int32>(H["best_level"].AsInt());
 			Out.Heroes.Add(Row);
 		}
@@ -265,6 +266,7 @@ FBSMenuProfile BSCoreMenuBridge::ToMenu(const FBSProfileStore& Store, const std:
 	Out.Kills = static_cast<int32>(std::clamp<int64>(Sum.Kills, 0, std::numeric_limits<int32>::max()));
 	Out.BestLevel = Sum.BestLevel;
 	Out.BestTime = static_cast<float>(Sum.BestTime);
+	Out.BestPace = static_cast<float>(Sum.BestPace);
 	Out.Pm = Sum.Pm;
 	Out.Damage = Sum.DamageDealt;
 	Out.Played = Sum.TimePlayed;
