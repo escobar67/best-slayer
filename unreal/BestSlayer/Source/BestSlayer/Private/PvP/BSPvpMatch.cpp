@@ -969,7 +969,7 @@ void FBSPvpMatch::LaunchMonsters(EBSPvpTeam Team, const FString& Kind, const FSt
 		M.DamageScale = Setup.Match.CatchupDmg[Tier];
 		M.bMiniboss = Row.bMiniboss;
 		M.VisualScale = Row.bMiniboss ? Row.MinibossScale : 1.f;
-		M.MarkerS = Row.MarkerTime > 0.f ? Row.MarkerTime : static_cast<float>(Setup.Waves.MarkerTime);
+		M.MarkerS = Row.MarkerTime > 0.f ? Row.MarkerTime : (Deb.SendsArriveDelayS > 0.f ? Deb.SendsArriveDelayS : static_cast<float>(Setup.Waves.MarkerTime));
 		M.bNoPool = Row.bNoPool;
 		Announce(M);
 		if (Row.bMiniboss)

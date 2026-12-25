@@ -177,6 +177,8 @@ FBSDebordementConfig BSPvpConfig::LoadDebordement(const IBSPvpNumbers& Pvp, cons
 	}
 	C.SendsSpread = D.Get(TEXT("sends.spread"), C.SendsSpread);
 	C.SendsFanalClearM = D.Get(TEXT("sends.fanal_clear_m"), C.SendsFanalClearM);
+	const float Delay = D.Get(TEXT("sends.arrive_delay_s"), 0.f);
+	C.SendsArriveDelayS = D.Get(TEXT("sends.arrive_delay_for_all"), 0.f) != 0.f ? Delay : 0.f; // Godot écrit ce délai sans s'en servir
 	C.SendsArriveEdge = D.Get(TEXT("sends.arrive_edge"), C.SendsArriveEdge);
 	C.TrollCooldownS = D.Get(TEXT("troll_cooldown_s"), C.TrollCooldownS);
 	C.bHasMinibossCooldown = D.Has(TEXT("miniboss_cooldown_s"), C.MinibossCooldownS);

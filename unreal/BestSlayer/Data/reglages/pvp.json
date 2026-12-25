@@ -1,7 +1,12 @@
 {
+ "_nouveau": ["modes.debordement.sends.arrive_delay_for_all"],
  "_doc": "Débordement propre à Unreal. Brèche tenait par un seul gros correctif (dégâts subis ×1,43), réglé quand l'armure ne comptait pas contre le feu, la foudre et la Faille, et que les PV d'objets comptaient en entier. Les deux règles sont branchées (armor_nonphysical_ratio, item_health_soft_cap_k) : son avance en duel était de ×1,29 / ×0,90 / ×0,86 (début / milieu / fin de partie), elle est de ×1,29 / ×0,98 / ×1,04 avec ces valeurs. Test : BestSlayer.PvP.DuelEquilibre.",
  "combat": {
   "hero_damage_dealt": {"breche": 0.9},
   "hero_damage_taken": {"breche": 1.25}
- }
+ },
+ "modes": {"debordement": {"sends": {
+  "_doc": "Les monstres envoyés s'annoncent au sol 2 s (arrive_delay_s, écrit mais jamais lu dans Godot) au lieu de 0,6 s : le camp visé lit le signe de l'envoyeur et a le temps de se placer.",
+  "arrive_delay_for_all": true
+ }}}
 }

@@ -113,6 +113,8 @@ struct BESTSLAYER_API FBSDebordementConfig
 	float SendsSpread = 2.5f;
 	float SendsFanalClearM = 1.5f;
 	float SendsArriveEdge = 4.f;
+	/** Annonce au sol des monstres envoyés (s) : le camp visé a le temps de se placer ; 0 : celle d'une vague. */
+	float SendsArriveDelayS = 0.f;
 	float TrollCooldownS = 10.f;
 	bool bHasMinibossCooldown = false;
 	float MinibossCooldownS = 0.f;
