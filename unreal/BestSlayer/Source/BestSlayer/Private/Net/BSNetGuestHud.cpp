@@ -22,6 +22,7 @@
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Hero/Control/BSHeroLensComponent.h"
 #include "Hero/Control/BSHeroViewComponent.h"
+#include "Match/BSHudWords.h"
 #include "Match/BSMatchDirector.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Match/BSMatchMarker.h"
