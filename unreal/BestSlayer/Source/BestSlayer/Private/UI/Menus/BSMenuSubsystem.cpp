@@ -263,6 +263,8 @@ bool UBSMenuSubsystem::EnsureReady()
 			return false;
 		}
 		Widget->Setup(Pictures());
+		// Le grand fond d'abord : l'accueil, ses réglages et le chargement s'ouvrent dessus, sans le lire sur le fil de jeu
+		Textures->LoadAhead(TEXT("../../unreal/BestSlayer/Data/fonds/accueil.jpg"));
 		Textures->LoadAhead(BSMenuDraw::MatterFiles());
 		Widget->SetScreen(nullptr);
 		Widget->AddToViewport(BSMenuSubsystemDetail::WidgetZ);

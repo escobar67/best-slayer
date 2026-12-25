@@ -63,7 +63,7 @@ def check_code(cfg, code, packed):
                 out.append(f"{path}:{line(m.start())} {m.group(0)} : passer par BSGamePaths, sinon le jeu empaqueté ne trouve pas le fichier")
             for m in re.finditer(r'TEXT\("(\.\.(?:/[^"]*)?)"\)', text):
                 # BSGamePaths::UiImage ramène ces dossiers d'images au jeu empaqueté ; un fichier nommé en entier doit y être
-                own = re.match(r"\.\./\.\./unreal/BestSlayer/(Data/(?:forge|cards|fonds|heros|matieres|portraits)/)(.*)", m.group(1))
+                own = re.match(r"\.\./\.\./unreal/BestSlayer/(Data/(?:forge|cards|fonds|heros|lieux|matieres|portraits)/)(.*)", m.group(1))
                 if own:
                     if "." in own.group(2):
                         need(path, "projet/" + own.group(1) + own.group(2), line(m.start()))

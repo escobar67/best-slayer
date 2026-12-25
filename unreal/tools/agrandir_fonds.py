@@ -55,4 +55,7 @@ for name in sys.argv[2:]:
             out[y*2:y*2+h2,x*2:x*2+w2]=r[oy:oy+h2,ox:ox+w2]
     b=np.asarray(im.resize((W*2,H*2),Image.LANCZOS),np.float32)/255
     out=(.72*out+.28*b).clip(0,1)
-    Image.fromarray((out*255+.5).astype('uint8')).save(REPO/f'unreal/BestSlayer/Data/fonds/{name}.jpg',quality=86,subsampling=0,optimize=True)
+    big = Image.fromarray((out*255+.5).astype('uint8'))
+    big.save(REPO/f'unreal/BestSlayer/Data/fonds/{name}.jpg',quality=86,subsampling=0,optimize=True)
+    # Sous 1440p le jeu lit celui-ci (BSMenuWidget.cpp, WantsLight)
+    big.resize((1920,1080),Image.LANCZOS).save(REPO/f'unreal/BestSlayer/Data/fonds/1080/{name}.jpg',quality=90,subsampling=0,optimize=True)

@@ -17,6 +17,8 @@
 #include "ImageCore.h"
 #include "ImageUtils.h"
 #include "InputCoreTypes.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
 #include "Loading/BSRunPreload.h"
 #include "Misc/Paths.h"
 #include "Modules/ModuleManager.h"
@@ -94,9 +96,21 @@ namespace BSMenuWidgetDetail
 
 namespace BSMenuTexturesDetail
 {
+	/** Les grands fonds sont peints en 4K ; sous 1440p, leur version 1080p suffit et se lit quatre fois plus vite. */
+	bool WantsLight(const FString& Path)
+	{
+		if (!Path.Contains(TEXT("/Data/fonds/")) || GEngine == nullptr || GEngine->GameViewport == nullptr) { return false; }
+		FVector2D Size = FVector2D::ZeroVector;
+		GEngine->GameViewport->GetViewportSize(Size);
+		return Size.Y > 1.0 && Size.Y < 1440.0;
+	}
+
 	FString FileOf(const FString& Path)
 	{
-		return BSGamePaths::UiImage(Path);
+		const FString Full = BSGamePaths::UiImage(Path);
+		if (!WantsLight(Path)) { return Full; }
+		const FString Light = FPaths::Combine(FPaths::GetPath(Full), TEXT("1080"), FPaths::GetCleanFilename(Full));
+		return FPaths::FileExists(Light) ? Light : Full;
 	}
 
 	const TCHAR* const SmallTag = TEXT("@petit");
