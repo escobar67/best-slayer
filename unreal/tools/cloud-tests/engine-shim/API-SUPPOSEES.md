@@ -6,6 +6,10 @@
 
 Aucune compilation MSVC n'a encore confirmé ces noms. En cas d'erreur sur le PC, commencer ici.
 
+Lot « hud » (25/12/2026) :
+
+- `GameFramework/InputDeviceSubsystem.h` : UInputDeviceSubsystem::GetMostRecentlyUsedHardwareDevice, FHardwareDeviceIdentifier (InputClassName, HardwareDeviceIdentifier) ; `HAL/PlatformMisc.h` : FPlatformMisc::GetPlatformUserForUserIndex, FPlatformUserId (BSSettingsSubsystem.cpp ; page Epic de l'API Python relue). Sert seulement à deviner une manette PlayStation : en cas d'erreur, vider le corps de WatchPadFamily, le choix manuel des Options reste.
+
 Lot « livrable » (24/12/2026), les plus neuves d'abord :
 
 - `Windows/WindowsHWrapper.h` : GetActiveWindow, MonitorFromWindow, GetMonitorInfoW, MONITORINFOEXW, EnumDisplaySettingsW, DEVMODEW (BSScreenRate.cpp) ; user32 est déjà lié pour BSKeyboardLayout.cpp

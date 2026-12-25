@@ -108,11 +108,17 @@ public:
 	/** Coupe un texte aux espaces pour tenir dans MaxWidth (« \n » respecté). */
 	TArray<FString> Wrap(const FString& Text, const FBSMenuTextStyle& Style, float MaxWidth) const;
 	/** Texte coupé, une ligne tous les Leading px ; renvoie la ligne de base suivante. Au-delà de MaxLines : « … ». */
-	float Paragraph(float X, float BaselineY, float MaxWidth, const FString& Text, const FBSMenuTextStyle& Style, float Leading, int32 MaxLines = 99);
+	virtual float Paragraph(float X, float BaselineY, float MaxWidth, const FString& Text, const FBSMenuTextStyle& Style, float Leading, int32 MaxLines = 99);
 	/** Texte ramené à MaxWidth : taille réduite jusqu'à MinPx, puis « … ». */
-	void TextFit(float X, float BaselineY, float MaxWidth, const FString& Text, const FBSMenuTextStyle& Style, float MinPx = 18.f);
+	virtual void TextFit(float X, float BaselineY, float MaxWidth, const FString& Text, const FBSMenuTextStyle& Style, float MinPx = 18.f);
 
 	float Opacity() const { return CurrentAlpha; }
+
+	/** Part de la taille d'origine gardée à l'écran : moins de 1 sur un HUD réduit. */
+	virtual float Reduction() const { return 1.f; }
+
+	/** Vrai : les textes gardent la taille demandée (lettre gravée sur une touche, dessinée avec elle). Voir FBSTextFit. */
+	mutable bool bExactText = false;
 
 protected:
 	virtual void DrawBox(const FBSMenuRect& R, const FBSMenuColor& C) = 0;

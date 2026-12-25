@@ -187,7 +187,12 @@ void IBSMenuCanvas::TextFit(float X, float BaselineY, float MaxWidth, const FStr
 	}
 	// Trop long même au plancher : on garde les mots entiers qui tiennent
 	const TArray<FString> Lines = Wrap(InText, Small, MaxWidth - TextWidth(FString(TEXT(" …")), Small));
-	if (Lines.Num() > 0)
+	if (Lines.Num() == 1 && Lines[0] == InText)
+	{
+		// Un seul mot (un pseudo) ne se coupe pas : il rapetisse
+		Text(X, BaselineY, InText, Style.At(Style.Px * MaxWidth / W));
+	}
+	else if (Lines.Num() > 0)
 	{
 		Text(X, BaselineY, Lines[0] + FString(TEXT(" …")), Small);
 	}

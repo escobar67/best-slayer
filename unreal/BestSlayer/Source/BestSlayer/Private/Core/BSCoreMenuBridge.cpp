@@ -27,6 +27,12 @@ namespace BSCoreMenuBridgeDetail
 		Link(M.HudScale, G.HudScale);
 		Link(M.HudOpacity, G.HudOpacity);
 		Link(M.Colorblind, G.Colorblind);
+		Link(M.TextScale, G.TextScale);
+		Link(M.bHighContrast, G.bHighContrast);
+		Link(M.KeyArt, G.KeyArt);
+		Link(M.bHoldToggle, G.bHoldToggle);
+		Link(M.bCaptions, G.bCaptions);
+		Link(M.GameSpeed, G.GameSpeed);
 		Link(M.Cinematic, G.Cinematic);
 		Link(M.bReduceMotion, G.bReduceMotion);
 		Link(M.bPhotosensitive, G.bPhotosensitive);
