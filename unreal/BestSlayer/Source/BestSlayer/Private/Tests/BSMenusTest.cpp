@@ -3463,37 +3463,6 @@ BS_TEST(FBSMenusAshTest, "BestSlayer.Menus.PauseCendre")
 	BS_PASS;
 }
 
-BS_TEST(FBSMenusEndNemesisTest, "BestSlayer.Menus.FinTonBourreau")
-{
-	using namespace BSMenusTestUtil;
-	// Le plus long nom de carte qu'il puisse prendre, une fois puis deux, seul puis face à un boss entamé
-	FBSMenuEndRun Run = End(false);
-	Run.Cause = BS_TR("Plus aucune vie");
-	Run.FoeId = TEXT("tireur");
-	Run.Mastery.Hearth.Killer = BS_TR("Un Tireur");
-	Run.Mastery.Hearth.Stolen = BS_TR("Plaques de blindage");
-	for (const int32 Beaten : {1, 2})
-	{
-		Run.Mastery.Hearth.Beaten = Beaten;
-		for (const int32 Left : {0, 12})
-		{
-			Run.BossId = TEXT("grand_recycleur");
-			Run.BossLeft = Left;
-			for (const float W : {1440.f, 1920.f, 2520.f})
-			{
-				FBSMenuEnd Screen(Slice(), Run);
-				Screen.Resize(W);
-				Wait(Screen, 5.f);
-				const std::string Name = std::string("fin_bourreau") + (Beaten > 1 ? "_encore" : "") + (Left > 0 ? "_boss" : "") + (W < 1500.f ? "_4_3" : (W > 2000.f ? "_21_9" : ""));
-				BS_TRUE("lisible", PaintFlaws(Screen, Name.c_str(), W).IsEmpty());
-				BS_TRUE("la carte qu'il garde", ShowsText(Screen, TEXT("Plaques de blindage")));
-				BS_TRUE("et comment le battre", ShowsText(Screen, TEXT("Son orbe file droit")));
-			}
-		}
-	}
-	BS_PASS;
-}
-
 BS_TEST(FBSMenusEndTalesTest, "BestSlayer.Menus.FinRaconte")
 {
 	using namespace BSMenusTestUtil;

@@ -155,10 +155,6 @@ namespace
 		int32 RiftWaves = 0;
 		int32 PoiDuringBoss = 0;
 		int32 StageJumps = 0;
-		/** « Ton bourreau » : vagues où il est sorti, et chaque arrivée (type, Élite, place, hasard de l'IA). */
-		TArray<int32> NemesisWaves;
-		struct FArrival { FString Type; bool bElite = false; FVector2D At; int32 AISeed = 0; };
-		TArray<FArrival> Arrivals;
 		uint64 Trace = 1469598103934665603ULL;
 
 		void Note(uint64 V) { Trace = (Trace ^ V) * 1099511628211ULL; }
@@ -220,8 +216,6 @@ namespace
 						N.Type = O.Entry.TypeId;
 						N.At = O.At;
 						Enemies.Add(N);
-						if (O.Entry.bNemesis) { NemesisWaves.Add(Run.GetFlow().GetWave()); }
-						Arrivals.Add({O.Entry.TypeId, O.Entry.bElite, O.At, O.AISeed});
 						++Spawned;
 						Elites += O.Entry.bElite ? 1 : 0;
 						Ambushed += O.bAmbush ? 1 : 0;
@@ -807,161 +801,5 @@ BS_TEST(FBSMatchRunChain, "BestSlayer.MatchRun.EpreuveSuspendueReprise")
 	C.Run.TakeMatchEvents();
 	C.Play();
 	BS_TRUE("sans épreuve, moins d'ennemis et aucun dernier mot", C.Words == 0 && C.Spawned < B.Spawned && C.Trace != B.Trace);
-	BS_PASS;
-}
-
-// --- Ton bourreau (BSNemesis) ---------------------------------------------------------------------------------------
-
-namespace
-{
-	FBSNemesisPlan NemesisPlanOf(const TCHAR* Type, int32 Wave)
-	{
-		FBSNemesisPlan Plan;
-		Plan.Stage = EBSNemesisStage::Waiting;
-		Plan.TypeId = Type;
-		Plan.Wave = Wave;
-		Plan.Times = 1;
-		Plan.Card = TEXT("oeil_chasseur");
-		Plan.CardName = TEXT("Œil du Chasseur");
-		Plan.Rarity = TEXT("super_rare");
-		return Plan;
-	}
-}
-
-BS_TEST(FBSMatchRunNemesis, "BestSlayer.Bourreau.UneSeulePlaceChangee")
-{
-	int32 Came = 0;
-	int32 Late = 0;
-	int32 MoreElites = 0;
-	int32 WorstExtra = 0;
-	for (uint64 Seed = 1; Seed <= 12; ++Seed)
-	{
-		// Même graine, avec et sans lui : autant d'ennemis, aux mêmes places, une seule arrivée différente
-		FMatchRunSim With;
-		FMatchRunSim Without;
-		With.bInteract = Without.bInteract = false;
-		With.Begin(MatchRunChoice(Seed));
-		Without.Begin(MatchRunChoice(Seed));
-		With.Run.SetNemesis(NemesisPlanOf(TEXT("tireur"), 5));
-		With.Play();
-		Without.Play();
-		BS_EQ("autant d'ennemis", With.Spawned, Without.Spawned);
-		BS_EQ("une seule fois", With.NemesisWaves.Num(), 1);
-		BS_EQ("jamais sans plan", Without.NemesisWaves.Num(), 0);
-		int32 Changed = 0;
-		for (int32 I = 0; I < With.Arrivals.Num() && I < Without.Arrivals.Num(); ++I) 
-		{
-			const FMatchRunSim::FArrival& A = With.Arrivals[I];
-			const FMatchRunSim::FArrival& B = Without.Arrivals[I];
-			BS_TRUE("même place, même hasard", (A.At - B.At).Size() < 1.0e-9 && A.AISeed == B.AISeed);
-			Changed += A.Type == B.Type && A.bElite == B.bElite ? 0 : 1;
-		}
-		BS_TRUE("mêmes tirages jusqu'au bout", With.Economy.Amount(1, TEXT("gold")) == Without.Economy.Amount(1, TEXT("gold")));
-		BS_TRUE("au plus une arrivée différente", Changed <= 1);
-		BS_EQ("autant de boss", With.Bosses.Num(), Without.Bosses.Num());
-		if (With.NemesisWaves.Num() != 1) { continue; }
-		++Came;
-		BS_TRUE("jamais avant sa vague", With.NemesisWaves[0] >= 5);
-		Late += With.NemesisWaves[0] > 5 ? 1 : 0;
-		MoreElites += With.Elites - Without.Elites;
-		WorstExtra = FMath::Max(WorstExtra, With.Elites - Without.Elites);
-	}
-	BS_EQ("à toutes les graines", Came, 12);
-	BS_TRUE("une Élite de plus au grand maximum", WorstExtra <= 1);
-	BS_TRUE("d'habitude il en remplace une", MoreElites < 12);
-	BS_TRUE("vague spéciale ou de Faille : il attend la suivante", Late < 12);
-	BS_PASS;
-}
-
-BS_TEST(FBSMatchRunNemesisUnlock, "BestSlayer.Bourreau.JamaisAvantSonHeure")
-{
-	// Un Tank n'existe pas avant sa vague : son retour attend
-	FMatchRunSim S;
-	S.bInteract = false;
-	S.Begin(MatchRunChoice(9));
-	S.Run.SetNemesis(NemesisPlanOf(TEXT("tank"), 3));
-	S.Play();
-	BS_EQ("il est venu", S.NemesisWaves.Num(), 1);
-	BS_TRUE("pas avant le premier Tank", S.NemesisWaves.Num() == 1 && S.NemesisWaves[0] >= 6);
-	// Un type que cette carte ne connaît pas ne bloque rien
-	FMatchRunSim Odd;
-	Odd.bInteract = false;
-	Odd.Begin(MatchRunChoice(9));
-	Odd.Run.SetNemesis(NemesisPlanOf(TEXT("inconnu"), 3));
-	Odd.Play();
-	BS_TRUE("type inconnu : la partie se joue sans lui", Odd.NemesisWaves.Num() == 0 && Odd.Run.GetState().GetOutcome() == EBSMatchOutcome::Victory);
-	BS_PASS;
-}
-
-BS_TEST(FBSMatchRunNemesisShort, "BestSlayer.Bourreau.ModeCourt")
-{
-	// Mort tard dans une partie complète, puis huit vagues seulement : il vient quand même, à toutes les graines
-	for (uint64 Seed = 1; Seed <= 24; ++Seed)
-	{
-		FMatchRunSim S;
-		S.bInteract = false;
-		S.Begin(MatchRunChoice(Seed, TEXT("tranche")));
-		S.Run.SetNemesis(NemesisPlanOf(TEXT("tireur"), 10));
-		S.Play();
-		BS_EQ("il est venu", S.NemesisWaves.Num(), 1);
-		BS_TRUE("vers la fin", S.NemesisWaves.Num() == 1 && S.NemesisWaves[0] >= 6 && S.NemesisWaves[0] <= 8);
-	}
-	FMatchRunSim Long;
-	Long.Begin(MatchRunChoice(1));
-	Long.Run.SetNemesis(NemesisPlanOf(TEXT("tireur"), 10));
-	BS_EQ("partie complète : rien ne change", Long.Run.GetFlow().GetNemesis().Wave, 10);
-	BS_PASS;
-}
-
-BS_TEST(FBSMatchRunNemesisSuspend, "BestSlayer.Bourreau.PartieSuspendue")
-{
-	// Suspendue avant, pendant puis après : jamais deux venues, jamais deux revanches
-	for (int32 Case = 0; Case < 3; ++Case)
-	{
-		FMatchRunSim A;
-		A.bInteract = false;
-		A.Begin(MatchRunChoice(31));
-		A.Run.SetNemesis(NemesisPlanOf(TEXT("faucheur"), 4));
-		const int32 StopAfter = Case == 0 ? 2 : 8;
-		bool bNear = false;
-		int32 Guard = 0;
-		do
-		{
-			A.Step();
-			bNear = bNear || A.Run.GetFlow().IsNemesisNear();
-			if (Case == 0) { BS_TRUE("il ne rôde pas avant l'heure", !A.Run.GetFlow().IsNemesisNear() || A.Run.GetFlow().GetWave() >= 3); }
-		} while ((A.Run.GetFlow().GetWave() < StopAfter || !A.Run.CanSuspend() || A.Enemies.Num() > 0) && ++Guard < 60 * 3600);
-		if (Case > 0)
-		{
-			BS_TRUE("annoncé à la pause", bNear);
-			BS_EQ("sorti", A.NemesisWaves.Num(), 1);
-			BS_FALSE("plus annoncé ensuite", A.Run.GetFlow().IsNemesisNear());
-		}
-		if (Case == 2)
-		{
-			BS_TRUE("vengé", A.Run.AvengeNemesis());
-			BS_FALSE("une seule fois", A.Run.AvengeNemesis());
-		}
-		FBSRunSave Out;
-		A.Run.FillSave(Out);
-		A.Economy.Progress->FillSave(1, Out);
-		FBSRunOfferSave Offer;
-		Offer.MinRarity = TEXT("super_rare");
-		Offer.Card = TEXT("oeil_chasseur");
-		Out.Offers.Add(Offer);
-		FBSRunSave In;
-		BS_TRUE("relue", BSRunSave::Decode(BSRunSave::Encode(Out), In));
-		BS_TRUE("l'offre garde sa carte", In.Offers.Num() == 1 && In.Offers[0].Card == TEXT("oeil_chasseur"));
-		FMatchRunSim B;
-		B.bInteract = false;
-		B.Begin(MatchRunChoice(static_cast<uint64>(In.Seed)));
-		B.Economy.Progress->Resume(1, In);
-		B.Run.Resume(In);
-		const FBSNemesisPlan& Kept = B.Run.GetFlow().GetNemesis();
-		BS_TRUE("même plan", Kept.TypeId == TEXT("faucheur") && Kept.Card == TEXT("oeil_chasseur") && Kept.CardName == TEXT("Œil du Chasseur") && Kept.Rarity == TEXT("super_rare") && Kept.Times == 1);
-		B.Play();
-		BS_EQ("il ne vient qu'une fois en tout", A.NemesisWaves.Num() + B.NemesisWaves.Num(), 1);
-		BS_EQ("la revanche ne se prend pas deux fois", B.Run.AvengeNemesis() ? 1 : 0, Case == 2 ? 0 : 1);
-	}
 	BS_PASS;
 }

@@ -161,10 +161,6 @@ public:
 	/** Mutateurs qui touchent vagues, boss et vies : juste après Begin, avant une reprise et le premier pas. */
 	void SetTwist(const FBSMatchTwist& InTwist);
 	const FBSMatchTwist& GetTwist() const { return Twist; }
-	/** « Ton bourreau » : après SetTwist, qui relance les vagues, et avant Resume, qui rend celui de la sauvegarde. */
-	void SetNemesis(const FBSNemesisPlan& Plan) { Flow.SetNemesis(Plan); }
-	/** Il est tué ; faux si c'était déjà fait. */
-	bool AvengeNemesis() { return Flow.AvengeNemesis(); }
 	/** Boss de mi-parcours déjà venus. */
 	const TArray<FString>& GetUsedMidBosses() const { return UsedMidBosses; }
 	/** Boss encore debout dans le combat en cours. */
