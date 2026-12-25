@@ -957,12 +957,11 @@ def emblem_coup_de_grace(x, y):
 
 
 def emblem_competence_voisine(x, y):
-    """Trois billes de métal qui se transmettent le choc : l'arc rebondit de l'une à l'autre."""
-    pts = [(-0.60, -0.28), (0.02, 0.18), (0.60, -0.28)]
-    balls = union(*[circle(x, y, cx, cy, r) for (cx, cy), r in zip(pts, (0.27, 0.21, 0.16))])
-    hops = union(inter(ring(x, y, -0.29, -0.02, 0.44, 0.020), 0.20 - y + (x + 0.29) * 0.7),
-                 inter(ring(x, y, 0.31, -0.02, 0.44, 0.016), 0.24 - y - (x - 0.31) * 0.7))
-    return balls, union(hops, *[circle(x, y, cx, cy, 0.05) for cx, cy in pts])
+    """Le choc saute d'une grosse bille à la voisine : deux masses et un seul éclair, lisibles à 32 px."""
+    near, far = circle(x, y, -0.46, -0.36, 0.42), circle(x, y, 0.56, 0.48, 0.28)
+    hop = bolt(x, y, [(-0.40, 0.02), (-0.20, 0.56), (0.08, 0.24), (0.34, 0.62)], 0.075)
+    hits = union(circle(x, y, -0.46, -0.36, 0.13), circle(x, y, 0.56, 0.48, 0.09))
+    return union(sub(near, ring(x, y, -0.46, -0.36, 0.27, 0.022)), far), union(hop, hits)
 
 
 def emblem_sceau_ultime(x, y):
@@ -977,15 +976,12 @@ def emblem_sceau_ultime(x, y):
 
 
 def emblem_garde_brisee(x, y):
-    """Chaîne dont le maillon du milieu saute, l'onde part des deux côtés."""
-    def link(cx, cy, a):
-        px, py = rot(x, y, a, cx, cy)
-        return np.abs(box(px, py, 0, 0, 0.26, 0.15, r=0.15)) - 0.052
-    left, right = link(-0.56, -0.10, 0.25), link(0.56, 0.10, 0.25)
-    mid = sub(link(0.0, 0.0, 0.25), box(x, y, 0.0, 0.0, 0.09, 0.60, -0.35))
-    burst = star_burst(x, y, 0.0, 0.0, 0.05, 0.20, 6, 0.3)
-    waves = union(*[inter(ring(x, y, 0.0, 0.0, 0.56 + 0.16 * i, 0.016 - 0.004 * i), 0.36 + 0.10 * i - np.abs(y)) for i in range(2)])
-    return union(left, right, mid), union(burst, waves)
+    """Un anneau de fer rompu en deux, l'éclat au milieu : deux masses qui s'écartent, lisibles à 32 px."""
+    lx, ly = rot(x, y, math.radians(14), -0.17, -0.02)
+    rx, ry = rot(x, y, math.radians(14), 0.17, 0.02)
+    left = sub(ring(lx, ly, 0.0, 0.0, 0.58, 0.155), polygon(lx, ly, [(-0.10, 1.0), (0.08, 0.60), (-0.08, 0.40), (0.0, 0.0), (-0.10, -0.40), (0.06, -0.60), (-0.10, -1.0), (1.2, -1.0), (1.2, 1.0)]))
+    right = sub(ring(rx, ry, 0.0, 0.0, 0.58, 0.155), polygon(rx, ry, [(0.10, 1.0), (0.22, 0.60), (0.04, 0.40), (0.0, 0.0), (0.04, -0.40), (0.18, -0.60), (0.06, -1.0), (-1.2, -1.0), (-1.2, 1.0)]))
+    return union(left, right), star_burst(x, y, 0.0, 0.0, 0.13, 0.46, 4, math.pi / 4 + 0.24)
 
 
 def emblem_bouclier_dernier_coup(x, y):
@@ -1074,11 +1070,12 @@ DUEL_EMBLEMS = {
 
 
 def main_duel() -> None:
-    """emblem_item_<id>_pvp.png pour les objets de duel."""
+    """Emblèmes des objets de duel, propres à Unreal (pvp_items.json > items.<id>.embleme) : hors d'assets/."""
+    out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../unreal/BestSlayer/Data/cards")
     x, y = grid(EMBLEM_PX)
     for i, (item_id, (fn, accent, metal)) in enumerate(DUEL_EMBLEMS.items()):
         body, energy = fn(x, y)
-        render_emblem(body, energy, accent, metal, seed=200 + i).save(os.path.join(OUT, f"emblem_item_{item_id}_pvp.png"), optimize=True)
+        render_emblem(body, energy, accent, metal, seed=200 + i).save(os.path.join(out, f"emblem_{item_id}_pvp.png"), optimize=True)
         print("emblème duel", item_id)
 
 
