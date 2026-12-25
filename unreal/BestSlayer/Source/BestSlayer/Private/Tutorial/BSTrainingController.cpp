@@ -75,6 +75,7 @@ bool ABSTrainingController::Attach(ABSTrainingStage* InStage)
 		return false;
 	}
 	Textures = NewObject<UBSMenuTextures>(this);
+	Textures->LoadAhead(BSMenuDraw::MatterFiles());
 	ViewWidget = CreateWidget<UBSTrainingWidget>(this, UBSTrainingWidget::StaticClass());
 	ScreenWidget = CreateWidget<UBSMenuWidget>(this, UBSMenuWidget::StaticClass());
 	if (ViewWidget == nullptr || ScreenWidget == nullptr)

@@ -17,7 +17,7 @@ def flat(p, v, out):
     elif isinstance(v, (bool, int, float)): out.append((p, float(v), None))
     elif isinstance(v, str): out.append((p, 0.0, v))
 def c(s): return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") + '"'
-src = {"tutorial.json": "assets/data/tutorial.json", "loot_items.json": "assets/data/loot_items.json", "arena_maps.json": "assets/data/arena_maps.json", "arena_waves.json": "assets/data/arena_waves.json", "card_art.json": "assets/ui/cards/card_art.json",
+src = {"tutorial.json": "assets/data/tutorial.json", "loot_items.json": os.path.join(tuned, "loot_items.json"), "arena_maps.json": "assets/data/arena_maps.json", "arena_waves.json": "assets/data/arena_waves.json", "card_art.json": os.path.join(tuned, "ui/cards/card_art.json"),
        "etal_objets.json": os.path.join(tuned, "loot_items.json"), "etal_marchand.json": os.path.join(tuned, "events.json")}
 with open(dst, "w", encoding="utf-8") as f:
     f.write("// Généré par modules/tutoriel.fixture.sh : ne pas modifier.\n#pragma once\n#include <map>\n#include <string>\n#include <vector>\nnamespace BSTutorialFixture {\nstruct FEntry { const char* Key; float Number; const char* Text; };\n")

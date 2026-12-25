@@ -520,6 +520,18 @@ bool BSRunOfferBoard::IsReveal(const TArray<FBSRunOfferExtra>& Extras, int32 Cho
 	return !bBoss && Extras.IsValidIndex(Chosen) && Extras[Chosen].bFaceDown;
 }
 
+bool BSRunOfferBoard::PaintCards(IBSMenuCanvas& C, const FBSRunOfferView& V)
+{
+	using namespace BSRunOfferBoardDetail;
+	const int32 Front = V.Exit >= 0.f ? V.Chosen : V.Selected;
+	for (int32 I = 0; I < V.Cards.Num(); ++I)
+	{
+		// La carte visée se dessine en dernier : sa lueur passe sur les voisines
+		if (I != Front) { (void)Card(C, V, I); }
+	}
+	return V.Cards.IsValidIndex(Front) && Card(C, V, Front);
+}
+
 void BSRunOfferBoard::Paint(IBSMenuCanvas& C, const FBSRunOfferView& V)
 {
 	using namespace BSRunOfferBoardDetail;
@@ -550,13 +562,7 @@ void BSRunOfferBoard::Paint(IBSMenuCanvas& C, const FBSRunOfferView& V)
 	}
 	if (V.Cards.Num() == 0) { return; }
 
-	bool bCut = false;
-	for (int32 I = 0; I < V.Cards.Num(); ++I)
-	{
-		// La carte visée se dessine en dernier : sa lueur passe sur les voisines
-		if (I != (bOut ? V.Chosen : V.Selected)) { (void)Card(C, V, I); }
-	}
-	if (const int32 Front = bOut ? V.Chosen : V.Selected; V.Cards.IsValidIndex(Front)) { bCut = Card(C, V, Front); }
+	const bool bCut = PaintCards(C, V);
 	if (bOut) { return; }
 
 	const FBSMenuLayer Under(C, V.Scrim * BSMenuDraw::Ease(V.SinceCards, 0.f, AppearS));
