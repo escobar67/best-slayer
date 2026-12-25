@@ -155,9 +155,9 @@ public:
 	void ShowCue(const FString& Text, const FBSMenuColor& Tint, float Seconds);
 	/** Phrase de la Veilleuse, à côté de sa flamme : dite une fois, à l'arrivée. */
 	void Say(const FString& Text, const FBSMenuColor& Flame, float Seconds, float Delay = 0.f);
-	/** Au retour de partie, ce qu'elle a rallumé : les briques tombent une à une en haut de l'écran, avec leur nom (KindleS secondes). */
+	/** Au retour de partie, ce qu'elle a rallumé : une grande brique tombe, se fend et montre ce qu'elle gardait (KindleS secondes). */
 	void Kindle(const FBSMenuHearthGain& Gain);
-	static constexpr float KindleS = 5.f;
+	static constexpr float KindleS = 5.5f;
 	/** Ce que dit la vasque ou le socle voisin ; vide : le héros s'est éloigné. La Veilleuse passe d'abord. */
 	void SetSight(const FString& Text, const FBSMenuColor& Tint);
 	bool IsSaying() const { return Time >= SaidAt && Time - SaidAt < SaidS; }

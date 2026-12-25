@@ -14,6 +14,8 @@
 #include "Data/BSGamePaths.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Enemies/BSEnemyProjectile.h"
+#include "Enemies/Elites/BSEliteComponent.h"
+#include "Enemies/Elites/BSEliteZone.h"
 #include "Engine/GameInstance.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -1268,6 +1270,8 @@ void ABSMatchDirector::HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero)
 	{
 		return; // retiré sans avoir été vaincu : pas de butin
 	}
+	const FBSEliteTables* Elites = !Info->bElite && Run->LastWord() ? UBSEliteDataSubsystem::Find(this) : nullptr;
+	if (Elites) { ABSEliteZone::SpawnZone(GetWorld(), BSEliteRules::AtWave(Elites->Affixes.Burst, Enemy->DamageScale), Enemy->GetActorLocation(), Enemy); }
 	if (!Info->bElite) { Run->Relay(Enemy->EnemyId.ToString(), BSWaveWorld::ToArena(Feet, GetActorLocation())); }
 	const UGameInstance* Game = GetGameInstance();
 	const UBSGameDataSubsystem* Data = Game ? Game->GetSubsystem<UBSGameDataSubsystem>() : nullptr;

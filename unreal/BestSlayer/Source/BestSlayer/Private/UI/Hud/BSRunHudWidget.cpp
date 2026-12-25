@@ -1,5 +1,6 @@
 #include "UI/Hud/BSRunHudWidget.h"
 
+#include "Core/BSHearth.h"
 #include "Core/BSInputBinder.h"
 #include "Core/BSProfileSubsystem.h"
 #include "Core/BSSettingsSubsystem.h"
@@ -98,6 +99,7 @@ void UBSRunHudWidget::LoadData()
 	{
 		// Cartes, fiche et tableau des joueurs s'ouvrent en plein combat : leurs images se lisent dès maintenant, hors du fil de jeu
 		Textures->LoadAhead(BSRunHudArt::AllEmblems(CardArt, &Loot));
+		for (const TCHAR* Stone : {TEXT("pierre"), TEXT("fissures")}) { Textures->LoadAhead(FString(TEXT("../../unreal/BestSlayer/Data/forge/")) + Stone + TEXT(".png")); }
 		for (const auto& Known : Catalog.Heroes) { Textures->LoadAhead(Known.Art); }
 	}
 
@@ -199,9 +201,13 @@ void UBSRunHudWidget::DescribeCards(TArray<FBSRunOfferExtra>& Out, int32& OutRer
 	}
 	OutRerolls = P->ShownRerolls();
 	const FBSRunHudStatBook& Now = BookOf(Player->HeroId, *P);
+	const UBSProfileSubsystem* Kept = UBSProfileSubsystem::Get();
+	const bool bHidden = P->GetRun()->Mutators().HasHook(TEXT("offer_face_down"));
 	for (int32 I = 0; const FBSItemDef* Def = P->ShownCard(I); ++I)
 	{
 		Out.Add(BSRunHudFill::Extra(*Player, *Def, CardArt, Now, P->GetData().Stats, Forms, P->StatsOf(P->LocalSlot)));
+		Out.Last().bNew = Kept && BSHearth::IsNew("carte", BSSaveJson::ToUtf8(Def->Id), Kept->GetStore().Get());
+		Out.Last().bFaceDown = bHidden && I > 0; // la première se montre toujours : un choix, pas une loterie
 	}
 }
 

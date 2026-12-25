@@ -243,6 +243,11 @@ FString BSMenuLoading::TipLine(const FBSMenuTexts& Texts, const TCHAR* Kind, int
 		return FString(Kind) == TEXT("tip") ? TEXT("Frappe au rebond : un seul clic juste après l'impact chauffe ton arme.")
 			: TEXT("Marteler, c'est pour les forgerons pressés.");
 	}
+	if (No == LockTip)
+	{
+		return FString(Kind) == TEXT("tip") ? TEXT("Fixe une cible : la caméra la garde en vue. Sa touche est dans Commandes.")
+			: TEXT("Quitter un boss des yeux, c'est lui faire un cadeau.");
+	}
 	return Texts.Get(FString(TEXT("loading.")) + Kind + TEXT(".") + FString::FromInt(No));
 }
 

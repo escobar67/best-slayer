@@ -6,6 +6,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/TextRenderComponent.h"
+#include "Core/BSHearth.h"
 #include "Core/BSInputBinder.h"
 #include "Core/BSProfileSubsystem.h"
 #include "Core/BSSettingsSubsystem.h"
@@ -310,7 +311,12 @@ void UBSNetGuestRunWidget::DescribeCards(TArray<FBSRunOfferExtra>& Out, int32& O
 	if (!Data) { return; }
 	if (World->GetSlotState()) { OutRerolls = RerollsFor(*World); }
 	const FBSRunHudStatBook& Now = BookOf(*World);
-	for (const FBSItemDef& Def : Shown) { Out.Add(BSRunHudFill::Extra(World->GetMine(), Def, CardArt, Now, Data->Stats, Forms, World->GetMine().Stats)); }
+	const UBSProfileSubsystem* Kept = UBSProfileSubsystem::Get();
+	for (const FBSItemDef& Def : Shown)
+	{
+		Out.Add(BSRunHudFill::Extra(World->GetMine(), Def, CardArt, Now, Data->Stats, Forms, World->GetMine().Stats));
+		Out.Last().bNew = Kept && BSHearth::IsNew("carte", BSSaveJson::ToUtf8(Def.Id), Kept->GetStore().Get());
+	}
 }
 
 // --- Vues ----------------------------------------------------------------------------------------------------------------

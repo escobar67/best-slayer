@@ -149,6 +149,11 @@ float FBSNetSignalTuning::PopAt(float AgeS) const
 	return 1.f + Pop * FMath::Max(0.f, 1.f - AgeS / FMath::Max(PopS, 0.01f));
 }
 
+FVector2D BSNetPlay::Reticle(const FVector2D& Screen, double Drop)
+{
+	return FVector2D(Screen.X * 0.5, Screen.Y * 0.5 * (1.0 + Drop));
+}
+
 int32 BSNetPlay::PickSignal(const FVector2D& Center, double K, const TArray<FBSNetSignalTarget>& Targets, const FBSNetSignalTuning& Tuning)
 {
 	for (const EBSNetSignal Kind : {EBSNetSignal::Enemy, EBSNetSignal::Object})
