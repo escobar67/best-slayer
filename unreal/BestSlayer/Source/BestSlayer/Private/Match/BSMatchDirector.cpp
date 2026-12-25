@@ -1202,6 +1202,8 @@ void ABSMatchDirector::ClearForBoss(const ABSBossBase& Arriving, const FVector& 
 		Far = FMath::Max(Far, Gap);
 	}
 	const FVector Heart = Tuning.HeartOver(Feet);
+	FVector Crowd = FVector::ZeroVector;
+	int32 Leavers = 0;
 	const FBSMatchConfig& Limits = Run->GetState().GetConfig();
 	const FBSExitArena Arena{GetActorLocation(), (Limits.ArenaRadius > 0.f ? Limits.ArenaRadius : Limits.ArenaHalfSize) * 100.f, Limits.ArenaRadius > 0.f};
 	for (const TWeakObjectPtr<ABSEnemyBase>& Enemy : Enemies)
@@ -1209,7 +1211,13 @@ void ABSMatchDirector::ClearForBoss(const ABSBossBase& Arriving, const FVector& 
 		if (!Enemy.IsValid() || Enemy->IsDead()) { continue; }
 		const FVector At = Enemy->GetActorLocation() - FVector(0.0, 0.0, Enemy->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
 		const float Rank = Far - Near > 1.0 ? static_cast<float>((FVector::Dist2D(At, Feet) - Near) / (Far - Near)) : 0.f;
+		if (!Enemy->IsLeaving()) { Crowd += At; ++Leavers; }
 		Enemy->BeginExit(FBSSurvivorExit::Plan(Tuning, At, Heart, Rank, Arena));
+	}
+	if (Leavers > 0)
+	{
+		// Un seul son pour toute la vague, quand le premier s'en va ; les invités l'entendent par la réplique du boss
+		UBSAudioSubsystem::CueAfter(this, Tuning.StartS, BSExitCue::Of(Tuning.Style), Crowd / static_cast<double>(Leavers), Arriving.BossId.ToString(), true);
 	}
 	for (TActorIterator<ABSEnemyProjectile> It(GetWorld()); It; ++It)
 	{

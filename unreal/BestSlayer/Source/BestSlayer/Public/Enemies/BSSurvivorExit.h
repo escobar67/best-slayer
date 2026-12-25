@@ -18,6 +18,22 @@ enum class EBSExitStyle : uint8
 	Rift
 };
 
+namespace BSExitCue
+{
+	/** Son de la vague qui cède la place, un par manière (audio_cues.json) ; vide : aucune. */
+	inline const TCHAR* Of(EBSExitStyle Style)
+	{
+		switch (Style)
+		{
+		case EBSExitStyle::Flee: return TEXT("exit.flee");
+		case EBSExitStyle::Blast: return TEXT("exit.blast");
+		case EBSExitStyle::Magnet: return TEXT("exit.magnet");
+		case EBSExitStyle::Rift: return TEXT("exit.rift");
+		default: return TEXT("");
+		}
+	}
+}
+
 /** `bosses.json > <boss> > retreat` (réglage Unreal) ; absent : les survivants restent et se battent. */
 struct BESTSLAYER_API FBSExitTuning
 {
