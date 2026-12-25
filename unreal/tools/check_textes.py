@@ -7,6 +7,9 @@ Usage : check_textes.py            contrôle tout, code 1 s'il manque quelque ch
 
 Ce qui est refusé :
 - un texte français écrit dans le code sans passer par BS_TR, BS_N, BS_SAY, BS_LIVE, BS_COUNT ou BS_PACK ;
+- un seul mot français dans un dessin ou une addition (« jouer », « Vague » + N), dans FString::Printf comme ailleurs ;
+- LOCTEXT, FText::AsNumber, BS_PACK dessiné sans BSLangue::Show, « J » + numéro : ils ne suivent pas la langue choisie ;
+- la même phrase deux fois dans un .po ;
 - le nom ou la description d'une donnée dessinés sans BSLangue::Tr ou Show, dans un fichier que les tests du cloud ne voient pas ;
 - une phrase du code, d'un JSON ou d'un .po sans anglais ;
 - des trous différents (%d, %s, {n}) entre le français et l'anglais ;
@@ -41,7 +44,7 @@ SHOWN = {
     "loot_items.json": r"_labels\.|\.(description|name|label|sub)$",
     "meta.json": r"\.(label|name)$",
     "mutators.json": r"\.(label|desc)$",
-    "pvp_items.json": r"\.(description|name)$",
+    "pvp_items.json": r"\.(description|name|reponse)$",
     "tutorial.json": r"\.label$",
     "credits.json": r"\.role$|^sections\.\d+\.title$",
 }
@@ -136,17 +139,45 @@ def sources():
 
 # Instructions qui n'écrivent rien à l'écran : journal, erreurs de lecture, moteur
 QUIET = re.compile(r"UE_LOG|Error|ensure|check\w*\(|Problems?\b|IConsole|ConsoleVar|UPROPERTY|UFUNCTION|UCLASS|USTRUCT|UENUM|UMETA|static_assert"
-                   r"|Damaged|OutWhy|Failure|CreateDefaultSubobject|AddInfo|printf|Report|Note\(|Trace|Material|Parameter|SetScalar|SetVector", re.I)
+                   r"|Damaged|OutWhy|Failure|CreateDefaultSubobject|AddInfo|WriteReport\(|Trace|Material|Parameter|SetScalar|SetVector", re.I)
 FRENCH = re.compile("[àâäéèêëîïôöùûüçœÀÂÉÈÊÎÔÛÇŒ«»’]")
 # Fichiers sans texte pour le joueur, ou dont les mots français sont des noms (touches, matières) traduits au dessin
 KEYS = {"BSSettingsModel.cpp", "BSKeyGlyph.cpp", "BSPvpCanvas.cpp", "BSTutorialKeys.cpp"}
 TOOLS = re.compile(r"Probe|Pilot|Bench|ShotTool|Console|Capture|BSOpeningRules|BSNetUpnp|VfxConfig")
 # Vus et gardés : noms de fichiers dans une erreur, mentions légales en anglais, langue écrite dans sa langue, repères de lecture
-KEPT = re.compile(r"\.json|^Unreal® Engine|Epic Games|^Français$|^ \((?:à gauche|à droite)\)$|^Ouvre |^Jeu en ligne : host|^bûcher$|^îlot $|^Foyer : |^objet au maximum$|^offre déjà prise$|std::|push_back|FString")
+KEPT = re.compile(r"\.json|^Unreal® Engine|Epic Games|^Français$|^ \((?:à gauche|à droite)\)$|^Ouvre |^Jeu en ligne : host|^bûcher$|^îlot $|^Foyer : |^objet au maximum$|^offre déjà prise$|std::|push_back|FString"
+                  # motif de refus écrit au journal ; genres et noms internes ; mots cherchés dans une phrase déjà traduite
+                  r"|^(?:partie finie|demande invalide| \((?:hôte|prêt)\)| J%d %s%s)$|^(?:faille|box|coup|fanal|actions|@petit|Profil-|Porte%s|Corps%d|Tour%d|socle %d)$"
+                  r"|^PERMISSION & CONDITIONS$|^ des $|^ puis saut\)$|^Toucher avec $")
+
+
+# Appels et additions qui finissent à l'écran : un seul mot français y suffit pour être un oubli
+DRAWN = re.compile(r"\b(?:KeyLine|SetNotice|FromString|MatchText|WrappedCentered|TextCentered|Announce|Toast|Say|Text|TextFit|Paragraph|Printf|Keys)\b")
+JOINED = re.compile(r"\+\s*(?:FString\(\s*)?TEXT\(\s*$")
+JOINS = re.compile(r"^\s*\)\s*\)?\s*\+")
+# Textes d'Unreal : ils suivent la langue du moteur, pas celle choisie dans le jeu
+# Numéro de joueur collé à sa lettre : « J2 » se dit « P2 » en anglais
+PLAYER_TAG = re.compile(r'TEXT\("(?:J|Nv|niv\.?) ?"\)\)?\s*\+\s*FString::FromInt|Printf\(TEXT\("(?:J|Nv )%d')
+ENGINE_TEXT = re.compile(r"\b(?:NS)?LOCTEXT\s*\(|\bINVTEXT\s*\(|\bFText::As(?:Number|Percent|Date|Time)\w*\s*\(")
+# Phrase à morceaux (BS_PACK) ou à traduire plus tard (BS_N) posée telle quelle dans un dessin
+UNREAD = re.compile(r"\b(?:FromString|MatchText|WrappedCentered|SetNotice|KeyLine)\(\s*(?:FString\(\s*)?BS_(?:PACK|N)\(")
+
+
+def words_of(text):
+    return re.findall(r"[a-zà-ÿœ]{3,}", re.sub(r"\{\w+\}", " ", text.lower()).replace("’", "'"))
+
+
+def french_words():
+    """Mots des phrases françaises connues que l'anglais du jeu n'emploie jamais : « jouer », « vague », « perdue »."""
+    fr, en = tables()
+    said = {w for key, value in en.items() for w in words_of(fr.get(key, key))}
+    return said - {w for value in en.values() for w in words_of(value)}
 
 
 def is_key_name(text):
     """Nom de touche : reste français dans le code, BSKeyGlyph et BSPvpDraw::KeyNames le traduisent au dessin."""
+    if re.fullmatch(r"(?:clic|croix|stick) (?:[gd]|haut|bas|gauche|droite?|molette|[↑↓←→ ]+)|souris|verr\. maj", text.lower()):
+        return True
     return text in {"Échap", "Entrée", "ENTRÉE", "ÉCHAP", "Retour arrière", "à régler", "Clic gauche", "Clic droit", "relâcher"}
 
 
@@ -173,9 +204,22 @@ def raw_fields(code=None):
     return out
 
 
+def engine_texts(code=None):
+    """Textes qui échappent à la langue du jeu : LOCTEXT, FText::AsNumber, BS_PACK dessiné sans BSLangue::Show, « J » + numéro."""
+    out = []
+    for path, source in code if code is not None else sources():
+        if TOOLS.search(path.name):
+            continue
+        for number, line in enumerate(source.split("\n"), 1):
+            if ENGINE_TEXT.search(line) or UNREAD.search(line) or PLAYER_TAG.search(line):
+                out.append((f"{path.relative_to(CODE)}:{number}", line.strip()))
+    return out
+
+
 def hard_coded(code=None):
     """Textes français écrits dans une instruction ordinaire, hors marques."""
     out = []
+    french = french_words()
     for path, source in code if code is not None else sources():
         if path.name in KEYS or TOOLS.search(path.name):
             continue
@@ -192,7 +236,11 @@ def hard_coded(code=None):
             for m in LITERAL.finditer(part):
                 text = unescape(m[1])
                 words = re.findall(r"[A-Za-zÀ-ÿœ’']{2,}", text)
-                if (FRENCH.search(text) and words and any(len(w) > 1 for w in words) or len(words) >= 3 and " " in text.strip()) and not is_key_name(text) and not KEPT.search(text):
+                known = [w for w in words_of(text) if w in french]
+                line = source[source.rfind("\n", 0, first + m.start()) + 1:].split("\n", 1)[0]
+                shown = DRAWN.search(line) or DRAWN.search(part) or JOINED.search(part[:m.start()]) or JOINS.search(part[m.end():])
+                loose = bool(known) and "_" not in text and (" " in text.strip() or bool(shown) and not re.search(r"[.:/]\w|\w[.:/]", text))
+                if (FRENCH.search(text) and words and any(len(w) > 1 for w in words) or len(words) >= 3 and " " in text.strip() or loose) and not is_key_name(text) and not KEPT.search(text):
                     out.append((f"{path.relative_to(CODE)}:{source.count(chr(10), 0, first + m.start()) + 1}", text))
     return out
 
@@ -288,6 +336,20 @@ def selftest():
     expect("phrase marquée", hard_coded([(here, 'Say(BS_TR("La porte est fermée"));')]), False)
     expect("nom de boss brut", raw_fields([(here, "Text(FText::FromString(Data.Name));")]), True)
     expect("nom de boss traduit", raw_fields([(here, "Text(FText::FromString(BSLangue::Tr(Data.Name)));")]), False)
+    expect("deux mots sans accent", hard_coded([(here, 'Notice = TEXT("Partie perdue");')]), True)
+    expect("mot joint à un nombre", hard_coded([(here, 'Title = TEXT("Vague ") + FString::FromInt(N);')]), True)
+    expect("fin de phrase jointe à un nom", hard_coded([(here, 'Panel->SetNotice(Name + TEXT(" : vaincu"));')]), True)
+    expect("mot seul sous une touche", hard_coded([(here, 'Keys = {{Go, TEXT("jouer")}, {Leave, TEXT("quitter")}};')]), True)
+    expect("FString::Printf", hard_coded([(here, 'Line = FString::Printf(TEXT("Vague %d"), N);')]), True)
+    expect("ligne qui contient Report", hard_coded([(here, 'Report.Title = TEXT("Il manque des sons");')]), True)
+    expect("ligne qui contient Note(", hard_coded([(here, 'Note(TEXT("La porte est fermée"));')]), True)
+    expect("journal", hard_coded([(here, 'UE_LOG(LogBestSlayer, Log, TEXT("La porte est fermée"));')]), False)
+    expect("identifiant", hard_coded([(here, 'Page.Find(TEXT("quitter_partie"));')]), False)
+    expect("LOCTEXT", engine_texts([(here, 'Text(FText::Format(LOCTEXT("Hp", "/ {0}"), Max));')]), True)
+    expect("nombre au format du PC", engine_texts([(here, "Text(FText::AsNumber(Hp));")]), True)
+    expect("BS_PACK dessiné sans Show", engine_texts([(here, 'Text(FText::FromString(BS_PACK("Vague %d", N)));')]), True)
+    expect("BS_PACK lu par Show", engine_texts([(here, 'Text(FText::FromString(BSLangue::Show(BS_PACK("Vague %d", N))));')]), False)
+    expect("J et un numéro", engine_texts([(here, 'return FString(TEXT("J")) + FString::FromInt(Slot);')]), True)
     expect("phrase sans anglais", not has_english("La porte est fermée", {}), True)
     expect("bonus lu par son libellé", not has_english("+12 % dégâts", {"dégâts": "damage"}), False)
     expect("vous", voice("Vous gagnez"), True)
@@ -306,6 +368,13 @@ def main():
     fr, en = tables()
     said = {}  # phrase → premier endroit
     keys = {}
+    twice = []
+    for path in sorted((OWN / "reglages/i18n").glob("*/*.po")):
+        seen = set()
+        for key in re.findall(r'^msgid "(.+)"$', path.read_text(encoding="utf-8"), re.M):
+            plain = key.replace("\u00a0", " ").replace("’", "'")
+            twice += [f"deux fois dans {path.name} : {key}"] if plain in seen else []
+            seen.add(plain)
     for path, source in sources():
         for mark, start, _, args in calls(source):
             where = f"{path.relative_to(CODE)}:{source.count(chr(10), 0, start) + 1}"
@@ -323,6 +392,8 @@ def main():
         return 0
     faults = [f"sans anglais : {where} : {text!r}" for text, where in missing.items()]
     faults += [f"en dur : {where} : {text!r}" for where, text in hard_coded()]
+    faults += twice
+    faults += [f"hors de la langue du jeu : {where} : {line}" for where, line in engine_texts()]
     faults += [f"dessiné sans traduction : {where} : {line}" for where, line in raw_fields()]
     for key in sorted(set(fr) | set(en)):
         dotted = re.fullmatch(r"[a-z0-9_]+(\.[a-z0-9_]+)+", key) is not None

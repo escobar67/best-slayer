@@ -82,6 +82,19 @@ namespace BSLangueProbe
 			}
 		};
 		DropSamples();
+		// Codes de salon (« NASB-MAZE », « QE42-DX ») : les mêmes signes dans toutes les langues
+		{
+			const auto Sign = [&S](size_t I) { return I < S.size() && ((S[I] >= 'A' && S[I] <= 'Z') || (S[I] >= '0' && S[I] <= '9')); };
+			for (size_t Dash = S.find('-'); Dash != std::string::npos; Dash = S.find('-', Dash + 1))
+			{
+				size_t To = Dash + 1;
+				while (Sign(To)) { ++To; }
+				if (Dash < 4 || !Sign(Dash - 1) || !Sign(Dash - 2) || !Sign(Dash - 3) || !Sign(Dash - 4) || (Dash > 4 && Sign(Dash - 5)) || To - Dash > 5) { continue; }
+				S.erase(Dash - 4, To - Dash + 4);
+				Dash -= 4;
+				if (Dash >= S.size()) { break; }
+			}
+		}
 		for (const char* Name : {"{vague}", "{boss}", "{tueur}", "{Tueur}", "Sévère", "SÉVÈRE", "Brèche", "BRÈCHE", "Français", "FRANÇAIS", "Demain-9", "DEMAIN-9"}) { Drop(Name); }
 		// Numéro ajouté à un texte d'essai (« Lame de renfort 12 »)
 		while (!S.empty() && (std::isdigit(static_cast<unsigned char>(S.back())) || S.back() == ' ')) { S.pop_back(); }
