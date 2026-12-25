@@ -182,7 +182,14 @@ FBSPvpBotFrame FBSPvpBotPilot::NextFrame(int32 Slot, const FBSPvpSensed& World, 
 	// Le brouillard aveugle le bot comme il aveugle un joueur : il hésite avant chaque coup et voit mal venir les autres
 	const bool bFog = World.bFog[BSPvpTeams::Index(Me->Team)] && BSDebordementRules::ZoneOf(Pos, Deb) == BSPvpBotPilotImpl::HomeZone(Me->Team);
 	const float Slow = bFog ? Cfg.FogSlow : 1.f;
-	if (bInReach)
+	const FBSPvpSensedHero* Rival = Target.Kind == ETargetKind::Hero ? BSPvpBotPilotImpl::FindHero(World, Target.Id) : nullptr;
+	const bool bBreaker = Rival && Rival->bBreaker;
+	if (bBreaker && Tick < BreatheUntil && Dist < Cfg.BreakerClearM)
+	{
+		// Garde brisée : au troisième coup l'onde part ; il souffle hors de sa portée au lieu de tourner contre lui
+		Dir = BSPvpBotBrain::Steer(Pos, Pos - (AimAt - Pos).GetSafeNormal() * 3.0, Paths.Obstacles, Cfg.AvoidMargin);
+	}
+	else if (bInReach)
 	{
 		const bool bWorth = Target.Kind == ETargetKind::Boss || Target.Kind == ETargetKind::Hero || MonstersNear >= Cfg.UltimateMinMonsters;
 		const bool bBreathing = Target.Kind == ETargetKind::Hero && Tick < BreatheUntil;
@@ -198,7 +205,7 @@ FBSPvpBotFrame FBSPvpBotPilot::NextFrame(int32 Slot, const FBSPvpSensed& World, 
 			else if (Frame.bAttack)
 			{
 				if (BurstGoal <= 0) { BurstGoal = Cfg.BurstMin + FMath::FloorToInt(Roll(Slot) * static_cast<float>(FMath::Max(Cfg.BurstMax - Cfg.BurstMin + 1, 1))); }
-				if (++Burst >= BurstGoal)
+				if (++Burst >= (bBreaker ? FMath::Min(BurstGoal, Cfg.BreakerBurst) : BurstGoal))
 				{
 					Burst = 0;
 					BurstGoal = 0;
@@ -210,6 +217,8 @@ FBSPvpBotFrame FBSPvpBotPilot::NextFrame(int32 Slot, const FBSPvpSensed& World, 
 		// Le souffle est une vraie ouverture : ni compétence ni ultime
 		Frame.bSkill = !bBreathing && Dist <= Kit.SkillRangeM + Target.RadiusM && Every(Cfg.SkillEveryS * Slow, Slot, Tps);
 		Frame.bUltimate = !bBreathing && bWorth && Every(Cfg.UltimateEveryS, Slot, Tps);
+		// Un gros coup se perd dans l'écorce ou le bouclier : il les use d'abord à l'attaque simple
+		if (Rival && (Rival->bBark || Rival->bShield)) { Frame.bSkill = Frame.bUltimate = false; }
 	}
 	else if (bMoving && BSPvpBotBrain::Distance(Pos, Waypoint) >= Cfg.DashGap)
 	{

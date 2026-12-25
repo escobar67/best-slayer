@@ -181,6 +181,8 @@ FBSPvpMatchConfig BSPvpMatchConfig::Load(const IBSPvpNumbers& Pvp, const IBSPvpN
 	B.I(TEXT("duel.burst_max"), T.BurstMax);
 	B.F(TEXT("duel.breathe_min_s"), T.BreatheMinS);
 	B.F(TEXT("duel.breathe_max_s"), T.BreatheMaxS);
+	B.I(TEXT("duel.breaker_burst"), T.BreakerBurst);
+	B.F(TEXT("duel.breaker_clear_m"), T.BreakerClearM);
 	B.F(TEXT("move.avoid_margin"), T.AvoidMargin);
 	B.F(TEXT("move.waypoint_reach"), T.WaypointReach);
 	B.F(TEXT("move.gap_clear"), T.GapClear);
