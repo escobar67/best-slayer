@@ -312,20 +312,24 @@ void BSMenuHearth::PaintGain(IBSMenuCanvas& C, const FBSMenuRect& R, const FBSMe
 	if (!Gain.bKnown || K <= 0.f) { return; }
 	const bool bLit = Gain.Lit.Num() > 0;
 	const FBSMenuColor Main = bLit && Gain.LitColors.Num() > 0 ? Gain.LitColors[0] : (Gain.Embers.Num() > 0 ? Gain.Embers[0].Color : Steel);
-	BSMenuDraw::Panel(C, R, Main, 0.82f);
+	BSMenuDraw::Panel(C, R, Main, 0.96f, EBSMatter::Slate); // l'ardoise du Foyer
 	C.Gradient({R.X + 3.f, R.Y, R.W * 0.5f, R.H}, true, {{0.f, Main.WithA(0.13f)}, {1.f, Main.WithA(0.f)}});
 	// À gauche la flamme prend ; un palier ouvert y laisse tomber sa brique (K : 0 à 1, sur une seconde environ)
-	const float FlameX = R.X + 60.f;
+	const bool bThin = R.W < 500.f;
+	const float Low = bThin ? 26.f : 0.f;
+	const float FlameX = R.X + (bThin ? 44.f : 60.f);
 	if (bLit) { PaintKindled(C, {FlameX - 34.f, R.Y + 84.f, 68.f, 68.f}, Gain.Lit[0].Kind, Main, K >= 1.f ? 1.4f + Time * 0.2f : K * 1.4f, Time); }
 	else { PaintFlame(C, {FlameX, R.Y + 122.f}, 20.f + 58.f * K, Gain.Embers.Num() > 0 ? Main : Dim, Time); }
-	const float X = R.X + 124.f;
+	const float X = R.X + (bThin ? 88.f : 124.f);
 	const float W = R.Right() - 22.f - X;
 	const FBSMenuTextStyle Small = BSMenuDraw::Body(19.f, Soft);
 	const FBSMenuTextStyle Head = BSMenuDraw::Strong(21.f, Ink);
 	const FString Title = Gain.Total == 0 ? (bLit ? BS_TR("Une braise d'avant a pris") : BS_TR("Trop court pour une braise")) : BS_COUNT(Gain.Total, "%d braise", "%d braises");
-	C.Text(X, R.Y + 34.f, Title, Head);
+	// Rien à compter dessous : le titre descend vers la phrase
+	C.Text(X, R.Y + (Gain.Embers.Num() > 0 ? 34.f : 66.f), Title, Head);
 	const float Used = C.TextWidth(Title, Head) + 14.f;
-	if (Gain.Total > 0) { C.TextFit(X + Used, R.Y + 34.f, W - Used, Gain.bReplayed ? BS_TR("Graine déjà jouée : moitié moins.") : Gain.Why, Small, 18.f); }
+	const FString Why = Gain.bReplayed ? BS_TR("Graine déjà jouée : moitié moins.") : Gain.Why;
+	if (Gain.Total > 0) { C.TextFit(bThin ? X : X + Used, R.Y + 34.f + Low, bThin ? W : W - Used, Why, Small, 18.f); }
 	// Où elles sont allées : une couleur, un nom et un nombre par ouvrage
 	const FBSMenuTextStyle Chip = BSMenuDraw::Strong(18.f, Soft);
 	const auto Named = [](const FBSMenuHearthEmber& E) { return E.Work + FString(TEXT(" ")) + FString::FromInt(E.Count); };
@@ -335,8 +339,8 @@ void BSMenuHearth::PaintGain(IBSMenuCanvas& C, const FBSMenuRect& R, const FBSMe
 	for (const FBSMenuHearthEmber& E : Gain.Embers)
 	{
 		const FString Text = Sum <= W + 18.f ? Named(E) : FString::FromInt(E.Count);
-		BSMenuHearthDetail::Ember(C, {At + 7.f, R.Y + 60.f}, 7.f, E.Color, true);
-		C.Text(At + 22.f, R.Y + 66.f, Text, Chip);
+		BSMenuHearthDetail::Ember(C, {At + 7.f, R.Y + Low + 60.f}, 7.f, E.Color, true);
+		C.Text(At + 22.f, R.Y + Low + 66.f, Text, Chip);
 		At += C.TextWidth(Text, Chip) + 40.f;
 	}
 	const bool bPaid = Gain.NextHave >= Gain.NextCost;
@@ -375,19 +379,19 @@ void BSMenuHearth::PaintGain(IBSMenuCanvas& C, const FBSMenuRect& R, const FBSMe
 		Big = BS_SAY("Bientôt : %s", Gain.Next.Name);
 		Under = bPaid ? BSMenuHearthDetail::PaidText() : BSLangue::Fill(BSLangue::Plural(Gain.NextCost - Gain.NextHave, BS_TR("%s, encore %d braise"), BS_TR("%s, encore %d braises")), {Gain.NextWork, FString::FromInt(Gain.NextCost - Gain.NextHave)});
 	}
-	C.TextFit(X, R.Y + 112.f, W, Big, BSMenuDraw::Title(bLit ? 31.f : 28.f, bLit || Gain.Candles > 0 ? GoldLight : Ink), 21.f);
+	C.TextFit(X, R.Y + Low + 112.f, W, Big, BSMenuDraw::Title(bLit ? 31.f : 28.f, bLit || Gain.Candles > 0 ? GoldLight : Ink), 21.f);
 	if (!Gain.Next.Name.IsEmpty() && Gain.WavesShort == 0 && !bPaid)
 	{
 		// Au-delà de huit braises, un compte tient mieux qu'une file
-		if (Gain.NextCost <= 8) { Pips = PaintEmbers(C, X, R.Y + 143.f, Gain.NextHave, Gain.NextCost, Gain.NextColor) + 10.f; }
+		if (Gain.NextCost <= 8) { Pips = PaintEmbers(C, X, R.Y + Low + 143.f, Gain.NextHave, Gain.NextCost, Gain.NextColor) + 10.f; }
 		else
 		{
 			const FString Tally = FString::FromInt(Gain.NextHave) + FString(TEXT(" / ")) + FString::FromInt(Gain.NextCost);
-			C.Text(X, R.Y + 150.f, Tally, BSMenuDraw::Number(19.f, Gain.NextColor));
+			C.Text(X, R.Y + Low + 150.f, Tally, BSMenuDraw::Number(19.f, Gain.NextColor));
 			Pips = C.TextWidth(Tally, BSMenuDraw::Number(19.f)) + 14.f;
 		}
 	}
-	C.TextFit(X + Pips, R.Y + 150.f, W - Pips, Under, Small, 18.f);
+	C.TextFit(X + Pips, R.Y + Low + 150.f, W - Pips, Under, Small, 18.f);
 }
 
 // ---------------------------------------------------------------------------------------------- Écran du Foyer
@@ -580,14 +584,36 @@ void FBSMenuHearthScreen::PaintBrick(IBSMenuCanvas& C, const FBSMenuItem& It, co
 	else
 	{
 		// Ce que la brique a donné, en toutes lettres : son nom s'il tient, sinon sa nature ; un signe seulement quand rien ne tient
-		const FBSMenuTextStyle Cutting = BSMenuDraw::Strong(18.f, Mark).Aligned(EBSMenuAlign::Center);
+		const FBSMenuTextStyle Cutting = BSMenuDraw::Strong(18.f, BSMenuTint::Ink).Aligned(EBSMenuAlign::Center);
 		const FString Won = bTrophy ? State.Trophies[Spot.Row - TrophyRow].Object : P->Name;
 		const FString Before = bBench && !bTrophy ? FString::FromInt(P->Stamps) + FString(TEXT("  ·  ")) : FString();
 		const FString Plain = bTrophy ? BS_TR("Pièce de boss") : BSMenuHearth::KindName(Kind);
-		const float Room = R.W - 16.f;
-		const FString Word = C.TextWidth(Before + Won, Cutting) <= Room ? Before + Won : (C.TextWidth(Before + Plain, Cutting) <= Room ? Before + Plain : FString());
-		if (!Word.IsEmpty()) { C.Text(Mid.X, Mid.Y + 6.f, Word, Cutting); }
-		else { BSMenuHearth::PaintSign(C, Kind, Mid, 22.f, Mark); }
+		const float Room = R.W - 14.f;
+		// Du plus dit au moins dit : le nom sur une ligne, sur deux, puis les mêmes sans l'agrandissement du joueur, enfin la nature
+		TArray<FString> Said;
+		const bool bWasExact = C.bExactText;
+		for (int32 Try = 0; Said.Num() == 0 && Try < 4; ++Try)
+		{
+			C.bExactText = bWasExact || Try >= 2;
+			if (Try % 2 == 0 && C.TextWidth(Before + Won, Cutting) <= Room) { Said.Add(Before + Won); }
+			else if (Try % 2 != 0)
+			{
+				const TArray<FString> Rows = C.Wrap(Before + Won, Cutting, Room);
+				bool bFits = Rows.Num() == 2 && (C.bExactText || BSComfort::Get().TextScale < 1.06f);
+				for (const FString& One : Rows) { bFits = bFits && C.TextWidth(One, Cutting) <= Room; }
+				if (bFits) { Said = Rows; }
+			}
+		}
+		if (Said.Num() == 0) { Said.Add(C.TextWidth(Before + Plain, Cutting) <= Room ? Before + Plain : Plain); }
+		// La braise s'éteint sous le mot : creux sombre fondu aux deux bouts, puis le nom en clair
+		float Wide = 0.f;
+		for (const FString& One : Said) { Wide = FMath::Max(Wide, C.TextWidth(One, Cutting)); }
+		const float Bed = FMath::Min(Wide + 56.f, R.W);
+		const float Rim = FMath::Clamp((Bed - Wide) * 0.5f / FMath::Max(Bed, 1.f), 0.03f, 0.3f);
+		const FBSMenuColor Ash = InkGround.WithA(0.74f);
+		C.Gradient({Mid.X - Bed * 0.5f, R.Y + 2.f, Bed, R.H - 3.f}, true, {{0.f, InkGround.WithA(Wide + 56.f > R.W ? 0.6f : 0.f)}, {Rim, Ash}, {1.f - Rim, Ash}, {1.f, InkGround.WithA(Wide + 56.f > R.W ? 0.6f : 0.f)}});
+		for (int32 I = 0; I < Said.Num(); ++I) { C.TextFit(Mid.X, Mid.Y + (Said.Num() == 1 ? 6.f : -3.f + 17.f * static_cast<float>(I)), R.W - 4.f, Said[I], Cutting); }
+		C.bExactText = bWasExact;
 	}
 	if (P != nullptr && P->bWorn) { C.Circle({R.Right() - 14.f, Mid.Y}, 4.f, 0.f, Tint); }
 	if (It.Glow > 0.01f)

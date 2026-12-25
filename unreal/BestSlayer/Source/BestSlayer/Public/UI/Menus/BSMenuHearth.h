@@ -196,7 +196,8 @@ namespace BSMenuHearth
 	BESTSLAYER_API float PaintEmbers(IBSMenuCanvas& C, float X, float CenterY, int32 Have, int32 Cost, const FBSMenuColor& Tint);
 	/** Bandeau de l'écran de fin ; K : avancée de son entrée (0 à 1). */
 	BESTSLAYER_API void PaintGain(IBSMenuCanvas& C, const FBSMenuRect& R, const FBSMenuHearthGain& Gain, float K, float Time);
-	inline constexpr float GainH = 176.f;
+	/** Étroit, la raison des braises passe sous leur nombre : une ligne de plus. */
+	inline constexpr float GainH(float W) { return W < 500.f ? 202.f : 176.f; }
 }
 
 /**

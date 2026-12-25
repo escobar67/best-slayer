@@ -156,10 +156,14 @@ private:
 	float LastPress = -1.f;
 
 	float Step(float Start, float Duration) const;
-	void PaintHead(IBSMenuCanvas& C) const;
-	void PaintTeam(IBSMenuCanvas& C) const;
-	void PaintLeft(IBSMenuCanvas& C) const;
-	void PaintRight(IBSMenuCanvas& C) const;
+	void PaintWon(IBSMenuCanvas& C, float Veil) const;
+	void PaintLost(IBSMenuCanvas& C, float Veil) const;
+	void PaintVerdict(IBSMenuCanvas& C, float X, float W) const;
+	float TeamHeight() const;
+	void PaintTeam(IBSMenuCanvas& C, float X, float Y, float W) const;
+	void PaintMastery(IBSMenuCanvas& C, float X, float Y, float W) const;
+	void PaintSources(IBSMenuCanvas& C, float X, float Y, float W) const;
+	void PaintUnlock(IBSMenuCanvas& C, const FBSMenuRect& R) const;
 	FString LeaveId() const { return FString(Run.bHub && !Run.bOnline ? TEXT("hub") : TEXT("home")); }
 	void Leave();
 };

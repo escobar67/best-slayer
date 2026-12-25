@@ -1707,7 +1707,7 @@ BS_TEST(FBSMenusLobbyTest, "BestSlayer.Menus.Salon")
 	BS_TRUE("adresse copiée", LastArg(Host, TEXT("copy")) == Far);
 	Wait(Host, 0.2f);
 	BS_TRUE("à dicter : pas tant qu'il est masqué", !Shows(TEXT("À dicter")) && Shows(TEXT("adresse de ta box")));
-	BS_TRUE("copie confirmée", Shows(TEXT("Copié")) && PaintFlaws(Host, "coop_equipe_copie").IsEmpty());
+	BS_TRUE("copie confirmée", Shows(TEXT("Code copié")) && PaintFlaws(Host, "coop_equipe_copie").IsEmpty());
 	BS_TRUE("copier ne montre rien", !Shows(*Far));
 	Host.PointerDown({Host.GetPage().Find(TEXT("show"))->Rect.X + 9.f, Host.GetPage().Find(TEXT("show"))->Rect.Y + 9.f});
 	Wait(Host, 0.3f);
@@ -3585,7 +3585,7 @@ BS_TEST(FBSMenusEndTalesTest, "BestSlayer.Menus.FinRaconte")
 		{
 			if (!L.Text.Contains(TEXT("Niveau"))) { continue; }
 			++Under;
-			BS_TRUE("héros, carte, vague et niveau tiennent dans la colonne de gauche", L.X >= 95.f && L.X + L.W <= 96.f + 560.f + 0.5f);
+			BS_TRUE("héros, carte, vague et niveau tiennent à côté du tueur", L.X >= 95.f && L.X + L.W <= W - 95.f);
 		}
 		BS_EQ("sur une ligne", Under, 1);
 	}
