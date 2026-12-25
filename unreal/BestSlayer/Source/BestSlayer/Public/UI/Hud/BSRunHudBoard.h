@@ -37,6 +37,7 @@ protected:
 	virtual void DrawGlow(const FBSMenuRect& R, float Spread, const FBSMenuColor& C) override { Inner.Glow(Placed(R), Spread * K, C); }
 	virtual void DrawPoly(const TArray<FBSMenuPoint>& Points, const FBSMenuColor& C) override { Inner.Poly(Placed(Points), C); }
 	virtual void DrawStroke(const TArray<FBSMenuPoint>& Points, float T, const FBSMenuColor& C) override { Inner.Stroke(Placed(Points), T * K, C); }
+	virtual void DrawMesh(const FBSMenuMeshRef& M, const FBSMenuPlace& At, float Alpha) override { Inner.Mesh(M, {At.K * K, X0 + At.X * K, Y0 + At.Y * K}, Alpha); }
 
 private:
 	/** Lettre gravée sur une touche : la surface d'en dessous garde aussi sa taille. */

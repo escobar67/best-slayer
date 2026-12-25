@@ -167,6 +167,45 @@ BS_TEST(FBSHudNewsTest, "BestSlayer.Interface.OneAnnouncementAtATime")
 	for (int32 I = 0; I < 60; ++I) { Q.Update(false, Frame, false, true); }
 	Run(Q, 0.2f);
 	BS_TRUE("coup passé : l'événement non lu revient", Q.IsShowing() && Q.Current().Title == FString(TEXT("Convoi")));
+	// Coups enchaînés (1,2 s de coup, 0,5 à 1,0 s de pause) : l'annonce ordinaire attend, sans clignoter ni se perdre
+	Q.Clear();
+	int32 Lit = 0;
+	const auto Fight = [&Q, &Lit](float S, bool bStrike)
+	{
+		for (int32 I = 0; I < FMath::RoundToInt(S * 60.f); ++I)
+		{
+			const bool bWas = Q.IsShowing();
+			Q.Update(false, Frame, false, bStrike, true);
+			Lit += Q.IsShowing() && !bWas ? 1 : 0;
+		}
+	};
+	Fight(0.2f, true);
+	Q.Say(News(EBSAnnounce::Event, TEXT("Convoi")));
+	for (int32 Blow = 0; Blow < 12; ++Blow)
+	{
+		Fight(1.2f, true);
+		Fight(0.5f + 0.1f * static_cast<float>(Blow % 6), false);
+	}
+	BS_EQ("vingt secondes de coups : elle ne s'est jamais allumée", Lit, 0);
+	BS_EQ("et attend toujours", Q.Waiting(), 1);
+	Fight(1.2f, true);
+	Fight(1.1f, false);
+	BS_FALSE("un répit trop court ne suffit pas", Q.IsShowing());
+	Fight(0.3f, false);
+	BS_TRUE("vrai répit : elle sort", Q.IsShowing() && Lit == 1);
+	Fight(0.6f, false);
+	Fight(1.2f, true);
+	Fight(1.3f, false);
+	BS_TRUE("coupée à mi-lecture : elle revient une fois", Q.IsShowing() && Lit == 2);
+	Fight(0.6f, false);
+	Fight(1.2f, true);
+	Fight(3.f, false);
+	BS_TRUE("les deux temps s'ajoutent : lue, elle ne revient plus", !Q.IsShowing() && Lit == 2);
+	Q.Say(News(EBSAnnounce::Event, TEXT("Marchand")));
+	Fight(0.2f, true);
+	Fight(0.2f, true);
+	Run(Q, 0.1f);
+	BS_TRUE("boss tombé : elle sort aussitôt", Q.IsShowing() && Q.Current().Title == FString(TEXT("Marchand")));
 	BS_PASS;
 }
 
@@ -290,11 +329,24 @@ BS_TEST(FBSHudCaptionsTest, "BestSlayer.Interface.DangerSoundsAreWritten")
 		Boss += W.Rank == 3 ? 1 : 0;
 #if defined(BS_CLOUD_TESTS)
 		bool bReal = false;
-		for (const FString& Name : Cues) { bReal = bReal || Name == W.Cue; }
+		for (const FString& Name : Cues) { bReal = bReal || Name == W.Cue || W.Cue.StartsWith(*(Name + FString(TEXT("@")))); }
 		BS_TRUE("le son existe dans audio_cues.json", bReal);
 #endif
 	}
 	BS_TRUE("les boss aussi", Boss >= 5);
+
+	// Bestiaire : le son commun dit qui arme son coup, et chacun a ses propres sons
+	const auto Heard = [&Caps](const TCHAR* Cue, const TCHAR* Who, const TCHAR* Said)
+	{
+		Caps.Hear(Cue, FVector(300.0, 0.0, 0.0), true, Who);
+		const bool bSaid = Caps.Shown().Num() == 1 && Caps.Shown()[0].Text.Contains(Said);
+		Caps.Update(5.f);
+		return bSaid;
+	};
+	BS_TRUE("l'Arpenteur se nomme", Heard(TEXT("enemy.windup"), TEXT("arpenteur"), TEXT("Arpenteur")));
+	BS_TRUE("le Bourdon aussi", Heard(TEXT("enemy.windup"), TEXT("bourdon"), TEXT("Bourdon")) && Heard(TEXT("bourdon.rise"), TEXT("bourdon"), TEXT("éclater")) && Heard(TEXT("bourdon.silence"), TEXT("bourdon"), TEXT("renforcé")));
+	BS_TRUE("le Glaneur aussi", Heard(TEXT("enemy.windup"), TEXT("glaneur"), TEXT("Glaneur")) && Heard(TEXT("glaneur.catch"), TEXT("glaneur"), TEXT("ramasse")) && Heard(TEXT("glaneur.spill"), TEXT("glaneur"), TEXT("hotte")));
+	BS_TRUE("les autres gardent la ligne commune", Heard(TEXT("enemy.windup"), TEXT("faucheur"), TEXT("Un ennemi")));
 
 	Caps.Load(TArray<FBSRunHudCaptions::FWord>{{TEXT("a"), TEXT("Un tir part"), 1}, {TEXT("b"), TEXT("Une mèche brûle"), 2}, {TEXT("c"), TEXT("Le boss prépare un coup"), 3}});
 	const FVector Ear(0.0, 0.0, 0.0);
@@ -489,8 +541,14 @@ BS_TEST(FBSLockTongsTest, "BestSlayer.Interface.PinceEtViseur")
 		}
 	}
 	BS_TRUE("sans pince : places d'origine", FBSRunHudFocus::Seats(960.f, 540.f, 1.f, FBSLockSpot()).Dash.Y < 582.f);
-	BS_TRUE("rythme : ouverte avant l'impact, serrée à la fin", FBSLockMark::BeatOpening(1.f, 1.f, 0.f, false) > 0.5f && FBSLockMark::BeatOpening(1.f, 0.f, 0.f, false) == 0.f);
-	BS_TRUE("mouvements réduits : elle reste en place", FBSLockMark::BeatOpening(1.f, 1.f, 1.f, true) == 0.f);
+	BS_TRUE("rythme : ouverte avant l'impact, serrée à la fin", FBSLockMark::BeatOpening(44.f, 1.f, 1.f, 0.f, false) > 0.5f && FBSLockMark::BeatOpening(44.f, 1.f, 0.f, 0.f, false) == 0.f);
+	for (float R = 26.f; R <= 62.f; R += 2.f)
+	{
+		const double Shut = FBSLockMark::Jaw(true, R, 0.f, 0.f).Inner[7].X;
+		const double Wide = FBSLockMark::Jaw(true, R, FBSLockMark::BeatOpening(R, 1.f, 1.f, 0.f, false), 0.f).Inner[7].X;
+		BS_TRUE("petite cible ou grande : au moins 12 px de course", Wide - Shut >= 12.0);
+	}
+	BS_TRUE("mouvements réduits : elle reste en place", FBSLockMark::BeatOpening(44.f, 1.f, 1.f, 1.f, true) == 0.f);
 	BS_PASS;
 }
 

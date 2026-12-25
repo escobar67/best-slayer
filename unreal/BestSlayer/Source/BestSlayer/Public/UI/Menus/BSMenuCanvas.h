@@ -6,6 +6,8 @@
 
 #include "CoreMinimal.h"
 
+#include <memory>
+
 /** Couleur sRGB (0..1), convertie en linéaire par la réalisation moteur. */
 struct FBSMenuColor
 {
@@ -40,6 +42,33 @@ struct FBSMenuRect
 	float Bottom() const { return Y + H; }
 	bool Contains(const FBSMenuPoint& P) const { return P.X >= X && P.X <= X + W && P.Y >= Y && P.Y <= Y + H; }
 	FBSMenuRect Grow(float D) const { return FBSMenuRect{X - D, Y - D, W + 2.f * D, H + 2.f * D}; }
+};
+
+/** Triangles colorés par sommet, calculés une fois et redessinés tels quels : un seul dessin, quel que soit leur nombre. */
+struct FBSMenuMesh
+{
+	TArray<FBSMenuPoint> Points;
+	TArray<FBSMenuColor> Colors;
+	TArray<uint32> Tris;
+	/** Quatre coins dans l'ordre du tour, une couleur par coin. */
+	void Quad(const FBSMenuPoint& A, const FBSMenuPoint& B, const FBSMenuPoint& C, const FBSMenuPoint& D, const FBSMenuColor& Ca, const FBSMenuColor& Cb, const FBSMenuColor& Cc, const FBSMenuColor& Cd)
+	{
+		const uint32 At = static_cast<uint32>(Points.Num());
+		for (const FBSMenuPoint& P : {A, B, C, D}) { Points.Add(P); }
+		for (const FBSMenuColor& P : {Ca, Cb, Cc, Cd}) { Colors.Add(P); }
+		for (const uint32 I : {0u, 1u, 2u, 0u, 2u, 3u}) { Tris.Add(At + I); }
+	}
+	void Quad(const FBSMenuPoint& A, const FBSMenuPoint& B, const FBSMenuPoint& C, const FBSMenuPoint& D, const FBSMenuColor& Tint) { Quad(A, B, C, D, Tint, Tint, Tint, Tint); }
+};
+
+using FBSMenuMeshRef = std::shared_ptr<const FBSMenuMesh>;
+
+/** Place d'un maillage : agrandi de K autour de (0, 0), puis posé en (X, Y). */
+struct FBSMenuPlace
+{
+	float K = 1.f;
+	float X = 0.f;
+	float Y = 0.f;
 };
 
 /** Polices du jeu : Cormorant (titres, noms, entrées de menu) et Source Sans 3 (tout le reste). */
@@ -102,6 +131,8 @@ public:
 	void Poly(const TArray<FBSMenuPoint>& Points, const FBSMenuColor& C);
 	/** Ligne brisée de T px ; fermée si le dernier point est aussi le premier. */
 	void Stroke(const TArray<FBSMenuPoint>& Points, float T, const FBSMenuColor& C);
+	/** Maillage préparé, posé en At. */
+	void Mesh(const FBSMenuMeshRef& M, const FBSMenuPlace& At = FBSMenuPlace(), float Alpha = 1.f);
 	/** Cercle de rayon Radius : plein (T ≤ 0) ou trait de T px. */
 	void Circle(const FBSMenuPoint& Center, float Radius, float T, const FBSMenuColor& C);
 
@@ -129,6 +160,8 @@ protected:
 	/** Formes libres : une surface qui ne sert qu'à des boîtes et du texte n'a pas à les réaliser. */
 	virtual void DrawPoly(const TArray<FBSMenuPoint>&, const FBSMenuColor&) {}
 	virtual void DrawStroke(const TArray<FBSMenuPoint>&, float, const FBSMenuColor&) {}
+	/** Sans réalisation propre : un polygone par triangle, à la couleur moyenne de ses coins. */
+	virtual void DrawMesh(const FBSMenuMeshRef& M, const FBSMenuPlace& At, float Alpha);
 
 private:
 	friend class FBSMenuLayer;

@@ -123,50 +123,126 @@ namespace BSRunHudGaugesDetail
 		return static_cast<float>((V ^ (V >> 15)) % 1000u) / 999.f;
 	}
 
-	/** Lame en acier brossé jusqu'à End : ton qui tourne avec la lumière, grain en long, fil clair, coups reçus sur le tranchant. */
-	void Brushed(IBSMenuCanvas& C, const TArray<FBSMenuPoint>& Whole, float X0, float X1, float End, float Y, const FBSMenuColor& Tint, float Share)
+	/** Où finit la lame à la hauteur At : tout droit, puis la pointe. */
+	float TipAt(float X1, float Y, float At)
 	{
+		const float Point = Y + BladeHalf * 0.35f;
+		if (At <= Point) { return X1 - TipW * FMath::Clamp((Point - At) / (Point - Y + BladeHalf), 0.f, 1.f); }
+		return X1 - 12.f * FMath::Clamp((At - Point) / (Y + BladeHalf - Point), 0.f, 1.f);
+	}
+
+	/** Ce qui rend l'acier brossé : reflets, grain en long, fil clair jusqu'à la pointe, coups reçus. Un seul maillage. */
+	FBSMenuMesh Brushing(float X0, float X1, float End, float Y, const FBSMenuColor& Tint, float Share)
+	{
+		FBSMenuMesh M;
 		const float Ridge = Y - 1.f;
-		Steel(C, Whole, End, Y, Mix(Tint, GaugeWhite, 0.18f), Mix(Tint, Ink, 0.42f));
-		// Tout ce qui suit reste en deçà de la cassure et de la pointe
-		const float Right = FMath::Min(End - 3.f, X1 - TipW - 2.f);
-		const float Long = Right - X0;
-		if (Long < 8.f) { return; }
+		// Tout reste en deçà de la cassure, et suit la pointe quand elle est encore là
+		const float Break = End - 3.f;
+		const auto Stop = [&](float At, float Air) { return FMath::Min(Break, TipAt(X1, Y, At) - Air); };
+		/** Bande couchée de From à la cassure ou à la pointe, plus claire ou plus sombre de haut en bas. */
+		const auto Band = [&](float From, float To, float Top, float Low, const FBSMenuColor& Up, const FBSMenuColor& Down, float Air)
+		{
+			const float A = FMath::Min(To, Stop(Top, Air));
+			const float B = FMath::Min(To, Stop(Low, Air));
+			if (FMath::Min(A, B) - From < 1.f) { return; }
+			M.Quad({From, Top}, {A, Top}, {B, Low}, {From, Low}, Up, Up, Down, Down);
+		};
+		const auto Fade = [&](float Top, float Low, const FBSMenuColor& Up, const FBSMenuColor& Down)
+		{
+			constexpr int32 Slices = 5;
+			for (int32 I = 0; I < Slices; ++I)
+			{
+				const float A = static_cast<float>(I) / static_cast<float>(Slices);
+				const float B = static_cast<float>(I + 1) / static_cast<float>(Slices);
+				Band(X0, X1, Top + (Low - Top) * A, Top + (Low - Top) * B, Mix(Up, Down, A).WithA(Up.A + (Down.A - Up.A) * A), Mix(Up, Down, B).WithA(Up.A + (Down.A - Up.A) * B), 0.f);
+			}
+		};
 		// Le dos prend la lumière en haut, le biseau remonte vers le fil
-		C.Gradient({X0, Y - BladeHalf, Long, BladeHalf - 1.f}, false, {{0.f, GaugeWhite.WithA(0.34f)}, {0.35f, GaugeWhite.WithA(0.05f)}, {1.f, Ink.WithA(0.22f)}});
-		C.Gradient({X0, Ridge, Long, BladeHalf + 1.f}, false, {{0.f, Ink.WithA(0.26f)}, {0.45f, Ink.WithA(0.f)}, {1.f, GaugeWhite.WithA(0.26f)}});
+		Fade(Y - BladeHalf, Y - 7.5f, GaugeWhite.WithA(0.34f), GaugeWhite.WithA(0.05f));
+		Fade(Y - 7.5f, Ridge, Ink.WithA(0.f), Ink.WithA(0.22f));
+		Fade(Ridge, Y + 4.4f, Ink.WithA(0.26f), Ink.WithA(0.f));
+		Fade(Y + 4.4f, Y + BladeHalf, GaugeWhite.WithA(0.f), GaugeWhite.WithA(0.26f));
 		// Reflets larges, en travers : l'acier n'est jamais d'un seul ton
+		const float Flat = FMath::Min(Break, X1 - TipW);
 		for (int32 I = 0; I < 4; ++I)
 		{
 			const float From = X0 + (X1 - X0) * (0.04f + 0.23f * static_cast<float>(I) + 0.08f * Grit(I + 40));
-			const float To = FMath::Min(From + 34.f + 40.f * Grit(I + 50), Right);
+			const float To = FMath::Min(From + 34.f + 40.f * Grit(I + 50), Flat);
 			if (To - From < 12.f) { continue; }
-			C.Gradient({From, Y - BladeHalf, To - From, 2.f * BladeHalf}, true, {{0.f, GaugeWhite.WithA(0.f)}, {0.5f, GaugeWhite.WithA(I % 2 == 0 ? 0.24f : 0.12f)}, {1.f, GaugeWhite.WithA(0.f)}});
+			const float Mid = (From + To) * 0.5f;
+			const FBSMenuColor Lit = GaugeWhite.WithA(I % 2 == 0 ? 0.24f : 0.12f);
+			const FBSMenuColor Off = GaugeWhite.WithA(0.f);
+			constexpr int32 Steps = 4;
+			for (int32 K = 0; K < Steps; ++K)
+			{
+				const float A = static_cast<float>(K) / static_cast<float>(Steps);
+				const float B = static_cast<float>(K + 1) / static_cast<float>(Steps);
+				const FBSMenuColor Ca = Off.WithA(Lit.A * A);
+				const FBSMenuColor Cb = Off.WithA(Lit.A * B);
+				M.Quad({From + (Mid - From) * A, Y - BladeHalf}, {From + (Mid - From) * B, Y - BladeHalf}, {From + (Mid - From) * B, Y + BladeHalf}, {From + (Mid - From) * A, Y + BladeHalf}, Ca, Cb, Cb, Ca);
+				M.Quad({To - (To - Mid) * A, Y - BladeHalf}, {To - (To - Mid) * B, Y - BladeHalf}, {To - (To - Mid) * B, Y + BladeHalf}, {To - (To - Mid) * A, Y + BladeHalf}, Ca, Cb, Cb, Ca);
+			}
 		}
-		// Grain du brossage : traits fins, longs, clairs et sombres mêlés
-		for (int32 I = 0; I < 44; ++I)
+		// Grain du brossage : traits fins, longs, clairs et sombres mêlés, jusque dans la pointe
+		for (int32 I = 0; I < 50; ++I)
 		{
-			const float From = X0 + (X1 - X0 - TipW) * Grit(I * 3 + 1);
-			const float To = FMath::Min(From + 26.f + 96.f * Grit(I * 3 + 2), Right);
-			if (To - From < 6.f) { continue; }
+			const bool bTip = I >= 44;
+			const float From = bTip ? X1 - TipW - 34.f + 30.f * Grit(I * 3 + 1) : X0 + (X1 - X0 - TipW) * Grit(I * 3 + 1);
 			const float At = Y - BladeHalf + 1.5f + (2.f * BladeHalf - 5.f) * Grit(I * 3 + 3);
-			C.Box({From, At, To - From, 1.f}, (I % 2 == 0 ? GaugeWhite : Ink).WithA(0.10f + 0.14f * Grit(I + 90)));
+			Band(From, From + 26.f + 96.f * Grit(I * 3 + 2), At, At + 1.f, (I % 2 == 0 ? GaugeWhite : Ink).WithA(0.10f + 0.14f * Grit(I + 90)), (I % 2 == 0 ? GaugeWhite : Ink).WithA(0.10f + 0.14f * Grit(I + 90)), 2.f);
 		}
-		// Arête, puis fil : la seule ligne franchement blanche
-		C.Box({X0, Ridge - 0.5f, Long, 1.f}, GaugeWhite.WithA(0.38f));
-		C.Box({X0, Y + BladeHalf - 3.5f, Long, 1.5f}, GaugeWhite.WithA(0.22f));
-		C.Box({X0, Y + BladeHalf - 2.f, Long, 2.f}, Mix(Tint, GaugeWhite, 0.86f));
+		// Arête, puis fil : la seule ligne franchement blanche. Il remonte jusqu'au bout de la pointe
+		const FBSMenuColor Edge = Mix(Tint, GaugeWhite, 0.86f);
+		Band(X0, X1, Ridge - 0.5f, Ridge + 0.5f, GaugeWhite.WithA(0.38f), GaugeWhite.WithA(0.38f), 0.f);
+		Band(X0, X1 - 12.f, Y + BladeHalf - 3.5f, Y + BladeHalf - 2.f, GaugeWhite.WithA(0.22f), GaugeWhite.WithA(0.22f), 0.f);
+		Band(X0, X1 - 12.f, Y + BladeHalf - 2.f, Y + BladeHalf, Edge, Edge, 0.f);
+		if (Break >= X1)
+		{
+			const FBSMenuPoint Point{X1, Y + BladeHalf * 0.35f};
+			M.Quad({X1 - 13.5f, Y + BladeHalf - 2.f}, {Point.X - 3.5f, Point.Y}, Point, {X1 - 12.f, Y + BladeHalf}, Edge);
+			M.Quad({X1 - TipW, Y - BladeHalf}, Point, {Point.X - 3.5f, Point.Y}, {X1 - TipW, Y - BladeHalf + 1.3f}, GaugeWhite.WithA(0.45f));
+		}
 		// Usure : une rayure et une brèche de plus à chaque sixième de vie perdue
 		const int32 Worn = 1 + FMath::FloorToInt((1.f - Share) * 6.f);
 		for (int32 I = 0; I < Worn; ++I)
 		{
 			const float At = X0 + (X1 - X0) * (0.07f + 0.13f * static_cast<float>((I * 3) % 7) + 0.05f * Grit(I + 7));
-			if (At > Right - 9.f) { continue; }
+			if (At > Flat - 11.f) { continue; }
 			const float Deep = 3.f + 3.f * Grit(I + 17);
-			C.Poly({{At - 4.f, Y + BladeHalf + 0.5f}, {At - 0.5f, Y + BladeHalf - Deep}, {At + 5.f, Y + BladeHalf + 0.5f}}, Ink);
-			C.Stroke({{At - 14.f, Y - 7.f}, {At + 6.f, Y - 1.f - Deep * 0.3f}}, 1.f, Ink.WithA(0.42f));
-			C.Stroke({{At - 14.f, Y - 6.f}, {At + 6.f, Y - Deep * 0.3f}}, 1.f, GaugeWhite.WithA(0.3f));
+			const FBSMenuPoint Notch{At - 0.5f, Y + BladeHalf - Deep};
+			M.Quad({At - 4.f, Y + BladeHalf + 0.5f}, Notch, Notch, {At + 5.f, Y + BladeHalf + 0.5f}, Ink);
+			const float Low = Y - Deep * 0.3f;
+			M.Quad({At - 14.f, Y - 7.5f}, {At + 6.f, Low - 1.5f}, {At + 6.f, Low - 0.5f}, {At - 14.f, Y - 6.5f}, Ink.WithA(0.42f));
+			M.Quad({At - 14.f, Y - 6.5f}, {At + 6.f, Low - 0.5f}, {At + 6.f, Low + 0.5f}, {At - 14.f, Y - 5.5f}, GaugeWhite.WithA(0.3f));
 		}
+		return M;
+	}
+
+	/** Le brossage gardé d'une image à l'autre : il ne se recalcule que si la vie, sa couleur ou la place changent. */
+	struct FKeptBrushing
+	{
+		float Of[8] = {};
+		FBSMenuMeshRef Mesh;
+	};
+	FBSMenuMeshRef KeptBrushing(float X0, float X1, float End, float Y, const FBSMenuColor& Tint, float Share)
+	{
+		static FKeptBrushing Kept;
+		const float Of[8] = {X0, X1, End, Y, Tint.R, Tint.G, Tint.B, Share};
+		bool bSame = Kept.Mesh != nullptr;
+		for (int32 I = 0; I < 8; ++I) { bSame = bSame && Of[I] == Kept.Of[I]; }
+		if (!bSame)
+		{
+			Kept.Mesh = std::make_shared<const FBSMenuMesh>(Brushing(X0, X1, End, Y, Tint, Share));
+			for (int32 I = 0; I < 8; ++I) { Kept.Of[I] = Of[I]; }
+		}
+		return Kept.Mesh;
+	}
+
+	/** Lame en acier brossé jusqu'à End. */
+	void Brushed(IBSMenuCanvas& C, const TArray<FBSMenuPoint>& Whole, float X0, float X1, float End, float Y, const FBSMenuColor& Tint, float Share)
+	{
+		Steel(C, Whole, End, Y, Mix(Tint, GaugeWhite, 0.18f), Mix(Tint, Ink, 0.42f));
+		if (End - X0 >= 11.f) { C.Mesh(KeptBrushing(X0, X1, End, Y, Tint, Share)); }
 	}
 
 	/** Bord en dents de la cassure, de haut en bas. */
@@ -346,15 +422,22 @@ void BSRunHudGauges::PaintSlots(IBSMenuCanvas& Full, const FBSRunHudGaugeLayout&
 	const float Px = L.SlotPx;
 	const float Y = L.BladeY + 26.f;
 	float X = C.Width() * 0.5f + L.Side;
-	/** Ce que fera la suite (second appui, croissants), à droite des plaques. */
-	float Next = Y + 25.f;
+	/** Ce que feront les croissants, à droite des plaques. */
+	const float Next = Y + 25.f;
 	int32 Shown = 0;
-	for (const FBSRunHudSlot& One : Slots) { Shown += One.bShown ? 1 : 0; }
+	bool bLesson = false;
+	for (const FBSRunHudSlot& One : Slots)
+	{
+		Shown += One.bShown ? 1 : 0;
+		bLesson = bLesson || One.bLesson;
+	}
 	const float Words = X + (Px + L.SlotGap) * static_cast<float>(Shown);
 	for (int32 I = 0; I < Slots.Num(); ++I)
 	{
 		const FBSRunHudSlot& S = Slots[I];
 		if (!S.bShown) { continue; }
+		// Pendant une leçon, la plaque à presser reste seule en pleine lumière
+		const FBSMenuLayer Light(C, bLesson && !S.bLesson ? 0.35f : 1.f);
 		const bool bAgain = !S.Again.IsEmpty();
 		const bool bReady = S.Ready >= 1.f || bAgain;
 		const FBSMenuColor Tone = S.bGauge ? BSMenuTint::Ink : BSMenuTint::Steel;
@@ -409,7 +492,7 @@ void BSRunHudGauges::PaintSlots(IBSMenuCanvas& Full, const FBSRunHudGaugeLayout&
 		else if (!bIcon) { C.TextFit(X + 4.f, Y + Px * 0.5f + 6.f, Px - 8.f, S.Name, BSMenuDraw::Body(18.f, bReady ? BSMenuTint::Ink : BSMenuTint::Dim)); }
 		if (bAgain)
 		{
-			// Case allumée, ce que fera le second appui juste au-dessus, et le temps qui fond sous la case
+			// Case allumée, ce que fera l'appui écrit sous sa touche, et le temps qui fond sous la case
 			Octagon(C, R.Grow(Px * 0.06f + 3.f), Px * 0.16f, 3.f, OpenWindow);
 			if (S.AgainShare >= 0.f)
 			{
@@ -417,13 +500,6 @@ void BSRunHudGauges::PaintSlots(IBSMenuCanvas& Full, const FBSRunHudGaugeLayout&
 				C.Box(Melt.Grow(1.f), Ink.WithA(0.9f));
 				C.Box({Melt.X, Melt.Y, Px * FMath::Clamp(S.AgainShare, 0.f, 1.f), Melt.H}, OpenWindow);
 			}
-			FBSMenuTextStyle Word = BSMenuDraw::Strong(22.f, GaugeWhite);
-			Word.Shadow = 2.f;
-			const float W = C.TextWidth(S.Again, Word);
-			C.Box({Words - 8.f, Next - 24.f, W + 20.f, 33.f}, Ink.WithA(0.8f));
-			C.Box({Words - 8.f, Next - 24.f, 3.f, 33.f}, OpenWindow);
-			C.Text(Words + 4.f, Next, S.Again, Word);
-			Next += 38.f;
 		}
 		// La touche garde sa place, que la barre du second appui soit là ou non
 		if (!S.Key.IsEmpty())
@@ -434,6 +510,18 @@ void BSRunHudGauges::PaintSlots(IBSMenuCanvas& Full, const FBSRunHudGaugeLayout&
 			// Une touche au nom long se réduit plutôt que de toucher sa voisine
 			const float Fit = FMath::Min(1.f, (Px + L.SlotGap - 6.f) / FMath::Max(Kw, 1.f));
 			BSKeyGlyph::Draw(C, Mid - Kw * Fit * 0.5f, Y + Px + 14.f + KeyH * 0.5f, Key, KeyH * Fit, bReady ? 1.f : 0.55f);
+		}
+		if (bAgain)
+		{
+			// Le mot est sous SA touche, centré : à droite des plaques, il se lirait comme celui de l'ultime
+			FBSMenuTextStyle Word = BSMenuDraw::Strong(Sized(21.f, Zoom), GaugeWhite);
+			Word.Shadow = 2.f;
+			const FKeepSize Keep(C);
+			const float W = C.TextWidth(S.Again, Word);
+			const float Left = FMath::Max(Mid - W * 0.5f, C.Width() * 0.5f + L.Side - 18.f);
+			const float Top = Y + Px + 14.f + BSMenuDraw::KeyHeight(C, SlotKeyH()) + 3.f;
+			C.Box({Left - 8.f, Top, W + 16.f, Word.Px * 1.22f}, Ink.WithA(0.8f));
+			C.Text(Left, Top + Word.Px * 0.92f, S.Again, Word);
 		}
 		X += Px + L.SlotGap;
 	}

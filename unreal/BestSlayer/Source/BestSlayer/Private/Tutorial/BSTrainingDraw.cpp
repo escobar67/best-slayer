@@ -229,6 +229,7 @@ void BSTrainingDraw::Vitals(IBSMenuCanvas& C, const IBSTrainingOverlay& View, fl
 		else if (Wanted == FString(P.Piece) && S.Ready >= 1.f)
 		{
 			// La leçon attend cette touche : sa plaque s'allume comme pour un second appui, avec son nom
+			S.bLesson = true;
 			S.Again = WantedWord;
 			S.AgainShare = -1.f;
 		}

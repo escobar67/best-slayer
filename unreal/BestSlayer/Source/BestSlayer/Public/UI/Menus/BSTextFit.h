@@ -103,9 +103,10 @@ protected:
 	virtual void DrawGlow(const FBSMenuRect& R, float Spread, const FBSMenuColor& C) override;
 	virtual void DrawPoly(const TArray<FBSMenuPoint>& Points, const FBSMenuColor& C) override;
 	virtual void DrawStroke(const TArray<FBSMenuPoint>& Points, float T, const FBSMenuColor& C) override;
+	virtual void DrawMesh(const FBSMenuMeshRef& M, const FBSMenuPlace& At, float Alpha) override;
 
 private:
-	enum class EKind : uint8 { Box, Gradient, Image, Text, Glow, Poly, Stroke };
+	enum class EKind : uint8 { Box, Gradient, Image, Text, Glow, Poly, Stroke, Mesh };
 	struct FCommand
 	{
 		EKind Kind = EKind::Box;
@@ -115,6 +116,8 @@ private:
 		FString Name;
 		TArray<FBSMenuStop> Stops;
 		TArray<FBSMenuPoint> Points;
+		FBSMenuMeshRef Shape;
+		FBSMenuPlace Place;
 		float Amount = 0.f;
 		bool bAlongX = false;
 		/** Numéro du texte (Texts) ; −1 : une forme. */

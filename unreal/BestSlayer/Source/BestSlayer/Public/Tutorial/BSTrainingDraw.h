@@ -118,6 +118,7 @@ protected:
 	virtual void DrawGlow(const FBSMenuRect& R, float Spread, const FBSMenuColor& C) override { Out.Glow(Big(R), Spread * K, C); }
 	virtual void DrawPoly(const TArray<FBSMenuPoint>& Points, const FBSMenuColor& C) override { Out.Poly(Big(Points), C); }
 	virtual void DrawStroke(const TArray<FBSMenuPoint>& Points, float T, const FBSMenuColor& C) override { Out.Stroke(Big(Points), T * K, C); }
+	virtual void DrawMesh(const FBSMenuMeshRef& M, const FBSMenuPlace& At, float Alpha) override { Out.Mesh(M, {At.K * K, At.X * K, DownY(At.Y)}, Alpha); }
 
 private:
 	IBSMenuCanvas& Out;

@@ -33,6 +33,7 @@ protected:
 	virtual void DrawGlow(const FBSMenuRect& R, float Spread, const FBSMenuColor& C) override;
 	virtual void DrawPoly(const TArray<FBSMenuPoint>& Points, const FBSMenuColor& C) override;
 	virtual void DrawStroke(const TArray<FBSMenuPoint>& Points, float T, const FBSMenuColor& C) override;
+	virtual void DrawMesh(const FBSMenuMeshRef& M, const FBSMenuPlace& At, float Alpha) override;
 
 private:
 	FSlateWindowElementList& Out;

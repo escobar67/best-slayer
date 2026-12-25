@@ -60,6 +60,8 @@ struct FBSRunHudSlot
 	float Flash = 0.f;
 	/** Second appui possible : ce qu'il fait, temps qui reste et sa part (négative : sans limite de temps). Vide : aucun. */
 	FString Again;
+	/** La leçon attend cette touche : les autres plaques baissent. */
+	bool bLesson = false;
 	float AgainS = 0.f;
 	float AgainShare = 0.f;
 };

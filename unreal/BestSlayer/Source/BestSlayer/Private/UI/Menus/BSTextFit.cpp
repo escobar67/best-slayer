@@ -211,6 +211,18 @@ void FBSTextFit::DrawStroke(const TArray<FBSMenuPoint>& Points, float T, const F
 	Commands.Add(D);
 }
 
+void FBSTextFit::DrawMesh(const FBSMenuMeshRef& M, const FBSMenuPlace& At, float Alpha)
+{
+	FCommand D;
+	D.Kind = EKind::Mesh;
+	const FBSMenuRect Own = BSTextFitDetail::Bounds(M->Points, 0.f);
+	D.R = FBSMenuRect{At.X + Own.X * At.K, At.Y + Own.Y * At.K, Own.W * At.K, Own.H * At.K};
+	D.Color.A = Alpha;
+	D.Shape = M;
+	D.Place = At;
+	Commands.Add(D);
+}
+
 int32 FBSTextFit::Solve()
 {
 	using namespace BSTextFitDetail;
@@ -339,6 +351,7 @@ void FBSTextFit::Replay()
 		case EKind::Glow: Inner.Glow(C.R, C.Amount, C.Color); break;
 		case EKind::Poly: Inner.Poly(C.Points, C.Color); break;
 		case EKind::Stroke: Inner.Stroke(C.Points, C.Amount, C.Color); break;
+		case EKind::Mesh: Inner.Mesh(C.Shape, C.Place, C.Color.A); break;
 		case EKind::Text:
 		{
 			const FLine& L = Lines[C.Text];

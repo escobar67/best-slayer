@@ -7,6 +7,7 @@
 
 #include "UI/BSComfort.h"
 #include "UI/Menus/BSKeyGlyph.h"
+#include "Enemies/BSBestiaryLines.h"
 #include "UI/Hud/BSMerchantScreen.h"
 #include "UI/Hud/BSRunHudAnnounce.h"
 #include "UI/Hud/BSRunHudCaptions.h"
@@ -1648,6 +1649,35 @@ BS_TEST(FBSRunHudScenesTest, "BestSlayer.Interface.ScenesStayClear")
 					Caps.Paint(Big, Room.X / TextScale, (Room.Y - 6.f) / TextScale, FVector(0.0, 0.0, 0.0), 0.f, 1.f, 540.f / TextScale);
 				}
 
+				// Première rencontre d'un ennemi : sa phrase tient sur la ligne, sans toucher le reste du HUD
+				for (const TCHAR* Kind : {TEXT("arpenteur"), TEXT("bourdon"), TEXT("glaneur")})
+				{
+					FBSRunHudNews Met;
+					if (bBoss || !BSBestiaryLines::Line(Kind, Met.Title, Met.Sub)) { continue; }
+					Met.Color = BSMenuTint::Ink;
+					FBSRunHudNewsQueue One;
+					One.Say(Met);
+					One.Update(false, 0.f);
+					One.Update(false, 0.7f);
+					FRecorder R(W);
+					FBSTextFit::FMemory Kept;
+					FBSTextFit::FMemory Said;
+					FBSTextFit::Run(R, TextScale, false, Kept, [&](IBSMenuCanvas& X) { B.Paint(X, 1.f, 1.f); });
+					const int32 Board = R.Lines.Num();
+					FBSTextFit::Run(R, TextScale, false, Said, [&](IBSMenuCanvas& X) { BSRunHudAnnounce::Paint(X, One, 60.f, true, 1.f, false); });
+					BS_TRUE("la phrase est là", R.Lines.Num() > Board);
+					BS_TRUE("rencontre : écran propre", Fault(R, "hud_rencontre").IsEmpty());
+					for (int32 I = Board; I < R.Lines.Num(); ++I)
+					{
+						const FRecorder::FLine& Ours = R.Lines[I];
+						for (int32 J = 0; J < Board; ++J)
+						{
+							const FRecorder::FLine& Other = R.Lines[J];
+							BS_FALSE("la phrase ne touche rien", Ours.X < Other.X + Other.W && Other.X < Ours.X + Ours.W && Ours.Y - Ours.Px * 0.7f < Other.Y && Other.Y - Other.Px * 0.7f < Ours.Y);
+						}
+					}
+				}
+
 				const FString Name = FString(bBoss ? TEXT("hud_boss_") : TEXT("hud_foule_")) + FString::FromInt(FMath::RoundToInt(W)) + (TextScale > 1.f ? FString(TEXT("_150")) : FString());
 				BS_TRUE("écran propre", Fault(C, TCHAR_TO_UTF8(*Name)).IsEmpty());
 				// Le milieu reste au combat : autour du viseur, aucun texte ; sur le héros non plus
@@ -1675,6 +1705,112 @@ BS_TEST(FBSRunHudScenesTest, "BestSlayer.Interface.ScenesStayClear")
 					}
 				}
 			}
+		}
+	}
+	BSComfort::Set(Was);
+	BS_PASS;
+}
+
+BS_TEST(FBSRunHudKeptBladeTest, "BestSlayer.Interface.BladeKeptBetweenFrames")
+{
+	// Arrange : une surface qui garde les maillages au lieu de les découper
+	using namespace BSRunHudTestUtil;
+	class FKept : public FRecorder
+	{
+	public:
+		TArray<FBSMenuMeshRef> Meshes;
+
+	protected:
+		virtual void DrawMesh(const FBSMenuMeshRef& M, const FBSMenuPlace&, float) override
+		{
+			++Calls;
+			Meshes.Add(M);
+		}
+	};
+	const FBSRunHudGaugeLayout L;
+	const auto Life = [](float Share)
+	{
+		FBSRunHudVitals V;
+		V.Share = Share;
+		V.Trail = Share;
+		V.Current = FMath::RoundToInt(100.f * Share);
+		V.Max = 100;
+		V.Fill = FBSMenuColor::Hex(0xE8DFC6u);
+		return V;
+	};
+	FKept First;
+	FKept Next;
+	FKept Hurt;
+	// Act
+	BSRunHudGauges::PaintVitals(First, L, Life(1.f), 1.f, 1.f);
+	BSRunHudGauges::PaintVitals(Next, L, Life(1.f), 1.f, 1.f);
+	BSRunHudGauges::PaintVitals(Hurt, L, Life(0.6f), 1.f, 1.f);
+	// Assert
+	BS_TRUE("un seul maillage pour l'acier", First.Meshes.Num() == 1 && Next.Meshes.Num() == 1 && Hurt.Meshes.Num() == 1);
+	BS_TRUE("vie inchangée : le même, sans recalcul", First.Meshes[0] == Next.Meshes[0]);
+	BS_TRUE("vie changée : un autre", !(First.Meshes[0] == Hurt.Meshes[0]));
+	BS_TRUE("peu de dessins par image", Next.Calls <= 30);
+#if defined(BS_CLOUD_TESTS)
+	std::printf("  lame : %d dessins par image\n", Next.Calls);
+#endif
+	// Le brossage va dans la pointe, sans jamais en sortir
+	const float X1 = 960.f + L.Side + L.BladeW;
+	float Far = 0.f;
+	for (const FBSMenuPoint& P : First.Meshes[0]->Points) { Far = FMath::Max(Far, P.X); }
+	BS_TRUE("jusqu'au bout de la pointe", Far > X1 - 3.f && Far <= X1 + 0.1f);
+	BS_PASS;
+}
+
+BS_TEST(FBSRunHudLessonSlotTest, "BestSlayer.Interface.LessonWordUnderItsKey")
+{
+	// Arrange : la leçon attend l'esquive, seule plaque nommée
+	using namespace BSRunHudTestUtil;
+	const FBSComfort Was = BSComfort::Get();
+	const FBSRunHudGaugeLayout L;
+	for (const float TextScale : {1.f, 1.5f})
+	{
+		FBSComfort Now = Was;
+		Now.TextScale = TextScale;
+		BSComfort::Set(Now);
+		for (int32 Asked = 0; Asked < 3; ++Asked)
+		{
+			TArray<FBSRunHudSlot> Kit = Slots(TEXT("fantassin"));
+			// Des touches écrites, pour retrouver leur place
+			const TCHAR* Names[] = {TEXT("F"), TEXT("G"), TEXT("H")};
+			for (int32 I = 0; I < 3; ++I) { Kit[I].Key = Names[I]; }
+			Kit[Asked].Again = TEXT("Dash");
+			Kit[Asked].AgainShare = -1.f;
+			Kit[Asked].bLesson = true;
+			FRecorder C;
+			// Act
+			BSRunHudGauges::PaintSlots(C, L, Kit, FBSRunHudCrescents(), 1.f, 1.f);
+			// Assert : la touche la plus proche du mot est la sienne, et le mot reste sur l'écran
+			float WordMid = -1.f;
+			float WordY = 0.f;
+			for (const FRecorder::FLine& T : C.Lines)
+			{
+				if (T.Text == FString(TEXT("Dash")))
+				{
+					WordMid = T.X + T.W * 0.5f;
+					WordY = T.Y;
+				}
+			}
+			int32 Near = -1;
+			float Best = 1.e6f;
+			for (int32 I = 0; I < 3; ++I)
+			{
+				for (const FRecorder::FLine& T : C.Lines)
+				{
+					const float Gap = FMath::Abs(T.X + T.W * 0.5f - WordMid);
+					if (T.Text == Kit[I].Key && Gap < Best)
+					{
+						Best = Gap;
+						Near = I;
+					}
+				}
+			}
+			BS_EQ("le mot est sous sa touche", Near, Asked);
+			BS_TRUE("sur l'écran", WordMid > 0.f && WordY < 1076.f);
 		}
 	}
 	BSComfort::Set(Was);
@@ -1742,8 +1878,8 @@ BS_TEST(FBSRunHudBladeSheetTest, "BestSlayer.Interface.BladeAndTongs")
 				Beat.Heat = 1;
 				Focus.Update(Beat, After, 0.03f);
 			}
-			const float Open = FBSLockMark::BeatOpening(Focus.JawAlpha(), Focus.Gap(), Focus.Loss(), false);
-			BS_TRUE("la pince suit le rythme", Row == 0 ? Open > 0.4f : Open < 0.35f);
+			const float Open = FBSLockMark::BeatOpening(At.R, Focus.JawAlpha(), Focus.Gap(), Focus.Loss(), false);
+			BS_TRUE("la pince suit le rythme", Row == 0 ? Open > 0.4f : Open < 0.65f * FBSLockMark::BeatOpening(At.R, 1.f, 1.f, 0.f, false));
 			for (const bool bLong : {false, true})
 			{
 				for (const float Rim : {6.f, FBSLockMark::RimPx, 0.f})
