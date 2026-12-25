@@ -37,7 +37,22 @@
 		"echo_marks_legendaire": "item_echo_marks_legendaire",
 		"zero_point": "item_zero_point",
 		"citadel_gravity": "item_citadel_gravity",
-		"crown_pyres": "item_crown_pyres"
+		"crown_pyres": "item_crown_pyres",
+		"bouclier_rancune_pvp": "item_bouclier_rancune_pvp",
+		"pas_fossoyeur_pvp": "item_pas_fossoyeur_pvp",
+		"relais_foule_pvp": "item_relais_foule_pvp",
+		"sabots_foudre_pvp": "item_sabots_foudre_pvp",
+		"dernier_elan_pvp": "item_dernier_elan_pvp",
+		"coup_de_grace_pvp": "item_coup_de_grace_pvp",
+		"competence_voisine_pvp": "item_competence_voisine_pvp",
+		"sceau_ultime_pvp": "item_sceau_ultime_pvp",
+		"garde_brisee_pvp": "item_garde_brisee_pvp",
+		"bouclier_dernier_coup_pvp": "item_bouclier_dernier_coup_pvp",
+		"ecorce_vive_pvp": "item_ecorce_vive_pvp",
+		"pacte_sang_pvp": "item_pacte_sang_pvp",
+		"poche_profonde_pvp": "item_poche_profonde_pvp",
+		"pari_combat_pvp": "item_pari_combat_pvp",
+		"sablier_fele_pvp": "item_sablier_fele_pvp"
 	},
 	"hero_kits": ["attack", "skill", "ultimate", "passive"],
 	"heroes": {
