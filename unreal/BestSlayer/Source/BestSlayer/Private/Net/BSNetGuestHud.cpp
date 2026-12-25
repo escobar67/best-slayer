@@ -737,26 +737,6 @@ void UBSNetGuestHudWidget::Ribbon(const FGeometry& Geo, FSlateWindowElementList&
 	}
 }
 
-int32 UBSNetGuestHudWidget::PaintStagger(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Top) const
-{
-	using namespace BSHudPaint;
-	using namespace BSNetGuestHudImpl;
-	// Déséquilibre du boss : ivoire qui monte, blanc pendant l'étourdissement, la fenêtre où frapper
-	const float A = HudAlpha();
-	const float Cx = Geo.GetLocalSize().X * 0.5f;
-	const float W = Tuning.StaggerWidthPx * S;
-	const float H = FMath::Max(Tuning.StaggerHeightPx * S, 3.f);
-	const bool bStun = BossBar.IsStunned();
-	Box(Out, Layer, Geo, FVector2f(Cx - W * 0.5f, Top), FVector2f(W, H), WithAlpha(Palette::BossBack, 0.9f * A));
-	Box(Out, Layer + 1, Geo, FVector2f(Cx - W * 0.5f, Top), FVector2f(W * BossBar.StaggerRatio(), H), WithAlpha(bStun ? FLinearColor::White : Palette::BossTrail, A));
-	Frame(Out, Layer + 2, Geo, FVector2f(Cx - W * 0.5f, Top), FVector2f(W, H), FMath::Max(1.f, S), WithAlpha(Palette::BossFrame, 0.7f * A));
-	if (bStun)
-	{
-		TextCentered(Out, Layer + 3, Geo, Cx, Top + H + 4.f * S, Say(BS_TR("ÉTOURDI")), Readable(TitleFont, 22.f, S, BasePx), WithAlpha(FLinearColor::White, A), 2.f * S);
-	}
-	return Layer + 4;
-}
-
 int32 UBSNetGuestHudWidget::PaintHurt(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const FBSNetGuestWorld& World) const
 {
 	using namespace BSHudPaint;
@@ -829,66 +809,19 @@ int32 UBSNetGuestHudWidget::PaintGauges(const FGeometry& Geo, FSlateWindowElemen
 	return Canvas.LastLayer();
 }
 
-int32 UBSNetGuestHudWidget::PaintBossBar(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float& OutBottom) const
+int32 UBSNetGuestHudWidget::PaintBossBar(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float& OutBottom) const
 {
 	using namespace BSHudPaint;
 	using namespace BSNetGuestHudImpl;
-	const float Cx = Geo.GetLocalSize().X * 0.5f;
+	FBSRunHudBoss Bar = FBSRunHudBoss::From(BSLangue::ShowKept(BossName), Tuning);
+	Bar.Fill = FBSHudReading::Ink(Danger(Palette::BossFill));
+	Bar.FillTop = FBSHudReading::Ink(Danger(Palette::BossFillTop));
+	Bar.bDead = Foe->IsDead();
+	Bar.bReduceMotion = bReduceMotion;
+	Bar.bPhotosensitive = bPhotosensitive;
+	Bar.Clock = Clock;
 	// Se remplit sous les yeux du joueur, pendant que le reste du HUD est encore effacé
-	const float BarA = Fade.Alpha() * HudOpacity * ShownK;
-	const FSlateFontInfo NameF = Readable(TitleFont, 30.f, S, BasePx);
-	const FVector2f NameSize = TextCentered(Out, Layer, Geo, Cx, 6.f * S, Say(BSLangue::ShowKept(BossName)), NameF, WithAlpha(FLinearColor(FColor(255, 217, 153)), BarA), 2.f * S);
-	const float W = Tuning.BossBarWidthPx * S;
-	const float H = Tuning.BossBarHeightPx * S;
-	const float X0 = Cx - W * 0.5f;
-	const float Y0 = 6.f * S + NameSize.Y + 6.f * S;
-	const float Inset = 3.f * S;
-	const float InnerW = W - 2.f * Inset;
-	const auto Flat = [](const TArray<FVector2f>& Poly, const FLinearColor& C)
-	{
-		TArray<FLinearColor> Cols;
-		Cols.Init(C, Poly.Num());
-		return Cols;
-	};
-	const TArray<FVector2f> Outer = BossShape(X0, Y0, W, H, 0.f);
-	const TArray<FVector2f> Inner = BossShape(X0, Y0, W, H, Inset);
-	ConvexFill(Out, Layer, Geo, Outer, Flat(Outer, WithAlpha(Palette::BossBack, BarA)));
-	if (BossBar.TrailRatio() > BossBar.Shown() + 0.0005f)
-	{
-		const TArray<FVector2f> Trail = ClipX(Inner, X0 + Inset + InnerW * BossBar.Shown(), X0 + Inset + InnerW * BossBar.TrailRatio());
-		ConvexFill(Out, Layer + 1, Geo, Trail, Flat(Trail, WithAlpha(Palette::BossTrail, 0.9f * BarA)));
-	}
-	if (InnerW * BossBar.Shown() > 0.5f)
-	{
-		const TArray<FVector2f> Life = ClipX(Inner, X0 + Inset, X0 + Inset + InnerW * BossBar.Shown());
-		TArray<FLinearColor> Cols;
-		for (const FVector2f& P : Life)
-		{
-			Cols.Add(WithAlpha(FMath::Lerp(Palette::BossFillTop, Palette::BossFill, FMath::Clamp((P.Y - Y0) / H * 1.6f, 0.f, 1.f)), BarA));
-		}
-		ConvexFill(Out, Layer + 2, Geo, Life, Cols);
-		if (BossBar.HitFlash() > 0.f) { ConvexFill(Out, Layer + 3, Geo, Life, Flat(Life, FLinearColor(1.f, 1.f, 1.f, 0.35f * BossBar.HitFlash() * BarA))); }
-	}
-	TArray<FVector2f> Rim = Outer;
-	Rim.Add(Outer[0]);
-	Lines(Out, Layer + 4, Geo, Rim, FMath::Max(1.5f * S, 1.f), WithAlpha(Palette::BossFrame, BarA));
-	BossGuard(Out, Layer + 4, Geo, X0, Y0, W, H, Inset, S, BossBar, Tuning.BossGuardHatchPx, BarA);
-	for (int32 i = 0; i < BossBar.Anchors().Num(); ++i)
-	{
-		const FVector2f At(X0 + Inset + InnerW * BossBar.Anchors()[i], Y0 + H * 0.5f);
-		const bool bCrossed = i < BossBar.Phase() - 1;
-		const FVector2f Notch(3.f * S, H + 8.f * S);
-		Box(Out, Layer + 5, Geo, At - Notch * 0.5f, Notch, WithAlpha(bCrossed ? Palette::BossBack : Palette::BossTrail, BarA));
-		if (BossBar.MarkerBurst(i) > 0.f)
-		{
-			const float Burst = BossBar.MarkerBurst(i);
-			const FVector2f Wide(FMath::Lerp(10.f, 3.f, Burst) * S, H + FMath::Lerp(46.f, 8.f, Burst) * S);
-			Box(Out, Layer + 6, Geo, At - Wide * 0.5f, Wide, WithAlpha(Palette::BossTrail, Burst * BarA));
-		}
-	}
-	OutBottom = Y0 + H + (BossBar.IsStunned() ? 58.f : 34.f) * S;
-	BossGuardLabel(Out, Layer + 7, Geo, X0, Y0, W, H, S, BossBar, Readable(TitleFont, 15.f, S, BasePx), BarA);
-	return Foe->IsDead() ? Layer + 9 : PaintStagger(Geo, Out, Layer + 9, S, Y0 + H + 10.f * S);
+	return FBSHudReading::PaintBoss(Out, Layer, Geo, Bar, BossBar, Fade.Alpha() * HudOpacity * ShownK, HudAlpha(), HudScale, Reading.BossText, OutBottom);
 }
 
 BSHudGuides::FStyle UBSNetGuestHudWidget::GuideStyle(float S) const
@@ -960,7 +893,7 @@ int32 UBSNetGuestHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementLi
 	const FText Time = Say(Clocked);
 	Text(Out, Layer, Geo, FVector2f(Right - Measure(Time, ClockF).X, 28.f * S), Time, ClockF, WithAlpha(Palette::Ivory, 0.9f * A));
 	if (!Now.Shop.bOpen) { BSHudGuides::PaintStreak(Geo, Out, Layer, Now.Streak, Now.StreakS / BSMatchRules::StreakGap, GuideStyle(S)); } // l'étal prend la place de la série
-	if (bBossUp) { return PaintBossBar(Geo, Out, Layer, S, OutBottom); }
+	if (bBossUp) { return PaintBossBar(Geo, Out, Layer, OutBottom); }
 
 	const FBSWaveLine& L = Wave.Line();
 	const FString Line = BSHudWords::Wave(L, Now.bBossNext || L.Kind == EBSWaveLineKind::BreakFinal, Now.Special);

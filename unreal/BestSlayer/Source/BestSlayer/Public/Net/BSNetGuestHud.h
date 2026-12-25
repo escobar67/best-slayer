@@ -136,8 +136,7 @@ private:
 	int32 PaintTop(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const FBSNetGuestWorld& World, float& OutBottom) const;
 	/** Jauge du convoi et ce qu'elle demande ; rend le bas du dessin. */
 	float PaintEscort(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Top, const FBSNetGuestWorld& World) const;
-	int32 PaintBossBar(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float& OutBottom) const;
-	int32 PaintStagger(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Top) const;
+	int32 PaintBossBar(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float& OutBottom) const;
 	int32 PaintBanners(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const FBSNetGuestWorld& World, float Above) const;
 	/** Étal du Marchand Louche, ou invite d'interaction : ce que ce joueur a au contact. */
 	int32 PaintStall(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const FBSNetGuestWorld& World) const;

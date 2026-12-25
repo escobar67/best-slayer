@@ -169,7 +169,6 @@ private:
 	int32 PaintChoice(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Top, float A) const;
 	int32 PaintDown(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const ABSMatchDirector& D) const;
 	int32 PaintHurt(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S) const;
-	int32 PaintStagger(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Top) const;
 	UFUNCTION() void HandleStagger(float Value, float Maximum);
 	UFUNCTION() void HandleStaggered();
 	void HandleHurt(const FVector& From);

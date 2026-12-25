@@ -193,3 +193,16 @@ int32 FBSHudReading::PaintCaptions(FSlateWindowElementList& Out, int32 Layer, co
 	Captions.PaintOver(Canvas, BSRunHudGauges::Room(Canvas.Width(), Layout, Zoom), Zoom, Pawn->GetActorLocation(), static_cast<float>(Player->GetControlRotation().Yaw), Alpha);
 	return Canvas.LastLayer();
 }
+
+FBSMenuColor FBSHudReading::Ink(const FLinearColor& Color) { return BSHudReadingDetail::Shown(Color); }
+
+int32 FBSHudReading::PaintBoss(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, const FBSRunHudBoss& Bar, const FBSBossBarModel& Model, float Alpha, float Under,
+	float Zoom, FBSTextFit::FMemory& Memory, float& OutBottom)
+{
+	const float K = FMath::Max(Zoom, 0.1f);
+	const FBSComfort Comfort = BSComfort::Get();
+	OutBottom = Bar.Bottom(K) * BSHudPaint::Scale1080(Geo);
+	FBSMenuSlateCanvas Canvas(Out, Layer, Geo, nullptr);
+	FBSTextFit::Run(Canvas, Comfort.TextScale, Comfort.bContrast, Memory, [&](IBSMenuCanvas& C) { Bar.Paint(C, Model, Alpha, Under, K); });
+	return Canvas.LastLayer();
+}
