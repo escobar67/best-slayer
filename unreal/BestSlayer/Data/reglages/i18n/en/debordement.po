@@ -418,3 +418,15 @@ msgstr "Enemy items"
 
 msgid "Aucun objet spécial en face pour l’instant."
 msgstr "The enemy team has no special items yet."
+
+msgid "Envoyer chez eux"
+msgstr "Send to their half"
+
+msgid "Monstres"
+msgstr "Monsters"
+
+msgid "Malédictions"
+msgstr "Curses"
+
+msgid "Champions"
+msgstr "Champions"

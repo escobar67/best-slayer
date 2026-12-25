@@ -1,12 +1,41 @@
 {
-  "_doc": "Écran de chargement : cinq astuces propres à Unreal, la 10e sur la Frappe au rebond, la 11e sur le verrouillage de cible, 12 à 14 sur l'Arpenteur, le Bourdon et le Glaneur (BSMenuLoading::TipLine). first_offers (U12) : joueur neuf, ses `openings` premiers choix s'ouvrent seuls après `calm_s` secondes de calme entre deux vagues, puis la réserve est expliquée une fois ; `max_matches` : parties finies au-delà desquelles on n'aide plus. comfort (U7, U15) : hud_calm_* = secondes sans combat, départ et retour du HUD ; hold_latch_s = appui à partir duquel « Appuyer » garde l'attaque tenue. announce_queue (U7) : file d'annonces du haut (temps de lecture, oubli, temps à l'écran quand une autre attend ; boss_rest_s = répit sans coup de boss avant une annonce ordinaire). sound_captions (U15) : sons de danger écrits à l'écran ; cue = déclencheur d'audio_cues.json, suivi de @ennemi si la ligne ne vaut que pour lui, rank = priorité (3 : boss ; 2 : danger proche ; 1 : le reste). foe_bars (I1) : barres de vie au-dessus des ennemis, en solo, coop et PvP. max = barres à la fois : l'ennemi visé d'abord, puis les Élites, ceux qui chargent un coup, puis les derniers frappés pendant hit_s ; keep_s = avance d'une barre déjà montrée ; largeur = corps à l'écran × body_k entre min_px et max_px ; gap_px = vide entre deux barres, lift_px = montée permise pour l'obtenir ; aim_px = marge autour du viseur.",
+  "_doc": "Écran de chargement : cinq astuces propres à Unreal, la 10e sur la Frappe au rebond, la 11e sur le verrouillage de cible, 12 à 14 sur l'Arpenteur, le Bourdon et le Glaneur (BSMenuLoading::TipLine). first_offers (U12) : joueur neuf, ses `openings` premiers choix s'ouvrent seuls après `calm_s` secondes de calme entre deux vagues, puis la réserve est expliquée une fois ; `max_matches` : parties finies au-delà desquelles on n'aide plus. comfort (U7, U15) : hud_calm_* = secondes sans combat, départ et retour du HUD ; hold_latch_s = appui à partir duquel « Appuyer » garde l'attaque tenue. announce_queue (U7) : file d'annonces du haut (temps de lecture, oubli, temps à l'écran quand une autre attend ; boss_rest_s = répit sans coup de boss avant une annonce ordinaire). sound_captions (U15) : sons de danger écrits à l'écran ; cue = déclencheur d'audio_cues.json, suivi de @ennemi si la ligne ne vaut que pour lui, rank = priorité (3 : boss ; 2 : danger proche ; 1 : le reste). foe_bars (I1) : barres de vie au-dessus des ennemis, en solo, coop et PvP. max = barres à la fois : l'ennemi visé d'abord, puis les Élites, ceux qui chargent un coup, puis les derniers frappés pendant hit_s ; keep_s = avance d'une barre déjà montrée ; largeur = corps à l'écran × body_k entre min_px et max_px ; gap_px = vide entre deux barres, lift_px = montée permise pour l'obtenir ; aim_px = marge autour du viseur. pvp_hud.sends (I8) : menu d'envois du Débordement en deux temps, une famille puis un envoi ; families = familles dans l'ordre des directions de la croix (gauche, haut, droite), quatre envois au plus chacune ; tailles en px, base 1080. Sans `families`, une seule grille.",
   "_nouveau": [
     "first_offers",
     "comfort",
     "announce_queue",
     "sound_captions",
-    "foe_bars"
+    "foe_bars",
+    "pvp_hud.sends"
   ],
+  "pvp_hud": {
+    "sends": {
+      "left_px": 48,
+      "bottom_px": 40,
+      "width_px": 696,
+      "cell_h_px": 150,
+      "gap_px": 8,
+      "icon_px": 80,
+      "detail_h_px": 98,
+      "price_px": 28,
+      "name_px": 20,
+      "effect_px": 20,
+      "families": [
+        {
+          "id": "foes",
+          "kinds": ["pack", "barrage", "petards", "wall"]
+        },
+        {
+          "id": "curses",
+          "kinds": ["gift", "curse_fog", "curse_heavy"]
+        },
+        {
+          "id": "elites",
+          "kinds": ["champion", "miniboss"]
+        }
+      ]
+    }
+  },
   "foe_bars": {
     "max": 7,
     "hit_s": 2.5,

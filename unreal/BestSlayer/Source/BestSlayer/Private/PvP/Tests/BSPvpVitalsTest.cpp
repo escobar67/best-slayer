@@ -7,6 +7,7 @@
 
 #include "BSPvpMatchUtil.h"
 #include "BSPvpRecorder.h"
+#include "../../Tests/BSCrowdField.h"
 #include "Hero/Common/BSHeroStats.h"
 #include "PvP/BSPvpCombatRules.h"
 #include "PvP/BSPvpDuel.h"
@@ -17,7 +18,7 @@ namespace BSPvpVitalsUtil
 {
 	inline FBSPvpVitals Make()
 	{
-		return FBSPvpVitals(FBSPvpVitalsConfig::Load(BSPvpTestData::Hud(), FBSHudTuning()), BSPvpRec::Texts(), FBSMenuColor::Hex(0xBCD0E6), FBSMenuColor::Hex(0xE8A25A));
+		return FBSPvpVitals(FBSPvpVitalsConfig::Load(BSPvpTestData::TunedHud(), FBSHudTuning()), BSPvpRec::Texts(), FBSMenuColor::Hex(0xBCD0E6), FBSMenuColor::Hex(0xE8A25A));
 	}
 	inline FBSPvpVitalsFrame Frame()
 	{
@@ -31,13 +32,32 @@ namespace BSPvpVitalsUtil
 		F.Abilities[0] = FBSPvpAbility{1.f, Icon("dash"), TEXT("MAJ"), false};
 		F.Abilities[1] = FBSPvpAbility{0.4f, Icon("skill"), TEXT("CLIC D"), false};
 		F.Abilities[2] = FBSPvpAbility{0.72f, Icon("ult"), TEXT("E"), true};
-		F.Monsters.Add(FBSPvpMonsterBar{1, {820.f, 430.f}, 0.6f, 62.f, false, false, false});
-		F.Monsters.Add(FBSPvpMonsterBar{2, {1130.f, 400.f}, 0.8f, 96.f, true, true, false});
-		F.Monsters.Add(FBSPvpMonsterBar{3, {700.f, 380.f}, 1.f, 58.f, false, false, false});
+		const auto Foe = [&F](uint32 Key, float X, float Y, float Life, bool bElite)
+		{
+			FBSRunHudFoe& M = F.Monsters.AddDefaulted_GetRef();
+			M.Key = Key;
+			M.X = X;
+			M.Y = Y;
+			M.Health = Life;
+			M.Near = 0.8f;
+			M.BodyW = 60.f;
+			M.BodyH = 130.f;
+			M.bElite = bElite;
+		};
+		Foe(1, 820.f, 430.f, 0.6f, false);
+		Foe(2, 1130.f, 400.f, 0.8f, true);
+		Foe(3, 700.f, 380.f, 1.f, false);
+		F.Monsters[1].bSent = true;
+		F.Monsters[1].Tint = FBSMenuColor::Hex(0xE8A25A);
 		return F;
 	}
+	inline bool Shows(const FBSPvpVitals& V, uint32 Key)
+	{
+		for (const FBSFoeBars::FBar& B : V.Board.FoeBars().All()) { if (B.Foe.Key == Key) { return B.Fade > 0.f; } }
+		return false;
+	}
 	/** HUD complet (bandeau et combat) à trois largeurs : rien hors cadre, rien de superposé. */
-	inline bool Fits(const FBSPvpVitals& V, const FBSPvpHud& Hud, const char* Name)
+	inline bool Fits(const FBSPvpVitals& V, const FBSPvpHud& Hud, const char* Name, float Shot = 1920.f)
 	{
 		for (const float W : {1920.f, 1440.f, 2520.f})
 		{
@@ -45,9 +65,9 @@ namespace BSPvpVitalsUtil
 			V.DrawWorld(C);
 			BSPvpHudView::Draw(C, Hud);
 			V.DrawScreen(C);
-			if (W == 1920.f) { C.Save(Name); }
+			if (W == Shot) { C.Save(Name); }
 			const auto Whole = [&](IBSPvpCanvas& Out) { V.DrawWorld(Out); BSPvpHudView::Draw(Out, Hud); V.DrawScreen(Out); };
-			const FString Grown = BSPvpRec::GrownFault(W, Whole, Name);
+			const FString Grown = BSPvpRec::GrownFault(W, Whole, Name, Shot);
 			if (!Grown.IsEmpty())
 			{
 				std::printf("        %s @%d, texte réglé : %s\n", Name, static_cast<int>(W), *Grown);
@@ -66,15 +86,20 @@ namespace BSPvpVitalsUtil
 
 BS_TEST(FBSPvpVitalsPlacesTest, "BestSlayer.PvP.CombatPlaces")
 {
-	// Arrange : le bandeau du PvP suppose ces places quand personne ne les lui donne
-	const FBSPvpVitals V = BSPvpVitalsUtil::Make();
-	const FBSPvpHudConfig Cfg = FBSPvpHudConfig::Load(BSPvpTestData::Hud());
-	// Assert
-	BS_NEAR("vie : gauche", V.VitalsRect().X, Cfg.Curses.VitalsX, 0.6);
-	BS_NEAR("vie : haut", V.VitalsRect().Y - 1080.f, Cfg.Curses.VitalsUp, 0.6);
-	BS_NEAR("vie : largeur", V.VitalsRect().W, Cfg.Curses.VitalsW, 0.6);
-	BS_NEAR("capacités : gauche", 1920.f - V.SkillsRect(1920.f).X, Cfg.Rancune.SkillsRightPx, 0.6);
-	BS_NEAR("capacités : bas", 1080.f - V.SkillsRect(1920.f).Bottom(), Cfg.Rancune.SkillsBottomPx, 0.6);
+	// Arrange / Act / Assert : le bloc du héros est celui du solo, à toute largeur ; la Rancune prolonge la rangée
+	const FBSRunHudGaugeLayout Solo;
+	const FBSPvpHud Hud(FBSPvpHudConfig::Load(BSPvpTestData::TunedHud()), BSPvpRec::Texts(), FBSMenuColor::Hex(0xBCD0E6), FBSMenuColor::Hex(0xE8A25A), TArray<FString>());
+	for (const float W : {1920.f, 1440.f, 2520.f})
+	{
+		const FBSMenuRect Block = FBSPvpVitals::Block(W);
+		BS_NEAR("lame du solo : gauche", Block.X, BSRunHudGauges::Room(W, Solo, 1.f).X, 0.01);
+		BS_NEAR("lame du solo : haut", Block.Y, BSRunHudGauges::Room(W, Solo, 1.f).Y, 0.01);
+		const FBSMenuRect Ult = FBSPvpVitals::Slot(W, 2);
+		const FBSMenuRect Grudge = BSPvpHudView::RancuneRect(W, Hud);
+		BS_NEAR("même rangée", Grudge.Y, Ult.Y, 0.01);
+		BS_NEAR("même taille", Grudge.W, Ult.W, 0.01);
+		BS_TRUE("après l'ultime", Grudge.X > Ult.Right());
+	}
 	BS_TRUE("icône propre au héros", FBSPvpVitalsConfig::IconOf(BSPvpTestData::Hud(), TEXT("severe"), TEXT("skill")) == TEXT("v3/icon_severe_skill.png"));
 	BS_TRUE("dash commun", FBSPvpVitalsConfig::IconOf(BSPvpTestData::Hud(), TEXT("severe"), TEXT("dash")) == TEXT("v3/icon_dash.png"));
 	BS_PASS;
@@ -85,7 +110,7 @@ BS_TEST(FBSPvpVitalsPlayTest, "BestSlayer.PvP.CombatAffichage")
 	// Arrange
 	FBSPvpVitals V = BSPvpVitalsUtil::Make();
 	BSPvpMatchUtil::FWorld World(BSPvpMatchUtil::Setup(700.f));
-	FBSPvpHud Hud(FBSPvpHudConfig::Load(BSPvpTestData::Hud()), BSPvpRec::Texts(), FBSMenuColor::Hex(0xBCD0E6), FBSMenuColor::Hex(0xE8A25A), TArray<FString>());
+	FBSPvpHud Hud(FBSPvpHudConfig::Load(BSPvpTestData::TunedHud()), BSPvpRec::Texts(), FBSMenuColor::Hex(0xBCD0E6), FBSMenuColor::Hex(0xE8A25A), TArray<FString>());
 	FBSPvpHudFrame Seen;
 	Seen.BossName = BS_TR("Le Contremaître");
 	Seen.Players.Add({1, TEXT("Fantassin"), false, {}});
@@ -106,15 +131,15 @@ BS_TEST(FBSPvpVitalsPlayTest, "BestSlayer.PvP.CombatAffichage")
 	// Act / Assert : en combat
 	Run(1.f);
 	BS_NEAR("secondes estimées sur la vitesse", V.Cells[1].LeftS, (1.f - F.Abilities[1].Ready) * 8.f, 0.25);
-	BS_FALSE("un monstre intact ne montre pas sa vie", FBSPvpVitals::IsBarShown(1.f, V.Monsters[2].bTouched, false));
-	BS_TRUE("une Élite, toujours", FBSPvpVitals::IsBarShown(1.f, false, true));
-	F.Monsters[0].Ratio = 0.3f;
+	BS_TRUE("un monstre intact ne montre pas sa vie", !BSPvpVitalsUtil::Shows(V, 3));
+	BS_TRUE("une Élite, toujours", BSPvpVitalsUtil::Shows(V, 2));
+	F.Monsters[0].Health = 0.3f;
 	F.Health = 34.f;
 	F.HurtAgeS = 0.1f;
 	F.HurtRad = 0.9f;
 	F.bAimed = true;
 	Run(0.1f);
-	BS_TRUE("la traînée garde l'ancienne vie", V.Monsters[0].Trail > 0.55f);
+	BS_TRUE("frappé : sa vie se montre", BSPvpVitalsUtil::Shows(V, 1));
 	BS_TRUE("combat : tout tient", BSPvpVitalsUtil::Fits(V, Hud, "combat"));
 	// Forge : sa touche suit les cartes en réserve, ou prend leur place
 	BSPvpRec::FCanvas Poor;
@@ -156,7 +181,7 @@ BS_TEST(FBSPvpVitalsPlayTest, "BestSlayer.PvP.CombatAffichage")
 			const FBSMenuPoint At = FBSPvpVitals::ThreatAt(W, FVector2D(FMath::Cos(Turn), FMath::Sin(Turn)));
 			const FBSMenuRect Room{At.X - 30.f, At.Y - 30.f, 60.f, 60.f};
 			const auto Hits = [&Room](const FBSMenuRect& R) { return Room.X < R.Right() && R.X < Room.Right() && Room.Y < R.Bottom() && R.Y < Room.Bottom(); };
-			BS_FALSE("flèche hors de la vie et des capacités", Hits(V.VitalsRect()) || Hits(V.SkillsRect(W)));
+			BS_FALSE("flèche hors de la vie et des capacités", Hits(FBSPvpVitals::Block(W)));
 			BS_TRUE("flèche dans l'image, hors du viseur", Room.X > 0.f && Room.Right() < W && FMath::Square(At.X - W * 0.5f) + FMath::Square(At.Y - 540.f) > 230.f * 230.f);
 		}
 	}
@@ -189,8 +214,6 @@ BS_TEST(FBSPvpVitalsPlayTest, "BestSlayer.PvP.CombatAffichage")
 	BS_TRUE("l'étourdissement est écrit", Stunned.HasText(TEXT("ÉTOURDI")) && !Stunned.HasText(TEXT("DÉSÉQUILIBRE")));
 	BS_TRUE("étourdi : tout tient", BSPvpVitalsUtil::Fits(V, Hud, "combat_boss_etourdi"));
 	V.Boss.SetStagger(0.f, 100.f);
-	const FBSPvpVitalsConfig Look = FBSPvpVitalsConfig::Load(BSPvpTestData::Hud(), FBSHudTuning());
-	BS_TRUE("sa vie n'est pas rouge", Look.BossFill.R - Look.BossFill.B < 0.12f && Look.BossTop.R - Look.BossTop.B < 0.12f);
 	// À terre, puis question d'abandon
 	F.bDown = true;
 	F.BackS = 6.4f;
@@ -205,6 +228,73 @@ BS_TEST(FBSPvpVitalsPlayTest, "BestSlayer.PvP.CombatAffichage")
 	V.DrawScreen(C);
 	C.Save("combat_abandon");
 	BS_TRUE("les deux réponses sont écrites", C.HasText(TEXT("Oui, abandonner")) && C.HasText(TEXT("Non, continuer")));
+	BS_PASS;
+}
+
+BS_TEST(FBSPvpCrowdTest, "BestSlayer.PvP.FouleLisible")
+{
+	// Arrange : trente monstres devant le héros, les mêmes qu'en solo, un sur six envoyé par l'adversaire
+	for (const float W : {1920.f, 1440.f})
+	{
+		FBSPvpVitals V = BSPvpVitalsUtil::Make();
+		FBSPvpVitalsFrame F = BSPvpVitalsUtil::Frame();
+		F.Monsters = BSCrowdField::Foes(W);
+		F.Hero = FBSMenuRect{W * 0.5f - 96.f, 540.f, 136.f, 440.f};
+		F.Reticle = FBSMenuPoint{W * 0.5f, 540.f};
+		for (int32 I = 0; I < F.Monsters.Num(); I += 6)
+		{
+			F.Monsters[I].bSent = true;
+			F.Monsters[I].Tint = V.SentTint(false);
+		}
+		F.Offers = 2;
+		F.Purse = {{TEXT("astral/res_or.png"), 1245}, {TEXT("astral/res_ferrite.png"), 104}};
+		V.Update(0.016f, F);
+		for (int32 I = 0; I < F.Monsters.Num(); I += 2) { F.Monsters[I].Health *= 0.8f; }
+		V.StartBoss({0.66f, 0.33f}, 0.f);
+		F.bBoss = true;
+		F.BossMaxHealth = 4000.f;
+		F.BossHealth = 2300.f;
+		F.BossName = BS_TR("Le Contremaître");
+		for (int32 I = 0; I < 20; ++I) { V.Update(0.05f, F); }
+		V.Boss.SetStagger(45.f, 100.f);
+		TArray<FString> Known;
+		for (const FBSPvpHintConfig& H : FBSPvpHudConfig::Load(BSPvpTestData::TunedHud()).Hints) { Known.Add(FBSPvpGuide::FlagOf(H.Id)); }
+		FBSPvpHud Hud(FBSPvpHudConfig::Load(BSPvpTestData::TunedHud()), BSPvpRec::Texts(), FBSMenuColor::Hex(0xBCD0E6), FBSMenuColor::Hex(0xE8A25A), Known);
+		BSPvpMatchUtil::FWorld World(BSPvpMatchUtil::Setup(700.f));
+		FBSPvpHudFrame Seen;
+		Seen.BossName = F.BossName;
+		Seen.Players.Add({1, TEXT("Fantassin"), false, {}});
+		Seen.Players.Add({2, TEXT("Sévère"), true, {W * 0.5f + 420.f, 470.f}});
+		const auto Play = [&](int32 Frames)
+		{
+			for (int32 I = 0; I < Frames; ++I)
+			{
+				World.Match.SetHeroes(World.Heroes);
+				World.Match.Step(BSPvpMatchUtil::Dt, World.Ground, TArray<FVector2D>());
+				World.Clear(EBSPvpTeam::Rouge, 1);
+				Hud.Update(BSPvpMatchUtil::Dt, World.Match, World.Match.TakeEvents(), Seen);
+				Hud.bBoss = true;
+			}
+		};
+		Play(600);
+		// Act / Assert : les mêmes barres que le solo, triées et séparées
+		const int32 Shown = BSCrowdField::Shown(V.Board.FoeBars());
+		BS_TRUE("quelques barres utiles", Shown > 0 && Shown <= V.Cfg.Run.Foes.Max);
+		BS_EQ("aucune n'en touche une autre", BSCrowdField::Touching(V.Board.FoeBars()), 0);
+		BS_TRUE("foule et boss : tout tient", BSPvpVitalsUtil::Fits(V, Hud, W == 1920.f ? "pvp_foule" : "pvp_foule_4x3", W));
+		// Les deux temps du menu d'envois en pleine foule : il prend la place du niveau et de la bourse
+		F.bSendsOpen = true;
+		V.Update(0.016f, F);
+		Hud.OpenMenu(true);
+		Play(30);
+		BS_TRUE("familles en combat : tout tient", BSPvpVitalsUtil::Fits(V, Hud, W == 1920.f ? "pvp_foule_familles" : "pvp_foule_familles_4x3", W));
+		Hud.PressDigit(World.Match, 0);
+		Play(10);
+		BS_TRUE("envois en combat : tout tient", BSPvpVitalsUtil::Fits(V, Hud, W == 1920.f ? "pvp_foule_envois" : "pvp_foule_envois_4x3", W));
+		Hud.PressDigit(World.Match, 3);
+		Play(10);
+		BS_TRUE("après l'envoi : tout tient", BSPvpVitalsUtil::Fits(V, Hud, W == 1920.f ? "pvp_foule_recharge" : "pvp_foule_recharge_4x3", W));
+	}
 	BS_PASS;
 }
 
@@ -229,7 +319,7 @@ BS_TEST(FBSPvpCaptionsTest, "BestSlayer.PvP.SonsEcrits")
 	// Assert
 	BS_FALSE("option coupée : rien", Off.HasText(TEXT("Un ennemi arme son coup, à droite")));
 	BS_TRUE("option active : le son et son côté", On.HasText(TEXT("Un ennemi arme son coup, à droite")));
-	const FBSPvpHud Hud(FBSPvpHudConfig::Load(BSPvpTestData::Hud()), BSPvpRec::Texts(), FBSMenuColor::Hex(0xBCD0E6), FBSMenuColor::Hex(0xE8A25A), TArray<FString>());
+	const FBSPvpHud Hud(FBSPvpHudConfig::Load(BSPvpTestData::TunedHud()), BSPvpRec::Texts(), FBSMenuColor::Hex(0xBCD0E6), FBSMenuColor::Hex(0xE8A25A), TArray<FString>());
 	BS_TRUE("tout tient, à toute taille de texte", BSPvpVitalsUtil::Fits(V, Hud, "combat_sons"));
 	BS_PASS;
 }
@@ -266,12 +356,6 @@ BS_TEST(FBSPvpNearTest, "BestSlayer.PvP.PresDuViseur")
 	BS_TRUE("la compétence revient sous les yeux", Near().Images.Num() == Before + 1 && Near().Images.Contains(F.Abilities[1].Icon));
 	for (int32 I = 0; I < 120; ++I) { V.Update(0.016f, F); }
 	BS_EQ("puis elle s'efface", Near().Images.Num(), Before);
-	// La vie ne s'y montre qu'après un coup
-	const int32 Calm = Near().Triangles;
-	F.HurtAgeS = 0.1f;
-	F.HurtRad = 0.f;
-	for (int32 I = 0; I < 12; ++I) { V.Update(0.016f, F); }
-	BS_TRUE("vie sous le viseur après un coup", Near().Triangles > Calm);
 	BS_PASS;
 }
 

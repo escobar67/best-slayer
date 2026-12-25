@@ -234,7 +234,7 @@ BS_TEST(FBSNetDuelItemsBack, "BestSlayer.NetDuel.ObjetsApresCoupure")
 	FBSPvpAuras Host, Guest;
 	const FBSPvpCards Cards = BSPvpItemsKit::Cards();
 	BSPvpMatchUtil::FWorld World(BSPvpMatchUtil::Setup(0.f));
-	FBSPvpHud Hud(FBSPvpHudConfig::Load(BSPvpTestData::Hud()), FBSMenuTexts(), FBSMenuColor::Hex(0xBCD0E6), FBSMenuColor::Hex(0xE8A25A), TArray<FString>());
+	FBSPvpHud Hud(FBSPvpHudConfig::Load(BSPvpTestData::TunedHud()), FBSMenuTexts(), FBSMenuColor::Hex(0xBCD0E6), FBSMenuColor::Hex(0xE8A25A), TArray<FString>());
 	FBSPvpHudFrame Frame;
 	Frame.LocalSlot = 1;
 	for (int32 Slot = 1; Slot <= 4; ++Slot) { Frame.Players.Add({Slot, FString(TEXT("J")) + FString::FromInt(Slot), false, {}}); }

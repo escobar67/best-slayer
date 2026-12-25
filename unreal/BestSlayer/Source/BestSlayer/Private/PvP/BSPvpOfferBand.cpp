@@ -1,6 +1,7 @@
 #include "PvP/BSPvpOfferBand.h"
 
 #include "PvP/BSPvpConfig.h"
+#include "PvP/BSPvpVitals.h"
 #include "UI/Hud/BSRunHudStats.h"
 #include "UI/Menus/BSMenuPause.h"
 #include "UI/Menus/BSMenuTexts.h"
@@ -8,8 +9,6 @@
 namespace BSPvpOfferBandImpl
 {
 	constexpr EBSMenuFont Tech = EBSMenuFont::Label;
-	/** Au-dessus de la vie et des capacités, comme le menu des envois (levelup_ui.gd > BAND_BOTTOM). */
-	constexpr float BottomPx = 190.f;
 	constexpr float CardW = 264.f;
 	constexpr float CardH = 112.f;
 	constexpr float GapPx = 12.f;
@@ -23,6 +22,8 @@ namespace BSPvpOfferBandImpl
 	constexpr float FadeS = 0.15f;
 	constexpr float AppearS = 0.2f;
 	constexpr float StaggerS = 0.05f;
+	/** Au-dessus de la lame de vie et des compétences, qui restent lisibles pendant le choix. */
+	float BottomY() { return FBSPvpVitals::Block(0.f).Y - 10.f; }
 	/** Cartes non choisies, et cartes sous verrou. */
 	constexpr float DimK = 0.8f;
 	constexpr float LockedK = 0.5f;
@@ -203,14 +204,14 @@ FBSMenuRect FBSPvpOfferBand::CardRect(float W, int32 Index, int32 Count)
 	using namespace BSPvpOfferBandImpl;
 	const float N = static_cast<float>(FMath::Max(Count, 1));
 	const float Row = N * CardW + (N - 1.f) * GapPx;
-	return FBSMenuRect{(W - Row) * 0.5f + (CardW + GapPx) * static_cast<float>(Index), IBSPvpCanvas::Height - BottomPx - CardH, CardW, CardH};
+	return FBSMenuRect{(W - Row) * 0.5f + (CardW + GapPx) * static_cast<float>(Index), BottomY() - CardH, CardW, CardH};
 }
 
 FBSMenuRect FBSPvpOfferBand::Bounds(float W)
 {
 	using namespace BSPvpOfferBandImpl;
 	const float Total = 3.f * CardW + 2.f * (GapPx + ColumnGap + ColumnWidth(W));
-	const float Top = IBSPvpCanvas::Height - BottomPx - CardH - LiftPx;
+	const float Top = BottomY() - CardH - LiftPx;
 	return FBSMenuRect{(W - Total) * 0.5f, Top, Total, CardH + LiftPx};
 }
 
@@ -294,7 +295,7 @@ void FBSPvpOfferBand::DrawHelp(IBSPvpCanvas& C, const FBSPvpPalette& Pal, bool b
 	const float WaitH = Waiting > 0 ? 26.f : 0.f;
 	const float H = PadPx * 2.f + 36.f + WaitH + 8.f + RowH * static_cast<float>(Helps.Num());
 	const float W = ColumnWidth(C.Width());
-	const FBSMenuRect R{CardRect(C.Width(), 0, 3).X - ColumnGap - W, IBSPvpCanvas::Height - BottomPx - H, W, H};
+	const FBSMenuRect R{CardRect(C.Width(), 0, 3).X - ColumnGap - W, BottomY() - H, W, H};
 	BSPvpDraw::Plate(C, R, 10.f, Pal, 0.92f);
 	float Y = R.Y + PadPx - 4.f;
 	const FString Title = Offer.bBoss ? Texts->Get(TEXT("pvp.band.boss")) : BSPvpText::Fill(Texts->Get(TEXT("pvp.band.level")), {{TEXT("n"), FString::FromInt(Offer.Level)}});
@@ -354,7 +355,7 @@ void FBSPvpOfferBand::DrawDetail(IBSPvpCanvas& C, const FBSPvpPalette& Pal) cons
 	const float H = 2.f * PadPx + HeadH + EffectPx * Leading * static_cast<float>(Lines.Num()) + (Values > 0 ? 8.f : 0.f) + ValueH * static_cast<float>(Values)
 		+ (Forms.Num() > 0 ? 8.f : 0.f) + SmallPx * Leading * static_cast<float>(Forms.Num());
 	const float Tall = FMath::Max(H, CardH);
-	const FBSMenuRect R{CardRect(C.Width(), 2, 3).Right() + ColumnGap, IBSPvpCanvas::Height - BottomPx - Tall, W, Tall};
+	const FBSMenuRect R{CardRect(C.Width(), 2, 3).Right() + ColumnGap, BottomY() - Tall, W, Tall};
 	BSPvpDraw::Plate(C, R, 10.f, Pal, 0.92f);
 	float Y = R.Y + PadPx - 3.f;
 	// Le nom de la carte levée : le détail dit de quoi il parle, même loin d'elle

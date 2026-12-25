@@ -67,14 +67,18 @@ struct BESTSLAYER_API FBSPvpHudConfig
 	struct FShare { float WidthPx = 560.f, HeightPx = 14.f, TextPx = 20.f; } Share;
 	struct FRancune
 	{
-		float GapPx = 18.f, SkillPx = 82.f, SkillsRightPx = 352.f, SkillsBottomPx = 58.f, AmountPx = 40.f, AmountWPx = 96.f, GainPx = 26.f;
+		float AmountPx = 40.f, GainPx = 26.f;
 		float GainS = 1.2f, GainRisePx = 46.f, PulseS = 0.35f, KeyPx = 18.f, WaitPx = 20.f;
 	} Rancune;
-	struct FCurses { float VitalsX = 65.f, VitalsUp = -113.f, VitalsW = 562.f, VitalsH = 17.f, GapPx = 22.f, SpacingPx = 8.f, HeightPx = 30.f, TextPx = 18.f; } Curses;
+	struct FCurses { float SpacingPx = 8.f, HeightPx = 30.f, TextPx = 18.f; } Curses;
+	/** Menu d'envois en deux temps (`sends`, propre à Unreal) : la famille, puis l'envoi. Sans familles : une seule grille. */
 	struct FMenu
 	{
-		float CellWPx = 134.f, CellHPx = 144.f, GapPx = 6.f, BottomPx = 182.f, LiftPx = 6.f, IconPx = 54.f, DetailHPx = 34.f, DetailGapPx = 6.f;
-		float NumberPx = 18.f, PricePx = 22.f, UnitsPx = 18.f, TagPx = 18.f, EffectPx = 20.f, OpenS = 0.18f, IdleAlpha = 0.8f, WaitingAlpha = 0.65f;
+		float LeftPx = 48.f, BottomPx = 40.f, WidthPx = 696.f, CellHPx = 150.f, GapPx = 8.f, IconPx = 80.f, HeadHPx = 42.f, DetailHPx = 98.f;
+		float PricePx = 28.f, NamePx = 20.f, TitlePx = 26.f, EffectPx = 20.f, KeyPx = 18.f, OpenS = 0.18f, IdleAlpha = 0.86f, WaitingAlpha = 0.65f;
+		/** Au plus quatre envois par famille : une direction de la croix chacun. */
+		struct FFamily { FString Id; TArray<FString> Kinds; };
+		TArray<FFamily> Families;
 	} Menu;
 	struct FMarkers { float HeightM = 2.55f, IconPx = 22.f, TextPx = 20.f, MarginPx = 48.f, RefreshS = 0.1f, EdgePadPx = 12.f, BarWPx = 72.f, BarHPx = 5.f; } Markers;
 	struct FCompact
@@ -240,9 +244,6 @@ struct BESTSLAYER_API FBSPvpHudFrame
 	/** Touche tenue : liste des objets adverses et de leurs parades ; et son nom à l'écran. */
 	bool bFoeItems = false;
 	FString FoeItemsKey = TEXT("Tab");
-	/** Places du HUD de combat (largeur 0 : place par défaut). */
-	FBSMenuRect SkillsRect;
-	FBSMenuRect VitalsRect;
 	float AnnounceBottom = 0.f;
 	/** Direction de son Fanal vue de la caméra (rad, 0 : devant, positif : à droite) ; bFanalWay faux : inconnue. */
 	bool bFanalWay = false;
@@ -258,9 +259,9 @@ struct BESTSLAYER_API FBSPvpMenuCell
 	FBSPvpMenuEntry Entry;
 	FString Name;
 	FString Effect;
-	/** Étiquette courte du refus (« MANQUE 3 »), motif long. */
-	FString Tag;
+	/** Motif du refus ; et secondes avant l'ouverture. */
 	FString Why;
+	float OpensInS = 0.f;
 	TArray<FString> AffixLabels;
 };
 
@@ -287,13 +288,18 @@ public:
 	void Update(float Dt, const FBSPvpMatch& Match, const TArray<FBSPvpEvent>& Events, const FBSPvpHudFrame& Frame);
 
 	// Touches
-	void OpenMenu(bool bOpen) { bMenuOpen = bOpen; }
+	void OpenMenu(bool bOpen);
 	bool IsMenuOpen() const { return bMenuOpen; }
 	void MoveCursor(int32 Step);
 	void CycleAffix(int32 Step);
-	/** Envoie la case choisie, ou confirme la demande d'un allié. */
-	void SendSelected(FBSPvpMatch& Match) { SendIndex(Match, Cursor); }
-	/** Touches 1 à 9. */
+	/** Touche d'envoi : ouvre la famille choisie, puis envoie la case choisie ; ou confirme la demande d'un allié. */
+	void SendSelected(FBSPvpMatch& Match);
+	/** Chiffre : la famille de ce rang, puis l'envoi de ce rang. */
+	void PressDigit(FBSPvpMatch& Match, int32 Index);
+	/** Croix de la manette (0 gauche, 1 haut, 2 droite, 3 bas) : la famille dans cette direction, puis l'envoi ; la même direction encore l'envoie. */
+	void PressWay(FBSPvpMatch& Match, int32 Way);
+	/** Recule des envois aux familles ; faux : rien à reculer, le menu se ferme. */
+	bool StepBack();
 	void SendIndex(FBSPvpMatch& Match, int32 Index);
 	/** La liste des objets adverses couvre le menu d'envois : aucune touche n'y envoie rien à l'aveugle. */
 	bool IsListing() const { return FoeItemsAmount > 0.01f; }
@@ -345,8 +351,17 @@ public:
 	bool bAffordable = false;
 	TArray<FGain> Gains;
 	float Pulse = 0.f;
+	/** Tous les envois, puis ceux de chaque famille (places dans Cells). */
 	TArray<FBSPvpMenuCell> Cells;
+	struct FFamily { FString Id; FString Name; TArray<int32> Cells; };
+	TArray<FFamily> Families;
+	/** Famille ouverte (−1 : on la choisit) et famille choisie. */
+	int32 Family = -1;
+	int32 FamilyCursor = 0;
 	int32 Cursor = 0;
+	/** Recharge commune à toute l'équipe (s) : elle s'écrit une fois, pas sur chaque case. */
+	float TeamWaitS = 0.f;
+	bool bPad = false;
 	FString Affix;
 	float MenuAmount = 0.f;
 	float PendingLeft = 0.f;
@@ -362,15 +377,16 @@ public:
 	bool bAffixClick = true;
 	/** Numéros des cases ; faux si le joueur a réglé ce chiffre sur son héros. */
 	bool bPickKeys[9] = {true, true, true, true, true, true, true, true, true};
-	FBSMenuRect SkillsRect;
-	FBSMenuRect VitalsRect;
 	float AnnounceBottom = 0.f;
 	/** Haut de la bande de cartes ouverte (FBSPvpOfferBand) ; 0 : fermée. Les messages du bas passent au-dessus. */
 	float BandTop = 0.f;
+	/** Haut de l'étal de la forge quand il monte sous le fil (4:3) ; 0 : le fil garde toutes ses lignes. */
+	float FeedBottom = 0.f;
 
 private:
 	void OnEvent(const FBSPvpEvent& E, const FBSPvpMatch& Match, const FBSPvpHudFrame& Frame);
 	void UpdateCells(const FBSPvpMatch& Match, const FBSPvpHudFrame& Frame);
+	void OpenFamily(int32 Index);
 	void UpdateFoeItems(float Dt, const FBSPvpMatch& Match, const FBSPvpHudFrame& Frame);
 	void UpdateOverflow();
 	void UpdateDanger(float Dt);
@@ -381,6 +397,8 @@ private:
 	EBSPvpTeam Team = EBSPvpTeam::Rouge;
 	int32 Slot = 1;
 	bool bMenuOpen = false;
+	/** La croix a déjà désigné la case choisie : la même direction l'envoie. */
+	bool bAimedCell = false;
 	bool bOver[2] = {false, false};
 	float OverShown[2] = {-1.0e9f, -1.0e9f};
 	float DangerT = 0.f;
@@ -408,6 +426,7 @@ namespace BSPvpHudView
 	BESTSLAYER_API float StackBottom(float W, const FBSPvpHud& Hud);
 	BESTSLAYER_API FBSMenuRect RancuneRect(float W, const FBSPvpHud& Hud);
 	BESTSLAYER_API FBSMenuRect MenuBounds(float W, const FBSPvpHud& Hud);
+	/** Place d'une famille, ou d'un envoi dans la famille ouverte. */
 	BESTSLAYER_API FBSMenuRect MenuCell(float W, const FBSPvpHud& Hud, int32 Index);
 	BESTSLAYER_API FBSMenuRect ZoneRect(const IBSPvpCanvas& C, const FBSPvpHud& Hud, const FString& Zone, int32 Row);
 	BESTSLAYER_API FBSMenuRect ConfirmRect(const IBSPvpCanvas& C, const FBSPvpHud& Hud);
