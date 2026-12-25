@@ -221,7 +221,7 @@ void UBSRunHudWidget::DescribeBuild(FBSMenuRun& Out)
 		return;
 	}
 	const TArray<FBSRunHudStatRow> Rows = BookOf(Player->HeroId, *P).Rows(*Stats, BSRunHudFill::Sources(Player->Picked, Run->Mutators(), Forms), Player->Specials.Count(TEXT("twin_boomerang")));
-	BSRunHudFill::Pause(Out, Rows, BSRunHudFill::Gained(*Stats, P->GetData().Stats, Forms), BSRunHudFill::Active(Run->Mutators()));
+	BSRunHudFill::Pause(Out, Rows, BSRunHudFill::Gained(*Stats, P->GetData().Stats, Forms), BSRunHudFill::Active(Run->Mutators(), CardArt));
 }
 
 void UBSRunHudWidget::WatchReserve(const ABSMatchDirector& D, const ABSMatchPlayerController& PC, UBSProgressionSubsystem& Progress, float Dt)
@@ -438,7 +438,7 @@ void UBSRunHudWidget::FillSheet(const ABSMatchDirector& D, const UBSProgressionS
 		Sheet.MaxHealth = Rig->GetMaxHealth();
 	}
 	Sheet.Resources = BSRunHudFill::Resources(Player->Wallet, Progress.GetData().Wallet, TArray<FString>(), true);
-	Sheet.Mutators = BSRunHudFill::Active(Run->Mutators());
+	Sheet.Mutators = BSRunHudFill::Active(Run->Mutators(), CardArt);
 	Sheet.Rerolls = Progress.RerollsLeft();
 	Sheet.Seed = BSMenuSeed::Encode(D.Seed);
 	Sheet.Items = View.Items;

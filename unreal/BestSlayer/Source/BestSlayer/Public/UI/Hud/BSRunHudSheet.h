@@ -15,6 +15,8 @@ struct FBSRunHudMutator
 	FString Name;
 	FString Effect;
 	FBSMenuColor Color = FBSMenuColor::Hex(0xBE8CFF);
+	/** Image peinte, relative à assets/ui ; vide : le texte seul. */
+	FString Emblem = FString();
 };
 
 struct FBSRunHudSheetView

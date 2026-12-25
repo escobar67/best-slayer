@@ -27,11 +27,15 @@ namespace BSRunHudSheetDetail
 		return P.Name == FString(TEXT("Niveaux")) ? BSMenuTint::Steel : BSMenuTint::Copper;
 	}
 
+	/** Côté de l'image d'un mutateur, et la place qu'elle prend au texte. */
+	constexpr float NoteArt = 60.f;
+	float NoteInset(const FBSRunHudMutator& M) { return M.Emblem.IsEmpty() ? 0.f : NoteArt + 12.f; }
+
 	/** Hauteur d'une section de transformations ou de mutateurs, titre compris ; nulle si elle est vide. */
 	float NotesHeight(IBSMenuCanvas& C, const TArray<FBSRunHudMutator>& Lines, float W)
 	{
 		float Out = Lines.Num() > 0 ? 62.f : 0.f;
-		for (const FBSRunHudMutator& M : Lines) { Out += 38.f + 23.f * static_cast<float>(FMath::Clamp(C.Wrap(M.Effect, BSMenuDraw::Body(18.f), W).Num(), 1, 2)); }
+		for (const FBSRunHudMutator& M : Lines) { Out += 38.f + 23.f * static_cast<float>(FMath::Clamp(C.Wrap(M.Effect, BSMenuDraw::Body(18.f), W - NoteInset(M)).Num(), 1, 2)); }
 		return Out;
 	}
 
@@ -45,8 +49,10 @@ namespace BSRunHudSheetDetail
 		for (const FBSRunHudMutator& M : Lines)
 		{
 			if (Y > Low - 90.f) { break; }
-			C.TextFit(X, Y, W, M.Name, BSMenuDraw::Strong(20.f, M.Color));
-			Y = C.Paragraph(X, Y + 25.f, W, M.Effect, BSMenuDraw::Body(18.f), 23.f, 2) + 13.f;
+			const float In = NoteInset(M);
+			if (In > 0.f) { C.Image(M.Emblem, {X - 4.f, Y - 17.f, NoteArt, NoteArt}, {0.f, 0.f, 1.f, 1.f}, SheetWhite); }
+			C.TextFit(X + In, Y, W - In, M.Name, BSMenuDraw::Strong(20.f, M.Color));
+			Y = C.Paragraph(X + In, Y + 25.f, W - In, M.Effect, BSMenuDraw::Body(18.f), 23.f, 2) + 13.f;
 		}
 		return Y;
 	}

@@ -227,6 +227,7 @@ void FBSMenuPause::BuildTiles()
 			FTile Tile;
 			Tile.Name = N.Name;
 			Tile.Effect = N.Effect;
+			Tile.Emblem = N.Emblem;
 			Tile.Kind = FString(bForm ? TEXT("Transformation") : TEXT("Mutateur de la partie"));
 			Tile.Tint = N.Color;
 			Put(Tile);
@@ -742,8 +743,11 @@ void FBSMenuPause::PaintNotes(IBSMenuCanvas& C, float X, float Y, float W) const
 		const float Nx = X + (ColW + 20.f) * static_cast<float>(I % 2);
 		const float Ny = Y + 14.f + NoteH * static_cast<float>(I / 2);
 		C.Box({Nx, Ny + 4.f, 3.f, NoteH - 18.f}, N.Color);
-		C.TextFit(Nx + 16.f, Ny + 20.f, ColW - 20.f, N.Name, BSMenuDraw::Strong(20.f, N.Color));
-		(void)C.Paragraph(Nx + 16.f, Ny + 43.f, ColW - 20.f, N.Effect, BSMenuDraw::Body(18.f, Soft), 21.f, 2);
+		const float Side = N.Emblem.IsEmpty() ? 0.f : NoteH - 18.f;
+		if (Side > 0.f) { C.Image(N.Emblem, {Nx + 8.f, Ny + 4.f, Side, Side}, {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{}); }
+		const float Tx = Nx + 16.f + Side;
+		C.TextFit(Tx, Ny + 20.f, ColW - 20.f - Side, N.Name, BSMenuDraw::Strong(20.f, N.Color));
+		(void)C.Paragraph(Tx, Ny + 43.f, ColW - 20.f - Side, N.Effect, BSMenuDraw::Body(18.f, Soft), 21.f, 2);
 	}
 }
 

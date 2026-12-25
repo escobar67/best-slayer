@@ -1,6 +1,7 @@
 #include "UI/Hud/BSRunHudFill.h"
 
 #include "Progression/BSStatTools.h"
+#include "UI/BSCardArt.h"
 #include "UI/Menus/BSMenuDraw.h"
 #include "UI/Menus/BSMenuPause.h"
 
@@ -144,10 +145,15 @@ TArray<FBSRunHudMutator> BSRunHudFill::Gained(const FBSHeroStats& Stats, const F
 	return Out;
 }
 
-TArray<FBSRunHudMutator> BSRunHudFill::Active(const FBSMutatorSet& Mutators)
+TArray<FBSRunHudMutator> BSRunHudFill::Active(const FBSMutatorSet& Mutators, const FBSFlatJson& CardArt)
 {
 	TArray<FBSRunHudMutator> Out;
-	for (const FBSMutatorDef& M : Mutators.Active()) { Out.Add(FBSRunHudMutator{M.Label, M.Description}); }
+	for (const FBSMutatorDef& M : Mutators.Active())
+	{
+		FBSRunHudMutator Line{M.Label, M.Description};
+		Line.Emblem = BSCardArt::Mutator(CardArt, M.Id);
+		Out.Add(Line);
+	}
 	return Out;
 }
 
@@ -163,8 +169,8 @@ void BSRunHudFill::Pause(FBSMenuRun& Out, const TArray<FBSRunHudStatRow>& Rows, 
 	}
 	Out.Forms.Reset();
 	Out.Mutators.Reset();
-	for (const FBSRunHudMutator& M : Forms) { Out.Forms.Add(FBSMenuNote{M.Name, M.Effect, M.Color}); }
-	for (const FBSRunHudMutator& M : Mutators) { Out.Mutators.Add(FBSMenuNote{M.Name, M.Effect, M.Color}); }
+	for (const FBSRunHudMutator& M : Forms) { Out.Forms.Add(FBSMenuNote{M.Name, M.Effect, M.Color, M.Emblem}); }
+	for (const FBSRunHudMutator& M : Mutators) { Out.Mutators.Add(FBSMenuNote{M.Name, M.Effect, M.Color, M.Emblem}); }
 }
 
 FBSRunOfferExtra BSRunHudFill::Extra(const FBSPlayerProgress& Player, const FBSItemDef& Def, const FBSFlatJson& CardArt, const FBSRunHudStatBook& Book,
@@ -172,6 +178,7 @@ FBSRunOfferExtra BSRunHudFill::Extra(const FBSPlayerProgress& Player, const FBSI
 {
 	FBSRunOfferExtra Out;
 	Out.Emblem = BSRunHudArt::Emblem(CardArt, Def);
+	Out.Ground = CardArt.TextOr(TEXT("ground"), FString());
 	if (Stats) { Out.Previews = Book.Preview(*Stats, StatsJson, Def, Player.Specials.Count(TEXT("twin_boomerang"))); }
 	const FBSTransformationProgress P = Forms.CardProgress(Player.Picked, Player.HeroId, Def);
 	Out.Progress = P.Text;

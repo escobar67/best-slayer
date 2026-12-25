@@ -327,7 +327,7 @@ void UBSNetGuestRunWidget::DescribeBuild(FBSMenuRun& Out)
 	const FBSPlayerProgress* Mine = Data ? &World->GetMine() : nullptr;
 	if (!Mine || !Mine->Stats) { return; }
 	const TArray<FBSRunHudStatRow> Rows = BookOf(*World).Rows(*Mine->Stats, BSRunHudFill::Sources(Mine->Picked, World->GetMutators(), Forms), Mine->Specials.Count(TEXT("twin_boomerang")));
-	BSRunHudFill::Pause(Out, Rows, BSRunHudFill::Gained(*Mine->Stats, Data->Stats, Forms), BSRunHudFill::Active(World->GetMutators()));
+	BSRunHudFill::Pause(Out, Rows, BSRunHudFill::Gained(*Mine->Stats, Data->Stats, Forms), BSRunHudFill::Active(World->GetMutators(), CardArt));
 }
 
 void UBSNetGuestRunWidget::FillFoes(const FBSNetGuestWorld& World, const ABSNetGuestController& PC)
@@ -466,7 +466,7 @@ void UBSNetGuestRunWidget::FillSheet(FBSNetGuestWorld& World, const ABSNetGuestC
 		Sheet.Health = Rig->GetHealth();
 		Sheet.MaxHealth = Rig->GetMaxHealth();
 	}
-	Sheet.Mutators = BSRunHudFill::Active(World.GetMutators());
+	Sheet.Mutators = BSRunHudFill::Active(World.GetMutators(), CardArt);
 	Sheet.Seed = BSMenuSeed::Encode(World.GetSetup().Seed);
 	Sheet.Items = View.Items;
 	Sheet.Key = BSNetGuestRunImpl::KeyOf(TEXT("sheet"), PC.IsOnGamepad());

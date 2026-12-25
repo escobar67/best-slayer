@@ -21,7 +21,7 @@ namespace BSRunHudFill
 	BESTSLAYER_API TArray<FBSRunHudResource> Resources(const FBSWallet& Wallet, const FBSWalletConfig& Config, const TArray<FString>& Always, bool bAll);
 	/** Transformations réellement posées sur le héros (source « transfo:<id> » dans ses stats). */
 	BESTSLAYER_API TArray<FBSRunHudMutator> Gained(const FBSHeroStats& Stats, const FBSFlatJson& StatsJson, const FBSTransformations& Forms);
-	BESTSLAYER_API TArray<FBSRunHudMutator> Active(const FBSMutatorSet& Mutators);
+	BESTSLAYER_API TArray<FBSRunHudMutator> Active(const FBSMutatorSet& Mutators, const FBSFlatJson& CardArt);
 	/** Pause : les trois stats mises en avant, écrites comme dans la fiche, puis transformations et mutateurs. */
 	BESTSLAYER_API void Pause(FBSMenuRun& Out, const TArray<FBSRunHudStatRow>& Rows, const TArray<FBSRunHudMutator>& Forms, const TArray<FBSRunHudMutator>& Mutators);
 	/** Aide des touches : gestes et touches du tutoriel (tutorial.json > keys) ; KeysOf donne les touches réglées d'une liste d'actions. */
