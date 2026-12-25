@@ -18,7 +18,7 @@ Inclure `Core/BSLangue.h`, puis :
 | Pareil, redessiné à chaque image | `BSLangue::ShowKept(Item.Name)`, `BSLangue::ShowLinesKept(Item.Description)` |
 | Nom propre, licence | `BSLangue::TrName(...)` : traduit s'il est connu, sinon laissé tel quel sans alerte |
 | Même mot, deux sens | `BS_TR("touche|Retour")` : le mot avant la barre ne s'affiche jamais |
-| Nombre, pourcentage | `BSLangue::Percent(12)`, `BSLangue::Comma()`, `BSLangue::Thousands()` |
+| Nombre, pourcentage | `BSLangue::Whole(12500)` (gardé d'une image à l'autre), `BSLangue::Percent(12)`, `BSLangue::Comma()`, `BSLangue::Thousands()` |
 
 Un texte gardé en mémoire se relit quand `BSLangue::Revision()` change. Les noms de touches restent français dans le code (« Clic gauche ») : `BSKeyGlyph` les traduit au dessin.
 
@@ -33,13 +33,31 @@ Un texte gardé en mémoire se relit quand `BSLangue::Revision()` change. Les no
 
 ## Ce qui refuse un oubli
 
-- `bs-test langue` lance `check_textes.py` : texte en dur, phrase sans anglais, trous différents, « vous », donnée dessinée sans traduction.
+- `bs-test langue` lance `check_textes.py` : texte en dur, phrase sans anglais, trous différents, « vous », donnée dessinée sans traduction, texte passé par le moteur (`LOCTEXT`, `FText::AsNumber`), phrase écrite deux fois dans un fichier, annonce trop longue pour un paquet réseau (200 signes, morceaux compris). Chaque piège a son cas dans `--autotest`.
 - Chaque module qui dessine rejoue ses écrans en anglais (100 et 150 %), puis dans une langue d'essai : un texte coupé, hors de l'écran, resté français, un « 12 % » ou un « 0,85 » en anglais font échouer le module (lignes `LANGUE`).
 - Un texte inventé pour un test s'écrit `BS_SAMPLE("Lame d'essai", "Test Blade")` : il n'est pas jugé.
+- Les phrases des HUD dessinés par le moteur (hôte, invité, noms des alliés, Entraînement) sont dans `Match/BSHudWords.h` : `bs-test tutoriel` les mesure dans les deux langues.
 - Une nouvelle surface d'essai appelle `BSLangueProbe::Judge(Lines, Largeur)` dans son destructeur.
 
 ## La voix
 
 - On dit « tu » au joueur. Court, concret, sans jargon ni tiret long.
-- Anglais de jeu d'action, pas mot à mot. Mots constants : Fanal = Beacon, Débordement = Overflow, Faille = Rift, Foyer = Hearth, braise = ember, poinçon = stamp, épreuve = trial, Emprise = Grasp, onde de choc = shockwave, déséquilibre = stagger, manette = controller, coup critique = crit, éliminer = kill, partie = run, accueil = main menu.
-- Les noms des héros ne se traduisent pas.
+- Anglais de jeu d'action, pas mot à mot. Un mot du jeu a une seule traduction (glossaire ci-dessous).
+- Les noms des héros et de Vulcain ne se traduisent pas.
+
+## Glossaire
+
+| Domaine | Français = anglais |
+|---|---|
+| Partie | partie = run · vague = wave · Élite = Elite · palier = tier · accueil = main menu · relance = reroll · Tranche rapide = Quick run · recharge = cooldown · recharge rendue = refunds, cuts off |
+| Combat | coup critique = crit · éliminer, élimination = kill · une élimination sur N = every Nth kill · K.O. = down · onde de choc = shockwave (jamais « wave » seul) · repousse = knocks back · éclate = explodes · coup encaissé en garde = blocked hit · déséquilibre = Stagger · fenêtre OUVERTE = EXPOSED · vaincu = defeated · Percée = Dash strike · Piqué = Dive · Plongée = Plunge |
+| Kits | Coup de rappel = Recall Strike · Tranche de rappel = Recall Slice · Emprise = Grasp (on l'« applies », puis on la « rips out ») · Aller-retour = Round Trip · Contretemps = Offbeat |
+| Chiffres | PV = HP · PM (maîtrise) = MP · dégâts par seconde = DPS · un dégât est un nombre seul, jamais « 6 HP » |
+| Hub | Foyer = Hearth · braise = ember · Banc d'épreuve = Proving Bench · épreuve = trial · poinçon = stamp · bougie = candle |
+| Forge | Forgeron = Blacksmith · Trempe = Quench · solde de dette = paid off · bon de reprise = trade-in slip |
+| Événements | Faille = Rift · Brèche (événement) = Breach · Marchand Louche = Shady Merchant · étal = stall |
+| Débordement | Débordement = Overflow · Fanal = Beacon · Rancune = Grudge · Cadence = Tempo (réglage vidéo : Frame rate) |
+| Ennemis | Arpenteur = Surveyor · Bourdon = Tollbell · Glaneur = Gleaner · Volant = Flyer · Tireur = Shooter · Faucheur = Reaper · Pétard = Firecracker · Fissureur = Fissurer · Soigneur = Healer |
+| Boss | Le Contremaître = The Foreman · La Mère-Crachat = The Spitmother · Le Grand Recycleur = The Great Recycler · L'Astrarique = The Astrarique |
+| Arènes | Cour des Étoiles = Court of Stars · Radôme 12 = Radome 12 · La Fonderie = The Foundry |
+| En ligne | salon = lobby · place = slot · retirer du salon = kick · box = router · opérateur = ISP · liaison lente = high ping · J1 à J4 = P1 à P4 · manette = controller · abîmé (fichier) = corrupted |
