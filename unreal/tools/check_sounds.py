@@ -36,6 +36,7 @@ BEAT_MAX = 0.12            # temps fort d'un geste de boss : écart maximal entr
 VOICE_SPAN = 5             # demi-tons : une prise de voix ne s'éloigne pas plus de la hauteur de son héros
 VOICE_TWIN = 0.6           # corrélation d'onde entre deux moments d'un même héros : au-delà, c'est la même prise
 VOICE_APART = 3            # demi-tons entre deux héros de tessiture voisine
+HEART_GAP_MIN = 3.0        # le cœur passe devant le grave de la musique, à vie basse
 CLASH_LATE = 0.15          # choc d'une riposte de boss : son plus fort tombe au contact, pas après (s)
 PEAK_MAX = 0.99            # crête du fichier décodé
 
@@ -155,14 +156,26 @@ def beat_gap(x, y):
     return float(max(far(a, b), far(b, a)))
 
 
-def music_level():
-    """Musique d'arène la plus forte, au-dessus de 200 Hz, bus compris (LUFS intégré)."""
-    out = []
-    for p in glob.glob(os.path.join(D.ROOT, "assets", "audio", "music", "arena*.ogg")):
-        x = D.K(D.hp(D.read(p), 200))
-        out.append(-0.691 + 10 * np.log10(np.mean(x * x) + 1e-12) + audio["buses"]["Musique"]
-                   + audio["music"].get("theme_gain_db", {}).get(os.path.basename(p)[:-4], 0.0))
-    return max(out)
+def music_bed(theme, closed):
+    """Sonie (LUFS, bus compris) au-dessus de 200 Hz des trois couches au plein, sous une annonce. closed : vie basse, filtre fermé, et le creux réduit qui va avec."""
+    key = (theme, closed)
+    if key not in cache:
+        score, low = over["music_score"], over["low_life_filter"]
+        x = sum(D.read(os.path.join(UE, "Audio", "music", f"{theme}_{k}.ogg")) for k in range(3))
+        if closed:
+            x = D.sos("lp", low["hz"], x, 2)
+        x = D.K(D.hp(x, 200))
+        dip = over["music_push"]["p1_db"] * (low["push_share"] if closed else 1.0) + (low.get("music_db", 0.0) if closed else 0.0)
+        cache[key] = (-0.691 + 10 * np.log10(np.mean(x * x) + 1e-12) + audio["buses"]["Musique"] + score["theme_gain_db"].get(theme, 0.0) + dip)
+    return cache[key]
+
+
+def beds_of(event):
+    """Musiques sous lesquelles cette annonce peut sonner : celles de son boss, sinon toutes les arènes (et chaque boss a ses sbires)."""
+    score = over["music_score"]
+    boss = next((b for b in score["boss_hold_s"] if b in event), None)
+    themes = [t for t in score["tempo"] if (t.startswith("boss_" + boss) if boss else True)]
+    return [(music_bed(t, closed), t, closed) for t in themes for closed in (False, True)]
 
 
 # --- Fichiers -------------------------------------------------------------------------------------------------------------
@@ -228,14 +241,13 @@ for (a, f0), (b, f1) in zip(ranks, ranks[1:]):
 bosses = tuned("bosses.json")
 announces = {v for t in ("enemy_telegraphs", "boss_telegraphs") for k, v in tables[t].items() if not k.startswith("_")}
 announces |= {e for e in events if e.startswith(("telegraph_petard", "telegraph_court_")) or re.match(r"bos_\w+_windup_", e)}
-push = over["music_push"]["p1_db"]
-bed = music_level() + push
 for event in sorted(announces):
     hp, attack = min(heard(event, "hp")), max(measure(f)["onset"] for f in files_of(event))
+    bed, theme, closed = max(beds_of(event))
     rows.append(f"{event:36s} {min(heard(event)):6.1f}  >200 Hz {hp:6.1f}  écart musique {hp - bed:5.1f}  attaque {attack * 1000:4.0f} ms")
     least = COURT_HP_MIN if "court" in event else HEAL_HP_MIN if event == "telegraph_soigneur" else ANNONCE_HP_MIN
     need(hp >= least, f"{event} : {hp:.1f} dB au-dessus de 200 Hz (mini {least})")
-    need(hp - bed >= ANNONCE_GAP_MIN, f"{event} : {hp - bed:.1f} dB au-dessus de la musique (mini {ANNONCE_GAP_MIN})")
+    need(hp - bed >= ANNONCE_GAP_MIN, f"{event} : {hp - bed:.1f} dB au-dessus de {theme}{', vie basse' if closed else ''} (mini {ANNONCE_GAP_MIN})")
     if not re.match(r"bos_\w+_windup_", event):
         need(attack <= ANNONCE_ATTACK_MAX, f"{event} : entendu après {attack * 1000:.0f} ms")
     need(events[event].get("priority") == 1 or "windup" in event or event == "telegraph_soigneur", f"{event} : pas prioritaire")
@@ -283,6 +295,19 @@ stairs = [np.mean(heard(f"rarete_{i}")) for i in range(1, 5)]
 need(all(b > a + 0.4 for a, b in zip(stairs, stairs[1:])), f"les 4 raretés ne montent pas : {np.round(stairs, 1)}")
 rows.append(f"raretés 1 à 4 : {np.round(stairs, 1)}")
 need(files_of("boss_victory") != files_of("level_up"), "boss vaincu = niveau gagné")
+
+def belly(x):
+    """Le ventre du son : 40 à 90 Hz, tranches de 100 ms (dB)."""
+    y = D.sos("bp", [40, 90], x)
+    return 10 * np.log10(np.array([np.mean(y[k: k + D.n(0.1)] ** 2) for k in range(0, len(y) - D.n(0.1), D.n(0.05))]) + 1e-12)
+
+
+heart = belly(measure(files_of("low_health")[0])["x"]).max() + events["low_health"]["volume_db"] + audio["buses"]["Effets"]
+for theme in over["music_score"]["tempo"]:
+    low = belly(sum(D.read(os.path.join(UE, "Audio", "music", f"{theme}_{k}.ogg")) for k in range(3))).copy()
+    low = 10 * np.log10(np.mean(10 ** (low / 10))) + audio["buses"]["Musique"] + over["music_score"]["theme_gain_db"].get(theme, 0.0) + over["low_life_filter"].get("music_db", 0.0)
+    rows.append(f"cœur contre {theme:28s} {heart:6.1f}  musique {low:6.1f}  (40 à 90 Hz)")
+    need(heart - low >= HEART_GAP_MIN, f"cœur noyé sous {theme} : {heart:.1f} dB contre {low:.1f} (40 à 90 Hz)")
 
 # --- Boucles -------------------------------------------------------------------------------------------------------------
 for event, e in over["events"].items():
@@ -339,6 +364,7 @@ for event in over["events"]:
 
 if "--mesures" in sys.argv:
     print("\n".join(rows))
-print(f"{len(events)} événements, {len(cited)} fichiers, {len(announces)} annonces ; musique d'arène {bed - push:.1f} dB au-dessus de 200 Hz, {bed:.1f} quand elle s'écarte")
+beds = ", ".join(f"{t} {v:.1f}" for (t, closed), v in sorted((k, v) for k, v in cache.items() if isinstance(k, tuple)) if not closed)
+print(f"{len(events)} événements, {len(cited)} fichiers, {len(announces)} annonces ; musiques sous une annonce (>200 Hz) : {beds}")
 print("\n".join("  MANQUE " + f for f in fails) if fails else "tout passe")
 sys.exit(1 if fails else 0)
