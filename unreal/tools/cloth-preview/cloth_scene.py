@@ -10,6 +10,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import zlib
 
 import numpy as np
 
@@ -20,6 +21,7 @@ sys.path.insert(0, TOOLS)
 from glb_webp_to_png import read_glb  # noqa: E402
 
 SPEC = os.path.join(UNREAL, "BestSlayer", "Data", "etoffes.json")
+BODY = os.path.join(UNREAL, "BestSlayer", "Data", "animation.json")
 TYPES = {5121: np.uint8, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 WIDTHS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 # (durée s, clip, boucle, vitesse avant m/s, vitesse verticale au départ m/s, lacet °/s)
@@ -194,16 +196,16 @@ def mix(a, b, f):
 
 
 def track(model, hero, scene, rate):
-    """Images d'un scénario : (dt, coup qui claque, position, lacet, pose)."""
+    """Images d'un scénario : (dt, coup qui claque, position, lacet, pose fondue, (rang du clip, nom, pose du clip seul))."""
     whips = json.load(open(SPEC, encoding="utf-8"))["heroes"][hero].get("whip_clips", [])
     out, place, yaw, lift, before = [], np.zeros(3), 0.0, 0.0, None
-    for length, clip, loop, speed, jump, turn in SCENES[hero][scene]:
+    for rank, (length, clip, loop, speed, jump, turn) in enumerate(SCENES[hero][scene]):
         lift = jump or 0.0
         last = None
         for f in range(int(round(length * rate))):
             t = f / rate
             pose = model.clip(clip, t, loop)
-            last = pose
+            last = plain = pose
             if before is not None and t < FADE_S:
                 pose = mix(before, pose, t / FADE_S)
             yaw += np.radians(turn) / rate
@@ -211,7 +213,7 @@ def track(model, hero, scene, rate):
             if jump or place[2] > 0:
                 lift -= GRAVITY / rate
                 place[2] = max(place[2] + lift / rate, 0.0)
-            out.append((1.0 / rate, clip in whips, place.copy(), yaw, pose))
+            out.append((1.0 / rate, clip in whips, place.copy(), yaw, pose, (rank + 1, clip, plain)))
         before = last
     return out
 
@@ -220,10 +222,11 @@ def build():
     """Compile la simulation du jeu (mise en cache par date)."""
     source = os.path.join(UNREAL, "BestSlayer", "Source", "BestSlayer")
     files = [os.path.join(HERE, "sim.cpp")] + [os.path.join(source, "Private", *p) for p in (
-        ("Hero", "Control", "BSHeroCloth.cpp"), ("Hero", "Control", "BSHeroCape.cpp"), ("Hero", "Control", "BSHeroPoseMath.cpp"), ("Hero", "Common", "BSFlatJson.cpp"))]
-    out = os.path.join(tempfile.gettempdir(), "bs-cloth-sim")
-    header = os.path.join(source, "Public", "Hero", "Control", "BSHeroCloth.h")
-    if not os.path.exists(out) or os.path.getmtime(out) < max(os.path.getmtime(f) for f in files + [header]):
+        ("Hero", "Control", "BSHeroCloth.cpp"), ("Hero", "Control", "BSHeroCape.cpp"), ("Hero", "Control", "BSHeroPoseMath.cpp"), ("Hero", "Common", "BSFlatJson.cpp"),
+        ("Animation", "BSBodyPose.cpp"), ("Animation", "BSBodyGait.cpp"), ("Animation", "BSBodyMood.cpp"))]
+    out = os.path.join(tempfile.gettempdir(), "bs-cloth-sim-{:08x}".format(zlib.crc32(HERE.encode())))   # un par copie du dépôt
+    headers = [os.path.join(source, "Public", *p) for p in (("Hero", "Control", "BSHeroCloth.h"), ("Animation", "BSBodyPose.h"), ("Animation", "BSBodyGait.h"))]
+    if not os.path.exists(out) or os.path.getmtime(out) < max(os.path.getmtime(f) for f in files + headers):
         subprocess.run(["g++", "-std=c++20", "-O2", "-DBS_CLOUD_TESTS", "-I" + os.path.join(TOOLS, "cloud-tests", "shim"),
                         "-I" + os.path.join(source, "Public"), *files, "-o", out], check=True)
     return out
@@ -243,10 +246,12 @@ def flatten(prefix, value, rows):
         rows += [prefix, "n", str(float(value))]
 
 
-def simulate(model, hero, frames, arena="default", spec=None, alive=True):
-    """Poses étoffe comprise (alive faux : étoffe figée, comme avant), pénétration la plus profonde (mm) et coût moyen (µs par image)."""
+def simulate(model, hero, frames, arena="default", spec=None, alive=True, body=True):
+    """Poses étoffe comprise (alive faux : étoffe figée, comme avant), pénétration la plus profonde (mm) et coût moyen (µs par image).
+    body : le corps vivant du jeu (FBSBodyPose) passe avant l'étoffe, comme en jeu ; sinon clips seuls et fondu simple."""
     scale = STATURE[hero]
-    rows = []
+    rows, moves = [], []
+    flatten("", {"body_motion": json.load(open(BODY, encoding="utf-8"))["body_motion"]}, moves)
     flatten("", spec or json.load(open(SPEC, encoding="utf-8")), rows)
     swap = [0, 2, 1]
 
@@ -265,23 +270,37 @@ def simulate(model, hero, frames, arena="default", spec=None, alive=True):
         return a.tobytes()
 
     with tempfile.TemporaryDirectory() as folder:
-        paths = [os.path.join(folder, n) for n in ("flat.txt", "bones.txt", "in.bin", "out.bin")]
+        paths = [os.path.join(folder, n) for n in ("flat.txt", "bones.txt", "in.bin", "out.bin", "body.txt", "clips.txt", "gait.bin")]
         open(paths[0], "w", encoding="utf-8").write("\n".join(rows) + "\n")
         open(paths[1], "w").write("\n".join("{} {}".format(n, p) for n, p in zip(model.names, model.parents)))
+        open(paths[4], "w", encoding="utf-8").write("\n".join(moves) + "\n")
+        open(paths[5], "w", encoding="utf-8").write("\n".join("{} {}".format(*f[5][:2]) for f in frames) + "\n")
+        gait = json.load(open(BODY, encoding="utf-8"))["body_motion"]["profiles"].get(hero, {}).get("gait_clip", "")
+        with open(paths[6], "wb") as f:   # cycle d'allure à 30 images/s, bouts compris
+            if gait:
+                model.clip(gait, 0.0, True)
+                length = model.tracks[gait][1]
+                count = int(round(length * 30)) + 1
+                f.write(struct.pack("<2d", count, length))
+                for k in range(count):
+                    f.write(bones(model.clip(gait, length * k / (count - 1), False)))
         with open(paths[2], "wb") as f:
             f.write(bones(model.rest))
             f.write(struct.pack("<2d", len(frames), 100.0 / scale))
-            for dt, whip, place, yaw, pose in frames:
+            for dt, whip, place, yaw, pose, clip in frames:
                 turn = yaw - np.pi / 2
                 f.write(struct.pack("<11d", dt, float(whip), float(place[2] <= 0.0), 0, 0, np.sin(turn / 2), np.cos(turn / 2), *place, 0.01 * scale))
-                f.write(bones(pose))
-        done = subprocess.run([build(), *paths, hero, arena, "vivante" if alive else "figee", "1" if hero == "fantassin" else "0"], check=True, capture_output=True, text=True).stdout.split()
-        turns = np.fromfile(paths[3]).reshape(len(frames), -1, 4)
+                f.write(bones(clip[2] if body else pose))
+        done = subprocess.run([build(), *paths[:4], hero, arena, "vivante" if alive else "figee", "1" if hero == "fantassin" else "0", *(paths[4:] if body else [])], check=True, capture_output=True, text=True).stdout.split()
+        turns = np.fromfile(paths[3]).reshape(len(frames), -1, 7)
     out = []
-    for (_, _, _, _, pose), q in zip(frames, turns):
-        r = np.concatenate([-q[:, swap], q[:, 3:]], 1)
-        r[0] = pose[0][0]   # bassin : inchangé, donné à la simulation avec le nœud du modèle
-        out.append([r, pose[1], pose[2]])
+    back = np.linalg.inv(model.top)
+    for frame, q in zip(frames, turns):
+        r, t, s = np.concatenate([-q[:, swap], q[:, 3:4]], 1), q[:, 4:][:, swap].copy(), (frame[5][2] if body else frame[4])[2].copy()
+        # Le bassin a été donné à la simulation avec le nœud du modèle : il lui est repris
+        m = back @ matrices(r[:1], t[:1] / 100.0, np.ones((1, 3)))[0]
+        r[0], t[0] = to_quat(m[:3, :3] / np.linalg.norm(m[:3, 0])), m[:3, 3]
+        out.append([r, t, s])
     return out, float(done[0]), float(done[1])
 
 

@@ -1,6 +1,7 @@
 """Planche avant/après d'une étoffe, rendue par Blender (bpy, Cycles) depuis la caméra de jeu : vrai modèle, vrais clips,
-vraie simulation (cloth_scene.py). Rangée du haut : modèle sans os d'étoffe ; rangée du bas : modèle préparé.
-Usage : python render.py <heros> <sans_etoffe.glb> <prepare.glb> <planche.jpg>   (il faut bpy, numpy, Pillow)
+vraie simulation (cloth_scene.py), corps vivant compris. Rangée du haut : modèle sans os d'étoffe ; rangée du bas : modèle préparé.
+Usage : python render.py <heros> <sans_etoffe.glb> <prepare.glb> <planche.jpg> [pres]   (il faut bpy, numpy, Pillow)
+pres : le dos de près, au repos puis dans la foulée.
 """
 import io
 import os
@@ -20,11 +21,12 @@ MOMENTS = {
     "severe": [("repos", 1.5), ("course", 2.0), ("dash", 0.85), ("saut", 1.2), ("combo", 1.5), ("virage", 1.5), ("recul", 1.6)],
     "demain_9": [("repos", 1.5), ("course", 2.0), ("dash", 0.78), ("saut", 1.2), ("combo", 1.4), ("virage", 1.5), ("recul", 1.6)],
 }
+CLOSE = [("repos", 2.5), ("course", 1.9), ("course", 2.02), ("course", 2.15)]
 SIZE = (300, 400)
 RATE = 60
 
 
-def scene():
+def scene(size):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s = bpy.context.scene
     s.render.engine = "CYCLES"
@@ -32,7 +34,7 @@ def scene():
     s.cycles.use_denoising = True
     s.cycles.max_bounces = 3
     s.render.threads_mode, s.render.threads = "FIXED", 2
-    s.render.resolution_x, s.render.resolution_y = SIZE
+    s.render.resolution_x, s.render.resolution_y = size
     s.view_settings.view_transform = "AgX"
     s.world = bpy.data.worlds.new("ciel")
     s.world.use_nodes = True
@@ -72,7 +74,7 @@ def material(model, source, folder):
     return made
 
 
-def shots(s, model, hero, alive, folder, row):
+def shots(s, model, hero, alive, folder, row, moments, near):
     made = [material(model, p["material"], folder) for p in model.parts]
     for part in model.parts:   # triangles plats ou en double du modèle Tripo : Blender s'arrête net dessus
         tri = np.sort(part["triangles"], 1)
@@ -81,9 +83,9 @@ def shots(s, model, hero, alive, folder, row):
         first[np.unique(tri, axis=0, return_index=True)[1]] = True
         part["triangles"] = part["triangles"][first & ~flat]
     out = []
-    for name, at in MOMENTS[hero]:
+    for rank, (name, at) in enumerate(moments):
         frames = track(model, hero, name, RATE)
-        poses = simulate(model, hero, frames)[0] if alive else [f[4] for f in frames]
+        poses = simulate(model, hero, frames, alive=alive)[0]
         k = min(int(at * RATE), len(frames) - 1)
         place, yaw = frames[k][2], frames[k][3]
         body = []
@@ -98,10 +100,10 @@ def shots(s, model, hero, alive, folder, row):
             body.append(bpy.data.objects.new("corps", mesh))
             s.collection.objects.link(body[-1])
         ahead = mathutils.Vector((np.cos(-yaw), np.sin(-yaw), 0))
-        look = mathutils.Vector((0, 0, 1.0 + place[2] * 0.8))
-        s.camera.location = look - ahead * 3.4 + mathutils.Vector((-ahead.y, ahead.x, 0)) * 0.9 + mathutils.Vector((0, 0, 0.75))
+        look = mathutils.Vector((0, 0, (0.92 if near else 1.0) + place[2] * 0.8))
+        s.camera.location = look - ahead * (1.9 if near else 3.4) + mathutils.Vector((-ahead.y, ahead.x, 0)) * (0.25 if near else 0.9) + mathutils.Vector((0, 0, 0.3 if near else 0.75))
         s.camera.rotation_euler = (look - s.camera.location).to_track_quat("-Z", "Y").to_euler()
-        s.render.filepath = os.path.join(folder, "{}_{}.png".format(row, name))
+        s.render.filepath = os.path.join(folder, "{}_{}.png".format(row, rank))
         bpy.ops.render.render(write_still=True)
         out.append(Image.open(s.render.filepath).convert("RGB"))
         for one in body:
@@ -109,15 +111,17 @@ def shots(s, model, hero, alive, folder, row):
     return out
 
 
-def main(hero, before, after, target):
-    sheet = Image.new("RGB", (SIZE[0] * len(MOMENTS[hero]), SIZE[1] * 2))
+def main(hero, before, after, target, view=""):
+    near = view == "pres"
+    size, moments = ((420, 560), CLOSE) if near else (SIZE, MOMENTS[hero])
+    sheet = Image.new("RGB", (size[0] * len(moments), size[1] * 2))
     with tempfile.TemporaryDirectory() as folder:
-        s = scene()
+        s = scene(size)
         for row, (path, alive) in enumerate(((before, False), (after, True))):
-            for i, one in enumerate(shots(s, Model(path), hero, alive, folder, row)):
-                sheet.paste(one, (i * SIZE[0], row * SIZE[1]))
+            for i, one in enumerate(shots(s, Model(path), hero, alive, folder, row, moments, near)):
+                sheet.paste(one, (i * size[0], row * size[1]))
     sheet.save(target, quality=86)
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:5])
+    main(*sys.argv[1:6])
