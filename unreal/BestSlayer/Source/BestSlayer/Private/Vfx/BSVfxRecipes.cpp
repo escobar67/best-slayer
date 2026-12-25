@@ -3354,6 +3354,9 @@ namespace BSVfxRecipes
 
 	namespace
 	{
+		/** Fumée des gestes : la suie sans son brun, qui tirait vers l'orange réservé au feu. */
+		FLinearColor AshDust(const FBSVfxConfig& Cfg) { return Mix(Cfg.Soot, FLinearColor(0.055f, 0.058f, 0.062f), 0.85f); }
+
 		/** Tige qui sort de Base le long de Dir, tient HoldS, puis rentre : la matière des objets posés. bSolid : fer ou pierre, sinon lumière. */
 		void Stick(FBSVfxSim& Sim, const FVector& Base, const FVector& Dir, float LengthCm, float WidthCm, float HoldS, const FLinearColor& Color, float Energy, bool bSolid, float DelayS = 0.f, int32 Seed = 0)
 		{
@@ -3431,7 +3434,7 @@ namespace BSVfxRecipes
 		if (Form == TEXT("figure"))
 		{
 			// Une silhouette de cendre reste où il était : jambes, buste, bras ballants, tête, et la cendre qui en tombe
-			const FLinearColor Ash = Mix(Cfg.Soot, Mix(Color, Cfg.Metal, 0.4f), 0.8f);
+			const FLinearColor Ash = Mix(AshDust(Cfg), Mix(Color, Cfg.Metal, 0.4f), 0.8f);
 			for (int32 J = -1; J <= 1; J += 2)
 			{
 				const double K = static_cast<double>(J);
@@ -3445,7 +3448,7 @@ namespace BSVfxRecipes
 			Stick(Sim, At + UpZ * 102.0 + F * 15.0, UpZ + Side * 0.35, 34.f, 7.f, HoldS, R.Core, Energy, false, 0.05f, 13);
 			for (int32 I = 0; I < 4; ++I)
 			{
-				Sim.Burst(Cfg.Bursts.Smoke, Emit(2.f, 0.45f, 0.4f, 0.9f, 0.5f, 22.f, HoldS * 0.22f * static_cast<float>(I)), At + UpZ * static_cast<double>(150.f - 35.f * static_cast<float>(I)), UpZ * -0.3 + F * 0.2, Cfg.Soot);
+				Sim.Burst(Cfg.Bursts.Smoke, Emit(2.f, 0.45f, 0.4f, 0.9f, 0.5f, 22.f, HoldS * 0.22f * static_cast<float>(I)), At + UpZ * static_cast<double>(150.f - 35.f * static_cast<float>(I)), UpZ * -0.3 + F * 0.2, AshDust(Cfg));
 			}
 			Sim.Burst(Cfg.Bursts.Embers, Emit(8.f, 0.5f, 0.8f, 1.2f, 0.8f, 26.f), At + UpZ * 100.0, UpZ, Color);
 			return true;
@@ -3565,7 +3568,7 @@ namespace BSVfxRecipes
 				Thread(Sim, R, At + UpZ * 30.0, At + Out * static_cast<double>(RadiusCm * FMath::Lerp(0.7f, 0.96f, Hash(I, 242))) + UpZ * 8.0, UpZ * static_cast<double>(FMath::Lerp(120.f, 240.f, Hash(I, 243))) + Out * 40.0, FMath::Lerp(0.28f, 0.42f, Hash(I, 244)), FMath::Lerp(7.f, 12.f, Hash(I, 245)), Energy * 1.3f, 0.f, 0.16f);
 			}
 			Sim.Burst(Cfg.Bursts.Debris, Emit(16.f * Density, 1.5f, 1.4f), At + UpZ * 25.0, UpZ, Mix(Color, Cfg.Metal, 0.5f));
-			Sim.Burst(Cfg.Bursts.Smoke, Emit(5.f * Density, 1.2f, 0.7f, 0.8f, 0.55f, 40.f), At + UpZ * 20.0, UpZ, Cfg.Soot);
+			Sim.Burst(Cfg.Bursts.Smoke, Emit(5.f * Density, 1.2f, 0.7f, 0.8f, 0.55f, 40.f), At + UpZ * 20.0, UpZ, AshDust(Cfg));
 			Light(Sim, At + UpZ * 80.0, R.Core, 2.2f, RadiusCm * 1.8f, 0.22f);
 			return true;
 		}
@@ -3592,7 +3595,7 @@ namespace BSVfxRecipes
 				const FVector Out = Yaw(F, 360.f * (static_cast<float>(I) + 0.4f * Hash(I, 248)) / static_cast<float>(N));
 				Thread(Sim, R, At + Out * static_cast<double>(RadiusCm * FMath::Lerp(0.75f, 0.97f, Hash(I, 249))) + UpZ * 20.0, At + UpZ * static_cast<double>(FMath::Lerp(70.f, 140.f, Hash(I, 250))), Yaw(Out, 70.f) * 90.0 + UpZ * 60.0, 0.3f, FMath::Lerp(6.f, 11.f, Hash(I, 251)), Energy, 0.03f * Hash(I, 252));
 			}
-			Sim.Burst(Cfg.Bursts.Smoke, Emit(6.f * Density, 1.1f, 0.6f, 0.9f, 0.6f, 35.f), At + UpZ * 70.0, UpZ * 0.4, Cfg.Soot);
+			Sim.Burst(Cfg.Bursts.Smoke, Emit(6.f * Density, 1.1f, 0.6f, 0.9f, 0.6f, 35.f), At + UpZ * 70.0, UpZ * 0.4, AshDust(Cfg));
 			Sim.Burst(Cfg.Bursts.Embers, Emit(12.f * Density, 1.f, 1.f, 1.f, 0.9f, 40.f), At + UpZ * 90.0, UpZ, Color);
 			return true;
 		}
@@ -3607,7 +3610,7 @@ namespace BSVfxRecipes
 			{
 				const FVector Out = Yaw(F, 360.f * (static_cast<float>(I) + 0.6f * Hash(I, 253)) / static_cast<float>(N));
 				Stick(Sim, At + Out * static_cast<double>(RadiusCm * FMath::Lerp(0.45f, 0.8f, Hash(I, 254))), UpZ + Out * 0.9, FMath::Lerp(28.f, 62.f, Hash(I, 255)), 26.f, 0.16f, Cfg.Stone, 0.4f, true, 0.05f, I);
-				Sim.Burst(Cfg.Bursts.Smoke, Emit(1.f, 1.6f, 0.6f, 0.7f, 0.5f, 10.f, 0.05f), At + Out * 45.0 + UpZ * 10.0, Out + UpZ * 0.2, Cfg.Soot);
+				Sim.Burst(Cfg.Bursts.Smoke, Emit(1.f, 1.6f, 0.6f, 0.7f, 0.5f, 10.f, 0.05f), At + Out * 45.0 + UpZ * 10.0, Out + UpZ * 0.2, AshDust(Cfg));
 			}
 			Sim.Burst(Cfg.Bursts.Debris, Emit(12.f * Density, 1.2f, 1.1f), At + UpZ * 10.0, UpZ, Cfg.Stone);
 			return true;
@@ -3623,7 +3626,7 @@ namespace BSVfxRecipes
 				const FVector Way = At + UpZ * 100.0 - Tip;
 				Spear(Sim, R, Tip, Way.GetSafeNormal(), static_cast<float>(Way.Size()) - 40.f, 0.075f, 0.34f, Energy * 1.1f, 0.5f, 0.f, 200.f);
 				for (int32 J = -1; J <= 1; J += 2) { Stick(Sim, Tip, Way.GetSafeNormal() * -0.4 + Yaw(Out, 90.f) * static_cast<double>(J) + UpZ * 0.3, 40.f, 11.f, 0.12f, Mix(Cfg.Metal, Color, 0.4f), 0.4f, true, 0.f, I); }
-				Sim.Burst(Cfg.Bursts.Smoke, Emit(1.f, 1.f, 0.45f, 0.6f, 0.4f, 8.f), FVector(Tip.X, Tip.Y, At.Z + 10.0), Out * -1.0, Cfg.Soot);
+				Sim.Burst(Cfg.Bursts.Smoke, Emit(1.f, 1.f, 0.45f, 0.6f, 0.4f, 8.f), FVector(Tip.X, Tip.Y, At.Z + 10.0), Out * -1.0, AshDust(Cfg));
 			}
 			return true;
 		}
@@ -3719,7 +3722,7 @@ namespace BSVfxRecipes
 				Tongue(Sim, R, At + Out * static_cast<double>(RadiusCm * 0.88f * K), FMath::Lerp(1.9f, 0.45f, K) * FMath::Lerp(0.8f, 1.15f, Hash(I, 272)), FMath::Lerp(0.26f, 0.13f, K), FMath::Lerp(0.42f, 0.26f, K), Energy * 1.1f, Out * 0.35, 0.09f * K);
 			}
 			Sim.Burst(Cfg.Bursts.Embers, Emit(16.f * Density, 1.4f, 1.f, 1.1f, 0.9f, RadiusCm * 0.35f), At + UpZ * 50.0, UpZ, Mix(Color, R.Core, 0.4f));
-			Sim.Burst(Cfg.Bursts.Smoke, Emit(4.f * Density, 1.3f, 0.7f, 0.9f, 0.5f, RadiusCm * 0.3f), At + UpZ * 70.0, UpZ, Cfg.Soot);
+			Sim.Burst(Cfg.Bursts.Smoke, Emit(4.f * Density, 1.3f, 0.7f, 0.9f, 0.5f, RadiusCm * 0.3f), At + UpZ * 70.0, UpZ, AshDust(Cfg));
 			Light(Sim, At + UpZ * 90.0, Color, 2.2f, RadiusCm * 1.7f, 0.3f);
 			return true;
 		}
@@ -3747,7 +3750,7 @@ namespace BSVfxRecipes
 				{
 					const FVector Base = Floor + F * static_cast<double>(Dist * K) + Side * static_cast<double>(HalfCm * 0.66f * static_cast<float>(J));
 					Stick(Sim, Base, UpZ + F * 0.3, 128.f * FMath::Lerp(0.8f, 1.1f, Hash(I * 3 + J, 281)), 74.f, 0.05f, Mix(Cfg.Metal, Color, 0.5f), 0.4f, true, 0.5f * K, I * 3 + J);
-					if (J != 0) { Sim.Burst(Cfg.Bursts.Smoke, Emit(1.f, 1.1f, 0.5f, 0.7f, 0.5f, 14.f, 0.5f * K), Base + UpZ * 10.0, Side * static_cast<double>(J) + UpZ * 0.4, Cfg.Soot); }
+					if (J != 0) { Sim.Burst(Cfg.Bursts.Smoke, Emit(1.f, 1.1f, 0.5f, 0.7f, 0.5f, 14.f, 0.5f * K), Base + UpZ * 10.0, Side * static_cast<double>(J) + UpZ * 0.4, AshDust(Cfg)); }
 				}
 			}
 			return true;
@@ -3802,7 +3805,7 @@ namespace BSVfxRecipes
 				B.Energy = Energy;
 				B.DelayS = 0.07f * static_cast<float>(I);
 				Sim.Add(B);
-				Sim.Burst(Cfg.Bursts.Smoke, Emit(1.f, 1.f, 0.45f, 0.6f, 0.4f, 12.f, B.DelayS), Floor + F * static_cast<double>(Dist * K) + UpZ * 10.0, UpZ, Cfg.Soot);
+				Sim.Burst(Cfg.Bursts.Smoke, Emit(1.f, 1.f, 0.45f, 0.6f, 0.4f, 12.f, B.DelayS), Floor + F * static_cast<double>(Dist * K) + UpZ * 10.0, UpZ, AshDust(Cfg));
 			}
 			return true;
 		}
