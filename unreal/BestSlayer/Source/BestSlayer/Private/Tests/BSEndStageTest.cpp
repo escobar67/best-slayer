@@ -187,5 +187,10 @@ BS_TEST(FBSEndStageDissolveTest, "BestSlayer.Presentation.EndStage.Dissolve")
 	BS_NEAR("tout est parti à la fin", Look.Threshold(1.f), 1.f, 0.0001f);
 	BS_TRUE("la dissolution commence pendant la chute", Look.StartAt(1.2f) > 0.f && Look.StartAt(1.2f) < 1.2f);
 	BS_TRUE("elle a toujours une durée", Look.EndAt(0.f) > Look.StartAt(0.f));
+	FBSFlatJson Scene;
+	Scene.AddNumber(TEXT("dissolve.edge_energy"), 0.15f);
+	FBSDissolveLook Toned;
+	Toned.Load(Feedback, Scene);
+	BS_NEAR("presentation.json règle l'éclat du liseré", Toned.EdgeEnergy, 0.15f, 0.0001f);
 	BS_PASS;
 }

@@ -18,7 +18,7 @@ void FBSDissolveLook::Load(const FBSFlatJson& Feedback, const FBSFlatJson& Prese
 	EdgeWidth = Shape(TEXT("edge_width"), EdgeWidth);
 	CharWidth = Shape(TEXT("char_width"), CharWidth);
 	CharStrength = Num(TEXT("char_strength"), CharStrength);
-	EdgeEnergy = Num(TEXT("edge_energy"), EdgeEnergy);
+	EdgeEnergy = Shape(TEXT("edge_energy"), EdgeEnergy);
 	NoiseScale = Shape(TEXT("noise_scale"), NoiseScale);
 	HeightBias = Shape(TEXT("height_bias"), HeightBias);
 	HeightM = Num(TEXT("height_m"), HeightM);
