@@ -521,7 +521,7 @@ void FBSPvpForgeBand::DrawTabs(IBSPvpCanvas& C, const FBSPvpPalette& Pal, const 
 		const FString& Name = Pages[I].Title;
 		const float Nw = C.TextWidth(Name, Tech, SmallPx);
 		X += bPay ? 14.f : 0.f;
-		C.Text(X, Bar.Y + 4.f, Name, Tech, SmallPx, Pal.Ink.WithA(bNow ? 1.f : (bPay ? 0.8f : 0.5f)));
+		C.Text(X, Bar.Y + 4.f, Name, Tech, SmallPx, Pal.Ink.WithA(bNow ? 1.f : (bPay ? 0.85f : 0.72f)));
 		// Losange : quelque chose s'y paie tout de suite
 		if (bPay) { Diamond(C, FBSMenuPoint{X - 10.f, Bar.Y + 16.f}, 4.5f, Steel.WithA(bNow ? 1.f : 0.8f)); }
 		if (bNow) { C.Rect(FBSMenuRect{X - 4.f, Bar.Bottom() - 3.f, Nw + 8.f, 3.f}, Pal.Ink); }
@@ -561,7 +561,8 @@ void FBSPvpForgeBand::DrawCard(IBSPvpCanvas& C, const FBSPvpPalette& Pal, int32 
 	const float K = bPay || Now.bDone ? FMath::Lerp(0.85f, 1.f, Up) : FMath::Lerp(PoorK, 0.85f, Up);
 	const FBSMenuColor Line = bDenied ? Worse : Pal.Ink.WithA(Up);
 	BSPvpDraw::Plate(C, R, 10.f, Pal, FMath::Lerp(RestPlate, 0.96f, Up), Up > 0.01f ? &Line : nullptr);
-	C.Rect(FBSMenuRect{R.X, R.Y + 10.f, 4.f, R.H - 20.f}, bPay ? Steel.WithA(K) : Pal.Ink.WithA(0.16f));
+	// Payable tout de suite : son bord du bas s'allume
+	if (bPay) { C.RectH(FBSMenuRect{R.X + 10.f, R.Bottom() - 3.f, R.W - 20.f, 3.f}, Steel.WithA(K), Steel.WithA(0.1f * K)); }
 
 	const FBSMenuRect Art = BSPvpDraw::Bezel(C, FBSMenuRect{R.X + PadPx, R.Y + (CardH - ArtPx) * 0.5f, ArtPx, ArtPx}, 1.f);
 	if (!Now.Art.IsEmpty()) { C.Image(Now.Art, Art, K); }
@@ -674,7 +675,7 @@ void FBSPvpForgeBand::DrawHelp(IBSPvpCanvas& C, const FBSPvpPalette& Pal, const 
 	const float First = Wide * 0.6f; // « MOLETTE, 1 2 3 » demande plus de place que les pages
 	for (int32 I = 0; I < Helps.Num(); ++I)
 	{
-		const float A = Helps[I].bBuy && (!Now || !Now->CanBuy()) ? 0.45f : 1.f;
+		const float A = Helps[I].bBuy && (!Now || !Now->CanBuy()) ? 0.64f : 1.f;
 		const float X = R.X + PadPx + First * static_cast<float>(I % 2);
 		const float Room = I % 2 == 0 ? First : Wide - First;
 		const float Y = R.Y + 8.f + RowH * static_cast<float>(I / 2);
