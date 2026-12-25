@@ -516,6 +516,37 @@ BS_TEST(FBSMenusCatalogTest, "BestSlayer.Menus.Catalogue")
 		BS_TRUE("combos", H.Combos.Num() > 0);
 		BS_FALSE("jouable", H.bLocked);
 	}
+#if defined(BS_CLOUD_TESTS)
+	// La fiche dit ce que le héros fait vraiment : aucun pouvoir actif annoncé « à venir », et ses chiffres viennent des réglages
+	{
+		const auto Rule = [](const char* Hero, const char* Key)
+		{
+			for (const BSMenuFixture::FEntry& E : BSMenuFixture::Files().at(std::string("regles/") + Hero + ".json"))
+			{
+				if (std::string(E.Key) == Key) { return E.Number; }
+			}
+			return -1.f;
+		};
+		const auto Told = [&C](const TCHAR* Hero, const TCHAR* Piece) { return C.T(FString(TEXT("hero.")) + Hero + TEXT(".") + Piece); };
+		for (const FString& Id : BSMenuCatalog::HeroIds())
+		{
+			for (const TCHAR* Piece : {TEXT("attack"), TEXT("skill"), TEXT("passive"), TEXT("ultimate")})
+			{
+				const FString Line = Told(*Id, Piece);
+				BS_FALSE("pouvoir actif jamais dit « à venir »", Line.Contains(TEXT("venir :")) || Line.Contains(TEXT("pas encore")) || Line.Contains(TEXT("Coming soon")) || Line.Contains(TEXT("not in the game")));
+			}
+		}
+		const auto Says = [&Rule, &Told](const TCHAR* Hero, const TCHAR* Piece, const char* Key, float Scale, const TCHAR* Before)
+		{
+			return Told(Hero, Piece).Contains(FString(Before) + FString::FromInt(FMath::RoundToInt(Rule(Hero, Key) * Scale)));
+		};
+		BS_TRUE("Sévère : braises au plus", Says(TEXT("severe"), TEXT("passive"), "passive.braise.max_stacks", 1.f, TEXT(" ")));
+		BS_TRUE("Sévère : dégâts par braise", Says(TEXT("severe"), TEXT("passive"), "passive.braise.damage_per_stack", 1.f, TEXT("+")));
+		BS_TRUE("Sévère : pulsations du Sceau", Says(TEXT("severe"), TEXT("skill"), "skill.pulses", 1.f, TEXT(" ")));
+		BS_TRUE("Brèche : dégâts tirés de l'armure", Says(TEXT("breche"), TEXT("passive"), "passive.armor_damage_cap", 100.f, TEXT("+")));
+		BS_TRUE("Demain-9 : appuis de l'ultime", Told(TEXT("demain_9"), TEXT("ultimate")).StartsWith(FString::FromInt(FMath::RoundToInt(Rule("demain_9", "ultimate.strikes")))));
+	}
+#endif
 	BS_TRUE("cartes", C.Maps.Num() >= 2);
 	bool bTime = false;
 	for (int32 I = 0; I < C.Maps.Num(); ++I)

@@ -56,6 +56,8 @@ files = ["hud.json", "arena_maps.json", "arena_waves.json", "meta.json", "alpha.
 src = {n: os.path.join(data, n) for n in files}
 # Cartes et mutateurs du Foyer : données réglées pour Unreal (Data/reglages par-dessus assets/data)
 for n in ("loot_items.json", "mutators.json", "ui/cards/card_art.json", "ui/maps/map_art.json"): src[os.path.basename(n)] = os.path.join(os.path.dirname(dst), "reglages-menus", n)
+for n in files:
+    if n.startswith("heroes/"): src["regles/" + n[7:]] = os.path.join(os.path.dirname(dst), "reglages-menus", n)
 src["credits.json"] = os.path.join(repo, "assets/ui/credits.json")
 with open(dst, "w", encoding="utf-8") as f:
     f.write("// Généré par modules/menus.fixture.sh : ne pas modifier.\n#pragma once\n#include <map>\n#include <string>\n#include <vector>\nnamespace BSMenuFixture {\nstruct FEntry { const char* Key; float Number; const char* Text; };\n")

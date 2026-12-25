@@ -328,13 +328,13 @@ msgid "hero.severe.attack"
 msgstr "Each click throws a shard. Once they're all out, the next click spreads them apart for extra damage."
 
 msgid "hero.severe.skill"
-msgstr "Places a seal that pulses three times. Spreading her shards inside it makes it detonate."
+msgstr "Places a Seal that pulses 4 times. Spreading her shards inside it makes it detonate."
 
 msgid "hero.severe.passive"
-msgstr "Coming soon: not in the game yet."
+msgstr "Every shard that hits leaves an ember on the enemy, up to 3. Detonating the Seal burns them all: +10 damage per ember."
 
 msgid "hero.severe.ultimate"
-msgstr "Her shards spin in front of her for a second, then blast out in a cone that damages and knocks back."
+msgstr "Her shards spin in front of her for a moment, then blast out in a cone that damages and knocks back."
 
 msgid "hero.demain_9.style"
 msgstr "Assassin · fast melee, in and out"
@@ -349,7 +349,7 @@ msgid "hero.demain_9.passive"
 msgstr "Part of the melee damage she deals heals her, drawn from a small reserve that refills over time."
 
 msgid "hero.demain_9.ultimate"
-msgstr "Three anchor strikes, then three echoes in the same spots."
+msgstr "4 anchored strikes on the enemies around her, then their 4 echoes in the same spots."
 
 msgid "hero.difficulty.1"
 msgstr "Easy"
@@ -1061,3 +1061,6 @@ msgstr "Wins: %d  (%s)   ·   Defeats: %d   ·   Abandoned: %d"
 
 msgid "Les monstres tués lâchent parfois une bourse d'or (environ une sur 8 ; Élite : toujours, ×6)."
 msgstr "Killed monsters sometimes drop a gold purse (about one in 8; Elites: always, ×6)."
+
+msgid "hero.breche.passive"
+msgstr "Each point of armor increases his damage, up to +20%."
