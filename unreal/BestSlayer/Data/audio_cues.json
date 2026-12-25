@@ -581,6 +581,11 @@
 			"lieu_eclat_derive": {"volume_db": -7, "bus": "Ambiance", "priority": 4, "pitch_var": 0.08, "files": ["ue_lieu_eclat_derive_1.ogg", "ue_lieu_eclat_derive_2.ogg", "ue_lieu_eclat_derive_3.ogg"]},
 			"lieu_pas_etage": {"volume_db": -8, "bus": "Ambiance", "priority": 4, "pitch_var": 0.08, "files": ["ue_lieu_pas_etage_1.ogg", "ue_lieu_pas_etage_2.ogg"]},
 			"lieu_goutte": {"volume_db": -10, "bus": "Ambiance", "priority": 4, "pitch_var": 0.08, "files": ["ue_lieu_goutte_1.ogg", "ue_lieu_goutte_2.ogg"]},
+			"_objets": "Objets de forge (vfx.json > items.look) : le sablier brisé qui se referme, le temps qui se bloque, le mur de plaques, le nid qui éclôt.",
+			"objet_paradoxe": { "volume_db": -6.0, "bus": "Effets", "priority": 2, "pitch_var": 0.04, "min_interval_s": 0.07, "files": ["ue_objet_paradoxe_1.ogg", "ue_objet_paradoxe_2.ogg"] },
+			"objet_temps_mort": { "volume_db": -6.0, "bus": "Effets", "priority": 2, "pitch_var": 0.04, "min_interval_s": 0.07, "files": ["ue_objet_temps_mort_1.ogg", "ue_objet_temps_mort_2.ogg"] },
+			"objet_mur_roulant": { "volume_db": -5.0, "bus": "Effets", "priority": 2, "pitch_var": 0.04, "min_interval_s": 0.07, "files": ["ue_objet_mur_roulant_1.ogg", "ue_objet_mur_roulant_2.ogg"] },
+			"objet_nid": { "volume_db": -7.0, "bus": "Effets", "priority": 2, "pitch_var": 0.04, "min_interval_s": 0.07, "files": ["ue_objet_nid_1.ogg", "ue_objet_nid_2.ogg"] },
 			"rebond_1": {
 				"_doc": "Frappe au rebond : acier forgé, une note par cran de chaleur (ré, sol, la) ; hauteur fixe, l'oreille compte. trempe : marteau puis vapeur.",
 				"pitch_var": 0.0, "min_interval_s": 0.05, "volume_db": -9.0, "bus": "Effets", "priority": 2, "files": ["ue_rebond_1.wav"]

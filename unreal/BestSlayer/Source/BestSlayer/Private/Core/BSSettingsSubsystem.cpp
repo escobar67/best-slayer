@@ -497,6 +497,7 @@ void UBSSettingsSubsystem::ApplyRendering() const
 	// TSR ou FXAA ; lueur et ombres de contact au niveau de la qualité choisie
 	SetVariable(TEXT("r.AntiAliasingMethod"), S.bTemporalAA ? 4 : 1);
 	SetVariable(TEXT("r.BloomQuality"), S.bGlow ? (S.Quality >= 2 ? 5 : 4) : 0);
+	SetVariable(TEXT("r.MaterialQualityLevel"), BSSettingsModel::MaterialQualityLevel(S.Quality));
 	SetVariable(TEXT("r.AmbientOcclusionLevels"), S.bAmbientOcclusion ? FMath::Clamp(S.Quality, 1, 3) : 0);
 	// Avec Lumen, les ombres de contact viennent de son propre calcul de proximité et non du précédent
 	SetVariable(TEXT("r.Lumen.ScreenProbeGather.ShortRangeAO"), S.bAmbientOcclusion ? 1 : 0);

@@ -305,6 +305,14 @@ BS_TEST(FBSAaaHitTest, "BestSlayer.Aaa.Coups.EclatEtEcrasement")
 	BS_TRUE("Héros touché : rouge dès la première image, jamais blanc", Hurt.Color().R > 5.f * Hurt.Color().G && Hurt.Emission > 0.3f);
 	BS_TRUE("Brûlure : orange, plus douce", Burn.Color().G > 2.f * Hurt.Color().G && Burn.Strength < Hurt.Strength * 0.5f);
 	BS_NEAR("Durée du jeu Godot", Hurt.HoldS + Hurt.DecayS, 0.15, 0.001);
+	// Éclat autour du point touché : tout le corps sans les réglages d'Unreal, puis une zone qui suit la taille du corps
+	BS_TRUE("Sans réglage : tout le corps, comme dans Godot", C.ReachOf(800.f) == 0.f || C.ReachCm > 0.f);
+	C.ReachCm = 90.f; C.ReachPart = 0.3f; C.Far = 0.1f;
+	BS_NEAR("Ennemi ordinaire : la portée minimale", C.ReachOf(180.f), 90.f, 0.001f);
+	BS_NEAR("Boss : une part de sa hauteur", C.ReachOf(800.f), 240.f, 0.001f);
+	BS_NEAR("Hors de la zone : un reste de liseré", C.FarOf(2.f, 0.f), 0.1f, 0.001f);
+	BS_NEAR("Élite : son liseré permanent ne baisse pas", C.FarOf(2.f, 0.9f) * 2.f, 0.9f, 0.001f);
+	BS_TRUE("Jamais plus fort au loin", C.FarOf(0.1f, 0.9f) <= 1.f);
 	FBSAaaSquash S;
 	S.Hit(C.SquashHeavy, C.SquashInS, C.SquashBackS);
 	S.Age = C.SquashInS;

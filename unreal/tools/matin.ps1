@@ -195,7 +195,7 @@ Push-Proofs "tests $($Resume['tests'])"
 # --- 3. Matériaux (personnages, zones, orbe, effets de coup) ------------------------------------------------------------
 $ok = @()
 $Scripts = @("setup_play_materials.py", "setup_materials.py", "setup_vfx_materials.py", "setup_aaa_materials.py")
-$ScriptLimit = 150
+$ScriptLimit = 900   # setup_materials.py compile dix maîtres et importe une trentaine d'images au premier passage
 if ($Retour) {
     # Tout ce que le cloud a changé sans le PC : modèles d'abord, matériaux ensuite (un réimport les remet à zéro)
     & powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "prepare-models.ps1") 2>&1 | Tee-Object -FilePath (Join-Path $Saved "prepare-models.log")

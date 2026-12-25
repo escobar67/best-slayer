@@ -1,0 +1,1534 @@
+{
+	"_doc": "Matière de près (V5, V12) et finition commune (V16), propres à Unreal. `modeles` : une signature par corps, trois emplacements (A, B, C) posés par le masque unreal/tools/matieres/masques/<id>_matiere.png. Par emplacement : planche (matieres/planches), famille de finition, carreau_cm (côté réel d'une répétition : 1024 px / carreau = densité), relief, ton_couleur et ton_rugosite (dessin de la planche sur la couleur et la rugosité), metal, usure (partout), arete (sur les arêtes), creux (crasse), nu (matière du dessous). macro : variation à grande échelle (cm, force). coule : filets qui descendent. sauf : matériaux du modèle laissés tels quels (armes : le masque suit les UV du corps). poudre : dépôt sur les faces du dessus. `accord` est ÉCRIT par matieres/accorder.py : ne pas l'éditer. Lu par setup_materials.py ; contrôlé par check_matieres.py.",
+	"_familles": "Une seule règle pour héros, ennemis, boss et décors : bornes de la moyenne d'une matière en jeu (couleur linéaire, réglages compris). ecart_rugosite_max : contraste de brillance de la carte avant détail.",
+	"familles": {
+		"fer": {
+			"_doc": "fer forgé, fonte, tôle : mat, sale, jamais chromé",
+			"rugosite": [
+				0.48,
+				0.7
+			],
+			"metal": [
+				0.4,
+				0.8
+			],
+			"luminance": [
+				0.022,
+				0.13
+			],
+			"saturation_max": 0.55,
+			"ecart_rugosite_max": 0.12
+		},
+		"acier": {
+			"_doc": "acier entretenu : satiné",
+			"rugosite": [
+				0.38,
+				0.62
+			],
+			"metal": [
+				0.4,
+				0.9
+			],
+			"luminance": [
+				0.04,
+				0.3
+			],
+			"saturation_max": 0.35,
+			"ecart_rugosite_max": 0.12
+		},
+		"rouille": {
+			"_doc": "ferraille et rouille",
+			"rugosite": [
+				0.58,
+				0.8
+			],
+			"metal": [
+				0.2,
+				0.45
+			],
+			"luminance": [
+				0.022,
+				0.12
+			],
+			"saturation_max": 0.75,
+			"ecart_rugosite_max": 0.12
+		},
+		"cuivre": {
+			"_doc": "cuivre, bronze",
+			"rugosite": [
+				0.4,
+				0.66
+			],
+			"metal": [
+				0.55,
+				0.85
+			],
+			"luminance": [
+				0.04,
+				0.25
+			],
+			"saturation_max": 0.75,
+			"ecart_rugosite_max": 0.12
+		},
+		"laiton": {
+			"_doc": "laiton poli par l'usage",
+			"rugosite": [
+				0.4,
+				0.62
+			],
+			"metal": [
+				0.55,
+				0.85
+			],
+			"luminance": [
+				0.08,
+				0.3
+			],
+			"saturation_max": 0.6,
+			"ecart_rugosite_max": 0.12
+		},
+		"peinture": {
+			"_doc": "émail, peinture d'atelier, tôle peinte",
+			"rugosite": [
+				0.42,
+				0.72
+			],
+			"metal": [
+				0,
+				0.1
+			],
+			"luminance": [
+				0.03,
+				0.58
+			],
+			"saturation_max": 0.8,
+			"ecart_rugosite_max": 0.12
+		},
+		"tissu": {
+			"_doc": "drap, cuir usé, bure",
+			"rugosite": [
+				0.76,
+				0.97
+			],
+			"metal": [
+				0,
+				0.05
+			],
+			"luminance": [
+				0.01,
+				0.2
+			],
+			"saturation_max": 0.85,
+			"ecart_rugosite_max": 0.12
+		},
+		"chair": {
+			"_doc": "peau, muqueuse, membrane",
+			"rugosite": [
+				0.36,
+				0.58
+			],
+			"metal": [
+				0,
+				0.05
+			],
+			"luminance": [
+				0.01,
+				0.25
+			],
+			"saturation_max": 0.6,
+			"ecart_rugosite_max": 0.12
+		},
+		"pierre": {
+			"_doc": "pierre, basalte, brique, ardoise",
+			"rugosite": [
+				0.62,
+				0.95
+			],
+			"metal": [
+				0,
+				0.05
+			],
+			"luminance": [
+				0.028,
+				0.2
+			],
+			"saturation_max": 0.6,
+			"ecart_rugosite_max": 0.12
+		},
+		"astre": {
+			"_doc": "fer de météorite",
+			"rugosite": [
+				0.42,
+				0.62
+			],
+			"metal": [
+				0.25,
+				0.45
+			],
+			"luminance": [
+				0.06,
+				0.3
+			],
+			"saturation_max": 0.35,
+			"ecart_rugosite_max": 0.12
+		},
+		"cristal": {
+			"_doc": "cristal d'étoile : la seule matière presque lisse ; metal -1 dans un emplacement = le métal de la carte du modèle reste (billes sombres d'Astrarique)",
+			"rugosite": [
+				0.18,
+				0.34
+			],
+			"metal": [
+				0,
+				0.1
+			],
+			"luminance": [
+				0.05,
+				0.3
+			],
+			"saturation_max": 0.65,
+			"ecart_rugosite_max": 0.12
+		},
+		"vert_de_gris": {
+			"_doc": "cuivre verdi, dehors depuis longtemps",
+			"rugosite": [
+				0.6,
+				0.9
+			],
+			"metal": [
+				0.1,
+				0.4
+			],
+			"luminance": [
+				0.04,
+				0.2
+			],
+			"saturation_max": 0.6,
+			"ecart_rugosite_max": 0.12
+		},
+		"enduit": {
+			"_doc": "façade peinte, dalle de béton claire",
+			"rugosite": [
+				0.72,
+				0.95
+			],
+			"metal": [
+				0,
+				0.05
+			],
+			"luminance": [
+				0.1,
+				0.55
+			],
+			"saturation_max": 0.5,
+			"ecart_rugosite_max": 0.12
+		},
+		"bois": {
+			"_doc": "bois, paille",
+			"rugosite": [
+				0.6,
+				0.97
+			],
+			"metal": [
+				0,
+				0.05
+			],
+			"luminance": [
+				0.02,
+				0.3
+			],
+			"saturation_max": 0.7,
+			"ecart_rugosite_max": 0.12
+		}
+	},
+	"decors": {
+		"_doc": "Famille de chaque surface de décor (fonderie_look.py, hub_materials.json, build_radome.py, build_cour.py). « hors » : verre, cadran, vide, cire : pas une matière de corps.",
+		"fonderie": {
+			"Pierre": "pierre",
+			"PierreTaille": "pierre",
+			"PierreSombre": "pierre",
+			"PierreBreche": "pierre",
+			"PierreAppareil": "pierre",
+			"PierreLointaine": "pierre",
+			"TailleLointaine": "pierre",
+			"PierreSale": "pierre",
+			"Toile": "tissu",
+			"Rouille": "rouille",
+			"Acier": "acier",
+			"Fonte": "fer",
+			"Tole": "fer",
+			"Cuivre": "cuivre",
+			"Verdi": "vert_de_gris",
+			"Charbon": "pierre",
+			"Brique": "pierre",
+			"Ardoise": "pierre",
+			"Cadran": "hors",
+			"TubeMort": "hors",
+			"Bronze": "cuivre",
+			"Vide": "hors"
+		},
+		"hub": {
+			"Drap": "tissu",
+			"Bronze": "cuivre",
+			"Bois": "bois",
+			"Paille": "bois",
+			"Ardoise": "pierre"
+		},
+		"radome": {
+			"Caniveau": "fer",
+			"Acier": "fer",
+			"Metal": "fer",
+			"GardeCorps": "peinture",
+			"Sombre": "hors",
+			"Bache": "tissu",
+			"Fut": "rouille",
+			"Parabole": "peinture",
+			"Peinture": "enduit",
+			"Dalle": "pierre",
+			"Bronze": "cuivre"
+		},
+		"cour": {
+			"Sol": "pierre",
+			"Pale": "pierre",
+			"Milieu": "pierre",
+			"Sombre": "pierre",
+			"Maconnerie": "pierre",
+			"Basalte": "pierre",
+			"Fut": "pierre",
+			"PaleMobile": "pierre",
+			"Dalle": "pierre",
+			"Incrustation": "fer",
+			"Bronze": "cuivre",
+			"BronzeMobile": "cuivre",
+			"Fer": "fer",
+			"Cire": "hors",
+			"Drap": "tissu",
+			"Sol (jour)": "pierre",
+			"Pale (jour)": "pierre",
+			"Milieu (jour)": "pierre",
+			"Sombre (jour)": "pierre",
+			"Maconnerie (jour)": "pierre",
+			"Basalte (jour)": "pierre",
+			"Fut (jour)": "pierre",
+			"PaleMobile (jour)": "pierre",
+			"Dalle (jour)": "pierre",
+			"Incrustation (jour)": "fer",
+			"Bronze (jour)": "cuivre",
+			"BronzeMobile (jour)": "cuivre",
+			"Fer (jour)": "fer",
+			"Cire (jour)": "hors",
+			"Drap (jour)": "tissu"
+		}
+	},
+	"modeles": {
+		"contremaitre": {
+			"_signature": "Fer forgé à la main, facettes de marteau et coutures rivetées ; huile noire qui descend des joints, suie sur les épaules.",
+			"emplacements": {
+				"A": {
+					"planche": "fer_martele",
+					"famille": "fer",
+					"carreau_cm": 200,
+					"relief": 1.6,
+					"ton_couleur": 0.65,
+					"ton_rugosite": 0.18,
+					"usure": 0.0,
+					"arete": 0.5,
+					"creux": 0.6,
+					"metal": 0.55,
+					"nu": {
+						"teinte": "#6B635B",
+						"rugosite": 0.46,
+						"metal": 0.95
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 1.0,
+						"rugosite_decalage": 0.001,
+						"compense": 0.918,
+						"metal": 0.603
+					}
+				},
+				"B": {
+					"planche": "email_ecaille",
+					"famille": "peinture",
+					"carreau_cm": 190,
+					"relief": 1.7,
+					"ton_couleur": 0.5,
+					"ton_rugosite": 0.18,
+					"usure": 0.0,
+					"arete": 0.5,
+					"creux": 0.5,
+					"metal": 0.05,
+					"nu": {
+						"teinte": "#6E5C4D",
+						"rugosite": 0.5,
+						"metal": 0.75
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 1.0,
+						"rugosite_decalage": 0.0,
+						"compense": 1.066,
+						"metal": 0.05
+					}
+				},
+				"C": {
+					"planche": "drap_brule",
+					"famille": "tissu",
+					"carreau_cm": 110,
+					"relief": 0.8,
+					"ton_couleur": 0.35,
+					"ton_rugosite": 0.05,
+					"usure": 0.0,
+					"arete": 0.0,
+					"creux": 0.5,
+					"metal": 0.0,
+					"nu": {
+						"teinte": "#1A120E",
+						"rugosite": 0.95,
+						"metal": 0.0
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 1.0,
+						"rugosite_decalage": 0.027,
+						"compense": 1.12,
+						"metal": 0.0
+					}
+				}
+			},
+			"macro": {
+				"cm": 140,
+				"force": 0.22
+			},
+			"crasse": "#6B5F55",
+			"coule": {
+				"teinte": "#0B0705",
+				"force": 0.75,
+				"rugosite": 0.24
+			},
+			"poudre": {
+				"teinte": "#1B1715",
+				"force": {
+					"A": 0.35,
+					"B": 0.45,
+					"C": 0.3
+				}
+			},
+			"tenue": 0.8,
+			"pieces": true
+		},
+		"grand_recycleur": {
+			"_signature": "Ferraille pressée : épaves reconnaissables, rouille qui coule, vérins gras, peinture de chantier rayée par les griffes.",
+			"emplacements": {
+				"A": {
+					"planche": "ferraille_compactee",
+					"famille": "rouille",
+					"carreau_cm": 200,
+					"relief": 0.9,
+					"ton_couleur": 0.55,
+					"ton_rugosite": 0.1,
+					"usure": 0.0,
+					"arete": 0.4,
+					"creux": 0.6,
+					"metal": 0.4,
+					"nu": {
+						"teinte": "#7A7672",
+						"rugosite": 0.45,
+						"metal": 0.95
+					},
+					"accord": {
+						"gain": 1.644,
+						"saturation": 1.0,
+						"rugosite_echelle": 1.0,
+						"rugosite_decalage": 0.0,
+						"compense": 0.855,
+						"metal": 0.446
+					}
+				},
+				"B": {
+					"planche": "peinture_chantier",
+					"famille": "peinture",
+					"carreau_cm": 200,
+					"relief": 1.0,
+					"ton_couleur": 0.5,
+					"ton_rugosite": 0.12,
+					"usure": 0.0,
+					"arete": 0.5,
+					"creux": 0.5,
+					"metal": 0.05,
+					"nu": {
+						"teinte": "#4B4038",
+						"rugosite": 0.62,
+						"metal": 0.55
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 1.0,
+						"rugosite_decalage": -0.048,
+						"compense": 1.101,
+						"metal": 0.05
+					}
+				},
+				"C": {
+					"planche": "acier_affute",
+					"famille": "acier",
+					"carreau_cm": 150,
+					"relief": 0.5,
+					"ton_couleur": 0.3,
+					"ton_rugosite": 0.12,
+					"usure": 0.04,
+					"arete": 0.35,
+					"creux": 0.5,
+					"metal": 0.62,
+					"nu": {
+						"teinte": "#A8A29C",
+						"rugosite": 0.38,
+						"metal": 1.0
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 1.0,
+						"rugosite_decalage": -0.166,
+						"compense": 0.8,
+						"metal": 0.663
+					}
+				}
+			},
+			"macro": {
+				"cm": 140,
+				"force": 0.22
+			},
+			"crasse": "#6B5F55",
+			"coule": {
+				"teinte": "#5E3016",
+				"force": 0.7,
+				"rugosite": 0.82
+			},
+			"poudre": {
+				"teinte": "#6E6A66",
+				"force": {}
+			},
+			"pieces": true
+		},
+		"mere_crachat": {
+			"_signature": "Cuve de cuivre mangée par son propre acide, peau tendue de pustules ; le tout suinte et brille.",
+			"emplacements": {
+				"A": {
+					"planche": "cuivre_ronge",
+					"famille": "cuivre",
+					"carreau_cm": 190,
+					"relief": 1.1,
+					"ton_couleur": 0.6,
+					"ton_rugosite": 0.12,
+					"usure": 0.03,
+					"arete": 0.35,
+					"creux": 0.5,
+					"metal": 0.6,
+					"nu": {
+						"teinte": "#B5714A",
+						"rugosite": 0.4,
+						"metal": 0.95
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 1.0,
+						"rugosite_decalage": 0.0,
+						"compense": 0.979,
+						"metal": 0.625
+					}
+				},
+				"B": {
+					"planche": "peau_pustules",
+					"famille": "chair",
+					"carreau_cm": 150,
+					"relief": 1.3,
+					"ton_couleur": 0.45,
+					"ton_rugosite": 0.16,
+					"usure": 0.0,
+					"arete": 0.0,
+					"creux": 0.55,
+					"metal": 0.0,
+					"nu": {
+						"teinte": "#3C2A20",
+						"rugosite": 0.4,
+						"metal": 0.0
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 1.0,
+						"rugosite_decalage": -0.1,
+						"compense": 1.148,
+						"metal": 0.0
+					}
+				},
+				"C": {
+					"planche": "fer_martele",
+					"famille": "fer",
+					"carreau_cm": 200,
+					"relief": 0.9,
+					"ton_couleur": 0.55,
+					"ton_rugosite": 0.12,
+					"usure": 0.0,
+					"arete": 0.35,
+					"creux": 0.6,
+					"metal": 0.45,
+					"nu": {
+						"teinte": "#7E766E",
+						"rugosite": 0.46,
+						"metal": 0.95
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 1.0,
+						"rugosite_decalage": 0.0,
+						"compense": 1.034,
+						"metal": 0.483
+					}
+				}
+			},
+			"macro": {
+				"cm": 140,
+				"force": 0.22
+			},
+			"crasse": "#5A5230",
+			"coule": {
+				"teinte": "#4C4F1A",
+				"force": 0.85,
+				"rugosite": 0.14
+			},
+			"poudre": {
+				"teinte": "#6E6A66",
+				"force": {}
+			},
+			"pieces": true
+		},
+		"astrarique": {
+			"_signature": "Météorite de fer taillée : figures de Widmanstätten, laiton gravé de graduations, poussière d'étoile sur les faces du dessus.",
+			"emplacements": {
+				"A": {
+					"planche": "roche_astre",
+					"famille": "astre",
+					"carreau_cm": 200,
+					"relief": 1.0,
+					"ton_couleur": 0.7,
+					"ton_rugosite": 0.16,
+					"usure": 0.0,
+					"arete": 0.45,
+					"creux": 0.5,
+					"metal": 0.35,
+					"nu": {
+						"teinte": "#A9A2B0",
+						"rugosite": 0.3,
+						"metal": 0.95
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 1.0,
+						"rugosite_decalage": 0.124,
+						"compense": 0.919,
+						"metal": 0.37
+					}
+				},
+				"B": {
+					"planche": "laiton_gradue",
+					"famille": "laiton",
+					"carreau_cm": 170,
+					"relief": 0.9,
+					"ton_couleur": 0.6,
+					"ton_rugosite": 0.12,
+					"usure": 0.05,
+					"arete": 0.45,
+					"creux": 0.6,
+					"metal": 0.75,
+					"nu": {
+						"teinte": "#C29C5E",
+						"rugosite": 0.32,
+						"metal": 1.0
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 1.0,
+						"rugosite_decalage": 0.174,
+						"compense": 0.8,
+						"metal": 0.779
+					}
+				},
+				"C": {
+					"planche": "cristal_astral",
+					"famille": "cristal",
+					"carreau_cm": 110,
+					"relief": 0.7,
+					"ton_couleur": 0.8,
+					"ton_rugosite": 0.08,
+					"usure": 0.0,
+					"arete": 0.0,
+					"creux": 0.1,
+					"metal": -1.0,
+					"nu": {
+						"teinte": "#5E3A78",
+						"rugosite": 0.2,
+						"metal": 0.0
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 1.0,
+						"rugosite_decalage": 0.009,
+						"compense": 1.034,
+						"metal": -1.0
+					}
+				}
+			},
+			"macro": {
+				"cm": 140,
+				"force": 0.22
+			},
+			"crasse": "#6B5F55",
+			"coule": {
+				"teinte": "#120C08",
+				"force": 0.0,
+				"rugosite": 0.35
+			},
+			"poudre": {
+				"teinte": "#C9CCE6",
+				"force": {
+					"A": 0.5,
+					"B": 0.22,
+					"C": 0.0
+				}
+			},
+			"pieces": true
+		},
+		"faucheur": {
+			"_signature": "Fer de faux passé à la pierre : stries d'affûtage le long du corps.",
+			"emplacements": {
+				"A": {
+					"planche": "acier_affute",
+					"famille": "fer",
+					"carreau_cm": 90,
+					"relief": 0.5,
+					"ton_couleur": 0.35,
+					"ton_rugosite": 0.12,
+					"usure": 0.035,
+					"arete": 0.42,
+					"creux": 0.5,
+					"metal": 0.55,
+					"nu": {
+						"teinte": "#A8A29C",
+						"rugosite": 0.38,
+						"metal": 1.0
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 0.876,
+						"rugosite_decalage": 0.08,
+						"compense": 0.8,
+						"metal": 0.563
+					}
+				},
+				"C": {
+					"planche": "drap_brule",
+					"famille": "tissu",
+					"carreau_cm": 80,
+					"relief": 0.7,
+					"ton_couleur": 0.35,
+					"ton_rugosite": 0.05,
+					"usure": 0.0,
+					"arete": 0,
+					"creux": 0.5,
+					"metal": 0,
+					"nu": {
+						"teinte": "#1A120E",
+						"rugosite": 0.95,
+						"metal": 0
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 0.615,
+						"rugosite_decalage": 0.295,
+						"compense": 1.025,
+						"metal": 0
+					}
+				}
+			},
+			"macro": {
+				"cm": 80,
+				"force": 0.2
+			},
+			"crasse": "#6B5F55",
+			"coule": {
+				"teinte": "#120C08",
+				"force": 0.0,
+				"rugosite": 0.35
+			},
+			"poudre": {
+				"teinte": "#6E6A66",
+				"force": {}
+			},
+			"niveau": "simple"
+		},
+		"tank": {
+			"_signature": "Plaques de porte forgées, bouclier émaillé qui s'écaille.",
+			"emplacements": {
+				"A": {
+					"planche": "fer_martele",
+					"famille": "fer",
+					"carreau_cm": 100,
+					"relief": 0.7,
+					"ton_couleur": 0.4,
+					"ton_rugosite": 0.12,
+					"usure": 0.035,
+					"arete": 0.39,
+					"creux": 0.6,
+					"metal": 0.5,
+					"nu": {
+						"teinte": "#7E766E",
+						"rugosite": 0.46,
+						"metal": 0.95
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 1.0,
+						"rugosite_decalage": 0.014,
+						"compense": 0.977,
+						"metal": 0.52
+					}
+				},
+				"B": {
+					"planche": "email_ecaille",
+					"famille": "peinture",
+					"carreau_cm": 100,
+					"relief": 0.6,
+					"ton_couleur": 0.3,
+					"ton_rugosite": 0.12,
+					"usure": 0.07,
+					"arete": 0.7,
+					"creux": 0.5,
+					"metal": 0.05,
+					"nu": {
+						"teinte": "#5B3423",
+						"rugosite": 0.75,
+						"metal": 0.3
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 1.0,
+						"rugosite_decalage": 0.0,
+						"compense": 1.082,
+						"metal": 0.05
+					}
+				},
+				"C": {
+					"planche": "drap_brule",
+					"famille": "tissu",
+					"carreau_cm": 80,
+					"relief": 0.8,
+					"ton_couleur": 0.35,
+					"ton_rugosite": 0.05,
+					"usure": 0.0,
+					"arete": 0,
+					"creux": 0.5,
+					"metal": 0,
+					"nu": {
+						"teinte": "#1A120E",
+						"rugosite": 0.95,
+						"metal": 0
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 1.0,
+						"rugosite_decalage": 0.338,
+						"compense": 1.029,
+						"metal": 0
+					}
+				}
+			},
+			"macro": {
+				"cm": 90,
+				"force": 0.22
+			},
+			"crasse": "#6B5F55",
+			"coule": {
+				"teinte": "#3A1C0E",
+				"force": 0.0,
+				"rugosite": 0.8
+			},
+			"poudre": {
+				"teinte": "#6E6A66",
+				"force": {}
+			},
+			"niveau": "simple"
+		},
+		"petard": {
+			"_signature": "Obus de récupération : fonte martelée, bande d'émail orange.",
+			"emplacements": {
+				"A": {
+					"planche": "fer_martele",
+					"famille": "fer",
+					"carreau_cm": 80,
+					"relief": 0.6,
+					"ton_couleur": 0.4,
+					"ton_rugosite": 0.12,
+					"usure": 0.03,
+					"arete": 0.35,
+					"creux": 0.6,
+					"metal": 0.5,
+					"nu": {
+						"teinte": "#7E766E",
+						"rugosite": 0.46,
+						"metal": 0.95
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 1.0,
+						"rugosite_decalage": -0.296,
+						"compense": 1.003,
+						"metal": 0.517
+					}
+				},
+				"B": {
+					"planche": "email_ecaille",
+					"famille": "peinture",
+					"carreau_cm": 80,
+					"relief": 0.6,
+					"ton_couleur": 0.3,
+					"ton_rugosite": 0.12,
+					"usure": 0.08,
+					"arete": 0.7,
+					"creux": 0.5,
+					"metal": 0.05,
+					"nu": {
+						"teinte": "#4A2C20",
+						"rugosite": 0.75,
+						"metal": 0.3
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 0.987,
+						"rugosite_echelle": 1.0,
+						"rugosite_decalage": -0.28,
+						"compense": 1.053,
+						"metal": 0.05
+					}
+				}
+			},
+			"macro": {
+				"cm": 60,
+				"force": 0.22
+			},
+			"crasse": "#6B5F55",
+			"coule": {
+				"teinte": "#120C08",
+				"force": 0.0,
+				"rugosite": 0.35
+			},
+			"poudre": {
+				"teinte": "#6E6A66",
+				"force": {}
+			},
+			"niveau": "simple"
+		},
+		"tireur": {
+			"_signature": "Pompe à acide : cuivre rongé, bidon peint, toile cirée.",
+			"emplacements": {
+				"A": {
+					"planche": "cuivre_ronge",
+					"famille": "cuivre",
+					"carreau_cm": 80,
+					"relief": 0.7,
+					"ton_couleur": 0.4,
+					"ton_rugosite": 0.12,
+					"usure": 0.035,
+					"arete": 0.35,
+					"creux": 0.5,
+					"metal": 0.6,
+					"nu": {
+						"teinte": "#B5714A",
+						"rugosite": 0.4,
+						"metal": 0.95
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 1.0,
+						"rugosite_decalage": -0.338,
+						"compense": 0.851,
+						"metal": 0.611
+					}
+				},
+				"B": {
+					"planche": "peinture_chantier",
+					"famille": "peinture",
+					"carreau_cm": 80,
+					"relief": 0.5,
+					"ton_couleur": 0.3,
+					"ton_rugosite": 0.12,
+					"usure": 0.06,
+					"arete": 0.6,
+					"creux": 0.5,
+					"metal": 0.05,
+					"nu": {
+						"teinte": "#6A5A48",
+						"rugosite": 0.7,
+						"metal": 0.3
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 1.0,
+						"rugosite_decalage": -0.268,
+						"compense": 1.055,
+						"metal": 0.05
+					}
+				},
+				"C": {
+					"planche": "drap_brule",
+					"famille": "tissu",
+					"carreau_cm": 70,
+					"relief": 0.7,
+					"ton_couleur": 0.35,
+					"ton_rugosite": 0.05,
+					"usure": 0.0,
+					"arete": 0,
+					"creux": 0.5,
+					"metal": 0,
+					"nu": {
+						"teinte": "#1A120E",
+						"rugosite": 0.95,
+						"metal": 0
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 1.0,
+						"rugosite_decalage": -0.002,
+						"compense": 1.075,
+						"metal": 0
+					}
+				}
+			},
+			"macro": {
+				"cm": 70,
+				"force": 0.2
+			},
+			"crasse": "#6B5F55",
+			"coule": {
+				"teinte": "#3E4410",
+				"force": 0.0,
+				"rugosite": 0.22
+			},
+			"poudre": {
+				"teinte": "#6E6A66",
+				"force": {}
+			},
+			"niveau": "simple"
+		},
+		"fissureur": {
+			"_signature": "Basalte fendu par sa propre chaleur : bulles, colonnes, tranches fraîches.",
+			"emplacements": {
+				"A": {
+					"planche": "basalte",
+					"famille": "pierre",
+					"carreau_cm": 100,
+					"relief": 0.9,
+					"ton_couleur": 0.45,
+					"ton_rugosite": 0.06,
+					"usure": 0.025,
+					"arete": 0.45,
+					"creux": 0.6,
+					"metal": 0,
+					"nu": {
+						"teinte": "#6A6664",
+						"rugosite": 0.8,
+						"metal": 0
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 1.0,
+						"rugosite_decalage": 0.058,
+						"compense": 1.013,
+						"metal": 0
+					}
+				}
+			},
+			"macro": {
+				"cm": 80,
+				"force": 0.25
+			},
+			"crasse": "#6B5F55",
+			"coule": {
+				"teinte": "#120C08",
+				"force": 0.0,
+				"rugosite": 0.35
+			},
+			"poudre": {
+				"teinte": "#6E6A66",
+				"force": {}
+			},
+			"niveau": "simple"
+		},
+		"soigneur": {
+			"_signature": "Encensoir de cuivre sous une bure usée.",
+			"emplacements": {
+				"A": {
+					"planche": "cuivre_ronge",
+					"famille": "cuivre",
+					"carreau_cm": 70,
+					"relief": 0.5,
+					"ton_couleur": 0.4,
+					"ton_rugosite": 0.12,
+					"usure": 0.0,
+					"arete": 0.16,
+					"creux": 0.5,
+					"metal": 0.6,
+					"nu": {
+						"teinte": "#7E5840",
+						"rugosite": 0.4,
+						"metal": 0.95
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 1.0,
+						"rugosite_decalage": 0.045,
+						"compense": 0.891,
+						"metal": 0.6
+					}
+				},
+				"C": {
+					"planche": "drap_brule",
+					"famille": "tissu",
+					"carreau_cm": 80,
+					"relief": 0.7,
+					"ton_couleur": 0.3,
+					"ton_rugosite": 0.05,
+					"usure": 0.0,
+					"arete": 0,
+					"creux": 0.5,
+					"metal": 0,
+					"nu": {
+						"teinte": "#1A120E",
+						"rugosite": 0.95,
+						"metal": 0
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 0.831,
+						"rugosite_decalage": 0.129,
+						"compense": 1.019,
+						"metal": 0
+					}
+				}
+			},
+			"macro": {
+				"cm": 70,
+				"force": 0.18
+			},
+			"crasse": "#6B5F55",
+			"coule": {
+				"teinte": "#120C08",
+				"force": 0.0,
+				"rugosite": 0.35
+			},
+			"poudre": {
+				"teinte": "#6E6A66",
+				"force": {}
+			},
+			"niveau": "simple"
+		},
+		"volant": {
+			"_signature": "Tuyère de cuivre et peau tendue sur les ailes.",
+			"emplacements": {
+				"A": {
+					"planche": "cuivre_ronge",
+					"famille": "cuivre",
+					"carreau_cm": 70,
+					"relief": 0.6,
+					"ton_couleur": 0.4,
+					"ton_rugosite": 0.12,
+					"usure": 0.0,
+					"arete": 0.16,
+					"creux": 0.5,
+					"metal": 0.6,
+					"nu": {
+						"teinte": "#7E5840",
+						"rugosite": 0.4,
+						"metal": 0.95
+					},
+					"accord": {
+						"gain": 1.431,
+						"saturation": 1.0,
+						"rugosite_echelle": 1.0,
+						"rugosite_decalage": 0.0,
+						"compense": 0.996,
+						"metal": 0.6
+					}
+				},
+				"B": {
+					"planche": "peau_pustules",
+					"famille": "chair",
+					"carreau_cm": 80,
+					"relief": 0.35,
+					"ton_couleur": 0.25,
+					"ton_rugosite": 0.1,
+					"usure": 0.0,
+					"arete": 0,
+					"creux": 0.5,
+					"metal": 0,
+					"nu": {
+						"teinte": "#7A3A2A",
+						"rugosite": 0.45,
+						"metal": 0
+					},
+					"accord": {
+						"gain": 1.182,
+						"saturation": 1.0,
+						"rugosite_echelle": 1.0,
+						"rugosite_decalage": -0.193,
+						"compense": 1.071,
+						"metal": 0
+					}
+				}
+			},
+			"macro": {
+				"cm": 70,
+				"force": 0.18
+			},
+			"crasse": "#6B5F55",
+			"coule": {
+				"teinte": "#120C08",
+				"force": 0.0,
+				"rugosite": 0.35
+			},
+			"poudre": {
+				"teinte": "#6E6A66",
+				"force": {}
+			},
+			"niveau": "simple"
+		},
+		"fantassin": {
+			"_signature": "Acier de service, affûté chaque soir : stries fines, tabard brûlé aux bords.",
+			"sauf": [
+				"EPEE_TRIPO",
+				"M20F_ARMES"
+			],
+			"emplacements": {
+				"A": {
+					"planche": "acier_affute",
+					"famille": "acier",
+					"carreau_cm": 70,
+					"relief": 0.35,
+					"ton_couleur": 0.22,
+					"ton_rugosite": 0.1,
+					"usure": 0.02,
+					"arete": 0.32,
+					"creux": 0.4,
+					"metal": 0.75,
+					"nu": {
+						"teinte": "#A8A29C",
+						"rugosite": 0.38,
+						"metal": 1.0
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 0.609,
+						"rugosite_decalage": 0.0,
+						"compense": 0.999,
+						"metal": 0.765
+					}
+				},
+				"C": {
+					"planche": "drap_brule",
+					"famille": "tissu",
+					"carreau_cm": 60,
+					"relief": 0.45,
+					"ton_couleur": 0.25,
+					"ton_rugosite": 0.05,
+					"usure": 0.0,
+					"arete": 0,
+					"creux": 0.4,
+					"metal": 0,
+					"nu": {
+						"teinte": "#1A120E",
+						"rugosite": 0.95,
+						"metal": 0
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 0.521,
+						"rugosite_decalage": 0.447,
+						"compense": 1.039,
+						"metal": 0
+					}
+				}
+			},
+			"macro": {
+				"cm": 60,
+				"force": 0.12
+			},
+			"crasse": "#6B5F55",
+			"coule": {
+				"teinte": "#120C08",
+				"force": 0.0,
+				"rugosite": 0.35
+			},
+			"poudre": {
+				"teinte": "#6E6A66",
+				"force": {}
+			}
+		},
+		"severe": {
+			"_signature": "Instruments de mesure et robe d'office.",
+			"emplacements": {
+				"A": {
+					"planche": "laiton_gradue",
+					"famille": "laiton",
+					"carreau_cm": 60,
+					"relief": 0.35,
+					"ton_couleur": 0.22,
+					"ton_rugosite": 0.1,
+					"usure": 0.03,
+					"arete": 0.45,
+					"creux": 0.4,
+					"metal": 0.75,
+					"nu": {
+						"teinte": "#D9B274",
+						"rugosite": 0.34,
+						"metal": 1.0
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 1.0,
+						"rugosite_decalage": -0.023,
+						"compense": 1.034,
+						"metal": 0.767
+					}
+				},
+				"C": {
+					"planche": "drap_brule",
+					"famille": "tissu",
+					"carreau_cm": 60,
+					"relief": 0.45,
+					"ton_couleur": 0.25,
+					"ton_rugosite": 0.05,
+					"usure": 0.0,
+					"arete": 0,
+					"creux": 0.4,
+					"metal": 0,
+					"nu": {
+						"teinte": "#1A120E",
+						"rugosite": 0.95,
+						"metal": 0
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 0.934,
+						"rugosite_echelle": 0.622,
+						"rugosite_decalage": 0.281,
+						"compense": 1.066,
+						"metal": 0
+					}
+				}
+			},
+			"macro": {
+				"cm": 60,
+				"force": 0.12
+			},
+			"crasse": "#6B5F55",
+			"coule": {
+				"teinte": "#120C08",
+				"force": 0.0,
+				"rugosite": 0.35
+			},
+			"poudre": {
+				"teinte": "#6E6A66",
+				"force": {}
+			}
+		},
+		"breche": {
+			"_signature": "Email ivoire de rempart, écaillé aux coins.",
+			"emplacements": {
+				"B": {
+					"planche": "email_ecaille",
+					"famille": "peinture",
+					"carreau_cm": 70,
+					"relief": 0.4,
+					"ton_couleur": 0.2,
+					"ton_rugosite": 0.1,
+					"usure": 0.04,
+					"arete": 0.5,
+					"creux": 0.4,
+					"metal": 0.05,
+					"nu": {
+						"teinte": "#5C5048",
+						"rugosite": 0.6,
+						"metal": 0.4
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 0.937,
+						"rugosite_decalage": -0.139,
+						"compense": 1.09,
+						"metal": 0.05
+					}
+				},
+				"C": {
+					"planche": "drap_brule",
+					"famille": "tissu",
+					"carreau_cm": 60,
+					"relief": 0.45,
+					"ton_couleur": 0.25,
+					"ton_rugosite": 0.05,
+					"usure": 0.0,
+					"arete": 0,
+					"creux": 0.4,
+					"metal": 0,
+					"nu": {
+						"teinte": "#1A120E",
+						"rugosite": 0.95,
+						"metal": 0
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 1.0,
+						"rugosite_decalage": 0.0,
+						"compense": 1.064,
+						"metal": 0
+					}
+				}
+			},
+			"macro": {
+				"cm": 60,
+				"force": 0.12
+			},
+			"crasse": "#6B5F55",
+			"coule": {
+				"teinte": "#120C08",
+				"force": 0.0,
+				"rugosite": 0.35
+			},
+			"poudre": {
+				"teinte": "#6E6A66",
+				"force": {}
+			}
+		},
+		"demain_9": {
+			"_signature": "Boîtier d'instrument gradué, coque émaillée.",
+			"emplacements": {
+				"A": {
+					"planche": "laiton_gradue",
+					"famille": "laiton",
+					"carreau_cm": 60,
+					"relief": 0.35,
+					"ton_couleur": 0.22,
+					"ton_rugosite": 0.1,
+					"usure": 0.03,
+					"arete": 0.45,
+					"creux": 0.4,
+					"metal": 0.75,
+					"nu": {
+						"teinte": "#D9B274",
+						"rugosite": 0.34,
+						"metal": 1.0
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 0.88,
+						"rugosite_echelle": 0.994,
+						"rugosite_decalage": -0.079,
+						"compense": 1.059,
+						"metal": 0.773
+					}
+				},
+				"B": {
+					"planche": "email_ecaille",
+					"famille": "peinture",
+					"carreau_cm": 70,
+					"relief": 0.35,
+					"ton_couleur": 0.2,
+					"ton_rugosite": 0.1,
+					"usure": 0.03,
+					"arete": 0.5,
+					"creux": 0.4,
+					"metal": 0.05,
+					"nu": {
+						"teinte": "#5C5048",
+						"rugosite": 0.6,
+						"metal": 0.4
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 0.944,
+						"rugosite_decalage": 0.0,
+						"compense": 1.074,
+						"metal": 0.05
+					}
+				},
+				"C": {
+					"planche": "drap_brule",
+					"famille": "tissu",
+					"carreau_cm": 60,
+					"relief": 0.45,
+					"ton_couleur": 0.25,
+					"ton_rugosite": 0.05,
+					"usure": 0.0,
+					"arete": 0,
+					"creux": 0.4,
+					"metal": 0,
+					"nu": {
+						"teinte": "#1A120E",
+						"rugosite": 0.95,
+						"metal": 0
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 0.818,
+						"rugosite_decalage": 0.097,
+						"compense": 1.042,
+						"metal": 0
+					}
+				}
+			},
+			"macro": {
+				"cm": 60,
+				"force": 0.12
+			},
+			"crasse": "#6B5F55",
+			"coule": {
+				"teinte": "#120C08",
+				"force": 0.0,
+				"rugosite": 0.35
+			},
+			"poudre": {
+				"teinte": "#6E6A66",
+				"force": {}
+			}
+		}
+	}
+}

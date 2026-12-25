@@ -30,6 +30,8 @@ namespace BSItemFightUtil
 		float Haste = 1.f;
 		/** Dash dès qu'il est prêt, puis attaque de dash ; le combo remplit les trous. */
 		bool bDashSpam = false;
+		/** Le bélier et son onde repoussent la foule ; faux : elle est coincée contre un mur, ou trop lourde. */
+		bool bRecoil = true;
 	};
 	/** Par seconde. Dégâts : par ennemi présent. */
 	struct FYield
@@ -148,6 +150,10 @@ namespace BSItemFightUtil
 		double DashSign = 1.0;
 		const int32 Ticks = Plan.Seconds * 60;
 		size_t Seen = 0;
+		// Brèche fonce : un bélier plus court, qui touche au passage, puis l'onde qui repousse la foule (même frappe, même numéro)
+		const int32 DashTicks = bBreche ? static_cast<int32>(N(TEXT("dash.ticks"), 6.f)) : 10;
+		const double DashStep = bBreche ? static_cast<double>(N(TEXT("dash.speed"), 19.f)) / 60.0 : 0.4;
+		std::vector<FVector> Shove(static_cast<size_t>(Plan.Foes), FVector(0, 0, 0));
 		std::vector<int32> FrozenUntil(static_cast<size_t>(Plan.Foes), 0), RestUntil(static_cast<size_t>(Plan.Foes), 0);
 		for (int32 T = 0; T < Ticks; ++T)
 		{
@@ -167,17 +173,31 @@ namespace BSItemFightUtil
 				// Au travers de la foule, puis retour sur elle avec l'attaque de dash
 				DashAt = T;
 				DashDir = A.Aim;
-				DashReady = T + TicksOf(DashCooldown) + (bBreche ? 10 + static_cast<int32>(N(TEXT("dash_attack.recover_ticks"), 9.f)) : 0);
+				DashReady = T + TicksOf(DashCooldown) + (bBreche ? static_cast<int32>(N(TEXT("dash_attack.recover_ticks"), 9.f)) : 0);
 			}
 			else if (!Plan.bDashSpam && Plan.bFull && T % 180 == 90) { DashAt = T; DashSign = bSevere ? -1.0 : -DashSign; DashDir = FVector(DashSign, 0, 0); }
 			// Sévère recule : la foule la rattrape en trois secondes, elle dashe en arrière et reprend sa distance
 			if (bSevere && Plan.bFull) { Stand.X = 3.6 * FMath::Clamp(1.0 - static_cast<double>(T - DashAt) / 180.0, 0.0, 1.0); }
-			const bool bDashing = T - DashAt < 10;
-			if (bDashing) { A.Feet = A.Feet + DashDir * 0.4; }
-			if (Plan.bDashSpam && T - DashAt == 10)
+			const bool bDashing = T - DashAt < DashTicks;
+			if (bBreche && T == DashAt)
 			{
 				FBlow B;
+				B.Kind = FBlow::EKind::Rush;
 				B.Number = -(++Rushes);
+				B.Tag = TEXT("breche_belier");
+				B.Damage = N(TEXT("dash.damage"), 16.f);
+				B.From = A.Feet;
+				B.Dir = DashDir;
+				B.Life = DashTicks;
+				B.Reach = DashStep * DashTicks;
+				B.Width = N(TEXT("dash.hit_radius"), 0.92f);
+				Flying.push_back(B);
+			}
+			if (bDashing) { A.Feet = A.Feet + DashDir * DashStep; }
+			if (Plan.bDashSpam && T - DashAt == DashTicks)
+			{
+				FBlow B;
+				B.Number = -(bBreche ? Rushes : ++Rushes);
 				B.Tag = TEXT("dash_attack");
 				B.Damage = N(TEXT("dash_attack.damage"), 20.f);
 				B.From = A.Feet;
@@ -197,7 +217,14 @@ namespace BSItemFightUtil
 			for (int32 I = 0; I < Plan.Foes; ++I)
 			{
 				const FVector D = A.Feet + Stand + Slots[I] - A.Foes[I].Feet;
-				if (T >= FrozenUntil[static_cast<size_t>(I)]) { A.Foes[I].Feet = A.Foes[I].Feet + D.GetSafeNormal() * FMath::Min(Follow, D.Size()); }
+				FVector& Push = Shove[static_cast<size_t>(I)];
+				if (Push.Size() > 0.05)
+				{
+					// Le recul retombe de 30 m/s² (BSEnemyBase), l'ennemi ne marche pas pendant ce temps
+					A.Foes[I].Feet = A.Foes[I].Feet + Push * (1.0 / 60.0);
+					Push = Push.GetSafeNormal() * FMath::Max(Push.Size() - 0.5, 0.0);
+				}
+				else if (T >= FrozenUntil[static_cast<size_t>(I)]) { A.Foes[I].Feet = A.Foes[I].Feet + D.GetSafeNormal() * FMath::Min(Follow, D.Size()); }
 			}
 			if (Plan.bFull)
 			{
@@ -272,6 +299,13 @@ namespace BSItemFightUtil
 						B.Hit.push_back(F.Id);
 						Feed.NoteHit(F.Id, F.Feet, B.Tag, static_cast<int32>(B.Damage), false, B.Number);
 						Out.Combo += B.Damage / Plan.Foes;
+						// Un ennemi seul tient lieu de boss : il ne recule pas
+						if (bBreche && B.Number < 0 && Plan.Foes > 1 && Plan.bRecoil)
+						{
+							const bool bWave = B.Kind == FBlow::EKind::Wave;
+							const FVector Away = bWave ? (F.Feet - B.From).GetSafeNormal() : B.Dir;
+							Shove[static_cast<size_t>(F.Id - 1)] = Away * static_cast<double>(N(bWave ? TEXT("dash_attack.knockback") : TEXT("dash.knockback"), bWave ? 20.f : 8.f));
+						}
 					}
 				}
 				if (++B.Age < B.Life) { ++K; continue; }

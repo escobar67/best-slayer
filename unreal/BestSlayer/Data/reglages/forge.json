@@ -147,7 +147,7 @@
 			},
 			"trainee": {
 				"label": "Traînée ardente",
-				"desc": "Ton dash laisse derrière toi un sillage de feu. Prêt toutes les 2,5 s.",
+				"desc": "Ton dash laisse derrière toi un sillage de cendre. Prêt toutes les 2,5 s.",
 				"hero": "severe",
 				"pair": "dash",
 				"special": "geste_trainee"
