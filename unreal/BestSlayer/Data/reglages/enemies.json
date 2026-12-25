@@ -1,6 +1,9 @@
 {
 	"_doc": "Réglages d'Unreal : prise de coup, deuxième attaque des sept types (vagues 9 à 18), trois types nouveaux (arpenteur, bourdon, glaneur : Enemies/BSBestiaryBrains.h), quatre affixes d'Élite. Distances en m, vitesses en m/s. Le déroulé est dans Enemies/BSLateAttack.h.",
 	"_nouveau": [
+		"look.types.arpenteur",
+		"look.types.bourdon",
+		"look.types.glaneur",
 		"ai.hit_reaction",
 		"ai.poise",
 		"types.faucheur.late_attack",
@@ -50,6 +53,14 @@
 			"break_s": 1.5,
 			"elite_break_s": 1.1,
 			"lock_s": 3.0
+		}
+	},
+	"look": {
+		"_doc": "Lu par setup_materials.py seulement. Leurs cartes sont déjà ternes : moins de désaturation que les modèles d'origine, fer un peu plus clair.",
+		"types": {
+			"arpenteur": {"saturation": 0.8, "tint": "#E4E6EA", "brightness": 1.2},
+			"bourdon": {"saturation": 0.85, "tint": "#E8E4DE", "brightness": 1.1},
+			"glaneur": {"saturation": 0.85, "tint": "#E8E4DE", "brightness": 1.22}
 		}
 	},
 	"types": {
@@ -255,13 +266,13 @@
 		},
 		"bourdon": {
 			"_doc": "Cloche de fonderie. Chaque coup la fait monter ; au cinquième, la note part en cône et étourdit tout le monde, horde comprise. Se taire silence s l'apaise, et le premier coup dans le silence porte silent_mult fois plus.",
-			"health": 75,
+			"health": 120,
 			"speed": 2.9,
 			"damage": 18,
 			"armor": 10,
 			"knockback_resist": 0.4,
-			"xp": 4,
-			"cost": 2.5,
+			"xp": 6,
+			"cost": 3.5,
 			"damage_type": "physique",
 			"stop_distance": 1.5,
 			"attack_cooldown": 1.1,

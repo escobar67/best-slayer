@@ -312,6 +312,16 @@ def _load(name):
         return json.load(f)
 
 
+def _enemies():
+    """enemies.json, complété par les réglages d'Unreal : les ennemis du bestiaire n'existent que là."""
+    def lay(base, over):
+        for k, v in over.items():
+            base[k] = lay(base.get(k) or {}, v) if isinstance(v, dict) else v
+        return base
+    with open(os.path.join(PROJECT, "Data", "reglages", "enemies.json"), encoding="utf-8") as f:
+        return lay(_load("enemies.json"), json.load(f))
+
+
 def _color(hex_str, default=(1, 1, 1), brightness=1.0):
     """Couleur hex sRGB → linéaire. brightness multiplie AVANT la conversion, comme albedo_color × brightness de Godot
     (painted_look.gd > albedo_factor) : 1,2 donne × 1,52 en linéaire (contrôle AAA R27)."""
@@ -386,7 +396,7 @@ def _look_from_data(model_id, ref):
         return _hero_look("fantassin")
     if model_id == "contremaitre":
         return _boss_look("contremaitre")
-    enemies = _load("enemies.json")
+    enemies = _enemies()
     look = {}
     block = enemies.get("look", {})
     if block.get("enabled", False):
@@ -403,7 +413,7 @@ def readable(model_id, look):
     bloc plus faible que le liseré du jeu resterait sans effet (contrôle AAA R22). La nature du modèle vient des JSON du jeu."""
     with open(os.path.join(PROJECT, "Data", "presentation.json"), encoding="utf-8") as f:
         cfg = json.load(f).get("readability", {})
-    if model_id in _load("enemies.json").get("types", {}):
+    if model_id in _enemies().get("types", {}):
         block = cfg.get("enemies")
     elif model_id in _load("bosses.json"):
         block = cfg.get("bosses")
