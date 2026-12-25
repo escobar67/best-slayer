@@ -17,19 +17,19 @@ from derive_world_sounds import G, M, S, VAR, add, alt, bp, dec, fade, fit, hp, 
 
 D.SOUNDS.clear()   # seulement les nôtres
 
-# --- Pétard : la mèche siffle, 2 à 4 kHz, de plus en plus haut ; elle se tait s'il meurt, chaque tic porte sa part ----------------
+# --- Pétard : la mèche siffle, 1,5 à 3,5 kHz, de plus en plus haut ; elle se tait s'il meurt, chaque tic porte sa part ----------------
 
 
 def fuse(stage):
     span = (.31, .24, .16)[stage]
 
     def make(i):
-        r = pick(VAR, i) ** .5 * 2 ** (stage * 4 / 12)
+        r = pick(VAR, i) ** .5 * 2 ** (stage * 3 / 12)
         tick = dec(S(pick(["clac_1", "clac_2", "clac_3"], i), .85 * r), .16)
-        toc = dec(tone([(1180 * r, 0), (2510 * r, -4), (3890 * r, -8)], .18, .22), .2)
-        spit = bp(fit(S("feu_01", 1.2 + .15 * stage, .3 + .1 * i, .5), span), 1900 + 500 * stage, 4200 + 900 * stage)
-        whistle = tone([(2050 * 1.22 ** stage * (1 + .012 * i), 0), (2790 * 1.22 ** stage, -5)], span, 4.0, .01, .006)
-        return M((sat(tick, 8), 0, 0), (toc, 0, -3), (fade(sat(spit, 6), .004, .05), 0, -4), (fade(sweep(whistle, 1.0, 1.12), .01, .05), .01, -13), d=span)
+        toc = dec(tone([(980 * r, 0), (1720 * r, 0), (2650 * r, -2)], .18, .22), .2)
+        spit = bp(fit(S("feu_01", 1.2 + .15 * stage, .3 + .1 * i, .5), span), 1500 + 250 * stage, 3300 + 500 * stage)
+        whistle = tone([(1560 * 1.15 ** stage * (1 + .012 * i), 0), (2120 * 1.15 ** stage, -5)], span, 4.0, .01, .006)
+        return M((sat(tick, 8), 0, -4), (toc, 0, 0), (fade(sat(spit, 6), .004, .05), 0, -8), (fade(sweep(whistle, 1.0, 1.12), .01, .05), .01, -13), d=span)
     return make
 
 
@@ -41,17 +41,23 @@ for stage in range(3):
 BLADE = ["lame_01", "couteau_2", "lame_03", "couteau_1", "couteau_3"]
 
 
-def warn(x, hold=.17, t60=.55):
+# Chacun son registre, trois raies franches : à dix ennemis, deux annonces de types différents ne se couvrent plus.
+# Tireur 600 à 1600 Hz, mèche 1 à 2,7 kHz, Faucheur 2 à 5,5 kHz, Arpenteur 4 à 9 kHz
+
+TALL = [1.0, .8, 1.26, .92, 1.15]   # et deux prises de suite (jamais la même) sont à une tierce : deux Faucheurs restent deux
+
+
+def warn(x, hold=.15, t60=.33):
     """Une annonce parle fort tout de suite, puis se retire : elle laisse la place à la suivante au lieu de la couvrir."""
     return dec(x, t60, hold)
 
 
 def reaper(i):
-    r = pick([1.0, .93, 1.06, .97, 1.1], i)
+    r = pick(TALL, i)
     draw = snapped((pick(BLADE, i), 1.0 * r, 0, 1), (pick(["griffe_1", "metalclaque", "fonte_33"], i), 1.35 * r, 0, -1), (pick(["claque_04", "claque_06", "claque_01"], i), 1.4, 0, -3), t60=.2)
-    ring = tone([(1320 * r, -3), (2140 * r, 0), (3470 * r, 0), (5450 * r, -2)], .45, .8, vib=.004)
+    ring = tone([(1320 * r, -10), (2140 * r, 0), (3470 * r, 0), (5450 * r, 0)], .45, .8, vib=.004)
     rise = swell(bp(sweep(fit(S(pick(["griffe_1", "lame_03", "grince_1"], i), .9), .7), .8 * r, 1.5 * r)[:n(.46)], 700, 7000), 1.2)
-    return M((warn(M((draw, 0, -1), (ring, .0, -2), (hp(G("telegraph_faucheur_{}".format(1 + i % 2), r), 250), 0, -5))), 0, 0), (rise, .04, -13), d=.5)
+    return M((warn(M((draw, 0, -5), (ring, .0, 0), (hp(G("telegraph_faucheur_{}".format(1 + i % 2), r), 250), 0, -9))), 0, 0), (rise, .04, -16), d=.5)
 
 
 add("telegraph_faucheur", -11, reaper, 5)
@@ -60,11 +66,11 @@ add("faucheur_frappe", -12, lambda i: M((sat(hp(S(pick(["bambou_11", "bambou_12"
 
 
 def crossbow(i):
-    r = pick([1.0, .93, 1.07, .96, 1.12], i)
+    r = pick(TALL, i)
     crank = snapped((pick(["verrou_1", "verrou_2", "clac_3"], i), 1.2 * r, 0, 0), ("glu_03", 1.4 * r, 0, 0), (pick(["cle_01", "cle_04", "cle_02"], i), 1.0, .012, -2), t60=.16)
-    note = tone([(620 * r, 0), (1240 * r, -1), (1870 * r, -1), (3110 * r, -3)], .3, .6)
+    note = tone([(620 * r, 0), (980 * r, 0), (1580 * r, 0), (3110 * r, -10)], .3, .6)
     pull = swell(bp(sweep(fit(S(pick(["glu_01", "ressort_1", "grince_2"], i), 1.2), .6), .8, 1.5 * r)[:n(.5)], 500, 5500), 1.1)
-    return M((warn(M((crank, 0, 0), (note, 0, -2))), 0, 0), (pull, .05, -12), (sweep(tone([(700 * r, 0), (1400 * r, -5), (2100 * r, -9)], .6, 2.5, .03), .9, 1.5)[:n(.5)], .06, -14), d=.58)
+    return M((warn(M((crank, 0, -4), (note, 0, 0))), 0, 0), (pull, .05, -16), (sweep(tone([(700 * r, 0), (1400 * r, -5), (2100 * r, -9)], .6, 2.5, .03), .9, 1.5)[:n(.5)], .06, -14), d=.58)
 
 
 add("telegraph_tireur", -11, crossbow, 5)
@@ -97,15 +103,15 @@ def old(name, r=1.0):
     return D.rate(x / (np.abs(x).max() + 1e-9), r)
 
 
-def signed(name, *click, under=-6):
-    """Un son grave d'origine et son claquement, posé under dB sous lui (niveau entendu)."""
-    x, c = old(name), bp(snapped(*click, t60=.18), 900, 5000)
+def signed(name, *click, under=-6, low=900, high=5000):
+    """Un son grave d'origine et son claquement (low à high Hz), posé under dB sous lui (niveau entendu)."""
+    x, c = old(name), bp(snapped(*click, t60=.18), low, high)
     return M((x, 0, 0), (c, 0, punch(x) - punch(c) + under))
 
 
 CRACK = ["rochecasse_01", "rochecasse_02", "rochecasse_03"]
-add("explosion", -13, lambda i: signed("explosion_{}.wav".format(i + 1), (pick(CRACK, i), 1.3, 0, 0), (pick(["claque_01", "claque_04", "claque_06"], i), 1.3, 0, 0), ("etincelle", .8, .01, -5)), 3)
-add("petard_explosion", -11, lambda i: signed("petard_explosion_{}.wav".format(i + 1), (pick(["metalclaque", "tole_05"], i), 1.2, 0, 0), (pick(CRACK, i + 1), 1.5, 0, 0), ("pieces_4", 1.2, .02, -3), under=-5), 2)
+add("explosion", -13, lambda i: signed("explosion_{}.wav".format(i + 1), (pick(CRACK, i), 1.3, 0, 0), (pick(["claque_01", "claque_04", "claque_06"], i), 1.3, 0, 0), ("etincelle", .8, .01, -3), under=1, low=2000, high=9000), 3)
+add("petard_explosion", -11, lambda i: signed("petard_explosion_{}.wav".format(i + 1), (pick(["metalclaque", "tole_05"], i), 1.2, 0, 0), (pick(CRACK, i + 1), 1.5, 0, 0), ("pieces_4", 1.2, .02, -2), under=1, low=2000, high=9000), 2)
 STUFF = {"contremaitre": (["enclume_1", "fonte_33", "enclume_4"], "tole_04"), "grand_recycleur": (["metalclaque", "tole_01", "metaltombe_2"], "pieces_4"),
          "mere_crachat": (["glu_01", "claque_02", "glu_03"], "cuirtombe"), "astrarique": (["verrecasse_01", "cristal_1", "verrecasse_03"], "objpierre_03")}
 for who, (hits, under) in STUFF.items():
@@ -125,7 +131,7 @@ add("elite_echo", -11, alt(lambda i: room(M((dec(S("arcfoudre", .7, 0, .5), .4),
 
 # --- La forge (M8) : une enclume à elle, un marteau qui rebondit, l'acier qui chante ------------------------------------------------
 add("forge_frappe", -12, alt(lambda i: M((dec(S("enclume_4", pick([1.0, .97, 1.04], i)), 1.0), 0, 0), (sat(dec(S("metalsourd_05", .9), .15), 5), 0, -1), (dec(S("enclume_4", 1.02), .3), .13, -11), (hp(S("etincelle", .9), 2000), .01, -10), (hp(dec(S("feu_03", 1.2), .3), 900), .03, -13)), True), 3)
-add("forge_prete", -15, lambda i: M((bp(swell(fit(S("feu_04", .9), .5), 1.2), 300, 5000), 0, 0), (dec(S("tinte_3", .8), .6), .42, 0), (hp(S("etincelle", 1.1), 1800), .4, -8)), 1)
+add("forge_prete", -15, alt(lambda i: M((bp(swell(fit(S("feu_04", .9), .5), 1.2), 300, 5000), 0, 0), (dec(S(pick(["tinte_3", "tinte_2"], i), pick([.8, .9], i)), .6), .42, 0), (hp(S("etincelle", 1.1), 1800), .4, -8))), 2)
 
 # --- Crachats de la Mère (M9) : humides, jamais une explosion ----------------------------------------------------------------------
 add("crachat_mortier", -13, alt(lambda i: M((sweep(S("glu_02", 1.0), 1.5, .8), 0, 0), (dec(S("bulle_2", .8), .15), 0, 0), (hp(dec(S("vapeur_3", 1.3), .3), 600), .01, -7), (lp(dec(S("claque_02", .7), .2), 700), 0, 0), (dec(S("cri_bete_02", .8), .3), .02, -7))), 3)

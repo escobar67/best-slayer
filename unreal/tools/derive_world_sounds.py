@@ -814,10 +814,10 @@ add("menu_survol", -18, lambda i: hp(dec(S(pick(["carte_1", "carte_2", "carte_3"
 # Verrouillage de cible : une pince de forge se referme (mors, puis cran) ; changer de cible : le cran seul
 add("cible_prise", -17, lambda i: M((hp(dec(S(pick(["clac_1", "clac_2"], i), 1.0), .12), 220), 0, 0), (bp(dec(S(pick(["metalsourd_04", "metalsourd_06"], i), 1.15), .14), 180, 2600), .012, -3), (hp(dec(S(pick(["verrou_1", "verrou_2"], i), 1.3 - .15 * i), .08), 700), .07, -7)), 2)
 add("cible_change", -19, lambda i: M((hp(dec(S("verrou_2", 1.25 * pick(VAR, i)), .07), 500), 0, 0), (bp(dec(S("clac_3", 1.3), .06), 300, 4000), .008, -6)), 2)
-# Deux battements : le grave pour le ventre (au-dessus du grave de la musique des boss, voir check_sounds.py), un « toc » de 300 à 800 Hz et son claquement (650 à 1700 Hz) pour les petites enceintes
+# Deux battements : le grave pour le ventre (au-dessus du grave de la musique des boss, voir check_sounds.py), un « toc » autour de 800 Hz et son claquement (800 à 2400 Hz) pour les petites enceintes (M13)
 add("coeur", -15, lambda i: M(*[p for t, g in ((0, 0), (.21, -4)) for p in ((sat(lp(dec(S("coeur", 1.1, 0, .25), .3), 160), 5), t, g + 7),
-    (bp(dec(S("bois_09", 1.3), .1), 300, 800), t, g + 1), (dec(tone([(410, 0), (630, -5)], .09, .1), .09), t, g - 6),
-    (bp(dec(S("bois_09", 2.1), .05), 650, 1700), t + .004, g))]), 1)
+    (bp(dec(S("bois_09", 1.6), .1), 500, 1100), t, g + 2), (dec(tone([(620, -2), (840, 0)], .09, .1), .09), t, g - 1),
+    (bp(dec(S("bois_09", 2.4), .06), 800, 2400), t + .004, g + 3))]), 1)
 
 # --- S13 : les lieux ---------------------------------------------------------------------------------------------------
 
