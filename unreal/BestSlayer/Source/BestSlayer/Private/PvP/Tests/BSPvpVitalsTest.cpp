@@ -327,6 +327,10 @@ BS_TEST(FBSPvpCaptionsTest, "BestSlayer.PvP.SonsEcrits")
 
 BS_TEST(FBSPvpKeyNamesTest, "BestSlayer.PvP.TouchesDessinees")
 {
+		for (FBSRunHudFoe& One : F.Monsters)
+		{
+			if (One.bElite) { One.Title = BSLangue::Upper(One.Key % 2 == 0 ? BS_TR("Rapide") + TEXT(" · ") + BS_TR("Blindé") : BS_TR("Parasite")); }
+		}
 	// Arrange / Act / Assert : chaque libellé du mode devient une touche dessinée, « tenu » reste écrit à côté
 	bool bHeld = false;
 	TArray<FString> Names = BSPvpDraw::KeyNames(TEXT("CLIC D"), bHeld);
