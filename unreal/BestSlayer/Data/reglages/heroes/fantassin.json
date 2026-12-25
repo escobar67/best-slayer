@@ -14,15 +14,15 @@
     "step_m": 0.5,
     "finisher_step_m": 1.2,
     "combo_damage": [
-      15.0,
-      15.0,
-      48.0
+      16.0,
+      16.0,
+      50.0
     ]
   },
   "dash_attack": {
     "invulnerable_ticks": 4,
     "tire_s": 1.5,
-    "tire_mult": 0.75
+    "tire_mult": 0.5
   },
   "ultimate": {
     "damage": 12.0,

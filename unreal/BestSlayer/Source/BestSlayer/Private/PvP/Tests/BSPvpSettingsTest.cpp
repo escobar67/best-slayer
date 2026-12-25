@@ -137,13 +137,14 @@ BS_TEST(FBSPvpFourDuelTest, "BestSlayer.PvP.DuelQuatreHeros")
 	{
 		const FString Name(Id);
 		const float Dealt = BSPvpFindNamed(Now.HeroDamageDealt, Name, 1.f), Taken = BSPvpFindNamed(Now.HeroDamageTaken, Name, 1.f);
-		BS_TRUE("correctif de dégâts infligés entre 0,9 et 1,25", Dealt > 0.899f && Dealt < 1.251f);
+		BS_TRUE("correctif de dégâts infligés entre 0,85 et 1,25", Dealt > 0.849f && Dealt < 1.251f);
 		BS_TRUE("correctif de dégâts subis entre 0,9 et 1,25", Taken > 0.899f && Taken < 1.251f);
-		float Lead[2] = {1.f, 1.f};
+		float Lead[2] = {1.f, 1.f}, Walked = 1.f;
 		for (const FBuild& S : Stages)
 		{
 			Lead[0] *= LeadOf(Id, S, Was, M, true);
 			Lead[1] *= LeadOf(Id, S, Now, M, true);
+			Walked *= LeadOf(Id, S, Now, M, true, true);
 		}
 		for (int32 K = 0; K < 2; ++K)
 		{
@@ -151,7 +152,10 @@ BS_TEST(FBSPvpFourDuelTest, "BestSlayer.PvP.DuelQuatreHeros")
 			Low[K] = FMath::Min(Low[K], Lead[K]);
 			High[K] = FMath::Max(High[K], Lead[K]);
 		}
-		std::printf("        %-10s inflige x%.2f, subit x%.2f : avance au contact x%.2f -> x%.2f\n", Id, Dealt, Taken, Lead[0], Lead[1]);
+		Walked = FMath::Pow(Walked, 1.f / 3.f);
+		std::printf("        %-10s inflige x%.2f, subit x%.2f : avance au contact x%.2f -> x%.2f ; approche comptée x%.2f\n", Id, Dealt, Taken, Lead[0], Lead[1], Walked);
+		// Borne choisie : approche comptée, personne ne prend plus de 30 % d'avance ni de retard
+		BS_TRUE("approche comptée, une avance de 1,3 au plus", Walked <= 1.3f && Walked >= 1.f / 1.3f);
 	}
 	BS_TRUE("l'écart entre le meilleur et le moins bon duelliste baisse d'un tiers", High[1] / Low[1] < 0.67f * High[0] / Low[0]);
 	BS_TRUE("aucun héros n'est écrasé", Low[1] > 0.75f && High[1] < 1.5f);

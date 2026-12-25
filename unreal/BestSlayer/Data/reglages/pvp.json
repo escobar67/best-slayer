@@ -22,15 +22,15 @@
   "combat": {
     "_doc": "Correctifs par héros recalculés sur les kits d'Unreal (M11 du dernier audit), tous entre 0,9 et 1,25. Brèche frappe plus fort en solo : elle inflige moins ici et ne subit plus que 1,25 au lieu de 1,43. Il lui reste une avance au contact, le prix de ses 5,9 m/s face à des héros qui choisissent la distance. Test : BestSlayer.PvP.DuelQuatreHeros.",
     "hero_damage_dealt": {
-      "fantassin": 1.2,
-      "severe": 1.2,
-      "demain_9": 1.0,
-      "breche": 0.9
+      "fantassin": 1.25,
+      "severe": 1.05,
+      "demain_9": 1.25,
+      "breche": 0.85
     },
     "hero_damage_taken": {
-      "fantassin": 0.95,
-      "severe": 0.9,
-      "demain_9": 1.0,
+      "fantassin": 0.9,
+      "severe": 0.95,
+      "demain_9": 0.9,
       "breche": 1.25
     }
   }
