@@ -160,11 +160,12 @@ FBSForgeSheet FBSForgeSession::Build(const FBSForgeAccess& Access, const FBSHero
 			Row.Id = Track.Id;
 			Row.Label = BSLangue::Tr(Track.Label);
 			Row.Desc = BSLangue::Tr(Track.Desc);
+			if (!Config.MasteryLine.IsEmpty()) { Row.Desc += FString(TEXT(" ")) + BSLangue::Tr(Config.MasteryLine); }
 			Row.Art = FString(TEXT("v3/forge_")) + HeroId + TEXT("_") + Track.Id + TEXT(".png");
 			Row.Rank = Forge.TrackRank(Track.Id);
 			Row.Max = Track.MaxRank;
 			Row.bDone = Row.Rank >= Row.Max;
-			Row.Line = BSForgeSheetModel::Preview(StatMap, Stats, Track.Stats, Scales, Data.Texts);
+			Row.Line = BSForgeSheetModel::Preview(StatMap, Stats, Forge.NextRankStats(Track), Scales, Data.Texts);
 			PriceRow(Row);
 			Out.Rows.Add(Row);
 		}

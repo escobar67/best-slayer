@@ -40,6 +40,8 @@ bool FBSForgeConfig::Load(const FBSFlatJson& ForgeJson, TArray<FString>& OutErro
 	GoldGrowth = BSItemsJson::Num(ForgeJson, File, TEXT("cost.gold_growth"), OutErrors);
 	LateFrom = ForgeJson.IntOr(TEXT("cost.late_from"), 0);
 	LateMult = BSProgressionNum::Exact(ForgeJson.NumberOr(TEXT("cost.late_mult"), 1.f));
+	MasteryStats = BSItemsJson::Numbers(ForgeJson, TEXT("mastery.stats"));
+	MasteryLine = ForgeJson.TextOr(TEXT("mastery.line"), FString());
 	MutationGold = BSItemsJson::Int(ForgeJson, File, TEXT("mutations.gold"), OutErrors);
 	MutationBones = BSItemsJson::Int(ForgeJson, File, TEXT("mutations.bones"), OutErrors);
 	MutationRanks.Reset();
@@ -279,6 +281,16 @@ EBSForgeRefusal FBSWeaponForge::Refusal(const FString& Action, const FString& He
 		if (WeaponRank() < Config->MutationRankFor(State.Mutations.Num())) { return EBSForgeRefusal::RankRequired; }
 	}
 	return Wallet->CanAfford(CostOf(Action)) ? EBSForgeRefusal::None : EBSForgeRefusal::Cost;
+}
+
+TArray<FBSItemStat> FBSWeaponForge::NextRankStats(const FBSForgeTrack& Track) const
+{
+	TArray<FBSItemStat> Out = Track.Stats;
+	if (TrackRank(Track.Id) + 1 == Track.MaxRank)
+	{
+		for (const FBSItemStat& S : Config->MasteryStats) { Out.Add(S); }
+	}
+	return Out;
 }
 
 const TArray<FBSItemStat>* FBSWeaponForge::StatsOf(const FString& Action, const FString& HeroId) const
@@ -608,6 +620,7 @@ void FBSWeaponForge::Apply(FBSHeroStats& Stats, const FString& HeroId) const
 		{
 			const int32 Ranks = TrackRank(Track.Id);
 			if (Ranks > 0) { StatMap->Apply(Stats, Track.Stats, Source(), Ranks); }
+			if (Ranks > 0 && Ranks >= Track.MaxRank) { StatMap->Apply(Stats, Config->MasteryStats, Source()); }
 		}
 	}
 	for (const FString& Id : State.Mutations)

@@ -4,5 +4,14 @@
 		"skill_damage_mult": {
 			"soft_cap": 1.5
 		}
-	}
+	},
+	"item_stat_map": {
+		"damage_taken_mult": {
+			"stat": "damage_taken_mult",
+			"layer": "add"
+		}
+	},
+	"_nouveau": [
+		"item_stat_map.damage_taken_mult"
+	]
 }

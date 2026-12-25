@@ -31,18 +31,31 @@
 		"debt",
 		"cost.late_from",
 		"cost.late_mult",
-		"mutations.gold_each"
+		"mutations.gold_each",
+		"heroes.fantassin.tracks.rallonge.stats.attack_speed_mult",
+		"heroes.fantassin.tracks.rappel.stats.damage_mult",
+		"heroes.breche.tracks.blindage.stats.damage_mult",
+		"heroes.breche.tracks.arches.stats.skill_damage_mult",
+		"heroes.breche.tracks.garde.stats.attack_speed_mult",
+		"heroes.severe.tracks.tessons.stats.damage_mult",
+		"heroes.severe.tracks.braise.stats.skill_damage_mult",
+		"heroes.demain_9.tracks.appui.stats.attack_speed_mult",
+		"heroes.demain_9.tracks.echo.stats.damage_mult",
+		"heroes.demain_9.tracks.tempo.stats.skill_damage_mult",
+		"heroes.breche.tracks.garde.stats.damage_mult",
+		"heroes.demain_9.tracks.appui.stats.damage_mult",
+		"mastery"
 	],
 	"mutations": {
 		"max": 2,
 		"gold_each": [
 			75,
-			300
+			330
 		],
 		"list": {
 			"faille_ouverte": {
 				"label": "Faille ouverte",
-				"desc": "Ton coup final laisse une fente debout dans l’air : elle mord 4 fois.",
+				"desc": "Ton coup final laisse une fente debout dans l’air : elle mord 4 fois. Ennemi seul : ×2.",
 				"hero": "fantassin",
 				"pair": "finisher",
 				"special": "geste_faille_ouverte",
@@ -53,18 +66,18 @@
 			},
 			"taille_croix": {
 				"label": "Taille en croix",
-				"desc": "Ton coup final part aussi en croix, 3 m de chaque côté.",
+				"desc": "Ton coup final part aussi en croix, 3 m de chaque côté. Plus fort en foule.",
 				"hero": "fantassin",
 				"pair": "finisher",
 				"special": "geste_taille_croix",
-				"toll": "−7 % de PV max",
+				"toll": "compétence 20 % plus faible",
 				"stats": {
-					"max_health_x": 0.93
+					"skill_damage_mult": -0.2
 				}
 			},
 			"lame_aimant": {
 				"label": "Lame-aimant",
-				"desc": "Ta lame boomerang ramène vers elle tout ce qu’elle touche.",
+				"desc": "Ta lame boomerang ramène vers elle tout ce qu’elle touche. Plus fort en foule.",
 				"hero": "fantassin",
 				"pair": "lame",
 				"special": "geste_lame_aimant",
@@ -75,18 +88,18 @@
 			},
 			"lame_fendue": {
 				"label": "Lame fendue",
-				"desc": "Ta lame boomerang se fend sur sa cible : deux éclats filent derrière.",
+				"desc": "Ta lame boomerang se fend sur sa cible : deux éclats filent derrière. Ennemi seul : ×2.",
 				"hero": "fantassin",
 				"pair": "lame",
 				"special": "geste_lame_fendue",
-				"toll": "−7 % de PV max",
+				"toll": "combo 12 % plus court",
 				"stats": {
-					"max_health_x": 0.93
+					"sword_reach_mult": -0.12
 				}
 			},
 			"contre_pied": {
 				"label": "Contre-pied",
-				"desc": "Une demi-seconde après ton dash, ta trace tranche ce qui te suit. Prêt toutes les 2,5 s.",
+				"desc": "Après ton dash, ta trace tranche ce qui te suit. Prêt toutes les 2,5 s. Plus fort en foule.",
 				"hero": "fantassin",
 				"pair": "dash",
 				"special": "geste_contre_pied",
@@ -97,7 +110,7 @@
 			},
 			"estoc_vide": {
 				"label": "Estoc vidé",
-				"desc": "Ton premier coup après un dash perce sur 9 m. Prêt toutes les 2,5 s.",
+				"desc": "Ton premier coup après un dash perce sur 9 m. Prêt toutes les 2,5 s. Ennemi seul : ×2.",
 				"hero": "fantassin",
 				"pair": "dash",
 				"special": "geste_estoc_vide",
@@ -108,7 +121,7 @@
 			},
 			"marteau": {
 				"label": "Marteau-pilon",
-				"desc": "Tes remparts lancés frappent sur place, trois coups de suite.",
+				"desc": "Tes remparts lancés frappent sur place, trois coups de suite. Ennemi seul : ×2.",
 				"hero": "breche",
 				"pair": "remparts",
 				"special": "geste_marteau",
@@ -119,7 +132,7 @@
 			},
 			"mur_roulant": {
 				"label": "Mur roulant",
-				"desc": "Tes remparts lancés poussent un mur de 13 m droit devant.",
+				"desc": "Tes remparts lancés poussent un mur de 13 m droit devant. Plus fort en foule.",
 				"hero": "breche",
 				"pair": "remparts",
 				"special": "geste_mur_roulant",
@@ -130,18 +143,18 @@
 			},
 			"dette_de_fer": {
 				"label": "Dette de fer",
-				"desc": "Tout ce que tu encaisses se rend d’un bloc à ton coup final, 250 dégâts au plus.",
+				"desc": "Ton coup final rend d’un bloc ce que tu as encaissé, 250 au plus. Ennemi seul : ×2.",
 				"hero": "breche",
 				"pair": "garde",
 				"special": "geste_dette_de_fer",
-				"toll": "−7 % de PV max",
+				"toll": "+10 % de dégâts subis",
 				"stats": {
-					"max_health_x": 0.93
+					"damage_taken_mult": 0.1
 				}
 			},
 			"epines": {
 				"label": "Épines de bastion",
-				"desc": "Un coup reçu sur deux renvoie cinq lances vers les ennemis.",
+				"desc": "Un coup reçu sur deux renvoie cinq lances vers les ennemis. Plus fort en foule.",
 				"hero": "breche",
 				"pair": "garde",
 				"special": "geste_epines",
@@ -152,7 +165,7 @@
 			},
 			"harpon": {
 				"label": "Harpon",
-				"desc": "La fin de ton dash tire tout le monde à toi, à 6 m à la ronde. Prêt toutes les 2,5 s.",
+				"desc": "La fin de ton dash tire tout à toi sur 6 m. Prêt toutes les 2,5 s. Plus fort en foule.",
 				"hero": "breche",
 				"pair": "dash",
 				"special": "geste_harpon",
@@ -174,7 +187,7 @@
 			},
 			"soleil_froid": {
 				"label": "Soleil froid",
-				"desc": "Ton coup final revient vers toi et coupe tout sur le retour.",
+				"desc": "Ton coup final revient vers toi et coupe tout sur le retour. Ennemi seul : ×2.",
 				"hero": "severe",
 				"pair": "finisher",
 				"special": "geste_soleil_froid",
@@ -185,18 +198,18 @@
 			},
 			"nid": {
 				"label": "Nid de braises",
-				"desc": "Ton coup final pose un nid. Un instant plus tard, il éclate.",
+				"desc": "Ton coup final pose un nid. Il éclate un instant après. Plus fort en foule.",
 				"hero": "severe",
 				"pair": "finisher",
 				"special": "geste_nid",
-				"toll": "−7 % de PV max",
+				"toll": "−12 % de vitesse",
 				"stats": {
-					"max_health_x": 0.93
+					"move_speed_mult": -0.12
 				}
 			},
 			"sceau_jumeau": {
 				"label": "Sceau jumeau",
-				"desc": "Le Sceau de braise explose une deuxième fois au même endroit.",
+				"desc": "Le Sceau de braise explose une deuxième fois au même endroit. Ennemi seul : ×2.",
 				"hero": "severe",
 				"pair": "sceau",
 				"special": "geste_sceau_jumeau",
@@ -207,7 +220,7 @@
 			},
 			"sceau_prede": {
 				"label": "Sceau prédateur",
-				"desc": "Le Sceau aspire les ennemis, te soigne un peu et revient plus vite.",
+				"desc": "Le Sceau aspire les ennemis, te soigne un peu et revient plus vite. Plus fort en foule.",
 				"hero": "severe",
 				"pair": "sceau",
 				"special": "geste_sceau_prede",
@@ -218,7 +231,7 @@
 			},
 			"trainee": {
 				"label": "Traînée ardente",
-				"desc": "Ton dash laisse derrière toi un sillage de cendre. Prêt toutes les 2,5 s.",
+				"desc": "Ton dash laisse derrière toi un sillage de cendre. Prêt toutes les 2,5 s. Ennemi seul : ×2.",
 				"hero": "severe",
 				"pair": "dash",
 				"special": "geste_trainee",
@@ -229,18 +242,18 @@
 			},
 			"pas_de_cendre": {
 				"label": "Pas de cendre",
-				"desc": "Au départ du dash, ton double attire les ennemis, puis explose. Prêt toutes les 2,5 s.",
+				"desc": "Au départ du dash, ton double attire et explose. Prêt toutes les 2,5 s. Plus fort en foule.",
 				"hero": "severe",
 				"pair": "dash",
 				"special": "geste_pas_de_cendre",
-				"toll": "−7 % de PV max",
+				"toll": "+12 % de dégâts subis",
 				"stats": {
-					"max_health_x": 0.93
+					"damage_taken_mult": 0.12
 				}
 			},
 			"deuxieme_passage": {
 				"label": "Deuxième passage",
-				"desc": "Ton coup final se rejoue tout seul, une demi-seconde plus tard.",
+				"desc": "Ton coup final se rejoue tout seul, une demi-seconde plus tard. Ennemi seul : ×2.",
 				"hero": "demain_9",
 				"pair": "combo",
 				"special": "geste_deuxieme_passage",
@@ -251,29 +264,29 @@
 			},
 			"point_mort": {
 				"label": "Point mort",
-				"desc": "Ton coup final fige les ennemis touchés presque une seconde.",
+				"desc": "Ton coup final fige les ennemis touchés presque une seconde. Plus fort en foule.",
 				"hero": "demain_9",
 				"pair": "combo",
 				"special": "geste_point_mort",
-				"toll": "−7 % de PV max",
+				"toll": "−5 % de dégâts",
 				"stats": {
-					"max_health_x": 0.93
+					"damage_mult": -0.05
 				}
 			},
 			"couloir": {
 				"label": "Couloir",
-				"desc": "Ton Aller-retour coupe tout entre sa cible et toi.",
+				"desc": "Ton Aller-retour coupe tout entre sa cible et toi. Ennemi seul : ×2.",
 				"hero": "demain_9",
 				"pair": "ancre",
 				"special": "geste_couloir",
-				"toll": "−7 % de PV max",
+				"toll": "−10 % de vitesse d’attaque",
 				"stats": {
-					"max_health_x": 0.93
+					"attack_speed_mult": -0.1
 				}
 			},
 			"paradoxe": {
 				"label": "Paradoxe",
-				"desc": "Chaque écho fait éclater l’air autour de sa cible.",
+				"desc": "Chaque écho fait éclater l’air autour de sa cible. Plus fort en foule.",
 				"hero": "demain_9",
 				"pair": "ancre",
 				"special": "geste_paradoxe",
@@ -284,18 +297,18 @@
 			},
 			"avance_rapide": {
 				"label": "Avance rapide",
-				"desc": "Une élimination juste après un dash te rend ton dash et éclate sur ses voisins.",
+				"desc": "Tuer juste après un dash te le rend et éclate sur les voisins. Plus fort en foule.",
 				"hero": "demain_9",
 				"pair": "dash",
 				"special": "geste_avance_rapide",
-				"toll": "−7 % de PV max",
+				"toll": "−12 % de PV max",
 				"stats": {
-					"max_health_x": 0.93
+					"max_health_x": 0.88
 				}
 			},
 			"temps_mort": {
 				"label": "Temps mort",
-				"desc": "La fin de ton dash fige les ennemis tout près. Prêt toutes les 2,5 s.",
+				"desc": "La fin de ton dash fige les ennemis tout près. Prêt toutes les 2,5 s. Ennemi seul : ×2.",
 				"hero": "demain_9",
 				"pair": "dash",
 				"special": "geste_temps_mort",
@@ -307,8 +320,8 @@
 		}
 	},
 	"reroll": {
-		"gold": 60,
-		"growth": 1.25,
+		"gold": 50,
+		"growth": 1.2,
 		"rank": 4
 	},
 	"burn": {
@@ -373,5 +386,106 @@
 	"cost": {
 		"late_from": 4,
 		"late_mult": 1.25
+	},
+	"heroes": {
+		"fantassin": {
+			"tracks": {
+				"rallonge": {
+					"desc": "Le combo porte 10 % plus loin et frappe 4 % plus vite.",
+					"stats": {
+						"sword_reach_mult": 0.1,
+						"attack_speed_mult": 0.04
+					}
+				},
+				"rappel": {
+					"desc": "Le coup armé par le rappel frappe 40 % plus fort, tous les autres 6 %.",
+					"stats": {
+						"recall_cut_mult": 0.4,
+						"damage_mult": 0.06
+					}
+				}
+			}
+		},
+		"breche": {
+			"tracks": {
+				"blindage": {
+					"desc": "+10 d’armure et +4 % de dégâts : Brèche encaisse et rend.",
+					"stats": {
+						"armor": 10,
+						"damage_mult": 0.04
+					}
+				},
+				"arches": {
+					"desc": "Les remparts lancés vont 12 % plus loin et frappent 35 % plus fort.",
+					"stats": {
+						"rempart_range_mult": 0.12,
+						"skill_damage_mult": 0.35
+					}
+				},
+				"garde": {
+					"desc": "La garde stocke 25 % d’impact en plus ; tout frappe 3 % plus fort et 6 % plus vite.",
+					"stats": {
+						"rempart_guard_mult": 0.25,
+						"damage_mult": 0.03,
+						"attack_speed_mult": 0.06
+					}
+				}
+			}
+		},
+		"severe": {
+			"tracks": {
+				"tessons": {
+					"desc": "Un tesson de plus au coup final, et +5 % de dégâts.",
+					"stats": {
+						"shard_count_add": 1,
+						"damage_mult": 0.05
+					},
+					"max": 3
+				},
+				"braise": {
+					"desc": "La détonation frappe 25 % plus fort, le Sceau et ses flammes 15 %.",
+					"stats": {
+						"braise_detonation_mult": 0.25,
+						"skill_damage_mult": 0.15
+					}
+				},
+				"croissant": {
+					"max": 3
+				}
+			}
+		},
+		"demain_9": {
+			"tracks": {
+				"appui": {
+					"desc": "Récolter une marque avance ton dash de 15 % ; tout frappe 4 % plus fort et 4 % plus vite.",
+					"stats": {
+						"runner_dash_refund": 0.15,
+						"damage_mult": 0.04,
+						"attack_speed_mult": 0.04
+					}
+				},
+				"echo": {
+					"desc": "Les échos de l’ultime frappent 20 % plus fort, tout le reste 6 %.",
+					"stats": {
+						"echo_damage_mult": 0.2,
+						"damage_mult": 0.06
+					}
+				},
+				"tempo": {
+					"desc": "Contretemps raccourcit l’Aller-retour, qui frappe 20 % plus fort.",
+					"stats": {
+						"kick_cooldown_cut": 0.1,
+						"skill_damage_mult": 0.2
+					}
+				}
+			}
+		}
+	},
+	"mastery": {
+		"_doc": "Voie achevée : le dernier rang d’une voie donne ce bonus en plus. Finir une voie vaut mieux que saupoudrer trois voies : c’est le plan d’achat.",
+		"line": "Voie achevée : +10 % de dégâts.",
+		"stats": {
+			"damage_mult_x": 1.1
+		}
 	}
 }

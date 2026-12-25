@@ -613,10 +613,11 @@
 			"shape": "burst",
 			"at": "blow",
 			"radius": 2.4,
-			"damage": 10,
+			"damage": 6,
 			"delay": 0.3,
 			"pulses": 4,
-			"interval": 0.35
+			"interval": 0.35,
+			"alone_mult": 2.0
 		},
 		"geste_taille_croix": {
 			"points": 2.5,
@@ -626,8 +627,9 @@
 			"at": "blow",
 			"length": 6,
 			"half_width": 0.8,
-			"damage": 35,
-			"knockback": 2
+			"damage": 21,
+			"knockback": 2,
+			"crowd_add": 0.25
 		},
 		"geste_lame_aimant": {
 			"points": 2.5,
@@ -639,8 +641,9 @@
 			"shape": "burst",
 			"at": "blow",
 			"radius": 4.2,
-			"damage": 67,
-			"pull": 9
+			"damage": 40,
+			"pull": 9,
+			"crowd_add": 0.15
 		},
 		"geste_lame_fendue": {
 			"points": 2.5,
@@ -655,18 +658,20 @@
 			"spread_deg": 50,
 			"length": 5,
 			"half_width": 0.6,
-			"damage": 59,
-			"knockback": 1
+			"damage": 27,
+			"knockback": 1,
+			"alone_mult": 2.0
 		},
 		"geste_contre_pied": {
 			"points": 2.5,
 			"on": "dash_end",
 			"shape": "path",
 			"half_width": 1.1,
-			"damage": 73,
+			"damage": 62,
 			"delay": 0.45,
 			"knockback": 1,
-			"cooldown": 2.5
+			"cooldown": 2.5,
+			"crowd_add": 0.4
 		},
 		"geste_estoc_vide": {
 			"points": 2.5,
@@ -676,9 +681,10 @@
 			"at": "hero",
 			"length": 9,
 			"half_width": 0.8,
-			"damage": 75,
+			"damage": 38,
 			"knockback": 2,
-			"cooldown": 2.5
+			"cooldown": 2.5,
+			"alone_mult": 2.0
 		},
 		"geste_marteau": {
 			"points": 2.5,
@@ -691,11 +697,12 @@
 			"shape": "burst",
 			"at": "blow",
 			"radius": 1.7,
-			"damage": 31,
+			"damage": 17,
 			"delay": 0.2,
 			"pulses": 3,
 			"interval": 0.25,
-			"shake": 0.12
+			"shake": 0.12,
+			"alone_mult": 2.0
 		},
 		"geste_mur_roulant": {
 			"points": 2.5,
@@ -709,8 +716,9 @@
 			"at": "hero",
 			"length": 13,
 			"half_width": 1.4,
-			"damage": 118,
-			"knockback": 6
+			"damage": 62,
+			"knockback": 6,
+			"crowd_add": 0.7
 		},
 		"geste_dette_de_fer": {
 			"points": 2.5,
@@ -720,9 +728,10 @@
 			"shape": "burst",
 			"at": "blow",
 			"radius": 2.6,
-			"damage": 20,
+			"damage": 8,
 			"knockback": 5,
-			"shake": 0.25
+			"shake": 0.25,
+			"alone_mult": 2.0
 		},
 		"geste_epines": {
 			"points": 2.5,
@@ -734,8 +743,9 @@
 			"spread_deg": 20,
 			"length": 6,
 			"half_width": 0.6,
-			"damage": 79,
-			"knockback": 4
+			"damage": 45,
+			"knockback": 4,
+			"crowd_add": 0.85
 		},
 		"geste_harpon": {
 			"points": 2.5,
@@ -743,10 +753,11 @@
 			"shape": "burst",
 			"at": "hero",
 			"radius": 6.0,
-			"damage": 25,
+			"damage": 13,
 			"pull": 12,
 			"stun": 0.35,
-			"cooldown": 2.5
+			"cooldown": 2.5,
+			"crowd_add": 0.25
 		},
 		"geste_socle": {
 			"points": 2.5,
@@ -763,8 +774,9 @@
 			"shape": "back",
 			"at": "blow",
 			"half_width": 1.0,
-			"damage": 20.0,
-			"delay": 0.55
+			"damage": 14,
+			"delay": 0.55,
+			"alone_mult": 2.0
 		},
 		"geste_nid": {
 			"points": 2.5,
@@ -773,9 +785,10 @@
 			"shape": "burst",
 			"at": "blow",
 			"radius": 3.2,
-			"damage": 58.0,
+			"damage": 29,
 			"delay": 0.7,
-			"knockback": 4
+			"knockback": 4,
+			"crowd_add": 0.9
 		},
 		"geste_sceau_jumeau": {
 			"points": 2.5,
@@ -787,8 +800,9 @@
 			"shape": "burst",
 			"at": "blow",
 			"radius": 2.8,
-			"damage": 53.0,
-			"delay": 0.8
+			"damage": 35,
+			"delay": 0.8,
+			"alone_mult": 2.0
 		},
 		"geste_sceau_prede": {
 			"points": 2.5,
@@ -800,21 +814,23 @@
 			"shape": "burst",
 			"at": "blow",
 			"radius": 4.0,
-			"damage": 24,
+			"damage": 22,
 			"pull": 9,
 			"heal": 0.008,
-			"cut_skill": 0.45
+			"cut_skill": 0.45,
+			"crowd_add": 0.4
 		},
 		"geste_trainee": {
 			"points": 2.5,
 			"on": "dash_end",
 			"shape": "path",
 			"half_width": 1.0,
-			"damage": 20.0,
+			"damage": 13,
 			"delay": 0.15,
 			"pulses": 4,
 			"interval": 0.35,
-			"cooldown": 2.5
+			"cooldown": 2.5,
+			"alone_mult": 2.0
 		},
 		"geste_pas_de_cendre": {
 			"points": 2.5,
@@ -822,14 +838,15 @@
 			"shape": "burst",
 			"at": "hero",
 			"radius": 4.0,
-			"damage": 7,
+			"damage": 5,
 			"pull": 8,
 			"knockback": 7,
 			"delay": 0.25,
 			"pulses": 3,
 			"interval": 0.3,
 			"last_mult": 3,
-			"cooldown": 2.5
+			"cooldown": 2.5,
+			"crowd_add": 0.28
 		},
 		"geste_deuxieme_passage": {
 			"points": 2.5,
@@ -838,8 +855,9 @@
 			"shape": "burst",
 			"at": "blow",
 			"radius": 2.4,
-			"damage": 30,
-			"delay": 0.6
+			"damage": 17,
+			"delay": 0.6,
+			"alone_mult": 2.0
 		},
 		"geste_point_mort": {
 			"points": 2.5,
@@ -848,8 +866,9 @@
 			"shape": "burst",
 			"at": "blow",
 			"radius": 2.8,
-			"damage": 40,
-			"stun": 0.9
+			"damage": 22,
+			"stun": 0.9,
+			"crowd_add": 0.35
 		},
 		"geste_couloir": {
 			"points": 2.5,
@@ -861,7 +880,8 @@
 			"cooldown": 0.5,
 			"shape": "back",
 			"half_width": 1.1,
-			"damage": 100
+			"damage": 57,
+			"alone_mult": 2.0
 		},
 		"geste_paradoxe": {
 			"points": 2.5,
@@ -875,9 +895,10 @@
 			"shape": "burst",
 			"at": "blow",
 			"radius": 3.0,
-			"damage": 88,
+			"damage": 51,
 			"delay": 0.3,
-			"knockback": 2
+			"knockback": 2,
+			"crowd_add": 0.2
 		},
 		"geste_avance_rapide": {
 			"points": 2.5,
@@ -888,8 +909,9 @@
 			"shape": "burst",
 			"at": "blow",
 			"radius": 3.0,
-			"damage": 80,
-			"knockback": 2
+			"damage": 58,
+			"knockback": 2,
+			"crowd_add": 0.35
 		},
 		"geste_temps_mort": {
 			"points": 2.5,
@@ -898,8 +920,9 @@
 			"shape": "burst",
 			"at": "hero",
 			"radius": 3.4,
-			"damage": 46,
-			"stun": 0.8
+			"damage": 32,
+			"stun": 0.8,
+			"alone_mult": 2.0
 		},
 		"geste_braise_puissance": {
 			"points": 2,
@@ -975,7 +998,7 @@
 			"at": "hero",
 			"length": 9,
 			"half_width": 1.0,
-			"damage": 60,
+			"damage": 55,
 			"knockback": 2,
 			"delay": 0.15,
 			"color": "#b8a2d8"

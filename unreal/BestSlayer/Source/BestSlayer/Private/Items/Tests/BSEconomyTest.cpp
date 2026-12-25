@@ -475,14 +475,14 @@ BS_TEST(FBSEconomyTolls, "BestSlayer.Economie.Mutations.UneContrepartieVisible")
 			const auto Sum = [](const FBSHeroStats& St)
 			{
 				TArray<float> Out;
-				for (const TCHAR* K : {TEXT("max_health"), TEXT("armor"), TEXT("attack_speed_mult"), TEXT("damage_mult"), TEXT("move_speed_mult"), TEXT("dash_cooldown_mult"), TEXT("skill_cooldown_mult")}) { Out.Add(St.Get(K)); }
+				for (const TCHAR* K : {TEXT("max_health"), TEXT("armor"), TEXT("attack_speed_mult"), TEXT("damage_mult"), TEXT("move_speed_mult"), TEXT("skill_damage_mult"), TEXT("sword_reach_mult"), TEXT("dash_cooldown_mult"), TEXT("skill_cooldown_mult"), TEXT("damage_taken_mult")}) { Out.Add(St.Get(K)); }
 				return Out;
 			};
 			const TArray<float> Before = Sum(One.Stats);
 			BS_TRUE("prise", One.Buy(*Row.Action).bOk);
 			const TArray<float> After = Sum(One.Stats);
 			int32 Lost = 0;
-			for (int32 I = 0; I < Before.Num(); ++I) { Lost += (I < 5 ? After[I] < Before[I] - 1e-4f : After[I] > Before[I] + 1e-4f) ? 1 : 0; }
+			for (int32 I = 0; I < Before.Num(); ++I) { Lost += (I < 7 ? After[I] < Before[I] - 1e-4f : After[I] > Before[I] + 1e-4f) ? 1 : 0; }
 			BS_EQ("une seule stat baisse", Lost, 1);
 		}
 	}
@@ -560,7 +560,7 @@ BS_TEST(FBSEconomyReroll, "BestSlayer.Economie.Relance.OrSansFond")
 		Last = Price;
 	}
 	BS_EQ("six relances données", Till.Given, 6);
-	BS_EQ("981 or dépensés", 5000 - R.Purse.Amount(TEXT("gold")), 981);
+	BS_EQ("498 or dépensés", 5000 - R.Purse.Amount(TEXT("gold")), 498);
 	BS_PASS;
 }
 

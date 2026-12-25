@@ -81,6 +81,8 @@ bool FBSItemGesture::LoadAll(const FBSFlatJson& LootItems, TArray<FBSItemGesture
 		G.Knockback = N(TEXT("knockback"));
 		G.Pull = N(TEXT("pull"));
 		G.Stun = N(TEXT("stun"));
+		G.AloneMult = N(TEXT("alone_mult"), 1.f);
+		G.CrowdAdd = N(TEXT("crowd_add"));
 		G.DelayTicks = Ticks(N(TEXT("delay")));
 		G.Pulses = FMath::Clamp(BSProgressionNum::Round(N(TEXT("pulses"), 1.f)), 1, 12);
 		G.IntervalTicks = FMath::Max(Ticks(N(TEXT("interval"), 0.3f)), 1);
@@ -261,7 +263,7 @@ void FBSItemEffects::GestureLine(const FBSItemGesture& G, const FVector& Origin,
 		// Des lames qui se croisent ne comptent qu'une fois par cible
 		if (Struck.Contains(Id)) { continue; }
 		Struck.Add(Id);
-		Strike(Id, *G.Id, Damage, G.Knockback, Origin, true, G.Stun);
+		Strike(Id, *G.Id, Damage * G.Reach(Ids.Num()), G.Knockback, Origin, true, G.Stun);
 	}
 }
 
@@ -292,7 +294,7 @@ void FBSItemEffects::Pulse(const FBSItemGestureState::FPending& Now, bool bLast)
 				// Le recul part de derrière la cible : elle vient vers le centre
 				Away = Feet + BSItemGestureDetail::FlatDir(Now.Point, Feet, Now.Dir) * BSItemGestureDetail::PullBehind;
 			}
-			Strike(Id, *G.Id, Damage, bPull ? G.Pull : G.Knockback, Away, true, G.Stun);
+			Strike(Id, *G.Id, Damage * G.Reach(Ids.Num()), bPull ? G.Pull : G.Knockback, Away, true, G.Stun);
 		}
 		return;
 	}

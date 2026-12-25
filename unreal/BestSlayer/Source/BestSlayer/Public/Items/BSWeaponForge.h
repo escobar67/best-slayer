@@ -68,6 +68,9 @@ struct BESTSLAYER_API FBSForgeConfig
 	/** Derniers rangs plus chers : à partir du rang LateFrom, or × LateMult (0 : jamais). */
 	int32 LateFrom = 0;
 	double LateMult = 1.0;
+	/** Voie achevée : ce que donne le dernier rang de chaque voie, et la phrase qui le promet. Vide : rien (Godot). */
+	TArray<FBSItemStat> MasteryStats;
+	FString MasteryLine;
 	int32 MutationGold = 0;
 	/** Or de la 1re, de la 2e… mutation ; vide : MutationGold pour toutes. */
 	TArray<int32> MutationGolds;
@@ -222,6 +225,8 @@ public:
 	/** Rang de l'arme : somme des rangs des voies. */
 	int32 WeaponRank() const;
 	int32 TrackRank(const FString& TrackId) const;
+	/** Stats du prochain rang de la voie, bonus de voie achevée compris si c'est le dernier. */
+	TArray<FBSItemStat> NextRankStats(const FBSForgeTrack& Track) const;
 	const TArray<FString>& Mutations() const { return State.Mutations; }
 	/** Prix de l'action : prochain rang d'arme pour une voie, prix fixe pour une mutation. */
 	TArray<FBSResourceAmount> CostOf(const FString& Action) const;
