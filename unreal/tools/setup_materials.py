@@ -13,6 +13,7 @@
    recharge pas ne laisse plus un personnage gris argile. Un emplacement sans texture de couleur est une ERREUR du rapport.
 Rapport : BestSlayer/Saved/materiaux-modeles.json.
 """
+import hashlib
 import json
 import os
 import sys
@@ -36,6 +37,8 @@ MASTER = "M_BS_Personnage"
 MASTER_TWO_SIDED = "M_BS_Personnage_DoubleFace"
 # Modèle découpé en pièces (models.json > split_parts) : le même, avec chute (BuildOffset, cm) et rougeoiement de soudure
 # (BuildHeat × BuildHeatColor) réglés par le jeu, un matériau dynamique par pièce (BSRecyclerShow.cpp).
+MASTER_PLAIN = "M_BS_Personnage_Ordinaire"   # ennemis ordinaires : matière de près allégée (matieres.json > niveau « simple »)
+MASTER_PLAIN_TWO_SIDED = "M_BS_Personnage_Ordinaire_DoubleFace"
 MASTER_BUILD = "M_BS_Personnage_Pieces"
 # Corps qui se défait (enemy_dissolve.gdshader) : double face, découpé par un bruit de la tête aux pieds, liseré ardent et
 # matière brûlée. Porté seulement pendant la dissolution, réglé par BSDissolveSkin.cpp.
@@ -208,18 +211,29 @@ def _dissolve(mat, base, emission):
     MEL.connect_material_property(mask, "", unreal.MaterialProperty.MP_OPACITY_MASK)
 
 
+def _quality(mat, by_level, x, y):
+    """Valeur choisie par r.MaterialQualityLevel (réglage Qualité du jeu) ; un niveau absent de by_level prend « Default »."""
+    e = _expr(mat, unreal.MaterialExpressionQualitySwitch, x, y)
+    for level, source in by_level.items():
+        if not MEL.connect_material_expressions(source, "", e, level):
+            raise RuntimeError("matière de près : niveau de qualité {} non branché".format(level))
+    return e
+
+
 def _near_tools():
     """Aides prêtées à matiere_noeuds.brancher."""
     linear = unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR
     return types.SimpleNamespace(
         unreal=unreal, mel=MEL, expr=_expr, scalar=_scalar, vector=_vector, mul=_mul, custom=_custom, repos=_rest,
+        qualite=_quality,
         objet_masque=lambda mat, name, x, y: _tex(mat, name, black_linear(), linear, x, y),
         objet_texture=lambda mat, name, x, y: _expr(mat, unreal.MaterialExpressionTextureObjectParameter, x, y, parameter_name=name,
                                                     texture=unreal.load_asset(black_linear()), sampler_type=linear))
 
 
-def build_master(name, two_sided, pieces=False, dissolve=False, near=True):
-    """near : ajoute la matière de près (matiere_noeuds.py), éteinte tant que l'instance n'a pas de masque."""
+def build_master(name, two_sided, pieces=False, dissolve=False, near=True, plain=False):
+    """near : ajoute la matière de près (matiere_noeuds.py), éteinte tant que l'instance n'a pas de masque.
+    plain : le calcul allégé des ennemis ordinaires."""
     path = "{}/{}".format(MAT_DIR, name)
     # Refait sur place : supprimer le maître laisserait sans parent les instances des modèles déjà posées.
     mat = unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else None
@@ -297,7 +311,7 @@ def build_master(name, two_sided, pieces=False, dissolve=False, near=True):
     nrm = _tex(mat, "Normal", FLAT_NORMAL, normal, -1400, 850)
     rough_out, metal_out, normal_out = clamp_r, metal_min, nrm
     if near:
-        final_color, rough_out, metal_out, normal_out = matiere_noeuds.brancher(_near_tools(), mat, final_color, clamp_r, metal_min, nrm)
+        final_color, rough_out, metal_out, normal_out = matiere_noeuds.brancher(_near_tools(), mat, final_color, clamp_r, metal_min, nrm, complet=not plain)
     for source, target in ((final_color, unreal.MaterialProperty.MP_BASE_COLOR), (rough_out, unreal.MaterialProperty.MP_ROUGHNESS),
                            (metal_out, unreal.MaterialProperty.MP_METALLIC), (normal_out, unreal.MaterialProperty.MP_NORMAL)):
         MEL.connect_material_property(source, "", target)
@@ -368,34 +382,52 @@ def checked_master(report, name, *args, **options):
         else:
             mat = build_master(name, *args, **options)
             cost = None
-    report["masters"].append({"path": mat.get_path_name(), "cout": cost})
+    if not cost:
+        report["warnings"].append("{} : compilation non vérifiée, l'éditeur ne donne aucun coût ; ouvrir le matériau et lire sa barre d'erreurs".format(name))
+        unreal.log_warning("Best Slayer : " + report["warnings"][-1])
+    report["masters"].append({"path": mat.get_path_name(), "cout": cost, "compilation": "vérifiée" if cost else "non vérifiée"})
     return mat
+
+
+SOURCE_TAG = "BSSource"   # empreinte de l'image posée sur la texture : une image inchangée n'est pas réimportée
 
 
 def import_near_textures(report):
     """Planches et masques de la matière de près (unreal/tools/matieres/) : {chemin source: texture}, en linéaire (BC7)."""
-    data, wanted, out = matiere_regles.charger(), {}, {}
+    data, out, kept = matiere_regles.charger(), {}, 0
+    wanted = {matiere_regles.BRUIT: "T_BS_Bruit"}
     for model_id, own in data["modeles"].items():
         wanted[matiere_regles.masque(model_id)] = "T_Masque_" + model_id
+        if own.get("pieces"):
+            wanted[matiere_regles.pieces(model_id)] = "T_Pieces_" + model_id
         for slot in own["emplacements"].values():
             wanted[matiere_regles.planche(slot["planche"])] = "T_Planche_" + slot["planche"]
     for source, name in sorted(wanted.items()):
-        texture = None
+        path, texture, mark = "{}/{}".format(NEAR_DIR, name), None, ""
         if os.path.isfile(source):
+            with open(source, "rb") as f:
+                mark = hashlib.sha1(f.read()).hexdigest()
+            if unreal.EditorAssetLibrary.does_asset_exist(path):
+                texture = unreal.load_asset(path)
+                if isinstance(texture, unreal.Texture2D) and unreal.EditorAssetLibrary.get_metadata_tag(texture, SOURCE_TAG) == mark:
+                    out[source], kept = texture, kept + 1
+                    continue
             task = unreal.AssetImportTask()
             for prop, value in (("filename", source), ("destination_path", NEAR_DIR), ("destination_name", name),
                                 ("automated", True), ("replace_existing", True), ("save", True)):
                 task.set_editor_property(prop, value)
             unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
-            texture = unreal.load_asset("{}/{}".format(NEAR_DIR, name))
+            texture = unreal.load_asset(path)
         if not isinstance(texture, unreal.Texture2D):
             report["errors"].append("matière de près : {} non importé".format(os.path.basename(source)))
             continue
         texture.set_editor_property("srgb", False)   # des données, pas une couleur
         texture.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_BC7)
         texture.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_CHARACTER)
+        unreal.EditorAssetLibrary.set_metadata_tag(texture, SOURCE_TAG, mark)
         unreal.EditorAssetLibrary.save_loaded_asset(texture, only_if_is_dirty=False)
         out[source] = texture
+    report["images"] = {"importees": len(out) - kept, "inchangees": kept}
     return out
 
 
@@ -404,7 +436,9 @@ def set_near(mi, model_id, near_textures, material_name=""):
     near = matiere_regles.parametres(model_id, materiau=material_name)
     if not near:
         return False
-    images = {"Matiere": near_textures.get(matiere_regles.masque(model_id))}
+    images = {"Matiere": near_textures.get(matiere_regles.masque(model_id)), "Bruit": near_textures.get(matiere_regles.BRUIT)}
+    if near["pieces"]:
+        images["Pieces"] = near_textures.get(matiere_regles.pieces(model_id))
     images.update({"Planche" + slot: near_textures.get(matiere_regles.planche(name)) for slot, name in near["planches"].items()})
     if not all(images.values()):
         return False   # une image manque (déjà au rapport) : tout ou rien, jamais un corps à moitié habillé
@@ -643,8 +677,10 @@ def make_instance(model_id, slot_name, source, master, look, folder, glb, textur
 
 
 def main():
-    report = {"masters": [], "models": [], "errors": []}
+    report = {"masters": [], "models": [], "warnings": [], "errors": []}
     masters = {False: checked_master(report, MASTER, False), True: checked_master(report, MASTER_TWO_SIDED, True)}
+    plain_masters = {False: checked_master(report, MASTER_PLAIN, False, plain=True), True: checked_master(report, MASTER_PLAIN_TWO_SIDED, True, plain=True)}
+    plain_models = {k for k, v in matiere_regles.charger()["modeles"].items() if v.get("niveau") == "simple"}
     pieces_master = checked_master(report, MASTER_BUILD, True, pieces=True)
     config = json.load(open(os.path.join(TOOLS, "models.json"), encoding="utf-8"))
     near_textures = import_near_textures(report)
@@ -692,7 +728,7 @@ def main():
                 glb = glb_materials.material_for_slot(glb_mats, slot_name, names)
                 base = source.get_base_material() if source else None
                 two_sided = glb["double_sided"] if glb else bool(base and base.get_editor_property("two_sided"))
-                mi, info = make_instance(model["id"], slot_name, source, pieces_master if model.get("split_parts") else masters[two_sided],
+                mi, info = make_instance(model["id"], slot_name, source, pieces_master if model.get("split_parts") else (plain_masters if model["id"] in plain_models else masters)[two_sided],
                                          look, root + "/Materiaux", glb, textures, model.get("relief"),
                                          glb_materials.material_for_slot(game_mats, slot_name, names) if game_mats else None, near_textures)
                 if "BaseColor" not in info["textures"] and not glb_materials.bare_expected(model, glb["name"] if glb else slot_name):

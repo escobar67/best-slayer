@@ -7,6 +7,7 @@ noms de l'API d'Unreal et le coût exact du maître (relevé par setup_materials
 import ctypes
 import glob
 import os
+import re
 import struct
 import sys
 import types
@@ -76,7 +77,9 @@ def masters(then=None):
         create_material_expression=create_expression, connect_material_expressions=connect, connect_material_property=connect_property,
         recompile_material=lambda m: None, get_statistics=lambda m: u.cost(m), set_material_usage=lambda *a: None, delete_all_material_expressions=clear)
     u.EditorAssetLibrary = types.SimpleNamespace(does_asset_exist=lambda p: p in assets, save_loaded_asset=lambda *a, **k: True,
-                                                 duplicate_asset=lambda a, b: assets.setdefault(b, Obj("Texture2D", b)))
+                                                 duplicate_asset=lambda a, b: assets.setdefault(b, Obj("Texture2D", b)),
+                                                 get_metadata_tag=lambda o, k: o.props.get("tag " + k, ""),
+                                                 set_metadata_tag=lambda o, k, v: o.props.__setitem__("tag " + k, v))
     u.load_asset = lambda path: assets.get(path) or Obj("Texture2D", path)
     u.LinearColor = lambda *a: a
     path = os.path.join(TOOLS, "setup_materials.py")
@@ -94,6 +97,8 @@ def masters(then=None):
         space["build_master"](space["MASTER_TWO_SIDED"], True)
         space["build_master"](space["MASTER_BUILD"], True, True)
         space["build_master"](space["MASTER_DISSOLVE"], True, dissolve=True)
+        space["build_master"](space["MASTER_PLAIN"], False, plain=True)
+        space["build_master"](space["MASTER_PLAIN_TWO_SIDED"], True, plain=True)
         space["build_master"]("sans_matiere", False, near=False)
         if then:
             then(space, u)
@@ -105,8 +110,9 @@ def masters(then=None):
     return made
 
 
-def shader(mat, without=()):
-    """Pixel shader HLSL équivalent au graphe (Noise d'Unreal remplacé par une valeur : son coût n'est pas compté)."""
+def shader(mat, qualite="Default", loin=False):
+    """Pixel shader HLSL équivalent au graphe, au niveau de qualité voulu (Default, Medium, Low). Noise d'Unreal est remplacé par une valeur :
+    son coût n'est pas compté. loin : chaque sortie anticipée est prise, comme sur un corps éloigné sans pièces posées."""
     lines, functions, uniforms, textures, known = [], [], [], [], {}
     inputs = {"PreSkinnedPosition": "i.q", "PreSkinnedNormal": "i.nq", "WorldPosition": "i.p", "VertexNormalWS": "i.n"}
 
@@ -131,6 +137,8 @@ def shader(mat, without=()):
 
     def emit(node):
         p, cls = node.props, node.cls
+        if cls == "QualitySwitch":
+            return value(node.links.get(qualite) or node.links["Default"])
         get = {k: value(v) for k, v in node.links.items()}
         if cls == "ScalarParameter":
             uniforms.append("float u_{};".format(p["parameter_name"]))
@@ -143,6 +151,8 @@ def shader(mat, without=()):
         if cls == "TextureObjectParameter":
             textures.append(p["parameter_name"])
             return "t_" + p["parameter_name"], 0
+        if cls == "TextureCoordinate":
+            return "i.uv", 2
         if cls in inputs:
             return inputs[cls], 3
         if cls == "VertexInterpolator":
@@ -161,6 +171,7 @@ def shader(mat, without=()):
             text = {"Multiply": "{} * {}", "Add": "{} + {}", "Max": "max({}, {})"}.get(cls, "lerp({}, {}, " + (get["Alpha"][0] if cls[0] == "L" else "") + ")").format(cast(a, w), cast(b, w))
         elif cls == "Custom":
             w, args, params = WIDTH[p["output_type"].__name__], [], []
+            code = re.sub(r"\[branch\] if \((.*return .*)$", r"if (true || \1", p["code"], flags=re.M) if loin else p["code"]
             for pin in p["inputs"]:
                 key = pin.props["input_name"]
                 name, wide = get[key]
@@ -170,7 +181,7 @@ def shader(mat, without=()):
                 else:
                     params.append("float{} {}".format("" if wide == 1 else wide, key))
                     args.append(name)
-            functions.append("float{} F{}({})\n{{\n{}\n}}\n".format("" if w == 1 else w, len(functions), ", ".join(params), p["code"]))
+            functions.append("float{} F{}({})\n{{\n{}\n}}\n".format("" if w == 1 else w, len(functions), ", ".join(params), code))
             text = "F{}({})".format(len(functions) - 1, ", ".join(args))
         elif cls in ("DDX", "DDY"):
             (name, w), text = get["A"], ""
@@ -196,9 +207,8 @@ def shader(mat, without=()):
         return var, w
     total = []
     for prop, link in mat.pins.items():
-        if prop not in without:
-            name, w = value(link)
-            total.append(cast((name, w), 3) if w != 1 else "float3({0}, 0.0, 0.0)".format(name))
+        name, w = value(link)
+        total.append(cast((name, w), 3) if w != 1 else "float3({0}, 0.0, 0.0)".format(name))
     uniforms = sorted(set(uniforms))
     outs = "".join("\tr.o{} = float4({}, 1.0);\n".format(i, t) for i, t in enumerate(total))
     return ("cbuffer Reglages {{\n{}\n}};\n{}\nfloat4 deballer(float4 t) {{ float2 n = t.xy * 2.0 - 1.0; return float4(n, sqrt(saturate(1.0 - dot(n, n))), 1.0); }}\n"

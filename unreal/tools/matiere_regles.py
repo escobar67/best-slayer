@@ -11,6 +11,8 @@ import material_look
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.normpath(os.path.join(TOOLS, "..", "BestSlayer", "Data", "matieres.json"))
 SOURCES = os.path.join(TOOLS, "matieres")
+BRUIT = os.path.join(SOURCES, "bruit.png")
+LOIN = {"complet": 2.5, "simple": 1.2}   # cm par pixel où la planche s'éteint
 SLOTS = ("A", "B", "C")
 NEUTRE = {"gain": 1.0, "saturation": 1.0, "rugosite_echelle": 1.0, "rugosite_decalage": 0.0, "compense": 1.0}
 
@@ -22,6 +24,11 @@ def charger():
 
 def masque(model_id):
     return os.path.join(SOURCES, "masques", model_id + "_matiere.png")
+
+
+def pieces(model_id):
+    """Carte des pièces posées à la main (pieces.py) : pente en R et G, clair ou foncé en B, coulure ou métal nu en A."""
+    return os.path.join(SOURCES, "pieces", model_id + "_pieces.png")
 
 
 def planche(name):
@@ -40,7 +47,7 @@ def _lin(color):
 
 
 def parametres(model_id, data=None, materiau=""):
-    """{"scalars", "vectors", "planches"} du maître pour ce modèle, ou None s'il n'a pas de matière de près.
+    """{"scalars", "vectors", "planches", "pieces"} du maître pour ce modèle, ou None s'il n'a pas de matière de près.
     materiau : nom du matériau visé ; une arme (`sauf`) n'a pas les UV du corps, donc pas son masque."""
     own = (data or charger())["modeles"].get(model_id)
     if not own or any(word.lower() in materiau.lower() for word in own.get("sauf", [])):
@@ -54,13 +61,16 @@ def parametres(model_id, data=None, materiau=""):
         planches[slot] = s["planche"]
         vectors.update({
             slot + "Plan": (s["carreau_cm"], s["relief"], s["ton_couleur"]),
-            slot + "Accord": (a["gain"] * a["compense"], a["saturation"], s["metal"]),
+            slot + "Accord": (a["gain"], a["saturation"], a["compense"]),
             slot + "Rug": (a["rugosite_echelle"], a["rugosite_decalage"], s["ton_rugosite"]),
             slot + "Use": (s["usure"], s["arete"], s["creux"]),
             slot + "Nu": _lin(s["nu"]["teinte"]),
-            slot + "NuPbr": (s["nu"]["rugosite"], s["nu"]["metal"], 0.0)})
+            slot + "NuPbr": (s["nu"]["rugosite"], s["nu"]["metal"], a.get("metal", s["metal"]))})
     coule, poudre, macro = own["coule"], own["poudre"], own["macro"]
     vectors.update({"CrasseTeinte": _lin(own["crasse"]), "CouleTeinte": _lin(coule["teinte"]),
-                    "CouleReglage": (coule["cm"], coule["force"], coule["rugosite"]), "PoudreTeinte": _lin(poudre["teinte"]),
-                    "MacroReglage": (macro["cm"], macro["force"], poudre["force"])})
-    return {"scalars": {"MatiereEchelle": echelle(model_id)}, "vectors": vectors, "planches": planches}
+                    "CouleReglage": (0.0, coule["force"], coule["rugosite"]), "PoudreTeinte": _lin(poudre["teinte"]),
+                    "PoudreForce": tuple(poudre["force"].get(slot, 0.0) for slot in SLOTS),
+                    # Le grain s'éteint plus tôt sur un ennemi ordinaire : il y en a soixante, et ils sont petits
+                    "MacroReglage": (macro["cm"], macro["force"], LOIN[own.get("niveau", "complet")])})
+    return {"scalars": {"MatiereEchelle": echelle(model_id), **({"PiecesForce": 1.0} if own.get("pieces") else {})}, "vectors": vectors, "planches": planches,
+            "pieces": bool(own.get("pieces")), "niveau": own.get("niveau", "complet")}

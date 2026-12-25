@@ -1,9 +1,12 @@
 """Nœuds HLSL de la matière de près (V5, V12) dans le matériau maître des personnages (setup_materials.py > build_master).
 
-Le calcul est dans matieres/matiere.hlsl ; ici, seulement les entrées, les lectures de planches et l'ordre des nœuds. Un modèle
-sans masque (zones noires) garde exactement son rendu d'avant : tous les effets sont multipliés par la force de sa zone.
-Coût par pixel d'un corps : 1 lecture de masque + 2 lectures de planche (plus les 4 cartes du modèle). Les six autres lectures
-écrites sont dans des branches : la matière dominante et ses deux plans les plus en face suffisent.
+Le calcul est dans matieres/matiere.hlsl ; ici, seulement les entrées, les lectures d'images et l'ordre des nœuds. Un modèle sans masque
+(zones noires) garde exactement son rendu d'avant : tous les effets sont multipliés par la force de sa zone.
+
+Deux niveaux de calcul :
+  complet  boss et héros : masque, bruit, carte des pièces (soudures, plaques, coulures posées à la main), planche sur deux plans, poudre ;
+  simple   ennemi ordinaire, et tout le monde en qualité Moyenne : masque, bruit, planche sur un plan. Au loin, plus rien.
+En qualité Basse, le corps garde ses quatre cartes. Le choix suit r.MaterialQualityLevel, posé par BSSettingsSubsystem.
 """
 import os
 
@@ -14,30 +17,42 @@ with open(os.path.join(HERE, "matieres", "matiere.hlsl"), encoding="utf-8") as _
 SLOTS = ("A", "B", "C")
 # Valeurs neutres des paramètres vectoriels : (nom, défaut)
 VECTEURS = [(slot + key, value) for slot in SLOTS for key, value in (
-    ("Plan", (100.0, 0.0, 0.0)), ("Accord", (1.0, 1.0, 0.0)), ("Rug", (1.0, 0.0, 0.0)), ("Use", (0.0, 0.0, 0.0)),
+    ("Plan", (100.0, 0.0, 0.0)), ("Accord", (1.0, 1.0, 1.0)), ("Rug", (1.0, 0.0, 0.0)), ("Use", (0.0, 0.0, 0.0)),
     ("Nu", (0.0, 0.0, 0.0)), ("NuPbr", (0.5, 0.0, 0.0)))] + [
-    ("CrasseTeinte", (1.0, 1.0, 1.0)), ("CouleTeinte", (0.0, 0.0, 0.0)), ("CouleReglage", (10.0, 0.0, 0.5)),
-    ("PoudreTeinte", (0.0, 0.0, 0.0)), ("MacroReglage", (100.0, 0.0, 0.0))]
+    ("CrasseTeinte", (1.0, 1.0, 1.0)), ("CouleTeinte", (0.0, 0.0, 0.0)), ("CouleReglage", (0.0, 0.0, 0.5)),
+    ("PoudreTeinte", (0.0, 0.0, 0.0)), ("PoudreForce", (0.0, 0.0, 0.0)), ("MacroReglage", (100.0, 0.0, 2.5))]
 
 
 def _code(body):
     return "struct FBSMatiere\n{\n" + FONCTIONS + "\n};\nFBSMatiere M;\n" + body
 
 
+# L'emplacement dominant (1 pour lui, 0 pour les autres) et sa force : calculés une fois, lus par tous les autres nœuds
+CHOIX = _code("return float4(M.BsUn(Zone), M.BsForce(Zone));")
+
+# (bruit lent, dessus, détail visible à cette distance, part gardée)
 BRUITS = _code("""
-[branch] if (M.BsForce(Zone) <= 0.0) { return float4(0.5, 0.0, 0.0, 0.0); }
-float macro, coule, dessus, pres;
-M.BsBruits(Q, normalize(Nr), max(length(Qx), length(Qy)), Macro.x, Coule.x, macro, coule, dessus, pres);
-return float4(macro, coule, dessus, pres);
+float force = Zone.w;
+float pres = force > 0.0 ? M.BsPres(max(length(Qx), length(Qy)), Macro.z) : 0.0;
+[branch] if (force <= 0.0 || (pres <= 0.0 && Pieces <= 0.0)) { return float4(0.5, 0.0, 0.0, 0.0); }
+float bruit = Bruit.SampleGrad(BruitSampler, M.BsBruitUV(Q, Macro.x).xy, M.BsBruitUV(Qx, Macro.x).xy, M.BsBruitUV(Qy, Macro.x).xy).r;
+return float4(bruit, M.BsDessus(normalize(Nr), bruit), pres, max(pres, Pieces));
 """)
 
+# Carte des pièces : pente (repère tangent) en xy, clair ou foncé en z, état en w ; tout à zéro sans carte
+PIECES = """
+[branch] if (Force <= 0.0) { return float4(0.0, 0.0, 0.0, 0.0); }
+return (Carte.Sample(CarteSampler, UV) * 2.0 - 1.00392) * Force;
+"""
+
 # Pente (repère du modèle) en xyz, ton de la planche en w
-PLANCHES = _code("""
-// De loin (plus de 2,5 cm par pixel) le détail ne se lit plus : la foule ne paie aucune lecture de planche
-float force = M.BsForce(Zone) * Bruits.w;
+_ENTREE = """
+// De loin le détail ne se lit plus : aucune lecture de planche
+float force = Zone.w * Bruits.z;
 [branch] if (force <= 0.0) { return float4(0.0, 0.0, 0.0, 0.5); }
-float3 plan = M.BsChoix(Zone, APlan, BPlan, CPlan);
-float3 P1, P2;
+float3 plan = M.BsChoix(Zone.xyz, APlan, BPlan, CPlan);
+"""
+PLANCHES = _code(_ENTREE + """float3 P1, P2;
 float w1;
 M.BsPlans(Q, normalize(Nr), Bruits.x, plan.x, P1, P2, w1);
 float3 dx = Qx / plan.x;
@@ -49,12 +64,12 @@ float2 dx2 = P2.z < 0.5 ? float2(dx.y, -dx.z) : (P2.z < 1.5 ? float2(dx.x, -dx.z
 float2 dy2 = P2.z < 0.5 ? float2(dy.y, -dy.z) : (P2.z < 1.5 ? float2(dy.x, -dy.z) : dy.xy);
 float3 t1 = 0.5;
 float3 t2 = 0.5;
-[branch] if (Zone.x >= Zone.y && Zone.x >= Zone.z)
+[branch] if (Zone.x > 0.5)
 {
 	t1 = PlancheA.SampleGrad(PlancheASampler, P1.xy, dx1, dy1).rgb;
 	t2 = PlancheA.SampleGrad(PlancheASampler, P2.xy, dx2, dy2).rgb;
 }
-else if (Zone.y >= Zone.z)
+else if (Zone.y > 0.5)
 {
 	t1 = PlancheB.SampleGrad(PlancheBSampler, P1.xy, dx1, dy1).rgb;
 	t2 = PlancheB.SampleGrad(PlancheBSampler, P2.xy, dx2, dy2).rgb;
@@ -67,22 +82,37 @@ else
 float3 g = (M.BsPente(t1, P1.z) * w1 + M.BsPente(t2, P2.z) * (1.0 - w1)) * (plan.y * force);
 return float4(g, lerp(0.5, lerp(t2.b, t1.b, w1), force));
 """)
+PLANCHES_SIMPLE = _code(_ENTREE + """float3 P1 = M.BsPlan(Q, normalize(Nr), Bruits.x, plan.x);
+float3 dx = Qx / plan.x;
+float3 dy = Qy / plan.x;
+float2 dx1 = P1.z < 0.5 ? float2(dx.y, -dx.z) : (P1.z < 1.5 ? float2(dx.x, -dx.z) : dx.xy);
+float2 dy1 = P1.z < 0.5 ? float2(dy.y, -dy.z) : (P1.z < 1.5 ? float2(dy.x, -dy.z) : dy.xy);
+float3 t1 = 0.5;
+[branch] if (Zone.x > 0.5) { t1 = PlancheA.SampleGrad(PlancheASampler, P1.xy, dx1, dy1).rgb; }
+else if (Zone.y > 0.5) { t1 = PlancheB.SampleGrad(PlancheBSampler, P1.xy, dx1, dy1).rgb; }
+else { t1 = PlancheC.SampleGrad(PlancheCSampler, P1.xy, dx1, dy1).rgb; }
+return float4(M.BsPente(t1, P1.z) * (plan.y * force), lerp(0.5, t1.b, force));
+""")
 
-USURE = _code("""
+_USURE = """
 float nu, crasse, filet, poudre;
-M.BsUsure(Zone, Courbe, Planches.w, Bruits.x, Bruits.y, Bruits.z, M.BsChoix(Zone, AUse, BUse, CUse), Coule.y, Macro.z, nu, crasse, filet, poudre);
+M.BsUsure(Zone.w, Courbe, Planches.w, Bruits.x, ETAT, Bruits.y, M.BsChoix(Zone.xyz, AUse, BUse, CUse), COULE, POUDRE, Bruits.w, nu, crasse, filet, poudre);
 return float4(nu, crasse, filet, poudre);
-""")
+"""
+USURE = _code(_USURE.replace("ETAT", "Piece.w").replace("COULE", "Coule.y").replace("POUDRE", "dot(Zone.xyz, Poudres)"))
+USURE_SIMPLE = _code(_USURE.replace("ETAT", "0.0").replace("COULE", "0.0").replace("POUDRE", "0.0"))
 
-COULEUR = _code("""
-return M.BsCouleur(Base, Zone, Planches.w, Bruits.x, Etat.x, Etat.y, Etat.z, Etat.w, M.BsChoix(Zone, AAccord, BAccord, CAccord),
-	M.BsChoix(Zone, APlan, BPlan, CPlan).z, Macro.y, M.BsChoix(Zone, ANu, BNu, CNu), Crasse, CouleT, PoudreT);
-""")
+_COULEUR = """
+return M.BsCouleur(Base, Zone.w, Planches.w, Bruits.x, MOYEN, Bruits.w, Etat.x, Etat.y, Etat.z, Etat.w, M.BsChoix(Zone.xyz, AAccord, BAccord, CAccord),
+	M.BsChoix(Zone.xyz, APlan, BPlan, CPlan).z, Macro.y, M.BsChoix(Zone.xyz, ANu, BNu, CNu), Crasse, TEINTES);
+"""
+COULEUR = _code(_COULEUR.replace("MOYEN", "Piece.z").replace("TEINTES", "CouleT, PoudreT"))
+COULEUR_SIMPLE = _code(_COULEUR.replace("MOYEN", "0.0").replace("TEINTES", "Base, Base"))
 
 RUG_METAL = _code("""
 float r, m;
-M.BsRugMetal(Rugosite, Metal, Zone, Planches.w, Etat.x, Etat.y, Etat.z, Etat.w, M.BsChoix(Zone, ARug, BRug, CRug),
-	M.BsChoix(Zone, AAccord, BAccord, CAccord).z, M.BsChoix(Zone, ANuPbr, BNuPbr, CNuPbr), Coule.z, r, m);
+float3 nu = M.BsChoix(Zone.xyz, ANuPbr, BNuPbr, CNuPbr);
+M.BsRugMetal(Rugosite, Metal, Zone.w, Planches.w, Etat.x, Etat.y, Etat.z, Etat.w, M.BsChoix(Zone.xyz, ARug, BRug, CRug), nu.z, nu, Coule.z, r, m);
 return float2(r, m);
 """)
 
@@ -95,17 +125,19 @@ float det = dot(Px, R1);
 float3 g = abs(det) > 1e-12 ? (dot(Planches.xyz, Qx) * R1 + dot(Planches.xyz, Qy) * R2) / det : float3(0.0, 0.0, 0.0);
 return g * (1.0 - 0.6 * Etat.z);
 """
-NORMALE = "return normalize(float3(Carte.xy / max(Carte.z, 0.05) - Pente.xy, 1.0));"
+# Piece.xy : pente de la soudure ou de la plaque, dans le repère de la carte de normales du modèle
+NORMALE = "return normalize(float3(Carte.xy / max(Carte.z, 0.05) - Pente.xy - Piece.xy, 1.0));"
+NORMALE_SIMPLE = "return normalize(float3(Carte.xy / max(Carte.z, 0.05) - Pente.xy, 1.0));"
 
 
-def brancher(o, mat, couleur, rugosite, metal, normale):
+def brancher(o, mat, couleur, rugosite, metal, normale, complet=True):
     """Ajoute la matière de près après les réglages du jeu (teinte, usure) : (couleur, rugosité, métal, normale) à poser.
-    o : aides de setup_materials.py (expr, scalar, vector, mul, custom, objet_texture, unreal, mel)."""
+    complet : False pour l'ennemi ordinaire. o : aides de setup_materials.py (expr, scalar, vector, mul, custom, objet_texture, qualite, unreal, mel)."""
     unreal, mel = o.unreal, o.mel
     f2, f3, f4 = (getattr(unreal.CustomMaterialOutputType, "CMOT_FLOAT" + n) for n in "234")
 
-    def relier(source, cible, pin=""):
-        if not mel.connect_material_expressions(source, "", cible, pin):
+    def relier(source, cible, pin="", sortie=""):
+        if not mel.connect_material_expressions(source, sortie, cible, pin):
             raise RuntimeError("matière de près : {} non branché".format(pin or "nœud"))
         return cible
 
@@ -122,32 +154,46 @@ def brancher(o, mat, couleur, rugosite, metal, normale):
     qx, qy = derivee("DDX", q, 2000), derivee("DDY", q, 2080)
     px, py = derivee("DDX", p, 2400), derivee("DDY", p, 2480)
     masque = o.objet_masque(mat, "Matiere", -2500, 1700)
-    zone = o.expr(mat, unreal.MaterialExpressionComponentMask, -2250, 1700, r=True, g=True, b=True, a=False)
-    mel.connect_material_expressions(masque, "RGBA", zone, "")
-    courbe = o.expr(mat, unreal.MaterialExpressionComponentMask, -2250, 1800, r=False, g=False, b=False, a=True)
-    mel.connect_material_expressions(masque, "RGBA", courbe, "")
+    zone = relier(masque, o.expr(mat, unreal.MaterialExpressionComponentMask, -2250, 1700, r=True, g=True, b=True, a=False), "", "RGBA")
+    zone = o.custom(mat, "Matiere choix", CHOIX, [("Zone", zone)], f4, -2000, 1700)
+    courbe = relier(masque, o.expr(mat, unreal.MaterialExpressionComponentMask, -2250, 1800, r=False, g=False, b=False, a=True), "", "RGBA")
+    sources = [("Planche" + s, o.objet_texture(mat, "Planche" + s, -2500, 1100 + 150 * i)) for i, s in enumerate(SLOTS)]
+    grain = o.objet_texture(mat, "Bruit", -2500, 950)
+    pieces = o.scalar(mat, "PiecesForce", 0.0, -2900, 1500) if complet else o.expr(mat, unreal.MaterialExpressionConstant, -2900, 1500, r=0.0)
 
-    def choix(key):
-        return [(slot + key, v[slot + key]) for slot in SLOTS]
-    bruits = o.custom(mat, "Matiere bruits", BRUITS, [("Zone", zone), ("Q", q), ("Nr", nr), ("Qx", qx), ("Qy", qy),
-                      ("Macro", v["MacroReglage"]), ("Coule", v["CouleReglage"])], f4, -1900, 2000)
-    planches = o.custom(mat, "Matiere planches", PLANCHES, [("Zone", zone), ("Q", q), ("Nr", nr), ("Qx", qx), ("Qy", qy), ("Bruits", bruits)]
-                        + choix("Plan") + [("Planche" + s, o.objet_texture(mat, "Planche" + s, -2500, 1100 + 150 * i)) for i, s in enumerate(SLOTS)],
-                        f4, -1600, 2000)
-    etat = o.custom(mat, "Matiere usure", USURE, [("Zone", zone), ("Courbe", courbe), ("Planches", planches), ("Bruits", bruits),
-                    ("Coule", v["CouleReglage"]), ("Macro", v["MacroReglage"])] + choix("Use"), f4, -1300, 2000)
-    teinte = o.custom(mat, "Matiere couleur", COULEUR, [("Base", couleur), ("Zone", zone), ("Planches", planches), ("Bruits", bruits), ("Etat", etat),
-                      ("Macro", v["MacroReglage"]), ("Crasse", v["CrasseTeinte"]), ("CouleT", v["CouleTeinte"]), ("PoudreT", v["PoudreTeinte"])]
-                      + choix("Accord") + choix("Plan") + choix("Nu"), f3, -1000, 2000)
-    rm = o.custom(mat, "Matiere rugosite metal", RUG_METAL, [("Rugosite", rugosite), ("Metal", metal), ("Zone", zone), ("Planches", planches),
-                  ("Etat", etat), ("Coule", v["CouleReglage"])] + choix("Rug") + choix("Accord") + choix("NuPbr"), f2, -1000, 2200)
-    pente = o.custom(mat, "Matiere pente", PENTE, [("Planches", planches), ("Qx", qx), ("Qy", qy), ("Px", px), ("Py", py), ("N", n), ("Etat", etat)],
-                     f3, -1000, 2400)
-    local = o.expr(mat, unreal.MaterialExpressionTransform, -800, 2400,
-                   transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_WORLD,
-                   transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_TANGENT)
-    relier(pente, local)
-    relief = o.custom(mat, "Matiere normale", NORMALE, [("Carte", normale), ("Pente", local)], f3, -600, 2400)
-    rug = relier(rm, o.expr(mat, unreal.MaterialExpressionComponentMask, -800, 2200, r=True, g=False, b=False, a=False))
-    met = relier(rm, o.expr(mat, unreal.MaterialExpressionComponentMask, -800, 2280, r=False, g=True, b=False, a=False))
-    return teinte, rug, met, relief
+    def choix(*keys):
+        return [(slot + key, v[slot + key]) for key in keys for slot in SLOTS]
+
+    def calcul(plein, y):
+        force = pieces if plein else o.expr(mat, unreal.MaterialExpressionConstant, -2300, y + 100, r=0.0)
+        commun = [("Zone", zone)]
+        bruits = o.custom(mat, "Matiere bruits", BRUITS, commun + [("Q", q), ("Nr", nr), ("Qx", qx), ("Qy", qy), ("Macro", v["MacroReglage"]),
+                          ("Pieces", force), ("Bruit", grain)], f4, -1900, y)
+        planches = o.custom(mat, "Matiere planches", PLANCHES if plein else PLANCHES_SIMPLE,
+                            commun + [("Q", q), ("Nr", nr), ("Qx", qx), ("Qy", qy), ("Bruits", bruits)] + choix("Plan") + sources, f4, -1600, y)
+        commun = commun + [("Planches", planches)]
+        piece = []
+        if plein:
+            uv = o.expr(mat, unreal.MaterialExpressionTextureCoordinate, -2500, 1400)
+            piece = [("Piece", o.custom(mat, "Matiere pieces", PIECES, [("Carte", o.objet_texture(mat, "Pieces", -2500, 800)), ("UV", uv), ("Force", force)],
+                                        f4, -1900, y - 200))]
+        etat = o.custom(mat, "Matiere usure", USURE if plein else USURE_SIMPLE, commun + [("Courbe", courbe), ("Bruits", bruits)]
+                        + (piece + [("Coule", v["CouleReglage"]), ("Poudres", v["PoudreForce"])] if plein else []) + choix("Use"), f4, -1300, y)
+        teinte = o.custom(mat, "Matiere couleur", COULEUR if plein else COULEUR_SIMPLE, commun + [("Base", couleur), ("Bruits", bruits), ("Etat", etat),
+                          ("Macro", v["MacroReglage"]), ("Crasse", v["CrasseTeinte"])]
+                          + (piece + [("CouleT", v["CouleTeinte"]), ("PoudreT", v["PoudreTeinte"])] if plein else []) + choix("Accord", "Plan", "Nu"), f3, -1000, y)
+        rm = o.custom(mat, "Matiere rugosite metal", RUG_METAL, commun + [("Rugosite", rugosite), ("Metal", metal), ("Etat", etat),
+                      ("Coule", v["CouleReglage"])] + choix("Rug", "NuPbr"), f2, -1000, y + 200)
+        pente = o.custom(mat, "Matiere pente", PENTE, [("Planches", planches), ("Qx", qx), ("Qy", qy), ("Px", px), ("Py", py), ("N", n), ("Etat", etat)],
+                         f3, -1000, y + 400)
+        local = relier(pente, o.expr(mat, unreal.MaterialExpressionTransform, -800, y + 400,
+                       transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_WORLD,
+                       transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_TANGENT))
+        relief = o.custom(mat, "Matiere normale", NORMALE if plein else NORMALE_SIMPLE, [("Carte", normale), ("Pente", local)] + piece, f3, -600, y + 400)
+        rug = relier(rm, o.expr(mat, unreal.MaterialExpressionComponentMask, -800, y + 200, r=True, g=False, b=False, a=False))
+        met = relier(rm, o.expr(mat, unreal.MaterialExpressionComponentMask, -800, y + 280, r=False, g=True, b=False, a=False))
+        return teinte, rug, met, relief
+    leger = calcul(False, 3400)
+    haut = calcul(True, 2000) if complet else leger
+    return tuple(o.qualite(mat, {"Default": h, "Medium": m, "Low": b}, -300, 2000 + 120 * i)
+                 for i, (h, m, b) in enumerate(zip(haut, leger, (couleur, rugosite, metal, normale))))

@@ -1,51 +1,29 @@
-// Matière de près des corps (V5, V12) : le calcul, lu par setup_materials.py (matériau maître) et par apercu.py (rendu hors
-// moteur). Écrit dans la partie commune à HLSL et à OSL : pas de float2 ni de float4, pas de composantes groupées (a.xy), pas de
-// saturate sur un vecteur. Un nœud Custom ne sait déclarer qu'une struct : setup_materials.py enveloppe ces fonctions dans une.
-// Repère : pose de repos du modèle, en cm à l'échelle du jeu, Z vers le haut. Rien ne glisse quand le corps bouge.
+// Matière de près des corps (V5, V12) : le calcul, lu par setup_materials.py (matériau maître), par apercu.py (rendu hors moteur) et
+// par calcul.py (contrôle de la finition obtenue). Écrit dans la partie commune à HLSL, OSL et C++ : pas de float2 ni de float4, pas de
+// composantes groupées (a.xy), pas de saturate sur un vecteur. Un nœud Custom ne sait déclarer qu'une struct : setup_materials.py enveloppe
+// ces fonctions dans une. Repère : pose de repos du modèle, en cm à l'échelle du jeu, Z vers le haut. Rien ne glisse quand le corps bouge.
 
 float BsSat(float x)
 {
 	return min(max(x, 0.0), 1.0);
 }
 
-// Une coordonnée entière brassée, axe par axe : les huit coins d'une maille n'en demandent que deux
-float3 BsBrasse(float3 i)
+// Où lire le bruit (T_BS_Bruit, quatre motifs par carreau) : une seule lecture, en biais pour varier aussi avec la hauteur
+float3 BsBruitUV(float3 Q, float MacroCm)
 {
-	float3 p = i * 0.3183099 + float3(0.1, 0.1, 0.1);
-	return (p - floor(p)) * 17.0;
+	return float3(Q.x + 0.53 * Q.z, Q.y - 0.61 * Q.z, 0.0) / (4.0 * MacroCm);
 }
 
-float BsCoin(float a, float b, float c)
+// Part de détail visible à cette distance. Pas = cm couverts par un pixel ; Loin = pas où le grain ne se lit plus
+float BsPres(float Pas, float Loin)
 {
-	float h = a * b * c * (a + b + c);
-	return h - floor(h);
+	return 1.0 - smoothstep(0.4 * Loin, Loin, Pas);
 }
 
-// Bruit de valeur [0, 1], un motif par unité
-float BsNoise(float3 p)
+// Dessus où la poudre se pose
+float BsDessus(float3 Nr, float Macro)
 {
-	float3 i = floor(p);
-	float3 f = p - i;
-	float3 u = f * f * (float3(3.0, 3.0, 3.0) - f * 2.0);
-	float3 a = BsBrasse(i);
-	float3 b = BsBrasse(i + float3(1.0, 1.0, 1.0));
-	float bas = lerp(lerp(BsCoin(a.x, a.y, a.z), BsCoin(b.x, a.y, a.z), u.x), lerp(BsCoin(a.x, b.y, a.z), BsCoin(b.x, b.y, a.z), u.x), u.y);
-	float haut = lerp(lerp(BsCoin(a.x, a.y, b.z), BsCoin(b.x, a.y, b.z), u.x), lerp(BsCoin(a.x, b.y, b.z), BsCoin(b.x, b.y, b.z), u.x), u.y);
-	return lerp(bas, haut, u.z);
-}
-
-// Grande échelle : variation qui casse la répétition (Macro), filets qui descendent (Coule), dessus où la poudre se pose
-// (Dessus), et part de détail visible à cette distance (Pres ; Pas = cm couverts par un pixel).
-void BsBruits(float3 Q, float3 Nr, float Pas, float MacroCm, float CouleCm, out float Macro, out float Coule, out float Dessus, out float Pres)
-{
-	float3 m = Q / MacroCm;
-	Macro = BsSat((0.65 * BsNoise(m) + 0.35 * BsNoise(m * 2.7 + float3(11.3, 11.3, 11.3)) - 0.2) / 0.6);
-	float3 s = float3(Q.x, Q.y, Q.z * 0.10) / CouleCm;
-	// Un filet naît large et finit mince : la grande échelle déplace son seuil
-	float fil = 0.82 * BsNoise(s) + 0.18 * Macro;
-	Coule = smoothstep(0.56, 0.70, fil) * BsSat(1.15 - abs(Nr.z));
-	Dessus = smoothstep(0.30, 0.85, Nr.z + 0.5 * (Macro - 0.5));
-	Pres = 1.0 - smoothstep(0.9, 2.5, Pas);
+	return smoothstep(0.30, 0.85, Nr.z + 0.5 * (Macro - 0.5));
 }
 
 // Deux plans de projection sur trois : ceux que la surface regarde le plus. P1 et P2 = (u, v, axe) en répétitions de planche.
@@ -78,6 +56,25 @@ void BsPlans(float3 Q, float3 Nr, float Macro, float Carreau, out float3 P1, out
 	W1 = w1 / max(w1 + w2, 0.000001);
 }
 
+// Ennemi ordinaire : un seul plan, celui que la surface regarde le plus ; le bruit rend la limite irrégulière
+float3 BsPlan(float3 Q, float3 Nr, float Macro, float Carreau)
+{
+	float3 q = Q / Carreau;
+	float x = abs(Nr.x) + 0.2 * (Macro - 0.5);
+	float y = abs(Nr.y);
+	float z = abs(Nr.z);
+	float3 r = float3(q.x + 0.19, q.y, 2.0);
+	if (x > max(y, z))
+	{
+		r = float3(q.y + 0.37, 0.0 - q.z, 0.0);
+	}
+	else if (y > z)
+	{
+		r = float3(q.x, 0.61 - q.z, 1.0);
+	}
+	return r;
+}
+
 // Pente d'une planche (R, G) ramenée dans le repère du modèle, selon son plan
 float3 BsPente(float3 T, float Axe)
 {
@@ -101,45 +98,47 @@ float BsForce(float3 Zone)
 	return smoothstep(0.5, 0.9, max(Zone.x, max(Zone.y, Zone.z)));
 }
 
-// Réglage de l'emplacement dominant parmi A, B, C
-float3 BsChoix(float3 Zone, float3 A, float3 B, float3 C)
+// Emplacement dominant : 1 pour lui, 0 pour les deux autres
+float3 BsUn(float3 Zone)
 {
-	float3 r = C;
-	if (Zone.x >= Zone.y && Zone.x >= Zone.z)
-	{
-		r = A;
-	}
-	else if (Zone.y >= Zone.z)
-	{
-		r = B;
-	}
-	return r;
+	float a = step(max(Zone.y, Zone.z), Zone.x);
+	float b = (1.0 - a) * step(Zone.z, Zone.y);
+	return float3(a, b, 1.0 - a - b);
+}
+
+// Réglage de l'emplacement dominant ; Un = BsUn(Zone)
+float3 BsChoix(float3 Un, float3 A, float3 B, float3 C)
+{
+	return A * Un.x + B * Un.y + C * Un.z;
 }
 
 // Ce qui a changé la matière : mise à nu, crasse, filet, poudre. Use = (usure, arêtes, creux) de l'emplacement.
-void BsUsure(float3 Zone, float Courbe, float Ton, float Macro, float Coule, float Dessus, float3 Use, float CouleForce, float PoudreForce,
+// Etat = pièce posée à la main (-1 coulure, 0 rien, +1 métal mis à nu). Vu = part gardée à cette distance. Force = BsForce(Zone).
+void BsUsure(float Force, float Courbe, float Ton, float Macro, float Etat, float Dessus, float3 Use, float CouleForce, float PoudreForce, float Vu,
 	out float Nu, out float Crasse, out float Filet, out float Poudre)
 {
-	float force = BsForce(Zone);
+	float force = Force * Vu;
 	float arete = BsSat(Courbe * 2.0 - 1.0);
 	float creux = BsSat(1.0 - Courbe * 2.0);
-	float part = Use.x * (0.55 + 0.9 * Macro) + Use.y * arete * (0.35 + 0.9 * Macro);
-	Nu = force * smoothstep(1.0 - part - 0.10, 1.0 - part + 0.06, Ton);
+	float part = (Use.x + Use.y * arete) * (0.35 + 1.1 * Macro) + 0.75 * max(Etat, 0.0);
+	// Sans usure à cet endroit, une écaille de la planche reste peinte : la même tache ne revient pas à chaque carreau
+	Nu = force * smoothstep(1.0 - part - 0.10, 1.0 - part + 0.06, Ton) * smoothstep(0.08, 0.30, part);
 	Crasse = force * BsSat(Use.z * (creux + 0.75 * smoothstep(0.42, 0.12, Ton)));
-	Filet = force * CouleForce * Coule * BsSat(0.75 + 0.8 * creux - 0.5 * arete);
+	Filet = force * CouleForce * BsSat(0.0 - Etat);
 	Poudre = force * PoudreForce * Dessus * BsSat(0.85 + 1.1 * (0.5 - Ton) - 0.7 * arete);
 }
 
-float3 BsCouleur(float3 Base, float3 Zone, float Ton, float Macro, float Nu, float Crasse, float Filet, float Poudre, float3 Accord, float TonCouleur,
-	float MacroForce, float3 NuTeinte, float3 CrasseTeinte, float3 CouleTeinte, float3 PoudreTeinte)
+// Accord = (gain, saturation, compensation de l'usure) ; Moyen = clair ou foncé de la pièce (-1 à 1)
+float3 BsCouleur(float3 Base, float Force, float Ton, float Macro, float Moyen, float Vu, float Nu, float Crasse, float Filet, float Poudre, float3 Accord,
+	float TonCouleur, float MacroForce, float3 NuTeinte, float3 CrasseTeinte, float3 CouleTeinte, float3 PoudreTeinte)
 {
-	float force = BsForce(Zone);
-	// Accord avec la famille de finition : luminosité et saturation de cet emplacement
 	float gris = dot(Base, float3(0.2126, 0.7152, 0.0722));
-	float3 c = lerp(float3(gris, gris, gris), Base, Accord.y) * Accord.x;
+	float3 c = lerp(float3(gris, gris, gris), Base, Accord.y) * (Accord.x * lerp(1.0, Accord.z, Vu));
 	c = float3(max(c.x, 0.0), max(c.y, 0.0), max(c.z, 0.0));
-	c = c * max(1.0 + TonCouleur * (Ton - 0.5) * 2.0, 0.05) * (1.0 + MacroForce * (Macro - 0.5) * 2.0);
-	c = lerp(Base, c, force);
+	// Une écaille restée peinte (ton haut, rien de nu) garde la couleur de la peinture
+	float grain = min(Ton, 0.62) - 0.5;
+	c = c * max(1.0 + (TonCouleur * grain + MacroForce * (Macro - 0.5)) * 2.0 + Moyen, 0.05);
+	c = lerp(Base, c, Force);
 	c = lerp(c, NuTeinte * (0.75 + 0.5 * Ton), Nu);
 	c = lerp(c, c * CrasseTeinte, Crasse);
 	c = lerp(c, c * 0.45 + CouleTeinte * 0.55, Filet);
@@ -147,16 +146,15 @@ float3 BsCouleur(float3 Base, float3 Zone, float Ton, float Macro, float Nu, flo
 }
 
 // Rug = (échelle, décalage, effet du ton) de l'emplacement ; NuPbr = (rugosité, métal) du dessous
-void BsRugMetal(float Rugosite, float Metal, float3 Zone, float Ton, float Nu, float Crasse, float Filet, float Poudre, float3 Rug, float MetalCible,
+void BsRugMetal(float Rugosite, float Metal, float Force, float Ton, float Nu, float Crasse, float Filet, float Poudre, float3 Rug, float MetalCible,
 	float3 NuPbr, float CouleRug, out float R, out float M)
 {
-	float force = BsForce(Zone);
 	float r = BsSat(Rugosite * Rug.x + Rug.y) - Rug.z * (Ton - 0.5) * 2.0;
-	r = lerp(Rugosite, min(max(r, 0.16), 1.0), force);
+	r = lerp(Rugosite, min(max(r, 0.16), 1.0), Force);
 	r = lerp(r, NuPbr.x + 0.25 * (0.5 - Ton), Nu);
 	r = lerp(r, 0.88, 0.8 * Crasse);
 	r = lerp(r, CouleRug, Filet);
 	R = min(max(lerp(r, 0.93, Poudre), 0.05), 1.0);
-	float m = lerp(lerp(Metal, MetalCible, force), NuPbr.y, Nu);
+	float m = lerp(lerp(Metal, MetalCible, Force), NuPbr.y, Nu);
 	M = BsSat(m * (1.0 - 0.7 * Crasse) * (1.0 - 0.8 * Filet) * (1.0 - Poudre));
 }
