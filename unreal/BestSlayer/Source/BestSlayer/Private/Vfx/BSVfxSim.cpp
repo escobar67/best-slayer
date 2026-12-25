@@ -1268,6 +1268,25 @@ bool FBSVfxSight::Hides(const FBSVfxSpike& Stone, const FVector& Point) const
 	return Pass >= 0.f && Pass < Stone.HeightCm * static_cast<float>(FMath::Abs(Stone.Dir.Z));
 }
 
+bool FBSVfxSight::Veils(const FVector& A, const FVector& B, float WidthCm) const
+{
+	constexpr int32 Steps = 12;
+	constexpr double BodyCm = 45.0;
+	const double Near = static_cast<double>(WidthCm) * 0.5 + BodyCm;
+	for (const FVector& Point : Points)
+	{
+		const FVector Way = Point - Eye;
+		const double Far = FMath::Max(Way.SizeSquared(), 1.0);
+		for (int32 I = 0; I <= Steps; ++I)
+		{
+			const FVector To = A + (B - A) * (static_cast<double>(I) / Steps) - Eye;
+			const double K = FVector::DotProduct(To, Way) / Far;
+			if (K > 0.0 && K < 1.0 && (To - Way * K).SizeSquared() < Near * Near) { return true; }
+		}
+	}
+	return false;
+}
+
 void FBSVfxSight::Clear(FBSVfxSpike& Stone) const
 {
 	constexpr float LowWallCm = 140.f, SlackCm = 12.f, StubCm = 45.f;

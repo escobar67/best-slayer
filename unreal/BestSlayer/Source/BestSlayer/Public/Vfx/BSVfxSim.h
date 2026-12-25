@@ -164,7 +164,7 @@ struct BESTSLAYER_API FBSVfxSpike
 	float TopRatio = 1.f;
 };
 
-/** Ce que le joueur doit voir derrière un grand décor : ennemis (à la poitrine) et dangers (au sol), depuis l'œil. Vide : rien à garder. */
+/** Ce que le joueur doit voir derrière un grand décor : ennemis (à la poitrine) et dangers (au sol), depuis l'œil. Relevé au départ d'un ultime. Vide : rien à garder. */
 struct BESTSLAYER_API FBSVfxSight
 {
 	FVector Eye = FVector::ZeroVector;
@@ -176,6 +176,8 @@ struct BESTSLAYER_API FBSVfxSight
 	bool Hides(const FBSVfxSpike& Stone, const FVector& Point) const;
 	/** Rabaisse la pierre à 1,4 m au plus, et plus bas s'il le faut, quand elle cache un de ces points. */
 	void Clear(FBSVfxSpike& Stone) const;
+	/** Une lueur de A à B, large de WidthCm, passe-t-elle devant l'un d'eux ? */
+	bool Veils(const FVector& A, const FVector& B, float WidthCm) const;
 };
 
 /** Limite au sol d'un coup : aucune pierre posée pendant qu'elle vaut n'en sort de plus de 15 cm, pointe comprise. ReachCm nul : aucune limite. */
@@ -525,7 +527,7 @@ public:
 	 * Dangers de cette image : InGap rend la distance à plat (cm) d'un point au danger le plus proche, 0 dedans. Vide : aucun danger ;
 	 * l'étage Ambient remonte alors en douceur.
 	 */
-	/** Ennemis et dangers à garder visibles : une pierre du héros qui les cacherait naît plus basse. */
+	/** Ennemis et dangers à garder visibles : une pierre du héros qui les cacherait naît plus basse, une lueur plus fine et plus pâle. */
 	FBSVfxSight Sight;
 	void SetDangers(const TFunction<float(const FVector&)>& InGap);
 	/** Part de lumière gardée en At par une pièce de cet étage (1 = pleine). */

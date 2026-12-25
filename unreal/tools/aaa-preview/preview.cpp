@@ -10,6 +10,8 @@
 #include <vector>
 #include "hlsl.h"
 #include "BSVfxTestData.h"
+#include "Enemies/BSEnemyFx.h"
+#include "Enemies/BSEnemySpecialBrains.h"
 #include "Vfx/BSAaaAir.h"
 #include "Vfx/BSAaaExtra.h"
 #include "Vfx/BSAaaHero.h"
@@ -539,6 +541,15 @@ int main(int Argc, char** Argv)
 		Z.Shape = Shape; Z.Center = At; Z.HalfAlong = Along; Z.HalfAcross = Across; Z.InnerCm = Inner; Z.Color = Color; Z.Progress = Progress; Z.Release = Release; Z.Seed = Seed;
 		return Z;
 	};
+	// Mêlée dans la vraie arène : l'œil du fond, et ce qu'un ultime doit laisser voir
+	const auto Watch = [&](FScene& S)
+	{
+		View = FBSAaaView::LookAt(Back.At(0), Back.At(0) + Back.At(3) * 100.0);
+		S.bHero = false;
+		S.Sim.Sight.Eye = View.At;
+		S.Sim.Sight.Points.Reset();
+		for (int I = 0; I + 3 < (int)Back.Foes.size(); I += 4) { S.Sim.Sight.Points.Add(FVector(Back.Foes[I], Back.Foes[I + 1], Back.Foes[I + 2] + 100)); }
+	};
 	// Une zone vit 0,9 s puis se consume, comme en jeu
 	const auto Life = [&](FScene& S, float T, int Shape, const FVector& At, float Along, float Across, float Inner, const FLinearColor& Color, int Seed)
 	{
@@ -783,19 +794,16 @@ int main(int Argc, char** Argv)
 					const float Go = T * Aura.GlintSpeed; return Of(Hlsl::AURA_LOOK(F3(P - View.At), F3(Guard - View.At), F3(Axis), F3(Aura.Color), F3(Aura.Core), T, Facing, Aura.Speed, Aura.Density, Aura.Energy, Aura.Glint, Aura.GlintWidthCm,
 						Aura.Now(), 16.f, 120.f, std::max(Aura.MaskFromCm, 0.f), std::max(Aura.MaskToCm, 1.f), Aura.GlintFromCm + (Aura.GlintToCm - Aura.GlintFromCm) * (Go - std::floor(Go)))); }, &Own, Axis); }; }, FVector(-380, 70, 230), FVector(60, 0, 110)},
 		// Tout à la fois, dans la vraie arène (BS_FOND) : 30 ennemis, 3 Élites, la zone qui va frapper et l'ultime du Fantassin
-		{"melee", {.36f, .42f, .48f, .6f}, [&](FScene& S, float T) {
+		{"melee_ultime", {.36f, .42f, .48f, .6f}, [&](FScene& S, float T) {
 			if (!bBack) { return; }
 			const FVector Hero = Back.At(6), Way = Back.At(9);
-			View = FBSAaaView::LookAt(Back.At(0), Back.At(0) + Back.At(3) * 100.0);
-			S.bHero = false;
+			Watch(S);
 			FVector Hot = Hero + Way * 520.0;
 			for (int I = 0; I + 3 < (int)Back.Foes.size(); I += 4)
 			{
 				const FVector Foe(Back.Foes[I], Back.Foes[I + 1], 0);
 				if (Back.Foes[I + 3] > 0.5f && FVector::DotProduct(Foe - Hero, Way) > 350.0) { Hot = Foe + (Hero - Foe).GetSafeNormal() * 260.0; break; }
-				S.Sim.Sight.Points.Add(Foe + Up * 100);
 			}
-			S.Sim.Sight.Eye = View.At;
 			S.Zones.clear();
 			S.Zones.push_back(Zone(0, Hot, 240, 240, 0, Red, .62f + T * .4f, 0, 37));
 			S.Sim.SetDangers([Hot](const FVector& P) { return std::max((float)(P - Hot).Size() - 240.f, 0.f); });
@@ -803,6 +811,31 @@ int main(int Argc, char** Argv)
 			else if (T < .3f + Dt) { BSVfxRecipes::FantassinStormRelease(S.Sim, C, Hero + Up * 50, Hero, 8); }
 			if (T >= .3f) { for (int I = 0; I < 8; ++I) { const FVector D = BSVfxMath::Yaw(Way, 45.f * I);
 				BSVfxRecipes::FantassinBladeCross(S.Sim, C, Hero + Up * 110 + D * (80 + (T - .3f) * 1500), BSVfxRecipes::FantassinBladeAxis(C, D), BSVfxRecipes::FantassinBladeSpin(I, T), 1.f, .4f); } } },
+			FVector(-560, 60, 330), FVector(250, 0, 90), 51.f},
+		// Une fissure et un piqué annoncés dans la même foule : lames et objets du héros baissent tout autour
+		{"melee_fissure_pique", {.5f, .6f, .72f, 1.f}, [&](FScene& S, float T) {
+			if (!bBack) { return; }
+			const FVector Hero = Back.At(6), Way = Back.At(9), Side(-Way.Y, Way.X, 0);
+			Watch(S);
+			S.Zones.clear();
+			FBSFissure Crack = FBSFissure::Make(FBSFissureurTuning(), Hero + Way * 400.0 + Side * 300.0, Way * -1.0 - Side * 0.3);
+			Crack.Age = T;
+			const FBSFloorPatch Ground;
+			const BSEnemyFx::FView Look{View.At, T, C.Budget.EnergyRef};
+			BSEnemyFx::FFissureLook Lava;
+			Lava.Omen = Lava.Molten = FLinearColor(.687f, .051f, .003f);
+			Lava.Hot = FLinearColor(1.f, .254f, .023f);
+			const FVector Wing = Hero + Way * 820.0 - Side * 640.0 + Up * 330.0;
+			S.Extra = [=](FBSVfxMesh& G, FBSVfxMesh& Solid) {
+				FBSVfxMesh Smoke;
+				BSEnemyFx::Fissure(G, Smoke, Crack, Ground, 3, Look, Lava);
+				BSEnemyFx::FFissureLook Stone = Lava;
+				Stone.Rock = FLinearColor(.06f, .065f, .078f); // la dalle de cette cour
+				BSEnemyFx::FissureSlabs(&Solid, &G, Crack, Ground, 3, Look.Ref, Stone);
+				if (T < .85f) { BSEnemyFx::DiveLine(G, Wing, Hero + Up * 60, T / .85f, Look, FLinearColor(.745f, .033f, .014f), BSEnemyFx::FDiveLook()); } };
+			S.Sim.SetBladeCalm(std::min(T * 6.f, 1.f));
+			S.Sim.SetDangers([Crack](const FVector& P) { return Crack.Contains(P, 9999.f) ? 0.f : std::max((float)(P - Crack.Origin - Crack.Dir * (Crack.LengthCm * .5)).Size() - Crack.LengthCm * .5f, 0.f); });
+			if (std::fabs(T - .45f) < Dt * .5f) { BSVfxRecipes::FantassinFinisher(S.Sim, C, Hero, Way, 320.f); BSVfxRecipes::ItemBurst(S.Sim, C, Hero + Way * 420.0 - Side * 140.0, 150.f, FLinearColor(.45f, .5f, .5f), 1.f); } },
 			FVector(-560, 60, 330), FVector(250, 0, 90), 51.f},
 		{"equipes_debordement", {.03f, .06f, .1f, .13f}, [&](FScene& S, float) {
 			S.bTeams = true;

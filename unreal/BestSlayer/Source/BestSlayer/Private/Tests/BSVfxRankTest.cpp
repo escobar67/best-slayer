@@ -262,3 +262,58 @@ BS_TEST(FBSVfxRankSightTest, "BestSlayer.Vfx.Etages.UltimeNeCacheNiEnnemiNiDange
 	BS_NEAR("Danger intact", Omen.HeightCm, Tallness, 0.1f);
 	BS_PASS;
 }
+
+BS_TEST(FBSVfxRankStormTest, "BestSlayer.Vfx.Etages.TempeteLaisseVoirEnnemisEtHeros")
+{
+	using namespace BSVfxRankKit;
+	FBSVfxConfig C;
+	BS_TRUE("Réglages", Load(C));
+	FBSVfxSight Sight;
+	Sight.Eye = FVector(-384, 110, 228);
+	for (int32 I = 0; I < 30; ++I)
+	{
+		const FVector D = BSVfxMath::Yaw(Ahead, -48.f + 96.f * BSVfxMath::Hash(I, 5));
+		Sight.Points.Add(D * static_cast<double>(FMath::Lerp(500.f, 2000.f, BSVfxMath::Hash(I, 6))) + FVector(0, 0, 100));
+	}
+	const auto Storm = [&C](const FBSVfxSight& Seen)
+	{
+		FBSVfxSim Sim;
+		Sim.Budget = C.Budget;
+		Sim.Sight = Seen;
+		BSVfxRecipes::FantassinStormRelease(Sim, C, FVector(0, 0, 50), Origin, 8);
+		return Sim;
+	};
+	const auto End = [](const FBSVfxSpear& L) { return L.From + L.Dir * static_cast<double>(L.LengthCm); };
+	const FBSVfxSim Open = Storm(FBSVfxSight()), Crowd = Storm(Sight);
+	int32 Before = 0;
+	BS_TRUE("Même nombre de lames avec ou sans foule", Open.GetSpears().Num() == Crowd.GetSpears().Num());
+	FBSVfxSight Head = Sight;
+	Head.Points.Reset();
+	Head.Points.Add(FVector(0, 0, 50 + 165)); // sa tête, en l'air
+	for (int32 I = 0; I < Crowd.GetSpears().Num(); ++I)
+	{
+		const FBSVfxSpear& Free = Open.GetSpears()[I];
+		const FBSVfxSpear& Shy = Crowd.GetSpears()[I];
+		BS_TRUE("Aucune traînée large : 60 cm au plus", Free.WidthCm <= 60.f);
+		if (Shy.WidthCm < Free.WidthCm)
+		{
+			++Before;
+			BS_TRUE("Devant un ennemi : moins de moitié en largeur et en lumière", Shy.WidthCm < 0.5f * Free.WidthCm && Shy.Energy < 0.5f * Free.Energy);
+			BS_TRUE("Et seulement devant un ennemi", Sight.Veils(Free.From, End(Free), Free.WidthCm));
+		}
+		BS_FALSE("Aucune lame ne passe devant la tête du héros", Head.Veils(Shy.From, End(Shy), 0.f));
+	}
+	BS_TRUE("Plusieurs lames s'effacent devant la foule", Before >= 2);
+	// La pierre du premier plan : des esquilles, pas des blocs
+	for (const FBSVfxSpike& Chip : Crowd.GetSpikes())
+	{
+		const double Far = FMath::Sqrt(Chip.Base.X * Chip.Base.X + Chip.Base.Y * Chip.Base.Y);
+		BS_TRUE("Près du héros, rien de plus haut que 30 cm", Far > 400.0 || Chip.HeightCm <= 30.f);
+	}
+	const FBSVfxSim Combo = Played(C, [](FBSVfxSim& S, const FBSVfxConfig& K) { BSVfxRecipes::FantassinFinisher(S, K, Origin, Ahead, 320.f); });
+	for (const FBSVfxSpike& Scrap : Combo.GetSpikes())
+	{
+		BS_TRUE("Fin de combo : rognures de moins de 25 cm de large", !Scrap.bSolid || Scrap.WidthCm < 25.f);
+	}
+	BS_PASS;
+}

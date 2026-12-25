@@ -1016,7 +1016,11 @@ void ABSVfxWorld::OnFantassinKit(const FBSFantassinEventData& Event)
 		break;
 	case EBSFantassinEvent::UltRelease:
 		StormBlades = 0;
-		BSVfxRecipes::FantassinStormRelease(Sim, Config, HeroFeet(), FloorUnder(HeroFeet()), Event.Count);
+		{
+			// Lignes de vue : au départ d'un ultime seulement, jamais à chaque image
+			const TGuardValue<FBSVfxSight> Seen(Sim.Sight, ABSAaaWorld::SightLines(this));
+			BSVfxRecipes::FantassinStormRelease(Sim, Config, HeroFeet(), FloorUnder(HeroFeet()), Event.Count);
+		}
 		break;
 	default:
 		break;
@@ -1245,7 +1249,10 @@ void ABSVfxWorld::OnSevere(const FBSSevereEventInfo& Event)
 		Sim.EndOmen(BSVfxRecipes::SevereCrownMark);
 		break;
 	case EBSSevereEventKind::UltimateWave:
-		BSVfxRecipes::SevereWave(Sim, Config, Ground, Event.Direction, Event.RadiusCm, Event.HalfAngleDeg, C.UltTravelTime, Event.Name == TEXT("echo"));
+		{
+			const TGuardValue<FBSVfxSight> Seen(Sim.Sight, ABSAaaWorld::SightLines(this));
+			BSVfxRecipes::SevereWave(Sim, Config, Ground, Event.Direction, Event.RadiusCm, Event.HalfAngleDeg, C.UltTravelTime, Event.Name == TEXT("echo"));
+		}
 		break;
 	case EBSSevereEventKind::ProjectileReflected:
 		if (Event.TargetActor)
@@ -1382,7 +1389,10 @@ void ABSVfxWorld::OnDemain(const FBSDemain9EventInfo& Event)
 		BSVfxRecipes::DemainCharge(Sim, Config, Feet, true);
 		break;
 	case EBSDemain9EventKind::UltimateRelease:
-		BSVfxRecipes::DemainUltimate(Sim, Config, Feet, 0.f);
+		{
+			const TGuardValue<FBSVfxSight> Seen(Sim.Sight, ABSAaaWorld::SightLines(this));
+			BSVfxRecipes::DemainUltimate(Sim, Config, Feet, 0.f);
+		}
 		break;
 	case EBSDemain9EventKind::UltimateStrike:
 		BSVfxRecipes::DemainKick(Sim, Config, Event.To, Event.Direction, Event.Count % 2, false);
@@ -1391,7 +1401,10 @@ void ABSVfxWorld::OnDemain(const FBSDemain9EventInfo& Event)
 		BSVfxRecipes::DemainEcho(Sim, Config, Event.To, Event.Direction, Event.RadiusCm);
 		break;
 	case EBSDemain9EventKind::ZeroPoint:
-		BSVfxRecipes::DemainUltimate(Sim, Config, Event.To, Event.RadiusCm);
+		{
+			const TGuardValue<FBSVfxSight> Seen(Sim.Sight, ABSAaaWorld::SightLines(this));
+			BSVfxRecipes::DemainUltimate(Sim, Config, Event.To, Event.RadiusCm);
+		}
 		break;
 	default:
 		break;
@@ -1417,11 +1430,14 @@ void ABSVfxWorld::OnBreche(const FBSBrecheEventInfo& Event)
 		BSVfxRecipes::BrecheHit(Sim, Config, Feet, Dir, Event.bFlag || Event.Kind == EBSBrecheEventKind::RamHit);
 		break;
 	case EBSBrecheEventKind::Wave:
-		BSVfxRecipes::BrecheDisc(Sim, Config, Ground, FVector::DistSquared2D(Feet, HeroFeet()) > 2500.0 ? Feet - HeroFeet() : HeroFacing(), Event.RadiusCm, Event.DurationS,
-			Event.Name == TEXT("citadelle") ? 1.f : FMath::Clamp(Event.RadiusCm / 500.f, 0.3f, 0.9f));
-		if (Event.Name == TEXT("citadelle"))
 		{
-			BSVfxRecipes::BrecheCitadelWalls(Sim, Config, Ground, HeroFacing(), Event.RadiusCm, Event.DurationS);
+			const TGuardValue<FBSVfxSight> Seen(Sim.Sight, ABSAaaWorld::SightLines(this));
+			BSVfxRecipes::BrecheDisc(Sim, Config, Ground, FVector::DistSquared2D(Feet, HeroFeet()) > 2500.0 ? Feet - HeroFeet() : HeroFacing(), Event.RadiusCm, Event.DurationS,
+				Event.Name == TEXT("citadelle") ? 1.f : FMath::Clamp(Event.RadiusCm / 500.f, 0.3f, 0.9f));
+			if (Event.Name == TEXT("citadelle"))
+			{
+				BSVfxRecipes::BrecheCitadelWalls(Sim, Config, Ground, HeroFacing(), Event.RadiusCm, Event.DurationS);
+			}
 		}
 		break;
 	case EBSBrecheEventKind::GuardHit:
@@ -1644,7 +1660,6 @@ void ABSVfxWorld::Tick(float DeltaSeconds)
 	Sim.SetFrozen(ABSAaaWorld::IsHitstop(this));
 	Sim.SetBladeCalm(FMath::FInterpTo(Sim.GetBladeCalm(), ABSAaaWorld::DangerNear(this), DeltaSeconds, 12.f));
 	Sim.SetDangers(ABSAaaWorld::DangerGap(this));
-	Sim.Sight = ABSAaaWorld::SightLines(this);
 	Sim.Step(DeltaSeconds);
 
 	if (const ABSVfxWorld* Main = Leader.Get())
