@@ -918,6 +918,7 @@ def horde(sc, grains, co, a):
     from PIL import Image
     import OpenEXR
     sc.view_layers[0].use_pass_object_index = True
+    sc.view_layers[0].use_pass_position = bool(a.fond)
     sc.view_layers[0].use_pass_diffuse_color = sc.view_layers[0].use_pass_glossy_color = True
     crowd = foule.Crowd(ARENA["half"])
     if foule.rim("fonderie"):   # le contour remplace l'appoint fixe (BSArenaStage::SpawnCharacterFill)
@@ -938,6 +939,9 @@ def horde(sc, grains, co, a):
         own = sum(next(v for k, v in ch.items() if w in k)[..., :3] for w in ("Diffuse Color", "Glossy Color"))
         m = foule.measure(np.asarray(Image.open(png).convert("RGB"), "f") / 255, index, own, crowd.who)
         foule.record(os.path.join(a.dossier, "mesures.json"), "fonderie_" + name, m)
+        if a.fond:
+            at = next(v for k, v in ch.items() if "Position" in k)[..., :3]
+            foule.backdrop(a.fond, crowd, np.asarray(Image.open(png).convert("RGB"), "f") / 255, at, index, eye, fwd, *foule.VIEWS[name])
         print(foule.tell("fonderie " + name, m), flush=True)
 
 
@@ -951,6 +955,7 @@ def main():
     ap.add_argument("--debordement", action="store_true", help="grande cour du PvP (sans son mobilier : mur central, Fanaux, bannières)")
     ap.add_argument("--sans-reflets", action="store_true", help="sans les reflets des lampes (contrôle R40)")
     ap.add_argument("--foule", action="store_true", help="30 ennemis, un boss et le héros (vues de foule.py), avec la mesure de l'image")
+    ap.add_argument("--fond", help="avec --foule : fond d'une mêlée pour aaa-preview (BS_FOND), dernière vue demandée")
     ap.add_argument("--sans-ennemis", action="store_true", help="sans les ennemis (mesure de leur contraste avec le fond)")
     a = ap.parse_args()
     sc, grains, _ = build_scene()

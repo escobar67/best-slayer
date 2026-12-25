@@ -74,10 +74,7 @@ bool ABSCharacterRim::Raise(UWorld& World, const FString& MapId)
 		const bool bDark = I == FBSCharacterRim::DarkLamp;
 		L->SetLightingChannels(false, !bDark, bDark); // personnages seuls (BSModelPresenter)
 		L->SetAffectTranslucentLighting(false);
-		if (I < 2)
-		{
-			L->SetSpecularScale(Wanted.Gloss); // le fer noir ne renvoie que des reflets : son supplément les garde
-		}
+		L->SetSpecularScale(Wanted.ShineOf(I));
 		L->SetIntensity(Lamp.Lux);
 		L->SetLightColor(FLinearColor(FColor::FromHex(Lamp.Color)), true);
 		L->SetupAttachment(Rim->GetRootComponent());

@@ -27,7 +27,7 @@
 	"_day_gallery_cd": "Les mêmes de jour, chaudes : rebond de la cour ensoleillée sous les voûtes.",
 	"day_gallery_cd": 120.0,
 	"_day_sky_gain": "Même réglage de jour : les galeries à l'ombre gardent leur sculpture.",
-	"day_sky_gain": 1.7,
+	"day_sky_gain": 1.25,
 	"_day_sky_tint": "Balance de la SkyLight de jour (linéaire) : sans elle, le ciel bleu peint toute la pierre à l'ombre.",
 	"day_sky_tint": [1.2, 1.0, 0.78],
 	"_character_fill": "Contre-lumière des personnages seuls (lux), comme arena_render.json de la Fonderie : la nuit, les ennemis ont sinon la valeur du sol. Négatif = valeur commune de presentation.json.",

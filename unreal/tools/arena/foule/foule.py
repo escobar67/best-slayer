@@ -47,10 +47,10 @@ def _bounds(meshes):
     return low, high
 
 
-def _trophy():
-    """Armes plantées dans le dos des Élites (trophees_elite.json), au repère de leur ancrage."""
+def _trophy(kind):
+    """Armes plantées dans le dos d'un Élite de ce type (trophees_elite.json), au repère de leur ancrage."""
     before = set(bpy.data.objects)
-    bpy.ops.import_scene.gltf(filepath=os.path.join(REPO, "unreal/tools/props/prp_trophees_elite.glb"))
+    bpy.ops.import_scene.gltf(filepath=os.path.join(REPO, "unreal/tools/props", os.path.basename(TROPHY["types"][kind].get("mesh", TROPHY["mesh"]))))
     got = [o for o in bpy.data.objects if o not in before]
     out = []
     for o in got:
@@ -169,7 +169,7 @@ class Crowd:
         if elite:
             spot = TROPHY["types"][kind]
             pin = T @ hold @ Matrix.Translation(spot["at_m"]) @ Matrix.Rotation(-math.radians(spot["lean_deg"]), 4, "X") @ Matrix.Scale(spot["size"], 4)
-            worn += [(me, pin) for me in self._armory(elite)]
+            worn += [(me, pin) for me in self._armory(kind, elite)]
         for me, at_world in worn:
             o = bpy.data.objects.new("Fig_" + key, me)
             o.matrix_world, o.pass_index = at_world, index
@@ -179,11 +179,11 @@ class Crowd:
                 self.dark.objects.link(o)
             self.live.append(o)
 
-    def _armory(self, color):
+    def _armory(self, kind, color):
         """Trophées dont les gouttières luisent de la couleur de l'affixe."""
-        if color not in self.grooves:
-            self.grooves[color] = _trophy()
-            for me in self.grooves[color]:
+        if (kind, color) not in self.grooves:
+            self.grooves[kind, color] = _trophy(kind)
+            for me in self.grooves[kind, color]:
                 for m in me.materials:
                     if "lueur" in m.name:
                         n = m.node_tree.nodes["Principled BSDF"]
@@ -192,7 +192,7 @@ class Crowd:
                         c = [int(color[k:k + 2], 16) / 255 for k in (1, 3, 5)]
                         n.inputs["Emission Color"].default_value = [v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in c] + [1]
                         n.inputs["Emission Strength"].default_value = TROPHY["glow"]
-        return self.grooves[color]
+        return self.grooves[kind, color]
 
     def show(self, view, foes=True):
         for o in self.live:
@@ -245,7 +245,8 @@ def follow_lights(crowd, fwd, spec, linear):
     gloss = SHARED["reflet"]
     lamps = [(crowd.cast, *l[:3], l[3] * k, l[4], shine) for l in lamps for k, shine in ((gloss, True), (1 - gloss, False))]
     lamps.append((crowd.cast, 1, spec["front_side_deg"], spec["front_pitch_deg"], spec["front_lux"], spec["front_color"], True))
-    lamps.append((crowd.dark, -1, spec["side_deg"], spec["pitch_deg"], spec["lux"] * spec.get("sombres_plus", SHARED["sombres"]["plus"]), spec["color"], True))   # le fer noir ne renvoie que des reflets
+    gloss = SHARED["sombres"]["reflet"]
+    lamps += [(crowd.dark, 1, spec["front_side_deg"], spec["front_pitch_deg"], spec.get("sombres_lux", 0) * k, spec["front_color"], shine) for k, shine in ((gloss, True), (1 - gloss, False))]
     for cast, way, side, pitch, lux, color, shine in lamps:
         if lux <= 0 or not cast.all_objects:   # une collection vide éclairerait tout
             continue
@@ -297,7 +298,7 @@ def measure(picture, index, albedo=None, who=None):
         grow = int(6 * px) + 2
         y, x = (slice(max(b.start - grow, 0), b.stop + grow) for b in box)
         me, L = index[y, x] == k, light[y, x]
-        if me.sum() < RULES["min_pixels"] * px * px:
+        if me.sum() < RULES["small_pixels"] * px * px:
             continue   # trop loin ou trop caché pour compter
         behind = binary_dilation(me, iterations=max(int(5 * px), 2)) & (index[y, x] == 0)
         if behind.sum() < 12:
@@ -323,9 +324,9 @@ def measure(picture, index, albedo=None, who=None):
             out["ennemis"][-1]["reflet"] = round(float(((now > RULES["glare_light"]) & (now > own + RULES["glare_over"])).mean()), 3)
         if who:
             out["ennemis"][-1]["type"] = who[k]   # « + » : Élite
-    seen = out["ennemis"]
+    out["petits_vus"], out["deux_fois"] = len(out["ennemis"]), sum(e["clair"] for e in out["ennemis"])
+    seen = [e for e in out["ennemis"] if e["aire"] >= RULES["min_pixels"]]
     out["vus"], out["detaches"] = len(seen), sum(e["ok"] for e in seen)
-    out["deux_fois"] = sum(e["clair"] for e in seen)
     out["corps_median"] = float(np.median([e["corps"] for e in seen])) if seen else 0
     out["reflet"] = float(np.mean([e.get("reflet", 0) for e in seen])) if seen else 0.0
     out["tenu"] = out["noir"] <= RULES["dark_share"] and out["detaches"] >= RULES["detached_share"] * out["vus"]
@@ -354,8 +355,8 @@ def backdrop(path, crowd, picture, position, index, eye, fwd, hero, yaw):
 
 
 def tell(name, m):
-    return "{} : noirs {:.1%}, moyenne {:.3f}, brûlé {:.1%}, ennemis détachés {}/{} (corps/sol médian {:.2f}), reflets pâles {:.1%} {}".format(
-        name, m["noir"], m["moyenne"], m["brule"], m["detaches"], m["vus"], m["corps_median"], m["reflet"], "OK" if m["tenu"] else "HORS RÈGLE")
+    return "{} : noirs {:.1%}, moyenne {:.3f}, brûlé {:.1%}, ennemis détachés {}/{}, deux fois plus clairs ou sombres {}/{} (corps/sol médian {:.2f}), reflets pâles {:.1%} {}".format(
+        name, m["noir"], m["moyenne"], m["brule"], m["detaches"], m["vus"], m["deux_fois"], m["petits_vus"], m["corps_median"], m["reflet"], "OK" if m["tenu"] else "HORS RÈGLE")
 
 
 def record(path, name, m):

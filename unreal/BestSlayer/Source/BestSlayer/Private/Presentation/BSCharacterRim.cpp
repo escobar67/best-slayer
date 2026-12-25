@@ -28,7 +28,8 @@ bool FBSCharacterRim::Load(const FBSFlatJson& Json, const FString& MapId)
 	Json.Text(Head + TEXT("color"), Color);
 	Json.Text(Head + TEXT("front_color"), FrontColor);
 	Gloss = Json.NumberOr(TEXT("reflet"), Gloss);
-	DarkMore = Json.NumberOr(Head + TEXT("sombres_plus"), Json.NumberOr(TEXT("sombres.plus"), DarkMore));
+	DarkLux = Json.NumberOr(Head + TEXT("sombres_lux"), DarkLux);
+	DarkGloss = Json.NumberOr(TEXT("sombres.reflet"), DarkGloss);
 	DarkTypes = ReadDark(Json);
 	return true;
 }
@@ -51,19 +52,19 @@ TArray<FString> FBSCharacterRim::ReadDark(const FBSFlatJson& Json)
 FBSRimLamp FBSCharacterRim::Lamp(int32 I, float CameraYawDeg) const
 {
 	FBSRimLamp L;
-	if (I == 2)
+	if (I >= 2)
 	{
 		// De l'épaule gauche de la caméra vers les corps
 		L.YawDeg = CameraYawDeg + FrontSideDeg;
 		L.PitchDeg = -FrontPitchDeg;
-		L.Lux = FrontLux;
+		L.Lux = I == DarkLamp ? DarkLux : FrontLux;
 		L.Color = FrontColor;
 		return L;
 	}
 	const float Side = I == 1 ? -1.f : 1.f;
 	L.YawDeg = CameraYawDeg + 180.f + SideDeg * Side;
 	L.PitchDeg = -PitchDeg;
-	L.Lux = Lux * (I == 1 ? Second : I == DarkLamp ? DarkMore : 1.f);
+	L.Lux = Lux * (I == 1 ? Second : 1.f);
 	L.Color = Color;
 	return L;
 }

@@ -18,7 +18,7 @@ struct BESTSLAYER_API FBSRimLamp
 
 /**
  * Lumière des personnages qui suit la caméra (Data/contour_personnages.json) : deux contours venus de derrière les corps, un
- * trois quarts côté joueur, et un supplément pour les seuls corps sombres. Calcul pur ; ABSCharacterRim la pose dans le monde.
+ * trois quarts côté joueur, et un second trois quarts pour les seuls corps sombres. Calcul pur ; ABSCharacterRim la pose dans le monde.
  */
 struct BESTSLAYER_API FBSCharacterRim
 {
@@ -35,8 +35,10 @@ struct BESTSLAYER_API FBSCharacterRim
 
 	/** Part du contour qui brille sur le métal : à 1, une armure devient du chrome. */
 	float Gloss = 1.f;
-	/** Part de contour en plus pour les corps sombres. */
-	float DarkMore = 0.f;
+	/** Lumière de face en plus pour les corps sombres : le fer noir se lit alors sans blanchir les os clairs. */
+	float DarkLux = 0.f;
+	/** Part de cette lumière qui brille sur le métal. */
+	float DarkGloss = 1.f;
 	TArray<FString> DarkTypes;
 
 	static constexpr int32 LampCount = 4;
@@ -51,6 +53,8 @@ struct BESTSLAYER_API FBSCharacterRim
 	static TArray<FString> ReadDark(const FBSFlatJson& Json);
 	/** Lumière I (0 et 1 : contours ; 2 : trois quarts ; 3 : corps sombres) pour une caméra tournée de CameraYawDeg. */
 	FBSRimLamp Lamp(int32 I, float CameraYawDeg) const;
+	/** Part de la lumière I qui brille sur le métal (SetSpecularScale). */
+	float ShineOf(int32 I) const { return I < 2 ? Gloss : I == DarkLamp ? DarkGloss : 1.f; }
 	/** Lux reçus par une surface de normale Normal, sur un corps clair ou sombre. */
 	float LuxOn(const FVector& Normal, float CameraYawDeg, bool bDark = false) const;
 };

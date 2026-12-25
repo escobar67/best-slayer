@@ -46,7 +46,8 @@ BS_TEST(FBSCharacterRimTest, "BestSlayer.Horde.Contour.SuitLaCameraPartout")
 	{
 		FBSCharacterRim Rim;
 		BS_TRUE("Chaque arène a son contour", Rim.Load(Json, Place) && Rim.IsOn());
-		BS_TRUE("Le contour ne change pas une armure en chrome", Rim.Gloss <= 0.35f);
+		BS_TRUE("Le contour ne change pas une armure en chrome", Rim.Gloss <= 0.35f && Rim.ShineOf(1) == Rim.Gloss);
+		BS_TRUE("Le fer noir garde des reflets, mais pas tous", Rim.ShineOf(FBSCharacterRim::DarkLamp) >= 0.3f && Rim.ShineOf(FBSCharacterRim::DarkLamp) <= 0.6f);
 		BS_TRUE("Le Faucheur est sombre, le Tank non", Rim.IsDark(TEXT("faucheur")) && !Rim.IsDark(TEXT("tank")));
 		const float Edge = Rim.LuxOn(BSRimTestKit::Turned(180.f + 100.f), 0.f);
 		for (int32 Yaw = 0; Yaw < 360; Yaw += 15)
@@ -60,9 +61,9 @@ BS_TEST(FBSCharacterRimTest, "BestSlayer.Horde.Contour.SuitLaCameraPartout")
 			BS_TRUE("Un bord l'emporte : le corps garde son volume", FMath::Max(Left, Right) > 1.15f * FMath::Min(Left, Right));
 			BS_TRUE("Le visage n'est pas noir", Face > 0.4f * Rim.FrontLux);
 			BS_TRUE("Le contour reste plus fort que le visage", FMath::Max(Left, Right) > 1.5f * Face);
-			const float DarkEdge = FMath::Max(Rim.LuxOn(BSRimTestKit::Turned(Look + 80.f), Look, true), Rim.LuxOn(BSRimTestKit::Turned(Look - 80.f), Look, true));
-			BS_TRUE("Un corps sombre reçoit plus de contour qu'un os clair", DarkEdge > 1.25f * FMath::Max(Left, Right));
-			BS_NEAR("Sans changer son visage", Rim.LuxOn(BSRimTestKit::Turned(Look + 180.f), Look, true), Face, 0.01f);
+			const float DarkFace = Rim.LuxOn(BSRimTestKit::Turned(Look + 180.f), Look, true);
+			BS_TRUE("Un corps sombre reçoit au moins deux fois la lumière de face d'un os clair", DarkFace > 2.f * Face);
+			BS_NEAR("Sans changer le bord d'où vient le contour", Rim.LuxOn(BSRimTestKit::Turned(Look - 80.f), Look, true), Right, 0.01f);
 			BS_NEAR("Même lumière dans tous les sens", Rim.LuxOn(BSRimTestKit::Turned(Look + 280.f), Look), Edge, 0.01f);
 		}
 	}
@@ -84,6 +85,8 @@ BS_TEST(FBSEliteTrophyTest, "BestSlayer.Horde.Elite.TropheesSurChaqueType")
 		BS_TRUE("Dressés : la silhouette dépasse le corps", Spot.Up().Z > 0.7 && Spot.Up().Y <= 0.0 && Spot.Size >= 0.7f);
 		BS_NEAR("Même place en mètres quelle que soit l'échelle du modèle", static_cast<float>(Spot.InBody(2.0).Z * 2.0), static_cast<float>(Spot.InBody(1.0).Z), 0.01f);
 	}
+	FBSEliteTrophy Armory, Banner;
+	BS_TRUE("Le Glaneur, dont la hotte est déjà pleine de lames, a son propre signe", Armory.Load(Json, TEXT("faucheur")) && Banner.Load(Json, TEXT("glaneur")) && Banner.Mesh != Armory.Mesh);
 	FBSEliteTrophy None;
 	BS_FALSE("Type sans réglage : rien", None.Load(Json, TEXT("inconnu")));
 	BS_PASS;
@@ -93,17 +96,17 @@ BS_TEST(FBSEliteStackTest, "BestSlayer.Horde.Elite.CarteTropheesEtEtiquetteSansG
 {
 	FBSFlatJson Json;
 	BS_TRUE("trophees_elite.json se lit", BSRimTestKit::Read(Json, TEXT("trophees_elite.json")));
-	// Hauteurs du jeu (tools/models.json) ; pointe de la hallebarde dans prp_trophees_elite.glb ; Élite 1,6 fois plus grand
+	// Hauteurs du jeu (tools/models.json) ; pointe de la hallebarde dans prp_trophees_elite.glb, haut de la perche dans prp_banniere_glaneur.glb ; Élite 1,6 fois plus grand
 	struct FTall { const TCHAR* Type; double Metres; };
 	const FTall Tall[] = {{TEXT("faucheur"), 2.0}, {TEXT("tank"), 2.13}, {TEXT("petard"), 1.1}, {TEXT("tireur"), 1.7}, {TEXT("fissureur"), 1.2}, {TEXT("soigneur"), 2.86}, {TEXT("volant"), 2.25},
 		{TEXT("arpenteur"), 3.34}, {TEXT("bourdon"), 2.58}, {TEXT("glaneur"), 3.12}};
-	constexpr double Lift = 45.0, HalfLetters = 13.0, ArmsTop = 134.9, Grown = 1.6;
+	constexpr double Lift = 45.0, HalfLetters = 13.0, ArmsTop = 134.9, PoleTop = 169.7, Grown = 1.6;
 	int32 Raised = 0;
 	for (const FTall& One : Tall)
 	{
 		FBSEliteTrophy Spot;
 		BS_TRUE("Réglage du type", Spot.Load(Json, One.Type));
-		const double Head = One.Metres * 100.0 * Grown, Arms = Spot.TopCm(ArmsTop, Grown);
+		const double Head = One.Metres * 100.0 * Grown, Arms = Spot.TopCm(FString(One.Type) == TEXT("glaneur") ? PoleTop : ArmsTop, Grown);
 		const double Label = BSEliteStack::LabelCm(Head, Arms, Lift);
 		BS_TRUE("L'étiquette passe au-dessus de la tête et des trophées", Label - HalfLetters >= Head && Label - HalfLetters >= Arms);
 		const double From = BSEliteStack::CardFromCm(Head, Label, Lift);

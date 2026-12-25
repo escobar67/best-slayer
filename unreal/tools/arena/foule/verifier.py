@@ -27,10 +27,14 @@ for place in PLACES:
             faults.append("{} {} : aucun Élite visible".format(place, view))
         if got["noir"] > rule["dark_share"]:
             faults.append("{} {} : {:.0%} de pixels presque noirs".format(place, view, got["noir"]))
-        seen = got["ennemis"]
+        seen = [e for e in got["ennemis"] if e["aire"] >= rule["min_pixels"]]
         held = sum(e["ok"] for e in seen)
         if held < rule["detached_share"] * len(seen):
             faults.append("{} {} : {} ennemis sur {} détachés".format(place, view, held, len(seen)))
+    # à côté, la seule règle de clarté, sur tout ce qui se voit : c'est elle qui baisse quand on ne regarde que les couleurs
+    small = [e["clair"] for view in VIEWS for e in kept.get("{}_{}".format(place, view), {}).get("ennemis", [])]
+    if small and sum(small) < rule["twice_share"][place] * len(small):
+        faults.append("{} : {:.0%} des ennemis deux fois plus clairs ou plus sombres que leur fond, {:.0%} attendus".format(place, sum(small) / len(small), rule["twice_share"][place]))
     glare = [kept[k]["reflet"] for k in kept if k.startswith(place + "_")]
     if glare and sum(glare) / len(glare) > rule["glare_share"][place]:
         faults.append("{} : {:.1%} des corps sous un reflet pâle, ils virent au chrome".format(place, sum(glare) / len(glare)))

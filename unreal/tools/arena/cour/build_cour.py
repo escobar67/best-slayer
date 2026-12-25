@@ -993,11 +993,11 @@ def build_materials(arena, waves, grade, render):
         def make(name, parent, scalars=None, vectors=None, keep_sat=True):
             make_instance("{}_{}".format(place, name), parent, dict(sat, **(scalars or {})) if keep_sat else scalars, vectors)
 
-        make("Sol", floor, {"Value": st["stone_value"] * (1.0 if lit else 0.8), "Wet": look["floor_wet"], "WetRough": 0.22 if lit else 0.4, "Patch": 0.25 if lit else 0.35, "Vary": 0.0 if lit else 1.0}, {"Tint": look["floor_tint"]})
+        make("Sol", floor, {"Value": st["stone_value"] * (1.0 if lit else 0.48), "Wet": look["floor_wet"], "WetRough": 0.22 if lit else 0.4, "Patch": 0.25 if lit else 0.35, "Vary": 0.0 if lit else 1.0}, {"Tint": look["floor_tint"]})
         pale, mid = look["stone_pale_tint"], look["stone_mid_tint"]
         edge = 1.7 if lit else 0.2
         if not lit:   # les teintes de Godot tirent sur le mauve
-            pale, mid = "#BEBCBB", "#9C9A9B"
+            pale, mid = "#A8A6A5", "#8A8889"
         make("Pale", stone, {"Edge": edge, "Inside": inside}, {"Tint": pale})
         make("Milieu", stone, {"Dust": 0.1, "Edge": edge, "Inside": inside}, {"Tint": mid})
         make("Sombre", stone, {"Moss": 0.05}, {"Tint": (0.42, 0.41, 0.43) if lit else (0.58, 0.59, 0.6)})

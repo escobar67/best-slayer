@@ -119,7 +119,7 @@ void UBSModelPresenter::InitializeComponent()
 	// Les zones de danger marquent le sol, jamais les personnages (la cape et l'ombre du héros viraient au rouge)
 	SkMesh->SetReceivesDecals(false);
 	// Canal 1 : contre-lumière réservée aux personnages (ABSGameMode, presentation.json > character_fill)
-	// Canal 2 : supplément de contour des corps sombres (ABSCharacterRim)
+	// Canal 2 : lumière de face en plus des corps sombres (ABSCharacterRim)
 	const ABSEnemyBase* Foe = Cast<ABSEnemyBase>(Character);
 	SkMesh->SetLightingChannels(true, true, Foe && ABSCharacterRim::IsDark(Foe->EnemyId.ToString()));
 	SkMesh->SetAnimationMode(EAnimationMode::AnimationBlueprint);
