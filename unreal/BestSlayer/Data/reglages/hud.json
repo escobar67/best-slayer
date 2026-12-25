@@ -1,10 +1,10 @@
 {
-  "_doc": "Écran de chargement : deux astuces propres à Unreal, la 10e sur la Frappe au rebond et la 11e sur le verrouillage de cible (BSMenuLoading::TipLine). first_offers (U12) : joueur neuf, ses `openings` premiers choix s'ouvrent seuls après `calm_s` secondes de calme entre deux vagues, puis la réserve est expliquée une fois ; `max_matches` : parties finies au-delà desquelles on n'aide plus.",
+  "_doc": "Écran de chargement : cinq astuces propres à Unreal, la 10e sur la Frappe au rebond, la 11e sur le verrouillage de cible, 12 à 14 sur l'Arpenteur, le Bourdon et le Glaneur (BSMenuLoading::TipLine). first_offers (U12) : joueur neuf, ses `openings` premiers choix s'ouvrent seuls après `calm_s` secondes de calme entre deux vagues, puis la réserve est expliquée une fois ; `max_matches` : parties finies au-delà desquelles on n'aide plus.",
   "_nouveau": [
     "first_offers"
   ],
   "loading_screen": {
-    "tip_count": 11
+    "tip_count": 14
   },
   "first_offers": {
     "openings": 2,

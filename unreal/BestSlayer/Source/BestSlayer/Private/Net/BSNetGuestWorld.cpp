@@ -75,6 +75,7 @@ namespace BSNetGuestWorldImpl
 	/** Transformation gagnée : mêmes secousse et durée de bannière que dans la partie de l'hôte. */
 	constexpr float FormShake = 0.5f;
 	constexpr float FormToastS = 3.f;
+	constexpr float MeetToastS = 4.5f;
 	constexpr int32 GemBig = 5;
 	/** Écart d'horloge toléré avec l'hôte : la seconde entamée et le trajet. */
 	constexpr float ClockSlackS = 1.75f;
@@ -512,6 +513,16 @@ void FBSNetGuestWorld::Present(double Alpha, float DeltaSeconds, int64 NowMs)
 			Pickup->Destroy();
 			Leaving.RemoveAt(I);
 		}
+	}
+	FString MetTitle, MetSub;
+	if (const ACharacter* Me = Local.GetHero(); Me && Meet.Step(Me->GetActorLocation(), MetTitle, MetSub))
+	{
+		FBSNetToast Met;
+		Met.Title = MetTitle;
+		Met.Sub = MetSub;
+		Met.Color = FLinearColor(0.72f, 0.78f, 0.84f);
+		Met.LifeS = BSNetGuestWorldImpl::MeetToastS;
+		AddToast(Met);
 	}
 	for (int32 I = Board.Toasts.Num() - 1; I >= 0; --I)
 	{
@@ -1222,6 +1233,7 @@ AActor* FBSNetGuestWorld::MakeFoe(UWorld& InWorld, int32 Id, const FBSNetEvent& 
 	Face->Prepare(E.FlagAt(4), E.TextAt(5), E.TextAt(6), E.NumAt(3), E.NumAt(7));
 	BSNetGuestWorldImpl::Finish(*Foe, Feet + FVector(0.0, 0.0, BSNetGuestWorldImpl::HalfHeight(*Foe)), YawDeg);
 	Foe->SetActorLocation(Feet + FVector(0.0, 0.0, BSNetGuestWorldImpl::HalfHeight(*Foe)));
+	Meet.Watch(Foe);
 	return Foe;
 }
 

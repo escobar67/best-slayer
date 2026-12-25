@@ -42,6 +42,8 @@ add("bourdon_telegraph", -10.5, alt(lambda i: M((dec(S("treuil_2", 1.2), .3), 0,
 add("bourdon_rise", -9.5, lambda i: M((dec(S("grince_2", .8), .3), 0, -1), (swell(sweep(tone([(220 * k, g) for k, g in BELL], 1.3, 3.0, up=.02), .8, 1.7), .8), .02, -2),
     (swell(rev(dec(S("cloche_1", .6), 1.2))[:n(.95)], 1.6), .0, -1), (dec(S("chaine_02", .9), .4), .1, -7), d=.95), takes=1)
 add("bourdon_overload", -7, alt(lambda i: room(M((bell(98 * (1 + .05 * i), 2.4, 2.2, "enclume_1", .5), 0, 0), (dec(S("gong_1", .7 - .07 * i), 1.6), 0, -2), (lp(dec(S("explosion_a", .7), .5), 1400), 0, -3), (dec(S("fonte_10", .5), .8), 0, -4)), 1.2, -13, 4200)), takes=2)
+# Coup porté « dans le silence » : le métal cède, une seule note claire et haute, sans la montée
+add("bourdon_silence", -8, alt(lambda i: room(M((dec(S("enclume_4", 1.25 + .06 * i), .16), 0, 0), (bell(392 * (1 + .06 * i), .9, .7, "fonte_33", 1.3), 0, -2), (dec(S("verrecasse_01", 1.2), .25), .01, -7), (lp(dec(S("metalsourd_01", .6), .2), 700), 0, -3)), .5, -16)), takes=2)
 add("bourdon_swing", -10, alt(lambda i: room(M((dec(S("metalsourd_01", .6), .2), 0, 0), (bell(147, .8, .6, "fonte_2", .6), .01, -3), (dec(bp(S("vent_2", 1.3, .1, .4), 200, 2500), .25), 0, -6)), .5, -17)), takes=2)
 add("bourdon_voc", -16, lambda i: M((dec(S(pick(["grince_1", "treuil_6", "treuil_2"], i), pick([.6, .8, .7], i)), .5), 0, 0), (dec(S(pick(["cloche_3", "cloche_1", "cloche_2"], i), .45), .6), .05, -11), d=.65), takes=3)
 add("bourdon_death", -9, alt(lambda i: room(M((bell(110, 1.6, 1.0, "enclume_1", .5), 0, -2), (dec(S("tole_01", .6), .4), .02, -3), (dec(S("fonte_16", .5), .7), .42, 0), (bell(92, 1.2, .8, "fonte_2", .45), .42, -4),
