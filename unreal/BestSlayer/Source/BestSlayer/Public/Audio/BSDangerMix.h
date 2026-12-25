@@ -28,11 +28,12 @@ private:
 	TArray<FCall> Calls;
 };
 
-/** Retrait des autres sons devant une annonce : attaque, tenue, relâche. */
+/** Retrait des autres sons devant une annonce : attaque, tenue, relâche. La mêlée a un budget : au-delà, le creux se réduit. */
 class BESTSLAYER_API FBSFxPush
 {
 public:
-	void Feed(const FBSFxPushRules& Rules);
+	/** Une annonce part ; celle d'un boss a son creux entier, budget épuisé ou non. */
+	void Feed(const FBSFxPushRules& Rules, bool bBoss);
 	/** Part du retrait (0 à 1), Dt s plus tard. */
 	float Tick(const FBSFxPushRules& Rules, float Dt);
 	float Now() const { return Share; }
@@ -40,16 +41,23 @@ public:
 private:
 	float Share = 0.f;
 	float HoldS = 0.f;
+	float BossHoldS = 0.f;
+	/** Secondes de creux dépensées, oubliées en Rules.BudgetOverS. */
+	float SpentS = 0.f;
 };
 
 struct BESTSLAYER_API FBSDangerMix
 {
 	/** Ce que l'événement annonce : jamais retiré, lui. Une annonce non prioritaire (soin du Soigneur) n'est pas un danger. */
 	static EBSDangerCall Of(const FBSAudioConfig& Cfg, const FString& EventId, int32 Priority);
-	/** Gravité d'une annonce : distance au héros rapportée à la portée de l'attaque ; MateDistM < 0 : pas d'allié. */
+	/** L'attaque annoncée peut toucher le héros là où il est : jamais baissée. */
+	static bool Covers(const FBSDangerRules& Rules, const FString& EventId, EBSDangerCall Kind, float DistM);
+	/** Gravité d'une annonce, petit = grave : boss, puis ce qui couvre le héros (le plus près d'abord), puis le reste. MateDistM < 0 : pas d'allié. */
 	static float Score(const FBSDangerRules& Rules, const FString& EventId, EBSDangerCall Kind, float DistM, float MateDistM, bool bBehind);
-	/** Au premier plan : toute sa force. Sinon Rules.OtherDb et Rules.OtherHz. Sans règle, tout y est. */
-	static bool Front(const FBSDangerRules& Rules, EBSDangerCall Kind, int32 Rank);
+	/** Au premier plan : toute sa force. Sinon Rules.OtherDb et Rules.OtherHz. Sans règle, tout y est ; ce qui couvre le héros, toujours. */
+	static bool Front(const FBSDangerRules& Rules, bool bCovers, int32 Rank);
+	/** Baisse (dB ≤ 0) d'un son qui n'annonce rien, né parmi Voices sons en cours : plus la mêlée est dense, plus le danger domine. */
+	static float CrowdDb(const FBSFxPushRules& Rules, const FBSSoundEventDef& Ev, EBSDangerCall Kind, int32 Voices);
 	/** Creux propre à un son (dB ≤ 0) : 0 pour une annonce et pour l'interface. */
 	static float PushDb(const FBSFxPushRules& Rules, const FBSSoundEventDef& Ev, EBSDangerCall Kind, int32 Priority);
 	/** Creux du moment d'un son né il y a AgeS s : son claquement passe entier, puis sa queue s'efface. */

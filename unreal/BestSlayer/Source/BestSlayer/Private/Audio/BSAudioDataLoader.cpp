@@ -198,6 +198,11 @@ namespace
 			R.HoldMs = NumOr(P, TEXT("hold_ms"), R.HoldMs);
 			R.ReleaseMs = NumOr(P, TEXT("release_ms"), R.ReleaseMs);
 			R.PunchMs = NumOr(P, TEXT("punch_ms"), R.PunchMs);
+			R.BudgetS = NumOr(P, TEXT("budget_s"), R.BudgetS);
+			R.BudgetOverS = NumOr(P, TEXT("budget_over_s"), R.BudgetOverS);
+			R.CrowdDb = NumOr(P, TEXT("crowd_db"), R.CrowdDb);
+			R.CrowdFrom = NumOr(P, TEXT("crowd_from"), R.CrowdFrom);
+			R.CrowdFull = NumOr(P, TEXT("crowd_full"), R.CrowdFull);
 			FloatTable(ObjOf(P, TEXT("events")), R.Events);
 		}
 		if (const TSharedPtr<FJsonObject> D = ObjOf(Overlay, TEXT("danger")))

@@ -218,7 +218,7 @@ private:
 	void StartPresence(ABSBossBase* Boss);
 	void TickPresence(float Dt);
 	void ApplyMasterDynamics();
-	void SetCompressor(USubmixEffectDynamicsProcessorPreset& Comp) const;
+	static void SetCompressor(USubmixEffectDynamicsProcessorPreset& Comp, const FBSMasterDynamics& D);
 	void ApplyArenaReverb();
 	/** Ambiance et réverbération de la carte, une fois la partie commencée (FBSAudioRules::ArenaSounds). */
 	void SoundArena();

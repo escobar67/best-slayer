@@ -208,14 +208,19 @@ arrivée du Contremaître par la porte (BSBossArrival joue `bos_contremaitre_int
 
 - Règles pures : `BSDangerMix` (tests `BestSlayer.Audio.Premier.*`), réglages `fx_push`, `danger`, `night`. Tout se déduit de la
   place des sons et du héros local : hôte et invité ont chacun leur premier plan, sans message réseau.
-- Premier plan (I3) : les deux annonces les plus graves gardent leur force (distance rapportée à la portée de l'attaque ; plus
-  grave dans le dos ; moins si un allié est plus près), et tout boss. Les autres baissent de `other_db` et passent sous `other_hz`.
-- Retrait (B1) : une annonce de premier plan écarte tout le reste de 6 dB. `punch_ms` : un coup garde son claquement
-  entier, seule sa queue s'efface. Une annonce, l'interface et un coup grave reçu ne s'écartent jamais.
+- Premier plan (I3) : une annonce dont la zone couvre le héros (`danger > reach_m`, Élite et attaque tardive comprises) n'est jamais
+  baissée, un boss non plus. Parmi celles qui ne peuvent pas le toucher, trois gardent leur force, le reste perd 3 dB. Nouvelle
+  attaque ou portée plus longue : monter `reach_m`, `check_melee_mix.py` échoue sinon.
+- Un registre par ennemi : Tireur 600 à 1600 Hz, mèche 1 à 2,7 kHz, Faucheur 2 à 5,5 kHz, Arpenteur 4 à 9 kHz, trois raies franches
+  chacun ; deux prises de suite d'un même ennemi sont à une tierce. Un nouvel ennemi prend une place libre.
+- Retrait (B1) : une annonce qui couvre le héros écarte le reste, l'impact et le finisher du héros de 3 dB seulement. `punch_ms` : un
+  coup garde son claquement entier. `budget_s` : la mêlée ne peut pas le tenir en permanence ; un boss, si.
+- Foule : de `crowd_from` à `crowd_full` sons en cours, le secondaire (pas, morts, cris) naît plus bas. Annonces et événements nommés
+  dans `fx_push > events` gardent leur niveau.
 - Une annonce nouvelle s'appelle `telegraph_*` ou `bos_<boss>_windup_*`, priorité 1, ou se déclare dans `danger > also` ; elle
   s'ouvre à 6 dB au plus de son maximum dans ses 200 premières ms (`EDGE` dans `derive_world_sounds.py`, contrôlé).
 - Pas des ennemis (I4) : `bodies > foes_max` plus proches ; `seen_db` de moins devant la caméra que dans le dos.
-- Contrôles : `check_sounds.py` (fichiers), `check_melee_mix.py` (30 ennemis et boss simulés, deux minutes ; `--rendu f.wav`
+- Contrôles : `check_sounds.py` (fichiers), `check_melee_mix.py` (8, 15, 30 ennemis, mêlée serrée, boss : toute menace compte, cinq minutes ; `--rendu f.wav`
   pour l'entendre, `--ancien` sans les règles). Sons de cette passe : `derive_mix_sounds.py`.
 
 ## Reste à faire (hors de ce dossier)

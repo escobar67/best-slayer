@@ -810,6 +810,7 @@ void UBSAudioSubsystem::PlayResolved(const FString& EventId, bool bHasPos, const
 	float CallDb = 0.f;
 	float CallHz = 0.f;
 	if (Kind != EBSDangerCall::None) { RankCall(EventId, Kind, At, Now, CallDb, CallHz); }
+	else if (!bUi) { CallDb = FBSDangerMix::CrowdDb(Config.FxPush, *Ev, Kind, Active.Num()); }
 	const float Linear = BSAudioMath::DbToLinear(Db + CallDb) * BusLinear(Ev->Bus);
 	UAudioComponent* Comp = nullptr;
 	if (bUi)
@@ -877,10 +878,12 @@ void UBSAudioSubsystem::RankCall(const FString& EventId, EBSDangerCall Kind, con
 		MateM = MateM < 0.f ? Far : FMath::Min(MateM, Far);
 	}
 	const int32 Rank = Calls.Take(Config.Danger, At, FBSDangerMix::Score(Config.Danger, EventId, Kind, DistM, MateM, bBehind), Now);
-	const bool bFront = FBSDangerMix::Front(Config.Danger, Kind, Rank);
+	const bool bCovers = FBSDangerMix::Covers(Config.Danger, EventId, Kind, DistM);
+	const bool bFront = FBSDangerMix::Front(Config.Danger, bCovers, Rank);
 	OutDb = bFront ? 0.f : Config.Danger.OtherDb;
 	OutHz = FBSDangerMix::FilterHz(Config.Danger, Kind, bFront, bBehind);
-	if (bFront && (Kind == EBSDangerCall::Boss || DistM <= Config.FxPush.NearM)) { FxPush.Feed(Config.FxPush); }
+	const bool bBoss = Kind == EBSDangerCall::Boss;
+	if (bCovers && (bBoss || DistM <= Config.FxPush.NearM)) { FxPush.Feed(Config.FxPush, bBoss); }
 }
 
 void UBSAudioSubsystem::TickVoices(float Dt)
@@ -1677,7 +1680,7 @@ void UBSAudioSubsystem::ApplyMasterDynamics()
 	// ici −6 dB, 2:1 (audio_cues.json > master) : la musique s'écarte déjà devant les coups, le mixage ne pompe plus (S14).
 	const FBSMasterDynamics D = FBSDangerMix::Dynamics(Config, bNight);
 	USubmixEffectDynamicsProcessorPreset* Comp = NewObject<USubmixEffectDynamicsProcessorPreset>(this);
-	SetCompressor(*Comp);
+	SetCompressor(*Comp, D);
 	USubmixEffectDynamicsProcessorPreset* Limit = NewObject<USubmixEffectDynamicsProcessorPreset>(this);
 	FSubmixEffectDynamicsProcessorSettings LimitSettings;
 	LimitSettings.DynamicsProcessorType = ESubmixEffectDynamicsProcessorType::Limiter;
@@ -1695,9 +1698,8 @@ void UBSAudioSubsystem::ApplyMasterDynamics()
 	UAudioMixerBlueprintLibrary::AddMasterSubmixEffect(this, MasterLimiter);
 }
 
-void UBSAudioSubsystem::SetCompressor(USubmixEffectDynamicsProcessorPreset& Comp) const
+void UBSAudioSubsystem::SetCompressor(USubmixEffectDynamicsProcessorPreset& Comp, const FBSMasterDynamics& D)
 {
-	const FBSMasterDynamics D = FBSDangerMix::Dynamics(Config, bNight);
 	FSubmixEffectDynamicsProcessorSettings CompSettings;
 	CompSettings.DynamicsProcessorType = ESubmixEffectDynamicsProcessorType::Compressor;
 	CompSettings.ThresholdDb = D.CompThresholdDb;
@@ -1716,7 +1718,7 @@ void UBSAudioSubsystem::SetListening(bool bInMono, bool bInNight)
 	if (PanOnly != nullptr) { PanOnly->Attenuation.bSpatialize = !bInMono; }
 	if (bNight == bInNight) { return; }
 	bNight = bInNight;
-	if (USubmixEffectDynamicsProcessorPreset* Comp = Cast<USubmixEffectDynamicsProcessorPreset>(MasterCompressor)) { SetCompressor(*Comp); }
+	if (USubmixEffectDynamicsProcessorPreset* Comp = Cast<USubmixEffectDynamicsProcessorPreset>(MasterCompressor)) { SetCompressor(*Comp, FBSDangerMix::Dynamics(Config, bNight)); }
 }
 
 void UBSAudioSubsystem::ApplyArenaReverb()

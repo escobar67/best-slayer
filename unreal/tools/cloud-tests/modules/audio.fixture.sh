@@ -158,7 +158,7 @@ if isinstance(ov.get("music_push"), dict):
 if isinstance(ov.get("fx_push"), dict):
     v = ov["fx_push"]
     L.append("\tC.FxPush.bOn = true;")
-    for k, name, d in [("near_m","NearM",10),("p1_db","P1Db",0),("p2_db","P2Db",0),("p3_db","P3Db",0),("p4_db","P4Db",0),("attack_ms","AttackMs",30),("hold_ms","HoldMs",300),("release_ms","ReleaseMs",150),("punch_ms","PunchMs",60)]: L.append(f"\tC.FxPush.{name} = {f(num(v,k,d))};")
+    for k, name, d in [("near_m","NearM",10),("p1_db","P1Db",0),("p2_db","P2Db",0),("p3_db","P3Db",0),("p4_db","P4Db",0),("attack_ms","AttackMs",30),("hold_ms","HoldMs",300),("release_ms","ReleaseMs",150),("punch_ms","PunchMs",60),("budget_s","BudgetS",0),("budget_over_s","BudgetOverS",4),("crowd_db","CrowdDb",0),("crowd_from","CrowdFrom",0),("crowd_full","CrowdFull",1)]: L.append(f"\tC.FxPush.{name} = {f(num(v,k,d))};")
     table(v.get("events"), "FxPush.Events", "num")
 if isinstance(ov.get("danger"), dict):
     v = ov["danger"]

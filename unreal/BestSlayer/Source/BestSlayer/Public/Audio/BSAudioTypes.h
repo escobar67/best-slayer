@@ -317,14 +317,21 @@ struct BESTSLAYER_API FBSFxPushRules
 	float ReleaseMs = 150.f;
 	/** Claquement d'un son, jamais entamé (ms) : seule sa queue s'efface. */
 	float PunchMs = 60.f;
+	/** Secondes de creux entier que la mêlée peut prendre aux coups, oubliées en BudgetOverS secondes ; 0 : sans limite. */
+	float BudgetS = 0.f;
+	float BudgetOverS = 4.f;
+	/** De CrowdFrom à CrowdFull sons en cours, un son du bus Effets naît jusqu'à CrowdDb plus bas (moitié en P2) ; un événement d'Events jamais. */
+	float CrowdDb = 0.f;
+	float CrowdFrom = 0.f;
+	float CrowdFull = 1.f;
 	FBSFloatTable Events;
 };
 
-/** Qui parle au premier plan (`danger`, I3) : la distance au héros rapportée à la portée de l'attaque. */
+/** Qui parle au premier plan (`danger`, I3) : une attaque qui peut toucher le héros toujours, les autres selon leur distance. */
 struct BESTSLAYER_API FBSDangerRules
 {
 	bool bOn = false;
-	/** Annonces d'ennemis en cours à pleine voix ; les suivantes baissent de OtherDb et passent sous OtherHz. */
+	/** Annonces en cours à pleine voix, hors de portée du héros comprises ; au-delà, celles hors de portée baissent de OtherDb, sous OtherHz. */
 	int32 FullCount = 3;
 	float OtherDb = 0.f;
 	float OtherHz = 0.f;
@@ -336,6 +343,7 @@ struct BESTSLAYER_API FBSDangerRules
 	float MateM = 0.f;
 	/** Une annonce occupe sa place ce temps-là (s). */
 	float WindowS = 0.7f;
+	/** Jusqu'où l'attaque annoncée peut toucher (m), par annonce. */
 	FBSFloatTable Reach;
 	/** Annonces dont le nom ne le dit pas. */
 	TArray<FString> Also;
