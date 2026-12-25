@@ -385,9 +385,6 @@ msgstr "Their slot opens up. The lobby code stays the same, so they can come bac
 msgid "Ta place redevient libre. Tu pourras revenir avec le même code."
 msgstr "Your slot opens up. You can come back with the same code."
 
-msgid "Jusqu'à quatre joueurs contre les mêmes vagues. L'un ouvre le salon et donne son code. Sur le même réseau, pas besoin de code."
-msgstr "Up to four players against the same waves. One player opens a lobby and shares its code. On the same network, no code needed."
-
 msgid "Ta place est gardée"
 msgstr "Your slot is reserved"
 
@@ -564,3 +561,12 @@ msgstr "Run over. You're back in the lobby. Switch heroes if you like, then read
 
 msgid "hôte parti|Partie terminée"
 msgstr "Run over"
+
+msgid "Jusqu'à quatre joueurs contre les mêmes vagues. L'un ouvre le salon et donne son code."
+msgstr "Up to four players against the same waves. One of you opens the lobby and shares its code."
+
+msgid "Code copié"
+msgstr "Code copied"
+
+msgid "Colle-le dans un message à tes amis : ils l'écrivent sous « Rejoindre un ami »."
+msgstr "Paste it in a message to your friends: they type it under “Join a friend”."

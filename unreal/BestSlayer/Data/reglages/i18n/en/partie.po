@@ -895,3 +895,15 @@ msgstr "Need %s more gold"
 
 msgid "Ta bourse : %s or"
 msgstr "Your gold: %s"
+
+msgid "Revanche !"
+msgstr "Payback!"
+
+msgid "Récompense du boss !"
+msgstr "Boss reward!"
+
+msgid "Niveau %d !"
+msgstr "Level %d!"
+
+msgid "or dans ta bourse"
+msgstr "gold in your purse"

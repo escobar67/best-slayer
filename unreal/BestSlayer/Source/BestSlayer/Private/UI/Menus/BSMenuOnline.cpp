@@ -622,8 +622,7 @@ void FBSMenuOnline::BuildTeam(TArray<FBSMenuItem>& Out) const
 	const bool bLoading = View.Stage == EBSMenuOnlineStage::Loading;
 	if (bBench && !bLoading)
 	{
-		const float SheetW = BSMenuHeroStage::SetupWidth(Width);
-		Bench().Build(Out, Width - 72.f - SheetW, SheetW);
+		Bench().Build(Out, Width);
 		return;
 	}
 	const FBSMenuRect Desk = InviteRect(Width);
@@ -1399,7 +1398,7 @@ void FBSMenuOnline::OnPaint(IBSMenuCanvas& C) const
 		if (bTeam) { PaintTeam(C); }
 		else { PaintHero(C); }
 		// Avis reçu au salon ; le retour de partie a déjà sa phrase en haut
-		if (!(ShownNotice().Key == FString(TEXT("status.back_in_lobby")))) { PaintNotice(C, 72.f, bHall ? 892.f : (bTeam ? 740.f : 870.f), bHall ? BSMenuOnlineDetail::DeskW(Width) : (BSMenuHeroStage::IsNarrow(Width) ? 340.f : 420.f)); }
+		if (!(ShownNotice().Key == FString(TEXT("status.back_in_lobby")))) { PaintNotice(C, 72.f, bHall ? 892.f : (bTeam ? 1000.f : 870.f), bHall ? BSMenuOnlineDetail::DeskW(Width) : (bTeam ? FMath::Min(Width - 600.f, 900.f) : (BSMenuHeroStage::IsNarrow(Width) ? 340.f : 420.f))); }
 	}
 	PaintHints(C);
 }
@@ -1414,7 +1413,7 @@ void FBSMenuOnline::PaintNotice(IBSMenuCanvas& C, float X, float Y, float W) con
 	}
 	const FBSMenuTextStyle Style = BSMenuDraw::Body(22.f, Ink);
 	const float H = 28.f + 29.f * static_cast<float>(C.Wrap(Text, Style, W - 52.f).Num());
-	BSMenuDraw::Panel(C, {X, Y, W, H}, (BSMenuOnline::IsFailure(ShownNotice()) ? Red : Steel).WithA(0.9f), 0.82f);
+	BSMenuDraw::Panel(C, {X, Y, W, H}, (BSMenuOnline::IsFailure(ShownNotice()) ? Red : Steel).WithA(0.9f), 0.95f, EBSMatter::Slate);
 	C.Paragraph(X + 28.f, Y + 35.f, W - 52.f, Text, Style, 29.f);
 }
 
@@ -1438,7 +1437,7 @@ void FBSMenuOnline::PaintDoor(IBSMenuCanvas& C) const
 	const float A = BSMenuDraw::Ease(StepT, 0.02f, 0.3f);
 	const FBSMenuLayer Layer(C, A, -24.f * (1.f - A));
 	C.Text(DoorX, 146.f, BS_TR("Coop en ligne"), BSMenuDraw::Title(76.f));
-	C.Paragraph(DoorX, 194.f, DoorW, BS_TR("Jusqu'à quatre joueurs contre les mêmes vagues. L'un ouvre le salon et donne son code. Sur le même réseau, pas besoin de code."), BSMenuDraw::Body(22.f, Soft), 30.f, 3);
+	C.Paragraph(DoorX, 194.f, DoorW, BS_TR("Jusqu'à quatre joueurs contre les mêmes vagues. L'un ouvre le salon et donne son code."), BSMenuDraw::Body(22.f, Soft), 30.f, 3);
 	const bool bNamePad = bKeypad && bTyping && bNaming;
 	const bool bAddressPad = bKeypad && bTyping && !bNaming;
 	// Au pavé, il ne reste que le champ qu'on écrit, son titre juste au-dessus
@@ -1614,9 +1613,9 @@ void FBSMenuOnline::PaintBenchRow(IBSMenuCanvas& C, const FBSMenuRect& R, const 
 	C.Gradient(R, true, {{0.f, Steel.WithA(0.2f * Glow)}, {1.f, Steel.WithA(0.04f * Glow)}});
 	const float Y = R.Y + R.H * 0.5f + 7.f;
 	C.Text(R.X + 24.f, Y, BS_TR("Épreuves"), BSMenuDraw::Body(22.f, Glow > 0.5f ? Ink : Soft));
-	const FBSMenuRect Track = BSMenuDraw::SliderTrack(R);
+	const FBSMenuRect Track = BSMenuDraw::ChoiceTrack(R);
 	const FString Said = Item != nullptr ? Item->Label : Sheet.Tally();
-	C.TextFit(Track.X + Track.W * 0.5f, Y, Track.W, Said, BSMenuDraw::Strong(22.f, Stamps > 0 ? SteelLight : (Item != nullptr && Item->bEnabled ? Ink : Dim)).Aligned(EBSMenuAlign::Center), 18.f);
+	C.TextFit(Track.X + Track.W * 0.5f, Y, Track.W - 40.f, Said, BSMenuDraw::Strong(22.f, Stamps > 0 ? SteelLight : (Item != nullptr && Item->bEnabled ? Ink : Dim)).Aligned(EBSMenuAlign::Center), 18.f);
 	// Les poinçons déjà frappés, à lire d'un coup d'œil sans ouvrir la feuille
 	for (int32 I = 0; I < FMath::Min(Stamps, 12); ++I) { BSMenuDraw::Punch(C, {R.X + 138.f + 14.f * static_cast<float>(I), R.Y + R.H * 0.5f}, 20.f, 1.f); }
 	// Elle s'ouvre : une flèche au bout, là où les autres lignes se règlent sur place
@@ -1629,11 +1628,12 @@ FBSMenuRect FBSMenuOnline::SlotRect(int32 Slot) const
 	const int32 Seats = FMath::Max(View.MaxPlayers, 4);
 	const bool bCamps = IsVersus();
 	const float Gaps = BannerGap * static_cast<float>(Seats - 1) + (bCamps ? VersusGap - BannerGap : 0.f);
-	const float W = FMath::Min((Width - 144.f - Gaps) / static_cast<float>(Seats), 420.f);
-	const float Left = (Width - W * static_cast<float>(Seats) - Gaps) * 0.5f;
+	// Écran très large : le tissu s'arrête à sa largeur, le jour entre les étendards prend le reste ; les bords suivent le titre et les colonnes
+	const float W = FMath::Min((Width - 144.f - Gaps) / static_cast<float>(Seats), 470.f);
+	const float Air = (Width - 144.f - Gaps - W * static_cast<float>(Seats)) / static_cast<float>(Seats - 1);
 	// Débordement : chacun à côté de son allié. J1 et J3, « contre », J2 et J4
 	const int32 Place = !bCamps || Slot > 4 ? Slot - 1 : (Slot % 2 != 0 ? Slot / 2 : 1 + Slot / 2);
-	return {Left + (W + BannerGap) * static_cast<float>(Place) + (bCamps && Place > 1 ? VersusGap - BannerGap : 0.f), BannerTop, W, BannerH};
+	return {72.f + (W + BannerGap + Air) * static_cast<float>(Place) + (bCamps && Place > 1 ? VersusGap - BannerGap : 0.f), BannerTop, W, BannerH};
 }
 
 void FBSMenuOnline::PaintSlot(IBSMenuCanvas& C, const FBSMenuRect& R, int32 Slot) const
@@ -1649,7 +1649,7 @@ void FBSMenuOnline::PaintSlot(IBSMenuCanvas& C, const FBSMenuRect& R, int32 Slot
 	if (P == nullptr)
 	{
 		// Étendard roulé : la place attend quelqu'un
-		BSMenuDraw::Banner(C, {R.X, R.Y, R.W, Full}, FBSMenuColor{0.2f, 0.21f, 0.23f, 1.f}, 236.f / Full);
+		BSMenuDraw::Banner(C, {R.X, R.Y, R.W, Full}, FBSMenuColor{0.2f, 0.21f, 0.23f, 1.f}, 236.f / Full, Slot % 2 == 0);
 		Said(R.Y + 116.f, R.W, SlotTag(Slot), BSMenuDraw::Number(22.f, Dim), 20.f);
 		C.Paragraph(Mid, R.Y + 148.f, R.W - 24.f, IsVersus() ? BS_TR("Place libre, tenue par un bot") : BS_TR("Place libre"), BSMenuDraw::Body(22.f, Soft).Aligned(EBSMenuAlign::Center), 28.f, 2);
 		return;
@@ -1661,7 +1661,7 @@ void FBSMenuOnline::PaintSlot(IBSMenuCanvas& C, const FBSMenuRect& R, int32 Slot
 	// Arrivée, héros changé, choix verrouillé : le tissu prend la lumière une fois
 	const float Age = SlotAge[Slot - 1];
 	const float Flash = Age < 0.5f && !Env.bPhotosensitive ? 0.3f * (1.f - Age / 0.5f) : 0.f;
-	BSMenuDraw::Banner(C, {R.X, R.Y, R.W, Full}, Dyed((bLocked ? 0.6f : 0.34f) + 0.14f * Glow + Flash), FMath::Min(R.H / Full, 1.f) * Drop);
+	BSMenuDraw::Banner(C, {R.X, R.Y, R.W, Full}, Dyed((bLocked ? 0.6f : 0.34f) + 0.14f * Glow + Flash), FMath::Min(R.H / Full, 1.f) * Drop, Slot % 2 == 0);
 	const FBSMenuLayer Seen(C, BSMenuDraw::Ease(Env.bReduceMotion ? 9.f : StepT, 0.06f * static_cast<float>(Slot) + 0.25f, 0.3f));
 	if (H != nullptr)
 	{
@@ -1730,16 +1730,17 @@ void FBSMenuOnline::PaintShare(IBSMenuCanvas& C, float X, float W) const
 		{
 			// Le code et son bouton sur la même plaque : un appui le copie, il ne reste qu'à l'envoyer
 			LeadReach = Item.Reach;
-			BSMenuDraw::Matter(C, R, EBSMatter::Iron, 0.85f + 0.25f * It.Glow);
-			const FBSMenuRect Chip{R.Right() - 188.f, R.Y + 18.f, 170.f, R.H - 36.f};
+			BSMenuDraw::Matter(C, R, EBSMatter::Brass, 0.78f + 0.22f * It.Glow);
+			// Entre les rivets : aucun ne dépasse sous le bouton
+			const FBSMenuRect Chip{R.Right() - 226.f, R.Y + 16.f, 186.f, R.H - 32.f};
 			if (IsAlone()) { BSMenuDraw::PrimaryFace(C, Chip, It.Glow, It.Press); }
 			else
 			{
 				C.Box(Chip, InkGround.WithA(0.5f));
 				C.Frame(Chip, 1.f, SteelLight.WithA(0.35f + 0.6f * It.Glow));
 			}
-			C.TextFit(Chip.X + Chip.W * 0.5f, Chip.Y + Chip.H * 0.5f + 8.f, Chip.W - 16.f, bJust ? BS_TR("Copié") : BS_TR("Inviter"), BSMenuDraw::Strong(22.f).Aligned(EBSMenuAlign::Center), 18.f);
-			C.TextFit(R.X + 30.f, R.Y + R.H * 0.5f + 16.f, Chip.X - R.X - 46.f, Code, BSMenuDraw::Number(44.f, It.bEnabled ? Ink : Off), 22.f);
+			C.TextFit(Chip.X + Chip.W * 0.5f, Chip.Y + Chip.H * 0.5f + 8.f, Chip.W - 16.f, bJust ? BS_TR("Code copié") : BS_TR("Copier le code"), BSMenuDraw::Strong(22.f).Aligned(EBSMenuAlign::Center), 18.f);
+			C.TextFit(R.X + 40.f, R.Y + R.H * 0.5f + 16.f, Chip.X - R.X - 56.f, Code, BSMenuDraw::Number(44.f, It.bEnabled ? Ink : Off), 22.f);
 			continue;
 		}
 		C.Box(R, InkGround.WithA(0.72f));
@@ -1751,6 +1752,11 @@ void FBSMenuOnline::PaintShare(IBSMenuCanvas& C, float X, float W) const
 		C.TextFit(R.X + 16.f, R.Y + 60.f, R.W - 28.f, bJust ? BS_TR("Copié") : (It.bEnabled && It.Glow > 0.5f ? Item.Code.IsEmpty() ? BS_TR("Copier l'adresse") : BS_TR("Copier le code") : Where), BSMenuDraw::Body(20.f, bJust ? SteelLight : Soft), 18.f);
 	}
 	const float SayY = DeskY + 148.f;
+	if (!Copied.IsEmpty() && CopiedT < CopiedS && !Page.FocusId().StartsWith(TEXT("address:")))
+	{
+		C.Paragraph(X, SayY, W, BS_TR("Colle-le dans un message à tes amis : ils l'écrivent sous « Rejoindre un ami »."), BSMenuDraw::Body(22.f, SteelLight), 28.f, 2);
+		return;
+	}
 	if (View.Addresses.Num() == 0)
 	{
 		C.Paragraph(X, DeskY + 44.f, W, T(TEXT("net.lobby.share_none")), BSMenuDraw::Body(22.f, Soft), 29.f, 2);
@@ -1796,11 +1802,7 @@ void FBSMenuOnline::PaintTeam(IBSMenuCanvas& C) const
 	const float A = BSMenuDraw::Ease(StepT, 0.08f, 0.34f);
 	if (bBench)
 	{
-		{
-			const FBSMenuLayer Name(C, A);
-			BSMenuHeroStage::PaintName(C, CurrentHero());
-		}
-		const FBSMenuLayer Sheet(C, A, 40.f * (1.f - A));
+		const FBSMenuLayer Sheet(C, A);
 		Bench().Paint(C, Page, Time);
 		return;
 	}
@@ -1850,8 +1852,8 @@ void FBSMenuOnline::PaintTeam(IBSMenuCanvas& C) const
 				C.Gradient(R, true, {{0.f, SteelLight.WithA(0.3f * Lit)}, {1.f, SteelLight.WithA(0.06f * Lit)}});
 			}
 			C.Text(R.X + 24.f, R.Y + R.H * 0.5f + 7.f, T(FString(TEXT("menu.")) + Rows[I]), BSMenuDraw::Body(22.f, Soft));
-			const FBSMenuRect Track = BSMenuDraw::SliderTrack(R);
-			C.Text(Track.X + Track.W * 0.5f, R.Y + R.H * 0.5f + 7.f, Now != nullptr ? Now->Label : FString(), BSMenuDraw::Strong(22.f).Aligned(EBSMenuAlign::Center));
+			const FBSMenuRect Track = BSMenuDraw::ChoiceTrack(R);
+			C.TextFit(Track.X + Track.W * 0.5f, R.Y + R.H * 0.5f + 7.f, Track.W - 20.f, Now != nullptr ? Now->Label : FString(), BSMenuDraw::Strong(22.f).Aligned(EBSMenuAlign::Center));
 		}
 	}
 	if (HasBench())
