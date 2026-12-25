@@ -1,5 +1,6 @@
 #include "UI/Menus/BSMenuBench.h"
 
+#include "Core/BSLangue.h"
 #include "UI/Menus/BSMenuDraw.h"
 
 int32 FBSMenuBench::Count() const
@@ -23,7 +24,7 @@ FString FBSMenuBench::WhyIdle(const FBSMenuTrial& Trial) const
 	if (!Trial.bNeedsLives) { return FString(); }
 	for (const FBSMenuChoice& D : Catalog.Difficulties)
 	{
-		if (D.Id == Difficulty && D.Lives <= 0) { return FString(TEXT("Déjà le cas en ")) + D.Label + FString(TEXT(" : rien à retirer, rien à gagner.")); }
+		if (D.Id == Difficulty && D.Lives <= 0) { return BS_SAY("Déjà le cas en %s : rien à retirer, rien à gagner.", D.Label); }
 	}
 	return FString();
 }
@@ -31,7 +32,7 @@ FString FBSMenuBench::WhyIdle(const FBSMenuTrial& Trial) const
 FString FBSMenuBench::Tally() const
 {
 	const int32 Stamps = Kept();
-	return Stamps > 0 ? FString::FromInt(Stamps) + FString(Stamps > 1 ? TEXT(" poinçons en jeu") : TEXT(" poinçon en jeu")) : FString(TEXT("Sans épreuve"));
+	return Stamps > 0 ? BS_COUNT(Stamps, "%d poinçon en jeu", "%d poinçons en jeu") : BS_TR("Sans épreuve");
 }
 
 FString FBSMenuBench::Names() const
@@ -51,10 +52,10 @@ FString FBSMenuBench::Aim(bool& bReached) const
 	const FBSMenuHearthPiece* Next = nullptr;
 	for (const FBSMenuHearthPiece& P : Hearth.Bench) { if (Next == nullptr && !P.bOwned) { Next = &P; } }
 	bReached = Next != nullptr && Stamps >= Next->Stamps;
-	if (Next == nullptr) { return FString(TEXT("Le Banc n'a plus rien à te donner. Reste l'orgueil.")); }
-	if (bReached) { return FString(TEXT("Gagne ainsi et tu ouvres : ")) + Next->Name; }
-	if (bShort) { return FString::FromInt(Next->Stamps) + FString(TEXT(" poinçons, en partie complète : ")) + Next->Name; }
-	return FString(TEXT("À ")) + FString::FromInt(Next->Stamps) + FString(Next->Stamps > 1 ? TEXT(" poinçons : ") : TEXT(" poinçon : ")) + Next->Name;
+	if (Next == nullptr) { return BS_TR("Le Banc n'a plus rien à te donner. Reste l'orgueil."); }
+	if (bReached) { return BS_SAY("Gagne ainsi et tu ouvres : %s", Next->Name); }
+	if (bShort) { return BS_SAY("%d poinçons, en partie complète : %s", Next->Stamps, Next->Name); }
+	return BSLangue::Fill(BSLangue::Plural(Next->Stamps, BS_TR("À %d poinçon : %s"), BS_TR("À %d poinçons : %s")), {FString::FromInt(Next->Stamps), Next->Name});
 }
 
 void FBSMenuBench::Build(TArray<FBSMenuItem>& Out, float X, float W) const
@@ -73,7 +74,7 @@ void FBSMenuBench::Build(TArray<FBSMenuItem>& Out, float X, float W) const
 	}
 	FBSMenuItem Done;
 	Done.Id = TEXT("bench.done");
-	Done.Label = bReadOnly ? TEXT("Retour à l'équipe") : TEXT("Garder ces épreuves");
+	Done.Label = bReadOnly ? BS_TR("Retour à l'équipe") : BS_TR("Garder ces épreuves");
 	Done.Kind = EBSMenuItemKind::Primary;
 	Done.Rect = {X, 948.f, W, 68.f};
 	Out.Add(Done);
@@ -88,12 +89,12 @@ void FBSMenuBench::Paint(IBSMenuCanvas& C, const FBSMenuPage& Page, float Time) 
 	const float W = Done->Rect.W;
 	const int32 Stamps = Kept();
 	const bool bShort = Count() > Stamps;
-	C.Text(X, 118.f, FString(TEXT("Le Banc d'épreuve")), BSMenuDraw::Title(52.f));
+	C.Text(X, 118.f, BS_TR("Le Banc d'épreuve"), BSMenuDraw::Title(52.f));
 	C.Text(X + W, 122.f, FString::FromInt(Stamps), BSMenuDraw::Number(64.f, Stamps > 0 ? SteelLight : Dim).Aligned(EBSMenuAlign::Right));
-	C.Text(X + W, 152.f, FString(Stamps > 1 ? TEXT("poinçons") : TEXT("poinçon")), BSMenuDraw::Body(19.f, Dim).Aligned(EBSMenuAlign::Right));
-	const TCHAR* const Rule = !bTeam ? TEXT("Coche ce que tu acceptes de subir. Tout se cumule.")
-		: bReadOnly ? TEXT("L'hôte choisit. Gagne, et ces poinçons sont pour toi aussi.") : TEXT("Coche ce que l'équipe va subir. Chacun gagne les poinçons.");
-	C.TextFit(X, 162.f, W - 120.f, bShort ? FString(TEXT("Partie courte : ")) + FString::FromInt(Stamps) + FString(TEXT(" poinçons comptent, pas plus.")) : FString(Rule),
+	C.Text(X + W, 152.f, BSLangue::Plural(Stamps, BS_TR("poinçon"), BS_TR("poinçons")), BSMenuDraw::Body(19.f, Dim).Aligned(EBSMenuAlign::Right));
+	const FString Rule = !bTeam ? BS_TR("Coche ce que tu acceptes de subir. Tout se cumule.")
+		: bReadOnly ? BS_TR("L'hôte choisit. Gagne, et ces poinçons sont pour toi aussi.") : BS_TR("Coche ce que l'équipe va subir. Chacun gagne les poinçons.");
+	C.TextFit(X, 162.f, W - 120.f, bShort ? BS_SAY("Partie courte : %d poinçons comptent, pas plus.", Stamps) : Rule,
 		BSMenuDraw::Body(21.f, bShort ? GoldLight : Soft), 18.f);
 	bool bReached = false;
 	const FString Say = Aim(bReached);

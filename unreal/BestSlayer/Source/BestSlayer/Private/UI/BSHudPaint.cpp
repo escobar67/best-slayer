@@ -1,4 +1,5 @@
 #include "BSHudPaint.h"
+#include "Core/BSLangue.h"
 
 #include "Data/BSGamePaths.h"
 #include "Menus/BSMenuSlateCanvas.h"
@@ -336,8 +337,7 @@ void BSHudPaint::TextCenteredScaled(FSlateWindowElementList& Out, int32 Layer, c
 
 TArray<FString> BSHudPaint::WrapLines(const FString& InText, const FSlateFontInfo& Font, float Width)
 {
-	TArray<FString> Words;
-	InText.ParseIntoArrayWS(Words);
+	const TArray<FString> Words = BSLangue::Chunks(InText);
 	TArray<FString> Lines;
 	FString Line;
 	for (const FString& W : Words)

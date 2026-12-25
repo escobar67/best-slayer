@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Net/BSNetInput.h"
+#include "Core/BSLangue.h"
 
 class FBSNetReader;
 class FBSNetWriter;
@@ -215,7 +216,8 @@ struct BESTSLAYER_API FBSNetWhisper
 
 namespace BSNetEvents
 {
-	constexpr int32 TextMax = 64;
+	/** Une annonce voyage en français avec ses morceaux (BSLangue::Pack) ; chacun la lit dans sa langue. */
+	constexpr int32 TextMax = 200;
 	/** Champs libres au plus : le plus long est un coup de boss (FBSNetStrike::ToEvent), six valeurs et ses directions. */
 	constexpr int32 ParamsMax = 13;
 	constexpr int32 GroupMax = 8;

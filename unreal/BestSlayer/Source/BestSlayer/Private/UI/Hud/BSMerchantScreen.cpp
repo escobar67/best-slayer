@@ -1,4 +1,5 @@
 #include "UI/Hud/BSMerchantScreen.h"
+#include "Core/BSLangue.h"
 
 #include "UI/Menus/BSMenuCatalog.h"
 #include "UI/Menus/BSMenuDraw.h"
@@ -35,7 +36,7 @@ FString BSMerchantWords::RarityAndDiscount(const FString& Rarity, double Discoun
 {
 	const int32 Percent = FMath::RoundToInt(static_cast<float>(Discount * 100.0));
 	const FString Word = BSMenuRarity::Name(Rarity);
-	return Percent > 0 ? Word + FString(TEXT("  ·  −")) + FString::FromInt(Percent) + FString(TEXT(" %")) : Word;
+	return Percent > 0 ? Word + FString(TEXT("  ·  −")) + FString::FromInt(Percent) + FString(BSLangue::PercentSign()) : Word;
 }
 
 FBSMerchantScreen::FBSMerchantScreen(const FBSMenuTexts& InTexts, const FBSMerchantView& InView) : FBSMenuScreen(InTexts), View(InView)
@@ -64,7 +65,7 @@ void FBSMerchantScreen::Answer(const FString& Refusal)
 {
 	bStatusBad = !Refusal.IsEmpty();
 	if (!bStatusBad) { BoughtAt = Time; }
-	Status = bStatusBad ? Refusal : FString(TEXT("Affaire conclue."));
+	Status = bStatusBad ? Refusal : BS_TR("Affaire conclue.");
 	StatusAt = Time;
 	Sound(bStatusBad ? EBSMenuSound::Refuse : EBSMenuSound::Accept);
 }
@@ -87,13 +88,13 @@ void FBSMerchantScreen::Rebuild()
 		Item.Rect = FBSMenuRect{(Width - All) * 0.5f + (CardW + CardGap) * static_cast<float>(I), CardTop, CardW, CardH};
 		Item.bEnabled = !Row.bSold && Row.Price <= View.Gold;
 		// Même hors de portée, l'article se parcourt : on veut pouvoir le lire
-		Item.Note = Row.bSold ? FString(TEXT("Vendu"))
-			: (Item.bEnabled ? FString() : FString(TEXT("Il manque ")) + FString::FromInt(Row.Price - View.Gold) + FString(TEXT(" or")));
+		Item.Note = Row.bSold ? BS_TR("Vendu")
+			: (Item.bEnabled ? FString() : BS_SAY("Il manque %d or", Row.Price - View.Gold));
 		Items.Add(Item);
 	}
 	FBSMenuItem Close;
 	Close.Id = TEXT("close");
-	Close.Label = TEXT("Reprendre la partie");
+	Close.Label = BS_TR("Reprendre la partie");
 	Close.Kind = EBSMenuItemKind::Button;
 	Close.Rect = FBSMenuRect{(Width - 380.f) * 0.5f, 888.f, 380.f, 60.f};
 	Items.Add(Close);
@@ -139,7 +140,7 @@ void FBSMerchantScreen::PaintRow(IBSMenuCanvas& C, const FBSMenuItem& Item, cons
 	for (int32 I = 0; I < Names.Num() && I < 2; ++I, Y += 32.f) { C.Text(Cx, Y, Names[I], Name); }
 	const FBSMenuTextStyle Say = BSMenuDraw::Body(20.f, BSMenuTint::Ink).Aligned(EBSMenuAlign::Center);
 	const FBSMenuTextStyle Bad = BSMenuDraw::Strong(20.f, Curse).Aligned(EBSMenuAlign::Center);
-	const FString Doomed = Row.Curse.IsEmpty() ? FString() : FString(TEXT("Maudit : ")) + Row.Curse;
+	const FString Doomed = Row.Curse.IsEmpty() ? FString() : BS_SAY("Maudit : %s", BSLangue::Tr(Row.Curse));
 	const float Foot = R.Bottom() - 92.f;
 	const int32 BadLines = Doomed.IsEmpty() ? 0 : C.Wrap(Doomed, Bad, R.W - 40.f).Num();
 	const float BadH = BadLines > 0 ? static_cast<float>(BadLines) * 26.f + 18.f : 0.f;
@@ -156,13 +157,13 @@ void FBSMerchantScreen::PaintRow(IBSMenuCanvas& C, const FBSMenuItem& Item, cons
 	C.Gradient({R.X + 24.f, Foot, R.W - 48.f, 1.f}, true, {{0.f, StallWhite.WithA(0.f)}, {0.5f, StallWhite.WithA(0.22f)}, {1.f, StallWhite.WithA(0.f)}});
 	const int32 Percent = FMath::RoundToInt(static_cast<float>(Row.Discount * 100.0));
 	const FBSMenuTextStyle Cost = BSMenuDraw::Number(38.f, Item.bEnabled ? BSMenuTint::GoldLight : BSMenuTint::Dim);
-	C.Text(R.X + 24.f, R.Bottom() - 46.f, FString::FromInt(Row.Price) + FString(TEXT(" or")), Cost);
+	C.Text(R.X + 24.f, R.Bottom() - 46.f, BS_SAY("%d or", Row.Price), Cost);
 	if (Percent > 0)
 	{
-		C.Text(R.Right() - 24.f, R.Bottom() - 46.f, FString(TEXT("−")) + FString::FromInt(Percent) + FString(TEXT(" %")),
+		C.Text(R.Right() - 24.f, R.Bottom() - 46.f, FString(TEXT("−")) + FString::FromInt(Percent) + FString(BSLangue::PercentSign()),
 			BSMenuDraw::Strong(26.f, Item.bEnabled ? BSMenuTint::Gold : BSMenuTint::Dim).Aligned(EBSMenuAlign::Right));
 	}
-	C.Text(R.X + 24.f, R.Bottom() - 18.f, Item.Note.IsEmpty() ? FString(TEXT("Acheter")) : Item.Note,
+	C.Text(R.X + 24.f, R.Bottom() - 18.f, Item.Note.IsEmpty() ? BS_TR("Acheter") : Item.Note,
 		BSMenuDraw::Body(18.f, Item.bEnabled ? BSMenuTint::Soft : BSMenuTint::Dim));
 	C.Frame(R, 1.f, StallWhite.WithA(0.12f));
 	if (Item.Glow > 0.f)
@@ -180,13 +181,13 @@ void FBSMerchantScreen::OnPaint(IBSMenuCanvas& C) const
 	const float Cx = Width * 0.5f;
 	{
 		const FBSMenuLayer Head(C, In);
-		C.Text(Cx, 116.f, TEXT("Marchand Louche"), BSMenuDraw::Title(60.f).Aligned(EBSMenuAlign::Center));
+		C.Text(Cx, 116.f, BS_TR("Marchand Louche"), BSMenuDraw::Title(60.f).Aligned(EBSMenuAlign::Center));
 		// Le boniment suit l'article regardé : il peut mentir, jamais les chiffres
 		const int32 Row = RowOf(Page.FocusId());
 		const FString Patter = View.Rows.IsValidIndex(Row) && !View.Rows[Row].bSold && !View.Rows[Row].Pitch.IsEmpty()
-			? FString(TEXT("« ")) + View.Rows[Row].Pitch + FString(TEXT(" »")) : FString(TEXT("« Prends ton temps, la vague t'attend. »"));
+			? BS_SAY("« %s »", BSLangue::Tr(View.Rows[Row].Pitch)) : BS_TR("« Prends ton temps, la vague t'attend. »");
 		C.Paragraph(Cx, 160.f, FMath::Min(Width - 200.f, 1100.f), Patter, BSMenuDraw::Body(22.f, BSMenuTint::Soft).Aligned(EBSMenuAlign::Center), 28.f, 2);
-		C.Text(Cx, 236.f, FString(TEXT("Ta bourse : ")) + FString::FromInt(View.Gold) + FString(TEXT(" or")),
+		C.Text(Cx, 236.f, BS_SAY("Ta bourse : %d or", View.Gold),
 			BSMenuDraw::Strong(24.f, BSMenuTint::GoldLight).Aligned(EBSMenuAlign::Center));
 	}
 	for (int32 I = 0; I < View.Rows.Num() && I < Page.Items.Num(); ++I) { PaintRow(C, Page.Items[I], View.Rows[I], I); }
@@ -198,6 +199,6 @@ void FBSMerchantScreen::OnPaint(IBSMenuCanvas& C) const
 		const FBSMenuLayer Fade(C, FMath::Min(Left / 0.4f, 1.f));
 		C.Text(Cx, 866.f, Status, BSMenuDraw::Strong(22.f, bStatusBad ? BSMenuTint::Soft : BSMenuTint::GoldLight).Aligned(EBSMenuAlign::Center));
 	}
-	const float X = BSMenuDraw::KeyHintRight(C, Width - 96.f, 1020.f, View.CloseKey[Env.bPad ? 1 : 0], TEXT("Reprendre"));
-	BSMenuDraw::KeyHintRight(C, X - 36.f, 1020.f, Env.bPad ? TEXT("A") : TEXT("Entrée"), TEXT("Acheter"));
+	const float X = BSMenuDraw::KeyHintRight(C, Width - 96.f, 1020.f, View.CloseKey[Env.bPad ? 1 : 0], BS_TR("Reprendre"));
+	BSMenuDraw::KeyHintRight(C, X - 36.f, 1020.f, Env.bPad ? TEXT("A") : TEXT("Entrée"), BS_TR("Acheter"));
 }

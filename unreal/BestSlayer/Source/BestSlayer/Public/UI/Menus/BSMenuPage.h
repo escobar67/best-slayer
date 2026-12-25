@@ -7,6 +7,7 @@
 #include "UI/Menus/BSMenuCanvas.h"
 #include "UI/Menus/BSMenuTexts.h"
 #include "UI/Menus/BSTextFit.h"
+#include "Core/BSLangue.h"
 
 /** Commandes comprises par tous les menus ; le moteur y traduit clavier et manette (BSMenuWidget). */
 enum class EBSMenuInput : uint8
@@ -206,6 +207,8 @@ protected:
 	float Width = 1920.f;
 	/** Taille de texte pour laquelle les places sont calculées. */
 	float LaidScale = 1.f;
+	/** Langue dans laquelle les éléments sont écrits (BSLangue::Revision). */
+	int32 LaidLangue = 0;
 	float Time = 0.f;
 
 	/** Reconstruit les éléments (taille, état ou périphérique changés). */

@@ -1,4 +1,5 @@
 #include "UI/BSHudModels.h"
+#include "Core/BSLangue.h"
 
 #include <cmath>
 
@@ -284,23 +285,22 @@ FString FBSBossBarModel::GuardLabel() const
 {
 	if (OpenLeft > 0.f)
 	{
-		return TEXT("OUVERTE ! FRAPPE");
+		return BS_TR("OUVERTE ! FRAPPE");
 	}
 	if (GuardShown <= 0.01f)
 	{
 		return FString();
 	}
-	// Écrit à la française, sans zéro en trop : 0,1
+	// Sans zéro en trop : 0,1
 	const int32 Hundredths = FMath::RoundToInt(FMath::Clamp(GuardMult, 0.f, 1.f) * 100.f);
-	FString Label = TEXT("PROTÉGÉE · DÉGÂTS ×");
-	Label += FString::FromInt(Hundredths / 100);
+	FString Share = FString::FromInt(Hundredths / 100);
 	if (Hundredths % 100 != 0)
 	{
-		Label += TEXT(",");
-		Label += FString::FromInt(Hundredths % 100 / 10);
-		if (Hundredths % 10 != 0) { Label += FString::FromInt(Hundredths % 10); }
+		Share += BSLangue::Comma();
+		Share += FString::FromInt(Hundredths % 100 / 10);
+		if (Hundredths % 10 != 0) { Share += FString::FromInt(Hundredths % 10); }
 	}
-	return Label;
+	return BS_SAY("PROTÉGÉE · DÉGÂTS ×%s", Share);
 }
 
 void FBSBossBarModel::Update(float Current, float Max, float Dt)

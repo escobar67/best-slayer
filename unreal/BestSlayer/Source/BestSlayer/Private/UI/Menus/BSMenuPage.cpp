@@ -3,6 +3,7 @@
 #include "UI/BSComfort.h"
 #include "UI/Menus/BSKeyGlyph.h"
 #include "UI/Menus/BSMenuDraw.h"
+#include "Core/BSLangue.h"
 
 namespace BSMenuPageDetail
 {
@@ -179,8 +180,9 @@ void FBSMenuPage::Tick(float Dt, bool bInstant)
 void FBSMenuScreen::Resize(float NewWidth)
 {
 	const float Scale = BSComfort::Get().TextScale;
-	if (NewWidth > 0.f && (FMath::Abs(NewWidth - Width) > 0.5f || Page.Items.Num() == 0 || Scale != LaidScale))
+	if (NewWidth > 0.f && (FMath::Abs(NewWidth - Width) > 0.5f || Page.Items.Num() == 0 || Scale != LaidScale || LaidLangue != BSLangue::Revision()))
 	{
+		LaidLangue = BSLangue::Revision();
 		Width = NewWidth;
 		LaidScale = Scale;
 		Rebuild();

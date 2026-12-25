@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Core/BSLangue.h"
 
 /** Ce qu'un joueur a fait dans la partie d'équipe. */
 struct FBSTeamMate
@@ -106,12 +107,12 @@ namespace BSTeamDeeds
 	{
 		switch (Deed)
 		{
-		case EDeed::Rescue: return M.Revives == 1 ? FString(TEXT("A relevé un allié")) : FString(TEXT("A relevé ses alliés ")) + FString::FromInt(M.Revives) + FString(TEXT(" fois"));
-		case EDeed::Standing: return TEXT("Jamais au sol");
-		case EDeed::Damage: return Number + FString(TEXT(" dégâts"));
-		case EDeed::Kills: return Number + FString(M.Kills == 1 ? TEXT(" ennemi abattu") : TEXT(" ennemis abattus"));
+		case EDeed::Rescue: return M.Revives == 1 ? BS_TR("A relevé un allié") : BS_SAY("A relevé ses alliés %d fois", M.Revives);
+		case EDeed::Standing: return BS_TR("Jamais au sol");
+		case EDeed::Damage: return BS_SAY("%s dégâts", Number);
+		case EDeed::Kills: return M.Kills == 1 ? BS_SAY("%s ennemi abattu", Number) : BS_SAY("%s ennemis abattus", Number);
 		case EDeed::None: break;
 		}
-		return TEXT("A tenu sa place");
+		return BS_TR("A tenu sa place");
 	}
 }

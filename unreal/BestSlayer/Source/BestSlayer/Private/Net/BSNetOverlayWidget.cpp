@@ -20,6 +20,7 @@
 #include "Hero/Control/BSHeroViewComponent.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Match/BSMatchHud.h"
+#include "Match/BSHudWords.h"
 #include "Match/BSMatchPlay.h"
 #include "Net/BSNetGuestHud.h"
 #include "Net/BSNetSpace.h"
@@ -74,7 +75,7 @@ namespace BSNetOverlayImpl
 	/** Nom d'un allié ; à terre, ce qu'il attend et à quelle distance. */
 	FText PlateWords(const FString& Name, bool bDown, int32 FarM)
 	{
-		return Label(bDown ? FString::Printf(TEXT("%s, à relever · %d m"), *Name, FarM) : Name);
+		return Label(BSHudWords::Plate(Name, bDown, FarM));
 	}
 
 	/** S : taille du HUD choisie par le joueur comprise. */

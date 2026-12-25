@@ -155,7 +155,7 @@ private:
 	/** Dt : temps de jeu, nul en pause et ralenti avec le monde ; LiveDt : temps réel hors pause, pour les éclats et la carte. */
 	void WatchBoss(float Dt, float LiveDt);
 	static EBSHudPhase PhaseOf(const ABSMatchDirector& D);
-	void FeedSlot(int32 Index, const TCHAR* Name, const TCHAR* ActionId, float ReadyShare, bool bGauge, float Dt);
+	void FeedSlot(int32 Index, const FString& Name, const TCHAR* ActionId, float ReadyShare, bool bGauge, float Dt);
 
 	int32 PaintVitals(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer) const;
 	int32 PaintSlots(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer) const;

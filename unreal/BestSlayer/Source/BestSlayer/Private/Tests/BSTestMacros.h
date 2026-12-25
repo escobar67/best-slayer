@@ -19,9 +19,16 @@ namespace BSCloud
 	inline std::vector<FCase>& Cases() { static std::vector<FCase> C; return C; }
 	inline int& Failures() { static int F = 0; return F; }
 	inline const char*& Current() { static const char* C = ""; return C; }
+	/** Pendant le rejeu dans une autre langue (BSLangueProbe.h), les attentes écrites en français ne comptent pas. */
+	inline bool& Muted() { static bool B = false; return B; }
+	using FReplay = int (*)(const std::vector<FCase*>&);
+	inline FReplay& ReplayHook() { static FReplay H = nullptr; return H; }
+	using FDrew = bool& (*)();
+	inline FDrew& DrewHook() { static FDrew H = nullptr; return H; }
 	struct FRegister { FRegister(const char* N, std::function<void()> B) { Cases().push_back({N, B}); } };
 	inline void Fail(const char* What, const std::string& Detail)
 	{
+		if (Muted()) { return; }
 		++Failures();
 		std::printf("  ÉCHEC [%s] %s : %s\n", Current(), What, Detail.c_str());
 	}

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Core/BSLangue.h"
 #include "UI/Menus/BSMenuCatalog.h"
 #include "UI/Menus/BSMenuPage.h"
 
@@ -25,9 +26,9 @@ struct FBSMenuPicked
 	/** Il n'en reste aucun d'actif. */
 	bool IsAsh() const { return Burned > 0 && Burned >= Count; }
 	/** L'effet, précédé de ce que le Brasier en a pris ; mêmes mots que la fiche du héros. */
-	FString Told() const { return IsAsh() ? FString(TEXT("Brûlée : ne fait plus effet")) : Burned > 0 ? BurnedOf(Burned, Count) + TEXT(". ") + Description : Description; }
-	/** « 1 sur 3 brûlée ». */
-	static FString BurnedOf(int32 Lost, int32 Owned) { return FString::FromInt(Lost) + TEXT(" sur ") + FString::FromInt(Owned) + (Lost > 1 ? TEXT(" brûlées") : TEXT(" brûlée")); }
+	FString Told() const { return IsAsh() ? BS_TR("Brûlée : ne fait plus effet") : Burned > 0 ? BurnedOf(Burned, Count) + TEXT(" ") + Description : Description; }
+	/** « 1 sur 3 brûlée. » */
+	static FString BurnedOf(int32 Lost, int32 Owned) { return Lost > 1 ? BS_SAY("%d sur %d brûlées.", Lost, Owned) : BS_SAY("%d sur %d brûlée.", Lost, Owned); }
 };
 
 /** Une stat mise en avant, écrite comme dans la fiche du héros. Sign : 1 aide le héros, −1 le gêne, 0 inchangée. */

@@ -1,4 +1,6 @@
 #include "Net/BSNetMessages.h"
+
+#include "Core/BSLangue.h"
 #include "Hero/Common/BSFlatJson.h"
 #include "Net/BSNetWire.h"
 
@@ -232,7 +234,7 @@ FString BSNetName::Clean(const FString& Typed)
 
 FString BSNetName::Shown(const FString& Name, int32 Slot)
 {
-	return Name.IsEmpty() ? FString(TEXT("J")) + FString::FromInt(Slot) : Name;
+	return Name.IsEmpty() ? BS_SAY("J%d", Slot) : Name;
 }
 
 void FBSNetLobby::Write(FBSNetWriter& W) const

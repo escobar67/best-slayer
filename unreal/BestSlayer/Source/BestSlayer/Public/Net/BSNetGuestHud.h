@@ -120,7 +120,7 @@ private:
 	void WatchSight(const FBSNetGuestWorld& World, bool bDown, float Dt);
 	bool IsFoeAimed(const UBSMatchHeroRig& Rig) const;
 	void WatchThreats(const FBSNetGuestWorld& World, bool bDown);
-	void Feed(int32 Index, const TCHAR* Name, const TCHAR* ActionId, float ReadyShare, bool bGauge, float Dt);
+	void Feed(int32 Index, const FString& Name, const TCHAR* ActionId, float ReadyShare, bool bGauge, float Dt);
 	float HudAlpha() const { return Fade.Alpha() * HudOpacity * ShownK * (1.f - Entry.Bands) * (1.f - Covered); }
 	FLinearColor Danger(const FLinearColor& C) const;
 

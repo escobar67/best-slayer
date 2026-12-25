@@ -109,6 +109,7 @@ private:
 	float SafeRefresh = 0.f;
 	/** Nom et épithète du boss (bosses.json), lus quand il apparaît. */
 	FText BossName;
+	int32 BossLangue = -1; // langue dans laquelle ces deux noms sont écrits
 	FText BossEpithet;
 
 	TWeakObjectPtr<ABSWaveDirector> Director;

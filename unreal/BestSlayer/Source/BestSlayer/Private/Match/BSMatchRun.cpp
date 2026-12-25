@@ -1,6 +1,7 @@
 // Partie complète en logique pure : enchaînement de match_server.gd et wave_manager.gd autour de FBSWaveFlow.
 
 #include "Match/BSMatchRun.h"
+#include "Core/BSLangue.h"
 
 #include "Waves/BSWaveCompose.h"
 #include "Core/BSRunSave.h"
@@ -559,7 +560,7 @@ bool FBSMatchRun::IsInteractTaken(int32 Slot) const
 FString FBSMatchRun::BuyFromMerchant(int32 Slot, int32 Index)
 {
 	const FBSEventHero* Hero = FindHero(Slot);
-	return Hero && !State.IsOver() ? Events.Buy(*Hero, Index) : FString(TEXT("Acheteur absent de la partie"));
+	return Hero && !State.IsOver() ? Events.Buy(*Hero, Index) : FString(BS_N("Acheteur absent de la partie"));
 }
 
 FVector2D FBSMatchRun::SafePoint(int32 Slot, const TArray<FVector2D>& Enemies, const TArray<FVector2D>& Hazards, const IBSWaveGround* Ground) const

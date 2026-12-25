@@ -1,0 +1,203 @@
+# Textes anglais propres à Unreal : leçons des ennemis, départ et retour d'un joueur, épreuves au salon, bilan d'équipe. Le français est la clé. Mode d'emploi : ../README.md
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Un joueur est parti"
+msgstr "A player left"
+
+msgid "L'équipe se complète"
+msgstr "A player is back"
+
+msgid "Le boss s'adapte à l'équipe : sa barre ne bouge pas"
+msgstr "The boss adapts to your team. Its health bar stays put"
+
+msgid "Brûlée : ne fait plus effet. Elle compte encore pour tes transformations."
+msgstr "Burned: no longer works, but still counts toward your transformations."
+
+msgid "Brûlée : ne fait plus effet"
+msgstr "Burned: no longer works"
+
+msgid "%d sur %d brûlées."
+msgstr "%d of %d burned."
+
+msgid "%d sur %d brûlée."
+msgstr "%d of %d burned."
+
+msgid "Retour à l'équipe"
+msgstr "Back to the team"
+
+msgid "L'hôte choisit. Gagne, et ces poinçons sont pour toi aussi."
+msgstr "The host chooses. Win, and these stamps are yours too."
+
+msgid "Coche ce que l'équipe va subir. Chacun gagne les poinçons."
+msgstr "Pick what your team will endure. Everyone earns the stamps."
+
+msgid "À terre, plus de retour tout seul : il faut qu'un allié te relève."
+msgstr "No more getting up on your own: an ally has to revive you."
+
+msgid "Se choisit au salon"
+msgstr "Chosen in the lobby"
+
+msgid "les épreuves"
+msgstr "the trials"
+
+msgid "Épreuves"
+msgstr "Trials"
+
+msgid "Il lui restait %s"
+msgstr "%s health left"
+
+msgid "Ensemble"
+msgstr "Together"
+
+msgid "Équipier"
+msgstr "Teammate"
+
+msgid "%s (toi)"
+msgstr "%s (you)"
+
+msgid "%s a fini ta dernière partie."
+msgstr "%s ended your last run."
+
+msgid "Faucheur"
+msgstr "Reaper"
+
+msgid "Un Faucheur"
+msgstr "A Reaper"
+
+msgid "Il fonce tout droit : esquive de côté, puis frappe."
+msgstr "It charges in a straight line: dodge sideways, then strike."
+
+msgid "Tireur"
+msgstr "Shooter"
+
+msgid "Un Tireur"
+msgstr "A Shooter"
+
+msgid "Son orbe file droit : décale-toi dès que son canon recule."
+msgstr "Its orb flies straight: sidestep as soon as its cannon recoils."
+
+msgid "Tank"
+msgstr "Tank"
+
+msgid "Un Tank"
+msgstr "A Tank"
+
+msgid "Son bouclier ne couvre que l'avant : passe dans son dos."
+msgstr "Its shield only covers the front: get behind it."
+
+msgid "Pétard"
+msgstr "Firecracker"
+
+msgid "Un Pétard"
+msgstr "A Firecracker"
+
+msgid "Tue-le de loin, ou sors de sa zone avant la fin de la mèche."
+msgstr "Kill it from afar, or leave its blast area before the fuse runs out."
+
+msgid "Fissureur"
+msgstr "Fissurer"
+
+msgid "Un Fissureur"
+msgstr "A Fissurer"
+
+msgid "Quand il plonge, bouge : la fissure s'ouvre où tu étais."
+msgstr "When it burrows, move: the fissure opens where you were standing."
+
+msgid "Soigneur"
+msgstr "Healer"
+
+msgid "Un Soigneur"
+msgstr "A Healer"
+
+msgid "Tue-le en premier : il soigne les autres, et son fil rouge blesse."
+msgstr "Kill it first: it heals the others, and its red thread hurts."
+
+msgid "Volant"
+msgstr "Flyer"
+
+msgid "Un Volant"
+msgstr "A Flyer"
+
+msgid "Il pique tout droit : esquive, puis frappe-le au sol."
+msgstr "It swoops in a straight line: dodge, then hit it on the ground."
+
+msgid "Un Arpenteur"
+msgstr "A Surveyor"
+
+msgid "Il coupe le tracé de ton esquive : fais un pas de côté après."
+msgstr "It cuts across your dodge: take a step to the side afterwards."
+
+msgid "Un Bourdon"
+msgstr "A Tollbell"
+
+msgid "Ne le martèle pas : laisse-le se taire, puis cogne."
+msgstr "Don't hammer it: let it go quiet, then hit hard."
+
+msgid "Un Glaneur"
+msgstr "A Gleaner"
+
+msgid "Il jette les morts : frappe sa hotte, dans son dos."
+msgstr "It throws the dead: hit the basket on its back."
+
+msgid "Contremaître"
+msgstr "Foreman"
+
+msgid "Crochet raté, il reste planté : c'est là qu'il faut frapper."
+msgstr "When his hook misses, he's stuck in place: strike then."
+
+msgid "Mère-Crachat"
+msgstr "Spitmother"
+
+msgid "Quand sa visée se fige, quitte la ligne. Casse vite ses œufs."
+msgstr "When her aim locks, get off the line. Break her eggs fast."
+
+msgid "Grand Recycleur"
+msgstr "Great Recycler"
+
+msgid "Saute ses ondes, et frappe-le quand sa mâchoire se coince."
+msgstr "Jump over his shockwaves, and strike when his jaw jams."
+
+msgid "Astrarique"
+msgstr "Astrarique"
+
+msgid "Fermée, elle encaisse tout : garde tes gros coups pour l'ouverture."
+msgstr "Closed, it shrugs everything off: save your big hits for when it opens."
+
+msgid "%s t'a eu. %s"
+msgstr "%s got you. %s"
+
+msgid "À partir d'ici : des Élites"
+msgstr "From here on: Elites"
+
+msgid "%s t'a eu la dernière fois. %s"
+msgstr "%s got you last time. %s"
+
+msgid "À partir d'ici : %s"
+msgstr "From here on: %s"
+
+msgid "A relevé un allié"
+msgstr "Revived an ally"
+
+msgid "A relevé ses alliés %d fois"
+msgstr "Revived allies %d times"
+
+msgid "Jamais au sol"
+msgstr "Never went down"
+
+msgid "%s dégâts"
+msgstr "%s damage"
+
+msgid "%s ennemi abattu"
+msgstr "%s enemy killed"
+
+msgid "%s ennemis abattus"
+msgstr "%s enemies killed"
+
+msgid "A tenu sa place"
+msgstr "Held their ground"
+
+msgid "Trois chutes, et te revoilà. Tiens, c'est la carte que je gardais pour un vainqueur : elle te rend de la vie. Prends-la d'avance."
+msgstr "Three falls, and here you are again. Take this card, I was keeping it for a winner: it gives you health back. Have it early."

@@ -1,4 +1,5 @@
 #include "Core/BSCoreMenuBridge.h"
+#include "Core/BSLangue.h"
 #include "Core/BSProfileSubsystem.h"
 #include "Core/BSSettingsSubsystem.h"
 #include "CoreGlobals.h"
@@ -16,7 +17,7 @@ namespace BSCoreMenuBridgeEngine
 		const auto Known = Names.find(Id);
 		if (Known != Names.end())
 		{
-			return Known->second;
+			return BSLangue::Tr(Known->second);
 		}
 		FString Name = BSSaveJson::FromUtf8(Id);
 		std::string Text;
@@ -29,7 +30,7 @@ namespace BSCoreMenuBridgeEngine
 			Name = BSSaveJson::FromUtf8(Hero["name"].AsText());
 		}
 		Names[Id] = Name;
-		return Name;
+		return BSLangue::Tr(Name);
 	}
 
 	void ReadKey(const TCHAR* Name, float& V) { GConfig->GetFloat(OldSection, Name, V, GGameUserSettingsIni); }
@@ -83,7 +84,7 @@ FBSMenuMachine BSCoreMenuBridge::MachineFor(const UBSSettingsSubsystem& Owner)
 	Out.bRays = Reading.bRays;
 	if (Reading.Gpu >= 0.f)
 	{
-		Out.Bench = FString::Printf(TEXT("Carte : %d. Processeur : %d. Une\u00A0RTX\u00A03070\u00A0fait\u00A0environ\u00A0500."), FMath::RoundToInt(Reading.Gpu), FMath::RoundToInt(Reading.Cpu));
+		Out.Bench = BS_SAY("Carte : %d. Processeur : %d. Une RTX 3070 fait environ 500.", FMath::RoundToInt(Reading.Gpu), FMath::RoundToInt(Reading.Cpu));
 	}
 	if (Rules.Tiers.Num() > 0)
 	{

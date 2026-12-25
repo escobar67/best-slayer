@@ -1,4 +1,5 @@
 #include "UI/Hud/BSRunHudCaptions.h"
+#include "Core/BSLangue.h"
 
 #include "UI/BSComfort.h"
 #include "UI/Hud/BSRunHudBoard.h"
@@ -85,8 +86,8 @@ FString FBSRunHudCaptions::Side(float TurnDeg)
 {
 	const float Off = FMath::Abs(TurnDeg);
 	if (Off < 35.f) { return FString(); }
-	if (Off > 140.f) { return FString(TEXT("derrière")); }
-	return FString(TurnDeg < 0.f ? TEXT("à gauche") : TEXT("à droite"));
+	if (Off > 140.f) { return BS_TR("derrière"); }
+	return (TurnDeg < 0.f ? BS_TR("à gauche") : BS_TR("à droite"));
 }
 
 void FBSRunHudCaptions::Paint(IBSMenuCanvas& C, float X, float Bottom, const FVector& Ear, float YawDeg, float Alpha, float Ceiling) const

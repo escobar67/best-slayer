@@ -94,7 +94,7 @@
 		},
 		"coop_hint": {
 			"title": "À plusieurs",
-			"text": "Son grappin tient un allié ? Frappez la machine : le treuil lâche."
+			"text": "Son grappin tient un allié ? Frappe la machine : le treuil lâche."
 		},
 		"model": {
 			"clip_alias": {
@@ -472,7 +472,7 @@
 		},
 		"coop_hint": {
 			"title": "À plusieurs",
-			"text": "Prenez-le en tenaille : frappé de deux côtés à la fois, il se disloque."
+			"text": "Prends-le en tenaille avec un allié : frappé des deux côtés, il se disloque."
 		},
 		"pincer": {
 			"window": 1.0,
@@ -637,7 +637,7 @@
 		},
 		"coop_hint": {
 			"title": "À plusieurs",
-			"text": "Frappez-la de deux côtés opposés à la fois : sa garde s'ouvre."
+			"text": "Frappe-la avec un allié, chacun d'un côté : sa garde s'ouvre."
 		},
 		"pincer": {
 			"window": 1.0,

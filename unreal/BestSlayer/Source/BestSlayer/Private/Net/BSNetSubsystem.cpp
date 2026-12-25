@@ -36,6 +36,7 @@
 #include "UI/Menus/BSMenuHubActor.h"
 #include "UI/Menus/BSMenuSubsystem.h"
 #include "UI/Menus/BSMenuTransit.h"
+#include "Core/BSLangue.h"
 
 namespace BSNetSubsystemImpl
 {
@@ -615,15 +616,13 @@ FString UBSNetSubsystem::Phrase(const FBSNetNotice& Notice)
 {
 	using EKind = FBSNetNotice::EKind;
 	const FString Who = NameOf(Notice.Slot);
-	// Clés à ajouter à fr.po et en.po ; d'ici là, la phrase écrite ici
-	const auto Say = [this](const TCHAR* Key, const TCHAR* Text) { return GetTexts().Has(Key) ? GetTexts().Get(Key) : FString(Text); };
 	switch (Notice.Kind)
 	{
-	case EKind::PlayerJoined: return Who + Say(TEXT("net.say.joined"), TEXT(" rejoint le salon"));
-	case EKind::PlayerBack: return Who + Say(TEXT("net.say.back"), TEXT(" est de retour"));
+	case EKind::PlayerJoined: return BS_SAY("%s rejoint le salon", Who);
+	case EKind::PlayerBack: return BS_SAY("%s est de retour", Who);
 	case EKind::PlayerCut: return Who + TEXT(" · ") + GetTexts().Get(TEXT("hud.ally.absent"));
-	case EKind::PlayerLeft: return Who + Say(TEXT("net.say.left"), TEXT(" quitte la partie"));
-	case EKind::Resumed: return Say(TEXT("net.say.resumed"), TEXT("Connexion rétablie"));
+	case EKind::PlayerLeft: return BS_SAY("%s quitte la partie", Who);
+	case EKind::Resumed: return BS_TR("Connexion rétablie");
 	case EKind::LaunchDropped: return FString(); // dit par le salon
 	case EKind::Refused:
 	case EKind::Closed:
@@ -728,7 +727,7 @@ void UBSNetSubsystem::ShowOverlay()
 	Fresh->AddToViewport(BSNetSubsystemImpl::MatchZ);
 	if (HostSession.IsValid() && GetState() == EBSNetState::Loading && HostSession->GetSetup().Options.IsPvp())
 	{
-		Fresh->Say(TEXT("La partie commence dès que tout le monde a chargé."), 0); // au Débordement, personne ne bouge avant
+		Fresh->Say(BS_TR("La partie commence dès que tout le monde a chargé."), 0); // au Débordement, personne ne bouge avant
 	}
 	Overlay = Fresh;
 }

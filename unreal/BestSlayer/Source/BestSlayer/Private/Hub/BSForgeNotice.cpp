@@ -1,6 +1,7 @@
 #include "Hub/BSForgeNotice.h"
 
 #include "UI/Menus/BSMenuDraw.h"
+#include "Core/BSLangue.h"
 
 namespace BSForgeNoticeDetail
 {
@@ -18,7 +19,7 @@ namespace BSForgeNoticeDetail
 
 FString FBSForgeNotice::SubLine(const FBSMenuTexts& Texts) const
 {
-	return bCanPay ? FString(TEXT("Forger maintenant")) : Texts.Get(TEXT("forge.screen_title"));
+	return bCanPay ? BS_TR("Forger maintenant") : Texts.Get(TEXT("forge.screen_title"));
 }
 
 void FBSForgeNotice::Tick(float Dt)

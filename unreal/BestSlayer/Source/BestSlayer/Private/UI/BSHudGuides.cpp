@@ -1,4 +1,5 @@
 #include "BSHudGuides.h"
+#include "Core/BSLangue.h"
 
 #include "Camera/PlayerCameraManager.h"
 #include "Core/BSProfileSubsystem.h"
@@ -189,7 +190,7 @@ int32 BSHudGuides::Paint(const FGeometry& Geo, FSlateWindowElementList& Out, int
 			FVector2D Unused;
 			if (!G.Title.IsEmpty() && !AimAt(PC, G.At + FVector(0.f, 0.f, NameUpCm), Aspect, 1.f, Unused, &Spot))
 			{
-				TextCentered(Out, Layer + 1, Geo, Spot.X * Screen.X, FMath::Max(Spot.Y * Screen.Y, NameTopPx * S), Label(G.Title), TitleF, WithAlpha(G.Color, A), 2.f * S);
+				TextCentered(Out, Layer + 1, Geo, Spot.X * Screen.X, FMath::Max(Spot.Y * Screen.Y, NameTopPx * S), Label(BSLangue::ShowKept(G.Title)), TitleF, WithAlpha(G.Color, A), 2.f * S);
 			}
 			continue;
 		}
@@ -243,10 +244,13 @@ float BSHudGuides::PaintComing(const FGeometry& Geo, FSlateWindowElementList& Ou
 	// Gris sur un ciel de crépuscule, la règle ne se lisait pas : ivoire, sur un voile d'encre
 	const FText Words = BSHudGuidesImpl::Label(Rule);
 	const FSlateFontInfo RuleF = Readable(Look.Body, 19.f, Look.S, Look.BasePx);
-	const FVector2f Size = Measure(Words, RuleF);
-	BSHudGuidesImpl::InkVeil(Geo, Out, Layer, Top + 34.f * Look.S, Size.X, Size.Y, Look.S, Alpha);
-	TextCentered(Out, Layer + 1, Geo, Cx, Top + 34.f * Look.S, Words, RuleF, WithAlpha(Palette::Ivory, 0.9f * Alpha), 2.f * Look.S);
-	return 66.f * Look.S;
+	// En très gros texte ou en 4:3, deux lignes plutôt qu'une phrase hors de l'écran
+	const float Room = static_cast<float>(Geo.GetLocalSize().X) * 0.86f;
+	const int32 Rows = FMath::Clamp(WrapLines(Rule, RuleF, Room).Num(), 1, 2);
+	const float High = LineHeight(RuleF, 1.3f) * static_cast<float>(Rows);
+	BSHudGuidesImpl::InkVeil(Geo, Out, Layer, Top + 34.f * Look.S, FMath::Min(Room, Measure(Words, RuleF).X), High, Look.S, Alpha);
+	WrappedCentered(Out, Layer + 1, Geo, Cx, Top + 34.f * Look.S, Room, Rule, RuleF, WithAlpha(Palette::Ivory, 0.9f * Alpha), 1.3f, 2);
+	return High + 40.f * Look.S;
 }
 
 float BSHudGuides::PaintEvent(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float Top, const FString& Line, bool bUrgent, const FStyle& Look)
@@ -271,7 +275,7 @@ void BSHudGuides::PaintStreak(const FGeometry& Geo, FSlateWindowElementList& Out
 	const float A = Look.Alpha;
 	const float Right = Geo.GetLocalSize().X - 40.f * S;
 	// Ivoire : l'or reste aux récompenses. Dessous, le bonus et le temps qui reste pour la prolonger
-	const FText Words = Label(FString::Printf(TEXT("Série %d"), Streak));
+	const FText Words = Label(BS_LIVE("Série %d", Streak));
 	const FSlateFontInfo StreakF = Readable(Look.Title, 28.f, S, Look.BasePx);
 	Text(Out, Layer, Geo, FVector2f(Right - Measure(Words, StreakF).X, 60.f * S), Words, StreakF, WithAlpha(Palette::Ivory, A));
 	const float Wide = 130.f * S;
@@ -281,7 +285,7 @@ void BSHudGuides::PaintStreak(const FGeometry& Geo, FSlateWindowElementList& Out
 	const int32 Bonus = FMath::RoundToInt(BSMatchRules::StreakDamageBonus(Streak) * 100.f);
 	if (Bonus > 0)
 	{
-		const FText More = Label(FString::Printf(TEXT("+%d %% de dégâts"), Bonus));
+		const FText More = Label(BS_LIVE("+%d %% de dégâts", Bonus));
 		const FSlateFontInfo MoreF = Readable(Look.Body, 18.f, S, Look.BasePx);
 		Text(Out, Layer, Geo, FVector2f(Right - Measure(More, MoreF).X, 108.f * S), More, MoreF, WithAlpha(Palette::Steel, A));
 	}

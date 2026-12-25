@@ -1,4 +1,5 @@
 #include "UI/Menus/BSMenuLoading.h"
+#include "Core/BSLangue.h"
 
 #include "Hero/Common/BSFlatJson.h"
 #include "Enemies/BSBestiaryLines.h"
@@ -208,8 +209,8 @@ void FBSMenuPassage::Paint(IBSMenuCanvas& C, const FBSMenuTexts& Texts, double N
 		const FBSMenuLayer TipLayer(C, TipAlpha);
 		const float TipW = FMath::Min(ColW, Right - X - 260.f);
 		const BSBestiaryLines::FLesson* Foe = TipNo == BSMenuLoading::FoeLesson ? BSBestiaryLines::Lesson(Card.LastFoe) : nullptr;
-		const FString Told = Foe ? FString(Foe->Rule) : BSMenuLoading::TipLine(Texts, TEXT("tip"), TipNo);
-		const FString Quip = Foe ? FString(Foe->Name) + FString(TEXT(" a fini ta dernière partie.")) : BSMenuLoading::TipLine(Texts, TEXT("quip"), TipNo);
+		const FString Told = Foe ? BSLangue::Tr(FString(Foe->Rule)) : BSMenuLoading::TipLine(Texts, TEXT("tip"), TipNo);
+		const FString Quip = Foe ? BS_SAY("%s a fini ta dernière partie.", BSLangue::Tr(FString(Foe->Name))) : BSMenuLoading::TipLine(Texts, TEXT("quip"), TipNo);
 		const float Next = C.Paragraph(X, 904.f, TipW, Told, BSMenuDraw::Body(23.f, Ink), 31.f, 4);
 		if (Next < 1040.f) { C.TextFit(X, Next + 6.f, TipW, Quip, BSMenuDraw::Body(20.f, Dim)); }
 	}
@@ -246,21 +247,21 @@ FString BSMenuLoading::TipLine(const FBSMenuTexts& Texts, const TCHAR* Kind, int
 {
 	if (No == ReboundTip)
 	{
-		return FString(Kind) == TEXT("tip") ? TEXT("Frappe au rebond : un seul clic juste après l'impact chauffe ton arme.")
-			: TEXT("Marteler, c'est pour les forgerons pressés.");
+		return FString(Kind) == TEXT("tip") ? BS_TR("Frappe au rebond : un seul clic juste après l'impact chauffe ton arme.")
+			: BS_TR("Marteler, c'est pour les forgerons pressés.");
 	}
 	if (No == LockTip)
 	{
-		return FString(Kind) == TEXT("tip") ? TEXT("Fixe une cible : la caméra la garde en vue. Sa touche est dans Commandes.")
-			: TEXT("Quitter un boss des yeux, c'est lui faire un cadeau.");
+		return FString(Kind) == TEXT("tip") ? BS_TR("Fixe une cible : la caméra la garde en vue. Sa touche est dans Commandes.")
+			: BS_TR("Quitter un boss des yeux, c'est lui faire un cadeau.");
 	}
 	static const TCHAR* const FoeTips[][2] = {
-		{TEXT("L'Arpenteur coupe le tracé de ton esquive : sors de la ligne aussitôt."), TEXT("Il mesure, puis il découpe. Un métier.")},
-		{TEXT("Bourdon : tais-toi un instant, ton coup suivant cogne plus fort."), TEXT("Une cloche, ça se respecte. Ou ça se vend au poids.")},
-		{TEXT("Tue le Glaneur d'abord, par le dos : ce qui meurt près de lui l'arme."), TEXT("Rien ne se perd. Surtout pas toi.")}};
+		{BS_N("L'Arpenteur coupe le tracé de ton esquive : sors de la ligne aussitôt."), BS_N("Il mesure, puis il découpe. Un métier.")},
+		{BS_N("Bourdon : tais-toi un instant, ton coup suivant cogne plus fort."), BS_N("Une cloche, ça se respecte. Ou ça se vend au poids.")},
+		{BS_N("Tue le Glaneur d'abord, par le dos : ce qui meurt près de lui l'arme."), BS_N("Rien ne se perd. Surtout pas toi.")}};
 	if (No >= FoeTip && No <= LastTip)
 	{
-		return FoeTips[No - FoeTip][FString(Kind) == TEXT("tip") ? 0 : 1];
+		return BSLangue::Tr(FString(FoeTips[No - FoeTip][FString(Kind) == TEXT("tip") ? 0 : 1]));
 	}
 	return Texts.Get(FString(TEXT("loading.")) + Kind + TEXT(".") + FString::FromInt(No));
 }
