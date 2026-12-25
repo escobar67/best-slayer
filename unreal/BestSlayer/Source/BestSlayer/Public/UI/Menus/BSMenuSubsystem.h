@@ -26,7 +26,7 @@ class UBSMenuWidget;
 struct FBSMenuLoadCard;
 
 /** Écran ouvert, du plus ancien au plus récent : les options et les crédits se posent par-dessus et rendent la main. */
-enum class EBSMenuScreenKind : uint8 { Home, Pause, End, Options, Credits, Records, Guide, Online, Reconnect,
+enum class EBSMenuScreenKind : uint8 { Home, Pause, End, Options, Credits, Records, Hearth, Guide, Online, Reconnect,
 	/** Écran d'un autre système (la forge) : ses demandes lui reviennent. */
 	Guest };
 
@@ -195,6 +195,13 @@ private:
 	/** Instant (horloge du hub) où la jauge s'est vidée ; négatif : pleine ou jamais remplie. */
 	float UltSpentAt = -1.f;
 	bool bUltSeenFull = false;
+	/** La Veilleuse a déjà parlé depuis l'arrivée au hub. */
+	bool bHubGreeted = false;
+	/** Une partie vient de finir : ce qu'elle a rallumé reste à montrer au hub. */
+	bool bFreshGain = false;
+	/** Corps qui porte déjà la lueur choisie au Foyer. */
+	TWeakObjectPtr<APawn> GlowOn;
+	void DressGlow();
 	/** Touche qui vient de fermer le dernier écran, encore tenue : sa répétition ne rouvre rien. */
 	FKey ClosingKey;
 	double ClosingAt = 0.0;

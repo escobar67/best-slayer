@@ -204,6 +204,8 @@ public:
 	/** Partie de Débordement suivie ; nulle dans les autres modes. */
 	ABSNetPvpGuestDirector* GetDuel() const { return Duel.Get(); }
 	void TellOfferShown(bool bShown);
+	/** Grande annonce chez ce joueur seul. */
+	void TellPlayer(const FString& Title, const FString& Sub);
 	/** Offre que l'écran montre ou va montrer (0 : aucune) : une récompense de boss qui arrive se range derrière elle. */
 	void PinOffer(int32 Id) { PinnedOffer = Id; }
 	/** Offre dont le choix attend la réponse de l'hôte ; 0 : aucune. */

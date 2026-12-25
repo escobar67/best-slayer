@@ -70,6 +70,7 @@ void ABSMatchGameMode::InitGame(const FString& MapName, const FString& Options, 
 	WantedArena = ReadChoice(Options, TEXT("BSMap"));
 	Difficulty = ReadChoice(Options, TEXT("BSDifficulty"));
 	Mutators = ReadChoice(Options, TEXT("BSMutators"));
+	Epreuves = ReadChoice(Options, TEXT("BSEpreuves"));
 	bTeamPlay = UGameplayStatics::HasOption(Options, TEXT("BSTeam"));
 	bHeroInAddress = UGameplayStatics::HasOption(Options, TEXT("BSHero"));
 	bResume = UGameplayStatics::HasOption(Options, TEXT("BSResume"));
@@ -147,6 +148,7 @@ void ABSMatchGameMode::StartPlay()
 	Spawned->Difficulty = Difficulty;
 	Spawned->Seed = MatchSeed;
 	Spawned->Mutators = Mutators;
+	Spawned->Epreuves = Epreuves;
 	Spawned->bTeamPlay = bTeamPlay;
 	Spawned->bResume = bResume;
 	Spawned->bHold = bHoldRun;

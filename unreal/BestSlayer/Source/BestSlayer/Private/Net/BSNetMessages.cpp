@@ -404,6 +404,8 @@ void FBSNetRun::Write(FBSNetWriter& W) const
 	W.I32(MaxStreak);
 	W.I32(BossesKilled);
 	W.F32(BestBossS);
+	W.U8(Killer);
+	W.U8(Bosses);
 }
 
 void FBSNetRun::Read(FBSNetReader& R)
@@ -417,12 +419,15 @@ void FBSNetRun::Read(FBSNetReader& R)
 	MaxStreak = FMath::Max(R.I32(), 0);
 	BossesKilled = FMath::Max(R.I32(), 0);
 	BestBossS = BSNetMessagesImpl::Positive(R);
+	Killer = R.U8();
+	Bosses = R.U8();
 }
 
 bool FBSNetRun::operator==(const FBSNetRun& O) const
 {
 	return Wave == O.Wave && Kills == O.Kills && Damage == O.Damage && Level == O.Level && RespawnsUsed == O.RespawnsUsed
-		&& DurationS == O.DurationS && MaxStreak == O.MaxStreak && BossesKilled == O.BossesKilled && BestBossS == O.BestBossS;
+		&& DurationS == O.DurationS && MaxStreak == O.MaxStreak && BossesKilled == O.BossesKilled && BestBossS == O.BestBossS
+		&& Killer == O.Killer && Bosses == O.Bosses;
 }
 
 void FBSNetHeroSave::Write(FBSNetWriter& W) const

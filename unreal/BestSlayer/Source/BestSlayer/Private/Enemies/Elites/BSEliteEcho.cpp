@@ -5,6 +5,7 @@
 #include "Components/SceneComponent.h"
 #include "Data/BSGameDataTypes.h"
 #include "Engine/World.h"
+#include "Enemies/BSEnemyBase.h"
 #include "GameFramework/Pawn.h"
 #include "Net/BSNetFixedZone.h"
 #include "PvP/BSHeroRoster.h"
@@ -36,6 +37,7 @@ ABSEliteEcho* ABSEliteEcho::Leave(UWorld* World, const FBSEliteEchoSpec& Spec, A
 	{
 		Cut->Echo = Spec;
 		Cut->SourceActor = SourceElite;
+		Cut->SourceId = BSEnemyWorld::IdOf(SourceElite);
 		Cut->FinishSpawning(Xf);
 	}
 	return Cut;
@@ -148,6 +150,7 @@ void ABSEliteEcho::Strike()
 		Packet.bArea = true;
 		Packet.Tag = TEXT("hazard");
 		Packet.Source = SourceActor;
+		Packet.SourceId = SourceId;
 		Hero->ReceiveEnemyHit(Packet);
 	}
 }

@@ -8,6 +8,7 @@
 		{ "racine": "assets", "motifs": ["models/pvp/prp_fanal.glb"], "pour": "Fanal du Débordement, lu tel quel" },
 		{ "racine": "projet", "motifs": ["Data/*.json"], "vital": true, "pour": "présentation, effets, sons" },
 		{ "racine": "projet", "motifs": ["Data/reglages/**/*.json"], "vital": true, "peut_etre_vide": true, "pour": "réglages propres à Unreal" },
+		{ "racine": "projet", "motifs": ["Data/gaits/*.json"], "vital": true, "pour": "allures fabriquées (course de Brèche)" },
 		{ "racine": "projet", "motifs": ["Data/forge/*.png"], "pour": "planches de la forge" },
 		{ "racine": "projet", "motifs": ["Data/cards/*.png"], "pour": "images des cartes propres à Unreal" },
 		{ "racine": "projet", "motifs": ["Fonts/*.ttf"], "pour": "polices du jeu" },
@@ -45,6 +46,7 @@
 		"FBSPvpOutlineLook::File": "projet:Data/*.json",
 		"FString(TEXT(\"Fonts/\")) + File": "projet:Fonts/*.ttf",
 		"Named.Replace(TEXT(\"res://assets/\"), TEXT(\"\"))": "assets:ui/fonts/*-OFL.txt",
+		"TEXT(\"Data/gaits/\") + Out->Config.GaitData + TEXT(\".json\")": "projet:Data/gaits/*.json",
 		"Path": "assets:ui/**/*.png",
 		"Relative.RightChop(Outside.Len())": "projet:Data/forge/*.png",
 		"FString(TEXT(\"ui/\")) + Relative": "assets:ui/**/*.png"

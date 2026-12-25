@@ -22,6 +22,7 @@ Private/Waves/BSWaveSchedule.cpp
 Private/Match/BSMatchRules.cpp
 Private/Match/BSMatchState.cpp
 Private/Match/BSMatchEvents.cpp
+Private/Match/BSMatchTwist.cpp
 Private/Match/BSMatchRun.cpp
 Private/Tests/BSMatchRunTest.cpp
 Private/Core/BSSaveJson.cpp

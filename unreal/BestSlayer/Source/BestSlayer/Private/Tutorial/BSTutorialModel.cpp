@@ -328,6 +328,13 @@ FString BSTutorial::Phrase(const FBSMenuTexts& Texts, const FString& Key)
 	return Texts.Get(Key);
 }
 
+FString BSTutorial::ReservePhrase(bool bPad)
+{
+	const FString Open = KeyName(TEXT("open_offer"), bPad);
+	return IsUnset(Open) ? FString(TEXT("Tes prochaines cartes t'attendront. Donne une touche à la réserve dans les options."))
+		: FBSMenuTexts::Fill(TEXT("Tes prochaines cartes t'attendront ici. [%s] les ouvre quand tu veux, même en plein combat."), {Open});
+}
+
 FString BSTutorial::CardPhrase(const FBSMenuTexts& Texts, const FString& Key, bool bReserve, bool bPad)
 {
 	if (bReserve && Key == FString(TEXT("tuto.cards.what")))

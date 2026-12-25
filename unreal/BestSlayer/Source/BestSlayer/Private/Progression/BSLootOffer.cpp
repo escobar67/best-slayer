@@ -225,8 +225,10 @@ TArray<FBSItemDef> BSLootOffer::RollChoices(const FBSItemCatalog& Catalog, const
 	}
 	TArray<FBSItemDef> Items = Catalog.ItemsForHero(Request.HeroId);
 	const TArray<FString>& Excluded = Request.ExcludedStats;
-	Items.RemoveAll([&Excluded](const FBSItemDef& Item)
+	const TArray<FString>& NotYet = Request.LockedItems;
+	Items.RemoveAll([&Excluded, &NotYet](const FBSItemDef& Item)
 	{
+		if (NotYet.Contains(Item.Id)) { return true; }
 		for (const FString& Key : Excluded)
 		{
 			if (Item.HasStat(Key)) { return true; }

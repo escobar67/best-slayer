@@ -143,6 +143,9 @@ public:
 	bool bAutoPick = false;
 	/** Seules les gemmes d'XP tombent, ni or ni matériaux : le mode les partage lui-même (DropLoot). À poser avant BeginRun. */
 	bool bXpOnly = false;
+	/** Cartes et mutateurs que le joueur n'a pas encore ouverts au Foyer. À poser avant BeginRun ; vides : tout sort. */
+	TArray<FString> LockedCards;
+	TArray<FString> LockedMutators;
 
 	FBSOnHeroLeveledUp OnLeveledUp;
 	/** XP ou niveau changés. */

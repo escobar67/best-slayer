@@ -663,6 +663,37 @@ BS_TEST(FBSRunOfferReserveTest, "BestSlayer.Interface.OffersWaitForTheKey")
 	BS_PASS;
 }
 
+BS_TEST(FBSRunFirstOffersTest, "BestSlayer.Interface.FirstCardsOpenAlone")
+{
+	using EBeat = FBSRunFirstOffers::EBeat;
+	const auto Until = [](FBSRunFirstOffers& F, float S, int32 Waiting, bool bShown, bool bCalm)
+	{
+		EBeat Out = EBeat::None;
+		for (int32 I = 0; I < FMath::RoundToInt(S * 60.f) && Out == EBeat::None; ++I) { Out = F.Tick(1.f / 60.f, Waiting, bShown, bCalm); }
+		return Out;
+	};
+	FBSRunFirstOffers Off;
+	BS_TRUE("sans réglage, rien ne change", Until(Off, 10.f, 3, false, true) == EBeat::None);
+	FBSRunFirstOffers F;
+	F.Openings = 2;
+	BS_TRUE("jamais en pleine vague", Until(F, 30.f, 1, false, false) == EBeat::None);
+	BS_TRUE("pas à la seconde où la vague finit", Until(F, 1.f, 1, false, true) == EBeat::None);
+	BS_TRUE("au calme, le premier choix s'ouvre", Until(F, 0.5f, 1, false, true) == EBeat::Open);
+	BS_TRUE("l'écran ouvert, rien d'autre", Until(F, 5.f, 0, true, true) == EBeat::None);
+	BS_TRUE("un seul choix : pas encore d'explication", Until(F, 5.f, 0, false, true) == EBeat::None);
+	BS_TRUE("deuxième pause, deuxième choix", Until(F, 2.f, 1, false, true) == EBeat::Open);
+	Until(F, 5.f, 0, true, true);
+	BS_TRUE("l'explication attend aussi le calme", Until(F, 5.f, 0, false, false) == EBeat::None);
+	BS_TRUE("puis la réserve est expliquée", Until(F, 2.f, 1, false, true) == EBeat::Explain);
+	BS_TRUE("une seule fois, et plus rien ne s'ouvre seul", F.IsOver() && Until(F, 10.f, 4, false, true) == EBeat::None);
+	FBSRunFirstOffers Quick;
+	Quick.Openings = 2;
+	Until(Quick, 0.1f, 2, false, false);
+	Until(Quick, 1.f, 0, true, false); // il a trouvé la touche tout seul, avec deux choix d'un coup
+	BS_TRUE("la touche trouvée compte autant", Until(Quick, 2.f, 1, false, true) == EBeat::Explain);
+	BS_PASS;
+}
+
 BS_TEST(FBSRunHudSignalsTest, "BestSlayer.Interface.TeamSignals")
 {
 	using namespace BSRunHudTestUtil;

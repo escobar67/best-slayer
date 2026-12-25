@@ -34,6 +34,7 @@
 #include "Match/BSMatchPlay.h"
 #include "Net/BSNetBossDangers.h"
 #include "Net/BSNetBossStrikes.h"
+#include "Net/BSNetCareer.h"
 #include "Net/BSNetMotion.h"
 #include "Net/BSNetReplicator.h"
 #include "Net/BSNetSounds.h"
@@ -917,10 +918,12 @@ void FBSNetHostWorld::ScanBosses(int64 Tick)
 		const int32 State = static_cast<int32>(Boss->GetBossState());
 		if (State != B.State || Boss->GetCurrentAttack() != B.Attack)
 		{
+			// Un coup enchaîné (pilon du grappin, plus lent à plusieurs) : sa durée exacte part avec le changement d'attaque
+			const int32 Active = static_cast<int32>(EBSBossState::Active);
+			B.WindupS = B.State == Active && State == Active ? Boss->FollowUpWindupS(B.Attack, Boss->GetCurrentAttack()) : 0.f;
 			B.State = State;
 			B.Attack = Boss->GetCurrentAttack();
 			B.StateTick = Tick;
-			B.WindupS = 0.f;
 		}
 		if (B.WindupS <= 0.f && Boss->GetBossState() == EBSBossState::Windup && Boss->GetWindupAmount() > BSNetHostWorldImpl::WindupReadShare)
 		{
@@ -2033,6 +2036,7 @@ FBSNetRun FBSNetHostWorld::ReadRun(int32 Slot)
 		Out.Damage = S->Damage;
 		Out.Level = Sheet ? Sheet->Level : 0;
 		Out.DurationS = P2->GetMatch()->Clock();
+		Out.Killer = FBSNetCareer::DuelMark;
 		return Out;
 	}
 	if (!D || !D->IsRunning() || !S)
@@ -2048,6 +2052,9 @@ FBSNetRun FBSNetHostWorld::ReadRun(int32 Slot)
 	Out.MaxStreak = Team.MaxStreak;
 	Out.BossesKilled = Team.BossesKilled;
 	Out.BestBossS = static_cast<float>(Team.BestBossTime);
+	const UBSMatchHeroRig* Rig = S->Driver.GetRig();
+	Out.Killer = Rig ? FBSNetCareer::CodeOf(Rig->GetStriker()) : 0;
+	Out.Bosses = FBSNetCareer::MaskOf(D->GetFallenBosses());
 	const UBSProgressionSubsystem* P = Progress();
 	const FBSRunProgression* Run = P ? P->GetRun() : nullptr;
 	if (const FBSPlayerProgress* Player = Run ? Run->Player(Slot) : nullptr) { Out.Level = Player->Level; }

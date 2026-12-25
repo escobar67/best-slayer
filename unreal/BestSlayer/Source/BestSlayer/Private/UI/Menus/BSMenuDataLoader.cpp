@@ -60,6 +60,8 @@ bool BSMenuDataLoader::LoadFiles(FBSMenuFiles& Out, TArray<FString>& OutErrors)
 	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("arena_maps.json"), Out.Maps, OutErrors);
 	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("arena_waves.json"), Out.Waves, OutErrors);
 	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("meta.json"), Out.Meta, OutErrors);
+	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("loot_items.json"), Out.Items, OutErrors);
+	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("mutators.json"), Out.Mutators, OutErrors);
 	const auto Side = [&](const FString& Path, const TCHAR* Name, FBSFlatJson& Into)
 	{
 		const bool bRead = BSFlatJsonLoader::LoadFile(Path, Into, OutErrors);

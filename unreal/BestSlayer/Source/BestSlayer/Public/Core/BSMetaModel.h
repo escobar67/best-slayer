@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Core/BSHearth.h"
 #include "Core/BSSaveJson.h"
 
 /** Fin d'une partie. */
@@ -54,6 +55,8 @@ struct FBSMetaReport
 	std::vector<FBSMetaUnlock> Unlocked;
 	/** Objectifs actifs après la partie. */
 	std::vector<std::string> Active;
+	/** Braises et paliers du Foyer (bValid faux : Foyer éteint, abandon ou PvP). */
+	FBSHearthReport Hearth;
 };
 
 /** Objectifs actifs, accomplis, et place dans la liste. */

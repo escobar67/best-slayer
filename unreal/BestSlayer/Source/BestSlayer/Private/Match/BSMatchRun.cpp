@@ -2,6 +2,7 @@
 
 #include "Match/BSMatchRun.h"
 
+#include "Waves/BSWaveCompose.h"
 #include "Core/BSRunSave.h"
 
 namespace
@@ -70,6 +71,7 @@ bool FBSMatchRun::Begin(const FBSMatchFiles& Files, const FBSMatchChoice& InChoi
 	bFinalBossUp = false;
 	BossCount = 1;
 	BossHealthMult = 1.f;
+	Twist = FBSMatchTwist();
 	BossesUp = 0;
 	bFinished = false;
 	Input = FBSWaveInput();
@@ -286,6 +288,21 @@ void FBSMatchRun::SetBossRules(int32 Count, float HealthMult)
 	BossHealthMult = BossCount > 1 && HealthMult > 0.f ? HealthMult : 1.f;
 }
 
+void FBSMatchRun::SetTwist(const FBSMatchTwist& InTwist)
+{
+	Twist = InTwist;
+	FBSWaveTables Tables = Flow.GetTables();
+	Twist.Apply(Tables);
+	Flow.Begin(Tables);
+	Rift.Tune(Twist.RiftChance, Twist.RiftMax);
+	if (Twist.bNoLives)
+	{
+		FBSMatchConfig Rules = State.GetConfig();
+		Rules.SoloRespawns = 0;
+		State.Start(Rules, Choice.Team);
+	}
+}
+
 void FBSMatchRun::OrderBoss(bool bFinal, int32 MidIndex)
 {
 	FBSGameRng* BossRng = Rng.Stream(TEXT("boss"));
@@ -326,7 +343,7 @@ void FBSMatchRun::OrderBoss(bool bFinal, int32 MidIndex)
 	const FString SeedKey = FString(TEXT("boss_ai")) + FString::FromInt(bFinal ? 99 : MidIndex);
 	const auto SeedOf = [this](const FString& Key) { return static_cast<int32>(FBSRngStreams::DeriveSeed(Choice.Seed, Key) & 0x7fffffffULL); };
 	Order.AISeed = SeedOf(SeedKey);
-	Order.HealthMult = BossHealthMult * Rules.BossHealthMult;
+	Order.HealthMult = BossHealthMult * Rules.BossHealthMult * static_cast<float>(Twist.BossHealth);
 	Order.DamageMult *= Rules.BossDamageMult;
 	Order.PatienceMult = Rules.BossPatienceMult;
 	Order.RiposteCooldownMult = Rules.BossRiposteCooldownMult;
@@ -430,6 +447,39 @@ void FBSMatchRun::AddBossAdd(const FString& TypeId, const FVector2D& Point)
 	if (Host && !State.IsOver())
 	{
 		Flow.AddBossAdd(TypeId, Point, Input, WaveEvents);
+	}
+}
+
+void FBSMatchRun::Relay(const FString& TypeId, const FVector2D& Point)
+{
+	if (!Host || State.IsOver() || Twist.RelayEvery <= 0 || Flow.GetStage() != EBSWaveStage::Wave || ++RelayCount < Twist.RelayEvery)
+	{
+		return;
+	}
+	RelayCount = 0;
+	FBSWaveEntry Entry;
+	Entry.TypeId = TypeId;
+	Flow.AddExtra(Entry, Point, Input, WaveEvents);
+}
+
+void FBSMatchRun::CallGuard(const FVector2D& BossAt, bool bPhase)
+{
+	FBSGameRng* Spawns = Rng.Stream(TEXT("spawns"));
+	const int32 Count = bPhase ? Twist.GuardPhase : Twist.GuardStart;
+	if (!Host || State.IsOver() || !Spawns || Count <= 0 || Flow.GetStage() != EBSWaveStage::Boss)
+	{
+		return;
+	}
+	constexpr double SideM = 4.0;
+	const FBSWaveTables& Tables = Flow.GetTables();
+	const TArray<FString> Types = BSWaveCompose::UnlockedTypes(Flow.GetWave(), Tables);
+	for (int32 I = 0; I < Count && Types.Num() > 0; ++I)
+	{
+		FBSWaveEntry Entry;
+		Entry.bElite = true;
+		Entry.TypeId = Types[Spawns->PickIndex(Types.Num())];
+		if (Tables.Affixes.Num() > 0) { Entry.Affix = Tables.Affixes[Spawns->PickIndex(Tables.Affixes.Num())]; }
+		Flow.AddExtra(Entry, FVector2D(BossAt.X + (I % 2 == 0 ? SideM : -SideM), BossAt.Y), Input, WaveEvents);
 	}
 }
 

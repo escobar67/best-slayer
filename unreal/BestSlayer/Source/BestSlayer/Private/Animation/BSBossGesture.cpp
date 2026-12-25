@@ -40,12 +40,20 @@ void FBSBossGesturePlayer::Start(const FBSBossGesture& Gesture, float InRiseS)
 	Aim(Gesture.Turns, InRiseS);
 	ShakeDeg = Gesture.ShakeDeg;
 	ShakeHz = Gesture.ShakeHz;
+	OwnReleaseS = Gesture.ReleaseS;
+	FreeFeet = Gesture.FreeFeet;
+	LiftFrom = Lift;
+	LiftTo = Gesture.LiftM;
 }
 
-void FBSBossGesturePlayer::Release(float ReleaseS)
+void FBSBossGesturePlayer::Release(float DefaultS)
 {
-	Aim(TArray<FBSBossTurn>(), ReleaseS);
+	Aim(TArray<FBSBossTurn>(), OwnReleaseS > 0.f ? OwnReleaseS : DefaultS);
 	ShakeDeg = 0.f;
+	OwnReleaseS = -1.f;
+	FreeFeet.Reset();
+	LiftFrom = Lift;
+	LiftTo = 0.f;
 }
 
 void FBSBossGesturePlayer::Tick(float Dt)
@@ -57,6 +65,9 @@ void FBSBossGesturePlayer::Tick(float Dt)
 	Clock += Dt;
 	const float T = FMath::Clamp(Clock / RiseS, 0.f, 1.f);
 	const float Ease = 1.f - (1.f - T) * (1.f - T); // la silhouette se lit tôt, puis se tend jusqu'au coup
+	// Il monte avant de basculer et ne redescend qu'une fois redressé
+	const float Rise = FMath::Clamp(LiftTo > LiftFrom ? T * 2.5f : (T - 0.3f) / 0.7f, 0.f, 1.f);
+	Lift = LiftFrom + (LiftTo - LiftFrom) * Rise * Rise * (3.f - 2.f * Rise);
 	Now.Reset();
 	bool bHeld = false;
 	for (int32 I = 0; I < Moves.Num(); ++I)
@@ -79,4 +90,25 @@ void FBSBossGesturePlayer::Tick(float Dt)
 		Moves.Reset();
 		Now.Reset();
 	}
+}
+
+void BSBossGesturePose::Apply(const TArray<int32>& Parents, const TArray<int32>& Bones, const TArray<FVector>& Turns, const FVector& Lift, TArray<FBSPoseBone>& Locals)
+{
+	const auto RotationOf = [&Parents, &Locals](int32 Bone)
+	{
+		FBSPoseQuat Out;
+		for (; Bone >= 0; Bone = Parents[Bone]) { Out = Locals[Bone].Rot * Out; }
+		return Out;
+	};
+	for (int32 Bone = 0; Bone < Locals.Num(); ++Bone) // le parent d'abord : l'enfant tourne à partir de lui
+	{
+		for (int32 I = 0; I < Bones.Num() && I < Turns.Num(); ++I)
+		{
+			const double Angle = Turns[I].Size();
+			if (Bones[I] != Bone || Angle < 1e-5) { continue; }
+			const FBSPoseQuat Held = RotationOf(Parents[Bone]);
+			Locals[Bone].Rot = (Held.Inverse() * FBSPoseQuat::AroundAxis(Turns[I] / Angle, Angle) * Held * Locals[Bone].Rot).Normalized();
+		}
+	}
+	if (Locals.Num() > 0) { Locals[0].Pos = Locals[0].Pos + Lift; }
 }
