@@ -1,0 +1,130 @@
+{
+ "_nouveau": [
+  "items.bouclier_rancune.reponse",
+  "items.pas_fossoyeur.reponse",
+  "items.relais_foule.reponse",
+  "items.sabots_foudre.reponse",
+  "items.dernier_elan.reponse",
+  "items.coup_de_grace.reponse",
+  "items.competence_voisine.reponse",
+  "items.sceau_ultime.reponse",
+  "items.garde_brisee.reponse",
+  "items.bouclier_dernier_coup.reponse",
+  "items.ecorce_vive.reponse",
+  "items.pacte_sang.reponse",
+  "items.poche_profonde.reponse",
+  "items.pari_combat.reponse",
+  "items.sablier_fele.reponse",
+  "items.pas_fossoyeur.params.pass_radius_m",
+  "items.pas_fossoyeur.params.pass_height_m",
+  "items.pas_fossoyeur.params.slow_hero_s",
+  "items.ecorce_vive.params.rest_s",
+  "items.ecorce_vive.params.hero_hit_mult",
+  "items.poche_profonde.params.raid_chance",
+  "actif"
+ ],
+ "_doc": "Objets de duel du Débordement propres à Unreal. actif : les offres de niveau viennent de pvp_items.json (attaque, défense, spéciale) ; sans cette clé, l'offre du solo. reponse : la phrase que lit l'adversaire quand le joueur prend la carte. Écartés : armure_colere (son recul grandissant ne se voit ni d'un côté ni de l'autre), chaine_poids (double de pas_fossoyeur, et les monstres d'Unreal n'ont pas de ralentissement), marchand_breche (relances gratuites : l'adversaire n'en voit rien). Refaits : pas_fossoyeur, ecorce_vive, sablier_fele, poche_profonde. Coup de grâce : jugé après le coup, donc visible, et sans bonus caché contre un boss.",
+ "actif": true,
+ "items": {
+  "bouclier_rancune": {
+   "reponse": "Attends 4 s que son bouclier tombe : le suivant met 10 s."
+  },
+  "pas_fossoyeur": {
+   "reponse": "Saute ou écarte-toi de sa ligne : il doit te traverser.",
+   "description": "Ton dash à travers un adversaire l'alourdit : −20 % de vitesse pendant 1,2 s.",
+   "params": {
+    "trail_width_m": null,
+    "trail_s": null,
+    "slow_monster": null,
+    "max_trails": null,
+    "refresh_s": null,
+    "check_every_ticks": null,
+    "pass_radius_m": 1.3,
+    "pass_height_m": 0.8,
+    "slow_hero_s": 1.2
+   }
+  },
+  "armure_colere": {
+   "enabled": false
+  },
+  "relais_foule": {
+   "reponse": "Frappe-le loin de ses monstres : c'est eux qui le soignent."
+  },
+  "sabots_foudre": {
+   "reponse": "Touche-le une fois : sa course repart de zéro.",
+   "params": {
+    "fx": null,
+    "spark_every_s": null
+   }
+  },
+  "dernier_elan": {
+   "reponse": "Un coup suffit à le ralentir dans sa fuite."
+  },
+  "coup_de_grace": {
+   "reponse": "Sous 8 % de vie, son prochain coup t'achève : recule.",
+   "description": "Ton coup laisse un monstre sous 10 % de PV (Élite 5 %, héros 8 %) : il tombe. Sans effet sur les boss.",
+   "params": {
+    "boss_damage_bonus_below_10": null,
+    "execute_overkill": null
+   }
+  },
+  "competence_voisine": {
+   "reponse": "Reste à plus de 4 m de tes monstres et de ton allié."
+  },
+  "sceau_ultime": {
+   "reponse": "Esquive son ultime : sans touche, aucun soin."
+  },
+  "garde_brisee": {
+   "reponse": "Frappe deux fois, puis attends : le troisième coup le libère.",
+   "description": "3 coups reçus en 3 s : onde qui repousse et retire 30 % d'armure aux héros touchés pendant 3 s (recharge 6 s)."
+  },
+  "bouclier_dernier_coup": {
+   "reponse": "Éloigne ses alliés de lui avant de les mettre à terre.",
+   "params": {
+    "fallback_max_hp": null
+   }
+  },
+  "ecorce_vive": {
+   "reponse": "Un petit coup d'abord : il casse l'écorce, le gros suit.",
+   "description": "3 s sans frapper : le prochain coup d'un héros te fait moitié moins mal. L'écorce casse au premier coup.",
+   "copies": 1,
+   "params": {
+    "still_s": null,
+    "speed_below": null,
+    "armor": null,
+    "lose_after_move_s": null,
+    "rest_s": 3.0,
+    "hero_hit_mult": 0.5
+   }
+  },
+  "pacte_sang": {
+   "reponse": "Frappe-le fort : il subit 10 % de dégâts en plus."
+  },
+  "chaine_poids": {
+   "enabled": false
+  },
+  "poche_profonde": {
+   "reponse": "Il vient dans ta cour pour l'or : garde-la pendant la Brèche.",
+   "description": "Un monstre tué sur 8 lâche une bourse d'or (Élite : toujours, ×6). Dans la cour adverse : un sur 2.",
+   "params": {
+    "drop_chance": 0.125,
+    "raid_chance": 0.5
+   }
+  },
+  "marchand_breche": {
+   "enabled": false
+  },
+  "pari_combat": {
+   "reponse": "Touche-le, même d'un rien : tout son bonus tombe."
+  },
+  "sablier_fele": {
+   "reponse": "Laisse passer les 8 premières secondes de la Brèche.",
+   "description": "Quand la Brèche s'ouvre : +15 % de vitesse de déplacement pour toi et ton allié pendant 8 s.",
+   "params": {
+    "first_seconds": 8.0,
+    "monster_speed_bonus": null,
+    "per_team": null
+   }
+  }
+ }
+}

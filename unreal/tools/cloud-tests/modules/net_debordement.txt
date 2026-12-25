@@ -16,6 +16,9 @@ Private/PvP/BSPvpMatch.cpp
 Private/PvP/BSDebordementLayout.cpp
 Private/PvP/BSPvpCanvas.cpp
 Private/PvP/BSPvpHud.cpp
+Private/Progression/BSPvpCards.cpp
+Private/Progression/BSLootOffer.cpp
+Private/PvP/BSPvpItems.cpp
 Private/PvP/BSPvpVitals.cpp
 Private/PvP/BSPvpEnd.cpp
 Private/PvP/BSPvpLobby.cpp

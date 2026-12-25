@@ -692,6 +692,8 @@ float FBSPvpMatch::HitFanal(EBSPvpTeam Team, int32 AttackerSlot)
 	return Lost;
 }
 
+float FBSPvpMatch::SlowScale(int32 Slot) { return VictimFor(Slot).Duel.SlowScale(TickCount, 60, Setup.Combat); }
+
 FBSPvpDuelOutcome FBSPvpMatch::HitHero(int32 VictimSlot, const FBSPvpDuelHit& Hit)
 {
 	const FBSPvpHero* Victim = FindHero(VictimSlot);

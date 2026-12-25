@@ -6,6 +6,7 @@
 #include "PvP/BSPvpBotPilot.h"
 #include "PvP/BSPvpDesk.h"
 #include "PvP/BSPvpForge.h"
+#include "PvP/BSPvpItemsRig.h"
 #include "PvP/BSPvpLobby.h"
 #include "PvP/BSPvpMatch.h"
 #include "Waves/BSWaveTables.h"
@@ -64,6 +65,7 @@ UCLASS(NotBlueprintable)
 class BESTSLAYER_API ABSPvpDirector : public AActor
 {
 	GENERATED_BODY()
+	friend class FBSPvpItemsRig;
 
 public:
 	ABSPvpDirector();
@@ -182,6 +184,10 @@ protected:
 	void SyncDuels();
 	float WeighDuel(const FBSHitPacket& Packet, int32 AttackerSlot, bool bUltimate, bool bEmpowered);
 	void NoteHit(int32 Slot, const FBSMatchHit& Hit);
+	/** Objet de duel pris ou en action : effet et son, chez l'hôte comme chez l'invité. */
+	void ShowItem(const FBSPvpEvent& E);
+	/** Redessine les états portés : bouclier, écorce, dash chargé, héros alourdi. */
+	void StepItemAuras(float Dt);
 	FBSPvpFighter* Fighter(int32 Slot);
 	FVector FloorAt(const FVector2D& Point) const;
 	FVector2D GroundOf(const AActor& Body) const;
@@ -216,6 +222,19 @@ protected:
 	/** Créé au premier appel de Desk ; se sert de Smiths, donc déclaré après. */
 	TUniquePtr<IBSPvpDesk> Counter;
 	FBSPvpWavePay WavePay;
+	struct FItemAura
+	{
+		int32 Slot = 0;
+		FString Kind;
+		float Left = 0.f;
+		FLinearColor Tint = FLinearColor::White;
+		bool bTinted = false;
+	};
+	TArray<FItemAura> ItemAuras;
+	float AuraTime = 0.f;
+	float AuraNext = 0.f;
+	/** Objets de duel ; fermé chez l'invité, qui n'en reçoit que les évènements. */
+	FBSPvpItemsRig DuelItems{*this};
 	TArray<FBSTransformationDef> Forms;
 	FRandomStream CritRolls;
 	FString Failure;

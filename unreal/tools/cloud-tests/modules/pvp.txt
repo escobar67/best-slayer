@@ -23,6 +23,8 @@ Private/Arena/BSFonderieKit.cpp
 Private/Core/BSSaveJson.cpp
 Private/Core/BSSettingsModel.cpp
 Private/PvP/BSPvpHud.cpp
+Private/PvP/BSPvpItems.cpp
+Private/PvP/Tests/BSPvpItemsTest.cpp
 Private/PvP/BSPvpVitals.cpp
 Private/PvP/BSPvpEnd.cpp
 Private/PvP/BSPvpLobby.cpp
@@ -81,6 +83,9 @@ Private/PvP/Tests/BSPvpOfferBandTest.cpp
 Private/PvP/Tests/BSPvpForgeTest.cpp
 Private/PvP/Tests/BSPvpForgeBandTest.cpp
 # Forge du Débordement : règles de la forge solo
+# Cartes et objets de duel (E5)
+Private/Progression/BSLootOffer.cpp
+Private/Progression/BSPvpCards.cpp
 Private/Progression/BSItemCatalog.cpp
 Private/Progression/BSWallet.cpp
 Private/Items/BSItemStatMap.cpp

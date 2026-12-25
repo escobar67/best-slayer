@@ -11,6 +11,7 @@
 #include "Net/BSNetHurtTale.h"
 #include "Net/BSNetTime.h"
 #include "Net/BSNetPvp.h"
+#include "Net/BSNetHandshake.h"
 #include "Net/BSNetPvpMirror.h"
 #include "Net/BSNetWire.h"
 
@@ -182,6 +183,33 @@ BS_TEST(FBSNetDuelMiniboss, "BestSlayer.NetDuel.MinibossKeepsItsColumn")
 		BS_TRUE("colonne seule pour le mini-boss", Heard.Monster.bNoPool == bMini && Heard.Monster.bMiniboss == bMini);
 		BS_TRUE("signe de l'envoyeur", Heard.Monster.bSent && Heard.Monster.Sender == EBSPvpTeam::Bleu);
 	}
+	BS_PASS;
+}
+
+BS_TEST(FBSNetDuelItems, "BestSlayer.NetDuel.ObjetsRacontes")
+{
+	// Un objet de duel pris ou en action se dit en entier à l'invité ; un ancien jeu, lui, est refusé à l'entrée
+	FBSPvpEvent Said;
+	Said.Type = EBSPvpEventType::ItemMoment;
+	Said.Slot = 3;
+	Said.Team = EBSPvpTeam::Rouge;
+	Said.Id = 2;
+	Said.Kind = TEXT("pas_fossoyeur");
+	Said.Text = TEXT("slow");
+	Said.Amount = 1.2f;
+	Said.Extra = -4.5f;
+	Said.Extra2 = 7.25f;
+	Said.At = FVector2D(3.0, -2.0);
+	for (const EBSPvpEventType Type : { EBSPvpEventType::ItemMoment, EBSPvpEventType::ItemTaken })
+	{
+		Said.Type = Type;
+		FBSPvpEvent Heard;
+		BS_TRUE("relu", FBSPvpMatch::IsTold(Type) && BSNetPvpMirror::ReadFact(BSNetPvpMirror::Fact(Said), Heard));
+		BS_TRUE("porteur, victime, objet, moment", Heard.Type == Type && Heard.Slot == 3 && Heard.Id == 2 && Heard.Kind == Said.Kind && Heard.Text == Said.Text);
+		BS_NEAR("durée", Heard.Amount, 1.2, 1e-2);
+		BS_NEAR("arrivée du trait", Heard.Extra2, 7.25, 1e-2);
+	}
+	BS_TRUE("version du réseau", FBSNetBuild::ProtocolVersion >= 113);
 	BS_PASS;
 }
 

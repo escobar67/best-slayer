@@ -1014,6 +1014,7 @@ void UBSPvpHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	if (Frame.bPad && (Frame.MenuKey == TEXT("L3") || Frame.MenuKey == TEXT("R3"))) { Frame.MenuKey = Hud->TrF(TEXT("pvp.forge.held"), {{TEXT("key"), Frame.MenuKey}}); }
 	if (const std::string Send = BSPvpForgeRules::AcceptKey(BSPvpScreensImpl::MappedKeys()); !Frame.bPad && Send != "Enter") { Frame.SendKey = BSSettingsModel::LabelOf(Send); }
 	Frame.AffixLabels = Data->Affixes;
+	if (const FBSProgressionData* Sheet = D->Desk().Data()) { Frame.Cards = &Sheet->Duel; }
 	if (const ABSBossBase* Boss = SeenBoss.Get()) { Frame.BossName = Boss->GetBossData().Name; }
 	Frame.SkillsRect = Vitals->SkillsRect(BaseWidth);
 	Frame.VitalsRect = Vitals->VitalsRect();

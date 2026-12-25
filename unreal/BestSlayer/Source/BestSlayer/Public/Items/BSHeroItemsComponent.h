@@ -87,6 +87,8 @@ public:
 	/** Coup ou mort annoncés par l'hôte, que le kit de ce poste n'a pas vus : les effets « au coup » et « à l'élimination » partent. */
 	void HearHit(AActor& Struck, const FString& Tag, int32 Final) { NoteHit(&Struck, Tag, Final, false); }
 	void HearKill(AActor& Victim, bool bByItem);
+	/** Coup d'un objet sur un corps donné, dégâts déjà multipliés par ceux du héros ; rend les dégâts portés. */
+	int32 StrikeOne(AActor& Struck, float Damage, const FString& Tag, const FVector& FromFeetM);
 
 	/** Coups des effets : le volant les compte et les montre comme ceux du héros. */
 	FBSOnItemHit OnItemHit;

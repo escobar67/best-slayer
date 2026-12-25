@@ -58,6 +58,7 @@
 #include "Progression/BSGroundPickup.h"
 #include "Progression/BSProgressionSubsystem.h"
 #include "Progression/BSStatTools.h"
+#include "PvP/BSPvpJsonNumbers.h"
 #include "Vfx/BSAaaWorld.h"
 #include "Vfx/BSVfxTypes.h"
 #include "UI/BSOfferScreenWidget.h"
@@ -428,6 +429,8 @@ const FBSProgressionData* FBSNetGuestWorld::GetProgression()
 		bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("mutators.json"), Twists, Errors);
 		bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("stats.json"), Stats, Errors);
 		bProgressionOk = bOk && Progression.Load(Items, Rules, Currencies, Twists, Stats, Errors);
+		const FBSPvpJsonNumbers DuelJson = FBSPvpJsonNumbers::FromFile(FPaths::Combine(UBSGameDataSubsystem::ResolveDataDirectory(), TEXT("pvp_items.json")), Errors);
+		Progression.LoadDuel(DuelJson, Errors); // les cartes du Débordement arrivent par leur identifiant
 		Forms.Load(Items, Errors);
 		const FString Common = Items.TextOr(TEXT("pickup_fx.commun.sound"), FString());
 		for (const TCHAR* Rarity : {TEXT("commun"), TEXT("rare"), TEXT("super_rare"), TEXT("epique"), TEXT("legendaire"), TEXT("unique")})

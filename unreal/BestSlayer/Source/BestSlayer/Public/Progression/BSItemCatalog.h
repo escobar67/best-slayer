@@ -100,6 +100,8 @@ public:
 	bool Load(const FBSFlatJson& LootItems, TArray<FString>& OutErrors);
 
 	TArray<FBSItemDef> Items;
+	/** Cartes du Débordement (FBSPvpCards) : trouvées par Find, jamais tirées par les offres du solo. */
+	TArray<FBSItemDef> DuelItems;
 	/** Toujours RarityCount entrées, de commun à unique. */
 	TArray<FBSRarityDef> Rarities;
 	TArray<FBSHeroAffinity> Affinities;

@@ -332,7 +332,7 @@ bool ABSPvpDirector::TryStart()
 			if (F && F->Rig.IsValid())
 			{
 				if (Stats) { F->Rig->SyncStats(*Stats); }
-				F->Rig->TakeItem(Item);
+				if (!DuelItems.Take(Slot, Item)) { F->Rig->TakeItem(Item); }
 			}
 		});
 	}
@@ -341,6 +341,12 @@ bool ABSPvpDirector::TryStart()
 		int32 Count[2] = {0, 0};
 		for (const FBSPvpFighter& F : Fighters) { ++Count[BSPvpTeams::Index(F.Team)]; }
 		Run->ShareLootBy(FMath::Max(Count[0], Count[1]));
+	}
+	if (Progress.IsValid() && Progress->GetData().Duel.bOn)
+	{
+		TArray<FString> Errors;
+		const FBSPvpJsonNumbers Json = BSPvpDirectorImpl::Read(TEXT("pvp_items.json"), Errors);
+		if (Json.IsValid()) { DuelItems.Open(FBSPvpItemsConfig::Load(Json)); }
 	}
 	Smiths.OnForm = [Weak = TWeakObjectPtr<ABSPvpDirector>(this)](int32 Who, const FBSTransformationDef& Form)
 	{
@@ -395,7 +401,10 @@ void ABSPvpDirector::WireFighter(FBSPvpFighter& F)
 		Tag->OnDuel.BindWeakLambda(this, [this](int32 Victim, const FBSPvpDuelHit& Hit)
 		{
 			if (!Match || bEnded) { return FBSPvpDuelOutcome(); }
-			const FBSPvpDuelOutcome Out = Match->HitHero(Victim, Hit);
+			FBSPvpDuelHit Weighed = Hit;
+			if (Hit.bSeenOpen || Match->Breach().bOpen) { Weighed.PveDamage *= DuelItems.DuelFactor(Hit.AttackerSlot, Victim); }
+			const FBSPvpDuelOutcome Out = Match->HitHero(Victim, Weighed);
+			if (Out.Damage > 0.f) { DuelItems.NoteDuel(Hit.AttackerSlot, Victim); }
 			FBSPvpFighter* Hurt = Out.Damage > 0.f ? Fighter(Victim) : nullptr;
 			if (Hurt) { Hurt->Pilot.NoteHit(FBSPvpMatch::HeroIdBase + Hit.AttackerSlot); }
 			return Out;
@@ -420,6 +429,7 @@ void ABSPvpDirector::WireFighter(FBSPvpFighter& F)
 	{
 		if (const FBSHeroStats* Stats = P->StatsOf(Slot)) { Rig->SyncStats(*Stats); }
 	}
+	DuelItems.Wire(F);
 	Smiths.Seat(Slot, F.HeroId, *Rig, F.bBot || (bAutoLocal && Slot == LocalSlot));
 	Rig->OnStruck.AddWeakLambda(this, [this, Slot](const FVector&) { Smiths.NoteHurt(Slot); });
 	if (UBSHeroEntranceComponent* Show = F.Body->FindComponentByClass<UBSHeroEntranceComponent>()) { Show->BeginEntrance(); }
@@ -434,6 +444,7 @@ void ABSPvpDirector::WireFighter(FBSPvpFighter& F)
 void ABSPvpDirector::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	BSHeroRoster::Clear(*GetWorld());
+	DuelItems.Close();
 	Smiths.Close();
 	if (UBSProgressionSubsystem* P = Progress.Get())
 	{
@@ -516,6 +527,7 @@ void ABSPvpDirector::Tick(float DeltaSeconds)
 	{
 		if (F.Body.IsValid()) { Outline->SetDown(*F.Body, F.bDown); }
 	}
+	StepItemAuras(DeltaSeconds);
 	Outline->Step(DeltaSeconds, bFogged);
 	Publish();
 }
@@ -552,6 +564,7 @@ void ABSPvpDirector::Step(float Dt)
 		if (F.bDown && Match->Clock() >= F.BackAt) { Revive(F); }
 	}
 	SyncDuels();
+	PlayAll(DuelItems.Step(Match->GetTick()));
 	TickForge(Dt);
 	DriveBots();
 	if (++Steps % 30 == 0) { PickBotCards(); }
@@ -665,6 +678,7 @@ void ABSPvpDirector::ReadBoss()
 
 void ABSPvpDirector::NoteHit(int32 Slot, const FBSMatchHit& Hit)
 {
+	DuelItems.NoteHit(Slot, Hit);
 	FBSPvpFighter* F = Fighter(Slot);
 	if (F && Hit.Damage > 0 && Hit.Target.IsValid() && Hit.Target.Get() == Boss.Get()) { F->BossDealt += static_cast<float>(Hit.Damage); }
 }
@@ -784,7 +798,14 @@ void ABSPvpDirector::PickBotCards()
 	for (const FBSPvpFighter& F : Fighters)
 	{
 		if (!F.bBot) { continue; }
-		for (const int32 Offer : Run->Offers().Queue(F.Slot)) { Run->Choose(F.Slot, Offer, 0); }
+		// Chacun son goût : attaque, défense ou spéciale à tour de rôle, sans tirage
+		for (const int32 Offer : Run->Offers().Queue(F.Slot))
+		{
+			const FBSPlayerProgress* Sheet = Run->Player(F.Slot);
+			const FBSLootOffer* Shown = Run->Offers().Find(Offer);
+			const int32 Cards = Shown ? Shown->Cards.Num() : 1;
+			Run->Choose(F.Slot, Offer, (Sheet ? Sheet->Picked.Num() + F.Slot : 0) % FMath::Max(Cards, 1));
+		}
 	}
 }
 
@@ -929,6 +950,7 @@ void ABSPvpDirector::Play(const FBSPvpEvent& E)
 		break;
 	case EBSPvpEventType::BreachesChanged:
 		if (Arena.IsValid()) { Arena->SetBreaches(E.bOn, E.bWarn); }
+		if (E.bOn) { DuelItems.OpenBreach(); }
 		Sound(E.bWarn && !E.bOn ? TEXT("gate_announce") : (E.bOn ? TEXT("pvp_breach_open") : TEXT("pvp_breach_close")));
 		break;
 	case EBSPvpEventType::ReturnHero:
@@ -941,7 +963,12 @@ void ABSPvpDirector::Play(const FBSPvpEvent& E)
 			SoundAt(TEXT("wall_slam"), Tower->GetActorLocation()); // la pierre sonne sous le coup
 		}
 		break;
+	case EBSPvpEventType::ItemTaken:
+	case EBSPvpEventType::ItemMoment:
+		ShowItem(E);
+		break;
 	case EBSPvpEventType::HeroDown:
+		DuelItems.NoteDown(E.Slot, E.Id);
 		// Une élimination de héros réarme la Cape du Dernier Souffle de celui qui l'a faite
 		if (const FBSPvpFighter* Slayer = FindFighter(E.Id); Slayer && Slayer->Rig.IsValid()) { Slayer->Rig->RearmBreath(); }
 		// Le coup qui met à terre se sent, pour celui qui l'a porté seulement
@@ -1076,9 +1103,12 @@ void ABSPvpDirector::HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero)
 	{
 		const UBSPvpHeroTag* By = UBSPvpHeroTag::Of(Enemy->GetKiller());
 		EBSPvpTeam Zone = EBSPvpTeam::Rouge;
+		const FBSPvpMonster* Told = Match->FindMonster(Id);
+		const bool bBig = Told && Told->bMiniboss;
 		const bool bKnown = Match->OnMonsterKilled(Id, By ? By->Slot : 0, &Zone);
 		if (FBSPvpFighter* F = By ? Fighter(By->Slot) : nullptr) { ++F->Kills; }
 		const UBSWaveSpawnInfo* Info = UBSWaveSpawnInfo::Of(Enemy);
+		if (By && bKnown) { DuelItems.NoteKill(By->Slot, *Enemy, bBig, Info && Info->bElite, Info ? Info->Wave : 0, Zone); }
 		const UGameInstance* Game = GetGameInstance();
 		const UBSGameDataSubsystem* Data = Game ? Game->GetSubsystem<UBSGameDataSubsystem>() : nullptr;
 		const FBSEnemyData* Type = Data ? Data->FindEnemy(Enemy->EnemyId) : nullptr;

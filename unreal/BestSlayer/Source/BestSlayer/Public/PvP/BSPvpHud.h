@@ -211,6 +211,8 @@ private:
 	float SinceS = 1.0e9f;
 };
 
+class FBSPvpCards;
+
 /** Ce que l'écran sait et que la partie ne sait pas (relevé par l'acteur à chaque image). */
 struct BESTSLAYER_API FBSPvpHudFrame
 {
@@ -233,6 +235,8 @@ struct BESTSLAYER_API FBSPvpHudFrame
 	/** Libellés d'affixe (enemies.json > elite.affixes.<id>.label). */
 	TArray<FBSPvpArg> AffixLabels;
 	FString BossName;
+	/** Cartes du Débordement : noms et parades des objets adverses ; nul tant que les cartes ne sont pas lues. */
+	const FBSPvpCards* Cards = nullptr;
 	/** Places du HUD de combat (largeur 0 : place par défaut). */
 	FBSMenuRect SkillsRect;
 	FBSMenuRect VitalsRect;

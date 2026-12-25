@@ -8,8 +8,8 @@ class FBSNetWriter;
 /** Identité d'un jeu : deux postes ne jouent ensemble que si tout est égal. */
 struct BESTSLAYER_API FBSNetBuild
 {
-	/** Version de ce protocole (109 : place du pas imposé dans les trames, chaleur dans l'accusé ; 110 : cause de la mort, boss et règles de partie dans le bilan). Les versions 1 à 6 sont celles du jeu Godot : les deux jeux ne se parlent pas. */
-	static constexpr int32 ProtocolVersion = 110;
+	/** Version de ce protocole (109 : place du pas imposé dans les trames, chaleur dans l'accusé ; 110 : cause de la mort, boss et règles de partie dans le bilan ; 113 : objets de duel, pris et en action). Les versions 1 à 6 sont celles du jeu Godot : les deux jeux ne se parlent pas. */
+	static constexpr int32 ProtocolVersion = 113;
 
 	int32 Protocol = ProtocolVersion;
 	/** Version et empreinte des JSON de assets/data, version de l'arène, version du jeu. */

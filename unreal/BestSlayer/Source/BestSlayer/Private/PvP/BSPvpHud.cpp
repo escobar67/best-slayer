@@ -1,5 +1,7 @@
 #include "PvP/BSPvpHud.h"
 
+#include "Progression/BSPvpCards.h"
+
 namespace BSPvpHudImpl
 {
 	/** Lecteur à préfixe des réglages du HUD (nom propre à ce fichier : compilations regroupées). */
@@ -183,6 +185,10 @@ FBSPvpHudConfig FBSPvpHudConfig::Load(const IBSPvpNumbers& Hud)
 	C.Kinds.Add(FBSPvpKindConfig{TEXT("fanal_hit"), TEXT("breach"), 8, 2.5f});
 	C.Kinds.Add(FBSPvpKindConfig{TEXT("form"), TEXT("breach"), 6, 3.f});
 	C.Kinds.Add(FBSPvpKindConfig{TEXT("ko_mine"), TEXT("breach"), 7, 2.f});
+	// Objets de duel : la parade dans l'encart des consignes, assez large pour une phrase ; ce qui vient d'arriver dans le fil
+	C.Kinds.Add(FBSPvpKindConfig{TEXT("item"), TEXT("guide"), 2, 5.f});
+	C.Kinds.Add(FBSPvpKindConfig{TEXT("item_hit"), TEXT("feed"), 5, 2.5f});
+	for (FBSPvpZoneConfig& Z : C.Zones) { if (Z.Name == TEXT("guide")) { Z.MaxPending = FMath::Max(Z.MaxPending, 3); } }
 	const FHudReader D = H.At(TEXT("guide"));
 	int32 Enabled = 1;
 	D.I(TEXT("enabled"), Enabled);
@@ -728,6 +734,22 @@ void FBSPvpHud::OnEvent(const FBSPvpEvent& E, const FBSPvpMatch& Match, const FB
 			Feed.Push(TEXT("ko"), By.IsEmpty() ? TrF(TEXT("pvp.msg.ko_alone"), {{TEXT("who"), Who}})
 				: TrF(TEXT("pvp.msg.ko_other"), {{TEXT("by"), By}, {TEXT("who"), Who}}), FString(), bMine ? EBSPvpTone::Enemy : EBSPvpTone::Ally);
 		}
+		break;
+	}
+	case EBSPvpEventType::ItemTaken:
+		if (!bMine && Frame.Cards && !Frame.Cards->AnswerTo(E.Kind).IsEmpty())
+		{
+			Feed.Push(TEXT("item"), Frame.Cards->AnswerTo(E.Kind), NameOf(Frame, E.Slot) + FString(TEXT(" a pris : ")) + Frame.Cards->NameOf(E.Kind), EBSPvpTone::Enemy);
+		}
+		break;
+	case EBSPvpEventType::ItemMoment:
+	{
+		const FString Who = NameOf(Frame, E.Slot);
+		if (E.Id != Slot || Slot <= 0) { break; }
+		if (E.Text == TEXT("slow")) { Feed.Push(TEXT("item_hit"), Who + FString(TEXT(" t’alourdit")), FString(), EBSPvpTone::Enemy); }
+		else if (E.Text == TEXT("cut")) { Feed.Push(TEXT("item_hit"), Who + FString(TEXT(" fend ton armure")), FString(), EBSPvpTone::Enemy); }
+		else if (E.Text == TEXT("reap")) { Feed.Push(TEXT("item_hit"), FString(TEXT("Coup de grâce de ")) + Who, FString(), EBSPvpTone::Enemy); }
+		else if (E.Text == TEXT("broken") && !bMine) { Feed.Push(TEXT("item_hit"), TEXT("Écorce cassée : frappe fort"), FString(), EBSPvpTone::Ally); }
 		break;
 	}
 	case EBSPvpEventType::Decided:

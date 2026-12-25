@@ -3,6 +3,7 @@
 #include "Combat/BSHittable.h"
 #include "Components/ActorComponent.h"
 #include "CoreMinimal.h"
+#include "Hero/Common/BSHeroHurtHooks.h"
 #include "Match/BSMatchHeroes.h"
 #include "PvP/BSDebordementRules.h"
 #include "PvP/BSPvpDuel.h"
@@ -58,6 +59,8 @@ public:
 	bool CanBeHitBy(const AActor& Attacker) const;
 	/** Emplacement du héros adverse dont le coup l'a mis à terre ; 0 : monstre, boss ou chute. */
 	int32 KilledBy() const { return Credit.Slot; }
+	/** Coup de grâce d'un objet de duel, porté par l'emplacement donné. Vrai si le héros tombe ; faux s'il esquive, revient ou garde un souffle. */
+	bool Finish(int32 BySlot, AActor& By);
 	/** Nouvelle vie : le passé est oublié, il est protégé jusqu'à sa première attaque. */
 	void Forget();
 	/** Il tombe : une part de sa jauge d'ultime est perdue. */
@@ -131,4 +134,6 @@ namespace BSPvpHeroes
 	BESTSLAYER_API UClass* ClassFor(const FString& HeroId);
 	/** L'explosion d'un envoi épargne l'équipe qui l'a payé (GDD D5). */
 	BESTSLAYER_API void SpareSender(ABSEnemyBase& Enemy, EBSPvpTeam Sender);
+	/** Branche ou retire un modificateur de coups reçus sur le corps d'un héros, quel que soit son kit. */
+	BESTSLAYER_API void Hook(const AActor& Hero, IBSHeroHurtHook& Hook, int32 Order, bool bOn);
 }

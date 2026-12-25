@@ -114,6 +114,7 @@ float BSPvpDuel::PowerBonus(const FBSHeroStats& Stats)
 	{
 		for (const FBSStatValue::FMod& M : Power->Mods)
 		{
+			if (M.Source.StartsWith(TEXT("pvp:"))) { continue; } // objet de duel : FBSPvpItems::DuelFactor le compte, avec son plafond contre un héros
 			if (M.Layer == EBSStatLayer::Add) { B += M.Value; }
 			else if (M.Layer == EBSStatLayer::Mult) { B += M.Value - 1.f; }
 		}
