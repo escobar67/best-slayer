@@ -283,13 +283,16 @@ BS_TEST(FBSPvpHudSendsTest, "BestSlayer.PvP.EnvoisDeuxTemps")
 	BS_EQ("1 : la famille", S.Hud.Family, 0);
 	const float Held = S.World.Match.RancuneOf(EBSPvpTeam::Rouge);
 	S.Hud.PressDigit(S.World.Match, 0);
-	BS_TRUE("1 encore : l'envoi part", S.World.Match.RancuneOf(EBSPvpTeam::Rouge) < Held);
+	BS_TRUE("double appui sur 1 : l'envoi est désigné, rien ne part", S.World.Match.RancuneOf(EBSPvpTeam::Rouge) >= Held);
+	S.Hud.PressDigit(S.World.Match, 0);
+	BS_TRUE("1 une troisième fois : il part", S.World.Match.RancuneOf(EBSPvpTeam::Rouge) < Held);
 	// Les cases restent à gauche du héros, grandes, aux trois formats
 	for (const float W : {1440.f, 1920.f, 2520.f})
 	{
 		const FBSMenuRect All = BSPvpHudView::MenuBounds(W, S.Hud);
 		BS_TRUE("ni sur la lame ni sur les compétences", All.X >= 0.f && All.Right() < FBSPvpVitals::Block(W).X && All.Bottom() <= 1080.f);
-		BS_TRUE("cases assez grandes", BSPvpHudView::MenuCell(W, S.Hud, 0).W >= 160.f);
+		BS_TRUE("cases assez grandes", BSPvpHudView::MenuCell(W, S.Hud, 0).W >= (W < 1500.f ? 145.f : 160.f));
+		if (W < 1500.f) { BS_TRUE("4:3 : sous les pieds du héros", All.W <= 621.f && All.Y >= 855.f); } // pieds relevés à 847 dans le rendu 1440 x 1080
 	}
 	BS_PASS;
 }

@@ -1,5 +1,5 @@
 {
-  "_doc": "Écran de chargement : cinq astuces propres à Unreal, la 10e sur la Frappe au rebond, la 11e sur le verrouillage de cible, 12 à 14 sur l'Arpenteur, le Bourdon et le Glaneur (BSMenuLoading::TipLine). first_offers (U12) : joueur neuf, ses `openings` premiers choix s'ouvrent seuls après `calm_s` secondes de calme entre deux vagues, puis la réserve est expliquée une fois ; `max_matches` : parties finies au-delà desquelles on n'aide plus. comfort (U7, U15) : hud_calm_* = secondes sans combat, départ et retour du HUD ; hold_latch_s = appui à partir duquel « Appuyer » garde l'attaque tenue. announce_queue (U7) : file d'annonces du haut (temps de lecture, oubli, temps à l'écran quand une autre attend ; boss_rest_s = répit sans coup de boss avant une annonce ordinaire). sound_captions (U15) : sons de danger écrits à l'écran ; cue = déclencheur d'audio_cues.json, suivi de @ennemi si la ligne ne vaut que pour lui, rank = priorité (3 : boss ; 2 : danger proche ; 1 : le reste). foe_bars (I1) : barres de vie au-dessus des ennemis, en solo, coop et PvP. max = barres à la fois : l'ennemi visé d'abord, puis les Élites, ceux qui chargent un coup, puis les derniers frappés pendant hit_s ; keep_s = avance d'une barre déjà montrée ; largeur = corps à l'écran × body_k entre min_px et max_px ; gap_px = vide entre deux barres, lift_px = montée permise pour l'obtenir ; duck_px = descente permise pour rester sous la barre du boss, l'annonce ou les alliés ; aim_px = marge autour du viseur. pvp_hud.sends (I8) : menu d'envois du Débordement en deux temps, une famille puis un envoi ; families = familles dans l'ordre des directions de la croix (gauche, haut, droite), quatre envois au plus chacune ; tailles en px, base 1080. Sans `families`, une seule grille.",
+  "_doc": "Écran de chargement : cinq astuces propres à Unreal, la 10e sur la Frappe au rebond, la 11e sur le verrouillage de cible, 12 à 14 sur l'Arpenteur, le Bourdon et le Glaneur (BSMenuLoading::TipLine). first_offers (U12) : joueur neuf, ses `openings` premiers choix s'ouvrent seuls après `calm_s` secondes de calme entre deux vagues, puis la réserve est expliquée une fois ; `max_matches` : parties finies au-delà desquelles on n'aide plus. comfort (U7, U15) : hud_calm_* = secondes sans combat, départ et retour du HUD ; hold_latch_s = appui à partir duquel « Appuyer » garde l'attaque tenue. announce_queue (U7) : file d'annonces du haut (temps de lecture, oubli, temps à l'écran quand une autre attend ; boss_rest_s = répit sans coup de boss avant une annonce ordinaire). sound_captions (U15) : sons de danger écrits à l'écran ; cue = déclencheur d'audio_cues.json, suivi de @ennemi si la ligne ne vaut que pour lui, rank = priorité (3 : boss ; 2 : danger proche ; 1 : le reste). foe_bars (I1) : barres de vie au-dessus des ennemis, en solo, coop et PvP. max = barres à la fois : l'ennemi visé d'abord (visé depuis aim_open_s), puis les Élites proches (échelle de distance au moins elite_near), ceux qui chargent un coup, les barres toutes neuves (hold_s : durée minimale), les Élites lointaines, puis les derniers frappés pendant hit_s ; spare = places gardées pour les coups qui se chargent ; sans place, un coup chargé a une petite marque ; rest_s = délai avant qu'une barre éteinte revienne ; slack_px = marge de plus d'une barre déjà montrée ; drop_px = descente permise sur le corps ; keep_s = avance d'une barre déjà montrée ; largeur = corps à l'écran × body_k entre min_px et max_px ; gap_px = vide entre deux barres, lift_px = montée permise pour l'obtenir ; duck_px = descente permise pour rester sous la barre du boss, l'annonce ou les alliés ; aim_px = marge autour du viseur. pvp_hud.sends (I8) : menu d'envois du Débordement en deux temps, une famille puis un envoi ; families = familles dans l'ordre des directions de la croix (gauche, haut, droite), quatre envois au plus chacune ; tailles en px, base 1080. narrow = mêmes tailles sur un écran plus étroit que below_px (4:3), assez bas pour passer sous les pieds du héros. Sans `families`, une seule grille.",
   "_nouveau": [
     "first_offers",
     "comfort",
@@ -20,6 +20,18 @@
       "price_px": 28,
       "name_px": 20,
       "effect_px": 20,
+      "narrow": {
+        "below_px": 1700,
+        "left_px": 24,
+        "bottom_px": 14,
+        "width_px": 620,
+        "head_h_px": 38,
+        "detail_h_px": 46,
+        "effect_px": 17,
+        "cell_h_px": 112,
+        "gap_px": 6,
+        "icon_px": 52
+      },
       "families": [
         {
           "id": "foes",
@@ -38,8 +50,14 @@
   },
   "foe_bars": {
     "max": 7,
+    "spare": 2,
     "hit_s": 2.5,
     "keep_s": 0.8,
+    "hold_s": 0.7,
+    "rest_s": 0.35,
+    "slack_px": 30,
+    "aim_open_s": 0.1,
+    "elite_near": 0.6,
     "body_k": 1.1,
     "min_px": 40,
     "max_px": 96,
@@ -47,17 +65,12 @@
     "elite_max_px": 132,
     "gap_px": 5,
     "lift_px": 48,
+    "drop_px": 40,
     "duck_px": 90,
     "fade_s": 0.12,
     "aim_px": 14
-    "spare": 2,
   },
   "loading_screen": {
-    "hold_s": 0.7,
-    "rest_s": 0.35,
-    "slack_px": 30,
-    "aim_open_s": 0.1,
-    "elite_near": 0.6,
     "tip_count": 14
   },
   "first_offers": {
@@ -65,7 +78,6 @@
     "calm_s": 1.2,
     "max_matches": 3
   },
-    "drop_px": 40,
   "comfort": {
     "hud_calm_hold_s": 4.0,
     "hud_calm_out_s": 0.8,
