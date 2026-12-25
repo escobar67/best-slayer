@@ -128,6 +128,12 @@ void BsUsure(float Force, float Courbe, float Ton, float Macro, float Etat, floa
 	Poudre = force * PoudreForce * Dessus * BsSat(0.85 + 1.1 * (0.5 - Ton) - 0.7 * arete);
 }
 
+// Couleur du dessous : le métal nu de l'emplacement, ou la laque d'une tôle rapportée d'ailleurs (Etat à fond, là où Laque vaut 1)
+float3 BsDessous(float3 NuTeinte, float3 LaqueTeinte, float Laque, float Etat)
+{
+	return lerp(NuTeinte, LaqueTeinte, Laque * step(0.95, Etat));
+}
+
 // Accord = (gain, saturation, compensation de l'usure) ; Moyen = clair ou foncé de la pièce (-1 à 1)
 float3 BsCouleur(float3 Base, float Force, float Ton, float Macro, float Moyen, float Vu, float Nu, float Crasse, float Filet, float Poudre, float3 Accord,
 	float TonCouleur, float MacroForce, float3 NuTeinte, float3 CrasseTeinte, float3 CouleTeinte, float3 PoudreTeinte)

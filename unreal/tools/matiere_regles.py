@@ -69,8 +69,12 @@ def parametres(model_id, data=None, materiau=""):
             slot + "Nu": _lin(s["nu"]["teinte"]),
             slot + "NuPbr": (s["nu"]["rugosite"], s["nu"]["metal"], a.get("metal", s["metal"]))})
     coule, poudre, macro = own["coule"], own["poudre"], own["macro"]
+    # Une tôle laquée prend la place de la poudre : un corps n'a que l'une des deux
+    laque = own.get("laque")
+    if laque and any(poudre["force"].values()):
+        raise ValueError("{} : laque et poudre se partagent une couleur".format(model_id))
     vectors.update({"CrasseTeinte": _lin(own["crasse"]), "CouleTeinte": _lin(coule["teinte"]),
-                    "CouleReglage": (0.0, coule["force"], coule["rugosite"]), "PoudreTeinte": _lin(poudre["teinte"]),
+                    "CouleReglage": (1.0 if laque else 0.0, coule["force"], coule["rugosite"]), "PoudreTeinte": _lin(laque or poudre["teinte"]),
                     "PoudreForce": tuple(poudre["force"].get(slot, 0.0) for slot in SLOTS),
                     # Le grain s'éteint plus tôt sur un ennemi ordinaire : il y en a soixante, et ils sont petits
                     "MacroReglage": (macro["cm"], macro["force"], LOIN[own.get("niveau", "complet")])})

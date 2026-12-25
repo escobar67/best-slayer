@@ -130,7 +130,7 @@ shader matiere(color Base = 0, float Rug0 = 0.5, float Met0 = 0, vector NCarte =
 	BsUsure(force0, Courbe0, ton, macro, etat, dessus, BsChoix(Zone, AUSE, BUSE, CUSE), COULE[1], dot(Zone, POUDREF), vu, nu, crasse, filet, poudre);
 	vector accord = BsChoix(Zone, AACCORD, BACCORD, CACCORD);
 	vector nupbr = BsChoix(Zone, ANUPBR, BNUPBR, CNUPBR);
-	Couleur = (color)BsCouleur(c0, force0, ton, macro, moyen, vu, nu, crasse, filet, poudre, accord, plan[2], MACRO[1], BsChoix(Zone, ANU, BNU, CNU), CRASSE, COULET, POUDRET);
+	Couleur = (color)BsCouleur(c0, force0, ton, macro, moyen, vu, nu, crasse, filet, poudre, accord, plan[2], MACRO[1], BsDessous(BsChoix(Zone, ANU, BNU, CNU), POUDRET, COULE[0], etat), CRASSE, COULET, POUDRET);
 	BsRugMetal(r0, m0, force0, ton, nu, crasse, filet, poudre, BsChoix(Zone, ARUG, BRUG, CRUG), nupbr[2], nupbr, COULE[2], Rugosite, Metal);
 	// Gradient de surface : la pente, connue dans la pose de repos, suit la surface posée
 	vector Px = Dx(P); vector Py = Dy(P);
