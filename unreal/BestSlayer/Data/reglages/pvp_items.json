@@ -1,37 +1,60 @@
 {
  "_nouveau": [
   "items.bouclier_rancune.reponse",
+  "items.bouclier_rancune.embleme",
   "items.pas_fossoyeur.reponse",
+  "items.pas_fossoyeur.embleme",
   "items.relais_foule.reponse",
+  "items.relais_foule.embleme",
   "items.sabots_foudre.reponse",
+  "items.sabots_foudre.embleme",
   "items.dernier_elan.reponse",
+  "items.dernier_elan.embleme",
   "items.coup_de_grace.reponse",
+  "items.coup_de_grace.embleme",
   "items.competence_voisine.reponse",
+  "items.competence_voisine.embleme",
   "items.sceau_ultime.reponse",
+  "items.sceau_ultime.embleme",
   "items.garde_brisee.reponse",
+  "items.garde_brisee.embleme",
   "items.bouclier_dernier_coup.reponse",
+  "items.bouclier_dernier_coup.embleme",
   "items.ecorce_vive.reponse",
+  "items.ecorce_vive.embleme",
   "items.pacte_sang.reponse",
+  "items.pacte_sang.embleme",
   "items.poche_profonde.reponse",
+  "items.poche_profonde.embleme",
   "items.pari_combat.reponse",
+  "items.pari_combat.embleme",
   "items.sablier_fele.reponse",
+  "items.sablier_fele.embleme",
   "items.pas_fossoyeur.params.pass_radius_m",
   "items.pas_fossoyeur.params.pass_height_m",
   "items.pas_fossoyeur.params.slow_hero_s",
   "items.ecorce_vive.params.rest_s",
   "items.ecorce_vive.params.hero_hit_mult",
   "items.poche_profonde.params.raid_chance",
+  "items.pas_fossoyeur.params.follow_bonus",
+  "items.pas_fossoyeur.params.follow_s",
+  "items.relais_foule.params.far_share",
+  "items.sabots_foudre.params.dash_extra_m",
+  "items.garde_brisee.params.hero_hit_share",
+  "items.pari_combat.params.lost_per_hit",
   "actif"
  ],
  "_doc": "Objets de duel du Débordement propres à Unreal. actif : les offres de niveau viennent de pvp_items.json (attaque, défense, spéciale) ; sans cette clé, l'offre du solo. reponse : la phrase que lit l'adversaire quand le joueur prend la carte. Écartés : armure_colere (son recul grandissant ne se voit ni d'un côté ni de l'autre), chaine_poids (double de pas_fossoyeur, et les monstres d'Unreal n'ont pas de ralentissement), marchand_breche (relances gratuites : l'adversaire n'en voit rien). Refaits : pas_fossoyeur, ecorce_vive, sablier_fele, poche_profonde. Coup de grâce : jugé après le coup, donc visible, et sans bonus caché contre un boss.",
  "actif": true,
  "items": {
   "bouclier_rancune": {
-   "reponse": "Attends 4 s que son bouclier tombe : le suivant met 10 s."
+   "embleme": "../../unreal/BestSlayer/Data/cards/emblem_bouclier_rancune_pvp.png",
+   "reponse": "Attends 4 s que son bouclier tombe : tu as 6 s avant le suivant."
   },
   "pas_fossoyeur": {
+   "embleme": "../../unreal/BestSlayer/Data/cards/emblem_pas_fossoyeur_pvp.png",
    "reponse": "Saute ou écarte-toi de sa ligne : il doit te traverser.",
-   "description": "Ton dash à travers un adversaire l'alourdit : −20 % de vitesse pendant 1,2 s.",
+   "description": "Ton dash à travers un adversaire l'alourdit : −25 % de vitesse pendant 1,2 s, et ton prochain coup sur lui dans les 2 s fait +30 %.",
    "params": {
     "trail_width_m": null,
     "trail_s": null,
@@ -41,27 +64,41 @@
     "check_every_ticks": null,
     "pass_radius_m": 1.3,
     "pass_height_m": 0.8,
-    "slow_hero_s": 1.2
+    "slow_hero_s": 1.2,
+    "slow_hero": 0.25,
+    "follow_bonus": 0.3,
+    "follow_s": 2.0
    }
   },
   "armure_colere": {
    "enabled": false
   },
   "relais_foule": {
-   "reponse": "Frappe-le loin de ses monstres : c'est eux qui le soignent."
+   "embleme": "../../unreal/BestSlayer/Data/cards/emblem_relais_foule_pvp.png",
+   "reponse": "Frappe-le quand il est seul : chaque ennemi qu'il tue le soigne, même de loin.",
+   "description": "Chaque ennemi tué te rend 1 % de tes PV max (Élite 4 %, héros 6 %), un tiers de moins à plus de 3 m. Ton allié proche en reçoit la moitié.",
+   "params": {
+    "far_share": 0.67
+   }
   },
   "sabots_foudre": {
+   "embleme": "../../unreal/BestSlayer/Data/cards/emblem_sabots_foudre_pvp.png",
    "reponse": "Touche-le une fois : sa course repart de zéro.",
    "params": {
     "fx": null,
-    "spark_every_s": null
-   }
+    "spark_every_s": null,
+    "dash_distance_mult": null,
+    "dash_extra_m": 4.0
+   },
+   "description": "Après 3 s de course sans être touché, ton prochain dash va 4 m plus loin."
   },
   "dernier_elan": {
-   "reponse": "Un coup suffit à le ralentir dans sa fuite."
+   "embleme": "../../unreal/BestSlayer/Data/cards/emblem_dernier_elan_pvp.png",
+   "reponse": "Touche-le : sa fuite passe de +25 % à +15 % de vitesse pendant 4 s."
   },
   "coup_de_grace": {
-   "reponse": "Sous 8 % de vie, son prochain coup t'achève : recule.",
+   "embleme": "../../unreal/BestSlayer/Data/cards/emblem_coup_de_grace_pvp.png",
+   "reponse": "Reste au-dessus de 8 % : le coup qui t'y amène t'achève. Un bouclier l'arrête.",
    "description": "Ton coup laisse un monstre sous 10 % de PV (Élite 5 %, héros 8 %) : il tombe. Sans effet sur les boss.",
    "params": {
     "boss_damage_bonus_below_10": null,
@@ -69,22 +106,30 @@
    }
   },
   "competence_voisine": {
-   "reponse": "Reste à plus de 4 m de tes monstres et de ton allié."
+   "embleme": "../../unreal/BestSlayer/Data/cards/emblem_competence_voisine_pvp.png",
+   "reponse": "Reste à plus de 4 m de ce qu'il frappe, monstre ou allié."
   },
   "sceau_ultime": {
-   "reponse": "Esquive son ultime : sans touche, aucun soin."
+   "embleme": "../../unreal/BestSlayer/Data/cards/emblem_sceau_ultime_pvp.png",
+   "reponse": "Esquive son ultime, puis frappe : il se soigne de 5 % par seconde au plus."
   },
   "garde_brisee": {
-   "reponse": "Frappe deux fois, puis attends : le troisième coup le libère.",
-   "description": "3 coups reçus en 3 s : onde qui repousse et retire 30 % d'armure aux héros touchés pendant 3 s (recharge 6 s)."
+   "embleme": "../../unreal/BestSlayer/Data/cards/emblem_garde_brisee_pvp.png",
+   "reponse": "Deux coups, puis recule à 4 m : au troisième, l'onde coupe ton geste.",
+   "description": "3 coups reçus en 3 s : une onde repousse à 3,5 m, coupe la garde ou le geste, retire 5 % des PV, et 30 % d'armure pendant 3 s (recharge 6 s).",
+   "params": {
+    "hero_hit_share": 0.05
+   }
   },
   "bouclier_dernier_coup": {
-   "reponse": "Éloigne ses alliés de lui avant de les mettre à terre.",
+   "embleme": "../../unreal/BestSlayer/Data/cards/emblem_bouclier_dernier_coup_pvp.png",
+   "reponse": "Mets son allié à terre à plus de 12 m de lui : aucun bouclier.",
    "params": {
     "fallback_max_hp": null
    }
   },
   "ecorce_vive": {
+   "embleme": "../../unreal/BestSlayer/Data/cards/emblem_ecorce_vive_pvp.png",
    "reponse": "Un petit coup d'abord : il casse l'écorce, le gros suit.",
    "description": "3 s sans frapper : le prochain coup d'un héros te fait moitié moins mal. L'écorce casse au premier coup.",
    "copies": 1,
@@ -98,32 +143,42 @@
    }
   },
   "pacte_sang": {
+   "embleme": "../../unreal/BestSlayer/Data/cards/emblem_pacte_sang_pvp.png",
    "reponse": "Frappe-le fort : il subit 10 % de dégâts en plus."
   },
   "chaine_poids": {
    "enabled": false
   },
   "poche_profonde": {
+   "embleme": "../../unreal/BestSlayer/Data/cards/emblem_poche_profonde_pvp.png",
    "reponse": "Il vient dans ta cour pour l'or : garde-la pendant la Brèche.",
-   "description": "Un monstre tué sur 8 lâche une bourse d'or (Élite : toujours, ×6). Dans la cour adverse : un sur 2.",
+   "description": "Un monstre tué sur 8 lâche une bourse d'or (Élite : toujours, ×6). Dans la cour adverse : un sur 4.",
    "params": {
     "drop_chance": 0.125,
-    "raid_chance": 0.5
-   }
+    "raid_chance": 0.25
+   },
+   "copies": 1
   },
   "marchand_breche": {
    "enabled": false
   },
   "pari_combat": {
-   "reponse": "Touche-le, même d'un rien : tout son bonus tombe."
+   "embleme": "../../unreal/BestSlayer/Data/cards/emblem_pari_combat_pvp.png",
+   "reponse": "Tiens 3 s hors de portée : tout son bonus tombe. Un coup ne lui en retire que 2 %.",
+   "description": "Chaque coup qui touche : +2 % de dégâts, jusqu'à +20 % (+15 % contre un héros). Un coup reçu en retire 2 %. Tout tombe après 3 s sans toucher.",
+   "params": {
+    "lost_per_hit": 1,
+    "hero_cap": 0.15
+   }
   },
   "sablier_fele": {
-   "reponse": "Laisse passer les 8 premières secondes de la Brèche.",
-   "description": "Quand la Brèche s'ouvre : +15 % de vitesse de déplacement pour toi et ton allié pendant 8 s.",
+   "embleme": "../../unreal/BestSlayer/Data/cards/emblem_sablier_fele_pvp.png",
+   "reponse": "Tiens les 10 premières secondes de la Brèche près de ton Fanal : son élan passe.",
+   "description": "Quand la Brèche s'ouvre : +25 % de vitesse de déplacement pour toi et ton allié pendant 10 s.",
    "params": {
-    "first_seconds": 8.0,
     "monster_speed_bonus": null,
-    "per_team": null
+    "per_team": null,
+    "speed_bonus": 0.25
    }
   }
  }

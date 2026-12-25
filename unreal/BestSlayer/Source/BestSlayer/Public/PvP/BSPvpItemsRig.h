@@ -32,6 +32,8 @@ public:
 	void Close();
 	/** Carte prise ; vrai si c'est une carte spéciale du Débordement. */
 	bool Take(int32 Slot, const FBSItemDef& Item);
+	TArray<FString> OwnedBy(int32 Slot) const { return Items ? Items->OwnedBy(Slot) : TArray<FString>(); }
+	int32 Count(int32 Slot, const TCHAR* Special) const { return Items ? Items->Count(Slot, FString(Special)) : 0; }
 	void NoteHit(int32 Slot, const FBSMatchHit& Hit);
 	/** Un pas, puis les évènements à montrer. */
 	TArray<FBSPvpEvent> Step(int32 Tick);
@@ -49,7 +51,7 @@ public:
 	virtual bool ReapHero(int32 Slot, int32 Victim) override;
 	virtual void BounceFrom(int32 Slot, uint64 Target, float RangeM, float Damage) override;
 	virtual void PushMonsters(int32 Slot, float RadiusM, float SpeedMS) override;
-	virtual void PushHero(int32 Slot, const FVector2D& From, float SpeedMS) override;
+	virtual void BreakHero(int32 Slot, int32 By, const FVector2D& From, float SpeedMS, float Damage) override;
 	virtual void DropPurse(int32 Slot, int32 Gold, const FVector2D& At) override;
 	virtual float SlowScale(int32 Slot) const override;
 	virtual void Tell(int32 Slot, const FString& Item, const FString& Moment, int32 Other, float Seconds) override;
@@ -76,6 +78,7 @@ private:
 	TArray<TUniquePtr<FHook>> Hooks;
 	TMap<uint64, TWeakObjectPtr<AActor>> Targets;
 	TMap<int32, float> Speeds;
+	TMap<int32, float> Dashes;
 	/** Emplacements dont les stats ont changé : posées en fin de pas, jamais au milieu d'un coup. */
 	TArray<int32> Stale;
 	TArray<FBSPvpEvent> Said;

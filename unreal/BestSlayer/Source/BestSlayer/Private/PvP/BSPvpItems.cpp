@@ -67,17 +67,21 @@ FBSPvpItemsConfig FBSPvpItemsConfig::Load(const IBSPvpNumbers& Json)
 	V.F(TEXT("slow_hero_s"), C.Grave.SlowS);
 	V.F(TEXT("pass_radius_m"), C.Grave.RadiusM);
 	V.F(TEXT("pass_height_m"), C.Grave.HeightM);
+	V.F(TEXT("follow_bonus"), C.Grave.Follow);
+	V.F(TEXT("follow_s"), C.Grave.FollowS);
 	const FReader R = At(BSPvpItemsDetail::Relay);
 	R.F(TEXT("heal_share_kill"), C.Relay.Kill);
 	R.F(TEXT("heal_share_elite"), C.Relay.Elite);
 	R.F(TEXT("hero_kill_share"), C.Relay.Hero);
 	R.F(TEXT("radius_m"), C.Relay.RadiusM);
+	R.F(TEXT("far_share"), C.Relay.FarShare);
 	R.F(TEXT("ally_share"), C.Relay.AllyShare);
 	R.F(TEXT("ally_radius_m"), C.Relay.AllyRadiusM);
 	const FReader H = At(BSPvpItemsDetail::Hooves);
 	H.F(TEXT("charge_after_s"), C.Hooves.ChargeS);
 	H.F(TEXT("min_speed_share"), C.Hooves.MinSpeedShare);
 	H.F(TEXT("dash_distance_mult"), C.Hooves.DashMult);
+	H.F(TEXT("dash_extra_m"), C.Hooves.ExtraM);
 	const FReader L = At(BSPvpItemsDetail::Last);
 	L.F(TEXT("hp_below"), C.Last.HealthBelow);
 	L.F(TEXT("speed_bonus"), C.Last.Speed);
@@ -112,6 +116,7 @@ FBSPvpItemsConfig FBSPvpItemsConfig::Load(const IBSPvpNumbers& Json)
 	W.F(TEXT("armor_reduction"), C.Guard.ArmorCut);
 	W.F(TEXT("armor_reduction_s"), C.Guard.ArmorCutS);
 	W.F(TEXT("cooldown_s"), C.Guard.CooldownS);
+	W.F(TEXT("hero_hit_share"), C.Guard.HitShare);
 	const FReader M = At(BSPvpItemsDetail::Mourn);
 	M.F(TEXT("ally_radius_m"), C.Mourn.RadiusM);
 	M.F(TEXT("shield_share"), C.Mourn.ShieldShare);
@@ -136,6 +141,7 @@ FBSPvpItemsConfig FBSPvpItemsConfig::Load(const IBSPvpNumbers& Json)
 	B.F(TEXT("cap"), C.Bet.Cap);
 	B.F(TEXT("hero_cap"), C.Bet.HeroCap);
 	B.F(TEXT("reset_idle_s"), C.Bet.IdleS);
+	B.I(TEXT("lost_per_hit"), C.Bet.Loss);
 	const FReader T = At(BSPvpItemsDetail::Glass);
 	T.F(TEXT("first_seconds"), C.Glass.Seconds);
 	T.F(TEXT("speed_bonus"), C.Glass.Speed);
@@ -210,6 +216,12 @@ int32 FBSPvpItems::Count(int32 Slot, const FString& Special) const
 	return C ? CountOf(*C, *Special) : 0;
 }
 
+TArray<FString> FBSPvpItems::OwnedBy(int32 Slot) const
+{
+	const FCarrier* C = Find(Slot);
+	return C ? C->Owned : TArray<FString>();
+}
+
 bool FBSPvpItems::HasAny() const
 {
 	return Carriers.ContainsByPredicate([](const FCarrier& C) { return C.Owned.Num() > 0; });
@@ -261,11 +273,11 @@ void FBSPvpItems::GiveShield(FCarrier& C, const TCHAR* Item, float Amount, float
 	Host->Tell(C.Slot, Item, TEXT("shield"), 0, static_cast<float>(C.ShieldEnd - Tick) / static_cast<float>(Tps));
 }
 
-void FBSPvpItems::Slow(FCarrier& Victim, int32 From, float Value, float Seconds)
+bool FBSPvpItems::Slow(FCarrier& Victim, int32 From, float Value, float Seconds)
 {
 	FSlowed& S = Victim.Slowed;
 	const bool bOn = S.Start >= 0 && Tick < S.End;
-	if (!bOn && Tick < S.Immune) { return; }
+	if (!bOn && Tick < S.Immune) { return false; }
 	const int32 Lasts = FMath::Max(Ticks(Seconds * Host->SlowScale(Victim.Slot)), 1);
 	const float Kept = FMath::Min(Value, Cfg.Slow.Cap);
 	if (!bOn)
@@ -282,6 +294,7 @@ void FBSPvpItems::Slow(FCarrier& Victim, int32 From, float Value, float Seconds)
 		Host->SetBonus(Victim.Slot, BSPvpItemsDetail::Grave, TEXT("move_speed_mult"), EBSStatLayer::Mult, 1.f - Kept);
 	}
 	Host->Tell(From, BSPvpItemsDetail::Grave, TEXT("slow"), Victim.Slot, static_cast<float>(S.End - Tick) / static_cast<float>(Tps));
+	return true;
 }
 
 void FBSPvpItems::DropBet(FCarrier& C)
@@ -340,6 +353,11 @@ float FBSPvpItems::DuelFactor(int32 Attacker, int32 Victim)
 {
 	float K = 1.f;
 	if (const FCarrier* C = Find(Attacker); C && C->BetStacks > 0) { K += FMath::Min(static_cast<float>(C->BetStacks) * Cfg.Bet.PerHit, Cfg.Bet.HeroCap); }
+	if (FCarrier* C = Seek(Attacker); C && C->FollowOn == Victim && C->FollowOn > 0)
+	{
+		if (Tick < C->FollowEnd) { K *= 1.f + Cfg.Grave.Follow; }
+		C->FollowOn = 0;
+	}
 	if (FCarrier* Hurt = Seek(Victim); Hurt && Hurt->bBark)
 	{
 		Hurt->bBark = false;
@@ -365,7 +383,7 @@ void FBSPvpItems::OnHurt(int32 Slot, float Received, float HealthAfter, bool bSo
 	using namespace BSPvpItemsDetail;
 	FCarrier* C = Seek(Slot);
 	if (!C || C->Owned.Num() == 0 || bSoft || Received <= 0.f) { return; }
-	C->BetStacks = 0;
+	C->BetStacks = Cfg.Bet.Loss > 0 ? FMath::Max(C->BetStacks - Cfg.Bet.Loss, 0) : 0;
 	C->RunTicks = 0;
 	if (C->bHooves && !C->bHoovesSpent)
 	{
@@ -395,9 +413,10 @@ void FBSPvpItems::OnKill(int32 Slot, EBSPvpPrey Prey, const FVector2D& At, int32
 	if (!C || C->Owned.Num() == 0) { return; }
 	const bool bBig = Prey == EBSPvpPrey::Elite || Prey == EBSPvpPrey::Boss;
 	const int32 Relays = CountOf(*C, BSPvpItemsDetail::Relay);
-	if (Relays > 0 && C->Body.bAlive && FVector2D::Distance(C->Body.At, At) <= static_cast<double>(Cfg.Relay.RadiusM))
+	const float Reached = FVector2D::Distance(C->Body.At, At) <= static_cast<double>(Cfg.Relay.RadiusM) ? 1.f : Cfg.Relay.FarShare;
+	if (Relays > 0 && C->Body.bAlive && Reached > 0.f)
 	{
-		const float Share = static_cast<float>(Relays) * (Prey == EBSPvpPrey::Hero ? Cfg.Relay.Hero : (bBig ? Cfg.Relay.Elite : Cfg.Relay.Kill));
+		const float Share = Reached * static_cast<float>(Relays) * (Prey == EBSPvpPrey::Hero ? Cfg.Relay.Hero : (bBig ? Cfg.Relay.Elite : Cfg.Relay.Kill));
 		const TCHAR* const Shown = Prey == EBSPvpPrey::Monster ? nullptr : BSPvpItemsDetail::Relay;
 		Heal(*C, Share * C->Body.MaxHealth, Shown);
 		FCarrier* Near = nullptr;
@@ -491,7 +510,9 @@ void FBSPvpItems::PlayStruck(FCarrier& C)
 		const float Ratio = Hurt && Hurt->Body.bAlive ? Hurt->Body.Health / FMath::Max(Hurt->Body.MaxHealth, 1.f) : 0.f;
 		if (Ratio > 0.f && Ratio < Cfg.Reap.Hero && ShieldOf(Victim) <= 0.f && Host->ReapHero(C.Slot, Victim)) { Host->Tell(C.Slot, BSPvpItemsDetail::Reap, TEXT("reap"), Victim, 0.f); }
 	}
-	if (CountOf(C, BSPvpItemsDetail::Seal) > 0 && Tick - C.SealStart <= Ticks(Cfg.Seal.WindowS))
+	// Les touches comptent pendant la fenêtre ; ce que le plafond par seconde a retenu finit de couler ensuite
+	const float FlowS = Cfg.Seal.Cap / FMath::Max(Cfg.Heal.CapShare, 0.001f) + 1.f;
+	if (CountOf(C, BSPvpItemsDetail::Seal) > 0 && Tick - C.SealStart <= Ticks(Cfg.Seal.WindowS + FlowS))
 	{
 		const float Total = SealShare(C.SealSeen.Num() - C.SealHeroes, C.SealHeroes, Cfg.Seal);
 		if (Total > C.SealGiven)
@@ -515,7 +536,9 @@ void FBSPvpItems::StepGrave(FCarrier& C)
 			|| FMath::Abs(Foe.Body.FeetM - C.Body.FeetM) > Cfg.Grave.HeightM
 			|| BSPvpItemsDetail::ToPath(Foe.Body.At, C.Before, C.Body.At) > static_cast<double>(Cfg.Grave.RadiusM)) { continue; }
 		C.Crossed.Add(Foe.Slot);
-		Slow(Foe, C.Slot, Cfg.Grave.Slow, Cfg.Grave.SlowS);
+		if (!Slow(Foe, C.Slot, Cfg.Grave.Slow, Cfg.Grave.SlowS)) { continue; }
+		C.FollowOn = Foe.Slot;
+		C.FollowEnd = Tick + Ticks(Cfg.Grave.FollowS);
 	}
 }
 
@@ -539,7 +562,7 @@ void FBSPvpItems::StepHooves(FCarrier& C)
 	if (C.RunTicks < Ticks(Cfg.Hooves.ChargeS)) { return; }
 	C.bHooves = true;
 	C.bHoovesSpent = false;
-	Host->SetBonus(C.Slot, BSPvpItemsDetail::Hooves, TEXT("dash_speed_mult"), EBSStatLayer::Mult, Cfg.Hooves.DashMult);
+	Host->SetBonus(C.Slot, BSPvpItemsDetail::Hooves, TEXT("dash_speed_mult"), EBSStatLayer::Mult, Cfg.Hooves.ExtraM > 0.f ? 1.f + Cfg.Hooves.ExtraM / FMath::Max(C.Body.DashM, 0.5f) : Cfg.Hooves.DashMult);
 	Host->Tell(C.Slot, BSPvpItemsDetail::Hooves, TEXT("hooves"), 0, 0.f);
 }
 
@@ -589,7 +612,7 @@ void FBSPvpItems::StepGuard(FCarrier& C)
 	{
 		if (!IsFoe(C, Foe) || !Foe.Body.bAlive || FVector2D::Distance(C.Body.At, Foe.Body.At) > static_cast<double>(Cfg.Guard.RadiusM)) { continue; }
 		Foe.CutEnd = Tick + Ticks(Cfg.Guard.ArmorCutS);
-		Host->PushHero(Foe.Slot, C.Body.At, Cfg.Guard.KnockbackMS);
+		Host->BreakHero(Foe.Slot, C.Slot, C.Body.At, Cfg.Guard.KnockbackMS, Cfg.Guard.HitShare * Foe.Body.MaxHealth);
 		Host->SetBonus(Foe.Slot, BSPvpItemsDetail::Guard, TEXT("armor"), EBSStatLayer::Mult, 1.f - Cfg.Guard.ArmorCut);
 		Host->Tell(C.Slot, BSPvpItemsDetail::Guard, TEXT("cut"), Foe.Slot, Cfg.Guard.ArmorCutS);
 	}
@@ -613,6 +636,7 @@ void FBSPvpItems::Fall(FCarrier& C)
 	C.ShieldEnd = C.GlassEnd = C.CutEnd = C.RunTicks = C.LastLinger = C.BetStacks = C.BetShown = C.Bounces = 0;
 	C.bBark = C.bHooves = C.bHoovesSpent = C.bWave = false;
 	C.SealStart = -1000000;
+	C.FollowOn = 0;
 	Host->Tell(C.Slot, FString(), TEXT("fallen"), 0, 0.f);
 }
 

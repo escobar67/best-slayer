@@ -765,6 +765,10 @@ void ABSPvpDirector::DriveBots()
 		if (F && F->IsDriven()) { H.TargetId = F->Pilot.GetTargetId(); }
 		const UBSMatchHeroRig* Hand = F ? F->Rig.Get() : nullptr;
 		H.bStriking = Hand && Hand->SinceAttack() < Setup.Match.Bots.DodgeSeeS;
+		// Rien de caché : ce que les auras et l'annonce des cartes montrent aussi au joueur
+		H.bBark = HasAura(H.Slot, TEXT("bark"));
+		H.bShield = HasAura(H.Slot, TEXT("shield"));
+		H.bBreaker = DuelItems.Count(H.Slot, TEXT("garde_brisee")) > 0;
 	}
 	World.bBossStriking = Foe && Foe->GetWindupAmount() >= Setup.Match.Bots.DodgeBossWindup;
 	const FBSPvpPaths& Paths = Arena.IsValid() ? Arena->GetPlan().Paths : FBSDebordementLayout().Paths;

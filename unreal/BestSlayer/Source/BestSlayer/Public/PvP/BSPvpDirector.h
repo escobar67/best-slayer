@@ -92,6 +92,8 @@ public:
 	const FString& GetFailure() const { return Failure; }
 	/** Évènements joués depuis le dernier appel, pour le HUD. */
 	TArray<FBSPvpEvent> TakeHudEvents();
+	/** Chez l'hôte : objets de chacun et états encore portés, marqués bOn, pour un joueur qui arrive ou revient. */
+	TArray<FBSPvpEvent> RecallItems() const;
 	/** Transformations gagnées par le joueur de ce poste depuis le dernier appel. */
 	TArray<FBSTransformationDef> TakeForms();
 	ABSBossBase* GetBoss() const { return Boss.Get(); }
@@ -188,6 +190,9 @@ protected:
 	void ShowItem(const FBSPvpEvent& E);
 	/** Redessine les états portés : bouclier, écorce, dash chargé, héros alourdi. */
 	void StepItemAuras(float Dt);
+	/** Un état porté remplace le même état sur le même héros. */
+	void WearAura(int32 Slot, const FString& Kind, float Seconds, int32 By, const FString& Item);
+	bool HasAura(int32 Slot, const TCHAR* Kind) const;
 	FBSPvpFighter* Fighter(int32 Slot);
 	FVector FloorAt(const FVector2D& Point) const;
 	FVector2D GroundOf(const AActor& Body) const;
@@ -227,8 +232,9 @@ protected:
 		int32 Slot = 0;
 		FString Kind;
 		float Left = 0.f;
-		FLinearColor Tint = FLinearColor::White;
-		bool bTinted = false;
+		/** Qui l'a posée, et avec quel objet. */
+		int32 By = 0;
+		FString Item;
 	};
 	TArray<FItemAura> ItemAuras;
 	float AuraTime = 0.f;

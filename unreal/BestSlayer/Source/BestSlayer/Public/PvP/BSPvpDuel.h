@@ -50,6 +50,8 @@ class BESTSLAYER_API FBSPvpDuelVictim
 public:
 	/** Résout un coup : mise à l'échelle, amorti de la salve, plafond par seconde, puis recul et étourdissement. */
 	FBSPvpDuelOutcome Take(const FBSPvpDuelHit& Hit, float MaxHealth, int32 Tick, int32 Tps, const FBSPvpCombatConfig& Cfg, const FBSPvpMatchConfig& Match);
+	/** Étourdissement permis à ce tick pour un contrôle de BaseTicks ; il compte pour la Ténacité. 0 : immunisé. */
+	int32 Control(int32 BaseTicks, int32 Tick, int32 Tps, const FBSPvpCombatConfig& Cfg);
 	/** Contrôles encore comptés par la Ténacité. */
 	int32 ControlCount(int32 Tick, int32 Tps, const FBSPvpCombatConfig& Cfg) const;
 	/** Facteur de durée d'un ralentissement d'objet : jamais refusé, aucun cran consommé. */

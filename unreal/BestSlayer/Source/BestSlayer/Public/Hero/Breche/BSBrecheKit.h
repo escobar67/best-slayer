@@ -332,6 +332,8 @@ public:
 	bool IsCastingUltimate() const { return UltWindupLeft >= 0; }
 	/** Fin de partie : coup, garde, bélier, charge et ultime s'arrêtent sans porter. */
 	void StandDown();
+	/** Une onde de duel ouvre sa garde et son bélier : le stock est perdu, rien ne part. */
+	void BreakGuard();
 	int32 BastionWalls() const { return Bastion.Num(); }
 	int32 ActiveVolleys() const { return Volleys.Num(); }
 	int32 ActiveWaves() const { return Waves.Num(); }

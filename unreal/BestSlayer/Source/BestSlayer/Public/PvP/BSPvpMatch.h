@@ -109,10 +109,10 @@ enum class EBSPvpEventType : uint8
 	RancuneGained,
 	/** Un héros tombe : Team et Slot = victime, Id = héros adverse qui l'a mis à terre (0 : aucun). */
 	HeroDown,
-	/** Slot prend une carte spéciale : Kind = objet. */
+	/** Slot prend une carte spéciale : Kind = objet, Count = exemplaires en main ; bOn : rappel à un joueur qui revient. */
 	ItemTaken,
 	/** Un objet de duel agit : Slot = porteur, Id = autre héros (0 : aucun), Kind = objet, Text = moment (IBSPvpItemsHost::Tell),
-	 *  Amount = secondes ; « arc » : de At à (Extra, Extra2). */
+	 *  Amount = secondes ; « arc » : de At à (Extra, Extra2). bOn : rappel d'un état encore porté par Id, posé par Slot. */
 	ItemMoment,
 	/** Winner, Text = « fanal », « timeout » ou « abandoned ». Toujours la dernière : BSNetPvpMirror::ReadFact s'y borne. */
 	Decided,
@@ -250,6 +250,8 @@ public:
 	float HitFanal(EBSPvpTeam Team, int32 AttackerSlot);
 	/** Part d'un ralentissement d'objet que la Ténacité de Slot laisse passer. */
 	float SlowScale(int32 Slot);
+	/** Étourdissement d'un objet sur Slot, après sa Ténacité. */
+	int32 ControlHero(int32 Slot, int32 BaseTicks);
 	/** Coup entre héros ; bCapped si hors Brèche ou même équipe. L'attaquant et les héros viennent de Hit. */
 	FBSPvpDuelOutcome HitHero(int32 VictimSlot, const FBSPvpDuelHit& Hit);
 	void OnBossDamaged(EBSPvpTeam Team, float Amount);

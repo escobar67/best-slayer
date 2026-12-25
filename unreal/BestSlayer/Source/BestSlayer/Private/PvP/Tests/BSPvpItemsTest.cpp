@@ -10,172 +10,8 @@
 #include "PvP/BSPvpHud.h"
 #include "PvP/BSPvpOfferBand.h"
 #endif
-#include "BSPvpSettingsKit.h"
+#include "BSPvpItemsField.h"
 #include "Progression/BSGameRng.h"
-#include "Progression/BSPvpCards.h"
-#include "PvP/BSPvpItems.h"
-#include "PvP/BSPvpMatchState.h"
-
-namespace BSPvpItemsKit
-{
-	/** Monde de papier : retient ce que les objets demandent. */
-	class FHost : public IBSPvpItemsHost
-	{
-	public:
-		struct FBonus { int32 Slot = 0; FString Item; FString Stat; float Value = 1.f; };
-		TArray<FBonus> Bonuses;
-		TArray<FString> Told;
-		float Healed[5] = {};
-		int32 Gold = 0, Purses = 0, Reaped = 0, ReapedHero = 0, Bounces = 0, Pushed = 0;
-		float LastBounce = 0.f;
-		float Tenacity = 1.f;
-
-		virtual void HealBy(int32 Slot, float Amount) override { Healed[Slot] += Amount; }
-		virtual void SetBonus(int32 Slot, const FString& Item, const FString& Stat, EBSStatLayer Layer, float Value) override
-		{
-			ClearBonus(Slot, Item);
-			FBonus& B = Bonuses.AddDefaulted_GetRef();
-			B.Slot = Slot;
-			B.Item = Item;
-			B.Stat = Stat;
-			B.Value = Value;
-		}
-		virtual void ClearBonus(int32 Slot, const FString& Item) override { Bonuses.RemoveAll([Slot, &Item](const FBonus& B) { return B.Slot == Slot && B.Item == Item; }); }
-		virtual bool Reap(int32 Slot, uint64 Target) override { ++Reaped; return true; }
-		virtual bool ReapHero(int32 Slot, int32 Victim) override { ReapedHero = Victim; return true; }
-		virtual void BounceFrom(int32 Slot, uint64 Target, float RangeM, float Damage) override { ++Bounces; LastBounce = Damage; }
-		virtual void PushMonsters(int32 Slot, float RadiusM, float SpeedMS) override {}
-		virtual void PushHero(int32 Slot, const FVector2D& From, float SpeedMS) override { ++Pushed; }
-		virtual void DropPurse(int32 Slot, int32 InGold, const FVector2D& At) override { Gold += InGold; ++Purses; }
-		virtual float SlowScale(int32 Slot) const override { return Tenacity; }
-		virtual void Tell(int32 Slot, const FString& Item, const FString& Moment, int32 Other, float Seconds) override { Told.Add(Item + FString(TEXT(":")) + Moment); }
-
-		float Of(int32 Slot, const TCHAR* Stat) const
-		{
-			float V = 1.f;
-			for (const FBonus& B : Bonuses) { if (B.Slot == Slot && B.Stat == Stat) { V *= B.Value; } }
-			return V;
-		}
-		int32 Said(const TCHAR* Line) const
-		{
-			int32 N = 0;
-			for (const FString& T : Told) { N += T == Line ? 1 : 0; }
-			return N;
-		}
-	};
-
-	/** Quatre héros, avancés pas à pas. */
-	struct FStage
-	{
-		FHost Host;
-		FBSPvpItems Items{FBSPvpItemsConfig::Load(BSPvpTestData::TunedItems()), Host};
-		TArray<FBSPvpItemBody> Bodies;
-		int32 Tick = 0;
-
-		FStage()
-		{
-			for (int32 Slot = 1; Slot <= 4; ++Slot)
-			{
-				FBSPvpItemBody& B = Bodies.AddDefaulted_GetRef();
-				B.Slot = Slot;
-				B.Team = BSPvpTeams::ForSlot(Slot);
-				B.At = FVector2D(Slot * 10.0, 0.0);
-				B.BaseSpeedMS = 7.f;
-			}
-			Run(1);
-		}
-		FBSPvpItemBody& Of(int32 Slot) { return Bodies[Slot - 1]; }
-		void Run(int32 Steps) { for (int32 I = 0; I < Steps; ++I) { Items.Step(++Tick, Bodies); } }
-		void RunS(float Seconds) { Run(FMath::RoundToInt(Seconds * 60.f)); }
-		void Hurt(int32 Slot, float Damage)
-		{
-			const float Left = Items.Absorb(Slot, Damage);
-			Of(Slot).Health = FMath::Max(Of(Slot).Health - Left, 0.f);
-			Items.OnHurt(Slot, Damage, Of(Slot).Health, false);
-		}
-	};
-
-	inline FBSPvpCards Cards()
-	{
-		FBSPvpCards C;
-		TArray<FString> Errors;
-		C.Load(BSPvpTestData::TunedItems(), Errors);
-		return C;
-	}
-
-	/**
-	 * Duel au contact avec un objet chez Mine : temps mis par le porteur pour tuer, et par l'autre pour le tuer. Chacun joue
-	 * la rotation de son héros, six coups sur dix au but ; aucun déplacement, donc les objets de vitesse n'y pèsent rien.
-	 * bBouts : par reprises de 5 s, séparées de 4 s sans coup, comme quand les deux se croisent ; sinon d'une traite.
-	 */
-	inline float Lead(const char* Mine, const char* Theirs, const TCHAR* Item, bool bBouts, const FBSPvpCombatConfig& C, const FBSPvpMatchConfig& M)
-	{
-		using namespace BSPvpSettingsKit;
-		const char* Ids[2] = {Mine, Theirs};
-		float Fell[2] = {99.f, 99.f};
-		for (int32 Dying = 0; Dying < 2; ++Dying)
-		{
-			// Dying perd des PV ; l'autre frappe et ne meurt jamais, pour mesurer les deux temps à part
-			FStage S;
-			if (Item) { S.Items.Take(1, Item); }
-			const FBuild B;
-			const TArray<FBlow> Blows[2] = {Rotation(Ids[0], B), Rotation(Ids[1], B)};
-			int32 At[2] = {0, 0};
-			float Max[2] = {}, Left[2] = {};
-			FBSPvpDuelVictim Victims[2];
-			for (int32 I = 0; I < 2; ++I)
-			{
-				Max[I] = Left[I] = Num(BSPvpTestData::Hero(Ids[I]), TEXT("stats.max_health"));
-				S.Of(I + 1).MaxHealth = S.Of(I + 1).Health = Max[I];
-				S.Of(I + 1).At = FVector2D(I * 1.5, 0.0);
-			}
-			int32 Fight = 0; // horloge des coups : arrêtée entre deux reprises
-			for (int32 T = 0; T < 5400 && Fell[Dying] > 90.f; ++T)
-			{
-				const bool bOn = !bBouts || T % 540 >= 240;
-				S.Of(1).bActing = S.Of(2).bActing = bOn;
-				Fight += bOn ? 1 : 0;
-				for (int32 From = 0; From < 2; ++From)
-				{
-					const int32 To = 1 - From;
-					for (; At[From] < Blows[From].Num() && Blows[From][At[From]].Tick <= Fight; ++At[From])
-					{
-						const FBlow& Blow = Blows[From][At[From]];
-						if (At[From] % 5 == 1 || At[From] % 5 == 3) { continue; } // quatre coups sur dix à côté
-						FBSPvpDuelHit Hit;
-						Hit.AttackerSlot = From + 1;
-						Hit.AttackerHero = FString(Ids[From]);
-						Hit.VictimHero = FString(Ids[To]);
-						Hit.Tag = Blow.Tag;
-						const float Armor = Num(BSPvpTestData::Hero(Ids[To]), TEXT("stats.armor")) * S.Host.Of(To + 1, TEXT("armor"));
-						Hit.PveDamage = BSPvpDuel::Incoming(Blow.Base * S.Host.Of(To + 1, TEXT("damage_taken_mult")), Armor, Blow.bPhysical, Max[To], 0.f, C);
-						Hit.PveDamage *= S.Items.DuelFactor(From + 1, To + 1);
-						const float Damage = Victims[To].Take(Hit, Max[To], T, 60, C, M).Damage;
-						if (Damage <= 0.f) { continue; }
-						S.Items.OnDuel(From + 1, To + 1);
-						const float Passed = S.Items.Absorb(To + 1, Damage);
-						Left[To] -= Passed;
-						if (To != Dying) { Left[To] = FMath::Max(Left[To], Max[To] * 0.5f); }
-						S.Of(To + 1).Health = FMath::Max(Left[To], 0.f);
-						S.Items.OnHurt(To + 1, Damage, FMath::Max(Left[To], 0.f), false);
-						S.Items.OnHit(From + 1, static_cast<uint64>(To + 1), EBSPvpPrey::Hero, Blow.Tag, FString(Blow.Tag).Contains(TEXT("ult")), Damage, Left[To] / Max[To]);
-					}
-				}
-				const float HealedWas[2] = {S.Host.Healed[1], S.Host.Healed[2]};
-				S.Run(1);
-				for (int32 I = 0; I < 2; ++I)
-				{
-					Left[I] = FMath::Min(Left[I] + S.Host.Healed[I + 1] - HealedWas[I], Max[I]);
-					S.Of(I + 1).Health = FMath::Max(Left[I], 0.f);
-				}
-				if (S.Host.ReapedHero == Dying + 1) { Left[Dying] = 0.f; }
-				S.Host.ReapedHero = 0;
-				if (Left[Dying] <= 0.f) { Fell[Dying] = static_cast<float>(T) / 60.f; }
-			}
-		}
-		return Fell[0] / Fell[1];
-	}
-}
 
 BS_TEST(FBSPvpCardsOfferTest, "BestSlayer.PvP.CartesOffre")
 {
@@ -206,7 +42,7 @@ BS_TEST(FBSPvpCardsOfferTest, "BestSlayer.PvP.CartesOffre")
 	for (const FBSPvpCards::FSpecial& S : C.GetSpecials())
 	{
 		BS_FALSE("chaque objet dit sa parade", S.Answer.IsEmpty());
-		BS_TRUE("en une phrase", S.Answer.Len() <= 80);
+		BS_TRUE("en une phrase", S.Answer.Len() <= 110);
 		BS_FALSE("et ce qu'il fait", S.Item.Description.IsEmpty());
 	}
 	// Mauvaise série : la carte d'attaque monte d'un cran
@@ -366,7 +202,10 @@ BS_TEST(FBSPvpItemsMoveTest, "BestSlayer.PvP.ObjetsVitesse")
 	S.Of(1).bDashing = true;
 	S.Of(1).At = FVector2D(5.0, 0.0);
 	S.Run(1);
-	BS_NEAR("l'adversaire traversé : −20 %", S.Host.Of(2, TEXT("move_speed_mult")), 0.8, 1e-4);
+	BS_NEAR("l'adversaire traversé : −25 %", S.Host.Of(2, TEXT("move_speed_mult")), 0.75, 1e-4);
+	BS_NEAR("le coup d'un autre ne profite de rien", S.Items.DuelFactor(3, 2), 1.0, 1e-4);
+	BS_NEAR("son prochain coup : +30 %", S.Items.DuelFactor(1, 2), 1.3, 1e-4);
+	BS_NEAR("un seul coup", S.Items.DuelFactor(1, 2), 1.0, 1e-4);
 	BS_NEAR("un allié traversé, rien", S.Host.Of(3, TEXT("move_speed_mult")), 1.0, 1e-4);
 	BS_NEAR("un adversaire à côté, rien", S.Host.Of(4, TEXT("move_speed_mult")), 1.0, 1e-4);
 	S.RunS(1.25f);
@@ -377,6 +216,7 @@ BS_TEST(FBSPvpItemsMoveTest, "BestSlayer.PvP.ObjetsVitesse")
 	S.Of(1).At = FVector2D(0.0, 0.0);
 	S.Run(1);
 	BS_NEAR("puis 2 s de répit : pas de lenteur en boucle", S.Host.Of(2, TEXT("move_speed_mult")), 1.0, 1e-4);
+	BS_NEAR("ni de coup renforcé", S.Items.DuelFactor(1, 2), 1.0, 1e-4);
 
 	BSPvpItemsKit::FStage H;
 	H.Items.Take(1, TEXT("sabots_foudre"));
@@ -384,10 +224,19 @@ BS_TEST(FBSPvpItemsMoveTest, "BestSlayer.PvP.ObjetsVitesse")
 	H.RunS(2.9f);
 	BS_NEAR("pas encore", H.Host.Of(1, TEXT("dash_speed_mult")), 1.0, 1e-4);
 	H.RunS(0.2f);
-	BS_NEAR("3 s de course : le dash double", H.Host.Of(1, TEXT("dash_speed_mult")), 2.0, 1e-4);
+	BS_NEAR("3 s de course : un dash de 4 m en fait 8", H.Host.Of(1, TEXT("dash_speed_mult")), 2.0, 1e-4);
 	H.Of(1).bDashing = true;
 	H.Run(10);
 	BS_NEAR("tout le long du dash", H.Host.Of(1, TEXT("dash_speed_mult")), 2.0, 1e-4);
+	{
+		// Quatre mètres pour tous : Brèche n'est plus la dernière servie
+		BSPvpItemsKit::FStage Short;
+		Short.Items.Take(1, TEXT("sabots_foudre"));
+		Short.Of(1).SpeedMS = 7.f;
+		Short.Of(1).DashM = 1.9f;
+		Short.RunS(3.1f);
+		BS_NEAR("dash court : +4 m aussi", 1.9f * Short.Host.Of(1, TEXT("dash_speed_mult")), 5.9, 1e-3);
+	}
 	H.Of(1).bDashing = false;
 	H.Run(1);
 	BS_NEAR("un seul dash", H.Host.Of(1, TEXT("dash_speed_mult")), 1.0, 1e-4);
@@ -411,11 +260,11 @@ BS_TEST(FBSPvpItemsMoveTest, "BestSlayer.PvP.ObjetsVitesse")
 	G.Items.Take(1, TEXT("sablier_fele"));
 	G.Items.Take(3, TEXT("sablier_fele"));
 	G.Items.OnBreachOpened();
-	BS_NEAR("lui", G.Host.Of(1, TEXT("move_speed_mult")), 1.15, 1e-4);
-	BS_NEAR("son allié, une seule fois", G.Host.Of(3, TEXT("move_speed_mult")), 1.15, 1e-4);
+	BS_NEAR("lui", G.Host.Of(1, TEXT("move_speed_mult")), 1.25, 1e-4);
+	BS_NEAR("son allié, une seule fois", G.Host.Of(3, TEXT("move_speed_mult")), 1.25, 1e-4);
 	BS_NEAR("pas l'adversaire", G.Host.Of(2, TEXT("move_speed_mult")), 1.0, 1e-4);
-	G.RunS(8.1f);
-	BS_NEAR("8 s", G.Host.Of(1, TEXT("move_speed_mult")), 1.0, 1e-4);
+	G.RunS(10.1f);
+	BS_NEAR("10 s", G.Host.Of(1, TEXT("move_speed_mult")), 1.0, 1e-4);
 	BS_PASS;
 }
 
@@ -451,10 +300,13 @@ BS_TEST(FBSPvpItemsStrikeTest, "BestSlayer.PvP.ObjetsAttaque")
 		if (I == 3) { BS_NEAR("quatre coups, même sur deux cibles : +8 %", B.Host.Of(1, TEXT("damage_mult")), 1.08, 1e-4); }
 	}
 	BS_NEAR("+20 % au plus", B.Host.Of(1, TEXT("damage_mult")), 1.2, 1e-4);
-	BS_NEAR("+10 % contre un héros", B.Items.DuelFactor(1, 2), 1.1, 1e-4);
+	BS_NEAR("+15 % contre un héros", B.Items.DuelFactor(1, 2), 1.15, 1e-4);
 	B.Hurt(1, 1.f);
 	B.Run(1);
-	BS_NEAR("touché : tout tombe", B.Host.Of(1, TEXT("damage_mult")), 1.0, 1e-4);
+	BS_NEAR("touché : un cran de moins", B.Host.Of(1, TEXT("damage_mult")), 1.18, 1e-4);
+	for (int32 I = 0; I < 9; ++I) { B.Hurt(1, 1.f); }
+	B.Run(1);
+	BS_NEAR("touché souvent : plus rien", B.Host.Of(1, TEXT("damage_mult")), 1.0, 1e-4);
 
 	BSPvpItemsKit::FStage P;
 	P.Items.Take(1, TEXT("pacte_sang"));
@@ -486,6 +338,19 @@ BS_TEST(FBSPvpItemsStrikeTest, "BestSlayer.PvP.ObjetsAttaque")
 	U.Items.OnHit(1, 2, EBSPvpPrey::Hero, TEXT("blade_ult"), true, 10.f, 0.8f);
 	U.RunS(2.f);
 	BS_NEAR("un héros touché : 10 % rendus, 5 % par seconde", U.Host.Healed[1], 10.0, 1e-2);
+	// La carte promet 20 % : le plafond de 5 % par seconde retient, il ne supprime pas
+	BSPvpItemsKit::FStage W;
+	W.Items.Take(1, TEXT("sceau_ultime"));
+	W.Of(1).Health = 40.f;
+	W.Items.OnHit(1, 2, EBSPvpPrey::Hero, TEXT("blade_ult"), true, 10.f, 0.8f);
+	W.Items.OnHit(1, 4, EBSPvpPrey::Hero, TEXT("blade_ult"), true, 10.f, 0.8f);
+	for (uint64 K = 90; K < 96; ++K) { W.Items.OnHit(1, K, EBSPvpPrey::Monster, TEXT("blade_ult"), true, 10.f, 0.8f); }
+	W.RunS(2.5f);
+	BS_NEAR("à la fin de la fenêtre : 15 %", W.Host.Healed[1], 15.0, 1e-2);
+	W.RunS(1.f);
+	BS_NEAR("puis le reste : 20 % rendus", W.Host.Healed[1], 20.0, 1e-2);
+	W.RunS(10.f);
+	BS_NEAR("et rien de plus", W.Host.Healed[1], 20.0, 1e-2);
 	BS_PASS;
 }
 
@@ -499,7 +364,7 @@ BS_TEST(FBSPvpItemsTeamTest, "BestSlayer.PvP.ObjetsOrEtEquipe")
 	for (int32 I = 0; I < 40; ++I) { S.Items.OnKill(1, EBSPvpPrey::Monster, FVector2D(0.0, 0.0), 1, false); }
 	BS_EQ("chez soi : une bourse sur huit", S.Host.Purses, 5);
 	for (int32 I = 0; I < 40; ++I) { S.Items.OnKill(1, EBSPvpPrey::Monster, FVector2D(0.0, 0.0), 1, true); }
-	BS_EQ("chez l'adversaire : une sur deux", S.Host.Purses, 25);
+	BS_EQ("chez l'adversaire : une sur quatre", S.Host.Purses, 15);
 
 	BSPvpItemsKit::FStage R;
 	R.Items.Take(1, TEXT("relais_foule"));
@@ -510,8 +375,10 @@ BS_TEST(FBSPvpItemsTeamTest, "BestSlayer.PvP.ObjetsOrEtEquipe")
 	R.Items.OnKill(1, EBSPvpPrey::Elite, FVector2D(2.0, 0.0), 1, false);
 	BS_NEAR("Élite au contact : 4 %", R.Host.Healed[1], 4.0, 1e-3);
 	BS_NEAR("l'allié proche en a la moitié", R.Host.Healed[3], 2.0, 1e-3);
+	R.RunS(1.1f);
 	R.Items.OnKill(1, EBSPvpPrey::Elite, FVector2D(9.0, 0.0), 1, false);
-	BS_NEAR("à distance : rien", R.Host.Healed[1], 4.0, 1e-3);
+	R.RunS(1.1f);
+	BS_NEAR("à distance : un tiers de moins", R.Host.Healed[1], 6.68, 1e-2);
 
 	BSPvpItemsKit::FStage G;
 	G.Items.Take(1, TEXT("garde_brisee"));
@@ -524,7 +391,7 @@ BS_TEST(FBSPvpItemsTeamTest, "BestSlayer.PvP.ObjetsOrEtEquipe")
 	G.Hurt(1, 5.f);
 	G.Run(1);
 	BS_EQ("le troisième part en onde", G.Host.Said(TEXT("garde_brisee:wave")), 1);
-	BS_EQ("un seul héros à 3,5 m", G.Host.Pushed, 1);
+	BS_TRUE("un seul héros à 3,5 m : garde ouverte, geste coupé, 5 % de ses PV", G.Host.Broken.Num() == 1 && G.Host.Broken[0].Slot == 2 && FMath::Abs(G.Host.Broken[0].Damage - 5.f) < 1e-3f);
 	BS_NEAR("armure fendue", G.Host.Of(2, TEXT("armor")), 0.7, 1e-4);
 	G.RunS(3.1f);
 	BS_NEAR("3 s", G.Host.Of(2, TEXT("armor")), 1.0, 1e-4);
@@ -599,6 +466,47 @@ BS_TEST(FBSPvpItemsTellTest, "BestSlayer.PvP.ObjetsLisibles")
 			BS_TRUE("phrase entière à l'écran", C.HasText(*S.Answer.Mid(0, 12)));
 		}
 	}
+	// La liste tenue ouverte : les objets d'en face, avec leurs parades, même après une reprise
+	{
+		FBSPvpHudFrame Four = Frame;
+		Four.Players.Add({3, TEXT("Brèche"), false, {}});
+		Four.Players.Add({4, TEXT("Sévère"), false, {}});
+		for (const int32 Held : {0, 1, 3, 15})
+		{
+			FBSPvpHud Hud(Cfg, BSPvpRec::Texts(), FBSMenuColor::Hex(0xBCD0E6), FBSMenuColor::Hex(0xE8A25A), TArray<FString>());
+			TArray<FBSPvpEvent> Back;
+			const auto Recall = [&](int32 Slot, const FString& Item, int32 Count)
+			{
+				FBSPvpEvent E = Say(EBSPvpEventType::ItemTaken, Slot, Item, TEXT(""), 0);
+				E.bOn = true;
+				E.Count = Count;
+				Back.Add(E);
+			};
+			for (int32 I = 0; I < Held; ++I) { Recall(I % 2 == 0 ? 2 : 4, Cards.GetSpecials()[I].Item.Special, I == 2 ? 2 : 1); }
+			if (Held > 0) { Recall(4, Cards.GetSpecials()[0].Item.Special, 1); }
+			Recall(1, TEXT("pacte_sang"), 1);
+			Hud.Update(BSPvpMatchUtil::Dt, World.Match, Back, Four);
+			Hud.Update(BSPvpMatchUtil::Dt, World.Match, Back, Four); // deux images du monde : rien ne compte double
+			BS_TRUE("un rappel ne parle pas à l'écran", Hud.Feed.Lines(TEXT("guide")).Num() == 0 && Hud.FoeItemsAmount == 0.f);
+			BS_EQ("une ligne par objet adverse", Hud.FoeItems.Num(), Held);
+			if (Held > 0) { BS_TRUE("deux porteurs, une seule parade", Hud.FoeItems[0].Who.Contains(TEXT("Demain-9")) && Hud.FoeItems[0].Who.Contains(TEXT("Sévère"))); }
+			if (Held > 2) { BS_TRUE("deux exemplaires", Hud.FoeItems[2].Who.Contains(TEXT("×2"))); }
+			Four.bFoeItems = true;
+			for (int32 I = 0; I < 12; ++I) { Hud.Update(BSPvpMatchUtil::Dt, World.Match, TArray<FBSPvpEvent>(), Four); }
+			Four.bFoeItems = false;
+			for (const float W : {1920.f, 1440.f, 2520.f})
+			{
+				BSPvpRec::FCanvas C(W);
+				BSPvpHudView::Draw(C, Hud);
+				if (W < 2000.f && Held > 1) { C.Save((std::string("objets_adverses_") + std::to_string(Held) + (W < 1900.f ? "_4_3" : "")).c_str()); }
+				const FString Bad = Fault(C);
+				if (!Bad.IsEmpty()) { std::printf("        liste de %d @%d : %s\n", Held, static_cast<int>(W), *Bad); }
+				BS_TRUE("liste lisible", Bad.IsEmpty() && C.HasText(TEXT("Objets adverses")));
+				for (const FBSPvpHud::FFoeItem& It : Hud.FoeItems) { BS_TRUE("nom et parade", C.HasText(*It.Name) && C.HasText(*It.Answer.Mid(0, 12))); }
+				BS_TRUE("au-dessus de la vie du héros", BSPvpHudView::FoeItemsRect(W, Hud).Bottom() < 900.f);
+			}
+		}
+	}
 	// Les vraies cartes dans la bande, trois par trois
 	const auto CardOf = [](const FBSItemDef& Item)
 	{
@@ -620,7 +528,7 @@ BS_TEST(FBSPvpItemsTellTest, "BestSlayer.PvP.ObjetsLisibles")
 		{
 			Offer.Cards.Add(CardOf(All[At + K].Item));
 			FBSRunOfferExtra Extra;
-			Extra.Emblem = FString(TEXT("cards/emblem_item_")) + All[At + K].Item.Id + TEXT(".png");
+			Extra.Emblem = All[At + K].Item.Emblem;
 			Offer.Extras.Add(Extra);
 		}
 		FBSPvpOfferBand Band(FBSPvpBandConfig::Load(BSPvpTestData::Progression(), FBSHudTuning()), BSPvpRec::Texts());
@@ -664,6 +572,69 @@ BS_TEST(FBSPvpItemsBalanceTest, "BestSlayer.PvP.ObjetsEquilibre")
 		BS_TRUE("aucun objet ne dessert son porteur", Gain > Floor && Bouts > Floor);
 	}
 	BS_TRUE("aucun objet ne décide seul d'un duel", Best < 1.35f);
+
+	// Avec distance, dash, foule et ultimes : chaque objet doit peser, et peser pour plus d'un héros
+	float HealOf[4];
+	const auto Row = [&](const TCHAR* Item, float (&Lead)[4], float& Gold, float& Healed)
+	{
+		float All = 1.f;
+		Gold = Healed = 0.f;
+		for (int32 A = 0; A < 4; ++A)
+		{
+			float Product = 1.f;
+			HealOf[A] = 0.f;
+			for (const char* B : Heroes)
+			{
+				const BSPvpItemsField::FScore Got = BSPvpItemsField::Play(Heroes[A], B, Item, C, M);
+				Product *= Got.Lead;
+				Gold += Got.GoldPerMin / 16.f;
+				Healed += Got.HealPerMin / 16.f;
+				HealOf[A] += 100.f * Got.HealPerMin / (4.f * BSPvpSettingsKit::Num(BSPvpTestData::Hero(Heroes[A]), TEXT("stats.max_health")));
+			}
+			Lead[A] = FMath::Pow(Product, 0.25f);
+			All *= Lead[A];
+		}
+		return FMath::Pow(All, 0.25f);
+	};
+	float Bare[4], Gold = 0.f, Healed = 0.f;
+	const float FieldBase = Row(nullptr, Bare, Gold, Healed);
+	std::printf("        avec distance et foule            Fantassin Sévère Demain-9 Brèche | moyenne | or/min PV/min\n");
+	for (const FBSPvpCards::FSpecial& S : Sheet.GetSpecials())
+	{
+		float Lead[4];
+		const float All = Row(*S.Item.Special, Lead, Gold, Healed) / FieldBase;
+		std::printf("        %-24s %-11s", *S.Item.Special, *S.Item.Rarity);
+		for (int32 A = 0; A < 4; ++A) { std::printf(" x%.2f", Lead[A] / Bare[A]); }
+		std::printf(" | x%.2f | %.0f or, %.0f PV\n", All, Gold, Healed);
+		const FString& Id = S.Item.Special;
+		const float Low = FMath::Min(FMath::Min(Lead[0] / Bare[0], Lead[1] / Bare[1]), FMath::Min(Lead[2] / Bare[2], Lead[3] / Bare[3]));
+		BS_TRUE("sur le terrain non plus, aucun objet ne décide seul", All < 1.2f);
+		BS_TRUE("ni ne dessert son porteur", Low > 0.97f);
+		if (Id == TEXT("garde_brisee")) { BS_TRUE("Garde brisée pèse pour chaque héros", Low > 1.03f && All > 1.07f); }
+		if (Id == TEXT("pas_fossoyeur")) { BS_TRUE("Pas du fossoyeur pèse pour chaque héros", Low > 1.03f); }
+		if (Id == TEXT("sablier_fele")) { BS_TRUE("Sablier pèse", All > 1.03f); }
+		if (Id == TEXT("pari_combat")) { BS_TRUE("Pari pèse pour chaque héros, mêlée comprise", Low > 1.015f); }
+		if (Id == TEXT("relais_foule"))
+		{
+			std::printf("        Relais, %% des PV rendus par minute : Fantassin %.0f, Sévère %.0f, Demain-9 %.0f, Brèche %.0f\n", HealOf[0], HealOf[1], HealOf[2], HealOf[3]);
+			BS_TRUE("Relais : Sévère, qui tue de loin, touche au moins les deux tiers", HealOf[1] > 0.6f * HealOf[0]);
+		}
+	}
+	// Sabots : ce que le dash gagne en plus, pour chaque héros (avant : la longueur de son dash, une seconde fois)
+	std::printf("        Sabots, mètres en plus par dash :");
+	for (const char* A : Heroes)
+	{
+		BSPvpItemsKit::FStage Run;
+		Run.Items.Take(1, TEXT("sabots_foudre"));
+		const float DashM = BSPvpItemsField::Make(A).DashM;
+		Run.Of(1).DashM = DashM;
+		Run.Of(1).SpeedMS = 7.f;
+		Run.RunS(3.1f);
+		const float More = DashM * (Run.Host.Of(1, TEXT("dash_speed_mult")) - 1.f);
+		std::printf(" %s %.1f -> %.1f", A, DashM, More);
+		BS_NEAR("Sabots : autant pour tous", More, 4.0, 0.01);
+	}
+	std::printf("\n");
 	BS_PASS;
 }
 #endif

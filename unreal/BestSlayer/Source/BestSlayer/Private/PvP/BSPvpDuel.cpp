@@ -45,16 +45,22 @@ FBSPvpDuelOutcome FBSPvpDuelVictim::Take(const FBSPvpDuelHit& Hit, float MaxHeal
 	{
 		return Out; // cette action a déjà contrôlé la victime
 	}
-	Controls = BSPvpCombatRules::ControlsInWindow(Controls, Tick, Tps, Cfg);
-	const int32 Ticks = BSPvpCombatRules::TenacityTicks(Hit.BaseStaggerTicks, Controls.Num(), Cfg);
+	const int32 Ticks = Control(Hit.BaseStaggerTicks, Tick, Tps, Cfg);
 	if (Ticks > 0)
 	{
-		Controls.Add(Tick);
 		Salvo.bControlled = true;
 		Out.StaggerTicks = Ticks;
 		Out.bInterrupt = true;
 	}
 	return Out;
+}
+
+int32 FBSPvpDuelVictim::Control(int32 BaseTicks, int32 Tick, int32 Tps, const FBSPvpCombatConfig& Cfg)
+{
+	Controls = BSPvpCombatRules::ControlsInWindow(Controls, Tick, Tps, Cfg);
+	const int32 Ticks = BSPvpCombatRules::TenacityTicks(BaseTicks, Controls.Num(), Cfg);
+	if (Ticks > 0) { Controls.Add(Tick); }
+	return Ticks;
 }
 
 int32 FBSPvpDuelVictim::ControlCount(int32 Tick, int32 Tps, const FBSPvpCombatConfig& Cfg) const

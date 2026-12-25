@@ -217,6 +217,46 @@ bool UBSPvpHeroTag::Finish(int32 BySlot, AActor& By)
 	return Mine->GetHealth() <= 0.f;
 }
 
+void UBSPvpHeroTag::Break(int32 BySlot, AActor& By, const FVector& From, float SpeedMS, float Damage, TFunctionRef<int32(int32)> Control)
+{
+	AActor* Hero = GetOwner();
+	IBSHeroDamageable* Body = Cast<IBSHeroDamageable>(Hero);
+	UBSMatchHeroRig* Mine = UBSMatchHeroRig::Of(Hero);
+	FBSHeroDuelState State;
+	if (Mirror || !Body || !Mine || !CanBeHit() || !Mine->DescribeDuel(From, State) || Guard.Blocks(State, Tick, Rules)) { return; }
+	BSPvpHeroes::BreakGuard(*Hero);
+	const float Push = BSPvpCombatRules::Knockback(SpeedMS, Rules) * 100.f;
+	const float Before = Mine->GetHealth();
+	// Un héros à son dernier PV garde la vie : l'onde ouvre, elle n'achève pas
+	const float Hurt = FMath::Min(FMath::Max(1.f, FMath::FloorToFloat(Damage)), FMath::CeilToFloat(Before) - 1.f);
+	const int32 Ticks = Hurt >= 1.f ? Control(State.HurtStaggerTicks) : 0;
+	if (Hurt >= 1.f)
+	{
+		FBSEnemyHitPacket Blow;
+		Blow.From = From;
+		Blow.DamageType = FName(TEXT("faille"));
+		Blow.Source = &By;
+		Blow.Tag = FName(TEXT("garde_brisee"));
+		Blow.bArea = true;
+		Blow.bDuel = true;
+		Blow.Damage = Blow.DuelBase = Hurt;
+		Blow.DuelStaggerTicks = Ticks;
+		Blow.Knockback = Ticks > 0 ? Push : 0.f;
+		Body->ReceiveEnemyHit(Blow);
+		Credit.Struck(BySlot, Before, Mine->GetHealth());
+	}
+	if (ACharacter* Walker = Ticks > 0 ? nullptr : Cast<ACharacter>(Hero))
+	{
+		// Déjà étourdi deux fois : il recule, son geste continue
+		Walker->LaunchCharacter((Hero->GetActorLocation() - From).GetSafeNormal2D() * Push, true, false);
+	}
+}
+
+void BSPvpHeroes::BreakGuard(const AActor& Hero)
+{
+	if (UBSBrecheComponent* K = Hero.FindComponentByClass<UBSBrecheComponent>()) { K->MutableKit().BreakGuard(); }
+}
+
 void BSPvpHeroes::Hook(const AActor& Hero, IBSHeroHurtHook& Hook, int32 Order, bool bOn)
 {
 	const auto Set = [&Hook, Order, bOn](auto& Hurtable)

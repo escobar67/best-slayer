@@ -13,19 +13,23 @@ enum class EBSPvpPrey : uint8 { Monster, Elite, Boss, Hero };
 struct BESTSLAYER_API FBSPvpItemsConfig
 {
 	struct FGrudge { float MinHitShare = 0.03f, ShieldShare = 0.1f, DurationS = 4.f, CooldownS = 10.f; } Grudge;
-	struct FGrave { float Slow = 0.2f, SlowS = 1.2f, RadiusM = 1.3f, HeightM = 0.8f; } Grave;
-	struct FRelay { float Kill = 0.01f, Elite = 0.04f, Hero = 0.06f, RadiusM = 3.f, AllyShare = 0.5f, AllyRadiusM = 8.f; } Relay;
-	struct FHooves { float ChargeS = 3.f, MinSpeedShare = 0.5f, DashMult = 2.f; } Hooves;
+	/** Follow : ce que gagne le coup suivant du porteur sur celui qu'il vient de traverser, pendant FollowS. */
+	struct FGrave { float Slow = 0.2f, SlowS = 1.2f, RadiusM = 1.3f, HeightM = 0.8f, Follow = 0.f, FollowS = 0.f; } Grave;
+	/** FarShare : part du soin pour un ennemi tué au-delà de RadiusM. */
+	struct FRelay { float Kill = 0.01f, Elite = 0.04f, Hero = 0.06f, RadiusM = 3.f, FarShare = 0.f, AllyShare = 0.5f, AllyRadiusM = 8.f; } Relay;
+	/** ExtraM : mètres ajoutés au dash, les mêmes pour tous ; 0 : DashMult. */
+	struct FHooves { float ChargeS = 3.f, MinSpeedShare = 0.5f, DashMult = 2.f, ExtraM = 0.f; } Hooves;
 	struct FLast { float HealthBelow = 0.25f, Speed = 0.25f, SpeedHurt = 0.15f, HurtWindowS = 4.f, LingerS = 2.f; } Last;
 	struct FReap { float Monster = 0.1f, Elite = 0.05f, Hero = 0.08f; } Reap;
 	struct FBounce { float RangeM = 4.f, Share = 0.2f; int32 Max = 4; TArray<FString> Tags; } Bounce;
 	struct FSeal { float First = 0.1f, Extra = 0.02f, HeroExtra = 0.05f, Cap = 0.2f, WindowS = 2.5f; } Seal;
-	struct FGuard { int32 Hits = 3; float WindowS = 3.f, RadiusM = 3.5f, KnockbackMS = 14.f, ArmorCut = 0.3f, ArmorCutS = 3.f, CooldownS = 6.f; } Guard;
+	struct FGuard { int32 Hits = 3; float WindowS = 3.f, RadiusM = 3.5f, KnockbackMS = 14.f, ArmorCut = 0.3f, ArmorCutS = 3.f, CooldownS = 6.f, HitShare = 0.f; } Guard;
 	struct FMourn { float RadiusM = 12.f, ShieldShare = 0.25f, DurationS = 5.f, CooldownS = 20.f; } Mourn;
 	struct FBark { float RestS = 3.f, HitMult = 0.5f; } Bark;
 	struct FPact { float Lifesteal = 0.04f, TakenAdd = 0.1f; } Pact;
 	struct FPurse { float Chance = 0.12f, RaidChance = 0.12f, Gold = 2.f, GoldPerWave = 0.04f, EliteChance = 1.f, EliteMult = 6.f; } Purse;
-	struct FBet { float PerHit = 0.02f, Cap = 0.2f, HeroCap = 0.1f, IdleS = 3.f; } Bet;
+	/** Loss : crans perdus par coup reçu ; 0 : tous. */
+	struct FBet { float PerHit = 0.02f, Cap = 0.2f, HeroCap = 0.1f, IdleS = 3.f; int32 Loss = 0; } Bet;
 	struct FGlass { float Seconds = 10.f, Speed = 0.15f; } Glass;
 	/** Ralentissement d'un héros : plafond, durée d'un épisode, puis répit. */
 	struct FSlow { float Cap = 0.25f, ExitS = 1.2f, ImmuneS = 2.f; } Slow;
@@ -45,6 +49,8 @@ struct BESTSLAYER_API FBSPvpItemBody
 	float FeetM = 0.f;
 	float SpeedMS = 0.f;
 	float BaseSpeedMS = 5.f;
+	/** Longueur de son dash sans objet (m). */
+	float DashM = 4.f;
 	bool bDashing = false;
 	/** Attaque, compétence ou ultime en cours. */
 	bool bActing = false;
@@ -69,7 +75,8 @@ public:
 	virtual void BounceFrom(int32 Slot, uint64 Target, float RangeM, float Damage) = 0;
 	/** Repousse les monstres autour de Slot, sans dégâts. */
 	virtual void PushMonsters(int32 Slot, float RadiusM, float SpeedMS) = 0;
-	virtual void PushHero(int32 Slot, const FVector2D& From, float SpeedMS) = 0;
+	/** Coupe la garde ou le geste de Slot, le repousse, et lui retire Damage PV sans jamais le tuer. */
+	virtual void BreakHero(int32 Slot, int32 By, const FVector2D& From, float SpeedMS, float Damage) = 0;
 	virtual void DropPurse(int32 Slot, int32 Gold, const FVector2D& At) = 0;
 	/** Durée d'un ralentissement après la Ténacité de la victime (0 à 1). */
 	virtual float SlowScale(int32 Slot) const = 0;
@@ -94,6 +101,8 @@ public:
 	void Take(int32 Slot, const FString& Special);
 	int32 Count(int32 Slot, const FString& Special) const;
 	bool HasAny() const;
+	/** Objets de Slot, dans l'ordre où il les a pris ; un exemplaire de plus y est deux fois. */
+	TArray<FString> OwnedBy(int32 Slot) const;
 	void Step(int32 InTick, const TArray<FBSPvpItemBody>& InBodies);
 
 	/** Coup porté par un geste du héros (jamais par un objet). HealthRatio : PV restants de la cible. */
@@ -169,6 +178,9 @@ private:
 		TArray<uint64> SealSeen;
 		int32 SealHeroes = 0;
 		float SealGiven = 0.f;
+		/** Dernier héros traversé, et fin du bonus du coup suivant. */
+		int32 FollowOn = 0;
+		int32 FollowEnd = 0;
 		int32 Bounces = 0;
 		int32 LastSkill = -1000000;
 		float PurseShare = 0.f;
@@ -188,7 +200,8 @@ private:
 	bool IsFoe(const FCarrier& A, const FCarrier& B) const { return A.Body.Team != B.Body.Team; }
 	void Heal(FCarrier& C, float Amount, const TCHAR* Item);
 	void GiveShield(FCarrier& C, const TCHAR* Item, float Amount, float DurationS);
-	void Slow(FCarrier& Victim, int32 From, float Value, float Seconds);
+	/** Vrai si un ralentissement commence ou se prolonge. */
+	bool Slow(FCarrier& Victim, int32 From, float Value, float Seconds);
 	void PlayStruck(FCarrier& C);
 	void StepGrave(FCarrier& C);
 	void StepHooves(FCarrier& C);

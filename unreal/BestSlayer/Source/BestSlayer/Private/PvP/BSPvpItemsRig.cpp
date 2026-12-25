@@ -26,6 +26,8 @@ namespace BSPvpItemsRigImpl
 	/** Un état porté se redessine à ce rythme (s) ; chaque dessin vit un peu plus longtemps. */
 	constexpr float HeldEveryS = 0.35f;
 	constexpr float HeldLifeS = 0.6f;
+	/** Durée d'un état sans fin annoncée (s). */
+	constexpr float Endless = 1.0e9f;
 
 	FVector FeetOf(const ACharacter& Body) { return Body.GetActorLocation() - FVector(0.0, 0.0, Body.GetCapsuleComponent()->GetScaledCapsuleHalfHeight()); }
 
@@ -51,7 +53,11 @@ void FBSPvpItemsRig::Wire(const FBSPvpFighter& F)
 	Hooks.Add(MoveTemp(Hook));
 	FBSFlatJson Sheet;
 	TArray<FString> Errors;
-	if (BSFlatJsonLoader::LoadDataFile(FString::Printf(TEXT("heroes/%s.json"), *F.HeroId), Sheet, Errors)) { Speeds.Add(F.Slot, Sheet.NumberOr(TEXT("stats.move_speed"), 5.f)); }
+	if (BSFlatJsonLoader::LoadDataFile(FString::Printf(TEXT("heroes/%s.json"), *F.HeroId), Sheet, Errors))
+	{
+		Speeds.Add(F.Slot, Sheet.NumberOr(TEXT("stats.move_speed"), 5.f));
+		Dashes.Add(F.Slot, Sheet.NumberOr(TEXT("dash.speed"), 24.f) * Sheet.NumberOr(TEXT("dash.ticks"), 9.f) / 60.f); // sans clé : le dash du Fantassin
+	}
 }
 
 void FBSPvpItemsRig::Close()
@@ -76,7 +82,7 @@ bool FBSPvpItemsRig::Take(int32 Slot, const FBSItemDef& Item)
 {
 	if (Item.Special.IsEmpty() || !FBSPvpCards::IsPvpId(Item.Id)) { return false; }
 	if (Items) { Items->Take(Slot, Item.Special); }
-	Say(EBSPvpEventType::ItemTaken, Slot, Item.Special);
+	Say(EBSPvpEventType::ItemTaken, Slot, Item.Special).Count = FMath::Max(Count(Slot, *Item.Special), 1);
 	return true;
 }
 
@@ -129,6 +135,8 @@ TArray<FBSPvpEvent> FBSPvpItemsRig::Step(int32 Tick)
 			B.SpeedMS = static_cast<float>(Body->GetVelocity().Size2D() / BSPvpItemsRigImpl::Cm);
 			const float* Speed = Speeds.Find(F.Slot);
 			B.BaseSpeedMS = Speed ? *Speed : 5.f;
+			const float* Dash = Dashes.Find(F.Slot);
+			B.DashM = Dash ? *Dash : 4.f;
 			B.bDashing = State.DashAgeTicks >= 0;
 			B.bActing = State.bActing;
 			B.bAlive = !F.bDown && !Hero->IsDead();
@@ -261,12 +269,14 @@ void FBSPvpItemsRig::PushMonsters(int32 Slot, float RadiusM, float SpeedMS)
 	}
 }
 
-void FBSPvpItemsRig::PushHero(int32 Slot, const FVector2D& From, float SpeedMS)
+void FBSPvpItemsRig::BreakHero(int32 Slot, int32 By, const FVector2D& From, float SpeedMS, float Damage)
 {
 	const FBSPvpFighter* F = Owner->FindFighter(Slot);
-	if (!F || !F->Body.IsValid() || !F->Badge.IsValid() || !F->Badge->CanBeHit()) { return; }
-	const FVector Away = (F->Body->GetActorLocation() - Owner->FloorAt(From)).GetSafeNormal2D();
-	F->Body->LaunchCharacter(Away * (BSPvpCombatRules::Knockback(SpeedMS, F->Badge->Rules) * BSPvpItemsRigImpl::Cm), true, false);
+	const FBSPvpFighter* Foe = Owner->FindFighter(By);
+	FBSPvpMatch* Match = Owner->GetMatch();
+	if (!F || !F->Badge.IsValid() || !Foe || !Foe->Body.IsValid() || !Match) { return; }
+	// La Ténacité compte ce coup comme les autres : deux ondes ne figent pas un héros
+	F->Badge->Break(By, *Foe->Body, Owner->FloorAt(From), SpeedMS, Damage, [Match, Slot](int32 Base) { return Match->ControlHero(Slot, Base); });
 }
 
 void FBSPvpItemsRig::DropPurse(int32 Slot, int32 Gold, const FVector2D& At)
@@ -305,8 +315,66 @@ void FBSPvpItemsRig::Tell(int32 Slot, const FString& Item, const FString& Moment
 
 // --- Ce que tous voient, chez l'hôte comme chez l'invité ------------------------------------------------------------------
 
+void ABSPvpDirector::WearAura(int32 Slot, const FString& Kind, float Seconds, int32 By, const FString& Item)
+{
+	ItemAuras.RemoveAll([Slot, &Kind](const FItemAura& A) { return A.Slot == Slot && A.Kind == Kind; });
+	FItemAura& A = ItemAuras.AddDefaulted_GetRef();
+	A.Slot = Slot;
+	A.Kind = Kind;
+	A.Left = Seconds > 0.f ? Seconds : BSPvpItemsRigImpl::Endless;
+	A.By = By;
+	A.Item = Item;
+}
+
+bool ABSPvpDirector::HasAura(int32 Slot, const TCHAR* Kind) const
+{
+	return ItemAuras.ContainsByPredicate([Slot, Kind](const FItemAura& A) { return A.Slot == Slot && A.Kind == Kind; });
+}
+
+TArray<FBSPvpEvent> ABSPvpDirector::RecallItems() const
+{
+	TArray<FBSPvpEvent> Out;
+	const auto Add = [&Out](EBSPvpEventType Type, int32 Slot, const FString& Item) -> FBSPvpEvent&
+	{
+		FBSPvpEvent& E = Out.AddDefaulted_GetRef();
+		E.Type = Type;
+		E.Slot = Slot;
+		E.Team = BSPvpTeams::ForSlot(Slot);
+		E.Kind = Item;
+		E.bOn = true;
+		return E;
+	};
+	for (const FBSPvpFighter& F : Fighters)
+	{
+		Add(EBSPvpEventType::ItemMoment, F.Slot, FString()).Text = TEXT("fallen"); // d'abord table rase : un état a pu finir pendant la coupure
+		TArray<FString> Told;
+		for (const FString& Item : DuelItems.OwnedBy(F.Slot))
+		{
+			if (Told.Contains(Item)) { continue; }
+			Told.Add(Item);
+			Add(EBSPvpEventType::ItemTaken, F.Slot, Item).Count = DuelItems.Count(F.Slot, *Item);
+		}
+	}
+	for (const FItemAura& A : ItemAuras)
+	{
+		FBSPvpEvent& E = Add(EBSPvpEventType::ItemMoment, A.By, A.Item);
+		E.Id = A.Slot;
+		E.Text = A.Kind;
+		E.Amount = A.Left < BSPvpItemsRigImpl::Endless * 0.5f ? A.Left : 0.f;
+	}
+	return Out;
+}
+
 void ABSPvpDirector::ShowItem(const FBSPvpEvent& E)
 {
+	if (E.bOn)
+	{
+		// Rappel à un joueur qui revient : l'état se montre, sans rejouer le geste qui l'a posé
+		if (E.Type != EBSPvpEventType::ItemMoment) { return; }
+		if (E.Text == TEXT("fallen")) { ItemAuras.RemoveAll([&E](const FItemAura& A) { return A.Slot == E.Slot; }); }
+		else { WearAura(E.Id, E.Text, E.Amount, E.Slot, E.Kind); }
+		return;
+	}
 	const FBSPvpFighter* F = FindFighter(E.Slot);
 	ABSVfxWorld* Vfx = ABSVfxWorld::Find(this);
 	if (!F || !F->Body.IsValid() || !Vfx) { return; }
@@ -331,10 +399,7 @@ void ABSPvpDirector::ShowItem(const FBSPvpEvent& E)
 		const bool bWas = ItemAuras.RemoveAll([&E, &Key](const FItemAura& A) { return A.Slot == E.Slot && A.Kind == Key; }) > 0;
 		if (bWorn)
 		{
-			FItemAura& A = ItemAuras.AddDefaulted_GetRef();
-			A.Slot = E.Slot;
-			A.Kind = Key;
-			A.Left = E.Amount > 0.f ? E.Amount : 1.0e9f;
+			WearAura(E.Slot, Key, E.Amount, E.Slot, E.Kind);
 			if (Moment == TEXT("shield")) { SoundAt(TEXT("shield_block"), Chest); }
 			else { Draw(Feet, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSVfxRecipes::ItemReady(Sim, Cfg, Feet, Color); }); }
 		}
@@ -352,12 +417,9 @@ void ABSPvpDirector::ShowItem(const FBSPvpEvent& E)
 	}
 	else if (Moment == TEXT("slow") || Moment == TEXT("cut"))
 	{
-		FItemAura& A = ItemAuras.AddDefaulted_GetRef();
-		A.Slot = E.Id;
-		A.Kind = Moment;
-		A.Left = E.Amount;
-		A.Tint = Color; // la couleur de qui l'a fait
-		A.bTinted = true;
+		// Chez l'invité, son propre kit ne sait pas encore que l'hôte a coupé sa garde
+		if (Moment == TEXT("cut") && !DuelItems.IsOpen() && E.Id == LocalSlot && Other && Other->Body.IsValid()) { BSPvpHeroes::BreakGuard(*Other->Body); }
+		WearAura(E.Id, Moment, E.Amount, E.Slot, E.Kind);
 	}
 	else if (Moment == TEXT("reap"))
 	{
@@ -389,14 +451,15 @@ void ABSPvpDirector::StepItemAuras(float Dt)
 		const FBSPvpFighter* F = FindFighter(A.Slot);
 		if (!Vfx || !F || F->bDown || !F->Body.IsValid()) { continue; }
 		const FVector Feet = FeetOf(*F->Body);
-		const FLinearColor Color = A.bTinted ? A.Tint : TeamColor(F->Team);
+		const FLinearColor Color = TeamColor(BSPvpTeams::ForSlot(A.By > 0 ? A.By : A.Slot)); // la couleur de qui l'a fait
 		const float Phase = static_cast<float>(FMath::Fmod(static_cast<double>(AuraTime), 1000.0));
 		Vfx->Play(Feet, HeldLifeS, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg)
 		{
 			if (A.Kind == TEXT("shield")) { BSVfxRecipes::ItemHeldShield(Sim, Cfg, Feet, Phase, Color); }
-			else if (A.Kind == TEXT("bark")) { BSVfxRecipes::ItemHeldRiposte(Sim, Cfg, Feet, Phase, Color); }
+			else if (A.Kind == TEXT("bark")) { BSVfxRecipes::ItemHeldBark(Sim, Cfg, Feet, Color); }
 			else if (A.Kind == TEXT("hooves")) { BSVfxRecipes::ItemHeldCharges(Sim, Cfg, Feet, Phase, 2, Color); }
-			else { BSVfxRecipes::ItemBroken(Sim, Cfg, Feet, Color); }
+			else if (A.Kind == TEXT("slow")) { BSVfxRecipes::ItemHeldHeavy(Sim, Cfg, Feet, Phase, Color); }
+			else if (A.Kind == TEXT("cut")) { BSVfxRecipes::ItemHeldCracked(Sim, Cfg, Feet, Color); }
 		}, A.Slot == LocalSlot ? 1 : 3);
 	}
 }
