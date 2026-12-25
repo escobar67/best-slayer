@@ -3,6 +3,7 @@
 #include "UI/BSComfort.h"
 #include "UI/Menus/BSKeyGlyph.h"
 #include "UI/Menus/BSTextFit.h"
+#include "Core/BSLangue.h"
 
 namespace BSPvpCanvasImpl
 {
@@ -317,6 +318,39 @@ void IBSPvpCanvas::NineSlice(const FString& Path, const FBSMenuRect& R, float Ma
 	}
 }
 
+void IBSPvpCanvas::Mesh(const FBSMenuMesh& M, const FBSMenuPlace& At, float MeshAlpha)
+{
+	const uint32 First = static_cast<uint32>(Batch.Points.Num());
+	for (int32 I = 0; I < M.Points.Num(); ++I) { Vertex(At.X + M.Points[I].X * At.K, At.Y + M.Points[I].Y * At.K, M.Colors[I].Fade(MeshAlpha)); }
+	for (const uint32 I : M.Tris) { Batch.Indices.Add(First + I); }
+}
+
+void IBSPvpCanvas::Glow(const FBSMenuRect& R, float Spread, const FBSMenuColor& C)
+{
+	// Le cœur, puis une couronne aux coins ronds qui s'éteint
+	constexpr int32 Turn = 5;
+	const FBSMenuPoint Corners[4] = {{R.Right(), R.Bottom()}, {R.X, R.Bottom()}, {R.X, R.Y}, {R.Right(), R.Y}};
+	const uint32 First = Vertex(Corners[0].X, Corners[0].Y, C);
+	for (int32 I = 1; I < 4; ++I) { Vertex(Corners[I].X, Corners[I].Y, C); }
+	Quad(First, First + 1, First + 2, First + 3);
+	uint32 Before = 0;
+	uint32 Start = 0;
+	for (int32 I = 0; I < 4; ++I)
+	{
+		for (int32 K = 0; K < Turn; ++K)
+		{
+			const float A = PI * 0.5f * (static_cast<float>(I) + static_cast<float>(K) / static_cast<float>(Turn - 1));
+			const uint32 Rim = Vertex(Corners[I].X + FMath::Cos(A) * Spread, Corners[I].Y + FMath::Sin(A) * Spread, C.WithA(0.f));
+			const uint32 Core = First + static_cast<uint32>(I);
+			if (I == 0 && K == 0) { Start = Rim; }
+			else if (K == 0) { Quad(Core - 1, Before, Rim, Core); }
+			else { Tri(Core, Before, Rim); }
+			Before = Rim;
+		}
+	}
+	Quad(First + 3, Before, Start, First);
+}
+
 void IBSPvpCanvas::Flush()
 {
 	if (Batch.IsEmpty()) { return; }
@@ -351,97 +385,6 @@ FString BSPvpText::Bare(const FString& Text)
 	return Text.StartsWith(Mark) ? Text.Mid(Mark.Len(), Text.Len() - Mark.Len()) : Text;
 }
 
-void BSPvpText::Complete(FBSMenuTexts& Texts)
-{
-	const TCHAR* const Added[][2] = {
-		{TEXT("pvp.msg.ko_mine"), TEXT("Vous mettez {who} à terre")},
-		{TEXT("pvp.msg.ko_me"), TEXT("{by} vous met à terre")},
-		{TEXT("pvp.msg.ko_other"), TEXT("{by} met {who} à terre")},
-		{TEXT("pvp.msg.ko_alone"), TEXT("{who} est à terre")},
-		{TEXT("pvp.band.change"), TEXT("changer")},
-		{TEXT("pvp.band.take"), TEXT("prendre")},
-		{TEXT("pvp.band.hold_reroll"), TEXT("tenir : relancer ({n})")},
-		{TEXT("pvp.band.no_reroll"), TEXT("plus de relance")},
-		{TEXT("pvp.band.later"), TEXT("plus tard")},
-		{TEXT("pvp.band.new"), TEXT("Nouveau")},
-		{TEXT("pvp.band.owned"), TEXT("Déjà ×{n}")},
-		{TEXT("pvp.band.boss"), TEXT("Butin du boss")},
-		{TEXT("pvp.band.level"), TEXT("Niveau {n}")},
-		{TEXT("pvp.band.waiting"), TEXT("Encore {n} après")},
-		{TEXT("pvp.band.capped"), TEXT("(plafond)")},
-		{TEXT("pvp.band.wheel"), TEXT("MOLETTE")},
-		{TEXT("pvp.band.stick"), TEXT("STICK D")},
-		{TEXT("pvp.band.pad_up"), TEXT("CROIX HAUT")},
-		{TEXT("pvp.vitals.offer"), TEXT("carte à choisir")},
-		{TEXT("pvp.vitals.offers"), TEXT("cartes à choisir")},
-		{TEXT("pvp.msg.fanal_hit"), TEXT("Votre Fanal est attaqué")},
-		{TEXT("pvp.quit.running"), TEXT("La partie continue pendant ce choix.")},
-		{TEXT("pvp.vitals.forge"), TEXT("Forge")},
-		{TEXT("pvp.forge.rank"), TEXT("Rang {n} / {max}")},
-		{TEXT("pvp.forge.weapon_rank"), TEXT("Arme au rang {n} sur {max}")},
-		{TEXT("pvp.forge.weapon_max"), TEXT("Arme au rang maximal")},
-		{TEXT("pvp.forge.mutation_say"), TEXT("Forgez votre arme pour l’ouvrir.")},
-		{TEXT("pvp.forge.mut_tranchant"), TEXT("Vos attaques s’enchaînent plus vite.")},
-		{TEXT("pvp.forge.mut_resonance"), TEXT("Votre compétence revient plus tôt.")},
-		{TEXT("pvp.forge.enchant"), TEXT("Enchantement")},
-		{TEXT("pvp.forge.enchanted"), TEXT("Enchantement posé")},
-		{TEXT("pvp.forge.on_item"), TEXT("Un seul enchantement par objet.")},
-		{TEXT("pvp.forge.sealed"), TEXT("Mutation scellée")},
-		{TEXT("pvp.forge.needs_rank"), TEXT("Demande une arme de rang {n}")},
-		{TEXT("pvp.forge.short_of"), TEXT("{what} : {n}")},
-		{TEXT("pvp.forge.no_effect"), TEXT("Déjà au maximum")},
-		{TEXT("pvp.forge.res_gold"), TEXT("Or manquant")},
-		{TEXT("pvp.forge.res_ferrite"), TEXT("Ferrite manquante")},
-		{TEXT("pvp.forge.res_bones"), TEXT("Os manquants")},
-		{TEXT("pvp.forge.res_sap"), TEXT("Sève manquante")},
-		{TEXT("pvp.forge.buy"), TEXT("forger")},
-		{TEXT("pvp.forge.leave"), TEXT("fermer")},
-		{TEXT("pvp.forge.pad_leave"), TEXT("START")},
-		{TEXT("pvp.key.affix_wheel"), TEXT("CLIC MOLETTE")},
-		{TEXT("pvp.forge.wheel_digits"), TEXT("MOLETTE, 1 2 3")},
-		{TEXT("pvp.forge.pick"), TEXT("choisir")},
-		{TEXT("pvp.forge.pick_all"), TEXT("carte, page")},
-		{TEXT("pvp.forge.page"), TEXT("page")},
-		{TEXT("pvp.forge.key_pages"), TEXT("← →")},
-		{TEXT("pvp.forge.pad_pages"), TEXT("CROIX ← →")},
-		{TEXT("pvp.forge.held"), TEXT("{key} TENU")},
-		{TEXT("pvp.forge.nothing"), TEXT("Le Forgeron n’a rien pour vous")},
-		{TEXT("pvp.guide.forge"), TEXT("Vos ennemis lâchent de l’or : {forge} ouvre la forge dans votre moitié. Un coup reçu la referme.")},
-		{TEXT("pvp.msg.form"), TEXT("Transformation : {name}")},
-		{TEXT("pvp.msg.awakening"), TEXT("Éveil : {name}")},
-		{TEXT("pvp.form.orage"), TEXT("La foudre suit vos coups ; +10 % vitesse d’attaque.")},
-		{TEXT("pvp.form.colosse"), TEXT("+30 PV max ; chaque élimination vous soigne.")},
-		{TEXT("pvp.form.citadelle_vivante"), TEXT("Votre armure frappe encore plus fort.")},
-		{TEXT("pvp.forge.away"), TEXT("La forge ne s’ouvre que dans votre moitié")},
-		{TEXT("pvp.forge.hurt"), TEXT("Forge fermée sous les coups : mettez-vous à l’abri")},
-		{TEXT("pvp.quit.stay"), TEXT("continuer")},
-		{TEXT("pvp.quit.accept"), TEXT("valider")}};
-	for (const TCHAR* const* Line : Added)
-	{
-		if (!Texts.Has(Line[0])) { Texts.Put(Line[0], Line[1]); }
-	}
-	// Accord et vouvoiement : seulement si la faute est encore là (DECISIONS V-17)
-	const TCHAR* const Fixed[][3] = {
-		{TEXT("pvp.msg.overflow"), TEXT("NOTRE MOITIÉ DÉBORDE"), TEXT("VOTRE MOITIÉ DÉBORDE")},
-		{TEXT("pvp.msg.overflow_sub"), TEXT("{n} monstres de trop : notre Fanal perd des PV"), TEXT("{n} monstres de trop : votre Fanal perd des PV")},
-		{TEXT("pvp.msg.overflow_sub_one"), TEXT("1 monstre de trop : notre Fanal perd des PV"), TEXT("1 monstre de trop : votre Fanal perd des PV")},
-		{TEXT("pvp.msg.overflow_line"), TEXT("Notre moitié déborde : notre Fanal perd des PV"), TEXT("Votre moitié déborde : votre Fanal perd des PV")},
-		{TEXT("pvp.msg.breach_closed"), TEXT("Brèches fermées : retour dans notre moitié"), TEXT("Brèches fermées : retour dans votre moitié")},
-		{TEXT("pvp.msg.gift_in"), TEXT("Un cadeau de leur part est arrivé dans notre moitié"), TEXT("Un cadeau de leur part est arrivé dans votre moitié")},
-		{TEXT("pvp.msg.send_in"), TEXT("Ils nous envoient : {send} ×{n}"), TEXT("Ils vous envoient : {send} ×{n}")},
-		{TEXT("pvp.msg.champion_in"), TEXT("Ils nous envoient : {send} ({affix})"), TEXT("Ils vous envoient : {send} ({affix})")},
-		{TEXT("pvp.msg.cursed"), TEXT("Ils nous maudissent : {curse}"), TEXT("Ils vous maudissent : {curse}")},
-		{TEXT("pvp.msg.defeat_sub"), TEXT("Notre Fanal est tombé"), TEXT("Votre Fanal est tombé")},
-		{TEXT("pvp.hud.my_fanal"), TEXT("NOTRE FANAL"), TEXT("VOTRE FANAL")},
-		{TEXT("pvp.lobby.team_mine"), TEXT("Ton équipe"), TEXT("Votre équipe")},
-		{TEXT("pvp.msg.send_out"), TEXT("{send} envoyé dans leur moitié"), TEXT("Envoi dans leur moitié : {send}")},
-		{TEXT("pvp.msg.champion_out"), TEXT("{send} ({affix}) envoyé dans leur moitié"), TEXT("Envoi dans leur moitié : {send} ({affix})")}};
-	for (const TCHAR* const* Line : Fixed)
-	{
-		if (Texts.Get(Line[0]) == Line[1]) { Texts.Put(Line[0], Line[2]); }
-	}
-}
-
 FString BSPvpText::Fill(const FString& Template, const TArray<FBSPvpArg>& Args)
 {
 	FString Out;
@@ -471,20 +414,7 @@ FString BSPvpText::Fill(const FString& Template, const TArray<FBSPvpArg>& Args)
 	return Out + Template.Mid(Kept, N - Kept);
 }
 
-TArray<FString> BSPvpText::Words(const FString& Text)
-{
-	TArray<FString> Out;
-	int32 Start = 0;
-	for (int32 I = 0; I <= Text.Len(); ++I)
-	{
-		if (I == Text.Len() || Text.Mid(I, 1) == FString(TEXT(" ")))
-		{
-			if (I > Start) { Out.Add(Text.Mid(Start, I - Start)); }
-			Start = I + 1;
-		}
-	}
-	return Out;
-}
+TArray<FString> BSPvpText::Words(const FString& Text) { return BSLangue::Chunks(Text); }
 
 namespace BSPvpDrawImpl
 {
@@ -811,17 +741,22 @@ namespace BSPvpDrawImpl
 				else { Out->RectV({R.X, R.Y + R.H * A, R.W, R.H * (B - A)}, Stops[I].Color, Stops[I + 1].Color); }
 			}
 		}
-		virtual void DrawImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint) override { Out->ImageUv(Path, R, Uv, Tint.A); }
+		/** Ces images ne se teintent pas : une icône assombrie laisse voir sa plaque d'encre à la place. */
+		virtual void DrawImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint) override { Out->ImageUv(Path, R, Uv, Tint.A * FMath::Max(Tint.R, FMath::Max(Tint.G, Tint.B))); }
 		virtual void DrawTextLine(float X, float BaselineY, const FString& Text, const FBSMenuTextStyle& Style, float Scale) override
 		{
 			const float Px = Style.Px * Scale;
 			const float W = Ruler.TextWidth(Text, Style.Font, Px);
 			const float Left = X - (Style.Align == EBSMenuAlign::Center ? W * 0.5f : (Style.Align == EBSMenuAlign::Right ? W : 0.f));
+			const bool bWas = Out->bExactText;
+			Out->bExactText = bWas || bExactText;
 			Out->Text(Left, BaselineY - IBSPvpCanvas::Ascent(Style.Font) * Px, Text, Style.Font, Px, Style.Color);
+			Out->bExactText = bWas;
 		}
-		virtual void DrawGlow(const FBSMenuRect& R, float Spread, const FBSMenuColor& C) override { Out->Halo({R.X + R.W * 0.5f, R.Y + R.H * 0.5f}, FMath::Max(R.W, R.H) * 0.5f + Spread, C); }
+		virtual void DrawGlow(const FBSMenuRect& R, float Spread, const FBSMenuColor& C) override { Out->Glow(R, Spread, C); }
 		virtual void DrawPoly(const TArray<FBSMenuPoint>& Points, const FBSMenuColor& C) override { Out->Fill(Points, C); }
 		virtual void DrawStroke(const TArray<FBSMenuPoint>& Points, float T, const FBSMenuColor& C) override { Out->Outline(Points, T, C, false); }
+		virtual void DrawMesh(const FBSMenuMeshRef& M, const FBSMenuPlace& At, float Alpha) override { if (M) { Out->Mesh(*M, At, Alpha); } }
 
 	private:
 		IBSPvpCanvas* Out;
@@ -841,9 +776,13 @@ void BSPvpDraw::OnMenus(IBSPvpCanvas& C, TFunctionRef<void(IBSMenuCanvas&)> Pain
 
 TArray<FString> BSPvpDraw::KeyNames(const FString& Label, bool& bHeld)
 {
-	const FString Tail(TEXT(" TENU"));
-	bHeld = Label.EndsWith(Tail);
-	const FString Whole = bHeld ? Label.Mid(0, Label.Len() - Tail.Len()) : Label;
+	FString Whole = Label;
+	bHeld = false;
+	for (const TCHAR* Word : {TEXT(" TENU"), TEXT(" HELD")})
+	{
+		const FString Tail(Word);
+		if (Label.EndsWith(Tail)) { bHeld = true; Whole = Label.Mid(0, Label.Len() - Tail.Len()); }
+	}
 	TArray<FString> Out;
 	int32 From = 0;
 	for (int32 I = 0; I <= Whole.Len(); ++I)
@@ -851,15 +790,17 @@ TArray<FString> BSPvpDraw::KeyNames(const FString& Label, bool& bHeld)
 		if (I < Whole.Len() && !(Whole.Mid(I, 2) == FString(TEXT(", ")))) { continue; }
 		const FString One = Whole.Mid(From, I - From);
 		From = I + 2;
-		if (One == FString(TEXT("CROIX ← →")))
+		if (One == FString(TEXT("CROIX ← →")) || One == FString(TEXT("D-PAD ← →")))
 		{
 			Out.Add(TEXT("Croix ←"));
 			Out.Add(TEXT("Croix →"));
 			continue;
 		}
+		// Le dessin d'une touche se cherche sous son nom français, dans toutes les langues
 		const TCHAR* const Same[][2] = {{TEXT("CLIC G"), TEXT("Clic gauche")}, {TEXT("CLIC D"), TEXT("Clic droit")}, {TEXT("Clic G"), TEXT("Clic gauche")}, {TEXT("Clic D"), TEXT("Clic droit")},
 			{TEXT("CLIC MOLETTE"), TEXT("Clic molette")}, {TEXT("MOLETTE"), TEXT("Molette")}, {TEXT("STICK G"), TEXT("Stick G")}, {TEXT("STICK D"), TEXT("Stick D")}, {TEXT("CROIX HAUT"), TEXT("Croix ↑")},
-			{TEXT("START"), TEXT("Start")}, {TEXT("VUE"), TEXT("Vue")}, {TEXT("MAJ"), TEXT("Maj")}, {TEXT("ESPACE"), TEXT("Espace")}, {TEXT("ENTRÉE"), TEXT("Entrée")}, {TEXT("ÉCHAP"), TEXT("Échap")}, {TEXT("TAB"), TEXT("Tab")}};
+			{TEXT("START"), TEXT("Start")}, {TEXT("VUE"), TEXT("Vue")}, {TEXT("MAJ"), TEXT("Maj")}, {TEXT("ESPACE"), TEXT("Espace")}, {TEXT("ENTRÉE"), TEXT("Entrée")}, {TEXT("ÉCHAP"), TEXT("Échap")}, {TEXT("TAB"), TEXT("Tab")},
+			{TEXT("ENTER"), TEXT("Entrée")}, {TEXT("Enter"), TEXT("Entrée")}, {TEXT("ESC"), TEXT("Échap")}, {TEXT("WHEEL"), TEXT("Molette")}, {TEXT("WHEEL CLICK"), TEXT("Clic molette")}, {TEXT("R STICK"), TEXT("Stick D")}, {TEXT("D-PAD UP"), TEXT("Croix ↑")}};
 		FString Name = One;
 		for (const auto& Pair : Same) { if (One == FString(Pair[0])) { Name = Pair[1]; } }
 		if (!Name.IsEmpty()) { Out.Add(Name); }
@@ -874,7 +815,7 @@ float BSPvpDraw::KeycapWidth(const IBSPvpCanvas& C, const FString& Label, float 
 	bool bHeld = false;
 	float W = 0.f;
 	for (const FString& Name : KeyNames(Label, bHeld)) { W += BSKeyGlyph::Width(Menu, Name, GlyphHeight(Px)) + (W > 0.f ? KeyGap : 0.f); }
-	return bHeld ? W + KeyGap + C.TextWidth(TEXT("tenu"), EBSMenuFont::Label, Px) : W;
+	return bHeld ? W + KeyGap + C.TextWidth(BS_TR("tenu"), EBSMenuFont::Label, Px) : W;
 }
 
 float BSPvpDraw::Keycap(IBSPvpCanvas& C, float X, float Y, const FString& Label, float Px, const FBSPvpPalette& Pal, float Alpha, const FBSMenuColor* Line)
@@ -897,7 +838,7 @@ float BSPvpDraw::Keycap(IBSPvpCanvas& C, float X, float Y, const FString& Label,
 	if (Line != nullptr) { C.Rect({From, Mid + H * 0.5f + 1.5f, X - From, 2.f}, Line->WithA(Alpha)); }
 	if (bHeld)
 	{
-		const FString Held(TEXT("tenu"));
+		const FString Held = BS_TR("tenu");
 		C.Text(X + KeyGap, Mid - Px * 0.63f, Held, EBSMenuFont::Label, Px, Pal.Ink.WithA(0.85f * Alpha));
 		X += KeyGap + C.TextWidth(Held, EBSMenuFont::Label, Px);
 	}
@@ -1000,7 +941,7 @@ void FBSPvpFitCanvas::Finish()
 		}
 		virtual void DrawGlow(const FBSMenuRect&, float Number, const FBSMenuColor&) override
 		{
-			FBSPvpMesh Mesh = All[FMath::RoundToInt(Number)].Mesh;
+			FBSPvpMesh Mesh = All[FMath::RoundToInt(Number) - 1].Mesh;
 			if (bDense)
 			{
 				// Contraste : mêmes plaques épaissies que dans les menus
@@ -1023,7 +964,7 @@ void FBSPvpFitCanvas::Finish()
 		if (P.Kind == 0)
 		{
 			for (int32 K = 0; K < P.Plates.Num(); ++K) { Fit.Box(P.Plates[K], FBSMenuColor{1.f, 1.f, 1.f, P.Solid[K]}); }
-			Fit.Glow(FBSMenuRect{0.f, 0.f, 1.f, 1.f}, static_cast<float>(I), FBSMenuColor{1.f, 1.f, 1.f, 1.f});
+			Fit.Glow(FBSMenuRect{0.f, 0.f, 1.f, 1.f}, static_cast<float>(I + 1), FBSMenuColor{1.f, 1.f, 1.f, 1.f}); // à partir de 1 : une lueur d'étendue nulle ne se dessine pas
 		}
 		else if (P.Kind == 1)
 		{

@@ -1,4 +1,7 @@
 #include "Data/BSBundleGuard.h"
+#include "Core/BSSettingsModel.h"
+#include "Core/BSSaveJson.h"
+#include "Core/BSLangueLoader.h"
 
 #include "BestSlayer.h"
 #include "Data/BSGamePaths.h"
@@ -93,6 +96,8 @@ void UBSBundleGuard::Initialize(FSubsystemCollectionBase& Collection)
 		return;
 	}
 	for (const FString& Line : Report.Missing) { UE_LOG(LogBestSlayer, Error, TEXT("Livraison : %s manque."), *Line); }
+	// Les options ne sont pas encore lues : le message suit la langue du PC
+	BSLangueLoader::Apply(BSSaveJson::FromUtf8(BSSettingsModel::LanguageOf(0, BSSaveJson::ToUtf8(BSLangueLoader::OfThisPc()))));
 	if (!FApp::IsUnattended())
 	{
 		FPlatformMisc::MessageBoxExt(EAppMsgType::Ok, *Report.PlayerText(ReportPath()), TEXT("Best Slayer"));

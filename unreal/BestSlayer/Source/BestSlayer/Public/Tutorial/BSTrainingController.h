@@ -61,6 +61,10 @@ protected:
 private:
 	/** Avant les écrans : ils gardent une référence vers lui. */
 	FBSMenuCatalog Catalog;
+	/** Langue des noms du catalogue (BSLangue::Revision). */
+	int32 CatalogLangue = 0;
+	/** Lit textes et héros ; de nouveau quand la langue change dans les options. */
+	bool ReadCatalog();
 	FBSMenuSettings Settings;
 	UPROPERTY(Transient) TObjectPtr<UBSMenuTextures> Textures;
 	UPROPERTY(Transient) TObjectPtr<UBSTrainingWidget> ViewWidget;

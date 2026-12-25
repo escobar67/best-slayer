@@ -66,6 +66,8 @@ def main():
     merged = {p.relative_to(data): json.loads(p.read_text("utf-8")) for p in data.rglob("*.json")}
     for p in sorted(tuning.rglob("*.json")):
         rel = p.relative_to(tuning)
+        if rel.parts[0] == "ui" and (repo / "assets" / rel).exists():  # listes d'images : assets/ui
+            merged[rel] = json.loads((repo / "assets" / rel).read_text("utf-8"))
         changes = json.loads(p.read_text("utf-8"))
         if rel not in merged:
             errors.append(f"{rel} : aucun fichier de ce nom dans assets/data")
@@ -84,4 +86,5 @@ def main():
         out.write_text(json.dumps(value, ensure_ascii=False), "utf-8")
 
 
-main()
+if __name__ == "__main__":
+    main()

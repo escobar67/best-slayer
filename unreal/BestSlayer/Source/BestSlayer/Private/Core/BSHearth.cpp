@@ -1,4 +1,5 @@
 #include "Core/BSHearth.h"
+#include "Core/BSLangue.h"
 
 #include <algorithm>
 
@@ -9,6 +10,9 @@ namespace BSHearthDetail
 
 	/** Bloc du profil, complété sans toucher au profil. */
 	FBSSaveValue Block(const FBSSaveValue& Profile, const FBSSaveValue& Cfg);
+
+	/** Texte du fichier (écrit en français), dans la langue du joueur. */
+	std::string Spoken(const std::string& French) { return BSSaveJson::ToUtf8(BSLangue::Tr(BSSaveJson::FromUtf8(French))); }
 
 	int32 Whole(const FBSSaveValue& V, int32 Fallback = 0)
 	{
@@ -295,6 +299,7 @@ namespace BSHearthDetail
 			Out.push_back("victoire");
 			return Out;
 		}
+		if (L["secours"].AsBool()) { Out.insert(Out.begin(), "secours"); }
 		if (Whole(Hearth["serie_tueur"]) >= 2) { Out.push_back("meme"); }
 		// Un sujet sur deux parties : la même mort ne monopolise pas la parole
 		const bool bTurn = Whole(Hearth["parties"]) % 2 == 0;
@@ -528,7 +533,19 @@ FBSHearthReport BSHearth::Apply(FBSSaveValue& Profile, const FBSSaveValue& Run, 
 		Give(Hearth, "", "boss", std::min(static_cast<int32>(Bosses.size()), Whole(Cfg["max_boss"], 3)) * Whole(Cfg["braises_par_boss"], 1), Cfg, Out);
 		Give(Hearth, "", "record", bRecord ? 1 : 0, Cfg, Out);
 	}
-	Kindle(Hearth, Cfg, Whole(Cfg["paliers_par_partie"], 99), Out);
+	// La carte de survie tendue après trois chutes de suite : celui qui n'a jamais gagné ne l'attend pas à la Couronne
+	const FBSSaveValue& Relief = Cfg["secours"];
+	for (int32 I = 0; !bWon && I < Relief.Num(); ++I)
+	{
+		const FBSHearthPiece Gift = PieceAt(Relief, I, Relief.At(I)["genre"].AsText());
+		if (Whole(Hearth["defaites"]) < Whole(Relief.At(I)["defaites"], 3) || Hearth["ouvert"].ContainsText(Gift.Id())) { continue; }
+		Open(Hearth, Gift);
+		Out.Lit.push_back(Gift);
+		Last.Set("secours", true);
+		// Tendue par la Veilleuse : elle doit être là, sous ses yeux, à la première offre de la partie suivante
+		if (Gift.Kind == "carte" && Relief.At(I)["promise"].AsBool()) { Hearth.Set("promis", Gift.Target); }
+	}
+	Kindle(Hearth, Cfg, std::max(Whole(Cfg["paliers_par_partie"], 99) - static_cast<int32>(Out.Lit.size()), 0), Out);
 	if (Out.Embers.empty())
 	{
 		Out.WavesShort = 1;
@@ -677,6 +694,24 @@ bool BSHearth::IsNew(const std::string& Kind, const std::string& Target, const F
 	return Profile[BSHearthDetail::Key]["neuf"][Kind + ":" + Target].AsInt() > 0;
 }
 
+std::string BSHearth::Promised(const FBSSaveValue& Profile)
+{
+	return Profile[BSHearthDetail::Key]["promis"].AsText();
+}
+
+int32 BSHearth::PromiseRank(const std::string& Target, const FBSSaveValue& Cfg)
+{
+	const FBSSaveValue& All = Cfg["secours"];
+	for (int32 I = 0; !Target.empty() && I < All.Num(); ++I) { if (All.At(I)["cible"].AsText() == Target) { return I + 1; } }
+	return 0;
+}
+
+std::string BSHearth::PromiseAt(int32 Rank, const FBSSaveValue& Cfg)
+{
+	const FBSSaveValue& All = Cfg["secours"];
+	return Rank >= 1 && Rank <= All.Num() && All.At(Rank - 1)["type"].AsText() == "carte" ? All.At(Rank - 1)["cible"].AsText() : std::string();
+}
+
 bool BSHearth::HasWon(const FBSSaveValue& Profile)
 {
 	return Profile[BSHearthDetail::Key]["victoires"].AsInt() > 0 || Profile["stats"]["won"].AsInt() > 0;
@@ -715,20 +750,20 @@ std::string BSHearth::Line(const FBSSaveValue& Profile, const FBSSaveValue& Cfg)
 	const FBSSaveValue& Hearth = Profile[Key];
 	const FBSSaveValue& All = Cfg["paroles"];
 	std::string Out;
-	if (Hearth["parole"].IsNumber()) { Out = All.At(Whole(Hearth["parole"]))["dit"].AsText(); }
+	if (Hearth["parole"].IsNumber()) { Out = Spoken(All.At(Whole(Hearth["parole"]))["dit"].AsText()); }
 	else
 	{
 		for (int32 I = 0; I < All.Num() && Out.empty(); ++I)
 		{
 			const std::string About = All.At(I)["si"].AsText();
-			if (About == (Hearth["ouvert"].Num() > 0 ? "general" : "premier")) { Out = All.At(I)["dit"].AsText(); }
+			if (About == (Hearth["ouvert"].Num() > 0 ? "general" : "premier")) { Out = Spoken(All.At(I)["dit"].AsText()); }
 		}
 	}
 	const FBSSaveValue& L = Hearth["derniere"];
 	const FBSSaveValue& Foes = Cfg["tueurs"];
-	const std::string Killer = Foes[Foes.Has(L["killer"].AsText()) ? L["killer"].AsText() : std::string()]["nom"].AsText();
+	const std::string Killer = Spoken(Foes[Foes.Has(L["killer"].AsText()) ? L["killer"].AsText() : std::string()]["nom"].AsText());
 	const std::vector<std::string> Bosses = Split(L["bosses"].AsText());
-	const std::string Boss = Foes[!L["neuf"].AsText().empty() ? L["neuf"].AsText() : (Bosses.empty() ? std::string() : Bosses.back())]["nom"].AsText();
+	const std::string Boss = Spoken(Foes[!L["neuf"].AsText().empty() ? L["neuf"].AsText() : (Bosses.empty() ? std::string() : Bosses.back())]["nom"].AsText());
 	Swap(Out, "{vague}", std::to_string(Whole(L["wave"])));
 	Swap(Out, "{tueur}", Killer);
 	Swap(Out, "{Tueur}", Raised(Killer));

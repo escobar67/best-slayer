@@ -59,7 +59,7 @@ Les menus eux-mêmes gardent des touches fixes : un joueur ne peut pas s'enferme
 
 ## Réglages gardés, sans ligne ni effet
 
-`UiScale`, `bDamageCap` et `Language` : abandonnés sous Unreal, raisons dans `unreal/DECISIONS.md` (S-27).
+`UiScale` et `bDamageCap` : abandonnés sous Unreal, raisons dans `unreal/DECISIONS.md` (S-27). `Language` agit : `BSLangueLoader` applique la langue au lancement et à chaque changement.
 
 ## Écritures et à-coups
 

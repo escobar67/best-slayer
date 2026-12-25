@@ -67,13 +67,19 @@ public:
 	static float Ascent(EBSMenuFont Font) { return Font == EBSMenuFont::Title ? 0.924f : 1.024f; }
 
 	/** Décalage vertical et opacité appliqués aux dessins suivants (entrées animées). */
-	void SetLayer(float InAlpha, float InShiftY) { Alpha01 = InAlpha * Master; ShiftY = InShiftY; }
+	void SetLayer(float InAlpha, float InShiftY) { Alpha01 = InAlpha * Master * Dim; ShiftY = InShiftY; }
 	/** Opacité d'un écran entier, par-dessus celle de ses couches ; vaut à partir du prochain SetLayer. */
 	void SetMaster(float InMaster) { Master = InMaster; SetLayer(1.f, 0.f); }
+	/** Opacité du HUD choisie par le joueur ; les menus ouverts et les questions la remettent à 1. */
+	void SetDim(float InDim) { Dim = InDim; SetLayer(1.f, 0.f); }
 	/** Espace ajouté entre les lettres des textes suivants, en px (titres gravés des menus) ; 0 : aucun. */
 	void SetLetterGap(float Px) { LetterGap = Px; }
 	/** Largeur dessinée, espace entre les lettres compris. */
 	float DrawnWidth(const FString& Text, EBSMenuFont Font, float Px) const;
+	/** Triangles déjà calculés (lame de vie, plaques), agrandis et posés en At, avec l'opacité et le décalage courants. */
+	void Mesh(const FBSMenuMesh& M, const FBSMenuPlace& At, float MeshAlpha);
+	/** Lueur autour d'un rectangle : pleine dedans, éteinte à Spread px. */
+	void Glow(const FBSMenuRect& R, float Spread, const FBSMenuColor& C);
 	/** Émet les formes en attente ; à appeler en fin de dessin. */
 	void Flush();
 
@@ -99,6 +105,7 @@ private:
 	FBSPvpMesh Batch;
 	float Alpha01 = 1.f;
 	float Master = 1.f;
+	float Dim = 1.f;
 	float ShiftY = 0.f;
 	float LetterGap = 0.f;
 };
@@ -158,8 +165,6 @@ namespace BSPvpText
 	BESTSLAYER_API TArray<FString> Words(const FString& Text);
 	/** Ce qui précède le premier « : » (tout le texte s'il n'y en a pas). */
 	BESTSLAYER_API FString Head(const FString& Text);
-	/** Phrases propres à Unreal, absentes de fr.po, et trois fautes de fr.po ; une traduction déjà donnée est gardée. */
-	BESTSLAYER_API void Complete(FBSMenuTexts& Texts);
 }
 
 /** Palette du HUD PvP (`hud.json > pvp_hud`). */

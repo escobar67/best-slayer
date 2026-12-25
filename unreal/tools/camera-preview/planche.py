@@ -1,12 +1,20 @@
 """Pose l'interface sur les cadres de rendu.py et compose la planche avant / après. PIL. Aperçu, pas une capture du moteur.
-Usage : python3 planche.py <dépôt> <cadres.jsonl> <marque.jsonl> <dossier des rendus> <sortie.jpg>
+Usage : python3 planche.py <dépôt> <cadres.jsonl> <marque.jsonl> <dossier des rendus> <sortie.jpg> <relevés du HUD>
+(relevés : BS_MENU_DUMP=<dossier> bash unreal/tools/cloud-tests/run.sh interface)
 Marque : BS_MARK_DUMP=marque.jsonl bs-test camera (vraies mâchoires de FBSLockMark)."""
 import json, math, sys
 from PIL import Image, ImageDraw, ImageFont
-REPO, SHOTS, MARKS, DIR, OUT = sys.argv[1:6]
-# Les fonctions du HUD, sans les scènes d'exemple du script
-code = open(REPO + "/unreal/tools/hud_emulation.py", encoding="utf-8").read().split("bg=sys.argv[1]")[0].replace("/home/user/best-slayer", REPO)
-hud = {}; exec(code, hud)
+REPO, SHOTS, MARKS, DIR, OUT, DUMP = sys.argv[1:7]
+sys.path.insert(0, REPO + "/unreal/tools")
+from menu_previews import Painter
+def hud_of(name):
+    """Le vrai dessin du HUD noté par les tests, sur fond transparent."""
+    lines = [json.loads(x) for x in open(f"{DUMP}/{name}.jsonl", encoding="utf-8")]
+    p = Painter(lines[0]["w"], "")
+    p.im = Image.new("RGBA", p.size, (0, 0, 0, 0))
+    for one in lines[1:]: getattr(p, one["k"])(one)
+    return p.im.resize((1920, 1080), Image.LANCZOS)
+HUD = hud_of("hud_boss_1920")
 NAMES = {"contremaitre": ("LE CONTREMAÎTRE", "Pilon levé, au large"), "grand_recycleur": ("LE GRAND RECYCLEUR", "Pinces ouvertes, mur à 2 m derrière toi"),
          "astrarique": ("L'ASTRARIQUE", "Cadran levé, mur à 2 m derrière toi"), "mere_crachat": ("MÈRE CRACHAT", "Mortier, mur à 2 m derrière toi")}
 bodies = json.load(open(REPO + "/unreal/BestSlayer/Data/presentation.json", encoding="utf-8"))["models"]
@@ -16,8 +24,7 @@ W, H, CW, CH = 1920, 1080, 960, 540
 def frame(row, path):
     im = Image.open(path).convert("RGBA").resize((W, H), Image.LANCZOS)
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    hud["boss_bar"](layer, NAMES[row["boss"]][0], 0.62, 0.68, 1, [0.5], stagger=0.35)
-    hud["vitals"](layer, 81, 100, 0.86); hud["dash"](layer, 0.0)
+    layer.alpha_composite(HUD)
     d = ImageDraw.Draw(layer)
     # Le viseur descend quand l'image se relève (UBSHeroViewComponent::AimScreenDrop) : il reste sur le point visé
     aim = H / 2 * (1 + math.tan(math.radians(row["aim_drop"])) / math.tan(math.radians(row["fov"] / 2)))

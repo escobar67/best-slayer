@@ -57,6 +57,8 @@ public:
 	static bool HoldsBody(const ABSBossBase* InBoss);
 	/** Une entrée de boss tient la caméra du joueur local. */
 	static bool HoldsView(const UWorld* World);
+	/** Drapeau du profil « ce boss est déjà entré devant moi » : son arrivée suivante est courte (bosses.json > arrival_short). */
+	static FString SeenFlag(const FString& BossId) { return FString(TEXT("boss:")) + BossId; }
 	/** Remet la porte de forge en état (entraînement : le même boss peut entrer plusieurs fois). */
 	void RepairDoor();
 	/** Secousse 0..1 de la caméra du joueur local ; deux demandes d'une même image ne s'additionnent pas. */
@@ -85,6 +87,8 @@ private:
 		bool bStaged = false;
 		bool bFocus = false;
 		bool bHidden = false;
+		/** Sa carte-titre est passée devant ce joueur : noté dans son profil. */
+		bool bNoted = false;
 		/** Grand Recycleur seulement : corps en pièces, scies, morceaux. */
 		TSharedPtr<FBSRecyclerShow> Recycler;
 		/** Mort : morceaux projetés, fumées, dépouille qui se défait. */
@@ -122,7 +126,7 @@ private:
 	FBSVfxSheet Risen;
 	bool bLoaded = false;
 	bool bScrapsPlaced = false;
-	struct FFocusTuning { float TurnK = 6.f, AimUpM = 1.6f, PitchBiasDeg = -6.f, MaxExtraS = 0.5f, FrameShare = 0.42f, MinFovDeg = 34.f, ZoomK = 2.5f; bool bEnabled = true; };
+	struct FFocusTuning { float TurnK = 6.f, AimUpM = 1.6f, PitchBiasDeg = -6.f, MaxExtraS = 0.5f, FrameShare = 0.42f, MinFovDeg = 34.f, ZoomK = 2.5f; float ReleaseDeg = 0.f, GiveBackS = 0.f; bool bEnabled = true; };
 	FFocusTuning Tuning;
 
 	// --- Caméra du joueur local ---
@@ -133,6 +137,8 @@ private:
 	float FrameFelt = 0.f;
 	double LastRealS = 0.0;
 	bool bHolding = false;
+	/** Le joueur a repris la vue pendant cette entrée. */
+	FBSViewRelease Release;
 	float HeldYaw = 0.f;
 	float HeldPitch = 0.f;
 	/** Champ retiré par le cadrage (degrés, vertical). */
@@ -171,6 +177,8 @@ private:
 	void TickRift(const FShow* Rift);
 
 	APlayerController* LocalPlayer() const;
+	/** Ce joueur suit l'entrée : debout, et il n'a pas repris la vue. */
+	bool MayHold(const APawn* Pawn) const;
 	/** Rend la caméra telle que le héros l'a posée, puis y ajoute verrou, cadrage et secousses. */
 	void TickCamera(float Dt);
 	static float ShakeSetting(const APawn* Pawn);

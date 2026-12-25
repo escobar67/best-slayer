@@ -29,6 +29,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Progression/BSGameRng.h"
 #include "Vfx/BSVfxWorld.h"
+#include "Core/BSLangue.h"
 
 namespace BSEliteBonds
 {
@@ -129,12 +130,13 @@ void UBSEliteComponent::BuildLabel(float HeadCm)
 	{
 		return;
 	}
-	LabelText = Tables.Affixes.LabelOf(Worn.First);
+	LabelText = BSLangue::Tr(Tables.Affixes.LabelOf(Worn.First));
 	if (!Worn.Second.IsEmpty())
 	{
 		LabelText += TEXT(" · ");
-		LabelText += Tables.Affixes.LabelOf(Worn.Second);
+		LabelText += BSLangue::Tr(Tables.Affixes.LabelOf(Worn.Second));
 	}
+	if (bNemesis) { LabelText = BS_TR("Ton tueur") + FString(TEXT(" · ")) + LabelText; }
 	LabelText = FText::FromString(LabelText).ToUpper().ToString(); // majuscules accentuées comprises
 
 	LabelComponent = NewObject<UTextRenderComponent>(GetOwner(), TEXT("EliteLabel"));
@@ -165,6 +167,12 @@ void UBSEliteComponent::BuildLabel(float HeadCm)
 void UBSEliteComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	const ABSEnemyBase* Self = Cast<ABSEnemyBase>(GetOwner());
+	if (Self && Self->HasLeft())
+	{
+		SetLabelShown(false); // il a cédé l'arène au boss : son nom ne flotte pas au-dessus d'un corps qui se défait
+		return;
+	}
 	if (!bTrophySought)
 	{
 		PlantTrophy();
@@ -502,6 +510,10 @@ void UBSEliteComponent::NotifyDeath(const FVector& At, float WaveDamageScale)
 		LabelComponent->DestroyComponent();
 		LabelComponent = nullptr;
 		SetComponentTickEnabled(false);
+	}
+	if (const ABSEnemyBase* Gone = Cast<ABSEnemyBase>(GetOwner()); Gone && Gone->IsLeaving())
+	{
+		return; // chassé par un boss : ni explosion ni écho pendant que la caméra regarde ailleurs
 	}
 	if (bPromoted && Worn.Has(BSEliteRules::Unstable))
 	{

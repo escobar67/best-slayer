@@ -185,6 +185,17 @@ BS_TEST(FBSEndStageDissolveTest, "BestSlayer.Presentation.EndStage.Dissolve")
 	// Intact à 0 : le point le plus bas (0) dépasse encore liseré et matière brûlée ; parti à 1
 	BS_NEAR("intact au départ", Look.Threshold(0.f), -(Look.EdgeWidth + Look.CharWidth), 0.0001f);
 	BS_NEAR("tout est parti à la fin", Look.Threshold(1.f), 1.f, 0.0001f);
+	// Les pièces portées s'effacent quand le front les atteint : la lanterne du Soigneur avant ce qu'il a aux pieds
+	BS_NEAR("lanterne entière au départ", Look.PartLeft(0.f, 1.2f), 1.f, 0.0001f);
+	BS_NEAR("lanterne éteinte avec la tête", Look.PartLeft(0.25f, 1.2f), 0.f, 0.0001f);
+	BS_NEAR("pièce basse encore entière à ce moment", Look.PartLeft(0.25f, 0.f), 1.f, 0.0001f);
+	bool bFalls = true;
+	for (int32 I = 0; I < 20; ++I)
+	{
+		for (int32 H = 0; H <= 4; ++H) { bFalls &= Look.PartLeft(0.05f * (I + 1), 0.25f * H) <= Look.PartLeft(0.05f * I, 0.25f * H); }
+	}
+	BS_TRUE("aucune ne revient", bFalls);
+	BS_TRUE("plus rien ne flotte quand le corps est parti", Look.PartLeft(1.f, 0.f) <= 0.f && Look.PartLeft(1.f, 0.5f) <= 0.f && Look.PartLeft(1.f, 1.f) <= 0.f);
 	BS_TRUE("la dissolution commence pendant la chute", Look.StartAt(1.2f) > 0.f && Look.StartAt(1.2f) < 1.2f);
 	BS_TRUE("elle a toujours une durée", Look.EndAt(0.f) > Look.StartAt(0.f));
 	FBSFlatJson Scene;

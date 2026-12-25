@@ -15,22 +15,22 @@ namespace BSPvpOfferBandUtil
 {
 	constexpr float Dt = 1.f / 60.f;
 
-	inline FBSOfferCard Card(const char* Id, const char* Name, EBSRarity Rarity, int32 Owned, const TArray<FString>& Lines)
+	inline FBSOfferCard Card(const char* Id, const FString& Name, EBSRarity Rarity, int32 Owned, const TArray<FString>& Lines)
 	{
 		FBSOfferCard C;
 		C.Id = FString(Id);
-		C.Name = FString(Name);
+		C.Name = Name;
 		C.Rarity = Rarity;
 		C.Owned = Owned;
 		C.EffectLines = Lines;
 		return C;
 	}
-	inline FBSRunOfferExtra Extra(const char* Art, const char* Label, const char* Before, const char* After)
+	inline FBSRunOfferExtra Extra(const char* Art, const FString& Label, const char* Before, const char* After)
 	{
 		FBSRunOfferExtra E;
 		E.Emblem = FBSPvpVitalsConfig::IconOf(BSPvpTestData::Hud(), TEXT("fantassin"), Art);
 		FBSRunHudPreview P;
-		P.Label = FString(Label);
+		P.Label = Label;
 		P.Before = FString(Before);
 		P.After = FString(After);
 		E.Previews.Add(P);
@@ -42,16 +42,16 @@ namespace BSPvpOfferBandUtil
 		O.Id = Id;
 		O.Level = 7;
 		O.Rerolls = Rerolls;
-		O.Cards.Add(Card("a", "Lame affûtée", EBSRarity::Rare, 2, {TEXT("+12 % de dégâts d'attaque")}));
-		O.Cards.Add(Card("b", "Second souffle du veilleur", EBSRarity::Epique, 0,
-			{TEXT("Un coup mortel laisse 1 PV et une courte protection, une fois par vie"), TEXT("+8 % de vitesse d'attaque")}));
-		O.Cards.Add(Card("c", "Cœur de braise", EBSRarity::Legendaire, 0, {TEXT("+30 PV maximum")}));
-		O.Extras.Add(Extra("skill", "Dégâts d'attaque", "128", "143"));
-		FBSRunOfferExtra Form = Extra("ult", "Vitesse d'attaque", "1,10", "1,19");
-		Form.Progress = TEXT("Puissance 2/3 → Bourreau");
+		O.Cards.Add(Card("a", BS_SAMPLE("Lame affûtée", "Honed Blade"), EBSRarity::Rare, 2, {BS_SAMPLE("+12 % de dégâts d'attaque", "+12% attack damage")}));
+		O.Cards.Add(Card("b", BS_SAMPLE("Second souffle du veilleur", "Watcher's Second Wind"), EBSRarity::Epique, 0,
+			{BS_SAMPLE("Un coup mortel laisse 1 PV et une courte protection, une fois par vie", "A killing blow leaves you at 1 HP with brief protection, once per life"), BS_SAMPLE("+8 % de vitesse d'attaque", "+8% attack speed")}));
+		O.Cards.Add(Card("c", BS_SAMPLE("Cœur de braise", "Ember Heart"), EBSRarity::Legendaire, 0, {BS_SAMPLE("+30 PV maximum", "+30 max HP")}));
+		O.Extras.Add(Extra("skill", BS_SAMPLE("Dégâts d'attaque", "Attack damage"), "128", "143"));
+		FBSRunOfferExtra Form = Extra("ult", BS_SAMPLE("Vitesse d'attaque", "Attack speed"), *BS_SAMPLE("1,10", "1.10"), *BS_SAMPLE("1,19", "1.19"));
+		Form.Progress = BS_SAMPLE("Puissance 2/3 → Bourreau", "Power 2/3 → Executioner");
 		Form.ProgressColor = FBSMenuColor::Hex(0x9EC6CE);
 		O.Extras.Add(Form);
-		O.Extras.Add(Extra("dash", "PV maximum", "120", "150"));
+		O.Extras.Add(Extra("dash", BS_SAMPLE("PV maximum", "Max HP"), "120", "150"));
 		return O;
 	}
 	inline FBSPvpBandConfig Config() { return FBSPvpBandConfig::Load(BSPvpTestData::Progression(), FBSHudTuning()); }
@@ -131,7 +131,7 @@ BS_TEST(FBSPvpOfferBandDrawTest, "BestSlayer.PvP.CartesAffichage")
 {
 	using namespace BSPvpOfferBandUtil;
 	// Arrange
-	const FBSPvpPalette Pal = FBSPvpHudConfig::Load(BSPvpTestData::Hud()).Pal;
+	const FBSPvpPalette Pal = FBSPvpHudConfig::Load(BSPvpTestData::TunedHud()).Pal;
 	FBSPvpOfferBand B(Config(), BSPvpRec::Texts());
 	B.Open(Offer(3, 2), false);
 	B.SetWaiting(2);

@@ -4,6 +4,8 @@
 #include "Presentation/BSDissolve.h"
 
 class AActor;
+class ULightComponent;
+class UPrimitiveComponent;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UMeshComponent;
@@ -39,6 +41,20 @@ private:
 	TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> Skins;
 	FName TopBone;
 	float FallbackHeightM = 2.f;
+};
+
+/** Tout ce que le corps porte en plus de son maillage : lumières et pièces attachées s'éteignent quand le front les atteint. */
+struct BESTSLAYER_API FBSDissolveParts
+{
+	/** Progress : avancement du corps. Size : taille du corps qui s'en va (1 : entière), pour l'éclat des lumières. */
+	void Follow(const AActor& Owner, const USkeletalMeshComponent& Body, const FBSDissolveSkin& Skin, float Progress, float Size = 1.f);
+
+private:
+	struct FLit { TWeakObjectPtr<ULightComponent> Light; float Power = 0.f, Height = 0.f; };
+	struct FWorn { TWeakObjectPtr<UPrimitiveComponent> Piece; FVector Scale = FVector(1.0, 1.0, 1.0); float Height = 0.f; };
+	TArray<FLit> Lights;
+	TArray<FWorn> Pieces;
+	bool bKnown = false;
 };
 
 /** Souffle d'un corps qui se défait : son au départ, puis braises et suie qui naissent le long du front, jusqu'au bout. */

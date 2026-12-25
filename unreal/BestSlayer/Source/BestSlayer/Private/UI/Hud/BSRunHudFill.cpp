@@ -1,6 +1,8 @@
 #include "UI/Hud/BSRunHudFill.h"
+#include "Core/BSLangue.h"
 
 #include "Progression/BSStatTools.h"
+#include "UI/BSCardArt.h"
 #include "UI/Menus/BSMenuDraw.h"
 #include "UI/Menus/BSMenuPause.h"
 
@@ -42,9 +44,9 @@ FBSRunHudItem BSRunHudFill::Item(const FBSItemDef& Def, int32 Count, const FBSFl
 {
 	FBSRunHudItem Out;
 	Out.Id = Def.Id;
-	Out.Name = Def.Name;
+	Out.Name = BSLangue::Tr(Def.Name);
 	Out.Rarity = Def.Rarity;
-	Out.Description = BSRunHudFormat::Clean(Def.Description);
+	Out.Description = BSRunHudFormat::Clean(BSLangue::Tr(Def.Description));
 	Out.Emblem = BSRunHudArt::Emblem(CardArt, Def);
 	Out.Count = Count;
 	Out.bAugment = Def.IsKitItem();
@@ -88,10 +90,10 @@ TArray<FBSRunHudResource> BSRunHudFill::Resources(const FBSWallet& Wallet, const
 		if (!bAll && Count <= 0 && !Always.Contains(Def.Id)) { continue; }
 		FBSRunHudResource R;
 		R.Id = Def.Id;
-		R.Label = Def.Label;
+		R.Label = BSLangue::Tr(Def.Label);
 		R.Count = Count;
 		R.Cap = Def.Cap;
-		R.Usage = Def.Usage;
+		R.Usage = BSLangue::Tr(Def.Usage);
 		R.Color = Hex(Def.Color);
 		if (!Def.Icon.IsEmpty()) { R.Icon = FString(TEXT("astral/")) + Def.Icon + TEXT(".png"); }
 		Out.Add(R);
@@ -117,10 +119,10 @@ TArray<FBSRunHudKeyRow> BSRunHudFill::KeyRows(const FBSFlatJson& Tutorial, const
 TArray<FBSRunHudSource> BSRunHudFill::Sources(const TArray<FBSItemDef>& Picked, const FBSMutatorSet& Mutators, const FBSTransformations& Forms)
 {
 	TArray<FBSRunHudSource> Out;
-	for (const FBSItemDef& Def : Picked) { Out.Add(FBSRunHudSource{FString(TEXT("item:")) + Def.Id, Def.Name, Def.Rarity}); }
-	for (const FBSMutatorDef& M : Mutators.Active()) { Out.Add(FBSRunHudSource{FString(TEXT("mutator:")) + M.Id, M.Label, FString()}); }
-	for (const FBSTransformationDef& T : Forms.Families) { Out.Add(FBSRunHudSource{T.Source(), T.Name, FString()}); }
-	for (const FBSTransformationDef& T : Forms.Awakenings) { Out.Add(FBSRunHudSource{T.Source(), T.Name, FString()}); }
+	for (const FBSItemDef& Def : Picked) { Out.Add(FBSRunHudSource{FString(TEXT("item:")) + Def.Id, BSLangue::Tr(Def.Name), Def.Rarity}); }
+	for (const FBSMutatorDef& M : Mutators.Active()) { Out.Add(FBSRunHudSource{FString(TEXT("mutator:")) + M.Id, BSLangue::Tr(M.Label), FString()}); }
+	for (const FBSTransformationDef& T : Forms.Families) { Out.Add(FBSRunHudSource{T.Source(), BSLangue::Tr(T.Name), FString()}); }
+	for (const FBSTransformationDef& T : Forms.Awakenings) { Out.Add(FBSRunHudSource{T.Source(), BSLangue::Tr(T.Name), FString()}); }
 	return Out;
 }
 
@@ -138,7 +140,7 @@ TArray<FBSRunHudMutator> BSRunHudFill::Gained(const FBSHeroStats& Stats, const F
 				if (!V) { continue; }
 				for (const FBSStatValue::FMod& M : V->Mods) { bOn = bOn || M.Source == T.Source(); }
 			}
-			if (bOn) { Out.Add(FBSRunHudMutator{T.Name, T.Sub, Hex(T.Color)}); }
+			if (bOn) { Out.Add(FBSRunHudMutator{BSLangue::Tr(T.Name), BSLangue::Tr(T.Sub), Hex(T.Color)}); }
 		}
 	}
 	return Out;
@@ -155,16 +157,78 @@ void BSRunHudFill::MarkForge(FBSRunHudView& View, const FBSForgeSnapshot& Forge)
 	View.DebtsLeft = FMath::Max(Forge.Debts - Forge.DebtsSpent, 0);
 }
 
+uint32 BSRunHudFill::SignOf(const TArray<FBSItemDef>& Picked)
+{
+	uint32 Sign = 2166136261u;
+	for (const FBSItemDef& Item : Picked)
+	{
+		const FString Word = Item.Id + TEXT("/") + Item.Rarity + TEXT("/") + Item.Name + TEXT("/");
+		for (const TCHAR* Letter = *Word; *Letter; ++Letter) { Sign = (Sign ^ static_cast<uint32>(*Letter)) * 16777619u; }
+	}
+	return Sign;
+}
+
+TArray<FBSMenuPicked> BSRunHudFill::Cards(const TArray<FBSItemDef>& Picked, const FBSFlatJson& CardArt)
+{
+	TArray<FBSMenuPicked> Out;
+	for (const FBSItemDef& Item : Picked)
+	{
+		int32 Same = 0;
+		while (Same < Out.Num() && !(Out[Same].Id == Item.Id)) { ++Same; }
+		if (Same < Out.Num())
+		{
+			++Out[Same].Count;
+			continue;
+		}
+		FBSMenuPicked Card;
+		Card.Id = Item.Id;
+		Card.Name = Item.Name;
+		Card.Rarity = Item.Rarity;
+		Card.Description = Item.Description;
+		Card.Special = Item.Special;
+		Card.Kit = Item.Kit;
+		Card.bAugment = Item.IsKitItem();
+		Card.Emblem = BSRunHudArt::Emblem(CardArt, Item);
+		Out.Add(Card);
+	}
+	return Out;
+}
+
+void BSRunHudFill::MarkPause(FBSMenuRun& Out, const FBSForgeSnapshot& Forge)
+{
+	for (FBSMenuPicked& Card : Out.Picked)
+	{
+		Card.Burned = 0;
+		for (const FString& Id : Forge.Burned) { Card.Burned += Id == Card.Id ? 1 : 0; }
+	}
+}
+
 void BSRunHudFill::AddForge(TArray<FBSRunHudMutator>& Out, const TArray<FBSForgeNote>& Notes)
 {
 	for (const FBSForgeNote& N : Notes) { Out.Add(FBSRunHudMutator{N.Name, N.Effect, FBSMenuColor::Hex(0xE8A25Au)}); }
 }
 
-TArray<FBSRunHudMutator> BSRunHudFill::Active(const FBSMutatorSet& Mutators)
+TArray<FBSRunHudMutator> BSRunHudFill::Active(const FBSMutatorSet& Mutators, const FBSFlatJson& CardArt)
 {
 	TArray<FBSRunHudMutator> Out;
-	for (const FBSMutatorDef& M : Mutators.Active()) { Out.Add(FBSRunHudMutator{M.Label, M.Description}); }
+	for (const FBSMutatorDef& M : Mutators.Active())
+	{
+		FBSRunHudMutator Line{BSLangue::Tr(M.Label), BSLangue::Tr(M.Description)};
+		Line.Emblem = BSCardArt::Mutator(CardArt, M.Id);
+		Out.Add(Line);
+	}
 	return Out;
+}
+
+bool BSRunHudFill::RulesMoved(const FBSMutatorSet& Mutators, TArray<FString>& Seen)
+{
+	const auto& Now = Mutators.Active();
+	bool bSame = Seen.Num() == Now.Num();
+	for (int32 I = 0; bSame && I < Now.Num(); ++I) { bSame = Seen[I] == Now[I].Id; }
+	if (bSame) { return false; }
+	Seen.Reset();
+	for (const FBSMutatorDef& M : Now) { Seen.Add(M.Id); }
+	return true;
 }
 
 void BSRunHudFill::Pause(FBSMenuRun& Out, const TArray<FBSRunHudStatRow>& Rows, const TArray<FBSRunHudMutator>& Forms, const TArray<FBSRunHudMutator>& Mutators)
@@ -179,8 +243,8 @@ void BSRunHudFill::Pause(FBSMenuRun& Out, const TArray<FBSRunHudStatRow>& Rows, 
 	}
 	Out.Forms.Reset();
 	Out.Mutators.Reset();
-	for (const FBSRunHudMutator& M : Forms) { Out.Forms.Add(FBSMenuNote{M.Name, M.Effect, M.Color}); }
-	for (const FBSRunHudMutator& M : Mutators) { Out.Mutators.Add(FBSMenuNote{M.Name, M.Effect, M.Color}); }
+	for (const FBSRunHudMutator& M : Forms) { Out.Forms.Add(FBSMenuNote{M.Name, M.Effect, M.Color, M.Emblem}); }
+	for (const FBSRunHudMutator& M : Mutators) { Out.Mutators.Add(FBSMenuNote{M.Name, M.Effect, M.Color, M.Emblem}); }
 }
 
 FBSRunOfferExtra BSRunHudFill::Extra(const FBSPlayerProgress& Player, const FBSItemDef& Def, const FBSFlatJson& CardArt, const FBSRunHudStatBook& Book,
@@ -188,26 +252,15 @@ FBSRunOfferExtra BSRunHudFill::Extra(const FBSPlayerProgress& Player, const FBSI
 {
 	FBSRunOfferExtra Out;
 	Out.Emblem = BSRunHudArt::Emblem(CardArt, Def);
+	Out.Ground = CardArt.TextOr(TEXT("ground"), FString());
 	if (Stats) { Out.Previews = Book.Preview(*Stats, StatsJson, Def, Player.Specials.Count(TEXT("twin_boomerang"))); }
 	if (Def.IsBlend())
 	{
-		Out.Families = FBSItemCatalog::TextOf(Forms.FamilyLabels, Def.Family, Def.Family) + TEXT("  +  ") + FBSItemCatalog::TextOf(Forms.FamilyLabels, Def.With, Def.With);
+		Out.Families = BSLangue::Tr(FBSItemCatalog::TextOf(Forms.FamilyLabels, Def.Family, Def.Family)) + TEXT("  +  ") + BSLangue::Tr(FBSItemCatalog::TextOf(Forms.FamilyLabels, Def.With, Def.With));
 	}
 	const FBSTransformationProgress P = Forms.CardProgress(Player.Picked, Player.HeroId, Def);
-	Out.Progress = P.Text;
-	if (P.bCompletes)
-	{
-		// Transformation gagnée avec cette carte : son nom d'abord, le compte n'apprend plus rien
-		const FString Mark = TEXT("TRANSFORMATION : ");
-		for (int32 I = 0; I + Mark.Len() < P.Text.Len(); ++I)
-		{
-			if (P.Text.Mid(I, Mark.Len()) == Mark)
-			{
-				Out.Progress = FString(TEXT("Transformation : ")) + P.Text.Mid(I + Mark.Len(), P.Text.Len() - I - Mark.Len());
-				break;
-			}
-		}
-	}
+	// Transformation gagnée avec cette carte : son nom d'abord, le compte n'apprend plus rien
+	Out.Progress = P.bCompletes ? BS_SAY("Transformation : %s !", BSLangue::Tr(P.Gain)) : BSLangue::Show(P.Text);
 	Out.ProgressColor = Hex(P.Color);
 	Out.bCompletes = P.bCompletes;
 	return Out;

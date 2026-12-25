@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
+#include "Match/BSTeamDeeds.h"
 #include "Waves/BSWaveDirector.h"
 #include "BSMatchFeed.generated.h"
 
@@ -20,6 +21,9 @@ struct BESTSLAYER_API FBSMatchFeedRun
 	int32 Level = 0;
 	int64 Gold = -1;
 	int64 Taken = -1;
+	/** Défaite face à un boss : lequel (« grand_recycleur »), et la vie qui lui restait en % (0 : aucun boss debout). */
+	FString BossId;
+	int32 BossLeft = 0;
 };
 
 /** Tension d'une partie à deux équipes, pour la musique (« audio.json > music > pvp »). */
@@ -66,6 +70,8 @@ public:
 	void NotifyHeroReturn();
 	/** Faits de la partie, quand le directeur les connaît (la partie complète). */
 	void SetRun(const FBSMatchFeedRun& NewRun) { Run = NewRun; bHasRun = true; }
+	/** Partie en ligne : ce que chaque équipier a fait. Vide en solo. */
+	FBSTeamTally Team;
 	/** Dégâts infligés par le joueur, par étiquette de coup (hud.json > end_recap). */
 	void NoteDealt(const FString& Tag, int32 Damage);
 

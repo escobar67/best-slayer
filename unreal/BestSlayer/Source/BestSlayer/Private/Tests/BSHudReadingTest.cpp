@@ -346,6 +346,8 @@ BS_TEST(FBSHudCaptionsTest, "BestSlayer.Interface.DangerSoundsAreWritten")
 	BS_TRUE("l'Arpenteur se nomme", Heard(TEXT("enemy.windup"), TEXT("arpenteur"), TEXT("Arpenteur")));
 	BS_TRUE("le Bourdon aussi", Heard(TEXT("enemy.windup"), TEXT("bourdon"), TEXT("Bourdon")) && Heard(TEXT("bourdon.rise"), TEXT("bourdon"), TEXT("éclater")) && Heard(TEXT("bourdon.silence"), TEXT("bourdon"), TEXT("renforcé")));
 	BS_TRUE("le Glaneur aussi", Heard(TEXT("enemy.windup"), TEXT("glaneur"), TEXT("Glaneur")) && Heard(TEXT("glaneur.catch"), TEXT("glaneur"), TEXT("ramasse")) && Heard(TEXT("glaneur.spill"), TEXT("glaneur"), TEXT("hotte")));
+	BS_TRUE("un boss dit quelle attaque vient", Heard(TEXT("boss.windup"), TEXT("contremaitre.ram"), TEXT("charge")) && Heard(TEXT("boss.windup"), TEXT("mere_crachat.jet"), TEXT("jet")));
+	BS_TRUE("une attaque sans texte garde la ligne commune", Heard(TEXT("boss.windup"), TEXT("contremaitre.inconnue"), TEXT("Le boss prépare")) && Heard(TEXT("boss.windup"), TEXT("contremaitre"), TEXT("Le boss prépare")));
 	BS_TRUE("les autres gardent la ligne commune", Heard(TEXT("enemy.windup"), TEXT("faucheur"), TEXT("Un ennemi")));
 
 	Caps.Load(TArray<FBSRunHudCaptions::FWord>{{TEXT("a"), TEXT("Un tir part"), 1}, {TEXT("b"), TEXT("Une mèche brûle"), 2}, {TEXT("c"), TEXT("Le boss prépare un coup"), 3}});

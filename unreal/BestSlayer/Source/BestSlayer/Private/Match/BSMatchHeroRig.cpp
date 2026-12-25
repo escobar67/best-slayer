@@ -1,4 +1,5 @@
 #include "Match/BSMatchHeroRig.h"
+#include "Core/BSLangue.h"
 
 #include "Audio/BSAudioRules.h"
 #include "Audio/BSAudioSubsystem.h"
@@ -40,6 +41,7 @@
 #include "Presentation/BSPresentationData.h"
 #include "Progression/BSItemCatalog.h"
 #include "Waves/BSMatchFeed.h"
+#include "Waves/BSWaveWorld.h"
 
 namespace
 {
@@ -363,14 +365,14 @@ bool UBSMatchHeroRig::GetSkillAgain(FString& OutWord, float& OutSeconds, float& 
 {
 	if (const UBSDemain9KitComponent* D = Demain9.Get(); D && D->HasSkillRecast())
 	{
-		OutWord = TEXT("Retour");
+		OutWord = BS_TR("Retour");
 		OutShare = FMath::Max(D->GetKit().AnchorRatio(), 0.f);
 		OutSeconds = D->GetKit().RecastSeconds();
 		return true;
 	}
 	if (const UBSBrecheComponent* B = Breche.Get(); B && B->IsGuarding())
 	{
-		OutWord = TEXT("Lancer les remparts");
+		OutWord = BS_TR("Lancer les remparts");
 		OutSeconds = B->GetKit().GuardLeftSeconds();
 		OutShare = FMath::Clamp(OutSeconds / FMath::Max(B->GetKit().GetConfig().GuardTime, 0.01f), 0.f, 1.f);
 		return true;
@@ -378,7 +380,7 @@ bool UBSMatchHeroRig::GetSkillAgain(FString& OutWord, float& OutSeconds, float& 
 	if (CanRecallBlade())
 	{
 		// Pas de compte à rebours : le rappel reste possible tant que la lame est dehors
-		OutWord = TEXT("Rappeler la lame");
+		OutWord = BS_TR("Rappeler la lame");
 		OutSeconds = 0.f;
 		OutShare = -1.f;
 		return true;
@@ -489,14 +491,15 @@ void UBSMatchHeroRig::PlayImpact(const FBSMatchHit& Hit)
 	{
 		FBSAudioRules::ImpactLayers(Audio->GetConfig(), EBSImpactTarget::Enemy, Foe->EnemyId.ToString(), false, true, Hit.Damage, ImpactLayers);
 	}
-	else if (UBSMatchHeroRig::Of(Target))
+	else if (const UBSMatchHeroRig* Rival = UBSMatchHeroRig::Of(Target))
 	{
-		FBSAudioRules::ImpactLayers(Audio->GetConfig(), EBSImpactTarget::Hero, FString(), false, true, Hit.Damage, ImpactLayers);
+		FBSAudioRules::ImpactLayers(Audio->GetConfig(), EBSImpactTarget::Hero, Rival->HeroId.ToString(), false, true, Hit.Damage, ImpactLayers);
 	}
 	else
 	{
 		return;
 	}
+	const UBSAudioSubsystem::FAside Matter(this, AsideDb, Cast<ABSEnemyBase>(Target) == nullptr);   // un corps d'ennemi appartient à la foule
 	for (const FString& Layer : ImpactLayers) { Audio->PlayEvent(Layer, At); }
 }
 
@@ -767,6 +770,8 @@ void UBSMatchHeroRig::TellHurt(const FVector& From, bool bRumble)
 void UBSMatchHeroRig::NoteStriker(const AActor* Source, const FName& SourceId, const FName& Tag)
 {
 	Striker = BSMatchPlay::StrikerOf(BSEnemyWorld::IdOf(Source), SourceId, Tag);
+	const UBSWaveSpawnInfo* Info = UBSWaveSpawnInfo::Of(Source);
+	bStrikerNemesis = Info && Info->bNemesis;
 }
 
 void UBSMatchHeroRig::HandleHurt(const FBSHeroHurtInfo& Hurt)

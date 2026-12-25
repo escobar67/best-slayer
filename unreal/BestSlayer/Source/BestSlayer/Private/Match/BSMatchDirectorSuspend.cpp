@@ -1,6 +1,7 @@
 // ABSMatchDirector, troisième partie : suspendre la partie entre deux vagues, et la reprendre plus tard.
 
 #include "BestSlayer.h"
+#include "Core/BSLangue.h"
 #include "Bosses/BSBossObserver.h"
 #include "Core/BSCoreWorldLink.h"
 #include "Core/BSProfileSubsystem.h"
@@ -69,6 +70,7 @@ bool ABSMatchDirector::Suspend()
 		Save.Offers.Add(Offer);
 	}
 	Save.Offers.Append(KeptOffers);
+	if (!NemesisOffer.Card.IsEmpty()) { Save.Offers.Add(NemesisOffer); } // la carte du bourreau volait encore
 	P->FillSave(Save);
 	const FBSMatchVitals Vitals = Rig->GetVitals();
 	Save.Player.Health = static_cast<double>(Vitals.Health);
@@ -146,7 +148,7 @@ void ABSMatchDirector::CancelResume()
 	Suspended.Reset();
 	Run.Reset();
 	bFailed = true;
-	Failure = TEXT("la partie suspendue n'a pas pu être rendue");
+	Failure = BS_TR("la partie suspendue n'a pas pu être rendue");
 }
 
 void ABSMatchDirector::LeaveFailedResume()
@@ -191,8 +193,7 @@ void ABSMatchDirector::ResumeMatch()
 		}
 	}
 	if (UBSMenuSubsystem* Menus = GetWorld()->GetSubsystem<UBSMenuSubsystem>()) { Menus->ResumeRun(Save->Kills, static_cast<float>(Run->GetState().Clock())); }
-	Say(TEXT("Partie reprise"), Save->Waves.Wave > 0 ? FString(TEXT("Vague ")) + FString::FromInt(Save->Waves.Wave) + TEXT(" passée")
-		: FString(TEXT("Avant la première vague")), MatchResumeColor, true);
+	Say(BS_N("Partie reprise"), Save->Waves.Wave > 0 ? BS_PACK("Vague %d passée", Save->Waves.Wave) : FString(BS_N("Avant la première vague")), MatchResumeColor, true);
 	UE_LOG(LogBestSlayer, Log, TEXT("Partie reprise après la vague %d"), Save->Waves.Wave);
 }
 

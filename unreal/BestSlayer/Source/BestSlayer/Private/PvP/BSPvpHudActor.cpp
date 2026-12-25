@@ -51,7 +51,7 @@ void ABSPvpHud::LoadCardTexts()
 	FBSMenuFiles Files;
 	BSMenuDataLoader::LoadFiles(Files, Errors);
 	HeroSheets = Files.Heroes;
-	TArray<FString> Ahead = BSRunHudArt::AllEmblems(CardArt, &Loot);
+	TArray<FString> Ahead = BSRunHudArt::AllEmblems(CardArt, &Loot, BSRunHudArt::EFor::Duel);
 	FBSFlatJson DuelCards;
 	if (BSFlatJsonLoader::LoadDataFile(TEXT("pvp_items.json"), DuelCards, Errors))
 	{

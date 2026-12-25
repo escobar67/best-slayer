@@ -1,4 +1,5 @@
 #include "Core/BSProfileSubsystem.h"
+#include "Core/BSLangue.h"
 
 #include "BestSlayer.h"
 #include "Core/BSContentHash.h"
@@ -98,11 +99,11 @@ void UBSProfileSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		SettingsFailedHandle = Settings->OnSaveFailed.AddUObject(this, &UBSProfileSubsystem::Say);
 		if (Settings->GetStore().WasDamaged())
 		{
-			Say(TEXT("Tes options étaient illisibles : elles sont revenues au départ (l'ancien fichier est conservé)."));
+			Say(BS_TR("Tes options étaient illisibles : elles sont revenues au départ (l'ancien fichier est conservé)."));
 		}
 		else if (Settings->GetStore().IsLocked())
 		{
-			Say(TEXT("Tes options sont tenues par un autre programme : elles reviendront au prochain lancement."));
+			Say(BS_TR("Tes options sont tenues par un autre programme : elles reviendront au prochain lancement."));
 		}
 	}
 	Disk = MakeUnique<FBSEngineDisk>(FBSEngineDisk::PlayerFolder());
@@ -116,7 +117,7 @@ void UBSProfileSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Store->OnSaveFailed = [this](const FString& Message)
 	{
 		UE_LOG(LogBestSlayer, Error, TEXT("%s"), *Message);
-		Say(TEXT("La sauvegarde n'a pas pu être écrite. Le jeu réessaie chaque minute et à la fermeture."));
+		Say(BS_TR("La sauvegarde n'a pas pu être écrite. Le jeu réessaie chaque minute et à la fermeture."));
 	};
 	Store->OnNotice = [this](const FString& Message)
 	{
@@ -129,7 +130,7 @@ void UBSProfileSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Store->Load(bGodot ? &Godot : nullptr);
 	if (bPresent && !bGodot && Store->Summary().Played == 0)
 	{
-		Say(TEXT("Ton profil de la version Godot n'a pas pu être lu. Relance le jeu avant de jouer pour le reprendre."));
+		Say(BS_TR("Ton profil de la version Godot n'a pas pu être lu. Relance le jeu avant de jouer pour le reprendre."));
 	}
 	UE_LOG(LogBestSlayer, Log, TEXT("Profil lu dans %s%s."), *Disk->GetFolder(), Store->IsReadOnly() ? TEXT(" (lecture seule pour l'instant)") : TEXT(""));
 	// Horloge du moteur et non du monde : elle bat aussi pendant la pause et les chargements, sinon le verrou se périme
@@ -210,7 +211,7 @@ bool UBSProfileSubsystem::PrepareResume()
 	TUniquePtr<FBSRunSave> Read = MakeUnique<FBSRunSave>();
 	if (!BSRunSave::Decode(Data, *Read))
 	{
-		Say(TEXT("La partie suspendue est illisible : elle compte comme un abandon."));
+		Say(BS_TR("La partie suspendue est illisible : elle compte comme un abandon."));
 		Store->AbandonSuspend();
 		return false;
 	}
@@ -232,8 +233,8 @@ void UBSProfileSubsystem::ReturnPrepared()
 {
 	const bool bKept = Prepared.IsValid() || Store->HasSuspend();
 	Prepared.Reset();
-	Say(bKept ? TEXT("La partie n'a pas pu reprendre. Elle est gardée : réessaie depuis l'accueil.")
-		: TEXT("La partie suspendue n'a pas pu être reprise."));
+	Say(bKept ? BS_TR("La partie n'a pas pu reprendre. Elle est gardée : réessaie depuis l'accueil.")
+		: BS_TR("La partie suspendue n'a pas pu être reprise."));
 }
 
 void UBSProfileSubsystem::AbandonSuspend()

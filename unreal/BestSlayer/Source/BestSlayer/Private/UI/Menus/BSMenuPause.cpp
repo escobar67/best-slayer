@@ -1,4 +1,5 @@
 #include "UI/Menus/BSMenuPause.h"
+#include "Core/BSLangue.h"
 
 #include "UI/Menus/BSMenuDraw.h"
 
@@ -18,14 +19,14 @@ namespace BSMenuPauseDetail
 
 	const FRarity* Table(int32& OutNum)
 	{
-		// Teintes de loot_items.json > rarities, du plus rare au plus commun
+		// Teintes de loot_items.json > rarities, du plus rare au plus commun. Super rare clair, Rare foncé : sans rouge ou sans vert, seule la clarté les sépare
 		static const FRarity Rows[] = {
-			{TEXT("unique"), TEXT("Unique"), {0.957f, 0.933f, 1.000f, 1.f}},
-			{TEXT("legendaire"), TEXT("Légendaire"), {1.000f, 0.788f, 0.235f, 1.f}},
-			{TEXT("epique"), TEXT("Épique"), {1.000f, 0.247f, 0.643f, 1.f}},
-			{TEXT("super_rare"), TEXT("Super rare"), {0.639f, 0.357f, 1.000f, 1.f}},
-			{TEXT("rare"), TEXT("Rare"), {0.239f, 0.482f, 1.000f, 1.f}},
-			{TEXT("commun"), TEXT("Commun"), {0.604f, 0.627f, 0.651f, 1.f}},
+			{TEXT("unique"), BS_N("Unique"), {0.957f, 0.933f, 1.000f, 1.f}},
+			{TEXT("legendaire"), BS_N("Légendaire"), {1.000f, 0.788f, 0.235f, 1.f}},
+			{TEXT("epique"), BS_N("Épique"), {1.000f, 0.247f, 0.643f, 1.f}},
+			{TEXT("super_rare"), BS_N("Super rare"), {0.800f, 0.620f, 1.000f, 1.f}},
+			{TEXT("rare"), BS_N("Rare"), {0.239f, 0.482f, 1.000f, 1.f}},
+			{TEXT("commun"), BS_N("Commun"), {0.604f, 0.627f, 0.651f, 1.f}},
 		};
 		OutNum = 6;
 		return Rows;
@@ -70,8 +71,8 @@ namespace BSMenuPauseDetail
 		for (const FStep& S : Steps)
 		{
 			if (S.bKey) { BSMenuDraw::Key(C, X, BaselineY, S.Text); }
-			else { C.Text(X, BaselineY, S.Text, Say); }
-			X += (S.bKey ? BSMenuDraw::KeyWidth(C, S.Text) : C.TextWidth(S.Text, Say)) + 9.f;
+			else { C.Text(X, BaselineY, BSLangue::Tr(S.Text), Say); }
+			X += (S.bKey ? BSMenuDraw::KeyWidth(C, S.Text) : C.TextWidth(BSLangue::Tr(S.Text), Say)) + 9.f;
 		}
 		return Steps.Num() > 0;
 	}
@@ -95,9 +96,12 @@ namespace BSMenuPauseDetail
 		return Count > 1 ? Name + FString(TEXT(" ×")) + FString::FromInt(Count) : Name;
 	}
 
-	FString EmblemOf(const FBSMenuPicked& P)
+	/** Carte dont tous les exemplaires ont brûlé : la cendre remplace la couleur de rareté. */
+	const FBSMenuColor AshTint = FBSMenuColor::Hex(0x9A8F88u);
+
+	const FString& EmblemOf(const FBSMenuCatalog& Catalog, const FBSMenuPicked& P)
 	{
-		return P.Emblem.IsEmpty() ? FString(TEXT("cards/emblem_defaut.png")) : P.Emblem;
+		return P.Emblem.IsEmpty() ? Catalog.CardFallback : P.Emblem;
 	}
 }
 
@@ -108,7 +112,7 @@ FBSMenuColor BSMenuRarity::Color(const FString& Rarity)
 
 FString BSMenuRarity::Name(const FString& Rarity)
 {
-	return BSMenuPauseDetail::Find(Rarity).Name;
+	return BSLangue::Tr(FString(BSMenuPauseDetail::Find(Rarity).Name));
 }
 
 int32 BSMenuRarity::Order(const FString& Rarity)
@@ -209,10 +213,10 @@ void FBSMenuPause::BuildTiles()
 			if (P.bAugment != bAugment) { continue; }
 			FTile Tile;
 			Tile.Name = P.Name;
-			Tile.Effect = P.Description;
-			Tile.Emblem = EmblemOf(P);
-			Tile.Kind = BSMenuRarity::Name(P.Rarity) + FString(bAugment ? TEXT("  ·  Augment") : TEXT("  ·  Objet"));
-			Tile.Tint = BSMenuRarity::Color(P.Rarity);
+			Tile.Effect = P.Told();
+			Tile.Emblem = EmblemOf(Catalog, P);
+			Tile.Kind = BSMenuRarity::Name(P.Rarity) + FString(TEXT("  ·  ")) + (bAugment ? BS_TR("Augment") : BS_TR("Objet"));
+			Tile.Tint = P.IsAsh() ? AshTint : BSMenuRarity::Color(P.Rarity);
 			Tile.Count = P.Count;
 			Put(Tile);
 		}
@@ -221,13 +225,14 @@ void FBSMenuPause::BuildTiles()
 	{
 		const TArray<FBSMenuNote>& Notes = bForm ? Run.Forms : Run.Mutators;
 		if (Notes.Num() == 0) { continue; }
-		Head(FString(bForm ? TEXT("Transformations") : TEXT("Mutateurs")));
+		Head((bForm ? BS_TR("Transformations") : BS_TR("Mutateurs")));
 		for (const FBSMenuNote& N : Notes)
 		{
 			FTile Tile;
 			Tile.Name = N.Name;
 			Tile.Effect = N.Effect;
-			Tile.Kind = FString(bForm ? TEXT("Transformation") : TEXT("Mutateur de la partie"));
+			Tile.Emblem = N.Emblem;
+			Tile.Kind = (bForm ? BS_TR("Transformation") : BS_TR("Mutateur de la partie"));
 			Tile.Tint = N.Color;
 			Put(Tile);
 		}
@@ -415,7 +420,7 @@ void FBSMenuPause::Rebuild()
 	Entry(TEXT("options"), T(TEXT("pause.options")));
 	if (bSuspend)
 	{
-		Entry(TEXT("suspend"), T(TEXT("pause.suspend")), Run.bSuspendNow ? FString(TEXT("Partie gardée, à reprendre depuis l'accueil")) : Run.SuspendWhy, Run.bSuspendNow);
+		Entry(TEXT("suspend"), T(TEXT("pause.suspend")), Run.bSuspendNow ? BS_TR("Partie gardée, à reprendre depuis l'accueil") : Run.SuspendWhy, Run.bSuspendNow);
 	}
 	if (bReport) { Entry(TEXT("bug"), T(TEXT("menu.report_bug"))); }
 	// Un écart sépare ce qui garde la partie de ce qui la quitte, nommé quand les deux se côtoient
@@ -423,7 +428,7 @@ void FBSMenuPause::Rebuild()
 	Y += LossY > 0.f ? 46.f : 22.f;
 	if (Run.bOnline)
 	{
-		Entry(TEXT("home"), FString(TEXT("Quitter la partie")));
+		Entry(TEXT("home"), BS_TR("Quitter la partie"));
 	}
 	else
 	{
@@ -468,30 +473,30 @@ void FBSMenuPause::OnAccept(const FBSMenuItem& Item)
 	else if (Run.bOnline && (Is(TEXT("home")) || Is(TEXT("quit"))))
 	{
 		const bool bGame = Is(TEXT("quit"));
-		Ask(FString(bGame ? TEXT("Quitter le jeu ?") : TEXT("Quitter la partie ?")),
-			FString(Run.bHost ? TEXT("Tu es l'hôte : la partie s'arrête pour toute l'équipe.") : TEXT("L'équipe continue sans toi. Tes gains de cette partie restent acquis.")),
-			bGame ? T(TEXT("pause.quit_yes")) : FString(TEXT("Quitter la partie")), FString(TEXT("Rester")), {Item.Id, FString()});
+		Ask((bGame ? BS_TR("Quitter le jeu ?") : BS_TR("Quitter la partie ?")),
+			(Run.bHost ? BS_TR("Tu es l'hôte : la partie s'arrête pour toute l'équipe.") : BS_TR("L'équipe continue sans toi. Tes gains de cette partie restent acquis.")),
+			bGame ? T(TEXT("pause.quit_yes")) : BS_TR("Quitter la partie"), BS_TR("Rester"), {Item.Id, FString()});
 	}
 	else if (Is(TEXT("suspend")) && !Run.SuspendLoss.IsEmpty())
 	{
-		Ask(FString(TEXT("Suspendre la partie ?")), Run.SuspendLoss, FString(TEXT("Suspendre")), FString(TEXT("Rester")), {TEXT("suspend"), FString()});
+		Ask(BS_TR("Suspendre la partie ?"), Run.SuspendLoss, BS_TR("Suspendre"), BS_TR("Rester"), {TEXT("suspend"), FString()});
 	}
 	else if (Is(TEXT("abandon")))
 	{
-		Ask(FString(TEXT("Abandonner ?")), T(TEXT("pause.abandon_warning")), T(TEXT("pause.abandon_yes")), T(TEXT("pause.abandon_no")), {TEXT("abandon"), FString()});
+		Ask(BS_TR("Abandonner ?"), T(TEXT("pause.abandon_warning")), T(TEXT("pause.abandon_yes")), T(TEXT("pause.abandon_no")), {TEXT("abandon"), FString()});
 	}
 	else if (Is(TEXT("hub")) && !Run.bTraining)
 	{
-		Ask(FString(TEXT("Retourner au hub ?")), T(TEXT("pause.abandon_warning")), T(TEXT("pause.hub_yes")), T(TEXT("pause.abandon_no")), {TEXT("hub"), FString()});
+		Ask(BS_TR("Retourner au hub ?"), T(TEXT("pause.abandon_warning")), T(TEXT("pause.hub_yes")), T(TEXT("pause.abandon_no")), {TEXT("hub"), FString()});
 	}
 	else if (Is(TEXT("home")))
 	{
-		Ask(FString(TEXT("Revenir à l'accueil ?")), Run.bTraining ? FString(TEXT("Tu quittes la séance en cours.")) : T(TEXT("pause.abandon_warning")), T(TEXT("pause.home_yes")),
+		Ask(BS_TR("Revenir à l'accueil ?"), Run.bTraining ? BS_TR("Tu quittes la séance en cours.") : T(TEXT("pause.abandon_warning")), T(TEXT("pause.home_yes")),
 			T(TEXT("pause.abandon_no")), {TEXT("home"), FString()});
 	}
 	else if (Is(TEXT("quit")))
 	{
-		Ask(FString(TEXT("Quitter le jeu ?")), FString(Run.bTraining ? TEXT("Tu quittes la séance en cours.") : TEXT("La partie en cours sera perdue.")), T(TEXT("pause.quit_yes")), T(TEXT("pause.abandon_no")), {TEXT("quit"), FString()});
+		Ask(BS_TR("Quitter le jeu ?"), (Run.bTraining ? BS_TR("Tu quittes la séance en cours.") : BS_TR("La partie en cours sera perdue.")), T(TEXT("pause.quit_yes")), T(TEXT("pause.abandon_no")), {TEXT("quit"), FString()});
 	}
 	else
 	{
@@ -549,7 +554,7 @@ void FBSMenuPause::OnPaint(IBSMenuCanvas& C) const
 	const FBSMenuHero* H = Catalog.Hero(Run.Hero);
 	{
 		const FBSMenuLayer Layer(C, K, -18.f * (1.f - K));
-		C.Text(Left, 142.f, FString(Run.bOnline ? TEXT("Menu") : TEXT("Pause")), BSMenuDraw::Title(84.f));
+		C.Text(Left, 142.f, (Run.bOnline ? BS_TR("Menu") : BS_TR("Pause")), BSMenuDraw::Title(84.f));
 		FString Sub;
 		if (Run.Wave > 0)
 		{
@@ -557,7 +562,7 @@ void FBSMenuPause::OnPaint(IBSMenuCanvas& C) const
 									: Texts.Format(TEXT("end.sub_wave_only"), {FString::FromInt(Run.Wave)});
 			Sub = Sub + FString(TEXT("  ·  "));
 		}
-		if (Run.bOnline) { C.Text(Left, 184.f, FString(TEXT("La partie continue pendant ce temps.")), BSMenuDraw::Strong(22.f, SteelLight)); }
+		if (Run.bOnline) { C.Text(Left, 184.f, BS_TR("La partie continue pendant ce temps."), BSMenuDraw::Strong(22.f, SteelLight)); }
 		else if (!Run.Away.IsEmpty()) { C.Text(Left, 184.f, Run.Away, BSMenuDraw::Strong(22.f, SteelLight)); }
 		else { C.Text(Left, 184.f, Sub + BSMenuFormat::Clock(Run.Time), BSMenuDraw::Body(22.f)); }
 		BSMenuDraw::Rule(C, Left, 208.f, MenuW, Steel.WithA(0.45f));
@@ -567,7 +572,7 @@ void FBSMenuPause::OnPaint(IBSMenuCanvas& C) const
 			C.Box({Combos->Rect.X + 24.f, Combos->Rect.Bottom() - 6.f, C.TextWidth(Combos->Label, BSMenuDraw::Title(34.f)), 1.f}, SteelLight);
 		}
 		DrawItems(C);
-		if (LossY > 0.f) { BSMenuDraw::Section(C, Left, LossY, MenuW, FString(TEXT("Quitter sans garder la partie"))); }
+		if (LossY > 0.f) { BSMenuDraw::Section(C, Left, LossY, MenuW, BS_TR("Quitter sans garder la partie")); }
 		PaintRun(C);
 	}
 	if (H != nullptr)
@@ -586,11 +591,11 @@ void FBSMenuPause::OnPaint(IBSMenuCanvas& C) const
 	float HX = SheetX() + FMath::Min(W - 96.f - SheetX(), 1080.f); // sous la fiche, aussi en 21:9
 	const bool bInList = bDense && !bCombos && TileOf(Page.FocusId()) >= 0;
 	// Dans la liste il n'y a rien à valider : l'effet se lit déjà
-	HX = bInList ? BSMenuDraw::KeyHintRight(C, HX, 1048.f, FString(TEXT("Gauche")), FString(TEXT("Menu"))) - 28.f
+	HX = bInList ? BSMenuDraw::KeyHintRight(C, HX, 1048.f, FString(TEXT("Gauche")), BS_TR("Menu")) - 28.f
 		: BSMenuDraw::KeyHintRight(C, HX, 1048.f, FString(Env.bPad ? TEXT("A") : TEXT("Entrée")), T(TEXT("pause.sheet.validate"))) - 28.f;
 	HX = BSMenuDraw::KeyHintRight(C, HX, 1048.f, FString(Env.bPad ? TEXT("B") : TEXT("Échap")), bCombos ? T(TEXT("menu.back")) : T(TEXT("pause.sheet.back"))) - 28.f;
-	HX = BSMenuDraw::KeyHintRight(C, HX, 1048.f, FString(Env.bPad ? TEXT("Y") : TEXT("Tab")), bCombos ? FString(TEXT("Objets et augments")) : T(TEXT("pause.combos"))) - 28.f;
-	if (bDense && !bCombos && !bInList) { BSMenuDraw::KeyHintRight(C, HX, 1048.f, FString(TEXT("Droite")), FString(TEXT("Lire les effets"))); }
+	HX = BSMenuDraw::KeyHintRight(C, HX, 1048.f, FString(Env.bPad ? TEXT("Y") : TEXT("Tab")), bCombos ? BS_TR("Objets et augments") : T(TEXT("pause.combos"))) - 28.f;
+	if (bDense && !bCombos && !bInList) { BSMenuDraw::KeyHintRight(C, HX, 1048.f, FString(TEXT("Droite")), BS_TR("Lire les effets")); }
 }
 
 void FBSMenuPause::PaintRun(IBSMenuCanvas& C) const
@@ -690,14 +695,14 @@ void FBSMenuPause::PaintSheet(IBSMenuCanvas& C, const FBSMenuHero& H, float X, f
 	{
 		const FBSMenuPicked& P = *Augments[I];
 		const FBSMenuRect R{X + (ColW + 20.f) * static_cast<float>(I % 2), Head + 22.f + AugH * static_cast<float>(I / 2), ColW, AugH - 12.f};
-		const FBSMenuColor Tint = BSMenuRarity::Color(P.Rarity);
+		const FBSMenuColor Tint = P.IsAsh() ? AshTint : BSMenuRarity::Color(P.Rarity);
 		BSMenuDraw::Panel(C, R, Tint.WithA(0.95f), 0.55f);
 		const FBSMenuRect Icon{R.X + 18.f, R.Y + (R.H - 72.f) * 0.5f, 72.f, 72.f};
-		C.Image(EmblemOf(P), Icon, {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{});
+		C.Image(EmblemOf(Catalog, P), Icon, {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{}.WithA(P.IsAsh() ? 0.35f : 1.f));
 		const float TX = Icon.Right() + 18.f;
 		const FString Title = Titled(P.Name, P.Count);
 		C.TextFit(TX, R.Y + 37.f, R.Right() - 18.f - TX, Title, BSMenuDraw::Strong(22.f, Tint), 18.f);
-		C.Paragraph(TX, R.Y + 65.f, R.Right() - 18.f - TX, P.Description, BSMenuDraw::Body(18.f, Soft), 24.f, bNarrow ? 3 : 2);
+		C.Paragraph(TX, R.Y + 65.f, R.Right() - 18.f - TX, P.Told(), BSMenuDraw::Body(18.f, Soft), 24.f, bNarrow ? 3 : 2);
 	}
 	Head += Augments.Num() > 0 ? 52.f + AugH * static_cast<float>((Augments.Num() + 1) / 2) : 90.f;
 	BSMenuDraw::Section(C, X, Head, W, Objects.Num() > 0 ? T(TEXT("pause.sheet.items")) + FString(TEXT(" · ")) + FString::FromInt(TotalOf(false)) : T(TEXT("pause.sheet.items")));
@@ -709,18 +714,18 @@ void FBSMenuPause::PaintSheet(IBSMenuCanvas& C, const FBSMenuHero& H, float X, f
 	{
 		const FBSMenuPicked& P = *Objects[I];
 		const FBSMenuRect R{X + (ColW + 20.f) * static_cast<float>(I % 2), Head + 16.f + ObjH * static_cast<float>(I / 2), ColW, ObjH - 8.f};
-		const FBSMenuColor Tint = BSMenuRarity::Color(P.Rarity);
+		const FBSMenuColor Tint = P.IsAsh() ? AshTint : BSMenuRarity::Color(P.Rarity);
 		const FBSMenuRect Icon{R.X, R.Y, 58.f, 58.f};
 		C.Box(R, InkGround.WithA(0.78f));
 		C.Box(Icon, InkGround.WithA(0.8f));
 		C.Gradient(Icon, false, {{0.f, Tint.WithA(0.04f)}, {1.f, Tint.WithA(0.26f)}});
-		C.Image(EmblemOf(P), Icon.Grow(-4.f), {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{});
+		C.Image(EmblemOf(Catalog, P), Icon.Grow(-4.f), {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{}.WithA(P.IsAsh() ? 0.35f : 1.f));
 		C.Frame(Icon, 1.f, Tint.WithA(0.55f));
 		C.Box({Icon.X, Icon.Bottom() - 3.f, Icon.W, 3.f}, Tint);
 		const float TX = Icon.Right() + 14.f;
 		const FString Title = Titled(P.Name, P.Count);
 		C.TextFit(TX, R.Y + 23.f, R.Right() - 10.f - TX, Title, BSMenuDraw::Strong(21.f, Tint), 18.f);
-		C.Paragraph(TX, R.Y + 48.f, R.Right() - 10.f - TX, P.Description, BSMenuDraw::Body(18.f, Soft), 23.f, bNarrow ? 2 : 1);
+		C.Paragraph(TX, R.Y + 48.f, R.Right() - 10.f - TX, P.Told(), BSMenuDraw::Body(18.f, Soft), 23.f, bNarrow ? 2 : 1);
 	}
 	Head += Objects.Num() > 0 ? 54.f + ObjH * static_cast<float>((Objects.Num() + 1) / 2) : 90.f;
 	PaintNotes(C, X, Head, W);
@@ -734,7 +739,7 @@ void FBSMenuPause::PaintNotes(IBSMenuCanvas& C, float X, float Y, float W) const
 	for (const FBSMenuNote& N : Run.Forms) { Notes.Add(&N); }
 	for (const FBSMenuNote& N : Run.Mutators) { Notes.Add(&N); }
 	if (Notes.Num() == 0) { return; }
-	BSMenuDraw::Section(C, X, Y, W, Run.Forms.Num() == 0 ? TEXT("Mutateurs") : (Run.Mutators.Num() == 0 ? TEXT("Transformations") : TEXT("Transformations et mutateurs")));
+	BSMenuDraw::Section(C, X, Y, W, Run.Forms.Num() == 0 ? BS_TR("Mutateurs") : (Run.Mutators.Num() == 0 ? BS_TR("Transformations") : BS_TR("Transformations et mutateurs")));
 	const float ColW = (W - 20.f) * 0.5f;
 	for (int32 I = 0; I < Notes.Num(); ++I)
 	{
@@ -742,8 +747,11 @@ void FBSMenuPause::PaintNotes(IBSMenuCanvas& C, float X, float Y, float W) const
 		const float Nx = X + (ColW + 20.f) * static_cast<float>(I % 2);
 		const float Ny = Y + 14.f + NoteH * static_cast<float>(I / 2);
 		C.Box({Nx, Ny + 4.f, 3.f, NoteH - 18.f}, N.Color);
-		C.TextFit(Nx + 16.f, Ny + 20.f, ColW - 20.f, N.Name, BSMenuDraw::Strong(20.f, N.Color));
-		(void)C.Paragraph(Nx + 16.f, Ny + 43.f, ColW - 20.f, N.Effect, BSMenuDraw::Body(18.f, Soft), 21.f, 2);
+		const float Side = N.Emblem.IsEmpty() ? 0.f : NoteH - 18.f;
+		if (Side > 0.f) { C.Image(N.Emblem, {Nx + 8.f, Ny + 4.f, Side, Side}, {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{}); }
+		const float Tx = Nx + 16.f + Side;
+		C.TextFit(Tx, Ny + 20.f, ColW - 20.f - Side, N.Name, BSMenuDraw::Strong(20.f, N.Color));
+		(void)C.Paragraph(Tx, Ny + 43.f, ColW - 20.f - Side, N.Effect, BSMenuDraw::Body(18.f, Soft), 21.f, 2);
 	}
 }
 
@@ -831,11 +839,11 @@ void FBSMenuPause::PaintCombos(IBSMenuCanvas& C, const FBSMenuHero& H, float X, 
 		const float Y = 200.f + RowH * static_cast<float>(I);
 		BSMenuDraw::Panel(C, {X, Y, W, RowH - 10.f}, H.Color.WithA(0.85f), 0.55f);
 		const FBSMenuTextStyle Keys = BSMenuDraw::Strong(19.f, SteelLight);
-		const bool bLong = C.TextWidth(Combo.Input, Keys) > Mid - X - 56.f; // une commande longue passe sur deux lignes, loin de la phrase
+		const bool bLong = C.TextWidth(BSLangue::Tr(Combo.Input), Keys) > Mid - X - 56.f; // une commande longue passe sur deux lignes, loin de la phrase
 		C.TextFit(X + 26.f, Y + (bLong ? 29.f : 38.f), Mid - X - 46.f, Combo.Name, BSMenuDraw::Title(29.f), 22.f);
 		if (!Keycaps(C, Combo.Input, X + 26.f, Y + 69.f, Run.AttackKey[Env.bPad ? 1 : 0], Run.JumpKey[Env.bPad ? 1 : 0]))
 		{
-			C.Paragraph(X + 26.f, Y + (bLong ? 54.f : 68.f), Mid - X - 56.f, Combo.Input, BSMenuDraw::Strong(bLong ? 18.f : 19.f, SteelLight), 21.f, 2);
+			C.Paragraph(X + 26.f, Y + (bLong ? 54.f : 68.f), Mid - X - 56.f, BSLangue::Tr(Combo.Input), BSMenuDraw::Strong(bLong ? 18.f : 19.f, SteelLight), 21.f, 2);
 		}
 		C.Paragraph(Mid, Y + (bTight ? 27.f : 36.f), EffectW, Combo.Effect, BSMenuDraw::Body(bTight ? 18.f : 19.f), bTight ? 22.f : 25.f, 3);
 	}

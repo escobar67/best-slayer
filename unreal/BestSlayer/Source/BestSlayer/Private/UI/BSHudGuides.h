@@ -37,6 +37,10 @@ namespace BSHudGuides
 	TArray<FVector2D> ThreatSpots(const APlayerController* PC);
 	/** Flèche, distance et nom de chaque lieu. Renvoie le calque suivant. */
 	int32 Paint(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, const APlayerController* PC, const TArray<FBSMatchGuide>& Guides, const FStyle& Look);
+	/** Sous le K.O. : qui, et comment le battre, sur la largeur du bandeau, deux lignes au besoin. Rien si Line est vide. */
+	void PaintLesson(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float Top, const FString& Line, const FStyle& Look);
+	/** Sous « Vague suivante » : les nouveaux de la vague (FBSWaveFlow::GetNewcomers), et le bourreau s'il rôde ; renvoie la hauteur prise. */
+	float PaintComing(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float Top, const FString& NewIds, float Alpha, const FStyle& Look, const FBSNemesisPlan* Nemesis = nullptr);
 	/** Événement et temps restant, sous la ligne de vague ; bUrgent : les dernières secondes, en blanc qui bat. Renvoie la hauteur prise. */
 	float PaintEvent(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float Top, const FString& Line, bool bUrgent, const FStyle& Look);
 	/** Série : compte, temps qui reste pour la prolonger (Left, 0 à 1) et bonus de dégâts, en haut à droite. */

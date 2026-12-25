@@ -227,7 +227,21 @@ namespace BSRunSaveDetail
 			In.Field("relay", V.RelayCount);
 			In.Field("word", V.WordCount);
 		});
-		S.Each("offers", V.Offers, [](auto& One, FBSRunOfferSave& X) { One.Field("level", X.Level); One.Field("rarity", X.MinRarity); });
+		S.Each("offers", V.Offers, [](auto& One, FBSRunOfferSave& X) { One.Field("level", X.Level); One.Field("rarity", X.MinRarity); One.Field("card", X.Card); });
+		S.Group("bourreau", [&V](auto& In)
+		{
+			FBSNemesisPlan& N = V.Waves.Nemesis;
+			int32 Stage = static_cast<int32>(N.Stage);
+			In.Field("stage", Stage);
+			N.Stage = Stage >= 0 && Stage <= static_cast<int32>(EBSNemesisStage::Avenged) ? static_cast<EBSNemesisStage>(Stage) : EBSNemesisStage::None;
+			In.Field("type", N.TypeId);
+			In.Field("wave", N.Wave);
+			In.Field("times", N.Times);
+			In.Field("card", N.Card);
+			In.Field("name", N.CardName);
+			In.Field("rarity", N.Rarity);
+			In.Field("off_book", N.bOffBook);
+		});
 		S.Group("habits", [&V](auto& In)
 		{
 			In.Field("clock", V.Habits.Clock);

@@ -28,6 +28,8 @@ class BESTSLAYER_API FBSDropTables
 public:
 	bool Load(const FBSFlatJson& Currencies, TArray<FString>& OutErrors);
 
+	/** Cette source existe dans les données. */
+	bool Has(const FString& Id) const { return Find(Id) != nullptr; }
 	/** F1 : or d'un ennemi, qui monte avec la vague. */
 	int32 GoldFor(double Base, int32 Wave) const;
 	/** F2 : chance d'un matériau, augmentée par la Chance du héros. */

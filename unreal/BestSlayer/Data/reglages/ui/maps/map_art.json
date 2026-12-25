@@ -1,0 +1,14 @@
+{
+	"_doc": "Vues repeintes des vraies arènes (unreal/tools/cartes/arenes.py).",
+	"_nouveau": [
+		"maps.debordement"
+	],
+	"fallback": "../../unreal/BestSlayer/Data/maps/defaut.jpg",
+	"maps": {
+		"cour": "../../unreal/BestSlayer/Data/maps/cour.jpg",
+		"cour_jour": "../../unreal/BestSlayer/Data/maps/cour_jour.jpg",
+		"radome": "../../unreal/BestSlayer/Data/maps/radome.jpg",
+		"fonderie": "../../unreal/BestSlayer/Data/maps/fonderie.jpg",
+		"debordement": "../../unreal/BestSlayer/Data/maps/defaut.jpg"
+	}
+}

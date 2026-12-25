@@ -23,6 +23,7 @@ FBSSaveValue FBSNetCareer::RunOf(const FBSNetRun& Run, const FString& HeroId)
 	M.BossesKilled = Run.BossesKilled;
 	M.BestBossTime = static_cast<double>(Run.BestBossS);
 	M.RespawnsUsed = Run.RespawnsUsed;
+	M.Stamps = Run.Stamps;
 	M.Killer = Run.Killer == DuelMark ? "duel" : NameOf(Run.Killer);
 	for (int32 Bit = 0; Bit < 8; ++Bit)
 	{

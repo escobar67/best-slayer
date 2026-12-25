@@ -1,6 +1,6 @@
 #include "Progression/BSOfferLedger.h"
 
-int32 FBSOfferLedger::Register(int32 Slot, const TArray<FBSItemDef>& Cards, bool bBoss, int32 Level, const FString& MinRarity)
+int32 FBSOfferLedger::Register(int32 Slot, const TArray<FBSItemDef>& Cards, bool bBoss, int32 Level, const FString& MinRarity, const FString& Payback)
 {
 	FBSLootOffer& O = Offers.AddDefaulted_GetRef();
 	O.Id = NextId++;
@@ -9,6 +9,7 @@ int32 FBSOfferLedger::Register(int32 Slot, const TArray<FBSItemDef>& Cards, bool
 	O.bBoss = bBoss;
 	O.Level = Level;
 	O.MinRarity = MinRarity;
+	O.Payback = Payback;
 	return O.Id;
 }
 

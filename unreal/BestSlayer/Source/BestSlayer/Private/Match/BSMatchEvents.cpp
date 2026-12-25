@@ -2,6 +2,7 @@
 // rift_director.gd. L'ordre des tirages est celui de Godot : même graine, mêmes événements.
 
 #include "Match/BSMatchEvents.h"
+#include "Core/BSLangue.h"
 
 #include "Hero/Common/BSFlatJson.h"
 #include "Progression/BSGameRng.h"
@@ -694,7 +695,7 @@ FString FBSEventDirector::Buy(const FBSEventHero& Hero, int32 Index)
 {
 	if (Def.Type != EBSMatchEventType::Merchant || !Ports)
 	{
-		return TEXT("Le marchand est parti");
+		return BS_N("Le marchand est parti");
 	}
 	FBSMerchantStall* Stall = nullptr;
 	for (FBSMerchantStall& S : Stalls)
@@ -703,20 +704,20 @@ FString FBSEventDirector::Buy(const FBSEventHero& Hero, int32 Index)
 	}
 	if (!Stall)
 	{
-		return TEXT("Acheteur absent de la partie");
+		return BS_N("Acheteur absent de la partie");
 	}
 	if (!Stall->Entries.IsValidIndex(Index))
 	{
-		return TEXT("Objet introuvable");
+		return BS_N("Objet introuvable");
 	}
 	FBSMerchantEntry& Entry = Stall->Entries[Index];
 	if (Entry.bSold)
 	{
-		return TEXT("Déjà vendu");
+		return BS_N("Déjà vendu");
 	}
 	if (!Hero.bAlive)
 	{
-		return TEXT("Impossible pendant un K.O.");
+		return BS_N("Impossible pendant un K.O.");
 	}
 	const TArray<FBSResourceAmount> Cost = EventGoldOf(Entry.Price);
 	const FString Refusal = Ports->SpendRefusal(Hero.Slot, Cost);
@@ -727,7 +728,7 @@ FString FBSEventDirector::Buy(const FBSEventHero& Hero, int32 Index)
 	// Donné avant de payer : un objet que le joueur ne peut plus porter ne lui prend pas son or
 	if (!Ports->GiveItem(Hero.Slot, Entry.Item))
 	{
-		return TEXT("Tu en portes déjà le maximum");
+		return BS_N("Tu en portes déjà le maximum");
 	}
 	Ports->Spend(Hero.Slot, Cost);
 	Entry.bSold = true;
@@ -918,21 +919,20 @@ FString FBSEventDirector::Prompt(const FBSEventHero& Hero) const
 		}
 		const float Cost = BSEventRules::PactCost(PactsOf(Hero.Slot), Def);
 		return BSEventRules::PactAllowed(Current, Base, Cost, Def)
-			? FString(TEXT("−")) + FString::FromInt(FMath::RoundToInt(Cost * 100.f)) + TEXT(" % PV max : objet épique")
-			: FString(TEXT("PV max trop bas pour un autre pacte"));
+			? BS_PACK("−%d %% PV max : objet épique", FMath::RoundToInt(Cost * 100.f))
+			: FString(BS_N("PV max trop bas pour un autre pacte"));
 	}
 	case EBSMatchEventType::Merchant:
-		return TEXT("Voir l'étal");
+		return BS_N("Voir l'étal");
 	case EBSMatchEventType::Convoy:
-		return FString(TEXT("Piller (")) + FString::FromInt(BSEventRules::ConvoyLootGold(EventWave, Def))
-			+ TEXT(" or, embuscade)  ·  Rester près : escorter");
+		return BS_PACK("Piller (%d or, embuscade)  ·  Rester près : escorter", BSEventRules::ConvoyLootGold(EventWave, Def));
 	case EBSMatchEventType::Breach:
 		if (bBreachOpen)
 		{
-			return FString::FromInt(BreachChests.Num()) + TEXT(" coffre(s)  ·  ") + FString::FromInt(FMath::CeilToInt(FMath::Max(Left, 0.f))) + TEXT(" s");
+			const int32 Rest = FMath::CeilToInt(FMath::Max(Left, 0.f));
+			return BreachChests.Num() > 1 ? BS_PACK("%d coffres  ·  %d s", BreachChests.Num(), Rest) : BS_PACK("%d coffre  ·  %d s", BreachChests.Num(), Rest);
 		}
-		return FString(TEXT("Ouvrir : ")) + FString::FromInt(BSEventRules::BreachChestCount(EventWave, Def)) + TEXT(" coffres en ")
-			+ FString::FromInt(FMath::RoundToInt(Def.LootSeconds)) + TEXT(" s… et ce qui en sort");
+		return BS_PACK("Ouvrir : %d coffres en %d s… et ce qui en sort", BSEventRules::BreachChestCount(EventWave, Def), FMath::RoundToInt(Def.LootSeconds));
 	default:
 		return FString();
 	}
@@ -1105,10 +1105,10 @@ FString FBSRiftDirector::Prompt() const
 {
 	if (!IsPortalOpen())
 	{
-		return bAccepted ? FString(TEXT("La Faille est ouverte")) : FString();
+		return bAccepted ? FString(BS_N("La Faille est ouverte")) : FString();
 	}
-	return FString(TEXT("Entrer : vague plus dure  ·  +")) + FString::FromInt(BSResources::Get(Config.Reward, EventGold())) + TEXT(" or, ")
-		+ FString::FromInt(BSResources::Get(Config.Reward, TEXT("rift_dust"))) + TEXT(" poussière, objet ") + Config.RewardMinRarity + TEXT(" ou mieux");
+	return BS_PACK("Entrer : vague plus dure  ·  +%d or, %d poussière, objet %s ou mieux", BSResources::Get(Config.Reward, EventGold()), BSResources::Get(Config.Reward, TEXT("rift_dust")),
+		Config.RewardMinRarity);
 }
 
 TArray<FBSEventNotice> FBSRiftDirector::TakeNotices()

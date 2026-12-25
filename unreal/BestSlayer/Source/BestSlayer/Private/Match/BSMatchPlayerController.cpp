@@ -257,6 +257,18 @@ void ABSMatchPlayerController::AddLook(float YawDeg, float PitchDeg)
 	SetControlRotation(R);
 }
 
+void ABSMatchPlayerController::NoteLook(float YawDeg, float PitchDeg)
+{
+	LookAsked += FVector2D(static_cast<double>(FMath::Abs(YawDeg)), static_cast<double>(FMath::Abs(PitchDeg)));
+}
+
+FVector2D ABSMatchPlayerController::TakeLookAsked()
+{
+	const FVector2D Asked = LookAsked;
+	LookAsked = FVector2D::ZeroVector;
+	return Asked;
+}
+
 void ABSMatchPlayerController::OnMove(const FInputActionValue& Value) { MoveValue = Value.Get<FVector2D>(); }
 void ABSMatchPlayerController::OnMoveStop(const FInputActionValue& Value) { MoveValue = FVector2D::ZeroVector; }
 
@@ -267,6 +279,7 @@ void ABSMatchPlayerController::OnLookMouse(const FInputActionValue& Value)
 	const float DegPerPx = FMath::RadiansToDegrees(FBSPresentationData::Get().MouseRadPerPx) * MouseScale;
 	const float YawDeg = static_cast<float>(D.X) * DegPerPx;
 	const float PitchDeg = static_cast<float>(D.Y) * DegPerPx * LookUpSign;
+	NoteLook(YawDeg, PitchDeg);
 	UBSHeroLockComponent* Lock = GetPawn() ? GetPawn()->FindComponentByClass<UBSHeroLockComponent>() : nullptr;
 	if (!Lock || !Lock->TakeLook(YawDeg, PitchDeg)) { AddLook(YawDeg, PitchDeg); }
 }
@@ -526,9 +539,10 @@ void ABSMatchPlayerController::PlayerTick(float DeltaTime)
 	}
 	const UBSHeroViewComponent* Look = GetPawn() ? GetPawn()->FindComponentByClass<UBSHeroViewComponent>() : nullptr;
 	UBSHeroLockComponent* Lock = GetPawn() ? GetPawn()->FindComponentByClass<UBSHeroLockComponent>() : nullptr;
+	const float DegS = FMath::RadiansToDegrees(FBSPresentationData::Get().GamepadRadS) * PadScale;
+	NoteLook(static_cast<float>(StickLook.X) * DegS * DeltaTime, static_cast<float>(StickLook.Y) * DegS * DeltaTime);
 	if (!StickLook.IsNearlyZero() && !(Lock && Lock->IsLocked()))
 	{
-		const float DegS = FMath::RadiansToDegrees(FBSPresentationData::Get().GamepadRadS) * PadScale;
 		float YawDeg = static_cast<float>(StickLook.X) * DegS * DeltaTime;
 		float PitchDeg = static_cast<float>(StickLook.Y) * DegS * DeltaTime * LookUpSign;
 		if (Look) { Look->AssistStick(YawDeg, PitchDeg, FMath::Min(static_cast<float>(StickLook.Size()), 1.f), DeltaTime); }

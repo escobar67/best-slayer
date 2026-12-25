@@ -117,7 +117,7 @@ void FBSPvpSlateCanvas::EmitText(float X, float BaselineY, const FString& Text, 
 
 void FBSPvpSlateCanvas::EmitImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, float Alpha)
 {
-	const FSlateBrush* Brush = Textures != nullptr ? Textures->Find(Path) : nullptr;
+	const FSlateBrush* Brush = Textures != nullptr ? Textures->Drawn(Path, Uv.W >= 1.f ? FMath::Max(R.W, R.H) * S * Geo.GetAccumulatedLayoutTransform().GetScale() : 1e9f) : nullptr;
 	if (Brush == nullptr || Alpha <= 0.f || !FSlateApplication::IsInitialized())
 	{
 		return;

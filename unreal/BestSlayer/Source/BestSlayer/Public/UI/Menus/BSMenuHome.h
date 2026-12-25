@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "UI/Menus/BSMenuBench.h"
 #include "UI/Menus/BSMenuCatalog.h"
 #include "UI/Menus/BSMenuHearth.h"
 #include "UI/Menus/BSMenuPage.h"
@@ -73,6 +74,9 @@ struct FBSMenuProfile
 	/** Pourquoi elle n'est plus jouable (jeu mis à jour, fichier abîmé) ; vide : jouable. */
 	FString SuspendedWhy;
 	bool CanResume() const { return !Suspended.IsEmpty() && SuspendedWhy.IsEmpty(); }
+	/** Aucune partie finie : l'accueil propose de sous-titrer les sons, sans attendre qu'on trouve l'option. */
+	bool bOfferCaptions = false;
+	bool bCaptions = false;
 	FBSMenuLaunch Last;
 	FBSMenuHearth Hearth;
 	/** Partie de groupe en préparation : tout le contenu est ouvert, le Banc d'épreuve attend une partie solo. */
@@ -84,7 +88,7 @@ enum class EBSMenuHomePhase : uint8 { Main, Hero, Setup, Bench };
 /**
  * Accueil (main_menu.gd) : entrées principales, puis choix du héros en pied, puis réglages de la partie.
  * Événements : « launch » (lire GetLaunch), « resume », « versus » (salon du Débordement), « tutorial », « hub », « court », « credits », « practice »,
- * « options », « bug », « quit » ; au vestiaire du hub, « wear_hero » (Arg : le héros à porter).
+ * « options », « bug », « quit », « captions » (Arg « 1 » ou « 0 ») ; au vestiaire du hub, « wear_hero » (Arg : le héros à porter).
  */
 class BESTSLAYER_API FBSMenuHome : public FBSMenuScreen
 {
@@ -97,6 +101,16 @@ public:
 	void PresetSeed(const FString& Code) { Launch.SeedText = Code; }
 	/** Entrée qui reçoit le focus à l'ouverture : celle par où le joueur était parti. À appeler avant Resize ; inconnue, elle est ignorée. */
 	void StartOn(const FString& Id) { StartId = Id; }
+	/** Même profil, relu dans une autre langue : les choix en cours restent. */
+	void Reread(const FBSMenuProfile& Fresh)
+	{
+		const bool bTeam = Profile.bTeam;
+		Profile = Fresh;
+		Profile.bTeam = bTeam;
+	}
+
+	/** Sous-titres changés ailleurs (options) : la proposition suit. */
+	void SetCaptions(bool bOn);
 
 	EBSMenuHomePhase GetPhase() const { return Phase; }
 	const FBSMenuLaunch& GetLaunch() const { return Launch; }
@@ -146,14 +160,9 @@ private:
 	void PaintMain(IBSMenuCanvas& C) const;
 	void PaintHero(IBSMenuCanvas& C) const;
 	void PaintSetup(IBSMenuCanvas& C) const;
-	void BuildBench(TArray<FBSMenuItem>& Out) const;
 	void PaintBench(IBSMenuCanvas& C) const;
-	/** Poinçons des épreuves choisies. */
-	int32 StampCount() const;
-	/** Poinçons qui compteront vraiment : une partie courte en compte peu. */
-	int32 StampsKept() const;
-	/** Pourquoi cette épreuve ne sert à rien avec la difficulté choisie ; vide : elle compte. */
-	FString WhyIdle(const FBSMenuTrial& Trial) const;
+	FBSMenuBench Bench() const;
+	/** Une épreuve sans effet avec la difficulté choisie se décoche. */
 	void DropIdleTrials();
 	bool CanBench() const { return Profile.Hearth.bOn && Profile.Hearth.bWon && !Profile.bTeam && Catalog.Trials.Num() > 0; }
 	/** Pourquoi cette arène ne s'ouvre pas ; vide : elle s'ouvre. */

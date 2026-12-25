@@ -13,6 +13,9 @@ struct FBSComfort
 {
 	/** 1 à 1,5 : taille des textes, en plus de la taille du HUD. */
 	float TextScale = 1.f;
+	/** Taille et opacité du HUD, lues par le JcJ au moment de dessiner ; solo et coop les reçoivent de UBSMenuSubsystem. */
+	float HudScale = 1.f;
+	float HudOpacity = 1.f;
 	/** Textes éclaircis, ombres et plaques renforcées. */
 	bool bContrast = false;
 	EBSKeyArt KeyArt = EBSKeyArt::Auto;
@@ -29,6 +32,9 @@ namespace BSComfort
 {
 	constexpr float TextMin = 1.f;
 	constexpr float TextMax = 1.5f;
+	constexpr float HudMin = 0.75f;
+	constexpr float HudMax = 1.3f;
+	constexpr float HudFaint = 0.4f;
 	/** Plus petit texte du jeu, en pixels à 1080p ; double en 4K, puisque tout suit la hauteur de l'écran. */
 	constexpr float FloorPx = 20.f;
 

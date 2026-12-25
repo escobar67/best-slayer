@@ -11,6 +11,7 @@
 #include "PvP/BSPvpOfferBand.h"
 #endif
 #include "BSPvpItemsField.h"
+#include "Core/BSLangue.h"
 #include "Progression/BSGameRng.h"
 
 BS_TEST(FBSPvpCardsOfferTest, "BestSlayer.PvP.CartesOffre")
@@ -436,7 +437,7 @@ BS_TEST(FBSPvpItemsTellTest, "BestSlayer.PvP.ObjetsLisibles")
 {
 	const FBSPvpCards Cards = BSPvpItemsKit::Cards();
 	BSPvpMatchUtil::FWorld World(BSPvpMatchUtil::Setup(0.f));
-	const FBSPvpHudConfig Cfg = FBSPvpHudConfig::Load(BSPvpTestData::Hud());
+	const FBSPvpHudConfig Cfg = FBSPvpHudConfig::Load(BSPvpTestData::TunedHud());
 	FBSPvpHudFrame Frame;
 	Frame.Players.Add({1, TEXT("Fantassin"), false, {}});
 	Frame.Players.Add({2, TEXT("Demain-9"), true, {1240.f, 470.f}});
@@ -532,12 +533,12 @@ BS_TEST(FBSPvpItemsTellTest, "BestSlayer.PvP.ObjetsLisibles")
 		Hud.Update(BSPvpMatchUtil::Dt, Match, Taken, Held);
 		Hud.OpenMenu(true);
 		Held.bFoeItems = true;
-		Hud.Feed.Push(TEXT("sudden"), TEXT("Mort subite"), TEXT("Les Fanaux s'usent seuls"), EBSPvpTone::Alert);
+		Hud.Feed.Push(TEXT("sudden"), BSPvpRec::Texts().Get(TEXT("pvp.msg.sudden")), BSPvpRec::Texts().Get(TEXT("pvp.msg.sudden_sub")), EBSPvpTone::Alert);
 		for (int32 I = 0; I < 45; ++I) { Hud.Update(BSPvpMatchUtil::Dt, Match, TArray<FBSPvpEvent>(), Held); }
 		BSPvpRec::FCanvas C(1920.f);
 		BSPvpHudView::Draw(C, Hud);
 		C.Save("objets_adverses_alerte");
-		BS_TRUE("alerte dessinée après la liste", C.HasText(TEXT("Mort subite")) && C.HasText(TEXT("Objets adverses")) && C.Outside().IsEmpty());
+		BS_TRUE("alerte dessinée après la liste", C.HasText(*BSPvpRec::Texts().Get(TEXT("pvp.msg.sudden"))) && C.HasText(TEXT("Objets adverses")) && C.Outside().IsEmpty());
 		Match.TakeEvents();
 		const float Purse = Match.RancuneOf(EBSPvpTeam::Rouge);
 		Hud.SendIndex(Match, 0);
@@ -556,9 +557,9 @@ BS_TEST(FBSPvpItemsTellTest, "BestSlayer.PvP.ObjetsLisibles")
 	{
 		FBSOfferCard C;
 		C.Id = Item.Id;
-		C.Name = Item.Name;
+		C.Name = BSLangue::Tr(Item.Name); // comme en jeu (FBSRunProgression)
 		C.Rarity = static_cast<EBSRarity>(Item.RarityRank());
-		C.EffectLines.Add(Item.Description);
+		C.EffectLines.Add(BSLangue::ShowLines(Item.Description));
 		return C;
 	};
 	const TArray<FBSPvpCards::FSpecial>& All = Cards.GetSpecials();

@@ -29,6 +29,16 @@ struct BESTSLAYER_API FBSDissolveLook
 	float Threshold(float Progress) const { return FMath::Lerp(-(EdgeWidth + CharWidth), 1.f, FMath::Clamp(Progress, 0.f, 1.f)); }
 	/** Part de la hauteur du corps où se trouve le front de matière qui part : 1 à la tête, 0 aux pieds. */
 	float FrontAt(float Progress) const { return FMath::Clamp(1.f - FMath::Clamp(Progress, 0.f, 1.f), 0.f, 1.f); }
+	/**
+	 * Pièce portée (lanterne, plaque) : part qui reste quand le front, de la tête vers les pieds, l'atteint. Height : sa
+	 * hauteur sur le corps, 0 aux pieds, 1 à la tête ou au-dessus.
+	 */
+	float PartLeft(float Progress, float Height) const
+	{
+		constexpr float Bite = 0.25f;
+		const float Reached = (1.f - Bite) * (1.f - FMath::Clamp(Height, 0.f, 1.f));
+		return 1.f - FMath::Clamp((FMath::Clamp(Progress, 0.f, 1.f) - Reached) / Bite, 0.f, 1.f);
+	}
 	/** Liseré d'un ennemi : braise pâle teintée de la couleur de son corps. */
 	FLinearColor TintOf(const FString& EnemyId) const;
 

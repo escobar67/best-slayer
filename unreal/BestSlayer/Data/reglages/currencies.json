@@ -4,7 +4,8 @@
 		"sources.elite.by_affix.permutant",
 		"sources.elite.by_affix.remanent",
 		"sources.elite.by_affix.parasite",
-		"sources.elite.by_affix.galvanisant"
+		"sources.elite.by_affix.galvanisant",
+		"sources.twin"
 	],
 	"resources": {
 		"ash": {
@@ -15,6 +16,13 @@
 		}
 	},
 	"sources": {
+		"twin": {
+			"_doc": "Double Boss : le premier vaincu lâche tout de suite le butin de deux Élites, pour chacun ; la récompense de boss attend le second.",
+			"gold_base": 24,
+			"guaranteed": {
+				"ferrite": 2
+			}
+		},
 		"elite": {
 			"by_affix": {
 				"permutant": {

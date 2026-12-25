@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Core/BSLangue.h"
 #include "UI/Menus/BSMenuCatalog.h"
 #include "UI/Menus/BSMenuPage.h"
 
@@ -20,6 +21,14 @@ struct FBSMenuPicked
 	int32 Count = 1;
 	/** Augment du kit (liste) plutôt qu'objet (emplacement). */
 	bool bAugment = false;
+	/** Exemplaires brûlés au Brasier : leurs bonus sont partis, leur braise est dans la liste des notes. */
+	int32 Burned = 0;
+	/** Il n'en reste aucun d'actif. */
+	bool IsAsh() const { return Burned > 0 && Burned >= Count; }
+	/** L'effet, précédé de ce que le Brasier en a pris ; mêmes mots que la fiche du héros. */
+	FString Told() const { return IsAsh() ? BS_TR("Brûlée : ne fait plus effet") : Burned > 0 ? BurnedOf(Burned, Count) + TEXT(" ") + Description : Description; }
+	/** « 1 sur 3 brûlée. » */
+	static FString BurnedOf(int32 Lost, int32 Owned) { return Lost > 1 ? BS_SAY("%d sur %d brûlées.", Lost, Owned) : BS_SAY("%d sur %d brûlée.", Lost, Owned); }
 };
 
 /** Une stat mise en avant, écrite comme dans la fiche du héros. Sign : 1 aide le héros, −1 le gêne, 0 inchangée. */
@@ -36,6 +45,8 @@ struct FBSMenuNote
 	FString Name;
 	FString Effect;
 	FBSMenuColor Color;
+	/** Image peinte, relative à assets/ui ; vide : une barre de couleur. */
+	FString Emblem = FString();
 };
 
 /** État de la partie au moment de la pause. Une valeur négative n'est pas connue du jeu : elle ne s'affiche pas. */

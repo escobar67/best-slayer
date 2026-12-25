@@ -32,3 +32,6 @@ Private/Core/BSSaveDisk.cpp
 Private/Core/BSHearth.cpp
 Private/Core/BSMetaModel.cpp
 Private/Core/BSProfileStore.cpp
+Private/Core/Tests/BSNemesisTest.cpp
+Private/Enemies/BSNemesisFx.cpp
+Private/Vfx/BSVfxTypes.cpp

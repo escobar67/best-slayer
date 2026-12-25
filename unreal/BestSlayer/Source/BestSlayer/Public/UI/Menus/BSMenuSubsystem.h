@@ -14,6 +14,7 @@
 #include "UI/Menus/BSMenuOptions.h"
 #include "UI/Menus/BSMenuPause.h"
 #include "Waves/BSMatchFeed.h"
+#include "Core/BSLangue.h"
 #include "BSMenuSubsystem.generated.h"
 
 class ABSEnemyBase;
@@ -147,6 +148,8 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UBSMenuTextures> Textures;
 	FBSMenuCatalog Catalog;
 	bool bCatalogTried = false;
+	/** Langue des noms du catalogue (BSLangue::Revision). */
+	int32 CatalogLangue = 0;
 	bool bCatalogOk = false;
 	FBSMenuSettings Settings;
 	FBSMenuProfile Profile;
@@ -211,6 +214,10 @@ private:
 	class FBSUltimateGauge* Ultimate() const;
 
 	bool EnsureReady();
+	/** Ce que la pause affiche de la partie, à l'instant. */
+	FBSMenuRun PauseFacts();
+	/** Langue changée dans les options : noms, profil et écrans ouverts se relisent. */
+	void Reword();
 	APlayerController* Player() const;
 	void Push(EBSMenuScreenKind Kind, const TSharedPtr<FBSMenuScreen>& Screen);
 	void Pop();

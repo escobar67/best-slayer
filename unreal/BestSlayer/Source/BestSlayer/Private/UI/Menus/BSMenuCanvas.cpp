@@ -1,4 +1,5 @@
 #include "UI/Menus/BSMenuCanvas.h"
+#include "Core/BSLangue.h"
 
 void IBSMenuCanvas::Box(const FBSMenuRect& R, const FBSMenuColor& C)
 {
@@ -153,7 +154,7 @@ TArray<FString> IBSMenuCanvas::Wrap(const FString& InText, const FBSMenuTextStyl
 	{
 		const bool bEnd = I == N;
 		const bool bBreak = !bEnd && P[I] == '\n';
-		if (!bEnd && !bBreak && P[I] != ' ')
+		if (!bEnd && !bBreak && (P[I] != ' ' || BSLangue::IsGlue(InText, I)))
 		{
 			continue;
 		}

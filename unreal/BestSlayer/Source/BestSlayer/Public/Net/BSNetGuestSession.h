@@ -93,6 +93,10 @@ public:
 	 */
 	double PredictedHostTick(uint32 SimTick) const;
 	TArray<FBSNetNotice> TakeNotices();
+	/** Boss déjà vus entrer dans le profil de ce joueur, un bit chacun ; dit à l'hôte avec le héros et « prêt ». */
+	TFunction<int32()> SeenBosses;
+	/** Carte promise par son Foyer (BSHearth::PromiseRank), dite avec eux. */
+	TFunction<int32()> Promise;
 	FCounters Counters;
 
 	virtual void OnPeerConnected(int32 Peer) override;

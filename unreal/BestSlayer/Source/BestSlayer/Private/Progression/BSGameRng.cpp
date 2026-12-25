@@ -97,7 +97,7 @@ namespace BSGameRngDetail
 	bool IsSlottedStream(const FString& Name)
 	{
 		static const TCHAR* const Names[] = {TEXT("loot"), TEXT("loot_reroll"), TEXT("uniques"), TEXT("drops"), TEXT("merchant"),
-			TEXT("craft")};
+			TEXT("craft"), TEXT("payback")};
 		for (const TCHAR* N : Names)
 		{
 			if (Name == FString(N)) { return true; }

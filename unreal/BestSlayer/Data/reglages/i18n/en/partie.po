@@ -1,0 +1,894 @@
+# Textes anglais propres à Unreal : Partie, HUD, annonces, boss, ennemis et mutateurs. Le français est la clé. Mode d'emploi : ../README.md
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Ta manette s'est coupée : la partie t'attend."
+msgstr "Controller disconnected. Your run is paused."
+
+msgid "Tu as quitté la fenêtre : la partie t'attend."
+msgstr "The game lost focus. Your run is paused."
+
+msgid "Manette retrouvée"
+msgstr "Controller reconnected"
+
+msgid "Manette coupée : joue au clavier"
+msgstr "Controller disconnected: use your keyboard"
+
+msgid "la partie suspendue n'est plus là"
+msgstr "the suspended run is gone"
+
+msgid "données de la partie illisibles"
+msgstr "the run data is corrupted"
+
+msgid "le héros n'est pas prêt"
+msgstr "the hero isn't ready"
+
+msgid "Le boss enrage"
+msgstr "The boss is enraged"
+
+msgid "Ses coups font de plus en plus mal : finis-le vite"
+msgstr "Its hits keep getting stronger. Finish it fast!"
+
+msgid "Ils sont deux"
+msgstr "There are two of them"
+
+msgid "Un second boss entre dans l'arène"
+msgstr "A second boss enters the arena"
+
+msgid "+%d or"
+msgstr "+%d gold"
+
+msgid "Faille acceptée"
+msgstr "Rift accepted"
+
+msgid "La vague suivante sera plus dure"
+msgstr "The next wave will be harder"
+
+msgid "Faille refermée"
+msgstr "Rift closed"
+
+msgid "Récompense gagnée"
+msgstr "Reward earned"
+
+msgid "Pacte conclu"
+msgstr "Pact sealed"
+
+msgid "Les coffres sont ouverts"
+msgstr "The chests are open"
+
+msgid "Prends-les avant la fin du temps"
+msgstr "Grab them before time runs out"
+
+msgid "−%d or"
+msgstr "−%d gold"
+
+msgid "Convoi pillé"
+msgstr "Convoy looted"
+
+msgid "Convoi arrivé"
+msgstr "Convoy arrived"
+
+msgid "Coffre"
+msgstr "Chest"
+
+msgid "À plusieurs"
+msgstr "Team tip"
+
+msgid "Il en reste un"
+msgstr "One left"
+
+msgid "L'autre se bat toujours"
+msgstr "The other one is still fighting"
+
+msgid "La Faille s'est refermée"
+msgstr "The Rift has closed"
+
+msgid "Indisponible"
+msgstr "Unavailable"
+
+msgid "%s, %s"
+msgstr "%s, %s"
+
+msgid "Banc d'épreuve  ·  %d poinçons"
+msgstr "Proving Bench  ·  %d stamps"
+
+msgid "Banc d'épreuve  ·  %d poinçon"
+msgstr "Proving Bench  ·  %d stamp"
+
+msgid "Nouveau mutateur : %s"
+msgstr "New mutator: %s"
+
+msgid "Mutateur : %s"
+msgstr "Mutator: %s"
+
+msgid "ÉVEIL : %S"
+msgstr "AWAKENING: %S"
+
+msgid "TRANSFORMATION : %S"
+msgstr "TRANSFORMATION: %S"
+
+msgid "la partie suspendue n'a pas pu être rendue"
+msgstr "the suspended run couldn't be restored"
+
+msgid "Partie reprise"
+msgstr "Run resumed"
+
+msgid "Vague %d passée"
+msgstr "Wave %d cleared"
+
+msgid "Avant la première vague"
+msgstr "Before the first wave"
+
+msgid "Tu en portes déjà le maximum"
+msgstr "You can't carry any more of these"
+
+msgid "−%d %% PV max : objet épique"
+msgstr "−%d%% max HP: epic item"
+
+msgid "Voir l'étal"
+msgstr "Browse the stall"
+
+msgid "Piller (%d or, embuscade)  ·  Rester près : escorter"
+msgstr "Loot (%d gold, ambush)  ·  Stay close: escort"
+
+msgid "%d coffres  ·  %d s"
+msgstr "%d chests  ·  %d s"
+
+msgid "%d coffre  ·  %d s"
+msgstr "%d chest  ·  %d s"
+
+msgid "Ouvrir : %d coffres en %d s… et ce qui en sort"
+msgstr "Open: %d chests in %d s… and whatever comes out"
+
+msgid "Entrer : vague plus dure  ·  +%d or, %d poussière, objet %s ou mieux"
+msgstr "Enter: harder wave  ·  +%d gold, %d dust, %s item or better"
+
+msgid "Prépare-toi : %d"
+msgstr "Get ready: %d"
+
+msgid "Prépare-toi"
+msgstr "Get ready"
+
+msgid "Boss dans %d s"
+msgstr "Boss in %d s"
+
+msgid "Vague suivante dans %d s"
+msgstr "Next wave in %d s"
+
+msgid "Vague suivante"
+msgstr "Next wave"
+
+msgid "%d ennemi"
+msgstr "%d enemy"
+
+msgid "%d ennemis"
+msgstr "%d enemies"
+
+msgid "Escorte : %d %%"
+msgstr "Escort: %d%%"
+
+msgid "Convoi arrêté : reste près de lui pour l'escorter"
+msgstr "Convoy stopped: stay close to escort it"
+
+msgid "« Plus rien à vendre. »"
+msgstr "“Sold out.”"
+
+msgid "Vendu"
+msgstr "Sold"
+
+msgid "il manque %d"
+msgstr "need %d more"
+
+msgid "Temps"
+msgstr "Time"
+
+msgid "Vague atteinte"
+msgstr "Wave reached"
+
+msgid "Boss vaincus"
+msgstr "Bosses defeated"
+
+msgid "Éliminations"
+msgstr "Kills"
+
+msgid "Meilleure série"
+msgstr "Best streak"
+
+msgid "Dégâts infligés"
+msgstr "Damage dealt"
+
+msgid "DÉSÉQUILIBRE"
+msgstr "STAGGER"
+
+msgid "PHASE"
+msgstr "PHASE"
+
+msgid "ÉTOURDI"
+msgstr "STUNNED"
+
+msgid "Boss final"
+msgstr "Final boss"
+
+msgid "Arène"
+msgstr "Arena"
+
+msgid "encore une fois pour quitter le jeu"
+msgstr "again to quit the game"
+
+msgid "encore une fois pour abandonner cette partie"
+msgstr "again to abandon this run"
+
+msgid "nouvelle partie"
+msgstr "new run"
+
+msgid "La partie n'a pas pu démarrer : %s"
+msgstr "Couldn't start the run: %s"
+
+msgid "BEST SLAYER"
+msgstr "BEST SLAYER"
+
+msgid "PAUSE"
+msgstr "PAUSED"
+
+msgid "Plus aucune vie"
+msgstr "No lives left"
+
+msgid "Toute l'équipe est tombée"
+msgstr "The whole team is down"
+
+msgid "Le temps est écoulé"
+msgstr "Time's up"
+
+msgid "Le boss n'est jamais venu"
+msgstr "The boss never came"
+
+msgid "La Fonderie"
+msgstr "The Foundry"
+
+msgid "Le Radôme 12"
+msgstr "Radome 12"
+
+msgid "La Cour des Astres Morts"
+msgstr "Court of Dead Stars"
+
+msgid "La Cour des Astres Morts, de jour"
+msgstr "Court of Dead Stars, by day"
+
+msgid "L'Observatoire des Astres Morts"
+msgstr "Observatory of Dead Stars"
+
+msgid "Le Fantassin"
+msgstr "The Fantassin"
+
+msgid "Boss du mode"
+msgstr "Game mode boss"
+
+msgid "Le Contremaître"
+msgstr "The Foreman"
+
+msgid "La Mère-Crachat"
+msgstr "The Spitmother"
+
+msgid "Le Grand Recycleur"
+msgstr "The Great Recycler"
+
+msgid "L'Astrarique"
+msgstr "The Astrarique"
+
+msgid "%d s"
+msgstr "%d s"
+
+msgid "Refermée : les coffres restants sont perdus"
+msgstr "Closed: the remaining chests are gone"
+
+msgid "Tout redevient normal"
+msgstr "Back to normal"
+
+msgid "Il est parti avec sa marchandise"
+msgstr "He left and took his wares with him"
+
+msgid "Il n'en reste rien"
+msgstr "Nothing left of it"
+
+msgid "Trop tard"
+msgstr "Too late"
+
+msgid "Un allié te relève : %d %%"
+msgstr "An ally is reviving you: %d%%"
+
+msgid "Retour dans %d s"
+msgstr "Respawning in %d s"
+
+msgid "Un allié peut te relever"
+msgstr "An ally can revive you"
+
+msgid "Dernière vie"
+msgstr "Last life"
+
+msgid "Encore %d vie"
+msgstr "%d life left"
+
+msgid "Encore %d vies"
+msgstr "%d lives left"
+
+msgid "Disponible à la fin de la vague"
+msgstr "Available at the end of the wave"
+
+msgid "Disponible une fois le boss vaincu"
+msgstr "Available once the boss is defeated"
+
+msgid "Impossible pendant le boss final"
+msgstr "Not available during the final boss"
+
+msgid "Choisis d'abord ta carte"
+msgstr "Pick your card first"
+
+msgid "Impossible : sauvegarde inaccessible"
+msgstr "Can't access your save"
+
+msgid "La reprise ne rendra pas « %s ». Ta partie, elle, est gardée."
+msgstr "“%s” will be lost when you resume. The rest of your run is saved."
+
+msgid "La reprise ne rendra pas « %s » ni « %s ». Ta partie, elle, est gardée."
+msgstr "“%s” and “%s” will be lost when you resume. The rest of your run is saved."
+
+msgid "Déjà ouverte"
+msgstr "Already open"
+
+msgid "Pas assez de PV max pour ce pacte"
+msgstr "Not enough max HP for this pact"
+
+msgid "Ce héros ne peut pas conclure de pacte"
+msgstr "This hero can't make a pact"
+
+msgid "Trop loin"
+msgstr "Too far"
+
+msgid "%d %s"
+msgstr "%d %s"
+
+msgid "%s et %s"
+msgstr "%s and %s"
+
+msgid "Maj"
+msgstr "Shift"
+
+msgid "Boss final dans %d s"
+msgstr "Final boss in %d s"
+
+msgid "Déséquilibre"
+msgstr "Stagger"
+
+msgid "BOSS FINAL"
+msgstr "FINAL BOSS"
+
+msgid "Série %d"
+msgstr "Streak %d"
+
+msgid "+%d %% de dégâts"
+msgstr "+%d%% damage"
+
+msgid "OUVERTE ! FRAPPE"
+msgstr "EXPOSED! ATTACK"
+
+msgid "PROTÉGÉE · DÉGÂTS ×%s"
+msgstr "SHIELDED · DAMAGE ×%s"
+
+msgid "Il manque %d or"
+msgstr "Need %d more gold"
+
+msgid "« Prends ton temps, la vague t'attend. »"
+msgstr "“Take your time. The wave can wait.”"
+
+msgid "Ta bourse : %d or"
+msgstr "Your gold: %d"
+
+msgid "Reprendre"
+msgstr "Resume"
+
+msgid "soldée"
+msgstr "paid off"
+
+msgid "Plein : +%d XP"
+msgstr "Full: +%d XP"
+
+msgid "OFFRE ×%d"
+msgstr "OFFER ×%d"
+
+msgid "OFFRES ×%d"
+msgstr "OFFERS ×%d"
+
+msgid "dont %d de boss"
+msgstr "%d from bosses"
+
+msgid "aucune relance"
+msgstr "no rerolls"
+
+msgid "%d relance"
+msgstr "%d reroll"
+
+msgid "%d relances"
+msgstr "%d rerolls"
+
+msgid "derrière"
+msgstr "behind"
+
+msgid "à gauche"
+msgstr "left"
+
+msgid "à droite"
+msgstr "right"
+
+msgid "Transformation : %s !"
+msgstr "Transformation: %s!"
+
+msgid "Verr."
+msgstr "Caps"
+
+msgid "Croissants à lancer %d / %d"
+msgstr "Crescents ready %d / %d"
+
+msgid "Vies"
+msgstr "Lives"
+
+msgid "Aucun"
+msgstr "None"
+
+msgid "XP  %d / %d"
+msgstr "XP  %d / %d"
+
+msgid "Points de vie"
+msgstr "Health"
+
+msgid "Ressources"
+msgstr "Resources"
+
+msgid "Aucune"
+msgstr "None"
+
+msgid "Transformations"
+msgstr "Transformations"
+
+msgid "Mutateurs"
+msgstr "Mutators"
+
+msgid "Relances de cartes"
+msgstr "Card rerolls"
+
+msgid "Graine"
+msgstr "Seed"
+
+msgid "Augments"
+msgstr "Augments"
+
+msgid "Objets"
+msgstr "Items"
+
+msgid "Aucun augment pour l'instant"
+msgstr "No augments yet"
+
+msgid "Aucun objet pour l'instant"
+msgstr "No items yet"
+
+msgid "%s · brûlée"
+msgstr "%s · burned"
+
+msgid "+%d autre, à lire en pause"
+msgstr "+%d more, see the pause menu"
+
+msgid "+%d autres, à lire en pause"
+msgstr "+%d more, see the pause menu"
+
+msgid "Rendement réduit"
+msgstr "Reduced gains"
+
+msgid "+%d autre"
+msgstr "+%d more"
+
+msgid "+%d autres"
+msgstr "+%d more"
+
+msgid "%s  (plafond)"
+msgstr "%s  (max)"
+
+msgid "Sans bonus"
+msgstr "No bonus"
+
+msgid "Kit du héros"
+msgstr "Hero kit"
+
+msgid "Mobilité et butin"
+msgstr "Mobility and loot"
+
+msgid "Relâcher pour fermer"
+msgstr "Release to close"
+
+msgid "Toi"
+msgstr "You"
+
+msgid "%d m"
+msgstr "%d m"
+
+msgid "Bonus du coup de rappel"
+msgstr "Recall Strike bonus"
+
+msgid "Dégâts de la détonation"
+msgstr "Detonation damage"
+
+msgid "Temps entre les pulsations"
+msgstr "Time between pulses"
+
+msgid "Dash rendu au retour"
+msgstr "Dash refunded on return"
+
+msgid "Résistance Faille"
+msgstr "Rift resistance"
+
+msgid "Niveaux"
+msgstr "Levels"
+
+msgid "Événement"
+msgstr "Event"
+
+msgid "Autre bonus"
+msgstr "Other bonus"
+
+msgid "−%s %% de dégâts physiques"
+msgstr "−%s%% physical damage"
+
+msgid "FEU"
+msgstr "FIRE"
+
+msgid "FOUDRE"
+msgstr "LIGHTNING"
+
+msgid "FAILLE"
+msgstr "RIFT"
+
+msgid "COMPÉTENCE"
+msgstr "SKILL"
+
+msgid "DÉFENSE"
+msgstr "DEFENSE"
+
+msgid "CRITIQUE"
+msgstr "CRITICAL"
+
+msgid "MOBILITÉ"
+msgstr "MOBILITY"
+
+msgid "ATTAQUE"
+msgstr "ATTACK"
+
+msgid "BUTIN"
+msgstr "LOOT"
+
+msgid "ULTIME"
+msgstr "ULTIMATE"
+
+msgid "PASSIF"
+msgstr "PASSIVE"
+
+msgid "Tu la verras en la prenant."
+msgstr "Pick it to find out."
+
+msgid "Rendements décroissants"
+msgstr "Diminishing returns"
+
+msgid "+ %d effet, voir dessous"
+msgstr "+ %d effect, see below"
+
+msgid "+ %d effets, voir dessous"
+msgstr "+ %d effects, see below"
+
+msgid "Changer les cartes"
+msgstr "Reroll cards"
+
+msgid "Clic ou touches 1 / 2 / 3 pour choisir"
+msgstr "Click or press 1 / 2 / 3 to pick"
+
+msgid "Clic ou touches 1 / 2 pour choisir"
+msgstr "Click or press 1 / 2 to pick"
+
+msgid "Clic ou touche 1 pour choisir"
+msgstr "Click or press 1 to pick"
+
+msgid "Arrête de cliquer pour choisir…"
+msgstr "Stop clicking to pick…"
+
+msgid "Gauche / droite, puis"
+msgstr "Left / right, then"
+
+msgid "pour choisir"
+msgstr "to pick"
+
+msgid "Offres en attente : %d"
+msgstr "Offers waiting: %d"
+
+msgid "Arpenteur"
+msgstr "Surveyor"
+
+msgid "Il coupe le tracé de ton esquive. Esquive, puis fais un pas de côté."
+msgstr "He cuts off your dodge path. Dodge, then sidestep."
+
+msgid "Bourdon"
+msgstr "Tollbell"
+
+msgid "Martelé, il sonne. Laisse-le se taire : ton coup d'après cogne plus fort."
+msgstr "Keep hitting it and it tolls. Let it go quiet and your next hit lands harder."
+
+msgid "Glaneur"
+msgstr "Gleaner"
+
+msgid "Il ramasse les morts pour te les jeter. Frappe sa hotte, dans son dos."
+msgstr "He picks up corpses and throws them at you. Hit the basket on his back."
+
+msgid "LA FAILLE PAIE"
+msgstr "THE RIFT PAYS"
+
+msgid "Une réapparition. Plus d'ennemis, plus solides, et des boss moins patients."
+msgstr "One respawn. More enemies, tougher enemies, and less patient bosses."
+
+msgid "Une seule vie. Une marée d'ennemis, et des boss qui enchaînent."
+msgstr "One life. A flood of enemies, and bosses that never let up."
+
+msgid "Frappe-la avec un allié, chacun d'un côté : sa garde s'ouvre."
+msgstr "Hit it from both sides with an ally to open its guard."
+
+msgid "Son grappin tient un allié ? Frappe la machine : le treuil lâche."
+msgstr "Ally caught in his grapple? Hit the machine and the winch lets go."
+
+msgid "Deux œufs brisés coup sur coup, par deux héros : l'acide la secoue deux fois plus."
+msgstr "Have two heroes break two eggs back to back: the acid staggers her twice as much."
+
+msgid "Prends-le en tenaille avec un allié : frappé des deux côtés, il se disloque."
+msgstr "Flank him with an ally: hit from both sides, he falls apart."
+
+msgid "Permutant"
+msgstr "Swapping"
+
+msgid "Rémanent"
+msgstr "Lingering"
+
+msgid "Parasite"
+msgstr "Parasitic"
+
+msgid "Galvanisant"
+msgstr "Galvanizing"
+
+msgid "Sacrifie des PV max contre un objet épique"
+msgstr "Sacrifice max HP for an epic item"
+
+msgid "Pille-le vite, ou escorte-le pour mieux"
+msgstr "Loot it fast, or escort it for a better reward"
+
+msgid "Ouvre-la : des coffres à rafler en 25 s, et ce qui en sort"
+msgstr "Open it: 25 s to grab the chests, and whatever comes out"
+
+msgid "Poussée des remparts"
+msgstr "Rampart Push"
+
+msgid "Le boss prépare un coup"
+msgstr "The boss is winding up"
+
+msgid "Le boss gronde"
+msgstr "The boss rumbles"
+
+msgid "Un boss arrive"
+msgstr "A boss is coming"
+
+msgid "Le Contremaître charge"
+msgstr "The Foreman charges"
+
+msgid "Sifflement : il retombe"
+msgstr "Whistling: he's coming down"
+
+msgid "La fonte gronde sous le sol"
+msgstr "Molten iron rumbles underground"
+
+msgid "Les pinces du Recycleur claquent"
+msgstr "The Recycler's claws snap"
+
+msgid "Un tir de mortier part"
+msgstr "Mortar fire"
+
+msgid "La Mère-Crachat vise"
+msgstr "The Spitmother takes aim"
+
+msgid "La Mère-Crachat recrache"
+msgstr "The Spitmother spits again"
+
+msgid "Une mèche brûle"
+msgstr "A fuse is burning"
+
+msgid "Explosion"
+msgstr "Explosion"
+
+msgid "Le sol craque"
+msgstr "The ground cracks"
+
+msgid "Un Volant pique"
+msgstr "A Flyer swoops down"
+
+msgid "La Faille se déchire"
+msgstr "The Rift tears open"
+
+msgid "Une attaque se prépare"
+msgstr "An attack is coming"
+
+msgid "Un ennemi arme son coup"
+msgstr "An enemy winds up"
+
+msgid "Un tir part"
+msgstr "A shot is fired"
+
+msgid "Un ennemi en soigne d'autres"
+msgstr "An enemy heals others"
+
+msgid "L'Arpenteur vise ton esquive"
+msgstr "The Surveyor aims for your dodge"
+
+msgid "Le Bourdon arme son coup"
+msgstr "The Tollbell winds up"
+
+msgid "Le Glaneur arme son coup"
+msgstr "The Gleaner winds up"
+
+msgid "Le Bourdon va éclater"
+msgstr "The Tollbell is about to burst"
+
+msgid "Le Bourdon sonne fort"
+msgstr "The Tollbell tolls loudly"
+
+msgid "Tintement : coup renforcé"
+msgstr "Chime: empowered hit"
+
+msgid "Le Glaneur ramasse un mort"
+msgstr "The Gleaner picks up a corpse"
+
+msgid "La hotte du Glaneur se vide"
+msgstr "The Gleaner's basket spills out"
+
+msgid "Une porte s'ouvre"
+msgstr "A gate opens"
+
+msgid "Chaque élimination te soigne de 2 % ; dégâts subis ×1,5."
+msgstr "Every kill heals you for 2%, but you take ×1.5 damage."
+
+msgid "Marée haute"
+msgstr "High Tide"
+
+msgid "Presque aucune pause entre les vagues ; ennemis 15 % moins solides."
+msgstr "Almost no break between waves; enemies have 15% less health."
+
+msgid "Poids lourds"
+msgstr "Heavyweights"
+
+msgid "Deux fois moins d'ennemis, presque deux fois plus coriaces."
+msgstr "Half as many enemies, almost twice as tanky."
+
+msgid "Fourmilière"
+msgstr "Anthill"
+
+msgid "Beaucoup plus d'ennemis, beaucoup plus fragiles."
+msgstr "Far more enemies, but far more fragile."
+
+msgid "Semelles de plomb"
+msgstr "Lead Soles"
+
+msgid "Tu tombes comme une enclume : dash plus rare, mais tu encaisses 20 % de moins."
+msgstr "You drop like an anvil. Your dash recharges slower, but you take 20% less damage."
+
+msgid "Pieds brûlants"
+msgstr "Burning Feet"
+
+msgid "Dash deux fois plus souvent, coups 15 % plus faibles."
+msgstr "Dash twice as often, but deal 15% less damage."
+
+msgid "Grimoire ouvert"
+msgstr "Open Grimoire"
+
+msgid "Ta compétence revient deux fois plus vite, tes attaques sont plus lentes."
+msgstr "Your skill recharges twice as fast, but you attack slower."
+
+msgid "Poings d'abord"
+msgstr "Fists First"
+
+msgid "Attaques 35 % plus rapides, compétence bien plus lente à revenir."
+msgstr "Attack 35% faster, but your skill recharges much slower."
+
+msgid "Souffle court"
+msgstr "Short of Breath"
+
+msgid "Un tiers de PV en moins ; chaque élimination te soigne de 3 %."
+msgstr "A third less HP, but every kill heals you for 3%."
+
+msgid "Têtes couronnées"
+msgstr "Crowned Heads"
+
+msgid "Les Élites arrivent dès la vague 2, et bien plus souvent."
+msgstr "Elites show up from wave 2 on, and far more often."
+
+msgid "Main forcée"
+msgstr "Forced Hand"
+
+msgid "Une seule carte par niveau, sans choix. Elle est toujours Super rare ou mieux."
+msgstr "One card per level, no choice. It's always Super rare or better."
+
+msgid "Murs minces"
+msgstr "Thin Walls"
+
+msgid "Une Faille s'ouvre une pause sur deux. Tu entres ou tu passes ton chemin."
+msgstr "A Rift opens every other break. Step in or walk away."
+
+msgid "Sans répit"
+msgstr "No Respite"
+
+msgid "Pauses entre les vagues divisées par deux."
+msgstr "Half as much time between waves."
+
+msgid "Jamais seul"
+msgstr "Never Alone"
+
+msgid "Chaque Élite arrive avec un second, d'un autre type et d'un autre pouvoir."
+msgstr "Every Elite brings a partner of a different type, with a different power."
+
+msgid "La relève"
+msgstr "Reinforcements"
+
+msgid "Un ennemi abattu sur quatre est remplacé là où il est tombé."
+msgstr "One in four enemies you kill is replaced on the spot."
+
+msgid "Garde rapprochée"
+msgstr "Bodyguards"
+
+msgid "Deux Élites escortent chaque boss, et il en rappelle un à chaque phase."
+msgstr "Two Elites guard each boss, and it calls in another one every phase."
+
+msgid "Derniers mots"
+msgstr "Last Words"
+
+msgid "Un ennemi abattu sur trois saute là où il tombe. Frappe, puis recule."
+msgstr "One in three enemies you kill explodes where it falls. Hit, then back off."
+
+msgid "Face cachée"
+msgstr "Face Down"
+
+msgid "Une seule carte se montre. Des autres, tu ne vois que la rareté."
+msgstr "Only one card is face up. You only see the rarity of the others."
+
+msgid "Bons élèves"
+msgstr "Quick Learners"
+
+msgid "Dès la vague 1, tes ennemis connaissent leur deuxième attaque."
+msgstr "Enemies already know their second attack from wave 1."
+
+msgid "Dernière chance"
+msgstr "Last Chance"
+
+msgid "Aucune vie de réserve."
+msgstr "No extra lives."
+
+msgid "PV"
+msgstr "HP"
+
+msgid "hud.desequilibre"
+msgstr "◆ STAGGER"
+
+#: touche « Retour arrière » sous une plaque du HUD
+msgid "touche|Retour"
+msgstr "Bksp"
+
+msgid "jouer"
+msgstr "play"
+
+msgid "quitter"
+msgstr "quit"
+
+msgid "reprendre"
+msgstr "resume"
+
+msgid "rejouer"
+msgstr "play again"

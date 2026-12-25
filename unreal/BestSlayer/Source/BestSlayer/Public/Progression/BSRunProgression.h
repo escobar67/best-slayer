@@ -59,6 +59,8 @@ struct BESTSLAYER_API FBSPlayerProgress
 	int32 PityMisses = 0;
 	/** Débordement : offres de suite sans carte spéciale libre. */
 	int32 SpecialMisses = 0;
+	/** Carte promise par le Foyer, due à sa première offre qui peut la porter ; vide : rien n'est dû. */
+	FString Promised;
 	/** Stats du héros, tenues par son kit ; nullptr tant qu'il n'est pas branché (AttachStats). */
 	FBSHeroStats* Stats = nullptr;
 };
@@ -126,6 +128,9 @@ public:
 	 */
 	void AddTrials(const TArray<FString>& Trials, uint64 Seed, const FString& Mode);
 
+	/** Le Foyer doit cette carte au joueur : sa première offre la contient, sans rien changer aux tirages. Vide : rien. */
+	void Promise(int32 Slot, const FString& ItemId);
+
 	/** Inscrit un joueur (emplacement 1 à 10) ; faux si l'emplacement est pris ou invalide. */
 	bool AddPlayer(int32 Slot, const FString& HeroId);
 	/** Le joueur quitte : ses offres sont annulées. */
@@ -154,8 +159,9 @@ public:
 	 * Tire une offre et l'enregistre ; renvoie son identifiant, −1 si refus. Solo : à l'ouverture de l'écran. Coop : tout
 	 * de suite au niveau gagné, pour que les cartes ne dépendent pas du moment où le joueur les regarde.
 	 * MinRarity : rareté minimale des cartes (« rare », « epique »…) ; vide, une récompense (bBoss) est épique ou mieux.
+	 * Card : carte qui doit s'y trouver, sauf si le joueur en a déjà le maximum ; la promesse de la Veilleuse attend alors la suivante.
 	 */
-	int32 OpenOffer(int32 Slot, bool bBoss, int32 Level = 0, const FString& MinRarity = FString());
+	int32 OpenOffer(int32 Slot, bool bBoss, int32 Level = 0, const FString& MinRarity = FString(), const FString& Card = FString());
 	/** Avant l'affichage d'une offre en réserve : remplace les cartes devenues invalides (objet au maximum). */
 	void RefreshOffer(int32 Slot, int32 OfferId);
 	/** Le joueur prend la carte Index : stats posées, inventaire à jour, Events.ItemTaken. */
@@ -194,7 +200,7 @@ public:
 private:
 	FBSPlayerProgress* FindPlayer(int32 Slot);
 	EBSOfferRefusal OfferRefusal(int32 Slot, int32 OfferId) const;
-	TArray<FBSItemDef> Roll(FBSPlayerProgress& P, bool bBoss, const FString& MinRarity, bool bReroll, int32 Count);
+	TArray<FBSItemDef> Roll(FBSPlayerProgress& P, bool bBoss, const FString& MinRarity, bool bReroll, int32 Count, bool bPayback = false);
 	/** Offre de niveau du Débordement : attaque, défense, spéciale. */
 	TArray<FBSItemDef> RollDuel(FBSPlayerProgress& P, bool bReroll, bool bFull);
 	void Take(FBSPlayerProgress& P, const FBSItemDef& Item);
@@ -205,6 +211,9 @@ private:
 	FBSOfferLedger Ledger;
 	FBSRerollState Rerolls;
 	FBSMutatorSet ActiveMutators;
+	/** Met Card dans l'offre, sans deux cartes d'une même famille. */
+	static void PutCard(TArray<FBSItemDef>& Cards, const FBSItemDef& Card, const FBSInventory& Owned);
+	void KeepPromise(FBSPlayerProgress& P, TArray<FBSItemDef>& Cards, const FString& MinRarity) const;
 	TArray<FString> LockedCards;
 	TArray<FString> LockedMutators;
 	bool bRunning = false;

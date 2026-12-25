@@ -46,6 +46,7 @@ void FBSWaveFlow::Restore(const FBSWaveTables& InTables, const FBSWaveSave& Save
 	Streak = Save.Streak;
 	AnchorCursor = Save.AnchorCursor;
 	NextGroupId = FMath::Max(Save.NextGroup, 1);
+	Nemesis = Save.Nemesis;
 	// Une porte sauvegardée peut avoir disparu des données de la carte : elle est oubliée
 	for (const int32 I : Save.PreviousGates)
 	{
@@ -74,6 +75,7 @@ FBSWaveSave FBSWaveFlow::MakeSave() const
 	Save.NextGroup = NextGroupId;
 	Save.PreviousGates = PreviousGates;
 	Save.NextGates = NextGates;
+	Save.Nemesis = Nemesis;
 	return Save;
 }
 
@@ -109,6 +111,42 @@ bool FBSWaveFlow::IsBossNext() const
 {
 	return Wave >= Tables.Mode.FinalWave
 		|| (Tables.Mode.MidBossAfterWaves.IsValidIndex(MidIndex) && Wave >= Tables.Mode.MidBossAfterWaves[MidIndex]);
+}
+
+FString FBSWaveFlow::GetNewcomers() const
+{
+	FString Out;
+	if (Stage != EBSWaveStage::Break || IsBossNext()) { return Out; }
+	for (const auto& Row : Tables.TypeUnlock)
+	{
+		if (FMath::RoundToInt(static_cast<float>(Row.Value)) == Wave + 1) { Out = Out.IsEmpty() ? Row.Id : Out + FString(TEXT(",")) + Row.Id; }
+	}
+	return Out.IsEmpty() && Wave + 1 == Tables.EliteFromWave ? FString(TEXT("elites")) : Out;
+}
+
+void FBSWaveFlow::SetNemesis(const FBSNemesisPlan& Plan)
+{
+	constexpr int32 SpareWaves = 2;
+	Nemesis = Plan;
+	Nemesis.Wave = FMath::Min(Plan.Wave, FMath::Max(Tables.Mode.FinalWave - SpareWaves, 1));
+}
+
+bool FBSWaveFlow::CanNemesisCome(int32 W) const
+{
+	return Nemesis.IsWaiting() && W >= Nemesis.Wave && FBSWaveTables::HasValue(Tables.TypeCosts, Nemesis.TypeId)
+		&& BSWaveCompose::IsUnlocked(Nemesis.TypeId, W, Tables);
+}
+
+bool FBSWaveFlow::IsNemesisNear() const
+{
+	return Stage == EBSWaveStage::Break && !IsBossNext() && CanNemesisCome(Wave + 1);
+}
+
+bool FBSWaveFlow::AvengeNemesis()
+{
+	if (Nemesis.Stage != EBSNemesisStage::Out) { return false; }
+	Nemesis.Stage = EBSNemesisStage::Avenged;
+	return true;
 }
 
 double FBSWaveFlow::SoloBreakSeconds(const FBSWaveInput& In) const
@@ -271,6 +309,8 @@ void FBSWaveFlow::StartWave(const FBSWaveInput& In, TArray<FBSWaveEvent>& Out)
 	}
 	WaveHeroes = FMath::Max(In.HeroCount, 1);
 	Queue = BSWaveCompose::Compose(Wave, Special, WaveHeroes, bRift ? BSWaveCompose::RiftTables(Tables) : Tables, *In.WavesRng, *In.SpawnsRng);
+	// Après la composition, et sans tirage : les vagues restent celles de la graine. Vague spéciale ou de Faille : il attend la suivante
+	if (Special.IsEmpty() && !bRift && CanNemesisCome(Wave)) { BSWaveCompose::PlaceNemesis(Queue, Nemesis.TypeId, WaveAISeed(*In.SpawnsRng, Wave, 0), Tables); }
 	GroupTimer = 0.0;
 	PortalWait = 0.0;
 	OpenGates(In, Out);
@@ -495,6 +535,7 @@ void FBSWaveFlow::AdvancePending(const FBSWaveInput& In, TArray<FBSWaveEvent>& O
 			O.DamageScale = BSWaveCompose::DamageMultiplier(Wave, Tables) * (bRift ? Tables.Rift.DamageMult : 1.0);
 			O.XpScale = BSWaveSchedule::XpScale(In.XpTier, In.HeroCount, Tables);
 			E.bBossAdd = O.bBossAdd;
+			if (O.Entry.bNemesis) { Nemesis.Stage = EBSNemesisStage::Out; } // une annonce coupée par un boss ne compte pas : il reviendra
 		}
 		E.Orders = P.Orders;
 		ArrivedThisStep += P.Orders.Num();
@@ -536,7 +577,7 @@ void FBSWaveFlow::StepSpawning(double Dt, const FBSWaveInput& In, TArray<FBSWave
 		}
 	}
 	const FBSWaveEntry First = Queue[0];
-	const int32 Size = FMath::Min(First.bElite ? 1 : In.SpawnsRng->IntRange(1, Tables.GroupSizeMax), Room);
+	const int32 Size = FMath::Min(First.IsAlone() ? 1 : In.SpawnsRng->IntRange(1, Tables.GroupSizeMax), Room);
 	FVector2D Center;
 	if (Tables.UsesPortals())
 	{
@@ -553,7 +594,7 @@ void FBSWaveFlow::StepSpawning(double Dt, const FBSWaveInput& In, TArray<FBSWave
 	while (Orders.Num() < Size && Queue.Num() > 0)
 	{
 		const FBSWaveEntry Entry = Queue[0];
-		if (Orders.Num() > 0 && (Entry.bElite || Entry.TypeId != First.TypeId))
+		if (Orders.Num() > 0 && (Entry.IsAlone() || Entry.GroupType() != First.GroupType()))
 		{
 			break; // un groupe = un seul type ; un Élite sort seul
 		}

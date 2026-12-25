@@ -1,7 +1,11 @@
 #include "BSHudGuides.h"
+#include "Core/BSLangue.h"
 
 #include "Camera/PlayerCameraManager.h"
+#include "Core/BSProfileSubsystem.h"
 #include "CoreGlobals.h"
+#include "Enemies/BSBestiaryLines.h"
+#include "Enemies/BSNemesisLines.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Match/BSMatchPlay.h"
@@ -9,8 +13,22 @@
 
 namespace BSHudGuidesImpl
 {
+	/** Cuivre de « Ton bourreau » : un danger annoncé, pas une attaque. */
+	const FLinearColor NemesisInk(FColor(226, 170, 112));
 	/** Cadre où un lieu compte comme visible (part de l'image). */
 	constexpr float Safe = 0.86f;
+	/** Largeur de la leçon du K.O. (px à 1080p). */
+	constexpr float LessonPx = 860.f;
+
+	/** Voile d'encre fondu aux deux bouts, comme sous les bandeaux : un conseil se lit devant un ennemi rouge ou le couchant. */
+	void InkVeil(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float Top, float Width, float High, float S, float Alpha)
+	{
+		const float Wide = Width + 160.f * S;
+		const FLinearColor Ink = BSHudPaint::WithAlpha(BSHudPaint::Palette::Ink, 0.7f * Alpha);
+		const FLinearColor Clear = BSHudPaint::WithAlpha(BSHudPaint::Palette::Ink, 0.f);
+		BSHudPaint::Gradient(Out, Layer, Geo, FVector2f(Geo.GetLocalSize().X * 0.5f - Wide * 0.5f, Top - 5.f * S), FVector2f(Wide, High + 10.f * S), true,
+			{{0.f, Clear}, {0.2f, Ink}, {0.8f, Ink}, {1.f, Clear}});
+	}
 	/** Le nom flotte au-dessus du lieu (cm), jamais sur la ligne de vague (px). */
 	constexpr float NameUpCm = 250.f;
 	constexpr float NameTopPx = 285.f;
@@ -175,7 +193,7 @@ int32 BSHudGuides::Paint(const FGeometry& Geo, FSlateWindowElementList& Out, int
 			FVector2D Unused;
 			if (!G.Title.IsEmpty() && !AimAt(PC, G.At + FVector(0.f, 0.f, NameUpCm), Aspect, 1.f, Unused, &Spot))
 			{
-				TextCentered(Out, Layer + 1, Geo, Spot.X * Screen.X, FMath::Max(Spot.Y * Screen.Y, NameTopPx * S), Label(G.Title), TitleF, WithAlpha(G.Color, A), 2.f * S);
+				TextCentered(Out, Layer + 1, Geo, Spot.X * Screen.X, FMath::Max(Spot.Y * Screen.Y, NameTopPx * S), Label(BSLangue::ShowKept(G.Title)), TitleF, WithAlpha(G.Color, A), 2.f * S);
 			}
 			continue;
 		}
@@ -204,6 +222,50 @@ int32 BSHudGuides::Paint(const FGeometry& Geo, FSlateWindowElementList& Out, int
 	return Layer + 2;
 }
 
+void BSHudGuides::PaintLesson(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float Top, const FString& Line, const FStyle& Look)
+{
+	if (Line.IsEmpty()) { return; }
+	const float Width = FMath::Min(BSHudGuidesImpl::LessonPx * Look.S, static_cast<float>(Geo.GetLocalSize().X) * 0.86f);
+	const FSlateFontInfo F = BSHudPaint::Readable(Look.Body, 21.f, Look.S, Look.BasePx);
+	const int32 Rows = FMath::Clamp(BSHudPaint::WrapLines(Line, F, Width).Num(), 1, 3);
+	BSHudGuidesImpl::InkVeil(Geo, Out, Layer, Top, Width, BSHudPaint::LineHeight(F, 1.3f) * static_cast<float>(Rows), Look.S, Look.Alpha);
+	BSHudPaint::WrappedCentered(Out, Layer + 1, Geo, Geo.GetLocalSize().X * 0.5f, Top, Width, Line, F,
+		BSHudPaint::WithAlpha(BSHudPaint::Palette::Ivory, 0.95f * Look.Alpha), 1.3f, 3);
+}
+
+float BSHudGuides::PaintComing(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float Top, const FString& NewIds, float Alpha, const FStyle& Look, const FBSNemesisPlan* Nemesis)
+{
+	using namespace BSHudPaint;
+	if (Nemesis && !NewIds.IsEmpty() && NewIds != Nemesis->TypeId)
+	{
+		// Les nouveaux gardent leur règle, le bourreau tient en une ligne : son annonce redira la carte
+		const float Lesson = PaintComing(Geo, Out, Layer, Top, NewIds, Alpha, Look);
+		FString Unsaid;
+		const FString Near = BSNemesisLines::Prowls(*Nemesis, Unsaid);
+		if (Near.IsEmpty()) { return Lesson; }
+		TextCentered(Out, Layer, Geo, Geo.GetLocalSize().X * 0.5f, Top + Lesson, BSHudGuidesImpl::Label(Near), Readable(Look.Body, 21.f, Look.S, Look.BasePx), WithAlpha(BSHudGuidesImpl::NemesisInk, 0.95f * Alpha), 2.f * Look.S);
+		return Lesson + 32.f * Look.S;
+	}
+	if (NewIds.IsEmpty() && !Nemesis) { return 0.f; }
+	const UBSProfileSubsystem* Kept = UBSProfileSubsystem::Get();
+	FString Rule;
+	const FString Line = Nemesis ? BSNemesisLines::Prowls(*Nemesis, Rule, NewIds) : BSBestiaryLines::Coming(NewIds, Kept ? FString(UTF8_TO_TCHAR(Kept->GetStore().LastFoe().c_str())) : FString(), Rule);
+	if (Line.IsEmpty()) { return 0.f; }
+	const float Cx = Geo.GetLocalSize().X * 0.5f;
+	TextCentered(Out, Layer, Geo, Cx, Top, BSHudGuidesImpl::Label(Line), Readable(Look.Body, 21.f, Look.S, Look.BasePx), WithAlpha(Nemesis ? BSHudGuidesImpl::NemesisInk : Palette::Ivory, 0.95f * Alpha), 2.f * Look.S);
+	if (Rule.IsEmpty()) { return 32.f * Look.S; }
+	// Gris sur un ciel de crépuscule, la règle ne se lisait pas : ivoire, sur un voile d'encre
+	const FText Words = BSHudGuidesImpl::Label(Rule);
+	const FSlateFontInfo RuleF = Readable(Look.Body, 19.f, Look.S, Look.BasePx);
+	// En très gros texte ou en 4:3, deux lignes plutôt qu'une phrase hors de l'écran
+	const float Room = static_cast<float>(Geo.GetLocalSize().X) * 0.86f;
+	const int32 Rows = FMath::Clamp(WrapLines(Rule, RuleF, Room).Num(), 1, 2);
+	const float High = LineHeight(RuleF, 1.3f) * static_cast<float>(Rows);
+	BSHudGuidesImpl::InkVeil(Geo, Out, Layer, Top + 34.f * Look.S, FMath::Min(Room, Measure(Words, RuleF).X), High, Look.S, Alpha);
+	WrappedCentered(Out, Layer + 1, Geo, Cx, Top + 34.f * Look.S, Room, Rule, RuleF, WithAlpha(Palette::Ivory, 0.9f * Alpha), 1.3f, 2);
+	return High + 40.f * Look.S;
+}
+
 float BSHudGuides::PaintEvent(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float Top, const FString& Line, bool bUrgent, const FStyle& Look)
 {
 	using namespace BSHudPaint;
@@ -226,7 +288,7 @@ void BSHudGuides::PaintStreak(const FGeometry& Geo, FSlateWindowElementList& Out
 	const float A = Look.Alpha;
 	const float Right = Geo.GetLocalSize().X - 40.f * S;
 	// Ivoire : l'or reste aux récompenses. Dessous, le bonus et le temps qui reste pour la prolonger
-	const FText Words = Label(FString::Printf(TEXT("Série %d"), Streak));
+	const FText Words = Label(BS_LIVE("Série %d", Streak));
 	const FSlateFontInfo StreakF = Readable(Look.Title, 28.f, S, Look.BasePx);
 	Text(Out, Layer, Geo, FVector2f(Right - Measure(Words, StreakF).X, 60.f * S), Words, StreakF, WithAlpha(Palette::Ivory, A));
 	const float Wide = 130.f * S;
@@ -236,7 +298,7 @@ void BSHudGuides::PaintStreak(const FGeometry& Geo, FSlateWindowElementList& Out
 	const int32 Bonus = FMath::RoundToInt(BSMatchRules::StreakDamageBonus(Streak) * 100.f);
 	if (Bonus > 0)
 	{
-		const FText More = Label(FString::Printf(TEXT("+%d %% de dégâts"), Bonus));
+		const FText More = Label(BS_LIVE("+%d %% de dégâts", Bonus));
 		const FSlateFontInfo MoreF = Readable(Look.Body, 18.f, S, Look.BasePx);
 		Text(Out, Layer, Geo, FVector2f(Right - Measure(More, MoreF).X, 108.f * S), More, MoreF, WithAlpha(Palette::Steel, A));
 	}

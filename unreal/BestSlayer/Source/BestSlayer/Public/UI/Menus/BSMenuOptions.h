@@ -61,8 +61,13 @@ struct FBSMenuSettings
 	bool bHighContrast = false;
 	/** Dessin des boutons : 0 selon la manette, 1 Xbox, 2 PlayStation, 3 Switch (EBSKeyArt). */
 	int32 KeyArt = 0;
-	/** Attaque et fiche : un appui les garde tenues, le suivant les relâche. */
+	/** 0 celle du système, 1 français, 2 anglais. */
+	int32 Language = 0;
+	/** Touches à maintenir (attaque, fiche) : un appui les garde tenues, le suivant les relâche. */
 	bool bHoldToggle = false;
+	/** Sons du monde pareils aux deux oreilles ; mode nuit : le fort baisse, le faible monte. */
+	bool bMono = false;
+	bool bNight = false;
 	/** Sons importants écrits, avec leur direction. */
 	bool bCaptions = false;
 	/** Vitesse du jeu en solo, 0,8 à 1. */

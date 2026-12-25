@@ -151,6 +151,7 @@ struct BESTSLAYER_API FBSWaveSave
 	int32 NextGroup = 1;
 	TArray<int32> PreviousGates;
 	TArray<int32> NextGates;
+	FBSNemesisPlan Nemesis;
 };
 
 /** Ennemi suivi par RecoverEscaped. */
@@ -169,6 +170,14 @@ public:
 	/** Reprise : préparation si aucune vague n'a commencé, sinon la pause qui suit la vague sauvegardée. */
 	void Restore(const FBSWaveTables& InTables, const FBSWaveSave& Save);
 	FBSWaveSave MakeSave() const;
+	/** Le bourreau de cette partie ; après Begin (qui l'efface) et avant le premier pas. Une reprise rend celui de la sauvegarde.
+	 * Mode court : son retour est ramené avant la fin, avec de quoi laisser passer une vague spéciale ou de Faille. */
+	void SetNemesis(const FBSNemesisPlan& Plan);
+	const FBSNemesisPlan& GetNemesis() const { return Nemesis; }
+	/** Il est tué : sa carte est rendue, une seule fois. Faux s'il n'est pas sorti, ou déjà vengé. */
+	bool AvengeNemesis();
+	/** Pendant une pause : il peut sortir à la vague suivante. Ne tire aucun hasard. */
+	bool IsNemesisNear() const;
 
 	/** Avance de Dt s (pas fixe de 1/60 s) ; les événements sont ajoutés à la fin de Out. Sans effet sans flux ni sol. */
 	void Step(double Dt, const FBSWaveInput& In, TArray<FBSWaveEvent>& Out);
@@ -219,6 +228,8 @@ public:
 	bool HoldsPaceClock() const { return bHoldsPace; }
 	/** Un boss vient après la pause en cours. */
 	bool IsBossNext() const;
+	/** Pendant une pause : types qui sortent pour la première fois à la vague suivante (« tireur,petard »), ou « elites » ; vide : rien de neuf, ou un boss. Ne tire aucun hasard. */
+	FString GetNewcomers() const;
 	/** Ennemis encore à annoncer / déjà annoncés. */
 	int32 GetQueuedCount() const { return Queue.Num(); }
 	int32 GetAnnouncedCount() const;
@@ -259,6 +270,8 @@ private:
 	void Announce(TArray<FBSWaveOrder>& Orders, EBSWaveStage DueStage, bool bAmbush, bool bSound, const FVector2D& SoundPoint,
 		TArray<FBSWaveEvent>& Out);
 	bool ShouldPlayGroupSound(const FVector2D& At);
+	/** Le bourreau attend, et son type a le droit d'être à la vague W. */
+	bool CanNemesisCome(int32 W) const;
 	void EmitGates(EBSWaveEventType Type, const TArray<int32>& Ids, const TArray<FVector2D>& From, bool bSound, TArray<FBSWaveEvent>& Out) const;
 	double BreakSeconds(const FBSWaveInput& In) const;
 	double SoloBreakSeconds(const FBSWaveInput& In) const;
@@ -282,6 +295,7 @@ private:
 	bool bStageToAnnounce = false;
 	int32 MidIndex = 0;
 	FBSSpecialStreak Streak;
+	FBSNemesisPlan Nemesis;
 
 	TArray<FBSWaveEntry> Queue;
 	TArray<FPending> Pending;

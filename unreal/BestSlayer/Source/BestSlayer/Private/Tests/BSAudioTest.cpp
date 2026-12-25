@@ -7,6 +7,7 @@
 #include "Audio/BSMusicScenes.h"
 #include "Audio/BSWorldSoundRules.h"
 #include "Audio/BSVoiceModel.h"
+#include "Enemies/BSSurvivorExit.h"
 #include "BSAudioTestData.h"
 #include "BSTestMacros.h"
 
@@ -310,6 +311,20 @@ BS_TEST(FBSAudioCuesTest, "BestSlayer.Audio.Choix.DeclencheursAudioCues")
 	BS_TRUE("hors table : l'événement du même nom", Out.Num() == 1);
 	FBSAudioRules::ResolveCue(Cfg, Cues, TEXT("rien_du_tout"), Hero, Out);
 	BS_EQ("inconnu : rien", Out.Num(), 0);
+	// La vague qui cède l'arène : un son par manière de partir, déclaré, bref, et chacun le sien
+	TArray<FString> Heard;
+	for (const EBSExitStyle Style : {EBSExitStyle::Flee, EBSExitStyle::Blast, EBSExitStyle::Magnet, EBSExitStyle::Rift})
+	{
+		FBSAudioRules::ResolveCue(Cfg, Cues, BSExitCue::Of(Style), Boss, Out);
+		BS_TRUE("départ : un ou deux sons ensemble", Out.Num() == 1 || Out.Num() == 2);
+		for (const FString& One : Out)
+		{
+			BS_TRUE("déclaré", Cfg.HasEvent(One));
+			BS_TRUE("aucun son commun à deux manières de partir", !Heard.Contains(One));
+			Heard.Add(One);
+		}
+	}
+	BS_TRUE("ceux qui restent ne font aucun bruit de départ", FString(BSExitCue::Of(EBSExitStyle::None)).IsEmpty());
 	// Chaque déclencheur fixe (hors règles par type) joue au moins un son déclaré pour le Fantassin et la partie courte
 	FBSCueContext Any = Hero;
 	for (int32 I = 0; I < Cues.Cues.Num(); ++I)

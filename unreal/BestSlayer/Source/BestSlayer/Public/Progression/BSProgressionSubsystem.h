@@ -84,15 +84,17 @@ public:
 	void DropForKill(const FVector& Feet, const FBSKillLoot& Loot, int32 Wave);
 	/** Pose au sol des ressources déjà tirées pour ce joueur, même quand bXpOnly retient le butin ordinaire. */
 	void DropLoot(const FVector& Feet, int32 Slot, const TArray<FBSResourceAmount>& Gains);
-	/** Lâche seulement l'expérience : le premier de deux boss à tomber (son butin attend la fin du combat). */
+	/** Lâche seulement l'expérience, attirée aussitôt : un survivant chassé par un boss. */
 	void DropXp(const FVector& Feet, int32 Xp);
+	/** Premier de deux boss vaincu : son expérience et sa part (`currencies.json > sources.twin`), aussitôt ; la grande récompense attend le second. */
+	void DropForTwin(const FVector& Feet, int32 Xp, int32 Wave);
 	/** Récompense d'un boss : part aussitôt vers les joueurs. */
 	void DropForBoss(const FVector& Feet, int32 Xp, int32 Wave);
 	/** Fin de vague : prime éventuelle (bPayPrime), et tout ce qui est au sol vient aux joueurs. */
 	void FinishWave(int32 Wave, bool bPayPrime);
 
-	/** Ouvre une récompense (boss, Faille, Autel, Convoi) pour ce joueur. MinRarity vide : épique ou mieux. */
-	void OpenReward(int32 Slot, const FString& MinRarity = FString());
+	/** Ouvre une récompense (boss, Faille, Autel, Convoi) pour ce joueur. MinRarity vide : épique ou mieux ; Card : carte qui doit s'y trouver. */
+	void OpenReward(int32 Slot, const FString& MinRarity = FString(), const FString& Card = FString());
 	/**
 	 * Chute d'un boss : le directeur retient les offres de niveau, puis les rend avec OpenPending. Sans rapport avec le
 	 * réglage du joueur (SetOfferReserve), qui garde ses offres même après.
@@ -172,6 +174,8 @@ private:
 		int32 Level = 0;
 		/** Rareté minimale demandée ; vide : celle du type d'offre. */
 		FString MinRarity;
+		/** Carte qui doit y être ; vide : tirage libre. */
+		FString Card;
 		/** Tirée d'avance (coop) ; −1 : tirée à l'ouverture (solo). */
 		int32 OfferId = -1;
 		/** Déjà annoncée à l'écran actuel. */
@@ -204,7 +208,7 @@ private:
 	UMaterialInstanceDynamic* Paint(const FLinearColor& Color, bool bGlow);
 	void ClearPickups();
 
-	void QueueOffer(int32 Slot, EBSOfferKind Kind, int32 Level, const FString& MinRarity = FString());
+	void QueueOffer(int32 Slot, EBSOfferKind Kind, int32 Level, const FString& MinRarity = FString(), const FString& Card = FString());
 	void FindScreen();
 	void SendQueued();
 	void HandleCardsNeeded(EBSOfferKind Kind, int32 Level);

@@ -1,4 +1,5 @@
 #include "Data/BSBundleCheck.h"
+#include "Core/BSLangue.h"
 
 FBSBundleReport FBSBundleReport::Judge(const TArray<FBSBundleItem>& Items, bool bManifestRead)
 {
@@ -16,7 +17,7 @@ FBSBundleReport FBSBundleReport::Judge(const TArray<FBSBundleItem>& Items, bool 
 		++Out.Checked;
 		const bool bWhole = Item.bFound && (Item.Bytes < 0 || Item.FoundBytes == Item.Bytes);
 		if (bWhole) { continue; }
-		const FString Line = Item.Path + (Item.bFound ? FString(TEXT(" (abîmé)")) : FString());
+		const FString Line = Item.Path + (Item.bFound ? FString(TEXT(" ")) + BS_TR("(abîmé)") : FString());
 		if (Item.bVital) { ++Out.VitalMissing; Out.Missing.Add(Line); }
 		else { Comfort.Add(Line); }
 	}
@@ -29,12 +30,12 @@ FString FBSBundleReport::PlayerText(const FString& ReportFile, int32 MaxLines) c
 {
 	if (Verdict == EBSBundleVerdict::Whole) { return FString(); }
 	FString Text = Verdict == EBSBundleVerdict::Broken
-		? FString(TEXT("Best Slayer ne peut pas commencer : des fichiers du jeu manquent.\n\nDécompresse de nouveau l'archive entière dans un dossier vide, puis relance. Si ton antivirus a mis un fichier de côté, rends-le au jeu."))
-		: FString(TEXT("Il manque des sons ou des images à Best Slayer.\n\nTu peux jouer, mais tu n'entendras ou ne verras pas tout. Pour réparer : décompresse de nouveau l'archive entière."));
-	Text += TEXT("\n\nManquant :");
+		? BS_TR("Best Slayer ne peut pas commencer : des fichiers du jeu manquent.\n\nDécompresse de nouveau l'archive entière dans un dossier vide, puis relance. Si ton antivirus a mis un fichier de côté, rends-le au jeu.")
+		: BS_TR("Il manque des sons ou des images à Best Slayer.\n\nTu peux jouer, mais tu n'entendras ou ne verras pas tout. Pour réparer : décompresse de nouveau l'archive entière.");
+	Text += FString(TEXT("\n\n")) + BS_TR("Manquant :");
 	const int32 Shown = FMath::Min(MaxLines, Missing.Num());
 	for (int32 I = 0; I < Shown; ++I) { Text += FString(TEXT("\n- ")) + Missing[I]; }
-	if (Missing.Num() > Shown) { Text += FString(TEXT("\n… et ")) + FString::FromInt(Missing.Num() - Shown) + TEXT(" autres"); }
-	if (!ReportFile.IsEmpty()) { Text += FString(TEXT("\n\nListe complète : ")) + ReportFile; }
+	if (Missing.Num() > Shown) { Text += FString(TEXT("\n")) + BS_COUNT(Missing.Num() - Shown, "… et %d autre", "… et %d autres"); }
+	if (!ReportFile.IsEmpty()) { Text += FString(TEXT("\n\n")) + BS_SAY("Liste complète : %s", ReportFile); }
 	return Text;
 }

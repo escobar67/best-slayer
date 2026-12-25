@@ -1,4 +1,5 @@
 #include "Core/BSAwayRules.h"
+#include "Core/BSLangue.h"
 
 EBSAwayAct FBSAwayRules::Update(const FNow& Now)
 {
@@ -22,13 +23,13 @@ EBSAwayAct FBSAwayRules::Update(const FNow& Now)
 
 FString FBSAwayRules::PauseText(EBSAwayWhy Why)
 {
-	if (Why == EBSAwayWhy::Pad) { return FString(TEXT("Ta manette s'est coupée : la partie t'attend.")); }
-	if (Why == EBSAwayWhy::Window) { return FString(TEXT("Tu as quitté la fenêtre : la partie t'attend.")); }
+	if (Why == EBSAwayWhy::Pad) { return BS_TR("Ta manette s'est coupée : la partie t'attend."); }
+	if (Why == EBSAwayWhy::Window) { return BS_TR("Tu as quitté la fenêtre : la partie t'attend."); }
 	return FString();
 }
 
 FString FBSAwayRules::OnlineText(EBSAwayAct Act, EBSAwayWhy Why)
 {
-	if (Act == EBSAwayAct::PadBack) { return FString(TEXT("Manette retrouvée")); }
-	return Act == EBSAwayAct::Release && Why == EBSAwayWhy::Pad ? FString(TEXT("Manette coupée : joue au clavier")) : FString();
+	if (Act == EBSAwayAct::PadBack) { return BS_TR("Manette retrouvée"); }
+	return Act == EBSAwayAct::Release && Why == EBSAwayWhy::Pad ? BS_TR("Manette coupée : joue au clavier") : FString();
 }

@@ -1,4 +1,5 @@
 #include "UI/BSCombatHudWidget.h"
+#include "Core/BSLangue.h"
 
 #include "BSHudPaint.h"
 #include "Bosses/Astrarique/BSAstrarique.h"
@@ -15,10 +16,10 @@
 #include "Hero/BSHeroCharacter.h"
 #include "Misc/Paths.h"
 #include "Presentation/BSBossStage.h"
+#include "UI/BSHudReading.h"
 #include "UI/BSOfferScreenWidget.h"
 #include "Waves/BSWaveDirector.h"
 
-#define LOCTEXT_NAMESPACE "BestSlayerHud"
 
 using namespace BSHudPaint;
 
@@ -28,8 +29,6 @@ namespace
 	constexpr float HurtVeilS = 0.15f;
 	/** Arc de direction du coup (s). */
 	constexpr float HurtArcS = 0.6f;
-	/** Couleur du nom du boss (hud_extra.gd : Color(1, 0.85, 0.6)). */
-	const FLinearColor BossNameColor = FLinearColor(FColor(255, 217, 153));
 
 	EBSHudPhase ToHudPhase(EBSMatchPhase P)
 	{
@@ -107,11 +106,11 @@ void UBSCombatHudWidget::NativeOnInitialized()
 	}
 	if (DashKeyLabel.IsEmpty())
 	{
-		DashKeyLabel = LOCTEXT("DashKey", "Maj");
+		DashKeyLabel = FText::FromString(BS_TR("Maj"));
 	}
 	if (DashPadLabel.IsEmpty())
 	{
-		DashPadLabel = LOCTEXT("DashPad", "RB");   // settings_model.gd : dash = JOY_BUTTON_RIGHT_SHOULDER
+		DashPadLabel = FText::FromString(FString(TEXT("RB")));   // settings_model.gd : dash = JOY_BUTTON_RIGHT_SHOULDER
 	}
 	SetVisibility(ESlateVisibility::HitTestInvisible);
 }
@@ -349,11 +348,16 @@ void UBSCombatHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTi
 			// Le boss n'est annoncé qu'une fois là : la bannière part avec son vrai nom, jamais « BOSS FINAL » qui change
 			if (ABSBossBase* B = FindBoss())
 			{
+				if (!BossBar.IsActive() || BossLangue != BSLangue::Revision())
+				{
+					const FBSBossData Named = B->GetBossData();
+					BossName = FText::FromString(BSLangue::Tr(Named.Name));
+					BossEpithet = FText::FromString(BSLangue::Tr(Named.Epithet));
+					BossLangue = BSLangue::Revision();
+				}
 				if (!BossBar.IsActive())
 				{
 					const FBSBossData Data = B->GetBossData();
-					BossName = FText::FromString(Data.Name);
-					BossEpithet = FText::FromString(Data.Epithet);
 					// Entrée imposée par la partie (partie_courte.json > boss_intro_time) sinon intro_time du boss ;
 					// barre cachée pendant reveal_share de l'entrée, comme hud_extra.gd (BossArrival.reveal_time)
 					const float Intro = B->IntroTimeOverride >= 0.f ? B->IntroTimeOverride : Data.IntroTime;
@@ -424,7 +428,7 @@ int32 UBSCombatHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G
 	}
 	if (bHasDirector)
 	{
-		Layer = BossBar.IsActive() && FedPhase == EBSHudPhase::Boss ? PaintBossBar(Geo, Out, Layer + 1, S, Base, A)
+		Layer = BossBar.IsActive() && FedPhase == EBSHudPhase::Boss ? PaintBossBar(Geo, Out, Layer + 1, Base, A)
 			: PaintWaveLine(Geo, Out, Layer + 1, S, Base, A);
 		Layer = PaintBanner(Geo, Out, Layer + 1, S, Base, A);
 	}
@@ -511,13 +515,13 @@ int32 UBSCombatHudWidget::PaintVitals(const FGeometry& Geo, FSlateWindowElementL
 	// Chiffres : la vie actuelle en grand, le maximum plus discret (jamais l'information par la couleur seule)
 	const FSlateFontInfo Big = Readable(NumberFont, 32.f, S, Base);
 	const FSlateFontInfo Small = Readable(NumberFont, 22.f, S, Base);
-	const FText CurText = FText::AsNumber(Health.ShownCurrent());
+	const FText CurText = FText::FromString(BSLangue::Whole(Health.ShownCurrent()));
 	const FVector2f CurSize = Measure(CurText, Big);
 	const FLinearColor Red = Danger(Palette::HpLow);
 	const FLinearColor CurColor = Health.IsDead() ? Palette::TextDim : FMath::Lerp(Palette::Ivory, Red, HitFlash * 0.7f);
 	Text(Out, Layer, Geo, FVector2f(Left, Top), CurText, Big, WithAlpha(CurColor, A));
 	Text(Out, Layer, Geo, FVector2f(Left + CurSize.X + 6.f * S, Top + (CurSize.Y - Measure(CurText, Small).Y) * 0.72f),
-		FText::Format(LOCTEXT("HpMax", "/ {0}"), FText::AsNumber(Health.ShownMax())), Small, WithAlpha(Palette::TextDim, A));
+		FText::FromString(FString(TEXT("/ ")) + BSLangue::Whole(Health.ShownMax())), Small, WithAlpha(Palette::TextDim, A));
 	Layer += 2;
 
 	// Plaque de verre sombre + filet d'un pixel + barre d'accent cuivre sur le bord gauche (style sobre)
@@ -636,7 +640,7 @@ int32 UBSCombatHudWidget::PaintDash(const FGeometry& Geo, FSlateWindowElementLis
 		const FSlateFontInfo SecFont = Readable(NumberFont, Tuning.AbilitySecondsPx, S, Base);
 		const float Tall = static_cast<float>(SecFont.Size) * 1.333f;
 		TextCentered(Out, Layer + 5, Geo, Pos.X + Px * 0.5f, Pos.Y + (Px - Tall) * 0.5f,
-			FText::AsNumber(FMath::CeilToInt(DashSecondsLeft)), SecFont, WithAlpha(Palette::Ivory, A), 2.f);
+			FText::FromString(BSLangue::Whole(FMath::CeilToInt(DashSecondsLeft))), SecFont, WithAlpha(Palette::Ivory, A), 2.f);
 	}
 	TextCentered(Out, Layer + 5, Geo, Pos.X + Px * 0.5f, Pos.Y + Px + 4.f * S, DashLabel(),
 		Readable(BodyFont, 18.f, S, Base), WithAlpha(Palette::Ivory, 0.9f * A), 1.f);
@@ -664,23 +668,23 @@ int32 UBSCombatHudWidget::PaintWaveLine(const FGeometry& Geo, FSlateWindowElemen
 	switch (L.Kind)
 	{
 	case EBSWaveLineKind::Prepare:
-		Title = LOCTEXT("Prepare", "Prépare-toi…");
+		Title = FText::FromString(BS_TR("Prépare-toi…"));
 		if (L.Seconds >= 0)
 		{
 			Sub = ClockText(L.Seconds);
 		}
 		break;
 	case EBSWaveLineKind::Wave:
-		Title = FText::Format(LOCTEXT("WaveOf", "Vague {0} / {1}"), FText::AsNumber(L.Wave), FText::AsNumber(L.Total));
+		Title = FText::FromString(BS_SAY("Vague %d / %d", L.Wave, L.Total));
 		break;
 	case EBSWaveLineKind::BreakNext:
-		Title = FText::Format(LOCTEXT("BreakNext", "Vague suivante dans {0} s"), FText::AsNumber(L.Seconds));
+		Title = FText::FromString(BS_SAY("Vague suivante dans %d s", L.Seconds));
 		break;
 	case EBSWaveLineKind::BreakFinal:
 	case EBSWaveLineKind::Boss:
 		// Le boss arrive (avant que son acteur n'existe) : compte à rebours, puis la barre du boss prend la place
-		Title = L.Kind == EBSWaveLineKind::Boss ? LOCTEXT("BossFinal", "Boss final")
-			: FText::Format(LOCTEXT("BreakFinal", "Boss final dans {0} s"), FText::AsNumber(L.Seconds));
+		Title = L.Kind == EBSWaveLineKind::Boss ? FText::FromString(BS_TR("Boss final"))
+			: FText::FromString(BS_SAY("Boss final dans %d s", L.Seconds));
 		Color = Palette::Copper;
 		break;
 	default:
@@ -699,196 +703,17 @@ int32 UBSCombatHudWidget::PaintWaveLine(const FGeometry& Geo, FSlateWindowElemen
 	return Layer + 4;
 }
 
-int32 UBSCombatHudWidget::PaintBossBar(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Base, float A) const
+int32 UBSCombatHudWidget::PaintBossBar(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float Base, float A) const
 {
-	// hud_boss_bar.gd, en haut au centre à la place du compteur de vague (GDD Boss R1) : nom, ligne PHASE / %, barre,
-	// jauge de déséquilibre. Rien tant que le boss sort (reveal_share de son entrée)
-	if (!BossBar.IsRevealed())
-	{
-		return Layer;
-	}
-	const float Cx = Geo.GetLocalSize().X * 0.5f;
-	const float Top = SafePad.Y + 6.f * S;
-	FSlateFontInfo NameF = Readable(TitleFont, 30.f, S, Base);
-	NameF.OutlineSettings.OutlineSize = FMath::Max(FMath::RoundToInt(2.f * S), 1);
-	NameF.OutlineSettings.OutlineColor = FLinearColor(0.f, 0.f, 0.f, 0.8f);
-	const FVector2f NameSize = TextCentered(Out, Layer, Geo, Cx, Top, BossName, NameF, WithAlpha(BossNameColor, A), 2.f * S);
-	const float W = Tuning.BossBarWidthPx * S;
-	const float H = Tuning.BossBarHeightPx * S;
-	const float X0 = Cx - W * 0.5f;
-	const float StripTop = Top + NameSize.Y + 5.f * S;
-	const float Inset = 3.f * S;
-	const float InnerW = W - 2.f * Inset;
-	const FLinearColor Ivory = Palette::BossTrail;
-
-	// Ligne du dessus : PHASE II à gauche, pourcentage à droite
-	// Contour noir (hud_boss_bar.gd : draw_string_outline 4 px) : lisible sur le ciel clair comme sur les braises
-	FSlateFontInfo Strip = Readable(BodyFont, 17.f, S, Base);
-	Strip.OutlineSettings.OutlineSize = FMath::Max(FMath::RoundToInt(2.f * S), 1);
-	Strip.OutlineSettings.OutlineColor = FLinearColor(0.f, 0.f, 0.f, 0.85f);
-	if (BossBar.Anchors().Num() > 0)
-	{
-		const FText Phase = FText::Format(LOCTEXT("BossPhase", "PHASE {0}"), FText::FromString(FBSBossBarModel::Roman(BossBar.Phase())));
-		Text(Out, Layer, Geo, FVector2f(X0 + H * 0.5f, StripTop), Phase, Strip, WithAlpha(Ivory, A), 1.5f * S);
-	}
-	const FText Pct = FText::FromString(FString::Printf(TEXT("%d %%"), BossBar.Percent()));
-	// Hauteur mesurée du texte : les losanges des marques de phase ne mordent plus dedans, quelle que soit la taille choisie
-	const float Y0 = StripTop + Measure(Pct, Strip).Y + 7.f * S;
-	Text(Out, Layer, Geo, FVector2f(X0 + W - H * 0.5f - Measure(Pct, Strip).X, StripTop), Pct, Strip, WithAlpha(Ivory, A), 1.5f * S);
-	Layer += 2;
-
-	// Forme à pointes du jeu (hud_boss_bar.gd > _shape / _fill_shape) : ombre, fond, traînée, vie en dégradé chaud
-	// (couleurs par sommet), reflet haut, balayage lent, éclat de coup, tête de remplissage
-	const float Cap = H * 0.5f;
-	const float Left = X0 + Inset;
-	const TArray<FVector2f> Outer = BossShape(X0, Y0, W, H, 0.f);
-	const TArray<FVector2f> Inner = BossShape(X0, Y0, W, H, Inset);
-	auto Flat = [](const TArray<FVector2f>& Poly, const FLinearColor& C)
-	{
-		TArray<FLinearColor> Cols;
-		Cols.Init(C, Poly.Num());
-		return Cols;
-	};
-	const TArray<FVector2f> ShadowShape = BossShape(X0 - 3.f * S, Y0 - 3.f * S, W + 6.f * S, H + 6.f * S, 0.f);
-	ConvexFill(Out, Layer, Geo, ShadowShape, Flat(ShadowShape, FLinearColor(0.f, 0.f, 0.f, 0.55f * A)));
-	ConvexFill(Out, Layer + 1, Geo, Outer, Flat(Outer, WithAlpha(Palette::BossBack, A)));
-	const float Shown = BossBar.Shown();
-	const float FillW = InnerW * Shown;
-	if (BossBar.TrailRatio() > Shown + 0.0005f)
-	{
-		const TArray<FVector2f> TrailPoly = ClipX(Inner, Left + FillW, Left + InnerW * BossBar.TrailRatio());
-		ConvexFill(Out, Layer + 2, Geo, TrailPoly, Flat(TrailPoly, WithAlpha(Palette::BossTrail, 0.9f * A)));
-	}
-	if (FillW > 0.5f)
-	{
-		FLinearColor Fill = Danger(Palette::BossFill);
-		const FLinearColor TopC = Danger(Palette::BossFillTop);
-		if (BossBar.IsLow() && !bReduceMotion)
-		{
-			Fill = FMath::Lerp(Fill, TopC, 0.35f * (0.5f + 0.5f * FMath::Sin(Clock * 2.f * PI * Tuning.BossLowPulseHz)));
-		}
-		const TArray<FVector2f> FillPoly = ClipX(Inner, Left, Left + FillW);
-		// Dégradé vertical : chaud en haut, rouge au milieu, sombre en bas (par sommet ; le milieu des pointes = rouge)
-		TArray<FLinearColor> FillCols;
-		for (const FVector2f& P : FillPoly)
-		{
-			const float V = FMath::Clamp((P.Y - Y0) / FMath::Max(H, 1.f), 0.f, 1.f);
-			const FLinearColor C = V < 0.5f ? FMath::Lerp(FMath::Lerp(Fill, TopC, 0.45f), Fill, V * 2.f)
-				: FMath::Lerp(Fill, Scaled(Fill, 0.7f), (V - 0.5f) * 2.f);
-			FillCols.Add(WithAlpha(C, A));
-		}
-		ConvexFill(Out, Layer + 3, Geo, FillPoly, FillCols);
-		const float FlatL = X0 + Cap;
-		const float FlatR = FMath::Min(Left + FillW, X0 + W - Cap);
-		if (FlatR > FlatL)
-		{
-			Box(Out, Layer + 4, Geo, FVector2f(FlatL, Y0 + Inset + 1.f * S), FVector2f(FlatR - FlatL, 1.5f * S), FLinearColor(1.f, 0.85f, 0.75f, 0.55f * A));
-		}
-		if (!bReduceMotion)
-		{
-			const float Sweep = FMath::Fmod(Clock * 0.35f, 1.6f) - 0.3f;
-			const float Sx = Left + InnerW * Sweep;
-			if (Sweep > 0.f && Sx - 10.f * S > FlatL && Sx + 10.f * S < FlatR)
-			{
-				Gradient(Out, Layer + 4, Geo, FVector2f(Sx - 10.f * S, Y0 + Inset), FVector2f(20.f * S, H - 2.f * Inset), true,
-					{{0.f, FLinearColor(1.f, 1.f, 1.f, 0.f)}, {0.5f, FLinearColor(1.f, 1.f, 1.f, 0.12f * A)}, {1.f, FLinearColor(1.f, 1.f, 1.f, 0.f)}});
-			}
-		}
-		const float Flash = BossBar.HitFlash();
-		if (Flash > 0.001f)
-		{
-			ConvexFill(Out, Layer + 4, Geo, FillPoly, Flat(FillPoly, FLinearColor(1.f, 1.f, 1.f, 0.35f * Flash * A)));
-		}
-		if (BossBar.IsFilling())
-		{
-			// Remplissage d'entrée : tête lumineuse qui court sur la barre
-			const FVector2f HeadPos(Left + FillW - 1.5f * S, Y0 + Inset);
-			const FVector2f HeadSize(3.f * S, H - 2.f * Inset);
-			Box(Out, Layer + 5, Geo, HeadPos, HeadSize, FLinearColor(1.f, 0.95f, 0.85f, 0.95f * A));
-			Glow(Out, Layer + 5, Geo, HeadPos, HeadSize, 8.f * S, WithAlpha(Palette::BossFillTop, 0.35f * A));
-		}
-	}
-	// Graduations tous les 10 % (entre les pointes), cadre à pointes
-	for (int32 I = 1; I < 10; ++I)
-	{
-		const float Tx = Left + InnerW * I * 0.1f;
-		if (Tx > X0 + Cap && Tx < X0 + W - Cap)
-		{
-			Box(Out, Layer + 5, Geo, FVector2f(Tx, Y0 + H - Inset - 4.f * S), FVector2f(FMath::Max(1.f, S), 4.f * S), FLinearColor(0.f, 0.f, 0.f, 0.45f * A));
-		}
-	}
-	TArray<FVector2f> FramePts = Outer;
-	FramePts.Add(Outer[0]);
-	Lines(Out, Layer + 6, Geo, FramePts, FMath::Max(1.5f * S, 1.f), WithAlpha(Palette::BossFrame, A));
-	// La vie est peinte des couches 3 à 5, les marques de phase de 7 à 9
-	BossGuard(Out, Layer + 6, Geo, X0, Y0, W, H, Inset, S, BossBar, Tuning.BossGuardHatchPx, A);
-	// Marques de phase : trait + losanges en haut et en bas ; éteintes une fois franchies ; anneau qui éclate au passage
-	const TArray<float>& Anchors = BossBar.Anchors();
-	for (int32 I = 0; I < Anchors.Num(); ++I)
-	{
-		const float Mx = X0 + Inset + InnerW * Anchors[I];
-		const bool bCrossed = I < BossBar.Phase() - 1;
-		const FLinearColor Col = bCrossed ? FLinearColor(0.35f, 0.32f, 0.3f, 0.9f) : Ivory;
-		Box(Out, Layer + 7, Geo, FVector2f(Mx - 2.f * S, Y0 + 1.f * S), FVector2f(4.f * S, H - 2.f * S), FLinearColor(0.f, 0.f, 0.f, 0.7f * A));
-		Box(Out, Layer + 7, Geo, FVector2f(Mx - 1.f * S, Y0 + 1.f * S), FVector2f(2.f * S, H - 2.f * S), WithAlpha(Col, A));
-		for (const float Yy : {Y0, Y0 + H})
-		{
-			Diamond(Out, Layer + 8, Geo, FVector2f(Mx, Yy), 6.f * S, 0.f, FLinearColor(0.f, 0.f, 0.f, 0.8f * A));
-			Diamond(Out, Layer + 9, Geo, FVector2f(Mx, Yy), 4.5f * S, 0.f, WithAlpha(bCrossed ? Col : FMath::Lerp(Palette::BossFill, Ivory, 0.6f), A));
-		}
-		const float Burst = BossBar.MarkerBurst(I);
-		if (Burst > 0.f)
-		{
-			const float K = 1.f - Burst;
-			Diamond(Out, Layer + 9, Geo, FVector2f(Mx, Y0 + H * 0.5f), FMath::Lerp(6.f, 40.f, K) * S, 2.5f * S,
-				WithAlpha(FMath::Lerp(Palette::BossFill, FLinearColor::White, 0.4f), Burst * A));
-		}
-	}
-	BossGuardLabel(Out, Layer + 10, Geo, X0, Y0, W, H, S, BossBar, Readable(TitleFont, 15.f, S, Base), A);
-	return PaintStagger(Geo, Out, Layer + 12, S, Base, A, Y0 + H + 14.f * S);
-}
-
-int32 UBSCombatHudWidget::PaintStagger(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Base, float A, float Top) const
-{
-	// Jauge de déséquilibre (hud_extra.gd, hud.json > boss_stagger) : « Déséquilibre » + barre ivoire ; blanc pur et
-	// « ÉTOURDI » pendant l'étourdissement, la fenêtre où frapper
-	const float Cx = Geo.GetLocalSize().X * 0.5f;
-	FSlateFontInfo Label = Readable(BodyFont, Tuning.StaggerLabelPx, S, Base);
-	Label.OutlineSettings.OutlineSize = FMath::Max(FMath::RoundToInt(1.5f * S), 1);
-	Label.OutlineSettings.OutlineColor = FLinearColor(0.f, 0.f, 0.f, 0.85f);
-	const FText Caption = LOCTEXT("Stagger", "Déséquilibre");
-	const FVector2f CapSize = Measure(Caption, Label);
-	const float W = Tuning.StaggerWidthPx * S;
-	const float H = FMath::Max(Tuning.StaggerHeightPx * S, 3.f);
-	const float Gap = 8.f * S;
-	const float RowW = CapSize.X + Gap + W;
-	const float X = Cx - RowW * 0.5f;
-	const float RowH = FMath::Max(CapSize.Y, H);
-	Text(Out, Layer, Geo, FVector2f(X, Top + (RowH - CapSize.Y) * 0.5f), Caption, Label, WithAlpha(Palette::Ivory, 0.9f * A), 1.f);
-	const float Bx = X + CapSize.X + Gap;
-	const float By = Top + (RowH - H) * 0.5f;
-	Box(Out, Layer, Geo, FVector2f(Bx - 1.f * S, By - 1.f * S), FVector2f(W + 2.f * S, H + 2.f * S), FLinearColor(0.f, 0.f, 0.f, 0.6f * A));
-	Box(Out, Layer + 1, Geo, FVector2f(Bx, By), FVector2f(W, H), WithAlpha(Palette::BossBack, 0.9f * A));
-	const bool bStun = BossBar.IsStunned();
-	const float R = BossBar.StaggerRatio();
-	if (R > 0.f)
-	{
-		Box(Out, Layer + 2, Geo, FVector2f(Bx, By), FVector2f(W * R, H), WithAlpha(bStun ? FLinearColor::White : Palette::BossTrail, A));
-		if (bStun)
-		{
-			const float Pulse = bReduceMotion ? 0.6f : 0.5f + 0.5f * FMath::Sin(Clock * 2.f * PI * 3.f);
-			Glow(Out, Layer + 2, Geo, FVector2f(Bx, By), FVector2f(W, H), 8.f * S, FLinearColor(1.f, 1.f, 1.f, 0.35f * Pulse * A));
-		}
-	}
-	Frame(Out, Layer + 3, Geo, FVector2f(Bx, By), FVector2f(W, H), FMath::Max(1.f, S), WithAlpha(Palette::BossFrame, 0.7f * A));
-	if (bStun)
-	{
-		FSlateFontInfo StunF = Readable(TitleFont, 20.f, S, Base);
-		StunF.OutlineSettings.OutlineSize = FMath::Max(FMath::RoundToInt(2.f * S), 1);
-		StunF.OutlineSettings.OutlineColor = FLinearColor(0.f, 0.f, 0.f, 0.85f);
-		TextCentered(Out, Layer + 3, Geo, Cx, Top + RowH + 4.f * S, LOCTEXT("Stunned", "ÉTOURDI"), StunF, WithAlpha(FLinearColor::White, A), 2.f * S);
-	}
-	return Layer + 4;
+	// La barre de la partie, à la même place : ce qu'on apprend à l'entraînement sert ensuite
+	FBSRunHudBoss Bar = FBSRunHudBoss::From(BossName.ToString(), Tuning);
+	Bar.Top += SafePad.Y / FMath::Max(Base * HudScale, 0.01f);
+	Bar.Fill = FBSHudReading::Ink(Danger(Palette::BossFill));
+	Bar.FillTop = FBSHudReading::Ink(Danger(Palette::BossFillTop));
+	Bar.bReduceMotion = bReduceMotion;
+	Bar.Clock = Clock;
+	float Bottom = 0.f;
+	return FBSHudReading::PaintBoss(Out, Layer, Geo, Bar, BossBar, A, A, HudScale, BossText, Bottom);
 }
 
 int32 UBSCombatHudWidget::PaintBanner(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Base, float A) const
@@ -905,33 +730,33 @@ int32 UBSCombatHudWidget::PaintBanner(const FGeometry& Geo, FSlateWindowElementL
 	switch (B.Kind)
 	{
 	case EBSBannerKind::WaveStart:
-		Title = FText::Format(LOCTEXT("BannerWave", "VAGUE {0}"), FText::AsNumber(B.Wave));
+		Title = FText::FromString(BS_SAY("VAGUE %d", B.Wave));
 		break;
 	case EBSBannerKind::LastWave:
-		Title = FText::Format(LOCTEXT("BannerWave", "VAGUE {0}"), FText::AsNumber(B.Wave));
-		Sub = LOCTEXT("BannerLastWave", "Dernière vague avant le boss !");
+		Title = FText::FromString(BS_SAY("VAGUE %d", B.Wave));
+		Sub = FText::FromString(BS_TR("Dernière vague avant le boss !"));
 		break;
 	case EBSBannerKind::BossIncoming:
 		// Nom en grand et épithète dessous (la barre du haut porte déjà le nom : pas de « Boss final » répété)
-		Title = BossName.IsEmpty() ? LOCTEXT("BannerBoss", "BOSS FINAL") : FText::FromString(BossName.ToString().ToUpper());
+		Title = BossName.IsEmpty() ? FText::FromString(BS_TR("BOSS FINAL")) : FText::FromString(BSLangue::Upper(BossName.ToString()));
 		Sub = BossEpithet;
 		Color = Palette::Copper;
 		Line = Palette::Copper;
 		break;
 	case EBSBannerKind::BossPhase:
 		// Carte de phase (hud_boss_show.gd > show_phase) : nom du boss, « PHASE II » en grand
-		Title = FText::Format(LOCTEXT("BannerPhase", "PHASE {0}"), FText::FromString(FBSBossBarModel::Roman(B.Wave)));
+		Title = FText::FromString(BS_SAY("PHASE %s", FBSBossBarModel::Roman(B.Wave)));
 		Sub = BossName;
 		Color = Palette::Copper;
 		Line = Palette::Copper;
 		break;
 	case EBSBannerKind::Victory:
-		Title = LOCTEXT("BannerVictory", "VICTOIRE");
+		Title = FText::FromString(BS_TR("VICTOIRE"));
 		Color = Palette::Gold;
 		Line = Palette::Gold;
 		break;
 	case EBSBannerKind::Defeat:
-		Title = LOCTEXT("BannerDefeat", "DÉFAITE");
+		Title = FText::FromString(BS_TR("DÉFAITE"));
 		Color = Palette::TextDim;
 		break;
 	default:
@@ -966,4 +791,3 @@ int32 UBSCombatHudWidget::PaintBanner(const FGeometry& Geo, FSlateWindowElementL
 	return Layer + 4;
 }
 
-#undef LOCTEXT_NAMESPACE

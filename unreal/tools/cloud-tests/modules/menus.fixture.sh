@@ -55,8 +55,8 @@ data = os.path.join(repo, "assets", "data")
 files = ["hud.json", "arena_maps.json", "arena_waves.json", "meta.json", "alpha.json", "tutorial.json", "data_manifest.json"] + sorted("heroes/" + f for f in os.listdir(data + "/heroes") if f.endswith(".json"))
 src = {n: os.path.join(data, n) for n in files}
 # Cartes et mutateurs du Foyer : données réglées pour Unreal (Data/reglages par-dessus assets/data)
-for n in ("loot_items.json", "mutators.json"): src[n] = os.path.join(os.path.dirname(dst), "reglages-menus", n)
-src["card_art.json"] = os.path.join(repo, "assets/ui/cards/card_art.json"); src["map_art.json"] = os.path.join(repo, "assets/ui/maps/map_art.json"); src["credits.json"] = os.path.join(repo, "assets/ui/credits.json")
+for n in ("loot_items.json", "mutators.json", "ui/cards/card_art.json", "ui/maps/map_art.json"): src[os.path.basename(n)] = os.path.join(os.path.dirname(dst), "reglages-menus", n)
+src["credits.json"] = os.path.join(repo, "assets/ui/credits.json")
 with open(dst, "w", encoding="utf-8") as f:
     f.write("// Généré par modules/menus.fixture.sh : ne pas modifier.\n#pragma once\n#include <map>\n#include <string>\n#include <vector>\nnamespace BSMenuFixture {\nstruct FEntry { const char* Key; float Number; const char* Text; };\n")
     f.write("inline const std::map<std::string, std::vector<FEntry>>& Files() { static const std::map<std::string, std::vector<FEntry>> M = {\n")
@@ -65,7 +65,12 @@ with open(dst, "w", encoding="utf-8") as f:
         f.write(f"{{{c(n)}, {{\n" + "".join(f"{{{c(k)}, {v!r}f, {c(t) if t is not None else 'nullptr'}}},\n" for k, v, t in out) + "}},\n")
     f.write("}; return M; }\n")
     f.write("inline const char* Hearth() { return\n" + "\n".join(c(l) for l in open(os.path.join(repo, "unreal/BestSlayer/Data/foyer.json"), encoding="utf-8")) + "; }\n")
-    f.write("inline const char* Po() { return\n" + "\n".join(c(l) for l in open(os.path.join(repo, "assets/i18n/fr.po"), encoding="utf-8")) + "; }\n")
+    # Textes comme le jeu les lit (BSLangueLoader) : fichier commun, puis ajouts d'Unreal dans l'ordre des noms
+    for fn, lang in (("Po", "fr"), ("PoEn", "en")):
+        own = os.path.join(repo, "unreal/BestSlayer/Data/reglages/i18n", lang)
+        paths = [os.path.join(repo, "assets/i18n", lang + ".po")] + [os.path.join(own, n) for n in sorted(os.listdir(own)) if n.endswith(".po")]
+        lines = [l for p in paths for l in open(p, encoding="utf-8").read().split("\n") + ["", ""]]
+        f.write(f"inline const char* {fn}() {{ return\n" + "\n".join(c(l + "\n") for l in lines) + "; }\n")
     f.write("inline const std::vector<std::vector<const char*>>& Licenses() { static const std::vector<std::vector<const char*>> M = {\n")
     for l in json.load(open(src["credits.json"], encoding="utf-8"))["license_files"]:
         lines = open(os.path.join(repo, l["path"].replace("res://", "")), encoding="utf-8").read().split("\n")
@@ -73,10 +78,11 @@ with open(dst, "w", encoding="utf-8") as f:
     f.write("}; return M; }\n")
     f.write("struct FSize { int W; int H; };\ninline const std::map<std::string, FSize>& Images() { static const std::map<std::string, FSize> M = {\n")
     ui = os.path.join(repo, "assets/ui")
-    forge = os.path.join(repo, "unreal/BestSlayer/Data/forge")
-    for n in sorted(os.listdir(forge)):
-        s = size(os.path.join(forge, n)) if n.endswith(".png") else None
-        if s: f.write(f"{{{c('../../unreal/BestSlayer/Data/forge/' + n)}, {{{s[0]}, {s[1]}}}}},\n")
+    for lot in ("forge", "cards", "maps"):
+        own = os.path.join(repo, "unreal/BestSlayer/Data", lot)
+        for n in sorted(os.listdir(own)):
+            s = size(os.path.join(own, n)) if n.endswith((".png", ".jpg")) else None
+            if s: f.write(f"{{{c('../../unreal/BestSlayer/Data/' + lot + '/' + n)}, {{{s[0]}, {s[1]}}}}},\n")
     for d, _, names in sorted(os.walk(ui)):
         for n in sorted(names):
             if n.endswith((".png", ".jpg")):

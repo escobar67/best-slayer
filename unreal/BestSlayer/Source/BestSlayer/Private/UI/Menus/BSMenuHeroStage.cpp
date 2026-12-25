@@ -1,15 +1,7 @@
 #include "UI/Menus/BSMenuHeroStage.h"
+#include "Core/BSLangue.h"
 
 #include "UI/Menus/BSMenuDraw.h"
-
-namespace BSMenuHeroStageDetail
-{
-	/** Emblème peint de la pièce : emblem_<héros>.png pour l'attaque, puis _skill, _passive, _ultimate. */
-	FString Emblem(const FString& Hero, const FString& Piece)
-	{
-		return FString(TEXT("cards/emblem_")) + Hero + FString(TEXT("_")) + Piece + FString(TEXT(".png"));
-	}
-}
 
 void BSMenuHeroStage::BuildTiles(TArray<FBSMenuItem>& Out, const FBSMenuCatalog& Catalog, const FString& Chosen, float Width)
 {
@@ -104,12 +96,12 @@ void BSMenuHeroStage::PaintTile(IBSMenuCanvas& C, const FBSMenuItem& It, const F
 	C.Box({R.X, R.Y, 3.f, R.H}, H.Color.WithA(0.3f + 0.65f * G));
 	if (IsNarrow(C.Width()))
 	{
-		// Vignette : le visage plein cadre, le nom posé en bas, sur deux lignes s'il le faut
+		// Vignette : le visage plein cadre, le nom posé en bas, sur trois lignes au plus
 		C.Image(H.Art, {R.X + 3.f, R.Y + 1.f, R.W - 4.f, R.H - 2.f}, H.FaceUv, FBSMenuColor{1.f, 1.f, 1.f, H.bLocked ? 0.4f : 0.62f + 0.38f * G});
 		C.Gradient({R.X + 3.f, R.Y + R.H * 0.4f, R.W - 4.f, R.H * 0.6f - 1.f}, false, {{0.f, InkGround.WithA(0.f)}, {1.f, InkGround.WithA(0.95f)}});
 		const FBSMenuTextStyle Name = BSMenuDraw::Strong(20.f, Ink.WithA(0.75f + 0.25f * G));
-		const int32 Rows = FMath::Min(C.Wrap(H.Name, Name, R.W - 24.f).Num(), 2);
-		C.Paragraph(R.X + 14.f, R.Bottom() - 14.f - 23.f * static_cast<float>(Rows - 1), R.W - 24.f, H.Name, Name, 23.f, 2);
+		const int32 Rows = FMath::Min(C.Wrap(H.Name, Name, R.W - 24.f).Num(), 3);
+		C.Paragraph(R.X + 14.f, R.Bottom() - 14.f - 23.f * static_cast<float>(Rows - 1), R.W - 24.f, H.Name, Name, 23.f, 3);
 		if (It.bOn) { C.Frame(R, 2.f, SteelLight.WithA(0.9f)); }
 		return;
 	}
@@ -154,12 +146,12 @@ void BSMenuHeroStage::PaintSheet(IBSMenuCanvas& C, const FBSMenuRect& R, const F
 		}
 		return;
 	}
-	BSMenuDraw::Section(C, X, Y, W, FString(TEXT("Kit")));
+	BSMenuDraw::Section(C, X, Y, W, BS_TR("Kit"));
 	Y += 18.f;
 	for (const FBSMenuKitPiece& Piece : H.Kit)
 	{
 		C.Box({X, Y, 64.f, 64.f}, FBSMenuColor{0.f, 0.f, 0.f, 0.4f});
-		C.Image(BSMenuHeroStageDetail::Emblem(H.Id, Piece.Piece), {X + 2.f, Y + 2.f, 60.f, 60.f}, {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{});
+		C.Image(Piece.Art, {X + 2.f, Y + 2.f, 60.f, 60.f}, {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{});
 		C.Frame({X, Y, 64.f, 64.f}, 1.f, H.Color.WithA(0.45f));
 		const float TX = X + 84.f;
 		C.TextFit(TX, Y + 25.f, W - 84.f - 118.f, Piece.Name, BSMenuDraw::Title(29.f), 22.f);

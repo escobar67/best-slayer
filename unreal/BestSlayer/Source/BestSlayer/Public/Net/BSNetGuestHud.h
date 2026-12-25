@@ -65,6 +65,8 @@ public:
 	/** Part gardée pendant un coup de boss : niveau, ressources et objets attendent. */
 	float StillAlpha() const { return Reading.Still(); }
 	FBSRunHudGaugeLayout GaugeLayout() const;
+	/** Plaques du haut de l'écran, que les barres d'ennemis laissent libres. */
+	const TArray<FBSMenuRect>& TopPlates() const { return Reading.TopPlates(); }
 	bool WantsOfferReserve() const { return bOfferReserve; }
 	void SetCovered(float Share) { Covered = Share; }
 
@@ -120,7 +122,7 @@ private:
 	void WatchSight(const FBSNetGuestWorld& World, bool bDown, float Dt);
 	bool IsFoeAimed(const UBSMatchHeroRig& Rig) const;
 	void WatchThreats(const FBSNetGuestWorld& World, bool bDown);
-	void Feed(int32 Index, const TCHAR* Name, const TCHAR* ActionId, float ReadyShare, bool bGauge, float Dt);
+	void Feed(int32 Index, const FString& Name, const TCHAR* ActionId, float ReadyShare, bool bGauge, float Dt);
 	float HudAlpha() const { return Fade.Alpha() * HudOpacity * ShownK * (1.f - Entry.Bands) * (1.f - Covered); }
 	FLinearColor Danger(const FLinearColor& C) const;
 
@@ -136,8 +138,7 @@ private:
 	int32 PaintTop(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const FBSNetGuestWorld& World, float& OutBottom) const;
 	/** Jauge du convoi et ce qu'elle demande ; rend le bas du dessin. */
 	float PaintEscort(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Top, const FBSNetGuestWorld& World) const;
-	int32 PaintBossBar(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float& OutBottom) const;
-	int32 PaintStagger(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Top) const;
+	int32 PaintBossBar(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float& OutBottom) const;
 	int32 PaintBanners(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const FBSNetGuestWorld& World, float Above) const;
 	/** Étal du Marchand Louche, ou invite d'interaction : ce que ce joueur a au contact. */
 	int32 PaintStall(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const FBSNetGuestWorld& World) const;

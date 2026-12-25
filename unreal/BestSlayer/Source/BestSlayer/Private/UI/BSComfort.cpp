@@ -11,6 +11,8 @@ void BSComfort::Set(const FBSComfort& Now)
 {
 	BSComfortDetail::Current = Now;
 	BSComfortDetail::Current.TextScale = FMath::Clamp(Now.TextScale, TextMin, TextMax);
+	BSComfortDetail::Current.HudScale = FMath::Clamp(Now.HudScale, HudMin, HudMax);
+	BSComfortDetail::Current.HudOpacity = FMath::Clamp(Now.HudOpacity, HudFaint, 1.f);
 }
 
 float BSComfort::Grown(float Px, float TextScale)

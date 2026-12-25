@@ -9,6 +9,7 @@
 #include "Enemies/BSEnemyRules.h"
 #include "Enemies/BSLateAttack.h"
 #include "Enemies/BSSeparation.h"
+#include "Enemies/BSSurvivorExit.h"
 #include "Enemies/BSTargetSelector.h"
 #include "GameFramework/Character.h"
 #include "BSEnemyBase.generated.h"
@@ -62,6 +63,7 @@ enum class EBSEnemyGait : uint8 { Still, Forward, Back, Left, Right, TurnLeft, T
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FBSEnemyPhaseChanged, ABSEnemyBase*, Enemy, EBSEnemyPhase, NewPhase);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FBSEnemyDied, ABSEnemyBase*, Enemy, bool, bKilledByHero);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSEnemyLeft, ABSEnemyBase*, Enemy);
 
 /**
  * Base des ennemis de la partie courte (GDD IA ennemie ; repris de enemy_base.gd).
@@ -155,6 +157,8 @@ public:
 
 	UPROPERTY(BlueprintAssignable) FBSEnemyPhaseChanged OnPhaseChanged;
 	UPROPERTY(BlueprintAssignable) FBSEnemyDied OnDied;
+	/** Il cède l'arène à un boss, vivant : jamais suivi de OnDied, donc ni gerbe, ni cri, ni élimination. */
+	UPROPERTY(BlueprintAssignable) FBSEnemyLeft OnLeft;
 
 	/** Vrai si l'acteur est un héros (pour le crédit des morts : XP, récompenses). */
 	static bool IsHero(const AActor* Actor);
@@ -164,7 +168,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") EBSEnemyPhase GetPhase() const { return Phase; }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") float GetHealth() const { return Health; }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") float GetMaxHealth() const { return MaxHealth; }
-	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") bool IsDead() const { return Phase == EBSEnemyPhase::Dead; }
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") bool IsDead() const { return Phase == EBSEnemyPhase::Dead || bLeftArena; }
 
 	/** Corps affiché, lu à chaque image par UBSEnemyBody, même après la mort : hauteur ajoutée au maillage (cm). Sans effet sur les règles. */
 	virtual float StepBodyLift(float Dt) { return 0.f; }
@@ -231,6 +235,26 @@ public:
 	bool HasRoomAt(const FVector& Feet) const;
 	/** Le Permutant change deux ennemis de place : le corps saute d'un coup, sans traverser personne. */
 	void JumpTo(const FVector& Feet);
+
+	/** Un boss arrive : il cède l'arène (BSSurvivorExit). Ses attaques, ses annonces et sa mèche s'arrêtent à l'instant. */
+	void BeginExit(const FBSSurvivorExit& Route);
+	bool IsLeaving() const { return Exit.IsOn(); }
+	/** Le même départ chez un invité, à l'instant où l'hôte l'annonce : Route part de ses pieds. */
+	void ShowLeaving(const FBSSurvivorExit& Route);
+	/** Parti vivant : hors des règles (IsDead), sans mort ni élimination. Son corps finit seulement sa sortie. */
+	bool HasLeft() const { return bLeftArena; }
+	/** Une image de sa sortie, une fois parti. */
+	void StepGone(float Dt);
+	/** Un boss arrive (écran d'un invité) : ses annonces s'effacent et ses jambes pourront courir, comme chez l'hôte. */
+	void FeelBoss(const FBSExitTuning& Retreat) { StrideMax = Retreat.Pace; DropOmens(); }
+	/** En fuite : jusqu'où sa foulée accélère (fois sa marche) ; 0 : réglage habituel. */
+	float GetStrideMax() const { return StrideMax; }
+	/** Sa sortie : allure du corps lue par la présentation. */
+	const FBSSurvivorExit& GetExit() const { return Exit; }
+	float GetExitTime() const { return ExitT; }
+	/** Garde d'un boss qui fait son entrée : au garde-à-vous, tournée vers le héros, elle ne frappe pas. Un coup de héros la réveille. */
+	void StandGuard(bool bOn) { bStandGuard = bOn; }
+	bool IsOnGuard() const { return bStandGuard; }
 
 	/** Étourdit (s) : interrompt tout, prolongé par un nouvel étourdissement. */
 	void Stun(float Seconds);
@@ -313,6 +337,8 @@ protected:
 
 	/** Fin de chaque pas d'IA d'un ennemi vivant : ce qui vit à côté du cerveau (fissures ouvertes du Fissureur). */
 	virtual void OnStep(float Dt) {}
+	/** Il cède l'arène : ce qu'il a posé hors de son corps (fissures, soins en cours) s'éteint. Appelé au début de la sortie, puis au départ. */
+	virtual void OnExitBegun() {}
 
 	/** Héros à portée de Center (corps qui touche la sphère de RadiusCm) ; ni ennemis, ni boss. */
 	TArray<AActor*> HeroesNear(const FVector& Center, float RadiusCm) const;
@@ -497,6 +523,19 @@ private:
 	FName OmenKey() const;
 	float BelowArenaTime = 0.f;
 	float HealedTotal = 0.f;
+
+	FBSSurvivorExit Exit;
+	float ExitT = 0.f;
+	float LastShiver = 0.f;
+	float StrideMax = 0.f;
+	bool bStandGuard = false;
+	bool bLeftArena = false;
+	/** Taille et cap du corps au moment où il s'en va. */
+	FVector GoneScale = FVector(1.0, 1.0, 1.0);
+	FRotator GoneFacing = FRotator::ZeroRotator;
+	void StepExit(float Dt);
+	void DropOmens();
+	void Leave(const FBSSurvivorExit& Route);
 
 	void CheckWallSlam();
 	bool StepLate(const FBSEnemySense& Sense, float Dt, IBSEnemyDice& Dice, FBSEnemyIntent& Out);

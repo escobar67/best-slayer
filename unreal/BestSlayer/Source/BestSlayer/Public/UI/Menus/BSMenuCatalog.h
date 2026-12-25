@@ -12,6 +12,8 @@ struct FBSMenuKitPiece
 	FString Label;
 	FString Name;
 	FString Text;
+	/** Emblème peint de la pièce, relatif à assets/ui. */
+	FString Art;
 };
 
 struct FBSMenuStatBar
@@ -79,6 +81,8 @@ struct FBSMenuTrial
 	int32 Stamps = 1;
 	/** Elle retire les vies de réserve : sans objet quand la difficulté n'en laisse aucune. */
 	bool bNeedsLives = false;
+	/** À plusieurs, quand la règle s'y lit autrement ; vide : le même texte. */
+	FString TeamText;
 };
 
 /** Texte d'une carte (« carte:id ») ou d'un mutateur (« mutateur:id »). */
@@ -229,6 +233,8 @@ struct BESTSLAYER_API FBSMenuCatalog
 	TArray<FBSMenuObjective> Objectives;
 	TArray<FBSMenuTrial> Trials;
 	TArray<FBSMenuHearthNote> HearthNotes;
+	/** Image d'une carte qui n'a pas la sienne. */
+	FString CardFallback = FString(TEXT("cards/emblem_defaut.png"));
 	int32 RankMax = 50;
 	float RankBase = 100.f;
 	float RankExponent = 1.5f;
@@ -246,6 +252,8 @@ struct BESTSLAYER_API FBSMenuCatalog
 	FString HearthNote(const FString& Kind, const FString& Target) const;
 	/** Illustration d'un palier : emblème de la carte ou vignette de l'arène ; vide : il n'en a pas. */
 	FString HearthArt(const FString& Kind, const FString& Target) const;
+	/** Images des épreuves du Banc, à lire avant de l'ouvrir. */
+	TArray<FString> TrialArt() const;
 };
 
 namespace BSMenuCatalog

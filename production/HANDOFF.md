@@ -11,6 +11,19 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-25 (Claude, fil « Pousser le jeu plus loin, sans PC ») : **« Ton tueur », retouches du second relecteur** (suite de la PR 570). Écran de fin : la
+  règle pour le battre et la carte qu'il garde, les deux. Carte déjà au maximum : l'annonce ne promet plus de la reprendre. Retour au plus tôt vague 5
+  (`Data/foyer.json > bourreau > vague_min`). L'offre de revanche et sa relance tirent dans leur flux `payback`, sans Unique : les offres suivantes restent
+  celles de la graine. Pause : une seule ligne s'il est aussi le seul nouvel ennemi. Losange de la carte volée à la couleur de sa rareté, cadre toujours or.
+  Mode court (« tranche ») : son retour est ramené deux vagues avant la fin, il vient donc aussi dans ces parties (test `ModeCourt`, 24 graines).
+  Test `BestSlayer.Bourreau.HasardAPart`. Le PC attend toujours les mêmes points que l'entrée suivante.
+- 2026-12-25 (Claude, fil « Pousser le jeu plus loin, sans PC ») : **« Ton tueur » dans la version Unreal** (nom de code « bourreau »). Le dernier ennemi
+  normal ou Élite qui te tue en solo garde ta carte la plus rare (au plus super rare) ; il revient une fois dans la partie suivante, à la place d'une Élite et
+  sans être plus fort. Le tuer rouvre une offre de trois cartes dont la tienne. Règle pure : `Core/BSNemesis.h`, réglages `Data/foyer.json > bourreau`
+  (bloc absent : tout est éteint), partie : `Match/BSMatchDirectorNemesis.cpp`, image : `Enemies/BSNemesisFx.cpp`. Rien en coop, duel, entraînement, graine
+  saisie, abandon. Aucun tirage de la graine ne change. Aussi : les modules de test `economie` et `equilibre` ne se liaient plus (fichiers manquants), réparés.
+  Preuves : `production/qa/evidence/unreal-ton-bourreau-2026-12-25/` (rendus hors moteur). **Attend le PC** : compilation, carte et étiquette en foule,
+  vol de la carte puis offre, sons, pause.
 - 2026-12-24 (Claude, fil « Porter les modèles 3D vers Unreal ») : **Rempart de Brèche en blocs de grès sculptés** (R83 à R85, seconde PR après la 566).
   `unreal/tools/blender/rempart_profile.py` relève le contour de la vitrine (creusé côté héros, recouvrement 0,86, silhouette validée par le contrôle AAA
   avant texture) dans `rempart_profile.json` ; `hero_weapons.py breche` bâtit voussoirs biseautés, noyau plein derrière les joints, bloc de gemme, bandeau,

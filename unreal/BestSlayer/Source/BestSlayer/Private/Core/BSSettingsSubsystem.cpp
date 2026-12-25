@@ -1,4 +1,5 @@
 #include "Core/BSSettingsSubsystem.h"
+#include "Core/BSLangueLoader.h"
 
 #include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
@@ -61,6 +62,8 @@ namespace BSSettingsSubsystemDetail
 	{
 		FBSComfort Out = BSComfort::Get();
 		Out.TextScale = Now.TextScale;
+		Out.HudScale = static_cast<float>(Now.HudScale);
+		Out.HudOpacity = static_cast<float>(Now.HudOpacity);
 		Out.bContrast = Now.bHighContrast;
 		Out.KeyArt = static_cast<EBSKeyArt>(FMath::Clamp(Now.KeyArt, 0, 3));
 		Out.bHoldToggle = Now.bHoldToggle;
@@ -155,6 +158,7 @@ void UBSSettingsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	// Premier lancement ou fichier perdu : la fenêtre et la qualité gardées par Unreal ne sont plus celles des options
 	bVideoPending = !bFound || Store->WasDamaged();
 	Shown = Store->Get();
+	BSLangueLoader::Apply(GetLanguage()); // avant le premier écran : jamais une image dans l'autre langue
 	FBSHitstopModel::bAllowed = Shown.bHitstop;
 	BSSettingsSubsystemDetail::ApplyComfort(Shown);
 	KnownLayout = GetLayout();
@@ -278,6 +282,7 @@ void UBSSettingsSubsystem::HandleChanged(EBSSettingsPart Part)
 	const FBSGameSettings Before = Shown;
 	const FBSGameSettings& Now = Store->Get();
 	Shown = Now;
+	BSLangueLoader::Apply(GetLanguage());
 	FBSHitstopModel::bAllowed = Now.bHitstop;
 	BSSettingsSubsystemDetail::ApplyComfort(Now);
 	if (BSHasPart(Part, EBSSettingsPart::Video) && !bApplying)
@@ -321,6 +326,7 @@ void UBSSettingsSubsystem::ApplyAudio(const UWorld& World) const
 	Bus(TEXT("Ambiance"), S.Ambience);
 	Bus(TEXT("Voix"), General * S.Voices);
 	Bus(TEXT("Interface"), General * S.Interface);
+	Audio->SetListening(S.bMono, S.bNight);
 }
 
 void UBSSettingsSubsystem::SetSoundShare(const UWorld& World, float Share)
@@ -484,7 +490,7 @@ FIntPoint UBSSettingsSubsystem::WindowSize()
 
 FString UBSSettingsSubsystem::GetLanguage() const
 {
-	return BSSaveJson::FromUtf8(BSSettingsModel::LanguageOf(Store->Get().Language, BSSaveJson::ToUtf8(FPlatformMisc::GetDefaultLocale())));
+	return BSSaveJson::FromUtf8(BSSettingsModel::LanguageOf(Store->Get().Language, BSSaveJson::ToUtf8(BSLangueLoader::OfThisPc())));
 }
 
 void UBSSettingsSubsystem::ApplyVideo()

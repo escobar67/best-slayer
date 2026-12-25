@@ -35,6 +35,9 @@ struct FBSHearthReport
 	bool bValid = false;
 	/** « un Tireur » ; vide après une victoire. */
 	std::string KillerName;
+	/** « Ton bourreau » : nom français de la carte qu'il garde, et fois où il a gagné ; vide et 0 : la partie n'a rien changé. */
+	std::string Stolen;
+	int32 Beaten = 0;
 	/** Aucune braise n'a pris : vagues à tenir la prochaine fois pour que celle-ci prenne ; 0 : au moins une a pris. */
 	int32 WavesShort = 0;
 	/** Graine déjà jouée : la partie a payé moitié moins. */
@@ -140,6 +143,11 @@ namespace BSHearth
 	BESTSLAYER_API bool Owns(const std::string& Kind, const std::string& Target, const FBSSaveValue& Profile);
 	/** Ouvert depuis peu et pas encore essayé (Run > essais) : l'écran le marque « Nouveau ». */
 	BESTSLAYER_API bool IsNew(const std::string& Kind, const std::string& Target, const FBSSaveValue& Profile);
+	/** Carte tendue par la Veilleuse, due à la première offre de la prochaine partie ; vide : aucune. */
+	BESTSLAYER_API std::string Promised(const FBSSaveValue& Profile);
+	/** La même, sur le fil : rang dans `secours` à partir de 1, 0 pour aucune. */
+	BESTSLAYER_API int32 PromiseRank(const std::string& Target, const FBSSaveValue& Cfg);
+	BESTSLAYER_API std::string PromiseAt(int32 Rank, const FBSSaveValue& Cfg);
 	/** Le joueur a déjà gagné une partie : le Banc d'épreuve lui est ouvert. */
 	BESTSLAYER_API bool HasWon(const FBSSaveValue& Profile);
 

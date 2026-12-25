@@ -19,7 +19,7 @@ namespace BSDataTuning
 {
 	/** Dossier absolu des réglages. */
 	BESTSLAYER_API FString Directory();
-	/** Fichier de réglages d'un JSON du jeu ; vide si le chemin n'est pas dans `assets/data` ou si les réglages sont coupés. */
+	/** Fichier de réglages d'un JSON du jeu ; vide si le chemin n'est ni dans `assets/data` ni dans `assets/ui` (`reglages/ui/…`), ou si les réglages sont coupés. */
 	BESTSLAYER_API FString FileFor(const FString& DataPath);
 	/** Pose Tuning sur Base (règles ci-dessus). */
 	BESTSLAYER_API void Merge(FJsonObject& Base, const FJsonObject& Tuning);

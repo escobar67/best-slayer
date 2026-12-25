@@ -31,6 +31,9 @@ struct FBSRunHudStatPart
 	float Weight = 0.f;
 	/** La source aide le héros (une recharge plus courte aide). */
 	bool bGood = true;
+	/** Gain de niveau, ou perte due aux rendements décroissants : la fiche leur donne leur couleur et leur mot. */
+	bool bLevels = false;
+	bool bSoftCap = false;
 };
 
 /** Famille d'une ligne : la fiche range l'attaque et le kit à gauche, le reste à droite. */
@@ -86,8 +89,21 @@ namespace BSRunHudArt
 {
 	/** Emblème peint d'un objet (`assets/ui/cards/card_art.json`) : chemin relatif à assets/ui, jamais vide. */
 	BESTSLAYER_API FString Emblem(const FBSFlatJson& CardArt, const FBSItemDef& Item);
-	/** Tous les emblèmes que cette liste peut donner, à lire avant la première offre : un objet ajouté y entre seul. Loot : images que les objets portent eux-mêmes. */
-	BESTSLAYER_API TArray<FString> AllEmblems(const FBSFlatJson& CardArt, const FBSFlatJson* Loot = nullptr);
+	/** Pour quoi les images sont lues d'avance. */
+	enum class EFor : uint8
+	{
+		/** Tout ce que la table connaît, mutateurs compris. */
+		All,
+		/** Une partie : ses objets (Loot), les pièces du héros joué ; les mutateurs actifs s'ajoutent à part. */
+		Run,
+		/** Un duel : les objets du PvP en plus, sans mutateur. */
+		Duel,
+	};
+	/**
+	 * Les emblèmes à lire avant la première offre : un objet ajouté y entre seul. Loot : images que les objets portent
+	 * eux-mêmes, et tri du mode. Hero : laisse les cartes réservées aux autres héros ; vide : tous.
+	 */
+	BESTSLAYER_API TArray<FString> AllEmblems(const FBSFlatJson& CardArt, const FBSFlatJson* Loot = nullptr, EFor For = EFor::All, const FString& Hero = FString());
 }
 
 /** Les stats d'un héros, lues avec ses vraies mesures (« 7,70 m/s » plutôt que « ×1,10 »). */

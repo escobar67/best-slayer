@@ -193,6 +193,8 @@ public:
 	bool WasStaggered() const { return bLastStaggered; }
 	/** Type de l'ennemi ou du boss du dernier coup reçu ; vide : décor, zone au sol. */
 	const FString& GetStriker() const { return Striker; }
+	/** Le dernier coup reçu venait de « Ton bourreau » (BSNemesis). */
+	bool WasStruckByNemesis() const { return bStrikerNemesis; }
 	/** Coup encaissé sans étourdissement, dit par l'hôte : entendu et montré, sans interrompre le geste. bRumble : la manette le sent. */
 	void TellHurt(const FVector& From, bool bRumble = false);
 	/** Son d'un coup reçu, à la taille de la part de vie perdue ; négative : inconnue, taille moyenne. */
@@ -326,6 +328,7 @@ private:
 	bool bInputLocked = false;
 	bool bLastStaggered = false;
 	FString Striker;
+	bool bStrikerNemesis = false;
 	void NoteStriker(const AActor* Source, const FName& SourceId, const FName& Tag);
 	/** Direction voulue dans le monde et regard de la caméra, tels que reçus. */
 	FVector HeldMove = FVector::ZeroVector;

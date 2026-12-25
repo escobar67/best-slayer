@@ -1,6 +1,7 @@
 {
   "_doc": "Gel court pour le coup léger, plein pour le coup fort. hitstop_tiers : dès strong_from_ms le gel dure toujours en entier ; budgets par seconde. Chocs des ripostes de boss (bosses.json) : son, secousse, matière. « _quiet » : les coups qui tombent en même temps que le premier.",
   "_nouveau": [
+    "boss_focus.release_deg", "boss_focus.release_grace_s", "boss_focus.release_forget_deg_s", "boss_focus.give_back_s",
     "telegraph.colors.arpenteur",
     "telegraph.colors.bourdon",
     "telegraph.colors.glaneur",
@@ -36,6 +37,10 @@
     "rim.hit_reach_part",
     "rim.hit_far"
   ],
+  "boss_focus": {
+    "_doc": "Entrée d'un boss : le regard du joueur qui tourne de release_deg (petits mouvements oubliés à release_forget_deg_s par s) lui rend la vue, sauf pendant les release_grace_s premières secondes ; elle revient de toute façon give_back_s avant que le boss puisse frapper.",
+    "release_deg": 2.5, "release_grace_s": 0.5, "release_forget_deg_s": 4.0, "give_back_s": 0.45
+  },
   "rim": {
     "_doc": "Coup reçu : la lumière d'ensemble (hit_emission, crit_emission) est très basse, sinon le corps devient un aplat la nuit. hit_reach_cm / hit_reach_part : portée autour du point touché, en cm et en part de la hauteur du corps (la plus grande gagne) ; hit_far : liseré gardé plus loin.",
     "hit_emission": 0.015,
