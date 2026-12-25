@@ -29,6 +29,7 @@
 #include "UI/Hud/BSRunHudFill.h"
 #include "UI/BSComfort.h"
 #include "UI/Menus/BSMenuDataLoader.h"
+#include "UI/Menus/BSMenuDraw.h"
 #include "UI/Menus/BSMenuSeed.h"
 #include "UI/Menus/BSMenuSubsystem.h"
 #include "UI/Menus/BSMenuWidget.h"
@@ -120,7 +121,8 @@ void UBSNetGuestRunWidget::LoadData()
 	if (Textures)
 	{
 		// Le tableau des joueurs s'ouvre en plein combat : ses images se lisent dès maintenant, hors du fil de jeu
-		for (const auto& Known : Catalog.Heroes) { Textures->LoadAhead(Known.Art); }
+		for (const auto& Known : Catalog.Heroes) { Textures->LoadAhead(Known.Art); Textures->LoadAhead(Known.Cut); }
+		Textures->LoadAhead(BSMenuDraw::MatterFiles());
 	}
 	FBSRunHudTuning T;
 	T.FeedMax = Files.Hud.IntOr(TEXT("pickup_feed.max_lines"), T.FeedMax);
@@ -485,6 +487,7 @@ void UBSNetGuestRunWidget::FillSheet(FBSNetGuestWorld& World, const ABSNetGuestC
 		Sheet.HeroName = H->Name;
 		Sheet.Role = H->Role;
 		Sheet.Art = H->Art;
+		Sheet.Cut = H->Cut;
 		Sheet.FaceUv = H->FaceUv;
 		Sheet.Ground = H->Ground;
 		Sheet.Color = H->Color;

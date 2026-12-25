@@ -370,9 +370,6 @@ msgstr "Hit it to measure your damage"
 msgid "%s dégâts/s"
 msgstr "%s DPS"
 
-msgid "LE FOYER"
-msgstr "THE HEARTH"
-
 msgid "Bougies : %d sur %d"
 msgstr "Candles: %d of %d"
 
@@ -1317,3 +1314,90 @@ msgstr "Off"
 
 msgid "Tranche rapide"
 msgstr "Quick run"
+
+msgid "%s (plafond)"
+msgstr "%s (cap)"
+
+msgid "Autres bonus"
+msgstr "Other bonuses"
+
+msgid "Ton héros en six chiffres"
+msgstr "Your hero in six numbers"
+
+msgid "Tu as posé l'arme avant la fin. Je l'ai graissée, elle t'attend."
+msgstr "You put the weapon down before the end. I oiled it. It's waiting for you."
+
+msgid "Partie lâchée en route. L'acier, lui, ne lâche pas : reviens le voir."
+msgstr "You dropped that run halfway. Steel doesn't drop you. Come back and see it."
+
+msgid "%s ennemis tombés, et le fil n'a pas une entaille. Je suis vexé, et fier."
+msgstr "%s enemies down and not one nick on the edge. I'm offended. And proud."
+
+msgid "Gagné. Rapporte l'arme quand même : une victoire l'use autant qu'une chute."
+msgstr "You won. Bring the weapon back anyway: a win wears it as much as a fall."
+
+msgid "Ton arme revient froide. Tiens plus longtemps, que j'aie quelque chose à redresser."
+msgstr "Your weapon came back cold. Last longer, so I have something to straighten."
+
+msgid "Déjà ? Je n'avais pas fini de rallumer la forge."
+msgstr "Already? I hadn't finished relighting the forge."
+
+msgid "Longue partie. Ta garde a pris du jeu : passe me voir entre deux vagues, plus tôt."
+msgstr "Long run. Your guard has worked loose. Come see me between waves, and sooner."
+
+msgid "%s ennemis avant de tomber. L'arme a tenu, le reste viendra."
+msgstr "%s enemies before you fell. The weapon held. The rest will come."
+
+msgid "Elle est revenue sans toi. Dépense ton or à la forge, il ne sert à rien au sol."
+msgstr "It came back without you. Spend your gold at the forge. It's no use on the ground."
+
+msgid "J'ai compté %s entailles, une par ennemi. Il en fallait quelques-unes de plus."
+msgstr "I counted %s nicks, one per enemy. You needed a few more."
+
+msgid "Vulcain : %s"
+msgstr "Vulcain: %s"
+
+msgid "Aucun titre porté"
+msgstr "No title worn"
+
+msgid "Masquer l'aide"
+msgstr "Hide help"
+
+msgid "Ça ne marche pas ?"
+msgstr "Not working?"
+
+msgid "Inviter tes amis"
+msgstr "Invite your friends"
+
+msgid "Inviter"
+msgstr "Invite"
+
+msgid "Envoie ce code à tes amis, où qu'ils soient. Chez toi, ils voient ton salon sans code."
+msgstr "Send this code to your friends, wherever they are. At your place, they see your lobby without a code."
+
+msgid "Envoie ce code à tes amis. Chez toi, ils voient ton salon sans code."
+msgstr "Send this code to your friends. At your place, they see your lobby without a code."
+
+msgid "Ce code marche entre amis du même réseau privé. Chez toi, ils voient ton salon sans code."
+msgstr "This code works between friends on the same private network. At your place, they see your lobby without a code."
+
+msgid "Ce code ne marche que chez toi pour l'instant, et tes amis y voient ton salon sans code."
+msgstr "For now this code only works at your place, and friends there see your lobby without a code."
+
+msgid "Quitter"
+msgstr "Quit"
+
+msgid "hub.porte_de_l_arene"
+msgstr "Arena Gate"
+
+msgid "hub.vestiaire"
+msgstr "Locker room"
+
+msgid "hub.tableau_des_records"
+msgstr "Records board"
+
+msgid "hub.guide_du_fantassin"
+msgstr "Fantassin's guide"
+
+msgid "hub.guide_de_combat"
+msgstr "Combat guide"

@@ -80,7 +80,7 @@ with open(dst, "w", encoding="utf-8") as f:
     f.write("}; return M; }\n")
     f.write("struct FSize { int W; int H; };\ninline const std::map<std::string, FSize>& Images() { static const std::map<std::string, FSize> M = {\n")
     ui = os.path.join(repo, "assets/ui")
-    for lot in ("forge", "cards", "maps"):
+    for lot in ("forge", "cards", "maps", "matieres", "portraits", "heros", "fonds"):
         own = os.path.join(repo, "unreal/BestSlayer/Data", lot)
         for n in sorted(os.listdir(own)):
             s = size(os.path.join(own, n)) if n.endswith((".png", ".jpg")) else None

@@ -51,6 +51,9 @@ struct FBSMenuEnv
 	/** Touches d'onglets au clavier : les places Q et E d'un QWERTY, donc A et E en AZERTY. */
 	FString PrevTabKey = TEXT("Q");
 	FString NextTabKey = TEXT("E");
+	/** Frappe et saut, tels que le joueur les a réglés : clavier, puis manette. */
+	FString AttackKey[2] = {FString(TEXT("Clic gauche")), FString(TEXT("RT"))};
+	FString JumpKey[2] = {FString(TEXT("Espace")), FString(TEXT("A"))};
 	/** Animations réduites : tout est posé d'emblée, aucun glissement. */
 	bool bReduceMotion = false;
 	/** Mode photosensible : pas d'éclair. */

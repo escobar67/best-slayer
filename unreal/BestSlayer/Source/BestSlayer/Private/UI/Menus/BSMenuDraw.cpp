@@ -8,17 +8,38 @@ namespace BSMenuDrawDetail
 {
 	using namespace BSMenuTint;
 
+	struct FBoard
+	{
+		const TCHAR* File;
+		float W;
+		float H;
+		/** Bord gardé à sa taille (px). */
+		float Edge;
+	};
+
+	const FBoard& BoardOf(EBSMatter Kind)
+	{
+		static const FBoard All[] = {{TEXT("ardoise"), 1560.f, 1000.f, 34.f}, {TEXT("fer"), 1200.f, 900.f, 32.f}, {TEXT("bois"), 1400.f, 1000.f, 16.f}, {TEXT("cuivre"), 1120.f, 84.f, 10.f}};
+		return All[static_cast<int32>(Kind)];
+	}
+
+	FString BoardFile(const TCHAR* Name) { return FString(TEXT("../../unreal/BestSlayer/Data/matieres/")) + Name + TEXT(".png"); }
+
+	/** Ligne désignée : une bande claire entre deux filets qui s'éteignent. */
+	void DrawFocusBand(IBSMenuCanvas& C, const FBSMenuRect& R, float G, float P)
+	{
+		if (G <= 0.01f) { return; }
+		C.Gradient(R, true, {{0.f, Steel.WithA((0.19f + 0.14f * P) * G)}, {0.55f, Steel.WithA((0.08f + 0.08f * P) * G)}, {1.f, Steel.WithA(0.f)}});
+		for (const float Y : {R.Y, R.Bottom() - 1.f}) { C.Gradient({R.X, Y, R.W, 1.f}, true, {{0.f, SteelLight.WithA(0.7f * G)}, {0.8f, SteelLight.WithA(0.f)}}); }
+	}
+
 	void DrawEntry(IBSMenuCanvas& C, const FBSMenuItem& It)
 	{
 		const FBSMenuRect& R = It.Rect;
 		const float G = It.Glow;
 		const float P = It.Press;
-		if (G > 0.01f)
-		{
-			C.Gradient(R, true, {{0.f, Steel.WithA((0.16f + 0.14f * P) * G)}, {0.55f, Steel.WithA((0.07f + 0.08f * P) * G)}, {1.f, Steel.WithA(0.f)}});
-			C.Box({R.X, R.Y, 2.f + P, R.H}, SteelLight.WithA(0.75f * G));
-		}
-		const FBSMenuColor Tint = !It.bEnabled ? Dim.WithA(0.55f) : (G > 0.5f ? FBSMenuColor{1.f, 0.99f, 0.965f, 1.f} : Ink.WithA(0.86f));
+		DrawFocusBand(C, R, G, P);
+		const FBSMenuColor Tint = !It.bEnabled ? Off : (G > 0.5f ? FBSMenuColor{1.f, 0.99f, 0.965f, 1.f} : Ink.WithA(0.86f));
 		const float X = R.X + 24.f + 6.f * G;
 		const float Px = FMath::Min(R.H * 0.62f, 34.f);
 		const float Base = R.Y + R.H * 0.5f + Px * (It.Note.IsEmpty() ? 0.31f : 0.f) - (It.More.IsEmpty() ? 0.f : 12.f);
@@ -40,12 +61,8 @@ namespace BSMenuDrawDetail
 	void DrawMinor(IBSMenuCanvas& C, const FBSMenuItem& It)
 	{
 		const FBSMenuRect& R = It.Rect;
-		if (It.Glow > 0.01f)
-		{
-			C.Gradient(R, true, {{0.f, Steel.WithA((0.15f + 0.14f * It.Press) * It.Glow)}, {1.f, Steel.WithA(0.02f * It.Glow)}});
-			C.Box({R.X, R.Y, 2.f, R.H}, SteelLight.WithA(0.7f * It.Glow));
-		}
-		const FBSMenuColor Tint = !It.bEnabled ? Dim.WithA(0.55f) : (It.Glow > 0.5f ? Ink : Soft.WithA(0.9f));
+		DrawFocusBand(C, R, It.Glow, It.Press);
+		const FBSMenuColor Tint = !It.bEnabled ? Off : (It.Glow > 0.5f ? Ink : Soft.WithA(0.9f));
 		const FBSMenuTextStyle Style = BSMenuDraw::Strong(20.f, Tint);
 		const float Base = R.Y + R.H * 0.5f + 7.f;
 		C.TextFit(R.X + 24.f, Base, R.W - 34.f - (It.Tag.IsEmpty() ? 0.f : 60.f), It.Label, Style);
@@ -61,23 +78,21 @@ namespace BSMenuDrawDetail
 		const bool bPrimary = It.Kind == EBSMenuItemKind::Primary;
 		const float G = It.Glow;
 		const float On = It.bEnabled ? 1.f : 0.4f;
-		C.Box(R, InkGround.WithA(0.72f));
 		if (bPrimary && It.bEnabled)
 		{
-			C.Gradient(R, false, {{0.f, Copper.WithA(0.52f + 0.3f * G)}, {1.f, CopperDeep.WithA(0.8f + 0.15f * G)}});
-			C.Box({R.X, R.Y, R.W, 1.f}, FBSMenuColor{1.f, 0.87f, 0.7f, 0.5f + 0.4f * G});
-			C.Frame(R, 1.f, Copper.WithA(0.75f + 0.25f * G));
+			BSMenuDraw::PrimaryFace(C, R, G, It.Press);
 		}
 		else
 		{
+			C.Box(R, InkGround.WithA(0.72f));
 			C.Box(R, Steel.WithA((0.03f + 0.13f * G + 0.12f * It.Press) * On));
 			C.Frame(R, 1.f, (G > 0.5f ? SteelLight : Steel).WithA((0.32f + 0.5f * G) * On));
 		}
-		if (G > 0.01f)
+		if (G > 0.01f && !bPrimary)
 		{
-			C.Box({R.X, R.Bottom() - 2.f, R.W, 2.f}, (bPrimary ? FBSMenuColor{1.f, 0.87f, 0.7f, 1.f} : SteelLight).WithA(0.9f * G * On));
+			C.Box({R.X, R.Bottom() - 2.f, R.W, 2.f}, SteelLight.WithA(0.9f * G * On));
 		}
-		if (It.Press > 0.f)
+		if (It.Press > 0.f && !(bPrimary && It.bEnabled))
 		{
 			C.Box(R, FBSMenuColor{1.f, 1.f, 1.f, 0.14f * It.Press});
 		}
@@ -94,7 +109,7 @@ namespace BSMenuDrawDetail
 			Left += BSKeyGlyph::Width(C, It.Tag, High) + 10.f;
 		}
 		const float Room = R.Right() - 16.f - Left;
-		const FBSMenuTextStyle Style = BSMenuDraw::Strong(22.f, It.bEnabled ? FBSMenuColor{1.f, 0.98f, 0.94f, 1.f} : Dim);
+		const FBSMenuTextStyle Style = BSMenuDraw::Strong(22.f, It.bEnabled ? FBSMenuColor{1.f, 0.98f, 0.94f, 1.f} : Off);
 		C.TextFit(Left + Room * 0.5f, R.Y + R.H * 0.5f + 7.5f, Room, It.Label, Style.Aligned(EBSMenuAlign::Center));
 	}
 
@@ -105,14 +120,10 @@ namespace BSMenuDrawDetail
 		const float G = It.Glow;
 		const float On = It.bEnabled ? 1.f : 0.45f;
 		C.Box({R.X, R.Bottom() - 1.f, R.W, 1.f}, Steel.WithA(0.12f));
-		if (G > 0.01f)
-		{
-			C.Gradient(R, true, {{0.f, Steel.WithA(0.15f * G)}, {1.f, Steel.WithA(0.03f * G)}});
-			C.Box({R.X, R.Y, 2.f, R.H}, SteelLight.WithA(0.75f * G));
-		}
+		DrawFocusBand(C, R, G, 0.f);
 		const float Base = R.Y + R.H * 0.5f + 7.f;
-		C.TextFit(R.X + 24.f, Base, Track.X - R.X - 48.f, It.Label, BSMenuDraw::Body(21.f, (G > 0.5f ? Ink : Soft).WithA(On)));
-		const FBSMenuTextStyle Value = BSMenuDraw::Strong(21.f, Ink.WithA(On)).Aligned(EBSMenuAlign::Center);
+		C.TextFit(R.X + 24.f, Base, Track.X - R.X - 48.f, It.Label, BSMenuDraw::Body(21.f, !It.bEnabled ? Off : (G > 0.5f ? Ink : Soft)));
+		const FBSMenuTextStyle Value = BSMenuDraw::Strong(21.f, It.bEnabled ? Ink : Off).Aligned(EBSMenuAlign::Center);
 		if (It.Kind == EBSMenuItemKind::Slider)
 		{
 			const float Bar = Track.W;
@@ -120,7 +131,7 @@ namespace BSMenuDrawDetail
 			C.Box({Track.X, Y - 1.5f, Bar, 3.f}, Steel.WithA(0.22f * On));
 			C.Box({Track.X, Y - 1.5f, Bar * It.Ratio, 3.f}, (G > 0.5f ? SteelLight : Steel).WithA(0.95f * On));
 			C.Box({Track.X + Bar * It.Ratio - 3.f, Y - 11.f, 6.f, 22.f}, (G > 0.5f ? FBSMenuColor{1.f, 1.f, 1.f, 1.f} : Ink).WithA(On));
-			C.Text(R.Right() - (R.W < 700.f ? 8.f : 24.f), Base, It.Value, BSMenuDraw::Number(21.f, Ink.WithA(On)).Aligned(EBSMenuAlign::Right));
+			C.Text(R.Right() - (R.W < 700.f ? 8.f : 24.f), Base, It.Value, BSMenuDraw::Number(21.f, It.bEnabled ? Ink : Off).Aligned(EBSMenuAlign::Right));
 		}
 		else
 		{
@@ -149,11 +160,11 @@ namespace BSMenuDrawDetail
 		C.Frame(R, 1.f, (It.Glow > 0.5f ? SteelLight : Steel).WithA((It.bOn ? 0.5f : 0.22f) * On + 0.4f * It.Glow));
 		const bool bTwo = !It.Note.IsEmpty();
 		const float Mid = R.X + R.W * 0.5f;
-		const FBSMenuTextStyle Main = BSMenuDraw::Strong(22.f, (It.bOn || It.Glow > 0.5f ? Ink : Soft).WithA(On));
+		const FBSMenuTextStyle Main = BSMenuDraw::Strong(22.f, !It.bEnabled ? Off : (It.bOn || It.Glow > 0.5f ? Ink : Soft));
 		C.TextFit(Mid, R.Y + R.H * 0.5f + (bTwo ? -3.f : 7.5f), R.W - 20.f, It.Label, Main.Aligned(EBSMenuAlign::Center));
 		if (bTwo)
 		{
-			const FBSMenuTextStyle Sub = BSMenuDraw::Body(18.f, (It.bOn ? Soft : Dim).WithA(It.bEnabled ? 1.f : 0.8f));
+			const FBSMenuTextStyle Sub = BSMenuDraw::Body(18.f, !It.bEnabled ? Off : (It.bOn ? Soft : Dim));
 			C.TextFit(Mid, R.Y + R.H * 0.5f + 21.f, R.W - 20.f, It.Note, Sub.Aligned(EBSMenuAlign::Center));
 		}
 	}
@@ -207,14 +218,84 @@ FBSMenuTextStyle BSMenuDraw::Number(float Px, const FBSMenuColor& C)
 	return FBSMenuTextStyle{EBSMenuFont::Number, Px, C, EBSMenuAlign::Left, 0.f, 2.f};
 }
 
+void BSMenuDraw::Matter(IBSMenuCanvas& C, const FBSMenuRect& R, EBSMatter Kind, float Shade, float Alpha)
+{
+	const BSMenuDrawDetail::FBoard& B = BSMenuDrawDetail::BoardOf(Kind);
+	if (R.W <= 0.f || R.H <= 0.f) { return; }
+	const FString File = BSMenuDrawDetail::BoardFile(B.File);
+	const float Edge = FMath::Min(B.Edge, FMath::Min(R.W, R.H) * 0.4f);
+	// Le milieu se coupe à l'échelle 1 ; plus grand que la planche, il s'étire
+	const float InW = B.W - 2.f * B.Edge;
+	const float InH = B.H - 2.f * B.Edge;
+	const float CutW = FMath::Min(R.W - 2.f * Edge, InW);
+	const float CutH = FMath::Min(R.H - 2.f * Edge, InH);
+	// Le morceau pris dépend de la place : deux plaques voisines ne montrent pas les mêmes rayures
+	const float Slide = FMath::Fmod(FMath::Abs(R.X * 0.0137f + R.Y * 0.0071f), 1.f);
+	const float FromX[4] = {0.f, B.Edge + (InW - CutW) * Slide, B.W - B.Edge, B.W};
+	const float FromY[4] = {0.f, B.Edge + (InH - CutH) * Slide, B.H - B.Edge, B.H};
+	const float SizeX[3] = {B.Edge, CutW, B.Edge};
+	const float SizeY[3] = {B.Edge, CutH, B.Edge};
+	const float ToX[4] = {R.X, R.X + Edge, R.Right() - Edge, R.Right()};
+	const float ToY[4] = {R.Y, R.Y + Edge, R.Bottom() - Edge, R.Bottom()};
+	const FBSMenuColor Tint{Shade, Shade, Shade, Alpha};
+	for (int32 Row = 0; Row < 3; ++Row)
+	{
+		for (int32 Col = 0; Col < 3; ++Col)
+		{
+			C.Image(File, {ToX[Col], ToY[Row], ToX[Col + 1] - ToX[Col], ToY[Row + 1] - ToY[Row]},
+				FBSMenuRect{FromX[Col] / B.W, FromY[Row] / B.H, SizeX[Col] / B.W, SizeY[Row] / B.H}, Tint);
+		}
+	}
+}
+
+TArray<FString> BSMenuDraw::MatterFiles()
+{
+	TArray<FString> Out;
+	for (const TCHAR* Name : {TEXT("fer"), TEXT("cuivre"), TEXT("ardoise"), TEXT("bois"), TEXT("etendard")}) { Out.Add(BSMenuDrawDetail::BoardFile(Name)); }
+	return Out;
+}
+
+void BSMenuDraw::Banner(IBSMenuCanvas& C, const FBSMenuRect& R, const FBSMenuColor& Dye, float Life)
+{
+	const float K = FMath::Clamp(Life, 0.02f, 1.f);
+	// Déroulé depuis la hampe : la pointe descend avec le bas du tissu
+	C.Image(BSMenuDrawDetail::BoardFile(TEXT("etendard")), {R.X, R.Y, R.W, R.H * K}, FBSMenuRect{0.f, 1.f - K, 1.f, K}, Dye);
+	C.Gradient({R.X + R.W * 0.05f, R.Y, R.W * 0.9f, FMath::Min(46.f, R.H * K)}, false, {{0.f, FBSMenuColor{0.f, 0.f, 0.f, 0.6f}}, {1.f, FBSMenuColor{0.f, 0.f, 0.f, 0.f}}});
+	const FBSMenuRect Rod{R.X - 12.f, R.Y - 9.f, R.W + 24.f, 13.f};
+	C.Gradient(Rod, false, {{0.f, FBSMenuColor{0.30f, 0.32f, 0.34f, 1.f}}, {0.35f, FBSMenuColor{0.17f, 0.18f, 0.2f, 1.f}}, {1.f, FBSMenuColor{0.05f, 0.055f, 0.065f, 1.f}}});
+	for (const float X : {Rod.X - 5.f, Rod.Right() - 4.f}) { C.Gradient({X, Rod.Y - 3.f, 9.f, 19.f}, false, {{0.f, FBSMenuColor{0.42f, 0.44f, 0.46f, 1.f}}, {1.f, FBSMenuColor{0.09f, 0.095f, 0.11f, 1.f}}}); }
+}
+
+void BSMenuDraw::PlaceShade(IBSMenuCanvas& C, const FBSMenuRect& R, float NameW, const FBSMenuColor& Tint, bool bNear)
+{
+	const FBSMenuColor None = BSMenuTint::InkGround.WithA(0.f);
+	const FBSMenuColor Dark = BSMenuTint::InkGround.WithA(bNear ? 0.9f : 0.78f);
+	C.Gradient({R.X - 40.f, R.Y, R.W + 80.f, R.H}, true, {{0.f, None}, {0.24f, Dark}, {0.76f, Dark}, {1.f, None}});
+	const float Rule = bNear ? NameW : 34.f;
+	C.Box({R.X + (R.W - Rule) * 0.5f, R.Bottom() - 2.f, Rule, 2.f}, Tint.WithA(bNear ? 1.f : 0.75f));
+}
+
+void BSMenuDraw::Groove(IBSMenuCanvas& C, float X, float Y, float W, float Alpha)
+{
+	C.Box({X, Y, W, 2.f}, FBSMenuColor{0.f, 0.f, 0.f, 0.55f * Alpha});
+	C.Box({X, Y + 2.f, W, 1.f}, FBSMenuColor{0.75f, 0.85f, 0.95f, 0.13f * Alpha});
+}
+
+void BSMenuDraw::PrimaryFace(IBSMenuCanvas& C, const FBSMenuRect& R, float Glow, float Press)
+{
+	const float Lit = 0.80f + 0.32f * Glow - 0.18f * Press;
+	if (Glow > 0.01f) { C.Glow(R, 16.f, BSMenuTint::Copper.WithA(0.34f * Glow)); }
+	Matter(C, R, EBSMatter::Copper, Lit);
+	if (Glow > 0.01f) { C.Frame({R.X + 1.f, R.Y + 1.f, R.W - 2.f, R.H - 2.f}, 2.f, FBSMenuColor{1.f, 0.87f, 0.7f, 0.85f * Glow}); }
+}
+
 void BSMenuDraw::Panel(IBSMenuCanvas& C, const FBSMenuRect& R, const FBSMenuColor& Accent, float Alpha)
 {
-	C.Box(R, BSMenuTint::InkGround.WithA(Alpha));
-	C.Gradient(R, false, {{0.f, FBSMenuColor{1.f, 1.f, 1.f, 0.035f}}, {0.4f, FBSMenuColor{1.f, 1.f, 1.f, 0.f}}, {1.f, FBSMenuColor{0.f, 0.f, 0.f, 0.14f}}});
-	C.Frame(R, 1.f, BSMenuTint::Steel.WithA(0.17f));
+	Matter(C, R, EBSMatter::Iron, 0.72f, Alpha);
 	if (Accent.A > 0.f)
 	{
-		C.Box({R.X, R.Y, 3.f, R.H}, Accent);
+		const float Inset = FMath::Min(4.f, R.H * 0.1f);
+		C.Gradient({R.X + Inset, R.Y + 1.f, R.W - 2.f * Inset, 2.f}, true, {{0.f, Accent.WithA(0.f)}, {0.18f, Accent.WithA(0.85f * Accent.A)}, {0.62f, Accent.WithA(0.3f * Accent.A)}, {1.f, Accent.WithA(0.f)}});
 	}
 }
 
@@ -279,6 +360,158 @@ void BSMenuDraw::Tag(IBSMenuCanvas& C, float X, float MidY, const FString& Text,
 void BSMenuDraw::Key(IBSMenuCanvas& C, float X, float BaselineY, const FString& Name)
 {
 	BSKeyGlyph::Draw(C, X, BaselineY - 6.5f, Name, KeyHeight(C));
+}
+
+namespace BSMenuDrawDetail
+{
+	/** Un mot, ou une touche ; bSpace : une espace avant lui. */
+	struct FAtom
+	{
+		FString Text;
+		bool bKey = false;
+		bool bSpace = false;
+	};
+
+	/** Nom de touche tel qu'il est gravé : « Croix » ou « Left click » redeviennent « A » et « Clic gauche ». */
+	FString Engraved(const FString& Spoken)
+	{
+		for (const TCHAR* Raw : {TEXT("Clic gauche"), TEXT("Clic droit"), TEXT("Clic molette"), TEXT("Espace"), TEXT("Maj"), TEXT("Entrée"), TEXT("Échap"), TEXT("A"), TEXT("B"), TEXT("X"), TEXT("Y"),
+			TEXT("LB"), TEXT("RB"), TEXT("LT"), TEXT("RT"), TEXT("Vue"), TEXT("Start")})
+		{
+			if (Spoken == BSKeyGlyph::Spoken(FString(Raw))) { return FString(Raw); }
+		}
+		return Spoken;
+	}
+
+	TArray<FAtom> Atoms(const FString& Text)
+	{
+		TArray<FAtom> Out;
+		FAtom Now;
+		const auto Flush = [&Out, &Now](bool bSpaceNext)
+		{
+			if (!Now.Text.IsEmpty()) { Out.Add(Now); }
+			Now = FAtom();
+			Now.bSpace = bSpaceNext;
+		};
+		for (int32 I = 0; I < Text.Len(); ++I)
+		{
+			const FString Ch = Text.Mid(I, 1);
+			if (Ch == TEXT(" ") && !BSLangue::IsGlue(Text, I))
+			{
+				Flush(true);
+				continue;
+			}
+			int32 Close = I + 1;
+			while (Ch == TEXT("[") && Close < Text.Len() && Text.Mid(Close, 1) != TEXT("]")) { ++Close; }
+			if (Ch != TEXT("[") || Close >= Text.Len())
+			{
+				Now.Text += Ch;
+				continue;
+			}
+			const bool bSpace = Now.bSpace && Now.Text.IsEmpty();
+			Flush(false);
+			FAtom Key;
+			Key.Text = Engraved(Text.Mid(I + 1, Close - I - 1));
+			Key.bKey = true;
+			Key.bSpace = bSpace;
+			Out.Add(Key);
+			I = Close;
+		}
+		Flush(false);
+		return Out;
+	}
+
+	/** Pose les morceaux [From, To[ à partir de X et rend leur largeur ; Draw nul : mesure seule. */
+	float LayAtoms(const IBSMenuCanvas& C, IBSMenuCanvas* Draw, const TArray<FAtom>& All, int32 From, int32 To, float X, float BaselineY, const FBSMenuTextStyle& Style)
+	{
+		const float Tall = BSMenuDraw::KeyHeight(C, FMath::Max(Style.Px * 1.32f, 26.f));
+		const float Space = C.TextWidth(FString(TEXT("n n")), Style) - C.TextWidth(FString(TEXT("nn")), Style);
+		const float Start = X;
+		int32 I = From;
+		while (I < To)
+		{
+			X += All[I].bSpace && I > From ? Space : 0.f;
+			if (All[I].bKey)
+			{
+				if (Draw != nullptr) { BSKeyGlyph::Draw(*Draw, X, BaselineY - Style.Px * 0.33f, All[I].Text, Tall); }
+				X += BSKeyGlyph::Width(C, All[I].Text, Tall);
+				++I;
+				continue;
+			}
+			// Mots qui se suivent : écrits d'un seul tenant
+			FString Run = All[I].Text;
+			int32 Next = I + 1;
+			while (Next < To && !All[Next].bKey)
+			{
+				Run += (All[Next].bSpace ? FString(TEXT(" ")) : FString()) + All[Next].Text;
+				++Next;
+			}
+			if (Draw != nullptr) { Draw->Text(X, BaselineY, Run, Style); }
+			X += C.TextWidth(Run, Style);
+			I = Next;
+		}
+		return X - Start;
+	}
+}
+
+float BSMenuDraw::KeyedWidth(const IBSMenuCanvas& C, const FString& Text, const FBSMenuTextStyle& Style)
+{
+	const TArray<BSMenuDrawDetail::FAtom> All = BSMenuDrawDetail::Atoms(Text);
+	return BSMenuDrawDetail::LayAtoms(C, nullptr, All, 0, All.Num(), 0.f, 0.f, Style.Aligned(EBSMenuAlign::Left));
+}
+
+float BSMenuDraw::Keyed(IBSMenuCanvas& C, float X, float BaselineY, float MaxWidth, const FString& Text, const FBSMenuTextStyle& Style, float Leading, int32 MaxLines)
+{
+	using namespace BSMenuDrawDetail;
+	if (!Text.Contains(TEXT("["))) { return C.Paragraph(X, BaselineY, MaxWidth, Text, Style, Leading, MaxLines); }
+	const FBSMenuTextStyle Left = Style.Aligned(EBSMenuAlign::Left);
+	const TArray<FAtom> All = Atoms(Text);
+	// Les touches sont plus hautes que les lettres : l'interligne leur laisse la place
+	const float Step = FMath::Max(Leading * (1.f + (BSComfort::Get().TextScale - 1.f) * 0.8f), KeyHeight(C, FMath::Max(Style.Px * 1.32f, 26.f)) + 5.f);
+	float Y = BaselineY;
+	int32 Line = 0;
+	for (int32 From = 0; From < All.Num() && Line < MaxLines; ++Line)
+	{
+		int32 To = From;
+		for (int32 Next = From + 1; Next <= All.Num(); ++Next)
+		{
+			if (Next < All.Num() && !All[Next].bSpace) { continue; } // un mot et sa ponctuation ne se séparent pas
+			if (To > From && LayAtoms(C, nullptr, All, From, Next, 0.f, 0.f, Left) > MaxWidth) { break; }
+			To = Next;
+		}
+		const float Used = LayAtoms(C, nullptr, All, From, To, 0.f, 0.f, Left);
+		const float Share = Style.Align == EBSMenuAlign::Center ? 0.5f : (Style.Align == EBSMenuAlign::Right ? 1.f : 0.f);
+		(void)LayAtoms(C, &C, All, From, To, X - Used * Share, Y, Left);
+		Y += Step;
+		From = To;
+	}
+	return Y;
+}
+
+FString BSMenuDraw::WithKeys(const FString& Input, const FString& Attack, const FString& Jump)
+{
+	FString Out;
+	FString Word;
+	const auto Flush = [&]()
+	{
+		const bool bHit = Word == TEXT("clic") || Word == TEXT("Clic") || Word == TEXT("click") || Word == TEXT("Click");
+		const bool bLeap = Word == TEXT("saut") || Word == TEXT("Saut") || Word == TEXT("jump") || Word == TEXT("Jump");
+		const FString& Key = bHit ? Attack : Jump;
+		Out += (bHit || bLeap) && !Key.IsEmpty() ? FString(TEXT("[")) + Key + FString(TEXT("]")) : Word;
+		Word = FString();
+	};
+	for (int32 I = 0; I < Input.Len(); ++I)
+	{
+		const FString Ch = Input.Mid(I, 1);
+		if (Ch == TEXT(" ") || Ch == TEXT(",") || Ch == TEXT("(") || Ch == TEXT(")") || Ch == TEXT("+") || Ch == TEXT("."))
+		{
+			Flush();
+			Out += Ch;
+		}
+		else { Word += Ch; }
+	}
+	Flush();
+	return Out;
 }
 
 float BSMenuDraw::KeyHintRight(IBSMenuCanvas& C, float RightX, float BaselineY, const FString& Name, const FString& Action)
