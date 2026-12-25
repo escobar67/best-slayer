@@ -4,6 +4,7 @@
 #include "Audio/BSAudioRules.h"
 #include "Audio/BSAudioTypes.h"
 #include "Audio/BSMusicMixer.h"
+#include "Audio/BSMusicScenes.h"
 #include "Audio/BSVoiceModel.h"
 #include "Audio/BSWorldSoundRules.h"
 #include "Combat/BSHeroCombatComponent.h"
@@ -111,6 +112,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Son", meta = (DisplayName = "Play Sound Cue"))
 	void PlayCue(const FString& CueName, FVector Location, const FString& Who, bool bBoss, bool bSpatial = true);
 
+	/** Le motif « ultime prêt », dans le ton de la musique entendue, sur la prochaine croche ; rien sans partition. */
+	void UltimateReady();
+
 	/** Volume d'un bus voulu par le joueur (0..1 ; Musique, Effets, Ambiance, Voix, Interface). */
 	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Son")
 	void SetBusVolume(const FString& Bus, float Linear);
@@ -196,7 +200,10 @@ private:
 	void StopVoice(int32 Index);
 
 	// Musique
+	/** Dt réel, non ralenti (MusicClock). */
 	void TickMusic(float Dt);
+	/** Attente (s) jusqu'au temps suivant du thème entendu ; PerBeat = 2 : jusqu'à la croche. */
+	float SecondsToBeat(float PerBeat) const;
 	void EnsureTheme(const FString& Theme, bool bLoop = true);
 	void ApplyMusicCommands();
 	void PollBosses();
@@ -217,6 +224,10 @@ private:
 	FString ReadDodgeSound = TEXT("esquive_lue");
 	FBSVoiceModel Voices;
 	FBSMusicMixer Mixer;
+	FBSMusicScenes Scenes;
+	/** Motif court qui attend la prochaine croche. */
+	FBSMusicStings Stings;
+	FBSMusicClock MusicClock;
 	FRandomStream Cosmetic;
 	TArray<FString> ResolvedScratch;
 	/** Recul des sons en cours de lancement (dB, FAside). */
@@ -274,8 +285,9 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UAudioComponent>> MusicComps;
 	TArray<int32> MusicCompTheme;
 	TArray<int32> MusicCompLayer;
+	/** Passe-bas en place (Hz) ; -1 : jamais réglé. */
+	TArray<float> MusicCompHz;
 	/** Passe-bas posé sur la musique, et celui que la vie demande (Hz). */
-	float MusicFilterHz = FBSWorldSoundRules::OpenHz;
 	float LowLifeHz = FBSWorldSoundRules::OpenHz;
 
 	TWeakObjectPtr<AActor> Hero;
@@ -287,6 +299,8 @@ private:
 	TArray<uint8> BossLastState;
 	TWeakObjectPtr<ABSBossBase> CurrentBoss;
 	double BossSeenAt = 0.0;
+	/** Nom du boss suivi à l'image d'avant : un jumeau qui prend la suite ne rejoue pas l'entrée. */
+	FString MusicBossId;
 	float HeroHpRatio = 1.f;
 	bool bHeroDead = false;
 	float Intensity = 0.f;

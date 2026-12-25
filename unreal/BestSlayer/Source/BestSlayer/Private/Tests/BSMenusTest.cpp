@@ -3026,17 +3026,17 @@ BS_TEST(FBSMenusHearthTest, "BestSlayer.Menus.Foyer")
 	const FBSMenuHearth Late = State(60, 9);
 	FBSMenuHearthScreen Use(Full(), Late);
 	Use.Resize(1920.f);
-	const auto Press = [&Use](const TCHAR* Id)
+	const auto PressOn = [&Use](const TCHAR* Id)
 	{
 		Use.Events.Reset();
 		Hover(Use, Id);
 		Use.Input(EBSMenuInput::Accept);
 		return Use.Events.Num() > 0 ? Use.Events[0].Id + FString(TEXT("=")) + Use.Events[0].Arg : FString();
 	};
-	BS_TRUE("le pied d'un conduit s'attise", Press(TEXT("work:4")) == FString(TEXT("stoke=faille")));
-	BS_TRUE("une lueur ouverte se porte", Press(TEXT("brick:1:4")) == FString(TEXT("wear=lueur:vert_de_gris")));
-	BS_TRUE("une carte n'a rien à valider", Press(TEXT("brick:0:0")).IsEmpty());
-	BS_TRUE("le Banc d'épreuve ne s'attise pas", Press(TEXT("work:6")).IsEmpty());
+	BS_TRUE("le pied d'un conduit s'attise", PressOn(TEXT("work:4")) == FString(TEXT("stoke=faille")));
+	BS_TRUE("une lueur ouverte se porte", PressOn(TEXT("brick:1:4")) == FString(TEXT("wear=lueur:vert_de_gris")));
+	BS_TRUE("une carte n'a rien à valider", PressOn(TEXT("brick:0:0")).IsEmpty());
+	BS_TRUE("le Banc d'épreuve ne s'attise pas", PressOn(TEXT("work:6")).IsEmpty());
 	Hover(Use, TEXT("brick:0:4"));
 	Wait(Use, 0.4f);
 	BS_TRUE("la page ouverte se lit", ShowsText(Use, TEXT("Trente-deux")));
