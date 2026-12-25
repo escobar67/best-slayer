@@ -264,11 +264,11 @@ BS_TEST(FBSEconomyMagnet, "BestSlayer.Economie.Gestes.AimantTireLesEnnemis")
 	// Chaque frappe en touche dix : les frappes comptent, pas les ennemis
 	for (int32 I = 0; I < 8; ++I)
 	{
-		for (int32 K = 0; K < 10; ++K) { A.Effects.OnAttackHits(1, FVector(2, 0, 0)); }
+		for (int32 K = 0; K < 10; ++K) { A.Effects.OnAttackHits(1, FVector(2, 0, 0), false, I + 1); }
 		A.Tick += 10;
 	}
 	BS_EQ("pas avant 9 coups", A.Hits(TEXT("geste_aimant")), 0);
-	A.Effects.OnAttackHits(10, FVector(2, 0, 0));
+	A.Effects.OnAttackHits(10, FVector(2, 0, 0), false, 9);
 	BS_EQ("au neuvième", A.Hits(TEXT("geste_aimant"), Foe), 1);
 	// Le recul part de derrière la cible : il la ramène vers le héros
 	BS_TRUE("le recul la ramène", A.Log[0].Hit.From.X > 4.0);
