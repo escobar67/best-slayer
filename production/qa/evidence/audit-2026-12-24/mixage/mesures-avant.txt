@@ -1,10 +1,78 @@
-scène                              LUFS   /s     au premier plan          en retrait            boss   coup du héros  allers-retours/s   (masquées / nettes)
-30 ennemis                        -10.3  6.7    39% /   7% (801)                                           -0.0 dB   0.00
-30 ennemis + contremaitre         -10.0  7.1    51% /   4% (801)                       37% /   6% ( 49)    -0.0 dB   0.00
-30 ennemis + grand_recycleur      -10.0  7.1    48% /   3% (801)                       17% /  26% ( 46)    -0.0 dB   0.00
-30 ennemis + mere_crachat         -10.1  7.0    43% /   4% (801)                       38% /  22% ( 40)    -0.0 dB   0.00
-30 ennemis + astrarique           -10.2  7.0    42% /   6% (801)                       26% /  13% ( 39)    -0.0 dB   0.00
-contremaitre seul                 -13.7  0.4                                            0% /  76% ( 33)    -0.0 dB   0.00
-grand_recycleur seul              -13.5  0.4                                            0% / 100% ( 31)    -0.0 dB   0.00
-mere_crachat seul                 -14.3  0.3                                            0% /  85% ( 26)    -0.0 dB   0.00
-astrarique seul                   -15.1  0.3                                            0% /  92% ( 26)    -0.0 dB   0.00
+scène                          LUFS   MENACES masquées / nettes                boss  coup du héros masqué  retrait : temps, perte, allers-retours/s
+8 ennemis                     -12.4             9% /  44% (179)                                       1%       0%  -0.0 dB  0.00
+15 ennemis                    -11.6            16% /  31% (356)                                       2%       0%  -0.0 dB  0.00
+30 ennemis                    -10.3            38% /   9% (723)                                       6%       0%  -0.0 dB  0.00
+mêlée serrée                  -10.5            33% /  16% (600)                                       8%       0%  -0.0 dB  0.00
+30 ennemis + contremaitre      -9.9            49% /   5% (723)    49% /   4% ( 51)                  16%       0%  -0.0 dB  0.00
+30 ennemis + grand_recycleur   -9.9            48% /   5% (723)    21% /  17% ( 48)                  13%       0%  -0.0 dB  0.00
+30 ennemis + mere_crachat     -10.0            46% /   7% (723)    39% /  15% ( 41)                  14%       0%  -0.0 dB  0.00
+30 ennemis + astrarique       -10.2            42% /   9% (723)    31% /  15% ( 39)                  10%       0%  -0.0 dB  0.00
+contremaitre seul             -13.7                                 0% /  76% ( 33)                   3%       0%  -0.0 dB  0.00
+grand_recycleur seul          -13.5                                 0% / 100% ( 31)                   1%       0%  -0.0 dB  0.00
+mere_crachat seul             -14.3                                 0% /  85% ( 26)                   1%       0%  -0.0 dB  0.00
+astrarique seul               -15.1                                 0% /  92% ( 26)                   0%       0%  -0.0 dB  0.00
+  arpenteur.point                     110  masquée  75%  nette   7%  écart médian  -6.9 dB
+  arpenteur.trace                     274  masquée  77%  nette   3%  écart médian  -7.5 dB
+  astrarique.alignment                 10  masquée   0%  nette  60%  écart médian   7.2 dB
+  astrarique.dark_side                 11  masquée  18%  nette  27%  écart médian  -0.4 dB
+  astrarique.dial                      11  masquée  27%  nette  45%  écart médian  -0.2 dB
+  astrarique.orbits                    10  masquée  40%  nette  50%  écart médian   2.0 dB
+  astrarique.pendulum                  12  masquée   0%  nette  67%  écart médian   5.2 dB
+  astrarique.perigee                   11  masquée  27%  nette  27%  écart médian  -3.0 dB
+  bourdon.overload                     98  masquée   0%  nette  91%  écart médian   8.0 dB
+  bourdon.swing                       212  masquée   9%  nette  21%  écart médian  -0.4 dB
+  contremaitre.chain                   12  masquée  25%  nette  25%  écart médian  -0.5 dB
+  contremaitre.exhaust                 10  masquée  60%  nette  10%  écart médian  -4.8 dB
+  contremaitre.furnace                 10  masquée   0%  nette  60%  écart médian   3.5 dB
+  contremaitre.hook                    10  masquée  40%  nette  30%  écart médian  -0.5 dB
+  contremaitre.leap                    10  masquée  10%  nette  40%  écart médian   1.0 dB
+  contremaitre.pilon                   12  masquée  25%  nette  33%  écart médian   1.7 dB
+  contremaitre.purge                   10  masquée  60%  nette  20%  écart médian  -5.1 dB
+  contremaitre.ram                     10  masquée  20%  nette  40%  écart médian   0.0 dB
+  faucheur                           2391  masquée  56%  nette   5%  écart médian  -4.5 dB
+  fissureur                           224  masquée  11%  nette   9%  écart médian  -1.1 dB
+  glaneur.dump                        119  masquée  18%  nette  19%  écart médian  -0.4 dB
+  glaneur.hook                        172  masquée   8%  nette  21%  écart médian   0.0 dB
+  grand_recycleur.claws                10  masquée  30%  nette  60%  écart médian   3.5 dB
+  grand_recycleur.cubes                10  masquée   0%  nette  50%  écart médian   4.4 dB
+  grand_recycleur.magnet               10  masquée   0%  nette  50%  écart médian   4.2 dB
+  grand_recycleur.meltdown             10  masquée  10%  nette  40%  écart médian   1.0 dB
+  grand_recycleur.press                10  masquée   0%  nette  60%  écart médian   4.1 dB
+  grand_recycleur.rebuild              10  masquée   0%  nette  60%  écart médian   4.4 dB
+  grand_recycleur.saws                 10  masquée   0%  nette  40%  écart médian   1.4 dB
+  grand_recycleur.scrap                 9  masquée  67%  nette  33%  écart médian  -5.8 dB
+  mere_crachat.brood                   10  masquée  30%  nette  40%  écart médian   1.0 dB
+  mere_crachat.glands                   9  masquée  44%  nette  44%  écart médian  -4.0 dB
+  mere_crachat.gulp                     9  masquée   0%  nette  33%  écart médian   1.9 dB
+  mere_crachat.jet                     10  masquée   0%  nette  70%  écart médian   5.3 dB
+  mere_crachat.mortar                  10  masquée  10%  nette  60%  écart médian   5.6 dB
+  mere_crachat.pounce                  10  masquée  50%  nette  20%  écart médian  -4.4 dB
+  mere_crachat.pustules                 9  masquée  33%  nette  22%  écart médian  -0.7 dB
+  petard                              387  masquée  30%  nette  11%  écart médian  -2.3 dB
+  tank                                479  masquée   5%  nette  30%  écart médian   1.2 dB
+  tireur                              841  masquée  16%  nette  13%  écart médian  -0.9 dB
+  volant                              220  masquée  15%  nette  14%  écart médian  -1.3 dB
+  MANQUE 8 ennemis, menaces : 44% nettes (au moins 60%)
+  MANQUE 15 ennemis, menaces : 16% masquées (au plus 10%)
+  MANQUE 15 ennemis, menaces : 31% nettes (au moins 60%)
+  MANQUE 30 ennemis, menaces : 38% masquées (au plus 10%)
+  MANQUE 30 ennemis, menaces : 9% nettes (au moins 55%)
+  MANQUE mêlée serrée, menaces : 33% masquées (au plus 10%)
+  MANQUE mêlée serrée, menaces : 16% nettes (au moins 60%)
+  MANQUE 30 ennemis + contremaitre, menaces : 49% masquées (au plus 10%)
+  MANQUE 30 ennemis + contremaitre, menaces : 5% nettes (au moins 45%)
+  MANQUE 30 ennemis + contremaitre, boss : 49% masquées (au plus 10%)
+  MANQUE 30 ennemis + contremaitre, boss : 4% nettes (au moins 60%)
+  MANQUE 30 ennemis + contremaitre : le coup du héros est masqué 16% du temps (au plus 15%)
+  MANQUE 30 ennemis + grand_recycleur, menaces : 48% masquées (au plus 10%)
+  MANQUE 30 ennemis + grand_recycleur, menaces : 5% nettes (au moins 45%)
+  MANQUE 30 ennemis + grand_recycleur, boss : 21% masquées (au plus 10%)
+  MANQUE 30 ennemis + grand_recycleur, boss : 17% nettes (au moins 60%)
+  MANQUE 30 ennemis + mere_crachat, menaces : 46% masquées (au plus 10%)
+  MANQUE 30 ennemis + mere_crachat, menaces : 7% nettes (au moins 45%)
+  MANQUE 30 ennemis + mere_crachat, boss : 39% masquées (au plus 10%)
+  MANQUE 30 ennemis + mere_crachat, boss : 15% nettes (au moins 60%)
+  MANQUE 30 ennemis + astrarique, menaces : 42% masquées (au plus 10%)
+  MANQUE 30 ennemis + astrarique, menaces : 9% nettes (au moins 45%)
+  MANQUE 30 ennemis + astrarique, boss : 31% masquées (au plus 10%)
+  MANQUE 30 ennemis + astrarique, boss : 15% nettes (au moins 60%)

@@ -1,17 +1,23 @@
 name: Contrôle du son (Unreal)
 
-# Rejoue les règles de mixage sur les vraies données : fichiers et niveaux (check_sounds.py), puis combat simulé à 30 ennemis
-# et un boss (check_melee_mix.py). Aucun moteur requis, environ quatre minutes.
+# Rejoue les règles de mixage sur les vraies données : fichiers et niveaux (check_sounds.py), puis combat simulé de 8 à 30 ennemis,
+# avec et sans boss (check_melee_mix.py) : toute annonce dont le coup va toucher doit s'entendre. Aucun moteur requis, environ cinq minutes.
 on:
   pull_request:
     branches: [main]
     paths:
       - "unreal/BestSlayer/Audio/**"
       - "unreal/BestSlayer/Data/audio_cues.json"
+      - "unreal/BestSlayer/Data/reglages/**"
+      - "unreal/BestSlayer/Source/BestSlayer/Public/Audio/BSDangerMix.h"
+      - "unreal/BestSlayer/Source/BestSlayer/Private/Audio/BSDangerMix.cpp"
       - "unreal/tools/check_sounds.py"
       - "unreal/tools/check_melee_mix.py"
       - "unreal/tools/derive_*"
+      - "assets/audio/sfx/**"
       - "assets/data/audio.json"
+      - "assets/data/enemies.json"
+      - "assets/data/bosses.json"
       - ".github/workflows/son.yml"
 
 jobs:
@@ -24,6 +30,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           lfs: false
-      - run: pip install numpy scipy soundfile
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: pip install numpy==2.5.3 scipy==1.18.1 soundfile==0.14.0
       - run: python3 unreal/tools/check_sounds.py
       - run: python3 unreal/tools/check_melee_mix.py --mesures
