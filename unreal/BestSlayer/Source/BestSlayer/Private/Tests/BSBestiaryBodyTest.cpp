@@ -115,7 +115,7 @@ BS_TEST(FBSBestiaryCompassTest, "BestSlayer.Body.ArpenteurSurSesPointes")
 		if (Speed > 0.0)
 		{
 			std::printf("  arpenteur : la pointe plantée glisse de %.0f %% du chemin fait\n", 100.0 * Slide / Way);
-			BS_TRUE("il marche, il ne patine pas", Slide < Way * 0.25);
+			BS_TRUE("il marche, il ne patine pas", Slide < Way * 0.08);
 		}
 		std::printf("  arpenteur à %.1f m/s : pointe la plus basse entre %.1f et %.1f cm du sol\n", Speed / 100.0, Under, Worst);
 		BS_TRUE("il ne flotte pas", Worst < 14.0);

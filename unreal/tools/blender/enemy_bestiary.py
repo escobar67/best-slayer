@@ -25,32 +25,57 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.dirname(HERE)]
 import event_props as ep  # noqa: E402  (branche les matières scannées)
 from event_props import be, forge  # noqa: E402
-from boss_forge import band, bolt, chain, gear, loft, rivet_ring, sph_plate, shell, spike  # noqa: E402
-from build_enemies import between, box, cyl, mirror, prism, rag, rivets, sphere, torus  # noqa: E402
+from boss_forge import band, bolt, chain, gear, loft, rbox, rivet_ring, sph_plate, shell, spike  # noqa: E402
+from build_enemies import between, box, cyl, mirror, prism, rivets, sphere, torus  # noqa: E402
 
 OUT = ep.OUT
 be.KINDS.update({
-    "needle": ((0.50, 0.50, 0.52), 0.06, 1.1),
-    "blackened": ((0.13, 0.125, 0.13), 0.10, 1.2),
+    "needle": ((0.56, 0.56, 0.58), 0.08, 1.2),
+    "steel": ((0.40, 0.395, 0.40), 0.14, 1.3),
+    "blackened": ((0.235, 0.225, 0.225), 0.16, 1.3),
+    "weld": ((0.30, 0.25, 0.22), 0.10, 0.9),
+    "strap": ((0.30, 0.185, 0.115), 0.0, 0.8),
+    "wrap": ((0.46, 0.41, 0.34), 0.0, 0.4),
+    "mask": ((0.52, 0.50, 0.46), 0.12, 1.2),
     "bell": ((0.215, 0.165, 0.135), 0.16, 1.2),
     "bell_edge": ((0.31, 0.235, 0.17), 0.06, 1.2),
     "bell_in": ((0.10, 0.07, 0.06), 0.0, 0.2),
-    "beam": ((0.20, 0.145, 0.11), 0.0, 0.7),
-    "rag_dark": ((0.12, 0.105, 0.10), 0.0, 0.1),
-    "rag_red": ((0.27, 0.075, 0.06), 0.0, 0.1),
+    "beam": ((0.27, 0.19, 0.135), 0.0, 0.9),
+    "rag_dark": ((0.235, 0.215, 0.20), 0.0, 0.3),
+    "rag_red": ((0.36, 0.085, 0.06), 0.0, 0.3),
 })
 ep.pbr_bake.SURF.update({
-    "needle": (0.34, 0.95, "metal"), "blackened": (0.55, 0.8, "metal"), "bell": (0.55, 0.85, "metal"), "bell_edge": (0.42, 0.9, "metal"),
+    "needle": (0.40, 0.9, "metal"), "steel": (0.50, 0.8, "metal"), "weld": (0.62, 0.6, "metal"), "mask": (0.52, 0.7, "metal"),
+    "strap": (0.78, 0.0, "leather"), "wrap": (0.94, 0.0, "cloth"), "blackened": (0.58, 0.75, "metal"), "bell": (0.55, 0.85, "metal"), "bell_edge": (0.42, 0.9, "metal"),
     "bell_in": (0.92, 0.2, "metal"), "beam": (0.86, 0.0, "leather"), "rag_dark": (0.93, 0.0, "cloth"), "rag_red": (0.92, 0.0, "cloth"),
 })
 
 
 class Foe(forge.Boss):
+    keep = 1.0   # part de triangles gardée par pièce : assez pour la courbe, rien de trop à l'image
+
     prefix = "enm"
     tex = 2048
-    max_tris = 9000
+    max_tris = 20000
     glow_strength = 3.0
     samples = 4   # arêtes et creux font déjà 8 à 12 tirages par échantillon
+
+    def add_bm(self, bm, kind, bone, bevel=0.0, recalc=True, smooth=False):
+        tris = sum(len(f.verts) - 2 for f in bm.faces)
+        if self.keep < 1.0 and tris >= 40 and kind != "glow":
+            before = bpy.data.meshes.new("avant")
+            bm.to_mesh(before)
+            ob = bpy.data.objects.new("avant", before)
+            bpy.context.scene.collection.objects.link(ob)
+            mod = ob.modifiers.new("moins", "DECIMATE")
+            mod.ratio = self.keep
+            after = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+            bm.clear()
+            bm.from_mesh(after)
+            bpy.data.objects.remove(ob)
+            bpy.data.meshes.remove(before)
+            bpy.data.meshes.remove(after)
+        return super().add_bm(bm, kind, bone, bevel, recalc, smooth)
 
 
 def turned(rows, sides, kind, bone, B, thick=0.0, at=(0, 0, 0)):
@@ -67,6 +92,71 @@ def turned(rows, sides, kind, bone, B, thick=0.0, at=(0, 0, 0)):
     return shell(B, fn, sides, n, thick, kind, bone)
 
 
+def weld(B, pts, r, bone, seed=0, kind="weld", res=4):
+    """Cordon de soudure : des écailles serrées, jamais un tube."""
+    rng = random.Random(seed)
+    line = [Vector(p) for p in pts]
+    fine = [line[i].lerp(line[i + 1], k / res) for i in range(len(line) - 1) for k in range(res)] + [line[-1]]
+    loft(B, fine, [r * (1.25 if k % 2 else 0.8) * rng.uniform(0.85, 1.15) for k in range(len(fine))], kind, bone, sides=4)
+
+
+def round_about(c, rx, ry, n=20, rot=(0, 0, 0), a0=0.0, a1=360.0, rise=0.0):
+    """Points d'un tour autour de c, incliné par rot ; rise : montée totale (spirale)."""
+    m = be.mtx(tuple(c), rot)
+    return [m @ Vector((math.cos(math.radians(a0 + (a1 - a0) * k / n)) * rx, math.sin(math.radians(a0 + (a1 - a0) * k / n)) * ry, rise * k / n)) for k in range(n + 1)]
+
+
+def coil(B, p, q, R, r, turns, kind, bone, per=10):
+    """Ressort tendu de p à q."""
+    p, q = Vector(p), Vector(q)
+    axis = (q - p).normalized()
+    u = axis.cross(Vector((0, 1, 0))).normalized()
+    v = axis.cross(u)
+    n = turns * per
+    loft(B, [p.lerp(q, k / n) + (u * math.cos(2 * math.pi * k / per) + v * math.sin(2 * math.pi * k / per)) * R for k in range(n + 1)], [r] * (n + 1), kind, bone, sides=5)
+
+
+def strap(B, pts, wide, bone, kind="strap", buckle=None, up=(0, -1, 0), thick=0.011, res=4):
+    """Lanière plate qui suit pts ; buckle : place de la boucle (indice)."""
+    loft(B, pts, [(wide / 2, thick)] * len(pts), kind, bone, sides=6, power=6, res=res, up=up)
+    if buckle is not None:
+        a, b = Vector(pts[max(buckle - 1, 0)]), Vector(pts[min(buckle + 1, len(pts) - 1)])
+        d = (b - a).normalized() * wide * 0.55
+        c = Vector(pts[buckle]) + Vector(up).normalized() * thick * 1.3
+        side = d.cross(Vector(up)).normalized() * wide * 0.62
+        for e, f in ((c - d - side, c - d + side), (c + d - side, c + d + side), (c - d - side, c + d - side), (c - d + side, c + d + side), (c - d * 0.9, c + d * 0.2)):
+            between(B, e, f, 0.009, "needle", bone, sides=6)
+
+
+def wraps(B, p, q, r0, r1, turns, bone, seed=0, kind="wrap", flat=1.0):
+    """Bandes de toile serrées autour d'un membre, chacune un peu de travers."""
+    rng = random.Random(seed)
+    p, q = Vector(p), Vector(q)
+    axis = (q - p).normalized()
+    u = axis.cross(Vector((0, 1, 0))).normalized()
+    v = axis.cross(u)
+    for k in range(turns):
+        t = (k + 0.5) / turns
+        c, R = p.lerp(q, t), (r0 + (r1 - r0) * t) * rng.uniform(1.03, 1.10)
+        h = (q - p).length / turns * 0.62
+        tilt, turn = rng.uniform(0.12, 0.34) * h * 2, rng.uniform(0, 6.28)
+        ring = [c + (u * math.cos(a) + v * math.sin(a) * flat) * R + axis * (math.sin(a + turn) * tilt) for a in (2 * math.pi * i / 10 for i in range(11))]
+        loft(B, ring, [(h * rng.uniform(0.8, 1.0), 0.011)] * 11, kind, bone, sides=5, power=5, up=tuple(ring[0] - c))
+
+
+def cloth(B, fn, bone, kind, nu=20, nv=12, tear=0.16, seed=0, thick=0.012):
+    """Étoffe : fn(u, v) → point ; son bord bas (v = 1) est déchiré en langues inégales."""
+    rng = random.Random(seed)
+    jag = [rng.uniform(-1, 1) * (1.0 if i % 2 else 0.35) for i in range(nu + 1)]
+
+    def torn(u, v):
+        x = u * nu
+        i = min(int(x), nu - 1)
+        cut = jag[i] + (jag[i + 1] - jag[i]) * (x - i)
+        return fn(u, v * (1.0 + tear * cut * v * v))
+    shell(B, torn, nu, nv, thick, kind, bone)
+
+
 def mixed(*poses):
     out = {}
     for p in poses:
@@ -81,6 +171,7 @@ HINGE = 2.30
 
 def build_arpenteur():
     B = Foe("arpenteur", (0.61, 0.30, 1.0))
+    B.keep = 0.72
     feet = {1: Vector((0.62, -0.10, 0.0)), -1: Vector((-0.62, 0.10, 0.0))}
 
     def leg(s):
@@ -90,52 +181,110 @@ def build_arpenteur():
         # fourche plate, serrée par un manchon : la branche d'un compas, pas une jambe
         for side in (-1, 1):
             off = Vector((0, 0.055 * side, 0))
-            loft(B, [at(0.02) + off, at(0.12) + off, at(0.47) + off * 0.8], [(0.10, 0.022), (0.085, 0.022), (0.058, 0.02)], "f_fer", bone, sides=8, power=6)
+            loft(B, [at(0.02) + off, at(0.12) + off, at(0.30) + off * 0.9, at(0.47) + off * 0.8], [(0.10, 0.022), (0.088, 0.024), (0.070, 0.022), (0.058, 0.02)], "steel", bone, sides=12, power=6, res=3)
+            # filet en relief le long de la plaque, et son cordon de soudure au manchon
+            face = Vector((0, 0.024 * side, 0))
+            loft(B, [at(0.06) + off + face, at(0.24) + off * 0.95 + face, at(0.42) + off * 0.85 + face], [(0.022, 0.008), (0.026, 0.009), (0.016, 0.008)], "blackened", bone, sides=6, res=3)
+            for t in (0.085, 0.20, 0.25, 0.36):
+                sphere(B, 0.013, tuple(at(t) + off + face * 1.35 + Vector((0.045 * s, 0, 0))), "needle", bone, u=6, v=4)
         for t in (0.16, 0.30):
-            bolt(B, at(t), 0.034, "needle", bone, axis="y", depth=0.17)
-        loft(B, [at(0.42), at(0.45), at(0.53), at(0.56)], [0.075, 0.105, 0.105, 0.07], "blackened", bone, sides=10)
+            bolt(B, at(t), 0.036, "needle", bone, axis="y", depth=0.18, sides=12)
+            cyl(B, 0.052, 0.145, tuple(at(t)), "blackened", bone, rot=(90, 0, 0), sides=14, bevel=0.006)
+        # entretoises croisées entre les deux plaques
+        for a, b in ((0.19, 0.27), (0.27, 0.19)):
+            between(B, at(a) + Vector((0, -0.05, 0)), at(b) + Vector((0, 0.05, 0)), 0.013, "f_rouille", bone, sides=6)
+        loft(B, [at(0.42), at(0.435), at(0.45), at(0.49), at(0.53), at(0.545), at(0.56)], [0.075, 0.092, 0.105, 0.098, 0.105, 0.092, 0.07], "blackened", bone, sides=20)
+        for t, rr_ in ((0.452, 0.106), (0.528, 0.106)):
+            weld(B, round_about(at(t), rr_, rr_, 16, rot=(0, -12 * s, 0)), 0.009, bone, seed=int(t * 1000), res=2)
         k = at(0.49)
-        cyl(B, 0.028, 0.20, tuple(k + Vector((0.13 * s, 0, 0))), "needle", bone, rot=(0, 90, 0), sides=8)
+        cyl(B, 0.028, 0.20, tuple(k + Vector((0.13 * s, 0, 0))), "needle", bone, rot=(0, 90, 0), sides=12)
+        coil(B, k + Vector((0.095 * s, 0, 0)), k + Vector((0.215 * s, 0, 0)), 0.041, 0.0075, 5, "steel", bone)
         box(B, (0.03, 0.17, 0.075), tuple(k + Vector((0.235 * s, 0, 0))), "blackened", bone, bevel=0.012)
-        # pointe sèche : claire, elle dit où il pose le pied
-        loft(B, [at(0.53), at(0.60), at(0.86), at(1.0)], [0.052, 0.062, 0.036, 0.004], "needle", bone, sides=8)
-        band(B, tuple(at(0.66)), 0.066, 0.066, 0.035, "blackened", bone, sides=8)
+        for e in (-1, 1):   # oreilles de la vis papillon
+            sphere(B, 0.036, tuple(k + Vector((0.238 * s, 0.085 * e, 0))), "blackened", bone, scale=(0.5, 1, 1.15), u=10, v=7)
+        # lanière de cuir : elle serre la branche, un bout pend
+        strap(B, [p for p in round_about(at(0.345), 0.098, 0.082, 14, rot=(0, -20 * s, 0), a0=-90, a1=270, rise=0.03)], 0.045, bone, buckle=1, up=(0, -1, 0), res=1)
+        strap(B, [at(0.35) + Vector((0.02 * s, -0.09, 0)), at(0.37) + Vector((0.05 * s, -0.115, -0.05)), at(0.40) + Vector((0.045 * s, -0.10, -0.14)), at(0.42) + Vector((0.065 * s, -0.12, -0.21))], 0.040, bone)
+        # pointe sèche : claire, elle dit où il pose le pied ; graduée, ébréchée au fil
+        loft(B, [at(0.53), at(0.56), at(0.60), at(0.64), at(0.86), at(0.95), at(1.0)], [0.052, 0.064, 0.064, 0.055, 0.036, 0.020, 0.004], "needle", bone, sides=14)
+        for n_ in range(9):
+            t = 0.70 + 0.022 * n_
+            r_ = 0.0535 + (0.036 - 0.0535) * (t - 0.66) / 0.20
+            band(B, tuple(at(t)), r_ + 0.003, r_ + 0.003, 0.007 if n_ % 4 else 0.014, "blackened", bone, sides=12, rot=(0, -15 * s, 0))
+        band(B, tuple(at(0.66)), 0.068, 0.068, 0.035, "blackened", bone, sides=18)
+        weld(B, round_about(at(0.575), 0.066, 0.066, 14), 0.007, bone, seed=5, res=2)
     mirror(leg)
 
     # charnière : deux joues et la vis, dents d'arrêt derrière
     H = (0, 0, HINGE)
-    cyl(B, 0.225, 0.20, H, "f_fer", "hips", rot=(90, 0, 0), sides=20, bevel=0.02)
-    cyl(B, 0.13, 0.28, H, "blackened", "hips", rot=(90, 0, 0), sides=12, bevel=0.02)
-    cyl(B, 0.055, 0.34, H, "needle", "hips", rot=(90, 0, 0), sides=8)
-    gear(B, 0.30, 14, 0.05, (0, 0.10, HINGE), "f_rouille", "hips", rot=(90, 0, 0), depth=0.14)
-    rivet_ring(B, (0, -0.105, HINGE), 0.18, 8, "needle", "hips", r=0.018)
+    cyl(B, 0.225, 0.20, H, "steel", "hips", rot=(90, 0, 0), sides=36, bevel=0.02)
+    cyl(B, 0.13, 0.28, H, "blackened", "hips", rot=(90, 0, 0), sides=24, bevel=0.02)
+    cyl(B, 0.055, 0.34, H, "needle", "hips", rot=(90, 0, 0), sides=6)
+    torus(B, 0.205, 0.012, (0, -0.10, HINGE), "blackened", "hips", rot=(90, 0, 0), U=36, V=6)
+    torus(B, 0.150, 0.010, (0, -0.10, HINGE), "needle", "hips", rot=(90, 0, 0), U=30, V=6)
+    gear(B, 0.30, 22, 0.05, (0, 0.10, HINGE), "f_rouille", "hips", rot=(90, 0, 0), depth=0.12)
+    gear(B, 0.13, 12, 0.04, (0.27, 0.115, HINGE + 0.20), "steel", "hips", rot=(90, 10, 0), depth=0.16)
+    rivet_ring(B, (0, -0.105, HINGE), 0.18, 12, "needle", "hips", r=0.016)
+    # cliquet et son ressort : ils tombent sur les dents d'arrêt
+    between(B, (-0.30, 0.10, HINGE + 0.24), (-0.23, 0.10, HINGE + 0.14), 0.020, "needle", "hips", sides=8, r2=0.010)
+    coil(B, (-0.33, 0.10, HINGE + 0.23), (-0.24, 0.10, HINGE + 0.32), 0.022, 0.006, 5, "steel", "hips", per=8)
     # arc gradué : la troisième barre du A, il dépasse les deux branches
-    R, n = 1.02, 14
+    R, n = 1.02, 28
     arc = [(math.sin(a) * R, 0.0, HINGE - math.cos(a) * R) for a in (math.radians(-47 + 94 * i / n) for i in range(n + 1))]
-    loft(B, arc, [(0.018, 0.05)] * (n + 1), "f_fer", "hips", sides=6, power=6, up=(0, 0, 1))
+    loft(B, arc, [(0.018, 0.05)] * (n + 1), "steel", "hips", sides=10, power=6, up=(0, 0, 1))
+    for e in (-1, 1):   # deux nervures : une cornière laminée, pas une planche
+        loft(B, [(p[0] * (1 + 0.016 * e), -0.045, HINGE + (p[2] - HINGE) * (1 + 0.016 * e)) for p in arc], [0.008] * (n + 1), "blackened", "hips", sides=5, up=(0, 0, 1))
     for i in range(0, n + 1):
         a = math.radians(-47 + 94 * i / n)
         d = Vector((math.sin(a), 0, -math.cos(a)))
         long = i % 7 == 0
-        between(B, Vector(H) + d * (R + 0.03), Vector(H) + d * (R + (0.17 if long else 0.09)), 0.012, "needle", "hips", sides=4, bevel=0.0)
+        between(B, Vector(H) + d * (R + 0.03), Vector(H) + d * (R + (0.17 if long else 0.10 if i % 2 == 0 else 0.07)), 0.012 if long else 0.008, "needle", "hips", sides=5, bevel=0.0)
     for s in (-1, 1):   # bouts de l'arc : contrepoids
-        sphere(B, 0.065, arc[0 if s < 0 else -1], "blackened", "hips", u=8, v=6)
+        sphere(B, 0.065, arc[0 if s < 0 else -1], "blackened", "hips", u=16, v=11)
+        band(B, arc[1 if s < 0 else -2], 0.045, 0.075, 0.03, "f_rouille", "hips", axis="x", sides=12)
 
     # tête : une loupe au bout d'un col, capuchon de tôle derrière, poignée moletée du compas au sommet
-    between(B, (0, 0, HINGE + 0.18), (0, -0.05, HINGE + 0.42), 0.045, "blackened", "hips", sides=8)
+    between(B, (0, 0, HINGE + 0.18), (0, -0.05, HINGE + 0.42), 0.040, "blackened", "hips", sides=14)
+    for k in range(5):   # col annelé
+        z = 0.21 + 0.042 * k
+        torus(B, 0.044, 0.013, (0, -0.05 * k / 5, HINGE + z), "steel", "hips", U=16, V=6)
     E = (0, -0.10, HINGE + 0.55)
-    torus(B, 0.165, 0.03, E, "needle", "Head", rot=(78, 0, 0), U=16, V=5)
-    cyl(B, 0.14, 0.03, (0, -0.095, HINGE + 0.55), "bell_in", "Head", rot=(78, 0, 0), sides=14)
-    sphere(B, 0.062, (0, -0.125, HINGE + 0.55), "glow", "Head", u=8, v=6, scale=(1, 0.5, 1))
-    sph_plate(B, (0, -0.02, HINGE + 0.53), (0.24, 0.27, 0.27), (-25, 205), (-25, 88), 0.02, "f_fer", "Head", nu=10, nv=5, lip=0.12)
-    loft(B, [(0, 0.02, HINGE + 0.76), (0, 0.03, HINGE + 0.80), (0, 0.05, HINGE + 1.00), (0, 0.05, HINGE + 1.04)], [0.03, 0.05, 0.05, 0.025], "blackened", "Head", sides=8)
+    torus(B, 0.165, 0.03, E, "needle", "Head", rot=(78, 0, 0), U=28, V=7)
+    torus(B, 0.128, 0.014, (0, -0.118, HINGE + 0.553), "steel", "Head", rot=(78, 0, 0), U=30, V=6)
+    torus(B, 0.092, 0.010, (0, -0.122, HINGE + 0.552), "blackened", "Head", rot=(78, 0, 0), U=24, V=6)
+    cyl(B, 0.14, 0.03, (0, -0.095, HINGE + 0.55), "bell_in", "Head", rot=(78, 0, 0), sides=28)
+    sphere(B, 0.062, (0, -0.125, HINGE + 0.55), "glow", "Head", u=16, v=10, scale=(1, 0.5, 1))
+    for k in range(8):   # vis du cercle
+        a = 2 * math.pi * (k + 0.5) / 8
+        sphere(B, 0.013, (math.cos(a) * 0.166, -0.125 + math.sin(a) * 0.035, HINGE + 0.555 + math.sin(a) * 0.163), "blackened", "Head", u=6, v=4)
+    # sourcil de tôle : deux volets rivés, il a l'air de viser
+    for e in (-1, 1):
+        loft(B, [(0.02 * e, -0.17, HINGE + 0.675), (0.10 * e, -0.165, HINGE + 0.705), (0.20 * e, -0.12, HINGE + 0.735), (0.27 * e, -0.05, HINGE + 0.775)], [(0.030, 0.010), (0.042, 0.011), (0.036, 0.010), (0.008, 0.005)], "steel", "Head", sides=8, power=4, res=3, up=(0, -1, 0.3))
+    sph_plate(B, (0, -0.02, HINGE + 0.53), (0.24, 0.27, 0.27), (-25, 205), (-25, 88), 0.02, "steel", "Head", nu=26, nv=12, lip=0.12)
+    weld(B, [(0.0, -0.02 + 0.275 * math.cos(b), HINGE + 0.53 + 0.275 * math.sin(b)) for b in (math.radians(-15 + 100 * k / 12) for k in range(13))], 0.010, "Head", seed=8, res=2)
+    for az in (0, 40, 140, 180):
+        a, b = math.radians(az), math.radians(-12)
+        sphere(B, 0.014, (math.cos(a) * 0.262 * math.cos(b), -0.02 + math.sin(a) * 0.292 * math.cos(b), HINGE + 0.53 + 0.27 * math.sin(b)), "needle", "Head", u=6, v=4)
+    grip = [(0, 0.02, HINGE + 0.76), (0, 0.03, HINGE + 0.80), (0, 0.05, HINGE + 1.00), (0, 0.05, HINGE + 1.04)]
+    loft(B, grip, [0.03, 0.046, 0.046, 0.025], "blackened", "Head", sides=16)
+    for k in range(6):   # moletage
+        torus(B, 0.047, 0.008, (0, 0.032 + 0.0035 * k, HINGE + 0.82 + 0.032 * k), "steel", "Head", U=16, V=5)
 
     # fil à plomb : la seule chose qui pende, violet au bout
-    chain(B, [(0, -0.17, HINGE - 0.12), (0, -0.17, 1.42)], "needle", "Chain", link=0.075, wire=0.012, sides=(6, 3))
-    loft(B, [(0, -0.17, 1.43), (0, -0.17, 1.38), (0, -0.17, 1.28), (0, -0.17, 1.20)], [0.03, 0.075, 0.085, 0.045], "blackened", "Plumb", sides=10)
-    loft(B, [(0, -0.17, 1.20), (0, -0.17, 1.14), (0, -0.17, 1.00)], [0.05, 0.042, 0.004], "glow", "Plumb", sides=8)
-    # manteau de relevés : deux bandes de toile qui traînent derrière la charnière
-    rag(B, 0.34, 1.05, (0, 0.15, HINGE + 0.02), "rag_dark", "Rag", rot=(8, 0, 0), teeth=4, curl=0.10, seed=3)
+    chain(B, [(0, -0.17, HINGE - 0.12), (0, -0.17, 1.42)], "needle", "Chain", link=0.075, wire=0.012, sides=(8, 4))
+    loft(B, [(0, -0.17, 1.43), (0, -0.17, 1.38), (0, -0.17, 1.28), (0, -0.17, 1.20)], [0.03, 0.075, 0.085, 0.045], "blackened", "Plumb", sides=18, res=2)
+    torus(B, 0.083, 0.008, (0, -0.17, 1.30), "needle", "Plumb", U=20, V=6)
+    loft(B, [(0, -0.17, 1.20), (0, -0.17, 1.14), (0, -0.17, 1.00)], [0.05, 0.042, 0.004], "glow", "Plumb", sides=12)
+    # manteau de relevés : une toile à gros plis qui traîne derrière la charnière, une seconde, plus claire, dessous
+    def drape(wide, long, back, waves, phase):
+        def fn(u, v):
+            x = (u - 0.5) * (wide * (0.55 + 0.45 * v ** 0.7))
+            fold = math.sin(u * math.pi * waves + phase) * (0.012 + 0.055 * v)
+            return (x, back + 0.06 * v + fold + 0.05 * math.sin(math.pi * u), HINGE + 0.05 - long * v)
+        return fn
+    cloth(B, drape(0.52, 1.02, 0.155, 7, 0.4), "Rag", "rag_dark", nu=26, nv=14, seed=3)
+    cloth(B, drape(0.34, 1.22, 0.125, 5, 1.7), "Rag", "wrap", nu=16, nv=12, tear=0.10, seed=11)
+    strap(B, [(-0.19, 0.13, HINGE + 0.07), (0, 0.20, HINGE + 0.05), (0.19, 0.13, HINGE + 0.07)], 0.06, "hips", up=(0, 1, 0), buckle=1)
 
     rig = be.make_rig([("root", (0, 0, 0), None), ("hips", H, "root"), ("Head", (0, -0.03, HINGE + 0.36), "hips"),
                        ("leg_L", H, "hips"), ("leg_R", H, "hips"), ("Chain", (0, -0.17, HINGE - 0.12), "hips"),
@@ -192,30 +341,63 @@ def bell_r(z):
 
 def build_bourdon():
     B = Foe("bourdon", (1.0, 0.13, 0.06))
-    turned(BELL, 26, "bell", "torso", B)
-    turned([(0.60, 0.795), (0.64, 0.70), (0.95, 0.52), (1.60, 0.40), (1.78, 0.05)], 20, "bell_in", "torso", B)
+    B.keep = 0.63
+    turned(BELL, 52, "bell", "torso", B)
+    turned([(0.60, 0.795), (0.64, 0.70), (0.95, 0.52), (1.60, 0.40), (1.78, 0.05)], 32, "bell_in", "torso", B)
     # filets et bourrelet : la moulure d'une vraie cloche
     for z, w in ((0.665, 0.040), (0.95, 0.018), (1.02, 0.018), (1.58, 0.018), (1.66, 0.026)):
-        torus(B, bell_r(z) + 0.004, w, (0, 0, z), "bell_edge", "torso", U=26, V=5)
+        torus(B, bell_r(z) + 0.004, w, (0, 0, z), "bell_edge", "torso", U=44, V=5)
     # frise de fonte : des clous de coffrage tout autour
-    for i in range(18):
-        a = 2 * math.pi * i / 18
-        box(B, (0.035, 0.05, 0.13), (math.cos(a) * (bell_r(1.50) + 0.012), math.sin(a) * (bell_r(1.50) + 0.012), 1.50), "bell_edge", "torso", rot=(0, 0, math.degrees(a)), bevel=0.0)
+    for i in range(30):
+        a = 2 * math.pi * i / 30
+        box(B, (0.030, 0.035 if i % 3 else 0.055, 0.085 if i % 3 else 0.13), (math.cos(a) * (bell_r(1.50) + 0.012), math.sin(a) * (bell_r(1.50) + 0.012), 1.50), "bell_edge", "torso", rot=(0, 0, math.degrees(a)), bevel=0.006)
+
+    def on_bell(az, z, out=0.0):
+        a, rr_ = math.radians(az), bell_r(z) + out
+        return Vector((math.cos(a) * rr_, math.sin(a) * rr_, z))
+    # vieilles réparations : des rapiéçages de tôle rivés et soudés sur la fonte, hors du passage des fêlures
+    for az0, az1, z0, z1, kind in ((8, 46, 0.80, 1.12, "steel"), (118, 158, 1.08, 1.46, "f_rouille"), (62, 88, 0.76, 0.98, "blackened"), (196, 214, 1.10, 1.40, "steel")):
+        shell(B, lambda u, v: on_bell(az0 + (az1 - az0) * u, z0 + (z1 - z0) * v, 0.022 + 0.004 * math.sin(9 * u + 7 * v)), 10, 6, 0.018, kind, "torso")
+        edge = [on_bell(az0 + (az1 - az0) * k / 6, z0, 0.018) for k in range(7)] + [on_bell(az1, z0 + (z1 - z0) * k / 4, 0.018) for k in range(1, 5)]
+        edge += [on_bell(az1 + (az0 - az1) * k / 6, z1, 0.018) for k in range(1, 7)] + [on_bell(az0, z1 + (z0 - z1) * k / 4, 0.018) for k in range(1, 5)]
+        weld(B, edge, 0.011, "torso", seed=int(az0), res=2)
+        for u, v in ((0.12, 0.14), (0.88, 0.14), (0.12, 0.86), (0.88, 0.86), (0.5, 0.14), (0.5, 0.86)):
+            sphere(B, 0.017, tuple(on_bell(az0 + (az1 - az0) * u, z0 + (z1 - z0) * v, 0.034)), "needle", "torso", u=6, v=4)
+    # lèvre ébréchée : la gueule a sonné contre tout
+    for az in (20, 75, 140, 205, 250, 300, 338):
+        p_ = on_bell(az, 0.62, 0.01)
+        box(B, (0.10, 0.05, 0.05), tuple(p_), "bell_edge", "torso", rot=(0, 25, az + 90), bevel=0.012)
+    # deux lanières de cuir passées sur l'épaule de la cloche, avec leur boucle
+    for az in (-150, -30):
+        strap(B, [on_bell(az + 6 * math.sin(k), z, 0.016) for k, z in enumerate((1.70, 1.55, 1.40, 1.24, 1.08))], 0.075, "torso", buckle=2, up=(math.cos(math.radians(az)), math.sin(math.radians(az)), 0))
     # gueule : braise au fond, battant court
     cyl(B, 0.25, 0.03, (0, 0, 1.52), "glow", "torso", sides=12)
-    between(B, (0, 0, 1.55), (0, 0, 0.98), 0.05, "f_fer", "Clapper", sides=6)
-    sphere(B, 0.15, (0, 0, 0.92), "f_fer", "Clapper", u=10, v=7)
+    between(B, (0, 0, 1.55), (0, 0, 0.98), 0.05, "steel", "Clapper", sides=12)
+    sphere(B, 0.15, (0, 0, 0.92), "steel", "Clapper", u=20, v=14)
     # joug : la poutre qui lui fait des épaules, sanglée de fer
-    box(B, (1.86, 0.30, 0.30), (0, 0.02, 2.10), "beam", "torso", bevel=0.045)
-    box(B, (0.86, 0.24, 0.16), (0, 0.02, 2.31), "beam", "torso", bevel=0.05)
+    # trois madriers boulonnés, aux bouts fendus et inégaux
+    for k, (y, z, w, h, x0, x1) in enumerate(((-0.075, 2.10, 0.145, 0.29, -0.95, 0.90), (0.085, 2.115, 0.15, 0.27, -0.90, 0.94), (0.0, 2.30, 0.24, 0.15, -0.44, 0.42))):
+        n_ = 9
+        rng_ = random.Random(40 + k)
+        loft(B, [(x0 + (x1 - x0) * i / n_, y + rng_.uniform(-0.006, 0.006), z + rng_.uniform(-0.008, 0.008)) for i in range(n_ + 1)],
+             [(w / 2 * (0.90 if i in (0, n_) else rng_.uniform(0.96, 1.03)), h / 2 * (0.90 if i in (0, n_) else rng_.uniform(0.96, 1.03))) for i in range(n_ + 1)], "beam", "torso", sides=14, power=7, up=(0, 0, 1))
+        for q_ in range(3):   # fentes du bois
+            zz = z + h * (q_ - 1) * 0.26
+            loft(B, [(x0 + 0.05 + 0.2 * q_, y - w / 2 - 0.001, zz), (x0 + 0.35 + 0.2 * q_, y - w / 2 - 0.003, zz + 0.012), (x0 + 0.62 + 0.2 * q_, y - w / 2, zz + 0.004)], [(0.003, 0.004), (0.009, 0.006), (0.002, 0.003)], "bell_in", "torso", sides=5, res=2)
     for x in (-0.80, -0.34, 0.34, 0.80):
-        box(B, (0.085, 0.35, 0.36), (x, 0.02, 2.10), "f_fer", "torso", bevel=0.012)
-        rivets(B, [(x, -0.16, 2.18), (x, -0.16, 2.02)], (0, -1, 0), "needle", "torso", r=0.022)
+        loft(B, [(x - 0.045, 0.02, 2.105), (x + 0.045, 0.02, 2.105)], [(0.185, 0.185)] * 2, "steel", "torso", sides=16, power=8, up=(0, 0, 1), bevel=0.008)
+        rivets(B, [(x, -0.172, 2.20), (x, -0.172, 2.105), (x, -0.172, 2.01)], (0, -1, 0), "needle", "torso", r=0.022)
+        weld(B, [(x + 0.05, -0.158, 1.96), (x + 0.05, -0.168, 2.10), (x + 0.05, -0.158, 2.25)], 0.009, "torso", seed=int(x * 100))
+    # corde de levage : enroulée sur le joug, un bout pend dans le dos
+    for x in (-0.585, -0.545, -0.505):
+        loft(B, [(x, math.cos(a) * 0.185 + 0.01, 2.108 + math.sin(a) * 0.175) for a in (2 * math.pi * k / 18 for k in range(19))], [0.021] * 19, "wrap", "torso", sides=7, up=(1, 0, 0))
+    loft(B, [(-0.52, 0.20, 2.10), (-0.50, 0.25, 1.96), (-0.53, 0.24, 1.80), (-0.49, 0.30, 1.66)], [0.021, 0.021, 0.021, 0.030], "wrap", "torso", sides=7, res=4)
     for s in (-1, 1):   # anses de la couronne
-        torus(B, 0.12, 0.038, (0.15 * s, 0, 1.96), "f_fer", "torso", rot=(90, 0, 0), U=10, V=5)
+        torus(B, 0.12, 0.038, (0.15 * s, 0, 1.96), "f_fer", "torso", rot=(90, 0, 0), U=22, V=8)
     # œil : une seule fente rouge dans la moulure haute, basse sous le joug
     box(B, (0.40, 0.05, 0.05), (0, -bell_r(1.74) - 0.01, 1.74), "glow", "torso", bevel=0.0)
-    sph_plate(B, (0, -0.02, 1.72), (0.50, 0.52, 0.20), (-140, -40), (18, 60), 0.035, "f_fer", "torso", nu=8, nv=3)
+    sph_plate(B, (0, -0.02, 1.72), (0.50, 0.52, 0.20), (-140, -40), (18, 60), 0.035, "steel", "torso", nu=22, nv=7)
+    rivets(B, [tuple(on_bell(az, 1.80, 0.055)) for az in (-130, -110, -90, -70, -50)], (0, -0.7, 0.7), "needle", "torso", r=0.018)
     # fêlures : elles s'allument une à une, de la gueule vers l'épaule
     paths = [(-96, [(0, .72), (5, .90), (-4, 1.02), (3, 1.20)]), (-62, [(0, .72), (-6, .88), (4, 1.05), (-2, 1.30), (5, 1.46)]),
              (-128, [(0, .72), (6, .92), (-3, 1.10), (5, 1.34), (-2, 1.52)]), (-84, [(0, 1.18), (-7, 1.32), (4, 1.45), (-3, 1.62)]),
@@ -245,31 +427,62 @@ def build_bourdon():
             vein("Crack%d" % i, az, [(d0, z0), (d0 + side * 4, z0 + 0.035), (d0 + side * 6.5, z0 + 0.10), (d0 + side * 10, z0 + 0.12)], 0.013)
     # roue de clocher, côté gauche
     W = (1.06, 0.04, 2.02)
-    torus(B, 0.56, 0.045, W, "f_rouille", "Wheel", rot=(0, 90, 0), U=20, V=5)
-    for k in range(3):
-        a = math.radians(60 * k + 15)
+    torus(B, 0.56, 0.045, W, "f_rouille", "Wheel", rot=(0, 90, 0), U=44, V=8)
+    torus(B, 0.605, 0.014, (1.09, 0.04, 2.02), "steel", "Wheel", rot=(0, 90, 0), U=44, V=5)
+    torus(B, 0.605, 0.014, (1.03, 0.04, 2.02), "steel", "Wheel", rot=(0, 90, 0), U=44, V=5)
+    for k in range(4):
+        a = math.radians(45 * k + 15)
         d = Vector((0, math.cos(a), math.sin(a))) * 0.55
-        between(B, Vector(W) - d, Vector(W) + d, 0.032, "f_fer", "Wheel", sides=5)
-    cyl(B, 0.10, 0.20, W, "f_fer", "Wheel", rot=(0, 90, 0), sides=10)
-    chain(B, [(1.06, -0.52, 1.95), (1.06, -0.54, 1.00)], "f_fer", "Rope", link=0.10, wire=0.02, sides=(6, 3))
+        between(B, Vector(W) - d, Vector(W) + d, 0.028, "steel", "Wheel", sides=10)
+        for e in (-1, 1):
+            sphere(B, 0.045, tuple(Vector(W) + d * 0.96 * e), "blackened", "Wheel", u=10, v=7)
+    cyl(B, 0.10, 0.20, W, "steel", "Wheel", rot=(0, 90, 0), sides=20)
+    cyl(B, 0.055, 0.26, W, "needle", "Wheel", rot=(0, 90, 0), sides=6)
+    chain(B, [(1.06, -0.52, 1.95), (1.06, -0.54, 1.00)], "steel", "Rope", link=0.10, wire=0.02, sides=(8, 4))
     # bras droit : il tient le battant de la grande cloche
-    between(B, (-0.96, 0.02, 2.08), (-1.06, -0.06, 1.44), 0.095, "f_fer", "arm_R", sides=8, r2=0.075)
-    sphere(B, 0.17, (-0.97, 0.02, 2.08), "f_rouille", "arm_R", u=10, v=7)
-    sphere(B, 0.10, (-1.06, -0.06, 1.44), "blackened", "forearm_R", u=8, v=6)
-    between(B, (-1.06, -0.06, 1.44), (-1.08, -0.30, 0.86), 0.075, "f_fer", "forearm_R", sides=8, r2=0.10)
-    box(B, (0.20, 0.22, 0.18), (-1.08, -0.33, 0.82), "blackened", "forearm_R", rot=(-20, 0, 0), bevel=0.04)
-    between(B, (-1.08, -0.16, 1.10), (-1.08, -0.52, 0.42), 0.042, "needle", "forearm_R", sides=6)
-    loft(B, [(-1.08, -0.48, 0.50), (-1.08, -0.52, 0.42), (-1.08, -0.60, 0.27), (-1.08, -0.68, 0.12), (-1.08, -0.71, 0.05)], [0.07, 0.17, 0.225, 0.16, 0.05], "f_rouille", "forearm_R", sides=12, up=(1, 0, 0))
+    S_, C_, P_ = Vector((-0.97, 0.02, 2.08)), Vector((-1.06, -0.06, 1.44)), Vector((-1.08, -0.30, 0.86))
+    loft(B, [S_, S_.lerp(C_, 0.25), S_.lerp(C_, 0.6), C_], [0.088, 0.105, 0.088, 0.070], "blackened", "arm_R", sides=16, res=2)
+    sphere(B, 0.17, tuple(S_), "f_rouille", "arm_R", u=20, v=14)
+    sph_plate(B, tuple(S_ + Vector((-0.02, 0, 0.0))), (0.22, 0.23, 0.22), (60, 300), (-8, 80), 0.022, "steel", "arm_R", nu=18, nv=8, lip=0.10)   # épaulière de tôle
+    for az in (90, 140, 180, 220, 270):
+        a = math.radians(az)
+        sphere(B, 0.016, tuple(S_ + Vector((-0.02 + math.cos(a) * 0.235, math.sin(a) * 0.245, 0.0))), "needle", "arm_R", u=6, v=4)
+    # vérin le long du bras, son flexible derrière
+    between(B, S_.lerp(C_, 0.22) + Vector((0, -0.12, 0)), S_.lerp(C_, 0.62) + Vector((0, -0.115, 0)), 0.034, "steel", "arm_R", sides=12)
+    between(B, S_.lerp(C_, 0.62) + Vector((0, -0.115, 0)), S_.lerp(C_, 0.92) + Vector((0, -0.09, 0)), 0.017, "needle", "arm_R", sides=8)
+    loft(B, [S_ + Vector((0, 0.14, -0.06)), S_.lerp(C_, 0.4) + Vector((0, 0.18, 0)), S_.lerp(C_, 0.9) + Vector((0, 0.09, 0))], [0.022] * 3, "bell_in", "arm_R", sides=8, res=4)
+    sphere(B, 0.10, tuple(C_), "steel", "forearm_R", u=16, v=11)
+    cyl(B, 0.058, 0.24, tuple(C_), "needle", "forearm_R", rot=(0, 90, 0), sides=8)
+    loft(B, [C_, C_.lerp(P_, 0.3), C_.lerp(P_, 0.8), P_], [0.070, 0.095, 0.108, 0.090], "blackened", "forearm_R", sides=16, res=2)
+    wraps(B, C_.lerp(P_, 0.38), C_.lerp(P_, 0.80), 0.106, 0.112, 5, "forearm_R", seed=4)
+    # poing : quatre doigts de fonte refermés sur le manche
+    box(B, (0.18, 0.20, 0.15), (-1.08, -0.31, 0.84), "blackened", "forearm_R", rot=(-20, 0, 0), bevel=0.035)
+    for k in range(4):
+        z = 0.895 - 0.042 * k
+        loft(B, [(-1.17, -0.33 - 0.012 * k, z), (-1.165, -0.425 - 0.012 * k, z), (-1.08, -0.455 - 0.012 * k, z), (-1.01, -0.42 - 0.012 * k, z)], [0.022, 0.024, 0.023, 0.017], "steel", "forearm_R", sides=8, res=2, up=(0, 0, 1))
+    between(B, (-1.08, -0.16, 1.10), (-1.08, -0.52, 0.42), 0.042, "needle", "forearm_R", sides=12)
+    loft(B, [(-1.08, -0.48, 0.50), (-1.08, -0.52, 0.42), (-1.08, -0.60, 0.27), (-1.08, -0.68, 0.12), (-1.08, -0.71, 0.05)], [0.07, 0.17, 0.225, 0.16, 0.05], "f_rouille", "forearm_R", sides=24, res=2, up=(1, 0, 0))
+    ax_ = Vector((0, -0.42, -0.90)).normalized()
+    for o, rr_ in ((-0.13, 0.185), (0.0, 0.232), (0.13, 0.188)):   # cercles de frappe du battant
+        c_ = Vector((-1.08, -0.60, 0.27)) + ax_ * o
+        band(B, tuple(c_), rr_, rr_, 0.035, "steel", "forearm_R", sides=24, rot=(-25, 0, 0))
     # jambes courtes et lourdes : elles sortent de la gueule
 
     def leg(s):
         th, sn = ("thigh_L", "shin_L") if s > 0 else ("thigh_R", "shin_R")
-        between(B, (0.27 * s, 0.03, 0.86), (0.31 * s, 0.0, 0.46), 0.135, "blackened", th, sides=9, r2=0.115)
-        cyl(B, 0.12, 0.26, (0.31 * s, 0.0, 0.44), "f_rouille", sn, rot=(0, 90, 0), sides=10)
-        loft(B, [(0.31 * s, 0.02, 0.44), (0.32 * s, 0.01, 0.14)], [(0.13, 0.13), (0.17, 0.17)], "f_fer", sn, sides=10, power=4)
-        box(B, (0.36, 0.52, 0.14), (0.33 * s, -0.06, 0.07), "blackened", sn, bevel=0.04)
-        for k in (-1, 1):
-            box(B, (0.12, 0.12, 0.10), (0.33 * s + 0.09 * k, -0.34, 0.05), "f_fer", sn, bevel=0.025)
+        loft(B, [(0.27 * s, 0.03, 0.88), (0.285 * s, 0.02, 0.72), (0.30 * s, 0.01, 0.58), (0.31 * s, 0.0, 0.46)], [0.125, 0.150, 0.135, 0.105], "blackened", th, sides=16, res=2)
+        wraps(B, (0.285 * s, 0.02, 0.76), (0.303 * s, 0.005, 0.56), 0.150, 0.135, 3, th, seed=6 + int(s))
+        cyl(B, 0.12, 0.27, (0.31 * s, 0.0, 0.44), "f_rouille", sn, rot=(0, 90, 0), sides=20)
+        cyl(B, 0.055, 0.32, (0.31 * s, 0.0, 0.44), "needle", sn, rot=(0, 90, 0), sides=6)
+        loft(B, [(0.31 * s, 0.02, 0.46), (0.312 * s, 0.02, 0.36), (0.32 * s, 0.01, 0.14)], [(0.11, 0.11), (0.14, 0.14), (0.165, 0.165)], "blackened", sn, sides=18, power=4, res=2)
+        # jambière : une tôle bombée rivée devant, un cordon au milieu
+        shell(B, lambda u, v: (0.316 * s + math.sin(math.radians(-62 + 124 * u)) * (0.155 + 0.035 * v), 0.01 - math.cos(math.radians(-62 + 124 * u)) * (0.165 + 0.035 * v) - 0.02 * math.sin(math.pi * v), 0.50 - 0.36 * v), 14, 8, 0.02, "steel", sn)
+        weld(B, [(0.314 * s, -0.182 - 0.02 * math.sin(math.pi * k / 6) - 0.035 * k / 6, 0.49 - 0.34 * k / 6) for k in range(7)], 0.009, sn, seed=3, res=2)
+        rivets(B, [(0.316 * s + e * 0.105, -0.135 - 0.03 * q_, 0.45 - 0.26 * q_) for e in (-1, 1) for q_ in (0, 1)], (0, -1, 0), "needle", sn, r=0.018)
+        # sabot articulé : semelle, coque, trois orteils de fonte
+        loft(B, [(0.33 * s, 0.21, 0.05), (0.33 * s, 0.10, 0.075), (0.33 * s, -0.10, 0.085), (0.33 * s, -0.27, 0.06)], [(0.15, 0.05), (0.18, 0.075), (0.185, 0.085), (0.165, 0.055)], "blackened", sn, sides=16, power=5, res=2, up=(0, 0, 1))
+        for k in (-1, 0, 1):
+            loft(B, [(0.33 * s + 0.11 * k, -0.22, 0.075), (0.33 * s + 0.115 * k, -0.32, 0.068), (0.33 * s + 0.12 * k, -0.40, 0.035)], [(0.05, 0.05), (0.052, 0.052), (0.030, 0.026)], "steel", sn, sides=10, power=4, res=2, up=(0, 0, 1))
     mirror(leg)
 
     T = (0, 0, 1.22)
@@ -326,17 +539,64 @@ def build_bourdon():
 
 def build_glaneur():
     B = Foe("glaneur", (1.0, 0.20, 0.08))
-    # buste plié à angle droit sous la charge
-    loft(B, [(0, 0.10, 0.86), (0, 0.04, 1.04), (0, -0.12, 1.26), (0, -0.30, 1.36)], [(0.19, 0.15), (0.23, 0.17), (0.27, 0.17), (0.13, 0.12)], "rag_dark", "torso", sides=10, res=2)
-    for z, y in ((1.02, -0.12), (1.14, -0.20)):
-        band(B, (0, y + 0.13, z), 0.245, 0.19, 0.045, "f_fer", "torso", sides=12, rot=(24, 0, 0))
-    # tête : une pelle à charbon renversée, la lame en visière
-    loft(B, [(0, -0.22, 1.47), (0, -0.40, 1.52), (0, -0.62, 1.45), (0, -0.84, 1.29)], [(0.13, 0.12), (0.20, 0.13), (0.255, 0.055), (0.24, 0.012)], "f_fer", "head", sides=12, power=4, up=(0, 0, 1))
-    between(B, (0, -0.26, 1.50), (0, -0.05, 1.66), 0.035, "beam", "head", sides=6)
-    loft(B, [(0, -0.34, 1.42), (0, -0.44, 1.34), (0, -0.46, 1.22)], [(0.13, 0.12), (0.12, 0.10), (0.06, 0.05)], "bell_in", "head", sides=8)
+    B.keep = 0.52
+    # buste plié à angle droit sous la charge : une veste à gros plis, des sangles qui la scient
+    core = [(0, 0.10, 0.84), (0, 0.06, 0.98), (0, -0.02, 1.13), (0, -0.14, 1.27), (0, -0.30, 1.36)]
+
+    def coat(u, v):
+        k = v * (len(core) - 1)
+        i = min(int(k), len(core) - 2)
+        c = Vector(core[i]).lerp(Vector(core[i + 1]), k - i)
+        rx = (0.215, 0.235, 0.265, 0.285, 0.12)
+        ry = (0.165, 0.175, 0.185, 0.175, 0.11)
+        a = 2 * math.pi * u
+        fold = 1.0 + 0.045 * math.sin(a * 7 + 5 * v) * (1 - 0.5 * v) + 0.03 * math.sin(16 * v + 2 * a)
+        lean_ = 0.5 * v
+        x, y = math.cos(a) * (rx[i] + (rx[i + 1] - rx[i]) * (k - i)) * fold, math.sin(a) * (ry[i] + (ry[i + 1] - ry[i]) * (k - i)) * fold
+        return (c.x + x, c.y + y * math.cos(lean_), c.z + y * math.sin(lean_))
+    shell(B, coat, 28, 12, 0.0, "rag_dark", "torso")
+    strap(B, [(0.27 * math.cos(a), 0.05 + 0.20 * math.sin(a), 0.99 + 0.05 * math.sin(a)) for a in (math.radians(-90 + 360 * k / 18) for k in range(19))], 0.065, "torso", buckle=1, res=1)
+    for e in (-1, 1):   # baudrier croisé
+        strap(B, [(0.20 * e, 0.02, 1.36), (0.13 * e, -0.20, 1.30), (0.0, -0.215, 1.17), (-0.14 * e, -0.17, 1.04)], 0.055, "torso", buckle=2 if e > 0 else None, up=(0, -0.9, -0.4))
+    for x, z, w in ((0.20, 0.93, 0.085), (-0.21, 0.94, 0.10), (-0.10, 0.92, 0.07)):   # sacoches à la ceinture
+        rbox(B, (w, 0.07, 0.11), (x, -0.13, z), "strap", "torso", rot=(-8, 0, 0), power=5, sides=12)
+        rbox(B, (w * 1.06, 0.078, 0.04), (x, -0.133, z + 0.045), "strap", "torso", rot=(-8, 0, 0), power=5, sides=12)
+        sphere(B, 0.011, (x, -0.178, z + 0.03), "needle", "torso", u=6, v=4)
+    # tête : la pelle à charbon relevée en visière. Dessous, un vrai visage : un masque de fer blanchi, levé vers toi
+    loft(B, [(0, -0.12, 1.50), (0, -0.28, 1.575), (0, -0.46, 1.62), (0, -0.66, 1.64), (0, -0.80, 1.625)], [(0.12, 0.10), (0.19, 0.085), (0.245, 0.040), (0.255, 0.014), (0.225, 0.008)], "steel", "head", sides=22, power=4, res=3, up=(0, 0, 1))
+    for e in (-1, 1):   # bords relevés de la pelle
+        loft(B, [(0.17 * e, -0.26, 1.60), (0.235 * e, -0.46, 1.655), (0.25 * e, -0.68, 1.665), (0.215 * e, -0.80, 1.64)], [0.013, 0.018, 0.016, 0.008], "blackened", "head", sides=8, res=3, up=(0, 0, 1))
+    between(B, (0, -0.20, 1.56), (0, 0.06, 1.72), 0.034, "beam", "head", sides=12)
+    band(B, (0, -0.17, 1.578), 0.043, 0.043, 0.05, "f_rouille", "head", sides=14, rot=(-58, 0, 0))
+    rivets(B, [(x, -0.36, 1.665) for x in (-0.12, -0.04, 0.04, 0.12)], (0, -0.2, 1), "needle", "head", r=0.016)
+    loft(B, [(0, -0.20, 1.44), (0, -0.33, 1.47), (0, -0.44, 1.45), (0, -0.47, 1.36), (0, -0.44, 1.29)], [(0.13, 0.12), (0.155, 0.13), (0.14, 0.10), (0.115, 0.085), (0.06, 0.05)], "bell_in", "head", sides=18, res=2)
+    face = lambda x, z, d=0.0: (x, -0.555 - d + 0.75 * x * x + 0.35 * (1.52 - z) ** 2 * 4 * 0.3, z)  # noqa: E731
+
+    def mask(u, v):
+        z = 1.555 - 0.275 * v
+        w = 0.128 * (1 - 0.10 * v - 0.48 * v ** 3)
+        x = (u * 2 - 1) * w
+        ax_, brow = abs(x), math.exp(-((z - 1.500) / 0.018) ** 2) * 0.020
+        socket = 0.050 * math.exp(-((ax_ - 0.056) / 0.026) ** 2 - ((z - 1.462) / 0.021) ** 2)
+        nose = 0.034 * math.exp(-(x / 0.017) ** 2) * max(0.0, min(1.0, (1.495 - z) / 0.075)) * (1.0 if z > 1.405 else max(0.0, (z - 1.385) / 0.02))
+        cheek = 0.016 * math.exp(-((ax_ - 0.075) / 0.024) ** 2 - ((z - 1.405) / 0.022) ** 2)
+        jaw = -0.012 * math.exp(-((z - 1.355) / 0.018) ** 2)
+        return face(x, z, brow + nose + cheek + jaw - socket)
+    shell(B, mask, 26, 22, 0.0, "mask", "head")
     for s in (-1, 1):
-        sphere(B, 0.026, (0.065 * s, -0.545, 1.345), "glow", "head", u=6, v=4)
-    rivets(B, [(x, -0.60, 1.505) for x in (-0.13, 0, 0.13)], (0, -0.2, 1), "needle", "head", r=0.018)
+        sphere(B, 0.024, face(0.056 * s, 1.462, -0.040), "glow", "head", u=12, v=8, scale=(1.25, 0.7, 0.8))
+        strap(B, [face(0.112 * s, 1.46, 0.004), (0.150 * s, -0.42, 1.475), (0.140 * s, -0.28, 1.50)], 0.026, "head", up=(s, -0.3, 0))
+    for k in range(5):   # bouche : une grille de respirateur
+        x = -0.036 + 0.018 * k
+        between(B, face(x, 1.372, 0.006), face(x * 0.85, 1.318, 0.004), 0.0055, "blackened", "head", sides=6)
+    weld(B, [face(0.095, 1.52, 0.004), face(0.066, 1.495, 0.022), face(0.080, 1.43, 0.012), face(0.062, 1.36, 0.003)], 0.006, "head", seed=9, res=5)
+
+    def scarf(u, v):   # écharpe : elle ferme le cou
+        a = 2 * math.pi * u
+        b = 2 * math.pi * v
+        r0 = 0.062 + 0.012 * math.sin(3 * a + 1) + 0.006 * math.sin(9 * a)
+        return (math.cos(a) * (0.165 + math.cos(b) * r0), -0.26 + math.sin(a) * (0.135 + math.cos(b) * r0), 1.345 + 0.05 * math.sin(a) + math.sin(b) * r0 * 0.8)
+    shell(B, scarf, 30, 9, 0.0, "rag_red", "torso")
 
     # hotte de fer : lames verticales, cercles, fond plein ; plus large que lui
     lean = math.radians(17)
@@ -350,58 +610,120 @@ def build_glaneur():
 
     def hp(a, t, k=1.0):
         return base + ax * (top_h * t) + Vector((math.cos(a), 0, 0)) * (rr(t) * k) + side_y * (math.sin(a) * rr(t) * 0.82 * k)
-    shell(B, lambda u, v: hp(2 * math.pi * u, v * 0.80, 0.93), 14, 3, 0.0, "bell_in", "Hotte")
+    shell(B, lambda u, v: hp(2 * math.pi * u, v * 0.80, 0.93), 28, 4, 0.0, "bell_in", "Hotte")
     prism(B, [(math.cos(2 * math.pi * i / 12) * 0.27, math.sin(2 * math.pi * i / 12) * 0.22) for i in range(12)], 0.04, "f_fer", "Hotte", be.mtx(tuple(base), (-17, 0, 0)))
-    for i in range(12):
-        a = 2 * math.pi * (i + 0.5) / 12
-        loft(B, [hp(a, 0.0), hp(a, 0.5), hp(a, 1.0 + (0.05 if i % 3 else 0.12))], [(0.052, 0.014), (0.062, 0.014), (0.056, 0.012)], "f_rouille" if i % 2 else "f_fer", "Hotte", sides=4, power=6,
-             up=tuple(Vector((math.cos(a), 0, 0)) + side_y * math.sin(a)))
+    rng = random.Random(21)
+    for i in range(14):
+        a = 2 * math.pi * (i + 0.5) / 14
+        tip = 1.0 + (0.04 if i % 3 else 0.12) + rng.uniform(-0.02, 0.03)
+        kind = ("f_rouille", "steel", "blackened")[i % 3]
+        loft(B, [hp(a + rng.uniform(-0.02, 0.02), t, 1.0 + rng.uniform(-0.012, 0.012)) for t in (0.0, 0.18, 0.36, 0.54, 0.74, 0.92)] + [hp(a, tip, 1.02)],
+             [(0.046, 0.012), (0.049, 0.012), (0.053, 0.013), (0.055, 0.013), (0.055, 0.013), (0.053, 0.012), (0.040, 0.007)], kind, "Hotte", sides=8, power=6, up=tuple(Vector((math.cos(a), 0, 0)) + side_y * math.sin(a)))
+        for t in (0.16, 0.52, 0.93):
+            sphere(B, 0.014, tuple(hp(a, t, 1.0) + (hp(a, t, 1.0) - (base + ax * (top_h * t))).normalized() * 0.036), "needle", "Hotte", u=6, v=4)
     for t, w in ((0.16, 0.05), (0.52, 0.05), (0.93, 0.075)):
         c = base + ax * (top_h * t)
-        band(B, tuple(c), rr(t) + 0.03, rr(t) * 0.82 + 0.03, w, "blackened", "Hotte", sides=16, rot=(-17, 0, 0))
+        band(B, tuple(c), rr(t) + 0.03, rr(t) * 0.82 + 0.03, w, "steel", "Hotte", sides=32, rot=(-17, 0, 0))
+    # osier de fil de fer tressé entre les lames, et une tôle rapportée, soudée de travers
+    for t in (0.26, 0.34, 0.42, 0.62, 0.70, 0.78):
+        loft(B, [hp(2 * math.pi * k / 28, t, 1.0 + (0.045 if k % 4 < 2 else -0.045)) for k in range(29)], [0.0095] * 29, "blackened", "Hotte", sides=3, up=tuple(ax))
+    for a0, a1, t0, t1, kind in ((0.7, 1.5, 0.56, 0.86, "mask"), (3.5, 4.1, 0.22, 0.48, "f_rouille")):
+        shell(B, lambda u, v: hp(a0 + (a1 - a0) * u, t0 + (t1 - t0) * v + 0.02 * u, 1.075), 8, 5, 0.014, kind, "Hotte")
+        weld(B, [hp(a0 + (a1 - a0) * k / 5, t0 + 0.02 * k / 5, 1.085) for k in range(6)] + [hp(a1, t0 + 0.02 + (t1 - t0) * k / 4, 1.085) for k in range(1, 5)] + [hp(a1 + (a0 - a1) * k / 5, t1 + 0.02 * (1 - k / 5), 1.085) for k in range(1, 6)], 0.010, "Hotte", seed=int(a0 * 10))
+    # il a pendu ses trouvailles : une gamelle, un clou de rail, un grelot de chaîne
+    for a, t, kind in ((-0.3, 0.50, "steel"), (3.3, 0.55, "mask"), (2.4, 0.18, "f_rouille")):
+        h = hp(a, t, 1.16)
+        between(B, hp(a, t, 1.05), h, 0.010, "needle", "Hotte", sides=6)
+        chain(B, [tuple(h), tuple(h + Vector((0, 0, -0.14)))], "steel", "Hotte", link=0.05, wire=0.009, sides=(8, 4))
+        turned([(0.0, 0.015), (-0.01, 0.045), (-0.06, 0.075), (-0.11, 0.082), (-0.115, 0.07), (-0.06, 0.06)], 16, kind, "Hotte", B, at=tuple(h + Vector((0, 0, -0.14))))
     for s in (-1, 1):   # bretelles de chaîne
-        chain(B, [(0.20 * s, 0.20, 1.52), (0.23 * s, -0.10, 1.44), (0.20 * s, -0.20, 1.20), (0.18 * s, 0.10, 1.00)], "f_fer", "torso", link=0.085, wire=0.018, sides=(6, 3))
+        chain(B, [(0.20 * s, 0.20, 1.52), (0.23 * s, -0.10, 1.44), (0.20 * s, -0.20, 1.20), (0.18 * s, 0.10, 1.00)], "steel", "torso", link=0.085, wire=0.018, sides=(8, 4))
+        strap(B, [(0.20 * s, 0.17, 1.47), (0.235 * s, -0.03, 1.43), (0.225 * s, -0.17, 1.30), (0.20 * s, -0.12, 1.10)], 0.075, "torso", up=(0.3 * s, -0.5, 0.8))
 
     # débris : chacun change la silhouette du bord
     top = base + ax * top_h
     # 1 lame brisée plantée de travers
     d = (ax + Vector((0.42, 0, 0))).normalized()
     p = top + Vector((0.20, -0.05, 0))
-    loft(B, [p - d * 0.35, p + d * 0.25, p + d * 0.52, p + d * 0.60], [(0.075, 0.016), (0.07, 0.016), (0.05, 0.014), (0.004, 0.004)], "needle", "Scrap1", sides=4, up=(0, -1, 0))
+    loft(B, [p - d * 0.35, p + d * 0.25, p + d * 0.52, p + d * 0.60], [(0.075, 0.016), (0.07, 0.016), (0.05, 0.014), (0.004, 0.004)], "needle", "Scrap1", sides=8, power=1.3, res=3, up=(0, -1, 0))
+    loft(B, [p - d * 0.30 + Vector((0, -0.018, 0)), p + d * 0.45 + Vector((0, -0.016, 0))], [(0.018, 0.006), (0.010, 0.005)], "blackened", "Scrap1", sides=6)
     # 2 roue dentée
-    gear(B, 0.30, 10, 0.07, tuple(top + Vector((-0.24, 0.05, 0.10))), "f_rouille", "Scrap2", rot=(72, 20, 14), depth=0.2, hole=0.09)
+    gear(B, 0.30, 14, 0.07, tuple(top + Vector((-0.24, 0.05, 0.10))), "f_rouille", "Scrap2", rot=(72, 20, 14), depth=0.2, hole=0.09)
     # 3 tuyau coudé
     q = top + Vector((-0.05, 0.22, -0.2))
-    forge.pipe(B, [q, q + Vector((-0.05, 0.05, 0.46)), q + Vector((-0.16, 0.05, 0.66)), q + Vector((-0.40, 0.02, 0.70))], 0.062, "f_fer", "Scrap3", sides=8, flange="blackened", res=2)
+    forge.pipe(B, [q, q + Vector((-0.05, 0.05, 0.46)), q + Vector((-0.16, 0.05, 0.66)), q + Vector((-0.40, 0.02, 0.70))], 0.062, "steel", "Scrap3", sides=16, flange="blackened", res=5)
     # 4 faux d'un Faucheur, la pointe en l'air
     f = top + Vector((0.22, 0.20, -0.1))
-    loft(B, [f, f + Vector((0.05, 0.02, 0.42)), f + Vector((0.22, 0.0, 0.76)), f + Vector((0.52, -0.02, 0.90))], [(0.06, 0.018), (0.095, 0.018), (0.075, 0.016), (0.006, 0.006)], "f_fer", "Scrap4", sides=4, res=3, up=(0, -1, 0))
+    loft(B, [f, f + Vector((0.05, 0.02, 0.42)), f + Vector((0.22, 0.0, 0.76)), f + Vector((0.52, -0.02, 0.90))], [(0.06, 0.018), (0.095, 0.018), (0.075, 0.016), (0.006, 0.006)], "mask", "Scrap4", sides=8, power=1.3, res=5, up=(0, -1, 0))
     # 5 plaque de Tank dressée derrière tout le reste
     m = be.mtx(tuple(top + Vector((-0.10, 0.26, 0.30))), (80, 6, 0))
     prism(B, [(-0.34, -0.5), (0.34, -0.5), (0.42, 0.10), (0.24, 0.52), (-0.20, 0.60), (-0.42, 0.18)], 0.06, "f_rouille", "Scrap5", m, bevel=0.015)
+    for x, y in ((-0.26, -0.40), (0.26, -0.40), (0.32, 0.06), (-0.32, 0.12), (0.18, 0.42), (-0.14, 0.48)):   # rivets de la plaque, et sa déchirure
+        for e in (-1, 1):
+            sphere(B, 0.026, tuple(m @ Vector((x, y, 0.034 * e))), "needle", "Scrap5", u=6, v=4)
+    weld(B, [m @ Vector(q_) for q_ in ((-0.34, -0.10, 0.034), (-0.12, 0.02, 0.034), (0.02, -0.06, 0.034), (0.30, 0.10, 0.034))], 0.014, "Scrap5", seed=2)
 
-    # bras : long, l'un sur la bretelle, l'autre au croc
-    sphere(B, 0.12, (0.27, -0.10, 1.34), "f_rouille", "arm_L", u=9, v=6)
-    between(B, (0.27, -0.10, 1.34), (0.40, -0.18, 1.00), 0.065, "rag_dark", "arm_L", sides=7, r2=0.055)
-    between(B, (0.40, -0.18, 1.00), (0.24, -0.36, 1.18), 0.06, "f_fer", "forearm_L", sides=7, r2=0.045)
-    sphere(B, 0.075, (0.23, -0.37, 1.19), "blackened", "forearm_L", u=8, v=5)
-    sphere(B, 0.12, (-0.27, -0.10, 1.34), "f_rouille", "arm_R", u=9, v=6)
-    between(B, (-0.27, -0.10, 1.34), (-0.44, -0.16, 0.98), 0.065, "rag_dark", "arm_R", sides=7, r2=0.055)
-    between(B, (-0.44, -0.16, 0.98), (-0.50, -0.50, 0.92), 0.06, "f_fer", "forearm_R", sides=7, r2=0.045)
-    box(B, (0.12, 0.13, 0.13), (-0.50, -0.53, 0.92), "blackened", "forearm_R", bevel=0.03)
+    # bras : longs, manches bouffantes serrées de toile, gants de fer aux doigts refermés
+    def sleeve(bone, p, q, r0, r1, seed):
+        p, q = Vector(p), Vector(q)
+        n_ = 9
+        g = random.Random(seed)
+        loft(B, [p.lerp(q, k / n_) for k in range(n_ + 1)], [(r0 + (r1 - r0) * k / n_) * (1.14 if k % 2 else 0.94) * g.uniform(0.96, 1.05) for k in range(n_ + 1)], "rag_dark", bone, sides=14)
+
+    def fist(bone, c, along, seed):
+        """Poing : paume et quatre doigts à deux phalanges qui serrent un axe `along`."""
+        c, along = Vector(c), Vector(along).normalized()
+        out = along.cross(Vector((1, 0, 0))).normalized()
+        side = along.cross(out)
+        sphere(B, 0.058, tuple(c - out * 0.035), "blackened", bone, u=14, v=9, scale=(1.05, 1, 1.15))
+        for k in range(4):
+            o = c + along * (0.045 - 0.030 * k)
+            loft(B, [o - out * 0.05 + side * 0.045, o + side * 0.058 + out * 0.012, o + out * 0.055 + side * 0.012, o + out * 0.045 - side * 0.030], [0.016, 0.0175, 0.016, 0.010], "steel", bone, sides=8, res=2, up=tuple(along))
+        loft(B, [c - out * 0.05 - side * 0.03 + along * 0.05, c - side * 0.055 + along * 0.04, c + out * 0.04 - side * 0.035 + along * 0.02], [0.018, 0.018, 0.011], "steel", bone, sides=8, res=2, up=tuple(along))
+    for sd, arm, fore, elbow, wrist in ((1, "arm_L", "forearm_L", (0.40, -0.18, 1.00), (0.24, -0.36, 1.18)), (-1, "arm_R", "forearm_R", (-0.44, -0.16, 0.98), (-0.50, -0.50, 0.92))):
+        top_ = (0.27 * sd, -0.10, 1.34)
+        sleeve(arm, top_, elbow, 0.080, 0.062, 3 + sd)
+        sph_plate(B, top_, (0.135, 0.135, 0.125), (-100 + (0 if sd > 0 else 100), 100 + (0 if sd > 0 else 160)), (-20, 85), 0.016, "f_rouille", arm, nu=16, nv=8, lip=0.14)
+        strap(B, round_about(Vector(top_).lerp(Vector(elbow), 0.42), 0.088, 0.088, 14, rot=(0, 24 * -sd, 0)), 0.034, arm, res=1, up=(0, 0, 1))
+        sphere(B, 0.064, elbow, "steel", fore, u=14, v=9)
+        loft(B, [elbow, tuple(Vector(elbow).lerp(Vector(wrist), 0.35)), tuple(Vector(elbow).lerp(Vector(wrist), 0.8)), wrist], [0.050, 0.068, 0.056, 0.044], "blackened", fore, sides=14, res=2)
+        wraps(B, Vector(elbow).lerp(Vector(wrist), 0.30), Vector(elbow).lerp(Vector(wrist), 0.86), 0.068, 0.054, 5, fore, seed=12 + sd)
+    fist("forearm_L", (0.23, -0.385, 1.20), (0.15, -0.5, 0.85), 1)
+    fist("forearm_R", (-0.50, -0.525, 0.92), (0, -0.18, 1.42), 2)
     # croc de chiffonnier : manche de bois, grand crochet de fer
-    between(B, (-0.50, -0.42, 0.10), (-0.50, -0.60, 1.52), 0.030, "beam", "Croc", sides=6)
-    loft(B, [(-0.50, -0.59, 1.45), (-0.50, -0.62, 1.66), (-0.50, -0.78, 1.82), (-0.50, -0.98, 1.76), (-0.50, -1.04, 1.58), (-0.50, -0.95, 1.46)], [0.045, 0.05, 0.052, 0.048, 0.034, 0.004], "needle", "Croc", sides=6, res=2, up=(1, 0, 0))
+    loft(B, [(-0.50, -0.42, 0.10), (-0.505, -0.46, 0.45), (-0.495, -0.51, 0.85), (-0.505, -0.56, 1.20), (-0.50, -0.60, 1.52)], [0.027, 0.032, 0.029, 0.033, 0.030], "beam", "Croc", sides=12, res=4)
+    wraps(B, (-0.50, -0.535, 1.02), (-0.50, -0.565, 1.24), 0.034, 0.034, 5, "Croc", seed=31, kind="strap")
+    band(B, (-0.50, -0.59, 1.44), 0.045, 0.045, 0.07, "f_rouille", "Croc", sides=16)
+    spike(B, (-0.50, -0.42, 0.14), (-0.50, -0.41, 0.07), 0.030, "needle", "Croc", sides=10)
+    weld(B, round_about((-0.50, -0.593, 1.48), 0.046, 0.046, 12), 0.008, "Croc", seed=1, res=2)
+    loft(B, [(-0.50, -0.59, 1.45), (-0.50, -0.62, 1.66), (-0.50, -0.78, 1.82), (-0.50, -0.98, 1.76), (-0.50, -1.04, 1.58), (-0.50, -0.95, 1.46)], [0.045, 0.05, 0.052, 0.048, 0.034, 0.004], "needle", "Croc", sides=12, power=2.6, res=4, up=(1, 0, 0))
     # jambes maigres, haillons
     def leg(s):
         th, sn = ("thigh_L", "shin_L") if s > 0 else ("thigh_R", "shin_R")
-        between(B, (0.13 * s, 0.10, 0.86), (0.18 * s, -0.02, 0.46), 0.085, "rag_dark", th, sides=8, r2=0.065)
-        sphere(B, 0.08, (0.18 * s, -0.02, 0.46), "f_fer", sn, u=8, v=5)
-        between(B, (0.18 * s, -0.02, 0.46), (0.19 * s, 0.07, 0.10), 0.060, "f_fer", sn, sides=8, r2=0.055)
-        box(B, (0.16, 0.34, 0.11), (0.19 * s, -0.02, 0.055), "blackened", sn, bevel=0.03)
+        # pantalon ample qui casse au genou, mollet bandé, gros brodequin : une jambe, pas un tube
+        hip_, knee_, ankle = Vector((0.13 * s, 0.10, 0.88)), Vector((0.18 * s, -0.02, 0.46)), Vector((0.19 * s, 0.07, 0.12))
+        g = random.Random(50 + int(s))
+        path = [hip_.lerp(knee_, k / 9) + Vector((0, 0.012 * math.sin(k * 2.2), 0)) for k in range(10)]
+        loft(B, path, [(0.112 + 0.012 * math.sin(k * 0.9) - 0.0035 * k) * (1.10 if k % 2 else 0.95) * g.uniform(0.97, 1.05) for k in range(10)], "rag_dark", th, sides=16)
+        strap(B, round_about(hip_.lerp(knee_, 0.55), 0.112, 0.112, 14, rot=(14, 0, 0)), 0.034, th, res=1, up=(0, 0, 1))
+        sph_plate(B, tuple(knee_ + Vector((0, -0.012, 0))), (0.088, 0.098, 0.105), (-165, -15), (-60, 62), 0.018, "steel", sn, nu=14, nv=9)
+        sphere(B, 0.018, tuple(knee_ + Vector((0, -0.118, 0))), "needle", sn, u=6, v=4)
+        loft(B, [knee_, knee_.lerp(ankle, 0.22) + Vector((0, 0.022, 0)), knee_.lerp(ankle, 0.45) + Vector((0, 0.020, 0)), knee_.lerp(ankle, 0.8), ankle], [0.066, 0.082, 0.078, 0.056, 0.054], "rag_dark", sn, sides=14, res=2)
+        wraps(B, knee_.lerp(ankle, 0.26) + Vector((0, 0.018, 0)), knee_.lerp(ankle, 0.92), 0.084, 0.060, 6, sn, seed=60 + int(s))
+        loft(B, [(0.19 * s, 0.13, 0.085), (0.19 * s, 0.06, 0.105), (0.19 * s, -0.05, 0.090), (0.195 * s, -0.15, 0.072), (0.20 * s, -0.215, 0.050)], [(0.058, 0.070), (0.074, 0.088), (0.080, 0.072), (0.082, 0.056), (0.058, 0.034)], "strap", sn, sides=16, power=3, res=3, up=(0, 0, 1))
+        loft(B, [(0.19 * s, 0.145, 0.018), (0.19 * s, 0.03, 0.018), (0.195 * s, -0.13, 0.018), (0.20 * s, -0.225, 0.020)], [(0.062, 0.018), (0.080, 0.018), (0.092, 0.018), (0.060, 0.018)], "blackened", sn, sides=12, power=4, res=3, up=(0, 0, 1))
+        sph_plate(B, (0.198 * s, -0.150, 0.045), (0.090, 0.090, 0.058), (-180, 0), (0, 80), 0.010, "steel", sn, nu=14, nv=6)
+        strap(B, round_about((0.19 * s, 0.045, 0.115), 0.076, 0.088, 14, rot=(-24, 0, 0)), 0.030, sn, res=1, up=(0, 0, 1))
     mirror(leg)
-    rag(B, 0.40, 0.46, (0, -0.07, 0.98), "rag_red", "rag", rot=(-6, 0, 0), teeth=4, curl=0.05, seed=5)
-    rag(B, 0.46, 0.52, (0, 0.22, 0.98), "rag_dark", "hips", rot=(10, 0, 180), teeth=5, curl=0.05, seed=9)
+
+    def apron(wide, long, y, waves, phase, sign, z0=1.0):
+        def fn(u, v):
+            x = (u - 0.5) * wide * (0.80 + 0.30 * v)
+            return (x, y + sign * (0.10 * v + 0.05 * math.cos((u - 0.5) * 2.4)) + math.sin(u * math.pi * waves + phase) * (0.006 + 0.030 * v), z0 - long * v)
+        return fn
+    cloth(B, apron(0.40, 0.46, -0.055, 6, 0.3, -1), "rag", "rag_red", nu=22, nv=12, seed=5)
+    cloth(B, apron(0.50, 0.54, 0.20, 7, 1.1, 1), "hips", "rag_dark", nu=24, nv=12, seed=9)
+    cloth(B, apron(0.30, 0.66, 0.17, 5, 2.0, 1), "hips", "wrap", nu=14, nv=10, seed=14)
 
     HB = tuple(base + ax * 0.55)
     bones = [("root", (0, 0, 0), None), ("hips", (0, 0.08, 0.88), "root"), ("torso", (0, 0.06, 0.98), "hips"), ("head", (0, -0.26, 1.42), "torso"),
@@ -474,25 +796,38 @@ def grounded(add_clips):
         for v, flat in zip(posed.vertices, body.data.vertices):
             bone, at = names[flat.groups[0].group], body.matrix_world @ v.co
             if at.z < z.get(bone, 9.0):
-                z[bone], tips[bone] = at.z, at.x
+                z[bone], tips[bone] = at.z, (at.x, at.y)
         return min(h for b, h in z.items() if b not in free), min((h, b) for b, h in z.items()), tips
 
     def halfway(a, b):
         return {k: tuple((p + q) / 2 for p, q in zip(a.get(k, (0, 0, 0)), b.get(k, (0, 0, 0)))) for k in {*a, *b}}
+
+    def tween(a, b, k):
+        return {q: tuple(m + (n - m) * k for m, n in zip(a.get(q, (0, 0, 0)), b.get(q, (0, 0, 0)))) for q in {*a, *b}}
 
     def add(rig, clips, interp=None):
         rest = lowest(rig, {}, ())[2]
         for name, (length, keys) in clips.items():
             free = ("arm_L", "arm_R", "forearm_L", "forearm_R", "Croc", "Clapper", "Rope", "Wheel", "Rag", "Chain", "Plumb")
             out = []
-            if name == "move":   # la jambe tourne d'une pose à l'autre : son bout décrit un arc, le bassin doit le suivre
+            compass = name == "move" and "leg_L" in rig.pose.bones
+            if compass:   # une clé toutes les images : la pointe plantée recule tout droit, à vitesse constante
+                keys = [(a + (b - a) * k / 8, tween(p, q, k / 8)) for (a, p), (b, q) in zip(keys, keys[1:]) for k in range(8)] + keys[-1:]
+                span = {}
+                for bone, t0 in (("leg_L", 0.0), ("leg_R", 0.5)):
+                    span[bone] = [lowest(rig, next(p for t, p in keys if abs(t - at) < 1e-6), free)[2][bone] for at in (t0, t0 + 0.5)]
+                both = lowest(rig, next(p for t, p in keys if abs(t - 0.5) < 1e-6), free)[2]
+                half = abs(both["leg_L"][0] - both["leg_R"][0]) / 2   # l'écart des pointes au relais : le bassin ne saute pas d'un appui à l'autre
+            elif name == "move":   # la jambe tourne d'une pose à l'autre : son bout décrit un arc, le bassin doit le suivre
                 keys = [k for (t0, a), (t1, b) in zip(keys, keys[1:]) for k in ((t0, a), ((t0 + t1) / 2, halfway(a, b)))] + keys[-1:]
             for t, pose in keys:
                 low, worst, tips = lowest(rig, pose, free)
                 x, y, z = pose.get("hips@loc", (0, 0, 0))
-                if name == "move" and "leg_L" in tips:   # il pivote autour de la pointe plantée, pas autour de lui-même
-                    held = [b for b, on in (("leg_L", t <= 0.5 or t == 1), ("leg_R", t >= 0.5 or t == 0)) if on]
-                    x -= sum(tips[b] - rest[b] for b in held) / len(held)
+                if compass:   # il pivote autour de la pointe plantée, pas autour de lui-même
+                    bone, k = ("leg_L", t * 2) if t <= 0.5 else ("leg_R", t * 2 - 1)
+                    first, last = span[bone]
+                    x -= tips[bone][0] - math.copysign(half, rest[bone][0])
+                    y += tips[bone][1] - (first[1] + (last[1] - first[1]) * k)   # l'avant est -Y
                 out.append((t, {**pose, "hips@loc": (x, y, z - low)}))
                 if worst[0] - min(low, 0) < -0.06:
                     print("SOUS LE SOL %s %.2f : %s à %.2f m" % (name, t, worst[1], worst[0] - low))
