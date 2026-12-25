@@ -456,7 +456,7 @@ BS_TEST(FBSBalanceCrowd, "BestSlayer.Equilibre.Foule")
 					const FYield Y = BSItemFightUtil::Fight(Hero, Kit, Item.Id, Plan);
 					const double Share = Y.Effect / FMath::Max(Y.Combo, 0.1);
 					if (bSay) { std::printf(" %d:%+.0f%%", Foes, 100.0 * Share); }
-					if (!bSay) { BS_TRUE("jamais plus d'un quart du combo, même en foule", Share <= (Copies == 1 ? 0.25 : 0.38)); }
+					BS_TRUE("jamais plus d'un quart du combo, même en foule", Share <= (Copies == 1 ? 0.25 : 0.38));
 					if (Item.Id.StartsWith(TEXT("geste_braise")) && Copies == 1 && Foes == 6) { BS_TRUE("une braise se sent", Share >= 0.05); }
 				}
 				if (bSay) { std::printf(Copies == 1 ? "  | deux :" : "\n"); }
@@ -506,30 +506,34 @@ BS_TEST(FBSBalanceDash, "BestSlayer.Equilibre.Dash")
 			Plan.bFull = false;
 			const double Ceiling = BSItemFightUtil::Fight(Hero, Kit, FString(), Plan).Combo * Rhythm;
 			Plan.bDashSpam = true;
-			const double Bare = BSItemFightUtil::Fight(Hero, Kit, FString(), Plan).Combo;
-			std::vector<std::pair<double, std::string>> Extra;
-			std::map<std::string, std::string> PairOf;
-			for (const FBSItemGesture& G : Data.Effects.Gestures)
+			// Brèche : la foule recule sous l'onde, ou reste coincée contre un mur (le pire cas)
+			for (const bool bRecoil : {true, false})
 			{
-				if (!(G.AfterDashTicks > 0 || G.On == FBSItemGesture::EOn::DashStart || G.On == FBSItemGesture::EOn::DashEnd) || G.On == FBSItemGesture::EOn::Kill) { continue; }
-				BS_TRUE("un geste de dash a son propre délai", G.CooldownTicks >= 120);
-				bool bMine = true;
-				for (const FBSForgeMutation& M : Data.Forge.Mutations) { if (M.Special == G.Id) { bMine = M.Hero == FString(Hero); PairOf[std::string(*G.Id)] = std::string(*M.Pair); } }
-				if (bMine) { Extra.push_back({BSItemFightUtil::Fight(Hero, Kit, G.Id, Plan).Effect, std::string(*G.Id)}); }
-			}
-			std::sort(Extra.rbegin(), Extra.rend());
-			const double One = Bare + Extra[0].first;
-			// Une paire est exclusive : la deuxième vient d'ailleurs
-			size_t Next = 1;
-			while (Next + 1 < Extra.size() && PairOf.count(Extra[0].second) && PairOf.count(Extra[Next].second) && PairOf[Extra[0].second] == PairOf[Extra[Next].second]) { ++Next; }
-			const double Two = One + Extra[Next].first;
-			double All = Bare;
-			for (const auto& E : Extra) { All += E.first; }
-			if (bSay) { std::printf("dash %-10s %d cibles : combo en rythme %.0f/s, dash seul %.0f, + %s %.0f, + %s %.0f, tout empilé %.0f\n", *FString(Hero), Foes, Ceiling, Bare, Extra[0].second.c_str(), One, Extra[Next].second.c_str(), Two, All); }
-			else
-			{
+				if (!bRecoil && !(FString(Hero) == FString(TEXT("breche")))) { continue; }
+				Plan.bRecoil = bRecoil;
+				const double Bare = BSItemFightUtil::Fight(Hero, Kit, FString(), Plan).Combo;
+				std::vector<std::pair<double, std::string>> Extra;
+				std::map<std::string, std::string> PairOf;
+				for (const FBSItemGesture& G : Data.Effects.Gestures)
+				{
+					if (!(G.AfterDashTicks > 0 || G.On == FBSItemGesture::EOn::DashStart || G.On == FBSItemGesture::EOn::DashEnd) || G.On == FBSItemGesture::EOn::Kill) { continue; }
+					BS_TRUE("un geste de dash a son propre délai", G.CooldownTicks >= 120);
+					bool bMine = true;
+					for (const FBSForgeMutation& M : Data.Forge.Mutations) { if (M.Special == G.Id) { bMine = M.Hero == FString(Hero); PairOf[std::string(*G.Id)] = std::string(*M.Pair); } }
+					if (bMine) { Extra.push_back({BSItemFightUtil::Fight(Hero, Kit, G.Id, Plan).Effect, std::string(*G.Id)}); }
+				}
+				std::sort(Extra.rbegin(), Extra.rend());
+				const double One = Bare + Extra[0].first;
+				// Une paire est exclusive : la deuxième vient d'ailleurs
+				size_t Next = 1;
+				while (Next + 1 < Extra.size() && PairOf.count(Extra[0].second) && PairOf.count(Extra[Next].second) && PairOf[Extra[0].second] == PairOf[Extra[Next].second]) { ++Next; }
+				const double Two = One + Extra[Next].first;
+				double All = Bare;
+				for (const auto& E : Extra) { All += E.first; }
+				if (bSay) { std::printf("dash %-10s %d cibles%s : combo en rythme %.0f/s, dash seul %.0f, + %s %.0f, + %s %.0f, tout empilé %.0f\n", *FString(Hero), Foes, bRecoil ? "" : " au mur", Ceiling, Bare, Extra[0].second.c_str(), One, Extra[Next].second.c_str(), Two, All); }
 				BS_TRUE("une mutation de dash ne fait pas du dash la meilleure attaque", One <= FMath::Max(Ceiling, 1.25 * Bare));
 				BS_TRUE("deux non plus", Two <= FMath::Max(1.15 * Ceiling, 1.45 * Bare));
+				if (FString(Hero) == FString(TEXT("breche"))) { BS_TRUE("Brèche : bélier en boucle et deux effets, jamais plus de 1,6 fois le combo", Two <= 1.6 * Ceiling); }
 			}
 		}
 	}
@@ -623,7 +627,7 @@ BS_TEST(FBSBalanceReport, "BestSlayer.Equilibre.Rapport")
 	// Heroes : Fantassin, Brèche… Plafond absolu de l'avance de Brèche sur les vagues, joueur vif ou lent, et Sévère la rejoint (E9)
 	for (const int32 Case : {1, 2, 3}) { BS_TRUE("Brèche ne dépasse jamais 1,45 fois le Fantassin", Wave[Case][0] / Wave[Case][1] <= 1.45); }
 	BS_TRUE("Brèche domine moins les vagues qu'avant", Wave[3][0] / Wave[3][1] < 0.9 * Wave[0][0] / Wave[0][1]);
-	BS_TRUE("Sévère rejoint Brèche sur les vagues", Wave[3][2] / Wave[3][1] < 1.2);
+	BS_TRUE("Sévère rejoint Brèche sur les vagues", Wave[3][2] / Wave[3][1] < 1.12);
 	BS_TRUE("Brèche tombe le boss plus vite qu'avant, sans devancer les autres", Boss[3][1] < 0.85 * Boss[0][1] && Boss[3][1] > 0.9 * FMath::Min(Boss[3][0], FMath::Min(Boss[3][2], Boss[3][3])));
 	BS_PASS;
 }
