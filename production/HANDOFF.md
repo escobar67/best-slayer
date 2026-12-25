@@ -11,6 +11,14 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-24 (Claude, fil « Porter les modèles 3D vers Unreal ») : **Rempart de Brèche en blocs de grès sculptés** (R83 à R85, seconde PR après la 566).
+  `unreal/tools/blender/rempart_profile.py` relève le contour de la vitrine (creusé côté héros, recouvrement 0,86, silhouette validée par le contrôle AAA
+  avant texture) dans `rempart_profile.json` ; `hero_weapons.py breche` bâtit voussoirs biseautés, noyau plein derrière les joints, bloc de gemme, bandeau,
+  deux arcades percées dans l'axe de la caméra du jeu (pièces gauche et droite distinctes, deux cuissons), doublure de fer foncé à traverses et rivets.
+  `models.json > breche_arme` repasse en `unreal_props`, look « aucun ». Planche : `rempart_silhouettes.py` (`BS_SHEET_FINAL=1`),
+  `production/qa/evidence/unreal-armes-vitrine-2026-12-24/R83_rempart_planche.png`. Relecteur neuf et contrôle AAA : 6,5/10.
+  Fichier ramené de 21 à 5 Mo (R86) par `unreal/tools/glb_lighten.py`, appelé par la construction ; restent R87 et R88, mineurs. **Attend le PC** :
+  `prepare-models.ps1`, `setup_materials`, capture en combat.
 - 2026-12-24 (Claude, fil « Porter les modèles 3D vers Unreal ») : **éclats de combat de Sévère = vitrine de la forge** (R80, PR 566).
   `unreal/tools/blender/hero_weapons.py severe` régénère `unreal/tools/props/wpn_severe_eclats.glb` (croissant d'obsidienne de la vitrine, 2 556
   triangles, cartes cuites ; mêmes nœuds Fragment et Fragment2, axe et longueur) ; `models.json > severe_eclats` passe en `unreal_props`.

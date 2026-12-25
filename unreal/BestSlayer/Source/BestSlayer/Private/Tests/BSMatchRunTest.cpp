@@ -4,6 +4,7 @@
 #include "BSMatchTestData.h"
 #include "BSTestMacros.h"
 
+#include "../Core/Tests/BSHearthTestData.h"
 #include "Core/BSRunSave.h"
 #include "Match/BSMatchRun.h"
 #include "Progression/BSRunProgression.h"
@@ -30,6 +31,8 @@ namespace
 		int32 Rewards = 0;
 		int32 RewardsOf[4] = {};
 		int32 BossGifts = 0;
+		/** Mutateurs et épreuves tels que le joueur les a, réglages d'Unreal compris ; sinon ceux d'assets/data. */
+		bool bTuned = false;
 
 		bool Setup(uint64 Seed, const FString& Mode, int32 Players)
 		{
@@ -42,7 +45,8 @@ namespace
 			BSMatchTestData::Load(TEXT("loot_items.json"), Items);
 			BSMatchTestData::Load(TEXT("progression.json"), Progression);
 			BSMatchTestData::Load(TEXT("currencies.json"), Currencies);
-			BSMatchTestData::Load(TEXT("mutators.json"), Mutators);
+			if (bTuned) { Mutators = BSHearthTestData::Tuned(TEXT("mutators.json")); }
+			else { BSMatchTestData::Load(TEXT("mutators.json"), Mutators); }
 			BSMatchTestData::Load(TEXT("stats.json"), StatsJson);
 			if (!Data.Load(Items, Progression, Currencies, Mutators, StatsJson, Errors)) { return false; }
 			Progress = std::make_unique<FBSRunProgression>(Data);
@@ -144,6 +148,8 @@ namespace
 		int32 Spawned = 0;
 		int32 Elites = 0;
 		int32 Ambushed = 0;
+		/** Épreuve Derniers mots : éclats laissés par les morts. */
+		int32 Words = 0;
 		int32 MaxAlive = 0;
 		int32 EventsStarted = 0;
 		int32 RiftWaves = 0;
@@ -250,6 +256,11 @@ namespace
 					const FEnemy Down = Enemies[i];
 					Enemies.RemoveAt(i);
 					Run.NoteEnemyKilled(1);
+					if (!Down.bElite && Run.LastWord())
+					{
+						++Words;
+						Note(TEXT("mot"));
+					}
 					if (!Down.bElite) { Run.Relay(Down.Type, Down.At); }
 					Economy.Grant(1, Economy.Progress->RollDrops(1, TEXT("normal"), Run.GetFlow().GetWave()));
 				}
@@ -688,5 +699,97 @@ BS_TEST(FBSMatchRunResume, "BestSlayer.MatchRun.SuspendreEtReprendre")
 	BS_TRUE("mêmes ennemis, mêmes points, mêmes événements", A.Trace == B.Trace);
 	BS_EQ("mêmes objets", Pb->Picked.Num(), Pa->Picked.Num());
 	BS_FALSE("partie finie : plus de suspension", B.Run.SuspendBar() != EBSSuspendBar::Never);
+	BS_PASS;
+}
+
+BS_TEST(FBSMatchRunChain, "BestSlayer.MatchRun.EpreuveSuspendueReprise")
+{
+	// La chaîne entière, comme le jeu : épreuves cochées au Banc, quelques vagues, suspension dans un fichier scellé, jeu
+	// fermé, jeu rouvert, reprise. L'effet doit être là jusqu'à la victoire, compteurs entamés compris.
+	const FString Chosen(TEXT("t_releve,t_derniers_mots,t_garde,t_face_cachee"));
+	FMatchRunSim A;
+	A.bInteract = false;
+	A.Economy.bTuned = true;
+	const FBSMatchChoice Choice = MatchRunChoice(20261225);
+	BS_TRUE("la partie démarre", A.Begin(Choice));
+	A.Economy.Progress->AddTrials(A.Economy.Data.Mutators.Trials(Chosen), Choice.Seed, Choice.Mode);
+	A.Run.SetTwist(FBSMatchTwist::From(A.Economy.Progress->Mutators()));
+	const FBSMatchTwist& Rules = A.Run.GetTwist();
+	BS_TRUE("les quatre épreuves jouent", Rules.RelayEvery == 4 && Rules.LastWordEvery == 3 && Rules.GuardStart > 0 && A.Economy.Progress->Mutators().HasHook(TEXT("offer_face_down")));
+	BS_NEAR("la place des gardes vient des données", Rules.GuardSide, static_cast<double>(BSHearthTestData::Tuned(TEXT("mutators.json")).NumberOr(TEXT("mutators.t_garde.hooks.boss_guard_side_m"), 0.f)), 1.0e-6);
+
+	// Une pause où les deux comptes sont entamés
+	FBSRunSave Kept;
+	int32 Guard = 0;
+	do
+	{
+		const EBSMatchStage Before = A.Run.GetState().GetStage();
+		A.Step();
+		if (Before == A.Run.GetState().GetStage() || !A.Run.CanSuspend() || A.Enemies.Num() > 0) { continue; }
+		// Ni événement ni Faille ouverts : une reprise ne les rend pas, et la suite différerait pour cette raison-là
+		if (A.Run.GetEvents().IsActive() || A.Run.GetRift().IsPortalOpen()) { continue; }
+		Kept = FBSRunSave();
+		A.Run.FillSave(Kept);
+	} while ((Kept.RelayCount <= 0 || Kept.WordCount <= 0) && ++Guard < 60 * 3600);
+	BS_TRUE("les deux comptes sont entamés", Kept.RelayCount > 0 && Kept.WordCount > 0 && A.Words > 0);
+	A.Economy.Progress->FillSave(1, Kept);
+	Kept.Hero = "severe";
+
+	FBSMemoryDisk Disk;
+	{
+		FBSProfileStore Store(Disk, BSHearthTestData::Config());
+		Store.Load();
+		Store.BeginMatch(Kept.Seed, Kept.Mode, Kept.Hero);
+		BS_TRUE("suspendue", Store.SaveSuspend(BSRunSave::Encode(Kept)));
+		Store.Close();
+	}
+	FBSProfileStore Again(Disk, BSHearthTestData::Config());
+	Again.Load();
+	BS_TRUE("elle attend au retour", Again.HasSuspend());
+	FBSRunSave Back;
+	BS_TRUE("relue du fichier scellé", BSRunSave::Decode(Again.ReadSuspend(), Back));
+	BS_TRUE("comptes gardés", Back.RelayCount == Kept.RelayCount && Back.WordCount == Kept.WordCount);
+	BS_TRUE("reprise une fois", Again.StartSuspend() && !Again.HasSuspend());
+
+	FMatchRunSim B;
+	B.bInteract = false;
+	B.Economy.bTuned = true;
+	FBSMatchChoice Same = MatchRunChoice(static_cast<uint64>(Back.Seed));
+	Same.FinalBoss = BSSaveJson::FromUtf8(Back.FinalBoss);
+	BS_TRUE("relancée", B.Begin(Same));
+	BS_TRUE("progression rendue", B.Economy.Progress->Resume(1, Back));
+	const TArray<FBSMutatorDef>& Were = A.Economy.Progress->Mutators().Active();
+	const TArray<FBSMutatorDef>& Are = B.Economy.Progress->Mutators().Active();
+	BS_EQ("les épreuves reviennent avec elle", Are.Num(), Were.Num());
+	for (int32 I = 0; I < Were.Num() && I < Are.Num(); ++I) { BS_TRUE("chacune", Are[I].Id == Were[I].Id); }
+	BS_EQ("autant de poinçons en jeu", B.Economy.Progress->Mutators().Stamps(), A.Economy.Progress->Mutators().Stamps());
+	// Même ordre que ABSMatchDirector : StartMutators, puis ResumeMatch
+	B.Run.SetTwist(FBSMatchTwist::From(B.Economy.Progress->Mutators()));
+	B.Run.Resume(Back);
+
+	A.Trace = B.Trace = 7;
+	A.Words = 0;
+	A.Orders.Reset();
+	const int32 SpawnedA = A.Spawned;
+	A.Run.TakeMatchEvents();
+	B.Run.TakeMatchEvents();
+	A.Play();
+	B.Play();
+	BS_TRUE("finie", B.Run.GetState().IsOver());
+	BS_TRUE("les morts parlent toujours", B.Words > 10);
+	BS_EQ("autant de derniers mots qu'à l'original", B.Words, A.Words);
+	BS_EQ("autant d'ennemis, relève et gardes comprises", B.Spawned, A.Spawned - SpawnedA);
+	BS_TRUE("mêmes ennemis, mêmes places, mêmes instants", A.Trace == B.Trace);
+
+	// Le contrôle : sans les épreuves, la suite n'est pas la même ; le test voit donc bien leur effet
+	FMatchRunSim C;
+	C.bInteract = false;
+	C.Economy.bTuned = true;
+	BS_TRUE("témoin", C.Begin(Same) && C.Economy.Progress->Resume(1, Back));
+	C.Run.Resume(Back);
+	C.Trace = 7;
+	C.Run.TakeMatchEvents();
+	C.Play();
+	BS_TRUE("sans épreuve, moins d'ennemis et aucun dernier mot", C.Words == 0 && C.Spawned < B.Spawned && C.Trace != B.Trace);
 	BS_PASS;
 }

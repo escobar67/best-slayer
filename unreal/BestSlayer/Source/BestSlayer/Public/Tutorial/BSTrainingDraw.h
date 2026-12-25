@@ -22,6 +22,8 @@ struct FBSTrainingAim
 	float Outline = 0.75f;
 	float OutlineAlpha = 0.45f;
 	float Spread = 7.f;
+	/** Place du viseur sous le centre (part de la demi-hauteur) quand un boss lève les bras. */
+	float Drop = 0.f;
 	void Read(const FBSFlatJson& Hud);
 };
 

@@ -236,6 +236,13 @@ float FBSMusicPush::Tick(const FBSMusicPushRules& Rules, float Dt)
 	return NowDb;
 }
 
+float FBSWorldSoundRules::PushUnderFilter(float PushDb, float FilterHz, const FBSLowLifeFilter& Filter)
+{
+	if (Filter.Hz <= 0.f || Filter.Hz >= OpenHz) { return PushDb; }
+	const float Closed = FMath::Clamp(std::log(OpenHz / FMath::Max(FilterHz, 1.f)) / std::log(OpenHz / Filter.Hz), 0.f, 1.f);
+	return PushDb * (1.f + (Filter.PushShare - 1.f) * Closed) + Filter.MusicDb * Closed;
+}
+
 float FBSWorldSoundRules::LowLifeHz(float NowHz, bool bLow, const FBSLowLifeFilter& Filter, float Dt)
 {
 	if (Filter.Hz <= 0.f || Filter.Hz >= OpenHz) { return OpenHz; }

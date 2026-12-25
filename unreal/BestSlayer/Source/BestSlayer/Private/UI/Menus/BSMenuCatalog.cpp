@@ -432,13 +432,16 @@ namespace BSMenuCatalogDetail
 		for (int32 I = 0; I < N; ++I)
 		{
 			const FString Row = FBSFlatJson::Key(TEXT("items"), I);
-			Out.HearthNotes.Add(FBSMenuHearthNote{FString(TEXT("carte:")) + Files.Items.TextOr(Path(Row, TEXT("id")), FString()), Files.Items.TextOr(Path(Row, TEXT("description")), FString())});
+			const FString Id = Files.Items.TextOr(Path(Row, TEXT("id")), FString());
+			const FString Emblem = Files.CardArt.TextOr(FString(TEXT("items.")) + Id, FString());
+			Out.HearthNotes.Add(FBSMenuHearthNote{FString(TEXT("carte:")) + Id, Files.Items.TextOr(Path(Row, TEXT("description")), FString()),
+				Emblem.IsEmpty() ? FString() : FString(TEXT("cards/emblem_")) + Emblem + FString(TEXT(".png"))});
 		}
 		for (const FString& Id : Children(Files.Mutators, TEXT("mutators")))
 		{
 			const FString Row = FString(TEXT("mutators.")) + Id;
 			const FString Text = Files.Mutators.TextOr(Path(Row, TEXT("desc")), FString());
-			Out.HearthNotes.Add(FBSMenuHearthNote{FString(TEXT("mutateur:")) + Id, Text});
+			Out.HearthNotes.Add(FBSMenuHearthNote{FString(TEXT("mutateur:")) + Id, Text, FString()});
 			const int32 Stamps = Files.Mutators.IntOr(Path(Row, TEXT("epreuve")), 0);
 			if (Stamps > 0) { Out.Trials.Add(FBSMenuTrial{Id, Files.Mutators.TextOr(Path(Row, TEXT("label")), Id), Text, Stamps, Files.Mutators.NumberOr(Path(Row, TEXT("hooks.no_lives")), 0.f) > 0.f}); }
 		}
@@ -491,6 +494,21 @@ FString FBSMenuCatalog::HearthNote(const FString& Kind, const FString& Target) c
 	for (const FBSMenuHearthNote& Note : HearthNotes)
 	{
 		if (Note.Id == Id) { return Note.Text; }
+	}
+	return FString();
+}
+
+FString FBSMenuCatalog::HearthArt(const FString& Kind, const FString& Target) const
+{
+	if (Kind == FString(TEXT("arene")))
+	{
+		const FBSMenuChoice* Place = Map(Target);
+		return Place != nullptr ? Place->Art : FString();
+	}
+	const FString Id = Kind + FString(TEXT(":")) + Target;
+	for (const FBSMenuHearthNote& Note : HearthNotes)
+	{
+		if (Note.Id == Id) { return Note.Art; }
 	}
 	return FString();
 }

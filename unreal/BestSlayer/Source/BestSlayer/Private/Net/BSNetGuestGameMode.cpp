@@ -14,6 +14,7 @@
 #include "Hero/Control/BSHeroControlSeat.h"
 #include "Hero/Control/BSHeroEntranceComponent.h"
 #include "Hero/Control/BSHeroInput.h"
+#include "Hero/Control/BSHeroLockComponent.h"
 #include "Hero/Control/BSHeroViewComponent.h"
 #include "InputAction.h"
 #include "InputCoreTypes.h"
@@ -274,7 +275,8 @@ void ABSNetGuestController::FillFrame(float DeltaTime)
 	bCouldPlay = bMay;
 	const APawn* Hero = GetPawn();
 	const UBSHeroViewComponent* Eye = Hero ? Hero->FindComponentByClass<UBSHeroViewComponent>() : nullptr;
-	if (bMay && !bStickLookOff && !GuestTurn.IsNearlyZero())
+	UBSHeroLockComponent* Lock = Hero ? Hero->FindComponentByClass<UBSHeroLockComponent>() : nullptr;
+	if (bMay && !bStickLookOff && !GuestTurn.IsNearlyZero() && !(Lock && Lock->IsLocked()))
 	{
 		const float DegS = FMath::RadiansToDegrees(FBSPresentationData::Get().GamepadRadS) * StickSpeed;
 		float YawDeg = static_cast<float>(GuestTurn.X) * DegS * DeltaTime;
@@ -282,6 +284,8 @@ void ABSNetGuestController::FillFrame(float DeltaTime)
 		if (Eye) { Eye->AssistStick(YawDeg, PitchDeg, FMath::Min(static_cast<float>(GuestTurn.Size()), 1.f), DeltaTime); }
 		TurnLook(YawDeg, PitchDeg);
 	}
+	// Seul le regard de cet invité tourne : l'hôte ne reçoit que la visée habituelle
+	if (Lock) { Lock->Drive(*this, GuestTurn, UpSign, bMay && !bStickLookOff, DeltaTime); }
 	if (!Guest || !Guest->IsAttached())
 	{
 		Pressed = 0;
@@ -339,7 +343,10 @@ void ABSNetGuestController::OnGuestMouse(const FInputActionValue& Value)
 	if (!MayPlay()) { return; }
 	const FVector2D D = Value.Get<FVector2D>();
 	const float DegPerPx = FMath::RadiansToDegrees(FBSPresentationData::Get().MouseRadPerPx) * MouseSpeed;
-	TurnLook(static_cast<float>(D.X) * DegPerPx, static_cast<float>(D.Y) * DegPerPx * UpSign);
+	const float YawDeg = static_cast<float>(D.X) * DegPerPx;
+	const float PitchDeg = static_cast<float>(D.Y) * DegPerPx * UpSign;
+	UBSHeroLockComponent* Lock = GetPawn() ? GetPawn()->FindComponentByClass<UBSHeroLockComponent>() : nullptr;
+	if (!Lock || !Lock->TakeLook(YawDeg, PitchDeg)) { TurnLook(YawDeg, PitchDeg); }
 }
 
 void ABSNetGuestController::OnGuestStick(const FInputActionValue& Value) { GuestTurn = Value.Get<FVector2D>(); }

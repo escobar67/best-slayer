@@ -91,6 +91,13 @@ BS_TEST(FBSNetSignalPickTest, "BestSlayer.Net.TeamSignal")
 	BS_EQ("ennemi hors de portée", BSNetPlay::PickSignal(Mid, 1.0, {Object, At(EBSNetSignal::Enemy, 640.0, 360.0, 46.0)}, T), 0);
 	BS_EQ("presque alignés : le plus proche", BSNetPlay::PickSignal(Mid, 1.0, {At(EBSNetSignal::Enemy, 640.0, 360.0, 20.0), At(EBSNetSignal::Enemy, 643.0, 360.0, 9.0)}, T), 1);
 	BS_EQ("écran 1440p : même geste", BSNetPlay::PickSignal(FVector2D(1280.0, 720.0), 2.0, {At(EBSNetSignal::Enemy, 1400.0, 720.0, 9.0)}, T), 0);
+	// Devant un boss aux bras levés, le viseur descend dans l'image : le signal part de lui, pas du centre
+	const FVector2D Lowered = BSNetPlay::Reticle(FVector2D(1280.0, 720.0), 0.4);
+	BS_NEAR("viseur descendu", Lowered.Y, 504.0, 1e-6);
+	BS_NEAR("toujours au milieu en largeur", Lowered.X, 640.0, 1e-6);
+	const TArray<FBSNetSignalTarget> Both = {At(EBSNetSignal::Enemy, 640.0, 360.0, 8.0), At(EBSNetSignal::Enemy, 640.0, 500.0, 8.0)};
+	BS_EQ("l'ennemi sous le viseur descendu", BSNetPlay::PickSignal(Lowered, 1.0, Both, T), 1);
+	BS_EQ("viseur au repos : celui du centre", BSNetPlay::PickSignal(BSNetPlay::Reticle(FVector2D(1280.0, 720.0), 0.0), 1.0, Both, T), 0);
 	const FVector Floor = BSNetPlay::GroundOnPlane(FVector(0.0, 0.0, 200.0), FVector(1.0, 0.0, -1.0), 0.0, 4500.0);
 	BS_NEAR("sol visé", Floor.X, 200.0, 0.01);
 	const FVector Sky = BSNetPlay::GroundOnPlane(FVector(0.0, 0.0, 200.0), FVector(1.0, 0.0, 0.2), 0.0, 4500.0);

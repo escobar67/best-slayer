@@ -1,0 +1,12 @@
+# Module camera (BestSlayer.Camera.*) : cadrage des boss géants (part visible avant et après, sur leurs vraies silhouettes),
+# verrouillage de cible, bras contre les murs. Réglages d'Unreal compris. Fixture : camera.fixture.sh.
+Private/Hero/Common/BSFlatJson.cpp
+Private/Presentation/BSBossFraming.cpp
+Private/Tests/BSBossFramingTest.cpp
+Private/Tests/BSBossShotTest.cpp
+Private/Hero/Control/BSHeroLock.cpp
+Private/Tests/BSHeroLockTest.cpp
+Private/Presentation/BSArmEase.cpp
+Private/Tests/BSArmEaseTest.cpp
+Private/UI/Hud/BSLockMark.cpp
+Private/Tests/BSLockMarkTest.cpp

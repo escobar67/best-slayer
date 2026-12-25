@@ -68,6 +68,7 @@ FString FBSMusicMixer::PlayableTheme(const FString& Name) const
 
 void FBSMusicMixer::Request(const FBSMusicConfig& Cfg, const FString& Theme, const float Layers[3])
 {
+	const bool bChanged = Theme != CurrentTheme;
 	CurrentTheme = Theme;
 	for (int32 L = 0; L < FBSMusicModel::LayerCount; ++L)
 	{
@@ -76,6 +77,8 @@ void FBSMusicMixer::Request(const FBSMusicConfig& Cfg, const FString& Theme, con
 	const int32 Index = Find(Theme);
 	if (Index >= 0)
 	{
+		// Redemandée à chaque image : une piste de fin déjà jouée se tait jusqu'à ce qu'un autre thème passe
+		Themes[Index].bDone = Themes[Index].bDone && !bChanged;
 		StartIfStopped(Index);
 	}
 }
@@ -83,7 +86,7 @@ void FBSMusicMixer::Request(const FBSMusicConfig& Cfg, const FString& Theme, con
 void FBSMusicMixer::StartIfStopped(int32 Index)
 {
 	FBSMusicThemeState& T = Themes[Index];
-	if (T.Mode == EBSMusicMode::None || T.bPlaying)
+	if (T.Mode == EBSMusicMode::None || T.bPlaying || T.bDone)
 	{
 		return;
 	}
@@ -110,6 +113,7 @@ void FBSMusicMixer::RestartIfSilent(int32 Index)
 		}
 	}
 	// Un thème qui entre muet repart du début : son premier temps tombe sur la barre du thème sortant
+	T.bEntering = true;
 	T.bPlaying = true;
 	T.PositionS = 0.f;
 	if (!StartList.Contains(Index))
@@ -146,18 +150,33 @@ void FBSMusicMixer::UpdateBarSync(const FBSMusicConfig& Cfg, float Dt)
 	{
 		BarWait = WaitForBar(Cfg);
 	}
-	BarWait -= Dt;
+	BarWait = bMomentNow ? 0.f : BarWait - Dt;
 	if (BarWait > 0.f)
 	{
 		return;
 	}
 	const bool bThemeChanged = CurrentTheme != AppliedThemeName;
+	if (bThemeChanged)
+	{
+		const bool bSameBoss = !CurrentTheme.IsEmpty() && !AppliedThemeName.IsEmpty()
+			&& (Cfg.Score.Finale.Get(AppliedThemeName) == CurrentTheme || Cfg.Score.Finale.Get(CurrentTheme) == AppliedThemeName);
+		LeaveFadeS = bSameBoss ? Cfg.Score.CutFadeS : -1.f;
+	}
 	AppliedThemeName = CurrentTheme;
 	for (int32 L = 0; L < FBSMusicModel::LayerCount; ++L)
 	{
 		AppliedLayers[L] = TargetLayers[L];
 	}
 	BarWait = -1.f;
+	if (bComeBack && !bMomentNow)
+	{
+		bComeBack = false;
+		const int32 Back = Find(AppliedThemeName);
+		if (Back >= 0)
+		{
+			Themes[Back].bEntering = true;
+		}
+	}
 	if (bThemeChanged)
 	{
 		const int32 Index = Find(AppliedThemeName);
@@ -187,6 +206,7 @@ void FBSMusicMixer::Tick(const FBSMusicConfig& Cfg, float Dt, float DuckDbNow, f
 			else
 			{
 				T.bPlaying = false;   // piste de fin : jouée une fois, puis le silence
+				T.bDone = true;
 				T.PositionS = 0.f;
 			}
 		}
@@ -198,12 +218,21 @@ void FBSMusicMixer::Tick(const FBSMusicConfig& Cfg, float Dt, float DuckDbNow, f
 		FBSMusicThemeState& T = Themes[Index];
 		const bool bApplied = T.Name == AppliedThemeName;
 		bool bAudible = false;
+		T.bEntering = T.bEntering && bApplied;
+		float FadeS = bApplied ? (T.bEntering && Cfg.Score.EnterFadeS > 0.f ? Cfg.Score.EnterFadeS : -1.f) : (LeaveFadeS > 0.f ? LeaveFadeS : Cfg.ThemeFadeS);
+		if (MomentFadeS > 0.f && !T.bEntering)   // un thème qui entre garde son attaque
+		{
+			FadeS = MomentFadeS;
+		}
+		bool bReached = true;
 		for (int32 L = 0; L < FBSMusicModel::LayerCount; ++L)
 		{
 			const float Target = bApplied ? AppliedLayers[L] : 0.f;
-			T.Vol[L] = FBSMusicModel::StepVolume(Cfg, T.Vol[L], Target, Dt, bApplied ? -1.f : Cfg.ThemeFadeS);
+			T.Vol[L] = FBSMusicModel::StepVolume(Cfg, T.Vol[L], Target, Dt, FadeS);
+			bReached = bReached && FMath::Abs(T.Vol[L] - Target) < 0.001f;
 			bAudible = bAudible || T.Vol[L] > 0.001f;
 		}
+		T.bEntering = T.bEntering && !bReached;
 		const float Gain = Trim + FBSMusicModel::ThemeGainDb(Cfg, T.Name);
 		for (int32 L = 0; L < FBSMusicModel::LayerCount; ++L)
 		{

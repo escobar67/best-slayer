@@ -121,7 +121,11 @@ def hero_scene(hero, weapon):
 	sc = scene_base()
 	height = {"breche": 2.06, "severe": 1.98}[hero]
 	root, objs = load(os.path.join(CHAR, f"chr_{hero}_tripo.glb"))
-	lo, hi = bounds(objs)
+	# Le GLB porte aussi une icosphère d'essai plus haute que le corps : elle fausserait la taille, on l'écarte
+	for o in objs:
+		if o.type == "MESH" and o.name.startswith("Icosphere"):
+			o.hide_render = True
+	lo, hi = bounds([o for o in objs if o.type == "MESH" and not o.name.startswith("Icosphere")])
 	root.matrix_world = Matrix.Scale(height / (hi.z - lo.z), 4) @ Matrix.Translation((0, 0, -lo.z))
 	bpy.context.view_layer.update()
 	if hero == "breche":

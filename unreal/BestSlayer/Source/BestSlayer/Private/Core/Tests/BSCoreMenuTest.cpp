@@ -91,11 +91,12 @@ BS_TEST(FBSCoreMenuCommandsTest, "BestSlayer.Core.Menus.PageDesCommandes")
 {
 	FBSBindings Keys = BSSettingsModel::DefaultBindings();
 	TArray<BSCoreMenuBridge::FCommandLine> Page = BSCoreMenuBridge::Commands(Keys, FBSKeyLayout::Azerty());
-	BS_EQ("lignes", Page.Num(), 13);
-	BS_TRUE("étal", Page[11].Keys == FString(TEXT("1  2  3")) && Page[11].Pad == FString(TEXT("Croix ←  Croix ↑  Croix →")));
-	BS_TRUE("pause", Page[12].Keys == FString(TEXT("Échap, P")) && Page[12].Pad == FString(TEXT("Start")));
+	BS_EQ("lignes", Page.Num(), 14);
+	BS_TRUE("étal", Page[12].Keys == FString(TEXT("1  2  3")) && Page[12].Pad == FString(TEXT("Croix ←  Croix ↑  Croix →")));
+	BS_TRUE("pause", Page[13].Keys == FString(TEXT("Échap, P")) && Page[13].Pad == FString(TEXT("Start")));
 	BS_TRUE("bouton de souris des cartes", Page[8].Keys == FString(TEXT("C, Souris 4")) && Page[8].Id == "open_offer");
 	BS_TRUE("signal", Page[10].Keys == FString(TEXT("Clic molette, G")) && Page[10].Id == "team_signal");
+	BS_TRUE("cible", Page[11].Keys == FString(TEXT("A")) && Page[11].Pad == FString(TEXT("R3")) && Page[11].Id == "lock_target");
 	BS_TRUE("dash à deux boutons", Page[6].Pad == FString(TEXT("RB, B")));
 	BS_TRUE("déplacement", Page[0].Keys == FString(TEXT("Z Q S D")) && Page[0].Pad == FString(TEXT("Stick gauche")));
 	BS_TRUE("caméra", Page[1].Keys == FString(TEXT("Souris")) && Page[1].Pad == FString(TEXT("Stick droit")));
@@ -108,8 +109,8 @@ BS_TEST(FBSCoreMenuCommandsTest, "BestSlayer.Core.Menus.PageDesCommandes")
 	BSSettingsModel::Assign(Keys, "dash", "P");
 	BSSettingsModel::Assign(Keys, "skill", "Ampersand");
 	Page = BSCoreMenuBridge::Commands(Keys, FBSKeyLayout::Azerty());
-	BS_TRUE("P prise par le dash", Page[12].Keys == FString(TEXT("Échap")));
-	BS_TRUE("1 prise par la compétence", Page[11].Keys == FString(TEXT("Pavé 1  2  3")));
+	BS_TRUE("P prise par le dash", Page[13].Keys == FString(TEXT("Échap")));
+	BS_TRUE("1 prise par la compétence", Page[12].Keys == FString(TEXT("Pavé 1  2  3")));
 	BS_PASS;
 }
 
