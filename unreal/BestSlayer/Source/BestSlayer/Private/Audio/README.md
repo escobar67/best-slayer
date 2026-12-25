@@ -147,14 +147,19 @@ arrivée du Contremaître par la porte (`contremaitre.intro` / `contremaitre.ste
   chaque rendu. Crédits : `unreal/BestSlayer/Audio/music/CREDITS.md`.
 - **Couches** : 0 = le morceau sans ses coups, aigu compris ; 1 = sa batterie, plus enclumes, tambours de frein, cliquets et archets
   graves ; 2 = orgue à vapeur, cordes, cuivres, et le motif là où l'harmonie l'accepte. La couche 2 porte aussi la
-  relève : ce que le pont d'un boss retire. Les trois ensemble : -14 LUFS pour tous les thèmes, crête sous 0 dB.
+  relève : ce qui mène le pont d'un boss quand la mêlée monte. Les trois ensemble : -14 LUFS pour tous les thèmes, crête sous 0 dB.
 - **Boucles** : le fichier part sur un premier temps et dure un nombre entier de mesures ; toute la piste boucle (pas de point de
   boucle à régler dans l'éditeur). La queue du morceau résonne par-dessus la reprise.
-- **Tours** : un thème à plusieurs tours change de scène (`couches.py > SCENES`) : forge sans batterie, pont, archets serrés.
-  Le pont suit le combat : en première phase il respire ; quand la couche 2 monte (dernière phase, ou mêlée autour du boss,
-  `boss_melee`), la relève le remplit. Rien ne saute dans la lecture, le calage tient.
+- **Tours** : un thème à plusieurs tours change de scène (`couches.py > SCENES`) : forge sans batterie, pont, archets serrés,
+  et ses phrases changent d'ordre (`turn_orders`). Le pont suit le combat : en première phase il respire ; quand la mêlée monte
+  (`boss_melee`), la relève y joue sa propre forge et ses cuivres. Rien ne saute dans la lecture, le calage tient.
+- **Dernière phase** : le thème passe la main, sur la barre, à `boss_<id>_final` (`music_score > finale`, motif `mus_finale_<id>`). Il ne revient
+  pas si le boss se soigne et sonne jusqu'à sa chute. Contremaître : cadence montée d'un ton, enclume doublée. Recycleur : son thème broyé
+  en croches, un demi-ton plus haut. Mère-Crachat : la bande ralentit, le cœur bat double. Astrarique : le ciel à l'envers, cloches à trois
+  contre quatre. Table absente ou fichier non importé : le thème continue, comme avant.
 - **Fin** : une piste sans boucle joue une fois ; elle ne repart que si un autre thème est passé entre-temps (`bDone`).
-- **Les baisses ne s'ajoutent pas** : filtre de vie basse fermé, une annonce ne creuse plus que `push_share` ; au calme, les couches
+- **Les baisses ne s'ajoutent pas** : filtre de vie basse fermé, une annonce ne creuse plus que `push_share`, et la
+  musique perd `music_db` pour laisser le grave au battement du cœur ; au calme, les couches
   `prep` / `break` suffisent (`calm_music_db` ne vaut que pour une piste seule) ; en pause, un thème en couches ne prend pas de
   passe-bas ; les motifs ne creusent rien. Mesure d'une minute de boss : `python3 unreal/tools/music/minute_boss.py`.
 - **Accords** : `chords_of` ôte les harmoniques puis choisit une triade par demi-mesure ; aucune voix ajoutée n'en frotte une autre d'un demi-ton.
@@ -166,7 +171,8 @@ arrivée du Contremaître par la porte (`contremaitre.intro` / `contremaitre.ste
   s'arrête et le morceau reste clair (plus de passe-bas) ; fin de partie = coupe nette, `bs_victoire`, `bs_defaite` ou `bs_egalite`.
 - **Ultime prêt** : `UBSAudioSubsystem::UltimateReady` joue `mus_ultime_<tonique>` dans le ton du thème, sur la croche suivante.
 - **Ajouter un thème** : la piste dans `assets/audio/music` ou `Audio/music`, une ligne dans `couches.py > THEMES`, puis tempo et
-  tonique dans `music_score`. Un nouveau boss : aussi `motif.py > BOSS`, `boss_hold_s` et ses deux événements.
+  tonique dans `music_score`. Un nouveau boss : aussi `motif.py > BOSS`, `boss_hold_s` et ses événements ; sa dernière phase :
+  `couches.py > THEMES` (`<thème>_final`), `prepare`, `write_finale`, `motif.py > FINALES`, puis tempo, tonique, gain et `finale` dans `music_score`.
 
 ## Audit du 2026-12-24 (`audits/exterieur-2026-12-24/4-son.md`) : le corps, le danger, les lieux
 

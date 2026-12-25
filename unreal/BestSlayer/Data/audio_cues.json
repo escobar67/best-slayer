@@ -135,7 +135,7 @@
 			"boss_first": [0.9, 0.85, 0.4],
 			"crowd_floor": 8,
 			"boss_melee": [0.45, 0.75],
-			"_doc_boss_melee": "Autour d'un boss, les couches montent vers le plein entre ces deux intensités (foule, vie du héros), sans attendre la dernière phase. La couche 2 porte aussi la relève du pont : au plein, la musique ne recule pas.",
+			"_doc_boss_melee": "Autour d'un boss, les couches montent vers le plein entre ces deux intensités (foule, vie du héros), sans attendre la dernière phase. La couche 2 porte aussi la relève du pont : au plein, sa propre forge et ses cuivres y mènent.",
 			"_doc_moments": "Moments forts (FBSMusicScenes). enter_fade_s : montée d'un thème qui part de son premier temps. cut_fade_s : coupure de la musique (boss, phase, pause, fin de partie). boss_hold_s : durée du motif d'arrivée joué seul, en temps du thème qui suit. phase_break_s : batterie coupée au moins ce temps sous le motif de phase (qui part sur le temps), retour à la première barre après. Motifs : événements mus_boss_<id>, mus_phase_<id>, mus_ultime_<tonique>.",
 			"enter_fade_s": 0.03,
 			"cut_fade_s": 0.25,

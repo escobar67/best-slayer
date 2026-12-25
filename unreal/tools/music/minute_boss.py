@@ -57,7 +57,8 @@ def lowpass(x, hz):
 
 
 def play(folder, stacked, theme="boss_contremaitre"):
-    layers = [sf.read(folder / "{}_{}.ogg".format(theme, k), dtype="float32")[0] for k in range(3)]
+    load = lambda name: [sf.read(folder / "{}_{}.ogg".format(name, k), dtype="float32")[0] for k in range(3)]      # noqa: E731
+    layers = load(theme)
     n, bar = 60 * RATE, 240 / SCORE["tempo"][theme]["bpm"]
     t = np.arange(n) / RATE
     at = (np.arange(n) + int(START_BAR * bar * RATE)) % len(layers[0])
@@ -69,6 +70,12 @@ def play(folder, stacked, theme="boss_contremaitre"):
         gain = first + (1 - first) * np.maximum(melee, last)
         gain = gain * (1 - pause) + SCORE["break"][k] * pause
         out += layer[at] * gain[:, None]
+    end = theme + "_final"
+    if not stacked and (folder / (end + "_0.ogg")).exists():      # la dernière phase a sa propre piste, prise sur son premier temps
+        size = n - int(LAST * RATE)
+        shift = 10 ** ((SCORE["theme_gain_db"].get(end, 0) - SCORE["theme_gain_db"][theme]) / 20)
+        out *= np.interp(t, [LAST - 0.25, LAST], [1, 0])[:, None]
+        out[-size:] += sum(load(end))[:size] * shift
     closed = during(LOW_LIFE, LOW["ramp_s"])
     hz = OPEN * (LOW["hz"] / OPEN) ** closed
     grid = np.arange(0, 60, DT)
@@ -76,7 +83,7 @@ def play(folder, stacked, theme="boss_contremaitre"):
     if stacked:
         hz = np.minimum(hz, OPEN * (PAUSE_HZ / OPEN) ** pause)
     else:
-        dip = dip * (1 + (LOW["push_share"] - 1) * closed)
+        dip = dip * (1 + (LOW["push_share"] - 1) * closed) + LOW["music_db"] * closed
     return lowpass(out * 10 ** (dip / 20)[:, None], hz) * 10 ** (SCORE["theme_gain_db"][theme] / 20)
 
 

@@ -94,11 +94,22 @@ def main():
     entry[:len(sting)] += sting[:len(entry)]
     entry[int(hold * RATE):int(hold * RATE) + len(theme)] += theme[:len(entry) - int(hold * RATE)]
     scene("APRÈS, arrivée du Contremaître : motif, puis thème", edges(entry))
-    scene("APRÈS, Contremaître, tour 2 : la batterie s'arrête, la forge mène", climb(boss, 18 * bar + 1, 7, [(0, (1, 1, 1))]), 1.0)
-    scene("APRÈS, Contremaître, tour 3 : le pont respire, puis la mêlée le remplit", climb(boss, 39 * bar, 12, [(0, SCORE["boss_first"]), (6.3, (1, 1, 1))]), 1.0)
+    scene("APRÈS, Contremaître, tour 2 : la batterie s'arrête, la forge mène", climb(boss, 20 * bar, 5, [(0, (1, 1, 1))]), 1.0)
+    scene("APRÈS, Contremaître, tour 3 : le pont respire, puis la mêlée arrive", climb(boss, 39 * bar, 9, [(0, SCORE["boss_first"]), (4.2, (1, 1, 1))]), 1.0)
+    # Dernière phase, comme dans le jeu : une mesure du thème, la batterie coupe sous le motif, la fin part sur la barre d'après
+    for boss_id, seconds in (("contremaitre", 7.0), ("astrarique", 6.0)):
+        name, end = "boss_" + boss_id, "boss_{}_final".format(boss_id)
+        step = 240 / SCORE["tempo"][name]["bpm"]
+        out = np.zeros((int((2 * step + seconds) * RATE), 2), np.float32)
+        old_part = climb(new(name), 8 * step, 2 * step, [(0, SCORE["boss_first"]), (step, SCORE["break"])], SCORE["cut_fade_s"]) * db(SCORE["theme_gain_db"][name])
+        out[:len(old_part)] += old_part
+        for at, sound in ((step, sfx("ue_mus_finale_" + boss_id)),
+                          (2 * step, climb(new(end), 0, seconds, [(0, (1, 1, 1))]) * db(SCORE["theme_gain_db"][end]))):
+            k = int(at * RATE)
+            out[k:k + len(sound)] += sound[:len(out) - k]
+        scene("APRÈS, dernière phase, {} : le motif, puis sa musique de fin".format(boss_id.replace("ai", "aî")), edges(out))
     scene("APRÈS, ultime prêt", edges(sfx("ue_mus_ultime_0")), -2.0)
-    scene("APRÈS, victoire", read(AUDIO / "music/bs_victoire.ogg"), 1.0)
-    scene("APRÈS, défaite (début)", edges(read(AUDIO / "music/bs_defaite.ogg")[:int(6 * RATE)], b=1.0), 1.0)
+    scene("APRÈS, victoire (début)", edges(read(AUDIO / "music/bs_victoire.ogg")[:int(7 * RATE)], b=1.5), 1.0)
     out, at = [], 0.0
     for text, samples in parts[:-1]:
         if text:
