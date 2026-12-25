@@ -117,6 +117,8 @@ namespace BSMenuHub
 	BESTSLAYER_API TArray<FBSMenuStation> Stations(const FBSMenuCatalog& Catalog, const FString& HeroId);
 	/** Sous le nom du Foyer, de près : ce qui s'y rallume bientôt. */
 	BESTSLAYER_API FString HearthLine(const FBSMenuHearth& State);
+	/** Vulcain sur la dernière partie : « won », « lost » ou « abandoned », sa durée et ses éliminations ; Turn fait tourner les phrases. */
+	BESTSLAYER_API FString SmithLine(const FString& Result, float Seconds, int32 Kills, int32 Turn);
 	/** Station la plus proche à portée, −1 sinon. */
 	BESTSLAYER_API int32 Nearest(const TArray<FBSMenuStation>& List, float X, float Z);
 	/** Centre ramené dans l'écran, à Margin px des bords ; plus large que la zone utile : centré. */
@@ -160,6 +162,11 @@ public:
 	static constexpr float KindleS = 5.5f;
 	/** Ce que dit la vasque ou le socle voisin ; vide : le héros s'est éloigné. La Veilleuse passe d'abord. */
 	void SetSight(const FString& Text, const FBSMenuColor& Tint);
+	/** Après elle, Vulcain, le forgeron, dit un mot de l'arme et de la dernière partie. Vide : il se tait. */
+	void Reply(const FString& Text) { ReplyText = Text; }
+	static constexpr float ReplyS = 7.f;
+	static constexpr float ReplyGapS = 0.8f;
+	bool IsReplying() const { return ReplyShare() > 0.f; }
 	bool IsSaying() const { return Time >= SaidAt && Time - SaidAt < SaidS; }
 	/** La consigne s'efface tout de suite. */
 	void EndCue() { CueS = FMath::Min(CueS, Time - CueAt); }
@@ -174,6 +181,8 @@ private:
 	float CueAt = -10.f;
 	float CueS = 0.f;
 	FString SaidText;
+	FString ReplyText;
+	float ReplyShare() const;
 	FBSMenuColor SaidTint;
 	void PaintKindle(IBSMenuCanvas& C) const;
 	FBSMenuHearthGain Kindled;

@@ -263,6 +263,7 @@ bool UBSMenuSubsystem::EnsureReady()
 			return false;
 		}
 		Widget->Setup(Pictures());
+		Textures->LoadAhead(BSMenuDraw::MatterFiles());
 		Widget->SetScreen(nullptr);
 		Widget->AddToViewport(BSMenuSubsystemDetail::WidgetZ);
 	}
@@ -326,6 +327,9 @@ void UBSMenuSubsystem::BindWorld()
 				Dummy->OnDummyHit.AddUObject(this, &UBSMenuSubsystem::HandleDummyHit);
 				Dummy->OnPractice.AddUObject(this, &UBSMenuSubsystem::HandlePractice);
 				Overlay = MakeShared<FBSMenuHubOverlay>(Catalog);
+				// Salon et fiches s'ouvrent avec leur décor et leurs héros détourés
+				Textures->LoadAhead(TEXT("../../unreal/BestSlayer/Data/fonds/hub.jpg"));
+				for (const auto& Known : Catalog.Heroes) { Textures->LoadAhead(Known.Cut); }
 				Textures->LoadAhead(Catalog.TrialArt()); // le Banc d'épreuve les montre toutes d'un coup
 				if (const UBSProfileSubsystem* Back = bFreshGain ? UBSProfileSubsystem::Get() : nullptr)
 				{
@@ -992,6 +996,14 @@ void UBSMenuSubsystem::Push(EBSMenuScreenKind Kind, const TSharedPtr<FBSMenuScre
 	const FBSKeyLayout Letters = BSKeyboardLayout::Current();
 	Screen->Env.PrevTabKey = BSSaveJson::FromUtf8(Letters.ToShown("Q"));
 	Screen->Env.NextTabKey = BSSaveJson::FromUtf8(Letters.ToShown("E"));
+	if (const UBSSettingsSubsystem* Mine = UBSSettingsSubsystem::Get())
+	{
+		for (int32 Slot = 0; Slot < 2; ++Slot)
+		{
+			Screen->Env.AttackKey[Slot] = Mine->KeyLabel(TEXT("attack"), Slot == 1);
+			Screen->Env.JumpKey[Slot] = Mine->KeyLabel(TEXT("jump"), Slot == 1);
+		}
+	}
 	FEntry Entry;
 	Entry.Kind = Kind;
 	Entry.Screen = Screen;
@@ -1799,7 +1811,7 @@ void UBSMenuSubsystem::TickHub()
 		Overlay->Labels.Add(Label);
 	}
 	FBSMenuHubLabel Target;
-	Target.Text = BS_TR("MANNEQUIN");
+	Target.Text = BS_TR("Mannequin");
 	Target.bTarget = true;
 	Target.Sub = Meter.Line(Overlay->Time);
 	Project(Target, BSMenuHub::DummyX, BSMenuHub::DummyLabelHeight, BSMenuHub::DummyZ);
@@ -1820,6 +1832,7 @@ void UBSMenuSubsystem::TickHub()
 			PlaySound(EBSMenuSound::Kindle);
 		}
 		Overlay->Say(Profile.Hearth.Line, Profile.Hearth.Flame, 8.f, bLit ? FBSMenuHubOverlay::KindleS : 0.f);
+		Overlay->Reply(BSMenuHub::SmithLine(Profile.LastResult, Profile.LastSeconds, Profile.LastKills, Profile.Games));
 	}
 	const int32 Sight = Near < 0 && Stack.Num() == 0 ? BSMenuHubLayout::SightAt(static_cast<float>(At.X), static_cast<float>(At.Y)) : -1;
 	Overlay->SetSight(BSMenuHubLayout::SightText(Sight, Profile.Hearth), BSMenuHubLayout::SightTint(Sight, Profile.Hearth));
