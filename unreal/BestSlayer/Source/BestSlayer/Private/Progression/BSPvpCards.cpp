@@ -99,6 +99,7 @@ bool FBSPvpCards::Load(const IBSPvpNumbers& Json, TArray<FString>& OutErrors)
 		Card.Item.Rarity = Word(Json, Root + TEXT("rarity"));
 		Card.Item.Description = Phrase(Json, Root + TEXT("description"));
 		Card.Item.MaxStacks = BSProgressionNum::Round(Num(Json, Root + TEXT("copies"), 1.0));
+		Card.Item.Emblem = Word(Json, Root + TEXT("embleme"));
 		Card.Answer = Phrase(Json, Root + TEXT("reponse"));
 		Card.NeedsTeam = BSProgressionNum::Round(Num(Json, Root + TEXT("requires_team"), 1.0));
 		const int32 Rank = Card.Item.RarityRank();
@@ -136,6 +137,12 @@ FString FBSPvpCards::NameOf(const FString& Special) const
 {
 	for (const FSpecial& C : Specials) { if (C.Item.Special == Special) { return C.Item.Name; } }
 	return Special;
+}
+
+FString FBSPvpCards::EmblemOf(const FString& Special) const
+{
+	for (const FSpecial& C : Specials) { if (C.Item.Special == Special) { return C.Item.Emblem; } }
+	return FString();
 }
 
 double FBSPvpCards::RoomFor(const FString& Stat, const TArray<FBSItemDef>& Picked) const

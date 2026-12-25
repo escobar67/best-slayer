@@ -237,6 +237,9 @@ struct BESTSLAYER_API FBSPvpHudFrame
 	FString BossName;
 	/** Cartes du Débordement : noms et parades des objets adverses ; nul tant que les cartes ne sont pas lues. */
 	const FBSPvpCards* Cards = nullptr;
+	/** Touche tenue : liste des objets adverses et de leurs parades ; et son nom à l'écran. */
+	bool bFoeItems = false;
+	FString FoeItemsKey = TEXT("Tab");
 	/** Places du HUD de combat (largeur 0 : place par défaut). */
 	FBSMenuRect SkillsRect;
 	FBSMenuRect VitalsRect;
@@ -275,6 +278,8 @@ public:
 	struct FMarker { FBSMenuPoint At; FString Name; bool bAlly = false; float Ratio = 1.f; };
 	struct FGain { float Amount = 0.f; float Age = 0.f; };
 	struct FChip { FString Kind; FString Text; };
+	/** Un objet adverse : qui l'a, ce qu'il est, comment y répondre. */
+	struct FFoeItem { FString Name; FString Who; FString Answer; FString Emblem; };
 
 	FBSPvpHud(const FBSPvpHudConfig& InCfg, const FBSMenuTexts& InTexts, const FBSMenuColor& InAlly, const FBSMenuColor& InEnemy, const TArray<FString>& SeenGuides);
 
@@ -329,6 +334,10 @@ public:
 	TArray<FRosterRow> Roster;
 	TArray<FMarker> Markers;
 	TArray<FChip> CurseChips;
+	/** Objets spéciaux de l'équipe adverse, dans l'ordre où elle les a pris. */
+	TArray<FFoeItem> FoeItems;
+	/** 0 : liste fermée ; 1 : ouverte. */
+	float FoeItemsAmount = 0.f;
 	float Rancune = 0.f;
 	BSPvpHudModel::FNext Next;
 	bool bAffordable = false;
@@ -360,6 +369,7 @@ public:
 private:
 	void OnEvent(const FBSPvpEvent& E, const FBSPvpMatch& Match, const FBSPvpHudFrame& Frame);
 	void UpdateCells(const FBSPvpMatch& Match, const FBSPvpHudFrame& Frame);
+	void UpdateFoeItems(float Dt, const FBSPvpHudFrame& Frame);
 	void UpdateOverflow();
 	void UpdateDanger(float Dt);
 	FString AffixLabel(const FBSPvpHudFrame& Frame, const FString& Id) const;
@@ -379,6 +389,8 @@ private:
 	float MinibossDue = -1.f;
 	TArray<FString> Sounds;
 	TArray<FString> SeenNow;
+	struct FTaken { int32 By = 0; FString Id; int32 Count = 1; };
+	TArray<FTaken> FoeTaken;
 };
 
 /** Dessin et places du HUD (portage de `pvp_top_bar.gd`, `pvp_overlay.gd`, `pvp_sends_menu.gd`). */
@@ -397,4 +409,7 @@ namespace BSPvpHudView
 	BESTSLAYER_API FBSMenuRect MenuCell(float W, const FBSPvpHud& Hud, int32 Index);
 	BESTSLAYER_API FBSMenuRect ZoneRect(const IBSPvpCanvas& C, const FBSPvpHud& Hud, const FString& Zone, int32 Row);
 	BESTSLAYER_API FBSMenuRect ConfirmRect(const IBSPvpCanvas& C, const FBSPvpHud& Hud);
+	/** Panneau des objets adverses, et la place de chacun. */
+	BESTSLAYER_API FBSMenuRect FoeItemsRect(float W, const FBSPvpHud& Hud);
+	BESTSLAYER_API FBSMenuRect FoeItemRow(float W, const FBSPvpHud& Hud, int32 Index);
 }

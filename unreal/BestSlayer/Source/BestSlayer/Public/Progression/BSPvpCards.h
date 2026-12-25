@@ -42,6 +42,8 @@ public:
 	FString AnswerTo(const FString& Special) const;
 	/** Nom affiché d'une carte spéciale. */
 	FString NameOf(const FString& Special) const;
+	/** Son image (chemin sous ui/) ; vide si la carte n'est pas spéciale. */
+	FString EmblemOf(const FString& Special) const;
 
 	/** Offre entière ; bOutSpecial faux : aucune spéciale n'était libre, une carte de base la remplace. */
 	TArray<FBSItemDef> Roll(FBSGameRng& Rng, const FBSInventory& Owned, const TArray<FBSItemDef>& Picked, const FBSPvpOfferRequest& Ask, bool& bOutSpecial) const;

@@ -737,15 +737,26 @@ void FBSPvpHud::OnEvent(const FBSPvpEvent& E, const FBSPvpMatch& Match, const FB
 		break;
 	}
 	case EBSPvpEventType::ItemTaken:
-		if (!bMine && Frame.Cards && !Frame.Cards->AnswerTo(E.Kind).IsEmpty())
+	{
+		if (bMine) { break; }
+		FTaken* Had = FoeTaken.FindByPredicate([&E](const FTaken& T) { return T.By == E.Slot && T.Id == E.Kind; });
+		if (!Had)
 		{
-			Feed.Push(TEXT("item"), Frame.Cards->AnswerTo(E.Kind), NameOf(Frame, E.Slot) + FString(TEXT(" a pris : ")) + Frame.Cards->NameOf(E.Kind), EBSPvpTone::Enemy);
+			Had = &FoeTaken.AddDefaulted_GetRef();
+			Had->By = E.Slot;
+			Had->Id = E.Kind;
+		}
+		Had->Count = FMath::Max(E.Count, 1);
+		if (!E.bOn && Frame.Cards && !Frame.Cards->AnswerTo(E.Kind).IsEmpty())
+		{
+			Feed.Push(TEXT("item"), Frame.Cards->AnswerTo(E.Kind), NameOf(Frame, E.Slot) + FString(TEXT(" a pris : ")) + Frame.Cards->NameOf(E.Kind) + FString(TEXT(" · ")) + Frame.FoeItemsKey + FString(TEXT(" : la liste")), EBSPvpTone::Enemy);
 		}
 		break;
+	}
 	case EBSPvpEventType::ItemMoment:
 	{
 		const FString Who = NameOf(Frame, E.Slot);
-		if (E.Id != Slot || Slot <= 0) { break; }
+		if (E.bOn || E.Id != Slot || Slot <= 0) { break; }
 		if (E.Text == TEXT("slow")) { Feed.Push(TEXT("item_hit"), Who + FString(TEXT(" t’alourdit")), FString(), EBSPvpTone::Enemy); }
 		else if (E.Text == TEXT("cut")) { Feed.Push(TEXT("item_hit"), Who + FString(TEXT(" fend ton armure")), FString(), EBSPvpTone::Enemy); }
 		else if (E.Text == TEXT("reap")) { Feed.Push(TEXT("item_hit"), FString(TEXT("Coup de grâce de ")) + Who, FString(), EBSPvpTone::Enemy); }
@@ -836,6 +847,7 @@ void FBSPvpHud::Update(float Dt, const FBSPvpMatch& Match, const TArray<FBSPvpEv
 	}
 
 	UpdateCells(Match, Frame);
+	UpdateFoeItems(Dt, Frame);
 	FBSPvpGuide::FContext Ctx;
 	Ctx.Clock = Clock;
 	Ctx.Pressure = Match.Pressure(Team);
@@ -894,6 +906,30 @@ void FBSPvpHud::Update(float Dt, const FBSPvpMatch& Match, const TArray<FBSPvpEv
 	}
 	const float Step = Dt / FMath::Max(Cfg.Menu.OpenS, 0.01f);
 	MenuAmount = FMath::Clamp(MenuAmount + (bMenuOpen ? Step : -Step), 0.f, 1.f);
+}
+
+void FBSPvpHud::UpdateFoeItems(float Dt, const FBSPvpHudFrame& Frame)
+{
+	const float Step = bReduceMotion ? 1.f : Dt / 0.12f;
+	FoeItemsAmount = FMath::Clamp(FoeItemsAmount + (Frame.bFoeItems ? Step : -Step), 0.f, 1.f);
+	FoeItems.Reset();
+	TArray<FString> Ids;
+	for (const FTaken& T : FoeTaken)
+	{
+		// Deux adversaires peuvent avoir le même objet : une seule parade à lire
+		FString Who = NameOf(Frame, T.By);
+		if (T.Count > 1) { Who = Who + FString(TEXT(" ×")) + FString::FromInt(T.Count); }
+		int32 At = 0;
+		while (At < Ids.Num() && Ids[At] != T.Id) { ++At; }
+		if (At < Ids.Num()) { FoeItems[At].Who = FoeItems[At].Who + FString(TEXT(", ")) + Who; continue; }
+		if (!Frame.Cards) { continue; }
+		Ids.Add(T.Id);
+		FFoeItem& Line = FoeItems.AddDefaulted_GetRef();
+		Line.Who = Who;
+		Line.Name = Frame.Cards->NameOf(T.Id);
+		Line.Answer = Frame.Cards->AnswerTo(T.Id);
+		Line.Emblem = Frame.Cards->EmblemOf(T.Id);
+	}
 }
 
 TArray<FString> FBSPvpHud::TakeSounds()
@@ -1218,6 +1254,38 @@ namespace BSPvpHudViewImpl
 			BSPvpDraw::Plate(C, R, 5.f, H.Cfg.Pal, 0.9f, &H.Enemy);
 			BSPvpDraw::Glyph(C, H.CurseChips[I].Kind, FBSMenuRect{R.X + 7.f, R.Y + (R.H - 22.f) * 0.5f, 22.f, 22.f}, H.Enemy);
 			C.Text(R.X + 36.f, R.Y + (R.H - K.TextPx * 1.26f) * 0.5f, H.CurseChips[I].Text, Tech, K.TextPx, H.Cfg.Pal.Ink);
+		}
+	}
+
+	constexpr int32 FoeColumn = 8;
+	constexpr float FoeRowW = 640.f, FoeRowH = 78.f, FoeHeadH = 52.f, FoePad = 16.f, FoeEmblem = 58.f;
+
+	/** Liste tenue ouverte : emblème, nom et porteur, parade. Fond sombre : elle se lit par-dessus le combat. */
+	void DrawFoeItems(IBSPvpCanvas& C, const FBSPvpHud& H)
+	{
+		const FBSPvpPalette& Pal = H.Cfg.Pal;
+		const FBSMenuRect R = BSPvpHudView::FoeItemsRect(C.Width(), H);
+		BSPvpDraw::Plate(C, R, 10.f, Pal, 1.f, &H.Enemy);
+		BSPvpDraw::TeamShape(C, false, FBSMenuRect{R.X + FoePad, R.Y + 14.f, 20.f, 22.f}, H.Enemy);
+		C.Text(R.X + FoePad + 32.f, R.Y + 9.f, TEXT("Objets adverses"), TitleFont, 26.f, Pal.Ink);
+		if (H.FoeItems.Num() == 0)
+		{
+			C.Text(R.X + FoePad, R.Y + FoeHeadH + 6.f, TEXT("Aucun objet spécial en face pour l’instant."), Tech, 20.f, Pal.Ink.WithA(0.85f));
+			return;
+		}
+		for (int32 I = 0; I < H.FoeItems.Num(); ++I)
+		{
+			const FBSPvpHud::FFoeItem& It = H.FoeItems[I];
+			const FBSMenuRect Row = BSPvpHudView::FoeItemRow(C.Width(), H, I);
+			C.Line(FBSMenuPoint{Row.X, Row.Y}, FBSMenuPoint{Row.Right(), Row.Y}, 1.f, Pal.IronLight.WithA(0.6f));
+			if (!It.Emblem.IsEmpty()) { C.Image(It.Emblem, FBSMenuRect{Row.X, Row.Y + (Row.H - FoeEmblem) * 0.5f, FoeEmblem, FoeEmblem}); }
+			const float X = Row.X + FoeEmblem + 12.f;
+			const float Room = Row.Right() - X;
+			const float NameW = C.TextWidth(It.Name, Tech, 21.f);
+			C.Text(X, Row.Y + 5.f, It.Name, Tech, 21.f, H.Enemy);
+			C.Text(X + NameW + 14.f, Row.Y + 8.f, BSPvpDraw::Fit(C, Tech, It.Who, 17.f, Room - NameW - 14.f), Tech, 17.f, Pal.Ink.WithA(0.75f));
+			const TArray<FString> Lines = BSPvpDraw::Wrap(C, Tech, It.Answer, 18.f, Room);
+			for (int32 L = 0; L < Lines.Num() && L < 2; ++L) { C.Text(X, Row.Y + 31.f + 22.f * static_cast<float>(L), Lines[L], Tech, 18.f, Pal.Ink); }
 		}
 	}
 
@@ -1556,6 +1624,22 @@ FBSMenuRect BSPvpHudView::ConfirmRect(const IBSPvpCanvas& C, const FBSPvpHud& Hu
 	return FBSMenuRect{C.Width() * 0.5f - K.WidthPx * 0.5f, ZoneRect(C, Hud, TEXT("refusal"), 0).Y - K.HeightPx - 6.f, K.WidthPx, K.HeightPx};
 }
 
+FBSMenuRect BSPvpHudView::FoeItemsRect(float W, const FBSPvpHud& Hud)
+{
+	using namespace BSPvpHudViewImpl;
+	const int32 N = FMath::Max(Hud.FoeItems.Num(), 1);
+	const float Columns = N > FoeColumn ? 2.f : 1.f;
+	const float Pw = Columns * FoeRowW + (Columns + 1.f) * FoePad;
+	return FBSMenuRect{(W - Pw) * 0.5f, StackBottom(W, Hud) + 24.f, Pw, FoeHeadH + FoeRowH * static_cast<float>(FMath::Min(N, FoeColumn)) + FoePad * 0.5f};
+}
+
+FBSMenuRect BSPvpHudView::FoeItemRow(float W, const FBSPvpHud& Hud, int32 Index)
+{
+	using namespace BSPvpHudViewImpl;
+	const FBSMenuRect R = FoeItemsRect(W, Hud);
+	return FBSMenuRect{R.X + FoePad + (FoeRowW + FoePad) * static_cast<float>(Index / FoeColumn), R.Y + FoeHeadH + FoeRowH * static_cast<float>(Index % FoeColumn), FoeRowW, FoeRowH};
+}
+
 void BSPvpHudView::Draw(IBSPvpCanvas& C, const FBSPvpHud& Hud)
 {
 	using namespace BSPvpHudViewImpl;
@@ -1575,6 +1659,15 @@ void BSPvpHudView::Draw(IBSPvpCanvas& C, const FBSPvpHud& Hud)
 	}
 	DrawRancune(C, Hud);
 	DrawCurses(C, Hud);
+	if (Hud.FoeItemsAmount > 0.01f)
+	{
+		// Tenue ouverte, elle prend la place des messages et du menu d'envois
+		C.SetLayer(Hud.FoeItemsAmount, (1.f - Hud.FoeItemsAmount) * 12.f);
+		DrawFoeItems(C, Hud);
+		C.SetLayer(1.f, 0.f);
+		C.Flush();
+		return;
+	}
 	if (Hud.MenuAmount > 0.01f && Hud.Cells.Num() > 0)
 	{
 		C.SetLayer(Hud.MenuAmount, (1.f - Hud.MenuAmount) * 20.f);

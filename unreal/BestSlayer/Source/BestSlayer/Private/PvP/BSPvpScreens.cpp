@@ -1006,6 +1006,7 @@ void UBSPvpHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	ReadMonsters(Life, Dt);
 	ReadThreats(*Me, Life);
 	Vitals->Update(Dt, Life);
+	const APlayerController* Viewer = GetOwningPlayer();
 	FBSPvpHudFrame Frame;
 	Frame.LocalSlot = D->LocalSlot;
 	ReadPlayers(Frame, Dt);
@@ -1015,10 +1016,11 @@ void UBSPvpHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	if (const std::string Send = BSPvpForgeRules::AcceptKey(BSPvpScreensImpl::MappedKeys()); !Frame.bPad && Send != "Enter") { Frame.SendKey = BSSettingsModel::LabelOf(Send); }
 	Frame.AffixLabels = Data->Affixes;
 	if (const FBSProgressionData* Sheet = D->Desk().Data()) { Frame.Cards = &Sheet->Duel; }
+	Frame.bFoeItems = bPlaying && !bQuitAsk && !Band->IsOpen() && !Smithy->IsOpen() && Viewer && UBSInputBinder::IsDown(*Viewer, TEXT("sheet"));
+	Frame.FoeItemsKey = BSPvpScreensImpl::KeyName(TEXT("sheet"), Frame.bPad, Frame.bPad ? TEXT("Vue") : TEXT("Tab"));
 	if (const ABSBossBase* Boss = SeenBoss.Get()) { Frame.BossName = Boss->GetBossData().Name; }
 	Frame.SkillsRect = Vitals->SkillsRect(BaseWidth);
 	Frame.VitalsRect = Vitals->VitalsRect();
-	const APlayerController* Viewer = GetOwningPlayer();
 	const ABSPvpFanal* Home = D->GetFanal(D->LocalTeam());
 	if (Viewer && Viewer->PlayerCameraManager && Home)
 	{
