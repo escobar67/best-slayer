@@ -1855,7 +1855,7 @@ void FBSNetGuestWorld::PlayOwnHit(AActor& Target, const FBSNetHit& Hit)
 	{
 		// Éclat, son et vibration sont partis au contact : il manque le chiffre, et le critique que l'hôte a tiré
 		Rig->NoteDealt(Landed.Tag.ToString(), Hit.Amount);
-		const UBSAudioSubsystem::FAside Mine(Hero, Rig->GetAsideDb());
+		const UBSAudioSubsystem::FAside Aside(Hero, Rig->GetAsideDb());
 		if (Landed.bCrit) { UBSAudioSubsystem::Cue(Hero, TEXT("hero.crit"), Target.GetActorLocation(), HeroId); }
 		ShowOwnNumber(Target, Hit);
 		return;

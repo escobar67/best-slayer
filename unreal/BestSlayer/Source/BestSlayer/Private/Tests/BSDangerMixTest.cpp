@@ -159,7 +159,8 @@ BS_TEST(FBSDangerPushTest, "BestSlayer.Audio.Premier.LaMeleeSEcarte")
 		const FBSVoiceScope World;   // rien d'ouvert : la partie, les ennemis, le son d'équipe reçu de l'hôte
 		const FBSVoiceScope Me = World.Open(0.f, true);
 		const FBSVoiceScope Ally = World.Open(AllyDb, true);
-		BS_TRUE(bGuest ? "invité : mon corps est à moi" : "hôte : mon corps est à moi", Me.bMine && Me.Db == 0.f);
+		if (bGuest) { BS_TRUE("invité : mon corps est à moi", Me.bMine && Me.Db == 0.f); }
+		else { BS_TRUE("hôte : mon corps est à moi", Me.bMine && Me.Db == 0.f); }
 		BS_TRUE("mon allié, non", !Ally.bMine && Ally.Db == AllyDb);
 		BS_TRUE("la partie, non", !World.bMine);
 		BS_TRUE("sa lame, jouée par le chemin commun, reste à lui", !Ally.Open(0.f, true).bMine);
