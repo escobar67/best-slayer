@@ -2,6 +2,7 @@
 #include "Core/BSLangue.h"
 
 #include "Enemies/BSBestiaryLines.h"
+#include "Enemies/BSNemesisLines.h"
 #include "UI/Menus/BSMenuDraw.h"
 
 namespace BSMenuEndDetail
@@ -336,7 +337,9 @@ FString BSMenuEndModel::Cause(const FBSMenuEndRun& Run)
 	if (Run.bWon) { return FString(); }
 	// « Plus aucune vie » (BSMatchPlay::ReasonText) ne dit rien de plus que le nom du tueur
 	const bool bFell = Run.Cause.IsEmpty() || Run.Cause == BS_TR("Plus aucune vie");
-	return bFell && !Run.Mastery.Hearth.Killer.IsEmpty() ? BS_SAY("%s t'a eu", Run.Mastery.Hearth.Killer) : Run.Cause;
+	const FBSMenuHearthGain& Gain = Run.Mastery.Hearth;
+	if (bFell && !Gain.Killer.IsEmpty() && !Gain.Stolen.IsEmpty() && Gain.Beaten > 1) { return BSNemesisLines::Again(Gain.Killer, Gain.Beaten); }
+	return bFell && !Gain.Killer.IsEmpty() ? BS_SAY("%s t'a eu", Gain.Killer) : Run.Cause;
 }
 
 FString BSMenuEndModel::BossLeftText(const FBSMenuEndRun& Run)
@@ -597,7 +600,9 @@ void FBSMenuEnd::PaintHead(IBSMenuCanvas& C) const
 	}
 	if (Foe)
 	{
-		C.TextFit(Left, Y, LeftW + 60.f, BSLangue::Tr(FString(Foe->Rule)), BSMenuDraw::Body(20.f, Ink));
+		// Carte volée par « Ton bourreau » : la règle du tueur s'est déjà lue sous le K.O.
+		const FString& Stolen = Run.Mastery.Hearth.Stolen;
+		C.TextFit(Left, Y, LeftW + 60.f, Stolen.IsEmpty() ? BSLangue::Tr(FString(Foe->Rule)) : BSNemesisLines::Keeps(Stolen), BSMenuDraw::Body(20.f, Ink));
 		Y += 28.f;
 	}
 	C.TextFit(Left, Y, LeftW, BSMenuEndModel::Subtitle(Texts, Run, H != nullptr ? H->Name : FString()), BSMenuDraw::Body(22.f), 18.f);

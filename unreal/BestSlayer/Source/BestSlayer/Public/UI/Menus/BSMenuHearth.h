@@ -124,6 +124,9 @@ struct FBSMenuHearthGain
 	FString Why;
 	/** « Un Tireur » ; vide après une victoire. L'écran de fin en fait la seule cause de la défaite. */
 	FString Killer;
+	/** « Ton bourreau » : nom de la carte qu'il garde, et fois où il a gagné ; vide : la partie n'a rien changé. */
+	FString Stolen;
+	int32 Beaten = 0;
 	/** Aucune braise : vagues à tenir pour que la prochaine partie en donne une. */
 	int32 WavesShort = 0;
 	bool bReplayed = false;

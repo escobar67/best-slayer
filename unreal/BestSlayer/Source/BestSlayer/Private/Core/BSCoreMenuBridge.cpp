@@ -455,6 +455,8 @@ FBSMenuMasteryReport BSCoreMenuBridge::ToMenu(const FBSMetaReport& Report, const
 	Gain.bKnown = From.bValid;
 	if (!From.bValid) { return Out; }
 	Gain.Killer = Fr(Raised(BSSaveJson::ToUtf8(Said(From.KillerName))));
+	Gain.Stolen = Fr(BSSaveJson::ToUtf8(Said(From.Stolen)));
+	Gain.Beaten = From.Beaten;
 	Gain.WavesShort = From.WavesShort;
 	Gain.bReplayed = From.bReplayed;
 	Gain.Candles = From.Candles;

@@ -127,6 +127,7 @@ void UBSEliteComponent::BuildLabel(float HeadCm)
 		LabelText += TEXT(" · ");
 		LabelText += BSLangue::Tr(Tables.Affixes.LabelOf(Worn.Second));
 	}
+	if (bNemesis) { LabelText = BS_TR("Ton tueur") + FString(TEXT(" · ")) + LabelText; }
 	LabelText = FText::FromString(LabelText).ToUpper().ToString(); // majuscules accentuées comprises
 
 	LabelComponent = NewObject<UTextRenderComponent>(GetOwner(), TEXT("EliteLabel"));

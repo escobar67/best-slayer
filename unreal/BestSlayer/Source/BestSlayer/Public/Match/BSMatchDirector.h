@@ -99,6 +99,8 @@ public:
 	// --- Équipe (coop en ligne, hôte) ------------------------------------------------------------------------------------
 	/** Règles coop : chacun est relevé ou revient, l'équipe perd quand tous sont à terre. À poser avant le lancement. */
 	bool bTeamPlay = false;
+	/** Graine tapée ou rejouée : « Ton bourreau » n'y vient pas, et y mourir ne lui donne rien. À poser avant le lancement. */
+	bool bSeedAsked = false;
 	/** Ajoute les autres héros de l'équipe (et leur regard, même ordre) à la suite du joueur local ; relu à chaque image. */
 	TFunction<void(FBSMatchWorldInput&)> ReadAllies;
 	/** Un allié tombe ; son retour arrive par OnAllyEvent. */
@@ -176,6 +178,8 @@ public:
 	const TArray<FString>& GetFallenBosses() const { return FallenBosses; }
 	/** Type de l'ennemi qui a frappé le joueur de ce poste en dernier ; vide : décor. */
 	FString GetStriker() const;
+	/** Le dernier coup reçu venait du bourreau, encore debout ou non vengé. */
+	bool WasStruckByNemesis() const;
 	/** Boss debout le plus entamé : son identifiant et la vie qui lui reste, en % (1 à 100) ; 0 : aucun. */
 	int32 GetBossLeft(FString& OutId) const;
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") int32 GetAliveEnemies() const { return Enemies.Num(); }
@@ -283,6 +287,16 @@ private:
 	// --- Mutateurs et objets (BSMatchDirectorBuild.cpp) ---
 	/** Mutateurs de la partie : règles des boss, ennemis, nuit, et leur bannière à venir. */
 	void StartMutators();
+	/** « Ton bourreau » (BSMatchDirectorNemesis.cpp) : son plan au lancement, sa sortie, sa mort, puis la carte qui revient. */
+	void StartNemesis();
+	void MeetNemesis(ABSEnemyBase& Enemy);
+	void AvengeOnNemesis(const ABSEnemyBase& Enemy);
+	/** Parti sans être vaincu (Pétard qui saute, boss qui vide l'arène) : le dire, sa place l'attend au profil. */
+	void LoseNemesis(const ABSEnemyBase& Enemy);
+	void TickNemesis(float DeltaSeconds);
+	/** Offre qui attend que la carte ait touché le héros ; Card vide : aucune. */
+	FBSRunOfferSave NemesisOffer;
+	float NemesisIn = 0.f;
 	void TickMutators(float Dt);
 	/** Cadence Folle : posée sur chaque ennemi avant son BeginPlay, d'où qu'il vienne. */
 	void HandleActorSpawned(AActor* Spawned);

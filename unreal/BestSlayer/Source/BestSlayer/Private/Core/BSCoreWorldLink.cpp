@@ -148,8 +148,16 @@ void UBSCoreWorldLink::Sample()
 			Last.Tried += ",mutateur:" + Last.Mutators.back();
 		}
 		Last.Stamps = Run->Mutators().Stamps();
+		const UBSProfileSubsystem* Kept = UBSProfileSubsystem::Get();
+		const FBSItemDef* Stake = Kept != nullptr ? BSNemesis::PickCard(Player->Picked, Kept->GetStore().HearthData()[BSNemesis::Key]) : nullptr;
+		Last.Stake = Stake != nullptr ? BSSaveJson::ToUtf8(Stake->Id) : std::string();
+		Last.StakeName = Stake != nullptr ? BSSaveJson::ToUtf8(Stake->Name) : std::string();
+		Last.StakeRarity = Stake != nullptr ? BSSaveJson::ToUtf8(Stake->Rarity) : std::string();
 	}
 	Last.Killer = BSSaveJson::ToUtf8(Match->GetStriker());
+	// Seule une vraie chute en solo donne une carte au bourreau : ni temps écoulé, ni partie coupée, ni équipe, ni graine saisie
+	Last.bByNemesis = Match->WasStruckByNemesis();
+	Last.bOffBook = !State.IsSolo() || State.GetReason() != TEXT("no_lives") || Match->GetRun().GetFlow().GetNemesis().bOffBook;
 	Last.Bosses.clear();
 	for (const FString& Id : Match->GetFallenBosses()) { Last.Bosses += (Last.Bosses.empty() ? "" : ",") + BSSaveJson::ToUtf8(Id); }
 	bWon = Match->IsVictory();
