@@ -75,12 +75,8 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Élite") bool HasAffix(const FString& Id) const { return Worn.Has(Id); }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Élite") float GetBodyScale() const { return bPromoted ? static_cast<float>(Tables.Scale) : 1.f; }
-	/** D'où compter la hauteur de la carte volée, au-dessus des pieds (cm) : elle passe au-dessus de l'étiquette. */
-	double GetCardFromCm() const;
 	/** Copie d'un ennemi ordinaire chez l'invité : elle porte ce composant mais ne sera jamais promue. Posé avant l'apparition. */
 	bool bStaysPlain = false;
-	/** « Ton bourreau » : dit devant ses affixes. Posé avant l'apparition. */
-	bool bNemesis = false;
 	/** Vrai une fois les valeurs d'Élite appliquées. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Élite") bool IsPromoted() const { return bPromoted; }
 	/** Valeur des gemmes : × 8 pour un Élite. */
@@ -114,7 +110,7 @@ public:
 
 private:
 	void BuildLabel();
-	/** Étiquette au-dessus du corps et des trophées (BSEliteStack). */
+	/** Étiquette au-dessus du corps et des trophées (BSEliteLabel). */
 	void PlaceLabel(double TrophyTopCm);
 	/** Plante les trophées dans le dos, dès que le modèle est là ; l'étiquette passe au-dessus. */
 	void PlantTrophy();
@@ -135,9 +131,8 @@ private:
 	FBSEliteAffixPair Worn;
 	FString LabelText;
 	bool bPromoted = false;
-	/** Haut du corps et milieu de l'étiquette au-dessus des pieds (cm) ; 0 avant la promotion. */
+	/** Haut du corps au-dessus des pieds (cm) ; 0 avant la promotion. */
 	float HeadCm = 0.f;
-	float LabelAtCm = 0.f;
 
 	UPROPERTY(Transient) TObjectPtr<UTextRenderComponent> LabelComponent;
 };

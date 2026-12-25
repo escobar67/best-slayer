@@ -137,7 +137,6 @@ void UBSEliteComponent::BuildLabel()
 		LabelText += TEXT(" · ");
 		LabelText += BSLangue::Tr(Tables.Affixes.LabelOf(Worn.Second));
 	}
-	if (bNemesis) { LabelText = BS_TR("Ton tueur") + FString(TEXT(" · ")) + LabelText; }
 	LabelText = FText::FromString(LabelText).ToUpper().ToString(); // majuscules accentuées comprises
 
 	LabelComponent = NewObject<UTextRenderComponent>(GetOwner(), TEXT("EliteLabel"));
@@ -169,13 +168,8 @@ void UBSEliteComponent::PlaceLabel(double TrophyTopCm)
 {
 	const ACharacter* Body = Cast<ACharacter>(GetOwner());
 	if (!LabelComponent || !Body) { return; }
-	LabelAtCm = static_cast<float>(BSEliteStack::LabelCm(HeadCm, TrophyTopCm, LabelLiftCm));
-	LabelComponent->SetWorldLocation(Body->GetActorLocation() + FVector(0.f, 0.f, LabelAtCm - Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
-}
-
-double UBSEliteComponent::GetCardFromCm() const
-{
-	return BSEliteStack::CardFromCm(HeadCm, LabelAtCm, LabelLiftCm);
+	const float MiddleCm = static_cast<float>(BSEliteLabel::MiddleCm(HeadCm, TrophyTopCm, LabelLiftCm));
+	LabelComponent->SetWorldLocation(Body->GetActorLocation() + FVector(0.f, 0.f, MiddleCm - Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
 }
 
 void UBSEliteComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)

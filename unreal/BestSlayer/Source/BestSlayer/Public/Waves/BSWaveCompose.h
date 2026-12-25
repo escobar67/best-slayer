@@ -1,7 +1,6 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Waves/BSNemesisPlan.h"
 #include "Waves/BSWaveTables.h"
 
 class FBSGameRng;
@@ -15,13 +14,6 @@ struct BESTSLAYER_API FBSWaveEntry
 	FString Affix;
 	/** Second affixe, à 3 héros ou plus ; vide sinon. */
 	FString Affix2;
-	/** Ton bourreau (FBSNemesisPlan) : une Élite comme une autre, qui tient une carte du joueur. */
-	bool bNemesis = false;
-	/** Type de l'ennemi ordinaire dont le bourreau a pris la place : il sort avec ce groupe-là, et les tirages de la graine ne bougent pas. */
-	FString InPlaceOf;
-
-	bool IsAlone() const { return bElite && InPlaceOf.IsEmpty(); }
-	const FString& GroupType() const { return InPlaceOf.IsEmpty() ? TypeId : InPlaceOf; }
 };
 
 /**
@@ -62,11 +54,4 @@ namespace BSWaveCompose
 	/** R5 : insère N Élites dans la file, après au moins 60 % des ennemis normaux (bFirst : en tête). */
 	BESTSLAYER_API TArray<FBSWaveEntry> InsertElites(const TArray<FBSWaveEntry>& Queue, int32 N, int32 W, bool bFirst,
 		const FBSWaveTables& T, FBSGameRng& Spawns, int32 Heroes = 1);
-
-	/**
-	 * Met le bourreau dans une vague déjà composée, sans rien tirer ni ajouter : il prend la place d'une Élite (et son affixe), à
-	 * défaut celle d'un ennemi de son type, à défaut du premier venu. Pick : choix de l'affixe quand la place n'en avait pas.
-	 * Faux si la vague est vide.
-	 */
-	BESTSLAYER_API bool PlaceNemesis(TArray<FBSWaveEntry>& Queue, const FString& TypeId, int32 Pick, const FBSWaveTables& T);
 }

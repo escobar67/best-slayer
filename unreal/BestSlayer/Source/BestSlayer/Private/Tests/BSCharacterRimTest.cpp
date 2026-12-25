@@ -1,7 +1,6 @@
 // Personnages détachés du décor (audit V8). Cloud : unreal/tools/cloud-tests/run.sh horde.
 
 #include "BSTestMacros.h"
-#include "Enemies/BSNemesisFx.h"
 #include "Enemies/Elites/BSEliteTrophy.h"
 #include "Hero/Common/BSFlatJson.h"
 #include "Presentation/BSCharacterRim.h"
@@ -92,7 +91,7 @@ BS_TEST(FBSEliteTrophyTest, "BestSlayer.Horde.Elite.TropheesSurChaqueType")
 	BS_PASS;
 }
 
-BS_TEST(FBSEliteStackTest, "BestSlayer.Horde.Elite.CarteTropheesEtEtiquetteSansGene")
+BS_TEST(FBSEliteLabelTest, "BestSlayer.Horde.Elite.NomAuDessusDesTrophees")
 {
 	FBSFlatJson Json;
 	BS_TRUE("trophees_elite.json se lit", BSRimTestKit::Read(Json, TEXT("trophees_elite.json")));
@@ -107,19 +106,12 @@ BS_TEST(FBSEliteStackTest, "BestSlayer.Horde.Elite.CarteTropheesEtEtiquetteSansG
 		FBSEliteTrophy Spot;
 		BS_TRUE("Réglage du type", Spot.Load(Json, One.Type));
 		const double Head = One.Metres * 100.0 * Grown, Arms = Spot.TopCm(FString(One.Type) == TEXT("glaneur") ? PoleTop : ArmsTop, Grown);
-		const double Label = BSEliteStack::LabelCm(Head, Arms, Lift);
+		const double Label = BSEliteLabel::MiddleCm(Head, Arms, Lift);
 		BS_TRUE("L'étiquette passe au-dessus de la tête et des trophées", Label - HalfLetters >= Head && Label - HalfLetters >= Arms);
-		const double From = BSEliteStack::CardFromCm(Head, Label, Lift);
-		// La carte se balance : son coin le plus bas est celui du creux
-		for (float T = 0.f; T < 4.f; T += 0.1f)
-		{
-			const double Low = From + static_cast<double>(BSNemesisFx::LiftCm + 5.f * FMath::Sin(T * 1.9f) - BSNemesisFx::HalfHeightCm);
-			BS_TRUE("La carte passe au-dessus de l'étiquette", Low > Label + HalfLetters);
-		}
-		BS_TRUE("Et reste tout près : jamais plus d'un mètre de vide", From + static_cast<double>(BSNemesisFx::LiftCm - BSNemesisFx::HalfHeightCm) - Label < 100.0);
+		BS_TRUE("Et reste tout près : moins de 50 cm au-dessus du plus haut des deux", Label - FMath::Max(Head, Arms) < 50.0);
 		Raised += Arms > Head ? 1 : 0;
 	}
-	BS_TRUE("Presque partout les trophées dépassent la tête : sans la règle, la carte les coupait", Raised >= 8);
-	BS_NEAR("Sans trophées ni étiquette : au-dessus de la tête, comme avant", static_cast<float>(BSEliteStack::CardFromCm(200.0, 0.0, Lift)), 200.f, 0.01f);
+	BS_TRUE("Presque partout les trophées dépassent la tête : sans la règle, ils coupaient le nom", Raised >= 8);
+	BS_NEAR("Sans trophées : au-dessus de la tête, comme avant", static_cast<float>(BSEliteLabel::MiddleCm(200.0, 0.0, Lift)), 245.f, 0.01f);
 	BS_PASS;
 }

@@ -2,7 +2,6 @@
 
 #include "CoreMinimal.h"
 #include "Core/BSMetaModel.h"
-#include "Core/BSNemesis.h"
 #include "Core/BSSaveDisk.h"
 #include "Core/BSSaveJson.h"
 #include <functional>
@@ -56,13 +55,6 @@ struct BESTSLAYER_API FBSMatchMeasures
 	int32 Stamps = 0;
 	/** Cartes prises, mutateurs et arène joués (« carte:x,mutateur:y,arene:z ») : ils cessent d'être « Nouveau » au Foyer. */
 	std::string Tried;
-	/** « Ton bourreau » : carte à prendre au joueur s'il tombe, et si le coup venait du bourreau (Killer, Hero et Wave viennent d'ici). */
-	std::string Stake;
-	std::string StakeName;
-	std::string StakeRarity;
-	bool bByNemesis = false;
-	/** Graine saisie, ou fin sans être tombé : la place du bourreau ne bouge pas. */
-	bool bOffBook = false;
 
 	/** Mesures lues par les objectifs de maîtrise, sans le résultat. */
 	FBSSaveValue ToRun() const;
@@ -164,10 +156,6 @@ public:
 	std::string LastFoe() const { return Profile["foyer"]["tueur"].AsText(); }
 	/** Une offre se montre : la carte promise y est, la Veilleuse a tenu parole. */
 	void KeepPromise(const std::string& Card);
-	/** Qui attend le joueur dans la partie qui commence (BSNemesis). */
-	FBSNemesisPlan NemesisPlan() const { return BSNemesis::Plan(Profile, Config.Hearth[BSNemesis::Key]); }
-	/** Il est tué : sa place se vide tout de suite, même si la partie est quittée ensuite. Un autre l'a prise entre-temps : il la garde. */
-	void AvengeNemesis(const FBSNemesisPlan& Plan);
 	void StokeHearth(const std::string& Genre);
 	void WearHearth(const std::string& Kind, const std::string& Target);
 	/** Dernière partie choisie à l'accueil (carte, mode, difficulté) : objet « last_launch », inconnu de Godot qui le garde. */

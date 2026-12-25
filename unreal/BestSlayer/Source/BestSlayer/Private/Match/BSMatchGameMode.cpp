@@ -147,7 +147,6 @@ void ABSMatchGameMode::StartPlay()
 	if (Stage.IsValid()) { Spawned->Map = Stage.MapId; }
 	Spawned->Difficulty = Difficulty;
 	Spawned->Seed = MatchSeed;
-	Spawned->bSeedAsked = bSeedAsked;
 	Spawned->Mutators = Mutators;
 	Spawned->Epreuves = Epreuves;
 	Spawned->bTeamPlay = bTeamPlay;

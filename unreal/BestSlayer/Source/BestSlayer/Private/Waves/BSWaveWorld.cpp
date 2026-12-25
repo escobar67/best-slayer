@@ -320,14 +320,12 @@ ABSEnemyBase* BSWaveWorld::SpawnOrder(UWorld* World, const FBSWaveOrder& Order, 
 	{
 		Elite->Affix = Order.Entry.Affix;
 		Elite->Affix2 = Order.Entry.Affix2;
-		Elite->bNemesis = Order.Entry.bNemesis;
 	}
 	// Créée avant FinishSpawning : qui réagit à l'apparition la trouve déjà
 	UBSWaveSpawnInfo* Info = NewObject<UBSWaveSpawnInfo>(Enemy);
 	Info->Wave = Order.Wave;
 	Info->HoldsWave = Order.HoldsWave;
 	Info->bAmbush = Order.bAmbush;
-	Info->bNemesis = Order.Entry.bNemesis;
 	Info->bBossAdd = Order.bBossAdd;
 	Info->XpScale = static_cast<float>(Order.XpScale);
 	Info->bElite = Elite != nullptr;

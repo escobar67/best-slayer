@@ -32,11 +32,9 @@ struct BESTSLAYER_API FBSEliteTrophy
 	double TopCm(double ArmsTopCm, double Grown) const;
 };
 
-/** Ce qui se lit au-dessus d'un Élite, du bas vers le haut : corps, trophées, étiquette, carte volée. En cm au-dessus des pieds. */
-namespace BSEliteStack
+/** Nom d'un Élite. En cm au-dessus des pieds. */
+namespace BSEliteLabel
 {
 	/** Milieu de l'étiquette : LiftCm au-dessus de la tête, ou juste au-dessus des trophées s'ils montent plus haut. TrophyTopCm : 0 sans trophées. */
-	BESTSLAYER_API double LabelCm(double HeadCm, double TrophyTopCm, double LiftCm);
-	/** D'où compter la hauteur de la carte volée (BSNemesisFx::Aloft) : la tête, ou plus haut si l'étiquette est montée. LabelAtCm : 0 sans étiquette. */
-	BESTSLAYER_API double CardFromCm(double HeadCm, double LabelAtCm, double LiftCm);
+	BESTSLAYER_API double MiddleCm(double HeadCm, double TrophyTopCm, double LiftCm);
 }

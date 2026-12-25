@@ -35,9 +35,6 @@ struct BESTSLAYER_API FBSOfferCard
 	bool bHeroAugment = false;
 	/** Exemplaires déjà possédés (0 : aucun). */
 	int32 Owned = 0;
-	/** Offre reprise à « Ton bourreau » ; bYours : la carte qu'il avait volée. */
-	bool bPayback = false;
-	bool bYours = false;
 };
 
 namespace BSOfferMath

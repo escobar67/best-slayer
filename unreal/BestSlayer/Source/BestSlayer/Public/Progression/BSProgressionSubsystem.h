@@ -93,8 +93,8 @@ public:
 	/** Fin de vague : prime éventuelle (bPayPrime), et tout ce qui est au sol vient aux joueurs. */
 	void FinishWave(int32 Wave, bool bPayPrime);
 
-	/** Ouvre une récompense (boss, Faille, Autel, Convoi) pour ce joueur. MinRarity vide : épique ou mieux ; Card : carte qui doit s'y trouver. */
-	void OpenReward(int32 Slot, const FString& MinRarity = FString(), const FString& Card = FString());
+	/** Ouvre une récompense (boss, Faille, Autel, Convoi) pour ce joueur. MinRarity vide : épique ou mieux. */
+	void OpenReward(int32 Slot, const FString& MinRarity = FString());
 	/**
 	 * Chute d'un boss : le directeur retient les offres de niveau, puis les rend avec OpenPending. Sans rapport avec le
 	 * réglage du joueur (SetOfferReserve), qui garde ses offres même après.
@@ -174,8 +174,6 @@ private:
 		int32 Level = 0;
 		/** Rareté minimale demandée ; vide : celle du type d'offre. */
 		FString MinRarity;
-		/** Carte qui doit y être ; vide : tirage libre. */
-		FString Card;
 		/** Tirée d'avance (coop) ; −1 : tirée à l'ouverture (solo). */
 		int32 OfferId = -1;
 		/** Déjà annoncée à l'écran actuel. */
@@ -208,7 +206,7 @@ private:
 	UMaterialInstanceDynamic* Paint(const FLinearColor& Color, bool bGlow);
 	void ClearPickups();
 
-	void QueueOffer(int32 Slot, EBSOfferKind Kind, int32 Level, const FString& MinRarity = FString(), const FString& Card = FString());
+	void QueueOffer(int32 Slot, EBSOfferKind Kind, int32 Level, const FString& MinRarity = FString());
 	void FindScreen();
 	void SendQueued();
 	void HandleCardsNeeded(EBSOfferKind Kind, int32 Level);
