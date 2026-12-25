@@ -1731,6 +1731,8 @@ BS_TEST(FBSFoeBarsCrowdTest, "BestSlayer.Interface.CrowdBarsStayReadable")
 		FBSFoeBars Bars;
 		Bars.Configure(Now);
 		Bars.Update(Foes, FBSMenuRect{}, Sight, 0.016f);
+		BS_EQ("un balayage n'ouvre rien : les Élites seulement", BSCrowdField::Shown(Bars), 3 - (Foes[FBSFoeBars::Aimed(Foes, Sight, Now.AimPx)].bElite ? 0 : 1));
+		for (int32 I = 0; I < 10; ++I) { Bars.Update(Foes, FBSMenuRect{}, Sight, 0.016f); }
 		BS_EQ("blessés au loin, jamais frappés sous mes yeux : visé et Élites seulement", BSCrowdField::Shown(Bars), 3);
 		for (FBSRunHudFoe& F : Foes) { F.Health -= 0.1f; }
 		TArray<uint32> First;
@@ -1745,8 +1747,6 @@ BS_TEST(FBSFoeBarsCrowdTest, "BestSlayer.Interface.CrowdBarsStayReadable")
 			}
 		}
 		BS_TRUE("un petit nombre", BSCrowdField::Shown(Bars) >= 5 && BSCrowdField::Shown(Bars) <= Now.Max + Now.Spare);
-		BS_EQ("un balayage n'ouvre rien : les Élites seulement", BSCrowdField::Shown(Bars), 3 - (Foes[FBSFoeBars::Aimed(Foes, Sight, Now.AimPx)].bElite ? 0 : 1));
-		for (int32 I = 0; I < 10; ++I) { Bars.Update(Foes, FBSMenuRect{}, Sight, 0.016f); }
 		const int32 Aim = FBSFoeBars::Aimed(Foes, Sight, Now.AimPx);
 		BS_TRUE("quelqu'un sous le viseur", Aim >= 0);
 		for (const FBSFoeBars::FBar& B : Bars.All())
@@ -1773,20 +1773,6 @@ BS_TEST(FBSFoeBarsCrowdTest, "BestSlayer.Interface.CrowdBarsStayReadable")
 }
 #endif
 
-BS_TEST(FBSRunHudFoeOverHeroTest, "BestSlayer.Interface.FoeBarClearsHero")
-{
-	using namespace BSRunHudTestUtil;
-	FPlay P(TEXT("fantassin"), {});
-	FBSRunHudBoard B;
-	B.Configure(FBSRunHudTuning(), World().Menu.Texts);
-	FBSRunHudView V = HudView(P);
-	V.Hero = FBSMenuRect{900.f, 500.f, 120.f, 250.f};
-	FBSRunHudFoe F;
-	F.Key = 1;
-	F.X = 960.f;
-	F.Y = 560.f;
-	F.Health = 0.5f;
-	V.Foes.Add(F);
 #if defined(BS_CLOUD_TESTS)
 /** La même foule, en mouvement : une barre ne clignote pas, un coup qui se charge se voit toujours. */
 BS_TEST(FBSFoeBarsMotionTest, "BestSlayer.Interface.CrowdBarsHoldStill")
@@ -1831,6 +1817,20 @@ BS_TEST(FBSFoeBarsMotionTest, "BestSlayer.Interface.CrowdBarsHoldStill")
 }
 #endif
 
+BS_TEST(FBSRunHudFoeOverHeroTest, "BestSlayer.Interface.FoeBarClearsHero")
+{
+	using namespace BSRunHudTestUtil;
+	FPlay P(TEXT("fantassin"), {});
+	FBSRunHudBoard B;
+	B.Configure(FBSRunHudTuning(), World().Menu.Texts);
+	FBSRunHudView V = HudView(P);
+	V.Hero = FBSMenuRect{900.f, 500.f, 120.f, 250.f};
+	FBSRunHudFoe F;
+	F.Key = 1;
+	F.X = 960.f;
+	F.Y = 560.f;
+	F.Health = 0.5f;
+	V.Foes.Add(F);
 	F.Key = 2;
 	F.X = 1400.f;
 	V.Foes.Add(F);
@@ -2337,12 +2337,13 @@ namespace BSRarityBlindUtil
 		const float Z = Bend((0.0193f * O[0] + 0.1192f * O[1] + 0.9505f * O[2]) / 1.08883f);
 		return {116.f * Y - 16.f, 500.f * (X - Y), 200.f * (Y - Z)};
 	}
-	inline float Gap(const FString& One, const FString& Other, int32 Kind)
+	inline float Gap(const FBSMenuColor& One, const FBSMenuColor& Other, int32 Kind)
 	{
 		const FLab P = See(One, Kind);
 		const FLab Q = See(Other, Kind);
 		return FMath::Sqrt(FMath::Square(P.L - Q.L) + FMath::Square(P.A - Q.A) + FMath::Square(P.B - Q.B));
 	}
+	inline float Gap(const FString& One, const FString& Other, int32 Kind) { return Gap(BSMenuRarity::Color(One), BSMenuRarity::Color(Other), Kind); }
 }
 
 BS_TEST(FBSRarityBlindTest, "BestSlayer.Interface.RaretesDaltonisme")
@@ -2350,9 +2351,10 @@ BS_TEST(FBSRarityBlindTest, "BestSlayer.Interface.RaretesDaltonisme")
 	// Arrange / Act / Assert : Rare et Super rare, voisins dans chaque tirage, se séparent aussi sans rouge ou sans vert (7 avant)
 	for (int32 Kind = 0; Kind < 3; ++Kind)
 	{
-		BS_TRUE("Rare et Super rare se distinguent", BSRarityBlindUtil::Gap(TEXT("rare"), TEXT("super_rare"), Kind) > 24.f);
+		BS_TRUE("Rare et Super rare se distinguent", BSRarityBlindUtil::Gap(TEXT("rare"), TEXT("super_rare"), Kind) > 36.f);
 		BS_TRUE("Super rare et Épique aussi", BSRarityBlindUtil::Gap(TEXT("super_rare"), TEXT("epique"), Kind) > 24.f);
 		BS_TRUE("ni confondu avec Unique", BSRarityBlindUtil::Gap(TEXT("super_rare"), TEXT("unique"), Kind) > 24.f);
+		BS_TRUE("ni avec le bleu des coups du Fantassin (9 avant)", BSRarityBlindUtil::Gap(BSMenuRarity::Color(TEXT("super_rare")), FBSMenuColor::Hex(0x299EFF), Kind) > 22.f);
 	}
 	BS_PASS;
 }

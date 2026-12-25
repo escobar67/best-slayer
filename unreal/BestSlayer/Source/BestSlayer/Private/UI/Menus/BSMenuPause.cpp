@@ -24,7 +24,7 @@ namespace BSMenuPauseDetail
 			{TEXT("unique"), BS_N("Unique"), {0.957f, 0.933f, 1.000f, 1.f}},
 			{TEXT("legendaire"), BS_N("Légendaire"), {1.000f, 0.788f, 0.235f, 1.f}},
 			{TEXT("epique"), BS_N("Épique"), {1.000f, 0.247f, 0.643f, 1.f}},
-			{TEXT("super_rare"), BS_N("Super rare"), {0.800f, 0.620f, 1.000f, 1.f}},
+			{TEXT("super_rare"), BS_N("Super rare"), {0.816f, 0.737f, 0.988f, 1.f}},
 			{TEXT("rare"), BS_N("Rare"), {0.239f, 0.482f, 1.000f, 1.f}},
 			{TEXT("commun"), BS_N("Commun"), {0.604f, 0.627f, 0.651f, 1.f}},
 		};
