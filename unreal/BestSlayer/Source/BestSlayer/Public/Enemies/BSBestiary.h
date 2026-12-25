@@ -97,7 +97,7 @@ protected:
 	virtual void SetupFromData(const FBSEnemyData& InData) override;
 	virtual void OnStep(float Dt) override;
 	virtual void DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const override;
-	virtual AActor* StrikeCredit() const override { return Dashed.Get(); }
+	virtual AActor* StrikeCredit() const override { return Brain.GetAttack() == EBSBestiaryAttack::Trace ? Dashed.Get() : Target.Get(); }
 	virtual float EliteFoeShare() const override { return Brain.T.EliteFoeShare; }
 
 	FBSArpenteurBrain Brain;
@@ -113,13 +113,13 @@ private:
 		bool bSeen = false;
 	};
 	TArray<FWatched> Watched;
-	/** Héros dont il a mesuré l'esquive. */
+	/** Héros dont il a mesuré l'esquive ; pointé, c'est sa cible. */
 	TWeakObjectPtr<AActor> Dashed;
 };
 
 /**
- * Bourdon : cloche de fonderie qui marche. Chaque coup reçu la fait monter ; au cinquième, la note part en cône et étourdit tout le
- * monde, horde comprise. On la calme en se taisant, et le premier coup dans le silence porte plus.
+ * Bourdon : cloche de fonderie qui marche. Chaque coup reçu la fait monter ; au cinquième, la note part en cône :
+ * elle blesse et repousse le héros, elle étourdit la horde. On la calme en se taisant, et le premier coup dans le silence porte plus.
  */
 UCLASS()
 class BESTSLAYER_API ABSBourdon : public ABSBestiaryFoe
@@ -129,6 +129,7 @@ class BESTSLAYER_API ABSBourdon : public ABSBestiaryFoe
 public:
 	ABSBourdon();
 	virtual void FollowGauge(int32 Value, const FVector& From, float FlightS) override;
+	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override;
 	/** Elle tremble à mesure qu'elle monte. */
 	virtual float StepBodyLift(float Dt) override;
 
@@ -143,11 +144,20 @@ protected:
 	virtual float EliteFoeShare() const override { return Brain.T.EliteFoeShare; }
 	/** Fêlures et note ; Rung : coups encaissés. */
 	void ShowRung(int32 Rung);
+	/** Coup d'un héros, entendu avant d'être appliqué : jauge, silence, et part des dégâts qui passe (Heard). */
+	void HearBlow(const FBSHitPacket& Packet);
+	/** Le coup entendu est appliqué. */
+	void EndBlow() { Heard = -1.f; }
 
 	FBSBourdonBrain Brain;
 
 private:
+	/** Coup porté dans le silence : la cloche tinte clair et lâche un éclat. */
+	void ShowSilence(const FVector& From) const;
+
 	TWeakObjectPtr<AActor> Ringer;
+	/** Part qui passe du coup en cours d'application ; négative hors d'un coup de héros. */
+	float Heard = -1.f;
 	int32 ShownRung = 0;
 	int32 ShownCracks = 0;
 	float TrembleS = 0.f;

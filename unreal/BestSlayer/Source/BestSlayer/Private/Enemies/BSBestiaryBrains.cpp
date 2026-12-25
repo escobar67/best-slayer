@@ -95,6 +95,11 @@ FBSEnemyIntent FBSBestiaryBrain::Step(const FBSEnemySense& S, float Dt, IBSEnemy
 		break;
 	case EBSEnemyPhase::Windup:
 	{
+		if (IsUrgent())
+		{
+			I.Go(EBSEnemyPhase::Recover);
+			break;
+		}
 		const float Share = S.PhaseTime / FMath::Max(Windup, 0.01f);
 		I.SetTelegraph(Share);
 		if (Planted.Num() > 0)
@@ -108,6 +113,7 @@ FBSEnemyIntent FBSBestiaryBrain::Step(const FBSEnemySense& S, float Dt, IBSEnemy
 		if (BSEnemyRules::Reached(S.PhaseTime, Windup))
 		{
 			bLanded = true;
+			Landed();
 			I.Action = EBSEnemyAction::StrikeZones;
 			I.Go(EBSEnemyPhase::Active);
 		}
@@ -184,6 +190,7 @@ bool FBSArpenteurBrain::NoteDash(const FVector& Self, const FVector& From, const
 	DashFrom = From;
 	DashTo = To;
 	DashAge = 0.f;
+	HeldAge = 0.f;
 	Quiet = 0.f;
 	return true;
 }
@@ -191,6 +198,7 @@ bool FBSArpenteurBrain::NoteDash(const FVector& Self, const FVector& From, const
 void FBSArpenteurBrain::Age(float Dt)
 {
 	DashAge += Dt;
+	HeldAge += Dt;
 	Quiet += Dt;
 	Cooldown -= Dt;
 }
@@ -257,60 +265,128 @@ void FBSArpenteurBrain::Closed(EBSBestiaryAttack Kind, bool bWasLanded, IBSEnemy
 void FBSBellGauge::Step(const FBSBourdonTuning& T, float Dt)
 {
 	SinceRing += Dt;
+	SinceHurt += Dt;
 	Untouched += Dt;
-	for (int32 i = Ringers.Num() - 1; i >= 0; --i)
+	for (int32 i = Heard.Num() - 1; i >= 0; --i)
 	{
-		Ringers[i].Age += Dt;
-		if (Ringers[i].Age > T.CrowdS)
+		Heard[i].Age += Dt;
+		if (Heard[i].Age > T.CrowdS)
 		{
-			Ringers.RemoveAt(i);
+			Heard.RemoveAt(i);
 		}
 	}
 	// Pleine, elle ne se tait plus : la note de trop part dès qu'il le peut
-	if (!bClosed && !IsFull(T) && SinceRing + 1e-4f >= T.SilenceS)
+	if (bClosed || IsFull(T))
+	{
+		return;
+	}
+	if (SinceRing + 1e-4f >= T.SilenceS)
 	{
 		Rung = 0;
 	}
+	if (SinceHurt + 1e-4f >= T.SilenceS)
+	{
+		Hurt = 0.f;
+	}
 }
 
-bool FBSBellGauge::Strike(const FBSBourdonTuning& T, uint32 Ringer, bool bRings)
+bool FBSBellGauge::Hear(const FBSBourdonTuning& T, const FBSBellBlow& Blow)
 {
-	Untouched = 0.f;
-	if (!bRings || bClosed)
+	for (FHeard& H : Heard)
 	{
-		return false;
-	}
-	if (Ringer != 0)
-	{
-		FRinger* Known = nullptr;
-		for (FRinger& R : Ringers)
+		if (H.Hero != Blow.Hero || H.Number != Blow.Number || (Blow.Number == 0 && H.Gesture != Blow.Gesture))
 		{
-			Known = R.Id == Ringer ? &R : Known;
+			continue;
 		}
-		if (!Known)
+		if (Blow.Number != 0)
 		{
-			Known = &Ringers.AddDefaulted_GetRef();
-			Known->Id = Ringer;
+			H.Age = 0.f;
+			return false;
 		}
-		Known->Age = 0.f;
+		const bool bSwing = Blow.Gesture == EBSBellGesture::Swing;
+		const bool bLong = Blow.Gesture == EBSBellGesture::Skill || Blow.Gesture == EBSBellGesture::Ultimate;
+		const bool bNew = H.Age + 1e-4f >= (bSwing ? T.MinGapS : bLong ? T.SkillS : T.GestureS);
+		if (bNew || !bSwing)
+		{
+			H.Age = 0.f; // une rafale tient tant qu'elle touche
+		}
+		return bNew;
 	}
-	if (SinceRing + 1e-4f < T.MinGapS || IsFull(T))
-	{
-		return false;
-	}
-	SinceRing = 0.f;
-	++Rung;
+	FHeard& Fresh = Heard.AddDefaulted_GetRef();
+	Fresh.Hero = Blow.Hero;
+	Fresh.Gesture = Blow.Gesture;
+	Fresh.Number = Blow.Number;
 	return true;
+}
+
+FBSBellAnswer FBSBellGauge::Strike(const FBSBourdonTuning& T, const FBSBellBlow& Blow)
+{
+	FBSBellAnswer Out;
+	if (bDeaf)
+	{
+		return Out;
+	}
+	if (IsBraced(T))
+	{
+		Out.Mult = T.Brace;
+		return Out;
+	}
+	if (bClosed || Blow.Hero == 0 || Blow.Gesture == EBSBellGesture::Silent)
+	{
+		return Out;
+	}
+	const bool bWasSilent = IsSilent(T);
+	Out.bRang = Hear(T, Blow);
+	if (Out.bRang)
+	{
+		Out.bInSilence = bWasSilent;
+		Out.Mult = bWasSilent ? T.SilentMult : 1.f;
+		SinceRing = 0.f;
+		Untouched = 0.f;
+		++Rung;
+	}
+	const float Share = FMath::Max(Blow.Share, 0.f) * Out.Mult;
+	if (Share > 0.f)
+	{
+		// Ce qui dépasse la note de trop tombe déjà sur une cloche raidie
+		const float Room = FMath::Max(T.NoteShare - Hurt, 0.f);
+		const float Through = FMath::Min(Share, Room) + FMath::Max(Share - Room, 0.f) * T.Brace;
+		Hurt += FMath::Min(Share, Room);
+		SinceHurt = 0.f;
+		Out.Mult *= Through / Share;
+	}
+	return Out;
 }
 
 int32 FBSBellGauge::Limit(const FBSBourdonTuning& T) const
 {
-	return FMath::Max(T.Hits + T.HitsPerHero * FMath::Max(Ringers.Num() - 1, 0), 1);
+	int32 Heroes = 0;
+	for (int32 i = 0; i < Heard.Num(); ++i)
+	{
+		bool bFirst = true;
+		for (int32 k = 0; k < i; ++k)
+		{
+			bFirst = bFirst && Heard[k].Hero != Heard[i].Hero;
+		}
+		Heroes += bFirst ? 1 : 0;
+	}
+	return FMath::Max(T.Hits + T.HitsPerHero * FMath::Max(Heroes - 1, 0), 1);
+}
+
+int32 FBSBellGauge::GetRung(const FBSBourdonTuning& T) const
+{
+	const int32 Most = Limit(T);
+	if (IsFull(T))
+	{
+		return Most;
+	}
+	return FMath::Min(FMath::Max(Rung, static_cast<int32>(Hurt / T.NoteShare * static_cast<float>(Most))), Most);
 }
 
 int32 FBSBellGauge::Cracks(const FBSBourdonTuning& T) const
 {
-	return FMath::Clamp(Rung * 5 / Limit(T), Rung > 0 ? 1 : 0, 5);
+	const int32 Now = GetRung(T);
+	return FMath::Clamp(Now * 5 / Limit(T), Now > 0 ? 1 : 0, 5);
 }
 
 EBSBestiaryAttack FBSBourdonBrain::Choose(const FBSEnemySense& S, IBSEnemyDice& Dice)

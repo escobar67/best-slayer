@@ -101,7 +101,9 @@ protected:
 	virtual void Opened(const FBSEnemySense& S) {}
 	/** Le coup est fini, ou coupé (bWasLanded faux). */
 	virtual void Closed(EBSBestiaryAttack Kind, bool bWasLanded, IBSEnemyDice& Dice) {}
-	/** Un coup plus pressé attend : la récupération s'arrête là. */
+	/** Le coup vient de partir. */
+	virtual void Landed() {}
+	/** Un coup plus pressé attend : la préparation ou la récupération en cours s'arrête là. */
 	virtual bool IsUrgent() const { return false; }
 
 	EBSBestiaryAttack Attack = EBSBestiaryAttack::None;
@@ -192,7 +194,9 @@ public:
 	/** Il tient déjà ce tracé (à WithinCm près) : une esquive n'ouvre qu'une entaille. */
 	bool Holds(const FVector& From, const FVector& To, float WithinCm) const
 	{
-		return DashAge <= T.DashMemory && (DashFrom - From).Size() <= WithinCm && (DashTo - To).Size() <= WithinCm;
+		// Tenu jusqu'à la fin du coup : à 30 images par seconde il ouvre son entaille entre deux regards des autres
+		return HeldAge <= T.DashMemory + T.Trace.Windup + T.Trace.Active + T.Trace.Recover
+			&& (DashFrom - From).Size() <= WithinCm && (DashTo - To).Size() <= WithinCm;
 	}
 	/** Horloge des mesures : un appel par pas, dans toutes les phases. */
 	void Age(float Dt);
@@ -210,6 +214,8 @@ private:
 	FVector DashFrom = FVector::ZeroVector;
 	FVector DashTo = FVector::ZeroVector;
 	float DashAge = 1.e6f;
+	/** Âge du dernier tracé relevé, entaille ouverte ou non. */
+	float HeldAge = 1.e6f;
 	float Quiet = 0.f;
 	float Cooldown = 1.f;
 	float Side = 1.f;
@@ -225,8 +231,15 @@ struct BESTSLAYER_API FBSBourdonTuning
 	int32 Hits = 5;
 	int32 HitsPerHero = 2;
 	float CrowdS = 3.f;
-	/** Deux coups plus rapprochés comptent pour un ; sans coup pendant SilenceS, la cloche se tait. */
+	/** Part de ses PV qui, perdue sans silence, la fait déborder aussi : un coup lourd la fait monter de plusieurs crans. */
+	float NoteShare = 0.45f;
+	/** Part des dégâts qui passe quand la note monte : elle répond toujours avant de tomber. */
+	float Brace = 0.2f;
+	/** Deux touches du même geste plus rapprochées comptent pour une : coup d'arme, ruée ou plongée, compétence ou ultime (aller et retour compris). */
 	float MinGapS = 0.12f;
+	float GestureS = 0.45f;
+	float SkillS = 2.4f;
+	/** Sans geste pendant SilenceS, la cloche se tait. */
 	float SilenceS = 0.8f;
 	/** Premier coup dans le silence. */
 	float SilentMult = 1.6f;
@@ -243,7 +256,11 @@ struct BESTSLAYER_API FBSBourdonTuning
 		T.Hits = FMath::RoundToInt(Get(TEXT("moves.gauge.hits"), 5.f));
 		T.HitsPerHero = FMath::RoundToInt(Get(TEXT("moves.gauge.hits_per_hero"), 2.f));
 		T.CrowdS = Get(TEXT("moves.gauge.crowd_time"), 3.f);
+		T.NoteShare = FMath::Clamp(Get(TEXT("moves.gauge.note_share"), 0.45f), 0.05f, 1.f);
+		T.Brace = FMath::Clamp(Get(TEXT("moves.gauge.brace"), 0.2f), 0.f, 1.f);
 		T.MinGapS = Get(TEXT("moves.gauge.min_gap"), 0.12f);
+		T.GestureS = Get(TEXT("moves.gauge.gesture_gap"), 0.45f);
+		T.SkillS = Get(TEXT("moves.gauge.skill_gap"), 2.4f);
 		T.SilenceS = Get(TEXT("moves.gauge.silence"), 0.8f);
 		T.SilentMult = Get(TEXT("moves.gauge.silent_mult"), 1.6f);
 		T.EliteFoeShare = Get(TEXT("elite_foe_share"), 0.25f);
@@ -253,38 +270,73 @@ struct BESTSLAYER_API FBSBourdonTuning
 	}
 };
 
-/** Ce que la cloche a encaissé : elle monte à chaque coup, se tait si on la laisse, et déborde. */
+/** Geste d'un héros vu par la cloche (reglages/enemies.json > moves.gauge.gestures). Silent : zone posée, écho, objet, brûlure. */
+enum class EBSBellGesture : uint8 { Silent, Swing, Rush, Air, Skill, Ultimate };
+
+/** Un coup reçu. Number : numéro de la frappe donné par le kit, 0 s'il n'en a pas. Share : part des PV max. */
+struct BESTSLAYER_API FBSBellBlow
+{
+	uint32 Hero = 0;
+	EBSBellGesture Gesture = EBSBellGesture::Silent;
+	int32 Number = 0;
+	float Share = 0.f;
+};
+
+/** Ce qu'elle en fait : part des dégâts qui passe, crans gagnés, coup porté dans le silence. */
+struct BESTSLAYER_API FBSBellAnswer
+{
+	float Mult = 1.f;
+	bool bRang = false;
+	bool bInSilence = false;
+};
+
+/** Ce que la cloche a encaissé : elle monte à chaque geste, se tait si on la laisse, et déborde. */
 class BESTSLAYER_API FBSBellGauge
 {
 public:
 	void Step(const FBSBourdonTuning& T, float Dt);
-	/** Un coup reçu. Ringer : qui frappe (0 : pas un héros) ; bRings faux : brûlure ou frôlement, il rompt le silence sans sonner. Vrai si la jauge monte. */
-	bool Strike(const FBSBourdonTuning& T, uint32 Ringer, bool bRings);
-	/** Vrai si le prochain coup tombe dans le silence. */
-	bool IsSilent(const FBSBourdonTuning& T) const { return !bClosed && Rung == 0 && Untouched + 1e-4f >= T.SilenceS; }
+	/** Un geste (clic, ruée, compétence, ultime) ne sonne qu'une fois, quel que soit le nombre de ses touches. */
+	FBSBellAnswer Strike(const FBSBourdonTuning& T, const FBSBellBlow& Blow);
+	/** Vrai si le prochain geste tombe dans le silence. */
+	bool IsSilent(const FBSBourdonTuning& T) const { return !bClosed && !bDeaf && GetRung(T) == 0 && Untouched + 1e-4f >= T.SilenceS; }
 	int32 Limit(const FBSBourdonTuning& T) const;
-	bool IsFull(const FBSBourdonTuning& T) const { return Rung >= Limit(T); }
-	int32 GetRung() const { return Rung; }
+	bool IsFull(const FBSBourdonTuning& T) const { return !bClosed && (Rung >= Limit(T) || Hurt + 1e-4f >= T.NoteShare); }
+	/** Pleine, ou sa note en train de monter : presque rien ne passe. */
+	bool IsBraced(const FBSBourdonTuning& T) const { return bRinging || IsFull(T); }
+	/** Crans allumés : les gestes comptés, ou les PV perdus s'ils pèsent plus. */
+	int32 GetRung(const FBSBourdonTuning& T) const;
 	/** Fêlures allumées, 0 à 5. */
 	int32 Cracks(const FBSBourdonTuning& T) const;
-	/** La note de trop part : elle ne remonte plus tant qu'il n'a pas récupéré. */
-	void Close() { Rung = 0; bClosed = true; }
-	void Reopen() { bClosed = false; Rung = 0; Untouched = 0.f; }
+	/** La note de trop se prépare : elle ne remonte plus tant qu'il n'a pas récupéré. */
+	void Close() { Clear(); bClosed = true; bRinging = true; }
+	bool IsClosed() const { return bClosed; }
+	/** La note est partie : ses coups passent de nouveau en entier. */
+	void Release() { bRinging = false; }
+	void Reopen() { Clear(); bClosed = false; bRinging = false; Untouched = 0.f; }
+	/** Étourdie, elle n'entend rien : ni cran, ni silence. */
+	void SetDeaf(bool bInDeaf) { bDeaf = bInDeaf; }
 	/** Copie chez l'invité. */
 	void Mirror(int32 Shown)
 	{
+		Clear();
 		Untouched = Shown > 0 ? 0.f : Untouched;
-		SinceRing = 0.f;
 		Rung = FMath::Max(Shown, 0);
 	}
 
 private:
-	struct FRinger { uint32 Id = 0; float Age = 0.f; };
-	TArray<FRinger> Ringers;
+	struct FHeard { uint32 Hero = 0; EBSBellGesture Gesture = EBSBellGesture::Silent; int32 Number = 0; float Age = 0.f; };
+	/** Premier coup de ce geste ? */
+	bool Hear(const FBSBourdonTuning& T, const FBSBellBlow& Blow);
+	void Clear() { Rung = 0; Hurt = 0.f; SinceRing = 0.f; SinceHurt = 0.f; }
+	TArray<FHeard> Heard;
 	int32 Rung = 0;
+	float Hurt = 0.f;
 	float SinceRing = 10.f;
+	float SinceHurt = 10.f;
 	float Untouched = 10.f;
 	bool bClosed = false;
+	bool bRinging = false;
+	bool bDeaf = false;
 };
 
 class BESTSLAYER_API FBSBourdonBrain final : public FBSBestiaryBrain
@@ -300,6 +352,7 @@ protected:
 	virtual void Walk(const FBSEnemySense& S, float Dt, IBSEnemyDice& Dice, FBSEnemyIntent& I) override;
 	virtual void Opened(const FBSEnemySense& S) override;
 	virtual void Closed(EBSBestiaryAttack Kind, bool bWasLanded, IBSEnemyDice& Dice) override;
+	virtual void Landed() override { Gauge.Release(); }
 	virtual bool IsUrgent() const override { return Attack != EBSBestiaryAttack::Overload && Gauge.IsFull(T); }
 
 private:

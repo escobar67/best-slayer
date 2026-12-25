@@ -1,6 +1,7 @@
 #include "Net/BSNetReplicaActors.h"
 
 #include "Audio/BSAudioSubsystem.h"
+#include "Bosses/BSBossHitTag.h"
 #include "Combat/BSCombatMath.h"
 #include "Combat/BSHittable.h"
 #include "Components/CapsuleComponent.h"
@@ -355,7 +356,17 @@ void ABSNetBourdon::Prepare(bool bInElite, const FString& Affix, const FString& 
 void ABSNetBourdon::SetupFromData(const FBSEnemyData& InData) { FBSNetFoeRun::SetupFromData<ABSNetBourdon, ABSEliteBourdon, ABSPlayBourdon>(*this, InData); }
 void ABSNetBourdon::BeginPlay() { FBSNetFoeRun::BeginPlay<ABSNetBourdon, ABSEliteBourdon>(*this); }
 void ABSNetBourdon::Tick(float DeltaSeconds) { FBSNetFoeRun::Tick(*this, DeltaSeconds); }
-int32 ABSNetBourdon::ReceiveHeroHit(const FBSHitPacket& Packet) { return FBSNetFoeRun::Feel(*this, Packet); }
+int32 ABSNetBourdon::ReceiveHeroHit(const FBSHitPacket& Packet)
+{
+	if (!CanReceiveHeroHit() || !FBSNetForeseen::Current() || !FBSNetForeseen::IsGesture(BSBossHitTag::Of(Packet.TagName, Packet.Tag).ToString()))
+	{
+		return FBSNetFoeRun::Feel(*this, Packet);
+	}
+	HearBlow(Packet); // même règle que l'hôte, pour un chiffre juste ; sa jauge corrige la nôtre
+	const int32 Guess = FBSNetFoeRun::Feel(*this, Packet);
+	EndBlow();
+	return Guess;
+}
 void ABSNetBourdon::FollowPhase(EBSEnemyPhase Wanted, bool bLate) { FBSNetFoeRun::FollowPhase(*this, Wanted, bLate); }
 void ABSNetBourdon::FollowPlates(int32 Lost) { ShowPlates(Lost); }
 void ABSNetBourdon::FollowFlinch(bool bNow) { bShownFlinch = bNow; }
@@ -585,7 +596,11 @@ void ABSNetVolant::DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& 
 void ABSNetBourdon::EnterPhase(EBSEnemyPhase Before, EBSEnemyPhase After)
 {
 	FollowStep(Before, After);
-	if (After == EBSEnemyPhase::Move || After == EBSEnemyPhase::Stunned)
+	if (After == EBSEnemyPhase::Active || After == EBSEnemyPhase::Recover)
+	{
+		Brain.Gauge.Release();
+	}
+	if (After == EBSEnemyPhase::Stunned || (After == EBSEnemyPhase::Move && Brain.Gauge.IsClosed()))
 	{
 		Brain.Gauge.Reopen();
 	}
@@ -596,13 +611,14 @@ void ABSNetBourdon::FollowAttack(EBSBestiaryAttack Kind, const FVector& From, co
 	Super::FollowAttack(Kind, From, Span, WarnS);
 	if (Kind == EBSBestiaryAttack::Overload)
 	{
-		Brain.Gauge.Close(); // pas de silence à gagner pendant la note
+		Brain.Gauge.Close(); // raidie, et pas de silence à gagner pendant la note
 		UBSAudioSubsystem::Cue(this, TEXT("bourdon.rise"), GetActorLocation(), EnemyId.ToString());
 	}
 }
 
 void ABSNetBourdon::StepShow(float Dt)
 {
+	Brain.Gauge.SetDeaf(Phase == EBSEnemyPhase::Stunned);
 	Brain.Gauge.Step(Brain.T, Dt);
 }
 

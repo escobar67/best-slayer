@@ -1,6 +1,8 @@
 #include "Enemies/BSBestiary.h"
 
 #include "Audio/BSAudioSubsystem.h"
+#include "Bosses/BSBossHitTag.h"
+#include "Combat/BSCombatMath.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Enemies/BSEnemyBody.h"
@@ -197,6 +199,11 @@ void ABSBestiaryFoe::ShowStrike()
 			if (Kind == EBSBestiaryAttack::Dump)
 			{
 				BSEnemyFx::DumpBurst(Sim, Cfg, Zones[0], Floor, Color);
+				return;
+			}
+			if (Kind == EBSBestiaryAttack::Overload)
+			{
+				BSEnemyFx::BellBurst(Sim, Cfg, Zones[0], Floor, Color);
 				return;
 			}
 			BSEnemyFx::ZoneBurst(Sim, Cfg, Zones, Floor, BSBestiaryActorDetail::LookOf(Kind), Color);
@@ -432,10 +439,12 @@ void ABSBourdon::SetupFromData(const FBSEnemyData& InData)
 
 void ABSBourdon::OnStep(float Dt)
 {
+	Brain.Gauge.SetDeaf(Phase == EBSEnemyPhase::Stunned);
 	Brain.Gauge.Step(Brain.T, Dt);
-	if (Brain.Gauge.GetRung() != ShownRung && Brain.GetAttack() != EBSBestiaryAttack::Overload)
+	const int32 Rung = Brain.Gauge.GetRung(Brain.T);
+	if (Rung != ShownRung && Brain.GetAttack() != EBSBestiaryAttack::Overload)
 	{
-		ShowRung(Brain.Gauge.GetRung());
+		ShowRung(Rung);
 		SendGauge(ShownRung, GetFeet(), 0.f);
 	}
 	RemindGauge(ShownRung, Dt);
@@ -443,16 +452,66 @@ void ABSBourdon::OnStep(float Dt)
 
 float ABSBourdon::IncomingMultiplier(const FVector& From, bool bArea) const
 {
-	return Brain.Gauge.IsSilent(Brain.T) ? Brain.T.SilentMult : 1.f;
+	return Heard >= 0.f ? Heard : Brain.Gauge.IsBraced(Brain.T) ? Brain.T.Brace : 1.f;
+}
+
+namespace BSBestiaryActorDetail
+{
+	/** Numéro de la frappe donné par le kit (FBSHitPacket::Blow) ; 0 tant que le paquet n'en porte pas : le geste et le temps suffisent. */
+	template <typename TPacket>
+	int32 BlowOf(const TPacket& Packet)
+	{
+		if constexpr (requires { Packet.Blow; }) { return Packet.Blow; } else { return 0; }
+	}
+}
+
+void ABSBourdon::HearBlow(const FBSHitPacket& Packet)
+{
+	const FName Tag = BSBossHitTag::Of(Packet.TagName, Packet.Tag);
+	AActor* Source = Packet.Source.Get();
+	FBSBellBlow Blow;
+	Blow.Hero = IsHero(Source) ? Source->GetUniqueID() : 0;
+	Blow.Gesture = static_cast<EBSBellGesture>(FMath::Clamp(FMath::RoundToInt(Data.GetNumber(FName(*(FString(TEXT("moves.gauge.gestures.")) + Tag.ToString())), 0.f)), 0, static_cast<int32>(EBSBellGesture::Ultimate)));
+	Blow.Number = BSBestiaryActorDetail::BlowOf(Packet);
+	Blow.Share = static_cast<float>(BSCombatMath::ResolveDamage(Packet.BaseDamage, Packet.DamageStat, Packet.bCrit, Packet.CritDamage,
+		Data.GetResistance(Packet.DamageType), Data.Armor, Packet.bPhysical)) / FMath::Max(GetMaxHealth(), 1.f);
+	const FBSBellAnswer Answer = Brain.Gauge.Strike(Brain.T, Blow);
+	Heard = Answer.Mult;
+	if (Answer.bRang)
+	{
+		Ringer = Source;
+	}
+	if (Answer.bInSilence)
+	{
+		ShowSilence(Packet.From * BSUnits::CmPerMeter);
+	}
+}
+
+int32 ABSBourdon::ReceiveHeroHit(const FBSHitPacket& Packet)
+{
+	if (!CanReceiveHeroHit())
+	{
+		return 0;
+	}
+	HearBlow(Packet);
+	const int32 Dealt = Super::ReceiveHeroHit(Packet);
+	EndBlow();
+	return Dealt;
+}
+
+void ABSBourdon::ShowSilence(const FVector& From) const
+{
+	const FVector Out = (From - GetActorLocation()).GetSafeNormal2D();
+	const FVector At = BoneOr(TEXT("Bell"), 130.f) + Out * 60.0;
+	if (ABSVfxWorld* Vfx = ABSVfxWorld::Find(this))
+	{
+		Vfx->Play(At, 0.6f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::ClearChime(Sim, Cfg, At, Out); });
+	}
+	UBSAudioSubsystem::Cue(this, TEXT("bourdon.silence"), At, EnemyId.ToString());
 }
 
 void ABSBourdon::OnStruck(AActor* Source, FName Tag, float KnockbackMS, const FVector& From, bool bArea)
 {
-	const bool bHero = IsHero(Source);
-	if (Brain.Gauge.Strike(Brain.T, bHero ? Source->GetUniqueID() : 0, KnockbackMS >= Reaction.MinKnockback) && bHero)
-	{
-		Ringer = Source;
-	}
 	if (Brain.Gauge.IsFull(Brain.T))
 	{
 		Flinch.Clear(); // pleine, plus rien ne la fait taire : elle répond tout de suite

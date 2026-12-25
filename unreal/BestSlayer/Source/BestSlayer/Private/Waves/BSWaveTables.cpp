@@ -73,9 +73,13 @@ namespace
 		return Out;
 	}
 
+	/** Vague jamais atteinte : ce type ne vient pas dans cette partie. */
+	constexpr int32 NeverWave = 100000;
+
 	/**
 	 * type_unlock_shuffle : les vagues d'ouverture de ces types s'échangent entre eux selon la graine de la partie. Rien n'est
 	 * pris aux flux des vagues : la même graine, partie reprise comprise, donne le même ordre.
+	 * modes.<mode>.newcomer_waves : leurs vagues dans ce mode ; s'il y en a moins que de types, les derniers ne viennent pas.
 	 */
 	void ShuffleWaveNewcomers(const FBSWaveSource& Src, uint64 Seed, FBSWaveTables& Out)
 	{
@@ -90,6 +94,16 @@ namespace
 					Out.Newcomers.Add(Id);
 					Rows.Add(Row);
 				}
+			}
+		}
+		const FString Own = FBSFlatJson::Key(FBSFlatJson::Key(TEXT("modes"), Out.Mode.Id), TEXT("newcomer_waves"));
+		const int32 Given = Src.WavesJson.ArrayNum(Own);
+		if (Given > 0)
+		{
+			Rows.Sort([&Out](int32 A, int32 B) { return Out.TypeUnlock[A].Value < Out.TypeUnlock[B].Value; });
+			for (int32 i = 0; i < Rows.Num(); ++i)
+			{
+				Out.TypeUnlock[Rows[i]].Value = i < Given ? FMath::Max(Src.WavesJson.IntOr(FBSFlatJson::Key(Own, i), 1), 1) : NeverWave;
 			}
 		}
 		uint64 Draw = Seed != 0 ? FBSRngStreams::DeriveSeed(Seed, TEXT("bestiaire")) : 0;

@@ -34,10 +34,11 @@
 		"type_max_share.arpenteur",
 		"type_max_share.bourdon",
 		"type_max_share.glaneur",
-		"type_unlock_shuffle"
+		"type_unlock_shuffle",
+		"modes.tranche.newcomer_waves"
 	],
 	"_doc": "Boss de la partie et de la difficulté, réglages propres à Unreal.",
-	"_doc_bestiaire": "Arpenteur, Bourdon et Glaneur arrivent aux vagues 3, 10 et 15, seules vagues sans leçon neuve. type_unlock_shuffle : la graine de la partie échange ces trois vagues entre eux.",
+	"_doc_bestiaire": "Arpenteur, Bourdon et Glaneur arrivent aux vagues 3, 10 et 15, seules vagues sans leçon neuve. type_unlock_shuffle : la graine de la partie échange ces trois vagues entre eux. modes.tranche.newcomer_waves : la partie courte s'arrête à la vague 8, deux des trois y viennent, aux vagues 3 et 6.",
 	"type_weights": {"arpenteur": 1.0, "bourdon": 1.0, "glaneur": 1.0},
 	"type_unlock_wave": {"glaneur": 3, "bourdon": 10, "arpenteur": 15},
 	"type_max_share": {"arpenteur": 0.12, "bourdon": 0.15, "glaneur": 0.12},
@@ -74,6 +75,7 @@
 		}
 	},
 	"modes": {
+		"tranche": {"newcomer_waves": [3, 6]},
 		"complete": {
 			"_doc": "Quatre boss finaux possibles, tirés de la graine de la partie. PV et dégâts du créneau final par boss ; l'Astrarique en a moins, sa garde fait le reste. Le Grand Recycleur ne vient jamais avant la fin.",
 			"final_boss": "random",
