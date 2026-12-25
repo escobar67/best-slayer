@@ -50,6 +50,9 @@ private:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMeshComponent>> Props;
 	TArray<FString> PropPaths;
+	/** Remparts de Brèche : part de l'élan suivie, et part tenue (0 en vol) de chaque côté. */
+	float PropCarry = 0.f;
+	float PropHeld[2] = {1.f, 1.f};
 
 	bool IsBodyFrozen() const;
 	bool IsBodyDead() const;

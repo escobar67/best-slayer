@@ -43,6 +43,8 @@ void FBSHeroPoseProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSecon
 		HeroSetup = Hero->GetSetup();
 		HeroStage = Hero->GetStage();
 		PendingS += DeltaSeconds;
+		// La mise en scène tient tout le corps : ses pieds, son regard et son souffle sont les siens
+		Living.Input.Weight = static_cast<double>(1.f - FMath::Clamp(HeroStage.Weight, 0.f, 1.f));
 		if (const USkeletalMeshComponent* Mesh = Hero->GetSkelMeshComponent())
 		{
 			MeshToWorld = Mesh->GetComponentTransform();
@@ -170,12 +172,13 @@ void FBSHeroPoseProxy::MoveBody(TArray<FBSPoseBone>& Locals) const
 
 bool FBSHeroPoseProxy::Evaluate(FPoseContext& Output)
 {
-	FBSClipAnimProxy::Evaluate(Output);
+	EvaluateClips(Output);
 	const float StepS = FMath::Min(PendingS, HeroPoseMaxStepS);
 	const float ElapsedS = PendingS;
 	PendingS = 0.f;
 	if (!HeroSetup.IsValid() || !Output.Pose.IsValid() || Output.Pose.GetNumBones() == 0)
 	{
+		Living.Plant(Output);
 		return true;
 	}
 	Rebuild(Output.Pose);
@@ -188,6 +191,7 @@ bool FBSHeroPoseProxy::Evaluate(FPoseContext& Output)
 	MixSequence(Output, Locals);
 	if (HeroSetup->bCapeArm) { CapeArm.Apply(HeroBones, Locals); }
 	MoveBody(Locals);
+	Living.Plant(Locals); // après le penché : les pieds restent au sol, le bassin suit
 	if (Cape.IsActive())
 	{
 		FBSPoseBone World = HeroPoseBoneOf(MeshToWorld);
@@ -225,6 +229,9 @@ void UBSHeroPoseAnimInstance::TakeOver(const UBSClipAnimInstance& Other)
 		PlayClip(Now.Sequence, Now.bLoop, 0.f, Now.Rate, Now.Time, true);
 		if (Now.bMirrorArms) { SetMirrorArms(true); }
 	}
+	const FBSBodyDriver& Was = Other.Body();
+	Body().Configure(Was.Setup, Was.Gait, Was.Base, Was.bHero);
+	Body().Named(Was.GetClipName());
 	SetFlinchBones(Other.GetFlinchBones());
 	SetSpins(Other.GetSpins());
 }

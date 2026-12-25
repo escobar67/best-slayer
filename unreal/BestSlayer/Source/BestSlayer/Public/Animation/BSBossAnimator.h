@@ -96,6 +96,8 @@ public:
 	float GetHitLock() const { return HitLock; }
 	/** Os tournés par le geste en cours, par-dessus le clip. */
 	const TArray<FBSBossTurn>& GetTurns() const { return Gestures.GetTurns(); }
+	float GetLiftM() const { return Gestures.GetLiftM(); }
+	const TArray<FString>& GetFreeFeet() const { return Gestures.GetFreeFeet(); }
 
 private:
 	FBSBossAnimConfig Config;
