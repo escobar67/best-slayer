@@ -2,20 +2,20 @@
 	"contremaitre": {
 		"avant": {
 			"A": {
-				"part": 0.805,
+				"part": 0.793,
 				"luminance": 0.028,
-				"saturation": 0.354,
-				"rugosite": 0.494,
+				"saturation": 0.353,
+				"rugosite": 0.493,
 				"ecart_rugosite": 0.084,
 				"metal": 0.043
 			},
 			"B": {
-				"part": 0.1,
-				"luminance": 0.038,
-				"saturation": 0.516,
-				"rugosite": 0.519,
-				"ecart_rugosite": 0.07,
-				"metal": 0.063
+				"part": 0.112,
+				"luminance": 0.037,
+				"saturation": 0.51,
+				"rugosite": 0.521,
+				"ecart_rugosite": 0.076,
+				"metal": 0.061
 			},
 			"C": {
 				"part": 0.095,
@@ -29,23 +29,23 @@
 		"apres": {
 			"A": {
 				"luminance": 0.028,
-				"saturation": 0.339,
+				"saturation": 0.338,
 				"rugosite": 0.524,
 				"metal": 0.55,
-				"nu": 0.074,
+				"nu": 0.075,
 				"coulures": 0.018,
 				"teinte": 1.0,
-				"ecart": 0.44
+				"ecart": 0.443
 			},
 			"B": {
-				"luminance": 0.038,
-				"saturation": 0.514,
-				"rugosite": 0.542,
+				"luminance": 0.037,
+				"saturation": 0.508,
+				"rugosite": 0.547,
 				"metal": 0.05,
-				"nu": 0.042,
-				"coulures": 0.026,
+				"nu": 0.04,
+				"coulures": 0.023,
 				"teinte": 0.997,
-				"ecart": 0.745
+				"ecart": 0.74
 			},
 			"C": {
 				"luminance": 0.039,
@@ -58,7 +58,7 @@
 				"ecart": 0.202
 			}
 		},
-		"empreinte": "fb651bfc58f0face"
+		"empreinte": "dc0280475dc89a5d"
 	},
 	"grand_recycleur": {
 		"avant": {

@@ -344,9 +344,9 @@
 						"gain": 1.0,
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
-						"rugosite_decalage": 0.0,
-						"compense": 0.916,
-						"metal": 0.604
+						"rugosite_decalage": 0.001,
+						"compense": 0.918,
+						"metal": 0.603
 					}
 				},
 				"B": {
@@ -370,7 +370,7 @@
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
 						"rugosite_decalage": 0.0,
-						"compense": 1.087,
+						"compense": 1.073,
 						"metal": 0.05
 					}
 				},

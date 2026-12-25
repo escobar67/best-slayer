@@ -16,8 +16,9 @@ import numpy as np
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
+sys.path[:0] = [HERE, os.path.dirname(HERE)]
 import glb_np  # noqa: E402
+import matiere_regles  # noqa: E402
 
 ROOT = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
 OUT = os.path.join(HERE, "masques")
@@ -135,6 +136,10 @@ def bake(model_id, rules, folder):
     padded = np.vstack([vote[pick], np.zeros(4)])
     share = padded[near].sum(1) + 3.0 * vote
     winner = np.eye(4)[share.argmax(1)]
+    for f in rules.get("impose", []):      # une pièce peinte dont le motif a la couleur du fer
+        at = np.stack([p[:, 0], -p[:, 2], p[:, 1]], 1) * 100 * matiere_regles.echelle(model_id)
+        low, high = np.array(f["boite"], float).reshape(3, 2).T
+        winner[np.isin(bone, [names.index(b) for b in f["os"]]) & ((at >= low) & (at <= high)).all(1)] = np.eye(4)[classes.index(f["emplacement"])]
     edge = 0.6 * convexity(p, n, mesh, 0.010 * tall) + 0.4 * convexity(p, n, mesh, 0.028 * tall)
     spread = max(np.percentile(np.abs(edge), 92), 1e-4)
     out = np.zeros((SIZE, SIZE, 4))

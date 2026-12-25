@@ -1,9 +1,10 @@
 {
-	"_doc": "Où se trouve chaque matière sur chaque corps (cuire_masques.py). A, B, C : trois emplacements de planche de Data/matieres.json. `teintes` : couleurs relevées sur la carte du modèle, la plus proche gagne (L compte pour 0,45). `lueur` : zones laissées sans détail (braise, œil, peau du visage). `os` limite une matière à des os, `rugosite_min` / `rugosite_max` à une plage de la carte. Le résultat passe ensuite un vote de voisinage en 3D : pas de confetti ni de couture d'UV.",
+	"_doc": "Où se trouve chaque matière sur chaque corps (cuire_masques.py). A, B, C : trois emplacements de planche de Data/matieres.json. `teintes` : couleurs relevées sur la carte du modèle, la plus proche gagne (L compte pour 0,45). `lueur` : zones laissées sans détail (braise, œil, peau du visage). `os` limite une matière à des os, `rugosite_min` / `rugosite_max` à une plage de la carte. `impose` : une boîte en cm du jeu (x, y, z de vue.py) mise d'office dans un emplacement. Le résultat passe ensuite un vote de voisinage en 3D : pas de confetti ni de couture d'UV.",
 	"contremaitre": {
 		"A": {"teintes": ["#36261f", "#1c110d", "#5e483f", "#9d7d6e", "#2a2523"]},
 		"B": {"teintes": ["#773c3e", "#4b211e", "#8f3f3a", "#a67a3c"], "rugosite_max": 0.52},
 		"C": {"teintes": ["#773c3e", "#5a2a2e", "#4b211e"], "rugosite_min": 0.52, "os": ["mixamorig:Spine1", "mixamorig:Spine2", "mixamorig:LeftShoulder", "mixamorig:RightShoulder", "mixamorig:LeftArm", "mixamorig:RightArm"]},
+		"impose": [{"emplacement": "B", "os": ["mixamorig:Hips"], "boite": [0, 92, -210, -60, 412, 545]}],
 		"lueur": {"teintes": ["#bd4f12", "#f4a015", "#ff7a20"]}
 	},
 	"grand_recycleur": {
