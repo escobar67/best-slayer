@@ -57,7 +57,7 @@ namespace BSRunOfferBoardDetail
 		}
 	}
 
-	/** Fenêtre peinte en haut de la carte : l'emblème, et ses bords étirés pour couvrir toute la largeur. */
+	/** Fenêtre peinte en haut de la carte : l'emblème sur son fond ; sans fond, ses bords étirés couvrent la largeur. */
 	void Art(IBSMenuCanvas& C, const FBSMenuRect& R, const FString& Path, const FString& Ground, const FBSMenuColor& Rarity, float Shine)
 	{
 		C.Box(R, Mix(Ink, Rarity, 0.10f));
@@ -65,9 +65,12 @@ namespace BSRunOfferBoardDetail
 		if (C.ImageSize(Path).X > 0.f)
 		{
 			const FBSMenuRect Mid{R.X + (R.W - R.H) * 0.5f, R.Y, R.H, R.H};
-			constexpr float Edge = 0.012f;
-			C.Image(Path, {R.X, R.Y, Mid.X - R.X + 0.5f, R.H}, {0.004f, 0.f, Edge, 1.f}, OfferWhite);
-			C.Image(Path, {Mid.Right() - 0.5f, R.Y, R.Right() - Mid.Right() + 0.5f, R.H}, {1.f - Edge - 0.004f, 0.f, Edge, 1.f}, OfferWhite);
+			if (Ground.IsEmpty())
+			{
+				constexpr float Edge = 0.012f;
+				C.Image(Path, {R.X, R.Y, Mid.X - R.X + 0.5f, R.H}, {0.004f, 0.f, Edge, 1.f}, OfferWhite);
+				C.Image(Path, {Mid.Right() - 0.5f, R.Y, R.Right() - Mid.Right() + 0.5f, R.H}, {1.f - Edge - 0.004f, 0.f, Edge, 1.f}, OfferWhite);
+			}
 			C.Image(Path, Mid, {0.f, 0.f, 1.f, 1.f}, OfferWhite);
 		}
 		C.Gradient({R.X, R.Y, R.W * 0.4f, R.H}, true, {{0.f, Ink.WithA(0.75f)}, {1.f, Ink.WithA(0.f)}});
