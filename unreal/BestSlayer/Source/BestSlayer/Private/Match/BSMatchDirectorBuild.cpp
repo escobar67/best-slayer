@@ -47,10 +47,12 @@ void ABSMatchDirector::StartMutators()
 		if (Mutators != TEXT("off")) { Mutators.ParseIntoArray(Ids, TEXT(","), true); }
 		P->SetMutators(Ids);
 	}
-	if (!Epreuves.IsEmpty() && !bResume && !bTeamPlay)
+	if (!Epreuves.IsEmpty() && !bResume)
 	{
 		// Une reprise les retrouve déjà parmi les mutateurs gardés
-		const bool bOneLife = Run->GetState().GetConfig().SoloRespawns <= 0;
+		// En coop, « Dernière chance » retire le retour automatique ; en Cauchemar il n'y en a déjà pas
+		const FBSMatchConfig& Now = Run->GetState().GetConfig();
+		const bool bOneLife = bTeamPlay ? !Now.bCoopAutoRespawn : Now.SoloRespawns <= 0;
 		P->AddTrials(P->GetData().Mutators.Trials(Epreuves, bOneLife), static_cast<uint64>(Run->GetChoice().Seed), Mutators.IsEmpty() ? Run->GetChoice().Mode : FString());
 	}
 	const FBSMutatorSet& Set = P->Mutators();

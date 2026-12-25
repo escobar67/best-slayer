@@ -89,6 +89,7 @@ FBSMenuOnlineView BSNetMenuView::Build(const FBSNetMenuFacts& Facts)
 	View.Mode = Facts.Lobby->Options.Mode;
 	View.Difficulty = Facts.Lobby->Options.Difficulty;
 	View.Map = Facts.Lobby->Options.Map;
+	View.Trials = Facts.Lobby->Options.Trials;
 	for (const FBSNetPlayer& P : Facts.Lobby->Players)
 	{
 		FBSMenuOnlinePlayer Shown;
@@ -128,7 +129,7 @@ bool BSNetMenuView::Same(const FBSMenuOnlineView& A, const FBSMenuOnlineView& B)
 		|| !(A.Difficulty == B.Difficulty) || !(A.Map == B.Map) || !(A.Nat == B.Nat) || !(A.Address == B.Address) || !(A.Name == B.Name)
 		|| A.bSearching != B.bSearching || A.ResumeS != B.ResumeS || !(A.ResumeAddress == B.ResumeAddress) || A.Found.Num() != B.Found.Num()
 		|| A.Players.Num() != B.Players.Num() || A.Addresses.Num() != B.Addresses.Num()
-		|| !BSNetMenuViewImpl::SameList(A.Modes, B.Modes) || !BSNetMenuViewImpl::SameList(A.Maps, B.Maps))
+		|| !BSNetMenuViewImpl::SameList(A.Modes, B.Modes) || !BSNetMenuViewImpl::SameList(A.Maps, B.Maps) || !BSNetMenuViewImpl::SameList(A.Trials, B.Trials))
 	{
 		return false;
 	}

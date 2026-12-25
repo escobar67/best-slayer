@@ -2085,6 +2085,7 @@ FBSNetRun FBSNetHostWorld::ReadRun(int32 Slot)
 	Out.Bosses = FBSNetCareer::MaskOf(D->GetFallenBosses());
 	const UBSProgressionSubsystem* P = Progress();
 	const FBSRunProgression* Run = P ? P->GetRun() : nullptr;
+	if (Run) { Out.Stamps = Run->Mutators().Stamps(); }
 	if (const FBSPlayerProgress* Player = Run ? Run->Player(Slot) : nullptr) { Out.Level = Player->Level; }
 	return Out;
 }

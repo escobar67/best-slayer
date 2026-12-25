@@ -566,6 +566,7 @@ void UBSMenuSubsystem::OpenOnline()
 	const FBSMenuOnlineView& View = BSMenuSubsystemDetail::Session().Online;
 	const FBSMenuOnlineNotice& Read = BSMenuSubsystemDetail::Session().OnlineRead;
 	const TSharedRef<FBSMenuOnline> Screen = MakeShared<FBSMenuOnline>(Catalog, View);
+	Screen->SetHearth(Profile.Hearth);
 	if (View.Notice.Serial == Read.Serial && View.Notice.Key == Read.Key) { Screen->MarkRead(); }
 	Push(EBSMenuScreenKind::Online, Screen);
 }

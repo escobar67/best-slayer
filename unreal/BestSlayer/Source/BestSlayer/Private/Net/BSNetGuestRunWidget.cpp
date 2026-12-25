@@ -318,10 +318,12 @@ void UBSNetGuestRunWidget::DescribeCards(TArray<FBSRunOfferExtra>& Out, int32& O
 	if (World->GetSlotState()) { OutRerolls = RerollsFor(*World); }
 	const FBSRunHudStatBook& Now = BookOf(*World);
 	const UBSProfileSubsystem* Kept = UBSProfileSubsystem::Get();
+	const bool bHidden = World->GetMutators().HasHook(TEXT("offer_face_down"));
 	for (const FBSItemDef& Def : Shown)
 	{
 		Out.Add(BSRunHudFill::Extra(World->GetMine(), Def, CardArt, Now, Data->Stats, Forms, World->GetMine().Stats));
 		Out.Last().bNew = Kept && BSHearth::IsNew("carte", BSSaveJson::ToUtf8(Def.Id), Kept->GetStore().Get());
+		Out.Last().bFaceDown = bHidden && Out.Num() > 1; // comme chez l'hôte : la première se montre toujours
 	}
 }
 

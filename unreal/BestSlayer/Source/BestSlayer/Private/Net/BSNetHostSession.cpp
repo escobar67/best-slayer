@@ -230,6 +230,7 @@ bool FBSNetHostSession::SetOptions(const FBSNetOptions& Options)
 	{
 		Next.Map = Lobby.Options.IsPvp() || Lobby.Options.Map.IsEmpty() ? Catalog.DefaultMap : Lobby.Options.Map;
 	}
+	Next.Tidy(Catalog);
 	if (State != EBSNetState::Hosting || !Next.Valid(Catalog))
 	{
 		return false;

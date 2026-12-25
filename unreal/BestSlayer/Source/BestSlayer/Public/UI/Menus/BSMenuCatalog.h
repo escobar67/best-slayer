@@ -81,6 +81,8 @@ struct FBSMenuTrial
 	int32 Stamps = 1;
 	/** Elle retire les vies de réserve : sans objet quand la difficulté n'en laisse aucune. */
 	bool bNeedsLives = false;
+	/** À plusieurs, quand la règle s'y lit autrement ; vide : le même texte. */
+	FString TeamText;
 };
 
 /** Texte d'une carte (« carte:id ») ou d'un mutateur (« mutateur:id »). */

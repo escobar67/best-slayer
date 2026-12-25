@@ -446,7 +446,7 @@ namespace BSMenuCatalogDetail
 			const FString Text = Files.Mutators.TextOr(Path(Row, TEXT("desc")), FString());
 			Out.HearthNotes.Add(FBSMenuHearthNote{FString(TEXT("mutateur:")) + Id, Text, BSCardArt::Mutator(Files.CardArt, Id)});
 			const int32 Stamps = Files.Mutators.IntOr(Path(Row, TEXT("epreuve")), 0);
-			if (Stamps > 0) { Out.Trials.Add(FBSMenuTrial{Id, Files.Mutators.TextOr(Path(Row, TEXT("label")), Id), Text, Stamps, Files.Mutators.NumberOr(Path(Row, TEXT("hooks.no_lives")), 0.f) > 0.f}); }
+			if (Stamps > 0) { Out.Trials.Add(FBSMenuTrial{Id, Files.Mutators.TextOr(Path(Row, TEXT("label")), Id), Text, Stamps, Files.Mutators.NumberOr(Path(Row, TEXT("hooks.no_lives")), 0.f) > 0.f, Files.Mutators.TextOr(Path(Row, TEXT("desc_coop")), FString())}); }
 		}
 	}
 }

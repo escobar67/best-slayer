@@ -306,6 +306,7 @@ void FBSMatchRun::SetTwist(const FBSMatchTwist& InTwist)
 	{
 		FBSMatchConfig Rules = State.GetConfig();
 		Rules.SoloRespawns = 0;
+		Rules.bCoopAutoRespawn = false; // en coop : seul un allié relève
 		State.Start(Rules, Choice.Team);
 	}
 }

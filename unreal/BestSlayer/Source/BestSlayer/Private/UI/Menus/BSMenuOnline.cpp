@@ -42,7 +42,7 @@ namespace BSMenuOnlineDetail
 	const TCHAR* const RowIds[3] = {TEXT("mode"), TEXT("difficulty"), TEXT("map")};
 	/** Hauteur laissée au mot « contre » entre les deux camps du Débordement. */
 	constexpr float VersusGap = 42.f;
-	const TCHAR* const RowNames[3] = {TEXT("le mode"), TEXT("la difficulté"), TEXT("la carte")};
+	const TCHAR* const RowNames[4] = {TEXT("le mode"), TEXT("la difficulté"), TEXT("la carte"), TEXT("les épreuves")};
 	/** Liaison lente à partir de là (ms). */
 	constexpr int32 SlowPing = 120;
 
@@ -191,6 +191,20 @@ FBSMenuOnline::FBSMenuOnline(const FBSMenuCatalog& InCatalog, const FBSMenuOnlin
 	Sounds.Reset();
 }
 
+void FBSMenuOnline::SetHearth(const FBSMenuHearth& InHearth)
+{
+	Hearth = InHearth;
+	Rebuild();
+}
+
+FBSMenuBench FBSMenuOnline::Bench() const
+{
+	FBSMenuBench Out(Catalog, Hearth, View.Trials, View.Mode, View.Difficulty);
+	Out.bTeam = true;
+	Out.bReadOnly = !View.bHost;
+	return Out;
+}
+
 FBSMenuColor FBSMenuOnline::SlotColor(int32 Slot) const
 {
 	const TArray<FBSMenuColor>& All = Catalog.PlayerColors;
@@ -230,6 +244,7 @@ void FBSMenuOnline::SetView(const FBSMenuOnlineView& NewView)
 	if (View.Stage != Old.Stage)
 	{
 		StopTyping();
+		bBench = false;
 		Copied = FString();
 		bReveal = false;
 		KickSlots.Reset();
@@ -331,9 +346,11 @@ void FBSMenuOnline::SetView(const FBSMenuOnlineView& NewView)
 		if (!Gone.IsEmpty() && !bNews) { Say(TEXT("news.left"), Gone); }
 		if (!View.bHost)
 		{
-			const bool bRow[3] = {!(View.Mode == Old.Mode), !(View.Difficulty == Old.Difficulty), !(View.Map == Old.Map)};
+			bool bTrials = View.Trials.Num() != Old.Trials.Num();
+			for (int32 I = 0; !bTrials && I < View.Trials.Num(); ++I) { bTrials = !(View.Trials[I] == Old.Trials[I]); }
+			const bool bRow[4] = {!(View.Mode == Old.Mode), !(View.Difficulty == Old.Difficulty), !(View.Map == Old.Map), bTrials && HasBench()};
 			FString Which;
-			for (int32 I = 0; I < 3; ++I)
+			for (int32 I = 0; I < 4; ++I)
 			{
 				if (!bRow[I]) { continue; }
 				RowAge[I] = 0.f;
@@ -347,6 +364,7 @@ void FBSMenuOnline::SetView(const FBSMenuOnlineView& NewView)
 			}
 		}
 	}
+	if (bBench && !CanBench()) { GoBench(false); } // plus d'épreuve à lire, ou le Débordement : la feuille n'a plus d'objet
 	Rebuild();
 	if (InLobby() != bWasLobby)
 	{
@@ -589,6 +607,13 @@ void FBSMenuOnline::BuildTeam(TArray<FBSMenuItem>& Out) const
 	const float W = BSMenuHeroStage::SetupWidth(Width);
 	const float X = Width - 72.f - W;
 	const bool bLoading = View.Stage == EBSMenuOnlineStage::Loading;
+	if (bBench && !bLoading)
+	{
+		Bench().Build(Out, X, W);
+		return;
+	}
+	FBSMenuItem Trials = Make(TEXT("bench"), Hearth.bWon || !View.bHost ? Bench().Tally() : FString(TEXT("Après ta première victoire")), EBSMenuItemKind::Custom, RowRect(3));
+	Trials.bEnabled = CanBench();
 	if (bLoading)
 	{
 		Out.Add(Make(TEXT("leave"), IsWaiting(TEXT("leave")) ? FString(TEXT("Départ…")) : T(TEXT("net.cancel")), EBSMenuItemKind::Button, {X, 948.f, W, 62.f}));
@@ -596,6 +621,7 @@ void FBSMenuOnline::BuildTeam(TArray<FBSMenuItem>& Out) const
 	}
 	if (!View.bHost)
 	{
+		if (CanBench()) { Out.Add(Trials); }
 		Out.Add(Make(TEXT("unready"), FString(IsWaiting(TEXT("unready")) ? TEXT("L'hôte est prévenu…") : TEXT("Changer de héros")), EBSMenuItemKind::Button, {X, 948.f, W, 62.f}));
 		return;
 	}
@@ -617,11 +643,12 @@ void FBSMenuOnline::BuildTeam(TArray<FBSMenuItem>& Out) const
 	for (int32 I = 0; I < Rows.Num(); ++I)
 	{
 		if (I > 0 && IsVersus()) { break; } // la difficulté et la carte vont avec le mode : dites, pas proposées
-		FBSMenuItem Row = Make(*Rows[I], T(FString(TEXT("menu.")) + Rows[I]), EBSMenuItemKind::Option, {X, 566.f + 50.f * static_cast<float>(I), W, 48.f});
+		FBSMenuItem Row = Make(*Rows[I], T(FString(TEXT("menu.")) + Rows[I]), EBSMenuItemKind::Option, RowRect(I));
 		const FBSMenuChoice* Now = Chosen(Rows[I]);
 		Row.Value = Now != nullptr ? Now->Label : FString();
 		Out.Add(Row);
 	}
+	if (HasBench()) { Out.Add(Trials); }
 	const TArray<int32> Shared = SharedAddresses();
 	// Le premier code est celui qu'on dicte : il est grand
 	const float Lead = Shared.Num() == 1 ? W : Shared.Num() == 2 ? (W - 14.f) * 0.58f : (W - 28.f) * 0.44f;
@@ -703,12 +730,24 @@ void FBSMenuOnline::GoTeam(bool bNext)
 		return;
 	}
 	bTeam = bNext;
+	bBench = false;
 	TellHeroT = -1.f;
 	bCombos = false;
 	StepT = Env.bReduceMotion ? 10.f : 0.f;
 	Page.Items.Reset();
 	Page.Focus = -1;
 	Rebuild();
+}
+
+void FBSMenuOnline::GoBench(bool bOpen)
+{
+	if (bBench == bOpen) { return; }
+	bBench = bOpen;
+	StepT = Env.bReduceMotion ? 10.f : 0.f;
+	Page.Items.Reset();
+	Page.Focus = -1;
+	Rebuild();
+	Page.SetFocus(bOpen ? (View.bHost ? FString(TEXT("trial:")) + Catalog.Trials[0].Id : FString(TEXT("bench.done"))) : FString(TEXT("bench")));
 }
 
 void FBSMenuOnline::ShowHero(int32 Index, bool bTell)
@@ -1162,6 +1201,28 @@ void FBSMenuOnline::OnAccept(const FBSMenuItem& Item)
 			AskAndWait(TEXT("ready"), TEXT("1")); // l'étape suivante s'ouvre quand l'hôte l'a enregistré
 		}
 	}
+	else if (Id == FString(TEXT("bench")) || Id == FString(TEXT("bench.done")))
+	{
+		if (Id == FString(TEXT("bench")) && !CanBench())
+		{
+			Sound(EBSMenuSound::Refuse);
+			return;
+		}
+		Sound(EBSMenuSound::Accept);
+		GoBench(!bBench);
+	}
+	else if (Id.StartsWith(TEXT("trial:")))
+	{
+		// La liste entière part : l'hôte range et répond, l'équipe voit la même chose que lui
+		const FString Picked = Tail(Id, 6);
+		FString All;
+		for (const FBSMenuTrial& Trial : Catalog.Trials)
+		{
+			if (View.Trials.Contains(Trial.Id) != (Trial.Id == Picked)) { All = All.IsEmpty() ? Trial.Id : All + FString(TEXT(",")) + Trial.Id; }
+		}
+		Sound(EBSMenuSound::Mode);
+		Ask(TEXT("trials"), All);
+	}
 	else if (Id == FString(TEXT("unready")))
 	{
 		if (StepT >= StepGuardS)
@@ -1225,6 +1286,12 @@ void FBSMenuOnline::OnBack()
 	if (IsWaiting(TEXT("start")) || IsWaiting(TEXT("leave")) || IsWaiting(TEXT("unready")))
 	{
 		return; // la demande est partie : la réponse arrive
+	}
+	if (IsOnBench())
+	{
+		Sound(EBSMenuSound::Back);
+		GoBench(false);
+		return;
 	}
 	if (InLobby() && bTeam && View.Stage != EBSMenuOnlineStage::Loading)
 	{
@@ -1488,6 +1555,33 @@ void FBSMenuOnline::PaintHero(IBSMenuCanvas& C) const
 	DrawItems(C);
 }
 
+FBSMenuRect FBSMenuOnline::RowRect(int32 Row) const
+{
+	const float W = BSMenuHeroStage::SetupWidth(Width);
+	const float Step = HasBench() ? 42.f : 50.f;
+	return {Width - 72.f - W, (HasBench() ? 558.f : 566.f) + Step * static_cast<float>(Row), W, Step - 2.f};
+}
+
+void FBSMenuOnline::PaintBenchRow(IBSMenuCanvas& C, const FBSMenuRect& R, const FBSMenuItem* Item) const
+{
+	using namespace BSMenuTint;
+	const float Glow = Item != nullptr ? Item->Glow : 0.f;
+	const FBSMenuBench Sheet = Bench();
+	const int32 Stamps = Sheet.Kept();
+	C.Box({R.X, R.Bottom() - 1.f, R.W, 1.f}, Steel.WithA(0.12f));
+	C.Box(R, Steel.WithA(0.14f * Glow));
+	C.Box({R.X, R.Y, 3.f, R.H}, SteelLight.WithA(Glow));
+	const float Y = R.Y + R.H * 0.5f + 7.f;
+	C.Text(R.X + 24.f, Y, FString(TEXT("Épreuves")), BSMenuDraw::Body(22.f, Glow > 0.5f ? Ink : Soft));
+	const FBSMenuRect Track = BSMenuDraw::SliderTrack(R);
+	const FString Said = Item != nullptr ? Item->Label : Sheet.Tally();
+	C.TextFit(Track.X + Track.W * 0.5f, Y, Track.W, Said, BSMenuDraw::Strong(22.f, Stamps > 0 ? SteelLight : (Item != nullptr && Item->bEnabled ? Ink : Dim)).Aligned(EBSMenuAlign::Center), 18.f);
+	// Les poinçons déjà frappés, à lire d'un coup d'œil sans ouvrir la feuille
+	for (int32 I = 0; I < FMath::Min(Stamps, 12); ++I) { BSMenuDraw::Punch(C, {R.X + 138.f + 14.f * static_cast<float>(I), R.Y + R.H * 0.5f}, 20.f, 1.f); }
+	// Elle s'ouvre : une flèche au bout, là où les autres lignes se règlent sur place
+	if (Item != nullptr && Item->bEnabled) { C.Text(R.Right() - 24.f, Y, FString(TEXT("›")), BSMenuDraw::Strong(26.f, Glow > 0.5f ? Ink : Soft).Aligned(EBSMenuAlign::Right)); }
+}
+
 FBSMenuRect FBSMenuOnline::SlotRect(int32 Slot) const
 {
 	constexpr float Gap = 8.f;
@@ -1646,6 +1740,11 @@ void FBSMenuOnline::PaintTeam(IBSMenuCanvas& C) const
 		BSMenuHeroStage::PaintName(C, CurrentHero());
 	}
 	const FBSMenuLayer Layer(C, A, 40.f * (1.f - A));
+	if (bBench)
+	{
+		Bench().Paint(C, Page, Time);
+		return;
+	}
 	const float W = BSMenuHeroStage::SetupWidth(C.Width());
 	const float X = C.Width() - 72.f - W;
 	C.Text(X, 118.f, FString(IsVersus() ? TEXT("Les deux camps") : TEXT("L'équipe")), BSMenuDraw::Title(52.f));
@@ -1666,7 +1765,7 @@ void FBSMenuOnline::PaintTeam(IBSMenuCanvas& C) const
 		PaintSlot(C, SlotRect(Slot), Slot);
 	}
 	if (IsVersus()) { BSMenuDraw::Section(C, X, SlotRect(2).Y - 14.f, W, FString(TEXT("Contre"))); }
-	BSMenuDraw::Section(C, X, 550.f, W, FString(TEXT("La partie")));
+	BSMenuDraw::Section(C, X, HasBench() ? 542.f : 550.f, W, FString(TEXT("La partie")));
 	const TArray<FString> Rows = {FString(TEXT("mode")), FString(TEXT("difficulty")), FString(TEXT("map"))};
 	FString Row = IsVersus() ? TEXT("mode") : TEXT("map"); // au Débordement, qui joue avec qui passe d'abord
 	for (int32 I = 0; I < Rows.Num(); ++I)
@@ -1676,7 +1775,7 @@ void FBSMenuOnline::PaintTeam(IBSMenuCanvas& C) const
 		{
 			// Invité, ou lancement en cours : mêmes lignes, sans flèches
 			const FBSMenuChoice* Now = Chosen(Rows[I]);
-			const FBSMenuRect R{X, 566.f + 50.f * static_cast<float>(I), W, 48.f};
+			const FBSMenuRect R = RowRect(I);
 			C.Box({R.X, R.Bottom() - 1.f, R.W, 1.f}, Steel.WithA(0.12f));
 			if (RowAge[I] < LitS)
 			{
@@ -1685,18 +1784,30 @@ void FBSMenuOnline::PaintTeam(IBSMenuCanvas& C) const
 				C.Box(R, SteelLight.WithA(0.16f * Lit));
 				C.Box({R.X, R.Y, 3.f, R.H}, SteelLight.WithA(Lit));
 			}
-			C.Text(R.X + 24.f, R.Y + 31.f, T(FString(TEXT("menu.")) + Rows[I]), BSMenuDraw::Body(22.f, Soft));
+			C.Text(R.X + 24.f, R.Y + R.H * 0.5f + 7.f, T(FString(TEXT("menu.")) + Rows[I]), BSMenuDraw::Body(22.f, Soft));
 			const FBSMenuRect Track = BSMenuDraw::SliderTrack(R);
-			C.Text(Track.X + Track.W * 0.5f, R.Y + 31.f, Now != nullptr ? Now->Label : FString(), BSMenuDraw::Strong(22.f).Aligned(EBSMenuAlign::Center));
+			C.Text(Track.X + Track.W * 0.5f, R.Y + R.H * 0.5f + 7.f, Now != nullptr ? Now->Label : FString(), BSMenuDraw::Strong(22.f).Aligned(EBSMenuAlign::Center));
 		}
 	}
+	if (HasBench())
+	{
+		const FBSMenuRect R = RowRect(3);
+		if (RowAge[3] < LitS) { C.Box(R, SteelLight.WithA(0.16f * (1.f - BSMenuDraw::Ease(RowAge[3], LitS - 0.5f, 0.5f)))); }
+		PaintBenchRow(C, R, Page.Find(TEXT("bench")));
+	}
+	// Un invité lit toujours les épreuves qu'il va subir ; l'hôte, quand il est sur leur ligne
+	const FString Trials = HasBench() && (!View.bHost || Page.FocusId() == FString(TEXT("bench"))) ? Bench().Names() : FString();
 	if (const FString News = ChangeText(); !News.IsEmpty())
 	{
-		C.TextFit(X + 24.f, 746.f, W - 48.f, News, BSMenuDraw::Strong(22.f, SteelLight), 22.f);
+		C.TextFit(X + 24.f, HasBench() ? 750.f : 746.f, W - 48.f, News, BSMenuDraw::Strong(22.f, SteelLight), 22.f);
+	}
+	else if (!Trials.IsEmpty())
+	{
+		C.TextFit(X + 24.f, 750.f, W - 48.f, Trials, BSMenuDraw::Body(22.f, Soft), 18.f);
 	}
 	else if (const FBSMenuChoice* Now = Chosen(Row))
 	{
-		C.TextFit(X + 24.f, 746.f, W - 48.f, Now->Sub, BSMenuDraw::Body(22.f, Dim), 20.f);
+		C.TextFit(X + 24.f, HasBench() ? 750.f : 746.f, W - 48.f, Now->Sub, BSMenuDraw::Body(22.f, Dim), 20.f);
 	}
 	if (View.Stage == EBSMenuOnlineStage::Loading)
 	{
@@ -1731,7 +1842,7 @@ void FBSMenuOnline::PaintHints(IBSMenuCanvas& C) const
 		X = BSMenuDraw::KeyHintRight(C, X, Y, T(Env.bPad ? TEXT("menu.hint_key_pad") : TEXT("menu.hint_key_keyboard")),
 			bTyping && !bKeypad && !bNaming ? T(TEXT("net.connect")) : T(TEXT("menu.hint_confirm"))) - 28.f;
 	}
-	X = BSMenuDraw::KeyHintRight(C, X, Y, BackKey, bHeroStep || View.Stage == EBSMenuOnlineStage::Loading ? T(TEXT("net.cancel")) : (View.Stage == EBSMenuOnlineStage::Joining ? T(TEXT("confirm.cancel")) : (InLobby() && !View.bHost ? FString(TEXT("Changer de héros")) : T(TEXT("menu.back"))))) - 28.f;
+	X = BSMenuDraw::KeyHintRight(C, X, Y, BackKey, bHeroStep || View.Stage == EBSMenuOnlineStage::Loading ? T(TEXT("net.cancel")) : (View.Stage == EBSMenuOnlineStage::Joining ? T(TEXT("confirm.cancel")) : (InLobby() && !View.bHost && !bBench ? FString(TEXT("Changer de héros")) : T(TEXT("menu.back"))))) - 28.f;
 	if (bHeroStep)
 	{
 		BSMenuDraw::KeyHintRight(C, X, Y, FString(Env.bPad ? TEXT("Y") : TEXT("Tab")), bCombos ? FString(TEXT("Kit")) : T(TEXT("pause.combos")));

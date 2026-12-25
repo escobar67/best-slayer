@@ -30,6 +30,8 @@ struct BESTSLAYER_API FBSNetCatalog
 	/** Arènes proposées en ligne, et celle par défaut. */
 	TArray<FString> Maps;
 	FString DefaultMap;
+	/** Épreuves du Banc d'épreuve (mutators.json > epreuve), dans l'ordre du fichier ; vide : pas de Banc en ligne. */
+	TArray<FString> Trials;
 	/** Signal d'équipe (hud.json > team_signal) : délai et distance au plus. */
 	int32 SignalCooldownMs = 600;
 	double SignalBoundM = 300.0;
@@ -39,6 +41,7 @@ struct BESTSLAYER_API FBSNetCatalog
 	bool ValidHero(const FString& Id) const { return Heroes.Contains(Id); }
 	/** Lit arena_maps.json, arena_waves.json et hud.json aplatis. Les héros et les modes sont ceux du code. */
 	bool Load(const FBSFlatJson& MapsJson, const FBSFlatJson& Waves, const FBSFlatJson& Hud, TArray<FString>& Errors);
+	void LoadTrials(const FBSFlatJson& Mutators);
 };
 
 /** Réglages d'une partie choisis au salon. */
@@ -47,8 +50,17 @@ struct BESTSLAYER_API FBSNetOptions
 	FString Mode = FString(TEXT("tranche"));
 	FString Difficulty = FString(TEXT("normal"));
 	FString Map;
+	/** Épreuves choisies par l'hôte, pour toute l'équipe. */
+	TArray<FString> Trials;
 	bool IsPvp() const { return Mode == FBSNetCatalog::Pvp(); }
 	bool Valid(const FBSNetCatalog& Catalog) const;
+	/** Épreuves connues seulement, une fois chacune, dans l'ordre du catalogue ; aucune en duel. */
+	void Tidy(const FBSNetCatalog& Catalog);
+	/** « t_garde,t_releve », pour l'adresse d'une partie. */
+	FString TrialText() const;
+	void SetTrialText(const FString& Text);
+	void Write(FBSNetWriter& W) const;
+	void Read(FBSNetReader& R);
 };
 
 /** Nom d'un joueur : saisi par un inconnu, montré chez tous les autres. */
@@ -164,6 +176,8 @@ struct BESTSLAYER_API FBSNetRun
 	/** Ce qui l'a frappé en dernier (FBSNetCareer::CodeOf) et boss tombés, un bit chacun : braises et trophées du Foyer. */
 	int32 Killer = 0;
 	int32 Bosses = 0;
+	/** Poinçons des épreuves de l'équipe : chacun les touche dans son profil, s'il gagne. */
+	int32 Stamps = 0;
 	void Write(FBSNetWriter& W) const;
 	void Read(FBSNetReader& R);
 	bool operator==(const FBSNetRun& O) const;

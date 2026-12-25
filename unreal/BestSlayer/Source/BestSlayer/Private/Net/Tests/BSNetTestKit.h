@@ -64,6 +64,8 @@ namespace BSNetTestKit
 		TArray<FString> Errors;
 		bOk = LoadJson(TEXT("arena_maps.json"), MapsJson) && LoadJson(TEXT("arena_waves.json"), Waves) && LoadJson(TEXT("hud.json"), Hud)
 			&& C.Load(MapsJson, Waves, Hud, Errors);
+		FBSFlatJson Mutators;
+		if (LoadJson(TEXT("mutators.json"), Mutators)) { C.LoadTrials(Mutators); }
 		return C;
 	}
 	inline const FBSNetCatalog& Catalog()

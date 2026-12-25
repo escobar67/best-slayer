@@ -672,6 +672,8 @@ void UBSNetSubsystem::RunLaunchOptions()
 			if (!Mode.IsEmpty()) { Options.Mode = Mode; }
 			if (!Level.IsEmpty()) { Options.Difficulty = Level; }
 			if (!Map.IsEmpty()) { Options.Map = Map; }
+			const FString Trials = Read(TEXT("BSEpreuves="));
+			if (!Trials.IsEmpty()) { Options.SetTrialText(Trials); }
 			if (!SetOptions(Options)) { UE_LOG(LogBestSlayer, Warning, TEXT("Réseau : mode, difficulté ou carte non jouable en ligne, réglages par défaut")); }
 		}
 	}
@@ -760,7 +762,11 @@ void UBSNetSubsystem::OpenDueArena()
 	const bool bDuel = DueSetup.Options.IsPvp();
 	FString Options = bDuel ? BSNetPlay::DuelOptions(DueSetup, IsHost()) : BSMatchPlay::LaunchOptions(Next);
 	if (bDuel) {} // ses options disent tout
-	else if (IsHost()) { Options += TEXT("?BSTeam=coop"); }
+	else if (IsHost())
+	{
+		Options += TEXT("?BSTeam=coop");
+		if (DueSetup.Options.Trials.Num() > 0) { Options += TEXT("?BSEpreuves=") + DueSetup.Options.TrialText(); }
+	}
 	else { Options.ReplaceInline(TEXT("BSMatchGameMode"), TEXT("BSNetGuestGameMode")); }
 	Options += FString::Printf(TEXT("?BSNetMatch=%d"), ++MatchSerial);
 	Signals.Reset();
@@ -1096,6 +1102,12 @@ void UBSNetSubsystem::HandleOnlineRequest(const FString& Id, const FString& Arg)
 	{
 		FBSNetOptions Options = HostSession->GetLobby().Options;
 		(Is(TEXT("mode")) ? Options.Mode : Is(TEXT("map")) ? Options.Map : Options.Difficulty) = Arg;
+		SetOptions(Options);
+	}
+	else if (HostSession.IsValid() && Is(TEXT("trials")))
+	{
+		FBSNetOptions Options = HostSession->GetLobby().Options;
+		Options.SetTrialText(Arg);
 		SetOptions(Options);
 	}
 }

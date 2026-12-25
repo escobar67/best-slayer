@@ -3611,4 +3611,77 @@ BS_TEST(FBSMenusBenchTest, "BestSlayer.Menus.Foyer.BancEtArenes")
 	BS_PASS;
 }
 
+BS_TEST(FBSMenusTeamBenchTest, "BestSlayer.Menus.Foyer.BancAuSalon")
+{
+	using namespace BSMenusTestUtil;
+	using namespace BSMenusHearthUtil;
+	const FBSMenuHearth Winner = State(60, 9);
+	for (const float W : {1440.f, 1920.f, 2520.f})
+	{
+		const char* const Tail = W < 1500.f ? "_4_3" : (W > 2000.f ? "_21_9" : "");
+		// Hôte : la ligne des épreuves sous la carte, la feuille, et une demande par coche
+		FBSMenuOnlineView V = Lobby(true, 3);
+		V.Mode = TEXT("complete");
+		V.Notice.Key = TEXT("status.back_in_lobby");
+		FBSMenuOnline Host(Full(), V);
+		Host.SetHearth(Winner);
+		Host.Resize(W);
+		Wait(Host, 1.f);
+		BS_TRUE("sans épreuve : dit", Host.IsOnTeam() && ShowsText(Host, TEXT("Sans épreuve")));
+		Hover(Host, TEXT("bench"));
+		Host.Input(EBSMenuInput::Accept);
+		BS_TRUE("la feuille s'ouvre", Host.IsOnBench());
+		Wait(Host, 0.6f);
+		Hover(Host, TEXT("trial:t_garde"));
+		Host.Input(EBSMenuInput::Accept);
+		BS_TRUE("la coche part au réseau", LastArg(Host, TEXT("online.trials")) == FString(TEXT("t_garde")) && Host.GetView().Trials.Num() == 0);
+		V.Trials = {TEXT("t_garde"), TEXT("t_derniers_mots"), TEXT("t_face_cachee")};
+		Host.SetView(V);
+		BS_TRUE("le focus reste sur sa tuile", Host.IsOnBench() && Host.GetPage().FocusId() == FString(TEXT("trial:t_garde")));
+		Host.Input(EBSMenuInput::Accept);
+		BS_TRUE("décocher garde les autres", LastArg(Host, TEXT("online.trials")) == FString(TEXT("t_derniers_mots,t_face_cachee")));
+		Wait(Host, 0.6f);
+		BS_TRUE("feuille de l'hôte lisible", PaintFlaws(Host, (std::string("coop_banc_hote") + Tail).c_str(), W).IsEmpty());
+		Host.Input(EBSMenuInput::Back);
+		Wait(Host, 0.6f);
+		BS_TRUE("retour à l'équipe, sur les épreuves", Host.IsOnTeam() && !Host.IsOnBench() && Host.GetPage().FocusId() == FString(TEXT("bench")) && ShowsText(Host, TEXT("5 poinçons en jeu")));
+		BS_TRUE("équipe lisible", PaintFlaws(Host, (std::string("coop_equipe_banc") + Tail).c_str(), W).IsEmpty());
+
+		// Invité : il lit les épreuves sans rien ouvrir, et la feuille lui dit ce qu'elles valent pour lui
+		FBSMenuOnlineView G = Lobby(false, 3);
+		G.Mode = TEXT("complete");
+		G.Players[1].bReady = true;
+		FBSMenuOnline Guest(Full(), G);
+		Guest.SetHearth(State(3, 0));
+		Guest.Resize(W);
+		Wait(Guest, 1.f);
+		BS_TRUE("rien à ouvrir sans épreuve", Guest.IsOnTeam() && Guest.GetPage().Find(TEXT("bench")) == nullptr);
+		G.Trials = V.Trials;
+		Guest.SetView(G);
+		Wait(Guest, 0.3f);
+		BS_TRUE("le changement se dit", ShowsText(Guest, TEXT("L'hôte a changé les épreuves.")));
+		Wait(Guest, 5.f);
+		BS_TRUE("les épreuves se lisent", ShowsText(Guest, TEXT("Garde rapprochée, Derniers mots, Face cachée")));
+		BS_TRUE("salon de l'invité lisible", PaintFlaws(Guest, (std::string("coop_invite_banc") + Tail).c_str(), W).IsEmpty());
+		Hover(Guest, TEXT("bench"));
+		Guest.Input(EBSMenuInput::Accept);
+		Wait(Guest, 0.6f);
+		BS_TRUE("sa feuille ne fait que se lire", Guest.IsOnBench() && !Guest.GetPage().Find(TEXT("trial:t_garde"))->bEnabled && ShowsText(Guest, TEXT("ces poinçons sont pour toi aussi")));
+		BS_TRUE("feuille de l'invité lisible", PaintFlaws(Guest, (std::string("coop_banc_invite") + Tail).c_str(), W).IsEmpty());
+		G.Trials.Reset();
+		Guest.SetView(G);
+		BS_FALSE("plus d'épreuve : la feuille se ferme", Guest.IsOnBench());
+		BS_FALSE("rien n'est parti de l'invité", Guest.HasEvent(TEXT("online.trials")));
+	}
+	// Hôte sans victoire : la ligne dit quand elle s'ouvre
+	FBSMenuOnlineView V = Lobby(true, 2);
+	V.Notice.Key = TEXT("status.back_in_lobby");
+	FBSMenuOnline New(Full(), V);
+	New.SetHearth(State(3, 0));
+	New.Resize(1920.f);
+	Wait(New, 1.f);
+	BS_TRUE("pas avant la première victoire", ShowsText(New, TEXT("Après ta première victoire")) && !New.GetPage().Find(TEXT("bench"))->bEnabled);
+	BS_PASS;
+}
+
 #endif

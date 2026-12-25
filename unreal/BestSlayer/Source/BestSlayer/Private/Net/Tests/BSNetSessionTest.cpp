@@ -1,6 +1,7 @@
 // Un hôte et ses invités de bout en bout : vraie liaison UDP, vrais messages, réseau simulé.
 
 #include "../../Tests/BSTestMacros.h"
+#include "Net/BSNetWire.h"
 #include "Net/BSNetGuestScreens.h"
 #include "BSNetTestKit.h"
 
@@ -59,6 +60,37 @@ BS_TEST(FBSNetLobbyFlowTest, "BestSlayer.Net.Lobby")
 	T.Run(1.0);
 	BS_TRUE("fermeture reçue", T.C.Session.GetState() == EBSNetState::Offline);
 	BS_TRUE("motif reçu", BSNetTestKit::HasNotice(T.C.Session.TakeNotices(), FBSNetNotice::EKind::Closed, TEXT("host_left")));
+	BS_PASS;
+}
+
+BS_TEST(FBSNetBenchTest, "BestSlayer.Net.BancDEpreuveAuSalon")
+{
+	BSNetTestKit::FTable T;
+	BS_TRUE("deux invités entrent", T.Gather(2));
+	BS_TRUE("les épreuves sont connues des deux postes", BSNetTestKit::Catalog().Trials.Num() >= 8);
+	FBSNetOptions O = T.Host.Session.GetLobby().Options;
+	O.SetTrialText(TEXT("t_face_cachee,t_garde,rien,t_garde,double_boss"));
+	BS_EQ("avant : aucune épreuve chez l'invité", T.A.Session.GetLobby().Options.Trials.Num(), 0);
+	BS_TRUE("l'hôte choisit", T.Host.Session.SetOptions(O));
+	T.Run(0.5);
+	for (const FBSNetLobby* Seen : {&T.Host.Session.GetLobby(), &T.A.Session.GetLobby(), &T.B.Session.GetLobby()})
+	{
+		BS_TRUE("chacun voit les mêmes, sans doublon, ni inconnue, ni mutateur ordinaire", Seen->Options.TrialText() == FString(TEXT("t_garde,t_face_cachee")));
+	}
+	FBSNetWriter W;
+	FBSNetSetup Go;
+	Go.Seed = 5;
+	Go.Options = T.Host.Session.GetLobby().Options;
+	Go.Players = T.Host.Session.GetLobby().Players;
+	Go.Write(W, 2);
+	FBSNetReader R(W.Bytes);
+	FBSNetSetup Got;
+	BS_TRUE("le départ les porte", Got.Read(R, BSNetTestKit::Catalog(), 2, 4) && Got.Options.TrialText() == FString(TEXT("t_garde,t_face_cachee")));
+	O = T.Host.Session.GetLobby().Options;
+	O.Mode = FBSNetCatalog::Pvp();
+	T.Host.Session.SetOptions(O);
+	T.Run(0.5);
+	BS_EQ("le Débordement n'a pas d'épreuves", T.B.Session.GetLobby().Options.Trials.Num(), 0);
 	BS_PASS;
 }
 
