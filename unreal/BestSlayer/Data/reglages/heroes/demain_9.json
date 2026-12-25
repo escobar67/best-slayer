@@ -13,9 +13,9 @@
   ],
   "attack": {
     "combo_damage": [
-      19.0,
-      21.0,
-      45.0
+      14.0,
+      16.0,
+      32.0
     ],
     "heat_bonus": 0.14,
     "temper_bonus": 0.5,
@@ -26,11 +26,12 @@
     "invulnerable_ticks": 4
   },
   "skill": {
-    "mark_bonus": 44.0,
-    "mark_burst_ratio": 0.7,
+    "mark_bonus": 34.0,
+    "mark_burst_ratio": 0.5,
     "mark_burst_radius": 3.0,
     "echo_returns": 0.8,
-    "departure_echo": 125,
-    "departure_radius": 2.8
+    "departure_echo": 110,
+    "departure_radius": 2.8,
+    "damage": 34.0
   }
 }

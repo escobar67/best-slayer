@@ -11,15 +11,15 @@
   ],
   "attack": {
     "combo_damage": [
-      12.0,
-      14.0,
-      33.0
+      18,
+      21,
+      47
     ],
     "heat_bonus": 0.12,
     "temper_bonus": 0.42,
     "flight_haste_floor": 0.4,
     "shard_damage": 6.0,
-    "finisher_bonus_per_extra": 28.0,
+    "finisher_bonus_per_extra": 10,
     "return_radius": 2.2,
     "edge_bonus": 0.15,
     "edge_from": 5.2,
@@ -30,8 +30,8 @@
     "invulnerable_ticks": 4
   },
   "skill": {
-    "ember_damage": 2.5,
-    "detonation_damage": 26.0,
+    "ember_damage": 3,
+    "detonation_damage": 30,
     "detonation_per_pulse": 11.0
   },
   "passive": {
