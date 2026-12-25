@@ -4,6 +4,7 @@
 Sert à accorder.py (finition obtenue APRÈS l'usure, la crasse et la poudre) et à check_matieres.py. Besoins : numpy, pillow, g++.
 """
 import ctypes
+import json
 import os
 import re
 import subprocess
@@ -14,6 +15,7 @@ from PIL import Image
 
 import cuire_masques
 import glb_np
+import material_look
 import matiere_regles
 import regards
 
@@ -204,3 +206,23 @@ def torsion(model_id, path, data=None, size=256, pas=1.0):
     ratio = bent[keep] @ np.linalg.inv(flat[keep])
     sizes, w = np.linalg.svd(ratio, compute_uv=False), m["poids"][keep] / m["poids"][keep].sum()
     return float(w[np.linalg.det(ratio) <= 0].sum()), float(w[(sizes[:, 0] > 2) | (sizes[:, 1] < 0.5)].sum())
+
+
+def radome():
+    """Lumière du Radôme au couchant : (diffuse, reflet du ciel), pour une surface moyenne. Un métal n'y renvoie que le ciel, bien plus sombre."""
+    def read_json(*p):
+        with open(os.path.join(HERE, "..", "..", "..", *p), encoding="utf-8") as f:
+            return json.load(f)
+    r, a = read_json("unreal", "BestSlayer", "Data", "arena_render_radome.json"), read_json("assets", "data", "arena_radome.json")
+    fill, k = read_json("unreal", "BestSlayer", "Data", "presentation.json")["character_fill"], {**a["look_aaa"], **a["look_dusk"]}
+    grey = lambda c: float(np.dot(material_look.tint_linear(c) if isinstance(c, str) else c, LUM))
+    lux = k["sun_energy"] * r["sun_lux_per_energy"] * grey(k["sun_color"]) + k["rim_energy"] * r["rim_lux_per_energy"] * grey(k["rim_color"]) + fill["lux"] * grey(fill["color"])
+    ciel = k["ambient_energy"] * r["sky_light_per_energy"] * (grey(k["sky"]["zenith"]) + grey(k["sky"]["horizon"])) / 2
+    return lux / 4 / np.pi + ciel, ciel
+
+
+def clarte(couleur, metal, rugosite):
+    """Clarté vue au Radôme : un cristal qui perd son métal garde sa teinte mais devient pâle, et seule cette mesure le voit."""
+    diffus, ciel = radome()
+    y, reflet = couleur @ LUM, ciel + (diffus - ciel) * rugosite ** 2       # une surface rugueuse étale aussi le soleil
+    return y * (1 - metal) * diffus + (0.04 * (1 - metal) + y * metal) * reflet

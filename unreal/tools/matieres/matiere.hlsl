@@ -30,8 +30,8 @@ float BsDessus(float3 Nr, float Macro)
 void BsPlans(float3 Q, float3 Nr, float Macro, float Carreau, out float3 P1, out float3 P2, out float W1)
 {
 	float3 a = float3(abs(Nr.x), abs(Nr.y), abs(Nr.z));
-	// Ondulation lente : les motifs se décalent d'un bout à l'autre du corps
-	float3 q = Q / Carreau + float3(0.21, 0.47, 0.13) * (Macro - 0.5);
+	// Ondulation lente : les motifs se décalent d'un bout à l'autre du corps. Plus forte, elle plie les planches (calcul.py > torsion)
+	float3 q = Q / Carreau + float3(0.03, 0.06, 0.02) * (Macro - 0.5);
 	float3 px = float3(q.y + 0.37, 0.0 - q.z, 0.0);
 	float3 py = float3(q.x, 0.61 - q.z, 1.0);
 	float3 pz = float3(q.x + 0.19, q.y, 2.0);
@@ -145,7 +145,7 @@ float3 BsCouleur(float3 Base, float Force, float Ton, float Macro, float Moyen, 
 	return lerp(c, PoudreTeinte * (0.8 + 0.4 * Ton), Poudre);
 }
 
-// Rug = (échelle, décalage, effet du ton) de l'emplacement ; NuPbr = (rugosité, métal) du dessous
+// Rug = (échelle, décalage, effet du ton) de l'emplacement ; NuPbr = (rugosité, métal) du dessous. MetalCible < 0 : le métal de la carte reste
 void BsRugMetal(float Rugosite, float Metal, float Force, float Ton, float Nu, float Crasse, float Filet, float Poudre, float3 Rug, float MetalCible,
 	float3 NuPbr, float CouleRug, out float R, out float M)
 {
@@ -155,6 +155,6 @@ void BsRugMetal(float Rugosite, float Metal, float Force, float Ton, float Nu, f
 	r = lerp(r, 0.88, 0.8 * Crasse);
 	r = lerp(r, CouleRug, Filet);
 	R = min(max(lerp(r, 0.93, Poudre), 0.05), 1.0);
-	float m = lerp(lerp(Metal, MetalCible, Force), NuPbr.y, Nu);
+	float m = lerp(lerp(Metal, MetalCible, Force * step(0.0, MetalCible)), NuPbr.y, Nu);
 	M = BsSat(m * (1.0 - 0.7 * Crasse) * (1.0 - 0.8 * Filet) * (1.0 - Poudre));
 }

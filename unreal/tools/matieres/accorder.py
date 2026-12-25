@@ -103,7 +103,7 @@ def solve(model_id, path, data, passes=4):
             centre, half = (f["rugosite"][0] + f["rugosite"][1]) / 2, (f["rugosite"][1] - f["rugosite"][0]) / 2
             a["rugosite_decalage"] = round(a["rugosite_decalage"] + 1.15 * (clamp(g["rugosite"], centre - 0.6 * half, centre + 0.6 * half) - g["rugosite"]), 3)
             # `metal` est le métal voulu une fois la crasse et la poudre posées
-            a["metal"] = round(clamp(a.get("metal", slot["metal"]) * slot["metal"] / max(g["metal"], 1e-3), slot["metal"], 1.0), 3) if slot["metal"] else 0.0
+            a["metal"] = round(clamp(a.get("metal", slot["metal"]) * slot["metal"] / max(g["metal"], 1e-3), slot["metal"], 1.0), 3) if slot["metal"] > 0 else slot["metal"]
     return first, after(calcul.corps(model_id, path, data, maps=maps))
 
 

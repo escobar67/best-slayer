@@ -5,7 +5,8 @@
 - chaque paramètre posé par matieres.json existe dans le maître ; planches sans couture, masques pleins, densité en px/cm ;
 - finition : héros, ennemis, boss ET décors dans les bornes de leur famille (matieres.json > familles), usure, crasse et poudre comprises ;
   les boss sont recalculés ici (g++), les autres jugés sur leur relevé, dont l'empreinte doit être à jour ;
-- couleur : chaque emplacement de chaque corps garde sa teinte d'origine ;
+- couleur : chaque emplacement de chaque corps garde sa teinte d'origine, et sa clarté sous la lumière du Radôme (boss) ;
+- planches : ni repliées ni étirées par leur ondulation ;
 - maillages denses : posés sur le vrai GLB, même corps, un second passage ne change rien, pas plus étirés que le modèle du jeu ; niveaux réduits.
 Usage : python3 unreal/tools/check_matieres.py   (code de sortie 1 au premier écart)
 """
@@ -41,6 +42,9 @@ FONTE = 256           # calculs de la dissolution elle-même
 TEINTE_MIN = 0.70     # part d'un emplacement qui garde sa couleur d'origine (écart Lab a, b sous 10)
 TEINTE_CRISTAL = 0.97  # un cristal n'a ni rouille ni poudre : sa couleur ne bouge pas
 ECART_MAX = 5.0       # écart de la couleur moyenne d'un emplacement (Lab a, b)
+CLARTE = (0.45, 1.6)  # clarté moyenne d'un emplacement au Radôme, après sur avant (un métal nu y est plus sombre que la peinture)
+CLARTE_CRISTAL, CLARTE_ECART = 0.90, 1.5    # part d'un cristal dont la clarté ne bouge pas de plus de 1,5 fois
+ETIRE_MAX = 0.05      # part de peau où une planche est étirée ou tassée plus de 2 fois
 NU_MAX = 0.16         # part de matière du dessous mise à nu
 DENSITY_MIN = 5.0     # px/cm d'une planche de boss, proche du Fantassin (5,3)
 
@@ -211,6 +215,30 @@ def inside(value, bounds, margin=0.0):
     return bounds[0] - margin - 1e-6 <= value <= bounds[1] + margin + 1e-6
 
 
+def check_clarity(mid, own, r):
+    """Clarté au Radôme, avant et après : la teinte seule ne voit pas une bille de métal sombre devenue pâle."""
+    before, after = calcul.clarte(r["base"], r["metal"], r["rugosite"]), calcul.clarte(r["couleur"], r["met"], r["rug"])
+    for i, slot in enumerate(matiere_regles.SLOTS):
+        at = r["slot"] == i
+        if slot not in own["emplacements"] or not at.any():
+            continue
+        w = r["poids"][at] / r["poids"][at].sum()
+        mean, kept = float((after[at] * w).sum() / (before[at] * w).sum()), float(w[np.abs(np.log(after[at] / before[at])) < np.log(CLARTE_ECART)].sum())
+        crystal = own["emplacements"][slot]["famille"] == "cristal"
+        check(CLARTE[0] <= mean <= CLARTE[1] and (kept >= CLARTE_CRISTAL or not crystal),
+              "{} {} : clarté au Radôme x{:.2f}{}".format(mid, slot, mean, ", tenue sur {:.0%} du cristal".format(kept) if crystal else ""))
+
+
+def check_folds(data):
+    """L'ondulation des planches ne doit ni les replier ni les étirer. Les ennemis ordinaires n'en ont pas (un seul plan)."""
+    for mid, own in data["modeles"].items():
+        path = game_glb(models()[mid])
+        if own.get("niveau") == "simple" or not path:
+            continue
+        fold, stretch = calcul.torsion(mid, path, data)
+        check(fold < 0.0005 and stretch < ETIRE_MAX, "{} : planches repliées {:.1%}, étirées plus de 2 fois {:.1%}".format(mid, fold, stretch))
+
+
 def check_finish(data):
     """La finition jugée sur ce que la matière donne, usure, crasse et poudre comprises ; le métal mis à nu est compté à part."""
     families, ms = data["familles"], models()
@@ -218,14 +246,16 @@ def check_finish(data):
         first, last = MESURES[mid]["avant"], MESURES[mid]["apres"]
         check(MESURES[mid].get("empreinte") == accorder.stamp(mid, data), "{} : relevé à jour (sinon : accorder.py)".format(mid))
         if mid in BOSSES:
-            fresh = accorder.after(calcul.corps(mid, game_glb(ms[mid]), data, 512))
+            whole = calcul.corps(mid, game_glb(ms[mid]), data, 512)
+            check_clarity(mid, own, whole)
+            fresh = accorder.after(whole)
             gap = max(abs(fresh[s][k] - last[s][k]) for s in fresh for k in fresh[s] if k != "ecart")
             check(set(fresh) == set(last) and gap < 0.01, "{} : recalculé, écart au relevé {:.3f}".format(mid, gap))
             last = fresh
         for name, slot in own["emplacements"].items():
             family, a, b = families[slot["famille"]], first[name], last[name]
             goal = min(max(a["luminance"], family["luminance"][0]), family["luminance"][1])
-            check(inside(b["rugosite"], family["rugosite"]) and inside(b["metal"], family["metal"], 0.005) and inside(b["luminance"], family["luminance"], 0.002)
+            check(inside(b["rugosite"], family["rugosite"]) and (slot["metal"] < 0 or inside(b["metal"], family["metal"], 0.005)) and inside(b["luminance"], family["luminance"], 0.002)
                   and b["saturation"] <= family["saturation_max"] + 0.02, "{} {} dans « {} » après usure : rugosité {:.2f} → {:.2f}, métal {:.2f} → {:.2f}, luminance {:.3f} → {:.3f}, saturation {:.2f}".format(
                       mid, name, slot["famille"], a["rugosite"], b["rugosite"], a["metal"], b["metal"], a["luminance"], b["luminance"], b["saturation"]))
             check(0.94 * goal <= b["luminance"] <= 1.5 * goal, "{} {} : ni assombri ni blanchi ({:.3f} → {:.3f})".format(mid, name, a["luminance"], b["luminance"]))
@@ -386,6 +416,7 @@ def main():
         check_images(data)
         check_density(data)
         check_finish(data)
+        check_folds(data)
         check_decor(data)
         check_dense(tmp)
     finally:

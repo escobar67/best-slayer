@@ -173,7 +173,7 @@
 			"ecart_rugosite_max": 0.12
 		},
 		"cristal": {
-			"_doc": "cristal d'étoile : la seule matière presque lisse",
+			"_doc": "cristal d'étoile : la seule matière presque lisse ; metal -1 dans un emplacement = le métal de la carte du modèle reste (billes sombres d'Astrarique)",
 			"rugosite": [
 				0.18,
 				0.34
@@ -370,7 +370,7 @@
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
 						"rugosite_decalage": 0.0,
-						"compense": 1.073,
+						"compense": 1.066,
 						"metal": 0.05
 					}
 				},
@@ -445,8 +445,8 @@
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
 						"rugosite_decalage": 0.0,
-						"compense": 0.989,
-						"metal": 0.431
+						"compense": 0.855,
+						"metal": 0.446
 					}
 				},
 				"B": {
@@ -469,8 +469,8 @@
 						"gain": 1.0,
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
-						"rugosite_decalage": -0.04,
-						"compense": 1.081,
+						"rugosite_decalage": -0.048,
+						"compense": 1.101,
 						"metal": 0.05
 					}
 				},
@@ -484,7 +484,7 @@
 					"usure": 0.04,
 					"arete": 0.35,
 					"creux": 0.5,
-					"metal": 0.8,
+					"metal": 0.62,
 					"nu": {
 						"teinte": "#A8A29C",
 						"rugosite": 0.38,
@@ -494,9 +494,9 @@
 						"gain": 1.0,
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
-						"rugosite_decalage": -0.161,
-						"compense": 0.971,
-						"metal": 0.83
+						"rugosite_decalage": -0.166,
+						"compense": 0.8,
+						"metal": 0.663
 					}
 				}
 			},
@@ -540,7 +540,7 @@
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
 						"rugosite_decalage": 0.0,
-						"compense": 0.984,
+						"compense": 0.979,
 						"metal": 0.625
 					}
 				},
@@ -635,7 +635,7 @@
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
 						"rugosite_decalage": 0.124,
-						"compense": 0.918,
+						"compense": 0.919,
 						"metal": 0.37
 					}
 				},
@@ -659,9 +659,9 @@
 						"gain": 1.0,
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
-						"rugosite_decalage": 0.173,
+						"rugosite_decalage": 0.174,
 						"compense": 0.8,
-						"metal": 0.78
+						"metal": 0.779
 					}
 				},
 				"C": {
@@ -674,7 +674,7 @@
 					"usure": 0.0,
 					"arete": 0.0,
 					"creux": 0.1,
-					"metal": 0.0,
+					"metal": -1.0,
 					"nu": {
 						"teinte": "#5E3A78",
 						"rugosite": 0.2,
@@ -684,9 +684,9 @@
 						"gain": 1.0,
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
-						"rugosite_decalage": 0.008,
-						"compense": 1.036,
-						"metal": 0.0
+						"rugosite_decalage": 0.009,
+						"compense": 1.034,
+						"metal": -1.0
 					}
 				}
 			},
@@ -760,7 +760,7 @@
 						"rugosite_echelle": 0.615,
 						"rugosite_decalage": 0.295,
 						"compense": 1.025,
-						"metal": 0.0
+						"metal": 0
 					}
 				}
 			},
@@ -855,7 +855,7 @@
 						"rugosite_echelle": 1.0,
 						"rugosite_decalage": 0.338,
 						"compense": 1.029,
-						"metal": 0.0
+						"metal": 0
 					}
 				}
 			},
@@ -921,7 +921,7 @@
 					},
 					"accord": {
 						"gain": 1.0,
-						"saturation": 1.0,
+						"saturation": 0.987,
 						"rugosite_echelle": 1.0,
 						"rugosite_decalage": -0.28,
 						"compense": 1.053,
@@ -1020,7 +1020,7 @@
 						"rugosite_echelle": 1.0,
 						"rugosite_decalage": -0.002,
 						"compense": 1.075,
-						"metal": 0.0
+						"metal": 0
 					}
 				}
 			},
@@ -1065,7 +1065,7 @@
 						"rugosite_echelle": 1.0,
 						"rugosite_decalage": 0.058,
 						"compense": 1.013,
-						"metal": 0.0
+						"metal": 0
 					}
 				}
 			},
@@ -1135,7 +1135,7 @@
 						"rugosite_echelle": 0.831,
 						"rugosite_decalage": 0.129,
 						"compense": 1.019,
-						"metal": 0.0
+						"metal": 0
 					}
 				}
 			},
@@ -1205,7 +1205,7 @@
 						"rugosite_echelle": 1.0,
 						"rugosite_decalage": -0.192,
 						"compense": 1.067,
-						"metal": 0.0
+						"metal": 0
 					}
 				}
 			},
@@ -1253,7 +1253,7 @@
 						"saturation": 1.0,
 						"rugosite_echelle": 0.609,
 						"rugosite_decalage": 0.0,
-						"compense": 0.997,
+						"compense": 0.999,
 						"metal": 0.765
 					}
 				},
@@ -1278,8 +1278,8 @@
 						"saturation": 1.0,
 						"rugosite_echelle": 0.521,
 						"rugosite_decalage": 0.447,
-						"compense": 1.04,
-						"metal": 0.0
+						"compense": 1.039,
+						"metal": 0
 					}
 				}
 			},
@@ -1322,7 +1322,7 @@
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
 						"rugosite_decalage": -0.023,
-						"compense": 1.032,
+						"compense": 1.034,
 						"metal": 0.767
 					}
 				},
@@ -1348,7 +1348,7 @@
 						"rugosite_echelle": 0.622,
 						"rugosite_decalage": 0.281,
 						"compense": 1.066,
-						"metal": 0.0
+						"metal": 0
 					}
 				}
 			},
@@ -1390,8 +1390,8 @@
 						"gain": 1.0,
 						"saturation": 1.0,
 						"rugosite_echelle": 0.937,
-						"rugosite_decalage": -0.138,
-						"compense": 1.096,
+						"rugosite_decalage": -0.139,
+						"compense": 1.09,
 						"metal": 0.05
 					}
 				},
@@ -1416,8 +1416,8 @@
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
 						"rugosite_decalage": 0.0,
-						"compense": 1.063,
-						"metal": 0.0
+						"compense": 1.064,
+						"metal": 0
 					}
 				}
 			},
@@ -1485,7 +1485,7 @@
 						"saturation": 1.0,
 						"rugosite_echelle": 0.944,
 						"rugosite_decalage": 0.0,
-						"compense": 1.083,
+						"compense": 1.074,
 						"metal": 0.05
 					}
 				},
@@ -1510,8 +1510,8 @@
 						"saturation": 1.0,
 						"rugosite_echelle": 0.818,
 						"rugosite_decalage": 0.097,
-						"compense": 1.041,
-						"metal": 0.0
+						"compense": 1.042,
+						"metal": 0
 					}
 				}
 			},
