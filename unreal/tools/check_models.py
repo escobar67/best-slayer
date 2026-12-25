@@ -16,7 +16,8 @@ JSON du jeu ↔ GLB du dépôt. Sort en erreur (code 1) au premier écart listé
 - modèles « godot_export » : si Godot 4.7.2 est là ($GODOT, sinon ~/.cache/best-slayer/godot-4.7.2/), ils sont
   exportés dans un dossier temporaire puis contrôlés comme les autres (hauteur, clips, sens, pièces).
 - étoffes : un héros dont la cape est activée (heroes/<id>.json > cape ou Data/etoffes.json > heroes) a ses os d'étoffe
-  dans le modèle préparé, sans qu'un os ni un clip du jeu ait bougé (glb_cloth.py) ;
+  dans le modèle préparé, sans qu'un os ni un clip du jeu ait bougé (glb_cloth.py), sans triangle étiré en rideau
+  (plus de 3 fois et de 6 cm dans les clips du héros) ni miette flottante (glb_cloth_fit.py, essayé ici sur un cas connu) ;
 Usage : python3 unreal/tools/check_models.py
         python3 unreal/tools/check_models.py --etoffes <id> <fichier.glb>   (étoffe seule, après prepare-models.ps1)
         python3 unreal/tools/check_models.py --sens <fichier.glb>...   (sens seul, après prepare-models.ps1)
@@ -30,6 +31,7 @@ import sys
 import tempfile
 
 import glb_cloth
+import glb_cloth_fit
 import glb_materials
 from glb_webp_to_png import read_glb
 
@@ -250,6 +252,19 @@ def check_cloth_data(models, errors):
             errors.append("prepare-models.ps1 n'appelle pas glb_cloth.py : les capes n'auraient pas d'os")
 
 
+def check_cloth_tools(errors):
+    """Les deux contrôles de glb_cloth_fit.py voient bien un rideau et une miette, et rien d'autre."""
+    still = [1.0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 1.0]
+    away = still[:12] + [0.0, 0.3, 0.0, 1.0]
+    points = [(0.0, 0.0, 0.0), (0.04, 0.0, 0.0), (0.0, 0.04, 0.0), (0.04, 0.04, 0.0), (0.5, 0.0, 0.0), (0.51, 0.0, 0.0), (0.5, 0.01, 0.0)]
+    faces = [(0, 1, 2), (1, 2, 3), (4, 5, 6)]
+    weights = [[(0, 1.0)], [(0, 1.0)], [(0, 1.0)], [(1, 1.0)]] + [[(1, 1.0)]] * 3
+    if glb_cloth_fit.stretched(faces, points, points, weights, [[still, away]]) != {1}:
+        errors.append("glb_cloth_fit.py : un triangle tendu entre deux os qui s'éloignent n'est plus vu, ou un sain est accusé")
+    if glb_cloth_fit.crumbs(faces, points, 0.005, 2, lambda _: True) != {2}:
+        errors.append("glb_cloth_fit.py : une miette isolée n'est plus vue, ou une pièce tenue est accusée")
+
+
 def check_cloth(mid, glb, errors):
     """Modèle exporté : étoffe posée sur une copie, comme prepare-models.ps1, puis comparée à l'original."""
     spec = load(glb_cloth.SPEC)
@@ -389,6 +404,7 @@ def main():
         if model.get("source") == "godot_export":
             check_cloth(mid, glb, errors)
     check_cloth_data(models, errors)
+    check_cloth_tools(errors)
 
     bosses = load(os.path.join(DATA, "bosses.json"))
     by_path = {"res://assets/models/{}.glb".format(m["path"]): mid for mid, m in models.items() if m.get("source") != "godot_export"}

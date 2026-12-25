@@ -10,6 +10,9 @@ simulation, `Hero/Control/BSHeroCloth`) et, pour le GLB donné :
   fondu vers les poids d'origine à l'attache (épaules et corps gardés) ;
 - libère les ponts : un triangle qui relie le tissu libre au corps (Tripo soude ce qui se touche) serait étiré à chaque
   pas ; il est retiré, le trou se perd dans les plis.
+- essaie l'étoffe dans les poses de tous les clips, poussée aux bornes de sa simulation (glb_cloth_fit.py) : là où elle
+  s'étire en rideau, les poids sont lissés ; un triangle qui s'étire encore est décousu et suit ses propres os, entier :
+  pas de rideau en mouvement, pas de trou au repos. Une miette que plus rien ne porte part ;
 - refait, si la fiche le demande (`sleeve`), le bras que Tripo avait laissé vide sous la cape fermée.
 Les points confondus (coutures d'UV) reçoivent les mêmes poids : pas de déchirure.
 
@@ -18,6 +21,7 @@ Blender réécrirait les os, les clips et les matières ; ici tout le reste du f
 Repère d'etoffes.json : mètres au repos, x = gauche du héros, y = derrière lui, z = haut.
 Usage : py unreal/tools/glb_cloth.py <id du modèle> <fichier.glb> (réécrit le fichier ; sans effet si déjà fait)
 """
+import copy
 import io
 import json
 import os
@@ -26,6 +30,7 @@ import sys
 
 from PIL import Image
 
+import glb_cloth_fit as fit
 from glb_rest_pose import USHORT, Glb, mat_from_node, mat_inverse_affine, mat_mul, read_any, transform
 from glb_webp_to_png import read_glb
 
@@ -58,6 +63,11 @@ def hero_sheets(spec, hero):
 def bone_names(chain):
     """Os d'une chaîne : un par segment entre deux points."""
     return ["{}_{}".format(chain["name"], i + 1) for i in range(len(chain["points"]) - 1)]
+
+
+def bounds(spec, hero):
+    """Balancement le plus fort permis à l'étoffe (degrés) : arrière ou avant, et côté."""
+    return spec["heroes"][hero].get("max_swing_deg", 70.0), spec["heroes"][hero].get("max_side_deg", 30.0)
 
 
 def expected_bones(spec, hero):
@@ -94,7 +104,8 @@ def off_axis(points, p):
 
 
 class Cloth:
-    def __init__(self, glb, sheets, base_image, sleeve=None):
+    def __init__(self, glb, sheets, base_image, sleeve=None, bounds=(70.0, 30.0)):
+        self.bounds = bounds
         self.glb, self.sheets, self.image, self.sleeves = glb, sheets, base_image, sleeve
         self.nodes = glb.gltf["nodes"]
         self.skin = glb.gltf["skins"][0]
@@ -280,27 +291,143 @@ class Cloth:
                     free[i], final[i], owner[i], depth[i] = part, bones, number, along
         bridged = self.bridges(triangles, of, free, owner, depth)
         self.blend(points, of, bridged, free, final, owner)
+        # Poids complets de chaque point soudé, corps et étoffe ; un point sans étoffe garde les siens à l'octet près
+        whole = []
+        for k in range(len(points)):
+            total = {}
+            for j, w in zip(joints[copies[k][0]], weights[copies[k][0]]):
+                if w > 0.0:
+                    total[j] = total.get(j, 0.0) + w * (1.0 - free[k])
+            for name, w in (final[k] or {}).items():
+                total[index[name]] = total.get(index[name], 0.0) + w * free[k]
+            whole.append(self.four(total))
+        first = len(self.skin["joints"]) - len(index)
+        was = [[(j, w) for j, w in zip(joints[c[0]], weights[c[0]]) if w > 0.0] for c in copies]
+        eased, torn = self.relax(bridged, of, [raw[c[0]] for c in copies], points, whole, was, first)
         out_j, out_w = [], []
         for i, (js, ws) in enumerate(zip(joints, weights)):
             k = of[i]
-            total = {}
-            for j, w in zip(js, ws):
-                if w > 0.0:
-                    total[j] = total.get(j, 0.0) + w * (1.0 - free[k])
-            if final[k]:
-                for name, w in final[k].items():
-                    total[index[name]] = total.get(index[name], 0.0) + w * free[k]
-            best = sorted(((w, j) for j, w in total.items() if w > 1e-5), key=lambda x: (-x[0], x[1]))[:4]
-            scale = sum(w for w, _ in best)
-            out_j.append([j for _, j in best] + [0] * (4 - len(best)))
-            out_w.append([w / scale for w, _ in best] + [0.0] * (4 - len(best)))
+            if free[k] <= 0.0 and k not in eased:
+                out_j.append(js)
+                out_w.append(ws)
+                continue
+            out_j.append([j for j, _ in whole[k]] + [0] * (4 - len(whole[k])))
+            out_w.append([w for _, w in whole[k]] + [0.0] * (4 - len(whole[k])))
+        lone = self.crumbs(bridged, of, points)
+        flakes = [bridged[n * 3:n * 3 + 3] for n in sorted(torn - lone)]
+        tight = [v for n in range(len(bridged) // 3) if n not in lone and n not in torn for v in bridged[n * 3:n * 3 + 3]]
         attrs["JOINTS_0"] = self.glb.add(out_j, "VEC4", component=USHORT)
         attrs["WEIGHTS_0"] = self.glb.add(out_w, "VEC4")
-        prim["indices"] = self.write_indices(bridged)
+        self.unpick(prim, tight, flakes, of, whole)
         cloth = sum(1 for f in free if f > 0.5)
         made = self.sleeve(body, self.sleeves) if self.sleeves else 0
-        return "{} os ajoutés, {} points de tissu sur {}, {} ponts vers le corps retirés, {} triangles de manche".format(
-            len(index), cloth, len(points), (len(triangles) - len(bridged)) // 3, made)
+        return "{} os ajoutés, {} points de tissu sur {}, {} ponts vers le corps retirés, {} triangles étirés décousus, {} de miettes, {} de manche".format(
+            len(index), cloth, len(points), (len(triangles) - len(bridged)) // 3, len(flakes), len(lone), made)
+
+    @staticmethod
+    def four(total):
+        """Les quatre os les plus forts, somme 1."""
+        best = sorted(((w, j) for j, w in total.items() if w > 1e-5), key=lambda x: (-x[0], x[1]))[:4]
+        scale = sum(w for w, _ in best)
+        return [(j, w / scale) for w, j in best]
+
+    def rig(self):
+        return fit.Rig(self.glb, [(bone_names(c), [to_gltf(p) for p in c["points"]]) for sheet in self.sheets for c in sheet["chains"]], *self.bounds)
+
+    def relax(self, triangles, of, binds, points, whole, was, first):
+        """Lisse les poids autour des triangles qui s'étireraient en rideau, puis rend les rangs de ceux qui restent. Ceux que le
+        squelette du jeu étirait déjà autant (manches de Sévère, bras levés) ne sont pas de son ressort. Renvoie
+        (points retouchés, rangs des triangles à découdre)."""
+        faces = [tuple(of[v] for v in triangles[t:t + 3]) for t in range(0, len(triangles), 3)]
+        world = [to_gltf(p) for p in points]
+        poses = self.rig().poses()
+        loose = [any(j >= first for j, _ in w) for w in whole]
+        watched = [n for n, f in enumerate(faces) if any(loose[v] for v in f)]
+        near = {}
+        for f in faces:
+            for a in f:
+                near.setdefault(a, set()).update(f)
+        # Seulement l'étoffe et son bord : lisser plus loin déformerait les manches et le corps
+        own = {v for v in range(len(whole)) if loose[v]}
+        own |= {j for v in own for j in near.get(v, ())}
+
+        def torn(ranks, held=whole, strict=0.8):
+            # Un peu plus sévère que le contrôle : la simulation plie aussi les chaînes l'une contre l'autre
+            return {ranks[n] for n in fit.stretched([faces[n] for n in ranks], binds, world, held, poses, fit.RATIO * strict, fit.LONG_M * strict)}
+
+        near_old, old = torn(watched, was, 0.7), torn(watched, was, 0.9)
+
+        def worst(ranks):
+            # Un triangle que le lissage a rendu à l'étoffe n'a plus l'excuse du squelette d'origine
+            free = {n for n in near_old if draped(faces[n], whole, first)}
+            return (torn(ranks) - (near_old - free)) | (torn(ranks, whole, 1.0) - (old - free))
+
+        bad = worst(watched)
+        best = (len(bad), bad, list(whole))
+        for _ in range(self.sheets[0].get("relax", 8)):
+            if not bad:
+                break
+            ring = {v for n in bad for v in faces[n]}
+            for _ in range(2):
+                ring |= {j for v in ring for j in near[v]}
+            ring &= own
+            if not ring:
+                break
+            for _ in range(4):
+                after = {}
+                for v in ring:
+                    around = near[v] - {v}
+                    mean = {j: 0.4 * w for j, w in whole[v]}
+                    for o in around:
+                        for j, w in whole[o]:
+                            mean[j] = mean.get(j, 0.0) + 0.6 * w / len(around)
+                    after[v] = self.four(mean)
+                for v, w in after.items():
+                    whole[v] = w
+            bad = worst([n for n, f in enumerate(faces) if ring.intersection(f)]) | {n for n in bad if not ring.intersection(faces[n])}
+            if len(bad) < best[0]:
+                best = (len(bad), bad, list(whole))
+        # Deux couches soudées : au bout d'un moment, lisser ne fait que déplacer le pli. Le meilleur essai est gardé
+        whole[:] = best[2]
+        return own, best[1]
+
+    def unpick(self, prim, triangles, flakes, of, whole):
+        """Écrit les triangles ; chacun de `flakes` a ses propres points, aux poids communs de ses trois coins."""
+        attrs = prim["attributes"]
+        if flakes:
+            shared = []
+            for face in flakes:
+                total = {}
+                for v in face:
+                    for j, w in whole[of[v]]:
+                        total[j] = total.get(j, 0.0) + w / 3.0
+                shared += [self.four(total)] * 3
+            spots = [v for face in flakes for v in face]
+            for name in attrs:
+                kind = self.glb.gltf["accessors"][attrs[name]]["type"]
+                old = read_any(self.glb, attrs[name])
+                if name == "JOINTS_0":
+                    old = [[int(c) for c in v] for v in old]
+                    fresh = [[j for j, _ in w] + [0] * (4 - len(w)) for w in shared]
+                elif name == "WEIGHTS_0":
+                    fresh = [[p for _, p in w] + [0.0] * (4 - len(w)) for w in shared]
+                else:
+                    fresh = [old[v] for v in spots]
+                attrs[name] = self.glb.add([list(v) for v in old] + [list(v) for v in fresh], kind,
+                                           **({"component": USHORT} if name == "JOINTS_0" else {"with_bounds": name == "POSITION"}))
+            count = len(old)
+            triangles = triangles + list(range(count, count + len(spots)))
+        prim["indices"] = self.write_indices(triangles)
+
+    def crumbs(self, triangles, of, points):
+        """Petites pièces du modèle que plus rien ne porte, là où la fiche demande de les chercher (`crumb_gap`)."""
+        out = set()
+        faces = [tuple(of[v] for v in triangles[t:t + 3]) for t in range(0, len(triangles), 3)]
+        for sheet in self.sheets:
+            if "crumb_gap" in sheet:
+                out |= fit.crumbs(faces, points, sheet["crumb_gap"], sheet.get("crumb_faces", 60),
+                                  lambda p, zones=sheet["zones"]: any(self.inside(z, p) for z in zones))
+        return out
 
     def sleeve(self, body, rule):
         """Membre que Tripo n'a pas modelé parce que l'étoffe le cachait : copie en miroir de l'autre, posée os pour os.
@@ -477,9 +604,48 @@ def base_image(glb):
     return Image.open(io.BytesIO(bytes(glb.bin[start:start + view["byteLength"]]))).convert("RGB").resize((1024, 1024), Image.LANCZOS)
 
 
+def draped(face, weights, first, share=0.3):
+    """Vrai si un coin du triangle tient pour de bon à l'étoffe (os à partir de `first`)."""
+    return any(sum(w for j, w in weights[v] if j >= first) > share for v in face)
+
+
+def loose_ends(spec, hero, glb, old=None):
+    """Rideaux et miettes d'un modèle préparé (glb_cloth_fit.py). old : le même avant l'étoffe ; ce que son squelette étirait
+    déjà n'est pas compté. Sans lui, seule l'étoffe bouge, sur un corps au repos."""
+    cloth = Cloth(glb, hero_sheets(spec, hero), None, None, bounds(spec, hero))
+    users = [n for n in cloth.nodes if n.get("skin") == 0 and "mesh" in n]
+    body = max(users, key=lambda n: glb.gltf["accessors"][glb.gltf["meshes"][n["mesh"]]["primitives"][0]["attributes"]["POSITION"]]["count"])
+    prim = glb.gltf["meshes"][body["mesh"]]["primitives"][0]
+    raw = glb.read(prim["attributes"]["POSITION"])
+    world = cloth.world(cloth.nodes.index(body))
+    points = [from_gltf(transform(world, v, 1.0)) for v in raw]
+    weights = [[(int(j), w) for j, w in zip(js, ws) if w > 0.0] for js, ws in zip(
+        read_any(glb, prim["attributes"]["JOINTS_0"]), read_any(glb, prim["attributes"]["WEIGHTS_0"]))]
+    first = len(cloth.skin["joints"]) - len(expected_bones(spec, hero))
+    triangles = [int(v[0]) for v in read_any(glb, prim["indices"])]
+    weld = {}
+    of = [weld.setdefault(tuple(round(c, 5) for c in p), i) for i, p in enumerate(points)]
+    faces = [tuple(triangles[t:t + 3]) for t in range(0, len(triangles), 3)]
+    faces = [f for f in faces if any(j >= first for v in f for j, _ in weights[v])]
+    out = []
+    poses = cloth.rig().poses(still=old is None)
+    bad = fit.stretched(faces, raw, points, weights, poses)
+    if old and bad:
+        attrs = old.gltf["meshes"][body["mesh"]]["primitives"][0]["attributes"]
+        was = [[(int(j), w) for j, w in zip(js, ws) if w > 0.0] for js, ws in zip(read_any(old, attrs["JOINTS_0"]), read_any(old, attrs["WEIGHTS_0"]))]
+        ranks = [n for n in sorted(bad) if all(v < len(was) for v in faces[n]) and not draped(faces[n], weights, first)]
+        bad -= {ranks[n] for n in fit.stretched([faces[n] for n in ranks], raw, points, was, poses, fit.RATIO * 0.9, fit.LONG_M * 0.9)}
+    if bad:
+        out.append("{} triangles d'étoffe étirés de plus de {:.0f} fois et {:.0f} cm dans les poses du jeu".format(len(bad), fit.RATIO, fit.LONG_M * 100))
+    lone = cloth.crumbs(triangles, of, points)
+    if lone:
+        out.append("{} triangles en miettes flottantes sous l'étoffe".format(len(lone)))
+    return out
+
+
 def problems(spec, hero, path, before=None):
     """Écarts d'un GLB préparé : os d'étoffe absents, mal placés dans la liste ou sans tissu ; before : même modèle avant
-    glb_cloth.py, dont os (noms, ordre, repos) et clips doivent être intacts."""
+    glb_cloth.py (fichier ou Glb), dont os (noms, ordre, repos) et clips doivent être intacts."""
     entry = spec["heroes"].get(hero) or {}
     if not entry.get("enabled"):
         return []
@@ -505,12 +671,13 @@ def problems(spec, hero, path, before=None):
     empty = [n for n in wanted if heavy[names.index(n)] < 1.0]
     if empty:
         out.append("os sans tissu : " + ", ".join(empty))
+    old = before if isinstance(before, Glb) or not before else Glb(*read_glb(before))
+    out += loose_ends(spec, hero, glb, old)
     clips = {a.get("name", "") for a in glb.gltf.get("animations", [])}
     lost = [c for c in entry.get("whip_clips", []) if c not in clips]
     if lost:
         out.append("whip_clips absents du modèle : " + ", ".join(lost))
-    if before:
-        old = Glb(*read_glb(before))
+    if old:
         was = old.gltf["skins"][0]["joints"]
         same = all({k: v for k, v in old.gltf["nodes"][a].items() if k != "children"} ==
                    {k: v for k, v in glb.gltf["nodes"][b].items() if k != "children"} for a, b in zip(was, joints))
@@ -533,9 +700,10 @@ def main(hero, path):
         return "os d'étoffe déjà présents"
     if len(glb.gltf.get("skins", [])) != 1:
         raise ValueError("un seul squelette attendu")
-    done = Cloth(glb, sheets, base_image(glb), spec["heroes"][hero].get("sleeve")).apply()
+    before = Glb(copy.deepcopy(glb.gltf), glb.bin)
+    done = Cloth(glb, sheets, base_image(glb), spec["heroes"][hero].get("sleeve"), bounds(spec, hero)).apply()
     glb.write(path)
-    wrong = problems(spec, hero, path)
+    wrong = problems(spec, hero, path, before)
     if wrong:
         raise ValueError(" ; ".join(wrong))
     return done
