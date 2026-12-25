@@ -211,7 +211,8 @@ public:
 	/** Alpha : opacité du HUD ; Zoom : taille choisie par le joueur. */
 	void Paint(IBSMenuCanvas& C, float Alpha, float Zoom) const;
 	/** Part montrée du niveau, des ressources et des objets quand rien ne se passe ; un gain les ramène. Les offres restent. */
-	void SetCalm(float Share) { Calm = Share; }
+	/** InStill : part gardée pendant un coup de boss (FBSHudReading::Still), même pour ce qui vient de changer. */
+	void SetCalm(float Share, float InStill) { Calm = Share; Still = InStill; }
 	/** Barres des ennemis, sous le reste du HUD ; elles gardent leur taille. */
 	void PaintFoes(IBSMenuCanvas& C, float Alpha) const;
 
@@ -252,6 +253,7 @@ private:
 	float Shown = 1.f;
 	float SinceLevel = 100.f;
 	float Calm = 1.f;
+	float Still = 1.f;
 	float ShownShare() const;
 	float Clock = 0.f;
 	float SinceOffers = 100.f;

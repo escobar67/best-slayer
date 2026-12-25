@@ -73,6 +73,8 @@ struct BESTSLAYER_API FBSNetToast
 	float AgeS = 0.f;
 	/** Ligne discrète au-dessus de la vie (achat, coffre), sinon grande annonce au centre haut. */
 	bool bSmall = false;
+	/** Rang dans la file d'annonces. */
+	EBSAnnounce Kind = EBSAnnounce::Event;
 	/** Ordre d'arrivée, posé par AddToast : le HUD ne dit chaque annonce qu'une fois. */
 	int32 Serial = 0;
 };

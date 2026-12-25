@@ -316,7 +316,7 @@ void UBSMatchHudWidget::WatchAim(const ABSMatchDirector& D, const UBSMatchHeroRi
 	}
 	// Écart tenu un instant à chaque attaque, puis retour
 	AimSpread = 1.f - FMath::Clamp((Rig->SinceAttack() - Aim.SpreadHoldS) / FMath::Max(Aim.SpreadBackS, 0.01f), 0.f, 1.f);
-	AimTarget = FMath::FInterpConstantTo(AimTarget, bShow && IsFoeAimed(*Rig) ? 1.f : 0.f, Dt, 1.f / FMath::Max(Aim.TargetFadeS, 0.01f));
+	AimTarget = FMath::FInterpConstantTo(AimTarget, bShow && !FBSHudReading::LockOf(GetOwningPlayer(), FVector2f(GetCachedGeometry().GetLocalSize())).bOn && IsFoeAimed(*Rig) ? 1.f : 0.f, Dt, 1.f / FMath::Max(Aim.TargetFadeS, 0.01f));
 }
 
 void UBSMatchHudWidget::WatchMenus()
@@ -587,12 +587,13 @@ void UBSMatchHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTim
 void UBSMatchHudWidget::WatchReading(const ABSMatchDirector& D, float Dt)
 {
 	Reading.Hear(Wave.Banner());
-	const double Now = GetWorld()->GetTimeSeconds();
+	const bool bNamed = Boss.IsValid() && !bBarClosed;
+	if (D.GetToasts().Num() == 0) { HeardToast = 0; } // partie neuve : ses numéros repartent de 1
 	for (const FBSMatchToast& T : D.GetToasts())
 	{
-		if (!T.bBig || T.At > Now || T.At <= HeardToastAt) { continue; }
-		HeardToastAt = T.At;
-		Reading.Say(T.Title, T.Sub, T.Color, static_cast<float>(T.LifeS));
+		if (T.Serial <= HeardToast) { continue; }
+		HeardToast = T.Serial;
+		if (T.bBig) { Reading.Say(T.Title, T.Sub, T.Color, static_cast<float>(T.LifeS), T.Kind, bNamed); }
 	}
 	FBSHudReading::FNow Live;
 	const UBSMatchHeroRig* Rig = D.GetRig();
@@ -607,6 +608,12 @@ void UBSMatchHudWidget::WatchReading(const ABSMatchDirector& D, float Dt)
 	Live.bBusy = D.GetAliveEnemies() > 0 || (Boss.IsValid() && !bBarClosed) || Health.Band() != EBSHpBand::High || HurtAge < 1.f || bBack
 		|| (Left > 0.0 && Left <= 5.0) || D.GetHudStall() != nullptr || !D.GetPrompt().IsEmpty() || Reading.News.IsShowing() || D.IsHeroDown();
 	Live.bHush = Show.Bands > 0.f || Show.CardAge < Show.CardS || D.IsHeroDown() || D.IsOver();
+	Live.bDown = D.IsHeroDown();
+	for (const TWeakObjectPtr<ABSBossBase>& Up : D.GetBosses())
+	{
+		const ABSBossBase* Big = Up.Get();
+		Live.bStrike = Live.bStrike || (Big && FBSHudReading::Strikes(*Big));
+	}
 	Reading.Update(Live, Dt);
 }
 
@@ -678,7 +685,7 @@ int32 UBSMatchHudWidget::PaintAim(const FGeometry& Geo, FSlateWindowElementList&
 			}
 		}
 	}
-	return Reading.PaintFocus(Out, Layer + 2, Geo, Pictures, Mid, HudScale, Around, bReduceMotion, bPhotosensitive);
+	return Reading.PaintFocus(Out, Layer + 2, Geo, Pictures, GetOwningPlayer(), Mid, HudScale, Around, bReduceMotion, bPhotosensitive);
 }
 
 int32 UBSMatchHudWidget::PaintGuides(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const ABSMatchDirector& D) const
@@ -775,16 +782,9 @@ int32 UBSMatchHudWidget::PaintBossShow(const FGeometry& Geo, FSlateWindowElement
 int32 UBSMatchHudWidget::PaintVitals(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer) const
 {
 	using namespace BSHudPaint;
-	FBSRunHudVitals V;
-	V.Share = Health.Ratio();
-	V.Trail = Health.HasTrail() ? Health.TrailRatio() : V.Share;
-	V.Current = Health.ShownCurrent();
-	V.Max = Health.ShownMax();
-	V.bLow = Health.Band() == EBSHpBand::Low;
-	V.Fill = Health.Band() == EBSHpBand::High ? BSRunHudGauges::Whole : MatchTint(V.bLow ? Danger(Palette::HpLow) : Palette::HpMid);
+	FBSRunHudVitals V = FBSRunHudVitals::From(Health, MatchTint(Palette::HpMid), MatchTint(Danger(Palette::HpLow)));
 	V.Heat = Reading.Beat().Heat;
 	V.HeatMax = Reading.Beat().HeatMax;
-	V.Flash = FMath::Max(Health.HealFlash(), Health.HitFlash());
 	if (const ABSMatchDirector* D = Director(); D && D->IsRunning() && D->GetRun().GetState().IsSolo())
 	{
 		// À plusieurs, relèves et retours n'en consomment pas
@@ -838,7 +838,7 @@ int32 UBSMatchHudWidget::PaintSlots(const FGeometry& Geo, FSlateWindowElementLis
 int32 UBSMatchHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const ABSMatchDirector& D, float& OutBottom) const
 {
 	using namespace BSHudPaint;
-	const float A = HudAlpha() * CalmAlpha();
+	float A = HudAlpha() * Reading.Aside();
 	const FVector2f Screen(Geo.GetLocalSize());
 	const float Cx = Screen.X * 0.5f;
 	const FBSMatchState& State = D.GetRun().GetState();
@@ -928,13 +928,17 @@ int32 UBSMatchHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementList&
 	case EBSWaveLineKind::BreakFinal: Line = (D.GetRun().GetFlow().IsBossNext() ? TEXT("Boss") : TEXT("Vague suivante")) + Seconds; break;
 	default: return Layer;
 	}
+	bool bUrgent = false;
+	const FString Event = D.GetEventLine(bUrgent);
+	float Share = 0.f;
+	bool bNear = false;
+	const bool bEscort = D.GetEscort(Share, bNear);
+	A = HudAlpha() * Reading.Goal(L.Seconds > 0 || !Event.IsEmpty() || bEscort);
 	const FSlateFontInfo LineF = Readable(TitleFont, 30.f, S, BasePx);
 	const FVector2f LineSize = TextCentered(Out, Layer, Geo, Cx, 24.f * S, MatchText(Line), LineF,
 		WithAlpha(FMath::Lerp(Palette::Ivory, FLinearColor::White, Wave.LineFlash()), A), 2.f * S);
 	FadedRule(Out, Layer, Geo, FVector2f(Cx, 24.f * S + LineSize.Y + 4.f * S), 260.f * S, FMath::Max(1.f, S), WithAlpha(Palette::Steel, 0.6f * A));
 	float Under = 24.f * S + LineSize.Y + 10.f * S;
-	bool bUrgent = false;
-	const FString Event = D.GetEventLine(bUrgent);
 	if (L.Kind == EBSWaveLineKind::Wave)
 	{
 		FString Counts = FString::FromInt(D.GetAliveEnemies()) + FString(D.GetAliveEnemies() > 1 ? TEXT(" ennemis") : TEXT(" ennemi"));
@@ -945,9 +949,7 @@ int32 UBSMatchHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementList&
 	}
 	if (!Event.IsEmpty()) { Under += BSHudGuides::PaintEvent(Geo, Out, Layer, Under, Event, bUrgent, GuideStyle(S)); }
 	OutBottom = Under;
-	float Share = 0.f;
-	bool bNear = false;
-	if (D.GetEscort(Share, bNear))
+	if (bEscort)
 	{
 		// Trajet du convoi : la jauge monte tant que le joueur reste près, sinon le HUD le rappelle
 		const float Wide = 260.f * S;

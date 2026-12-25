@@ -8,8 +8,8 @@
  * événement et trouvaille passent tous par ici ; aucun texte ne se pose donc sur un autre.
  */
 
-/** Du moins au plus important. */
-enum class EBSAnnounce : uint8 { Gain, Event, Wave, Phase };
+/** Du moins au plus important : gain, événement, vague, phase ou rage d'un boss, réplique (elle répond à ce que tu viens de faire). */
+enum class EBSAnnounce : uint8 { Gain, Event, Wave, Phase, Line };
 
 struct FBSRunHudNews
 {
@@ -39,8 +39,11 @@ public:
 	FBSRunHudNewsTuning Tuning;
 
 	void Say(const FBSRunHudNews& News);
-	/** bHold : une carte-titre, un K.O. ou un écran a la parole ; l'annonce en cours se retire et la file attend. */
-	void Update(bool bHold, float Dt);
+	/**
+	 * bHold : une carte-titre, un K.O. ou un écran a la parole ; l'annonce en cours se retire et la file attend. bAsleep : le
+	 * joueur est à terre, rien ne vieillit. bGrave : un boss frappe ; seules sa phase, sa rage et ses répliques parlent.
+	 */
+	void Update(bool bHold, float Dt, bool bAsleep = false, bool bGrave = false);
 	void Clear();
 
 	bool IsShowing() const { return bShowing; }
@@ -64,7 +67,9 @@ private:
 	/** ≥ 0 : elle s'en va, depuis ce temps. */
 	float Leaving = -1.f;
 	TArray<FOne> Line;
-	void Next();
+	void Next(bool bGrave);
+	/** Celle à l'écran s'efface ; elle reviendra si elle n'a pas eu le temps d'être lue. */
+	void PutOff();
 };
 
 namespace BSRunHudAnnounce

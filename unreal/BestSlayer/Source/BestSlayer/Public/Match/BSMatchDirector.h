@@ -8,6 +8,7 @@
 #include "Match/BSMatchRun.h"
 #include "Progression/BSMutators.h"
 #include "Templates/UniquePtr.h"
+#include "UI/Hud/BSRunHudAnnounce.h"
 #include "Waves/BSMatchFeed.h"
 #include "Waves/BSWaveWorld.h"
 #include "BSMatchDirector.generated.h"
@@ -35,6 +36,10 @@ struct BESTSLAYER_API FBSMatchToast
 	double LifeS = BigLifeS;
 	/** Horloge du monde à l'affichage (s). */
 	double At = 0.0;
+	/** Ce qui passe devant quand plusieurs grandes annonces se suivent (FBSRunHudNewsQueue). */
+	EBSAnnounce Kind = EBSAnnounce::Event;
+	/** Ordre d'arrivée, posé par Say : chaque annonce n'est dite et envoyée qu'une fois. */
+	int32 Serial = 0;
 	/** Ne regarde que le joueur de ce poste (sa transformation, ses esquives) : jamais envoyée aux alliés. */
 	bool bPersonal = false;
 };
@@ -297,9 +302,7 @@ private:
 		UStaticMesh* Model = nullptr);
 	void DropMarks(int32 Group, float FadeS);
 	FVector FloorAt(const FVector2D& Point) const;
-	void Say(const FString& Title, const FString& Sub, const FLinearColor& Color, bool bBig, double LifeS = FBSMatchToast::BigLifeS);
-	/** Réplique d'un boss : grande annonce affichée tout de suite, celles qui attendent passent après. */
-	void SayNow(const FString& Title, const FString& Sub, const FLinearColor& Color);
+	void Say(const FString& Title, const FString& Sub, const FLinearColor& Color, bool bBig, EBSAnnounce Kind = EBSAnnounce::Event, double LifeS = FBSMatchToast::BigLifeS);
 	/** Son d'interface de la partie, sans place dans l'arène. */
 	void Chime(const TCHAR* EventId) const;
 	/** Joue un son de la partie et le dit aux alliés (OnTeamSound). */
@@ -439,4 +442,5 @@ private:
 	int32 Steps = 0;
 	TArray<FMarkEntry> Marks;
 	TArray<FBSMatchToast> Toasts;
+	int32 LastToast = 0;
 };

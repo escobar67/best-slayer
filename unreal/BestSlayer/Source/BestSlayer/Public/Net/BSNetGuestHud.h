@@ -62,6 +62,8 @@ public:
 	bool IsAnnouncing() const { return Reading.News.IsShowing() || Entry.CardAge < Entry.CardS; }
 	/** Part du HUD de progression encore montrée : il s'efface avec le calme. */
 	float CalmAlpha() const { return Reading.Calm.Alpha(); }
+	/** Part gardée pendant un coup de boss : niveau, ressources et objets attendent. */
+	float StillAlpha() const { return Reading.Still(); }
 	FBSRunHudGaugeLayout GaugeLayout() const;
 	bool WantsOfferReserve() const { return bOfferReserve; }
 	void SetCovered(float Share) { Covered = Share; }

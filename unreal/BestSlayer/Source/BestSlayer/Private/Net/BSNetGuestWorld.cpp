@@ -1070,6 +1070,7 @@ void FBSNetGuestWorld::TakeCard(const FBSNetCard& Card, bool bQuiet)
 		Toast.Sub = Form.Sub;
 		Toast.Color = Color;
 		Toast.LifeS = BSNetGuestWorldImpl::FormToastS;
+		Toast.Kind = EBSAnnounce::Gain;
 		AddToast(Toast);
 		if (UBSAudioSubsystem* Audio = World.IsValid() ? World->GetSubsystem<UBSAudioSubsystem>() : nullptr) { Audio->PlayEvent(TEXT("transformation"), FVector::ZeroVector, false); }
 		if (UBSBossStage* Stage = World.IsValid() ? World->GetSubsystem<UBSBossStage>() : nullptr) { Stage->AddShake(BSNetGuestWorldImpl::FormShake); }
@@ -1864,6 +1865,7 @@ void FBSNetGuestWorld::MatchEvent(const FBSNetEvent& Event, bool bLive)
 				return;
 			}
 			Toast.bSmall = !To.bBig;
+			Toast.Kind = static_cast<EBSAnnounce>(To.Rank);
 			PlayWhisper(To.Cue);
 			Toast.Color = FLinearColor::FromSRGBColor(FColor::FromHex(Event.TextAt(3)));
 			Toast.LifeS = FMath::Clamp(Event.NumAt(5), 0.5f, 10.f);

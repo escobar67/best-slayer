@@ -251,7 +251,7 @@ float FBSRunHudBoard::ShownShare() const
 	float Since = FMath::Min(SinceLevel, OverflowAge);
 	for (const FCounter& K : Counters) { Since = FMath::Min(Since, K.Since); }
 	for (const FCounter& K : ItemCounts) { Since = FMath::Min(Since, K.Since); }
-	return FMath::Max(Calm, FMath::Clamp(Tuning.ItemsHoldS - Since, 0.f, 1.f));
+	return FMath::Max(Calm, FMath::Clamp(Tuning.ItemsHoldS - Since, 0.f, 1.f)) * Still;
 }
 
 // --- Dessin ---------------------------------------------------------------------------------------------------------
@@ -384,6 +384,7 @@ void FBSRunHudBoard::PaintOffer(IBSMenuCanvas& C, float X, float Base) const
 {
 	using namespace BSRunHudBoardDetail;
 	if (View.Offers <= 0) { return; }
+	const FBSMenuLayer Aside(C, Still);
 	const bool bInsist = View.Offers >= Tuning.InsistFrom;
 	// Beaucoup d'offres oubliées : un rappel toutes les dix secondes ; sans battement en mode photosensible
 	const float Cycle = FMath::Fmod(Clock, FMath::Max(Tuning.InsistEveryS, 1.f));

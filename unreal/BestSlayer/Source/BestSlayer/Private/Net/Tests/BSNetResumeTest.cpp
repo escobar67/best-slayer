@@ -337,6 +337,13 @@ BS_TEST(FBSNetResumeWhisperTest, "BestSlayer.Net.Resume.Whisper")
 	One.bBig = true;
 	One.Cue = FString();
 	BS_TRUE("réplique de boss à un seul", FBSNetWhisper::From(One.ToText()).bBig && !FBSNetWhisper::From(One.ToText()).IsFor(2));
+	One.Rank = 4;
+	One.Cue = FString(TEXT("boss.vocal"));
+	const FBSNetWhisper Voice = FBSNetWhisper::From(One.ToText());
+	BS_TRUE("le rang de l'annonce voyage avec elle", Voice.Rank == 4 && Voice.Cue == One.Cue && Voice.Slot == 3 && All.Rank == FBSNetWhisper::RankEvent);
+	FBSNetWhisper Rage;
+	Rage.Rank = 3;
+	BS_TRUE("rage du boss, à toute l'équipe", FBSNetWhisper::From(Rage.ToText()).Rank == 3 && FBSNetWhisper::From(Rage.ToText()).IsFor(4) && FBSNetWhisper::From(Rage.ToText()).Cue.IsEmpty());
 	// Texte abîmé : jamais de perte d'une annonce de partie
 	for (const TCHAR* Bad : { TEXT(""), TEXT("small"), TEXT("small:"), TEXT("small:x:"), TEXT("big:3"), TEXT("other") })
 	{

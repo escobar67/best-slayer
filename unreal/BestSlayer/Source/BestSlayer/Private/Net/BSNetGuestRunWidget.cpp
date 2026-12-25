@@ -523,7 +523,7 @@ void UBSNetGuestRunWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 		FillSheet(*World, *PC);
 	}
 	M->SetCovered(SheetShown);
-	Board.SetCalm(M->CalmAlpha());
+	Board.SetCalm(M->CalmAlpha(), M->StillAlpha());
 }
 
 int32 UBSNetGuestRunWidget::NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,

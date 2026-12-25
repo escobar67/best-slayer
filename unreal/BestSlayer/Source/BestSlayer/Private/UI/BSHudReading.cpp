@@ -1,17 +1,20 @@
 #include "UI/BSHudReading.h"
 
 #include "Audio/BSAudioSubsystem.h"
+#include "Bosses/BSBossBase.h"
 #include "Combat/BSHeroCombatComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "Hero/Breche/BSBrecheComponent.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Hero/Common/BSHeroReflexLink.h"
+#include "Hero/Control/BSHeroLockComponent.h"
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Rendering/DrawElements.h"
+#include "UI/Hud/BSLockMarkWidget.h"
 #include "BSHudPaint.h"
 #include "Menus/BSMenuSlateCanvas.h"
 
@@ -75,6 +78,27 @@ FBSRunHudBeat FBSHudReading::BeatOf(const AActor& Hero)
 	return Out;
 }
 
+bool FBSHudReading::Strikes(const ABSBossBase& Boss)
+{
+	return !Boss.IsDead() && (Boss.GetBossState() == EBSBossState::Windup || Boss.GetBossState() == EBSBossState::Active);
+}
+
+FBSLockSpot FBSHudReading::LockOf(const APlayerController* Player, const FVector2f& Size)
+{
+	const APawn* Pawn = Player ? Player->GetPawn() : nullptr;
+	const UBSHeroLockComponent* Held = Pawn ? Pawn->FindComponentByClass<UBSHeroLockComponent>() : nullptr;
+	if (!Held || !Held->IsLocked()) { return FBSLockSpot(); }
+	FVector2f Seen = Size;
+	if (Seen.Y < 1.f)
+	{
+		int32 Wide = 0;
+		int32 Tall = 0;
+		Player->GetViewportSize(Wide, Tall);
+		Seen = FVector2f(static_cast<float>(Wide), static_cast<float>(Tall));
+	}
+	return UBSLockMarkWidget::Spot(*Held, *Player, Seen);
+}
+
 void FBSHudReading::Hear(const FBSBannerState& Banner)
 {
 	if (Banner.Kind == HeardKind && Banner.Wave == HeardWave) { return; }
@@ -101,11 +125,13 @@ void FBSHudReading::Hear(const FBSBannerState& Banner)
 	News.Say(New);
 }
 
-void FBSHudReading::Say(const FString& Title, const FString& Sub, const FLinearColor& Color, float LifeS)
+void FBSHudReading::Say(const FString& Title, const FString& Sub, const FLinearColor& Color, float LifeS, EBSAnnounce Kind, bool bNamed)
 {
 	FBSRunHudNews New;
-	New.Title = Title;
-	New.Sub = Sub;
+	New.Kind = Kind;
+	const bool bAlone = Kind == EBSAnnounce::Line && bNamed && !Sub.IsEmpty();
+	New.Title = bAlone ? Sub : Title;
+	New.Sub = bAlone ? FString() : Sub;
 	New.Color = BSHudReadingDetail::Shown(Color);
 	New.LifeS = LifeS;
 	News.Say(New);
@@ -116,17 +142,21 @@ void FBSHudReading::Update(const FNow& Now, float Dt)
 	Pulse = Now.Hero != nullptr ? BeatOf(*Now.Hero) : FBSRunHudBeat();
 	Focus.Update(Pulse, Now.Ready, Dt);
 	Calm.Update(Now.bBusy, Dt);
-	News.Update(Now.bHush, Dt);
+	News.Update(Now.bHush, Dt, Now.bDown, Now.bStrike);
+	constexpr float StillShare = 0.25f;
+	constexpr float StillInS = 0.12f;
+	constexpr float StillOutS = 0.5f;
+	Quiet = FMath::Clamp(Quiet + (Now.bStrike ? -Dt / StillInS : Dt / StillOutS), StillShare, 1.f);
 	Captions.Update(Dt);
 }
 
-int32 FBSHudReading::PaintFocus(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, UBSMenuTextures* Pictures, const FVector2f& Mid, float Zoom,
-	float Alpha, bool bReduceMotion, bool bPhotosensitive) const
+int32 FBSHudReading::PaintFocus(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, UBSMenuTextures* Pictures, const APlayerController* Player, const FVector2f& Mid,
+	float Zoom, float Alpha, bool bReduceMotion, bool bPhotosensitive) const
 {
 	if (Alpha <= 0.01f) { return Layer; }
 	const float Px = BSHudPaint::Scale1080(Geo);
 	FBSMenuSlateCanvas Canvas(Out, Layer, Geo, Pictures);
-	Focus.Paint(Canvas, Mid.X / Px, Mid.Y / Px, Zoom, Alpha, bReduceMotion, bPhotosensitive);
+	Focus.Paint(Canvas, Mid.X / Px, Mid.Y / Px, Zoom, Alpha, bReduceMotion, bPhotosensitive, LockOf(Player, FVector2f(Geo.GetLocalSize())));
 	return Canvas.LastLayer();
 }
 
@@ -150,11 +180,7 @@ int32 FBSHudReading::PaintCaptions(FSlateWindowElementList& Out, int32 Layer, co
 {
 	const APawn* Pawn = Player ? Player->GetPawn() : nullptr;
 	if (!bCaptions || !Pawn || Captions.Shown().Num() == 0 || Alpha <= 0.01f) { return Layer; }
-	// Les sous-titres s'agrandissent en bloc : leurs plaques et leurs flèches suivent les mots
-	const float K = FMath::Max(Zoom, 0.1f) * BSComfort::Get().TextScale;
 	FBSMenuSlateCanvas Canvas(Out, Layer, Geo, nullptr);
-	const FBSMenuRect Room = BSRunHudGauges::Room(Canvas.Width(), Layout, Zoom);
-	FBSRunHudZoom C(Canvas, K, 0.f, 0.f);
-	Captions.Paint(C, Room.X / K, (Room.Y - 6.f) / K, Pawn->GetActorLocation(), static_cast<float>(Player->GetControlRotation().Yaw), Alpha, IBSMenuCanvas::Height * 0.5f / K);
+	Captions.PaintOver(Canvas, BSRunHudGauges::Room(Canvas.Width(), Layout, Zoom), Zoom, Pawn->GetActorLocation(), static_cast<float>(Player->GetControlRotation().Yaw), Alpha);
 	return Canvas.LastLayer();
 }

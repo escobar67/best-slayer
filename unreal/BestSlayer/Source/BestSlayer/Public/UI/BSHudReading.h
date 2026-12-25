@@ -9,6 +9,7 @@
 #include "UI/Menus/BSTextFit.h"
 
 class AActor;
+class ABSBossBase;
 class APlayerController;
 class FSlateWindowElementList;
 class UBSMenuTextures;
@@ -26,9 +27,14 @@ public:
 
 	/** Rythme et chaleur du héros, quel que soit son kit. */
 	static FBSRunHudBeat BeatOf(const AActor& Hero);
+	/** Ce boss arme ou porte un coup : l'écran se tait pour qu'on l'esquive. */
+	static bool Strikes(const ABSBossBase& Boss);
+	/** Pince posée sur la cible de ce joueur, dans une image de Size pixels ; Size nul : celle de sa fenêtre. */
+	static FBSLockSpot LockOf(const APlayerController* Player, const FVector2f& Size = FVector2f(0.f, 0.f));
 	/** Bannière de vague ou de phase : elle entre dans la file à son début. */
 	void Hear(const FBSBannerState& Banner);
-	void Say(const FString& Title, const FString& Sub, const FLinearColor& Color, float LifeS);
+	/** bNamed : la barre du boss est à l'écran et porte déjà son nom ; une réplique ne le redit pas. */
+	void Say(const FString& Title, const FString& Sub, const FLinearColor& Color, float LifeS, EBSAnnounce Kind, bool bNamed);
 
 	struct FNow
 	{
@@ -40,12 +46,16 @@ public:
 		bool bBusy = true;
 		/** La carte-titre d'un boss ou le K.O. ont la parole. */
 		bool bHush = false;
+		/** À terre : les annonces attendent sans vieillir. */
+		bool bDown = false;
+		/** Un boss arme ou porte un coup : ce qui n'aide pas à l'esquiver s'efface. */
+		bool bStrike = false;
 	};
 	void Update(const FNow& Now, float Dt);
 
-	/** Autour du viseur ; Mid : sa place, en pixels du widget. */
-	int32 PaintFocus(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, UBSMenuTextures* Pictures, const FVector2f& Mid, float Zoom,
-		float Alpha, bool bReduceMotion, bool bPhotosensitive) const;
+	/** Autour du viseur ; Mid : sa place, en pixels du widget ; Player : sa pince, s'il fixe une cible. */
+	int32 PaintFocus(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, UBSMenuTextures* Pictures, const APlayerController* Player, const FVector2f& Mid,
+		float Zoom, float Alpha, bool bReduceMotion, bool bPhotosensitive) const;
 	/** L'annonce en cours, sous TopPx (pixels du widget) ; bSlim : une ligne, pendant un combat. */
 	int32 PaintNews(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, float TopPx, bool bSlim, float Zoom, float Alpha, bool bReduceMotion) const;
 	/** Sons écrits, au-dessus de la lame. */
@@ -54,6 +64,12 @@ public:
 
 	/** Chaleur et crans pour la lame. */
 	const FBSRunHudBeat& Beat() const { return Pulse; }
+	/** Opacité de ce qui se lit plus tard (niveau, ressources, objets, horloge) : au calme et pendant un coup de boss, il s'efface. */
+	float Aside() const { return Calm.Alpha() * Quiet; }
+	/** Part gardée pendant un coup de boss, sans le calme. */
+	float Still() const { return Quiet; }
+	/** Ligne de vague : elle reste tant qu'un compte à rebours, un événement ou une escorte attend le joueur. */
+	float Goal(bool bWaiting) const { return bWaiting ? 1.f : Calm.Alpha(); }
 
 	FBSRunHudCalm Calm;
 	FBSRunHudFocus Focus;
@@ -67,6 +83,7 @@ public:
 
 private:
 	FBSRunHudBeat Pulse;
+	float Quiet = 1.f;
 	EBSBannerKind HeardKind = EBSBannerKind::None;
 	int32 HeardWave = 0;
 };

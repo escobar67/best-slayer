@@ -361,7 +361,7 @@ void UBSNetGuestHudWidget::WatchSight(const FBSNetGuestWorld& World, bool bDown,
 	SightShown = FMath::FInterpConstantTo(SightShown, bAim ? 1.f : 0.f, Dt, 1.f / FMath::Max(Sight.FadeS, 0.01f));
 	if (!Held) { return; }
 	SightSpread = 1.f - FMath::Clamp((Held->SinceAttack() - Sight.SpreadHoldS) / FMath::Max(Sight.SpreadBackS, 0.01f), 0.f, 1.f);
-	SightTarget = FMath::FInterpConstantTo(SightTarget, bAim && IsFoeAimed(*Held) ? 1.f : 0.f, Dt, 1.f / FMath::Max(Sight.TargetFadeS, 0.01f));
+	SightTarget = FMath::FInterpConstantTo(SightTarget, bAim && !FBSHudReading::LockOf(GetOwningPlayer(), FVector2f(GetCachedGeometry().GetLocalSize())).bOn && IsFoeAimed(*Held) ? 1.f : 0.f, Dt, 1.f / FMath::Max(Sight.TargetFadeS, 0.01f));
 }
 
 void UBSNetGuestHudWidget::Shake(float Trauma) const
@@ -555,7 +555,7 @@ void UBSNetGuestHudWidget::WatchReading(const FBSNetGuestWorld& World, bool bDow
 	{
 		if (T.Serial <= HeardToast) { continue; }
 		HeardToast = T.Serial;
-		if (!T.bSmall) { Reading.Say(T.Title, T.Sub, T.Color, T.LifeS); }
+		if (!T.bSmall) { Reading.Say(T.Title, T.Sub, T.Color, T.LifeS, T.Kind, Foe.IsValid() && !bBarClosed); }
 	}
 	FBSHudReading::FNow Live;
 	const UBSMatchHeroRig* Held = World.GetRig();
@@ -569,6 +569,8 @@ void UBSNetGuestHudWidget::WatchReading(const FBSNetGuestWorld& World, bool bDow
 	Live.bBusy = Now.Alive > 0 || (Foe.IsValid() && !bBarClosed) || Health.Band() != EBSHpBand::High || Now.HurtAgeS < 1.f || bBack
 		|| (Now.Countdown > 0.f && Now.Countdown <= 5.f) || Now.Shop.bOpen || !Now.Shop.Prompt.IsEmpty() || Reading.News.IsShowing() || bDown;
 	Live.bHush = Entry.Bands > 0.f || Entry.CardAge < Entry.CardS || bDown || Now.bEnded;
+	Live.bDown = bDown;
+	Live.bStrike = Foe.IsValid() && FBSHudReading::Strikes(*Foe);
 	Reading.Update(Live, Dt);
 }
 
@@ -640,7 +642,7 @@ int32 UBSNetGuestHudWidget::PaintSight(const FGeometry& Geo, FSlateWindowElement
 			}
 		}
 	}
-	return Reading.PaintFocus(Out, Layer + 2, Geo, Pictures, Mid, HudScale, Around, bReduceMotion, bPhotosensitive);
+	return Reading.PaintFocus(Out, Layer + 2, Geo, Pictures, GetOwningPlayer(), Mid, HudScale, Around, bReduceMotion, bPhotosensitive);
 }
 
 int32 UBSNetGuestHudWidget::PaintThreats(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S) const
@@ -800,16 +802,9 @@ int32 UBSNetGuestHudWidget::PaintGauges(const FGeometry& Geo, FSlateWindowElemen
 {
 	using namespace BSHudPaint;
 	using namespace BSNetGuestHudImpl;
-	FBSRunHudVitals V;
-	V.Share = Health.Ratio();
-	V.Trail = Health.HasTrail() ? Health.TrailRatio() : V.Share;
-	V.Current = Health.ShownCurrent();
-	V.Max = Health.ShownMax();
-	V.bLow = Health.Band() == EBSHpBand::Low;
-	V.Fill = Health.Band() == EBSHpBand::High ? BSRunHudGauges::Whole : Tint(V.bLow ? Danger(Palette::HpLow) : Palette::HpMid);
+	FBSRunHudVitals V = FBSRunHudVitals::From(Health, Tint(Palette::HpMid), Tint(Danger(Palette::HpLow)));
 	V.Heat = Reading.Beat().Heat;
 	V.HeatMax = Reading.Beat().HeatMax;
-	V.Flash = FMath::Max(Health.HealFlash(), Health.HitFlash());
 	TArray<FBSRunHudSlot> Row;
 	for (int32 I = 0; I < CellCount; ++I)
 	{
@@ -960,7 +955,7 @@ int32 UBSNetGuestHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementLi
 	using namespace BSHudPaint;
 	using namespace BSNetGuestHudImpl;
 	const FBSNetGuestBoard& Now = World.GetBoard();
-	const float A = HudAlpha() * CalmAlpha();
+	float A = HudAlpha() * Reading.Aside();
 	const FVector2f Screen(Geo.GetLocalSize());
 	const float Cx = Screen.X * 0.5f;
 	const float Right = Screen.X - 40.f * S;
@@ -987,6 +982,8 @@ int32 UBSNetGuestHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementLi
 	case EBSWaveLineKind::BreakFinal: Line = FString(Now.bBossNext || L.Kind == EBSWaveLineKind::BreakFinal ? TEXT("Boss") : TEXT("Vague suivante")) + Seconds; break;
 	default: return Layer;
 	}
+	const FBSNetPlace* Timed = Now.Places.FindByPredicate([](const FBSNetPlace& P) { return P.Seconds >= 0.f; });
+	A = HudAlpha() * Reading.Goal(L.Seconds > 0 || Timed || Now.Escort >= 0);
 	const FSlateFontInfo LineF = Readable(TitleFont, 30.f, S, BasePx);
 	const FVector2f LineSize = TextCentered(Out, Layer, Geo, Cx, 24.f * S, Say(Line), LineF, WithAlpha(FMath::Lerp(Palette::Ivory, FLinearColor::White, Wave.LineFlash()), A), 2.f * S);
 	FadedRule(Out, Layer, Geo, FVector2f(Cx, 24.f * S + LineSize.Y + 4.f * S), 260.f * S, FMath::Max(1.f, S), WithAlpha(Palette::Steel, 0.6f * A));
@@ -999,7 +996,6 @@ int32 UBSNetGuestHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementLi
 		TextCentered(Out, Layer, Geo, Cx, Under, Say(Counts), Readable(BodyFont, 18.f, S, BasePx), WithAlpha(Palette::TextDim, A));
 		OutBottom = Under + Row(28.f) * S;
 	}
-	const FBSNetPlace* Timed = Now.Places.FindByPredicate([](const FBSNetPlace& P) { return P.Seconds >= 0.f; });
 	if (Timed)
 	{
 		OutBottom += BSHudGuides::PaintEvent(Geo, Out, Layer, OutBottom, BSMatchPlay::EventLine(Timed->Title, Timed->Seconds), Timed->Seconds <= BSMatchPlay::EventUrgentS, GuideStyle(S));

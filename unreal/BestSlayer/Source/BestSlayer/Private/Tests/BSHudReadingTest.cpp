@@ -133,6 +133,40 @@ BS_TEST(FBSHudNewsTest, "BestSlayer.Interface.OneAnnouncementAtATime")
 	Run(Q, 7.f, true);
 	Run(Q, 0.2f);
 	BS_FALSE("trop vieille : oubliée", Q.IsShowing());
+	// À terre : rien ne vieillit, l'annonce attend le retour
+	Q.Say(News(EBSAnnounce::Event, TEXT("Le marchand arrive")));
+	for (int32 I = 0; I < 60 * 12; ++I) { Q.Update(true, Frame, true); }
+	Run(Q, 0.2f);
+	BS_TRUE("douze secondes au sol : l'annonce est dite au retour", Q.IsShowing() && Q.Current().Title == FString(TEXT("Le marchand arrive")));
+	// Réplique du boss : elle répond à une esquive, elle n'attend pas la fin d'un événement
+	Q.Say(News(EBSAnnounce::Line, TEXT("« Toujours à droite. »")));
+	Run(Q, 0.4f);
+	BS_TRUE("la réplique est là en moins d'une demi-seconde", Q.Current().Title == FString(TEXT("« Toujours à droite. »")));
+	Q.Clear();
+	// Rang par rang, le moins important toujours en dernier
+	for (const EBSAnnounce Kind : {EBSAnnounce::Gain, EBSAnnounce::Event, EBSAnnounce::Phase, EBSAnnounce::Line}) { Q.Say(News(Kind, *FString::FromInt(static_cast<int32>(Kind)))); }
+	FString Told;
+	for (int32 I = 0; I < 60 * 9; ++I)
+	{
+		Q.Update(false, Frame);
+		if (Q.IsShowing() && !Told.Contains(Q.Current().Title)) { Told += Q.Current().Title; }
+	}
+	BS_TRUE("réplique, rage, événement, gain", Told == FString(TEXT("4310")));
+	Q.Clear();
+	// Le boss frappe : l'événement à l'écran se retire, revient ensuite ; la rage, elle, passe
+	Q.Say(News(EBSAnnounce::Event, TEXT("Convoi")));
+	Run(Q, 0.4f);
+	for (int32 I = 0; I < 60; ++I) { Q.Update(false, Frame, false, true); }
+	BS_FALSE("un coup se prépare : silence", Q.IsShowing());
+	Q.Say(News(EBSAnnounce::Phase, TEXT("Le boss enrage")));
+	for (int32 I = 0; I < 12; ++I) { Q.Update(false, Frame, false, true); }
+	BS_TRUE("sauf sa rage", Q.IsShowing() && Q.Current().Title == FString(TEXT("Le boss enrage")));
+	Q.Clear();
+	Q.Say(News(EBSAnnounce::Event, TEXT("Convoi")));
+	Run(Q, 0.4f);
+	for (int32 I = 0; I < 60; ++I) { Q.Update(false, Frame, false, true); }
+	Run(Q, 0.2f);
+	BS_TRUE("coup passé : l'événement non lu revient", Q.IsShowing() && Q.Current().Title == FString(TEXT("Convoi")));
 	BS_PASS;
 }
 
@@ -349,6 +383,23 @@ BS_TEST(FBSTextSizeTest, "BestSlayer.Interface.TextGrowsWithoutBeingCut")
 	FBSTextFit::FMemory First;
 	FBSTextFit::Run(Plain, 1.f, false, First, Panel);
 	BS_NEAR("à 100 %, rien ne change", Plain.Lines[1].Px, 20.f, 0.001f);
+	// L'option change, puis la place revient : la mémoire de l'écran se refait
+	FCounter Again;
+	FBSTextFit::Run(Again, 1.5f, false, First, Panel);
+	BS_NEAR("option changée en jeu : vue tout de suite", Again.Lines[0].Px, 30.f, 0.01f);
+	FBSTextFit::FMemory Tight = First;
+	Tight.Spread = 0.f;
+	for (int32 I = 0; I < FBSTextFit::RetryAfter; ++I) { FCounter Later; FBSTextFit::Run(Later, 1.5f, false, Tight, Panel); }
+	BS_NEAR("place revenue : l'écran s'écarte de nouveau", Tight.Spread, 1.f, 0.001f);
+	// Deux mots d'une même ligne gardent une espace
+	FCounter Row;
+	FBSTextFit::FMemory Side;
+	FBSTextFit::Run(Row, 1.5f, false, Side, [&Style](IBSMenuCanvas& X)
+	{
+		X.Text(100.f, 140.f, TEXT("Maîtrise"), Style);
+		X.Text(200.f, 140.f, TEXT("Rang 3"), Style);
+	});
+	BS_TRUE("« Maîtrise » et « Rang 3 » ne se collent pas", Row.Lines[1].X - Row.Lines[0].X - Row.Lines[0].W >= 8.f);
 	BS_PASS;
 }
 
@@ -376,7 +427,15 @@ BS_TEST(FBSKeyGlyphTest, "BestSlayer.Interface.KeysAreDrawnForTheDevice")
 	BS_TRUE("et dans une phrase", BSKeyGlyph::Spoken(TEXT("A"), BSKeyGlyph::EPad::Yes) == FString(TEXT("Croix")));
 	BS_TRUE("au clavier, A reste une touche", Words(TEXT("A"), BSKeyGlyph::EPad::No) == FString(TEXT("A")) && BSKeyGlyph::Spoken(TEXT("A"), BSKeyGlyph::EPad::No) == FString(TEXT("A")));
 	BS_TRUE("un clic est une souris, sans mot", Words(TEXT("Clic droit"), BSKeyGlyph::EPad::No).IsEmpty());
+	Now.KeyArt = EBSKeyArt::Switch;
+	BSComfort::Set(Now);
+	BS_TRUE("Switch : B en bas, A à droite, ZR à la gâchette", Words(TEXT("A"), BSKeyGlyph::EPad::Yes) == FString(TEXT("B")) && Words(TEXT("B"), BSKeyGlyph::EPad::Yes) == FString(TEXT("A")) && Words(TEXT("RT"), BSKeyGlyph::EPad::Yes) == FString(TEXT("ZR")));
+	BS_TRUE("et dans une phrase", BSKeyGlyph::Spoken(TEXT("Y"), BSKeyGlyph::EPad::Yes) == FString(TEXT("X")) && BSKeyGlyph::Spoken(TEXT("Start"), BSKeyGlyph::EPad::Yes) == FString(TEXT("+")));
 	Now.KeyArt = EBSKeyArt::Auto;
+	Now.bSwitchPad = true;
+	BSComfort::Set(Now);
+	BS_TRUE("Switch reconnue à son nom", BSComfort::IsSwitch() && BSComfort::IsSwitchName(TEXT("Nintendo Switch Pro Controller")) && !BSComfort::IsSwitchName(TEXT("DualSense Wireless Controller")));
+	Now.bSwitchPad = false;
 	Now.bSonyPad = true;
 	BSComfort::Set(Now);
 	BS_TRUE("choix automatique : la manette branchée", BSComfort::IsSony());
@@ -386,6 +445,52 @@ BS_TEST(FBSKeyGlyphTest, "BestSlayer.Interface.KeysAreDrawnForTheDevice")
 	BS_TRUE("manette en main", Words(TEXT("A"), BSKeyGlyph::EPad::Current).IsEmpty());
 	BSKeyGlyph::SetPadShown(false);
 	BS_TRUE("clavier en main", Words(TEXT("A"), BSKeyGlyph::EPad::Current) == FString(TEXT("A")));
+	BS_PASS;
+}
+
+BS_TEST(FBSLockTongsTest, "BestSlayer.Interface.PinceEtViseur")
+{
+	// Trait d'esquive et icône d'une capacité : jamais sous la pince, à toute taille, ouverte ou non, viseur haut ou bas
+	for (const float Zoom : {0.8f, 1.f, 1.3f})
+	{
+		for (float Base = 26.f; Base <= 62.f; Base += 4.f)
+		{
+			for (const float Aim : {540.f, 720.f})
+			{
+				for (const float Off : {-90.f, -30.f, 0.f, 30.f, 90.f})
+				{
+					FBSLockSpot Spot;
+					Spot.bOn = true;
+					Spot.X = 960.f + Off * 0.5f;
+					Spot.Y = Aim + Off;
+					Spot.R = Base * Zoom;
+					const FBSRunHudFocus::FSeats Seat = FBSRunHudFocus::Seats(960.f, Aim, Zoom, Spot);
+					for (const float Open : {0.f, 0.3f, 0.55f, 0.9f, 1.f})
+					{
+						for (const bool bLong : {false, true})
+						{
+							const FBSLockMark::FJaw Jaw = FBSLockMark::Jaw(bLong, Spot.R, Open, FBSLockMark::RimPx);
+							for (int32 I = 0; I < Jaw.Inner.Num(); ++I)
+							{
+								for (const FVector2D& P : {Jaw.Inner[I], Jaw.Outer[I]})
+								{
+									const FBSMenuPoint At{Spot.X + static_cast<float>(P.X), Spot.Y + static_cast<float>(P.Y)};
+									const FBSMenuRect Dash = Seat.Dash.Grow(4.f);
+									const FBSMenuRect Icon = Seat.Icon.Grow(4.f);
+									BS_FALSE("la pince ne touche pas le trait d'esquive", At.X > Dash.X && At.X < Dash.Right() && At.Y > Dash.Y && At.Y < Dash.Bottom());
+									BS_FALSE("ni l'icône", At.X > Icon.X && At.X < Icon.Right() && At.Y > Icon.Y && At.Y < Icon.Bottom());
+								}
+							}
+						}
+					}
+					BS_TRUE("le trait et l'icône restent près du regard", Seat.Dash.Y - Aim < 300.f && FMath::Abs(Seat.Icon.X - 960.f) < 300.f);
+				}
+			}
+		}
+	}
+	BS_TRUE("sans pince : places d'origine", FBSRunHudFocus::Seats(960.f, 540.f, 1.f, FBSLockSpot()).Dash.Y < 582.f);
+	BS_TRUE("rythme : ouverte avant l'impact, serrée à la fin", FBSLockMark::BeatOpening(1.f, 1.f, 0.f, false) > 0.5f && FBSLockMark::BeatOpening(1.f, 0.f, 0.f, false) == 0.f);
+	BS_TRUE("mouvements réduits : elle reste en place", FBSLockMark::BeatOpening(1.f, 1.f, 1.f, true) == 0.f);
 	BS_PASS;
 }
 

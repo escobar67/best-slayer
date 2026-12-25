@@ -17,18 +17,17 @@ void FBSRunHudNewsQueue::Say(const FBSRunHudNews& News)
 	int32 At = 0;
 	while (At < Line.Num() && static_cast<int32>(Line[At].News.Kind) >= static_cast<int32>(News.Kind)) { ++At; }
 	Line.Insert(New, At);
-	if (bShowing && Leaving < 0.f && static_cast<int32>(News.Kind) > static_cast<int32>(Now.News.Kind))
-	{
-		// Plus important : l'autre s'efface tout de suite, et revient si elle n'a pas eu le temps d'être lue
-		Leaving = 0.f;
-		if (Age < Tuning.ReadS)
-		{
-			FOne Again = Now;
-			int32 Place = 1;
-			while (Place < Line.Num() && static_cast<int32>(Line[Place].News.Kind) > static_cast<int32>(Again.News.Kind)) { ++Place; }
-			Line.Insert(Again, Place);
-		}
-	}
+	// Plus important : l'autre s'efface tout de suite
+	if (bShowing && Leaving < 0.f && static_cast<int32>(News.Kind) > static_cast<int32>(Now.News.Kind)) { PutOff(); }
+}
+
+void FBSRunHudNewsQueue::PutOff()
+{
+	Leaving = 0.f;
+	if (Age >= Tuning.ReadS) { return; }
+	int32 Place = 0;
+	while (Place < Line.Num() && static_cast<int32>(Line[Place].News.Kind) > static_cast<int32>(Now.News.Kind)) { ++Place; }
+	Line.Insert(Now, Place);
 }
 
 void FBSRunHudNewsQueue::Clear()
@@ -38,9 +37,9 @@ void FBSRunHudNewsQueue::Clear()
 	Leaving = -1.f;
 }
 
-void FBSRunHudNewsQueue::Next()
+void FBSRunHudNewsQueue::Next(bool bGrave)
 {
-	bShowing = Line.Num() > 0;
+	bShowing = Line.Num() > 0 && (!bGrave || Line[0].News.Kind >= EBSAnnounce::Phase);
 	Leaving = -1.f;
 	Age = 0.f;
 	if (!bShowing) { return; }
@@ -48,21 +47,24 @@ void FBSRunHudNewsQueue::Next()
 	Line.RemoveAt(0);
 }
 
-void FBSRunHudNewsQueue::Update(bool bHold, float Dt)
+void FBSRunHudNewsQueue::Update(bool bHold, float Dt, bool bAsleep, bool bGrave)
 {
 	for (int32 I = Line.Num() - 1; I >= 0; --I)
 	{
-		Line[I].WaitedS += Dt;
+		// Des annonces du même rang passent à la suite : attendre sa sœur ne la périme pas
+		if (!bAsleep && !(bShowing && !bHold && Line[I].News.Kind == Now.News.Kind)) { Line[I].WaitedS += Dt; }
 		if (Line[I].WaitedS > Tuning.StaleS) { Line.RemoveAt(I); }
 	}
 	if (bShowing)
 	{
 		Age += Dt;
 		if (Leaving >= 0.f) { Leaving += Dt; }
+		else if (bGrave && !bHold && Now.News.Kind < EBSAnnounce::Phase) { PutOff(); }
+		else if (bAsleep) { PutOff(); }
 		else if (bHold || Age >= Now.News.LifeS - Tuning.OutS || (Line.Num() > 0 && Age >= Tuning.BusyS)) { Leaving = 0.f; }
 		if (Leaving >= Tuning.OutS) { bShowing = false; }
 	}
-	if (!bShowing && !bHold) { Next(); }
+	if (!bShowing && !bHold) { Next(bGrave); }
 }
 
 float FBSRunHudNewsQueue::Alpha() const
