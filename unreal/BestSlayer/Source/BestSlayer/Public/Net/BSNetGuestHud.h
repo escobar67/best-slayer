@@ -65,6 +65,8 @@ public:
 	/** Part gardée pendant un coup de boss : niveau, ressources et objets attendent. */
 	float StillAlpha() const { return Reading.Still(); }
 	FBSRunHudGaugeLayout GaugeLayout() const;
+	/** Plaques du haut de l'écran, que les barres d'ennemis laissent libres. */
+	const TArray<FBSMenuRect>& TopPlates() const { return Reading.TopPlates(); }
 	bool WantsOfferReserve() const { return bOfferReserve; }
 	void SetCovered(float Share) { Covered = Share; }
 

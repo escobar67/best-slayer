@@ -171,16 +171,25 @@ int32 FBSHudReading::PaintFocus(FSlateWindowElementList& Out, int32 Layer, const
 
 int32 FBSHudReading::PaintNews(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, float TopPx, bool bSlim, float Zoom, float Alpha, bool bReduceMotion) const
 {
+	Plates.Reset();
+	if (bSlim && TopPx > 0.f)
+	{
+		const float Px = BSHudPaint::Scale1080(Geo);
+		const FBSMenuRect Bar = FBSRunHudBoss().Bar(static_cast<float>(Geo.GetLocalSize().X) / Px, FMath::Max(Zoom, 0.1f));
+		Plates.Add(FBSMenuRect{Bar.X, 0.f, Bar.W, TopPx / Px});
+	}
 	if (!News.IsShowing() || Alpha <= 0.01f) { return Layer; }
 	const FBSComfort Comfort = BSComfort::Get();
 	const float K = FMath::Max(Zoom, 0.1f);
+	FBSMenuRect Plate;
 	const float From = TopPx / BSHudPaint::Scale1080(Geo) / K;
 	FBSMenuSlateCanvas Canvas(Out, Layer, Geo, nullptr);
 	FBSTextFit::Run(Canvas, Comfort.TextScale, Comfort.bContrast, Said, [&](IBSMenuCanvas& C)
 	{
 		FBSRunHudZoom High(C, K, 0.f, 0.f);
-		BSRunHudAnnounce::Paint(High, News, From, bSlim, Alpha, bReduceMotion);
+		BSRunHudAnnounce::Paint(High, News, From, bSlim, Alpha, bReduceMotion, &Plate);
 	});
+	if (Plate.W > 0.f) { Plates.Add(FBSMenuRect{Plate.X * K, Plate.Y * K, Plate.W * K, Plate.H * K}); }
 	return Canvas.LastLayer();
 }
 

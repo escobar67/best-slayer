@@ -358,6 +358,7 @@ void UBSRunHudWidget::FillView(const ABSMatchDirector& D, const ABSMatchPlayerCo
 		const FBSRunHudGaugeLayout L = M->GaugeLayout();
 		View.bReduceMotion = L.bReduceMotion;
 		View.bPhotosensitive = L.bPhotosensitive;
+		View.Shut = M->TopPlates();
 	}
 	FillAllies(Progress);
 	FillFoes(D, PC);

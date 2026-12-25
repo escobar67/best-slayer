@@ -63,6 +63,8 @@ public:
 		float Zoom, float Alpha, bool bReduceMotion, bool bPhotosensitive) const;
 	/** L'annonce en cours, sous TopPx (pixels du widget) ; bSlim : une ligne, pendant un combat. */
 	int32 PaintNews(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, float TopPx, bool bSlim, float Zoom, float Alpha, bool bReduceMotion) const;
+	/** Plaques du haut à la dernière image (base 1080) : la colonne du boss ou de la vague, puis l'annonce. */
+	const TArray<FBSMenuRect>& TopPlates() const { return Plates; }
 	/** Sons écrits, au-dessus de la lame. */
 	int32 PaintCaptions(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, const APlayerController* Player, const FBSRunHudGaugeLayout& Layout,
 		float Zoom, float Alpha) const;
@@ -96,6 +98,7 @@ public:
 private:
 	FBSRunHudBeat Pulse;
 	float Quiet = 1.f;
+	mutable TArray<FBSMenuRect> Plates;
 	EBSBannerKind HeardKind = EBSBannerKind::None;
 	int32 HeardWave = 0;
 };

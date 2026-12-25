@@ -54,6 +54,8 @@ struct FBSFoeBarsTuning
 	/** Vide entre deux barres, et montée au plus avant de céder la place (px). */
 	float GapPx = 5.f;
 	float LiftPx = 48.f;
+	/** Descente au plus pour rester sous une plaque du haut de l'écran (barre du boss, annonce, alliés). */
+	float DuckPx = 90.f;
 	float FadeS = 0.12f;
 	/** Écart au viseur qui compte encore comme visé (px). */
 	float AimPx = 14.f;
@@ -81,7 +83,7 @@ public:
 		float Veil = 1.f;
 		/** Opacité d'une barre choisie ou qui s'en va. */
 		float Fade = 0.f;
-		/** Montée pour ne pas toucher une voisine (px). */
+		/** Montée pour ne pas toucher une voisine (px) ; négative : descendue sous une plaque du HUD. */
 		float Lift = 0.f;
 		bool bSeen = false;
 		bool bPicked = false;
@@ -91,8 +93,8 @@ public:
 
 	void Configure(const FBSFoeBarsTuning& In) { Tuning = In; }
 	void Restart() { Bars.Reset(); }
-	/** Hero : héros à l'écran ; Reticle : viseur (négatif : aucun). */
-	void Update(const TArray<FBSRunHudFoe>& Foes, const FBSMenuRect& Hero, const FBSMenuPoint& Reticle, float Dt);
+	/** Hero : héros à l'écran ; Reticle : viseur (négatif : aucun) ; Shut : plaques du HUD posées par-dessus, qu'aucune barre ne touche. */
+	void Update(const TArray<FBSRunHudFoe>& Foes, const FBSMenuRect& Hero, const FBSMenuPoint& Reticle, float Dt, const TArray<FBSMenuRect>& Shut = {});
 	void Paint(IBSMenuCanvas& C, float Alpha, bool bPhotosensitive) const;
 	/** Opacité de la barre d'un ennemi : elle s'efface quand elle couvre le héros. */
 	float Veil(uint32 Key) const;
@@ -105,7 +107,7 @@ public:
 
 private:
 	FBSMenuRect Rest(const FBSRunHudFoe& F) const;
-	void Choose(const FBSMenuPoint& Reticle, float Dt);
+	void Choose(const FBSMenuPoint& Reticle, float Dt, const TArray<FBSMenuRect>& Shut);
 
 	FBSFoeBarsTuning Tuning;
 	TArray<FBar> Bars;

@@ -835,6 +835,7 @@ void UBSPvpHudWidget::ReadMonsters(FBSPvpVitalsFrame& Out, float Dt)
 	const FBSFoeBarsSight Sight(GetOwningPlayer(), BaseWidth);
 	if (!Sight.IsValid()) { return; }
 	Out.Reticle = Sight.Reticle();
+	Out.ScreenW = BaseWidth;
 	if (const ACharacter* Body = Cast<ACharacter>(Me); Body && !Out.bDown) { Out.Hero = Sight.Hero(*Body, HeroTallM, HeroWideM); }
 	// Seulement la moitié où se tient le héros : les vies de l'autre côté du mur se liraient à travers lui
 	const double Side = BSWaveWorld::ToArena(Me->GetActorLocation(), D->GetActorLocation()).X;

@@ -241,6 +241,7 @@ BS_TEST(FBSPvpCrowdTest, "BestSlayer.PvP.FouleLisible")
 		F.Monsters = BSCrowdField::Foes(W);
 		F.Hero = FBSMenuRect{W * 0.5f - 96.f, 540.f, 136.f, 440.f};
 		F.Reticle = FBSMenuPoint{W * 0.5f, 540.f};
+		F.ScreenW = W;
 		for (int32 I = 0; I < F.Monsters.Num(); I += 6)
 		{
 			F.Monsters[I].bSent = true;

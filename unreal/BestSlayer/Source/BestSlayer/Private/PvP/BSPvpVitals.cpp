@@ -12,6 +12,9 @@ namespace BSPvpVitalsImpl
 	constexpr EBSMenuFont Number = EBSMenuFont::Number;
 	const FBSMenuColor Steel = FBSMenuColor::Hex(0x9EC6CE);
 	constexpr float HurtLifeS = 0.9f;
+	/** Partage et horloge, sous la barre du boss. */
+	constexpr float ClockHalfW = 120.f;
+	constexpr float ClockH = 62.f;
 	FBSMenuColor Black(float A) { return FBSMenuColor{0.f, 0.f, 0.f, A}; }
 	FBSMenuColor White(float A) { return FBSMenuColor{1.f, 1.f, 1.f, A}; }
 
@@ -112,6 +115,14 @@ void FBSPvpVitals::Update(float Dt, const FBSPvpVitalsFrame& InFrame)
 	Seen.Foes = InFrame.Monsters;
 	Seen.Hero = InFrame.bDown ? FBSMenuRect{} : InFrame.Hero;
 	Seen.Reticle = InFrame.bDown ? FBSMenuPoint{-1.f, -1.f} : InFrame.Reticle;
+	if (InFrame.bBoss)
+	{
+		const FBSRunHudBoss Bar;
+		const FBSMenuRect Life = Bar.Bar(InFrame.ScreenW, 1.f);
+		const float Foot = Bar.Bottom(1.f) + 8.f;
+		Seen.Shut.Add(FBSMenuRect{Life.X, 0.f, Life.W, Foot});
+		Seen.Shut.Add(FBSMenuRect{InFrame.ScreenW * 0.5f - ClockHalfW, Foot, 2.f * ClockHalfW, ClockH});
+	}
 	Seen.bQuiet = InFrame.bSendsOpen || InFrame.bDown || InFrame.bQuitAsk;
 	Seen.bFight = true;
 	Seen.bReduceMotion = bReduceMotion;

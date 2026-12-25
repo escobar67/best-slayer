@@ -1792,6 +1792,26 @@ BS_TEST(FBSRunHudScenesTest, "BestSlayer.Interface.ScenesStayClear")
 					if (F.bElite) { F.Title = BSLangue::Upper(F.Key % 2 == 0 ? BS_TR("Rapide") + TEXT(" · ") + BS_TR("Blindé") : BS_TR("Parasite")); }
 				}
 				V.Reticle = {Mid, 540.f};
+				FBSRunHudNewsQueue Queue;
+				FBSRunHudNews News;
+				News.Kind = bBoss ? EBSAnnounce::Line : EBSAnnounce::Wave;
+				News.Title = bBoss ? BS_SAMPLE("« Tu esquives toujours à gauche. »", "“You always dodge left.”") : BS_SAY("VAGUE %d", 7);
+				News.Sub = bBoss ? FString() : BS_TR("Dernière vague avant le boss !");
+				News.Color = BSMenuTint::Ink;
+				Queue.Say(News);
+				Queue.Update(false, 0.f);
+				Queue.Update(false, 0.7f);
+				// Les plaques du haut, comme FBSHudReading les relève : les barres d'ennemis passent dessous
+				const float Top = bBoss ? FBSRunHudBoss().Bottom(1.f) + 12.f : 60.f;
+				{
+					const FBSMenuRect Life = FBSRunHudBoss().Bar(W, 1.f);
+					FBSMenuRect Plate;
+					FRecorder Draft(W);
+					FBSTextFit::FMemory Kept;
+					FBSTextFit::Run(Draft, TextScale, false, Kept, [&](IBSMenuCanvas& X) { BSRunHudAnnounce::Paint(X, Queue, Top, true, 1.f, false, &Plate); });
+					BS_TRUE("plaque relevée", Plate.W > 200.f && Plate.Y >= Top - 0.1f);
+					V.Shut = {FBSMenuRect{Life.X, 0.f, Life.W, Top}, Plate};
+				}
 				FBSRunHudBoard B;
 				B.Configure(Tuned, World().Menu.Texts);
 				for (int32 I = 0; I < 300; ++I) { B.Update(V, 0.016f); }
@@ -1799,6 +1819,19 @@ BS_TEST(FBSRunHudScenesTest, "BestSlayer.Interface.ScenesStayClear")
 				for (FBSRunHudFoe& F : V.Foes) { F.Health = FMath::Max(F.Health - (F.Near > 0.6f ? 0.14f : 0.f), 0.05f); }
 				for (int32 I = 0; I < 20; ++I) { B.Update(V, 0.016f); }
 				if (bBoss) { B.SetCalm(1.f, 0.25f); } // le boss frappe : le reste se tait
+
+				for (const FBSFoeBars::FBar& One : B.FoeBars().All())
+				{
+					if (One.Fade <= 0.f) { continue; }
+					const FBSMenuRect Mine = B.FoeBars().Place(One);
+					const FBSMenuRect Said = B.FoeBars().NameRoom(One);
+					for (const FBSMenuRect& S : V.Shut)
+					{
+						const auto Under = [&S](const FBSMenuRect& R) { return R.W > 0.f && R.X < S.Right() && S.X < R.Right() && R.Y < S.Bottom() - 1.f && S.Y < R.Bottom(); };
+						BS_FALSE("aucune barre ni nom sous une plaque du HUD", Under(Mine) || Under(Said));
+					}
+					if (One.Foe.bElite) { BS_TRUE("l'Élite garde sa barre", One.bPicked); }
+				}
 
 				FBSRunHudVitals Life;
 				Life.Share = bBoss ? 0.43f : 0.62f;
@@ -1827,16 +1860,6 @@ BS_TEST(FBSRunHudScenesTest, "BestSlayer.Interface.ScenesStayClear")
 				Focus.Update(Beat, Before, 0.05f);
 				for (int32 I = 0; I < 6; ++I) { Focus.Update(Beat, After, 0.03f); }
 
-				FBSRunHudNewsQueue Queue;
-				FBSRunHudNews News;
-				News.Kind = bBoss ? EBSAnnounce::Line : EBSAnnounce::Wave;
-				News.Title = bBoss ? BS_SAMPLE("« Tu esquives toujours à gauche. »", "“You always dodge left.”") : BS_SAY("VAGUE %d", 7);
-				News.Sub = bBoss ? FString() : BS_TR("Dernière vague avant le boss !");
-				News.Color = BSMenuTint::Ink;
-				Queue.Say(News);
-				Queue.Update(false, 0.f);
-				Queue.Update(false, 0.7f);
-
 				FBSRunHudCaptions Caps;
 				Caps.Load(TArray<FBSRunHudCaptions::FWord>{{TEXT("a"), bBoss ? BS_TR("Le Contremaître charge") : BS_TR("Une mèche brûle"), 3}, {TEXT("b"), BS_TR("Un tir part"), 1}});
 				Caps.Hear(TEXT("a"), bBoss ? FVector(800.0, 0.0, 0.0) : FVector(-100.0, -600.0, 0.0), true);
@@ -1855,7 +1878,6 @@ BS_TEST(FBSRunHudScenesTest, "BestSlayer.Interface.ScenesStayClear")
 				FBSTextFit::Run(C, TextScale, false, OnBoard, [&](IBSMenuCanvas& X) { B.Paint(X, 1.f, 1.f); });
 				FBSTextFit::Run(C, TextScale, false, OnLife, [&](IBSMenuCanvas& X) { BSRunHudGauges::PaintVitals(X, L, Life, 1.f, 1.f); });
 				FBSTextFit::Run(C, TextScale, false, OnKit, [&](IBSMenuCanvas& X) { BSRunHudGauges::PaintSlots(X, L, Slots(TEXT("fantassin")), FBSRunHudCrescents(), 1.f, 1.f); });
-				float Top = 60.f;
 				if (bBoss)
 				{
 					FBSBossBarModel Chief;
@@ -1864,7 +1886,6 @@ BS_TEST(FBSRunHudScenesTest, "BestSlayer.Interface.ScenesStayClear")
 					for (int32 I = 0; I < 200; ++I) { Chief.Update(430.f, 1000.f, 0.016f); }
 					const FBSRunHudBoss Bar = FBSRunHudBoss::From(BS_SAMPLE("Le Contremaître", "The Foreman"), FBSHudTuning());
 					FBSTextFit::Run(C, TextScale, false, OnBoss, [&](IBSMenuCanvas& X) { Bar.Paint(X, Chief, 1.f, 1.f, 1.f); });
-					Top = Bar.Bottom(1.f) + 12.f;
 				}
 				FBSTextFit::Run(C, TextScale, false, OnNews, [&](IBSMenuCanvas& X) { BSRunHudAnnounce::Paint(X, Queue, Top, true, 1.f, false); });
 				C.Box({Mid - 2.f, 538.f, 4.f, 4.f}, BSMenuTint::Ink);

@@ -153,7 +153,12 @@ void FBSRunHudBoard::Update(const FBSRunHudView& InView, float Dt)
 		if (Feed[I].Age >= Tuning.FeedLifeS) { Feed.RemoveAt(I); }
 	}
 
-	Bars.Update(InView.Foes, InView.Hero, InView.Reticle, Dt);
+	TArray<FBSMenuRect> Shut = InView.Shut;
+	if (InView.Allies.Num() > 0)
+	{
+		Shut.Add(FBSMenuRect{(Tuning.Left - 6.f) * SeenZoom, 34.f * SeenZoom, 330.f * SeenZoom, (74.f * static_cast<float>(InView.Allies.Num()) - 10.f) * SeenZoom});
+	}
+	Bars.Update(InView.Foes, InView.Hero, InView.Reticle, Dt, Shut);
 	View = InView;
 	bStarted = true;
 }
@@ -204,6 +209,7 @@ void FBSRunHudBoard::Paint(IBSMenuCanvas& C, float Alpha, float Zoom) const
 {
 	if (!bStarted || Alpha <= 0.005f) { return; }
 	const float K = FMath::Max(Zoom, 0.1f);
+	SeenZoom = K;
 	const FBSMenuLayer Fade(C, Alpha);
 	if (!View.bQuiet)
 	{

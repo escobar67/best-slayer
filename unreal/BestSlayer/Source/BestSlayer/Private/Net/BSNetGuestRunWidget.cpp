@@ -413,6 +413,7 @@ void UBSNetGuestRunWidget::FillView(FBSNetGuestWorld& World, const ABSNetGuestCo
 		const FBSRunHudGaugeLayout L = M->GaugeLayout();
 		View.bReduceMotion = L.bReduceMotion;
 		View.bPhotosensitive = L.bPhotosensitive;
+		View.Shut = M->TopPlates();
 	}
 	View.Allies.Reset();
 	for (const FBSNetMate& M : Now.Mates)

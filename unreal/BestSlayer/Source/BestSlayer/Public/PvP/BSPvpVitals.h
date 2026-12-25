@@ -48,6 +48,8 @@ struct BESTSLAYER_API FBSPvpVitalsFrame
 	/** Secondes avant le retour. */
 	float BackS = 0.f;
 	int32 Level = 1;
+	/** Largeur de l'écran (base 1080) : les barres de monstres évitent la barre du boss et l'horloge. */
+	float ScreenW = 1920.f;
 	float XpShare = 0.f;
 	/** Cartes en réserve et touche qui les ouvre. */
 	int32 Offers = 0;

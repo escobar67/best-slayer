@@ -74,6 +74,8 @@ public:
 	float StillAlpha() const { return Reading.Still(); }
 	/** Place de la vie et des capacités (hud.json), et confort choisi par le joueur. */
 	FBSRunHudGaugeLayout GaugeLayout() const;
+	/** Plaques du haut de l'écran, que les barres d'ennemis laissent libres. */
+	const TArray<FBSMenuRect>& TopPlates() const { return Reading.TopPlates(); }
 	bool WantsOfferReserve() const { return bOfferReserve; }
 	/** Part de la fiche du héros à l'écran : le HUD lui laisse la place. */
 	void SetCovered(float Share) { Covered = Share; }

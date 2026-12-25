@@ -36,6 +36,7 @@ void FBSFoeBarsTuning::Load(const FBSFlatJson& Hud)
 	EliteMaxPx = Hud.NumberOr(TEXT("foe_bars.elite_max_px"), EliteMaxPx);
 	GapPx = Hud.NumberOr(TEXT("foe_bars.gap_px"), GapPx);
 	LiftPx = Hud.NumberOr(TEXT("foe_bars.lift_px"), LiftPx);
+	DuckPx = Hud.NumberOr(TEXT("foe_bars.duck_px"), DuckPx);
 	FadeS = Hud.NumberOr(TEXT("foe_bars.fade_s"), FadeS);
 	AimPx = Hud.NumberOr(TEXT("foe_bars.aim_px"), AimPx);
 }
@@ -85,7 +86,7 @@ int32 FBSFoeBars::Aimed(const TArray<FBSRunHudFoe>& Foes, const FBSMenuPoint& Re
 	return Best;
 }
 
-void FBSFoeBars::Update(const TArray<FBSRunHudFoe>& Foes, const FBSMenuRect& Hero, const FBSMenuPoint& Reticle, float Dt)
+void FBSFoeBars::Update(const TArray<FBSRunHudFoe>& Foes, const FBSMenuRect& Hero, const FBSMenuPoint& Reticle, float Dt, const TArray<FBSMenuRect>& Shut)
 {
 	using namespace BSFoeBarsDetail;
 	for (FBar& B : Bars) { B.bSeen = false; }
@@ -120,7 +121,7 @@ void FBSFoeBars::Update(const TArray<FBSRunHudFoe>& Foes, const FBSMenuRect& Her
 	{
 		if (!Bars[I].bSeen) { Bars.RemoveAt(I); }
 	}
-	Choose(Reticle, Dt);
+	Choose(Reticle, Dt, Shut);
 	for (FBar& B : Bars)
 	{
 		// Une barre posée sur le héros s'efface presque : il se lit d'abord
@@ -136,7 +137,7 @@ void FBSFoeBars::Update(const TArray<FBSRunHudFoe>& Foes, const FBSMenuRect& Her
 	}
 }
 
-void FBSFoeBars::Choose(const FBSMenuPoint& Reticle, float Dt)
+void FBSFoeBars::Choose(const FBSMenuPoint& Reticle, float Dt, const TArray<FBSMenuRect>& Shut)
 {
 	using namespace BSFoeBarsDetail;
 	if (Tuning.Max <= 0)
@@ -178,34 +179,58 @@ void FBSFoeBars::Choose(const FBSMenuPoint& Reticle, float Dt)
 		if (Given >= Tuning.Max) { break; }
 		FBar& B = Bars[R.At];
 		// La place la plus basse où elle ne touche personne ; trop haut, l'Élite perd son nom, une autre sa barre
-		const auto Fit = [&](bool bNamed)
+		const auto Fit = [&](bool bNamed, float& Up)
 		{
 			FBar Try = B;
 			Try.Lift = 0.f;
 			Try.bNamed = bNamed;
+			const auto RoomOf = [&]()
+			{
+				const FBSMenuRect Name = NameRoom(Try);
+				const FBSMenuRect Bar = Place(Try).Grow(Rim);
+				return Name.W > 0.f ? Union(Bar, Name) : Bar;
+			};
+			// D'abord sous les plaques du HUD, qui la cacheraient
+			for (int32 Turn = 0; Turn < Shut.Num(); ++Turn)
+			{
+				for (const FBSMenuRect& S : Shut)
+				{
+					const FBSMenuRect Room = RoomOf();
+					if (Meet(Room, S)) { Try.Lift -= S.Bottom() - Room.Y + 0.5f; }
+				}
+			}
+			if (Try.Lift < -Tuning.DuckPx) { return false; }
 			for (int32 Turn = 0; Turn <= Taken.Num(); ++Turn)
 			{
-				FBSMenuRect Room = Place(Try).Grow(Rim);
-				if (NameRoom(Try).W > 0.f) { Room = Union(Room, NameRoom(Try)); }
+				const FBSMenuRect Room = RoomOf();
 				const FBSMenuRect* Under = nullptr;
 				for (const FBSMenuRect& T : Taken)
 				{
 					if (Meet(Room, T)) { Under = &T; }
 				}
-				if (!Under) { return Try.Lift; }
+				if (!Under)
+				{
+					for (const FBSMenuRect& S : Shut)
+					{
+						if (Meet(Room, S)) { return false; }
+					}
+					Up = Try.Lift;
+					return true;
+				}
 				Try.Lift += Room.Bottom() - Under->Y + 0.5f;
-				if (Try.Lift > Tuning.LiftPx) { return -1.f; }
+				if (Try.Lift > Tuning.LiftPx) { return false; }
 			}
-			return -1.f;
+			return false;
 		};
 		bool bNamed = true;
-		float Up = Fit(true);
-		if (Up < 0.f && B.Foe.bElite && !B.Foe.Title.IsEmpty())
+		float Up = 0.f;
+		bool bFits = Fit(true, Up);
+		if (!bFits && B.Foe.bElite && !B.Foe.Title.IsEmpty())
 		{
 			bNamed = false;
-			Up = Fit(false);
+			bFits = Fit(false, Up);
 		}
-		if (Up < 0.f) { continue; }
+		if (!bFits) { continue; }
 		B.bPicked = true;
 		B.bNamed = bNamed;
 		// Une barre qui paraît est déjà à sa place ; ensuite elle glisse

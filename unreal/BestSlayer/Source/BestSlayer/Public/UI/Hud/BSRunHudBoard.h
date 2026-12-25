@@ -152,6 +152,8 @@ struct FBSRunHudView
 	FBSMenuRect Hero;
 	/** Viseur (base 1080) : l'ennemi dessous garde sa barre ; négatif : aucun. */
 	FBSMenuPoint Reticle{-1.f, -1.f};
+	/** Plaques du haut (barre du boss, annonce ; base 1080) : aucune barre d'ennemi ne passe dessous. Les alliés s'y ajoutent seuls. */
+	TArray<FBSMenuRect> Shut;
 	/** Rien ne se superpose au bas gauche : étal du marchand ouvert, héros à terre… */
 	bool bQuiet = false;
 	/** Des ennemis sont en vie : la rangée d'objets s'efface, elle revient au calme ou à chaque gain. */
@@ -254,4 +256,6 @@ private:
 	TArray<FCounter> Counters;
 	TArray<FCounter> ItemCounts;
 	FBSFoeBars Bars;
+	/** Taille de HUD de la dernière image dessinée. */
+	mutable float SeenZoom = 1.f;
 };
