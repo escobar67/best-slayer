@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Illustrations des mutations, des braises, de la dette, de la relance et des douze cartes croisées.
+"""Illustrations des mutations, des braises, de la dette et de la relance.
 
     python3 unreal/tools/forge_art.py [planche.jpg]
 
 Rien de neuf n'est dessiné : chaque image monte des pièces déjà peintes du jeu (assets/ui) et leur fait FAIRE le geste
-(la lame se fend, le rempart cogne trois fois, le sceau aspire). Une carte croisée soude les deux objets de ses familles.
-Écrit unreal/BestSlayer/Data/forge/{mut_*,braise_*,dette,relance}.png (256 px) et Data/cards/emblem_*.png (320 px).
+(la lame se fend, le rempart cogne trois fois, le sceau aspire).
+Écrit unreal/BestSlayer/Data/forge/{mut_*,braise_*,dette,relance}.png (256 px).
+Ensuite, passer les mut_* par cartes/cartes.py forge : c'est lui qui leur donne la main des cartes. Les images de cartes viennent de cartes/.
 Demande numpy et Pillow.
 """
 import os
@@ -106,15 +107,6 @@ def seam(nx, ny, off, tint, seed, width=0.012, reach=0.40):
     core = np.exp(-(((across + jag) / width) ** 2)) * smooth(np.abs(along), reach, reach * 0.55)
     wide = np.exp(-(((across + jag) / (width * 4)) ** 2)) * smooth(np.abs(along), reach, reach * 0.4)
     return (core[..., None] * np.array([1.0, 0.98, 0.94]) + wide[..., None] * np.array(tint)).astype(np.float32)
-
-
-def weld(a, b, tint, seed, nx=1.0, ny=0.55, a_at=(0.45, 0.5), b_at=(0.55, 0.5), size=0.98):
-    """Deux objets pleins coupés en biais et soudés l'un à l'autre."""
-    left = side(place(a, *a_at, size), -nx, -ny, 0.0)
-    right = side(place(b, *b_at, size), nx, ny, 0.0)
-    both = stack(left, right)
-    line = seam(nx, ny, 0.0, tint, seed) * blur(both[..., 3], 5)[..., None]
-    return add_light(both, line)
 
 
 def forge():
@@ -222,36 +214,6 @@ def forge():
     return out
 
 
-def cards():
-    f = {n: load(f"cards/emblem_{n}.png") for n in ("puissance", "cadence", "vitalite", "armure", "canalisation", "recharge")}
-    x, y, r, ang = polar()
-    blade = load("v3/forge_mut_tranchant.png")
-    out = {}
-    swords = stack(*[place(load("../../unreal/BestSlayer/Data/forge/enchant_fil_astre.png"), 0.5 + 0.27 * np.sin(np.deg2rad(t)), 0.5 - 0.27 * np.cos(np.deg2rad(t)), 0.42, t - 42) for t in range(0, 360, 45)])
-    out["cadence_de_guerre"] = stack(swords, place(f["cadence"], size=0.64))
-    out["faim_rouge"] = weld(f["puissance"], f["vitalite"], (0.8, 0.12, 0.02), 31)
-    out["poing_de_plomb"] = stack(place(f["armure"], 0.38, 0.36, 0.80), place(f["puissance"], 0.60, 0.62, 0.78))
-    ring = f["canalisation"].copy()
-    out["brise_sceau"] = stack(side(place(ring, 0.44, 0.52, 0.95, -6), -0.72, -0.69, 0.02), side(place(ring, 0.57, 0.48, 0.95, 6), 0.72, 0.69, 0.02), place(blade, 0.5, 0.5, 0.98, 0))
-    out["lame_pressee"] = stack(place(f["recharge"], 0.44, 0.54, 0.86), place(load("../../unreal/BestSlayer/Data/forge/enchant_fil_astre.png"), 0.60, 0.44, 0.92))
-    out["coeur_battant"] = stack(place(f["cadence"], size=1.0), place(f["vitalite"], size=0.60))
-    out["grele_d_acier"] = stack(place(f["armure"], 0.30, 0.26, 0.42, -18, alpha=0.65), place(f["armure"], 0.68, 0.36, 0.54, 14, alpha=0.88), place(f["armure"], 0.46, 0.66, 0.72, -4))
-    hot = recolor(f["canalisation"], FIRE, sat=(0.15, 0.38))
-    out["surchauffe"] = stack(place(hot, size=1.0), place(recolor(f["cadence"], FIRE, sat=(0.3, 0.5)), 0.44, 0.56, 0.52))
-    fan = stack(*[place(load("../../unreal/BestSlayer/Data/forge/enchant_fil_astre.png"), 0.42 + 0.22 * np.sin(np.deg2rad(t)), 0.62 - 0.22 * np.cos(np.deg2rad(t)), 0.70, t - 42) for t in (12, 45, 78)])
-    out["courant_d_air"] = stack(place(load("v3/icon_dash.png"), 0.42, 0.66, 0.92, -10, alpha=0.85), fan)
-    out["cuirasse_vive"] = stack(place(f["armure"], size=1.0), place(recolor(f["vitalite"], ((0.0, 0.12, 0.08), (0.10, 0.80, 0.52), (0.88, 1.0, 0.94)), sat=(0.25, 0.5)), 0.44, 0.46, 0.44))
-    gauge = f["recharge"]
-    out["boucle_courte"] = stack(place(gauge, size=1.0), place(f["canalisation"], 0.5, 0.5, 0.60, 90))
-    # Deux cartes maudites ou uniques en leur genre, qui portaient toutes les deux le poing de la famille Puissance
-    core = load("v3/forge_severe_braise.png")
-    left, right = side(f["vitalite"], -1, 0.28, 0.0), side(f["vitalite"], 1, -0.28, 0.0)
-    out["coeur_reacteur_maudit"] = add_light(stack(place(core, 0.5, 0.5, 0.92), place(left, 0.42, 0.52, 0.96, -9), place(right, 0.58, 0.48, 0.96, 9)), seam(1, -0.28, 0.0, (0.95, 0.30, 0.05), 77, 0.020, 0.40))
-    out["oeil_chasseur"] = stack(place(load("../../unreal/BestSlayer/Data/forge/enchant_oeil_faille.png"), 0.47, 0.53, 0.98), place(load("../../unreal/BestSlayer/Data/forge/enchant_fil_astre.png"), 0.62, 0.36, 0.60))
-    out["egide_renversee"] = stack(place(f["canalisation"], 0.60, 0.42, 0.94), place(f["armure"], 0.40, 0.60, 0.72, flip=True))
-    return out
-
-
 def save(im, path, px):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     a = np.clip(im, 0, 1).astype(np.float32).copy()
@@ -270,9 +232,6 @@ def main():
     for name, im in forge().items():
         made.append(os.path.join(DATA, "forge", name + ".png"))
         save(im, made[-1], 256)
-    for name, im in cards().items():
-        made.append(os.path.join(DATA, "cards", f"emblem_{name}.png"))
-        save(im, made[-1], 320)
     if len(sys.argv) > 1:
         from PIL import ImageDraw
         n, c = 8, 214
