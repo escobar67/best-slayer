@@ -1307,27 +1307,42 @@ namespace BSEnemyFx
 				}
 			}
 		}
-		// Le front lui-même : deux lames d'air épaisses qui se suivent, portées par la poussière
+		// Le front lui-même : un mur d'air déchiré qui se couche vers l'avant et avance rang par rang ; jamais une lame continue
 		FBSVfxRamp Ramp;
-		Ramp.Core = BSVfxMath::Mix(Color, FLinearColor(1.f, 0.85f, 0.7f), 0.5f);
-		Ramp.Body = Color;
-		Ramp.Deep = BSVfxMath::Mix(Color, FLinearColor(0.05f, 0.01f, 0.01f), 0.55f);
-		for (int32 I = 0; I < 2; ++I)
+		Ramp.Core = BSVfxMath::Mix(Color, FLinearColor(0.8f, 0.5f, 0.45f), 0.18f);
+		Ramp.Body = BSVfxMath::Mix(Color, Raised, 0.4f);
+		Ramp.Deep = BSVfxMath::Mix(Color, FLinearColor(0.05f, 0.02f, 0.02f), 0.6f);
+		constexpr int32 Rows = 4;
+		for (int32 R = 0; R < Rows; ++R)
 		{
-			FBSVfxBlade Air;
-			Air.Center = Floor.On(Zone.Origin, 30.f + 55.f * static_cast<float>(I));
-			Air.Dir = Zone.Dir;
-			Air.R0 = Zone.NearCm + 0.12f * Long;
-			Air.R1 = Zone.FarCm - 42.f;
-			Air.HalfDeg = Zone.HalfAngleDeg * 0.94f;
-			Air.WidthCm = 105.f - 25.f * static_cast<float>(I);
-			Air.ThickCm = 40.f;
-			Air.Side = 0.f;
-			Air.Life = 0.4f;
-			Air.Energy = 1.3f - 0.3f * static_cast<float>(I);
-			Air.DelayS = 0.05f * static_cast<float>(I);
-			Air.Ramp = Ramp;
-			Sim.Add(Air);
+			const int32 Rags = 3 + R;
+			const float V = 0.14f + 0.2f * static_cast<float>(R), Delay = 0.17f * V;
+			for (int32 L = 0; L < Rags; ++L)
+			{
+				const int32 N = R * 11 + L;
+				const float A = BSVfxMath::Hash(N, 83), B = BSVfxMath::Hash(N, 97);
+				const float U = (static_cast<float>(L) + 0.5f + 0.5f * (A - 0.5f)) / static_cast<float>(Rags);
+				const FVector Away = BSVfxMath::Yaw(Zone.Dir, Zone.HalfAngleDeg * (2.f * U - 1.f));
+				FBSVfxTongue Rag;
+				Rag.Base = Floor.On(ZonePoint(Zone, U, V + 0.1f * (B - 0.5f)), 4.f);
+				Rag.HeightCm = 70.f + 60.f * B;
+				Rag.RadiusCm = 34.f + 18.f * A;
+				Rag.Lean = Away * (0.75 + 0.35 * static_cast<double>(A));
+				Rag.Life = 0.24f + 0.08f * B;
+				Rag.Energy = 0.45f + 0.2f * A;
+				Rag.DelayS = Delay + 0.03f * B;
+				Rag.Ramp = Ramp;
+				Rag.Seed = 31 + N;
+				Sim.Add(Rag);
+			}
+		}
+		// La poussière chassée devant : elle part avant le front et court plus vite que lui
+		for (int32 I = 0; I < 7; ++I)
+		{
+			const FVector Away = BSVfxMath::Yaw(Zone.Dir, Zone.HalfAngleDeg * (static_cast<float>(I) - 3.f) / 3.4f);
+			const FVector Ahead = Floor.On(Zone.Origin + Away * (Zone.NearCm + 0.3f * Long), 20.f);
+			Sim.Burst(Open(Cfg.Bursts.Smoke, 16.f), Emit(3.f, 3.4f, 1.15f, 0.8f, 40.f, 1.1f, 0.02f), Ahead, Away + UpAxis * 0.06, Raised);
+			Sim.Burst(Open(Cfg.Bursts.Smoke, 20.f), Emit(2.f, 2.2f, 1.35f, 1.f, 46.f, 1.2f, 0.09f), Ahead + Away * (0.3 * static_cast<double>(Long)), Away + UpAxis * 0.16, Raised);
 		}
 		Lamp(Sim, Floor.On(Zone.Origin + Zone.Dir * (Zone.NearCm + 0.25f * Long), 90.f), Color, 2.6f, 620.f, 0.3f);
 	}
