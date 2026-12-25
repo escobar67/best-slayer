@@ -365,6 +365,9 @@ private:
 	bool bEnraged = false;
 	/** Heure réelle (s) de la fin du ralenti qui suit le dernier coup d'une vague ou de la partie. */
 	double SlowUntil = -1.0;
+	/** Vitesse choisie par un joueur seul, déjà posée au monde ; les ralentis y reviennent. */
+	float Pace = 1.f;
+	void KeepPace();
 
 	TWeakObjectPtr<UBSMatchHeroRig> Rig;
 	TWeakObjectPtr<UBSProgressionSubsystem> Progress;

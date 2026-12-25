@@ -948,6 +948,7 @@ void FBSNetGuestWorld::OnAnswer(const FBSNetAnswer& Answer)
 void FBSNetGuestWorld::AddToast(const FBSNetToast& Toast)
 {
 	Board.Toasts.Add(Toast);
+	Board.Toasts.Last().Serial = ++LastToast;
 	if (Board.Toasts.Num() > BSNetGuestWorldImpl::MaxToasts) { Board.Toasts.RemoveAt(0); }
 }
 

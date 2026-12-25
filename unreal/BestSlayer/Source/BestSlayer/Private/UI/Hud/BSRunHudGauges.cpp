@@ -1,21 +1,26 @@
 #include "UI/Hud/BSRunHudGauges.h"
 
 #include "UI/Hud/BSRunHudStats.h"
+#include "UI/BSComfort.h"
+#include "UI/Menus/BSKeyGlyph.h"
 #include "UI/Menus/BSMenuDraw.h"
 
 namespace BSRunHudGaugesDetail
 {
 	constexpr FBSMenuColor Ink = BSRunHudGauges::NumberPlate;
 	constexpr FBSMenuColor GaugeWhite{1.f, 1.f, 1.f, 1.f};
-	constexpr float BarH = 26.f;
+	/** Demi-hauteur de la lame, place de la garde à gauche, longueur de la pointe. */
+	constexpr float BladeHalf = 11.f;
+	constexpr float GuardW = 20.f;
+	constexpr float TipW = 42.f;
 
 	FBSMenuColor Mix(const FBSMenuColor& A, const FBSMenuColor& B, float K)
 	{
 		return FBSMenuColor{A.R + (B.R - A.R) * K, A.G + (B.G - A.G) * K, A.B + (B.B - A.B) * K, A.A};
 	}
 
-	/** Fenêtre ouverte (second appui, croissants dehors) : une seule couleur, distincte de l'ivoire « prêt ». */
-	constexpr FBSMenuColor OpenWindow{1.f, 0.72f, 0.42f, 1.f};
+	/** Fenêtre ouverte (second appui, croissants dehors) : blanc chaud. L'orange dirait « feu », l'or « récompense ». */
+	constexpr FBSMenuColor OpenWindow{1.f, 0.97f, 0.90f, 1.f};
 
 	/** Contour octogonal d'épaisseur T, posé sur les pans coupés du cadre forgé ; Cut : côté d'un coin coupé. */
 	void Octagon(IBSMenuCanvas& C, const FBSMenuRect& R, float Cut, float T, const FBSMenuColor& Tint)
@@ -35,11 +40,71 @@ namespace BSRunHudGaugesDetail
 		}
 	}
 
-	/** Plaque d'encre centrée sur un texte, éteinte sur les bords. */
-	void Shade(IBSMenuCanvas& C, float X, float Y, float W, float H)
+	/** Garde du polygone convexe la part où A·x + B·y ≤ D. */
+	TArray<FBSMenuPoint> Cut(const TArray<FBSMenuPoint>& P, float A, float B, float D)
 	{
-		C.Gradient({X, Y, W, H}, true, {{0.f, Ink.WithA(0.f)}, {0.12f, Ink.WithA(0.8f)}, {0.88f, Ink.WithA(0.8f)}, {1.f, Ink.WithA(0.f)}});
+		TArray<FBSMenuPoint> Kept;
+		for (int32 I = 0; I < P.Num(); ++I)
+		{
+			const FBSMenuPoint& From = P[I];
+			const FBSMenuPoint& To = P[(I + 1) % P.Num()];
+			const float F = A * From.X + B * From.Y - D;
+			const float T = A * To.X + B * To.Y - D;
+			if (F <= 0.f) { Kept.Add(From); }
+			if ((F < 0.f && T > 0.f) || (F > 0.f && T < 0.f))
+			{
+				const float K = F / (F - T);
+				Kept.Add(FBSMenuPoint{From.X + (To.X - From.X) * K, From.Y + (To.Y - From.Y) * K});
+			}
+		}
+		return Kept;
 	}
+
+	void Fill(IBSMenuCanvas& C, const TArray<FBSMenuPoint>& P, const FBSMenuColor& Tint)
+	{
+		if (P.Num() >= 3) { C.Poly(P, Tint); }
+	}
+
+	/** Lame à un tranchant : dos droit en haut, pointe à droite. Grow : débord sur tout le tour. */
+	TArray<FBSMenuPoint> Blade(float X0, float X1, float Y, float Grow)
+	{
+		const float H = BladeHalf + Grow;
+		return {{X0 - Grow, Y - H}, {X1 - TipW, Y - H}, {X1 + Grow * 1.6f, Y + H * 0.35f}, {X1 - 12.f, Y + H}, {X0 - Grow, Y + H}};
+	}
+
+	/**
+	 * Ce qui reste de la lame jusqu'à X : la cassure est en dents, pas un trait droit, et se lit comme un métal rompu.
+	 * Deux biseaux : dos clair, tranchant plus sombre.
+	 */
+	void Steel(IBSMenuCanvas& C, const TArray<FBSMenuPoint>& Whole, float X, float Y, const FBSMenuColor& Back, const FBSMenuColor& Edge)
+	{
+		const float Ridge = Y - 1.f;
+		const TArray<FBSMenuPoint> Up = Cut(Whole, 0.f, 1.f, Ridge);
+		const TArray<FBSMenuPoint> Low = Cut(Whole, 0.f, -1.f, -Ridge);
+		const float Notch = Y + 5.f;
+		// Trois pentes qui se répondent, à 40° environ : la limite passe par (X, arête)
+		Fill(C, Cut(Up, 1.f, 0.75f, X + 0.75f * Ridge), Back);
+		Fill(C, Cut(Cut(Low, 0.f, 1.f, Notch), 1.f, -1.1f, X - 1.1f * Ridge), Edge);
+		Fill(C, Cut(Cut(Low, 0.f, -1.f, -Notch), 1.f, 1.2f, X + 6.6f + 1.2f * Notch), Edge);
+	}
+}
+
+namespace BSRunHudGaugesDetail
+{
+	/** Ce que le chiffre de vie prend de plus vers le haut quand le joueur agrandit les textes. */
+	float NumberRise() { return (BSComfort::Grown(36.f) - 36.f) * 0.75f; }
+	/** Taille finale d'un chiffre posé au pixel : celle que veut le joueur, jamais sous 20 px, même avec un HUD réduit. */
+	float Sized(float Px, float Zoom) { return FMath::Max(BSComfort::Grown(Px), BSComfort::FloorPx / FMath::Max(Zoom, 0.1f)); }
+	/** Le temps de sa vie, les textes dessinés sur C gardent la taille demandée. */
+	struct FKeepSize
+	{
+		explicit FKeepSize(IBSMenuCanvas& InC) : C(InC), bWas(InC.bExactText) { C.bExactText = true; }
+		~FKeepSize() { C.bExactText = bWas; }
+		IBSMenuCanvas& C;
+		bool bWas;
+	};
+	/** Dessin de la touche sous une case : sa lettre fait au moins 20 px, et suit la taille de texte. */
+	float SlotKeyH() { return 34.f * FMath::Clamp(BSComfort::Get().TextScale, 1.f, 1.3f); }
 }
 
 FString BSRunHudGauges::CrescentLine(const FBSRunHudCrescents& V)
@@ -50,45 +115,95 @@ FString BSRunHudGauges::CrescentLine(const FBSRunHudCrescents& V)
 	return FString(TEXT("Croissants à lancer ")) + FString::FromInt(V.Ready) + FString(TEXT(" / ")) + FString::FromInt(V.Total);
 }
 
+FBSMenuRect BSRunHudGauges::Room(float ScreenW, const FBSRunHudGaugeLayout& L, float Zoom)
+{
+	const float Top = L.BladeY - 50.f - BSRunHudGaugesDetail::NumberRise();
+	const float Bottom = L.BladeY + 26.f + L.SlotPx + 14.f + BSRunHudGaugesDetail::SlotKeyH();
+	return FBSMenuRect{ScreenW * 0.5f + (L.Side - 26.f) * Zoom, IBSMenuCanvas::Height - (IBSMenuCanvas::Height - Top) * Zoom, (L.BladeW + 26.f) * Zoom, (Bottom - Top) * Zoom};
+}
+
 void BSRunHudGauges::PaintVitals(IBSMenuCanvas& Full, const FBSRunHudGaugeLayout& L, const FBSRunHudVitals& V, float Alpha, float Zoom)
 {
 	using namespace BSRunHudGaugesDetail;
 	const FBSMenuLayer Fade(Full, Alpha);
 	FBSRunHudZoom C(Full, Zoom, 0.f, IBSMenuCanvas::Height * (1.f - Zoom));
-	const FBSMenuRect R{L.Left, L.BarTop, L.BarW, BarH};
-	// Le chiffre vit au-dessus de la barre, sur l'encre : la barre peut être ivoire, verte ou rouge sans jamais l'avaler
-	C.Gradient({R.X - 14.f, R.Y - 46.f, R.W + 60.f, 43.f}, true, {{0.f, NumberPlate.WithA(0.82f)}, {0.75f, NumberPlate.WithA(0.72f)}, {1.f, NumberPlate.WithA(0.f)}});
+	const float X = C.Width() * 0.5f + L.Side;
+	const float X0 = X + GuardW;
+	const float X1 = X + L.BladeW;
+	const float Y = L.BladeY;
+	// Le chiffre vit au-dessus de la lame, sur l'encre : elle peut être claire ou rouge sans jamais l'avaler
+	const float Rise = NumberRise();
+	C.Gradient({X0 - 12.f, Y - 50.f - Rise, L.BladeW, 38.f + Rise}, true, {{0.f, NumberPlate.WithA(0.f)}, {0.05f, NumberPlate.WithA(0.82f)}, {0.6f, NumberPlate.WithA(0.72f)}, {1.f, NumberPlate.WithA(V.Lives > 0 ? 0.6f : 0.f)}});
 	const FString Now = FString::FromInt(V.Current);
-	FBSMenuTextStyle Big = BSMenuDraw::Number(36.f, V.bLow ? Mix(NumberInk, V.Fill, 0.35f) : NumberInk);
+	FBSMenuTextStyle Big = BSMenuDraw::Number(Sized(36.f, Zoom), V.bLow ? Mix(NumberInk, V.Fill, 0.35f) : NumberInk);
 	Big.Shadow = 2.f;
-	const float Base = R.Y - 13.f;
-	C.Text(R.X, Base, Now, Big, L.bReduceMotion ? 1.f : 1.f + 0.14f * V.Flash);
-	FBSMenuTextStyle Of = BSMenuDraw::Strong(21.f, BSMenuTint::Soft);
+	const float Base = Y - BladeHalf - 9.f;
+	FBSMenuTextStyle Of = BSMenuDraw::Strong(Sized(21.f, Zoom), BSMenuTint::Soft);
 	Of.Shadow = 2.f;
-	C.Text(R.X + C.TextWidth(Now, Big) + 7.f, Base, FString(TEXT("/ ")) + FString::FromInt(V.Max), Of);
+	{
+		const FKeepSize Keep(C);
+		C.Text(X0, Base, Now, Big, L.bReduceMotion ? 1.f : 1.f + 0.14f * V.Flash);
+		C.Text(X0 + C.TextWidth(Now, Big) + 8.f, Base, FString(TEXT("/ ")) + FString::FromInt(V.Max), Of);
+	}
 
-	C.Box(R.Grow(3.f), Ink.WithA(0.84f));
+	const TArray<FBSMenuPoint> Whole01 = Blade(X0, X1, Y, 0.f);
+	const float Long = X1 - X0;
 	const float Share = FMath::Clamp(V.Share, 0.f, 1.f);
-	if (V.Trail > Share + 0.001f) { C.Box({R.X, R.Y, R.W * FMath::Min(V.Trail, 1.f), R.H}, FBSMenuColor::Hex(0x6B5548)); }
-	const FBSMenuRect Life{R.X, R.Y, R.W * Share, R.H};
-	if (Share > 0.f) { C.Gradient(Life, false, {{0.f, Mix(V.Fill, GaugeWhite, 0.28f)}, {0.45f, V.Fill}, {1.f, Mix(V.Fill, Ink, 0.45f)}}); }
-	if (Life.W > 3.f) { C.Box({Life.Right() - 3.f, R.Y, 3.f, R.H}, Mix(V.Fill, GaugeWhite, 0.65f)); }
-	if (V.Flash > 0.f) { C.Box(Life, GaugeWhite.WithA((L.bPhotosensitive ? 0.2f : 0.5f) * V.Flash)); }
-	// Repères au quart : la part se lit d'un coup d'œil, sans le chiffre
-	for (int32 I = 1; I < 4; ++I) { C.Box({R.X + R.W * 0.25f * static_cast<float>(I) - 0.5f, R.Y, 1.f, R.H}, Ink.WithA(0.45f)); }
-	C.Frame(R.Grow(3.f), 1.f, BSMenuTint::Steel.WithA(0.45f));
+	Fill(C, Blade(X0, X1, Y, 4.f), Ink.WithA(0.86f));
+	// La part perdue garde la forme de la lame, éteinte
+	Fill(C, Whole01, FBSMenuColor::Hex(0x1C2127));
+	if (V.Trail > Share + 0.001f) { Fill(C, Cut(Whole01, 1.f, 0.f, X0 + Long * FMath::Min(V.Trail, 1.f)), FBSMenuColor::Hex(0x7A6A5C)); }
+	if (Share > 0.f)
+	{
+		// Pleine, la cassure tombe au-delà de la pointe ; à 1 PV il reste un éclat contre la garde
+		const float End = Share >= 0.999f ? X1 + 60.f : X0 + FMath::Max(Long * Share, 5.f);
+		Steel(C, Whole01, End, Y, Mix(V.Fill, GaugeWhite, 0.30f), Mix(V.Fill, Ink, 0.30f));
+		if (V.Flash > 0.f)
+		{
+			const FBSMenuColor Hot = GaugeWhite.WithA((L.bPhotosensitive ? 0.2f : 0.55f) * V.Flash);
+			Steel(C, Whole01, End, Y, Hot, Hot);
+		}
+		// Fil du tranchant
+		C.Box({X0, Y + BladeHalf - 1.5f, FMath::Clamp(End - X0 - 4.f, 0.f, Long - 14.f), 1.5f}, Mix(V.Fill, GaugeWhite, 0.7f));
+	}
+	// Encoches au quart, sur le dos : la part se lit d'un coup d'œil, sans le chiffre
+	for (int32 I = 1; I < 4; ++I)
+	{
+		const float At = X0 + Long * 0.25f * static_cast<float>(I);
+		C.Poly({{At - 4.f, Y - BladeHalf - 0.5f}, {At + 4.f, Y - BladeHalf - 0.5f}, {At, Y - BladeHalf + 6.f}}, Ink.WithA(0.9f));
+	}
+	// Garde : rouge avec la vie basse, comme la lame
+	const FBSMenuColor Metal = V.bLow ? V.Fill : BSMenuTint::Steel;
+	C.Poly({{X0 - 13.f, Y - 19.f}, {X0 - 5.f, Y - 22.f}, {X0 - 3.f, Y + 22.f}, {X0 - 11.f, Y + 19.f}}, Ink.WithA(0.9f));
+	C.Poly({{X0 - 11.f, Y - 16.f}, {X0 - 6.f, Y - 18.f}, {X0 - 5.f, Y + 18.f}, {X0 - 10.f, Y + 16.f}}, Metal);
 
+	if (V.HeatMax > 0)
+	{
+		// Chaleur de l'arme : un poinçon par cran, blanc une fois gagné ; empilés contre la garde, au plus près du héros
+		const float Step = 34.f / static_cast<float>(FMath::Max(V.HeatMax, 2) - 1);
+		const bool bFull = V.Heat >= V.HeatMax;
+		for (int32 I = 0; I < V.HeatMax; ++I)
+		{
+			const float Cy = Y + 17.f - Step * static_cast<float>(I);
+			const float Cx = X - 6.f;
+			const auto Punch = [Cx, Cy](float R) { return TArray<FBSMenuPoint>{{Cx, Cy - R}, {Cx + R, Cy}, {Cx, Cy + R}, {Cx - R, Cy}}; };
+			const bool bLit = I < V.Heat;
+			if (bLit && bFull && !L.bPhotosensitive) { C.Glow({Cx - 3.f, Cy - 3.f, 6.f, 6.f}, 14.f, GaugeWhite.WithA(0.5f)); }
+			C.Poly(Punch(8.f), Ink.WithA(0.85f));
+			C.Poly(Punch(5.5f), bLit ? GaugeWhite : BSMenuTint::Steel.WithA(0.3f));
+		}
+	}
 	if (V.Lives > 0)
 	{
-		// Vies de réserve : traits droits, pleins tant qu'il en reste, au bout de la barre
-		float X = R.Right() - 16.f * static_cast<float>(V.Lives);
-		C.Text(X - 12.f, Base, FString(TEXT("Vies")), BSMenuDraw::Body(18.f, BSMenuTint::Soft).Aligned(EBSMenuAlign::Right));
+		// Vies de réserve : traits droits, pleins tant qu'il en reste, vers la pointe
+		float At = X1 - 4.f - 16.f * static_cast<float>(V.Lives);
+		C.Text(At - 8.f, Base, FString(TEXT("Vies")), BSMenuDraw::Body(20.f, BSMenuTint::Soft).Aligned(EBSMenuAlign::Right));
 		for (int32 I = 0; I < V.Lives; ++I)
 		{
-			const FBSMenuRect Tick{X + 7.f, Base - 17.f, 7.f, 19.f};
+			const FBSMenuRect Tick{At + 7.f, Base - 17.f, 7.f, 19.f};
 			if (I < V.LivesLeft) { C.Box(Tick, NumberInk); }
 			else { C.Frame(Tick, 1.f, BSMenuTint::Dim); }
-			X += 16.f;
+			At += 16.f;
 		}
 	}
 }
@@ -99,11 +214,14 @@ void BSRunHudGauges::PaintSlots(IBSMenuCanvas& Full, const FBSRunHudGaugeLayout&
 	const FBSMenuLayer Fade(Full, Alpha);
 	FBSRunHudZoom C(Full, Zoom, 0.f, IBSMenuCanvas::Height * (1.f - Zoom));
 	const float Px = L.SlotPx;
-	const float Y = IBSMenuCanvas::Height - L.SlotBottom - Px - 36.f;
-	const float RightEdge = C.Width() - L.SlotRight;
-	float X = RightEdge - Px;
-	float Above = Y - 22.f;
-	for (int32 I = Slots.Num() - 1; I >= 0; --I)
+	const float Y = L.BladeY + 26.f;
+	float X = C.Width() * 0.5f + L.Side;
+	/** Ce que fera la suite (second appui, croissants), à droite des plaques. */
+	float Next = Y + 25.f;
+	int32 Shown = 0;
+	for (const FBSRunHudSlot& One : Slots) { Shown += One.bShown ? 1 : 0; }
+	const float Words = X + (Px + L.SlotGap) * static_cast<float>(Shown);
+	for (int32 I = 0; I < Slots.Num(); ++I)
 	{
 		const FBSRunHudSlot& S = Slots[I];
 		if (!S.bShown) { continue; }
@@ -150,9 +268,12 @@ void BSRunHudGauges::PaintSlots(IBSMenuCanvas& Full, const FBSRunHudGaugeLayout&
 		else if (!bReady && S.Seconds > 0.f) { Inside = FString::FromInt(FMath::CeilToInt(S.Seconds)) + FString(TEXT(" s")); }
 		if (!Inside.IsEmpty())
 		{
-			FBSMenuTextStyle Num = BSMenuDraw::Number(S.bGauge ? 22.f : 26.f, GaugeWhite).Aligned(EBSMenuAlign::Center);
+			FBSMenuTextStyle Num = BSMenuDraw::Number(Sized(S.bGauge ? 22.f : 26.f, Zoom), GaugeWhite).Aligned(EBSMenuAlign::Center);
 			Num.Shadow = 3.f;
 			C.Gradient({X + Px * 0.1f, Y + Px * 0.56f, Px * 0.8f, Px * 0.34f}, false, {{0.f, Ink.WithA(0.f)}, {0.45f, Ink.WithA(0.78f)}, {1.f, Ink.WithA(0.86f)}});
+			const FKeepSize Keep(C);
+			// Dans la case, un chiffre se réduit, il ne se coupe jamais
+			Num.Px *= FMath::Min(1.f, Px * 0.86f / FMath::Max(C.TextWidth(Inside, Num), 1.f));
 			C.Text(Mid, Y + Px * 0.84f, Inside, Num);
 		}
 		else if (!bIcon) { C.TextFit(X + 4.f, Y + Px * 0.5f + 6.f, Px - 8.f, S.Name, BSMenuDraw::Body(18.f, bReady ? BSMenuTint::Ink : BSMenuTint::Dim)); }
@@ -162,36 +283,36 @@ void BSRunHudGauges::PaintSlots(IBSMenuCanvas& Full, const FBSRunHudGaugeLayout&
 			Octagon(C, R.Grow(Px * 0.06f + 3.f), Px * 0.16f, 3.f, OpenWindow);
 			if (S.AgainShare >= 0.f)
 			{
-				const FBSMenuRect Melt{X, Y + Px + 11.f, Px, 6.f};
+				const FBSMenuRect Melt{X, Y + Px + 7.f, Px, 5.f};
 				C.Box(Melt.Grow(1.f), Ink.WithA(0.9f));
 				C.Box({Melt.X, Melt.Y, Px * FMath::Clamp(S.AgainShare, 0.f, 1.f), Melt.H}, OpenWindow);
 			}
-			const FBSMenuTextStyle Word = BSMenuDraw::Strong(22.f, GaugeWhite).Aligned(EBSMenuAlign::Center);
+			FBSMenuTextStyle Word = BSMenuDraw::Strong(22.f, GaugeWhite);
+			Word.Shadow = 2.f;
 			const float W = C.TextWidth(S.Again, Word);
-			const float At = FMath::Min(Mid, C.Width() - 24.f - W * 0.5f);
-			Shade(C, At - W * 0.5f - 24.f, Y - 42.f, W + 48.f, 31.f);
-			C.Text(At, Y - 19.f, S.Again, Word);
-			Above = Y - 54.f;
+			C.Box({Words - 8.f, Next - 24.f, W + 20.f, 33.f}, Ink.WithA(0.8f));
+			C.Box({Words - 8.f, Next - 24.f, 3.f, 33.f}, OpenWindow);
+			C.Text(Words + 4.f, Next, S.Again, Word);
+			Next += 38.f;
 		}
-		FBSMenuTextStyle Key = BSMenuDraw::Number(20.f, bReady ? BSMenuTint::Ink : BSMenuTint::Soft).Aligned(EBSMenuAlign::Center);
-		Key.Shadow = 2.f;
 		// La touche garde sa place, que la barre du second appui soit là ou non
-		const float Kw = FMath::Max(C.TextWidth(S.Key, Key) + 18.f, 34.f);
-		C.Box({Mid - Kw * 0.5f, Y + Px + 21.f, Kw, 24.f}, bReady ? BSMenuTint::Ink : Ink.WithA(0.72f));
-		if (bReady)
+		if (!S.Key.IsEmpty())
 		{
-			Key.Color = Ink;
-			Key.Shadow = 0.f;
+			const float KeyH = BSMenuDraw::KeyHeight(C, SlotKeyH());
+			const float Kw = BSKeyGlyph::Width(C, S.Key, KeyH);
+			// Une touche au nom long se réduit plutôt que de toucher sa voisine
+			const float Fit = FMath::Min(1.f, (Px + L.SlotGap - 6.f) / FMath::Max(Kw, 1.f));
+			BSKeyGlyph::Draw(C, Mid - Kw * Fit * 0.5f, Y + Px + 14.f + KeyH * 0.5f, S.Key, KeyH * Fit, bReady ? 1.f : 0.55f);
 		}
-		C.Text(Mid, Y + Px + 39.f, S.Key, Key);
-		X -= Px + 26.f;
+		X += Px + L.SlotGap;
 	}
 	const FString Line = CrescentLine(Crescents);
 	if (Line.IsEmpty()) { return; }
 	const bool bFinish = Crescents.Next == 2;
-	const FBSMenuTextStyle Word = BSMenuDraw::Strong(20.f, bFinish ? GaugeWhite : FBSMenuColor{1.f, 0.79f, 0.56f, 1.f}).Aligned(EBSMenuAlign::Right);
+	FBSMenuTextStyle Word = BSMenuDraw::Strong(20.f, bFinish ? GaugeWhite : BSMenuTint::Ink);
+	Word.Shadow = 2.f;
 	const float W = C.TextWidth(Line, Word);
-	Shade(C, RightEdge - W - 24.f, Above - 23.f, W + 48.f, 32.f);
-	C.Text(RightEdge, Above, Line, Word);
-	if (bFinish) { C.Box({RightEdge - W, Above + 7.f, W, 2.f}, FBSMenuColor{1.f, 0.55f, 0.2f, 1.f}); }
+	C.Box({Words - 8.f, Next - 23.f, W + 20.f, 32.f}, Ink.WithA(0.78f));
+	C.Box({Words - 8.f, Next - 23.f, 3.f, 32.f}, bFinish ? OpenWindow : BSMenuTint::Steel);
+	C.Text(Words + 4.f, Next, Line, Word);
 }

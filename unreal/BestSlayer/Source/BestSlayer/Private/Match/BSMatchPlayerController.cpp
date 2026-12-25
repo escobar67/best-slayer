@@ -1,5 +1,7 @@
 #include "Match/BSMatchPlayerController.h"
 
+#include "HAL/PlatformTime.h"
+#include "UI/BSComfort.h"
 #include "Core/BSInputBinder.h"
 #include "Arena/BSArenaStage.h"
 #include "Engine/LocalPlayer.h"
@@ -277,6 +279,12 @@ void ABSMatchPlayerController::OnAttack(const FInputActionValue& Value)
 	{
 		if (bStartMenu || !AllowsKey(BSHeroButton::Attack)) { return; }
 		AskSkip();
+		Latch.LatchS = BSComfort::Get().HoldLatchS;
+		if (!Latch.Press(FPlatformTime::Seconds()))
+		{
+			R->SetAttackHeld(false); // second appui : le coup chargé part, sans en ajouter un autre
+			return;
+		}
 		R->PressAttack();
 		R->SetAttackHeld(true);
 	}
@@ -285,12 +293,13 @@ void ABSMatchPlayerController::OnAttack(const FInputActionValue& Value)
 void ABSMatchPlayerController::OnAttackHold(const FInputActionValue& Value)
 {
 	// Bouton gardé pendant une pause : le maintien reprend de lui-même
-	if (UBSMatchHeroRig* R = Rig(); R && !bStartMenu && AllowsKey(BSHeroButton::Attack)) { R->SetAttackHeld(true); }
+	if (UBSMatchHeroRig* R = Rig(); R && !bStartMenu && Latch.WhileDown() && AllowsKey(BSHeroButton::Attack)) { R->SetAttackHeld(true); }
 }
 
 void ABSMatchPlayerController::OnAttackStop(const FInputActionValue& Value)
 {
-	if (UBSMatchHeroRig* R = Rig()) { R->SetAttackHeld(false); }
+	const bool bKept = Latch.Release(FPlatformTime::Seconds(), BSComfort::Get().bHoldToggle);
+	if (UBSMatchHeroRig* R = Rig(); R && !bKept) { R->SetAttackHeld(false); }
 }
 
 void ABSMatchPlayerController::OnJump(const FInputActionValue& Value)
@@ -450,6 +459,7 @@ void ABSMatchPlayerController::ReleaseHero()
 {
 	MoveValue = FVector2D::ZeroVector;
 	StickLook = FVector2D::ZeroVector;
+	Latch.Drop();
 	if (UBSMatchHeroRig* R = Rig())
 	{
 		R->SetMove(FVector::ZeroVector);

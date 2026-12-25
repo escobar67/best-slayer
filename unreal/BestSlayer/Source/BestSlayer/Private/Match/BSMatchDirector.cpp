@@ -1,5 +1,8 @@
 #include "Match/BSMatchDirector.h"
 
+#include "UI/BSComfort.h"
+#include "Net/BSNetSubsystem.h"
+#include "Core/BSSettingsSubsystem.h"
 #include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
 #include "Bosses/BSBossBase.h"
@@ -572,14 +575,21 @@ void ABSMatchDirector::TickBossDeath(float Dt)
 	if (CorpseHits.Num() == 0 && ChimeAt < 0.f && HeldOffers.Num() == 0) { DeathAge = -1.f; }
 }
 
+void ABSMatchDirector::KeepPace()
+{
+	const UBSNetSubsystem* Net = UBSNetSubsystem::Of(this);
+	const float Wanted = BSComfort::Pace(UBSSettingsSubsystem::Current().GameSpeed, IsRunning() && Run->GetState().IsSolo() && !(Net && Net->IsOnline()));
+	const bool bOver = SlowUntil >= 0.0 && GetWorld()->GetRealTimeSeconds() >= SlowUntil;
+	if (!bOver && (SlowUntil >= 0.0 || FMath::IsNearlyEqual(Wanted, Pace))) { return; }
+	SlowUntil = -1.0;
+	Pace = Wanted;
+	UGameplayStatics::SetGlobalTimeDilation(this, Pace);
+}
+
 void ABSMatchDirector::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	if (SlowUntil >= 0.0 && GetWorld()->GetRealTimeSeconds() >= SlowUntil)
-	{
-		SlowUntil = -1.0;
-		UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
-	}
+	KeepPace();
 	if (!IsRunning() && (bHold || bFailed || !TryStart()))
 	{
 		if (!bHold && !bFailed && (WaitS += DeltaSeconds) > 8.f)

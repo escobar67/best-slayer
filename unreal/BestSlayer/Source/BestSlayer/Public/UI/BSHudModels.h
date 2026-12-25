@@ -49,7 +49,7 @@ struct BESTSLAYER_API FBSHudTuning
 	// hud.json > banner
 	float BannerTopPx = 106.f;
 	float BannerTitlePx = 40.f;
-	float BannerSubPx = 19.f;
+	float BannerSubPx = 20.f;
 	float BannerPadPx = 34.f;
 	// hud.json > announce > boss_top_px : haut de la bannière quand la barre du boss est là
 	float BannerBossTopPx = 150.f;
@@ -60,7 +60,7 @@ struct BESTSLAYER_API FBSHudTuning
 	// hud.json > boss_stagger : jauge de déséquilibre sous la barre du boss
 	float StaggerWidthPx = 520.f;
 	float StaggerHeightPx = 12.f;
-	float StaggerLabelPx = 14.f;
+	float StaggerLabelPx = 20.f;
 	// hud.json > ability_icon : secondes restantes sur l'emplacement au-dessus de seconds_min_s
 	float AbilitySecondsMin = 1.f;
 	float AbilitySecondsPx = 20.f;

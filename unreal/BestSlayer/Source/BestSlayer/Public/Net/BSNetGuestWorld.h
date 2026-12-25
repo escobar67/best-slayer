@@ -73,6 +73,8 @@ struct BESTSLAYER_API FBSNetToast
 	float AgeS = 0.f;
 	/** Ligne discrète au-dessus de la vie (achat, coffre), sinon grande annonce au centre haut. */
 	bool bSmall = false;
+	/** Ordre d'arrivée, posé par AddToast : le HUD ne dit chaque annonce qu'une fois. */
+	int32 Serial = 0;
 };
 
 /** État de partie à afficher chez l'invité ; tenu par FBSNetGuestWorld, lu par UBSNetGuestHudWidget. */
@@ -329,6 +331,7 @@ private:
 	/** Pose l'objet sur les stats affichées ; renvoie les transformations qu'il achève, posées elles aussi. */
 	TArray<FBSTransformationDef> NoteItem(const FBSItemDef& Item);
 	void AddToast(const FBSNetToast& Toast);
+	int32 LastToast = 0;
 	void PlayWhisper(const FString& Cue) const;
 	/** Son d'équipe envoyé par l'hôte, avec sa secousse. */
 	void PlayTeamSound(const FBSNetEvent& Event) const;
