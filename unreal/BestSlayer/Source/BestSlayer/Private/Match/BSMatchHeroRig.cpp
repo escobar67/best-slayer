@@ -867,7 +867,7 @@ void UBSMatchHeroRig::SetDuelKit(float TelegraphS, float RustS, bool bBreath, fl
 
 void UBSMatchHeroRig::RearmBreath()
 {
-	if (UBSHeroItemsComponent* Items = GetItems()) { Items->RestoreBreath(0); }
+	if (UBSHeroItemsComponent* Items = GetItems()) { Items->RestoreBreath(0, GetDebtsUsed()); } // une dette déjà jouée le reste
 }
 
 void UBSMatchHeroRig::DropProtection()
