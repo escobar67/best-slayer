@@ -2264,6 +2264,22 @@ BS_TEST(FBSMenusEndTest, "BestSlayer.Menus.FinDePartie")
 			BS_TRUE("Rejouer", EndScreen.HasEvent(TEXT("replay")));
 		}
 	}
+	// Le lieu suit l'arène de la partie : chaque arène du jeu a son image de victoire et de défaite, sans défaut de texte dessus
+	for (const FBSMenuChoice& Arena : Full().Maps)
+	{
+		for (const bool bWon : {true, false})
+		{
+			FBSMenuEndRun Run = End(bWon);
+			Run.Map = Arena.Id;
+			FBSMenuEnd There(Full(), Run);
+			There.Resize(1920.f);
+			Wait(There, 5.f);
+			const FString Place = BSMenuEndModel::PlaceFile(Full(), Arena.Id, bWon);
+			BS_TRUE("son arène, pas une autre", Place.Contains(FString(TEXT("fin_")) + Arena.Id + FString(TEXT("_"))));
+			BS_TRUE("fin lisible sur chaque arène", PaintFlaws(There, (std::string("fin_") + TCHAR_TO_UTF8(*Arena.Id) + (bWon ? "_victoire" : "_defaite")).c_str()).IsEmpty());
+		}
+	}
+	BS_TRUE("arène inconnue : la Fonderie", BSMenuEndModel::PlaceFile(Full(), TEXT("nulle_part"), true) == FString(TEXT("fin_fonderie_victoire.jpg")));
 	// En ligne : l'équipe rejoue ensemble ; partir prévient le réseau une fois, l'hôte confirme
 	for (const bool bHost : {true, false})
 	{

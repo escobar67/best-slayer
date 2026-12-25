@@ -330,7 +330,7 @@ TArray<FString> BSMenuDraw::MatterFiles()
 {
 	TArray<FString> Out;
 	for (const TCHAR* Name : {TEXT("fer"), TEXT("cuivre"), TEXT("ardoise"), TEXT("bois"), TEXT("trousse"), TEXT("laiton"), TEXT("brut"), TEXT("acier"), TEXT("etendard"), TEXT("etendard_2")}) { Out.Add(BSMenuDrawDetail::BoardFile(Name)); }
-	for (const TCHAR* Name : {TEXT("banc.jpg"), TEXT("etal.jpg"), TEXT("victoire.jpg"), TEXT("defaite.jpg"), TEXT("vulcain.png")}) { Out.Add(PlaceArt(Name)); }
+	for (const TCHAR* Name : {TEXT("banc.jpg"), TEXT("etal.jpg"), TEXT("vulcain.png")}) { Out.Add(PlaceArt(Name)); }
 	return Out;
 }
 

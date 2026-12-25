@@ -420,6 +420,10 @@ void UBSMenuSubsystem::HandlePhase(EBSMatchPhase NewPhase, int32 WaveNumber)
 	if (BSMenuSubsystemDetail::AutoMenus() && EnsureReady())
 	{
 		EndWait = StageEnd();
+		// L'arène de fond se lit pendant la mise en scène de la fin, jamais sur le fil de jeu : la seule des huit qui va servir
+		const UBSMatchFeed* Feed = LiveFeed();
+		const FString MapId = Feed != nullptr && Feed->HasRun() && !Feed->GetRun().MapId.IsEmpty() ? Feed->GetRun().MapId : (GetLaunch().Map.IsEmpty() ? Catalog.DefaultMap : GetLaunch().Map);
+		Textures->LoadAhead(BSMenuDraw::PlaceArt(*BSMenuEndModel::PlaceFile(Catalog, MapId, bEndWon)));
 	}
 }
 

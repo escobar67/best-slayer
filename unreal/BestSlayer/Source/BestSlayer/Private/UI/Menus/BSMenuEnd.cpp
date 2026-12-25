@@ -99,6 +99,12 @@ FString BSMenuEndModel::Kicker(const FBSMenuTexts& Texts, const FBSMenuEndRun& R
 	return Run.bWon && !Run.Boss.IsEmpty() ? Texts.Format(TEXT("end.boss_fallen"), {BSMenuFormat::Upper(BSLangue::Tr(Run.Boss))}) : FString();
 }
 
+FString BSMenuEndModel::PlaceFile(const FBSMenuCatalog& Catalog, const FString& MapId, bool bWon)
+{
+	const FString Known = Catalog.Map(MapId) != nullptr ? MapId : FString(TEXT("fonderie"));
+	return FString(TEXT("fin_")) + Known + (bWon ? TEXT("_victoire.jpg") : TEXT("_defaite.jpg"));
+}
+
 FString BSMenuEndModel::Subtitle(const FBSMenuTexts& Texts, const FBSMenuEndRun& Run, const FString& HeroName)
 {
 	TArray<FString> Parts;
@@ -419,6 +425,8 @@ float BSMenuEndModel::Flash(float T, float At, float Duration)
 
 FBSMenuEnd::FBSMenuEnd(const FBSMenuCatalog& InCatalog, const FBSMenuEndRun& InRun) : FBSMenuScreen(InCatalog.Texts), Catalog(InCatalog), Run(InRun)
 {
+	Scene = BSMenuEndModel::PlaceFile(Catalog, Run.Map, Run.bWon);
+	bCold = Run.Map == FString(TEXT("cour"));
 	if (const FBSMenuChoice* Map = Catalog.Map(Run.Map))
 	{
 		Run.Map = Map->Label;
@@ -568,7 +576,7 @@ void FBSMenuEnd::OnPaint(IBSMenuCanvas& C) const
 {
 	const FBSMenuEndTuning& E = Catalog.End;
 	const float Veil = Step(0.f, 0.5f);
-	// Deux lieux, deux compositions : l'aube derrière le héros debout, ou la dalle mouillée où se tient ce qui l'a eu
+	// L'arène de la partie, vue de deux endroits : son repère derrière le héros debout, ou le sol où se tient ce qui l'a eu
 	if (Run.bWon) { PaintWon(C, Veil); }
 	else { PaintLost(C, Veil); }
 	const float B = Step(E.ButtonsAt, E.ButtonsS);
@@ -583,7 +591,7 @@ void FBSMenuEnd::OnPaint(IBSMenuCanvas& C) const
 	}
 }
 
-/** Victoire : le héros devant l'aube, à droite ; à gauche son titre, ses chiffres en ligne et les cartes qui ont porté la partie. */
+/** Victoire : le héros devant le repère de l'arène (anneaux, dôme, porte de four), à droite ; à gauche son titre, ses chiffres en ligne et les cartes qui ont porté la partie. */
 void FBSMenuEnd::PaintWon(IBSMenuCanvas& C, float Veil) const
 {
 	using namespace BSMenuEndDetail;
@@ -593,19 +601,19 @@ void FBSMenuEnd::PaintWon(IBSMenuCanvas& C, float Veil) const
 	const bool bNarrow = W < 1600.f;
 	const float SideW = FMath::Clamp(W * 0.27f, 440.f, 580.f);
 	const float SideX = W - Left - SideW;
-	const float MainW = FMath::Min(SideX - 56.f - Left, 1120.f);
+	const float MainW = FMath::Min(SideX - (bNarrow ? 92.f : 56.f) - Left, 1120.f);
 	C.Box({0.f, 0.f, W, IBSMenuCanvas::Height}, InkGround.WithA(Veil));
-	BSMenuDraw::Place(C, TEXT("victoire.jpg"), 0.8f, 1.f, Veil);
+	BSMenuDraw::Place(C, *Scene, 0.86f, 1.f, Veil);
 	if (H != nullptr && !H->Cut.IsEmpty())
 	{
-		// Devant le soleil levant : une lueur l'en détache, puis ses jambes se perdent dans l'ombre du bas
+		// Une lueur à la couleur du lieu l'en détache, puis ses jambes se perdent dans l'ombre du bas
 		const FBSMenuPoint Size = C.ImageSize(H->Cut);
 		const float K = Step(0.1f, 0.7f);
 		const float Tall = bNarrow ? 700.f : 880.f;
 		const float Wide = Size.Y > 0.f ? Tall * Size.X / Size.Y : 0.f;
-		const FBSMenuRect R{SideX + (SideW - Wide) * 0.5f + (bNarrow ? 30.f : 10.f), bNarrow ? 130.f : 110.f, Wide, Tall};
+		const FBSMenuRect R{SideX + (SideW - Wide) * 0.5f + (bNarrow ? 52.f : 10.f), bNarrow ? 130.f : 110.f, Wide, Tall};
 		const FBSMenuLayer Layer(C, K, 40.f * (1.f - K));
-		C.Glow({R.X + Wide * 0.36f, R.Y + Tall * 0.2f, Wide * 0.28f, Tall * 0.3f}, 190.f, FBSMenuColor{1.f, 0.72f, 0.42f, 0.2f});
+		C.Glow({R.X + Wide * 0.36f, R.Y + Tall * 0.2f, Wide * 0.28f, Tall * 0.3f}, 190.f, bCold ? FBSMenuColor{0.5f, 0.72f, 1.f, 0.16f} : FBSMenuColor{1.f, 0.72f, 0.42f, 0.2f});
 		C.Image(H->Cut, R, {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{});
 	}
 	C.Gradient({0.f, 0.f, Left + MainW + (bNarrow ? 110.f : 60.f), IBSMenuCanvas::Height}, true, {{0.f, InkGround.WithA(0.84f * Veil)}, {bNarrow ? 0.84f : 0.8f, InkGround.WithA((bNarrow ? 0.8f : 0.74f) * Veil)}, {1.f, InkGround.WithA(0.f)}});
@@ -639,7 +647,7 @@ void FBSMenuEnd::PaintWon(IBSMenuCanvas& C, float Veil) const
 			X += Room;
 		}
 	}
-	float LowY = 700.f;
+	float LowY = 716.f;
 	if (bDetails || Items.Num() == 0) { LowY = 446.f; }
 	else
 	{
@@ -655,19 +663,19 @@ void FBSMenuEnd::PaintWon(IBSMenuCanvas& C, float Veil) const
 			const FBSMenuLayer Row(C, A, 0.f, 24.f * (1.f - A));
 			const float X = Left + (Cell + 24.f) * static_cast<float>(I);
 			const FBSMenuColor Tint = BSMenuRarity::Color(D.Rarity);
-			const FBSMenuRect Art{X, 464.f, 108.f, 108.f};
+			const FBSMenuRect Art{X, 462.f, 100.f, 100.f};
 			C.Glow(Art.Grow(-34.f), 56.f, Tint.WithA(0.5f));
 			C.Image(D.Emblem.IsEmpty() ? Catalog.CardFallback : D.Emblem, Art, {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{});
 			const float TX = Art.Right() + 18.f;
-			const float Room = Cell - 126.f;
-			C.TextFit(TX, 500.f, Room, BSMenuRarity::Name(D.Rarity), BSMenuDraw::Strong(18.f, Tint));
+			const float Room = Cell - 118.f;
+			C.TextFit(TX, D.Share >= 0.f ? 486.f : 518.f, Room, BSMenuRarity::Name(D.Rarity), BSMenuDraw::Strong(18.f, Tint));
 			if (D.Share >= 0.f)
 			{
-				C.Text(TX, 540.f, BSMenuFormat::Share(D.Share), BSMenuDraw::Number(34.f));
-				C.TextFit(TX, 564.f, Room, BS_TR("des dégâts"), BSMenuDraw::Body(18.f, Soft));
+				C.Text(TX, 526.f, BSMenuFormat::Share(D.Share), BSMenuDraw::Number(34.f));
+				C.TextFit(TX, 552.f, Room, BS_TR("des dégâts"), BSMenuDraw::Body(18.f, Soft));
 			}
-			C.TextFit(X, 606.f, Cell, D.Name, BSMenuDraw::Title(29.f), 22.f);
-			(void)C.Paragraph(X, 632.f, Cell, D.Reason, BSMenuDraw::Body(18.f, Soft), 22.f, 2);
+			C.TextFit(X, 602.f, Cell, D.Name, BSMenuDraw::Title(29.f), 22.f);
+			(void)C.Paragraph(X, 636.f, Cell, D.Reason, BSMenuDraw::Body(18.f, Soft), 24.f, 2);
 		}
 	}
 	{
@@ -693,11 +701,12 @@ void FBSMenuEnd::PaintWon(IBSMenuCanvas& C, float Veil) const
 		BSMenuHearth::PaintGain(C, {SideX, Floor, SideW, BSMenuHearth::GainH(SideW)}, Run.Mastery.Hearth, Step(E.PmAt, E.PmS), Env.bReduceMotion ? 0.f : Time);
 		Floor -= 16.f;
 	}
-	const float TeamH = TeamHeight();
+	const float RowH = Run.Team.Num() > 3 ? 60.f : 68.f;
+	const float TeamH = TeamHeight(RowH);
 	if (TeamH > 0.f)
 	{
 		C.Gradient({SideX - 60.f, Floor - TeamH - 40.f, SideW + 156.f, TeamH + 40.f}, false, {{0.f, InkGround.WithA(0.f)}, {0.25f, InkGround.WithA(0.72f)}, {1.f, InkGround.WithA(0.84f)}});
-		PaintTeam(C, SideX, Floor - TeamH, SideW);
+		PaintTeam(C, SideX, Floor - TeamH, SideW, RowH);
 	}
 }
 
@@ -708,11 +717,13 @@ void FBSMenuEnd::PaintLost(IBSMenuCanvas& C, float Veil) const
 	const FBSMenuEndTuning& E = Catalog.End;
 	const float W = C.Width();
 	const bool bNarrow = W < 1600.f;
-	const float TeamH = TeamHeight();
-	const float TeamW = TeamH > 0.f ? (bNarrow ? 440.f : 520.f) : 0.f;
+	// L'équipe prend de la hauteur, pas de la largeur : le tueur et le verdict gardent la leur en 4:3
+	const float MateH = bNarrow ? 100.f : 84.f;
+	const float TeamH = TeamHeight(MateH);
+	const float TeamW = TeamH > 0.f ? (bNarrow ? 372.f : 520.f) : 0.f;
 	const FBSMenuColor Night{0.024f, 0.028f, 0.038f, 1.f};
 	C.Box({0.f, 0.f, W, IBSMenuCanvas::Height}, Night.WithA(Veil));
-	BSMenuDraw::Place(C, TEXT("defaite.jpg"), 0.5f, 1.f, Veil);
+	BSMenuDraw::Place(C, *Scene, 0.72f, 1.f, Veil);
 	C.Gradient({0.f, 0.f, W, 560.f}, false, {{0.f, Night.WithA(0.12f * Veil)}, {0.7f, Night.WithA(0.f)}, {1.f, Night.WithA(0.3f * Veil)}});
 	C.Gradient({0.f, 560.f, W, 520.f}, false, {{0.f, Night.WithA(0.3f * Veil)}, {0.2f, Night.WithA(0.7f * Veil)}, {1.f, Night.WithA(0.88f * Veil)}});
 	const BSBestiaryLines::FLesson* Foe = BSBestiaryLines::Lesson(Run.FoeId);
@@ -721,12 +732,13 @@ void FBSMenuEnd::PaintLost(IBSMenuCanvas& C, float Veil) const
 	{
 		const FString Art = BSBestiaryLines::Portrait(Run.FoeId);
 		const FBSMenuPoint Size = C.ImageSize(Art);
-		const float RoomW = bNarrow ? (TeamW > 0.f ? 230.f : 380.f) : 470.f;
+		const bool bCrowd = bNarrow && TeamW > 0.f;
+		const float RoomW = bCrowd ? 440.f : (bNarrow ? 380.f : 470.f);
 		constexpr float FootY = 560.f;
 		if (Size.X > 0.f && Size.Y > 0.f)
 		{
 			const float Fit = FMath::Min(RoomW / Size.X, 500.f / Size.Y);
-			const FBSMenuRect R{Left - 30.f + (RoomW - Size.X * Fit) * 0.5f, FootY - Size.Y * Fit, Size.X * Fit, Size.Y * Fit};
+			const FBSMenuRect R{Left - (bCrowd ? 92.f : 30.f) + (RoomW - Size.X * Fit) * 0.5f, FootY - Size.Y * Fit, Size.X * Fit, Size.Y * Fit};
 			// Il s'avance d'un pas pendant que le titre tombe ; derrière lui, la braise de son attaque
 			const float K = Step(0.05f, 0.9f);
 			const FBSMenuLayer Layer(C, K, -24.f * (1.f - K));
@@ -734,9 +746,9 @@ void FBSMenuEnd::PaintLost(IBSMenuCanvas& C, float Veil) const
 			C.Glow({R.X + R.W * 0.16f, FootY - 14.f, R.W * 0.68f, 10.f}, 30.f, FBSMenuColor{0.f, 0.f, 0.f, 0.85f});
 			C.Image(Art, R, {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{});
 		}
-		X = Left + RoomW + (bNarrow ? 14.f : 40.f);
+		X = Left + RoomW + (bCrowd ? -74.f : (bNarrow ? 14.f : 40.f));
 	}
-	const float HeadW = W - Left - X - (TeamW > 0.f ? TeamW + 48.f : 0.f);
+	const float HeadW = W - Left - X - (TeamW > 0.f ? TeamW + (bNarrow ? 36.f : 48.f) : 0.f);
 	// L'ombre ne couvre que derrière les mots : le reste de l'arène se voit
 	const float Ink0 = FMath::Min(HeadW, 760.f);
 	C.Glow({X + 60.f, 150.f, Ink0 - 120.f, 250.f}, 170.f, Night.WithA(0.72f * Veil));
@@ -749,7 +761,7 @@ void FBSMenuEnd::PaintLost(IBSMenuCanvas& C, float Veil) const
 	if (TeamH > 0.f)
 	{
 		C.Glow({W - Left - TeamW + 30.f, 110.f, TeamW - 90.f, TeamH - 60.f}, 110.f, Night.WithA(0.85f * Veil));
-		PaintTeam(C, W - Left - TeamW, 84.f, TeamW);
+		PaintTeam(C, W - Left - TeamW, 84.f, TeamW, MateH);
 	}
 	// Trois colonnes posées sur la dalle
 	const float Gap = bNarrow ? 40.f : 60.f;
@@ -816,9 +828,9 @@ void FBSMenuEnd::PaintLost(IBSMenuCanvas& C, float Veil) const
 		C.Image(D.Emblem.IsEmpty() ? Catalog.CardFallback : D.Emblem, Art, {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{});
 		const float TX = Art.Right() + 18.f;
 		const float Room = SideX + ColW - TX - (D.Share >= 0.f ? 112.f : 0.f);
-		C.TextFit(TX, Y + 22.f, Room, BSMenuRarity::Name(D.Rarity), BSMenuDraw::Strong(18.f, Tint));
-		C.TextFit(TX, Y + 50.f, Room, D.Name, BSMenuDraw::Title(27.f), 20.f);
-		(void)C.Paragraph(TX, Y + 74.f, SideX + ColW - TX, D.Reason, BSMenuDraw::Body(18.f, Soft), 20.f, 2);
+		C.TextFit(TX, Y + 20.f, Room, BSMenuRarity::Name(D.Rarity), BSMenuDraw::Strong(18.f, Tint));
+		C.TextFit(TX, Y + 53.f, Room, D.Name, BSMenuDraw::Title(27.f), 20.f);
+		(void)C.Paragraph(TX, Y + 78.f, SideX + ColW - TX, D.Reason, BSMenuDraw::Body(18.f, Soft), 20.f, 2);
 		if (D.Share >= 0.f)
 		{
 			C.Text(SideX + ColW, Y + 30.f, BSMenuFormat::Share(D.Share), BSMenuDraw::Number(29.f).Aligned(EBSMenuAlign::Right));
@@ -867,10 +879,10 @@ void FBSMenuEnd::PaintVerdict(IBSMenuCanvas& C, float X, float W) const
 	(void)C.Paragraph(X, Y, BarW, BSMenuEndModel::Subtitle(Texts, Run, H != nullptr ? H->Name : FString()), BSMenuDraw::Body(20.f), 27.f, 2);
 }
 
-float FBSMenuEnd::TeamHeight() const { return Run.Team.Num() < 2 ? 0.f : 20.f + (Run.Team.Num() > 3 ? 60.f : 68.f) * static_cast<float>(Run.Team.Num()); }
+float FBSMenuEnd::TeamHeight(float RowH) const { return Run.Team.Num() < 2 ? 0.f : 20.f + RowH * static_cast<float>(Run.Team.Num()); }
 
 /** Ce que chacun a fait : le visage de son héros dans un cadre à sa couleur de joueur. */
-void FBSMenuEnd::PaintTeam(IBSMenuCanvas& C, float X, float Y, float W) const
+void FBSMenuEnd::PaintTeam(IBSMenuCanvas& C, float X, float Y, float W, float RowH) const
 {
 	using namespace BSMenuEndDetail;
 	const FBSMenuEndTuning& E = Catalog.End;
@@ -879,7 +891,7 @@ void FBSMenuEnd::PaintTeam(IBSMenuCanvas& C, float X, float Y, float W) const
 		const FBSMenuLayer Head(C, Step(E.RightAt, E.ColS));
 		BSMenuDraw::Section(C, X, Y, W, BS_TR("Ensemble"));
 	}
-	const float RowH = Run.Team.Num() > 3 ? 60.f : 68.f;
+	const bool bTall = RowH > 80.f;
 	for (int32 I = 0; I < Run.Team.Num(); ++I)
 	{
 		// Les équipiers arrivent l'un après l'autre, comme ils sont entrés dans l'arène
@@ -889,8 +901,9 @@ void FBSMenuEnd::PaintTeam(IBSMenuCanvas& C, float X, float Y, float W) const
 		const FBSMenuHero* H = Catalog.Hero(M.HeroId);
 		const TArray<FBSMenuColor>& Hues = Catalog.PlayerColors;
 		const FBSMenuColor Hue = Hues.Num() > 0 && M.Slot > 0 ? Hues[(M.Slot - 1) % Hues.Num()] : Steel;
-		const float Ry = Y + 18.f + RowH * static_cast<float>(I);
-		const FBSMenuRect Face{X, Ry, 52.f, 52.f};
+		const float Ry = Y + (bTall ? 24.f : 18.f) + RowH * static_cast<float>(I);
+		const float Side = bTall ? 64.f : 52.f;
+		const FBSMenuRect Face{X, Ry, Side, Side};
 		if (H != nullptr)
 		{
 			C.Box(Face, H->Ground);
@@ -901,8 +914,8 @@ void FBSMenuEnd::PaintTeam(IBSMenuCanvas& C, float X, float Y, float W) const
 		const FString Who = H != nullptr ? H->Name : BS_TR("Équipier");
 		const FString Name = M.Slot == Run.MySlot ? BS_SAY("%s (toi)", Who) : Who;
 		const FString Number = BSMenuFormat::GroupDigits(Deeds[I] == BSTeamDeeds::EDeed::Damage ? M.Damage : M.Kills);
-		C.TextFit(TX, Ry + 18.f, X + W - TX, Name, BSMenuDraw::Body(18.f, Soft));
-		C.TextFit(TX, Ry + 45.f, X + W - TX, BSTeamDeeds::Text(Deeds[I], M, Number), BSMenuDraw::Title(26.f, M.Slot == Run.MySlot ? GoldLight : Ink), 20.f);
+		C.TextFit(TX, Ry + (bTall ? 20.f : 18.f), X + W - TX, Name, BSMenuDraw::Body(18.f, Soft));
+		C.TextFit(TX, Ry + (bTall ? 55.f : 45.f), X + W - TX, BSTeamDeeds::Text(Deeds[I], M, Number), BSMenuDraw::Title(26.f, M.Slot == Run.MySlot ? GoldLight : Ink), 20.f);
 	}
 }
 

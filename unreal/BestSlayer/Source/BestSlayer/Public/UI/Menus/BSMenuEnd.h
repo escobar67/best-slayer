@@ -106,6 +106,8 @@ namespace BSMenuEndModel
 	BESTSLAYER_API FString Cause(const FBSMenuEndRun& Run);
 	/** Face au nom de la cause : « Il lui restait 12 % », ou « Le Grand Recycleur : 12 % » si un autre a porté le coup. */
 	BESTSLAYER_API FString BossLeftText(const FBSMenuEndRun& Run);
+	/** Le lieu derrière la fin : l'arène où la partie s'est jouée, à son heure (render_lieux.py, fonds_fin.py) ; arène inconnue : la Fonderie. */
+	BESTSLAYER_API FString PlaceFile(const FBSMenuCatalog& Catalog, const FString& MapId, bool bWon);
 	BESTSLAYER_API FString Subtitle(const FBSMenuTexts& Texts, const FBSMenuEndRun& Run, const FString& HeroName);
 	BESTSLAYER_API FString Classify(const FBSMenuCatalog& Catalog, const FString& Tag);
 	/** D'où viennent les dégâts, du plus fort au plus faible ; « Autres coups » ferme la liste. */
@@ -146,6 +148,9 @@ protected:
 private:
 	const FBSMenuCatalog& Catalog;
 	FBSMenuEndRun Run;
+	/** Lieu de fond, retenu avant que le nom de l'arène ne remplace son identifiant. */
+	FString Scene;
+	bool bCold = false;
 	TArray<FBSMenuSource> AllSources;
 	TArray<FBSMenuDecisive> Items;
 	FBSMenuMasteryView View;
@@ -159,8 +164,8 @@ private:
 	void PaintWon(IBSMenuCanvas& C, float Veil) const;
 	void PaintLost(IBSMenuCanvas& C, float Veil) const;
 	void PaintVerdict(IBSMenuCanvas& C, float X, float W) const;
-	float TeamHeight() const;
-	void PaintTeam(IBSMenuCanvas& C, float X, float Y, float W) const;
+	float TeamHeight(float RowH) const;
+	void PaintTeam(IBSMenuCanvas& C, float X, float Y, float W, float RowH) const;
 	void PaintMastery(IBSMenuCanvas& C, float X, float Y, float W) const;
 	void PaintSources(IBSMenuCanvas& C, float X, float Y, float W) const;
 	void PaintUnlock(IBSMenuCanvas& C, const FBSMenuRect& R) const;
