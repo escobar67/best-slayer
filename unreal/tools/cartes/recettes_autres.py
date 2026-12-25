@@ -202,9 +202,9 @@ def _():
 @carte("mut_cadence_folle", "ivoire", lambda T, A: [T.traine(arc((.5, .5), .44, 60 * k, 60 * k + 52), 60, 10) for k in range(6)], lambda T, A: [T.etincelles((.68, .34), 20, .30), T.etincelles((.32, .70), 14, .24)], doubles=[(.02, -.02, .30)])
 def _():
     # Trois rouages lancés trop vite
-    for x, z, r, d, a in ((-.34, -.34, .62, 11, 6), (.42, .30, .74, 13, 0), (.52, -.72, .36, 8, 14)):
-        pose([roue(r, d, r * .20, .22, .40, "fer"), roue(r * .56, 6, .05, .30, .55, "laiton"), tour([(0, 0), (.09, 0), (.09, .05), (0, .08)], "acier", 12)], (x, 0, z), (0, a, 0))
-        pose(boule(r * .16, charge("ivoire", 5), sub=2, facettes=True), (x, -.12, z))
+    for x, y, z, r, d, a in ((-.34, .26, -.34, .62, 11, 6), (.42, 0, .30, .74, 13, 0), (.52, .26, -.72, .36, 8, 14)):
+        pose([roue(r, d, r * .20, .22, .40, "fer"), roue(r * .56, 6, .05, .30, .55, "laiton"), tour([(0, 0), (.09, 0), (.09, .05), (0, .08)], "acier", 12)], (x, y, z), (0, a, 0))
+        pose(boule(r * .16, charge("ivoire", 5), sub=2, facettes=True), (x, y - .12, z))
 
 
 @carte("mut_maree", "canal", lambda T, A: [T.traine([(-.02, y), (.24, y - .10), (.50, y - .02), (.76, y - .12), (1.02, y - .04)], 90, 20) for y in (.80, .92)],
@@ -305,10 +305,10 @@ def _():
     pose(plaque([(-.16, -.16), (.16, -.16), (.11, .18), (-.11, .18)], .60, "pierre", .03, 1), (0, 0, .94))
 
 
-@carte("mut_tetes_couronnees", "melee", lambda T, A: [T.fumee((.5, .5), .46)], lambda T, A: [T.etincelles((.5, .30), 20, .42, vers=-90, ouvert=2.6), T.eclair((.5, .22), (.14, .10), 7, 3), T.eclair((.5, .22), (.88, .12), 7, 3)])
+@carte("mut_tetes_couronnees", "ivoire", lambda T, A: [T.fumee((.5, .5), .46)], lambda T, A: [T.etincelles((.5, .30), 20, .42, vers=-90, ouvert=2.6)])
 def _():
-    pose(heaume("melee"), (0, 0, -.28), (0, 0, 16), 1.12)
-    pose(couronne(.56, .52, 7, "laiton", "melee"), (0, 0, .18), (10, 0, 16), 1.05)
+    pose(heaume("ivoire", vif=4), (0, 0, -.28), (0, 0, 16), 1.12)
+    pose(couronne(.56, .52, 7, "laiton", "ivoire"), (0, 0, .18), (10, 0, 16), 1.05)
 
 
 @carte("mut_main_forcee", "or", lambda T, A: [T.fumee((.5, .5), .44)] + [T.traine([(.5, .5), (.5 + .32 * c, .5 + .32 * s), (.5 + .52 * c, .5 + .52 * s)], 36, 6) for c, s in (cs(1, a) for a in (-60, -120, 30, 150))], lambda T, A: [T.etincelles((.5, .5), 14, .40)])
@@ -337,10 +337,10 @@ def _():
     lueur((0, .2, 0), "faille", 22)
 
 
-@carte("mut_t_paires", "melee", lambda T, A: [T.fumee((.5, .5), .44)], lambda T, A: [T.etincelles((.5, .62), 16, .36)], remplit=.90)
+@carte("mut_t_paires", "acier", lambda T, A: [T.fumee((.5, .5), .44)], lambda T, A: [T.etincelles((.5, .62), 16, .36)], remplit=.90)
 def _():
-    pose(heaume("melee", crete=True), (-.52, -.1, .16), (0, -8, 18), .84)
-    pose(heaume("faille", .55), (.52, .1, .0), (0, 8, -18), .84)
+    pose(heaume("ivoire", vif=4, crete=True), (-.52, -.1, .16), (0, -8, 18), .84)
+    pose(heaume("ivoire", .55, vif=4), (.52, .1, .0), (0, 8, -18), .84)
     chaine([(-.62, -.3, -.42), (-.25, -.45, -.86), (.25, -.45, -.88), (.62, -.2, -.52)], .11, .034, "fer")
 
 
@@ -418,14 +418,17 @@ def _():
     lueur((0, -.9, 0), "melee", 3)
 
 
-@carte("dernier_elan", "ivoire", lambda T, A: [T.traine([(1.0, y), (.74, y - .03), (.40, y - .02)], 80, 16) for y in (.50, .70, .88)], lambda T, A: [T.etincelles((.24, .82), 18, .30, vers=0, ouvert=1.8)])
+@carte("dernier_elan", "ivoire", lambda T, A: [T.traine([(1.0, y), (.76, y - .02), (.46, y + .03)], 90, 16) for y in (.36, .62, .84)], lambda T, A: [T.etincelles((.18, .84), 26, .34, vers=190, ouvert=1.8, gros=1.2)], remplit=.92)
 def _():
+    # La dernière foulée : la solleret arrache la dalle, l'aile du talon grande ouverte
     b = botte("fer")
-    for k in range(4):  # l'aile du talon : quatre plumes d'acier
-        l = .95 - .14 * k
-        b.append(pose(plaque([(-.08, 0), (.08, 0), (.14, l * .55), (.05, l), (-.10, l * .60)], .05, "acier", .015, 1), (.26, -.22 + .04 * k, .30 - .04 * k), (0, 44 + 17 * k, 0)))
-    b.append(pose(boule(.09, charge("ivoire", 6), sub=2, facettes=True), (.26, -.30, .26)))
-    pose(b, (-.08, 0, -.36), (0, 16, 14), 1.05)
+    for k in range(5):
+        l = 1.10 - .15 * k
+        b.append(pose(plaque([(-.09, 0), (.09, 0), (.16, l * .55), (.05, l), (-.11, l * .60)], .05, "acier", .018, 1), (.24, -.22 + .04 * k, .40 - .05 * k), (0, 22 + 19 * k, 0)))
+    b += [pose(tour([(0, 0), (.14, 0), (.15, .04), (.09, .10), (0, .11)], "laiton", 24, 35, .01), (.24, -.26, .36), (90, 0, 0)), pose(boule(.08, charge("ivoire", 9), sub=2, facettes=True), (.24, -.40, .36))]
+    pose(b, (.02, 0, -.26), (0, -26, 14), 1.05)
+    for x, z, a, t in ((-.62, -.98, -14, 1.0), (-.98, -.66, -46, .62), (-.02, -1.04, 6, .9)):
+        pose(plaque([(-.30, -.10), (.28, -.12), (.32, .06), (.04, .12), (-.28, .08)], .5, "pierre", .03, 2), (x, .02, z), (0, a, 0), t)
 
 
 @carte("coup_de_grace", "melee", lambda T, A: [T.traine(arc((.82, .92), .84, 200, 262), 150, 26)], lambda T, A: [T.etincelles((.34, .80), 24, .34), T.eclair((.34, .80), (.05, .62), 7, 3)])
