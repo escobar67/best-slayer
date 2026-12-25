@@ -598,10 +598,10 @@ void FBSMenuHearthScreen::PaintBrick(IBSMenuCanvas& C, const FBSMenuItem& It, co
 			if (Try % 2 == 0 && C.TextWidth(Before + Won, Cutting) <= Room) { Said.Add(Before + Won); }
 			else if (Try % 2 != 0)
 			{
-				const TArray<FString> Rows = C.Wrap(Before + Won, Cutting, Room);
-				bool bFits = Rows.Num() == 2 && (C.bExactText || BSComfort::Get().TextScale < 1.06f);
-				for (const FString& One : Rows) { bFits = bFits && C.TextWidth(One, Cutting) <= Room; }
-				if (bFits) { Said = Rows; }
+				const TArray<FString> Halves = C.Wrap(Before + Won, Cutting, Room);
+				bool bFits = Halves.Num() == 2 && (C.bExactText || BSComfort::Get().TextScale < 1.06f);
+				for (const FString& One : Halves) { bFits = bFits && C.TextWidth(One, Cutting) <= Room; }
+				if (bFits) { Said = Halves; }
 			}
 		}
 		if (Said.Num() == 0) { Said.Add(C.TextWidth(Before + Plain, Cutting) <= Room ? Before + Plain : Plain); }

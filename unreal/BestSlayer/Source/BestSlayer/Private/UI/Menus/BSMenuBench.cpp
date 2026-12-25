@@ -214,8 +214,8 @@ void FBSMenuBench::Paint(IBSMenuCanvas& C, const FBSMenuPage& Page, float Time) 
 		const float PunchX = R.X + 52.f;
 		for (int32 D = 0; D < Trial.Stamps; ++D)
 		{
-			const float Off = Trial.Stamps > 1 ? 27.f * (D == 0 ? -1.f : 1.f) : 0.f;
-			BSMenuDraw::Punch(C, {PunchX, R.Y + R.H * 0.5f + Off}, 50.f, It.bOn ? 1.f : 0.f);
+			const float Aside = Trial.Stamps > 1 ? 27.f * (D == 0 ? -1.f : 1.f) : 0.f;
+			BSMenuDraw::Punch(C, {PunchX, R.Y + R.H * 0.5f + Aside}, 50.f, It.bOn ? 1.f : 0.f);
 		}
 		const float TextX = R.X + 96.f;
 		const float Room = R.W - 96.f - 46.f;

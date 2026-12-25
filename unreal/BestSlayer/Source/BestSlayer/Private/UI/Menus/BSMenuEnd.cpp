@@ -608,7 +608,7 @@ void FBSMenuEnd::PaintWon(IBSMenuCanvas& C, float Veil) const
 		C.Glow({R.X + Wide * 0.36f, R.Y + Tall * 0.2f, Wide * 0.28f, Tall * 0.3f}, 190.f, FBSMenuColor{1.f, 0.72f, 0.42f, 0.2f});
 		C.Image(H->Cut, R, {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{});
 	}
-	C.Gradient({0.f, 0.f, Left + MainW + 60.f, IBSMenuCanvas::Height}, true, {{0.f, InkGround.WithA(0.82f * Veil)}, {0.72f, InkGround.WithA(0.7f * Veil)}, {1.f, InkGround.WithA(0.f)}});
+	C.Gradient({0.f, 0.f, Left + MainW + (bNarrow ? 110.f : 60.f), IBSMenuCanvas::Height}, true, {{0.f, InkGround.WithA(0.84f * Veil)}, {bNarrow ? 0.84f : 0.8f, InkGround.WithA((bNarrow ? 0.8f : 0.74f) * Veil)}, {1.f, InkGround.WithA(0.f)}});
 	C.Gradient({0.f, 700.f, W, 380.f}, false, {{0.f, InkGround.WithA(0.f)}, {0.5f, InkGround.WithA(0.7f * Veil)}, {1.f, InkGround.WithA(0.92f * Veil)}});
 	{
 		const FBSMenuLayer Layer(C, Step(0.f, E.TitleS * 0.6f));

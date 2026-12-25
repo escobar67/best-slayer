@@ -532,7 +532,7 @@ void FBSForgeScreen::PaintHeader(IBSMenuCanvas& C, const FLayout& L) const
 		if (Item == nullptr) { continue; }
 		const bool bOn = I == TabIndex();
 		const float TX = Item->Rect.X + 8.f;
-		const FBSMenuTextStyle Style = Title(30.f, Ink.WithA(bOn ? 1.f : 0.5f + 0.35f * Item->Glow));
+		const FBSMenuTextStyle Style = Title(30.f, Ink.WithA(bOn ? 1.f : 0.58f + 0.3f * Item->Glow));
 		// Les chiffres anciens de la police de titre feraient lire « o sève » : à partir du nombre, police de texte
 		int32 Cut = 0;
 		while (Cut < Names[I].Len() && (I != 2 || !(Names[I].Mid(Cut, Sap.Len()) == Sap))) { ++Cut; }
@@ -543,7 +543,7 @@ void FBSForgeScreen::PaintHeader(IBSMenuCanvas& C, const FLayout& L) const
 		float TW = HeadW;
 		if (!Tail.IsEmpty())
 		{
-			const FBSMenuTextStyle Count2 = Body(23.f, Ink.WithA(bOn ? 1.f : 0.5f + 0.35f * Item->Glow));
+			const FBSMenuTextStyle Count2 = Body(23.f, Ink.WithA(bOn ? 1.f : 0.58f + 0.3f * Item->Glow));
 			C.Text(TX + HeadW, 212.f, Tail, Count2);
 			TW += C.TextWidth(Tail, Count2);
 		}
@@ -591,7 +591,7 @@ void FBSForgeScreen::PaintRows(IBSMenuCanvas& C, const FLayout& L) const
 		const bool bOn = I == Selected;
 		const bool bLocked = Row.Kind == EBSForgeRowKind::Locked;
 		const float RowIn = Env.bReduceMotion ? 1.f : Ease(Time, 0.04f * static_cast<float>(I), 0.24f);
-		const FBSMenuLayer Layer(C, RowIn * (bLocked && !bOn ? 0.6f : 1.f), -22.f * (1.f - RowIn));
+		const FBSMenuLayer Layer(C, RowIn * (bLocked && !bOn ? 0.74f : 1.f), -22.f * (1.f - RowIn));
 		if (bOn)
 		{
 			C.Gradient(R, false, {{0.f, FBSMenuColor{0.16f, 0.13f, 0.09f, 0.94f}}, {1.f, FBSMenuColor{0.09f, 0.085f, 0.08f, 0.9f}}});

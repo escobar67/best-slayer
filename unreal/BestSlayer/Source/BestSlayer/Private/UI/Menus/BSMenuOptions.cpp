@@ -954,7 +954,7 @@ void FBSMenuOptionsScreen::PaintKeys(IBSMenuCanvas& C) const
 			const FString& Shown = L.Row.Keys[Slot01];
 			if (Shown.IsEmpty() || Shown == FString(TEXT("—")))
 			{
-				C.Text(R.X + R.W * 0.5f, Base, Shown, BSMenuDraw::Strong(20.f, bLost ? Red : Dim).Aligned(EBSMenuAlign::Center));
+				C.Text(R.X + R.W * 0.5f, Base, Shown, BSMenuDraw::Strong(20.f, bLost ? FBSMenuColor{1.f, 0.60f, 0.52f, 1.f} : Dim).Aligned(EBSMenuAlign::Center));
 				continue;
 			}
 			// Un clic ou un stick prend la place de son dessin ; un nom trop long rapetisse avec sa touche

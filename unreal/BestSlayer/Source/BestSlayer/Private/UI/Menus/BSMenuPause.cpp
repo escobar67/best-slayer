@@ -616,9 +616,9 @@ void FBSMenuPause::PaintRoll(IBSMenuCanvas& C, float K) const
 		// La boucle, sur le bord de la partie longue : un cadre d'acier et son ardillon
 		const FBSMenuRect Tongue{Long.X - 14.f, Y + 3.f, 30.f, 40.f};
 		BSMenuDraw::Matter(C, {Long.X - 20.f, Y, 38.f, 46.f}, EBSMatter::Leather, 0.62f, K);
-		const auto Ring = [&C, &Tongue](float Off, float T, const FBSMenuColor& Tint)
+		const auto Ring = [&C, &Tongue](float Down, float T, const FBSMenuColor& Tint)
 		{
-			C.Stroke({{Tongue.X, Tongue.Y + Off}, {Tongue.Right(), Tongue.Y + Off}, {Tongue.Right(), Tongue.Bottom() + Off}, {Tongue.X, Tongue.Bottom() + Off}, {Tongue.X, Tongue.Y + Off}}, T, Tint);
+			C.Stroke({{Tongue.X, Tongue.Y + Down}, {Tongue.Right(), Tongue.Y + Down}, {Tongue.Right(), Tongue.Bottom() + Down}, {Tongue.X, Tongue.Bottom() + Down}, {Tongue.X, Tongue.Y + Down}}, T, Tint);
 		};
 		Ring(2.f, 7.f, FBSMenuColor{0.f, 0.f, 0.f, 0.6f * K});
 		Ring(0.f, 5.f, FBSMenuColor{0.36f, 0.39f, 0.42f, K});
