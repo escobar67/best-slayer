@@ -112,6 +112,8 @@ namespace BSMenuEndModel
 	BESTSLAYER_API TArray<FBSMenuSource> Sources(const FBSMenuCatalog& Catalog, const FBSMenuEndRun& Run);
 	/** Garde les Keep premières lignes et regroupe le reste (« 3 autres sources »). */
 	BESTSLAYER_API TArray<FBSMenuSource> Compact(const FBSMenuTexts& Texts, const TArray<FBSMenuSource>& Rows, int32 Keep);
+	/** Parts affichées, en pour cent entiers, dont la somme fait 100 ; une part sous 0,5 % garde la sienne (« < 1 % »). */
+	BESTSLAYER_API TArray<FBSMenuSource> Rounded(const TArray<FBSMenuSource>& Rows);
 	BESTSLAYER_API TArray<FBSMenuDecisive> Decisive(const FBSMenuCatalog& Catalog, const FBSMenuEndRun& Run);
 	BESTSLAYER_API FBSMenuMasteryView Mastery(const FBSMenuCatalog& Catalog, const FBSMenuMasteryReport& Report);
 	/** Titre qui s'abat : de From à 1 avec un léger dépassement. */

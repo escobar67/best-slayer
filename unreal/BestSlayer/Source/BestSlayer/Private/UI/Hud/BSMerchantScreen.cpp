@@ -89,7 +89,7 @@ void FBSMerchantScreen::Rebuild()
 		Item.bEnabled = !Row.bSold && Row.Price <= View.Gold;
 		// Même hors de portée, l'article se parcourt : on veut pouvoir le lire
 		Item.Note = Row.bSold ? BS_TR("Vendu")
-			: (Item.bEnabled ? FString() : BS_SAY("Il manque %d or", Row.Price - View.Gold));
+			: (Item.bEnabled ? FString() : BS_SAY("Il manque %s or", BSMenuFormat::GroupDigits(Row.Price - View.Gold)));
 		Items.Add(Item);
 	}
 	FBSMenuItem Close;
@@ -157,7 +157,7 @@ void FBSMerchantScreen::PaintRow(IBSMenuCanvas& C, const FBSMenuItem& Item, cons
 	C.Gradient({R.X + 24.f, Foot, R.W - 48.f, 1.f}, true, {{0.f, StallWhite.WithA(0.f)}, {0.5f, StallWhite.WithA(0.22f)}, {1.f, StallWhite.WithA(0.f)}});
 	const int32 Percent = FMath::RoundToInt(static_cast<float>(Row.Discount * 100.0));
 	const FBSMenuTextStyle Cost = BSMenuDraw::Number(38.f, Item.bEnabled ? BSMenuTint::GoldLight : BSMenuTint::Dim);
-	C.Text(R.X + 24.f, R.Bottom() - 46.f, BS_SAY("%d or", Row.Price), Cost);
+	C.Text(R.X + 24.f, R.Bottom() - 46.f, BS_SAY("%s or", BSMenuFormat::GroupDigits(Row.Price)), Cost);
 	if (Percent > 0)
 	{
 		C.Text(R.Right() - 24.f, R.Bottom() - 46.f, FString(TEXT("−")) + FString::FromInt(Percent) + FString(BSLangue::PercentSign()),
@@ -187,7 +187,7 @@ void FBSMerchantScreen::OnPaint(IBSMenuCanvas& C) const
 		const FString Patter = View.Rows.IsValidIndex(Row) && !View.Rows[Row].bSold && !View.Rows[Row].Pitch.IsEmpty()
 			? BS_SAY("« %s »", BSLangue::Tr(View.Rows[Row].Pitch)) : BS_TR("« Prends ton temps, la vague t'attend. »");
 		C.Paragraph(Cx, 160.f, FMath::Min(Width - 200.f, 1100.f), Patter, BSMenuDraw::Body(22.f, BSMenuTint::Soft).Aligned(EBSMenuAlign::Center), 28.f, 2);
-		C.Text(Cx, 236.f, BS_SAY("Ta bourse : %d or", View.Gold),
+		C.Text(Cx, 236.f, BS_SAY("Ta bourse : %s or", BSMenuFormat::GroupDigits(View.Gold)),
 			BSMenuDraw::Strong(24.f, BSMenuTint::GoldLight).Aligned(EBSMenuAlign::Center));
 	}
 	for (int32 I = 0; I < View.Rows.Num() && I < Page.Items.Num(); ++I) { PaintRow(C, Page.Items[I], View.Rows[I], I); }

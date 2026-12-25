@@ -229,6 +229,32 @@ TArray<FBSMenuSource> BSMenuEndModel::Compact(const FBSMenuTexts& Texts, const T
 	return Out;
 }
 
+TArray<FBSMenuSource> BSMenuEndModel::Rounded(const TArray<FBSMenuSource>& Rows)
+{
+	TArray<FBSMenuSource> Out = Rows;
+	TArray<int32> Whole;
+	int32 Left = 100;
+	for (const FBSMenuSource& S : Out)
+	{
+		Whole.Add(S.Share < 0.005f ? 0 : FMath::Max(FMath::FloorToInt(S.Share * 100.f + 0.0001f), 1));
+		Left -= Whole.Last();
+	}
+	// Les points perdus vont aux plus grands restes
+	for (int32 Guard = 0; Left > 0 && Guard < 100; ++Guard, --Left)
+	{
+		int32 Best = -1;
+		for (int32 I = 0; I < Out.Num(); ++I)
+		{
+			const float Rest = Out[I].Share * 100.f - static_cast<float>(Whole[I]);
+			if (Out[I].Share >= 0.005f && (Best < 0 || Rest > Out[Best].Share * 100.f - static_cast<float>(Whole[Best]))) { Best = I; }
+		}
+		if (Best < 0) { break; }
+		++Whole[Best];
+	}
+	for (int32 I = 0; I < Out.Num(); ++I) { if (Whole[I] > 0) { Out[I].Share = static_cast<float>(Whole[I]) / 100.f; } }
+	return Out;
+}
+
 TArray<FBSMenuDecisive> BSMenuEndModel::Decisive(const FBSMenuCatalog& Catalog, const FBSMenuEndRun& Run)
 {
 	using namespace BSMenuEndDetail;
@@ -692,14 +718,13 @@ void FBSMenuEnd::PaintLeft(IBSMenuCanvas& C) const
 	{
 		const float A = Step(E.ObjectivesAt + E.ObjectiveGap * static_cast<float>(I), E.ObjectiveS);
 		const FBSMenuLayer Row(C, A, -20.f * (1.f - A));
-		C.Box({Left, OY - 14.f, 3.f, 18.f}, Gold);
-		C.TextFit(Left + 16.f, OY, LeftW - 96.f, Run.Mastery.Done[I].Label, BSMenuDraw::Body(20.f));
+		C.TextFit(Left, OY, LeftW - 80.f, Run.Mastery.Done[I].Label, BSMenuDraw::Body(20.f));
 		C.Text(Left + LeftW, OY, FString(TEXT("+")) + FString::FromInt(Run.Mastery.Done[I].Pm), BSMenuDraw::Number(21.f, GoldLight).Aligned(EBSMenuAlign::Right));
 		OY += 30.f;
 	}
 	if (Run.Mastery.Done.Num() > MaxDone)
 	{
-		C.Text(Left + 16.f, OY, BS_COUNT(Run.Mastery.Done.Num() - MaxDone, "+%d objectif", "+%d objectifs"), BSMenuDraw::Body(19.f, Dim));
+		C.Text(Left, OY, BS_COUNT(Run.Mastery.Done.Num() - MaxDone, "+%d objectif", "+%d objectifs"), BSMenuDraw::Body(19.f, Dim));
 	}
 	const float RankAt = E.ObjectivesAt + E.ObjectiveGap * static_cast<float>(FMath::Min(Run.Mastery.Done.Num(), 4)) + E.RankDelay;
 	const float R = Step(RankAt, E.RankS);
@@ -722,7 +747,7 @@ void FBSMenuEnd::PaintRight(IBSMenuCanvas& C) const
 	const float X = C.Width() - 96.f - RightW;
 	const float K = Step(E.RightAt, E.ColS);
 	const FBSMenuLayer Layer(C, K, E.SlidePx * (1.f - K));
-	const TArray<FBSMenuSource> Rows = bDetails ? AllSources : BSMenuEndModel::Compact(Texts, AllSources, E.SourceKeep);
+	const TArray<FBSMenuSource> Rows = BSMenuEndModel::Rounded(bDetails ? AllSources : BSMenuEndModel::Compact(Texts, AllSources, E.SourceKeep));
 	const float RowH = 48.f;
 	const float ItemH = 100.f;
 	// Colonne posée sur le bas : le haut de l'écran reste à la scène
@@ -748,7 +773,6 @@ void FBSMenuEnd::PaintRight(IBSMenuCanvas& C) const
 			const FBSMenuRect R{X, Y, RightW, ItemH};
 			const FBSMenuColor Tint = BSMenuRarity::Color(D.Rarity);
 			BSMenuDraw::Panel(C, R, Tint, 0.74f);
-			C.Gradient({R.X + 3.f, R.Y, 220.f, R.H}, true, {{0.f, Tint.WithA(0.15f)}, {1.f, Tint.WithA(0.f)}});
 			C.Image(D.Emblem.IsEmpty() ? Catalog.CardFallback : D.Emblem, {R.X + 18.f, R.Y + 14.f, 72.f, 72.f}, {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{});
 			const float TX = R.X + 110.f;
 			const float Room = RightW - 110.f - (D.Share >= 0.f ? 132.f : 20.f);
