@@ -427,6 +427,29 @@ namespace BSRunHudTestUtil
 		return V;
 	}
 
+	/** Trois équipiers : un sain, un blessé, un à terre. */
+	inline TArray<FBSRunHudAlly> Team()
+	{
+		TArray<FBSRunHudAlly> Out;
+		for (int32 I = 0; I < 3; ++I)
+		{
+			const FBSMenuHero& H = World().Menu.Heroes[I + 1];
+			FBSRunHudAlly A;
+			A.Slot = I + 2;
+			A.Hero = H.Name;
+			A.Art = H.Art;
+			A.FaceUv = H.FaceUv;
+			A.Ground = H.Ground;
+			A.Color = H.Color;
+			A.Level = 5 + I;
+			A.Health = 0.8f - 0.3f * static_cast<float>(I);
+			A.State = I == 2 ? EBSRunHudAlly::Down : EBSRunHudAlly::Up;
+			A.Seconds = 8.f;
+			A.Offers = I == 0 ? 1 : 0;
+			Out.Add(A);
+		}
+		return Out;
+	}
 	inline FBSRunHudView HudView(const FPlay& P)
 	{
 		FBSRunHudView V;
@@ -1095,23 +1118,7 @@ BS_TEST(FBSRunHudScreensTest, "BestSlayer.Interface.ScreensDrawClean")
 		V.BossOffers = 1;
 		V.Rerolls = 2;
 		V.OfferKey = TEXT("C");
-		for (int32 I = 0; I < 3; ++I)
-		{
-			const FBSMenuHero& H = World().Menu.Heroes[I + 1];
-			FBSRunHudAlly A;
-			A.Slot = I + 2;
-			A.Hero = H.Name;
-			A.Art = H.Art;
-			A.FaceUv = H.FaceUv;
-			A.Ground = H.Ground;
-			A.Color = H.Color;
-			A.Level = 5 + I;
-			A.Health = 0.8f - 0.3f * static_cast<float>(I);
-			A.State = I == 2 ? EBSRunHudAlly::Down : EBSRunHudAlly::Up;
-			A.Seconds = 8.f;
-			A.Offers = I == 0 ? 1 : 0;
-			V.Allies.Add(A);
-		}
+		V.Allies = Team();
 		FBSRunHudFoe F;
 		for (int32 I = 0; I < 4; ++I)
 		{
@@ -1763,8 +1770,9 @@ BS_TEST(FBSRunHudScenesTest, "BestSlayer.Interface.ScenesStayClear")
 			FBSComfort Now = Was;
 			Now.TextScale = TextScale;
 			BSComfort::Set(Now); // les touches dessinées et les plaques lisent le réglage
-			for (const bool bBoss : {false, true})
+			for (int32 Scene = 0; Scene < 3; ++Scene) // foule, boss, boss à quatre joueurs
 			{
+				const bool bBoss = Scene > 0;
 				const float Mid = W * 0.5f;
 				FBSRunHudView V = HudView(P);
 				V.bFight = true;
@@ -1773,6 +1781,11 @@ BS_TEST(FBSRunHudScenesTest, "BestSlayer.Interface.ScenesStayClear")
 				V.OfferKey = TEXT("C");
 				V.Debts = 2;
 				V.DebtsLeft = bBoss ? 1 : 2;
+				if (Scene == 2)
+				{
+					V.Allies = Team();
+					BS_TRUE("la barre du boss s'arrête avant les alliés", FBSRunHudBoss().Bar(W, 1.f).X >= Tuned.Left - 6.f + 330.f);
+				}
 				V.Foes = BSCrowdField::Foes(W);
 				for (FBSRunHudFoe& F : V.Foes)
 				{
@@ -1893,7 +1906,7 @@ BS_TEST(FBSRunHudScenesTest, "BestSlayer.Interface.ScenesStayClear")
 					}
 				}
 
-				const FString Name = FString(bBoss ? TEXT("hud_boss_") : TEXT("hud_foule_")) + FString::FromInt(FMath::RoundToInt(W)) + (TextScale > 1.f ? FString(TEXT("_150")) : FString());
+				const FString Name = FString(Scene == 2 ? TEXT("hud_coop_") : (bBoss ? TEXT("hud_boss_") : TEXT("hud_foule_"))) + FString::FromInt(FMath::RoundToInt(W)) + (TextScale > 1.f ? FString(TEXT("_150")) : FString());
 				BS_TRUE("écran propre", Fault(C, TCHAR_TO_UTF8(*Name)).IsEmpty());
 				// Le milieu reste au combat : autour du viseur, aucun texte ; sur le héros non plus
 				const FBSMenuRect Aim{Mid - 260.f, 300.f, 520.f, 360.f};

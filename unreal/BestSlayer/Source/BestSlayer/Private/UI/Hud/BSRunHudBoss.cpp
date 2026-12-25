@@ -78,7 +78,7 @@ FString FBSRunHudBoss::PhaseOf(const FBSBossBarModel& Model)
 
 float FBSRunHudBoss::BarTop() const { return Top + BSComfort::Grown(BSRunHudBossDetail::NamePx) * 1.2f + 6.f; }
 
-FBSMenuRect FBSRunHudBoss::Bar(float ScreenW, float Zoom) const { return FBSMenuRect{(ScreenW - BarW * Zoom) * 0.5f, BarTop() * Zoom, BarW * Zoom, BarH * Zoom}; }
+FBSMenuRect FBSRunHudBoss::Bar(float ScreenW, float Zoom) const { const float W = Wide(ScreenW / Zoom) * Zoom; return FBSMenuRect{(ScreenW - W) * 0.5f, BarTop() * Zoom, W, BarH * Zoom}; }
 
 float FBSRunHudBoss::Bottom(float Zoom) const
 {
@@ -92,7 +92,8 @@ void FBSRunHudBoss::Paint(IBSMenuCanvas& Full, const FBSBossBarModel& Model, flo
 	if (Alpha <= 0.005f || !Model.IsRevealed()) { return; }
 	FBSRunHudZoom C(Full, Zoom, 0.f, 0.f);
 	const float Cx = C.Width() * 0.5f;
-	const FBSMenuRect R{Cx - BarW * 0.5f, BarTop(), BarW, BarH};
+	const float Long = Wide(C.Width());
+	const FBSMenuRect R{Cx - Long * 0.5f, BarTop(), Long, BarH};
 	{
 		const FBSMenuLayer Fade(C, Alpha);
 		// Le nom et la phase sur la même ligne : un seul coup d'œil dit qui, et où en est le combat
@@ -106,7 +107,7 @@ void FBSRunHudBoss::Paint(IBSMenuCanvas& Full, const FBSBossBarModel& Model, flo
 		const FString Said = Phase.IsEmpty() ? FString() : BS_TR("PHASE");
 		const float SaidW = Phase.IsEmpty() ? 0.f : C.TextWidth(Said, Word) + 9.f;
 		const float PhaseW = Phase.IsEmpty() ? 0.f : 26.f + SaidW + C.TextWidth(Phase, Count);
-		const float Room = BarW - PhaseW;
+		const float Room = Long - PhaseW;
 		const float NameW = FMath::Min(C.TextWidth(Name, Who), Room);
 		const float Left = Cx - (NameW + PhaseW) * 0.5f;
 		const float Base = R.Y - 12.f;
@@ -206,7 +207,7 @@ void FBSRunHudBoss::PaintStagger(IBSMenuCanvas& C, const FBSBossBarModel& Model,
 	FBSMenuTextStyle Word = BSMenuDraw::Strong(WordPx, bStun ? BossWhite : Ivory);
 	Word.Shadow = 3.f;
 	const float WordW = C.TextWidth(Said, Word);
-	const float Long = FMath::Min(StaggerW, BarW - WordW - WordGap);
+	const float Long = FMath::Min(StaggerW, Wide(C.Width()) - WordW - WordGap);
 	const float Left = C.Width() * 0.5f - (WordW + WordGap + Long) * 0.5f;
 	const float High = BSComfort::Grown(WordPx);
 	const FBSMenuRect R{Left + WordW + WordGap, Y + High * 0.5f - StaggerH * 0.5f, Long, StaggerH};

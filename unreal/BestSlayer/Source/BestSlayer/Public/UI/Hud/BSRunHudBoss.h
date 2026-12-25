@@ -42,6 +42,8 @@ struct BESTSLAYER_API FBSRunHudBoss
 
 private:
 	float BarTop() const;
+	/** En 4:3, la barre se resserre entre la colonne des alliés et le bord d'en face. */
+	float Wide(float DesignW) const { return FMath::Min(BarW, FMath::Max(DesignW - 2.f * 396.f, 480.f)); }
 	void PaintLife(IBSMenuCanvas& C, const FBSBossBarModel& Model, const FBSMenuRect& R) const;
 	void PaintStagger(IBSMenuCanvas& C, const FBSBossBarModel& Model, float Y) const;
 };
