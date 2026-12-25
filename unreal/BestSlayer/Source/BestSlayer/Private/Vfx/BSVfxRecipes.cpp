@@ -3352,6 +3352,503 @@ namespace BSVfxRecipes
 		ItemPulse(Sim, Cfg, Center, Color);
 	}
 
+	namespace
+	{
+		/** Tige qui sort de Base le long de Dir, tient HoldS, puis rentre : la matière des objets posés. bSolid : fer ou pierre, sinon lumière. */
+		void Stick(FBSVfxSim& Sim, const FVector& Base, const FVector& Dir, float LengthCm, float WidthCm, float HoldS, const FLinearColor& Color, float Energy, bool bSolid, float DelayS = 0.f, int32 Seed = 0)
+		{
+			FBSVfxSpike P;
+			P.Base = Base;
+			P.Dir = Dir.GetSafeNormal();
+			P.HeightCm = LengthCm;
+			P.WidthCm = WidthCm;
+			P.Rise = 0.07f;
+			P.Hold = FMath::Max(HoldS - P.Rise - DelayS, 0.03f); // l'objet rentre au moment où il part, pas après
+			P.Fall = 0.12f;
+			P.DelayS = DelayS;
+			P.Energy = Energy;
+			P.bSolid = bSolid;
+			P.Color = Color;
+			P.Seed = Seed;
+			Sim.Add(P);
+		}
+
+		/** Fil libre d'un point à l'autre, en courbe. */
+		void Thread(FBSVfxSim& Sim, const FBSVfxRamp& R, const FVector& From, const FVector& To, const FVector& Lift, float LifeS, float RadiusCm, float Energy, float DelayS = 0.f, float EndFlareM = 0.f)
+		{
+			FBSVfxWisp W;
+			W.From = From;
+			W.To = To;
+			W.Lift = Lift;
+			W.Life = LifeS;
+			W.Tail = 0.55f;
+			W.RadiusCm = RadiusCm;
+			W.Energy = Energy;
+			W.DelayS = DelayS;
+			W.EndFlareM = EndFlareM;
+			W.bFree = true;
+			W.Ramp = R;
+			Sim.Add(W);
+		}
+
+		/** Aiguille d'horloge : deux tiges bout à bout, la pointe plus fine. */
+		void ClockHand(FBSVfxSim& Sim, const FVector& Hub, const FVector& Dir, float LengthCm, float WidthCm, float HoldS, const FLinearColor& Color, float Energy)
+		{
+			Stick(Sim, Hub, Dir, LengthCm, WidthCm, HoldS, Color, Energy, false);
+			Stick(Sim, Hub, Dir * -1.0, LengthCm * 0.28f, WidthCm * 1.3f, HoldS, Color, Energy, false);
+		}
+	}
+
+	bool ItemLaid(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FString& Form, const FVector& At, float RadiusCm, const FLinearColor& Color, float HoldS)
+	{
+		const FBSVfxSheet& S = Cfg.Items;
+		const FBSVfxRamp R = ItemRamp(S, Color, TEXT("forms"));
+		const float Energy = S.N(TEXT("forms.energy"));
+		const float Turn = ItemTurn(At);
+		const FVector F = Yaw(FVector(1, 0, 0), Turn);
+		const FVector Side = Yaw(F, 90.f);
+		Sim.FloorZ = static_cast<float>(At.Z);
+		if (Form == TEXT("nest"))
+		{
+			// Un nid de ferraille : brins couchés de travers qui se croisent, trois œufs de braise pâle au creux
+			const int32 Twigs = S.I(TEXT("forms.nest_twigs"));
+			for (int32 I = 0; I < Twigs; ++I)
+			{
+				const FVector Out = Yaw(F, 360.f * (static_cast<float>(I) + 0.5f * Hash(I, 201)) / static_cast<float>(FMath::Max(Twigs, 1)));
+				const FVector Lay = Yaw(Out, I % 2 == 0 ? 100.f : -78.f) + UpZ * static_cast<double>(FMath::Lerp(0.18f, 0.75f, Hash(I, 202)));
+				const float L = FMath::Lerp(95.f, 160.f, Hash(I, 203));
+				Stick(Sim, At + Out * static_cast<double>(FMath::Lerp(55.f, 85.f, Hash(I, 204))) - Lay.GetSafeNormal() * static_cast<double>(L * 0.35f) + UpZ * 12.0, Lay, L, 9.f, HoldS, Mix(Color, Cfg.Metal, 0.6f * Hash(I, 205)), 0.4f, true, 0.02f * static_cast<float>(I), I);
+			}
+			for (int32 I = 0; I < 3; ++I)
+			{
+				const FVector Egg = At + Yaw(F, 120.f * static_cast<float>(I)) * 20.0 + UpZ * 8.0;
+				Stick(Sim, Egg, UpZ + Yaw(F, 120.f * static_cast<float>(I)) * 0.25, 46.f, 30.f, HoldS, R.Core, Energy, false, 0.05f * static_cast<float>(I), I);
+			}
+			Light(Sim, At + UpZ * 50.0, R.Core, S.N(TEXT("forms.light")), 260.f, HoldS, 0.2f);
+			Sim.Burst(Cfg.Bursts.Debris, Emit(5.f, 0.7f, 0.8f), At + UpZ * 10.0, UpZ, Cfg.Stone);
+			return true;
+		}
+		if (Form == TEXT("figure"))
+		{
+			// Une silhouette de cendre reste où il était : jambes, buste, bras ballants, tête, et la cendre qui en tombe
+			const FLinearColor Ash = Mix(Cfg.Soot, Mix(Color, Cfg.Metal, 0.4f), 0.8f);
+			for (int32 J = -1; J <= 1; J += 2)
+			{
+				const double K = static_cast<double>(J);
+				Stick(Sim, At + Side * (K * 11.0) + UpZ * 96.0, UpZ * -1.0 + Side * (K * 0.15), 98.f, 23.f, HoldS, Ash, 0.4f, true, 0.f, J + 3);
+				Stick(Sim, At + Side * (K * 25.0) + UpZ * 146.0, UpZ * -1.0 + Side * (K * 0.42), 74.f, 14.f, HoldS, Ash, 0.4f, true, 0.03f, J + 7);
+			}
+			Stick(Sim, At + UpZ * 150.0, UpZ * -1.0, 74.f, 50.f, HoldS, Ash, 0.4f, true, 0.f, 11);
+			Stick(Sim, At + UpZ * 82.0, UpZ, 62.f, 36.f, HoldS, Ash, 0.4f, true, 0.f, 10);
+			Stick(Sim, At + UpZ * 156.0 + F * 3.0, UpZ + F * 0.12, 34.f, 26.f, HoldS, Ash, 0.4f, true, 0.02f, 12);
+			// Le cœur couve encore sous la cendre
+			Stick(Sim, At + UpZ * 102.0 + F * 15.0, UpZ + Side * 0.35, 34.f, 7.f, HoldS, R.Core, Energy, false, 0.05f, 13);
+			for (int32 I = 0; I < 4; ++I)
+			{
+				Sim.Burst(Cfg.Bursts.Smoke, Emit(2.f, 0.45f, 0.4f, 0.9f, 0.5f, 22.f, HoldS * 0.22f * static_cast<float>(I)), At + UpZ * static_cast<double>(150.f - 35.f * static_cast<float>(I)), UpZ * -0.3 + F * 0.2, Cfg.Soot);
+			}
+			Sim.Burst(Cfg.Bursts.Embers, Emit(8.f, 0.5f, 0.8f, 1.2f, 0.8f, 26.f), At + UpZ * 100.0, UpZ, Color);
+			return true;
+		}
+		if (Form == TEXT("gash"))
+		{
+			// L'air fendu ne se referme pas : deux lèvres inégales qui s'écartent, du noir entre elles, des fils arrachés aux bords
+			const int32 N = S.I(TEXT("forms.gash_steps"));
+			const float H = S.N(TEXT("forms.gash_height")) * CmPerM;
+			const FVector Lean = (UpZ + Side * 0.32).GetSafeNormal();
+			const FVector Wide = FVector::CrossProduct(Lean, F).GetSafeNormal();
+			for (int32 J = -1; J <= 1; J += 2)
+			{
+				FVector Last = At + UpZ * 18.0;
+				for (int32 I = 1; I <= N; ++I)
+				{
+					const float K = static_cast<float>(I) / static_cast<float>(FMath::Max(N, 1));
+					const float Open = FMath::Sin(PI * K) * H * 0.17f * FMath::Lerp(0.8f, 1.2f, Hash(I + J, 211));
+					const FVector Next = At + UpZ * 18.0 + Lean * static_cast<double>(H * K) + Wide * static_cast<double>(Open * static_cast<float>(J));
+					const FVector Step = Next - Last;
+					const float L = static_cast<float>(Step.Size());
+					Stick(Sim, Last - Step * 0.12, Step, L * 1.5f, FMath::Lerp(8.f, 17.f, FMath::Sin(PI * K)), HoldS, J < 0 ? R.Core : R.Body, Energy, false, 0.012f * static_cast<float>(I), I);
+					if (I < N) { Stick(Sim, Next, Wide * static_cast<double>(J) + UpZ * static_cast<double>(Hash(I, 212) - 0.4f), FMath::Lerp(14.f, 44.f, Hash(I + J, 213)), 5.f, HoldS * 0.9f, R.Body, Energy * 0.8f, false, 0.05f, I); }
+					Last = Next;
+				}
+			}
+			for (int32 J = -1; J <= 1; J += 2) { Stick(Sim, At + UpZ * 18.0 + Lean * static_cast<double>(H * 0.5f), Lean * static_cast<double>(J), H * 0.43f, H * 0.16f, HoldS, FLinearColor(0.006f, 0.005f, 0.008f), 0.f, true, 0.03f, 5); }
+			Light(Sim, At + UpZ * 120.0, Color, S.N(TEXT("forms.light")), 300.f, HoldS, 0.08f);
+			return true;
+		}
+		if (Form == TEXT("seals"))
+		{
+			// Deux losanges debout, dos à dos : le second sceau attend son tour
+			for (int32 J = -1; J <= 1; J += 2)
+			{
+				const FVector Hub = At + Side * static_cast<double>(static_cast<float>(J) * 58.f) + UpZ * 105.0;
+				const FVector Wide = Yaw(Side, 35.f * static_cast<float>(J));
+				const FVector Up = UpZ * 78.0;
+				const FVector Lat = Wide * 40.0;
+				const FVector Corner[5] = {Hub + Up, Hub + Lat, Hub - Up, Hub - Lat, Hub + Up};
+				for (int32 I = 0; I < 4; ++I)
+				{
+					const FVector Way = Corner[I + 1] - Corner[I];
+					Stick(Sim, Corner[I], Way, static_cast<float>(Way.Size()) * 1.18f, 10.f, HoldS, J < 0 ? R.Core : R.Body, Energy, false, 0.03f * static_cast<float>(I), I);
+				}
+				Stick(Sim, Hub - UpZ * 26.0, UpZ, 60.f, 13.f, HoldS, R.Core, Energy, false, 0.1f, 9);
+			}
+			Light(Sim, At + UpZ * 105.0, Color, S.N(TEXT("forms.light")), 280.f, HoldS, 0.1f);
+			return true;
+		}
+		if (Form == TEXT("hourglass"))
+		{
+			// Le temps se croise en un point : des baguettes en sablier, larges aux deux bouts
+			const int32 N = 7;
+			for (int32 I = 0; I < N; ++I)
+			{
+				const FVector Out = Yaw(F, 360.f * static_cast<float>(I) / static_cast<float>(N));
+				const FVector Foot = At + Out * 62.0 + UpZ * 8.0;
+				const FVector Way = At - Yaw(Out, 24.f) * 62.0 + UpZ * 215.0 - Foot;
+				Stick(Sim, Foot, Way, static_cast<float>(Way.Size()), 9.f, HoldS, I % 2 == 0 ? R.Core : R.Body, Energy, false, 0.015f * static_cast<float>(I), I);
+			}
+			Light(Sim, At + UpZ * 110.0, Color, S.N(TEXT("forms.light")), 280.f, HoldS, 0.1f);
+			return true;
+		}
+		if (Form == TEXT("kindling"))
+		{
+			// Petit bois dressé en faisceau : le bûcher avant la flamme
+			for (int32 I = 0; I < 6; ++I)
+			{
+				const FVector Out = Yaw(F, 60.f * static_cast<float>(I) + 18.f * Hash(I, 221));
+				Stick(Sim, At + Out * 58.0, UpZ - Out * 0.42, FMath::Lerp(105.f, 150.f, Hash(I, 222)), 12.f, HoldS, Mix(Color, Cfg.Metal, 0.4f), 0.4f, true, 0.02f * static_cast<float>(I), I);
+			}
+			Tongue(Sim, R, At, 0.6f, 0.2f, HoldS, Energy);
+			return true;
+		}
+		if (Form == TEXT("ghost"))
+		{
+			// Le coup déjà donné reste en l'air, éteint : trois traits de lame parallèles qui attendent de repasser
+			for (int32 I = 0; I < 3; ++I)
+			{
+				const FVector D = (Side + UpZ * 0.7).GetSafeNormal();
+				Stick(Sim, At + UpZ * static_cast<double>(40.f + 34.f * static_cast<float>(I)) - Side * 80.0, D, I == 1 ? 200.f : 140.f, 7.f, HoldS, R.Body, Energy * 0.6f, false, 0.03f * static_cast<float>(I), I);
+			}
+			return true;
+		}
+		if (Form == TEXT("sun"))
+		{
+			// Un soleil pâle suspendu au bout de la lame, avant qu'elle ne revienne
+			for (int32 I = 0; I < 9; ++I)
+			{
+				const float A = 2.f * PI * static_cast<float>(I) / 9.f;
+				const FVector D = Side * static_cast<double>(FMath::Cos(A)) + UpZ * static_cast<double>(FMath::Sin(A)) + F * static_cast<double>(0.5f * Hash(I, 231) - 0.25f);
+				Stick(Sim, At + UpZ * 120.0 + D * 24.0, D, I % 2 == 0 ? 62.f : 36.f, 9.f, HoldS, I % 2 == 0 ? R.Core : R.Body, Energy, false, 0.01f * static_cast<float>(I), I);
+			}
+			Light(Sim, At + UpZ * 120.0, R.Core, S.N(TEXT("forms.light")), 320.f, HoldS, 0.1f);
+			return true;
+		}
+		return false;
+	}
+
+	bool ItemZone(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FString& Form, const FVector& At, float RadiusCm, const FLinearColor& Color, float Density, float HoldS)
+	{
+		const FBSVfxSheet& S = Cfg.Items;
+		const FBSVfxRamp R = ItemRamp(S, Color, TEXT("forms"));
+		const float Energy = S.N(TEXT("forms.energy")) * (Density < 0.7f ? 0.6f : 1.f);
+		const float Turn = ItemTurn(At);
+		const FVector F = Yaw(FVector(1, 0, 0), Turn);
+		const FVector Side = Yaw(F, 90.f);
+		const auto Many = [Density](int32 Full) { return FMath::Max(FMath::RoundToInt(static_cast<float>(Full) * Density), 2); };
+		if (Form == TEXT("hatch"))
+		{
+			// Le nid éclôt : les brins partent en gerbe, des fils crachés retombent jusqu'au bord qui frappe
+			const int32 N = Many(11);
+			for (int32 I = 0; I < N; ++I)
+			{
+				const FVector Out = Yaw(F, 360.f * (static_cast<float>(I) + 0.5f * Hash(I, 241)) / static_cast<float>(N));
+				Thread(Sim, R, At + UpZ * 30.0, At + Out * static_cast<double>(RadiusCm * FMath::Lerp(0.7f, 0.96f, Hash(I, 242))) + UpZ * 8.0, UpZ * static_cast<double>(FMath::Lerp(120.f, 240.f, Hash(I, 243))) + Out * 40.0, FMath::Lerp(0.28f, 0.42f, Hash(I, 244)), FMath::Lerp(7.f, 12.f, Hash(I, 245)), Energy * 1.3f, 0.f, 0.16f);
+			}
+			Sim.Burst(Cfg.Bursts.Debris, Emit(16.f * Density, 1.5f, 1.4f), At + UpZ * 25.0, UpZ, Mix(Color, Cfg.Metal, 0.5f));
+			Sim.Burst(Cfg.Bursts.Smoke, Emit(5.f * Density, 1.2f, 0.7f, 0.8f, 0.55f, 40.f), At + UpZ * 20.0, UpZ, Cfg.Soot);
+			Light(Sim, At + UpZ * 80.0, R.Core, 2.2f, RadiusCm * 1.8f, 0.22f);
+			return true;
+		}
+		if (Form == TEXT("spit"))
+		{
+			// À chaque battement, la fente crache quelques traits vers le bord
+			const int32 N = Many(6);
+			for (int32 I = 0; I < N; ++I)
+			{
+				const FVector Out = Yaw(F, 137.5f * static_cast<float>(I) + 60.f * Hash(I + FMath::RoundToInt(HoldS * 100.f), 246));
+				const FVector From = At + UpZ * static_cast<double>(FMath::Lerp(60.f, 190.f, Hash(I, 247)));
+				const FVector Way = At + Out * static_cast<double>(RadiusCm * 0.92f) + UpZ * 40.0 - From;
+				Spear(Sim, R, From, Way.GetSafeNormal(), static_cast<float>(Way.Size()), 0.13f, 0.24f, Energy, 0.4f, 0.02f * static_cast<float>(I), 220.f);
+			}
+			Sim.Burst(Cfg.Bursts.Sparks, Emit(8.f * Density, 1.f, 0.8f, 0.9f, 0.5f, 20.f), At + UpZ * 110.0, UpZ, Color);
+			return true;
+		}
+		if (Form == TEXT("scatter"))
+		{
+			// La silhouette se défait : la cendre alentour est aspirée dans son buste, puis tout s'effondre
+			const int32 N = Many(9);
+			for (int32 I = 0; I < N; ++I)
+			{
+				const FVector Out = Yaw(F, 360.f * (static_cast<float>(I) + 0.4f * Hash(I, 248)) / static_cast<float>(N));
+				Thread(Sim, R, At + Out * static_cast<double>(RadiusCm * FMath::Lerp(0.75f, 0.97f, Hash(I, 249))) + UpZ * 20.0, At + UpZ * static_cast<double>(FMath::Lerp(70.f, 140.f, Hash(I, 250))), Yaw(Out, 70.f) * 90.0 + UpZ * 60.0, 0.3f, FMath::Lerp(6.f, 11.f, Hash(I, 251)), Energy, 0.03f * Hash(I, 252));
+			}
+			Sim.Burst(Cfg.Bursts.Smoke, Emit(6.f * Density, 1.1f, 0.6f, 0.9f, 0.6f, 35.f), At + UpZ * 70.0, UpZ * 0.4, Cfg.Soot);
+			Sim.Burst(Cfg.Bursts.Embers, Emit(12.f * Density, 1.f, 1.f, 1.f, 0.9f, 40.f), At + UpZ * 90.0, UpZ, Color);
+			return true;
+		}
+		if (Form == TEXT("hammer"))
+		{
+			// Un pilier de fer tombe du ciel et s'enfonce : la tête carrée, la poussière chassée, rien d'autre
+			const FVector Lean = Yaw(F, 200.f) * 0.12;
+			Stick(Sim, At + UpZ * 330.0 - Lean * 330.0, UpZ * -1.0 + Lean, 330.f, 62.f, 0.17f, Mix(Cfg.Metal, Color, 0.5f), 0.4f, true, 0.f, 3);
+			Spear(Sim, R, At + UpZ * 420.0 - Lean * 420.0, (UpZ * -1.0 + Lean).GetSafeNormal(), 400.f, 0.2f, 0.16f, Energy, 0.5f);
+			const int32 N = Many(7);
+			for (int32 I = 0; I < N; ++I)
+			{
+				const FVector Out = Yaw(F, 360.f * (static_cast<float>(I) + 0.6f * Hash(I, 253)) / static_cast<float>(N));
+				Stick(Sim, At + Out * static_cast<double>(RadiusCm * FMath::Lerp(0.45f, 0.8f, Hash(I, 254))), UpZ + Out * 0.9, FMath::Lerp(28.f, 62.f, Hash(I, 255)), 26.f, 0.16f, Cfg.Stone, 0.4f, true, 0.05f, I);
+				Sim.Burst(Cfg.Bursts.Smoke, Emit(1.f, 1.6f, 0.6f, 0.7f, 0.5f, 10.f, 0.05f), At + Out * 45.0 + UpZ * 10.0, Out + UpZ * 0.2, Cfg.Soot);
+			}
+			Sim.Burst(Cfg.Bursts.Debris, Emit(12.f * Density, 1.2f, 1.1f), At + UpZ * 10.0, UpZ, Cfg.Stone);
+			return true;
+		}
+		if (Form == TEXT("hooks"))
+		{
+			// Chaînes tirées : des traits droits du bord au héros, un croc de fer traîné au bout de chacun
+			const int32 N = Many(7);
+			for (int32 I = 0; I < N; ++I)
+			{
+				const FVector Out = Yaw(F, 360.f * (static_cast<float>(I) + 0.5f * Hash(I, 256)) / static_cast<float>(N));
+				const FVector Tip = At + Out * static_cast<double>(RadiusCm * FMath::Lerp(0.8f, 0.96f, Hash(I, 257))) + UpZ * static_cast<double>(FMath::Lerp(35.f, 110.f, Hash(I, 258)));
+				const FVector Way = At + UpZ * 100.0 - Tip;
+				Spear(Sim, R, Tip, Way.GetSafeNormal(), static_cast<float>(Way.Size()) - 40.f, 0.075f, 0.34f, Energy * 1.1f, 0.5f, 0.f, 200.f);
+				for (int32 J = -1; J <= 1; J += 2) { Stick(Sim, Tip, Way.GetSafeNormal() * -0.4 + Yaw(Out, 90.f) * static_cast<double>(J) + UpZ * 0.3, 40.f, 11.f, 0.12f, Mix(Cfg.Metal, Color, 0.4f), 0.4f, true, 0.f, I); }
+				Sim.Burst(Cfg.Bursts.Smoke, Emit(1.f, 1.f, 0.45f, 0.6f, 0.4f, 8.f), FVector(Tip.X, Tip.Y, At.Z + 10.0), Out * -1.0, Cfg.Soot);
+			}
+			return true;
+		}
+		if (Form == TEXT("magnet"))
+		{
+			// La lame tourne sur place et tout le fer alentour s'enroule vers elle
+			const int32 N = Many(10);
+			for (int32 I = 0; I < N; ++I)
+			{
+				const FVector Out = Yaw(F, 360.f * (static_cast<float>(I) + 0.4f * Hash(I, 259)) / static_cast<float>(N));
+				Thread(Sim, R, At + Out * static_cast<double>(RadiusCm * FMath::Lerp(0.7f, 0.96f, Hash(I, 260))) + UpZ * static_cast<double>(FMath::Lerp(15.f, 120.f, Hash(I, 261))), At + Out * 14.0 + UpZ * 95.0, Yaw(Out, 85.f) * static_cast<double>(RadiusCm * 0.45f), 0.3f, FMath::Lerp(5.f, 9.f, Hash(I, 262)), Energy * 1.2f, 0.05f * Hash(I, 263));
+			}
+			for (int32 I = 0; I < 3; ++I) { Stick(Sim, At + UpZ * 95.0, Yaw(F, 120.f * static_cast<float>(I)) + UpZ * 0.25, 74.f, 20.f, 0.16f, Cfg.Metal, 0.4f, true, 0.02f, I); }
+			Sim.Burst(Cfg.Bursts.Sparks, Emit(8.f * Density, 0.8f, 0.8f, 0.8f, 0.4f, 60.f), At + UpZ * 95.0, UpZ, Color);
+			return true;
+		}
+		if (Form == TEXT("dial"))
+		{
+			// Une horloge debout s'arrête sur la cible : deux aiguilles, des graduations brisées, tenues le temps de l'arrêt
+			const FVector Hub = At + UpZ * 135.0;
+			ClockHand(Sim, Hub, UpZ + Side * 0.22, 118.f, 13.f, HoldS, R.Core, Energy);
+			ClockHand(Sim, Hub, Side + UpZ * -0.35, 80.f, 17.f, HoldS, R.Body, Energy);
+			const int32 N = Many(9);
+			for (int32 I = 0; I < N; ++I)
+			{
+				const float A = 2.f * PI * static_cast<float>(I + (I > N / 2 ? 1 : 0)) / static_cast<float>(N + 2);
+				const FVector D = Side * static_cast<double>(FMath::Cos(A)) + UpZ * static_cast<double>(FMath::Sin(A));
+				Stick(Sim, Hub + D * static_cast<double>(FMath::Lerp(124.f, 140.f, Hash(I, 264))), D, I % 3 == 0 ? 46.f : 26.f, 11.f, HoldS * FMath::Lerp(0.6f, 1.f, Hash(I, 265)), R.Body, Energy * 0.8f, false, 0.015f * static_cast<float>(I), I);
+			}
+			Light(Sim, Hub, Color, S.N(TEXT("forms.light")), RadiusCm * 1.4f, HoldS, 0.05f);
+			return true;
+		}
+		if (Form == TEXT("stillrain"))
+		{
+			// Tout ce qui volait s'arrête : éclats pendus en l'air à toutes les hauteurs, puis ils tombent
+			const int32 N = Many(S.I(TEXT("forms.rain_drops")));
+			for (int32 I = 0; I < N; ++I)
+			{
+				const FVector Out = Yaw(F, 137.5f * static_cast<float>(I));
+				const float Far = RadiusCm * FMath::Sqrt((static_cast<float>(I) + 0.7f) / static_cast<float>(N)) * 0.95f;
+				const FVector Drop = At + Out * static_cast<double>(Far) + UpZ * static_cast<double>(FMath::Lerp(45.f, 230.f, Hash(I, 266)));
+				Stick(Sim, Drop, UpZ * -1.0 + Out * 0.1, FMath::Lerp(20.f, 48.f, Hash(I, 267)), FMath::Lerp(5.f, 10.f, Hash(I, 268)), HoldS * FMath::Lerp(0.75f, 1.f, Hash(I, 269)), I % 3 == 0 ? R.Core : R.Body, Energy, false, 0.05f * Hash(I, 270), I);
+			}
+			return true;
+		}
+		if (Form == TEXT("shatter"))
+		{
+			// Le sablier casse à la taille : les deux moitiés partent en sens contraires, l'une au sol, l'autre au ciel
+			const int32 N = Many(8);
+			for (int32 I = 0; I < N; ++I)
+			{
+				const FVector Out = Yaw(F, 360.f * (static_cast<float>(I) + 0.4f * Hash(I, 271)) / static_cast<float>(N));
+				const bool bUp = I % 2 == 0;
+				const FVector Way = Out * static_cast<double>(RadiusCm * (bUp ? 0.55f : 0.92f)) + UpZ * (bUp ? 190.0 : -90.0);
+				Spear(Sim, R, At + UpZ * 110.0, Way.GetSafeNormal(), static_cast<float>(Way.Size()), bUp ? 0.12f : 0.2f, 0.3f, Energy, 0.4f, bUp ? 0.05f : 0.f, 220.f);
+			}
+			Flare(Sim, Cfg, At + UpZ * 110.0, Color, 0.35f);
+			Sim.Burst(Cfg.Bursts.Sparks, Emit(12.f * Density, 1.f, 0.8f, 1.f, 0.45f, RadiusCm * 0.3f), At + UpZ * 110.0, UpZ, Color);
+			return true;
+		}
+		if (Form == TEXT("again"))
+		{
+			// Le même coup, une seconde fois : trois lames debout, décalées, chacune plus pâle
+			for (int32 I = 0; I < 3; ++I)
+			{
+				FBSVfxBlade B;
+				B.Ramp = R;
+				B.Center = At + UpZ * 95.0 - F * static_cast<double>(RadiusCm * 0.5f) + Side * static_cast<double>(24.f * static_cast<float>(I - 1));
+				B.Dir = F;
+				B.R0 = B.R1 = RadiusCm * (0.95f - 0.12f * static_cast<float>(I));
+				B.HalfDeg = 58.f;
+				B.WidthCm = 26.f - 6.f * static_cast<float>(I);
+				B.ThickCm = B.WidthCm * 0.4f;
+				B.Side = I % 2 == 0 ? 1.f : -1.f;
+				B.TiltDeg = 62.f;
+				B.NearCm = 260.f;
+				B.Life = 0.28f;
+				B.Energy = Energy * (1.f - 0.25f * static_cast<float>(I));
+				B.DelayS = 0.055f * static_cast<float>(I);
+				Sim.Add(B);
+			}
+			Sim.Burst(Cfg.Bursts.Sparks, Emit(10.f * Density, 1.1f, 0.8f, 0.9f, 0.4f, 30.f), At + UpZ * 90.0, F + UpZ * 0.4, Color);
+			return true;
+		}
+		if (Form == TEXT("pyre"))
+		{
+			// Bûcher : une gerbe de langues serrées, haute au cœur, basse au bord qui frappe
+			const int32 N = Many(S.I(TEXT("forms.pyre_tongues")));
+			for (int32 I = 0; I < N; ++I)
+			{
+				const float K = FMath::Sqrt((static_cast<float>(I) + 0.3f) / static_cast<float>(N));
+				const FVector Out = Yaw(F, 137.5f * static_cast<float>(I));
+				Tongue(Sim, R, At + Out * static_cast<double>(RadiusCm * 0.88f * K), FMath::Lerp(1.9f, 0.45f, K) * FMath::Lerp(0.8f, 1.15f, Hash(I, 272)), FMath::Lerp(0.26f, 0.13f, K), FMath::Lerp(0.42f, 0.26f, K), Energy * 1.1f, Out * 0.35, 0.09f * K);
+			}
+			Sim.Burst(Cfg.Bursts.Embers, Emit(16.f * Density, 1.4f, 1.f, 1.1f, 0.9f, RadiusCm * 0.35f), At + UpZ * 50.0, UpZ, Mix(Color, R.Core, 0.4f));
+			Sim.Burst(Cfg.Bursts.Smoke, Emit(4.f * Density, 1.3f, 0.7f, 0.9f, 0.5f, RadiusCm * 0.3f), At + UpZ * 70.0, UpZ, Cfg.Soot);
+			Light(Sim, At + UpZ * 90.0, Color, 2.2f, RadiusCm * 1.7f, 0.3f);
+			return true;
+		}
+		return false;
+	}
+
+	bool ItemWay(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FString& Form, const FVector& From, const FVector& To, float HalfCm, const FLinearColor& Color)
+	{
+		const FVector Way(To.X - From.X, To.Y - From.Y, 0.0);
+		const float Dist = static_cast<float>(Way.Size());
+		const FBSVfxSheet& S = Cfg.Items;
+		const FBSVfxRamp R = ItemRamp(S, Color, TEXT("forms"));
+		const float Energy = S.N(TEXT("forms.energy"));
+		const FVector F = Dist > 1.f ? Flat(Way) : FVector(1, 0, 0);
+		const FVector Side = Yaw(F, 90.f);
+		const FVector Floor = From - UpZ * 90.0;
+		if (Form == TEXT("march"))
+		{
+			// Le mur marche : des rangs de trois plaques qui se lèvent et retombent l'un après l'autre jusqu'au bout
+			const int32 Rows = FMath::Clamp(FMath::RoundToInt(Dist / 120.f), 2, 11);
+			for (int32 I = 0; I < Rows; ++I)
+			{
+				const float K = (static_cast<float>(I) + 0.7f) / static_cast<float>(Rows);
+				for (int32 J = -1; J <= 1; ++J)
+				{
+					const FVector Base = Floor + F * static_cast<double>(Dist * K) + Side * static_cast<double>(HalfCm * 0.66f * static_cast<float>(J));
+					Stick(Sim, Base, UpZ + F * 0.3, 128.f * FMath::Lerp(0.8f, 1.1f, Hash(I * 3 + J, 281)), 74.f, 0.05f, Mix(Cfg.Metal, Color, 0.5f), 0.4f, true, 0.5f * K, I * 3 + J);
+					if (J != 0) { Sim.Burst(Cfg.Bursts.Smoke, Emit(1.f, 1.1f, 0.5f, 0.7f, 0.5f, 14.f, 0.5f * K), Base + UpZ * 10.0, Side * static_cast<double>(J) + UpZ * 0.4, Cfg.Soot); }
+				}
+			}
+			return true;
+		}
+		if (Form == TEXT("trail"))
+		{
+			// Sillage : des langues basses et couchées tout le long, serrées, sans bord tracé
+			const int32 N = FMath::Clamp(FMath::RoundToInt(Dist / 38.f), 3, 20);
+			for (int32 I = 0; I < N; ++I)
+			{
+				const float K = (static_cast<float>(I) + Hash(I, 282)) / static_cast<float>(N);
+				const float Off = (Hash(I, 283) * 1.7f - 0.85f) * HalfCm;
+				Tongue(Sim, R, Floor + F * static_cast<double>(Dist * K) + Side * static_cast<double>(Off), FMath::Lerp(0.4f, 1.05f, Hash(I, 284)), FMath::Lerp(0.1f, 0.19f, Hash(I, 285)), FMath::Lerp(0.26f, 0.42f, Hash(I, 286)), Energy, F * -0.45, 0.06f * Hash(I, 287));
+			}
+			Sim.Burst(Cfg.Bursts.Embers, Emit(6.f, 0.7f, 0.9f, 1.f, 0.8f, Dist * 0.35f), Floor + F * static_cast<double>(Dist * 0.5f) + UpZ * 30.0, UpZ, Color);
+			return true;
+		}
+		if (Form == TEXT("stitch"))
+		{
+			// Couture : une ligne droite, et des agrafes de lame penchées tour à tour d'un bord et de l'autre
+			Spear(Sim, R, From, F, Dist, 0.11f, 0.34f, Energy * 1.2f, 0.35f, 0.f, 220.f);
+			const int32 N = FMath::Clamp(FMath::RoundToInt(Dist / 75.f), 3, 12);
+			for (int32 I = 0; I < N; ++I)
+			{
+				const float K = (static_cast<float>(I) + 0.5f) / static_cast<float>(N);
+				const double J = I % 2 == 0 ? 1.0 : -1.0;
+				Stick(Sim, Floor + F * static_cast<double>(Dist * K) - Side * (J * static_cast<double>(HalfCm * 0.5f)) + UpZ * 20.0, UpZ + Side * (J * 0.75), FMath::Lerp(120.f, 165.f, Hash(I, 288)), 10.f, 0.12f, I % 2 == 0 ? R.Core : R.Body, Energy, false, 0.14f * K, I);
+			}
+			Sim.Burst(Cfg.Bursts.Sparks, Emit(10.f, 1.f, 0.8f, 0.9f, 0.4f, HalfCm), From + F * static_cast<double>(Dist * 0.5f), UpZ, Color);
+			return true;
+		}
+		if (Form == TEXT("feints"))
+		{
+			// Contre-pied : il n'est plus là, ses coups si. Des lames debout, alternées à gauche et à droite du passage
+			const int32 N = FMath::Clamp(FMath::RoundToInt(Dist / 130.f), 2, 5);
+			for (int32 I = 0; I < N; ++I)
+			{
+				const float K = (static_cast<float>(I) + 0.5f) / static_cast<float>(N);
+				const float J = I % 2 == 0 ? 1.f : -1.f;
+				FBSVfxBlade B;
+				B.Ramp = R;
+				B.Center = From + F * static_cast<double>(Dist * K) - Side * static_cast<double>(J * HalfCm * 0.8f);
+				B.Dir = Yaw(Side, 18.f * J) * static_cast<double>(J);
+				B.R0 = B.R1 = HalfCm * 1.35f;
+				B.HalfDeg = 66.f;
+				B.WidthCm = 26.f;
+				B.ThickCm = 11.f;
+				B.Side = J;
+				B.TiltDeg = 70.f * J;
+				B.NearCm = 240.f;
+				B.Life = 0.26f;
+				B.Energy = Energy;
+				B.DelayS = 0.07f * static_cast<float>(I);
+				Sim.Add(B);
+				Sim.Burst(Cfg.Bursts.Smoke, Emit(1.f, 1.f, 0.45f, 0.6f, 0.4f, 12.f, B.DelayS), Floor + F * static_cast<double>(Dist * K) + UpZ * 10.0, UpZ, Cfg.Soot);
+			}
+			return true;
+		}
+		if (Form == TEXT("comet"))
+		{
+			// Le soleil froid rentre : une tresse de fils pâles qui finit dans sa main
+			for (int32 I = 0; I < 6; ++I)
+			{
+				const float A = 2.f * PI * static_cast<float>(I) / 6.f;
+				const FVector Off = Side * static_cast<double>(FMath::Cos(A) * HalfCm * 0.8f) + UpZ * static_cast<double>(FMath::Sin(A) * 55.f);
+				Thread(Sim, R, From + Off, To, Off * -1.6, 0.3f + 0.02f * static_cast<float>(I), I % 2 == 0 ? 11.f : 7.f, Energy * 1.2f, 0.012f * static_cast<float>(I), I == 0 ? 0.4f : 0.f);
+			}
+			Spear(Sim, R, From, F, Dist, 0.24f, 0.3f, Energy, 0.45f, 0.f, 240.f);
+			Light(Sim, From + F * static_cast<double>(Dist * 0.6f), Color, 1.8f, 420.f, 0.25f);
+			return true;
+		}
+		if (Form == TEXT("rungs"))
+		{
+			// Couloir du temps : des aiguilles dressées des deux côtés, qui s'éteignent dans le sens du retour
+			const int32 N = FMath::Clamp(FMath::RoundToInt(Dist / 95.f), 2, 10);
+			for (int32 I = 0; I < N; ++I)
+			{
+				const float K = (static_cast<float>(I) + 0.5f) / static_cast<float>(N);
+				for (int32 J = -1; J <= 1; J += 2)
+				{
+					Stick(Sim, Floor + F * static_cast<double>(Dist * K) + Side * static_cast<double>(HalfCm * 0.92f * static_cast<float>(J)), UpZ - Side * (0.28 * static_cast<double>(J)), I % 3 == 0 ? 175.f : 105.f, I % 3 == 0 ? 11.f : 7.f, 0.1f + 0.22f * K, J < 0 ? R.Core : R.Body, Energy, false, 0.1f * K, I);
+				}
+			}
+			Spear(Sim, R, From, F, Dist, 0.16f, 0.3f, Energy, 0.4f, 0.04f, 220.f);
+			return true;
+		}
+		if (Form == TEXT("brands"))
+		{
+			// Tison lancé : une pointe lourde qui perd ses flammèches en route
+			Spear(Sim, R, From, F, Dist, 0.2f, 0.28f, Energy * 1.2f, 0.35f, 0.f, 220.f);
+			const int32 N = FMath::Clamp(FMath::RoundToInt(Dist / 90.f), 2, 8);
+			for (int32 I = 0; I < N; ++I)
+			{
+				const float K = (static_cast<float>(I) + 0.6f) / static_cast<float>(N);
+				Tongue(Sim, R, From + F * static_cast<double>(Dist * K) - UpZ * 25.0, FMath::Lerp(0.55f, 0.25f, K), 0.1f, 0.26f, Energy, F * -0.7, 0.12f * K);
+			}
+			return true;
+		}
+		return false;
+	}
+
 	void HeroStage(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FString& Kind, const FVector& Feet, const FVector& Dir, const FLinearColor& Color, bool bFull)
 	{
 		const FBSVfxRamp R = ItemRamp(Cfg.Items, Color);

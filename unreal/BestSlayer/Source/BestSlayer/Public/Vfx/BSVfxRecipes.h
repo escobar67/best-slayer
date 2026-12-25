@@ -223,6 +223,12 @@ namespace BSVfxRecipes
 	/** Second souffle : deux éventails de plumes depuis les épaules, sans rien poser au sol. */
 	BESTSLAYER_API void ItemWings(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FLinearColor& Color);
 	BESTSLAYER_API void ItemPulse(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FLinearColor& Color);
+	/** Objet posé par un geste, tenu HoldS secondes : nest, figure, gash, seals, hourglass, kindling, ghost, sun. Faux si la forme est inconnue. */
+	BESTSLAYER_API bool ItemLaid(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FString& Form, const FVector& At, float RadiusCm, const FLinearColor& Color, float HoldS);
+	/** Zone d'un geste : hatch, spit, scatter, hammer, hooks, magnet, dial, stillrain, shatter, again, pyre. HoldS : durée d'un arrêt du temps. */
+	BESTSLAYER_API bool ItemZone(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FString& Form, const FVector& At, float RadiusCm, const FLinearColor& Color, float Density, float HoldS);
+	/** Trait d'un geste (cm, à hauteur de corps) : march, trail, stitch, feints, comet, rungs, brands. */
+	BESTSLAYER_API bool ItemWay(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FString& Form, const FVector& From, const FVector& To, float HalfCm, const FLinearColor& Color);
 	/** Prochaine attaque armée : aiguilles aspirées vers la poitrine. */
 	BESTSLAYER_API void ItemReady(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FLinearColor& Color);
 	/** Le bouclier vole en éclats, en grands pans courbes. */
