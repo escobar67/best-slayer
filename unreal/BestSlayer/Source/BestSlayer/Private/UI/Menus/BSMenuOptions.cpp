@@ -15,6 +15,10 @@ namespace BSMenuOptionsDetail
 	constexpr float KeyCap = 142.f;
 	constexpr float KeyPitch = 44.f;
 	constexpr float KeyGroupH = 52.f;
+	/** Textes agrandis : lignes deux fois plus hautes, réparties sur plusieurs pages. */
+	constexpr float KeyPitchBig = 86.f;
+	bool HasBigKeys() { return BSComfort::Get().TextScale > 1.15f; }
+	float KeyStep() { return HasBigKeys() ? KeyPitchBig : KeyPitch; }
 
 	FString KeyId(const FString& Action, bool bPad) { return FString(bPad ? TEXT("pad:") : TEXT("key:")) + Action; }
 	constexpr int32 FpsSteps[] = {30, 60, 90, 120, 144, 165, 240, 0};
@@ -424,10 +428,19 @@ void FBSMenuOptionsScreen::Rebuild()
 		Reset.Label = TEXT("Touches d'origine");
 	}
 	if (Tab != CommandsTab || Keys != nullptr) { Out.Add(Reset); }
+	if (Tab == CommandsTab && KeyPages > 1)
+	{
+		FBSMenuItem Turn = Close;
+		Turn.Id = TEXT("keys_page");
+		Turn.Tag = FString();
+		Turn.Label = FString(TEXT("Page ")) + FString::FromInt(KeyPage + 1) + TEXT(" / ") + FString::FromInt(KeyPages);
+		Turn.Rect = {F.X + F.W * 0.5f - 110.f, F.Bottom() - 88.f, 220.f, 56.f};
+		Out.Add(Turn);
+	}
 	Page.Set(Out, FString(TEXT("tab:")) + FString::FromInt(Tab));
 }
 
-/** Les groupes remplissent la colonne de gauche jusqu'à la moitié des lignes, puis celle de droite. */
+/** Les groupes remplissent la colonne de gauche jusqu'à la moitié des lignes, puis celle de droite ; en grand, chaque colonne jusqu'au bas. */
 void FBSMenuOptionsScreen::LayKeys(TArray<FBSMenuItem>& Out)
 {
 	using namespace BSMenuOptionsDetail;
@@ -437,23 +450,59 @@ void FBSMenuOptionsScreen::LayKeys(TArray<FBSMenuItem>& Out)
 	float Y = Top;
 	FString Group;
 	const TArray<FBSMenuKeyRow> Rows = Keys->Rows();
+	const bool bBig = HasBigKeys();
+	const float Step = KeyStep();
+	const float Foot = F.Bottom() - 146.f;
+	int32 Leaf = 0;
+	const auto RowsOf = [&Rows](int32 From)
+	{
+		int32 N = 0;
+		while (From + N < Rows.Num() && Rows[From + N].Group == Rows[From].Group) { ++N; }
+		return static_cast<float>(N);
+	};
+	// Combien de pages : la mise en place se fait à blanc, puis pour de bon
+	const auto NextColumn = [&](int32& Page01, float& ColX, float& RowY)
+	{
+		Page01 += ColX > F.X + 100.f ? 1 : 0;
+		ColX = ColX > F.X + 100.f ? F.X + 48.f : F.Right() - 48.f - KeyColumn;
+		RowY = Top;
+	};
+	KeyPages = 1;
+	if (bBig)
+	{
+		float ColX = X;
+		float RowY = Top;
+		int32 Last = 0;
+		for (int32 I = 0; I < Rows.Num(); I += FMath::RoundToInt(RowsOf(I)))
+		{
+			const float High = KeyGroupH - 32.f + RowsOf(I) * Step;
+			if (RowY > Top && RowY + High > Foot) { NextColumn(Last, ColX, RowY); }
+			RowY += High + 32.f;
+		}
+		KeyPages = Last + 1;
+	}
+	KeyPage = FMath::Clamp(KeyPage, 0, KeyPages - 1);
 	for (int32 I = 0; I < Rows.Num(); ++I)
 	{
 		const FBSMenuKeyRow& Row = Rows[I];
 		if (I == 0 || !(Row.Group == Group))
 		{
-			if (I * 2 >= Rows.Num() && X < F.X + 100.f)
+			if (bBig)
+			{
+				if (Y > Top && Y + KeyGroupH - 32.f + RowsOf(I) * Step > Foot) { NextColumn(Leaf, X, Y); }
+			}
+			else if (I * 2 >= Rows.Num() && X < F.X + 100.f)
 			{
 				X = F.Right() - 48.f - KeyColumn;
 				Y = Top;
 			}
 			Group = Row.Group;
-			KeyGroups.Add(FKeyGroup{Group, X, Y});
+			if (Leaf == KeyPage) { KeyGroups.Add(FKeyGroup{Group, X, Y}); }
 			Y += KeyGroupH - 32.f;
 		}
-		const FBSMenuRect Line{X, Y, KeyColumn, KeyPitch - 6.f};
-		KeyLines.Add(FKeyLine{Row, Line});
-		for (int32 Slot01 = 0; Slot01 < 2; ++Slot01)
+		const FBSMenuRect Line{X, Y, KeyColumn, Step - (bBig ? 12.f : 6.f)};
+		if (Leaf == KeyPage) { KeyLines.Add(FKeyLine{Row, Line}); }
+		for (int32 Slot01 = 0; Slot01 < 2 && Leaf == KeyPage; ++Slot01)
 		{
 			FBSMenuItem It;
 			It.Id = KeyId(Row.Id, Slot01 == 1);
@@ -462,7 +511,7 @@ void FBSMenuOptionsScreen::LayKeys(TArray<FBSMenuItem>& Out)
 			It.Rect = {Line.Right() - KeyCap * static_cast<float>(2 - Slot01) - (Slot01 == 0 ? 10.f : 0.f), Y, KeyCap, Line.H};
 			Out.Add(It);
 		}
-		Y += KeyPitch;
+		Y += Step;
 		// Dernière ligne du groupe : de l'air avant le titre suivant
 		if (I + 1 < Rows.Num() && !(Rows[I + 1].Group == Group)) { Y += 32.f; }
 	}
@@ -597,6 +646,12 @@ void FBSMenuOptionsScreen::OnAccept(const FBSMenuItem& Item)
 		CaptureTime = 0.f;
 		Keys->Begin(Item.Id.Mid(4, 64), Item.Id.StartsWith(TEXT("pad:")));
 		Sound(EBSMenuSound::Open);
+	}
+	else if (Item.Id == FString(TEXT("keys_page")))
+	{
+		KeyPage = (KeyPage + 1) % FMath::Max(KeyPages, 1);
+		Rebuild();
+		Sound(EBSMenuSound::Mode);
 	}
 	else if (Item.Id == FString(TEXT("default_keys")))
 	{
@@ -867,7 +922,7 @@ void FBSMenuOptionsScreen::PaintKeys(IBSMenuCanvas& C) const
 	}
 	for (const FKeyLine& L : KeyLines)
 	{
-		const float Base = L.Rect.Y + 27.f;
+		const float Base = L.Rect.Y + L.Rect.H * 0.5f + 8.f;
 		bool bRow = false;
 		for (int32 Slot01 = 0; Slot01 < 2; ++Slot01)
 		{
@@ -889,11 +944,16 @@ void FBSMenuOptionsScreen::PaintKeys(IBSMenuCanvas& C) const
 			}
 			// Un clic ou un stick prend la place de son dessin ; un nom trop long rapetisse avec sa touche
 			const BSKeyGlyph::EPad Device = Slot01 == 1 ? BSKeyGlyph::EPad::Yes : BSKeyGlyph::EPad::No;
-			constexpr float Tall = 33.f;
+			const float Tall = HasBigKeys() ? 33.f * BSComfort::Get().TextScale : 33.f;
 			const float H = Tall * FMath::Min((R.W - 12.f) / FMath::Max(BSKeyGlyph::Width(C, Shown, Tall, Device), 1.f), 1.f);
 			BSKeyGlyph::Draw(C, R.X + (R.W - BSKeyGlyph::Width(C, Shown, H, Device)) * 0.5f, R.Y + R.H * 0.5f, Shown, H, 1.f, Device);
 		}
-		C.TextFit(L.Rect.X, Base, KeyColumn - 2.f * KeyCap - 24.f, L.Row.Label, BSMenuDraw::Body(20.f, bRow ? Ink : Soft), 18.f);
+		const FBSMenuTextStyle Name = BSMenuDraw::Body(20.f, bRow ? Ink : Soft);
+		const float Room = KeyColumn - 2.f * KeyCap - 24.f;
+		const float Wide = BSComfort::Grown(20.f) / 20.f;
+		// En grand, un nom long passe sur deux lignes au lieu de rapetisser
+		const TArray<FString> Said = HasBigKeys() ? C.Wrap(L.Row.Label, Name, Room) : TArray<FString>{L.Row.Label};
+		for (int32 I = 0; I < Said.Num(); ++I) { C.TextFit(L.Rect.X, Base + 20.f * Wide * 1.12f * (static_cast<float>(I) - 0.5f * static_cast<float>(Said.Num() - 1)), Room, Said[I], Name, 18.f); }
 	}
 }
 

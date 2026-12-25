@@ -187,6 +187,9 @@ private:
 	float FreshAge = 100.f;
 	/** Mot affiché un moment à la place de l'aide (« Aucun appui… »). */
 	FString Notice;
+	/** Textes agrandis : page de touches montrée, et leur nombre. */
+	int32 KeyPage = 0;
+	int32 KeyPages = 1;
 	void LayKeys(TArray<FBSMenuItem>& Out);
 	/** bAnswered : la confirmation a déjà sonné. */
 	void AfterKey(bool bAnswered);

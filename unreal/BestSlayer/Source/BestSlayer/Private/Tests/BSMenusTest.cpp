@@ -2247,6 +2247,48 @@ BS_TEST(FBSMenusKeysTest, "BestSlayer.Menus.Touches")
 		BS_FALSE("sans appui, la capture s'arrête", S.WantsKey());
 		Wait(S, 0.4f);
 		BS_TRUE("page des commandes propre", PaintFlaws(S, W < 1500.f ? "options_commandes_4_3" : (bMain ? "options_commandes_partie" : "options_commandes_21_9"), W).IsEmpty());
+		// Textes à 150 % : touches et noms vraiment plus grands, et toutes les lignes en deux pages
+		{
+			const auto Sizes = [&S, W](const TCHAR* Text)
+			{
+				FRecorder R(W);
+				S.Paint(R);
+				float Px = 0.f;
+				for (const FRecorder::FLine& Row : R.Lines) { Px = Row.Text == FString(Text) ? FMath::Max(Px, Row.Px) : Px; }
+				return Px;
+			};
+			const auto Cases = [&S](TArray<FString>& Ids)
+			{
+				for (const FBSMenuItem& It : S.GetPage().Items)
+				{
+					if ((It.Id.StartsWith(TEXT("key:")) || It.Id.StartsWith(TEXT("pad:"))) && !Ids.Contains(It.Id)) { Ids.Add(It.Id); }
+				}
+			};
+			TArray<FString> Small;
+			Cases(Small);
+			const float KeyPx = Sizes(TEXT("Z"));
+			const float NamePx = Sizes(TEXT("Avancer"));
+			const FBSComfort Was = BSComfort::Get();
+			FBSComfort Now = Was;
+			Now.TextScale = BSComfort::TextMax;
+			BSComfort::Set(Now);
+			S.Resize(W);
+			TArray<FString> Big;
+			Cases(Big);
+			BS_TRUE("touches 40 % plus grandes", Sizes(TEXT("Z")) > KeyPx * 1.4f);
+			BS_TRUE("noms plus grands", Sizes(TEXT("Avancer")) > NamePx * 1.2f);
+			BS_TRUE("une page ne suffit pas", S.GetPage().Find(TEXT("keys_page")) != nullptr && Big.Num() < Small.Num());
+			Click(TEXT("keys_page"));
+			Cases(Big);
+			BS_EQ("deux pages : toutes les cases", Big.Num(), Small.Num());
+			FRecorder Second(W);
+			S.Paint(Second);
+			Second.Save(W < 1500.f ? "options_commandes2_4_3_150" : (bMain ? "options_commandes2_150" : "options_commandes2_21_9_150"));
+			BS_TRUE("seconde page propre", Flaws(Second).IsEmpty());
+			BSComfort::Set(Was);
+			S.Resize(W);
+			BS_TRUE("retour à la taille d'origine : une seule page", S.GetPage().Find(TEXT("keys_page")) == nullptr);
+		}
 		Click(TEXT("default_keys"));
 		S.Input(EBSMenuInput::Left);
 		S.Input(EBSMenuInput::Accept);
