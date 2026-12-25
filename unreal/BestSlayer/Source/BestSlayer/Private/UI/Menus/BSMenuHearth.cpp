@@ -583,28 +583,41 @@ void FBSMenuHearthScreen::PaintBrick(IBSMenuCanvas& C, const FBSMenuItem& It, co
 	}
 	else
 	{
-		// Ce que la brique a donné, en toutes lettres : son nom s'il tient, sinon sa nature ; un signe seulement quand rien ne tient
+		// Ce que la brique a donné, par son vrai nom, toujours : « Carte » ou « Page » ne disent rien au joueur
 		const FBSMenuTextStyle Cutting = BSMenuDraw::Strong(18.f, BSMenuTint::Ink).Aligned(EBSMenuAlign::Center);
 		const FString Won = bTrophy ? State.Trophies[Spot.Row - TrophyRow].Object : P->Name;
 		const FString Before = bBench && !bTrophy ? FString::FromInt(P->Stamps) + FString(TEXT("  ·  ")) : FString();
-		const FString Plain = bTrophy ? BS_TR("Pièce de boss") : BSMenuHearth::KindName(Kind);
-		const float Room = R.W - 14.f;
-		// Du plus dit au moins dit : le nom sur une ligne, sur deux, puis les mêmes sans l'agrandissement du joueur, enfin la nature
+		const float Room = R.W - 6.f;
+		// Du plus dit au moins dit : le nom sur une ligne, sur deux (coupé aux espaces ou au trait d'union), sans l'agrandissement du joueur, sans les poinçons, puis son nom court
 		TArray<FString> Said;
 		const bool bWasExact = C.bExactText;
-		for (int32 Try = 0; Said.Num() == 0 && Try < 4; ++Try)
+		const auto Fits = [&C, &Cutting, Room](const FString& One) { return C.TextWidth(One, Cutting) <= Room; };
+		const auto Halved = [&C, &Cutting, &Fits, Room](const FString& Whole)
 		{
-			C.bExactText = bWasExact || Try >= 2;
-			if (Try % 2 == 0 && C.TextWidth(Before + Won, Cutting) <= Room) { Said.Add(Before + Won); }
-			else if (Try % 2 != 0)
+			TArray<FString> Out = C.Wrap(Whole, Cutting, Room);
+			for (int32 At = 1; Out.Num() == 1 && At < Whole.Len() - 1; ++At)
 			{
-				const TArray<FString> Halves = C.Wrap(Before + Won, Cutting, Room);
-				bool bFits = Halves.Num() == 2 && (C.bExactText || BSComfort::Get().TextScale < 1.06f);
-				for (const FString& One : Halves) { bFits = bFits && C.TextWidth(One, Cutting) <= Room; }
-				if (bFits) { Said = Halves; }
+				if ((*Whole)[At] != TEXT('-')) { continue; }
+				Out.Reset();
+				Out.Add(Whole.Mid(0, At + 1));
+				Out.Add(Whole.Mid(At + 1, Whole.Len() - At - 1));
+			}
+			bool bOk = Out.Num() == 2;
+			for (const FString& One : Out) { bOk = bOk && Fits(One); }
+			return bOk ? Out : TArray<FString>();
+		};
+		TArray<FString> Ways = {Before + Won, Won};
+		if (!bTrophy && !P->Short.IsEmpty()) { Ways.Add(P->Short); }
+		for (int32 Way = 0; Said.Num() == 0 && Way < Ways.Num(); ++Way)
+		{
+			for (int32 Try = 0; Said.Num() == 0 && Try < 4; ++Try)
+			{
+				C.bExactText = bWasExact || Try >= 2;
+				if (Try % 2 == 0 && Fits(Ways[Way])) { Said.Add(Ways[Way]); }
+				else if (Try % 2 != 0 && (C.bExactText || BSComfort::Get().TextScale < 1.06f)) { Said = Halved(Ways[Way]); }
 			}
 		}
-		if (Said.Num() == 0) { Said.Add(C.TextWidth(Before + Plain, Cutting) <= Room ? Before + Plain : Plain); }
+		if (Said.Num() == 0) { Said.Add(Ways.Last()); }
 		// La braise s'éteint sous le mot : creux sombre fondu aux deux bouts, puis le nom en clair
 		float Wide = 0.f;
 		for (const FString& One : Said) { Wide = FMath::Max(Wide, C.TextWidth(One, Cutting)); }

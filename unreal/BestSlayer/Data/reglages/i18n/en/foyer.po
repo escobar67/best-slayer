@@ -840,3 +840,24 @@ msgstr "Twenty-four candles, and outside, a gray line over the rooftops. It didn
 
 msgid "Une nuit entière, veillée jusqu'au bout. On souffle tout et on recommence, c'est comme ça qu'on fait venir le jour."
 msgstr "A whole night, kept to the end. We blow them all out and start over, that's how you make the day come."
+
+msgid "Dernier Souffle"
+msgstr "Last Breath"
+
+msgid "La Veilleuse"
+msgstr "The Night Light"
+
+msgid "La couronne"
+msgstr "The crown"
+
+msgid "À rebours"
+msgstr "Upstream"
+
+msgid "Passoire"
+msgstr "Colander"
+
+msgid "Élan"
+msgstr "Momentum"
+
+msgid "Parafoudre"
+msgstr "Lightning rod"

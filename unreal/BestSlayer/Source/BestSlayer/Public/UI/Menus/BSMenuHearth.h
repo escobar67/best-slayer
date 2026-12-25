@@ -14,6 +14,8 @@ struct FBSMenuHearthPiece
 	FString Kind;
 	FString Target;
 	FString Name;
+	/** Nom raccourci pour une brique étroite (4:3) ; vide : le nom entier y tient. */
+	FString Short;
 	/** Texte d'une page du monde ; vide pour le reste. */
 	FString Text;
 	bool bOwned = false;

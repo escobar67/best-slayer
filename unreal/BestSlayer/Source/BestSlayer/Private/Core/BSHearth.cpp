@@ -41,6 +41,7 @@ namespace BSHearthDetail
 			Out.Kind = P["type"].AsText();
 			Out.Target = P["cible"].AsText();
 			Out.Name = P["nom"].AsText();
+			Out.Short = P["court"].AsText();
 		}
 		return Out;
 	}

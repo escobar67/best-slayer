@@ -116,7 +116,8 @@
     {
      "type": "carte",
      "cible": "puissance_super_rare",
-     "nom": "Élan du bourreau"
+     "nom": "Élan du bourreau",
+     "court": "Élan"
     },
     {
      "type": "mutateur",
@@ -205,7 +206,8 @@
     {
      "type": "titre",
      "cible": "titre_passoire",
-     "nom": "Passoire distinguée"
+     "nom": "Passoire distinguée",
+     "court": "Passoire"
     }
    ]
   },
@@ -308,7 +310,8 @@
     {
      "type": "carte",
      "cible": "canalisation_super_rare",
-     "nom": "Contre-courant"
+     "nom": "Contre-courant",
+     "court": "À rebours"
     },
     {
      "type": "lueur",
@@ -323,7 +326,8 @@
     {
      "type": "titre",
      "cible": "titre_paratonnerre",
-     "nom": "Paratonnerre"
+     "nom": "Paratonnerre",
+     "court": "Parafoudre"
     },
     {
      "type": "lueur",
@@ -357,7 +361,8 @@
     {
      "type": "carte",
      "cible": "cape_dernier_souffle",
-     "nom": "Cape du Dernier Souffle"
+     "nom": "Cape du Dernier Souffle",
+     "court": "Dernier Souffle"
     },
     {
      "type": "mutateur",
@@ -456,7 +461,8 @@
     {
      "type": "page",
      "cible": "couronne",
-     "nom": "Pourquoi une couronne"
+     "nom": "Pourquoi une couronne",
+     "court": "La couronne"
     },
     {
      "type": "mutateur",
@@ -471,7 +477,8 @@
     {
      "type": "page",
      "cible": "veilleuse",
-     "nom": "Ce que garde la Veilleuse"
+     "nom": "Ce que garde la Veilleuse",
+     "court": "La Veilleuse"
     },
     {
      "type": "titre",

@@ -349,6 +349,7 @@ namespace BSCoreMenuBridgeDetail
 		Out.Kind = Fr(P.Kind);
 		Out.Target = Fr(P.Target);
 		Out.Name = Said(P.Name);
+		Out.Short = Said(P.Short);
 		if (P.Kind == "page") { Out.Text = Said(Data["pages"][P.Target]["texte"].AsText()); }
 		return Out;
 	}
