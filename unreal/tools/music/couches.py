@@ -8,6 +8,8 @@ Les trois ensemble : le morceau d'origine entier, plus la forge.
 
 Règle d'écriture : une note ajoutée est toujours une note que la piste joue déjà à cet instant (relevé des partiels, demi-mesure
 par demi-mesure). Le rythme des enclumes est celui du motif (motif.py).
+
+Dernière phase d'un boss : <thème>_final, la même piste passée par son caractère (prepare) puis son contre-chant (write_finale).
 """
 import itertools
 
@@ -43,7 +45,7 @@ THEMES = {
     # source = piste ; speed = demi-tons de bande accélérée ou ralentie (le tempo suit) ; bpm et tonic sont ceux du résultat
     "boss_contremaitre_final":    {"source": "boss_contremaitre", "speed": 2, "bpm": 126.838, "start": 0.0, "bars": 20, "tonic": 6, "style": "forge", "passes": 2, "couture": 1},
     "boss_grand_recycleur_final": {"source": "boss_grand_recycleur", "speed": 1, "bpm": 88.995, "start": 0.0349, "bars": 40, "tonic": 0, "style": "broyeur", "tail": 0.015, "roll": 0.0193, "base_drums": 0.40, "couture": 1},
-    "boss_mere_crachat_final":    {"source": "boss_mere_crachat", "speed": -3, "bpm": 73.578, "start": 0.0, "bars": 24, "take": 45, "tonic": 9, "style": "gorge", "base_drums": 0.40, "couture": 1},
+    "boss_mere_crachat_final":    {"source": "boss_mere_crachat", "speed": -3, "bpm": 73.578, "start": 0.0, "bars": 24, "take": 45, "tonic": 9, "style": "gorge", "base_drums": 0.50, "couture": 1},
     "boss_astrarique_final":      {"source": "boss_astrarique", "bpm": 94.0, "start": 0.036, "bars": 32, "tonic": 1, "style": "horloge", "tail": 1.7, "couture": 1},
 }
 
@@ -120,17 +122,18 @@ def tinted(parts, theme, most=8.0, bars=None, look=1.0):
         return np.interp(np.log(np.maximum(f, 20)), np.log(centres), uniform_filter1d(np.array(bands), 3))
     gap = np.clip(color(loop[:look]) - color(loop[-look:]), -2 * most, 2 * most) / 2     # ce que la reprise change, bande par bande (dB)
     window = np.sqrt(np.hanning(size + 1)[:size])[:, None]
+    # Un seul passage à cheval sur la reprise : le filtre se retourne au milieu, sans clic
+    around = np.arange(-span - size, span + size)
     result = []
     for part in parts:
         out = part.copy()
-        for begin, slope, sign in ((len(loop) - span, lambda t: t, 1.0), (0, lambda t: 1 - t, -1.0)):
-            piece = np.concatenate([np.zeros((size, 2)), part[begin:begin + span], np.zeros((size, 2))])
-            done = np.zeros_like(piece)
-            for k in range(0, len(piece) - size, hop):
-                t = np.clip((k - size / 2) / span, 0, 1)
-                gain = 10 ** (sign * gap * slope(t) ** 1.5 / 20)
-                done[k:k + size] += np.fft.irfft(np.fft.rfft(piece[k:k + size] * window, axis=0) * gain[:, None], size, axis=0) * window / 2
-            out[begin:begin + span] = done[size:size + span]
+        piece = part[around % len(part)]
+        done = np.zeros_like(piece, dtype=float)
+        for k in range(0, len(piece) - size, hop):
+            t = np.clip((k - span - size / 2) / span, -1, 1)
+            gain = 10 ** (-np.sign(t) * gap * (1 - abs(t)) ** 1.5 / 20)
+            done[k:k + size] += np.fft.irfft(np.fft.rfft(piece[k:k + size] * window, axis=0) * gain[:, None], size, axis=0) * window / 2
+        out[around[size:-size] % len(part)] = done[size:-size]
         result.append(out.astype(np.float32))
     return result
 

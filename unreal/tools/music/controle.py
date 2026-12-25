@@ -6,7 +6,7 @@ Par thème : durée en mesures entières ; raccord de boucle dans la dynamique d
 plus fort (6 LU au moins) ; aigu gardé à la pause ; crête du mélange ; notes ajoutées déjà présentes dans la piste ; forge isolée
 à 8 ms au plus de la piste d'origine, en tout et par phrase ; pas de demi-ton tenu entre deux voix ajoutées, ni dans la partition
 (partitions.json, écrite par construire.py) ni dans le son ; tours d'un même thème différents ; pas de marche de timbre au raccord ;
-pont en retrait en première phase, plein en dernière.
+raccord sans marche à 1 s ni à 0,25 s ; pont en retrait en première phase, plein en mêlée ; dernière phase différente du thème.
 Motifs : les notes attendues dominent à l'instant attendu.
 
 Lancer : python3 unreal/tools/music/controle.py [thème…] [--json sortie.json]      (numpy, scipy, soundfile, ffmpeg)
@@ -118,53 +118,64 @@ def rubs_heard(layer, beats):
     return float((strong & np.roll(strong, 1, axis=1)).any(1).mean())
 
 
-def color_step(samples, bar):
-    """(écart moyen de spectre entre la seconde d'avant et celle d'après la reprise, 90e centile des autres barres), en dB sur 12 bandes."""
+def color_step(samples, bar, seconds=1.0):
+    """(écart moyen de spectre entre ce qui précède et ce qui suit la reprise (seconds), 90e centile des autres barres), en dB sur 12 bandes."""
+    size = int(seconds * RATE)
     f = np.fft.rfftfreq(8192, 1 / RATE)
     edges = np.searchsorted(f, np.geomspace(60, 12000, 13))
     def color(first):
-        x = samples[np.arange(first, first + RATE) % len(samples)].mean(1)
-        power = sum(np.abs(np.fft.rfft(x[k:k + 8192] * np.hanning(8192))) ** 2 for k in range(0, RATE - 8192, 4096))
+        x = samples[np.arange(first, first + size) % len(samples)].mean(1)
+        power = sum(np.abs(np.fft.rfft(x[k:k + 8192] * np.hanning(8192))) ** 2 for k in range(0, size - 8191, 4096))
         return 10 * np.log10(np.array([power[a:b].sum() for a, b in zip(edges[:-1], edges[1:])]) + 1e-9)
     marks = [int(k * bar * RATE) for k in range(int(round(len(samples) / RATE / bar)))]
-    steps = [float(np.abs(color(m) - color(m - RATE)).mean()) for m in marks]
+    steps = [float(np.abs(color(m) - color(m - size)).mean()) for m in marks]
     return [round(steps[0], 1), round(float(np.percentile(steps[1:], 90)), 1)]
 
 
-def bridge_db(mix, name, theme):
-    """Niveau moyen du pont par rapport au reste du thème, en première phase et en dernière."""
+def bridge_lufs(mix, name, theme):
+    """Sonie (LUFS) du pont et du reste du thème, en première phase et toutes couches pleines (mêlée)."""
     scenes = couches.scenes_of(name, theme["bars"] * theme.get("passes", 1))
     if "pont" not in scenes:
         return {}
-    out, size = {}, 240.0 / theme["bpm"] * RATE
-    for label, gains in (("première phase", SCORE["boss_first"]), ("dernière phase", (1, 1, 1))):
-        samples = mix(gains)
-        power = np.array([(samples[int(k * size):int((k + 1) * size)] ** 2).mean() for k in range(len(scenes))])
-        inside = np.array([k == "pont" for k in scenes])
-        out[label] = round(float(10 * np.log10(power[inside].mean() / power[~inside].mean())), 1)
-    return out
+    size = 240.0 / theme["bpm"] * RATE
+    def level(samples, inside):
+        return round(loudness(np.concatenate([samples[int(k * size):int((k + 1) * size)] for k, kind in enumerate(scenes) if (kind == "pont") == inside])), 1)
+    return {label: [level(mix(gains), True), level(mix(gains), False)] for label, gains in (("première phase", SCORE["boss_first"]), ("plein", (1, 1, 1)))}
 
 
-def alike(samples, theme):
-    """Ressemblance de deux tours : corrélation du spectre (32 bandes) par double croche, moyenne de chaque bande retirée."""
-    passes = theme.get("passes", 1)
-    if passes < 2:
-        return []
-    step = int(15.0 / theme["bpm"] * RATE)
-    size, turns = theme["bars"] * 16, []
+def grain(samples, theme, turn, count):
+    """32 bandes par double croche sur count doubles croches d'un tour, moyenne de chaque bande retirée (dB)."""
+    step = 15.0 / theme["bpm"] * RATE
     f = np.fft.rfftfreq(4096, 1 / RATE)
     edges = np.searchsorted(f, np.geomspace(50, 14000, 33))
-    for turn in range(passes):
-        rows = []
-        for k in range(size):
-            begin = int((turn * size + k) * 15.0 / theme["bpm"] * RATE)
-            piece = samples[begin:begin + min(step, 4096)].mean(1)
-            power = np.abs(np.fft.rfft(piece * np.hanning(len(piece)), 4096)) ** 2
-            rows.append([power[a:max(b, a + 1)].sum() for a, b in zip(edges[:-1], edges[1:])])
-        rows = 10 * np.log10(np.array(rows) + 1e-6)
-        turns.append(rows - rows.mean(0))
-    return [round(float((a * b).sum() / np.sqrt((a ** 2).sum() * (b ** 2).sum())), 3)
-            for i, a in enumerate(turns) for b in turns[i + 1:]]
+    rows = []
+    for k in range(count):
+        begin = int((turn * theme["bars"] * 16 + k) * step)
+        piece = samples[begin:begin + min(int(step), 4096)].mean(1)
+        power = np.abs(np.fft.rfft(piece * np.hanning(len(piece)), 4096)) ** 2
+        rows.append([power[a:max(b, a + 1)].sum() for a, b in zip(edges[:-1], edges[1:])])
+    rows = 10 * np.log10(np.array(rows) + 1e-6)
+    return rows - rows.mean(0)
+
+
+def alike(one, two):
+    return round(float((one * two).sum() / np.sqrt((one ** 2).sum() * (two ** 2).sum())), 2)
+
+
+def turns_alike(samples, theme):
+    """Ressemblance des tours d'un thème, deux à deux (corrélation des grains)."""
+    turns = [grain(samples, theme, t, theme["bars"] * 16) for t in range(theme.get("passes", 1))]
+    return [alike(a, b) for i, a in enumerate(turns) for b in turns[i + 1:]]
+
+
+def finale_alike(samples, theme):
+    """Ressemblance de la dernière phase avec chaque tour du thème dont elle part, note à note malgré les deux tempos."""
+    if "source" not in theme:
+        return []
+    first = THEMES[theme["source"]]
+    count = min(theme["bars"], first["bars"]) * 16
+    other = sum(read(AUDIO / "music" / "{}_{}.ogg".format(theme["source"], i)) for i in range(3))
+    return [alike(grain(samples, theme, 0, count), grain(other, first, t, count)) for t in range(first.get("passes", 1))]
 
 
 def theme_report(name):
@@ -190,20 +201,22 @@ def theme_report(name):
     every = np.arange(theme["bars"] * theme.get("passes", 1) * 4 + 1) * 60.0 / theme["bpm"]
     heard = rubs_heard(layers[2], every)
     written = rubs(PARTITIONS[name], len(full) / RATE) if name in PARTITIONS else 1.0
-    turns = alike(mix(SCORE["boss_first"]), theme)      # en phase 1 ; au plus fort, la relève remplit le pont
-    step = color_step(full, 240.0 / tempo)
-    bridges = bridge_db(mix, name, theme)
+    turns = turns_alike(mix(SCORE["boss_first"]), theme) + turns_alike(full, theme)
+    finale = finale_alike(full, theme)
+    step, near = color_step(full, 240.0 / tempo), color_step(full, 240.0 / tempo, 0.25)
+    bridges = bridge_lufs(mix, name, theme)
     out = {"duree_s": round(len(full) / RATE, 2), "mesures": round(bars, 3), "bpm": tempo, "trou_s": hole, "creux_dB": round(dip, 1),
            "creux_pause_dB": round(pause_dip, 1), "clic": round(click, 2), "sonie": states, "montee_LU": round(states["plein"] - states["pause"], 1),
            "aigu_pause_dB": round(sheen, 1), "crete": round(float(np.abs(full).max()), 3), "notes_etrangeres": round(foreign, 3),
            "decalage_ms": round(lag, 1), "pire_phrase_ms": round(worst, 1),
-           "demi_tons_ecrits": round(written, 3), "demi_tons_entendus": round(heard, 3), "tours_semblables": turns, "marche_de_timbre_dB": step, "pont_dB": bridges}
+           "demi_tons_ecrits": round(written, 3), "demi_tons_entendus": round(heard, 3), "tours_semblables": turns, "finale_semblable": finale, "marche_de_timbre_dB": step, "marche_de_pres_dB": near, "pont_LUFS": bridges}
     rules = ((abs(bars - round(bars)) < 0.002, "durée hors mesure"), (hole == 0 and pause_hole == 0, "trou au raccord"),
              (dip > -10, "creux au raccord"), (click < 1.5, "clic au raccord"), (out["montee_LU"] >= 6.0, "montée sous 6 LU"),
              (sheen > -3.0, "pause ternie"), (out["crete"] <= 1.0, "écrêtage"), (foreign < 0.2, "notes étrangères"),
              (abs(lag) <= 8 and abs(worst) <= 8, "forge décalée"),
-             (written < 0.02 and heard < 0.1, "demi-tons entre voix"), (max(turns, default=0) < 0.8, "tours trop semblables"),
-             (step[0] <= max(step[1], 4.0), "timbre qui saute au raccord"), (bridges.get("dernière phase", 0) > -1.5, "pont creux au plus fort"))
+             (written < 0.02 and heard < 0.1, "demi-tons entre voix"), (max(turns, default=0) < 0.65, "tours trop semblables"), (max(finale, default=0) < 0.65, "dernière phase sans matière propre"),
+             (near[0] <= max(near[1], 5.0), "raccord repérable de près"),
+             (step[0] <= max(step[1], 4.0), "timbre qui saute au raccord"), (not bridges or bridges["plein"][0] - bridges["plein"][1] > -1.5, "pont creux au plus fort"))
     out["errors"] = [text for ok, text in rules if not ok]
     return out
 
