@@ -1206,6 +1206,28 @@ BS_TEST(FBSRunHudFaceDownTest, "BestSlayer.Interface.FaceDownCards")
 	}
 	BS_TRUE("on dit pourquoi", C.HasText(TEXT("Tu la verras en la prenant.")));
 
+	// Prise, elle reste lisible 1,2 s au moins et rend la main en 1,5 s au plus ; un appui passe
+	BS_TRUE("à lire : la carte cachée prise, pas les autres", BSRunOfferBoard::IsReveal(V.Extras, 1, false) && !BSRunOfferBoard::IsReveal(V.Extras, 0, false) && !BSRunOfferBoard::IsReveal(V.Extras, 1, true));
+	int32 Full = 0;
+	int32 Frames = 0;
+	for (float Age = 0.f; Age < BSRunOfferBoard::ExitLength(true); Age += 1.f / 60.f)
+	{
+		++Frames;
+		V.Exit = BSRunOfferBoard::ExitShare(Age, true);
+		V.Chosen = 1;
+		V.bReveal = true;
+		FRecorder Frame;
+		BSRunOfferBoard::Paint(Frame, V);
+		Full += V.Exit <= 0.5501f && Frame.HasText(V.Cards[1].Name) ? 1 : 0;
+		if (Frames == 40) { BS_TRUE("écran propre", Fault(Frame, "hub_partie_cartes_revelee").IsEmpty()); }
+	}
+	BS_TRUE("pleine et nommée 1,2 s au moins", Full >= 72);
+	BS_TRUE("rien ne traîne au-delà de 1,5 s", Frames <= 91 && BSRunOfferBoard::ExitShare(BSRunOfferBoard::RevealS, true) >= 0.999f);
+	BS_NEAR("un appui trop tôt, celui du choix, ne passe rien", BSRunOfferBoard::SkipReveal(0.1f, true), 0.1f, 0.f);
+	BS_TRUE("un appui ensuite la fait partir en moins de 0,2 s", BSRunOfferBoard::RevealS - BSRunOfferBoard::SkipReveal(0.4f, true) < 0.2f && BSRunOfferBoard::ExitShare(BSRunOfferBoard::SkipReveal(0.4f, true), true) < 0.56f);
+	BS_TRUE("une carte visible part comme avant", BSRunOfferBoard::ExitLength(false) == BSRunOfferBoard::ExitS && BSRunOfferBoard::SkipReveal(0.1f, false) == 0.1f);
+	V.bReveal = false;
+
 	// Prise, elle se montre ; celle d'un boss ne se cache jamais
 	V.Exit = 0.3f;
 	V.Chosen = 1;

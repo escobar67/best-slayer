@@ -95,6 +95,8 @@ private:
 	float Scrim = 0.f;
 	/** Animation de sortie après un choix : cartes gardées pour l'afficher, −1 = aucune. */
 	float ExitAge = -1.f;
+	/** Une carte prise face cachée se montre : on la lit avant de rendre la main. */
+	bool IsRevealing() const;
 	int32 ExitChosen = -1;
 	TArray<FBSOfferCard> ExitCards;
 	TArray<FBSRunOfferExtra> ExitExtras;
