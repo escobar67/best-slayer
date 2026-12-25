@@ -1,5 +1,7 @@
 #include "UI/Hud/BSRunHudCaptions.h"
 
+#include "UI/BSComfort.h"
+#include "UI/Hud/BSRunHudBoard.h"
 #include "UI/Menus/BSMenuDraw.h"
 
 void FBSRunHudCaptions::Load(const FBSFlatJson& Hud)
@@ -117,4 +119,18 @@ void FBSRunHudCaptions::Paint(IBSMenuCanvas& C, float X, float Bottom, const FVe
 		C.Text(X + 11.f + Room, Base, Text, Style);
 		Base -= 37.f;
 	}
+}
+
+void FBSRunHudCaptions::PaintOver(IBSMenuCanvas& C, const FBSMenuRect& Over, float Zoom, const FVector& Ear, float YawDeg, float Alpha) const
+{
+	if (Lines.Num() == 0) { return; }
+	// Ils s'agrandissent en bloc : leurs plaques et leurs flèches suivent les mots
+	const float K = FMath::Max(Zoom, 0.1f) * BSComfort::Get().TextScale;
+	const bool bWas = C.bExactText;
+	C.bExactText = true;
+	{
+		FBSRunHudZoom Big(C, K, 0.f, 0.f);
+		Paint(Big, Over.X / K, (Over.Y - 6.f) / K, Ear, YawDeg, Alpha, IBSMenuCanvas::Height * 0.5f / K);
+	}
+	C.bExactText = bWas;
 }

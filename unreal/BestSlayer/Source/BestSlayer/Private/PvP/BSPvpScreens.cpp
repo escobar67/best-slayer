@@ -13,6 +13,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
+#include "Hero/Common/BSFlatJsonLoader.h"
 #include "Hero/Control/BSHeroLensComponent.h"
 #include "Hero/Control/BSHeroViewComponent.h"
 #include "InputCoreTypes.h"
@@ -186,7 +187,18 @@ void UBSPvpHudWidget::Setup(const TSharedRef<FBSPvpScreenData>& InData, UBSMenuT
 	if (GConfig && GConfig->GetString(BSPvpScreensImpl::GuideSection, BSPvpScreensImpl::GuideKey, Kept, GGameUserSettingsIni)) { Kept.ParseIntoArray(Seen, TEXT(",")); }
 	Hud = MakeUnique<FBSPvpHud>(Data->Hud, Data->Catalog.Texts, Data->Ally, Data->Enemy, Seen);
 	Vitals = MakeUnique<FBSPvpVitals>(Data->Vitals, Data->Catalog.Texts, Data->Ally, Data->Enemy);
-	Vitals->SetComfort(Data->Options.bReduceMotion);
+	Vitals->SetComfort(Data->Options.bReduceMotion, Data->Options.bPhotosensitive);
+	FBSFlatJson HudFile;
+	TArray<FString> Errors;
+	if (BSFlatJsonLoader::LoadDataFile(TEXT("hud.json"), HudFile, Errors)) { Vitals->Captions.Load(HudFile); }
+	if (UBSAudioSubsystem* Audio = GetWorld() ? GetWorld()->GetSubsystem<UBSAudioSubsystem>() : nullptr)
+	{
+		Audio->OnCueHeard.RemoveAll(this);
+		Audio->OnCueHeard.AddWeakLambda(this, [this](const FString& CueName, const FVector& At, bool bPlace)
+		{
+			if (Vitals && Data.IsValid() && Data->Options.bCaptions) { Vitals->Captions.Hear(CueName, At, bPlace); }
+		});
+	}
 	Band = MakeUnique<FBSPvpOfferBand>(Data->Band, Data->Catalog.Texts);
 	Band->SetComfort(Data->Options.bReduceMotion);
 	Smithy = MakeUnique<FBSPvpForgeBand>(Data->Catalog.Texts, InDirector ? InDirector->Desk().ForgeConfig().AgainS : 0.3f);
@@ -774,12 +786,20 @@ void UBSPvpHudWidget::ReadVitals(const FBSPvpFighter& Me, FBSPvpVitalsFrame& Out
 		if (To.Size2D() > 1.0) { Out.HurtRad = FMath::DegreesToRadians(static_cast<float>(FRotator::NormalizeAxis(To.Rotation().Yaw - PC->GetControlRotation().Yaw))); }
 		else { Out.HurtAgeS = 100.f; }
 	}
+	Out.bCaptions = Data->Options.bCaptions;
+	if (const APawn* Listener = PC ? PC->GetPawn() : nullptr)
+	{
+		Out.Ear = Listener->GetActorLocation();
+		Out.EarYaw = static_cast<float>(PC->GetControlRotation().Yaw);
+	}
 	Out.bQuitAsk = bQuitAsk;
 	Out.bQuitYes = bQuitYes;
 	Out.bHosts = Director->Witness != nullptr;
 	Out.bPad = bPad;
 	Out.bAim = !Match.IsFinished();
 	Out.AimDrop = UBSHeroViewComponent::AimScreenDrop(GetOwningPlayer());
+	Out.Lock = FBSHudReading::LockOf(GetOwningPlayer());
+	Out.bAimed = Out.bAimed && !Out.Lock.bOn; // une seule forme sur la cible
 }
 
 void UBSPvpHudWidget::ReadMonsters(FBSPvpVitalsFrame& Out, float Dt)

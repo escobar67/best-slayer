@@ -1,5 +1,6 @@
 #pragma once
 
+#include "UI/Hud/BSRunHudCaptions.h"
 #include "UI/Hud/BSRunHudFocus.h"
 #include "CoreMinimal.h"
 #include "Match/BSMatchPlay.h"
@@ -84,6 +85,8 @@ struct BESTSLAYER_API FBSPvpVitalsFrame
 	bool bAimed = false;
 	/** Place du viseur sous le centre (part de la demi-hauteur) quand un boss lève les bras. */
 	float AimDrop = 0.f;
+	/** Pince posée sur la cible verrouillée. */
+	FBSLockSpot Lock;
 	/** Forge ouverte : les flèches de danger s'arrêtent avant son panneau. */
 	bool bForgeOpen = false;
 	float SinceAttackS = 100.f;
@@ -98,6 +101,10 @@ struct BESTSLAYER_API FBSPvpVitalsFrame
 	/** Partie en ligne tenue par ce joueur : la quitter l'arrête pour tous. */
 	bool bHosts = false;
 	bool bPad = false;
+	/** Sons écrits (option), et l'oreille du joueur. */
+	bool bCaptions = false;
+	FVector Ear = FVector::ZeroVector;
+	float EarYaw = 0.f;
 };
 
 /** Réglages (`hud.json`). */
@@ -145,7 +152,7 @@ public:
 
 	FBSPvpVitals(const FBSPvpVitalsConfig& InCfg, const FBSMenuTexts& InTexts, const FBSMenuColor& InAlly, const FBSMenuColor& InEnemy);
 
-	void SetComfort(bool bInReduceMotion) { bReduceMotion = bInReduceMotion; Health.SetReduceMotion(bInReduceMotion); }
+	void SetComfort(bool bInReduceMotion, bool bInPhotosensitive) { bReduceMotion = bInReduceMotion; bPhotosensitive = bInPhotosensitive; Health.SetReduceMotion(bInReduceMotion); }
 	/** Nouveau boss commun : seuils de phase et durée d'entrée. */
 	void StartBoss(const TArray<float>& Thresholds, float IntroS) { Boss.Start(Thresholds, IntroS, IntroS * 0.35f); }
 	void Update(float Dt, const FBSPvpVitalsFrame& InFrame);
@@ -171,6 +178,8 @@ public:
 	FBSBossBarModel Boss;
 	FCell Cells[3];
 	TArray<FMonster> Monsters;
+	/** Sons écrits, au-dessus de la vie. */
+	FBSRunHudCaptions Captions;
 
 private:
 	void DrawHealth(IBSPvpCanvas& C) const;
@@ -183,6 +192,7 @@ private:
 	void DrawNear(IBSPvpCanvas& C) const;
 	void DrawHurt(IBSPvpCanvas& C) const;
 	void DrawThreats(IBSPvpCanvas& C) const;
+	void DrawCaptions(IBSPvpCanvas& C) const;
 	void DrawDown(IBSPvpCanvas& C) const;
 	void DrawQuit(IBSPvpCanvas& C) const;
 
@@ -193,6 +203,7 @@ private:
 	/** Part montrée de la vie sous le viseur. */
 	float NearLife = 0.f;
 	bool bReduceMotion = false;
+	bool bPhotosensitive = false;
 	float TimeS = 0.f;
 	float AimShown = 0.f;
 	float AimTarget = 0.f;

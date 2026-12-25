@@ -37,6 +37,9 @@ public:
 	/** Au plus deux lignes, la plus importante en bas ; rien au-dessus de Ceiling. */
 	void Paint(IBSMenuCanvas& C, float X, float Bottom, const FVector& Ear, float YawDeg, float Alpha, float Ceiling = 0.f) const;
 
+	/** Au-dessus du bloc du héros (Over), à toute taille de HUD et de texte : la même place dans tous les modes. */
+	void PaintOver(IBSMenuCanvas& C, const FBSMenuRect& Over, float Zoom, const FVector& Ear, float YawDeg, float Alpha) const;
+
 	const TArray<FOne>& Shown() const { return Lines; }
 	const TArray<FWord>& Book() const { return Words; }
 	/** Direction du son dans le plan, 0 devant, positif à droite (degrés). */

@@ -208,6 +208,32 @@ BS_TEST(FBSPvpVitalsPlayTest, "BestSlayer.PvP.CombatAffichage")
 	BS_PASS;
 }
 
+BS_TEST(FBSPvpCaptionsTest, "BestSlayer.PvP.SonsEcrits")
+{
+	// Arrange : une ligne connue, un son derrière et à droite
+	FBSPvpVitals V = BSPvpVitalsUtil::Make();
+	FBSFlatJson Lines;
+	Lines.AddText(TEXT("sound_captions.lines.0.cue"), TEXT("enemy.windup"));
+	Lines.AddText(TEXT("sound_captions.lines.0.text"), TEXT("Un ennemi arme son coup"));
+	V.Captions.Load(Lines);
+	V.Captions.Hear(TEXT("enemy.windup"), FVector(0.0, 500.0, 0.0), true);
+	FBSPvpVitalsFrame F = BSPvpVitalsUtil::Frame();
+	// Act : sans l'option, puis avec
+	V.Update(0.2f, F);
+	BSPvpRec::FCanvas Off;
+	V.DrawScreen(Off);
+	F.bCaptions = true;
+	V.Update(0.2f, F);
+	BSPvpRec::FCanvas On;
+	V.DrawScreen(On);
+	// Assert
+	BS_FALSE("option coupée : rien", Off.HasText(TEXT("Un ennemi arme son coup, à droite")));
+	BS_TRUE("option active : le son et son côté", On.HasText(TEXT("Un ennemi arme son coup, à droite")));
+	const FBSPvpHud Hud(FBSPvpHudConfig::Load(BSPvpTestData::Hud()), BSPvpRec::Texts(), FBSMenuColor::Hex(0xBCD0E6), FBSMenuColor::Hex(0xE8A25A), TArray<FString>());
+	BS_TRUE("tout tient, à toute taille de texte", BSPvpVitalsUtil::Fits(V, Hud, "combat_sons"));
+	BS_PASS;
+}
+
 BS_TEST(FBSPvpKeyNamesTest, "BestSlayer.PvP.TouchesDessinees")
 {
 	// Arrange / Act / Assert : chaque libellé du mode devient une touche dessinée, « tenu » reste écrit à côté
