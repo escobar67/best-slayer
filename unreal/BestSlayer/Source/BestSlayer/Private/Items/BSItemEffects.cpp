@@ -340,7 +340,7 @@ void FBSItemEffects::StrikeLine(const FVector& Origin, const FVector& Dir, float
 
 // --- Attaques ------------------------------------------------------------------------------------------------------------
 
-void FBSItemEffects::OnAttackHits(int32 Hits, const FVector& At, bool bRush)
+void FBSItemEffects::OnAttackHits(int32 Hits, const FVector& At, bool bRush, int32 Blow)
 {
 	using namespace BSItemEffectsDetail;
 	if (Hits <= 0)
@@ -387,7 +387,7 @@ void FBSItemEffects::OnAttackHits(int32 Hits, const FVector& At, bool bRush)
 			Chain(Chains);
 		}
 	}
-	Gesture(FBSItemGesture::EOn::Attack, At, Host->HeroFeet(), Hits);
+	Gesture(FBSItemGesture::EOn::Attack, At, Host->HeroFeet(), Hits, FString(), Blow);
 }
 
 int32 FBSItemEffects::OnFinisher(const FVector& Center)

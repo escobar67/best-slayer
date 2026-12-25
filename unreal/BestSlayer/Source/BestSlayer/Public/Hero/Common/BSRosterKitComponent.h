@@ -34,6 +34,8 @@ struct BESTSLAYER_API FBSRosterHitInfo
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Roster") FName Tag;
 	/** Type de dégâts (« physique », « feu », « foudre », « faille ») : code couleur. */
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Roster") FName DamageType;
+	/** Numéro de la frappe (FBSKitHit::Blow) : le même pour tous les ennemis qu'elle touche. */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Roster") int32 Blow = 0;
 	/** Pieds de la cible au moment du coup (cm) : la cible a pu mourir depuis. */
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Roster") FVector Location = FVector::ZeroVector;
 	/** Direction du coup à plat (de l'origine vers la cible). */

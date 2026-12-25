@@ -11,8 +11,6 @@ namespace BSItemGestureDetail
 	constexpr int32 WarnTicks = 15;
 	/** Frappes en attente au plus : la plus vieille cède, la foule reste lisible. */
 	constexpr int32 MaxPending = 12;
-	/** Les touches d'un même geste d'arme arrivent dans cette fenêtre : une seule frappe, quel que soit le nombre d'ennemis. */
-	constexpr int32 BlowTicks = 8;
 	/** Point derrière la cible d'où part le recul qui l'attire (m), sous la distance où un mur compte. */
 	constexpr double PullBehind = 0.3;
 
@@ -139,12 +137,22 @@ void FBSItemEffects::Tick()
 	}
 }
 
+bool FBSItemGestureState::Count(int32 Blow)
+{
+	if (Blow == FBSItemEffects::NotABlow) { return false; }
+	if (Blow == 0) { return true; }
+	for (const int32 Known : Blows) { if (Known == Blow) { return false; } }
+	Blows[NextBlow] = Blow;
+	NextBlow = (NextBlow + 1) % BlowMemory;
+	return true;
+}
+
 void FBSItemEffects::OnKitHit(uint64 TargetId, const FVector& Feet, const FString& Tag)
 {
 	if (TargetId != 0 && !IsEffectTag(Tag)) { Gesture(FBSItemGesture::EOn::Kit, Feet, Host->HeroFeet(), 1, Tag); }
 }
 
-void FBSItemEffects::Gesture(FBSItemGesture::EOn On, const FVector& Point, const FVector& From, int32 Hits, const FString& Tag)
+void FBSItemEffects::Gesture(FBSItemGesture::EOn On, const FVector& Point, const FVector& From, int32 Hits, const FString& Tag, int32 Blow)
 {
 	const TArray<FBSItemGesture>& All = Config->Gestures;
 	if (All.IsEmpty() || Hits <= 0)
@@ -157,8 +165,7 @@ void FBSItemEffects::Gesture(FBSItemGesture::EOn On, const FVector& Point, const
 	bool bNewBlow = true;
 	if (On == FBSItemGesture::EOn::Attack)
 	{
-		bNewBlow = Now - Moves.BlowTick >= BSItemGestureDetail::BlowTicks;
-		if (bNewBlow) { Moves.BlowTick = Now; }
+		bNewBlow = Moves.Count(Blow);
 		Hits = 1;
 	}
 	if (On == FBSItemGesture::EOn::DashStart) { ++Moves.Dashes; }

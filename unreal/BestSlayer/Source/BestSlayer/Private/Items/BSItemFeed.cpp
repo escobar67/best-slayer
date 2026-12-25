@@ -33,7 +33,7 @@ FBSItemFeedRules FBSItemFeedRules::ForHero(const FString& HeroId)
 	return R;
 }
 
-void FBSItemFeed::NoteHit(uint64 TargetId, const FVector& Feet, const FString& Tag, int32 Final, bool bKilled)
+void FBSItemFeed::NoteHit(uint64 TargetId, const FVector& Feet, const FString& Tag, int32 Final, bool bKilled, int32 Blow)
 {
 	if (Final <= 0)
 	{
@@ -45,6 +45,7 @@ void FBSItemFeed::NoteHit(uint64 TargetId, const FVector& Feet, const FString& T
 	N.Tag = Tag;
 	N.Final = Final;
 	N.bKilled = bKilled;
+	N.Blow = Blow;
 	Notes.Add(N);
 }
 
@@ -69,6 +70,8 @@ void FBSItemFeed::RunAttacks(const TArray<FNote>& Hits, const TArray<FBlast>& Bl
 {
 	int32 Melee = 0;
 	int32 Rush = 0;
+	int32 MeleeBlow = FBSItemEffects::NotABlow; // l'explosion du finisher seule ne vaut pas une frappe
+	int32 RushBlow = 0;
 	FVector MeleeAt(0, 0, 0);
 	for (const FBlast& B : Blasts)
 	{
@@ -88,21 +91,26 @@ void FBSItemFeed::RunAttacks(const TArray<FNote>& Hits, const TArray<FBlast>& Bl
 		}
 		if (Rules.Grouped.Contains(N.Tag))
 		{
-			if (!bMeleeSeen) { MeleeAt = N.Feet; }
+			if (!bMeleeSeen)
+			{
+				MeleeAt = N.Feet;
+				MeleeBlow = N.Blow;
+			}
 			bMeleeSeen = true;
 			++Melee;
 		}
 		else if (Rules.Rush.Contains(N.Tag))
 		{
 			++Rush;
+			RushBlow = N.Blow;
 		}
 		else if (Rules.bEachByDefault ? !Rules.Excluded.Contains(N.Tag) : Rules.Each.Contains(N.Tag))
 		{
-			Effects->OnAttackHits(1, N.Feet);
+			Effects->OnAttackHits(1, N.Feet, false, N.Blow);
 		}
 	}
-	if (Melee > 0) { Effects->OnAttackHits(Melee, MeleeAt); }
-	if (Rush > 0) { Effects->OnAttackHits(Rush, Frame.Feet + Frame.AttackDir * BSItemFeedDetail::RushReach, true); }
+	if (Melee > 0) { Effects->OnAttackHits(Melee, MeleeAt, false, MeleeBlow); }
+	if (Rush > 0) { Effects->OnAttackHits(Rush, Frame.Feet + Frame.AttackDir * BSItemFeedDetail::RushReach, true, RushBlow); }
 }
 
 void FBSItemFeed::Advance(const FBSItemFeedFrame& Frame)

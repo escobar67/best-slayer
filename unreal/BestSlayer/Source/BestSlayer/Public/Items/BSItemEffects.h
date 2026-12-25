@@ -191,8 +191,10 @@ public:
 	 * Une attaque du héros a touché Hits ennemis ; At = pieds du premier touché. À appeler une fois par coup de mêlée ou
 	 * par tir qui touche, jamais pour une compétence ni pour un effet. bRush : seulement la percée et l'Estoc
 	 * (`start_lunge` de Godot), qui ne chargent pas le Gant de Surcharge ; le Bélier de Brèche, lui, le charge (faux).
+	 * Blow : FBSKitHit::Blow, une frappe ne compte qu'une fois pour les gestes, même si elle touche image après image.
 	 */
-	void OnAttackHits(int32 Hits, const FVector& At, bool bRush = false);
+	static constexpr int32 NotABlow = -2147483647;
+	void OnAttackHits(int32 Hits, const FVector& At, bool bRush = false, int32 Blow = 0);
 	/**
 	 * Dernier coup du combo (première frappe seulement) : explosion à Center. Renvoie les ennemis touchés, à ajouter à
 	 * ceux du coup avant OnAttackHits (mêlée).
@@ -258,7 +260,7 @@ private:
 	void BloodNova(const FBSItemHurt& Hurt);
 	void GiveWard(float Shield, int32 DurationTicks);
 	/** Un événement du héros : tout geste porté qui l'attend compte, et part s'il est prêt (BSItemGesture.cpp). */
-	void Gesture(FBSItemGesture::EOn On, const FVector& Point, const FVector& From, int32 Hits = 1, const FString& Tag = FString());
+	void Gesture(FBSItemGesture::EOn On, const FVector& Point, const FVector& From, int32 Hits = 1, const FString& Tag = FString(), int32 Blow = 0);
 	void Launch(int32 Index, const FVector& Point, const FVector& From);
 	void Pulse(const FBSItemGestureState::FPending& Now, bool bLast);
 	void GestureLine(const FBSItemGesture& G, const FVector& Origin, const FVector& Dir, float Length, float Damage, TArray<uint64>& Struck, bool bLoud);

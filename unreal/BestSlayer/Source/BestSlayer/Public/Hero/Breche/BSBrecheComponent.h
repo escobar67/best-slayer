@@ -69,6 +69,8 @@ struct BESTSLAYER_API FBSBrecheHitInfo
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") int32 FinalDamage = 0;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") bool bCrit = false;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") FName Tag;
+	/** Numéro de la frappe (FBSKitHit::Blow) : le même pour tous les ennemis qu'elle touche. */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") int32 Blow = 0;
 	/** « faille » (remparts, ondes, ultime) ou « physique » (Poussée, Chute) : couleur des étincelles et des chiffres. */
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") FName DamageType;
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Brèche") FVector Direction = FVector::ForwardVector;

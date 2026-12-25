@@ -167,7 +167,7 @@ private:
 	/** Marque les effets qui durent (bouclier, charges, riposte), à intervalle régulier. */
 	void ShowHeldEffects();
 	FVector HeroAttackDir() const;
-	void NoteHit(AActor* Struck, const FString& Tag, int32 Final, bool bKilled);
+	void NoteHit(AActor* Struck, const FString& Tag, int32 Final, bool bKilled, int32 Blow = 0);
 	/** Finisher de mêlée, ou des remparts : devant le héros. */
 	void NoteFinisherAhead(bool bAddToHits);
 	AActor* ActorOf(uint64 Id) const;

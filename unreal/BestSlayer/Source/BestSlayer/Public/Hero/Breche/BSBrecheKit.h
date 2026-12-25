@@ -372,7 +372,7 @@ private:
 		bool bNoCrit = false;
 		/** Type « physique » (soumis à l'armure) au lieu de « faille ». */
 		bool bPhysical = false;
-		/** Coup du combo qui l'a lancé (0 : aucun), et sa Trempe : le rempart touche plus tard. */
+		/** Numéro de la frappe qui l'a lancé (FBSKitHit::Blow : combo, course du bélier, 0 pour le reste), et sa Trempe : le rempart touche plus tard. */
 		int32 Swing = 0;
 		bool bTemper = false;
 	};

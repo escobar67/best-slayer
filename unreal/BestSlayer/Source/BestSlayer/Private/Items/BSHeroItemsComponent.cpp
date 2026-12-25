@@ -329,7 +329,7 @@ void UBSHeroItemsComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 
 // --- Le kit parle --------------------------------------------------------------------------------------------------------
 
-void UBSHeroItemsComponent::NoteHit(AActor* Struck, const FString& Tag, int32 Final, bool bKilled)
+void UBSHeroItemsComponent::NoteHit(AActor* Struck, const FString& Tag, int32 Final, bool bKilled, int32 Blow)
 {
 	if (!Struck || !IsReady())
 	{
@@ -341,7 +341,7 @@ void UBSHeroItemsComponent::NoteHit(AActor* Struck, const FString& Tag, int32 Fi
 	float Radius = 0.f;
 	float Height = 0.f;
 	BSHeroItemsDetail::ItemTargetShape(*Struck, Feet, Radius, Height);
-	Feed->NoteHit(Key, Feet, Tag, Final, bKilled);
+	Feed->NoteHit(Key, Feet, Tag, Final, bKilled, Blow);
 }
 
 void UBSHeroItemsComponent::NoteFinisherAhead(bool bAddToHits)
@@ -351,7 +351,7 @@ void UBSHeroItemsComponent::NoteFinisherAhead(bool bAddToHits)
 
 void UBSHeroItemsComponent::HandleSevereHit(const FBSRosterHitInfo& Hit)
 {
-	NoteHit(Hit.Target, Hit.Tag.ToString(), Hit.FinalDamage, Hit.bKilled);
+	NoteHit(Hit.Target, Hit.Tag.ToString(), Hit.FinalDamage, Hit.bKilled, Hit.Blow);
 }
 
 void UBSHeroItemsComponent::HandleSevereEvent(const FBSSevereEventInfo& Info)
@@ -368,7 +368,7 @@ void UBSHeroItemsComponent::HandleSevereEvent(const FBSSevereEventInfo& Info)
 
 void UBSHeroItemsComponent::HandleDemain9Hit(const FBSDemain9HitInfo& Hit)
 {
-	NoteHit(Hit.Target, Hit.Tag.ToString(), Hit.FinalDamage, Hit.bKilled);
+	NoteHit(Hit.Target, Hit.Tag.ToString(), Hit.FinalDamage, Hit.bKilled, Hit.Blow);
 }
 
 void UBSHeroItemsComponent::HandleDemain9Event(const FBSDemain9EventInfo& Info)
@@ -383,7 +383,7 @@ void UBSHeroItemsComponent::HandleDemain9Event(const FBSDemain9EventInfo& Info)
 
 void UBSHeroItemsComponent::HandleBrecheHit(const FBSBrecheHitInfo& Hit)
 {
-	NoteHit(Hit.Target, Hit.Tag.ToString(), Hit.FinalDamage, Hit.bKilled);
+	NoteHit(Hit.Target, Hit.Tag.ToString(), Hit.FinalDamage, Hit.bKilled, Hit.Blow);
 }
 
 void UBSHeroItemsComponent::HandleBrecheEvent(const FBSBrecheEventInfo& Info)
@@ -409,7 +409,7 @@ void UBSHeroItemsComponent::HandleBrecheEvent(const FBSBrecheEventInfo& Info)
 
 void UBSHeroItemsComponent::HandleFantassinHit(AActor* Struck, const FBSHitPacket& Packet, int32 FinalDamage)
 {
-	NoteHit(Struck, BSHeroTags::Name(Packet.Tag), FinalDamage, !BSHeroItemsDetail::IsStanding(Struck));
+	NoteHit(Struck, BSHeroTags::Name(Packet.Tag), FinalDamage, !BSHeroItemsDetail::IsStanding(Struck), Packet.Blow);
 }
 
 void UBSHeroItemsComponent::HandleFantassinEvent(const FBSCombatEventData& Event)

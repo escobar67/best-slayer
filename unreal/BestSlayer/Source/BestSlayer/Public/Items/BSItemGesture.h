@@ -120,8 +120,12 @@ struct BESTSLAYER_API FBSItemGestureState
 	TArray<FPending> Pending;
 	int32 DashTick = -100000;
 	int32 SkillTick = -100000;
-	/** Dernière frappe comptée par les gestes « tous les N coups ». */
-	int32 BlowTick = -100000;
+	/** Numéros des dernières frappes comptées par les gestes « tous les N coups » : deux vols peuvent se croiser. */
+	static constexpr int32 BlowMemory = 6;
+	int32 Blows[BlowMemory] = {};
+	int32 NextBlow = 0;
+	/** Vrai la première fois qu'une frappe est vue ; une frappe sans numéro (0) compte à chaque fois. */
+	bool Count(int32 Blow);
 	int32 Dashes = 0;
 	int32 Skills = 0;
 	/** Gestes partis depuis la création (tests, simulation). */
