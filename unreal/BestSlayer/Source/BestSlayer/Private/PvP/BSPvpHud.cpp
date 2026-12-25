@@ -558,6 +558,7 @@ void FBSPvpHud::CycleAffix(int32 Step)
 
 void FBSPvpHud::SendIndex(FBSPvpMatch& Match, int32 Index)
 {
+	if (IsListing()) { return; }
 	if (IsAskedByAlly(Match))
 	{
 		Match.ConfirmSend(Team, Slot);
@@ -847,7 +848,7 @@ void FBSPvpHud::Update(float Dt, const FBSPvpMatch& Match, const TArray<FBSPvpEv
 	}
 
 	UpdateCells(Match, Frame);
-	UpdateFoeItems(Dt, Frame);
+	UpdateFoeItems(Dt, Match, Frame);
 	FBSPvpGuide::FContext Ctx;
 	Ctx.Clock = Clock;
 	Ctx.Pressure = Match.Pressure(Team);
@@ -908,10 +909,12 @@ void FBSPvpHud::Update(float Dt, const FBSPvpMatch& Match, const TArray<FBSPvpEv
 	MenuAmount = FMath::Clamp(MenuAmount + (bMenuOpen ? Step : -Step), 0.f, 1.f);
 }
 
-void FBSPvpHud::UpdateFoeItems(float Dt, const FBSPvpHudFrame& Frame)
+void FBSPvpHud::UpdateFoeItems(float Dt, const FBSPvpMatch& Match, const FBSPvpHudFrame& Frame)
 {
+	// La demande d'un allié n'attend que quelques secondes : elle referme la liste, pour être lue avant d'être acceptée
+	const bool bShow = Frame.bFoeItems && !IsAskedByAlly(Match);
 	const float Step = bReduceMotion ? 1.f : Dt / 0.12f;
-	FoeItemsAmount = FMath::Clamp(FoeItemsAmount + (Frame.bFoeItems ? Step : -Step), 0.f, 1.f);
+	FoeItemsAmount = FMath::Clamp(FoeItemsAmount + (bShow ? Step : -Step), 0.f, 1.f);
 	FoeItems.Reset();
 	TArray<FString> Ids;
 	for (const FTaken& T : FoeTaken)
@@ -1304,9 +1307,13 @@ namespace BSPvpHudViewImpl
 			const FBSMenuRect V{R.X, R.Y - 10.f, R.W, R.H + 20.f};
 			const FBSMenuColor Dark{0.f, 0.f, 0.f, 0.62f * A};
 			const float Edge = V.W * 0.3f;
-			C.RectH(FBSMenuRect{V.X, V.Y, Edge, V.H}, Dark.WithA(0.f), Dark);
-			C.Rect(FBSMenuRect{V.X + Edge, V.Y, V.W - 2.f * Edge, V.H}, Dark);
-			C.RectH(FBSMenuRect{V.Right() - Edge, V.Y, Edge, V.H}, Dark, Dark.WithA(0.f));
+			if (H.IsListing()) { BSPvpDraw::Plate(C, V, 10.f, Pal, A); } // sur la liste : fond plein, deux textes ne se mêlent pas
+			else
+			{
+				C.RectH(FBSMenuRect{V.X, V.Y, Edge, V.H}, Dark.WithA(0.f), Dark);
+				C.Rect(FBSMenuRect{V.X + Edge, V.Y, V.W - 2.f * Edge, V.H}, Dark);
+				C.RectH(FBSMenuRect{V.Right() - Edge, V.Y, Edge, V.H}, Dark, Dark.WithA(0.f));
+			}
 			const float Cx = R.X + R.W * 0.5f;
 			BSPvpDraw::Rule(C, Cx, V.Y, 380.f, Tone.WithA(A), 2.f);
 			BSPvpDraw::Rule(C, Cx, V.Bottom(), 380.f, Tone.WithA(A), 2.f);
@@ -1370,6 +1377,18 @@ namespace BSPvpHudViewImpl
 		}
 		const FBSMenuColor Ink = (E.Tone == EBSPvpTone::Ally || E.Tone == EBSPvpTone::Enemy) ? Tone : Pal.Ink;
 		C.Text(R.X, R.Y + (R.H - Z.TitlePx * 1.26f) * 0.5f, E.Title, Font, Z.TitlePx, Ink.WithA(A), EBSMenuAlign::Center, R.W);
+	}
+
+	void DrawMessages(IBSPvpCanvas& C, const FBSPvpHud& H, const TArray<const TCHAR*>& Zones)
+	{
+		for (const TCHAR* Zone : Zones)
+		{
+			const TArray<FBSPvpFeed::FEntry>& Lines = H.Feed.Lines(Zone);
+			for (int32 I = 0; I < Lines.Num(); ++I)
+			{
+				if (Lines[I].Kind != VerdictKind) { DrawMessage(C, H, H.Cfg.Zone(Zone), I, Lines[I]); }
+			}
+		}
 	}
 
 	void DrawConfirm(IBSPvpCanvas& C, const FBSPvpHud& H)
@@ -1661,10 +1680,11 @@ void BSPvpHudView::Draw(IBSPvpCanvas& C, const FBSPvpHud& Hud)
 	DrawCurses(C, Hud);
 	if (Hud.FoeItemsAmount > 0.01f)
 	{
-		// Tenue ouverte, elle prend la place des messages et du menu d'envois
+		// Tenue ouverte, elle prend la place des astuces et du menu d'envois ; les alertes passent par-dessus
 		C.SetLayer(Hud.FoeItemsAmount, (1.f - Hud.FoeItemsAmount) * 12.f);
 		DrawFoeItems(C, Hud);
 		C.SetLayer(1.f, 0.f);
+		DrawMessages(C, Hud, {TEXT("breach"), TEXT("feed"), TEXT("refusal"), TEXT("alert")});
 		C.Flush();
 		return;
 	}
@@ -1676,15 +1696,7 @@ void BSPvpHudView::Draw(IBSPvpCanvas& C, const FBSPvpHud& Hud)
 		DrawDetail(C, Hud, 1.f);
 		C.SetLayer(1.f, 0.f);
 	}
-	for (const TCHAR* Zone : {TEXT("breach"), TEXT("feed"), TEXT("refusal"), TEXT("guide"), TEXT("alert")})
-	{
-		const TArray<FBSPvpFeed::FEntry>& Lines = Hud.Feed.Lines(Zone);
-		const FBSPvpZoneConfig& Z = Hud.Cfg.Zone(Zone);
-		for (int32 I = 0; I < Lines.Num(); ++I)
-		{
-			if (Lines[I].Kind != VerdictKind) { DrawMessage(C, Hud, Z, I, Lines[I]); }
-		}
-	}
+	DrawMessages(C, Hud, {TEXT("breach"), TEXT("feed"), TEXT("refusal"), TEXT("guide"), TEXT("alert")});
 	DrawConfirm(C, Hud);
 	C.Flush();
 }

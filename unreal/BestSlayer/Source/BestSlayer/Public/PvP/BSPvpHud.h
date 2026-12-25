@@ -295,6 +295,8 @@ public:
 	void SendSelected(FBSPvpMatch& Match) { SendIndex(Match, Cursor); }
 	/** Touches 1 à 9. */
 	void SendIndex(FBSPvpMatch& Match, int32 Index);
+	/** La liste des objets adverses couvre le menu d'envois : aucune touche n'y envoie rien à l'aveugle. */
+	bool IsListing() const { return FoeItemsAmount > 0.01f; }
 	/** Un allié attend notre accord : Entrée / A répond, menu fermé aussi. */
 	bool IsAskedByAlly(const FBSPvpMatch& Match) const;
 
@@ -369,7 +371,7 @@ public:
 private:
 	void OnEvent(const FBSPvpEvent& E, const FBSPvpMatch& Match, const FBSPvpHudFrame& Frame);
 	void UpdateCells(const FBSPvpMatch& Match, const FBSPvpHudFrame& Frame);
-	void UpdateFoeItems(float Dt, const FBSPvpHudFrame& Frame);
+	void UpdateFoeItems(float Dt, const FBSPvpMatch& Match, const FBSPvpHudFrame& Frame);
 	void UpdateOverflow();
 	void UpdateDanger(float Dt);
 	FString AffixLabel(const FBSPvpHudFrame& Frame, const FString& Id) const;

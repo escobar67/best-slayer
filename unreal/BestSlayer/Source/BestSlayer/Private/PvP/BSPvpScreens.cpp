@@ -250,7 +250,8 @@ bool UBSPvpHudWidget::TakeKey(const FKey& Key, bool bRepeat)
 		if (IsAccept(Key) && !bRepeat) { Leave(); }
 		return IsAccept(Key);
 	}
-	if (IsSend(Key) && Hud->IsAskedByAlly(*Match))
+	const bool bListing = Hud->IsListing(); // la liste des objets adverses cache le menu : il ne prend plus rien
+	if (IsSend(Key) && !bListing && Hud->IsAskedByAlly(*Match))
 	{
 		// Un allié attend l'accord quelques secondes : répond aussi menu fermé (GDD D5)
 		if (!bRepeat) { Hud->SendSelected(*Match); }
@@ -258,6 +259,7 @@ bool UBSPvpHudWidget::TakeKey(const FKey& Key, bool bRepeat)
 	}
 	if (UBSInputBinder::IsKeyOf(Key, TEXT("pvp_sends")))
 	{
+		if (bListing) { return true; }
 		// Un clic de stick part tout seul en plein combat : pour ouvrir, il se tient ; pour fermer, un appui suffit
 		if (BSPvpScreensImpl::IsStickClick(Key) && !Hud->IsMenuOpen())
 		{
@@ -290,7 +292,12 @@ bool UBSPvpHudWidget::TakeKey(const FKey& Key, bool bRepeat)
 		if (!bRepeat) { OpenForge(); }
 		return true;
 	}
-	if (Hud->IsMenuOpen())
+	if (Hud->IsMenuOpen() && bListing && IsBack(Key))
+	{
+		if (!bRepeat) { Hud->OpenMenu(false); }
+		return !IsDash(Key);
+	}
+	if (Hud->IsMenuOpen() && !bListing)
 	{
 		if (Key == EKeys::MouseScrollUp || Key == EKeys::MouseScrollDown) { Hud->MoveCursor(Key == EKeys::MouseScrollUp ? -1 : 1); return true; }
 		// Les flèches et chiffres réglés sur le héros lui restent ; la molette et son clic les remplacent dans le menu
