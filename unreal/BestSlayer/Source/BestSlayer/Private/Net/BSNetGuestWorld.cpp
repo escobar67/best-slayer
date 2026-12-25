@@ -1199,7 +1199,7 @@ void FBSNetGuestWorld::ShowEnd(bool bWon, const FString& Cause)
 	Run.Cause = Cause;
 	Run.BossId = UTF8_TO_TCHAR(FBSNetCareer::NameOf(Board.Result.Boss).c_str());
 	Run.BossLeft = bWon ? 0 : Board.Result.BossLeft;
-	Feed->SetTeam(Board.Result.Team);
+	Feed->Team.Set(Board.Result.Team);
 	Run.Level = FMath::Max(Run.Level, Board.Result.Run.Level);
 	Feed->SetRun(Run);
 	// Temps et éliminations de l'hôte : un joueur revenu en cours de partie n'en a vu que la fin, et son record serait faux

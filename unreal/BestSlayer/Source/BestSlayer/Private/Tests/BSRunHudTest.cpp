@@ -1231,7 +1231,7 @@ BS_TEST(FBSRunHudScreensTest, "BestSlayer.Interface.ScreensDrawClean")
 		FBSForgeSnapshot Smith;
 		Smith.Burned = {TEXT("carte_a"), TEXT("carte_b")};
 		BSRunHudFill::MarkPause(Now, Smith);
-		BS_TRUE("dit ce qui a brûlé", Now.Picked[0].Told() == FString(TEXT("Une brûlée. Un bonus.")) && !Now.Picked[0].IsAsh() && Now.Picked[1].IsAsh());
+		BS_TRUE("dit ce qui a brûlé", Now.Picked[0].Told() == FString(TEXT("1 sur 2 brûlée. Un bonus.")) && !Now.Picked[0].IsAsh() && Now.Picked[1].IsAsh());
 		BS_TRUE("une fusion au même nombre de cartes se voit", BSRunHudFill::SignOf({Card, Card}) != BSRunHudFill::SignOf({Card, Other}));
 	}
 	// Rappel de lame : la case s'allume, sans barre de temps, et s'éteint avec lui

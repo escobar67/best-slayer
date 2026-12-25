@@ -25,7 +25,9 @@ struct FBSMenuPicked
 	/** Il n'en reste aucun d'actif. */
 	bool IsAsh() const { return Burned > 0 && Burned >= Count; }
 	/** L'effet, précédé de ce que le Brasier en a pris ; mêmes mots que la fiche du héros. */
-	FString Told() const { return Burned > 0 ? FString(Burned > 1 ? FString::FromInt(Burned) + TEXT(" brûlées. ") : FString(TEXT("Une brûlée. "))) + Description : Description; }
+	FString Told() const { return IsAsh() ? FString(TEXT("Brûlée : ne fait plus effet")) : Burned > 0 ? BurnedOf(Burned, Count) + TEXT(". ") + Description : Description; }
+	/** « 1 sur 3 brûlée ». */
+	static FString BurnedOf(int32 Lost, int32 Owned) { return FString::FromInt(Lost) + TEXT(" sur ") + FString::FromInt(Owned) + (Lost > 1 ? TEXT(" brûlées") : TEXT(" brûlée")); }
 };
 
 /** Une stat mise en avant, écrite comme dans la fiche du héros. Sign : 1 aide le héros, −1 le gêne, 0 inchangée. */

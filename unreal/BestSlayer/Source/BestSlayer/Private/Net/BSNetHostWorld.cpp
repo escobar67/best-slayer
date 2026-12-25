@@ -245,6 +245,7 @@ bool FBSNetHostWorld::JoinMatch(UWorld& InWorld)
 		const FSeat* S = Slot != LocalSlot ? FindSeat(Slot) : nullptr;
 		return S ? S->Driver.GetRig() : nullptr;
 	};
+	if (UBSMatchFeed* Feed = UBSMatchFeed::Of(World.Get())) { Feed->Team.Count = [this]() { return TeamNow(); }; }
 	Found->AlliesKnowBoss = [this](const FString& BossId)
 	{
 		const int32 Bit = FBSNetCareer::MaskOf({BossId});
@@ -487,6 +488,7 @@ void FBSNetHostWorld::Detach(bool bKeepAllies)
 	bAttached = false;
 	BSEnemyCues::OnCue().Remove(CueHandle);
 	BSNetBossStrikes::OnStrike().Remove(StrikeHandle);
+	if (UBSMatchFeed* Feed = UBSMatchFeed::Of(World.Get())) { Feed->Team.Count = nullptr; }
 	if (ABSMatchDirector* D = Director.Get())
 	{
 		D->ReadAllies = nullptr;
@@ -754,6 +756,13 @@ TArray<FBSTeamMate> FBSNetHostWorld::TeamNow() const
 		M.Slot = S->Slot;
 		M.HeroId = S->HeroId;
 		M.Kills = S->Kills;
+		// Tombés dans cette image, avant le relevé du réseau : le dernier coup de la partie compte
+		for (const FFoe& F : Foes)
+		{
+			const ABSEnemyBase* Enemy = F.Enemy.Get();
+			M.Kills += !F.bDead && F.LastHitter == S->Slot && Enemy && Enemy->IsDead() && !Enemy->HasLeft() && !(Enemy->EnemyId == TEXT("petard") && Enemy->GetHealth() > 0.f) ? 1 : 0;
+		}
+		for (const FBoss& B : Bosses) { M.Kills += !B.bDead && B.LastHitter == S->Slot && B.Actor.IsValid() && B.Actor->IsDead() ? 1 : 0; }
 		M.Damage = S->Slot == LocalSlot ? State.GetDamageDealt() : S->Damage;
 		M.Revives = State.RevivesGivenBy(S->Slot);
 		M.Falls = State.FallsOf(S->Slot);
@@ -767,7 +776,9 @@ void FBSNetHostWorld::EndMatch(bool bWon, const FString& Reason)
 	FBSNetEnded Result;
 	Result.Result = bWon ? FBSNetEnded::EResult::Won : FBSNetEnded::EResult::Lost;
 	Result.Reason = Reason;
-	Result.Team = TeamNow();
+	// L'écran de fin de l'hôte a pu s'ouvrir avant, à l'annonce du directeur : c'est son bilan qui part
+	UBSMatchFeed* Feed = UBSMatchFeed::Of(World.Get());
+	Result.Team = Feed ? Feed->Team.Close() : TeamNow();
 	if (const ABSMatchDirector* D = bWon ? nullptr : Director.Get())
 	{
 		FString BossId;
@@ -1740,8 +1751,6 @@ void FBSNetHostWorld::PublishMatch(int64 Tick)
 	if (D->GetEscort(Trip, Status.bEscorted)) { Status.Escort = FMath::Clamp(FMath::FloorToInt(Trip * 100.f), 0, 100); }
 	Status.Clock = FMath::FloorToInt(static_cast<float>(State.Clock()));
 	R.SetStatus(Status.Values(), Status.Special);
-	// L'écran de fin de l'hôte s'ouvre dès l'annonce du directeur : le bilan d'équipe l'attend déjà
-	if (UBSMatchFeed* Feed = UBSMatchFeed::Of(World.Get())) { Feed->SetTeam(TeamNow()); }
 	R.SetPlaces(static_cast<uint32>(Tick), ReadPlaces());
 
 	const UBSProgressionSubsystem* P = Progress();

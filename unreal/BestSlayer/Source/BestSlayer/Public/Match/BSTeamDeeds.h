@@ -19,6 +19,27 @@ struct FBSTeamMate
 };
 
 /**
+ * Bilan d'équipe d'une partie en ligne, vide en solo. Chez l'hôte, il s'arrête au premier qui le demande (son écran de fin,
+ * ou l'envoi aux invités) : tous lisent les mêmes nombres. L'invité pose ce qu'il a reçu.
+ */
+struct FBSTeamTally
+{
+	/** Chez l'hôte : compte l'équipe à l'instant demandé. */
+	TFunction<TArray<FBSTeamMate>()> Count;
+
+	void Set(const TArray<FBSTeamMate>& Received) { Count = nullptr; Mates = Received; }
+	const TArray<FBSTeamMate>& Close()
+	{
+		if (Count) { Mates = Count(); }
+		Count = nullptr;
+		return Mates;
+	}
+
+private:
+	TArray<FBSTeamMate> Mates;
+};
+
+/**
  * Bilan d'équipe : aucun classement. Chacun reçoit UN haut fait, celui où il a le plus compté par rapport aux autres, et
  * deux joueurs n'ont jamais le même. Pur, testé dans le cloud.
  */

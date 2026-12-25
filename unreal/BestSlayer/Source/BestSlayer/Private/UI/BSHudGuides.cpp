@@ -13,6 +13,8 @@ namespace BSHudGuidesImpl
 {
 	/** Cadre où un lieu compte comme visible (part de l'image). */
 	constexpr float Safe = 0.86f;
+	/** Largeur de la leçon du K.O. (px à 1080p). */
+	constexpr float LessonPx = 860.f;
 	/** Le nom flotte au-dessus du lieu (cm), jamais sur la ligne de vague (px). */
 	constexpr float NameUpCm = 250.f;
 	constexpr float NameTopPx = 285.f;
@@ -209,8 +211,9 @@ int32 BSHudGuides::Paint(const FGeometry& Geo, FSlateWindowElementList& Out, int
 void BSHudGuides::PaintLesson(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float Top, const FString& Line, const FStyle& Look)
 {
 	if (Line.IsEmpty()) { return; }
-	BSHudPaint::TextCentered(Out, Layer, Geo, Geo.GetLocalSize().X * 0.5f, Top, BSHudGuidesImpl::Label(Line), BSHudPaint::Readable(Look.Body, 21.f, Look.S, Look.BasePx),
-		BSHudPaint::WithAlpha(BSHudPaint::Palette::Ivory, 0.95f * Look.Alpha), 2.f * Look.S);
+	const float Width = FMath::Min(BSHudGuidesImpl::LessonPx * Look.S, static_cast<float>(Geo.GetLocalSize().X) * 0.86f);
+	BSHudPaint::WrappedCentered(Out, Layer, Geo, Geo.GetLocalSize().X * 0.5f, Top, Width, Line, BSHudPaint::Readable(Look.Body, 21.f, Look.S, Look.BasePx),
+		BSHudPaint::WithAlpha(BSHudPaint::Palette::Ivory, 0.95f * Look.Alpha), 1.3f, 3);
 }
 
 float BSHudGuides::PaintComing(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float Top, const FString& NewIds, float Alpha, const FStyle& Look)

@@ -1250,7 +1250,7 @@ void ABSMatchDirector::FollowTeam(float Dt)
 		Up->ScaleForTeam(BossTeam.Size);
 	}
 	const FString Title = bLess ? TEXT("Un joueur est parti") : TEXT("L'équipe se complète");
-	const FString Sub = bLess ? TEXT("Le boss perd des points de vie, à la même part") : TEXT("Le boss gagne des points de vie, à la même part");
+	const FString Sub = TEXT("Le boss s'adapte à l'équipe : sa barre ne bouge pas");
 	Say(Title, Sub, MatchSaySteel, false);
 	OnAllySay.Broadcast(0, Title, Sub, MatchSaySteel, FString());
 }

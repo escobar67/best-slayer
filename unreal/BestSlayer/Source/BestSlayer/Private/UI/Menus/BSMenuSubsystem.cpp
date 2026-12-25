@@ -871,7 +871,7 @@ void UBSMenuSubsystem::OpenEnd(bool bWon, const FString& Cause)
 	End.bOnline = Net.Stage != EBSMenuOnlineStage::Offline;
 	End.bHost = Net.bHost;
 	End.MySlot = Net.MySlot;
-	if (End.bOnline && LiveFeed() != nullptr) { End.Team = LiveFeed()->GetTeam(); }
+	if (UBSMatchFeed* Live = End.bOnline && LiveFeed() != nullptr ? UBSMatchFeed::Of(GetWorld()) : nullptr) { End.Team = Live->Team.Close(); }
 	// La partie vient d'être comptée, à l'annonce de sa fin ; la partie courte, elle, ne compte pas
 	if (const UBSProfileSubsystem* Mine = UBSProfileSubsystem::Get(); Mine != nullptr && IsFullGame()) { End.Mastery = BSCoreMenuBridge::ToMenu(Mine->GetStore().GetLastReport(), Mine->GetStore().HearthData()); End.FoeId = bWon ? FString() : FString(UTF8_TO_TCHAR(Mine->GetStore().LastFoe().c_str())); }
 	bFreshGain = End.Mastery.Hearth.bKnown;

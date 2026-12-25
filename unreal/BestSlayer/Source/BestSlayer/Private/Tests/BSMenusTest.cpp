@@ -3402,7 +3402,7 @@ BS_TEST(FBSMenusAshTest, "BestSlayer.Menus.PauseCendre")
 	FBSMenuPause After(Slice(), R);
 	After.Resize(1920.f);
 	Wait(After, 1.f);
-	BS_TRUE("la carte brûlée à la forge se voit dans la pause", ShowsText(After, TEXT("Une brûlée.")) && PaintFlaws(After, "pause_cendre").IsEmpty());
+	BS_TRUE("la carte brûlée à la forge se voit dans la pause", ShowsText(After, TEXT("Brûlée : ne fait plus effet")) && ShowsText(After, TEXT("1 sur 3 brûlée.")) && PaintFlaws(After, "pause_cendre").IsEmpty());
 	BS_TRUE("cendre : tous les exemplaires, sinon non", R.Picked[1].IsAsh() && !R.Picked[0].IsAsh());
 	BS_PASS;
 }
@@ -3431,6 +3431,16 @@ BS_TEST(FBSMenusEndTalesTest, "BestSlayer.Menus.FinRaconte")
 		Wait(Screen, 5.f);
 		BS_TRUE("défaite face au boss lisible", PaintFlaws(Screen, W < 1500.f ? "fin_boss_restant_4_3" : (W > 2000.f ? "fin_boss_restant_21_9" : "fin_boss_restant"), W).IsEmpty());
 		BS_TRUE("la leçon du tueur", ShowsText(Screen, TEXT("Son orbe file droit")));
+		FRecorder Page;
+		Screen.Paint(Page);
+		int32 Under = 0;
+		for (const FRecorder::FLine& L : Page.Lines)
+		{
+			if (!L.Text.Contains(TEXT("Niveau"))) { continue; }
+			++Under;
+			BS_TRUE("héros, carte, vague et niveau tiennent dans la colonne de gauche", L.X >= 95.f && L.X + L.W <= 96.f + 560.f + 0.5f);
+		}
+		BS_EQ("sur une ligne", Under, 1);
 	}
 	Run.FoeId = Run.BossId;
 	BS_TRUE("le boss lui-même", BSMenuEndModel::BossLeftText(Run) == FString(TEXT("Il lui restait 12 %")));
@@ -3468,6 +3478,21 @@ BS_TEST(FBSMenusEndTalesTest, "BestSlayer.Menus.FinRaconte")
 		Wait(Screen, 5.f);
 		BS_TRUE("bilan d'équipe lisible", PaintFlaws(Screen, W < 1500.f ? "fin_equipe_4_3" : "fin_equipe", W).IsEmpty());
 		BS_TRUE("le sauveteur est nommé pour ça", ShowsText(Screen, TEXT("A relevé ses alliés 4 fois")) && ShowsText(Screen, TEXT("Jamais au sol")));
+	}
+	// Hôte : son écran de fin s'ouvre, puis un dernier coup tombe avant l'envoi ; les invités reçoivent SON bilan
+	{
+		TArray<FBSTeamMate> Live = Net.Team;
+		FBSTeamTally Host, Guest;
+		Host.Count = [&Live]() { return Live; };
+		Live[0].Kills = 97;
+		const TArray<FBSTeamMate> Seen = Host.Close();
+		BS_EQ("compté à l'instant où on le demande, dernier coup compris", Seen[0].Kills, 97);
+		Live[0].Kills = 98;
+		Guest.Set(Host.Close());
+		const TArray<FBSTeamMate>& Far = Guest.Close();
+		bool bSame = Far.Num() == Seen.Num();
+		for (int32 I = 0; bSame && I < Seen.Num(); ++I) { bSame = Far[I] == Seen[I]; }
+		BS_TRUE("même bilan chez l'hôte et chez l'invité", bSame && Far.Num() == 4);
 	}
 	Net.Team = {Net.Team[1]};
 	FBSMenuEnd Alone(Slice(), Net);

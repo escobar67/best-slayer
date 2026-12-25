@@ -71,8 +71,7 @@ public:
 	/** Faits de la partie, quand le directeur les connaît (la partie complète). */
 	void SetRun(const FBSMatchFeedRun& NewRun) { Run = NewRun; bHasRun = true; }
 	/** Partie en ligne : ce que chaque équipier a fait. Vide en solo. */
-	void SetTeam(const TArray<FBSTeamMate>& NewTeam) { Team = NewTeam; }
-	const TArray<FBSTeamMate>& GetTeam() const { return Team; }
+	FBSTeamTally Team;
 	/** Dégâts infligés par le joueur, par étiquette de coup (hud.json > end_recap). */
 	void NoteDealt(const FString& Tag, int32 Damage);
 
@@ -125,7 +124,6 @@ private:
 	bool bHasDuel = false;
 	FBSMatchFeedDuel Duel;
 	bool bHasRun = false;
-	TArray<FBSTeamMate> Team;
 	FBSMatchFeedRun Run;
 	TMap<FString, int64> Dealt;
 };

@@ -599,7 +599,7 @@ void FBSMenuEnd::PaintHead(IBSMenuCanvas& C) const
 		C.TextFit(Left, Y, LeftW + 60.f, Foe->Rule, BSMenuDraw::Body(20.f, Ink));
 		Y += 28.f;
 	}
-	C.TextFit(Left, Y, 900.f, BSMenuEndModel::Subtitle(Texts, Run, H != nullptr ? H->Name : FString()), BSMenuDraw::Body(22.f));
+	C.TextFit(Left, Y, LeftW, BSMenuEndModel::Subtitle(Texts, Run, H != nullptr ? H->Name : FString()), BSMenuDraw::Body(22.f), 18.f);
 }
 
 void FBSMenuEnd::PaintTeam(IBSMenuCanvas& C) const
