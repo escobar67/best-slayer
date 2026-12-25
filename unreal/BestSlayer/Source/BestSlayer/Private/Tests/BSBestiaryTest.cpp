@@ -182,9 +182,13 @@ BS_TEST(FBSBestiaryGauge, "BestSlayer.Bestiary.GaugeRules")
 	BS_NEAR("il porte plus", First.Mult, T.SilentMult, 1e-4);
 	const FBSBellAnswer Second = G.Strike(T, Blow());
 	BS_FALSE("deux touches du même geste comptent pour une", Second.bRang || Second.bInSilence);
+	BS_NEAR("mais toutes portent le bonus", Second.Mult, T.SilentMult, 1e-4);
 	Wait(0.2f);
 	BS_FALSE("une zone posée, un écho, un objet : rien", G.Strike(T, Blow(1, EBSBellGesture::Silent, 0.4f)).bRang);
-	BS_EQ("ni cran, ni PV comptés", G.GetRung(T), 1);
+	BS_TRUE("elle ne sonne pas, mais ses dégâts usent la cloche", G.GetRung(T) >= 4 && !G.IsFull(T));
+	Wait(T.SilenceS + 0.02f);
+	G.Strike(T, Blow());
+	Wait(0.2f);
 	for (int32 i = 0; i < 4; ++i) { Wait(0.2f); G.Strike(T, Blow()); }
 	BS_TRUE("cinq gestes : pleine", G.IsFull(T));
 	BS_EQ("cinq fêlures", G.Cracks(T), 5);
@@ -206,10 +210,22 @@ BS_TEST(FBSBestiaryGauge, "BestSlayer.Bestiary.GaugeRules")
 	BS_EQ("jauge vide", G.GetRung(T), 0);
 	G.SetDeaf(false);
 	// Une part de ses PV compte autant que des gestes
-	const FBSBellAnswer Big = G.Strike(T, Blow(1, EBSBellGesture::Ultimate, 2.f));
-	BS_TRUE("un énorme coup la remplit d'un seul geste", Big.bRang && G.IsFull(T));
-	BS_TRUE("et ne la tue pas avant sa note", Big.Mult * 2.f < 1.f || T.NoteShare + 2.f * T.SilentMult * T.Brace >= 1.f);
-	BS_TRUE("ce qui dépasse le seuil tombe sur une cloche raidie", Big.Mult < T.SilentMult * 0.5f);
+	G.Reopen();
+	G.Strike(T, Blow());
+	Wait(0.2f);
+	const FBSBellAnswer Big = G.Strike(T, Blow(1, EBSBellGesture::Ultimate, 1.2f));
+	BS_TRUE("un énorme coup en plein vacarme la remplit d'un seul geste", Big.bRang && G.IsFull(T));
+	BS_TRUE("et ne la tue pas avant sa note", Big.Mult * 1.2f < 1.f);
+	G.Close();
+	G.Reopen();
+	// Sceau posé, échos, objets : ils ne rompent pas le silence, et l'usent jusqu'à la note
+	for (int32 i = 0; i < 3; ++i) { Wait(0.4f); G.Strike(T, Blow(1, EBSBellGesture::Silent, 0.1f)); }
+	BS_TRUE("une zone posée ne rompt pas le silence", G.IsSilent(T));
+	const FBSBellAnswer Born = G.Strike(T, Blow(1, EBSBellGesture::Ultimate, 0.4f));
+	BS_TRUE("le geste né dans le silence traverse en entier", Born.bInSilence && FMath::Abs(Born.Mult - T.SilentMult) < 1e-4f && !G.IsFull(T));
+	G.Strike(T, Blow(1, EBSBellGesture::Silent, 0.1f));
+	BS_TRUE("les coups muets la font déborder", G.IsFull(T));
+	BS_NEAR("la suite du geste garde son bonus", G.Strike(T, Blow(1, EBSBellGesture::Ultimate, 0.1f)).Mult, T.SilentMult, 1e-4);
 	G.Close();
 	G.Reopen();
 	Wait(0.2f);

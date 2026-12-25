@@ -242,7 +242,7 @@ struct BESTSLAYER_API FBSBourdonTuning
 	/** Sans geste pendant SilenceS, la cloche se tait. */
 	float SilenceS = 0.8f;
 	/** Premier coup dans le silence. */
-	float SilentMult = 1.6f;
+	float SilentMult = 2.5f;
 	float EliteFoeShare = 0.25f;
 	FBSBestiaryMove Swing;
 	FBSBestiaryMove Overload;
@@ -262,7 +262,7 @@ struct BESTSLAYER_API FBSBourdonTuning
 		T.GestureS = Get(TEXT("moves.gauge.gesture_gap"), 0.45f);
 		T.SkillS = Get(TEXT("moves.gauge.skill_gap"), 2.4f);
 		T.SilenceS = Get(TEXT("moves.gauge.silence"), 0.8f);
-		T.SilentMult = Get(TEXT("moves.gauge.silent_mult"), 1.6f);
+		T.SilentMult = Get(TEXT("moves.gauge.silent_mult"), 2.5f);
 		T.EliteFoeShare = Get(TEXT("elite_foe_share"), 0.25f);
 		T.Swing = FBSBestiaryMove::FromData(Get, TEXT("swing"));
 		T.Overload = FBSBestiaryMove::FromData(Get, TEXT("overload"));
@@ -297,8 +297,8 @@ public:
 	void Step(const FBSBourdonTuning& T, float Dt);
 	/** Un geste (clic, ruée, compétence, ultime) ne sonne qu'une fois, quel que soit le nombre de ses touches. */
 	FBSBellAnswer Strike(const FBSBourdonTuning& T, const FBSBellBlow& Blow);
-	/** Vrai si le prochain geste tombe dans le silence. */
-	bool IsSilent(const FBSBourdonTuning& T) const { return !bClosed && !bDeaf && GetRung(T) == 0 && Untouched + 1e-4f >= T.SilenceS; }
+	/** Vrai si le prochain geste tombe dans le silence. Une zone posée ou un écho use la cloche, sans rompre le silence. */
+	bool IsSilent(const FBSBourdonTuning& T) const { return !bClosed && !bDeaf && Rung == 0 && !IsFull(T) && Untouched + 1e-4f >= T.SilenceS; }
 	int32 Limit(const FBSBourdonTuning& T) const;
 	bool IsFull(const FBSBourdonTuning& T) const { return !bClosed && (Rung >= Limit(T) || Hurt + 1e-4f >= T.NoteShare); }
 	/** Pleine, ou sa note en train de monter : presque rien ne passe. */
@@ -324,9 +324,11 @@ public:
 	}
 
 private:
-	struct FHeard { uint32 Hero = 0; EBSBellGesture Gesture = EBSBellGesture::Silent; int32 Number = 0; float Age = 0.f; };
-	/** Premier coup de ce geste ? */
-	bool Hear(const FBSBourdonTuning& T, const FBSBellBlow& Blow);
+	struct FHeard { uint32 Hero = 0; EBSBellGesture Gesture = EBSBellGesture::Silent; int32 Number = 0; float Age = 0.f; bool bInSilence = false; };
+	/** Le geste en cours auquel ce coup appartient, nullptr s'il en ouvre un. */
+	FHeard* Current(const FBSBourdonTuning& T, const FBSBellBlow& Blow);
+	/** Ajoute une part de PV perdus et rend ce qui traverse. bWhole : né dans le silence, rien ne le freine, et il ne remplit jamais à lui seul. */
+	float Wound(const FBSBourdonTuning& T, float Share, bool bWhole);
 	void Clear() { Rung = 0; Hurt = 0.f; SinceRing = 0.f; SinceHurt = 0.f; }
 	TArray<FHeard> Heard;
 	int32 Rung = 0;

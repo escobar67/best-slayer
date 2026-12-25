@@ -290,38 +290,60 @@ void FBSBellGauge::Step(const FBSBourdonTuning& T, float Dt)
 	}
 }
 
-bool FBSBellGauge::Hear(const FBSBourdonTuning& T, const FBSBellBlow& Blow)
+FBSBellGauge::FHeard* FBSBellGauge::Current(const FBSBourdonTuning& T, const FBSBellBlow& Blow)
 {
 	for (FHeard& H : Heard)
 	{
-		if (H.Hero != Blow.Hero || H.Number != Blow.Number || (Blow.Number == 0 && H.Gesture != Blow.Gesture))
+		if (H.Hero != Blow.Hero || H.Number != Blow.Number || H.Gesture != Blow.Gesture)
 		{
 			continue;
 		}
-		if (Blow.Number != 0)
-		{
-			H.Age = 0.f;
-			return false;
-		}
 		const bool bSwing = Blow.Gesture == EBSBellGesture::Swing;
 		const bool bLong = Blow.Gesture == EBSBellGesture::Skill || Blow.Gesture == EBSBellGesture::Ultimate;
-		const bool bNew = H.Age + 1e-4f >= (bSwing ? T.MinGapS : bLong ? T.SkillS : T.GestureS);
-		if (bNew || !bSwing)
+		if (Blow.Number != 0 || H.Age + 1e-4f < (bSwing ? T.MinGapS : bLong ? T.SkillS : T.GestureS))
 		{
-			H.Age = 0.f; // une rafale tient tant qu'elle touche
+			H.Age = bSwing && Blow.Number == 0 ? H.Age : 0.f; // une rafale tient tant qu'elle touche
+			return &H;
 		}
-		return bNew;
+		return nullptr;
 	}
-	FHeard& Fresh = Heard.AddDefaulted_GetRef();
-	Fresh.Hero = Blow.Hero;
-	Fresh.Gesture = Blow.Gesture;
-	Fresh.Number = Blow.Number;
-	return true;
+	return nullptr;
+}
+
+float FBSBellGauge::Wound(const FBSBourdonTuning& T, float Share, bool bWhole)
+{
+	if (Share <= 0.f)
+	{
+		return 0.f;
+	}
+	SinceHurt = 0.f;
+	const float Room = FMath::Max(T.NoteShare - Hurt, 0.f);
+	if (bWhole)
+	{
+		Hurt += FMath::Min(Share, FMath::Max(Room - 0.01f, 0.f));
+		return Share;
+	}
+	// Ce qui dépasse la note de trop tombe déjà sur une cloche raidie
+	Hurt += FMath::Min(Share, Room);
+	return FMath::Min(Share, Room) + FMath::Max(Share - Room, 0.f) * T.Brace;
 }
 
 FBSBellAnswer FBSBellGauge::Strike(const FBSBourdonTuning& T, const FBSBellBlow& Blow)
 {
 	FBSBellAnswer Out;
+	const bool bHeard = Blow.Hero != 0 && Blow.Gesture != EBSBellGesture::Silent;
+	FHeard* Same = bHeard ? Current(T, Blow) : nullptr;
+	const float Share = FMath::Max(Blow.Share, 0.f);
+	if (Same != nullptr && Same->bInSilence)
+	{
+		// Né dans le silence : toutes ses touches portent, même si la note part entre-temps
+		Out.Mult = T.SilentMult;
+		if (!bDeaf && !bClosed)
+		{
+			Wound(T, Share * Out.Mult, true);
+		}
+		return Out;
+	}
 	if (bDeaf)
 	{
 		return Out;
@@ -331,29 +353,28 @@ FBSBellAnswer FBSBellGauge::Strike(const FBSBourdonTuning& T, const FBSBellBlow&
 		Out.Mult = T.Brace;
 		return Out;
 	}
-	if (bClosed || Blow.Hero == 0 || Blow.Gesture == EBSBellGesture::Silent)
+	if (bClosed)
 	{
 		return Out;
 	}
-	const bool bWasSilent = IsSilent(T);
-	Out.bRang = Hear(T, Blow);
-	if (Out.bRang)
+	if (bHeard && Same == nullptr)
 	{
-		Out.bInSilence = bWasSilent;
-		Out.Mult = bWasSilent ? T.SilentMult : 1.f;
+		Out.bRang = true;
+		Out.bInSilence = IsSilent(T);
+		Out.Mult = Out.bInSilence ? T.SilentMult : 1.f;
+		Heard.RemoveAll([&Blow](const FHeard& H) { return H.Hero == Blow.Hero && H.Gesture == Blow.Gesture && H.Number == Blow.Number; });
+		FHeard& Fresh = Heard.AddDefaulted_GetRef();
+		Fresh.Hero = Blow.Hero;
+		Fresh.Gesture = Blow.Gesture;
+		Fresh.Number = Blow.Number;
+		Fresh.bInSilence = Out.bInSilence;
 		SinceRing = 0.f;
 		Untouched = 0.f;
 		++Rung;
 	}
-	const float Share = FMath::Max(Blow.Share, 0.f) * Out.Mult;
 	if (Share > 0.f)
 	{
-		// Ce qui dépasse la note de trop tombe déjà sur une cloche raidie
-		const float Room = FMath::Max(T.NoteShare - Hurt, 0.f);
-		const float Through = FMath::Min(Share, Room) + FMath::Max(Share - Room, 0.f) * T.Brace;
-		Hurt += FMath::Min(Share, Room);
-		SinceHurt = 0.f;
-		Out.Mult *= Through / Share;
+		Out.Mult *= Wound(T, Share * Out.Mult, Out.bInSilence) / (Share * Out.Mult);
 	}
 	return Out;
 }

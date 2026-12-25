@@ -75,12 +75,16 @@ namespace BSBestiaryHeroTest
 		FBody<FBSBourdonBrain> Bell = Bourdon();
 		uint64 Target = 0;
 		float Health = 1e9f, Full = 1e9f, Heavy = 0.f;
+		/** Puissance de la vague, sans que la cible suive le héros. */
+		float Power = 0.f;
 		int32 Read = 0;
 		/** Faux : la cloche ne bouge pas, le héros la traverse (aller et retour de Demain-9). */
 		bool bFollows = true;
 		int32 Notes = 0;
 		int32 Rings = 0;
 		int32 Hits = 0;
+		/** Dégâts des gestes (sans échos ni zones), avant et après la réponse de la cloche. */
+		float Raw = 0.f, Dealt = 0.f;
 		std::set<std::string> Tags;
 
 		explicit FDuel(int32 Which) : Hero(Which == 2 ? std::unique_ptr<BSReflexRig::FHero>(std::make_unique<FStepper>()) : BSReflexRig::Make(Which, true))
@@ -97,8 +101,11 @@ namespace BSBestiaryHeroTest
 			for (; Read < Log.Num(); ++Read)
 			{
 				const FBSKitHit& Hit = Log[Read].Hit;
-				const FBSBellAnswer Answer = Bell.Brain.Gauge.Strike(Bell.Brain.T, Blow(1, GestureOf(Hit), Heavy * Hit.Damage / Full));
+				FBSBellBlow In = Blow(1, GestureOf(Hit), FMath::Max(Heavy, Power) * Hit.Damage / Full);
+				In.Number = Hit.Blow; // comme ABSBourdon::HearBlow
+				const FBSBellAnswer Answer = Bell.Brain.Gauge.Strike(Bell.Brain.T, In);
 				Health -= Heavy * Hit.Damage * Answer.Mult;
+				if (In.Gesture != EBSBellGesture::Silent) { Raw += Hit.Damage; Dealt += Hit.Damage * Answer.Mult; }
 				Rings += Answer.bRang ? 1 : 0;
 				++Hits;
 				Tags.insert(*Hit.Tag);
@@ -188,6 +195,84 @@ BS_TEST(FBSBestiaryOneGesture, "BestSlayer.Bestiary.OneGestureRingsOnce")
 		BS_EQ("un clic sonne une fois", Click.Rings, 1);
 		BS_TRUE("la compétence, aller, retour et relance : une fois au plus", Skill.Hits > 0 && Skill.Rings <= 1);
 		BS_TRUE("l'ultime, une fois au plus", Ult.Hits > 0 && Ult.Rings == 1);
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSBestiarySilenceGain, "BestSlayer.Bestiary.AGestureBornInSilenceKeepsItsBonus")
+{
+	for (int32 H = 0; H < 4; ++H)
+	{
+		const float Bare = BareDps(H);
+		for (int32 Kind = 0; Kind < 3; ++Kind)
+		{
+			FDuel D(H);
+			D.Full = D.Health = BellHealth(10);
+			D.bFollows = false;
+			if (Kind == 2) { D.Hero->FillUlt(); }
+			D.Hero->Keys.bAttack = Kind == 0;
+			D.Hero->Keys.bSkill = Kind == 1;
+			D.Hero->Keys.bUlt = Kind == 2;
+			const float Power = HeroDps(H, 10) / Bare;
+			for (int32 I = 0; I < 60 * 4; ++I)
+			{
+				if (Kind == 1 && I == 40) { D.Hero->Keys.bSkill = true; }
+				D.Power = Power;
+				D.Step(false);
+			}
+			const float Gain = D.Raw > 0.f ? D.Dealt / D.Raw : 0.f;
+			std::printf("  %s, %s dans le silence : x%.2f sur %d touche(s)\n", Names[H], Kind == 0 ? "clic" : Kind == 1 ? "compétence" : "ultime", Gain, D.Hits);
+			// Le Sceau de la Sévère est une zone posée : elle ne sonne pas, donc sans bonus
+			if (H == 1 && Kind == 1) { BS_TRUE("le Sceau use sans sonner", D.Hits > 0 && D.Rings == 0); continue; }
+			BS_TRUE("au moins moitié plus fort", Gain >= 1.5f);
+		}
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSBestiarySilencePays, "BestSlayer.Bestiary.KeepingSilentIsNotSlower")
+{
+	// Marteler, ou frapper par salves en laissant la cloche se taire : le second ne reçoit jamais la note et ne coûte pas plus de 25 % de temps
+	for (int32 H = 0; H < 4; ++H)
+	{
+		const float Bare = BareDps(H);
+		for (const int32 W : {3, 10, 15, 20})
+		{
+			const auto Fight = [&](int32 Burst, int32& OutNotes)
+			{
+				FDuel D(H);
+				D.Full = D.Health = BellHealth(W);
+				D.Heavy = HeroDps(H, W) / Bare;
+				int32 I = 0, Rung = 0, Pressed = 0, Since = 0;
+				bool bRest = false;
+				for (; I < 60 * 20 && D.Health > 0.f; ++I)
+				{
+					if (D.Rings - Rung >= Burst) { Rung = D.Rings; bRest = true; }
+					if (bRest && D.Bell.Brain.Gauge.IsSilent(D.Bell.Brain.T)) { bRest = false; }
+					// Ses derniers PV tiennent sous la note de trop : on l'achève sans attendre
+					const FBSBourdonTuning& T = D.Bell.Brain.T;
+					if (D.Health / D.Full < T.NoteShare * (1.f - static_cast<float>(D.Bell.Brain.Gauge.GetRung(T)) / static_cast<float>(D.Bell.Brain.Gauge.Limit(T)))) { bRest = false; }
+					// Qui se tait appuie une fois, voit son coup porter, puis décide ; qui martèle appuie sans cesse
+					const bool bPress = Burst >= 1000 ? I % 6 == 0 : !bRest && (D.Rings == Pressed || I - Since > 40);
+					if (bPress) { Pressed = D.Rings + 1; Since = I; }
+					D.Hero->Keys.bAttack = bPress;
+					D.Step(true);
+				}
+				OutNotes = D.Notes;
+				return static_cast<float>(I) * Dt;
+			};
+			int32 MashNotes = 0, Best = 0;
+			const float Mash = Fight(1000, MashNotes);
+			float Calm = 1.e6f;
+			for (int32 Burst = 1; Burst <= 4; ++Burst)
+			{
+				int32 Notes = 0;
+				const float S = Fight(Burst, Notes);
+				if (Notes == 0 && S < Calm) { Calm = S; Best = Burst; }
+			}
+			std::printf("  vague %d, %s : marteler %.1f s et %d note(s) ; se taire %.1f s, 0 note, salves de %d (%+.0f %%)\n", W, Names[H], Mash, MashNotes, Calm, Best, 100.f * (Calm / Mash - 1.f));
+			BS_TRUE("se taire paie", Calm <= 1.25f * Mash);
+		}
 	}
 	BS_PASS;
 }

@@ -268,7 +268,7 @@
 			"elite_mods": {"windup_mult": 1.0, "width_mult": 1.15, "zones_bonus": 1}
 		},
 		"bourdon": {
-			"_doc": "Cloche de fonderie. Chaque coup la fait monter ; au cinquième, la note part en cône : elle blesse et repousse le héros, elle étourdit la horde. Se taire silence s l'apaise, et le premier coup dans le silence porte silent_mult fois plus.",
+			"_doc": "Cloche de fonderie. Chaque coup la fait monter ; au cinquième, la note part en cône : elle blesse et repousse le héros, elle étourdit la horde. Se taire silence s l'apaise, et le premier geste dans le silence porte silent_mult fois plus, sur toutes ses touches ; zones posées, échos et objets usent la cloche sans sonner ni gagner ce bonus.",
 			"health": 120,
 			"speed": 2.9,
 			"damage": 18,
@@ -287,7 +287,7 @@
 					"crowd_time": 3.0,
 					"min_gap": 0.12,
 					"silence": 0.8,
-					"silent_mult": 1.6,
+					"silent_mult": 2.5,
 					"note_share": 0.45,
 					"brace": 0.2,
 					"gesture_gap": 0.45,
