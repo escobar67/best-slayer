@@ -626,7 +626,7 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 	if (Rig.IsValid() && !bHeroDown && Meet.Step(Rig->GetOwner()->GetActorLocation(), MetTitle, MetSub))
 	{
 		// Première rencontre : chacun la lit sur son écran, selon son propre profil
-		Say(MetTitle, MetSub, MatchSaySteel, true, MeetLineS);
+		Say(MetTitle, MetSub, MatchSaySteel, true, EBSAnnounce::Event, MeetLineS);
 		Toasts.Last().bPersonal = true;
 	}
 	World.Ground = Ground.Get();
