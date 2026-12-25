@@ -19,8 +19,10 @@ def frame(row, path):
     hud["boss_bar"](layer, NAMES[row["boss"]][0], 0.62, 0.68, 1, [0.5], stagger=0.35)
     hud["vitals"](layer, 81, 100, 0.86); hud["dash"](layer, 0.0)
     d = ImageDraw.Draw(layer)
+    # Le viseur descend quand l'image se relève (UBSHeroViewComponent::AimScreenDrop) : il reste sur le point visé
+    aim = H / 2 * (1 + math.tan(math.radians(row["aim_drop"])) / math.tan(math.radians(row["fov"] / 2)))
     for dx, dy in ((-14, 0), (8, 0), (0, -14), (0, 8)):
-        d.rectangle([W / 2 + dx - 1, H / 2 + dy - 1, W / 2 + dx + (6 if dy == 0 else 1), H / 2 + dy + (1 if dy == 0 else 6)], fill=(236, 230, 218, 210))
+        d.rectangle([W / 2 + dx - 1, aim + dy - 1, W / 2 + dx + (6 if dy == 0 else 1), aim + dy + (1 if dy == 0 else 6)], fill=(236, 230, 218, 210))
     if row["after"]:
         # Repère de cible, posé où le jeu le pose : au torse du boss
         q, half = math.radians(row["pitch"]), math.tan(math.radians(row["fov"] / 2))
@@ -45,7 +47,7 @@ for k, (i, a, b) in enumerate(pairs):
     what = NAMES[a["boss"]][1] if (a["boss"], a["wall"]) != ("contremaitre", 3.0) else "Crochet lancé, mur à 3 m derrière toi"
     d.text((14, y + 9), f"Avant   {what}", font=F(24, True), fill=(190, 194, 200)); d.text((CW + 26, y + 9), "Après", font=F(24, True), fill=(236, 230, 218))
     for x, r in ((0, a), (CW + 12, b)):
-        t = f"boss à l'écran {r['body'] * 100:.0f} %, armes {r['threat'] * 100:.0f} %"
+        t = f"boss visible {r['body'] * 100:.0f} %, armes {r['threat'] * 100:.0f} %"
         d.text((x + CW - 14 - d.textlength(t, F(22)), y + 11), t, font=F(22), fill=(190, 194, 200))
         full = frame(r, f"{DIR}/{i}_{'apres' if r['after'] else 'avant'}.png")
         if k == 0 and r["after"]: full.save(OUT.replace(".jpg", "-plein.jpg"), quality=86)
