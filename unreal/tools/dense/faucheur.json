@@ -1,0 +1,47 @@
+{
+ "_doc": "Maillage dense du modèle (maillages_denses.py), posé par glb_dense_mesh.py. Repère et os du GLB du jeu.",
+ "triangles": 21882,
+ "triangles_jeu": 5990,
+ "min": [
+  -1.206948161125183,
+  -0.00018472204101271927,
+  -0.46899741888046265
+ ],
+ "max": [
+  0.9676048755645752,
+  2.0001089572906494,
+  0.47753286361694336
+ ],
+ "blocs": {
+  "POSITION": {
+   "debut": 0,
+   "octets": 422748,
+   "nombre": 35229
+  },
+  "NORMAL": {
+   "debut": 422748,
+   "octets": 422748,
+   "nombre": 35229
+  },
+  "TEXCOORD_0": {
+   "debut": 845496,
+   "octets": 281832,
+   "nombre": 35229
+  },
+  "JOINTS_0": {
+   "debut": 1127328,
+   "octets": 140916,
+   "nombre": 35229
+  },
+  "WEIGHTS_0": {
+   "debut": 1268244,
+   "octets": 140916,
+   "nombre": 35229
+  },
+  "indices": {
+   "debut": 1409160,
+   "octets": 131292,
+   "nombre": 65646
+  }
+ }
+}

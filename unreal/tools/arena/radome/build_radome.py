@@ -917,16 +917,16 @@ def build_materials(arena, look, profile, render):
                     vectors={"Tint": (0.5, 0.5, 0.5), "Dirt": (0.16, 0.14, 0.12)}, two_sided=True)
     islands = arena["islands"]
     slabs = json.load(open(os.path.join(DATA, "arena_maps.json"), encoding="utf-8"))["maps"]["radome"]["arena_overrides"]["gate_slabs"]
-    #        teinte, rugosité, métal, usure
+    #        teinte, rugosité, métal, usure (bornes communes : Data/matieres.json > familles ; tôle peinte = métal 0,1 au plus)
     flat = {
         "Caniveau": ((0.22, 0.22, 0.23), 0.55, 0.6, 0.5),
         "Acier": (islands["steel_color"], 0.6, 0.4, 0.35),
         "Metal": ("#5F6367", 0.55, float(islands["metal_metallic"]), 0.5),   # metal_tint × plaque salie du jeu
-        "GardeCorps": ((0.62, 0.5, 0.18), 0.7, 0.3, 0.55),
+        "GardeCorps": ((0.62, 0.5, 0.18), 0.7, 0.1, 0.55),
         "Sombre": ((0.05, 0.05, 0.055), 0.6, 0.5, 0.0),
         "Bache": ((0.5, 0.47, 0.39), 0.95, 0.0, 0.4),
         "Fut": ((0.28, 0.3, 0.26), 0.7, 0.4, 0.45),
-        "Parabole": ((0.78, 0.78, 0.76), 0.6, 0.2, 0.4),
+        "Parabole": ((0.78, 0.78, 0.76), 0.6, 0.1, 0.4),
         "Peinture": ((0.7, 0.68, 0.62), 0.85, 0.0, 0.6),
         "Dalle": (slabs["tint"], 0.85, 0.0, 0.45),
         "Bronze": (slabs["inlay_color"], 0.55, 0.6, 0.3),
