@@ -1757,6 +1757,8 @@ BS_TEST(FBSRunHudBladeSheetTest, "BestSlayer.Interface.BladeAndTongs")
 				}
 			}
 			Focus.Paint(Big, At.X, At.Y, 1.f, 1.f, false, false, At);
+			// Le point du jeu, avec son contour
+			Big.Box({At.X - 3.5f, At.Y - 3.5f, 7.f, 7.f}, FBSMenuColor{0.f, 0.f, 0.f, 0.7f});
 			Big.Box({At.X - 2.f, At.Y - 2.f, 4.f, 4.f}, BSMenuTint::Ink);
 		}
 	}
