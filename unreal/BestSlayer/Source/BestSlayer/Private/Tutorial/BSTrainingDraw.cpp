@@ -224,5 +224,8 @@ void FBSTrainingScaled::DrawTextLine(float X, float BaselineY, const FString& Te
 {
 	FBSMenuTextStyle Grown = Style.At(TextPx(Style.Px));
 	Grown.Shadow = Style.Shadow * K;
+	const bool bWas = Out.bExactText;
+	Out.bExactText = bWas || bExactText;
 	Out.Text(X * K, DownY(BaselineY), Text, Grown, TextScale);
+	Out.bExactText = bWas;
 }

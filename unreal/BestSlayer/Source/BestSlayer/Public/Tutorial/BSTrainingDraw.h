@@ -72,7 +72,15 @@ class BESTSLAYER_API FBSTrainingScaled : public IBSMenuCanvas
 public:
 	FBSTrainingScaled(IBSMenuCanvas& InOut, float InScale, float InHook) : Out(InOut), K(InScale), Hook(InHook) {}
 	virtual float Width() const override { return Out.Width() / K; }
-	virtual float TextWidth(const FString& Text, const FBSMenuTextStyle& Style) const override { return Out.TextWidth(Text, Style.At(TextPx(Style.Px))) / K; }
+	virtual float Reduction() const override { return Out.Reduction() * K; }
+	virtual float TextWidth(const FString& Text, const FBSMenuTextStyle& Style) const override
+	{
+		const bool bWas = Out.bExactText;
+		Out.bExactText = bWas || bExactText;
+		const float W = Out.TextWidth(Text, Style.At(TextPx(Style.Px))) / K;
+		Out.bExactText = bWas;
+		return W;
+	}
 	virtual FBSMenuPoint ImageSize(const FString& Path) const override { return Out.ImageSize(Path); }
 
 protected:
@@ -81,14 +89,22 @@ protected:
 	virtual void DrawImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint) override { Out.Image(Path, Big(R), Uv, Tint); }
 	virtual void DrawTextLine(float X, float BaselineY, const FString& Text, const FBSMenuTextStyle& Style, float TextScale) override;
 	virtual void DrawGlow(const FBSMenuRect& R, float Spread, const FBSMenuColor& C) override { Out.Glow(Big(R), Spread * K, C); }
+	virtual void DrawPoly(const TArray<FBSMenuPoint>& Points, const FBSMenuColor& C) override { Out.Poly(Big(Points), C); }
+	virtual void DrawStroke(const TArray<FBSMenuPoint>& Points, float T, const FBSMenuColor& C) override { Out.Stroke(Big(Points), T * K, C); }
 
 private:
 	IBSMenuCanvas& Out;
 	float K;
 	float Hook;
-	/** HUD réduit : le texte s'arrête à 18 px, sous quoi il ne se lit plus. */
-	float TextPx(float Px) const { return FMath::Max(Px * K, FMath::Min(Px, 18.f)); }
+	/** HUD réduit : le texte s'arrête à 20 px, sous quoi il ne se lit plus du canapé ; la lettre d'une touche suit la touche. */
+	float TextPx(float Px) const { return bExactText ? Px * K : FMath::Max(Px * K, FMath::Min(Px, 20.f)); }
 	float DownY(float Y) const { return Hook + (Y - Hook) * K; }
+	TArray<FBSMenuPoint> Big(const TArray<FBSMenuPoint>& Points) const
+	{
+		TArray<FBSMenuPoint> Moved;
+		for (const FBSMenuPoint& P : Points) { Moved.Add(FBSMenuPoint{P.X * K, DownY(P.Y)}); }
+		return Moved;
+	}
 	FBSMenuRect Big(const FBSMenuRect& R) const { return FBSMenuRect{R.X * K, DownY(R.Y), R.W * K, R.H * K}; }
 };
 

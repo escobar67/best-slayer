@@ -1,4 +1,5 @@
 #include "Tutorial/BSTutorialScreens.h"
+#include "UI/Menus/BSKeyGlyph.h"
 
 namespace BSTutorialScreensDetail
 {
@@ -376,14 +377,8 @@ void FBSTutorialInfo::PaintSign(IBSMenuCanvas& C, const FString& Line, const FBS
 	else if (Is(TEXT("tuto.forge.how")))
 	{
 		const FString Key = BSTutorial::KeyName(TEXT("interact"), Env.bPad);
-		const float Side = 56.f;
-		const FBSMenuTextStyle Big = BSMenuDraw::Strong(Key.Len() > 8 ? 18.f : (Key.Len() > 3 ? 22.f : 32.f)).Aligned(EBSMenuAlign::Center);
-		const float Wide = FMath::Clamp(C.TextWidth(Key, Big) + 24.f, Side, R.W);
-		const FBSMenuRect Cap{Mid - Wide * 0.5f, Cy - Side * 0.5f, Wide, Side};
-		C.Box(Cap, FBSMenuColor{0.08f, 0.09f, 0.105f, 0.95f});
-		C.Frame(Cap, 1.f, Soft.WithA(0.6f));
-		C.Box({Cap.X, Cap.Bottom() - 4.f, Cap.W, 4.f}, Soft.WithA(0.45f));
-		C.Text(Mid, Cy + 11.f, Key, Big);
+		const float Tall = FMath::Min(56.f, 56.f * R.W / FMath::Max(BSKeyGlyph::Width(C, Key, 56.f), 1.f));
+		BSKeyGlyph::Draw(C, Mid - BSKeyGlyph::Width(C, Key, Tall) * 0.5f, Cy, Key, Tall);
 	}
 	else if (Is(TEXT("tuto.forge.cost")))
 	{
@@ -426,7 +421,7 @@ void FBSTutorialInfo::OnPaint(IBSMenuCanvas& C) const
 	BSTrainingDraw::Shell(C, R, K, T(bRift ? TEXT("tuto.rift_title") : TEXT("tuto.forge_title")), Accent);
 	const float SignW = 132.f;
 	const float X = R.X + 56.f + SignW + 32.f;
-	const FString Key = BSTutorial::KeyName(TEXT("interact"), Env.bPad);
+	const FString Key = BSTutorial::SpokenKey(TEXT("interact"), Env.bPad);
 	const FBSMenuTextStyle Style = BSMenuDraw::Body(24.f, Ink);
 	for (int32 I = 0; I < Lines.Num(); ++I)
 	{

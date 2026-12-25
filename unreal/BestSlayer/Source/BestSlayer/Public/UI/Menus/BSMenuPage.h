@@ -6,6 +6,7 @@
 #include "CoreMinimal.h"
 #include "UI/Menus/BSMenuCanvas.h"
 #include "UI/Menus/BSMenuTexts.h"
+#include "UI/Menus/BSTextFit.h"
 
 /** Commandes comprises par tous les menus ; le moteur y traduit clavier et manette (BSMenuWidget). */
 enum class EBSMenuInput : uint8
@@ -187,6 +188,8 @@ public:
 private:
 	/** Appareil des pastilles affichées (A ou Entrée). */
 	bool bTagsForPad = false;
+	/** Écartement retenu pour la taille de texte du joueur (dessin seulement). */
+	mutable FBSTextFit::FMemory TextRoom;
 
 protected:
 	/** Dernière position du pointeur : un menu qui s'ouvre sous une souris immobile ne vole pas le focus. */

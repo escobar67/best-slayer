@@ -1,5 +1,7 @@
 #include "UI/Menus/BSMenuPage.h"
 
+#include "UI/BSComfort.h"
+#include "UI/Menus/BSKeyGlyph.h"
 #include "UI/Menus/BSMenuDraw.h"
 
 namespace BSMenuPageDetail
@@ -421,9 +423,11 @@ void FBSMenuScreen::DrawItems(IBSMenuCanvas& Canvas) const
 
 void FBSMenuScreen::Paint(IBSMenuCanvas& Canvas) const
 {
-	OnPaint(Canvas);
-	if (Confirm.bOpen)
+	BSKeyGlyph::SetPadShown(Env.bPad);
+	const FBSComfort& Look = BSComfort::Get();
+	FBSTextFit::Run(Canvas, Look.TextScale, Look.bContrast, TextRoom, [this](IBSMenuCanvas& C)
 	{
-		BSMenuDraw::ConfirmWindow(Canvas, Confirm, Texts, Env);
-	}
+		OnPaint(C);
+		if (Confirm.bOpen) { BSMenuDraw::ConfirmWindow(C, Confirm, Texts, Env); }
+	});
 }

@@ -56,6 +56,17 @@ struct FBSMenuSettings
 	/** −1 suit la qualité graphique, puis 0 à 2. */
 	int32 Shadows = -1;
 	int32 EffectsQuality = -1;
+	/** Taille de tous les textes, 1 à 1,5. */
+	float TextScale = 1.f;
+	bool bHighContrast = false;
+	/** Dessin des boutons : 0 selon la manette, 1 Xbox, 2 PlayStation (EBSKeyArt). */
+	int32 KeyArt = 0;
+	/** Attaque et fiche : un appui les garde tenues, le suivant les relâche. */
+	bool bHoldToggle = false;
+	/** Sons importants écrits, avec leur direction. */
+	bool bCaptions = false;
+	/** Vitesse du jeu en solo, 0,8 à 1. */
+	float GameSpeed = 1.f;
 	float ScreenShake = 1.f;
 	float Vibration = 1.f;
 	bool bAimAssist = true;
@@ -186,6 +197,8 @@ private:
 	void SetTab(int32 Next);
 	/** Un réglage d'image touché à la main : le profil devient « Personnalisée ». */
 	void Touched(const FString& Id);
+	/** Pages en deux colonnes : haut et bas suivent l'ordre de lecture. */
+	bool HasColumns() const { return Tab == 1 || Tab == 3; }
 	void PickProfile(int32 Profile);
 	void Changed(bool bSound);
 	float* SliderOf(const FString& Id, float& Lo, float& Hi, float& Step);

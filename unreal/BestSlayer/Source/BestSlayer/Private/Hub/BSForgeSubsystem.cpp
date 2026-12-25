@@ -6,6 +6,8 @@
 #include "Hero/Control/BSHeroEntranceComponent.h"
 
 #include "../UI/Menus/BSMenuSlateCanvas.h"
+#include "UI/BSComfort.h"
+#include "UI/Menus/BSKeyGlyph.h"
 #include "Core/BSInputBinder.h"
 #include "Core/BSProfileSubsystem.h"
 #include "Core/BSRunSave.h"
@@ -85,7 +87,9 @@ int32 UBSForgeNoticeWidget::NativePaint(const FPaintArgs& Args, const FGeometry&
 		return Base;
 	}
 	FBSMenuSlateCanvas Canvas(OutDrawElements, Base, AllottedGeometry, nullptr);
-	Notice->Paint(Canvas, *Texts);
+	BSKeyGlyph::SetPadShown(Notice->bPad);
+	const FBSComfort Comfort = BSComfort::Get();
+	FBSTextFit::Run(Canvas, Comfort.TextScale, Comfort.bContrast, TextRoom, [this](IBSMenuCanvas& C) { Notice->Paint(C, *Texts); });
 	return Canvas.LastLayer();
 }
 

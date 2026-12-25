@@ -1,5 +1,8 @@
 #include "UI/Menus/BSMenuDraw.h"
 
+#include "UI/BSComfort.h"
+#include "UI/Menus/BSKeyGlyph.h"
+
 namespace BSMenuDrawDetail
 {
 	using namespace BSMenuTint;
@@ -29,11 +32,7 @@ namespace BSMenuDrawDetail
 		}
 		if (!It.Tag.IsEmpty())
 		{
-			const FBSMenuTextStyle TagStyle = BSMenuDraw::Label(18.f, Soft);
-			const float W = C.TextWidth(It.Tag, TagStyle) + 18.f;
-			const float TX = X + C.TextWidth(It.Label, Style) + 16.f;
-			C.Frame({TX, R.Y + R.H * 0.5f - 13.f, W, 27.f}, 1.f, Dim.WithA(0.7f));
-			C.Text(TX + 9.f, R.Y + R.H * 0.5f + 6.5f, It.Tag, TagStyle);
+			BSMenuDraw::Tag(C, X + C.TextWidth(It.Label, Style) + 16.f, R.Y + R.H * 0.5f, It.Tag, Soft);
 		}
 	}
 
@@ -51,10 +50,7 @@ namespace BSMenuDrawDetail
 		C.TextFit(R.X + 24.f, Base, R.W - 34.f - (It.Tag.IsEmpty() ? 0.f : 60.f), It.Label, Style);
 		if (!It.Tag.IsEmpty())
 		{
-			const FBSMenuTextStyle TagStyle = BSMenuDraw::Label(18.f, Dim);
-			const float TX = R.X + 24.f + C.TextWidth(It.Label, Style) + 12.f;
-			C.Frame({TX, R.Y + R.H * 0.5f - 13.f, C.TextWidth(It.Tag, TagStyle) + 14.f, 27.f}, 1.f, Dim.WithA(0.55f));
-			C.Text(TX + 7.f, Base, It.Tag, TagStyle);
+			BSMenuDraw::Tag(C, R.X + 24.f + C.TextWidth(It.Label, Style) + 12.f, R.Y + R.H * 0.5f, It.Tag, Dim);
 		}
 	}
 
@@ -88,13 +84,17 @@ namespace BSMenuDrawDetail
 		float Left = R.X + 16.f;
 		if (!It.Tag.IsEmpty())
 		{
-			BSMenuDraw::Key(C, Left, R.Y + R.H * 0.5f + 6.5f, It.Tag);
-			Left += BSMenuDraw::KeyWidth(C, It.Tag) + 10.f;
+			// Grands textes : la touche rend la place qu'il faut pour que le mot tienne entier
+			const float Need = FMath::Max(C.TextWidth(It.Label, BSMenuDraw::Strong(22.f)), 1.f);
+			const float Free = R.W - 42.f - FMath::Min(Need, R.W * 0.62f);
+			const float Kw = BSMenuDraw::KeyWidth(C, It.Tag);
+			const float High = FMath::Clamp(BSMenuDraw::KeyHeight(C) * FMath::Min(Free / FMath::Max(Kw, 1.f), 1.f), FMath::Min(33.f, BSMenuDraw::KeyHeight(C)), BSMenuDraw::KeyHeight(C));
+			BSKeyGlyph::Draw(C, Left, R.Y + R.H * 0.5f, It.Tag, High);
+			Left += BSKeyGlyph::Width(C, It.Tag, High) + 10.f;
 		}
 		const float Room = R.Right() - 16.f - Left;
 		const FBSMenuTextStyle Style = BSMenuDraw::Strong(22.f, It.bEnabled ? FBSMenuColor{1.f, 0.98f, 0.94f, 1.f} : Dim);
-		const float W = FMath::Min(C.TextWidth(It.Label, Style), Room);
-		C.TextFit(Left + (Room - W) * 0.5f, R.Y + R.H * 0.5f + 7.5f, Room, It.Label, Style);
+		C.TextFit(Left + Room * 0.5f, R.Y + R.H * 0.5f + 7.5f, Room, It.Label, Style.Aligned(EBSMenuAlign::Center));
 	}
 
 	void DrawRow(IBSMenuCanvas& C, const FBSMenuItem& It)
@@ -119,7 +119,7 @@ namespace BSMenuDrawDetail
 			C.Box({Track.X, Y - 1.5f, Bar, 3.f}, Steel.WithA(0.22f * On));
 			C.Box({Track.X, Y - 1.5f, Bar * It.Ratio, 3.f}, (G > 0.5f ? SteelLight : Steel).WithA(0.95f * On));
 			C.Box({Track.X + Bar * It.Ratio - 3.f, Y - 11.f, 6.f, 22.f}, (G > 0.5f ? FBSMenuColor{1.f, 1.f, 1.f, 1.f} : Ink).WithA(On));
-			C.Text(R.Right() - 24.f, Base, It.Value, BSMenuDraw::Number(21.f, Ink.WithA(On)).Aligned(EBSMenuAlign::Right));
+			C.Text(R.Right() - (R.W < 700.f ? 8.f : 24.f), Base, It.Value, BSMenuDraw::Number(21.f, Ink.WithA(On)).Aligned(EBSMenuAlign::Right));
 		}
 		else
 		{
@@ -149,13 +149,11 @@ namespace BSMenuDrawDetail
 		const bool bTwo = !It.Note.IsEmpty();
 		const float Mid = R.X + R.W * 0.5f;
 		const FBSMenuTextStyle Main = BSMenuDraw::Strong(22.f, (It.bOn || It.Glow > 0.5f ? Ink : Soft).WithA(On));
-		const float W = FMath::Min(C.TextWidth(It.Label, Main), R.W - 20.f);
-		C.TextFit(Mid - W * 0.5f, R.Y + R.H * 0.5f + (bTwo ? -3.f : 7.5f), R.W - 20.f, It.Label, Main);
+		C.TextFit(Mid, R.Y + R.H * 0.5f + (bTwo ? -3.f : 7.5f), R.W - 20.f, It.Label, Main.Aligned(EBSMenuAlign::Center));
 		if (bTwo)
 		{
 			const FBSMenuTextStyle Sub = BSMenuDraw::Body(18.f, (It.bOn ? Soft : Dim).WithA(It.bEnabled ? 1.f : 0.8f));
-			const float SW = FMath::Min(C.TextWidth(It.Note, Sub), R.W - 20.f);
-			C.TextFit(Mid - SW * 0.5f, R.Y + R.H * 0.5f + 21.f, R.W - 20.f, It.Note, Sub);
+			C.TextFit(Mid, R.Y + R.H * 0.5f + 21.f, R.W - 20.f, It.Note, Sub.Aligned(EBSMenuAlign::Center));
 		}
 	}
 
@@ -251,17 +249,35 @@ void BSMenuDraw::Bar(IBSMenuCanvas& C, const FBSMenuRect& R, float Ratio, const 
 
 float BSMenuDraw::KeyWidth(const IBSMenuCanvas& C, const FString& Name)
 {
-	return FMath::Max(C.TextWidth(Name, Strong(18.f)) + 18.f, 30.f);
+	return BSKeyGlyph::Width(C, Name, KeyHeight(C));
+}
+
+float BSMenuDraw::KeyHeight(const IBSMenuCanvas& C)
+{
+	// Elle suit la taille des textes, un peu moins vite : une touche se reconnaît à sa forme
+	return KeyHeight(C, 33.f * (1.f + (BSComfort::Get().TextScale - 1.f) * 0.7f));
+}
+
+float BSMenuDraw::KeyHeight(const IBSMenuCanvas& C, float H)
+{
+	return FMath::Max(H, 32.5f / FMath::Max(C.Reduction(), 0.1f));
+}
+
+void BSMenuDraw::Tag(IBSMenuCanvas& C, float X, float MidY, const FString& Text, const FBSMenuColor& Tint)
+{
+	if (Text == FString(TEXT("Entrée")) || Text == FString(TEXT("Échap")) || Text.Len() <= 3)
+	{
+		BSKeyGlyph::Draw(C, X, MidY, Text, KeyHeight(C));
+		return;
+	}
+	const FBSMenuTextStyle Style = Label(18.f, Tint);
+	C.Frame({X, MidY - 13.f, C.TextWidth(Text, Style) + 18.f, 27.f}, 1.f, Tint.WithA(0.6f));
+	C.Text(X + 9.f, MidY + 6.5f, Text, Style);
 }
 
 void BSMenuDraw::Key(IBSMenuCanvas& C, float X, float BaselineY, const FString& Name)
 {
-	const float W = KeyWidth(C, Name);
-	const FBSMenuRect R{X, BaselineY - 21.f, W, 30.f};
-	C.Box(R, FBSMenuColor{0.08f, 0.09f, 0.105f, 0.92f});
-	C.Frame(R, 1.f, BSMenuTint::Soft.WithA(0.5f));
-	C.Box({R.X, R.Bottom() - 2.f, R.W, 2.f}, BSMenuTint::Soft.WithA(0.45f));
-	C.Text(X + W * 0.5f, BaselineY, Name, Strong(18.f, BSMenuTint::Ink).Aligned(EBSMenuAlign::Center));
+	BSKeyGlyph::Draw(C, X, BaselineY - 6.5f, Name, KeyHeight(C));
 }
 
 float BSMenuDraw::KeyHintRight(IBSMenuCanvas& C, float RightX, float BaselineY, const FString& Name, const FString& Action)

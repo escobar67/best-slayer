@@ -1,4 +1,5 @@
 #include "Tutorial/BSTutorialModel.h"
+#include "UI/Menus/BSKeyGlyph.h"
 #include "UI/Menus/BSMenuDraw.h"
 
 namespace BSTutorialModelDetail
@@ -227,6 +228,11 @@ FString BSTutorial::KeyName(const FString& Action, bool bPad)
 	return FString();
 }
 
+FString BSTutorial::SpokenKey(const FString& Action, bool bPad)
+{
+	return BSKeyGlyph::Spoken(KeyName(Action, bPad), bPad ? BSKeyGlyph::EPad::Yes : BSKeyGlyph::EPad::No);
+}
+
 TArray<FString> BSTutorial::KeyNames(const TArray<FString>& Actions, bool bPad)
 {
 	TArray<FString> Out;
@@ -306,7 +312,7 @@ bool BSTutorial::IsUnset(const FString& KeyLabel) { return KeyLabel == FString(T
 FString BSTutorial::MissedPhrase(const FBSMenuTexts& Texts, bool bPad)
 {
 	const FString Dash = KeyName(TEXT("dash"), bPad);
-	return IsUnset(Dash) ? FString(TEXT("TOUCHÉ  ·  sors de la zone rouge avant l'impact")) : Texts.Format(TEXT("cue.telegraph_missed"), {Dash});
+	return IsUnset(Dash) ? FString(TEXT("TOUCHÉ  ·  sors de la zone rouge avant l'impact")) : Texts.Format(TEXT("cue.telegraph_missed"), {SpokenKey(TEXT("dash"), bPad)});
 }
 
 FString BSTutorial::Phrase(const FBSMenuTexts& Texts, const FString& Key)
@@ -332,7 +338,7 @@ FString BSTutorial::ReservePhrase(bool bPad)
 {
 	const FString Open = KeyName(TEXT("open_offer"), bPad);
 	return IsUnset(Open) ? FString(TEXT("Tes prochaines cartes t'attendront. Donne une touche à la réserve dans les options."))
-		: FBSMenuTexts::Fill(TEXT("Tes prochaines cartes t'attendront ici. [%s] les ouvre quand tu veux, même en plein combat."), {Open});
+		: FBSMenuTexts::Fill(TEXT("Tes prochaines cartes t'attendront ici. [%s] les ouvre quand tu veux, même en plein combat."), {SpokenKey(TEXT("open_offer"), bPad)});
 }
 
 FString BSTutorial::CardPhrase(const FBSMenuTexts& Texts, const FString& Key, bool bReserve, bool bPad)
@@ -345,7 +351,7 @@ FString BSTutorial::CardPhrase(const FBSMenuTexts& Texts, const FString& Key, bo
 			return FString(TEXT("Chaque niveau gagné met 3 cartes en réserve, mais aucune touche ne les ouvre. Le cadre et les losanges donnent la rareté."));
 		}
 		return FBSMenuTexts::Fill(TEXT("Chaque niveau gagné met 3 cartes en réserve. Appuie sur [%s] quand tu veux : tu en gardes une. Le cadre et les losanges donnent la rareté."),
-			{Open});
+			{SpokenKey(TEXT("open_offer"), bPad)});
 	}
 	return Phrase(Texts, Key);
 }
@@ -407,7 +413,7 @@ TArray<FBSMenuPicked> BSTutorial::SampleCards(const FBSFlatJson& Loot, const FBS
 
 FString BSTutorial::ComboText(const FBSMenuTexts& Texts, const FString& Kind, bool bPad)
 {
-	return ComboTextFor(Texts, Kind, KeyName(TEXT("attack"), bPad));
+	return ComboTextFor(Texts, Kind, SpokenKey(TEXT("attack"), bPad));
 }
 
 FString BSTutorial::ComboTextFor(const FBSMenuTexts& Texts, const FString& Kind, const FString& Attack)

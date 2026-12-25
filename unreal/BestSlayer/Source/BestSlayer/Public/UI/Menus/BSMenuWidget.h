@@ -95,6 +95,8 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UBSMenuTextures> Textures;
 	TSharedPtr<FBSMenuScreen> Screen;
 	TSharedPtr<FBSMenuHubOverlay> Overlay;
+	/** Mise en page des textes agrandis du Foyer, d'une image à l'autre. */
+	mutable FBSTextFit::FMemory TextRoom;
 	FBSMenuStickRepeat Stick;
 	/** Dernière touche choisie dans la page des commandes, peut-être encore tenue. */
 	FKey Taken;

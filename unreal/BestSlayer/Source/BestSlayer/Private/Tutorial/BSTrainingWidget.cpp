@@ -2,6 +2,8 @@
 
 #include "Kismet/GameplayStatics.h"
 #include "Tutorial/BSTrainingDraw.h"
+#include "UI/BSComfort.h"
+#include "UI/Menus/BSKeyGlyph.h"
 #include "UI/Menus/BSMenuSlateCanvas.h"
 #include "UI/Menus/BSMenuWidget.h"
 
@@ -30,6 +32,8 @@ int32 UBSTrainingWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Al
 		return Base;
 	}
 	FBSMenuSlateCanvas Canvas(OutDrawElements, Base, AllottedGeometry, Textures);
-	View->Paint(Canvas);
+	BSKeyGlyph::SetPadShown(View->Env.bPad);
+	const FBSComfort Comfort = BSComfort::Get();
+	FBSTextFit::Run(Canvas, Comfort.TextScale, Comfort.bContrast, TextRoom, [this](IBSMenuCanvas& C) { View->Paint(C); });
 	return Canvas.LastLayer();
 }

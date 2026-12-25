@@ -1,6 +1,8 @@
 #include "BSHudPaint.h"
 
 #include "Data/BSGamePaths.h"
+#include "Menus/BSMenuSlateCanvas.h"
+#include "UI/Menus/BSKeyGlyph.h"
 #include "UI/Menus/BSMenuTexts.h"
 #include "UI/BSHudModels.h"
 
@@ -33,6 +35,55 @@ void BSHudPaint::Box(FSlateWindowElementList& Out, int32 Layer, const FGeometry&
 		return;
 	}
 	FSlateDrawElement::MakeBox(Out, Layer, Paint(Geo, Pos, Size), White(), ESlateDrawEffect::None, Color);
+}
+
+float BSHudPaint::KeyWidth(FSlateWindowElementList& Out, const FGeometry& Geo, const FString& Name, float H)
+{
+	const FBSMenuSlateCanvas Canvas(Out, 0, Geo, nullptr);
+	const float Px = Scale1080(Geo);
+	return Name.IsEmpty() ? 0.f : BSKeyGlyph::Width(Canvas, Name, H / Px) * Px;
+}
+
+int32 BSHudPaint::Key(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, float X, float MidY, const FString& Name, float H, float Alpha)
+{
+	if (Name.IsEmpty()) { return Layer; }
+	FBSMenuSlateCanvas Canvas(Out, Layer, Geo, nullptr);
+	const float Px = Scale1080(Geo);
+	BSKeyGlyph::Draw(Canvas, X / Px, MidY / Px, Name, H / Px, Alpha);
+	return Canvas.LastLayer();
+}
+
+int32 BSHudPaint::KeyLine(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, float Cx, float Y, const TArray<FKeyWord>& Row,
+	const FSlateFontInfo& Font, float S, float Alpha)
+{
+	const float High = Font.Size / 0.75f;
+	const float KeyH = High * 1.5f;
+	const float Near = 10.f * S;
+	const float Apart = 40.f * S;
+	float Wide = 0.f;
+	for (const FKeyWord& One : Row) { Wide += KeyWidth(Out, Geo, One.KeyName, KeyH) + Near + Measure(FText::FromString(One.Words), Font).X + (Wide > 0.f ? Apart : 0.f); }
+	float X = Cx - Wide * 0.5f;
+	int32 Last = Layer;
+	for (const FKeyWord& One : Row)
+	{
+		const FText Said = FText::FromString(One.Words);
+		const FVector2f Size = Measure(Said, Font);
+		Last = FMath::Max(Last, Key(Out, Layer, Geo, X, Y + KeyH * 0.5f, One.KeyName, KeyH, Alpha));
+		X += KeyWidth(Out, Geo, One.KeyName, KeyH) + Near;
+		Text(Out, Layer, Geo, FVector2f(X, Y + (KeyH - Size.Y) * 0.5f), Said, Font, WithAlpha(Palette::Ivory, Alpha));
+		X += Size.X + Apart;
+	}
+	return Last;
+}
+
+int32 BSHudPaint::Prompt(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, float Cx, float Y, const FString& KeyName, const FString& Words,
+	const FSlateFontInfo& Font, float S, float Alpha)
+{
+	const float KeyH = Font.Size / 0.75f * 1.5f;
+	const float Wide = KeyWidth(Out, Geo, KeyName, KeyH) + 10.f * S + Measure(FText::FromString(Words), Font).X;
+	Gradient(Out, Layer, Geo, FVector2f(Cx - Wide * 0.5f - 90.f * S, Y - 10.f * S), FVector2f(Wide + 180.f * S, KeyH + 20.f * S), true,
+		{{0.f, WithAlpha(Palette::Ink, 0.f)}, {0.25f, WithAlpha(Palette::Ink, 0.75f * Alpha)}, {0.75f, WithAlpha(Palette::Ink, 0.75f * Alpha)}, {1.f, WithAlpha(Palette::Ink, 0.f)}});
+	return KeyLine(Out, Layer + 1, Geo, Cx, Y, {FKeyWord{KeyName, Words}}, Font, S, Alpha);
 }
 
 void BSHudPaint::Frame(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, const FVector2f& Pos, const FVector2f& Size, float T, const FLinearColor& Color)
