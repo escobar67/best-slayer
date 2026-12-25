@@ -205,6 +205,7 @@ FString BSMenuHub::HearthLine(const FBSMenuHearth& State)
 		return FString(TEXT("Lueurs, voiles et trophées"));
 	}
 	const int32 Left = Next->Cost - Next->Have;
+	if (Left <= 0) { return Next->Name + FString(TEXT(" : prêt pour ta prochaine partie")); }
 	return Next->Name + FString(TEXT(" : encore ")) + FString::FromInt(Left) + FString(Left > 1 ? TEXT(" braises") : TEXT(" braise"));
 }
 

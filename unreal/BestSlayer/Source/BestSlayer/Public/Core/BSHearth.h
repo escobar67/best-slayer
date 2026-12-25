@@ -44,6 +44,8 @@ struct FBSHearthReport
 	bool bNight = false;
 	std::vector<FBSHearthEmber> Embers;
 	std::vector<FBSHearthPiece> Lit;
+	/** Paliers payés mais gardés pour les parties suivantes : une partie en ouvre paliers_par_partie au plus. */
+	int32 Waiting = 0;
 	/** Palier le plus proche : celui auquel il manque le moins de braises. */
 	FBSHearthPiece Next;
 	int32 NextHave = 0;
@@ -61,7 +63,7 @@ struct FBSHearthWork
 	std::string How;
 	int32 Lit = 0;
 	int32 Total = 0;
-	/** Braises posées sur le prochain palier, et son prix (0 : ouvrage terminé). */
+	/** Braises posées sur le prochain palier, et son prix (0 : ouvrage terminé). Au prix ou plus : il s'ouvre à la prochaine partie. */
 	int32 Have = 0;
 	int32 Cost = 0;
 	bool bStoked = false;
@@ -100,7 +102,7 @@ struct FBSHearthCrown
  *
  * Les braises suivent le chemin parcouru : chaque vague tenue compte, les dernières comptent double, la première ne compte pas ;
  * ce qui ne fait pas une braise entière reste pour la partie suivante. Continuer rapporte donc toujours plus que recommencer.
- * Un boss vaincu ou un record en ajoute une. Tout est rallumé : les braises vont aux vingt-quatre bougies de la Couronne.
+ * Un boss vaincu ou un record en ajoute. Une partie n'ouvre que quelques paliers ; le reste, déjà payé, attend la suivante. Tout est rallumé : les braises vont aux vingt-quatre bougies de la Couronne.
  *
  * Logique pure sur le bloc « foyer » du profil ; Cfg est Data/foyer.json. Cfg vide : rien ne se gagne, rien n'est verrouillé.
  * Aucune puissance : les paliers ouvrent des cartes, des mutateurs et des arènes, ou se voient et se lisent.

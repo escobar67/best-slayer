@@ -279,6 +279,14 @@ BS_TEST(FBSHearthRhythm, "BestSlayer.Foyer.RythmeSur100Parties")
 		}
 	}
 #endif
+	int32 AllWins = 0;
+	int32 Most = 0;
+	for (size_t I = 0; I < C.size(); ++I) { AllWins += C[I].Total < All ? 1 : 0; }
+	++AllWins;
+	for (const std::vector<FStep>* S : {&A, &B, &C}) { for (const FStep& X : *S) { Most = FMath::Max(Most, X.Lit); } }
+	std::printf("  tout rallumé après %d parties complètes gagnées ; %d paliers au plus en une partie\n", AllWins, Most);
+	BS_TRUE("jamais plus de 3 paliers en une partie : chacun a son moment", Most <= 3);
+	BS_TRUE("35 à 40 victoires pour tout ouvrir", AllWins >= 35 && AllWins <= 40);
 	BS_TRUE("vague 4, toujours la même mort : au moins 10 déblocages en 20 parties", A[19].Total >= 10);
 	BS_TRUE("débutant : 17 à 26 en 20 parties", B[19].Total >= 17 && B[19].Total <= 26);
 	BS_TRUE("jamais plus de 2 parties sans rien ouvrir au début", Emptiest(B, 0, 20) <= 2);
@@ -519,7 +527,7 @@ BS_TEST(FBSHearthWear, "BestSlayer.Foyer.ApparencesEtTitres")
 	BS_TRUE("rien de porté au départ", BSHearth::WornColors("lueur", P.Store.Get(), Cfg.Hearth).empty());
 	P.Store.WearHearth("lueur", "dorure");
 	BS_TRUE("pas possédée, pas portée", BSHearth::WornColors("lueur", P.Store.Get(), Cfg.Hearth).empty());
-	for (int32 I = 0; I < 6; ++I) { P.Play(EBSMatchResult::Won, Lost("", 8, "contremaitre,astrarique")); }
+	for (int32 I = 0; I < 12; ++I) { P.Play(EBSMatchResult::Won, Lost("", 8, "contremaitre,astrarique")); }
 	BS_TRUE("la première lueur se porte seule", !BSHearth::WornColors("lueur", P.Store.Get(), Cfg.Hearth).empty());
 	BS_TRUE("titre gagné", P.Store.Get()["titles"].ContainsText("titre_debout"));
 	P.Store.EquipTitle("titre_debout");

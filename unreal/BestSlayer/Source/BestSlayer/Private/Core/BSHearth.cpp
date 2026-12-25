@@ -55,6 +55,34 @@ namespace BSHearthDetail
 
 	bool WinsOnly(const std::string& Genre, const FBSSaveValue& Cfg) { return WorkOf(Genre, Cfg)["victoires_seules"].AsBool(); }
 
+	/** Où en est un ouvrage une fois comptés les paliers déjà payés qui attendent leur tour (paliers_par_partie). */
+	struct FAhead
+	{
+		int32 Ripe = 0;
+		int32 Have = 0;
+		int32 Cost = 0;
+		/** Il reste un palier à payer. */
+		bool bRoom = false;
+	};
+
+	FAhead Ahead(const std::string& Genre, const FBSSaveValue& Hearth, const FBSSaveValue& Cfg)
+	{
+		FAhead Out;
+		const FBSSaveValue& List = WorkOf(Genre, Cfg)["paliers"];
+		int32 Left = 0;
+		for (int32 I = 0; I < List.Num(); ++I) { Left += Hearth["ouvert"].ContainsText(PieceAt(List, I, Genre).Id()) ? 0 : 1; }
+		const int32 Paid = Whole(Hearth["payes"][Genre]);
+		Out.Have = Whole(Hearth["braises"][Genre]);
+		Out.Cost = BSHearth::Cost(Genre, Paid, Cfg);
+		while (Out.Ripe < Left && Out.Have >= Out.Cost)
+		{
+			Out.Have -= Out.Cost;
+			Out.Cost = BSHearth::Cost(Genre, Paid + ++Out.Ripe, Cfg);
+		}
+		Out.bRoom = Out.Ripe < Left;
+		return Out;
+	}
+
 	/** Ouvrage à qui il manque le moins de braises pour son prochain palier, hors ceux que seule une victoire chauffe. */
 	std::string Nearest(const FBSSaveValue& Hearth, const FBSSaveValue& Cfg)
 	{
@@ -64,21 +92,21 @@ namespace BSHearthDetail
 		for (int32 I = 0; I < All.Num(); ++I)
 		{
 			const std::string Genre = All.At(I)["id"].AsText();
-			const int32 Miss = BSHearth::Cost(Genre, Whole(Hearth["payes"][Genre]), Cfg) - Whole(Hearth["braises"][Genre]);
-			if (!WinsOnly(Genre, Cfg) && NextIn(Genre, Hearth, Cfg).IsValid() && (Out.empty() || Miss < Least))
+			const FAhead A = Ahead(Genre, Hearth, Cfg);
+			if (!WinsOnly(Genre, Cfg) && A.bRoom && (Out.empty() || A.Cost - A.Have < Least))
 			{
 				Out = Genre;
-				Least = Miss;
+				Least = A.Cost - A.Have;
 			}
 		}
 		return Out;
 	}
 
-	/** Ouvrage que le joueur attise ; terminé ou non choisi : le plus proche ; vide : tous sont terminés. */
+	/** Ouvrage que le joueur attise ; terminé ou non choisi : le plus proche ; vide : tous sont payés. */
 	std::string Stoked(const FBSSaveValue& Hearth, const FBSSaveValue& Cfg)
 	{
 		const std::string Wanted = Hearth["attise"].AsText();
-		return !Wanted.empty() && !WinsOnly(Wanted, Cfg) && NextIn(Wanted, Hearth, Cfg).IsValid() ? Wanted : Nearest(Hearth, Cfg);
+		return !Wanted.empty() && !WinsOnly(Wanted, Cfg) && Ahead(Wanted, Hearth, Cfg).bRoom ? Wanted : Nearest(Hearth, Cfg);
 	}
 
 	/** Ouvre un palier : première lueur et premier voile portés d'office. Settle range les titres. */
@@ -121,7 +149,7 @@ namespace BSHearthDetail
 	{
 		for (int32 N = 0; N < Count; ++N)
 		{
-			std::string Genre = !Wanted.empty() && NextIn(Wanted, Hearth, Cfg).IsValid() ? Wanted : Stoked(Hearth, Cfg);
+			std::string Genre = !Wanted.empty() && Ahead(Wanted, Hearth, Cfg).bRoom ? Wanted : Stoked(Hearth, Cfg);
 			if (Genre.empty())
 			{
 				if (Whole(Cfg["bougies"]["nombre"]) <= 0) { return; }
@@ -136,19 +164,41 @@ namespace BSHearthDetail
 				Wax(Hearth, Cfg, Out);
 				continue;
 			}
-			const int32 Paid = Whole(Hearth["payes"][Genre]);
-			const int32 Have = Whole(Hearth["braises"][Genre]) + 1;
-			if (Have < BSHearth::Cost(Genre, Paid, Cfg))
-			{
-				Hearth.Edit("braises").Set(Genre, Have);
-				continue;
-			}
-			Hearth.Edit("braises").Set(Genre, 0);
-			Hearth.Edit("payes").Set(Genre, Paid + 1);
-			const FBSHearthPiece P = NextIn(Genre, Hearth, Cfg);
-			Open(Hearth, P);
-			Out.Lit.push_back(P);
+			Hearth.Edit("braises").Set(Genre, Whole(Hearth["braises"][Genre]) + 1);
 		}
+	}
+
+	/** Ouvre les paliers payés, Max au plus : ceux que la partie vient de chauffer d'abord, un par ouvrage à chaque tour. */
+	void Kindle(FBSSaveValue& Hearth, const FBSSaveValue& Cfg, int32 Max, FBSHearthReport& Out)
+	{
+		std::vector<std::string> Order;
+		for (const FBSHearthEmber& E : Out.Embers) { Order.push_back(E.Genre); }
+		for (int32 I = 0; I < Cfg["ouvrages"].Num(); ++I) { Order.push_back(Cfg["ouvrages"].At(I)["id"].AsText()); }
+		for (size_t I = 1; I < Order.size();)
+		{
+			if (std::find(Order.begin(), Order.begin() + static_cast<std::ptrdiff_t>(I), Order[I]) != Order.begin() + static_cast<std::ptrdiff_t>(I)) { Order.erase(Order.begin() + static_cast<std::ptrdiff_t>(I)); }
+			else { ++I; }
+		}
+		int32 Done = 0;
+		for (bool bAny = true; bAny && Done < Max;)
+		{
+			bAny = false;
+			for (const std::string& Genre : Order)
+			{
+				const FBSHearthPiece P = Genre == Candle ? FBSHearthPiece() : NextIn(Genre, Hearth, Cfg);
+				const int32 Paid = Whole(Hearth["payes"][Genre]);
+				const int32 Price = BSHearth::Cost(Genre, Paid, Cfg);
+				const int32 Have = Whole(Hearth["braises"][Genre]);
+				if (Done >= Max || !P.IsValid() || Have < Price) { continue; }
+				Hearth.Edit("braises").Set(Genre, Have - Price);
+				Hearth.Edit("payes").Set(Genre, Paid + 1);
+				Open(Hearth, P);
+				Out.Lit.push_back(P);
+				++Done;
+				bAny = true;
+			}
+		}
+		for (const std::string& Genre : Order) { Out.Waiting += Genre == Candle ? 0 : Ahead(Genre, Hearth, Cfg).Ripe; }
 	}
 
 	/** Braises d'or d'une victoire : une partie longue en vaut plus qu'une courte. */
@@ -353,6 +403,7 @@ FBSSaveValue BSHearthDetail::Block(const FBSSaveValue& Profile, const FBSSaveVal
 	Hearth.Set("victoires", Won);
 	FBSHearthReport Past;
 	Give(Hearth, "or", "victoire", std::min(Won, Whole(Cfg["or_repris"])), Cfg, Past);
+	Kindle(Hearth, Cfg, 99, Past);
 	return Hearth;
 }
 
@@ -463,6 +514,7 @@ FBSHearthReport BSHearth::Apply(FBSSaveValue& Profile, const FBSSaveValue& Run, 
 		Give(Hearth, "", "boss", std::min(static_cast<int32>(Bosses.size()), Whole(Cfg["max_boss"], 3)) * Whole(Cfg["braises_par_boss"], 1), Cfg, Out);
 		Give(Hearth, "", "record", bRecord ? 1 : 0, Cfg, Out);
 	}
+	Kindle(Hearth, Cfg, Whole(Cfg["paliers_par_partie"], 99), Out);
 	if (Out.Embers.empty())
 	{
 		Out.WavesShort = 1;
@@ -491,6 +543,7 @@ FBSHearthReport BSHearth::Apply(FBSSaveValue& Profile, const FBSSaveValue& Run, 
 	}
 	Last.Set("allumes", static_cast<int32>(Out.Lit.size()));
 
+	// Le prochain : d'abord celui qui est déjà payé et attend la partie suivante, sinon le plus proche
 	int32 Gap = 0;
 	for (int32 W = 0; W < Cfg["ouvrages"].Num(); ++W)
 	{
