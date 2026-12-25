@@ -203,6 +203,8 @@ private:
 	/** Le dernier message du réseau a été lu : une nouvelle saisie ou demande le retire. */
 	bool bRead = false;
 	bool bTeam = false;
+	/** « Ça ne marche pas ? » ouvert : les autres codes, et ce que la box permet. */
+	bool bNetHelp = false;
 	/** Feuille du Banc d'épreuve ouverte par-dessus l'équipe : l'hôte coche, un invité lit. */
 	bool bBench = false;
 	/** Foyer de ce joueur : ce que les poinçons lui ouvriraient, à lui. */
@@ -296,6 +298,7 @@ private:
 	void BuildHero(TArray<FBSMenuItem>& Out) const;
 	void BuildTeam(TArray<FBSMenuItem>& Out) const;
 	void PaintDoor(IBSMenuCanvas& C) const;
+	void PaintHall(IBSMenuCanvas& C) const;
 	void PaintHero(IBSMenuCanvas& C) const;
 	void PaintTeam(IBSMenuCanvas& C) const;
 	FBSMenuRect SlotRect(int32 Slot) const;
