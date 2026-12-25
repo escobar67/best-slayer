@@ -569,6 +569,9 @@ bool FBSBossRemains::TickVanish(ABSBossBase& Boss)
 		Look = FBSDissolveSkin::SharedLook();
 		Look.DurationS = DurationS;
 		Look.HeightM = Cfg.N(TEXT("vanish.height_m"), 3.f);
+		// Un boss s'éteint à sa couleur : le blanc chaud commun aux ennemis ordinaires l'effaçait sur un si grand liseré
+		Look.Hot = BSVfxMath::Mix(Look.Hot, Edge, FMath::Clamp(Cfg.N(TEXT("vanish.hot_tint"), 0.f), 0.f, 1.f));
+		Look.EdgeEnergy = Cfg.N(TEXT("vanish.edge_energy"), Look.EdgeEnergy);
 		if (Skin.Wear(*Mesh, Look, Edge))
 		{
 			for (const FPart& Part : Parts)
