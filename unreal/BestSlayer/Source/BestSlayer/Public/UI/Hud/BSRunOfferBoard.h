@@ -20,6 +20,10 @@ struct FBSRunOfferExtra
 	FBSMenuColor ProgressColor;
 	/** Cette carte achève la transformation. */
 	bool bCompletes = false;
+	/** Ouverte au Foyer depuis peu, jamais prise encore. */
+	bool bNew = false;
+	/** Épreuve « Face cachée » : seule sa rareté se voit. Sans effet sur la récompense d'un boss. */
+	bool bFaceDown = false;
 };
 
 struct FBSRunOfferView

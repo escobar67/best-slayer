@@ -1185,6 +1185,42 @@ BS_TEST(FBSRunHudScreensTest, "BestSlayer.Interface.ScreensDrawClean")
 }
 
 
+BS_TEST(FBSRunHudFaceDownTest, "BestSlayer.Interface.FaceDownCards")
+{
+	using namespace BSRunHudTestUtil;
+	// Épreuve « Face cachée » : une carte visible, marquée « Nouveau » ; des deux autres, la rareté et rien d'autre
+	const FPlay P(TEXT("fantassin"), {TEXT("lame_aiguisee")});
+	const TArray<FString> Ids = {TEXT("vitalite_epique"), TEXT("recharge_legendaire"), TEXT("puissance_epique")};
+	FBSRunOfferView V = Offer(P, Ids);
+	BS_EQ("trois cartes", V.Cards.Num(), 3);
+	V.Extras[0].bNew = true;
+	for (int32 I = 1; I < 3; ++I) { V.Extras[I].bFaceDown = true; }
+	FRecorder C;
+	BSRunOfferBoard::Paint(C, V);
+	BS_TRUE("écran propre", Fault(C, "hub_partie_cartes_cachees").IsEmpty());
+	BS_TRUE("la première se lit et porte sa marque", C.HasText(V.Cards[0].Name) && C.HasText(TEXT("Nouveau")));
+	for (int32 I = 1; I < 3; ++I)
+	{
+		BS_FALSE("le nom reste caché", C.HasText(V.Cards[I].Name));
+		for (const FString& Line : V.Cards[I].EffectLines) { BS_FALSE("l'effet aussi", C.HasText(Line)); }
+	}
+	BS_TRUE("on dit pourquoi", C.HasText(TEXT("Tu la verras en la prenant.")));
+
+	// Prise, elle se montre ; celle d'un boss ne se cache jamais
+	V.Exit = 0.3f;
+	V.Chosen = 1;
+	FRecorder Taken;
+	BSRunOfferBoard::Paint(Taken, V);
+	BS_TRUE("révélée à la prise", Taken.HasText(V.Cards[1].Name) && !Taken.HasText(V.Cards[2].Name));
+	V.Exit = -1.f;
+	V.Chosen = -1;
+	V.bBoss = true;
+	FRecorder Boss;
+	BSRunOfferBoard::Paint(Boss, V);
+	BS_TRUE("récompense de boss visible", Boss.HasText(V.Cards[1].Name) && Boss.HasText(V.Cards[2].Name));
+	BS_PASS;
+}
+
 BS_TEST(FBSRunHudKeysTest, "BestSlayer.Interface.FirstMatchKeys")
 {
 	using namespace BSRunHudTestUtil;
