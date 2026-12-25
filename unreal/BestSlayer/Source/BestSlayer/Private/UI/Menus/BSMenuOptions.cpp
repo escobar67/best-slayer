@@ -157,8 +157,10 @@ FString BSMenuOptions::HelpOf(const FString& Id)
 		{TEXT("music"), TEXT("Musique des menus, des vagues et des boss.")},
 		{TEXT("effects"), TEXT("Coups, explosions, ennemis et héros.")},
 		{TEXT("ambience"), TEXT("Bruits de fond de l'arène : machines, vent, foule.")},
-		{TEXT("voices"), TEXT("Cris des boss et répliques des personnages.")},
+		{TEXT("voices"), TEXT("Souffles, douleur et cris des héros.")},
 		{TEXT("interface"), TEXT("Sons des menus, des cartes et des ramassages.")},
+		{TEXT("night"), TEXT("Les gros coups baissent, les bruits faibles montent : tout s'entend sans réveiller personne.")},
+		{TEXT("mono"), TEXT("Coups et dangers arrivent pareils aux deux oreilles ; musique et ambiance gardent leur largeur. Les sous-titres donnent la direction.")},
 		{TEXT("profile"), TEXT("« Ce PC » suit la mesure de ta machine. « 60 images/s » coupe les rayons et vise la fluidité.")},
 		{TEXT("measure"), TEXT("Quelques secondes de calcul, image figée, puis les réglages de ce PC se posent tout seuls.")},
 		{TEXT("window"), TEXT("Le plein écran fenêtré laisse passer d'un programme à l'autre sans coupure.")},
@@ -306,8 +308,10 @@ void FBSMenuOptionsScreen::Rebuild()
 		Slide(TEXT("music"), T(TEXT("options.musique")));
 		Slide(TEXT("effects"), T(TEXT("options.effets")));
 		Slide(TEXT("ambience"), FString(TEXT("Ambiance")));
-		// « Voix » : aucune réplique n'existe encore, le réglage reste dans la sauvegarde mais son curseur ne réglerait rien (U11)
+		Slide(TEXT("voices"), FString(TEXT("Voix")));   // souffles et cris des héros (S1) : il règle de nouveau quelque chose
 		Slide(TEXT("interface"), T(TEXT("options.interface")));
+		Switch(TEXT("night"), FString(TEXT("Mode nuit")), Settings.bNight);
+		Switch(TEXT("mono"), FString(TEXT("Son mono")), Settings.bMono);
 	}
 	else if (Tab == 1)
 	{
@@ -740,6 +744,8 @@ void FBSMenuOptionsScreen::OnAdjust(const FBSMenuItem& Item, int32 Step)
 	else if (Is(TEXT("colorblind"))) { Settings.Colorblind = Cycle(Settings.Colorblind, Step, 4); }
 	else if (Is(TEXT("contrast"))) { Settings.bHighContrast = !Settings.bHighContrast; }
 	else if (Is(TEXT("key_art"))) { Settings.KeyArt = Cycle(Settings.KeyArt, Step, 4); }
+	else if (Is(TEXT("night"))) { Settings.bNight = !Settings.bNight; }
+	else if (Is(TEXT("mono"))) { Settings.bMono = !Settings.bMono; }
 	else if (Is(TEXT("captions"))) { Settings.bCaptions = !Settings.bCaptions; }
 	else if (Is(TEXT("hold"))) { Settings.bHoldToggle = !Settings.bHoldToggle; }
 	else if (Is(TEXT("cinematic"))) { Settings.Cinematic = Cycle(Settings.Cinematic, Step, 3); }

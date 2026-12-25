@@ -73,6 +73,9 @@ struct FBSMenuProfile
 	/** Pourquoi elle n'est plus jouable (jeu mis à jour, fichier abîmé) ; vide : jouable. */
 	FString SuspendedWhy;
 	bool CanResume() const { return !Suspended.IsEmpty() && SuspendedWhy.IsEmpty(); }
+	/** Aucune partie finie : l'accueil propose de sous-titrer les sons, sans attendre qu'on trouve l'option. */
+	bool bOfferCaptions = false;
+	bool bCaptions = false;
 	FBSMenuLaunch Last;
 	FBSMenuHearth Hearth;
 	/** Partie de groupe en préparation : tout le contenu est ouvert, le Banc d'épreuve attend une partie solo. */
@@ -84,7 +87,7 @@ enum class EBSMenuHomePhase : uint8 { Main, Hero, Setup, Bench };
 /**
  * Accueil (main_menu.gd) : entrées principales, puis choix du héros en pied, puis réglages de la partie.
  * Événements : « launch » (lire GetLaunch), « resume », « versus » (salon du Débordement), « tutorial », « hub », « court », « credits », « practice »,
- * « options », « bug », « quit » ; au vestiaire du hub, « wear_hero » (Arg : le héros à porter).
+ * « options », « bug », « quit », « captions » (Arg « 1 » ou « 0 ») ; au vestiaire du hub, « wear_hero » (Arg : le héros à porter).
  */
 class BESTSLAYER_API FBSMenuHome : public FBSMenuScreen
 {
@@ -97,6 +100,9 @@ public:
 	void PresetSeed(const FString& Code) { Launch.SeedText = Code; }
 	/** Entrée qui reçoit le focus à l'ouverture : celle par où le joueur était parti. À appeler avant Resize ; inconnue, elle est ignorée. */
 	void StartOn(const FString& Id) { StartId = Id; }
+
+	/** Sous-titres changés ailleurs (options) : la proposition suit. */
+	void SetCaptions(bool bOn);
 
 	EBSMenuHomePhase GetPhase() const { return Phase; }
 	const FBSMenuLaunch& GetLaunch() const { return Launch; }
