@@ -14,6 +14,11 @@ namespace BSLangueLoader
 {
 	/** fr.po suivi de ses ajouts : ce que FBSMenuTexts::ParsePo attend. Vide si fr.po manque. */
 	BESTSLAYER_API FString French();
+	/**
+	 * Langue du PC (« fr-FR ») : celle des menus de Windows. Le format régional (dates, nombres) ne sert que si elle manque :
+	 * un Windows anglais réglé sur la France démarre donc en anglais.
+	 */
+	BESTSLAYER_API FString OfThisPc();
 	/** Affiche le jeu en « fr » ou « en » ; lit les tables au premier appel. */
 	BESTSLAYER_API void Apply(const FString& Language);
 }

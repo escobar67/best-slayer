@@ -487,7 +487,7 @@ FIntPoint UBSSettingsSubsystem::WindowSize()
 
 FString UBSSettingsSubsystem::GetLanguage() const
 {
-	return BSSaveJson::FromUtf8(BSSettingsModel::LanguageOf(Store->Get().Language, BSSaveJson::ToUtf8(FPlatformMisc::GetDefaultLocale())));
+	return BSSaveJson::FromUtf8(BSSettingsModel::LanguageOf(Store->Get().Language, BSSaveJson::ToUtf8(BSLangueLoader::OfThisPc())));
 }
 
 void UBSSettingsSubsystem::ApplyVideo()

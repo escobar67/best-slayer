@@ -4,6 +4,7 @@
 #include "Core/BSLangue.h"
 #include "Data/BSGamePaths.h"
 #include "HAL/FileManager.h"
+#include "HAL/PlatformMisc.h"
 #include "Misc/FileHelper.h"
 
 namespace BSLangueLoaderDetail
@@ -33,6 +34,12 @@ namespace BSLangueLoaderDetail
 FString BSLangueLoader::French()
 {
 	return BSLangueLoaderDetail::ReadAll(BSGamePaths::Asset(TEXT("i18n/fr.po")), BSGamePaths::Project(TEXT("Data/reglages/i18n/fr")));
+}
+
+FString BSLangueLoader::OfThisPc()
+{
+	const FString Menus = FPlatformMisc::GetDefaultLanguage();
+	return Menus.IsEmpty() ? FPlatformMisc::GetDefaultLocale() : Menus;
 }
 
 void BSLangueLoader::Apply(const FString& Language)

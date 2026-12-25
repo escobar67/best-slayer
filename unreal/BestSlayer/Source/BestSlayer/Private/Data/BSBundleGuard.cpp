@@ -97,7 +97,7 @@ void UBSBundleGuard::Initialize(FSubsystemCollectionBase& Collection)
 	}
 	for (const FString& Line : Report.Missing) { UE_LOG(LogBestSlayer, Error, TEXT("Livraison : %s manque."), *Line); }
 	// Les options ne sont pas encore lues : le message suit la langue du PC
-	BSLangueLoader::Apply(BSSaveJson::FromUtf8(BSSettingsModel::LanguageOf(0, BSSaveJson::ToUtf8(FPlatformMisc::GetDefaultLocale()))));
+	BSLangueLoader::Apply(BSSaveJson::FromUtf8(BSSettingsModel::LanguageOf(0, BSSaveJson::ToUtf8(BSLangueLoader::OfThisPc()))));
 	if (!FApp::IsUnattended())
 	{
 		FPlatformMisc::MessageBoxExt(EAppMsgType::Ok, *Report.PlayerText(ReportPath()), TEXT("Best Slayer"));
