@@ -178,9 +178,11 @@ void FBSMenuPage::Tick(float Dt, bool bInstant)
 
 void FBSMenuScreen::Resize(float NewWidth)
 {
-	if (NewWidth > 0.f && (FMath::Abs(NewWidth - Width) > 0.5f || Page.Items.Num() == 0))
+	const float Scale = BSComfort::Get().TextScale;
+	if (NewWidth > 0.f && (FMath::Abs(NewWidth - Width) > 0.5f || Page.Items.Num() == 0 || Scale != LaidScale))
 	{
 		Width = NewWidth;
+		LaidScale = Scale;
 		Rebuild();
 		LayoutConfirm();
 	}

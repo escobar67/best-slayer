@@ -106,7 +106,7 @@ FBSMenuSettings BSMenuOptions::Clamp(const FBSMenuSettings& In)
 	S.Colorblind = FMath::Clamp(S.Colorblind, 0, 3);
 	S.Cinematic = FMath::Clamp(S.Cinematic, 0, 2);
 	S.TextScale = FMath::Clamp(S.TextScale, BSComfort::TextMin, BSComfort::TextMax);
-	S.KeyArt = FMath::Clamp(S.KeyArt, 0, 2);
+	S.KeyArt = FMath::Clamp(S.KeyArt, 0, 3);
 	S.GameSpeed = FMath::Clamp(S.GameSpeed, 0.8f, 1.f);
 	S.LockMode = FMath::Clamp(S.LockMode, 0, 2);
 	S.MouseSensitivity = FMath::Clamp(S.MouseSensitivity, 0.1f, 3.f);
@@ -386,7 +386,7 @@ void FBSMenuOptionsScreen::Rebuild()
 		Head(TEXT("Lire"));
 		Slide(TEXT("text_scale"), FString(TEXT("Taille des textes")));
 		Switch(TEXT("contrast"), FString(TEXT("Contraste élevé")), Settings.bHighContrast);
-		const FString Arts[] = {FString(TEXT("Selon la manette")), FString(TEXT("Xbox")), FString(TEXT("PlayStation"))};
+		const FString Arts[] = {FString(TEXT("Selon la manette")), FString(TEXT("Xbox")), FString(TEXT("PlayStation")), FString(TEXT("Switch"))};
 		Pick(TEXT("key_art"), FString(TEXT("Boutons affichés")), Arts[Settings.KeyArt]);
 		Slide(TEXT("hud_scale"), T(TEXT("options.hud_scale")));
 		Slide(TEXT("hud_opacity"), T(TEXT("options.hud_opacity")));
@@ -684,7 +684,7 @@ void FBSMenuOptionsScreen::OnAdjust(const FBSMenuItem& Item, int32 Step)
 	else if (Is(TEXT("quality"))) { Settings.Quality = Cycle(Settings.Quality, Step, 4); }
 	else if (Is(TEXT("colorblind"))) { Settings.Colorblind = Cycle(Settings.Colorblind, Step, 4); }
 	else if (Is(TEXT("contrast"))) { Settings.bHighContrast = !Settings.bHighContrast; }
-	else if (Is(TEXT("key_art"))) { Settings.KeyArt = Cycle(Settings.KeyArt, Step, 3); }
+	else if (Is(TEXT("key_art"))) { Settings.KeyArt = Cycle(Settings.KeyArt, Step, 4); }
 	else if (Is(TEXT("captions"))) { Settings.bCaptions = !Settings.bCaptions; }
 	else if (Is(TEXT("hold"))) { Settings.bHoldToggle = !Settings.bHoldToggle; }
 	else if (Is(TEXT("cinematic"))) { Settings.Cinematic = Cycle(Settings.Cinematic, Step, 3); }
@@ -800,9 +800,9 @@ void FBSMenuOptionsScreen::OnPaint(IBSMenuCanvas& C) const
 		for (const FBSMenuCommand& Cmd : StartCommands)
 		{
 			C.Box({X, Y + 51.f, RowW, 1.f}, Steel.WithA(0.12f));
-			C.Text(X + 24.f, Y + 38.f, Cmd.Action, BSMenuDraw::Body(21.f));
-			BSKeyGlyph::Draw(C, X + RowW * 0.42f, Y + 31.f, Cmd.Keys, 33.f, 1.f, BSKeyGlyph::EPad::No);
-			BSKeyGlyph::Draw(C, X + RowW * 0.74f, Y + 31.f, Cmd.Pad, 33.f, 1.f, BSKeyGlyph::EPad::Yes);
+			C.Text(X + 24.f, Y + 34.f, Cmd.Action, BSMenuDraw::Body(21.f));
+			BSKeyGlyph::Draw(C, X + RowW * 0.42f, Y + 26.f, Cmd.Keys, BSMenuDraw::KeyHeight(C), 1.f, BSKeyGlyph::EPad::No);
+			BSKeyGlyph::Draw(C, X + RowW * 0.74f, Y + 26.f, Cmd.Pad, BSMenuDraw::KeyHeight(C), 1.f, BSKeyGlyph::EPad::Yes);
 			Y += 52.f;
 		}
 	}

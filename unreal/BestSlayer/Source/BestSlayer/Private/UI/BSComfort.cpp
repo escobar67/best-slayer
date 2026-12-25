@@ -29,17 +29,39 @@ float BSComfort::Pace(double Setting, bool bAlone)
 	return bAlone ? FMath::Clamp(static_cast<float>(Setting), 0.8f, 1.f) : 1.f;
 }
 
+namespace BSComfortDetail
+{
+	template <int32 N>
+	bool HasWord(const FString& Device, const TCHAR* const (&Words)[N])
+	{
+		for (const TCHAR* Word : Words)
+		{
+			if (Device.Contains(Word)) { return true; }
+		}
+		return false;
+	}
+}
+
 bool BSComfort::IsSony()
 {
 	const EBSKeyArt Art = Get().KeyArt;
-	return Art == EBSKeyArt::PlayStation || (Art != EBSKeyArt::Xbox && Get().bSonyPad);
+	return Art == EBSKeyArt::PlayStation || (Art == EBSKeyArt::Auto && Get().bSonyPad);
+}
+
+bool BSComfort::IsSwitch()
+{
+	const EBSKeyArt Art = Get().KeyArt;
+	return Art == EBSKeyArt::Switch || (Art == EBSKeyArt::Auto && Get().bSwitchPad && !Get().bSonyPad);
 }
 
 bool BSComfort::IsSonyName(const FString& Device)
 {
-	for (const TCHAR* Word : {TEXT("DualSense"), TEXT("DualShock"), TEXT("PS4"), TEXT("PS5"), TEXT("PlayStation"), TEXT("Sony")})
-	{
-		if (Device.Contains(Word)) { return true; }
-	}
-	return false;
+	static const TCHAR* const Words[] = {TEXT("DualSense"), TEXT("DualShock"), TEXT("PS4"), TEXT("PS5"), TEXT("PlayStation"), TEXT("Sony")};
+	return BSComfortDetail::HasWord(Device, Words);
+}
+
+bool BSComfort::IsSwitchName(const FString& Device)
+{
+	static const TCHAR* const Words[] = {TEXT("Nintendo"), TEXT("Switch"), TEXT("Joy-Con"), TEXT("Pro Controller")};
+	return BSComfortDetail::HasWord(Device, Words);
 }

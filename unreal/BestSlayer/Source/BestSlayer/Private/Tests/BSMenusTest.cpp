@@ -435,7 +435,7 @@ namespace BSMenusTestUtil
 		return R.MissingImages.Num() > 0 ? FString(TEXT("image absente : ")) + R.MissingImages[0] : FString();
 	}
 
-	inline FString PaintFlaws(const FBSMenuScreen& S, const char* Name, float Width = 1920.f)
+	inline FString PaintFlaws(FBSMenuScreen& S, const char* Name, float Width = 1920.f)
 	{
 		FRecorder R(Width);
 		S.Paint(R);
@@ -448,9 +448,11 @@ namespace BSMenusTestUtil
 			FBSComfort Now = Was;
 			Now.TextScale = BSComfort::TextMax;
 			BSComfort::Set(Now);
+			S.Resize(Width);
 			FRecorder Far(Width);
 			S.Paint(Far);
 			BSComfort::Set(Was);
+			S.Resize(Width);
 			Far.Save(TCHAR_TO_UTF8(*(FString(Name) + FString(TEXT("_150")))));
 			Flaw = Flaws(Far);
 			const auto Mean = [](const FRecorder& One)

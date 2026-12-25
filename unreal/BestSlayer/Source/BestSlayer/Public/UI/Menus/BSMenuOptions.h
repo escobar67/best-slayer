@@ -59,7 +59,7 @@ struct FBSMenuSettings
 	/** Taille de tous les textes, 1 à 1,5. */
 	float TextScale = 1.f;
 	bool bHighContrast = false;
-	/** Dessin des boutons : 0 selon la manette, 1 Xbox, 2 PlayStation (EBSKeyArt). */
+	/** Dessin des boutons : 0 selon la manette, 1 Xbox, 2 PlayStation, 3 Switch (EBSKeyArt). */
 	int32 KeyArt = 0;
 	/** Attaque et fiche : un appui les garde tenues, le suivant les relâche. */
 	bool bHoldToggle = false;

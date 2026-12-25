@@ -204,6 +204,8 @@ protected:
 	FBSMenuPage Page;
 	FBSMenuConfirm Confirm;
 	float Width = 1920.f;
+	/** Taille de texte pour laquelle les places sont calculées. */
+	float LaidScale = 1.f;
 	float Time = 0.f;
 
 	/** Reconstruit les éléments (taille, état ou périphérique changés). */

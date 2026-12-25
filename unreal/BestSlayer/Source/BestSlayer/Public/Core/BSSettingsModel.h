@@ -249,7 +249,7 @@ namespace BSSettingsModel
 		V.Number("gameplay", "ui_scale", S.UiScale, 0.9, 1.6);
 		V.Number("gameplay", "text_scale", S.TextScale, 1.0, 1.5);
 		V.Flag("gameplay", "high_contrast", S.bHighContrast);
-		V.Choice("gameplay", "key_art", S.KeyArt, {"auto", "xbox", "playstation"});
+		V.Choice("gameplay", "key_art", S.KeyArt, {"auto", "xbox", "playstation", "switch"});
 		V.Flag("gameplay", "hold_toggle", S.bHoldToggle);
 		V.Flag("gameplay", "sound_captions", S.bCaptions);
 		V.Number("gameplay", "game_speed", S.GameSpeed, 0.8, 1.0);

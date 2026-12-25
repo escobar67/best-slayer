@@ -46,14 +46,16 @@ namespace BSKeyGlyphDetail
 		const TCHAR* const Faces[] = {TEXT("A"), TEXT("B"), TEXT("X"), TEXT("Y")};
 		for (int32 I = 0; I < 4 && bPad; ++I)
 		{
-			if (Is(Faces[I])) { G.Shape = EShape::Face; G.Face = I; G.Mark = Name; return G; }
+			// La Switch grave B en bas et A à droite : la lettre suit la place du bouton
+			if (Is(Faces[I])) { G.Shape = EShape::Face; G.Face = I; G.Mark = BSComfort::IsSwitch() ? FString(Faces[I ^ 1]) : Name; return G; }
 		}
 		if (Is(TEXT("LB")) || Is(TEXT("RB"))) { G.Shape = EShape::Bumper; }
 		if (Is(TEXT("LT")) || Is(TEXT("RT"))) { G.Shape = EShape::Trigger; }
 		if (G.Shape == EShape::Bumper || G.Shape == EShape::Trigger)
 		{
 			G.Side = Name.StartsWith(TEXT("L")) ? -1 : 1;
-			G.Mark = bSony ? FString(G.Side < 0 ? TEXT("L") : TEXT("R")) + (G.Shape == EShape::Bumper ? TEXT("1") : TEXT("2")) : Name;
+			const FString Side = G.Side < 0 ? TEXT("L") : TEXT("R");
+			G.Mark = bSony ? Side + (G.Shape == EShape::Bumper ? TEXT("1") : TEXT("2")) : (BSComfort::IsSwitch() ? (G.Shape == EShape::Bumper ? Side : FString(TEXT("Z")) + Side) : Name);
 			return G;
 		}
 		if (Is(TEXT("L3")) || Is(TEXT("R3")) || Name.StartsWith(TEXT("Stick")))
@@ -204,7 +206,7 @@ namespace BSKeyGlyphDetail
 		Closed(C, {Pt(-B, -A), Pt(B, -A), Pt(B, -B), Pt(A, -B), Pt(A, B), Pt(B, B), Pt(B, A), Pt(-B, A), Pt(-B, B), Pt(-A, B), Pt(-A, -B), Pt(-B, -B)}, 1.4f, Rim);
 	}
 
-	/** Vue (deux fenêtres) ou Menu (trois barres) ; sur PlayStation, Créer (trois rayons) et Options (barres hautes). */
+	/** Vue (deux fenêtres) ou Menu (trois barres) ; sur PlayStation, Créer (trois rayons) et Options ; sur Switch, « − » et « + ». */
 	void Small(IBSMenuCanvas& C, const FGlyph& G, float X, float MidY, float H)
 	{
 		const bool bSony = BSComfort::IsSony();
@@ -212,15 +214,26 @@ namespace BSKeyGlyphDetail
 		const float T = FMath::Max(H * 0.06f, 1.5f);
 		if (bSony)
 		{
-			const TArray<FBSMenuPoint> Pill = Plate({O.X - H * 0.24f, MidY - H * 0.12f, H * 0.48f, H * 0.62f}, H * 0.16f);
+			// Une pastille haute, comme sur la manette ; le signe la remplit pour se lire à 33 px
+			const TArray<FBSMenuPoint> Pill = Plate({O.X - H * 0.36f, MidY - H * 0.48f, H * 0.72f, H * 0.96f}, H * 0.22f);
 			C.Poly(Pill, Steel);
 			Closed(C, Pill, 1.4f, Rim);
+			const float Bold = FMath::Max(H * 0.09f, 2.6f);
 			for (int32 I = -1; I <= 1; ++I)
 			{
-				const float Dx = static_cast<float>(I) * H * 0.2f;
-				if (G.Shape == EShape::View) { C.Stroke({{O.X + Dx * 0.7f, MidY - H * 0.24f}, {O.X + Dx * 1.3f, MidY - H * 0.46f}}, T, Ivory); }
-				else { C.Stroke({{O.X - H * 0.2f, MidY - H * (0.28f + 0.1f * static_cast<float>(I + 1))}, {O.X + H * 0.2f, MidY - H * (0.28f + 0.1f * static_cast<float>(I + 1))}}, T * 0.8f, Ivory); }
+				const float S = static_cast<float>(I);
+				if (G.Shape == EShape::View) { C.Stroke({{O.X + S * H * 0.09f, MidY + H * 0.16f}, {O.X + S * H * 0.21f, MidY - H * (I == 0 ? 0.26f : 0.18f)}}, Bold, Ivory); }
+				else { C.Stroke({{O.X - H * 0.19f, MidY + S * H * 0.19f}, {O.X + H * 0.19f, MidY + S * H * 0.19f}}, Bold, Ivory); }
 			}
+			return;
+		}
+		if (BSComfort::IsSwitch())
+		{
+			C.Circle(O, H * 0.5f, 0.f, Steel);
+			C.Circle(O, H * 0.5f - 0.7f, 1.4f, Rim);
+			const float Bold = FMath::Max(H * 0.11f, 3.f);
+			C.Box({O.X - H * 0.24f, MidY - Bold * 0.5f, H * 0.48f, Bold}, Ivory);
+			if (G.Shape == EShape::Menu) { C.Box({O.X - Bold * 0.5f, MidY - H * 0.24f, Bold, H * 0.48f}, Ivory); }
 			return;
 		}
 		C.Circle(O, H * 0.5f, 0.f, Steel);
@@ -404,12 +417,13 @@ void BSKeyGlyph::Draw(IBSMenuCanvas& C, float X, float MidY, const FString& Name
 
 FString BSKeyGlyph::Spoken(const FString& Name, EPad Pad)
 {
-	if (!BSKeyGlyphDetail::IsPad(Pad) || !BSComfort::IsSony()) { return Name; }
-	const TCHAR* const Pairs[][2] = {{TEXT("A"), TEXT("Croix")}, {TEXT("B"), TEXT("Rond")}, {TEXT("X"), TEXT("Carré")}, {TEXT("Y"), TEXT("Triangle")},
-		{TEXT("LB"), TEXT("L1")}, {TEXT("RB"), TEXT("R1")}, {TEXT("LT"), TEXT("L2")}, {TEXT("RT"), TEXT("R2")}, {TEXT("Vue"), TEXT("Créer")}, {TEXT("Start"), TEXT("Options")}};
+	if (!BSKeyGlyphDetail::IsPad(Pad) || (!BSComfort::IsSony() && !BSComfort::IsSwitch())) { return Name; }
+	const TCHAR* const Pairs[][3] = {{TEXT("A"), TEXT("Croix"), TEXT("B")}, {TEXT("B"), TEXT("Rond"), TEXT("A")}, {TEXT("X"), TEXT("Carré"), TEXT("Y")},
+		{TEXT("Y"), TEXT("Triangle"), TEXT("X")}, {TEXT("LB"), TEXT("L1"), TEXT("L")}, {TEXT("RB"), TEXT("R1"), TEXT("R")}, {TEXT("LT"), TEXT("L2"), TEXT("ZL")},
+		{TEXT("RT"), TEXT("R2"), TEXT("ZR")}, {TEXT("Vue"), TEXT("Créer"), TEXT("−")}, {TEXT("Start"), TEXT("Options"), TEXT("+")}};
 	for (const auto& One : Pairs)
 	{
-		if (Name == FString(One[0])) { return FString(One[1]); }
+		if (Name == FString(One[0])) { return FString(One[BSComfort::IsSony() ? 1 : 2]); }
 	}
 	return Name;
 }

@@ -62,7 +62,7 @@ namespace BSSettingsSubsystemDetail
 		FBSComfort Out = BSComfort::Get();
 		Out.TextScale = Now.TextScale;
 		Out.bContrast = Now.bHighContrast;
-		Out.KeyArt = static_cast<EBSKeyArt>(FMath::Clamp(Now.KeyArt, 0, 2));
+		Out.KeyArt = static_cast<EBSKeyArt>(FMath::Clamp(Now.KeyArt, 0, 3));
 		Out.bHoldToggle = Now.bHoldToggle;
 		static const float LatchS = []
 		{
@@ -85,8 +85,10 @@ namespace BSSettingsSubsystemDetail
 		if (Name.Contains(TEXT("Keyboard")) || Name.Contains(TEXT("Mouse"))) { return; } // la manette posée garde ses dessins
 		FBSComfort Out = BSComfort::Get();
 		const bool bSony = BSComfort::IsSonyName(Name);
-		if (Out.bSonyPad == bSony) { return; }
+		const bool bSwitch = BSComfort::IsSwitchName(Name);
+		if (Out.bSonyPad == bSony && Out.bSwitchPad == bSwitch) { return; }
 		Out.bSonyPad = bSony;
+		Out.bSwitchPad = bSwitch;
 		BSComfort::Set(Out);
 	}
 

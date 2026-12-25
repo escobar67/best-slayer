@@ -278,14 +278,23 @@ int32 FBSTextFit::Solve()
 		}
 		if (!Inside(Now[I], Screen, 2.f) || bAstride) { Wrong.Add(L.Text); }
 	}
+	// Deux textes d'une même ligne gardent une espace entre eux, s'ils l'avaient : « Maîtrise » et « Rang 3 » ne se collent pas
+	const auto Near = [this, &Base, &Now](int32 I, int32 J)
+	{
+		if (FMath::Abs(Lines[I].Y - Lines[J].Y) > 12.f) { return Touch(Now[I], Now[J], 0.f); }
+		const float Home = FMath::Max(Base[I].X - Base[J].Right(), Base[J].X - Base[I].Right());
+		const float Word = FMath::Clamp(FMath::Min(Home, 0.45f * FMath::Min(Lines[I].Style.Px * Lines[I].K, Lines[J].Style.Px * Lines[J].K)), 0.f, 18.f);
+		const FBSMenuRect Wide{Now[J].X - Word, Now[J].Y, Now[J].W + 2.f * Word, Now[J].H};
+		return Touch(Now[I], Wide, 0.f);
+	};
 	// 2. Les textes entre eux : le plus agrandi des deux cède
 	for (int32 I = 0; I < Lines.Num(); ++I)
 	{
 		if (Quiet(Lines[I])) { continue; }
 		for (int32 J = I + 1; J < Lines.Num(); ++J)
 		{
-			if (Quiet(Lines[J]) || !Touch(Now[I], Now[J], 0.f)) { continue; }
-			while (Touch(Now[I], Now[J], 0.f) && (Lines[I].K > 1.f || Lines[J].K > 1.f))
+			if (Quiet(Lines[J]) || !Near(I, J)) { continue; }
+			while (Near(I, J) && (Lines[I].K > 1.f || Lines[J].K > 1.f))
 			{
 				const int32 Yield = Lines[I].K >= Lines[J].K ? I : J;
 				Lay(Lines[Yield], FMath::Max(Lines[Yield].K - Step, 1.f));

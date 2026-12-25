@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 
 /** Dessin des boutons : celui de la manette branchée, ou choisi dans les options. Clavier ou manette : toujours la dernière entrée. */
-enum class EBSKeyArt : uint8 { Auto, Xbox, PlayStation };
+enum class EBSKeyArt : uint8 { Auto, Xbox, PlayStation, Switch };
 
 /**
  * Confort de lecture choisi par le joueur, SANS moteur. Menus, HUD et JcJ le lisent au moment de dessiner : une option
@@ -18,6 +18,8 @@ struct FBSComfort
 	EBSKeyArt KeyArt = EBSKeyArt::Auto;
 	/** Manette branchée de la famille PlayStation (lue du matériel) : sert au choix Auto. */
 	bool bSonyPad = false;
+	/** Manette branchée de la famille Switch. */
+	bool bSwitchPad = false;
 	/** « Appuyer » au lieu de « Maintenir », et durée d'appui qui accroche une attaque tenue (s). */
 	bool bHoldToggle = false;
 	float HoldLatchS = 0.3f;
@@ -43,4 +45,7 @@ namespace BSComfort
 	BESTSLAYER_API bool IsSony();
 	/** Le nom que donne le système à une manette (« DualSense », « PS5 Controller »…) est-il de la famille PlayStation ? */
 	BESTSLAYER_API bool IsSonyName(const FString& Device);
+	/** Lettres de la Switch : A et B, X et Y y sont échangés, « − » et « + » ouvrent les menus. */
+	BESTSLAYER_API bool IsSwitch();
+	BESTSLAYER_API bool IsSwitchName(const FString& Device);
 }

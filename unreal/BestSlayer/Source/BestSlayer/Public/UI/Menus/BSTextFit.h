@@ -40,16 +40,32 @@ public:
 		float Spread = -1.f;
 		int32 Faults = 0;
 		int32 Texts = 0;
+		/** Réglages et largeur d'écran jugés : s'ils changent, on rejuge tout. */
+		float Scale = 0.f;
+		float W = 0.f;
+		bool bContrast = false;
+		/** Dessins depuis le dernier jugement. */
+		int32 Age = 0;
 	};
+	/** Textes serrés : on regarde de temps en temps si la place est revenue. */
+	static constexpr int32 RetryAfter = 90;
 
 	/**
 	 * Dessine Paint(surface) avec les réglages de confort du moment, au plus grand écartement qui ne crée aucune faute de
-	 * plus que la mise en page d'origine. Rejugé seulement quand l'écran change.
+	 * plus que la mise en page d'origine. Rejugé quand l'écran ou l'option change, et
+	 * de temps en temps tant que les textes sont serrés.
 	 */
 	template <typename TPaint>
 	static void Run(IBSMenuCanvas& Canvas, float InTextScale, bool bInContrast, FMemory& Kept, TPaint&& Paint)
 	{
-		if (Kept.Spread >= 0.f)
+		if (Kept.Scale != InTextScale || Kept.bContrast != bInContrast || Kept.W != Canvas.Width())
+		{
+			Kept = FMemory();
+			Kept.Scale = InTextScale;
+			Kept.bContrast = bInContrast;
+			Kept.W = Canvas.Width();
+		}
+		if (Kept.Spread >= 0.f && (Kept.Spread >= 1.f || ++Kept.Age < RetryAfter))
 		{
 			FBSTextFit Same(Canvas, InTextScale, bInContrast, Kept.Spread);
 			Paint(static_cast<IBSMenuCanvas&>(Same));
@@ -59,6 +75,7 @@ public:
 				return;
 			}
 		}
+		Kept.Age = 0;
 		FBSTextFit Plain(Canvas, InTextScale, bInContrast, 0.f);
 		Paint(static_cast<IBSMenuCanvas&>(Plain));
 		Kept.Faults = Plain.Solve();
