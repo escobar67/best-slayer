@@ -40,7 +40,7 @@ namespace BSNemesis
 	/** Vague de son retour : la moitié de celle de la mort, arrondie au-dessus, dans les bornes des réglages. */
 	inline int32 ReturnWave(int32 FallWave, const FBSSaveValue& Cfg)
 	{
-		const int32 First = std::max(Whole(Cfg["vague_min"], 3), 1);
+		const int32 First = std::max(Whole(Cfg["vague_min"], 5), 1);
 		return std::clamp((FallWave + 1) / 2, First, std::max(Whole(Cfg["vague_max"], 10), First));
 	}
 

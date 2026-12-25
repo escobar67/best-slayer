@@ -65,6 +65,10 @@ private:
 	};
 
 	void FindBodies(const UBSAudioSubsystem& Audio);
+	/** Un point est-il devant ma caméra. */
+	bool Seen(const FVector& At) const;
+	/** Ennemis vivants qui marchent plus près de moi que ce point. */
+	int32 CloserFoes(const FVector& At) const;
 	void TickBody(UBSAudioSubsystem& Audio, FHeardBody& Body, float Dt);
 	void TickHero(UBSAudioSubsystem& Audio, FHeardBody& Body, float Dt);
 	void TickShots(UBSAudioSubsystem& Audio, const ACharacter& Hero, float Dt);

@@ -300,9 +300,10 @@ int main(int Argc, char** Argv)
 		[&] { DrawBody(Reaper, FVector(700, -200, 0)); }});
 	// Ton bourreau : la carte volée au bout de son fil, dans la foule, puis rendue à sa mort
 	const FVector ThiefAt(330, 60, 0), ThiefTop(0, 0, 205);
+	const FLinearColor ThiefTint(0.367f, 0.105f, 1.f); // super rare, #a35bff
 	const auto ThiefDraw = [&](FBSVfxMesh& G, FBSVfxMesh& D) {
-		if (TimeS < 1.f) { BSNemesisFx::Held(G, D, BSNemesisFx::Aloft(ThiefAt + ThiefTop, FVector(-260, 60, 0), TimeS), ThiefAt + FVector(0, 28, 148), View0()); }
-		else { BSNemesisFx::Freed(G, D, ThiefAt + ThiefTop + FVector(0, 0, BSNemesisFx::LiftCm), Hero + FVector(0, 0, 115), TimeS - 1.f, View0()); } };
+		if (TimeS < 1.f) { BSNemesisFx::Held(G, D, BSNemesisFx::Aloft(ThiefAt + ThiefTop, FVector(-260, 60, 0), TimeS), ThiefAt + FVector(0, 28, 148), ThiefTint, View0()); }
+		else { BSNemesisFx::Freed(G, D, ThiefAt + ThiefTop + FVector(0, 0, BSNemesisFx::LiftCm), Hero + FVector(0, 0, 115), TimeS - 1.f, ThiefTint, View0()); } };
 	Shots.push_back({"bourreau", {.4f, 1.12f, 1.5f, 1.72f}, {}, ThiefDraw, [&] { if (TimeS < 1.f) { DrawBody(Reaper, ThiefAt); } }});
 	Shots.push_back({"bourreau_foule", {.4f, 1.12f, 1.5f, 1.72f}, {}, ThiefDraw,
 		[&] { for (size_t I = 5; I < Crowd.size(); ++I) { DrawBody(Reaper, Crowd[I]); } if (TimeS < 1.f) { DrawBody(Reaper, ThiefAt); } }});

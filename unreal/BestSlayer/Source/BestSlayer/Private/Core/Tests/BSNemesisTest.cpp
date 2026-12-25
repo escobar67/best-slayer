@@ -80,7 +80,7 @@ BS_TEST(FBSNemesisPlace, "BestSlayer.Bourreau.LaPlaceAuProfil")
 	Again.bByNemesis = true;
 	BS_EQ("deux fois", P.Play(EBSMatchResult::Lost, Again).Beaten, 2);
 	Plan = P.Store.NemesisPlan();
-	BS_TRUE("la carte n'a pas changé", Plan.Card == TEXT("oeil_chasseur") && Plan.Times == 2 && Plan.Wave == 3);
+	BS_TRUE("la carte n'a pas changé", Plan.Card == TEXT("oeil_chasseur") && Plan.Times == 2 && Plan.Wave == 5);
 
 	// Un autre prend la place
 	BS_EQ("un nouveau repart à un", P.Play(EBSMatchResult::Lost, DeathBy("volant", 14, "frenesie")).Beaten, 1);
@@ -107,8 +107,8 @@ BS_TEST(FBSNemesisPlace, "BestSlayer.Bourreau.LaPlaceAuProfil")
 BS_TEST(FBSNemesisBounds, "BestSlayer.Bourreau.VagueDeRetour")
 {
 	const FBSSaveValue Cfg = Rules();
-	BS_EQ("jamais avant 3", BSNemesis::ReturnWave(3, Cfg), 3);
-	BS_EQ("arrondi au-dessus", BSNemesis::ReturnWave(9, Cfg), 5);
+	BS_EQ("jamais avant 5", BSNemesis::ReturnWave(3, Cfg), 5);
+	BS_EQ("arrondi au-dessus", BSNemesis::ReturnWave(13, Cfg), 7);
 	BS_EQ("jamais après 10", BSNemesis::ReturnWave(40, Cfg), 10);
 	// Sans le réglage, rien ne bouge
 	FBSSaveValue Profile = FBSSaveValue::Object();
@@ -192,6 +192,80 @@ BS_TEST(FBSNemesisOffer, "BestSlayer.Bourreau.LaCarteRendue")
 	BS_PASS;
 }
 
+BS_TEST(FBSNemesisOwnDice, "BestSlayer.Bourreau.HasardAPart")
+{
+	// La revanche et sa relance ne changent aucune carte des offres d'après, ni celles d'une relance
+	const auto After = [](uint64 Seed, bool bPayback, int32 Turns)
+	{
+		FBSRunProgression Run(Cards());
+		Run.Begin(Seed, TEXT("complete"));
+		Run.AddPlayer(1, TEXT("severe"));
+		Run.RerollState().SetRemaining(1, 9);
+		if (bPayback)
+		{
+			const int32 Id = Run.OpenOffer(1, true, 0, TEXT("super_rare"), TEXT("oeil_chasseur"));
+			for (int32 Turn = 0; Turn < Turns; ++Turn) { Run.Reroll(1, Id); }
+		}
+		FString Out;
+		for (int32 Level = 2; Level < 12; ++Level)
+		{
+			const int32 Id = Run.OpenOffer(1, Level % 4 == 0, Level);
+			for (const FBSItemDef& One : Run.Offers().Find(Id)->Cards) { Out += One.Id + TEXT(" "); }
+			if (Level == 5)
+			{
+				Run.Reroll(1, Id);
+				for (const FBSItemDef& One : Run.Offers().Find(Id)->Cards) { Out += One.Id + TEXT(" "); }
+			}
+		}
+		return Out;
+	};
+	for (uint64 Seed = 1; Seed <= 12; ++Seed)
+	{
+		const FString Plain = After(Seed, false, 0);
+		BS_TRUE("mêmes cartes ensuite", !Plain.IsEmpty() && Plain == After(Seed, true, 0) && Plain == After(Seed, true, 2));
+	}
+	// Suspendue entre deux relances, puis relue du disque : les mêmes cartes que sans coupure
+	const auto Broken = [](uint64 Seed, bool bCut)
+	{
+		FBSRunProgression First(Cards());
+		First.Begin(Seed, TEXT("complete"));
+		First.AddPlayer(1, TEXT("severe"));
+		First.RerollState().SetRemaining(1, 9);
+		const auto Open = [](FBSRunProgression& Run) { return Run.OpenOffer(1, true, 0, TEXT("super_rare"), TEXT("oeil_chasseur")); };
+		First.Reroll(1, Open(First));
+		FBSRunProgression Second(Cards());
+		if (bCut)
+		{
+			FBSRunSave Out, In;
+			First.FillSave(1, Out);
+			if (!BSRunSave::Decode(BSRunSave::Encode(Out), In)) { return FString(); }
+			Second.Begin(Seed + 1000, TEXT("complete"));
+			Second.AddPlayer(1, TEXT("severe"));
+			Second.Resume(1, In);
+			Second.RerollState().SetRemaining(1, 8);
+		}
+		FBSRunProgression& Run = bCut ? Second : First;
+		FString Said;
+		const int32 Back = Open(Run);
+		const int32 Plain = Run.OpenOffer(1, false, 3);
+		for (const int32 Id : {Back, Plain})
+		{
+			for (int32 Turn = 0; Turn < 2; ++Turn)
+			{
+				for (const FBSItemDef& One : Run.Offers().Find(Id)->Cards) { Said += One.Id + TEXT(" "); }
+				if (Turn == 0) { Run.Reroll(1, Id); }
+			}
+		}
+		return Said;
+	};
+	for (uint64 Seed = 1; Seed <= 12; ++Seed)
+	{
+		const FString Whole = Broken(Seed, false);
+		BS_TRUE("reprise : même revanche, même relance, mêmes offres", !Whole.IsEmpty() && Whole == Broken(Seed, true));
+	}
+	BS_PASS;
+}
+
 BS_TEST(FBSNemesisWords, "BestSlayer.Bourreau.CeQuIlDit")
 {
 	const FBSSaveValue Cfg = Rules();
@@ -208,8 +282,14 @@ BS_TEST(FBSNemesisWords, "BestSlayer.Bourreau.CeQuIlDit")
 		BS_TRUE("et son départ", BSLangue::Show(BSNemesisLines::Escapes(Plan)).Contains(TEXT("Frénésie")));
 	}
 	FBSNemesisPlan Odd;
-	Odd.TypeId = TEXT("inconnu");
+	Odd.TypeId = TEXT("tank");
+	Odd.CardName = TEXT("Frénésie");
 	FString Rule;
+	// Seul nouveau de la vague : une ligne à lui, et comment le battre plutôt que la carte
+	BS_TRUE("seul nouveau", BSNemesisLines::Prowls(Odd, Rule, TEXT("tank")).Contains(TEXT("Tank")) && Rule.Contains(TEXT("passe dans son dos")) && !Rule.Contains(TEXT("Frénésie")));
+	BS_TRUE("un autre est nouveau : il redit la carte", !BSNemesisLines::Prowls(Odd, Rule, TEXT("volant")).IsEmpty() && Rule.Contains(TEXT("Frénésie")));
+	BS_TRUE("carte au maximum : on ne promet pas de la reprendre", !BSLangue::Show(BSNemesisLines::Avenged(Odd, true)).Contains(TEXT("Reprends")));
+	Odd.TypeId = TEXT("inconnu");
 	BS_TRUE("type sans nom : la pause se tait", BSNemesisLines::Prowls(Odd, Rule).IsEmpty() && Rule.IsEmpty());
 	BS_PASS;
 }
@@ -228,16 +308,16 @@ BS_TEST(FBSNemesisPicture, "BestSlayer.Bourreau.LaCarteVolee")
 	BS_TRUE("au-dessus de l'étiquette (45 cm, 26 de haut)", Still.Z - BSNemesisFx::HalfHeightCm - Head.Z > 45.0 + 13.0);
 	BS_TRUE("elle traîne derrière", BSNemesisFx::Aloft(Head, FVector(400.0, 0.0, 0.0), 0.f).X < -20.0 && BSNemesisFx::Aloft(Head, FVector(9000.0, 0.0, 0.0), 0.f).X > -60.0);
 	FBSVfxMesh Glow, Dust;
-	BSNemesisFx::Held(Glow, Dust, Still, Head, View);
+	BSNemesisFx::Held(Glow, Dust, Still, Head, BSNemesisFx::PlainTint(), View);
 	BS_TRUE("tenue : dessinée, sans point perdu", Glow.Vertices.Num() > 60 && Dust.Vertices.Num() > 0 && Sound(Glow) && Sound(Dust));
 	for (float Age = 0.f; Age < BSNemesisFx::FlightS; Age += 0.05f)
 	{
 		FBSVfxMesh G, D;
-		BSNemesisFx::Freed(G, D, Still, Hero, Age, View);
+		BSNemesisFx::Freed(G, D, Still, Hero, Age, BSNemesisFx::PlainTint(), View);
 		BS_TRUE("rendue : dessinée à chaque instant du vol", G.Vertices.Num() > 0 && Sound(G) && Sound(D));
 	}
 	FBSVfxMesh Done, Shade;
-	BSNemesisFx::Freed(Done, Shade, Still, Hero, BSNemesisFx::FlightS, View);
+	BSNemesisFx::Freed(Done, Shade, Still, Hero, BSNemesisFx::FlightS, BSNemesisFx::PlainTint(), View);
 	BS_EQ("arrivée : plus rien en l'air", Done.Vertices.Num() + Shade.Vertices.Num(), 0);
 	BS_PASS;
 }

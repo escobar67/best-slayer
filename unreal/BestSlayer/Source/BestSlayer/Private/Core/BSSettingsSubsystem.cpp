@@ -326,6 +326,7 @@ void UBSSettingsSubsystem::ApplyAudio(const UWorld& World) const
 	Bus(TEXT("Ambiance"), S.Ambience);
 	Bus(TEXT("Voix"), General * S.Voices);
 	Bus(TEXT("Interface"), General * S.Interface);
+	Audio->SetListening(S.bMono, S.bNight);
 }
 
 void UBSSettingsSubsystem::SetSoundShare(const UWorld& World, float Share)

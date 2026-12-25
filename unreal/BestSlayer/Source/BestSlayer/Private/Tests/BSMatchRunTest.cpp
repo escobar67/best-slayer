@@ -893,6 +893,26 @@ BS_TEST(FBSMatchRunNemesisUnlock, "BestSlayer.Bourreau.JamaisAvantSonHeure")
 	BS_PASS;
 }
 
+BS_TEST(FBSMatchRunNemesisShort, "BestSlayer.Bourreau.ModeCourt")
+{
+	// Mort tard dans une partie complète, puis huit vagues seulement : il vient quand même, à toutes les graines
+	for (uint64 Seed = 1; Seed <= 24; ++Seed)
+	{
+		FMatchRunSim S;
+		S.bInteract = false;
+		S.Begin(MatchRunChoice(Seed, TEXT("tranche")));
+		S.Run.SetNemesis(NemesisPlanOf(TEXT("tireur"), 10));
+		S.Play();
+		BS_EQ("il est venu", S.NemesisWaves.Num(), 1);
+		BS_TRUE("vers la fin", S.NemesisWaves.Num() == 1 && S.NemesisWaves[0] >= 6 && S.NemesisWaves[0] <= 8);
+	}
+	FMatchRunSim Long;
+	Long.Begin(MatchRunChoice(1));
+	Long.Run.SetNemesis(NemesisPlanOf(TEXT("tireur"), 10));
+	BS_EQ("partie complète : rien ne change", Long.Run.GetFlow().GetNemesis().Wave, 10);
+	BS_PASS;
+}
+
 BS_TEST(FBSMatchRunNemesisSuspend, "BestSlayer.Bourreau.PartieSuspendue")
 {
 	// Suspendue avant, pendant puis après : jamais deux venues, jamais deux revanches

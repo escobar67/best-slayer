@@ -9,6 +9,7 @@
 #include "Engine/World.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Enemies/BSEnemyFx.h"
+#include "Match/BSMatchHeroRig.h"
 #include "Vfx/BSVfxDanger.h"
 #include "Vfx/BSVfxWorld.h"
 
@@ -294,6 +295,8 @@ int32 ABSEnemyProjectile::ReceiveHeroHit(const FBSHitPacket& Packet)
 	BP_OnReflected(ReflectedColor, Reflector.Get());
 	// Son de renvoi joué par l'orbe, à sa place (`projectile.gd:169`) : deux orbes, deux sons, chacun où il est (S28).
 	// Les héros ne jouent plus de son de renvoi groupé (BSMatchHeroRig, UBSAudioSubsystem::HandleOrbsReflected).
+	const UBSMatchHeroRig* By = UBSMatchHeroRig::Of(Packet.Source.Get());
+	const UBSAudioSubsystem::FAside Theirs(this, By ? By->GetAsideDb() : 0.f);   // le renvoi est à celui qui renvoie
 	UBSAudioSubsystem::Cue(this, TEXT("hero.reflect"), GetActorLocation());
 	// Aucun dégât sur l'orbe : rien à compter côté héros (pas de chiffre de dégâts).
 	return 0;

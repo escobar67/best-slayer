@@ -248,6 +248,176 @@
         "cue": "match.gate_announce",
         "text": "Une porte s'ouvre",
         "rank": 1
+      },
+      {
+        "cue": "boss.windup@contremaitre.hook",
+        "text": "Contremaître : grappin",
+        "rank": 3
+      },
+      {
+        "cue": "boss.windup@contremaitre.pilon",
+        "text": "Contremaître : masse au sol",
+        "rank": 3
+      },
+      {
+        "cue": "boss.windup@contremaitre.chain",
+        "text": "Contremaître : chaîne qui tourne",
+        "rank": 3
+      },
+      {
+        "cue": "boss.windup@contremaitre.furnace",
+        "text": "Contremaître : coulée de fonte",
+        "rank": 3
+      },
+      {
+        "cue": "boss.windup@contremaitre.ram",
+        "text": "Contremaître : charge",
+        "rank": 3
+      },
+      {
+        "cue": "boss.windup@contremaitre.leap",
+        "text": "Contremaître : grand saut",
+        "rank": 3
+      },
+      {
+        "cue": "boss.windup@contremaitre.purge",
+        "text": "Contremaître : scorie sous lui",
+        "rank": 3
+      },
+      {
+        "cue": "boss.windup@contremaitre.exhaust",
+        "text": "Contremaître : vapeur au dos",
+        "rank": 3
+      },
+      {
+        "cue": "boss.windup@grand_recycleur.claws",
+        "text": "Recycleur : griffes",
+        "rank": 3
+      },
+      {
+        "cue": "boss.windup@grand_recycleur.press",
+        "text": "Recycleur : presse",
+        "rank": 3
+      },
+      {
+        "cue": "boss.windup@grand_recycleur.cubes",
+        "text": "Recycleur : cubes lancés",
+        "rank": 3
+      },
+      {
+        "cue": "boss.windup@grand_recycleur.saws",
+        "text": "Recycleur : scies",
+        "rank": 3
+      },
+      {
+        "cue": "boss.windup@grand_recycleur.magnet",
+        "text": "Recycleur : aimant",
+        "rank": 3
+      },
+      {
+        "cue": "boss.windup@grand_recycleur.meltdown",
+        "text": "Recycleur : le cœur s'emballe",
+        "rank": 3
+      },
+      {
+        "cue": "boss.windup@grand_recycleur.scrap",
+        "text": "Recycleur : blocs autour de lui",
+        "rank": 3
+      },
+      {
+        "cue": "boss.windup@grand_recycleur.rebuild",
+        "text": "Recycleur : griffes dans son dos",
+        "rank": 3
+      },
+      {
+        "cue": "boss.windup@mere_crachat.mortar",
+        "text": "Mère-Crachat : mortier",
+        "rank": 3
+      },
+      {
+        "cue": "boss.windup@mere_crachat.jet",
+        "text": "Mère-Crachat : jet qui te suit",
+        "rank": 3
+      },
+      {
+        "cue": "boss.windup@mere_crachat.brood",
+        "text": "Mère-Crachat : couvée",
+        "rank": 3
+      },
+      {
+        "cue": "boss.windup@mere_crachat.gulp",
+        "text": "Mère-Crachat : elle t'aspire",
+        "rank": 3
+      },
+      {
+        "cue": "boss.windup@mere_crachat.pustules",
+        "text": "Mère-Crachat : pustules",
+        "rank": 3
+      },
+      {
+        "cue": "boss.windup@mere_crachat.glands",
+        "text": "Mère-Crachat : jets dorsaux",
+        "rank": 3
+      },
+      {
+        "cue": "boss.windup@mere_crachat.pounce",
+        "text": "Mère-Crachat : bond",
+        "rank": 3
+      },
+      {
+        "cue": "boss.windup@astrarique.orbits",
+        "text": "Astrarique : lunes en cercle",
+        "rank": 3
+      },
+      {
+        "cue": "boss.windup@astrarique.pendulum",
+        "text": "Astrarique : pendule",
+        "rank": 3
+      },
+      {
+        "cue": "boss.windup@astrarique.alignment",
+        "text": "Astrarique : rayon en ligne",
+        "rank": 3
+      },
+      {
+        "cue": "boss.windup@astrarique.dial",
+        "text": "Astrarique : cadran au sol",
+        "rank": 3
+      },
+      {
+        "cue": "boss.windup@astrarique.perigee",
+        "text": "Astrarique : lunes au ras du sol",
+        "rank": 3
+      },
+      {
+        "cue": "boss.windup@astrarique.dark_side",
+        "text": "Astrarique : regard dans son dos",
+        "rank": 3
+      },
+      {
+        "cue": "tank.slam",
+        "text": "Le Tank écrase le sol",
+        "rank": 2
+      },
+      {
+        "cue": "bourdon.overload",
+        "text": "Le Bourdon surcharge",
+        "rank": 2
+      },
+      {
+        "cue": "elite.echo",
+        "text": "L'écho de l'Élite frappe",
+        "rank": 2
+      },
+      {
+        "cue": "hero.low_life",
+        "text": "Ton cœur s'emballe",
+        "rank": 1
+      },
+      {
+        "cue": "mere_crachat.mortar_land",
+        "text": "Un crachat s'écrase",
+        "rank": 1
       }
     ]
   }

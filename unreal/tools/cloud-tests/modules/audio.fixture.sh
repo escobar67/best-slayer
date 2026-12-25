@@ -155,12 +155,28 @@ if isinstance(ov.get("music_push"), dict):
     L.append("\tC.MusicPush.bOn = true;")
     for k, name, d in [("p1_db","P1Db",-6),("p2_db","P2Db",-4),("attack_ms","AttackMs",30),("hold_ms","HoldMs",120),("release_ms","ReleaseMs",240),("budget_db_s","BudgetDbS",0),("budget_s","BudgetS",4)]: L.append(f"\tC.MusicPush.{name} = {f(num(v,k,d))};")
     table(v.get("events"), "MusicPush.Events", "num")
+if isinstance(ov.get("fx_push"), dict):
+    v = ov["fx_push"]
+    L.append("\tC.FxPush.bOn = true;")
+    for k, name, d in [("near_m","NearM",10),("p1_db","P1Db",0),("p2_db","P2Db",0),("p3_db","P3Db",0),("p4_db","P4Db",0),("attack_ms","AttackMs",30),("hold_ms","HoldMs",300),("release_ms","ReleaseMs",150),("punch_ms","PunchMs",60),("budget_s","BudgetS",0),("budget_over_s","BudgetOverS",4),("mine_db","MineDb",-60),("crowd_db","CrowdDb",0),("crowd_from","CrowdFrom",0),("crowd_full","CrowdFull",1)]: L.append(f"\tC.FxPush.{name} = {f(num(v,k,d))};")
+    L.append(f"\tC.FxPush.CrowdNear = {round(num(v,'crowd_near',0))};")
+    table(v.get("events"), "FxPush.Events", "num")
+if isinstance(ov.get("danger"), dict):
+    v = ov["danger"]
+    L.append(f"\tC.Danger.bOn = true; C.Danger.FullCount = {max(round(num(v,'full_count',3)),1)};")
+    for k, name, d in [("other_db","OtherDb",0),("other_hz","OtherHz",0),("behind_hz","BehindHz",0),("unseen_share","UnseenShare",1),("mate_m","MateM",0),("window_s","WindowS",0.7)]: L.append(f"\tC.Danger.{name} = {f(num(v,k,d))};")
+    table(v.get("reach_m"), "Danger.Reach", "num")
+    for x in v.get("also", []): L.append(f"\tC.Danger.Also.Add({s(x)});")
+if isinstance(ov.get("night"), dict):
+    v = ov["night"]
+    L.append(f"\tC.Night.CompThresholdDb = {f(num(v,'threshold_db',-18))}; C.Night.CompRatio = {f(num(v,'ratio',4))}; C.Night.CompGainDb = {f(num(v,'gain_db',4))};")
+table(ov.get("hero_impacts"), "HeroImpacts", "list")
 if isinstance(ov.get("master"), dict):
     for k, name in [("threshold_db","CompThresholdDb"),("ratio","CompRatio"),("attack_ms","CompAttackMs"),("release_ms","CompReleaseMs")]:
         if k in ov["master"]: L.append(f"\tC.Master.{name} = {f(ov['master'][k])};")
 if isinstance(ov.get("bodies"), dict):
     v = ov["bodies"]
-    L.append(f"\tC.Bodies.bOn = true; C.Bodies.HardLandMs = {f(num(v,'hard_land_ms',11))}; C.Bodies.DashMs = {f(num(v,'dash_ms',13))};")
+    L.append(f"\tC.Bodies.bOn = true; C.Bodies.HardLandMs = {f(num(v,'hard_land_ms',11))}; C.Bodies.DashMs = {f(num(v,'dash_ms',13))}; C.Bodies.FoesMax = {round(num(v,'foes_max',0))}; C.Bodies.SeenDb = {f(num(v,'seen_db',0))};")
     table(v.get("floors"), "Bodies.Floors")
     for who, w in (v.get("walkers") or {}).items():
         L.append(f"\t{{ FBSWalkerDef& W = C.Bodies.Walkers.AddDefaulted_GetRef(); W.Id = {s(who)}; W.StrideM = {f(max(num(w,'stride_m',1.9),0.3))};")
