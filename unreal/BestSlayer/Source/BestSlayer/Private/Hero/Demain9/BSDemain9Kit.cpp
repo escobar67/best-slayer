@@ -1031,7 +1031,7 @@ void FBSDemain9Kit::StartDashAttack(const FBSDemain9Input& In)
 	}
 	Body.GetDash().Stop();
 	TicksSinceDash = 999; // une seule percée par dash
-	StartLunge(Dir, ESpecial::Dash, Config.DashAttackDamage, Config.DashAttackKnockback, Config.DashAttackStrikeTicks,
+	StartLunge(Dir, ESpecial::Dash, Config.DashAttackDamage * Body.Reflex.RushYield(), Config.DashAttackKnockback, Config.DashAttackStrikeTicks,
 		Config.DashAttackStrikeSpeed, Config.DashAttackHitRadius, Config.DashAttackRecoverTicks, TEXT("dash_attack"));
 }
 

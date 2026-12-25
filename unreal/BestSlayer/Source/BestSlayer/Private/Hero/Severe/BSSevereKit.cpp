@@ -756,6 +756,7 @@ void FBSSevereKit::StartDashAttack()
 	BodyYaw = BSHitGeometry::YawFromDir(AttackDirection);
 	StrikeTicksLeft = Config.DashAttackStrikeTicks;
 	StrikeRecover = 0;
+	StrikeDamage = Config.DashAttackDamage * Body.Reflex.RushYield();
 	StrikeHits.Reset();
 	Body.Reflex.RushStarted();
 	Sound(TEXT("severe_glisse"), Feet);
@@ -786,7 +787,7 @@ void FBSSevereKit::ProcessStrike()
 		}
 		StrikeHits.Add(Enemy);
 		FBSKitHit Hit;
-		Hit.Damage = Config.DashAttackDamage;
+		Hit.Damage = StrikeDamage;
 		Hit.Knockback = Config.DashAttackKnockback;
 		Hit.From = Feet - AttackDirection;
 		Hit.Tag = TEXT("dash_attack");

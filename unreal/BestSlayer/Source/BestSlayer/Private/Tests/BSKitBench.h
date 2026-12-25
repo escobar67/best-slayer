@@ -36,6 +36,8 @@ namespace BSKitBench
 		int32 Delay = 0;
 		/** Où le héros se tient (m) : 0, sa place habituelle. Sévère seule se bat à toute distance, les autres sont au contact. */
 		double Stand = 0.0;
+		/** Il ne fait que dasher : dash dès qu'il est prêt, attaque de dash, et le combo dans les trous. */
+		bool bDashSpam = false;
 	};
 	/** Par seconde, toutes cibles confondues. */
 	struct FRate
@@ -145,6 +147,12 @@ namespace BSKitBench
 			// La compétence (et son rappel) part juste après un coup, jamais au milieu de son élan
 			if (Plan.bSkill && T >= NextSkill && (Plan.bClumsy || Since == 4 || !H.IsAttacking())) { H.Keys.bSkill = true; NextSkill = T + Plan.SkillGap; }
 			H.Keys.bUlt = Plan.bUlt && T % 60 == 40;
+			if (Plan.bDashSpam)
+			{
+				if (H.IsDashing()) { H.Keys.bAttack = true; }
+				else if (!H.IsLunging() && H.DashCooldown() <= 0) { H.Keys.bDash = true; H.MoveDir = Face; }
+				else if (!H.IsLunging()) { H.MoveDir = FVector(0, 0, 0); }
+			}
 			if (Plan.bLively && T % 180 == 90)
 			{
 				H.Keys.bDash = true;
@@ -200,7 +208,7 @@ namespace BSKitBench
 		static const char* const Own[] = {"unique_recall_blades", "unique_guard_burst", "unique_seal_burst", "unique_anchor_burst", "storm_undertow", "citadel_gravity",
 			"crown_pyres", "zero_point", "twin_boomerang", "storm_blades", "storm_rust", "echo_marks"};
 		std::string Key = std::string(*Hero) + (bTuned ? "+" : "-") + std::to_string(Plan.Foes) + "/" + std::to_string(static_cast<int32>(Plan.Hand))
-			+ (Plan.bSkill ? "s" : "") + (Plan.bUlt ? "u" : "") + (Plan.bLively ? "l" : "") + (Plan.bClumsy ? "m" : "") + (Plan.Delay > 0 ? "d" + std::to_string(Plan.Delay) : std::string()) + (Plan.SkillGap != 30 ? "g" + std::to_string(Plan.SkillGap) : std::string()) + std::to_string(Plan.Seconds) + "@" + std::to_string(FMath::RoundToInt(static_cast<float>(Plan.Stand * 10.0))) + ":";
+			+ (Plan.bSkill ? "s" : "") + (Plan.bUlt ? "u" : "") + (Plan.bLively ? "l" : "") + (Plan.bClumsy ? "m" : "") + (Plan.bDashSpam ? "p" : "") + (Plan.Delay > 0 ? "d" + std::to_string(Plan.Delay) : std::string()) + (Plan.SkillGap != 30 ? "g" + std::to_string(Plan.SkillGap) : std::string()) + std::to_string(Plan.Seconds) + "@" + std::to_string(FMath::RoundToInt(static_cast<float>(Plan.Stand * 10.0))) + ":";
 		FBSHeroStats Worn = Neutral(bTuned, S, &Key);
 		FOwned Mine;
 		for (const char* Id : Own)

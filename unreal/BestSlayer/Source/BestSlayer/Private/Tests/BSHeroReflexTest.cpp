@@ -498,31 +498,51 @@ BS_TEST(FBSReflexDashStrikeTest, "BestSlayer.Reponse.PerceeEngagee")
 
 BS_TEST(FBSReflexRushTiredTest, "BestSlayer.Reponse.PerceeEssoufflee")
 {
-	// Fantassin : une deuxième percée dans la seconde et demie garde la moitié ; un vrai temps mort la rend entière
-	const auto Hit = [](bool bNew, int32 Rest)
+	// Les quatre héros : une deuxième attaque de dash dans la seconde et demie s'essouffle et refroidit l'arme ;
+	// un vrai temps mort la rend entière, et esquiver sans attaquer ne coûte rien
+	for (int32 W = 0; W < HeroCount; ++W)
 	{
-		const auto H = Make(0, bNew);
-		const uint64 Foe = H->AddTarget(FVector(3.0, 0, 0), 0.9f);
-		const auto Rush = [&H, Foe]
+		struct FTold { double Ratio = 0.0; int32 Heat = 0; };
+		const auto Hit = [W](bool bNew, int32 Rest, bool bFirstHits)
 		{
-			const double Before = H->Dealt();
-			H->Pos = FVector(0, 0, 0);
-			H->MoveTarget(Foe, 3.0);
-			H->Keys.bDash = true;
-			H->Step();
-			H->Keys.bAttack = true;
-			H->Step();
-			H->Run(24);
-			return H->Dealt() - Before;
+			const auto H = Make(W, bNew);
+			const uint64 Foe = H->AddTarget(FVector(3.0, 0, 0), 0.9f);
+			const auto Rush = [&H, Foe](bool bAttack)
+			{
+				const double Before = H->Dealt();
+				H->Pos = FVector(0, 0, 0);
+				H->MoveTarget(Foe, 3.0);
+				H->Keys.bDash = true;
+				H->Step();
+				H->Keys.bAttack = bAttack;
+				H->Step();
+				H->Run(24);
+				return H->Dealt() - Before;
+			};
+			const double First = Rush(true);
+			H->Run(150);
+			Rush(bFirstHits);
+			while (H->DashCooldown() > 0) { H->Step(); }
+			H->Run(Rest);
+			H->Reflex().ShiftHeat(3);
+			FTold Out;
+			Out.Ratio = First > 0.0 ? Rush(true) / First : 0.0;
+			Out.Heat = H->Reflex().GetHeat();
+			return Out;
 		};
-		const double First = Rush();
-		H->Run(Rest);
-		return First > 0.0 ? Rush() / First : 0.0;
-	};
-	std::printf("  deuxième percée : %.2f martelée, %.2f après deux secondes, %.2f sans réglage\n", Hit(true, 24), Hit(true, 120), Hit(false, 24));
-	BS_NEAR("martelée : la moitié", Hit(true, 24), 0.5, 0.05);
-	BS_NEAR("reposée : entière", Hit(true, 120), 1.0, 0.02);
-	BS_NEAR("sans réglage : comme Godot", Hit(false, 24), 1.0, 0.02);
+		const auto Config = Make(W, true);
+		const double Kept = Config->Reflex().Config.RushTireMult;
+		const FTold Hammered = Hit(true, 0, true), Rested = Hit(true, 120, true), Dodged = Hit(true, 0, false);
+		std::printf("  héros %d : %.2f martelée, %.2f après deux secondes, %.2f après une esquive\n", W, Hammered.Ratio, Rested.Ratio, Dodged.Ratio);
+		BS_TRUE("la règle vaut pour ce héros", Kept > 0.0 && Kept <= 0.5);
+		// La Braise que pose la Comète de Sévère reste entière : elle seule dépasse sa part
+		BS_TRUE("martelée : la moitié au plus", Hammered.Ratio >= Kept - 0.05 && Hammered.Ratio <= (W == 1 ? 0.55 : Kept + 0.05));
+		BS_EQ("et l'arme refroidit", Hammered.Heat, 0);
+		BS_NEAR("reposée : entière", Rested.Ratio, 1.0, 0.02);
+		BS_TRUE("et l'arme reste chaude", Rested.Heat > 0);
+		BS_NEAR("esquiver ne fatigue pas", Dodged.Ratio, 1.0, 0.02);
+		BS_NEAR("sans réglage : comme Godot", Hit(false, 0, true).Ratio, 1.0, 0.02);
+	}
 	BS_PASS;
 }
 

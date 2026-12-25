@@ -46,9 +46,13 @@ struct BESTSLAYER_API FBSHeroReflexConfig
 	/** `heroes/<id>.json > dash_attack.invulnerable_ticks` : début protégé de la percée ; −1 = toute la ruée. */
 	int32 DashStrikeGuardTicks = -1;
 
-	/** Percée martelée : une deuxième dans ce délai garde cette part de ses dégâts (`dash_attack.tire_s`, `tire_mult`) ; 0 = jamais. */
+	/** Percée martelée : une deuxième dans ce délai garde cette part de ses dégâts (`dash_attack.tire_s`, `tire_mult`) et
+	 *  refroidit l'arme (`tire_cools`) ; 0 = jamais. Un dash sans attaque, pour esquiver, ne compte pas. */
 	int32 RushTireTicks = 0;
 	float RushTireMult = 1.f;
+	bool bRushTireCools = false;
+	/** Récupération en plus après l'onde d'un bélier martelé (`dash_attack.tire_recover_ticks`, Brèche seule). */
+	int32 RushTireRecover = 0;
 
 	bool HasStep() const { return StepM > 0.f || FinisherStepM > 0.f; }
 	bool HasRebound() const { return ReboundTo > 0; }
@@ -75,6 +79,8 @@ struct BESTSLAYER_API FBSHeroReflexConfig
 		FinisherStepM = Hero(TEXT("attack.finisher_step_m"), 0.f);
 		RushTireTicks = Whole(Hero(TEXT("dash_attack.tire_s"), 0.f) * 60.f);
 		RushTireMult = Hero(TEXT("dash_attack.tire_mult"), 1.f);
+		bRushTireCools = Hero(TEXT("dash_attack.tire_cools"), 0.f) != 0.f;
+		RushTireRecover = Whole(Hero(TEXT("dash_attack.tire_recover_ticks"), 0.f));
 		DashStrikeGuardTicks = Whole(Hero(TEXT("dash_attack.invulnerable_ticks"), -1.f));
 	}
 };
@@ -205,10 +211,14 @@ public:
 
 	/** Une ruée part (attaque de dash, percée) : elle a son propre numéro de frappe, hors du compte du combo. */
 	void RushStarted() { ++Rushes; }
+	/** Part que garderait une percée partie maintenant, sans la compter. */
+	float RushFactor() const { return RushTired > 0 ? Config.RushTireMult : 1.f; }
+	bool IsRushTired() const { return RushTired > 0; }
 	/** Part des dégâts de la percée qui part, comptée une fois à son départ : martelée, elle s'essouffle. */
 	float RushYield()
 	{
-		const float Out = RushTired > 0 ? Config.RushTireMult : 1.f;
+		const float Out = RushFactor();
+		if (RushTired > 0 && Config.bRushTireCools) { LoseHeat(); }
 		RushTired = Config.RushTireTicks;
 		return Out;
 	}

@@ -400,6 +400,8 @@ private:
 	// Dash et Comète
 	int32 TicksSinceDash = 999;
 	int32 StrikeTicksLeft = 0;
+	/** Dégâts de la Comète en cours : moindres si elle est martelée (FBSHeroReflex::RushYield). */
+	float StrikeDamage = 0.f;
 	int32 StrikeRecover = 0;
 	bool bSealCarried = false;
 	bool bDashStrikeConnected = false;

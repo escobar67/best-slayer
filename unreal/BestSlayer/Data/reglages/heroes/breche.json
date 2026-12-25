@@ -10,7 +10,11 @@
     "attack.shock_follows_range",
     "passive.resonance_per_hit",
     "passive.resonance_max",
-    "skill.click_throws_s"
+    "skill.click_throws_s",
+    "dash_attack.tire_s",
+    "dash_attack.tire_mult",
+    "dash_attack.tire_cools",
+    "dash_attack.tire_recover_ticks"
   ],
   "attack": {
     "combo_damage": [
@@ -42,5 +46,11 @@
   },
   "ultimate": {
     "damage": 120.0
+  },
+  "dash_attack": {
+    "tire_s": 1.5,
+    "tire_mult": 0.3,
+    "tire_cools": true,
+    "tire_recover_ticks": 9
   }
 }

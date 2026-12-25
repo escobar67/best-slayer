@@ -1352,7 +1352,8 @@ void FBSBrecheKit::RamSegment(const FVector& From, const FVector& To)
 		}
 		RamHits.Add(Id);
 		FImpact Impact;
-		Impact.Damage = Config.RamDamage * StatOr(TEXT("ram_damage_mult"), 1.f);
+		// Martelé, le bélier s'essouffle ; seule l'onde qui le suit compte (EndRam) : esquiver ne fatigue pas
+		Impact.Damage = Config.RamDamage * StatOr(TEXT("ram_damage_mult"), 1.f) * Body.Reflex.RushFactor();
 		Impact.Knockback = Config.RamKnockback;
 		Impact.Tag = TEXT("breche_belier");
 		Impact.Swing = Body.Reflex.RushBlow();
@@ -1387,17 +1388,18 @@ void FBSBrecheKit::EndRam(const FBSBrecheTickInput& In, FVector& V)
 	bRamArmed = false;
 	WallSwing = 1.f;
 	V = FVector(0, 0, V.Z);
-	PlungeRecover = Config.RamWaveRecoverTicks;
+	const int32 Recover = Config.RamWaveRecoverTicks + (Body.Reflex.IsRushTired() ? Body.Reflex.Config.RushTireRecover : 0);
+	PlungeRecover = Recover;
 	if (Config.bRamCooldownAfterRecover)
 	{
 		FBSDashModel& Dash = Body.GetDash();
 		// La recharge entière repart de la fin de la récupération (−1 : ce tick a déjà été décompté)
-		Dash.CooldownTicksTotal += Config.RamWaveRecoverTicks;
+		Dash.CooldownTicksTotal += Recover;
 		Dash.CooldownTicksLeft = Dash.CooldownTicksTotal - 1;
 	}
 	// Onde d'arrivée (`ram_burst`) ; le stock d'un Bélier blindé s'ajoute aux dégâts
 	FImpact Impact;
-	Impact.Damage = Config.RamWaveDamage * StatOr(TEXT("ram_damage_mult"), 1.f) + RamStock;
+	Impact.Damage = Config.RamWaveDamage * StatOr(TEXT("ram_damage_mult"), 1.f) * Body.Reflex.RushYield() + RamStock;
 	Impact.Knockback = Config.RamWaveKnockback;
 	Impact.Tag = RamStock > 0.f ? TEXT("belier_blinde") : TEXT("dash_attack");
 	Impact.Swing = Body.Reflex.RushBlow(); // la course et son onde : une seule frappe

@@ -153,6 +153,7 @@ namespace BSItemFightUtil
 		float SkillLeft = 0.f;
 		double DashSign = 1.0;
 		const int32 Ticks = Plan.Seconds * 60;
+		const auto Tired = [&](int32 T) { return T - RushAt < static_cast<int32>(N(TEXT("dash_attack.tire_s"), 0.f) * 60.f) ? N(TEXT("dash_attack.tire_mult"), 1.f) : 1.f; };
 		size_t Seen = 0;
 		// Brèche fonce : un bélier plus court, qui touche au passage, puis l'onde qui repousse la foule (même frappe, même numéro)
 		const int32 DashTicks = bBreche ? static_cast<int32>(N(TEXT("dash.ticks"), 6.f)) : 10;
@@ -189,7 +190,7 @@ namespace BSItemFightUtil
 				B.Kind = FBlow::EKind::Rush;
 				B.Number = -(++Rushes);
 				B.Tag = TEXT("breche_belier");
-				B.Damage = N(TEXT("dash.damage"), 16.f);
+				B.Damage = N(TEXT("dash.damage"), 16.f) * Tired(T);
 				B.From = A.Feet;
 				B.Dir = DashDir;
 				B.Life = DashTicks;
@@ -203,8 +204,8 @@ namespace BSItemFightUtil
 				FBlow B;
 				B.Number = -(bBreche ? Rushes : ++Rushes);
 				B.Tag = TEXT("dash_attack");
-				// Martelée, la percée du Fantassin s'essouffle (FBSHeroReflex::RushYield)
-				B.Damage = N(TEXT("dash_attack.damage"), 20.f) * (T - RushAt < static_cast<int32>(N(TEXT("dash_attack.tire_s"), 0.f) * 60.f) ? N(TEXT("dash_attack.tire_mult"), 1.f) : 1.f);
+				// Martelée, la percée s'essouffle (FBSHeroReflex::RushYield)
+				B.Damage = N(TEXT("dash_attack.damage"), 20.f) * Tired(T);
 				RushAt = T;
 				B.From = A.Feet;
 				B.Dir = A.Aim;

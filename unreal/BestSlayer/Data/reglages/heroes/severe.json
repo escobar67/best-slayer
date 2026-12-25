@@ -7,7 +7,10 @@
     "attack.return_radius",
     "attack.edge_bonus",
     "attack.edge_from",
-    "attack.edge_to"
+    "attack.edge_to",
+    "dash_attack.tire_s",
+    "dash_attack.tire_mult",
+    "dash_attack.tire_cools"
   ],
   "attack": {
     "combo_damage": [
@@ -27,7 +30,10 @@
     "range": 7.0
   },
   "dash_attack": {
-    "invulnerable_ticks": 4
+    "invulnerable_ticks": 4,
+    "tire_s": 1.5,
+    "tire_mult": 0.3,
+    "tire_cools": true
   },
   "skill": {
     "ember_damage": 3,

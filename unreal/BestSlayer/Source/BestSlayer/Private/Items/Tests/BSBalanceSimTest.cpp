@@ -836,7 +836,20 @@ BS_TEST(FBSBalanceDash, "BestSlayer.Equilibre.Dash")
 			BSItemFightUtil::FPlan Plan;
 			Plan.Foes = Foes;
 			Plan.bFull = false;
-			const double Ceiling = BSItemFightUtil::Fight(Hero, Kit, FString(), Plan).Combo * Rhythm;
+			// Le vrai kit, sans compétence ni ultime : combo en rythme, le même avec un dash toutes les trois secondes, et le dash martelé.
+			// Sévère au contact : c'est là que sa Comète touche.
+			BSKitBench::FFight Real;
+			Real.Foes = Foes; Real.bSkill = false; Real.bUlt = false; Real.bLively = false;
+			Real.Stand = FString(Hero) == FString(TEXT("severe")) ? 3.0 : 0.0;
+			const FBSHeroStats Nude = BSKitBench::Neutral(true, nullptr);
+			const double RealCombo = BSKitBench::Rate(Hero, true, &Nude, {}, Real).Melee / Foes;
+			Real.bLively = true;
+			const double RealPlay = BSKitBench::Rate(Hero, true, &Nude, {}, Real).Melee / Foes;
+			Real.bLively = false; Real.bDashSpam = true;
+			const double RealDash = BSKitBench::Rate(Hero, true, &Nude, {}, Real).Melee / Foes;
+			BS_TRUE("vrai kit : le combo passe devant le dash martelé", RealDash <= 0.95 * RealCombo);
+			// Le banc simplifié ne joue pas le retour des croissants de Sévère : son combo vient du vrai kit
+			const double Ceiling = FString(Hero) == FString(TEXT("severe")) ? RealCombo : BSItemFightUtil::Fight(Hero, Kit, FString(), Plan).Combo * Rhythm;
 			Plan.bDashSpam = true;
 			// Brèche : la foule recule sous l'onde, ou reste coincée contre un mur (le pire cas)
 			for (const bool bRecoil : {true, false})
@@ -861,14 +874,16 @@ BS_TEST(FBSBalanceDash, "BestSlayer.Equilibre.Dash")
 				while (Next + 1 < Extra.size() && PairOf.count(Extra[0].second) && PairOf.count(Extra[Next].second) && PairOf[Extra[0].second] == PairOf[Extra[Next].second]) { ++Next; }
 				const double Two = One + Extra[Next].first;
 				// Tout ce qui peut vraiment s'empiler : une seule mutation par paire, la plus forte
-				double All = Bare;
+				double All = Bare, Worn = 0.0;
+				BSItemFightUtil::FPlan Calm = Plan;
+				Calm.bDashSpam = false; Calm.bFull = true;
 				std::set<std::string> Taken;
-				for (const auto& E : Extra) { if (!PairOf.count(E.second) || Taken.insert(PairOf[E.second]).second) { All += E.first; } }
-				if (bSay) { std::printf("dash %-10s %d cibles%s : combo en rythme %.0f/s, dash seul %.0f, + %s %.0f, + %s %.0f, tout empilé %.0f\n", *FString(Hero), Foes, bRecoil ? "" : " au mur", Ceiling, Bare, Extra[0].second.c_str(), One, Extra[Next].second.c_str(), Two, All); }
+				for (const auto& E : Extra) { if (!PairOf.count(E.second) || Taken.insert(PairOf[E.second]).second) { All += E.first; Worn += BSItemFightUtil::Fight(Hero, Kit, FString(E.second.c_str()), Calm).Effect; } }
+				if (bSay) { std::printf("dash %-10s %d cibles%s : combo en rythme %.0f/s, dash seul %.0f, + %s %.0f, + %s %.0f, tout empilé %.0f ; vrai kit : combo %.0f, dash %.0f, mêmes mutations %.0f contre %.0f\n", *FString(Hero), Foes, bRecoil ? "" : " au mur", Ceiling, Bare, Extra[0].second.c_str(), One, Extra[Next].second.c_str(), Two, All, RealCombo, RealDash, RealPlay + Worn, RealDash + All - Bare); }
 				BS_TRUE("une mutation de dash ne fait pas du dash la meilleure attaque", One <= FMath::Max(Ceiling, 1.25 * Bare));
 				BS_TRUE("deux non plus", Two <= FMath::Max(1.15 * Ceiling, 1.45 * Bare));
-				if (FString(Hero) == FString(TEXT("fantassin"))) { BS_TRUE("Fantassin : dasher en boucle, tous les effets empilés, reste au niveau du combo", All <= 1.05 * Ceiling); }
-				if (FString(Hero) == FString(TEXT("breche"))) { BS_TRUE("Brèche : bélier en boucle et deux effets, jamais plus de 1,6 fois le combo", Two <= 1.6 * Ceiling); }
+				BS_TRUE("dasher en boucle, tous les effets empilés, reste derrière le combo", All <= 0.98 * Ceiling);
+				BS_TRUE("vrai kit, mêmes mutations : le combo reste devant", RealDash + All - Bare <= 0.98 * (RealPlay + Worn));
 			}
 		}
 	}

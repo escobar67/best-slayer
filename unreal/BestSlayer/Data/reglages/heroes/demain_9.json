@@ -9,7 +9,10 @@
     "skill.mark_burst_radius",
     "skill.echo_returns",
     "skill.departure_echo",
-    "skill.departure_radius"
+    "skill.departure_radius",
+    "dash_attack.tire_s",
+    "dash_attack.tire_mult",
+    "dash_attack.tire_cools"
   ],
   "attack": {
     "combo_damage": [
@@ -23,7 +26,10 @@
     "finisher_step_m": 1.0
   },
   "dash_attack": {
-    "invulnerable_ticks": 4
+    "invulnerable_ticks": 4,
+    "tire_s": 1.5,
+    "tire_mult": 0.3,
+    "tire_cools": true
   },
   "skill": {
     "mark_bonus": 34.0,
