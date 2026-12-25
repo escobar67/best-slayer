@@ -17,8 +17,6 @@ namespace BSMenuLoadingDetail
 	constexpr int32 QuickTipChars = 80;
 	/** Un aller de la lumière sur la ligne de chargement (s). */
 	constexpr double SweepS = 1.7;
-	/** Astuces dont le portrait est chargé d'avance : au-delà, l'autre fil ne doit rien ouvrir. */
-	constexpr int32 FaceTurns = 4;
 
 	float Smooth(float T)
 	{
@@ -148,7 +146,7 @@ int32 FBSMenuPassage::Tip(double Now, float& OutAlpha) const
 
 FString FBSMenuPassage::FaceAt(int32 Turn) const
 {
-	if (Tuning.TipCount <= 0 || Turn < 0 || Turn >= BSMenuLoadingDetail::FaceTurns) { return FString(); }
+	if (Tuning.TipCount <= 0 || Turn < 0) { return FString(); }
 	const FString Foe = Turn == 0 && BSBestiaryLines::Lesson(Card.LastFoe) != nullptr ? Card.LastFoe : BSMenuLoading::FoeOf((FMath::Max(Card.FirstTip, 1) - 1 + Turn) % Tuning.TipCount + 1);
 	return BSBestiaryLines::Portrait(Foe);
 }
@@ -156,7 +154,8 @@ FString FBSMenuPassage::FaceAt(int32 Turn) const
 TArray<FString> FBSMenuPassage::Faces() const
 {
 	TArray<FString> Out;
-	for (int32 Turn = 0; Turn < BSMenuLoadingDetail::FaceTurns; ++Turn)
+	// Un tour complet des astuces, plus la première : ensuite elles reviennent, l'autre fil n'ouvre jamais rien
+	for (int32 Turn = 0; Turn <= Tuning.TipCount; ++Turn)
 	{
 		const FString Face = FaceAt(Turn);
 		if (!Face.IsEmpty() && !Out.Contains(Face)) { Out.Add(Face); }
@@ -206,7 +205,8 @@ void FBSMenuPassage::Paint(IBSMenuCanvas& C, const FBSMenuTexts& Texts, double N
 		C.Glow({Body.X + Body.W * 0.3f, Body.Y + Body.H * 0.3f, Body.W * 0.4f, Body.H * 0.4f}, FaceBox * 0.45f, InkGround.WithA(0.6f));
 		C.Image(Face, Body, {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{});
 	}
-	const float TitleW = Right - X - (FaceSize.X > 0.f ? FaceBox + 40.f : 0.f);
+	// La place du portrait est toujours gardée : l'astuce change, le titre ne change pas de taille
+	const float TitleW = Right - X - FaceBox - 40.f;
 	C.TextFit(X, 772.f, TitleW, Card.Title, BSMenuDraw::Title(92.f), 52.f);
 	C.TextFit(X, 818.f, TitleW, Card.Sub, BSMenuDraw::Body(23.f, Soft));
 

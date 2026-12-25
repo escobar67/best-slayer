@@ -24,7 +24,7 @@ SIZE = (640, 760)
 SHOTS = {
     "faucheur": (FOES / "enm_faucheur_tripo_rig.glb", "attack_windup", 0.45, -24, 0.55),
     "tireur": (FOES / "enm_tireur_tripo_rig.glb", "attack_windup", 1.0, 38, 0.65),
-    "tank": (FOES / "enm_tank_tripo_rig.glb", "shield_up", 0.35, -30, 0.65),
+    "tank": (FOES / "enm_tank_tripo_rig.glb", "idle", 0.3, 12, 0.6),
     "petard": (FOES / "enm_petard_tripo_rig.glb", "attack_windup", 0.6, 28, 0.7),
     "fissureur": (FOES / "enm_fissureur_tripo_rig.glb", "attack_windup", 0.8, 30, 0.8),
     "soigneur": (BUILT / "enm_soigneur_jeu.glb", "attack_windup", 1.0, 30, 0.7),
@@ -37,6 +37,12 @@ SHOTS = {
     "grand_recycleur": (BOSSES / "bos_grand_recycleur_tripo.glb", "windup_claws", 1.0, 28, 0.8),
     "astrarique": (BOSSES / "bos_astrarique_tripo.glb", "windup_dial", 1.0, 28, 0.85),
 }
+
+
+# Le casque du tank est enfoncé entre ses épaules : vu d'en bas il paraît sans tête, l'objectif passe au-dessus
+RISE = {"tank": 0.36}
+# Sa tôle claire vire à l'orange sous la clé des autres
+KEY = {"tank": (0.86, 0.90, 1.0)}
 
 
 def lamp(at, aim, energy, size, color):
@@ -104,7 +110,7 @@ def shoot(name):
     mid, tall = (low + high) / 2, max(high.z - low.z, 0.5)
     turn = math.radians(angle)
     # Avant du modèle : -Y ; l'objectif est un peu sous le regard, l'ennemi domine
-    way = Vector((math.sin(turn), -math.cos(turn), -0.05)).normalized()
+    way = Vector((math.sin(turn), -math.cos(turn), RISE.get(name, -0.05))).normalized()
     side = way.cross(Vector((0, 0, 1))).normalized()
 
     scene = bpy.context.scene
@@ -131,7 +137,7 @@ def shoot(name):
     lens.shift_y = ((max(ys) + min(ys)) / 2 - 0.5) * SIZE[1] / max(SIZE)
 
     k = tall * tall * (1.8 if name in ("faucheur", "fissureur") else 1.0)  # très sombres : il leur faut plus de lumière
-    lamp(mid + way * tall * 1.2 - side * tall * 1.3 + Vector((0, 0, tall * 0.9)), mid, 95 * k, tall * 0.9, (1.0, 0.80, 0.62))
+    lamp(mid + way * tall * 1.2 - side * tall * 1.3 + Vector((0, 0, tall * 0.9)), mid, 95 * k, tall * 0.9, KEY.get(name, (1.0, 0.80, 0.62)))
     lamp(mid - way * tall * 1.3 + side * tall * 1.1 + Vector((0, 0, tall * 0.8)), mid, 150 * k, tall * 0.7, (0.62, 0.78, 1.0))
     lamp(mid - way * tall * 1.1 - side * tall * 1.2 + Vector((0, 0, tall * 0.3)), mid, 60 * k, tall * 0.6, (0.62, 0.78, 1.0))
     world = bpy.data.worlds.new("nuit")
