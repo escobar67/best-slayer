@@ -4,6 +4,7 @@
 
 #include "BSLangueFixture.h"
 #include "Core/BSLangue.h"
+#include "Net/BSNetCode.h"
 
 // Règles de la langue (constats U4 et U9) : chacun lit la sienne, nombres et pluriels suivent, rien n'est cherché à chaque image.
 
@@ -74,6 +75,30 @@ BS_TEST(FBSLangueNombresTest, "BestSlayer.Langue.NombresEtPluriels")
 	const FString Lines = BSLangue::ShowLines(TEXT("+12 % vitesse d'attaque\n+8 % vitesse d'attaque"));
 	BS_TRUE("deux lignes", Lines.Contains(TEXT("\n+8% ")) && !Lines.Contains(TEXT("vitesse")));
 	BS_TRUE("nom propre sans anglais", BSLangue::TrName(TEXT("Kenney")) == FString(TEXT("Kenney")));
+	BS_PASS;
+}
+
+BS_TEST(FBSLangueDuPcTest, "BestSlayer.Langue.CelleDesMenusDeWindows")
+{
+	BS_TRUE("Windows anglais, région France", BSLangue::OfPc(TEXT("en-US"), TEXT("fr-FR")) == FString(TEXT("en-US")));
+	BS_TRUE("Windows français, région États-Unis", BSLangue::OfPc(TEXT("fr-FR"), TEXT("en-US")) == FString(TEXT("fr-FR")));
+	BS_TRUE("langue inconnue : la région", BSLangue::OfPc(FString(), TEXT("fr-FR")) == FString(TEXT("fr-FR")));
+	BS_PASS;
+}
+
+BS_TEST(FBSLangueHudTest, "BestSlayer.Langue.EntiersEtCodesDictes")
+{
+	using namespace BSLangueTestUtil;
+	BS_TRUE("milliers en français", BSLangue::Whole(12500) == FString(TEXT("12\u00A0500")) && BSLangue::Whole(-40) == FString(TEXT("−40")) && BSLangue::Whole(0) == FString(TEXT("0")));
+	BS_TRUE("code dicté en français", BSNetCode::Spoken(TEXT("K7MP-4R2X")) == FString(TEXT("Kilo 7 Marteau Piston, 4 Rouille 2 Xylophone")));
+	BS_TRUE("la casse compte", BSLangue::SameText(TEXT("Foyer"), TEXT("Foyer")) && !BSLangue::SameText(TEXT("Foyer"), TEXT("FOYER")) && !BSLangue::SameText(TEXT("Foyer"), TEXT("Foye")));
+	const FScope Mine(EBSLangue::En);
+	BS_TRUE("milliers en anglais", BSLangue::Whole(12500) == FString(TEXT("12,500")) && BSLangue::Whole(999) == FString(TEXT("999")));
+	// Deux textes qui ne diffèrent que par la casse gardent chacun le leur
+	const FString Low = BSLangue::ShowKept(TEXT("Fissure")), High = BSLangue::ShowKept(TEXT("FISSURE"));
+	BS_TRUE("rendus gardés à la casse près", !(*Low == *High) && !BSLangue::SameText(*Low, *High));
+	const FString Said = BSNetCode::Spoken(TEXT("K7MP-4R2X"));
+	BS_TRUE("code dicté en anglais", Said == FString(TEXT("Kilo 7 Mortar Piston, 4 Rust 2 X-ray")));
 	BS_PASS;
 }
 

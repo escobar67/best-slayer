@@ -160,6 +160,8 @@ JOINS = re.compile(r"^\s*\)\s*\)?\s*\+")
 PLAYER_TAG = re.compile(r'TEXT\("(?:J|Nv|niv\.?) ?"\)\)?\s*\+\s*FString::FromInt|Printf\(TEXT\("(?:J|Nv )%d')
 ENGINE_TEXT = re.compile(r"\b(?:NS)?LOCTEXT\s*\(|\bINVTEXT\s*\(|\bFText::As(?:Number|Percent|Date|Time)\w*\s*\(")
 # Phrase à morceaux (BS_PACK) ou à traduire plus tard (BS_N) posée telle quelle dans un dessin
+# Ce que l'hôte envoie à ses invités
+TRAVELS = re.compile(r"/(?:Match|Net|Waves|Progression|Items|Enemies|Bosses)/")
 UNREAD = re.compile(r"\b(?:FromString|MatchText|WrappedCentered|SetNotice|KeyLine)\(\s*(?:FString\(\s*)?BS_(?:PACK|N)\(")
 
 
@@ -178,7 +180,7 @@ def is_key_name(text):
     """Nom de touche : reste français dans le code, BSKeyGlyph et BSPvpDraw::KeyNames le traduisent au dessin."""
     if re.fullmatch(r"(?:clic|croix|stick) (?:[gd]|haut|bas|gauche|droite?|molette|[↑↓←→ ]+)|souris|verr\. maj", text.lower()):
         return True
-    return text in {"Échap", "Entrée", "ENTRÉE", "ÉCHAP", "Retour arrière", "à régler", "Clic gauche", "Clic droit", "relâcher"}
+    return text in {"Échap", "Entrée", "ENTRÉE", "ÉCHAP", "Retour arrière", "à régler", "Clic gauche", "Clic droit", "relâcher", "Vue"}
 
 
 # Champ d'une donnée, français par nature, posé tel quel dans un dessin
@@ -213,6 +215,47 @@ def engine_texts(code=None):
         for number, line in enumerate(source.split("\n"), 1):
             if ENGINE_TEXT.search(line) or UNREAD.search(line) or PLAYER_TAG.search(line):
                 out.append((f"{path.relative_to(CODE)}:{number}", line.strip()))
+    return out
+
+
+def packet_room():
+    """Longueur permise à un texte du réseau : BSNetEvents::TextMax, au-delà il part coupé."""
+    return int(re.search(r"TextMax = (\d+);", (CODE / "Public/Net/BSNetEvents.h").read_text(encoding="utf-8"))[1])
+
+
+def packet_size(text):
+    """Pire taille en route : la phrase, puis chaque morceau (nom de 60 signes, nombre de 7) et ses marques."""
+    return len(text) + sum(63 if hole in ("%s", "%S") else 8 for hole in re.findall(r"%[sSd]", text))
+
+
+def trials_size(labels):
+    """Toutes les épreuves à la fois : « %s, %s » emboîté d'un nom à l'autre (BSMatchDirectorBuild.cpp)."""
+    size = 0
+    for label in labels:
+        size = size + (0 if size == len(labels[0]) else 2) + len(label) + 8 if size else len(label)
+    return size
+
+
+def trials():
+    book = json.loads((OWN / "reglages/mutators.json").read_text(encoding="utf-8"))["mutators"]
+    return [m["label"] for m in book.values() if isinstance(m, dict) and m.get("epreuve")]
+
+
+def too_long_to_travel(code=None, data=None):
+    """Annonces de partie qui dépasseraient un paquet : l'invité les lirait coupées, ou sans leurs morceaux."""
+    out, room = [], packet_room()
+    for path, source in code if code is not None else sources():
+        if not TRAVELS.search(str(path.relative_to(CODE))):
+            continue
+        for mark, start, _, args in calls(source):
+            for text in phrases_of(mark, args) if mark in ("BS_PACK", "BS_N") else []:
+                if packet_size(text) > room:
+                    out.append((f"{path.relative_to(CODE)}:{source.count(chr(10), 0, start) + 1}", f"{packet_size(text)} signes : {text}"))
+    for where, text in data if data is not None else data_texts():
+        if re.search(r"mutators|events|arena_waves|bosses|enemies", where) and packet_size(text) > room:
+            out.append((where, f"{packet_size(text)} signes : {text}"))
+    if data is None and trials_size(trials()) > room:
+        out.append(("mutators.json", f"{trials_size(trials())} signes : les épreuves dites ensemble"))
     return out
 
 
@@ -356,6 +399,10 @@ def selftest():
     expect("verbe en -ez", voice("Appuyez ici"), True)
     expect("tu", voice("Tu gagnes assez d'or"), False)
     expect("trous différents", holes("Vague %d") != holes("Wave"), True)
+    expect("annonce plus longue qu'un paquet", bool(too_long_to_travel([(CODE / "Private/Match/BSFaux.cpp", 'Say(BS_PACK("' + "mot " * 40 + '%s", Nom));')], [])), True)
+    expect("épreuves dites ensemble", trials_size(["Sans répit", "Jamais seul", "La relève"]) == len("%s, %s_<%s, %s_Sans répit_Jamais seul>_La relève"), True)
+    expect("annonce qui tient", bool(too_long_to_travel([(CODE / "Private/Match/BSFaux.cpp", 'Say(BS_PACK("Mutateur : %s", Nom));')], [("mutators.json:x", "mot " * 40)])), False)
+    expect("donnée trop longue", bool(too_long_to_travel([], [("mutators.json:x", "mot " * 60)])), True)
     return faults
 
 
@@ -394,6 +441,7 @@ def main():
     faults += [f"en dur : {where} : {text!r}" for where, text in hard_coded()]
     faults += twice
     faults += [f"hors de la langue du jeu : {where} : {line}" for where, line in engine_texts()]
+    faults += [f"trop long pour le réseau : {where} : {text}" for where, text in too_long_to_travel()]
     faults += [f"dessiné sans traduction : {where} : {line}" for where, line in raw_fields()]
     for key in sorted(set(fr) | set(en)):
         dotted = re.fullmatch(r"[a-z0-9_]+(\.[a-z0-9_]+)+", key) is not None

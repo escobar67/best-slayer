@@ -38,8 +38,7 @@ FString BSLangueLoader::French()
 
 FString BSLangueLoader::OfThisPc()
 {
-	const FString Menus = FPlatformMisc::GetDefaultLanguage();
-	return Menus.IsEmpty() ? FPlatformMisc::GetDefaultLocale() : Menus;
+	return BSLangue::OfPc(FPlatformMisc::GetDefaultLanguage(), FPlatformMisc::GetDefaultLocale());
 }
 
 void BSLangueLoader::Apply(const FString& Language)

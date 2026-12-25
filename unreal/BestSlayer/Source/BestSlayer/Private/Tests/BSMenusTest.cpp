@@ -1486,6 +1486,35 @@ BS_TEST(FBSMenusLobbyOrderTest, "BestSlayer.Menus.SalonDesordre")
 	BS_PASS;
 }
 
+#if defined(BS_CLOUD_TESTS)
+BS_TEST(FBSMenusLobbyTagsTest, "BestSlayer.Menus.JoueursSansNom")
+{
+	using namespace BSMenusTestUtil;
+	const auto Tags = [](const char* Letter)
+	{
+		FBSMenuOnlineView V = Lobby(true, 4);
+		V.Modes.Add(TEXT("debordement"));
+		V.Mode = TEXT("debordement");
+		V.Map = TEXT("debordement");
+		FBSMenuOnline Host(Full(), V);
+		Host.Resize(1920.f);
+		Wait(Host, 1.f);
+		Host.Input(EBSMenuInput::Accept);
+		Wait(Host, 0.8f);
+		int32 Seen = 0;
+		for (int32 Slot = 1; Slot <= 4; ++Slot) { Seen += ShowsText(Host, *(FString(Letter) + FString::FromInt(Slot))) ? 1 : 0; }
+		return Seen;
+	};
+	if (!BSLangue::IsFrench()) { BS_PASS; }
+	BS_EQ("français : J1 à J4", Tags("J"), 4);
+	BS_EQ("et pas de P", Tags("P"), 0);
+	const BSLangueProbe::FTongue Mine(EBSLangue::En);
+	BS_EQ("anglais : P1 à P4", Tags("P"), 4);
+	BS_EQ("et plus aucun J", Tags("J"), 0);
+	BS_PASS;
+}
+#endif
+
 BS_TEST(FBSMenusLobbyVersusTest, "BestSlayer.Menus.SalonDebordement")
 {
 	using namespace BSMenusTestUtil;

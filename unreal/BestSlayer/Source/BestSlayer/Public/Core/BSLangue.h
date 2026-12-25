@@ -376,6 +376,9 @@ namespace BSLangue
 	/** Un nom de joueur dans Pack : « Coffre » reste « Coffre ». */
 	inline FString Verbatim(const FString& Name) { return State().bPacks ? FString(Raw()) + Name : Name; }
 
+	/** Langue du PC : celle des menus de Windows (« en-US »), sinon son format régional (« fr-FR » sur un Windows anglais en France). */
+	inline const FString& OfPc(const FString& Menus, const FString& Format) { return Menus.IsEmpty() ? Format : Menus; }
+
 	/** Un entier d'un HUD (« 1 250 », « 1,250 ») dans la langue du joueur : les derniers sont gardés, ni recherche ni remplissage à l'image suivante. */
 	inline const FString& Whole(int32 Value)
 	{
