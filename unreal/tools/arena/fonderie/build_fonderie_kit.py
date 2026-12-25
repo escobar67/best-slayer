@@ -345,7 +345,44 @@ FFonderieFissure fissure;
 """
 
 
-def floor_code(arena, f=look.FLOOR):
+def mould_code(m=look.MOULD):
+    """Moule du Contremaître incrusté dans le dallage : distance signée à la pièce la plus proche (même calcul que preview.mould)."""
+    rows = [m["runner"]] + list(m["parts"])
+    return """
+float iron = 1e3;
+float slot = 1e3;
+{{
+    static const float4 box[{n}] = {{ {boxes} }};
+    static const float4 turn[{n}] = {{ {turns} }};   // cosinus, sinus, arrondi, évasement
+    static const float4 cut[{ns}] = {{ {cuts} }};
+    static const float2 cut_turn[{ns}] = {{ {cut_turns} }};
+    float2 q = float2(p.x, abs(p.y));
+    for (int k = 0; k < {n}; k++)
+    {{
+        float2 o = q - box[k].xy;
+        float2 l = float2(turn[k].x * o.x + turn[k].y * o.y, -turn[k].y * o.x + turn[k].x * o.y);
+        float2 a = abs(l) - box[k].zw * float2(1.0, 1.0 + turn[k].w * clamp(l.x / box[k].z, -1.0, 1.0)) + turn[k].z;
+        iron = min(iron, length(max(a, 0.0)) + min(max(a.x, a.y), 0.0) - turn[k].z);
+    }}
+    for (int j = 0; j < {ns}; j++)
+    {{
+        float2 o = q - cut[j].xy;
+        float2 a = abs(float2(cut_turn[j].x * o.x + cut_turn[j].y * o.y, -cut_turn[j].y * o.x + cut_turn[j].x * o.y)) - cut[j].zw;
+        slot = min(slot, max(a.x, a.y));
+    }}
+}}
+float hold = lerp({calm}, 1.0, smoothstep({calm_from}, {calm_to}, length(p))) * (0.55 + 0.45 * smoothstep(0.34, 0.6, FN_N1(p * 0.31 + 2.2)));
+float plate = smoothstep(0.02, -0.02, iron) * hold;
+float rim = (smoothstep(0.11, 0.06, abs(iron)) * 0.95 + smoothstep(0.045, 0.02, abs(iron + 0.42)) * 0.45) * hold * smoothstep(0.36, 0.56, FN_N3(p * 1.7 + 0.6));
+float groove = max(smoothstep(0.05, 0.02, abs(iron + 0.09)), smoothstep(0.03, -0.02, slot) * 1.6) * hold;
+""".format(n=len(rows), boxes=", ".join("float4({})".format(", ".join(num(v) for v in r[:4])) for r in rows),
+           turns=", ".join("float4({}, {}, {}, {})".format(num(math.cos(math.radians(r[4]))), num(math.sin(math.radians(r[4]))), num(r[5]), num(r[6])) for r in rows),
+           ns=len(m["slots"]), cuts=", ".join("float4({})".format(", ".join(num(v) for v in r[:4])) for r in m["slots"]),
+           cut_turns=", ".join("float2({}, {})".format(num(math.cos(math.radians(r[4]))), num(math.sin(math.radians(r[4])))) for r in m["slots"]),
+           calm=num(m["calm"]), calm_from=num(m["calm_from"]), calm_to=num(m["calm_to"]))
+
+
+def floor_code(arena, f=look.FLOOR, mould=False):
     """Dalles sombres, usées, fissurées, un peu humides ; flaques rares près des bords (même calcul que preview.floor)."""
     mean, _ = look.TEXTURES[f["tex"]]
     soot = "\n".join("soot = max(soot, 1.0 - smoothstep({}, {}, length(p - float2({}, {})) + (macro - 0.5) * 2.0));".format(
@@ -380,6 +417,7 @@ col = lerp(col, {wear} * grey, worn * smoothstep(0.35, 0.6, spot) * {edge_wear})
 col = lerp(col, {wear} * grey, chip * {chip_gain});
 col *= 1.0 - crack * {crack_dark};
 col = lerp(col, {moss}, smoothstep(0.52, 0.7, spot * 0.5 + FN_N3(p * 0.45 + 1.9) * 0.6) * smoothstep({moss_from}, {moss_to}, edge) * 0.8);
+{mould}
 // suie au pied des îlots
 float soot = 0.0;
 {soot}
@@ -398,7 +436,11 @@ float3 own = frac(tone * float3(37.31, 71.93, 113.17));
 rough *= 1.0 - {gloss} + 1.5 * {gloss} * own.z;
 rough = lerp(rough, {rough_wet}, wet);
 rough = saturate(lerp(rough, {puddle_rough}, pud) + (crack + chip) * 0.25 + worn * {wear_rough});
-""".format(tile=num(f["tile"]), mean=f3(mean), sat=num(f["sat"]), albedo=f3(f["albedo"]), tone=num(f["tone"]), drift=num(f["drift"]),
+{mould_rough}
+""".format(mould=mould_code() + "col = lerp(col, {} * (0.7 + 0.6 * macro) * (0.75 + 0.5 * spot), plate * 0.94);\ncol = lerp(col, {}, rim * 0.75);\ncol *= 1.0 - groove * {};".format(
+               f3(look.MOULD["iron"]), f3(look.MOULD["lip"]), num(look.MOULD["groove"])) if mould else "",
+           mould_rough="rough = lerp(rough, {} + 0.25 * spot, plate * (1.0 - pud) * 0.8);".format(num(look.MOULD["rough"])) if mould else "",
+           tile=num(f["tile"]), mean=f3(mean), sat=num(f["sat"]), albedo=f3(f["albedo"]), tone=num(f["tone"]), drift=num(f["drift"]),
            crack_from=num(1.0 - f["crack_share"]), crack_scale=num(f["crack_scale"]), crack_dark=num(1.0 - f["crack_dark"]), chip_gain=num(f["chip"]), edge_wear=num(f["edge_wear"]), gloss=num(f["slab_gloss"]),
            wear=f3(f["wear"]), moss=f3(f["moss"]), soot=soot, soot_color=f3(f["soot"]), joint=f3(f["joint"]),
            wet_centre=num(f["wet_centre"]), wear_rough=num(f["wear_rough"]), wet_amount=num(f["wet_amount"]), puddle_from=num(f["puddle_from"]), puddle_to=num(f["puddle_to"]), wet_dark=num(f["wet_dark"]),
@@ -408,7 +450,7 @@ rough = saturate(lerp(rough, {puddle_rough}, pud) + (crack + chip) * 0.25 + worn
 
 def build_floor(arena, noise):
     t = photo(look.FLOOR["tex"])
-    code = floor_code(arena)
+    code = floor_code(arena, mould=True)
     with open(COURT, encoding="utf-8") as f:
         court = json.load(f)
     wide = floor_code(court, look.court_floor(court))

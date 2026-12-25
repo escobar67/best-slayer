@@ -53,6 +53,21 @@ SURFACES = {
 
 # Sol (choix de Juan David du 2026-12-21, image de référence) : grandes dalles sombres, usées, fissurées, un peu humides, brillant
 # satiné ; flaques rares, vers les bords. Les reflets restent plus faibles que les télégraphes : rugosité ≥ rough_wet au centre.
+# Le sol raconte la Fonderie : le moule du Contremaître, couché sur toute la cour, tête vers la porte de forge. Fonte froide,
+# jamais orange (réservé au feu qui blesse). x vers l'avant, y vers la droite, en mètres ; chaque pièce vaut des deux côtés (|y|).
+MOULD = {
+    # x, y, demi-longueur, demi-largeur, angle °, arrondi, évasement vers l'avant
+    "parts": ((20.7, 0.0, 1.3, 0.32, 0, 0.15, -0.55), (18.2, 0.0, 1.05, 1.0, 0, 0.3, -0.3), (13.9, 5.5, 2.0, 2.9, 24, 0.3, 0.3), (11.6, 0.0, 3.3, 2.7, 0, 0.35, 0.32),
+              (6.1, 0.0, 1.7, 1.0, 0, 0.25, 0.35), (2.9, 1.45, 1.1, 1.2, -14, 0.25, -0.2), (-3.0, 2.7, 4.3, 0.8, 7, 0.3, 0.15), (-3.6, 4.2, 3.4, 0.16, 7, 0.1, 0.0),
+              (-12.9, 4.1, 4.9, 1.45, 5, 0.3, 0.3), (-20.6, 5.0, 2.0, 1.55, 5, 0.4, -0.3), (8.5, 9.2, 2.2, 0.62, -18, 0.25, 0.0), (3.0, 10.9, 3.0, 1.25, -8, 0.3, -0.35), (-2.6, 11.7, 1.7, 1.6, -4, 0.45, 0.1)),
+    "runner": (-0.5, 0.0, 21.5, 0.13, 0, 0.05, 0.0),   # canal de coulée qui relie les pièces
+    # fentes noires : grille du foyer dans le torse, doigts, lames des jambières
+    "slots": ((11.7, 0.0, 2.0, 0.13, 0), (11.7, 0.85, 1.9, 0.13, 0), (11.7, 1.7, 1.6, 0.13, 0), (-3.4, 11.2, 0.8, 0.07, -4), (-3.4, 12.1, 0.8, 0.07, -4), (-12.6, 4.1, 3.6, 0.1, 5),
+              (14.0, 5.5, 0.1, 2.1, 24), (3.2, 10.9, 0.1, 1.0, -8), (18.5, 0.45, 0.1, 0.35, 0)),
+    "iron": (0.030, 0.0205, 0.0155), "lip": (0.175, 0.160, 0.140), "groove": 0.6, "rough": 0.33,
+    "calm_from": 3.0, "calm_to": 10.0, "calm": 0.38,   # au centre, le motif s'efface : les zones de danger y restent seules
+}
+
 FLOOR = {
     "tex": "pierre_grain", "tile": 0.33, "albedo": (0.0262, 0.0281, 0.0314), "sat": 0.15, "tone": 0.42, "drift": 0.0, "normal": 0.68, "edge_wear": 0.9,
     "rough": (0.36, 0.68), "rough_wet": 0.27, "wet_dark": 0.72, "wet_amount": 0.92, "wet_centre": 1.0, "wear_rough": 0.25,

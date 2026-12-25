@@ -400,6 +400,38 @@ float wear = smoothstep(0.35, 0.6, rd.fbm(p * 1.4));
 float ring = 1.0 - smoothstep(LINE_W * 0.5, LINE_W * 0.5 + 0.02, abs(r - LINE_R));
 ring += (1.0 - smoothstep(INNER_W * 0.5, INNER_W * 0.5 + 0.02, abs(r - INNER_R))) * 0.8;
 col = lerp(col, PAINT, saturate(ring) * wear);
+// le sol raconte : le « 12 » géant de la station, au pochoir, lisible en arrivant ; la ligne qui mène au dôme ; et ce qui est
+// sorti par la brèche, traîné en travers du chiffre. Peinture morte, effacée au centre où les zones de danger restent seules.
+float2 q = float2(G.x, -G.z);
+float2 one = abs(q - float2(-6.2, 0.0)) - float2(1.15, 7.6);
+float sten = max(max(one.x, one.y), 0.34 - abs(q.y + 1.2));
+float2 fa = q - float2(-6.6, 6.9), fb = float2(-2.6, -2.7);
+sten = min(sten, length(fa - fb * saturate(dot(fa, fb) / dot(fb, fb))) - 0.85);
+float2 pa = q - float2(3.4, 3.35);
+float bow = abs(length(pa) - 3.1) - 1.15;
+bow = (pa.y > 0.0 || (pa.x > 0.0 && pa.y > -0.85 * pa.x)) ? bow : 9.0;
+float2 da = q - float2(5.7, 1.2), db = float2(-5.6, -7.2);
+float diag = length(da - db * saturate(dot(da, db) / dot(db, db))) - 1.15;
+float2 foot = abs(q - float2(3.4, -6.45)) - float2(4.3, 1.15);
+float two = min(bow, min(diag, max(foot.x, foot.y)));
+sten = min(sten, max(two, 0.34 - abs(q.x - 3.4)));                      // ponts du pochoir
+float lead = max(abs(q.x - 1.4 * sin((q.y - 9.0) * 0.13)) - 0.16, max(9.4 - q.y, abs(frac(q.y / 3.2) - 0.5) * 3.2 - 1.05));
+float2 stop_bar = abs(q - float2(0.0, 9.6)) - float2(2.6, 0.16);
+lead = min(lead, max(stop_bar.x, stop_bar.y));
+float flake = smoothstep(0.40, 0.56, 0.65 * rd.fbm(p * 0.75 + 5.0) + 0.35 * rd.fbm(p * 3.4 + 9.0)) * (1.0 - 0.8 * open_crack);
+float quiet = lerp(0.5, 1.0, smoothstep(3.0, 9.0, r));
+col = lerp(col, PAINT * 0.86, smoothstep(0.05, -0.05, min(sten, lead)) * lerp(0.16, 1.0, flake) * 0.46 * quiet);
+// usure large : dalles refaites plus sombres, plages poncées par le vent
+float wide_wear = rd.fbm(p * 0.075 + 23.0);
+col *= lerp(0.80, 1.20, smoothstep(0.36, 0.64, wide_wear));
+// traînée venue de la brèche (nord-est) : quatre sillons larges et parallèles, courbes, qui s'éteignent avant le centre
+float2 way = float2(0.883, 0.469);
+float far_on = dot(q, way), across = dot(q, float2(-way.y, way.x)) - 0.018 * (far_on - 26.0) * (far_on - 26.0) + 2.0;
+float rut = abs(frac(across / 1.7) - 0.5) * 1.7 + 0.5 * (rd.fbm(float3(far_on * 0.4, across, 3.0)) - 0.5);
+float haul = smoothstep(0.46, 0.18, rut) * step(abs(across), 3.4) * smoothstep(9.0, 17.0, far_on) * smoothstep(30.5, 28.0, r);
+col *= 1.0 - 0.48 * haul;
+col += 0.05 * smoothstep(0.62, 0.5, rut) * smoothstep(0.42, 0.5, rut) * step(abs(across), 3.6) * smoothstep(10.0, 18.0, far_on) * smoothstep(30.5, 28.0, r);
+tex_r = lerp(tex_r, 0.55, haul * 0.6);
 float pv = step(PAVER_R, r) * step(r, PAVER_R + PAVER_W);
 if (pv > 0.0)
 {
