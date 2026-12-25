@@ -19,6 +19,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -158,6 +159,8 @@ namespace BSBalanceSim
 	/** Sévère se bat à toute distance : un joueur passe la moitié du temps au fil, le reste trop près ou trop loin. */
 	struct FReach { double At, Share; };
 	const FReach Reaches[3] = {{3.0, 0.3}, {6.0, 0.5}, {8.0, 0.2}};
+	/** Non nul : une seule distance pour Sévère, le temps d'une mesure. */
+	double StandsAt = 0.0;
 	FKitPower KitOf(const FString& Hero, bool bTuned, BSKitBench::EHand Hand, const FBSHeroStats* S, const FBSInventory& Specials, double Stand = 0.0)
 	{
 		if (bTuned && Stand <= 0.0 && Hero == FString(TEXT("severe")))
@@ -215,7 +218,7 @@ namespace BSBalanceSim
 		const std::string Id(*Hero);
 		const FBSFlatJson& Kit = World(bTuned).Kits.at(Id);
 		const auto Of = [&S](const TCHAR* K) { return static_cast<double>(S.GetOr(K, 1.f)); };
-		const FKitPower K = KitOf(Hero, bTuned, bRhythm ? BSKitBench::EHand::Rhythm : BSKitBench::EHand::Mash, &S, Specials);
+		const FKitPower K = KitOf(Hero, bTuned, bRhythm ? BSKitBench::EHand::Rhythm : BSKitBench::EHand::Mash, &S, Specials, StandsAt);
 		double Damage = Of(TEXT("damage_mult"));
 		if (Hero == FString(TEXT("breche")))
 		{
@@ -252,7 +255,7 @@ namespace BSBalanceSim
 		const double Melee = 0.5 * (K.Few.Melee + K.Many.Melee), Skill = 0.5 * (K.Few.Skill + K.Many.Skill);
 		// L'effet est mesuré par ennemi, devant six
 		P.Wave = Scale().Wave * (Melee * MeleeX * (1.0 + FMath::Min(PullWorth * G.Wave.Pulls, 0.25)) + Skill * SkillX * (1.0 + G.Wave.SkillCut) + 6.0 * G.Wave.Effect * Damage);
-		P.Ehp = S.GetOr(TEXT("max_health"), 100.f) * (1.0 + FMath::Max(S.GetOr(TEXT("armor"), 0.f), 0.f) / 100.0) * (1.0 + FMath::Min(0.5 * (G.Wave.Life + G.Boss.Life), 1.0))
+		P.Ehp = S.GetOr(TEXT("max_health"), 100.f) / FMath::Max(S.GetOr(TEXT("damage_taken_mult"), 1.f), 0.1f) * (1.0 + FMath::Max(S.GetOr(TEXT("armor"), 0.f), 0.f) / 100.0) * (1.0 + FMath::Min(0.5 * (G.Wave.Life + G.Boss.Life), 1.0))
 			* (Gifts.Contains(TEXT("dette_faille")) ? 1.0 + SecondLife : 1.0) * (1.0 + FMath::Min(DodgeWorth * 0.5 * (G.Wave.DashCut + G.Boss.DashCut), 0.5)) * (1.0 + FMath::Min(StunWorth * 0.5 * G.Wave.Stunned, 0.5));
 		return P;
 	}
@@ -267,13 +270,15 @@ namespace BSBalanceSim
 
 	// --- Partie --------------------------------------------------------------------------------------------------------------------
 	/** Trois façons d'acheter : finir l'arme ; deux mutations ; des cartes (arme +4, une mutation, relances). */
-	enum class EPlan : uint8 { Weapon, Mutations, Cards };
-	const char* const PlanNames[3] = {"arme", "mutations", "cartes"};
+	enum class EPlan : uint8 { Weapon, Mutations, Cards, /** Achète au hasard tout ce qu'il peut. */ Random, /** Tout sauf l'arme. */ NoWeapon };
+	const char* const PlanNames[5] = {"arme", "mutations", "cartes", "hasard", "sans arme"};
 
 	struct FResult
 	{
 		double Minutes = 0.0, BossS[3] = {0, 0, 0}, UncappedS = 0.0, FinalAt = 0.0, Crowd20 = 0.0, Tier20 = 0.0, WaveS = 0.0;
 		double FinalValue = 0.0;
+		/** Temps des vagues 1, 5 et 10 ; boss final de Sévère tenue à 3, 6 et 8 m. */
+		double Early[3] = {0, 0, 0}, At[3] = {0, 0, 0};
 		std::string Ending;
 		int32 Both = 0;
 		int32 Level = 0, Gold = 0, Ash = 0, Dust = 0, Mutations = 0, Burned = 0, Debts = 0, Rerolls = 0, WeaponMaxWave = 0;
@@ -367,6 +372,8 @@ namespace BSBalanceSim
 				const bool bTuned3 = bTuned;
 				const auto Wants = [&](const FBSForgeSheetRow& Row)
 				{
+					if (Plan == EPlan::Random) { return true; }
+					if (Plan == EPlan::NoWeapon) { return Row.Kind != EBSForgeRowKind::Track; }
 					if (!bTuned3) { return true; }
 					if (Row.Kind == EBSForgeRowKind::Debt) { return (Row.Action == FString(TEXT("pact"))) == bShadow; }
 					if (Row.Kind == EBSForgeRowKind::Track) { return Rank5 < 4 || Plan == EPlan::Weapon || (Plan == EPlan::Mutations && Held >= 2); }
@@ -387,10 +394,45 @@ namespace BSBalanceSim
 				for (const FBSForgeSheetRow& Row : Sheet.Mutations) { Sort(Row, FString()); }
 				for (const FBSForgeSheetItem& It : Sheet.Items) { for (const FBSForgeSheetRow& Row : It.Rows) { Sort(Row, It.Id); } }
 				if (Out.WeaponMaxWave == 0 && Sheet.WeaponMax > 0 && Sheet.WeaponRank >= Sheet.WeaponMax) { Out.WeaponMaxWave = Wave; }
+				if (Plan == EPlan::Random)
+				{
+					// Une ligne au hasard parmi tout ce qui s'achète
+					TArray<FString> Any;
+					for (int32 K = 0; K < 6; ++K) { for (const FString& Row : Found[K]) { Any.Add(Row); } }
+					if (Any.Num() == 0) { break; }
+					const FString Pick = Any[Coin.IntRange(0, Any.Num() - 1)];
+					for (int32 K = 0; K < 6; ++K) { if (!Found[K].Contains(Pick)) { Found[K].Reset(); } else { Found[K] = {Pick}; } }
+				}
 				int32 Kind = 0;
 				while (Kind < 6 && Found[Kind].Num() == 0) { ++Kind; }
 				if (Kind == 6) { break; }
-				const FString Wanted = Found[Kind][Coin.IntRange(0, Found[Kind].Num() - 1)];
+				FString Wanted = Found[Kind][Coin.IntRange(0, Found[Kind].Num() - 1)];
+				if (bTuned && Plan != EPlan::Random && Kind == 0)
+				{
+					// Suivre un plan : finir la voie commencée avant d'en ouvrir une autre
+					int32 Most = 0;
+					for (const FString& Row : Found[0])
+					{
+						const int32 Ranks = R.Session.GetForge().TrackRank(Row.Mid(6, Row.Len() - 6));
+						if (Ranks > Most) { Most = Ranks; Wanted = Row; }
+					}
+				}
+				if (bTuned && Plan != EPlan::Random && Kind == 1 && Coin.Float01() < 0.7)
+				{
+					// … et prendre la mutation qui sert ce build (sept fois sur dix, comme pour les cartes)
+					double Top = -1.0;
+					for (const FString& Row : Found[1])
+					{
+						const FBSForgeMutation* M = R.Data.Items.Forge.FindMutation(Row);
+						if (!M) { continue; }
+						FBSHeroStats Copy = R.Stats;
+						R.Data.Items.StatMap.Apply(Copy, M->Stats, FString(TEXT("essai")));
+						TArray<FString> Gifts = R.Session.GetForge().Snapshot().Gifts;
+						Gifts.Add(M->Special);
+						const double V = Measure(Hero, bTuned, bRhythm, Copy, Worn(R.Match.Picked(), R.Match.Transformations(), R.Data.Items.Transformations), Gifts, true, AtWave).Value();
+						if (V > Top) { Top = V; Wanted = Row; }
+					}
+				}
 				const FPower Before = Now();
 				if (!R.Session.Ask(Wanted, R.Access, R.Stats, Till).bOk) { break; }
 				const FPower After = Now();
@@ -414,6 +456,11 @@ namespace BSBalanceSim
 			const FPower P = Now();
 			Out.BossS[Boss] = BossHealth[Boss] / (P.Boss * UseBoss);
 			if (Boss == 2) { Out.FinalAt = Clock / 60.0; Out.UncappedS = BossHealth[2] / (Now(false).Boss * UseBoss); }
+			if (Boss == 2 && bTuned && FString(Hero) == FString(TEXT("severe")))
+			{
+				for (int32 I = 0; I < 3; ++I) { StandsAt = Reaches[I].At; Out.At[I] = BossHealth[2] / (Now().Boss * UseBoss); }
+				StandsAt = 0.0;
+			}
 			Clock += Out.BossS[Boss] + 6.0;
 			Run.Grant(1, Run.RollDrops(1, TEXT("boss"), Wave));
 			if (Boss < 2) { Offer(true, TEXT("epique")); }
@@ -441,6 +488,7 @@ namespace BSBalanceSim
 			const double Spawn = static_cast<double>(Queue.Num()) / 4.0 * 0.7;
 			const double Last = FMath::Min(FMath::Max(Health / (Now().Wave * Use * Dense), Spawn) + WalkM / static_cast<double>(R.Stats.GetOr(TEXT("move_speed"), 7.f)), W.Tables.WaveDuration);
 			Out.WaveS += Last / 20.0;
+			if (Wave == 1 || Wave == 5 || Wave == 10) { Out.Early[Wave / 5] = Last; }
 			Clock += Last;
 			Run.AddXp(1, FMath::RoundToInt(static_cast<float>(Xp * 0.95)));
 			while (Pending > 0) { --Pending; Offer(false, TEXT("")); }
@@ -486,7 +534,7 @@ namespace BSBalanceSim
 		{
 			++N;
 			Sum.Minutes += R.Minutes; Sum.UncappedS += R.UncappedS; Sum.FinalAt += R.FinalAt; Sum.Crowd20 += R.Crowd20; Sum.Tier20 += R.Tier20; Sum.WaveS += R.WaveS;
-			for (int32 I = 0; I < 3; ++I) { Sum.BossS[I] += R.BossS[I]; }
+			for (int32 I = 0; I < 3; ++I) { Sum.BossS[I] += R.BossS[I]; Sum.Early[I] += R.Early[I]; Sum.At[I] += R.At[I]; }
 			Final.push_back(R.BossS[2]);
 			Sum.FinalValue += std::log(R.FinalValue);
 			Sum.Both += R.Both;
@@ -749,6 +797,30 @@ BS_TEST(FBSBalanceSlow, "BestSlayer.Equilibre.JoueurLent")
 	BS_PASS;
 }
 
+BS_TEST(FBSBalanceWeapon, "BestSlayer.Equilibre.RangsArme")
+{
+	// Chaque rang de chaque voie se sent (I6) : au moins 4 % de puissance, boss et vague réunis
+	for (const TCHAR* Hero : Heroes)
+	{
+		FForgeRun R(Hero, true);
+		const FBSForgeHero* Of = R.Session.GetForge().GetConfig().FindHero(Hero);
+		BS_TRUE("sa forge", Of != nullptr);
+		const FPower Bare = Measure(Hero, true, true, R.Stats, FBSInventory(), {});
+		for (const FBSForgeTrack& Track : Of->Tracks)
+		{
+			FBSHeroStats Copy = R.Stats;
+			TArray<FString> Lost;
+			R.Data.Items.StatMap.Apply(Copy, Track.Stats, FString(TEXT("essai")), 1, &Lost);
+			BS_TRUE("chaque gain écrit agit vraiment", Lost.IsEmpty());
+			const FPower With = Measure(Hero, true, true, Copy, FBSInventory(), {});
+			const double Gain = 0.5 * (With.Boss / Bare.Boss + With.Wave / Bare.Wave) * std::pow(With.Ehp / Bare.Ehp, 0.67) - 1.0;
+			if (RunsAsked() > 0) { std::printf("rang %-10s %-10s boss %+.1f %% vague %+.1f %% tenue %+.1f %% : %+.1f %%\n", *FString(Hero), *Track.Id, 100.0 * (With.Boss / Bare.Boss - 1.0), 100.0 * (With.Wave / Bare.Wave - 1.0), 100.0 * (With.Ehp / Bare.Ehp - 1.0), 100.0 * Gain); }
+			BS_TRUE("chaque rang se sent", Gain > 0.04);
+		}
+	}
+	BS_PASS;
+}
+
 BS_TEST(FBSBalanceDash, "BestSlayer.Equilibre.Dash")
 {
 	// Dasher dès que possible, avec les deux mutations les plus fortes pour ce jeu, ne bat jamais le combo joué en rythme
@@ -788,11 +860,14 @@ BS_TEST(FBSBalanceDash, "BestSlayer.Equilibre.Dash")
 				size_t Next = 1;
 				while (Next + 1 < Extra.size() && PairOf.count(Extra[0].second) && PairOf.count(Extra[Next].second) && PairOf[Extra[0].second] == PairOf[Extra[Next].second]) { ++Next; }
 				const double Two = One + Extra[Next].first;
+				// Tout ce qui peut vraiment s'empiler : une seule mutation par paire, la plus forte
 				double All = Bare;
-				for (const auto& E : Extra) { All += E.first; }
+				std::set<std::string> Taken;
+				for (const auto& E : Extra) { if (!PairOf.count(E.second) || Taken.insert(PairOf[E.second]).second) { All += E.first; } }
 				if (bSay) { std::printf("dash %-10s %d cibles%s : combo en rythme %.0f/s, dash seul %.0f, + %s %.0f, + %s %.0f, tout empilé %.0f\n", *FString(Hero), Foes, bRecoil ? "" : " au mur", Ceiling, Bare, Extra[0].second.c_str(), One, Extra[Next].second.c_str(), Two, All); }
 				BS_TRUE("une mutation de dash ne fait pas du dash la meilleure attaque", One <= FMath::Max(Ceiling, 1.25 * Bare));
 				BS_TRUE("deux non plus", Two <= FMath::Max(1.15 * Ceiling, 1.45 * Bare));
+				if (FString(Hero) == FString(TEXT("fantassin"))) { BS_TRUE("Fantassin : dasher en boucle, tous les effets empilés, reste au niveau du combo", All <= 1.05 * Ceiling); }
 				if (FString(Hero) == FString(TEXT("breche"))) { BS_TRUE("Brèche : bélier en boucle et deux effets, jamais plus de 1,6 fois le combo", Two <= 1.6 * Ceiling); }
 			}
 		}
@@ -821,7 +896,9 @@ BS_TEST(FBSBalancePairs, "BestSlayer.Equilibre.Paires")
 			if (M.Hero != FString(Hero)) { continue; }
 			// La contrepartie compte : elle est posée sur les stats comme dans la forge
 			FBSHeroStats Tolled = R.Stats;
-			R.Data.Items.StatMap.Apply(Tolled, M.Stats, FBSWeaponForge::Source());
+			TArray<FString> Lost;
+			R.Data.Items.StatMap.Apply(Tolled, M.Stats, FBSWeaponForge::Source(), 1, &Lost);
+			BS_TRUE("la contrepartie agit vraiment", Lost.IsEmpty() && M.Stats.Num() > 0);
 			const FPower With = Measure(Hero, true, true, Tolled, FBSInventory(), {M.Special});
 			BS_TRUE("une contrepartie écrite et posée", !M.Toll.IsEmpty() && Tolled.Get(*FString(TEXT("max_health"))) + 1e-3f >= 0.f && Measure(Hero, true, true, Tolled, FBSInventory(), {}).Value() <= 1.001 * Bare.Value());
 			const double Gain = With.Value() / Bare.Value() - 1.0;
@@ -836,6 +913,41 @@ BS_TEST(FBSBalancePairs, "BestSlayer.Equilibre.Paires")
 	BS_PASS;
 }
 
+BS_TEST(FBSBalanceChoice, "BestSlayer.Equilibre.Choix")
+{
+	// Une mutation change la partie : la meilleure forge pour le boss final et la meilleure pour les vagues ne sont pas les mêmes
+	const FForgeRun Any(TEXT("fantassin"), true);
+	std::map<std::string, int32> Prices;
+	for (const FBSForgeMutation& M : Any.Data.Items.Forge.Mutations) { ++Prices[*M.Toll]; }
+	for (const auto& P : Prices) { BS_TRUE("un même prix, quatre fois au plus", P.second <= 4); }
+	for (const TCHAR* Hero : Heroes)
+	{
+		FForgeRun R(Hero, true);
+		std::vector<const FBSForgeMutation*> Mine;
+		for (const FBSForgeMutation& M : Any.Data.Items.Forge.Mutations) { if (M.Hero == FString(Hero)) { Mine.push_back(&M); } }
+		FPower ForBoss, ForWave;
+		std::string Names[2];
+		for (const FBSForgeMutation* A : Mine)
+		{
+			for (const FBSForgeMutation* B : Mine)
+			{
+				if (!(A->Pair < B->Pair)) { continue; } // une seule mutation par paire
+				FBSHeroStats Tolled = R.Stats;
+				R.Data.Items.StatMap.Apply(Tolled, A->Stats, TEXT("a"));
+				R.Data.Items.StatMap.Apply(Tolled, B->Stats, TEXT("b"));
+				const FPower P = Measure(Hero, true, true, Tolled, FBSInventory(), {A->Special, B->Special}, true, 10);
+				if (P.Boss > ForBoss.Boss) { ForBoss = P; Names[0] = std::string(*A->Id) + "+" + *B->Id; }
+				if (P.Wave > ForWave.Wave) { ForWave = P; Names[1] = std::string(*A->Id) + "+" + *B->Id; }
+			}
+		}
+		const double OnBoss = ForBoss.Boss / ForWave.Boss - 1.0, OnWave = ForWave.Wave / ForBoss.Wave - 1.0;
+		if (RunsAsked() > 0) { std::printf("choix %-10s boss : %s (%+.0f %%) ; vagues : %s (%+.0f %%)\n", *FString(Hero), Names[0].c_str(), 100.0 * OnBoss, Names[1].c_str(), 100.0 * OnWave); }
+		BS_TRUE("le bon choix pour le boss raccourcit vraiment le boss", OnBoss >= 0.12);
+		BS_TRUE("le bon choix pour les vagues vide vraiment les vagues", OnWave >= 0.12);
+	}
+	BS_PASS;
+}
+
 BS_TEST(FBSBalancePlans, "BestSlayer.Equilibre.Plans")
 {
 	// La forge demande de choisir : trois plans d'achat se valent, aucun ne finit l'arme et deux mutations, les fins diffèrent (I6)
@@ -844,16 +956,19 @@ BS_TEST(FBSBalancePlans, "BestSlayer.Equilibre.Plans")
 	if (std::getenv("BS_SANS_PLANS")) { BS_PASS; }
 	for (const TCHAR* Hero : Heroes)
 	{
-		double Low = 1e9, High = 0.0;
+		if (bSay && std::getenv("BS_HERO") && FString(Hero) != FString(std::getenv("BS_HERO"))) { continue; }
+		double Low = 1e9, High = 0.0, Mean = 1.0, BossTime = 0.0;
 		std::map<std::string, int32> Endings;
-		for (int32 P = 0; P < 3; ++P)
+		for (int32 P = 0; P < 5; ++P)
 		{
 			const EPlan Plan = static_cast<EPlan>(P);
 			const FMeanOf M = Many(Hero, Runs, true, UseFast, true, &Plan);
 			const double Value = std::exp(M.Of(M.Sum.FinalValue));
-			Low = FMath::Min(Low, Value);
-			High = FMath::Max(High, Value);
-			for (const auto& E : M.Endings) { Endings[E.first] += E.second; }
+			if (P < 3) { Low = FMath::Min(Low, Value); High = FMath::Max(High, Value); Mean *= std::pow(Value, 1.0 / 3.0); }
+			if (P < 3) { BossTime += M.Of(M.Sum.BossS[2]) / 3.0; }
+			else if (P == 3) { BS_TRUE("acheter au hasard finit moins fort que suivre un plan", Value < 0.965 * Mean); }
+			else { BS_TRUE("sans son arme, le boss final dure 15 % de plus", M.Of(M.Sum.BossS[2]) > 1.15 * BossTime); }
+			if (P < 3) { for (const auto& E : M.Endings) { Endings[E.first] += E.second; } }
 			BS_TRUE("jamais l'arme finie et deux mutations dans la même partie", M.Sum.Both == 0);
 			if (bSay) { std::printf("plan %-10s %-9s valeur %.0f  %.1f min  boss %.0f s  arme max v%.1f  mut %.1f  relances %.1f  brûlés %.1f  or %.0f\n", *FString(Hero), PlanNames[P], Value, M.Of(M.Sum.Minutes), M.Of(M.Sum.BossS[2]), M.Of(M.Sum.WeaponMaxWave), M.Of(M.Sum.Mutations), M.Of(M.Sum.Rerolls), M.Of(M.Sum.Burned), M.Of(M.Sum.Gold)); }
 		}
@@ -879,7 +994,8 @@ BS_TEST(FBSBalanceReport, "BestSlayer.Equilibre.Rapport")
 {
 	const int32 Asked = RunsAsked();
 	const int32 Runs = Asked > 0 ? Asked : 12;
-	double Wave[4][4] = {}, Boss[4][4] = {};
+	const auto Goal = [](const char* Key) { return static_cast<double>(Read("arena_waves.json", true).NumberOr(FString(TEXT("modes.complete.targets.")) + FString(Key), 0.f)); };
+	double Wave[4][4] = {}, Boss[4][4] = {}, Early[3][4] = {}, Stands[3] = {}, Total = 0.0;
 	int32 H = -1;
 	for (const TCHAR* Hero : Heroes)
 	{
@@ -900,9 +1016,9 @@ BS_TEST(FBSBalanceReport, "BestSlayer.Equilibre.Rapport")
 			if (Asked > 0)
 			{
 				static const char* Names[4] = {"avant, vif", "après, vif, sans rythme", "après, lent, Trempe", "après, vif, Trempe"};
-				std::printf("%-10s %-24s %4.1f min  vague %4.1f s  boss %3.0f/%3.0f/%3.0f s (p10-p90 %3.0f-%3.0f, sans plafond %3.0f)  niv %4.1f  foule v20 %4.1f  xp x%.2f  or %4.0f  cendre %.1f  poussière %.1f  mut %.1f  brûlés %.1f  dettes %.1f  relances %.1f  arme max v%.1f\n",
+				std::printf("%-10s %-24s %4.1f min  vague %4.1f s  boss %3.0f/%3.0f/%3.0f s (p10-p90 %3.0f-%3.0f, sans plafond %3.0f)  niv %4.1f  foule v20 %4.1f  xp x%.2f  or %4.0f  cendre %.1f  poussière %.1f  mut %.1f  brûlés %.1f  dettes %.1f  relances %.1f  arme max v%.1f  | v1 %.1f v5 %.1f v10 %.1f  | 3m %.0f 6m %.0f 8m %.0f\n",
 					*FString(Hero), Names[Case], M.Of(S.Minutes), M.Of(S.WaveS), M.Of(S.BossS[0]), M.Of(S.BossS[1]), M.Of(S.BossS[2]), M.Final[M.Final.size() / 10], M.Final[M.Final.size() * 9 / 10],
-					M.Of(S.UncappedS), M.Of(S.Level), M.Of(S.Crowd20), M.Of(S.Tier20), M.Of(S.Gold), M.Of(S.Ash), M.Of(S.Dust), M.Of(S.Mutations), M.Of(S.Burned), M.Of(S.Debts), M.Of(S.Rerolls), M.Of(S.WeaponMaxWave));
+					M.Of(S.UncappedS), M.Of(S.Level), M.Of(S.Crowd20), M.Of(S.Tier20), M.Of(S.Gold), M.Of(S.Ash), M.Of(S.Dust), M.Of(S.Mutations), M.Of(S.Burned), M.Of(S.Debts), M.Of(S.Rerolls), M.Of(S.WeaponMaxWave), M.Of(S.Early[0]), M.Of(S.Early[1]), M.Of(S.Early[2]), M.Of(S.At[0]), M.Of(S.At[1]), M.Of(S.At[2]));
 				if (Case == 3 || Case == 0)
 				{
 					std::vector<std::pair<double, std::string>> Rows;
@@ -927,9 +1043,16 @@ BS_TEST(FBSBalanceReport, "BestSlayer.Equilibre.Rapport")
 			else
 			{
 				BS_TRUE("il reste moins d'or qu'avant la forge d'Unreal", GoldBefore <= 0.0 || M.Of(S.Gold) < 0.75 * GoldBefore);
-				// Plancher d'origine de ce banc ; plafond du banc des boss (Normal, 200 s)
-				BS_TRUE("le boss final dure au moins deux minutes et demie", M.Of(S.BossS[2]) > 150.0);
-				BS_TRUE("et 200 secondes au plus", M.Of(S.BossS[2]) < 200.0);
+				// Durées voulues : reglages/arena_waves.json > modes.complete.targets
+				BS_TRUE("le boss final tient sa durée voulue, pour chaque joueur", M.Of(S.BossS[2]) >= Goal("final_boss_min_s") && M.Of(S.BossS[2]) <= Goal("final_boss_max_s"));
+				BS_TRUE("la partie tient sa durée voulue, pour chaque joueur", M.Of(S.Minutes) >= Goal("run_min_min") && M.Of(S.Minutes) <= Goal("run_max_min"));
+				Total += M.Of(S.BossS[2]) / 12.0;
+				for (int32 I = 0; I < 3; ++I)
+				{
+					Early[I][H] += M.Of(S.Early[I]) / 3.0;
+					Stands[I] += M.Of(S.At[I]) / 3.0;
+					if (S.At[I] > 0.0) { BS_TRUE("à toute distance, Sévère tient la durée voulue", M.Of(S.At[I]) >= Goal("final_boss_min_s") && M.Of(S.At[I]) <= Goal("final_boss_max_s")); }
+				}
 				BS_TRUE("la cendre sert", M.Of(S.Ash) < 3.0 && M.Of(S.Burned) > 1.0);
 				BS_TRUE("vite ou lentement, la foule est complète à la vague 20", M.Of(S.Crowd20) > 29.5);
 			}
@@ -942,12 +1065,23 @@ BS_TEST(FBSBalanceReport, "BestSlayer.Equilibre.Rapport")
 		double W = 0.0, B = 0.0;
 		int32 Seen = 0;
 		for (const int32 Case : {1, 2, 3}) { if (Boss[Case][Of] > 0.0) { W += std::log(Wave[Case][Of]); B += std::log(Boss[Case][Of]); ++Seen; } }
-		if (Seen == 0) { BS_PASS; }
+		if (Seen == 0) { Finals[Of] = Waves[Of] = 0.0; if (Asked > 0) { BS_PASS; } }
 		Waves[Of] = std::exp(W / Seen);
 		Finals[Of] = std::exp(B / Seen);
 	}
 	const auto Spread = [](const double (&Of)[4]) { return FMath::Max(FMath::Max(Of[0], Of[1]), FMath::Max(Of[2], Of[3])) / FMath::Min(FMath::Min(Of[0], Of[1]), FMath::Min(Of[2], Of[3])); };
 	if (Asked > 0) { std::printf("écart entre héros : vague %.2f, boss final %.2f\n", Spread(Waves), Spread(Finals)); }
+	if (Asked > 0)
+	{
+		std::printf("boss final, moyenne de tous les joueurs %.0f s ; vagues 1, 5, 10 : écart %.2f %.2f %.2f ; Sévère à 3, 6, 8 m : %.0f %.0f %.0f s\n", Total, Spread(Early[0]), Spread(Early[1]), Spread(Early[2]), Stands[0], Stands[1], Stands[2]);
+	}
+	BS_TRUE("en moyenne, la durée voulue à 10 % près", FMath::Abs(Total / Goal("final_boss_s") - 1.0) <= 0.10);
+	for (const auto& Of : Early) { BS_TRUE("dès les vagues 1, 5 et 10 : 1,3 au plus entre deux héros", Spread(Of) <= 1.3); }
+	for (const double Alone : Stands)
+	{
+		double With[4] = {Finals[0], Finals[1], Alone, Finals[3]};
+		BS_TRUE("Sévère à une seule distance : 1,3 au plus entre deux héros", Spread(With) <= 1.3);
+	}
 	BS_TRUE("vagues : 1,25 au plus entre deux héros", Spread(Waves) <= 1.25);
 	BS_TRUE("boss final : 1,25 au plus entre deux héros", Spread(Finals) <= 1.25);
 	BS_PASS;
