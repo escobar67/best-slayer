@@ -24,8 +24,8 @@ VUES = {
     "cour_victoire": ((2, 10, 1.7), (-14.5, -30, 3.2), 66, 1.45, 1.0, (1, 1, 1), None),
     "cour_defaite": ((12, 7, 1.0), (27, -4.4, 2.9), 74, 1.15, 0.92, (1, 1, 1), None),
     "cour_jour_victoire": ((2, 10, 1.7), (-14.5, -30, 3.2), 66, 1.0, 1.0, (1.03, 1, 0.97), None),
-    "cour_jour_defaite": ((12, 7, 1.0), (27, -4.4, 2.9), 74, 0.62, 0.62, (0.95, 1, 1.07), None),
-    "radome_victoire": ((-14.5, 8.0, 1.1), (-31, -64, 17), 90, 0.84, 1.0, (1, 1, 1), None),
+    "cour_jour_defaite": ((12, 7, 1.0), (27, -4.4, 2.9), 74, 0.44, 0.62, (0.95, 1, 1.07), None),
+    "radome_victoire": ((-14.5, 8.0, 1.1), (-31, -64, 17), 90, 0.80, 1.0, (1, 1, 1), None),
     "radome_defaite": ((4, -10, 1.0), (-10, 40, 8), 90, 0.36, 1.12, (1.06, 0.93, 0.98), (0.70, 0.40, 1.0)),
     "fonderie_victoire": ((-2, -5, 1.2), (-8.4, -26, 5), 80, 0.60, 1.05, (1, 1, 1), None),
     "fonderie_defaite": ((-4, -4, 0.9), (17, 3, 5), 84, 0.31, 0.85, (0.95, 1, 1.08), None),
@@ -41,7 +41,7 @@ def rendre(nom, dossier, brouillon):
         lieu, decor = COUR[arene], dossier / f"{COUR[arene]}.bin"
         if not decor.exists():
             subprocess.run(["bash", str(ICI / "arena/cour/preview_export.sh"), lieu, "7", str(decor)], check=True)
-        px, spp = (704, 8) if brouillon else (1440, 40)  # calculé en double (2880 × 1620) ; plus large demande 6 Go de mémoire
+        px, spp = (704, 8) if brouillon else (1152, 40)  # calculé en double (2304 × 1296), puis agrandi ; plus large dépasse 6 Go de mémoire
         haut = lambda p: f"{p[0]},{p[2]},{p[1]}"
         subprocess.run([sys.executable, str(ICI / "arena/cour/preview_hlsl.py"), str(decor), lieu, str(dossier), "fin", f"--nom={nom}", "--sans=1",
                         f"--px={px}", f"--spp={spp}", f"--pos={haut(oeil)}", f"--to={haut(cible)}", f"--fov={champ}"], check=True)
