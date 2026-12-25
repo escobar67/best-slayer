@@ -2,7 +2,8 @@
   "_nouveau": [
     "attack.heat_bonus",
     "attack.temper_bonus",
-    "dash_attack.invulnerable_ticks"
+    "dash_attack.invulnerable_ticks",
+    "attack.flight_haste_floor"
   ],
   "attack": {
     "combo_damage": [
@@ -11,9 +12,15 @@
       34.0
     ],
     "heat_bonus": 0.12,
-    "temper_bonus": 0.42
+    "temper_bonus": 0.42,
+    "flight_haste_floor": 0.4
   },
   "dash_attack": {
     "invulnerable_ticks": 4
+  },
+  "skill": {
+    "ember_damage": 5.0,
+    "detonation_damage": 34.0,
+    "detonation_per_pulse": 17.0
   }
 }

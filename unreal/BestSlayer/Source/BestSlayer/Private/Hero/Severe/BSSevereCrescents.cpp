@@ -102,6 +102,7 @@ void FBSSevereCrescents::Configure(const FBSSevereConfig& InConfig)
 	bConeActive = false;
 	ClockTime = 0.f;
 	Lift = Config.HoverHeight;
+	Pace = 1.f;
 	SetExtraFragments(0);
 }
 
@@ -131,6 +132,18 @@ void FBSSevereCrescents::SetExtraFragments(int32 Extra)
 	}
 	AssignVolleys();
 	SnapToOrbit();
+}
+
+void FBSSevereCrescents::SetHaste(float Haste)
+{
+	const float Wanted = Config.FlightHasteFloor > 0.f ? FMath::Max(1.f / FMath::Max(Haste, 1.f), FMath::Min(Config.FlightHasteFloor, 1.f)) : 1.f;
+	if (FMath::Abs(Wanted - Pace) < 1e-4f) { return; }
+	// Un croissant déjà parti garde sa place sur sa course : seul le reste du trajet change d'allure
+	for (FFragment& F : Fragments)
+	{
+		if (F.Phase == EPhase::Outbound || F.Phase == EPhase::Split || F.Phase == EPhase::Returning) { F.Elapsed *= Wanted / Pace; }
+	}
+	Pace = Wanted;
 }
 
 void FBSSevereCrescents::SnapToOrbit()
@@ -237,7 +250,7 @@ bool FBSSevereCrescents::Cast(int32 Step, const FVector& Direction)
 		AimOrigin + Direction * FBSSevereConstants::CastControlForward + Lateral * (FBSSevereConstants::CastControlLateral + FBSSevereConstants::CastControlLateralPerRank * Rank), Finish);
 	F.Step = Step;
 	F.Direction = Direction;
-	F.Hold = Config.HoldTime;
+	F.Hold = Config.HoldTime * Pace;
 	F.Hits.Reset();
 	Reserve(F.Hold - FBSSevereConstants::ReserveMargin);
 	return true;
@@ -383,7 +396,7 @@ void FBSSevereCrescents::Tick(float Dt, IBSHeroWorld& World, IBSSevereCrescentHa
 				F.Start = OrbitPosition(F);
 				F.Pos = F.Start;
 			}
-			else if (Advance(F, Config.OutboundTime, F.Step, F.Hits, World, Handler))
+			else if (Advance(F, Config.OutboundTime * Pace, F.Step, F.Hits, World, Handler))
 			{
 				F.Phase = EPhase::Parked;
 			}
@@ -399,7 +412,7 @@ void FBSSevereCrescents::Tick(float Dt, IBSHeroWorld& World, IBSSevereCrescentHa
 			}
 			break;
 		case EPhase::Split:
-			if (Advance(F, Config.SplitTime, 2, SplitHits, World, Handler))
+			if (Advance(F, Config.SplitTime * Pace, 2, SplitHits, World, Handler))
 			{
 				BeginReturn(F);
 			}
@@ -438,7 +451,7 @@ void FBSSevereCrescents::Tick(float Dt, IBSHeroWorld& World, IBSSevereCrescentHa
 		}
 		case EPhase::Returning:
 		{
-			const float P = CrescentClamp01(F.Elapsed / Config.ReturnTime);
+			const float P = CrescentClamp01(F.Elapsed / (Config.ReturnTime * Pace));
 			F.Pos = Curve(F.Start, F.Control, OrbitPosition(F), P);
 			if (P >= 1.f)
 			{

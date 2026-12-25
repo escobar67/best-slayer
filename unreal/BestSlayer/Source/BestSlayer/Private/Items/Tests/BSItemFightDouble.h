@@ -134,6 +134,9 @@ namespace BSItemFightUtil
 		const double Reach = static_cast<double>(N(TEXT("attack.range"), 3.f));
 		const bool bSevere = Hero == FString(TEXT("severe")), bBreche = Hero == FString(TEXT("breche"));
 		const auto TicksOf = [](float S) { return FMath::Max(FMath::CeilToInt(S * 60.f - 1e-3f), 1); };
+		// Les croissants suivent la cadence, avec le plancher du jeu (FBSSevereCrescents::SetHaste)
+		const float FlightFloor = N(TEXT("attack.flight_haste_floor"), 0.f);
+		const float Pace = FlightFloor > 0.f ? FMath::Max(1.f / FMath::Max(Plan.Haste, 1.f), FlightFloor) : 1.f;
 		std::vector<FBlow> Flying;
 		int32 Swings = 0, Rushes = 0, StrikeLeft = 0, DashReady = 0, CrescentsBack = 0, LastFire = -1;
 		FVector DashDir(1, 0, 0), Lunge(0, 0, 0);
@@ -263,13 +266,13 @@ namespace BSItemFightUtil
 					if (bSevere)
 					{
 						B.Kind = Step == 2 ? FBlow::EKind::Split : FBlow::EKind::Crescent;
-						B.Life = TicksOf(N(Step == 2 ? TEXT("attack.split_time") : TEXT("attack.outbound_time"), 0.27f));
+						B.Life = TicksOf(N(Step == 2 ? TEXT("attack.split_time") : TEXT("attack.outbound_time"), 0.27f) * Pace);
 						B.Width = N(TEXT("attack.split_width"), 3.4f);
 						if (Step == 2)
 						{
 							// L'écart attend le dernier croissant ; le combo suivant attend leur retour
 							for (const FBlow& F : Flying) { if (F.Kind == FBlow::EKind::Crescent) { B.Age = FMath::Min(B.Age, F.Age - F.Life); } }
-							CrescentsBack = T - B.Age + B.Life + TicksOf(N(TEXT("attack.return_time"), 0.25f));
+							CrescentsBack = T - B.Age + B.Life + TicksOf(N(TEXT("attack.return_time"), 0.25f) * Pace);
 						}
 					}
 					else if (bBreche)

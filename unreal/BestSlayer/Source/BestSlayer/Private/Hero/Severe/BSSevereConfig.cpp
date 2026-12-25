@@ -80,6 +80,7 @@ bool FBSSevereConfig::Load(const FBSFlatJson& Hero, const FBSFlatJson& Controlle
 	Out.SplitTime = H.Num(TEXT("attack.split_time"));
 	Out.SplitWidth = H.Num(TEXT("attack.split_width"));
 	Out.ReturnTime = H.Num(TEXT("attack.return_time"));
+	Out.FlightHasteFloor = H.Opt(TEXT("attack.flight_haste_floor"), 0.f);
 	Out.FloorClearance = H.Opt(TEXT("attack.floor_clearance"), 0.35f);
 	Out.FinisherBonusPerExtra = H.Opt(TEXT("attack.finisher_bonus_per_extra"), 8.f);
 	Out.ShardDamage = H.Opt(TEXT("attack.shard_damage"), 8.f);

@@ -88,6 +88,10 @@ public:
 
 	/** Nombre = 2 + Extra (sans plafond). Un changement de nombre les rappelle tous en orbite. */
 	void SetExtraFragments(int32 Extra);
+	/** Vitesse d'attaque du héros : le vol suit le geste (FBSSevereConfig::FlightHasteFloor), la portée ne change pas. */
+	void SetHaste(float Haste);
+	/** Part de leur durée que gardent l'attente, l'aller, l'écart et le retour (1 = vol normal). */
+	float FlightPace() const { return Pace; }
 	/** Replace les croissants sur la chaîne, autour du corps actuel. */
 	void SnapToOrbit();
 	/** Fait flotter le modèle (appelé par Tick) ; morte, il se pose au sol. */
@@ -154,6 +158,7 @@ private:
 	float ClockTime = 0.f;
 	bool bSplitPending = false;
 	float SlamTime = 0.2f;
+	float Pace = 1.f;
 
 	bool bConeActive = false;
 	FVector ConeOrigin = FVector(0, 0, 0);

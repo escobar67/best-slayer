@@ -88,6 +88,11 @@ struct BESTSLAYER_API FBSSevereConfig
 	float SplitTime = 0.24f;
 	float SplitWidth = 3.4f;
 	float ReturnTime = 0.25f;
+	/**
+	 * Vol des croissants pressé par la vitesse d'attaque : leurs temps sont divisés par elle, sans passer sous cette part.
+	 * 0 : le vol garde ses temps, comme le jeu Godot (`attack.flight_haste_floor`).
+	 */
+	float FlightHasteFloor = 0.f;
 	/** Les croissants visés vers le sol s'arrêtent à cette hauteur (`floor_clearance`, 0,35 par défaut). */
 	float FloorClearance = 0.35f;
 	float FinisherBonusPerExtra = 8.f;

@@ -526,7 +526,9 @@ void FBSSevereKit::StartAttack()
 	Runner.CloseCombo();
 	bAttacking = true;
 	bComboHitLive = true;
-	Runner.Start(BSCombatMath::ScaledPhases(Config.PhasesFor(Step), Stats.GetOr(TEXT("attack_speed_mult"), 1.f)));
+	const float Haste = Stats.GetOr(TEXT("attack_speed_mult"), 1.f);
+	Crescents.SetHaste(Haste);
+	Runner.Start(BSCombatMath::ScaledPhases(Config.PhasesFor(Step), Haste));
 	Body.Reflex.SwingStarted(IsFinisher());
 	const float Yaw = bHasSwingYaw ? SwingYaw : AimYaw;
 	AttackDirection = BSHitGeometry::DirFromYaw(Yaw);
