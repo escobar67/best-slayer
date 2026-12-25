@@ -386,7 +386,7 @@ class Toile:
         return finir(self.rgb, self.a, self.graine, px)
 
 
-def petit(rgb, a, matte, px=112):
+def petit(rgb, a, matte, px=112, chaud=False):
     """La même image pour une case de 32 à 64 px : objet agrandi, contour d'encre épais, valeurs franches, ni fumée ni étincelle isolée."""
     ys, xs = np.nonzero(matte > 0.5)
     y0, y1, x0, x1 = ys.min(), ys.max(), xs.min(), xs.max()
@@ -402,8 +402,10 @@ def petit(rgb, a, matte, px=112):
     masse = flou(c, cote * 0.06)
     c = np.clip(c + (c - masse) * 0.55, 0, 1) ** 0.82
     lum = c.mean(-1, keepdims=True)
-    c = np.clip(lum + (c - lum) * 1.25, 0, 1)
-    trait = lisse(flou((o > 0.5).astype(np.float32), cote * 0.012), 0.02, 0.30)  # l'encre déborde autour de l'objet
+    c = np.clip(lum + (c - lum) * (0.55 + 0.70 * lisse(lum, 0.10, 0.34)), 0, 1)  # l'ombre reste neutre, sinon l'obsidienne vire au bleu
+    if chaud:  # la nuit froide borde l'objet de bleu : en petit, cela se lirait comme de la foudre
+        c[..., 2] -= np.clip(c[..., 2] - c[..., :2].mean(-1), 0, 1) * 0.85
+    trait = lisse(flou((o > 0.5).astype(np.float32), cote * 0.009), 0.05, 0.40)  # l'encre déborde autour de l'objet
     n = np.maximum(np.maximum(o, q * lisse(q, 0.25, 0.75)), trait)
     dedans = np.maximum(o, q * lisse(q, 0.35, 0.8) * (1 - trait))
     c = c * dedans[..., None] + np.array([0.03, 0.025, 0.03], np.float32) * (1 - dedans[..., None])

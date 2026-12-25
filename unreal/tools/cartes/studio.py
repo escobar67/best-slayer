@@ -114,8 +114,8 @@ def matiere(nom):
     if nom in _mats:
         return _mats[nom]
     ton = {  # sombre, moyen, clair, arête, métal, rugosité
-        "fer": ((0.022, 0.021, 0.023), (0.085, 0.082, 0.083), (0.19, 0.182, 0.176), (0.86, 0.81, 0.74), 0.55, 0.42),
-        "acier": ((0.10, 0.108, 0.122), (0.25, 0.265, 0.29), (0.44, 0.46, 0.49), (1.0, 1.0, 1.0), 0.72, 0.32),
+        "fer": ((0.040, 0.038, 0.038), (0.098, 0.094, 0.092), (0.175, 0.167, 0.160), (0.86, 0.81, 0.74), 0.55, 0.42),
+        "acier": ((0.14, 0.148, 0.160), (0.25, 0.265, 0.29), (0.44, 0.46, 0.49), (1.0, 1.0, 1.0), 0.72, 0.32),
         "sombre": ((0.010, 0.010, 0.012), (0.028, 0.028, 0.032), (0.062, 0.062, 0.066), (0.50, 0.47, 0.44), 0.5, 0.5),
         "rouille": ((0.030, 0.012, 0.008), (0.135, 0.050, 0.022), (0.27, 0.125, 0.062), (0.78, 0.56, 0.42), 0.3, 0.62),
         "laiton": ((0.055, 0.028, 0.008), (0.19, 0.105, 0.030), (0.38, 0.235, 0.075), (0.98, 0.80, 0.45), 0.7, 0.36),
@@ -126,6 +126,7 @@ def matiere(nom):
         "drap": ((0.030, 0.022, 0.032), (0.085, 0.060, 0.085), (0.15, 0.11, 0.15), (0.30, 0.25, 0.30), 0.0, 0.9),
         "verre": ((0.012, 0.020, 0.022), (0.035, 0.060, 0.064), (0.10, 0.16, 0.165), (0.95, 1.0, 1.0), 0.0, 0.05),
         "givre": ((0.15, 0.23, 0.33), (0.36, 0.52, 0.66), (0.64, 0.80, 0.90), (1.0, 1.0, 1.0), 0.0, 0.22),
+        "cendre": ((0.055, 0.050, 0.050), (0.165, 0.155, 0.150), (0.30, 0.285, 0.275), (0.62, 0.58, 0.54), 0.0, 0.9),
         "os": ((0.12, 0.085, 0.055), (0.34, 0.27, 0.19), (0.54, 0.46, 0.34), (0.95, 0.90, 0.78), 0.0, 0.55),
     }[nom]
     m, t, p = _noeuds(nom)
@@ -150,7 +151,23 @@ def matiere(nom):
     arete, chanfrein = _arete(t, 0.036)
     n4 = _bruit(t, 13, 2)
     casse = _rampe(t, n4.outputs[0], [(0.36, (0.15, 0.15, 0.15)), (0.55, (1, 1, 1))]).outputs["Color"]
-    base = _melange(t, base, ton[3], _melange(t, arete, casse, 1.0, "MULTIPLY"))
+    # L'usure se concentre où l'on frotte et où l'on frappe : arêtes nues par endroits, écaillées ailleurs, rayures en biais
+    zone = _rampe(t, _bruit(t, 1.5, 2).outputs[0], [(0.40, (0.30, 0.30, 0.30)), (0.58, (1, 1, 1))]).outputs["Color"]
+    if nom not in ("drap", "verre", "givre", "cuir"):
+        large, _ = _arete(t, 0.10)
+        ecaille = _rampe(t, _bruit(t, 7, 4, 0.7).outputs[0], [(0.54, (0, 0, 0)), (0.57, (0.62, 0.62, 0.62))]).outputs["Color"]
+        ecaille = _melange(t, _melange(t, large, ecaille, 1.0, "MULTIPLY"), zone, 1.0, "MULTIPLY")
+        base = _melange(t, base, tuple(0.55 * a + 0.45 * b for a, b in zip(ton[2], ton[3])), ecaille)
+    if nom in ("fer", "acier", "sombre", "laiton", "obsidienne"):
+        biais = t.nodes.new("ShaderNodeMapping")
+        biais.inputs["Rotation"].default_value = (0, math.radians(34), 0)
+        biais.inputs["Scale"].default_value = (22, 3, 1.1)
+        t.links.new(t.nodes.new("ShaderNodeTexCoord").outputs["Object"], biais.inputs[0])
+        raie = _bruit(t, 1.6, 2)
+        t.links.new(biais.outputs[0], raie.inputs["Vector"])
+        raie = _rampe(t, raie.outputs[0], [(0.655, (0, 0, 0)), (0.685, (0.5, 0.5, 0.5))]).outputs["Color"]
+        base = _melange(t, base, tuple(0.5 * a + 0.5 * b for a, b in zip(ton[2], ton[3])), _melange(t, raie, zone, 1.0, "MULTIPLY"))
+    base = _melange(t, base, ton[3], _melange(t, _melange(t, arete, casse, 1.0, "MULTIPLY"), zone, 1.0, "MULTIPLY"))
     t.links.new(base, p.inputs["Base Color"])
     p.inputs["Metallic"].default_value = ton[4]
     p.inputs["Roughness"].default_value = ton[5]
@@ -178,16 +195,18 @@ def charge(teinte, force=5.0, veines=False):
     face = _rampe(t, f.outputs["Facing"], [(0.0, clair), (0.35, tuple(0.8 * v + 0.12 for v in c)), (0.85, tuple(v * 0.45 for v in c))]).outputs["Color"]
     nuance = _rampe(t, n.outputs[0], [(0.38, (0.35, 0.35, 0.35)), (0.62, (1.15, 1.15, 1.15))]).outputs["Color"]
     col = _melange(t, face, nuance, 1.0, "MULTIPLY")
+    clef = 0.45 if force >= 8 else 0.0  # le point clair de l'image : même à l'ombre il brûle
+    bas = (0.20 + clef,) * 3
     # Chaque facette a sa valeur : sans cela un cristal devient un aplat
     g = t.nodes.new("ShaderNodeNewGeometry")
     s = t.nodes.new("ShaderNodeVectorMath")
     s.operation = "DOT_PRODUCT"
     s.inputs[1].default_value = (-0.62, -0.35, 0.70)
     t.links.new(g.outputs["Normal"], s.inputs[0])
-    pan = _rampe(t, s.outputs["Value"], [(0.0, (0.20, 0.20, 0.20)), (0.30, (0.42, 0.42, 0.42)), (0.62, (0.85, 0.85, 0.85)), (0.92, (1.7, 1.7, 1.7))]).outputs["Color"]
+    pan = _rampe(t, s.outputs["Value"], [(0.0, bas), (0.30, (0.42 + clef, 0.42 + clef, 0.42 + clef)), (0.62, (0.85 + clef, 0.85 + clef, 0.85 + clef)), (0.92, (1.7, 1.7, 1.7))]).outputs["Color"]
     col = _melange(t, col, pan, 1.0, "MULTIPLY")
     t.links.new(col, p.inputs["Emission Color"])
-    p.inputs["Emission Strength"].default_value = force * 0.42
+    p.inputs["Emission Strength"].default_value = force * (0.80 if clef else 0.42)
     p.inputs["Base Color"].default_value = (*tuple(v * 0.04 for v in c), 1)
     p.inputs["Roughness"].default_value = 0.12
     m["charge"] = 1
@@ -277,9 +296,55 @@ def ebreche(contour, n=3, creux=0.035, tremble=0.006):
     return pts
 
 
-def plaque(contour, epais=0.14, mat="fer", bord=0.022, use=2, trous=()):
-    """Pièce découpée : contour (x, z), épaisseur en Y, bords abattus."""
-    c = ebreche(contour, use) if use else [Vector(p) for p in contour]
+def arrondi(contour, seuil=138, tours=2):
+    """Les angles très ouverts d'un contour sont une courbe dessinée à gros traits : on la lisse ; les coins francs restent."""
+    pts = [Vector(p) for p in contour]
+    for _ in range(tours):
+        neuf, k = [], len(pts)
+        for i, b in enumerate(pts):
+            a, c = pts[i - 1], pts[(i + 1) % k]
+            u, v = a - b, c - b
+            if min(u.length, v.length) > 0.03 and math.degrees(u.angle(v)) > seuil and math.degrees(u.angle(v)) < 176:
+                neuf += [b + u * 0.25, b + v * 0.25]
+            else:
+                neuf.append(b)
+        pts = neuf
+    return pts
+
+
+def graver(o, epais, retrait, large=0.028, creux=0.020):
+    """Filet gravé en V qui suit le bord, sur la face tournée vers nous ; il se pose après le chanfrein."""
+    from shapely.geometry import Polygon
+    m = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    bm = bmesh.new()
+    bm.from_mesh(m)
+    face = [f for f in bm.faces if f.normal.y < -0.99 and f.calc_center_median().y < -epais * 0.4]
+    if len(face) == 1 and not (contour := Polygon([(v.co.x, v.co.z) for v in face[0].verts])).buffer(-retrait - large).is_empty:
+        y = sum(v.co.y for v in face[0].verts) / len(face[0].verts)
+        bords = [list(face[0].edges)]
+        for r, prof in ((retrait, 0), (retrait + large / 2, creux), (retrait + large, 0)):
+            rangs = []
+            forme = contour.buffer(-r, join_style="mitre", mitre_limit=2).simplify(0.004)
+            for g in getattr(forme, "geoms", [forme]):
+                if g.area > 0.002:
+                    v = [bm.verts.new((a, y + prof, b)) for a, b in list(g.exterior.coords)[:-1]]
+                    rangs += [bm.edges.new((v[k - 1], v[k])) for k in range(len(v))]
+            bords.append(rangs)
+        bmesh.ops.delete(bm, geom=face, context="FACES_ONLY")
+        for k, b in enumerate(bords):
+            bmesh.ops.triangle_fill(bm, edges=b + (bords[k + 1] if k < 3 else []), use_beauty=True, normal=(0, -1, 0))
+        bmesh.ops.dissolve_limit(bm, angle_limit=0.01, verts=bm.verts, edges=bm.edges)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.to_mesh(m)
+    bm.free()
+    o.modifiers.clear()
+    o.data = m
+    return o
+
+
+def plaque(contour, epais=0.14, mat="fer", bord=0.022, use=2, trous=(), grave=None):
+    """Pièce découpée : contour (x, z), épaisseur en Y, bords abattus. Grande et de matière forgée, elle porte un filet gravé."""
+    c = arrondi(ebreche(contour, use) if use else contour)
     courbe = bpy.data.curves.new("c", "CURVE")
     courbe.dimensions = "2D"
     courbe.fill_mode = "BOTH"
@@ -302,7 +367,17 @@ def plaque(contour, epais=0.14, mat="fer", bord=0.022, use=2, trous=()):
     bm.to_mesh(m)
     bm.free()
     m.materials.clear()
-    return chanfrein(_objet(m, mat), bord)
+    o = chanfrein(_objet(m, mat), bord)
+    k = len(contour)
+    aire = abs(sum(contour[j][0] * contour[(j + 1) % k][1] - contour[(j + 1) % k][0] * contour[j][1] for j in range(k))) / 2
+    demi = 2 * aire / max(sum((Vector(contour[(j + 1) % k]) - Vector(contour[j])).length for j in range(k)), 1e-3)
+    if grave is None:
+        grave = not trous and demi > 0.13 and mat in ("fer", "acier", "sombre", "rouille", "laiton", "obsidienne")
+    if grave:
+        graver(o, epais, min(0.055, demi * 0.26))
+    o.data.shade_smooth()
+    o.data.set_sharp_from_angle(angle=math.radians(24))
+    return o
 
 
 def lame(longueur=1.6, large=0.22, epais=0.07, mat="acier", courbe=0.0, pointe=0.35, dents=0, gorge=True):
@@ -334,6 +409,8 @@ def lame(longueur=1.6, large=0.22, epais=0.07, mat="acier", courbe=0.0, pointe=0
 
 def tour(profil, mat="fer", cotes=40, lisse=35, bord=0.0):
     """Pièce tournée autour de Z : profil (rayon, z) de bas en haut."""
+    if lisse is None and cotes >= 10:  # tournée au tour, pas taillée : ronde ; moins de dix pans, c'est voulu
+        cotes, lisse = 48, 35
     bm = bmesh.new()
     rangs = []
     for r, z in profil:
