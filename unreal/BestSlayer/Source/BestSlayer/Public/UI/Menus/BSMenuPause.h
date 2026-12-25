@@ -18,6 +18,9 @@ struct FBSMenuPicked
 	FString Kit;
 	/** Emblème (chemin relatif à assets/ui) ; vide : emblème par défaut. */
 	FString Emblem;
+	/** Fond peint derrière l'emblème et mots de l'effet (étiquettes) : le tutoriel les montre comme en partie. */
+	FString Ground;
+	TArray<FString> Tokens;
 	int32 Count = 1;
 	/** Augment du kit (liste) plutôt qu'objet (emplacement). */
 	bool bAugment = false;
@@ -130,6 +133,8 @@ private:
 	/** Haut du bloc « Cette partie », toujours sous la dernière entrée du menu. */
 	float RunY = 770.f;
 	bool bCombos = false;
+	/** « Quitter… » ouvert : les sorties remplacent le menu. */
+	bool bLeaving = false;
 
 	/** Une case de la liste dense. */
 	struct FTile
@@ -173,6 +178,7 @@ private:
 	void Reveal(int32 Index);
 	void Choose(int32 Index);
 	void SetCombos(bool bOpen);
+	void SetLeaving(bool bOpen);
 	bool MoveInList(EBSMenuInput In);
 	void PaintNotes(IBSMenuCanvas& C, float X, float Y, float W) const;
 	void PaintDense(IBSMenuCanvas& C, float X, float W) const;
