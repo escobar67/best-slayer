@@ -23,7 +23,7 @@ SORTIE = os.path.join(RACINE, "unreal/BestSlayer/Data/maps")
 VUES = {
     "cour": ("cour_nuit.png", .0, 1.75),
     "cour_jour": ("cour_jour.png", .0, 1.0),
-    "radome": ("radome.png", .0, 1.10),
+    "radome": ("radome.png", .0, 1.10, (545, 468, 95, 46, (.27, .19, .19))),
     "fonderie": ("fonderie.png", .0, 1.3),
     "defaut": ("duel.png", .0, .72),  # l'arène de duel, qui sert aussi d'image de repli
 }
@@ -48,7 +48,7 @@ def braises(im, graine, n=42):
 
 
 def peindre(nom, source):
-    f, haut, expo = VUES[nom]
+    f, haut, expo, *releve = VUES[nom]
     im = np.asarray(Image.open(os.path.join(source, f)).convert("RGB"), np.float32) / 255
     h = int(im.shape[1] * H / L)
     y = min(int(haut * im.shape[0]), im.shape[0] - h)
@@ -61,6 +61,12 @@ def peindre(nom, source):
     lum = im.mean(-1, keepdims=True)
     vif = im.max(-1, keepdims=True) - im.min(-1, keepdims=True)
     im = np.clip(lum + (im - lum) * (1.32 - .40 * P.lisse(vif, .15, .55)), 0, 1)  # les gris se teintent, les couleurs vives ne crient pas
+    if releve:  # une ombre portée sur un mur au crépuscule garde la couleur du ciel et laisse voir le mur
+        x, y, rx, ry, couleur = releve[0]
+        yy, xx = np.mgrid[0:H, 0:L].astype(np.float32)
+        ici = P.lisse(np.hypot((xx - x) / rx, (yy - y) / ry), 1.25, .8)[..., None]
+        noir = P.lisse(im.max(-1, keepdims=True), .40, .16) * ici
+        im = im * (1 - noir * .35) + np.array(couleur, np.float32) * (.7 + 2.2 * im.mean(-1, keepdims=True)) * noir
     # Trait d'encre là où les valeurs s'opposent
     g = P.flou(im.mean(-1), 1.1)
     trait = np.hypot(*np.gradient(g))
