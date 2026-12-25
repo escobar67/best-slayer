@@ -208,7 +208,15 @@ BS_TEST(FBSNetDuelItems, "BestSlayer.NetDuel.ObjetsRacontes")
 		BS_TRUE("porteur, victime, objet, moment", Heard.Type == Type && Heard.Slot == 3 && Heard.Id == 2 && Heard.Kind == Said.Kind && Heard.Text == Said.Text);
 		BS_NEAR("durée", Heard.Amount, 1.2, 1e-2);
 		BS_NEAR("arrivée du trait", Heard.Extra2, 7.25, 1e-2);
+		BS_FALSE("un moment passé ne se redit pas à qui revient", BSNetPvpMirror::IsRecall(Heard));
+		FBSPvpEvent Again = Said;
+		Again.bOn = true;
+		Again.Count = 2;
+		BS_TRUE("un état encore porté, si", BSNetPvpMirror::ReadFact(BSNetPvpMirror::Fact(Again), Heard) && BSNetPvpMirror::IsRecall(Heard) && Heard.Count == 2 && Heard.Id == 2);
 	}
+	Said.Type = EBSPvpEventType::HeroDown;
+	Said.bOn = true;
+	BS_FALSE("rien d'autre ne passe pour un rappel", BSNetPvpMirror::IsRecall(Said));
 	BS_TRUE("version du réseau", FBSNetBuild::ProtocolVersion >= 113);
 	BS_PASS;
 }

@@ -1006,6 +1006,10 @@ void FBSNetHostWorld::PublishLasting(int64 Tick)
 			if (S->Paces[I] != 0 && S->Paces[I] != BSNetMotion::Pack(I, 1.f)) { Lasting.Add(BSNetHostWorldImpl::HeroEvent(S->Slot, EBSNetHeroAct::Pace, FString(), S->Paces[I])); }
 		}
 	}
+	if (const ABSPvpDirector* Lead = Duel.Get())
+	{
+		for (const FBSPvpEvent& E : Lead->RecallItems()) { Lasting.Add(BSNetPvpMirror::Fact(E)); }
+	}
 	Session->World()->SetLasting(Lasting);
 	TellDrops();
 }
