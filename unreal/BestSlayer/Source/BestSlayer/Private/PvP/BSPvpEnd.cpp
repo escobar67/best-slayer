@@ -277,10 +277,14 @@ void FBSPvpEndScreen::DrawTeam(IBSPvpCanvas& C, const FBSMenuRect& R, int32 Side
 	using namespace BSPvpEndImpl;
 	const FBSPvpEndTeam& T = Data.Teams[Side];
 	const FBSMenuColor Tone = Side == 0 ? Cfg.Ally : Cfg.Enemy;
-	// Une tôle par équipe, la même que dans les menus ; celle des vainqueurs prend la lumière, et son arête haute sa couleur
-	C.Rect(R, FBSMenuColor{0.f, 0.f, 0.f, 0.92f});
-	BSPvpDraw::OnMenus(C, [&](IBSMenuCanvas& Menu) { BSMenuDraw::Matter(Menu, R, EBSMatter::Iron, 1.f, T.bWon ? 0.62f : 0.4f); });
-	C.RectH(FBSMenuRect{R.X + 6.f, R.Y + 3.f, R.W - 12.f, 2.f}, Tone.WithA(T.bWon ? 0.95f : 0.4f), Tone.WithA(0.f));
+	// Le grand étendard de chaque camp ; celui des vainqueurs garde sa couleur, l'autre pend dans l'ombre
+	const float Dye = T.bWon ? 0.6f : 0.4f;
+	BSPvpDraw::OnMenus(C, [&](IBSMenuCanvas& Menu)
+	{
+		// Le tissu s'arrête avant les bouts de sa barre : elle déborde pour que chaque chiffre tombe sur l'étoffe
+		BSMenuDraw::Banner(Menu, {R.X - R.W * 0.055f, R.Y, R.W * 1.11f, R.H * 1.14f}, FBSMenuColor{Tone.R * Dye, Tone.G * Dye, Tone.B * Dye, 1.f}, 1.f, Side == 1);
+		Menu.Gradient({R.X, R.Y + 4.f, R.W, R.H}, false, {{0.f, FBSMenuColor{0.f, 0.f, 0.f, 0.2f}}, {0.4f, FBSMenuColor{0.f, 0.f, 0.f, 0.42f}}, {1.f, FBSMenuColor{0.f, 0.f, 0.f, 0.3f}}});
+	});
 	const float X = R.X + Pad;
 	const float W = R.W - 2.f * Pad;
 	float Y = R.Y + Pad;

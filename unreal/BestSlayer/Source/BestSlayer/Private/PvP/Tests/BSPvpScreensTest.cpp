@@ -77,6 +77,12 @@ namespace BSPvpScreensUtil
 		H.Add({TEXT("breche"), TEXT("Brèche"), BS_TR("Rempart"), TEXT("roster/roster_eres_faille.png"), Uv(212.f, 150.f, 140.f, 1536.f, 1024.f), true});
 		H.Add({TEXT("severe"), TEXT("Sévère"), BS_TR("Arcaniste"), TEXT("roster/roster_eres_faille.png"), Uv(660.f, 50.f, 140.f, 1536.f, 1024.f), true});
 		H.Add({TEXT("demain_9"), TEXT("Demain-9"), BS_TR("Assassine"), TEXT("roster/roster_eres_faille.png"), Uv(1270.f, 115.f, 140.f, 1536.f, 1024.f), false});
+		const float Ratios[] = {509.f / 620.f, 493.f / 527.f, 494.f / 573.f, 489.f / 516.f};
+		for (int32 I = 0; I < H.Num(); ++I)
+		{
+			H[I].Cut = FString(TEXT("../../unreal/BestSlayer/Data/heros/")) + H[I].Id + TEXT(".png");
+			H[I].CutRatio = Ratios[I];
+		}
 		return H;
 	}
 

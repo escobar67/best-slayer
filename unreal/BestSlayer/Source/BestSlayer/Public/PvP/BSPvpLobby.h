@@ -20,6 +20,9 @@ struct BESTSLAYER_API FBSPvpHeroCard
 	FBSMenuRect Bust{0.f, 0.f, 1.f, 1.f};
 	/** Débloqué pour le joueur local (les bots jouent tous les héros). */
 	bool bPlayable = true;
+	/** Le même détouré à mi-corps (Data/heros), et sa largeur sur sa hauteur. */
+	FString Cut = FString();
+	float CutRatio = 0.9f;
 };
 
 /** Un joueur de la partie à lancer. */
@@ -59,7 +62,6 @@ struct BESTSLAYER_API FBSPvpLobbyConfig
 {
 	float TitlePx = 60.f, KickerPx = 16.f, RulePx = 21.f, WhoPx = 15.f, NamePx = 56.f, NameSmallPx = 42.f, RolePx = 19.f, LabelPx = 18.f;
 	float BustPx = 48.f, MarginPx = 64.f, HoldS = 0.8f, FuseW = 720.f, TeamPx = 20.f;
-	float ColumnTop = 262.f, ColumnHeadH = 44.f, ColumnGap = 196.f, ColumnVeil = 0.3f;
 	/** Durée du plan de lancement (stage.ignite_s). */
 	float IgniteS = 0.9f;
 	/** Bleu : ma colonne ; rouge : les adversaires (choix de Juan David, 2026-12-19). */

@@ -1,4 +1,6 @@
 #include "PvP/BSPvpLobby.h"
+
+#include "UI/Menus/BSMenuDraw.h"
 #include "UI/Menus/BSKeyGlyph.h"
 
 namespace BSPvpLobbyImpl
@@ -7,8 +9,14 @@ namespace BSPvpLobbyImpl
 	constexpr FBSMenuColor White{1.f, 1.f, 1.f, 1.f};
 	constexpr FBSMenuColor Black{0.f, 0.f, 0.f, 1.f};
 	constexpr FBSMenuColor Night{0.02f, 0.025f, 0.035f, 1.f};
-	constexpr float PlateW = 560.f;
-	constexpr float PlateH = 180.f;
+	/** Un étendard par joueur, deux par camp, l'un sous l'autre : haut et bas passent de l'un à l'autre, gauche et droite changent le héros. */
+	constexpr float FlagTop = 278.f;
+	constexpr float FlagH = 306.f;
+	constexpr float FlagStep = 330.f;
+	constexpr float FlagHead = 210.f;
+	float FlagW(float W) { return W < 1600.f ? 404.f : 468.f; }
+	/** Pastille d'un héros dans la bande de choix. */
+	constexpr float FlagFace = 40.f;
 
 	/** Texte espacé comme une gravure ; rend sa largeur. */
 	float Engraved(IBSPvpCanvas& C, float X, float Top, const FString& Text, EBSMenuFont Font, float Px, float Gap, const FBSMenuColor& Color, EBSMenuAlign Align = EBSMenuAlign::Left, float AreaW = 0.f)
@@ -147,10 +155,6 @@ FBSPvpLobbyConfig FBSPvpLobbyConfig::Load(const IBSPvpNumbers& Hud)
 	F(TEXT("hold_s"), C.HoldS);
 	F(TEXT("fuse_w"), C.FuseW);
 	F(TEXT("team_px"), C.TeamPx);
-	F(TEXT("columns.top"), C.ColumnTop);
-	F(TEXT("columns.head_h"), C.ColumnHeadH);
-	F(TEXT("columns.gap"), C.ColumnGap);
-	F(TEXT("columns.veil_alpha"), C.ColumnVeil);
 	F(TEXT("stage.ignite_s"), C.IgniteS);
 	Tint(TEXT("team_colors.mine"), C.Mine);
 	Tint(TEXT("team_colors.theirs"), C.Theirs);
@@ -234,6 +238,12 @@ void FBSPvpLobby::Cancel()
 int32 FBSPvpLobby::ItemAt(const IBSPvpCanvas& C, const FBSMenuPoint& P) const
 {
 	const auto In = [&P](const FBSMenuRect& R) { return P.X >= R.X && P.X <= R.Right() && P.Y >= R.Y && P.Y <= R.Bottom(); };
+	// Les chevrons du tissu choisi dépassent de ses bords
+	if (Focus >= 0 && Focus < 4)
+	{
+		const FBSMenuRect R = PlateRect(C.Width(), Focus);
+		if (In({R.X - 44.f, R.Y, R.W + 88.f, R.H})) { return Focus; }
+	}
 	for (int32 I = 0; I < 4; ++I) { if (In(PlateRect(C.Width(), I))) { return I; } }
 	return In(FuseRect(C.Width())) ? static_cast<int32>(FocusLaunch) : (In(BackRect(C)) ? static_cast<int32>(FocusBack) : -1);
 }
@@ -295,9 +305,9 @@ void FBSPvpLobby::Update(float Dt)
 
 FBSMenuRect FBSPvpLobby::PlateRect(float W, int32 Item) const
 {
-	const bool bRight = Item >= 2;
-	const float Pw = FMath::Min(BSPvpLobbyImpl::PlateW, W * 0.5f - Cfg.MarginPx - 24.f);
-	return FBSMenuRect{bRight ? W - Cfg.MarginPx - Pw : Cfg.MarginPx, Cfg.ColumnTop + Cfg.ColumnHeadH + Cfg.ColumnGap * static_cast<float>(Item % 2), Pw, BSPvpLobbyImpl::PlateH};
+	using namespace BSPvpLobbyImpl;
+	const float Fw = FlagW(W);
+	return FBSMenuRect{Item >= 2 ? W - Cfg.MarginPx - Fw : Cfg.MarginPx, FlagTop + FlagStep * static_cast<float>(Item % 2), Fw, FlagH};
 }
 
 FBSMenuRect FBSPvpLobby::FuseRect(float W) const
@@ -315,29 +325,16 @@ FBSMenuRect FBSPvpLobby::BackRect(const IBSPvpCanvas& C) const
 void FBSPvpLobby::DrawColumn(IBSPvpCanvas& C, bool bRight) const
 {
 	using namespace BSPvpLobbyImpl;
-	const float W = C.Width();
 	const FBSMenuColor Accent = bRight ? Cfg.Theirs : Cfg.Mine;
-	const FBSMenuColor Deep = BSPvpDraw::Mix(Accent, Black, 0.55f);
-	const FBSMenuRect P = PlateRect(W, bRight ? 2 : 0);
-	const float Vw = P.W + Cfg.MarginPx + 80.f;
-	const FBSMenuRect Veil{bRight ? W - Vw : 0.f, Cfg.ColumnTop - 20.f, Vw, Cfg.ColumnHeadH + Cfg.ColumnGap * 2.f + 40.f};
-	// Voile de la couleur de l'équipe depuis le bord, fondu en haut et en bas : pas d'arête franche
-	constexpr float Soft = 36.f;
-	const FBSMenuColor In = Deep.WithA(Cfg.ColumnVeil);
-	C.RectH(FBSMenuRect{Veil.X, Veil.Y + Soft, Veil.W, Veil.H - 2.f * Soft}, bRight ? In.WithA(0.f) : In, bRight ? In : In.WithA(0.f));
-	for (const bool bTop : {true, false})
+	const FBSMenuRect P = PlateRect(C.Width(), bRight ? 2 : 0);
+	BSPvpDraw::OnMenus(C, [&](IBSMenuCanvas& Menu)
 	{
-		const float Y0 = bTop ? Veil.Y + Soft : Veil.Bottom() - Soft;
-		const float Y1 = bTop ? Veil.Y : Veil.Bottom();
-		const float Edge = bRight ? Veil.Right() : Veil.X;
-		const float Far = bRight ? Veil.X : Veil.Right();
-		C.Fill(TArray<FBSMenuPoint>{FBSMenuPoint{Edge, Y0}, FBSMenuPoint{Far, Y0}, FBSMenuPoint{Edge, Y1}}, TArray<FBSMenuColor>{In, In.WithA(0.f), In.WithA(0.f)});
-	}
-	Engraved(C, P.X, Cfg.ColumnTop, BSMenuFormat::Upper(Texts->Get(bRight ? TEXT("pvp.lobby.team_theirs") : TEXT("pvp.lobby.team_mine"))), EBSMenuFont::Label, Cfg.TeamPx, 5.f,
-		BSPvpDraw::Mix(Accent, White, 0.25f), bRight ? EBSMenuAlign::Right : EBSMenuAlign::Left, P.W);
-	C.Rect(FBSMenuRect{P.X, Cfg.ColumnTop + 32.f, P.W, 2.f}, Accent);
+		const FBSMenuTextStyle Head = BSMenuDraw::Title(32.f, BSPvpDraw::Mix(Accent, White, 0.45f)).Aligned(bRight ? EBSMenuAlign::Right : EBSMenuAlign::Left);
+		Menu.Text(bRight ? P.Right() : P.X, FlagHead + 34.f, Texts->Get(bRight ? TEXT("pvp.lobby.team_theirs") : TEXT("pvp.lobby.team_mine")), Head);
+	});
 }
 
+/** L'étendard d'un joueur : son héros détouré du côté du bord, son nom de l'autre ; choisi, il s'éclaire et montre les héros possibles. */
 void FBSPvpLobby::DrawPlate(IBSPvpCanvas& C, int32 Item) const
 {
 	using namespace BSPvpLobbyImpl;
@@ -347,62 +344,67 @@ void FBSPvpLobby::DrawPlate(IBSPvpCanvas& C, int32 Item) const
 	const bool bOn = Item == Focus && !bIgniting;
 	const FBSMenuColor Accent = bRight ? Cfg.Theirs : Cfg.Mine;
 	const FBSMenuRect R = PlateRect(C.Width(), Item);
-	const EBSMenuAlign Align = bRight ? EBSMenuAlign::Right : EBSMenuAlign::Left;
-	const FString WhoText = Texts->Get(bLocal ? TEXT("pvp.lobby.you") : (bRight ? TEXT("pvp.lobby.enemy_bot") : TEXT("pvp.lobby.ally_bot")));
-	const float WhoPx = Cfg.WhoPx + (bLocal ? 4.f : 3.f);
-	float Y = R.Y;
-	C.Text(R.X, Y, bLocal ? BSMenuFormat::Upper(WhoText) : WhoText, EBSMenuFont::Label, WhoPx, bLocal ? BSPvpDraw::Mix(Accent, White, 0.3f) : Ink.WithA(0.7f), Align, R.W);
-	Y += WhoPx * 1.26f + 2.f;
-
 	const FBSPvpHeroCard* Card = CardOf(Choices[Slot - 1]);
-	const FString Name = Card != nullptr ? Card->Name : Texts->Get(TEXT("pvp.lobby.random"));
-	float Px = Slot == 1 ? Cfg.NamePx : Cfg.NameSmallPx;
-	// Chevrons toujours comptés : le nom ne bouge pas quand le focus arrive
-	const float Chevron = Px * 0.3f + 12.f;
-	const float Room = R.W - 2.f * Chevron;
-	const float Full = EngravedWidth(C, Name, EBSMenuFont::Title, Px, 0.f);
-	if (Full > Room) { Px *= Room / Full; }
-	const float NameW = EngravedWidth(C, Name, EBSMenuFont::Title, Px, 0.f);
-	const float NameX = bRight ? R.Right() - (bOn ? Chevron : 0.f) - NameW : R.X + (bOn ? Chevron : 0.f);
-	Engraved(C, NameX, Y, Name, EBSMenuFont::Title, Px, 0.f, bOn ? Ink : Ink.WithA(0.86f));
-	if (bOn)
-	{
-		const float My = Y + Px * 0.66f;
-		const float H = Px * 0.2f;
-		Spots.Add(FSpot{FBSMenuRect{NameX - Chevron - 8.f, Y, Chevron + 8.f, Px * 1.2f}, FString()});
-		for (const float Dir : {-1.f, 1.f})
-		{
-			const float Tip = Dir < 0.f ? NameX - Chevron + 2.f : NameX + NameW + Chevron - 2.f;
-			C.Outline(TArray<FBSMenuPoint>{FBSMenuPoint{Tip - Dir * H * 0.7f, My - H}, FBSMenuPoint{Tip, My}, FBSMenuPoint{Tip - Dir * H * 0.7f, My + H}}, 2.5f, BSPvpDraw::Mix(Accent, White, 0.2f), false);
-		}
-	}
-	Y += Px * 1.2f + 2.f;
-	C.Text(R.X, Y, Card != nullptr ? Card->Role : Texts->Get(TEXT("pvp.lobby.random_role")), EBSMenuFont::Body, Cfg.RolePx, Ink.WithA(0.78f), Align, R.W);
-	Y += Cfg.RolePx * 1.3f + 4.f;
-	const float BarW = bOn ? 140.f : 64.f;
-	C.Rect(FBSMenuRect{bRight ? R.Right() - BarW : R.X, Y, BarW, bOn ? 3.f : 2.f}, Accent);
-	if (!bOn) { return; }
-
-	// Bande des héros possibles : l'actuel éclairé, « ? » pour aléatoire
-	Y += 9.f;
 	const TArray<FString> List = BSPvpLobbyModel::Options(Slot, Ids, Playable);
-	const float Cell = Cfg.BustPx;
-	const float Total = Cell * static_cast<float>(List.Num()) + 6.f * static_cast<float>(List.Num() - 1);
+	const float Strip = FlagFace * static_cast<float>(List.Num()) + 5.f * static_cast<float>(FMath::Max(List.Num() - 1, 0));
+	const float ArtW = R.W * 0.47f;
+	const float ArtMid = bRight ? R.Right() - ArtW * 0.5f : R.X + ArtW * 0.5f;
+	const float SayW = R.W - ArtW - 42.f;
+	const float SayX = bRight ? R.X + 40.f : R.Right() - 40.f - SayW; // le tissu commence à une trentaine de pixels de sa barre
+	const EBSMenuAlign Align = bRight ? EBSMenuAlign::Right : EBSMenuAlign::Left;
+	const float At = bRight ? SayX + SayW : SayX;
+	BSPvpDraw::OnMenus(C, [&](IBSMenuCanvas& Menu)
+	{
+		const float K = bOn ? 0.62f : 0.5f;
+		if (bOn) { Menu.Glow(R.Grow(-10.f), 40.f, Accent.WithA(0.34f)); }
+		BSMenuDraw::Banner(Menu, R, FBSMenuColor{Accent.R * K, Accent.G * K, Accent.B * K, 1.f}, 1.f, Item % 2 == 1);
+		if (Card != nullptr && !Card->Cut.IsEmpty())
+		{
+			const float Tall = FMath::Min(R.H - 22.f, (ArtW + 56.f) / FMath::Max(Card->CutRatio, 0.1f));
+			const float Wide = Tall * Card->CutRatio;
+			const float Lit = bOn ? 1.f : 0.8f;
+			Menu.Image(Card->Cut, {ArtMid - Wide * 0.5f, R.Y + R.H - 40.f - Tall, Wide, Tall}, {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{Lit, Lit, Lit, 1.f});
+		}
+		else { Menu.Text(ArtMid, R.Y + 198.f, FString(TEXT("?")), BSMenuDraw::Title(170.f, BSPvpDraw::Mix(Accent, White, 0.4f).WithA(0.8f)).Aligned(EBSMenuAlign::Center)); }
+		// Le tissu s'assombrit sous les mots, du bon côté seulement
+		const FBSMenuColor Dark = Black.WithA(0.5f);
+		const FBSMenuRect Shade{bRight ? R.X + R.W * 0.05f : R.X + ArtW - 40.f, R.Y + 14.f, R.W * 0.95f - ArtW + 40.f, R.H - 62.f};
+		if (bRight) { Menu.Gradient(Shade, true, {{0.f, Dark}, {0.7f, Dark}, {1.f, Dark.WithA(0.f)}}); }
+		else { Menu.Gradient(Shade, true, {{0.f, Dark.WithA(0.f)}, {0.3f, Dark}, {1.f, Dark}}); }
+		const FBSMenuTextStyle Small = BSMenuDraw::Body(20.f, Ink).Aligned(Align);
+		Menu.TextFit(At, R.Y + 54.f, SayW, Texts->Get(bLocal ? TEXT("pvp.lobby.you") : (bRight ? TEXT("pvp.lobby.enemy_bot") : TEXT("pvp.lobby.ally_bot"))), Small, 18.f);
+		const FBSMenuTextStyle Name = BSMenuDraw::Title(36.f, White).Aligned(Align);
+		const TArray<FString> Rows = Menu.Wrap(Card != nullptr ? Card->Name : Texts->Get(TEXT("pvp.lobby.random")), Name, SayW);
+		float Y = R.Y + 96.f;
+		for (int32 I = 0; I < Rows.Num() && I < 2; ++I, Y += 37.f) { Menu.TextFit(At, Y, SayW, Rows[I], Name, 24.f); }
+		(void)Menu.Paragraph(At, Y - 5.f, SayW, Card != nullptr ? Card->Role : Texts->Get(TEXT("pvp.lobby.random_role")), Small, 25.f, 2);
+	});
+	if (!bOn) { return; }
+	// Deux chevrons aux bords du tissu : gauche et droite changent de héros
+	const float My = R.Y + R.H * 0.44f;
+	Spots.Add(FSpot{FBSMenuRect{R.X - 40.f, My - 34.f, 52.f, 68.f}, FString()});
+	for (const float Dir : {-1.f, 1.f})
+	{
+		const float Tip = Dir < 0.f ? R.X - 30.f : R.Right() + 30.f;
+		C.Outline(TArray<FBSMenuPoint>{FBSMenuPoint{Tip - Dir * 13.f, My - 18.f}, FBSMenuPoint{Tip, My}, FBSMenuPoint{Tip - Dir * 13.f, My + 18.f}}, 4.f, White, false);
+	}
+	// Bande des héros possibles : l'actuel éclairé, « ? » pour aléatoire
+	const float Y = R.Y + R.H - 104.f;
+	const float X0 = bRight ? SayX + SayW - Strip : SayX;
 	for (int32 I = 0; I < List.Num(); ++I)
 	{
 		const bool bCurrent = List[I] == Choices[Slot - 1];
-		const FBSMenuRect B{(bRight ? R.Right() - Total : R.X) + (Cell + 6.f) * static_cast<float>(I), Y, Cell, Cell};
+		const FBSMenuRect B{X0 + (FlagFace + 5.f) * static_cast<float>(I), Y, FlagFace, FlagFace};
 		Spots.Add(FSpot{B, List[I]});
 		C.Rect(B, FBSMenuColor::Hex(0x0D0F14));
 		const FBSPvpHeroCard* Other = CardOf(List[I]);
-		if (Other != nullptr && !Other->Art.IsEmpty()) { C.ImageUv(Other->Art, B, Other->Bust, bCurrent ? 1.f : 0.5f); }
+		if (Other != nullptr && !Other->Art.IsEmpty()) { C.ImageUv(Other->Art, B, Other->Bust, bCurrent ? 1.f : 0.6f); }
 		else
 		{
 			const FString Mark = Other != nullptr ? Other->Name.Mid(0, 1) : FString(TEXT("?"));
-			C.Text(B.X, B.Y + Cell * 0.5f - Cell * 0.55f * 0.6f, Mark, EBSMenuFont::Title, Cell * 0.55f, Ink.WithA(bCurrent ? 0.95f : 0.55f), EBSMenuAlign::Center, B.W);
+			C.Text(B.X, B.Y + FlagFace * 0.17f, Mark, EBSMenuFont::Title, FlagFace * 0.55f, Ink.WithA(bCurrent ? 1.f : 0.75f), EBSMenuAlign::Center, B.W);
 		}
-		C.Outline(TArray<FBSMenuPoint>{FBSMenuPoint{B.X, B.Y}, FBSMenuPoint{B.Right(), B.Y}, FBSMenuPoint{B.Right(), B.Bottom()}, FBSMenuPoint{B.X, B.Bottom()}}, 1.f, bCurrent ? Accent : Ink.WithA(0.18f));
-		if (bCurrent) { C.Rect(FBSMenuRect{B.X, B.Bottom() - 3.f, B.W, 3.f}, Accent); }
+		C.Outline(TArray<FBSMenuPoint>{FBSMenuPoint{B.X, B.Y}, FBSMenuPoint{B.Right(), B.Y}, FBSMenuPoint{B.Right(), B.Bottom()}, FBSMenuPoint{B.X, B.Bottom()}}, bCurrent ? 2.f : 1.f, bCurrent ? White : Ink.WithA(0.3f));
 	}
 }
 
