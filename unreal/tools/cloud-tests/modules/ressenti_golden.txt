@@ -1,0 +1,19 @@
+# Module ressenti_golden (BestSlayer.RessentiGolden.*) : ressenti des coups, délais de réapparition, rage, série, point
+# sûr, réanimation, XP, règles des ennemis et courbes des entrées comparés au VRAI jeu Godot.
+# Références : Private/Tests/Golden/BSRessentiGolden.h, régénéré par
+#   godot --headless --path . unreal/tools/cloud-tests/modules/ressenti_golden.tscn
+# Données : fixtures des modules match (arena_waves, progression, enemies) et vfx (feedback.json).
+Private/Combat/BSCombatMath.cpp
+Private/Combat/BSFeedbackModels.cpp
+Private/Hero/Common/BSFlatJson.cpp
+Private/Hero/Control/BSHeroEntranceRules.cpp
+Private/Hero/Control/BSHeroPoseMath.cpp
+Private/Progression/BSGameRng.cpp
+Private/Progression/BSItemCatalog.cpp
+Private/Progression/BSWallet.cpp
+Private/Progression/BSXpCurve.cpp
+Private/Match/BSMatchRules.cpp
+Private/Match/BSMatchState.cpp
+Private/Enemies/BSEnemyRules.cpp
+Private/Vfx/BSVfxFeedback.cpp
+Private/Tests/Golden/BSRessentiGoldenTest.cpp
