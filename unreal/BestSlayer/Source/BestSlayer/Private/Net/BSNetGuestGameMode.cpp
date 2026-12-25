@@ -295,6 +295,8 @@ void ABSNetGuestController::FillFrame(float DeltaTime)
 	}
 	const UBSHeroEntranceComponent* Show = Hero ? Hero->FindComponentByClass<UBSHeroEntranceComponent>() : nullptr;
 	const bool bFree = bMay && !(Show && Show->IsLocked());
+	const UBSMatchHeroRig* Body = Guest->GetRig();
+	if (Body && Latch.Follow(!Body->IsDead())) { bAttackHeld = false; } // K.O. et retour : plus rien n'est accroché
 	FBSNetInputFrame& Frame = Guest->Input();
 	const FRotator View = GetControlRotation();
 	const FVector2D Walk = bFree ? GuestWalk.GetClampedToMaxSize(1.0) : FVector2D(0.0, 0.0);

@@ -283,6 +283,7 @@ void ABSPlayerController::PlayerTick(float DeltaTime)
 	{
 		return;
 	}
+	if (Latch.Follow(!H->Combat->IsDead())) { H->Combat->SetAttackHeld(false); } // K.O. et retour : plus rien n'est accroché
 	// Déplacement relatif au lacet de la caméra ; la visée suit la caméra (coups dans la direction regardée)
 	const FRotator View = GetControlRotation();
 	const FRotator YawOnly(0.f, View.Yaw, 0.f);

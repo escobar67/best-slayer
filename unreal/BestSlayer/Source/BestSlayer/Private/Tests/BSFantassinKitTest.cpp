@@ -8,6 +8,7 @@
 #if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
 
 #include "BSCombatTestUtil.h"
+#include "Core/BSHoldLatch.h"
 #include "BSFakeHeroWorld.h"
 #include "BSHeroTestData.h"
 #include "Combat/BSFantassinKit.h"
@@ -421,6 +422,48 @@ BS_TEST(FBSFantassinAbandonTest, "BestSlayer.Fantassin.Charge.AbandonThrowsNothi
 		R.Next.bAttackHeld = false;
 		R.Step();
 		BS_EQ("et part", R.CountCombat(EBSCombatEvent::LungeStart), 1);
+	}
+	BS_PASS;
+}
+
+// « Appuyer au lieu de Maintenir » : même boucle que les contrôleurs (Follow à chaque image, héros lu dans sa vraie simulation)
+BS_TEST(FBSFantassinLatchTest, "BestSlayer.Fantassin.Charge.AppuiAccrocheAuKO")
+{
+	for (const bool bFollow : {true, false})
+	{
+		FFantassinRig R;
+		FBSHoldLatch Latch;
+		double Now = 0.0;
+		bool bHeld = false;
+		const auto Play = [&](int32 Ticks)
+		{
+			for (int32 I = 0; I < Ticks; ++I)
+			{
+				if (bFollow && Latch.Follow(!R.Combat.IsDead())) { bHeld = false; }
+				R.Next.bAttackHeld = bHeld;
+				R.Step();
+				Now += 1.0 / 60.0;
+			}
+		};
+		BS_TRUE("l'appui frappe", Latch.Press(Now));
+		R.Next.bAttackPressed = true;
+		bHeld = true;
+		Play(30);
+		bHeld = Latch.Release(Now, true);
+		BS_TRUE("bouton rendu : l'attaque reste accrochée", bHeld && Latch.IsLatched());
+		Play(30);
+		BS_TRUE("et la charge monte sans la main", R.Combat.IsCharging());
+		FBSIncomingHit Deadly;
+		Deadly.Damage = 100000.f;
+		R.Combat.ReceiveHit(Deadly);
+		BS_TRUE("K.O.", R.Combat.IsDead());
+		Play(5);
+		BS_EQ("à terre : décrochée", Latch.IsLatched(), !bFollow);
+		R.Combat.Reset(0.5f, 1.f);
+		Play(120);
+		BS_EQ("au retour, rien n'est tenu à la place du joueur", bHeld, !bFollow);
+		BS_EQ("et aucune charge ne monte seule", R.Combat.IsCharging() && bFollow, false);
+		BS_TRUE("le prochain appui frappe au lieu de relâcher", !bFollow || Latch.Press(Now));
 	}
 	BS_PASS;
 }

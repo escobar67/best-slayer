@@ -36,8 +36,17 @@ struct FBSHoldLatch
 	/** Menu, mise à terre, option changée : plus rien n'est tenu. */
 	void Drop() { bLatched = bDown = bSwallowed = false; }
 	bool IsLatched() const { return bLatched; }
+	/** À chaque image, avec l'état du héros ; vrai quand il vient de tomber ou de revenir : tout est décroché, l'attaque est à relâcher. */
+	bool Follow(bool bUp)
+	{
+		if (bUp == bWasUp) { return false; }
+		bWasUp = bUp;
+		Drop();
+		return true;
+	}
 
 private:
+	bool bWasUp = true;
 	double Since = 0.0;
 	bool bDown = false;
 	bool bLatched = false;

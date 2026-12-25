@@ -535,6 +535,8 @@ void ABSMatchPlayerController::PlayerTick(float DeltaTime)
 		AddLook(YawDeg, PitchDeg);
 	}
 	UBSMatchHeroRig* R = Rig();
+	// K.O. et retour, seul, chez l'hôte, en JcJ ou à l'Entraînement : l'attaque accrochée (« Appuyer ») ne survit ni à l'un ni à l'autre
+	if (R && Latch.Follow(!R->IsDead())) { ReleaseHero(); }
 	if (!R || bPiloted)
 	{
 		return;
