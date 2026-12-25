@@ -90,8 +90,8 @@ def forge():
     blade = load("cards/emblem_puissance.png")
     ghost = recolor(blade, ((0.03, 0.02, 0.05), (0.24, 0.17, 0.33), (0.62, 0.52, 0.76)), sat=(0.25, 0.5))
     ghost[..., 3] *= smooth(noise((BIG, BIG), 16, 31) * 0.5 + (0.62 - y) * 1.1, 0.32, 0.62)
-    halo = blur(place(ghost, 0.40, 0.45, 1.06, -13)[..., 3], 9)[..., None] * np.array([0.52, 0.38, 0.72]) * 0.55
-    out["dette_ombre"] = stack(add_light(place(ghost, 0.40, 0.45, 1.06, -13), halo), place(blade, 0.60, 0.58, 0.72, 13))
+    halo = blur(place(ghost, 0.43, 0.47, 0.94, -13)[..., 3], 9)[..., None] * np.array([0.52, 0.38, 0.72]) * 0.55
+    out["dette_ombre"] = stack(add_light(place(ghost, 0.43, 0.47, 0.94, -13), halo), place(blade, 0.60, 0.58, 0.68, 13))
 
     # --- Relance : trois cartes du jeu, la roue de la cadence les rebat
     def card(name, face):
