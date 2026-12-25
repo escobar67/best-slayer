@@ -846,7 +846,7 @@ BS_TEST(FBSBalanceReport, "BestSlayer.Equilibre.Rapport")
 		if (Seen == 0) { BS_PASS; }
 		Waves[Of] = std::exp(W / Seen);
 		Finals[Of] = std::exp(B / Seen);
-		BS_TRUE("le boss final dure entre deux minutes et demie et cinq", Finals[Of] > 150.0 && Finals[Of] < 300.0);
+		BS_TRUE("le boss final dure entre deux et trois minutes", Finals[Of] > 120.0 && Finals[Of] < 180.0);
 	}
 	const auto Spread = [](const double (&Of)[4]) { return FMath::Max(FMath::Max(Of[0], Of[1]), FMath::Max(Of[2], Of[3])) / FMath::Min(FMath::Min(Of[0], Of[1]), FMath::Min(Of[2], Of[3])); };
 	if (Asked > 0) { std::printf("écart entre héros : vague %.2f, boss final %.2f\n", Spread(Waves), Spread(Finals)); }

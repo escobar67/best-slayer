@@ -715,19 +715,19 @@ BS_TEST(FBSBossRiposteChainTest, "BestSlayer.BossRiposte.EnchainementsDuCauchema
 BS_TEST(FBSBossRiposteBalanceTest, "BestSlayer.BossRiposte.DureeDesCombats")
 {
 	using namespace BSBossRiposteTest;
-	// Dégâts par seconde de frappe pleine : relevé pour que l'ancien boss final (Grand Recycleur, 94 000 PV) dure 157 s, le
-	// milieu de la fourchette mesurée par le banc d'équilibrage (128 à 193 s selon le héros, joueur moyen, solo Normal).
+	// Dégâts par seconde de frappe pleine : relevé pour que l'ancien boss final (Grand Recycleur, 94 000 PV) dure 137 s, le
+	// milieu de la fourchette mesurée par le banc d'équilibrage sur les vrais kits (118 à 147 s selon le héros, joueur moyen, solo Normal).
 	const FSetup Old = Make(BossIds[2], false);
 	float Lo = 100.f;
 	float Hi = 3000.f;
 	for (int32 i = 0; i < 24; ++i)
 	{
 		const float Mid = (Lo + Hi) * 0.5f;
-		(Average(Old, false, false, 3000.f, 94000.f / Mid).KillS > 157.f ? Lo : Hi) = Mid;
+		(Average(Old, false, false, 3000.f, 94000.f / Mid).KillS > 137.f ? Lo : Hi) = Mid;
 	}
 	const float Dps = (Lo + Hi) * 0.5f;
 	std::printf("  Boss final, joueur moyen (%.0f dégâts/s de frappe pleine) : Normal, Difficile, Cauchemar, puis à deux (PV et dégâts des deux)\n", Dps);
-	std::printf("  avant : grand_recycleur 157 s dans les trois difficultés\n");
+	std::printf("  avant : grand_recycleur 137 s dans les trois difficultés\n");
 	float Fast = 1.0e6f;
 	float Slow = 0.f;
 	float SlowHard = 0.f;
