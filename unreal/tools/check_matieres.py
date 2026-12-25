@@ -3,13 +3,16 @@
 - le matériau maître est construit par le vrai setup_materials.py avec un faux moteur : tout branché, HLSL compilé et coût mesuré
   (avec slangpy ; sans lui, la compilation est annoncée comme NON faite) ;
 - chaque paramètre posé par matieres.json existe dans le maître ; planches sans couture, masques pleins, densité en px/cm ;
-- finition : héros, ennemis, boss ET décors dans les bornes de leur famille (matieres.json > familles) ;
-- maillages denses : posés sur le vrai GLB, même corps, un second passage ne change rien.
+- finition : héros, ennemis, boss ET décors dans les bornes de leur famille (matieres.json > familles), usure, crasse et poudre comprises ;
+  les boss sont recalculés ici (g++), les autres jugés sur leur relevé, dont l'empreinte doit être à jour ;
+- couleur : chaque emplacement de chaque corps garde sa teinte d'origine ;
+- maillages denses : posés sur le vrai GLB, même corps, un second passage ne change rien, pas plus étirés que le modèle du jeu ; niveaux réduits.
 Usage : python3 unreal/tools/check_matieres.py   (code de sortie 1 au premier écart)
 """
 import ast
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -21,6 +24,8 @@ TOOLS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(TOOLS, "..", ".."))
 sys.path[:0] = [TOOLS, os.path.join(TOOLS, "matieres"), os.path.join(TOOLS, "arena", "fonderie")]
 import accorder  # noqa: E402
+import calcul  # noqa: E402
+import etirement  # noqa: E402
 import faux_moteur  # noqa: E402
 import glb_dense_mesh  # noqa: E402
 import glb_np  # noqa: E402
@@ -29,8 +34,14 @@ import material_look  # noqa: E402
 
 FAILS = []
 BOSSES = ("contremaitre", "grand_recycleur", "mere_crachat", "astrarique")
-# Coût d'un maître (instructions SPIR-V de calcul, lectures écrites). Lectures faites par pixel : 4 cartes + 1 masque + 2 planches.
-MAX_MATH, MAX_READS = 660, 11
+# Plafonds d'un maître : (instructions SPIR-V de calcul, lectures écrites). La première version coûtait 616 calculs à tout le monde.
+# Lectures faites par pixel : 4 cartes, + masque, bruit, pièces et 2 planches (complet) ou masque, bruit et 1 planche (simple).
+COMPLET, SIMPLE, LOIN, BASSE = (410, 13), (310, 9), (120, 5), (66, 4)
+FONTE = 256           # calculs de la dissolution elle-même
+TEINTE_MIN = 0.70     # part d'un emplacement qui garde sa couleur d'origine (écart Lab a, b sous 10)
+TEINTE_CRISTAL = 0.97  # un cristal n'a ni rouille ni poudre : sa couleur ne bouge pas
+ECART_MAX = 5.0       # écart de la couleur moyenne d'un emplacement (Lab a, b)
+NU_MAX = 0.16         # part de matière du dessous mise à nu
 DENSITY_MIN = 5.0     # px/cm d'une planche de boss, proche du Fantassin (5,3)
 
 
@@ -58,16 +69,21 @@ def game_glb(model):
 
 def check_script(data, space, engine):
     """Suite de setup_materials.py jouée avec le faux moteur : import des images, réglage des instances, repli d'un maître refusé."""
-    mel, report = engine.MaterialEditingLibrary, {"masters": [], "errors": []}
+    mel, report = engine.MaterialEditingLibrary, {"masters": [], "errors": [], "warnings": []}
     images = space["import_near_textures"](report)
-    check(not report["errors"] and len(images) == len(data["modeles"]) + len({s["planche"] for m in data["modeles"].values() for s in m["emplacements"].values()}),
-          "script : {} planches et masques importés {}".format(len(images), report["errors"] or ""))
+    due = 1 + len(data["modeles"]) + sum(bool(m.get("pieces")) for m in data["modeles"].values()) + len(
+        {s["planche"] for m in data["modeles"].values() for s in m["emplacements"].values()})
+    check(not report["errors"] and len(images) == due and report["images"] == {"importees": due, "inchangees": 0},
+          "script : {} planches, masques, pièces et bruit importés {}".format(len(images), report["errors"] or ""))
+    space["import_near_textures"](report)
+    check(report["images"] == {"importees": 0, "inchangees": due}, "script : second passage, aucune image inchangée n'est réimportée")
     posed = {}
     for kind in ("texture", "scalar", "vector"):
         setattr(mel, "set_material_instance_{}_parameter_value".format(kind), lambda _mi, name, value: posed.__setitem__(name, value))
     for mid in data["modeles"]:
         posed.clear()
-        check(space["set_near"](None, mid, images) and posed["Matiere"].name.endswith("T_Masque_" + mid), "script : {} habillé, {} paramètres".format(mid, len(posed)))
+        check(space["set_near"](None, mid, images) and posed["Matiere"].name.endswith("T_Masque_" + mid)
+              and posed["Bruit"].name.endswith("T_BS_Bruit") and ("Pieces" in posed) == bool(data["modeles"][mid].get("pieces")), "script : {} habillé, {} paramètres".format(mid, len(posed)))
     check(space["set_near"](None, "fantassin", images, "d2fcd5e9_corps") and not space["set_near"](None, "fantassin", images, "EPEE_TRIPO"),
           "script : l'épée du Fantassin garde sa matière, son corps prend la sienne")
     posed.clear()
@@ -78,10 +94,12 @@ def check_script(data, space, engine):
         return lambda mat: engine.types_simple(num_pixel_shader_instructions=0 if broken(mat) else 500, num_samplers=8, num_pixel_texture_samples=7)
     engine.types_simple = lambda **k: type("Cout", (), k)
     near = lambda mat: any(e.props.get("description") == "Matiere couleur" for e in mat.nodes)
-    for label, broken, wants_near, errors in (("maître accepté", lambda m: False, True, 0), ("maître refusé", near, False, 1), ("coût jamais donné", lambda m: True, True, 0)):
-        engine.cost, report = cost(broken), {"masters": [], "errors": []}
+    for label, broken, wants_near, errors, warnings in (("maître accepté", lambda m: False, True, 0, 0), ("maître refusé", near, False, 1, 0),
+                                                        ("coût jamais donné", lambda m: True, True, 0, 1)):
+        engine.cost, report = cost(broken), {"masters": [], "errors": [], "warnings": []}
         got = space["checked_master"](report, "essai", False)
-        check(near(got) == wants_near and len(report["errors"]) == errors, "script : {}, matière de près {}".format(label, "gardée" if wants_near else "retirée et signalée"))
+        check(near(got) == wants_near and len(report["errors"]) == errors and len(report["warnings"]) == warnings
+              and all("compilation non vérifiée" in w for w in report["warnings"]), "script : {}, matière de près {}".format(label, "gardée" if wants_near else "retirée et signalée"))
 
 
 def check_master(data):
@@ -100,15 +118,20 @@ def check_master(data):
                 check(False, "{} : {} branché".format(name, prop))
         if lib:
             try:
-                cost, reads = faux_moteur.measure(lib, faux_moteur.shader(mat))
-                limit = MAX_MATH + (280 if "Dissolution" in name else 0)
-                check(cost <= limit and reads <= MAX_READS, "{} : compile, {} calculs (plafond {}), {} lectures écrites".format(name, cost, limit, reads))
+                plain = name == "sans_matiere"
+                for level, far, top in (("Default", False, BASSE if plain else SIMPLE if "Ordinaire" in name else COMPLET), ("Default", True, LOIN), ("Medium", False, SIMPLE), ("Low", False, BASSE)):
+                    cost, reads = faux_moteur.measure(lib, faux_moteur.shader(mat, level, far))
+                    limit = top[0] + (FONTE if "Dissolution" in name else 0)
+                    check(cost <= limit and reads <= top[1], "{} {}{} : compile, {} calculs (plafond {}), {} lectures écrites".format(
+                        name, {"Default": "Haute", "Medium": "Moyenne", "Low": "Basse"}[level], ", de loin" if far else "", cost, limit, reads))
             except RuntimeError as error:
                 check(False, "{} : HLSL refusé : {}".format(name, error))
-    known = {e.props["parameter_name"] for e in made["M_BS_Personnage"].nodes if "parameter_name" in e.props}
+    names = {plain: {e.props["parameter_name"] for e in made[m].nodes if "parameter_name" in e.props}
+             for plain, m in ((False, "M_BS_Personnage"), (True, "M_BS_Personnage_Ordinaire"))}
     for mid in data["modeles"]:
+        known = names[data["modeles"][mid].get("niveau") == "simple"]
         p = matiere_regles.parametres(mid, data)
-        asked = set(p["scalars"]) | set(p["vectors"]) | {"Planche" + s for s in p["planches"]} | {"Matiere"}
+        asked = set(p["scalars"]) | set(p["vectors"]) | {"Planche" + s for s in p["planches"]} | {"Matiere", "Bruit"} | ({"Pieces"} if p["pieces"] else set())
         check(asked <= known, "{} : {} paramètres connus du maître {}".format(mid, len(asked), sorted(asked - known) or ""))
 
 
@@ -127,6 +150,17 @@ def check_images(data):
         tilt = np.abs(px[..., :2].mean((0, 1)) / 255 - 0.5).max()
         ok = px.shape[:2] == (1024, 1024) and seam < 1.1 and tilt < 0.02 and 0.3 < px[..., 2].mean() / 255 < 0.7
         check(ok and name in credits, "{} : raccord {:.2f}, pente moyenne {:.3f}, ton moyen {:.2f}, source créditée".format(name, seam, tilt, px[..., 2].mean() / 255))
+    px = np.asarray(Image.open(matiere_regles.BRUIT).convert("L"), dtype=np.float64) / 255
+    seam = max(np.abs(px[0] - px[-1]).mean() / np.abs(np.diff(px, axis=0)).mean(), np.abs(px[:, 0] - px[:, -1]).mean() / np.abs(np.diff(px, axis=1)).mean())
+    check(seam < 1.5 and abs(px.mean() - 0.5) < 0.05, "bruit : raccord {:.2f}, moyenne {:.2f}".format(seam, px.mean()))
+    for mid in BOSSES:
+        # La taille de 30 à 200 cm : ce qui distingue un boss depuis la caméra de jeu
+        px = np.asarray(Image.open(matiere_regles.pieces(mid))).astype(int) - 128
+        inside = np.asarray(Image.open(matiere_regles.masque(mid)).resize(px.shape[1::-1], Image.NEAREST))[..., :3].max(2) > 240
+        share = {"relief": (np.abs(px[inside][:, :2]).max(1) > 12).mean(), "nuance": (np.abs(px[inside][:, 2]) > 12).mean(), "coulures": (px[inside][:, 3] < -40).mean(),
+                 "nu": (px[inside][:, 3] > 40).mean()}
+        check(px.shape == (2048, 2048, 4) and share["relief"] > 0.025 and 0.15 < share["nuance"] < 0.75 and share["nu"] < 0.08,
+              "{} : pièces posées, {}".format(mid, ", ".join("{} {:.0%}".format(k, v) for k, v in share.items())))
     for mid, own in data["modeles"].items():
         path = matiere_regles.masque(mid)
         if not os.path.exists(path):
@@ -168,7 +202,7 @@ def check_density(data):
 
 
 def accorder_part(mid, slot):
-    return MESURES[mid].get(slot, {}).get("part", 0)
+    return MESURES[mid]["avant"].get(slot, {}).get("part", 0)
 
 
 # --- Finition commune ----------------------------------------------------------------------------------------------------
@@ -178,33 +212,30 @@ def inside(value, bounds, margin=0.0):
 
 
 def check_finish(data):
-    families = data["familles"]
-    ms = models()
+    """La finition jugée sur ce que la matière donne, usure, crasse et poudre comprises ; le métal mis à nu est compté à part."""
+    families, ms = data["familles"], models()
     for mid, own in data["modeles"].items():
-        if own.get("tenue"):
-            gains = [s["accord"]["gain"] for s in own["emplacements"].values()]
-            check(all(own["tenue"] - 1e-6 <= g <= 1 / own["tenue"] + 1e-6 for g in gains), "{} : couleur d'origine tenue (gains {})".format(mid, gains))
+        first, last = MESURES[mid]["avant"], MESURES[mid]["apres"]
+        check(MESURES[mid].get("empreinte") == accorder.stamp(mid, data), "{} : relevé à jour (sinon : accorder.py)".format(mid))
+        if mid in BOSSES:
+            fresh = accorder.after(calcul.corps(mid, game_glb(ms[mid]), data, 512))
+            gap = max(abs(fresh[s][k] - last[s][k]) for s in fresh for k in fresh[s] if k != "ecart")
+            check(set(fresh) == set(last) and gap < 0.01, "{} : recalculé, écart au relevé {:.3f}".format(mid, gap))
+            last = fresh
         for name, slot in own["emplacements"].items():
-            family, got = families[slot["famille"]], MESURES[mid][name]
-            due = accorder.tune(got, family, own.get("tenue"))
-            due["compense"] = accorder.compensate(mid, name, own, got["luminance"], due["gain"])
-            check(slot.get("accord") == due, "{} {} : accord à jour".format(mid, name))
-            body, other = accorder.wear(mid, name, own)
-            before = got["luminance"] * due["gain"]
-            worn = before * due["compense"] * body + other
-            top = min(family["luminance"][1], 1.45 * before if own.get("tenue") else 1.0)   # apparence tenue : pas plus clair non plus
-            check(worn >= 0.97 * before and worn <= top,
-                  "{} {} : l'usure et la crasse n'assombrissent pas, et restent dans la famille ({:.3f} → {:.3f})".format(mid, name, before, worn))
-            r = accorder.result(got, slot)
-            check(inside(r["rugosite"], family["rugosite"]) and inside(r["metal"], family["metal"]) and inside(r["luminance"], family["luminance"], 0.002)
-                  and r["saturation"] <= family["saturation_max"] + 0.02 and r["ecart_rugosite"] <= family["ecart_rugosite_max"] + 0.002,
-                  "{} {} dans « {} » : rugosité {:.2f} → {:.2f}, métal {:.2f} → {:.2f}, luminance {:.3f} → {:.3f}, saturation {:.2f}".format(
-                      mid, name, slot["famille"], got["rugosite"], r["rugosite"], got["metal"], r["metal"], got["luminance"], r["luminance"], r["saturation"]))
-        model = ms[mid]
-        if game_glb(model) and not model.get("relief"):
-            fresh = accorder.measure(mid, game_glb(model))
-            gap = max(abs(fresh[s][k] - MESURES[mid][s][k]) for s in fresh for k in fresh[s])
-            check(gap < 0.02, "{} : relevés à jour (écart max {:.3f})".format(mid, gap))
+            family, a, b = families[slot["famille"]], first[name], last[name]
+            goal = min(max(a["luminance"], family["luminance"][0]), family["luminance"][1])
+            check(inside(b["rugosite"], family["rugosite"]) and inside(b["metal"], family["metal"], 0.005) and inside(b["luminance"], family["luminance"], 0.002)
+                  and b["saturation"] <= family["saturation_max"] + 0.02, "{} {} dans « {} » après usure : rugosité {:.2f} → {:.2f}, métal {:.2f} → {:.2f}, luminance {:.3f} → {:.3f}, saturation {:.2f}".format(
+                      mid, name, slot["famille"], a["rugosite"], b["rugosite"], a["metal"], b["metal"], a["luminance"], b["luminance"], b["saturation"]))
+            check(0.94 * goal <= b["luminance"] <= 1.5 * goal, "{} {} : ni assombri ni blanchi ({:.3f} → {:.3f})".format(mid, name, a["luminance"], b["luminance"]))
+            check(b["teinte"] >= (TEINTE_CRISTAL if slot["famille"] == "cristal" else TEINTE_MIN) and b["ecart"] <= ECART_MAX and b["nu"] <= NU_MAX,
+                  "{} {} : garde sa couleur sur {:.0%} (écart moyen {:.1f}), {:.0%} à nu".format(mid, name, b["teinte"], b["ecart"], b["nu"]))
+            if own.get("tenue"):
+                check(own["tenue"] - 1e-6 <= slot["accord"]["gain"] <= 1 / own["tenue"] + 1e-6, "{} {} : couleur d'origine tenue".format(mid, name))
+    dust = {m: data["modeles"][m]["poudre"]["force"] for m in data["modeles"]}
+    clean = [m + " " + s for m, own in data["modeles"].items() for s, v in own["emplacements"].items() if v["famille"] == "cristal" and (dust[m].get(s, 0) or v["usure"])]
+    check(not clean, "cristal : ni poudre ni usure {}".format(clean or ""))
 
 
 def linear(color):
@@ -234,18 +265,50 @@ def decor():
     for k, v in zip(flat.keys, flat.values):
         tint, rough, metal, _wear = (val(e) for e in v.elts)
         out[("radome", k.value)] = (rough, metal, linear(tint) if tint else None)
+    out.update(cour())
+    return out
+
+
+def cour():
+    """Surfaces de la Cour de l'Astrolabe, de nuit et de jour : les appels `surface` et `make` de build_cour.py évalués, avec la moyenne des photos
+    de pierre et de dalles. Métal : l'instance ; pierre et sol : couleur de la photo × teinte ; étoffe : teinte × pli moyen."""
     with open(os.path.join(TOOLS, "arena", "cour", "build_cour.py"), encoding="utf-8") as f:
         tree = ast.parse(f.read())
-    base = {}
-    for n in ast.walk(tree):
-        if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "surface" and n.args[0].value == "M_Cour_Metal":
-            base = {**ast.literal_eval(n.args[2]), **ast.literal_eval(n.args[3])}
-    for n in ast.walk(tree):
-        if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "make" and getattr(n.args[1], "id", "") == "metal":
-            own = dict(base)
-            for block in n.args[2:4]:      # les valeurs calculées (selon l'heure) ne sont pas des matières : ignorées
-                own.update({k.value: ast.literal_eval(v) for k, v in zip(block.keys, block.values) if not isinstance(v, (ast.IfExp, ast.Name))})
-            out[("cour", n.args[0].value)] = (own["Rough"], own["Metal"], linear(own["Tint"]))
+
+    def photo(*p):
+        return np.asarray(Image.open(os.path.join(ROOT, "assets", "textures", *p)).convert("RGB").resize((256, 256), Image.BOX), dtype=np.float64) / 255
+
+    def lin(px):
+        return np.where(px > 0.04045, ((px + 0.055) / 1.055) ** 2.4, px / 12.92).reshape(-1, 3).mean(0)
+    arena = load("assets", "data", "arena_layout.json")
+    env = {"st": arena["floor_stone"], "slabs": load("assets", "data", "arena_waves.json")["gate_slabs"], "place": "Nuit"}
+    st = env["st"]
+    high = np.clip((photo("pbr", "sol_dalles_cour", "height.jpg") - st["wear_level"]) / (1 - st["wear_level"]), 0, 1)
+    polish = st["wear_polish"] * (high * high * (3 - 2 * high)).mean()
+    kinds = {"stone": (photo("arena", "pierre_rough.png").mean(), lin(photo("arena", "pierre_albedo.png"))),
+             "floor": (photo("pbr", "sol_dalles_cour", "rough.jpg").mean() - polish, lin(photo("pbr", "sol_dalles_cour", "albedo.jpg"))),
+             "cloth": (0.93, np.ones(3))}
+    metal = next({**ast.literal_eval(n.args[2]), **ast.literal_eval(n.args[3])} for n in ast.walk(tree)
+                 if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "surface" and n.args[0].value == "M_Cour_Metal")
+    drap = next(k.value for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "surface" and n.args[0].value == "M_Cour_Etoffe"
+                for k in n.keywords if k.arg == "vectors")
+    out = {}
+    for when, look in (("", arena["lighting_peint"]), (" (jour)", arena["lighting_peint_jour"])):
+        lit = not when
+        env.update({"lit": lit, "look": look, "pale": look["stone_pale_tint"] if lit else "#BEBCBB", "mid": look["stone_mid_tint"] if lit else "#9C9A9B",
+                    "edge": 0, "inside": 0, "cloth": 0})
+        for n in ast.walk(tree):
+            if not (isinstance(n, ast.Call) and getattr(n.func, "id", "") == "make" and getattr(n.args[1], "id", "") in ("metal", "stone", "floor", "cloth")):
+                continue
+            kind, own = n.args[1].id, dict(metal) if n.args[1].id == "metal" else {"Tint": ast.literal_eval(drap)["Tint"]}
+            for block in n.args[2:4]:
+                own.update(eval(compile(ast.Expression(block), "build_cour.py", "eval"), {"__builtins__": {}}, env))      # noqa: S307 — source du dépôt
+            tint = np.array(linear(own["Tint"][:3] if not isinstance(own["Tint"], str) else own["Tint"]))
+            if kind == "metal":
+                out[("cour", n.args[0].value + when)] = (own["Rough"], own["Metal"], tuple(tint))
+            else:
+                rough, base = kinds[kind]
+                out[("cour", n.args[0].value + when)] = (float(rough), 0.0, tuple(base * tint * own.get("Value", 1.0)))
     return out
 
 
@@ -294,6 +357,22 @@ def check_dense(tmp):
         check(reach < 0.05 and new["faces"].max() < len(new["p"]) and np.isfinite(new["p"]).all() and np.abs(new["poids"].sum(1) - 1).max() < 0.02
               and np.abs(np.linalg.norm(new["n"], axis=1) - 1).max() < 0.02 and new["os"].max() <= old["os"].max(),
               "{} : même corps (bornes à {:.1f} cm près), poids et normales valides".format(mid, reach * 100))
+
+
+        light, dense = etirement.stretch(game_glb(model)), etirement.stretch(glb)
+        worst = [max(v[0] for v in s[0].values()) for s in (light, dense)]
+        idle = [s[0].get("idle", (0,))[0] for s in (light, dense)]
+        check(worst[1] <= min(max(worst[0], 7.0), 25.0) and idle[1] <= idle[0] + 3.0,
+              "{} : pire étirement {:.0f} cm (modèle du jeu {:.0f}), au repos animé {:.0f} cm (jeu {:.0f})".format(mid, worst[1], worst[0], idle[1], idle[0]))
+        check(model.get("lod_triangles") == [5000, 1800] and model.get("lods") == 3, "{} : niveaux réduits à 5 000 et 1 800 triangles".format(mid))
+    # Relevé des niveaux (import_models.py) : la moitié et le quart du moteur sont signalés, les taux voulus passent
+    space = {"LOD_TOLERANCE": 0.35}
+    exec(compile(source[source.index("def lod_report("):source.index("def make_lods(")], "import_models.py", "exec"), space)      # noqa: S102 — source du dépôt
+    good, bad = (space["lod_report"](v, 18000, [5000, 1800])["verdict"] for v in ([29000, 8300, 3000], [29000, 14500, 7200]))
+    check((good, bad) == ("ok", "a_verifier"), "import : rapport des niveaux, taux voulus « {} », moitié et quart « {} »".format(good, bad))
+    with open(os.path.join(TOOLS, "matin.ps1"), encoding="utf-8-sig") as f:
+        limit = int(re.search(r"\$ScriptLimit\s*=\s*(\d+)", f.read()).group(1))
+    check(limit >= 600, "matin.ps1 : {} s laissées à chaque script".format(limit))
 
 
 def main():

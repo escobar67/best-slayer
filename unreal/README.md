@@ -115,13 +115,18 @@ Règles :
   l'import continue.
 - **Maillages denses** (`models.json > dense` : Tank, Pétard, Tireur, Faucheur, Fissureur) : 15 à 22 000 triangles au lieu de 6 000, tirés des
   modèles d'origine par `tools/matieres/maillages_denses.py` (au cloud) dans `tools/dense/`, posés dans le GLB par `glb_dense_mesh.py`. Même
-  squelette, mêmes UV, mêmes clips ; le GLB du jeu Godot ne change pas.
-- **Matière de près** (`Data/matieres.json`) : chaque corps a une planche de détail par matière (métal, peinture, tissu, chair), répétée à sa
-  taille réelle et collée à la pose de repos, un masque (`tools/matieres/masques/`), des arêtes usées, des filets, une poudre. Calcul :
-  `tools/matieres/matiere.hlsl` ; nœuds : `tools/matiere_noeuds.py` ; un modèle sans entrée garde son rendu. Régler : éditer `matieres.json`,
-  `python tools/matieres/accorder.py`, puis `setup_materials.py`. Voir sans Unreal : `tools/matieres/apercu.py`.
+  squelette, mêmes UV, mêmes clips ; le GLB du jeu Godot ne change pas. Niveaux réduits : `models.json > lod_triangles` (5 000 et 1 800),
+  relevés au rapport d'import (`checks > lod`, « a_verifier » si le moteur ne les suit pas).
+- **Matière de près** (`Data/matieres.json`) : chaque corps a une planche de détail par matière (métal, peinture, tissu, chair, cristal), répétée à
+  sa taille réelle et collée à la pose de repos, un masque (`tools/matieres/masques/`), des arêtes usées. Les boss ont en plus une carte de pièces
+  posées à la main (`tools/matieres/pieces.json` → `pieces.py`) : soudures, tôles rapportées, griffures, coulures, cadrans, de 30 à 200 cm, lisibles
+  depuis la caméra de jeu. Calcul : `tools/matieres/matiere.hlsl` ; nœuds : `tools/matiere_noeuds.py`. Trois niveaux : complet (boss, héros),
+  simple (`niveau: simple`, ennemis ordinaires ; tout le monde en qualité Moyenne), éteint (qualité Basse, ou corps lointain). Régler : éditer
+  `matieres.json` ou `pieces.json` (puis `pieces.py`), lancer `accorder.py <dossier des GLB préparés>` (au cloud, g++), puis `setup_materials.py`.
+  Voir sans Unreal : `tools/matieres/vue.py` (rapide, quadrillé en cm) et `tools/matieres/apercu.py` (`--annonce`, `--coup`, `--fonte`, `--lieu radome`).
 - **Finition commune** (`matieres.json > familles`) : bornes de rugosité, métal, luminance, saturation, les mêmes pour héros, ennemis, boss et
-  décors. `tools/check_matieres.py` (module cloud `modeles`) refuse une matière ou une surface de décor hors de sa famille.
+  décors. `tools/check_matieres.py` (module cloud `modeles`) refuse une matière (jugée après usure,
+  crasse et poudre), une surface de décor hors de sa famille, ou une zone de corps qui a perdu sa couleur.
 - **Relief** (Tank, Pétard, Tireur : couleur seule dans le jeu) : normales et rugosité cuites une fois par
   `tools/bake_relief.py` (Blender/bpy, réglages `models.json > relief`) dans `tools/relief/`, ajoutées au GLB par
   `prepare-models.ps1` (`glb_add_relief.py`). Recuire après un changement de réglage ou de texture.
