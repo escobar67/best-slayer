@@ -65,6 +65,7 @@
 #include "UI/Menus/BSMenuSubsystem.h"
 #include "Vfx/BSVfxWorld.h"
 #include "Waves/BSMatchFeed.h"
+#include "Core/BSLangue.h"
 
 namespace BSNetGuestWorldImpl
 {
@@ -1089,7 +1090,7 @@ void FBSNetGuestWorld::TakeCard(const FBSNetCard& Card, bool bQuiet)
 			continue;
 		}
 		FBSNetToast Toast;
-		Toast.Title = (Form.bAwakening ? FString(TEXT("ÉVEIL : ")) : FString(TEXT("TRANSFORMATION : "))) + Form.Name.ToUpper();
+		Toast.Title = Form.bAwakening ? BS_PACK("ÉVEIL : %S", Form.Name) : BS_PACK("TRANSFORMATION : %S", Form.Name);
 		Toast.Sub = Form.Sub;
 		Toast.Color = Color;
 		Toast.LifeS = BSNetGuestWorldImpl::FormToastS;

@@ -1,4 +1,5 @@
 #include "Match/BSMatchDirector.h"
+#include "Core/BSLangue.h"
 
 #include "UI/BSComfort.h"
 #include "Net/BSNetSubsystem.h"
@@ -186,7 +187,7 @@ bool ABSMatchDirector::TryStart()
 	if (bResume && !Suspended.IsValid() && !ReadSuspended())
 	{
 		bFailed = true;
-		Failure = TEXT("la partie suspendue n'est plus là");
+		Failure = BS_TR("la partie suspendue n'est plus là");
 		return false;
 	}
 	TArray<FString> Errors;
@@ -215,7 +216,7 @@ bool ABSMatchDirector::TryStart()
 		{
 			UE_LOG(LogBestSlayer, Error, TEXT("Partie : %s"), *Error);
 		}
-		Failure = Errors.Num() > 0 ? Errors[0] : FString(TEXT("données de la partie illisibles"));
+		Failure = Errors.Num() > 0 ? Errors[0] : BS_TR("données de la partie illisibles");
 		bFailed = true;
 		Run.Reset();
 		return false;
@@ -583,7 +584,7 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 		if (!bHold && !bFailed && (WaitS += DeltaSeconds) > 8.f)
 		{
 			bFailed = true;
-			Failure = TEXT("le héros n'est pas prêt");
+			Failure = BS_TR("le héros n'est pas prêt");
 			UE_LOG(LogBestSlayer, Error, TEXT("Partie : héros jamais prêt, voir les erreurs de lecture de son kit"));
 		}
 		if (bFailed && bResume) { LeaveFailedResume(); }
@@ -692,7 +693,7 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 		if (Rage > 1.f && !bEnraged && !B->IsDead())
 		{
 			bEnraged = true;
-			Say(TEXT("Le boss enrage"), TEXT("Ses coups font de plus en plus mal : finis-le vite"), MatchSayCopper, true, EBSAnnounce::Phase);
+			Say(BS_N("Le boss enrage"), BS_N("Ses coups font de plus en plus mal : finis-le vite"), MatchSayCopper, true, EBSAnnounce::Phase);
 			TeamSound(TEXT("match.stage_start"), false, B->GetActorLocation(), true);
 		}
 	}
@@ -926,7 +927,7 @@ void ABSMatchDirector::PlayWaveEvents()
 	{
 		if (bFinished) { continue; }
 		SpawnBoss(Order);
-		if (Order.bTwin) { Say(TEXT("Ils sont deux"), TEXT("Un second boss entre dans l'arène"), MatchSayCopper, true, EBSAnnounce::Phase); }
+		if (Order.bTwin) { Say(BS_N("Ils sont deux"), BS_N("Un second boss entre dans l'arène"), MatchSayCopper, true, EBSAnnounce::Phase); }
 	}
 }
 
@@ -1026,7 +1027,7 @@ void ABSMatchDirector::PlayNotices()
 	for (const FBSEventNotice& N : Run->TakeNotices())
 	{
 		if (N.What == TEXT("started")) { LastEvent = Run->GetEvents().Active().Type; }
-		const FString Gold = N.Gold > 0 ? FString::Printf(TEXT("+%d or"), N.Gold) : FString();
+		const FString Gold = N.Gold > 0 ? BS_PACK("+%d or", N.Gold) : FString();
 		// Achat, coffre, pacte, convoi : seul le joueur concerné le voit et l'entend
 		const bool bOther = N.Slot > 0 && N.Slot != MatchSlot && BSMatchPlay::IsPersonalNotice(N.What);
 		const auto Tell = [this, &N, bOther](const FString& Title, const FString& Sub, const FLinearColor& Color, const TCHAR* Cue)
@@ -1059,12 +1060,12 @@ void ABSMatchDirector::PlayNotices()
 		else if (N.What == TEXT("rift_accepted"))
 		{
 			bPortalTaken = true;
-			Share(TEXT("Faille acceptée"), TEXT("La vague suivante sera plus dure"), MatchSayRift, TEXT("rift_enter"));
+			Share(BS_N("Faille acceptée"), BS_N("La vague suivante sera plus dure"), MatchSayRift, TEXT("rift_enter"));
 			Sound(TEXT("rift_enter"), FloorAt(Run->GetRift().PortalPos()));
 		}
 		else if (N.What == TEXT("rift_reward"))
 		{
-			Share(TEXT("Faille refermée"), Gold.IsEmpty() ? FString(TEXT("Récompense gagnée")) : Gold, MatchSayGold, TEXT("rift_close"));
+			Share(BS_N("Faille refermée"), Gold.IsEmpty() ? FString(BS_N("Récompense gagnée")) : Gold, MatchSayGold, TEXT("rift_close"));
 			Chime(TEXT("rift_close"));
 		}
 		else if (N.What == TEXT("ended"))
@@ -1073,16 +1074,16 @@ void ABSMatchDirector::PlayNotices()
 			if (!Words.IsEmpty()) { Share(N.Label, Words, MatchSayIvory, N.Why == TEXT("closed") ? TEXT("rift_close") : TEXT("")); }
 			if (N.Why == TEXT("closed")) { Chime(TEXT("rift_close")); }
 		}
-		else if (N.What == TEXT("pact")) { Tell(TEXT("Pacte conclu"), FString(), MatchSaySteel, TEXT("transformation")); }
+		else if (N.What == TEXT("pact")) { Tell(BS_N("Pacte conclu"), FString(), MatchSaySteel, TEXT("transformation")); }
 		else if (N.What == TEXT("opened"))
 		{
-			Share(TEXT("Les coffres sont ouverts"), TEXT("Prends-les avant la fin du temps"), MatchSayGold, TEXT("rift_open"));
+			Share(BS_N("Les coffres sont ouverts"), BS_N("Prends-les avant la fin du temps"), MatchSayGold, TEXT("rift_open"));
 			Sound(TEXT("rift_open"), FloorAt(Run->GetEvents().PoiPos()));
 		}
-		else if (N.What == TEXT("bought")) { Tell(N.Sub, FString::Printf(TEXT("−%d or"), N.Gold), MatchSayGold, TEXT("item_gain")); }
-		else if (N.What == TEXT("looted")) { Tell(TEXT("Convoi pillé"), Gold, MatchSayGold, TEXT("item_gain")); }
-		else if (N.What == TEXT("escorted")) { Tell(TEXT("Convoi arrivé"), Gold, MatchSayGold, TEXT("item_gain_high")); }
-		else if (N.What == TEXT("chest")) { Tell(TEXT("Coffre"), Gold, MatchSayGold, TEXT("item_gain")); }
+		else if (N.What == TEXT("bought")) { Tell(N.Sub, BS_PACK("−%d or", N.Gold), MatchSayGold, TEXT("item_gain")); }
+		else if (N.What == TEXT("looted")) { Tell(BS_N("Convoi pillé"), Gold, MatchSayGold, TEXT("item_gain")); }
+		else if (N.What == TEXT("escorted")) { Tell(BS_N("Convoi arrivé"), Gold, MatchSayGold, TEXT("item_gain_high")); }
+		else if (N.What == TEXT("chest")) { Tell(BS_N("Coffre"), Gold, MatchSayGold, TEXT("item_gain")); }
 	}
 }
 
@@ -1164,7 +1165,7 @@ void ABSMatchDirector::SpawnBoss(const FBSMatchBossOrder& Order)
 	const FString Hint = Spawned->TeamSize > 1 && !Order.bTwin ? BossJson.TextOr(Order.Id + TEXT(".coop_hint.text"), FString()) : FString();
 	if (!Hint.IsEmpty())
 	{
-		const FString HintTitle = BossJson.TextOr(Order.Id + TEXT(".coop_hint.title"), TEXT("À plusieurs"));
+		const FString HintTitle = BossJson.TextOr(Order.Id + TEXT(".coop_hint.title"), BS_N("À plusieurs"));
 		Say(HintTitle, Hint, MatchSayGold, false);
 		OnAllySay.Broadcast(0, HintTitle, Hint, MatchSayGold, FString());
 	}
@@ -1210,7 +1211,7 @@ void ABSMatchDirector::HandleBossDied()
 			if (Corpse.IsValid()) { Corpse->Destroy(); }
 			Corpse = Boss;
 			if (Bosses.Num() > 0) { Boss = Bosses[0]; }
-			Say(TEXT("Il en reste un"), TEXT("L'autre se bat toujours"), MatchSayCopper, true, EBSAnnounce::Phase);
+			Say(BS_N("Il en reste un"), BS_N("L'autre se bat toujours"), MatchSayCopper, true, EBSAnnounce::Phase);
 			return;
 		}
 		UBSProgressionSubsystem* P = Progress.Get();
@@ -1408,8 +1409,8 @@ void ABSMatchDirector::RefreshMarks()
 		bPortalUp = false;
 		if (!bPortalTaken)
 		{
-			Say(TEXT("La Faille s'est refermée"), FString(), MatchSayRift, false);
-			OnAllySay.Broadcast(0, TEXT("La Faille s'est refermée"), FString(), MatchSayRift, FString());
+			Say(BS_N("La Faille s'est refermée"), FString(), MatchSayRift, false);
+			OnAllySay.Broadcast(0, BS_N("La Faille s'est refermée"), FString(), MatchSayRift, FString());
 			TeamSound(TEXT("rift_close"), true, PortalFeet, true);
 		}
 	}
@@ -1586,7 +1587,7 @@ FString ABSMatchDirector::SpendRefusal(int32 Slot, const TArray<FBSResourceAmoun
 {
 	const FBSRunProgression* P = Progress.IsValid() ? Progress->GetRun() : nullptr;
 	const FBSPlayerProgress* Player = P ? P->Player(Slot) : nullptr;
-	return Player ? Player->Wallet.Refusal(Costs) : FString(TEXT("Indisponible"));
+	return Player ? Player->Wallet.Refusal(Costs) : FString(BS_N("Indisponible"));
 }
 
 bool ABSMatchDirector::Spend(int32 Slot, const TArray<FBSResourceAmount>& Costs)

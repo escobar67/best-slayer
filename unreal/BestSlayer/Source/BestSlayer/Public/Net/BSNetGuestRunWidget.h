@@ -13,6 +13,7 @@
 #include "UI/Hud/BSRunOfferReserve.h"
 #include "UI/Menus/BSMenuCatalog.h"
 #include "UI/Menus/BSTextFit.h"
+#include "Core/BSLangue.h"
 #include "BSNetGuestRunWidget.generated.h"
 
 class ABSNetGuestController;
@@ -66,6 +67,8 @@ private:
 	FBSFlatJson Lessons;
 	FBSTransformations Forms;
 	FBSRunHudStatBook Book;
+	/** Langue des noms et des libellés déjà lus (BSLangue::Revision). */
+	int32 BookLangue = 1;
 	FBSRunHudBoard Board;
 	FBSRunHudView View;
 	FBSRunHudSheetView Sheet;
