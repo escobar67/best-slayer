@@ -50,8 +50,14 @@
     "duck_px": 90,
     "fade_s": 0.12,
     "aim_px": 14
+    "spare": 2,
   },
   "loading_screen": {
+    "hold_s": 0.7,
+    "rest_s": 0.35,
+    "slack_px": 30,
+    "aim_open_s": 0.1,
+    "elite_near": 0.6,
     "tip_count": 14
   },
   "first_offers": {
@@ -59,6 +65,7 @@
     "calm_s": 1.2,
     "max_matches": 3
   },
+    "drop_px": 40,
   "comfort": {
     "hud_calm_hold_s": 4.0,
     "hud_calm_out_s": 0.8,

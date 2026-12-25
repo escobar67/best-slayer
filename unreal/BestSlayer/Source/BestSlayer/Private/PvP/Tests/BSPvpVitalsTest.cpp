@@ -280,7 +280,7 @@ BS_TEST(FBSPvpCrowdTest, "BestSlayer.PvP.FouleLisible")
 		Play(600);
 		// Act / Assert : les mêmes barres que le solo, triées et séparées
 		const int32 Shown = BSCrowdField::Shown(V.Board.FoeBars());
-		BS_TRUE("quelques barres utiles", Shown > 0 && Shown <= V.Cfg.Run.Foes.Max);
+		BS_TRUE("quelques barres utiles", Shown > 0 && Shown <= V.Cfg.Run.Foes.Max + V.Cfg.Run.Foes.Spare);
 		BS_EQ("aucune n'en touche une autre", BSCrowdField::Touching(V.Board.FoeBars()), 0);
 		BS_TRUE("foule et boss : tout tient", BSPvpVitalsUtil::Fits(V, Hud, W == 1920.f ? "pvp_foule" : "pvp_foule_4x3", W));
 		// Les deux temps du menu d'envois en pleine foule : il prend la place du niveau et de la bourse

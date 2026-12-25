@@ -11,7 +11,10 @@ namespace BSFoeBarsDetail
 	/** Contour d'encre d'une barre ; une Élite a un filet de plus. */
 	constexpr float RimPx = 4.f;
 	constexpr float HoldS = 0.12f;
-	constexpr float LiftPerS = 14.f;
+	constexpr float LiftPerS = 30.f;
+	/** Marque d'un coup qui se charge : demi-largeur et hauteur. */
+	constexpr float MarkHalf = 9.f;
+	constexpr float MarkTall = 19.f;
 
 	bool Meet(const FBSMenuRect& A, const FBSMenuRect& B) { return A.X < B.Right() && B.X < A.Right() && A.Y < B.Bottom() && B.Y < A.Bottom(); }
 	FBSMenuRect Union(const FBSMenuRect& A, const FBSMenuRect& B)
@@ -28,6 +31,10 @@ void FBSFoeBarsTuning::Load(const FBSFlatJson& Hud)
 {
 	Max = Hud.IntOr(TEXT("foe_bars.max"), Max);
 	HitS = Hud.NumberOr(TEXT("foe_bars.hit_s"), HitS);
+	HoldS = Hud.NumberOr(TEXT("foe_bars.hold_s"), HoldS);
+	SlackPx = Hud.NumberOr(TEXT("foe_bars.slack_px"), SlackPx);
+	AimOpenS = Hud.NumberOr(TEXT("foe_bars.aim_open_s"), AimOpenS);
+	EliteNear = Hud.NumberOr(TEXT("foe_bars.elite_near"), EliteNear);
 	KeepS = Hud.NumberOr(TEXT("foe_bars.keep_s"), KeepS);
 	BodyK = Hud.NumberOr(TEXT("foe_bars.body_k"), BodyK);
 	MinPx = Hud.NumberOr(TEXT("foe_bars.min_px"), MinPx);
@@ -36,6 +43,9 @@ void FBSFoeBarsTuning::Load(const FBSFlatJson& Hud)
 	EliteMaxPx = Hud.NumberOr(TEXT("foe_bars.elite_max_px"), EliteMaxPx);
 	GapPx = Hud.NumberOr(TEXT("foe_bars.gap_px"), GapPx);
 	LiftPx = Hud.NumberOr(TEXT("foe_bars.lift_px"), LiftPx);
+	DropPx = Hud.NumberOr(TEXT("foe_bars.drop_px"), DropPx);
+	Spare = Hud.IntOr(TEXT("foe_bars.spare"), Spare);
+	RestS = Hud.NumberOr(TEXT("foe_bars.rest_s"), RestS);
 	DuckPx = Hud.NumberOr(TEXT("foe_bars.duck_px"), DuckPx);
 	FadeS = Hud.NumberOr(TEXT("foe_bars.fade_s"), FadeS);
 	AimPx = Hud.NumberOr(TEXT("foe_bars.aim_px"), AimPx);
@@ -61,6 +71,12 @@ FBSMenuRect FBSFoeBars::Place(const FBar& B) const
 	FBSMenuRect R = Rest(B.Foe);
 	R.Y -= B.Lift;
 	return R;
+}
+
+FBSMenuRect FBSFoeBars::MarkRoom(const FBSMenuPoint& At)
+{
+	using namespace BSFoeBarsDetail;
+	return FBSMenuRect{At.X - MarkHalf, At.Y - MarkTall, 2.f * MarkHalf, MarkTall}.Grow(3.f);
 }
 
 FBSMenuRect FBSFoeBars::NameRoom(const FBar& B) const
@@ -152,34 +168,46 @@ void FBSFoeBars::Choose(const FBSMenuPoint& Reticle, float Dt, const TArray<FBSM
 	TArray<FBSRunHudFoe> Seen;
 	for (const FBar& B : Bars) { Seen.Add(B.Foe); }
 	const int32 Sight = Aimed(Seen, Reticle, Tuning.AimPx);
-	// Rang : visé, Élite, coup qui se charge, puis frappés du plus récent au plus ancien ; négatif : pas de barre
+	// Rang : visé, Élite proche, coup qui se charge, barre qui vient de paraître, Élite lointaine, puis frappés du plus récent au plus ancien
 	struct FRank { int32 At = 0; int32 Tier = 0; float Order = 0.f; };
 	TArray<FRank> Line;
 	for (int32 I = 0; I < Bars.Num(); ++I)
 	{
-		const FBar& B = Bars[I];
+		FBar& B = Bars[I];
+		B.AimS = I == Sight ? B.AimS + Dt : 0.f;
+		const bool bHeld = B.bPicked && B.PickedS < Tuning.HoldS;
 		FRank R;
 		R.At = I;
 		const float Far = 1.f - FMath::Clamp(B.Foe.Near, 0.f, 1.f);
-		if (I == Sight) { R.Tier = 0; }
-		else if (B.Foe.bElite) { R.Tier = 1; R.Order = Far; }
+		if (I == Sight && (B.bPicked || B.Foe.bLocked || B.AimS >= Tuning.AimOpenS)) { R.Tier = 0; }
+		else if (B.Foe.bElite && B.Foe.Near >= Tuning.EliteNear - (B.bPicked ? 0.05f : 0.f)) { R.Tier = 1; R.Order = Far; }
 		else if (B.Foe.bWindup) { R.Tier = 2; R.Order = Far - (B.bPicked ? 0.2f : 0.f); }
-		else if (B.Since < Tuning.HitS) { R.Tier = 3; R.Order = B.Since - (B.bPicked ? Tuning.KeepS : 0.f) + Far; }
+		else if (bHeld) { R.Tier = 3; R.Order = B.PickedS; }
+		else if (B.Foe.bElite) { R.Tier = 4; R.Order = Far; }
+		else if (B.Since < Tuning.HitS) { R.Tier = 5; R.Order = B.Since - (B.bPicked ? Tuning.KeepS : 0.f) + Far; }
 		else { continue; }
+		if (!B.bPicked && B.GoneS < Tuning.RestS && !B.Foe.bLocked && !B.Foe.bElite) { continue; } // à peine éteinte, elle ne revient pas aussitôt
 		int32 Where = Line.Num();
 		while (Where > 0 && (R.Tier < Line[Where - 1].Tier || (R.Tier == Line[Where - 1].Tier && R.Order < Line[Where - 1].Order))) { --Where; }
 		Line.Insert(R, Where);
 	}
-	for (FBar& B : Bars) { B.bPicked = false; }
+	for (FBar& B : Bars)
+	{
+		B.bWas = B.bPicked;
+		B.bPicked = false;
+	}
 	TArray<FBSMenuRect> Taken;
 	int32 Given = 0;
 	const float Rim = RimPx + Tuning.GapPx * 0.5f;
 	for (const FRank& R : Line)
 	{
-		if (Given >= Tuning.Max) { break; }
 		FBar& B = Bars[R.At];
+		// Pleine, la rangée garde pourtant un instant la barre qui vient de paraître : elle ne s'éteint pas sous l'œil
+		if (Given >= Tuning.Max + (B.bWas && B.PickedS < Tuning.HoldS ? Tuning.Spare : 0)) { continue; }
+		// Des places gardées pour les coups qui se chargent : une barre de blessé ne s'ouvre pas pour céder la sienne aussitôt
+		if (R.Tier == 5 && !B.bWas && Given >= Tuning.Max - Tuning.Spare) { continue; }
 		// La place la plus basse où elle ne touche personne ; trop haut, l'Élite perd son nom, une autre sa barre
-		const auto Fit = [&](bool bNamed, float& Up)
+		const auto Fit = [&](bool bNamed, float Most, float& Up)
 		{
 			FBar Try = B;
 			Try.Lift = 0.f;
@@ -199,39 +227,50 @@ void FBSFoeBars::Choose(const FBSMenuPoint& Reticle, float Dt, const TArray<FBSM
 					if (Meet(Room, S)) { Try.Lift -= S.Bottom() - Room.Y + 0.5f; }
 				}
 			}
-			if (Try.Lift < -Tuning.DuckPx) { return false; }
-			for (int32 Turn = 0; Turn <= Taken.Num(); ++Turn)
+			if (Try.Lift < -Tuning.DuckPx - (B.bWas ? Tuning.SlackPx : 0.f)) { return false; }
+			// Au plus près de la tête : vers le haut, sinon un peu plus bas, sur le corps
+			const float Rest = Try.Lift;
+			for (const float Way : {1.f, -1.f})
 			{
-				const FBSMenuRect Room = RoomOf();
-				const FBSMenuRect* Under = nullptr;
-				for (const FBSMenuRect& T : Taken)
+				Try.Lift = Rest;
+				for (int32 Turn = 0; Turn <= Taken.Num(); ++Turn)
 				{
-					if (Meet(Room, T)) { Under = &T; }
-				}
-				if (!Under)
-				{
+					const FBSMenuRect Room = RoomOf();
+					const FBSMenuRect* Under = nullptr;
+					for (const FBSMenuRect& T : Taken)
+					{
+						if (Meet(Room, T)) { Under = &T; }
+					}
 					for (const FBSMenuRect& S : Shut)
 					{
-						if (Meet(Room, S)) { return false; }
+						if (Meet(Room, S)) { Under = &S; }
 					}
-					Up = Try.Lift;
-					return true;
+					if (!Under)
+					{
+						Up = Try.Lift;
+						return true;
+					}
+					Try.Lift += Way > 0.f ? Room.Bottom() - Under->Y + 0.5f : Room.Y - Under->Bottom() - 0.5f;
+					if (Try.Lift > Most || Try.Lift < Rest - (Most - Tuning.LiftPx + Tuning.DropPx)) { break; }
 				}
-				Try.Lift += Room.Bottom() - Under->Y + 0.5f;
-				if (Try.Lift > Tuning.LiftPx) { return false; }
 			}
 			return false;
 		};
+		// Une barre montrée a un peu plus de marge que celle qui arrive : à la limite, elle ne bat pas
+		const float Most = Tuning.LiftPx + (B.bWas ? Tuning.SlackPx : 0.f);
+		const bool bTitled = B.Foe.bElite && !B.Foe.Title.IsEmpty();
+		const bool bRested = !B.bWas || B.NamedS >= Tuning.HoldS;
 		bool bNamed = true;
 		float Up = 0.f;
-		bool bFits = Fit(true, Up);
-		if (!bFits && B.Foe.bElite && !B.Foe.Title.IsEmpty())
+		bool bFits = (!bTitled || !B.bWas || B.bNamed || bRested) && Fit(true, bTitled && B.bWas && !B.bNamed ? Tuning.LiftPx - Tuning.SlackPx : Most, Up);
+		if (!bFits && bTitled)
 		{
 			bNamed = false;
-			bFits = Fit(false, Up);
+			bFits = Fit(false, Most, Up);
 		}
 		if (!bFits) { continue; }
 		B.bPicked = true;
+		B.NamedS = B.bWas && bNamed == B.bNamed ? B.NamedS + Dt : 0.f;
 		B.bNamed = bNamed;
 		// Une barre qui paraît est déjà à sa place ; ensuite elle glisse
 		B.Lift = B.Fade <= 0.f ? Up : FMath::Lerp(B.Lift, Up, FMath::Clamp(LiftPerS * Dt, 0.f, 1.f));
@@ -242,6 +281,30 @@ void FBSFoeBars::Choose(const FBSMenuPoint& Reticle, float Dt, const TArray<FBSM
 		if (NameRoom(There).W > 0.f) { Room = Union(Room, NameRoom(There)); }
 		Taken.Add(Room);
 		++Given;
+	}
+	for (int32 I = 0; I < Bars.Num(); ++I)
+	{
+		FBar& B = Bars[I];
+		B.PickedS = B.bPicked && B.bWas ? B.PickedS + Dt : 0.f;
+		B.GoneS = B.bPicked ? 0.f : B.GoneS + Dt;
+		B.bMarked = B.Foe.bWindup && !B.bPicked;
+		if (!B.bMarked) { continue; }
+		// Au-dessus de sa tête, sinon plus haut, sinon sur lui : un coup qui part se voit toujours
+		float Low = B.Foe.Y;
+		for (const FBSMenuRect& S : Shut)
+		{
+			if (Meet(MarkRoom({B.Foe.X, Low}), S)) { Low = S.Bottom() + MarkTall + 4.f; }
+		}
+		B.Mark = {B.Foe.X, Low};
+		for (const float Shift : {0.f, -MarkTall, -2.f * MarkTall, MarkTall, 2.f * MarkTall, 3.f * MarkTall})
+		{
+			bool bFree = true;
+			for (const FBSMenuRect& T : Taken) { bFree = bFree && !Meet(MarkRoom({B.Foe.X, Low + Shift}), T); }
+			for (const FBSMenuRect& S : Shut) { bFree = bFree && !Meet(MarkRoom({B.Foe.X, Low + Shift}), S); }
+			if (!bFree) { continue; }
+			B.Mark.Y = Low + Shift;
+			break;
+		}
 	}
 	const float Step = Dt / FMath::Max(Tuning.FadeS, 0.01f);
 	for (FBar& B : Bars) { B.Fade = FMath::Clamp(B.Fade + (B.bPicked ? Step : -Step), 0.f, 1.f); }
@@ -261,6 +324,16 @@ void FBSFoeBars::Paint(IBSMenuCanvas& C, float Alpha, bool bPhotosensitive) cons
 	using namespace BSFoeBarsDetail;
 	if (Alpha <= 0.005f) { return; }
 	const FBSMenuLayer L(C, Alpha);
+	for (const FBar& B : Bars)
+	{
+		if (!B.bMarked) { continue; }
+		const float X = B.Mark.X;
+		const float Y = B.Mark.Y;
+		C.Box(FBSMenuRect{X - MarkHalf, Y - MarkTall, 2.f * MarkHalf, 4.f}.Grow(2.f), BarInk.WithA(0.9f));
+		C.Poly({{X - MarkHalf - 3.f, Y - MarkTall + 6.f}, {X + MarkHalf + 3.f, Y - MarkTall + 6.f}, {X, Y + 3.f}}, BarInk.WithA(0.9f));
+		C.Box({X - MarkHalf, Y - MarkTall, 2.f * MarkHalf, 4.f}, BSMenuTint::Red);
+		C.Poly({{X - MarkHalf + 1.f, Y - MarkTall + 8.f}, {X + MarkHalf - 1.f, Y - MarkTall + 8.f}, {X, Y - 1.f}}, BSMenuTint::Red);
+	}
 	// Deux passes : les Élites restent au-dessus de la foule
 	for (int32 Pass = 0; Pass < 2; ++Pass)
 	{

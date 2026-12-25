@@ -26,6 +26,7 @@
 #include "UI/Menus/BSTextFit.h"
 
 #include "BSCrowdField.h"
+#include "BSCrowdMotion.h"
 #include "BSLangueProbe.h"
 #if defined(BS_CLOUD_TESTS)
 #include "BSItemsJsonFixture.h"
@@ -1729,7 +1730,9 @@ BS_TEST(FBSFoeBarsCrowdTest, "BestSlayer.Interface.CrowdBarsStayReadable")
 				BS_TRUE("les mêmes barres d'une image à l'autre", I == 0 || !B.bPicked || First.Contains(B.Foe.Key));
 			}
 		}
-		BS_TRUE("un petit nombre", BSCrowdField::Shown(Bars) >= 5 && BSCrowdField::Shown(Bars) <= Now.Max);
+		BS_TRUE("un petit nombre", BSCrowdField::Shown(Bars) >= 5 && BSCrowdField::Shown(Bars) <= Now.Max + Now.Spare);
+		BS_EQ("un balayage n'ouvre rien : les Élites seulement", BSCrowdField::Shown(Bars), 3 - (Foes[FBSFoeBars::Aimed(Foes, Sight, Now.AimPx)].bElite ? 0 : 1));
+		for (int32 I = 0; I < 10; ++I) { Bars.Update(Foes, FBSMenuRect{}, Sight, 0.016f); }
 		const int32 Aim = FBSFoeBars::Aimed(Foes, Sight, Now.AimPx);
 		BS_TRUE("quelqu'un sous le viseur", Aim >= 0);
 		for (const FBSFoeBars::FBar& B : Bars.All())
@@ -1770,6 +1773,50 @@ BS_TEST(FBSRunHudFoeOverHeroTest, "BestSlayer.Interface.FoeBarClearsHero")
 	F.Y = 560.f;
 	F.Health = 0.5f;
 	V.Foes.Add(F);
+#if defined(BS_CLOUD_TESTS)
+/** La même foule, en mouvement : une barre ne clignote pas, un coup qui se charge se voit toujours. */
+BS_TEST(FBSFoeBarsMotionTest, "BestSlayer.Interface.CrowdBarsHoldStill")
+{
+	using namespace BSRunHudTestUtil;
+	FBSFoeBarsTuning Now;
+	Now.Load(TunedHud());
+	struct FTry { const char* Name; float W; int32 Fps; double HitEveryS; };
+	for (const FTry& T : {FTry{"16:9", 1920.f, 60, 0.45}, FTry{"4:3", 1440.f, 60, 0.45}, FTry{"21:9", 2520.f, 60, 0.45}, FTry{"16:9 rapide", 1920.f, 60, 0.35}, FTry{"16:9 à 30 images", 1920.f, 30, 0.45}, FTry{"16:9 à 144 images", 1920.f, 144, 0.45}})
+	{
+		const BSCrowdMotion::FSeen S = BSCrowdMotion::Watch(Now, T.W, T.Fps, 4, T.HitEveryS);
+		BSCrowdMotion::Say(T.Name, S);
+		BS_TRUE("aucune barre ne clignote", S.Flash <= 0.1 && S.Gap <= 0.1);
+		BS_TRUE("aucun nom d'Élite ne clignote", S.NameFlash <= 0.05);
+		BS_TRUE("un coup qui se charge a toujours sa barre ou sa marque", S.WindupNothing <= 0.0);
+		BS_TRUE("les Élites gardent leur barre", S.EliteNoBar <= 0.02);
+		BS_TRUE("elles se croisent à peine", S.Covered <= 0.06);
+		BS_TRUE("un petit nombre", S.Mean <= 8.5);
+	}
+	// Quinze coups en même temps : plus que de places ; ceux qui restent sans barre portent la marque rouge
+	FPlay P(TEXT("fantassin"), {});
+	FBSRunHudBoard B;
+	FBSRunHudTuning All;
+	All.Foes = Now;
+	B.Configure(All, World().Menu.Texts);
+	FBSRunHudView V = HudView(P);
+	V.Foes = BSCrowdField::Foes(1920.f);
+	V.Reticle = {960.f, 540.f};
+	for (int32 I = 0; I < V.Foes.Num(); I += 2) { V.Foes[I].bWindup = true; }
+	for (int32 I = 0; I < 120; ++I) { B.Update(V, 1.f / 60.f); }
+	int32 Marked = 0;
+	for (const FBSFoeBars::FBar& Bar : B.FoeBars().All())
+	{
+		if (Bar.Foe.bWindup) { BS_TRUE("barre ou marque", Bar.bPicked || Bar.bMarked); }
+		Marked += Bar.bMarked ? 1 : 0;
+	}
+	BS_TRUE("des marques prennent le relais", Marked > 0);
+	FRecorder C(1920.f);
+	B.PaintFoes(C, 1.f);
+	C.Save("hud_coups_charges");
+	BS_PASS;
+}
+#endif
+
 	F.Key = 2;
 	F.X = 1400.f;
 	V.Foes.Add(F);
@@ -2278,8 +2325,8 @@ namespace BSRarityBlindUtil
 	}
 	inline float Gap(const FString& One, const FString& Other, int32 Kind)
 	{
-		const FLab P = See(BSMenuRarity::Color(One), Kind);
-		const FLab Q = See(BSMenuRarity::Color(Other), Kind);
+		const FLab P = See(One, Kind);
+		const FLab Q = See(Other, Kind);
 		return FMath::Sqrt(FMath::Square(P.L - Q.L) + FMath::Square(P.A - Q.A) + FMath::Square(P.B - Q.B));
 	}
 }
