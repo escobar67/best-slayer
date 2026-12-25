@@ -21,6 +21,7 @@
 #include "UI/Hud/BSRunOfferReserve.h"
 #include "UI/Menus/BSMenuCatalog.h"
 #include "UI/Menus/BSMenuDraw.h"
+#include "UI/Menus/BSMenuPause.h"
 #include "UI/Menus/BSTextFit.h"
 
 #include "BSCrowdField.h"
@@ -2160,6 +2161,45 @@ BS_TEST(FBSRunHudKeySheetTest, "BestSlayer.Interface.KeySheet")
 	}
 	BSComfort::Set(Was);
 	C.Save("planche_touches");
+	BS_PASS;
+}
+
+namespace BSRarityBlindUtil
+{
+	/** Clarté et teintes (CIE Lab) d'une couleur, vue avec tous les cônes (0), sans rouge (1) ou sans vert (2) (Machado 2009). */
+	struct FLab { float L; float A; float B; };
+	inline FLab See(const FBSMenuColor& C, int32 Kind)
+	{
+		static const float Seen[3][9] = {{1.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 1.f},
+			{0.152286f, 1.052583f, -0.204868f, 0.114503f, 0.786281f, 0.099216f, -0.003882f, -0.048116f, 1.051998f},
+			{0.367322f, 0.860646f, -0.227968f, 0.280085f, 0.672501f, 0.047413f, -0.011820f, 0.042940f, 0.968881f}};
+		const auto Linear = [](float V) { return V <= 0.04045f ? V / 12.92f : FMath::Pow((V + 0.055f) / 1.055f, 2.4f); };
+		const float In[3] = {Linear(C.R), Linear(C.G), Linear(C.B)};
+		float O[3];
+		for (int32 I = 0; I < 3; ++I) { O[I] = FMath::Clamp(Seen[Kind][I * 3] * In[0] + Seen[Kind][I * 3 + 1] * In[1] + Seen[Kind][I * 3 + 2] * In[2], 0.f, 1.f); }
+		const auto Bend = [](float V) { return V > 0.008856f ? FMath::Pow(V, 1.f / 3.f) : 7.787f * V + 16.f / 116.f; };
+		const float X = Bend((0.4124f * O[0] + 0.3576f * O[1] + 0.1805f * O[2]) / 0.95047f);
+		const float Y = Bend(0.2126f * O[0] + 0.7152f * O[1] + 0.0722f * O[2]);
+		const float Z = Bend((0.0193f * O[0] + 0.1192f * O[1] + 0.9505f * O[2]) / 1.08883f);
+		return {116.f * Y - 16.f, 500.f * (X - Y), 200.f * (Y - Z)};
+	}
+	inline float Gap(const FString& One, const FString& Other, int32 Kind)
+	{
+		const FLab P = See(BSMenuRarity::Color(One), Kind);
+		const FLab Q = See(BSMenuRarity::Color(Other), Kind);
+		return FMath::Sqrt(FMath::Square(P.L - Q.L) + FMath::Square(P.A - Q.A) + FMath::Square(P.B - Q.B));
+	}
+}
+
+BS_TEST(FBSRarityBlindTest, "BestSlayer.Interface.RaretesDaltonisme")
+{
+	// Arrange / Act / Assert : Rare et Super rare, voisins dans chaque tirage, se séparent aussi sans rouge ou sans vert (7 avant)
+	for (int32 Kind = 0; Kind < 3; ++Kind)
+	{
+		BS_TRUE("Rare et Super rare se distinguent", BSRarityBlindUtil::Gap(TEXT("rare"), TEXT("super_rare"), Kind) > 24.f);
+		BS_TRUE("Super rare et Épique aussi", BSRarityBlindUtil::Gap(TEXT("super_rare"), TEXT("epique"), Kind) > 24.f);
+		BS_TRUE("ni confondu avec Unique", BSRarityBlindUtil::Gap(TEXT("super_rare"), TEXT("unique"), Kind) > 24.f);
+	}
 	BS_PASS;
 }
 

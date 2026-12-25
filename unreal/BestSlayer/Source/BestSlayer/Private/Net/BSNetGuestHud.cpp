@@ -84,19 +84,6 @@ namespace BSNetGuestHudImpl
 
 	/** Violet de la Faille, malédictions de l'étal : le rouge reste aux coups. */
 	const FLinearColor Curse = FLinearColor(FColor(190, 140, 255));
-
-	FLinearColor RarityColor(EBSRarity Rarity)
-	{
-		switch (Rarity)
-		{
-		case EBSRarity::Rare: return FLinearColor(FColor(61, 123, 255));
-		case EBSRarity::SuperRare: return FLinearColor(FColor(163, 91, 255));
-		case EBSRarity::Epique: return FLinearColor(FColor(255, 63, 164));
-		case EBSRarity::Legendaire: return FLinearColor(FColor(255, 201, 60));
-		case EBSRarity::Unique: return FLinearColor(FColor(244, 238, 255));
-		default: return BSHudPaint::Palette::Ivory;
-		}
-	}
 }
 
 // --- AHUD ----------------------------------------------------------------------------------------------------------------
@@ -1015,7 +1002,7 @@ int32 UBSNetGuestHudWidget::PaintStall(const FGeometry& Geo, FSlateWindowElement
 		const int32 Short = E.Price - Gold;
 		const bool bCan = !E.bSold && Short <= 0;
 		const float Dim = E.bSold ? 0.4f : 1.f;
-		const FLinearColor Tone = WithAlpha(RarityColor(BSOfferMath::RarityFromId(Item.Rarity)), Dim * A);
+		const FLinearColor Tone = WithAlpha(BSHudPaint::RarityTone(Item.Rarity), Dim * A);
 		Box(Out, Layer, Geo, FVector2f(X, Y), FVector2f(W, H), WithAlpha(Palette::Ink, 0.86f * A));
 		Box(Out, Layer + 1, Geo, FVector2f(X, Y), FVector2f(4.f * S, H), Tone);
 		Frame(Out, Layer + 1, Geo, FVector2f(X, Y), FVector2f(W, H), FMath::Max(1.f, S), WithAlpha(Palette::Steel, 0.3f * A));

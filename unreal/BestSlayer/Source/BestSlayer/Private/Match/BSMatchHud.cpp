@@ -62,20 +62,6 @@ namespace
 		return static_cast<float>(FMath::Clamp(Age / 0.2, 0.0, 1.0) * FMath::Clamp((Life - Age) / 0.5, 0.0, 1.0));
 	}
 
-	/** Mêmes couleurs que l'écran des cartes (BSOfferScreenWidget.cpp > RarityColor). */
-	FLinearColor MatchRarityColor(const FString& Rarity)
-	{
-		switch (BSOfferMath::RarityFromId(Rarity))
-		{
-		case EBSRarity::Rare: return FLinearColor(FColor(61, 123, 255));
-		case EBSRarity::SuperRare: return FLinearColor(FColor(163, 91, 255));
-		case EBSRarity::Epique: return FLinearColor(FColor(255, 63, 164));
-		case EBSRarity::Legendaire: return FLinearColor(FColor(255, 201, 60));
-		case EBSRarity::Unique: return FLinearColor(FColor(244, 238, 255));
-		default: return BSHudPaint::Palette::Ivory;
-		}
-	}
-
 	/** Couleur du HUD moteur vers celle des dessins sans moteur. */
 	FBSMenuColor MatchTint(const FLinearColor& C)
 	{
@@ -1009,7 +995,7 @@ int32 UBSMatchHudWidget::PaintStall(const FGeometry& Geo, FSlateWindowElementLis
 		const int32 Short = E.Price - Gold;
 		const bool bCan = !E.bSold && Short <= 0;
 		const float Dim = E.bSold ? 0.4f : 1.f;
-		const FLinearColor Tone = WithAlpha(MatchRarityColor(E.Item.Rarity), Dim * A);
+		const FLinearColor Tone = WithAlpha(BSHudPaint::RarityTone(E.Item.Rarity), Dim * A);
 		Box(Out, Layer, Geo, FVector2f(X, Y), FVector2f(W, H), WithAlpha(Palette::Ink, 0.86f * A));
 		Box(Out, Layer + 1, Geo, FVector2f(X, Y), FVector2f(4.f * S, H), Tone);
 		Frame(Out, Layer + 1, Geo, FVector2f(X, Y), FVector2f(W, H), FMath::Max(1.f, S), WithAlpha(Palette::Steel, 0.3f * A));

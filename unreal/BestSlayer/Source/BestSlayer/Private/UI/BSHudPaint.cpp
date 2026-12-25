@@ -4,6 +4,7 @@
 #include "Data/BSGamePaths.h"
 #include "Menus/BSMenuSlateCanvas.h"
 #include "UI/Menus/BSKeyGlyph.h"
+#include "UI/Menus/BSMenuPause.h"
 #include "UI/Menus/BSMenuTexts.h"
 #include "UI/BSHudModels.h"
 
@@ -377,3 +378,9 @@ FLinearColor BSHudPaint::AdaptDanger(const FLinearColor& C, const FBSDangerPalet
 	return Out;
 }
 
+FLinearColor BSHudPaint::RarityTone(const FString& Rarity)
+{
+	if (Rarity.IsEmpty() || Rarity == TEXT("commun")) { return Palette::Ivory; }
+	const FBSMenuColor C = BSMenuRarity::Color(Rarity);
+	return FLinearColor(FColor(static_cast<uint8>(FMath::RoundToInt(C.R * 255.f)), static_cast<uint8>(FMath::RoundToInt(C.G * 255.f)), static_cast<uint8>(FMath::RoundToInt(C.B * 255.f))));
+}
