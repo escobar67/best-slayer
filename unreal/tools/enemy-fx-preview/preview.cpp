@@ -301,10 +301,11 @@ int main(int Argc, char** Argv)
 	const auto Compass = Body("arpenteur"), Bell = Body("bourdon"), Gleaner = Body("glaneur"), GleanerPour = Body("glaneur_verse");
 	const auto Move = [](const std::string& Key) { for (const auto& One : BSBestiaryFixture::enemiesAfter) { if ("types." + Key == One.Key) { return One.Number; } } std::printf("clé absente : %s\n", Key.c_str()); return 1.f; };
 	const auto AddFoe = [&](const char* Name, const FBSAttackZone& Z, EBSLateKind Look, const std::vector<float>& Body3, const std::vector<float>& After, const FVector& At, const FLinearColor& Tint, float W, bool bDump) {
-		Shots.push_back({Name, {.35f * W, .9f * W, W + .05f, W + .3f},
+		Shots.push_back({Name, {.9f * W, W + .08f, W + .25f, W + .9f},
 			[&, Z, Look, Tint, W, bDump](FBSVfxSim& S, float Now, float Dt) {
 				if (!Once(Now, Dt, W)) { return; }
 				if (bDump) { BSEnemyFx::DumpBurst(S, C, Z, FBSFloorPatch(), Tint); return; }
+				if (Look == EBSLateKind::Gust) { BSEnemyFx::BellBurst(S, C, Z, FBSFloorPatch(), Tint); return; }
 				TArray<FBSAttackZone> One;
 				One.Add(Z);
 				BSEnemyFx::ZoneBurst(S, C, One, FBSFloorPatch(), Look, Tint);
@@ -322,7 +323,7 @@ int main(int Argc, char** Argv)
 	AddFoe("bestiaire_note", FBSAttackZone::Arc(FoeAt, FoeDir, 0.f, 100.f * Move("bourdon.moves.overload.far"), Move("bourdon.moves.overload.half_angle")),
 		EBSLateKind::Gust, Bell, Bell, FoeAt, Red, Move("bourdon.moves.overload.windup"), false);
 	AddFoe("bestiaire_deverse", FBSAttackZone::Strip(FoeAt, FoeDir, 60.f, 640.f, 90.f), EBSLateKind::Vise, Gleaner, GleanerPour, FoeAt, Red, Move("glaneur.moves.dump.windup"), true);
-	Shots.push_back({"bestiaire_ramasse", {.2f, .45f, .95f, 1.15f},
+	Shots.push_back({"bestiaire_ramasse", {.3f, 1.05f, 1.3f, 1.9f},
 		[&](FBSVfxSim& S, float T, float Dt) { if (Once(T, Dt, .9f)) { BSEnemyFx::ScrapSpill(S, C, FVector(420, 60, 0), FVector(1, 0, 0), 5); } },
 		[&](FBSVfxMesh& G, FBSVfxMesh& D) {
 			const FVector From[3] = {FVector(200, -260, 60), FVector(560, -300, 60), FVector(330, 380, 60)};

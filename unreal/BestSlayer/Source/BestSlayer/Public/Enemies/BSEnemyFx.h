@@ -213,6 +213,10 @@ namespace BSEnemyFx
 	BESTSLAYER_API void CompassThread(FBSVfxMesh& Glow, const FVector& Hand, const FBSAttackZone& Zone, float K, const FView& View, const FLinearColor& Color);
 	/** Glaneur : une plaque morte s'arrache du sol et vole en cloche jusqu'à la hotte. T : 0 à 1. */
 	BESTSLAYER_API void ScrapFlight(FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FVector& From, const FVector& To, float T, const FView& View);
+	/** Bourdon : le mur d'air de la note, de la cloche au bord exact du cône. */
+	BESTSLAYER_API void BellBurst(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSAttackZone& Zone, const FBSFloorPatch& Floor, const FLinearColor& Color);
+	/** Bourdon : le coup donné dans le silence se voit, un éclat d'acier clair vers Out. */
+	BESTSLAYER_API void ClearChime(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Out);
 	/** Glaneur : la hotte vidée tout le long du couloir. */
 	BESTSLAYER_API void DumpBurst(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSAttackZone& Zone, const FBSFloorPatch& Floor, const FLinearColor& Color);
 	/** Glaneur : la hotte se renverse sur ses voisins, vers Dir d'abord. */

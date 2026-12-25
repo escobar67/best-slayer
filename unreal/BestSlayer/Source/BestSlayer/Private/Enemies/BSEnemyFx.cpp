@@ -1257,35 +1257,130 @@ namespace BSEnemyFx
 		Ribbon(Glow, Behind, P, 0.5f, 3.5f, View.Camera, BSVfxMath::WithAlpha(Ember, 0.f), BSVfxMath::WithAlpha(Ember, Ember.A * 0.5f), -1);
 	}
 
+	/** Tôles arrachées : elles volent, rebondissent, puis restent couchées au sol à peu près une seconde. */
+	static void LoosePlates(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& Way, int32 Count, float Speed, float RadiusCm, float DelayS)
+	{
+		const FLinearColor Steel(0.27f, 0.25f, 0.23f), Rust(0.24f, 0.13f, 0.075f);
+		Sim.Burst(Open(Cfg.Bursts.Rock, 34.f), Emit(static_cast<float>(Count), Speed, 2.9f, 2.2f, RadiusCm, 1.f, DelayS), From, Way, Steel);
+		Sim.Burst(Open(Cfg.Bursts.Debris, 42.f), Emit(static_cast<float>(Count) * 1.5f, Speed * 1.1f, 2.6f, 2.5f, RadiusCm, 1.f, DelayS), From, Way, Rust);
+	}
+
+	/** Tôle plantée de biais : elle jaillit, tient StayS, puis s'enfonce. */
+	static void StuckPlate(FBSVfxSim& Sim, const FVector& Base, const FVector& Lean, float HeightCm, float StayS, float DelayS)
+	{
+		FBSVfxSpike Sheet;
+		Sheet.Base = Base - UpAxis * 6.0;
+		Sheet.Dir = (UpAxis * 0.75 + Lean).GetSafeNormal();
+		Sheet.HeightCm = HeightCm;
+		Sheet.WidthCm = HeightCm * 0.6f;
+		Sheet.Rise = 0.07f;
+		Sheet.Hold = StayS;
+		Sheet.Fall = 0.3f;
+		Sheet.DelayS = DelayS;
+		Sheet.bSolid = true;
+		Sheet.Color = FLinearColor(0.27f, 0.235f, 0.205f);
+		Sim.Add(Sheet);
+	}
+
+	void BellBurst(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSAttackZone& Zone, const FBSFloorPatch& Floor, const FLinearColor& Color)
+	{
+		const FBSVfxFoeStones Foe(Sim);
+		const FLinearColor Raised(0.23f, 0.2f, 0.175f), Low(0.12f, 0.105f, 0.095f);
+		const float Long = Zone.FarCm - Zone.NearCm;
+		// Le mur d'air part de la cloche et roule jusqu'au bord : chaque rang se lève quand le front y passe
+		constexpr int32 Ranks = 5;
+		for (int32 R = 0; R < Ranks; ++R)
+		{
+			const float V = (static_cast<float>(R) + 0.35f) / static_cast<float>(Ranks), Delay = 0.17f * V;
+			const int32 Lanes = 3 + R / 2;
+			for (int32 L = 0; L < Lanes; ++L)
+			{
+				const float U = (static_cast<float>(L) + 0.5f + 0.35f * (BSVfxMath::Hash(R * 7 + L, 71) - 0.5f)) / static_cast<float>(Lanes);
+				const FVector Away = BSVfxMath::Yaw(Zone.Dir, Zone.HalfAngleDeg * (2.f * U - 1.f));
+				const FVector P = Floor.On(ZonePoint(Zone, U, V), 14.f);
+				Sim.Burst(Open(Cfg.Bursts.Smoke, 22.f), Emit(2.f, 1.9f, 1.2f, 1.05f, 34.f, 1.4f, Delay), P + UpAxis * 34.0, Away + UpAxis * 0.22, Raised);
+				Sim.Burst(Open(Cfg.Bursts.Smoke, 30.f), Emit(1.f, 0.9f, 1.3f, 1.35f, 40.f, 0.8f, Delay + 0.05f), P, Away + UpAxis * 0.1, Low);
+				Sim.Burst(Open(Cfg.Bursts.Debris, 26.f), Emit(2.f, 1.5f, 1.25f, 1.3f, 40.f, 1.f, Delay), P, Away + UpAxis * 0.4, Cfg.Stone);
+				if ((R + L) % 2 == 0)
+				{
+					Sim.Burst(Open(Cfg.Bursts.Rock, 24.f), Emit(1.f, 1.2f, 1.7f, 1.7f, 30.f, 1.f, Delay), P, Away + UpAxis * 0.45, Cfg.Stone);
+				}
+			}
+		}
+		// Le front lui-même : deux lames d'air épaisses qui se suivent, portées par la poussière
+		FBSVfxRamp Ramp;
+		Ramp.Core = BSVfxMath::Mix(Color, FLinearColor(1.f, 0.85f, 0.7f), 0.5f);
+		Ramp.Body = Color;
+		Ramp.Deep = BSVfxMath::Mix(Color, FLinearColor(0.05f, 0.01f, 0.01f), 0.55f);
+		for (int32 I = 0; I < 2; ++I)
+		{
+			FBSVfxBlade Air;
+			Air.Center = Floor.On(Zone.Origin, 30.f + 55.f * static_cast<float>(I));
+			Air.Dir = Zone.Dir;
+			Air.R0 = Zone.NearCm + 0.12f * Long;
+			Air.R1 = Zone.FarCm - 42.f;
+			Air.HalfDeg = Zone.HalfAngleDeg * 0.94f;
+			Air.WidthCm = 105.f - 25.f * static_cast<float>(I);
+			Air.ThickCm = 40.f;
+			Air.Side = 0.f;
+			Air.Life = 0.4f;
+			Air.Energy = 1.3f - 0.3f * static_cast<float>(I);
+			Air.DelayS = 0.05f * static_cast<float>(I);
+			Air.Ramp = Ramp;
+			Sim.Add(Air);
+		}
+		Lamp(Sim, Floor.On(Zone.Origin + Zone.Dir * (Zone.NearCm + 0.25f * Long), 90.f), Color, 2.6f, 620.f, 0.3f);
+	}
+
+	void ClearChime(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Out)
+	{
+		// « Dans le silence » : un éclat d'acier clair sort du corps, jamais la couleur d'un danger
+		const FLinearColor Steel(0.75f, 0.88f, 1.f);
+		Sim.Burst(Cfg.Bursts.Flare, Emit(1.f, 1.f, 1.15f, 1.3f), At + Out * 20.0, Out, Steel);
+		Sim.Burst(Open(Cfg.Bursts.Sparks, 26.f), Emit(12.f, 1.1f, 1.5f, 1.1f, 8.f), At, Out + UpAxis * 0.25, Steel);
+		Sim.Burst(Open(Cfg.Bursts.Debris, 40.f), Emit(4.f, 0.8f, 1.2f, 1.2f, 12.f), At, Out + UpAxis * 0.5, FLinearColor(0.3f, 0.29f, 0.27f));
+		Lamp(Sim, At + Out * 40.0, Steel, 1.7f, 360.f, 0.18f);
+	}
+
 	void DumpBurst(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSAttackZone& Zone, const FBSFloorPatch& Floor, const FLinearColor& Color)
 	{
 		const FBSVfxFoeStones Foe(Sim);
-		const FLinearColor Iron(0.11f, 0.1f, 0.095f), Dark(0.05f, 0.044f, 0.04f);
+		const FLinearColor Raised(0.21f, 0.175f, 0.14f), Low(0.1f, 0.088f, 0.078f);
+		const FVector Across(-Zone.Dir.Y, Zone.Dir.X, 0.0);
 		const int32 Heaps = FMath::Clamp(FMath::RoundToInt((Zone.FarCm - Zone.NearCm) / 80.f), 4, 10);
 		for (int32 I = 0; I < Heaps; ++I)
 		{
-			const float V = (static_cast<float>(I) + 0.5f) / static_cast<float>(Heaps), Delay = 0.12f * V, U = 0.5f + 0.7f * (BSVfxMath::Hash(I, 61) - 0.5f);
+			const float V = (static_cast<float>(I) + 0.5f) / static_cast<float>(Heaps), Delay = 0.16f * V, U = 0.5f + 0.7f * (BSVfxMath::Hash(I, 61) - 0.5f);
 			const FVector P = Floor.On(ZonePoint(Zone, U, V), 12.f);
 			const FVector Way = Zone.Dir + UpAxis * 0.6;
-			Sim.Burst(Open(Cfg.Bursts.Debris, 34.f), Emit(5.f, 1.2f, 1.5f, 1.f, 34.f, 1.f, Delay), P, Way, Iron);
-			Sim.Burst(Open(Cfg.Bursts.Rock, 30.f), Emit(2.f, 0.8f, 1.2f, 1.f, 28.f, 1.f, Delay), P, Way, Iron);
-			Sim.Burst(Open(Cfg.Bursts.Sparks, 40.f), Emit(3.f, 1.f, 1.f, 0.9f, 20.f, 1.f, Delay), P, Way, Color);
-			Sim.Burst(Open(Cfg.Bursts.Smoke, 40.f), Emit(1.f, 1.1f, 1.f, 0.9f, 30.f, 0.5f, Delay), P, Way, Dark);
+			LoosePlates(Sim, Cfg, P, Way, 2, 0.75f, 26.f, Delay);
+			Sim.Burst(Open(Cfg.Bursts.Sparks, 40.f), Emit(5.f, 1.f, 1.3f, 1.f, 20.f, 1.f, Delay), P, Way, Color);
+			Sim.Burst(Open(Cfg.Bursts.Smoke, 34.f), Emit(2.f, 1.3f, 0.95f, 1.1f, 26.f, 1.05f, Delay), P + UpAxis * 26.0, Way, Raised);
+			Sim.Burst(Open(Cfg.Bursts.Smoke, 40.f), Emit(1.f, 0.7f, 1.15f, 1.4f, 30.f, 0.8f, Delay + 0.06f), P, Zone.Dir, Low);
+			// Une tôle sur deux reste plantée dans le couloir : on voit où la ferraille est tombée
+			const double Turn = I % 2 == 0 ? 0.5 : -0.5;
+			StuckPlate(Sim, Floor.On(ZonePoint(Zone, 0.5f + 0.24f * (I % 2 == 0 ? 1.f : -1.f), V), 0.f), Zone.Dir * 0.55 + Across * Turn, 72.f + 34.f * BSVfxMath::Hash(I, 63), 0.85f + 0.3f * BSVfxMath::Hash(I, 64), Delay);
 		}
-		Lamp(Sim, Floor.On(Zone.Middle(), 70.f), Color, 1.8f, 460.f, 0.25f);
+		Lamp(Sim, Floor.On(Zone.Middle(), 70.f), Color, 2.4f, 540.f, 0.3f);
 	}
 
 	void ScrapSpill(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir, int32 Pieces)
 	{
 		const FBSVfxFoeStones Foe(Sim);
-		const FLinearColor Iron(0.11f, 0.1f, 0.095f);
-		const FVector P = At + UpAxis * 120.0;
-		const float N = static_cast<float>(FMath::Clamp(Pieces, 1, 5));
+		const FVector P = At + UpAxis * 130.0;
+		const int32 N = FMath::Clamp(Pieces, 1, 5);
+		const float Load = static_cast<float>(N);
+		const FVector Across(-Dir.Y, Dir.X, 0.0);
 		// Des plaques qui dégringolent de haut, pas un souffle : aucun anneau
-		Sim.Burst(Open(Cfg.Bursts.Debris, 75.f), Emit(5.f * N, 1.f, 1.7f, 1.2f, 40.f), P, Dir + UpAxis * 0.5, Iron);
-		Sim.Burst(Open(Cfg.Bursts.Rock, 75.f), Emit(2.f * N, 0.8f, 1.3f, 1.2f, 40.f), P, Dir + UpAxis * 0.4, Iron);
-		Sim.Burst(Open(Cfg.Bursts.Sparks, 70.f), Emit(5.f * N, 0.9f, 1.f, 1.f, 40.f, 1.f, 0.12f), At + UpAxis * 14.0, UpAxis, FLinearColor(1.f, 0.34f, 0.12f));
-		Sim.Burst(Open(Cfg.Bursts.Smoke, 80.f), Emit(1.f * N, 1.f, 1.2f, 1.f, 60.f, 0.5f, 0.1f), At + UpAxis * 20.0, UpAxis, FLinearColor(0.06f, 0.055f, 0.05f));
+		LoosePlates(Sim, Cfg, P, Dir + UpAxis * 0.45, 3 * N, 0.8f, 42.f, 0.f);
+		for (int32 I = 0; I < 2 * N; ++I)
+		{
+			const double Far = 70.0 + 120.0 * BSVfxMath::Hash(I, 66), Turn = 2.0 * BSVfxMath::Hash(I, 67) - 1.0;
+			const FVector Lean = Dir * 0.4 + Across * Turn;
+			StuckPlate(Sim, At + Dir * (Far * 0.8) + Across * (Turn * 120.0), Lean, 64.f + 38.f * BSVfxMath::Hash(I, 68), 0.9f + 0.3f * BSVfxMath::Hash(I, 69), 0.12f + 0.12f * BSVfxMath::Hash(I, 70));
+		}
+		Sim.Burst(Open(Cfg.Bursts.Sparks, 70.f), Emit(6.f * Load, 1.f, 1.3f, 1.1f, 60.f, 1.f, 0.14f), At + UpAxis * 14.0, UpAxis, FLinearColor(1.f, 0.34f, 0.12f));
+		Sim.Burst(Open(Cfg.Bursts.Smoke, 80.f), Emit(2.f + 1.5f * Load, 1.3f, 1.2f, 1.2f, 80.f, 1.f, 0.12f), At + Dir * 60.0 + UpAxis * 24.0, UpAxis + Dir * 0.5, FLinearColor(0.21f, 0.175f, 0.14f));
 	}
 
 	// --- Jauge de rupture --------------------------------------------------------------------------------------------
