@@ -25,23 +25,24 @@ Trois règles ajoutées après le premier jugement :
 |---|---|
 | Emblèmes `puissance`, `cadence`, `armure`, `canalisation`, `vitalite` | Peints par Juan David avec Gemini (`production/HANDOFF.md`, 2026-12-15), dans `assets/ui/cards` ; ici retouchés (teinte, grain, cadrage) par `cartes.py reprendre` |
 | Les autres `emblem_*.png`, dont `recharge` | Objets modelés et peints par ces scripts ; les armes, le bouclier, la basket et les sceaux sont les modèles 3D du jeu |
-| `Data/forge/mut_*.png` (24 mutations) | Montages de `unreal/tools/forge_art.py` à partir des icônes peintes du jeu (dont celles de Gemini), puis `cartes.py forge` |
-| `petit/*.png` | La même image que la grande, redessinée pour les cases de 32 à 64 px |
+| `Data/forge/mut_*.png` (24 mutations) | Objets modelés et peints comme les cartes (`recettes_forge.py`, noms `forge_*`) ; plus aucun montage |
+| `petit/*.png` | La même image que la grande, redessinée pour les cases de 32 à 64 px ; une recette `nom~` donne un objet plus simple quand le grand est trop riche |
 | `Data/maps/*.jpg` | Rendus hors moteur des vraies arènes (`vues_arenes.py`, et l'aperçu de `unreal/tools/arena/cour`), repeints par `arenes.py` |
 
 ## Faire une image
 
-    python3 -m venv /tmp/cartes && /tmp/cartes/bin/pip install bpy numpy scipy Pillow OpenEXR pyoxipng
+    python3 -m venv /tmp/cartes && /tmp/cartes/bin/pip install bpy numpy scipy Pillow OpenEXR pyoxipng shapely
     /tmp/cartes/bin/python unreal/tools/cartes/cartes.py rendre  /tmp/rendus ma_carte
     /tmp/cartes/bin/python unreal/tools/cartes/cartes.py peindre /tmp/rendus ma_carte
 
 - La recette tient en une fonction : l'objet, puis ce que l'énergie fait derrière et devant. `recettes.py` porte les formes communes,
-  `recettes_action.py` les légendaires, les Uniques, les cartes neutres et les seize pièces de kit, `recettes_heros.py` et `recettes_autres.py` le reste.
-- Matières (`studio.py`) : fer, acier, laiton, bois, cuir, os, drap, pierre, obsidienne, verre, givre, et la rouille seulement quand la carte en parle.
+  `recettes_action.py` les légendaires, les Uniques, les cartes neutres et les seize pièces de kit, `recettes_forge.py` les mutations de
+  geste, `recettes_heros.py` et `recettes_autres.py` le reste.
+- Matières (`studio.py`) : fer, acier, laiton, bois, cuir, os, drap, pierre, cendre, obsidienne, verre, givre, et la rouille seulement quand la carte en parle.
+  L'usure se groupe par zones ; `plaque` porte d'elle-même un filet gravé (`grave=False` pour l'ôter).
   `focale` (110 par défaut) : plus courte, l'objet fonce vers l'œil.
 - `peindre` écrit deux fichiers : 384 px, et `petit/` à 112 px (objet agrandi, contour épais, sans étincelles). Regarder les deux, à 384 et à 32 px.
-- Une image déjà peinte ailleurs prend la même finition avec `cartes.py reprendre DOSSIER nom` ; les mutations de la forge avec `cartes.py forge DOSSIER`
-  (DOSSIER : la sortie de `forge_art.py` mise de côté ; une image déjà reprise ne se reprend pas).
+- Une image déjà peinte ailleurs prend la même finition avec `cartes.py reprendre DOSSIER nom`.
 - L'image d'une carte s'inscrit dans `unreal/BestSlayer/Data/reglages/ui/cards/card_art.json` (`items`, `uniques`, `mutators`, `renamed`).
   Sans ce fichier, le jeu reprend les images d'`assets/ui/cards`. `check_embarque.py` refuse une clé sans image, une image sans petite version et un PNG gris.
 - Les arènes : `vues_arenes.py SOURCES` rend la Fonderie, le Radôme et l'arène de duel, puis `arenes.py SOURCES` les repeint. Les noms de fichiers attendus

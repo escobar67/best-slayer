@@ -386,7 +386,7 @@ class Toile:
         return finir(self.rgb, self.a, self.graine, px)
 
 
-def petit(rgb, a, matte, px=112, chaud=False):
+def petit(rgb, a, matte, px=112, chaud=False, rond=False):
     """La même image pour une case de 32 à 64 px : objet agrandi, contour d'encre épais, valeurs franches, ni fumée ni étincelle isolée."""
     ys, xs = np.nonzero(matte > 0.5)
     y0, y1, x0, x1 = ys.min(), ys.max(), xs.min(), xs.max()
@@ -398,11 +398,13 @@ def petit(rgb, a, matte, px=112, chaud=False):
     c, q, o = pre[..., :3], pre[..., 3], pre[..., 4]
     y, x = np.mgrid[0:cote, 0:cote].astype(np.float32) / (cote - 1) - 0.5
     q = q * lisse(np.maximum(np.abs(x), np.abs(y)), 0.5, 0.42)  # l'énergie s'éteint avant le bord recadré
+    if rond:  # un anneau plus large que l'objet serait coupé au carré
+        q = q * lisse(np.hypot(x, y), 0.55, 0.45)
     c = brosse(c, np.maximum(o, q * 0.5), 6)
-    masse = flou(c, cote * 0.06)
-    c = np.clip(c + (c - masse) * 0.55, 0, 1) ** 0.82
+    lum = c.mean(-1, keepdims=True)  # contraste sur la valeur seule : sur la couleur, l'acier voisin du rouge virait au vert
+    c = np.clip(c + (lum - flou(lum, cote * 0.06)) * 0.55, 0, 1) ** 0.82
     lum = c.mean(-1, keepdims=True)
-    c = np.clip(lum + (c - lum) * (0.55 + 0.70 * lisse(lum, 0.10, 0.34)), 0, 1)  # l'ombre reste neutre, sinon l'obsidienne vire au bleu
+    c = np.clip(lum + (c - lum) * (0.55 + 0.80 * lisse(lum, 0.10, 0.34)), 0, 1)  # l'ombre reste neutre, sinon l'obsidienne vire au bleu
     if chaud:  # la nuit froide borde l'objet de bleu : en petit, cela se lirait comme de la foudre
         c[..., 2] -= np.clip(c[..., 2] - c[..., :2].mean(-1), 0, 1) * 0.85
     trait = lisse(flou((o > 0.5).astype(np.float32), cote * 0.009), 0.05, 0.40)  # l'encre déborde autour de l'objet

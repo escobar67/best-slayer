@@ -19,6 +19,7 @@ SORTIE = os.path.normpath(os.path.join(ICI, "..", "..", "BestSlayer", "Data", "c
 sys.path.insert(0, ICI)
 PX = 384
 CHAUDES = ("melee", "tir", "feu", "or", "seve", "ivoire")
+RONDES = ("ram_wave_mult_rare", "ram_wave_mult_epique", "storm_undertow", "boomerang_jumeau", "repli_anticipe")  # anneau plus large que l'objet : sa petite image le fond en rond
 
 
 def recettes():
@@ -113,7 +114,7 @@ def peindre_carte(travail, nom, r):
     for dx, dy, force in r.get("doubles", ()):  # un écho fort fait partie du sujet : la petite image le garde
         if force >= .8:
             masque = np.maximum(masque, nd.shift(a, (dy * P.GRAND, dx * P.GRAND), order=1))
-    reduite = P.petit(toile.rgb, toile.a, masque, chaud=r["teinte"] in CHAUDES)
+    reduite = P.petit(toile.rgb, toile.a, masque, chaud=r["teinte"] in CHAUDES, rond=nom in RONDES)
     poser(r["avant"](geste, points) if r["avant"] else ())
     if nom + "~" in recettes():  # un objet plus simple pour la case de 32 px
         reduite = _petite(travail, nom + "~", g, r["teinte"])
