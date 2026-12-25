@@ -11,6 +11,7 @@
 #include "CoreGlobals.h"
 #include "Data/BSGamePaths.h"
 #include "Engine/Texture2D.h"
+#include "Framework/Application/SlateApplication.h"
 #include "HAL/PlatformApplicationMisc.h"
 #include "Hero/Control/BSHeroKeyWatch.h"
 #include "ImageCore.h"
@@ -274,6 +275,8 @@ void UBSMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		else if (StickWishS <= 0.f) { Take(StickWish); }
 	}
 	TickStick(Dt);
+	// Fenêtre quittée touche tenue : son relâchement n'arrivera pas, un maintien s'arrête donc ici
+	if (FSlateApplication::IsInitialized() && !FSlateApplication::Get().IsActive()) { Screen->Release(); }
 	Screen->Tick(Dt);
 }
 
@@ -378,7 +381,15 @@ FReply UBSMenuWidget::NativeOnKeyUp(const FGeometry& InGeometry, const FKeyEvent
 	if (InKeyEvent.GetKey() == StickWish) { StickWish = FKey(); }
 	if (InKeyEvent.GetKey() == HeldKey) { HeldKey = FKey(); }
 	if (InKeyEvent.GetKey() == Taken) { Taken = FKey(); }
+	EBSMenuInput Let = EBSMenuInput::Back;
+	if (Screen.IsValid() && BSMenuWidgetDetail::Translate(InKeyEvent.GetKey(), Screen->IsTyping(), Screen->ClosesOnInteract(), Let) && Let == EBSMenuInput::Accept) { Screen->Release(); }
 	return Super::NativeOnKeyUp(InGeometry, InKeyEvent);
+}
+
+void UBSMenuWidget::NativeOnFocusLost(const FFocusEvent& InFocusEvent)
+{
+	Super::NativeOnFocusLost(InFocusEvent);
+	if (Screen.IsValid()) { Screen->Release(); }
 }
 
 FReply UBSMenuWidget::NativeOnAnalogValueChanged(const FGeometry& InGeometry, const FAnalogInputEvent& InAnalogEvent)

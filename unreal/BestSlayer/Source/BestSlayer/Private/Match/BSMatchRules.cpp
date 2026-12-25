@@ -91,6 +91,8 @@ bool FBSMatchConfig::Load(const FBSFlatJson& ArenaWaves, const FString& ModeId, 
 	Mode.EnragePerMinute = Mode.EnrageStart > 0.f ? R.Num(M(TEXT("enrage_per_minute"))) : 0.f;
 	Mode.EnrageMax = Mode.EnrageStart > 0.f ? R.Num(M(TEXT("enrage_max"))) : 1.f;
 	Mode.HardCap = R.Opt(M(TEXT("hard_cap")), 0.f);
+	Mode.WaveMinutes = R.Opt(M(TEXT("wave_minutes")), 0.f);
+	Mode.RageAfterFinal = R.Opt(M(TEXT("rage_after_final")), 0.f);
 
 	SoloRespawns = R.Int(DiffKey + TEXT(".respawns"));
 	BossHealthMult = R.Opt(DiffKey + TEXT(".boss_health_mult"), 1.f);
@@ -157,13 +159,19 @@ namespace BSMatchRules
 		return FMath::Min(static_cast<float>(FMath::Max(Streak, 0) / 10) * 0.01f, 0.1f);
 	}
 
-	float EnrageMultiplier(double PaceClock, const FBSMatchModeRules& Mode)
+	double ProgressMinutes(double PaceClock, int32 Wave, const FBSMatchModeRules& Mode)
 	{
-		if (Mode.EnrageStart <= 0.f || PaceClock < static_cast<double>(Mode.EnrageStart))
+		return FMath::Max(PaceClock / 60.0, static_cast<double>(FMath::Max(Wave - 1, 0)) * static_cast<double>(Mode.WaveMinutes));
+	}
+
+	float EnrageMultiplier(double PaceClock, const FBSMatchModeRules& Mode, double FinalFrom)
+	{
+		const double From = Mode.RageAfterFinal > 0.f && FinalFrom >= 0.0 ? FinalFrom + static_cast<double>(Mode.RageAfterFinal) : static_cast<double>(Mode.EnrageStart);
+		if (Mode.EnrageStart <= 0.f || PaceClock < From)
 		{
 			return 1.f;
 		}
-		const float Minutes = static_cast<float>((PaceClock - static_cast<double>(Mode.EnrageStart)) / 60.0);
+		const float Minutes = static_cast<float>((PaceClock - From) / 60.0);
 		return FMath::Min(1.f + Mode.EnragePerMinute * Minutes, Mode.EnrageMax);
 	}
 

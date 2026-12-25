@@ -320,6 +320,7 @@ FBSKitHitResult FBSDemain9Kit::Land(IBSHeroWorld& World, uint64 Id, FBSKitHit Hi
 	Rec.bKilled = R.bKilled;
 	Rec.bArea = Hit.bArea;
 	Rec.bEmpowered = Body.IsEmpowered();
+	Rec.Blow = Hit.Blow;
 	Rec.From = Hit.From;
 	// `hero_ultimate.gd > on_hit_landed` : jauge (sauf coups de l'ultime) ; `hero_progress.gd` : kill et Temps volé
 	Gauge.GainHit(Hit.Tag);
@@ -873,6 +874,7 @@ void FBSDemain9Kit::DealHits(int32 K, int32 N, IBSHeroWorld& World)
 		Hit.DamageType = TEXT("physique");
 		Hit.bCanCrit = true;
 		Hit.bCadenced = true;
+		Hit.Blow = Body.Reflex.CurrentSwing();
 		const FBSKitHitResult R = Land(World, Id, Hit);
 		bAnyCrit = bAnyCrit || R.bCrit;
 		if (R.Final <= 0)
@@ -1054,6 +1056,7 @@ void FBSDemain9Kit::StartLunge(const FVector& Dir, ESpecial Kind, float Damage, 
 	FacingDir = AttackDirection;
 	StrikeTicksLeft = StrikeTicks;
 	StrikeRecover = 0;
+	Body.Reflex.RushStarted();
 	SwingHits.Reset();
 	FBSDemain9EventData& E = Emit(EBSDemain9Event::LungeStart);
 	E.bCharge = Kind == ESpecial::Charge;
@@ -1090,6 +1093,7 @@ void FBSDemain9Kit::ProcessStrike(const FBSDemain9Input& In, IBSHeroWorld& World
 		Hit.Knockback = StrikeKnockback;
 		Hit.From = Pos - AttackDirection;
 		Hit.Tag = StrikeTag;
+		Hit.Blow = Body.Reflex.RushBlow();
 		Hit.bCanCrit = true;
 		const FBSKitHitResult R = Land(World, Id, Hit);
 		bAnyCrit = bAnyCrit || R.bCrit;

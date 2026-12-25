@@ -1,0 +1,631 @@
+// Modèle d'équilibre d'Unreal (E8) : parties complètes jouées avec les vraies classes, avant (données de Godot) et après
+// (réglages d'Unreal). Les coups sont calés sur les mesures de niveau 1 des fiches de héros ; le plafond de chaîne, le niveau
+// et la durée des vagues sont calculés, pas supposés. Au cloud seulement.
+// Rapport : BS_EQUILIBRE=200 bash unreal/tools/cloud-tests/run.sh equilibre
+
+#include "../../Tests/BSTestMacros.h"
+
+#ifdef BS_CLOUD_TESTS
+
+#include "../../Hub/Tests/BSForgeTestData.h"
+#include "BSBalanceFixture.h"
+#include "Match/BSMatchRules.h"
+#include "Progression/BSRunProgression.h"
+#include "Waves/BSWaveCompose.h"
+#include "Waves/BSWaveSchedule.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <map>
+#include <string>
+#include <vector>
+
+#include "BSItemFightDouble.h"
+
+namespace BSBalanceSim
+{
+	using BSForgeTestUtil::FForgeRun;
+	const TCHAR* const Heroes[4] = {TEXT("fantassin"), TEXT("breche"), TEXT("severe"), TEXT("demain_9")};
+
+	/** Part du temps où le joueur frappe utilement. Vif : il nettoie au plus vite ; Lent : calé sur les 27 min du bot (2026-12-02). */
+	constexpr double UseFast = 0.60;
+	constexpr double UseSlow = 0.17;
+	/** Part utile sur un boss (boss_ttk_test.gd). */
+	constexpr double UseBoss = 0.60;
+	/** Chemin pour aller à l'ennemi et ramasser (m par vague) : un héros lent met plus longtemps. */
+	constexpr double WalkM = 28.0;
+
+	FBSFlatJson Read(const std::string& File, bool bTuned)
+	{
+		FBSFlatJson Out;
+		const std::string Name = (bTuned ? "reglages/" : "") + File;
+		for (const BSBalanceFixture::FEntry& E : BSBalanceFixture::Entries)
+		{
+			if (Name == E.File) { if (E.Text) { Out.AddText(E.Key, E.Text); } else { Out.AddNumber(E.Key, E.Number); } }
+		}
+		return Out;
+	}
+
+	struct FWorld
+	{
+		FBSProgressionData Data;
+		FBSWaveTables Tables;
+		FBSMatchConfig Match;
+		TArray<FBSResourceAmount> Rift;
+		FBSFlatJson Enemies;
+		FBSFlatJson Stats;
+		std::map<std::string, FBSFlatJson> Kits;
+		TArray<FString> Errors;
+		explicit FWorld(bool bTuned)
+		{
+			Stats = Read("stats.json", bTuned);
+			Enemies = Read("enemies.json", bTuned);
+			const FBSFlatJson Waves = Read("arena_waves.json", bTuned);
+			Data.Load(Read("loot_items.json", bTuned), Read("progression.json", bTuned), Read("currencies.json", bTuned), Read("mutators.json", bTuned), Stats, Errors);
+			FBSWaveSelection S;
+			S.Mode = TEXT("complete");
+			S.Difficulty = TEXT("normal");
+			FBSWaveTables::Build(Waves, Enemies, FBSFlatJson(), S, Tables, Errors);
+			for (const FBSFlatJson::FEntry& E : Waves.Entries)
+			{
+				const FString Key(TEXT("rift.reward."));
+				if (E.bIsNumber && E.Key.StartsWith(Key)) { Rift.Add(FBSResourceAmount{E.Key.Mid(Key.Len(), 64), FMath::RoundToInt(E.Number)}); }
+			}
+			Match.Load(Waves, TEXT("complete"), TEXT("normal"), Errors);
+			for (const TCHAR* H : Heroes) { Kits[std::string(*FString(H))] = Read("heroes/" + std::string(*FString(H)) + ".json", bTuned); }
+		}
+	};
+	const FWorld& World(bool bTuned)
+	{
+		static const FWorld Before(false), After(true);
+		return bTuned ? After : Before;
+	}
+
+	// --- Effets d'objets : mesurés au combat type, un à la fois, avec la vraie cadence du héros -------------------------------
+	using BSItemFightUtil::FYield;
+	struct FGesture { FYield Boss, Wave; };
+
+	FGesture Weigh(const FString& Hero, const FString& Special, bool bTuned)
+	{
+		static std::map<std::string, FGesture> Known;
+		const std::string Key = std::string(*Hero) + ":" + std::string(*Special) + (bTuned ? "+" : "-");
+		const auto It = Known.find(Key);
+		if (It != Known.end()) { return It->second; }
+		const FBSFlatJson& Kit = World(bTuned).Kits.at(std::string(*Hero));
+		FGesture Out;
+		for (int32 Case = 0; Case < 4; ++Case)
+		{
+			// Les effets « sous x % de PV » ne comptent qu'une moitié du temps
+			BSItemFightUtil::FPlan Plan;
+			Plan.Foes = Case % 2 == 1 ? 6 : 1;
+			Plan.bKills = Case % 2 == 1;
+			Plan.HealthRatio = Case < 2 ? 0.35f : 0.8f;
+			const FYield With = BSItemFightUtil::Fight(Hero, Kit, Special, Plan, bTuned), Bare = BSItemFightUtil::Fight(Hero, Kit, FString(), Plan, bTuned);
+			FYield& Y = Case % 2 == 1 ? Out.Wave : Out.Boss;
+			Y.Effect += 0.5 * With.Effect;
+			Y.Life += 0.5 * FMath::Max(With.Life - Bare.Life, 0.0) / FMath::Max(With.Taken, 0.1);
+			Y.SkillCut += 0.5 * With.SkillCut;
+			Y.DashCut += 0.5 * With.DashCut / FMath::Max(static_cast<double>(Kit.NumberOr(TEXT("stats.dash_cooldown"), 0.8f)), 0.2);
+			Y.Stunned += 0.5 * With.Stunned;
+			Y.Pulls += 0.5 * With.Pulls;
+		}
+		Known[Key] = Out;
+		return Out;
+	}
+	/** Esquive : part des coups évités par dash de plus à la seconde (dash : 10 images d'invulnérabilité, un coup toutes les 1,5 s). */
+	constexpr double DodgeWorth = 0.55;
+	/** Un ennemi figé ne frappe pas ; un boss ne se fige pas. */
+	constexpr double StunWorth = 0.8;
+	/** Un ennemi ramené au centre reste sous le combo : part du temps de frappe gagnée par attraction à la seconde. */
+	constexpr double PullWorth = 0.35;
+
+	// --- Dégâts du kit ---------------------------------------------------------------------------------------------------------
+	struct FPower { double Wave = 0.0; double Boss = 0.0; double Ehp = 0.0; double Value() const { return std::pow(Ehp, 0.4) * std::pow(0.5 * Wave + 0.5 * Boss, 0.6); } };
+
+	/** Un combo complet, coup par coup : durée et dégâts. bRhythm : clics au bon moment, chaleur puis Trempe. */
+	double ComboDps(const FBSFlatJson& Kit, double Haste, bool bRhythm)
+	{
+		const auto N = [&Kit](const TCHAR* K, float D = 0.f) { return static_cast<double>(Kit.NumberOr(K, D)); };
+		const double Heat = bRhythm ? N(TEXT("attack.heat_bonus")) : 0.0, Temper = bRhythm ? N(TEXT("attack.temper_bonus")) : 0.0;
+		double Sum = 0.0, Time = 0.0;
+		int32 Hot = 0;
+		for (int32 Loop = 0; Loop < 6; ++Loop)
+		{
+			for (int32 I = 0; I < 3; ++I)
+			{
+				const FString Phase = I == 2 ? TEXT("attack.finisher_phases.") : TEXT("attack.phases.");
+				for (int32 K = 0; K < 3; ++K) { Time += N(*(Phase + FString::FromInt(K)), 5.f) / 60.0 / Haste; }
+				const bool bTemper = I == 2 && Hot >= 3;
+				Sum += N(*(FString(TEXT("attack.combo_damage.")) + FString::FromInt(I))) * (1.0 + Heat * Hot) * (bTemper ? 1.0 + Temper : 1.0);
+				Hot = bTemper ? 0 : FMath::Min(Hot + 1, 3);
+			}
+		}
+		return Sum / FMath::Max(Time, 0.01);
+	}
+	double AreaOf(const FBSFlatJson& Kit) { const double R = Kit.NumberOr(TEXT("attack.range"), 1.f); return R * R * Kit.NumberOr(TEXT("attack.half_angle_deg"), 60.f); }
+
+	FPower Measure(const FString& Hero, bool bTuned, bool bRhythm, const FBSHeroStats& S, const FBSInventory& Specials, const TArray<FString>& Gifts, bool bCap = true)
+	{
+		const std::string Id(*Hero);
+		const FBSFlatJson& Kit = World(bTuned).Kits.at(Id);
+		const FBSFlatJson& Ref = World(false).Kits.at(Id);
+		const auto Of = [&S](const TCHAR* K) { return static_cast<double>(S.GetOr(K, 1.f)); };
+		// Mesures du dépôt au niveau 1, suivies par le rapport des combos (réglages, vitesse)
+		const double Melee = Ref.NumberOr(TEXT("balance.measured.boss_melee_dps_l1"), 50.f) * ComboDps(Kit, Of(TEXT("attack_speed_mult")), bRhythm) / ComboDps(Ref, 1.0, false);
+		const double Skill = Ref.NumberOr(TEXT("balance.measured.boss_skill_dps_l1"), 10.f) / FMath::Max(Of(TEXT("skill_cooldown_mult")), 0.3);
+		double Damage = Of(TEXT("damage_mult"));
+		if (Hero == FString(TEXT("breche")))
+		{
+			const double Points = FMath::Max(S.GetOr(TEXT("armor"), 0.f) - 32.f, 0.f) * Kit.NumberOr(TEXT("passive.armor_damage_per_point"), 0.f);
+			Damage *= 1.0 + FMath::Min(Points, static_cast<double>(Kit.NumberOr(TEXT("passive.armor_damage_cap"), 1.f)));
+		}
+		const double Chance = FMath::Clamp(static_cast<double>(S.GetOr(TEXT("crit_chance"), 0.f)), 0.0, 1.0), Crit = S.GetOr(TEXT("crit_damage"), 2.f), Sdm = Of(TEXT("skill_damage_mult"));
+		const FBSFlatJson& Rules = World(bTuned).Stats;
+		const auto Chain = [&](double C) { return bCap ? C * FBSStatValue::ChainFactor(static_cast<float>(C), Rules.NumberOr(TEXT("damage_chain.free_until"), 4.f), Rules.NumberOr(TEXT("damage_chain.soft_cap"), 3.f)) : C; };
+		const auto Mean = [&](double C) { return Chain(C) * (1.0 - Chance) + Chain(C * Crit) * Chance; };
+		// Les fiches comptent déjà le critique de départ
+		const double Base = 1.0 + Ref.NumberOr(TEXT("stats.crit_chance"), 0.f);
+		const double MeleeHit = Melee * Mean(Damage) / Base, SkillHit = Skill * Mean(Damage * Sdm) / Base;
+		FGesture G;
+		const auto Count = [&](const FString& Sp, int32 Times)
+		{
+			// Le combo type tape au niveau 1 : ce que l'effet ajoute est donc à l'échelle de la mesure
+			const FGesture One = Weigh(Hero, Sp, bTuned);
+			const auto Sum = [Times](FYield& To, const FYield& From)
+			{
+				To.Effect += From.Effect * Times; To.Life += From.Life * Times; To.SkillCut += From.SkillCut * Times;
+				To.DashCut += From.DashCut * Times; To.Stunned += From.Stunned * Times; To.Pulls += From.Pulls * Times;
+			};
+			Sum(G.Boss, One.Boss);
+			Sum(G.Wave, One.Wave);
+		};
+		for (const auto& E : Specials.Entries) { if (E.Count > 0) { Count(E.Id, E.Count); } }
+		for (const FString& Gift : Gifts) { if (!Gift.StartsWith(TEXT("-"))) { Count(Gift, 1); } }
+		FPower P;
+		P.Boss = MeleeHit + SkillHit * (1.0 + G.Boss.SkillCut) + G.Boss.Effect * Damage;
+		const double L1 = Ref.NumberOr(TEXT("balance.measured.boss_melee_dps_l1"), 50.f) + Ref.NumberOr(TEXT("balance.measured.boss_skill_dps_l1"), 10.f);
+		// Foule : même rapport vague / boss que la mesure, réduit si le combo couvre moins de terrain
+		const double Spread = 38.0 / FMath::Max(static_cast<double>(Ref.NumberOr(TEXT("balance.measured.expert_clear_s_l1"), 8.f)), 1.0);
+		const double Cover = std::pow(AreaOf(Kit) / AreaOf(Ref), 0.8);
+		P.Wave = (MeleeHit * Cover * (1.0 + FMath::Min(PullWorth * G.Wave.Pulls, 0.25)) + SkillHit * (1.0 + G.Wave.SkillCut) + G.Wave.Effect * Damage) * (Spread * 9.0 / L1);
+		P.Ehp = S.GetOr(TEXT("max_health"), 100.f) * (1.0 + FMath::Max(S.GetOr(TEXT("armor"), 0.f), 0.f) / 100.0) * (1.0 + FMath::Min(0.5 * (G.Wave.Life + G.Boss.Life), 1.0))
+			* (1.0 + FMath::Min(DodgeWorth * 0.5 * (G.Wave.DashCut + G.Boss.DashCut), 0.5)) * (1.0 + FMath::Min(StunWorth * 0.5 * G.Wave.Stunned, 0.5));
+		return P;
+	}
+
+	FBSInventory Worn(const TArray<FBSItemDef>& Picked, const TArray<FString>& Forms, const FBSTransformations& Rules)
+	{
+		FBSInventory Out;
+		for (const FBSItemDef& I : Picked) { if (!I.Special.IsEmpty()) { Out.Add(I.Special); } }
+		for (const FString& Id : Forms) { const FBSTransformationDef* T = Rules.Find(Id); if (T && !T->Special.IsEmpty()) { Out.Add(T->Special); } }
+		return Out;
+	}
+
+	// --- Partie --------------------------------------------------------------------------------------------------------------------
+	struct FResult
+	{
+		double Minutes = 0.0, BossS[3] = {0, 0, 0}, UncappedS = 0.0, FinalAt = 0.0, Crowd20 = 0.0, Tier20 = 0.0, WaveS = 0.0;
+		int32 Level = 0, Gold = 0, Ash = 0, Dust = 0, Mutations = 0, Burned = 0, Debts = 0, Rerolls = 0, WeaponMaxWave = 0;
+		std::map<std::string, int32> Seen, Taken, Forged;
+		/** Puissance gagnée à chaque achat (rapport cumulé en log) : boss, vague. */
+		std::map<std::string, std::pair<double, double>> Gain;
+	};
+
+	FResult Simulate(const TCHAR* Hero, uint64 Seed, bool bTuned, double Use, bool bRhythm)
+	{
+		const FWorld& W = World(bTuned);
+		FResult Out;
+		FForgeRun R(Hero, bTuned);
+		const FBSFlatJson& Kit = W.Kits.at(std::string(*FString(Hero)));
+		for (const TCHAR* K : {TEXT("max_health"), TEXT("armor"), TEXT("crit_chance"), TEXT("move_speed")})
+		{
+			FBSStatValue* V = R.Stats.Find(K);
+			if (V) { V->Def.Base = Kit.NumberOr(FString(TEXT("stats.")) + K, V->Def.Base); }
+		}
+		FBSRunProgression Run(W.Data);
+		Run.Begin(Seed, TEXT("complete"));
+		Run.SetMutators({});
+		Run.AddPlayer(1, Hero);
+		Run.AttachStats(1, &R.Stats);
+		FBSRngStreams Rng;
+		Rng.SetAuthority(true);
+		Rng.BeginMatch(Seed);
+		FBSGameRng Coin(Seed * 7919u + 13u);
+		int32 Pending = 0;
+		Run.Events.LeveledUp = [&Pending](int32, int32) { ++Pending; };
+		Run.Events.ItemTaken = [&R](int32, const FBSItemDef& Item) { R.Match.Add(Item, R.Stats, true); R.Session.NoteItem(Item); };
+		const auto Now = [&](bool bCap = true) { return Measure(Hero, bTuned, bRhythm, R.Stats, Worn(R.Match.Picked(), R.Match.Transformations(), R.Data.Items.Transformations), R.Session.GetForge().Snapshot().Gifts, bCap); };
+		// Valeur d'une carte : la puissance du héros une fois prise, sur une copie de ses stats
+		const auto Worth = [&](const FBSItemDef& Item)
+		{
+			FBSHeroStats Copy = R.Stats;
+			R.Data.Items.StatMap.Apply(Copy, Item.Stats, FString(TEXT("essai")));
+			TArray<FString> Forms = R.Match.Transformations();
+			TArray<FBSItemDef> Picked = R.Match.Picked();
+			Picked.Add(Item);
+			for (const FBSTransformationDef& T : R.Data.Items.Transformations.NewlyReached(Picked, Hero, R.Match.Transformations()))
+			{
+				R.Data.Items.StatMap.Apply(Copy, T.Stats, T.Source());
+				Forms.Add(T.Id);
+			}
+			return Measure(Hero, bTuned, bRhythm, Copy, Worn(Picked, Forms, R.Data.Items.Transformations), R.Session.GetForge().Snapshot().Gifts).Value();
+		};
+		// Joueur moyen : sept fois sur dix la meilleure carte, sinon celle qui lui plaît ; il relance une main faible
+		const auto Offer = [&](bool bBoss, const TCHAR* Floor)
+		{
+			const int32 Id = Run.OpenOffer(1, bBoss, Run.Player(1)->Level, Floor);
+			for (int32 Try = 0; Try < 2; ++Try)
+			{
+				const FBSLootOffer* O = Run.Offers().Find(Id);
+				if (!O || O->Cards.Num() == 0) { return; }
+				bool bWeak = !bBoss && Run.Player(1)->Level >= 6;
+				for (const FBSItemDef& C : O->Cards) { bWeak = bWeak && (C.Rarity == FString(TEXT("commun")) || C.Rarity == FString(TEXT("rare"))); }
+				if (Try > 0 || !bWeak || Run.RerollsLeft(1) <= 0) { break; }
+				Run.Reroll(1, Id);
+			}
+			const FBSLootOffer* O = Run.Offers().Find(Id);
+			if (!O || O->Cards.Num() == 0) { return; }
+			int32 Best = 0;
+			double Top = -1.0;
+			for (int32 I = 0; I < O->Cards.Num(); ++I)
+			{
+				++Out.Seen[std::string(*O->Cards[I].Id)];
+				const double V = Worth(O->Cards[I]);
+				if (V > Top) { Top = V; Best = I; }
+			}
+			if (Coin.Float01() >= 0.7) { Best = Coin.IntRange(0, O->Cards.Num() - 1); }
+			const std::string Name(*O->Cards[Best].Id);
+			if (Run.Choose(1, Id, Best).IsOk()) { ++Out.Taken[Name]; }
+		};
+		struct FTill : IBSForgeTill
+		{
+			FBSRunProgression& Run;
+			explicit FTill(FBSRunProgression& In) : Run(In) {}
+			virtual const FBSWallet& Held() const override { return Run.Player(1)->Wallet; }
+			virtual bool Pay(const TArray<FBSResourceAmount>& Price) override { return Run.Spend(1, Price); }
+			virtual void GiveBack(const TArray<FBSResourceAmount>&) override {}
+			virtual void GrantReroll() override { Run.RerollState().GrantBonus(1, 1, 9999); }
+		} Till(Run);
+		const auto Shop = [&](int32 Wave)
+		{
+			for (int32 Guard = 0; Guard < 40; ++Guard)
+			{
+				const FBSForgeSheet Sheet = R.Session.Build(R.Access, R.Stats, Run.Player(1)->Wallet, Rng.Stream(TEXT("craft"), 1));
+				// Dans l'ordre : l'arme, une mutation, le Brasier, la Dette, un bonus d'objet, une relance s'il reste de l'or
+				TArray<FString> Found[7];
+				const auto Sort = [&](const FBSForgeSheetRow& Row, const FString& Item)
+				{
+					if (!Row.CanBuy()) { return; }
+					const int32 Rank = Row.Kind == EBSForgeRowKind::Track ? 0 : Row.Kind == EBSForgeRowKind::Mutation ? 1 : Row.Kind == EBSForgeRowKind::Burn ? 2
+						: Row.Kind == EBSForgeRowKind::Debt ? 3 : Row.Kind == EBSForgeRowKind::Enchant ? 4 : 5;
+					Found[Rank].Add(Rank == 4 ? Item + TEXT("|") + Row.Action : Row.Action);
+				};
+				for (const FBSForgeSheetRow& Row : Sheet.Rows) { Sort(Row, FString()); }
+				for (const FBSForgeSheetRow& Row : Sheet.Mutations) { Sort(Row, FString()); }
+				for (const FBSForgeSheetItem& It : Sheet.Items) { for (const FBSForgeSheetRow& Row : It.Rows) { Sort(Row, It.Id); } }
+				if (Out.WeaponMaxWave == 0 && Sheet.WeaponMax > 0 && Sheet.WeaponRank >= Sheet.WeaponMax) { Out.WeaponMaxWave = Wave; }
+				int32 Kind = 0;
+				while (Kind < 6 && Found[Kind].Num() == 0) { ++Kind; }
+				if (Kind == 6) { break; }
+				const FString Wanted = Found[Kind][Coin.IntRange(0, Found[Kind].Num() - 1)];
+				const FPower Before = Now();
+				if (!R.Session.Ask(Wanted, R.Access, R.Stats, Till).bOk) { break; }
+				const FPower After = Now();
+				auto& Gain = Out.Gain[std::string(*Wanted)];
+				Gain.first += std::log(After.Boss / Before.Boss);
+				Gain.second += std::log(After.Wave / Before.Wave);
+				++Out.Forged[std::string(*Wanted)];
+				Out.Mutations += Kind == 1; Out.Burned += Kind == 2; Out.Debts += Kind == 3; Out.Rerolls += Kind == 5;
+			}
+		};
+		double Clock = W.Tables.PrepTime;
+		// Boss final : 94 000 PV avant et après (moyenne du tirage du lot boss : 93 000), pour comparer à boss égal
+		const double BossHealth[3] = {W.Match.Mode.MidBossHealth[0], W.Match.Mode.MidBossHealth[1], 94000.0};
+		int32 Boss = 0;
+		const auto Fight = [&](int32 Wave)
+		{
+			const FPower P = Now();
+			Out.BossS[Boss] = BossHealth[Boss] / (P.Boss * UseBoss);
+			if (Boss == 2) { Out.FinalAt = Clock / 60.0; Out.UncappedS = BossHealth[2] / (Now(false).Boss * UseBoss); }
+			Clock += Out.BossS[Boss] + 6.0;
+			Run.Grant(1, Run.RollDrops(1, TEXT("boss"), Wave));
+			if (Boss < 2) { Offer(true, TEXT("epique")); }
+			++Boss;
+		};
+		for (int32 Wave = 1; Wave <= 20; ++Wave)
+		{
+			const double Pace = BSMatchRules::ProgressMinutes(Clock, Wave, W.Match.Mode);
+			const double Tier = W.Data.Xp.ValueTier(static_cast<float>(Pace));
+			const int32 Cap = BSWaveSchedule::MaxAlive(Pace, 1, 1.0, W.Tables);
+			if (Wave == 20) { Out.Crowd20 = Cap; Out.Tier20 = Tier; }
+			const TArray<FBSWaveEntry> Queue = BSWaveCompose::Compose(Wave, FString(), 1, W.Tables, *Rng.Stream(TEXT("waves")), *Rng.Stream(TEXT("spawns")));
+			double Health = 0.0, Xp = 0.0;
+			for (const FBSWaveEntry& E : Queue)
+			{
+				const FString Type = FString(TEXT("types.")) + E.TypeId;
+				const double Mult = BSWaveCompose::HealthMultiplier(Wave, W.Tables);
+				Health += W.Enemies.NumberOr(Type + TEXT(".health"), 20.f) * Mult * (E.bElite ? W.Enemies.NumberOr(TEXT("elite.health_mult"), 5.f) : 1.f);
+				Xp += FMath::Max(1, FMath::RoundToInt(W.Enemies.NumberOr(Type + TEXT(".xp"), 1.f) * static_cast<float>(BSWaveSchedule::XpScale(Tier, 1, W.Tables)))) * (E.bElite ? W.Enemies.NumberOr(TEXT("elite.xp_mult"), 8.f) : 1.f);
+				Run.Grant(1, Run.RollDrops(1, E.bElite ? TEXT("elite") : TEXT("normal"), Wave, E.Affix));
+			}
+			// La foule limite aussi l'aire d'effet : à 6 vivants, un coup de zone ne touche pas 30 ennemis
+			const double Dense = std::pow(static_cast<double>(FMath::Min(Cap, Queue.Num())) / 9.0, 0.35);
+			const double Spawn = static_cast<double>(Queue.Num()) / 4.0 * 0.7;
+			const double Last = FMath::Min(FMath::Max(Health / (Now().Wave * Use * Dense), Spawn) + WalkM / static_cast<double>(R.Stats.GetOr(TEXT("move_speed"), 7.f)), W.Tables.WaveDuration);
+			Out.WaveS += Last / 20.0;
+			Clock += Last;
+			Run.AddXp(1, FMath::RoundToInt(static_cast<float>(Xp * 0.95)));
+			while (Pending > 0) { --Pending; Offer(false, TEXT("")); }
+			Clock += W.Tables.BreakTime;
+			if (Wave == 6 || Wave == 11 || Wave == 15)
+			{
+				// Un joueur moyen ouvre trois Failles : leur récompense et leur carte
+				Run.Grant(1, W.Rift);
+				Offer(true, TEXT("rare"));
+			}
+			if (Wave == 8 || Wave == 16) { Fight(Wave); }
+			while (Pending > 0) { --Pending; Offer(false, TEXT("")); }
+			Shop(Wave);
+		}
+		Fight(20);
+		Out.Minutes = Clock / 60.0;
+		Out.Level = Run.Player(1)->Level;
+		Out.Gold = Run.Player(1)->Wallet.Amount(TEXT("gold"));
+		Out.Ash = Run.Player(1)->Wallet.Amount(TEXT("ash"));
+		Out.Dust = Run.Player(1)->Wallet.Amount(TEXT("rift_dust"));
+		return Out;
+	}
+
+	struct FMeanOf
+	{
+		FResult Sum;
+		std::vector<double> Final;
+		int32 N = 0;
+		void Add(const FResult& R)
+		{
+			++N;
+			Sum.Minutes += R.Minutes; Sum.UncappedS += R.UncappedS; Sum.FinalAt += R.FinalAt; Sum.Crowd20 += R.Crowd20; Sum.Tier20 += R.Tier20; Sum.WaveS += R.WaveS;
+			for (int32 I = 0; I < 3; ++I) { Sum.BossS[I] += R.BossS[I]; }
+			Final.push_back(R.BossS[2]);
+			Sum.Level += R.Level; Sum.Gold += R.Gold; Sum.Ash += R.Ash; Sum.Dust += R.Dust; Sum.Mutations += R.Mutations; Sum.Burned += R.Burned; Sum.Debts += R.Debts;
+			Sum.Rerolls += R.Rerolls; Sum.WeaponMaxWave += R.WeaponMaxWave;
+			for (const auto& E : R.Seen) { Sum.Seen[E.first] += E.second; }
+			for (const auto& E : R.Taken) { Sum.Taken[E.first] += E.second; }
+			for (const auto& E : R.Forged) { Sum.Forged[E.first] += E.second; }
+			for (const auto& E : R.Gain) { Sum.Gain[E.first].first += E.second.first; Sum.Gain[E.first].second += E.second.second; }
+		}
+		double Of(double V) const { return V / FMath::Max(N, 1); }
+	};
+	FMeanOf Many(const TCHAR* Hero, int32 Runs, bool bTuned, double Use, bool bRhythm)
+	{
+		FMeanOf M;
+		for (int32 I = 0; I < Runs; ++I) { M.Add(Simulate(Hero, 7000u + static_cast<uint64>(I), bTuned, Use, bRhythm)); }
+		std::sort(M.Final.begin(), M.Final.end());
+		return M;
+	}
+	int32 RunsAsked()
+	{
+		const char* Asked = std::getenv("BS_EQUILIBRE");
+		return Asked ? FMath::Max(std::atoi(Asked), 1) : 0;
+	}
+}
+
+using namespace BSBalanceSim;
+
+BS_TEST(FBSBalancePace, "BestSlayer.Equilibre.Rythme")
+{
+	const FBSMatchModeRules& Old = World(false).Match.Mode;
+	const FBSMatchModeRules& Now = World(true).Match.Mode;
+	// Sans les clés : l'horloge seule, rage à 30:00 comme Godot
+	BS_NEAR("sans réglage, l'horloge seule", BSMatchRules::ProgressMinutes(600.0, 20, Old), 10.0, 1e-6);
+	BS_NEAR("sans réglage, rage à 30:00 même après le boss", BSMatchRules::EnrageMultiplier(1980.0, Old, 900.0), BSMatchRules::EnrageMultiplier(1980.0, Old), 1e-6);
+	BS_NEAR("rapide : les vagues comptent", BSMatchRules::ProgressMinutes(600.0, 20, Now), 19.0 * static_cast<double>(Now.WaveMinutes), 1e-4);
+	BS_NEAR("lent : l'horloge compte", BSMatchRules::ProgressMinutes(1500.0, 20, Now), 25.0, 1e-6);
+	BS_NEAR("première vague : départ inchangé", BSMatchRules::ProgressMinutes(0.0, 1, Now), 0.0, 1e-6);
+	for (const double At : {840.0, 1500.0})
+	{
+		BS_NEAR("pas de rage tant que le boss final a son temps", BSMatchRules::EnrageMultiplier(At + static_cast<double>(Now.RageAfterFinal) - 1.0, Now, At), 1.0, 1e-6);
+		BS_TRUE("rage ensuite, partie rapide ou lente", BSMatchRules::EnrageMultiplier(At + static_cast<double>(Now.RageAfterFinal) + 90.0, Now, At) > 1.1f);
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSBalanceCrowd, "BestSlayer.Equilibre.Foule")
+{
+	// Ce qu'une braise ajoute au combo, par ennemi, devant 1, 3, 6 et 10 cibles ; puis les paires de mutations
+	const FForgeRun Any(TEXT("fantassin"), true);
+	const auto& Data = Any.Data.Items;
+	const bool bSay = RunsAsked() > 0;
+	for (const TCHAR* Hero : Heroes)
+	{
+		const FBSFlatJson& Kit = World(true).Kits.at(std::string(*FString(Hero)));
+		for (const auto& Item : Data.Effects.Gestures)
+		{
+			if (Item.Every <= 1 || Item.On != FBSItemGesture::EOn::Attack) { continue; }
+			if (bSay) { std::printf("foule %-10s %-24s", *FString(Hero), *Item.Id); }
+			for (const int32 Copies : {1, 2})
+			{
+				for (const int32 Foes : {1, 3, 6, 10})
+				{
+					BSItemFightUtil::FPlan Plan;
+					Plan.Foes = Foes;
+					Plan.bFull = false;
+					Plan.Copies = Copies;
+					const FYield Y = BSItemFightUtil::Fight(Hero, Kit, Item.Id, Plan);
+					const double Share = Y.Effect / FMath::Max(Y.Combo, 0.1);
+					if (bSay) { std::printf(" %d:%+.0f%%", Foes, 100.0 * Share); }
+					if (!bSay) { BS_TRUE("jamais plus d'un quart du combo, même en foule", Share <= (Copies == 1 ? 0.25 : 0.38)); }
+					if (Item.Id.StartsWith(TEXT("geste_braise")) && Copies == 1 && Foes == 6) { BS_TRUE("une braise se sent", Share >= 0.05); }
+				}
+				if (bSay) { std::printf(Copies == 1 ? "  | deux :" : "\n"); }
+			}
+		}
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSBalanceBlows, "BestSlayer.Equilibre.Frappes")
+{
+	// Une frappe = un compte : six cibles ou une seule, vitesse simple ou double, vol long ou lame au contact
+	for (const TCHAR* Hero : Heroes)
+	{
+		const FBSFlatJson& Kit = World(true).Kits.at(std::string(*FString(Hero)));
+		for (const float Haste : {1.f, 1.8f, 2.f, 2.5f})
+		{
+			for (const int32 Foes : {1, 6, 10})
+			{
+				BSItemFightUtil::FPlan Plan;
+				Plan.Foes = Foes;
+				Plan.bFull = false;
+				Plan.Haste = Haste;
+				const FYield Y = BSItemFightUtil::Fight(Hero, Kit, TEXT("geste_braise_puissance"), Plan);
+				if (RunsAsked() > 0) { std::printf("frappes %-10s x%.1f %2d cibles : %.2f/s, comptées %.2f/s\n", *FString(Hero), Haste, Foes, Y.Blows, Y.Fires * 6.0); }
+				BS_NEAR("chaque frappe qui touche compte une fois", Y.Fires * 6.0, Y.Blows, 6.5 / Plan.Seconds);
+			}
+		}
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSBalanceDash, "BestSlayer.Equilibre.Dash")
+{
+	// Dasher dès que possible, avec les deux mutations les plus fortes pour ce jeu, ne bat jamais le combo joué en rythme
+	const FForgeRun Any(TEXT("fantassin"), true);
+	const auto& Data = Any.Data.Items;
+	const bool bSay = RunsAsked() > 0;
+	for (const TCHAR* Hero : Heroes)
+	{
+		const FBSFlatJson& Kit = World(true).Kits.at(std::string(*FString(Hero)));
+		const double Rhythm = ComboDps(Kit, 1.0, true) / ComboDps(Kit, 1.0, false);
+		for (const int32 Foes : {1, 3, 6})
+		{
+			BSItemFightUtil::FPlan Plan;
+			Plan.Foes = Foes;
+			Plan.bFull = false;
+			const double Ceiling = BSItemFightUtil::Fight(Hero, Kit, FString(), Plan).Combo * Rhythm;
+			Plan.bDashSpam = true;
+			const double Bare = BSItemFightUtil::Fight(Hero, Kit, FString(), Plan).Combo;
+			std::vector<std::pair<double, std::string>> Extra;
+			std::map<std::string, std::string> PairOf;
+			for (const FBSItemGesture& G : Data.Effects.Gestures)
+			{
+				if (!(G.AfterDashTicks > 0 || G.On == FBSItemGesture::EOn::DashStart || G.On == FBSItemGesture::EOn::DashEnd) || G.On == FBSItemGesture::EOn::Kill) { continue; }
+				BS_TRUE("un geste de dash a son propre délai", G.CooldownTicks >= 120);
+				bool bMine = true;
+				for (const FBSForgeMutation& M : Data.Forge.Mutations) { if (M.Special == G.Id) { bMine = M.Hero == FString(Hero); PairOf[std::string(*G.Id)] = std::string(*M.Pair); } }
+				if (bMine) { Extra.push_back({BSItemFightUtil::Fight(Hero, Kit, G.Id, Plan).Effect, std::string(*G.Id)}); }
+			}
+			std::sort(Extra.rbegin(), Extra.rend());
+			const double One = Bare + Extra[0].first;
+			// Une paire est exclusive : la deuxième vient d'ailleurs
+			size_t Next = 1;
+			while (Next + 1 < Extra.size() && PairOf.count(Extra[0].second) && PairOf.count(Extra[Next].second) && PairOf[Extra[0].second] == PairOf[Extra[Next].second]) { ++Next; }
+			const double Two = One + Extra[Next].first;
+			double All = Bare;
+			for (const auto& E : Extra) { All += E.first; }
+			if (bSay) { std::printf("dash %-10s %d cibles : combo en rythme %.0f/s, dash seul %.0f, + %s %.0f, + %s %.0f, tout empilé %.0f\n", *FString(Hero), Foes, Ceiling, Bare, Extra[0].second.c_str(), One, Extra[Next].second.c_str(), Two, All); }
+			else
+			{
+				BS_TRUE("une mutation de dash ne fait pas du dash la meilleure attaque", One <= FMath::Max(Ceiling, 1.25 * Bare));
+				BS_TRUE("deux non plus", Two <= FMath::Max(1.15 * Ceiling, 1.45 * Bare));
+			}
+		}
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSBalancePairs, "BestSlayer.Equilibre.Paires")
+{
+	// Une paire est un choix : aucune des deux mutations ne vaut nettement mieux, et chacune vaut quelque chose
+	const FForgeRun Any(TEXT("fantassin"), true);
+	const auto& Data = Any.Data.Items;
+	const bool bSay = RunsAsked() > 0;
+	for (const TCHAR* Hero : Heroes)
+	{
+		FForgeRun R(Hero, true);
+		const FBSFlatJson& Kit = World(true).Kits.at(std::string(*FString(Hero)));
+		for (const TCHAR* K : {TEXT("max_health"), TEXT("armor"), TEXT("crit_chance"), TEXT("move_speed")})
+		{
+			if (FBSStatValue* V = R.Stats.Find(K)) { V->Def.Base = Kit.NumberOr(FString(TEXT("stats.")) + K, V->Def.Base); }
+		}
+		const FPower Bare = Measure(Hero, true, true, R.Stats, FBSInventory(), {});
+		std::map<std::string, std::pair<double, std::string>> First;
+		for (const FBSForgeMutation& M : Data.Forge.Mutations)
+		{
+			if (M.Hero != FString(Hero)) { continue; }
+			const FPower With = Measure(Hero, true, true, R.Stats, FBSInventory(), {M.Special});
+			const double Gain = With.Value() / Bare.Value() - 1.0;
+			if (bSay) { std::printf("paire %-10s %-9s %-18s boss %+.0f %% vague %+.0f %% tenue %+.0f %% valeur %+.1f %%\n", *FString(Hero), *M.Pair, *M.Id, 100.0 * (With.Boss / Bare.Boss - 1.0), 100.0 * (With.Wave / Bare.Wave - 1.0), 100.0 * (With.Ehp / Bare.Ehp - 1.0), 100.0 * Gain); }
+			BS_TRUE("la mutation vaut quelque chose", Gain > 0.03 && Gain < 0.18);
+			const std::string Pair(*M.Pair);
+			const auto It = First.find(Pair);
+			if (It == First.end()) { First[Pair] = {Gain, std::string(*M.Id)}; }
+			else { BS_TRUE("les deux côtés de la paire se valent", It->second.first / Gain > 0.62 && It->second.first / Gain < 1.6); }
+		}
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSBalanceReport, "BestSlayer.Equilibre.Rapport")
+{
+	const int32 Asked = RunsAsked();
+	const int32 Runs = Asked > 0 ? Asked : 12;
+	double Wave[4][4] = {}, Boss[4][4] = {};
+	int32 H = -1;
+	for (const TCHAR* Hero : Heroes)
+	{
+		++H;
+		double GoldBefore = 0.0;
+		for (int32 Case = 0; Case < 4; ++Case)
+		{
+			const bool bTuned = Case > 0;
+			const double Use = Case == 2 ? UseSlow : UseFast;
+			const FMeanOf M = Many(Hero, Runs, bTuned, Use, Case != 1 && bTuned);
+			const FResult& S = M.Sum;
+			if (Asked > 0)
+			{
+				static const char* Names[4] = {"avant, vif", "après, vif, sans rythme", "après, lent, Trempe", "après, vif, Trempe"};
+				std::printf("%-10s %-24s %4.1f min  vague %4.1f s  boss %3.0f/%3.0f/%3.0f s (p10-p90 %3.0f-%3.0f, sans plafond %3.0f)  niv %4.1f  foule v20 %4.1f  xp x%.2f  or %4.0f  cendre %.1f  poussière %.1f  mut %.1f  brûlés %.1f  dettes %.1f  relances %.1f  arme max v%.1f\n",
+					*FString(Hero), Names[Case], M.Of(S.Minutes), M.Of(S.WaveS), M.Of(S.BossS[0]), M.Of(S.BossS[1]), M.Of(S.BossS[2]), M.Final[M.Final.size() / 10], M.Final[M.Final.size() * 9 / 10],
+					M.Of(S.UncappedS), M.Of(S.Level), M.Of(S.Crowd20), M.Of(S.Tier20), M.Of(S.Gold), M.Of(S.Ash), M.Of(S.Dust), M.Of(S.Mutations), M.Of(S.Burned), M.Of(S.Debts), M.Of(S.Rerolls), M.Of(S.WeaponMaxWave));
+				if (Case == 3 || Case == 0)
+				{
+					std::vector<std::pair<double, std::string>> Rows;
+					for (const auto& E : S.Seen) { const auto T = S.Taken.find(E.first); Rows.push_back({T == S.Taken.end() ? 0.0 : 100.0 * T->second / E.second, E.first + "(" + std::to_string(E.second) + ")"}); }
+					std::sort(Rows.rbegin(), Rows.rend());
+					std::printf("   prises %%:");
+					for (const auto& Row : Rows) { std::printf(" %s %.0f", Row.second.c_str(), Row.first); }
+					std::printf("\n   forge (achats, puissance boss %% / vague %%):");
+					for (const auto& E : S.Forged)
+					{
+						const auto& Gain = S.Gain.at(E.first);
+						std::printf(" %s(%d) %+.0f/%+.0f", E.first.c_str(), E.second, 100.0 * (std::exp(Gain.first / E.second) - 1.0), 100.0 * (std::exp(Gain.second / E.second) - 1.0));
+					}
+					std::printf("\n");
+				}
+			}
+			BS_TRUE("un niveau calculé crédible", M.Of(S.Level) >= 12.0 && M.Of(S.Level) <= 30.0);
+			BS_TRUE("le plafond de chaîne ne raccourcit jamais un boss", M.Of(S.BossS[2]) + 0.01 >= M.Of(S.UncappedS));
+			Wave[Case][H] = M.Of(S.WaveS);
+			Boss[Case][H] = M.Of(S.BossS[2]);
+			if (Case == 0) { GoldBefore = M.Of(S.Gold); }
+			else
+			{
+				BS_TRUE("il reste moins d'or qu'avant la forge d'Unreal", M.Of(S.Gold) < 0.75 * GoldBefore);
+				BS_TRUE("la cendre sert", M.Of(S.Ash) < 3.0 && M.Of(S.Burned) > 1.0);
+				BS_TRUE("vite ou lentement, la foule est complète à la vague 20", M.Of(S.Crowd20) > 29.5);
+				BS_TRUE("le boss final dure entre deux minutes et demie et cinq", M.Of(S.BossS[2]) > 150.0 && M.Of(S.BossS[2]) < 300.0);
+			}
+		}
+	}
+	// Heroes : Fantassin, Brèche… Plafond absolu de l'avance de Brèche sur les vagues, joueur vif ou lent, et Sévère la rejoint (E9)
+	for (const int32 Case : {1, 2, 3}) { BS_TRUE("Brèche ne dépasse jamais 1,45 fois le Fantassin", Wave[Case][0] / Wave[Case][1] <= 1.45); }
+	BS_TRUE("Brèche domine moins les vagues qu'avant", Wave[3][0] / Wave[3][1] < 0.9 * Wave[0][0] / Wave[0][1]);
+	BS_TRUE("Sévère rejoint Brèche sur les vagues", Wave[3][2] / Wave[3][1] < 1.2);
+	BS_TRUE("Brèche tombe le boss plus vite qu'avant, sans devancer les autres", Boss[3][1] < 0.85 * Boss[0][1] && Boss[3][1] > 0.9 * FMath::Min(Boss[3][0], FMath::Min(Boss[3][2], Boss[3][3])));
+	BS_PASS;
+}
+
+#endif

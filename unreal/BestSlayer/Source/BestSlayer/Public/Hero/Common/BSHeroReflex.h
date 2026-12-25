@@ -196,6 +196,11 @@ public:
 	/** Numéro du coup en cours : un tir l'emporte et le rend à SwingTouched quand il touche. */
 	int32 CurrentSwing() const { return Swing; }
 
+	/** Une ruée part (attaque de dash, percée) : elle a son propre numéro de frappe, hors du compte du combo. */
+	void RushStarted() { ++Rushes; }
+	/** Numéro de frappe de la ruée en cours, négatif : jamais celui d'un coup du combo. */
+	int32 RushBlow() const { return -Rushes; }
+
 	void SwingStarted(bool bFinisher)
 	{
 		// Le coup suivant part : le clic juste qui l'a demandé est validé, si son coup a touché
@@ -406,6 +411,7 @@ private:
 	bool bSwingJudged = false;
 	bool bSwingFinisher = false;
 	int32 Swing = 0;
+	int32 Rushes = 0;
 	FClick Clicks[ClickSlots];
 	bool bThrownUp = false;
 	bool bTemper = false;

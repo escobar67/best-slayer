@@ -711,6 +711,22 @@ BS_TEST(FBSLateGaitTest, "BestSlayer.EnemiesLate.GaitIsSteady")
 	BS_PASS;
 }
 
+BS_TEST(FBSItemStunRestTest, "BestSlayer.EnemiesLate.ItemStunNeedsRest")
+{
+	float Ready = 0.f;
+	BS_NEAR("premier arrêt entier", BSEnemyRules::ItemStun(0.9f, 2.f, 0.5f, false, 10.f, Ready), 0.9, 1e-5);
+	BS_NEAR("pendant et juste après : rien", BSEnemyRules::ItemStun(0.8f, 2.f, 0.5f, false, 12.5f, Ready), 0.0, 1e-6);
+	BS_NEAR("deux secondes de repos passées : il reprend", BSEnemyRules::ItemStun(0.8f, 2.f, 0.5f, false, 13.f, Ready), 0.8, 1e-5);
+	float Elite = 0.f;
+	BS_NEAR("moitié sur une élite", BSEnemyRules::ItemStun(0.8f, 2.f, 0.5f, true, 0.f, Elite), 0.4, 1e-5);
+	// Point mort et Temps mort relancés sans arrêt : la foule bouge les deux tiers du temps
+	float Next = 0.f;
+	float Held = 0.f;
+	for (int32 I = 0; I < 600; ++I) { Held += BSEnemyRules::ItemStun(I % 2 == 0 ? 0.9f : 0.8f, 2.f, 0.5f, false, 0.1f * static_cast<float>(I), Next); }
+	BS_TRUE("jamais figée en continu", Held > 10.f && Held < 0.34f * 60.f);
+	BS_PASS;
+}
+
 BS_TEST(FBSNewAffixesTest, "BestSlayer.EnemiesLate.NewAffixes")
 {
 	FBSEliteTables Old, T;

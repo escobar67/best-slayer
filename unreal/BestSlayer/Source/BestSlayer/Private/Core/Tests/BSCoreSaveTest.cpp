@@ -1228,6 +1228,10 @@ BS_TEST(FBSCoreRunSave, "BestSlayer.Core.Suspension.PartieEntiere")
 	Offer.ItemId = TEXT("c");
 	Offer.Choices.Add(TEXT("d"));
 	Run.Forge.Offers.Add(Offer);
+	Run.Forge.Rerolls = 3;
+	Run.Forge.Debts = 1;
+	Run.Forge.Burned.Add(TEXT("cadence_commun"));
+	Run.Forge.Gifts.Add(TEXT("geste_braise_cadence"));
 	Run.Pacts.Add(FBSPactCount{1, 2});
 	Run.Rift.Opened = 1;
 	Run.Rift.Dry = 2;
@@ -1246,6 +1250,7 @@ BS_TEST(FBSCoreRunSave, "BestSlayer.Core.Suspension.PartieEntiere")
 	BS_NEAR("PV", Back.Player.Health, 83.25, 0.0);
 	BS_NEAR("stat d'objet", Back.Player.Items[0].Stats[0].Value, 0.1, 0.0);
 	BS_EQ("portes", Back.Waves.NextGates[1], 2);
+	BS_TRUE("braises, dette et relances de la forge", Back.Forge.Rerolls == 3 && Back.Forge.Debts == 1 && Back.Forge.Burned.Num() == 1 && Back.Forge.Burned[0] == Run.Forge.Burned[0] && Back.Forge.Gifts.Num() == 1 && Back.Forge.Gifts[0] == Run.Forge.Gifts[0]);
 	BS_EQ("prochain groupe", Back.Waves.NextGroup, 41);
 	BS_EQ("horloge", Back.Ticks, static_cast<int64>(18123));
 	BS_TRUE("offres en attente", Back.Offers.Num() == 2 && Back.Offers[0].Level == 9 && Back.Offers[1].MinRarity == TEXT("rare"));

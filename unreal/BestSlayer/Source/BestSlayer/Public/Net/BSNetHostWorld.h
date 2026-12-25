@@ -151,6 +151,8 @@ private:
 		TArray<FString> Forms;
 		/** Objets dont les effets se voient, et facteurs de vitesse (0 : jamais envoyé) : la copie de ce héros chez les invités les porte. */
 		TArray<FString> ShownItems;
+		/** Mutations, braises et dettes déjà montrées aux autres postes. */
+		int32 ShownGifts = 0;
 		int32 Paces[FBSNetSlotState::MotionStats] = {};
 		/** Un objet vient d'entrer : sa liste part au prochain relevé, après la réponse à son choix. */
 		bool bItemsDue = false;
@@ -284,6 +286,8 @@ private:
 	void PushHero(int32 Slot, EBSNetHeroAct Act, const FString& Text, int32 Number = 0);
 	/** Montre aux invités un objet pris par ce héros, s'il a un effet visible. */
 	void ShowItem(FSeat& Seat, const FBSItemDef& Item);
+	/** Ce que la forge a donné à ce héros : posé sur son corps, puis montré aux autres postes. */
+	void ShowGifts(FSeat& Seat);
 	/** Emplacement du héros que cet acteur incarne, lui ou son tir ; 0 si ce n'en est pas un. */
 	int32 SlotOf(const AActor* Actor) const;
 	/** Annonce destinée aux invités : à un seul (To.Slot), ou à tous. */

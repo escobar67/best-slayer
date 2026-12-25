@@ -98,7 +98,10 @@ struct FBSRunHudItem
 	FString Description;
 	FString Emblem;
 	int32 Count = 1;
+	/** Exemplaires passés au Brasier : la carte reste au compte, sans ses bonus. */
+	int32 Burned = 0;
 	bool bAugment = false;
+	bool IsAsh() const { return Burned > 0 && Burned >= Count; }
 };
 
 enum class EBSRunHudAlly : uint8 { Up, Down, Reviving, Away };
@@ -146,6 +149,9 @@ struct FBSRunHudView
 	float XpShare = 0.f;
 	TArray<FBSRunHudResource> Resources;
 	TArray<FBSRunHudItem> Items;
+	/** Dettes de la Faille : signées, et celles qui effaceront encore un coup mortel. */
+	int32 Debts = 0;
+	int32 DebtsLeft = 0;
 	/** Offres en réserve et touche pour les ouvrir. */
 	int32 Offers = 0;
 	FString OfferKey;

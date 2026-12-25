@@ -161,6 +161,8 @@ struct BESTSLAYER_API FBSHitSpec
 	bool bArea = false;
 	/** L'estoc et l'onde de la plongée ne font jamais de critique (`hero_plunge.gd`). */
 	bool bCanCrit = true;
+	/** Numéro de la frappe (FBSKitHit::Blow). */
+	int32 Blow = 0;
 };
 
 /** Coup d'un ennemi sur le héros, en unités du simulateur (m, m/s). */
