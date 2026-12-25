@@ -574,7 +574,7 @@ def base(name, gain):
     return (hp(lp(G(name), 9000), 150), 0, gain)
 
 
-SAME_STUFF = {"mere_crachat_windup_mortar", "astrarique_attack_orbits", "astrarique_attack_pendulum", "astrarique_windup_dial", "contremaitre_attack_chain", "contremaitre_windup_chain", "contremaitre_windup_hook", "contremaitre_windup_leap", "contremaitre_windup_ram", "grand_recycleur_attack_claws", "grand_recycleur_attack_cubes", "grand_recycleur_attack_meltdown", "grand_recycleur_windup_meltdown"}
+SAME_STUFF = {"contremaitre_attack_purge", "grand_recycleur_attack_scrap", "grand_recycleur_windup_rebuild", "mere_crachat_windup_mortar", "astrarique_attack_orbits", "astrarique_attack_pendulum", "astrarique_windup_dial", "contremaitre_attack_chain", "contremaitre_windup_chain", "contremaitre_windup_hook", "contremaitre_windup_leap", "contremaitre_windup_ram", "grand_recycleur_attack_claws", "grand_recycleur_attack_cubes", "grand_recycleur_attack_meltdown", "grand_recycleur_windup_meltdown"}
 
 
 def boss(name, level, d, make, takes=2, wet=-19, old=None, old_gain=-17):
@@ -618,6 +618,25 @@ boss(MC + "windup_gulp", -11, 1.4, lambda i: M((dec(S("glu_02", .7), .25), 0, 2)
 boss(MC + "attack_mortar", -10, None, lambda i: M((dec(S("explosion_b", 1.1), .4), 0, 0), (S(pick(["glu_01", "glu_04"], i), .7), 0, 1), (S("cri_bete_04", .7), .02, -5)), old="bos_mere_crachat_attack_mortar_1")
 boss(MC + "attack_brood", -10, None, lambda i: M((seq(["bulle_2", "glu_03", "bulle_1", "glu_01"], [0, .09, .17, .3], [0, 0, -1, -2], [.8, .9, 1.1, 1.0], .4), 0, 0), (S("insecte_0", .7), .1, -4)), old="bos_mere_crachat_attack_brood_1")
 boss(MC + "attack_gulp", -10, None, lambda i: M((hp(sat(S("rugit_3", 1.0 * pick(VAR, i)), 12), 220), 0, 3), (S("rugit_2", .9), 0, -5), (hp(S("glu_02", .8), 250), .02, 4), (bp(S("cri_bete_02", .6), 300, 4000), 0, 1)), old="bos_mere_crachat_attack_gulp_1")
+# Ripostes : la note haute du geste tombe juste avant le coup (préparation dans reglages/bosses.json, tenue par check_sounds.py).
+# Purge : la trappe du fourneau cède en deux crans. Échappements : trois tuyaux qui tapent, la pression monte derrière lui.
+boss(CT + "windup_purge", -11, .54, lambda i: M((dec(S("fonte_21", .7), .25), 0, -5), (dec(S("verrou_1", .6), .1), .2, 0), (swell(bp(rev(S("feu_06", .8, 0, .45)), 200, 5000), 1.5), 0, 0),
+    (dec(S("tole_05", .75), .16), .37, 5), (dec(S("fonte_16", .8), .16), .37, 3)))
+boss(CT + "attack_purge", -10, None, lambda i: M((sat(S("feu_06", .6 * pick(VAR, i)), 6), 0, 0), (dec(S("metalclaque", .7), .3), 0, 1), (S("feu_01", .55), .12, -5), (lp(S("explosion_b", .7), 220), 0, -2)))
+boss(CT + "windup_exhaust", -11, .74, lambda i: M((seq(["tole_02", "tole_04"], [0, .2, .4], [-2, -2, -2], [1.5, 1.25, 1.0], .14, 300), 0, 0), (swell(hp(rev(S("vapeur_2", .9, 0, .58)), 600), 2), 0, 3),
+    (dec(S("pompe_1", 1.2), .15), .55, 4), (dec(S("tole_01", .8), .14), .55, 4)))
+boss(CT + "attack_exhaust", -10, None, lambda i: M((S("vapeur_4", 1.1 * pick(VAR, i)), 0, 3), (sat(S("feu_02", .9), 5), 0, 0), (dec(S("fonte_10", 1.0), .4), 0, -2), (hp(S("vapeur_1", 1.2), 800), .1, -4)))
+# Pustules : des cloques qui gonflent, chacune plus aiguë, puis la peau se tend. Glandes : une pression lente, un seul couinement.
+boss(MC + "windup_pustules", -11, .54, lambda i: M((seq(["slime_slime_02", "slime_slime_05"], [0, .13, .24, .33, .4], [-3, -2, -1, 1, 5], [.8, 1.0, 1.25, 1.55, 1.9], .13, 250), 0, 0),
+    (swell(bp(sweep(fit(S("cuir_1", .8), .7), .7, 1.6)[:n(.42)], 300, 6000), 1.5), 0, -4)))
+boss(MC + "attack_pustules", -10, None, lambda i: M((dec(S(pick(["bulle_1", "bulle_2"], i), .6), .3), 0, 4), (dec(S("slime_slime_07", .7 * pick(VAR, i)), .25), 0, -3), (dec(S("claque_04", .8), .15), 0, 4), (dec(S("glu_03", .8), .4), .05, -9)))
+boss(MC + "windup_glands", -11, .74, lambda i: M((swell(bp(sweep(fit(S("creature2_bug_12", .6), 1.0), .5, 1.3)[:n(.62)], 250, 5000), 1.6), 0, 0), (swell(hp(rev(S("glu_04", .7, 0, .6)), 200), 1.5), 0, -3),
+    (dec(S("creature1_hurt_02", .7), .14), .54, 3)))
+boss(MC + "attack_glands", -10, None, lambda i: M((hp(S("vapeur_3", 1.4 * pick(VAR, i)), 500), 0, -2), (S("glu_01", 1.1), 0, 2), (S("slime_slime_05", .8), .04, 0), (dec(S("claque_02", .7), .2), 0, 0)))
+# Bond : elle se tasse (râle qui descend), les pattes grattent, la détente claque.
+boss(MC + "windup_pounce", -11, .88, lambda i: M((fade(bp(sweep(S("rugit_1", 1.0, 0, 1.0), 1.0, .6)[:n(.6)], 260, 5000), .01, .2), 0, -12), (seq(["griffe_1"], [.3, .45, .57], [-13, -12, -11], [.9, 1.0, 1.15], .1, 500), 0, 0),
+    (dec(S("claque_06", .8), .16), .68, 5), (dec(S("cuirtombe", .6), .16), .68, 5), (dec(S("slime_slime_07", 1.2), .15), .68, 9)))
+boss(MC + "attack_pounce", -10, None, lambda i: M((dec(S("boule_chute", .7 * pick(VAR, i)), .5), 0, -3), (dec(S("explosion_b", .8), .4), 0, 5), (dec(S("glu_04", .6), .3), 0, 0), (lp(S("explosion_a", .7), 300), 0, -1), (dec(S("roche_brise", .8), .4), .01, -3)))
 
 AS = "astrarique_"
 boss(AS + "windup_orbits", -11, 0.8, lambda i: seq(["cristal_1", "verre_01", "cristal_2"], [0, .2, .36, .49, .59, .67, .73], [0, -1, -1, 0, 0, 0, 1],
@@ -630,6 +649,18 @@ boss(AS + "attack_orbits", -10, None, lambda i: M((S("verrecasse_04", .7 * pick(
 boss(AS + "attack_pendulum", -10, None, lambda i: M((dec(S("cloche_1", .5), 1.6), 0, 0), (dec(S("fonte_10", .7), .8), 0, 0), (S("bambou_40", .6), 0, 0)), old="bos_astrarique_attack_pendulum_1")
 boss(AS + "attack_alignment", -10, None, lambda i: M((S("arcfoudre", .8 * pick(VAR, i), 0, .9), 0, 0), (dec(S("gong_1", .5), 1.4), 0, 0), (S("bizarre_02", .7), .02, -4)), old="bos_astrarique_attack_alignment_1")
 boss(AS + "attack_dial", -10, None, lambda i: M((dec(S("cloche_2", .56), 1.3), 0, 0), (dec(S("enclume_4", .7), .3), 0, -1), (S("verrecasse_01", .7), .03, -2)), old="bos_astrarique_attack_dial_1")
+# Périgée : trois lunes qui tombent de plus en plus bas, la dernière frôle. Face cachée : un souffle aspiré, l'œil bat deux fois.
+boss(AS + "windup_perigee", -11, .59, lambda i: M((seq(["fiole_01", "fiole_02", "fiole_05"], [0, .15, .29, .42], [-5, -4, -2, 4], [1.9, 1.5, 1.15, .85], .16, 300), 0, 0),
+    (swell(bp(sweep(fit(S("vent_1", 1.0, 1.0), 1.0), 1.5, .8)[:n(.5)], 400, 6000), 1.5), 0, -3)))
+boss(AS + "attack_perigee", -10, None, lambda i: M((dec(S("cristal_1", .55 * pick(VAR, i)), .7), 0, 0), (dec(S("objpierre_03", .6), .3), 0, 1), (hp(dec(S("fiole_03", .7), .4), 500), .01, -2)))
+boss(AS + "windup_dark_side", -11, .84, lambda i: M((swell(bp(rev(S("teleporte_02", .55, 0, .72)), 200, 6000), 2.2), 0, 0), (dec(S("coeur", 1.0, 0, .2), .2), .1, -4), (dec(S("coeur", 1.1, 0, .2), .2), .4, -2),
+    (dec(S("verre_06", .5), .16), .64, 3), (dec(S("laser_01", .7), .16), .64, 1)))
+boss(AS + "attack_dark_side", -10, None, lambda i: M((S("laser_01", .6 * pick(VAR, i)), 0, 1), (S("arcsol", .7, 0, .7), 0, 0), (dec(S("cloche_3", .4), 1.0), 0, -1), (hp(S("bizarre_01", .8), 400), .03, -4)))
+boss(AS + "strike_perigee", -14, None, lambda i: M((dec(S("cristal_2", .7 * pick([1.0, 1.122, 1.26], i)), .35), 0, 0), (dec(S("objpierre_02", .7), .15), 0, 0)), 3)
+boss(AS + "strike_dark_side", -11, None, lambda i: M((dec(S("laser_01", .75 * pick(VAR, i)), .5), 0, 0), (dec(S("arcfoudre", 1.1, 0, .4), .35), 0, -2), (dec(S("fonte_10", .8), .5), 0, -5)))
+# Écho : le pendule repasse à l'envers. Parallaxe : la garde se fêle entre les deux héros.
+boss(AS + "echo", -11, None, lambda i: M((swell(rev(S("cloche_3", .6, 0, .8)), 2), 0, 0), (dec(S("verrou_2", .5), .12), .8, 0), (dec(S("cloche_3", .6), .6), .8, -3)), 1)
+boss(AS + "parallax", -9, None, lambda i: M((S("verrebrise", .7), 0, 0), (dec(S("cloche_2", .75), .9), 0, -1), (dec(S("cloche_2", .79), .9), .04, -2), (S("bizarre_05", .7), .05, -4)), 1)
 
 GR = "grand_recycleur_"
 boss(GR + "windup_claws", -11, 0.8, lambda i: seq(["couteau_1", "lame_03", "couteau_2"], [0, .2, .4, .6], [0, 0, 1, 2], [.7, .75, .85, .95], .4, 300), old="bos_grand_recycleur_windup_claws_1")
@@ -645,6 +676,13 @@ boss(GR + "attack_cubes", -10, None, lambda i: M((dec(S("explosion_b", 1.0), .4)
 boss(GR + "attack_saws", -10, None, lambda i: M((bp(S("scie", 1.6, 0, 1.0), 300, 9000), 0, 0), (S("bambou_20", .7), 0, 0), (dec(S("tinte_3", .7), .3), 0, 0)), old="bos_grand_recycleur_attack_saws_1")
 boss(GR + "attack_magnet", -10, None, lambda i: M((S("aimant", .7), 0, 0), (rev(dec(S("metaltombe_2", .8), .8)), 0, 0), (dec(S("fonte_33", .9), .6), .55, 1)), old="bos_grand_recycleur_attack_magnet_1")
 boss(GR + "attack_meltdown", -9, None, lambda i: M((S("explosion_a", .8), 0, 0), (sat(S("feu_04", .6), 6), 0, 2), (S("vapeur_4", .5), .1, -2), (S("metaltombe_1", .6), .1, -4)), old="bos_grand_recycleur_attack_meltdown_1")
+# Ferraille : les plaques glissent et se cognent, puis l'aimant lâche. Remontage : un cliquet qui ralentit, la griffe se verrouille.
+boss(GR + "windup_scrap", -11, .59, lambda i: M((swell(bp(rev(S("metaltombe_2", .9, 0, .5)), 300, 7000), 1.2), 0, -2), (seq(["pieces_4", "couteau_3"], [0, .12, .22, .31], [-2, -3, -2, -1], [.8, .9, 1.0, 1.1], .1, 700), 0, 0),
+    (dec(S("aimant", 1.3), .15), .4, 5), (dec(S("fonte_2", .9), .15), .4, 3)))
+boss(GR + "attack_scrap", -10, None, lambda i: M((dec(S("metaltombe_2", .65 * pick(VAR, i)), .7), 0, -1), (dec(S("gamelle_1", .6), .4), 0, 3), (dec(S("fonte_33", .8), .4), 0, 2), (S("pieces_4", .7), .06, -4), (dec(S("explosion_a", 1.0), .3), 0, -3)))
+boss(GR + "windup_rebuild", -11, .79, lambda i: M((seq(["cle_01", "cle_02", "cle_04"], [0, .07, .15, .25, .37, .5], [-1] * 6, [1.1, 1.05, 1.0, .95, .9, .85], .07, 500), 0, 0), (bp(sweep(fit(S("treuil_2"), 1.0), 1.4, .8)[:n(.6)], 300, 5000), 0, -6),
+    (dec(S("metalsourd_06", .7), .16), .6, 9), (dec(S("verrou_2", .6), .12), .6, 9)))
+boss(GR + "attack_rebuild", -10, None, lambda i: M((dec(S("lame_01", .6 * pick(VAR, i)), .4), 0, -2), (dec(S("metalsourd_04", .6), .5), 0, 0), (dec(S("metalclaque", .9), .25), 0, 5), (dec(S("rochecasse_02", .7), .35), .0, -4), (dec(S("treuil_8", .8, .3, .5), .4), .08, -5)))
 
 PHASE = {
     "contremaitre": lambda: M((dec(S("fonte_27", .55), 2.0), 0, 0), (S("allumage", .7), .1, -3), (S("treuil_8", .7, .3, 1.8), .35, -5), (S("feu_03", .7), .5, -3)),

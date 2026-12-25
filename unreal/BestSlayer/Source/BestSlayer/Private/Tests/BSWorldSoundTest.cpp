@@ -346,7 +346,9 @@ BS_TEST(FBSWorldSoundBossTest, "BestSlayer.Audio.Danger.ChaqueGesteDeBossSonne")
 		{TEXT("mere_crachat"), TEXT("mortar")}, {TEXT("mere_crachat"), TEXT("gulp")}, {TEXT("mere_crachat"), TEXT("jet")}, {TEXT("mere_crachat"), TEXT("brood")},
 		{TEXT("astrarique"), TEXT("alignment")}, {TEXT("astrarique"), TEXT("pendulum")}, {TEXT("astrarique"), TEXT("orbits")}, {TEXT("astrarique"), TEXT("dial")},
 		{TEXT("grand_recycleur"), TEXT("claws")}, {TEXT("grand_recycleur"), TEXT("press")}, {TEXT("grand_recycleur"), TEXT("cubes")},
-		{TEXT("grand_recycleur"), TEXT("saws")}, {TEXT("grand_recycleur"), TEXT("magnet")}, {TEXT("grand_recycleur"), TEXT("meltdown")}};
+		{TEXT("grand_recycleur"), TEXT("saws")}, {TEXT("grand_recycleur"), TEXT("magnet")}, {TEXT("grand_recycleur"), TEXT("meltdown")},
+		{TEXT("contremaitre"), TEXT("purge")}, {TEXT("contremaitre"), TEXT("exhaust")}, {TEXT("mere_crachat"), TEXT("pustules")}, {TEXT("mere_crachat"), TEXT("glands")}, {TEXT("mere_crachat"), TEXT("pounce")},
+		{TEXT("grand_recycleur"), TEXT("scrap")}, {TEXT("grand_recycleur"), TEXT("rebuild")}, {TEXT("astrarique"), TEXT("perigee")}, {TEXT("astrarique"), TEXT("dark_side")}};
 	TArray<FString> Files;
 	for (const auto& G : Gestures)
 	{

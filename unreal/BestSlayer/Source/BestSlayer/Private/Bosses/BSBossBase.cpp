@@ -181,6 +181,7 @@ void ABSBossBase::StepBoss(float Dt)
 	{
 		return; // une riposte de héros l'a tué pendant un coup
 	}
+	LightGroundCalls();
 	UpdateShockwaves(Dt);
 	UpdatePhasePush(Dt);
 
@@ -254,7 +255,7 @@ void ABSBossBase::StepBoss(float Dt)
 	{
 		const float T = FMath::Clamp(static_cast<float>(StateTicks) / static_cast<float>(FMath::Max(WindupTicks, 1)), 0.f, 1.f);
 		WindupAmount = T;
-		SetGlow(FMath::Min(T * GlowRamp, 1.f));
+		SetGlow(FMath::Min(T * GlowRamp, 1.f), T);
 		if (bRiposte)
 		{
 			Face(RiposteFacing * 100.f, Dt); // la zone est figée : le corps s'aligne sur elle, jamais l'inverse
@@ -1086,8 +1087,27 @@ void ABSBossBase::ClearZones()
 	}
 }
 
-void ABSBossBase::SetGlow(float Amount)
+void ABSBossBase::LightGroundCalls()
 {
+	const bool bOther = State == EBSBossState::Windup || (GlowProgress > 0.f && GlowAttack.IsNone());
+	if (bOther || IsDead())
+	{
+		return; // sa préparation, ou un coup enchaîné, garde la lumière
+	}
+	const FBSBossZone* Lead = nullptr;
+	for (const FBSBossZone& Zone : Zones)
+	{
+		const FBSBossAttackData* Cfg = Boss.Attacks.Find(Zone.Attack);
+		if (Cfg && BSBossRiposteRules::KindOf(*Cfg) != EBSBossRiposte::None && (!Lead || Zone.Progress > Lead->Progress)) { Lead = &Zone; }
+	}
+	if (Lead) { SetGlow(FMath::Min(Lead->Progress * GlowRamp, 1.f), Lead->Progress, Lead->Attack); }
+	else if (!GlowAttack.IsNone()) { SetGlow(0.f); }
+}
+
+void ABSBossBase::SetGlow(float Amount, float Progress, FName For)
+{
+	GlowAttack = Amount > 0.f ? For : NAME_None;
+	GlowProgress = Amount > 0.f ? FMath::Clamp(Progress < 0.f ? Amount : Progress, 0.f, 1.f) : 0.f;
 	if (OverlayInstance)
 	{
 		OverlayInstance->SetScalarParameterValue(TEXT("Intensity"), Amount);

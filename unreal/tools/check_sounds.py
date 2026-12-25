@@ -36,6 +36,7 @@ BEAT_MAX = 0.12            # temps fort d'un geste de boss : écart maximal entr
 VOICE_SPAN = 5             # demi-tons : une prise de voix ne s'éloigne pas plus de la hauteur de son héros
 VOICE_TWIN = 0.6           # corrélation d'onde entre deux moments d'un même héros : au-delà, c'est la même prise
 VOICE_APART = 3            # demi-tons entre deux héros de tessiture voisine
+CLASH_LATE = 0.15          # choc d'une riposte de boss : son plus fort tombe au contact, pas après (s)
 PEAK_MAX = 0.99            # crête du fichier décodé
 
 fails, rows, cache = [], [], {}
@@ -254,6 +255,10 @@ for boss, block in bosses.items():
         c = np.cumsum(np.pad(D.K(x), (0, D.n(0.1))) ** 2)
         top = float(np.argmax(c[D.n(0.1):] - c[: -D.n(0.1)])) / D.SR
         need(top < a.get("windup", 1.0), f"{event} : le plus fort tombe à {top:.2f} s, après le coup ({a.get('windup')} s)")
+        clash = f"bos_{boss}_attack_{attack}"
+        if a.get("riposte") and clash in events:
+            for f in files_of(clash):
+                need(beat(measure(f)["x"]) <= CLASH_LATE, f"{f} : le choc tombe {beat(measure(f)['x']):.2f} s après le coup")
     for p, q in itertools.combinations(prints, 2):
         apart = float(np.sqrt(np.mean((prints[p] - prints[q]) ** 2)) / 2)
         rows.append(f"{boss} : {p} / {q}  écart {apart:.2f}")
@@ -326,7 +331,7 @@ def strings(v):
 played |= set(strings(over)) | set(strings({k: v for k, v in audio.items() if k != "events"}))
 for name in ("loot_items.json", "currencies.json", "arena_maps.json", "feedback.json"):
     played |= set(strings(tuned(name)))
-composed = r"pas_\w+|bos_\w+_(windup|attack|phase|death)\w*|telegraph_court_\w+|\w+_(coup|swing|impact|dash|finisher|thrust|plunge)|mus_(boss|phase|ultime)_\w+"
+composed = r"pas_\w+|bos_\w+_(windup|attack|strike|phase|death)\w*|telegraph_court_\w+|\w+_(coup|swing|impact|dash|finisher|thrust|plunge)|mus_(boss|phase|ultime)_\w+"
 for event in over["events"]:
     if event.startswith("_") or not isinstance(over["events"][event], dict):
         continue
