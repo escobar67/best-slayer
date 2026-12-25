@@ -61,7 +61,7 @@ def check_code(cfg, code, packed):
             for m in re.finditer(OUTSIDE, text):
                 out.append(f"{path}:{line(m.start())} {m.group(0)} : passer par BSGamePaths, sinon le jeu empaqueté ne trouve pas le fichier")
             for m in re.finditer(r'TEXT\("(\.\.(?:/[^"]*)?)"\)', text):
-                if not m.group(1).startswith("../../unreal/BestSlayer/Data/forge/"):
+                if not m.group(1).startswith(("../../unreal/BestSlayer/Data/forge/", "../../unreal/BestSlayer/Data/cards/")):
                     out.append(f"{path}:{line(m.start())} chemin « {m.group(1)} » qui remonte : passer par BSGamePaths::Asset")
         if re.search(READERS, text) and path not in cfg["lecteurs"]:
             out.append(f"{path}:{line(re.search(READERS, text).start())} nouvelle lecture de fichier : vérifier d'où vient le chemin, puis l'inscrire dans embarque.json > lecteurs")
@@ -123,10 +123,21 @@ def check_data(cfg, packed):
             shape = re.compile(re.escape("assets/" + value[len("res://assets/"):]).replace("%s", "[^/]+"))
             if not any(shape.fullmatch(k) for k in packed):
                 out.append(f"{where} nomme « {value} », absent du jeu empaqueté")
+        elif isinstance(value, str) and value.startswith("../../unreal/BestSlayer/") and value.endswith("/"):
+            if not any(k.startswith("projet/" + value[len("../../unreal/BestSlayer/"):]) for k in packed):
+                out.append(f"{where} nomme le dossier « {value} », vide dans le jeu empaqueté")
+        elif isinstance(value, str) and value.startswith("../../unreal/BestSlayer/") and "projet/" + value[len("../../unreal/BestSlayer/"):] not in packed:
+            out.append(f"{where} nomme « {value} », absent du jeu empaqueté")
 
     for path in [*(repo / "assets/data").rglob("*.json"), repo / "assets/ui/cards/card_art.json", repo / "assets/ui/maps/map_art.json",
                  repo / "assets/ui/credits.json", *(embarquer.PROJECT / "Data").rglob("*.json")]:
         walk(embarquer.load(path), path.relative_to(repo).as_posix())
+    # Chaque clé de la liste d'images d'Unreal a son fichier
+    art = embarquer.load(embarquer.PROJECT / "Data/reglages/ui/cards/card_art.json")
+    keys = {k for group in ("items", "renamed", "uniques", "mutators") for k in art[group].values()} | {"defaut", "puissance", "cadence", "vitalite", "armure", "canalisation", "recharge"}
+    for key in sorted(keys):
+        if f"projet/Data/cards/emblem_{key}.png" not in packed:
+            out.append(f"reglages/ui/cards/card_art.json : image « {key} » absente du jeu empaqueté")
     globs = {f"{r['racine']}:{m}" for r in cfg["fichiers"] for m in r["motifs"]}
     for name, pattern in cfg["chemins_calcules"].items():
         if not name.startswith("_") and pattern not in globs:

@@ -1,4 +1,6 @@
 #include "Tutorial/BSTutorialModel.h"
+
+#include "UI/BSCardArt.h"
 #include "UI/Menus/BSMenuDraw.h"
 
 namespace BSTutorialModelDetail
@@ -366,7 +368,7 @@ FString BSTutorial::Emblem(const FBSFlatJson& Art, const FString& Id, const FStr
 	{
 		Key = Art.TextOr(TEXT("fallback"), TEXT("defaut"));
 	}
-	return FString(TEXT("cards/emblem_")) + Key + FString(TEXT(".png"));
+	return BSCardArt::File(Art, Key);
 }
 
 TArray<FBSMenuPicked> BSTutorial::SampleCards(const FBSFlatJson& Loot, const FBSFlatJson& Art, const FString& HeroId, const TArray<FString>& Rarities)

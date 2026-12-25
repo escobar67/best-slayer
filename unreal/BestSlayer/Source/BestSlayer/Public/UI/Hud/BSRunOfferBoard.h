@@ -14,6 +14,8 @@
 struct FBSRunOfferExtra
 {
 	FString Emblem;
+	/** Fond peint derrière l'emblème, teinté à la rareté ; vide : fond uni. */
+	FString Ground;
 	TArray<FBSRunHudPreview> Previews;
 	/** « Puissance 2/3 → Bourreau » ; vide : l'objet ne sert aucune transformation. */
 	FString Progress;

@@ -1,6 +1,7 @@
 #include "UI/Hud/BSRunHudStats.h"
 
 #include "Progression/BSStatTools.h"
+#include "UI/BSCardArt.h"
 
 namespace BSRunHudStatsDetail
 {
@@ -211,17 +212,12 @@ FString BSRunHudFormat::Named(const FString& Template, const TArray<FString>& Pa
 
 // --- Emblèmes -------------------------------------------------------------------------------------------------------
 
-namespace BSRunHudArtDetail
-{
-	FString Path(const FString& Key) { return FString(TEXT("cards/emblem_")) + Key + FString(TEXT(".png")); }
-}
-
 TArray<FString> BSRunHudArt::AllEmblems(const FBSFlatJson& CardArt)
 {
 	TArray<FString> Out;
-	const auto Put = [&Out](const FString& Key) 
+	const auto Put = [&Out, &CardArt](const FString& Key)
 	{
-		const FString File = BSRunHudArtDetail::Path(Key);
+		const FString File = BSCardArt::File(CardArt, Key);
 		if (!Out.Contains(File)) { Out.Add(File); }
 	};
 	Put(CardArt.TextOr(TEXT("fallback"), TEXT("defaut")));
@@ -232,15 +228,17 @@ TArray<FString> BSRunHudArt::AllEmblems(const FBSFlatJson& CardArt)
 		if (Entry.bIsNumber) { continue; }
 		const bool bHero = Entry.Key.StartsWith(TEXT("heroes."));
 		if (bHero) { for (const FString& Piece : Kits) { Put(Entry.Text + FString(TEXT("_")) + Piece); } }
-		if (bHero || Entry.Key.StartsWith(TEXT("families.")) || Entry.Key.StartsWith(TEXT("items."))) { Put(Entry.Text); }
+		if (bHero || Entry.Key.StartsWith(TEXT("families.")) || Entry.Key.StartsWith(TEXT("items.")) || Entry.Key.StartsWith(TEXT("uniques."))) { Put(Entry.Text); }
 	}
+	const FString Ground = CardArt.TextOr(TEXT("ground"), FString());
+	if (!Ground.IsEmpty()) { Out.Add(Ground); }
 	return Out;
 }
 
 FString BSRunHudArt::Emblem(const FBSFlatJson& CardArt, const FBSItemDef& Item)
 {
-	using BSRunHudArtDetail::Path;
-	if (Item.IsUnique()) { return Path(CardArt.TextOr(TEXT("unique"), TEXT("unique"))); }
+	const auto Path = [&CardArt](const FString& Name) { return BSCardArt::File(CardArt, Name); };
+	if (Item.IsUnique()) { return BSCardArt::Unique(CardArt, Item.Name); }
 	FString Key;
 	if (CardArt.Text(FString(TEXT("items.")) + Item.Id, Key)) { return Path(Key); }
 	if (!Item.Hero.IsEmpty() && CardArt.Text(FString(TEXT("heroes.")) + Item.Hero, Key))

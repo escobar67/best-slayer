@@ -12,6 +12,8 @@ struct FBSMenuKitPiece
 	FString Label;
 	FString Name;
 	FString Text;
+	/** Emblème peint de la pièce, relatif à assets/ui. */
+	FString Art;
 };
 
 struct FBSMenuStatBar

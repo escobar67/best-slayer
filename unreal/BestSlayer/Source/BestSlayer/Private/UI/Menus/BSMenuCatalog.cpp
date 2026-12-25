@@ -1,5 +1,7 @@
 #include "UI/Menus/BSMenuCatalog.h"
 
+#include "UI/BSCardArt.h"
+
 namespace BSMenuCatalogDetail
 {
 	/** Illustration d'un héros : zones en pixels (hero_portraits.gd), fond relevé sur l'image. */
@@ -124,7 +126,7 @@ namespace BSMenuCatalogDetail
 			for (const FString& Piece : Pieces)
 			{
 				H.Kit.Add(FBSMenuKitPiece{Piece, Out.T(Path(TEXT("hero.kit"), Piece)), J.TextOr(Path(Piece, TEXT("name")), FString()),
-					Out.T(Path(TEXT("hero"), H.Id, Piece))});
+					Out.T(Path(TEXT("hero"), H.Id, Piece)), BSCardArt::File(Files.CardArt, H.Id + FString(TEXT("_")) + Piece)});
 			}
 			const int32 Combos = J.ArrayNum(TEXT("combo_help"));
 			for (int32 C = 0; C < Combos; ++C)
@@ -435,13 +437,13 @@ namespace BSMenuCatalogDetail
 			const FString Id = Files.Items.TextOr(Path(Row, TEXT("id")), FString());
 			const FString Emblem = Files.CardArt.TextOr(FString(TEXT("items.")) + Id, FString());
 			Out.HearthNotes.Add(FBSMenuHearthNote{FString(TEXT("carte:")) + Id, Files.Items.TextOr(Path(Row, TEXT("description")), FString()),
-				Emblem.IsEmpty() ? FString() : FString(TEXT("cards/emblem_")) + Emblem + FString(TEXT(".png"))});
+				Emblem.IsEmpty() ? FString() : BSCardArt::File(Files.CardArt, Emblem)});
 		}
 		for (const FString& Id : Children(Files.Mutators, TEXT("mutators")))
 		{
 			const FString Row = FString(TEXT("mutators.")) + Id;
 			const FString Text = Files.Mutators.TextOr(Path(Row, TEXT("desc")), FString());
-			Out.HearthNotes.Add(FBSMenuHearthNote{FString(TEXT("mutateur:")) + Id, Text, FString()});
+			Out.HearthNotes.Add(FBSMenuHearthNote{FString(TEXT("mutateur:")) + Id, Text, BSCardArt::Mutator(Files.CardArt, Id)});
 			const int32 Stamps = Files.Mutators.IntOr(Path(Row, TEXT("epreuve")), 0);
 			if (Stamps > 0) { Out.Trials.Add(FBSMenuTrial{Id, Files.Mutators.TextOr(Path(Row, TEXT("label")), Id), Text, Stamps, Files.Mutators.NumberOr(Path(Row, TEXT("hooks.no_lives")), 0.f) > 0.f}); }
 		}

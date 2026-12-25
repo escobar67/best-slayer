@@ -2,6 +2,7 @@
 
 #include "Progression/BSProgressionNum.h"
 #include "Progression/BSStatTools.h"
+#include "UI/BSCardArt.h"
 #include "UI/Menus/BSMenuTexts.h"
 
 namespace BSForgeSheetModelDetail
@@ -296,24 +297,16 @@ FBSForgeStatLine BSForgeSheetModel::Preview(const FBSItemStatMap& StatMap, const
 
 FString BSForgeSheetModel::ItemEmblem(const FBSFlatJson& CardArt, const FBSItemDef& Item)
 {
-	const FString Fallback = CardArt.TextOr(TEXT("fallback"), TEXT("defaut"));
-	FString Key;
-	if (Item.IsUnique())
+	if (Item.IsUnique()) { return BSCardArt::Unique(CardArt, Item.Name); }
+	FString Key = CardArt.TextOr(FString(TEXT("items.")) + Item.Id, FString());
+	if (Key.IsEmpty() && !Item.Hero.IsEmpty())
 	{
-		Key = CardArt.TextOr(TEXT("unique"), Fallback);
+		Key = CardArt.TextOr(FString(TEXT("heroes.")) + Item.Hero, FString());
+		if (!Key.IsEmpty() && CardArt.Texts(TEXT("hero_kits")).Contains(Item.Kit)) { Key = Key + FString(TEXT("_")) + Item.Kit; }
 	}
-	else
-	{
-		Key = CardArt.TextOr(FString(TEXT("items.")) + Item.Id, FString());
-		if (Key.IsEmpty() && !Item.Hero.IsEmpty())
-		{
-			Key = CardArt.TextOr(FString(TEXT("heroes.")) + Item.Hero, FString());
-			if (!Key.IsEmpty() && CardArt.Texts(TEXT("hero_kits")).Contains(Item.Kit)) { Key = Key + FString(TEXT("_")) + Item.Kit; }
-		}
-		if (Key.IsEmpty() && !Item.Family.IsEmpty()) { Key = CardArt.TextOr(FString(TEXT("families.")) + Item.Family, FString()); }
-		if (Key.IsEmpty()) { Key = Fallback; }
-	}
-	return FString(TEXT("cards/emblem_")) + Key + TEXT(".png");
+	if (Key.IsEmpty() && !Item.Family.IsEmpty()) { Key = CardArt.TextOr(FString(TEXT("families.")) + Item.Family, FString()); }
+	if (Key.IsEmpty()) { Key = CardArt.TextOr(TEXT("fallback"), TEXT("defaut")); }
+	return BSCardArt::File(CardArt, Key);
 }
 
 // --- Choix de la ligne et de l'objet montrés -------------------------------------------------------------------------
