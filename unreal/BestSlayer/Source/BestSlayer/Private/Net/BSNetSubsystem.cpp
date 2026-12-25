@@ -374,12 +374,13 @@ int32 UBSNetSubsystem::GetMySlot() const
 TArray<FString> UBSNetSubsystem::GetShareAddresses() const
 {
 	TArray<FString> Out;
-	TArray<FString> All = FBSNetUdpSocket::LocalAddresses();
-	if (!PortOpener.GetPublicAddress().IsEmpty()) { All.AddUnique(PortOpener.GetPublicAddress()); }
-	for (const FString& Address : All)
+	const auto Written = [this](const FString& Address, int32 Port) { return Port == Config.Port ? Address : Address + TEXT(":") + FString::FromInt(Port); };
+	const FString& Public = PortOpener.GetPublicAddress();
+	for (const FString& Address : FBSNetUdpSocket::LocalAddresses())
 	{
-		Out.Add(OpenPort == Config.Port ? Address : Address + TEXT(":") + FString::FromInt(OpenPort));
+		if (!(Address == Public)) { Out.Add(Written(Address, OpenPort)); }
 	}
+	if (!Public.IsEmpty()) { Out.Add(Written(Public, PortOpener.GetPublicPort())); } // la box peut avoir ouvert un autre port que celui du jeu
 	return Out;
 }
 
@@ -443,7 +444,7 @@ void UBSNetSubsystem::TakeDatagram(const FString& From, const TArray<uint8>& Byt
 	{
 		TArray<uint8> Reply;
 		if (HostSession->GetState() == EBSNetState::Offline) { return; } // salon fermé : il ne s'annonce plus
-		Finder->HostTake(From, Bytes, BSNetSessions::CardOf(HostSession->GetLobby(), Build, IsOnlineMatch(), TableSerial, CodesOf(Shares)), Now, Reply);
+		Finder->HostTake(From, Bytes, [this]() { return BSNetSessions::CardOf(HostSession->GetLobby(), Build, IsOnlineMatch(), TableSerial, CodesOf(Shares)); }, Now, Reply);
 		if (Reply.Num() > 0 && Socket.IsValid()) { Socket->SendTo(From, Reply); }
 		return;
 	}
@@ -1121,10 +1122,11 @@ void UBSNetSubsystem::PublishSession(UBSMenuSubsystem& Menus)
 		Facts.Nat = GetNat();
 	}
 	else if (GuestSession.IsValid()) { Facts.PingMs = GetPingMs(); }
-	if (Facts.State == EBSNetState::Offline && SearchSocket.IsValid())
+	if (Facts.State == EBSNetState::Offline)
 	{
-		Facts.bSearching = true;
-		Facts.Found = Finder->Found(NowMs());
+		// La reprise lit un billet sur le disque : elle ne dépend pas de la recherche de salons, qu'un pare-feu peut refuser
+		Facts.bSearching = SearchSocket.IsValid();
+		if (Facts.bSearching) { Facts.Found = Finder->Found(NowMs()); }
 		if (FPlatformTime::Seconds() - ResumeReadS >= 1.0)
 		{
 			ResumeReadS = FPlatformTime::Seconds();
