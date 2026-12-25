@@ -157,6 +157,12 @@ void UBSEliteComponent::BuildLabel(float HeadCm)
 void UBSEliteComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	const ABSEnemyBase* Self = Cast<ABSEnemyBase>(GetOwner());
+	if (Self && Self->HasLeft())
+	{
+		SetLabelShown(false); // il a cédé l'arène au boss : son nom ne flotte pas au-dessus d'un corps qui se défait
+		return;
+	}
 	if (!bBondsShown && (Worn.Has(BSEliteRules::Swapping) || Worn.Has(BSEliteRules::Leeching) || Worn.Has(BSEliteRules::Bracing)))
 	{
 		if (ABSVfxWorld* Vfx = ABSVfxWorld::Find(this))

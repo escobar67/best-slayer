@@ -2,6 +2,8 @@
 
 #include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
+#include "Components/LightComponent.h"
+#include "Components/MeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Data/BSGamePaths.h"
 #include "Engine/SkeletalMesh.h"
@@ -57,6 +59,41 @@ FVector FBSDissolveSkin::FrontOf(const USkeletalMeshComponent& Mesh, float Progr
 	const FVector Feet = Mesh.GetComponentLocation();
 	const FVector Top = TopBone.IsNone() ? Feet + FVector(0, 0, 100.0 * FallbackHeightM) : Mesh.GetBoneLocation(TopBone);
 	return Feet + (Top - Feet) * static_cast<double>(SharedLook().FrontAt(Progress));
+}
+
+void FBSDissolveParts::Follow(const AActor& Owner, const USkeletalMeshComponent& Body, const FBSDissolveSkin& Skin, float Progress, float Size)
+{
+	if (!bKnown)
+	{
+		bKnown = true;
+		const FVector Feet = Body.GetComponentLocation();
+		const FVector Axis = Skin.FrontOf(Body, 0.f) - Feet;
+		const auto HeightOf = [&Feet, &Axis](const USceneComponent& Part)
+		{
+			return static_cast<float>(FVector::DotProduct(Part.GetComponentLocation() - Feet, Axis) / FMath::Max(Axis.SizeSquared(), 1.0));
+		};
+		Owner.ForEachComponent<USceneComponent>(false, [this, &Body, &HeightOf](USceneComponent* Part)
+		{
+			ULightComponent* Light = Cast<ULightComponent>(Part);
+			UMeshComponent* Piece = Cast<UMeshComponent>(Part); // ni capsule, ni étiquette
+			if (!Part->IsVisible() || Part == &Body) { return; }
+			if (Light) { Lights.Add({Light, Light->Intensity, HeightOf(*Part)}); }
+			else if (Piece) { Pieces.Add({Piece, Part->GetRelativeScale3D(), HeightOf(*Part)}); }
+		});
+	}
+	const FBSDissolveLook& Look = FBSDissolveSkin::SharedLook();
+	for (const FLit& One : Lights)
+	{
+		if (ULightComponent* Light = One.Light.Get()) { Light->SetIntensity(One.Power * Look.PartLeft(Progress, One.Height) * FMath::Clamp(Size, 0.f, 1.f)); }
+	}
+	for (const FWorn& One : Pieces)
+	{
+		UPrimitiveComponent* Piece = One.Piece.Get();
+		if (!Piece) { continue; }
+		const float Left = Look.PartLeft(Progress, One.Height);
+		Piece->SetVisibility(Left > 0.02f);
+		Piece->SetRelativeScale3D(One.Scale * static_cast<double>(FMath::Max(Left, 0.02f)));
+	}
 }
 
 void FBSDissolveBreath::Tick(AActor& Owner, const USkeletalMeshComponent& Body, const FBSDissolveLook& Look, const FLinearColor& Tint, float Progress, const FBSDissolveSkin* Skin)
