@@ -3,3 +3,5 @@
 Private/Tests/BSLangueTest.cpp
 # Code de salon dicté : un mot par lettre, dans la langue du joueur
 Private/Net/BSNetCode.cpp
+Private/Net/BSNetHandshake.cpp
+Private/Net/BSNetWire.cpp
