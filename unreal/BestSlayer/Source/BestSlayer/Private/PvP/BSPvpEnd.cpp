@@ -305,14 +305,17 @@ void FBSPvpEndScreen::DrawTeam(IBSPvpCanvas& C, const FBSMenuRect& R, int32 Side
 	if (T.Fanal > 0.f) { C.RectV(FBSMenuRect{X, Y, W * T.Fanal, Cfg.GaugeH}, Tone, BSPvpDraw::Mix(Tone, IronDark, 0.35f)); }
 	Y += Cfg.GaugeH + Gap * 2.f;
 	const float LabelH = Cfg.LabelPx * Line;
-	const auto ColX = [&](int32 Col) { return R.Right() - Pad - (Cfg.ColW + Cfg.ColGapPx) * static_cast<float>(FBSPvpEndPlayer::Columns - Col) + Cfg.ColGapPx; };
+	// Panneau étroit (4:3) : les colonnes de chiffres se serrent pour laisser au nom de quoi tenir entier
+	constexpr float NameLeast = 190.f;
+	const float ColW = FMath::Min(Cfg.ColW, (W - NameLeast) / static_cast<float>(FBSPvpEndPlayer::Columns) - Cfg.ColGapPx);
+	const auto ColX = [&](int32 Col) { return R.Right() - Pad - (ColW + Cfg.ColGapPx) * static_cast<float>(FBSPvpEndPlayer::Columns - Col) + Cfg.ColGapPx; };
 	for (int32 Col = 0; Col < FBSPvpEndPlayer::Columns; ++Col)
 	{
 		FString A;
 		FString B;
 		Split(Texts->Get(ColumnKey(Col)), A, B);
-		C.Text(ColX(Col), Y, A, EBSMenuFont::Body, Cfg.LabelPx, InkDim, EBSMenuAlign::Right, Cfg.ColW);
-		C.Text(ColX(Col), Y + LabelH, B, EBSMenuFont::Body, Cfg.LabelPx, InkDim, EBSMenuAlign::Right, Cfg.ColW);
+		C.Text(ColX(Col), Y, A, EBSMenuFont::Body, Cfg.LabelPx, InkDim, EBSMenuAlign::Right, ColW);
+		C.Text(ColX(Col), Y + LabelH, B, EBSMenuFont::Body, Cfg.LabelPx, InkDim, EBSMenuAlign::Right, ColW);
 	}
 	Y += LabelH * 2.f;
 	for (const FBSPvpEndPlayer& P : T.Players)
@@ -323,16 +326,20 @@ void FBSPvpEndScreen::DrawTeam(IBSPvpCanvas& C, const FBSMenuRect& R, int32 Side
 		const float H = RowH(P);
 		if (P.bLocal) { C.RectH(FBSMenuRect{X - 8.f, Y - 3.f, W + 16.f, H + 6.f}, Ink.WithA(0.09f), Ink.WithA(0.02f)); }
 		const FBSMenuColor Color = P.bLocal ? Ink : Ink.WithA(0.82f);
-		// Trop long (écran 4:3) : le nom entier, plus petit ; sous 16 px, ses premiers mots
-		const float NameRoom = ColX(0) - X;
-		const float NamePx = FMath::Clamp(Cfg.RowPx * NameRoom / FMath::Max(C.TextWidth(P.Name, EBSMenuFont::Label, Cfg.RowPx), 1.f), 16.f, Cfg.RowPx);
-		const TArray<FString> Name = BSPvpDraw::Wrap(C, EBSMenuFont::Label, P.Name, NamePx, NameRoom);
-		C.Text(X, Y + (Cfg.RowPx - NamePx) * 0.8f, BSPvpDraw::Fit(C, EBSMenuFont::Label, Name.Num() > 0 ? Name[0] : P.Name, NamePx, NameRoom), EBSMenuFont::Label, NamePx, Color);
-		C.Text(X, Y + Cfg.RowPx * Line, Who(P), EBSMenuFont::Body, Cfg.LabelPx, InkDim);
+		// Trop long (écran 4:3) : le nom entier sur deux lignes, et « Toi » ou « Bot » à sa suite ; il ne perd jamais un mot
+		const float NameRoom = ColX(0) - X - 8.f;
+		const TArray<FString> Name = BSPvpDraw::Wrap(C, EBSMenuFont::Label, P.Name, Cfg.RowPx, NameRoom);
+		const bool bTwo = Name.Num() > 1;
+		const float NamePx = bTwo ? FMath::Min(Cfg.RowPx, 20.f) : Cfg.RowPx;
+		C.Text(X, Y, BSPvpDraw::Fit(C, EBSMenuFont::Label, Name.Num() > 0 ? Name[0] : P.Name, NamePx, NameRoom), EBSMenuFont::Label, NamePx, Color);
+		if (bTwo) { C.Text(X, Y + NamePx * Line, BSPvpDraw::Fit(C, EBSMenuFont::Label, Name[1], NamePx, NameRoom), EBSMenuFont::Label, NamePx, Color); }
+		const FString Tag = Who(P);
+		const float TagX = bTwo ? C.TextWidth(Name[1], EBSMenuFont::Label, NamePx) + 10.f : 0.f;
+		C.Text(X + TagX, Y + (bTwo ? NamePx * Line + (NamePx - Cfg.LabelPx) * 0.8f : Cfg.RowPx * Line), Tag, EBSMenuFont::Body, Cfg.LabelPx, InkDim);
 		for (int32 Col = 0; Col < FBSPvpEndPlayer::Columns; ++Col)
 		{
 			C.Text(ColX(Col), Y + (H - Cfg.RowPx * Line) * 0.5f, BSMenuFormat::GroupDigits(P.Values[Col]), P.bBest[Col] ? EBSMenuFont::Number : EBSMenuFont::Label, Cfg.RowPx,
-				P.bBest[Col] ? GoldLight : Color, EBSMenuAlign::Right, Cfg.ColW);
+				P.bBest[Col] ? GoldLight : Color, EBSMenuAlign::Right, ColW);
 		}
 		Y += H;
 	}
@@ -368,7 +375,8 @@ void FBSPvpEndScreen::DrawHeading(IBSPvpCanvas& C, const FPlaces& P, float K) co
 	const float Px = Cfg.TitlePx * FMath::Min(P.TitleW / FMath::Max(C.DrawnWidth(Title, EBSMenuFont::Title, Cfg.TitlePx), 1.f), 1.f);
 	const float Block = Px * 1.2f + Cfg.GapPx * 2.f + 1.f + Cfg.ReasonPx * Line * static_cast<float>(Lines.Num()) + Cfg.GapPx * 0.5f + Cfg.LabelPx * Line;
 	float Y = (P.Panels - Block) * 0.5f;
-	C.Halo(FBSMenuPoint{P.Left + P.TitleW * 0.45f, Y + Px * 0.6f}, 420.f, TitleColor.WithA(0.1f));
+	// Sous 0,1 d'opacité, la lueur du titre ne compte pas comme une plaque : elle n'empêche plus « Fanal 62 % » de grandir
+	C.Halo(FBSMenuPoint{P.Left + P.TitleW * 0.45f, Y + Px * 0.6f}, 420.f, TitleColor.WithA(0.095f));
 	C.SetLayer(K, Cfg.TitleRisePx * (1.f - K));
 	C.Text(P.Left, Y, Title, EBSMenuFont::Title, Px, TitleColor);
 	C.SetLayer(K, 0.f);

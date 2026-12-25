@@ -335,6 +335,7 @@ int32 FBSTextFit::Solve()
 		}
 	}
 	// 3. Une même colonne ou une même rangée garde une même taille : la plus petite retenue
+	const auto Figure = [](const FLine& L) { return L.MaxLines <= 0 && !L.Text.IsEmpty() && (*L.Text)[0] >= '0' && (*L.Text)[0] <= '9'; };
 	for (bool bMoved = true; bMoved;)
 	{
 		bMoved = false;
@@ -345,9 +346,12 @@ int32 FBSTextFit::Solve()
 			{
 				const FLine& A = Lines[I];
 				const FLine& B = Lines[J];
+				// Un tableau de chiffres : toutes ses cases à la même taille, la meilleure valeur en gras comprise
+				const bool bFigures = I != J && !Quiet(B) && Figure(A) && Figure(B) && FMath::Abs(A.Style.Px - B.Style.Px) < 0.1f
+					&& A.Style.Align == EBSMenuAlign::Right && B.Style.Align == EBSMenuAlign::Right && (FMath::Abs(A.X - B.X) < 2.f || FMath::Abs(A.Y - B.Y) < 1.f);
 				const bool bKin = I != J && !Quiet(B) && A.Style.Font == B.Style.Font && FMath::Abs(A.Style.Px - B.Style.Px) < 0.1f
 					&& A.Style.Align == B.Style.Align && (FMath::Abs(A.X - B.X) < 2.f || (A.Style.Align != EBSMenuAlign::Right && FMath::Abs(A.Y - B.Y) < 1.f));
-				if (bKin && B.K < A.K - 0.001f && A.K > 1.f)
+				if ((bKin || bFigures) && B.K < A.K - 0.001f && A.K > 1.f)
 				{
 					Lay(Lines[I], FMath::Max(B.K, 1.f));
 					bMoved = true;

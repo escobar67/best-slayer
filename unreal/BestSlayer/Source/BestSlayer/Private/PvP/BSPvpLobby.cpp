@@ -1,5 +1,6 @@
 #include "PvP/BSPvpLobby.h"
 
+#include "UI/BSComfort.h"
 #include "UI/Menus/BSMenuDraw.h"
 #include "UI/Menus/BSKeyGlyph.h"
 
@@ -14,7 +15,9 @@ namespace BSPvpLobbyImpl
 	constexpr float FlagH = 306.f;
 	constexpr float FlagStep = 330.f;
 	constexpr float FlagHead = 210.f;
-	float FlagW(float W) { return W < 1600.f ? 404.f : 468.f; }
+	/** Part gagnée par une aide quand le joueur agrandit les textes : elle garde sa marge à droite. */
+	float HintGrown(float Px) { return BSComfort::Grown(Px, BSComfort::Get().TextScale) / Px; }
+	float FlagW(float W) { return W < 1600.f ? 484.f : 504.f; }
 	/** Pastille d'un héros dans la bande de choix. */
 	constexpr float FlagFace = 40.f;
 
@@ -318,7 +321,7 @@ FBSMenuRect FBSPvpLobby::FuseRect(float W) const
 FBSMenuRect FBSPvpLobby::BackRect(const IBSPvpCanvas& C) const
 {
 	const float Cap = BSPvpDraw::KeycapWidth(C, Texts->Get(bPad ? TEXT("end.pad_hub") : TEXT("end.key_hub")), 16.f);
-	const float W = Cap + 10.f + C.TextWidth(Texts->Get(TEXT("menu.back")), EBSMenuFont::Body, Cfg.LabelPx);
+	const float W = Cap + 10.f + C.TextWidth(Texts->Get(TEXT("menu.back")), EBSMenuFont::Body, Cfg.LabelPx) * BSPvpLobbyImpl::HintGrown(Cfg.LabelPx);
 	return FBSMenuRect{C.Width() - Cfg.MarginPx - W, IBSPvpCanvas::Height - 52.f, W, 32.f};
 }
 
@@ -349,8 +352,8 @@ void FBSPvpLobby::DrawPlate(IBSPvpCanvas& C, int32 Item) const
 	const float Strip = FlagFace * static_cast<float>(List.Num()) + 5.f * static_cast<float>(FMath::Max(List.Num() - 1, 0));
 	const float ArtW = R.W * 0.47f;
 	const float ArtMid = bRight ? R.Right() - ArtW * 0.5f : R.X + ArtW * 0.5f;
-	const float SayW = R.W - ArtW - 42.f;
-	const float SayX = bRight ? R.X + 40.f : R.Right() - 40.f - SayW; // le tissu commence à une trentaine de pixels de sa barre
+	const float SayW = R.W - ArtW - 54.f;
+	const float SayX = bRight ? R.X + 48.f : R.Right() - 48.f - SayW; // le tissu commence à une trentaine de pixels de sa barre
 	const EBSMenuAlign Align = bRight ? EBSMenuAlign::Right : EBSMenuAlign::Left;
 	const float At = bRight ? SayX + SayW : SayX;
 	BSPvpDraw::OnMenus(C, [&](IBSMenuCanvas& Menu)
@@ -367,17 +370,25 @@ void FBSPvpLobby::DrawPlate(IBSPvpCanvas& C, int32 Item) const
 		}
 		else { Menu.Text(ArtMid, R.Y + 198.f, FString(TEXT("?")), BSMenuDraw::Title(170.f, BSPvpDraw::Mix(Accent, White, 0.4f).WithA(0.8f)).Aligned(EBSMenuAlign::Center)); }
 		// Le tissu s'assombrit sous les mots, du bon côté seulement
-		const FBSMenuColor Dark = Black.WithA(0.5f);
-		const FBSMenuRect Shade{bRight ? R.X + R.W * 0.05f : R.X + ArtW - 40.f, R.Y + 14.f, R.W * 0.95f - ArtW + 40.f, R.H - 62.f};
-		if (bRight) { Menu.Gradient(Shade, true, {{0.f, Dark}, {0.7f, Dark}, {1.f, Dark.WithA(0.f)}}); }
-		else { Menu.Gradient(Shade, true, {{0.f, Dark.WithA(0.f)}, {0.3f, Dark}, {1.f, Dark}}); }
+		const FBSMenuColor Dark = Black.WithA(0.4f);
+		// Ses bords retiennent aussi un texte agrandi : il reste sur le tissu. Le plein commence avant la première lettre, sinon un mot court se
+		// croirait enfermé dans le fondu et garderait sa petite taille
+		const float ShadeW = R.W - ArtW;
+		const FBSMenuRect Shade{bRight ? R.X + 30.f : R.Right() - 30.f - ShadeW, R.Y + 14.f, ShadeW, R.H - 62.f};
+		if (bRight) { Menu.Gradient(Shade, true, {{0.f, Dark.WithA(0.f)}, {0.05f, Dark}, {0.88f, Dark}, {1.f, Dark.WithA(0.f)}}); }
+		else { Menu.Gradient(Shade, true, {{0.f, Dark.WithA(0.f)}, {0.12f, Dark}, {0.95f, Dark}, {1.f, Dark.WithA(0.f)}}); }
 		const FBSMenuTextStyle Small = BSMenuDraw::Body(20.f, Ink).Aligned(Align);
-		Menu.TextFit(At, R.Y + 54.f, SayW, Texts->Get(bLocal ? TEXT("pvp.lobby.you") : (bRight ? TEXT("pvp.lobby.enemy_bot") : TEXT("pvp.lobby.ally_bot"))), Small, 18.f);
-		const FBSMenuTextStyle Name = BSMenuDraw::Title(36.f, White).Aligned(Align);
-		const TArray<FString> Rows = Menu.Wrap(Card != nullptr ? Card->Name : Texts->Get(TEXT("pvp.lobby.random")), Name, SayW);
-		float Y = R.Y + 96.f;
+		// Textes agrandis : chaque ligne prend sa place, et la règle du héros passe à la ligne plutôt que de quitter le tissu
+		const float Big = HintGrown(20.f);
+		Menu.TextFit(At, R.Y + 50.f, SayW, Texts->Get(bLocal ? TEXT("pvp.lobby.you") : (bRight ? TEXT("pvp.lobby.enemy_bot") : TEXT("pvp.lobby.ally_bot"))), Small, 18.f);
+		const FString Told = Card != nullptr ? Card->Name : Texts->Get(TEXT("pvp.lobby.random"));
+		FBSMenuTextStyle Name = BSMenuDraw::Title(36.f, White).Aligned(Align);
+		// Un nom long se resserre pour tenir entier sur deux lignes, il ne perd jamais son dernier mot
+		while (Name.Px > 26.f && Menu.Wrap(Told, Name, SayW).Num() > 2) { Name.Px -= 1.f; }
+		const TArray<FString> Rows = Menu.Wrap(Told, Name, SayW);
+		float Y = R.Y + 92.f + 12.f * (Big - 1.f);
 		for (int32 I = 0; I < Rows.Num() && I < 2; ++I, Y += 37.f) { Menu.TextFit(At, Y, SayW, Rows[I], Name, 24.f); }
-		(void)Menu.Paragraph(At, Y - 5.f, SayW, Card != nullptr ? Card->Role : Texts->Get(TEXT("pvp.lobby.random_role")), Small, 25.f, 2);
+		(void)Menu.Paragraph(At, Y - 5.f + 16.f * (Big - 1.f), SayW / Big, Card != nullptr ? Card->Role : Texts->Get(TEXT("pvp.lobby.random_role")), Small, 25.f * Big, 2);
 	});
 	if (!bOn) { return; }
 	// Deux chevrons aux bords du tissu : gauche et droite changent de héros
@@ -501,7 +512,7 @@ void FBSPvpLobby::Draw(IBSPvpCanvas& C) const
 	const float Kw = BSPvpDraw::Keycap(C, Back.X, Back.Y + CapY, Texts->Get(bPad ? TEXT("end.pad_hub") : TEXT("end.key_hub")), 16.f, Pal, 1.f, bBack ? &Ink : nullptr);
 	C.Text(Back.X + Kw + 10.f, Back.Y + TextY, Texts->Get(TEXT("menu.back")), EBSMenuFont::Body, Cfg.LabelPx, bBack ? Ink : Ink.WithA(0.82f));
 	const FString Swap = Texts->Get(TEXT("pvp.lobby.hint_hero"));
-	const float SwapX = W - M - C.TextWidth(Swap, EBSMenuFont::Body, Cfg.LabelPx);
+	const float SwapX = W - M - C.TextWidth(Swap, EBSMenuFont::Body, Cfg.LabelPx) * HintGrown(Cfg.LabelPx);
 	const float RowY = Back.Y - 38.f;
 	C.Text(SwapX, RowY + TextY, Swap, EBSMenuFont::Body, Cfg.LabelPx, Ink.WithA(0.82f));
 	// Deux flèches dessinées : les polices du jeu n'ont pas ce signe
