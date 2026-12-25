@@ -8,3 +8,4 @@ Private/Animation/BSBodyPose.cpp
 Private/Animation/BSBossGesture.cpp
 Private/Animation/BSStrikeGlow.cpp
 Private/Tests/BSBodyTest.cpp
+Private/Tests/BSBestiaryBodyTest.cpp

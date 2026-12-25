@@ -892,8 +892,9 @@ BS_TEST(FBSMenusPassageTest, "BestSlayer.Menus.Passage")
 	// La Frappe au rebond s'explique au chargement, en un coup d'œil, et aucune astuce n'affiche sa clé
 	BS_EQ("astuce du rebond, tirée dès que le réglage d'Unreal l'ajoute", BSMenuLoading::QuickTip(Full().Texts, BSMenuLoading::ReboundTip, BSMenuLoading::ReboundTip - 1), BSMenuLoading::ReboundTip);
 	BS_EQ("astuce du verrouillage, courte aussi", BSMenuLoading::QuickTip(Full().Texts, BSMenuLoading::LockTip, BSMenuLoading::LockTip - 1), BSMenuLoading::LockTip);
-	for (int32 No = 1; No <= BSMenuLoading::LockTip; ++No)
+	for (int32 No = 1; No <= BSMenuLoading::LastTip; ++No)
 	{
+		BS_TRUE("astuce des ennemis lisible d'un coup d'œil", No < BSMenuLoading::FoeTip || BSMenuLoading::TipLine(Full().Texts, TEXT("tip"), No).Len() <= 80);
 		BS_FALSE("texte, pas une clé", BSMenuLoading::TipLine(Full().Texts, TEXT("tip"), No).StartsWith(TEXT("loading.")) || BSMenuLoading::TipLine(Full().Texts, TEXT("quip"), No).StartsWith(TEXT("loading.")));
 	}
 

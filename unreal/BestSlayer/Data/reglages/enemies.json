@@ -1,6 +1,9 @@
 {
-	"_doc": "Réglages d'Unreal : prise de coup, deuxième attaque des sept types (vagues 9 à 18), quatre affixes d'Élite. Distances en m, vitesses en m/s. Le déroulé est dans Enemies/BSLateAttack.h.",
+	"_doc": "Réglages d'Unreal : prise de coup, deuxième attaque des sept types (vagues 9 à 18), trois types nouveaux (arpenteur, bourdon, glaneur : Enemies/BSBestiaryBrains.h), quatre affixes d'Élite. Distances en m, vitesses en m/s. Le déroulé est dans Enemies/BSLateAttack.h.",
 	"_nouveau": [
+		"look.types.arpenteur",
+		"look.types.bourdon",
+		"look.types.glaneur",
 		"ai.hit_reaction",
 		"ai.poise",
 		"types.faucheur.late_attack",
@@ -11,6 +14,9 @@
 		"types.volant.late_attack",
 		"types.soigneur.late_attack",
 		"types.tank.poise",
+		"types.arpenteur",
+		"types.bourdon",
+		"types.glaneur",
 		"elite.affixes.permutant",
 		"elite.affixes.remanent",
 		"elite.affixes.parasite",
@@ -50,6 +56,14 @@
 			"break_s": 1.5,
 			"elite_break_s": 1.1,
 			"lock_s": 3.0
+		}
+	},
+	"look": {
+		"_doc": "Lu par setup_materials.py seulement. Leurs cartes sont déjà ternes : moins de désaturation que les modèles d'origine, fer un peu plus clair.",
+		"types": {
+			"arpenteur": {"saturation": 0.8, "tint": "#E4E6EA", "brightness": 1.2},
+			"bourdon": {"saturation": 0.85, "tint": "#E8E4DE", "brightness": 1.1},
+			"glaneur": {"saturation": 0.85, "tint": "#E8E4DE", "brightness": 1.22}
 		}
 	},
 	"types": {
@@ -203,6 +217,197 @@
 				"snap_length": 13.0,
 				"rehit": 0.8
 			}
+		},
+		"arpenteur": {
+			"_doc": "Il mesure les esquives : une entaille de Faille s'ouvre sur le tracé exact de la dernière, et blesse aussi la horde. Sans esquive pendant idle_time s, il pointe le héros.",
+			"health": 34,
+			"speed": 3.4,
+			"damage": 16,
+			"armor": 0,
+			"knockback_resist": 0.1,
+			"xp": 3,
+			"cost": 2.0,
+			"damage_type": "faille",
+			"min_distance": 6.0,
+			"max_distance": 10.5,
+			"leash_radius": 17.0,
+			"sight": 14.0,
+			"dash_min": 1.5,
+			"dash_memory": 0.45,
+			"trace_pad": 0.4,
+			"attack_cooldown": 2.2,
+			"first_attack_delay": 1.2,
+			"idle_time": 5.0,
+			"elite_foe_share": 0.25,
+			"moves": {
+				"trace": {
+					"windup": 0.75,
+					"active": 0.15,
+					"recover": 0.6,
+					"range": 14.0,
+					"width": 1.1,
+					"damage_mult": 1.0,
+					"knockback": 5.0,
+					"foe_share": 0.4
+				},
+				"point": {
+					"windup": 0.85,
+					"lock_share": 0.6,
+					"active": 0.15,
+					"recover": 0.9,
+					"range": 11.0,
+					"near": 0.8,
+					"far": 13.0,
+					"width": 0.7,
+					"damage_mult": 1.0,
+					"knockback": 5.0,
+					"foe_share": 0.4
+				}
+			},
+			"resist": {"foudre": -0.25},
+			"elite_mods": {"windup_mult": 1.0, "width_mult": 1.15, "zones_bonus": 1}
+		},
+		"bourdon": {
+			"_doc": "Cloche de fonderie. Chaque coup la fait monter ; au cinquième, la note part en cône : elle blesse et repousse le héros, elle étourdit la horde. Se taire silence s l'apaise, et le premier geste dans le silence porte silent_mult fois plus, sur toutes ses touches ; zones posées, échos et objets usent la cloche sans sonner ni gagner ce bonus.",
+			"health": 120,
+			"speed": 2.9,
+			"damage": 18,
+			"armor": 10,
+			"knockback_resist": 0.4,
+			"xp": 6,
+			"cost": 3.5,
+			"damage_type": "physique",
+			"stop_distance": 1.5,
+			"attack_cooldown": 1.1,
+			"elite_foe_share": 0.25,
+			"moves": {
+				"gauge": {
+					"hits": 5,
+					"hits_per_hero": 2,
+					"crowd_time": 3.0,
+					"min_gap": 0.12,
+					"silence": 0.8,
+					"silent_mult": 2.5,
+					"note_share": 0.45,
+					"brace": 0.2,
+					"gesture_gap": 0.45,
+					"skill_gap": 2.4,
+					"gestures": {
+						"_doc": "Étiquette du coup d'un kit : 1 balayage, 2 élan, 3 air, 4 compétence, 5 ultime. Un geste = une note, même en foule. Absente (zones posées, braises, échos, objets) : elle ne sonne pas.",
+						"combo": 1,
+						"finisher": 1,
+						"moulinet": 1,
+						"dash_attack": 2,
+						"breche_belier": 2,
+						"belier_blinde": 2,
+						"estoc_charge": 2,
+						"estoc_devorant": 2,
+						"elan": 2,
+						"plunge": 3,
+						"lame_montante": 3,
+						"envol_braise": 3,
+						"faille_ligne": 3,
+						"ancre_rempart": 3,
+						"poussee": 3,
+						"pique": 3,
+						"blade": 4,
+						"eventail": 4,
+						"aller": 4,
+						"retour": 4,
+						"retour_marque": 4,
+						"remparts": 4,
+						"remparts_charges": 4,
+						"blade_ult": 5,
+						"couronne": 5,
+						"appui": 5,
+						"point_zero": 5,
+						"citadelle": 5
+					}
+				},
+				"swing": {
+					"windup": 0.7,
+					"lock_share": 0.65,
+					"active": 0.15,
+					"recover": 0.8,
+					"range": 2.5,
+					"far": 2.8,
+					"half_angle": 50.0,
+					"damage_mult": 1.0,
+					"knockback": 9.0
+				},
+				"overload": {
+					"windup": 0.75,
+					"lock_share": 0.55,
+					"active": 0.2,
+					"recover": 1.6,
+					"far": 6.0,
+					"half_angle": 50.0,
+					"damage_mult": 1.4,
+					"knockback": 11.0,
+					"foe_share": 0.3,
+					"foe_stun": 1.3
+				}
+			},
+			"resist": {"physique": 0.1, "foudre": -0.2},
+			"elite_mods": {"windup_mult": 1.0, "radius_mult": 1.2, "targets_bonus": 2}
+		},
+		"glaneur": {
+			"_doc": "Il ramasse ce que la horde laisse en mourant près de lui (moves.load). Chargé, il pare devant et déverse sa hotte sur le héros ; le frapper dans le dos la renverse sur ses voisins.",
+			"health": 45,
+			"speed": 3.4,
+			"damage": 15,
+			"armor": 0,
+			"knockback_resist": 0.15,
+			"xp": 3,
+			"cost": 2.0,
+			"damage_type": "physique",
+			"min_distance": 4.2,
+			"max_distance": 6.5,
+			"leash_radius": 17.0,
+			"stop_distance": 1.3,
+			"attack_cooldown": 1.4,
+			"elite_foe_share": 0.25,
+			"moves": {
+				"load": {
+					"reach": 9.0,
+					"flight": 0.7,
+					"interval": 0.35,
+					"dump_from": 3,
+					"far_per_scrap": 0.8,
+					"damage_per_scrap": 0.2,
+					"guard_per_scrap": 0.1,
+					"guard_half_angle": 70.0,
+					"back_mult": 1.25,
+					"topple_stun": 1.4,
+					"spill_radius": 2.8,
+					"spill_share": 0.09,
+					"spill_cap": 0.35
+				},
+				"hook": {
+					"windup": 0.6,
+					"lock_share": 0.65,
+					"active": 0.15,
+					"recover": 0.7,
+					"range": 2.2,
+					"far": 2.5,
+					"half_angle": 40.0,
+					"damage_mult": 0.8,
+					"knockback": 6.0
+				},
+				"dump": {
+					"windup": 0.95,
+					"lock_share": 0.6,
+					"active": 0.2,
+					"recover": 1.2,
+					"near": 0.6,
+					"far": 4.0,
+					"width": 1.8,
+					"damage_mult": 1.0,
+					"knockback": 9.0
+				}
+			},
+			"resist": {"feu": -0.2},
+			"elite_mods": {"windup_mult": 1.0, "width_mult": 1.2}
 		}
 	},
 	"elite": {

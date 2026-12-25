@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Enemies/BSBestiaryBrains.h"
 #include "Enemies/BSEnemyBrains.h"
 #include "Enemies/BSEnemySpecialBrains.h"
 #include "Enemies/BSLateAttack.h"
@@ -189,6 +190,9 @@ namespace BSEliteRules
 	BESTSLAYER_API void Tune(FBSFissureurTuning& Brain, const FBSEliteTypeMods& Mods, const FBSEliteAffixPair& Worn, const FBSEliteTables& T);
 	BESTSLAYER_API void Tune(FBSSoigneurTuning& Brain, const FBSEliteTypeMods& Mods, const FBSEliteAffixPair& Worn, const FBSEliteTables& T);
 	BESTSLAYER_API void Tune(FBSVolantTuning& Brain, const FBSEliteTypeMods& Mods, const FBSEliteAffixPair& Worn, const FBSEliteTables& T);
+	BESTSLAYER_API void Tune(FBSArpenteurTuning& Brain, const FBSEliteTypeMods& Mods, const FBSEliteAffixPair& Worn, const FBSEliteTables& T);
+	BESTSLAYER_API void Tune(FBSBourdonTuning& Brain, const FBSEliteTypeMods& Mods, const FBSEliteAffixPair& Worn, const FBSEliteTables& T);
+	BESTSLAYER_API void Tune(FBSGlaneurTuning& Brain, const FBSEliteTypeMods& Mods, const FBSEliteAffixPair& Worn, const FBSEliteTables& T);
 	/** Deuxième attaque : même préparation, même carrure que la première. Le couloir de l'étau garde sa largeur sûre. */
 	BESTSLAYER_API void Tune(FBSLateTuning& Late, const FBSEliteTypeMods& Mods, const FBSEliteAffixPair& Worn, const FBSEliteTables& T);
 

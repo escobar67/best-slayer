@@ -48,6 +48,8 @@ namespace
 {
 	constexpr int32 MatchSlot = 1;
 	constexpr double MatchMaxFrame = 0.25;
+	/** Première rencontre d'un ennemi à règle : une phrase entière à lire en combattant. */
+	constexpr double MeetLineS = 4.5;
 	/** Repères : groupes d'annonce (identifiants des vagues, > 0), portes et repères d'événement. */
 	constexpr int32 MatchGateGroup = -1;
 	constexpr int32 MatchEventGroup = 0;
@@ -626,6 +628,13 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 	ReadHero(World);
 	if (ReadAllies) { ReadAllies(World); }
 	World.Hazards = BSWaveWorld::CollectHazards(GetWorld(), GetActorLocation());
+	FString MetTitle, MetSub;
+	if (Rig.IsValid() && !bHeroDown && Meet.Step(Rig->GetOwner()->GetActorLocation(), MetTitle, MetSub))
+	{
+		// Première rencontre : chacun la lit sur son écran, selon son propre profil
+		Say(MetTitle, MetSub, MatchSaySteel, true, MeetLineS);
+		Toasts.Last().bPersonal = true;
+	}
 	World.Ground = Ground.Get();
 	const UBSProgressionSubsystem* P = Progress.Get();
 	World.XpTier = P && P->IsRunning() ? P->GetData().Xp.ValueTier(static_cast<float>(Run->ProgressMinutes())) : 1.0;
@@ -1008,6 +1017,7 @@ void ABSMatchDirector::PlayWaveEvent(const FBSWaveEvent& E)
 			{
 				Enemy->OnDied.AddUniqueDynamic(this, &ABSMatchDirector::HandleEnemyDied);
 				Enemies.Add(Enemy);
+				Meet.Watch(Enemy);
 			}
 		}
 		break;

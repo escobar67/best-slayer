@@ -301,6 +301,91 @@ private:
 	void Land();
 };
 
+/** Arpenteur : l'entaille arrive avec son annonce, posée où l'hôte l'a mesurée. */
+UCLASS(NotBlueprintable)
+class BESTSLAYER_API ABSNetArpenteur : public ABSEliteArpenteur, public FBSNetFoe
+{
+	GENERATED_BODY()
+	friend struct FBSNetFoeRun;
+public:
+	virtual void Tick(float DeltaSeconds) override;
+	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override;
+	virtual bool CanBeStunned() const override { return false; } // l'hôte seul étourdit et interrompt
+	virtual bool IsWindupInterruptible() const override { return false; }
+	virtual ABSEnemyBase& Body() override { return *this; }
+	void EnterPhase(EBSEnemyPhase Before, EBSEnemyPhase After) { FollowStep(Before, After); }
+	virtual void Prepare(bool bInElite, const FString& Affix, const FString& Affix2, float InMaxHealth, float InScale) override;
+	virtual void FollowPhase(EBSEnemyPhase Wanted, bool bLate) override;
+	virtual void FollowPlates(int32 Lost) override;
+	virtual void FollowFlinch(bool bNow) override;
+	virtual void FollowHealth(float Ratio) override;
+	virtual void ShowDeath(bool bFuse, bool bByHero) override;
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void SetupFromData(const FBSEnemyData& InData) override;
+	virtual void OnPhaseEntered(EBSEnemyPhase NewPhase) override {}
+	virtual void OnDeath(bool bByDamage) override;
+};
+
+/** Bourdon : la jauge vient de l'hôte ; le silence se compte ici, pour que les chiffres devinés soient justes. */
+UCLASS(NotBlueprintable)
+class BESTSLAYER_API ABSNetBourdon : public ABSEliteBourdon, public FBSNetFoe
+{
+	GENERATED_BODY()
+	friend struct FBSNetFoeRun;
+public:
+	virtual void Tick(float DeltaSeconds) override;
+	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override;
+	virtual bool CanBeStunned() const override { return false; } // l'hôte seul étourdit et interrompt
+	virtual bool IsWindupInterruptible() const override { return false; }
+	virtual ABSEnemyBase& Body() override { return *this; }
+	void EnterPhase(EBSEnemyPhase Before, EBSEnemyPhase After);
+	void StepShow(float Dt);
+	virtual void FollowAttack(EBSBestiaryAttack Kind, const FVector& From, const FVector& Span, float WarnS) override;
+	virtual void Prepare(bool bInElite, const FString& Affix, const FString& Affix2, float InMaxHealth, float InScale) override;
+	virtual void FollowPhase(EBSEnemyPhase Wanted, bool bLate) override;
+	virtual void FollowPlates(int32 Lost) override;
+	virtual void FollowFlinch(bool bNow) override;
+	virtual void FollowHealth(float Ratio) override;
+	virtual void ShowDeath(bool bFuse, bool bByHero) override;
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void SetupFromData(const FBSEnemyData& InData) override;
+	virtual void OnPhaseEntered(EBSEnemyPhase NewPhase) override {}
+	virtual void OnDeath(bool bByDamage) override;
+};
+
+/** Glaneur : sa charge vient de l'hôte ; lui ne ramasse rien. */
+UCLASS(NotBlueprintable)
+class BESTSLAYER_API ABSNetGlaneur : public ABSEliteGlaneur, public FBSNetFoe
+{
+	GENERATED_BODY()
+	friend struct FBSNetFoeRun;
+public:
+	virtual void Tick(float DeltaSeconds) override;
+	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override;
+	virtual bool CanBeStunned() const override { return false; } // l'hôte seul étourdit et interrompt
+	virtual bool IsWindupInterruptible() const override { return false; }
+	virtual ABSEnemyBase& Body() override { return *this; }
+	void EnterPhase(EBSEnemyPhase Before, EBSEnemyPhase After) { FollowStep(Before, After); }
+	void StepShow(float Dt) { StepFlying(Dt); }
+	virtual void Prepare(bool bInElite, const FString& Affix, const FString& Affix2, float InMaxHealth, float InScale) override;
+	virtual void FollowPhase(EBSEnemyPhase Wanted, bool bLate) override;
+	virtual void FollowPlates(int32 Lost) override;
+	virtual void FollowFlinch(bool bNow) override;
+	virtual void FollowHealth(float Ratio) override;
+	virtual void ShowDeath(bool bFuse, bool bByHero) override;
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void SetupFromData(const FBSEnemyData& InData) override;
+	virtual void OnPhaseEntered(EBSEnemyPhase NewPhase) override {}
+	virtual void OnDeath(bool bByDamage) override;
+	virtual void HearDeath(const FBSEnemyCue& Cue) override {}
+};
+
 UCLASS(NotBlueprintable)
 class BESTSLAYER_API ABSNetContremaitre : public ABSMatchContremaitre, public FBSNetReplicaBoss
 {

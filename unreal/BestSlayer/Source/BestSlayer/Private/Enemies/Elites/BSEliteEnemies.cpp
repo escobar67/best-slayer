@@ -182,3 +182,69 @@ void ABSEliteVolant::OnDeath(bool bByDamage)
 	Super::OnDeath(bByDamage);
 	Elite->NotifyDeath(GetActorLocation(), DamageScale);
 }
+
+ABSEliteArpenteur::ABSEliteArpenteur() { Elite = CreateDefaultSubobject<UBSEliteComponent>(TEXT("Elite")); }
+
+void ABSEliteArpenteur::SetupFromData(const FBSEnemyData& InData)
+{
+	Super::SetupFromData(InData);
+	if (Elite->Promote(EnemyId, AISeed, Data, AI, Health, MaxHealth, MoveSpeedCm))
+	{
+		Elite->TuneBrain(Brain.T);
+	}
+}
+
+void ABSEliteArpenteur::OnStruckOut(const FVector& At)
+{
+	Elite->NotifyAttack(FVector(At.X, At.Y, GetActorLocation().Z), DamageScale);
+}
+
+void ABSEliteArpenteur::OnDeath(bool bByDamage)
+{
+	Super::OnDeath(bByDamage);
+	Elite->NotifyDeath(GetActorLocation(), DamageScale);
+}
+
+ABSEliteBourdon::ABSEliteBourdon() { Elite = CreateDefaultSubobject<UBSEliteComponent>(TEXT("Elite")); }
+
+void ABSEliteBourdon::SetupFromData(const FBSEnemyData& InData)
+{
+	Super::SetupFromData(InData);
+	if (Elite->Promote(EnemyId, AISeed, Data, AI, Health, MaxHealth, MoveSpeedCm))
+	{
+		Elite->TuneBrain(Brain.T);
+	}
+}
+
+void ABSEliteBourdon::OnStruckOut(const FVector& At)
+{
+	Elite->NotifyAttack(FVector(At.X, At.Y, GetActorLocation().Z), DamageScale);
+}
+
+void ABSEliteBourdon::OnDeath(bool bByDamage)
+{
+	Super::OnDeath(bByDamage);
+	Elite->NotifyDeath(GetActorLocation(), DamageScale);
+}
+
+ABSEliteGlaneur::ABSEliteGlaneur() { Elite = CreateDefaultSubobject<UBSEliteComponent>(TEXT("Elite")); }
+
+void ABSEliteGlaneur::SetupFromData(const FBSEnemyData& InData)
+{
+	Super::SetupFromData(InData);
+	if (Elite->Promote(EnemyId, AISeed, Data, AI, Health, MaxHealth, MoveSpeedCm))
+	{
+		Elite->TuneBrain(Brain.T);
+	}
+}
+
+void ABSEliteGlaneur::OnStruckOut(const FVector& At)
+{
+	Elite->NotifyAttack(FVector(At.X, At.Y, GetActorLocation().Z), DamageScale);
+}
+
+void ABSEliteGlaneur::OnDeath(bool bByDamage)
+{
+	Super::OnDeath(bByDamage);
+	Elite->NotifyDeath(GetActorLocation(), DamageScale);
+}

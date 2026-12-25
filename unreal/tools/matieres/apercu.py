@@ -130,7 +130,7 @@ shader matiere(color Base = 0, float Rug0 = 0.5, float Met0 = 0, vector NCarte =
 	BsUsure(force0, Courbe0, ton, macro, etat, dessus, BsChoix(Zone, AUSE, BUSE, CUSE), COULE[1], dot(Zone, POUDREF), vu, nu, crasse, filet, poudre);
 	vector accord = BsChoix(Zone, AACCORD, BACCORD, CACCORD);
 	vector nupbr = BsChoix(Zone, ANUPBR, BNUPBR, CNUPBR);
-	Couleur = (color)BsCouleur(c0, force0, ton, macro, moyen, vu, nu, crasse, filet, poudre, accord, plan[2], MACRO[1], BsChoix(Zone, ANU, BNU, CNU), CRASSE, COULET, POUDRET);
+	Couleur = (color)BsCouleur(c0, force0, ton, macro, moyen, vu, nu, crasse, filet, poudre, accord, plan[2], MACRO[1], BsDessous(BsChoix(Zone, ANU, BNU, CNU), POUDRET, COULE[0], etat), CRASSE, COULET, POUDRET);
 	BsRugMetal(r0, m0, force0, ton, nu, crasse, filet, poudre, BsChoix(Zone, ARUG, BRUG, CRUG), nupbr[2], nupbr, COULE[2], Rugosite, Metal);
 	// Gradient de surface : la pente, connue dans la pose de repos, suit la surface posée
 	vector Px = Dx(P); vector Py = Dy(P);
@@ -149,7 +149,7 @@ shader matiere(color Base = 0, float Rug0 = 0.5, float Met0 = 0, vector NCarte =
 	float trait = pow(bord, 3.2);
 	float lit = max(membre(Q, MA1, MB1, MR1), membre(Q, MA2, MB2, MR2));
 	Emission += (color)(ANNONCEC * (ANNONCE * 4.0 * max(trait * 0.10, trait * 0.10 + lit * (0.012 + 0.95 * trait * smoothstep(0.15, 0.6, trait)))));
-	float touche = PORTEE > 1.0 ? 1.0 - smoothstep(0.3 * PORTEE, PORTEE, 100.0 * length(P - COUPA)) : 1.0;
+	float touche = PORTEE > 1.0 ? 1.0 - smoothstep(0.3 * PORTEE, PORTEE, 100.0 * length(P - COUPA - COUPD * dot(P - COUPA, COUPD))) : 1.0;
 	Emission += (color)(COUPC * COUP * (pow(bord, 6.0) * COUPB * mix(COUPL, 1.0, touche) + COUPK * touche));
 	Couleur = (color)max((vector)Couleur, vector(0, 0, 0));
 	if (FONTE > 0.0)
@@ -205,13 +205,18 @@ def script_node(tree, source, name, shader="matiere"):
     return node
 
 
-ETAT = {"annonce": 0.0, "coup": 0.0, "fonte": 0.0, "critique": False, "zone": True, "touche": (0, 0, 0)}
+ETAT = {"annonce": 0.0, "coup": 0.0, "fonte": 0.0, "critique": False, "zone": True, "touche": None}
+
+
+def tuned(name):
+    """Valeurs propres à Unreal, posées par-dessus celles du jeu."""
+    return data("unreal", "BestSlayer", "Data", "reglages", name)
 
 
 def etats(model_id, path, high):
     """Constantes des surcouches du jeu : annonce sur le membre qui frappe, coup reçu, dissolution."""
     zero = (0, 0, 0)
-    v = {"ANNONCE": 0.0, "ANNONCEC": zero, "MA1": zero, "MB1": zero, "MR1": 0.0, "MA2": zero, "MB2": zero, "MR2": 0.0, "COUP": 0.0, "COUPC": zero, "COUPA": zero, "COUPB": 2.0, "COUPK": 0.0, "COUPL": 1.0, "PORTEE": 0.0, "FONTE": 0.0,
+    v = {"ANNONCE": 0.0, "ANNONCEC": zero, "MA1": zero, "MB1": zero, "MR1": 0.0, "MA2": zero, "MB2": zero, "MR2": 0.0, "COUP": 0.0, "COUPC": zero, "COUPA": zero, "COUPD": zero, "COUPB": 2.0, "COUPK": 0.0, "COUPL": 1.0, "PORTEE": 0.0, "FONTE": 0.0,
          "FONTEB": 1.0, "FONTEH": 2.0, "FONTEP": .5, "FONTEL": .025, "FONTEC": .16, "FONTENOIR": zero, "FONTEBORD": zero, "FONTECHAUD": zero, "FONTEE": 0.0}
     feedback, boss = data("assets", "data", "feedback.json"), data("assets", "data", "bosses.json").get(model_id, {})
     lin = material_look.tint_linear
@@ -220,21 +225,27 @@ def etats(model_id, path, high):
     if ETAT["coup"]:
         # Après l'éclat de 33 ms : la couleur du héros (ici le Fantassin), éclaircie de `hit_tint`, comme FBSAaaFlash::Hit
         hero, pale = lin(feedback["impact"]["hero_colors"]["fantassin"]), lin(feedback["rim"]["hit_color"])
-        rim = {**feedback["rim"], **data("unreal", "BestSlayer", "Data", "reglages", "feedback.json").get("rim", {})}
+        rim = {**feedback["rim"], **tuned("feedback.json").get("rim", {})}
         kind = "crit" if ETAT["critique"] else "hit"
-        v.update({"COUPB": rim[kind + "_strength"], "COUPK": rim[kind + "_emission"], "COUPL": rim.get("hit_far", 1.0), "COUPA": ETAT["touche"],
-                  "PORTEE": max(rim.get("hit_reach_cm", 0.0), rim.get("hit_reach_part", 0.0) * high * 100) if ETAT["zone"] else 0.0})
+        at, along = matiere_regles.contact(model_id)
+        if ETAT["touche"]:
+            at = ETAT["touche"]
+        v.update({"COUPB": rim[kind + "_strength"], "COUPK": rim[kind + "_emission"], "COUPL": rim.get("hit_far", 1.0), "COUPA": at, "COUPD": along,
+                  "PORTEE": matiere_regles.portee(model_id, rim) if ETAT["zone"] else 0.0})
         v.update({"COUP": ETAT["coup"], "COUPC": tuple(h + (c - h) * feedback["rim"]["hit_tint"] for h, c in zip(hero, pale))})
     if ETAT["fonte"]:
         d = {**feedback["enemy_dissolve"], **data("unreal", "BestSlayer", "Data", "presentation.json")["dissolve"]}
         # Un boss s'évapore à sa couleur (BSBossRemains.cpp), un ennemi mêle la sienne au liseré (BSDissolve.cpp)
-        vanish = boss.get("model", {}).get("shatter", {}).get("vanish", {})
+        vanish = {**boss.get("model", {}).get("shatter", {}).get("vanish", {}),
+                  **tuned("bosses.json").get(model_id, {}).get("model", {}).get("shatter", {}).get("vanish", {})}
         own = d["body_colors"].get(model_id)
         edge = np.array(lin(vanish.get("edge_color") or d["edge_color"]))
         if own and not vanish:
             edge = edge + (np.array(lin(own)) - edge) * d["body_mix"]
+        hot = np.array(lin(d["hot_color"]))
+        hot = hot + (edge - hot) * vanish.get("hot_tint", 0.0)
         v.update({"FONTE": ETAT["fonte"], "FONTEB": d["noise_scale"] * 2.0 / high, "FONTEH": high, "FONTEP": d["height_bias"], "FONTEL": d["edge_width"], "FONTEC": d["char_width"],
-                  "FONTENOIR": lin(d["char_color"]), "FONTEBORD": tuple(edge), "FONTECHAUD": lin(d["hot_color"]), "FONTEE": d["edge_energy"] * d["edge_gain"]})
+                  "FONTENOIR": lin(d["char_color"]), "FONTEBORD": tuple(edge), "FONTECHAUD": tuple(hot), "FONTEE": vanish.get("edge_energy", d["edge_energy"]) * d["edge_gain"]})
     limbs = data("unreal", "BestSlayer", "Data", "animation.json")["strike_glow"].get(model_id, {}).get("default", [])
     if ETAT["annonce"] and limbs:
         color = boss.get("model", {}).get("telegraph") or feedback["telegraph"]["colors"].get(model_id, "#E0331F")
@@ -638,7 +649,7 @@ def main():
     ap.add_argument("--annonce", type=float, default=0, help="0 à 1 : annonce lumineuse sur le membre qui frappe")
     ap.add_argument("--coup", type=float, default=0, help="0 à 1 : éclat d'un coup reçu")
     ap.add_argument("--critique", action="store_true")
-    ap.add_argument("--touche", default="", help="x,y,z (m) du point touché ; sans lui, le devant du corps à hauteur de poitrine du héros")
+    ap.add_argument("--touche", default="", help="x,y,z (m) du point touché ; sans lui, le point que calcule le jeu, coup porté de face")
     ap.add_argument("--partout", action="store_true", help="éclat sur tout le corps, comme avant")
     ap.add_argument("--fonte", type=float, default=0, help="0 à 1 : dissolution du corps")
     ap.add_argument("--voir", default="", help="sortie brute : Couleur, Rugosite, Metal, Normale")

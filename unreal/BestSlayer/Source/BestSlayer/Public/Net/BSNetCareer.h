@@ -17,7 +17,7 @@ public:
 	/** Partie PvP : hors du Foyer, elle ne donne aucune braise. */
 	static constexpr int32 DuelMark = 255;
 	/** Numéro du premier boss dans la liste des ennemis envoyés sur le réseau. */
-	static constexpr int32 FirstBoss = 8;
+	static constexpr int32 FirstBoss = 11;
 	/** Numéro d'un ennemi ou d'un boss (0 : décor ou inconnu), et l'inverse. */
 	static int32 CodeOf(const FString& Foe);
 	static std::string NameOf(int32 Code);

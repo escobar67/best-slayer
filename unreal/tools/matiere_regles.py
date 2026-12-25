@@ -4,12 +4,14 @@ Une seule source pour setup_materials.py (Unreal), matieres/apercu.py (rendu hor
     parametres("tank")["vectors"]["APlan"] == (carreau en cm, relief, effet du ton sur la couleur)
 """
 import json
+import math
 import os
 
 import material_look
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
-DATA = os.path.normpath(os.path.join(TOOLS, "..", "BestSlayer", "Data", "matieres.json"))
+DONNEES = os.path.normpath(os.path.join(TOOLS, "..", "BestSlayer", "Data"))
+DATA = os.path.join(DONNEES, "matieres.json")
 SOURCES = os.path.join(TOOLS, "matieres")
 BRUIT = os.path.join(SOURCES, "bruit.png")
 LOIN = {"complet": 2.5, "simple": 1.2}   # cm par pixel où la planche s'éteint
@@ -67,10 +69,39 @@ def parametres(model_id, data=None, materiau=""):
             slot + "Nu": _lin(s["nu"]["teinte"]),
             slot + "NuPbr": (s["nu"]["rugosite"], s["nu"]["metal"], a.get("metal", s["metal"]))})
     coule, poudre, macro = own["coule"], own["poudre"], own["macro"]
+    # Une tôle laquée prend la place de la poudre : un corps n'a que l'une des deux
+    laque = own.get("laque")
+    if laque and any(poudre["force"].values()):
+        raise ValueError("{} : laque et poudre se partagent une couleur".format(model_id))
     vectors.update({"CrasseTeinte": _lin(own["crasse"]), "CouleTeinte": _lin(coule["teinte"]),
-                    "CouleReglage": (0.0, coule["force"], coule["rugosite"]), "PoudreTeinte": _lin(poudre["teinte"]),
+                    "CouleReglage": (1.0 if laque else 0.0, coule["force"], coule["rugosite"]), "PoudreTeinte": _lin(laque or poudre["teinte"]),
                     "PoudreForce": tuple(poudre["force"].get(slot, 0.0) for slot in SLOTS),
                     # Le grain s'éteint plus tôt sur un ennemi ordinaire : il y en a soixante, et ils sont petits
                     "MacroReglage": (macro["cm"], macro["force"], LOIN[own.get("niveau", "complet")])})
     return {"scalars": {"MatiereEchelle": echelle(model_id), **({"PiecesForce": 1.0} if own.get("pieces") else {})}, "vectors": vectors, "planches": planches,
             "pieces": bool(own.get("pieces")), "niveau": own.get("niveau", "complet")}
+
+
+# --- Coup reçu : où tombe l'éclat, pour l'aperçu et le contrôle ---
+
+def _reglages(*path):
+    with open(os.path.join(DONNEES, *path), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def capsule(model_id):
+    """(rayon, demi-hauteur) en m, comme BSPresentation::ApplyBody."""
+    body = _reglages("presentation.json")["models"][model_id]["body"]
+    return body["radius"], max(body["height"] / 2, body["radius"])
+
+
+def contact(model_id, turn=0.0):
+    """Point touché (m) et axe du coup, comme BSAaaWorldHits.cpp > Contact et Strike. turn : degrés autour du corps, 0 = de face."""
+    radius, half = capsule(model_id)
+    x, y = math.sin(math.radians(turn)), -math.cos(math.radians(turn))
+    return (0.8 * radius * x, 0.8 * radius * y, half + min(0.15 * half, 0.3)), (x, y, 0.0)
+
+
+def portee(model_id, rim):
+    """Portée de l'éclat (cm), comme FBSAaaHitConfig::ReachOf."""
+    return max(rim.get("hit_reach_cm", 0.0), rim.get("hit_reach_part", 0.0) * 200 * capsule(model_id)[1])

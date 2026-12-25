@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Core/BSRunSave.h"
+#include "Enemies/BSBestiaryMeet.h"
 #include "GameFramework/Actor.h"
 #include "Match/BSMatchLoot.h"
 #include "Match/BSMatchPlay.h"
@@ -436,4 +437,6 @@ private:
 	int32 Steps = 0;
 	TArray<FMarkEntry> Marks;
 	TArray<FBSMatchToast> Toasts;
+	/** Ennemis à règle que ce joueur n'a jamais croisés. */
+	FBSBestiaryMeet Meet;
 };
