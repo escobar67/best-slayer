@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Enemies/BSBestiaryMeet.h"
+#include "Enemies/BSSurvivorExit.h"
 #include "Engine/StaticMesh.h"
 #include "Hub/BSForgeRemote.h"
 #include "Hero/Common/BSHeroStats.h"
