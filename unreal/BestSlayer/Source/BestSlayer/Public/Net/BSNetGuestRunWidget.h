@@ -100,6 +100,9 @@ private:
 	mutable FBSTextFit::FMemory SheetFit;
 	float SheetWait = 0.f;
 	float BaseWidth = 1920.f;
+	/** Taille du héros pour les barres qui l'évitent (feedback.json > hero_readability.hero). */
+	float HeroTallM = 1.9f;
+	float HeroWideM = 0.9f;
 	bool bLive = false;
 	TWeakObjectPtr<UBSNetGuestHudWidget> Main;
 	TWeakObjectPtr<UBSOfferScreenWidget> Offer;

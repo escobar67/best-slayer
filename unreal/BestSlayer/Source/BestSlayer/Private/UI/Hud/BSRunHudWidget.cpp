@@ -7,12 +7,8 @@
 #include "Core/BSSettingsSubsystem.h"
 #include "../Menus/BSMenuSlateCanvas.h"
 #include "BestSlayer.h"
-#include "Camera/PlayerCameraManager.h"
-#include "Components/CapsuleComponent.h"
-#include "Components/TextRenderComponent.h"
 #include "Data/BSGamePaths.h"
 #include "Enemies/BSEnemyBase.h"
-#include "Enemies/Elites/BSEliteComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
@@ -27,6 +23,7 @@
 #include "Tutorial/BSTutorialKeys.h"
 #include "Tutorial/BSTutorialModel.h"
 #include "UI/BSOfferScreenWidget.h"
+#include "UI/Hud/BSFoeBarsSight.h"
 #include "UI/Hud/BSRunHudFill.h"
 #include "UI/BSComfort.h"
 #include "UI/Menus/BSMenuDataLoader.h"
@@ -36,23 +33,11 @@
 
 namespace BSRunHudWidgetDetail
 {
-	/** Barres de vie : au-delà, un ennemi ordinaire n'est plus une menace à lire (m). */
-	constexpr float FoeFarM = 32.f;
-	/** Distance où la barre a sa pleine taille (m), et plus petite échelle. */
-	constexpr float FoeNearM = 9.f;
-	constexpr float FoeSmallest = 0.6f;
-	/** Écart entre la tête et la barre (cm). */
-	constexpr float FoeLiftCm = 28.f;
 	/** On voit le héros tomber avant que ses offres s'ouvrent (s). */
 	constexpr float DownBeforeOffersS = 0.8f;
 	constexpr float SheetFadeS = 0.12f;
 	constexpr float SheetRefreshS = 0.2f;
 
-	FBSMenuColor Tint(const FLinearColor& C)
-	{
-		const FColor S = C.ToFColorSRGB();
-		return FBSMenuColor{static_cast<float>(S.R) / 255.f, static_cast<float>(S.G) / 255.f, static_cast<float>(S.B) / 255.f, 1.f};
-	}
 }
 
 void UBSRunHudWidget::NativeOnInitialized()
@@ -108,9 +93,10 @@ void UBSRunHudWidget::LoadData()
 	T.FeedLifeS = Files.Hud.NumberOr(TEXT("pickup_feed.life_s"), T.FeedLifeS);
 	T.FeedFadeS = Files.Hud.NumberOr(TEXT("pickup_feed.fade_s"), T.FeedFadeS);
 	const bool bClear = Feel.BoolOr(TEXT("hero_readability.enabled"), true);
-	T.HeroMarginPx = Feel.NumberOr(TEXT("hero_readability.bars.hero_margin_px"), T.HeroMarginPx);
-	T.FoeFaded = bClear ? Feel.NumberOr(TEXT("hero_readability.bars.faded_alpha"), T.FoeFaded) : 1.f;
-	T.FoeFadePerS = Feel.NumberOr(TEXT("hero_readability.bars.fade_per_s"), T.FoeFadePerS);
+	T.Foes.Load(Files.Hud);
+	T.Foes.HeroMarginPx = Feel.NumberOr(TEXT("hero_readability.bars.hero_margin_px"), T.Foes.HeroMarginPx);
+	T.Foes.Faded = bClear ? Feel.NumberOr(TEXT("hero_readability.bars.faded_alpha"), T.Foes.Faded) : 1.f;
+	T.Foes.VeilPerS = Feel.NumberOr(TEXT("hero_readability.bars.fade_per_s"), T.Foes.VeilPerS);
 	HeroTallM = Feel.NumberOr(TEXT("hero_readability.hero.height_m"), HeroTallM);
 	HeroWideM = Feel.NumberOr(TEXT("hero_readability.hero.width_m"), HeroWideM);
 	T.InsistFrom = Rules.IntOr(TEXT("offer_band.insistent_from"), T.InsistFrom);
@@ -327,73 +313,14 @@ void UBSRunHudWidget::FillFoes(const ABSMatchDirector& D, const ABSMatchPlayerCo
 		const ABSEnemyBase* Foe = Weak.Get();
 		View.bFight = View.bFight || (Foe && !Foe->IsDead());
 	}
-	const APlayerCameraManager* Camera = PC.PlayerCameraManager;
-	if (!Camera || D.IsOver())
-	{
-		return;
-	}
-	const FVector From = Camera->GetCameraLocation();
-	const FRotator Look = Camera->GetCameraRotation();
-	const float TanHalf = FMath::Tan(FMath::DegreesToRadians(Camera->GetFOVAngle() * 0.5f));
-	const float Aspect = BaseWidth / IBSMenuCanvas::Height;
-	if (const ACharacter* Me = Cast<ACharacter>(PC.GetPawn()); Me && !D.IsHeroDown())
-	{
-		// Des pieds à la tête, à la profondeur du héros (hero_readability.gd > hero_screen_rect)
-		const FVector Mid = Look.UnrotateVector(Me->GetActorLocation() + FVector(0.f, 0.f, HeroTallM * 50.f - Me->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()) - From);
-		if (Mid.X > 50.0)
-		{
-			const float PerCm = BaseWidth * 0.5f / (static_cast<float>(Mid.X) * TanHalf);
-			const float HeroW = HeroWideM * 100.f * PerCm;
-			const float HeroH = HeroTallM * 100.f * PerCm;
-			View.Hero = FBSMenuRect{BaseWidth * 0.5f + static_cast<float>(Mid.Y) * PerCm - HeroW * 0.5f, IBSMenuCanvas::Height * 0.5f - static_cast<float>(Mid.Z) * PerCm - HeroH * 0.5f, HeroW, HeroH};
-		}
-	}
+	const FBSFoeBarsSight Sight(&PC, BaseWidth);
+	if (!Sight.IsValid() || D.IsOver()) { return; }
+	View.Reticle = Sight.Reticle();
+	if (const ACharacter* Me = Cast<ACharacter>(PC.GetPawn()); Me && !D.IsHeroDown()) { View.Hero = Sight.Hero(*Me, HeroTallM, HeroWideM); }
 	for (const TWeakObjectPtr<ABSEnemyBase>& Weak : D.GetEnemies())
 	{
-		const ABSEnemyBase* Foe = Weak.Get();
-		// Hors d'atteinte (Fissureur sous terre, apparition) : une barre trahirait sa place
-		if (!Foe || Foe->IsDead() || Foe->GetMaxHealth() <= 0.f || !Foe->CanReceiveHeroHit())
-		{
-			continue;
-		}
-		const UBSEliteComponent* Elite = Foe->FindComponentByClass<UBSEliteComponent>();
-		const bool bElite = Elite && Elite->IsPromoted();
-		if (bElite)
-		{
-			// Son étiquette passe dans le HUD : jamais cachée par le décor, toujours à la bonne taille
-			if (UTextRenderComponent* Old = Foe->FindComponentByClass<UTextRenderComponent>(); Old && Old->IsVisible()) { Old->SetVisibility(false); }
-		}
-		else if (Foe->GetHealth() >= Foe->GetMaxHealth() - 0.5f)
-		{
-			continue;
-		}
-		const FVector Head = Foe->GetActorLocation() + FVector(0.f, 0.f, Foe->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + FoeLiftCm);
-		const FVector Local = Look.UnrotateVector(Head - From);
-		const float FarM = static_cast<float>(Local.Size()) / 100.f;
-		if (Local.X < 50.0 || (!bElite && FarM > FoeFarM))
-		{
-			continue;
-		}
-		const float Deep = static_cast<float>(Local.X) * TanHalf;
-		const float X = 0.5f + 0.5f * static_cast<float>(Local.Y) / Deep;
-		const float Y = 0.5f - 0.5f * static_cast<float>(Local.Z) * Aspect / Deep;
-		if (X < 0.f || X > 1.f || Y < 0.f || Y > 1.f)
-		{
-			continue;
-		}
 		FBSRunHudFoe F;
-		F.Key = Foe->GetUniqueID();
-		F.X = X * BaseWidth;
-		F.Y = Y * IBSMenuCanvas::Height;
-		F.Health = FMath::Clamp(Foe->GetHealth() / Foe->GetMaxHealth(), 0.f, 1.f);
-		F.Near = FMath::Clamp(FoeNearM / FMath::Max(FarM, 0.1f), FoeSmallest, 1.f);
-		F.bElite = bElite;
-		if (bElite)
-		{
-			F.Title = Elite->GetLabel();
-			F.Tint = Tint(Elite->GetAffixColor());
-		}
-		View.Foes.Add(F);
+		if (ABSEnemyBase* Foe = Weak.Get(); Foe && Sight.Read(*Foe, F)) { View.Foes.Add(F); }
 	}
 }
 
