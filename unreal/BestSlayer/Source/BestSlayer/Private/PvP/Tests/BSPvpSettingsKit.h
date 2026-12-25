@@ -92,9 +92,13 @@ namespace BSPvpSettingsKit
 		return N.Number(Key, V) ? static_cast<float>(V) : Default;
 	}
 
-	inline TArray<FBlow> Rotation(const char* Id, const FBuild& B)
+	inline TArray<FBlow> Rotation(const char* Id, const FBuild& B, bool bTuned = false)
 	{
-		const IBSPvpNumbers& N = BSPvpTestData::Hero(Id);
+		const IBSPvpNumbers& N = bTuned ? BSPvpTestData::TunedHero(Id) : BSPvpTestData::Hero(Id);
+		// Kits d'Unreal : la chaleur du rythme, la Trempe du troisième coup et l'Acier résonant comptent aussi en duel
+		const float Heat = bTuned ? Num(N, TEXT("attack.heat_bonus")) : 0.f, Temper = bTuned ? Num(N, TEXT("attack.temper_bonus")) : 0.f;
+		const float Ring = bTuned ? Num(N, TEXT("passive.resonance_per_hit")) : 0.f, RingMax = Num(N, TEXT("passive.resonance_max"));
+		int32 Hot = 0;
 		const FString Hero(Id);
 		const bool bMage = Hero == FString(TEXT("severe"));
 		TArray<FBlow> Out;
@@ -116,17 +120,20 @@ namespace BSPvpSettingsKit
 				{
 					const int32 Pulses = static_cast<int32>(Num(N, TEXT("skill.pulses")));
 					for (int32 I = 0; I < Pulses; ++I) { Cast(21 * I, Skill, false); }
-					Cast(21 * Pulses, Num(N, TEXT("skill.detonation_damage")), false);
+					Cast(21 * Pulses, Num(N, TEXT("skill.detonation_damage")) + (bTuned ? 0.5f * static_cast<float>(Pulses) * Num(N, TEXT("skill.detonation_per_pulse")) : 0.f), false); // la moitié des pulsations tombe
 				}
 				else { Cast(0, Skill * 0.5f, false); Cast(20, Skill + Num(N, TEXT("skill.mark_bonus")), false); }
-				Next = static_cast<float>(T) + Num(N, TEXT("skill.cooldown")) * 60.f * B.Cooldown;
+				Next = static_cast<float>(T) + Num(N, TEXT("skill.cooldown")) * 60.f * B.Cooldown * (bTuned ? 1.f - 0.5f * Num(N, TEXT("skill.catch_refund")) : 1.f); // une lame sur deux rattrapée
 				T += 14;
 			}
 			const bool bLast = Step == 2;
 			const FString Root = bLast ? FString(TEXT("attack.finisher_phases.")) : FString(TEXT("attack.phases."));
 			int32 Phases[3] = {};
 			for (int32 I = 0; I < 3; ++I) { Phases[I] = FMath::Max(1, FMath::RoundToInt(Num(N, *(Root + FString::FromInt(I))) / B.Cadence)); }
-			Out.Add(FBlow{T + Phases[0], Num(N, *(FString(TEXT("attack.combo_damage.")) + FString::FromInt(Step))), !bMage, bLast ? TEXT("finisher") : TEXT("combo")});
+			const bool bTemper = bLast && Hot >= 3;
+			const float Rhythm = (1.f + Heat * static_cast<float>(Hot)) * (bTemper ? 1.f + Temper : 1.f) * (1.f + Ring * FMath::Min(static_cast<float>(Out.Num()), RingMax) * 0.5f);
+			Hot = bTemper ? 0 : FMath::Min(Hot + 1, 3);
+			Out.Add(FBlow{T + Phases[0], Rhythm * Num(N, *(FString(TEXT("attack.combo_damage.")) + FString::FromInt(Step))), !bMage, bLast ? TEXT("finisher") : TEXT("combo")});
 			T += Phases[0] + Phases[1] + Phases[2];
 			Step = (Step + 1) % 3;
 		}
@@ -135,7 +142,7 @@ namespace BSPvpSettingsKit
 	}
 
 	/** Secondes pour tuer, six coups sur dix au but. bOld : armure et PV d'objets comme avant (règle du solo, sans plafond). */
-	inline float TimeToKill(const char* From, const char* To, const FBuild& B, const FBSPvpCombatConfig& C, const FBSPvpMatchConfig& M, bool bOld = false)
+	inline float TimeToKill(const char* From, const char* To, const FBuild& B, const FBSPvpCombatConfig& C, const FBSPvpMatchConfig& M, bool bOld = false, bool bTuned = false)
 	{
 		const IBSPvpNumbers& Body = BSPvpTestData::Hero(To);
 		const float Own = Num(Body, TEXT("stats.max_health"));
@@ -144,7 +151,7 @@ namespace BSPvpSettingsKit
 		const float Crit = 1.f + FMath::Min(Num(BSPvpTestData::Hero(From), TEXT("stats.crit_chance")) + B.Crit, C.CritChanceMax) * (BSPvpDuel::CritDamage(2.f, M) - 1.f);
 		FBSPvpDuelVictim Victim;
 		float Left = Max;
-		for (const FBlow& S : Rotation(From, B))
+		for (const FBlow& S : Rotation(From, B, bTuned))
 		{
 			FBSPvpDuelHit Hit;
 			Hit.AttackerSlot = 1;
@@ -157,6 +164,18 @@ namespace BSPvpSettingsKit
 			if (Left <= 0.f) { return static_cast<float>(S.Tick) / 60.f; }
 		}
 		return 99.f;
+	}
+
+	/** Avance moyenne d'un héros sur les trois autres : au-dessus de 1, il tue avant d'être tué. */
+	inline float LeadOf(const char* Id, const FBuild& B, const FBSPvpCombatConfig& C, const FBSPvpMatchConfig& M, bool bTuned)
+	{
+		float Product = 1.f;
+		for (const char* Foe : {"fantassin", "breche", "severe", "demain_9"})
+		{
+			if (FString(Foe) == FString(Id)) { continue; }
+			Product *= TimeToKill(Foe, Id, B, C, M, false, bTuned) / TimeToKill(Id, Foe, B, C, M, false, bTuned);
+		}
+		return FMath::Pow(Product, 1.f / 3.f);
 	}
 
 	/** Avance moyenne de Brèche : au-dessus de 1, elle tue avant d'être tuée. */

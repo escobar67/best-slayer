@@ -593,7 +593,10 @@ BS_TEST(FBSPvpItemsTellTest, "BestSlayer.PvP.ObjetsLisibles")
 
 BS_TEST(FBSPvpItemsBalanceTest, "BestSlayer.PvP.ObjetsEquilibre")
 {
-	const FBSPvpCombatConfig C = BSPvpConfig::LoadCombat(BSPvpTestData::TunedPvp());
+	FBSPvpCombatConfig C = BSPvpConfig::LoadCombat(BSPvpTestData::TunedPvp());
+	// Le banc d'objets joue les kits de Godot : il garde les correctifs réglés pour eux (ceux d'Unreal : BestSlayer.PvP.DuelQuatreHeros)
+	C.HeroDamageDealt = BSPvpTestData::Combat().HeroDamageDealt;
+	C.HeroDamageTaken = BSPvpTestData::Combat().HeroDamageTaken;
 	const FBSPvpMatchConfig M = BSPvpTestData::Match();
 	const char* Heroes[] = {"fantassin", "severe", "demain_9", "breche"};
 	const auto Mean = [&](const TCHAR* Item, bool bBouts)
