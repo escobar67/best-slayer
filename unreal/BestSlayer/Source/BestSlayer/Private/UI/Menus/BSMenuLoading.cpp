@@ -17,6 +17,8 @@ namespace BSMenuLoadingDetail
 	constexpr int32 QuickTipChars = 80;
 	/** Un aller de la lumière sur la ligne de chargement (s). */
 	constexpr double SweepS = 1.7;
+	/** Astuces dont le portrait est chargé d'avance : au-delà, l'autre fil ne doit rien ouvrir. */
+	constexpr int32 FaceTurns = 4;
 
 	float Smooth(float T)
 	{
@@ -144,6 +146,24 @@ int32 FBSMenuPassage::Tip(double Now, float& OutAlpha) const
 	return (FMath::Max(Card.FirstTip, 1) - 1 + Turn) % Tuning.TipCount + 1;
 }
 
+FString FBSMenuPassage::FaceAt(int32 Turn) const
+{
+	if (Tuning.TipCount <= 0 || Turn < 0 || Turn >= BSMenuLoadingDetail::FaceTurns) { return FString(); }
+	const FString Foe = Turn == 0 && BSBestiaryLines::Lesson(Card.LastFoe) != nullptr ? Card.LastFoe : BSMenuLoading::FoeOf((FMath::Max(Card.FirstTip, 1) - 1 + Turn) % Tuning.TipCount + 1);
+	return BSBestiaryLines::Portrait(Foe);
+}
+
+TArray<FString> FBSMenuPassage::Faces() const
+{
+	TArray<FString> Out;
+	for (int32 Turn = 0; Turn < BSMenuLoadingDetail::FaceTurns; ++Turn)
+	{
+		const FString Face = FaceAt(Turn);
+		if (!Face.IsEmpty() && !Out.Contains(Face)) { Out.Add(Face); }
+	}
+	return Out;
+}
+
 void FBSMenuPassage::Paint(IBSMenuCanvas& C, const FBSMenuTexts& Texts, double Now) const
 {
 	using namespace BSMenuTint;
@@ -172,8 +192,23 @@ void FBSMenuPassage::Paint(IBSMenuCanvas& C, const FBSMenuTexts& Texts, double N
 	const float X = 96.f;
 	const float Right = W - 96.f;
 	const float ColW = FMath::Min(Right - X, 1120.f);
-	C.TextFit(X, 772.f, Right - X, Card.Title, BSMenuDraw::Title(92.f), 52.f);
-	C.TextFit(X, 818.f, Right - X, Card.Sub, BSMenuDraw::Body(23.f, Soft));
+	float TipAlpha = 0.f;
+	const int32 TipNo = Tip(Now, TipAlpha);
+	// L'ennemi dont parle l'astuce se tient debout sur la ligne de chargement
+	const FString Face = FaceAt(static_cast<int32>(FMath::Max(Now - CardAt, 0.0) / static_cast<double>(Tuning.TipSeconds)));
+	const FBSMenuPoint FaceSize = Face.IsEmpty() ? FBSMenuPoint{} : C.ImageSize(Face);
+	const float FaceBox = FMath::Min(W * 0.36f, 640.f);
+	if (FaceSize.X > 0.f && FaceSize.Y > 0.f)
+	{
+		const FBSMenuLayer Standing(C, TipAlpha);
+		const float K = FMath::Min(FaceBox / FaceSize.X, 640.f / FaceSize.Y);
+		const FBSMenuRect Body{Right - FaceBox * 0.5f - FaceSize.X * K * 0.5f, 864.f - FaceSize.Y * K, FaceSize.X * K, FaceSize.Y * K};
+		C.Glow({Body.X + Body.W * 0.3f, Body.Y + Body.H * 0.3f, Body.W * 0.4f, Body.H * 0.4f}, FaceBox * 0.45f, InkGround.WithA(0.6f));
+		C.Image(Face, Body, {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{});
+	}
+	const float TitleW = Right - X - (FaceSize.X > 0.f ? FaceBox + 40.f : 0.f);
+	C.TextFit(X, 772.f, TitleW, Card.Title, BSMenuDraw::Title(92.f), 52.f);
+	C.TextFit(X, 818.f, TitleW, Card.Sub, BSMenuDraw::Body(23.f, Soft));
 
 	// Carte en cours d'ouverture : le moteur ne dit pas où il en est, une lumière parcourt la ligne, aucun faux pourcentage.
 	// Ensuite l'avancement est compté (UBSRunPreload) : la ligne se remplit pour de vrai
@@ -202,8 +237,6 @@ void FBSMenuPassage::Paint(IBSMenuCanvas& C, const FBSMenuTexts& Texts, double N
 	const FString StepText = Texts.Get(Step);
 	C.Text(Right, 892.f, StepText, BSMenuDraw::Body(20.f, Steel).Aligned(EBSMenuAlign::Right));
 
-	float TipAlpha = 0.f;
-	const int32 TipNo = Tip(Now, TipAlpha);
 	if (TipNo > 0)
 	{
 		const FBSMenuLayer TipLayer(C, TipAlpha);
@@ -221,7 +254,7 @@ FBSMenuLoadCard BSMenuLoading::ForLaunch(const FBSMenuCatalog& Catalog, const FB
 	FBSMenuLoadCard Out;
 	const bool bVersus = !Launch.Mode.IsEmpty() && Launch.Mode == Catalog.Versus.Id;
 	const FBSMenuChoice* Map = bVersus ? &Catalog.VersusMap : Catalog.Map(Launch.Map.IsEmpty() ? Catalog.DefaultMap : Launch.Map);
-	Out.Art = Map && !Map->Art.IsEmpty() ? Map->Art : FString(TEXT("astral/bg_accueil.jpg"));
+	Out.Art = Map && !Map->Art.IsEmpty() ? Map->Art : FString(TEXT("../../unreal/BestSlayer/Data/fonds/accueil.jpg"));
 	Out.Title = Map ? Map->Label : FString(TEXT("Best Slayer"));
 	const auto Add = [&Out](const FString& Part)
 	{
@@ -258,12 +291,25 @@ FString BSMenuLoading::TipLine(const FBSMenuTexts& Texts, const TCHAR* Kind, int
 	static const TCHAR* const FoeTips[][2] = {
 		{BS_N("L'Arpenteur coupe le tracé de ton esquive : sors de la ligne aussitôt."), BS_N("Il mesure, puis il découpe. Un métier.")},
 		{BS_N("Bourdon : tais-toi un instant, ton coup suivant cogne plus fort."), BS_N("Une cloche, ça se respecte. Ou ça se vend au poids.")},
-		{BS_N("Tue le Glaneur d'abord, par le dos : ce qui meurt près de lui l'arme."), BS_N("Rien ne se perd. Surtout pas toi.")}};
+		{BS_N("Tue le Glaneur d'abord, par le dos : ce qui meurt près de lui l'arme."), BS_N("Rien ne se perd. Surtout pas toi.")},
+		{BS_N("Le Faucheur fonce tout droit : esquive de côté, puis frappe."), BS_N("Droit au but. Le but, c'est toi.")},
+		{BS_N("Le Tireur recule son canon avant de tirer : décale-toi à ce moment-là."), BS_N("Beaucoup de pattes, un seul canon. Il a choisi son métier.")},
+		{BS_N("Le bouclier du Tank ne couvre que l'avant : passe dans son dos."), BS_N("Personne ne lui a dit pour la porte de derrière.")},
+		{BS_N("Tue le Pétard de loin, ou sors de sa zone avant la fin de la mèche."), BS_N("Il tient beaucoup à te serrer dans ses bras.")},
+		{BS_N("Quand le Fissureur plonge, bouge : la fissure s'ouvre où tu étais."), BS_N("Il ne casse rien par méchanceté. C'est le sol qui a commencé.")},
+		{BS_N("Tue le Soigneur en premier : il soigne les autres, et son fil rouge blesse."), BS_N("Très bon médecin. Mauvais camp.")},
+		{BS_N("Le Volant pique tout droit : esquive, puis frappe-le au sol."), BS_N("Ce qui monte redescend. Lui, tête la première.")}};
 	if (No >= FoeTip && No <= LastTip)
 	{
 		return BSLangue::Tr(FString(FoeTips[No - FoeTip][FString(Kind) == TEXT("tip") ? 0 : 1]));
 	}
 	return Texts.Get(FString(TEXT("loading.")) + Kind + TEXT(".") + FString::FromInt(No));
+}
+
+FString BSMenuLoading::FoeOf(int32 No)
+{
+	static const TCHAR* const Ids[] = {TEXT("arpenteur"), TEXT("bourdon"), TEXT("glaneur"), TEXT("faucheur"), TEXT("tireur"), TEXT("tank"), TEXT("petard"), TEXT("fissureur"), TEXT("soigneur"), TEXT("volant")};
+	return No >= FoeTip && No <= LastTip ? FString(Ids[No - FoeTip]) : FString();
 }
 
 int32 BSMenuLoading::QuickTip(const FBSMenuTexts& Texts, int32 TipCount, int32 Roll)
@@ -288,7 +334,7 @@ int32 BSMenuLoading::QuickTip(const FBSMenuTexts& Texts, int32 TipCount, int32 R
 FBSMenuLoadCard BSMenuLoading::ForPlace(const FString& Title)
 {
 	FBSMenuLoadCard Out;
-	Out.Art = TEXT("astral/bg_accueil.jpg");
+	Out.Art = TEXT("../../unreal/BestSlayer/Data/fonds/accueil.jpg");
 	Out.Title = Title;
 	return Out;
 }

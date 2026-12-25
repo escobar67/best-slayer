@@ -131,6 +131,7 @@ void UBSMenuTransit::Begin(const FBSMenuLoadCard& Card, const FBSMenuTexts& Text
 	// Hasard d'affichage : ne touche pas au tirage de la partie
 	Shown.FirstTip = BSMenuLoading::QuickTip(Texts, State->Pass.Tuning.TipCount, static_cast<int32>(FPlatformTime::Cycles64() % 1000u));
 	State->Pass.Start(Shown, FPlatformTime::Seconds());
+	for (const FString& Face : State->Pass.Faces()) { Textures->Find(Face); }
 	ShowVeil();
 	if (!StepHandle.IsValid())
 	{
