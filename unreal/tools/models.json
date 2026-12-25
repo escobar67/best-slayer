@@ -326,6 +326,7 @@
 			"id": "arpenteur",
 			"path": "enemies/enm_arpenteur",
 			"lods": 3,
+			"lod_triangles": [5000, 1800],
 			"source": "unreal_props",
 			"native_height_m": 3.34,
 			"game_scale": {
@@ -354,6 +355,7 @@
 			"id": "bourdon",
 			"path": "enemies/enm_bourdon",
 			"lods": 3,
+			"lod_triangles": [5000, 1800],
 			"source": "unreal_props",
 			"native_height_m": 2.58,
 			"game_scale": {
@@ -382,6 +384,7 @@
 			"id": "glaneur",
 			"path": "enemies/enm_glaneur",
 			"lods": 3,
+			"lod_triangles": [5000, 1800],
 			"source": "unreal_props",
 			"native_height_m": 3.12,
 			"game_scale": {

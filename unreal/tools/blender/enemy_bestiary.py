@@ -42,11 +42,17 @@ be.KINDS.update({
     "bell_in": ((0.10, 0.07, 0.06), 0.0, 0.2),
     "beam": ((0.27, 0.19, 0.135), 0.0, 0.9),
     "rag_dark": ((0.235, 0.215, 0.20), 0.0, 0.3),
+    "brass": ((0.37, 0.315, 0.225), 0.14, 1.3),
+    "coat": ((0.43, 0.385, 0.32), 0.0, 0.5),
+    "char": ((0.075, 0.055, 0.05), 0.0, 0.4),
+    "hot_low": ((0.30, 0.045, 0.03), 0.0, 0.3),
+    "hot": ((0.68, 0.13, 0.055), 0.0, 0.2),
     "rag_red": ((0.36, 0.085, 0.06), 0.0, 0.3),
 })
 ep.pbr_bake.SURF.update({
     "needle": (0.40, 0.9, "metal"), "steel": (0.50, 0.8, "metal"), "weld": (0.62, 0.6, "metal"), "mask": (0.52, 0.7, "metal"),
     "strap": (0.78, 0.0, "leather"), "wrap": (0.94, 0.0, "cloth"), "blackened": (0.58, 0.75, "metal"), "bell": (0.55, 0.85, "metal"), "bell_edge": (0.42, 0.9, "metal"),
+    "brass": (0.50, 0.9, "metal"), "coat": (0.93, 0.0, "cloth"), "char": (0.90, 0.1, "metal"), "hot_low": (0.70, 0.2, "metal"), "hot": (0.62, 0.2, "metal"),
     "bell_in": (0.92, 0.2, "metal"), "beam": (0.86, 0.0, "leather"), "rag_dark": (0.93, 0.0, "cloth"), "rag_red": (0.92, 0.0, "cloth"),
 })
 
@@ -193,7 +199,7 @@ def build_arpenteur():
         # entretoises croisées entre les deux plaques
         for a, b in ((0.19, 0.27), (0.27, 0.19)):
             between(B, at(a) + Vector((0, -0.05, 0)), at(b) + Vector((0, 0.05, 0)), 0.013, "f_rouille", bone, sides=6)
-        loft(B, [at(0.42), at(0.435), at(0.45), at(0.49), at(0.53), at(0.545), at(0.56)], [0.075, 0.092, 0.105, 0.098, 0.105, 0.092, 0.07], "blackened", bone, sides=20)
+        loft(B, [at(0.42), at(0.435), at(0.45), at(0.49), at(0.53), at(0.545), at(0.56)], [0.075, 0.092, 0.105, 0.098, 0.105, 0.092, 0.07], "brass", bone, sides=20)
         for t, rr_ in ((0.452, 0.106), (0.528, 0.106)):
             weld(B, round_about(at(t), rr_, rr_, 16, rot=(0, -12 * s, 0)), 0.009, bone, seed=int(t * 1000), res=2)
         k = at(0.49)
@@ -221,9 +227,9 @@ def build_arpenteur():
     cyl(B, 0.13, 0.28, H, "blackened", "hips", rot=(90, 0, 0), sides=24, bevel=0.02)
     cyl(B, 0.055, 0.34, H, "needle", "hips", rot=(90, 0, 0), sides=6)
     torus(B, 0.205, 0.012, (0, -0.10, HINGE), "blackened", "hips", rot=(90, 0, 0), U=36, V=6)
-    torus(B, 0.150, 0.010, (0, -0.10, HINGE), "needle", "hips", rot=(90, 0, 0), U=30, V=6)
+    torus(B, 0.150, 0.014, (0, -0.10, HINGE), "brass", "hips", rot=(90, 0, 0), U=30, V=6)
     gear(B, 0.30, 22, 0.05, (0, 0.10, HINGE), "f_rouille", "hips", rot=(90, 0, 0), depth=0.12)
-    gear(B, 0.13, 12, 0.04, (0.27, 0.115, HINGE + 0.20), "steel", "hips", rot=(90, 10, 0), depth=0.16)
+    gear(B, 0.13, 12, 0.04, (0.27, 0.115, HINGE + 0.20), "brass", "hips", rot=(90, 10, 0), depth=0.16)
     rivet_ring(B, (0, -0.105, HINGE), 0.18, 12, "needle", "hips", r=0.016)
     # cliquet et son ressort : ils tombent sur les dents d'arrêt
     between(B, (-0.30, 0.10, HINGE + 0.24), (-0.23, 0.10, HINGE + 0.14), 0.020, "needle", "hips", sides=8, r2=0.010)
@@ -231,7 +237,7 @@ def build_arpenteur():
     # arc gradué : la troisième barre du A, il dépasse les deux branches
     R, n = 1.02, 28
     arc = [(math.sin(a) * R, 0.0, HINGE - math.cos(a) * R) for a in (math.radians(-47 + 94 * i / n) for i in range(n + 1))]
-    loft(B, arc, [(0.018, 0.05)] * (n + 1), "steel", "hips", sides=10, power=6, up=(0, 0, 1))
+    loft(B, arc, [(0.018, 0.05)] * (n + 1), "brass", "hips", sides=10, power=6, up=(0, 0, 1))
     for e in (-1, 1):   # deux nervures : une cornière laminée, pas une planche
         loft(B, [(p[0] * (1 + 0.016 * e), -0.045, HINGE + (p[2] - HINGE) * (1 + 0.016 * e)) for p in arc], [0.008] * (n + 1), "blackened", "hips", sides=5, up=(0, 0, 1))
     for i in range(0, n + 1):
@@ -249,7 +255,7 @@ def build_arpenteur():
         z = 0.21 + 0.042 * k
         torus(B, 0.044, 0.013, (0, -0.05 * k / 5, HINGE + z), "steel", "hips", U=16, V=6)
     E = (0, -0.10, HINGE + 0.55)
-    torus(B, 0.165, 0.03, E, "needle", "Head", rot=(78, 0, 0), U=28, V=7)
+    torus(B, 0.165, 0.03, E, "brass", "Head", rot=(78, 0, 0), U=28, V=7)
     torus(B, 0.128, 0.014, (0, -0.118, HINGE + 0.553), "steel", "Head", rot=(78, 0, 0), U=30, V=6)
     torus(B, 0.092, 0.010, (0, -0.122, HINGE + 0.552), "blackened", "Head", rot=(78, 0, 0), U=24, V=6)
     cyl(B, 0.14, 0.03, (0, -0.095, HINGE + 0.55), "bell_in", "Head", rot=(78, 0, 0), sides=28)
@@ -272,7 +278,7 @@ def build_arpenteur():
 
     # fil à plomb : la seule chose qui pende, violet au bout
     chain(B, [(0, -0.17, HINGE - 0.12), (0, -0.17, 1.42)], "needle", "Chain", link=0.075, wire=0.012, sides=(8, 4))
-    loft(B, [(0, -0.17, 1.43), (0, -0.17, 1.38), (0, -0.17, 1.28), (0, -0.17, 1.20)], [0.03, 0.075, 0.085, 0.045], "blackened", "Plumb", sides=18, res=2)
+    loft(B, [(0, -0.17, 1.43), (0, -0.17, 1.38), (0, -0.17, 1.28), (0, -0.17, 1.20)], [0.03, 0.075, 0.085, 0.045], "brass", "Plumb", sides=18, res=2)
     torus(B, 0.083, 0.008, (0, -0.17, 1.30), "needle", "Plumb", U=20, V=6)
     loft(B, [(0, -0.17, 1.20), (0, -0.17, 1.14), (0, -0.17, 1.00)], [0.05, 0.042, 0.004], "glow", "Plumb", sides=12)
     # manteau de relevés : une toile à gros plis qui traîne derrière la charnière, une seconde, plus claire, dessous
@@ -341,7 +347,7 @@ def bell_r(z):
 
 def build_bourdon():
     B = Foe("bourdon", (1.0, 0.13, 0.06))
-    B.keep = 0.63
+    B.keep = 0.56
     turned(BELL, 52, "bell", "torso", B)
     turned([(0.60, 0.795), (0.64, 0.70), (0.95, 0.52), (1.60, 0.40), (1.78, 0.05)], 32, "bell_in", "torso", B)
     # filets et bourrelet : la moulure d'une vraie cloche
@@ -410,8 +416,10 @@ def build_bourdon():
         for k, (da, z) in enumerate(pts):
             a, r = math.radians(az + da), bell_r(z) + 0.004
             line.append((math.cos(a) * r, math.sin(a) * r, z))
-            radii.append((max(0.004, wide * (1 - k / (len(pts) - 1)) ** 0.6 * rng.uniform(0.55, 1.25)), 0.012))
-        loft(B, line, radii, "glow", bone, sides=4, up=(math.cos(math.radians(az)), math.sin(math.radians(az)), 0))
+            radii.append(max(0.004, wide * (1 - k / (len(pts) - 1)) ** 0.6 * rng.uniform(0.55, 1.25)))
+        # Du froid au chaud : fonte brûlée, rouge sombre, rouge vif, puis le cœur qui éclaire
+        for kind, wider, more, out in (("char", 1.75, 0.016, 0.006), ("hot_low", 1.35, 0.009, 0.0085), ("hot", 1.05, 0.004, 0.011), ("glow", 0.72, 0.0, 0.0145)):
+            loft(B, line, [(w * wider + more * (0.6 + 0.8 * (j % 2)), out) for j, w in enumerate(radii)], kind, bone, sides=4, up=(math.cos(math.radians(az)), math.sin(math.radians(az)), 0))
 
     for i, (az, pts) in enumerate(paths, 1):
         fine = []
@@ -554,7 +562,7 @@ def build_glaneur():
         lean_ = 0.5 * v
         x, y = math.cos(a) * (rx[i] + (rx[i + 1] - rx[i]) * (k - i)) * fold, math.sin(a) * (ry[i] + (ry[i + 1] - ry[i]) * (k - i)) * fold
         return (c.x + x, c.y + y * math.cos(lean_), c.z + y * math.sin(lean_))
-    shell(B, coat, 28, 12, 0.0, "rag_dark", "torso")
+    shell(B, coat, 28, 12, 0.0, "coat", "torso")
     strap(B, [(0.27 * math.cos(a), 0.05 + 0.20 * math.sin(a), 0.99 + 0.05 * math.sin(a)) for a in (math.radians(-90 + 360 * k / 18) for k in range(19))], 0.065, "torso", buckle=1, res=1)
     for e in (-1, 1):   # baudrier croisé
         strap(B, [(0.20 * e, 0.02, 1.36), (0.13 * e, -0.20, 1.30), (0.0, -0.215, 1.17), (-0.14 * e, -0.17, 1.04)], 0.055, "torso", buckle=2 if e > 0 else None, up=(0, -0.9, -0.4))
@@ -668,7 +676,7 @@ def build_glaneur():
         p, q = Vector(p), Vector(q)
         n_ = 9
         g = random.Random(seed)
-        loft(B, [p.lerp(q, k / n_) for k in range(n_ + 1)], [(r0 + (r1 - r0) * k / n_) * (1.14 if k % 2 else 0.94) * g.uniform(0.96, 1.05) for k in range(n_ + 1)], "rag_dark", bone, sides=14)
+        loft(B, [p.lerp(q, k / n_) for k in range(n_ + 1)], [(r0 + (r1 - r0) * k / n_) * (1.14 if k % 2 else 0.94) * g.uniform(0.96, 1.05) for k in range(n_ + 1)], "coat", bone, sides=14)
 
     def fist(bone, c, along, seed):
         """Poing : paume et quatre doigts à deux phalanges qui serrent un axe `along`."""
@@ -704,11 +712,11 @@ def build_glaneur():
         hip_, knee_, ankle = Vector((0.13 * s, 0.10, 0.88)), Vector((0.18 * s, -0.02, 0.46)), Vector((0.19 * s, 0.07, 0.12))
         g = random.Random(50 + int(s))
         path = [hip_.lerp(knee_, k / 9) + Vector((0, 0.012 * math.sin(k * 2.2), 0)) for k in range(10)]
-        loft(B, path, [(0.112 + 0.012 * math.sin(k * 0.9) - 0.0035 * k) * (1.10 if k % 2 else 0.95) * g.uniform(0.97, 1.05) for k in range(10)], "rag_dark", th, sides=16)
+        loft(B, path, [(0.112 + 0.012 * math.sin(k * 0.9) - 0.0035 * k) * (1.10 if k % 2 else 0.95) * g.uniform(0.97, 1.05) for k in range(10)], "coat", th, sides=16)
         strap(B, round_about(hip_.lerp(knee_, 0.55), 0.112, 0.112, 14, rot=(14, 0, 0)), 0.034, th, res=1, up=(0, 0, 1))
         sph_plate(B, tuple(knee_ + Vector((0, -0.012, 0))), (0.088, 0.098, 0.105), (-165, -15), (-60, 62), 0.018, "steel", sn, nu=14, nv=9)
         sphere(B, 0.018, tuple(knee_ + Vector((0, -0.118, 0))), "needle", sn, u=6, v=4)
-        loft(B, [knee_, knee_.lerp(ankle, 0.22) + Vector((0, 0.022, 0)), knee_.lerp(ankle, 0.45) + Vector((0, 0.020, 0)), knee_.lerp(ankle, 0.8), ankle], [0.066, 0.082, 0.078, 0.056, 0.054], "rag_dark", sn, sides=14, res=2)
+        loft(B, [knee_, knee_.lerp(ankle, 0.22) + Vector((0, 0.022, 0)), knee_.lerp(ankle, 0.45) + Vector((0, 0.020, 0)), knee_.lerp(ankle, 0.8), ankle], [0.066, 0.082, 0.078, 0.056, 0.054], "coat", sn, sides=14, res=2)
         wraps(B, knee_.lerp(ankle, 0.26) + Vector((0, 0.018, 0)), knee_.lerp(ankle, 0.92), 0.084, 0.060, 6, sn, seed=60 + int(s))
         loft(B, [(0.19 * s, 0.13, 0.085), (0.19 * s, 0.06, 0.105), (0.19 * s, -0.05, 0.090), (0.195 * s, -0.15, 0.072), (0.20 * s, -0.215, 0.050)], [(0.058, 0.070), (0.074, 0.088), (0.080, 0.072), (0.082, 0.056), (0.058, 0.034)], "strap", sn, sides=16, power=3, res=3, up=(0, 0, 1))
         loft(B, [(0.19 * s, 0.145, 0.018), (0.19 * s, 0.03, 0.018), (0.195 * s, -0.13, 0.018), (0.20 * s, -0.225, 0.020)], [(0.062, 0.018), (0.080, 0.018), (0.092, 0.018), (0.060, 0.018)], "blackened", sn, sides=12, power=4, res=3, up=(0, 0, 1))
@@ -722,7 +730,7 @@ def build_glaneur():
             return (x, y + sign * (0.10 * v + 0.05 * math.cos((u - 0.5) * 2.4)) + math.sin(u * math.pi * waves + phase) * (0.006 + 0.030 * v), z0 - long * v)
         return fn
     cloth(B, apron(0.40, 0.46, -0.055, 6, 0.3, -1), "rag", "rag_red", nu=22, nv=12, seed=5)
-    cloth(B, apron(0.50, 0.54, 0.20, 7, 1.1, 1), "hips", "rag_dark", nu=24, nv=12, seed=9)
+    cloth(B, apron(0.50, 0.54, 0.20, 7, 1.1, 1), "hips", "coat", nu=24, nv=12, seed=9)
     cloth(B, apron(0.30, 0.66, 0.17, 5, 2.0, 1), "hips", "wrap", nu=14, nv=10, seed=14)
 
     HB = tuple(base + ax * 0.55)
