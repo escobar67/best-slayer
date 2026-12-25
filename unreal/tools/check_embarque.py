@@ -140,9 +140,10 @@ def check_data(cfg, packed):
         if f"projet/Data/cards/emblem_{key}.png" not in packed:
             out.append(f"reglages/ui/cards/card_art.json : image « {key} » absente du jeu empaqueté")
     # Et chaque image de carte sa petite version, pour les cases de 32 à 64 px
-    for name in sorted(k for k in packed if k.startswith("projet/Data/cards/emblem_")):
-        if name.replace("/cards/", "/cards/petit/") not in packed:
-            out.append(f"{name} : sans petite image (Data/cards/petit, unreal/tools/cartes/cartes.py)")
+    for name in sorted(k for k in packed if k.startswith(("projet/Data/cards/emblem_", "projet/Data/forge/mut_"))):
+        folder, file = name.rsplit("/", 1)
+        if f"{folder}/petit/{file}" not in packed:
+            out.append(f"{name} : sans petite image ({folder[7:]}/petit, unreal/tools/cartes/cartes.py)")
     globs = {f"{r['racine']}:{m}" for r in cfg["fichiers"] for m in r["motifs"]}
     for name, pattern in cfg["chemins_calcules"].items():
         if not name.startswith("_") and pattern not in globs:
