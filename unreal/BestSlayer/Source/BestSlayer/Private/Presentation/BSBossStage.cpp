@@ -30,6 +30,7 @@
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Match/BSMatchDirector.h"
 #include "Match/BSMatchHeroRig.h"
+#include "Match/BSMatchPlayerController.h"
 #include "Presentation/BSBossRemains.h"
 #include "Presentation/BSModelPresenter.h"
 #include "Presentation/BSRecyclerScraps.h"
@@ -930,11 +931,12 @@ void UBSBossStage::TickCamera(float Dt)
 	if (!bStill || !FMath::IsNearlyEqual(Cam->FieldOfView, LensLeftFov, 0.001f)) { LensBaseFov = Cam->FieldOfView; }
 	Lens = Cam;
 
+	ABSMatchPlayerController* Hand = Cast<ABSMatchPlayerController>(PC);
 	if (bHolding)
 	{
-		// Ce que le joueur a tourné depuis la pose de l'image d'avant
-		const FRotator Asked = PC->GetControlRotation();
-		Release.Step(static_cast<float>(Asked.Yaw) - HeldYaw, static_cast<float>(Asked.Pitch) - HeldPitch, Dt);
+		// La main du joueur, jamais l'écart de rotation : la foule qui se vide remonte le tangage toute seule
+		const FVector2D Asked = Hand ? Hand->TakeLookAsked() : FVector2D::ZeroVector;
+		Release.Step(static_cast<float>(Asked.X), static_cast<float>(Asked.Y), Dt);
 	}
 	const bool bMayHold = MayHold(Pawn);
 	const FShow* Star = nullptr;
@@ -966,6 +968,7 @@ void UBSBossStage::TickCamera(float Dt)
 		if (!bHolding)
 		{
 			bHolding = true;
+			if (Hand) { Hand->TakeLookAsked(); } // les gestes d'avant l'entrée ne comptent pas
 			const FRotator Now = PC->GetControlRotation();
 			HeldYaw = static_cast<float>(Now.Yaw);
 			HeldPitch = static_cast<float>(FRotator::NormalizeAxis(Now.Pitch));

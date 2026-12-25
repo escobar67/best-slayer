@@ -14,5 +14,6 @@ Private/Presentation/BSBossArrival.cpp
 Private/Presentation/BSForgeDoorModel.cpp
 Private/Presentation/BSArrivalFx.cpp
 Private/Enemies/BSSurvivorExit.cpp
+Private/Hero/Control/BSHeroCameraRules.cpp
 Private/Bosses/BSBossLogic.cpp
 Private/Tests/BSBossEntranceTest.cpp

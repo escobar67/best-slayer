@@ -6,6 +6,7 @@
 #include "Bosses/BSBossLogic.h"
 #include "Bosses/BSBossTeam.h"
 #include "Enemies/BSSurvivorExit.h"
+#include "Hero/Control/BSHeroCameraRules.h"
 #include "Presentation/BSBossArrival.h"
 
 namespace BSBossEntranceTestKit
@@ -152,6 +153,45 @@ BS_TEST(FBSBossEntranceViewTest, "BestSlayer.Boss.Entrance.View")
 	BS_TRUE("un stick usé ou une main qui tremble ne la coupe pas", Free(New, 3.f, 8.f) < 0.f);
 	BS_TRUE("un lent mouvement voulu la rend aussi", Free(New, 12.f, 3.f) >= 0.f);
 	BS_TRUE("la vue revient un instant avant le premier coup possible", New.NumberOr(TEXT("boss_focus.give_back_s"), 0.f) >= 0.3f);
+	BS_PASS;
+}
+
+BS_TEST(FBSBossEntranceCrowdViewTest, "BestSlayer.Boss.Entrance.CrowdView")
+{
+	FBSFlatJson New;
+	BS_TRUE("données", BSVfxTestData::LoadTuned(TEXT("feedback"), New));
+	constexpr float Dt = 1.f / 60.f;
+	const FBSHeroCameraConfig Camera;
+	// Le vrai calcul de l'aide de foule : une vague entière autour du héros (Rise), puis chassée par le boss (sinon l'inverse)
+	const auto Entrance = [&](bool bRise, bool bByRotation, float HandDegS, float& OutDrift)
+	{
+		FBSViewRelease View;
+		View.ReleaseDeg = New.NumberOr(TEXT("boss_focus.release_deg"), 0.f);
+		View.ForgetDegS = New.NumberOr(TEXT("boss_focus.release_forget_deg_s"), 4.f);
+		View.Begin();
+		FBSHeroCrowdPull Crowd;
+		Crowd.Weight = bRise ? 0.f : 1.f;
+		const float Held = -10.f;
+		float Added = -Camera.CrowdExtraPitchDeg * Crowd.Weight;
+		OutDrift = 0.f;
+		for (float T = 0.f; T < 4.f; T += Dt)
+		{
+			Crowd.Step(bRise ? 1.f : 0.f, Camera, Dt);
+			const float User = FBSHeroCameraRules::UserPitch(Held, Added, -80.f, 60.f);
+			Added = FBSHeroCameraRules::PitchAssist(User, -Camera.CrowdExtraPitchDeg * Crowd.Weight, -80.f, 60.f);
+			const float Turned = User + Added - Held;
+			OutDrift += FMath::Abs(Turned);
+			if (View.Step(HandDegS * Dt, bByRotation ? Turned : 0.f, Dt)) { return true; }
+		}
+		return false;
+	};
+	float Drift = 0.f;
+	BS_TRUE("avant : la foule qui se vide coupait l'entrée sans un geste", Entrance(false, true, 0.f, Drift));
+	BS_TRUE("avant : la foule qui grossit aussi", Entrance(true, true, 0.f, Drift));
+	BS_TRUE("après : la foule tombe, l'entrée tient", !Entrance(false, false, 0.f, Drift));
+	BS_TRUE("et le tangage a pourtant bougé bien au-delà du seuil", Drift > 2.f * New.NumberOr(TEXT("boss_focus.release_deg"), 0.f));
+	BS_TRUE("après : la foule monte, l'entrée tient", !Entrance(true, false, 0.f, Drift) && Drift > 2.f * New.NumberOr(TEXT("boss_focus.release_deg"), 0.f));
+	BS_TRUE("la main du joueur, elle, rend toujours la vue", Entrance(false, false, 60.f, Drift) && Entrance(true, false, 60.f, Drift));
 	BS_PASS;
 }
 

@@ -74,6 +74,11 @@ protected:
 private:
 	void BuildInput();
 	void AddLook(float YawDeg, float PitchDeg);
+	/**
+	 * Ce que la main du joueur a demandé au regard depuis la dernière lecture (degrés, sans signe : lacet, tangage). La
+	 * rotation du contrôleur ne le dit pas : l'aide de foule, le verrou et les mises en scène la changent aussi.
+	 */
+	FVector2D TakeLookAsked();
 	bool AllowsKey(uint32 Button) const;
 	void AskSkip() const;
 	UBSMatchHeroRig* Rig() const;
@@ -153,4 +158,7 @@ private:
 	TSharedPtr<FBSHeroKeyWatch> Keys;
 	FVector2D MoveValue = FVector2D::ZeroVector;
 	FVector2D StickLook = FVector2D::ZeroVector;
+	/** Course du regard demandée à la souris et au stick depuis la dernière lecture (degrés, sans signe). */
+	FVector2D LookAsked = FVector2D::ZeroVector;
+	void NoteLook(float YawDeg, float PitchDeg);
 };
