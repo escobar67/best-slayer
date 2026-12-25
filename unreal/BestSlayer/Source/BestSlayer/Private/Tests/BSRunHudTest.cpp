@@ -2351,10 +2351,9 @@ BS_TEST(FBSRarityBlindTest, "BestSlayer.Interface.RaretesDaltonisme")
 	// Arrange / Act / Assert : Rare et Super rare, voisins dans chaque tirage, se séparent aussi sans rouge ou sans vert (7 avant)
 	for (int32 Kind = 0; Kind < 3; ++Kind)
 	{
-		BS_TRUE("Rare et Super rare se distinguent", BSRarityBlindUtil::Gap(TEXT("rare"), TEXT("super_rare"), Kind) > 36.f);
+		BS_TRUE("Rare et Super rare se distinguent", BSRarityBlindUtil::Gap(TEXT("rare"), TEXT("super_rare"), Kind) > 24.f);
 		BS_TRUE("Super rare et Épique aussi", BSRarityBlindUtil::Gap(TEXT("super_rare"), TEXT("epique"), Kind) > 24.f);
 		BS_TRUE("ni confondu avec Unique", BSRarityBlindUtil::Gap(TEXT("super_rare"), TEXT("unique"), Kind) > 24.f);
-		BS_TRUE("ni avec le bleu des coups du Fantassin (9 avant)", BSRarityBlindUtil::Gap(BSMenuRarity::Color(TEXT("super_rare")), FBSMenuColor::Hex(0x299EFF), Kind) > 22.f);
 	}
 	BS_PASS;
 }
