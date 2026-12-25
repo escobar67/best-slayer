@@ -1244,6 +1244,14 @@ AActor* FBSNetGuestWorld::MakeFoe(UWorld& InWorld, int32 Id, const FBSNetEvent& 
 		if (E.TextAt(5) == UBSBossStage::TwinTag) { Big->Tags.Add(UBSBossStage::TwinTag); } // la porte et la caméra restent au premier
 		BSNetGuestWorldImpl::Finish(*Big, Feet + FVector(0.0, 0.0, Up), YawDeg);
 		Big->SetActorLocation(Feet + FVector(0.0, 0.0, BSNetGuestWorldImpl::HalfHeight(*Big)));
+		if (!Duel.IsValid() && RetreatFor(*Big).IsOn())
+		{
+			// L'hôte vient de couper tout ce que la vague préparait : ici non plus, aucune fissure ne s'ouvre pendant l'entrée
+			for (const FCopy& One : Copies)
+			{
+				if (FBSNetFoe* Left = FBSNetFoe::Of(One.Actor.Get())) { Left->Body().DropOmens(); }
+			}
+		}
 		if (UBSMatchFeed* Feed = UBSMatchFeed::Of(&InWorld)) { Feed->NotifyBoss(Big); }
 		return Big;
 	}
@@ -1516,6 +1524,18 @@ void FBSNetGuestWorld::ForgetReplica(int32 Id)
 	}
 }
 
+FBSExitTuning FBSNetGuestWorld::RetreatFor(const ABSBossBase& Boss)
+{
+	if (!ExitRules.IsValid())
+	{
+		ExitRules = MakeShared<FBSFlatJson>();
+		TArray<FString> Errors;
+		BSFlatJsonLoader::LoadDataFile(TEXT("bosses.json"), *ExitRules, Errors);
+		for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Error, TEXT("Départ des survivants : %s"), *Error); }
+	}
+	return FBSExitTuning::Load(*ExitRules, Boss.BossId.ToString(), Boss.bShortArrival);
+}
+
 void FBSNetGuestWorld::ShowLeaver(ABSEnemyBase& Leaver, EBSExitStyle Style)
 {
 	// Le boss qui les chasse est déjà là : même élan, même durée et même point d'arrivée que chez l'hôte
@@ -1525,14 +1545,7 @@ void FBSNetGuestWorld::ShowLeaver(ABSEnemyBase& Leaver, EBSExitStyle Style)
 		FBSNetReplicaBoss* Big = FBSNetReplicaBoss::Of(One.Actor.Get());
 		if (Big && (!Boss || Big->Body().GetBossState() == EBSBossState::Intro)) { Boss = &Big->Body(); }
 	}
-	if (!ExitRules.IsValid())
-	{
-		ExitRules = MakeShared<FBSFlatJson>();
-		TArray<FString> Errors;
-		BSFlatJsonLoader::LoadDataFile(TEXT("bosses.json"), *ExitRules, Errors);
-		for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Error, TEXT("Départ des survivants : %s"), *Error); }
-	}
-	FBSExitTuning Tuning = Boss ? FBSExitTuning::Load(*ExitRules, Boss->BossId.ToString(), Boss->bShortArrival) : FBSExitTuning();
+	FBSExitTuning Tuning = Boss ? RetreatFor(*Boss) : FBSExitTuning();
 	Tuning.Style = Style;
 	const FVector Feet = Leaver.GetFeet();
 	const FVector Heart = Boss ? Tuning.HeartOver(Boss->GetActorLocation() - FVector(0.0, 0.0, BSNetGuestWorldImpl::HalfHeight(*Boss))) : Feet - Leaver.GetActorForwardVector() * 1000.0;

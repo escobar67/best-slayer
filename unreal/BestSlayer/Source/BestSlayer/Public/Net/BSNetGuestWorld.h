@@ -265,6 +265,8 @@ public:
 	virtual void KillReplica(int32 Id, int32 Killer, EBSNetKill How) override;
 	/** Un survivant cède l'arène au boss : sa sortie, jouée ici, sans mort. */
 	void ShowLeaver(ABSEnemyBase& Leaver, EBSExitStyle Style);
+	/** Départ des survivants devant ce boss (bosses.json > retreat, lu une fois). */
+	FBSExitTuning RetreatFor(const ABSBossBase& Boss);
 	virtual void PlaceReplica(int32 Id, const FVector& Pos, double Yaw, const FVector& Vel) override;
 	virtual void UpdateReplica(int32 Id, float HpRatio, int32 State) override;
 	virtual void MoveProp(const FBSNetPropState& State) override;

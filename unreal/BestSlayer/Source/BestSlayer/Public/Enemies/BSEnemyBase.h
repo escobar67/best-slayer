@@ -239,9 +239,11 @@ public:
 	void ShowLeaving(const FBSSurvivorExit& Route);
 	/** Parti vivant : hors des règles (IsDead), sans mort ni élimination. Son corps finit seulement sa sortie. */
 	bool HasLeft() const { return bLeftArena; }
-	/** Sa sortie à cet instant : allure du corps lue par la présentation. */
 	/** Une image de sa sortie, une fois parti. */
 	void StepGone(float Dt);
+	/** Un boss arrive (écran d'un invité) : ses annonces s'effacent, comme chez l'hôte. */
+	void DropOmens();
+	/** Sa sortie : allure du corps lue par la présentation. */
 	const FBSSurvivorExit& GetExit() const { return Exit; }
 	float GetExitTime() const { return ExitT; }
 	/** Garde d'un boss qui fait son entrée : au garde-à-vous, tournée vers le héros, elle ne frappe pas. Un coup de héros la réveille. */
@@ -329,6 +331,8 @@ protected:
 
 	/** Fin de chaque pas d'IA d'un ennemi vivant : ce qui vit à côté du cerveau (fissures ouvertes du Fissureur). */
 	virtual void OnStep(float Dt) {}
+	/** Il cède l'arène : ce qu'il a posé hors de son corps (fissures, soins en cours) s'éteint. Appelé au début de la sortie, puis au départ. */
+	virtual void OnExitBegun() {}
 
 	/** Héros à portée de Center (corps qui touche la sphère de RadiusCm) ; ni ennemis, ni boss. */
 	TArray<AActor*> HeroesNear(const FVector& Center, float RadiusCm) const;

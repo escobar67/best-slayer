@@ -438,6 +438,33 @@ BS_TEST(FBSFissureurCorpseTest, "BestSlayer.Enemies.Specials.BurrowerDiesAboveGr
 	BS_PASS;
 }
 
+BS_TEST(FBSFissureurExitTest, "BestSlayer.Enemies.Specials.BurrowerLeavesNoSlabs")
+{
+	const FBSFissureurTuning T = FBSFissureurTuning::FromData(BSEnemyTestData::FGetter{TEXT("fissureur")});
+	// Un boss arrive : une fissure annoncée, une en feu, le corps sous terre
+	TArray<FBSFissure> Open;
+	Open.Add(FBSFissure::Make(T, FVector::ZeroVector, FVector(1, 0, 0)));
+	Open.Add(FBSFissure::Make(T, FVector(900, 0, 0), FVector(0, 1, 0)));
+	for (float Age = 0.f; Age < T.ZoneTelegraph + 0.3f; Age += 1.f / 60.f) { Open[1].Step(1.f / 60.f); }
+	BS_TRUE("avant : ses dalles se redessinent à chaque image", BSFissureRules::Slabs(Open.Num(), 240) == BSFissureRules::ESlabs::Draw);
+	int32 Told = 0;
+	BSFissureRules::Quit(Open, [&Told](const FBSFissure&) { ++Told; });
+	BS_EQ("chaque fissure est dite éteinte", Told, 2);
+	BS_EQ("aucune ne peut plus s'ouvrir ni brûler", Open.Num(), 0);
+	BS_TRUE("les dalles déjà soulevées sont retirées", BSFissureRules::Slabs(Open.Num(), 240) == BSFissureRules::ESlabs::Wipe);
+	BS_TRUE("puis plus rien à faire", BSFissureRules::Slabs(Open.Num(), 0) == BSFissureRules::ESlabs::Keep);
+
+	// Chassé pendant qu'il file sous terre : il ressort (étourdi puis debout, à l'instant) avant de s'en aller
+	FBSFissureurBody Body;
+	Body.Step(EBSEnemyPhase::Active, 0.2f, T.Burrow, T.EmergeRise);
+	BS_NEAR("sous terre", Body.Depth, 1.f, 1e-4);
+	Body.Enter();
+	Body.Enter();
+	Body.Step(EBSEnemyPhase::Move, T.EmergeRise, T.Burrow, T.EmergeRise);
+	BS_NEAR("revenu au sol", Body.Depth, 0.f, 1e-4);
+	BS_PASS;
+}
+
 BS_TEST(FBSReflectedOrbTypeTest, "BestSlayer.Enemies.Rules.ReflectedOrbIgnoresPhysicalResist")
 {
 	// Orbe « faille » du Tireur renvoyé (ABSEnemyProjectile::ReflectedHit donne ce type) : ni armure, ni résistance physique du Tank

@@ -245,9 +245,15 @@ void ABSEnemyBase::BeginExit(const FBSSurvivorExit& Route)
 	// L'étourdissement coupe tout ce qu'il préparait : bond, mèche, cône, fissures, deuxième attaque
 	SetPhase(EBSEnemyPhase::Stunned);
 	SetLateNow(false);
-	HideOmen();
+	DropOmens();
 	DesiredVelocity = KnockbackVelocity = FVector::ZeroVector;
 	SetPhase(EBSEnemyPhase::Move); // sur ses jambes : il tremble, recule ou court
+}
+
+void ABSEnemyBase::DropOmens()
+{
+	HideOmen();
+	OnExitBegun();
 }
 
 void ABSEnemyBase::StepExit(float Dt)
@@ -271,6 +277,7 @@ void ABSEnemyBase::StepExit(float Dt)
 	Contacts.Reset();
 	bTouchedDecor = false;
 	PrevLocation = GetActorLocation();
+	OnStep(Dt); // son corps vit encore : le Fissureur ressort de terre, la lanterne du Soigneur retombe
 }
 
 void ABSEnemyBase::ShowLeaving(const FBSSurvivorExit& Route)
@@ -283,7 +290,7 @@ void ABSEnemyBase::Leave(const FBSSurvivorExit& Route)
 	Exit = Route;
 	ExitT = 0.f;
 	bLeftArena = true; // hors des règles dès maintenant ; la phase ne passe jamais à « mort » : ni dépouille, ni cri, ni gerbe
-	HideOmen();
+	DropOmens();
 	SetTelegraph(0.f);
 	DesiredVelocity = KnockbackVelocity = FVector::ZeroVector;
 	GetCharacterMovement()->StopMovementImmediately();
