@@ -1294,9 +1294,9 @@ int32 UBSMatchHudWidget::PaintChoice(const FGeometry& Geo, FSlateWindowElementLi
 	TArray<BSHudPaint::FKeyWord> Keys;
 	if (PC->GetPendingConfirm() == ABSMatchPlayerController::EConfirm::Quit) { Keys = {{Leave, BS_TR("encore une fois pour quitter le jeu")}}; }
 	else if (PC->GetPendingConfirm() == ABSMatchPlayerController::EConfirm::NewGame) { Keys = {{Pick(TEXT("Croix ↑"), TEXT("Entrée")), BS_TR("encore une fois pour abandonner cette partie")}}; }
-	else if (PC->IsAtStart()) { Keys = {{Go, TEXT("jouer")}, {Leave, TEXT("quitter")}}; }
-	else if (PC->IsHalted()) { Keys = {{Pick(TEXT("Start"), TEXT("Échap")), TEXT("reprendre")}, {Pick(TEXT("Croix ↑"), TEXT("Entrée")), BS_TR("nouvelle partie")}, {Leave, TEXT("quitter")}}; }
-	else { Keys = {{Go, TEXT("rejouer")}, {Leave, TEXT("quitter")}}; }
+	else if (PC->IsAtStart()) { Keys = {{Go, BS_TR("jouer")}, {Leave, BS_TR("quitter")}}; }
+	else if (PC->IsHalted()) { Keys = {{Pick(TEXT("Start"), TEXT("Échap")), BS_TR("reprendre")}, {Pick(TEXT("Croix ↑"), TEXT("Entrée")), BS_TR("nouvelle partie")}, {Leave, BS_TR("quitter")}}; }
+	else { Keys = {{Go, BS_TR("rejouer")}, {Leave, BS_TR("quitter")}}; }
 	const float Pulse = bReduceMotion ? 1.f : 0.75f + 0.25f * FMath::Sin(Clock * 3.f);
 	return BSHudPaint::KeyLine(Out, Layer, Geo, Cx, Y + 14.f * S, Keys, Readable(NumberFont, 22.f, S, BasePx), S, A * Pulse);
 }

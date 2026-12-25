@@ -19,7 +19,6 @@
 #include "UI/BSOfferScreenWidget.h"
 #include "Waves/BSWaveDirector.h"
 
-#define LOCTEXT_NAMESPACE "BestSlayerHud"
 
 using namespace BSHudPaint;
 
@@ -112,7 +111,7 @@ void UBSCombatHudWidget::NativeOnInitialized()
 	}
 	if (DashPadLabel.IsEmpty())
 	{
-		DashPadLabel = LOCTEXT("DashPad", "RB");   // settings_model.gd : dash = JOY_BUTTON_RIGHT_SHOULDER
+		DashPadLabel = FText::FromString(FString(TEXT("RB")));   // settings_model.gd : dash = JOY_BUTTON_RIGHT_SHOULDER
 	}
 	SetVisibility(ESlateVisibility::HitTestInvisible);
 }
@@ -517,13 +516,13 @@ int32 UBSCombatHudWidget::PaintVitals(const FGeometry& Geo, FSlateWindowElementL
 	// Chiffres : la vie actuelle en grand, le maximum plus discret (jamais l'information par la couleur seule)
 	const FSlateFontInfo Big = Readable(NumberFont, 32.f, S, Base);
 	const FSlateFontInfo Small = Readable(NumberFont, 22.f, S, Base);
-	const FText CurText = FText::AsNumber(Health.ShownCurrent());
+	const FText CurText = FText::FromString(BSLangue::Whole(Health.ShownCurrent()));
 	const FVector2f CurSize = Measure(CurText, Big);
 	const FLinearColor Red = Danger(Palette::HpLow);
 	const FLinearColor CurColor = Health.IsDead() ? Palette::TextDim : FMath::Lerp(Palette::Ivory, Red, HitFlash * 0.7f);
 	Text(Out, Layer, Geo, FVector2f(Left, Top), CurText, Big, WithAlpha(CurColor, A));
 	Text(Out, Layer, Geo, FVector2f(Left + CurSize.X + 6.f * S, Top + (CurSize.Y - Measure(CurText, Small).Y) * 0.72f),
-		FText::Format(LOCTEXT("HpMax", "/ {0}"), FText::AsNumber(Health.ShownMax())), Small, WithAlpha(Palette::TextDim, A));
+		FText::FromString(FString(TEXT("/ ")) + BSLangue::Whole(Health.ShownMax())), Small, WithAlpha(Palette::TextDim, A));
 	Layer += 2;
 
 	// Plaque de verre sombre + filet d'un pixel + barre d'accent cuivre sur le bord gauche (style sobre)
@@ -642,7 +641,7 @@ int32 UBSCombatHudWidget::PaintDash(const FGeometry& Geo, FSlateWindowElementLis
 		const FSlateFontInfo SecFont = Readable(NumberFont, Tuning.AbilitySecondsPx, S, Base);
 		const float Tall = static_cast<float>(SecFont.Size) * 1.333f;
 		TextCentered(Out, Layer + 5, Geo, Pos.X + Px * 0.5f, Pos.Y + (Px - Tall) * 0.5f,
-			FText::AsNumber(FMath::CeilToInt(DashSecondsLeft)), SecFont, WithAlpha(Palette::Ivory, A), 2.f);
+			FText::FromString(BSLangue::Whole(FMath::CeilToInt(DashSecondsLeft))), SecFont, WithAlpha(Palette::Ivory, A), 2.f);
 	}
 	TextCentered(Out, Layer + 5, Geo, Pos.X + Px * 0.5f, Pos.Y + Px + 4.f * S, DashLabel(),
 		Readable(BodyFont, 18.f, S, Base), WithAlpha(Palette::Ivory, 0.9f * A), 1.f);
@@ -972,4 +971,3 @@ int32 UBSCombatHudWidget::PaintBanner(const FGeometry& Geo, FSlateWindowElementL
 	return Layer + 4;
 }
 
-#undef LOCTEXT_NAMESPACE

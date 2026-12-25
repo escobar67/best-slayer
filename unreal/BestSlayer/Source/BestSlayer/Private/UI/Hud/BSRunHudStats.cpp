@@ -154,7 +154,7 @@ FString BSRunHudFormat::Stat(const FString& Format, double Value)
 	if (Format == FString(TEXT("int")) || Format == FString(TEXT("armor"))) { return Decimal(Value, 0); }
 	if (Format == FString(TEXT("num"))) { return Decimal(Value, 1); }
 	// Des points entiers (« 8 PV ») ; des secondes toujours au centième, pour comparer « 2,87 s » et « 2,10 s » sans relire
-	if (Format == FString(TEXT("PV")) || Format == FString(TEXT("pts"))) { return Decimal(Value, 0) + FString(TEXT(" ")) + BSLangue::Tr(Format); }
+	if (Format == FString(TEXT("pts"))) { return Decimal(Value, 0) + FString(TEXT(" ")) + BSLangue::Tr(Format); }
 	return Decimal(Value, 2, Format != FString(TEXT("s"))) + FString(TEXT(" ")) + BSLangue::Tr(Format);
 }
 
@@ -315,14 +315,14 @@ void FBSRunHudStatBook::Load(const FString& InHeroId, const FBSFlatJson& J, cons
 	Shifted(TEXT("pickup_radius_add"), static_cast<double>(PickupBaseM), TEXT("m"));
 	Scaled(TEXT("braise_interval_mult"), TEXT("skill.pulse_interval"), TEXT("s"), 0.f);
 	Scaled(TEXT("braise_radius_mult"), TEXT("skill.radius"), TEXT("m"), 0.f);
-	Scaled(TEXT("braise_detonation_mult"), TEXT("skill.detonation_damage"), TEXT("PV"), 0.f);
+	Scaled(TEXT("braise_detonation_mult"), TEXT("skill.detonation_damage"), TEXT("int"), 0.f);
 	Scaled(TEXT("blade_range_mult"), TEXT("skill.range"), TEXT("m"), 0.f);
 	Scaled(TEXT("rempart_range_mult"), TEXT("attack.range"), TEXT("m"), 0.f);
 	Scaled(TEXT("rempart_guard_mult"), TEXT("skill.impact_cap"), TEXT("pts"), 0.f);
 	Scaled(TEXT("ram_wave_mult"), TEXT("dash_attack.radius"), TEXT("m"), 0.f);
 	Scaled(TEXT("seisme_radius_mult"), TEXT("ultimate.distance"), TEXT("m"), 0.f);
 	Scaled(TEXT("anchor_time_mult"), TEXT("skill.return_time"), TEXT("s"), 0.f);
-	Scaled(TEXT("recall_cut_mult"), TEXT("skill.return_cut_bonus"), TEXT("PV"), 0.f);
+	Scaled(TEXT("recall_cut_mult"), TEXT("skill.return_cut_bonus"), TEXT("int"), 0.f);
 	Scaled(TEXT("sword_reach_mult"), TEXT("attack.range"), TEXT("m"), 0.f);
 	Scaled(TEXT("armor_power_mult"), TEXT("passive.armor_damage_cap"), TEXT("pct"), 0.f);
 	Scaled(TEXT("guard_armor_add"), TEXT("skill.guard_armor_step"), TEXT("int"), 0.f);

@@ -6,7 +6,7 @@
  * HUD de combat (GDD HUD de combat F1, R6 ; HUD v3 « hud.json > forged_hud ») : logique pure, sans widget ni moteur,
  * testée dans le cloud. Portée de `src/ui/combat_hud_model.gd` et de la lecture des changements de `src/ui/hud.gd`.
  * Les textes ne sont PAS fabriqués ici : les modèles rendent des nombres et des genres de ligne, le widget les met en
- * mots (LOCTEXT, jeu en français). Réglages : `assets/data/hud.json` et `progression.json` (offer_lock_*).
+ * mots (BS_TR, voir BSLangue.h). Réglages : `assets/data/hud.json` et `progression.json` (offer_lock_*).
  */
 
 /** Réglages du HUD lus dans les JSON du jeu (valeurs par défaut = celles du jeu au 2026-12-21). */

@@ -17,16 +17,16 @@ msgid "%s %d/%d → %s"
 msgstr "%s %d/%d → %s"
 
 msgid "+2 m de portée de ramassage. Tous les 9 coups, l’aimant s’emballe et ramène à toi les ennemis proches."
-msgstr "+2 m pickup range. Every 9 hits, the magnet goes wild and drags nearby enemies to you."
+msgstr "+2 m pickup range. Every 9 hits, the magnet surges and pulls nearby enemies to you."
 
 msgid "Tous les 5 ennemis touchés, un éclair rebondit entre les ennemis proches."
-msgstr "Every 5 enemies hit, a lightning bolt jumps between nearby enemies."
+msgstr "Every 5 enemies hit, lightning chains between nearby enemies."
 
 msgid "−20 % de recharge du dash. Ton dash laisse une entaille sur son passage (toutes les 2 s)."
-msgstr "−20% dash cooldown. Your dash leaves a gash in its wake (every 2 s)."
+msgstr "−20% dash cooldown. Your dash leaves a slash in its wake (every 2 s)."
 
 msgid "+25 % de vitesse d’attaque. Tous les 10 coups, une lame file devant toi."
-msgstr "+25% attack speed. Every 10 hits, a blade flies out ahead."
+msgstr "+25% attack speed. Every 10 hits, you launch a blade forward."
 
 msgid "Tison"
 msgstr "Firebrand"
@@ -35,82 +35,82 @@ msgid "+35 % de dégâts de compétence, −15 % de recharge."
 msgstr "+35% skill damage, −15% cooldown."
 
 msgid "+15 % de chance de critique, critiques +30 % plus forts. Après un dash, ton premier coup transperce tout sur 7 m (toutes les 2 s)."
-msgstr "+15% crit chance, crits hit 30% harder. After a dash, your first hit pierces everything for 7 m (every 2 s)."
+msgstr "+15% crit chance, +30% crit damage. Your first hit after a dash pierces everything within 7 m (every 2 s)."
 
 msgid "+35 % de dégâts, −25 % de PV max. Sous 40 % de PV, chaque élimination explose."
 msgstr "+35% damage, −25% max HP. Below 40% HP, every kill explodes."
 
 msgid "+20 % de dégâts. Une élimination sur 6 claque : les voisins prennent le souffle."
-msgstr "+20% damage. One kill in 6 bursts: its neighbors take the blast."
+msgstr "+20% damage. Every 6th kill explodes, hitting nearby enemies."
 
 msgid "Second sang"
 msgstr "Second Blood"
 
 msgid "+40 PV max. Sous la moitié de tes PV, chaque élimination t’en rend 1 %."
-msgstr "+40 max HP. Below half HP, every kill gives back 1%."
+msgstr "+40 max HP. Below 50% HP, every kill restores 1% HP."
 
 msgid "Trop-plein"
-msgstr "Overflowing"
+msgstr "Overspill"
 
 msgid "+50 % de dégâts de compétence. Ton premier coup après la compétence éclate."
-msgstr "+50% skill damage. Your first hit after your skill bursts."
+msgstr "+50% skill damage. Your first hit after using your skill explodes."
 
 msgid "Tôle froissée"
 msgstr "Crumpled Plate"
 
 msgid "+27 d’armure. Un coup reçu sur 4 repousse qui t’approche."
-msgstr "+27 armor. One hit taken in 4 pushes back whoever gets close."
+msgstr "+27 armor. Every 4th hit you take knocks back nearby enemies."
 
 msgid "Ressort"
 msgstr "Spring"
 
 msgid "−22 % de recharge de la compétence. Une élimination sur 4 rend 0,3 s de dash."
-msgstr "−22% skill cooldown. One kill in 4 gives back 0.3 s of dash."
+msgstr "−22% skill cooldown. Every 4th kill cuts 0.3 s off your dash cooldown."
 
 msgid "Après un dash, ta prochaine attaque qui touche frappe en zone. +22 % de dégâts."
-msgstr "After a dash, your next attack that lands hits an area. +22% damage."
+msgstr "After a dash, your next hit deals area damage. +22% damage."
 
 msgid "Tous les 15 ennemis touchés, tu récupères 3 % de tes PV. +45 PV max."
-msgstr "Every 15 enemies hit, you recover 3% of your HP. +45 max HP."
+msgstr "Every 15 enemies hit, restore 3% of your HP. +45 max HP."
 
 msgid "Ta compétence lance aussi 3 lames en éventail devant toi. +28 % de vitesse d’attaque."
-msgstr "Your skill also throws 3 blades in a fan ahead of you. +28% attack speed."
+msgstr "Your skill also throws a fan of 3 blades. +28% attack speed."
 
 msgid "Chaque coup reçu raccourcit d’1 s la recharge de ta compétence (une fois toutes les 3 s). +55 % de dégâts de compétence."
-msgstr "Each hit taken cuts your skill cooldown by 1 s (once every 3 s). +55% skill damage."
+msgstr "Taking a hit cuts 1 s off your skill cooldown (once every 3 s). +55% skill damage."
 
 msgid "Ta compétence te donne un bouclier de 20 points pendant 4 s. +30 d’armure."
-msgstr "Your skill gives you a 20-point shield for 4 s. +30 armor."
+msgstr "Your skill grants a 20-point shield for 4 s. +30 armor."
 
 msgid "Ta compétence recharge aussitôt ton dash. −24 % de recharge de la compétence."
-msgstr "Your skill recharges your dash at once. −24% skill cooldown."
+msgstr "Your skill instantly recharges your dash. −24% skill cooldown."
 
 msgid "Chaque ennemi que tu élimines projette 2 éclats sur ses voisins les plus proches. +26 % de dégâts."
-msgstr "Every enemy you kill fires 2 shards at its nearest neighbors. +26% damage."
+msgstr "Every enemy you kill fires 2 shards at the nearest enemies. +26% damage."
 
 msgid "Toutes les 5 éliminations, une onde te rend 6 % de tes PV et repousse les ennemis proches. +55 PV max."
-msgstr "Every 5 kills, a shockwave gives back 6% of your HP and pushes nearby enemies away. +55 max HP."
+msgstr "Every 5 kills, a shockwave restores 6% of your HP and knocks back nearby enemies. +55 max HP."
 
 msgid "Tous les 10 ennemis touchés, un tourbillon tranchant frappe tout autour de toi. +35 % de vitesse d’attaque."
-msgstr "Every 10 enemies hit, a cutting whirlwind strikes all around you. +35% attack speed."
+msgstr "Every 10 enemies hit, a whirlwind of blades strikes all around you. +35% attack speed."
 
 msgid "Ta compétence libère aussi une onde autour de toi. +75 % de dégâts de compétence."
 msgstr "Your skill also releases a shockwave around you. +75% skill damage."
 
 msgid "Tous les 3 coups reçus, une onde repousse les ennemis proches. +36 d’armure."
-msgstr "Every 3 hits taken, a shockwave pushes nearby enemies away. +36 armor."
+msgstr "Every 3 hits you take, a shockwave knocks back nearby enemies. +36 armor."
 
 msgid "Ton dash finit par une onde qui étourdit un instant. −28 % de recharge de la compétence."
-msgstr "Your dash ends in a shockwave that briefly stuns. −28% skill cooldown."
+msgstr "Your dash ends in a shockwave that briefly stuns enemies. −28% skill cooldown."
 
 msgid "Tous les 6 ennemis touchés, une onde tranchante file droit devant et traverse la meute. +60 % de vitesse d’attaque."
-msgstr "Every 6 enemies hit, a cutting wave shoots straight ahead through the pack. +60% attack speed."
+msgstr "Every 6 enemies hit, a cutting wave shoots forward and pierces the pack. +60% attack speed."
 
 msgid "Ton dash foudroie et étourdit les ennemis que tu traverses. −45 % de recharge de la compétence, −20 % de recharge du dash."
 msgstr "Your dash shocks and stuns the enemies you pass through. −45% skill cooldown, −20% dash cooldown."
 
 msgid "Cadence de guerre"
-msgstr "War Cadence"
+msgstr "War Tempo"
 
 msgid "Tous les 12 coups, huit lames partent en rosace autour de toi. +15 % de dégâts."
 msgstr "Every 12 hits, eight blades burst out around you. +15% damage."
@@ -119,151 +119,151 @@ msgid "Faim rouge"
 msgstr "Red Hunger"
 
 msgid "Sous 60 % de PV, une élimination sur 3 te rend 3 % de PV et déchire ses voisins."
-msgstr "Below 60% HP, one kill in 3 gives back 3% HP and tears into its neighbors."
+msgstr "Below 60% HP, every 3rd kill restores 3% HP and tears into nearby enemies."
 
 msgid "Poing de plomb"
 msgstr "Lead Fist"
 
 msgid "Ton 3e coup du combo cogne le sol : plus tu as d’armure, plus ça fait mal. +15 d’armure."
-msgstr "The 3rd hit of your combo pounds the ground: the more armor you have, the more it hurts. +15 armor."
+msgstr "Your 3rd combo hit slams the ground: the more armor you have, the harder it hits. +15 armor."
 
 msgid "Brise-sceau"
 msgstr "Sealbreaker"
 
 msgid "Ton premier coup après la compétence ouvre une croix de 9 m. +15 % de dégâts."
-msgstr "Your first hit after your skill opens a 9 m cross. +15% damage."
+msgstr "Your first hit after using your skill strikes in a 9 m cross. +15% damage."
 
 msgid "Lame pressée"
-msgstr "Hasty Blade"
+msgstr "Restless Blade"
 
 msgid "Tous les 8 coups, ta compétence gagne 0,6 s. +8 % de dégâts."
-msgstr "Every 8 hits, your skill gains 0.6 s. +8% damage."
+msgstr "Every 8 hits cut 0.6 s off your skill cooldown. +8% damage."
 
 msgid "Cœur battant"
 msgstr "Beating Heart"
 
 msgid "Tous les 14 coups, ton cœur bat : 2 % de PV et une onde. +15 % de vitesse d’attaque."
-msgstr "Every 14 hits, your heart beats: 2% HP and a shockwave. +15% attack speed."
+msgstr "Every 14 hits, your heart beats: restores 2% HP and sends out a shockwave. +15% attack speed."
 
 msgid "Grêle d’acier"
 msgstr "Steel Hail"
 
 msgid "Tous les 14 coups, trois plaques tombent l’une après l’autre sur ta cible. +15 d’armure."
-msgstr "Every 14 hits, three plates drop one after another on your target. +15 armor."
+msgstr "Every 14 hits, three steel plates crash down on your target one by one. +15 armor."
 
 msgid "Surchauffe"
 msgstr "Overheat"
 
 msgid "Ta compétence laisse ta lame brûlante : 4 vagues autour de toi en 2 s. +20 % de vitesse d’attaque."
-msgstr "Your skill leaves your blade burning: 4 waves around you over 2 s. +20% attack speed."
+msgstr "Your skill sets your blade ablaze: 4 bursts around you over 2 s. +20% attack speed."
 
 msgid "Courant d’air"
 msgstr "Draft"
 
 msgid "Ton premier coup après un dash part en trois lames (toutes les 2 s). +8 % de vitesse d’attaque."
-msgstr "Your first hit after a dash fires three blades (every 2 s). +8% attack speed."
+msgstr "Your first hit after a dash launches three blades (every 2 s). +8% attack speed."
 
 msgid "Cuirasse vive"
 msgstr "Living Cuirass"
 
 msgid "Sous 40 % de PV, un coup reçu te couvre d’un bouclier de 30 (toutes les 12 s). +25 PV max."
-msgstr "Below 40% HP, a hit taken covers you with a 30-point shield (every 12 s). +25 max HP."
+msgstr "Below 40% HP, taking a hit grants a 30-point shield (every 12 s). +25 max HP."
 
 msgid "Boucle courte"
 msgstr "Short Loop"
 
 msgid "Une élimination dans les 3 s après ta compétence lui rend 1 s. +20 % de dégâts de compétence."
-msgstr "A kill within 3 s of your skill gives it back 1 s. +20% skill damage."
+msgstr "A kill within 3 s of using your skill refunds 1 s of its cooldown. +20% skill damage."
 
 msgid "Égide renversée"
 msgstr "Reversed Aegis"
 
 msgid "Tu gardes la moitié des coups encaissés, 90 dégâts au plus. Ta compétence les rend d’un bloc autour de toi. +20 d’armure."
-msgstr "You store half the damage you take, up to 90. Your skill gives it all back around you. +20 armor."
+msgstr "Store half the damage you take, up to 90. Your skill releases it all around you. +20 armor."
 
 msgid "Tous les 5 ennemis touchés, un éclair rebondit."
-msgstr "Every 5 enemies hit, a lightning bolt jumps."
+msgstr "Every 5 enemies hit, lightning chains."
 
 msgid "Tous les 6 ennemis touchés, une onde tranchante file devant toi."
-msgstr "Every 6 enemies hit, a cutting wave shoots ahead."
+msgstr "Every 6 enemies hit, a cutting wave shoots forward."
 
 msgid "Tous les 10 ennemis touchés, un tourbillon tranchant."
-msgstr "Every 10 enemies hit, a cutting whirlwind."
+msgstr "Every 10 enemies hit, a whirlwind of blades."
 
 msgid "Tous les 15 ennemis touchés, un peu de soin."
-msgstr "Every 15 enemies hit, a little healing."
+msgstr "Every 15 enemies hit, a small heal."
 
 msgid "Sous 40 % de PV, chaque élimination explose."
 msgstr "Below 40% HP, every kill explodes."
 
 msgid "Après un dash, ton premier coup transperce tout sur 7 m (toutes les 2 s)."
-msgstr "After a dash, your first hit pierces everything for 7 m (every 2 s)."
+msgstr "Your first hit after a dash pierces everything within 7 m (every 2 s)."
 
 msgid "Tous les 9 coups, l’aimant ramène à toi les ennemis proches."
-msgstr "Every 9 hits, the magnet drags nearby enemies to you."
+msgstr "Every 9 hits, the magnet pulls nearby enemies to you."
 
 msgid "Une élimination sur 6 claque."
-msgstr "One kill in 6 bursts."
+msgstr "Every 6th kill explodes."
 
 msgid "Sous la moitié de tes PV, chaque élimination te soigne."
-msgstr "Below half HP, every kill heals you."
+msgstr "Below 50% HP, every kill heals you."
 
 msgid "Ton premier coup après la compétence éclate."
-msgstr "Your first hit after your skill bursts."
+msgstr "Your first hit after your skill explodes."
 
 msgid "Un coup reçu sur 4 repousse qui t’approche."
-msgstr "One hit taken in 4 pushes back whoever gets close."
+msgstr "Every 4th hit you take knocks back enemies."
 
 msgid "Une élimination sur 4 recharge ton dash."
-msgstr "One kill in 4 recharges your dash."
+msgstr "Every 4th kill recharges your dash faster."
 
 msgid "Tous les 10 coups, une lame file devant toi."
-msgstr "Every 10 hits, a blade flies out ahead."
+msgstr "Every 10 hits, you launch a blade forward."
 
 msgid "Ton dash laisse une entaille sur son passage (toutes les 2 s)."
-msgstr "Your dash leaves a gash in its wake (every 2 s)."
+msgstr "Your dash leaves a slash in its wake (every 2 s)."
 
 msgid "Tous les 12 coups, huit lames partent en rosace."
-msgstr "Every 12 hits, eight blades burst out around you."
+msgstr "Every 12 hits, eight blades burst out."
 
 msgid "Sous 60 % de PV, une élimination sur 3 te soigne et déchire ses voisins."
-msgstr "Below 60% HP, one kill in 3 heals you and tears into its neighbors."
+msgstr "Below 60% HP, every 3rd kill heals you and hits nearby enemies."
 
 msgid "Ton 3e coup cogne le sol, plus fort avec ton armure."
-msgstr "Your 3rd hit pounds the ground, harder with your armor."
+msgstr "Your 3rd hit slams the ground, harder with more armor."
 
 msgid "Ton premier coup après la compétence ouvre une croix de 9 m."
-msgstr "Your first hit after your skill opens a 9 m cross."
+msgstr "Your first hit after your skill strikes in a 9 m cross."
 
 msgid "Tous les 8 coups, ta compétence gagne 0,6 s."
-msgstr "Every 8 hits, your skill gains 0.6 s."
+msgstr "Every 8 hits cut 0.6 s off your skill cooldown."
 
 msgid "Tous les 14 coups, ton cœur bat : un soin et une onde."
 msgstr "Every 14 hits, your heart beats: a heal and a shockwave."
 
 msgid "Tous les 14 coups, trois plaques tombent sur ta cible."
-msgstr "Every 14 hits, three plates drop on your target."
+msgstr "Every 14 hits, three steel plates hit your target."
 
 msgid "Ta compétence laisse 4 vagues autour de toi."
-msgstr "Your skill leaves 4 waves around you."
+msgstr "Your skill sets off 4 bursts around you."
 
 msgid "Ton premier coup après un dash part en trois lames (toutes les 2 s)."
-msgstr "Your first hit after a dash fires three blades (every 2 s)."
+msgstr "Your first hit after a dash launches three blades (every 2 s)."
 
 msgid "Sous 40 % de PV, un coup reçu te couvre d’un bouclier."
-msgstr "Below 40% HP, a hit taken covers you with a shield."
+msgstr "Below 40% HP, taking a hit grants a shield."
 
 msgid "Une élimination juste après ta compétence lui rend 1 s."
-msgstr "A kill right after your skill gives it back 1 s."
+msgstr "A kill right after your skill refunds 1 s of its cooldown."
 
 msgid "Ta compétence rend la moitié des coups encaissés, 90 dégâts au plus."
-msgstr "Your skill gives back half the damage you took, up to 90."
+msgstr "Your skill releases half the damage you took, up to 90."
 
 msgid "Une seule porte"
-msgstr "One Gate"
+msgstr "Single Gate"
 
 msgid "Tout arrive par la même porte, en groupes plus gros."
-msgstr "Everything comes through the same gate, in bigger groups."
+msgstr "Everything comes through one gate, in bigger groups."
 
 msgid "Lame de Vulcain"
 msgstr "Blade of Vulcain"
@@ -461,7 +461,7 @@ msgid "+8 % de chances de coup critique"
 msgstr "+8% crit chance"
 
 msgid "Les coups critiques ouvrent une petite faille qui frappe les ennemis proches"
-msgstr "Crits open a small rift that strikes nearby enemies"
+msgstr "Crits open a small rift that hits nearby enemies"
 
 msgid "+40 PV max"
 msgstr "+40 max HP"

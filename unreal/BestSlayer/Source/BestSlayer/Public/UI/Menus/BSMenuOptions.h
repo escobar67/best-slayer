@@ -63,7 +63,7 @@ struct FBSMenuSettings
 	int32 KeyArt = 0;
 	/** 0 celle du système, 1 français, 2 anglais. */
 	int32 Language = 0;
-	/** Attaque et fiche : un appui les garde tenues, le suivant les relâche. */
+	/** Touches à maintenir (attaque, fiche) : un appui les garde tenues, le suivant les relâche. */
 	bool bHoldToggle = false;
 	/** Sons importants écrits, avec leur direction. */
 	bool bCaptions = false;

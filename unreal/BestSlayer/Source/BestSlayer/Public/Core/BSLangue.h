@@ -376,6 +376,35 @@ namespace BSLangue
 	/** Un nom de joueur dans Pack : « Coffre » reste « Coffre ». */
 	inline FString Verbatim(const FString& Name) { return State().bPacks ? FString(Raw()) + Name : Name; }
 
+	/** Un entier d'un HUD (« 1 250 », « 1,250 ») dans la langue du joueur : les derniers sont gardés, ni recherche ni remplissage à l'image suivante. */
+	inline const FString& Whole(int32 Value)
+	{
+		struct FKept
+		{
+			FString Text;
+			int32 Value = 0;
+			int32 Seen = 0;
+		};
+		static FKept Last[16];
+		static int32 Next = 0;
+		for (const FKept& One : Last)
+		{
+			if (One.Seen == Revision() && One.Value == Value) { return One.Text; }
+		}
+		FKept& Mine = Last[Next];
+		Next = (Next + 1) % 16;
+		const FString Digits = FString::FromInt(Value < 0 ? -Value : Value);
+		Mine.Text = Value < 0 ? FString(TEXT("−")) : FString();
+		for (int32 I = 0; I < Digits.Len(); ++I)
+		{
+			if (I > 0 && (Digits.Len() - I) % 3 == 0) { Mine.Text = Mine.Text + FString(Thousands()); }
+			Mine.Text = Mine.Text + Digits.Mid(I, 1);
+		}
+		Mine.Value = Value;
+		Mine.Seen = Revision();
+		return Mine.Text;
+	}
+
 	/** Un nombre écrit à la française (« 1 250 », « 0,85 ») dans la langue du joueur ; tout autre texte reste tel quel. */
 	inline FString Figure(const FString& Text)
 	{
@@ -450,6 +479,13 @@ namespace BSLangue
 		return Out;
 	}
 
+	/** Égalité à la lettre près : « == » d'Unreal confond « FAILLE » et « Faille ». */
+	inline bool SameText(const TCHAR* A, const TCHAR* B)
+	{
+		while (*A != 0 && *A == *B) { ++A; ++B; }
+		return *A == *B;
+	}
+
 	/** Les derniers rendus d'une fonction, gardés tant que la langue ne change pas : ni recherche ni remplissage à l'image suivante. */
 	template <typename TRender>
 	inline const FString& RenderKept(const FString& Text, TRender Render)
@@ -465,7 +501,7 @@ namespace BSLangue
 		static int32 Next = 0;
 		for (const FKept& One : Last)
 		{
-			if (One.Seen == Revision() && One.From.Len() == Text.Len() && One.From == Text) { return One.To; }
+			if (One.Seen == Revision() && One.From.Len() == Text.Len() && SameText(*One.From, *Text)) { return One.To; }
 		}
 		FKept& Mine = Last[Next];
 		Next = (Next + 1) % Room;

@@ -199,7 +199,7 @@ FString BSMenuOptions::HelpOf(const FString& Id)
 		{TEXT("contrast"), BS_N("Textes plus clairs, fonds plus sombres, ombres plus nettes.")},
 		{TEXT("key_art"), BS_N("Dessin des boutons à l'écran. Si ta manette n'est pas reconnue, choisis-la ici.")},
 		{TEXT("captions"), BS_N("Écrit les sons qui préviennent d'un danger, avec leur direction.")},
-		{TEXT("hold"), BS_N("Appuyer : un appui garde l'attaque ou la fiche tenue, le suivant la relâche.")},
+		{TEXT("hold"), BS_N("Pour l'attaque et la fiche du héros. Appuyer : un appui suffit à les tenir, le suivant les relâche.")},
 		{TEXT("speed"), BS_N("Ralentit toute la partie en solo. En ligne, le jeu reste à 100 %.")},
 		{TEXT("colorblind"), BS_N("Change les couleurs de danger pour qu'elles restent faciles à distinguer.")},
 		{TEXT("cinematic"), BS_N("Arrivée et mort des boss et du héros : complets, plan fixe, ou sans coupure.")},
@@ -345,10 +345,10 @@ void FBSMenuOptionsScreen::Rebuild()
 		Column(F.Right() - 48.f - VideoColumn, Top);
 		Head(BS_TR("Lumière et détail"));
 		Pick(TEXT("quality"), BS_TR("Qualité graphique"), Levels[Settings.Quality]);
-		Switch(TEXT("rays"), BS_TR("Rayons matériels"), Settings.bHardwareRays);
+		Switch(TEXT("rays"), BS_TR("Ray tracing"), Settings.bHardwareRays);
 		if (!Machine.bRays)
 		{
-			Out[Out.Num() - 1].Value = BS_TR("Carte sans rayons");
+			Out[Out.Num() - 1].Value = BS_TR("Non pris en charge");
 			Out[Out.Num() - 1].bEnabled = false;
 		}
 		Pick(TEXT("shadows"), T(TEXT("options.ombres")), Details[Settings.Shadows + 1]);
@@ -404,12 +404,12 @@ void FBSMenuOptionsScreen::Rebuild()
 		Pick(TEXT("colorblind"), T(TEXT("options.colorblind_mode")), T(Blind[Settings.Colorblind]));
 		Column(F.Right() - 48.f - VideoColumn, Top);
 		Head(BS_TR("Jouer"));
-		Pick(TEXT("hold"), BS_TR("Attaque et fiche"), (Settings.bHoldToggle ? BS_TR("Appuyer") : BS_TR("Maintenir")));
+		Pick(TEXT("hold"), BS_TR("Touches à maintenir"), (Settings.bHoldToggle ? BS_TR("Appuyer") : BS_TR("Maintenir")));
 		Slide(TEXT("speed"), BS_TR("Vitesse en solo"));
 		Switch(TEXT("captions"), BS_TR("Sous-titrer les sons"), Settings.bCaptions);
 		const TCHAR* Shots[] = {TEXT("options.cinematic_camera.full"), TEXT("options.cinematic_camera.reduced"), TEXT("options.cinematic_camera.off")};
 		Pick(TEXT("cinematic"), BS_TR("Plans de cinéma"), T(Shots[Settings.Cinematic]));
-		Switch(TEXT("boss_framing"), BS_TR("Cadrer les géants"), Settings.bBossFraming);
+		Switch(TEXT("boss_framing"), BS_TR("Caméra des grands boss"), Settings.bBossFraming);
 		Switch(TEXT("motion"), BS_TR("Moins d'animation"), Settings.bReduceMotion);
 		Switch(TEXT("flash"), T(TEXT("options.attenuer_les_flashs")), Settings.bPhotosensitive);
 	}

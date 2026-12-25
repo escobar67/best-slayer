@@ -35,25 +35,25 @@ msgid "Elle sort maintenant dans tes choix de cartes."
 msgstr "It now shows up in your card offers."
 
 msgid "Il peut maintenant tomber sur une partie."
-msgstr "It can now land on a run."
+msgstr "It can now show up in your runs."
 
 msgid "Elle t'attend à la Porte."
 msgstr "It's waiting for you at the Gate."
 
 msgid "Elle suit ton arme en partie. Elle ne change rien à tes coups."
-msgstr "It follows your weapon in a run. It doesn't change your hits."
+msgstr "It follows your weapon during runs. Purely cosmetic."
 
 msgid "Il teinte la Porte de l'Arène."
 msgstr "It tints the Arena Gate."
 
 msgid "Il se porte au tableau des Records."
-msgstr "Wear it from the Records board."
+msgstr "Equip it at the Records board."
 
 msgid "Une braise d'avant a pris"
 msgstr "An old ember has caught"
 
 msgid "Trop court pour une braise"
-msgstr "Too short for an ember"
+msgstr "Run too short for an ember"
 
 msgid "%d braise"
 msgstr "%d ember"
@@ -62,7 +62,7 @@ msgid "%d braises"
 msgstr "%d embers"
 
 msgid "Graine déjà jouée : moitié moins."
-msgstr "Seed already played: half as many."
+msgstr "Seed already played: half the embers."
 
 msgid "%s et %d autres"
 msgstr "%s and %d more"
@@ -83,10 +83,10 @@ msgid "Rien n'a pris"
 msgstr "Nothing caught"
 
 msgid "La prochaine fois, tiens %d vague."
-msgstr "Next time, hold out for %d wave."
+msgstr "Next time, survive %d wave."
 
 msgid "La prochaine fois, tiens %d vagues."
-msgstr "Next time, hold out for %d waves."
+msgstr "Next time, survive %d waves."
 
 msgid "Une nuit entière, veillée"
 msgstr "A whole night, kept"
@@ -104,7 +104,7 @@ msgid "Elle porte le nom de cette partie, à la Couronne."
 msgstr "It bears the name of this run, on the Crown."
 
 msgid "Encore un peu, et la Couronne gagne une bougie."
-msgstr "A little more, and the Crown gains a candle."
+msgstr "A little further, and the Crown gains a candle."
 
 msgid "%s, encore %d braise"
 msgstr "%s, %d ember to go"
@@ -128,13 +128,13 @@ msgid "Encore %d braises. Elle gardera ton héros, ta vague et ce qui t'a eu."
 msgstr "%d embers to go. It will keep your hero, your wave and what got you."
 
 msgid "Les autres d'abord."
-msgstr "The others first."
+msgstr "Light the others first."
 
 msgid "Vingt-quatre bougies, une par heure de nuit. Elles ne donnent rien. Elles éclairent."
-msgstr "Twenty-four candles, one for each hour of the night. They give nothing. They give light."
+msgstr "Twenty-four candles, one for each hour of the night. They give no bonus. They give light."
 
 msgid "Ce qui met fin à ta partie chauffe un ouvrage. Plus tu vas loin, plus il y a de braises. Quitter n'en laisse aucune."
-msgstr "Whatever ends your run heats one of the works. The further you get, the more embers. Quitting leaves none."
+msgstr "Whatever ends your run heats one of the works. The further you get, the more embers you earn. Quitting earns none."
 
 msgid "Prochain palier"
 msgstr "Next tier"
@@ -143,7 +143,7 @@ msgid "Attisé : les braises du chemin, des boss et des records viennent ici."
 msgstr "Stoked: embers from progress, bosses and records come here."
 
 msgid "Le plus près d'ouvrir : les braises du chemin, des boss et des records y vont d'elles-mêmes."
-msgstr "Closest to opening: embers from progress, bosses and records go there on their own."
+msgstr "Closest to its next tier: embers from progress, bosses and records go here on their own."
 
 msgid "Attise-le : les braises du chemin, des boss et des records viendront ici."
 msgstr "Stoke it: embers from progress, bosses and records will come here."
@@ -155,7 +155,7 @@ msgid "Attiser"
 msgstr "Stoke"
 
 msgid "Il ne lui manque plus rien. Il se débrouille."
-msgstr "It lacks nothing now. It can take care of itself."
+msgstr "It has everything it needs. It can take care of itself."
 
 msgid "À la Porte"
 msgstr "To the Gate"
@@ -164,7 +164,7 @@ msgid "Le Banc d'épreuve"
 msgstr "The Proving Bench"
 
 msgid "À la Porte, choisis ce qui te rendra la partie plus dure. Gagne quand même, et la forge te frappe un poinçon ou deux par épreuve."
-msgstr "At the Gate, choose what will make your run harder. Win anyway, and the forge strikes you a stamp or two per trial."
+msgstr "At the Gate, choose what makes your run harder. Win anyway, and the forge awards you a stamp or two per trial."
 
 msgid "Il s'ouvre avec ta première victoire."
 msgstr "It opens with your first victory."
@@ -188,22 +188,22 @@ msgid "Retirer"
 msgstr "Remove"
 
 msgid "Porter"
-msgstr "Wear"
+msgstr "Equip"
 
 msgid "Gagne une partie avec %d poinçon en jeu, ou plus."
-msgstr "Win a run with %d stamp or more in play."
+msgstr "Win a run with at least %d stamp in play."
 
 msgid "Gagne une partie avec %d poinçons en jeu, ou plus."
-msgstr "Win a run with %d stamps or more in play."
+msgstr "Win a run with at least %d stamps in play."
 
 msgid "En partie complète seulement."
-msgstr "Full run only."
+msgstr "Full runs only."
 
 msgid "Il manque %d braise."
-msgstr "%d ember short."
+msgstr "%d more ember needed."
 
 msgid "Il manque %d braises."
-msgstr "%d embers short."
+msgstr "%d more embers needed."
 
 msgid "Attiser l'ouvrage"
 msgstr "Stoke this work"
@@ -215,7 +215,7 @@ msgid "Un palier à rallumer avant lui."
 msgstr "One tier to relight before this one."
 
 msgid "Pièce de boss"
-msgstr "Boss piece"
+msgstr "Boss trophy"
 
 msgid "Voile"
 msgstr "Veil"
@@ -335,7 +335,7 @@ msgid "Voile éteint"
 msgstr "Snuffed Veil"
 
 msgid "Bon de reprise"
-msgstr "Take-back slip"
+msgstr "Trade-in slip"
 
 msgid "La Bobine"
 msgstr "The Coil"
@@ -437,7 +437,7 @@ msgid "un Arpenteur"
 msgstr "a Surveyor"
 
 msgid "un Bourdon"
-msgstr "a Drone"
+msgstr "a Tollbell"
 
 msgid "un Glaneur"
 msgstr "a Gleaner"
@@ -620,7 +620,7 @@ msgid "Un Faucheur. Ils lèvent le bras avant de frapper, c'est leur seule polit
 msgstr "A Reaper. They raise an arm before they strike, it's their only courtesy."
 
 msgid "Fauché. Le mot est un peu facile, mais regarde-toi."
-msgstr "Reaped. The word is a bit easy, but look at you."
+msgstr "Reaped. Cheap joke, but look at you."
 
 msgid "Un Faucheur t'a eu de près. De loin, ils sont beaucoup moins convaincants."
 msgstr "A Reaper got you up close. From afar, they're far less convincing."
@@ -665,19 +665,19 @@ msgid "Un Volant. Lève la tête, on oublie toujours qu'il y a un haut."
 msgstr "A Flyer. Look up, everyone forgets there's an up."
 
 msgid "Tué par quelque chose qui vole. Il y a pire, mais c'est vexant."
-msgstr "Killed by something that flies. There's worse, but it stings."
+msgstr "Killed by something that flies. There are worse ways to go, but it stings."
 
 msgid "Un Soigneur t'a tué. Je vais faire comme si je n'avais rien vu."
 msgstr "A Healer killed you. I'll pretend I saw nothing."
 
 msgid "Un Arpenteur a mesuré ton esquive. Tu l'as refaite pile au même endroit."
-msgstr "A Surveyor measured your dodge. You did it again in the exact same spot."
+msgstr "A Surveyor measured your dodge. Then you dodged to the exact same spot."
 
 msgid "Il note où tu passes. Passe donc à travers les autres, ça les occupera."
 msgstr "He notes where you go. So go through the others, it'll keep them busy."
 
 msgid "Cinq coups d'affilée sur un Bourdon. On t'a entendu d'ici."
-msgstr "Five hits in a row on a Drone. We heard you from here."
+msgstr "Five hits in a row on a Tollbell. We heard you from here."
 
 msgid "Laisse-le se taire. Oui, toi aussi."
 msgstr "Let it go quiet. Yes, you too."
@@ -695,7 +695,7 @@ msgid "Le Contremaître t'a raccroché. Son croc part toujours tout droit, toi a
 msgstr "The Foreman hooked you again. His hook always flies straight, and so do you."
 
 msgid "Renvoyé par le Contremaître. Sans préavis, comme les autres."
-msgstr "Dismissed by the Foreman. No notice, like all the others."
+msgstr "Fired by the Foreman. No notice, like all the others."
 
 msgid "La Mère-Crachat. Essuie-toi avant d'approcher des bougies."
 msgstr "The Spitmother. Wipe yourself off before you get near the candles."
@@ -707,7 +707,7 @@ msgid "Le Grand Recycleur t'a trié. Matériaux divers, il paraît."
 msgstr "The Great Recycler sorted you. Mixed materials, apparently."
 
 msgid "Le Grand Recycleur a rempli ton bon de reprise. Sans la date, je l'ai déchiré."
-msgstr "The Great Recycler filled in your take-back slip. No date on it, so I tore it up."
+msgstr "The Great Recycler filled in your trade-in slip. No date on it, so I tore it up."
 
 msgid "L'Astrarique savait à quelle seconde tu tomberais. Agace-la, change de seconde."
 msgstr "The Astrarique knew the very second you'd fall. Annoy it, change seconds."
@@ -716,7 +716,7 @@ msgid "Les anneaux de l'Astrarique tournent toujours dans un sens. Puis dans l'a
 msgstr "The Astrarique's rings always turn one way. Then the other, yes."
 
 msgid "Tué par le décor. Il ne faut pas lui en vouloir, il était là avant."
-msgstr "Killed by the scenery. Don't hold it against it, it was here first."
+msgstr "Killed by the scenery. Don't hold a grudge, it was here first."
 
 msgid "Personne ne t'a tué, techniquement. C'est encore plus gênant."
 msgstr "Nobody killed you, technically. That's even more embarrassing."
@@ -731,7 +731,7 @@ msgid "Vague {vague}. On dira que tu repérais les lieux."
 msgstr "Wave {vague}. Let's say you were scouting."
 
 msgid "Vague {vague}, jamais tu n'étais allé si loin. J'ai rallongé une mèche pour l'occasion."
-msgstr "Wave {vague}, you'd never made it that far. I lengthened a wick for the occasion."
+msgstr "Wave {vague}. You've never made it that far. I lengthened a wick for the occasion."
 
 msgid "Un record. La stèle va le savoir, elle sait tout avant moi."
 msgstr "A record. The stele will know, it knows everything before I do."

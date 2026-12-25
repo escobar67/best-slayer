@@ -466,7 +466,7 @@ void ABSPracticeStage::HandleBossDied()
 	Hold(DeathBeat);
 	Overlay->Danger.NoteDeath();
 	Publish();
-	if (Panel.IsValid()) { Panel->SetNotice(BSMatchPlay::BossLabel(BossId) + TEXT(" : vaincu")); }
+	if (Panel.IsValid()) { Panel->SetNotice(BS_SAY("%s : vaincu", BSMatchPlay::BossLabel(BossId))); }
 }
 
 void ABSPracticeStage::HandleBossPhase(int32 Phase)

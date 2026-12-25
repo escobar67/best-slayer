@@ -216,7 +216,7 @@ bool ABSMatchDirector::TryStart()
 		{
 			UE_LOG(LogBestSlayer, Error, TEXT("Partie : %s"), *Error);
 		}
-		Failure = Errors.Num() > 0 ? Errors[0] : BS_TR("données de la partie illisibles");
+		Failure = BS_TR("données de la partie illisibles"); // le détail, écrit pour nous, reste au journal
 		bFailed = true;
 		Run.Reset();
 		return false;
