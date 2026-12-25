@@ -289,6 +289,8 @@ private:
 	void StartMutators();
 	/** « Ton bourreau » (BSMatchDirectorNemesis.cpp) : son plan au lancement, sa sortie, sa mort, puis la carte qui revient. */
 	void StartNemesis();
+	/** Couleur de la rareté de la carte volée, pour le losange de BSNemesisFx. */
+	FLinearColor NemesisCardTint() const;
 	void MeetNemesis(ABSEnemyBase& Enemy);
 	void AvengeOnNemesis(const ABSEnemyBase& Enemy);
 	/** Parti sans être vaincu (Pétard qui saute, boss qui vide l'arène) : le dire, sa place l'attend au profil. */

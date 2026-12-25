@@ -1394,7 +1394,7 @@ BS_TEST(FBSRunHudNemesisNewsTest, "BestSlayer.Interface.TonTueur")
 	FBSNemesisPlan Blown = Plan;
 	Blown.TypeId = TEXT("petard");
 	const TArray<TArray<FString>> Said = {{BSNemesisLines::ArrivesTitle(), BSNemesisLines::Arrives(Plan)}, {BSNemesisLines::AvengedTitle(), BSNemesisLines::Avenged(Plan)},
-		{BSNemesisLines::ArrivesTitle(), BSNemesisLines::Escapes(Plan)}, {BSNemesisLines::ArrivesTitle(), BSNemesisLines::Escapes(Blown)}};
+		{BSNemesisLines::ArrivesTitle(), BSNemesisLines::Escapes(Plan)}, {BSNemesisLines::ArrivesTitle(), BSNemesisLines::Escapes(Blown)}, {BSNemesisLines::AvengedTitle(), BSNemesisLines::Avenged(Plan, true)}};
 	for (const float W : {1440.f, 1920.f, 2520.f})
 	{
 		FRecorder C(W);
@@ -1407,13 +1407,13 @@ BS_TEST(FBSRunHudNemesisNewsTest, "BestSlayer.Interface.TonTueur")
 			FBSRunHudNews News;
 			News.Title = BSLangue::Show(Words[0]);
 			News.Sub = BSLangue::Show(Words[1]);
-			News.Color = FBSMenuColor::Hex(I % Said.Num() == 1 ? 0xFFC93Cu : 0xC8915Au);
+			News.Color = FBSMenuColor::Hex(I % Said.Num() % 3 == 1 ? 0xFFC93Cu : 0xC8915Au);
 			News.LifeS = 3.2f;
 			Queue.Say(News);
 			Queue.Update(false, 0.f);
 			Queue.Update(false, 0.7f);
 			BS_TRUE("visible", BSRunHudAnnounce::Paint(C, Queue, Top, I < Said.Num(), 1.f, false) > 0.f);
-			Top += I < Said.Num() ? 90.f : 140.f;
+			Top += I < Said.Num() ? 80.f : 118.f;
 		}
 		BS_TRUE("écran propre", Fault(C, W < 1500.f ? "hub_bourreau_annonces_4_3" : (W > 2000.f ? "hub_bourreau_annonces_21_9" : "hub_bourreau_annonces")).IsEmpty());
 	}

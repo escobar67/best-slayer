@@ -216,7 +216,7 @@ TArray<FBSItemDef> BSLootOffer::RollChoices(const FBSItemCatalog& Catalog, const
 	const FBSOfferRequest& Request, const FBSUniqueMaker& MakeUnique)
 {
 	TArray<FBSItemDef> Cards;
-	FBSGameRng* Rng = Streams.Stream(Request.bReroll ? TEXT("loot_reroll") : TEXT("loot"), Request.Slot);
+	FBSGameRng* Rng = Streams.Stream(Request.bPayback ? TEXT("payback") : Request.bReroll ? TEXT("loot_reroll") : TEXT("loot"), Request.Slot);
 	const FString UniqueKey = FBSRngStreams::SlotKey(TEXT("uniques"), Request.Slot);
 	FBSGameRng* UniqueRng = Streams.Stream(UniqueKey);
 	if (!Rng || !UniqueRng)

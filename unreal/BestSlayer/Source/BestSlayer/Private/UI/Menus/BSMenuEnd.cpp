@@ -590,20 +590,27 @@ void FBSMenuEnd::PaintHead(IBSMenuCanvas& C) const
 		C.Frame(Track, 1.f, Red.WithA(0.45f));
 	}
 	const BSBestiaryLines::FLesson* Foe = Run.bWon ? nullptr : BSBestiaryLines::Lesson(Run.FoeId);
-	float Y = Foe ? 247.f : 252.f;
+	// Carte volée par « Ton bourreau » : une ligne de plus, qui ne remplace jamais la règle pour le battre
+	const FString Stolen = Foe ? Run.Mastery.Hearth.Stolen : FString();
+	const float Lead = Stolen.IsEmpty() ? 28.f : 25.f;
+	float Y = !Foe ? 252.f : (Stolen.IsEmpty() ? 247.f : 244.f);
 	const FString Cause = BSMenuEndModel::Cause(Run);
 	if (!Cause.IsEmpty())
 	{
 		C.Text(Left, Y, Cause, BSMenuDraw::Strong(24.f, FBSMenuColor{0.96f, 0.42f, 0.34f, 1.f}));
 		if (!BossLeft.IsEmpty()) { C.Text(Left + LeftW, Y, BossLeft, BSMenuDraw::Strong(20.f, Ink).Aligned(EBSMenuAlign::Right)); }
-		Y += Foe ? 28.f : 34.f;
+		Y += Foe ? Lead : 34.f;
 	}
 	if (Foe)
 	{
-		// Carte volée par « Ton bourreau » : la règle du tueur s'est déjà lue sous le K.O.
-		const FString& Stolen = Run.Mastery.Hearth.Stolen;
-		C.TextFit(Left, Y, LeftW + 60.f, Stolen.IsEmpty() ? BSLangue::Tr(FString(Foe->Rule)) : BSNemesisLines::Keeps(Stolen), BSMenuDraw::Body(20.f, Ink));
-		Y += 28.f;
+		C.TextFit(Left, Y, LeftW + 60.f, BSLangue::Tr(FString(Foe->Rule)), BSMenuDraw::Body(20.f, Ink));
+		Y += Lead;
+	}
+	if (!Stolen.IsEmpty())
+	{
+		// Le cuivre de son annonce en jeu
+		C.TextFit(Left, Y, LeftW + 60.f, BSNemesisLines::Keeps(Stolen), BSMenuDraw::Body(20.f, FBSMenuColor{0.90f, 0.66f, 0.43f, 1.f}));
+		Y += Lead;
 	}
 	C.TextFit(Left, Y, LeftW, BSMenuEndModel::Subtitle(Texts, Run, H != nullptr ? H->Name : FString()), BSMenuDraw::Body(22.f), 18.f);
 }
@@ -646,7 +653,8 @@ void FBSMenuEnd::PaintLeft(IBSMenuCanvas& C) const
 	const float K = Step(E.LeftAt, E.ColS);
 	const FBSMenuLayer Layer(C, K, -E.SlidePx * (1.f - K));
 	const float Count = Step(E.CountAt, E.CountS);
-	BSMenuDraw::Section(C, Left, 348.f, LeftW, T(TEXT("end.section_summary")));
+	// Une ligne de plus au-dessus quand une carte est volée : le titre lui laisse de l'air
+	BSMenuDraw::Section(C, Left, !Run.bWon && !Run.Mastery.Hearth.Stolen.IsEmpty() ? 356.f : 348.f, LeftW, T(TEXT("end.section_summary")));
 	// Un grand chiffre, le reste plus petit à côté : ce que le joueur a fait, d'abord
 	float Y = 378.f;
 	const bool bDamage = Run.Damage >= 0;

@@ -236,7 +236,7 @@ void BSHudGuides::PaintLesson(const FGeometry& Geo, FSlateWindowElementList& Out
 float BSHudGuides::PaintComing(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float Top, const FString& NewIds, float Alpha, const FStyle& Look, const FBSNemesisPlan* Nemesis)
 {
 	using namespace BSHudPaint;
-	if (Nemesis && !NewIds.IsEmpty())
+	if (Nemesis && !NewIds.IsEmpty() && NewIds != Nemesis->TypeId)
 	{
 		// Les nouveaux gardent leur règle, le bourreau tient en une ligne : son annonce redira la carte
 		const float Lesson = PaintComing(Geo, Out, Layer, Top, NewIds, Alpha, Look);
@@ -249,7 +249,7 @@ float BSHudGuides::PaintComing(const FGeometry& Geo, FSlateWindowElementList& Ou
 	if (NewIds.IsEmpty() && !Nemesis) { return 0.f; }
 	const UBSProfileSubsystem* Kept = UBSProfileSubsystem::Get();
 	FString Rule;
-	const FString Line = Nemesis ? BSNemesisLines::Prowls(*Nemesis, Rule) : BSBestiaryLines::Coming(NewIds, Kept ? FString(UTF8_TO_TCHAR(Kept->GetStore().LastFoe().c_str())) : FString(), Rule);
+	const FString Line = Nemesis ? BSNemesisLines::Prowls(*Nemesis, Rule, NewIds) : BSBestiaryLines::Coming(NewIds, Kept ? FString(UTF8_TO_TCHAR(Kept->GetStore().LastFoe().c_str())) : FString(), Rule);
 	if (Line.IsEmpty()) { return 0.f; }
 	const float Cx = Geo.GetLocalSize().X * 0.5f;
 	TextCentered(Out, Layer, Geo, Cx, Top, BSHudGuidesImpl::Label(Line), Readable(Look.Body, 21.f, Look.S, Look.BasePx), WithAlpha(Nemesis ? BSHudGuidesImpl::NemesisInk : Palette::Ivory, 0.95f * Alpha), 2.f * Look.S);

@@ -11,6 +11,7 @@
 #include "Engine/World.h"
 #include "Match/BSMatchDirector.h"
 #include "Match/BSMatchHeroRig.h"
+#include "Progression/BSLootOffer.h"
 #include "Progression/BSProgressionSubsystem.h"
 #include "Vfx/BSVfxWorld.h"
 #include "Waves/BSWaveWorld.h"
@@ -32,6 +33,14 @@ namespace BSMatchNemesisDetail
 		const double Model = static_cast<double>(Enemy.GetModelTopCm() * (Elite ? Elite->GetBodyScale() : 1.f));
 		return FMath::Max(Model, 2.0 * static_cast<double>(Enemy.GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
 	}
+}
+
+FLinearColor ABSMatchDirector::NemesisCardTint() const
+{
+	const FBSRunProgression* P = Progress.IsValid() ? Progress->GetRun() : nullptr;
+	const FString Rarity = Run->GetFlow().GetNemesis().Rarity;
+	const FBSRarityDef* Def = P ? P->GetData().Items.Rarities.FindByPredicate([&Rarity](const FBSRarityDef& One) { return One.Id == Rarity; }) : nullptr;
+	return Def ? FLinearColor::FromSRGBColor(FColor::FromHex(Def->Color)) : BSNemesisFx::PlainTint();
 }
 
 void ABSMatchDirector::StartNemesis()
@@ -59,7 +68,7 @@ void ABSMatchDirector::MeetNemesis(ABSEnemyBase& Enemy)
 	Sound(TEXT("bourreau.arrive"), Enemy.GetActorLocation());
 	ABSVfxWorld* Vfx = ABSVfxWorld::Find(this);
 	if (!Vfx) { return; }
-	Vfx->SetOverlay(BSMatchNemesisDetail::Overlay, [WeakEnemy = TWeakObjectPtr<ABSEnemyBase>(&Enemy), Ref = Vfx->GetEnergyRef()](const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust)
+	Vfx->SetOverlay(BSMatchNemesisDetail::Overlay, [WeakEnemy = TWeakObjectPtr<ABSEnemyBase>(&Enemy), Tint = NemesisCardTint(), Ref = Vfx->GetEnergyRef()](const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust)
 	{
 		// Sous terre, parti ou mort : la carte ne flotte pas toute seule
 		const ABSEnemyBase* Self = WeakEnemy.Get();
@@ -68,7 +77,7 @@ void ABSMatchDirector::MeetNemesis(ABSEnemyBase& Enemy)
 		const FVector Feet = Self->GetFeet();
 		const double Tall = BSMatchNemesisDetail::TallOf(*Self);
 		const FVector At = BSNemesisFx::Aloft(Feet + FVector(0.0, 0.0, Tall), Self->GetVelocity(), View.TimeS);
-		BSNemesisFx::Held(Glow, Dust, At, Feet + FVector(0.0, 0.0, Tall * 0.72) + Self->GetActorRightVector() * 28.0, View);
+		BSNemesisFx::Held(Glow, Dust, At, Feet + FVector(0.0, 0.0, Tall * 0.72) + Self->GetActorRightVector() * 28.0, Tint, View);
 	});
 }
 
@@ -77,7 +86,11 @@ void ABSMatchDirector::AvengeOnNemesis(const ABSEnemyBase& Enemy)
 	const FBSNemesisPlan Plan = Run->GetFlow().GetNemesis();
 	if (!Run->AvengeNemesis()) { return; }
 	if (UBSProfileSubsystem* Profile = UBSProfileSubsystem::Get()) { Profile->DuringPlay([&Plan](FBSProfileStore& Store) { Store.AvengeNemesis(Plan); }); }
-	Say(BSNemesisLines::AvengedTitle(), BSNemesisLines::Avenged(Plan), BSMatchNemesisDetail::Reward, true, EBSAnnounce::Event, BSMatchNemesisDetail::ArriveS);
+	const FBSRunProgression* P = Progress.IsValid() ? Progress->GetRun() : nullptr;
+	const FBSPlayerProgress* Mine = P ? P->Player(BSMatchNemesisDetail::LocalSlot) : nullptr;
+	const FBSItemDef* Card = P ? P->GetData().Items.Find(Plan.Card) : nullptr;
+	const bool bMaxed = Mine && Card && BSLootOffer::IsMaxed(*Card, Mine->Inventory);
+	Say(BSNemesisLines::AvengedTitle(), BSNemesisLines::Avenged(Plan, bMaxed), BSMatchNemesisDetail::Reward, true, EBSAnnounce::Event, BSMatchNemesisDetail::ArriveS);
 	Sound(TEXT("bourreau.revanche"), Enemy.GetActorLocation());
 	NemesisOffer.Card = Plan.Card;
 	NemesisOffer.MinRarity = Plan.Rarity;
@@ -86,12 +99,12 @@ void ABSMatchDirector::AvengeOnNemesis(const ABSEnemyBase& Enemy)
 	const AActor* Hero = Rig.IsValid() ? Rig->GetOwner() : nullptr;
 	if (!Vfx || !Hero) { return; }
 	const FVector From = Enemy.GetFeet() + FVector(0.0, 0.0, BSMatchNemesisDetail::TallOf(Enemy) + static_cast<double>(BSNemesisFx::LiftCm));
-	Vfx->SetOverlay(BSMatchNemesisDetail::Overlay, [WeakHero = TWeakObjectPtr<const AActor>(Hero), From, Ref = Vfx->GetEnergyRef(), Born = GetWorld()->GetTimeSeconds()](const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust)
+	Vfx->SetOverlay(BSMatchNemesisDetail::Overlay, [WeakHero = TWeakObjectPtr<const AActor>(Hero), From, Tint = NemesisCardTint(), Ref = Vfx->GetEnergyRef(), Born = GetWorld()->GetTimeSeconds()](const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust)
 	{
 		const AActor* To = WeakHero.Get();
 		if (!To) { return; }
 		const double Now = To->GetWorld()->GetTimeSeconds();
-		BSNemesisFx::Freed(Glow, Dust, From, To->GetActorLocation() + FVector(0.0, 0.0, 25.0), static_cast<float>(Now - Born), BSEnemyFx::FView{Camera, static_cast<float>(Now), Ref});
+		BSNemesisFx::Freed(Glow, Dust, From, To->GetActorLocation() + FVector(0.0, 0.0, 25.0), static_cast<float>(Now - Born), Tint, BSEnemyFx::FView{Camera, static_cast<float>(Now), Ref});
 	});
 }
 

@@ -3472,6 +3472,7 @@ BS_TEST(FBSMenusEndNemesisTest, "BestSlayer.Menus.FinTonBourreau")
 				const std::string Name = std::string("fin_bourreau") + (Beaten > 1 ? "_encore" : "") + (Left > 0 ? "_boss" : "") + (W < 1500.f ? "_4_3" : (W > 2000.f ? "_21_9" : ""));
 				BS_TRUE("lisible", PaintFlaws(Screen, Name.c_str(), W).IsEmpty());
 				BS_TRUE("la carte qu'il garde", ShowsText(Screen, TEXT("Plaques de blindage")));
+				BS_TRUE("et comment le battre", ShowsText(Screen, TEXT("Son orbe file droit")));
 			}
 		}
 	}
