@@ -273,6 +273,8 @@ public:
 
 	void Configure(const FBSDemain9Config& InConfig);
 	const FBSDemain9Config& GetConfig() const { return Config; }
+	/** Duel : préparation d'ultime d'au moins MinS secondes, pour qu'un adversaire ait le temps de la voir. */
+	void HoldUltWindup(float MinS) { Config.UltWindup = FMath::Max(Config.UltWindup, MinS); }
 
 	/** Stats du héros (catalogue `stats.json`, augments) : à charger avant Configure ou après, sans effet sur l'état. */
 	FBSHeroStats Stats;

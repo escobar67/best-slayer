@@ -29,6 +29,8 @@ namespace BSFantassinKitTestUtil
 	struct FWorld : public FBSFakeHeroWorld
 	{
 		TArray<uint64> Pulled;
+		TArray<uint64> Heroes;
+		virtual bool IsHero(uint64 Id) const override { return Heroes.Contains(Id); }
 		virtual void PullToward(uint64 Id, const FVector& Center, float Strength) override { Pulled.Add(Id); }
 	};
 
@@ -319,6 +321,33 @@ BS_TEST(FBSFantassinKitStormTest, "BestSlayer.Fantassin.TempeteDevorante")
 	BS_NEAR("dégâts", R.World.FirstTag(TEXT("blade_ult")).Damage, R.C().UltDamage, 1e-3f);
 	BS_NEAR("l'ultime ne se recharge pas seul", R.Kit.GetGauge().Charge, 0.f, 1e-4f);
 	BS_EQ("lames rentrées", R.Kit.GetBlades().Num(), 0);
+	BS_PASS;
+}
+
+/** Débordement : l'adversaire voit venir l'ultime (0,4 s) et porte l'Emprise 3 s ; un monstre, comme en solo. */
+BS_TEST(FBSFantassinKitDuelTest, "BestSlayer.Fantassin.EnDuel")
+{
+	FFantassinRig R;
+	const uint64 Foe = R.World.AddTarget(FVector(4, 0, 0));
+	const uint64 Beast = R.World.AddTarget(FVector(4, 2, 0));
+	R.World.Heroes.Add(Foe);
+	R.Kit.HoldUltWindup(0.4f);
+	R.Kit.HeroMarkS = 3.f;
+	R.Mark(Foe, 1);
+	R.Mark(Beast, 1);
+	R.Run(Ticks60(3.f) + 2);
+	BS_EQ("héros : effacée en 3 s", R.Kit.MarksOn(Foe), 0);
+	BS_EQ("monstre : encore là", R.Kit.MarksOn(Beast), 1);
+	R.Kit.GetGauge().SetCharge(R.C().ChargeMax);
+	R.Ultimate();
+	R.Run(Ticks60(0.4f));
+	BS_EQ("0,4 s pour réagir", R.Count(EBSFantassinEvent::UltRelease), 0);
+	BS_TRUE("protégé jusqu'au départ", R.Combat.IsInvulnerable());
+	R.Step();
+	BS_EQ("puis elle part", R.Count(EBSFantassinEvent::UltRelease), 1);
+	const float Held = R.C().UltWindup;
+	R.Kit.HoldUltWindup(0.1f);
+	BS_NEAR("ne raccourcit jamais", R.C().UltWindup, Held, 1e-4f);
 	BS_PASS;
 }
 

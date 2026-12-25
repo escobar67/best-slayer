@@ -34,6 +34,8 @@ struct BESTSLAYER_API FBSNetGateway
 	std::string Service;
 	/** Adresse de ce PC sur le réseau de cette box. */
 	std::string LocalAddress;
+	/** Port ouvert côté Internet ; il diffère de celui du jeu quand un autre PC de la maison tient déjà le même. 0 : pas encore ouvert. */
+	int32 OuterPort = 0;
 	bool IsValid() const { return !Host.empty() && Port > 0 && !Service.empty(); }
 };
 
@@ -78,7 +80,8 @@ namespace BSNetUpnp
 	/** Taille maximale d'une réponse HTTP lue (octets). */
 	constexpr int32 AnswerMax = 256 * 1024;
 
-	/** Cherche la box, classe son adresse externe et ouvre Port (UDP) vers ce PC pour Config.UpnpLeaseS secondes. */
+	/** Cherche la box, classe son adresse externe et ouvre Port (UDP) vers ce PC pour Config.UpnpLeaseS secondes. Port déjà
+	 *  pris sur la box par un autre PC : les autres ports qu'un code sait dire (Gateway.OuterPort dit lequel). */
 	BESTSLAYER_API FBSNetUpnpResult Open(IBSNetUpnpWire& Wire, int32 Port, const FBSNetConfig& Config);
 	/** Ouvre de nouveau la même redirection avant la fin de sa durée. */
 	BESTSLAYER_API bool Renew(IBSNetUpnpWire& Wire, const FBSNetGateway& Gateway, int32 Port, const FBSNetConfig& Config);

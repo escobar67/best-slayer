@@ -19,6 +19,7 @@ Private/Progression/BSDropTables.cpp
 Private/Progression/BSMutators.cpp
 Private/Progression/BSPickupMath.cpp
 Private/Progression/BSRunProgression.cpp
+Private/Progression/BSPvpCards.cpp
 Private/UI/BSHudModels.cpp
 Private/UI/BSOfferModels.cpp
 Private/UI/Menus/BSMenuCanvas.cpp

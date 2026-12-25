@@ -403,6 +403,7 @@ public:
 	virtual bool TargetFeet(uint64 Id, FVector& OutFeet) const override;
 	virtual bool TargetCenter(uint64 Id, FVector& OutCenter) const override;
 	virtual bool IsAlive(uint64 Id) const override;
+	virtual bool IsHero(uint64 Id) const override;
 	virtual bool IsWindingUp(uint64 Id) const override;
 	virtual bool InterruptWindup(uint64 Id) override;
 	virtual FBSKitHitResult ApplyHit(uint64 Id, const FBSKitHit& Hit) override;

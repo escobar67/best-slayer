@@ -255,6 +255,14 @@ public:
 	bool DescribeDuel(const FVector& FromCm, FBSHeroDuelState& Out) const;
 	/** Règles du mode, à reposer à chaque pas : part de la jauge prise aux monstres, plancher de recharge du dash, part des soins. */
 	void SetDuelRules(float MonsterGaugeMult, float DashCooldownFloor, float HealShare);
+	/**
+	 * Kit tel que ce mode le veut face aux héros, à reposer à chaque pas : préparation d'ultime d'au moins TelegraphS (0 :
+	 * inchangée), Emprise de RustS sur un héros (0 : inchangée), Cape du Dernier Souffle permise et réarmée après BreathS (0 :
+	 * par les éliminations de monstres, comme en solo).
+	 */
+	void SetDuelKit(float TelegraphS, float RustS, bool bBreath, float BreathS);
+	/** Cape du Dernier Souffle prête tout de suite. */
+	void RearmBreath();
 	/** Protection en cours retirée (réapparition rompue par une attaque). */
 	void DropProtection();
 	/** Jauge d'ultime du kit, modifiable ; nullptr tant qu'il n'est pas prêt. */

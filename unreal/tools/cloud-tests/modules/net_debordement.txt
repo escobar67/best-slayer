@@ -16,6 +16,10 @@ Private/PvP/BSPvpMatch.cpp
 Private/PvP/BSDebordementLayout.cpp
 Private/PvP/BSPvpCanvas.cpp
 Private/PvP/BSPvpHud.cpp
+Private/Progression/BSPvpCards.cpp
+Private/Progression/BSLootOffer.cpp
+Private/PvP/BSPvpItems.cpp
+Private/PvP/BSPvpAuras.cpp
 Private/PvP/BSPvpVitals.cpp
 Private/PvP/BSPvpEnd.cpp
 Private/PvP/BSPvpLobby.cpp
@@ -105,6 +109,8 @@ Private/Net/BSNetHeroPredictor.cpp
 Private/Net/BSNetBossFx.cpp
 Private/Net/BSNetForeseen.cpp
 Private/Net/BSNetPlay.cpp
+Private/Net/BSNetCode.cpp
+Private/Net/BSNetLan.cpp
 Private/Net/BSNetMenuView.cpp
 Private/Net/BSNetUpnp.cpp
 Private/Net/BSNetMotion.cpp

@@ -119,7 +119,13 @@ void FBSNetGuestWorld::DuelEvent(const FBSNetEvent& E, bool bLive)
 		if (Form && IsNewForm(E.IntAt(1), Form->Id)) { Lead->HearForm(E.IntAt(1), *Form, !bLive); }
 		return;
 	}
-	if (!bLive) { return; } // une image du monde ne rejoue pas ce qui est passé
+	if (!bLive)
+	{
+		// Une image du monde ne rejoue pas ce qui est passé ; elle rappelle les objets pris et les états encore portés
+		FBSPvpEvent Recall;
+		if (BSNetPvpMirror::ReadFact(E, Recall) && BSNetPvpMirror::IsRecall(Recall)) { Lead->HearFact(Recall); }
+		return;
+	}
 	if (Kind == TEXT("forge")) { Lead->HearForge(E.IntAt(1), E.FlagAt(2)); }
 	else if (Kind == TEXT("home"))
 	{

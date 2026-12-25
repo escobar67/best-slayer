@@ -219,6 +219,11 @@ public:
 	bool TrySecondWind(float Damage);
 	/** La Cape du Dernier Souffle se déclenche, sans condition : le poste qui décide des morts l'a dit. */
 	void Breathe();
+	/**
+	 * Débordement, à redire à chaque pas : cape permise ou non ; RechargeTicks > 0 : elle se réarme après ce temps, et les
+	 * éliminations de monstres ne comptent plus (LoadState la réarme à l'élimination d'un héros).
+	 */
+	void SetDuelBreath(bool bAllowed, int32 RechargeTicks);
 	/** Déclenchements de la cape depuis la création. */
 	int32 GetBreaths() const { return Breaths; }
 	/** Après la perte de PV. */
@@ -271,4 +276,7 @@ private:
 	FBSItemEffectsState State;
 	FBSItemGestureState Moves;
 	int32 Breaths = 0;
+	bool bBreathAllowed = true;
+	int32 BreathRecharge = 0;
+	int32 BreathReadyTick = 0;
 };

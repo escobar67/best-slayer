@@ -1,6 +1,7 @@
 #include "UI/Menus/BSMenuOnline.h"
 #include "Core/BSLangue.h"
 
+#include "Net/BSNetCode.h"
 #include "UI/Menus/BSMenuAddress.h"
 #include "UI/Menus/BSMenuDraw.h"
 #include "UI/Menus/BSMenuHeroStage.h"
@@ -34,6 +35,11 @@ namespace BSMenuOnlineDetail
 	constexpr float HostY = 384.f;
 	constexpr float FieldY = 540.f;
 	constexpr float JoinY = 612.f;
+	/** Colonne de droite : place à reprendre, puis salons du réseau local. */
+	constexpr float FoundX = DoorX + DoorW + 72.f;
+	constexpr float FoundRowH = 80.f;
+	constexpr float FoundTop = 292.f;
+	constexpr int32 FoundRows = 6;
 	const TCHAR* const RowIds[3] = {TEXT("mode"), TEXT("difficulty"), TEXT("map")};
 	/** Hauteur laissée au mot « contre » entre les deux camps du Débordement. */
 	constexpr float VersusGap = 42.f;
@@ -58,7 +64,7 @@ namespace BSMenuOnlineDetail
 
 	FString SlotTag(int32 Slot)
 	{
-		return FString(TEXT("J")) + FString::FromInt(Slot);
+		return BS_SAY("J%d", Slot);
 	}
 }
 
@@ -81,7 +87,19 @@ FString BSMenuOnline::NoticeText(const FBSMenuTexts& Texts, const FBSMenuOnlineN
 	}
 	// Phrases propres à cette version, absentes de fr.po
 	static const TCHAR* const Own[][2] = {{TEXT("fail.silent"), BS_N("Pas de réponse. Réessaie.")},
-		{TEXT("fail.paste"), BS_N("Le presse-papiers ne contient pas d'adresse.")},
+		{TEXT("fail.paste"), BS_N("Le presse-papiers ne contient ni code ni adresse.")},
+		{TEXT("fail.empty"), BS_N("Écris d'abord le code de ton ami.")},
+		{TEXT("fail.bad_address"), BS_N("Ce n'est ni un code de salon, ni une adresse lisible.")},
+		{TEXT("fail.code_typo"), BS_N("Ce code a une erreur : un signe mal lu, ou deux inversés. Relis-le avec ton ami.")},
+		{TEXT("fail.code_letters"), BS_N("Un code n'utilise ni 0, ni 1, ni I, L ou O. Relis-le avec ton ami.")},
+		{TEXT("fail.code_length"), BS_N("Un code a huit signes, comme K7MP-4R2X.")},
+		{TEXT("fail.code_silent"), BS_N("Personne ne répond à ce code. Ton ami a peut-être fermé son salon : son code change alors parfois. Par Internet, son écran doit dire « Port ouvert ».")},
+		{TEXT("fail.name_silent"), BS_N("Personne ne répond : nom de PC mal écrit, ou code mal recopié. Relis-le avec ton ami.")},
+		{TEXT("fail.found_full"), BS_N("Le salon de {name} est complet.")},
+		{TEXT("fail.found_playing"), BS_N("{name} a déjà lancé sa partie. Demande-lui de t'attendre à la prochaine.")},
+		{TEXT("fail.found_old_me"), BS_N("Ton jeu est plus ancien que celui de {name}. Mets-le à jour pour le rejoindre.")},
+		{TEXT("fail.found_old_host"), BS_N("Le jeu de {name} est plus ancien que le tien. C'est à lui de le mettre à jour.")},
+		{TEXT("fail.found_files"), BS_N("{name} a la même version que toi, mais pas les mêmes fichiers. Installe la même copie du jeu que lui.")},
 		{TEXT("news.left"), BS_N("{name} est parti.")},
 		{TEXT("notice.kicked"), BS_N("L'hôte t'a retiré du salon.")},
 		{TEXT("notice.launch_dropped"), BS_N("Tous les invités sont partis : départ annulé.")},
@@ -89,6 +107,14 @@ FString BSMenuOnline::NoticeText(const FBSMenuTexts& Texts, const FBSMenuOnlineN
 	for (const auto& Line : Own)
 	{
 		if (Notice.Key == FString(Line[0])) { return Fill(BSLangue::Tr(FString(Line[1])), Notice.Args); }
+	}
+	if (Notice.Key == FString(TEXT("refuse.protocol")) && Notice.Args.Num() >= 2)
+	{
+		// Qui doit mettre à jour, plutôt que deux numéros que personne ne connaît
+		const FString& Mine = Notice.Args[0].Value;
+		const FString& Theirs = Notice.Args[1].Value;
+		const bool bMine = Mine.Len() != Theirs.Len() ? Mine.Len() < Theirs.Len() : Mine < Theirs;
+		return bMine ? BS_TR("Ton jeu est plus ancien que celui de l'hôte. Mets-le à jour, puis reviens avec le même code.") : BS_TR("Le jeu de l'hôte est plus ancien que le tien. C'est à lui de le mettre à jour.");
 	}
 	const FString Net = FString(TEXT("net."));
 	FString Key = Net + Notice.Key;
@@ -120,7 +146,9 @@ bool BSMenuOnline::IsFailure(const FBSMenuOnlineNotice& Notice)
 
 FString BSMenuOnline::Shown(const FBSMenuOnlineAddress& Address, bool bRevealed)
 {
-	return Address.Reach == EBSMenuOnlineReach::Public && !bRevealed ? FString(TEXT("••• ••• ••• •••")) : Address.Text;
+	// Un code contient l'adresse : celui d'Internet se cache comme elle, l'écran est peut-être diffusé
+	if (Address.Reach == EBSMenuOnlineReach::Public && !bRevealed) { return FString(Address.Code.IsEmpty() ? TEXT("••• ••• ••• •••") : TEXT("••••-••••")); }
+	return Address.Given();
 }
 
 const FBSMenuOnlinePlayer* BSMenuOnline::PlayerAt(const FBSMenuOnlineView& View, int32 Slot)
@@ -188,6 +216,7 @@ void FBSMenuOnline::SetView(const FBSMenuOnlineView& NewView)
 	if (!View.Address.IsEmpty() && !bTyping && !(View.Address == Old.Address))
 	{
 		Address = View.Address;
+		bSureCode = false;
 	}
 	if (!(bTyping && bNaming) && !View.Name.IsEmpty() && !(View.Name == Old.Name)) // vide : le réseau ne sait pas encore
 	{
@@ -379,7 +408,7 @@ void FBSMenuOnline::Rebuild()
 	if (!InLobby())
 	{
 		BuildDoor(Items);
-		Default = View.Stage == EBSMenuOnlineStage::Joining ? TEXT("leave") : (Address.IsEmpty() ? TEXT("host") : TEXT("join"));
+		Default = View.Stage == EBSMenuOnlineStage::Joining ? TEXT("leave") : View.ResumeS > 0 ? TEXT("resume") : (Address.IsEmpty() ? TEXT("host") : TEXT("join"));
 	}
 	else if (!bTeam)
 	{
@@ -416,11 +445,11 @@ void FBSMenuOnline::BuildDoor(TArray<FBSMenuItem>& Out) const
 	Host.Note = IsWaiting(TEXT("host")) ? BS_TR("Ouverture du salon…") : BS_TR("Tu choisis la partie, tes amis te rejoignent.");
 	Out.Add(Host);
 	const bool bTypingHere = bTyping && !bNaming;
-	const bool bSecret = !bTypingHere && BSMenuAddress::IsPublic(Address);
+	const bool bSecret = !bTypingHere && IsSecret();
 	const float ShowW = bSecret ? 148.f : 0.f;
 	FBSMenuItem Field = Make(TEXT("address"), FString(), EBSMenuItemKind::Field, {DoorX, FieldY, DoorW - ShowW, 56.f});
-	Field.Value = bSecret && !bReveal ? BSMenuOnline::Shown({Address, EBSMenuOnlineReach::Public}, false) : Address;
-	Field.Note = T(TEXT("net.address_hint"));
+	Field.Value = bSecret && !bReveal ? Masked() : Written();
+	Field.Note = DoorNote();
 	Field.bOn = bTypingHere;
 	Out.Add(Field);
 	if (bSecret)
@@ -429,6 +458,52 @@ void FBSMenuOnline::BuildDoor(TArray<FBSMenuItem>& Out) const
 	}
 	// Sans adresse, le cuivre n'attire pas vers un échec
 	Out.Add(Make(TEXT("join"), IsWaiting(TEXT("join")) ? BS_TR("Connexion…") : T(TEXT("net.connect")), Address.IsEmpty() ? EBSMenuItemKind::Button : EBSMenuItemKind::Primary, {DoorX, JoinY, DoorW, 62.f}));
+	BuildFound(Out);
+}
+
+FString FBSMenuOnline::Written() const
+{
+	// En train de s'écrire, un début de code prend déjà son tiret ; un nom de machine fini reste comme il est
+	const bool bCode = bSureCode || BSNetCode::IsMeant(Address) || (bTyping && Address.Len() < BSNetCode::Len && BSNetCode::IsPartial(Address));
+	return bCode ? BSNetCode::Pretty(Address) : Address;
+}
+
+FString FBSMenuOnline::WrongAddress() const
+{
+	if (!bSureCode) { return BSMenuAddress::Fault(Address); }
+	const BSNetCode::FRead Code = BSNetCode::Read(Address);
+	return Code.IsOk() ? FString() : FString(TEXT("fail.")) + Code.Error;
+}
+
+bool FBSMenuOnline::IsSecret() const
+{
+	return BSMenuAddress::IsPublic(Address) || (bSureCode && !BSNetCode::Read(Address).IsOk());
+}
+
+FString FBSMenuOnline::Masked() const
+{
+	const bool bCode = bSureCode || BSNetCode::IsMeant(Address) || BSNetCode::IsDoubtful(Address);
+	return BSMenuOnline::Shown({bCode ? FString() : Address, EBSMenuOnlineReach::Public, bCode ? Address : FString()}, false);
+}
+
+void FBSMenuOnline::BuildFound(TArray<FBSMenuItem>& Out) const
+{
+	using namespace BSMenuOnlineDetail;
+	const float W = FMath::Min(Width - 72.f - FoundX, 640.f);
+	float Y = FoundTop;
+	if (View.ResumeS > 0)
+	{
+		const FString Label = BS_SAY("Reprendre ta partie, encore %d s", View.ResumeS);
+		Out.Add(Make(TEXT("resume"), IsWaiting(TEXT("join")) ? BS_TR("Connexion…") : Label, EBSMenuItemKind::Primary, {FoundX, Y, W, 62.f}));
+		Y += 62.f + 78.f;
+	}
+	for (int32 I = 0; I < View.Found.Num() && I < FoundRows; ++I)
+	{
+		FBSMenuItem Row = Make(TEXT(""), View.Found[I].Name, EBSMenuItemKind::Custom, {FoundX, Y + (FoundRowH + 10.f) * static_cast<float>(I), W, FoundRowH});
+		if (Row.Rect.Bottom() > 980.f) { break; }
+		Row.Id = FString(TEXT("found:")) + View.Found[I].Address; // l'adresse, pas le rang : la liste bouge pendant qu'on la lit
+		Out.Add(Row);
+	}
 }
 
 /** Pavé pour la manette, à la place des autres entrées : on ne peut pas s'y perdre. Chiffres d'abord, lettres pour un nom ou une IPv6. */
@@ -443,7 +518,18 @@ void FBSMenuOnline::BuildKeypad(TArray<FBSMenuItem>& Out) const
 		It.Id = FString(TEXT("key:")) + Char;
 		Out.Add(It);
 	};
-	if (bLetters)
+	const bool bCode = bCodePad && !bNaming;
+	if (bCode)
+	{
+		const FString Signs = BSNetCode::Alphabet();
+		constexpr float W = (PadW - 6.f * 6.f) / 7.f;
+		constexpr float H = (PadH - 4.f * 8.f) / 5.f;
+		for (int32 I = 0; I < Signs.Len(); ++I)
+		{
+			Key(Signs.Mid(I, 1), Signs.Mid(I, 1), {DoorX + (W + 6.f) * static_cast<float>(I % 7), JoinY + (H + 8.f) * static_cast<float>(I / 7), W, H});
+		}
+	}
+	else if (bLetters)
 	{
 		// Majuscule en tête de mot pour un nom ; une adresse s'écrit en minuscules
 		const bool bBig = bNaming && (MyName.IsEmpty() || MyName.EndsWith(TEXT(" ")) || MyName.EndsWith(TEXT("-")));
@@ -472,8 +558,10 @@ void FBSMenuOnline::BuildKeypad(TArray<FBSMenuItem>& Out) const
 	const float W = DoorX + DoorW - X;
 	constexpr float H = (PadH - 4.f * 8.f) / 5.f;
 	const auto Side = [X, W](int32 Row) { return FBSMenuRect{X, JoinY + (H + 8.f) * static_cast<float>(Row), W, H}; };
-	Out.Add(Make(TEXT("page"), (bLetters ? BS_TR("Chiffres") : BS_TR("Lettres et crochets")), EBSMenuItemKind::Button, Side(0)));
+	Out.Add(Make(TEXT("page"), FString(bLetters ? BS_TR("Chiffres") : BS_TR("Lettres et crochets")), EBSMenuItemKind::Button, Side(0)));
 	if (bNaming) { Out[Out.Num() - 1].Label = bLetters ? BS_TR("Chiffres") : BS_TR("Lettres"); }
+	else if (bCode) { Out[Out.Num() - 1].Label = BS_TR("Écrire une adresse IP"); }
+	else if (bLetters) { Out[Out.Num() - 1].Label = BS_TR("Écrire un code"); }
 	Out.Add(Make(TEXT("paste"), BS_TR("Coller"), EBSMenuItemKind::Button, Side(1)));
 	Out.Add(Make(TEXT("clear"), BS_TR("Tout effacer"), EBSMenuItemKind::Button, Side(2)));
 	Out.Add(Make(TEXT("erase"), BS_TR("Effacer"), EBSMenuItemKind::Button, Side(3)));
@@ -537,12 +625,14 @@ void FBSMenuOnline::BuildTeam(TArray<FBSMenuItem>& Out) const
 		Out.Add(Row);
 	}
 	const TArray<int32> Shared = SharedAddresses();
-	const float Cell = (W - 14.f * 2.f) / 3.f;
+	// Le premier code est celui qu'on dicte : il est grand
+	const float Lead = Shared.Num() == 1 ? W : Shared.Num() == 2 ? (W - 14.f) * 0.58f : (W - 28.f) * 0.44f;
+	const float Cell = Shared.Num() < 2 ? 0.f : (W - Lead - 14.f * static_cast<float>(Shared.Num() - 1)) / static_cast<float>(Shared.Num() - 1);
 	bool bHidden = false;
 	for (int32 Place = 0; Place < Shared.Num(); ++Place)
 	{
 		const int32 I = Shared[Place];
-		FBSMenuItem A = Make(TEXT(""), View.Addresses[I].Text, EBSMenuItemKind::Custom, {X + (Cell + 14.f) * static_cast<float>(Place), 806.f, Cell, 72.f});
+		FBSMenuItem A = Make(TEXT(""), View.Addresses[I].Given(), EBSMenuItemKind::Custom, {Place == 0 ? X : X + Lead + 14.f + (Cell + 14.f) * static_cast<float>(Place - 1), 806.f, Place == 0 ? Lead : Cell, 72.f});
 		A.Id = FString(TEXT("address:")) + FString::FromInt(I);
 		A.bEnabled = View.Addresses[I].Reach != EBSMenuOnlineReach::Public || !IsPublicDead();
 		bHidden = bHidden || (A.bEnabled && View.Addresses[I].Reach == EBSMenuOnlineReach::Public);
@@ -551,7 +641,7 @@ void FBSMenuOnline::BuildTeam(TArray<FBSMenuItem>& Out) const
 	if (bHidden)
 	{
 		// Copier ne montre rien ; voir l'adresse est un autre geste
-		Out.Add(Make(TEXT("show"), (bReveal ? BS_TR("Masquer l'adresse Internet") : BS_TR("Afficher l'adresse Internet")), EBSMenuItemKind::Custom, {X + W - 290.f, 762.f, 290.f, 38.f}));
+		Out.Add(Make(TEXT("show"), FString(bReveal ? BS_TR("Masquer le code Internet") : BS_TR("Afficher le code Internet")), EBSMenuItemKind::Custom, {X + W - 290.f, 762.f, 290.f, 38.f}));
 	}
 	FBSMenuItem Start = Make(TEXT("start"), FString(), EBSMenuItemKind::Primary, {X, 948.f, W, 68.f});
 	int32 Ready = 0;
@@ -573,8 +663,10 @@ void FBSMenuOnline::BuildTeam(TArray<FBSMenuItem>& Out) const
 TArray<int32> FBSMenuOnline::SharedAddresses() const
 {
 	TArray<int32> Out;
-	for (const EBSMenuOnlineReach Reach : {EBSMenuOnlineReach::Local, EBSMenuOnlineReach::Tunnel, EBSMenuOnlineReach::Public})
+	// Celle qui sert au plus de monde d'abord : sur le même réseau, le salon s'affiche sans code
+	for (const EBSMenuOnlineReach Reach : {EBSMenuOnlineReach::Public, EBSMenuOnlineReach::Tunnel, EBSMenuOnlineReach::Local})
 	{
+		if (Reach == EBSMenuOnlineReach::Public && IsPublicDead()) { continue; }
 		for (int32 I = 0; I < View.Addresses.Num(); ++I)
 		{
 			if (View.Addresses[I].Reach == Reach)
@@ -769,6 +861,7 @@ void FBSMenuOnline::Type(bool bOn, bool bName)
 	bNaming = bName;
 	bKeypad = Env.bPad;
 	bLetters = bWasPad ? bLetters : bName;
+	bCodePad = bWasPad ? bCodePad : !bName && (Address.IsEmpty() || BSNetCode::IsMeant(Address) || (Address.Len() < BSNetCode::Len && BSNetCode::IsPartial(Address)));
 	Dismiss();
 	Rebuild();
 	if (bKeypad && !bWasPad) { Page.SetFocus(Page.Items[0].Id); }
@@ -788,11 +881,15 @@ void FBSMenuOnline::Typed(const FString& Text)
 		const FString Next = MyName + Text;
 		MyName = Text == FString(TEXT(" ")) ? (MyName.IsEmpty() || MyName.EndsWith(TEXT(" ")) || MyName.Len() >= BSMenuOnlineDetail::MaxName ? MyName : Next) : BSMenuOnline::CleanName(Next);
 	}
+	else if (bKeypad && bCodePad && BSNetCode::Pretty(Address).Len() > BSNetCode::Len) { Sound(EBSMenuSound::Refuse); } // huit signes : c'est complet
 	else if (const FString Clean = Text.Replace(TEXT(" "), TEXT("")); (Address + Clean).Len() <= BSMenuAddress::MaxLen)
 	{
 		Address = Address + Clean;
+		bSureCode = bKeypad && bCodePad;
 	}
 	Rebuild();
+	// Dernier signe d'un code juste au pavé : le bouton vient sous le pouce
+	if (bKeypad && bCodePad && !bNaming && BSNetCode::Read(Address).IsOk()) { Page.SetFocus(TEXT("join")); }
 }
 
 void FBSMenuOnline::Pasted(const FString& Text)
@@ -817,6 +914,7 @@ void FBSMenuOnline::Pasted(const FString& Text)
 		return;
 	}
 	Address = Found;
+	bSureCode = false;
 	bReveal = false;
 	const FString Wrong = BSMenuAddress::Fault(Address);
 	if (!Wrong.IsEmpty()) { Say(*Wrong); }
@@ -845,6 +943,7 @@ bool FBSMenuOnline::OnInput(EBSMenuInput In)
 		{
 			FString& Line = Edited();
 			Line = Line.Mid(0, FMath::Max(Line.Len() - 1, 0));
+			bSureCode = bSureCode && !Address.IsEmpty();
 			Dismiss();
 			Rebuild();
 			return true;
@@ -889,12 +988,12 @@ bool FBSMenuOnline::OnInput(EBSMenuInput In)
 
 void FBSMenuOnline::Join()
 {
-	const FString Wrong = BSMenuAddress::Fault(Address);
+	const FString Wrong = WrongAddress();
 	if (!Wrong.IsEmpty())
 	{
 		// À corriger tout de suite, sauf un champ vide : il n'y a encore rien à relire
 		if (Address.IsEmpty()) { StopTyping(); }
-		else if (!bTyping && !BSMenuAddress::IsPublic(Address)) { Type(true); } // publique : elle ne se montre pas toute seule
+		else if (!bTyping && !IsSecret()) { Type(true); } // publique : elle ne se montre pas toute seule
 		Say(*Wrong);
 		Sound(EBSMenuSound::Refuse);
 		Rebuild();
@@ -904,6 +1003,25 @@ void FBSMenuOnline::Join()
 	Local = FBSMenuOnlineNotice();
 	Sound(EBSMenuSound::Accept);
 	AskAndWait(TEXT("join"), Address);
+}
+
+void FBSMenuOnline::JoinFound(const FString& Where)
+{
+	for (const FBSMenuOnlineFound& Host : View.Found)
+	{
+		if (!(Host.Address == Where)) { continue; }
+		if (!Host.Why.IsEmpty())
+		{
+			Say(*(FString(TEXT("fail.found_")) + Host.Why), Host.Name.IsEmpty() ? BS_TR("Cet hôte") : BSMenuOnline::CleanName(Host.Name));
+			Sound(EBSMenuSound::Refuse);
+			Rebuild();
+			return;
+		}
+		Sound(EBSMenuSound::Accept);
+		AskAndWait(TEXT("join"), Where);
+		return;
+	}
+	Sound(EBSMenuSound::Refuse); // parti pendant l'appui
 }
 
 void FBSMenuOnline::OnAdjust(const FBSMenuItem& Item, int32 Step)
@@ -943,13 +1061,22 @@ void FBSMenuOnline::OnAccept(const FBSMenuItem& Item)
 	{
 		Sound(EBSMenuSound::Back);
 		Edited() = FString();
+		bSureCode = bSureCode && !Address.IsEmpty();
 		Dismiss();
 		Rebuild();
 	}
 	else if (Id == FString(TEXT("page")))
 	{
 		Sound(EBSMenuSound::Mode);
-		bLetters = !bLetters;
+		if (bNaming) { bLetters = !bLetters; }
+		else
+		{
+			// Code, chiffres d'une adresse, lettres d'une adresse, puis code
+			const bool bWasCode = bCodePad;
+			bCodePad = bLetters;
+			bLetters = !bWasCode && !bLetters;
+			bSureCode = bCodePad && !Address.IsEmpty() && BSNetCode::IsPartial(Address);
+		}
 		Rebuild();
 	}
 	else if (Id == FString(TEXT("named")))
@@ -975,7 +1102,7 @@ void FBSMenuOnline::OnAccept(const FBSMenuItem& Item)
 		{
 			if (!(Tail(Id, 7) == FString::FromInt(P.Slot))) { continue; }
 			AskedKick = P.Slot;
-			FBSMenuScreen::Ask(BS_SAY("Retirer %s ?", BSMenuOnline::NameOf(P)), BS_TR("Sa place redevient libre. L'adresse du salon ne change pas : un retour reste possible."),
+			FBSMenuScreen::Ask(BS_SAY("Retirer %s ?", BSMenuOnline::NameOf(P)), BS_TR("Sa place redevient libre. Le code du salon ne change pas : un retour reste possible."),
 				BS_TR("Retirer du salon"), T(TEXT("confirm.cancel")), {FString(TEXT("kick")), FString::FromInt(P.Slot)});
 			break;
 		}
@@ -998,6 +1125,15 @@ void FBSMenuOnline::OnAccept(const FBSMenuItem& Item)
 	else if (Id == FString(TEXT("join")))
 	{
 		Join();
+	}
+	else if (Id == FString(TEXT("resume")))
+	{
+		Sound(EBSMenuSound::Accept);
+		AskAndWait(TEXT("join"), View.ResumeAddress);
+	}
+	else if (Id.StartsWith(TEXT("found:")))
+	{
+		JoinFound(Tail(Id, 6));
 	}
 	else if (Id == FString(TEXT("leave")))
 	{
@@ -1042,10 +1178,10 @@ void FBSMenuOnline::OnAccept(const FBSMenuItem& Item)
 		{
 			if (Tail(Id, 8) == FString::FromInt(I))
 			{
-				Copied = View.Addresses[I].Text;
+				Copied = View.Addresses[I].Given();
 				CopiedT = 0.f;
 				Sound(EBSMenuSound::Accept);
-				Emit(TEXT("copy"), View.Addresses[I].Text);
+				Emit(TEXT("copy"), View.Addresses[I].Given());
 			}
 		}
 	}
@@ -1113,7 +1249,7 @@ void FBSMenuOnline::AskLeave()
 	if (InLobby() && !IsAlone())
 	{
 		FBSMenuScreen::Ask(BS_TR("Quitter le salon ?"),
-			(View.bHost ? BS_TR("Tu es l'hôte : le salon se ferme et tes amis sont renvoyés à l'accueil.") : View.Stage == EBSMenuOnlineStage::Loading ? BS_TR("La partie se lance sans toi. Tu ne pourras pas la rejoindre en cours.") : BS_TR("Ta place redevient libre. Tu pourras revenir par la même adresse.")),
+			FString(View.bHost ? BS_TR("Tu es l'hôte : le salon se ferme et tes amis sont renvoyés à l'accueil.") : View.Stage == EBSMenuOnlineStage::Loading ? BS_TR("La partie se lance sans toi. Tu ne pourras pas la rejoindre en cours.") : BS_TR("Ta place redevient libre. Tu pourras revenir avec le même code.")),
 			T(TEXT("net.cancel")), T(TEXT("confirm.cancel")), {FString(BSMenuOnline::Prefix()) + FString(TEXT("leave")), FString()});
 		return;
 	}
@@ -1205,7 +1341,7 @@ void FBSMenuOnline::PaintDoor(IBSMenuCanvas& C) const
 	const float A = BSMenuDraw::Ease(StepT, 0.02f, 0.3f);
 	const FBSMenuLayer Layer(C, A, -24.f * (1.f - A));
 	C.Text(DoorX, 146.f, BS_TR("Coop en ligne"), BSMenuDraw::Title(76.f));
-	C.Paragraph(DoorX, 194.f, DoorW, BS_TR("Jusqu'à quatre joueurs contre les mêmes vagues. L'un ouvre le salon, les autres le rejoignent par son adresse."), BSMenuDraw::Body(22.f, Soft), 30.f, 3);
+	C.Paragraph(DoorX, 194.f, DoorW, BS_TR("Jusqu'à quatre joueurs contre les mêmes vagues. L'un ouvre le salon et donne son code. Sur le même réseau, pas besoin de code."), BSMenuDraw::Body(22.f, Soft), 30.f, 3);
 	const bool bNamePad = bKeypad && bTyping && bNaming;
 	const bool bAddressPad = bKeypad && bTyping && !bNaming;
 	// Au pavé, il ne reste que le champ qu'on écrit, son titre juste au-dessus
@@ -1226,8 +1362,8 @@ void FBSMenuOnline::PaintDoor(IBSMenuCanvas& C) const
 	if (Page.Find(TEXT("address")) == nullptr && !bNamePad)
 	{
 		// Pavé : l'adresse se relit en s'écrivant. Connexion en cours : une adresse publique reste masquée
-		const bool bClear = bTyping || !BSMenuAddress::IsPublic(Address);
-		Still({DoorX, FieldY, DoorW, 56.f}, bClear ? Address : BSMenuOnline::Shown({Address, EBSMenuOnlineReach::Public}, false), T(TEXT("net.address_hint")), bTyping);
+		const bool bClear = bTyping || !IsSecret();
+		Still({DoorX, FieldY, DoorW, 56.f}, bClear ? Written() : Masked(), DoorNote(), bTyping);
 	}
 	if (View.Stage == EBSMenuOnlineStage::Joining)
 	{
@@ -1245,7 +1381,52 @@ void FBSMenuOnline::PaintDoor(IBSMenuCanvas& C) const
 		C.Box(Host->Rect, InkGround.WithA(0.4f * (1.f - Host->Glow)));
 		C.Frame(Host->Rect, 1.f, Steel.WithA(0.2f * (1.f - Host->Glow)));
 	}
+	if (!(bKeypad && bTyping) && View.Stage == EBSMenuOnlineStage::Offline) { PaintFound(C); }
 	DrawItems(C);
+}
+
+void FBSMenuOnline::PaintFound(IBSMenuCanvas& C) const
+{
+	using namespace BSMenuOnlineDetail;
+	const float W = FMath::Min(Width - 72.f - FoundX, 640.f);
+	const float Top = FoundTop + (View.ResumeS > 0 ? 62.f + 78.f : 0.f);
+	// Voile sous la colonne : le portail du décor est clair juste derrière ces textes
+	float Low = Top + (View.bSearching ? 122.f : 76.f);
+	for (const FBSMenuItem& It : Page.Items) { if (It.Id.StartsWith(TEXT("found:"))) { Low = FMath::Max(Low, It.Rect.Bottom()); } }
+	C.Box({FoundX - 24.f, FoundTop - 48.f, W + 48.f, Low + 24.f - (FoundTop - 48.f)}, InkGround.WithA(0.66f));
+	if (View.ResumeS > 0) { BSMenuDraw::Section(C, FoundX, FoundTop - 16.f, W, BS_TR("Ta place est gardée")); }
+	BSMenuDraw::Section(C, FoundX, Top - 16.f, W, BS_TR("Salons sur ton réseau"));
+	if (View.Found.Num() == 0)
+	{
+		C.Paragraph(FoundX, Top + 34.f, W, View.bSearching ? BS_TR("Aucun pour l'instant. Quand un ami en ouvre un chez toi, il apparaît ici tout seul.") : BS_TR("La recherche n'a pas pu démarrer. Le code marche quand même."), BSMenuDraw::Body(22.f, Soft), 30.f, 3);
+		if (View.bSearching) { PaintSweep(C, FoundX, Top + 104.f, W); }
+		return;
+	}
+	for (const FBSMenuItem& It : Page.Items)
+	{
+		if (!It.Id.StartsWith(TEXT("found:"))) { continue; }
+		const FString Where = Tail(It.Id, 6);
+		const FBSMenuOnlineFound* Host = nullptr;
+		for (const FBSMenuOnlineFound& One : View.Found) { if (One.Address == Where) { Host = &One; } }
+		if (Host == nullptr) { continue; }
+		const bool bOpen = Host->Why.IsEmpty();
+		const FBSMenuRect& R = It.Rect;
+		C.Box(R, InkGround.WithA(0.72f));
+		C.Box(R, Steel.WithA(0.03f + 0.13f * It.Glow + 0.12f * It.Press));
+		C.Frame(R, 1.f, (It.Glow > 0.5f ? SteelLight : Steel).WithA((bOpen ? 0.34f : 0.16f) + 0.5f * It.Glow));
+		if (bOpen) { C.Box({R.X, R.Y, 4.f, R.H}, SteelLight.WithA(0.9f)); }
+		const FString State = bOpen ? BS_SAY("%d sur %d", Host->Players, Host->MaxPlayers)
+			: Host->Why == FString(TEXT("full")) ? BS_TR("Complet") : Host->Why == FString(TEXT("playing")) ? BS_TR("En partie") : BS_TR("Autre version");
+		const FBSMenuTextStyle StateStyle = bOpen ? BSMenuDraw::Number(24.f, Ink) : BSMenuDraw::Body(22.f, Dim);
+		const float Room = R.W - 72.f - C.TextWidth(State, StateStyle);
+		const FString Name = BSMenuOnline::CleanName(Host->Name);
+		C.TextFit(R.X + 24.f, R.Y + 34.f, R.W - 48.f, Name.IsEmpty() ? BS_TR("Salon sans nom") : Name, BSMenuDraw::Strong(26.f, bOpen ? Ink : Soft), 22.f);
+		FString Mode;
+		for (const FBSMenuChoice& One : Catalog.Modes) { if (One.Id == Host->Mode) { Mode = One.Label; } }
+		if (Host->Mode == Catalog.Versus.Id) { Mode = Catalog.Versus.Label; }
+		C.TextFit(R.X + 24.f, R.Y + 64.f, Room, Mode, BSMenuDraw::Body(22.f, bOpen ? Soft : Dim), 22.f);
+		C.Text(R.Right() - 24.f, R.Y + 64.f, State, StateStyle.Aligned(EBSMenuAlign::Right));
+	}
 }
 
 void FBSMenuOnline::PaintHero(IBSMenuCanvas& C) const
@@ -1266,7 +1447,7 @@ void FBSMenuOnline::PaintHero(IBSMenuCanvas& C) const
 		}
 		else if (IsAlone())
 		{
-			C.Text(72.f, 192.f, BS_TR("L'adresse à donner à tes amis est à l'étape suivante."), BSMenuDraw::Body(22.f, Dim));
+			C.Text(72.f, 192.f, BS_TR("Le code à donner à tes amis est à l'étape suivante."), BSMenuDraw::Body(22.f, Dim));
 		}
 		if (View.Notice.Key == FString(TEXT("status.back_in_lobby")))
 		{
@@ -1417,28 +1598,41 @@ void FBSMenuOnline::PaintShare(IBSMenuCanvas& C, float X, float W) const
 		}
 		const FBSMenuOnlineAddress& Item = View.Addresses[At];
 		const FBSMenuRect& R = It.Rect;
-		const bool bJust = Copied == Item.Text && CopiedT < CopiedS;
+		const bool bLead = R.X <= X + 1.f;
+		const bool bJust = Copied == Item.Given() && CopiedT < CopiedS;
 		C.Box(R, InkGround.WithA(0.72f));
 		C.Box(R, Steel.WithA(0.03f + 0.13f * It.Glow + 0.12f * It.Press));
 		C.Frame(R, 1.f, (It.Glow > 0.5f ? SteelLight : Steel).WithA(0.24f + 0.55f * It.Glow));
-		C.TextFit(R.X + 14.f, R.Y + 31.f, R.W - 24.f, BSMenuOnline::Shown(Item, bReveal && It.bEnabled), BSMenuDraw::Number(22.f, It.bEnabled ? Ink : Dim.WithA(0.6f)), 22.f);
+		C.TextFit(R.X + 14.f, R.Y + (bLead ? 36.f : 31.f), R.W - 24.f, BSMenuOnline::Shown(Item, bReveal && It.bEnabled), BSMenuDraw::Number(bLead ? 34.f : 22.f, It.bEnabled ? Ink : Dim.WithA(0.6f)), 22.f);
 		const FString Where = Item.Reach == EBSMenuOnlineReach::Local ? BS_TR("Même réseau")
 			: (Item.Reach == EBSMenuOnlineReach::Tunnel ? BS_TR("Réseau privé") : (It.bEnabled ? BS_TR("Par Internet") : BS_TR("Internet injoignable")));
-		const FString Under = bJust ? BS_TR("Copiée") : (It.bEnabled && It.Glow > 0.5f ? BS_TR("Copier l'adresse") : Where);
-		C.TextFit(R.X + 14.f, R.Y + 60.f, R.W - 24.f, Under, BSMenuDraw::Body(22.f, bJust ? SteelLight : Soft), 22.f);
+		const FString Under = bJust ? BS_TR("Copié") : (It.bEnabled && It.Glow > 0.5f ? Item.Code.IsEmpty() ? BS_TR("Copier l'adresse") : BS_TR("Copier le code") : Where);
+		C.TextFit(R.X + 14.f, R.Y + (bLead ? 63.f : 60.f), R.W - 24.f, Under, BSMenuDraw::Body(22.f, bJust ? SteelLight : Soft), 22.f);
 	}
 	if (View.Addresses.Num() == 0)
 	{
 		C.Paragraph(X, 830.f, W, T(TEXT("net.lobby.share_none")), BSMenuDraw::Body(22.f, Soft), 29.f, 2);
 		return;
 	}
-	// Plus court que fr.po (deux lignes à 22 px) : la phrase entière reste celle de l'état connu du jeu
-	static const TCHAR* const NatText[][2] = {{TEXT("searching"), BS_N("Ouverture du port sur ta box…")},
-		{TEXT("open"), BS_N("Port ouvert sur ta box : tes amis peuvent passer par Internet.")},
-		{TEXT("cgnat"), BS_N("Ton opérateur bloque l'accès par Internet. Avec Tailscale ou ZeroTier chez chacun, donne l'adresse du réseau privé.")},
-		{TEXT("double_nat"), BS_N("Deux box se suivent : pas d'accès par Internet. Avec Tailscale ou ZeroTier chez chacun, donne l'adresse du réseau privé.")},
-		{TEXT("no_upnp"), BS_N("Par Internet, ouvre toi-même le port UDP sur ta box, ou passe par Tailscale ou ZeroTier.")},
-		{TEXT("failed"), BS_N("Par Internet, ouvre toi-même le port UDP sur ta box, ou passe par Tailscale ou ZeroTier.")}};
+	// Sur un code : de quoi le dicter au téléphone sans confondre B, D et P
+	if (Page.FocusId().StartsWith(TEXT("address:")))
+	{
+		for (int32 I = 0; I < View.Addresses.Num(); ++I)
+		{
+			const FBSMenuOnlineAddress& On = View.Addresses[I];
+			if (!(Tail(Page.FocusId(), 8) == FString::FromInt(I)) || On.Code.IsEmpty()) { continue; }
+			const bool bSeen = On.Reach != EBSMenuOnlineReach::Public || bReveal;
+			C.Paragraph(X, 908.f, W, bSeen ? BS_SAY("À dicter : %s.", BSNetCode::Spoken(On.Code)) : BS_TR("Il contient l'adresse de ta box. Copie-le sans le montrer, ou affiche-le pour le dicter."), BSMenuDraw::Body(22.f, Ink), 28.f, 2);
+			return;
+		}
+	}
+	// Ce qui marche et ce qui ne marche pas, sans promettre un relais que le jeu n'a pas
+	static const TCHAR* const NatText[][2] = {{TEXT("searching"), BS_N("Ouverture du port sur ta box… Sur ton réseau, tes amis te voient déjà.")},
+		{TEXT("open"), BS_N("Port ouvert sur ta box : ce code marche par Internet. Sur ton réseau, ton salon s'affiche sans code.")},
+		{TEXT("cgnat"), BS_N("Par Internet, impossible : ton opérateur partage ton adresse. Il faut Tailscale ou ZeroTier chez chacun.")},
+		{TEXT("double_nat"), BS_N("Par Internet, impossible : deux box se suivent. Il faut Tailscale ou ZeroTier chez chacun.")},
+		{TEXT("no_upnp"), BS_N("Sur ton réseau seulement. Par Internet, ouvre le port UDP sur ta box, ou passe par Tailscale ou ZeroTier, chez chacun.")},
+		{TEXT("failed"), BS_N("Sur ton réseau seulement. Par Internet, ouvre le port UDP sur ta box, ou passe par Tailscale ou ZeroTier, chez chacun.")}};
 	for (const auto& Line : NatText)
 	{
 		if (View.Nat == FString(Line[0])) { C.Paragraph(X, 908.f, W, BSLangue::Tr(FString(Line[1])), BSMenuDraw::Body(22.f, Soft), 28.f, 2); }
@@ -1676,7 +1870,7 @@ void FBSMenuReconnect::OnPaint(IBSMenuCanvas& C) const
 		Band(384.f - 4.f * static_cast<float>(I), 4.f, Share * Share);
 		Band(692.f + 4.f * static_cast<float>(I), 4.f, Share * Share);
 	}
-	C.Text(Mid, 452.f, (bHostLeft ? BS_TR("Partie terminée") : BS_TR("Connexion perdue")), BSMenuDraw::Title(60.f).Aligned(EBSMenuAlign::Center));
+	C.Text(Mid, 452.f, (bHostLeft ? BS_TR("hôte parti|Partie terminée") : BS_TR("Connexion perdue")), BSMenuDraw::Title(60.f).Aligned(EBSMenuAlign::Center));
 	const int32 Left = ShownSeconds();
 	if (HasEnded())
 	{

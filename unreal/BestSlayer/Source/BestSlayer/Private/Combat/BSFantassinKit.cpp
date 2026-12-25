@@ -606,7 +606,7 @@ void FBSFantassinKit::AddMarks(uint64 TargetId, int32 Count, IBSHeroWorld& World
 	}
 	const int32 Before = M->Count;
 	M->Count = FMath::Min(M->Count + Count, MarkLimit());
-	M->Left = Config.MarkDuration;
+	M->Left = HeroMarkS > 0.f && World.IsHero(TargetId) ? HeroMarkS : Config.MarkDuration;
 	FVector Feet = FVector(0, 0, 0);
 	World.TargetFeet(TargetId, Feet);
 	FBSFantassinEventData& E = Emit(EBSFantassinEvent::EmpriseMark, Feet);

@@ -141,6 +141,7 @@ TSharedRef<FBSPvpScreenData> FBSPvpScreenData::Read()
 	D->Enemy = BSPvpDraw::Hex(Match.EnemyColor, D->Enemy);
 	D->Hud = FBSPvpHudConfig::Load(HudJson);
 	D->Vitals = FBSPvpVitalsConfig::Load(HudJson, D->Tuning);
+	D->Vitals.bSentTeamColor = Match.bBarSentTeamColor;
 	D->Vitals.SetFoeBars(BSPvpDraw::Hex(Match.BarFill, D->Vitals.BarFill), BSPvpDraw::Hex(Match.BarTrail, D->Vitals.BarTrail), BSPvpDraw::Hex(Match.BarEmpty, D->Vitals.BarEmpty));
 	D->Lobby = FBSPvpLobbyConfig::Load(HudJson);
 	D->End = FBSPvpEndConfig::Load(HudJson);
@@ -263,7 +264,8 @@ bool UBSPvpHudWidget::TakeKey(const FKey& Key, bool bRepeat)
 		if (IsAccept(Key) && !bRepeat) { Leave(); }
 		return IsAccept(Key);
 	}
-	if (IsSend(Key) && Hud->IsAskedByAlly(*Match))
+	const bool bListing = Hud->IsListing(); // la liste des objets adverses cache le menu : il ne prend plus rien
+	if (IsSend(Key) && !bListing && Hud->IsAskedByAlly(*Match))
 	{
 		// Un allié attend l'accord quelques secondes : répond aussi menu fermé (GDD D5)
 		if (!bRepeat) { Hud->SendSelected(*Match); }
@@ -271,6 +273,7 @@ bool UBSPvpHudWidget::TakeKey(const FKey& Key, bool bRepeat)
 	}
 	if (UBSInputBinder::IsKeyOf(Key, TEXT("pvp_sends")))
 	{
+		if (bListing) { return true; }
 		// Un clic de stick part tout seul en plein combat : pour ouvrir, il se tient ; pour fermer, un appui suffit
 		if (BSPvpScreensImpl::IsStickClick(Key) && !Hud->IsMenuOpen())
 		{
@@ -303,7 +306,12 @@ bool UBSPvpHudWidget::TakeKey(const FKey& Key, bool bRepeat)
 		if (!bRepeat) { OpenForge(); }
 		return true;
 	}
-	if (Hud->IsMenuOpen())
+	if (Hud->IsMenuOpen() && bListing && IsBack(Key))
+	{
+		if (!bRepeat) { Hud->OpenMenu(false); }
+		return !IsDash(Key);
+	}
+	if (Hud->IsMenuOpen() && !bListing)
 	{
 		if (Key == EKeys::MouseScrollUp || Key == EKeys::MouseScrollDown) { Hud->MoveCursor(Key == EKeys::MouseScrollUp ? -1 : 1); return true; }
 		// Les flèches et chiffres réglés sur le héros lui restent ; la molette et son clic les remplacent dans le menu
@@ -1028,6 +1036,7 @@ void UBSPvpHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	ReadMonsters(Life, Dt);
 	ReadThreats(*Me, Life);
 	Vitals->Update(Dt, Life);
+	const APlayerController* Viewer = GetOwningPlayer();
 	FBSPvpHudFrame Frame;
 	Frame.LocalSlot = D->LocalSlot;
 	ReadPlayers(Frame, Dt);
@@ -1036,10 +1045,12 @@ void UBSPvpHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	if (Frame.bPad && (Frame.MenuKey == TEXT("L3") || Frame.MenuKey == TEXT("R3"))) { Frame.MenuKey = Hud->TrF(TEXT("pvp.forge.held"), {{TEXT("key"), Frame.MenuKey}}); }
 	if (const std::string Send = BSPvpForgeRules::AcceptKey(BSPvpScreensImpl::MappedKeys()); !Frame.bPad && Send != "Enter") { Frame.SendKey = BSSettingsModel::LabelOf(Send); }
 	Frame.AffixLabels = Data->Affixes;
+	if (const FBSProgressionData* Sheet = D->Desk().Data()) { Frame.Cards = &Sheet->Duel; }
+	Frame.bFoeItems = bPlaying && !bQuitAsk && !Band->IsOpen() && !Smithy->IsOpen() && Viewer && UBSInputBinder::IsDown(*Viewer, TEXT("sheet"));
+	Frame.FoeItemsKey = BSPvpScreensImpl::KeyName(TEXT("sheet"), Frame.bPad, Frame.bPad ? TEXT("Vue") : TEXT("Tab"));
 	if (const ABSBossBase* Boss = SeenBoss.Get()) { Frame.BossName = BSLangue::ShowKept(Boss->GetBossData().Name); }
 	Frame.SkillsRect = Vitals->SkillsRect(BaseWidth);
 	Frame.VitalsRect = Vitals->VitalsRect();
-	const APlayerController* Viewer = GetOwningPlayer();
 	const ABSPvpFanal* Home = D->GetFanal(D->LocalTeam());
 	if (Viewer && Viewer->PlayerCameraManager && Home)
 	{

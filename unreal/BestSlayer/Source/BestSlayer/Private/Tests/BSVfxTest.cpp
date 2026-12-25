@@ -149,10 +149,13 @@ namespace BSVfxTestKit
 		case 87: { const FLinearColor Teal(0.2f, 1.f, 0.8f); for (const TCHAR* Kind : {TEXT("slam"), TEXT("rift"), TEXT("echo"), TEXT("rise"), TEXT("embers"), TEXT("fall"), TEXT("dust")}) { HeroStage(S, C, Kind, Zero, Fwd, Teal, true); } return true; }
 		case 88: AstralLine(S, C, Zero, Fwd, 1400.f, 1.5f); return true;
 		case 89: CorpseFall(S, C, Zero, 0.6f, 2.f, false); CorpseFall(S, C, Zero, 0.f, 2.f, true); CorpseReward(S, C, Zero, 2.f); return true;
+		case 90: ItemHeldBark(S, C, Zero, FLinearColor(0.2f, 0.7f, 1.f)); return true;
+		case 91: ItemHeldHeavy(S, C, Zero, 0.3f, FLinearColor(0.2f, 0.7f, 1.f)); return true;
+		case 92: ItemHeldCracked(S, C, Zero, FLinearColor(0.2f, 0.7f, 1.f)); return true;
 		default: return false;
 		}
 	}
-	const int32 RecipeCount = 90;
+	const int32 RecipeCount = 93;
 }
 
 BS_TEST(FBSVfxMarksLayerTest, "BestSlayer.Vfx.Fantassin.MarksHaveTheirOwnLayer")

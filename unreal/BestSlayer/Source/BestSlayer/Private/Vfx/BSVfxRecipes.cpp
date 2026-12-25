@@ -4174,6 +4174,57 @@ namespace BSVfxRecipes
 		Light(Sim, Feet + UpZ * 110.0, Color, 0.8f, 300.f, S.N(TEXT("held.life_s")));
 	}
 
+	void ItemHeldBark(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FLinearColor& Color)
+	{
+		const FBSVfxSheet& S = Cfg.Items;
+		const FBSVfxRamp R = ItemRamp(S, Color, TEXT("broken"));
+		const float Life = S.N(TEXT("held.life_s"));
+		// Épines plantées dans le corps, pointe dehors, sur trois rangs décalés : qui frappe se pique. Rien ne tourne
+		for (int32 I = 0; I < 12; ++I)
+		{
+			const int32 Row = I / 4;
+			const FVector Out = Yaw(FVector(1, 0, 0), 90.f * static_cast<float>(I % 4) + 30.f * static_cast<float>(Row) + 14.f * Hash(I, 81));
+			const FVector D = (Out + UpZ * static_cast<double>(FMath::Lerp(0.1f, 0.75f, static_cast<float>(Row) * 0.5f))).GetSafeNormal();
+			Spear(Sim, R, Feet + Out * 30.0 + UpZ * static_cast<double>(58.f + 42.f * static_cast<float>(Row)), D, 46.f * FMath::Lerp(0.8f, 1.2f, Hash(I, 82)), 0.2f, Life, S.N(TEXT("held.energy")), 0.05f);
+		}
+	}
+
+	void ItemHeldHeavy(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float PhaseS, const FLinearColor& Color)
+	{
+		const FBSVfxSheet& S = Cfg.Items;
+		const FBSVfxRamp R = ItemRamp(S, Color, TEXT("pulse"));
+		const float Life = S.N(TEXT("held.life_s"));
+		// Traits qui tombent des hanches vers les pieds, un peu de poussière au sol : les jambes pèsent
+		for (int32 I = 0; I < 6; ++I)
+		{
+			const FVector Out = Yaw(FVector(1, 0, 0), PhaseS * 53.f + 60.f * static_cast<float>(I));
+			Spear(Sim, R, Feet + Out * static_cast<double>(30.f + 14.f * Hash(I, 83)) + UpZ * 88.0, (Out * 0.18 - UpZ).GetSafeNormal(), 82.f * FMath::Lerp(0.7f, 1.f, Hash(I, 84)), 0.11f, Life * 0.8f, S.N(TEXT("held.energy")), 0.75f, 0.05f * static_cast<float>(I));
+		}
+		Sim.Burst(Cfg.Bursts.Smoke, Emit(2.f, 0.4f, 0.4f, 0.6f, 0.4f, 25.f), Feet + UpZ * 8.0, UpZ, R.Dust);
+	}
+
+	void ItemHeldCracked(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FLinearColor& Color)
+	{
+		const FBSVfxSheet& S = Cfg.Items;
+		const FBSVfxRamp R = ItemRamp(S, Color, TEXT("broken"));
+		const float Life = S.N(TEXT("held.life_s"));
+		// Trois fêlures en zigzag autour du torse, des épaules à la taille, et un éclat qui s'en détache
+		for (int32 I = 0; I < 3; ++I)
+		{
+			const float Turn = 120.f * static_cast<float>(I) + 25.f;
+			FVector From = Feet + Yaw(FVector(1, 0, 0), Turn) * 38.0 + UpZ * 152.0;
+			for (int32 J = 0; J < 4; ++J)
+			{
+				const float Side = (J % 2 == 0 ? 1.f : -1.f) * (22.f + 12.f * Hash(I * 4 + J, 85));
+				const FVector To = Feet + Yaw(FVector(1, 0, 0), Turn + Side) * 40.0 + UpZ * static_cast<double>(152.f - 20.f * static_cast<float>(J + 1));
+				const FVector Way = To - From;
+				Spear(Sim, R, From, Way.GetSafeNormal(), static_cast<float>(Way.Size()) * 1.15f, FMath::Lerp(0.11f, 0.06f, static_cast<float>(J) / 3.f), Life, S.N(TEXT("held.energy")) * 1.3f, 0.05f);
+				From = To;
+			}
+		}
+		Sim.TimeShards(Feet + UpZ * 118.0, 2, S.N(TEXT("broken.speed")) * 0.25f, 0.05f, Mix(Color, R.Core, 0.5f));
+	}
+
 	void BodyTrail(FBSVfxSim& Sim, const FBSVfxRamp& Ramp, int32 Key, const FVector& Chest, float RadiusM, float LifeS, float Energy)
 	{
 		Sim.FeedTrail(Key, Chest, RadiusM * CmPerM, LifeS, Energy, Ramp);

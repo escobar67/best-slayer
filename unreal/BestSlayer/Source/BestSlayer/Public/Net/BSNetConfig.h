@@ -59,6 +59,8 @@ struct BESTSLAYER_API FBSNetConfig
 	float AllySoundDb = -6.f;
 	/** Monstre ou boss : au-delà de cette distance au sol par tick (m), l'invité le pose d'un coup au lieu de le faire glisser. */
 	float EnemySnapM = 2.f;
+	/** Comment les joueurs se trouvent (BSNetSessions::Make). */
+	FString SessionService = FString(TEXT("direct"));
 	/** Bornes de quantification des positions (m, repère du protocole). */
 	FVector BoundsMin = FVector(-64.0, -16.0, -64.0);
 	FVector BoundsMax = FVector(64.0, 48.0, 64.0);

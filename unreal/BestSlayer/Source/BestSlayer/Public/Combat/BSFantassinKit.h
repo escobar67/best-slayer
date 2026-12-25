@@ -210,6 +210,10 @@ public:
 
 	void Configure(const FBSFantassinConfig& InConfig);
 	const FBSFantassinConfig& GetConfig() const { return Config; }
+	/** Duel : préparation d'ultime d'au moins MinS secondes, pour qu'un adversaire ait le temps de la voir. */
+	void HoldUltWindup(float MinS) { Config.UltWindup = FMath::Max(Config.UltWindup, MinS); }
+	/** Duel : durée (s) de l'Emprise posée sur un héros ; 0 : comme sur un monstre. */
+	float HeroMarkS = 0.f;
 
 	/** Stats et objets : à poser hors du tick, à chaque carte ou objet pris. */
 	FBSFantassinStats Stats;

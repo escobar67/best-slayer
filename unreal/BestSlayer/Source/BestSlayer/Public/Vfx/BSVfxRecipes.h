@@ -239,6 +239,12 @@ namespace BSVfxRecipes
 	BESTSLAYER_API void ItemHeldCharges(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float PhaseS, int32 Count, const FLinearColor& Color);
 	/** Riposte du Second souffle : flammes d'or dans le dos. */
 	BESTSLAYER_API void ItemHeldRiposte(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float PhaseS, const FLinearColor& Color);
+	/** Écorce vive (JcJ) : épines plantées dans le corps, pointe dehors, immobiles. */
+	BESTSLAYER_API void ItemHeldBark(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FLinearColor& Color);
+	/** Ralenti (JcJ) : traits qui tombent des hanches vers les pieds. */
+	BESTSLAYER_API void ItemHeldHeavy(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float PhaseS, const FLinearColor& Color);
+	/** Armure fendue (JcJ) : fêlures en zigzag sur le torse. */
+	BESTSLAYER_API void ItemHeldCracked(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FLinearColor& Color);
 
 	/** Temps fort d'une arrivée, d'une mort ou d'une relève (slam, embers, rift, echo, rise, fall, dust) ; bFull faux : allié, version allégée. */
 	/** Traînée du balancier et du laser de l'Astrarique : dalles brisées de part et d'autre de la ligne, braises violettes entre elles, jamais un trait continu. */

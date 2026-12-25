@@ -52,8 +52,18 @@ bool FBSProgressionData::Load(const FBSFlatJson& LootItems, const FBSFlatJson& P
 	return OutErrors.Num() == Before;
 }
 
+bool FBSProgressionData::LoadDuel(const IBSPvpNumbers& PvpItems, TArray<FString>& OutErrors)
+{
+	const bool bOk = Duel.Load(PvpItems, OutErrors);
+	Items.DuelItems.Reset();
+	for (const FBSPvpCards::FBase& C : Duel.GetBase()) { Items.DuelItems.Add(C.Item); }
+	for (const FBSPvpCards::FSpecial& C : Duel.GetSpecials()) { Items.DuelItems.Add(C.Item); }
+	return bOk;
+}
+
 void FBSRunProgression::Begin(uint64 Seed, const FString& Mode)
 {
+	bDuelCards = Data->Duel.bOn && Mode == TEXT("debordement");
 	Players.Reset();
 	LootShare = 0;
 	Ledger.Reset();
@@ -233,6 +243,7 @@ float FBSRunProgression::PickupRadiusM(int32 Slot) const
 TArray<FBSItemDef> FBSRunProgression::Roll(FBSPlayerProgress& P, bool bBoss, const FString& MinRarity, bool bReroll, int32 Count)
 {
 	const bool bFull = Count <= 0;
+	if (bDuelCards && !bBoss && MinRarity.IsEmpty()) { return RollDuel(P, bReroll, bFull); }
 	FBSOfferRequest R;
 	R.Slot = P.Slot;
 	R.HeroId = P.HeroId;
@@ -250,6 +261,35 @@ TArray<FBSItemDef> FBSRunProgression::Roll(FBSPlayerProgress& P, bool bBoss, con
 	}
 	const TArray<FBSItemDef> Out = BSLootOffer::RollChoices(Data->Items, Data->Offers, Rng, R, MakeUnique);
 	if (bFull && !bBoss && Out.Num() > 0) { P.PityMisses = BSLootOffer::HasGoodCard(Out) ? 0 : P.PityMisses + 1; }
+	return Out;
+}
+
+TArray<FBSItemDef> FBSRunProgression::RollDuel(FBSPlayerProgress& P, bool bReroll, bool bFull)
+{
+	FBSGameRng* Stream = Rng.Stream(bReroll ? TEXT("loot_reroll") : TEXT("loot"), P.Slot);
+	if (!Stream) { return TArray<FBSItemDef>(); }
+	FBSPvpOfferRequest Ask;
+	Ask.TeamSize = LootHeroes();
+	Ask.PityMisses = P.PityMisses;
+	Ask.PityAfter = Data->Offers.PityAfterOffers;
+	Ask.SpecialMisses = P.SpecialMisses;
+	Ask.KitChance = Data->Offers.KitOfferChance;
+	const TArray<FString> Useless = P.Stats ? BSLootOffer::CappedKitStats(Data->Items, P.HeroId, *P.Stats, Data->Stats) : TArray<FString>();
+	for (const FBSItemDef& Item : Data->Items.ItemsForHero(P.HeroId))
+	{
+		bool bFree = Item.IsKitItem() && !BSLootOffer::IsMaxed(Item, P.Inventory) && !LockedCards.Contains(Item.Id);
+		for (const FString& Stat : Useless) { bFree = bFree && !Item.HasStat(Stat); }
+		if (bFree) { Ask.KitItems.Add(Item); }
+	}
+	bool bSpecial = false;
+	const TArray<FBSItemDef> Out = Data->Duel.Roll(*Stream, P.Inventory, P.Picked, Ask, bSpecial);
+	if (!bFull)
+	{
+		// Une seule carte à remplacer : c'est une spéciale arrivée à son maximum
+		return Out.Num() > 0 ? TArray<FBSItemDef>{Out.Last()} : Out;
+	}
+	if (Out.Num() > 0) { P.PityMisses = BSLootOffer::HasGoodCard(Out) ? 0 : P.PityMisses + 1; }
+	P.SpecialMisses = bSpecial ? 0 : P.SpecialMisses + 1;
 	return Out;
 }
 
@@ -332,8 +372,9 @@ void FBSRunProgression::RefreshOffer(int32 Slot, int32 OfferId)
 	if (bChanged) { Ledger.Replace(Slot, OfferId, Fresh); }
 }
 
-void FBSRunProgression::Take(FBSPlayerProgress& P, const FBSItemDef& Item)
+void FBSRunProgression::Take(FBSPlayerProgress& P, const FBSItemDef& Taken)
 {
+	const FBSItemDef Item = bDuelCards ? Data->Duel.Clamp(Taken, P.Picked) : Taken;
 	P.Picked.Add(Item);
 	P.Inventory.Add(Item.Id);
 	if (!Item.Special.IsEmpty()) { P.Specials.Add(Item.Special); }

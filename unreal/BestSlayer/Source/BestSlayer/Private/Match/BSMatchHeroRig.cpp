@@ -853,6 +853,24 @@ void UBSMatchHeroRig::SetDuelRules(float MonsterGaugeMult, float DashCooldownFlo
 	else if (UBSHeroCombatComponent* F = Fantassin.Get()) { Tune(F->MutableCombat()); }
 }
 
+void UBSMatchHeroRig::SetDuelKit(float TelegraphS, float RustS, bool bBreath, float BreathS)
+{
+	if (UBSSevereKitComponent* S = Severe.Get()) { S->MutableKit().HoldUltWindup(TelegraphS); }
+	else if (UBSDemain9KitComponent* D = Demain9.Get()) { D->MutableKit().HoldUltWindup(TelegraphS); }
+	else if (UBSBrecheComponent* B = Breche.Get()) { B->MutableKit().HoldUltWindup(TelegraphS); }
+	else if (UBSHeroCombatComponent* F = Fantassin.Get())
+	{
+		F->MutableKit().HoldUltWindup(TelegraphS);
+		F->MutableKit().HeroMarkS = RustS;
+	}
+	if (UBSHeroItemsComponent* Items = GetItems()) { Items->SetDuelBreath(bBreath, BreathS); }
+}
+
+void UBSMatchHeroRig::RearmBreath()
+{
+	if (UBSHeroItemsComponent* Items = GetItems()) { Items->RestoreBreath(0, GetDebtsUsed()); } // une dette déjà jouée le reste
+}
+
 void UBSMatchHeroRig::DropProtection()
 {
 	if (UBSSevereKitComponent* S = Severe.Get()) { S->MutableKit().GetBody().ClearIframes(); }

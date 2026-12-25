@@ -244,7 +244,7 @@ void FBSPvpVitals::DrawWorld(IBSPvpCanvas& C) const
 		if (!IsBarShown(M.Now.Ratio, M.bTouched, M.Now.bElite)) { continue; }
 		const float H = M.Now.bElite ? 7.f : 5.f;
 		const FBSMenuRect R{M.Now.At.X - M.Now.WidthPx * 0.5f, M.Now.At.Y - H * 0.5f, M.Now.WidthPx, H};
-		const FBSMenuColor Fill = M.Now.bSent ? (M.Now.bSentByAlly ? Ally : Enemy) : Cfg.BarFill;
+		const FBSMenuColor Fill = M.Now.bSent && Cfg.bSentTeamColor ? (M.Now.bSentByAlly ? Ally : Enemy) : Cfg.BarFill;
 		C.Rect(R.Grow(1.5f), Black(0.7f));
 		C.Rect(R, Cfg.BarEmpty.WithA(0.9f));
 		if (M.Trail > M.Now.Ratio + 0.001f) { C.Rect(FBSMenuRect{R.X, R.Y, R.W * M.Trail, R.H}, Cfg.BarTrail); }

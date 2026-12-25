@@ -1,5 +1,6 @@
 #include "Net/BSNetPlay.h"
 
+#include "Net/BSNetCode.h"
 #include "Net/BSNetConfig.h"
 #include "Net/BSNetHandshake.h"
 
@@ -197,13 +198,20 @@ FVector BSNetPlay::GroundOnPlane(const FVector& From, const FVector& Dir, double
 	return FVector(From.X + D.X * Dist, From.Y + D.Y * Dist, FloorZ);
 }
 
+FString BSNetPlay::WhySilent(const FString& Typed, const FString& Code)
+{
+	if (!(Code == FString(TEXT("connect_failed")) || Code == FString(TEXT("connect_timeout")))) { return Code; }
+	if (BSNetCode::IsDoubtful(Typed)) { return FString(TEXT("name_silent")); }
+	return BSNetCode::IsMeant(Typed) ? FString(TEXT("code_silent")) : Code;
+}
+
 FString BSNetPlay::TextKey(const FString& Code, bool bRefused)
 {
 	if (bRefused)
 	{
 		return FString(TEXT("net.refuse.")) + Code;
 	}
-	for (const TCHAR* Asked : {TEXT("empty"), TEXT("bad_address"), TEXT("bad_port"), TEXT("bind_failed")})
+	for (const TCHAR* Asked : {TEXT("empty"), TEXT("bad_address"), TEXT("bad_port"), TEXT("bind_failed"), TEXT("code_typo"), TEXT("code_letters"), TEXT("code_length"), TEXT("code_silent"), TEXT("name_silent")})
 	{
 		if (Code == FString(Asked)) { return FString(TEXT("net.fail.")) + Code; }
 	}

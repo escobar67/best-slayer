@@ -4,8 +4,8 @@
 
 bool BSNetMotion::IsKitItem(const FString& Source)
 {
-	// Même règle que UBSMatchHeroRig::SyncStats : un Unique (« item:unique:… ») n'est pas dans loot_items.json
-	return Source.StartsWith(TEXT("item:")) && !Source.StartsWith(TEXT("item:unique:"));
+	// Même règle que UBSMatchHeroRig::SyncStats : un Unique (« item:unique:… ») et une carte du Débordement (« …_pvp ») ne sont pas dans loot_items.json
+	return Source.StartsWith(TEXT("item:")) && !Source.StartsWith(TEXT("item:unique:")) && !Source.EndsWith(TEXT("_pvp"));
 }
 
 namespace BSNetMotionImpl

@@ -1,0 +1,12 @@
+{
+ "_nouveau": ["modes.debordement.sends.arrive_delay_for_all", "modes.debordement.bots.duel"],
+ "_doc": "Débordement propre à Unreal. Les deux règles que Godot écrit sans les lire sont branchées (armor_nonphysical_ratio, item_health_soft_cap_k). Les correctifs de Brèche restent ceux de Godot (dégâts infligés ×1,06, subis ×1,43) : avec les règles, son avance en duel passe de ×1,29 / ×0,90 / ×0,86 (début / milieu / fin de partie) à ×1,28 / ×1,12 / ×1,10. Test : BestSlayer.PvP.DuelEquilibre.",
+ "modes": {"debordement": {"sends": {
+  "_doc": "Les monstres envoyés s'annoncent au sol 2 s (arrive_delay_s, écrit mais jamais lu dans Godot) au lieu de 0,6 s : le camp visé lit le signe de l'envoyeur et a le temps de se placer.",
+  "arrive_delay_for_all": true
+ }, "bots": {"duel": {
+  "_doc": "Contre Garde brisée : breaker_burst coups au plus (l'onde part au troisième), puis recul à breaker_clear_m (l'onde porte à 3,5 m).",
+  "breaker_burst": 2,
+  "breaker_clear_m": 4.2
+ }}}}
+}

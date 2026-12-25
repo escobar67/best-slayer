@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Net/BSNetHostSession.h"
+#include "Net/BSNetLan.h"
 #include "Net/BSNetMessages.h"
 #include "Net/BSNetUpnp.h"
 #include "UI/Menus/BSMenuOnline.h"
@@ -18,6 +19,14 @@ struct FBSNetMenuFacts
 	const FBSNetCatalog* Catalog = nullptr;
 	/** Hôte : adresses à donner, port compris s'il n'est pas celui par défaut. */
 	TArray<FString> Addresses;
+	/** Codes de ces adresses, au même rang ; vide : pas de code. */
+	TArray<FString> Codes;
+	/** Hors ligne : salons du réseau local, et recherche en marche. */
+	TArray<FBSNetLanFound> Found;
+	bool bSearching = false;
+	/** Hors ligne : place encore gardée après une coupure (s), et l'hôte à rappeler. */
+	int32 ResumeS = 0;
+	FString ResumeAddress;
 	EBSNetNat Nat = EBSNetNat::None;
 	/** 0 : inconnu. */
 	double PingMs = 0.0;

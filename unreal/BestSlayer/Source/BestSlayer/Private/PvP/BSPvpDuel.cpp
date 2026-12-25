@@ -45,16 +45,22 @@ FBSPvpDuelOutcome FBSPvpDuelVictim::Take(const FBSPvpDuelHit& Hit, float MaxHeal
 	{
 		return Out; // cette action a déjà contrôlé la victime
 	}
-	Controls = BSPvpCombatRules::ControlsInWindow(Controls, Tick, Tps, Cfg);
-	const int32 Ticks = BSPvpCombatRules::TenacityTicks(Hit.BaseStaggerTicks, Controls.Num(), Cfg);
+	const int32 Ticks = Control(Hit.BaseStaggerTicks, Tick, Tps, Cfg);
 	if (Ticks > 0)
 	{
-		Controls.Add(Tick);
 		Salvo.bControlled = true;
 		Out.StaggerTicks = Ticks;
 		Out.bInterrupt = true;
 	}
 	return Out;
+}
+
+int32 FBSPvpDuelVictim::Control(int32 BaseTicks, int32 Tick, int32 Tps, const FBSPvpCombatConfig& Cfg)
+{
+	Controls = BSPvpCombatRules::ControlsInWindow(Controls, Tick, Tps, Cfg);
+	const int32 Ticks = BSPvpCombatRules::TenacityTicks(BaseTicks, Controls.Num(), Cfg);
+	if (Ticks > 0) { Controls.Add(Tick); }
+	return Ticks;
 }
 
 int32 FBSPvpDuelVictim::ControlCount(int32 Tick, int32 Tps, const FBSPvpCombatConfig& Cfg) const
@@ -84,6 +90,29 @@ float BSPvpDuel::CritDamage(float PveCritDamage, const FBSPvpMatchConfig& Match)
 	return 1.f + Match.CritDamageRatio * (PveCritDamage - 1.f);
 }
 
+float BSPvpDuel::HealthWeight(float MaxHealth, float ItemHealth, const FBSPvpCombatConfig& Cfg)
+{
+	const float Own = MaxHealth - ItemHealth;
+	if (Cfg.ItemHealthSoftCapK <= 0.f || ItemHealth <= 0.f || Own <= 0.f) { return 1.f; }
+	const float B = ItemHealth / Own;
+	return (1.f + B) / (1.f + B / (1.f + B / Cfg.ItemHealthSoftCapK));
+}
+
+float BSPvpDuel::Incoming(float Raw, float Armor, bool bPhysical, float MaxHealth, float ItemHealth, const FBSPvpCombatConfig& Cfg)
+{
+	const float Cut = BSPvpCombatRules::ArmorReduction(bPhysical ? Armor : Armor * Cfg.ArmorNonPhysicalRatio, Cfg);
+	return Raw * (1.f - Cut) * HealthWeight(MaxHealth, ItemHealth, Cfg);
+}
+
+float BSPvpDuel::ItemHealth(const FBSHeroStats& Stats)
+{
+	const FBSStatValue* Health = Stats.Find(TEXT("max_health"));
+	if (!Health) { return 0.f; }
+	FBSStatValue Own = *Health;
+	Own.Mods.RemoveAll([](const FBSStatValue::FMod& M) { return M.Source.StartsWith(TEXT("item:")) || M.Source.StartsWith(TEXT("transfo:")); });
+	return FMath::Max(Health->Get() - Own.Get(), 0.f);
+}
+
 float BSPvpDuel::PowerBonus(const FBSHeroStats& Stats)
 {
 	float B = 0.f;
@@ -91,6 +120,7 @@ float BSPvpDuel::PowerBonus(const FBSHeroStats& Stats)
 	{
 		for (const FBSStatValue::FMod& M : Power->Mods)
 		{
+			if (M.Source.StartsWith(TEXT("pvp:"))) { continue; } // objet de duel : FBSPvpItems::DuelFactor le compte, avec son plafond contre un héros
 			if (M.Layer == EBSStatLayer::Add) { B += M.Value; }
 			else if (M.Layer == EBSStatLayer::Mult) { B += M.Value - 1.f; }
 		}
