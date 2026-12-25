@@ -54,6 +54,9 @@ namespace BSPractice
 	/** Ennemis à règle qu'on peut appeler, et leur nom sur le bouton. */
 	BESTSLAYER_API TArray<FString> FoeOrder();
 	BESTSLAYER_API FString FoeLabel(const FString& TypeId);
+	/** Au plus autant d'ennemis debout ou en chemin : au-delà, l'entraînement devient une vague. */
+	inline constexpr int32 MaxFoes = 4;
+	inline constexpr bool FoeAllowed(int32 Present) { return Present < MaxFoes; }
 	/** Palier suivant (Step = +1) ou précédent, en boucle ; ×1 si le palier est inconnu. */
 	BESTSLAYER_API int32 DamageStep(int32 Current, int32 Step);
 	/** Dégâts et recharges ; l'invincibilité n'est pas une stat. */

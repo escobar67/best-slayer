@@ -474,6 +474,13 @@ void ABSPracticeStage::HandleBossPhase(int32 Phase)
 
 void ABSPracticeStage::SummonFoe(const FString& TypeId)
 {
+	int32 Present = Adds.Num();
+	for (TActorIterator<ABSEnemyBase> It(GetWorld()); It; ++It) { Present += It->IsDead() ? 0 : 1; }
+	if (!BSPractice::FoeAllowed(Present))
+	{
+		if (Panel.IsValid()) { Panel->SetNotice(FString::Printf(TEXT("%d ennemis au plus. Tue-en un, ou vide le terrain."), BSPractice::MaxFoes)); }
+		return;
+	}
 	const FVector2D Me = BSWaveWorld::ToArena(HeroFeet(), GetActorLocation());
 	HandleAdds(nullptr, FName(*TypeId), {FreePoint(BSPracticeStageDetail::ReturnFarM, {Me}, 6.f)});
 	FString Title, Rule;

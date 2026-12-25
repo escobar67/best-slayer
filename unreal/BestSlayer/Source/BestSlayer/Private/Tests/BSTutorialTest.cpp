@@ -492,6 +492,7 @@ BS_TEST(FBSTutorialPanelsTest, "BestSlayer.Tutorial.Panneaux")
 BS_TEST(FBSPracticeRulesTest, "BestSlayer.Practice.Regles")
 {
 	BS_EQ("quatre boss", BSPractice::BossOrder().Num(), 4);
+	BS_TRUE("quatre ennemis au plus", BSPractice::FoeAllowed(3) && !BSPractice::FoeAllowed(4));
 	BS_EQ("trois ennemis à règle", BSPractice::FoeOrder().Num(), 3);
 	for (const FString& Foe : BSPractice::FoeOrder())
 	{
