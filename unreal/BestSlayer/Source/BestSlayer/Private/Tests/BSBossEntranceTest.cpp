@@ -128,7 +128,17 @@ BS_TEST(FBSBossEntranceSurvivorsTest, "BestSlayer.Boss.Entrance.Survivors")
 				BS_TRUE("il ne reste rien de lui à la fin, sans mort", Out.Undone(Out.MoveS) >= 0.999f);
 				if (bFlee) { BS_TRUE("il saute par-dessus le bord", Last.Size() > At.Size() + 250.0 && Last.Z > 50.0); }
 				else if (Tuning.Style == EBSExitStyle::Blast) { BS_TRUE("soufflé loin de la chute, à la renverse", (Last - Boss).Size() > (At - Boss).Size() + 250.0 && Out.Tilt(Out.MoveS) > 45.f); }
-				else { BS_TRUE("avalé par le boss, tout petit", (Last - Heart).Size() < 1.0 && Out.Size(Out.MoveS) <= 0.11f); }
+				else
+				{
+					bool bWhole = true;
+					for (float G = 0.f; !Out.IsOver(G); G += 1.f / 60.f)
+					{
+						// Entier tant qu'il n'a pas fait le tiers du chemin : on le voit filer vers le boss
+						if ((Out.FeetAt(G) - Heart).Size() > 0.7 * (At - Heart).Size() + 150.0) { bWhole = bWhole && Out.Size(G) > 0.99f; }
+					}
+					BS_TRUE("il part entier et rapetisse en arrivant", bWhole);
+				}
+				if (!bFlee && Tuning.Style != EBSExitStyle::Blast) { BS_TRUE("avalé par le boss, tout petit", (Last - Heart).Size() < 1.0 && Out.Size(Out.MoveS) <= 0.11f); }
 			}
 		}
 	}

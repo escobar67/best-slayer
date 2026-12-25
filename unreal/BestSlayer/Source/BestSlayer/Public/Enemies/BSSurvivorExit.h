@@ -53,8 +53,8 @@ struct BESTSLAYER_API FBSExitTuning
 
 	static FBSExitTuning Load(const FBSFlatJson& Bosses, const FString& BossId, bool bShort);
 	bool IsOn() const { return Style != EBSExitStyle::None; }
-	/** Point qui les attire : l'aimant du Recycleur et la bouche de la Faille sont au-dessus des pieds du boss. */
-	FVector HeartOver(const FVector& BossFeet) const { return BossFeet + FVector(0.0, 0.0, Style == EBSExitStyle::Magnet || Style == EBSExitStyle::Rift ? 280.0 : 0.0); }
+	/** Point qui les attire : l'aimant du Recycleur, au milieu de sa ferraille, ou la bouche de la Faille, haute de 15 m. */
+	FVector HeartOver(const FVector& BossFeet) const { return BossFeet + FVector(0.0, 0.0, Style == EBSExitStyle::Magnet ? 280.0 : Style == EBSExitStyle::Rift ? 520.0 : 0.0); }
 	/** Instant où le dernier est parti (s). */
 	float LastS() const { return StartS + SpreadS + MoveS; }
 };
@@ -117,5 +117,7 @@ struct BESTSLAYER_API FBSSurvivorExit
 	bool IsOver(float T) const { return T + 1e-4f >= StartS + MoveS; }
 
 private:
+	/** Part du chemin déjà faite vers ce qui l'avale. */
+	float Pulled(float U) const;
 	float PartOf(float T) const { return FMath::Clamp((T - StartS) / FMath::Max(MoveS, 0.01f), 0.f, 1.f); }
 };

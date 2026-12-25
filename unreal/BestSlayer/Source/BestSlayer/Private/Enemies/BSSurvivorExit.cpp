@@ -139,6 +139,11 @@ FBSSurvivorExit FBSSurvivorExit::Gone(const FVector& Feet, const FVector& Dir) c
 	return Out;
 }
 
+float FBSSurvivorExit::Pulled(float U) const
+{
+	return Style == EBSExitStyle::Magnet ? U * U * U : Style == EBSExitStyle::Rift ? FMath::Square(FMath::Clamp((U - 0.5f) / 0.5f, 0.f, 1.f)) : 0.f;
+}
+
 FVector FBSSurvivorExit::FeetAt(float T) const
 {
 	const float U = PartOf(T);
@@ -157,12 +162,12 @@ FVector FBSSurvivorExit::FeetAt(float T) const
 	if (Style == EBSExitStyle::Magnet)
 	{
 		// Traîné d'abord, puis arraché : la traction croît quand il approche
-		const float Pull = U * U * U;
+		const float Pull = Pulled(U);
 		const FVector Flat = From + (Heart - From) * static_cast<double>(Pull);
 		return FVector(Flat.X, Flat.Y, Flat.Z + LiftCm * FMath::Sin(U * PI));
 	}
 	// Faille : la moitié du temps il flotte sans poids, puis tout bascule vers la bouche
-	const float Suck = FMath::Square(FMath::Clamp((U - 0.5f) / 0.5f, 0.f, 1.f));
+	const float Suck = Pulled(U);
 	const FVector Hung = From + FVector(0, 0, LiftCm * BSSurvivorExitDetail::Ease(U / 0.55f));
 	return Hung + (Heart - Hung) * static_cast<double>(Suck);
 }
@@ -178,7 +183,8 @@ float FBSSurvivorExit::Undone(float T) const
 float FBSSurvivorExit::Size(float T) const
 {
 	if (Style != EBSExitStyle::Magnet && Style != EBSExitStyle::Rift) { return 1.f; }
-	return FMath::Lerp(1.f, 0.1f, BSSurvivorExitDetail::Ease((PartOf(T) - 0.55f) / 0.45f));
+	// Il rapetisse en approchant, pas avant : sinon il disparaît sur place au lieu d'être avalé
+	return FMath::Lerp(1.f, 0.1f, BSSurvivorExitDetail::Ease((Pulled(PartOf(T)) - 0.35f) / 0.65f));
 }
 
 float FBSSurvivorExit::Tilt(float T) const
