@@ -145,6 +145,7 @@ UPoseableMeshComponent* FBSBossRemains::CopyOnly(ABSBossBase& Boss, int32 Bone, 
 	Copy->SetSkinnedAssetAndUpdate(Mesh->GetSkeletalMeshAsset());
 	Copy->SetBoundsScale(3.f); // sa boîte reste celle du boss entier, posée sur l'articulation
 	Copy->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Copy->SetLightingChannels(true, true, false); // éclairé comme les corps
 	Copy->RegisterComponent();
 	Copy->CopyPoseFromSkeletalComponent(Mesh);
 	TArray<FTransform>& Pose = Copy->BoneSpaceTransforms;
@@ -194,6 +195,7 @@ bool FBSBossRemains::AddPart(ABSBossBase& Boss, int32 Index, const FVector& Hear
 		Piece->SetMobility(EComponentMobility::Movable);
 		Piece->SetStaticMesh(Solid);
 		Piece->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Piece->SetLightingChannels(true, true, false); // éclairé comme les corps
 		Piece->RegisterComponent();
 		Shown = Piece;
 	}

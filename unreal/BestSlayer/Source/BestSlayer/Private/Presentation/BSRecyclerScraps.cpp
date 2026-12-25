@@ -126,6 +126,7 @@ void ABSRecyclerScraps::AddPiece(const FBSScrapSpot& Spot)
 	Visual->SetupAttachment(GetRootComponent());
 	Visual->SetStaticMesh(Mesh);
 	Visual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Visual->SetLightingChannels(true, true, false); // éclairé comme les corps
 	Visual->RegisterComponent();
 	Piece.Visual = Visual;
 	if (Spot.bBig)
