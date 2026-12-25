@@ -48,6 +48,8 @@ struct BESTSLAYER_API FBSHeroLockConfig
 	/** Main au repos : sous PauseDegS pendant PauseS. Un geste ne sert qu'une fois ; il faut ce repos avant le suivant. */
 	float PauseDegS = 30.f;
 	float PauseS = 0.1f;
+	/** Après un geste, la main revient au milieu du tapis : ce premier retour ne compte pas s'il part à moins de ReturnS du repos. */
+	float ReturnS = 0.f;
 	/** Lâcher à la souris : deux grands gestes distincts du même côté, sans voisine, à moins de ReleaseAgainS l'un de l'autre. */
 	float ReleaseDeg = 26.f;
 	float ReleaseAgainS = 0.9f;
@@ -147,6 +149,8 @@ private:
 	EEvent Gesture(const FBSHeroLockConfig& C, const FBSLockHands& Hands, const FBSLockView& View, const TArray<FBSLockFoe>& Foes, int32 At, float Dt);
 	/** Un nouveau geste de souris, et un seul : son sens, sinon 0. Le reste de ce geste ne compte plus. */
 	int32 MouseWay(const FBSHeroLockConfig& C, float YawDeg, float Dt);
+	/** Un geste vient de servir dans ce sens : le retour de la main ne sera pas pris pour un autre. */
+	void NoteServed(const FBSHeroLockConfig& C, int32 Way);
 	void Turn(const FBSHeroLockConfig& C, const FBSLockView& View, const FBSLockFoe& Foe, float Dt);
 	/** Retour derrière le héros. */
 	void Home(const FBSHeroLockConfig& C, const FBSLockHands& Hands, const FBSLockView& View, float Dt);
@@ -162,6 +166,10 @@ private:
 	float Swipe = 0.f;
 	bool bMouseReady = true;
 	float MouseRestS = 0.f;
+	/** Sens du dernier geste servi, temps qui reste pour en ignorer le retour, et chemin déjà fait dans l'autre sens (degrés). */
+	int32 ServedWay = 0;
+	float ServedS = 0.f;
+	float BackDeg = 0.f;
 	int32 AskedWay = 0;
 	float AskedS = 0.f;
 	/** Stick : revenu au centre depuis la prise ; poussé sans voisine depuis ce temps, −1 si cette poussée ne compte pas. */
