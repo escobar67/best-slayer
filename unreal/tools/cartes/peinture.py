@@ -386,6 +386,35 @@ class Toile:
         return finir(self.rgb, self.a, self.graine, px)
 
 
+def petit(rgb, a, matte, px=112):
+    """La même image pour une case de 32 à 64 px : objet agrandi, contour d'encre épais, valeurs franches, ni fumée ni étincelle isolée."""
+    ys, xs = np.nonzero(matte > 0.5)
+    y0, y1, x0, x1 = ys.min(), ys.max(), xs.min(), xs.max()
+    cote = int(max(y1 - y0, x1 - x0) * 1.10)
+    cy, cx = (y0 + y1) // 2, (x0 + x1) // 2
+    m = cote
+    pre = np.pad(np.concatenate([rgb, a[..., None], matte[..., None]], -1), ((m, m), (m, m), (0, 0)))
+    pre = pre[cy + m - cote // 2:cy + m - cote // 2 + cote, cx + m - cote // 2:cx + m - cote // 2 + cote]
+    c, q, o = pre[..., :3], pre[..., 3], pre[..., 4]
+    y, x = np.mgrid[0:cote, 0:cote].astype(np.float32) / (cote - 1) - 0.5
+    q = q * lisse(np.maximum(np.abs(x), np.abs(y)), 0.5, 0.42)  # l'énergie s'éteint avant le bord recadré
+    c = brosse(c, np.maximum(o, q * 0.5), 6)
+    masse = flou(c, cote * 0.06)
+    c = np.clip(c + (c - masse) * 0.55, 0, 1) ** 0.82
+    lum = c.mean(-1, keepdims=True)
+    c = np.clip(lum + (c - lum) * 1.25, 0, 1)
+    trait = lisse(flou((o > 0.5).astype(np.float32), cote * 0.012), 0.02, 0.30)  # l'encre déborde autour de l'objet
+    n = np.maximum(np.maximum(o, q * lisse(q, 0.25, 0.75)), trait)
+    dedans = np.maximum(o, q * lisse(q, 0.35, 0.8) * (1 - trait))
+    c = c * dedans[..., None] + np.array([0.03, 0.025, 0.03], np.float32) * (1 - dedans[..., None])
+    s = np.concatenate([c * n[..., None], n[..., None]], -1)
+    s = np.stack([np.asarray(Image.fromarray(s[..., k].astype(np.float32)).resize((px, px), Image.LANCZOS)) for k in range(4)], -1)
+    n = np.clip(s[..., 3], 0, 1)
+    c = np.clip(s[..., :3] / np.maximum(n, 1e-3)[..., None], 0, 1)
+    c[n < 0.02] = 0
+    return Image.fromarray(np.minimum(np.round(np.concatenate([c, n[..., None]], -1) * 127.5) * 2, 255).astype(np.uint8), "RGBA")
+
+
 def finir(rgb, a, graine, px=384):
     """Dernière main, la même pour toutes : grain dans la matière, bords libres, taille du jeu."""
     s = a.shape[0]

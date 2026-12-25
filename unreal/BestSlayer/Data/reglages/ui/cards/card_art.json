@@ -1,5 +1,5 @@
 {
-	"_doc": "Images propres à Unreal, une par carte (unreal/tools/cartes/README.md). folder : dossier des images ; renamed : images d'assets/ui remplacées ; uniques : premier mot du nom ; ground : fond peint des cartes.",
+	"_doc": "Images propres à Unreal, une par carte (unreal/tools/cartes/README.md). folder : dossier des images ; renamed : images d'assets/ui remplacées par une image d'un autre nom ; petit/ : les mêmes pour les cases de 32 à 64 px ; uniques : premier mot du nom ; ground : fond peint des cartes.",
 	"_nouveau": [
 		"folder",
 		"ground",
@@ -157,26 +157,10 @@
 		"egide_renversee": "egide_renversee"
 	},
 	"renamed": {
-		"fantassin_attack": "sword_reach_mult_rare",
-		"fantassin_skill": "boomerang_jumeau",
-		"fantassin_passive": "rust_marks_add_super_rare",
-		"fantassin_ultimate": "tempete_elargie",
-		"fantassin": "sword_reach_mult_rare",
-		"breche_attack": "ram_wave_mult_rare",
-		"breche_skill": "guard_armor_add_rare",
-		"breche_passive": "armor_power_mult_epique",
-		"breche_ultimate": "citadel_charged_legendaire",
-		"breche": "ram_wave_mult_rare",
-		"severe_attack": "crescent_count_epique",
-		"severe_skill": "ember_count_add_rare",
-		"severe_passive": "seal_contained_rare",
-		"severe_ultimate": "couronne_echo_mult_legendaire",
-		"severe": "crescent_count_epique",
-		"demain_9_attack": "contrebas",
-		"demain_9_skill": "outbound_mark_rare",
-		"demain_9_passive": "return_reserve_rare",
-		"demain_9_ultimate": "echo_marks_legendaire",
-		"demain_9": "contrebas",
+		"fantassin": "fantassin_attack",
+		"breche": "breche_attack",
+		"severe": "severe_attack",
+		"demain_9": "demain_9_attack",
 		"unique": "unique_sceau"
 	},
 	"uniques": {

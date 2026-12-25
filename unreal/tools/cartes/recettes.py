@@ -42,8 +42,14 @@ def epee(taille=2.0):
 
 
 def croix(taille=1.8):
-    """La vraie Lame boomerang : quatre crocs en croix."""
-    return modele("assets/models/characters/chr_fantassin_lames.glb", None, taille, 1.9)
+    """La Lame boomerang du Fantassin : ses quatre crocs, plus larges que sur le modèle, pour se lire à 32 px."""
+    p = []
+    for k in range(4):
+        q = [lame(.92, .36, .15, "acier", .34, .62), pose(lame(.62, .085, .17, charge("lame", 5), .34, .6, gorge=False), (0, 0, .14)), bloc(.24, .20, .20, "sombre", .03)]
+        p += pose(q, tourne=(0, 90 * k, 0))
+    p += [pose(tour([(0, 0), (.25, 0), (.26, .06), (.17, .16), (0, .18)], "laiton", 12, None, .02), (0, -.04, 0), (90, 0, 0))]
+    S.bpy.context.view_layer.update()
+    return pose(p, taille=taille / 1.84)
 
 
 def rempart(taille=1.7, cote="RempartR"):
@@ -113,13 +119,13 @@ def couronne(rayon=.72, haut=.62, pointes=7, mat="obsidienne", dedans="feu"):
     return p
 
 
-def cadran(r=.80, mat="sombre", trait="faille", heures=12, aiguilles=(20, 250)):
+def cadran(r=.80, mat="sombre", trait="faille", heures=12, aiguilles=(20, 250), vif=4):
     """Horloge de Demain-9 : un cadran forgé, ses marques et ses aiguilles éclairées."""
     p = [anneau(r, ((-.09, -.07), (-.02, -.12), (.07, -.10), (.09, .07), (-.09, .07)), mat, use=.006)]
     for k in range(heures):
         x, z = cs(r * .74, 360 * k / heures)
         g = k % 3 == 0
-        p.append(pose(bloc(.19 if g else .10, .05, .055 if g else .032, charge(trait, 4), .008), (x, 0, z), (0, -360 * k / heures, 0)))
+        p.append(pose(bloc(.19 if g else .10, .05, .055 if g else .032, charge(trait, vif), .008), (x, 0, z), (0, -360 * k / heures, 0)))
     for a, l, w in zip(aiguilles, (.60, .42), (.085, .11)):
         n = plaque([(-w * .5, -.12), (w * .5, -.12), (w * .62, l * .55), (0, l), (-w * .62, l * .55)], .05, "acier", .014, 0)
         p.append(pose(n, (0, -.08, 0), (0, a, 0)))
@@ -168,29 +174,6 @@ def marteau():
     return t
 
 
-def soufflet(ouvert=26):
-    """Soufflet de forge : deux planches, cuir plissé, tuyère."""
-    p = []
-    for s in (1, -1):
-        c = [(-.95, .0), (-.72, .10), (-.30, .34), (.18, .42), (.48, .30), (.56, .0), (.48, -.30), (.18, -.42), (-.30, -.34), (-.72, -.10)]
-        pl = plaque(c, .07, "bois", .02, 1)
-        p.append(pose([pl, pose(rivet((.05, -.045, 0), .05, "laiton"), (0, 0, 0))], (0, 0, 0), (0, 0, 0)))
-    haut, bas = p
-    pose(haut, (0, 0, 0), (90, 0, 0))
-    pose(bas, (0, 0, 0), (90, 0, 0))
-    pose(haut, (.0, 0, .0), (0, -ouvert / 2, 0))
-    pose(bas, (.0, 0, .0), (0, ouvert / 2, 0))
-    out = haut + bas
-    for k in range(5):
-        a = -ouvert / 2 + ouvert * (k + .5) / 5
-        c = [(-.70, .08), (-.30, .29), (.18, .37), (.44, .26), (.51, .0), (.44, -.26), (.18, -.37), (-.30, -.29), (-.70, -.08)]
-        out.append(pose(pose(plaque(c, .055, "cuir", .02, 0), tourne=(90, 0, 0)), tourne=(0, a, 0)))
-    out.append(pose(tour([(.11, 0), (.10, .30), (.065, .55), (.075, .58), (.03, .58)], "fer", 16, 30), (-.72, 0, 0), (0, -90, 0)))
-    out.append(pose(tube([(0, 0, 0), (.42, 0, 0)], .04, "bois"), (.52, 0, .12), (0, -ouvert / 2, 0)))
-    out.append(pose(tube([(0, 0, 0), (.42, 0, 0)], .04, "bois"), (.52, 0, -.12), (0, ouvert / 2, 0)))
-    return out
-
-
 def buche(l=1.2, r=.16):
     return [tour([(0, -l / 2), (r * .9, -l / 2), (r, -l / 2 + .04), (r * .96, 0), (r, l / 2 - .04), (r * .9, l / 2), (0, l / 2)], "bois", 9, None, .02)]
 
@@ -229,8 +212,8 @@ def _():
     lueur((0, -.5, 0), "melee", 4)
 
 
-@carte("finisher_explosif", "feu", lambda T, A: [T.fumee(A["trois"][0], .42), T.flammes((A["trois"][0][0], A["trois"][0][1] + .13), .34, .46, 13)],
-       lambda T, A: [T.etincelles(A["trois"][0], 34, .42, gros=1.25), T.onde(A["trois"][0], .24, 12, casse=.55)])
+@carte("finisher_explosif", "feu", lambda T, A: [T.fumee(A["trois"][0], .42), T.flammes((A["trois"][0][0], A["trois"][0][1] + .13), .38, .52, 13)],
+       lambda T, A: [T.etincelles(A["trois"][0], 34, .42, gros=1.25)])
 def _():
     # Trois coins de fer : deux enfoncés, le troisième éclate
     for k, (x, z, h) in enumerate(((-.78, -.30, .62), (-.26, -.24, .78))):
@@ -281,23 +264,10 @@ def _():
     pose(plaque([(-.18, -.16), (.22, -.10), (.12, .22), (-.10, .16)], .10, fissuree("acier", "melee", 7, 2.4, .05), .025, 1), (.76, -.1, .78), (-14, 38, -18))
 
 
-@carte("puissance_legendaire", "melee", lambda T, A: [T.fumee((.55, .42), .50), T.traine(arc((.42, .80), .62, 215, 330, r2=.66), 120, 26)],
-       lambda T, A: [T.etincelles((.62, .34), 40, .44, gros=1.3), T.eclair((.56, .44), (.93, .52), 9, 4), T.eclair((.60, .30), (.40, .03), 9, 4)])
-def _():
-    # Le couperet du Carnage : dos à crocs, fil rougi, garde en mâchoire
-    fendu = fissuree("fer", "melee", 9, 1.5, .045)
-    l = [plaque([(-.20, 0), (.24, 0), (.34, .42), (.42, .95), (.40, 1.42), (.02, 1.80), (-.16, 1.52), (-.36, 1.46), (-.20, 1.22), (-.40, 1.10), (-.22, .88), (-.42, .74), (-.22, .54), (-.38, .38)], .15, fendu, .05, 3),
-         plaque([(.24, .06), (.34, .42), (.42, .95), (.40, 1.42), (.10, 1.74), (.48, 1.44), (.51, .95), (.43, .40), (.32, .04)], .05, "acier", .015, 3)]
-    l += pose(poignee(.52, .30, "fer", .055), (0, 0, 0))
-    for s in (-1, 1):
-        l.append(tube([(0, 0, 0), (s * .26, -.04, .02), (s * .42, -.04, .20)], .075, "fer", 8, [1.2, 1, .15]))
-    pose(l, (-.45, 0, -.72), (6, 30, -14))
-    lueur((.4, -.7, .4), "melee", 3)
-
-
 # --- Vitalité : la sève ------------------------------------------------------------------------------------------------------
 
-@carte("vitalite_rare", "seve", lambda T, A: [T.fumee((.5, .55), .40)], lambda T, A: [T.etincelles((.5, .30), 14, .34, vers=-90, ouvert=1.4), T.onde((.5, .60), .44, 9, ecrase=.32, casse=.6)])
+@carte("vitalite_rare", "seve", lambda T, A: [T.fumee((.5, .55), .44)],
+       lambda T, A: [T.etincelles((.5, .28), 14, .34, vers=-90, ouvert=1.4)], remplit=.88)
 def _():
     # Deux outres de verre sanglées : la seconde réserve
     for x, y, h, t in ((-.36, .12, 1.0, .92), (.34, -.12, .86, 1.0)):
@@ -344,7 +314,8 @@ def _():
     lueur((-.5, -.7, -.3), "seve", 4)
 
 
-@carte("vitalite_epique", "seve", lambda T, A: [T.onde((.5, .5), .43, 13, casse=.35), T.fumee((.5, .52), .36)], lambda T, A: [T.etincelles((.5, .5), 18, .46, depart=.36)])
+@carte("vitalite_epique", "seve", lambda T, A: [T.fumee((.5, .52), .46)],
+       lambda T, A: [T.etincelles((.5, .5), 22, .44, vers=-90, ouvert=2.4)], remplit=.92)
 def _():
     # Le collier de la meute : cinq crocs, une goutte
     anneau(.62, ((-.07, -.13), (.05, -.13), (.07, 0), (.05, .13), (-.07, .13)), "cuir", bord=.02, use=.01)
@@ -360,29 +331,10 @@ def _():
     lueur((0, -.6, 0), "seve", 5)
 
 
-@carte("vitalite_legendaire", "seve", lambda T, A: [T.fumee((.5, .5), .52), T.onde((.5, .52), .46, 12, casse=.4)], lambda T, A: [T.eclair((.46, .5), (.14, .74), 8, 3), T.eclair((.54, .5), (.88, .70), 8, 3), T.etincelles((.5, .5), 22, .47, depart=.32)])
-def _():
-    # Cœur de titan : un vrai cœur, en plaques boulonnées, artères de fonte
-    f = fissuree("fer", "seve", 12, 1.5, .075)
-    c = S.boule(.62, f, (1.0, .72, 1.12))
-    for v in c.data.vertices:
-        z = v.co.z / .70
-        v.co.x = v.co.x * (1.02 if z > 0 else 1 - .55 * z * z) + (-.12 * z * z if z < 0 else 0)
-    b = boule(.42, f, (1, .8, .9))
-    b.location = (.36, -.10, .28)
-    for (x, z, r, l, a) in ((-.18, .60, .17, .46, -14), (.16, .66, .20, .42, 8), (.50, .52, .13, .40, 34)):
-        pose([tour([(r, 0), (r * .92, l * .7), (r * 1.25, l * .72), (r * 1.25, l * .95), (r * .8, l * .96), (r * .74, l * .6)], "fer", 18, 30, .015)], (x, 0, z - .05), (0, a, 0))
-    for pts in ([(-.62, -.25, .22), (-.2, -.50, .10), (.25, -.52, -.12), (.52, -.30, -.25)], [(-.05, -.42, .52), (.02, -.52, .1), (-.02, -.46, -.38), (-.10, -.18, -.72)]):
-        tube(pts, .055, "sombre", 6)
-        for p in pts[:-1]:
-            rivet((p[0], p[1] - .05, p[2]), .05, "laiton")
-    lueur((0, -.9, 0), "seve", 5)
-
-
 # --- Cadence : l'acier en mouvement ---------------------------------------------------------------------------------------------
 
-@carte("frenesie", "ivoire", lambda T, A: [T.traine(arc((.5, .5), .43, 150, 330), 60, 16), T.traine(arc((.5, .5), .43, -30, 150), 60, 16)],
-       lambda T, A: [T.etincelles(A["bout"][0], 20, .28)])
+@carte("frenesie", "ivoire", lambda T, A: [T.traine([(.98, .02), (.86, .14), (.74, .26)], 130, 20), T.traine([(.02, .98), (.12, .88), (.24, .78)], 110, 16)],
+       lambda T, A: [T.etincelles(A["bout"][0], 22, .28, vers=-50, ouvert=1.6)], remplit=.92)
 def _():
     # Un ressort bandé à fond contre son butoir, prêt à claquer
     n = 7
@@ -424,7 +376,7 @@ def _():
         pose(k, (0, -.10 if a == 0 else .06, -.75), (0, a, 0))
 
 
-@carte("cadence_epique", "ivoire", lambda T, A: [T.traine(arc((.5, .5), .45, 72 * k, 72 * k + 74), 44, 9) for k in range(5)], lambda T, A: [T.etincelles((.5, .5), 18, .49, depart=.42)])
+@carte("cadence_epique", "ivoire", lambda T, A: [T.traine(arc((.5, .5), .38, 72 * k - 8, 72 * k + 36), 120, 18) for k in range(5)], lambda T, A: [T.etincelles((.5, .5), 18, .49, depart=.38)], remplit=.92)
 def _():
     # Cinq lames courbes sur un moyeu : elles tournent
     for k in range(5):
@@ -457,18 +409,6 @@ def _():
     lueur((0, -.9, .1), "canal", 5)
 
 
-@carte("lame_affutee", "feu", lambda T, A: [T.fumee((.58, .36), .36), T.flammes((A["tison"][0][0], A["tison"][0][1] + .05), .24, .34, 9)], lambda T, A: [T.etincelles(A["tison"][0], 22, .30, vers=-80, ouvert=2.4)])
-def _():
-    # Un tison tenu à la pince : le geste qui rallume
-    t = [tour([(0, -.10), (.13, -.08), (.15, .30), (.12, .62), (.06, .74), (0, .76)], fissuree("obsidienne", "feu", 14, 2.6, .16), 7, None, .02)]
-    pose(t, (.20, -.05, .10), (0, 22, 0))
-    for s in (-1, 1):
-        tube([(-.72 - s * .10, 0, -.92 + s * .10), (-.30 - s * .12, 0, -.40 + s * .12), (-.12 + s * .0, 0, -.22), (.10 + s * .16, 0, .04 - s * .14), (.24 + s * .15, 0, .30 - s * .06)], .055, "fer", 10, [1, 1, 1.3, 1.0, .8])
-    rivet((-.13, -.09, -.22), .10, "laiton")
-    ancre("tison", (.42, -.1, .62))
-    lueur((.3, -.6, .5), "feu", 5)
-
-
 @carte("canalisation_super_rare", "canal", lambda T, A: [T.traine([(.02, .52), (.20, .50), (.36, .50)], 110, 16), T.traine([(.98, .52), (.80, .52), (.64, .50)], 110, 16, teinte="melee")], lambda T, A: [T.etincelles((.5, .22), 16, .30, vers=-90, ouvert=1.6)])
 def _():
     # La vanne : le courant adverse la fait tourner à l'envers
@@ -490,8 +430,8 @@ def _():
     lueur((0, -.4, .8), "canal", 4)
 
 
-@carte("canalisation_epique", "canal", lambda T, A: [T.onde((.5, .30), .20 + .11 * k, 9 - k, de=200, a=340, casse=.3) for k in range(3)] + [T.onde((.5, .36), .20 + .11 * k, 8 - k, de=20, a=160, casse=.45) for k in range(3)],
-       lambda T, A: [T.eclair((.40, .22), (.60, .22), 9, 3, .30), T.etincelles((.5, .24), 14, .30)])
+@carte("canalisation_epique", "canal", lambda T, A: [T.fumee((.5, .34), .34), T.traine([(.30, .02), (.36, .10), (.42, .24)], 40, 8), T.traine([(.70, .02), (.64, .10), (.58, .24)], 40, 8)],
+       lambda T, A: [T.eclair((.40, .22), (.60, .22), 9, 3, .30), T.etincelles((.5, .24), 14, .30)], remplit=.92)
 def _():
     # Le diapason
     m = [tube([(-.27, 0, 1.0), (-.27, 0, .10), (-.16, 0, -.16), (0, 0, -.22)], .105, "fer", 6), tube([(.27, 0, 1.0), (.27, 0, .10), (.16, 0, -.16), (0, 0, -.22)], .105, "fer", 6), tube([(0, 0, -.20), (0, 0, -.96)], .08, "cuir", 10)]
@@ -506,35 +446,10 @@ def _():
     pose(m, tourne=(0, 0, 14))
 
 
-@carte("canalisation_legendaire", "canal", lambda T, A: [T.fumee((.5, .5), .48), T.traine(arc((.5, .5), .45, 200, 330), 50, 14)], lambda T, A: [T.eclair(A["c"][k], cs2, 8, 3) for k, cs2 in enumerate(((.93, .20), (.06, .30), (.60, .97)))] + [T.etincelles((.5, .5), 18, .48, depart=.36)])
-def _():
-    # Un barillet, trois charges : les trois prochaines attaques
-    trous = []
-    for k in range(3):
-        x, z = cs(.42, 90 + 120 * k)
-        trous.append([(x + .235 * math.cos(-2 * math.pi * j / 20), z + .235 * math.sin(-2 * math.pi * j / 20)) for j in range(20)])
-    bord = []
-    for k in range(3):
-        for d in range(-46, 47, 8):
-            bord.append(cs(.86, 90 + 120 * k + d))
-        bord.append(cs(.70, 150 + 120 * k))
-    m = [plaque(bord, .55, "fer", .05, 3, trous), plaque(bord, .10, "sombre", .03, 0)]
-    m[1].location = (0, .32, 0)
-    for k in range(3):
-        x, z = cs(.42, 90 + 120 * k)
-        m.append(pose(anneau(.245, ((-.035, -.05), (.035, -.05), (.035, .04), (-.035, .04)), "laiton", bord=.012), (x, -.27, z)))
-        c = cristal(.80, .36, charge("canal", 6))
-        m.append(pose(c, (x, .22, z), (90, 0, 0)))
-        ancre("c", (x, -.5, z))
-    m.append(pose(tour([(0, 0), (.13, 0), (.13, .08), (.07, .14), (0, .15)], "laiton", 6, None, .015), (0, -.27, 0), (90, 0, 0)))
-    S.bpy.context.view_layer.update()
-    pose(m, tourne=(10, 14, -24))
-    lueur((0, -.9, 0), "canal", 4)
-
-
 # --- Armure : le fer nu, éclat d'acier froid ----------------------------------------------------------------------------------------------
 
-@carte("armure_rare", "acier", None, lambda T, A: [T.etincelles(A["bosse"][0], 16, .26), T.onde(A["bosse"][0], .13, 9, casse=.5)])
+@carte("armure_rare", "acier", None,
+       lambda T, A: [T.etincelles(A["bosse"][0], 18, .28)], remplit=.90)
 def _():
     # Un plastron cabossé : le coup a porté, il a tenu
     c = boule(.80, "fer", (1.0, .62, 1.10))
@@ -560,7 +475,8 @@ def _():
     ancre("bosse", (.28, -.5, .18))
 
 
-@carte("armure_super_rare", "acier", lambda T, A: [T.onde((.5, .5), .47, 14, casse=.25), T.fumee((.5, .5), .52)], lambda T, A: [T.onde((.5, .5), .43, 7, de=190, a=300, casse=.3), T.etincelles((.24, .22), 12, .20)])
+@carte("armure_super_rare", "acier", lambda T, A: [T.fumee((.5, .5), .46), T.traine([(.02, .06), (.14, .16), (.28, .28)], 120, 18)],
+       lambda T, A: [T.etincelles((.26, .26), 20, .28, vers=220, ouvert=2)], remplit=.90)
 def _():
     # Égide : un écu bombé, son éperon et son serment de fer
     c = [(0, .95), (.42, .84), (.78, .86), (.76, .25), (.60, -.30), (.32, -.72), (0, -1.02), (-.32, -.72), (-.60, -.30), (-.76, .25), (-.78, .86), (-.42, .84)]
@@ -571,7 +487,8 @@ def _():
     pose(m, tourne=(6, -10, 20))
 
 
-@carte("armure_epique", "acier", lambda T, A: [T.onde((.5, .5), .45, 12, casse=.4), T.fumee((.5, .5), .40)], lambda T, A: [T.etincelles((.5, .5), 30, .47, depart=.30)] + [T.traine([(.5 + .20 * c, .5 + .20 * s), (.5 + .33 * c, .5 + .33 * s), (.5 + .46 * c, .5 + .46 * s)], 40, 7) for c, s in (cs(1, 30), cs(1, 150), cs(1, 270))])
+@carte("armure_epique", "acier", lambda T, A: [T.fumee((.5, .5), .44)],
+       lambda T, A: [T.etincelles((.5, .5), 24, .44, depart=.30)], remplit=.92)
 def _():
     # Trois plaques qui sautent de leur noyau : au troisième coup, elles repoussent
     boule(.26, charge("acier", 5), facettes=True, sub=2)
@@ -587,44 +504,10 @@ def _():
     lueur((0, -.6, 0), "acier", 8)
 
 
-@carte("armure_legendaire", "acier", lambda T, A: [T.fumee((.5, .5), .46)], lambda T, A: [T.etincelles(A["pique"][0], 26, .30, vers=-40, ouvert=2.0, teinte="melee"), T.eclair(A["pique"][0], (.97, .10), 7, 2, teinte="melee"), T.traine([(.98, .30), (.88, .26), (A["pique"][0][0] + .02, A["pique"][0][1])], 40, 9, teinte="melee")])
-def _():
-    # La carapace : un dos d'écailles à épines, une pointe déjà rougie
-    d = tour([(0, .66), (.30, .60), (.58, .40), (.76, .10), (.84, -.18), (.90, -.22), (.88, -.32), (.70, -.34), (0, -.34)], "sombre", 24, 30, .015)
-    p = [d]
-    for r, h, n, l, w in ((0, .64, 1, .56, .26), (.40, .52, 6, .52, .24), (.72, .14, 10, .46, .20)):
-        for k in range(n):
-            a = 360 * k / n + (18 if n == 10 else 0) - 90
-            x, y = cs(r, a)
-            v = S.Vector((x, y, .55 if n > 1 else 1)).normalized()
-            q = v.to_track_quat("Z", "Y").to_matrix().to_4x4()
-            for o in (tour([(w * .95, -.05), (w * 1.0, .0), (w * .62, .06), (0, .07)], "fer", 7, None, .015), pointe(l, w * .95, "acier" if n > 1 else "fer")):
-                o.matrix_world = S.Matrix.Translation((x, y, h)) @ q @ o.matrix_world
-                p.append(o)
-    pose(p, (0, 0, -.12), (34, 0, 0))
-    ancre("pique", (.98, -.4, .52))
-
-
 # --- Recharge : la foudre froide des mécanismes -------------------------------------------------------------------------------------------------
 
-@carte("recharge_rare", "froid", lambda T, A: [T.traine(arc((.5, .5), .44, 200, 420), 44, 14)], lambda T, A: [T.eclair((.5, .5), (.80, .22), 7, 2), T.etincelles((.5, .5), 14, .46, depart=.34)])
-def _():
-    # Le ressort de montre : une spirale d'acier bandée dans son barillet
-    anneau(.86, ((-.10, -.16), (.06, -.16), (.10, -.10), (.10, .14), (-.10, .14)), "fer", use=.008)
-    pts = []
-    for k in range(120):
-        t = k / 119
-        x, z = cs(.70 - .56 * t ** .85, 360 * 3.4 * t)
-        pts.append((x, 0, z))
-    for y in (-.10, -.03, .04):
-        tube([(x, y, z) for x, _, z in pts], .034, "acier", 6, lisse=False)
-    pose(tour([(0, 0), (.16, 0), (.16, .16), (.10, .20), (.10, .30), (0, .30)], "laiton", 8, None, .02), (0, .06, 0), (90, 0, 0))
-    rivets(.86, 8, -.16, .045)
-    pose(plaque([(-.09, -.10), (.09, -.10), (.06, .16), (-.06, .16)], .30, "fer", .03, 0), (.0, 0, .98))
-    lueur((0, -.6, 0), "froid", 3)
-
-
-@carte("reflexes_vifs", "froid", lambda T, A: [T.traine([(.98, .74), (.72, .70), (.50, .52)], 70, 14), T.traine([(.95, .44), (.70, .46), (.45, .38)], 50, 10)], lambda T, A: [T.etincelles(A["molette"][0], 18, .24), T.onde(A["molette"][0], .19, 7, casse=.45)])
+@carte("reflexes_vifs", "froid", lambda T, A: [T.traine([(.98, .74), (.72, .70), (.50, .52)], 90, 16), T.traine([(.95, .44), (.70, .46), (.45, .38)], 60, 10)],
+       lambda T, A: [T.etincelles(A["molette"][0], 18, .24)], remplit=.90)
 def _():
     # L'éperon : une touche et la bête part
     tube([(.95, .22, -.42), (.40, .28, -.30), (-.02, .12, -.10), (-.10, 0, .0), (-.02, -.18, -.12), (.40, -.32, -.34), (.95, -.28, -.50)], .075, "fer", 8, [.7, .9, 1.1, 1.3, 1.1, .9, .7])
@@ -645,36 +528,6 @@ def _():
     d = [lame(1.12, .30, .09, "acier", 0, .62)] + poignee(.40, .46, "fer")
     d.append(pose(cristal(.20, .10, "froid"), (0, -.08, -.10)))
     pose(d, (-.10, 0, -.18), (10, 46, 14))
-
-
-@carte("recharge_super_rare", "froid", lambda T, A: [T.traine(arc((.5, .5), .46, 120, 250), 50, 14), T.traine(arc((.5, .5), .46, -60, 70), 50, 14)], lambda T, A: [T.etincelles((.5, .5), 14, .48, depart=.36), T.eclair((.5, .5), (.56, .30), 6, 2)])
-def _():
-    # Sursaut : le sablier se retourne d'un coup
-    pose(sablier("froid", .85), tourne=(8, 28, 10))
-
-
-@carte("recharge_epique", "froid", lambda T, A: [T.onde((.46, .84), .46, 15, ecrase=.30, casse=.25), T.onde((.46, .84), .30, 9, ecrase=.30, casse=.3), T.traine([(.88, .02), (.76, .26), (.62, .52)], 120, 18)],
-       lambda T, A: [T.etincelles((.40, .84), 30, .42, vers=-90, ouvert=2.6, gros=1.2), T.eclair((.40, .86), (.04, .72), 8, 3), T.eclair((.50, .87), (.95, .78), 8, 3)])
-def _():
-    # Arrivée fracassante : la botte de fer fend la dalle
-    pose(botte(), (.25, -.05, -.42), (0, -6, -18))
-    for x, z, a, c in ((-.62, -.70, -9, 1), (.0, -.78, 3, 1), (.60, -.70, 10, 1)):
-        pose(plaque([(-.34, -.12), (.32, -.14), (.36, .06), (.10, .12), (-.30, .09)], .70, "pierre", .03, 2), (x, .05, z), (0, a, S.R.uniform(-8, 8)))
-
-
-@carte("recharge_legendaire", "foudre", lambda T, A: [T.fumee((.42, .74), .44), T.traine([(.99, .50), (.76, .56), (.56, .60)], 90, 14), T.traine([(.99, .74), (.78, .76), (.60, .76)], 60, 10)],
-       lambda T, A: [T.eclair((.98, .93), (.04, .86), 15, 6), T.eclair((.44, .84), (.66, .97), 9, 3), T.eclair((.20, .80), (.03, .62), 8, 3), T.etincelles((.34, .84), 26, .40, vers=-60, ouvert=2.6)])
-def _():
-    # Pas de foudre : la botte ailée court sur l'éclair ; la semelle et l'aile portent la charge, le fer garde sa silhouette
-    b = botte("fer")
-    b.append(plaque([(-.99, -.16), (.30, -.16), (.30, -.08), (-.92, -.08)], .34, charge("foudre", 9), .02, 0))
-    for k in range(4):
-        l = 1.02 - .17 * k
-        f = plaque([(-.07, 0), (.08, 0), (.15, l * .50), (.03, l), (-.10, l * .58)], .05, "acier", .015, 1)
-        b.append(pose(f, (.24, -.24 + .05 * k, .52 - .11 * k), (0, 34 + 17 * k, 0)))
-    b.append(pose(boule(.10, charge("foudre", 9), sub=2, facettes=True), (.22, -.32, .46)))
-    pose(b, (-.02, 0, -.30), (3, -13, -14), 1.06)
-    lueur((-.3, -.9, -.9), "foudre", 8)
 
 
 # --- Objets sans famille ------------------------------------------------------------------------------------------------------------------------
@@ -707,7 +560,8 @@ def _():
         pose(o, (x, -.15, z), (S.R.uniform(-30, 30), S.R.uniform(-50, 50), 0))
 
 
-@carte("cape_dernier_souffle", "seve", lambda T, A: [T.fumee((.5, .58), .46), T.onde((.5, .56), .45, 11, casse=.4)], lambda T, A: [T.etincelles((.5, .80), 26, .40, vers=-90, ouvert=2.4)])
+@carte("cape_dernier_souffle", "seve", lambda T, A: [T.fumee((.5, .58), .50), T.flammes((.5, .92), .60, .44, 14)],
+       lambda T, A: [T.etincelles((.5, .80), 20, .40, vers=-90, ouvert=2.4)], remplit=.92)
 def _():
     # Une cape vide, debout : son porteur refuse encore de tomber
     import bmesh

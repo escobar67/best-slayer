@@ -110,7 +110,7 @@ def _creux(t, distance):
 
 
 def matiere(nom):
-    """Matières de la famille : fer, acier, sombre, rouille, laiton, cuir, bois, pierre, obsidienne, drap."""
+    """Matières de la famille : fer, acier, sombre, rouille, laiton, cuir, bois, pierre, obsidienne, drap, os, verre, givre."""
     if nom in _mats:
         return _mats[nom]
     ton = {  # sombre, moyen, clair, arête, métal, rugosité
@@ -124,6 +124,8 @@ def matiere(nom):
         "pierre": ((0.075, 0.052, 0.037), (0.235, 0.172, 0.122), (0.41, 0.32, 0.235), (0.90, 0.79, 0.64), 0.0, 0.75),
         "obsidienne": ((0.012, 0.010, 0.011), (0.034, 0.028, 0.028), (0.085, 0.068, 0.064), (0.50, 0.40, 0.36), 0.1, 0.28),
         "drap": ((0.030, 0.022, 0.032), (0.085, 0.060, 0.085), (0.15, 0.11, 0.15), (0.30, 0.25, 0.30), 0.0, 0.9),
+        "verre": ((0.012, 0.020, 0.022), (0.035, 0.060, 0.064), (0.10, 0.16, 0.165), (0.95, 1.0, 1.0), 0.0, 0.05),
+        "givre": ((0.15, 0.23, 0.33), (0.36, 0.52, 0.66), (0.64, 0.80, 0.90), (1.0, 1.0, 1.0), 0.0, 0.22),
         "os": ((0.12, 0.085, 0.055), (0.34, 0.27, 0.19), (0.54, 0.46, 0.34), (0.95, 0.90, 0.78), 0.0, 0.55),
     }[nom]
     m, t, p = _noeuds(nom)
@@ -139,7 +141,8 @@ def matiere(nom):
     tache = _rampe(t, n2.outputs[0], [(0.56, (0, 0, 0)), (0.66, (1, 1, 1))]).outputs["Color"]
     if nom in ("fer", "sombre", "rouille"):  # patine brune par plaques, comme les six images de famille
         n3 = _bruit(t, 3.6, 3)
-        plaque = _rampe(t, n3.outputs[0], [(0.52, (0, 0, 0)), (0.62, (0.75, 0.75, 0.75))]).outputs["Color"]
+        v = 0.75 if nom == "rouille" else 0.26  # la rouille se mérite : le fer entretenu reste gris
+        plaque = _rampe(t, n3.outputs[0], [(0.54, (0, 0, 0)), (0.66, (v, v, v))]).outputs["Color"]
         base = _melange(t, base, (0.115, 0.062, 0.036) if nom != "rouille" else (0.12, 0.11, 0.105), plaque)
     base = _melange(t, base, tuple(min(v * 1.35, 1) for v in ton[2]), _melange(t, (0, 0, 0), tache, 0.35))
     creux = _creux(t, 0.22)
@@ -152,7 +155,7 @@ def matiere(nom):
     p.inputs["Metallic"].default_value = ton[4]
     p.inputs["Roughness"].default_value = ton[5]
     relief = t.nodes.new("ShaderNodeBump")
-    relief.inputs["Strength"].default_value = 0.30 if nom not in ("obsidienne", "acier") else 0.12
+    relief.inputs["Strength"].default_value = 0.30 if nom not in ("obsidienne", "acier", "verre", "givre") else 0.12
     relief.inputs["Distance"].default_value = 0.05
     t.links.new(n1.outputs[0], relief.inputs["Height"])
     t.links.new(chanfrein.outputs["Normal"], relief.inputs["Normal"])
@@ -623,7 +626,7 @@ def _peau(o, dep):
     return [m.vertices[k].co.copy() for k in range(0, len(m.vertices), pas)]
 
 
-def photographier(sortie, px=512, passes=16, remplit=0.82):
+def photographier(sortie, px=512, passes=16, remplit=0.82, focale=110):
     """La même mise en lumière pour toutes : forge en haut à gauche, nuit froide derrière à droite."""
     s = bpy.context.scene
     s.render.engine = "CYCLES"
@@ -647,7 +650,7 @@ def photographier(sortie, px=512, passes=16, remplit=0.82):
     c = bpy.data.objects.new("cam", cam)
     s.collection.objects.link(c)
     s.camera = c
-    cam.lens = 110
+    cam.lens = focale  # courte : l'objet vient vers nous
     cam.sensor_width = 36
     d = CADRE * cam.lens / cam.sensor_width
     haut = math.radians(9)

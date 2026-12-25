@@ -4,9 +4,10 @@
     python3 unreal/tools/cartes/cartes.py rendre  TRAVAIL [nom…]    objets → TRAVAIL/<nom>.exr (Blender, un seul à la fois)
     python3 unreal/tools/cartes/cartes.py peindre TRAVAIL [nom…]    → unreal/BestSlayer/Data/cards/emblem_<nom>.png
     python3 unreal/tools/cartes/cartes.py reprendre DOSSIER [nom…]  images déjà peintes (familles) → même sortie, même finition
+    python3 unreal/tools/cartes/cartes.py forge DOSSIER [nom…]      mutations de la forge (forge_art.py) → même sortie que lui, même finition
     python3 unreal/tools/cartes/cartes.py fond .                    mur peint derrière l'objet d'une carte
 
-Sans nom : tout. Demande bpy, numpy, scipy, Pillow, OpenEXR. Recettes : recettes.py. Direction artistique : README.md.
+Sans nom : tout. Demande bpy, numpy, scipy, Pillow, OpenEXR, pyoxipng. Recettes : recettes.py. Direction artistique : README.md.
 """
 import json
 import os
@@ -22,6 +23,7 @@ PX = 384
 
 def recettes():
     import recettes as base
+    import recettes_action  # noqa: F401
     import recettes_autres  # noqa: F401 : ajoutent les leurs à la même table
     import recettes_heros  # noqa: F401
     return base.RECETTES
@@ -39,7 +41,7 @@ def rendre(travail, noms):
         t = time.time()
         studio.vider(graine(nom))
         r["objet"]()
-        points = studio.photographier(os.path.join(travail, nom + ".exr"), remplit=r.get("remplit", 0.80))
+        points = studio.photographier(os.path.join(travail, nom + ".exr"), remplit=r.get("remplit", 0.80), focale=r.get("focale", 110))
         with open(os.path.join(travail, nom + ".json"), "w") as f:
             json.dump(points, f)
         print(f"rendu {nom} {time.time() - t:.0f} s", flush=True)
@@ -106,15 +108,30 @@ def peindre_carte(travail, nom, r):
         lum = nd.shift(rgb.mean(-1), d, order=1)
         toile.calque(np.clip(corps * (0.35 + 1.5 * lum[..., None]) + 0.5 * lum[..., None] ** 2, 0, 1), nd.shift(a, d, order=1) * force * toile.libre)
     toile.calque(rgb, a).rougir(vif, force=r.get("rougir", 0.9))
+    reduite = P.petit(toile.rgb, toile.a, a)
     poser(r["avant"](geste, points) if r["avant"] else ())
-    return toile.finir(PX)
+    return toile.finir(PX), reduite
+
+
+def ecrire(image, chemin):
+    """PNG serré sans perte : 15 % de moins à livrer."""
+    import oxipng
+    image.save(chemin)
+    oxipng.optimize(chemin, level=4)
+
+
+def garder(nom, image, reduite, dossier=None):
+    dossier = dossier or SORTIE
+    os.makedirs(os.path.join(dossier, "petit"), exist_ok=True)
+    ecrire(image, os.path.join(dossier, f"emblem_{nom}.png"))
+    ecrire(reduite, os.path.join(dossier, "petit", f"emblem_{nom}.png"))
 
 
 # Images déjà peintes de la bonne main (les six familles) : nom → teintes à déplacer (de, à, nouvelle teinte, part de saturation gardée), degrés
-REPRISES = {"puissance": None, "canalisation": None, "recharge": None, "cadence": (20, 65, 38, .50), "armure": (240, 310, 212, .42), "vitalite": (-35, 62, 156, .92)}
+REPRISES = {"puissance": None, "canalisation": None, "cadence": (20, 65, 38, .50), "armure": (240, 310, 212, .42), "vitalite": (-35, 62, 156, .92)}
 
 
-def reprendre(source, noms, prefixe=""):
+def reprendre(source, noms):
     """Dernière main commune sur une image déjà peinte ; ses énergies passent aux couleurs réservées du jeu."""
     import numpy as np
     from PIL import Image
@@ -135,7 +152,42 @@ def reprendre(source, noms, prefixe=""):
             neuf = np.asarray(Image.fromarray((neuf * 255).astype(np.uint8), "HSV").convert("RGB"), np.float32) / 255
             dans = P.flou(dans.astype(np.float32), 1.2)[..., None]
             rgb = rgb * (1 - dans) + neuf * dans
-        P.finir(rgb, a, graine(nom), PX).save(os.path.join(SORTIE, f"emblem_{nom}.png"), optimize=True)
+        garder(nom, P.finir(rgb, a, graine(nom), PX), P.petit(rgb, a, P.lisse(a, .55, .85)))
+        print("repris", nom, flush=True)
+
+
+def forge(source, noms):
+    """Les 24 mutations de geste, composées par forge_art.py : sujet recadré, même brosse, mêmes masses et même encre que les cartes."""
+    import glob
+
+    import numpy as np
+    from PIL import Image
+
+    import peinture as P
+    for f in sorted(glob.glob(os.path.join(source, "mut_*.png"))):
+        nom = os.path.basename(f)[4:-4]
+        if noms and nom not in noms:
+            continue
+        im = np.asarray(Image.open(f).convert("RGBA"), np.float32) / 255
+        ys, xs = np.nonzero(im[..., 3] > .30)
+        cote = max(np.ptp(ys), np.ptp(xs)) * 1.09
+        cy, cx = (ys.min() + ys.max()) / 2, (xs.min() + xs.max()) / 2
+        pre = np.concatenate([im[..., :3] * im[..., 3:], im[..., 3:]], -1)
+        boite = (cx - cote / 2, cy - cote / 2, cx + cote / 2, cy + cote / 2)
+        pre = np.stack([np.asarray(Image.fromarray(pre[..., k]).transform((P.GRAND, P.GRAND), Image.EXTENT, boite, Image.BICUBIC)) for k in range(4)], -1)
+        a = np.clip(pre[..., 3], 0, 1)
+        c = np.clip(pre[..., :3] / np.maximum(a, 1e-3)[..., None], 0, 1)
+        c = P.brosse(c, a, 7) * .55 + P.brosse(c, a, 3) * .45
+        masse = P.flou(c * a[..., None], 30) / np.maximum(P.flou(a, 30), 1e-2)[..., None]
+        c = np.clip(c + (c - masse) * .45, 0, 1)
+        # L'encre cerne la matière, pas la lumière
+        lum, clair = c.mean(-1), P.lisse(c.max(-1), .55, .95)
+        corps = P.lisse(a, .60, .92)
+        bord = np.clip(P.flou(corps, 3.4) * 1.9, 0, 1) * (1 - corps) * (1 - P.flou(clair * a, 5))
+        pli = P.lisse(np.hypot(*np.gradient(P.flou(lum, 1.6))), .030, .085) * corps * (1 - clair) * .55
+        encre = np.clip(np.maximum(bord, pli), 0, 1)[..., None]
+        c = c * (1 - encre) + np.array([.04, .03, .03]) * encre
+        ecrire(P.finir(c.astype(np.float32), np.maximum(a, bord), graine(nom), im.shape[0]), os.path.join(os.path.dirname(SORTIE), "forge", f"mut_{nom}.png"))
         print("repris", nom, flush=True)
 
 
@@ -161,13 +213,14 @@ def fond():
     v = P.brosse(np.repeat(v[..., None], 3, -1), np.ones((h, l), np.float32), 8)[..., 0]
     v = v * (.62 + .55 * P.bruit((h, l), 60, 5)) * (1.08 - .95 * P.lisse(d, .12, .80))
     v = np.clip(v * .80 + (P.bruit((h, l), 3, 9, 2) - .5) * .035, 0, 1)
-    Image.fromarray((v * 255).astype(np.uint8)).save(os.path.join(SORTIE, "fond.png"), optimize=True)
+    # Trois canaux : lu en gris 8 bits, le moteur en ferait une image rouge
+    Image.fromarray((v * 255).astype(np.uint8)).convert("RGB").save(os.path.join(SORTIE, "fond.png"), optimize=True)
 
 
 def _un(args):
     travail, nom = args
     RECETTES = recettes()
-    peindre_carte(travail, nom, RECETTES[nom]).save(os.path.join(SORTIE, f"emblem_{nom}.png"), optimize=True)
+    garder(nom, *peindre_carte(travail, nom, RECETTES[nom]))
     return nom
 
 
@@ -183,7 +236,7 @@ def peindre(travail, noms):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 3 or sys.argv[1] not in ("rendre", "peindre", "reprendre", "fond"):
+    if len(sys.argv) < 3 or sys.argv[1] not in ("rendre", "peindre", "reprendre", "forge", "fond"):
         raise SystemExit(__doc__)
     os.makedirs(sys.argv[2], exist_ok=True)
-    {"rendre": rendre, "peindre": peindre, "reprendre": reprendre, "fond": lambda *_: fond()}[sys.argv[1]](sys.argv[2], sys.argv[3:])
+    {"rendre": rendre, "peindre": peindre, "reprendre": reprendre, "forge": forge, "fond": lambda *_: fond()}[sys.argv[1]](sys.argv[2], sys.argv[3:])
