@@ -146,11 +146,15 @@ struct BESTSLAYER_API FBSViewRelease
 	float ReleaseDeg = 0.f;
 	/** Oubli des petits mouvements (degrés par s). */
 	float ForgetDegS = 4.f;
+	/** Début de l'entrée (s) où aucun geste ne compte : la main tourne encore du combat, on voit d'abord qui arrive. */
+	float GraceS = 0.f;
 
-	void Begin() { Moved = 0.f; bFree = false; }
-	/** Yaw, Pitch : écart demandé par le joueur depuis l'image d'avant. Vrai quand la vue est rendue, jusqu'à la fin de l'entrée. */
+	void Begin() { Moved = Held = 0.f; bFree = false; }
+	/** Une image de vue tenue. Yaw, Pitch : regard demandé par la main du joueur depuis l'image d'avant. Vrai quand la vue est rendue, jusqu'à la fin de l'entrée. */
 	bool Step(float Yaw, float Pitch, float Dt)
 	{
+		Held += Dt;
+		if (Held <= GraceS) { return bFree; }
 		const float Asked = FMath::Abs(FMath::UnwindDegrees(Yaw)) + FMath::Abs(FMath::UnwindDegrees(Pitch));
 		Moved = FMath::Max(Moved - ForgetDegS * Dt, 0.f) + Asked;
 		bFree = bFree || (ReleaseDeg > 0.f && Moved >= ReleaseDeg);
@@ -160,6 +164,7 @@ struct BESTSLAYER_API FBSViewRelease
 
 private:
 	float Moved = 0.f;
+	float Held = 0.f;
 	bool bFree = false;
 };
 

@@ -142,6 +142,7 @@ BS_TEST(FBSBossEntranceViewTest, "BestSlayer.Boss.Entrance.View")
 		FBSViewRelease View;
 		View.ReleaseDeg = Json.NumberOr(TEXT("boss_focus.release_deg"), 0.f);
 		View.ForgetDegS = Json.NumberOr(TEXT("boss_focus.release_forget_deg_s"), 4.f);
+		View.GraceS = Json.NumberOr(TEXT("boss_focus.release_grace_s"), 0.f);
 		View.Begin();
 		float T = 0.f;
 		for (; T < Seconds && !View.Step(YawPerS / 60.f, 0.f, 1.f / 60.f); T += 1.f / 60.f) {}
@@ -149,7 +150,9 @@ BS_TEST(FBSBossEntranceViewTest, "BestSlayer.Boss.Entrance.View")
 	};
 	BS_TRUE("avant : la vue reste tenue, quoi que fasse le joueur", Free(Old, 180.f, 5.f) < 0.f);
 	const float Fast = Free(New, 90.f, 5.f);
-	BS_TRUE("après : un vrai mouvement de regard la rend tout de suite", Fast >= 0.f && Fast < 0.05f);
+	const float Grace = New.NumberOr(TEXT("boss_focus.release_grace_s"), 0.f);
+	BS_TRUE("la main qui tournait encore au combat ne coupe pas les premiers instants", Grace >= 0.4f && Grace <= 0.6f && Free(New, 720.f, 0.9f * Grace) < 0.f);
+	BS_TRUE("après : un vrai mouvement de regard la rend dès la fin de ce répit", Fast >= Grace && Fast < Grace + 0.05f);
 	BS_TRUE("un stick usé ou une main qui tremble ne la coupe pas", Free(New, 3.f, 8.f) < 0.f);
 	BS_TRUE("un lent mouvement voulu la rend aussi", Free(New, 12.f, 3.f) >= 0.f);
 	BS_TRUE("la vue revient un instant avant le premier coup possible", New.NumberOr(TEXT("boss_focus.give_back_s"), 0.f) >= 0.3f);

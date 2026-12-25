@@ -115,6 +115,7 @@ void UBSBossStage::LoadTuning()
 	Tuning.ZoomK = Feedback.NumberOr(TEXT("boss_focus.zoom_k"), Tuning.ZoomK);
 	Tuning.GiveBackS = Feedback.NumberOr(TEXT("boss_focus.give_back_s"), Tuning.GiveBackS);
 	Release.ReleaseDeg = Feedback.NumberOr(TEXT("boss_focus.release_deg"), 0.f);
+	Release.GraceS = Feedback.NumberOr(TEXT("boss_focus.release_grace_s"), 0.f);
 	Release.ForgetDegS = Feedback.NumberOr(TEXT("boss_focus.release_forget_deg_s"), Release.ForgetDegS);
 	Shake.MaxOffset = Feedback.NumberOr(TEXT("shake_max_offset"), Shake.MaxOffset);
 	Shake.MaxRollDeg = Feedback.NumberOr(TEXT("shake_max_roll_deg"), Shake.MaxRollDeg);
