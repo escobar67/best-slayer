@@ -1,5 +1,6 @@
 #pragma once
 
+#include "UI/Hud/BSRunHudFocus.h"
 #include "CoreMinimal.h"
 #include "Match/BSMatchPlay.h"
 #include "PvP/BSPvpCanvas.h"
@@ -84,6 +85,8 @@ struct BESTSLAYER_API FBSPvpVitalsFrame
 	/** Forge ouverte : les flèches de danger s'arrêtent avant son panneau. */
 	bool bForgeOpen = false;
 	float SinceAttackS = 100.f;
+	/** Rythme de la Frappe au rebond, comme en solo. */
+	FBSRunHudBeat Beat;
 	/** Sens du dernier coup reçu (rad, 0 devant, horaire) et son âge (s). */
 	float HurtRad = 0.f;
 	float HurtAgeS = 100.f;
@@ -174,6 +177,8 @@ private:
 	/** Déséquilibre du boss commun, ou son étourdissement, sous sa vie. */
 	void DrawStagger(IBSPvpCanvas& C, float Top) const;
 	void DrawAim(IBSPvpCanvas& C) const;
+	/** Autour du viseur : rythme, esquive, capacité qui revient, et la vie quand elle baisse. Le bas de l'écran appartient aux cartes et aux envois. */
+	void DrawNear(IBSPvpCanvas& C) const;
 	void DrawHurt(IBSPvpCanvas& C) const;
 	void DrawThreats(IBSPvpCanvas& C) const;
 	void DrawDown(IBSPvpCanvas& C) const;
@@ -182,6 +187,9 @@ private:
 	const FBSMenuTexts* Texts;
 	FBSMenuColor Ally;
 	FBSMenuColor Enemy;
+	FBSRunHudFocus Focus;
+	/** Part montrée de la vie sous le viseur. */
+	float NearLife = 0.f;
 	bool bReduceMotion = false;
 	float TimeS = 0.f;
 	float AimShown = 0.f;

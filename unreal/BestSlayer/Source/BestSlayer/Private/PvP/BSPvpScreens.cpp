@@ -16,6 +16,7 @@
 #include "Hero/Control/BSHeroLensComponent.h"
 #include "Hero/Control/BSHeroViewComponent.h"
 #include "InputCoreTypes.h"
+#include "UI/BSHudReading.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Match/BSMatchPlayerController.h"
 #include "Misc/ConfigCacheIni.h"
@@ -27,6 +28,7 @@
 #include "PvP/BSPvpHeroes.h"
 #include "PvP/BSPvpMatchConfig.h"
 #include "UI/BSHudDataLoader.h"
+#include "UI/Menus/BSKeyGlyph.h"
 #include "UI/Menus/BSMenuDataLoader.h"
 #include "UI/Menus/BSMenuTransit.h"
 #include "Vfx/BSVfxWorld.h"
@@ -713,6 +715,7 @@ void UBSPvpHudWidget::ReadVitals(const FBSPvpFighter& Me, FBSPvpVitalsFrame& Out
 		Out.Abilities[1] = FBSPvpAbility{Ready(Rig->GetSkillCooldown()), Icon(1), BSPvpScreensImpl::KeyName(TEXT("skill"), bPad, bPad ? TEXT("LT") : TEXT("CLIC D")), false};
 		Out.Abilities[2] = FBSPvpAbility{Rig->GetUltimate(), Icon(2), BSPvpScreensImpl::KeyName(TEXT("ultimate"), bPad, bPad ? TEXT("Y") : TEXT("E")), true};
 		Out.SinceAttackS = Rig->SinceAttack();
+		if (const AActor* Fighter = Rig->GetOwner()) { Out.Beat = FBSHudReading::BeatOf(*Fighter); }
 		Out.bAimed = !Me.bDown && IsFoeAimed(*Rig);
 	}
 	IBSPvpDesk& Desk = Director->Desk();
@@ -1030,7 +1033,9 @@ int32 UBSPvpHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Allo
 	{
 		return Base;
 	}
-	FBSPvpSlateCanvas C(OutDrawElements, Base, AllottedGeometry, Textures);
+	FBSPvpSlateCanvas Slate(OutDrawElements, Base, AllottedGeometry, Textures);
+	FBSPvpFitCanvas C(Slate);
+	BSKeyGlyph::SetPadShown(ArePadKeys());
 	if (ShownK > 0.01f)
 	{
 		C.SetMaster(ShownK);
@@ -1043,8 +1048,8 @@ int32 UBSPvpHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Allo
 	}
 	C.SetMaster(VerdictK);
 	BSPvpHudView::DrawVerdict(C, *Hud);
-	C.Flush();
-	return C.LastLayer();
+	C.Finish();
+	return Slate.LastLayer();
 }
 
 // --- Écrans pleins --------------------------------------------------------------------------------------------------
@@ -1083,10 +1088,11 @@ int32 UBSPvpPageWidget::NativePaint(const FPaintArgs& Args, const FGeometry& All
 	{
 		return Base;
 	}
-	FBSPvpSlateCanvas C(OutDrawElements, Base, AllottedGeometry, Textures);
+	FBSPvpSlateCanvas Slate(OutDrawElements, Base, AllottedGeometry, Textures);
+	FBSPvpFitCanvas C(Slate);
 	PageDraw(C);
-	C.Flush();
-	return C.LastLayer();
+	C.Finish();
+	return Slate.LastLayer();
 }
 
 FReply UBSPvpPageWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)

@@ -1,5 +1,9 @@
 #include "PvP/BSPvpCanvas.h"
 
+#include "UI/BSComfort.h"
+#include "UI/Menus/BSKeyGlyph.h"
+#include "UI/Menus/BSTextFit.h"
+
 namespace BSPvpCanvasImpl
 {
 	double Cross(const FBSMenuPoint& A, const FBSMenuPoint& B, const FBSMenuPoint& C)
@@ -278,6 +282,7 @@ void IBSPvpCanvas::Text(float X, float Top, const FString& Text, EBSMenuFont Fon
 	{
 		Left += (AreaW - DrawnWidth(Text, Font, Px)) * (Align == EBSMenuAlign::Center ? 0.5f : 1.f);
 	}
+	Aligned = AreaW > 0.f ? Align : EBSMenuAlign::Left;
 	EmitText(Left, Top + ShiftY + Ascent(Font) * Px, Text, Font, Px, C.Fade(Alpha01), LetterGap);
 }
 
@@ -483,7 +488,6 @@ TArray<FString> BSPvpText::Words(const FString& Text)
 
 namespace BSPvpDrawImpl
 {
-	const FBSMenuColor CapLine{120.f / 255.f, 98.f / 255.f, 60.f / 255.f, 1.f};
 
 	struct FGlyph
 	{
@@ -784,23 +788,272 @@ void BSPvpDraw::Rule(IBSPvpCanvas& C, float CenterX, float Y, float Half, const 
 	C.RectH(FBSMenuRect{CenterX, Y - W * 0.5f, Half, W}, Color, Clear);
 }
 
+namespace BSPvpDrawImpl
+{
+	/** Surface des menus posée sur celle du PvP : les touches y ont le même dessin partout. */
+	class FMenuOn : public IBSMenuCanvas
+	{
+	public:
+		explicit FMenuOn(IBSPvpCanvas* InOut, const IBSPvpCanvas& InRuler) : Out(InOut), Ruler(InRuler) {}
+		virtual float Width() const override { return Ruler.Width(); }
+		virtual float TextWidth(const FString& Text, const FBSMenuTextStyle& Style) const override { return Ruler.TextWidth(Text, Style.Font, Style.Px); }
+		virtual FBSMenuPoint ImageSize(const FString&) const override { return FBSMenuPoint{1.f, 1.f}; }
+
+	protected:
+		virtual void DrawBox(const FBSMenuRect& R, const FBSMenuColor& C) override { Out->Rect(R, C); }
+		virtual void DrawGradient(const FBSMenuRect& R, bool bAlongX, const TArray<FBSMenuStop>& Stops) override
+		{
+			for (int32 I = 0; I + 1 < Stops.Num(); ++I)
+			{
+				const float A = Stops[I].At;
+				const float B = Stops[I + 1].At;
+				if (bAlongX) { Out->RectH({R.X + R.W * A, R.Y, R.W * (B - A), R.H}, Stops[I].Color, Stops[I + 1].Color); }
+				else { Out->RectV({R.X, R.Y + R.H * A, R.W, R.H * (B - A)}, Stops[I].Color, Stops[I + 1].Color); }
+			}
+		}
+		virtual void DrawImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint) override { Out->ImageUv(Path, R, Uv, Tint.A); }
+		virtual void DrawTextLine(float X, float BaselineY, const FString& Text, const FBSMenuTextStyle& Style, float Scale) override
+		{
+			const float Px = Style.Px * Scale;
+			const float W = Ruler.TextWidth(Text, Style.Font, Px);
+			const float Left = X - (Style.Align == EBSMenuAlign::Center ? W * 0.5f : (Style.Align == EBSMenuAlign::Right ? W : 0.f));
+			Out->Text(Left, BaselineY - IBSPvpCanvas::Ascent(Style.Font) * Px, Text, Style.Font, Px, Style.Color);
+		}
+		virtual void DrawGlow(const FBSMenuRect& R, float Spread, const FBSMenuColor& C) override { Out->Halo({R.X + R.W * 0.5f, R.Y + R.H * 0.5f}, FMath::Max(R.W, R.H) * 0.5f + Spread, C); }
+		virtual void DrawPoly(const TArray<FBSMenuPoint>& Points, const FBSMenuColor& C) override { Out->Fill(Points, C); }
+		virtual void DrawStroke(const TArray<FBSMenuPoint>& Points, float T, const FBSMenuColor& C) override { Out->Outline(Points, T, C, false); }
+
+	private:
+		IBSPvpCanvas* Out;
+		const IBSPvpCanvas& Ruler;
+	};
+
+	constexpr float KeyGap = 6.f;
+	/** Dessin un peu plus haut que l'ancien cabochon, centré sur lui : les lignes gardent leur pas. */
+	float GlyphHeight(float Px) { return FMath::Max(BSPvpDraw::KeycapHeight(Px) * 1.12f, 32.5f); }
+}
+
+void BSPvpDraw::OnMenus(IBSPvpCanvas& C, TFunctionRef<void(IBSMenuCanvas&)> Paint)
+{
+	BSPvpDrawImpl::FMenuOn Menu(&C, C);
+	Paint(Menu);
+}
+
+TArray<FString> BSPvpDraw::KeyNames(const FString& Label, bool& bHeld)
+{
+	const FString Tail(TEXT(" TENU"));
+	bHeld = Label.EndsWith(Tail);
+	const FString Whole = bHeld ? Label.Mid(0, Label.Len() - Tail.Len()) : Label;
+	TArray<FString> Out;
+	int32 From = 0;
+	for (int32 I = 0; I <= Whole.Len(); ++I)
+	{
+		if (I < Whole.Len() && !(Whole.Mid(I, 2) == FString(TEXT(", ")))) { continue; }
+		const FString One = Whole.Mid(From, I - From);
+		From = I + 2;
+		if (One == FString(TEXT("CROIX ← →")))
+		{
+			Out.Add(TEXT("Croix ←"));
+			Out.Add(TEXT("Croix →"));
+			continue;
+		}
+		const TCHAR* const Same[][2] = {{TEXT("CLIC G"), TEXT("Clic gauche")}, {TEXT("CLIC D"), TEXT("Clic droit")}, {TEXT("Clic G"), TEXT("Clic gauche")}, {TEXT("Clic D"), TEXT("Clic droit")},
+			{TEXT("CLIC MOLETTE"), TEXT("Clic molette")}, {TEXT("MOLETTE"), TEXT("Molette")}, {TEXT("STICK G"), TEXT("Stick G")}, {TEXT("STICK D"), TEXT("Stick D")}, {TEXT("CROIX HAUT"), TEXT("Croix ↑")},
+			{TEXT("START"), TEXT("Start")}, {TEXT("VUE"), TEXT("Vue")}, {TEXT("MAJ"), TEXT("Maj")}, {TEXT("ESPACE"), TEXT("Espace")}, {TEXT("ENTRÉE"), TEXT("Entrée")}, {TEXT("ÉCHAP"), TEXT("Échap")}, {TEXT("TAB"), TEXT("Tab")}};
+		FString Name = One;
+		for (const auto& Pair : Same) { if (One == FString(Pair[0])) { Name = Pair[1]; } }
+		if (!Name.IsEmpty()) { Out.Add(Name); }
+	}
+	return Out;
+}
+
 float BSPvpDraw::KeycapWidth(const IBSPvpCanvas& C, const FString& Label, float Px)
 {
-	return FMath::Max(C.TextWidth(Label, EBSMenuFont::Label, Px) + 16.f, Px * 1.6f);
+	using namespace BSPvpDrawImpl;
+	const FMenuOn Menu(nullptr, C);
+	bool bHeld = false;
+	float W = 0.f;
+	for (const FString& Name : KeyNames(Label, bHeld)) { W += BSKeyGlyph::Width(Menu, Name, GlyphHeight(Px)) + (W > 0.f ? KeyGap : 0.f); }
+	return bHeld ? W + KeyGap + C.TextWidth(TEXT("tenu"), EBSMenuFont::Label, Px) : W;
 }
 
 float BSPvpDraw::Keycap(IBSPvpCanvas& C, float X, float Y, const FString& Label, float Px, const FBSPvpPalette& Pal, float Alpha, const FBSMenuColor* Line)
 {
-	const float W = KeycapWidth(C, Label, Px);
-	const float H = KeycapHeight(Px);
-	// Coins adoucis (3 px) : octogone, indiscernable d'un arrondi à cette taille
-	const float K = 1.5f;
-	const TArray<FBSMenuPoint> P{FBSMenuPoint{X + K, Y}, FBSMenuPoint{X + W - K, Y}, FBSMenuPoint{X + W, Y + K}, FBSMenuPoint{X + W, Y + H - K},
-		FBSMenuPoint{X + W - K, Y + H}, FBSMenuPoint{X + K, Y + H}, FBSMenuPoint{X, Y + H - K}, FBSMenuPoint{X, Y + K}};
-	C.Fill(P, FBSMenuColor{0.05f, 0.045f, 0.04f, 0.92f * Alpha});
-	C.Outline(P, Line != nullptr ? 2.f : 1.f, (Line != nullptr ? *Line : BSPvpDrawImpl::CapLine).WithA(Alpha));
-	C.Text(X, Y + (H - Px * 1.26f) * 0.5f, Label, EBSMenuFont::Label, Px, Pal.Ink.WithA(Alpha), EBSMenuAlign::Center, W);
-	return W;
+	using namespace BSPvpDrawImpl;
+	const float H = GlyphHeight(Px);
+	const float Mid = Y + KeycapHeight(Px) * 0.5f;
+	const float From = X;
+	FMenuOn Menu(&C, C);
+	bool bHeld = false;
+	const bool bWas = C.bExactText;
+	C.bExactText = true;
+	for (const FString& Name : KeyNames(Label, bHeld))
+	{
+		if (X > From) { X += KeyGap; }
+		BSKeyGlyph::Draw(Menu, X, Mid, Name, H, Alpha);
+		X += BSKeyGlyph::Width(Menu, Name, H);
+	}
+	C.bExactText = bWas;
+	if (Line != nullptr) { C.Rect({From, Mid + H * 0.5f + 1.5f, X - From, 2.f}, Line->WithA(Alpha)); }
+	if (bHeld)
+	{
+		const FString Held(TEXT("tenu"));
+		C.Text(X + KeyGap, Mid - Px * 0.63f, Held, EBSMenuFont::Label, Px, Pal.Ink.WithA(0.85f * Alpha));
+		X += KeyGap + C.TextWidth(Held, EBSMenuFont::Label, Px);
+	}
+	return X - From;
+}
+
+void FBSPvpFitCanvas::EmitMesh(const FBSPvpMesh& Mesh)
+{
+	FPart P;
+	P.Mesh = Mesh;
+	// Les formes d'un lot ne partagent aucun sommet, et leurs sommets se suivent : une forme finit où une autre commence
+	uint32 Last = 0;
+	float X0 = 0.f, X1 = 0.f, Y0 = 0.f, Y1 = 0.f, A = 0.f;
+	bool bOpen = false;
+	const auto Close = [&]()
+	{
+		if (!bOpen || A < 0.1f) { return; }
+		P.Plates.Add(FBSMenuRect{X0, Y0, X1 - X0, Y1 - Y0});
+		P.Solid.Add(A);
+	};
+	for (int32 I = 0; I + 2 < Mesh.Indices.Num(); I += 3)
+	{
+		const uint32 Low = FMath::Min(Mesh.Indices[I], FMath::Min(Mesh.Indices[I + 1], Mesh.Indices[I + 2]));
+		if (!bOpen || Low > Last)
+		{
+			Close();
+			const FBSMenuPoint& First = Mesh.Points[static_cast<int32>(Low)];
+			X0 = X1 = First.X;
+			Y0 = Y1 = First.Y;
+			A = 0.f;
+			bOpen = true;
+			Last = Low;
+		}
+		for (int32 K = 0; K < 3; ++K)
+		{
+			const uint32 At = Mesh.Indices[I + K];
+			const FBSMenuPoint& Q = Mesh.Points[static_cast<int32>(At)];
+			X0 = FMath::Min(X0, Q.X);
+			X1 = FMath::Max(X1, Q.X);
+			Y0 = FMath::Min(Y0, Q.Y);
+			Y1 = FMath::Max(Y1, Q.Y);
+			A = FMath::Max(A, Mesh.Colors[static_cast<int32>(At)].A);
+			Last = FMath::Max(Last, At);
+		}
+	}
+	Close();
+	Parts.Add(P);
+}
+
+void FBSPvpFitCanvas::EmitText(float X, float BaselineY, const FString& Text, EBSMenuFont Font, float Px, const FBSMenuColor& C, float Gap)
+{
+	FPart P;
+	P.Kind = 1;
+	P.Text = Text;
+	P.Style.Font = Font;
+	P.Style.Px = Px;
+	P.Style.Color = C;
+	P.Style.Align = Aligned;
+	P.Style.Tracking = Px > 0.f ? Gap * 1000.f / Px : 0.f;
+	P.bExact = bExactText;
+	P.R = FBSMenuRect{X, BaselineY, TextWidth(Text, Font, Px) + (Gap == 0.f ? 0.f : Gap * static_cast<float>(FMath::Max(BSPvpText::Letters(Text) - 1, 0))), Px};
+	Parts.Add(P);
+}
+
+void FBSPvpFitCanvas::EmitImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, float InAlpha)
+{
+	FPart P;
+	P.Kind = 2;
+	P.Text = Path;
+	P.R = R;
+	P.Uv = Uv;
+	P.Style.Color.A = InAlpha;
+	Parts.Add(P);
+}
+
+void FBSPvpFitCanvas::Finish()
+{
+	Flush();
+	/** Reçoit le résultat : un maillage revient par son numéro (l'étendue d'une lueur), ses plaques ne se dessinent pas. */
+	class FBack : public IBSMenuCanvas
+	{
+	public:
+		FBack(IBSPvpCanvas& InOut, const TArray<FPart>& InParts, bool bInContrast) : Out(InOut), All(InParts), bDense(bInContrast) {}
+		virtual float Width() const override { return Out.Width(); }
+		virtual float TextWidth(const FString& Text, const FBSMenuTextStyle& Style) const override
+		{
+			const float Gap = Style.Tracking * Style.Px / 1000.f;
+			return Out.TextWidth(Text, Style.Font, Style.Px) + (Gap == 0.f ? 0.f : Gap * static_cast<float>(FMath::Max(BSPvpText::Letters(Text) - 1, 0)));
+		}
+		virtual FBSMenuPoint ImageSize(const FString&) const override { return FBSMenuPoint{1.f, 1.f}; }
+
+	protected:
+		virtual void DrawBox(const FBSMenuRect&, const FBSMenuColor&) override {}
+		virtual void DrawGradient(const FBSMenuRect&, bool, const TArray<FBSMenuStop>&) override {}
+		virtual void DrawImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint) override { Out.PutImage(Path, R, Uv, Tint.A); }
+		virtual void DrawTextLine(float X, float BaselineY, const FString& Text, const FBSMenuTextStyle& Style, float Scale) override
+		{
+			const float Share = Style.Align == EBSMenuAlign::Center ? 0.5f : (Style.Align == EBSMenuAlign::Right ? 1.f : 0.f);
+			Out.PutText(X - TextWidth(Text, Style) * Share, BaselineY, Text, Style.Font, Style.Px * Scale, Style.Color, Style.Tracking * Style.Px / 1000.f);
+		}
+		virtual void DrawGlow(const FBSMenuRect&, float Number, const FBSMenuColor&) override
+		{
+			FBSPvpMesh Mesh = All[FMath::RoundToInt(Number)].Mesh;
+			if (bDense)
+			{
+				// Contraste : mêmes plaques épaissies que dans les menus
+				for (FBSMenuColor& C : Mesh.Colors) { if (C.R + C.G + C.B < 0.6f && C.A > 0.25f) { C.A = 1.f - (1.f - C.A) * 0.4f; } }
+			}
+			Out.PutMesh(Mesh);
+		}
+
+	private:
+		IBSPvpCanvas& Out;
+		const TArray<FPart>& All;
+		bool bDense;
+	};
+	const FBSComfort Comfort = BSComfort::Get();
+	FBack Back(Inner, Parts, Comfort.bContrast);
+	FBSTextFit Fit(Back, Comfort.TextScale, Comfort.bContrast, 0.f);
+	for (int32 I = 0; I < Parts.Num(); ++I)
+	{
+		const FPart& P = Parts[I];
+		if (P.Kind == 0)
+		{
+			for (int32 K = 0; K < P.Plates.Num(); ++K) { Fit.Box(P.Plates[K], FBSMenuColor{1.f, 1.f, 1.f, P.Solid[K]}); }
+			Fit.Glow(FBSMenuRect{0.f, 0.f, 1.f, 1.f}, static_cast<float>(I), FBSMenuColor{1.f, 1.f, 1.f, 1.f});
+		}
+		else if (P.Kind == 1)
+		{
+			// Un texte centré à la main se reconnaît à sa place au milieu de sa plaque : il doit grandir des deux côtés
+			FBSMenuTextStyle Style = P.Style;
+			const float Mid = P.R.X + P.R.W * 0.5f;
+			if (Style.Align == EBSMenuAlign::Left)
+			{
+				float Small = 1.0e9f;
+				for (int32 J = 0; J < I; ++J)
+				{
+					for (const FBSMenuRect& R : Parts[J].Plates)
+					{
+						const bool bHolds = R.X <= P.R.X && R.Right() >= P.R.Right() && R.Y <= P.R.Y - P.R.H * 0.5f && R.Bottom() >= P.R.Y && R.H >= P.R.H;
+						if (!bHolds || R.W * R.H >= Small) { continue; }
+						Small = R.W * R.H;
+						Style.Align = FMath::Abs(R.X + R.W * 0.5f - Mid) < 1.5f ? EBSMenuAlign::Center : EBSMenuAlign::Left;
+					}
+				}
+			}
+			const float Share = Style.Align == EBSMenuAlign::Center ? 0.5f : (Style.Align == EBSMenuAlign::Right ? 1.f : 0.f);
+			Fit.bExactText = P.bExact;
+			Fit.Text(P.R.X + P.R.W * Share, P.R.Y, P.Text, Style);
+			Fit.bExactText = false;
+		}
+		else { Fit.Image(P.Text, P.R, P.Uv, P.Style.Color); }
+	}
+	Fit.Solve();
+	Fit.Replay();
+	Parts.Reset();
 }
 
 TArray<FString> BSPvpDraw::Wrap(const IBSPvpCanvas& C, EBSMenuFont Font, const FString& Text, float Px, float Width)

@@ -7,8 +7,8 @@ namespace BSPvpVitalsImpl
 	constexpr float ViewH = IBSPvpCanvas::Height;
 	constexpr EBSMenuFont Tech = EBSMenuFont::Label;
 	constexpr EBSMenuFont Number = EBSMenuFont::Number;
-	/** Teintes de la vie (combat_hud_model.gd) : jade mat, ivoire chaud, rouge d'alerte. */
-	const FBSMenuColor HpHigh = FBSMenuColor::Hex(0x4CB88A);
+	/** Teintes de la vie (combat_hud_model.gd) : acier, ivoire chaud, rouge d'alerte. */
+	const FBSMenuColor HpHigh = FBSMenuColor::Hex(0xC4D0D6); // acier : le vert dit un tir ennemi
 	const FBSMenuColor HpMid = FBSMenuColor::Hex(0xE8DFC6);
 	const FBSMenuColor HpTrail = FBSMenuColor::Hex(0x8F8676);
 	const FBSMenuColor Steel = FBSMenuColor::Hex(0x9EC6CE);
@@ -201,6 +201,14 @@ void FBSPvpVitals::Update(float Dt, const FBSPvpVitalsFrame& InFrame)
 	AimTarget = Toward(AimTarget, InFrame.bAimed && InFrame.bAim, Cfg.Aim.TargetFadeS);
 	DownShown = Toward(DownShown, InFrame.bDown, 0.2f);
 	QuitShown = Toward(QuitShown, InFrame.bQuitAsk, 0.15f);
+	float Ready[FBSRunHudFocus::Skills];
+	for (int32 I = 0; I < FBSRunHudFocus::Skills; ++I)
+	{
+		Ready[I] = InFrame.Abilities[I].Ready;
+		Focus.SetIcon(I, InFrame.Abilities[I].Icon);
+	}
+	Focus.Update(InFrame.Beat, Ready, Dt);
+	NearLife = Toward(NearLife, !InFrame.bDown && (InFrame.HurtAgeS < 2.f || Health.Band() == EBSHpBand::Low), 0.15f);
 	Frame = InFrame;
 }
 
@@ -247,6 +255,7 @@ void FBSPvpVitals::DrawWorld(IBSPvpCanvas& C) const
 		}
 	}
 	DrawAim(C);
+	DrawNear(C);
 	DrawHurt(C);
 	DrawThreats(C);
 	C.Flush();
@@ -437,6 +446,23 @@ void FBSPvpVitals::DrawStagger(IBSPvpCanvas& C, float Top) const
 	C.Rect(R.Grow(1.5f), Black(0.75f));
 	C.Rect(R, Cfg.BossBack);
 	C.Rect(FBSMenuRect{R.X, R.Y, R.W * Boss.StaggerRatio(), R.H}, Tone);
+}
+
+void FBSPvpVitals::DrawNear(IBSPvpCanvas& C) const
+{
+	using namespace BSPvpVitalsImpl;
+	const float A = Frame.bDown || Frame.bQuitAsk ? 0.f : 1.f;
+	if (A <= 0.f) { return; }
+	const float X = C.Width() * 0.5f;
+	const float Y = ViewH * 0.5f;
+	BSPvpDraw::OnMenus(C, [&](IBSMenuCanvas& Menu) { Focus.Paint(Menu, X, Y, 1.f, A, bReduceMotion, false); });
+	if (NearLife > 0.01f)
+	{
+		constexpr float Wide = 92.f;
+		const FBSMenuRect R{X - Wide * 0.5f, Y + 54.f, Wide, 5.f};
+		C.Rect(R.Grow(2.f), Black(0.7f * NearLife));
+		C.Rect(FBSMenuRect{R.X, R.Y, R.W * Health.Ratio(), R.H}, (Health.Band() == EBSHpBand::Low ? Cfg.Pal.Alert : HpMid).WithA(NearLife));
+	}
 }
 
 void FBSPvpVitals::DrawAim(IBSPvpCanvas& C) const
