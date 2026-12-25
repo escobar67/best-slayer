@@ -682,6 +682,39 @@ BS_TEST(FBSBodyMoodTest, "BestSlayer.Body.TenuesDesEnnemis")
 	BS_PASS;
 }
 
+BS_TEST(FBSBodyFleeTest, "BestSlayer.Body.FuiteSansGlisser")
+{
+	const struct { const char* File; const char* Id; double Own; } Foes[] = {{"enm_faucheur_tripo_rig", "faucheur", 4.0}, {"enm_tank_tripo_rig", "tank", 2.8},
+		{"enm_fissureur_tripo_rig", "fissureur", 2.4}};
+	// Chassé par le Contremaître : les pieds tenus ne glissent jamais, mais à 16 m/s les jambes moulinaient (jusqu'à 19 appuis/s)
+	for (const auto& F : Foes)
+	{
+		for (const double Speed : {F.Own, 2.2 * F.Own, 16.0})
+		{
+			FBodyRig Rig = BodyRig(F.File, F.Id, 1.0);
+			Rig.Play("move", true, FMath::Min(Speed / F.Own, 1.6));
+			double Path = 0.0; int Steps = 0;
+			std::vector<FVector> Last(static_cast<size_t>(Rig.Body.GetLegs().Num()));
+			std::vector<bool> Held(Last.size(), false);
+			for (int K = 0; K < 480; ++K)
+			{
+				Rig.Step(1.0 / 120.0, FVector(0.0, Speed * 100.0, 0.0));
+				for (size_t L = 0; L < Last.size(); ++L)
+				{
+					const bool bNow = Rig.Body.IsStance(static_cast<int32>(L));
+					const FVector T = Rig.Tip(static_cast<int32>(L));
+					if (K > 240) { Steps += bNow && !Held[L] ? 1 : 0; if (bNow && Held[L]) { Path += FVector2D(T.X - Last[L].X, T.Y - Last[L].Y).Size(); } }
+					Held[L] = bNow; Last[L] = T;
+				}
+			}
+			std::printf("  %s à %4.1f m/s : %d jambes, %.1f appuis/s, glisse %.1f cm par appui\n", F.Id, Speed, static_cast<int>(Last.size()), Steps / 2.0, Path / FMath::Max(Steps, 1));
+			BS_TRUE("le pied posé tient", Path / FMath::Max(Steps, 1) < 4.0);
+			BS_TRUE("à son allure de fuite (retreat > pace), des pas qui se lisent", Speed > 2.3 * F.Own || Steps / 2.0 <= 7.0);
+		}
+	}
+	BS_PASS;
+}
+
 BS_TEST(FBSBodyPawsTest, "BestSlayer.Body.PattesDuTireur")
 {
 	// Six pattes d'un os : la foulée va dans le sens du déplacement, l'appui recule quand le corps avance

@@ -2,7 +2,9 @@
 #include "Core/BSLangue.h"
 
 #include "Camera/PlayerCameraManager.h"
+#include "Core/BSProfileSubsystem.h"
 #include "CoreGlobals.h"
+#include "Enemies/BSBestiaryLines.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Match/BSMatchPlay.h"
@@ -12,6 +14,18 @@ namespace BSHudGuidesImpl
 {
 	/** Cadre où un lieu compte comme visible (part de l'image). */
 	constexpr float Safe = 0.86f;
+	/** Largeur de la leçon du K.O. (px à 1080p). */
+	constexpr float LessonPx = 860.f;
+
+	/** Voile d'encre fondu aux deux bouts, comme sous les bandeaux : un conseil se lit devant un ennemi rouge ou le couchant. */
+	void InkVeil(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float Top, float Width, float High, float S, float Alpha)
+	{
+		const float Wide = Width + 160.f * S;
+		const FLinearColor Ink = BSHudPaint::WithAlpha(BSHudPaint::Palette::Ink, 0.7f * Alpha);
+		const FLinearColor Clear = BSHudPaint::WithAlpha(BSHudPaint::Palette::Ink, 0.f);
+		BSHudPaint::Gradient(Out, Layer, Geo, FVector2f(Geo.GetLocalSize().X * 0.5f - Wide * 0.5f, Top - 5.f * S), FVector2f(Wide, High + 10.f * S), true,
+			{{0.f, Clear}, {0.2f, Ink}, {0.8f, Ink}, {1.f, Clear}});
+	}
 	/** Le nom flotte au-dessus du lieu (cm), jamais sur la ligne de vague (px). */
 	constexpr float NameUpCm = 250.f;
 	constexpr float NameTopPx = 285.f;
@@ -203,6 +217,40 @@ int32 BSHudGuides::Paint(const FGeometry& Geo, FSlateWindowElementList& Out, int
 		TextCentered(Out, Layer + 1, Geo, Spot.X, Spot.Y - Size.Y * 0.5f, Far, F, WithAlpha(Palette::Ivory, A));
 	}
 	return Layer + 2;
+}
+
+void BSHudGuides::PaintLesson(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float Top, const FString& Line, const FStyle& Look)
+{
+	if (Line.IsEmpty()) { return; }
+	const float Width = FMath::Min(BSHudGuidesImpl::LessonPx * Look.S, static_cast<float>(Geo.GetLocalSize().X) * 0.86f);
+	const FSlateFontInfo F = BSHudPaint::Readable(Look.Body, 21.f, Look.S, Look.BasePx);
+	const int32 Rows = FMath::Clamp(BSHudPaint::WrapLines(Line, F, Width).Num(), 1, 3);
+	BSHudGuidesImpl::InkVeil(Geo, Out, Layer, Top, Width, BSHudPaint::LineHeight(F, 1.3f) * static_cast<float>(Rows), Look.S, Look.Alpha);
+	BSHudPaint::WrappedCentered(Out, Layer + 1, Geo, Geo.GetLocalSize().X * 0.5f, Top, Width, Line, F,
+		BSHudPaint::WithAlpha(BSHudPaint::Palette::Ivory, 0.95f * Look.Alpha), 1.3f, 3);
+}
+
+float BSHudGuides::PaintComing(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float Top, const FString& NewIds, float Alpha, const FStyle& Look)
+{
+	using namespace BSHudPaint;
+	if (NewIds.IsEmpty()) { return 0.f; }
+	const UBSProfileSubsystem* Kept = UBSProfileSubsystem::Get();
+	FString Rule;
+	const FString Line = BSBestiaryLines::Coming(NewIds, Kept ? FString(UTF8_TO_TCHAR(Kept->GetStore().LastFoe().c_str())) : FString(), Rule);
+	if (Line.IsEmpty()) { return 0.f; }
+	const float Cx = Geo.GetLocalSize().X * 0.5f;
+	TextCentered(Out, Layer, Geo, Cx, Top, BSHudGuidesImpl::Label(Line), Readable(Look.Body, 21.f, Look.S, Look.BasePx), WithAlpha(Palette::Ivory, 0.95f * Alpha), 2.f * Look.S);
+	if (Rule.IsEmpty()) { return 32.f * Look.S; }
+	// Gris sur un ciel de crépuscule, la règle ne se lisait pas : ivoire, sur un voile d'encre
+	const FText Words = BSHudGuidesImpl::Label(Rule);
+	const FSlateFontInfo RuleF = Readable(Look.Body, 19.f, Look.S, Look.BasePx);
+	// En très gros texte ou en 4:3, deux lignes plutôt qu'une phrase hors de l'écran
+	const float Room = static_cast<float>(Geo.GetLocalSize().X) * 0.86f;
+	const int32 Rows = FMath::Clamp(WrapLines(Rule, RuleF, Room).Num(), 1, 2);
+	const float High = LineHeight(RuleF, 1.3f) * static_cast<float>(Rows);
+	BSHudGuidesImpl::InkVeil(Geo, Out, Layer, Top + 34.f * Look.S, FMath::Min(Room, Measure(Words, RuleF).X), High, Look.S, Alpha);
+	WrappedCentered(Out, Layer + 1, Geo, Cx, Top + 34.f * Look.S, Room, Rule, RuleF, WithAlpha(Palette::Ivory, 0.9f * Alpha), 1.3f, 2);
+	return High + 40.f * Look.S;
 }
 
 float BSHudGuides::PaintEvent(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float Top, const FString& Line, bool bUrgent, const FStyle& Look)

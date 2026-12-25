@@ -4,7 +4,11 @@
 #include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
 #include "Blueprint/UserWidget.h"
+#include "Core/BSHearth.h"
 #include "Core/BSProfileSubsystem.h"
+#include "Core/BSSaveJson.h"
+#include "Net/BSNetCareer.h"
+#include "Presentation/BSBossStage.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -237,6 +241,22 @@ FString UBSNetSubsystem::Join(const FString& Address, const FString& HeroId)
 	GuestSession = MakeUnique<FBSNetGuestSession>(*Link, *GuestWorld, Config, Catalog, Build);
 	GuestWorld->Bind(GuestSession.Get());
 	GuestSession->SetName(MyName);
+	GuestSession->SeenBosses = []()
+	{
+		int32 Mask = 0;
+		UBSProfileSubsystem* Known = UBSProfileSubsystem::Get();
+		for (int32 Bit = 0; Known && Bit < 8; ++Bit)
+		{
+			const FString Name = BSSaveJson::FromUtf8(FBSNetCareer::NameOf(FBSNetCareer::FirstBoss + Bit));
+			if (!Name.IsEmpty() && Known->GetStore().IsGuideSeen(TCHAR_TO_UTF8(*UBSBossStage::SeenFlag(Name)))) { Mask |= 1 << Bit; }
+		}
+		return Mask;
+	};
+	GuestSession->Promise = []()
+	{
+		UBSProfileSubsystem* Mine = UBSProfileSubsystem::Get();
+		return Mine ? BSHearth::PromiseRank(BSHearth::Promised(Mine->GetStore().Get()), Mine->GetStore().HearthData()) : 0;
+	};
 	Link->Events = GuestSession.Get();
 	FBSNetTicket Ticket;
 	const bool bTicket = BSNetFiles::ReadTicket(Ticket);
@@ -657,6 +677,8 @@ void UBSNetSubsystem::RunLaunchOptions()
 			if (!Mode.IsEmpty()) { Options.Mode = Mode; }
 			if (!Level.IsEmpty()) { Options.Difficulty = Level; }
 			if (!Map.IsEmpty()) { Options.Map = Map; }
+			const FString Trials = Read(TEXT("BSEpreuves="));
+			if (!Trials.IsEmpty()) { Options.SetTrialText(Trials); }
 			if (!SetOptions(Options)) { UE_LOG(LogBestSlayer, Warning, TEXT("Réseau : mode, difficulté ou carte non jouable en ligne, réglages par défaut")); }
 		}
 	}
@@ -745,7 +767,11 @@ void UBSNetSubsystem::OpenDueArena()
 	const bool bDuel = DueSetup.Options.IsPvp();
 	FString Options = bDuel ? BSNetPlay::DuelOptions(DueSetup, IsHost()) : BSMatchPlay::LaunchOptions(Next);
 	if (bDuel) {} // ses options disent tout
-	else if (IsHost()) { Options += TEXT("?BSTeam=coop"); }
+	else if (IsHost())
+	{
+		Options += TEXT("?BSTeam=coop");
+		if (DueSetup.Options.Trials.Num() > 0) { Options += TEXT("?BSEpreuves=") + DueSetup.Options.TrialText(); }
+	}
 	else { Options.ReplaceInline(TEXT("BSMatchGameMode"), TEXT("BSNetGuestGameMode")); }
 	Options += FString::Printf(TEXT("?BSNetMatch=%d"), ++MatchSerial);
 	Signals.Reset();
@@ -1081,6 +1107,12 @@ void UBSNetSubsystem::HandleOnlineRequest(const FString& Id, const FString& Arg)
 	{
 		FBSNetOptions Options = HostSession->GetLobby().Options;
 		(Is(TEXT("mode")) ? Options.Mode : Is(TEXT("map")) ? Options.Map : Options.Difficulty) = Arg;
+		SetOptions(Options);
+	}
+	else if (HostSession.IsValid() && Is(TEXT("trials")))
+	{
+		FBSNetOptions Options = HostSession->GetLobby().Options;
+		Options.SetTrialText(Arg);
 		SetOptions(Options);
 	}
 }

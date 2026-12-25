@@ -150,6 +150,7 @@ struct FBSNetFoeRun
 	static void Tick(TActor& Foe, float DeltaSeconds)
 	{
 		Foe.ACharacter::Tick(DeltaSeconds);
+		if (Foe.HasLeft()) { Foe.StepGone(DeltaSeconds); }
 		if (Foe.IsDead()) { return; }
 		Foe.PhaseTime += DeltaSeconds;
 		Foe.AliveS += DeltaSeconds;

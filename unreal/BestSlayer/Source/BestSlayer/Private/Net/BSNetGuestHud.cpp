@@ -12,6 +12,7 @@
 #include "Components/SlateWrapperTypes.h"
 #include "Core/BSSettingsSubsystem.h"
 #include "Data/BSGameDataSubsystem.h"
+#include "Enemies/BSBestiaryLines.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Enemies/BSEnemyProjectile.h"
 #include "Engine/HitResult.h"
@@ -402,7 +403,7 @@ void UBSNetGuestHudWidget::WatchBoss(const FBSNetGuestWorld& World, float Dt)
 		}
 	}
 	const bool bIntro = Now && Now->GetBossState() == EBSBossState::Intro;
-	Entry.Bands = FMath::FInterpConstantTo(Entry.Bands, bIntro ? 1.f : 0.f, Dt, 1.f / FMath::Max(Entry.BandS, 0.05f));
+	Entry.Bands = FMath::FInterpConstantTo(Entry.Bands, bIntro && UBSBossStage::HoldsView(GetWorld()) ? 1.f : 0.f, Dt, 1.f / FMath::Max(Entry.BandS, 0.05f));
 	Entry.CardAge += Dt;
 	Entry.FlashAge += Dt;
 	const auto Flash = [this](float Alpha, float Trauma)
@@ -976,6 +977,7 @@ int32 UBSNetGuestHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementLi
 		TextCentered(Out, Layer, Geo, Cx, Under, Say(BSHudWords::Foes(Now.Alive, Remain)), Readable(BodyFont, 18.f, S, BasePx), WithAlpha(Palette::TextDim, A));
 		OutBottom = Under + Row(28.f) * S;
 	}
+	if (L.Kind == EBSWaveLineKind::BreakNext) { OutBottom += BSHudGuides::PaintComing(Geo, Out, Layer, OutBottom, Now.Special, A, GuideStyle(S)); }
 	if (Timed)
 	{
 		OutBottom += BSHudGuides::PaintEvent(Geo, Out, Layer, OutBottom, BSMatchPlay::EventLine(Timed->Title, Timed->Seconds), Timed->Seconds <= BSMatchPlay::EventUrgentS, GuideStyle(S));
@@ -1142,6 +1144,7 @@ int32 UBSNetGuestHudWidget::PaintDown(const FGeometry& Geo, FSlateWindowElementL
 	const FString Line = BSMatchPlay::DownText(Me->Seconds, false, 0, Around, Me->Revive); // la même phrase que chez l'hôte
 	const float Top = Geo.GetLocalSize().Y * 0.42f;
 	Ribbon(Geo, Out, Layer, S, Top, TEXT("K.O."), Line, bHelped ? Palette::HpHigh : Danger(Palette::HpLow), HudAlpha(), 1.f);
+	BSHudGuides::PaintLesson(Geo, Out, Layer + 3, Top + (bHelped ? 200.f : 164.f) * S, BSBestiaryLines::Fell(Me->Foe), GuideStyle(S));
 	if (bHelped)
 	{
 		// Relève en cours : la jauge se lit plus vite que le chiffre

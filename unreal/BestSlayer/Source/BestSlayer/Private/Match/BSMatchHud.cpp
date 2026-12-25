@@ -4,6 +4,7 @@
 #include "BestSlayer.h"
 #include "Camera/PlayerCameraManager.h"
 #include "CollisionQueryParams.h"
+#include "Enemies/BSBestiaryLines.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Enemies/BSEnemyProjectile.h"
 #include "Engine/HitResult.h"
@@ -448,7 +449,7 @@ void UBSMatchHudWidget::WatchBoss(float Dt, float LiveDt)
 void UBSMatchHudWidget::TickBossShow(const ABSBossBase* Now, float Dt, float LiveDt)
 {
 	const bool bIntro = Now && Now->GetBossState() == EBSBossState::Intro;
-	Show.Bands = FMath::FInterpConstantTo(Show.Bands, bIntro ? 1.f : 0.f, LiveDt, 1.f / FMath::Max(Show.BandS, 0.05f));
+	Show.Bands = FMath::FInterpConstantTo(Show.Bands, bIntro && UBSBossStage::HoldsView(GetWorld()) ? 1.f : 0.f, LiveDt, 1.f / FMath::Max(Show.BandS, 0.05f));
 	Show.CardAge += LiveDt;
 	Show.FlashAge += LiveDt;
 	if (!Now || Show.bRevealed)
@@ -939,6 +940,7 @@ int32 UBSMatchHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementList&
 		TextCentered(Out, Layer, Geo, Cx, Under, Left, Readable(BodyFont, 18.f, S, BasePx), WithAlpha(Palette::TextDim, A));
 		Under += Row(28.f) * S;
 	}
+	if (L.Kind == EBSWaveLineKind::BreakNext) { Under += BSHudGuides::PaintComing(Geo, Out, Layer, Under, D.GetRun().GetFlow().GetNewcomers(), A, GuideStyle(S)); }
 	if (!Event.IsEmpty()) { Under += BSHudGuides::PaintEvent(Geo, Out, Layer, Under, Event, bUrgent, GuideStyle(S)); }
 	OutBottom = Under;
 	if (bEscort)
@@ -1219,6 +1221,7 @@ int32 UBSMatchHudWidget::PaintDown(const FGeometry& Geo, FSlateWindowElementList
 	const float Top = Geo.GetLocalSize().Y * 0.42f;
 	Band(Geo, Out, Layer, S, Top, TEXT("K.O."), BSMatchPlay::DownText(State.SecondsToRespawn(1), bSolo, State.RespawnsLeft(), D.TeamSize() - 1, Revive),
 		Revive > 0.f ? Palette::HpHigh : Danger(Palette::HpLow), HudAlpha(), 1.f);
+	BSHudGuides::PaintLesson(Geo, Out, Layer + 3, Top + (Revive > 0.f ? 200.f : 164.f) * S, BSBestiaryLines::Fell(D.GetStriker()), GuideStyle(S));
 	if (Revive > 0.f)
 	{
 		// Relève en cours : la jauge se lit plus vite que le chiffre (même dessin que chez un invité)

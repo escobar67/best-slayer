@@ -1,8 +1,10 @@
 // Un hôte et ses invités de bout en bout : vraie liaison UDP, vrais messages, réseau simulé.
 
 #include "../../Tests/BSTestMacros.h"
+#include "Net/BSNetWire.h"
 #include "Net/BSNetGuestScreens.h"
 #include "BSNetTestKit.h"
+#include "Enemies/BSSurvivorExit.h"
 
 #if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
 
@@ -34,8 +36,12 @@ BS_TEST(FBSNetLobbyFlowTest, "BestSlayer.Net.Lobby")
 	BS_EQ("emplacement de C", T.C.Session.GetSlot(), 4);
 	BS_FALSE("héros inconnu refusé sur place", T.A.Session.ChooseHero(FString(TEXT("inconnu"))));
 	T.A.Session.ChooseHero(FString(TEXT("breche")));
+	T.A.Session.SeenBosses = []() { return 5; };
+	T.A.Session.Promise = []() { return 1; };
 	T.A.Session.SetReady(true);
 	T.Run(0.5);
+	const FBSNetPlayer* Told = T.Host.Session.GetLobby().Find(2);
+	BS_TRUE("l'hôte sait ce que le Foyer de A lui doit, et à personne d'autre", Told != nullptr && Told->Promise == 1 && Told->SeenBosses == 5 && T.Host.Session.GetLobby().Find(3)->Promise == 0);
 	const FBSNetPlayer* A = T.B.Session.GetLobby().Find(2);
 	BS_TRUE("B voit le choix de A", A != nullptr && A->HeroId == FString(TEXT("breche")) && A->bReady);
 	FBSNetOptions O = T.Host.Session.GetLobby().Options;
@@ -59,6 +65,37 @@ BS_TEST(FBSNetLobbyFlowTest, "BestSlayer.Net.Lobby")
 	T.Run(1.0);
 	BS_TRUE("fermeture reçue", T.C.Session.GetState() == EBSNetState::Offline);
 	BS_TRUE("motif reçu", BSNetTestKit::HasNotice(T.C.Session.TakeNotices(), FBSNetNotice::EKind::Closed, TEXT("host_left")));
+	BS_PASS;
+}
+
+BS_TEST(FBSNetBenchTest, "BestSlayer.Net.BancDEpreuveAuSalon")
+{
+	BSNetTestKit::FTable T;
+	BS_TRUE("deux invités entrent", T.Gather(2));
+	BS_TRUE("les épreuves sont connues des deux postes", BSNetTestKit::Catalog().Trials.Num() >= 8);
+	FBSNetOptions O = T.Host.Session.GetLobby().Options;
+	O.SetTrialText(TEXT("t_face_cachee,t_garde,rien,t_garde,double_boss"));
+	BS_EQ("avant : aucune épreuve chez l'invité", T.A.Session.GetLobby().Options.Trials.Num(), 0);
+	BS_TRUE("l'hôte choisit", T.Host.Session.SetOptions(O));
+	T.Run(0.5);
+	for (const FBSNetLobby* Seen : {&T.Host.Session.GetLobby(), &T.A.Session.GetLobby(), &T.B.Session.GetLobby()})
+	{
+		BS_TRUE("chacun voit les mêmes, sans doublon, ni inconnue, ni mutateur ordinaire", Seen->Options.TrialText() == FString(TEXT("t_garde,t_face_cachee")));
+	}
+	FBSNetWriter W;
+	FBSNetSetup Go;
+	Go.Seed = 5;
+	Go.Options = T.Host.Session.GetLobby().Options;
+	Go.Players = T.Host.Session.GetLobby().Players;
+	Go.Write(W, 2);
+	FBSNetReader R(W.Bytes);
+	FBSNetSetup Got;
+	BS_TRUE("le départ les porte", Got.Read(R, BSNetTestKit::Catalog(), 2, 4) && Got.Options.TrialText() == FString(TEXT("t_garde,t_face_cachee")));
+	O = T.Host.Session.GetLobby().Options;
+	O.Mode = FBSNetCatalog::Pvp();
+	T.Host.Session.SetOptions(O);
+	T.Run(0.5);
+	BS_EQ("le Débordement n'a pas d'épreuves", T.B.Session.GetLobby().Options.Trials.Num(), 0);
 	BS_PASS;
 }
 
@@ -218,11 +255,40 @@ BS_TEST(FBSNetMatchTest, "BestSlayer.Net.Match")
 	T.Run(1.0);
 	BS_EQ("une mort montrée une fois", T.B.Game.Kills, 1);
 	BS_EQ("et retirée", T.B.World.Count(), 39);
+	BS_TRUE("avec son auteur", T.B.Game.HowSeen == EBSNetKill::Hit && T.B.Game.KillerSeen == 2);
+	// Un survivant chassé par le boss : l'invité sait qu'il part, comment, et que personne ne l'a tué
+	for (int32 Style = 1; Style <= static_cast<int32>(EBSExitStyle::Rift); ++Style)
+	{
+		const EBSExitStyle Out = static_cast<EBSExitStyle>(Style);
+		const int32 Leaver = T.Host.Game.Enemies[0];
+		T.Host.Game.Enemies.RemoveAt(0);
+		T.Host.Session.World()->Kill(Leaver, 0, BSNetExit::ToNet(Out));
+		T.Host.Session.World()->Remove(Leaver);
+		T.Run(0.5);
+		BS_TRUE("départ et non mort, chez A comme chez B", BSNetExit::FromNet(T.A.Game.HowSeen) == Out && BSNetExit::FromNet(T.B.Game.HowSeen) == Out);
+		BS_EQ("sans auteur", T.B.Game.KillerSeen, 0);
+	}
+	BS_TRUE("les vraies morts n'en sont pas", BSNetExit::FromNet(EBSNetKill::Hit) == EBSExitStyle::None && BSNetExit::FromNet(EBSNetKill::Fuse) == EBSExitStyle::None && BSNetExit::FromNet(EBSNetKill::Fall) == EBSExitStyle::None);
 	FBSNetEnded End;
 	End.Result = FBSNetEnded::EResult::Won;
+	End.Boss = 13;
+	End.BossLeft = 12;
+	for (int32 Slot = 1; Slot <= 4; ++Slot)
+	{
+		FBSTeamMate M;
+		M.Slot = Slot;
+		M.HeroId = TEXT("fantassin");
+		M.Kills = 40 * Slot;
+		M.Damage = 9000 * Slot;
+		M.Revives = Slot - 1;
+		M.Falls = 4 - Slot;
+		End.Team.Add(M);
+	}
 	T.Host.Session.MatchEnded(End);
 	T.Run(1.0);
 	BS_EQ("fin reçue", T.B.Game.Ends, 1);
+	BS_TRUE("le bilan d'équipe arrive entier chez chacun", T.B.Game.Ended.Team.Num() == 4 && T.C.Game.Ended.Team.Num() == 4 && T.B.Game.Ended.Boss == 13 && T.B.Game.Ended.BossLeft == 12);
+	for (int32 I = 0; I < 4; ++I) { BS_TRUE("chaque ligne du bilan", T.B.Game.Ended.Team[I] == End.Team[I]); }
 	BS_EQ("chacun ses mesures", T.B.Game.Ended.Run.Kills, 30);
 	BS_TRUE("retour au salon", T.B.Session.GetState() == EBSNetState::Lobby && T.Host.Session.GetState() == EBSNetState::Hosting);
 	BS_FALSE("billet effacé", T.B.Game.bTicket);

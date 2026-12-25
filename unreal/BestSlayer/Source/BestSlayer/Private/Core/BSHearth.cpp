@@ -299,6 +299,7 @@ namespace BSHearthDetail
 			Out.push_back("victoire");
 			return Out;
 		}
+		if (L["secours"].AsBool()) { Out.insert(Out.begin(), "secours"); }
 		if (Whole(Hearth["serie_tueur"]) >= 2) { Out.push_back("meme"); }
 		// Un sujet sur deux parties : la même mort ne monopolise pas la parole
 		const bool bTurn = Whole(Hearth["parties"]) % 2 == 0;
@@ -532,7 +533,19 @@ FBSHearthReport BSHearth::Apply(FBSSaveValue& Profile, const FBSSaveValue& Run, 
 		Give(Hearth, "", "boss", std::min(static_cast<int32>(Bosses.size()), Whole(Cfg["max_boss"], 3)) * Whole(Cfg["braises_par_boss"], 1), Cfg, Out);
 		Give(Hearth, "", "record", bRecord ? 1 : 0, Cfg, Out);
 	}
-	Kindle(Hearth, Cfg, Whole(Cfg["paliers_par_partie"], 99), Out);
+	// La carte de survie tendue après trois chutes de suite : celui qui n'a jamais gagné ne l'attend pas à la Couronne
+	const FBSSaveValue& Relief = Cfg["secours"];
+	for (int32 I = 0; !bWon && I < Relief.Num(); ++I)
+	{
+		const FBSHearthPiece Gift = PieceAt(Relief, I, Relief.At(I)["genre"].AsText());
+		if (Whole(Hearth["defaites"]) < Whole(Relief.At(I)["defaites"], 3) || Hearth["ouvert"].ContainsText(Gift.Id())) { continue; }
+		Open(Hearth, Gift);
+		Out.Lit.push_back(Gift);
+		Last.Set("secours", true);
+		// Tendue par la Veilleuse : elle doit être là, sous ses yeux, à la première offre de la partie suivante
+		if (Gift.Kind == "carte" && Relief.At(I)["promise"].AsBool()) { Hearth.Set("promis", Gift.Target); }
+	}
+	Kindle(Hearth, Cfg, std::max(Whole(Cfg["paliers_par_partie"], 99) - static_cast<int32>(Out.Lit.size()), 0), Out);
 	if (Out.Embers.empty())
 	{
 		Out.WavesShort = 1;
@@ -679,6 +692,24 @@ bool BSHearth::Owns(const std::string& Kind, const std::string& Target, const FB
 bool BSHearth::IsNew(const std::string& Kind, const std::string& Target, const FBSSaveValue& Profile)
 {
 	return Profile[BSHearthDetail::Key]["neuf"][Kind + ":" + Target].AsInt() > 0;
+}
+
+std::string BSHearth::Promised(const FBSSaveValue& Profile)
+{
+	return Profile[BSHearthDetail::Key]["promis"].AsText();
+}
+
+int32 BSHearth::PromiseRank(const std::string& Target, const FBSSaveValue& Cfg)
+{
+	const FBSSaveValue& All = Cfg["secours"];
+	for (int32 I = 0; !Target.empty() && I < All.Num(); ++I) { if (All.At(I)["cible"].AsText() == Target) { return I + 1; } }
+	return 0;
+}
+
+std::string BSHearth::PromiseAt(int32 Rank, const FBSSaveValue& Cfg)
+{
+	const FBSSaveValue& All = Cfg["secours"];
+	return Rank >= 1 && Rank <= All.Num() && All.At(Rank - 1)["type"].AsText() == "carte" ? All.At(Rank - 1)["cible"].AsText() : std::string();
 }
 
 bool BSHearth::HasWon(const FBSSaveValue& Profile)

@@ -94,6 +94,7 @@ BS_TEST(FBSMatchPlayTeamTest, "BestSlayer.Match.PlayTeam")
 	BS_FALSE("un événement regarde toute l'équipe", BSMatchPlay::IsPersonalNotice(TEXT("started")));
 	BS_FALSE("la Faille aussi", BSMatchPlay::IsPersonalNotice(TEXT("rift_accepted")));
 
+	BS_TRUE("un boss debout n'affiche jamais 0 %", BSMatchPlay::LeftPercent(0.001f) == 1 && BSMatchPlay::LeftPercent(0.114f) == 12 && BSMatchPlay::LeftPercent(1.f) == 100);
 	BS_TRUE("solo : vies restantes", BSMatchPlay::DownText(2.4f, true, 2, 0, 0.f) == FString(TEXT("Retour dans 3 s  ·  Encore 2 vies")));
 	BS_TRUE("solo : une vie", BSMatchPlay::DownText(1.f, true, 1, 0, 0.f) == FString(TEXT("Retour dans 1 s  ·  Encore 1 vie")));
 	BS_TRUE("solo : dernière", BSMatchPlay::DownText(-1.f, true, 0, 0, 0.f) == FString(TEXT("Dernière vie")));

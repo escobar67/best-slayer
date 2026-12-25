@@ -51,6 +51,9 @@ bool BSNetFiles::Load(FBSNetConfig& OutConfig, FBSNetCatalog& OutCatalog, TArray
 	{
 		UE_LOG(LogBestSlayer, Warning, TEXT("Data/coop.json illisible : réglages de coop par défaut"));
 	}
+	FBSFlatJson Mutators;
+	TArray<FString> TrialErrors; // illisible : le salon se passe du Banc d'épreuve
+	if (BSFlatJsonLoader::LoadDataFile(TEXT("mutators.json"), Mutators, TrialErrors)) { OutCatalog.LoadTrials(Mutators); }
 	return bRead && OutConfig.Load(Net, OutErrors) && OutConfig.LoadCoop(Coop, OutErrors) && OutCatalog.Load(MapsJson, Waves, Hud, OutErrors);
 }
 

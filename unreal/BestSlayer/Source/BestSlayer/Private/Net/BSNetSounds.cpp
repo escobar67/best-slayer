@@ -28,7 +28,7 @@ namespace BSNetSounds
 			TEXT("mere_crachat.mortar_lob"), TEXT("mere_crachat.mortar_land"), TEXT("mere_crachat.mortar_land_quiet"), TEXT("mere_crachat.jet_lock"),
 			TEXT("mere_crachat.gulp_spit"), TEXT("boss.orb_impact"), TEXT("boss_impact_astrarique") };
 		// L'Astrarique joue lui-même tous ses sons ; sa mort et sa réaction au coup, sa copie chez l'invité les joue déjà
-		return Alerts.Contains(Name) || (Name.StartsWith(FString(TEXT("bos_astrarique_"))) && !(Name == FString(TEXT("bos_astrarique_hit")))
+		return Alerts.Contains(Name) || Name.StartsWith(FString(TEXT("exit."))) || (Name.StartsWith(FString(TEXT("bos_astrarique_"))) && !(Name == FString(TEXT("bos_astrarique_hit")))
 			&& !(Name == FString(TEXT("bos_astrarique_death"))));
 	}
 

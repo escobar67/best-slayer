@@ -193,6 +193,36 @@ BS_TEST(FBSHudWordsMiddleTest, "BestSlayer.Langue.MilieuDeLEcran")
 	BS_PASS;
 }
 
+BS_TEST(FBSHudWordsLessonTest, "BestSlayer.Langue.LeconDuKO")
+{
+	using namespace BSHudWordsTestUtil;
+	// Chaque ennemi, chaque boss : sa leçon tient sous le K.O. (trois lignes) et à la pause suivante (deux lignes)
+	int32 Told = 0;
+	for (const float W : {1440.f, 1920.f})
+	{
+		for (const float Scale : {1.f, 1.5f})
+		{
+			const FTextScale Mine(Scale);
+			for (int32 No = 0; BSBestiaryLines::LessonAt(No) != nullptr; ++No)
+			{
+				const FString Id = BSBestiaryLines::LessonAt(No)->Id;
+				FRecorder R(W);
+				R.Box({0.f, 0.f, W, 1080.f}, FBSMenuColor::Hex(0x26303A));
+				FString Rule;
+				const FString Head = BSBestiaryLines::Coming(FString(TEXT("tireur,petard,")) + Id, Id, Rule);
+				Middle(R, 72.f, Head, BSMenuDraw::Body(Grown(21.f)));
+				Wrapped(R, W * 0.5f, 130.f, W * 0.86f, Rule, BSMenuDraw::Body(Grown(19.f)), 2);
+				const FString Fell = BSBestiaryLines::Fell(Id);
+				Wrapped(R, W * 0.5f, 618.f, FMath::Min(860.f, W * 0.86f), Fell, BSMenuDraw::Body(Grown(21.f)), 3);
+				BS_TRUE("leçon entière et lisible", !Fell.IsEmpty() && !Rule.IsEmpty() && Faults(R).IsEmpty());
+				++Told;
+			}
+		}
+	}
+	BS_EQ("quatorze leçons, quatre tailles d'écran", Told, 56);
+	BS_PASS;
+}
+
 BS_TEST(FBSHudWordsStallTest, "BestSlayer.Langue.EtalDuMarchand")
 {
 	using namespace BSHudWordsTestUtil;

@@ -95,37 +95,13 @@ FString FBSMenuHome::WhyClosed(const FBSMenuChoice& Map) const
 	return Work.IsEmpty() ? Work : BS_SAY("Éteinte. %s la rallume, au Foyer.", Work);
 }
 
-int32 FBSMenuHome::StampCount() const
-{
-	int32 Sum = 0;
-	for (const FBSMenuTrial& Trial : Catalog.Trials) { Sum += Launch.Trials.Contains(Trial.Id) ? Trial.Stamps : 0; }
-	return Sum;
-}
-
-int32 FBSMenuHome::StampsKept() const
-{
-	for (const FBSMenuChoice& M : Catalog.Modes)
-	{
-		if (M.Id == Launch.Mode && M.Waves > 0 && M.Waves < Profile.Hearth.ShortWave) { return FMath::Min(StampCount(), Profile.Hearth.ShortStamps); }
-	}
-	return StampCount();
-}
-
-FString FBSMenuHome::WhyIdle(const FBSMenuTrial& Trial) const
-{
-	if (!Trial.bNeedsLives) { return FString(); }
-	for (const FBSMenuChoice& D : Catalog.Difficulties)
-	{
-		if (D.Id == Launch.Difficulty && D.Lives <= 0) { return BS_SAY("Déjà le cas en %s : rien à retirer, rien à gagner.", D.Label); }
-	}
-	return FString();
-}
+FBSMenuBench FBSMenuHome::Bench() const { return FBSMenuBench(Catalog, Profile.Hearth, Launch.Trials, Launch.Mode, Launch.Difficulty); }
 
 void FBSMenuHome::DropIdleTrials()
 {
 	for (const FBSMenuTrial& Trial : Catalog.Trials)
 	{
-		if (!WhyIdle(Trial).IsEmpty()) { Launch.Trials.RemoveAll([&Trial](const FString& Mine) { return Mine == Trial.Id; }); }
+		if (!Bench().WhyIdle(Trial).IsEmpty()) { Launch.Trials.RemoveAll([&Trial](const FString& Mine) { return Mine == Trial.Id; }); }
 	}
 }
 
@@ -145,7 +121,8 @@ void FBSMenuHome::Rebuild()
 	}
 	else if (Phase == EBSMenuHomePhase::Bench)
 	{
-		BuildBench(Items);
+		const float W = BSMenuHeroStage::SetupWidth(Width);
+		Bench().Build(Items, Width - 72.f - W, W);
 		Default = Items[0].Id;
 	}
 	else
@@ -289,85 +266,22 @@ void FBSMenuHome::BuildSetup(TArray<FBSMenuItem>& Out) const
 	Out.Add(Seed);
 	if (Profile.Hearth.bOn)
 	{
-		const int32 Stamps = StampsKept();
-		FBSMenuItem Trial = Make(TEXT("bench"), Stamps > 0 ? BS_COUNT(Stamps, "%d poinçon en jeu", "%d poinçons en jeu") : BS_TR("Sans épreuve"), EBSMenuItemKind::Button,
+		FBSMenuItem Trial = Make(TEXT("bench"), Bench().Tally(), EBSMenuItemKind::Button,
 			{X + TileW + Gap, 868.f, TileW, 50.f});
 		Trial.bEnabled = CanBench();
-		if (!Trial.bEnabled) { Trial.Label = Profile.bTeam ? BS_TR("En solo seulement") : BS_TR("Après ta première victoire"); }
+		if (!Trial.bEnabled) { Trial.Label = Profile.bTeam ? BS_TR("Se choisit au salon") : BS_TR("Après ta première victoire"); }
 		Out.Add(Trial);
 	}
 	FBSMenuItem Go2 = Make(TEXT("launch"), BS_TR("Lancer la partie"), EBSMenuItemKind::Primary, {X, 948.f, W, 68.f});
 	Out.Add(Go2);
 }
 
-void FBSMenuHome::BuildBench(TArray<FBSMenuItem>& Out) const
-{
-	using namespace BSMenuHomeDetail;
-	const float W = BSMenuHeroStage::SetupWidth(Width);
-	const float X = Width - 72.f - W;
-	for (int32 I = 0; I < Catalog.Trials.Num(); ++I)
-	{
-		FBSMenuItem It = Make(TEXT(""), Catalog.Trials[I].Label, EBSMenuItemKind::Custom, {X, 252.f + 82.f * static_cast<float>(I), W, 74.f});
-		It.Id = FString(TEXT("trial:")) + Catalog.Trials[I].Id;
-		It.bOn = Launch.Trials.Contains(Catalog.Trials[I].Id);
-		It.Note = WhyIdle(Catalog.Trials[I]);
-		It.bEnabled = It.Note.IsEmpty();
-		Out.Add(It);
-	}
-	Out.Add(Make(TEXT("bench.done"), BS_TR("Garder ces épreuves"), EBSMenuItemKind::Primary, {X, 948.f, W, 68.f}));
-}
-
 void FBSMenuHome::PaintBench(IBSMenuCanvas& C) const
 {
-	using namespace BSMenuHomeDetail;
 	const float A = BSMenuDraw::Ease(PhaseT, 0.f, 0.26f);
 	BSMenuHeroStage::PaintName(C, CurrentHero());
 	const FBSMenuLayer Layer(C, A, 40.f * (1.f - A));
-	const FBSMenuItem* Done = Page.Find(TEXT("bench.done"));
-	if (Done == nullptr) { return; }
-	const float X = Done->Rect.X;
-	const float W = Done->Rect.W;
-	const int32 Stamps = StampsKept();
-	const bool bShort = StampCount() > Stamps;
-	C.Text(X, 118.f, BS_TR("Le Banc d'épreuve"), BSMenuDraw::Title(52.f));
-	C.Text(X + W, 122.f, FString::FromInt(Stamps), BSMenuDraw::Number(64.f, Stamps > 0 ? SteelLight : Dim).Aligned(EBSMenuAlign::Right));
-	C.Text(X + W, 152.f, BSLangue::Plural(Stamps, BS_TR("poinçon"), BS_TR("poinçons")), BSMenuDraw::Body(19.f, Dim).Aligned(EBSMenuAlign::Right));
-	C.TextFit(X, 162.f, W - 120.f, bShort ? BS_SAY("Partie courte : %d poinçons comptent, pas plus.", Stamps) : BS_TR("Coche ce que tu acceptes de subir. Tout se cumule."),
-		BSMenuDraw::Body(21.f, bShort ? GoldLight : Soft), 18.f);
-	// Le prochain palier que ce choix ferait gagner, sinon celui d'après
-	const FBSMenuHearthPiece* Aim = nullptr;
-	for (const FBSMenuHearthPiece& P : Profile.Hearth.Bench) { if (Aim == nullptr && !P.bOwned) { Aim = &P; } }
-	FString Say = BS_TR("Le Banc n'a plus rien à te donner. Reste l'orgueil.");
-	if (Aim != nullptr)
-	{
-		Say = bShort && Stamps < Aim->Stamps ? BS_SAY("%d poinçons, en partie complète : %s", Aim->Stamps, Aim->Name) : Stamps >= Aim->Stamps ? BS_SAY("Gagne ainsi et tu ouvres : %s", Aim->Name) : BSLangue::Fill(BSLangue::Plural(Aim->Stamps, BS_TR("À %d poinçon : %s"), BS_TR("À %d poinçons : %s")), {FString::FromInt(Aim->Stamps), Aim->Name});
-	}
-	C.TextFit(X, 212.f, W, Say, BSMenuDraw::Strong(21.f, Aim != nullptr && Stamps >= Aim->Stamps ? GoldLight : Dim));
-	for (int32 I = 0; I < Page.Items.Num(); ++I)
-	{
-		const FBSMenuItem& It = Page.Items[I];
-		if (It.Kind != EBSMenuItemKind::Custom || !Catalog.Trials.IsValidIndex(I)) { BSMenuDraw::Item(C, It, false, Time); continue; }
-		const FBSMenuTrial& Trial = Catalog.Trials[I];
-		const FBSMenuRect& R = It.Rect;
-		C.Box(R, InkGround.WithA(0.72f));
-		if (It.bOn)
-		{
-			C.Gradient(R, true, {{0.f, SteelLight.WithA(0.24f)}, {1.f, SteelLight.WithA(0.03f)}});
-			C.Box({R.X, R.Y, 3.f, R.H}, SteelLight);
-		}
-		C.Frame(R, 1.f, (It.Glow > 0.5f ? SteelLight : Steel).WithA(0.18f + 0.6f * It.Glow));
-		// Un coup de poinçon par poinçon : en creux dans la plaque, puis frappé quand l'épreuve est prise
-		for (int32 D = 0; D < Trial.Stamps; ++D)
-		{
-			const float Side = Trial.Stamps > 1 ? 13.f * (D == 0 ? -1.f : 1.f) : 0.f;
-			BSMenuDraw::Punch(C, {R.X + 43.f + Side, R.Y + R.H * 0.5f}, 34.f, It.bOn ? 1.f : 0.f);
-		}
-		const FString Art = Catalog.HearthArt(TEXT("mutateur"), Trial.Id);
-		const float ArtW = Art.IsEmpty() ? 0.f : R.H;
-		if (ArtW > 0.f) { C.Image(Art, {R.Right() - R.H - 2.f, R.Y + 2.f, R.H - 4.f, R.H - 4.f}, {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{1.f, 1.f, 1.f, It.bEnabled ? 1.f : 0.45f}); }
-		C.TextFit(R.X + 84.f, R.Y + 33.f, R.W - 104.f - ArtW, Trial.Label, BSMenuDraw::Strong(22.f, !It.bEnabled ? Dim : (It.bOn || It.Glow > 0.5f ? Ink : Soft)));
-		C.TextFit(R.X + 84.f, R.Y + 59.f, R.W - 104.f - ArtW, It.bEnabled ? Trial.Text : WhyIdle(Trial), BSMenuDraw::Body(19.f, It.bOn ? Soft : Dim), 18.f);
-	}
+	Bench().Paint(C, Page, Time);
 }
 
 void FBSMenuHome::Go(EBSMenuHomePhase Next)

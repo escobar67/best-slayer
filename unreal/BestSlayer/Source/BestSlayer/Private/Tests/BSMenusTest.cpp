@@ -970,6 +970,21 @@ BS_TEST(FBSMenusPassageTest, "BestSlayer.Menus.Passage")
 			BS_TRUE("écran de chargement lisible", Flaw.IsEmpty() && R.HasText(Card.Title));
 			for (const FRecorder::FLine& L : R.Lines) { BS_TRUE("rien sous le bas de l'écran", L.Y < 1060.f); }
 		}
+		// La leçon de ce qui a fini la dernière partie passe la première, puis les astuces reprennent
+		Card.LastFoe = TEXT("grand_recycleur");
+		P = FBSMenuPassage();
+		P.Tuning = Tuning;
+		P.Start(Card, 0.0);
+		P.Tick(1.0);
+		P.Tick(1.1);
+		FRecorder Lesson(W);
+		P.Paint(Lesson, Full().Texts, 1.2);
+		Lesson.Save(W < 1500.f ? "chargement_lecon_4_3" : (W > 2000.f ? "chargement_lecon_21_9" : "chargement_lecon"));
+		BS_TRUE("la leçon s'affiche", Flaws(Lesson).IsEmpty() && Lesson.HasText(TEXT("Le Grand Recycleur a fini ta dernière partie.")));
+		float Alpha = 0.f;
+		const int32 After = P.Tip(1.2 + static_cast<double>(Tuning.TipSeconds), Alpha);
+		BS_TRUE("ensuite une astuce ordinaire", After >= 1 && After <= Tuning.TipCount);
+		Card.LastFoe = FString();
 	}
 	BS_PASS;
 }
@@ -3428,6 +3443,121 @@ BS_TEST(FBSMenusHearthGainTest, "BestSlayer.Menus.Foyer.FinDePartie")
 	BS_PASS;
 }
 
+BS_TEST(FBSMenusAshTest, "BestSlayer.Menus.PauseCendre")
+{
+	using namespace BSMenusTestUtil;
+	FBSMenuRun R = Run();
+	FBSMenuPause Before(Slice(), R);
+	Before.Resize(1920.f);
+	Wait(Before, 1.f);
+	BS_FALSE("rien n'a brûlé : rien ne le dit", ShowsText(Before, TEXT("brûlée")));
+	R.Picked[1].Burned = 1;
+	R.Picked[3].Burned = 1;
+	R.Picked[0].Count = 3;
+	R.Picked[0].Burned = 1;
+	FBSMenuPause After(Slice(), R);
+	After.Resize(1920.f);
+	Wait(After, 1.f);
+	BS_TRUE("la carte brûlée à la forge se voit dans la pause", ShowsText(After, TEXT("Brûlée : ne fait plus effet")) && ShowsText(After, TEXT("1 sur 3 brûlée.")) && PaintFlaws(After, "pause_cendre").IsEmpty());
+	BS_TRUE("cendre : tous les exemplaires, sinon non", R.Picked[1].IsAsh() && !R.Picked[0].IsAsh());
+	BS_PASS;
+}
+
+BS_TEST(FBSMenusEndTalesTest, "BestSlayer.Menus.FinRaconte")
+{
+	using namespace BSMenusTestUtil;
+	// Avant : « Un Tireur t'a eu », et rien d'autre. Après : ce qu'il restait au boss, et comment battre le Tireur
+	FBSMenuEndRun Run = End(false);
+	Run.Cause = BS_TR("Plus aucune vie");
+	Run.Mastery.Hearth.Killer = BS_TR("Un Tireur");
+	{
+		FBSMenuEnd Plain(Slice(), Run);
+		Plain.Resize(1920.f);
+		Wait(Plain, 5.f);
+		BS_FALSE("sans boss debout, aucun pourcentage de vie", ShowsText(Plain, TEXT("Il lui restait")) || ShowsText(Plain, TEXT("Recycleur : ")));
+	}
+	Run.FoeId = TEXT("tireur");
+	Run.BossId = TEXT("grand_recycleur");
+	Run.BossLeft = 12;
+	BS_TRUE("un autre a porté le coup : le boss est nommé", BSMenuEndModel::BossLeftText(Run) == FString(TEXT("Le Grand Recycleur : 12\u00A0%")));
+	for (const float W : {1440.f, 1920.f, 2520.f})
+	{
+		FBSMenuEnd Screen(Slice(), Run);
+		Screen.Resize(W);
+		Wait(Screen, 5.f);
+		BS_TRUE("défaite face au boss lisible", PaintFlaws(Screen, W < 1500.f ? "fin_boss_restant_4_3" : (W > 2000.f ? "fin_boss_restant_21_9" : "fin_boss_restant"), W).IsEmpty());
+		BS_TRUE("la leçon du tueur", ShowsText(Screen, TEXT("Son orbe file droit")));
+		FRecorder Page;
+		Screen.Paint(Page);
+		int32 Under = 0;
+		for (const FRecorder::FLine& L : Page.Lines)
+		{
+			if (!L.Text.Contains(TEXT("Niveau"))) { continue; }
+			++Under;
+			BS_TRUE("héros, carte, vague et niveau tiennent dans la colonne de gauche", L.X >= 95.f && L.X + L.W <= 96.f + 560.f + 0.5f);
+		}
+		BS_EQ("sur une ligne", Under, 1);
+	}
+	Run.FoeId = Run.BossId;
+	BS_TRUE("le boss lui-même", BSMenuEndModel::BossLeftText(Run) == FString(TEXT("Il lui restait 12\u00A0%")));
+	Run.bWon = true;
+	BS_TRUE("gagné : rien", BSMenuEndModel::BossLeftText(Run).IsEmpty());
+
+	// Équipe : un haut fait chacun, jamais deux fois le même
+	FBSMenuEndRun Net = End(false);
+	Net.bOnline = true;
+	Net.Cause = BS_TR("Plus aucune vie");
+	Net.Mastery.Hearth.Killer = BS_TR("Le Contremaître");
+	Net.FoeId = TEXT("contremaitre");
+	Net.BossId = TEXT("contremaitre");
+	Net.BossLeft = 4;
+	Net.MySlot = 2;
+	const auto Mate = [](int32 Slot, const TCHAR* Hero, int32 Kills, int32 Damage, int32 Revives, int32 Falls)
+	{
+		FBSTeamMate M;
+		M.Slot = Slot;
+		M.HeroId = Hero;
+		M.Kills = Kills;
+		M.Damage = Damage;
+		M.Revives = Revives;
+		M.Falls = Falls;
+		return M;
+	};
+	Net.Team = {Mate(1, TEXT("severe"), 96, 61200, 0, 3), Mate(2, TEXT("fantassin"), 143, 48210, 0, 2), Mate(3, TEXT("breche"), 71, 30400, 4, 1), Mate(4, TEXT("demain_9"), 88, 39900, 1, 0)};
+	const TArray<BSTeamDeeds::EDeed> Deeds = BSTeamDeeds::Share(Net.Team);
+	BS_TRUE("chacun le sien", Deeds[0] == BSTeamDeeds::EDeed::Damage && Deeds[1] == BSTeamDeeds::EDeed::Kills && Deeds[2] == BSTeamDeeds::EDeed::Rescue && Deeds[3] == BSTeamDeeds::EDeed::Standing);
+	BS_TRUE("personne n'a rien fait : personne n'est humilié", BSTeamDeeds::Text(BSTeamDeeds::Share({Mate(1, TEXT("severe"), 0, 0, 0, 0), Mate(2, TEXT("severe"), 0, 0, 0, 0)})[0], Net.Team[0], TEXT("0")) == FString(TEXT("A tenu sa place")));
+	for (const float W : {1440.f, 1920.f})
+	{
+		FBSMenuEnd Screen(Slice(), Net);
+		Screen.Resize(W);
+		Wait(Screen, 5.f);
+		BS_TRUE("bilan d'équipe lisible", PaintFlaws(Screen, W < 1500.f ? "fin_equipe_4_3" : "fin_equipe", W).IsEmpty());
+		BS_TRUE("le sauveteur est nommé pour ça", ShowsText(Screen, TEXT("A relevé ses alliés 4 fois")) && ShowsText(Screen, TEXT("Jamais au sol")));
+	}
+	// Hôte : son écran de fin s'ouvre, puis un dernier coup tombe avant l'envoi ; les invités reçoivent SON bilan
+	{
+		TArray<FBSTeamMate> Live = Net.Team;
+		FBSTeamTally Host, Guest;
+		Host.Count = [&Live]() { return Live; };
+		Live[0].Kills = 97;
+		const TArray<FBSTeamMate> Seen = Host.Close();
+		BS_EQ("compté à l'instant où on le demande, dernier coup compris", Seen[0].Kills, 97);
+		Live[0].Kills = 98;
+		Guest.Set(Host.Close());
+		const TArray<FBSTeamMate>& Far = Guest.Close();
+		bool bSame = Far.Num() == Seen.Num();
+		for (int32 I = 0; bSame && I < Seen.Num(); ++I) { bSame = Far[I] == Seen[I]; }
+		BS_TRUE("même bilan chez l'hôte et chez l'invité", bSame && Far.Num() == 4);
+	}
+	Net.Team = {Net.Team[1]};
+	FBSMenuEnd Alone(Slice(), Net);
+	Alone.Resize(1920.f);
+	Wait(Alone, 5.f);
+	BS_FALSE("seul : pas de bilan d'équipe", ShowsText(Alone, TEXT("Ensemble")));
+	BS_PASS;
+}
+
 BS_TEST(FBSMenusHearthHubTest, "BestSlayer.Menus.Foyer.Parvis")
 {
 	using namespace BSMenusTestUtil;
@@ -3664,6 +3794,81 @@ BS_TEST(FBSMenusBenchTest, "BestSlayer.Menus.Foyer.BancEtArenes")
 		BS_TRUE("et l'écran dit pourquoi", ShowsText(Home, TEXT("Déjà le cas en Cauchemar")));
 		BS_TRUE("Banc en Cauchemar lisible", PaintFlaws(Home, W < 1500.f ? "banc_cauchemar_4_3" : (W > 2000.f ? "banc_cauchemar_21_9" : "banc_cauchemar"), W).IsEmpty());
 	}
+	BS_PASS;
+}
+
+BS_TEST(FBSMenusTeamBenchTest, "BestSlayer.Menus.Foyer.BancAuSalon")
+{
+	using namespace BSMenusTestUtil;
+	using namespace BSMenusHearthUtil;
+	const FBSMenuHearth Winner = State(60, 9);
+	for (const float W : {1440.f, 1920.f, 2520.f})
+	{
+		const char* const Tail = W < 1500.f ? "_4_3" : (W > 2000.f ? "_21_9" : "");
+		// Hôte : la ligne des épreuves sous la carte, la feuille, et une demande par coche
+		FBSMenuOnlineView V = Lobby(true, 3);
+		V.Mode = TEXT("complete");
+		V.Notice.Key = TEXT("status.back_in_lobby");
+		FBSMenuOnline Host(Full(), V);
+		Host.SetHearth(Winner);
+		Host.Resize(W);
+		Wait(Host, 1.f);
+		BS_TRUE("sans épreuve : dit", Host.IsOnTeam() && ShowsText(Host, TEXT("Sans épreuve")));
+		Hover(Host, TEXT("bench"));
+		Host.Input(EBSMenuInput::Accept);
+		BS_TRUE("la feuille s'ouvre", Host.IsOnBench());
+		Wait(Host, 0.6f);
+		Hover(Host, TEXT("trial:t_garde"));
+		Host.Input(EBSMenuInput::Accept);
+		BS_TRUE("la coche part au réseau", LastArg(Host, TEXT("online.trials")) == FString(TEXT("t_garde")) && Host.GetView().Trials.Num() == 0);
+		V.Trials = {TEXT("t_garde"), TEXT("t_derniers_mots"), TEXT("t_face_cachee")};
+		Host.SetView(V);
+		BS_TRUE("le focus reste sur sa tuile", Host.IsOnBench() && Host.GetPage().FocusId() == FString(TEXT("trial:t_garde")));
+		Host.Input(EBSMenuInput::Accept);
+		BS_TRUE("décocher garde les autres", LastArg(Host, TEXT("online.trials")) == FString(TEXT("t_derniers_mots,t_face_cachee")));
+		Wait(Host, 0.6f);
+		BS_TRUE("feuille de l'hôte lisible", PaintFlaws(Host, (std::string("coop_banc_hote") + Tail).c_str(), W).IsEmpty());
+		Host.Input(EBSMenuInput::Back);
+		Wait(Host, 0.6f);
+		BS_TRUE("retour à l'équipe, sur les épreuves", Host.IsOnTeam() && !Host.IsOnBench() && Host.GetPage().FocusId() == FString(TEXT("bench")) && ShowsText(Host, TEXT("5 poinçons en jeu")));
+		BS_TRUE("équipe lisible", PaintFlaws(Host, (std::string("coop_equipe_banc") + Tail).c_str(), W).IsEmpty());
+
+		// Invité : il lit les épreuves sans rien ouvrir, et la feuille lui dit ce qu'elles valent pour lui
+		FBSMenuOnlineView G = Lobby(false, 3);
+		G.Mode = TEXT("complete");
+		G.Players[1].bReady = true;
+		FBSMenuOnline Guest(Full(), G);
+		Guest.SetHearth(State(3, 0));
+		Guest.Resize(W);
+		Wait(Guest, 1.f);
+		BS_TRUE("rien à ouvrir sans épreuve", Guest.IsOnTeam() && Guest.GetPage().Find(TEXT("bench")) == nullptr);
+		G.Trials = V.Trials;
+		Guest.SetView(G);
+		Wait(Guest, 0.3f);
+		BS_TRUE("le changement se dit", ShowsText(Guest, TEXT("L'hôte a changé les épreuves.")));
+		Wait(Guest, 5.f);
+		BS_TRUE("les épreuves se lisent", ShowsText(Guest, TEXT("Garde rapprochée, Derniers mots, Face cachée")));
+		BS_TRUE("salon de l'invité lisible", PaintFlaws(Guest, (std::string("coop_invite_banc") + Tail).c_str(), W).IsEmpty());
+		Hover(Guest, TEXT("bench"));
+		Guest.Input(EBSMenuInput::Accept);
+		Wait(Guest, 0.6f);
+		BS_TRUE("sa feuille ne fait que se lire", Guest.IsOnBench() && !Guest.GetPage().Find(TEXT("trial:t_garde"))->bEnabled && ShowsText(Guest, TEXT("ces poinçons sont pour toi aussi")));
+		BS_TRUE("elle nomme ce qu'il gagnera, jamais le Banc qu'il a sous les yeux", ShowsText(Guest, TEXT("Titre · Sans les gants, et 2 autres"))
+			&& !ShowsText(Guest, TEXT("tu ouvres : Le banc")));
+		BS_TRUE("feuille de l'invité lisible", PaintFlaws(Guest, (std::string("coop_banc_invite") + Tail).c_str(), W).IsEmpty());
+		G.Trials.Reset();
+		Guest.SetView(G);
+		BS_FALSE("plus d'épreuve : la feuille se ferme", Guest.IsOnBench());
+		BS_FALSE("rien n'est parti de l'invité", Guest.HasEvent(TEXT("online.trials")));
+	}
+	// Hôte sans victoire : la ligne dit quand elle s'ouvre
+	FBSMenuOnlineView V = Lobby(true, 2);
+	V.Notice.Key = TEXT("status.back_in_lobby");
+	FBSMenuOnline New(Full(), V);
+	New.SetHearth(State(3, 0));
+	New.Resize(1920.f);
+	Wait(New, 1.f);
+	BS_TRUE("pas avant la première victoire", ShowsText(New, TEXT("Après ta première victoire")) && !New.GetPage().Find(TEXT("bench"))->bEnabled);
 	BS_PASS;
 }
 

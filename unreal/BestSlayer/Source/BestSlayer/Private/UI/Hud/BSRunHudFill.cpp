@@ -157,6 +157,52 @@ void BSRunHudFill::MarkForge(FBSRunHudView& View, const FBSForgeSnapshot& Forge)
 	View.DebtsLeft = FMath::Max(Forge.Debts - Forge.DebtsSpent, 0);
 }
 
+uint32 BSRunHudFill::SignOf(const TArray<FBSItemDef>& Picked)
+{
+	uint32 Sign = 2166136261u;
+	for (const FBSItemDef& Item : Picked)
+	{
+		const FString Word = Item.Id + TEXT("/") + Item.Rarity + TEXT("/") + Item.Name + TEXT("/");
+		for (const TCHAR* Letter = *Word; *Letter; ++Letter) { Sign = (Sign ^ static_cast<uint32>(*Letter)) * 16777619u; }
+	}
+	return Sign;
+}
+
+TArray<FBSMenuPicked> BSRunHudFill::Cards(const TArray<FBSItemDef>& Picked, const FBSFlatJson& CardArt)
+{
+	TArray<FBSMenuPicked> Out;
+	for (const FBSItemDef& Item : Picked)
+	{
+		int32 Same = 0;
+		while (Same < Out.Num() && !(Out[Same].Id == Item.Id)) { ++Same; }
+		if (Same < Out.Num())
+		{
+			++Out[Same].Count;
+			continue;
+		}
+		FBSMenuPicked Card;
+		Card.Id = Item.Id;
+		Card.Name = Item.Name;
+		Card.Rarity = Item.Rarity;
+		Card.Description = Item.Description;
+		Card.Special = Item.Special;
+		Card.Kit = Item.Kit;
+		Card.bAugment = Item.IsKitItem();
+		Card.Emblem = BSRunHudArt::Emblem(CardArt, Item);
+		Out.Add(Card);
+	}
+	return Out;
+}
+
+void BSRunHudFill::MarkPause(FBSMenuRun& Out, const FBSForgeSnapshot& Forge)
+{
+	for (FBSMenuPicked& Card : Out.Picked)
+	{
+		Card.Burned = 0;
+		for (const FString& Id : Forge.Burned) { Card.Burned += Id == Card.Id ? 1 : 0; }
+	}
+}
+
 void BSRunHudFill::AddForge(TArray<FBSRunHudMutator>& Out, const TArray<FBSForgeNote>& Notes)
 {
 	for (const FBSForgeNote& N : Notes) { Out.Add(FBSRunHudMutator{N.Name, N.Effect, FBSMenuColor::Hex(0xE8A25Au)}); }

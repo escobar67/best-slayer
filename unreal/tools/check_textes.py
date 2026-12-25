@@ -45,7 +45,7 @@ SHOWN = {
     "hud.json": r"^sound_captions\..*\.text$",
     "loot_items.json": r"_labels\.|\.(description|name|label|sub)$",
     "meta.json": r"\.(label|name)$",
-    "mutators.json": r"\.(label|desc)$",
+    "mutators.json": r"\.(label|desc|desc_coop)$",
     "pvp_items.json": r"\.(description|name|reponse)$",
     "tutorial.json": r"\.label$",
     "credits.json": r"\.role$|^sections\.\d+\.title$",

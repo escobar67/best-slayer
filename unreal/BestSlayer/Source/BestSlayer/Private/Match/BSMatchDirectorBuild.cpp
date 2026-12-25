@@ -48,10 +48,12 @@ void ABSMatchDirector::StartMutators()
 		if (Mutators != TEXT("off")) { Mutators.ParseIntoArray(Ids, TEXT(","), true); }
 		P->SetMutators(Ids);
 	}
-	if (!Epreuves.IsEmpty() && !bResume && !bTeamPlay)
+	if (!Epreuves.IsEmpty() && !bResume)
 	{
 		// Une reprise les retrouve déjà parmi les mutateurs gardés
-		const bool bOneLife = Run->GetState().GetConfig().SoloRespawns <= 0;
+		// En coop, « Dernière chance » retire le retour automatique ; en Cauchemar il n'y en a déjà pas
+		const FBSMatchConfig& Now = Run->GetState().GetConfig();
+		const bool bOneLife = bTeamPlay ? !Now.bCoopAutoRespawn : Now.SoloRespawns <= 0;
 		P->AddTrials(P->GetData().Mutators.Trials(Epreuves, bOneLife), static_cast<uint64>(Run->GetChoice().Seed), Mutators.IsEmpty() ? Run->GetChoice().Mode : FString());
 	}
 	const FBSMutatorSet& Set = P->Mutators();
@@ -82,6 +84,22 @@ void ABSMatchDirector::StartMutators()
 	bNightWaits = Set.HasHook(TEXT("neon_night"));
 	BannerIn = P->GetData().Mutators.BannerDelay;
 	UE_LOG(LogBestSlayer, Log, TEXT("Mutateurs : %s"), *FString::Join(GetMutatorNames(), TEXT(", ")));
+}
+
+int32 ABSMatchDirector::GetBossLeft(FString& OutId) const
+{
+	int32 Out = 0;
+	OutId = FString();
+	for (const TWeakObjectPtr<ABSBossBase>& One : Bosses)
+	{
+		const ABSBossBase* B = One.Get();
+		if (!B || B->IsDead() || B->GetMaxHealth() <= 0.f) { continue; }
+		const int32 Left = BSMatchPlay::LeftPercent(B->GetHealth() / B->GetMaxHealth());
+		if (Out != 0 && Left >= Out) { continue; }
+		Out = Left;
+		OutId = B->BossId.ToString();
+	}
+	return Out;
 }
 
 FString ABSMatchDirector::GetStriker() const { return Rig.IsValid() ? Rig->GetStriker() : FString(); }

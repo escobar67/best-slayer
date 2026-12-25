@@ -4,9 +4,11 @@
 # Émulation PIL du dessin NativePaint (mêmes mesures 1080p, mêmes polices, mêmes couleurs) : PAS une capture Unreal.
 import sys, math
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
-FONTS='/home/user/best-slayer/assets/ui/fonts/'
+import os
+ROOT=os.path.abspath(os.path.join(os.path.dirname(__file__),'..','..'))+'/'
+FONTS=ROOT+'assets/ui/fonts/'
 def F(name,px): return ImageFont.truetype(FONTS+name, int(px))
-U='/home/user/best-slayer/unreal/BestSlayer/Fonts/'
+U=ROOT+'unreal/BestSlayer/Fonts/'
 def corm(px): return ImageFont.truetype(U+'Cormorant-SemiBold.ttf',int(px))
 def sans(px): return ImageFont.truetype(U+'SourceSans3-Body.ttf',int(px))
 def semi(px): return ImageFont.truetype(U+'SourceSans3-SemiBold.ttf',int(px))
@@ -103,7 +105,7 @@ def vitals(layer,cur,mx,trail,hitflash=0.0):
     for q in (1,2,3): rect(d,left+int(width*q/4),bt,1,bh,INK,0.55)
     if trail>r: rect(d,left+fill,bt,2,bh,(0,0,0),0.8)
 
-ICONS='/home/user/best-slayer/assets/ui/v3/'
+ICONS=ROOT+'assets/ui/v3/'
 def dash(layer,cooldown,secs=0,pad=False):
     d=ImageDraw.Draw(layer); px=82; x=W-70-px; y=H-24-px-22
     layer.alpha_composite(Image.open(ICONS+'slot.png').convert('RGBA').resize((px,px)),(int(x),int(y)))
@@ -181,9 +183,9 @@ def boss_bar(layer,name,shown,trail,phase,anchors,filling=False,burst=None,stagg
         frame(d,bx,by,sw,shh,1,BFRAME,0.7)
         if stun: ctext(d,W/2,top2+rowh+4,'ÉTOURDI',corm(20),(255,255,255),1,2)
 
-def banner(layer,t,s,c,lc,top=106,scale=1.0):
+def banner(layer,t,s,c,lc,top=106,scale=1.0,px=40):
     d3=ImageDraw.Draw(layer)
-    tf=corm(40*scale); sf=sans(19); tw,th=tsize(d3,t,corm(40)); sh=(tsize(d3,s,sf)[1]+4) if s else 0
+    tf=corm(px*scale); sf=sans(19); tw,th=tsize(d3,t,corm(px)); sh=(tsize(d3,s,sf)[1]+4) if s else 0
     pad=18; bh2=th+sh+2*pad; bw=max(tw+420,760)
     grad(layer,W/2-bw/2,top,bw,bh2,True,[(0,INK+(0,)),(0.25,INK+(184,)),(0.75,INK+(184,)),(1,INK+(0,))])
     rule(layer,W/2,top,bw*0.8,lc,0.75); rule(layer,W/2,top+bh2,bw*0.8,lc,0.75)
@@ -305,6 +307,26 @@ scene(im,s5).convert('RGB').save(outdir+'/emu-hud-boss-phase.png')
 def s4(L):
     vitals(L,100,100,1.0); dash(L,0.0); wave_line(L,'Prépare-toi…','0:04')
 scene(im,s4).convert('RGB').save(outdir+'/emu-hud-preparation.png')
+def shade(layer,top,w,h):
+    w+=160; grad(layer,W/2-w/2,top-5,w,h+10,True,[(0,INK+(0,)),(0.2,INK+(178,)),(0.8,INK+(178,)),(1,INK+(0,))])
+def lesson(layer,top,line):
+    # BSHudGuides::PaintLesson : 860 px au plus, 86 % de l'écran au plus, trois lignes
+    d=ImageDraw.Draw(layer); f=sans(21); rows=wrap(d,line,f,min(860,W*0.86))[:3]; shade(layer,top,860,21*1.3*len(rows))
+    for i,ln in enumerate(rows): ctext(d,W/2,top+i*21*1.3,ln,f,IVORY,0.95)
+def s6(L):
+    # K.O. en solo : le bandeau au même endroit que PaintDown (42 % de la hauteur), la leçon dessous
+    edges(L,0,0.5); vitals(L,0,100,0.0); top=H*0.42
+    banner(L,'K.O.','Retour dans 5 s  ·  Encore 2 vies',LOW,LOW,top=top,px=66)
+    lesson(L,top+164,"Un Faucheur t'a eu. Il fonce tout droit : esquive de côté, puis frappe.")
+scene(im,s6).convert('RGB').save(outdir+'/emu-hud-ko.png')
+def s7(L):
+    # Entre deux vagues : la ligne de vague, puis PaintComing (ivoire 21 px, règle 19 px sur son voile)
+    vitals(L,81,100,0.81); dash(L,0.0); d=ImageDraw.Draw(L)
+    _,th=ctext(d,W/2,24,'Vague suivante dans 6 s',corm(30),IVORY); rule(L,W/2,24+th+4,260,STEEL,0.6); y=24+th+10
+    ctext(ImageDraw.Draw(L),W/2,y,"À partir d'ici : Faucheur, Pétard",sans(21),IVORY,0.95)
+    rule_="Un Faucheur t'a eu la dernière fois. Il fonce tout droit : esquive de côté, puis frappe."
+    shade(L,y+34,tsize(ImageDraw.Draw(L),rule_,sans(19))[0],24); ctext(ImageDraw.Draw(L),W/2,y+34,rule_,sans(19),IVORY,0.9)
+scene(im,s7).convert('RGB').save(outdir+'/emu-hud-pause-nouveaux.png')
 items=[('Lame de renfort','epique',['Lance une lame boomerang de plus en éventail.','Jusqu’à 4 exemplaires.'],['ATTAQUE']),
        ('Cape du Dernier Souffle','legendaire',['Un coup mortel te laisse à 1 PV et repousse tout ; 4 s où tes coups te soignent.','Se recharge en 30 éliminations.'],[]),
        ('Œil du Chasseur','super_rare',['+20 % de chance de critique, critiques +50 % plus forts.'],['CRITIQUE'])]

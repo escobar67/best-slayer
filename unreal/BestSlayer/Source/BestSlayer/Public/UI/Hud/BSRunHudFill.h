@@ -20,6 +20,11 @@ namespace BSRunHudFill
 	BESTSLAYER_API TArray<FBSRunHudItem> Items(const TArray<FBSItemDef>& Picked, const FBSFlatJson& CardArt);
 	/** Ce que la forge a changé dans la vue : objets brûlés, dettes signées et restantes. */
 	BESTSLAYER_API void MarkForge(FBSRunHudView& View, const FBSForgeSnapshot& Forge);
+	/** Cartes prises, par exemplaires, pour la pause et l'écran de fin ; SignOf : change dès que la liste change. */
+	BESTSLAYER_API TArray<FBSMenuPicked> Cards(const TArray<FBSItemDef>& Picked, const FBSFlatJson& CardArt);
+	BESTSLAYER_API uint32 SignOf(const TArray<FBSItemDef>& Picked);
+	/** Même chose dans le menu pause : cartes brûlées. */
+	BESTSLAYER_API void MarkPause(FBSMenuRun& Out, const FBSForgeSnapshot& Forge);
 	/** Always : ressources montrées même à zéro ; bAll : toutes (fiche). */
 	BESTSLAYER_API TArray<FBSRunHudResource> Resources(const FBSWallet& Wallet, const FBSWalletConfig& Config, const TArray<FString>& Always, bool bAll);
 	/** Transformations réellement posées sur le héros (source « transfo:<id> » dans ses stats). */

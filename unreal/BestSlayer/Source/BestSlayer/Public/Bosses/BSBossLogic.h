@@ -159,6 +159,9 @@ public:
 	/** Avance d'un tick ; vrai au tick où l'Étourdi se termine. */
 	bool Tick(bool bAllowDecay = true);
 
+	/** L'équipe change : seuil × Ratio, jauge à la même part. */
+	void Rescale(float Ratio) { Threshold *= Ratio; Value *= Ratio; }
+
 	float GetValue() const { return Value; }
 	float GetThreshold() const { return Threshold; }
 	float GetBackAngleDeg() const { return BackAngleDeg; }

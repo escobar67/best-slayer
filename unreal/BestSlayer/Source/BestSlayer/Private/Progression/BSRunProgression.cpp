@@ -210,7 +210,7 @@ void FBSRunProgression::StripStats()
 int32 FBSRunProgression::AddXp(int32 Slot, int32 Amount)
 {
 	FBSPlayerProgress* P = FindPlayer(Slot);
-	if (!bRunning || !P || !P->bAlive || Amount <= 0)
+	if (!bRunning || !P || (!P->bAlive && Data->Xp.DownedShare <= 0.f) || Amount <= 0)
 	{
 		return 0;
 	}
@@ -293,6 +293,29 @@ TArray<FBSItemDef> FBSRunProgression::RollDuel(FBSPlayerProgress& P, bool bRerol
 	return Out;
 }
 
+void FBSRunProgression::Promise(int32 Slot, const FString& ItemId)
+{
+	if (FBSPlayerProgress* P = FindPlayer(Slot)) { P->Promised = ItemId; }
+}
+
+void FBSRunProgression::KeepPromise(FBSPlayerProgress& P, TArray<FBSItemDef>& Cards, const FString& MinRarity) const
+{
+	if (P.Promised.IsEmpty() || Cards.Num() == 0 || bDuelCards) { return; }
+	const FString Due = P.Promised;
+	const FBSItemDef* Card = Data->Items.Find(Due);
+	if (Card && Card->RarityRank() < FBSItemCatalog::RarityRank(MinRarity)) { return; } // offre d'un rang plus haut : elle attend la suivante
+	P.Promised = FString();
+	if (!Card || BSLootOffer::IsMaxed(*Card, P.Inventory) || Cards.ContainsByPredicate([&Due](const FBSItemDef& One) { return One.Id == Due; })) { return; }
+	// À la place de la carte de même famille, sinon de la moins rare : jamais deux fois la même famille dans une offre
+	int32 Place = 0;
+	for (int32 I = 1; I < Cards.Num(); ++I) { if (Cards[I].RarityRank() < Cards[Place].RarityRank()) { Place = I; } }
+	for (int32 I = 0; I < Cards.Num(); ++I)
+	{
+		if (!Card->Family.IsEmpty() && (Cards[I].Family == Card->Family || Cards[I].With == Card->Family)) { Place = I; }
+	}
+	Cards[Place] = *Card;
+}
+
 int32 FBSRunProgression::OpenOffer(int32 Slot, bool bBoss, int32 Level, const FString& MinRarity)
 {
 	FBSPlayerProgress* P = FindPlayer(Slot);
@@ -303,7 +326,8 @@ int32 FBSRunProgression::OpenOffer(int32 Slot, bool bBoss, int32 Level, const FS
 	FString Floor = MinRarity.IsEmpty() && bBoss ? FString(TEXT("epique")) : MinRarity;
 	const int32 Least = FMath::RoundToInt(static_cast<float>(ActiveMutators.Hook(TEXT("offer_min_rarity"), 0.0)));
 	if (!bBoss && Least > FBSItemCatalog::RarityRank(Floor)) { Floor = FBSItemCatalog::RarityId(Least); }
-	const TArray<FBSItemDef> Rolled = Roll(*P, bBoss, Floor, false, 0);
+	TArray<FBSItemDef> Rolled = Roll(*P, bBoss, Floor, false, 0);
+	KeepPromise(*P, Rolled, Floor);
 	return Rolled.Num() > 0 ? Ledger.Register(Slot, Rolled, bBoss, Level, Floor) : -1;
 }
 

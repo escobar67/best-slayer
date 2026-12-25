@@ -209,6 +209,7 @@ TArray<AActor*> ABSEnemyBase::HeroesNear(const FVector& Center, float RadiusCm) 
 void ABSEnemyBase::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (bLeftArena) { StepGone(DeltaSeconds); }
 	if (IsDead())
 	{
 		return;
@@ -232,10 +233,96 @@ void ABSEnemyBase::Tick(float DeltaSeconds)
 	}
 }
 
+void ABSEnemyBase::BeginExit(const FBSSurvivorExit& Route)
+{
+	if (IsDead() || IsLeaving() || !Route.IsOn())
+	{
+		return;
+	}
+	Exit = Route;
+	Exit.KeepPace(BSUnits::Meters(Data.Speed));
+	StrideMax = Exit.Pace;
+	ExitT = LastShiver = 0.f;
+	bStandGuard = false;
+	// L'étourdissement coupe tout ce qu'il préparait : bond, mèche, cône, fissures, deuxième attaque
+	SetPhase(EBSEnemyPhase::Stunned);
+	SetLateNow(false);
+	DropOmens();
+	DesiredVelocity = KnockbackVelocity = FVector::ZeroVector;
+	SetPhase(EBSEnemyPhase::Move); // sur ses jambes : il tremble, recule ou court
+}
+
+void ABSEnemyBase::DropOmens()
+{
+	HideOmen();
+	OnExitBegun();
+}
+
+void ABSEnemyBase::StepExit(float Dt)
+{
+	ExitT += Dt;
+	const FVector Feet = GetFeet();
+	const FVector Run = Exit.Run(ExitT, Feet);
+	if (Exit.Leaves(ExitT, Feet))
+	{
+		Leave(Exit.Gone(Feet, Run));
+		return;
+	}
+	const bool bRuns = Exit.Style == EBSExitStyle::Flee && ExitT >= Exit.StartS;
+	Face(bRuns ? Run : Exit.Away * -1.0, Dt); // il recule en regardant ce qui arrive ; un fuyard lui tourne le dos
+	if (const float Shiver = Exit.Shiver(ExitT) - LastShiver; Shiver != 0.f)
+	{
+		AddActorWorldRotation(FRotator(0.0, static_cast<double>(Shiver), 0.0));
+		LastShiver += Shiver;
+	}
+	ApplyDesiredVelocity(bRuns ? SkirtObstacles(Separate(Run)) : Run, Dt);
+	Contacts.Reset();
+	bTouchedDecor = false;
+	PrevLocation = GetActorLocation();
+	OnStep(Dt); // son corps vit encore : le Fissureur ressort de terre, la lanterne du Soigneur retombe
+}
+
+void ABSEnemyBase::ShowLeaving(const FBSSurvivorExit& Route)
+{
+	if (!IsDead() && Route.IsOn()) { Leave(Route); }
+}
+
+void ABSEnemyBase::Leave(const FBSSurvivorExit& Route)
+{
+	Exit = Route;
+	ExitT = 0.f;
+	bLeftArena = true; // hors des règles dès maintenant ; la phase ne passe jamais à « mort » : ni dépouille, ni cri, ni gerbe
+	DropOmens();
+	SetTelegraph(0.f);
+	DesiredVelocity = KnockbackVelocity = FVector::ZeroVector;
+	GetCharacterMovement()->StopMovementImmediately();
+	GetCharacterMovement()->DisableMovement();
+	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	if (Route.Style == EBSExitStyle::Flee) { GetCharacterMovement()->Velocity = Route.Away * static_cast<double>(Route.SpeedCm); } // lue par l'animation
+	GoneScale = GetActorScale3D();
+	GoneFacing = FRotator(0.0, GetActorRotation().Yaw, 0.0);
+	OnLeft.Broadcast(this);
+	SetLifeSpan(Route.MoveS + 0.1f);
+}
+
+void ABSEnemyBase::StepGone(float Dt)
+{
+	ExitT += Dt;
+	const float Size = Exit.Size(ExitT);
+	const FVector At = Exit.FeetAt(ExitT) + FVector(0.0, 0.0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+	SetActorScale3D(GoneScale * static_cast<double>(Size));
+	SetActorLocationAndRotation(At, GoneFacing + FRotator(static_cast<double>(Exit.Tilt(ExitT)), 0.0, 0.0), false, nullptr, ETeleportType::TeleportPhysics);
+}
+
 void ABSEnemyBase::StepAI(float Dt)
 {
 	++TicksAlive;
 	PhaseTime += Dt;
+	if (IsLeaving() && !IsDead())
+	{
+		StepExit(Dt);
+		return;
+	}
 	if (IsDecisionTick() || !HasTarget())
 	{
 		AcquireTarget();
@@ -268,6 +355,11 @@ void ABSEnemyBase::StepAI(float Dt)
 		if (Phase == EBSEnemyPhase::Move && Flinch.IsFlinching())
 		{
 			break; // il encaisse : ni pas, ni décision
+		}
+		if (bStandGuard)
+		{
+			Face(TargetOffset(), Dt);
+			break;
 		}
 		Desired = HasTarget() ? Think(Dt) : NoTarget(Dt);
 		break;
@@ -576,7 +668,7 @@ void ABSEnemyBase::SetTelegraph(float Amount)
 
 float ABSEnemyBase::HitHero(AActor* Hero, float Damage, float KnockbackMS, const FVector& From, bool bArea, bool bSoft, FName Tag)
 {
-	if (!Hero)
+	if (!Hero || IsLeaving())
 	{
 		return 0.f;
 	}
@@ -736,6 +828,7 @@ float ABSEnemyBase::ApplyResolvedHit(float Damage, float KnockbackMS, const FVec
 	Health -= Applied;
 	if (IsHero(Source))
 	{
+		bStandGuard = false;
 		TargetPicker.Cfg = AI.Targeting;
 		TargetPicker.RecordHit(Source->GetUniqueID(), AIClock(), Damage * Incoming);
 	}

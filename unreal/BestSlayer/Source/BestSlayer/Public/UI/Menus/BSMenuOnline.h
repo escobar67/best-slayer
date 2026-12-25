@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "UI/Menus/BSMenuBench.h"
 #include "UI/Menus/BSMenuCatalog.h"
 #include "UI/Menus/BSMenuPage.h"
 
@@ -85,6 +86,8 @@ struct FBSMenuOnlineView
 	FString Mode;
 	FString Difficulty;
 	FString Map;
+	/** Épreuves du Banc d'épreuve choisies par l'hôte. */
+	TArray<FString> Trials;
 	/** Choix jouables en ligne ; vide : tous ceux du catalogue qui ne sont pas verrouillés. */
 	TArray<FString> Modes;
 	TArray<FString> Maps;
@@ -137,7 +140,7 @@ namespace BSMenuOnline
 
 /**
  * Écran de la coop en ligne.
- * Demandes au réseau (Id « online.… ») : name (texte, vide permis), host, join (adresse), leave, hero (id), ready (0 ou 1), mode, difficulty,
+ * Demandes au réseau (Id « online.… ») : name (texte, vide permis), host, join (adresse), leave, hero (id), ready (0 ou 1), trials (« a,b »), mode, difficulty,
  * map (id), start, kick (emplacement).
  * Demandes au jeu : « copy » (texte à mettre dans le presse-papiers), « paste » (à rendre par Pasted), « close ».
  */
@@ -151,6 +154,8 @@ public:
 	const FBSMenuOnlineView& GetView() const { return View; }
 	/** Le message affiché a déjà été lu (écran rouvert) : il ne revient pas. */
 	void MarkRead() { bRead = true; }
+	void SetHearth(const FBSMenuHearth& InHearth);
+	bool IsOnBench() const { return IsOnTeam() && bBench; }
 	/** Seconde étape : le héros est choisi, l'équipe et les réglages sont à l'écran. */
 	bool IsOnTeam() const { return InLobby() && bTeam; }
 	const FBSMenuHero& CurrentHero() const { return Catalog.Heroes[HeroIndex]; }
@@ -198,6 +203,10 @@ private:
 	/** Le dernier message du réseau a été lu : une nouvelle saisie ou demande le retire. */
 	bool bRead = false;
 	bool bTeam = false;
+	/** Feuille du Banc d'épreuve ouverte par-dessus l'équipe : l'hôte coche, un invité lit. */
+	bool bBench = false;
+	/** Foyer de ce joueur : ce que les poinçons lui ouvriraient, à lui. */
+	FBSMenuHearth Hearth;
 	bool bCombos = false;
 	int32 HeroIndex = 0;
 	int32 LastHeroIndex = -1;
@@ -217,10 +226,10 @@ private:
 	/** Adresse copiée, et depuis quand. */
 	FString Copied;
 	float CopiedT = 0.f;
-	/** Invité : réglage changé par l'hôte (« la carte »), et depuis quand ; secondes de chaque ligne (mode, difficulté, carte). */
+	/** Invité : réglage changé par l'hôte (« la carte »), et depuis quand ; secondes de chaque ligne (mode, difficulté, carte, épreuves). */
 	FString Changed;
 	float ChangedT = 0.f;
-	float RowAge[3] = {100.f, 100.f, 100.f};
+	float RowAge[4] = {100.f, 100.f, 100.f, 100.f};
 	/** Avis affiché au salon depuis ce temps. */
 	float NoticeT = 0.f;
 	/** Joueur dont le retrait est demandé (0 : aucun), et depuis quand. */
@@ -259,6 +268,14 @@ private:
 	FString Setup() const;
 	TArray<const FBSMenuChoice*> Offered(const FString& Row) const;
 	const FBSMenuChoice* Chosen(const FString& Row) const;
+	FBSMenuBench Bench() const;
+	/** Le Banc se montre dans ce salon ; bOpen : ce joueur peut en ouvrir la feuille. */
+	bool HasBench() const { return !IsVersus() && Catalog.Trials.Num() > 0 && Hearth.bOn; }
+	bool CanBench() const { return HasBench() && (View.bHost ? Hearth.bWon : View.Trials.Num() > 0); }
+	void GoBench(bool bOpen);
+	void PaintBenchRow(IBSMenuCanvas& C, const FBSMenuRect& R, const FBSMenuItem* Item) const;
+	/** Lignes « mode, difficulté, carte », puis le Banc : plus serrées quand il est là. */
+	FBSMenuRect RowRect(int32 Row) const;
 	/** Débordement choisi : difficulté et carte vont avec. */
 	bool IsVersus() const;
 	FBSMenuColor SlotColor(int32 Slot) const;

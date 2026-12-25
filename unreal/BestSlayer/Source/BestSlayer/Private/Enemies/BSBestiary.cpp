@@ -696,7 +696,7 @@ void ABSGlaneur::OnPhaseEntered(EBSEnemyPhase NewPhase)
 	{
 		Brain.Spill(); // tout part avec le coup ; ses dégâts sont déjà pesés
 	}
-	else if (NewPhase == EBSEnemyPhase::Stunned)
+	else if (NewPhase == EBSEnemyPhase::Stunned && !IsLeaving())
 	{
 		SpillOut();
 	}

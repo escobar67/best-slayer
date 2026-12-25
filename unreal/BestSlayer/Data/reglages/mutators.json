@@ -380,6 +380,7 @@
   "t_derniere_chance": {
    "label": "Dernière chance",
    "desc": "Aucune vie de réserve.",
+   "desc_coop": "À terre, plus de retour tout seul : il faut qu'un allié te relève.",
    "weight": 0,
    "threat": 2,
    "scope": "players",

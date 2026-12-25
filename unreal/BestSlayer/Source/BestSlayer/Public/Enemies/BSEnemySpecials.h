@@ -43,6 +43,7 @@ protected:
 	virtual void PerformAction(const FBSEnemyIntent& Intent) override;
 	virtual void OnPhaseEntered(EBSEnemyPhase NewPhase) override;
 	virtual void OnStep(float Dt) override;
+	virtual void OnExitBegun() override { CloseFissures(); }
 	virtual void DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const override;
 
 	virtual void PerformLate(const FBSEnemyIntent& Intent) override;
@@ -90,6 +91,8 @@ private:
 	void SetBuried(bool bBuried);
 	void SlipOut();
 	void StepFissures(float Dt);
+	/** Toutes ses fissures s'éteignent, dalles comprises. */
+	void CloseFissures();
 	void Dig(EBSEnemyCue Kind, float Strength);
 	/** Repère et matière du sol visible sous lui (dalles). */
 	void DressSlabs();
@@ -122,6 +125,7 @@ protected:
 	virtual void PerformAction(const FBSEnemyIntent& Intent) override;
 	virtual void OnPhaseEntered(EBSEnemyPhase NewPhase) override;
 	virtual void OnStep(float Dt) override;
+	virtual void OnExitBegun() override { Cares.Reset(); GlowK = 0.f; }
 	virtual void DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const override;
 
 	virtual void PerformLate(const FBSEnemyIntent& Intent) override;

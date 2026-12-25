@@ -514,6 +514,16 @@ BS_TEST(FBSMatchRunTwist, "BestSlayer.MatchRun.Epreuves")
 	std::printf("  100 s de jeu : vague %d, puis vague %d sans pause ; chutes avant la défaite : %d puis %d\n", WavesPlain, WavesHard, Plain, Bare);
 	BS_EQ("dernière chance : la première chute finit la partie", Bare, 1);
 	BS_TRUE("sans elle, il restait des vies", Plain > 1);
+	{
+		// En coop il n'y a pas de vies : elle retire le retour tout seul, il faut un allié
+		FMatchRunSim Team;
+		FBSMatchChoice Choice = MatchRunChoice(4);
+		Choice.Team = EBSTeamMode::Coop;
+		Team.Begin(Choice);
+		BS_TRUE("avant : on revient après un délai", BSMatchRules::CoopRespawnSeconds(5.f, Team.Run.GetState().GetConfig()) > 0.f);
+		Team.Run.SetTwist(Hard);
+		BS_TRUE("dernière chance en coop : relève seulement", BSMatchRules::CoopRespawnSeconds(5.f, Team.Run.GetState().GetConfig()) < 0.f);
+	}
 	BS_TRUE("sans pause, les vagues arrivent plus vite", WavesHard >= WavesPlain);
 	BS_PASS;
 }

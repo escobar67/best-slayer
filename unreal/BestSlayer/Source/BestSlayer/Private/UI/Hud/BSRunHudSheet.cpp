@@ -172,8 +172,8 @@ namespace BSRunHudSheetDetail
 	/** Effet d'un objet ; brûlé, ce qu'il en reste. */
 	FString Told(const FBSRunHudItem& I)
 	{
-		if (I.IsAsh()) { return BS_TR("Brûlée : plus de bonus. Elle compte encore pour tes transformations."); }
-		return I.Burned > 0 ? (I.Burned > 1 ? BS_SAY("%d brûlées.", I.Burned) : FString(BS_TR("Une brûlée."))) + FString(TEXT(" ")) + I.Description : I.Description;
+		if (I.IsAsh()) { return BS_TR("Brûlée : ne fait plus effet. Elle compte encore pour tes transformations."); }
+		return I.Burned > 0 ? FBSMenuPicked::BurnedOf(I.Burned, I.Count) + TEXT(" ") + I.Description : I.Description;
 	}
 
 	/** Une section d'objets ; renvoie le bas. Room : bas à ne pas dépasser. */

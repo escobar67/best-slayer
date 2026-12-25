@@ -59,6 +59,8 @@ struct BESTSLAYER_API FBSPlayerProgress
 	int32 PityMisses = 0;
 	/** Débordement : offres de suite sans carte spéciale libre. */
 	int32 SpecialMisses = 0;
+	/** Carte promise par le Foyer, due à sa première offre qui peut la porter ; vide : rien n'est dû. */
+	FString Promised;
 	/** Stats du héros, tenues par son kit ; nullptr tant qu'il n'est pas branché (AttachStats). */
 	FBSHeroStats* Stats = nullptr;
 };
@@ -125,6 +127,9 @@ public:
 	 * endroit qu'elles : jamais « deux fois plus fragile » par malchance. Mode vide : les mutateurs en place ne sont pas retirés.
 	 */
 	void AddTrials(const TArray<FString>& Trials, uint64 Seed, const FString& Mode);
+
+	/** Le Foyer doit cette carte au joueur : sa première offre la contient, sans rien changer aux tirages. Vide : rien. */
+	void Promise(int32 Slot, const FString& ItemId);
 
 	/** Inscrit un joueur (emplacement 1 à 10) ; faux si l'emplacement est pris ou invalide. */
 	bool AddPlayer(int32 Slot, const FString& HeroId);
@@ -205,6 +210,7 @@ private:
 	FBSOfferLedger Ledger;
 	FBSRerollState Rerolls;
 	FBSMutatorSet ActiveMutators;
+	void KeepPromise(FBSPlayerProgress& P, TArray<FBSItemDef>& Cards, const FString& MinRarity) const;
 	TArray<FString> LockedCards;
 	TArray<FString> LockedMutators;
 	bool bRunning = false;

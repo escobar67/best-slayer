@@ -97,6 +97,10 @@
 		"boss.orb_impact": "boss_projectile_impact",
 		"boss.vocal": "@vocal",
 		"boss.spawn": "boss_spawn",
+		"exit.flee": "enemy_faucheur_voc + severe_envol",
+		"exit.blast": "breche_shockwave + demain_saut",
+		"exit.magnet": "boss_grappin_plante + rec_etincelles",
+		"exit.rift": "demain_retour",
 		"contremaitre.hook_planted": "boss_grappin_plante",
 		"contremaitre.ram_start": "boss_charge_depart",
 		"contremaitre.leap_whistle": "crachat_chute",
@@ -235,78 +239,6 @@
 				"files": ["ue_soigneur_telegraph_1.wav", "ue_soigneur_telegraph_2.wav"],
 				"_doc": "Le Soigneur n'attaque pas : annonce de soin en P2, sans atténuation du mix, sous toutes les annonces d'attaque (4 dB plus bas que la plus discrète ; il perce la musique, car le tuer d'abord est la bonne réponse). Pas de délai minimal : il vaudrait pour tous les Soigneurs à la fois."
 			},
-			"soigneur_soin": {
-				"pitch_var": 0.05,
-				"volume_db": -16.0,
-				"bus": "Effets",
-				"priority": 2,
-				"files": ["ue_soigneur_soin_1.wav", "ue_soigneur_soin_2.wav"],
-				"_doc": "Soin : sous toutes les annonces d'attaque, Pétard (-32) et Fissureur compris (-33 effectif) (S37)."
-			},
-			"enemy_soigneur_voc": {
-				"pitch_var": 0.06,
-				"volume_db": -12.0,
-				"bus": "Effets",
-				"priority": 3,
-				"files": ["ue_soigneur_voc_1.wav", "ue_soigneur_voc_2.wav", "ue_soigneur_voc_3.wav"]
-			},
-			"enemy_soigneur_death": {
-				"pitch_var": 0.05,
-				"volume_db": -9.0,
-				"bus": "Effets",
-				"priority": 3,
-				"files": ["ue_soigneur_death_1.wav", "ue_soigneur_death_2.wav"]
-			},
-			"imp_soigneur_claque": {
-				"pitch_var": 0.09,
-				"volume_db": -15.0,
-				"bus": "Effets",
-				"priority": 4,
-				"files": ["ue_soigneur_hit_1.wav", "ue_soigneur_hit_2.wav", "ue_soigneur_hit_3.wav"]
-			},
-			"imp_soigneur_masse": {
-				"pitch_var": 0.09,
-				"volume_db": -16.0,
-				"bus": "Effets",
-				"priority": 4,
-				"files": ["ue_soigneur_body_1.wav", "ue_soigneur_body_2.wav", "ue_soigneur_body_3.wav"]
-			},
-			"telegraph_volant": {
-				"pitch_var": 0.05,
-				"volume_db": -1.0,
-				"bus": "Effets",
-				"priority": 1,
-				"files": ["ue_volant_telegraph_1.wav", "ue_volant_telegraph_2.wav"],
-				"duck": "boss"
-			},
-			"enemy_volant_voc": {
-				"pitch_var": 0.07,
-				"volume_db": -7.0,
-				"bus": "Effets",
-				"priority": 3,
-				"files": ["ue_volant_voc_1.wav", "ue_volant_voc_2.wav", "ue_volant_voc_3.wav"]
-			},
-			"enemy_volant_death": {
-				"pitch_var": 0.05,
-				"volume_db": -9.0,
-				"bus": "Effets",
-				"priority": 3,
-				"files": ["ue_volant_death_1.wav", "ue_volant_death_2.wav"]
-			},
-			"imp_volant_claque": {
-				"pitch_var": 0.09,
-				"volume_db": -12.0,
-				"bus": "Effets",
-				"priority": 4,
-				"files": ["ue_volant_hit_1.wav", "ue_volant_hit_2.wav", "ue_volant_hit_3.wav"]
-			},
-			"imp_volant_masse": {
-				"pitch_var": 0.09,
-				"volume_db": -15.0,
-				"bus": "Effets",
-				"priority": 4,
-				"files": ["ue_volant_body_1.wav", "ue_volant_body_2.wav", "ue_volant_body_3.wav"]
-			},
 			"boss_impact_mere_crachat_quiet": {
 				"_doc": "Obus suivants de la salve du mortier (rang > 0) : attaques courtes et claires des prises d'impact, sans compression latérale : des impacts distincts, pas un seul coup (S31).",
 				"volume_db": -8.0,
@@ -323,14 +255,6 @@
 				"bus": "Effets",
 				"priority": 3,
 				"files": ["ue_reflect_1.wav", "ue_reflect_2.wav", "ue_reflect_3.wav"]
-			},
-			"volant_pique": {
-				"_doc": "Piqué du Volant : battement d'ailes qui fend l'air, au lieu du dash du héros (audio.json).",
-				"pitch_var": 0.05,
-				"volume_db": -9.0,
-				"bus": "Effets",
-				"priority": 2,
-				"files": ["ue_volant_pique_1.wav", "ue_volant_pique_2.wav"]
 			},
 			"volant_impact": {
 				"_doc": "Impact du piqué : choc de carapace sur un coup sourd, au lieu de breche_plunge (audio.json).",

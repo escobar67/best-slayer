@@ -190,8 +190,7 @@ void ABSFissureur::OnPhaseEntered(EBSEnemyPhase NewPhase)
 		break;
 	case EBSEnemyPhase::Dead:
 		SetBuried(false);
-		Fissures.Reset(); // ses fissures s'éteignent avec lui ; Die retire l'annonce
-		DrawSlabs();
+		CloseFissures(); // elles s'éteignent avec lui ; Die retire l'annonce
 		break;
 	default:
 		SetBuried(false);
@@ -205,6 +204,19 @@ void ABSFissureur::OnPhaseEntered(EBSEnemyPhase NewPhase)
 		}
 		break;
 	}
+}
+
+void ABSFissureur::CloseFissures()
+{
+	BSFissureRules::Quit(Fissures, [this](const FOpenFissure& Open)
+	{
+		FBSEnemyCue Cue;
+		Cue.Kind = EBSEnemyCue::FissureEnd;
+		Cue.At = Open.Zone.Origin;
+		Cue.Zone = Open.Seed;
+		SendCue(Cue);
+	});
+	DrawSlabs();
 }
 
 void ABSFissureur::SetBuried(bool bBuried)
@@ -337,9 +349,10 @@ void ABSFissureur::DressSlabs()
 
 void ABSFissureur::DrawSlabs()
 {
-	if (Fissures.Num() == 0)
+	const BSFissureRules::ESlabs Now = BSFissureRules::Slabs(Fissures.Num(), SlabVertices);
+	if (Now != BSFissureRules::ESlabs::Draw)
 	{
-		if (SlabVertices > 0)
+		if (Now == BSFissureRules::ESlabs::Wipe)
 		{
 			Slabs->ClearAllMeshSections();
 			SlabVertices = 0;

@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Enemies/BSBestiaryMeet.h"
+#include "Enemies/BSSurvivorExit.h"
 #include "Engine/StaticMesh.h"
 #include "Hub/BSForgeRemote.h"
 #include "Hero/Common/BSHeroStats.h"
@@ -62,6 +63,8 @@ struct BESTSLAYER_API FBSNetMate
 	/** Retour automatique dans (s) ; −1 : aucun. */
 	float Seconds = -1.f;
 	float Revive = 0.f;
+	/** À terre : ce qui l'a mis au sol (« tireur »). */
+	FString Foe;
 };
 
 /** Bannière envoyée par l'hôte. */
@@ -261,6 +264,10 @@ public:
 	virtual void SpawnReplica(int32 Id, const FBSNetEvent& Create, bool bLive) override;
 	virtual void RemoveReplica(int32 Id, bool bDying) override;
 	virtual void KillReplica(int32 Id, int32 Killer, EBSNetKill How) override;
+	/** Un survivant cède l'arène au boss : sa sortie, jouée ici, sans mort. */
+	void ShowLeaver(ABSEnemyBase& Leaver, EBSExitStyle Style);
+	/** Départ des survivants devant ce boss (bosses.json > retreat, lu une fois). */
+	FBSExitTuning RetreatFor(const ABSBossBase& Boss);
 	virtual void PlaceReplica(int32 Id, const FVector& Pos, double Yaw, const FVector& Vel) override;
 	virtual void UpdateReplica(int32 Id, float HpRatio, int32 State) override;
 	virtual void MoveProp(const FBSNetPropState& State) override;
@@ -370,6 +377,8 @@ private:
 	TUniquePtr<FBSNetHeroPredictor> Predictor;
 	TArray<TUniquePtr<FPuppet>> Puppets;
 	TArray<FCopy> Copies;
+	/** `bosses.json` aplati, lu au premier survivant qui s'en va : une vague entière part dans la même seconde. */
+	TSharedPtr<FBSFlatJson> ExitRules;
 	/** Butin ramassé, qui finit de disparaître. */
 	TArray<TWeakObjectPtr<ABSGroundPickup>> Leaving;
 	FBSNetZoneBoard Zones;

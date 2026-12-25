@@ -37,6 +37,10 @@ struct FBSMenuLoadCard
 	/** Première astuce (1 à TipCount) : hasard d'affichage, choisi par l'appelant. */
 	int32 FirstTip = 1;
 	bool bReduceMotion = false;
+	/** Départ vers une partie à vagues : la leçon de LastFoe y a sa place, pas au retour à l'accueil. */
+	bool bRun = false;
+	/** Ce qui a fini la dernière partie perdue (« tireur ») : sa leçon passe avant les astuces. Vide : astuces seules. */
+	FString LastFoe;
 };
 
 /**
@@ -100,6 +104,8 @@ namespace BSMenuLoading
 	/** Arpenteur, Bourdon, Glaneur : une astuce chacun, à la suite. */
 	constexpr int32 FoeTip = 12;
 	constexpr int32 LastTip = 14;
+	/** La leçon de Card.LastFoe, rendue par FBSMenuPassage::Tip à la place de la première astuce. */
+	constexpr int32 FoeLesson = 100;
 	/** Ligne d'une astuce ; Kind : « tip » (le conseil) ou « quip » (la petite phrase). */
 	BESTSLAYER_API FString TipLine(const FBSMenuTexts& Texts, const TCHAR* Kind, int32 No);
 	/** Astuce à montrer d'abord, tirée par Roll : une qui se lit en un coup d'œil, l'écran peut ne durer que MinShowS. */

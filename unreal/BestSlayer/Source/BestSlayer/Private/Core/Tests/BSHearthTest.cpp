@@ -189,7 +189,7 @@ BS_TEST(FBSHearthRushed, "BestSlayer.Foyer.UneVraiePartieLEmporte")
 	int32 First = 0;
 	for (int32 I = 0; I < 20; ++I) { First += Sum(P.Play(EBSMatchResult::Lost, Lost("tireur", 2))); }
 	std::printf("  20 morts en vague 2 depuis un profil neuf : %d braises, %d paliers\n", First, P.Opened());
-	BS_TRUE("les huit premières chutes d'un débutant paient, puis plus rien", First <= 9 && P.Opened() <= 9);
+	BS_TRUE("les huit premières chutes d'un débutant paient, puis plus rien", First <= 9 && P.Opened() <= 9 + 1); // + 1 : la carte de survie tendue à la troisième chute, une seule fois
 	const FBSHearthReport Cold = P.Play(EBSMatchResult::Lost, Lost("tireur", 2));
 	std::printf("  puis l'écran demande de tenir %d vagues\n", Cold.WavesShort);
 	BS_TRUE("et l'écran sait combien de vagues tenir", Cold.Embers.empty() && Cold.WavesShort == 4);
@@ -538,6 +538,74 @@ BS_TEST(FBSHearthWear, "BestSlayer.Foyer.ApparencesEtTitres")
 	BS_TRUE("la même se retire", BSHearth::WornColors("lueur", P.Store.Get(), Cfg.Hearth).empty());
 	P.Play(EBSMatchResult::Lost, Lost("faucheur"));
 	BS_TRUE("et ne revient pas toute seule", BSHearth::WornColors("lueur", P.Store.Get(), Cfg.Hearth).empty());
+	BS_PASS;
+}
+
+BS_TEST(FBSHearthRelief, "BestSlayer.Foyer.CarteDeSurvieALaTroisiemeChute")
+{
+	FPlayer P;
+	const auto Has = [&P]() { return BSHearth::Owns("carte", "vampirisme_rouille", P.Store.Get()); };
+	P.Play(EBSMatchResult::Lost, Lost("faucheur", 3));
+	P.Play(EBSMatchResult::Lost, Lost("tireur", 4));
+	BS_TRUE("deux chutes : rien encore", !Has());
+	const FBSHearthReport R = P.Play(EBSMatchResult::Lost, Lost("tank", 4));
+	bool bTold = false;
+	for (const FBSHearthPiece& X : R.Lit) { bTold = bTold || X.Target == "vampirisme_rouille"; }
+	BS_TRUE("troisième chute : la carte de survie s'ouvre et le bilan la montre", Has() && bTold);
+	const auto Due = [&P]() { return BSHearth::Promised(P.Store.Get()); };
+	BS_TRUE("et elle est due à la prochaine offre", Due() == "vampirisme_rouille");
+	const int32 Rank = BSHearth::PromiseRank(Due(), P.Store.HearthData());
+	BS_TRUE("la même chez l'hôte d'une partie à plusieurs", Rank > 0 && BSHearth::PromiseAt(Rank, P.Store.HearthData()) == Due());
+	BS_TRUE("rien de promis, ou un rang inconnu : rien", BSHearth::PromiseRank("", P.Store.HearthData()) == 0 && BSHearth::PromiseAt(0, P.Store.HearthData()).empty() && BSHearth::PromiseAt(200, P.Store.HearthData()).empty());
+	P.Store.KeepPromise("lame_aiguisee");
+	BS_FALSE("une autre carte montrée ne la solde pas", Due().empty());
+	P.Store.KeepPromise("vampirisme_rouille");
+	BS_TRUE("montrée une fois, elle n'est plus due", Due().empty() && Has());
+	BS_TRUE("la Veilleuse dit pourquoi", P.Line().find("vainqueur") != std::string::npos);
+	const int32 Before = P.Opened();
+	const FBSHearthReport Next = P.Play(EBSMatchResult::Lost, Lost("tank", 1));
+	int32 Again = 0;
+	for (const FBSHearthPiece& X : Next.Lit) { Again += X.Target == "vampirisme_rouille" ? 1 : 0; }
+	BS_TRUE("une seule fois", Again == 0 && P.Opened() >= Before);
+	for (int32 I = 0; I < 3; ++I) { P.Play(EBSMatchResult::Won, Lost("", 20)); }
+	BS_TRUE("la première victoire ouvre la carte suivante, pas rien", BSHearth::Owns("carte", "vitalite_epique", P.Store.Get()));
+	BS_PASS;
+}
+
+BS_TEST(FBSHearthTeamXp, "BestSlayer.Foyer.CoopXpATerreEtJumeau")
+{
+	const FBSProgressionData& Data = GameData();
+	FBSXpReceiver Up, Down;
+	Up.bAlive = true;
+	Down.bAlive = false;
+	Down.At = FVector(9000, 0, 0);
+	const TArray<int32> Now = Data.Xp.Shares(0, {Up, Down, Up}, 10);
+	BS_TRUE("à terre : la moitié, même loin ; les autres : tout", Now[0] == 10 && Now[1] == 5 && Now[2] == 10);
+	FBSXpCurve Old = Data.Xp;
+	Old.DownedShare = 0.f;
+	BS_EQ("avant : rien", Old.Shares(0, {Up, Down}, 10)[1], 0);
+	FBSRunProgression Run(Data);
+	Run.Begin(11, TEXT("complete"));
+	Run.AddPlayer(1, TEXT("fantassin"));
+	Run.AddPlayer(2, TEXT("severe"));
+	Run.SetAlive(2, false);
+	Run.AddXp(2, 3);
+	BS_EQ("l'XP arrive bien au joueur à terre", Run.Player(2)->Xp, 3);
+
+	// Double Boss : le premier vaincu rapporte tout de suite, moins que la récompense du second
+	const auto Worth = [&Run](const TCHAR* Source, int32& Gold, int32& Ferrite)
+	{
+		Gold = Ferrite = 0;
+		for (const FBSResourceAmount& R : Run.RollDrops(1, Source, 10)) { (R.Id == TEXT("gold") ? Gold : Ferrite) += R.Id == TEXT("gold") || R.Id == TEXT("ferrite") ? R.Amount : 0; }
+	};
+	int32 TwinGold = 0, TwinIron = 0, EliteGold = 0, EliteIron = 0, BossGold = 0, BossIron = 0;
+	Worth(TEXT("twin"), TwinGold, TwinIron);
+	Worth(TEXT("elite"), EliteGold, EliteIron);
+	Worth(TEXT("boss"), BossGold, BossIron);
+	std::printf("  premier jumeau : %d or et %d ferrite ; une Élite : %d et %d ; un boss : %d\n", TwinGold, TwinIron, EliteGold, EliteIron, BossGold);
+	BS_TRUE("le premier jumeau vaut deux Élites", TwinGold > EliteGold && TwinIron == 2);
+	BS_TRUE("moins qu'un boss", TwinGold < BossGold);
+	BS_TRUE("sans réglage, rien", !FBSDropTables().Has(TEXT("twin")));
 	BS_PASS;
 }
 

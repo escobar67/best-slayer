@@ -454,15 +454,6 @@ msgstr "Card rerolls"
 msgid "Graine"
 msgstr "Seed"
 
-msgid "Brûlée : plus de bonus. Elle compte encore pour tes transformations."
-msgstr "Burned: its bonuses are gone, but it still counts toward your transformations."
-
-msgid "%d brûlées."
-msgstr "%d burned."
-
-msgid "Une brûlée."
-msgstr "One burned."
-
 msgid "Augments"
 msgstr "Augments"
 

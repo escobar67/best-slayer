@@ -96,6 +96,9 @@ namespace BSMenuPauseDetail
 		return Count > 1 ? Name + FString(TEXT(" ×")) + FString::FromInt(Count) : Name;
 	}
 
+	/** Carte dont tous les exemplaires ont brûlé : la cendre remplace la couleur de rareté. */
+	const FBSMenuColor AshTint = FBSMenuColor::Hex(0x9A8F88u);
+
 	const FString& EmblemOf(const FBSMenuCatalog& Catalog, const FBSMenuPicked& P)
 	{
 		return P.Emblem.IsEmpty() ? Catalog.CardFallback : P.Emblem;
@@ -210,10 +213,10 @@ void FBSMenuPause::BuildTiles()
 			if (P.bAugment != bAugment) { continue; }
 			FTile Tile;
 			Tile.Name = P.Name;
-			Tile.Effect = P.Description;
+			Tile.Effect = P.Told();
 			Tile.Emblem = EmblemOf(Catalog, P);
 			Tile.Kind = BSMenuRarity::Name(P.Rarity) + FString(TEXT("  ·  ")) + (bAugment ? BS_TR("Augment") : BS_TR("Objet"));
-			Tile.Tint = BSMenuRarity::Color(P.Rarity);
+			Tile.Tint = P.IsAsh() ? AshTint : BSMenuRarity::Color(P.Rarity);
 			Tile.Count = P.Count;
 			Put(Tile);
 		}
@@ -692,14 +695,14 @@ void FBSMenuPause::PaintSheet(IBSMenuCanvas& C, const FBSMenuHero& H, float X, f
 	{
 		const FBSMenuPicked& P = *Augments[I];
 		const FBSMenuRect R{X + (ColW + 20.f) * static_cast<float>(I % 2), Head + 22.f + AugH * static_cast<float>(I / 2), ColW, AugH - 12.f};
-		const FBSMenuColor Tint = BSMenuRarity::Color(P.Rarity);
+		const FBSMenuColor Tint = P.IsAsh() ? AshTint : BSMenuRarity::Color(P.Rarity);
 		BSMenuDraw::Panel(C, R, Tint.WithA(0.95f), 0.55f);
 		const FBSMenuRect Icon{R.X + 18.f, R.Y + (R.H - 72.f) * 0.5f, 72.f, 72.f};
-		C.Image(EmblemOf(Catalog, P), Icon, {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{});
+		C.Image(EmblemOf(Catalog, P), Icon, {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{}.WithA(P.IsAsh() ? 0.35f : 1.f));
 		const float TX = Icon.Right() + 18.f;
 		const FString Title = Titled(P.Name, P.Count);
 		C.TextFit(TX, R.Y + 37.f, R.Right() - 18.f - TX, Title, BSMenuDraw::Strong(22.f, Tint), 18.f);
-		C.Paragraph(TX, R.Y + 65.f, R.Right() - 18.f - TX, P.Description, BSMenuDraw::Body(18.f, Soft), 24.f, bNarrow ? 3 : 2);
+		C.Paragraph(TX, R.Y + 65.f, R.Right() - 18.f - TX, P.Told(), BSMenuDraw::Body(18.f, Soft), 24.f, bNarrow ? 3 : 2);
 	}
 	Head += Augments.Num() > 0 ? 52.f + AugH * static_cast<float>((Augments.Num() + 1) / 2) : 90.f;
 	BSMenuDraw::Section(C, X, Head, W, Objects.Num() > 0 ? T(TEXT("pause.sheet.items")) + FString(TEXT(" · ")) + FString::FromInt(TotalOf(false)) : T(TEXT("pause.sheet.items")));
@@ -711,18 +714,18 @@ void FBSMenuPause::PaintSheet(IBSMenuCanvas& C, const FBSMenuHero& H, float X, f
 	{
 		const FBSMenuPicked& P = *Objects[I];
 		const FBSMenuRect R{X + (ColW + 20.f) * static_cast<float>(I % 2), Head + 16.f + ObjH * static_cast<float>(I / 2), ColW, ObjH - 8.f};
-		const FBSMenuColor Tint = BSMenuRarity::Color(P.Rarity);
+		const FBSMenuColor Tint = P.IsAsh() ? AshTint : BSMenuRarity::Color(P.Rarity);
 		const FBSMenuRect Icon{R.X, R.Y, 58.f, 58.f};
 		C.Box(R, InkGround.WithA(0.78f));
 		C.Box(Icon, InkGround.WithA(0.8f));
 		C.Gradient(Icon, false, {{0.f, Tint.WithA(0.04f)}, {1.f, Tint.WithA(0.26f)}});
-		C.Image(EmblemOf(Catalog, P), Icon.Grow(-4.f), {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{});
+		C.Image(EmblemOf(Catalog, P), Icon.Grow(-4.f), {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{}.WithA(P.IsAsh() ? 0.35f : 1.f));
 		C.Frame(Icon, 1.f, Tint.WithA(0.55f));
 		C.Box({Icon.X, Icon.Bottom() - 3.f, Icon.W, 3.f}, Tint);
 		const float TX = Icon.Right() + 14.f;
 		const FString Title = Titled(P.Name, P.Count);
 		C.TextFit(TX, R.Y + 23.f, R.Right() - 10.f - TX, Title, BSMenuDraw::Strong(21.f, Tint), 18.f);
-		C.Paragraph(TX, R.Y + 48.f, R.Right() - 10.f - TX, P.Description, BSMenuDraw::Body(18.f, Soft), 23.f, bNarrow ? 2 : 1);
+		C.Paragraph(TX, R.Y + 48.f, R.Right() - 10.f - TX, P.Told(), BSMenuDraw::Body(18.f, Soft), 23.f, bNarrow ? 2 : 1);
 	}
 	Head += Objects.Num() > 0 ? 54.f + ObjH * static_cast<float>((Objects.Num() + 1) / 2) : 90.f;
 	PaintNotes(C, X, Head, W);
