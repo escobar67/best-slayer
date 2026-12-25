@@ -1693,9 +1693,9 @@ void FBSNetHostWorld::PublishMatch(int64 Tick)
 		SeenToast = Toast.Serial;
 		if (Toast.bBig && !Toast.bPersonal)
 		{
-			FBSNetWhisper Team;
-			Team.Rank = static_cast<int32>(Toast.Kind);
-			Whisper(Team, Toast.Title, Toast.Sub, Toast.Color, static_cast<float>(Toast.LifeS));
+			FBSNetWhisper ToAll;
+			ToAll.Rank = static_cast<int32>(Toast.Kind);
+			Whisper(ToAll, Toast.Title, Toast.Sub, Toast.Color, static_cast<float>(Toast.LifeS));
 		}
 	}
 }
