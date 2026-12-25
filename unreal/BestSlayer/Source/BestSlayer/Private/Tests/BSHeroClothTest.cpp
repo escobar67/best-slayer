@@ -481,6 +481,25 @@ BS_TEST(FBSHeroClothHeavyRunTest, "BestSlayer.HeroCloth.CourseLourde")
 	BS_PASS;
 }
 
+BS_TEST(FBSHeroClothWideTest, "BestSlayer.HeroCloth.LargeurDeLaCape")
+{
+	// Vue de dos en permanence : dans la foulée, la cape du Fantassin garde sa largeur au lieu de se tasser sous l'épaule
+	FClothPlay Play(TEXT("fantassin"));
+	Play.Go(TEXT("repos"), 0.6, 60.0, 0.0);
+	Play.Go(TEXT("course"), 1.0, 60.0, 7.0);
+	double Narrowest = 1.0;
+	for (int32 F = 0; F < 60; ++F)
+	{
+		Play.Go(TEXT("course"), 1.0 / 60.0, 60.0, 7.0);
+		double Left = -1.0, Right = 1.0;
+		for (const FVector& Tip : Play.Tips()) { Left = FMath::Max(Left, Tip.X); Right = FMath::Min(Right, Tip.X); }
+		Narrowest = FMath::Min(Narrowest, Left - Right);
+	}
+	// Les bouts d'os sont en retrait des bords : 27 cm entre eux font plus de 33 cm de tissu (mesuré sur le modèle, cloth-preview)
+	BS_TRUE("27 cm au moins entre les bouts des deux bords", Narrowest > 0.27);
+	BS_PASS;
+}
+
 BS_TEST(FBSHeroClothTurnTest, "BestSlayer.HeroCloth.Virage")
 {
 	for (const TCHAR* Id : ClothHeroes)

@@ -73,6 +73,10 @@ struct BESTSLAYER_API FBSHeroClothConfig
 	float Follow = 1.f;
 	/** Part d'un virage que l'étoffe fait avec le héros ; le reste l'ouvre vers l'extérieur. */
 	float TurnShare = 0.f;
+	/** Tenue de la nappe : 1, elle garde la largeur et les plis de sa coupe, face au dos du héros ; 0, chaque chaîne pend seule. */
+	float Hold = 0.f;
+	/** Largeur en plus à l'ourlet, en part de la coupe : la cape s'ouvre vers le bas. */
+	float Fan = 0.f;
 	float TeleportM = 2.5f;
 
 	void Load(const FBSFlatJson& File, const FString& HeroId);
@@ -114,6 +118,9 @@ private:
 		FVector Along = FVector::ZeroVector;
 		/** Même direction, dans le repère du modèle debout. */
 		FVector Hang = FVector::ZeroVector;
+		/** Bout de l'os sur la coupe, depuis le milieu des attaches de la nappe (m), et rotation de l'os au repos (modèle). */
+		FVector Spot = FVector::ZeroVector;
+		FBSPoseQuat Stand;
 		double LengthM = 0.0;
 		double Stiffness = 0.0;
 	};
@@ -166,8 +173,8 @@ private:
 	void Constrain();
 	/** Direction de l'os J ramenée dans ses bornes : arrière, avant et côtés du héros. */
 	FVector Bound(const FChain& Chain, int32 J, const FVector& Dir) const;
-	/** Sort les os du corps et du sol sans changer leur longueur. */
-	void Settle(TArray<FVector>& P, double GroundZ) const;
+	/** Sort les os d'une chaîne du corps et du sol sans changer leur longueur. */
+	void Settle(const FChain& Chain, TArray<FVector>& P, double GroundZ) const;
 	/** Déplacement qui sort P du corps ; nul s'il est dehors. */
 	FVector PushOut(const FVector& P, int32 I, int32 J) const;
 	FVector NormalAt(const FChain& Chain, int32 J) const;
@@ -202,6 +209,8 @@ private:
 	FVector LastPos = FVector::ZeroVector;
 	/** Orientation du héros et sa droite (monde) ; part de son virage faite à chaque pas (radians). */
 	FBSPoseQuat Heading;
+	/** Pose moyenne du buste : son angle avec le héros (rad). */
+	double Stance = 0.0;
 	FVector Side = FVector(0.0, 1.0, 0.0);
 	double SpinStep = 0.0;
 	bool bWarming = false;
