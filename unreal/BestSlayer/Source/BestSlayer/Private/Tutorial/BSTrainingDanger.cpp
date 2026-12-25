@@ -83,15 +83,15 @@ void FBSTrainingDanger::PaintUnder(IBSMenuCanvas& C, const FBSMenuEnv& Env) cons
 	const float Rad = HurtTurn * FullTurn / 360.f;
 	const auto Side = [this, Low, Hit](float SideFacing) { const float Facing = bAround ? 0.7f : SideFacing; return FMath::Clamp(FMath::Max(Low, Hit * FMath::Max(Facing, 0.f)), 0.f, 1.f); };
 	const float D = H * 0.17f;
-	const FBSMenuColor Off = Melee.WithA(0.f);
+	const FBSMenuColor Shift = Melee.WithA(0.f);
 	const float Right = Side(FMath::Sin(Rad));
 	const float Left = Side(-FMath::Sin(Rad));
 	const float Front = Side(FMath::Cos(Rad));
 	const float Back = Side(-FMath::Cos(Rad));
-	if (Left > 0.01f) { C.Gradient({0.f, 0.f, D, H}, true, {{0.f, Melee.WithA(0.62f * Left)}, {1.f, Off}}); }
-	if (Right > 0.01f) { C.Gradient({W - D, 0.f, D, H}, true, {{0.f, Off}, {1.f, Melee.WithA(0.62f * Right)}}); }
-	if (Front > 0.01f) { C.Gradient({0.f, 0.f, W, D * 0.7f}, false, {{0.f, Melee.WithA(0.62f * Front)}, {1.f, Off}}); }
-	if (Back > 0.01f) { C.Gradient({0.f, H - D * 0.7f, W, D * 0.7f}, false, {{0.f, Off}, {1.f, Melee.WithA(0.62f * Back)}}); }
+	if (Left > 0.01f) { C.Gradient({0.f, 0.f, D, H}, true, {{0.f, Melee.WithA(0.62f * Left)}, {1.f, Shift}}); }
+	if (Right > 0.01f) { C.Gradient({W - D, 0.f, D, H}, true, {{0.f, Shift}, {1.f, Melee.WithA(0.62f * Right)}}); }
+	if (Front > 0.01f) { C.Gradient({0.f, 0.f, W, D * 0.7f}, false, {{0.f, Melee.WithA(0.62f * Front)}, {1.f, Shift}}); }
+	if (Back > 0.01f) { C.Gradient({0.f, H - D * 0.7f, W, D * 0.7f}, false, {{0.f, Shift}, {1.f, Melee.WithA(0.62f * Back)}}); }
 	if (Bands > 0.001f)
 	{
 		const float Tall = Show.BandPx * (Env.bReduceMotion ? 1.f : BSMenuDraw::Ease(Bands, 0.f, 1.f));
