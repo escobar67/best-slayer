@@ -62,7 +62,7 @@ BS_TEST(FBSCharacterRimTest, "BestSlayer.Horde.Contour.SuitLaCameraPartout")
 			BS_TRUE("Le contour reste plus fort que le visage", FMath::Max(Left, Right) > 1.5f * Face);
 			const float DarkFace = Rim.LuxOn(BSRimTestKit::Turned(Look + 180.f), Look, true);
 			BS_TRUE("Un corps sombre reçoit au moins deux fois la lumière de face d'un os clair", DarkFace > 2.f * Face);
-			BS_NEAR("Sans changer le bord d'où vient le contour", Rim.LuxOn(BSRimTestKit::Turned(Look - 80.f), Look, true), Right, 0.01f);
+			BS_NEAR("Sans changer le bord d'où vient le contour", Rim.LuxOn(BSRimTestKit::Turned(Look + 80.f), Look, true), Left, 0.01f);
 			BS_NEAR("Même lumière dans tous les sens", Rim.LuxOn(BSRimTestKit::Turned(Look + 280.f), Look), Edge, 0.01f);
 		}
 	}
