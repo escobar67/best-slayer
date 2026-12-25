@@ -166,7 +166,7 @@ void FBSTutorialOverlay::PaintPlate(IBSMenuCanvas& C) const
 	}
 	const FBSMenuTextStyle Small = BSMenuDraw::Body(20.f, Soft);
 	const FBSMenuRect R{36.f, 32.f, W, 122.f + (Where.Num() > 0 ? 8.f + 30.f * static_cast<float>(Where.Num()) : 0.f)};
-	BSMenuDraw::Panel(C, R, Tint, 0.76f);
+	BSMenuDraw::Panel(C, R, Tint, 0.92f, EBSMatter::Wood);
 	const float Glow = bFlash ? FMath::Clamp(1.f - FlashAge / 0.6f, 0.f, 1.f) : 0.f;
 	if (Glow > 0.f && !Env.bReduceMotion)
 	{
@@ -520,7 +520,7 @@ void FBSTutorialEnd::OnPaint(IBSMenuCanvas& C) const
 		}
 		X = Face.Right() + 44.f;
 	}
-	// Les actions apprises, chacune avec le cran de sa leçon : ils s'allument l'un après l'autre
+	// Les actions apprises, chacune cochée à la couleur de sa leçon : les coches s'allument l'une après l'autre
 	const TArray<FBSTutorialGoal>& Goals = Model.GetGoals();
 	const int32 Rows = FMath::Max((Goals.Num() + 1) / 2, 1);
 	const float ColW = (R.Right() - 56.f - X) * 0.5f;
@@ -531,9 +531,9 @@ void FBSTutorialEnd::OnPaint(IBSMenuCanvas& C) const
 		const float In = Env.bReduceMotion ? 1.f : BSMenuDraw::Ease(Time, 0.15f + 0.06f * static_cast<float>(I), 0.25f);
 		const float Cx = X + ColW * static_cast<float>(I / Rows);
 		const float Y = Face.Y + 250.f / static_cast<float>(Rows) * static_cast<float>(I % Rows);
-		C.Box({Cx, Y + 10.f, 6.f, 30.f}, Tint.WithA(0.2f + 0.75f * In));
-		if (In > 0.f && In < 1.f) { C.Glow({Cx, Y + 10.f, 6.f, 30.f}, 14.f, Tint.WithA(0.7f * (1.f - In))); }
-		C.TextFit(Cx + 20.f, Y + 33.f, ColW - 36.f, Texts.Get(Goals[I].Label), BSMenuDraw::Body(22.f, Ink.WithA(0.35f + 0.65f * In)), 18.f);
+		if (In > 0.f && In < 1.f) { C.Glow({Cx + 4.f, Y + 20.f, 8.f, 8.f}, 14.f, Tint.WithA(0.7f * (1.f - In))); }
+		C.Stroke({{Cx, Y + 26.f}, {Cx + 6.f, Y + 32.f}, {Cx + 17.f, Y + 17.f}}, 3.f, Tint.WithA(0.2f + 0.75f * In));
+		C.TextFit(Cx + 28.f, Y + 33.f, ColW - 42.f, Texts.Get(Goals[I].Label), BSMenuDraw::Body(22.f, Ink.WithA(0.35f + 0.65f * In)), 18.f);
 	}
 	DrawItems(C);
 }

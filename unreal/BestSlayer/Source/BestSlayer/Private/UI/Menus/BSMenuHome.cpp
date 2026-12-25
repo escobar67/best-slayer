@@ -7,7 +7,6 @@
 
 namespace BSMenuHomeDetail
 {
-	/** « Deux réapparitions. La partie… » : la première phrase tient dans une case, le reste se lit dessous. */
 	/** Ce qui nomme une arène, avant ses détails : « Une usine en ruine : … » donne « Une usine en ruine ». */
 	FString FirstClause(const FString& Text)
 	{
@@ -137,8 +136,7 @@ void FBSMenuHome::Rebuild()
 	}
 	else if (Phase == EBSMenuHomePhase::Bench)
 	{
-		const float W = BSMenuHeroStage::SetupWidth(Width);
-		Bench().Build(Items, Width - 72.f - W, W);
+		Bench().Build(Items, Width);
 		Default = Items[0].Id;
 	}
 	else
@@ -295,8 +293,7 @@ void FBSMenuHome::BuildSetup(TArray<FBSMenuItem>& Out) const
 void FBSMenuHome::PaintBench(IBSMenuCanvas& C) const
 {
 	const float A = BSMenuDraw::Ease(PhaseT, 0.f, 0.26f);
-	BSMenuHeroStage::PaintName(C, CurrentHero());
-	const FBSMenuLayer Layer(C, A, 40.f * (1.f - A));
+	const FBSMenuLayer Layer(C, A);
 	Bench().Paint(C, Page, Time);
 }
 
@@ -656,7 +653,7 @@ void FBSMenuHome::PaintMain(IBSMenuCanvas& C) const
 		const float NoticeW = 560.f;
 		const TArray<FString> Rows = C.Wrap(Catalog.DataNotice, Say, NoticeW - 48.f);
 		const FBSMenuRect R{W - 72.f - NoticeW, 72.f, NoticeW, 34.f + 27.f * static_cast<float>(Rows.Num())};
-		BSMenuDraw::Panel(C, R, Copper, 0.94f);
+		BSMenuDraw::Panel(C, R, Copper, 0.94f, EBSMatter::Slate);
 		for (int32 I = 0; I < Rows.Num(); ++I) { C.Text(R.X + 26.f, R.Y + 36.f + 27.f * static_cast<float>(I), Rows[I], Say); }
 	}
 }

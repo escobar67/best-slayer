@@ -699,8 +699,7 @@ void FBSForgeScreen::PaintMutations(IBSMenuCanvas& C, const FLayout& L) const
 		if (bOn)
 		{
 			C.Gradient(R, false, {{0.f, FBSMenuColor{0.16f, 0.13f, 0.09f, 0.94f}}, {1.f, FBSMenuColor{0.09f, 0.085f, 0.08f, 0.9f}}});
-			C.Frame(R, 1.f, Gold.WithA(0.6f));
-			C.Box({R.X, R.Y, 5.f, R.H}, Gold);
+			C.Frame(R, 2.f, Gold.WithA(0.85f));
 		}
 		else
 		{
@@ -1110,6 +1109,8 @@ void FBSForgeScreen::PaintFooter(IBSMenuCanvas& C, const FLayout& L) const
 		C.TextFit(L.Left, 1030.f, X - L.Left - 40.f, Status, Body(22.f, bStatusOk ? GoldLight : Warn));
 	}
 }
+
+EBSMatter FBSForgeScreen::Stuff() const { return EBSMatter::Iron; }
 
 void FBSForgeScreen::OnPaint(IBSMenuCanvas& C) const
 {

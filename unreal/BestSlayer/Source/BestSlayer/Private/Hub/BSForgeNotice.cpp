@@ -9,7 +9,6 @@ namespace BSForgeNoticeDetail
 	constexpr float OutS = 0.16f;
 	constexpr float GlintS = 0.7f;
 	constexpr float PlateH = 92.f;
-	const FBSMenuColor Iron = FBSMenuColor::Hex(0x16140F);
 	const FBSMenuColor Edge = FBSMenuColor::Hex(0xB8975A);
 	const FBSMenuColor Lit = FBSMenuColor::Hex(0xE2CC97);
 
@@ -38,7 +37,7 @@ FBSMenuRect FBSForgeNotice::Rect(const IBSMenuCanvas& C, const FBSMenuTexts& Tex
 {
 	using namespace BSForgeNoticeDetail;
 	const float KeyW = bKeyTaken ? 0.f : BSMenuDraw::KeyWidth(C, KeyLine()) + 14.f;
-	const float W = FMath::Max(C.TextWidth(Texts.Get(TEXT("forge.available")), Head()), KeyW + C.TextWidth(SubLine(Texts), Sub())) + 52.f;
+	const float W = FMath::Max(C.TextWidth(Texts.Get(TEXT("forge.available")), Head()), KeyW + C.TextWidth(SubLine(Texts), Sub())) + 68.f;
 	return FBSMenuRect{C.Width() - RightPad - W, Top, W, PlateH};
 }
 
@@ -52,10 +51,10 @@ void FBSForgeNotice::Paint(IBSMenuCanvas& C, const FBSMenuTexts& Texts) const
 	const FBSMenuRect R = Rect(C, Texts);
 	const float K = BSMenuDraw::Ease(Shown, 0.f, 1.f);
 	const FBSMenuLayer Layer(C, K, (1.f - K) * 46.f, 0.f);
-	C.Box(R, Iron.WithA(0.82f));
+	// Une tôle de la forge ; son arête haute rougeoie quand un palier se paie
+	C.Glow(R, 16.f, FBSMenuColor{0.f, 0.f, 0.f, 0.5f});
+	BSMenuDraw::Panel(C, R, bCanPay ? Lit : Edge, 0.96f);
 	C.Gradient({R.X, R.Y, R.W, R.H}, true, {{0.f, Edge.WithA(bCanPay ? 0.22f : 0.1f)}, {0.55f, Edge.WithA(0.f)}, {1.f, Edge.WithA(0.f)}});
-	C.Box({R.X, R.Y, 5.f, R.H}, bCanPay ? Lit : Edge);
-	C.Box({R.X, R.Bottom() - 1.f, R.W, 1.f}, Edge.WithA(0.45f));
 	const float Glint = bReduceMotion ? 1.f : FMath::Clamp((Age - InS) / GlintS, 0.f, 1.f);
 	if (Glint > 0.f && Glint < 1.f)
 	{
@@ -64,7 +63,7 @@ void FBSForgeNotice::Paint(IBSMenuCanvas& C, const FBSMenuTexts& Texts) const
 		const float X = R.X + 5.f + (R.W - 5.f - Wide) * Glint;
 		C.Gradient({X, R.Y, Wide, R.H}, true, {{0.f, Lit.WithA(0.f)}, {0.5f, Lit.WithA(0.34f * FMath::Sin(Glint * 3.1416f))}, {1.f, Lit.WithA(0.f)}});
 	}
-	const float X = R.X + 26.f;
+	const float X = R.X + 34.f;
 	C.Text(X, R.Y + 36.f, Texts.Get(TEXT("forge.available")), Head());
 	float LineX = X;
 	if (!bKeyTaken)

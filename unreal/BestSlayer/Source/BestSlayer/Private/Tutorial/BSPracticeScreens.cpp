@@ -207,7 +207,7 @@ void FBSPracticePanel::OnPaint(IBSMenuCanvas& C) const
 	const FBSMenuRect R = Plate();
 	const float X = R.X + 32.f;
 	const float W = R.W - 64.f;
-	BSMenuDraw::Panel(C, R, SteelLight, 0.9f);
+	BSMenuDraw::Panel(C, R, SteelLight, 0.95f, EBSMatter::Wood);
 	C.Text(X, R.Y + 58.f, Catalog.T(TEXT("practice.title")), BSMenuDraw::Title(42.f));
 	const FString KeyName(Env.bPad ? TEXT("B") : TEXT("F1"));
 	BSMenuDraw::KeyHintRight(C, X + W, R.Y + 54.f, KeyName, Catalog.T(TEXT("tuto.close")));

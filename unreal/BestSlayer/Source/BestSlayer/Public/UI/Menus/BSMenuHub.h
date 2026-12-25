@@ -193,6 +193,7 @@ private:
 	FBSMenuColor SightTint;
 	bool bSight = false;
 	float SightShare = 0.f;
+	void PaintSmith(IBSMenuCanvas& C, float Seen) const;
 	void PaintVoice(IBSMenuCanvas& C, const FString& Text, const FBSMenuColor& Tint, float Seen) const;
 	/** Présence de chaque nom (0 à 1), par texte ; vide tant que Settle n'a pas servi. */
 	struct FPresence { FString Text; float Share = 0.f; };

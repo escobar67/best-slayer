@@ -436,9 +436,34 @@ void FBSMenuHubOverlay::PaintVoice(IBSMenuCanvas& C, const FString& Text, const 
 	const float W = Wide + FlameRoom + 52.f;
 	const float H = 28.f + 30.f * static_cast<float>(Lines.Num());
 	const FBSMenuRect R{C.Width() * 0.5f - W * 0.5f, 962.f - H, W, H};
-	C.Box(R, InkGround.WithA(0.8f));
+	C.Gradient({R.X - 60.f, R.Y, R.W + 120.f, R.H}, true, {{0.f, InkGround.WithA(0.f)}, {0.1f, InkGround.WithA(0.84f)}, {0.9f, InkGround.WithA(0.84f)}, {1.f, InkGround.WithA(0.f)}});
 	BSMenuHearth::PaintFlame(C, {R.X + 36.f, R.Y + H * 0.5f + 17.f}, 34.f, Tint, Env.bReduceMotion ? 0.f : Time);
 	for (int32 I = 0; I < Lines.Num(); ++I) { C.Text(R.X + 26.f + FlameRoom, R.Y + 36.f + 30.f * static_cast<float>(I), Lines[I], St); }
+}
+
+/** Vulcain répond : son buste sort de l'ombre à gauche de sa phrase, éclairé par sa forge. */
+void FBSMenuHubOverlay::PaintSmith(IBSMenuCanvas& C, float Seen) const
+{
+	if (Seen <= 0.f || ReplyText.IsEmpty()) { return; }
+	const FBSMenuLayer Layer(C, Seen);
+	const FString Art = BSMenuDraw::PlaceArt(TEXT("vulcain.png"));
+	const FBSMenuPoint Size = C.ImageSize(Art);
+	constexpr float Tall = 236.f;
+	const float Bust = Size.Y > 0.f ? Tall * Size.X / Size.Y : 0.f;
+	const FBSMenuTextStyle St = BSMenuDraw::Body(23.f, BSMenuTint::Ink);
+	const float Most = FMath::Min(1080.f, C.Width() - 160.f) - Bust - 60.f;
+	const TArray<FString> Lines = C.Wrap(ReplyText, St, Most);
+	float Wide = 0.f;
+	for (const FString& Line : Lines) { Wide = FMath::Max(Wide, C.TextWidth(Line, St)); }
+	const float H = 34.f + 31.f * static_cast<float>(Lines.Num());
+	const float X = (C.Width() - Bust - Wide - 24.f) * 0.5f;
+	const float Foot = 966.f;
+	const float Top = Foot - 26.f - H;
+	const FBSMenuColor Night = BSMenuTint::InkGround;
+	C.Glow({X + Bust * 0.25f, Foot - Tall * 0.75f, Bust * 0.5f, Tall * 0.4f}, 80.f, FBSMenuColor{0.9f, 0.4f, 0.14f, 0.22f});
+	C.Gradient({X + Bust * 0.4f, Top, Bust * 0.6f + Wide + 110.f, H}, true, {{0.f, Night.WithA(0.9f)}, {0.86f, Night.WithA(0.86f)}, {1.f, Night.WithA(0.f)}});
+	C.Image(Art, {X, Foot - Tall + (Env.bReduceMotion ? 0.f : 14.f * (1.f - Seen)), Bust, Tall}, {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{});
+	for (int32 I = 0; I < Lines.Num(); ++I) { C.Text(X + Bust + 24.f, Top + 39.f + 31.f * static_cast<float>(I), Lines[I], St); }
 }
 
 void FBSMenuHubOverlay::Settle(float Dt)
@@ -592,7 +617,7 @@ void FBSMenuHubOverlay::Paint(IBSMenuCanvas& C) const
 		const float Age = Time - SaidAt;
 		const float Said = Age >= 0.f && Age < SaidS ? (Env.bReduceMotion ? 1.f : FMath::Clamp(Age / 0.5f, 0.f, 1.f) * FMath::Clamp((SaidS - Age) / 0.6f, 0.f, 1.f)) : 0.f;
 		if (Said > 0.f) { PaintVoice(C, SaidText, SaidTint, Said); }
-		else if (const float Back = ReplyShare(); Back > 0.f) { PaintVoice(C, ReplyText, FBSMenuColor::Hex(0xFF8A3C), Back); }
+		else if (const float Back = ReplyShare(); Back > 0.f) { PaintSmith(C, Back); }
 		else { PaintVoice(C, SightText, SightTint, SightShare); }
 	}
 	PaintKindle(C);
@@ -641,7 +666,7 @@ void FBSMenuHubOverlay::PaintWorkshop(IBSMenuCanvas& C) const
 		bSameLead = bSameLead && Catalog.T(G.TextKey).StartsWith(Lead);
 	}
 	const bool bAll = Workshop.IsComplete();
-	BSMenuDraw::Panel(C, R, bAll ? Gold : Steel, 0.82f);
+	BSMenuDraw::Panel(C, R, bAll ? Gold : Steel, 0.93f, EBSMatter::Wood);
 	C.Text(R.X + 30.f, R.Y + 48.f, bAll ? BS_TR("Atelier terminé") : (bSameLead ? BS_TR("Touche le mannequin avec") : BS_TR("Atelier de combos")), BSMenuDraw::Title(34.f, bAll ? GoldLight : Ink));
 	C.Text(R.Right() - 26.f, R.Y + 48.f, FString::FromInt(Workshop.NumDone()) + FString(TEXT(" / ")) + FString::FromInt(Goals.Num()),
 		BSMenuDraw::Number(26.f, Soft).Aligned(EBSMenuAlign::Right));
