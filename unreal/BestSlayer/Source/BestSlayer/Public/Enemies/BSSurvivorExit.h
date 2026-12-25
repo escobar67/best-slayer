@@ -50,7 +50,7 @@ struct BESTSLAYER_API FBSSurvivorExit
 	float StartS = 0.f, MoveS = 1.f, SpeedCm = 0.f, LiftCm = 0.f;
 
 	/** Rank : 0 pour le plus proche du boss, 1 pour le plus éloigné. */
-	static FBSSurvivorExit Plan(const FBSExitTuning& Tuning, const FVector& Feet, const FVector& Heart, float Rank);
+	static FBSSurvivorExit Plan(const FBSExitTuning& Tuning, const FVector& Feet, const FVector& Centre, float Rank);
 	bool IsOn() const { return Style != EBSExitStyle::None; }
 	bool IsOver(float T) const { return T + 1e-4f >= StartS + MoveS; }
 	/** Course à plat (cm/s) : il court lui-même et contourne le décor. */

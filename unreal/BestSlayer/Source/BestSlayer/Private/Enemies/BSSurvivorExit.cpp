@@ -22,13 +22,13 @@ FBSExitTuning FBSExitTuning::Load(const FBSFlatJson& Bosses, const FString& Boss
 	return Out;
 }
 
-FBSSurvivorExit FBSSurvivorExit::Plan(const FBSExitTuning& Tuning, const FVector& Feet, const FVector& Heart, float Rank)
+FBSSurvivorExit FBSSurvivorExit::Plan(const FBSExitTuning& Tuning, const FVector& Feet, const FVector& Centre, float Rank)
 {
 	FBSSurvivorExit Out;
 	Out.Style = Tuning.Style;
 	Out.From = Feet;
-	Out.Heart = Heart;
-	const FVector Gap(Feet.X - Heart.X, Feet.Y - Heart.Y, 0.0);
+	Out.Heart = Centre;
+	const FVector Gap(Feet.X - Centre.X, Feet.Y - Centre.Y, 0.0);
 	Out.Away = Gap.Size() > 1.0 ? Gap.GetSafeNormal() : FVector(1, 0, 0);
 	Out.StartS = Tuning.StartS + Tuning.SpreadS * FMath::Clamp(Rank, 0.f, 1.f);
 	Out.MoveS = Tuning.MoveS;

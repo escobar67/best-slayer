@@ -3,6 +3,7 @@
 #include "../UI/Menus/BSMenuSlateCanvas.h"
 #include "BSNetOfferCards.h"
 #include "BestSlayer.h"
+#include "Bosses/BSBossBase.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/TextRenderComponent.h"
