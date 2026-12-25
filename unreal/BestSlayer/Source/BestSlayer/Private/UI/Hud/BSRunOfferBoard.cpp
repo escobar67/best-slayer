@@ -1,4 +1,5 @@
 #include "UI/Hud/BSRunOfferBoard.h"
+#include "Core/BSLangue.h"
 
 #include "UI/Menus/BSMenuDraw.h"
 #include "UI/Menus/BSMenuPause.h"
@@ -41,19 +42,19 @@ namespace BSRunOfferBoardDetail
 	{
 		switch (T)
 		{
-		case EBSCardTag::Fire: return FString(TEXT("FEU"));
-		case EBSCardTag::Lightning: return FString(TEXT("FOUDRE"));
-		case EBSCardTag::Rift: return FString(TEXT("FAILLE"));
+		case EBSCardTag::Fire: return BS_TR("FEU");
+		case EBSCardTag::Lightning: return BS_TR("FOUDRE");
+		case EBSCardTag::Rift: return BS_TR("FAILLE");
 		case EBSCardTag::Skill:
-		case EBSCardTag::KitSkill: return FString(TEXT("COMPÉTENCE"));
-		case EBSCardTag::Defense: return FString(TEXT("DÉFENSE"));
-		case EBSCardTag::Crit: return FString(TEXT("CRITIQUE"));
-		case EBSCardTag::Mobility: return FString(TEXT("MOBILITÉ"));
+		case EBSCardTag::KitSkill: return BS_TR("COMPÉTENCE");
+		case EBSCardTag::Defense: return BS_TR("DÉFENSE");
+		case EBSCardTag::Crit: return BS_TR("CRITIQUE");
+		case EBSCardTag::Mobility: return BS_TR("MOBILITÉ");
 		case EBSCardTag::Attack:
-		case EBSCardTag::KitAttack: return FString(TEXT("ATTAQUE"));
-		case EBSCardTag::Loot: return FString(TEXT("BUTIN"));
-		case EBSCardTag::KitUltimate: return FString(TEXT("ULTIME"));
-		default: return FString(TEXT("PASSIF"));
+		case EBSCardTag::KitAttack: return BS_TR("ATTAQUE");
+		case EBSCardTag::Loot: return BS_TR("BUTIN");
+		case EBSCardTag::KitUltimate: return BS_TR("ULTIME");
+		default: return BS_TR("PASSIF");
 		}
 	}
 
@@ -133,7 +134,7 @@ namespace BSRunOfferBoardDetail
 		const FBSMenuTextStyle Name = BSMenuDraw::Body(18.f, BSMenuTint::Soft);
 		const FBSMenuTextStyle Old = BSMenuDraw::Body(bAiry ? 20.f : 18.f, BSMenuTint::Dim);
 		const FBSMenuTextStyle New = BSMenuDraw::Number(bAiry ? 34.f : 27.f, Tone);
-		const FString After = P.bSame ? P.After + FString(TEXT("  (plafond)")) : P.After;
+		const FString After = P.bSame ? BS_SAY("%s  (plafond)", P.After) : P.After;
 		const FString Before = P.bSame ? FString() : P.Before + FString(TEXT("  →  "));
 		const float Wa = C.TextWidth(After, New);
 		const float Wb = Before.IsEmpty() ? 0.f : C.TextWidth(Before, Old);
@@ -301,7 +302,7 @@ namespace BSRunOfferBoardDetail
 
 		if (bDown)
 		{
-			C.Paragraph(Cx, R.Y + ArtH + 84.f, R.W - 90.f, FString(TEXT("Tu la verras en la prenant.")), BSMenuDraw::Body(22.f, BSMenuTint::Soft).Aligned(EBSMenuAlign::Center), 28.f, 3);
+			C.Paragraph(Cx, R.Y + ArtH + 84.f, R.W - 90.f, BS_TR("Tu la verras en la prenant."), BSMenuDraw::Body(22.f, BSMenuTint::Soft).Aligned(EBSMenuAlign::Center), 28.f, 3);
 			if (!V.bPad) { BSMenuDraw::Key(C, R.X + 16.f, R.Y + 38.f, FString::FromInt(Index + 1)); }
 			Rim(C, V, Shell, Item.Rarity, Aim, bChosen);
 			return false;
@@ -395,7 +396,7 @@ namespace BSRunOfferBoardDetail
 			float Py = Y + 16.f;
 			C.Gradient({R.X + 2.f, Py - 8.f, R.W - 4.f, Tall + 14.f}, false, {{0.f, OfferWhite.WithA(0.045f)}, {1.f, OfferWhite.WithA(0.015f)}});
 			for (int32 I = 0; I < Kept; ++I) { Py += PreviewLine(C, X, Py, W, More.Previews[I], bAiry, true); }
-			if (bReduced) { C.Text(Cx, Py + 18.f, FString(TEXT("Rendements décroissants")), BSMenuDraw::Body(18.f, BSMenuTint::Dim).Aligned(EBSMenuAlign::Center)); }
+			if (bReduced) { C.Text(Cx, Py + 18.f, BS_TR("Rendements décroissants"), BSMenuDraw::Body(18.f, BSMenuTint::Dim).Aligned(EBSMenuAlign::Center)); }
 			Y += Tall + 20.f;
 		}
 		bool bCut = false;
@@ -408,7 +409,7 @@ namespace BSRunOfferBoardDetail
 			if (Used + Need > Floor - 4.f)
 			{
 				bCut = true;
-				C.Text(Cx, Used, FString(TEXT("+ ")) + FString::FromInt(Effects.Num() - E) + FString(Effects.Num() - E > 1 ? TEXT(" effets, voir dessous") : TEXT(" effet, voir dessous")), BSMenuDraw::Body(18.f, BSMenuTint::Steel).Aligned(EBSMenuAlign::Center));
+				C.Text(Cx, Used, BS_COUNT(Effects.Num() - E, "+ %d effet, voir dessous", "+ %d effets, voir dessous"), BSMenuDraw::Body(18.f, BSMenuTint::Steel).Aligned(EBSMenuAlign::Center));
 				break;
 			}
 			for (const FString& Line : Lines)
@@ -443,7 +444,7 @@ namespace BSRunOfferBoardDetail
 		if (V.Rerolls > 0) { C.Frame(R, 1.f, Tone.WithA(bCan ? 0.75f : 0.35f)); }
 		// Plus de relance : plus de touche non plus
 		const FString Key = V.Rerolls <= 0 ? FString() : (V.bPad ? FString(TEXT("Y")) : FString(TEXT("R")));
-		const FString Words = V.Rerolls <= 0 ? FString(TEXT("Plus de relance")) : FString(TEXT("Changer les cartes"));
+		const FString Words = V.Rerolls <= 0 ? BS_TR("Plus de relance") : BS_TR("Changer les cartes");
 		const FBSMenuTextStyle S = BSMenuDraw::Strong(20.f, (bCan ? BSMenuTint::Ink : BSMenuTint::Soft));
 		const float Kw = Key.IsEmpty() ? -12.f : BSMenuDraw::KeyWidth(C, Key);
 		constexpr float Pip = 16.f;
@@ -528,7 +529,7 @@ void BSRunOfferBoard::Paint(IBSMenuCanvas& C, const FBSRunOfferView& V)
 	C.Box({0.f, 0.f, Wide, IBSMenuCanvas::Height}, Ink.WithA(0.6f * Veil));
 	C.Gradient({0.f, 0.f, Wide, IBSMenuCanvas::Height}, false, {{0.f, Ink.WithA(0.6f * Veil)}, {0.35f, Ink.WithA(0.f)}, {0.65f, Ink.WithA(0.f)}, {1.f, Ink.WithA(0.65f * Veil)}});
 
-	FString Title = V.bBoss ? FString(TEXT("RÉCOMPENSE DU BOSS !")) : FString(TEXT("NIVEAU ")) + FString::FromInt(V.Level) + FString(TEXT(" !"));
+	FString Title = V.bBoss ? BS_TR("RÉCOMPENSE DU BOSS !") : BS_SAY("NIVEAU %d !", V.Level);
 	if (V.BatchTotal > 1)
 	{
 		Title = Title + FString(TEXT("  (")) + FString::FromInt(V.BatchIndex) + FString(TEXT("/")) + FString::FromInt(V.BatchTotal) + FString(TEXT(")"));
@@ -563,8 +564,8 @@ void BSRunOfferBoard::Paint(IBSMenuCanvas& C, const FBSRunOfferView& V)
 	}
 	Reroll(C, V);
 	const bool bWarn = !V.bUnlocked && V.bPressedLocked;
-	FString Hint = V.Cards.Num() >= 3 ? FString(TEXT("Clic ou touches 1 / 2 / 3 pour choisir")) : (V.Cards.Num() == 2 ? FString(TEXT("Clic ou touches 1 / 2 pour choisir")) : FString(TEXT("Clic ou touche 1 pour choisir")));
-	if (bWarn) { Hint = TEXT("Arrête de cliquer pour choisir…"); }
+	FString Hint = V.Cards.Num() >= 3 ? BS_TR("Clic ou touches 1 / 2 / 3 pour choisir") : (V.Cards.Num() == 2 ? BS_TR("Clic ou touches 1 / 2 pour choisir") : BS_TR("Clic ou touche 1 pour choisir"));
+	if (bWarn) { Hint = BS_TR("Arrête de cliquer pour choisir…"); }
 	float Y = RerollRect(Wide).Bottom() + 34.f;
 	// Pendant le verrou, la jauge parle seule : une consigne qu'on ne peut pas suivre tromperait
 	if (V.bPad && !bWarn)
@@ -572,8 +573,8 @@ void BSRunOfferBoard::Paint(IBSMenuCanvas& C, const FBSRunOfferView& V)
 		if (V.bUnlocked)
 		{
 			const FBSMenuTextStyle S = BSMenuDraw::Strong(19.f, BSMenuTint::Soft);
-			const FString Move = TEXT("Gauche / droite, puis");
-			const FString Take = TEXT("pour choisir");
+			const FString Move = BS_TR("Gauche / droite, puis");
+			const FString Take = BS_TR("pour choisir");
 			const float KeyW = BSMenuDraw::KeyWidth(C, TEXT("A"));
 			float X = Mid - (C.TextWidth(Move, S) + KeyW + C.TextWidth(Take, S) + 20.f) * 0.5f;
 			C.Text(X, Y, Move, S);
@@ -586,7 +587,7 @@ void BSRunOfferBoard::Paint(IBSMenuCanvas& C, const FBSRunOfferView& V)
 	if (V.Waiting > 0)
 	{
 		Y += 28.f;
-		C.Text(Mid, Y, FString(TEXT("Offres en attente : ")) + FString::FromInt(V.Waiting), BSMenuDraw::Body(18.f, BSMenuTint::GoldLight).Aligned(EBSMenuAlign::Center));
+		C.Text(Mid, Y, BS_SAY("Offres en attente : %d", V.Waiting), BSMenuDraw::Body(18.f, BSMenuTint::GoldLight).Aligned(EBSMenuAlign::Center));
 	}
 	if (bCut && V.Cards.IsValidIndex(V.Selected))
 	{

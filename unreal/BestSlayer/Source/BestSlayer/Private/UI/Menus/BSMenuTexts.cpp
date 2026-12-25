@@ -1,50 +1,9 @@
 #include "UI/Menus/BSMenuTexts.h"
 
+#include "Core/BSLangue.h"
+
 namespace BSMenuTextsDetail
 {
-	/** Contenu entre le premier et le dernier guillemet de la ligne [Start, End), échappements compris. */
-	FString Quoted(const FString& All, int32 Start, int32 End)
-	{
-		const TCHAR* P = *All;
-		int32 A = Start;
-		while (A < End && P[A] != '"')
-		{
-			++A;
-		}
-		int32 B = End - 1;
-		while (B > A && P[B] != '"')
-		{
-			--B;
-		}
-		FString Out;
-		int32 Run = A + 1;
-		for (int32 I = A + 1; I < B; ++I)
-		{
-			if (P[I] != '\\' || I + 1 >= B)
-			{
-				continue;
-			}
-			Out = Out + All.Mid(Run, I - Run);
-			Out = Out + (P[I + 1] == 'n' ? FString(TEXT("\n")) : All.Mid(I + 1, 1));
-			Run = I + 2;
-			++I;
-		}
-		return Run < B ? Out + All.Mid(Run, B - Run) : Out;
-	}
-
-	bool LineStarts(const TCHAR* P, int32 Start, int32 End, const TCHAR* Word)
-	{
-		int32 I = Start;
-		for (; *Word != 0; ++Word, ++I)
-		{
-			if (I >= End || P[I] != *Word)
-			{
-				return false;
-			}
-		}
-		return true;
-	}
-
 	/** Clé à points sans espace : « pause.sheet.kills ». */
 	bool IsKey(const FString& Id)
 	{
@@ -70,52 +29,20 @@ int32 FBSMenuTexts::ParsePo(const FString& PoText)
 {
 	using namespace BSMenuTextsDetail;
 	Entries.Reset();
-	const TCHAR* P = *PoText;
-	const int32 N = PoText.Len();
-	FString Id;
-	FString Value;
-	int32 Mode = 0; // 1 : msgid en cours, 2 : msgstr en cours
-	auto Flush = [&]()
+	// Le fichier de réglages est lu à la suite : sa phrase remplace celle du jeu commun
+	TArray<FEntry> Read;
+	BSLangue::ReadPo(PoText, [&Read](const FString& Id, const FString& Value)
 	{
-		if (Mode == 2 && !Value.IsEmpty() && IsKey(Id))
-		{
-			Entries.Add(FEntry{Id, BSMenuFormat::Curly(Value)});
-		}
-	};
-	int32 Start = 0;
-	for (int32 I = 0; I <= N; ++I)
+		if (IsKey(Id)) { Read.Add(FEntry{Id, BSMenuFormat::Curly(Value)}); }
+	});
+	TArray<int32> Order;
+	for (int32 I = 0; I < Read.Num(); ++I) { Order.Add(I); }
+	Order.Sort([&Read](int32 A, int32 B) { return Read[A].Key == Read[B].Key ? A < B : Read[A].Key < Read[B].Key; });
+	for (const int32 I : Order)
 	{
-		if (I < N && P[I] != '\n')
-		{
-			continue;
-		}
-		if (LineStarts(P, Start, I, TEXT("msgid ")))
-		{
-			Flush();
-			Id = Quoted(PoText, Start, I);
-			Value = FString();
-			Mode = 1;
-		}
-		else if (LineStarts(P, Start, I, TEXT("msgstr ")))
-		{
-			Value = Quoted(PoText, Start, I);
-			Mode = 2;
-		}
-		else if (LineStarts(P, Start, I, TEXT("\"")))
-		{
-			if (Mode == 1)
-			{
-				Id = Id + Quoted(PoText, Start, I);
-			}
-			else if (Mode == 2)
-			{
-				Value = Value + Quoted(PoText, Start, I);
-			}
-		}
-		Start = I + 1;
+		if (Entries.Num() > 0 && Entries.Last().Key == Read[I].Key) { Entries.Last() = Read[I]; }
+		else { Entries.Add(Read[I]); }
 	}
-	Flush();
-	Entries.Sort([](const FEntry& A, const FEntry& B) { return A.Key < B.Key; });
 	return Entries.Num();
 }
 
@@ -156,49 +83,19 @@ int32 FBSMenuTexts::Find(const FString& Key) const
 
 FString FBSMenuTexts::Get(const FString& Key) const
 {
+	if (!BSLangue::IsFrench())
+	{
+#ifdef BS_CLOUD_TESTS
+		if (BSLangue::State().Now == EBSLangue::Essai) { const int32 At = Find(Key); return At >= 0 ? BSLangue::Tr(Entries[At].Text) : Key; }
+#endif
+		if (const FString* Found = BSLangue::Find(*Key)) { return *Found; }
+		BSLangue::NoteMissing(Key);
+	}
 	const int32 I = Find(Key);
 	return I >= 0 ? Entries[I].Text : Key;
 }
 
-FString FBSMenuTexts::Fill(const FString& Template, const TArray<FString>& Args)
-{
-	const TCHAR* P = *Template;
-	const int32 N = Template.Len();
-	FString Out;
-	int32 Run = 0;
-	int32 Arg = 0;
-	for (int32 I = 0; I < N; ++I)
-	{
-		if (P[I] != '%' || I + 1 >= N)
-		{
-			continue;
-		}
-		if (P[I + 1] == '%')
-		{
-			Out = Out + Template.Mid(Run, I + 1 - Run);
-			Run = I + 2;
-			++I;
-			continue;
-		}
-		int32 J = I + 1;
-		while (J < N && (P[J] == '.' || (P[J] >= '0' && P[J] <= '9')))
-		{
-			++J;
-		}
-		if (J < N && (P[J] == 'd' || P[J] == 's' || P[J] == 'f'))
-		{
-			Out = Out + Template.Mid(Run, I - Run);
-			if (Args.IsValidIndex(Arg))
-			{
-				Out = Out + Args[Arg];
-			}
-			++Arg;
-			Run = J + 1;
-			I = J;
-		}
-	}
-	return Run < N ? Out + Template.Mid(Run, N - Run) : Out;
-}
+FString FBSMenuTexts::Fill(const FString& Template, const TArray<FString>& Args) { return BSLangue::Fill(Template, Args); }
 
 FString BSMenuFormat::GroupDigits(int64 Value)
 {
@@ -212,7 +109,7 @@ FString BSMenuFormat::GroupDigits(int64 Value)
 		{
 			Digits = FString(TEXT("0")) + Digits;
 		}
-		Out = FString(TEXT("\u00A0")) + Digits + Out;
+		Out = FString(BSLangue::Thousands()) + Digits + Out;
 		Rest /= 1000;
 	}
 	Out = FString::FromInt(static_cast<int32>(Rest)) + Out;
@@ -241,13 +138,13 @@ FString BSMenuFormat::ClockOrDash(float Seconds)
 FString BSMenuFormat::RecordTime(float Seconds, float Pace)
 {
 	const FString Time = ClockOrDash(Seconds);
-	return Seconds > 0.f && Pace < 0.999f ? Time + FString(TEXT(" à ")) + FString::FromInt(FMath::RoundToInt(Pace * 100.f)) + FString(TEXT(" %")) : Time;
+	return Seconds > 0.f && Pace < 0.999f ? BSLangue::Fill(BS_TR("%s à %d %%"), {Time, FString::FromInt(FMath::RoundToInt(Pace * 100.f))}) : Time;
 }
 
 FString BSMenuFormat::SignedPercent(float Multiplier)
 {
 	const int32 Percent = FMath::RoundToInt((Multiplier - 1.f) * 100.f);
-	const FString Digits = FString::FromInt(Percent < 0 ? -Percent : Percent) + FString(TEXT("\u00A0%"));
+	const FString Digits = BSLangue::Percent(Percent < 0 ? -Percent : Percent);
 	if (Percent == 0)
 	{
 		return Digits;
@@ -259,57 +156,16 @@ FString BSMenuFormat::Share(float Ratio)
 {
 	if (Ratio > 0.f && Ratio < 0.005f)
 	{
-		return FString(TEXT("< 1\u00A0%"));
+		return FString(TEXT("< ")) + BSLangue::Percent(1);
 	}
-	return FString::FromInt(FMath::RoundToInt(Ratio * 100.f)) + FString(TEXT("\u00A0%"));
+	return BSLangue::Percent(FMath::RoundToInt(Ratio * 100.f));
 }
 
 FString BSMenuFormat::OneDecimal(float Value)
 {
 	const int32 Tenths = FMath::RoundToInt((Value < 0.f ? -Value : Value) * 10.f);
-	const FString Digits = FString::FromInt(Tenths / 10) + FString(TEXT(",")) + FString::FromInt(Tenths % 10);
+	const FString Digits = FString::FromInt(Tenths / 10) + FString(BSLangue::Comma()) + FString::FromInt(Tenths % 10);
 	return Value < 0.f && Tenths > 0 ? FString(TEXT("−")) + Digits : Digits;
 }
 
-FString BSMenuFormat::Upper(const FString& Text)
-{
-#ifdef BS_CLOUD_TESTS
-	// Cloud : chaînes UTF-8 d'octets ; les lettres accentuées latines (C3 A0..BE) passent en capitales (C3 80..9E)
-	FString Out;
-	const int32 N = Text.Len();
-	const TCHAR* P = *Text;
-	bool bAccent = false;
-	for (int32 I = 0; I < N; ++I)
-	{
-		const unsigned char C = static_cast<unsigned char>(P[I]);
-		TCHAR Up[2] = {P[I], 0};
-		if (bAccent && C >= 0xA0 && C <= 0xBE && C != 0xB7)
-		{
-			Up[0] = static_cast<TCHAR>(C - 0x20);
-		}
-		else if (C >= 'a' && C <= 'z')
-		{
-			Up[0] = static_cast<TCHAR>(C - 32);
-		}
-		bAccent = C == 0xC3;
-		Out = Out + (C == 0x27 ? FString(TEXT("’")) : FString(Up));
-	}
-	return Out;
-#else
-	// FString::ToUpper ne change que les lettres sans accent sur certaines plateformes : les accents français à la main
-	const FString Upper = Text.ToUpper();
-	FString Out;
-	for (int32 I = 0; I < Upper.Len(); ++I)
-	{
-		const int32 C = static_cast<int32>(Upper[I]);
-		if (C == 0x27)
-		{
-			Out.AppendChar(static_cast<TCHAR>(0x2019)); // apostrophe typographique, comme les noms écrits à la main
-			continue;
-		}
-		const bool bLower = C >= 0x00E0 && C <= 0x00FE && C != 0x00F7;
-		Out.AppendChar(static_cast<TCHAR>(bLower ? C - 0x20 : (C == 0x0153 ? 0x0152 : C)));
-	}
-	return Out;
-#endif
-}
+FString BSMenuFormat::Upper(const FString& Text) { return BSLangue::Upper(Text); }

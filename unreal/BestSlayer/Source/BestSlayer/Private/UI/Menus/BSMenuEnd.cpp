@@ -1,4 +1,5 @@
 #include "UI/Menus/BSMenuEnd.h"
+#include "Core/BSLangue.h"
 
 #include "UI/Menus/BSMenuDraw.h"
 
@@ -78,7 +79,7 @@ namespace BSMenuEndDetail
 
 FString BSMenuEndModel::Kicker(const FBSMenuTexts& Texts, const FBSMenuEndRun& Run)
 {
-	return Run.bWon && !Run.Boss.IsEmpty() ? Texts.Format(TEXT("end.boss_fallen"), {BSMenuFormat::Upper(Run.Boss)}) : FString();
+	return Run.bWon && !Run.Boss.IsEmpty() ? Texts.Format(TEXT("end.boss_fallen"), {BSMenuFormat::Upper(BSLangue::Tr(Run.Boss))}) : FString();
 }
 
 FString BSMenuEndModel::Subtitle(const FBSMenuTexts& Texts, const FBSMenuEndRun& Run, const FString& HeroName)
@@ -333,8 +334,8 @@ FString BSMenuEndModel::Cause(const FBSMenuEndRun& Run)
 {
 	if (Run.bWon) { return FString(); }
 	// « Plus aucune vie » (BSMatchPlay::ReasonText) ne dit rien de plus que le nom du tueur
-	const bool bFell = Run.Cause.IsEmpty() || Run.Cause == FString(TEXT("Plus aucune vie"));
-	return bFell && !Run.Mastery.Hearth.Killer.IsEmpty() ? Run.Mastery.Hearth.Killer + FString(TEXT(" t'a eu")) : Run.Cause;
+	const bool bFell = Run.Cause.IsEmpty() || Run.Cause == BS_TR("Plus aucune vie");
+	return bFell && !Run.Mastery.Hearth.Killer.IsEmpty() ? BS_SAY("%s t'a eu", Run.Mastery.Hearth.Killer) : Run.Cause;
 }
 
 float BSMenuEndModel::Slam(float T, float Start, float Duration, float From)
@@ -380,7 +381,7 @@ FBSMenuEnd::FBSMenuEnd(const FBSMenuCatalog& InCatalog, const FBSMenuEndRun& InR
 	}
 	if (Rest > 0 && !Run.Mastery.bCapped)
 	{
-		Run.Mastery.Done.Insert(FBSMenuObjective{FString(TEXT("match")), FString(TEXT("Partie terminée")), Rest}, 0);
+		Run.Mastery.Done.Insert(FBSMenuObjective{FString(TEXT("match")), BS_TR("Partie terminée"), Rest}, 0);
 	}
 }
 
@@ -405,11 +406,11 @@ void FBSMenuEnd::Rebuild()
 		X += W + 16.f;
 		Buttons.Add(It);
 	};
-	Add(TEXT("replay"), Run.bOnline ? FString(TEXT("Rejouer ensemble")) : T(TEXT("end.replay")), FString(Env.bPad ? TEXT("A") : TEXT("Entrée")), EBSMenuItemKind::Primary, 300.f);
-	Add(LeaveId(), Run.bOnline ? FString(TEXT("Quitter l'équipe")) : Run.bHub ? T(TEXT("end.hub")) : FString(TEXT("Accueil")), FString(Env.bPad ? TEXT("B") : TEXT("Échap")), EBSMenuItemKind::Button, 300.f);
+	Add(TEXT("replay"), Run.bOnline ? BS_TR("Rejouer ensemble") : T(TEXT("end.replay")), FString(Env.bPad ? TEXT("A") : TEXT("Entrée")), EBSMenuItemKind::Primary, 300.f);
+	Add(LeaveId(), Run.bOnline ? BS_TR("Quitter l'équipe") : Run.bHub ? T(TEXT("end.hub")) : BS_TR("Accueil"), FString(Env.bPad ? TEXT("B") : TEXT("Échap")), EBSMenuItemKind::Button, 300.f);
 	if (AllSources.Num() > Catalog.End.SourceKeep + 1)
 	{
-		Add(TEXT("details"), bDetails ? FString(TEXT("Résumé")) : T(TEXT("end.details")), FString(Env.bPad ? TEXT("Y") : TEXT("Tab")), EBSMenuItemKind::Button, 240.f);
+		Add(TEXT("details"), bDetails ? BS_TR("Résumé") : T(TEXT("end.details")), FString(Env.bPad ? TEXT("Y") : TEXT("Tab")), EBSMenuItemKind::Button, 240.f);
 	}
 	Page.Set(Buttons, TEXT("replay"));
 }
@@ -497,7 +498,7 @@ void FBSMenuEnd::Leave()
 	if (Run.bOnline && Run.bHost)
 	{
 		// Son départ ferme le salon où l'équipe allait se retrouver
-		Ask(FString(TEXT("Quitter l'équipe ?")), FString(TEXT("Tu es l'hôte : le salon se ferme et tes amis sont renvoyés à l'accueil.")), FString(TEXT("Quitter l'équipe")), FString(TEXT("Rester")), {LeaveId(), FString()});
+		Ask(BS_TR("Quitter l'équipe ?"), BS_TR("Tu es l'hôte : le salon se ferme et tes amis sont renvoyés à l'accueil."), BS_TR("Quitter l'équipe"), BS_TR("Rester"), {LeaveId(), FString()});
 		return;
 	}
 	if (Run.bOnline) { Emit(TEXT("online.leave")); }
@@ -550,7 +551,7 @@ void FBSMenuEnd::PaintHead(IBSMenuCanvas& C) const
 	{
 		const FBSMenuLayer Layer(C, K);
 		const FBSMenuTextStyle Style = BSMenuDraw::Title(136.f, Run.bWon ? GoldLight : Ink);
-		C.Text(Left - 6.f, 186.f, FString(Run.bWon ? TEXT("Victoire") : TEXT("Défaite")), Style, Scale);
+		C.Text(Left - 6.f, 186.f, (Run.bWon ? BS_TR("Victoire") : BS_TR("Défaite")), Style, Scale);
 	}
 	const float Hd = Step(E.HeadAt, E.HeadS);
 	const FBSMenuLayer Layer(C, Hd, -16.f * (1.f - Hd));
@@ -635,7 +636,7 @@ void FBSMenuEnd::PaintLeft(IBSMenuCanvas& C) const
 	}
 	if (Run.Mastery.Done.Num() > MaxDone)
 	{
-		C.Text(Left + 16.f, OY, FString(TEXT("+")) + FString::FromInt(Run.Mastery.Done.Num() - MaxDone) + FString(TEXT(" objectifs")), BSMenuDraw::Body(19.f, Dim));
+		C.Text(Left + 16.f, OY, BS_COUNT(Run.Mastery.Done.Num() - MaxDone, "+%d objectif", "+%d objectifs"), BSMenuDraw::Body(19.f, Dim));
 	}
 	const float RankAt = E.ObjectivesAt + E.ObjectiveGap * static_cast<float>(FMath::Min(Run.Mastery.Done.Num(), 4)) + E.RankDelay;
 	const float R = Step(RankAt, E.RankS);
@@ -694,7 +695,7 @@ void FBSMenuEnd::PaintRight(IBSMenuCanvas& C) const
 			if (D.Share >= 0.f)
 			{
 				C.Text(R.Right() - 20.f, R.Y + 52.f, BSMenuFormat::Share(D.Share), BSMenuDraw::Number(31.f).Aligned(EBSMenuAlign::Right));
-				C.Text(R.Right() - 20.f, R.Y + 78.f, FString(TEXT("des dégâts")), BSMenuDraw::Body(18.f, Dim).Aligned(EBSMenuAlign::Right));
+				C.Text(R.Right() - 20.f, R.Y + 78.f, BS_TR("des dégâts"), BSMenuDraw::Body(18.f, Dim).Aligned(EBSMenuAlign::Right));
 			}
 			Y += ItemH + 10.f;
 		}
@@ -704,7 +705,7 @@ void FBSMenuEnd::PaintRight(IBSMenuCanvas& C) const
 	const FBSMenuColor HeroTint = H != nullptr ? H->Color : Steel;
 	if (Rows.Num() > 0)
 	{
-		BSMenuDraw::Section(C, X, Y, RightW, T(TEXT("recap.sources_title")).Replace(TEXT("vos dégâts"), TEXT("tes dégâts"))); // fr.po vouvoie encore, le jeu tutoie
+		BSMenuDraw::Section(C, X, Y, RightW, T(TEXT("recap.sources_title")));
 		Y += 38.f;
 		const float B = Step(E.BarsAt, E.BarsS);
 		for (const FBSMenuSource& S : Rows)
@@ -732,7 +733,7 @@ void FBSMenuEnd::PaintRight(IBSMenuCanvas& C) const
 		}
 		const FBSMenuRect R{X, 966.f, RightW, 62.f};
 		BSMenuDraw::Panel(C, R, Gold, 0.8f);
-		C.Text(R.X + 24.f, R.Y + 39.f, FString(TEXT("Débloqué")), BSMenuDraw::Strong(20.f, Gold));
+		C.Text(R.X + 24.f, R.Y + 39.f, BS_TR("Débloqué"), BSMenuDraw::Strong(20.f, Gold));
 		C.TextFit(R.X + 130.f, R.Y + 40.f, R.W - 150.f, Names, BSMenuDraw::Title(26.f, GoldLight), 20.f);
 	}
 }

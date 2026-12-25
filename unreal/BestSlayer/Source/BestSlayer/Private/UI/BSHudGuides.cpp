@@ -1,4 +1,5 @@
 #include "BSHudGuides.h"
+#include "Core/BSLangue.h"
 
 #include "Camera/PlayerCameraManager.h"
 #include "CoreGlobals.h"
@@ -175,7 +176,7 @@ int32 BSHudGuides::Paint(const FGeometry& Geo, FSlateWindowElementList& Out, int
 			FVector2D Unused;
 			if (!G.Title.IsEmpty() && !AimAt(PC, G.At + FVector(0.f, 0.f, NameUpCm), Aspect, 1.f, Unused, &Spot))
 			{
-				TextCentered(Out, Layer + 1, Geo, Spot.X * Screen.X, FMath::Max(Spot.Y * Screen.Y, NameTopPx * S), Label(G.Title), TitleF, WithAlpha(G.Color, A), 2.f * S);
+				TextCentered(Out, Layer + 1, Geo, Spot.X * Screen.X, FMath::Max(Spot.Y * Screen.Y, NameTopPx * S), Label(BSLangue::ShowKept(G.Title)), TitleF, WithAlpha(G.Color, A), 2.f * S);
 			}
 			continue;
 		}
@@ -226,7 +227,7 @@ void BSHudGuides::PaintStreak(const FGeometry& Geo, FSlateWindowElementList& Out
 	const float A = Look.Alpha;
 	const float Right = Geo.GetLocalSize().X - 40.f * S;
 	// Ivoire : l'or reste aux récompenses. Dessous, le bonus et le temps qui reste pour la prolonger
-	const FText Words = Label(FString::Printf(TEXT("Série %d"), Streak));
+	const FText Words = Label(BS_LIVE("Série %d", Streak));
 	const FSlateFontInfo StreakF = Readable(Look.Title, 28.f, S, Look.BasePx);
 	Text(Out, Layer, Geo, FVector2f(Right - Measure(Words, StreakF).X, 60.f * S), Words, StreakF, WithAlpha(Palette::Ivory, A));
 	const float Wide = 130.f * S;
@@ -236,7 +237,7 @@ void BSHudGuides::PaintStreak(const FGeometry& Geo, FSlateWindowElementList& Out
 	const int32 Bonus = FMath::RoundToInt(BSMatchRules::StreakDamageBonus(Streak) * 100.f);
 	if (Bonus > 0)
 	{
-		const FText More = Label(FString::Printf(TEXT("+%d %% de dégâts"), Bonus));
+		const FText More = Label(BS_LIVE("+%d %% de dégâts", Bonus));
 		const FSlateFontInfo MoreF = Readable(Look.Body, 18.f, S, Look.BasePx);
 		Text(Out, Layer, Geo, FVector2f(Right - Measure(More, MoreF).X, 108.f * S), More, MoreF, WithAlpha(Palette::Steel, A));
 	}

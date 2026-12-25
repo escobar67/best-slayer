@@ -1,4 +1,5 @@
 #include "UI/BSCombatHudWidget.h"
+#include "Core/BSLangue.h"
 
 #include "BSHudPaint.h"
 #include "Bosses/Astrarique/BSAstrarique.h"
@@ -107,7 +108,7 @@ void UBSCombatHudWidget::NativeOnInitialized()
 	}
 	if (DashKeyLabel.IsEmpty())
 	{
-		DashKeyLabel = LOCTEXT("DashKey", "Maj");
+		DashKeyLabel = FText::FromString(BS_TR("Maj"));
 	}
 	if (DashPadLabel.IsEmpty())
 	{
@@ -349,11 +350,16 @@ void UBSCombatHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTi
 			// Le boss n'est annoncé qu'une fois là : la bannière part avec son vrai nom, jamais « BOSS FINAL » qui change
 			if (ABSBossBase* B = FindBoss())
 			{
+				if (!BossBar.IsActive() || BossLangue != BSLangue::Revision())
+				{
+					const FBSBossData Named = B->GetBossData();
+					BossName = FText::FromString(BSLangue::Tr(Named.Name));
+					BossEpithet = FText::FromString(BSLangue::Tr(Named.Epithet));
+					BossLangue = BSLangue::Revision();
+				}
 				if (!BossBar.IsActive())
 				{
 					const FBSBossData Data = B->GetBossData();
-					BossName = FText::FromString(Data.Name);
-					BossEpithet = FText::FromString(Data.Epithet);
 					// Entrée imposée par la partie (partie_courte.json > boss_intro_time) sinon intro_time du boss ;
 					// barre cachée pendant reveal_share de l'entrée, comme hud_extra.gd (BossArrival.reveal_time)
 					const float Intro = B->IntroTimeOverride >= 0.f ? B->IntroTimeOverride : Data.IntroTime;
@@ -664,23 +670,23 @@ int32 UBSCombatHudWidget::PaintWaveLine(const FGeometry& Geo, FSlateWindowElemen
 	switch (L.Kind)
 	{
 	case EBSWaveLineKind::Prepare:
-		Title = LOCTEXT("Prepare", "Prépare-toi…");
+		Title = FText::FromString(BS_TR("Prépare-toi…"));
 		if (L.Seconds >= 0)
 		{
 			Sub = ClockText(L.Seconds);
 		}
 		break;
 	case EBSWaveLineKind::Wave:
-		Title = FText::Format(LOCTEXT("WaveOf", "Vague {0} / {1}"), FText::AsNumber(L.Wave), FText::AsNumber(L.Total));
+		Title = FText::FromString(BS_SAY("Vague %d / %d", L.Wave, L.Total));
 		break;
 	case EBSWaveLineKind::BreakNext:
-		Title = FText::Format(LOCTEXT("BreakNext", "Vague suivante dans {0} s"), FText::AsNumber(L.Seconds));
+		Title = FText::FromString(BS_SAY("Vague suivante dans %d s", L.Seconds));
 		break;
 	case EBSWaveLineKind::BreakFinal:
 	case EBSWaveLineKind::Boss:
 		// Le boss arrive (avant que son acteur n'existe) : compte à rebours, puis la barre du boss prend la place
-		Title = L.Kind == EBSWaveLineKind::Boss ? LOCTEXT("BossFinal", "Boss final")
-			: FText::Format(LOCTEXT("BreakFinal", "Boss final dans {0} s"), FText::AsNumber(L.Seconds));
+		Title = L.Kind == EBSWaveLineKind::Boss ? FText::FromString(BS_TR("Boss final"))
+			: FText::FromString(BS_SAY("Boss final dans %d s", L.Seconds));
 		Color = Palette::Copper;
 		break;
 	default:
@@ -728,10 +734,10 @@ int32 UBSCombatHudWidget::PaintBossBar(const FGeometry& Geo, FSlateWindowElement
 	Strip.OutlineSettings.OutlineColor = FLinearColor(0.f, 0.f, 0.f, 0.85f);
 	if (BossBar.Anchors().Num() > 0)
 	{
-		const FText Phase = FText::Format(LOCTEXT("BossPhase", "PHASE {0}"), FText::FromString(FBSBossBarModel::Roman(BossBar.Phase())));
+		const FText Phase = FText::FromString(BS_SAY("PHASE %s", FBSBossBarModel::Roman(BossBar.Phase())));
 		Text(Out, Layer, Geo, FVector2f(X0 + H * 0.5f, StripTop), Phase, Strip, WithAlpha(Ivory, A), 1.5f * S);
 	}
-	const FText Pct = FText::FromString(FString::Printf(TEXT("%d %%"), BossBar.Percent()));
+	const FText Pct = FText::FromString(BSLangue::Percent(BossBar.Percent()));
 	// Hauteur mesurée du texte : les losanges des marques de phase ne mordent plus dedans, quelle que soit la taille choisie
 	const float Y0 = StripTop + Measure(Pct, Strip).Y + 7.f * S;
 	Text(Out, Layer, Geo, FVector2f(X0 + W - H * 0.5f - Measure(Pct, Strip).X, StripTop), Pct, Strip, WithAlpha(Ivory, A), 1.5f * S);
@@ -856,7 +862,7 @@ int32 UBSCombatHudWidget::PaintStagger(const FGeometry& Geo, FSlateWindowElement
 	FSlateFontInfo Label = Readable(BodyFont, Tuning.StaggerLabelPx, S, Base);
 	Label.OutlineSettings.OutlineSize = FMath::Max(FMath::RoundToInt(1.5f * S), 1);
 	Label.OutlineSettings.OutlineColor = FLinearColor(0.f, 0.f, 0.f, 0.85f);
-	const FText Caption = LOCTEXT("Stagger", "Déséquilibre");
+	const FText Caption = FText::FromString(BS_TR("Déséquilibre"));
 	const FVector2f CapSize = Measure(Caption, Label);
 	const float W = Tuning.StaggerWidthPx * S;
 	const float H = FMath::Max(Tuning.StaggerHeightPx * S, 3.f);
@@ -886,7 +892,7 @@ int32 UBSCombatHudWidget::PaintStagger(const FGeometry& Geo, FSlateWindowElement
 		FSlateFontInfo StunF = Readable(TitleFont, 20.f, S, Base);
 		StunF.OutlineSettings.OutlineSize = FMath::Max(FMath::RoundToInt(2.f * S), 1);
 		StunF.OutlineSettings.OutlineColor = FLinearColor(0.f, 0.f, 0.f, 0.85f);
-		TextCentered(Out, Layer + 3, Geo, Cx, Top + RowH + 4.f * S, LOCTEXT("Stunned", "ÉTOURDI"), StunF, WithAlpha(FLinearColor::White, A), 2.f * S);
+		TextCentered(Out, Layer + 3, Geo, Cx, Top + RowH + 4.f * S, FText::FromString(BS_TR("ÉTOURDI")), StunF, WithAlpha(FLinearColor::White, A), 2.f * S);
 	}
 	return Layer + 4;
 }
@@ -905,33 +911,33 @@ int32 UBSCombatHudWidget::PaintBanner(const FGeometry& Geo, FSlateWindowElementL
 	switch (B.Kind)
 	{
 	case EBSBannerKind::WaveStart:
-		Title = FText::Format(LOCTEXT("BannerWave", "VAGUE {0}"), FText::AsNumber(B.Wave));
+		Title = FText::FromString(BS_SAY("VAGUE %d", B.Wave));
 		break;
 	case EBSBannerKind::LastWave:
-		Title = FText::Format(LOCTEXT("BannerWave", "VAGUE {0}"), FText::AsNumber(B.Wave));
-		Sub = LOCTEXT("BannerLastWave", "Dernière vague avant le boss !");
+		Title = FText::FromString(BS_SAY("VAGUE %d", B.Wave));
+		Sub = FText::FromString(BS_TR("Dernière vague avant le boss !"));
 		break;
 	case EBSBannerKind::BossIncoming:
 		// Nom en grand et épithète dessous (la barre du haut porte déjà le nom : pas de « Boss final » répété)
-		Title = BossName.IsEmpty() ? LOCTEXT("BannerBoss", "BOSS FINAL") : FText::FromString(BossName.ToString().ToUpper());
+		Title = BossName.IsEmpty() ? FText::FromString(BS_TR("BOSS FINAL")) : FText::FromString(BSLangue::Upper(BossName.ToString()));
 		Sub = BossEpithet;
 		Color = Palette::Copper;
 		Line = Palette::Copper;
 		break;
 	case EBSBannerKind::BossPhase:
 		// Carte de phase (hud_boss_show.gd > show_phase) : nom du boss, « PHASE II » en grand
-		Title = FText::Format(LOCTEXT("BannerPhase", "PHASE {0}"), FText::FromString(FBSBossBarModel::Roman(B.Wave)));
+		Title = FText::FromString(BS_SAY("PHASE %s", FBSBossBarModel::Roman(B.Wave)));
 		Sub = BossName;
 		Color = Palette::Copper;
 		Line = Palette::Copper;
 		break;
 	case EBSBannerKind::Victory:
-		Title = LOCTEXT("BannerVictory", "VICTOIRE");
+		Title = FText::FromString(BS_TR("VICTOIRE"));
 		Color = Palette::Gold;
 		Line = Palette::Gold;
 		break;
 	case EBSBannerKind::Defeat:
-		Title = LOCTEXT("BannerDefeat", "DÉFAITE");
+		Title = FText::FromString(BS_TR("DÉFAITE"));
 		Color = Palette::TextDim;
 		break;
 	default:

@@ -61,6 +61,8 @@ struct FBSMenuSettings
 	bool bHighContrast = false;
 	/** Dessin des boutons : 0 selon la manette, 1 Xbox, 2 PlayStation, 3 Switch (EBSKeyArt). */
 	int32 KeyArt = 0;
+	/** 0 celle du système, 1 français, 2 anglais. */
+	int32 Language = 0;
 	/** Attaque et fiche : un appui les garde tenues, le suivant les relâche. */
 	bool bHoldToggle = false;
 	/** Sons importants écrits, avec leur direction. */
