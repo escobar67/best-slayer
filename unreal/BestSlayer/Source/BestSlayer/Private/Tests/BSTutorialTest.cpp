@@ -266,6 +266,18 @@ BS_TEST(FBSTutorialKeysTest, "BestSlayer.Tutorial.Touches")
 	BSTutorial::SetKeySource(nullptr);
 	FBSBindings B = BSSettingsModel::DefaultBindings();
 	const FBSKeyLayout Layout;
+	// La touche affichée suit le clavier du joueur, jamais la langue du jeu
+	FString Shown[2];
+	const FBSKeyLayout Boards[] = {FBSKeyLayout(), FBSKeyLayout::Azerty()};
+	for (int32 I = 0; I < 2; ++I)
+	{
+		for (const TCHAR* Id : {TEXT("move_forward"), TEXT("move_left"), TEXT("move_back"), TEXT("move_right"), TEXT("lock_target"), TEXT("ultimate")})
+		{
+			Shown[I] = Shown[I] + BSTutorialKeys::Label(B, Boards[I], Id, false);
+		}
+	}
+	BS_TRUE("QWERTY", Shown[0] == FString(TEXT("WASDQE")));
+	BS_TRUE("AZERTY", Shown[1] == FString(TEXT("ZQSDAE")));
 	const auto Label = [&B, &Layout](const TCHAR* Action, bool bPad) { return BSTutorialKeys::Label(B, Layout, FString(Action), bPad); };
 	BS_TRUE("marche au stick gauche", Label(TEXT("move_left"), true) == FString(TEXT("Stick G")));
 	BSSettingsModel::Assign(B, "look_left", "F");

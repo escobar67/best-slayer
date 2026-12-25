@@ -632,10 +632,10 @@ msgid "Force des secousses de caméra aux impacts."
 msgstr "Strength of camera shake on impact."
 
 msgid "Vitesse de la caméra à la souris."
-msgstr "Camera speed with the mouse."
+msgstr "Mouse camera sensitivity."
 
 msgid "Vitesse de la caméra au stick droit."
-msgstr "Camera speed with the right stick."
+msgstr "Right stick camera sensitivity."
 
 msgid "Pousser vers le haut fait regarder vers le bas."
 msgstr "Push up to look down."

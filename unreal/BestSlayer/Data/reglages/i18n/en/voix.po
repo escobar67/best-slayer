@@ -169,13 +169,13 @@ msgid "pause.title"
 msgstr "PAUSED"
 
 msgid "pause.abandon_warning"
-msgstr "This run will count as a defeat."
+msgstr "This run will count as abandoned."
 
 msgid "pause.back_to_hub"
 msgstr "Return to hub (abandons the run)"
 
 msgid "pause.hub_confirm"
-msgstr "Return to the hub? This run will count as a defeat."
+msgstr "Return to the hub? This run will count as abandoned."
 
 msgid "pause.hub_yes"
 msgstr "Yes, return to hub"
@@ -196,7 +196,7 @@ msgid "pause.home_confirm"
 msgstr "Leave practice and return to the main menu?"
 
 msgid "pause.home_confirm_match"
-msgstr "Return to the main menu? This run will count as a defeat."
+msgstr "Return to the main menu? This run will count as abandoned."
 
 msgid "save.failed"
 msgstr "Couldn't write your save (%s). Your earlier progress is safe, and the game will try again at the next step."
@@ -271,7 +271,7 @@ msgid "menu.seed_hint"
 msgstr "empty = random (BS-… code or any word)"
 
 msgid "menu.partie_suspendue_illisible_ou"
-msgstr "Suspended run corrupted or from another version. It counts as a defeat."
+msgstr "Suspended run corrupted or from another version. It counts as abandoned."
 
 msgid "hub.partie_suspendue_illisible_ou"
 msgstr "Suspended run corrupted or from another version. It counts as abandoned."
@@ -481,7 +481,7 @@ msgid "recap.item_kit"
 msgstr "Boosts %s, which dealt %s of your damage."
 
 msgid "end.boss_fallen"
-msgstr "FINAL BOSS SLAIN  ·  %s"
+msgstr "FINAL BOSS DEFEATED  ·  %s"
 
 msgid "boss.guard_open"
 msgstr "EXPOSED! ATTACK"
@@ -499,7 +499,7 @@ msgid "practice.damage"
 msgstr "Damage: ×%d"
 
 msgid "tuto.checklist_title"
-msgstr "Practice · %s   %d / %d"
+msgstr "Tutorial · %s   %d / %d"
 
 msgid "tuto.done"
 msgstr "Tutorial complete!"
@@ -514,7 +514,7 @@ msgid "tuto.forge.what"
 msgstr "Vulcain 2.0, the automaton blacksmith, upgrades your weapon during a run: more damage, more projectiles, new effects."
 
 msgid "tuto.forge.how"
-msgstr "When it shows up, press [%s], pick an upgrade and pay for it. It applies right away."
+msgstr "When the banner appears, press [%s], pick an upgrade and pay for it. It applies right away."
 
 msgid "tuto.forge.cost"
 msgstr "Upgrades cost gold and ferrite (from elites, bosses and sometimes regular enemies). At rank 2, your weapon unlocks mutations."
@@ -1010,3 +1010,54 @@ msgstr "armor"
 
 msgid "guide.severe.eventail"
 msgstr "Shard Fan · Hold [%s], then release: %d shards (up to %d with bonus crescents), each exploding on the first enemy it hits."
+
+msgid "hub.la_partie_suspendue_sera"
+msgstr "The suspended run will count as abandoned."
+
+msgid "La partie suspendue ne peut pas être reprise (fichier modifié ou autre version du jeu) : elle compte comme une défaite."
+msgstr "Can't resume your suspended run (file modified or from another game version). It counts as abandoned."
+
+msgid "recap.piece.combos"
+msgstr "Combos, rushes, plunges"
+
+msgid "Compétence +45 % dégâts, −15 % recharge."
+msgstr "+45% skill damage, −15% skill cooldown."
+
+msgid "Garde de face puis Poussée des remparts."
+msgstr "Blocks from the front, then ends in a Rampart Push."
+
+msgid "60 s : sauts plus hauts, chutes lentes"
+msgstr "For 60 s: higher jumps, slower falls"
+
+msgid "60 s : dégâts +40 %, dégâts subis +50 %"
+msgstr "For 60 s: +40% damage, +50% damage taken"
+
+msgid "Caméra gauche (manette)"
+msgstr "Camera left (controller)"
+
+msgid "Caméra droite (manette)"
+msgstr "Camera right (controller)"
+
+msgid "Caméra haut (manette)"
+msgstr "Camera up (controller)"
+
+msgid "Caméra bas (manette)"
+msgstr "Camera down (controller)"
+
+msgid "input.pad.n"
+msgstr "Controller %d"
+
+msgid "levelup.hint"
+msgstr "Click, keys 1 / 2 / 3 or controller (left/right + A) to choose  ·  Reroll: %s / %s"
+
+msgid "Abattre 150 ennemis en une partie"
+msgstr "Kill 150 enemies in one run"
+
+msgid "Ennemis abattus : %d   ·   Dégâts infligés : %d"
+msgstr "Enemies killed: %d   ·   Damage dealt: %d"
+
+msgid "Victoires : %d  (%s)   ·   Défaites : %d   ·   Abandons : %d"
+msgstr "Wins: %d  (%s)   ·   Defeats: %d   ·   Abandoned: %d"
+
+msgid "Les monstres tués lâchent parfois une bourse d'or (environ une sur 8 ; Élite : toujours, ×6)."
+msgstr "Killed monsters sometimes drop a gold purse (about one in 8; Elites: always, ×6)."

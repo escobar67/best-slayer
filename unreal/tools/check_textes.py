@@ -10,6 +10,8 @@ Ce qui est refusé :
 - un seul mot français dans un dessin ou une addition (« jouer », « Vague » + N), dans FString::Printf comme ailleurs ;
 - LOCTEXT, FText::AsNumber, BS_PACK dessiné sans BSLangue::Show, « J » + numéro : ils ne suivent pas la langue choisie ;
 - la même phrase deux fois dans un .po ;
+- un mot français ajouté par +=, Append, Join ou FString::Format, posé dans une variable ou un tableau de mots ;
+- un mot anglais que le glossaire bannit (gamepad, slay, slain, dives), restes d'assets/i18n/en.po compris ;
 - le nom ou la description d'une donnée dessinés sans BSLangue::Tr ou Show, dans un fichier que les tests du cloud ne voient pas ;
 - une phrase du code, d'un JSON ou d'un .po sans anglais ;
 - des trous différents (%d, %s, {n}) entre le français et l'anglais ;
@@ -138,8 +140,8 @@ def sources():
 
 
 # Instructions qui n'écrivent rien à l'écran : journal, erreurs de lecture, moteur
-QUIET = re.compile(r"UE_LOG|Error|ensure|check\w*\(|Problems?\b|IConsole|ConsoleVar|UPROPERTY|UFUNCTION|UCLASS|USTRUCT|UENUM|UMETA|static_assert"
-                   r"|Damaged|OutWhy|Failure|CreateDefaultSubobject|AddInfo|WriteReport\(|Trace|Material|Parameter|SetScalar|SetVector", re.I)
+QUIET = re.compile(r"UE_LOG|Error|ensure|(?-i:\bcheckf?\()|Problems?\b|IConsole|ConsoleVar|UPROPERTY|UFUNCTION|UCLASS|USTRUCT|UENUM|UMETA|static_assert"
+                   r"|Damaged|OutWhy|CreateDefaultSubobject|AddInfo|WriteReport\(|Trace|Parameter|SetScalar|SetVector", re.I)
 FRENCH = re.compile("[àâäéèêëîïôöùûüçœÀÂÉÈÊÎÔÛÇŒ«»’]")
 # Fichiers sans texte pour le joueur, ou dont les mots français sont des noms (touches, matières) traduits au dessin
 KEYS = {"BSSettingsModel.cpp", "BSKeyGlyph.cpp", "BSPvpCanvas.cpp", "BSTutorialKeys.cpp"}
@@ -148,12 +150,20 @@ TOOLS = re.compile(r"Probe|Pilot|Bench|ShotTool|Console|Capture|BSOpeningRules|B
 KEPT = re.compile(r"\.json|^Unreal® Engine|Epic Games|^Français$|^ \((?:à gauche|à droite)\)$|^Ouvre |^Jeu en ligne : host|^bûcher$|^îlot $|^Foyer : |^objet au maximum$|^offre déjà prise$|std::|push_back|FString"
                   # motif de refus écrit au journal ; genres et noms internes ; mots cherchés dans une phrase déjà traduite
                   r"|^(?:partie finie|demande invalide| \((?:hôte|prêt)\)| J%d %s%s)$|^(?:faille|box|coup|fanal|actions|@petit|Profil-|Porte%s|Corps%d|Tour%d|socle %d)$"
+                  r"|^(?:port|max_players|snapshot_\w+|input_\w+|prediction_\w+) : .*(?:attendu|snapshot_hz)$|^les héros ne sont pas prêts$"
                   r"|^PERMISSION & CONDITIONS$|^ des $|^ puis saut\)$|^Toucher avec $")
 
 
 # Appels et additions qui finissent à l'écran : un seul mot français y suffit pour être un oubli
 DRAWN = re.compile(r"\b(?:KeyLine|SetNotice|FromString|MatchText|WrappedCentered|TextCentered|Announce|Toast|Say|Text|TextFit|Paragraph|Printf|Keys)\b")
 JOINED = re.compile(r"\+\s*(?:FString\(\s*)?TEXT\(\s*$")
+# Texte qui grandit morceau par morceau : « Ligne += », Append, Join, FString::Format
+GROWS = re.compile(r"(?:\+=[^;=]*|\b(?:Append|Join|Format)\([^;]*)$")
+# Mot posé dans une variable ou un tableau : un oubli, sauf s'il sert de nom interne (données, comparaisons, décor, animations)
+SETS = re.compile(r"(?:(?<![=!<>+])=(?!=)[^;]*|[{,]\s*(?:FString\(\s*)?)TEXT\(\s*$")
+SCENERY = re.compile(r"^(?:Private|Public)/(?:Arena|Presentation|Animation|Vfx|Audio)/|BSHubTourStops|BSPvpArenaActor")
+NAMES = {"connexion", "cadeau", "dette", "petit", "les ", "Les ", "ouvert", "?BSTeam=coop", "Halo"}  # causes, genres et dossiers lus par le code seul
+COMPARED = re.compile(r'(?:[=!]=\s*|\b(?:Is|Equals|Contains|Find|StartsWith|EndsWith|Key|FName)\(\s*)(?:FString\(\s*)?TEXT\("(\w+)"\)')
 JOINS = re.compile(r"^\s*\)\s*\)?\s*\+")
 # Textes d'Unreal : ils suivent la langue du moteur, pas celle choisie dans le jeu
 # Numéro de joueur collé à sa lettre : « J2 » se dit « P2 » en anglais
@@ -180,11 +190,11 @@ def is_key_name(text):
     """Nom de touche : reste français dans le code, BSKeyGlyph et BSPvpDraw::KeyNames le traduisent au dessin."""
     if re.fullmatch(r"(?:clic|croix|stick) (?:[gd]|haut|bas|gauche|droite?|molette|[↑↓←→ ]+)|souris|verr\. maj", text.lower()):
         return True
-    return text in {"Échap", "Entrée", "ENTRÉE", "ÉCHAP", "Retour arrière", "à régler", "Clic gauche", "Clic droit", "relâcher", "Vue"}
+    return text in {"Maj", "Gauche", "Droite", "Échap", "Entrée", "ENTRÉE", "ÉCHAP", "Retour arrière", "à régler", "Clic gauche", "Clic droit", "relâcher", "Vue"}
 
 
 # Champ d'une donnée, français par nature, posé tel quel dans un dessin
-RAW = re.compile(r"\b(?:FromString|MatchText|WrappedCentered)\(.*(?:\b(?:BossName|BossEpithet)\b|\b(?:Item|Data|Def|GetBossData\(\))(?:\.|->)(?:Name|Description|Epithet|Label|Sub)\b)")
+RAW = re.compile(r"\b(?:FromString|MatchText|WrappedCentered|KeyLine|SetNotice)\(.*(?:\b(?:BossName|BossEpithet)\b|\b\w+(?:\(\))?(?:\.|->)(?:Name|Description|Epithet|Label|Sub)\b(?!\())")
 
 
 def tested():
@@ -203,6 +213,41 @@ def raw_fields(code=None):
         for number, line in enumerate(source.split("\n"), 1):
             if RAW.search(line) and "BSLangue::" not in line:
                 out.append((f"{path.relative_to(CODE)}:{number}", line.strip()))
+    return out
+
+
+def internal_names(code):
+    """Mots qui servent de nom interne : clés et valeurs des données, mots comparés dans le code."""
+    out = set(NAMES)
+
+    def walk(value):
+        if isinstance(value, dict):
+            out.update(value)
+            value = list(value.values())
+        for inner in value if isinstance(value, list) else []:
+            if isinstance(inner, str):
+                out.add(inner) if " " not in inner else None
+            else:
+                walk(inner)
+    for base in (ROOT / "assets/data", OWN):
+        for path in base.rglob("*.json"):
+            walk(json.loads(path.read_text(encoding="utf-8")))
+    return out.union(*(COMPARED.findall(source) for _, source in code))
+
+
+DRAWS = r"\b(?:FromString|MatchText|WrappedCentered|SetNotice|KeyLine|Text|TextFit|TextCentered|Paragraph|Printf)\("
+
+
+def kept_packs(code=None):
+    """Phrase à morceaux rangée dans une variable, puis dessinée dans la même fonction sans BSLangue::Show."""
+    out = []
+    for path, source in code if code is not None else sources():
+        for m in re.finditer(r"\b(\w+)\s*=\s*[^;=]*\bBS_(?:PACK|N)\(", source):
+            stop = re.search(r"\n\t?\}", source[m.end():])
+            body = source[m.end():m.end() + stop.start() if stop else len(source)]
+            for use in re.finditer(DRAWS + r"[^;]*(?<![\w.])" + m[1] + r"\b[^;]*;", body):
+                if "BSLangue::" not in use[0]:
+                    out.append((f"{path.relative_to(CODE)}:{source.count(chr(10), 0, m.end() + use.start()) + 1}", use[0]))
     return out
 
 
@@ -263,7 +308,9 @@ def hard_coded(code=None):
     """Textes français écrits dans une instruction ordinaire, hors marques."""
     out = []
     french = french_words()
-    for path, source in code if code is not None else sources():
+    code = list(code if code is not None else sources())
+    names = internal_names(code)
+    for path, source in code:
         if path.name in KEYS or TOOLS.search(path.name):
             continue
         blank = list(source)
@@ -271,9 +318,13 @@ def hard_coded(code=None):
             for k in range(start, end):
                 if blank[k] == '"':
                     blank[k] = "'"
+        text_now = "".join(blank)
+        # Un « ; » ou une accolade dans un texte (« Vague {0} ») ne finit pas l'instruction
+        outside = LITERAL.sub(lambda m: re.sub(r"[;{}]", "_", m[0]), text_now)
         at = 0
-        for part in re.split(r"(?<=[;{}])", "".join(blank)):
-            first, at = at, at + len(part)
+        for size in map(len, re.split(r"(?<=[;{}])", outside)):
+            first, at = at, at + size
+            part = text_now[first:at]
             if QUIET.search(part):
                 continue
             for m in LITERAL.finditer(part):
@@ -282,7 +333,11 @@ def hard_coded(code=None):
                 known = [w for w in words_of(text) if w in french]
                 line = source[source.rfind("\n", 0, first + m.start()) + 1:].split("\n", 1)[0]
                 shown = DRAWN.search(line) or DRAWN.search(part) or JOINED.search(part[:m.start()]) or JOINS.search(part[m.end():])
+                set_down = SETS.search(text_now[max(first - 1, 0):first + m.start()]) and text not in names and "#" not in text and not SCENERY.search(path.relative_to(CODE).as_posix())
+                shown = shown or GROWS.search(part[:m.start()]) and text not in names or set_down
                 loose = bool(known) and "_" not in text and (" " in text.strip() or bool(shown) and not re.search(r"[.:/]\w|\w[.:/]", text))
+                if re.search(r"IsFrench\(\) \? (?:FString\()?TEXT\($", part[:m.start()]):
+                    continue  # l'anglais est écrit juste après
                 if (FRENCH.search(text) and words and any(len(w) > 1 for w in words) or len(words) >= 3 and " " in text.strip() or loose) and not is_key_name(text) and not KEPT.search(text):
                     out.append((f"{path.relative_to(CODE)}:{source.count(chr(10), 0, first + m.start()) + 1}", text))
     return out
@@ -367,6 +422,19 @@ def voice(text):
     return "tiret long" if re.search(r"[—–]", text) else ""
 
 
+# Mots que le glossaire écarte (Data/reglages/i18n/README.md), et celui qu'il choisit
+BANNED = (("gamepads?", "controller"), ("sl(?:ay|ays|ayed|aying|ain|ew)", "kill, defeat"), ("dives", "plunges (« Dive » : le Piqué seul)"))
+
+
+def banned(text):
+    """Le premier mot banni d'un texte anglais et son remplaçant ; vide : rien. « Best Slayer » reste."""
+    for word, wanted in BANNED:
+        found = re.search(rf"\b{word}\b", text, re.I)
+        if found:
+            return f"« {found[0]} », écrire {wanted}"
+    return ""
+
+
 def selftest():
     """Oublis plantés : chacun doit être attrapé, et son écriture correcte acceptée."""
     here = CODE / "Private/Match/BSPlante.cpp"
@@ -386,6 +454,26 @@ def selftest():
     expect("FString::Printf", hard_coded([(here, 'Line = FString::Printf(TEXT("Vague %d"), N);')]), True)
     expect("ligne qui contient Report", hard_coded([(here, 'Report.Title = TEXT("Il manque des sons");')]), True)
     expect("ligne qui contient Note(", hard_coded([(here, 'Note(TEXT("La porte est fermée"));')]), True)
+    expect("mot ajouté par +=", hard_coded([(here, 'Line += TEXT(" perdue");')]), True)
+    expect("mot ajouté par Append", hard_coded([(here, 'Line.Append(TEXT(" perdue"));')]), True)
+    expect("FString::Format", hard_coded([(here, 'Line = FString::Format(TEXT("Vague {0}"), {N});')]), True)
+    expect("FString::Format d'un seul mot", hard_coded([(here, 'Show(FString::Format(TEXT("vague{0}"), {N}));')]), True)
+    expect("mot de liaison dans Join", hard_coded([(here, 'Line = FString::Join(Names, TEXT(" puis "));')]), True)
+    expect("mot posé dans une variable", hard_coded([(here, 'Title = TEXT("Perdue");')]), True)
+    expect("mot choisi par une condition", hard_coded([(here, 'Title = bWon ? TEXT("Gagnée") : TEXT("Perdue");')]), True)
+    expect("tableau de mots", hard_coded([(here, 'const TCHAR* const Words[] = {TEXT("Perdue"), TEXT("Suspendue")};')]), True)
+    expect("tableau de mots marqués", hard_coded([(here, 'const TCHAR* const Words[] = {BS_N("Perdue"), BS_N("Suspendue")};')]), False)
+    expect("nom interne comparé", hard_coded([(here, 'Kind = TEXT("Perdue"); if (Kind == TEXT("Perdue")) { Go(); }')]), False)
+    expect("BS_PACK rangé puis dessiné", kept_packs([(here, 'const FString A = BS_PACK("Vague %d", N);\nText(FText::FromString(A));')]), True)
+    expect("BS_PACK rangé puis lu par Show", kept_packs([(here, 'const FString A = BS_PACK("Vague %d", N);\nText(FText::FromString(BSLangue::Show(A)));')]), False)
+    expect("Boss.Name brut", raw_fields([(here, "Text(FText::FromString(Boss.Name));")]), True)
+    expect("ligne qui contient Failure", hard_coded([(here, 'Failure = TEXT("La porte est fermée");')]), True)
+    expect("ligne qui contient Checked(", hard_coded([(here, 'Checked(TEXT("La porte est fermée"));')]), True)
+    expect("ligne qui contient Material", hard_coded([(here, 'MaterialLabel = TEXT("La porte est fermée");')]), True)
+    expect("les deux langues côte à côte", hard_coded([(here, 'Line += BSLangue::IsFrench() ? TEXT(" puis ") : TEXT(" then ");')]), False)
+    expect("mot banni", banned("Slay 10 enemies"), True)
+    expect("mot banni en tête de phrase", banned("Gamepad sensitivity"), True)
+    expect("Dive, l'attaque de Demain-9", banned("Dive: a diagonal kick"), False)
     expect("journal", hard_coded([(here, 'UE_LOG(LogBestSlayer, Log, TEXT("La porte est fermée"));')]), False)
     expect("identifiant", hard_coded([(here, 'Page.Find(TEXT("quitter_partie"));')]), False)
     expect("LOCTEXT", engine_texts([(here, 'Text(FText::Format(LOCTEXT("Hp", "/ {0}"), Max));')]), True)
@@ -440,7 +528,7 @@ def main():
     faults = [f"sans anglais : {where} : {text!r}" for text, where in missing.items()]
     faults += [f"en dur : {where} : {text!r}" for where, text in hard_coded()]
     faults += twice
-    faults += [f"hors de la langue du jeu : {where} : {line}" for where, line in engine_texts()]
+    faults += [f"hors de la langue du jeu : {where} : {line}" for where, line in engine_texts() + kept_packs()]
     faults += [f"trop long pour le réseau : {where} : {text}" for where, text in too_long_to_travel()]
     faults += [f"dessiné sans traduction : {where} : {line}" for where, line in raw_fields()]
     for key in sorted(set(fr) | set(en)):
@@ -455,6 +543,7 @@ def main():
     lines = [(f"fr.po {k}", v) for k, v in fr.items() if keys.get(k)] + [(where, text) for text, where in said.items()]
     faults += [f"voix ({voice(text)}) : {where} : {text}" for where, text in lines if voice(text)]
     faults += [f"tiret long en anglais : {k} : {v}" for k, v in en.items() if re.search(r"[—–]", v) and (k in said or keys.get(k))]
+    faults += [f"mot banni ({banned(v)}) : {k} : {v}" for k, v in en.items() if banned(v)]
     for fault in faults:
         print(fault)
     print(f"Textes : {len(said)} phrases du code et des données, {len(fr)} clés, {len(en)} traductions, {len(faults)} défaut(s)")

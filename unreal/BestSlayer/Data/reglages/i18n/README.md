@@ -33,7 +33,7 @@ Un texte gardé en mémoire se relit quand `BSLangue::Revision()` change. Les no
 
 ## Ce qui refuse un oubli
 
-- `bs-test langue` lance `check_textes.py` : texte en dur, phrase sans anglais, trous différents, « vous », donnée dessinée sans traduction, texte passé par le moteur (`LOCTEXT`, `FText::AsNumber`), phrase écrite deux fois dans un fichier, annonce trop longue pour un paquet réseau (200 signes, morceaux compris). Chaque piège a son cas dans `--autotest`.
+- `bs-test langue` lance `check_textes.py` : texte en dur, phrase sans anglais, trous différents, « vous », donnée dessinée sans traduction, texte passé par le moteur (`LOCTEXT`, `FText::AsNumber`), phrase écrite deux fois dans un fichier, mot français ajouté par `+=`, `Append`, `Join` ou `FString::Format` ou posé dans une variable ou un tableau, mot banni, annonce trop longue pour un paquet réseau (200 signes, morceaux compris). Chaque piège a son cas dans `--autotest`.
 - Chaque module qui dessine rejoue ses écrans en anglais (100 et 150 %), puis dans une langue d'essai : un texte coupé, hors de l'écran, resté français, un « 12 % » ou un « 0,85 » en anglais font échouer le module (lignes `LANGUE`).
 - Un texte inventé pour un test s'écrit `BS_SAMPLE("Lame d'essai", "Test Blade")` : il n'est pas jugé.
 - Les phrases des HUD dessinés par le moteur (hôte, invité, noms des alliés, Entraînement) sont dans `Match/BSHudWords.h` : `bs-test tutoriel` les mesure dans les deux langues.
@@ -61,3 +61,5 @@ Un texte gardé en mémoire se relit quand `BSLangue::Revision()` change. Les no
 | Boss | Le Contremaître = The Foreman · La Mère-Crachat = The Spitmother · Le Grand Recycleur = The Great Recycler · L'Astrarique = The Astrarique |
 | Arènes | Cour des Étoiles = Court of Stars · Radôme 12 = Radome 12 · La Fonderie = The Foundry |
 | En ligne | salon = lobby · place = slot · retirer du salon = kick · box = router · opérateur = ISP · liaison lente = high ping · J1 à J4 = P1 à P4 · manette = controller · abîmé (fichier) = corrupted |
+
+Mots bannis, restes de `assets/i18n/en.po` compris (`BANNED` dans `check_textes.py`) : gamepad (→ controller), slay, slain (→ kill, defeat), dives (→ plunges ; « Dive » reste le Piqué). Une partie quittée est « abandoned », jamais « defeat ».

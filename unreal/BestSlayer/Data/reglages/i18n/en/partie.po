@@ -764,7 +764,7 @@ msgid "Marée haute"
 msgstr "High Tide"
 
 msgid "Presque aucune pause entre les vagues ; ennemis 15 % moins solides."
-msgstr "Almost no break between waves, but enemies are 15% less tanky."
+msgstr "Almost no break between waves, but enemies have 15% less health."
 
 msgid "Poids lourds"
 msgstr "Heavyweights"

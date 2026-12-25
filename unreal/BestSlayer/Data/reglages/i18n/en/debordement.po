@@ -234,7 +234,7 @@ msgid "pvp.effect.wall"
 msgstr "{n} Tanks block off their half"
 
 msgid "pvp.effect.champion"
-msgstr "One Elite that adds 2 to their pressure"
+msgstr "An Elite that adds 2 to their pressure"
 
 msgid "pvp.effect.gift"
 msgstr "A trapped chest in their half: gold or {petards} Firecrackers. Explodes if ignored for {s} s"
@@ -381,7 +381,7 @@ msgid "Deux coups, puis recule à 4 m : au troisième, l'onde coupe ton geste."
 msgstr "Hit twice, then back off to 4 m: on the third hit, the shockwave interrupts you."
 
 msgid "Mets son allié à terre à plus de 12 m de lui : aucun bouclier."
-msgstr "Down their ally more than 12 m away from them: no shield."
+msgstr "Down their ally while they're more than 12 m apart: no shield."
 
 msgid "Un petit coup d'abord : il casse l'écorce, le gros suit."
 msgstr "Start with a light hit to break the bark, then land the big one."
