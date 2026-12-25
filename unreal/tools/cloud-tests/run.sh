@@ -51,10 +51,12 @@ trap 'rm -rf "$objs"' EXIT
 export BS_OBJS="$objs" BS_SHIM="$here/shim"
 compile_one() {
 	local name; name="$(echo "${1#"$BS_SRC"/}" | tr '/' '_')"
-	g++ -std=c++20 -Wall -Wextra -Wshadow -Werror -Wno-unused-parameter -DBS_CLOUD_TESTS \
+	g++ -std=c++20 ${BS_OPT:-} -Wall -Wextra -Wshadow -Werror -Wno-unused-parameter -DBS_CLOUD_TESTS \
 		-I"$BS_SHIM" -I"$BS_SRC/Public" -I"$BS_SRC/Private/Tests" -I"$BS_OUT" -c "$1" -o "$BS_OBJS/$name.o"
 }
 export -f compile_one
+# Le banc d'équilibrage joue des milliers de combats : optimisé, il va dix fois plus vite
+[ -n "${seen[Private/Items/Tests/BSBalanceSimTest.cpp]:-}" ] && export BS_OPT="${BS_OPT:--O2}"
 printf '%s\0' "${files[@]}" "$out/main.cpp" | xargs -0 -n1 -P"$(nproc)" bash -c 'compile_one "$1"' _
 # Ordre des objets = ordre des fichiers : l'ordre d'enregistrement des tests ne change pas
 link=()

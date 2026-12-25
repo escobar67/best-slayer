@@ -1,6 +1,6 @@
 // Modèle d'équilibre d'Unreal (E8) : parties complètes jouées avec les vraies classes, avant (données de Godot) et après
-// (réglages d'Unreal). Les coups sont calés sur les mesures de niveau 1 des fiches de héros ; le plafond de chaîne, le niveau
-// et la durée des vagues sont calculés, pas supposés. Au cloud seulement.
+// (réglages d'Unreal). Les coups sont ceux des vrais kits au combat (BSKitBench.h), avec les stats de la partie : cadence,
+// recharges, augments de kit, rangs d'arme. Le plafond de chaîne, le niveau et la durée des vagues sont calculés. Au cloud seulement.
 // Rapport : BS_EQUILIBRE=200 bash unreal/tools/cloud-tests/run.sh equilibre
 
 #include "../../Tests/BSTestMacros.h"
@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "BSItemFightDouble.h"
+#include "../../Tests/BSKitBench.h"
 
 namespace BSBalanceSim
 {
@@ -144,34 +145,67 @@ namespace BSBalanceSim
 		}
 		return Sum / FMath::Max(Time, 0.01);
 	}
-	double AreaOf(const FBSFlatJson& Kit) { const double R = Kit.NumberOr(TEXT("attack.range"), 1.f); return R * R * Kit.NumberOr(TEXT("attack.half_angle_deg"), 60.f); }
+	/** Foule : le vrai kit devant trois ennemis, puis huit (l'arène se vide). Boss : un seul, large. Toutes cibles confondues. */
+	struct FKitPower { BSKitBench::FRate Boss, Few, Many; };
+	FKitPower KitOf(const FString& Hero, bool bTuned, BSKitBench::EHand Hand, const FBSHeroStats* S, const FBSInventory& Specials)
+	{
+		BSKitBench::FOwned Owned;
+		for (const auto& E : Specials.Entries) { if (E.Count > 0) { Owned.push_back({std::string(*E.Id), E.Count}); } }
+		FKitPower Out;
+		BSKitBench::FFight Plan;
+		Plan.Hand = Hand;
+		Out.Boss = BSKitBench::Rate(Hero, bTuned, S, Owned, Plan);
+		Plan.Foes = 3;
+		Out.Few = BSKitBench::Rate(Hero, bTuned, S, Owned, Plan);
+		Plan.Foes = 8;
+		Out.Many = BSKitBench::Rate(Hero, bTuned, S, Owned, Plan);
+		return Out;
+	}
+	/** Part du banc qu'un joueur garde dans une vraie partie : une seule pour les quatre héros, calée sur la moyenne de leurs mesures du jeu Godot. */
+	struct FScale { double Boss = 1.0, Wave = 1.0; };
+	const FScale& Scale()
+	{
+		static const FScale Known = []()
+		{
+			double BenchBoss = 0.0, BenchWave = 0.0, RealBoss = 0.0, RealWave = 0.0;
+			for (const TCHAR* H : Heroes)
+			{
+				const FBSFlatJson& Ref = World(false).Kits.at(std::string(*FString(H)));
+				const FKitPower K = KitOf(H, false, BSKitBench::EHand::Mash, nullptr, FBSInventory());
+				BenchBoss += K.Boss.Sum();
+				BenchWave += 0.5 * (K.Few.Sum() + K.Many.Sum());
+				RealBoss += Ref.NumberOr(TEXT("balance.measured.boss_melee_dps_l1"), 50.f) + Ref.NumberOr(TEXT("balance.measured.boss_skill_dps_l1"), 10.f);
+				RealWave += 38.0 * 9.0 / static_cast<double>(Ref.NumberOr(TEXT("balance.measured.expert_clear_s_l1"), 8.f));
+			}
+			FScale Out;
+			Out.Boss = RealBoss / BenchBoss;
+			Out.Wave = RealWave / BenchWave;
+			return Out;
+		}();
+		return Known;
+	}
 
 	FPower Measure(const FString& Hero, bool bTuned, bool bRhythm, const FBSHeroStats& S, const FBSInventory& Specials, const TArray<FString>& Gifts, bool bCap = true)
 	{
 		const std::string Id(*Hero);
 		const FBSFlatJson& Kit = World(bTuned).Kits.at(Id);
-		const FBSFlatJson& Ref = World(false).Kits.at(Id);
 		const auto Of = [&S](const TCHAR* K) { return static_cast<double>(S.GetOr(K, 1.f)); };
-		// Mesures du dépôt au niveau 1, suivies par le rapport des combos (réglages, vitesse)
-		const double Melee = Ref.NumberOr(TEXT("balance.measured.boss_melee_dps_l1"), 50.f) * ComboDps(Kit, Of(TEXT("attack_speed_mult")), bRhythm) / ComboDps(Ref, 1.0, false);
-		const double Skill = Ref.NumberOr(TEXT("balance.measured.boss_skill_dps_l1"), 10.f) / FMath::Max(Of(TEXT("skill_cooldown_mult")), 0.3);
+		const FKitPower K = KitOf(Hero, bTuned, bRhythm ? BSKitBench::EHand::Rhythm : BSKitBench::EHand::Mash, &S, Specials);
 		double Damage = Of(TEXT("damage_mult"));
 		if (Hero == FString(TEXT("breche")))
 		{
 			const double Points = FMath::Max(S.GetOr(TEXT("armor"), 0.f) - 32.f, 0.f) * Kit.NumberOr(TEXT("passive.armor_damage_per_point"), 0.f);
-			Damage *= 1.0 + FMath::Min(Points, static_cast<double>(Kit.NumberOr(TEXT("passive.armor_damage_cap"), 1.f)));
+			Damage *= 1.0 + FMath::Min(Points, static_cast<double>(Kit.NumberOr(TEXT("passive.armor_damage_cap"), 1.f))) * Of(TEXT("armor_power_mult"));
 		}
 		const double Chance = FMath::Clamp(static_cast<double>(S.GetOr(TEXT("crit_chance"), 0.f)), 0.0, 1.0), Crit = S.GetOr(TEXT("crit_damage"), 2.f), Sdm = Of(TEXT("skill_damage_mult"));
 		const FBSFlatJson& Rules = World(bTuned).Stats;
 		const auto Chain = [&](double C) { return bCap ? C * FBSStatValue::ChainFactor(static_cast<float>(C), Rules.NumberOr(TEXT("damage_chain.free_until"), 4.f), Rules.NumberOr(TEXT("damage_chain.soft_cap"), 3.f)) : C; };
 		const auto Mean = [&](double C) { return Chain(C) * (1.0 - Chance) + Chain(C * Crit) * Chance; };
-		// Les fiches comptent déjà le critique de départ
-		const double Base = 1.0 + Ref.NumberOr(TEXT("stats.crit_chance"), 0.f);
-		const double MeleeHit = Melee * Mean(Damage) / Base, SkillHit = Skill * Mean(Damage * Sdm) / Base;
+		const double MeleeX = Mean(Damage), SkillX = Mean(Damage * Sdm);
 		FGesture G;
 		const auto Count = [&](const FString& Sp, int32 Times)
 		{
-			// Le combo type tape au niveau 1 : ce que l'effet ajoute est donc à l'échelle de la mesure
+			// Le combo type tape au niveau 1 : ce que l'effet ajoute est donc à l'échelle du banc
 			const FGesture One = Weigh(Hero, Sp, bTuned);
 			const auto Sum = [Times](FYield& To, const FYield& From)
 			{
@@ -184,12 +218,10 @@ namespace BSBalanceSim
 		for (const auto& E : Specials.Entries) { if (E.Count > 0) { Count(E.Id, E.Count); } }
 		for (const FString& Gift : Gifts) { if (!Gift.StartsWith(TEXT("-"))) { Count(Gift, 1); } }
 		FPower P;
-		P.Boss = MeleeHit + SkillHit * (1.0 + G.Boss.SkillCut) + G.Boss.Effect * Damage;
-		const double L1 = Ref.NumberOr(TEXT("balance.measured.boss_melee_dps_l1"), 50.f) + Ref.NumberOr(TEXT("balance.measured.boss_skill_dps_l1"), 10.f);
-		// Foule : même rapport vague / boss que la mesure, réduit si le combo couvre moins de terrain
-		const double Spread = 38.0 / FMath::Max(static_cast<double>(Ref.NumberOr(TEXT("balance.measured.expert_clear_s_l1"), 8.f)), 1.0);
-		const double Cover = std::pow(AreaOf(Kit) / AreaOf(Ref), 0.8);
-		P.Wave = (MeleeHit * Cover * (1.0 + FMath::Min(PullWorth * G.Wave.Pulls, 0.25)) + SkillHit * (1.0 + G.Wave.SkillCut) + G.Wave.Effect * Damage) * (Spread * 9.0 / L1);
+		P.Boss = Scale().Boss * (K.Boss.Melee * MeleeX + K.Boss.Skill * SkillX * (1.0 + G.Boss.SkillCut) + G.Boss.Effect * Damage);
+		const double Melee = 0.5 * (K.Few.Melee + K.Many.Melee), Skill = 0.5 * (K.Few.Skill + K.Many.Skill);
+		// L'effet est mesuré par ennemi, devant six
+		P.Wave = Scale().Wave * (Melee * MeleeX * (1.0 + FMath::Min(PullWorth * G.Wave.Pulls, 0.25)) + Skill * SkillX * (1.0 + G.Wave.SkillCut) + 6.0 * G.Wave.Effect * Damage);
 		P.Ehp = S.GetOr(TEXT("max_health"), 100.f) * (1.0 + FMath::Max(S.GetOr(TEXT("armor"), 0.f), 0.f) / 100.0) * (1.0 + FMath::Min(0.5 * (G.Wave.Life + G.Boss.Life), 1.0))
 			* (1.0 + FMath::Min(DodgeWorth * 0.5 * (G.Wave.DashCut + G.Boss.DashCut), 0.5)) * (1.0 + FMath::Min(StunWorth * 0.5 * G.Wave.Stunned, 0.5));
 		return P;
@@ -484,6 +516,52 @@ BS_TEST(FBSBalanceBlows, "BestSlayer.Equilibre.Frappes")
 				if (RunsAsked() > 0) { std::printf("frappes %-10s x%.1f %2d cibles : %.2f/s, comptées %.2f/s\n", *FString(Hero), Haste, Foes, Y.Blows, Y.Fires * 6.0); }
 				BS_NEAR("chaque frappe qui touche compte une fois", Y.Fires * 6.0, Y.Blows, 6.5 / Plan.Seconds);
 			}
+		}
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSBalanceKits, "BestSlayer.Equilibre.Kits")
+{
+	// Le banc voit les vrais kits : une carte de kit ou un rang d'arme change bien la puissance (I3)
+	const bool bSay = RunsAsked() > 0;
+	for (const TCHAR* Hero : Heroes)
+	{
+		if (bSay)
+		{
+			for (const auto& Play : {std::pair<const char*, int32>{"combo", 0}, {"+ compétence", 1}, {"+ ultime, dash, coups", 2}})
+			{
+				BSKitBench::FFight Plan;
+				Plan.bSkill = Play.second > 0;
+				Plan.bUlt = Plan.bLively = Play.second > 1;
+				std::printf("kit %-10s %-24s", *FString(Hero), Play.first);
+				for (const auto Hand : {BSKitBench::EHand::Mash, BSKitBench::EHand::Rhythm})
+				{
+					for (const int32 Foes : {1, 3, 8}) { Plan.Hand = Hand; Plan.Foes = Foes; const auto R = BSKitBench::Rate(Hero, true, nullptr, {}, Plan); std::printf(" %d:%.0f+%.0f", Foes, R.Melee, R.Skill); }
+					std::printf(" |");
+				}
+				std::printf("\n");
+			}
+		}
+		FForgeRun R(Hero, true);
+		const FPower Bare = Measure(Hero, true, true, R.Stats, FBSInventory(), {});
+		for (const FBSItemDef& Item : R.Data.Items.Catalog.Items)
+		{
+			if (Item.Hero != FString(Hero) || !Item.Special.IsEmpty()) { continue; }
+			FBSHeroStats Copy = R.Stats;
+			R.Data.Items.StatMap.Apply(Copy, Item.Stats, FString(TEXT("essai")));
+			const FPower With = Measure(Hero, true, true, Copy, FBSInventory(), {});
+			if (bSay) { std::printf("  carte %-10s %-30s boss %+.0f %% vague %+.0f %%\n", *FString(Hero), *Item.Id, 100.0 * (With.Boss / Bare.Boss - 1.0), 100.0 * (With.Wave / Bare.Wave - 1.0)); }
+		}
+		for (const float Haste : {1.f, 1.5f, 2.f, 2.5f})
+		{
+			FBSHeroStats Fast = BSKitBench::Neutral(true, nullptr);
+			Fast.Find(TEXT("attack_speed_mult"))->Def.Base = Haste;
+			BSKitBench::FFight Plan;
+			Plan.bSkill = Plan.bUlt = Plan.bLively = false;
+			Plan.Hand = BSKitBench::EHand::Mash;
+			const auto Y = BSKitBench::Rate(Hero, true, &Fast, {}, Plan);
+			if (bSay) { std::printf("  cadence %-10s x%.1f : %.2f frappes/s, %.0f dégâts/s\n", *FString(Hero), Haste, Y.Blows, Y.Melee); }
 		}
 	}
 	BS_PASS;

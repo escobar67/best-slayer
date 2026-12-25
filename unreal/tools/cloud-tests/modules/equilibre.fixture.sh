@@ -3,6 +3,7 @@
 # réglages d'Unreal (« reglages/<nom> »).
 set -euo pipefail
 bash "$BS_HERE/modules/hub_forge.fixture.sh"
+bash "$BS_HERE/modules/heros_reponse.fixture.sh" # les vrais kits (BSKitBench.h)
 python3 - "$BS_REPO/assets/data" "$BS_OUT/reglages" "$BS_OUT/BSBalanceFixture.h" <<'PY'
 import json, os, sys
 root, tuned, dst = sys.argv[1:4]

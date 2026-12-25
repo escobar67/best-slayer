@@ -54,6 +54,10 @@ namespace BSReflexRig
 		FKeys Keys;
 		bool bHeld = false;
 		FVector MoveDir = FVector(0, 0, 0);
+		/** Visée à plat, en degrés ; 0 : vers +X. */
+		float AimDeg = 0.f;
+		/** L'Aller-retour déplace vraiment le héros ; faux : le test le remet à zéro à chaque image. */
+		bool bWalks = false;
 		FVector Pos = FVector(0, 0, 0);
 		FVector Vel = FVector(0, 0, 0);
 		bool bGrounded = true;
@@ -88,7 +92,10 @@ namespace BSReflexRig
 		virtual bool Hurt(float Damage) = 0;
 		virtual uint64 AddTarget(const FVector& At, float Radius) = 0;
 		virtual void MoveTarget(uint64 Target, double X) = 0;
+		virtual void PlaceTarget(uint64 Target, const FVector& Feet) = 0;
 		virtual double Dealt() const = 0;
+		/** Dégâts du combo et des ruées, puis ceux de la compétence et de l'ultime. */
+		virtual void Split(double& OutMelee, double& OutSkill) const = 0;
 		virtual int32 HitsTagged(const char* Tag) const = 0;
 		/** Numéro de frappe et cible de chaque touche du combo ou de la ruée (FBSKitHit::Blow), dans l'ordre. */
 		struct FBlowHit { int32 Blow = 0; uint64 Target = 0; };
@@ -129,8 +136,8 @@ namespace BSReflexRig
 				OutPart = FMath::Max((WallX - From.X) / (To.X - From.X), 0.0);
 				return true;
 			};
-			const auto Measure = [&](float Free) { return BSHeroStepRule::Clip(Pos, FVector(1, 0, 0), Free, BodyRadius, Hazards, Scenery); };
-			Asked = Measure(BSHitGeometry::StepRoom(Pos, FVector(1, 0, 0), Points, Radii, C.StepConeDeg, C.StepSeekM, C.StepGapM));
+			const auto Measure = [&](float Free) { return BSHeroStepRule::Clip(Pos, BSHitGeometry::DirFromYaw(AimDeg), Free, BodyRadius, Hazards, Scenery); };
+			Asked = Measure(BSHitGeometry::StepRoom(Pos, BSHitGeometry::DirFromYaw(AimDeg), Points, Radii, C.StepConeDeg, C.StepSeekM, C.StepGapM));
 			if (bSends)
 			{
 				FBSNetInputFrame Frame;
@@ -159,6 +166,7 @@ namespace BSReflexRig
 			In.bGrounded = bGrounded;
 			In.Position = Pos;
 			In.Velocity = Vel;
+			In.AimYawDeg = AimDeg;
 		}
 		template <typename TWorld>
 		static double SumOf(const TWorld& World)
@@ -166,6 +174,11 @@ namespace BSReflexRig
 			double Sum = 0.0;
 			for (const auto& L : World.Log) { Sum += L.Hit.Damage; }
 			return Sum;
+		}
+		template <typename TWorld>
+		static void SplitOf(const TWorld& World, double& OutMelee, double& OutSkill)
+		{
+			for (const auto& L : World.Log) { (L.Hit.bSkill ? OutSkill : OutMelee) += L.Hit.Damage; }
 		}
 		template <typename TWorld>
 		static TArray<FBlowHit> BlowsOf(const TWorld& World)
@@ -232,7 +245,9 @@ namespace BSReflexRig
 		virtual bool Hurt(float Damage) override { return Combat.ReceiveHit(Blow(Pos, Damage)).Taken > 0; }
 		virtual uint64 AddTarget(const FVector& At, float Radius) override { const uint64 T = World.AddTarget(At, 1e9f); World.Find(T)->Radius = Radius; return T; }
 		virtual void MoveTarget(uint64 Target, double X) override { World.Find(Target)->Feet.X = X; }
+		virtual void PlaceTarget(uint64 Target, const FVector& Feet) override { World.Find(Target)->Feet = Feet; }
 		virtual double Dealt() const override { return SumOf(World); }
+		virtual void Split(double& OutMelee, double& OutSkill) const override { SplitOf(World, OutMelee, OutSkill); }
 		virtual int32 HitsTagged(const char* Tag) const override { return World.CountTag(Tag); }
 		virtual TArray<FBlowHit> Blows() const override { return BlowsOf(World); }
 
@@ -304,7 +319,9 @@ namespace BSReflexRig
 		virtual bool Hurt(float Damage) override { return Kit.ReceiveHit(Blow(Pos, Damage)).Taken > 0; }
 		virtual uint64 AddTarget(const FVector& At, float Radius) override { const uint64 T = World.AddTarget(At, 1e9f); World.Find(T)->Radius = Radius; return T; }
 		virtual void MoveTarget(uint64 Target, double X) override { World.Find(Target)->Feet.X = X; }
+		virtual void PlaceTarget(uint64 Target, const FVector& Feet) override { World.Find(Target)->Feet = Feet; }
 		virtual double Dealt() const override { return SumOf(World); }
+		virtual void Split(double& OutMelee, double& OutSkill) const override { SplitOf(World, OutMelee, OutSkill); }
 		virtual int32 HitsTagged(const char* Tag) const override { return World.CountTag(Tag); }
 		virtual TArray<FBlowHit> Blows() const override { return BlowsOf(World); }
 	};
@@ -334,7 +351,10 @@ namespace BSReflexRig
 			In.bSkillPressed = Keys.bSkill;
 			In.bUltimatePressed = Keys.bUlt;
 			In.StepRoomM = Room(World);
+			World.bHeroWalks = bWalks;
+			World.HeroAt = Pos;
 			Kit.Tick(In, World);
+			if (bWalks) { Pos = World.HeroAt; }
 			if (Kit.GetFeedback().HitstopMs > 0) { Freezes.Add(Kit.GetFeedback().HitstopMs); }
 			const FBSDemain9Move& M = Kit.GetMove();
 			if (M.bTeleport) { Pos = M.TeleportTo; }
