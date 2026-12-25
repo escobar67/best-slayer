@@ -1,0 +1,111 @@
+#include "BSTestMacros.h"
+
+#if defined(BS_CLOUD_TESTS)
+
+#include "BSCameraFixture.h"
+#include "Presentation/BSArmEase.h"
+
+#include <cstdio>
+
+// Bras de caméra contre un pilier et un coin de mur : la caméra ne saute plus, et n'entre jamais dans le décor.
+
+namespace
+{
+	FBSArmEase::FConfig ArmRules()
+	{
+		FBSArmEase::FConfig C;
+		const auto& D = BSCameraFixture::Arm();
+		C.Whiskers = FMath::RoundToInt(D.at("whiskers"));
+		C.StepDeg = D.at("step_deg");
+		C.ShortenK = D.at("shorten_k");
+		C.ShortenMS = D.at("shorten_m_s");
+		C.ExtendK = D.at("extend_k");
+		C.ExtendMS = D.at("extend_m_s");
+		C.HoldS = D.at("hold_s");
+		return C;
+	}
+
+	/** Place libre (m) depuis l'origine, dans une direction, devant un pilier rond (sonde de 0,25 m comprise). */
+	float ArmFree(float Deg, float PillarDeg, float PillarM, float RadiusM, float FullM)
+	{
+		const float Off = FMath::DegreesToRadians(FMath::UnwindDegrees(Deg - PillarDeg));
+		const float R = RadiusM + 0.25f;
+		const float Along = PillarM * FMath::Cos(Off);
+		const float Side = PillarM * FMath::Sin(Off);
+		if (Along <= 0.f || FMath::Abs(Side) >= R) { return FullM; }
+		return FMath::Min(FullM, FMath::Max(Along - FMath::Sqrt(R * R - Side * Side), 0.f));
+	}
+
+	/** Cosinus entre une direction et la normale du pilier là où la moustache de OutDeg le touche. */
+	float ArmDot(float Deg, float OutDeg, float FreeM, float PillarDeg, float PillarM, float RadiusM)
+	{
+		const float O = FMath::DegreesToRadians(OutDeg), P = FMath::DegreesToRadians(PillarDeg), A = FMath::DegreesToRadians(Deg);
+		const float R = RadiusM + 0.25f;
+		const float Nx = (FreeM * FMath::Cos(O) - PillarM * FMath::Cos(P)) / R, Ny = (FreeM * FMath::Sin(O) - PillarM * FMath::Sin(P)) / R;
+		return Nx * FMath::Cos(A) + Ny * FMath::Sin(A);
+	}
+
+	FBSArmEase::FFan ArmFan(const FBSArmEase::FConfig& C, float Deg, float FullM)
+	{
+		FBSArmEase::FFan Fan;
+		Fan.FreeM = ArmFree(Deg, 0.f, 3.f, 0.8f, FullM);
+		for (int32 K = 1; K <= C.Whiskers; ++K)
+		{
+			for (const float Side : {-1.f, 1.f})
+			{
+				const float Out = Deg + Side * C.StepDeg * K, In = Deg + Side * C.StepDeg * (K - 1);
+				const float At = ArmFree(Out, 0.f, 3.f, 0.8f, FullM);
+				Fan.Sides.Add({At, At < FullM ? FBSArmEase::Carry(At, ArmDot(Out, Out, At, 0.f, 3.f, 0.8f), ArmDot(In, Out, At, 0.f, 3.f, 0.8f)) : FullM});
+			}
+		}
+		return Fan;
+	}
+}
+
+BS_TEST(FBSArmEaseTest, "BestSlayer.Camera.BrasContreLesMurs")
+{
+	const FBSArmEase::FConfig C = ArmRules();
+	const float Full = 6.5f;
+	for (const float Turn : {45.f, 90.f, 140.f})
+	{
+		float WorstNew[3] = {}, WorstOld[3] = {};
+		int32 Which = 0;
+		for (const int32 Fps : {30, 60, 144})
+		{
+			// Le joueur tourne la caméra : un pilier de 0,8 m de rayon, à 3 m dans son dos, passe derrière lui
+			FBSArmEase Ease;
+			const float Dt = 1.f / static_cast<float>(Fps);
+			float Old = Full, New = Full;
+			for (int32 I = 0; I < FMath::RoundToInt(180.f / Turn * Fps) + 3 * Fps; ++I)
+			{
+				const float Deg = FMath::Min(-90.f + Turn * static_cast<float>(I) * Dt, 90.f);
+				const FBSArmEase::FFan Fan = ArmFan(C, Deg, Full);
+				const float Free = Fan.FreeM;
+				const float Next = Ease.Step(C, Full, Fan, Dt);
+				BS_TRUE("jamais dans le décor", Next <= Free + 1e-4f && Next >= 0.f);
+				WorstOld[Which] = FMath::Max(WorstOld[Which], FMath::Abs(Free - Old));
+				WorstNew[Which] = FMath::Max(WorstNew[Which], FMath::Abs(Next - New));
+				Old = Free;
+				New = Next;
+			}
+			BS_NEAR("rendu entier une fois le pilier passé", New, Full, 0.02);
+			++Which;
+		}
+		std::printf("  camera a %3.0f deg/s, plus grand pas en une image : avant %.2f / %.2f / %.2f m, apres %.2f / %.2f / %.2f m (30 / 60 / 144)\n", static_cast<double>(Turn),
+			static_cast<double>(WorstOld[0]), static_cast<double>(WorstOld[1]), static_cast<double>(WorstOld[2]), static_cast<double>(WorstNew[0]), static_cast<double>(WorstNew[1]), static_cast<double>(WorstNew[2]));
+		BS_TRUE("saut au moins divisé par dix à 60 images/s", WorstNew[1] < WorstOld[1] / 10.f);
+	}
+	// Sans mur, aucun retard : le bras voulu est rendu tel quel, même s'il change
+	FBSArmEase Free;
+	for (int32 I = 0; I < 60; ++I)
+	{
+		const float Want = 3.9f + 0.05f * static_cast<float>(I);
+		FBSArmEase::FFan Open;
+		Open.FreeM = Want;
+		for (int32 K = 0; K < C.Whiskers * 2; ++K) { Open.Sides.Add({Want, Want}); }
+		BS_NEAR("bras libre", Free.Step(C, Want, Open, 1.f / 60.f), Want, 1e-5);
+	}
+	BS_PASS;
+}
+
+#endif

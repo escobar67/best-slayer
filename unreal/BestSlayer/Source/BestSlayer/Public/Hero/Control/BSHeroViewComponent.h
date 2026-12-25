@@ -7,7 +7,9 @@
 #include "Hero/Control/BSHeroKitPort.h"
 #include "BSHeroViewComponent.generated.h"
 
+class APlayerController;
 class UCameraComponent;
+class ACharacter;
 class USpringArmComponent;
 struct FBSSevereEventInfo;
 
@@ -42,6 +44,14 @@ public:
 	void NotePlacedLook();
 	/** Rotation demandée au stick (degrés de cette image) : freinée sur une cible et collée à elle. Stick : 0 à 1. */
 	void AssistStick(float& YawDeg, float& PitchDeg, float Stick, float Dt) const;
+	/** Un boss lève les bras, l'image se relève (degrés) : le point visé reste où il est, le viseur descend dans l'image. */
+	static void NoteAimDrop(const AActor& Hero, float Deg);
+	/** Axe visé de cette image, au centre du viseur ; et place du viseur sous le centre (part de la demi-hauteur d'écran). */
+	static FVector AimAxis(const APlayerController& Player);
+	static float AimScreenDrop(const APlayerController* Player);
+
+	/** Ennemis, boss et (en PvP) héros adverses vivants à moins de RangeCm du héros ; jamais ceux d'un autre côté du mur. */
+	TArray<ACharacter*> FoeBodies(double RangeCm, bool bBosses, bool bRivals) const;
 
 	/** Part de foule en cours (0 à 1) et décalage d'épaule (cm). */
 	float GetCrowdWeight() const { return Crowd.Weight; }
@@ -76,6 +86,7 @@ private:
 
 	bool bLoaded = false;
 	float ShoulderCm = 0.f;
+	float AimDropDeg = 0.f;
 	float CrowdTarget = 0.f;
 	/** Tangage que l'aide de foule a ajouté au regard du joueur (degrés). */
 	float PitchAddDeg = 0.f;

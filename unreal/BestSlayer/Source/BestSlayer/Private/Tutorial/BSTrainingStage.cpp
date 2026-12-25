@@ -10,6 +10,7 @@
 #include "GameFramework/Character.h"
 #include "Hero/Breche/BSBrecheComponent.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
+#include "Hero/Control/BSHeroViewComponent.h"
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
 #include "Match/BSMatchHeroRig.h"
@@ -90,6 +91,7 @@ void ABSTrainingStage::ReadHero(IBSTrainingOverlay& View) const
 	View.Aim = Aim;
 	View.Aim.bOn = Aim.bOn && UBSSettingsSubsystem::Current().bAimCursor;
 	View.Aim.Size *= View.Scale;
+	View.Aim.Drop = UBSHeroViewComponent::AimScreenDrop(PC);
 	FBSTrainingHero& Out = View.Hero;
 	if (Out.Id.IsEmpty())
 	{

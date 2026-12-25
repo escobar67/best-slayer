@@ -68,7 +68,7 @@ FString BSPvpForgeRules::NextBuy(const FBSForgeSheet& Sheet)
 const TArray<const TCHAR*>& BSPvpForgeRules::HeroActions()
 {
 	static const TArray<const TCHAR*> All = {TEXT("move_forward"), TEXT("move_back"), TEXT("move_left"), TEXT("move_right"), TEXT("jump"),
-		TEXT("dash"), TEXT("attack"), TEXT("skill"), TEXT("ultimate"), TEXT("look_left"), TEXT("look_right"), TEXT("look_up"), TEXT("look_down")};
+		TEXT("dash"), TEXT("attack"), TEXT("skill"), TEXT("ultimate"), TEXT("lock_target"), TEXT("target_prev"), TEXT("target_next"), TEXT("look_left"), TEXT("look_right"), TEXT("look_up"), TEXT("look_down")};
 	return All;
 }
 
