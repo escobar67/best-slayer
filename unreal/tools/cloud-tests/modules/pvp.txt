@@ -24,6 +24,7 @@ Private/Core/BSSaveJson.cpp
 Private/Core/BSSettingsModel.cpp
 Private/PvP/BSPvpHud.cpp
 Private/PvP/BSPvpItems.cpp
+Private/PvP/BSPvpAuras.cpp
 Private/PvP/Tests/BSPvpItemsTest.cpp
 Private/PvP/BSPvpVitals.cpp
 Private/PvP/BSPvpEnd.cpp

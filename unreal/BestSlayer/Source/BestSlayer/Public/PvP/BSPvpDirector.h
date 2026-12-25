@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "PvP/BSDebordementLayout.h"
+#include "PvP/BSPvpAuras.h"
 #include "PvP/BSPvpBotPilot.h"
 #include "PvP/BSPvpDesk.h"
 #include "PvP/BSPvpForge.h"
@@ -190,8 +191,7 @@ protected:
 	void ShowItem(const FBSPvpEvent& E);
 	/** Redessine les états portés : bouclier, écorce, dash chargé, héros alourdi. */
 	void StepItemAuras(float Dt);
-	/** Un état porté remplace le même état sur le même héros. */
-	void WearAura(int32 Slot, const FString& Kind, float Seconds, int32 By, const FString& Item);
+	/** L'un des états que ce poste montre. */
 	bool HasAura(int32 Slot, const TCHAR* Kind) const;
 	FBSPvpFighter* Fighter(int32 Slot);
 	FVector FloorAt(const FVector2D& Point) const;
@@ -227,16 +227,7 @@ protected:
 	/** Créé au premier appel de Desk ; se sert de Smiths, donc déclaré après. */
 	TUniquePtr<IBSPvpDesk> Counter;
 	FBSPvpWavePay WavePay;
-	struct FItemAura
-	{
-		int32 Slot = 0;
-		FString Kind;
-		float Left = 0.f;
-		/** Qui l'a posée, et avec quel objet. */
-		int32 By = 0;
-		FString Item;
-	};
-	TArray<FItemAura> ItemAuras;
+	FBSPvpAuras ItemAuras;
 	float AuraTime = 0.f;
 	float AuraNext = 0.f;
 	/** Objets de duel ; fermé chez l'invité, qui n'en reçoit que les évènements. */
