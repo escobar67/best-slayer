@@ -1,6 +1,7 @@
 // Personnages détachés du décor (audit V8). Cloud : unreal/tools/cloud-tests/run.sh horde.
 
 #include "BSTestMacros.h"
+#include "Enemies/Elites/BSEliteTrophy.h"
 #include "Hero/Common/BSFlatJson.h"
 #include "Presentation/BSCharacterRim.h"
 
@@ -13,18 +14,19 @@
 
 namespace BSRimTestKit
 {
-	bool Read(FBSFlatJson& Json)
+	bool Read(FBSFlatJson& Json, const TCHAR* File = TEXT("contour_personnages.json"))
 	{
 #if defined(BS_CLOUD_TESTS)
 		for (const BSRimJsonFixture::FRow& Row : BSRimJsonFixture::Rows)
 		{
+			if (FString(Row.File) != File) { continue; }
 			if (Row.Text) { Json.AddText(Row.Key, Row.Text); }
 			else { Json.AddNumber(Row.Key, Row.Number); }
 		}
 		return true;
 #else
 		TArray<FString> Errors;
-		return BSFlatJsonLoader::LoadFile(BSGamePaths::Project(TEXT("Data/contour_personnages.json")), Json, Errors);
+		return BSFlatJsonLoader::LoadFile(BSGamePaths::Project(FString(TEXT("Data/")) + File), Json, Errors);
 #endif
 	}
 
@@ -43,6 +45,8 @@ BS_TEST(FBSCharacterRimTest, "BestSlayer.Horde.Contour.SuitLaCameraPartout")
 	{
 		FBSCharacterRim Rim;
 		BS_TRUE("Chaque arène a son contour", Rim.Load(Json, Place) && Rim.IsOn());
+		BS_TRUE("Le contour ne change pas une armure en chrome", Rim.Gloss <= 0.35f);
+		BS_TRUE("Le Faucheur est sombre, le Tank non", Rim.IsDark(TEXT("faucheur")) && !Rim.IsDark(TEXT("tank")));
 		const float Edge = Rim.LuxOn(BSRimTestKit::Turned(180.f + 100.f), 0.f);
 		for (int32 Yaw = 0; Yaw < 360; Yaw += 15)
 		{
@@ -55,10 +59,31 @@ BS_TEST(FBSCharacterRimTest, "BestSlayer.Horde.Contour.SuitLaCameraPartout")
 			BS_TRUE("Un bord l'emporte : le corps garde son volume", FMath::Max(Left, Right) > 1.15f * FMath::Min(Left, Right));
 			BS_TRUE("Le visage n'est pas noir", Face > 0.4f * Rim.FrontLux);
 			BS_TRUE("Le contour reste plus fort que le visage", FMath::Max(Left, Right) > 1.5f * Face);
+			const float DarkEdge = FMath::Max(Rim.LuxOn(BSRimTestKit::Turned(Look + 80.f), Look, true), Rim.LuxOn(BSRimTestKit::Turned(Look - 80.f), Look, true));
+			BS_TRUE("Un corps sombre reçoit plus de contour qu'un os clair", DarkEdge > 1.25f * FMath::Max(Left, Right));
+			BS_NEAR("Sans changer son visage", Rim.LuxOn(BSRimTestKit::Turned(Look + 180.f), Look, true), Face, 0.01f);
 			BS_NEAR("Même lumière dans tous les sens", Rim.LuxOn(BSRimTestKit::Turned(Look + 280.f), Look), Edge, 0.01f);
 		}
 	}
 	FBSCharacterRim None;
 	BS_FALSE("Arène sans réglage : éteint", None.Load(Json, TEXT("tutoriel")) || None.IsOn());
+	BS_PASS;
+}
+
+BS_TEST(FBSEliteTrophyTest, "BestSlayer.Horde.Elite.TropheesSurChaqueType")
+{
+	FBSFlatJson Json;
+	BS_TRUE("trophees_elite.json se lit", BSRimTestKit::Read(Json, TEXT("trophees_elite.json")));
+	// Chaque type que les vagues peuvent promouvoir (BSEliteEnemies.h)
+	for (const TCHAR* Type : {TEXT("faucheur"), TEXT("tank"), TEXT("petard"), TEXT("tireur"), TEXT("fissureur"), TEXT("soigneur"), TEXT("volant"), TEXT("arpenteur"), TEXT("bourdon"), TEXT("glaneur")})
+	{
+		FBSEliteTrophy Spot;
+		BS_TRUE("Chaque type d'Élite porte des trophées", Spot.Load(Json, Type) && !Spot.Bone.IsEmpty() && Spot.Glow > 0.f);
+		BS_TRUE("Plantés dans le dos (avant du maillage vers +Y), jamais devant", Spot.InBody(1.0).Y < 0.0);
+		BS_TRUE("Dressés : la silhouette dépasse le corps", Spot.Up().Z > 0.7 && Spot.Up().Y <= 0.0 && Spot.Size >= 0.7f);
+		BS_NEAR("Même place en mètres quelle que soit l'échelle du modèle", static_cast<float>(Spot.InBody(2.0).Z * 2.0), static_cast<float>(Spot.InBody(1.0).Z), 0.01f);
+	}
+	FBSEliteTrophy None;
+	BS_FALSE("Type sans réglage : rien", None.Load(Json, TEXT("inconnu")));
 	BS_PASS;
 }

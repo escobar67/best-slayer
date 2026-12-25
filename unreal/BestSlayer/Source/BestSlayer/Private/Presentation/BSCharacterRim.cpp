@@ -27,7 +27,25 @@ bool FBSCharacterRim::Load(const FBSFlatJson& Json, const FString& MapId)
 	FrontPitchDeg = Json.NumberOr(Head + TEXT("front_pitch_deg"), FrontPitchDeg);
 	Json.Text(Head + TEXT("color"), Color);
 	Json.Text(Head + TEXT("front_color"), FrontColor);
+	Gloss = Json.NumberOr(TEXT("reflet"), Gloss);
+	DarkMore = Json.NumberOr(Head + TEXT("sombres_plus"), Json.NumberOr(TEXT("sombres.plus"), DarkMore));
+	DarkTypes = ReadDark(Json);
 	return true;
+}
+
+TArray<FString> FBSCharacterRim::ReadDark(const FBSFlatJson& Json)
+{
+	TArray<FString> Types;
+	const FString List(TEXT("sombres.types"));
+	for (int32 I = 0; I < Json.ArrayNum(List); ++I)
+	{
+		FString Type;
+		if (Json.Text(FBSFlatJson::Key(List, I), Type))
+		{
+			Types.Add(Type);
+		}
+	}
+	return Types;
 }
 
 FBSRimLamp FBSCharacterRim::Lamp(int32 I, float CameraYawDeg) const
@@ -42,18 +60,18 @@ FBSRimLamp FBSCharacterRim::Lamp(int32 I, float CameraYawDeg) const
 		L.Color = FrontColor;
 		return L;
 	}
-	const float Side = I == 0 ? 1.f : -1.f;
+	const float Side = I == 1 ? -1.f : 1.f;
 	L.YawDeg = CameraYawDeg + 180.f + SideDeg * Side;
 	L.PitchDeg = -PitchDeg;
-	L.Lux = I == 0 ? Lux : Lux * Second;
+	L.Lux = Lux * (I == 1 ? Second : I == DarkLamp ? DarkMore : 1.f);
 	L.Color = Color;
 	return L;
 }
 
-float FBSCharacterRim::LuxOn(const FVector& Normal, float CameraYawDeg) const
+float FBSCharacterRim::LuxOn(const FVector& Normal, float CameraYawDeg, bool bDark) const
 {
 	float Sum = 0.f;
-	for (int32 I = 0; I < LampCount; ++I)
+	for (int32 I = 0; I < (bDark ? LampCount : DarkLamp); ++I)
 	{
 		const FBSRimLamp L = Lamp(I, CameraYawDeg);
 		Sum += L.Lux * FMath::Max(-static_cast<float>(FVector::DotProduct(Normal, L.Way())), 0.f);

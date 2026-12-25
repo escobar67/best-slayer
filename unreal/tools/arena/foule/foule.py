@@ -17,10 +17,13 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
+from empreinte import stamp
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
 RULES = json.load(open(os.path.join(HERE, "foule.json"), encoding="utf-8"))
 HERO_GLB = os.path.expanduser("~/.cache/best-slayer/chr_fantassin_tripo_jeu.glb")
+TROPHY = json.load(open(os.path.join(REPO, "unreal/BestSlayer/Data/trophees_elite.json"), encoding="utf-8"))
 
 # vue : position du héros (x, z de Godot, m), lacet du regard (0 = nord, 90 = est)
 VIEWS = {"centre": ((0, 9), 0), "coin_ne": ((5, -5), 45), "coin_se": ((5, 5), 135), "coin_so": ((-5, 5), 225), "coin_no": ((-5, -5), 315)}
@@ -35,8 +38,33 @@ def camera(hero, yaw, pitch=PITCH):
     return Vector((-hero[1], -hero[0], 1.6)) + right * 1.1 - look * 3.9, look, right
 
 
-def _import(path, clip, frame):
-    """Maillages du GLB figés sur une image d'un clip, au repère du modèle ; hauteur ramenée à 1."""
+def _bounds(meshes):
+    low, high = 1e9, -1e9
+    for me in meshes:
+        z = np.empty(len(me.vertices) * 3, "f")
+        me.vertices.foreach_get("co", z)
+        low, high = min(low, z[2::3].min()), max(high, z[2::3].max())
+    return low, high
+
+
+def _trophy():
+    """Armes plantées dans le dos des Élites (trophees_elite.json), au repère de leur ancrage."""
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(REPO, "unreal/tools/props/prp_trophees_elite.glb"))
+    got = [o for o in bpy.data.objects if o not in before]
+    out = []
+    for o in got:
+        if o.type == "MESH":
+            o.data.transform(o.matrix_world)
+            out.append(o.data)
+    for o in got:
+        bpy.data.objects.remove(o)
+    return out
+
+
+def _import(path, clip, frame, bone="", rest_m=0.0):
+    """Maillages du GLB figés sur une image d'un clip, au repère du modèle ; hauteur ramenée à 1. Rend aussi, pour un Élite, le
+    repère porté par l'os `bone` : des mètres du jeu au repos vers ce même modèle ; rest_m : sa hauteur au repos dans le jeu."""
     before, actions = set(bpy.data.objects), set(bpy.data.actions)
     bpy.ops.import_scene.gltf(filepath=path)
     got = [o for o in bpy.data.objects if o not in before]
@@ -52,25 +80,35 @@ def _import(path, clip, frame):
             data.action_slot = action.slots[0]
         a, b = action.frame_range
         bpy.context.scene.frame_set(int(a + (b - a) * frame))
-    elif rig:
+    if rig and not action:
         raise SystemExit("clip {} absent de {} ({})".format(clip, path, [a.name for a in mine]))
     dg = bpy.context.evaluated_depsgraph_get()
-    out, low, high = [], 1e9, -1e9
-    for o in got:
-        if o.type != "MESH" or o.name.startswith("Icosphere"):
-            continue
-        e = o.evaluated_get(dg)
-        me = bpy.data.meshes.new_from_object(e)
-        me.transform(e.matrix_world)
-        z = np.empty(len(me.vertices) * 3, "f")
-        me.vertices.foreach_get("co", z)
-        low, high = min(low, z[2::3].min()), max(high, z[2::3].max())
-        out.append(me)
+    skins = [o for o in got if o.type == "MESH" and not o.name.startswith("Icosphere")]
+
+    def baked():
+        out = []
+        for o in skins:
+            e = o.evaluated_get(dg)
+            out.append(bpy.data.meshes.new_from_object(e))
+            out[-1].transform(e.matrix_world)
+        return out
+    out, hold = baked(), None
+    low, high = _bounds(out)
+    if bone:
+        joint = rig.pose.bones.get(bone) or rig.pose.bones[bone.replace("mixamorig:", "mixamorig_")]
+        moved = rig.matrix_world @ joint.matrix @ joint.bone.matrix_local.inverted() @ rig.matrix_world.inverted()
+        rig.data.pose_position = "REST"
+        dg.update()
+        rest = baked()
+        foot, top = _bounds(rest)
+        for me in rest:
+            bpy.data.meshes.remove(me)
+        hold = Matrix.Scale(1 / (high - low), 4) @ Matrix.Translation((0, 0, -low)) @ moved @ Matrix.Translation((0, 0, foot)) @ Matrix.Scale((top - foot) / rest_m, 4)
     for o in got:
         bpy.data.objects.remove(o)
     for me in out:
         me.transform(Matrix.Scale(1 / (high - low), 4) @ Matrix.Translation((0, 0, -low)))
-    return out
+    return out, hold
 
 
 def ground(x, y):
@@ -100,6 +138,13 @@ def places(view, half, radius=None):
                 kept.append((at, .75))
                 out.append((kind, at, yaw + 180 + rng.uniform(-35, 35), rng.randrange(2), rng.uniform(.95, 1.07)))
                 break
+    # Élites : le premier de chaque type demandé, à distance de combat (6 à 14 m), là où le joueur doit les trier
+    far = lambda q: math.hypot(q[1][0] - hero[0], q[1][1] - hero[1])
+    for kind in RULES["elites"]:
+        own = [i for i, q in enumerate(out) if q[0] == kind]
+        if own:
+            i = min(own, key=lambda i: abs(far(out[i]) - 9))
+            out[i] = (kind + "+",) + out[i][1:]
     return hero, yaw, boss, out
 
 
@@ -109,24 +154,50 @@ class Crowd:
     def __init__(self, half, radius=None, boss="contremaitre"):
         self.half, self.radius, self.cache, self.live = half, radius, {}, []
         self.cast = bpy.data.collections.get("Figurants") or bpy.data.collections.new("Figurants")
-        self.boss = RULES["boss"][boss]
+        self.dark = bpy.data.collections.get("Figurants sombres") or bpy.data.collections.new("Figurants sombres")
+        self.boss, self.grooves, self.who = RULES["boss"][boss], {}, {}
 
-    def _put(self, z, key, path, clip, frame, height, at, face, index):
+    def _put(self, z, key, path, clip, frame, height, at, face, index, elite=""):
+        kind = key.rstrip("01+")
         if key not in self.cache:
-            self.cache[key] = _import(path, clip, frame)
+            self.cache[key] = _import(path, clip, frame, TROPHY["types"][kind]["bone"] if elite else "", RULES["height_m"].get(kind, 0))
         x, y = -at[1], -at[0]
         T = Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(90 - face), 4, "Z") @ Matrix.Scale(height, 4)
-        for me in self.cache[key]:
+        meshes, hold = self.cache[key]
+        self.who[index] = kind + ("+" if elite else "")
+        worn = [(me, T) for me in meshes]
+        if elite:
+            spot = TROPHY["types"][kind]
+            pin = T @ hold @ Matrix.Translation(spot["at_m"]) @ Matrix.Rotation(-math.radians(spot["lean_deg"]), 4, "X") @ Matrix.Scale(spot["size"], 4)
+            worn += [(me, pin) for me in self._armory(elite)]
+        for me, at_world in worn:
             o = bpy.data.objects.new("Fig_" + key, me)
-            o.matrix_world, o.pass_index = T, index
+            o.matrix_world, o.pass_index = at_world, index
             bpy.context.scene.collection.objects.link(o)
             self.cast.objects.link(o)
+            if kind in SHARED["sombres"]["types"]:
+                self.dark.objects.link(o)
             self.live.append(o)
+
+    def _armory(self, color):
+        """Trophées dont les gouttières luisent de la couleur de l'affixe."""
+        if color not in self.grooves:
+            self.grooves[color] = _trophy()
+            for me in self.grooves[color]:
+                for m in me.materials:
+                    if "lueur" in m.name:
+                        n = m.node_tree.nodes["Principled BSDF"]
+                        for l in list(n.inputs["Emission Color"].links):
+                            m.node_tree.links.remove(l)
+                        c = [int(color[k:k + 2], 16) / 255 for k in (1, 3, 5)]
+                        n.inputs["Emission Color"].default_value = [v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in c] + [1]
+                        n.inputs["Emission Strength"].default_value = TROPHY["glow"]
+        return self.grooves[color]
 
     def show(self, view, foes=True):
         for o in self.live:
             bpy.data.objects.remove(o)
-        self.live = []
+        self.live, self.who = [], {}
         bpy.context.view_layer.update()
         hero, yaw, boss, others = places(view, self.half, self.radius)
         models = os.path.join(REPO, "assets", "models")
@@ -136,32 +207,46 @@ class Crowd:
         if foes:
             b = self.boss
             plan.append(("boss", os.path.join(models, "bosses", b["glb"]), b["clip"], .3, b["height_m"], boss, yaw + 165, 2))
-            for i, (kind, at, face, k, size) in enumerate(others):
+            for i, (name, at, face, k, size) in enumerate(others):
+                kind, elite = name.rstrip("+"), RULES["elites"][name[:-1]] if name.endswith("+") else ""
                 clip, frame = (("move", .3), ("attack_windup", .7))[k]
-                plan.append((kind + str(k), os.path.join(models, "enemies", "enm_{}_tripo_rig.glb".format(kind)), clip, frame, RULES["height_m"][kind] * size, at, face, 3 + i))
-        for z, p in [(ground(-p[5][1], -p[5][0]), p) for p in plan]:   # le sol d'abord : pas de figurant debout sur un autre
+                plan.append((name + str(k), model(kind), clip, frame, RULES["height_m"][kind] * size * (1.6 if elite else 1), at, face, 3 + i, elite))
+        # le sol d'abord : pas de figurant debout sur un autre
+        for z, p in [(ground(-p[5][1], -p[5][0]) + RULES["fly_m"].get(p[0].rstrip("01+"), 0), p) for p in plan]:
             self._put(z, *p)
         return hero, yaw
 
 
+def model(kind):
+    """GLB du jeu : importé dans le dépôt, fabriqué par nos outils, ou exporté de Godot dans le cache."""
+    for path in (os.path.join(REPO, "assets/models/enemies/enm_{}_tripo_rig.glb"), os.path.join(REPO, "unreal/tools/props/enm_{}.glb"), os.path.expanduser("~/.cache/best-slayer/enm_{}_jeu.glb")):
+        if os.path.exists(path.format(kind)):
+            return path.format(kind)
+    raise SystemExit("{} absent : godot --headless --path . -s unreal/tools/export_enemy_shapes_glb.gd -- {} ~/.cache/best-slayer/enm_{}_jeu.glb".format(kind, kind, kind))
+
+
+SHARED = json.load(open(os.path.join(REPO, "unreal/BestSlayer/Data/contour_personnages.json"), encoding="utf-8"))
+
+
 def rim(map_id):
     """Réglage de la lumière des personnages d'une arène (Data/contour_personnages.json) ; vide si elle n'en a pas."""
-    path = os.path.join(REPO, "unreal/BestSlayer/Data/contour_personnages.json")
-    if os.environ.get("BS_SANS_CONTOUR") or not os.path.exists(path):
-        return {}
-    return json.load(open(path, encoding="utf-8"))["arenes"].get(map_id, {})
+    return {} if os.environ.get("BS_SANS_CONTOUR") else SHARED["arenes"].get(map_id, {})
 
 
-def follow_lights(cast, fwd, spec, linear):
-    """Lumières de contour qui suivent la caméra (FBSCharacterRim) : personnages seuls, sans ombre."""
+def follow_lights(crowd, fwd, spec, linear):
+    """Lumières de contour qui suivent la caméra (FBSCharacterRim) : personnages seuls, sans ombre. La dernière ne touche que les
+    corps sombres. SetSpecularScale : une part de chaque contour n'a pas de reflet."""
     for o in [o for o in bpy.data.objects if o.name.startswith("Contour")]:
         bpy.data.objects.remove(o)
     if not spec:
         return
     flat = Vector((fwd[0], fwd[1], 0)).normalized()
     lamps = [(-1, side * spec["side_deg"], spec["pitch_deg"], spec["lux"] * k, spec["color"]) for side, k in ((1, 1), (-1, spec["second"]))]
-    lamps.append((1, spec["front_side_deg"], spec["front_pitch_deg"], spec["front_lux"], spec["front_color"]))
-    for way, side, pitch, lux, color in lamps:
+    gloss = SHARED["reflet"]
+    lamps = [(crowd.cast, *l[:3], l[3] * k, l[4], shine) for l in lamps for k, shine in ((gloss, True), (1 - gloss, False))]
+    lamps.append((crowd.cast, 1, spec["front_side_deg"], spec["front_pitch_deg"], spec["front_lux"], spec["front_color"], True))
+    lamps.append((crowd.dark, -1, spec["side_deg"], spec["pitch_deg"], spec["lux"] * spec.get("sombres_plus", SHARED["sombres"]["plus"]), spec["color"], True))   # le fer noir ne renvoie que des reflets
+    for cast, way, side, pitch, lux, color, shine in lamps:
         if lux <= 0:
             continue
         li = bpy.data.lights.new("Contour", "SUN")
@@ -170,7 +255,7 @@ def follow_lights(cast, fwd, spec, linear):
         a, e = -math.radians(side), math.radians(pitch)   # lacet d'Unreal : sens des aiguilles d'une montre
         d = Vector((flat.x * math.cos(a) - flat.y * math.sin(a), flat.x * math.sin(a) + flat.y * math.cos(a), 0)) * (way * math.cos(e)) - Vector((0, 0, math.sin(e)))
         o.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
-        o.light_linking.receiver_collection = cast
+        o.light_linking.receiver_collection, o.visible_glossy = cast, shine
         bpy.context.scene.collection.objects.link(o)
 
 
@@ -194,8 +279,9 @@ def _lab(picture):
     return np.stack([116 * f[..., 1] - 16, 500 * (f[..., 0] - f[..., 1]), 200 * (f[..., 1] - f[..., 2])], -1)
 
 
-def measure(picture, index):
-    """picture : H × W × 3 affichée (0 à 1) ; index : numéro de figurant par pixel."""
+def measure(picture, index, albedo=None, who=None):
+    """picture : H × W × 3 affichée (0 à 1) ; index : numéro de figurant par pixel ; albedo : couleur propre de la matière (linéaire),
+    pour savoir si l'éclairage la délave ; who : type de chaque figurant."""
     from scipy.ndimage import binary_dilation, binary_erosion, find_objects, gaussian_filter
     w = np.array([.2126, .7152, .0722])
     shown = picture @ w
@@ -227,22 +313,56 @@ def measure(picture, index):
         cut = float((np.linalg.norm(lab[y, x] - local, axis=-1)[band] >= RULES["color_gap"]).mean()) if band.any() else 0.0
         bright = ratio >= RULES["body_ratio"] or ratio <= 1 / RULES["body_ratio"]
         ok = bright or line >= RULES["edge_ratio"] or cut >= RULES["color_share"]
-        out["ennemis"].append({"id": k, "corps": round(float(ratio), 2), "lisere": round(float(line), 2), "contour": round(cut, 2), "clair": bool(bright), "ok": bool(ok)})
+        out["ennemis"].append({"id": k, "corps": round(float(ratio), 2), "lisere": round(float(line), 2), "contour": round(cut, 2), "clair": bool(bright), "ok": bool(ok),
+                               "aire": int(me.sum() / px / px), "centre": [round((x.start + x.stop) / 2 / picture.shape[1], 3), round((y.start + y.stop) / 2 / picture.shape[0], 3)]})
+        if albedo is not None:
+            pale = np.clip(albedo[y, x][me], 0, 1)
+            own = _lab(np.where(pale <= .0031308, pale * 12.92, 1.055 * np.maximum(pale, 1e-6) ** (1 / 2.4) - .055))[:, 1:]
+            tinted = np.linalg.norm(own, axis=-1) >= RULES["tinted"]
+            now = lab[y, x][me][tinted]
+            # part de la matière colorée devenue claire et grise à l'écran : du chrome ou de l'os, quel que soit le corps
+            washed = (now[:, 0] > 55) & (np.linalg.norm(now[:, 1:], axis=-1) < .4 * np.linalg.norm(own[tinted], axis=-1))
+            out["ennemis"][-1]["lave"] = round(float(washed.mean()), 3) if tinted.sum() > max(20, .1 * me.sum()) else 0.0   # un œil ou une lentille ne font pas un corps coloré
+        if who:
+            out["ennemis"][-1]["type"] = who[k]   # « + » : Élite
     seen = out["ennemis"]
     out["vus"], out["detaches"] = len(seen), sum(e["ok"] for e in seen)
     out["deux_fois"] = sum(e["clair"] for e in seen)
     out["corps_median"] = float(np.median([e["corps"] for e in seen])) if seen else 0
+    out["laves"] = sum(e.get("lave", 0) > RULES["washed_share"] for e in seen)
     out["tenu"] = out["noir"] <= RULES["dark_share"] and out["detaches"] >= RULES["detached_share"] * out["vus"]
     return out
 
 
+def backdrop(path, crowd, picture, position, index, eye, fwd, hero, yaw):
+    """Fond d'une mêlée pour aaa-preview (BS_FOND) : image d'avant la courbe de tons, profondeur, sol libre, puis le héros et chaque
+    ennemi. Repère d'Unreal en cm, y du côté droit. picture : H × W × 3 affichée ; position : H × W × 3 en mètres, repère de Blender."""
+    h, w = picture.shape[:2]
+    y = np.clip(picture, 0, .995).astype("f8") ** 2.2          # l'inverse exact de la courbe de vfx-preview/sheet.py
+    a, b, c = 2.51 - 2.43 * y, .03 - .59 * y, -.14 * y
+    scene = (-b + np.sqrt(b * b - 4 * a * c)) / (2 * a)
+    depth = ((position - np.array(eye)) @ np.array(fwd)) * 100
+    seen = np.abs(position).sum(-1) > 1e-6
+    ground = seen & (np.rint(index) == 0) & (np.abs(position[..., 2]) < .25)
+    flip = lambda v: (v[0] * 100, -v[1] * 100, v[2] * 100)
+    turn = math.radians(yaw)
+    foes = [(o.matrix_world.translation, o.pass_index) for o in crowd.live if o.pass_index > 1]
+    spots = list({i: flip(at) for at, i in reversed(foes)}.items())
+    with open(path, "wb") as f:
+        np.array([w, h, len(spots)], "i4").tofile(f)
+        np.array([*flip(eye), fwd[0], -fwd[1], fwd[2], -hero[1] * 100, hero[0] * 100, 0, math.cos(turn), math.sin(turn), 0], "f4").tofile(f)
+        np.array([[*at, float(crowd.who[i].endswith("+"))] for i, at in spots], "f4").reshape(-1, 4).tofile(f)
+        np.dstack([scene, np.where(seen, depth, 1e6), ground]).astype("f4").tofile(f)
+
+
 def tell(name, m):
-    return "{} : noirs {:.1%}, moyenne {:.3f}, brûlé {:.1%}, ennemis détachés {}/{} (corps/sol médian {:.2f}) {}".format(
-        name, m["noir"], m["moyenne"], m["brule"], m["detaches"], m["vus"], m["corps_median"], "OK" if m["tenu"] else "HORS RÈGLE")
+    return "{} : noirs {:.1%}, moyenne {:.3f}, brûlé {:.1%}, ennemis détachés {}/{} (corps/sol médian {:.2f}), sans couleur {} {}".format(
+        name, m["noir"], m["moyenne"], m["brule"], m["detaches"], m["vus"], m["corps_median"], m["laves"], "OK" if m["tenu"] else "HORS RÈGLE")
 
 
 def record(path, name, m):
-    """Ajoute la mesure au relevé JSON du dossier."""
+    """Ajoute la mesure au relevé JSON du dossier, avec l'empreinte des réglages qui l'ont donnée (empreinte.py)."""
+    m["reglages"] = stamp(name.split("_")[0])
     book = json.load(open(path, encoding="utf-8")) if os.path.exists(path) else {}
     book[name] = m
     with open(path, "w", encoding="utf-8") as f:

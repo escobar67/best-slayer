@@ -557,9 +557,10 @@ if "plan" in opts:   # --plan=30 : sol vu de dessus, nord en haut, ± 30 m, sans
     flat = run("Piste" if RADOME else "Sol", rows(side * side, r0=spots, r1=np.tile([0, 0, 1], (side * side, 1)), r2=np.ones((side * side, 4)), r3=np.zeros((side * side, 4)), r4=np.tile([0, 0, 1], (side * side, 1))))["couleur"]
     Image.fromarray((np.clip(flat * 2.5, 0, 1) ** (1 / 2.2) * 255).astype("u1").reshape(side, side, 3)).save(os.path.join(OUT, "plan_{}.png".format(PLACE)))
     sys.exit(0)
-crowd = foule.Crowd(26.0, 27.0 if RADOME else None, boss="recycleur" if RADOME else "astrarique") if HORDE else None
-view_layer.use_pass_object_index = HORDE
-if HORDE:
+crowd = foule.Crowd(26.0, 27.0 if RADOME else None, boss={"radome": "recycleur", "jour": "mere_crachat"}.get(PLACE, "astrarique")) if HORDE else None
+view_layer.use_pass_object_index = view_layer.use_pass_diffuse_color = view_layer.use_pass_glossy_color = HORDE
+RIM = {"nuit": "cour", "jour": "cour_jour", "obs": "astres_morts"}.get(PLACE, PLACE)
+if HORDE and not foule.rim(RIM):   # sinon le contour le remplace (BSArenaStage::SpawnCharacterFill)
     fill = {"radome": "character_fill_lux", "jour": "day_character_fill_lux"}.get(PLACE, "night_character_fill_lux")
     foule.fixed_lights(crowd.cast, [-c for c in godot_to_blender(*sun)], render.get(fill, -1), render.get(fill.replace("fill", "key"), 0), linear)
 for view in VIEWS or (list(foule.VIEWS) if HORDE else ["jeu", "nord", "est"]):
@@ -574,7 +575,7 @@ for view in VIEWS or (list(foule.VIEWS) if HORDE else ["jeu", "nord", "est"]):
         spot, _ = crowd.show(view)
         if not RADOME:
             hero_lamp.location = np.array(godot_to_blender(spot[0], 0, spot[1])) + np.array(godot_to_blender(*look["hero_light_offset"]))
-        foule.follow_lights(crowd.cast, aim, foule.rim({"nuit": "cour", "jour": "cour_jour", "obs": "astres_morts"}.get(PLACE, PLACE)), linear)
+        foule.follow_lights(crowd, aim, foule.rim(RIM), linear)
     quat = Vector(target - eye).to_track_quat("-Z", "Y")
     cam.location, cam.rotation_euler = eye, quat.to_euler()
     cam_data.lens_unit, cam_data.angle = "FOV", math.radians(fov)
@@ -589,6 +590,7 @@ for view in VIEWS or (list(foule.VIEWS) if HORDE else ["jeu", "nord", "est"]):
     c.max_bounces = 0
     g = shoot(os.path.join(TMP, "g.exr"), 1, False)
     foule_index = next(iter(g[next(k for k in g if "Index" in k)].values())) if HORDE else None
+    foule_own = sum(stack(next(v for k, v in g.items() if w in k), "RGB") for w in ("Diffuse Color", "Glossy Color")) if HORDE else None
     c.max_bounces = 3
     code = np.rint(stack(g["Misc"], "RGB")[:, 2]).astype(int)
     ids, block_of = np.where(code > 0, code % 64, 0), np.maximum(code, 0) // 64
@@ -682,6 +684,8 @@ for view in VIEWS or (list(foule.VIEWS) if HORDE else ["jeu", "nord", "est"]):
     Image.fromarray((np.clip(image, 0, 1) * 255 + .5).astype("u1")).save(path)
     print("écrit", path, flush=True)
     if HORDE:
-        m = foule.measure(np.clip(image, 0, 1), foule_index.reshape(H, W)[::SS, ::SS])
+        m = foule.measure(np.clip(image, 0, 1), foule_index.reshape(H, W)[::SS, ::SS], foule_own.reshape(H, W, 3)[::SS, ::SS], crowd.who)
+        if "fond" in opts:   # --fond=fichier : pour la mêlée d'aaa-preview
+            foule.backdrop(opts["fond"], crowd, np.clip(image, 0, 1), position.reshape(H, W, 3)[::SS, ::SS], foule_index.reshape(H, W)[::SS, ::SS], eye, aim, *foule.VIEWS[view])
         foule.record(os.path.join(OUT, "mesures.json"), PLACE + "_" + view, m)
         print(foule.tell(PLACE + " " + view, m), flush=True)

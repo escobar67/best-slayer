@@ -17,8 +17,13 @@ public:
 	ABSCharacterRim();
 	virtual void Tick(float DeltaSeconds) override;
 
-	/** Remplace celle du monde par celle de l'arène MapId ; aucune si l'arène n'a pas de réglage, ni sur un serveur sans image. */
-	static void Raise(UWorld& World, const FString& MapId);
+	/**
+	 * Remplace celle du monde par celle de l'arène MapId ; aucune si l'arène n'a pas de réglage, ni sur un serveur sans image.
+	 * Vrai si elle éclaire : l'ancien appoint fixe n'a alors plus rien à faire.
+	 */
+	static bool Raise(UWorld& World, const FString& MapId);
+	/** Ce type d'ennemi reçoit-il le supplément des corps sombres ? */
+	static bool IsDark(const FString& TypeId);
 
 private:
 	void Follow(float CameraYawDeg);

@@ -7,6 +7,8 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from empreinte import stamp   # noqa: E402
 PLACES = ("fonderie", "nuit", "jour", "radome")
 VIEWS = ("centre", "coin_ne", "coin_se", "coin_so", "coin_no")
 
@@ -19,6 +21,12 @@ for place in PLACES:
         if got is None:
             faults.append("{} {} : pas mesurée".format(place, view))
             continue
+        if got.get("reglages") != stamp(place):
+            faults.append("{} {} : réglages changés depuis la mesure, image à refaire (foule.py)".format(place, view))
+        if got["laves"] > rule["washed_foes"]:
+            faults.append("{} {} : {} ennemis virent au chrome ou au beige".format(place, view, got["laves"]))
+        if not any(e.get("type", "").endswith("+") for e in got["ennemis"]):
+            faults.append("{} {} : aucun Élite visible".format(place, view))
         if got["noir"] > rule["dark_share"]:
             faults.append("{} {} : {:.0%} de pixels presque noirs".format(place, view, got["noir"]))
         seen = got["ennemis"]

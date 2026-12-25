@@ -23,6 +23,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Presentation/BSBladePresenter.h"
+#include "Presentation/BSCharacterRimActor.h"
 #include "Presentation/BSClipAnimInstance.h"
 #include "Presentation/BSClipRules.h"
 #include "Presentation/BSPresentationData.h"
@@ -118,7 +119,9 @@ void UBSModelPresenter::InitializeComponent()
 	// Les zones de danger marquent le sol, jamais les personnages (la cape et l'ombre du héros viraient au rouge)
 	SkMesh->SetReceivesDecals(false);
 	// Canal 1 : contre-lumière réservée aux personnages (ABSGameMode, presentation.json > character_fill)
-	SkMesh->SetLightingChannels(true, true, false);
+	// Canal 2 : supplément de contour des corps sombres (ABSCharacterRim)
+	const ABSEnemyBase* Foe = Cast<ABSEnemyBase>(Character);
+	SkMesh->SetLightingChannels(true, true, Foe && ABSCharacterRim::IsDark(Foe->EnemyId.ToString()));
 	SkMesh->SetAnimationMode(EAnimationMode::AnimationBlueprint);
 	// Tout corps de héros a sa cape ou sa robe vivante, joué ici ou reçu du réseau
 	if (Model->ScaleFrom == TEXT("hero_stature")) { BSHeroDress::Dress(*SkMesh, ModelId); }
@@ -747,6 +750,14 @@ void UBSModelPresenter::TickCorpse(ABSEnemyBase* Enemy, float Dt)
 		{
 			CorpseEnd = -1.f; // matériau absent : le corps reste entier jusqu'à son retrait
 			return;
+		}
+		for (USceneComponent* Child : Body->GetAttachChildren())
+		{
+			UMeshComponent* Carried = Cast<UMeshComponent>(Child);
+			if (Carried && Carried->ComponentHasTag(UBSEliteComponent::TrophyTag))
+			{
+				CorpseSkin.WearAlso(*Carried, Look, Tint);
+			}
 		}
 	}
 	const float K = (CorpseAge - CorpseStart) / FMath::Max(CorpseEnd - CorpseStart, 0.05f);

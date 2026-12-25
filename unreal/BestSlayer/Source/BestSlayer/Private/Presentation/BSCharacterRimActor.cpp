@@ -9,6 +9,25 @@
 #include "GameFramework/PlayerController.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 
+namespace BSCharacterRimDetail
+{
+	/** contour_personnages.json, lu une fois. */
+	const FBSFlatJson& Settings()
+	{
+		static const FBSFlatJson Read = []
+		{
+			FBSFlatJson Json;
+			TArray<FString> Errors;
+			if (!BSFlatJsonLoader::LoadFile(BSGamePaths::Project(TEXT("Data/contour_personnages.json")), Json, Errors))
+			{
+				UE_LOG(LogBestSlayer, Warning, TEXT("contour_personnages.json illisible"));
+			}
+			return Json;
+		}();
+		return Read;
+	}
+}
+
 ABSCharacterRim::ABSCharacterRim()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -17,7 +36,7 @@ ABSCharacterRim::ABSCharacterRim()
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Racine"));
 }
 
-void ABSCharacterRim::Raise(UWorld& World, const FString& MapId)
+bool ABSCharacterRim::Raise(UWorld& World, const FString& MapId)
 {
 	for (TActorIterator<ABSCharacterRim> It(&World); It; ++It)
 	{
@@ -25,24 +44,17 @@ void ABSCharacterRim::Raise(UWorld& World, const FString& MapId)
 	}
 	if (World.GetNetMode() == NM_DedicatedServer)
 	{
-		return;
+		return false;
 	}
-	FBSFlatJson Json;
-	TArray<FString> Errors;
 	FBSCharacterRim Wanted;
-	if (!BSFlatJsonLoader::LoadFile(BSGamePaths::Project(TEXT("Data/contour_personnages.json")), Json, Errors))
+	if (!Wanted.Load(BSCharacterRimDetail::Settings(), MapId) || !Wanted.IsOn())
 	{
-		UE_LOG(LogBestSlayer, Warning, TEXT("contour_personnages.json illisible"));
-		return;
-	}
-	if (!Wanted.Load(Json, MapId) || !Wanted.IsOn())
-	{
-		return;
+		return false;
 	}
 	ABSCharacterRim* Rim = World.SpawnActor<ABSCharacterRim>();
 	if (!Rim)
 	{
-		return;
+		return false;
 	}
 	Rim->Look = Wanted;
 	for (int32 I = 0; I < FBSCharacterRim::LampCount; ++I)
@@ -59,7 +71,13 @@ void ABSCharacterRim::Raise(UWorld& World, const FString& MapId)
 		L->SetCastShadows(false);
 		L->SetVolumetricScatteringIntensity(0.f);
 		L->SetIndirectLightingIntensity(0.f);
-		L->SetLightingChannels(false, true, false); // personnages seuls (BSModelPresenter)
+		const bool bDark = I == FBSCharacterRim::DarkLamp;
+		L->SetLightingChannels(false, !bDark, bDark); // personnages seuls (BSModelPresenter)
+		L->SetAffectTranslucentLighting(false);
+		if (I < 2)
+		{
+			L->SetSpecularScale(Wanted.Gloss); // le fer noir ne renvoie que des reflets : son supplément les garde
+		}
 		L->SetIntensity(Lamp.Lux);
 		L->SetLightColor(FLinearColor(FColor::FromHex(Lamp.Color)), true);
 		L->SetupAttachment(Rim->GetRootComponent());
@@ -68,6 +86,13 @@ void ABSCharacterRim::Raise(UWorld& World, const FString& MapId)
 		Rim->Lamps.Add(L);
 	}
 	Rim->Follow(0.f);
+	return true;
+}
+
+bool ABSCharacterRim::IsDark(const FString& TypeId)
+{
+	static const TArray<FString> Types = FBSCharacterRim::ReadDark(BSCharacterRimDetail::Settings());
+	return Types.Contains(TypeId);
 }
 
 void ABSCharacterRim::Tick(float DeltaSeconds)

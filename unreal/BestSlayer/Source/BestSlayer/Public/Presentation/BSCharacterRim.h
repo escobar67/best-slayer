@@ -17,8 +17,8 @@ struct BESTSLAYER_API FBSRimLamp
 };
 
 /**
- * Lumière des personnages qui suit la caméra (Data/contour_personnages.json) : deux contours venus de derrière les corps et un
- * trois quarts côté joueur. Calcul pur ; ABSCharacterRim la pose dans le monde.
+ * Lumière des personnages qui suit la caméra (Data/contour_personnages.json) : deux contours venus de derrière les corps, un
+ * trois quarts côté joueur, et un supplément pour les seuls corps sombres. Calcul pur ; ABSCharacterRim la pose dans le monde.
  */
 struct BESTSLAYER_API FBSCharacterRim
 {
@@ -33,13 +33,24 @@ struct BESTSLAYER_API FBSCharacterRim
 	float FrontPitchDeg = 30.f;
 	FString FrontColor = TEXT("#FFFFFF");
 
-	static constexpr int32 LampCount = 3;
+	/** Part du contour qui brille sur le métal : à 1, une armure devient du chrome. */
+	float Gloss = 1.f;
+	/** Part de contour en plus pour les corps sombres. */
+	float DarkMore = 0.f;
+	TArray<FString> DarkTypes;
+
+	static constexpr int32 LampCount = 4;
+	/** Celle des corps sombres, sur le canal d'éclairage 2. */
+	static constexpr int32 DarkLamp = 3;
 
 	/** Réglages de l'arène MapId ; faux, et tout éteint, si elle n'y est pas. */
 	bool Load(const FBSFlatJson& Json, const FString& MapId);
 	bool IsOn() const { return Lux > 0.f || FrontLux > 0.f; }
-	/** Lumière I (0 et 1 : contours ; 2 : trois quarts) pour une caméra tournée de CameraYawDeg. */
+	bool IsDark(const FString& TypeId) const { return DarkTypes.Contains(TypeId); }
+	/** Types d'ennemis au corps sombre, communs à toutes les arènes. */
+	static TArray<FString> ReadDark(const FBSFlatJson& Json);
+	/** Lumière I (0 et 1 : contours ; 2 : trois quarts ; 3 : corps sombres) pour une caméra tournée de CameraYawDeg. */
 	FBSRimLamp Lamp(int32 I, float CameraYawDeg) const;
-	/** Lux reçus par une surface de normale Normal. */
-	float LuxOn(const FVector& Normal, float CameraYawDeg) const;
+	/** Lux reçus par une surface de normale Normal, sur un corps clair ou sombre. */
+	float LuxOn(const FVector& Normal, float CameraYawDeg, bool bDark = false) const;
 };
