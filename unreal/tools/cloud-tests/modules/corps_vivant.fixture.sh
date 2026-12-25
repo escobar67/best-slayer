@@ -7,6 +7,7 @@ pose() { python3 "$tools/glb_poses.py" "$BS_REPO/assets/models/$1/$2.glb" "$dest
 pose enemies enm_faucheur_tripo_rig
 pose enemies enm_tank_tripo_rig
 for m in fissureur tireur petard; do pose enemies "enm_${m}_tripo_rig"; done
+for m in arpenteur bourdon glaneur; do python3 "$tools/glb_poses.py" "$BS_HERE/../props/enm_$m.glb" "$dest/enm_$m.txt" -; done
 # Boss : l'attente, la marche et les clips où leurs gestes de riposte prennent leurs morceaux
 clips() { python3 -c 'import json, sys
 g = json.load(open(sys.argv[1], encoding="utf-8"))["bosses"][sys.argv[2]]

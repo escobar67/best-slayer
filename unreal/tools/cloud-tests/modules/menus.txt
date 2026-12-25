@@ -12,9 +12,16 @@ Private/Core/BSSettingsModel.cpp
 Private/Core/BSSettingsStore.cpp
 Private/Hero/Common/BSFlatJson.cpp
 Private/UI/Menus/BSMenuAddress.cpp
+# Code du salon, partagé avec le réseau
+Private/Net/BSNetCode.cpp
+Private/Net/BSNetHandshake.cpp
+Private/Net/BSNetWire.cpp
 Private/UI/Menus/BSMenuCanvas.cpp
 Private/UI/Menus/BSMenuCatalog.cpp
 Private/UI/Menus/BSMenuDraw.cpp
+Private/UI/BSComfort.cpp
+Private/UI/Menus/BSKeyGlyph.cpp
+Private/UI/Menus/BSTextFit.cpp
 Private/UI/Menus/BSMenuEnd.cpp
 Private/UI/Menus/BSMenuHeroStage.cpp
 Private/UI/Menus/BSMenuHearth.cpp

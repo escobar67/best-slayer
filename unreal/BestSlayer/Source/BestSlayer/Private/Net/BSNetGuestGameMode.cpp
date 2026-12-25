@@ -1,5 +1,7 @@
 #include "Net/BSNetGuestGameMode.h"
 
+#include "HAL/PlatformTime.h"
+#include "UI/BSComfort.h"
 #include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
 #include "Components/CapsuleComponent.h"
@@ -293,6 +295,8 @@ void ABSNetGuestController::FillFrame(float DeltaTime)
 	}
 	const UBSHeroEntranceComponent* Show = Hero ? Hero->FindComponentByClass<UBSHeroEntranceComponent>() : nullptr;
 	const bool bFree = bMay && !(Show && Show->IsLocked());
+	const UBSMatchHeroRig* Body = Guest->GetRig();
+	if (Body && Latch.Follow(!Body->IsDead())) { bAttackHeld = false; } // K.O. et retour : plus rien n'est accroché
 	FBSNetInputFrame& Frame = Guest->Input();
 	const FRotator View = GetControlRotation();
 	const FVector2D Walk = bFree ? GuestWalk.GetClampedToMaxSize(1.0) : FVector2D(0.0, 0.0);
@@ -300,6 +304,11 @@ void ABSNetGuestController::FillFrame(float DeltaTime)
 	Frame.Yaw = BSNetSpace::YawToRad(View.Yaw);
 	if (bFree) { Frame.Buttons |= Pressed; }
 	else if (bWasFree) { Frame.Buttons |= FBSNetInputFrame::Drop; } // un écran s'ouvre : la charge se perd, comme chez l'hôte
+	if (!bFree)
+	{
+		Latch.Drop();
+		bAttackHeld = false; // un bouton gardé enfoncé reprend de lui-même (OnGuestAttackHold)
+	}
 	bWasFree = bFree;
 	Frame.Held = bFree && bAttackHeld ? static_cast<int32>(FBSNetInputFrame::Attack) : 0;
 	Pressed = 0;
@@ -352,14 +361,22 @@ void ABSNetGuestController::OnGuestMouse(const FInputActionValue& Value)
 void ABSNetGuestController::OnGuestStick(const FInputActionValue& Value) { GuestTurn = Value.Get<FVector2D>(); }
 void ABSNetGuestController::OnGuestStickStop(const FInputActionValue& Value) { GuestTurn = FVector2D(0.0, 0.0); }
 
-void ABSNetGuestController::OnGuestAttack(const FInputActionValue& Value) { Press(FBSNetInputFrame::Attack, BSHeroButton::Attack, true); }
+void ABSNetGuestController::OnGuestAttack(const FInputActionValue& Value) 
+{
+	Latch.LatchS = BSComfort::Get().HoldLatchS;
+	if (Latch.Press(FPlatformTime::Seconds())) { Press(FBSNetInputFrame::Attack, BSHeroButton::Attack, true); }
+	else { bAttackHeld = false; } // second appui : le coup chargé part, sans en ajouter un autre
+}
 
 void ABSNetGuestController::OnGuestAttackHold(const FInputActionValue& Value)
 {
-	bAttackHeld = !GuestKeys.IsValid() || GuestKeys->Gate.Allows(BSHeroButton::Attack);
+	bAttackHeld = Latch.WhileDown() && (!GuestKeys.IsValid() || GuestKeys->Gate.Allows(BSHeroButton::Attack));
 }
 
-void ABSNetGuestController::OnGuestAttackStop(const FInputActionValue& Value) { bAttackHeld = false; }
+void ABSNetGuestController::OnGuestAttackStop(const FInputActionValue& Value)
+{
+	bAttackHeld = Latch.Release(FPlatformTime::Seconds(), BSComfort::Get().bHoldToggle) && bAttackHeld;
+}
 void ABSNetGuestController::OnGuestJump(const FInputActionValue& Value) { Press(FBSNetInputFrame::Jump, BSHeroButton::Jump, false); }
 void ABSNetGuestController::OnGuestDash(const FInputActionValue& Value) { Press(FBSNetInputFrame::Dash, BSHeroButton::Dash, true); }
 void ABSNetGuestController::OnGuestSkill(const FInputActionValue& Value) { Press(FBSNetInputFrame::Skill, BSHeroButton::Skill, false); }

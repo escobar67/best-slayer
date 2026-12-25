@@ -3,6 +3,8 @@
 
 #include "Async/Async.h"
 #include "BSMenuSlateCanvas.h"
+#include "UI/BSComfort.h"
+#include "UI/Menus/BSKeyGlyph.h"
 #include "BestSlayer.h"
 #include "Core/BSKeyboardLayout.h"
 #include "Core/BSSaveJson.h"
@@ -314,7 +316,9 @@ int32 UBSMenuWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Allott
 	FBSMenuSlateCanvas Canvas(OutDrawElements, Base, AllottedGeometry, Textures);
 	if (Overlay.IsValid() && !Screen.IsValid())
 	{
-		Overlay->Paint(Canvas);
+		BSKeyGlyph::SetPadShown(Overlay->Env.bPad);
+		const FBSComfort Comfort = BSComfort::Get();
+		FBSTextFit::Run(Canvas, Comfort.TextScale, Comfort.bContrast, TextRoom, [this](IBSMenuCanvas& C) { Overlay->Paint(C); });
 	}
 	if (Screen.IsValid())
 	{

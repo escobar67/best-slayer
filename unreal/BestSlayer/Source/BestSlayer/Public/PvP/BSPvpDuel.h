@@ -50,6 +50,8 @@ class BESTSLAYER_API FBSPvpDuelVictim
 public:
 	/** Résout un coup : mise à l'échelle, amorti de la salve, plafond par seconde, puis recul et étourdissement. */
 	FBSPvpDuelOutcome Take(const FBSPvpDuelHit& Hit, float MaxHealth, int32 Tick, int32 Tps, const FBSPvpCombatConfig& Cfg, const FBSPvpMatchConfig& Match);
+	/** Étourdissement permis à ce tick pour un contrôle de BaseTicks ; il compte pour la Ténacité. 0 : immunisé. */
+	int32 Control(int32 BaseTicks, int32 Tick, int32 Tps, const FBSPvpCombatConfig& Cfg);
 	/** Contrôles encore comptés par la Ténacité. */
 	int32 ControlCount(int32 Tick, int32 Tps, const FBSPvpCombatConfig& Cfg) const;
 	/** Facteur de durée d'un ralentissement d'objet : jamais refusé, aucun cran consommé. */
@@ -78,6 +80,19 @@ namespace BSPvpDuel
 	BESTSLAYER_API bool IsDuel(bool bDuelsOpen, EBSPvpTeam Attacker, EBSPvpTeam Victim);
 	/** Multiplicateur d'un critique entre héros : 1 + κ × (C − 1). Exemple : ×2, κ 0,5 → ×1,5. */
 	BESTSLAYER_API float CritDamage(float PveCritDamage, const FBSPvpMatchConfig& Match);
+	/**
+	 * Coup d'un héros tel que la victime le prend, avant l'échelle PvP : armure du mode (`armor_k`, `armor_cap`, et la part
+	 * `armor_nonphysical_ratio` contre le feu, la foudre et la Faille), puis PV d'objets pesés par HealthWeight.
+	 * Exemple : 100 de feu sur 32 d'armure, sans PV d'objets → 90,4.
+	 */
+	BESTSLAYER_API float Incoming(float Raw, float Armor, bool bPhysical, float MaxHealth, float ItemHealth, const FBSPvpCombatConfig& Cfg);
+	/**
+	 * PV gagnés par les objets : leur bonus B = objets / reste ne vaut que B / (1 + B / item_health_soft_cap_k) face à un
+	 * héros. La vie affichée ne change pas ; le coup est grossi d'autant. Exemple : 100 PV + 100 d'objets → ×1,25.
+	 */
+	BESTSLAYER_API float HealthWeight(float MaxHealth, float ItemHealth, const FBSPvpCombatConfig& Cfg);
+	/** PV max que ce héros doit à ses objets et transformations (sources « item: » et « transfo: »). */
+	BESTSLAYER_API float ItemHealth(const FBSHeroStats& Stats);
 	/**
 	 * Tous les bonus de dégâts de l'attaquant additionnés (pvp_hero_combat.gd > duel_damage_stat) : couche add telle
 	 * quelle, couche mult en m − 1. Exemple : +0,20 et ×1,5 → 0,70.

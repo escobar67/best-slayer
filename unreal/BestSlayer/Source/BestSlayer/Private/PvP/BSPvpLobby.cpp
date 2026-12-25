@@ -1,4 +1,5 @@
 #include "PvP/BSPvpLobby.h"
+#include "UI/Menus/BSKeyGlyph.h"
 
 namespace BSPvpLobbyImpl
 {
@@ -469,6 +470,7 @@ void FBSPvpLobby::Draw(IBSPvpCanvas& C) const
 {
 	Spots.Reset();
 	using namespace BSPvpLobbyImpl;
+	BSKeyGlyph::SetPadShown(bPad);
 	const float W = C.Width();
 	constexpr float H = IBSPvpCanvas::Height;
 	// Pendant le plan de lancement, l'interface s'efface devant la plongée de la caméra

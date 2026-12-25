@@ -486,12 +486,15 @@ namespace BSNetTestKit
 		float BossWindup = 0.f;
 		/** Zones et ondes reçues avec une image du monde. */
 		int32 QuietFx = 0;
+		/** Évènements du Débordement entendus, en direct ou dans une image. */
+		TArray<FBSNetEvent> Duel;
 		int32 Images = 0;
 		virtual void ImageStarts() override { ++Images; }
 		virtual void MatchEvent(const FBSNetEvent& Event, bool bLive) override
 		{
 			if (Event.Type == EBSNetEvent::Status) { FBSNetStatus::FromEvent(Event, Status); }
 			if (Event.Type == EBSNetEvent::Fx && !bLive) { ++QuietFx; }
+			if (Event.Type == EBSNetEvent::PvpEvent) { Duel.Add(Event); }
 			if (Event.Type == EBSNetEvent::Boss)
 			{
 				BossAttack = Event.TextAt(2);

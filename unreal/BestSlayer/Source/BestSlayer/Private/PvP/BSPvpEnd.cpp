@@ -1,4 +1,5 @@
 #include "PvP/BSPvpEnd.h"
+#include "UI/Menus/BSKeyGlyph.h"
 
 namespace BSPvpEndImpl
 {
@@ -408,6 +409,7 @@ void FBSPvpEndScreen::Draw(IBSPvpCanvas& C) const
 {
 	using namespace BSPvpEndImpl;
 	if (Age < FMath::Max(TitleAt, 0.f)) { return; }
+	BSKeyGlyph::SetPadShown(bPad);
 	const float W = C.Width();
 	const FPlaces P = Places(C);
 	const float K = Cfg.FadeS <= 0.f ? (Age >= TitleAt ? 1.f : 0.f) : FMath::Clamp((Age - TitleAt) / Cfg.FadeS, 0.f, 1.f);

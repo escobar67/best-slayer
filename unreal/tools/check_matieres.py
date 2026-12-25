@@ -7,14 +7,17 @@
   les boss sont recalculés ici (g++), les autres jugés sur leur relevé, dont l'empreinte doit être à jour ;
 - couleur : chaque emplacement de chaque corps garde sa teinte d'origine, et sa clarté sous la lumière du Radôme (boss) ;
 - planches : ni repliées ni étirées par leur ondulation ;
+- coup reçu : l'éclat atteint la peau de chaque boss, de face, de côté et de dos, avec le calcul du matériau (RIM_LOOK, g++) ;
 - maillages denses : posés sur le vrai GLB, même corps, un second passage ne change rien, pas plus étirés que le modèle du jeu ; niveaux réduits.
 Usage : python3 unreal/tools/check_matieres.py   (code de sortie 1 au premier écart)
 """
 import ast
+import ctypes
 import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 
@@ -46,6 +49,7 @@ CLARTE = (0.45, 1.6)  # clarté moyenne d'un emplacement au Radôme, après sur 
 CLARTE_CRISTAL, CLARTE_ECART = 0.90, 1.5    # part d'un cristal dont la clarté ne bouge pas de plus de 1,5 fois
 ETIRE_MAX = 0.05      # part de peau où une planche est étirée ou tassée plus de 2 fois
 NU_MAX = 0.16         # part de matière du dessous mise à nu
+ECLAT_MIN = 0.9       # force de l'éclat d'un coup sur le meilleur point de peau tourné vers le héros
 DENSITY_MIN = 5.0     # px/cm d'une planche de boss, proche du Fantassin (5,3)
 
 
@@ -239,6 +243,48 @@ def check_folds(data):
         check(fold < 0.0005 and stretch < ETIRE_MAX, "{} : planches repliées {:.1%}, étirées plus de 2 fois {:.1%}".format(mid, fold, stretch))
 
 
+def flash_of(tmp):
+    """Force de l'éclat (0 à 1) en des points de peau : RIM_LOOK de setup_aaa_materials.py, compilé tel quel."""
+    with open(os.path.join(TOOLS, "setup_aaa_materials.py"), encoding="utf-8") as f:
+        look = next(n.value.value for n in ast.parse(f.read()).body if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "RIM_LOOK")
+    with open(os.path.join(tmp, "eclat.cpp"), "w", encoding="utf-8") as f:
+        f.write(calcul.CPP.split("FONCTIONS")[0] + """
+static float3& operator-=(float3& a, float3 b) { return a = a - b; }
+static float length(float3 a) { return std::sqrt(dot(a, a)); }
+static float saturate(float x) { return min(max(x, 0), 1); }
+static float3 look(float3 Color, float Facing, float3 P, float3 At, float3 Dir, float Strength, float Core, float Sharpness, float Reach, float Far) {""" + look + """}
+#define V(p) float3((p)[0], (p)[1], (p)[2])
+extern "C" void eclat(int n, const float* p, const float* at, const float* dir, float reach, float* out)
+{ for (int i = 0; i < n; ++i) out[i] = look(float3(1, 1, 1), 1, V(p + 3 * i), V(at), V(dir), 0, 1, 2, reach, 0).x; }
+""")
+    subprocess.run(["g++", "-O2", "-shared", "-fPIC", "-w", "-o", os.path.join(tmp, "eclat.so"), os.path.join(tmp, "eclat.cpp")], check=True)
+    lib = ctypes.CDLL(os.path.join(tmp, "eclat.so"))
+
+    def run(points, at, along, reach):
+        p, a, d, out = (np.ascontiguousarray(v, np.float32) for v in (points, at, along, np.zeros(len(points))))
+        lib.eclat(len(p), *(v.ctypes.data_as(ctypes.c_void_p) for v in (p, a, d)), ctypes.c_float(reach), out.ctypes.data_as(ctypes.c_void_p))
+        return out
+    return run
+
+
+def check_flash(tmp):
+    """Le point touché se calcule sur la capsule, plus large que le corps : l'éclat doit quand même se voir sur la peau."""
+    flash = flash_of(tmp)
+    rim = load("unreal", "BestSlayer", "Data", "reglages", "feedback.json")["rim"]
+    for mid in BOSSES:
+        body = glb_np.body(*glb_np.load(game_glb(models()[mid])))
+        tri = np.stack([body["p"][:, 0], -body["p"][:, 2], body["p"][:, 1]], 1)[body["faces"]] * 100 * matiere_regles.echelle(mid)
+        normal = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+        normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-9)
+        middle, best = tri.mean(1), {}
+        middle[:, 2] -= tri[..., 2].min()
+        for name, turn in (("face", 0), ("côté", 90), ("côté droit", -90), ("dos", 180)):
+            at, along = matiere_regles.contact(mid, turn)
+            seen = normal @ np.array(along) > 0.3
+            best[name] = float(flash(middle[seen], np.array(at) * 100, along, matiere_regles.portee(mid, rim)).max())
+        check(min(best.values()) >= ECLAT_MIN, "{} : éclat d'un coup sur la peau, {}".format(mid, ", ".join("{} {:.2f}".format(k, v) for k, v in best.items())))
+
+
 def check_finish(data):
     """La finition jugée sur ce que la matière donne, usure, crasse et poudre comprises ; le métal mis à nu est compté à part."""
     families, ms = data["familles"], models()
@@ -417,6 +463,7 @@ def main():
         check_density(data)
         check_finish(data)
         check_folds(data)
+        check_flash(tmp)
         check_decor(data)
         check_dense(tmp)
     finally:

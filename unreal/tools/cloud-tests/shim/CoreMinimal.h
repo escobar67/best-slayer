@@ -162,6 +162,7 @@ struct FVector2D
 	FVector2D operator+(const FVector2D& O) const { return {X + O.X, Y + O.Y}; }
 	FVector2D operator/(double S) const { return {X / S, Y / S}; }
 	static double DotProduct(const FVector2D& A, const FVector2D& B) { return A.X * B.X + A.Y * B.Y; }
+	static double Distance(const FVector2D& A, const FVector2D& B) { return (A - B).Size(); }
 };
 inline const FVector2D FVector2D::ZeroVector = FVector2D();
 
@@ -188,6 +189,9 @@ public:
 	bool IsValidIndex(int32 I) const { return I >= 0 && I < Num(); }
 	template <typename P> int32 RemoveAll(P Pred) { const auto N = V.size(); V.erase(std::remove_if(V.begin(), V.end(), Pred), V.end()); return static_cast<int32>(N - V.size()); }
 	bool Contains(const T& X) const { return std::find(V.begin(), V.end(), X) != V.end(); }
+	template <typename P> T* FindByPredicate(P Pred) { const auto I = std::find_if(V.begin(), V.end(), Pred); return I == V.end() ? nullptr : &*I; }
+	template <typename P> const T* FindByPredicate(P Pred) const { const auto I = std::find_if(V.begin(), V.end(), Pred); return I == V.end() ? nullptr : &*I; }
+	template <typename P> bool ContainsByPredicate(P Pred) const { return std::find_if(V.begin(), V.end(), Pred) != V.end(); }
 	T& operator[](int32 I) { return V[I]; }
 	const T& operator[](int32 I) const { return V[I]; }
 	auto begin() { return V.begin(); }

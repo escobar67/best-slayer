@@ -40,6 +40,7 @@ bool FBSMatchRun::Begin(const FBSMatchFiles& Files, const FBSMatchChoice& InChoi
 	Selection.Difficulty = MatchConfig.Difficulty;
 	Selection.Map = Choice.Map;
 	Selection.AvailableTypes = Choice.EnemyTypes;
+	Selection.Seed = Choice.Seed;
 	FBSWaveTables Tables;
 	FBSWaveTables::Build(Files.ArenaWaves, Files.Enemies, Files.ArenaMaps, Selection, Tables, OutErrors);
 	FBSEventsConfig EventsConfig;
@@ -121,6 +122,7 @@ void FBSMatchRun::FillSave(FBSRunSave& Out) const
 	Out.MaxStreak = Stats.MaxStreak;
 	Out.BossesKilled = Stats.BossesKilled;
 	Out.BestBossTime = Stats.BestBossTime;
+	Out.Pace = SlowestPace;
 	Out.UsedBosses.clear();
 	for (const FString& Id : UsedMidBosses) { Out.UsedBosses.push_back(BSSaveJson::ToUtf8(Id)); }
 	Out.Pacts = Events.Pacts();
@@ -147,6 +149,7 @@ void FBSMatchRun::Resume(const FBSRunSave& Save)
 	Counters.BossesKilled = Save.BossesKilled;
 	Counters.BestBossTime = Save.BestBossTime;
 	State.Restore(Counters, SoloSlot);
+	NotePace(Save.Pace);
 	const FBSWaveTables Tables = Flow.GetTables(); // copie : Restore vide le déroulé avant de la relire
 	Flow.Restore(Tables, Save.Waves);
 	UsedMidBosses.Reset();

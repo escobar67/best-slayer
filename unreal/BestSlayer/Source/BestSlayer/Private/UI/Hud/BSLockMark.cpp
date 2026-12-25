@@ -6,6 +6,11 @@ namespace
 	constexpr float MarkCloseS = 0.16f;
 	constexpr float MarkMinPx = 26.f;
 	constexpr float MarkMaxPx = 62.f;
+	/** Le rythme ouvre moins grand que la prise : on ne les confond pas. */
+	constexpr float MarkBeatOpen = 0.55f;
+	constexpr float MarkSlipOpen = 0.35f;
+	/** Écart d'un mors grand ouvert, en part du rayon. */
+	constexpr float MarkSlide = 0.55f;
 }
 
 FBSLockMark::FJaw FBSLockMark::Jaw(bool bLong, float R, float Open, float Rim)
@@ -14,7 +19,7 @@ FBSLockMark::FJaw FBSLockMark::Jaw(bool bLong, float R, float Open, float Rim)
 	const float From = bLong ? -62.f : 118.f;
 	const float To = bLong ? 58.f : 196.f;
 	const float Side = bLong ? 1.f : -1.f;
-	const FVector2D Shift(static_cast<double>(Side * Open * R * 0.55f), static_cast<double>(-Side * Open * R * 0.12f));
+	const FVector2D Shift(static_cast<double>(Side * Open * R * MarkSlide), static_cast<double>(-Side * Open * R * 0.12f));
 	const float Lean = -Open * 16.f;
 	// Rim : la bande s'épaissit et s'allonge d'autant
 	const float Ends = FMath::RadiansToDegrees(Rim / FMath::Max(R, 1.f));
@@ -51,4 +56,29 @@ float FBSLockMark::Alpha(float AgeS, float Grip)
 {
 	const float Seen = AgeS < MarkCloseS ? 1.f : FMath::Clamp(Grip, 0.f, 1.f);
 	return FMath::Clamp(AgeS / 0.06f, 0.f, 1.f) * (0.3f + 0.7f * Seen);
+}
+
+float FBSLockMark::BeatOpening(float R, float Shown, float Gap, float Slip, bool bCalm)
+{
+	if (bCalm) { return 0.f; }
+	const float Wide = FMath::Clamp(BeatPx / FMath::Max(R * MarkSlide, 1.f), MarkBeatOpen, 1.f);
+	return FMath::Clamp(Wide * FMath::Clamp(Shown, 0.f, 1.f) * FMath::Clamp(Gap, 0.f, 1.f) + MarkSlipOpen * FMath::Clamp(Slip, 0.f, 1.f), 0.f, 1.f);
+}
+
+FVector2D FBSLockMark::Reach(float R)
+{
+	FVector2D Out(0.0, 0.0);
+	for (const bool bLong : {false, true})
+	{
+		for (int32 Step = 0; Step <= 4; ++Step)
+		{
+			const FJaw One = Jaw(bLong, R, static_cast<float>(Step) * 0.25f, RimPx);
+			for (int32 I = 0; I < One.Outer.Num(); ++I)
+			{
+				Out.X = FMath::Max(Out.X, FMath::Max(FMath::Abs(One.Outer[I].X), FMath::Abs(One.Inner[I].X)));
+				Out.Y = FMath::Max(Out.Y, FMath::Max(FMath::Abs(One.Outer[I].Y), FMath::Abs(One.Inner[I].Y)));
+			}
+		}
+	}
+	return Out;
 }

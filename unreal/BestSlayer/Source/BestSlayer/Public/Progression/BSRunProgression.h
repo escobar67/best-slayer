@@ -8,6 +8,7 @@
 #include "Progression/BSLootOffer.h"
 #include "Progression/BSMutators.h"
 #include "Progression/BSOfferLedger.h"
+#include "Progression/BSPvpCards.h"
 #include "Progression/BSStatTools.h"
 #include "Progression/BSWallet.h"
 #include "Progression/BSXpCurve.h"
@@ -26,6 +27,8 @@ struct BESTSLAYER_API FBSProgressionData
 	FBSWalletConfig Wallet;
 	FBSDropTables Drops;
 	FBSMutatorCatalog Mutators;
+	/** Cartes du Débordement ; éteintes tant que LoadDuel ne les a pas lues. */
+	FBSPvpCards Duel;
 	/** `stats.json` aplati : catalogue des stats et `item_stat_map`. */
 	FBSFlatJson Stats;
 	/** `arena_waves.json > coop_scale_per_player`. */
@@ -34,6 +37,8 @@ struct BESTSLAYER_API FBSProgressionData
 	/** Faux (erreurs nommées) si un fichier est incomplet. */
 	bool Load(const FBSFlatJson& LootItems, const FBSFlatJson& Progression, const FBSFlatJson& Currencies,
 		const FBSFlatJson& MutatorsJson, const FBSFlatJson& StatsJson, TArray<FString>& OutErrors);
+	/** `pvp_items.json`, après Load : ses cartes se retrouvent aussi par Items.Find. */
+	bool LoadDuel(const IBSPvpNumbers& PvpItems, TArray<FString>& OutErrors);
 };
 
 /** Progression d'un joueur dans la partie. */
@@ -52,6 +57,8 @@ struct BESTSLAYER_API FBSPlayerProgress
 	FBSWallet Wallet;
 	/** Offres complètes de suite sans carte rare. */
 	int32 PityMisses = 0;
+	/** Débordement : offres de suite sans carte spéciale libre. */
+	int32 SpecialMisses = 0;
 	/** Stats du héros, tenues par son kit ; nullptr tant qu'il n'est pas branché (AttachStats). */
 	FBSHeroStats* Stats = nullptr;
 };
@@ -188,6 +195,8 @@ private:
 	FBSPlayerProgress* FindPlayer(int32 Slot);
 	EBSOfferRefusal OfferRefusal(int32 Slot, int32 OfferId) const;
 	TArray<FBSItemDef> Roll(FBSPlayerProgress& P, bool bBoss, const FString& MinRarity, bool bReroll, int32 Count);
+	/** Offre de niveau du Débordement : attaque, défense, spéciale. */
+	TArray<FBSItemDef> RollDuel(FBSPlayerProgress& P, bool bReroll, bool bFull);
 	void Take(FBSPlayerProgress& P, const FBSItemDef& Item);
 	void ApplyLevelBonus(FBSPlayerProgress& P, int32 Level) const;
 
@@ -199,6 +208,7 @@ private:
 	TArray<FString> LockedCards;
 	TArray<FString> LockedMutators;
 	bool bRunning = false;
+	bool bDuelCards = false;
 	/** 0 : tous les joueurs inscrits. */
 	int32 LootShare = 0;
 };

@@ -247,6 +247,8 @@ private:
 		double SoftAt = -1.0;
 		/** Point touché, dans le repère du corps : l'éclat le suit. */
 		FVector HitLocal = FVector::ZeroVector;
+		/** Axe horizontal du coup, dans le même repère : la distance à l'éclat ne se compte pas le long de lui. */
+		FVector HitDirLocal = FVector::ZeroVector;
 		bool bRigid = false, bWearing = false, bScaled = false;
 	};
 	TArray<FBody> Bodies;

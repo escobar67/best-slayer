@@ -532,7 +532,7 @@ void FBSItemEffects::OnKill(uint64 VictimId, const FVector& VictimFeet, const FS
 		Host->CutDashCooldown(Config->Hourglass.Cut * Glasses);
 		Host->CutSkillCooldown(Config->Hourglass.Cut * Glasses);
 	}
-	if (State.BreathKillsLeft > 0 && --State.BreathKillsLeft == 0)
+	if (BreathRecharge <= 0 && State.BreathKillsLeft > 0 && --State.BreathKillsLeft == 0)
 	{
 		Cue(TEXT("last_breath"), EBSItemCue::Ready, Feet, Feet, Config->LastBreath.Ring);
 	}
@@ -607,7 +607,7 @@ float FBSItemEffects::Absorb(float Damage)
 bool FBSItemEffects::TrySecondWind(float Damage)
 {
 	const float Health = Host->HeroHealth();
-	const bool bCape = State.BreathKillsLeft <= 0 && Stacks(TEXT("last_breath")) > 0;
+	const bool bCape = bBreathAllowed && State.BreathKillsLeft <= 0 && Stacks(TEXT("last_breath")) > 0;
 	if (Health <= 0.f || Health - Damage > 0.f || (!bCape && State.DebtsUsed >= Stacks(TEXT("dette_faille"))))
 	{
 		return false;
@@ -616,13 +616,24 @@ bool FBSItemEffects::TrySecondWind(float Damage)
 	return true;
 }
 
+void FBSItemEffects::SetDuelBreath(bool bAllowed, int32 RechargeTicks)
+{
+	bBreathAllowed = bAllowed;
+	BreathRecharge = RechargeTicks;
+	if (BreathRecharge > 0 && State.BreathKillsLeft > 0 && Host->ItemTick() >= BreathReadyTick)
+	{
+		State.BreathKillsLeft = 0;
+		Cue(TEXT("last_breath"), EBSItemCue::Ready, Host->HeroFeet(), Host->HeroFeet(), Config->LastBreath.Ring);
+	}
+}
+
 void FBSItemEffects::Breathe()
 {
 	const auto& C = Config->LastBreath;
 	++Breaths;
 	Host->SurviveAtOneHealth(C.Invuln);
 	// La cape d'abord : elle se réarme, une dette ne sert qu'une fois
-	if ((State.BreathKillsLeft > 0 || Stacks(TEXT("last_breath")) <= 0) && State.DebtsUsed < Stacks(TEXT("dette_faille")))
+	if ((!bBreathAllowed || State.BreathKillsLeft > 0 || Stacks(TEXT("last_breath")) <= 0) && State.DebtsUsed < Stacks(TEXT("dette_faille")))
 	{
 		++State.DebtsUsed;
 		const auto& D = Config->RiftDebt;
@@ -637,6 +648,7 @@ void FBSItemEffects::Breathe()
 	State.RiposteEndTick = Host->ItemTick() + C.RiposteTicks;
 	State.RiposteHealed = 0.f;
 	State.BreathKillsLeft = C.RechargeKills;
+	BreathReadyTick = Host->ItemTick() + BreathRecharge;
 	// Étiquette « second_souffle » : les dégâts de l'onde ne dépendent pas des exemplaires
 	const FVector Feet = Host->HeroFeet();
 	TArray<uint64> Ids;

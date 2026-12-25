@@ -11,6 +11,7 @@ Private/Progression/BSXpCurve.cpp
 Private/Progression/BSDropTables.cpp
 Private/Progression/BSMutators.cpp
 Private/Progression/BSRunProgression.cpp
+Private/Progression/BSPvpCards.cpp
 Private/Waves/BSWaveTables.cpp
 Private/Waves/BSWaveCompose.cpp
 Private/Waves/BSWaveFlow.cpp

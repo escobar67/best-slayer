@@ -34,6 +34,8 @@ struct BESTSLAYER_API FBSMatchMeasures
 	int64 Seed = 0;
 	/** Secondes. */
 	double Duration = 0.0;
+	/** Vitesse de jeu la plus lente employée (0,8 à 1). */
+	double Pace = 1.0;
 	int32 Kills = 0;
 	int32 Level = 0;
 	int64 DamageDealt = 0;
@@ -72,6 +74,8 @@ struct FBSProfileSummary
 	double TimePlayed = 0.0;
 	/** Meilleure victoire (s) ; 0 : aucune. */
 	double BestTime = 0.0;
+	/** Vitesse de jeu de ce record : moins de 1, il s'affiche avec sa marque. */
+	double BestPace = 1.0;
 	int32 BestLevel = 0;
 	int32 Pm = 0;
 	FBSRankProgress Rank;

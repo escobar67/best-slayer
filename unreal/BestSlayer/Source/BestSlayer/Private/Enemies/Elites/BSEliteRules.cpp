@@ -243,6 +243,41 @@ void BSEliteRules::Tune(FBSVolantTuning& Brain, const FBSEliteTypeMods& Mods, co
 	EliteScale(Brain.CenterOffset, T.Scale); // volant.gd : center_offset × _visual_scale
 }
 
+void BSEliteRules::Tune(FBSArpenteurTuning& Brain, const FBSEliteTypeMods& Mods, const FBSEliteAffixPair& Worn, const FBSEliteTables& T)
+{
+	for (FBSBestiaryMove* Move : {&Brain.Trace, &Brain.Point})
+	{
+		EliteScale(Move->Windup, Mods.WindupMult * PrepMult(Worn, T));
+		EliteScale(Move->HalfWidth, Mods.WidthMult);
+	}
+	Brain.CrossShare = Mods.ZonesBonus > 0 ? 0.7f : 0.f; // son compas referme une croix sur l'esquive
+}
+
+void BSEliteRules::Tune(FBSBourdonTuning& Brain, const FBSEliteTypeMods& Mods, const FBSEliteAffixPair& Worn, const FBSEliteTables& T)
+{
+	for (FBSBestiaryMove* Move : {&Brain.Swing, &Brain.Overload})
+	{
+		EliteScale(Move->Windup, Mods.WindupMult * PrepMult(Worn, T));
+		EliteScale(Move->Far, Mods.RadiusMult);
+		EliteScale(Move->RangeMax, Mods.RadiusMult);
+	}
+	EliteScale(Brain.StopDistance, T.Scale);
+	Brain.Hits += Mods.TargetsBonus;
+}
+
+void BSEliteRules::Tune(FBSGlaneurTuning& Brain, const FBSEliteTypeMods& Mods, const FBSEliteAffixPair& Worn, const FBSEliteTables& T)
+{
+	for (FBSBestiaryMove* Move : {&Brain.Hook, &Brain.Dump})
+	{
+		EliteScale(Move->Windup, Mods.WindupMult * PrepMult(Worn, T));
+		EliteScale(Move->Far, Mods.WidthMult);
+		EliteScale(Move->HalfWidth, Mods.WidthMult);
+		EliteScale(Move->RangeMax, Mods.WidthMult);
+	}
+	EliteScale(Brain.StopDistance, T.Scale);
+	EliteScale(Brain.SpillRadius, T.Scale);
+}
+
 void BSEliteRules::Tune(FBSLateTuning& Late, const FBSEliteTypeMods& Mods, const FBSEliteAffixPair& Worn, const FBSEliteTables& T)
 {
 	EliteScale(Late.Windup, Mods.WindupMult * PrepMult(Worn, T));

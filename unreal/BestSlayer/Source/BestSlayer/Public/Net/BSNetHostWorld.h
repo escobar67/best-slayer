@@ -360,5 +360,5 @@ private:
 	FDelegateHandle BossCueHandle;
 	/** Répliques des boss sur les habitudes d'esquive des invités. */
 	FDelegateHandle HabitHandle;
-	double SeenToastAt = -1.0;
+	int32 SeenToast = 0;
 };

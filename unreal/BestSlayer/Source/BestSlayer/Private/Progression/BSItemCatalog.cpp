@@ -252,6 +252,10 @@ const FBSItemDef* FBSItemCatalog::Find(const FString& Id) const
 	{
 		if (Item.Id == Id) { return &Item; }
 	}
+	for (const FBSItemDef& Item : DuelItems)
+	{
+		if (Item.Id == Id) { return &Item; }
+	}
 	return nullptr;
 }
 

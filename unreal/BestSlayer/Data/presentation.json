@@ -61,6 +61,24 @@
 			"scale": 1.0,
 			"body": { "radius": 0.45, "height": 0.9 }
 		},
+		"arpenteur": {
+			"path": "enemies/enm_arpenteur",
+			"tag": "Arpenteur",
+			"scale": 1.0,
+			"body": { "radius": 0.42, "height": 2.2 }
+		},
+		"bourdon": {
+			"path": "enemies/enm_bourdon",
+			"tag": "Bourdon",
+			"scale": 1.0,
+			"body": { "radius": 0.72, "height": 2.1 }
+		},
+		"glaneur": {
+			"path": "enemies/enm_glaneur",
+			"tag": "Glaneur",
+			"scale": 1.0,
+			"body": { "radius": 0.45, "height": 1.8 }
+		},
 		"contremaitre": {
 			"path": "bosses/bos_contremaitre_robot",
 			"tag": "Contremaitre",
@@ -505,7 +523,7 @@
 		"height_bias": 0.5,
 		"edge_width": 0.025,
 		"char_width": 0.16,
-		"body_colors": {"faucheur": "#66211A", "tireur": "#386126", "petard": "#8C4714", "tank": "#333B4A", "fissureur": "#332E2B", "soigneur": "#363B45", "volant": "#2B2426"}
+		"body_colors": {"faucheur": "#66211A", "tireur": "#386126", "petard": "#8C4714", "tank": "#333B4A", "fissureur": "#332E2B", "soigneur": "#363B45", "volant": "#2B2426", "arpenteur": "#2C2C30", "bourdon": "#3A2C22", "glaneur": "#2A2523"}
 	},
 	"end_stage": {
 		"_doc": "Fin de partie mise en scène (BSEndStage) : le plan, les lumières et les braises viennent de feedback.json > victory_stage / defeat_stage ; ici, candelas par unité d'énergie Godot, vignette d'Unreal (base + gain x valeur Godot), part de teinte posée dans les ombres, éclat des braises, opacité des cendres et ouverture de l'objectif (0 : tout net).",

@@ -348,7 +348,7 @@ void BSRunHudSignals::PaintSpots(IBSMenuCanvas& C, const TArray<FBSRunHudSignalS
 		const FBSMenuColor Dark = DarkInk.WithA(0.9f * A);
 		const float Birth = FMath::Max(1.f - M.AgeS / FMath::Max(Tuning.PopS, 0.01f), 0.f);
 		const float Grow = bReduceMotion ? 1.f : 1.f + Tuning.Pop * Birth * Birth;
-		const FBSMenuTextStyle Words = BSMenuDraw::Number(FMath::Max(Tuning.DistanceFontPx * U, 18.f), Tone);
+		const FBSMenuTextStyle Words = BSMenuDraw::Number(FMath::Max(Tuning.DistanceFontPx * U, 20.f), Tone);
 		const FString Text = Caption(M, Tuning);
 		if (S.bOff)
 		{

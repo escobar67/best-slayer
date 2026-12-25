@@ -12,6 +12,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "GameFramework/GameUserSettings.h"
+#include "GameFramework/InputDeviceSubsystem.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMisc.h"
 #include "HAL/PlatformTime.h"
@@ -20,6 +21,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "RHIGlobals.h"
+#include "UI/BSComfort.h"
 #include "UI/Menus/BSMenuSubsystem.h"
 #include "UI/Menus/BSMenuTransit.h"
 #include "UnrealClient.h"
@@ -53,6 +55,42 @@ namespace BSSettingsSubsystemDetail
 	constexpr int32 BenchWork = 10;
 	/** Au plancher de finesse sans tenir la cadence aussi longtemps : la qualité elle-même est trop haute (s). */
 	constexpr float TooHeavyS = 15.f;
+
+	/** Confort de lecture : menus, HUD et JcJ le lisent au moment de dessiner, l'effet se voit donc dès l'option changée. */
+	void ApplyComfort(const FBSGameSettings& Now)
+	{
+		FBSComfort Out = BSComfort::Get();
+		Out.TextScale = Now.TextScale;
+		Out.bContrast = Now.bHighContrast;
+		Out.KeyArt = static_cast<EBSKeyArt>(FMath::Clamp(Now.KeyArt, 0, 3));
+		Out.bHoldToggle = Now.bHoldToggle;
+		static const float LatchS = []
+		{
+			FBSFlatJson Json;
+			TArray<FString> Errors;
+			const bool bRead = BSFlatJsonLoader::LoadDataFile(TEXT("hud.json"), Json, Errors); // erreurs déjà au journal (HUD)
+			return bRead ? Json.NumberOr(TEXT("comfort.hold_latch_s"), 0.3f) : 0.3f;
+		}();
+		Out.HoldLatchS = LatchS;
+		BSComfort::Set(Out);
+	}
+
+	/** Famille de la dernière manette touchée. Une manette Sony vue par Windows comme une Xbox ne se trahit pas : l'option choisit alors. */
+	void WatchPadFamily()
+	{
+		const UInputDeviceSubsystem* Devices = GEngine != nullptr ? GEngine->GetEngineSubsystem<UInputDeviceSubsystem>() : nullptr;
+		if (Devices == nullptr) { return; }
+		const FHardwareDeviceIdentifier Last = Devices->GetMostRecentlyUsedHardwareDevice(FPlatformMisc::GetPlatformUserForUserIndex(0));
+		const FString Name = Last.InputClassName.ToString() + TEXT(" ") + Last.HardwareDeviceIdentifier;
+		if (Name.Contains(TEXT("Keyboard")) || Name.Contains(TEXT("Mouse"))) { return; } // la manette posée garde ses dessins
+		FBSComfort Out = BSComfort::Get();
+		const bool bSony = BSComfort::IsSonyName(Name);
+		const bool bSwitch = BSComfort::IsSwitchName(Name);
+		if (Out.bSonyPad == bSony && Out.bSwitchPad == bSwitch) { return; }
+		Out.bSonyPad = bSony;
+		Out.bSwitchPad = bSwitch;
+		BSComfort::Set(Out);
+	}
 
 	EWindowMode::Type ToWindowMode(int32 Setting)
 	{
@@ -118,6 +156,7 @@ void UBSSettingsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	bVideoPending = !bFound || Store->WasDamaged();
 	Shown = Store->Get();
 	FBSHitstopModel::bAllowed = Shown.bHitstop;
+	BSSettingsSubsystemDetail::ApplyComfort(Shown);
 	KnownLayout = GetLayout();
 	RefreshKeys();
 	LayoutTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UBSSettingsSubsystem::HandleLayout),
@@ -169,6 +208,7 @@ bool UBSSettingsSubsystem::HandleWrite(float /*DeltaTime*/)
 
 bool UBSSettingsSubsystem::HandleLayout(float /*DeltaTime*/)
 {
+	BSSettingsSubsystemDetail::WatchPadFamily();
 	if (const FBSKeyLayout Now = GetLayout(); !(Now == KnownLayout))
 	{
 		KnownLayout = Now;
@@ -239,6 +279,7 @@ void UBSSettingsSubsystem::HandleChanged(EBSSettingsPart Part)
 	const FBSGameSettings& Now = Store->Get();
 	Shown = Now;
 	FBSHitstopModel::bAllowed = Now.bHitstop;
+	BSSettingsSubsystemDetail::ApplyComfort(Now);
 	if (BSHasPart(Part, EBSSettingsPart::Video) && !bApplying)
 	{
 		if (Before.WindowMode != Now.WindowMode || Before.bVSync != Now.bVSync || Before.FpsCap != Now.FpsCap || Before.Quality != Now.Quality

@@ -9,6 +9,7 @@
 #include "Net/BSNetMenuView.h"
 #include "Net/BSNetPlay.h"
 #include "Net/BSNetPortOpener.h"
+#include "Net/BSNetSessions.h"
 #include "Net/BSNetSocket.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "UI/Menus/BSMenuTexts.h"
@@ -145,6 +146,14 @@ public:
 private:
 	bool EnsureData();
 	bool OpenSocket(int32 Port, FString& OutError);
+	/** Datagramme de partie, ou question d'un joueur du même réseau qui cherche un salon. */
+	void TakeDatagram(const FString& From, const TArray<uint8>& Bytes, int64 Now);
+	/** Écran « Coop en ligne » ouvert, hors session : cherche les salons du réseau local ; sinon ferme la prise de recherche. */
+	void SearchNearby();
+	/** Codes des adresses à donner, au même rang ; vide sans code. */
+	TArray<FString> CodesOf(const TArray<FString>& Addresses) const;
+	/** Place gardée après un jeu fermé ou planté en pleine partie : secondes restantes (0 : aucune) et adresse de l'hôte. */
+	int32 ReadResume(FString& OutAddress) const;
 	/** Coupe la prise et oublie la session. Le monde de l'invité reste jusqu'à la fin de sa carte. */
 	void Drop();
 	void DropWorlds();
@@ -206,6 +215,16 @@ private:
 	int32 OpenPort = 0;
 	FBSNetPortOpener PortOpener;
 	FString JoinAddress;
+	TUniquePtr<IBSNetSessionService> Finder;
+	/** Prise de la recherche, à part de celle de la partie ; nulle quand rien ne cherche. */
+	TUniquePtr<FBSNetUdpSocket> SearchSocket;
+	/** La prise a été refusée : pas de nouvel essai avant la prochaine ouverture de l'écran. */
+	bool bSearchFailed = false;
+	uint32 TableSerial = 0;
+	/** Billet de retour relu une fois par seconde, pas à chaque image. */
+	double ResumeReadS = -100.0;
+	FBSNetTicket ResumeTicket;
+	bool bResumeTicket = false;
 	/** Nom demandé par l'écran (« online.name »), gardé jusqu'à la fermeture du jeu. */
 	FString MyName;
 	/** Joueurs du dernier salon connu : un départ se dit encore avec son nom. */

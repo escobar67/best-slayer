@@ -4,6 +4,7 @@
 
 #if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
 
+#include "../../PvP/Tests/BSPvpItemsKit.h"
 #include "../../PvP/Tests/BSPvpMatchUtil.h"
 #include "BSNetTestKit.h"
 #include "Net/BSNetConfig.h"
@@ -11,8 +12,11 @@
 #include "Net/BSNetHurtTale.h"
 #include "Net/BSNetTime.h"
 #include "Net/BSNetPvp.h"
+#include "Net/BSNetHandshake.h"
 #include "Net/BSNetPvpMirror.h"
 #include "Net/BSNetWire.h"
+#include "PvP/BSPvpAuras.h"
+#include "PvP/BSPvpHud.h"
 
 namespace BSNetDuelTests
 {
@@ -182,6 +186,143 @@ BS_TEST(FBSNetDuelMiniboss, "BestSlayer.NetDuel.MinibossKeepsItsColumn")
 		BS_TRUE("colonne seule pour le mini-boss", Heard.Monster.bNoPool == bMini && Heard.Monster.bMiniboss == bMini);
 		BS_TRUE("signe de l'envoyeur", Heard.Monster.bSent && Heard.Monster.Sender == EBSPvpTeam::Bleu);
 	}
+	BS_PASS;
+}
+
+BS_TEST(FBSNetDuelItems, "BestSlayer.NetDuel.ObjetsRacontes")
+{
+	// Un objet de duel pris ou en action se dit en entier à l'invité ; un ancien jeu, lui, est refusé à l'entrée
+	FBSPvpEvent Said;
+	Said.Type = EBSPvpEventType::ItemMoment;
+	Said.Slot = 3;
+	Said.Team = EBSPvpTeam::Rouge;
+	Said.Id = 2;
+	Said.Kind = TEXT("pas_fossoyeur");
+	Said.Text = TEXT("slow");
+	Said.Amount = 1.2f;
+	Said.Extra = -4.5f;
+	Said.Extra2 = 7.25f;
+	Said.At = FVector2D(3.0, -2.0);
+	for (const EBSPvpEventType Type : { EBSPvpEventType::ItemMoment, EBSPvpEventType::ItemTaken })
+	{
+		Said.Type = Type;
+		FBSPvpEvent Heard;
+		BS_TRUE("relu", FBSPvpMatch::IsTold(Type) && BSNetPvpMirror::ReadFact(BSNetPvpMirror::Fact(Said), Heard));
+		BS_TRUE("porteur, victime, objet, moment", Heard.Type == Type && Heard.Slot == 3 && Heard.Id == 2 && Heard.Kind == Said.Kind && Heard.Text == Said.Text);
+		BS_NEAR("durée", Heard.Amount, 1.2, 1e-2);
+		BS_NEAR("arrivée du trait", Heard.Extra2, 7.25, 1e-2);
+		BS_FALSE("un moment passé ne se redit pas à qui revient", BSNetPvpMirror::IsRecall(Heard));
+		FBSPvpEvent Again = Said;
+		Again.bOn = true;
+		Again.Count = 2;
+		BS_TRUE("un état encore porté, si", BSNetPvpMirror::ReadFact(BSNetPvpMirror::Fact(Again), Heard) && BSNetPvpMirror::IsRecall(Heard) && Heard.Count == 2 && Heard.Id == 2);
+	}
+	Said.Type = EBSPvpEventType::HeroDown;
+	Said.bOn = true;
+	BS_FALSE("rien d'autre ne passe pour un rappel", BSNetPvpMirror::IsRecall(Said));
+	BS_TRUE("version du réseau", FBSNetBuild::ProtocolVersion >= 113);
+	BS_PASS;
+}
+
+BS_TEST(FBSNetDuelItemsBack, "BestSlayer.NetDuel.ObjetsApresCoupure")
+{
+	// Trajet complet : vrais objets chez l'hôte, vraie coupure, vraie image du monde ; à la fin, les deux postes montrent la même chose
+	constexpr float Dt = 1.f / 60.f;
+	BSNetTestKit::FTable T;
+	BS_TRUE("partie", T.Play(2));
+	BSPvpItemsKit::FStage S;
+	FBSPvpAuras Host, Guest;
+	const FBSPvpCards Cards = BSPvpItemsKit::Cards();
+	BSPvpMatchUtil::FWorld World(BSPvpMatchUtil::Setup(0.f));
+	FBSPvpHud Hud(FBSPvpHudConfig::Load(BSPvpTestData::Hud()), FBSMenuTexts(), FBSMenuColor::Hex(0xBCD0E6), FBSMenuColor::Hex(0xE8A25A), TArray<FString>());
+	FBSPvpHudFrame Frame;
+	Frame.LocalSlot = 1;
+	for (int32 Slot = 1; Slot <= 4; ++Slot) { Frame.Players.Add({Slot, FString(TEXT("J")) + FString::FromInt(Slot), false, {}}); }
+	Frame.Cards = &Cards;
+	int32 Told = 0, Read = 0;
+	const auto Tell = [&](const FBSPvpEvent& E)
+	{
+		Host.Hear(E);
+		T.Host.Session.World()->Push(BSNetPvpMirror::Fact(E));
+	};
+	const auto Take = [&](int32 Slot, const TCHAR* Item)
+	{
+		S.Items.Take(Slot, Item);
+		FBSPvpEvent E;
+		E.Type = EBSPvpEventType::ItemTaken;
+		E.Slot = Slot;
+		E.Team = BSPvpTeams::ForSlot(Slot);
+		E.Kind = Item;
+		E.Count = S.Items.Count(Slot, Item);
+		Tell(E);
+	};
+	const auto Run = [&](float Seconds)
+	{
+		for (int32 I = 0; I < FMath::RoundToInt(Seconds * 60.f); ++I)
+		{
+			S.Run(1);
+			for (; Told < S.Host.Events.Num(); ++Told) { Tell(S.Host.Events[Told]); }
+			// Ce que FBSNetHostWorld::PublishLasting redit à chaque tick
+			TArray<FBSPvpEvent> Recall;
+			for (int32 Slot = 1; Slot <= 4; ++Slot) { FBSPvpAuras::RecallItems(Slot, S.Items.OwnedBy(Slot), Recall); }
+			Host.Recall(Recall);
+			TArray<FBSNetEvent> Lasting;
+			for (const FBSPvpEvent& E : Recall) { Lasting.Add(BSNetPvpMirror::Fact(E)); }
+			T.Host.Session.World()->SetLasting(Lasting);
+			T.Step();
+			TArray<FBSPvpEvent> News;
+			for (; Read < T.A.Game.Duel.Num(); ++Read)
+			{
+				FBSPvpEvent E;
+				if (!BSNetPvpMirror::ReadFact(T.A.Game.Duel[Read], E)) { continue; }
+				Guest.Hear(E);
+				News.Add(E);
+			}
+			Host.Step(Dt);
+			Guest.Step(Dt);
+			Hud.Update(Dt, World.Match, News, Frame);
+		}
+	};
+	const auto Same = [&]()
+	{
+		if (Host.List().Num() != Guest.List().Num()) { return false; }
+		for (const FBSPvpAuras::FAura& A : Host.List())
+		{
+			const FBSPvpAuras::FAura* B = Guest.List().FindByPredicate([&A](const FBSPvpAuras::FAura& X) { return X.Slot == A.Slot && X.Kind == A.Kind; });
+			if (!B || B->By != A.By || !(B->Item == A.Item) || FMath::Abs(B->Left - A.Left) > 0.25f) { return false; }
+		}
+		return true;
+	};
+	Take(2, TEXT("bouclier_rancune"));
+	Take(2, TEXT("ecorce_vive"));
+	Take(4, TEXT("sabots_foudre"));
+	S.Of(4).SpeedMS = 7.f;
+	Run(3.5f);
+	BS_TRUE("avant la coupure : écorce et sabots, des deux côtés", Same() && Guest.Has(2, TEXT("bark")) && Guest.Has(4, TEXT("hooves")));
+
+	T.A.Session.SimulateCut();
+	// Pendant l'absence : une aura finit, deux naissent, deux objets sont pris
+	S.Hurt(4, 5.f);
+	Take(4, TEXT("garde_brisee"));
+	Take(2, TEXT("coup_de_grace"));
+	S.Of(4).SpeedMS = 0.f;
+	S.Of(1).At = S.Of(4).At;
+	for (int32 I = 0; I < 3; ++I) { S.Hurt(4, 1.f); }
+	S.Hurt(2, 20.f);
+	int32 Waited = 0;
+	while (T.A.Session.IsReconnecting() && Waited++ < 40)
+	{
+		if (Waited % 2 == 0) { S.Hurt(2, 20.f); S.Of(2).Health = 100.f; }
+		Run(0.1f);
+	}
+	BS_FALSE("revenu", T.A.Session.IsReconnecting());
+	Run(0.5f);
+	std::printf("        reprise en %.1f s : %d auras chez l'hôte, %d chez le joueur revenu, %d lignes d'objets\n", static_cast<double>(Waited) * 0.1, Host.List().Num(), Guest.List().Num(), Hud.FoeItems.Num());
+	BS_TRUE("l'hôte a bien changé d'état", !Host.Has(4, TEXT("hooves")) && Host.List().Num() >= 2);
+	BS_TRUE("mêmes auras, mêmes auteurs, même temps restant", Same());
+	BS_EQ("mêmes objets adverses, ceux pris pendant l'absence compris", Hud.FoeItems.Num(), 5);
+	Run(12.f);
+	BS_TRUE("et elles finissent ensemble", Same());
 	BS_PASS;
 }
 

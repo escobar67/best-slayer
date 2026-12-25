@@ -1,6 +1,11 @@
 {
   "_doc": "Gel court pour le coup léger, plein pour le coup fort. hitstop_tiers : dès strong_from_ms le gel dure toujours en entier ; budgets par seconde. Chocs des ripostes de boss (bosses.json) : son, secousse, matière. « _quiet » : les coups qui tombent en même temps que le premier.",
   "_nouveau": [
+    "telegraph.colors.arpenteur",
+    "telegraph.colors.bourdon",
+    "telegraph.colors.glaneur",
+    "enemy_weight.types.arpenteur", "enemy_weight.types.bourdon", "enemy_weight.types.glaneur",
+    "crowd_variety.looks.types.arpenteur", "crowd_variety.looks.types.bourdon", "crowd_variety.looks.types.glaneur",
     "hitstop_ms.heavy_crit",
     "hitstop_ms.temper",
     "shake.temper",
@@ -174,6 +179,42 @@
         "trauma": 0.0,
         "radius_m": 1.0,
         "sound": ""
+      }
+    }
+  },
+  "telegraph": {
+    "colors": {
+      "arpenteur": "#9B4DFF",
+      "bourdon": "#E0331F",
+      "glaneur": "#E0331F"
+    }
+  },
+  "enemy_weight": {
+    "_doc": "Bestiaire : leurs clips portent déjà la pose, le corps entier ne penche presque pas (trois mètres de compas).",
+    "types": {
+      "arpenteur": {"lean_back_deg": 3, "crouch_m": 0.0, "strike_lean_deg": 4},
+      "bourdon": {"lean_back_deg": 4, "crouch_m": 0.06, "strike_lean_deg": 8, "recover_hold": 0.55, "recover_rate": 0.55, "hit_hold_s": 0.1, "windup_tremble": 0.5, "tremble_m": 0.015},
+      "glaneur": {"lean_back_deg": 5, "crouch_m": 0.05, "strike_lean_deg": 8, "recover_hold": 0.45}
+    }
+  },
+  "crowd_variety": {
+    "looks": {
+      "types": {
+        "arpenteur": [
+          {"id": "acier_bleui", "tint": "#FFFFFF", "build": [1.0, 1.0]},
+          {"id": "laiton", "tint": "#D2C6AC", "bright": 1.12, "roughness_add": -0.08, "build": [1.05, 0.97]},
+          {"id": "suie", "tint": "#A09B96", "roughness_add": 0.12, "build": [0.96, 1.04]}
+        ],
+        "bourdon": [
+          {"id": "bronze", "tint": "#FFFFFF", "build": [1.0, 1.0]},
+          {"id": "vert_de_gris", "tint": "#B4C0B4", "bright": 1.1, "roughness_add": 0.12, "build": [1.05, 0.97]},
+          {"id": "fonte_noire", "tint": "#A29C98", "roughness_add": 0.1, "build": [0.97, 1.04]}
+        ],
+        "glaneur": [
+          {"id": "bure", "tint": "#FFFFFF", "build": [1.0, 1.0]},
+          {"id": "cendre", "tint": "#BDB7AE", "bright": 1.15, "roughness_add": 0.1, "build": [1.06, 0.96]},
+          {"id": "goudron", "tint": "#A29B94", "build": [0.96, 1.04]}
+        ]
       }
     }
   }

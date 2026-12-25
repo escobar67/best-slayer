@@ -13,6 +13,7 @@ Private/Progression/BSXpCurve.cpp
 Private/Progression/BSDropTables.cpp
 Private/Progression/BSMutators.cpp
 Private/Progression/BSRunProgression.cpp
+Private/Progression/BSPvpCards.cpp
 Private/Items/BSItemStatMap.cpp
 Private/Items/BSItemBudget.cpp
 Private/Items/BSUniqueGenerator.cpp

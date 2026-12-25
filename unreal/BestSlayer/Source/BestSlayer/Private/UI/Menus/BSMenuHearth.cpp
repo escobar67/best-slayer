@@ -1,6 +1,7 @@
 #include "UI/Menus/BSMenuHearth.h"
 
 #include "UI/Menus/BSMenuCatalog.h"
+#include "UI/BSComfort.h"
 #include "UI/Menus/BSMenuDraw.h"
 
 namespace BSMenuHearthDetail
@@ -553,7 +554,21 @@ void FBSMenuHearthScreen::PaintBrick(IBSMenuCanvas& C, const FBSMenuItem& It, co
 		C.Gradient(R, false, {{0.f, Tint.WithA(0.02f)}, {1.f, Tint.WithA(0.13f)}});
 		const FBSMenuTextStyle Name = R.W < 130.f ? BSMenuDraw::Body(18.f, Ink) : BSMenuDraw::Strong(18.f, Ink);
 		const TArray<FString> Lines = C.Wrap(P->Name, Name, R.W - (R.W < 130.f ? 2.f : 12.f));
-		for (int32 I = 0; I < FMath::Min(Lines.Num(), 2); ++I) { C.TextFit(R.X + (R.W < 130.f ? 2.f : 10.f), R.Y + 23.f + 20.f * static_cast<float>(I), R.W - (R.W < 130.f ? 2.f : 12.f), Lines[I], Name, 18.f); }
+		// Trop peu de place pour tout le nom : il se lit dans la fiche, la case garde un grand signe et le compte
+		const bool bSign = Lines.Num() > 2 || (R.W < 130.f && BSComfort::Get().TextScale > 1.15f);
+		for (int32 I = 0; !bSign && I < Lines.Num(); ++I)
+		{
+			C.TextFit(R.X + (R.W < 130.f ? 2.f : 10.f), R.Y + 23.f + 20.f * static_cast<float>(I), R.W - (R.W < 130.f ? 2.f : 12.f), Lines[I], Name, 18.f);
+		}
+		if (bSign)
+		{
+			BSMenuHearth::PaintSign(C, Kind, {Mid.X, R.Y + 27.f}, 32.f, Mark);
+			const FString Count = bBench ? FString::FromInt(P->Stamps) : FString::FromInt(State.Works[Spot.Column].Have) + FString(TEXT(" / ")) + FString::FromInt(State.Works[Spot.Column].Cost);
+			C.Text(Mid.X, R.Y + 74.f, Count, BSMenuDraw::Number(18.f, Soft).Aligned(EBSMenuAlign::Center));
+			if (P->bWorn) { C.Circle({R.Right() - 14.f, Mid.Y}, 4.f, 0.f, Tint); }
+			if (It.Glow > 0.01f) { C.Frame(R.Grow(2.f), 2.f, SteelLight.WithA(0.95f * It.Glow)); }
+			return;
+		}
 		BSMenuHearth::PaintSign(C, Kind, {R.X + 21.f, R.Y + 67.f}, 21.f, Mark);
 		const bool bPaid = !bBench && State.Works[Spot.Column].Have >= State.Works[Spot.Column].Cost;
 		const FString Left = bBench ? Counted(P->Stamps, TEXT(" poinçon"), TEXT(" poinçons")) : bPaid ? FString(TEXT("payé")) : FString::FromInt(State.Works[Spot.Column].Have) + FString(TEXT(" / ")) + FString::FromInt(State.Works[Spot.Column].Cost);

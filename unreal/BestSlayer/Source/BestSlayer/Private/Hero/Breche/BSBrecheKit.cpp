@@ -1151,6 +1151,15 @@ void FBSBrecheKit::CloseGuard()
 	Emit(EBSBrecheEvent::GuardClose).Dir = FacingDir;
 }
 
+void FBSBrecheKit::BreakGuard()
+{
+	CancelCharge();
+	if (GuardLeft <= 0.f) { return; }
+	Stock = 0.f;
+	RiposteUntil = -100.0;
+	CloseGuard();
+}
+
 void FBSBrecheKit::ThrowGuard(const FVector& Dir, bool bRecast)
 {
 	CloseGuard();

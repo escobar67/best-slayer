@@ -162,6 +162,7 @@ namespace BSRunSaveDetail
 		S.Field("max_streak", V.MaxStreak);
 		S.Field("bosses_killed", V.BossesKilled);
 		S.Field("best_boss_time", V.BestBossTime);
+		S.Field("pace", V.Pace);
 		S.Texts("mutators", V.Mutators);
 		S.Texts("used_bosses", V.UsedBosses);
 

@@ -16,6 +16,7 @@
 #include "Core/BSProfileSubsystem.h"
 #include "CoreGlobals.h"
 #include "Data/BSGameDataSubsystem.h"
+#include "Enemies/BSBestiary.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Enemies/Elites/BSEliteComponent.h"
 #include "Enemies/Elites/BSEliteEcho.h"
@@ -58,6 +59,7 @@
 #include "Progression/BSGroundPickup.h"
 #include "Progression/BSProgressionSubsystem.h"
 #include "Progression/BSStatTools.h"
+#include "PvP/BSPvpJsonNumbers.h"
 #include "Vfx/BSAaaWorld.h"
 #include "Vfx/BSVfxTypes.h"
 #include "UI/BSOfferScreenWidget.h"
@@ -74,6 +76,7 @@ namespace BSNetGuestWorldImpl
 	/** Transformation gagnée : mêmes secousse et durée de bannière que dans la partie de l'hôte. */
 	constexpr float FormShake = 0.5f;
 	constexpr float FormToastS = 3.f;
+	constexpr float MeetToastS = 4.5f;
 	constexpr int32 GemBig = 5;
 	/** Écart d'horloge toléré avec l'hôte : la seconde entamée et le trajet. */
 	constexpr float ClockSlackS = 1.75f;
@@ -401,6 +404,17 @@ TArray<AActor*> FBSNetGuestWorld::SignalObjects() const
 	return Out;
 }
 
+TArray<const ABSBossBase*> FBSNetGuestWorld::GetBosses() const
+{
+	TArray<const ABSBossBase*> Up;
+	for (const FCopy& Copy : Copies)
+	{
+		const ABSBossBase* Big = Cast<ABSBossBase>(Copy.Actor.Get());
+		if (Big && !Big->IsDead()) { Up.Add(Big); }
+	}
+	return Up;
+}
+
 ABSBossBase* FBSNetGuestWorld::GetBoss() const
 {
 	ABSBossBase* Fallen = nullptr;
@@ -428,6 +442,8 @@ const FBSProgressionData* FBSNetGuestWorld::GetProgression()
 		bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("mutators.json"), Twists, Errors);
 		bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("stats.json"), Stats, Errors);
 		bProgressionOk = bOk && Progression.Load(Items, Rules, Currencies, Twists, Stats, Errors);
+		const FBSPvpJsonNumbers DuelJson = FBSPvpJsonNumbers::FromFile(FPaths::Combine(UBSGameDataSubsystem::ResolveDataDirectory(), TEXT("pvp_items.json")), Errors);
+		Progression.LoadDuel(DuelJson, Errors); // les cartes du Débordement arrivent par leur identifiant
 		Forms.Load(Items, Errors);
 		const FString Common = Items.TextOr(TEXT("pickup_fx.commun.sound"), FString());
 		for (const TCHAR* Rarity : {TEXT("commun"), TEXT("rare"), TEXT("super_rare"), TEXT("epique"), TEXT("legendaire"), TEXT("unique")})
@@ -511,6 +527,16 @@ void FBSNetGuestWorld::Present(double Alpha, float DeltaSeconds, int64 NowMs)
 			Pickup->Destroy();
 			Leaving.RemoveAt(I);
 		}
+	}
+	FString MetTitle, MetSub;
+	if (const ACharacter* Me = Local.GetHero(); Me && Meet.Step(Me->GetActorLocation(), MetTitle, MetSub))
+	{
+		FBSNetToast Met;
+		Met.Title = MetTitle;
+		Met.Sub = MetSub;
+		Met.Color = FLinearColor(0.72f, 0.78f, 0.84f);
+		Met.LifeS = BSNetGuestWorldImpl::MeetToastS;
+		AddToast(Met);
 	}
 	for (int32 I = Board.Toasts.Num() - 1; I >= 0; --I)
 	{
@@ -953,6 +979,7 @@ void FBSNetGuestWorld::OnAnswer(const FBSNetAnswer& Answer)
 void FBSNetGuestWorld::AddToast(const FBSNetToast& Toast)
 {
 	Board.Toasts.Add(Toast);
+	Board.Toasts.Last().Serial = ++LastToast;
 	if (Board.Toasts.Num() > BSNetGuestWorldImpl::MaxToasts) { Board.Toasts.RemoveAt(0); }
 }
 
@@ -1069,6 +1096,7 @@ void FBSNetGuestWorld::TakeCard(const FBSNetCard& Card, bool bQuiet)
 		Toast.Sub = Form.Sub;
 		Toast.Color = Color;
 		Toast.LifeS = BSNetGuestWorldImpl::FormToastS;
+		Toast.Kind = EBSAnnounce::Gain;
 		AddToast(Toast);
 		if (UBSAudioSubsystem* Audio = World.IsValid() ? World->GetSubsystem<UBSAudioSubsystem>() : nullptr) { Audio->PlayEvent(TEXT("transformation"), FVector::ZeroVector, false); }
 		if (UBSBossStage* Stage = World.IsValid() ? World->GetSubsystem<UBSBossStage>() : nullptr) { Stage->AddShake(BSNetGuestWorldImpl::FormShake); }
@@ -1226,6 +1254,7 @@ AActor* FBSNetGuestWorld::MakeFoe(UWorld& InWorld, int32 Id, const FBSNetEvent& 
 	Face->Prepare(E.FlagAt(4), E.TextAt(5), E.TextAt(6), E.NumAt(3), E.NumAt(7));
 	BSNetGuestWorldImpl::Finish(*Foe, Feet + FVector(0.0, 0.0, BSNetGuestWorldImpl::HalfHeight(*Foe)), YawDeg);
 	Foe->SetActorLocation(Feet + FVector(0.0, 0.0, BSNetGuestWorldImpl::HalfHeight(*Foe)));
+	Meet.Watch(Foe);
 	return Foe;
 }
 
@@ -1863,6 +1892,7 @@ void FBSNetGuestWorld::MatchEvent(const FBSNetEvent& Event, bool bLive)
 				return;
 			}
 			Toast.bSmall = !To.bBig;
+			Toast.Kind = static_cast<EBSAnnounce>(To.Rank);
 			PlayWhisper(To.Cue);
 			Toast.Color = FLinearColor::FromSRGBColor(FColor::FromHex(Event.TextAt(3)));
 			Toast.LifeS = FMath::Clamp(Event.NumAt(5), 0.5f, 10.f);
@@ -1945,6 +1975,12 @@ void FBSNetGuestWorld::ApplyFx(const FBSNetEvent& E)
 			Cut.WarnS = Told.WarnS;
 			Cut.Damage = 0.f; // l'hôte seul blesse
 			ABSEliteEcho::Leave(World.Get(), Cut, Foe);
+		}
+		else if (Told.What == FBSNetFoeMark::Strike || Told.What == FBSNetFoeMark::Gauge)
+		{
+			ABSBestiaryFoe* Odd = Cast<ABSBestiaryFoe>(Foe);
+			if (Odd && Told.What == FBSNetFoeMark::Strike && Told.Other < static_cast<int32>(EBSBestiaryAttack::KindCount)) { Odd->FollowAttack(static_cast<EBSBestiaryAttack>(Told.Other), From, Span, Told.WarnS); }
+			else if (Odd && Told.What == FBSNetFoeMark::Gauge) { Odd->FollowGauge(Told.Other, From, Told.WarnS); }
 		}
 		else if (Foe && Told.What == FBSNetFoeMark::Wire) { Foe->TieWire(Cast<ABSEnemyBase>(Second ? Second->Actor.Get() : nullptr)); }
 		else if (Foe) { UBSEliteComponent::ShowSwap(*Foe, From, From + Span); }

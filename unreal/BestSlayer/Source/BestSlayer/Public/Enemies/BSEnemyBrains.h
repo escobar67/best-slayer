@@ -96,7 +96,9 @@ enum class EBSEnemyAction : uint8
 	/** Volant : balayage du piqué sur le pas écoulé. */
 	DiveSweep,
 	/** Deuxième attaque, commune à tous les types (BSLateAttack.h). */
-	Late
+	Late,
+	/** Bestiaire : le coup part dans ses zones (BSBestiaryBrains.h). */
+	StrikeZones
 };
 
 /** Réponse du cerveau pour un pas. */

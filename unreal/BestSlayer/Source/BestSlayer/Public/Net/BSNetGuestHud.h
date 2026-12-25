@@ -7,6 +7,7 @@
 #include "Match/BSMatchPlay.h"
 #include "UI/BSCombatHud.h"
 #include "UI/BSHudModels.h"
+#include "UI/BSHudReading.h"
 #include "UI/Hud/BSRunHudGauges.h"
 #include "BSNetGuestHud.generated.h"
 
@@ -58,7 +59,11 @@ public:
 	/** Opacité à suivre par le HUD de progression ; 0 derrière un menu et en fin de partie. */
 	float RunAlpha() const;
 	float GetHudScale() const { return HudScale; }
-	bool IsAnnouncing() const { return Wave.Banner().Kind != EBSBannerKind::None; }
+	bool IsAnnouncing() const { return Reading.News.IsShowing() || Entry.CardAge < Entry.CardS; }
+	/** Part du HUD de progression encore montrée : il s'efface avec le calme. */
+	float CalmAlpha() const { return Reading.Calm.Alpha(); }
+	/** Part gardée pendant un coup de boss : niveau, ressources et objets attendent. */
+	float StillAlpha() const { return Reading.Still(); }
 	FBSRunHudGaugeLayout GaugeLayout() const;
 	bool WantsOfferReserve() const { return bOfferReserve; }
 	void SetCovered(float Share) { Covered = Share; }
@@ -146,6 +151,12 @@ private:
 		const FString& Sub, const FLinearColor& Color, float Alpha, float Scale) const;
 	UFUNCTION() void HandleStagger(float Value, float Maximum);
 	UFUNCTION() void HandleStaggered();
+
+	/** Calme, viseur, annonces et sons écrits : les mêmes que chez l'hôte. */
+	void WatchReading(const FBSNetGuestWorld& World, bool bDown, float Dt);
+	FBSHudReading Reading;
+	/** Numéro de la dernière grande annonce déjà mise en file. */
+	int32 HeardToast = 0;
 
 	static constexpr int32 CellCount = 3;
 	FCell Cells[CellCount];

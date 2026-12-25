@@ -17,7 +17,12 @@ public:
 	/** (InX, InY) : point de l'écran où tombe (0, 0) du dessin. */
 	FBSRunHudZoom(IBSMenuCanvas& InInner, float InScale, float InX, float InY) : Inner(InInner), K(InScale), X0(InX), Y0(InY) {}
 	virtual float Width() const override { return Inner.Width() / K; }
-	virtual float TextWidth(const FString& InText, const FBSMenuTextStyle& Style) const override { return Inner.TextWidth(InText, Scaled(Style)) / K; }
+	virtual float Reduction() const override { return Inner.Reduction() * K; }
+	virtual float TextWidth(const FString& InText, const FBSMenuTextStyle& Style) const override
+	{
+		const FExact Same(*this);
+		return Inner.TextWidth(InText, Scaled(Style)) / K;
+	}
 	virtual FBSMenuPoint ImageSize(const FString& Path) const override { return Inner.ImageSize(Path); }
 
 protected:
@@ -26,13 +31,23 @@ protected:
 	virtual void DrawImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint) override { Inner.Image(Path, Placed(R), Uv, Tint); }
 	virtual void DrawTextLine(float X, float BaselineY, const FString& InText, const FBSMenuTextStyle& Style, float Grow) override
 	{
+		const FExact Same(*this);
 		Inner.Text(X0 + X * K, Y0 + BaselineY * K, InText, Scaled(Style), Grow);
 	}
 	virtual void DrawGlow(const FBSMenuRect& R, float Spread, const FBSMenuColor& C) override { Inner.Glow(Placed(R), Spread * K, C); }
 	virtual void DrawPoly(const TArray<FBSMenuPoint>& Points, const FBSMenuColor& C) override { Inner.Poly(Placed(Points), C); }
 	virtual void DrawStroke(const TArray<FBSMenuPoint>& Points, float T, const FBSMenuColor& C) override { Inner.Stroke(Placed(Points), T * K, C); }
+	virtual void DrawMesh(const FBSMenuMeshRef& M, const FBSMenuPlace& At, float Alpha) override { Inner.Mesh(M, {At.K * K, X0 + At.X * K, Y0 + At.Y * K}, Alpha); }
 
 private:
+	/** Lettre gravée sur une touche : la surface d'en dessous garde aussi sa taille. */
+	struct FExact
+	{
+		explicit FExact(const FBSRunHudZoom& Z) : Under(Z.Inner), bWas(Z.Inner.bExactText) { Under.bExactText = bWas || Z.bExactText; }
+		~FExact() { Under.bExactText = bWas; }
+		IBSMenuCanvas& Under;
+		bool bWas;
+	};
 	TArray<FBSMenuPoint> Placed(const TArray<FBSMenuPoint>& Points) const
 	{
 		TArray<FBSMenuPoint> Out;
@@ -43,8 +58,8 @@ private:
 	FBSMenuTextStyle Scaled(const FBSMenuTextStyle& Style) const
 	{
 		FBSMenuTextStyle Out = Style;
-		// HUD réduit : les textes ne passent pas sous 18 px, sauf ceux déjà plus petits
-		Out.Px = FMath::Max(Style.Px * K, FMath::Min(Style.Px, 18.f));
+		// HUD réduit : les textes ne passent pas sous le plancher de lisibilité, sauf ceux déjà plus petits
+		Out.Px = bExactText ? Style.Px * K : FMath::Max(Style.Px * K, FMath::Min(Style.Px, 20.f));
 		Out.Shadow *= K;
 		return Out;
 	}
@@ -171,8 +186,8 @@ struct FBSRunHudTuning
 	float Left = 58.f;
 	float BarW = 415.f;
 	float BarTop = 960.f;
-	/** Bas droite : place des capacités depuis le bord ; la rangée d'objets s'arrête avant. */
-	float SlotsW = 392.f;
+	/** Demi-largeur gardée au milieu de l'écran, pour le héros ; la rangée d'objets s'arrête avant. */
+	float HeroHalfW = 300.f;
 	/** Objets portés : secondes à l'écran après un gain ou le dernier ennemi, puis en combat ils s'effacent. */
 	float ItemsHoldS = 4.f;
 	float ItemsFadeS = 0.35f;
@@ -196,6 +211,9 @@ public:
 	void PushOverflow(int32 Xp);
 	/** Alpha : opacité du HUD ; Zoom : taille choisie par le joueur. */
 	void Paint(IBSMenuCanvas& C, float Alpha, float Zoom) const;
+	/** Part montrée du niveau, des ressources et des objets quand rien ne se passe ; un gain les ramène. Les offres restent. */
+	/** InStill : part gardée pendant un coup de boss (FBSHudReading::Still), même pour ce qui vient de changer. */
+	void SetCalm(float Share, float InStill) { Calm = Share; Still = InStill; }
 	/** Barres des ennemis, sous le reste du HUD ; elles gardent leur taille. */
 	void PaintFoes(IBSMenuCanvas& C, float Alpha) const;
 
@@ -235,6 +253,9 @@ private:
 	/** Niveau + part d'XP affichés, en un seul nombre qui ne fait que monter. */
 	float Shown = 1.f;
 	float SinceLevel = 100.f;
+	float Calm = 1.f;
+	float Still = 1.f;
+	float ShownShare() const;
 	float Clock = 0.f;
 	float SinceOffers = 100.f;
 	float OverflowAge = 100.f;

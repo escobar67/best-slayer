@@ -2,6 +2,7 @@
 
 #include "Blueprint/UserWidget.h"
 #include "CoreMinimal.h"
+#include "UI/Menus/BSTextFit.h"
 #include "BSTrainingWidget.generated.h"
 
 class IBSTrainingOverlay;
@@ -26,4 +27,6 @@ protected:
 private:
 	UPROPERTY(Transient) TObjectPtr<UBSMenuTextures> Textures;
 	TSharedPtr<IBSTrainingOverlay> View;
+	/** Mise en page des textes agrandis, d'une image à l'autre. */
+	mutable FBSTextFit::FMemory TextRoom;
 };

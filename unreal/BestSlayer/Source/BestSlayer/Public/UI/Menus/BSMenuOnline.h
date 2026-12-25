@@ -28,6 +28,22 @@ struct FBSMenuOnlineAddress
 	/** « 192.168.1.20:24680 ». */
 	FString Text;
 	EBSMenuOnlineReach Reach = EBSMenuOnlineReach::Local;
+	/** Code à donner à la place de l'adresse (« K7MP-4R2X ») ; vide : l'adresse se donne telle quelle. */
+	FString Code = FString();
+	const FString& Given() const { return Code.IsEmpty() ? Text : Code; }
+};
+
+/** Salon vu sur le réseau local. */
+struct FBSMenuOnlineFound
+{
+	FString Address;
+	/** Nom de l'hôte ; vide : il n'en a pas choisi. */
+	FString Name;
+	FString Mode;
+	int32 Players = 1;
+	int32 MaxPlayers = 4;
+	/** Pourquoi il ne peut pas être rejoint : « full », « playing », « old_me », « old_host », « files » ; vide : il peut. */
+	FString Why;
 };
 
 /** Valeur d'un texte de fr.po : « {guest} » → Value. */
@@ -79,6 +95,12 @@ struct FBSMenuOnlineView
 	FString Nat;
 	/** Invité : aller et retour vers l'hôte (ms ; négatif : pas encore mesuré). */
 	int32 PingMs = -1;
+	/** Salons du réseau local ; bSearching : la recherche tourne. */
+	TArray<FBSMenuOnlineFound> Found;
+	bool bSearching = false;
+	/** Partie quittée par une coupure : secondes pendant lesquelles sa place est encore gardée (0 : aucune), et son adresse. */
+	int32 ResumeS = 0;
+	FString ResumeAddress;
 	/** Adresse en cours de connexion, ou dernière utilisée (préremplit le champ). */
 	FString Address;
 	/** Nom de ce joueur, gardé d'une fois sur l'autre (préremplit le champ). */
@@ -165,6 +187,10 @@ private:
 	bool bNaming = false;
 	bool bKeypad = false;
 	bool bLetters = false;
+	/** Pavé des 31 signes d'un code, page d'office de la manette. */
+	bool bCodePad = false;
+	/** Écrite au pavé de code : c'est un code, quelle que soit son allure. */
+	bool bSureCode = false;
 	/** Adresse publique montrée en clair, à la demande du joueur seulement. */
 	bool bReveal = false;
 	/** Message propre à l'écran (champ vide), avant celui du réseau. */
@@ -237,6 +263,18 @@ private:
 	bool IsVersus() const;
 	FBSMenuColor SlotColor(int32 Slot) const;
 
+	/** Un code s'écrit en majuscules avec son tiret ; une adresse reste comme tapée. */
+	FString Written() const;
+	/** Clé de la faute, vide si l'adresse est utilisable. */
+	FString WrongAddress() const;
+	/** À masquer hors saisie : adresse publique, ou code qui en contient une, même mal recopié. */
+	bool IsSecret() const;
+	/** À la place de l'adresse, ou du code, d'un hôte sur Internet. */
+	FString Masked() const;
+	void BuildFound(TArray<FBSMenuItem>& Out) const;
+	void PaintFound(IBSMenuCanvas& C) const;
+	void JoinFound(const FString& Where);
+	FString DoorNote() const { return FString(TEXT("Son code, comme K7MP-4R2X, ou son adresse IP")); }
 	void BuildDoor(TArray<FBSMenuItem>& Out) const;
 	void BuildHero(TArray<FBSMenuItem>& Out) const;
 	void BuildTeam(TArray<FBSMenuItem>& Out) const;

@@ -136,7 +136,7 @@ bool FBSNetFoeMark::FromEvent(const FBSNetEvent& Event, FBSNetFoeMark& Out)
 	Out.Width = Event.NumAt(6);
 	Out.WarnS = Event.NumAt(7);
 	const auto Known = [](int32 Id) { return Id >= 0 && Id <= BSNetBossFxImpl::LastEntity; };
-	return Out.What >= Wire && Out.What < WhatCount && Known(Out.Foe) && Known(Out.Other) && (Out.What == Echo || (Out.Foe > 0 && Out.Other > 0))
+	return Out.What >= Wire && Out.What < WhatCount && Known(Out.Foe) && Known(Out.Other) && (Out.What == Echo || (Out.Foe > 0 && (Out.Other > 0 || Out.What == Gauge)))
 		&& Out.Span.Size() <= 60.0 && BSNetBossFxImpl::Sane(Out.Width, 20.f) && BSNetBossFxImpl::Sane(Out.WarnS, 20.f);
 }
 

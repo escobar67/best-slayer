@@ -650,6 +650,7 @@ void UBSAudioSubsystem::PlayCue(const FString& CueName, FVector Location, const 
 void UBSAudioSubsystem::PlayCueInternal(const FString& CueName, bool bHasPos, const FVector& At, const FString& Who, bool bBoss)
 {
 	if (bBoss) { OnBossCue.Broadcast(CueName, At, Who); }
+	OnCueHeard.Broadcast(CueName, At, bHasPos, Who);
 	FBSCueContext Ctx;
 	Ctx.Who = Who;
 	Ctx.bBoss = bBoss;

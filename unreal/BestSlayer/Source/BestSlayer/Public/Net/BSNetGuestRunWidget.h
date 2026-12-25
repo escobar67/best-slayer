@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Blueprint/UserWidget.h"
+#include "Core/BSHoldLatch.h"
 #include "CoreMinimal.h"
 #include "Hero/Common/BSFlatJson.h"
 #include "Items/BSTransformations.h"
@@ -11,6 +12,7 @@
 #include "UI/Hud/BSRunOfferBoard.h"
 #include "UI/Hud/BSRunOfferReserve.h"
 #include "UI/Menus/BSMenuCatalog.h"
+#include "UI/Menus/BSTextFit.h"
 #include "BSNetGuestRunWidget.generated.h"
 
 class ABSNetGuestController;
@@ -84,6 +86,10 @@ private:
 	int32 SeenOverflow = 0;
 	bool bIconsRead = false;
 	float SheetShown = 0.f;
+	/** Fiche tenue, ou ouverte et fermée d'un appui (option de confort). */
+	FBSKeyToggle SheetKey;
+	mutable FBSTextFit::FMemory BoardFit;
+	mutable FBSTextFit::FMemory SheetFit;
 	float SheetWait = 0.f;
 	float BaseWidth = 1920.f;
 	bool bLive = false;

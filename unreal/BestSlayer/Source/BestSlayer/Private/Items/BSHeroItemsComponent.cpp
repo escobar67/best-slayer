@@ -246,6 +246,11 @@ void UBSHeroItemsComponent::RestoreBreath(int32 KillsLeft, int32 DebtsUsed)
 	Effects->LoadState(Kept);
 }
 
+void UBSHeroItemsComponent::SetDuelBreath(bool bAllowed, float RechargeS)
+{
+	if (Effects.IsValid()) { Effects->SetDuelBreath(bAllowed, FMath::RoundToInt(RechargeS * 60.f)); }
+}
+
 void UBSHeroItemsComponent::FollowToldDeaths()
 {
 	if (Hook.IsValid()) { Hook->bToldDeaths = true; }
@@ -799,6 +804,19 @@ FBSKitHitResult UBSHeroItemsComponent::ApplyHit(uint64 Id, const FBSKitHit& Hit)
 	Info.Direction = Packet.Direction;
 	OnItemHit.Broadcast(Info);
 	return Result;
+}
+
+int32 UBSHeroItemsComponent::StrikeOne(AActor& Struck, float Damage, const FString& Tag, const FVector& FromFeetM)
+{
+	if (!IsReady() || Damage <= 0.f) { return 0; }
+	const uint64 Id = static_cast<uint64>(Struck.GetUniqueID());
+	Known.Add(Id, &Struck);
+	FBSKitHit Hit;
+	Hit.Damage = Damage / FMath::Max(DamageStat(), 0.01f);
+	Hit.From = FromFeetM;
+	Hit.Tag = Tag;
+	Hit.bArea = true; // arrêté par un mur, comme toute onde
+	return ApplyHit(Id, Hit).Final;
 }
 
 void UBSHeroItemsComponent::Stun(uint64 Id, float Seconds)

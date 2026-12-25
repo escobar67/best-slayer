@@ -82,12 +82,16 @@ public:
 	const FBSItemEffects* GetEffects() const { return Effects.Get(); }
 	/** Partie reprise : éliminations avant que la Cape du Dernier Souffle se réarme, dettes de la Faille consommées. */
 	void RestoreBreath(int32 KillsLeft, int32 DebtsUsed = 0);
+	/** Duel : cape permise ou non ; RechargeS > 0 : réarmée par le temps, plus par les monstres. */
+	void SetDuelBreath(bool bAllowed, float RechargeS);
 	/** Héros dont l'hôte décide la vie et la mort : la cape attend son annonce (Breathe) au lieu de se déclencher. */
 	void FollowToldDeaths();
 	void Breathe();
 	/** Coup ou mort annoncés par l'hôte, que le kit de ce poste n'a pas vus : les effets « au coup » et « à l'élimination » partent. */
 	void HearHit(AActor& Struck, const FString& Tag, int32 Final) { NoteHit(&Struck, Tag, Final, false); }
 	void HearKill(AActor& Victim, bool bByItem);
+	/** Coup d'un objet sur un corps donné, dégâts déjà multipliés par ceux du héros ; rend les dégâts portés. */
+	int32 StrikeOne(AActor& Struck, float Damage, const FString& Tag, const FVector& FromFeetM);
 
 	/** Coups des effets : le volant les compte et les montre comme ceux du héros. */
 	FBSOnItemHit OnItemHit;

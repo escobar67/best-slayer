@@ -68,7 +68,7 @@ audio = tuned("audio.json")
 cues_file = load_json("unreal", "BestSlayer", "Data", "audio_cues.json")
 over = cues_file["audio_overlay"]
 events = {k: v for k, v in {**audio["events"], **over["events"]}.items() if isinstance(v, dict)}
-tables = {**audio, **over}
+tables = {**audio, **over, "enemy_telegraphs": {**audio["enemy_telegraphs"], **over.get("enemy_telegraphs", {})}}
 
 
 def path_of(name):
@@ -325,6 +325,9 @@ for p in glob.glob(os.path.join(SOURCE, "**", "*.*"), recursive=True):
             code += handle.read()
 # « hero. » + SwingKey et « boss_impact_ » + boss (feedback.json) se composent en jeu
 told = {"hero.spin", "hero.finisher"} | set(re.findall(r'TEXT\("([\w.@:+|-]+)"\)', code))
+# Bestiaire : « type.coup » (enemies.json > moves) et les cinq notes du Bourdon se composent en jeu
+told |= {f"{who}.{move}" for who, t in tuned("enemies.json")["types"].items() for move, m in t.get("moves", {}).items() if "windup" in m}
+told |= {stem + str(k) for stem in re.findall(r'TEXT\("([\w.]+_)%d"\)', code) for k in range(1, 6)}
 cues = cues_file["cues"]
 told |= {stem + who for stem in re.findall(r'TEXT\("([\w.]+\.)%s"\)', code) for who in tuned("enemies.json")["types"]}   # « late. » + ennemi
 quiet = {"hero.parry", "contremaitre.intro", "contremaitre.step", "ui.rarity_flash", "ui.rarity_flash_high"}   # audit, § Traçabilité ; anciens éclats
@@ -335,7 +338,7 @@ for value in cues.values():
     for part in re.split(r"[+|]", str(value)):
         kind, _, arg = part.partition(":")
         if kind in ("@voice", "@who"):
-            heroes = [w for w in bodies["walkers"] if w not in ("tank", "fissureur")]
+            heroes = [w for w in bodies["walkers"] if w not in ("tank", "fissureur", "arpenteur", "bourdon", "glaneur")]
             played |= {f"voix_{h}_{arg}" if kind == "@voice" else f"{arg}_{h}" for h in heroes}
         else:
             played.add(part)

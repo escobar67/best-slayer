@@ -12,8 +12,9 @@ FBSNetValue FBSNetValue::Data(const TArray<uint8>& Value) { FBSNetValue O; O.Kin
 
 FString FBSNetWhisper::ToText() const
 {
-	if (bBig && Slot == 0 && Cue.IsEmpty()) { return FString(TEXT("big")); }
-	return FString(bBig ? TEXT("big:") : TEXT("small:")) + FString::FromInt(FMath::Clamp(Slot, 0, 9)) + FString(TEXT(":")) + Cue;
+	if (bBig && Slot == 0 && Cue.IsEmpty() && Rank == RankEvent) { return FString(TEXT("big")); }
+	const FString Last = Rank == RankEvent ? FString() : FString(TEXT("|")) + FString::FromInt(FMath::Clamp(Rank, 0, RankMax));
+	return FString(bBig ? TEXT("big:") : TEXT("small:")) + FString::FromInt(FMath::Clamp(Slot, 0, 9)) + FString(TEXT(":")) + Cue + Last;
 }
 
 FBSNetWhisper FBSNetWhisper::From(const FString& Text)
@@ -26,7 +27,13 @@ FBSNetWhisper FBSNetWhisper::From(const FString& Text)
 	if (Text.Len() < At + 2 || Chars[At] < TEXT('0') || Chars[At] > TEXT('9') || Chars[At + 1] != TEXT(':')) { return Out; }
 	Out.bBig = !bSmall;
 	Out.Slot = static_cast<int32>(Chars[At] - TEXT('0'));
-	Out.Cue = Text.Mid(At + 2, Text.Len() - At - 2);
+	int32 End = Text.Len();
+	if (End >= At + 4 && Chars[End - 2] == TEXT('|') && Chars[End - 1] >= TEXT('0') && Chars[End - 1] <= TEXT('0') + RankMax)
+	{
+		Out.Rank = static_cast<int32>(Chars[End - 1] - TEXT('0'));
+		End -= 2;
+	}
+	Out.Cue = Text.Mid(At + 2, End - At - 2);
 	return Out;
 }
 
@@ -36,7 +43,8 @@ namespace BSNetEvents
 	{
 		static const TArray<FString> Kinds = { TEXT(""), TEXT("faucheur"), TEXT("tireur"), TEXT("tank"), TEXT("petard"),
 			TEXT("contremaitre"), TEXT("mere_crachat"), TEXT("grand_recycleur"), TEXT("astrarique"),
-			TEXT("fissureur"), TEXT("soigneur"), TEXT("volant") };
+			TEXT("fissureur"), TEXT("soigneur"), TEXT("volant"),
+			TEXT("arpenteur"), TEXT("bourdon"), TEXT("glaneur") };
 		return Kinds;
 	}
 
