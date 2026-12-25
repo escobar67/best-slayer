@@ -56,7 +56,7 @@ files = ["hud.json", "arena_maps.json", "arena_waves.json", "meta.json", "alpha.
 src = {n: os.path.join(data, n) for n in files}
 # Cartes et mutateurs du Foyer : données réglées pour Unreal (Data/reglages par-dessus assets/data)
 for n in ("loot_items.json", "mutators.json"): src[n] = os.path.join(os.path.dirname(dst), "reglages-menus", n)
-src["map_art.json"] = os.path.join(repo, "assets/ui/maps/map_art.json"); src["credits.json"] = os.path.join(repo, "assets/ui/credits.json")
+src["card_art.json"] = os.path.join(repo, "assets/ui/cards/card_art.json"); src["map_art.json"] = os.path.join(repo, "assets/ui/maps/map_art.json"); src["credits.json"] = os.path.join(repo, "assets/ui/credits.json")
 with open(dst, "w", encoding="utf-8") as f:
     f.write("// Généré par modules/menus.fixture.sh : ne pas modifier.\n#pragma once\n#include <map>\n#include <string>\n#include <vector>\nnamespace BSMenuFixture {\nstruct FEntry { const char* Key; float Number; const char* Text; };\n")
     f.write("inline const std::map<std::string, std::vector<FEntry>>& Files() { static const std::map<std::string, std::vector<FEntry>> M = {\n")
@@ -73,11 +73,21 @@ with open(dst, "w", encoding="utf-8") as f:
     f.write("}; return M; }\n")
     f.write("struct FSize { int W; int H; };\ninline const std::map<std::string, FSize>& Images() { static const std::map<std::string, FSize> M = {\n")
     ui = os.path.join(repo, "assets/ui")
+    forge = os.path.join(repo, "unreal/BestSlayer/Data/forge")
+    for n in sorted(os.listdir(forge)):
+        s = size(os.path.join(forge, n)) if n.endswith(".png") else None
+        if s: f.write(f"{{{c('../../unreal/BestSlayer/Data/forge/' + n)}, {{{s[0]}, {s[1]}}}}},\n")
     for d, _, names in sorted(os.walk(ui)):
         for n in sorted(names):
             if n.endswith((".png", ".jpg")):
                 s = size(os.path.join(d, n))
                 if s: f.write(f"{{{c(os.path.relpath(os.path.join(d, n), ui).replace(os.sep, '/'))}, {{{s[0]}, {s[1]}}}}},\n")
+    # Images propres à Unreal, nommées depuis assets/ui comme le jeu les charge
+    for sub in ("cards", "forge"):
+        own = os.path.join(repo, "unreal/BestSlayer/Data", sub)
+        for n in sorted(os.listdir(own)) if os.path.isdir(own) else []:
+            s = size(os.path.join(own, n)) if n.endswith(".png") else None
+            if s: f.write(f"{{{c('../../unreal/BestSlayer/Data/' + sub + '/' + n)}, {{{s[0]}, {s[1]}}}}},\n")
     f.write("}; return M; }\n")
     f.write("inline const std::map<unsigned, int>& Advances(int Font) { static const std::map<unsigned, int> M[4] = {\n")
     for n in ("Cormorant-SemiBold", "SourceSans3-Body", "SourceSans3-SemiBold", "SourceSans3-Bold"):

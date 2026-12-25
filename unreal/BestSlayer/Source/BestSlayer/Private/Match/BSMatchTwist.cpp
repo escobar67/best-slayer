@@ -22,6 +22,8 @@ FBSMatchTwist FBSMatchTwist::From(const FBSMutatorSet& Set)
 	Out.RelayEvery = Whole(TEXT("relay_every"));
 	Out.GuardStart = Whole(TEXT("boss_guard"));
 	Out.GuardPhase = Whole(TEXT("boss_guard_phase"));
+	Out.GuardSide = Set.Hook(TEXT("boss_guard_side_m"), Out.GuardSide);
+	Out.LastWordEvery = Whole(TEXT("last_word_every"));
 	Out.bEarlyLessons = Set.HasHook(TEXT("early_lessons"));
 	Out.RiftChance = Set.Hook(TEXT("rift_chance"), 0.0);
 	Out.RiftMax = Whole(TEXT("rift_max"));

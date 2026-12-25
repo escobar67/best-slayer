@@ -24,9 +24,11 @@
 		"modes.complete.final_boss_pool",
 		"modes.complete.final_boss_health",
 		"modes.complete.final_boss_damage_mult",
-		"modes.complete.mid_boss_health_share"
+		"modes.complete.mid_boss_health_share",
+		"modes.complete.wave_minutes",
+		"modes.complete.rage_after_final"
 	],
-	"_doc": "Boss de la partie et de la difficulté, réglages propres à Unreal.",
+	"_doc": "Boss de la partie et de la difficulté, réglages propres à Unreal. E2 : une partie rapide franchit les vagues avant que l’horloge n’avance. La foule et l’XP suivent donc l’horloge OU les vagues, la plus avancée des deux (wave_minutes : ce que vaut au moins une vague) ; la rage part de l’entrée du boss final (rage_after_final, en secondes), plus de 30:00.",
 	"difficulties": {
 		"normal": {
 			"boss_health_mult": 1.0,
@@ -61,6 +63,8 @@
 	"modes": {
 		"complete": {
 			"_doc": "Quatre boss finaux possibles, tirés de la graine de la partie. PV et dégâts du créneau final par boss ; l'Astrarique en a moins, sa garde fait le reste. Le Grand Recycleur ne vient jamais avant la fin.",
+			"wave_minutes": 1.06,
+			"rage_after_final": 300,
 			"final_boss": "random",
 			"final_boss_pool": [
 				"contremaitre",

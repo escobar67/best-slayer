@@ -246,6 +246,7 @@ public:
 	virtual void TellForgeShown(bool bShown) override;
 	virtual bool AskForge(const FString& Request) override;
 	virtual void SayForge(const FString& Text) override;
+	virtual void WearForge(const TArray<FString>& Gifts) override;
 
 	// --- IBSNetReplicaView ---
 	virtual void ImageStarts() override { Zones.Reset(); }

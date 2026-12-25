@@ -4,6 +4,10 @@
 Private/Hero/Common/BSFlatJson.cpp
 Private/Hero/Common/BSHeroStats.cpp
 Private/Items/BSTransformations.cpp
+Private/Items/BSItemStatMap.cpp
+Private/Items/BSEnchantments.cpp
+Private/Items/BSHeroInventory.cpp
+Private/Items/BSWeaponForge.cpp
 Private/Progression/BSGameRng.cpp
 Private/Progression/BSItemCatalog.cpp
 Private/Progression/BSWallet.cpp

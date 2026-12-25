@@ -15,7 +15,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSOnOfferOpenChanged, bool, bOpen);
 /**
  * Écran des cartes d'amélioration (GDD Écran d'amélioration ; maquette levelup v3) : titre « NIVEAU 2 ! », trois
  * cartes au cadre de leur famille de rareté (fer, argent violet, or ; lumière qui tourne autour d'un Unique),
- * emblème peint, effets en clair, valeurs avant et après, transformation, « Nouveau » ou « ×2 → ×3 ». Choix à la souris, aux touches 1/2/3, aux flèches ou à la
+ * emblème peint, effets en clair, valeurs avant et après, transformation, « ×2 → ×3 », « Nouveau » si le Foyer vient de l'ouvrir. Choix à la souris, aux touches 1/2/3, aux flèches ou à la
  * manette ; relance (R, Y, clic) ; verrou anti-clic (progression.json > offer_lock_*). Dessin : BSRunOfferBoard, sans .uasset.
  * Le tirage des cartes n'est pas fait ici : l'écran les reçoit (SetCards) et annonce le choix (OnCardChosen).
  */
@@ -95,6 +95,8 @@ private:
 	float Scrim = 0.f;
 	/** Animation de sortie après un choix : cartes gardées pour l'afficher, −1 = aucune. */
 	float ExitAge = -1.f;
+	/** Une carte prise face cachée se montre : on la lit avant de rendre la main. */
+	bool IsRevealing() const;
 	int32 ExitChosen = -1;
 	TArray<FBSOfferCard> ExitCards;
 	TArray<FBSRunOfferExtra> ExitExtras;

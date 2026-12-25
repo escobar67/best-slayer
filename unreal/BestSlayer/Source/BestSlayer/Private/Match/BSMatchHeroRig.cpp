@@ -551,7 +551,12 @@ void UBSMatchHeroRig::WatchUltimate()
 	{
 		// Pleine : la manette et l'oreille le disent, l'œil reste au combat
 		Rumble(TEXT("crit"));
-		if (UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>()) { Audio->PlayCue(TEXT("hero.ultimate_ready"), FVector::ZeroVector, HeroId.ToString(), false, false); }
+		if (UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>())
+		{
+			// Le grain du héros tout de suite, puis le motif dans le ton de la musique
+			Audio->PlayCue(TEXT("hero.ultimate_ready"), FVector::ZeroVector, HeroId.ToString(), false, false);
+			Audio->UltimateReady();
+		}
 	}
 	// Celui du Fantassin vibre déjà avec sa secousse, au moment où il part
 	if (!Fantassin.IsValid() && SeenUltimate >= 1.f && Now >= 0.f && Now < 0.5f && !IsDead()) { Rumble(TEXT("ultimate")); }
@@ -1005,6 +1010,12 @@ int32 UBSMatchHeroRig::GetBreaths() const
 	return Items && Items->GetEffects() ? Items->GetEffects()->GetBreaths() : 0;
 }
 
+int32 UBSMatchHeroRig::GetDebtsUsed() const
+{
+	const UBSHeroItemsComponent* Items = GetItems();
+	return Items && Items->GetEffects() ? Items->GetEffects()->GetState().DebtsUsed : 0;
+}
+
 FBSMatchVitals UBSMatchHeroRig::GetVitals() const
 {
 	FBSMatchVitals Out;
@@ -1027,7 +1038,11 @@ FBSMatchVitals UBSMatchHeroRig::GetVitals() const
 		Out.SkillCooldown = F->GetKit().CooldownLeft();
 	}
 	const UBSHeroItemsComponent* Items = GetItems();
-	if (Items && Items->GetEffects()) { Out.BreathKillsLeft = Items->GetEffects()->GetState().BreathKillsLeft; }
+	if (Items && Items->GetEffects()) 
+	{
+		Out.BreathKillsLeft = Items->GetEffects()->GetState().BreathKillsLeft;
+		Out.DebtsUsed = Items->GetEffects()->GetState().DebtsUsed;
+	}
 	return Out;
 }
 
@@ -1053,17 +1068,45 @@ void UBSMatchHeroRig::RestoreVitals(const FBSMatchVitals& Kept)
 		F->MutableKit().GetGauge().SetCharge(Kept.Ultimate);
 		F->MutableKit().RestoreCooldown(Kept.SkillCooldown);
 	}
-	if (UBSHeroItemsComponent* Items = GetItems()) { Items->RestoreBreath(Kept.BreathKillsLeft); }
+	if (Kept.BreathKillsLeft > 0 || Kept.DebtsUsed > 0)
+	{
+		// La forge ne rend ses effets qu'après : le composant doit déjà exister pour retenir ce qui est consommé
+		UBSHeroItemsComponent* Items = Body.IsValid() ? UBSHeroItemsComponent::Ensure(*Body.Get(), HeroId) : nullptr;
+		if (Items) { Items->RestoreBreath(Kept.BreathKillsLeft, Kept.DebtsUsed); }
+	}
 	DamageDealt = 0;
 	HealthLost = 0.f;
 	LastHealth = -1.f;
 	SeenUltimate = GetUltimate(); // une jauge rendue pleine ne sonne pas
 }
 
+void UBSMatchHeroRig::FollowForge(const TArray<FString>& Gifts)
+{
+	ACharacter* Hero = Body.Get();
+	UBSHeroItemsComponent* Items = Hero && !Gifts.IsEmpty() && IsReady() ? UBSHeroItemsComponent::Ensure(*Hero, HeroId) : nullptr;
+	if (!Items)
+	{
+		return;
+	}
+	// Compté sur le composant : un corps recréé repart de zéro et reçoit tout
+	while (Items->ForgeGiven < Gifts.Num())
+	{
+		const FString Gift = Gifts[Items->ForgeGiven++];
+		TakeSpecial(Gift, FString(TEXT("forge")));
+	}
+}
+
 void UBSMatchHeroRig::TakeSpecial(const FString& Special, const FString& SourceId, bool bKitKnows)
 {
 	if (Special.IsEmpty())
 	{
+		return;
+	}
+	if (Special.StartsWith(TEXT("-")))
+	{
+		// Objet brûlé : seuls des communs et des rares brûlent, dont aucun kit ne lit l'effet
+		UBSHeroItemsComponent* Items = Body.IsValid() ? UBSHeroItemsComponent::Ensure(*Body.Get(), HeroId) : nullptr;
+		if (Items) { Items->DropSpecial(Special.RightChop(1)); }
 		return;
 	}
 	if (ACharacter* Hero = Body.Get())

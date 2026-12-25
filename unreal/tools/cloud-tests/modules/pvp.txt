@@ -96,6 +96,7 @@ Private/Items/BSEnchantments.cpp
 Private/Items/BSHeroInventory.cpp
 Private/Items/BSWeaponForge.cpp
 Private/Items/BSItemEffects.cpp
+Private/Items/BSItemGesture.cpp
 Private/Items/BSItemsData.cpp
 Private/Hub/BSForgeSheetModel.cpp
 Private/Hub/BSForgeSession.cpp

@@ -46,7 +46,7 @@ namespace BSRunHudBoardDetail
 	{
 		const FBSMenuColor Tint = BSMenuRarity::Color(Item.Rarity);
 		C.Box(R.Grow(2.f), Ink.WithA(0.8f));
-		Fit(C, Item.Emblem, R, 1.f);
+		Fit(C, Item.Emblem, R, Item.IsAsh() ? 0.3f : 1.f);
 		C.Frame(R, 1.f, Tint.WithA(0.45f));
 		C.Box({R.X, R.Bottom() - 3.f, R.W, 3.f}, Tint);
 	}
@@ -142,6 +142,8 @@ void FBSRunHudBoard::Update(const FBSRunHudView& InView, float Dt)
 		Known.Add(K);
 	};
 	for (const FBSRunHudResource& R : InView.Resources) { Track(Counters, R.Id, R.Count, true); }
+	// Signée ou consommée, la dette bat : ce compte ne fait que monter
+	if (InView.Debts > 0) { Track(Counters, TEXT("dette"), 2 * InView.Debts - InView.DebtsLeft, true); }
 	for (const FBSRunHudItem& I : InView.Items) { Track(ItemCounts, I.Id, I.Count, true); }
 	// En combat, la rangée d'objets laisse la place ; un gain ou le calme la ramène
 	bool bGained = false;
@@ -295,6 +297,20 @@ void FBSRunHudBoard::PaintProgress(IBSMenuCanvas& C) const
 		FBSMenuTextStyle Count = BSMenuDraw::Number(20.f, Pulse > 0.01f ? BoardWhite : BSMenuTint::Ink);
 		Count.Shadow = 2.f;
 		const FString Text = BSMenuFormat::GroupDigits(R.Count);
+		C.Text(At, Base, Text, Count);
+		At += C.TextWidth(Text, Count) + 20.f;
+	}
+	if (View.Debts > 0)
+	{
+		// Dette de la Faille : le nombre de coups mortels encore effacés ; soldée, le sceau s'éteint et reste à sa place
+		const float Pulse = Fall(SinceCount(TEXT("dette")), 0.8f);
+		const bool bLive = View.DebtsLeft > 0;
+		const float Side = IconSide * (View.bReduceMotion ? 1.15f : 1.15f + 0.5f * Pulse);
+		Fit(C, TEXT("../../unreal/BestSlayer/Data/forge/dette.png"), {At + (IconSide - Side) * 0.5f, Base - 7.f - Side * 0.5f, Side, Side}, bLive ? 1.f : FMath::Max(0.35f, Pulse));
+		At += IconSide + 9.f;
+		FBSMenuTextStyle Count = bLive ? BSMenuDraw::Number(20.f, Pulse > 0.01f ? BoardWhite : BSMenuTint::Ink) : BSMenuDraw::Body(18.f, BSMenuTint::Dim);
+		Count.Shadow = 2.f;
+		const FString Text = bLive ? FString::FromInt(View.DebtsLeft) : FString(TEXT("soldée"));
 		C.Text(At, Base, Text, Count);
 		At += C.TextWidth(Text, Count) + 20.f;
 	}

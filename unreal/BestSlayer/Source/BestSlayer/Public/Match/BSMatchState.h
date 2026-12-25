@@ -218,7 +218,9 @@ public:
 	float SecondsToRespawn(int32 Slot) const;
 	/** Part de réanimation de Slot (0 à 1). */
 	float ReviveRatio(int32 Slot) const;
-	float EnrageMult() const { return BSMatchRules::EnrageMultiplier(PaceClock(), Config.Mode); }
+	float EnrageMult() const { return BSMatchRules::EnrageMultiplier(PaceClock(), Config.Mode, FinalFrom); }
+	/** Le boss final est entré : la rage compte à partir de là. */
+	void NoteFinalBoss() { if (FinalFrom < 0.0) { FinalFrom = PaceClock(); } }
 	const FBSMatchRunStats& GetRunStats() const { return Stats; }
 	FBSMatchPlayerStats PlayerStats(int32 Slot) const;
 
@@ -261,6 +263,8 @@ private:
 	EBSMatchOutcome Outcome = EBSMatchOutcome::None;
 	FString Reason;
 	int32 TickCount = 0;
+	/** Heure d’entrée du boss final (s, PaceClock) ; négatif : pas encore. Une reprise la note à nouveau. */
+	double FinalFrom = -1.0;
 	int32 BreakBonusTicks = 0;
 	int32 Kills = 0;
 	int32 DamageDealt = 0;

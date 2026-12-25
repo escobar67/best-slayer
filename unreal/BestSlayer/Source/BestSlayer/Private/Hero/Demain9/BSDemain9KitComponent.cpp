@@ -409,6 +409,7 @@ void UBSDemain9KitComponent::StepSimulation()
 		Info.bKilled = Record.bKilled;
 		Info.bArea = Record.bArea;
 		Info.Tag = FName(*Record.Tag);
+		Info.Blow = Record.Blow;
 		Info.DamageType = FName(*Record.DamageType);
 		Info.bEmpowered = Record.bEmpowered;
 		if (Info.Target)

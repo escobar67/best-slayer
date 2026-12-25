@@ -316,6 +316,7 @@ TArray<FBSItemDef> FBSRunProgression::RollStock(int32 Slot, FBSGameRng& Stream, 
 	}
 	TArray<FBSItemDef> Items = Data->Items.ItemsForHero(P->HeroId);
 	Items.RemoveAll([this](const FBSItemDef& Item) { return LockedCards.Contains(Item.Id); });
+	BSLootOffer::DropUnreadyBlends(Items, Data->Items, P->Inventory);
 	const double Luck = P->Stats ? BSProgressionNum::Exact(P->Stats->Get(TEXT("luck"))) : 0.0;
 	const TArray<int32> Weights = BSLootOffer::RarityWeights(Data->Items.Rarities, Luck, FMath::Max(FBSItemCatalog::RarityRank(MinRarity), 0));
 	for (const FString& Id : BSLootOffer::Generate(Stream, Weights, Items, P->Inventory, Count, nullptr))
@@ -475,6 +476,7 @@ void FBSRunProgression::FillSave(int32 Slot, FBSRunSave& Out) const
 	Out.Player.Items = P->Picked;
 	Out.Wallet = P->Wallet.Snapshot();
 	Out.RerollsUsed = Data->Offers.RerollsPerGame - Rerolls.Remaining(Slot, false);
+	Out.RerollsBonus = Rerolls.Bonus(Slot);
 	Out.Mutators.clear();
 	for (const FBSMutatorDef& M : ActiveMutators.Active()) { Out.Mutators.push_back(BSSaveJson::ToUtf8(M.Id)); }
 	Out.LootRng = Rng.Snapshot();
@@ -496,6 +498,7 @@ bool FBSRunProgression::Resume(int32 Slot, const FBSRunSave& Save)
 	for (int32 L = 2; L <= P->Level; ++L) { ApplyLevelBonus(*P, L); }
 	P->Wallet.Restore(Save.Wallet);
 	Rerolls.SetRemaining(Slot, Data->Offers.RerollsPerGame - Save.RerollsUsed);
+	Rerolls.GrantBonus(Slot, Save.RerollsBonus, FMath::Max(Save.RerollsBonus, 0));
 	// Take et non GiveItem : un maximum abaissé depuis ne retire rien au joueur
 	for (const FBSItemDef& Item : Save.Player.Items)
 	{

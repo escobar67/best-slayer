@@ -66,6 +66,7 @@ struct BESTSLAYER_API FBSRunForgeTill : IBSForgeTill
 	virtual const FBSWallet& Held() const override;
 	virtual bool Pay(const TArray<FBSResourceAmount>& Price) override;
 	virtual void GiveBack(const TArray<FBSResourceAmount>& Price) override;
+	virtual void GrantReroll() override;
 };
 
 /**
@@ -102,6 +103,16 @@ public:
 	void TakeAnswer(const FString& Request, EBSForgeRefusal Reason);
 	/** Forge d'un autre joueur de cette partie (l'hôte en tient une par invité) ; nulle si les données manquent. */
 	TUniquePtr<FBSForgeSession> MakeSession(const FString& HeroId);
+	/** Effets que la forge a donnés au héros de ce poste (FBSForgeSnapshot::Gifts) : l'hôte les montre aux autres. */
+	TArray<FString> LocalGifts() const;
+	/** Mutations, braises et dettes de ce poste, pour la fiche du héros et la pause. */
+	TArray<FBSForgeNote> LocalNotes() const;
+	/** Les mêmes, ici ou chez l'hôte ; vide sans forge. */
+	static TArray<FBSForgeNote> NotesIn(const UWorld* World);
+	/** Objets brûlés et dettes du poste, pour la rangée d'objets et le repère du HUD ; vide sans forge. DebtsSpent est à jour. */
+	static FBSForgeSnapshot StateIn(const UWorld* World);
+	/** Dettes déjà consommées : par son héros ici, d'après l'hôte pour un invité. */
+	int32 LocalDebtsSpent() const;
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;

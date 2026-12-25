@@ -636,6 +636,7 @@ FBSHitSpec FBSHeroCombat::CurrentHit() const
 	FBSHitSpec Hit;
 	if (Special != ESpecial::None)
 	{
+		Hit.Blow = Reflex.RushBlow();
 		Hit.Damage = Lunge.Damage + ReturnCutDamage();
 		Hit.Knockback = Lunge.Knockback;
 		Hit.Tag = Special == ESpecial::Charge ? EBSHitTag::ChargeThrust : EBSHitTag::DashAttack;
@@ -645,6 +646,7 @@ FBSHitSpec FBSHeroCombat::CurrentHit() const
 	{
 		return Hit;
 	}
+	Hit.Blow = Reflex.CurrentSwing();
 	if (bMoulinet)
 	{
 		Hit.Damage = Config.ComboDamage[ComboStepIndex] * Config.PauseDamageMult * Reflex.Factor() + ReturnCutDamage();
@@ -840,6 +842,7 @@ void FBSHeroCombat::StartLunge(const FVector& Dir, ESpecial Kind, const FLunge& 
 	StrikeTicksLeft = Ticks;
 	LungeInvulnAbove = -1;
 	StrikeRecover = 0;
+	Reflex.RushStarted();
 	SwingHits.Reset();
 	FBSCombatEventData& E = EmitData(EBSCombatEvent::LungeStart);
 	E.Reach = Spec.Speed * static_cast<float>(Ticks) * TickSeconds;

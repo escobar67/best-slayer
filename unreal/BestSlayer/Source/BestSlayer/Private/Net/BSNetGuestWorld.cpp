@@ -852,6 +852,11 @@ const FBSForgeSnapshot& FBSNetGuestWorld::ForgeState() const
 	return State ? State->Forged : Empty;
 }
 
+void FBSNetGuestWorld::WearForge(const TArray<FString>& Gifts)
+{
+	if (UBSMatchHeroRig* Rig = Duel.IsValid() ? nullptr : Local.GetRig()) { Rig->FollowForge(Gifts); }
+}
+
 void FBSNetGuestWorld::TellForgeShown(bool bShown)
 {
 	if (!Session) { return; }
@@ -920,7 +925,7 @@ void FBSNetGuestWorld::OnAnswer(const FBSNetAnswer& Answer)
 		// L'écran du Forgeron dit lui-même oui ou non
 		const FString Request = AskedForge;
 		AskedForge.Reset();
-		const int32 Code = Answer.IsOk() ? 0 : FMath::Clamp(FCString::Atoi(*Answer.Reason), 1, static_cast<int32>(EBSForgeRefusal::EnchantNotOffered));
+		const int32 Code = Answer.IsOk() ? 0 : FMath::Clamp(FCString::Atoi(*Answer.Reason), 1, static_cast<int32>(EBSForgeRefusal::Count) - 1);
 		UBSForgeSubsystem* Smith = World.IsValid() && !Request.IsEmpty() ? World->GetSubsystem<UBSForgeSubsystem>() : nullptr;
 		if (Smith) { Smith->TakeAnswer(Request, static_cast<EBSForgeRefusal>(Code)); }
 		return;

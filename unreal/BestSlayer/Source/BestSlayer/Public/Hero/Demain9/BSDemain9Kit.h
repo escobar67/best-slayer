@@ -213,6 +213,8 @@ struct BESTSLAYER_API FBSDemain9HitRecord
 	bool bArea = false;
 	/** Coup renforcé par une esquive lue. */
 	bool bEmpowered = false;
+	/** Numéro de la frappe (FBSKitHit::Blow). */
+	int32 Blow = 0;
 	FVector From = FVector(0, 0, 0);
 };
 

@@ -58,6 +58,7 @@ namespace BSProfileStoreDetail
 		Out.Set("killer", M.Killer);
 		Out.Set("boss_ids", M.Bosses);
 		Out.Set("banc", M.Stamps);
+		Out.Set("essais", M.Tried);
 		return Out;
 	}
 
@@ -83,6 +84,7 @@ namespace BSProfileStoreDetail
 		M.Killer = V["killer"].AsText();
 		M.Bosses = V["boss_ids"].AsText();
 		M.Stamps = Int(V["banc"]);
+		M.Tried = V["essais"].AsText();
 		return M;
 	}
 
@@ -168,6 +170,7 @@ FBSSaveValue FBSMatchMeasures::ToRun() const
 	if (!Killer.empty()) { Run.Set("killer", Killer); }
 	if (!Bosses.empty()) { Run.Set("bosses", Bosses); }
 	if (Stamps > 0) { Run.Set("banc", Stamps); }
+	if (!Tried.empty()) { Run.Set("essais", Tried); }
 	return Run;
 }
 

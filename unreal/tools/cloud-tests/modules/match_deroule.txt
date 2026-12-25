@@ -28,3 +28,7 @@ Private/Match/BSMatchRun.cpp
 Private/Tests/BSMatchRunTest.cpp
 Private/Core/BSSaveJson.cpp
 Private/Core/BSRunSave.cpp
+Private/Core/BSSaveDisk.cpp
+Private/Core/BSHearth.cpp
+Private/Core/BSMetaModel.cpp
+Private/Core/BSProfileStore.cpp

@@ -75,6 +75,7 @@ bool ABSMatchDirector::Suspend()
 	Save.Player.Ultimate = static_cast<double>(Vitals.Ultimate);
 	Save.Player.SkillCooldown = static_cast<double>(Vitals.SkillCooldown);
 	Save.Player.BreathKillsLeft = Vitals.BreathKillsLeft;
+	Save.Player.DebtsUsed = Vitals.DebtsUsed;
 	Save.Player.GuardArmor = static_cast<double>(Vitals.GuardArmor);
 	Save.DamageTaken = FMath::Max<int64>(Facts.Taken, 0);
 	if (const UBSBossObserver* Observer = UBSBossObserver::Of(this)) { Save.Habits = Observer->MakeSave(); }
@@ -175,6 +176,7 @@ void ABSMatchDirector::ResumeMatch()
 		Vitals.Ultimate = static_cast<float>(Save->Player.Ultimate);
 		Vitals.SkillCooldown = static_cast<float>(Save->Player.SkillCooldown);
 		Vitals.BreathKillsLeft = Save->Player.BreathKillsLeft;
+		Vitals.DebtsUsed = Save->Player.DebtsUsed;
 		Vitals.GuardArmor = static_cast<float>(Save->Player.GuardArmor);
 		R->RestoreVitals(Vitals);
 	}

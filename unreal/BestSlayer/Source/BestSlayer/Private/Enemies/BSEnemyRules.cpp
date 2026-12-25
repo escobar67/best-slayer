@@ -134,6 +134,14 @@ float BSEnemyRules::StunAfter(bool bAlreadyStunned, float Left, float NewSeconds
 	return bAlreadyStunned ? FMath::Max(Left, NewSeconds) : NewSeconds;
 }
 
+float BSEnemyRules::ItemStun(float Seconds, float RestS, float EliteMult, bool bElite, float Now, float& ReadyAt)
+{
+	const float Given = FMath::Max(Seconds, 0.f) * (bElite ? EliteMult : 1.f);
+	if (Given <= 0.f || Now < ReadyAt) { return 0.f; }
+	if (RestS > 0.f) { ReadyAt = Now + Given + RestS; }
+	return Given;
+}
+
 void FBSSkirt::Touch(const FVector& Desired, const FVector& Normal, const FVector& Position)
 {
 	const FVector N = FVector(Normal.X, Normal.Y, 0.0).GetSafeNormal();

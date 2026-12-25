@@ -9,10 +9,11 @@ simulation, `Hero/Control/BSHeroCloth`) et, pour le GLB donné :
 - partage le poids de chaque point de tissu entre ses deux chaînes voisines et leurs deux os les plus proches, avec un
   fondu vers les poids d'origine à l'attache (épaules et corps gardés) ;
 - libère les ponts : un triangle qui relie le tissu libre au corps (Tripo soude ce qui se touche) serait étiré à chaque
-  pas ; il est retiré, le trou se perd dans les plis.
+  pas ; il est retiré ou, avec `mend`, recousu au tissu en bandes d'un seul tenant : rien ne manque au repos ;
 - essaie l'étoffe dans les poses de tous les clips, poussée aux bornes de sa simulation (glb_cloth_fit.py) : là où elle
-  s'étire en rideau, les poids sont lissés ; un triangle qui s'étire encore est décousu et suit ses propres os, entier :
-  pas de rideau en mouvement, pas de trou au repos. Une miette que plus rien ne porte part ;
+  s'étire en rideau, les poids sont lissés ; un triangle qui s'étire encore est décousu avec ses voisins, par
+  bandes qui prolongent le tissu : une seule couture sous le pli, pas de rideau, pas d'écailles, pas de trou au repos.
+  Une miette que plus rien ne porte part ;
 - refait, si la fiche le demande (`sleeve`), le bras que Tripo avait laissé vide sous la cape fermée.
 Les points confondus (coutures d'UV) reçoivent les mêmes poids : pas de déchirure.
 
@@ -24,6 +25,7 @@ Usage : py unreal/tools/glb_cloth.py <id du modèle> <fichier.glb> (réécrit le
 import copy
 import io
 import json
+import math
 import os
 import struct
 import sys
@@ -314,15 +316,19 @@ class Cloth:
             out_j.append([j for j, _ in whole[k]] + [0] * (4 - len(whole[k])))
             out_w.append([w for _, w in whole[k]] + [0.0] * (4 - len(whole[k])))
         lone = self.crumbs(bridged, of, points)
-        flakes = [bridged[n * 3:n * 3 + 3] for n in sorted(torn - lone)]
+        flakes = [tuple(bridged[n * 3:n * 3 + 3]) for n in sorted(torn - lone)]
+        if self.sheets[0].get("mend"):
+            left = {tuple(bridged[t:t + 3]) for t in range(0, len(bridged), 3)}
+            flakes += [f for f in (tuple(triangles[t:t + 3]) for t in range(0, len(triangles), 3)) if f not in left]
         tight = [v for n in range(len(bridged) // 3) if n not in lone and n not in torn for v in bridged[n * 3:n * 3 + 3]]
         attrs["JOINTS_0"] = self.glb.add(out_j, "VEC4", component=USHORT)
         attrs["WEIGHTS_0"] = self.glb.add(out_w, "VEC4")
-        self.unpick(prim, tight, flakes, of, whole)
+        hems = self.hem(flakes, of, [raw[c[0]] for c in copies], points, whole, was, first)
+        self.unpick(prim, tight, hems, of)
         cloth = sum(1 for f in free if f > 0.5)
         made = self.sleeve(body, self.sleeves) if self.sleeves else 0
-        return "{} os ajoutés, {} points de tissu sur {}, {} ponts vers le corps retirés, {} triangles étirés décousus, {} de miettes, {} de manche".format(
-            len(index), cloth, len(points), (len(triangles) - len(bridged)) // 3, len(flakes), len(lone), made)
+        return "{} os ajoutés, {} points de tissu sur {}, {} ponts vers le corps, {} triangles recousus en {} ourlets, {} de miettes, {} de manche".format(
+            len(index), cloth, len(points), (len(triangles) - len(bridged)) // 3, len(flakes), len(hems), len(lone), made)
 
     @staticmethod
     def four(total):
@@ -391,33 +397,103 @@ class Cloth:
         whole[:] = best[2]
         return own, best[1]
 
-    def unpick(self, prim, triangles, flakes, of, whole):
-        """Écrit les triangles ; chacun de `flakes` a ses propres points, aux poids communs de ses trois coins."""
+    def hem(self, flakes, of, binds, points, whole, was, first):
+        """Range les triangles à découdre par bandes d'un seul tenant : la bande garde les poids du tissu là où elle le touche
+        et les prolonge de l'autre côté. Une seule couture, sous le pli, au lieu d'écailles qui partent chacune de leur côté.
+        Au-dessus des attaches (doublure de l'épaulière), la bande reste au corps.
+        Renvoie [(triangles, {point soudé : poids})]."""
+        up = {}
+
+        def root(i):
+            while up.setdefault(i, i) != i:
+                up[i] = up[up[i]]
+                i = up[i]
+            return i
+
+        for f in flakes:
+            up[root(of[f[1]])] = root(of[f[0]])
+            up[root(of[f[2]])] = root(of[f[0]])
+        bands = {}
+        for f in flakes:
+            bands.setdefault(root(of[f[0]]), []).append(f)
+        world = [to_gltf(p) for p in points]
+        poses = self.rig().poses() if flakes else []
+        top_z = max(c["points"][0][2] for sheet in self.sheets for c in sheet["chains"])
+        out = []
+        for band in bands.values():
+            faces = [tuple(of[v] for v in f) for f in band]
+            near = {}
+            for f in faces:
+                for a in f:
+                    near.setdefault(a, set()).update(v for v in f if v != a)
+            tall = [points[v][2] for v in near]
+            high = max(tall) > top_z + 0.01 and min(tall) > top_z - 0.2
+            worn = {v: sum(w for j, w in whole[v] if j >= first) for v in near}
+            top = max(worn.values())
+            held = {v: self.four(dict(was[v])) if high else whole[v] for v in near}
+            loose = set() if high else {v for v in near if worn[v] < 0.8 * top}
+            # Du tissu vers le corps, de proche en proche
+            order, seen = [], set(near) - loose
+            while len(seen) < len(near):
+                ring = [v for v in loose - seen if near[v] & seen]
+                if not ring:
+                    break
+                for v in ring:
+                    held[v] = self.mean([held[o] for o in near[v] & seen])
+                seen |= set(ring)
+                order += ring
+            for _ in range(6):
+                for v in order:
+                    held[v] = self.mean([held[o] for o in near[v]] + [held[v]])
+            for _ in range(12):
+                bad = fit.stretched(faces, binds, world, held, poses, fit.RATIO * 0.8, fit.LONG_M * 0.8)
+                if not bad:
+                    break
+                ring = {v for n in bad for v in faces[n]}
+                ring |= {o for v in ring for o in near[v]}
+                for _ in range(3):
+                    held.update({v: self.mean([held[o] for o in near[v]] + [held[v]]) for v in ring})
+            else:
+                same = self.mean(list(held.values()))
+                held = {v: same for v in held}
+            out.append((band, held))
+        return out
+
+    def mean(self, many):
+        """Moyenne de plusieurs jeux de poids."""
+        total = {}
+        for one in many:
+            for j, w in one:
+                total[j] = total.get(j, 0.0) + w / len(many)
+        return self.four(total)
+
+    def unpick(self, prim, triangles, hems, of):
+        """Écrit les triangles ; chaque bande de `hem` a ses propres points, aux poids donnés."""
         attrs = prim["attributes"]
-        if flakes:
-            shared = []
-            for face in flakes:
-                total = {}
-                for v in face:
-                    for j, w in whole[of[v]]:
-                        total[j] = total.get(j, 0.0) + w / 3.0
-                shared += [self.four(total)] * 3
-            spots = [v for face in flakes for v in face]
+        spots, held, extra = [], [], []
+        count = self.glb.gltf["accessors"][attrs["POSITION"]]["count"]
+        for band, weights in hems:
+            rank = {}
+            for v in (v for f in band for v in f):
+                if v not in rank:
+                    rank[v] = count + len(spots)
+                    spots.append(v)
+                    held.append(weights[of[v]])
+                extra.append(rank[v])
+        if spots:
             for name in attrs:
                 kind = self.glb.gltf["accessors"][attrs[name]]["type"]
                 old = read_any(self.glb, attrs[name])
                 if name == "JOINTS_0":
                     old = [[int(c) for c in v] for v in old]
-                    fresh = [[j for j, _ in w] + [0] * (4 - len(w)) for w in shared]
+                    fresh = [[j for j, _ in w] + [0] * (4 - len(w)) for w in held]
                 elif name == "WEIGHTS_0":
-                    fresh = [[p for _, p in w] + [0.0] * (4 - len(w)) for w in shared]
+                    fresh = [[p for _, p in w] + [0.0] * (4 - len(w)) for w in held]
                 else:
                     fresh = [old[v] for v in spots]
                 attrs[name] = self.glb.add([list(v) for v in old] + [list(v) for v in fresh], kind,
                                            **({"component": USHORT} if name == "JOINTS_0" else {"with_bounds": name == "POSITION"}))
-            count = len(old)
-            triangles = triangles + list(range(count, count + len(spots)))
-        prim["indices"] = self.write_indices(triangles)
+        prim["indices"] = self.write_indices(triangles + extra)
 
     def crumbs(self, triangles, of, points):
         """Petites pièces du modèle que plus rien ne porte, là où la fiche demande de les chercher (`crumb_gap`)."""
@@ -506,7 +582,7 @@ class Cloth:
 
     def bridges(self, triangles, of, free, owner, depth):
         """Retire les triangles soudés entre un tissu bien libre et le corps, ou entre deux nappes : ils s'étireraient au
-        premier pas. Le tissu est double face et déchiré, le trou se perd dans ses plis."""
+        premier pas. Avec `mend`, `hem` les rend au tissu."""
         limit = self.sheets[0].get("bridge", 0.55)
         low = min(limit, self.sheets[0].get("bridge_low", 0.15 if limit <= 1.0 else limit))
         kept = []
@@ -552,6 +628,19 @@ class Cloth:
                 out += triangles[t:t + 3]
         return out
 
+    @staticmethod
+    def join(points, near, cloth, seam):
+        """Deux morceaux de tissu qui se touchent sans être soudés (fissures du modèle) deviennent voisins : ils bougent ensemble."""
+        if seam <= 0.0:
+            return
+        cells = {}
+        for i in cloth:
+            cells.setdefault(tuple(int(math.floor(c / seam)) for c in points[i]), []).append(i)
+        for (x, y, z), here in cells.items():
+            around = [j for a in (-1, 0, 1) for b in (-1, 0, 1) for c in (-1, 0, 1) for j in cells.get((x + a, y + b, z + c), ())]
+            for i in here:
+                near[i].update(j for j in around if j != i and math.dist(points[i], points[j]) < seam)
+
     def blend(self, points, of, triangles, free, final, owner):
         """Lisse les poids le long du tissu (jamais à travers une coupe) : aucun saut d'os d'un point au suivant."""
         near = [set() for _ in points]
@@ -566,6 +655,7 @@ class Cloth:
                 merged[name] = merged.get(name, 0.0) + w
             final[i] = merged
         cloth = [i for i in range(len(points)) if final[i]]
+        self.join(points, near, cloth, self.sheets[0].get("seam", 0.0))
         for _ in range(self.sheets[0].get("weight_smooth", 8)):
             after = {}
             for i in cloth:

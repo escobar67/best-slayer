@@ -26,8 +26,19 @@
     "boss_impacts.attacks.astrarique.dark_side",
     "boss_impacts.attacks.astrarique.dark_side_quiet",
     "boss_impacts.attacks.astrarique.echo",
-    "boss_impacts.attacks.astrarique.echo_quiet"
+    "boss_impacts.attacks.astrarique.echo_quiet",
+    "rim.hit_reach_cm",
+    "rim.hit_reach_part",
+    "rim.hit_far"
   ],
+  "rim": {
+    "_doc": "Coup reçu : la lumière d'ensemble (hit_emission, crit_emission) est très basse, sinon le corps devient un aplat la nuit. hit_reach_cm / hit_reach_part : portée autour du point touché, en cm et en part de la hauteur du corps (la plus grande gagne) ; hit_far : liseré gardé plus loin.",
+    "hit_emission": 0.015,
+    "crit_emission": 0.03,
+    "hit_reach_cm": 90.0,
+    "hit_reach_part": 0.3,
+    "hit_far": 0.12
+  },
   "hitstop_ms": {
     "hit": 28,
     "projectile": 22,

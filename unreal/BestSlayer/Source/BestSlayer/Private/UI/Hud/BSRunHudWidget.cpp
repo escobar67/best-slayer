@@ -1,5 +1,6 @@
 #include "UI/Hud/BSRunHudWidget.h"
 
+#include "Core/BSHearth.h"
 #include "Core/BSInputBinder.h"
 #include "Core/BSProfileSubsystem.h"
 #include "Core/BSSettingsSubsystem.h"
@@ -14,6 +15,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
+#include "Hub/BSForgeSubsystem.h"
 #include "InputCoreTypes.h"
 #include "Match/BSMatchDirector.h"
 #include "Match/BSMatchHeroRig.h"
@@ -96,7 +98,8 @@ void UBSRunHudWidget::LoadData()
 	if (Textures)
 	{
 		// Cartes, fiche et tableau des joueurs s'ouvrent en plein combat : leurs images se lisent dès maintenant, hors du fil de jeu
-		Textures->LoadAhead(BSRunHudArt::AllEmblems(CardArt));
+		Textures->LoadAhead(BSRunHudArt::AllEmblems(CardArt, &Loot));
+		for (const TCHAR* Stone : {TEXT("pierre"), TEXT("fissures")}) { Textures->LoadAhead(FString(TEXT("../../unreal/BestSlayer/Data/forge/")) + Stone + TEXT(".png")); }
 		for (const auto& Known : Catalog.Heroes) { Textures->LoadAhead(Known.Art); }
 	}
 
@@ -198,9 +201,13 @@ void UBSRunHudWidget::DescribeCards(TArray<FBSRunOfferExtra>& Out, int32& OutRer
 	}
 	OutRerolls = P->ShownRerolls();
 	const FBSRunHudStatBook& Now = BookOf(Player->HeroId, *P);
+	const UBSProfileSubsystem* Kept = UBSProfileSubsystem::Get();
+	const bool bHidden = P->GetRun()->Mutators().HasHook(TEXT("offer_face_down"));
 	for (int32 I = 0; const FBSItemDef* Def = P->ShownCard(I); ++I)
 	{
 		Out.Add(BSRunHudFill::Extra(*Player, *Def, CardArt, Now, P->GetData().Stats, Forms, P->StatsOf(P->LocalSlot)));
+		Out.Last().bNew = Kept && BSHearth::IsNew("carte", BSSaveJson::ToUtf8(Def->Id), Kept->GetStore().Get());
+		Out.Last().bFaceDown = bHidden && I > 0; // la première se montre toujours : un choix, pas une loterie
 	}
 }
 
@@ -215,7 +222,14 @@ void UBSRunHudWidget::DescribeBuild(FBSMenuRun& Out)
 		return;
 	}
 	const TArray<FBSRunHudStatRow> Rows = BookOf(Player->HeroId, *P).Rows(*Stats, BSRunHudFill::Sources(Player->Picked, Run->Mutators(), Forms), Player->Specials.Count(TEXT("twin_boomerang")));
-	BSRunHudFill::Pause(Out, Rows, BSRunHudFill::Gained(*Stats, P->GetData().Stats, Forms), BSRunHudFill::Active(Run->Mutators()));
+	BSRunHudFill::Pause(Out, Rows, FormsOf(*Stats, P->GetData().Stats), BSRunHudFill::Active(Run->Mutators()));
+}
+
+TArray<FBSRunHudMutator> UBSRunHudWidget::FormsOf(const FBSHeroStats& HeroStats, const FBSFlatJson& StatsJson) const
+{
+	TArray<FBSRunHudMutator> Out = BSRunHudFill::Gained(HeroStats, StatsJson, Forms);
+	BSRunHudFill::AddForge(Out, UBSForgeSubsystem::NotesIn(GetWorld()));
+	return Out;
 }
 
 void UBSRunHudWidget::WatchReserve(const ABSMatchDirector& D, const ABSMatchPlayerController& PC, UBSProgressionSubsystem& Progress, float Dt)
@@ -381,6 +395,7 @@ void UBSRunHudWidget::FillView(const ABSMatchDirector& D, const ABSMatchPlayerCo
 		SeenPicked = Player->Picked.Num();
 		View.Items = BSRunHudFill::Items(Player->Picked, CardArt);
 	}
+	BSRunHudFill::MarkForge(View, UBSForgeSubsystem::StateIn(GetWorld()));
 	int32 Gold = 0;
 	D.GetProgress(View.Level, Gold, View.XpShare);
 	View.Resources = BSRunHudFill::Resources(Player->Wallet, Progress.GetData().Wallet, {TEXT("gold")}, false);
@@ -438,7 +453,7 @@ void UBSRunHudWidget::FillSheet(const ABSMatchDirector& D, const UBSProgressionS
 	Sheet.Items = View.Items;
 	if (const FBSHeroStats* Stats = Progress.StatsOf(Progress.LocalSlot))
 	{
-		Sheet.Forms = BSRunHudFill::Gained(*Stats, Progress.GetData().Stats, Forms);
+		Sheet.Forms = FormsOf(*Stats, Progress.GetData().Stats);
 		Sheet.Stats = BookOf(Player->HeroId, Progress).Rows(*Stats, BSRunHudFill::Sources(Player->Picked, Run->Mutators(), Forms), Player->Specials.Count(TEXT("twin_boomerang")));
 	}
 }

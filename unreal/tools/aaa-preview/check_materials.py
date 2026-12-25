@@ -118,7 +118,7 @@ def kind_of(src, out):
         return WIDTH[src.props["output_type"]]
     if cls == "ComponentMask":
         return "float" if sum(bool(src.props.get(c)) for c in "rgba") == 1 else "float3"
-    if out == "A" or cls in ("ScalarParameter", "Constant", "Time", "PixelDepth", "DepthFade", "TwoSidedSign"):
+    if out == "A" or cls in ("ScalarParameter", "Constant", "Fresnel", "Time", "PixelDepth", "DepthFade", "TwoSidedSign"):
         return "float"
     if cls in ("TextureCoordinate", "ScreenPosition") or out == "Size":
         return "float2"

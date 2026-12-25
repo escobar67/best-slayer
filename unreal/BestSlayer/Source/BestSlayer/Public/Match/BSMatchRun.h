@@ -183,6 +183,8 @@ public:
 	void AddBossAdd(const FString& TypeId, const FVector2D& Point);
 	/** Épreuve « La relève » : un ennemi abattu pendant une vague (jamais un Élite) est remplacé une fois sur N, là où il est tombé. */
 	void Relay(const FString& TypeId, const FVector2D& Point);
+	/** Épreuve « Derniers mots » : vrai si l'ennemi abattu à l'instant (jamais un Élite) doit laisser un éclat ; un sur N. */
+	bool LastWord();
 	/** Épreuve « Garde rapprochée » : des Élites sortent de part et d'autre du boss ; bPhase : il en rappelle en changeant de phase. */
 	void CallGuard(const FVector2D& BossAt, bool bPhase);
 	void SetOfferOpen(bool bOpen) { State.SetOfferOpen(bOpen); }
@@ -214,6 +216,8 @@ public:
 	// --- Lecture ----------------------------------------------------------------------------------------------------
 	const FBSMatchState& GetState() const { return State; }
 	const FBSWaveFlow& GetFlow() const { return Flow; }
+	/** Avancée de la partie en minutes : l’horloge, ou le numéro de vague pour qui va vite (E2, modes.<m>.wave_minutes). */
+	double ProgressMinutes() const { return BSMatchRules::ProgressMinutes(State.PaceClock(), Flow.GetWave(), State.GetConfig().Mode); }
 	const FBSEventDirector& GetEvents() const { return Events; }
 	const FBSRiftDirector& GetRift() const { return Rift; }
 	const FBSMatchChoice& GetChoice() const { return Choice; }
@@ -270,6 +274,8 @@ private:
 	FBSMatchTwist Twist;
 	/** Ennemis abattus depuis la dernière relève. */
 	int32 RelayCount = 0;
+	/** Ennemis abattus depuis le dernier éclat. */
+	int32 WordCount = 0;
 	int32 BossesUp = 0;
 	bool bFinished = false;
 

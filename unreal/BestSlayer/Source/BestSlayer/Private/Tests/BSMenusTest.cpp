@@ -253,6 +253,7 @@ namespace BSMenusTestUtil
 		Fill(F.Alpha, "alpha.json");
 		Fill(F.Items, "loot_items.json");
 		Fill(F.Mutators, "mutators.json");
+		Fill(F.CardArt, "card_art.json");
 		FBSFlatJson Manifest;
 		Fill(Manifest, "data_manifest.json");
 		F.DataVersion = Manifest.IntOr(TEXT("data_version"), 0);
@@ -3130,17 +3131,17 @@ BS_TEST(FBSMenusHearthTest, "BestSlayer.Menus.Foyer")
 	const FBSMenuHearth Late = State(60, 9);
 	FBSMenuHearthScreen Use(Full(), Late);
 	Use.Resize(1920.f);
-	const auto Press = [&Use](const TCHAR* Id)
+	const auto PressOn = [&Use](const TCHAR* Id)
 	{
 		Use.Events.Reset();
 		Hover(Use, Id);
 		Use.Input(EBSMenuInput::Accept);
 		return Use.Events.Num() > 0 ? Use.Events[0].Id + FString(TEXT("=")) + Use.Events[0].Arg : FString();
 	};
-	BS_TRUE("le pied d'un conduit s'attise", Press(TEXT("work:4")) == FString(TEXT("stoke=faille")));
-	BS_TRUE("une lueur ouverte se porte", Press(TEXT("brick:1:4")) == FString(TEXT("wear=lueur:vert_de_gris")));
-	BS_TRUE("une carte n'a rien à valider", Press(TEXT("brick:0:0")).IsEmpty());
-	BS_TRUE("le Banc d'épreuve ne s'attise pas", Press(TEXT("work:6")).IsEmpty());
+	BS_TRUE("le pied d'un conduit s'attise", PressOn(TEXT("work:4")) == FString(TEXT("stoke=faille")));
+	BS_TRUE("une lueur ouverte se porte", PressOn(TEXT("brick:1:4")) == FString(TEXT("wear=lueur:vert_de_gris")));
+	BS_TRUE("une carte n'a rien à valider", PressOn(TEXT("brick:0:0")).IsEmpty());
+	BS_TRUE("le Banc d'épreuve ne s'attise pas", PressOn(TEXT("work:6")).IsEmpty());
 	Hover(Use, TEXT("brick:0:4"));
 	Wait(Use, 0.4f);
 	BS_TRUE("la page ouverte se lit", ShowsText(Use, TEXT("Trente-deux")));
@@ -3222,7 +3223,7 @@ BS_TEST(FBSMenusHearthGainTest, "BestSlayer.Menus.Foyer.FinDePartie")
 			Wait(Screen, 5.f);
 			const std::string Name = std::string(One.Name) + (W < 1500.f ? "_4_3" : (W > 2000.f ? "_21_9" : ""));
 			BS_TRUE("fin lisible", PaintFlaws(Screen, Name.c_str(), W).IsEmpty());
-			BS_TRUE("le prochain palier est annoncé, ou ce qu'il faut tenir", ShowsText(Screen, Told.Hearth.WavesShort > 0 ? TEXT("La prochaine fois, tiens") : TEXT("Bientôt : ")));
+			BS_TRUE("le prochain palier est annoncé, ou ce qu'il faut tenir", Told.Hearth.WavesShort > 0 ? ShowsText(Screen, TEXT("La prochaine fois, tiens")) : ShowsText(Screen, TEXT("Bientôt : ")) || ShowsText(Screen, TEXT("À la prochaine partie : ")));
 			if (One.bWon) { BS_TRUE("le déblocage de maîtrise reste visible à côté du Foyer", ShowsText(Screen, TEXT("Cape de l'Aube")) || ShowsText(Screen, TEXT("Cape de l’Aube"))); }
 			int32 Knocks = 0;
 			for (const EBSMenuSound Heard : Screen.Sounds) { Knocks += Heard == EBSMenuSound::Kindle ? 1 : 0; }
@@ -3351,6 +3352,31 @@ BS_TEST(FBSMenusHearthHubTest, "BestSlayer.Menus.Foyer.Parvis")
 		Back.Time = 30.f + FBSMenuHubOverlay::KindleS + 1.f;
 		BS_TRUE("puis elle parle", Back.IsSaying());
 	}
+	// Le gain dit son effet, entier, pour chaque carte et chaque mutateur du jeu, avec la ligne « Et aussi » la plus longue
+	int32 Told = 0;
+	for (const FBSMenuHearthNote& Note : Slice().HearthNotes)
+	{
+		FBSMenuHearthGain One = Won;
+		while (One.Lit.Num() > 3) { One.Lit.RemoveAt(One.Lit.Num() - 1); }
+		const bool bCard = Note.Id.StartsWith(TEXT("carte:"));
+		if (Note.Text.IsEmpty() || (!bCard && !Note.Id.StartsWith(TEXT("mutateur:")))) { continue; }
+		if (!bCard) { while (One.Lit.Num() > 1) { One.Lit.RemoveAt(One.Lit.Num() - 1); } }
+		One.Lit[0].Kind = bCard ? TEXT("carte") : TEXT("mutateur");
+		One.Lit[0].Target = Note.Id.Mid(bCard ? 6 : 9, Note.Id.Len());
+		FBSMenuHubOverlay Back(Slice());
+		Back.Time = 30.f;
+		Back.Kindle(One);
+		Back.Time = 32.f;
+		FRecorder R(1440.f);
+		Back.Paint(R);
+		FString Read;
+		for (const FRecorder::FLine& L : R.Lines) { Read += L.Text + FString(TEXT(" ")); }
+		const FString Flaw = Flaws(R);
+		if (!Flaw.IsEmpty() || !Read.Contains(Note.Text)) { std::printf("  %s : %s\n", BSSaveJson::ToUtf8(Note.Id).c_str(), BSSaveJson::ToUtf8(Flaw).c_str()); }
+		BS_TRUE("effet dit en entier", Flaw.IsEmpty() && Read.Contains(Note.Text));
+		++Told;
+	}
+	BS_TRUE("toutes les cartes y passent", Told > 60);
 	BS_TRUE("la vasque monte puis revient à sa taille", BSMenuHubLayout::FlareScale(0.4f) > 1.8f && BSMenuHubLayout::FlareScale(0.f) == 1.f && BSMenuHubLayout::FlareScale(BSMenuHubLayout::FlareS) == 1.f);
 	// Toutes les phrases de la Veilleuse tiennent
 	const FBSSaveValue& All = Data()["paroles"];
@@ -3414,8 +3440,8 @@ BS_TEST(FBSMenusBenchTest, "BestSlayer.Menus.Foyer.BancEtArenes")
 		Press(TEXT("bench"));
 		BS_TRUE("le Banc d'épreuve s'ouvre", Home.GetPhase() == EBSMenuHomePhase::Bench);
 		Press(TEXT("trial:t_garde"));
-		Press(TEXT("trial:t_hate"));
-		Press(TEXT("trial:t_main_lourde"));
+		Press(TEXT("trial:t_face_cachee"));
+		Press(TEXT("trial:t_derniers_mots"));
 		Press(TEXT("trial:t_paires"));
 		Press(TEXT("trial:t_paires"));
 		Wait(Home, 0.6f);
@@ -3424,10 +3450,10 @@ BS_TEST(FBSMenusBenchTest, "BestSlayer.Menus.Foyer.BancEtArenes")
 		Home.Input(EBSMenuInput::Back);
 		Wait(Home, 0.6f);
 		BS_TRUE("Retour revient aux réglages, sur le Banc d'épreuve", Home.GetPhase() == EBSMenuHomePhase::Setup && Home.GetPage().FocusId() == FString(TEXT("bench")) && ShowsText(Home, TEXT("5 poinçons en jeu")));
-		BS_TRUE("la partie part avec ses épreuves", BSMenuTravel::Options(Home.GetLaunch()).Contains(TEXT("?BSEpreuves=t_garde,t_hate,t_main_lourde")));
+		BS_TRUE("la partie part avec ses épreuves", BSMenuTravel::Options(Home.GetLaunch()).Contains(TEXT("?BSEpreuves=t_garde,t_face_cachee,t_derniers_mots")));
 		BS_FALSE("une reprise ne les répète pas", BSMenuTravel::ResumeOptions(Home.GetLaunch()).Contains(TEXT("BSEpreuves")));
 		const FBSMenuLaunch Kept = BSCoreMenuBridge::LaunchFromSave(BSCoreMenuBridge::LaunchToSave(Home.GetLaunch()));
-		BS_TRUE("elles restent cochées la fois suivante", Kept.Trials.Num() == 3 && Kept.Trials[1] == FString(TEXT("t_hate")));
+		BS_TRUE("elles restent cochées la fois suivante", Kept.Trials.Num() == 3 && Kept.Trials[1] == FString(TEXT("t_face_cachee")));
 
 		// Partie courte : cinq poinçons pris, quatre comptent, et l'écran le dit avant
 		Press(TEXT("mode:tranche"));

@@ -35,6 +35,7 @@ namespace BSKitHitPacket
 		P.bPhysical = Hit.DamageType.IsEmpty() || Hit.DamageType == TEXT("physique");
 		P.TagName = FName(*Hit.Tag);
 		P.DamageType = FName(*Hit.DamageType);
+		P.Blow = Hit.Blow;
 		P.Source = Source;
 		return P;
 	}

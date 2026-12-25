@@ -10,6 +10,7 @@
 		{ "racine": "projet", "motifs": ["Data/reglages/**/*.json"], "vital": true, "peut_etre_vide": true, "pour": "réglages propres à Unreal" },
 		{ "racine": "projet", "motifs": ["Data/gaits/*.json"], "vital": true, "pour": "allures fabriquées (course de Brèche)" },
 		{ "racine": "projet", "motifs": ["Data/forge/*.png"], "pour": "planches de la forge" },
+		{ "racine": "projet", "motifs": ["Data/cards/*.png"], "pour": "images des cartes propres à Unreal" },
 		{ "racine": "projet", "motifs": ["Fonts/*.ttf"], "pour": "polices du jeu" },
 		{ "racine": "projet", "motifs": ["SourceArt/**/*.clips.json"], "sur_pc": true, "pour": "instants de coup et boucles des clips" },
 		{ "racine": "assets", "motifs": ["ui/fonts/*-OFL.txt", "ui/fonts/CREDITS.md", "audio/CREDITS.md", "vfx/CREDITS.md", "vfx/**/LICENSE.txt", "animations/CREDITS-*.md", "textures/pbr/LICENCES.md"], "pour": "licences et crédits" },

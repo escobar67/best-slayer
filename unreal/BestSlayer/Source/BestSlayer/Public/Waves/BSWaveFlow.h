@@ -39,6 +39,8 @@ struct BESTSLAYER_API FBSWaveInput
 {
 	/** Horloge de rythme de la partie (s) : ne pas l'avancer pendant un pas où Flow.HoldsPaceClock() est vrai. */
 	double PaceSeconds = 0.0;
+	/** Avancée de la partie (min) pour la taille de la foule ; négatif : PaceSeconds. */
+	double CrowdMinutes = -1.0;
 	/** Héros vivants (points au sol). Aucun : les apparitions attendent. */
 	TArray<FVector2D> LivingHeroes;
 	/** Direction du regard de chaque héros vivant (même ordre) ; facultatif, sert à PickBossPoint. */

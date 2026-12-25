@@ -69,6 +69,7 @@ bool BSMenuDataLoader::LoadFiles(FBSMenuFiles& Out, TArray<FString>& OutErrors)
 		return bRead;
 	};
 	bOk &= Side(BSGamePaths::Asset(TEXT("ui/maps/map_art.json")), TEXT("map_art.json"), Out.MapArt);
+	(void)BSFlatJsonLoader::LoadFile(BSGamePaths::Asset(TEXT("ui/cards/card_art.json")), Out.CardArt, OutErrors);
 	bOk &= Side(BSGamePaths::Asset(TEXT("ui/credits.json")), TEXT("credits.json"), Out.Credits);
 	for (const FString& Id : BSMenuCatalog::HeroIds())
 	{

@@ -14,6 +14,8 @@
 #include "Data/BSGamePaths.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Enemies/BSEnemyProjectile.h"
+#include "Enemies/Elites/BSEliteComponent.h"
+#include "Enemies/Elites/BSEliteZone.h"
 #include "Engine/GameInstance.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -626,7 +628,7 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 	World.Hazards = BSWaveWorld::CollectHazards(GetWorld(), GetActorLocation());
 	World.Ground = Ground.Get();
 	const UBSProgressionSubsystem* P = Progress.Get();
-	World.XpTier = P && P->IsRunning() ? P->GetData().Xp.ValueTier(static_cast<float>(Run->GetState().PaceClock() / 60.0)) : 1.0;
+	World.XpTier = P && P->IsRunning() ? P->GetData().Xp.ValueTier(static_cast<float>(Run->ProgressMinutes())) : 1.0;
 
 	Accumulator += FMath::Min(static_cast<double>(DeltaSeconds), MatchMaxFrame);
 	while (Accumulator >= FBSMatchRun::StepSeconds && !bFinished)
@@ -1268,6 +1270,8 @@ void ABSMatchDirector::HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero)
 	{
 		return; // retiré sans avoir été vaincu : pas de butin
 	}
+	const FBSEliteTables* Elites = !Info->bElite && Run->LastWord() ? UBSEliteDataSubsystem::Find(this) : nullptr;
+	if (Elites) { ABSEliteZone::SpawnZone(GetWorld(), BSEliteRules::AtWave(Elites->Affixes.Burst, Enemy->DamageScale), Enemy->GetActorLocation(), Enemy); }
 	if (!Info->bElite) { Run->Relay(Enemy->EnemyId.ToString(), BSWaveWorld::ToArena(Feet, GetActorLocation())); }
 	const UGameInstance* Game = GetGameInstance();
 	const UBSGameDataSubsystem* Data = Game ? Game->GetSubsystem<UBSGameDataSubsystem>() : nullptr;
