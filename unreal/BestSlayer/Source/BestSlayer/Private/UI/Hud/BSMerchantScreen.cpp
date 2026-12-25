@@ -11,12 +11,13 @@ namespace BSMerchantScreenDetail
 {
 	// Les vraies cartes de la partie, debout sur le comptoir : leur pied touche la planche peinte (render_lieux.py)
 	constexpr float CardW = 340.f;
-	constexpr float CardH = 540.f;
+	constexpr float CardH = 514.f;
 	constexpr float CardGap = 44.f;
-	constexpr float CardTop = 292.f;
+	/** Sous le bec du Marchand : son masque et ses épaules restent au-dessus de sa marchandise. */
+	constexpr float CardTop = 336.f;
 	/** Image en grand tant que les trois textes tiennent dessous ; un seul trop long la serre pour toutes. */
-	constexpr float ArtBig = 244.f;
-	constexpr float ArtSmall = 156.f;
+	constexpr float ArtBig = 224.f;
+	constexpr float ArtSmall = 140.f;
 
 	int32 NameLines(const IBSMenuCanvas& C, const FBSMerchantRow& Row) { return FMath::Min(C.Wrap(Row.Name, BSMenuDraw::Title(30.f), CardW - 32.f).Num(), 2); }
 	FString Doom(const FBSMerchantRow& Row) { return Row.Curse.IsEmpty() ? FString() : BS_SAY("Maudit : %s", BSLangue::Tr(Row.Curse)); }
@@ -32,8 +33,8 @@ namespace BSMerchantScreenDetail
 		return ArtBig;
 	}
 	/** Étiquette de prix en laiton, vissée au bord du comptoir sous sa carte. */
-	constexpr float TagTop = 846.f;
-	constexpr float TagH = 74.f;
+	constexpr float TagTop = 856.f;
+	constexpr float TagH = 70.f;
 	/** L'étal s'ouvre d'une touche de jeu : elle ne doit rien acheter. */
 	constexpr float GuardS = 0.2f;
 	/** Le choix saute à un autre article après un achat : un double appui ne doit pas le payer aussi. */
@@ -180,18 +181,18 @@ void FBSMerchantScreen::PaintRow(IBSMenuCanvas& C, const FBSMenuItem& Item, cons
 	const int32 Percent = FMath::RoundToInt(static_cast<float>(Row.Discount * 100.0));
 	if (Row.bSold)
 	{
-		C.Text(Cx, Tag.Y + 47.f, Item.Note, BSMenuDraw::Title(30.f, BSMenuTint::Soft).Aligned(EBSMenuAlign::Center));
+		C.Text(Cx, Tag.Y + 45.f, Item.Note, BSMenuDraw::Title(30.f, BSMenuTint::Soft).Aligned(EBSMenuAlign::Center));
 		return;
 	}
 	const FBSMenuTextStyle Cost = BSMenuDraw::Number(32.f, Item.bEnabled ? BSMenuTint::GoldLight : BSMenuTint::Soft);
 	const FString Price = BS_SAY("%s or", BSMenuFormat::GroupDigits(Row.Price));
-	C.Text(Tag.X + 26.f, Tag.Y + 38.f, Price, Cost);
+	C.Text(Tag.X + 26.f, Tag.Y + 36.f, Price, Cost);
 	if (Percent > 0)
 	{
-		C.Text(Tag.Right() - 26.f, Tag.Y + 38.f, FString(TEXT("−")) + FString::FromInt(Percent) + FString(BSLangue::PercentSign()),
+		C.Text(Tag.Right() - 26.f, Tag.Y + 36.f, FString(TEXT("−")) + FString::FromInt(Percent) + FString(BSLangue::PercentSign()),
 			BSMenuDraw::Strong(24.f, BSMenuTint::GoldLight).Aligned(EBSMenuAlign::Right));
 	}
-	C.TextFit(Tag.X + 26.f, Tag.Y + 61.f, Tag.W - 52.f, Item.Note.IsEmpty() ? BS_TR("Acheter") : Item.Note, BSMenuDraw::Body(18.f, BSMenuTint::Ink));
+	C.TextFit(Tag.X + 26.f, Tag.Y + 59.f, Tag.W - 52.f, Item.Note.IsEmpty() ? BS_TR("Acheter") : Item.Note, BSMenuDraw::Body(18.f, BSMenuTint::Ink));
 }
 
 void FBSMerchantScreen::OnPaint(IBSMenuCanvas& C) const

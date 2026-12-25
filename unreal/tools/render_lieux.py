@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 import bpy
-from mathutils import Vector
+from mathutils import Quaternion, Vector
 from PIL import Image
 
 REPO = Path(__file__).resolve().parents[2]
@@ -188,10 +188,224 @@ def wide(name, eye, aim, lens, **more):
     shot(name, eye, aim, lens, size, samples=24 if QUICK else 64, **more)
 
 
+def bistre(name, base, worn, rough=0.62, scale=1.0, grain=0.5):
+    """Vieux cuir : grain, crasse au creux, bosses polies par l'usage, taches."""
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    tree = mat.node_tree
+    add, wire = tree.nodes.new, tree.links.new
+    shader = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED")
+    where = add("ShaderNodeTexCoord")
+
+    def noise(size, detail, low, high):
+        n, ramp = add("ShaderNodeTexNoise"), add("ShaderNodeValToRGB")
+        n.inputs["Scale"].default_value, n.inputs["Detail"].default_value = size * scale, detail
+        wire(where.outputs["Object"], n.inputs["Vector"])
+        wire(n.outputs[0], ramp.inputs[0])
+        ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[1].position = low, high
+        return ramp.outputs[0]
+
+    def mix(kind, k, a, b):
+        m = add("ShaderNodeMix")
+        m.data_type, m.blend_type = "RGBA", kind
+        for slot, value in ((0, k), (6, a), (7, b)):
+            if isinstance(value, (int, float, tuple)):
+                m.inputs[slot].default_value = value if slot == 0 else (*value, 1)
+            else:
+                wire(value, m.inputs[slot])
+        return m.outputs[2]
+
+    bend = add("ShaderNodeNewGeometry")
+    edge, hole = add("ShaderNodeValToRGB"), add("ShaderNodeValToRGB")
+    for ramp, a, b in ((edge, 0.515, 0.60), (hole, 0.40, 0.495)):
+        ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[1].position = a, b
+        wire(bend.outputs["Pointiness"], ramp.inputs[0])
+    color = mix("MIX", noise(9, 6, 0.42, 0.66), base, tuple(c * 0.42 for c in base))
+    color = mix("MIX", noise(38, 5, 0.50, 0.68), color, tuple(c * 0.25 for c in base))
+    color = mix("MIX", edge.outputs[0], color, worn)
+    color = mix("MULTIPLY", 0.9, color, hole.outputs[0])
+    wire(color, shader.inputs["Base Color"])
+    shader.inputs["Roughness"].default_value = rough
+    cells, soft, bump = add("ShaderNodeTexVoronoi"), add("ShaderNodeTexNoise"), add("ShaderNodeBump")
+    cells.feature, cells.inputs["Scale"].default_value = "DISTANCE_TO_EDGE", 190 * scale
+    soft.inputs["Scale"].default_value, soft.inputs["Detail"].default_value = 30 * scale, 8
+    for n in (cells, soft):
+        wire(where.outputs["Object"], n.inputs["Vector"])
+    total = add("ShaderNodeMath")
+    total.operation = "MULTIPLY_ADD"
+    total.inputs[1].default_value = 1.6
+    wire(cells.outputs[0], total.inputs[0])
+    wire(soft.outputs[0], total.inputs[2])
+    bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = grain, 0.004
+    wire(total.outputs[0], bump.inputs["Height"])
+    wire(bump.outputs[0], shader.inputs["Normal"])
+    return mat
+
+
+def skinned(mat, rings, close=False):
+    """Une peau tendue d'anneau en anneau (listes de points de même longueur), lissée."""
+    n = len(rings[0])
+    verts = [p for r in rings for p in r]
+    span = n if close else n - 1
+    faces = [(i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k) for i in range(len(rings) - 1) for k in range(span)]
+    mesh = bpy.data.meshes.new("peau")
+    mesh.from_pydata(verts, [], faces)
+    obj = link(bpy.data.objects.new("peau", mesh))
+    bpy.context.view_layer.objects.active = obj
+    return shaped(mat)
+
+
+def points(mat, path, step_, size, side):
+    """Des points de couture en travers d'un tracé : path rend un point et sa normale pour t de 0 à 1."""
+    n = max(int(sum((path((k + 1) / 40)[0] - path(k / 40)[0]).length for k in range(40)) / step_), 2)
+    for k in range(n):
+        t = (k + 0.5) / n
+        at, out = path(t)
+        ahead = (path(min(t + 0.02, 1))[0] - path(max(t - 0.02, 0))[0]).normalized()
+        cross = ahead.cross(out).normalized() * size + ahead * size * side * (1 if k % 2 else -1)
+        bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=size * 0.17, depth=2 * cross.length, location=at + out * size * 0.12)
+        obj = bpy.context.object
+        obj.rotation_euler = cross.to_track_quat("Z", "Y").to_euler()
+        shaped(mat)
+
+
+def masque(mid):
+    """Le masque du Marchand, par-dessus celui du jeu : cuir cousu en quatre pans, long bec, lunettes de laiton, et ses yeux derrière."""
+    mid = Vector(mid)
+    hide = bistre("cuir du masque", (0.150, 0.098, 0.062), (0.40, 0.29, 0.19))
+    dark = bistre("cuir des sangles", (0.045, 0.034, 0.028), (0.16, 0.12, 0.09), 0.5)
+    thread = skin("fil poissé", None, 1, (0.33, 0.28, 0.20), 0, 0.8)
+    brass = bistre("laiton sale", (0.21, 0.135, 0.05), (0.62, 0.45, 0.20), 0.38, 1.0, 0.25)
+    next(n for n in brass.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Metallic"].default_value = 0.85
+
+    def face(a, b, out=0.0):
+        # a : tour de tête (0 = devant), b : hauteur ; une bosse au front, des joues creusées
+        rx, ry, rz = 0.150 + out, 0.158 + out, 0.200 + out
+        dent = 1 - 0.10 * math.exp(-((abs(a) - 0.95) / 0.35) ** 2 - ((b + 0.45) / 0.3) ** 2) + 0.05 * math.exp(-(a / 0.7) ** 2 - ((b - 0.62) / 0.2) ** 2)
+        return mid + Vector((rx * math.sin(a) * math.cos(b) * dent, -ry * math.cos(a) * math.cos(b) * dent, rz * math.sin(b)))
+
+    grid = [[face(-1.75 + 3.5 * k / 110, -1.05 + 2.15 * i / 80) for k in range(111)] for i in range(81)]
+    skinned(hide, grid)
+
+    def beak(t, turn, grow=1.0):
+        # Section en goutte : l'arête du dessus est vive, le dessous rond ; le bec plonge et vrille un peu
+        w, h = (0.082 * (1 - t) ** 0.82 + 0.008) * grow, (0.092 * (1 - t) ** 0.78 + 0.009) * grow
+        at = mid + Vector((0.012 * math.sin(2.6 * t), -0.120 - 0.285 * t, -0.030 - 0.165 * t ** 1.7))
+        ridge = 1 + 0.22 * max(math.cos(turn), 0) ** 6
+        fold = 1 + 0.022 * math.sin(26 * t + 2 * math.sin(turn)) * (1 - t)
+        lean = 0.55 * t
+        up = Vector((0, -math.sin(lean), math.cos(lean)))
+        return at + Vector((1, 0, 0)) * (w * math.sin(turn) * fold) + up * (h * math.cos(turn) * ridge * fold)
+
+    skinned(hide, [[beak(t / 90, math.tau * k / 72) for k in range(72)] for t in range(91)], True)
+    ball(brass, beak(1, 0) * 0.5 + beak(1, math.pi) * 0.5, 0.0135, (1, 1.5, 1))
+
+    def along(turn):
+        def path(t):
+            u = 0.10 + 0.86 * t
+            core = beak(u, 0) * 0.5 + beak(u, math.pi) * 0.5
+            at = beak(u, turn, 1.0)
+            return at, (at - core).normalized()
+        return path
+
+    points(thread, along(0.0), 0.0165, 0.0090, 0.35)
+    for s in (-1, 1):
+        points(thread, along(s * 1.75), 0.0165, 0.0075, 0.0)
+
+    def brow(a0, b0, a1, b1):
+        def path(t):
+            a, b = a0 + (a1 - a0) * t, b0 + (b1 - b0) * t
+            at = face(a, b)
+            return at, (face(a, b, 0.05) - at).normalized()
+        return path
+
+    points(thread, brow(0.0, 0.42, 0.0, 1.0), 0.0165, 0.0095, 0.35)
+    for s in (-1, 1):
+        points(thread, brow(s * 0.62, -0.10, s * 1.30, -0.62), 0.0165, 0.0085, 0.0)
+    # Une pièce rapportée sur la joue gauche, un accroc recousu au-dessus de l'œil droit
+    bits = [[face(0.72 + 0.42 * k / 14 + 0.03 * math.sin(i), -0.62 + 0.36 * i / 12 + 0.02 * math.sin(2 * k), 0.006) for k in range(15)] for i in range(13)]
+    skinned(dark, bits)
+    for a0, b0, a1, b1 in ((0.74, -0.60, 1.12, -0.60), (1.12, -0.60, 1.12, -0.28), (1.12, -0.28, 0.74, -0.28), (0.74, -0.28, 0.74, -0.60)):
+        points(thread, brow(a0, b0, a1, b1), 0.014, 0.0065, 0.0)
+    points(thread, brow(-0.72, 0.50, -0.30, 0.78), 0.0125, 0.0100, 0.2)
+    # Sangles vers la nuque
+    for b, tilt in ((0.26, 0.10), (-0.50, -0.16)):
+        for s in (-1, 1):
+            strap = [[face(s * (0.80 + 0.95 * k / 30), b + tilt * k / 30 + 0.075 * i, 0.007) for k in range(31)] for i in range(3)]
+            skinned(dark, strap)
+    # Lunettes : bague vissée, verre bombé, et derrière un œil qui regarde celui qui marchande
+    lash = bistre("paupière", (0.085, 0.050, 0.034), (0.20, 0.13, 0.09), 0.55, 2.0)
+    white = skin("blanc de l'œil", None, 1, (0.13, 0.09, 0.05), 0, 0.3)
+    iris = skin("iris", None, 1, (0.70, 0.27, 0.03), 0, 0.3, 0.8)
+    black = skin("pupille", None, 1, (0.004, 0.004, 0.004), 0, 0.08)
+    glass = skin("verre", None, 1, (1.0, 0.93, 0.80), 0, 0.03)
+    pane = next(n for n in glass.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    pane.inputs["Transmission Weight"].default_value, pane.inputs["IOR"].default_value = 1.0, 1.12
+    for s in (-1, 1):
+        a, b = s * 0.50, 0.15
+        at, out = face(a, b), (face(a, b, 0.05) - face(a, b)).normalized()
+        out = (out + Vector((0, -0.55, 0))).normalized()
+        turn = [math.degrees(v) for v in out.to_track_quat("Z", "Y").to_euler()]
+        seat = at + out * 0.012
+        tube(dark, seat - out * 0.004, 0.058, 0.030, turn, 0.052, soft=0.004)
+        tube(black, seat + out * 0.0118, 0.0405, 0.002, turn, soft=0)
+        ring(brass, seat + out * 0.016, 0.0445, 0.0082, turn)
+        ring(brass, seat + out * 0.006, 0.0535, 0.0052, turn)
+        side = out.cross(Vector((0, 0, 1))).normalized()
+        high = side.cross(out).normalized()
+        for k in range(6):
+            r = math.tau * (k + 0.5) / 6
+            ball(dark, seat + out * 0.0235 + (side * math.cos(r) + high * math.sin(r)) * 0.0445, 0.0034)
+        eye = seat + out * 0.0135
+        flat = lambda mat, off, r, lift: tube(mat, eye + off + out * lift, r, 0.0022, turn, soft=0)
+        look = side * -0.0085 + high * -0.0070
+        flat(white, Vector(), 0.0270, 0.0)
+        flat(iris, look, 0.0158, 0.0018)
+        flat(black, look, 0.0072, 0.0034)
+        flat(skin("éclat", None, 1, (1, 0.95, 0.85), 0, 0.3, 1.6), look + side * 0.0055 + high * 0.0060, 0.0026, 0.0050)
+        # Paupières lourdes, tombantes vers le bec, et celle du dessous relevée : il jauge la bourse, il ne s'étonne de rien
+        spin = out.to_track_quat("Z", "Y")
+        inward = 1 if (Vector((-s, 0, 0))).dot(side) > 0 else -1
+        for rise, slope, thick in ((0.0170 if s < 0 else 0.0205, 13, 0.0), (-0.0275, -5, 0.001)):
+            lean = Quaternion(out, math.radians(slope) * inward)
+            held = lean @ spin
+            block(lash, eye + lean @ (high * rise) + out * (0.0072 + thick), (0.074, 0.030, 0.0030), [math.degrees(v) for v in held.to_euler()], 0.001)
+
+
+def salir(hold):
+    """Le modèle du jeu, vieilli : crasse par taches, trame du cuir en relief."""
+    for mat in {m for o in hold.children_recursive if o.type == "MESH" for m in o.data.materials if m}:
+        tree = mat.node_tree
+        add, wire = tree.nodes.new, tree.links.new
+        shader = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED")
+        was = shader.inputs["Base Color"].links[0].from_socket
+        where = add("ShaderNodeTexCoord")
+        for size, low, high, dark in ((5, 0.40, 0.68, 0.30), (26, 0.52, 0.70, 0.45)):
+            spot, ramp, mix = add("ShaderNodeTexNoise"), add("ShaderNodeValToRGB"), add("ShaderNodeMix")
+            spot.inputs["Scale"].default_value, spot.inputs["Detail"].default_value = size, 7
+            ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[1].position = low, high
+            ramp.color_ramp.elements[0].color, ramp.color_ramp.elements[1].color = (1.15, 1.12, 1.06, 1), (dark, dark * 0.92, dark * 0.8, 1)
+            mix.data_type, mix.blend_type = "RGBA", "MULTIPLY"
+            mix.inputs[0].default_value = 1
+            wire(where.outputs["Object"], spot.inputs["Vector"])
+            wire(spot.outputs[0], ramp.inputs[0])
+            wire(was, mix.inputs[6])
+            wire(ramp.outputs[0], mix.inputs[7])
+            was = mix.outputs[2]
+        wire(was, shader.inputs["Base Color"])
+        weave, bump = add("ShaderNodeTexNoise"), add("ShaderNodeBump")
+        weave.inputs["Scale"].default_value, weave.inputs["Detail"].default_value = 22, 9
+        bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = 0.55, 0.012
+        wire(where.outputs["Object"], weave.inputs["Vector"])
+        wire(weave.outputs[0], bump.inputs["Height"])
+        wire(bump.outputs[0], shader.inputs["Normal"])
+
+
 def etal():
     """Le marchand de face, derrière son comptoir : le haut de l'écran est à lui, le bas aux cartes."""
     fresh((0.05, 0.07, 0.12), 0.35)
-    prop("prp_marchand_louche")
+    salir(prop("prp_marchand_louche"))
+    masque((-0.05, 0.055, 1.775))
     wall = skin("mur", PBR / "pierre_blocs_medievaux", 0.45, (0.25, 0.28, 0.36))
     block(wall, (0, 3.2, 2), (14, 0.2, 8), soft=0)
     flame((-0.95, -0.75, 2.05), 60)
