@@ -24,8 +24,10 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "Hero/Breche/BSBrecheComponent.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
+#include "Hero/Control/BSHeroArmComponent.h"
 #include "Hero/Control/BSHeroEntranceComponent.h"
 #include "Hero/Control/BSHeroLensComponent.h"
+#include "Hero/Control/BSHeroViewComponent.h"
 #include "Hero/Common/BSHeroReflexLink.h"
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
@@ -59,7 +61,7 @@ UBSMatchHeroRig* UBSMatchHeroRig::Build(ACharacter& Hero, FName InHeroId, bool b
 	Rig->bOwnsCamera = bWithCamera;
 	if (bWithCamera)
 	{
-		USpringArmComponent* NewArm = Hero.CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraArm"));
+		USpringArmComponent* NewArm = Hero.CreateDefaultSubobject<UBSHeroArmComponent>(TEXT("CameraArm"));
 		NewArm->SetupAttachment(Hero.GetRootComponent());
 		NewArm->bUsePawnControlRotation = true;
 		NewArm->bDoCollisionTest = true;
@@ -549,7 +551,12 @@ void UBSMatchHeroRig::WatchUltimate()
 	{
 		// Pleine : la manette et l'oreille le disent, l'œil reste au combat
 		Rumble(TEXT("crit"));
-		if (UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>()) { Audio->PlayCue(TEXT("hero.ultimate_ready"), FVector::ZeroVector, HeroId.ToString(), false, false); }
+		if (UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>())
+		{
+			// Le grain du héros tout de suite, puis le motif dans le ton de la musique
+			Audio->PlayCue(TEXT("hero.ultimate_ready"), FVector::ZeroVector, HeroId.ToString(), false, false);
+			Audio->UltimateReady();
+		}
 	}
 	// Celui du Fantassin vibre déjà avec sa secousse, au moment où il part
 	if (!Fantassin.IsValid() && SeenUltimate >= 1.f && Now >= 0.f && Now < 0.5f && !IsDead()) { Rumble(TEXT("ultimate")); }
@@ -1119,16 +1126,17 @@ void UBSMatchHeroRig::TickCamera(float Dt)
 	{
 		CastFovDeg = CastArmCm = 0.f;
 	}
-	const float VerticalDeg = static_cast<float>(UBSSettingsSubsystem::Current().Fov) + DashFovKick() + CameraData.BossFightFovAddDeg * BossCamera.GetFightShare() + CastFovDeg;
-	const FVector At = Body->GetActorLocation();
-	const float FeetZ = static_cast<float>(At.Z) - Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
-	BossCamera.Update(GetWorld(), At, FeetZ, Cam, Body->GetControlRotation().GetNormalized().Pitch, VerticalDeg, CameraData, Dt);
+	float VerticalDeg = static_cast<float>(UBSSettingsSubsystem::Current().Fov) + DashFovKick() + CastFovDeg;
+	BossCamera.Update(*Body, *Boom, VerticalDeg, CameraData, Dt);
+	VerticalDeg += BossCamera.FovAddDeg(CameraData);
 	const float EndPull = bEndShot && !bCalm ? 1.f + 0.45f * FMath::InterpEaseInOut(0.f, 1.f, FMath::Clamp(EndShotS / 3.f, 0.f, 1.f), 2.f) : 1.f;
 	const float DownPull = 1.f + 0.6f * FMath::InterpEaseInOut(0.f, 1.f, FMath::Clamp(DownS / MatchDownShotS, 0.f, 1.f), 2.f);
 	Boom->TargetArmLength = (BossCamera.ArmLengthCm(CameraData) + CastArmCm) * EndPull * DownPull;
+	Boom->SocketOffset.Z = -static_cast<double>(BossCamera.DropCm());
 	// Secousse et coup de caméra : cm dans le repère de l'image et roulis ; jamais figés par le gel d'image
 	const FVector Feedback = CameraFeedback(Cam->GetComponentRotation());
 	Cam->SetRelativeLocationAndRotation(FVector(0.f, Feedback.X, Feedback.Y), FRotator(BossCamera.GetTiltDeg(), 0.f, Feedback.Z));
+	UBSHeroViewComponent::NoteAimDrop(*Body, BossCamera.GetAimDropDeg());
 	HideNearCamera();
 
 	// Champ vertical des réglages du jeu Godot, converti en horizontal pour cet écran

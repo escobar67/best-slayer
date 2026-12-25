@@ -125,6 +125,8 @@ void FBSMatchRun::FillSave(FBSRunSave& Out) const
 	for (const FString& Id : UsedMidBosses) { Out.UsedBosses.push_back(BSSaveJson::ToUtf8(Id)); }
 	Out.Pacts = Events.Pacts();
 	Out.Rift = Rift.Counters();
+	Out.RelayCount = RelayCount;
+	Out.WordCount = WordCount;
 }
 
 void FBSMatchRun::Resume(const FBSRunSave& Save)
@@ -151,6 +153,8 @@ void FBSMatchRun::Resume(const FBSRunSave& Save)
 	for (const std::string& Id : Save.UsedBosses) { UsedMidBosses.Add(BSSaveJson::FromUtf8(Id)); }
 	Rift.RestoreCounters(Save.Rift);
 	Events.RestorePacts(Save.Pacts);
+	RelayCount = FMath::Max(Save.RelayCount, 0);
+	WordCount = FMath::Max(Save.WordCount, 0);
 	// En dernier : rien de ce qui précède ne doit décaler un flux
 	Rng.Restore(Save.Rng);
 }
@@ -460,6 +464,13 @@ void FBSMatchRun::Relay(const FString& TypeId, const FVector2D& Point)
 	Flow.AddExtra(Entry, Point, Input, WaveEvents);
 }
 
+bool FBSMatchRun::LastWord()
+{
+	if (State.IsOver() || Twist.LastWordEvery <= 0 || ++WordCount < Twist.LastWordEvery) { return false; }
+	WordCount = 0;
+	return true;
+}
+
 void FBSMatchRun::CallGuard(const FVector2D& BossAt, bool bPhase)
 {
 	FBSGameRng* Spawns = Rng.Stream(TEXT("spawns"));
@@ -468,7 +479,6 @@ void FBSMatchRun::CallGuard(const FVector2D& BossAt, bool bPhase)
 	{
 		return;
 	}
-	constexpr double SideM = 4.0;
 	const FBSWaveTables& Tables = Flow.GetTables();
 	const TArray<FString> Types = BSWaveCompose::UnlockedTypes(Flow.GetWave(), Tables);
 	for (int32 I = 0; I < Count && Types.Num() > 0; ++I)
@@ -477,7 +487,7 @@ void FBSMatchRun::CallGuard(const FVector2D& BossAt, bool bPhase)
 		Entry.bElite = true;
 		Entry.TypeId = Types[Spawns->PickIndex(Types.Num())];
 		if (Tables.Affixes.Num() > 0) { Entry.Affix = Tables.Affixes[Spawns->PickIndex(Tables.Affixes.Num())]; }
-		Flow.AddExtra(Entry, FVector2D(BossAt.X + (I % 2 == 0 ? SideM : -SideM), BossAt.Y), Input, WaveEvents);
+		Flow.AddExtra(Entry, FVector2D(BossAt.X + (I % 2 == 0 ? Twist.GuardSide : -Twist.GuardSide), BossAt.Y), Input, WaveEvents);
 	}
 }
 

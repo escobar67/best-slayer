@@ -298,6 +298,35 @@ BS_TEST(FBSCoreStickSide, "BestSlayer.Core.Touches.SensDeStickProgressif")
 	BS_PASS;
 }
 
+BS_TEST(FBSCoreLockKeys, "BestSlayer.Core.Touches.Verrouillage")
+{
+	const FBSBindings Start = BSSettingsModel::DefaultBindings();
+	BS_TRUE("touche A en AZERTY et R3", Start.Get("lock_target", EBSBindSlot::Keyboard) == "Q" && Start.Get("lock_target", EBSBindSlot::Gamepad) == "Gamepad_RightThumbstick");
+	for (const FBSInputActionDef& A : BSSettingsModel::Actions())
+	{
+		for (const EBSBindSlot Slot : {EBSBindSlot::Keyboard, EBSBindSlot::Gamepad})
+		{
+			BS_TRUE("aucun conflit au départ", BSSettingsModel::FindConflict(Start, A.Id, Start.Get(A.Id, Slot)).empty());
+		}
+	}
+	BS_TRUE("la molette sert aux cartes et aux cibles, jamais ensemble", BSSettingsModel::CanShare("target_prev", "offer_prev") && !BSSettingsModel::CanShare("target_prev", "attack"));
+	// Sauvegarde d'avant le verrouillage : R3 aux envois PvP n'y était que le défaut
+	FBSSaveValue Old = BSSettingsModel::WriteBindings(Start);
+	Old.Edit("pvp_sends").Set("pad", "Gamepad_RightThumbstick");
+	for (const char* Id : {"lock_target", "target_prev", "target_next"}) { Old.Edit(Id) = FBSSaveValue(); }
+	FBSBindings Read = BSSettingsModel::ReadBindings(Old);
+	BS_TRUE("ancienne sauvegarde : R3 à la cible, L3 aux envois", Read == Start);
+	// Un joueur qui a mis Q ailleurs garde son choix
+	Old.Edit("skill").Set("kb", "Q");
+	Read = BSSettingsModel::ReadBindings(Old);
+	BS_TRUE("touche choisie gardée", Read.Get("skill", EBSBindSlot::Keyboard) == "Q" && !(Read.Get("lock_target", EBSBindSlot::Keyboard) == "Q"));
+	// Et un échange fait après coup se relit tel quel
+	FBSBindings Swapped = Start;
+	BSSettingsModel::Assign(Swapped, "pvp_sends", "Gamepad_RightThumbstick");
+	BS_TRUE("échange relu", BSSettingsModel::ReadBindings(BSSettingsModel::WriteBindings(Swapped)) == Swapped);
+	BS_PASS;
+}
+
 BS_TEST(FBSCoreClearAndWheel, "BestSlayer.Core.Touches.ViderEtMolette")
 {
 	FBSMemoryDisk Disk;
@@ -319,6 +348,7 @@ BS_TEST(FBSCoreClearAndWheel, "BestSlayer.Core.Touches.ViderEtMolette")
 	BS_TRUE("refusée, en attente d'une autre", Session.GetState() == FBSRebindSession::EState::Waiting && !Session.GetMessage().IsEmpty());
 	BS_TRUE("fiche inchangée", Store.GetBindings().Get("sheet", EBSBindSlot::Keyboard) == "Tab");
 	Session.Cancel();
+	Store.Clear("target_prev", EBSBindSlot::Keyboard); // la molette change de cible au départ : ici, elle est libre
 	Session.Begin("attack", EBSBindSlot::Keyboard);
 	Session.Press("MouseScrollUp", FBSKeyLayout());
 	BS_FALSE("ni pour interagir : forger se tient", BSSettingsModel::CanServe("interact", "MouseScrollUp") || BSSettingsModel::CanServe("interact", "MouseScrollDown"));

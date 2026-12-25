@@ -1,5 +1,5 @@
-# Module heros_controle (BestSlayer.HeroControl.*, BestSlayer.HeroSequence.*) : caméra, visée et aide à la manette, entrées,
-# bots, penché, entrées en scène, plans de caméra et cape, en logique pure sur les vraies données. Fixture : celle des héros.
+# Module heros_controle (BestSlayer.HeroControl.*, BestSlayer.HeroSequence.*, BestSlayer.HeroCloth.*) : caméra, visée et aide à la manette, entrées,
+# bots, penché, entrées en scène, plans de caméra, cape et étoffes, en logique pure sur les vraies données. Fixture : celle des héros, et etoffes.json.
 Private/Hero/Common/BSFlatJson.cpp
 Private/Hero/Control/BSHeroAimRules.cpp
 Private/Hero/Control/BSHeroCameraRules.cpp
@@ -10,5 +10,7 @@ Private/Hero/Control/BSHeroPoseMath.cpp
 Private/Hero/Control/BSHeroEntranceRules.cpp
 Private/Hero/Control/BSHeroShot.cpp
 Private/Hero/Control/BSHeroCape.cpp
+Private/Hero/Control/BSHeroCloth.cpp
 Private/Tests/BSHeroControlTest.cpp
 Private/Tests/BSHeroSequenceTest.cpp
+Private/Tests/BSHeroClothTest.cpp

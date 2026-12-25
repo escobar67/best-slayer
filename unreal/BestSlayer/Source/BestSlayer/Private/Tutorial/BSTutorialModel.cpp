@@ -27,6 +27,7 @@ namespace BSTutorialModelDetail
 		{TEXT("ultimate"), TEXT("E"), TEXT("Y")},
 		{TEXT("interact"), TEXT("F"), TEXT("X")},
 		{TEXT("open_offer"), TEXT("C"), TEXT("LB")},
+		{TEXT("lock_target"), TEXT("A"), TEXT("R3")},
 	};
 
 	static FVector2D Point(const FBSFlatJson& Json, const FString& Key, const FVector2D& Fallback)

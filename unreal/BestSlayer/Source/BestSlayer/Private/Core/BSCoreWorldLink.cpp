@@ -139,9 +139,12 @@ void UBSCoreWorldLink::Sample()
 		Last.Level = Player->Level;
 		Last.GoldEarned = Player->Wallet.Earned(TEXT("gold"));
 		Last.Mutators.clear();
+		Last.Tried = "arene:" + BSSaveJson::ToUtf8(Match->GetRun().GetChoice().Map);
+		for (const FBSItemDef& Card : Player->Picked) { Last.Tried += ",carte:" + BSSaveJson::ToUtf8(Card.Id); }
 		for (const FBSMutatorDef& Def : Run->Mutators().Active())
 		{
 			Last.Mutators.push_back(BSSaveJson::ToUtf8(Def.Id));
+			Last.Tried += ",mutateur:" + Last.Mutators.back();
 		}
 		Last.Stamps = Run->Mutators().Stamps();
 	}

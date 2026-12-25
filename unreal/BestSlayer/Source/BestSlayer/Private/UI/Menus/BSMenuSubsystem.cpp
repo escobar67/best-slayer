@@ -313,6 +313,16 @@ void UBSMenuSubsystem::BindWorld()
 				Dummy->OnDummyHit.AddUObject(this, &UBSMenuSubsystem::HandleDummyHit);
 				Dummy->OnPractice.AddUObject(this, &UBSMenuSubsystem::HandlePractice);
 				Overlay = MakeShared<FBSMenuHubOverlay>(Catalog);
+				if (const UBSProfileSubsystem* Back = bFreshGain ? UBSProfileSubsystem::Get() : nullptr)
+				{
+					// La brique qui s'ouvre au retour de partie : ses images se lisent pendant le voile
+					for (const TCHAR* Face : {TEXT("brique"), TEXT("brique_feu"), TEXT("brique_coeur")}) { Textures->LoadAhead(FString(TEXT("../../unreal/BestSlayer/Data/forge/")) + Face + TEXT(".png")); }
+					for (const FBSHearthPiece& Opened : Back->GetStore().GetLastReport().Hearth.Lit)
+					{
+						const FString Art = Catalog.HearthArt(BSSaveJson::FromUtf8(Opened.Kind), BSSaveJson::FromUtf8(Opened.Target));
+						if (!Art.IsEmpty()) { Textures->LoadAhead(Art); }
+					}
+				}
 				Widget->SetOverlay(Overlay);
 				if (UBSAudioSubsystem* Audio = World->GetSubsystem<UBSAudioSubsystem>())
 				{

@@ -2,6 +2,8 @@
 
 #include "BestSlayer.h"
 #include "Bosses/BSBossBase.h"
+#include "Core/BSHearth.h"
+#include "Core/BSProfileSubsystem.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
@@ -125,7 +127,9 @@ void ABSMatchDirector::TickMutators(float Dt)
 	for (const FBSMutatorDef& M : P->Mutators().Active())
 	{
 		if (M.Epreuve > 0) { continue; }
-		Say(FString(TEXT("Mutateur : ")) + M.Label, M.Description, MatchThreatColor(M.Threat), true, FMath::Max(Share, FBSMatchToast::BigLifeS));
+		const UBSProfileSubsystem* Kept = bTeamPlay ? nullptr : UBSProfileSubsystem::Get();
+		const bool bNew = Kept && BSHearth::IsNew("mutateur", BSSaveJson::ToUtf8(M.Id), Kept->GetStore().Get());
+		Say(FString(bNew ? TEXT("Nouveau mutateur : ") : TEXT("Mutateur : ")) + M.Label, M.Description, MatchThreatColor(M.Threat), true, FMath::Max(Share, FBSMatchToast::BigLifeS));
 	}
 	Chime(TEXT("transformation"));
 	if (bNightWaits)

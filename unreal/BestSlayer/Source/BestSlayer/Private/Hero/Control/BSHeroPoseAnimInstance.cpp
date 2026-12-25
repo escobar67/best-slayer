@@ -7,6 +7,10 @@
 #include "BonePose.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkinnedAsset.h"
+#include "Engine/World.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Hero/Control/BSHeroDress.h"
 
 namespace
 {
@@ -28,6 +32,8 @@ namespace
 
 	/** Une pose restée longtemps sans calcul (hors écran) reprend sans à-coup. */
 	constexpr float HeroPoseMaxStepS = 0.1f;
+	/** Au-delà, le corps n'était pas calculé (hors écran) : l'étoffe doit savoir combien de temps a passé. */
+	constexpr double HeroPoseAwayS = 0.3;
 }
 
 void FBSHeroPoseProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
@@ -37,13 +43,27 @@ void FBSHeroPoseProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSecon
 	{
 		HeroSetup = Hero->GetSetup();
 		HeroStage = Hero->GetStage();
+		Wind = Hero->GetWind();
 		PendingS += DeltaSeconds;
 		// La mise en scène tient tout le corps : ses pieds, son regard et son souffle sont les siens
 		Living.Input.Weight = static_cast<double>(1.f - FMath::Clamp(HeroStage.Weight, 0.f, 1.f));
 		if (const USkeletalMeshComponent* Mesh = Hero->GetSkelMeshComponent())
 		{
 			MeshToWorld = Mesh->GetComponentTransform();
+			if (const UWorld* World = Mesh->GetWorld())
+			{
+				const double Now = World->GetTimeSeconds();
+				const double Away = SeenAtS >= 0.0 ? Now - SeenAtS : 0.0;
+				if (Away > HeroPoseAwayS) { PendingS += static_cast<float>(Away) - DeltaSeconds; }
+				SeenAtS = Now;
+			}
+			// Le sol, c'est le personnage qui le dit : au sommet d'un saut, la vitesse seule tromperait l'ourlet
+			const ACharacter* Body = Cast<ACharacter>(Mesh->GetOwner());
+			const UCharacterMovementComponent* Feet = Body ? Body->GetCharacterMovement() : nullptr;
+			bGrounded = !Feet || Feet->IsMovingOnGround();
 		}
+		const UAnimSequence* Playing = Hero->GetCurrentClip();
+		bWhip = HeroSetup.IsValid() && Playing && HeroSetup->Cloth.WhipClips.Contains(Playing->GetName());
 	}
 }
 
@@ -75,7 +95,11 @@ void FBSHeroPoseProxy::Rebuild(const FCompactPose& Pose)
 	SequencePose.Reset(HeroBones, HeroFrame);
 	CapeArm = FBSHeroCapeArm();
 	CapeArm.Bind(HeroBones);
-	Cape.Setup(HeroBones, HeroFrame, HeroSetup->Cape, HeroSetup->GustPhase);
+	Cape = FBSHeroCape();
+	if (!Cloth.Setup(HeroBones, HeroFrame, HeroSetup->Cloth, HeroSetup->GustPhase))
+	{
+		Cape.Setup(HeroBones, HeroFrame, HeroSetup->Cape, HeroSetup->GustPhase);
+	}
 	Shown.Reset();
 	Origin.Reset();
 }
@@ -152,6 +176,7 @@ bool FBSHeroPoseProxy::Evaluate(FPoseContext& Output)
 {
 	EvaluateClips(Output);
 	const float StepS = FMath::Min(PendingS, HeroPoseMaxStepS);
+	const float ElapsedS = PendingS;
 	PendingS = 0.f;
 	if (!HeroSetup.IsValid() || !Output.Pose.IsValid() || Output.Pose.GetNumBones() == 0)
 	{
@@ -176,6 +201,14 @@ bool FBSHeroPoseProxy::Evaluate(FPoseContext& Output)
 		World.Scale *= 0.01;
 		Cape.Tick(StepS, World, Locals);
 	}
+	// En tout dernier : l'étoffe suit et contourne le corps tel qu'il sera affiché
+	if (Cloth.IsActive())
+	{
+		FBSPoseBone World = HeroPoseBoneOf(MeshToWorld);
+		World.Pos = World.Pos * 0.01;
+		World.Scale *= 0.01;
+		Cloth.Tick(ElapsedS, World, Wind, bWhip, bGrounded, Locals);
+	}
 	for (const FCompactPoseBoneIndex Bone : Output.Pose.ForEachBoneIndex())
 	{
 		Output.Pose[Bone] = HeroTransformOf(Locals[Bone.GetInt()]);
@@ -188,6 +221,17 @@ void UBSHeroPoseAnimInstance::Configure(const TSharedPtr<const FBSHeroPoseSetup>
 	EntranceClips.Reset();
 	for (UAnimSequence* Clip : InClips) { EntranceClips.Add(Clip); }
 	Setup = InSetup;
+}
+
+void UBSHeroPoseAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
+{
+	Super::NativeUpdateAnimation(DeltaSeconds);
+	if (Setup.IsValid() && Setup->Cloth.bEnabled && WindWatch.Due(DeltaSeconds)) { ReadWind(); }
+}
+
+void UBSHeroPoseAnimInstance::ReadWind()
+{
+	if (BSHeroDress::ReadWind(GetSkelMeshComponent() ? GetSkelMeshComponent()->GetWorld() : nullptr, Wind)) { WindWatch.Found(); }
 }
 
 void UBSHeroPoseAnimInstance::TakeOver(const UBSClipAnimInstance& Other)

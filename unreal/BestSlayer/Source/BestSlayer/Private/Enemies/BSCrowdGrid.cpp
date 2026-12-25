@@ -14,9 +14,9 @@ FBSCrowdGrid::FBSCrowdGrid()
 	for (int32 I = 0; I < BSCrowdGridDetail::Buckets; ++I) { Heads.Add(-1); }
 }
 
-int32 FBSCrowdGrid::CellOf(double Cm)
+int32 FBSCrowdGrid::CellOf(double DistCm)
 {
-	return static_cast<int32>(FMath::FloorToInt(Cm / BSCrowdGridDetail::CellCm));
+	return static_cast<int32>(FMath::FloorToInt(DistCm / BSCrowdGridDetail::CellCm));
 }
 
 int32 FBSCrowdGrid::BucketOf(int32 X, int32 Y)

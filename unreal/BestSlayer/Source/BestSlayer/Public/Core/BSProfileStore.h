@@ -51,6 +51,8 @@ struct BESTSLAYER_API FBSMatchMeasures
 	std::string Bosses;
 	/** Poinçons mis en jeu. */
 	int32 Stamps = 0;
+	/** Cartes prises, mutateurs et arène joués (« carte:x,mutateur:y,arene:z ») : ils cessent d'être « Nouveau » au Foyer. */
+	std::string Tried;
 
 	/** Mesures lues par les objectifs de maîtrise, sans le résultat. */
 	FBSSaveValue ToRun() const;

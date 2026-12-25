@@ -17,8 +17,8 @@
   "mutators.t_paires",
   "mutators.t_releve",
   "mutators.t_garde",
-  "mutators.t_main_lourde",
-  "mutators.t_hate",
+  "mutators.t_derniers_mots",
+  "mutators.t_face_cachee",
   "mutators.t_lecons",
   "mutators.t_derniere_chance",
   "mutators.sang_chaud.pese_sur",
@@ -239,7 +239,9 @@
    "threat": 0,
    "scope": "players",
    "incompatible": [],
-   "pese_sur": [],
+   "pese_sur": [
+    "cartes"
+   ],
    "modifiers": [],
    "hooks": {
     "offer_choices": 1,
@@ -322,48 +324,41 @@
    "modifiers": [],
    "hooks": {
     "boss_guard": 2,
-    "boss_guard_phase": 1
+    "boss_guard_phase": 1,
+    "boss_guard_side_m": 4
    },
    "epreuve": 1
   },
-  "t_main_lourde": {
-   "label": "Main lourde",
-   "desc": "Tu subis 35 % de dégâts en plus.",
-   "weight": 0,
-   "threat": 2,
-   "scope": "players",
-   "incompatible": [],
-   "pese_sur": [
-    "peau"
-   ],
-   "modifiers": [
-    {
-     "stat": "damage_taken_mult",
-     "layer": "add",
-     "value": 0.35
-    }
-   ],
-   "hooks": {},
-   "epreuve": 2
-  },
-  "t_hate": {
-   "label": "Hâte",
-   "desc": "Les ennemis attaquent un quart plus vite.",
+  "t_derniers_mots": {
+   "label": "Derniers mots",
+   "desc": "Un ennemi abattu sur trois saute là où il tombe. Frappe, puis recule.",
    "weight": 0,
    "threat": 2,
    "scope": "enemies",
    "incompatible": [],
    "pese_sur": [
-    "cadence"
+    "depouilles"
    ],
-   "modifiers": [
-    {
-     "stat": "attack_cooldown_mult",
-     "layer": "mult",
-     "value": 0.75
-    }
+   "modifiers": [],
+   "hooks": {
+    "last_word_every": 3
+   },
+   "epreuve": 2
+  },
+  "t_face_cachee": {
+   "label": "Face cachée",
+   "desc": "Une seule carte se montre. Des autres, tu ne vois que la rareté.",
+   "weight": 0,
+   "threat": 2,
+   "scope": "players",
+   "incompatible": [],
+   "pese_sur": [
+    "cartes"
    ],
-   "hooks": {},
+   "modifiers": [],
+   "hooks": {
+    "offer_face_down": 1
+   },
    "epreuve": 2
   },
   "t_lecons": {

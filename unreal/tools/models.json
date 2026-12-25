@@ -1,5 +1,5 @@
 {
-	"_doc": "Modèles du jeu (import_models.py, prepare-models.ps1). source = fichier de assets/models/ (sans .glb) préparé tel quel, ou « unreal_props » : GLB propre à Unreal dans unreal/tools/props/ (event_props.py : autel, marchand, coffre de la Faille), ou « godot_export » : scène Godot exportée en GLB par export_fantassin_glb.gd (le Fantassin du jeu = modèle Tripo + épée + lames + clips des bibliothèques Godot). native_height_m = hauteur du GLB à l'échelle 1 (mesurée dans le glTF), contrôlée à l'import à ±5 %. game_scale = où le jeu lit l'échelle appliquée au modèle (une seule source : les JSON ; Unreal l'applique au composant, jamais dans l'asset). required_clips = clips que le jeu joue (enemy_animator.gd, boss_model.gd, hero_animator.gd > KIT_CLIPS) : un clip absent à l'import est une erreur. lod_triangles = triangles voulus des niveaux réduits (LOD1, LOD2), contrôlés au rapport d'import. look = bloc JSON des réglages de rendu repris par setup_materials.py. bare_slots = emplacements volontairement sans texture de couleur dans le GLB, parce que le jeu y pose sa propre matière (motifs « HubMat_* ») : setup_materials.py ne les signale pas, check_models.py refuse tout autre emplacement nu. relief = réglages de bake_relief.py (cartes de normales et de rugosité cuites dans tools/relief/ pour les ennemis Tripo qui n'ont qu'une texture de couleur, ajoutées au GLB par glb_add_relief.py). Héros du roster (Sévère, Demain-9, Brèche) : godot_export par godot_script (export_roster_glb.gd, godot_args = id du héros) ; leurs armes sont des pièces StaticMesh à part (kind « static », parts = nœuds du GLB) que le jeu place lui-même : éclats d'obsidienne de Sévère en unreal_props depuis R80 (unreal/tools/blender/hero_weapons.py severe : version allégée de la vitrine de la forge, cartes cuites ; le croissant du GLB du héros est caché en jeu), remparts de Brèche (look du héros, albedo forcé ; volume d'après la vitrine repris en R83 à R85). Soigneur et Volant : pas de GLB dans le jeu Godot (primitives) ; export_enemy_shapes_glb.gd les sculpte, texture et anime aux mêmes proportions (Volant : visual_scale déjà cuit autour du centre du corps). Boss Tripo (Mère-Crachat, Grand Recycleur, Astrarique) : GLB du jeu (bosses.json > <boss> > model > scene). Accessoires de boss (bosses.json > <boss> > props : poids, œuf, cube, scie, crochet) : kind « prop », un os, sans clip ; pivot_bottom_m = bas du maillage quand le pivot est au centre. look.file « aucun » = matériaux du GLB tels quels. tag = nom des assets (SK_<tag>, = presentation.json > models > tag ; par défaut l'id avec une majuscule).",
+	"_doc": "Modèles du jeu (import_models.py, prepare-models.ps1). source = fichier de assets/models/ (sans .glb) préparé tel quel, ou « unreal_props » : GLB propre à Unreal dans unreal/tools/props/ (event_props.py : autel, marchand, coffre de la Faille), ou « godot_export » : scène Godot exportée en GLB par export_fantassin_glb.gd (le Fantassin du jeu = modèle Tripo + épée + lames + clips des bibliothèques Godot). native_height_m = hauteur du GLB à l'échelle 1 (mesurée dans le glTF), contrôlée à l'import à ±5 %. game_scale = où le jeu lit l'échelle appliquée au modèle (une seule source : les JSON ; Unreal l'applique au composant, jamais dans l'asset). required_clips = clips que le jeu joue (enemy_animator.gd, boss_model.gd, hero_animator.gd > KIT_CLIPS) : un clip absent à l'import est une erreur. lod_triangles = triangles voulus des niveaux réduits (LOD1, LOD2), contrôlés au rapport d'import. look = bloc JSON des réglages de rendu repris par setup_materials.py. bare_slots = emplacements volontairement sans texture de couleur dans le GLB, parce que le jeu y pose sa propre matière (motifs « HubMat_* ») : setup_materials.py ne les signale pas, check_models.py refuse tout autre emplacement nu. relief = réglages de bake_relief.py (cartes de normales et de rugosité cuites dans tools/relief/ pour les ennemis Tripo qui n'ont qu'une texture de couleur, ajoutées au GLB par glb_add_relief.py). Héros du roster (Sévère, Demain-9, Brèche) : godot_export par godot_script (export_roster_glb.gd, godot_args = id du héros) ; leurs armes sont des pièces StaticMesh à part (kind « static », parts = nœuds du GLB) que le jeu place lui-même : éclats d'obsidienne de Sévère en unreal_props depuis R80 (unreal/tools/blender/hero_weapons.py severe : version allégée de la vitrine de la forge, cartes cuites ; le croissant du GLB du héros est caché en jeu), remparts de Brèche en unreal_props depuis R83 à R85 (hero_weapons.py breche : blocs de grès sculptés sur le contour de la vitrine, cartes cuites). Soigneur et Volant : pas de GLB dans le jeu Godot (primitives) ; export_enemy_shapes_glb.gd les sculpte, texture et anime aux mêmes proportions (Volant : visual_scale déjà cuit autour du centre du corps). Boss Tripo (Mère-Crachat, Grand Recycleur, Astrarique) : GLB du jeu (bosses.json > <boss> > model > scene). Accessoires de boss (bosses.json > <boss> > props : poids, œuf, cube, scie, crochet) : kind « prop », un os, sans clip ; pivot_bottom_m = bas du maillage quand le pivot est au centre. look.file « aucun » = matériaux du GLB tels quels. tag = nom des assets (SK_<tag>, = presentation.json > models > tag ; par défaut l'id avec une majuscule).",
 	"models": [
 		{
 			"id": "fantassin",
@@ -573,6 +573,8 @@
 		{
 			"id": "breche_arme",
 			"path": "weapons/wpn_remparts_breche",
+			"source": "unreal_props",
+			"_doc_source": "R83 à R85 : le Rempart v2 en blocs de grès sculptés (unreal/tools/blender/hero_weapons.py breche, hero_weapons_breche.py), sur le contour de la vitrine creusé côté héros (rempart_profile.py, recouvrement 0,86). Mêmes nœuds et même place que le modèle Tripo du jeu ; arcades percées dans l'axe de la caméra du jeu, donc une pièce gauche et une droite distinctes. Aucune collision.",
 			"kind": "static",
 			"parts": [
 				"RempartL",
@@ -585,14 +587,8 @@
 				"value_at_export": 1.075
 			},
 			"look": {
-				"file": "heroes/breche.json",
-				"key": "look",
-				"albedo": [
-					0.8,
-					0.78,
-					0.76
-				],
-				"albedo_from": "hero_hit_present.gd > attach_weapon_auras (ivoire des remparts)"
+				"file": "aucun",
+				"key": "cartes cuites (grès clair accordé à la tenue crème, fer foncé presque neutre, or, améthyste taillée), sans l'ivoire posé par hero_hit_present.gd sur le modèle Tripo"
 			}
 		},
 		{

@@ -147,7 +147,8 @@
 				{"name": "Fall of Nightmares", "author": "nene, voix de Helena Kesti et Matias Lindgren", "license": "CC0 1.0", "url": "opengameart.org/content/fall-of-nightmares-epic-orchestral", "role": "L'Astrarique"},
 				{"name": "Epic Endgame Cinematic", "author": "cynicmusic", "license": "CC0 1.0", "url": "opengameart.org/content/epic-endgame-cinematic", "role": "Salon du mode Débordement"},
 				{"name": "Medieval: Victory Theme", "author": "RandomMind", "license": "CC0 1.0", "url": "opengameart.org/content/medieval-victory-theme", "role": "Victoire"},
-				{"name": "Medieval: Defeat Theme", "author": "RandomMind", "license": "CC0 1.0", "url": "opengameart.org/content/medieval-defeat-theme", "role": "Défaite"}
+				{"name": "Medieval: Defeat Theme", "author": "RandomMind", "license": "CC0 1.0", "url": "opengameart.org/content/medieval-defeat-theme", "role": "Défaite"},
+				{"name": "Versilian Community Sample Library, VSCO 2 CE", "author": "Versilian Studios et contributeurs", "license": "CC0 1.0", "url": "github.com/sgossner", "role": "Version Unreal : instruments du motif et des couches de combat"}
 			]
 		},
 		{

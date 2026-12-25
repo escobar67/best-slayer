@@ -177,3 +177,30 @@ def corps(model_id, path, data=None, size=512, maps=None):
     lib.matiere(n, *(_p(a) for a in args), _p(zone), _p(courbe), _p(nr), _p(bruit), _p(ton), _p(piece), _p(par), ctypes.c_float(1.0), _p(out))
     return {**m, "slot": np.where(zone.max(1) > 0.9, lead, -1), "couleur": out[:, :3].astype(np.float64), "rug": out[:, 3], "met": out[:, 4],
             "nu": out[:, 5], "crasse": out[:, 6], "filet": out[:, 7], "poudre": out[:, 8], "ton": ton}
+
+
+def torsion(model_id, path, data=None, size=256, pas=1.0):
+    """Ce que l'ondulation fait aux planches : (part de peau repliée, part étirée ou tassée plus de 2 fois), sur le plan qui domine."""
+    m = game_maps(model_id, path, size)
+    own = (data or matiere_regles.charger())["modeles"][model_id]
+    lib, par, n = library(), vectors(matiere_regles.parametres(model_id, data)), len(m["q"])
+    mask = np.asarray(Image.open(matiere_regles.masque(model_id)).convert("RGBA").resize((size, size), Image.BOX), dtype=np.float32)[m["dedans"]] / 255
+    zone, nr = _f(mask[:, :3]), _f(m["n"])
+    noise = np.asarray(Image.open(matiere_regles.BRUIT).convert("L"), dtype=np.float32)[..., None] / 255
+    side = np.cross(m["n"], np.eye(3)[np.abs(m["n"]).argmin(1)])
+    side /= np.linalg.norm(side, axis=1, keepdims=True)
+    axes = (side, np.cross(m["n"], side))
+
+    def at(q, wave):
+        q, uv, plan = _f(q), np.zeros((n, 2), np.float32), np.zeros((n, 5), np.float32)
+        lib.bruit_uv(n, _p(q), _p(par), _p(uv))
+        bruit = _f(read(noise, uv)[:, 0]) if wave else np.full(n, 0.5, np.float32)
+        lib.plans(n, int(own.get("niveau") == "simple"), _p(q), _p(nr), _p(zone), _p(bruit), _p(par), _p(plan))
+        return np.where(plan[:, 4:] >= 0.5, plan[:, :2], plan[:, 2:4]).astype(np.float64)
+
+    slope = lambda wave: np.stack([(at(m["q"] + pas * a, wave) - at(m["q"] - pas * a, wave)) for a in axes], -1)
+    flat, bent = slope(False), slope(True)
+    keep = (zone.max(1) > 0.5) & (np.abs(np.linalg.det(flat)) > 1e-9) & (np.abs(bent).max((1, 2)) < 0.3)     # un changement de plan n'est pas un pli
+    ratio = bent[keep] @ np.linalg.inv(flat[keep])
+    sizes, w = np.linalg.svd(ratio, compute_uv=False), m["poids"][keep] / m["poids"][keep].sum()
+    return float(w[np.linalg.det(ratio) <= 0].sum()), float(w[(sizes[:, 0] > 2) | (sizes[:, 1] < 0.5)].sum())
