@@ -1013,11 +1013,13 @@ void FBSNetHostSession::OnPeerMessage(int32 Peer, EBSNetChannel Channel, const T
 	{
 		const FString HeroId = R.Text(32);
 		const bool bReady = R.Bool();
+		const int32 Seen = R.U8();
 		FBSNetPlayer* Player = Lobby.Find(Slot);
 		if (R.Done() && State == EBSNetState::Hosting && Player != nullptr && Catalog.ValidHero(HeroId))
 		{
 			Player->HeroId = HeroId;
 			Player->bReady = bReady;
+			Player->SeenBosses = Seen;
 			BroadcastLobby();
 		}
 		break;

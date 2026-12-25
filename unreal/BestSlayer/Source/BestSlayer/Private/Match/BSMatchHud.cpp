@@ -446,7 +446,7 @@ void UBSMatchHudWidget::WatchBoss(float Dt, float LiveDt)
 void UBSMatchHudWidget::TickBossShow(const ABSBossBase* Now, float Dt, float LiveDt)
 {
 	const bool bIntro = Now && Now->GetBossState() == EBSBossState::Intro;
-	Show.Bands = FMath::FInterpConstantTo(Show.Bands, bIntro ? 1.f : 0.f, LiveDt, 1.f / FMath::Max(Show.BandS, 0.05f));
+	Show.Bands = FMath::FInterpConstantTo(Show.Bands, bIntro && UBSBossStage::HoldsView(GetWorld()) ? 1.f : 0.f, LiveDt, 1.f / FMath::Max(Show.BandS, 0.05f));
 	Show.CardAge += LiveDt;
 	Show.FlashAge += LiveDt;
 	if (!Now || Show.bRevealed)

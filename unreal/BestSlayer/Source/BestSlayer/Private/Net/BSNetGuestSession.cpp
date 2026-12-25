@@ -332,6 +332,7 @@ void FBSNetGuestSession::SendChoice()
 	FBSNetWriter W = BSNetGuestImpl::Head(EBSNetMsg::Choice);
 	W.Text(HeroChoice);
 	W.Bool(bReadyChoice);
+	W.U8(SeenBosses ? SeenBosses() & 0xFF : 0);
 	Send(W);
 }
 

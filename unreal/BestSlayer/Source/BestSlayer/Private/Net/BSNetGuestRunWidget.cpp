@@ -288,6 +288,8 @@ void UBSNetGuestRunWidget::WatchOffers(FBSNetGuestWorld& World, const ABSNetGues
 	const bool bAsked = UBSInputBinder::WasJustPressed(PC, TEXT("open_offer"));
 	const bool bAfterFall = bOpenOwed && (DownFor > BSNetGuestRunImpl::DownBeforeOffersS || !bDown);
 	if (bReserve && !bAsked && !bAfterFall && Beat != FBSRunFirstOffers::EBeat::Open && !Cards->IsOfferOpen()) { return; }
+	const ABSBossBase* Entering = World.GetBoss();
+	if (Entering && Entering->GetBossState() == EBSBossState::Intro && !bAsked && !Cards->IsOfferOpen()) { return; } // comme chez l'hôte : aucune carte sur l'entrée du boss
 	bOpenOwed = false;
 	if (!Cards->IsOfferOpen()) { World.PinOffer(BSNetGuestScreens::NextOffer(Now.Offers, Asked)); }
 	for (int32 I = 0; I < Now.Offers.Num(); ++I)

@@ -70,6 +70,8 @@ struct BESTSLAYER_API FBSNetPlayer
 	bool bReady = false;
 	/** Tenu par un bot de l'hôte (Débordement). */
 	bool bBot = false;
+	/** Boss déjà vus entrer dans son profil, un bit chacun (FBSNetCareer::MaskOf) ; connu de l'hôte seul. */
+	int32 SeenBosses = 0;
 };
 
 /** Salon : joueurs triés par emplacement et réglages. */

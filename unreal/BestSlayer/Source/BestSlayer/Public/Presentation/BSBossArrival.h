@@ -107,6 +107,10 @@ struct BESTSLAYER_API FBSArrivalClip
 
 namespace BSBossArrival
 {
+	/** Clé des réglages d'une arrivée courte (boss déjà vu), posés par-dessus `<boss>.arrival` ; absente : toujours l'arrivée entière. */
+	inline const TCHAR* ShortKey() { return TEXT("arrival_short"); }
+	/** Json dont l'objet Block est complété par l'objet Over : une valeur remplace, une liste remplace toute la liste. */
+	BESTSLAYER_API FBSFlatJson Overlay(const FBSFlatJson& Json, const FString& Block, const FString& Over);
 	/** Style de `arrival > style` ; la porte demande une arène qui en a une. */
 	BESTSLAYER_API EBSArrivalStyle StyleOf(const FBSVfxSheet& Arrival, bool bHasDoor);
 	/** Part 0 à 1 de la sortie à la marche : démarrage lourd, vitesse tenue, arrêt planté. */
@@ -134,6 +138,30 @@ namespace BSBossArrival
 	/** Lacet (degrés) d'une direction à plat. */
 	BESTSLAYER_API float YawOf(const FVector& Dir);
 }
+
+/** Le joueur reprend la vue pendant une entrée de boss : son regard bouge pour de bon, pas un tremblement de souris ni un stick usé. */
+struct BESTSLAYER_API FBSViewRelease
+{
+	/** Course du regard qui rend la vue (degrés) ; 0 : la vue reste tenue, comme dans Godot. */
+	float ReleaseDeg = 0.f;
+	/** Oubli des petits mouvements (degrés par s). */
+	float ForgetDegS = 4.f;
+
+	void Begin() { Moved = 0.f; bFree = false; }
+	/** Yaw, Pitch : écart demandé par le joueur depuis l'image d'avant. Vrai quand la vue est rendue, jusqu'à la fin de l'entrée. */
+	bool Step(float Yaw, float Pitch, float Dt)
+	{
+		const float Asked = FMath::Abs(FMath::UnwindDegrees(Yaw)) + FMath::Abs(FMath::UnwindDegrees(Pitch));
+		Moved = FMath::Max(Moved - ForgetDegS * Dt, 0.f) + Asked;
+		bFree = bFree || (ReleaseDeg > 0.f && Moved >= ReleaseDeg);
+		return bFree;
+	}
+	bool IsFree() const { return bFree; }
+
+private:
+	float Moved = 0.f;
+	bool bFree = false;
+};
 
 /** Le déroulé d'une arrivée. */
 class BESTSLAYER_API FBSBossArrival
@@ -196,7 +224,7 @@ private:
 	void StepRift(float Dt, TArray<FBSArrivalEvent>& Out);
 	void StepAssemble(float Dt, TArray<FBSArrivalEvent>& Out);
 	void WalkWindow(float& OutFrom, float& OutTo) const;
-	/** Temps ajouté à une sortie plus longue que la fiche ; le cri garde au moins 1,4 s. */
+	/** Temps ajouté à une sortie plus longue que la fiche ; le cri garde au moins after_walk_s (1,4 s). */
 	float WalkExtra() const;
 	int32 WalkSteps() const;
 	float BurstT() const;

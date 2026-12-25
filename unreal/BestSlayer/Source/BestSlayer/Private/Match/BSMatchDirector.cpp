@@ -17,6 +17,7 @@
 #include "Data/BSGamePaths.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Enemies/BSEnemyProjectile.h"
+#include "Enemies/BSSurvivorExit.h"
 #include "Enemies/Elites/BSEliteComponent.h"
 #include "Enemies/Elites/BSEliteZone.h"
 #include "Engine/GameInstance.h"
@@ -641,6 +642,7 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 		TArray<FBSWaveTracked> Tracked;
 		for (const TWeakObjectPtr<ABSEnemyBase>& Enemy : Enemies)
 		{
+			if (Enemy->IsLeaving()) { continue; } // il s'en va pour de bon : on ne le ramène pas
 			FBSWaveTracked T;
 			T.Id = static_cast<int32>(Enemy->GetUniqueID());
 			T.At = BSWaveWorld::ToArena(Enemy->GetActorLocation(), GetActorLocation());
@@ -662,6 +664,8 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 		if (UBSBossObserver* Observer = UBSBossObserver::Of(this)) { Observer->Advance(FBSMatchRun::StepSeconds); }
 		PlayMatchEvents();
 		PlayWaveEvents();
+		TickEntrance();
+		FollowTeam(FBSMatchRun::StepSeconds);
 		PlayNotices();
 		PublishState();
 		if (++Steps % MatchStatEvery == 0)
@@ -1011,6 +1015,7 @@ void ABSMatchDirector::PlayWaveEvent(const FBSWaveEvent& E)
 			{
 				Enemy->OnDied.AddUniqueDynamic(this, &ABSMatchDirector::HandleEnemyDied);
 				Enemies.Add(Enemy);
+				if (bEntrance) { Enemy->StandGuard(true); } // la garde du boss attend la fin de son entrée
 				Meet.Watch(Enemy);
 			}
 		}
@@ -1125,6 +1130,12 @@ void ABSMatchDirector::SpawnBoss(const FBSMatchBossOrder& Order)
 	{
 		Spawned->IntroTimeOverride = Data->GetData().Slice.BossIntroTime; // entrée par la porte de forge, comme la partie courte
 	}
+	if (BossJson.Has(Order.Id + TEXT(".") + BSBossArrival::ShortKey() + TEXT(".intro_time")))
+	{
+		// Déjà vu par toute l'équipe : l'entrée courte. Un seul qui le découvre, et tous voient l'entrée entière
+		UBSProfileSubsystem* Known = UBSProfileSubsystem::Get();
+		Spawned->bShortArrival = Known && Known->GetStore().IsGuideSeen(TCHAR_TO_UTF8(*UBSBossStage::SeenFlag(Order.Id))) && (!AlliesKnowBoss || AlliesKnowBoss(Order.Id));
+	}
 	if (Order.bTwin) { Spawned->Tags.Add(UBSBossStage::TwinTag); } // il sort de terre : la porte et la caméra restent au premier
 	Spawned->bFinalBoss = Order.bFinal;
 	Spawned->PatienceMult = Order.PatienceMult;
@@ -1151,6 +1162,12 @@ void ABSMatchDirector::SpawnBoss(const FBSMatchBossOrder& Order)
 	BossId = Order.Id;
 	BossXpScale = Order.XpScale;
 	Spawned->FinishSpawning(Xf);
+	if (!Order.bTwin)
+	{
+		BossTeam.LeaveDelayS = BossJson.NumberOr(TEXT("coop.leave_delay_s"), -1.f);
+		BossTeam.Begin(Spawned->TeamSize);
+		ClearForBoss(*Spawned, Feet);
+	}
 	if (!Order.bTwin) { Run->CallGuard(BSWaveWorld::ToArena(Feet, GetActorLocation()), false); }
 	OnBossSpawned.Broadcast(Spawned);
 	const FString Arrival = BossJson.TextOr(Order.Id + TEXT(".arrival.style"), FString());
@@ -1168,6 +1185,77 @@ void ABSMatchDirector::SpawnBoss(const FBSMatchBossOrder& Order)
 		Say(HintTitle, Hint, MatchSayGold, false);
 		OnAllySay.Broadcast(0, HintTitle, Hint, MatchSayGold, FString());
 	}
+}
+
+void ABSMatchDirector::ClearForBoss(const ABSBossBase& Arriving, const FVector& Feet)
+{
+	const FBSExitTuning Tuning = FBSExitTuning::Load(BossJson, Arriving.BossId.ToString(), Arriving.bShortArrival);
+	if (!Tuning.IsOn() || Arriving.GetBossState() != EBSBossState::Intro)
+	{
+		return;
+	}
+	bEntrance = true;
+	if (UBSProgressionSubsystem* P = Progress.Get()) { P->bHoldLevelOffers = true; } // aucune carte ne coupe l'entrée du boss
+	double Near = TNumericLimits<double>::Max(), Far = 0.0;
+	for (const TWeakObjectPtr<ABSEnemyBase>& Enemy : Enemies)
+	{
+		if (!Enemy.IsValid() || Enemy->IsDead()) { continue; }
+		const double Gap = FVector::Dist2D(Enemy->GetActorLocation(), Feet);
+		Near = FMath::Min(Near, Gap);
+		Far = FMath::Max(Far, Gap);
+	}
+	// L'aimant du Recycleur et la bouche de la Faille sont au-dessus du sol
+	const FVector Heart = Feet + FVector(0.0, 0.0, Tuning.Style == EBSExitStyle::Magnet || Tuning.Style == EBSExitStyle::Rift ? 280.0 : 0.0);
+	for (const TWeakObjectPtr<ABSEnemyBase>& Enemy : Enemies)
+	{
+		if (!Enemy.IsValid() || Enemy->IsDead()) { continue; }
+		const FVector At = Enemy->GetActorLocation() - FVector(0.0, 0.0, Enemy->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+		const float Rank = Far - Near > 1.0 ? static_cast<float>((FVector::Dist2D(At, Feet) - Near) / (Far - Near)) : 0.f;
+		Enemy->BeginExit(FBSSurvivorExit::Plan(Tuning, At, Heart, Rank));
+	}
+	for (TActorIterator<ABSEnemyProjectile> It(GetWorld()); It; ++It)
+	{
+		It->Destroy();
+	}
+	BSWaveWorld::ClearHazards(GetWorld());
+}
+
+void ABSMatchDirector::TickEntrance()
+{
+	if (!bEntrance || Bosses.ContainsByPredicate([](const TWeakObjectPtr<ABSBossBase>& B) { return B.IsValid() && B->GetBossState() == EBSBossState::Intro; }))
+	{
+		return;
+	}
+	bEntrance = false;
+	for (const TWeakObjectPtr<ABSEnemyBase>& Enemy : Enemies)
+	{
+		if (Enemy.IsValid()) { Enemy->StandGuard(false); }
+	}
+	UBSProgressionSubsystem* P = Progress.Get();
+	if (P && HeldOffers.Num() == 0 && !bFinished)
+	{
+		P->bHoldLevelOffers = false;
+		P->OpenPending();
+	}
+}
+
+void ABSMatchDirector::FollowTeam(float Dt)
+{
+	if (!bTeamPlay || !bBossUp || !BossTeam.Step(TeamSize(), Dt))
+	{
+		return;
+	}
+	bool bLess = false;
+	for (const TWeakObjectPtr<ABSBossBase>& Up : Bosses)
+	{
+		if (!Up.IsValid()) { continue; }
+		bLess = BossTeam.Size < Up->TeamSize;
+		Up->ScaleForTeam(BossTeam.Size);
+	}
+	const FString Title = bLess ? TEXT("Un joueur est parti") : TEXT("L'équipe se complète");
+	const FString Sub = bLess ? TEXT("Le boss perd des points de vie, à la même part") : TEXT("Le boss gagne des points de vie, à la même part");
+	Say(Title, Sub, MatchSaySteel, false);
+	OnAllySay.Broadcast(0, Title, Sub, MatchSaySteel, FString());
 }
 
 void ABSMatchDirector::HandleBossDied()
@@ -1255,7 +1343,12 @@ void ABSMatchDirector::HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero)
 		return;
 	}
 	const FVector Feet = Enemy->GetActorLocation() - FVector(0.f, 0.f, Enemy->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
-	if (bKilledByHero)
+	const bool bLeft = Enemy->HasLeft();
+	if (bLeft)
+	{
+		// Chassé par le boss : pas une élimination, mais son expérience reste à l'équipe
+	}
+	else if (bKilledByHero)
 	{
 		const int32 Winner = CreditOf(Enemy->GetKiller());
 		Run->NoteEnemyKilled(Winner);
@@ -1274,15 +1367,20 @@ void ABSMatchDirector::HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero)
 	{
 		return; // retiré sans avoir été vaincu : pas de butin
 	}
-	const FBSEliteTables* Elites = !Info->bElite && Run->LastWord() ? UBSEliteDataSubsystem::Find(this) : nullptr;
+	const FBSEliteTables* Elites = !Enemy->IsLeaving() && !Info->bElite && Run->LastWord() ? UBSEliteDataSubsystem::Find(this) : nullptr;
 	if (Elites) { ABSEliteZone::SpawnZone(GetWorld(), BSEliteRules::AtWave(Elites->Affixes.Burst, Enemy->DamageScale), Enemy->GetActorLocation(), Enemy); }
-	if (!Info->bElite) { Run->Relay(Enemy->EnemyId.ToString(), BSWaveWorld::ToArena(Feet, GetActorLocation())); }
+	if (!Info->bElite && !Enemy->IsLeaving()) { Run->Relay(Enemy->EnemyId.ToString(), BSWaveWorld::ToArena(Feet, GetActorLocation())); }
 	const UGameInstance* Game = GetGameInstance();
 	const UBSGameDataSubsystem* Data = Game ? Game->GetSubsystem<UBSGameDataSubsystem>() : nullptr;
 	const FBSEnemyData* Type = Data ? Data->FindEnemy(Enemy->EnemyId) : nullptr;
 	FBSKillLoot Kill;
 	Kill.Xp = BSMatchPlay::KillXp(Type ? Type->GetNumber(TEXT("xp"), 1.f) : 1.f, Info->XpMult, Info->XpScale);
 	Kill.Xp = Run->GetTwist().KillXp(Kill.Xp, XpCarry);
+	if (bLeft)
+	{
+		P->DropXp(FloorAt(BSWaveWorld::ToArena(Feet, GetActorLocation())), Kill.Xp);
+		return;
+	}
 	Kill.bElite = Info->bElite;
 	Kill.Affix = Info->Affix;
 	P->DropForKill(Feet, Kill, Info->Wave);

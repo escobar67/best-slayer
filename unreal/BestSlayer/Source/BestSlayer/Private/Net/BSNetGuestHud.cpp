@@ -412,7 +412,7 @@ void UBSNetGuestHudWidget::WatchBoss(const FBSNetGuestWorld& World, float Dt)
 		}
 	}
 	const bool bIntro = Now && Now->GetBossState() == EBSBossState::Intro;
-	Entry.Bands = FMath::FInterpConstantTo(Entry.Bands, bIntro ? 1.f : 0.f, Dt, 1.f / FMath::Max(Entry.BandS, 0.05f));
+	Entry.Bands = FMath::FInterpConstantTo(Entry.Bands, bIntro && UBSBossStage::HoldsView(GetWorld()) ? 1.f : 0.f, Dt, 1.f / FMath::Max(Entry.BandS, 0.05f));
 	Entry.CardAge += Dt;
 	Entry.FlashAge += Dt;
 	const auto Flash = [this](float Alpha, float Trauma)

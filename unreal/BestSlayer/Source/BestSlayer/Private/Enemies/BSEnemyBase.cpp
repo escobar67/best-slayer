@@ -232,10 +232,67 @@ void ABSEnemyBase::Tick(float DeltaSeconds)
 	}
 }
 
+void ABSEnemyBase::BeginExit(const FBSSurvivorExit& Route)
+{
+	if (IsDead() || IsLeaving() || !Route.IsOn())
+	{
+		return;
+	}
+	Exit = Route;
+	ExitT = 0.f;
+	bStandGuard = false;
+	// L'étourdissement coupe tout ce qu'il préparait : bond, mèche, cône, fissures, deuxième attaque
+	SetPhase(EBSEnemyPhase::Stunned);
+	SetLateNow(false);
+	HideOmen();
+	DesiredVelocity = KnockbackVelocity = FVector::ZeroVector;
+	if (Route.Style == EBSExitStyle::Flee)
+	{
+		SetPhase(EBSEnemyPhase::Move);
+	}
+	else
+	{
+		GetCharacterMovement()->StopMovementImmediately();
+		GetCharacterMovement()->DisableMovement(); // sa place vient de la route, sans gravité ni bousculade
+	}
+}
+
+void ABSEnemyBase::StepExit(float Dt)
+{
+	ExitT += Dt;
+	if (Exit.IsOver(ExitT))
+	{
+		Health = 0.f; // parti pour de bon : ni butin perdu, ni mèche à finir
+		Die(false, false);
+		return;
+	}
+	if (Exit.Style == EBSExitStyle::Flee)
+	{
+		const FVector Run = Exit.Run(ExitT);
+		Face(Run.IsNearlyZero() ? Exit.Away * -1.0 : Run, Dt); // il regarde la porte trembler, puis lui tourne le dos
+		ApplyDesiredVelocity(Run.IsNearlyZero() ? Run : SkirtObstacles(Separate(Run)), Dt);
+		Contacts.Reset();
+		bTouchedDecor = false;
+		PrevLocation = GetActorLocation();
+		CheckOutOfArena(Dt);
+		return;
+	}
+	Face(Exit.Away * -1.0, Dt);
+	const FVector At = Exit.FeetAt(ExitT) + FVector(0.0, 0.0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+	// Le souffle s'arrête au mur ; l'aimant et la Faille le tirent au travers de tout
+	SetActorLocation(At, Exit.Style == EBSExitStyle::Blast, nullptr, ETeleportType::None);
+	PrevLocation = GetActorLocation();
+}
+
 void ABSEnemyBase::StepAI(float Dt)
 {
 	++TicksAlive;
 	PhaseTime += Dt;
+	if (IsLeaving() && !IsDead())
+	{
+		StepExit(Dt);
+		return;
+	}
 	if (IsDecisionTick() || !HasTarget())
 	{
 		AcquireTarget();
@@ -268,6 +325,11 @@ void ABSEnemyBase::StepAI(float Dt)
 		if (Phase == EBSEnemyPhase::Move && Flinch.IsFlinching())
 		{
 			break; // il encaisse : ni pas, ni décision
+		}
+		if (bStandGuard)
+		{
+			Face(TargetOffset(), Dt);
+			break;
 		}
 		Desired = HasTarget() ? Think(Dt) : NoTarget(Dt);
 		break;
@@ -576,7 +638,7 @@ void ABSEnemyBase::SetTelegraph(float Amount)
 
 float ABSEnemyBase::HitHero(AActor* Hero, float Damage, float KnockbackMS, const FVector& From, bool bArea, bool bSoft, FName Tag)
 {
-	if (!Hero)
+	if (!Hero || IsLeaving())
 	{
 		return 0.f;
 	}
@@ -736,6 +798,7 @@ float ABSEnemyBase::ApplyResolvedHit(float Damage, float KnockbackMS, const FVec
 	Health -= Applied;
 	if (IsHero(Source))
 	{
+		bStandGuard = false;
 		TargetPicker.Cfg = AI.Targeting;
 		TargetPicker.RecordHit(Source->GetUniqueID(), AIClock(), Damage * Incoming);
 	}

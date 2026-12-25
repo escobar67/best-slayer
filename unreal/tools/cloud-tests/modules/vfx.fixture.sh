@@ -11,6 +11,7 @@ root, vfx, dst = sys.argv[1], sys.argv[2], sys.argv[3]
 files = {n: os.path.join(root, n) for n in ["feedback.json", "bosses.json", "enemies.json", "loot_items.json", "arena_waves.json"] + ["heroes/%s.json" % h for h in ("fantassin", "severe", "demain_9", "breche")]}
 files["vfx.json"] = vfx
 files["feedback_regle.json"] = sys.argv[4]
+files["bosses_regle.json"] = os.path.join(os.path.dirname(sys.argv[4]), "bosses.json")
 files["loot_items_regle.json"] = os.path.join(os.path.dirname(sys.argv[4]), "loot_items.json")
 files["vfx_aaa.json"] = os.path.join(os.path.dirname(vfx), "vfx_aaa.json")
 files["depouilles.json"] = os.path.join(os.path.dirname(vfx), "depouilles.json")

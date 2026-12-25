@@ -242,6 +242,15 @@ bool FBSNetHostWorld::JoinMatch(UWorld& InWorld)
 		const FSeat* S = Slot != LocalSlot ? FindSeat(Slot) : nullptr;
 		return S ? S->Driver.GetRig() : nullptr;
 	};
+	Found->AlliesKnowBoss = [this](const FString& BossId)
+	{
+		const int32 Bit = FBSNetCareer::MaskOf({BossId});
+		for (const FBSNetPlayer& Player : Setup.Players)
+		{
+			if (Player.Slot != LocalSlot && !Player.bBot && (Player.SeenBosses & Bit) == 0) { return false; }
+		}
+		return Bit != 0;
+	};
 	Found->SlotOfAlly = [this](const AActor* Actor) { return SlotOf(Actor); };
 	SayHandle = Found->OnAllySay.AddLambda([this](int32 Slot, const FString& Title, const FString& Sub, const FLinearColor& Color, const FString& Cue)
 	{
@@ -474,6 +483,7 @@ void FBSNetHostWorld::Detach(bool bKeepAllies)
 	if (ABSMatchDirector* D = Director.Get())
 	{
 		D->ReadAllies = nullptr;
+		D->AlliesKnowBoss = nullptr;
 		D->OnAllyEvent.Remove(AllyHandle);
 		D->OnAllySay.Remove(SayHandle);
 		D->OnTeamSound.Remove(SoundHandle);
@@ -782,7 +792,7 @@ void FBSNetHostWorld::ScanNewActors(int64 Tick)
 			FBoss Seen;
 			Seen.Actor = Boss;
 			Seen.Id = R.Announce(BSNetHostWorldImpl::Create(EBSNetEvent::Enemy).Int(Kind).Vec(BSNetHostWorldImpl::FeetNet(*Boss))
-				.Num(FMath::Max(Boss->GetMaxHealth(), 1.f)).Flag(Boss->bFinalBoss).Text(Boss->ActorHasTag(UBSBossStage::TwinTag) ? FString(UBSBossStage::TwinTag) : FString()).Text(FString()).Num(1.0).Int(0));
+				.Num(FMath::Max(Boss->GetMaxHealth(), 1.f)).Flag(Boss->bFinalBoss).Text(Boss->ActorHasTag(UBSBossStage::TwinTag) ? FString(UBSBossStage::TwinTag) : FString()).Text(FString()).Num(1.0).Int(Boss->bShortArrival ? 1 : 0));
 			if (Seen.Id > 0) { Bosses.Add(Seen); }
 			continue;
 		}
@@ -898,7 +908,7 @@ void FBSNetHostWorld::ScanFoes()
 		{
 			F.bDead = true;
 			const bool bFuse = Enemy->EnemyId == TEXT("petard") && Enemy->GetHealth() > 0.f;
-			FSeat* Seat = bFuse ? nullptr : FindSeat(F.LastHitter);
+			FSeat* Seat = bFuse || Enemy->HasLeft() ? nullptr : FindSeat(F.LastHitter);
 			if (Seat) { ++Seat->Kills; }
 			R.Kill(F.Id, Seat ? -F.LastHitter : 0, bFuse ? EBSNetKill::Fuse : EBSNetKill::Hit);
 		}

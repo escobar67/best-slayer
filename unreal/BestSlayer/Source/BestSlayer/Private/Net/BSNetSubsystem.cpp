@@ -5,6 +5,9 @@
 #include "BestSlayer.h"
 #include "Blueprint/UserWidget.h"
 #include "Core/BSProfileSubsystem.h"
+#include "Core/BSSaveJson.h"
+#include "Net/BSNetCareer.h"
+#include "Presentation/BSBossStage.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -236,6 +239,17 @@ FString UBSNetSubsystem::Join(const FString& Address, const FString& HeroId)
 	GuestSession = MakeUnique<FBSNetGuestSession>(*Link, *GuestWorld, Config, Catalog, Build);
 	GuestWorld->Bind(GuestSession.Get());
 	GuestSession->SetName(MyName);
+	GuestSession->SeenBosses = []()
+	{
+		int32 Mask = 0;
+		UBSProfileSubsystem* Known = UBSProfileSubsystem::Get();
+		for (int32 Bit = 0; Known && Bit < 8; ++Bit)
+		{
+			const FString Name = BSSaveJson::FromUtf8(FBSNetCareer::NameOf(FBSNetCareer::FirstBoss + Bit));
+			if (!Name.IsEmpty() && Known->GetStore().IsGuideSeen(TCHAR_TO_UTF8(*UBSBossStage::SeenFlag(Name)))) { Mask |= 1 << Bit; }
+		}
+		return Mask;
+	};
 	Link->Events = GuestSession.Get();
 	FBSNetTicket Ticket;
 	const bool bTicket = BSNetFiles::ReadTicket(Ticket);

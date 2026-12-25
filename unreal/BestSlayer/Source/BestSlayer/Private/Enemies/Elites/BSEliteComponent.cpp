@@ -417,6 +417,10 @@ void UBSEliteComponent::NotifyDeath(const FVector& At, float WaveDamageScale)
 		LabelComponent = nullptr;
 		SetComponentTickEnabled(false);
 	}
+	if (const ABSEnemyBase* Gone = Cast<ABSEnemyBase>(GetOwner()); Gone && Gone->IsLeaving())
+	{
+		return; // chassé par un boss : ni explosion ni écho pendant que la caméra regarde ailleurs
+	}
 	if (bPromoted && Worn.Has(BSEliteRules::Unstable))
 	{
 		ABSEliteZone::SpawnZone(GetWorld(), BSEliteRules::AtWave(Tables.Affixes.Burst, WaveDamageScale), At, GetOwner());

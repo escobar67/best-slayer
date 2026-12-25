@@ -9,6 +9,7 @@
 #include "Enemies/BSEnemyRules.h"
 #include "Enemies/BSLateAttack.h"
 #include "Enemies/BSSeparation.h"
+#include "Enemies/BSSurvivorExit.h"
 #include "Enemies/BSTargetSelector.h"
 #include "GameFramework/Character.h"
 #include "BSEnemyBase.generated.h"
@@ -227,6 +228,15 @@ public:
 	bool HasRoomAt(const FVector& Feet) const;
 	/** Le Permutant change deux ennemis de place : le corps saute d'un coup, sans traverser personne. */
 	void JumpTo(const FVector& Feet);
+
+	/** Un boss arrive : il cède l'arène (BSSurvivorExit). Ses attaques, ses annonces et sa mèche s'arrêtent à l'instant. */
+	void BeginExit(const FBSSurvivorExit& Route);
+	bool IsLeaving() const { return Exit.IsOn(); }
+	/** Parti de lui-même, sans qu'un héros l'achève : ni élimination, ni butin, ni dernier mot. */
+	bool HasLeft() const { return IsLeaving() && IsDead() && !Killer.IsValid(); }
+	/** Garde d'un boss qui fait son entrée : au garde-à-vous, tournée vers le héros, elle ne frappe pas. Un coup de héros la réveille. */
+	void StandGuard(bool bOn) { bStandGuard = bOn; }
+	bool IsOnGuard() const { return bStandGuard; }
 
 	/** Étourdit (s) : interrompt tout, prolongé par un nouvel étourdissement. */
 	void Stun(float Seconds);
@@ -493,6 +503,11 @@ private:
 	FName OmenKey() const;
 	float BelowArenaTime = 0.f;
 	float HealedTotal = 0.f;
+
+	FBSSurvivorExit Exit;
+	float ExitT = 0.f;
+	bool bStandGuard = false;
+	void StepExit(float Dt);
 
 	void CheckWallSlam();
 	bool StepLate(const FBSEnemySense& Sense, float Dt, IBSEnemyDice& Dice, FBSEnemyIntent& Out);

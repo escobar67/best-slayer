@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Bosses/BSBossTeam.h"
 #include "Core/BSRunSave.h"
 #include "Enemies/BSBestiaryMeet.h"
 #include "GameFramework/Actor.h"
@@ -130,6 +131,10 @@ public:
 		void Read(const FBSFlatJson& Feel);
 	};
 	const FFinale& GetFinale() const { return Finale; }
+	/** Tous les alliés présents ont déjà vu entrer ce boss. Nul en solo. */
+	TFunction<bool(const FString& /*BossId*/)> AlliesKnowBoss;
+	/** Un boss fait son entrée : les survivants s'en vont, les cartes attendent. */
+	bool IsBossEntering() const { return bEntrance; }
 	/** Boss vaincu : chaque joueur présent a reçu son offre ; à qui tient les absents de garder la leur. */
 	DECLARE_MULTICAST_DELEGATE_OneParam(FOnBossReward, const FString& /*MinRarity*/);
 	FOnBossReward OnBossReward;
@@ -267,6 +272,12 @@ private:
 	/** Niveau, cartes et objets pris, vers les menus, seulement quand ils changent. */
 	void PublishBuild();
 	void SpawnBoss(const FBSMatchBossOrder& Order);
+	/** L'arène se vide devant le boss (bosses.json > retreat) : survivants, tirs et zones de la vague. */
+	void ClearForBoss(const ABSBossBase& Arriving, const FVector& Feet);
+	/** Fin de l'entrée : la garde se réveille, les cartes retenues s'ouvrent. */
+	void TickEntrance();
+	/** Un joueur est parti ou revenu : les boss debout changent de taille avec l'équipe. */
+	void FollowTeam(float Dt);
 	// --- Mutateurs et objets (BSMatchDirectorBuild.cpp) ---
 	/** Mutateurs de la partie : règles des boss, ennemis, nuit, et leur bannière à venir. */
 	void StartMutators();
@@ -398,6 +409,9 @@ private:
 		double HitAt = -100.0;
 	};
 	TArray<FBossSeen> BossSeen;
+	/** Un boss au moins est encore dans son entrée. */
+	bool bEntrance = false;
+	FBSBossTeam BossTeam;
 	/** Boss qui n'est pas le dernier : il tombe sans carillon de victoire. */
 	bool bQuietDeath = false;
 	FBSMatchLoot Loot;
