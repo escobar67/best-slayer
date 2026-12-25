@@ -221,7 +221,7 @@ void FBSForgeStatScales::Load(const FBSFlatJson& HeroJson, float PickupRadiusM)
 	Put(TEXT("pickup_radius_add"), 1.0, BSProgressionNum::Exact(PickupRadiusM), TEXT("m"));
 	Measure(TEXT("braise_interval_mult"), TEXT("skill.pulse_interval"), TEXT("s"));
 	Measure(TEXT("braise_radius_mult"), TEXT("skill.radius"), TEXT("m"));
-	Measure(TEXT("braise_detonation_mult"), TEXT("skill.detonation_damage"), TEXT("PV"));
+	Measure(TEXT("braise_detonation_mult"), TEXT("skill.detonation_damage"), TEXT("num"));
 	Put(TEXT("crescent_count_add"), 1.0, 2.0, TEXT("int"));
 	Put(TEXT("blade_count_add"), 1.0, 1.0, TEXT("int"));
 	Measure(TEXT("blade_range_mult"), TEXT("skill.range"), TEXT("m"));
@@ -230,7 +230,7 @@ void FBSForgeStatScales::Load(const FBSFlatJson& HeroJson, float PickupRadiusM)
 	Measure(TEXT("ram_wave_mult"), TEXT("dash_attack.radius"), TEXT("m"));
 	Measure(TEXT("seisme_radius_mult"), TEXT("ultimate.distance"), TEXT("m"));
 	Measure(TEXT("anchor_time_mult"), TEXT("skill.return_time"), TEXT("s"));
-	Measure(TEXT("recall_cut_mult"), TEXT("skill.return_cut_bonus"), TEXT("PV"));
+	Measure(TEXT("recall_cut_mult"), TEXT("skill.return_cut_bonus"), TEXT("num"));
 	Measure(TEXT("sword_reach_mult"), TEXT("attack.range"), TEXT("m"));
 	Put(TEXT("rust_marks_add"), 1.0, Num(TEXT("passive.max_marks"), 3.0), TEXT("int"));
 	Measure(TEXT("armor_power_mult"), TEXT("passive.armor_damage_cap"), TEXT("pct"));

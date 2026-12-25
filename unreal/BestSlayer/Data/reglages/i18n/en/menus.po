@@ -1305,3 +1305,15 @@ msgstr "Hold or toggle inputs"
 
 msgid "Caméra des grands boss"
 msgstr "Boss camera"
+
+msgid "images|Cadence"
+msgstr "Frame rate"
+
+msgid "réglage|Oui"
+msgstr "On"
+
+msgid "réglage|Non"
+msgstr "Off"
+
+msgid "Tranche rapide"
+msgstr "Quick run"

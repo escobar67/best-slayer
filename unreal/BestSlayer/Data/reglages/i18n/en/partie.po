@@ -587,7 +587,7 @@ msgid "+ %d effets, voir dessous"
 msgstr "+ %d effects, see below"
 
 msgid "Changer les cartes"
-msgstr "Change cards"
+msgstr "Reroll cards"
 
 msgid "Clic ou touches 1 / 2 / 3 pour choisir"
 msgstr "Click or press 1 / 2 / 3 to pick"

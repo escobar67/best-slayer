@@ -381,7 +381,7 @@ namespace BSMenusTestUtil
 		FBSMenuEndRun E;
 		E.bWon = bWon;
 		E.Boss = TEXT("Le Contremaître");
-		E.Cause = bWon ? FString() : FString(BS_SAMPLE("Tombé face au Contremaître", "Fell to Foreman"));
+		E.Cause = bWon ? FString() : FString(BS_SAMPLE("Tombé face au Contremaître", "Fell to The Foreman"));
 		E.Hero = TEXT("fantassin");
 		E.Map = TEXT("fonderie");
 		E.Wave = 3;

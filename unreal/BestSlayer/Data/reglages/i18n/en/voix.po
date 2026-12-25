@@ -931,7 +931,7 @@ msgid "Garde ouverte en l'air ; un rebond rend de la recharge."
 msgstr "Breaks guards from the air. A bounce refunds cooldown."
 
 msgid "Contre-temps"
-msgstr "Off-Tempo"
+msgstr "Off the Beat"
 
 msgid "Talon suspendu"
 msgstr "Hovering Heel"

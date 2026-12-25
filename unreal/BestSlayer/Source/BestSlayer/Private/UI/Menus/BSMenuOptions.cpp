@@ -292,7 +292,7 @@ void FBSMenuOptionsScreen::Rebuild()
 		Row(Id, Label, EBSMenuItemKind::Slider, Shown, V != nullptr ? (*V - Lo) / (Hi - Lo) : 0.f);
 	};
 	auto Pick = [&](const TCHAR* Id, const FString& Label, const FString& Value) { Row(Id, Label, EBSMenuItemKind::Option, Value, 0.f); };
-	auto Switch = [&](const TCHAR* Id, const FString& Label, bool bOn) { Pick(Id, Label, (bOn ? BS_TR("Oui") : BS_TR("Non"))); };
+	auto Switch = [&](const TCHAR* Id, const FString& Label, bool bOn) { Pick(Id, Label, (bOn ? BS_TR("réglage|Oui") : BS_TR("réglage|Non"))); };
 	const auto Column = [&](float At, float Top)
 	{
 		RowX = At;
@@ -332,7 +332,7 @@ void FBSMenuOptionsScreen::Rebuild()
 		Out[Out.Num() - 1].bEnabled = !bBorderless;
 		Slide(TEXT("brightness"), BS_TR("Luminosité"));
 		Slide(TEXT("fov"), T(TEXT("options.champ_de_vision")));
-		Head(BS_TR("Cadence"));
+		Head(BS_TR("images|Cadence"));
 		Pick(TEXT("fps"), T(TEXT("options.limite_d_images_s")),
 			Settings.FpsLimit == 0 ? T(TEXT("options.illimite")) : Texts.Format(TEXT("options.fps"), {FString::FromInt(Settings.FpsLimit)}));
 		Switch(TEXT("vsync"), T(TEXT("options.synchronisation_verticale")), Settings.bVSync);
