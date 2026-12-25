@@ -31,6 +31,7 @@
 #include "UI/Menus/BSMenuSeed.h"
 #include "UI/Menus/BSMenuSubsystem.h"
 #include "UI/Menus/BSMenuWidget.h"
+#include "Core/BSLangue.h"
 
 namespace BSNetGuestRunImpl
 {
@@ -159,7 +160,14 @@ const FBSRunHudStatBook& UBSNetGuestRunWidget::BookOf(FBSNetGuestWorld& World)
 	const FString& Hero = World.GetMine().HeroId;
 	const int32 At = BSMenuCatalog::HeroIds().Find(Hero);
 	const FBSProgressionData* Data = World.GetProgression();
-	if (Data && Book.HeroId() != Hero && Files.Heroes.IsValidIndex(At))
+	const bool bOtherLangue = BookLangue != BSLangue::Revision();
+	if (bOtherLangue)
+	{
+		BookLangue = BSLangue::Revision();
+		TArray<FString> Unused;
+		BSMenuCatalog::Build(Files, FBSMenuAvailability(), Catalog, Unused);
+	}
+	if (Data && (bOtherLangue || Book.HeroId() != Hero) && Files.Heroes.IsValidIndex(At))
 	{
 		Book.Load(Hero, Files.Heroes[At], Data->Stats, Data->Xp.PickupRadiusM, Catalog.Texts);
 		if (Textures) { Textures->LoadAhead(BSRunHudArt::AllEmblems(CardArt, &Loot, BSRunHudArt::EFor::Run, Hero)); }
@@ -281,7 +289,7 @@ void UBSNetGuestRunWidget::WatchOffers(FBSNetGuestWorld& World, const ABSNetGues
 	const FBSRunFirstOffers::EBeat Beat = bReserve ? First.Tick(Dt, Waiting, Cards->IsOfferOpen(), bCalm) : FBSRunFirstOffers::EBeat::None;
 	if (Beat == FBSRunFirstOffers::EBeat::Explain)
 	{
-		World.TellPlayer(TEXT("Ta réserve"), BSTutorial::ReservePhrase(PC.IsOnGamepad()));
+		World.TellPlayer(BS_N("Ta réserve"), BSTutorial::ReservePhrase(PC.IsOnGamepad()));
 		if (UBSProfileSubsystem* Kept = UBSProfileSubsystem::Get()) { Kept->GetStore().MarkGuideSeen("cartes"); }
 	}
 	if (!bFresh || (Menus && Menus->IsMenuOpen())) { return; }

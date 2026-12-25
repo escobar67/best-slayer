@@ -374,7 +374,7 @@ BS_TEST(FBSPvpForgeSignsTest, "BestSlayer.PvP.ForgeReperes")
 		{
 			Fight.Match.SetHeroes(Fight.Heroes);
 			Fight.Match.Step(BSPvpMatchUtil::Dt, Fight.Ground, TArray<FVector2D>());
-			if (I == 60) { for (int32 Ko = 0; Ko < 3; ++Ko) { Top.Feed.Push(TEXT("ko"), TEXT("Le Fantassin met Sévère à terre")); } }
+			if (I == 60) { for (int32 Ko = 0; Ko < 3; ++Ko) { Top.Feed.Push(TEXT("ko"), BS_SAMPLE("Le Fantassin met Sévère à terre", "Fantassin takes Sévère down")); } }
 			if (I == 60) { Top.Feed.Push(TEXT("refusal"), Top.Tr(TEXT("pvp.forge.hurt"))); }
 			Top.Update(BSPvpMatchUtil::Dt, Fight.Match, Fight.Match.TakeEvents(), FBSPvpHudFrame());
 		}

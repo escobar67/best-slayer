@@ -1,4 +1,5 @@
 #include "Progression/BSWallet.h"
+#include "Core/BSLangue.h"
 
 #include "Hero/Common/BSFlatJson.h"
 #include "Progression/BSProgressionNum.h"
@@ -156,11 +157,11 @@ FString FBSWallet::Refusal(const TArray<FBSResourceAmount>& Costs) const
 		const FBSResourceDef* R = Config.Find(C.Id);
 		if (!R)
 		{
-			return FString(TEXT("Ressource inconnue : ")) + C.Id;
+			return BS_PACK("Ressource inconnue : %s", C.Id);
 		}
 		if (C.Amount < 0)
 		{
-			return TEXT("Coût invalide");
+			return BS_N("Coût invalide");
 		}
 	}
 	for (int32 i = 0; i < Costs.Num(); ++i)
@@ -179,11 +180,11 @@ FString FBSWallet::Refusal(const TArray<FBSResourceAmount>& Costs) const
 		}
 		if (!bSeen && Amount(Id) < Need)
 		{
-			const FString Part = FString::FromInt(Need - Amount(Id)) + TEXT(" ") + Config.Find(Id)->Short;
-			Missing = Missing.IsEmpty() ? Part : Missing + TEXT(" et ") + Part;
+			const FString Part = BS_PACK("%d %s", Need - Amount(Id), Config.Find(Id)->Short);
+			Missing = Missing.IsEmpty() ? Part : BS_PACK("%s et %s", Missing, Part);
 		}
 	}
-	return Missing.IsEmpty() ? FString() : FString(TEXT("Il manque ")) + Missing;
+	return Missing.IsEmpty() ? FString() : BS_PACK("Il manque %s", Missing);
 }
 
 bool FBSWallet::Spend(const TArray<FBSResourceAmount>& Costs, FString* OutReason)

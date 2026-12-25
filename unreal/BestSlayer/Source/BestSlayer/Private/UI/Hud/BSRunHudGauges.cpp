@@ -1,4 +1,5 @@
 #include "UI/Hud/BSRunHudGauges.h"
+#include "Core/BSLangue.h"
 
 #include "UI/Hud/BSRunHudStats.h"
 #include "UI/BSComfort.h"
@@ -105,10 +106,11 @@ namespace BSRunHudGaugesDetail
 		bool bWas;
 	};
 	/** Nom gravé sous une plaque : les deux longs perdent leur second mot, sans quoi ils descendraient sous 20 px. */
+	// Le reste garde son nom français : BSKeyGlyph y reconnaît la souris, et traduit ce qu'il grave
 	FString SlotKey(const FString& Key)
 	{
-		if (Key == FString(TEXT("Retour arrière"))) { return FString(TEXT("Retour")); }
-		return Key == FString(TEXT("Verr. Maj")) ? FString(TEXT("Verr.")) : Key;
+		if (Key == FString(TEXT("Retour arrière"))) { return BS_TR("touche|Retour"); }
+		return Key == FString(TEXT("Verr. Maj")) ? BS_TR("Verr.") : Key;
 	}
 	/** Dessin de la touche sous une case : sa lettre fait au moins 20 px, et suit la taille de texte. */
 	float SlotKeyH() { return 34.f * FMath::Clamp(BSComfort::Get().TextScale, 1.f, 1.3f); }
@@ -316,9 +318,9 @@ FBSRunHudVitals FBSRunHudVitals::From(const FBSHealthBarModel& Life, const FBSMe
 FString BSRunHudGauges::CrescentLine(const FBSRunHudCrescents& V)
 {
 	if (V.Total <= 0) { return FString(); }
-	if (V.Next == 2) { return FString(TEXT("Croissants déployés · Finisher prêt")); }
-	if (V.Next < 0) { return FString(TEXT("Croissants en retour")); }
-	return FString(TEXT("Croissants à lancer ")) + FString::FromInt(V.Ready) + FString(TEXT(" / ")) + FString::FromInt(V.Total);
+	if (V.Next == 2) { return BS_TR("Croissants déployés · Finisher prêt"); }
+	if (V.Next < 0) { return BS_TR("Croissants en retour"); }
+	return BS_SAY("Croissants à lancer %d / %d", V.Ready, V.Total);
 }
 
 FBSMenuRect BSRunHudGauges::Room(float ScreenW, const FBSRunHudGaugeLayout& L, float Zoom)
@@ -403,7 +405,7 @@ void BSRunHudGauges::PaintVitals(IBSMenuCanvas& Full, const FBSRunHudGaugeLayout
 	{
 		// Vies de réserve : traits droits, pleins tant qu'il en reste, vers la pointe
 		float At = X1 - 4.f - 16.f * static_cast<float>(V.Lives);
-		C.Text(At - 8.f, Base, FString(TEXT("Vies")), BSMenuDraw::Body(20.f, BSMenuTint::Soft).Aligned(EBSMenuAlign::Right));
+		C.Text(At - 8.f, Base, BS_TR("Vies"), BSMenuDraw::Body(20.f, BSMenuTint::Soft).Aligned(EBSMenuAlign::Right));
 		for (int32 I = 0; I < V.Lives; ++I)
 		{
 			const FBSMenuRect Tick{At + 7.f, Base - 17.f, 7.f, 19.f};
@@ -477,7 +479,7 @@ void BSRunHudGauges::PaintSlots(IBSMenuCanvas& Full, const FBSRunHudGaugeLayout&
 		// Au centre : secondes de recharge ou charge de l'ultime
 		FString Inside;
 		// Second appui : jamais de chiffre, il se lirait comme une recharge ; la barre sous la case fond
-		if (!bReady && S.bGauge) { Inside = FString::FromInt(FMath::FloorToInt(S.Ready * 100.f)) + FString(TEXT(" %")); }
+		if (!bReady && S.bGauge) { Inside = FString::FromInt(FMath::FloorToInt(S.Ready * 100.f)) + FString(BSLangue::PercentSign()); }
 		else if (!bReady && S.Seconds > 0.f) { Inside = FString::FromInt(FMath::CeilToInt(S.Seconds)) + FString(TEXT(" s")); }
 		if (!Inside.IsEmpty())
 		{

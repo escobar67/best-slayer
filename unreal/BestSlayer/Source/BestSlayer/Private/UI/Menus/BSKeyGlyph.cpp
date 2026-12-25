@@ -1,4 +1,6 @@
 #include "UI/Menus/BSKeyGlyph.h"
+
+#include "Core/BSLangue.h"
 #include "UI/BSComfort.h"
 
 namespace BSKeyGlyphDetail
@@ -99,7 +101,7 @@ namespace BSKeyGlyphDetail
 		// Mesurée comme elle sera gravée : la touche ne s'élargit pas avec la taille de texte
 		const bool bBefore = C.bExactText;
 		C.bExactText = true;
-		const float W = C.TextWidth(G.Mark, Letter(H));
+		const float W = C.TextWidth(BSLangue::ShowKept(G.Mark), Letter(H));
 		C.bExactText = bBefore;
 		return FMath::Max(W + H * 0.6f, H);
 	}
@@ -318,7 +320,7 @@ namespace BSKeyGlyphDetail
 			C.Stroke({{Cx - B, Y - H * 0.04f}, {Cx - B, Y + H * 0.13f}, {Cx + B, Y + H * 0.13f}, {Cx + B, Y - H * 0.04f}}, FMath::Max(H * 0.07f, 1.6f), Ivory);
 			return;
 		}
-		Say(C, Cx, Y, G.Mark, Letter(H, 0.62f));
+		Say(C, Cx, Y, BSLangue::ShowKept(G.Mark), Letter(H, 0.62f));
 	}
 
 	float WidthOf(const IBSMenuCanvas& C, const FGlyph& G, float H)
@@ -354,7 +356,7 @@ namespace BSKeyGlyphDetail
 	{
 		const bool bBefore = C.bExactText;
 		C.bExactText = true;
-		const float W = C.TextWidth(FString(TEXT("TENU")), Letter(H, 0.56f));
+		const float W = C.TextWidth(BS_TR("TENU"), Letter(H, 0.56f));
 		C.bExactText = bBefore;
 		return W;
 	}
@@ -386,7 +388,7 @@ void BSKeyGlyph::Draw(IBSMenuCanvas& C, float X, float MidY, const FString& Name
 	{
 		Draw(C, X, MidY, Held, H, 1.f, Pad, Press);
 		const float Word = HeldWidth(C, H);
-		Say(C, X + Width(C, Held, H, Pad) + H * 0.25f + Word * 0.5f, MidY, FString(TEXT("TENU")), Letter(H, 0.56f));
+		Say(C, X + Width(C, Held, H, Pad) + H * 0.25f + Word * 0.5f, MidY, BS_TR("TENU"), Letter(H, 0.56f));
 		return;
 	}
 	if (IsRow(Name))
@@ -417,13 +419,13 @@ void BSKeyGlyph::Draw(IBSMenuCanvas& C, float X, float MidY, const FString& Name
 
 FString BSKeyGlyph::Spoken(const FString& Name, EPad Pad)
 {
-	if (!BSKeyGlyphDetail::IsPad(Pad) || (!BSComfort::IsSony() && !BSComfort::IsSwitch())) { return Name; }
+	if (!BSKeyGlyphDetail::IsPad(Pad) || (!BSComfort::IsSony() && !BSComfort::IsSwitch())) { return BSLangue::ShowKept(Name); }
 	const TCHAR* const Pairs[][3] = {{TEXT("A"), TEXT("Croix"), TEXT("B")}, {TEXT("B"), TEXT("Rond"), TEXT("A")}, {TEXT("X"), TEXT("Carré"), TEXT("Y")},
 		{TEXT("Y"), TEXT("Triangle"), TEXT("X")}, {TEXT("LB"), TEXT("L1"), TEXT("L")}, {TEXT("RB"), TEXT("R1"), TEXT("R")}, {TEXT("LT"), TEXT("L2"), TEXT("ZL")},
 		{TEXT("RT"), TEXT("R2"), TEXT("ZR")}, {TEXT("Vue"), TEXT("Créer"), TEXT("−")}, {TEXT("Start"), TEXT("Options"), TEXT("+")}};
 	for (const auto& One : Pairs)
 	{
-		if (Name == FString(One[0])) { return FString(One[BSComfort::IsSony() ? 1 : 2]); }
+		if (Name == FString(One[0])) { return BSLangue::Tr(FString(One[BSComfort::IsSony() ? 1 : 2])); }
 	}
-	return Name;
+	return BSLangue::ShowKept(Name);
 }

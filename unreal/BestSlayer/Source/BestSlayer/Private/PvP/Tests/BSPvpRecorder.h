@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <string>
 
+#include "BSLangueProbe.h"
 #include "BSMenuFixture.h"
 #include "PvP/BSPvpCanvas.h"
 #include "UI/BSComfort.h"
@@ -18,7 +19,14 @@ namespace BSPvpRec
 {
 	inline const FBSMenuTexts& Texts()
 	{
-		static const FBSMenuTexts T = [] { FBSMenuTexts X; X.ParsePo(FString(BSMenuFixture::Po())); BSPvpText::Complete(X); return X; }();
+		static FBSMenuTexts T;
+		static int32 Read = 0; // relus quand la langue change
+		if (Read != BSLangue::Revision())
+		{
+			Read = BSLangue::Revision();
+			T = FBSMenuTexts();
+			T.ParsePo(FString(BSMenuFixture::Po()));
+		}
 		return T;
 	}
 
@@ -29,6 +37,7 @@ namespace BSPvpRec
 	{
 	public:
 		explicit FCanvas(float InW = 1920.f) : W(InW) {}
+		virtual ~FCanvas() override { for (const FTextBox& B : Boxes) { BSLangueProbe::Drawn(B.Text, B.R.X, B.R.Right(), W); } }
 		virtual float Width() const override { return W; }
 		virtual float TextWidth(const FString& Text, EBSMenuFont Font, float Px) const override
 		{
@@ -98,8 +107,9 @@ namespace BSPvpRec
 		void Save(const char* Name) const
 		{
 			const char* Dir = std::getenv("BS_PVP_DUMP");
-			if (Dir == nullptr) { return; }
-			if (FILE* F = std::fopen((std::string(Dir) + "/" + Name + ".jsonl").c_str(), "w"))
+			const char* Tail = BSLangueProbe::DumpTail();
+			if (Dir == nullptr || Tail == nullptr) { return; }
+			if (FILE* F = std::fopen((std::string(Dir) + "/" + Name + Tail + ".jsonl").c_str(), "w"))
 			{
 				std::fprintf(F, "{\"w\":%.1f}\n%s", static_cast<double>(W), Dump.c_str());
 				std::fclose(F);

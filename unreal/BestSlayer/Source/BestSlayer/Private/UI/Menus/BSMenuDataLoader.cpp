@@ -1,4 +1,5 @@
 #include "UI/Menus/BSMenuDataLoader.h"
+#include "Core/BSLangueLoader.h"
 
 #include "Core/BSCoreMenuBridge.h"
 #include "Data/BSGamePaths.h"
@@ -49,11 +50,11 @@ namespace BSMenuDataLoaderDetail
 
 bool BSMenuDataLoader::LoadFiles(FBSMenuFiles& Out, TArray<FString>& OutErrors)
 {
-	const FString PoPath = BSGamePaths::Asset(TEXT("i18n/fr.po"));
-	bool bOk = FFileHelper::LoadFileToString(Out.Po, *PoPath);
+	Out.Po = BSLangueLoader::French();
+	bool bOk = !Out.Po.IsEmpty();
 	if (!bOk)
 	{
-		OutErrors.Add(FString::Printf(TEXT("%s illisible"), *PoPath));
+		OutErrors.Add(TEXT("i18n/fr.po illisible"));
 	}
 	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("hud.json"), Out.Hud, OutErrors);
 	BSMenuOptions::SetHudBounds(Out.Hud);

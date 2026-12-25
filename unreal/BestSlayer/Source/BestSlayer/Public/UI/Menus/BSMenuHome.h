@@ -100,6 +100,13 @@ public:
 	void PresetSeed(const FString& Code) { Launch.SeedText = Code; }
 	/** Entrée qui reçoit le focus à l'ouverture : celle par où le joueur était parti. À appeler avant Resize ; inconnue, elle est ignorée. */
 	void StartOn(const FString& Id) { StartId = Id; }
+	/** Même profil, relu dans une autre langue : les choix en cours restent. */
+	void Reread(const FBSMenuProfile& Fresh)
+	{
+		const bool bTeam = Profile.bTeam;
+		Profile = Fresh;
+		Profile.bTeam = bTeam;
+	}
 
 	/** Sous-titres changés ailleurs (options) : la proposition suit. */
 	void SetCaptions(bool bOn);

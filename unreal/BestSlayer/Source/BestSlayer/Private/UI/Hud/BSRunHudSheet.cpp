@@ -1,4 +1,5 @@
 #include "UI/Hud/BSRunHudSheet.h"
+#include "Core/BSLangue.h"
 
 #include "UI/Menus/BSMenuDraw.h"
 #include "UI/Menus/BSMenuPause.h"
@@ -24,7 +25,7 @@ namespace BSRunHudSheetDetail
 	FBSMenuColor PartColor(const FBSRunHudStatPart& P)
 	{
 		if (!P.Rarity.IsEmpty()) { return BSMenuRarity::Color(P.Rarity); }
-		return P.Name == FString(TEXT("Niveaux")) ? BSMenuTint::Steel : BSMenuTint::Copper;
+		return P.bLevels ? BSMenuTint::Steel : BSMenuTint::Copper;
 	}
 
 	/** Côté de l'image d'un mutateur, et la place qu'elle prend au texte. */
@@ -40,12 +41,12 @@ namespace BSRunHudSheetDetail
 	}
 
 	/** Une section de transformations ou de mutateurs ; renvoie le bas. Low : bas de la colonne. */
-	float Notes(IBSMenuCanvas& C, const TArray<FBSRunHudMutator>& Lines, const TCHAR* Title, float X, float Y, float W, float Low)
+	float Notes(IBSMenuCanvas& C, const TArray<FBSRunHudMutator>& Lines, const FString& Title, float X, float Y, float W, float Low)
 	{
 		if (Y > Low - 130.f) { return Y; }
 		BSMenuDraw::Section(C, X, Y, W, Title);
 		Y += 36.f;
-		if (Lines.Num() == 0) { C.Text(X, Y, FString(TEXT("Aucun")), BSMenuDraw::Body(19.f, BSMenuTint::Dim)); }
+		if (Lines.Num() == 0) { C.Text(X, Y, BS_TR("Aucun"), BSMenuDraw::Body(19.f, BSMenuTint::Dim)); }
 		for (const FBSRunHudMutator& M : Lines)
 		{
 			if (Y > Low - 90.f) { break; }
@@ -110,18 +111,18 @@ namespace BSRunHudSheetDetail
 			Ny += 28.f;
 		}
 		C.TextFit(Tx, Ny + 1.f, X + W - Tx, V.Role, BSMenuDraw::Body(19.f, BSMenuTint::Dim));
-		C.Text(Tx, Top + 112.f, FString(TEXT("Niveau ")) + FString::FromInt(V.Level), BSMenuDraw::Strong(24.f));
-		C.TextFit(Tx, Top + 141.f, X + W - Tx, FString(TEXT("XP  ")) + FString::FromInt(V.Xp) + FString(TEXT(" / ")) + FString::FromInt(V.XpNeeded), BSMenuDraw::Body(18.f));
+		C.Text(Tx, Top + 112.f, BS_SAY("Niveau %d", V.Level), BSMenuDraw::Strong(24.f));
+		C.TextFit(Tx, Top + 141.f, X + W - Tx, BS_SAY("XP  %d / %d", V.Xp, V.XpNeeded), BSMenuDraw::Body(18.f));
 		float Y = Top + 172.f;
 		BSMenuDraw::Bar(C, {X, Y, W, 6.f}, V.XpNeeded > 0 ? static_cast<float>(V.Xp) / static_cast<float>(V.XpNeeded) : 0.f, BSMenuTint::Steel);
 		Y += 46.f;
-		C.Text(X, Y, FString(TEXT("Points de vie")), BSMenuDraw::Body(19.f));
+		C.Text(X, Y, BS_TR("Points de vie"), BSMenuDraw::Body(19.f));
 		C.Text(X + W, Y, FString::FromInt(FMath::CeilToInt(V.Health)) + FString(TEXT(" / ")) + FString::FromInt(FMath::RoundToInt(V.MaxHealth)), BSMenuDraw::Number(24.f).Aligned(EBSMenuAlign::Right));
 		const float Share = V.MaxHealth > 0.f ? V.Health / V.MaxHealth : 0.f;
 		BSMenuDraw::Bar(C, {X, Y + 14.f, W, 10.f}, Share, Share < 0.3f ? BSMenuTint::Red : (Share < 0.6f ? BSMenuTint::Ink : Better));
 
 		Y += 76.f;
-		BSMenuDraw::Section(C, X, Y, W, TEXT("Ressources"));
+		BSMenuDraw::Section(C, X, Y, W, BS_TR("Ressources"));
 		Y += 36.f;
 		// À quoi sert chaque ressource : écrit tant qu'il y a la place. Quand la colonne déborde, les mutateurs puis les
 		// transformations passent sous la défense ; en dernier recours l'usage se tait, l'or d'abord
@@ -147,23 +148,23 @@ namespace BSRunHudSheetDetail
 		}
 		if (!bPurse)
 		{
-			C.Text(X, Y, FString(TEXT("Aucune")), BSMenuDraw::Body(19.f, BSMenuTint::Dim));
+			C.Text(X, Y, BS_TR("Aucune"), BSMenuDraw::Body(19.f, BSMenuTint::Dim));
 			Y += 32.f;
 		}
 		// Transformations gagnées d'abord : ce que le joueur a construit ; la section n'existe pas avant la première
-		if (V.Forms.Num() > 0 && Plan.Aside < 2) { Y = Notes(C, V.Forms, TEXT("Transformations"), X, Y + 26.f, W, Bottom); }
-		if (Plan.Aside < 1) { (void)Notes(C, V.Mutators, TEXT("Mutateurs"), X, Y + 26.f, W, Bottom); }
+		if (V.Forms.Num() > 0 && Plan.Aside < 2) { Y = Notes(C, V.Forms, BS_TR("Transformations"), X, Y + 26.f, W, Bottom); }
+		if (Plan.Aside < 1) { (void)Notes(C, V.Mutators, BS_TR("Mutateurs"), X, Y + 26.f, W, Bottom); }
 		float Sy = Spare.Y;
-		if (V.Forms.Num() > 0 && Plan.Aside > 1) { Sy = Notes(C, V.Forms, TEXT("Transformations"), Spare.X, Sy, Spare.W, Bottom + 60.f) + 26.f; }
-		if (Plan.Aside > 0) { (void)Notes(C, V.Mutators, TEXT("Mutateurs"), Spare.X, Sy, Spare.W, Bottom + 60.f); }
+		if (V.Forms.Num() > 0 && Plan.Aside > 1) { Sy = Notes(C, V.Forms, BS_TR("Transformations"), Spare.X, Sy, Spare.W, Bottom + 60.f) + 26.f; }
+		if (Plan.Aside > 0) { (void)Notes(C, V.Mutators, BS_TR("Mutateurs"), Spare.X, Sy, Spare.W, Bottom + 60.f); }
 		if (V.Rerolls >= 0)
 		{
-			C.Text(X, Bottom - 30.f, FString(TEXT("Relances de cartes")), BSMenuDraw::Body(18.f, BSMenuTint::Dim));
+			C.Text(X, Bottom - 30.f, BS_TR("Relances de cartes"), BSMenuDraw::Body(18.f, BSMenuTint::Dim));
 			C.Text(X + W, Bottom - 30.f, FString::FromInt(V.Rerolls), BSMenuDraw::Number(18.f, BSMenuTint::Soft).Aligned(EBSMenuAlign::Right));
 		}
 		if (!V.Seed.IsEmpty())
 		{
-			C.Text(X, Bottom, FString(TEXT("Graine")), BSMenuDraw::Body(18.f, BSMenuTint::Dim));
+			C.Text(X, Bottom, BS_TR("Graine"), BSMenuDraw::Body(18.f, BSMenuTint::Dim));
 			C.Text(X + W, Bottom, V.Seed, BSMenuDraw::Number(18.f, BSMenuTint::Soft).Aligned(EBSMenuAlign::Right));
 		}
 	}
@@ -171,8 +172,8 @@ namespace BSRunHudSheetDetail
 	/** Effet d'un objet ; brûlé, ce qu'il en reste. */
 	FString Told(const FBSRunHudItem& I)
 	{
-		if (I.IsAsh()) { return TEXT("Brûlée : plus de bonus. Elle compte encore pour tes transformations."); }
-		return I.Burned > 0 ? FString(I.Burned > 1 ? FString::FromInt(I.Burned) + TEXT(" brûlées. ") : FString(TEXT("Une brûlée. "))) + I.Description : I.Description;
+		if (I.IsAsh()) { return BS_TR("Brûlée : plus de bonus. Elle compte encore pour tes transformations."); }
+		return I.Burned > 0 ? (I.Burned > 1 ? BS_SAY("%d brûlées.", I.Burned) : FString(BS_TR("Une brûlée."))) + FString(TEXT(" ")) + I.Description : I.Description;
 	}
 
 	/** Une section d'objets ; renvoie le bas. Room : bas à ne pas dépasser. */
@@ -188,11 +189,11 @@ namespace BSRunHudSheetDetail
 				++Kinds;
 			}
 		}
-		BSMenuDraw::Section(C, X, Y, W, FString(bAugments ? TEXT("Augments") : TEXT("Objets")) + (Total > 0 ? FString(TEXT(" · ")) + FString::FromInt(Total) : FString()));
+		BSMenuDraw::Section(C, X, Y, W, (bAugments ? BS_TR("Augments") : BS_TR("Objets")) + (Total > 0 ? FString(TEXT(" · ")) + FString::FromInt(Total) : FString()));
 		Y += 18.f;
 		if (Kinds == 0)
 		{
-			C.Text(X, Y + 20.f, FString(bAugments ? TEXT("Aucun augment pour l'instant") : TEXT("Aucun objet pour l'instant")), BSMenuDraw::Body(19.f, BSMenuTint::Dim));
+			C.Text(X, Y + 20.f, (bAugments ? BS_TR("Aucun augment pour l'instant") : BS_TR("Aucun objet pour l'instant")), BSMenuDraw::Body(19.f, BSMenuTint::Dim));
 			return Y + 62.f;
 		}
 		// Large quand tout tient (effet en clair), puis une ligne par objet, puis une grille d'emblèmes nommés
@@ -232,7 +233,7 @@ namespace BSRunHudSheetDetail
 			const FString Many = I.Count > 1 ? FString(TEXT("×")) + FString::FromInt(I.Count) : FString();
 			const FBSMenuTextStyle Ms = BSMenuDraw::Number(19.f);
 			const float Mw = Many.IsEmpty() ? 0.f : C.TextWidth(Many, Ms) + 12.f;
-			C.TextFit(Tx, Py + (bBig ? 18.f : 26.f), Px + Cell - Tx - Mw, I.Name + (I.IsAsh() && !bBig ? TEXT(" · brûlée") : TEXT("")), BSMenuDraw::Strong(20.f, I.IsAsh() ? BSMenuTint::Dim : Tint));
+			C.TextFit(Tx, Py + (bBig ? 18.f : 26.f), Px + Cell - Tx - Mw, I.IsAsh() && !bBig ? BS_SAY("%s · brûlée", I.Name) : I.Name, BSMenuDraw::Strong(20.f, I.IsAsh() ? BSMenuTint::Dim : Tint));
 			if (Mw > 0.f) { C.Text(Px + Cell, Py + (bBig ? 18.f : 26.f), Many, Ms.Aligned(EBSMenuAlign::Right)); }
 			if (bBig) { C.Paragraph(Tx, Py + 41.f, Px + Cell - Tx, Told(I), Says, 21.f, 3); }
 			++At;
@@ -240,7 +241,7 @@ namespace BSRunHudSheetDetail
 		if (Kinds > Shown)
 		{
 			const float Px = X + (Cell + 16.f) * static_cast<float>(At % Columns);
-			C.Text(Px, Y + Step * static_cast<float>(At / Columns) + 26.f, FString(TEXT("+")) + FString::FromInt(Kinds - Shown) + FString(TEXT(" autres, à lire en pause")), BSMenuDraw::Body(19.f, BSMenuTint::Dim));
+			C.Text(Px, Y + Step * static_cast<float>(At / Columns) + 26.f, BS_COUNT(Kinds - Shown, "+%d autre, à lire en pause", "+%d autres, à lire en pause"), BSMenuDraw::Body(19.f, BSMenuTint::Dim));
 			++At;
 		}
 		if (bBig) { return Down + 30.f; }
@@ -249,7 +250,7 @@ namespace BSRunHudSheetDetail
 
 	FString PartWord(const FBSRunHudStatPart& P)
 	{
-		return (P.Name.StartsWith(TEXT("Rendements")) ? FString(TEXT("Rendement réduit")) : P.Name) + FString(TEXT(" ")) + P.Text;
+		return (P.bSoftCap ? BS_TR("Rendement réduit") : P.Name) + FString(TEXT(" ")) + P.Text;
 	}
 
 	/** Sources nommées en entier, à la ligne quand il le faut ; Draw nul : mesure seule. Renvoie le nombre de lignes. */
@@ -271,7 +272,7 @@ namespace BSRunHudSheetDetail
 				if (Line + 1 == MaxPartLines && I + 1 < R.Parts.Num())
 				{
 					const int32 Left = R.Parts.Num() - I;
-					if (Draw) { Draw->Text(X, Base + 22.f * static_cast<float>(Line), FString(TEXT("+")) + FString::FromInt(Left) + FString(TEXT(" autres")), BSMenuDraw::Body(18.f, BSMenuTint::Dim)); }
+					if (Draw) { Draw->Text(X, Base + 22.f * static_cast<float>(Line), BS_COUNT(Left, "+%d autre", "+%d autres"), BSMenuDraw::Body(18.f, BSMenuTint::Dim)); }
 					break;
 				}
 			}
@@ -292,7 +293,7 @@ namespace BSRunHudSheetDetail
 	void StatRow(IBSMenuCanvas& C, const FBSRunHudStatRow& R, float X, float Y, float W, int32 Detail)
 	{
 		const FBSMenuColor Tone = !R.bChanged ? BSMenuTint::Soft.WithA(0.75f) : (R.bBetter ? Better : Worse);
-		const FString Value = R.bAtCap ? R.Value + FString(TEXT("  (plafond)")) : R.Value;
+		const FString Value = R.bAtCap ? BS_SAY("%s  (plafond)", R.Value) : R.Value;
 		const FBSMenuTextStyle Vs = BSMenuDraw::Number(20.f, Tone);
 		C.TextFit(X, Y + 20.f, W - C.TextWidth(Value, Vs) - 14.f, R.Label, BSMenuDraw::Body(19.f, R.bChanged ? BSMenuTint::Ink : BSMenuTint::Dim));
 		C.Text(X + W, Y + 20.f, Value, Vs.Aligned(EBSMenuAlign::Right));
@@ -390,7 +391,7 @@ namespace BSRunHudSheetDetail
 	void PaintIdle(IBSMenuCanvas& C, const FString& Idle, float X, float Y, float W)
 	{
 		if (Idle.IsEmpty()) { return; }
-		BSMenuDraw::Section(C, X, Y, W, TEXT("Sans bonus"));
+		BSMenuDraw::Section(C, X, Y, W, BS_TR("Sans bonus"));
 		(void)C.Paragraph(X, Y + 38.f, W, Idle, BSMenuDraw::Body(18.f, BSMenuTint::Dim), 24.f, IdleLines(Y));
 	}
 }
@@ -420,10 +421,10 @@ void BSRunHudSheet::Paint(IBSMenuCanvas& Screen, const FBSRunHudSheetView& V, fl
 	// Les augments d'abord (ils changent la façon de jouer), en laissant toujours leur place aux objets
 	const float Middle = Loot(C, V.Items, true, LootX, Top + 16.f, LootW, Top + (Bottom - Top) * 0.55f);
 	(void)Loot(C, V.Items, false, LootX, Middle + 14.f, LootW, Bottom + 8.f);
-	const float AttackEnd = StatColumn(C, V, EBSRunHudStatGroup::Attack, EBSRunHudStatGroup::Kit, TEXT("Attaque"), TEXT("Kit du héros"), StatX, StatW);
+	const float AttackEnd = StatColumn(C, V, EBSRunHudStatGroup::Attack, EBSRunHudStatGroup::Kit, BS_TR("Attaque"), BS_TR("Kit du héros"), StatX, StatW);
 	PaintIdle(C, IdleOf(V, EBSRunHudStatGroup::Attack, EBSRunHudStatGroup::Kit, AttackEnd), StatX, AttackEnd, StatW);
 	const float GuardX = StatX + StatW + StatGap;
-	float Under = StatColumn(C, V, EBSRunHudStatGroup::Defense, EBSRunHudStatGroup::Utility, TEXT("Défense"), TEXT("Mobilité et butin"), GuardX, StatW);
+	float Under = StatColumn(C, V, EBSRunHudStatGroup::Defense, EBSRunHudStatGroup::Utility, BS_TR("Défense"), BS_TR("Mobilité et butin"), GuardX, StatW);
 	// À quoi sert une ressource vaut mieux que la liste des bonus nuls : elle cède sa place s'il le faut
 	const FString Idle = IdleOf(V, EBSRunHudStatGroup::Defense, EBSRunHudStatGroup::Utility, Under);
 	const float IdleH = Idle.IsEmpty() ? 0.f : 64.f + 24.f * static_cast<float>(FMath::Min(C.Wrap(Idle, BSMenuDraw::Body(18.f), StatW).Num(), IdleLines(Under)));
@@ -437,5 +438,5 @@ void BSRunHudSheet::Paint(IBSMenuCanvas& Screen, const FBSRunHudSheetView& V, fl
 		Under += IdleH;
 	}
 	HeroColumn(C, V, Left, HeroW, {GuardX, Under, StatW, Bottom - Under}, Plan);
-	if (!V.Key.IsEmpty()) { BSMenuDraw::KeyHintRight(C, StatX + 2.f * StatW + StatGap, Bottom + 58.f, V.Key, TEXT("Relâcher pour fermer")); }
+	if (!V.Key.IsEmpty()) { BSMenuDraw::KeyHintRight(C, StatX + 2.f * StatW + StatGap, Bottom + 58.f, V.Key, BS_TR("Relâcher pour fermer")); }
 }

@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Progression/BSRunProgression.h"
 #include "UI/BSOfferModels.h"
+#include "Core/BSLangue.h"
 
 /** Carte de l'hôte, prête à dessiner : même mise en forme en coop (UBSNetGuestRunWidget) et au Débordement (FBSNetPvpDesk). */
 namespace BSNetOfferCards
@@ -23,9 +24,9 @@ namespace BSNetOfferCards
 	{
 		FBSOfferCard C;
 		C.Id = Item.Id;
-		C.Name = Item.Name;
+		C.Name = BSLangue::Tr(Item.Name);
 		C.Rarity = static_cast<EBSRarity>(FMath::Max(Item.RarityRank(), 0));
-		Cut(Item.Description, TEXT('\n'), C.EffectLines);
+		Cut(BSLangue::ShowLines(Item.Description), TEXT('\n'), C.EffectLines);
 		for (const FBSItemStat& Line : Item.Stats) { Cut(Line.Key, TEXT('_'), C.Tokens); }
 		Cut(Item.Special, TEXT('_'), C.Tokens);
 		C.KitPiece = Item.Kit;

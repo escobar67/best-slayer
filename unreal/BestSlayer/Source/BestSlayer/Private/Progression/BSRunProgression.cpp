@@ -1,4 +1,5 @@
 #include "Progression/BSRunProgression.h"
+#include "Core/BSLangue.h"
 
 #include "Core/BSRunSave.h"
 #include "Progression/BSProgressionNum.h"
@@ -443,9 +444,9 @@ TArray<FBSOfferCard> FBSRunProgression::Cards(int32 OfferId) const
 	{
 		FBSOfferCard C;
 		C.Id = Item.Id;
-		C.Name = Item.Name;
+		C.Name = BSLangue::Tr(Item.Name);
 		C.Rarity = static_cast<EBSRarity>(FMath::Max(Item.RarityRank(), 0));
-		BSRunProgressionDetail::SplitInto(Item.Description, TEXT('\n'), C.EffectLines);
+		BSRunProgressionDetail::SplitInto(BSLangue::ShowLines(Item.Description), TEXT('\n'), C.EffectLines);
 		for (const FBSItemStat& S : Item.Stats) { BSRunProgressionDetail::SplitInto(S.Key, TEXT('_'), C.Tokens); }
 		BSRunProgressionDetail::SplitInto(Item.Special, TEXT('_'), C.Tokens);
 		C.KitPiece = Item.Kit;
@@ -536,7 +537,7 @@ bool FBSRunProgression::Spend(int32 Slot, const TArray<FBSResourceAmount>& Costs
 	FBSPlayerProgress* P = FindPlayer(Slot);
 	if (!bRunning || !P || !Rng.IsAuthority())
 	{
-		if (OutReason) { *OutReason = bRunning ? TEXT("Seul le serveur valide les transactions") : TEXT("La partie est terminée"); }
+		if (OutReason) { *OutReason = bRunning ? BS_N("Seul le serveur valide les transactions") : BS_N("La partie est terminée"); }
 		return false;
 	}
 	const bool bOk = P->Wallet.Spend(Costs, OutReason);

@@ -1,5 +1,6 @@
 #include "Net/BSNetCode.h"
 
+#include "Core/BSLangue.h"
 #include "Net/BSNetHandshake.h"
 
 namespace BSNetCodeImpl
@@ -251,16 +252,15 @@ FString BSNetCode::Find(const FString& Text)
 FString BSNetCode::Spoken(const FString& Code)
 {
 	// Mots du monde du jeu, loin les uns des autres à l'oreille : B, D, P, T ou M, N se confondent au téléphone
-	static const TCHAR* const Words[] = {TEXT("Acier"), TEXT("Braise"), TEXT("Cuivre"), TEXT("Dague"), TEXT("Enclume"), TEXT("Forge"), TEXT("Garde"), TEXT("Hache"), TEXT("Javelot"),
-		TEXT("Kilo"), TEXT("Marteau"), TEXT("Nuit"), TEXT("Piston"), TEXT("Quai"), TEXT("Rouille"), TEXT("Scie"), TEXT("Treuil"), TEXT("Usine"), TEXT("Vapeur"), TEXT("Wagon"),
-		TEXT("Xylophone"), TEXT("Yack"), TEXT("Zinc")};
+	// Une seule phrase : l'anglais donne ses propres mots, un par lettre et dans le même ordre
+	const TArray<FString> Words = BSLangue::Chunks(BS_TR("Acier Braise Cuivre Dague Enclume Forge Garde Hache Javelot Kilo Marteau Nuit Piston Quai Rouille Scie Treuil Usine Vapeur Wagon Xylophone Yack Zinc"));
 	const FString Plain = BSNetCodeImpl::Compact(Code);
 	FString Out;
 	for (int32 I = 0; I < Plain.Len(); ++I)
 	{
 		const int32 Value = BSNetCodeImpl::ValueOf((*Plain)[I]);
 		if (Value < 0) { return FString(); }
-		Out = Out + (I == 0 ? TEXT("") : I == Len / 2 ? TEXT(", ") : TEXT(" ")) + (Value < 8 ? BSNetCodeImpl::Sign(Value) : FString(Words[Value - 8]));
+		Out = Out + (I == 0 ? TEXT("") : I == Len / 2 ? TEXT(", ") : TEXT(" ")) + (Value < 8 ? BSNetCodeImpl::Sign(Value) : Words.IsValidIndex(Value - 8) ? Words[Value - 8] : BSNetCodeImpl::Sign(Value));
 	}
 	return Out;
 }

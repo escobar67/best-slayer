@@ -8,6 +8,7 @@
 
 #if defined(BS_CLOUD_TESTS)
 #include "BSForgeFixture.h"
+#include "BSLangueProbe.h"
 #include "BSMenuFixture.h"
 #include <cstdio>
 #include <cstdlib>
@@ -21,6 +22,9 @@ namespace BSForgeTestUtil
 	{
 	public:
 		explicit FForgeRecorder(float InWidth = 1920.f) : ScreenW(InWidth) {}
+#if defined(BS_CLOUD_TESTS)
+		virtual ~FForgeRecorder() override { BSLangueProbe::Judge(Lines, ScreenW); }
+#endif
 		struct FLine
 		{
 			FString Text;
@@ -86,11 +90,12 @@ namespace BSForgeTestUtil
 		void Save(const char* Name) const
 		{
 			const char* Dir = std::getenv("BS_MENU_DUMP");
-			if (Dir == nullptr)
+			const char* Tail = BSLangueProbe::DumpTail();
+			if (Dir == nullptr || Tail == nullptr)
 			{
 				return;
 			}
-			if (FILE* F = std::fopen((std::string(Dir) + "/" + Name + ".jsonl").c_str(), "w"))
+			if (FILE* F = std::fopen((std::string(Dir) + "/" + Name + Tail + ".jsonl").c_str(), "w"))
 			{
 				std::fprintf(F, "{\"w\":%.1f}\n%s", static_cast<double>(ScreenW), Dump.c_str());
 				std::fclose(F);

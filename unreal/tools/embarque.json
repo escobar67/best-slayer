@@ -3,7 +3,8 @@
 	"dossier": "Embarque",
 	"fichiers": [
 		{ "racine": "assets", "motifs": ["data/**/*.json"], "vital": true, "pour": "équilibrage, vagues, héros, boss" },
-		{ "racine": "assets", "motifs": ["i18n/fr.po"], "vital": true, "pour": "textes" },
+		{ "racine": "assets", "motifs": ["i18n/fr.po", "i18n/en.po"], "vital": true, "pour": "textes" },
+		{ "racine": "projet", "motifs": ["Data/reglages/i18n/**/*.po"], "vital": true, "pour": "textes ajoutés ou corrigés par Unreal, français et anglais" },
 		{ "racine": "assets", "motifs": ["ui/**/*.png", "ui/**/*.jpg", "ui/**/*.json"], "pour": "images et listes des écrans" },
 		{ "racine": "assets", "motifs": ["models/pvp/prp_fanal.glb"], "pour": "Fanal du Débordement, lu tel quel" },
 		{ "racine": "projet", "motifs": ["Data/*.json"], "vital": true, "pour": "présentation, effets, sons" },
@@ -28,6 +29,7 @@
 		"Private/Net/BSNetFiles.cpp": "dossier des données, puis Saved/",
 		"Private/Arena/BSArenaActor.cpp": "BSGamePaths::Project",
 		"Private/UI/Menus/BSMenuDataLoader.cpp": "BSGamePaths::Asset",
+		"Private/Core/BSLangueLoader.cpp": "BSGamePaths::Asset, BSGamePaths::Project",
 		"Private/UI/Menus/BSMenuWidget.cpp": "BSGamePaths::UiImage",
 		"Private/UI/BSCombatHudWidget.cpp": "dossier donné par ABSCombatHud (ui/v3)",
 		"Private/UI/BSHudPaint.cpp": "BSGamePaths::Project (Fonts/)",
@@ -36,7 +38,6 @@
 		"Private/Core/BSSaveDiskEngine.cpp": "disque des sauvegardes",
 		"Public/Core/BSSaveDiskEngine.h": "disque des sauvegardes",
 		"Private/Core/BSSettingsStore.cpp": "disque des sauvegardes",
-		"Private/Hub/BSForgeSubsystem.cpp": "BSGamePaths::Asset",
 		"Private/Data/BSGameDataLoader.cpp": "chemin donné par l'appelant",
 		"Private/Data/BSBundleGuard.cpp": "manifeste embarqué",
 		"Private/PvP/BSPvpFanalActor.cpp": "BSGamePaths::Asset"

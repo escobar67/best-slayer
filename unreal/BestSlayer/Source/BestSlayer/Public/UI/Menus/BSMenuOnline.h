@@ -274,7 +274,7 @@ private:
 	void BuildFound(TArray<FBSMenuItem>& Out) const;
 	void PaintFound(IBSMenuCanvas& C) const;
 	void JoinFound(const FString& Where);
-	FString DoorNote() const { return FString(TEXT("Son code, comme K7MP-4R2X, ou son adresse IP")); }
+	FString DoorNote() const { return BS_TR("Son code, comme K7MP-4R2X, ou son adresse IP"); }
 	void BuildDoor(TArray<FBSMenuItem>& Out) const;
 	void BuildHero(TArray<FBSMenuItem>& Out) const;
 	void BuildTeam(TArray<FBSMenuItem>& Out) const;

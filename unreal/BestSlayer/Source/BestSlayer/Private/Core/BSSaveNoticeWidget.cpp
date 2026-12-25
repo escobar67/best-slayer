@@ -1,4 +1,5 @@
 #include "Core/BSSaveNoticeWidget.h"
+#include "Core/BSLangue.h"
 
 #include "Core/BSProfileSubsystem.h"
 #include "Core/BSSettingsSubsystem.h"
@@ -72,7 +73,7 @@ int32 UBSSaveNoticeWidget::NativePaint(const FPaintArgs& Args, const FGeometry& 
 		Ring(OutDrawElements, Layer, AllottedGeometry, Center, IconRadius * S, 0.f, UE_TWO_PI, 2.f * S, WithAlpha(Palette::TextDim, 0.35f * A));
 		Ring(OutDrawElements, Layer + 1, AllottedGeometry, Center, IconRadius * S, Turn, UE_PI * 0.9f, 3.f * S, WithAlpha(Palette::Steel, A));
 		Diamond(OutDrawElements, Layer + 1, AllottedGeometry, Center, 3.f * S, 0.f, WithAlpha(Palette::Steel, A));
-		const FText Label = FText::FromString(TEXT("Sauvegarde"));
+		const FText Label = FText::FromString(BS_TR("Sauvegarde"));
 		const FVector2f Size = Measure(Label, Body);
 		Text(OutDrawElements, Layer + 1, AllottedGeometry, FVector2f(Center.X - (IconRadius + 10.f) * S - Size.X, Center.Y - Size.Y * 0.5f),
 			Label, Body, WithAlpha(Palette::TextDim, A), 2.f * S);

@@ -1,4 +1,5 @@
 #include "UI/Hud/BSRunHudWidget.h"
+#include "Core/BSLangue.h"
 
 #include "Core/BSHearth.h"
 #include "Core/BSInputBinder.h"
@@ -182,7 +183,15 @@ void UBSRunHudWidget::HandleResourceGained(int32 PlayerSlot, const TArray<FBSRes
 const FBSRunHudStatBook& UBSRunHudWidget::BookOf(const FString& HeroId, const UBSProgressionSubsystem& Progress)
 {
 	const int32 At = BSMenuCatalog::HeroIds().Find(HeroId);
-	if (Book.HeroId() != HeroId && Files.Heroes.IsValidIndex(At))
+	const bool bOtherLangue = BookLangue != BSLangue::Revision();
+	if (bOtherLangue)
+	{
+		// Langue changée en pause : noms du catalogue et libellés de la fiche se relisent
+		BookLangue = BSLangue::Revision();
+		TArray<FString> Unused;
+		BSMenuCatalog::Build(Files, FBSMenuAvailability(), Catalog, Unused);
+	}
+	if ((bOtherLangue || Book.HeroId() != HeroId) && Files.Heroes.IsValidIndex(At))
 	{
 		Book.Load(HeroId, Files.Heroes[At], Progress.GetData().Stats, Progress.GetData().Xp.PickupRadiusM, Catalog.Texts);
 		// Les cartes que ce héros peut recevoir ici, et rien d'autre, avant la première offre
@@ -258,7 +267,7 @@ void UBSRunHudWidget::WatchReserve(const ABSMatchDirector& D, const ABSMatchPlay
 	if ((bAsked || bAfterFall || Beat == FBSRunFirstOffers::EBeat::Open) && Progress.OpenReserve()) { bOpenOwed = false; }
 	if (Beat == FBSRunFirstOffers::EBeat::Explain)
 	{
-		if (ABSMatchDirector* Teller = PC.FindDirector()) { Teller->Announce(TEXT("Ta réserve"), BSTutorial::ReservePhrase(PC.IsOnGamepad()), FLinearColor(0.83f, 0.7f, 0.42f)); }
+		if (ABSMatchDirector* Teller = PC.FindDirector()) { Teller->Announce(BS_N("Ta réserve"), BSTutorial::ReservePhrase(PC.IsOnGamepad()), FLinearColor(0.83f, 0.7f, 0.42f)); }
 		if (UBSProfileSubsystem* Kept = UBSProfileSubsystem::Get()) { Kept->GetStore().MarkGuideSeen("cartes"); }
 	}
 }

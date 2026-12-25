@@ -394,6 +394,7 @@
    "epreuve": 2
   },
   "sang_chaud": {
+   "desc": "Chaque élimination te soigne de 2 % ; dégâts subis ×1,5.",
    "pese_sur": [
     "peau"
    ]

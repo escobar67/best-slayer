@@ -1,5 +1,7 @@
 #include "PvP/BSPvpHud.h"
 
+#include "Core/BSLangue.h"
+
 #include "Progression/BSPvpCards.h"
 
 namespace BSPvpHudImpl
@@ -750,7 +752,7 @@ void FBSPvpHud::OnEvent(const FBSPvpEvent& E, const FBSPvpMatch& Match, const FB
 		Had->Count = FMath::Max(E.Count, 1);
 		if (!E.bOn && Frame.Cards && !Frame.Cards->AnswerTo(E.Kind).IsEmpty())
 		{
-			Feed.Push(TEXT("item"), Frame.Cards->AnswerTo(E.Kind), NameOf(Frame, E.Slot) + FString(TEXT(" a pris : ")) + Frame.Cards->NameOf(E.Kind) + FString(TEXT(" · ")) + Frame.FoeItemsKey + FString(TEXT(" : la liste")), EBSPvpTone::Enemy);
+			Feed.Push(TEXT("item"), BSLangue::Show(Frame.Cards->AnswerTo(E.Kind)), BS_SAY("%s a pris : %s · %s : la liste", NameOf(Frame, E.Slot), BSLangue::Show(Frame.Cards->NameOf(E.Kind)), Frame.FoeItemsKey), EBSPvpTone::Enemy);
 		}
 		break;
 	}
@@ -758,10 +760,10 @@ void FBSPvpHud::OnEvent(const FBSPvpEvent& E, const FBSPvpMatch& Match, const FB
 	{
 		const FString Who = NameOf(Frame, E.Slot);
 		if (E.bOn || E.Id != Slot || Slot <= 0) { break; }
-		if (E.Text == TEXT("slow")) { Feed.Push(TEXT("item_hit"), Who + FString(TEXT(" t’alourdit")), FString(), EBSPvpTone::Enemy); }
-		else if (E.Text == TEXT("cut")) { Feed.Push(TEXT("item_hit"), Who + FString(TEXT(" fend ton armure")), FString(), EBSPvpTone::Enemy); }
-		else if (E.Text == TEXT("reap")) { Feed.Push(TEXT("item_hit"), FString(TEXT("Coup de grâce de ")) + Who, FString(), EBSPvpTone::Enemy); }
-		else if (E.Text == TEXT("broken") && !bMine) { Feed.Push(TEXT("item_hit"), TEXT("Écorce cassée : frappe fort"), FString(), EBSPvpTone::Ally); }
+		if (E.Text == TEXT("slow")) { Feed.Push(TEXT("item_hit"), BS_SAY("%s t’alourdit", Who), FString(), EBSPvpTone::Enemy); }
+		else if (E.Text == TEXT("cut")) { Feed.Push(TEXT("item_hit"), BS_SAY("%s fend ton armure", Who), FString(), EBSPvpTone::Enemy); }
+		else if (E.Text == TEXT("reap")) { Feed.Push(TEXT("item_hit"), BS_SAY("Coup de grâce de %s", Who), FString(), EBSPvpTone::Enemy); }
+		else if (E.Text == TEXT("broken") && !bMine) { Feed.Push(TEXT("item_hit"), BS_TR("Écorce cassée : frappe fort"), FString(), EBSPvpTone::Ally); }
 		break;
 	}
 	case EBSPvpEventType::Decided:
@@ -929,8 +931,8 @@ void FBSPvpHud::UpdateFoeItems(float Dt, const FBSPvpMatch& Match, const FBSPvpH
 		Ids.Add(T.Id);
 		FFoeItem& Line = FoeItems.AddDefaulted_GetRef();
 		Line.Who = Who;
-		Line.Name = Frame.Cards->NameOf(T.Id);
-		Line.Answer = Frame.Cards->AnswerTo(T.Id);
+		Line.Name = BSLangue::ShowKept(Frame.Cards->NameOf(T.Id));
+		Line.Answer = BSLangue::ShowKept(Frame.Cards->AnswerTo(T.Id));
 		Line.Emblem = Frame.Cards->EmblemOf(T.Id);
 	}
 }
@@ -1270,10 +1272,10 @@ namespace BSPvpHudViewImpl
 		const FBSMenuRect R = BSPvpHudView::FoeItemsRect(C.Width(), H);
 		BSPvpDraw::Plate(C, R, 10.f, Pal, 1.f, &H.Enemy);
 		BSPvpDraw::TeamShape(C, false, FBSMenuRect{R.X + FoePad, R.Y + 14.f, 20.f, 22.f}, H.Enemy);
-		C.Text(R.X + FoePad + 32.f, R.Y + 9.f, TEXT("Objets adverses"), TitleFont, 26.f, Pal.Ink);
+		C.Text(R.X + FoePad + 32.f, R.Y + 9.f, BS_TR("Objets adverses"), TitleFont, 26.f, Pal.Ink);
 		if (H.FoeItems.Num() == 0)
 		{
-			C.Text(R.X + FoePad, R.Y + FoeHeadH + 6.f, TEXT("Aucun objet spécial en face pour l’instant."), Tech, 20.f, Pal.Ink.WithA(0.85f));
+			C.Text(R.X + FoePad, R.Y + FoeHeadH + 6.f, BS_TR("Aucun objet spécial en face pour l’instant."), Tech, 20.f, Pal.Ink.WithA(0.85f));
 			return;
 		}
 		for (int32 I = 0; I < H.FoeItems.Num(); ++I)

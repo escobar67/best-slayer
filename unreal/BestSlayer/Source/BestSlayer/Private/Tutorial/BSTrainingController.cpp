@@ -3,6 +3,7 @@
 #include "Arena/BSArenaStage.h"
 #include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
+#include "Core/BSLangue.h"
 #include "Core/BSInputBinder.h"
 #include "Core/BSSettingsSubsystem.h"
 #include "Blueprint/UserWidget.h"
@@ -53,8 +54,9 @@ ABSTrainingController::ABSTrainingController()
 	bShouldPerformFullTickWhenPaused = true;
 }
 
-bool ABSTrainingController::Attach(ABSTrainingStage* InStage)
+bool ABSTrainingController::ReadCatalog()
 {
+	CatalogLangue = BSLangue::Revision();
 	FBSMenuFiles Files;
 	TArray<FString> Errors;
 	const bool bFiles = BSMenuDataLoader::LoadFiles(Files, Errors);
@@ -63,7 +65,12 @@ bool ABSTrainingController::Attach(ABSTrainingStage* InStage)
 	{
 		UE_LOG(LogBestSlayer, Error, TEXT("Entraînement : %s"), *Error);
 	}
-	if (!bOk)
+	return bOk;
+}
+
+bool ABSTrainingController::Attach(ABSTrainingStage* InStage)
+{
+	if (!ReadCatalog())
 	{
 		return false;
 	}
@@ -294,6 +301,7 @@ void ABSTrainingController::WatchOptions()
 	// Options refermées : elles ont rendu la souris au jeu, la pause la reprend avec les nouveaux réglages
 	bOptions = false;
 	ApplySettings();
+	if (CatalogLangue != BSLangue::Revision()) { ReadCatalog(); }
 	Screen->Env.bReduceMotion = Settings.bReduceMotion;
 	Screen->Env.bPhotosensitive = Settings.bPhotosensitive;
 	ScreenWidget->SetScreen(Screen);

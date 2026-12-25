@@ -1,4 +1,5 @@
 #include "UI/BSHudReading.h"
+#include "Core/BSLangue.h"
 
 #include "Audio/BSAudioSubsystem.h"
 #include "Bosses/BSBossBase.h"
@@ -111,14 +112,14 @@ void FBSHudReading::Hear(const FBSBannerState& Banner)
 	New.LifeS = 2.2f;
 	switch (Banner.Kind)
 	{
-	case EBSBannerKind::WaveStart: New.Title = FString::Printf(TEXT("VAGUE %d"), Banner.Wave); break;
+	case EBSBannerKind::WaveStart: New.Title = BS_SAY("VAGUE %d", Banner.Wave); break;
 	case EBSBannerKind::LastWave:
-		New.Title = FString::Printf(TEXT("VAGUE %d"), Banner.Wave);
-		New.Sub = TEXT("Dernière vague avant le boss !");
+		New.Title = BS_SAY("VAGUE %d", Banner.Wave);
+		New.Sub = BS_TR("Dernière vague avant le boss !");
 		break;
 	case EBSBannerKind::BossPhase:
 		New.Kind = EBSAnnounce::Phase;
-		New.Title = FString::Printf(TEXT("PHASE %s"), FBSBossBarModel::Roman(Banner.Wave));
+		New.Title = BS_SAY("PHASE %s", FBSBossBarModel::Roman(Banner.Wave));
 		// sans le nom du boss : il est écrit juste au-dessus, sur sa barre
 		break;
 	default: return; // l'arrivée d'un boss a sa carte-titre, la fin de partie son écran

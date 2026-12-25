@@ -22,6 +22,7 @@
 #include "UI/Menus/BSMenuDraw.h"
 #include "UI/Menus/BSTextFit.h"
 
+#include "BSLangueProbe.h"
 #if defined(BS_CLOUD_TESTS)
 #include "BSItemsJsonFixture.h"
 #include "BSMenuFixture.h"
@@ -41,6 +42,9 @@ namespace BSRunHudTestUtil
 	{
 	public:
 		explicit FRecorder(float InWidth = 1920.f) : ScreenW(InWidth) {}
+#if defined(BS_CLOUD_TESTS)
+		virtual ~FRecorder() override { BSLangueProbe::Judge(Lines, ScreenW); }
+#endif
 		struct FLine
 		{
 			FString Text;
@@ -103,11 +107,12 @@ namespace BSRunHudTestUtil
 		void Save(const char* Name) const
 		{
 			const char* Dir = std::getenv("BS_MENU_DUMP");
-			if (Dir == nullptr)
+			const char* Tail = BSLangueProbe::DumpTail();
+			if (Dir == nullptr || Tail == nullptr)
 			{
 				return;
 			}
-			if (FILE* F = std::fopen((std::string(Dir) + "/" + Name + ".jsonl").c_str(), "w"))
+			if (FILE* F = std::fopen((std::string(Dir) + "/" + Name + Tail + ".jsonl").c_str(), "w"))
 			{
 				std::fprintf(F, "{\"w\":%.1f}\n%s", static_cast<double>(ScreenW), Dump.c_str());
 				std::fclose(F);
@@ -344,8 +349,15 @@ namespace BSRunHudTestUtil
 	inline bool& Tuned() { static bool bOn = false; return bOn; }
 	inline const FWorld& World()
 	{
-		static const FWorld W;
-		static const FWorld WithTuning(true);
+		static FWorld W;
+		static FWorld WithTuning(true);
+		static int32 Read = BSLangue::Revision();
+		if (Read != BSLangue::Revision()) // relu quand la langue change
+		{
+			Read = BSLangue::Revision();
+			W = FWorld();
+			WithTuning = FWorld(true);
+		}
 		return Tuned() ? WithTuning : W;
 	}
 
@@ -383,9 +395,9 @@ namespace BSRunHudTestUtil
 	{
 		FBSOfferCard C;
 		C.Id = D.Id;
-		C.Name = D.Name;
+		C.Name = BSLangue::Tr(D.Name); // comme FBSRunProgression
 		C.Rarity = BSOfferMath::RarityFromId(D.Rarity);
-		C.EffectLines.Add(D.Description);
+		C.EffectLines.Add(BSLangue::ShowLines(D.Description));
 		C.KitPiece = D.Kit;
 		C.bHeroAugment = D.IsKitItem();
 		C.Owned = Owned;
@@ -664,6 +676,37 @@ BS_TEST(FBSRunHudBoardTest, "BestSlayer.Interface.HudAnimates")
 	BS_PASS;
 }
 
+#ifdef BS_CLOUD_TESTS
+BS_TEST(FBSRunHudLangueTest, "BestSlayer.Interface.HudWithoutLookups")
+{
+	using namespace BSRunHudTestUtil;
+	if (BSCloud::Muted()) { return; } // rejeu en anglais : la langue y est déjà tenue
+	const BSLangueProbe::FTongue English(EBSLangue::En);
+	FPlay P(TEXT("fantassin"), Build());
+	FBSRunHudBoard B;
+	B.Configure(FBSRunHudTuning(), World().Menu.Texts);
+	const FBSRunHudView V = HudView(P);
+	FBSRunHudVitals Life;
+	Life.Current = Life.Max = 180;
+	const TArray<FBSRunHudSlot> Kit = Slots(TEXT("fantassin"));
+	B.Update(V, 0.016f);
+	B.PushItem(V.Items[0]);
+	const auto Frame = [&]()
+	{
+		FRecorder C;
+		B.Paint(C, 1.f, 1.f);
+		BSRunHudGauges::PaintVitals(C, FBSRunHudGaugeLayout(), Life, 1.f, 1.f);
+		BSRunHudGauges::PaintSlots(C, FBSRunHudGaugeLayout(), Kit, FBSRunHudCrescents(), 1.f, 1.f);
+		C.Lines.Reset(); // déjà jugé par ScreensDrawClean
+	};
+	Frame();
+	const int32 Seen = BSLangue::State().Lookups;
+	for (int32 I = 0; I < 30; ++I) { B.Update(V, 0.016f); Frame(); }
+	BS_EQ("HUD anglais redessiné sans une recherche", BSLangue::State().Lookups, Seen);
+	BS_PASS;
+}
+#endif
+
 BS_TEST(FBSRunHudReadableTest, "BestSlayer.Interface.HealthNumberReadable")
 {
 	// Contraste WCAG du chiffre sur sa plaque à 82 %, au pire devant un décor blanc : la barre n'est jamais dessous (U01)
@@ -891,14 +934,14 @@ BS_TEST(FBSRunHudSignalsTest, "BestSlayer.Interface.TeamSignals")
 			// Aperçu : barre, annonce et viseur au gabarit du HUD de combat
 			FRecorder C(W);
 			const float Mid = W * 0.5f;
-			C.Text(Mid, 60.f, FString(TEXT("Le Contremaître")), BSMenuDraw::Title(30.f).Aligned(EBSMenuAlign::Center));
+			C.Text(Mid, 60.f, BS_TR("Le Contremaître"), BSMenuDraw::Title(30.f).Aligned(EBSMenuAlign::Center));
 			C.Text(Mid - 347.f, 88.f, FString(TEXT("PHASE II")), BSMenuDraw::Label(18.f, BSMenuTint::Soft));
 			C.Box({Mid - 360.f, 100.f, 720.f, 26.f}, FBSMenuColor{0.05f, 0.03f, 0.03f, 0.95f});
 			C.Box({Mid - 357.f, 103.f, 470.f, 20.f}, FBSMenuColor{0.55f, 0.1f, 0.08f, 1.f});
 			C.Box({Mid - 110.f, 146.f, 220.f, 8.f}, FBSMenuColor{0.85f, 0.8f, 0.68f, 0.8f});
 			C.Box({Mid - 380.f, 174.f, 760.f, 116.f}, BSMenuTint::InkGround.WithA(0.6f));
 			C.Text(Mid, 228.f, FString(TEXT("PHASE II")), BSMenuDraw::Title(44.f, BSMenuTint::Copper).Aligned(EBSMenuAlign::Center));
-			C.Text(Mid, 268.f, FString(TEXT("Le Contremaître")), BSMenuDraw::Body(20.f).Aligned(EBSMenuAlign::Center));
+			C.Text(Mid, 268.f, BS_TR("Le Contremaître"), BSMenuDraw::Body(20.f).Aligned(EBSMenuAlign::Center));
 			C.Box({Mid - 2.f, 538.f, 4.f, 4.f}, BSMenuTint::Ink);
 			BSRunHudSignals::PaintSpots(C, Spots, Four, T, World().Menu.PlayerColors, Busy, 1.f, false);
 			C.Save(W < 1500.f ? "hud_signaux_boss_4_3" : (W > 2000.f ? "hud_signaux_boss_21_9" : "hud_signaux_boss"));
@@ -1065,7 +1108,7 @@ BS_TEST(FBSRunHudScreensTest, "BestSlayer.Interface.ScreensDrawClean")
 			F.Health = 0.9f - 0.2f * static_cast<float>(I);
 			F.Near = 1.f - 0.15f * static_cast<float>(I);
 			F.bElite = I == 1;
-			F.Title = F.bElite ? FString(TEXT("RAPIDE · BLINDÉ")) : FString();
+			F.Title = F.bElite ? BSLangue::Upper(BS_TR("Rapide") + TEXT(" · ") + BS_TR("Blindé")) : FString();
 			F.Tint = FBSMenuColor::Hex(0x6FB8FFu);
 			V.Foes.Add(F);
 		}
@@ -1120,7 +1163,7 @@ BS_TEST(FBSRunHudScreensTest, "BestSlayer.Interface.ScreensDrawClean")
 		for (int32 I = 0; I < 3 && I < World().Data.Mutators.Mutators.Num(); ++I)
 		{
 			const FBSMutatorDef& M = World().Data.Mutators.Mutators[I];
-			FBSRunHudMutator Line{M.Label, M.Description};
+			FBSRunHudMutator Line{BSLangue::Tr(M.Label), BSLangue::Tr(M.Description)};
 			Line.Emblem = BSCardArt::Mutator(World().Art, M.Id);
 			S.Mutators.Add(Line);
 		}
@@ -1150,9 +1193,9 @@ BS_TEST(FBSRunHudScreensTest, "BestSlayer.Interface.ScreensDrawClean")
 		{
 			FBSRunHudStatRow More;
 			for (const FBSRunHudStatRow& R : S.Stats) { if (R.Group == EBSRunHudStatGroup::Defense && R.bChanged) { More = R; } }
-			More.Label = TEXT("Armure par la garde");
+			More.Label = BS_SAMPLE("Armure par la garde", "Guard armor");
 			S.Stats.Add(More);
-			const FBSRunHudMutator Second{TEXT("Bourreau"), S.Forms[0].Effect, S.Forms[0].Color};
+			const FBSRunHudMutator Second{BS_TR("Bourreau"), S.Forms[0].Effect, S.Forms[0].Color};
 			S.Forms.Add(Second);
 		}
 		BS_EQ("six ressources", S.Resources.Num(), 6);
@@ -1224,7 +1267,7 @@ BS_TEST(FBSRunHudScreensTest, "BestSlayer.Interface.ScreensDrawClean")
 		FRecorder Off;
 		BSRunHudGauges::PaintSlots(Off, FBSRunHudGaugeLayout(), Kit, FBSRunHudCrescents(), 1.f, 1.f);
 		BS_FALSE("éteint", Off.HasText(TEXT("Rappeler la lame")));
-		Kit[1].Again = TEXT("Rappeler la lame");
+		Kit[1].Again = BS_TR("Rappeler la lame");
 		Kit[1].AgainShare = -1.f;
 		FRecorder On;
 		BSRunHudGauges::PaintSlots(On, FBSRunHudGaugeLayout(), Kit, FBSRunHudCrescents(), 1.f, 1.f);
@@ -1253,7 +1296,7 @@ BS_TEST(FBSRunHudScreensTest, "BestSlayer.Interface.ScreensDrawClean")
 		}
 		else
 		{
-			Kit[1].Again = TEXT("Lancer les remparts");
+			Kit[1].Again = BS_TR("Lancer les remparts");
 			Kit[1].AgainS = 0.94f;
 			Kit[1].AgainShare = 0.7f;
 		}
@@ -1364,7 +1407,7 @@ BS_TEST(FBSRunHudKeysTest, "BestSlayer.Interface.FirstMatchKeys")
 		BS_EQ("sept gestes", V.Keys.Num(), 7);
 		// Unreal en ajoute un, le verrouillage de cible (reglages/tutorial.json) : le panneau doit le loger aussi
 		FBSRunHudKeyRow Lock;
-		Lock.Label = TEXT("Fixer une cible");
+		Lock.Label = BS_TR("Fixer une cible");
 		Lock.Keys.Add(TEXT("A"));
 		V.Keys.Add(Lock);
 		B.Update(V, 0.1f);
@@ -1506,14 +1549,14 @@ BS_TEST(FBSRunHudStallTest, "BestSlayer.Interface.MerchantStall")
 		const FBSItemDef* D = World().Data.Items.Find(Ids[I]);
 		BS_TRUE("objet connu", D != nullptr);
 		FBSMerchantRow R;
-		R.Name = D->Name;
+		R.Name = BSLangue::Tr(D->Name); // comme BSMerchantStage
 		R.Rarity = D->Rarity;
-		R.Description = D->Description;
+		R.Description = BSLangue::ShowLines(D->Description);
 		R.Emblem = BSRunHudFill::Item(*D, 1, World().Art).Emblem;
 		R.Price = I == 0 ? 45 : (I == 1 ? 260 : 80);
 		R.Discount = I == 0 ? 0.45 : 0.0;
-		R.Curse = I == 2 ? FString(TEXT("−15 % de points de vie maximum")) : FString();
-		R.Pitch = TEXT("Tombé d'un convoi. Presque pas servi.");
+		R.Curse = I == 2 ? FString(TEXT("−20 PV max")) : FString();
+		R.Pitch = TEXT("Tombé d'un convoi. Personne n'a rien vu.");
 		V.Rows.Add(R);
 	}
 	for (const float W : {1440.f, 1920.f, 2520.f})
@@ -1646,7 +1689,7 @@ BS_TEST(FBSRunHudScenesTest, "BestSlayer.Interface.ScenesStayClear")
 						F.Near = Heads[I][2];
 						F.Health = 0.35f + 0.08f * static_cast<float>(I);
 						F.bElite = I == 1;
-						F.Title = F.bElite ? FString(TEXT("RAPIDE · BLINDÉ")) : FString();
+						F.Title = F.bElite ? BSLangue::Upper(BS_TR("Rapide") + TEXT(" · ") + BS_TR("Blindé")) : FString();
 						F.Tint = FBSMenuColor::Hex(0x6FB8FFu);
 						V.Foes.Add(F);
 					}
@@ -1686,15 +1729,15 @@ BS_TEST(FBSRunHudScenesTest, "BestSlayer.Interface.ScenesStayClear")
 				FBSRunHudNewsQueue Queue;
 				FBSRunHudNews News;
 				News.Kind = bBoss ? EBSAnnounce::Line : EBSAnnounce::Wave;
-				News.Title = bBoss ? TEXT("« Tu esquives toujours à gauche. »") : TEXT("VAGUE 7");
-				News.Sub = bBoss ? TEXT("") : TEXT("Dernière vague avant le boss !");
+				News.Title = bBoss ? BS_SAMPLE("« Tu esquives toujours à gauche. »", "“You always dodge left.”") : BS_SAY("VAGUE %d", 7);
+				News.Sub = bBoss ? FString() : BS_TR("Dernière vague avant le boss !");
 				News.Color = BSMenuTint::Ink;
 				Queue.Say(News);
 				Queue.Update(false, 0.f);
 				Queue.Update(false, 0.7f);
 
 				FBSRunHudCaptions Caps;
-				Caps.Load(TArray<FBSRunHudCaptions::FWord>{{TEXT("a"), bBoss ? TEXT("Le Contremaître charge") : TEXT("Une mèche brûle"), 3}, {TEXT("b"), TEXT("Un tir part"), 1}});
+				Caps.Load(TArray<FBSRunHudCaptions::FWord>{{TEXT("a"), bBoss ? BS_TR("Le Contremaître charge") : BS_TR("Une mèche brûle"), 3}, {TEXT("b"), BS_TR("Un tir part"), 1}});
 				Caps.Hear(TEXT("a"), bBoss ? FVector(800.0, 0.0, 0.0) : FVector(-100.0, -600.0, 0.0), true);
 				if (!bBoss) { Caps.Hear(TEXT("b"), FVector(-700.0, 100.0, 0.0), true); }
 				Caps.Update(0.4f);
@@ -1725,6 +1768,8 @@ BS_TEST(FBSRunHudScenesTest, "BestSlayer.Interface.ScenesStayClear")
 				{
 					FBSRunHudNews Met;
 					if (bBoss || !BSBestiaryLines::Line(Kind, Met.Title, Met.Sub)) { continue; }
+					Met.Title = BSLangue::Tr(Met.Title);
+					Met.Sub = BSLangue::Tr(Met.Sub);
 					Met.Color = BSMenuTint::Ink;
 					FBSRunHudNewsQueue One;
 					One.Say(Met);
@@ -1849,7 +1894,7 @@ BS_TEST(FBSRunHudLessonSlotTest, "BestSlayer.Interface.LessonWordUnderItsKey")
 			// Des touches écrites, pour retrouver leur place
 			const TCHAR* Names[] = {TEXT("F"), TEXT("G"), TEXT("H")};
 			for (int32 I = 0; I < 3; ++I) { Kit[I].Key = Names[I]; }
-			Kit[Asked].Again = TEXT("Dash");
+			Kit[Asked].Again = BS_TR("Dash");
 			Kit[Asked].AgainShare = -1.f;
 			Kit[Asked].bLesson = true;
 			FRecorder C;
@@ -1979,7 +2024,7 @@ BS_TEST(FBSRunHudKeySheetTest, "BestSlayer.Interface.KeySheet")
 	using namespace BSRunHudTestUtil;
 	const TArray<FString> Desk = {TEXT("Clic gauche"), TEXT("Clic droit"), TEXT("Molette ↑"), TEXT("Souris 4"), TEXT("Maj"), TEXT("Espace"), TEXT("Tab"), TEXT("Échap"), TEXT("E"), TEXT("F"), TEXT("←"), TEXT("→")};
 	const TArray<FString> Pad = {TEXT("A"), TEXT("B"), TEXT("X"), TEXT("Y"), TEXT("LB"), TEXT("RB"), TEXT("LT"), TEXT("RT"), TEXT("Stick G"), TEXT("R3"), TEXT("Croix ↑"), TEXT("Croix →"), TEXT("Vue"), TEXT("Start")};
-	const TCHAR* const Titles[] = {TEXT("Clavier et souris"), TEXT("Xbox"), TEXT("PlayStation"), TEXT("Switch")};
+	const FString Titles[] = {BS_SAMPLE("Clavier et souris", "Keyboard and mouse"), BS_SAMPLE("Xbox"), BS_SAMPLE("PlayStation"), BS_SAMPLE("Switch")};
 	const FBSComfort Was = BSComfort::Get();
 	FRecorder C(1920.f);
 	C.Box({0.f, 0.f, 1920.f, 1080.f}, FBSMenuColor{0.045f, 0.055f, 0.07f, 1.f});

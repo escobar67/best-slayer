@@ -21,6 +21,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Progression/BSGameRng.h"
 #include "Vfx/BSVfxWorld.h"
+#include "Core/BSLangue.h"
 
 namespace BSEliteBonds
 {
@@ -120,11 +121,11 @@ void UBSEliteComponent::BuildLabel(float HeadCm)
 	{
 		return;
 	}
-	LabelText = Tables.Affixes.LabelOf(Worn.First);
+	LabelText = BSLangue::Tr(Tables.Affixes.LabelOf(Worn.First));
 	if (!Worn.Second.IsEmpty())
 	{
 		LabelText += TEXT(" · ");
-		LabelText += Tables.Affixes.LabelOf(Worn.Second);
+		LabelText += BSLangue::Tr(Tables.Affixes.LabelOf(Worn.Second));
 	}
 	LabelText = FText::FromString(LabelText).ToUpper().ToString(); // majuscules accentuées comprises
 
