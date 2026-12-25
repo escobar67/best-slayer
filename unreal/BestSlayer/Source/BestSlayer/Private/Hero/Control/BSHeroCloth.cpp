@@ -18,6 +18,10 @@ namespace
 	constexpr double ClothEaseS = 0.025;
 	/** Vitesse à laquelle la coupe prend la pose moyenne du buste (1/s) : plus lent qu'une foulée. */
 	constexpr double ClothStance = 1.5;
+	/** Essais pour tenir l'allure `tip_ms` à l'image, du geste entier à la pointe retenue. */
+	constexpr int32 ClothTries = 8;
+	/** Buste qui tournoie : l'étoffe est emmenée à cette allure au plus (rad/s). */
+	constexpr double ClothSpinCap = 14.0;
 	/** Part de vitesse gardée par un point qui frotte le corps ou le sol. */
 	constexpr double ClothRub = 0.9;
 	/** Part d'une poussée du corps qui ne devient pas de la vitesse. */
@@ -142,6 +146,7 @@ void FBSHeroClothConfig::Load(const FBSFlatJson& File, const FString& HeroId)
 	TurnShare = FMath::Clamp(Num(TEXT("turn_share"), TurnShare), 0.f, 1.f);
 	Hold = FMath::Clamp(Num(TEXT("hold"), Hold), 0.f, 1.f);
 	Fan = FMath::Max(Num(TEXT("fan"), Fan), 0.f);
+	TipMs = FMath::Max(Num(TEXT("tip_ms"), TipMs), 1.f);
 	TeleportM = Num(TEXT("teleport_m"), TeleportM);
 	WhipClips = File.Texts(Root + TEXT(".whip_clips"));
 	const FString CollidersKey = Root + TEXT(".colliders");
@@ -520,6 +525,11 @@ void FBSHeroCloth::Constrain()
 				X[I + 1] = X[I] + Bound(Chain, J, Dir) * Chain.Joints[J].LengthM;
 			}
 		}
+		// Aucun point ne file plus vite que `tip_ms` ; l'attache, elle, suit toujours l'épaule
+		for (const FChain& Chain : Chains)
+		{
+			for (int32 I = Chain.First + 1; I <= Chain.First + Chain.Joints.Num(); ++I) { X[I] = Old[I] + ClothCap(X[I] - Old[I], static_cast<double>(Config.TipMs) * StepS); }
+		}
 		// Le corps passe en dernier : aucun réglage ne fait entrer l'étoffe dedans
 		Before = X;
 		for (const FChain& Chain : Chains) { Settle(Chain, X, Ground); }
@@ -656,7 +666,8 @@ double FBSHeroCloth::Face(const FBSPoseBone& World, double Seconds)
 	// L'écart à cette pose se referme, puis le buste reprend ce qui dépasse
 	double Off = bStarted ? Home + (Between(Right, Was) - Home) * std::exp(-ClothRecentre * Seconds) : Home;
 	const double Lead = std::atan2(std::sin(Twist - Off), std::cos(Twist - Off));
-	Off += Lead - FMath::Clamp(Lead, -ClothFreeYaw, ClothFreeYaw);
+	const double Pull = Lead - FMath::Clamp(Lead, -ClothFreeYaw, ClothFreeYaw);
+	Off += bStarted ? FMath::Clamp(Pull, -ClothSpinCap * Seconds, ClothSpinCap * Seconds) : Pull;
 	Side = ClothSpin(Right, std::cos(Off), std::sin(Off));
 	Heading = FBSPoseQuat::AroundAxis(FVector(0.0, 0.0, 1.0), Off) * World.Rot;
 	return bStarted ? Between(Was, Side) : 0.0;
@@ -685,12 +696,12 @@ void FBSHeroCloth::Tick(float Dt, const FBSPoseBone& World, const FBSClothWind& 
 	if (bFresh)
 	{
 		Start(Locals, Wind);
-		Write(1.0, World, Locals);
+		Write(1.0, 0.0, World, Locals);
 		return;
 	}
 	if (FrameS <= 0.0)
 	{
-		Write(1.0, World, Locals);
+		Write(1.0, 0.0, World, Locals);
 		return;
 	}
 	SpinStep = Turned * (std::abs(Turned) > ClothSnapTurn ? 1.0 : static_cast<double>(Config.TurnShare)) * StepS / FrameS;
@@ -703,28 +714,38 @@ void FBSHeroCloth::Tick(float Dt, const FBSPoseBone& World, const FBSClothWind& 
 		DebtS -= StepS;
 		Step(FMath::Clamp((From + StepS * Done) / FrameS, 0.0, 1.0), Wind, bWhip);
 	}
-	Write(DebtS / StepS, World, Locals);
+	Write(DebtS / StepS, std::abs(Turned) > ClothSnapTurn ? 0.0 : static_cast<double>(Config.TipMs) * FrameS, World, Locals);
 }
 
-void FBSHeroCloth::Write(double Blend, const FBSPoseBone& World, TArray<FBSPoseBone>& Locals)
+void FBSHeroCloth::Write(double Blend, double ReachM, const FBSPoseBone& World, TArray<FBSPoseBone>& Locals)
 {
-	// Entre deux pas, le corps montré a de l'avance sur l'étoffe : elle est reposée à son attache et sortie de ce corps-là
-	for (const FChain& Chain : Chains)
-	{
-		Seen[Chain.First] = Chain.AnchorB;
-		for (int32 J = 0; J < Chain.Joints.Num(); ++J)
-		{
-			const int32 I = Chain.First + J;
-			const FVector To = ClothMix(Old[I + 1], X[I + 1], Blend) - ClothMix(Old[I], X[I], Blend);
-			Seen[I + 1] = Seen[I] + To.GetSafeNormal() * Chain.Joints[J].LengthM;
-		}
-	}
+	Before = Seen;
 	for (FCapsule& C : Capsules)
 	{
 		C.NowA = C.EndA;
 		C.NowB = C.EndB;
 	}
-	for (const FChain& Chain : Chains) { Settle(Chain, Seen, FloorZ + static_cast<double>(Config.ThicknessM)); }
+	for (const FChain& Chain : Chains)
+	{
+		// Entre deux pas, le corps montré a de l'avance sur l'étoffe : elle est reposée à son attache et sortie de ce corps-là
+		// Un geste coupé net ne fait pas sauter la pointe d'une image à l'autre : elle le rattrape, sans traverser le corps
+		for (int32 Try = 0; Try <= ClothTries; ++Try)
+		{
+			const double Share = 1.0 - static_cast<double>(Try) / static_cast<double>(ClothTries);
+			double Farthest = 0.0;
+			Seen[Chain.First] = Chain.AnchorB;
+			for (int32 J = 0; J < Chain.Joints.Num(); ++J)
+			{
+				const int32 I = Chain.First + J;
+				const FVector Goal = (ClothMix(Old[I + 1], X[I + 1], Blend) - ClothMix(Old[I], X[I], Blend)).GetSafeNormal();
+				const FVector Near = (Before[I + 1] - Seen[I]).GetSafeNormal();
+				Seen[I + 1] = Seen[I] + (Try == 0 ? Goal : ClothMix(Near, Goal, Share).GetSafeNormal()) * Chain.Joints[J].LengthM;
+			}
+			Settle(Chain, Seen, FloorZ + static_cast<double>(Config.ThicknessM));
+			for (int32 J = 1; J <= Chain.Joints.Num(); ++J) { Farthest = FMath::Max(Farthest, (Seen[Chain.First + J] - Before[Chain.First + J]).Size()); }
+			if (ReachM <= 0.0 || Farthest <= ReachM) { break; }
+		}
+	}
 	for (const FChain& Chain : Chains)
 	{
 		FBSPoseBone Parent = Chain.Parent < 0 ? World : World.Child(Skeleton.Global(Locals, Chain.Parent));

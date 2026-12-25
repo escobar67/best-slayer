@@ -212,7 +212,7 @@ namespace
 		}
 
 		/** Joue un clip : AheadMs = vitesse vers l'avant, TurnDeg = virage (degrés/s), fondu de 0,12 s comme en jeu. */
-		void Go(const TCHAR* Name, double Seconds, double Rate, double AheadMs, double TurnDeg = 0.0)
+		void Go(const TCHAR* Name, double Seconds, double Rate, double AheadMs, double TurnDeg = 0.0, const TFunction<void()>& Each = TFunction<void()>())
 		{
 			const BSHeroClothClips::FClip* Clip = nullptr;
 			for (const BSHeroClothClips::FClip& One : Hero->Clips) { if (FString(One.Name) == Name) { Clip = &One; } }
@@ -232,6 +232,7 @@ namespace
 				Cloth.Tick(static_cast<float>(1.0 / Rate), World, Wind, FString(Name) == TEXT("coup"), true, Pose);
 				Deepest = FMath::Max(Deepest, Cloth.DeepestM());
 				Note();
+				if (Each) { Each(); }
 			}
 		}
 
@@ -271,6 +272,14 @@ namespace
 			for (int32 I = 0; I < Low.Num(); ++I) { Out = FMath::Max(Out, High[I].X - Low[I].X); }
 			return Out;
 		}
+	};
+
+	/** Un geste joué par FClothPlay. */
+	struct FClothMove
+	{
+		const TCHAR* Clip;
+		double Seconds;
+		double AheadMs;
 	};
 
 	const FVector ClothStill(0.0, 0.0, 0.0);
@@ -497,6 +506,36 @@ BS_TEST(FBSHeroClothWideTest, "BestSlayer.HeroCloth.LargeurDeLaCape")
 	}
 	// Les bouts d'os sont en retrait des bords : 27 cm entre eux font plus de 33 cm de tissu (mesuré sur le modèle, cloth-preview)
 	BS_TRUE("27 cm au moins entre les bouts des deux bords", Narrowest > 0.27);
+	BS_PASS;
+}
+
+BS_TEST(FBSHeroClothTipSpeedTest, "BestSlayer.HeroCloth.PasDeSautDePointe")
+{
+	// Chemin le plus long d'un bout, vu du héros, d'une image à la suivante, dans les vrais gestes
+	const auto Leap = [](const TCHAR* Id, double Rate, const TArray<FClothMove>& Moves)
+	{
+		FClothPlay Play(Id);
+		Play.Go(TEXT("repos"), 0.6, Rate, 0.0);
+		TArray<FVector> Was = Play.Tips();
+		double Most = 0.0;
+		for (const FClothMove& Move : Moves)
+		{
+			Play.Go(Move.Clip, Move.Seconds, Rate, Move.AheadMs, 0.0, [&Play, &Was, &Most]
+			{
+				const TArray<FVector> Now = Play.Tips();
+				for (int32 I = 0; I < Now.Num(); ++I) { Most = FMath::Max(Most, (Now[I] - Was[I]).Size()); }
+				Was = Now;
+			});
+		}
+		return Most;
+	};
+	for (const TCHAR* Id : ClothHeroes)
+	{
+		BS_TRUE("coup final : 25 cm au plus par image", Leap(Id, 60.0, {{TEXT("coup"), 0.75, 2.5}, {TEXT("repos"), 0.4, 0.0}}) < 0.25);
+		BS_TRUE("dash et arrêt : 25 cm au plus par image", Leap(Id, 60.0, {{TEXT("course"), 0.4, 7.0}, {TEXT("dash"), 0.2, 20.0}, {TEXT("repos"), 0.4, 0.0}}) < 0.25);
+		BS_TRUE("à 30 images/s : la même allure", Leap(Id, 30.0, {{TEXT("coup"), 0.75, 2.5}, {TEXT("repos"), 0.4, 0.0}}) < 0.5);
+	}
+	BS_TRUE("la robe de Sévère part en course sans bond", Leap(TEXT("severe"), 60.0, {{TEXT("course"), 0.8, 6.5}}) < 0.14);
 	BS_PASS;
 }
 

@@ -77,6 +77,8 @@ struct BESTSLAYER_API FBSHeroClothConfig
 	float Hold = 0.f;
 	/** Largeur en plus à l'ourlet, en part de la coupe : la cape s'ouvre vers le bas. */
 	float Fan = 0.f;
+	/** Allure la plus forte d'un point, vue du héros (m/s) : 14 fait 23 cm par image à 60 images/s, l'œil suit encore. */
+	float TipMs = 14.f;
 	float TeleportM = 2.5f;
 
 	void Load(const FBSFlatJson& File, const FString& HeroId);
@@ -178,7 +180,8 @@ private:
 	/** Déplacement qui sort P du corps ; nul s'il est dehors. */
 	FVector PushOut(const FVector& P, int32 I, int32 J) const;
 	FVector NormalAt(const FChain& Chain, int32 J) const;
-	void Write(double Blend, const FBSPoseBone& World, TArray<FBSPoseBone>& Locals);
+	/** ReachM : chemin le plus long d'un point montré depuis l'image d'avant (m), 0 sans limite. */
+	void Write(double Blend, double ReachM, const FBSPoseBone& World, TArray<FBSPoseBone>& Locals);
 
 	FBSPoseSkeleton Skeleton;
 	FBSPoseFrame Frame;

@@ -5,7 +5,7 @@
 		"chains : points = attaches des os de haut en bas, le dernier est l'ourlet. Deux chaînes qui se suivent sont voisines (tissu tendu entre elles).",
 		"Tissu reconnu par colours (une règle = conditions [r, v, b, min] toutes vraies) dans zones et hors de holes, ou whole_pieces : pièces entières comprises dans zones.",
 		"attach : fondu du corps vers l'étoffe, en os depuis l'attache. reach : distance aux chaînes où le tissu redevient corps (m). bridge : écart de poids à partir duquel un pont soudé au corps est retiré, à l'attache ; bridge_low : plus bas. mend : ces triangles sont rendus au tissu par bandes au lieu d'être retirés. weight_smooth : passes de lissage des poids d'une chaîne à l'autre, plus il y en a, plus les plis bougent en bloc. seam : deux morceaux à moins de cette distance (m) bougent ensemble, même non soudés. crumb_gap : une petite pièce à plus de cette distance (m) de tout le reste est une miette, retirée.",
-		"Simulation : gravity m/s² ; stiffness = rappel vers la coupe d'origine, par os (1/s²) ; damping, drag (air), lift (air pris de face) en 1/s ; ripple = vagues ; inertia = part du mouvement du héros ressentie ; billow = gonflement en montée et en chute ; whip = fouet à l'arrêt du geste sur les clips whip_clips ; echo_s = retard du voile ; hem_weight = poids de l'ourlet ; max_swing_deg = penché le plus grand de toute la chaîne, max_side_deg = part de côté ; side_damping = freinage du va-et-vient de gauche à droite (1/s) ; follow = part du roulis du buste suivie ; turn_share = part d'un virage faite avec le héros, le reste ouvre l'étoffe ; spread = écart toléré entre chaînes voisines ; hold = tenue de la nappe : 1, elle garde la largeur et les plis de sa coupe, face au dos du héros ; fan = largeur en plus vers le bas, en part de la coupe.",
+		"Simulation : gravity m/s² ; stiffness = rappel vers la coupe d'origine, par os (1/s²) ; damping, drag (air), lift (air pris de face) en 1/s ; ripple = vagues ; inertia = part du mouvement du héros ressentie ; billow = gonflement en montée et en chute ; whip = fouet à l'arrêt du geste sur les clips whip_clips ; echo_s = retard du voile ; hem_weight = poids de l'ourlet ; max_swing_deg = penché le plus grand de toute la chaîne, max_side_deg = part de côté ; side_damping = freinage du va-et-vient de gauche à droite (1/s) ; follow = part du roulis du buste suivie ; turn_share = part d'un virage faite avec le héros, le reste ouvre l'étoffe ; spread = écart toléré entre chaînes voisines ; hold = tenue de la nappe : 1, elle garde la largeur et les plis de sa coupe, face au dos du héros ; fan = largeur en plus vers le bas, en part de la coupe ; tip_ms = allure la plus forte d'un bout vu du héros (m/s, 14 par défaut : 23 cm par image à 60 images/s).",
 		"sleeve : manche refaite en miroir du bras droit, là où le modèle est vide sous la cape (os from vers os to, until = part de l'avant-bras couverte, grow = épaisseur, uv = couleur prise dans la texture).",
 		"Changer points, zones ou chaînes demande de relancer prepare-models.ps1 puis import_models.py ; le reste se lit au lancement."
 	],
@@ -222,6 +222,7 @@
 			"side_damping": 5.0,
 			"follow": 0.5,
 			"turn_share": 0.85,
+			"tip_ms": 7.5,
 			"whip_clips": [
 				"kit__combo_3",
 				"kit__charge_release",
