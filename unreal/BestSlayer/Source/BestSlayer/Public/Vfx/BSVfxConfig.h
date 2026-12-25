@@ -47,6 +47,17 @@ struct BESTSLAYER_API FBSVfxBossTuning
 	FLinearColor CraterColor;
 };
 
+/** Corps des coups forts d'un héros (vfx.json > heavy > <héros>) ; valeurs par défaut : rien de plus qu'avant. */
+struct BESTSLAYER_API FBSVfxHeavy
+{
+	/** Largeur des lances, langues et lames des coups forts. */
+	float Girth = 1.f;
+	/** Force du volume bref ajouté au coup fort ; 0 : aucun. */
+	float Body = 0.f;
+	/** Force de la pièce maîtresse de l'ultime ; 0 : aucune. */
+	float Ultimate = 0.f;
+};
+
 /** Dépouille d'un boss qui touche terre, puis récompense (feedback.json > boss_death). */
 struct BESTSLAYER_API FBSVfxCorpseLook
 {
@@ -104,6 +115,7 @@ struct BESTSLAYER_API FBSVfxConfig
 	FBSVfxSheet Fantassin, Severe, Demain9, Breche, Petard, OrbSheet, TankSlam, RamStart, WallCrash, Items, SevereCharge, MatchRift;
 	/** vfx.json > breche_moves : appui du Bond du bélier, bord des remparts en charge. */
 	FBSVfxSheet BrecheMoves;
+	FBSVfxHeavy FantassinHeavy, SevereHeavy, BrecheHeavy, DemainHeavy;
 	/** vfx.json > demain_9 : effets tenus de Demain-9 (BSDemainFx). */
 	FBSVfxSheet DemainHeld;
 

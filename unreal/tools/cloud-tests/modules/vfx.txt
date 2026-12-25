@@ -11,3 +11,4 @@ Private/Vfx/BSDemainFx.cpp
 Private/Vfx/BSVfxFeedback.cpp
 Private/Items/BSItemCueFx.cpp
 Private/Tests/BSVfxTest.cpp
+Private/Tests/BSVfxRankTest.cpp

@@ -445,6 +445,40 @@ float ABSAaaWorld::DangerNear(const UObject* Context)
 	return Near;
 }
 
+TFunction<float(const FVector&)> ABSAaaWorld::DangerGap(const UObject* Context)
+{
+	const ABSAaaWorld* W = Find(Context);
+	if (!W)
+	{
+		return nullptr;
+	}
+	struct FCone { FVector Feet, Fwd; float ReachCm, HalfDeg; };
+	TArray<FBSAaaZoneMark> Marks;
+	TArray<FCone> Cones;
+	for (const FZone& Zone : W->Zones)
+	{
+		Marks.Add(Zone.Mark);
+	}
+	for (TActorIterator<ABSTank> It(W->GetWorld()); It; ++It)
+	{
+		if (It->IsConeShown())
+		{
+			Cones.Add(FCone{It->GetActorLocation(), It->GetActorForwardVector(), It->SlamReachCm(), It->GetSlamHalfAngleDeg()});
+		}
+	}
+	if (Marks.Num() == 0 && Cones.Num() == 0)
+	{
+		return nullptr;
+	}
+	return [Marks, Cones](const FVector& Point)
+	{
+		float Gap = 1.0e6f;
+		for (const FBSAaaZoneMark& Mark : Marks) { Gap = FMath::Min(Gap, Mark.Gap(Point)); }
+		for (const FCone& Cone : Cones) { Gap = FMath::Min(Gap, BSAaaZone::ConeGap(Cone.Feet, Cone.Fwd, Cone.ReachCm, Cone.HalfDeg, Point)); }
+		return Gap;
+	};
+}
+
 bool ABSAaaWorld::IsHitstop(const UObject* Context)
 {
 	const ABSAaaWorld* W = Find(Context);

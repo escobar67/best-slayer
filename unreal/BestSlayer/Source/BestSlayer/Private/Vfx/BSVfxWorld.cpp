@@ -835,6 +835,7 @@ void ABSVfxWorld::ZoneWarn(const AActor* Source, FName DamageType, const FVector
 	if (ABSVfxWorld* W = Find(Source))
 	{
 		const FVector Ground = W->FloorUnder(Center);
+		const FBSVfxTierScope Threat(W->Sim, EBSVfxTier::Danger);
 		W->Begin(Ground, static_cast<float>(Ground.Z), 1, WarnS); // un danger annoncé ne se coupe jamais
 		BSVfxRecipes::ZoneOmen(W->Sim, W->Config, BSVfxRecipes::ZoneKindOf(W->Config, DamageType.ToString()), Ground, RadiusCm, WarnS, BSVfxActor::ActorZone(Source));
 	}
@@ -846,6 +847,7 @@ void ABSVfxWorld::ZoneStrike(const AActor* Source, FName DamageType, const FVect
 	{
 		const FVector Ground = W->FloorUnder(Center);
 		const FBSVfxZoneKind& Kind = BSVfxRecipes::ZoneKindOf(W->Config, DamageType.ToString());
+		const FBSVfxTierScope Threat(W->Sim, EBSVfxTier::Danger);
 		W->Begin(Ground, static_cast<float>(Ground.Z), 1, 0.6f);
 		BSVfxRecipes::ZoneStrike(W->Sim, W->Config, Kind, Ground, RadiusCm);
 		if (bLasting)
@@ -1417,6 +1419,10 @@ void ABSVfxWorld::OnBreche(const FBSBrecheEventInfo& Event)
 	case EBSBrecheEventKind::Wave:
 		BSVfxRecipes::BrecheDisc(Sim, Config, Ground, FVector::DistSquared2D(Feet, HeroFeet()) > 2500.0 ? Feet - HeroFeet() : HeroFacing(), Event.RadiusCm, Event.DurationS,
 			Event.Name == TEXT("citadelle") ? 1.f : FMath::Clamp(Event.RadiusCm / 500.f, 0.3f, 0.9f));
+		if (Event.Name == TEXT("citadelle"))
+		{
+			BSVfxRecipes::BrecheCitadelWalls(Sim, Config, Ground, HeroFacing(), Event.RadiusCm, Event.DurationS);
+		}
 		break;
 	case EBSBrecheEventKind::GuardHit:
 		BSVfxRecipes::BrecheGuardHit(Sim, Config, HeroFeet(), HeroFacing(), Event.bFlag);
@@ -1637,6 +1643,7 @@ void ABSVfxWorld::Tick(float DeltaSeconds)
 	FeedHero(DeltaSeconds);
 	Sim.SetFrozen(ABSAaaWorld::IsHitstop(this));
 	Sim.SetBladeCalm(FMath::FInterpTo(Sim.GetBladeCalm(), ABSAaaWorld::DangerNear(this), DeltaSeconds, 12.f));
+	Sim.SetDangers(ABSAaaWorld::DangerGap(this));
 	Sim.Step(DeltaSeconds);
 
 	if (const ABSVfxWorld* Main = Leader.Get())
@@ -1706,6 +1713,7 @@ void ABSVfxWorld::PushLights()
 		if (L.Now() > 0.01f)
 		{
 			Wanted.Add(L);
+			Wanted.Last().Energy *= Sim.Quiet(L.Tier, L.At);
 		}
 	}
 	Sim.ZoneLights(Wanted);

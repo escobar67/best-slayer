@@ -115,6 +115,8 @@ public:
 	static bool IsHitstop(const UObject* Context);
 	/** Danger annoncé ou installé près du héros, mesuré à sa vraie forme (cône du Tank compris) : 1 à moins de 1 m, 0 au-delà de 2,2 m. Ses lames s'effacent alors devant. */
 	static float DangerNear(const UObject* Context);
+	/** Distance à plat (cm) d'un point au danger annoncé le plus proche ; vide s'il n'y en a aucun (FBSVfxSim::SetDangers). */
+	static TFunction<float(const FVector&)> DangerGap(const UObject* Context);
 
 	void SetPhotosensitive(bool bOn);
 	/** Option « photosensible » : aucune lumière brève à l'impact. */

@@ -193,6 +193,8 @@ namespace BSVfxRecipes
 	BESTSLAYER_API void DemainDive(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, float RadiusCm, bool bOnGround);
 	BESTSLAYER_API void DemainCharge(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, bool bFull);
 	BESTSLAYER_API void DemainMark(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Head);
+	/** Onde de la Citadelle : des pans de rempart jaillissent devant Brèche jusqu'à la portée, tiennent, puis tombent vers l'ennemi. */
+	BESTSLAYER_API void BrecheCitadelWalls(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Center, const FVector& Facing, float RadiusCm, float DurS);
 	BESTSLAYER_API void DemainUltimate(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float RadiusCm);
 
 	// --- Objets (Items/) : couleur de l'effet, `vfx.json > items` ---
