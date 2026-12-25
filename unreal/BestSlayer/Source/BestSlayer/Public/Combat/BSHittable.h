@@ -42,6 +42,8 @@ struct BESTSLAYER_API FBSHitPacket
 	 * « faille »…), pour le code couleur de la présentation. Vide = non précisé (physique, comme avant).
 	 */
 	FName DamageType;
+	/** Numéro de la frappe (FBSKitHit::Blow). La cible ne le lit pas. */
+	int32 Blow = 0;
 	TWeakObjectPtr<AActor> Source;
 };
 

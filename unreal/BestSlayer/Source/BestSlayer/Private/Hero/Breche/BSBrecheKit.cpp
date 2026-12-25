@@ -948,6 +948,7 @@ FBSKitHitResult FBSBrecheKit::KitHit(uint64 Id, const FImpact& Impact, const FVe
 	Hit.Knockback = Impact.Knockback;
 	Hit.From = Origin;
 	Hit.Tag = Impact.Tag;
+	Hit.Blow = Impact.Swing;
 	// `_breche_hit` et `_hit` frappent en « faille » (sans armure) ; Poussée, chute et faille en ligne restent physiques
 	Hit.DamageType = Impact.bPhysical ? TEXT("physique") : TEXT("faille");
 	Hit.bArea = Impact.bArea || Impact.bSkill || Impact.bConvergence || Impact.Tag == TEXT("dash_attack");
@@ -1292,6 +1293,7 @@ void FBSBrecheKit::StartRam(const FBSBrecheTickInput& In)
 			Cue(TEXT("armored_ram"));
 		}
 	}
+	Body.Reflex.RushStarted();
 	FBSBrecheEventData& E = Emit(EBSBrecheEvent::RamStart);
 	E.Dir = Dir;
 	E.bFlag = RamStock > 0.f;
@@ -1315,6 +1317,7 @@ void FBSBrecheKit::RamSegment(const FVector& From, const FVector& To)
 		Impact.Damage = Config.RamDamage * StatOr(TEXT("ram_damage_mult"), 1.f);
 		Impact.Knockback = Config.RamKnockback;
 		Impact.Tag = TEXT("breche_belier");
+		Impact.Swing = Body.Reflex.RushBlow();
 		if (KitHit(Id, Impact, From - Dir * RamOriginBack).Final > 0)
 		{
 			FVector Feet = To;
@@ -1359,6 +1362,7 @@ void FBSBrecheKit::EndRam(const FBSBrecheTickInput& In, FVector& V)
 	Impact.Damage = Config.RamWaveDamage * StatOr(TEXT("ram_damage_mult"), 1.f) + RamStock;
 	Impact.Knockback = Config.RamWaveKnockback;
 	Impact.Tag = RamStock > 0.f ? TEXT("belier_blinde") : TEXT("dash_attack");
+	Impact.Swing = Body.Reflex.RushBlow(); // la course et son onde : une seule frappe
 	StartWave(World->FloorPoint(In.Position), Config.RamWaveRadius * StatOr(TEXT("ram_wave_mult"), 1.f), RamWaveS,
 		Impact, RamWaveFractures, NewRegistry());
 	RamStock = 0.f;

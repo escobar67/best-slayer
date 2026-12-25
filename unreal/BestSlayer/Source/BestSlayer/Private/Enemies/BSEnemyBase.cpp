@@ -825,6 +825,13 @@ void ABSEnemyBase::Stun(float Seconds)
 	}
 }
 
+void ABSEnemyBase::StunFromItem(float Seconds)
+{
+	static const FName Rest(TEXT("hit_reaction.item_stun_rest_s"));
+	static const FName EliteMult(TEXT("hit_reaction.item_stun_elite_mult"));
+	if (!IsDead()) { Stun(BSEnemyRules::ItemStun(Seconds, AI.GetReaction(Rest), AI.GetReaction(EliteMult, 1.f), IsElite(), AIClock(), ItemStunReadyAt)); }
+}
+
 bool ABSEnemyBase::IsElite() const
 {
 	const UBSEliteComponent* Elite = FindComponentByClass<UBSEliteComponent>();

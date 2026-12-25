@@ -28,6 +28,10 @@ struct BESTSLAYER_API FBSItemDef
 	TArray<FBSItemStat> Stats;
 	/** Famille (`puissance`, `cadence`…) ; vide sans famille. */
 	FString Family;
+	/** Seconde famille d'une carte croisée ; vide sur une carte simple. */
+	FString With;
+	/** Illustration propre (chemin relatif à assets/ui) ; vide : assets/ui/cards/card_art.json décide. */
+	FString Emblem;
 	/** Effet spécial (`twin_boomerang`…) ; vide sans effet. */
 	FString Special;
 	/** Exemplaires au plus par joueur ; 0 = sans limite. */
@@ -42,6 +46,9 @@ struct BESTSLAYER_API FBSItemDef
 	bool IsValid() const { return !Id.IsEmpty(); }
 	/** Augment de kit : réservé à un héros ET déclare la pièce modifiée. */
 	bool IsKitItem() const { return !Hero.IsEmpty() && !Kit.IsEmpty(); }
+	/** Carte croisée : proposée quand le joueur possède déjà les deux familles, et comptée dans les deux. */
+	bool IsBlend() const { return !Family.IsEmpty() && !With.IsEmpty(); }
+	bool InFamily(const FString& Wanted) const { return !Wanted.IsEmpty() && (Family == Wanted || With == Wanted); }
 	bool IsUnique() const { return Rarity == TEXT("unique"); }
 	bool HasStat(const FString& Key) const;
 	/** 0 (commun) à 5 (unique) ; −1 si la rareté est inconnue. */
@@ -79,6 +86,8 @@ struct BESTSLAYER_API FBSHeroAffinity
 
 	/** Poids borné à [0,25 ; 3] ; 1 sans famille ou famille absente. */
 	double WeightOf(const FString& Family) const;
+	/** Poids d'un objet ; une carte croisée prend la moyenne de ses deux familles. */
+	double WeightOf(const FBSItemDef& Item) const;
 };
 
 /** Couple clé → texte (libellés, restrictions de héros). */

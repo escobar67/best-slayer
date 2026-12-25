@@ -1464,11 +1464,27 @@ void FBSNetHostWorld::ShowItem(FSeat& Seat, const FBSItemDef& Item)
 	PushHero(Seat.Slot, EBSNetHeroAct::Item, Seat.ShownItems.Last());
 }
 
+void FBSNetHostWorld::ShowGifts(FSeat& Seat)
+{
+	if (Duel.IsValid()) { return; } // le Débordement n'en vend pas
+	const bool bMine = Seat.Slot == LocalSlot;
+	const UBSForgeSubsystem* Smith = bMine && World.IsValid() ? World->GetSubsystem<UBSForgeSubsystem>() : nullptr;
+	const TArray<FString> Gifts = Smith ? Smith->LocalGifts() : (Seat.Forge.IsValid() ? Seat.Forge->GetForge().Snapshot().Gifts : TArray<FString>());
+	UBSMatchHeroRig* Rig = bMine ? nullptr : Seat.Driver.GetRig();
+	if (Rig) { Rig->FollowForge(Gifts); }
+	for (; Seat.ShownGifts < Gifts.Num(); ++Seat.ShownGifts)
+	{
+		Seat.ShownItems.Add(FString::Printf(TEXT("%02d*"), Seat.ShownItems.Num() + 1) + Gifts[Seat.ShownGifts]);
+		PushHero(Seat.Slot, EBSNetHeroAct::Item, Seat.ShownItems.Last());
+	}
+}
+
 void FBSNetHostWorld::ScanShops(int64 Tick)
 {
 	if (Tick % BSNetHostWorldImpl::ShopEvery != 0) { return; }
 	for (const TUniquePtr<FSeat>& S : Seats)
 	{
+		ShowGifts(*S);
 		if (!S->bRemote || S->bAbsent) { continue; }
 		FBSNetShop Now = ReadShop(S->Slot);
 		if (Now == S->Shop) { continue; }
@@ -1982,6 +1998,7 @@ FBSNetSlotState FBSNetHostWorld::ReadSlot(int32 Slot)
 		{
 			Out.bForgeOpen = ForgeAccessOf(*Smithing).IsOpen();
 			Out.Forged = Forge->GetForge().Snapshot();
+			if (const UBSMatchHeroRig* Debtor = Smithing->Driver.GetRig()) { Out.Forged.DebtsSpent = Debtor->GetDebtsUsed(); }
 		}
 	}
 	Out.RunStats = ReadRun(Slot);

@@ -69,14 +69,16 @@ TArray<int32> BSLootOffer::Available(const TArray<FBSItemDef>& Items, const FBSI
 	{
 		for (const FBSItemDef& Item : Items)
 		{
-			if (!Item.Family.IsEmpty() && InOffer.Contains(Item.Id)) { Families.Add(Item.Family); }
+			if (Item.Family.IsEmpty() || !InOffer.Contains(Item.Id)) { continue; }
+			Families.Add(Item.Family);
+			if (Item.IsBlend()) { Families.Add(Item.With); }
 		}
 	}
 	TArray<int32> Out;
 	for (int32 i = 0; i < Items.Num(); ++i)
 	{
 		const FBSItemDef& Item = Items[i];
-		if (!InOffer.Contains(Item.Id) && !Families.Contains(Item.Family) && !IsMaxed(Item, Owned)) { Out.Add(i); }
+		if (!InOffer.Contains(Item.Id) && !Families.Contains(Item.Family) && !(Item.IsBlend() && Families.Contains(Item.With)) && !IsMaxed(Item, Owned)) { Out.Add(i); }
 	}
 	return Out;
 }
@@ -123,7 +125,7 @@ TArray<FString> BSLootOffer::Generate(FBSGameRng& Rng, const TArray<int32>& Weig
 			{
 				FBSWeighted E;
 				E.Id = Items[i].Id;
-				E.Weight = BSProgressionNum::Round(Affinity->WeightOf(Items[i].Family) * 100.0);
+				E.Weight = BSProgressionNum::Round(Affinity->WeightOf(Items[i]) * 100.0);
 				ByAffinity.Add(E);
 			}
 			Picked = Rng.PickWeighted(ByAffinity);
@@ -233,6 +235,7 @@ TArray<FBSItemDef> BSLootOffer::RollChoices(const FBSItemCatalog& Catalog, const
 		}
 		return false;
 	});
+	DropUnreadyBlends(Items, Catalog, Request.Inventory);
 	const bool bUniques = MakeUnique
 		&& (Catalog.UniqueMaxPerMatch <= 0 || Request.Inventory.UniquesOwned() < Catalog.UniqueMaxPerMatch);
 	if (bUniques)
@@ -281,6 +284,20 @@ TArray<FBSItemDef> BSLootOffer::RollChoices(const FBSItemCatalog& Catalog, const
 		else { break; }
 	}
 	return Cards;
+}
+
+void BSLootOffer::DropUnreadyBlends(TArray<FBSItemDef>& Items, const FBSItemCatalog& Catalog, const FBSInventory& Owned)
+{
+	const auto Holds = [&Catalog, &Owned](const FString& Family)
+	{
+		for (const FBSInventory::FEntry& E : Owned.Entries)
+		{
+			const FBSItemDef* Item = E.Count > 0 ? Catalog.Find(E.Id) : nullptr;
+			if (Item && Item->InFamily(Family)) { return true; }
+		}
+		return false;
+	};
+	Items.RemoveAll([&Holds](const FBSItemDef& Item) { return Item.IsBlend() && !(Holds(Item.Family) && Holds(Item.With)); });
 }
 
 TArray<FString> BSLootOffer::CappedKitStats(const FBSItemCatalog& Catalog, const FString& HeroId, const FBSHeroStats& Stats,

@@ -319,15 +319,17 @@ namespace BSRunOfferBoardDetail
 			C.Text(Cx, Y, I == 1 && NameLines.Num() > 2 ? NameLines[I] + FString(TEXT(" …")) : NameLines[I], Name);
 			Y += 30.f;
 		}
-		FString Tags;
+		// Une carte croisée dit d'abord ce qu'elle marie
+		FString Tags = BSMenuFormat::Upper(More.Families);
 		for (const EBSCardTag T : BSOfferMath::TagsFor(Item))
 		{
+			if (!More.Families.IsEmpty()) { break; }
 			const FString Next = Tags.IsEmpty() ? TagOf(T) : Tags + FString(TEXT("  ·  ")) + TagOf(T);
 			if (C.TextWidth(Next, BSMenuDraw::Label(18.f)) <= R.W - 36.f) { Tags = Next; }
 		}
 		if (!Tags.IsEmpty())
 		{
-			C.Text(Cx, Y, Tags, BSMenuDraw::Label(18.f, BSMenuTint::Steel).Aligned(EBSMenuAlign::Center));
+			C.Text(Cx, Y, Tags, BSMenuDraw::Label(18.f, More.Families.IsEmpty() ? BSMenuTint::Steel : BSMenuTint::Gold).Aligned(EBSMenuAlign::Center));
 			Y += 12.f;
 		}
 		else { Y -= 16.f; }

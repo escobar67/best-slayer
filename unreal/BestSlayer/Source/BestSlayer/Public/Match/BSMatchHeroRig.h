@@ -45,6 +45,8 @@ struct BESTSLAYER_API FBSMatchVitals
 	/** Recharge restante de la compétence (s). */
 	float SkillCooldown = 0.f;
 	int32 BreathKillsLeft = 0;
+	/** Dettes de la Faille déjà consommées. */
+	int32 DebtsUsed = 0;
 	/** Brèche : armure gagnée en garde. */
 	float GuardArmor = 0.f;
 };
@@ -218,6 +220,8 @@ public:
 	void TakeItem(const FBSItemDef& Item);
 	/** Un exemplaire d'un effet spécial, d'où qu'il vienne (objet, Unique, transformation). bKitKnows : le kit l'a déjà compté. */
 	void TakeSpecial(const FString& Special, const FString& SourceId, bool bKitKnows = false);
+	/** Effets que la forge a donnés (« -effet » : retiré) : seuls les nouveaux se posent. Sans risque à rappeler. */
+	void FollowForge(const TArray<FString>& Gifts);
 	/** Soin de la partie (Sang Chaud) : jamais au-delà des PV max, jamais sur un mort. */
 	void Heal(float Amount);
 	FBSMatchVitals GetVitals() const;
@@ -242,6 +246,8 @@ public:
 	UBSHeroItemsComponent* GetItems() const;
 	/** Déclenchements de sa Cape du Dernier Souffle. */
 	int32 GetBreaths() const;
+	/** Dettes de la Faille qui ont déjà effacé un coup mortel. */
+	int32 GetDebtsUsed() const;
 	float GetAsideDb() const { return AsideDb; }
 
 	// --- Duel entre héros (PvP) --------------------------------------------------------------------------------------

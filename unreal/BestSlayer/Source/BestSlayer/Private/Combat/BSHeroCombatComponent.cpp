@@ -727,6 +727,7 @@ FBSKitHitResult UBSHeroCombatComponent::ApplyMelee(const FCandidate& Target, con
 	// Chaîne des multiplicateurs compressée au-dessus du seuil de `stats.json > damage_chain` (`combat.gd > hit`)
 	Packet.BaseDamage *= FBSStatValue::ChainFactor(Packet.DamageStat * (bRolledCrit ? Packet.CritDamage : 1.f), ChainFree, ChainSoftCap);
 	Packet.bArea = Spec.bArea;
+	Packet.Blow = Spec.Blow;
 	Packet.Source = GetOwner();
 	const uint64 Id = static_cast<uint64>(A->GetUniqueID());
 	const bool bWasWindingUp = IsWindingUp(Id);

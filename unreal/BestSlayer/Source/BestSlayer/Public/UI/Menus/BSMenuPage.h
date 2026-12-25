@@ -157,7 +157,13 @@ public:
 	void PointerMove(const FBSMenuPoint& P);
 	void PointerDown(const FBSMenuPoint& P);
 	/** Le bouton de la souris est relâché (fin du glissement d'un curseur). */
-	void PointerUp() { DragId = FString(); }
+	void PointerUp()
+	{
+		DragId = FString();
+		OnRelease();
+	}
+	/** Touche de validation relâchée, ou écran qui perd la main : un maintien en cours s'arrête. */
+	void Release() { OnRelease(); }
 	/** Molette : +1 vers le haut. */
 	void Wheel(float Delta) { OnWheel(Delta); }
 	/** Caractères tapés ou collés dans le champ en cours de saisie. */
@@ -200,6 +206,8 @@ protected:
 	/** Reconstruit les éléments (taille, état ou périphérique changés). */
 	virtual void Rebuild() = 0;
 	virtual void OnTick(float) {}
+	/** Bouton ou touche de validation relâchés. */
+	virtual void OnRelease() {}
 	virtual void OnAccept(const FBSMenuItem& Item) = 0;
 	virtual void OnBack() = 0;
 	/** Gauche / droite sur une ligne de réglage : Step = −1 ou +1. */

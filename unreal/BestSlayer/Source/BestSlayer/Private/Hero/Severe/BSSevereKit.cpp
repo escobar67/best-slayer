@@ -642,6 +642,7 @@ void FBSSevereKit::OnCrescentHit(uint64 Enemy, int32 Step, const FVector& Origin
 	Hit.Damage = Config.ComboDamage[Step] * CrescentFactor[FMath::Clamp(Step, 0, 2)] + (Step == 2 ? Crescents.FinisherBonus() : 0.f);
 	Hit.Knockback = Config.ComboKnockback[Step];
 	Hit.Tag = Step == 2 ? TEXT("finisher") : TEXT("combo");
+	Hit.Blow = CrescentSwing[FMath::Clamp(Step, 0, 2)]; // celui du lancer, pas du coup en cours : le croissant vole encore
 	Hit.bCanCrit = true;
 	const FBSKitHitResult R = DealHit(Enemy, Hit);
 	if (R.Final > 0)
@@ -735,6 +736,7 @@ void FBSSevereKit::StartDashAttack()
 	StrikeTicksLeft = Config.DashAttackStrikeTicks;
 	StrikeRecover = 0;
 	StrikeHits.Reset();
+	Body.Reflex.RushStarted();
 	Sound(TEXT("severe_glisse"), Feet);
 	Special(TEXT("dash"));
 }
@@ -767,6 +769,7 @@ void FBSSevereKit::ProcessStrike()
 		Hit.Knockback = Config.DashAttackKnockback;
 		Hit.From = Feet - AttackDirection;
 		Hit.Tag = TEXT("dash_attack");
+		Hit.Blow = Body.Reflex.RushBlow();
 		Hit.bCanCrit = true;
 		const FBSKitHitResult R = DealHit(Enemy, Hit);
 		bAnyCrit = bAnyCrit || R.bCrit;

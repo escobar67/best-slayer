@@ -37,7 +37,10 @@
 			"steady_at": 0.7,
 			"steady_until": 0.3,
 			"heavy_interrupts": 1.0,
-			"strongest_push_wins": 1.0
+			"strongest_push_wins": 1.0,
+			"_doc_item_stun": "Arrêt donné par un objet ou une mutation (Point mort, Temps mort, Harpon) : après un arrêt, item_stun_rest_s s sans pouvoir être figé de nouveau, tous héros confondus ; un Élite ne subit que item_stun_elite_mult de la durée.",
+			"item_stun_rest_s": 2.0,
+			"item_stun_elite_mult": 0.5
 		},
 		"poise": {
 			"_doc": "Jauge de rupture : Tank (types.tank.poise.max) et Élites. Quatre plaques, puis il s'ouvre.",

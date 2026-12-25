@@ -720,6 +720,54 @@ BS_TEST(FBSReflexMasteryTest, "BestSlayer.Reponse.MaitrisePayee")
 	BS_PASS;
 }
 
+BS_TEST(FBSReflexBlowNumberTest, "BestSlayer.Reponse.UneFrappeUnNumero")
+{
+	// Les effets d'objets comptent ces numéros : une lame, un croissant ou un rempart en vol n'en a qu'un, quel que soit le
+	// nombre d'ennemis et le moment où il les touche
+	for (int32 W = 0; W < 4; ++W)
+	{
+		const auto Hero = Make(W, true);
+		FHero& H = *Hero;
+		for (int32 I = 0; I < 6; ++I) { H.AddTarget(FVector(1.3 + 0.45 * I, I % 2 == 0 ? 0.35 : -0.35, 0), 0.4f); }
+		// Au bout de la course des croissants, là où ils s'écartent
+		H.AddTarget(FVector(6.4, 2.0, 0), 0.6f);
+		H.AddTarget(FVector(6.4, -2.0, 0), 0.6f);
+		for (int32 T = 0; T < 600; ++T)
+		{
+			H.Keys.bAttack = T % 6 == 0;
+			H.Step();
+		}
+		H.Run(60);
+		TArray<int32> Numbers;
+		int32 Late = 0;
+		const TArray<FHero::FBlowHit> Hits = H.Blows();
+		for (int32 I = 0; I < Hits.Num(); ++I)
+		{
+			BS_TRUE("coup du combo : numéro positif", Hits[I].Blow > 0);
+			if (!Numbers.Contains(Hits[I].Blow)) { Numbers.Add(Hits[I].Blow); } else { ++Late; }
+			for (int32 K = 0; K < I; ++K) { BS_FALSE("une cible, une fois par numéro", Hits[K].Blow == Hits[I].Blow && Hits[K].Target == Hits[I].Target); }
+		}
+		BS_TRUE("plusieurs ennemis par frappe", Late > Numbers.Num() / 2);
+		BS_EQ("autant de numéros que de coups lancés", Numbers.Num(), H.Reflex().CurrentSwing());
+		// La ruée a le sien, négatif, le même pour tous ceux qu'elle traverse
+		H.Keys.bDash = true;
+		for (int32 T = 0; T < 40; ++T)
+		{
+			H.MoveTarget(1, H.Pos.X + 1.5);
+			H.MoveTarget(2, H.Pos.X + 2.0);
+			H.Keys.bAttack = T == 3;
+			H.Step();
+		}
+		int32 Rush = 0;
+		for (const FHero::FBlowHit& Hit : H.Blows())
+		{
+			if (Hit.Blow < 0) { ++Rush; BS_EQ("une ruée, un numéro", Hit.Blow, -1); }
+		}
+		BS_TRUE("la ruée touche", Rush > 0);
+	}
+	BS_PASS;
+}
+
 BS_TEST(FBSReflexFrameMotionTest, "BestSlayer.Reponse.MemeDistanceA30A60A144")
 {
 	// Percée du Fantassin suivie d'un coup, déplacée comme par le moteur : une fois par image

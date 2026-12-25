@@ -230,6 +230,8 @@ public:
 
 	/** Étourdit (s) : interrompt tout, prolongé par un nouvel étourdissement. */
 	void Stun(float Seconds);
+	/** Arrêt donné par un objet : un répit le suit, un Élite n'en subit qu'une part (BSEnemyRules::ItemStun). */
+	void StunFromItem(float Seconds);
 
 	/** Faux quand le choc contre un mur ne doit pas l'étourdir (mèche allumée du Pétard : petard.gd > can_wall_stun). */
 	virtual bool CanBeStunned() const { return true; }
@@ -454,6 +456,8 @@ protected:
 	float MaxHealth = 0.f;
 	float MoveSpeedCm = 0.f;
 	float StunLeft = 0.f;
+	/** Instant (AIClock) où un objet peut de nouveau l'arrêter. */
+	float ItemStunReadyAt = 0.f;
 	float TelegraphAmount = 0.f;
 	/** Position au pas précédent (capsule balayée des bonds). */
 	FVector PrevLocation = FVector::ZeroVector;

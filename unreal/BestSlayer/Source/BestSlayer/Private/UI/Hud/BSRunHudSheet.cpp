@@ -162,6 +162,13 @@ namespace BSRunHudSheetDetail
 		}
 	}
 
+	/** Effet d'un objet ; brûlé, ce qu'il en reste. */
+	FString Told(const FBSRunHudItem& I)
+	{
+		if (I.IsAsh()) { return TEXT("Brûlée : plus de bonus. Elle compte encore pour tes transformations."); }
+		return I.Burned > 0 ? FString(I.Burned > 1 ? FString::FromInt(I.Burned) + TEXT(" brûlées. ") : FString(TEXT("Une brûlée. "))) + I.Description : I.Description;
+	}
+
 	/** Une section d'objets ; renvoie le bas. Room : bas à ne pas dépasser. */
 	float Loot(IBSMenuCanvas& C, const TArray<FBSRunHudItem>& Items, bool bAugments, float X, float Y, float W, float Room)
 	{
@@ -185,7 +192,7 @@ namespace BSRunHudSheetDetail
 		// Large quand tout tient (effet en clair), puis une ligne par objet, puis une grille d'emblèmes nommés
 		const float Space = Room - Y;
 		const FBSMenuTextStyle Says = BSMenuDraw::Body(18.f);
-		const auto Tall = [&](const FBSRunHudItem& I) { return 76.f + 21.f * static_cast<float>(FMath::Clamp(C.Wrap(I.Description, Says, W - 74.f).Num() - 2, 0, 1)); };
+		const auto Tall = [&](const FBSRunHudItem& I) { return 76.f + 21.f * static_cast<float>(FMath::Clamp(C.Wrap(Told(I), Says, W - 74.f).Num() - 2, 0, 1)); };
 		float Sum = 0.f;
 		for (const FBSRunHudItem& I : Items) { Sum += I.bAugment == bAugments ? Tall(I) : 0.f; }
 		const bool bBig = Sum <= Space;
@@ -208,16 +215,20 @@ namespace BSRunHudSheetDetail
 			const float Side = bBig ? 60.f : 40.f;
 			const FBSMenuRect E{Px, Py, Side, Side};
 			C.Box(E, Ink);
-			Fit(C, I.Emblem, E);
+			{
+				// Au Brasier : l'emblème pâlit, la carte dit ce qu'il en reste
+				const FBSMenuLayer Ash(C, I.IsAsh() ? 0.35f : 1.f);
+				Fit(C, I.Emblem, E);
+			}
 			C.Frame(E, 1.f, Tint.WithA(0.5f));
 			C.Box({E.X, E.Bottom() - 3.f, E.W, 3.f}, Tint);
 			const float Tx = E.Right() + 14.f;
 			const FString Many = I.Count > 1 ? FString(TEXT("×")) + FString::FromInt(I.Count) : FString();
 			const FBSMenuTextStyle Ms = BSMenuDraw::Number(19.f);
 			const float Mw = Many.IsEmpty() ? 0.f : C.TextWidth(Many, Ms) + 12.f;
-			C.TextFit(Tx, Py + (bBig ? 18.f : 26.f), Px + Cell - Tx - Mw, I.Name, BSMenuDraw::Strong(20.f, Tint));
+			C.TextFit(Tx, Py + (bBig ? 18.f : 26.f), Px + Cell - Tx - Mw, I.Name + (I.IsAsh() && !bBig ? TEXT(" · brûlée") : TEXT("")), BSMenuDraw::Strong(20.f, I.IsAsh() ? BSMenuTint::Dim : Tint));
 			if (Mw > 0.f) { C.Text(Px + Cell, Py + (bBig ? 18.f : 26.f), Many, Ms.Aligned(EBSMenuAlign::Right)); }
-			if (bBig) { C.Paragraph(Tx, Py + 41.f, Px + Cell - Tx, I.Description, Says, 21.f, 3); }
+			if (bBig) { C.Paragraph(Tx, Py + 41.f, Px + Cell - Tx, Told(I), Says, 21.f, 3); }
 			++At;
 		}
 		if (Kinds > Shown)
