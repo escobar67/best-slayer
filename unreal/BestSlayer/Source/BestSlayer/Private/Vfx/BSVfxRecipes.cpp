@@ -3468,19 +3468,28 @@ namespace BSVfxRecipes
 		}
 		if (Form == TEXT("figure"))
 		{
-			// Une silhouette de cendre reste où il était : jambes, buste, bras ballants, tête, et la cendre qui en tombe
-			const FLinearColor Ash = Mix(AshDust(Cfg), Mix(Color, Cfg.Metal, 0.4f), 0.8f);
+			// Une grande silhouette de cendre claire reste où il était, plus haute que la foule : jambes écartées, buste large,
+			// bras ouverts, tête ; un liseré pâle la détoure et la cendre en tombe
+			constexpr double Big = 1.4;
+			const FLinearColor Ash = Mix(Mix(AshDust(Cfg), Cfg.Metal, 0.55f), FLinearColor(1.f, 1.f, 1.f), 0.3f);
+			const auto Limb = [&](double Across, double Height, const FVector& Way, float Length, float Width, float Late, int32 Seed)
+			{
+				Stick(Sim, At + Side * (Across * Big) + UpZ * (Height * Big), Way, Length * static_cast<float>(Big), Width * static_cast<float>(Big), HoldS, Ash, 0.4f, true, Late, Seed);
+			};
 			for (int32 J = -1; J <= 1; J += 2)
 			{
 				const double K = static_cast<double>(J);
-				Stick(Sim, At + Side * (K * 11.0) + UpZ * 96.0, UpZ * -1.0 + Side * (K * 0.15), 98.f, 23.f, HoldS, Ash, 0.4f, true, 0.f, J + 3);
-				Stick(Sim, At + Side * (K * 25.0) + UpZ * 146.0, UpZ * -1.0 + Side * (K * 0.42), 74.f, 14.f, HoldS, Ash, 0.4f, true, 0.03f, J + 7);
+				Limb(K * 12.0, 96.0, UpZ * -1.0 + Side * (K * 0.24), 100.f, 27.f, 0.f, J + 3);
+				Limb(K * 27.0, 148.0, UpZ * -1.0 + Side * (K * 0.75), 80.f, 18.f, 0.03f, J + 7);
+				// Liseré : de l'épaule à la hanche, puis le long du bras
+				Stick(Sim, At + Side * (K * 36.0 * Big) + UpZ * (152.0 * Big), UpZ * -1.0 - Side * (K * 0.2), 112.f, 7.f, HoldS, R.Core, Energy, false, 0.05f, J + 21);
+				Stick(Sim, At + Side * (K * 38.0 * Big) + UpZ * (150.0 * Big), UpZ * -1.0 + Side * (K * 0.75), 108.f, 6.f, HoldS, R.Body, Energy, false, 0.07f, J + 24);
 			}
-			Stick(Sim, At + UpZ * 150.0, UpZ * -1.0, 74.f, 50.f, HoldS, Ash, 0.4f, true, 0.f, 11);
-			Stick(Sim, At + UpZ * 82.0, UpZ, 62.f, 36.f, HoldS, Ash, 0.4f, true, 0.f, 10);
-			Stick(Sim, At + UpZ * 156.0 + F * 3.0, UpZ + F * 0.12, 34.f, 26.f, HoldS, Ash, 0.4f, true, 0.02f, 12);
+			Limb(0.0, 154.0, UpZ * -1.0, 78.f, 62.f, 0.f, 11);
+			Limb(0.0, 82.0, UpZ, 64.f, 42.f, 0.f, 10);
+			Limb(0.0, 156.0, UpZ + F * 0.12, 36.f, 30.f, 0.02f, 12);
 			// Le cœur couve encore sous la cendre
-			Stick(Sim, At + UpZ * 102.0 + F * 15.0, UpZ + Side * 0.35, 34.f, 7.f, HoldS, R.Core, Energy, false, 0.05f, 13);
+			Stick(Sim, At + UpZ * (100.0 * Big) + F * 24.0, UpZ + Side * 0.35, 58.f, 14.f, HoldS, R.Core, Energy * 1.3f, false, 0.05f, 13);
 			for (int32 I = 0; I < 4; ++I)
 			{
 				Sim.Burst(Cfg.Bursts.Smoke, Emit(2.f, 0.45f, 0.4f, 0.9f, 0.5f, 22.f, HoldS * 0.22f * static_cast<float>(I)), At + UpZ * static_cast<double>(150.f - 35.f * static_cast<float>(I)), UpZ * -0.3 + F * 0.2, AshDust(Cfg));
@@ -3556,12 +3565,22 @@ namespace BSVfxRecipes
 		}
 		if (Form == TEXT("ghost"))
 		{
-			// Le coup déjà donné reste en l'air, éteint : trois traits de lame parallèles qui attendent de repasser
+			// Le coup déjà donné reste en l'air : trois larges croissants de lame, l'un derrière l'autre, qui attendent de repasser
 			for (int32 I = 0; I < 3; ++I)
 			{
-				const FVector D = (Side + UpZ * 0.7).GetSafeNormal();
-				Stick(Sim, At + UpZ * static_cast<double>(40.f + 34.f * static_cast<float>(I)) - Side * 80.0, D, I == 1 ? 200.f : 140.f, 7.f, HoldS, R.Body, Energy * 0.6f, false, 0.03f * static_cast<float>(I), I);
+				const FVector Hub = At + UpZ * 105.0 + F * static_cast<double>(46.f * static_cast<float>(I - 1));
+				const double Reach = static_cast<double>(I == 1 ? 125.f : 98.f);
+				const auto Arc = [&](float Deg) { const double A = static_cast<double>(FMath::DegreesToRadians(Deg)); return Hub + (Side * FMath::Cos(A) + UpZ * FMath::Sin(A)) * Reach; };
+				for (int32 K = 0; K < 6; ++K)
+				{
+					// Épais au milieu, effilé aux bouts
+					const float From = -35.f + 27.f * static_cast<float>(K);
+					const FVector A = Arc(From), Way = Arc(From + 27.f) - A;
+					const float Fat = (I == 1 ? 34.f : 22.f) * FMath::Sin(PI * (static_cast<float>(K) + 0.7f) / 6.4f);
+					Stick(Sim, A - Way * 0.15, Way, static_cast<float>(Way.Size()) * 1.45f, FMath::Max(Fat, 7.f), HoldS, I == 1 ? R.Core : R.Body, Energy * (I == 1 ? 0.9f : 0.7f), false, 0.03f * static_cast<float>(I), I * 6 + K);
+				}
 			}
+			Light(Sim, At + UpZ * 105.0, Color, S.N(TEXT("forms.light")), 260.f, HoldS, 0.1f);
 			return true;
 		}
 		if (Form == TEXT("sun"))
