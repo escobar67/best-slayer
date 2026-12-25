@@ -48,14 +48,15 @@ void FBSHudReading::Start(UObject& Owner)
 		News.Tuning.ReadS = Json.NumberOr(TEXT("announce_queue.read_s"), News.Tuning.ReadS);
 		News.Tuning.StaleS = Json.NumberOr(TEXT("announce_queue.stale_s"), News.Tuning.StaleS);
 		News.Tuning.BusyS = Json.NumberOr(TEXT("announce_queue.busy_s"), News.Tuning.BusyS);
+		News.Tuning.RestS = Json.NumberOr(TEXT("announce_queue.boss_rest_s"), News.Tuning.RestS);
 		Captions.Load(Json);
 	}
 	UWorld* World = Owner.GetWorld();
 	if (UBSAudioSubsystem* Audio = World ? World->GetSubsystem<UBSAudioSubsystem>() : nullptr)
 	{
-		Audio->OnCueHeard.AddWeakLambda(&Owner, [this](const FString& Cue, const FVector& At, bool bPlace)
+		Audio->OnCueHeard.AddWeakLambda(&Owner, [this](const FString& Cue, const FVector& At, bool bPlace, const FString& Who)
 		{
-			if (bCaptions) { Captions.Hear(Cue, At, bPlace); }
+			if (bCaptions) { Captions.Hear(Cue, At, bPlace, Who); }
 		});
 	}
 }
@@ -137,12 +138,19 @@ void FBSHudReading::Say(const FString& Title, const FString& Sub, const FLinearC
 	News.Say(New);
 }
 
+void FBSHudReading::FNow::See(const ABSBossBase& Boss)
+{
+	if (Boss.IsDead()) { return; }
+	bBoss = true;
+	bStrike = bStrike || Strikes(Boss);
+}
+
 void FBSHudReading::Update(const FNow& Now, float Dt)
 {
 	Pulse = Now.Hero != nullptr ? BeatOf(*Now.Hero) : FBSRunHudBeat();
 	Focus.Update(Pulse, Now.Ready, Dt);
 	Calm.Update(Now.bBusy, Dt);
-	News.Update(Now.bHush, Dt, Now.bDown, Now.bStrike);
+	News.Update(Now.bHush, Dt, Now.bDown, Now.bStrike, Now.bBoss);
 	constexpr float StillShare = 0.25f;
 	constexpr float StillInS = 0.12f;
 	constexpr float StillOutS = 0.5f;

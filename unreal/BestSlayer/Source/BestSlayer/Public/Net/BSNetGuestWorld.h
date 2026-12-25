@@ -177,6 +177,8 @@ public:
 	const FBSNetGuestBoard& GetBoard() const { return Board; }
 	/** Boss à l'écran, le plus ancien d'abord ; nul sans boss. */
 	ABSBossBase* GetBoss() const;
+	/** Tous les boss debout. */
+	TArray<const ABSBossBase*> GetBosses() const;
 	UBSMatchHeroRig* GetRig() const { return Local.GetRig(); }
 	/** Héros d'un joueur (le sien compris), pour l'affichage. */
 	ACharacter* GetHeroOf(int32 Slot) const;

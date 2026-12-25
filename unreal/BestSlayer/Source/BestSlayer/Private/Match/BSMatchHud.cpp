@@ -612,7 +612,7 @@ void UBSMatchHudWidget::WatchReading(const ABSMatchDirector& D, float Dt)
 	for (const TWeakObjectPtr<ABSBossBase>& Up : D.GetBosses())
 	{
 		const ABSBossBase* Big = Up.Get();
-		Live.bStrike = Live.bStrike || (Big && FBSHudReading::Strikes(*Big));
+		if (Big) { Live.See(*Big); }
 	}
 	Reading.Update(Live, Dt);
 }

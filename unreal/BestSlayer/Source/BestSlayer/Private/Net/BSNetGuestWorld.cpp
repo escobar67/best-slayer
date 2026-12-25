@@ -403,6 +403,17 @@ TArray<AActor*> FBSNetGuestWorld::SignalObjects() const
 	return Out;
 }
 
+TArray<const ABSBossBase*> FBSNetGuestWorld::GetBosses() const
+{
+	TArray<const ABSBossBase*> Up;
+	for (const FCopy& Copy : Copies)
+	{
+		const ABSBossBase* Big = Cast<ABSBossBase>(Copy.Actor.Get());
+		if (Big && !Big->IsDead()) { Up.Add(Big); }
+	}
+	return Up;
+}
+
 ABSBossBase* FBSNetGuestWorld::GetBoss() const
 {
 	ABSBossBase* Fallen = nullptr;

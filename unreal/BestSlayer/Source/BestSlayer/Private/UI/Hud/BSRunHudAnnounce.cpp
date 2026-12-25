@@ -24,7 +24,7 @@ void FBSRunHudNewsQueue::Say(const FBSRunHudNews& News)
 void FBSRunHudNewsQueue::PutOff()
 {
 	Leaving = 0.f;
-	if (Age >= Tuning.ReadS) { return; }
+	if (Now.SeenS >= Tuning.ReadS) { return; }
 	int32 Place = 0;
 	while (Place < Line.Num() && static_cast<int32>(Line[Place].News.Kind) > static_cast<int32>(Now.News.Kind)) { ++Place; }
 	Line.Insert(Now, Place);
@@ -37,9 +37,9 @@ void FBSRunHudNewsQueue::Clear()
 	Leaving = -1.f;
 }
 
-void FBSRunHudNewsQueue::Next(bool bGrave)
+void FBSRunHudNewsQueue::Next(bool bShut)
 {
-	bShowing = Line.Num() > 0 && (!bGrave || Line[0].News.Kind >= EBSAnnounce::Phase);
+	bShowing = Line.Num() > 0 && (!bShut || Line[0].News.Kind >= EBSAnnounce::Phase);
 	Leaving = -1.f;
 	Age = 0.f;
 	if (!bShowing) { return; }
@@ -47,24 +47,27 @@ void FBSRunHudNewsQueue::Next(bool bGrave)
 	Line.RemoveAt(0);
 }
 
-void FBSRunHudNewsQueue::Update(bool bHold, float Dt, bool bAsleep, bool bGrave)
+void FBSRunHudNewsQueue::Update(bool bHold, float Dt, bool bAsleep, bool bGrave, bool bBoss)
 {
+	RestedS = bGrave ? 0.f : FMath::Min(RestedS + Dt, 1.0e6f);
+	const bool bShut = bGrave || (bBoss && RestedS < Tuning.RestS);
 	for (int32 I = Line.Num() - 1; I >= 0; --I)
 	{
 		// Des annonces du même rang passent à la suite : attendre sa sœur ne la périme pas
-		if (!bAsleep && !(bShowing && !bHold && Line[I].News.Kind == Now.News.Kind)) { Line[I].WaitedS += Dt; }
+		if (!bAsleep && !bShut && !(bShowing && !bHold && Line[I].News.Kind == Now.News.Kind)) { Line[I].WaitedS += Dt; }
 		if (Line[I].WaitedS > Tuning.StaleS) { Line.RemoveAt(I); }
 	}
 	if (bShowing)
 	{
 		Age += Dt;
+		if (Leaving < 0.f) { Now.SeenS += Dt; }
 		if (Leaving >= 0.f) { Leaving += Dt; }
 		else if (bGrave && !bHold && Now.News.Kind < EBSAnnounce::Phase) { PutOff(); }
 		else if (bAsleep) { PutOff(); }
-		else if (bHold || Age >= Now.News.LifeS - Tuning.OutS || (Line.Num() > 0 && Age >= Tuning.BusyS)) { Leaving = 0.f; }
+		else if (bHold || Now.SeenS >= Now.News.LifeS - Tuning.OutS || (Line.Num() > 0 && Now.SeenS >= Tuning.BusyS)) { Leaving = 0.f; }
 		if (Leaving >= Tuning.OutS) { bShowing = false; }
 	}
-	if (!bShowing && !bHold) { Next(bGrave); }
+	if (!bShowing && !bHold) { Next(bShut); }
 }
 
 float FBSRunHudNewsQueue::Alpha() const

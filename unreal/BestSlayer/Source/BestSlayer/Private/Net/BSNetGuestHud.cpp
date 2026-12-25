@@ -570,7 +570,7 @@ void UBSNetGuestHudWidget::WatchReading(const FBSNetGuestWorld& World, bool bDow
 		|| (Now.Countdown > 0.f && Now.Countdown <= 5.f) || Now.Shop.bOpen || !Now.Shop.Prompt.IsEmpty() || Reading.News.IsShowing() || bDown;
 	Live.bHush = Entry.Bands > 0.f || Entry.CardAge < Entry.CardS || bDown || Now.bEnded;
 	Live.bDown = bDown;
-	Live.bStrike = Foe.IsValid() && FBSHudReading::Strikes(*Foe);
+	for (const ABSBossBase* Big : World.GetBosses()) { Live.See(*Big); } // le second boss compte autant que celui de la barre
 	Reading.Update(Live, Dt);
 }
 

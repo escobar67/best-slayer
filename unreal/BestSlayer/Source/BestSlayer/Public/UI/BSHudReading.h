@@ -50,6 +50,10 @@ public:
 		bool bDown = false;
 		/** Un boss arme ou porte un coup : ce qui n'aide pas à l'esquiver s'efface. */
 		bool bStrike = false;
+		/** Un boss est debout : les annonces ordinaires attendent un vrai répit. */
+		bool bBoss = false;
+		/** Compte ce boss, s'il est debout. */
+		void See(const ABSBossBase& Boss);
 	};
 	void Update(const FNow& Now, float Dt);
 
