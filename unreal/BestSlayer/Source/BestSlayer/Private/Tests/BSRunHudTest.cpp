@@ -5,6 +5,7 @@
 
 #if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
 
+#include "UI/BSCardArt.h"
 #include "UI/Hud/BSMerchantScreen.h"
 #include "UI/Hud/BSRunHudFill.h"
 #include "UI/Hud/BSRunHudGauges.h"
@@ -278,7 +279,7 @@ namespace BSRunHudTestUtil
 	{
 		FBSFlatJson Out;
 #if defined(BS_CLOUD_TESTS)
-		for (const auto& E : BSRunHudFixture::CardArt) { Out.AddText(E.Key, E.Text); }
+		for (const auto& E : BSRunHudFixture::CardArtUnreal) { Out.AddText(E.Key, E.Text); }
 #else
 		TArray<FString> LoadErrors;
 		BSFlatJsonLoader::LoadDataFile(TEXT("../ui/cards/card_art.json"), Out, LoadErrors);
@@ -445,6 +446,60 @@ BS_TEST(FBSRunHudNumbersTest, "BestSlayer.Interface.FrenchNumbers")
 	BS_TRUE("signe", BSRunHudFormat::Decimal(-1.5, 1) == FString(TEXT("−1,5")));
 	BS_TRUE("nom", BSRunHudFormat::Named(TEXT("J{slot} à terre, {s} s"), {TEXT("slot"), TEXT("2"), TEXT("s"), TEXT("9")}) == FString(TEXT("J2 à terre, 9 s")));
 	BS_NEAR("couleur", BSRunHudFill::Hex(TEXT("#ff8000")).R, 1.f, 0.001f);
+	BS_PASS;
+}
+
+/** U10, U23 : chaque carte a son image, dans le dossier d'Unreal ; sans les réglages, celles du jeu Godot reviennent. */
+BS_TEST(FBSRunHudCardArtTest, "BestSlayer.Interface.EveryCardHasItsOwnPicture")
+{
+	using namespace BSRunHudTestUtil;
+#if defined(BS_CLOUD_TESTS)
+	const FString Folder = TEXT("../../unreal/BestSlayer/Data/cards/");
+	TArray<FString> Files;
+	for (const char* const Name : BSRunHudFixture::CardFiles) { Files.Add(Folder + FString(Name)); }
+	const FBSFlatJson Art = CardArt();
+	const FBSFlatJson Loot = Json("loot_items.json");
+	TArray<FString> Seen;
+	const int32 Num = Loot.ArrayNum(TEXT("items"));
+	BS_TRUE("des objets", Num > 60);
+	for (int32 I = 0; I < Num; ++I)
+	{
+		const FString Id = Loot.TextOr(FBSFlatJson::Key(FBSFlatJson::Key(TEXT("items"), I), FString(TEXT("id"))), FString());
+		FBSItemDef Def;
+		Def.Id = Id;
+		const FString Picture = BSRunHudArt::Emblem(Art, Def);
+		BS_TRUE("image présente", Files.Contains(Picture));
+		BS_FALSE("image à elle seule", Seen.Contains(Picture));
+		Seen.Add(Picture);
+	}
+	for (const FString& Picture : BSRunHudArt::AllEmblems(Art)) { BS_TRUE("image lue d'avance présente", Files.Contains(Picture)); }
+
+	// Uniques : une image par premier mot, l'accent compris
+	FBSItemDef Unique;
+	Unique.Rarity = TEXT("unique");
+	Unique.Name = TEXT("Cœur de Vael");
+	BS_TRUE("unique", BSRunHudArt::Emblem(Art, Unique) == Folder + FString(TEXT("emblem_unique_coeur.png")));
+	Unique.Name = TEXT("Lamentation");
+	BS_TRUE("mot inconnu", BSRunHudArt::Emblem(Art, Unique) == Folder + FString(TEXT("emblem_unique_sceau.png")));
+
+	// Mutateurs : chacun la sienne, jusque dans la pause
+	TArray<FString> Rules;
+	for (const TCHAR* Id : {TEXT("gravite_lunaire"), TEXT("maree"), TEXT("t_derniere_chance")})
+	{
+		const FString Picture = BSCardArt::Mutator(Art, Id);
+		BS_TRUE("mutateur présent", Files.Contains(Picture));
+		BS_FALSE("mutateur à lui seul", Rules.Contains(Picture));
+		Rules.Add(Picture);
+	}
+
+	// Sans les ajouts d'Unreal
+	FBSFlatJson Godot;
+	for (const auto& E : BSRunHudFixture::CardArt) { Godot.AddText(E.Key, E.Text); }
+	FBSItemDef Fist;
+	Fist.Id = TEXT("gant_surcharge");
+	BS_TRUE("Godot", BSRunHudArt::Emblem(Godot, Fist) == FString(TEXT("cards/emblem_item_gant_surcharge.png")));
+	BS_TRUE("Godot sans image de mutateur", BSCardArt::Mutator(Godot, TEXT("maree")).IsEmpty());
+#endif
 	BS_PASS;
 }
 
@@ -1026,7 +1081,9 @@ BS_TEST(FBSRunHudScreensTest, "BestSlayer.Interface.ScreensDrawClean")
 		for (int32 I = 0; I < 3 && I < World().Data.Mutators.Mutators.Num(); ++I)
 		{
 			const FBSMutatorDef& M = World().Data.Mutators.Mutators[I];
-			S.Mutators.Add(FBSRunHudMutator{M.Label, M.Description});
+			FBSRunHudMutator Line{M.Label, M.Description};
+			Line.Emblem = BSCardArt::Mutator(World().Art, M.Id);
+			S.Mutators.Add(Line);
 		}
 		{
 			// Une transformation posée sur le héros apparaît sur la fiche ; aucune avant cela

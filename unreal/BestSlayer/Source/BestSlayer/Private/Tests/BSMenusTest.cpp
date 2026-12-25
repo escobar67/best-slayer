@@ -346,11 +346,11 @@ namespace BSMenusTestUtil
 	}
 	inline TArray<FBSMenuPicked> Loot()
 	{
-		return {Pick(TEXT("lame"), TEXT("Lame affûtée"), TEXT("commun"), TEXT("+12 % de dégâts"), TEXT("cards/emblem_cadence.png")),
-			Pick(TEXT("aimant"), TEXT("Aimant de récolte"), TEXT("rare"), TEXT("Ramasse l'or de plus loin"), TEXT("cards/emblem_aimant.png")),
-			Pick(TEXT("arc"), TEXT("Arc de foudre"), TEXT("legendaire"), TEXT("Le finisher frappe trois ennemis proches"), TEXT("cards/emblem_armure.png"), false, TEXT("chain_lightning")),
-			Pick(TEXT("moulinet"), TEXT("Moulinet élargi"), TEXT("epique"), TEXT("Le Moulinet touche 25 % plus loin."), TEXT("cards/emblem_fantassin_attack.png"), true),
-			Pick(TEXT("rappel"), TEXT("Rappel vif"), TEXT("rare"), TEXT("La lame revient plus vite et recharge la percée."), TEXT("cards/emblem_fantassin_skill.png"), true)};
+		return {Pick(TEXT("lame"), TEXT("Lame affûtée"), TEXT("commun"), TEXT("+12 % de dégâts"), TEXT("../../unreal/BestSlayer/Data/cards/emblem_lame_affutee.png")),
+			Pick(TEXT("aimant"), TEXT("Aimant de récolte"), TEXT("rare"), TEXT("Ramasse l'or de plus loin"), TEXT("../../unreal/BestSlayer/Data/cards/emblem_aimant_rouille.png")),
+			Pick(TEXT("arc"), TEXT("Arc de foudre"), TEXT("legendaire"), TEXT("Le finisher frappe trois ennemis proches"), TEXT("../../unreal/BestSlayer/Data/cards/emblem_gant_surcharge.png"), false, TEXT("chain_lightning")),
+			Pick(TEXT("moulinet"), TEXT("Moulinet élargi"), TEXT("epique"), TEXT("Le Moulinet touche 25 % plus loin."), TEXT("../../unreal/BestSlayer/Data/cards/emblem_tempete_elargie.png"), true),
+			Pick(TEXT("rappel"), TEXT("Rappel vif"), TEXT("rare"), TEXT("La lame revient plus vite et recharge la percée."), TEXT("../../unreal/BestSlayer/Data/cards/emblem_boomerang_jumeau.png"), true)};
 	}
 	inline FBSMenuRun Run()
 	{
@@ -363,7 +363,7 @@ namespace BSMenusTestUtil
 		R.Health = 84.f;
 		R.MaxHealth = 120.f;
 		R.Headline = {{TEXT("Dégâts"), TEXT("×1,12"), 1}, {TEXT("Vitesse de déplacement"), TEXT("7 m/s"), 0}, {TEXT("Recharge de compétence"), TEXT("2,87 s"), 1}};
-		R.Mutators = {{TEXT("Gravité lunaire"), TEXT("Sauts et dash plus longs, chutes lentes."), FBSMenuColor::Hex(0xBE8CFF)}};
+		R.Mutators = {{TEXT("Gravité lunaire"), TEXT("Sauts et dash plus longs, chutes lentes."), FBSMenuColor::Hex(0xBE8CFF), TEXT("../../unreal/BestSlayer/Data/cards/emblem_mut_gravite_lunaire.png")}};
 		R.Kills = 96;
 		R.Dealt = 18432;
 		R.Picked = Loot();
