@@ -14,10 +14,12 @@ import sys
 
 import meshoptimizer
 import numpy as np
+from scipy.sparse import csr_matrix, diags
 from scipy.spatial import cKDTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import etirement  # noqa: E402
 import glb_np  # noqa: E402
 
 ROOT = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
@@ -95,6 +97,37 @@ RIGID = ("petard",)   # automate en pièces : un os par triangle
 def joint_index(name, bone):
     gltf, _ = glb_np.load(RIG.format(name))
     return [gltf["nodes"][j]["name"] for j in gltf["skins"][0]["joints"]].index(bone)
+
+
+def calm(p, faces, bones, rig_path, limit=0.035, rounds=60):
+    """Étale les sauts de poids : là où une arête s'allonge de plus de `limit` (m) sur un clip, les poids se fondent avec les voisins. Les sommets
+    doubles des coutures d'UV gardent les mêmes poids : la peau ne s'ouvre pas."""
+    gltf, binary = glb_np.load(rig_path)
+    _, weld = np.unique(np.round(p * 1e4).astype(np.int64), axis=0, return_inverse=True)
+    weld = weld.reshape(-1)
+    size = np.bincount(weld).astype(float)
+    n = len(size)
+    pos, w = (np.stack([np.bincount(weld, a[:, c], n) for c in range(a.shape[1])], 1) / size[:, None] for a in (p, bones / bones.sum(1, keepdims=True)))
+    e = etirement.edges({"faces": weld[faces]})
+    e = e[e[:, 0] != e[:, 1]]
+    base = np.linalg.norm(pos[e[:, 0]] - pos[e[:, 1]], axis=1)
+    skins = np.stack([s for _, _, s in etirement.poses(gltf, binary, 8)])[1:]
+    link = csr_matrix((np.ones(2 * len(e)), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), (n, n))
+    link = diags(1 / np.maximum(np.asarray(link.sum(1)).ravel(), 1)) @ link
+    h = np.c_[pos, np.ones(n)]
+    for turn in range(rounds):
+        grown = np.zeros(len(e))
+        for s in skins:
+            q = np.einsum("nj,jab,nb->na", w, s[:w.shape[1]], h)[:, :3]
+            grown = np.maximum(grown, np.linalg.norm(q[e[:, 0]] - q[e[:, 1]], axis=1) - base)
+        bad = grown > limit
+        if not bad.any():
+            break
+        hot = np.zeros(n)
+        hot[e[bad].ravel()] = 1.0
+        hot = np.minimum(hot + link @ hot, 1.0)[:, None]
+        w = w * (1 - 0.5 * hot) + (link @ w) * 0.5 * hot
+    return w[weld]
 
 
 def one_piece(p, bones, solid, from_x):
@@ -195,6 +228,8 @@ def build(name, folder):
             v = sf[hit[:, c], corner]
             for j in range(4):
                 np.add.at(bones, (np.arange(len(p)), rig["os"][v, j]), share * bary[hit[:, c], corner] * rig["poids"][v, j])
+    if name not in RIGID:
+        bones = calm(p, faces, bones, RIG.format(name))
     if name in SOLID:
         bones = one_piece(p, bones, joint_index(name, SOLID[name][0]), SOLID[name][1])
         faces, source, bones = cut(faces, bones, joint_index(name, SOLID[name][0]))

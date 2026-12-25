@@ -15,31 +15,31 @@
  "blocs": {
   "POSITION": {
    "debut": 0,
-   "octets": 353316,
-   "nombre": 29443
+   "octets": 352980,
+   "nombre": 29415
   },
   "NORMAL": {
-   "debut": 353316,
-   "octets": 353316,
-   "nombre": 29443
+   "debut": 352980,
+   "octets": 352980,
+   "nombre": 29415
   },
   "TEXCOORD_0": {
-   "debut": 706632,
-   "octets": 235544,
-   "nombre": 29443
+   "debut": 705960,
+   "octets": 235320,
+   "nombre": 29415
   },
   "JOINTS_0": {
-   "debut": 942176,
-   "octets": 117772,
-   "nombre": 29443
+   "debut": 941280,
+   "octets": 117660,
+   "nombre": 29415
   },
   "WEIGHTS_0": {
-   "debut": 1059948,
-   "octets": 117772,
-   "nombre": 29443
+   "debut": 1058940,
+   "octets": 117660,
+   "nombre": 29415
   },
   "indices": {
-   "debut": 1177720,
+   "debut": 1176600,
    "octets": 108000,
    "nombre": 54000
   }
