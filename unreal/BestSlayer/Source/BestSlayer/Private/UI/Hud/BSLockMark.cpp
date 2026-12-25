@@ -6,6 +6,9 @@ namespace
 	constexpr float MarkCloseS = 0.16f;
 	constexpr float MarkMinPx = 26.f;
 	constexpr float MarkMaxPx = 62.f;
+	/** Le rythme ouvre moins grand que la prise : on ne les confond pas. */
+	constexpr float MarkBeatOpen = 0.55f;
+	constexpr float MarkSlipOpen = 0.35f;
 }
 
 FBSLockMark::FJaw FBSLockMark::Jaw(bool bLong, float R, float Open, float Rim)
@@ -51,4 +54,28 @@ float FBSLockMark::Alpha(float AgeS, float Grip)
 {
 	const float Seen = AgeS < MarkCloseS ? 1.f : FMath::Clamp(Grip, 0.f, 1.f);
 	return FMath::Clamp(AgeS / 0.06f, 0.f, 1.f) * (0.3f + 0.7f * Seen);
+}
+
+float FBSLockMark::BeatOpening(float Shown, float Gap, float Slip, bool bCalm)
+{
+	if (bCalm) { return 0.f; }
+	return FMath::Clamp(MarkBeatOpen * FMath::Clamp(Shown, 0.f, 1.f) * FMath::Clamp(Gap, 0.f, 1.f) + MarkSlipOpen * FMath::Clamp(Slip, 0.f, 1.f), 0.f, 1.f);
+}
+
+FVector2D FBSLockMark::Reach(float R)
+{
+	FVector2D Out(0.0, 0.0);
+	for (const bool bLong : {false, true})
+	{
+		for (int32 Step = 0; Step <= 4; ++Step)
+		{
+			const FJaw One = Jaw(bLong, R, static_cast<float>(Step) * 0.25f, RimPx);
+			for (int32 I = 0; I < One.Outer.Num(); ++I)
+			{
+				Out.X = FMath::Max(Out.X, FMath::Max(FMath::Abs(One.Outer[I].X), FMath::Abs(One.Inner[I].X)));
+				Out.Y = FMath::Max(Out.Y, FMath::Max(FMath::Abs(One.Outer[I].Y), FMath::Abs(One.Inner[I].Y)));
+			}
+		}
+	}
+	return Out;
 }

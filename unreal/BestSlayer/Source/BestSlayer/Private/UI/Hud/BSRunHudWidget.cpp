@@ -494,7 +494,7 @@ void UBSRunHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		Sheet.Key = UBSSettingsSubsystem::Get() != nullptr ? UBSSettingsSubsystem::Get()->KeyLabel(TEXT("sheet"), PC->IsOnGamepad()) : FString();
 	}
 	M->SetCovered(SheetShown);
-	Board.SetCalm(M->CalmAlpha());
+	Board.SetCalm(M->CalmAlpha(), M->StillAlpha());
 }
 
 int32 UBSRunHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,

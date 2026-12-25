@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "UI/Hud/BSLockMark.h"
 #include "UI/Menus/BSMenuCanvas.h"
 
 /**
@@ -45,12 +46,26 @@ public:
 	static constexpr int32 Skills = 3;
 	void Update(const FBSRunHudBeat& Beat, const float (&Ready)[Skills], float Dt);
 	void SetIcon(int32 Index, const FString& Path) { Icons[Index] = Path; }
-	/** (X, Y) : le viseur ; K : taille du HUD et du viseur. */
-	void Paint(IBSMenuCanvas& C, float X, float Y, float K, float Alpha, bool bReduceMotion, bool bPhotosensitive) const;
+	/**
+	 * (X, Y) : le viseur ; K : taille du HUD et du viseur. Lock : pince posée sur une cible ; c'est alors elle qui se referme au
+	 * rythme (UBSLockMarkWidget), les mors d'enclume ne se dessinent pas, et le reste se range hors d'elle.
+	 */
+	void Paint(IBSMenuCanvas& C, float X, float Y, float K, float Alpha, bool bReduceMotion, bool bPhotosensitive, const FBSLockSpot& Lock = FBSLockSpot()) const;
+
+	/** Places du trait d'esquive et de l'icône d'une capacité revenue, contours compris, jamais sous la pince. */
+	struct FSeats
+	{
+		FBSMenuRect Dash;
+		FBSMenuRect Icon;
+	};
+	static FSeats Seats(float X, float Y, float K, const FBSLockSpot& Lock);
 
 	/** Écart des mâchoires : 1 ouvertes (avant l'impact), 0 fermées (trop tard). */
 	float Gap() const { return Open; }
 	float JawAlpha() const { return Jaws; }
+	/** Éclat d'un coup juste et d'une chaleur perdue (1 → 0) : la pince les joue aussi. */
+	float Gain() const;
+	float Loss() const;
 	/** Capacité dont l'éclat est à l'écran ; −1 : aucune. */
 	int32 Glint() const { return SinceBack < GlintS ? Back : -1; }
 

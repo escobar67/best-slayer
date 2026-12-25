@@ -2,6 +2,7 @@
 
 #include "UI/Hud/BSRunHudStats.h"
 #include "UI/BSComfort.h"
+#include "UI/BSHudModels.h"
 #include "UI/Menus/BSKeyGlyph.h"
 #include "UI/Menus/BSMenuDraw.h"
 
@@ -103,8 +104,137 @@ namespace BSRunHudGaugesDetail
 		IBSMenuCanvas& C;
 		bool bWas;
 	};
+	/** Nom gravé sous une plaque : les deux longs perdent leur second mot, sans quoi ils descendraient sous 20 px. */
+	FString SlotKey(const FString& Key)
+	{
+		if (Key == FString(TEXT("Retour arrière"))) { return FString(TEXT("Retour")); }
+		return Key == FString(TEXT("Verr. Maj")) ? FString(TEXT("Verr.")) : Key;
+	}
 	/** Dessin de la touche sous une case : sa lettre fait au moins 20 px, et suit la taille de texte. */
 	float SlotKeyH() { return 34.f * FMath::Clamp(BSComfort::Get().TextScale, 1.f, 1.3f); }
+}
+
+namespace BSRunHudGaugesDetail
+{
+	/** Hasard figé : le même métal à chaque image et sur chaque machine. */
+	float Grit(int32 Seed)
+	{
+		const uint32 V = (static_cast<uint32>(Seed) * 2654435761u) ^ 0x5bd1e995u;
+		return static_cast<float>((V ^ (V >> 15)) % 1000u) / 999.f;
+	}
+
+	/** Lame en acier brossé jusqu'à End : ton qui tourne avec la lumière, grain en long, fil clair, coups reçus sur le tranchant. */
+	void Brushed(IBSMenuCanvas& C, const TArray<FBSMenuPoint>& Whole, float X0, float X1, float End, float Y, const FBSMenuColor& Tint, float Share)
+	{
+		const float Ridge = Y - 1.f;
+		Steel(C, Whole, End, Y, Mix(Tint, GaugeWhite, 0.18f), Mix(Tint, Ink, 0.42f));
+		// Tout ce qui suit reste en deçà de la cassure et de la pointe
+		const float Right = FMath::Min(End - 3.f, X1 - TipW - 2.f);
+		const float Long = Right - X0;
+		if (Long < 8.f) { return; }
+		// Le dos prend la lumière en haut, le biseau remonte vers le fil
+		C.Gradient({X0, Y - BladeHalf, Long, BladeHalf - 1.f}, false, {{0.f, GaugeWhite.WithA(0.34f)}, {0.35f, GaugeWhite.WithA(0.05f)}, {1.f, Ink.WithA(0.22f)}});
+		C.Gradient({X0, Ridge, Long, BladeHalf + 1.f}, false, {{0.f, Ink.WithA(0.26f)}, {0.45f, Ink.WithA(0.f)}, {1.f, GaugeWhite.WithA(0.26f)}});
+		// Reflets larges, en travers : l'acier n'est jamais d'un seul ton
+		for (int32 I = 0; I < 4; ++I)
+		{
+			const float From = X0 + (X1 - X0) * (0.04f + 0.23f * static_cast<float>(I) + 0.08f * Grit(I + 40));
+			const float To = FMath::Min(From + 34.f + 40.f * Grit(I + 50), Right);
+			if (To - From < 12.f) { continue; }
+			C.Gradient({From, Y - BladeHalf, To - From, 2.f * BladeHalf}, true, {{0.f, GaugeWhite.WithA(0.f)}, {0.5f, GaugeWhite.WithA(I % 2 == 0 ? 0.24f : 0.12f)}, {1.f, GaugeWhite.WithA(0.f)}});
+		}
+		// Grain du brossage : traits fins, longs, clairs et sombres mêlés
+		for (int32 I = 0; I < 44; ++I)
+		{
+			const float From = X0 + (X1 - X0 - TipW) * Grit(I * 3 + 1);
+			const float To = FMath::Min(From + 26.f + 96.f * Grit(I * 3 + 2), Right);
+			if (To - From < 6.f) { continue; }
+			const float At = Y - BladeHalf + 1.5f + (2.f * BladeHalf - 5.f) * Grit(I * 3 + 3);
+			C.Box({From, At, To - From, 1.f}, (I % 2 == 0 ? GaugeWhite : Ink).WithA(0.10f + 0.14f * Grit(I + 90)));
+		}
+		// Arête, puis fil : la seule ligne franchement blanche
+		C.Box({X0, Ridge - 0.5f, Long, 1.f}, GaugeWhite.WithA(0.38f));
+		C.Box({X0, Y + BladeHalf - 3.5f, Long, 1.5f}, GaugeWhite.WithA(0.22f));
+		C.Box({X0, Y + BladeHalf - 2.f, Long, 2.f}, Mix(Tint, GaugeWhite, 0.86f));
+		// Usure : une rayure et une brèche de plus à chaque sixième de vie perdue
+		const int32 Worn = 1 + FMath::FloorToInt((1.f - Share) * 6.f);
+		for (int32 I = 0; I < Worn; ++I)
+		{
+			const float At = X0 + (X1 - X0) * (0.07f + 0.13f * static_cast<float>((I * 3) % 7) + 0.05f * Grit(I + 7));
+			if (At > Right - 9.f) { continue; }
+			const float Deep = 3.f + 3.f * Grit(I + 17);
+			C.Poly({{At - 4.f, Y + BladeHalf + 0.5f}, {At - 0.5f, Y + BladeHalf - Deep}, {At + 5.f, Y + BladeHalf + 0.5f}}, Ink);
+			C.Stroke({{At - 14.f, Y - 7.f}, {At + 6.f, Y - 1.f - Deep * 0.3f}}, 1.f, Ink.WithA(0.42f));
+			C.Stroke({{At - 14.f, Y - 6.f}, {At + 6.f, Y - Deep * 0.3f}}, 1.f, GaugeWhite.WithA(0.3f));
+		}
+	}
+
+	/** Bord en dents de la cassure, de haut en bas. */
+	TArray<FBSMenuPoint> BreakLine(float X, float Y)
+	{
+		return {{X + 7.5f, Y - BladeHalf}, {X, Y - 1.f}, {X + 6.6f, Y + 5.f}, {X - 0.6f, Y + BladeHalf}};
+	}
+
+	/** Morceau que le dernier coup a cassé : il bascule, tombe et s'éteint. Plus la perte est grande, plus il est long. */
+	void Shards(IBSMenuCanvas& C, const FBSRunHudVitals& V, float X0, float Long, float Y)
+	{
+		constexpr float LifeS = 0.6f;
+		if (V.ShardAge >= LifeS || V.ShardFrom <= V.ShardTo) { return; }
+		const float T = V.ShardAge;
+		const float Fade = 1.f - FMath::Square(T / LifeS);
+		const float From = X0 + Long * V.ShardTo;
+		const float Wide = FMath::Clamp(Long * (V.ShardFrom - V.ShardTo), 10.f, 90.f);
+		// Les miettes d'abord, le gros éclat par-dessus
+		for (int32 I = 3; I >= 0; --I)
+		{
+			const bool bMain = I == 0;
+			const float W = bMain ? Wide * 0.5f : 4.f + 5.f * Grit(I + 60);
+			const float H = bMain ? BladeHalf * 0.8f : 3.f + 3.f * Grit(I + 70);
+			const float Cx = From + Wide * (bMain ? 0.5f : 0.3f * static_cast<float>(I)) + (bMain ? 60.f : 130.f * (static_cast<float>(I) - 1.4f)) * T;
+			const float Cy = Y - (bMain ? 130.f : 190.f + 70.f * Grit(I + 30)) * T + 520.f * T * T;
+			const float Turn = (bMain ? 2.6f : 7.f) * T * (I % 2 == 0 ? 1.f : -1.f);
+			const float Co = FMath::Cos(Turn);
+			const float Si = FMath::Sin(Turn);
+			const auto At = [&](float Px, float Py) { return FBSMenuPoint{Cx + Px * Co - Py * Si, Cy + Px * Si + Py * Co}; };
+			C.Poly({At(-W - 2.f, -H - 1.f), At(W, -H - 3.f), At(W + 4.f, H * 0.4f), At(-W * 0.4f, H + 3.f)}, Ink.WithA(0.8f * Fade));
+			C.Poly({At(-W, -H * 0.5f), At(W - 2.f, -H), At(W + 1.f, H * 0.3f), At(-W * 0.4f, H)}, Mix(BSRunHudGauges::Whole, GaugeWhite, bMain ? 0.35f : 0.7f).WithA(Fade));
+			// Le gros éclat garde les deux pans de la lame et son fil clair
+			if (bMain)
+			{
+				C.Poly({At(-W * 0.75f, H * 0.05f), At(W, -H * 0.25f), At(W + 1.f, H * 0.3f), At(-W * 0.4f, H)}, FBSMenuColor::Hex(0x7C868C).WithA(Fade));
+				C.Stroke({At(-W * 0.4f, H), At(W + 1.f, H * 0.3f)}, 1.6f, GaugeWhite.WithA(Fade));
+			}
+		}
+	}
+
+	/** Vie basse : le métal rougeoie à la cassure, comme sorti du feu. */
+	void Embers(IBSMenuCanvas& C, float End, float X0, float Y, float Heat)
+	{
+		constexpr FBSMenuColor Coal{1.f, 0.36f, 0.10f, 1.f};
+		constexpr FBSMenuColor Bright{1.f, 0.80f, 0.46f, 1.f};
+		const float Back = FMath::Min(46.f, FMath::Max(End - X0 - 2.f, 0.f));
+		C.Gradient({End - Back, Y - BladeHalf, Back, 2.f * BladeHalf}, true, {{0.f, Coal.WithA(0.f)}, {1.f, Coal.WithA(0.75f * Heat)}});
+		C.Glow({End, Y - 7.f, 4.f, 14.f}, 15.f, Coal.WithA(0.42f * Heat));
+		C.Stroke(BreakLine(End, Y), 4.5f, Coal.WithA(0.9f * Heat));
+		C.Stroke(BreakLine(End, Y), 1.8f, Bright.WithA(Heat));
+	}
+}
+
+FBSRunHudVitals FBSRunHudVitals::From(const FBSHealthBarModel& Life, const FBSMenuColor& Mid, const FBSMenuColor& Low)
+{
+	FBSRunHudVitals V;
+	V.Share = Life.Ratio();
+	V.Trail = Life.HasTrail() ? Life.TrailRatio() : V.Share;
+	V.Current = Life.ShownCurrent();
+	V.Max = Life.ShownMax();
+	V.bLow = Life.Band() == EBSHpBand::Low;
+	V.Fill = Life.Band() == EBSHpBand::High ? BSRunHudGauges::Whole : (V.bLow ? Low : Mid);
+	V.Flash = FMath::Max(Life.HealFlash(), Life.HitFlash());
+	V.ShardFrom = Life.ShardFrom();
+	V.ShardTo = Life.ShardTo();
+	V.ShardAge = Life.ShardAge();
+	V.Ember = V.bLow ? FMath::Clamp(0.55f + 0.75f * Life.LowPulse(), 0.f, 1.f) : 0.f;
+	return V;
 }
 
 FString BSRunHudGauges::CrescentLine(const FBSRunHudCrescents& V)
@@ -152,19 +282,18 @@ void BSRunHudGauges::PaintVitals(IBSMenuCanvas& Full, const FBSRunHudGaugeLayout
 	Fill(C, Blade(X0, X1, Y, 4.f), Ink.WithA(0.86f));
 	// La part perdue garde la forme de la lame, éteinte
 	Fill(C, Whole01, FBSMenuColor::Hex(0x1C2127));
-	if (V.Trail > Share + 0.001f) { Fill(C, Cut(Whole01, 1.f, 0.f, X0 + Long * FMath::Min(V.Trail, 1.f)), FBSMenuColor::Hex(0x7A6A5C)); }
+	if (V.Trail > Share + 0.001f) { Steel(C, Whole01, V.Trail >= 0.999f ? X1 + 60.f : X0 + Long * V.Trail, Y, FBSMenuColor::Hex(0x857364), FBSMenuColor::Hex(0x564A41)); }
 	if (Share > 0.f)
 	{
 		// Pleine, la cassure tombe au-delà de la pointe ; à 1 PV il reste un éclat contre la garde
 		const float End = Share >= 0.999f ? X1 + 60.f : X0 + FMath::Max(Long * Share, 5.f);
-		Steel(C, Whole01, End, Y, Mix(V.Fill, GaugeWhite, 0.30f), Mix(V.Fill, Ink, 0.30f));
+		Brushed(C, Whole01, X0, X1, End, Y, V.Fill, Share);
 		if (V.Flash > 0.f)
 		{
 			const FBSMenuColor Hot = GaugeWhite.WithA((L.bPhotosensitive ? 0.2f : 0.55f) * V.Flash);
 			Steel(C, Whole01, End, Y, Hot, Hot);
 		}
-		// Fil du tranchant
-		C.Box({X0, Y + BladeHalf - 1.5f, FMath::Clamp(End - X0 - 4.f, 0.f, Long - 14.f), 1.5f}, Mix(V.Fill, GaugeWhite, 0.7f));
+		if (V.Ember > 0.f && Share < 0.97f) { Embers(C, End, X0, Y, L.bPhotosensitive ? 0.8f : V.Ember); }
 	}
 	// Encoches au quart, sur le dos : la part se lit d'un coup d'œil, sans le chiffre
 	for (int32 I = 1; I < 4; ++I)
@@ -172,6 +301,7 @@ void BSRunHudGauges::PaintVitals(IBSMenuCanvas& Full, const FBSRunHudGaugeLayout
 		const float At = X0 + Long * 0.25f * static_cast<float>(I);
 		C.Poly({{At - 4.f, Y - BladeHalf - 0.5f}, {At + 4.f, Y - BladeHalf - 0.5f}, {At, Y - BladeHalf + 6.f}}, Ink.WithA(0.9f));
 	}
+	if (!L.bReduceMotion) { Shards(C, V, X0, Long, Y); }
 	// Garde : rouge avec la vie basse, comme la lame
 	const FBSMenuColor Metal = V.bLow ? V.Fill : BSMenuTint::Steel;
 	C.Poly({{X0 - 13.f, Y - 19.f}, {X0 - 5.f, Y - 22.f}, {X0 - 3.f, Y + 22.f}, {X0 - 11.f, Y + 19.f}}, Ink.WithA(0.9f));
@@ -299,10 +429,11 @@ void BSRunHudGauges::PaintSlots(IBSMenuCanvas& Full, const FBSRunHudGaugeLayout&
 		if (!S.Key.IsEmpty())
 		{
 			const float KeyH = BSMenuDraw::KeyHeight(C, SlotKeyH());
-			const float Kw = BSKeyGlyph::Width(C, S.Key, KeyH);
+			const FString Key = SlotKey(S.Key);
+			const float Kw = BSKeyGlyph::Width(C, Key, KeyH);
 			// Une touche au nom long se réduit plutôt que de toucher sa voisine
 			const float Fit = FMath::Min(1.f, (Px + L.SlotGap - 6.f) / FMath::Max(Kw, 1.f));
-			BSKeyGlyph::Draw(C, Mid - Kw * Fit * 0.5f, Y + Px + 14.f + KeyH * 0.5f, S.Key, KeyH * Fit, bReady ? 1.f : 0.55f);
+			BSKeyGlyph::Draw(C, Mid - Kw * Fit * 0.5f, Y + Px + 14.f + KeyH * 0.5f, Key, KeyH * Fit, bReady ? 1.f : 0.55f);
 		}
 		X += Px + L.SlotGap;
 	}

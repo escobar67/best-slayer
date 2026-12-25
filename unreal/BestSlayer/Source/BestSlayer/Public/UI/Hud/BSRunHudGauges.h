@@ -11,7 +11,9 @@
  * s'ébrèche avec la vie, trois plaques dessous. Les places se comptent depuis le centre, donc rien ne s'éloigne du regard en 21:9.
  */
 
-struct FBSRunHudVitals
+class FBSHealthBarModel;
+
+struct BESTSLAYER_API FBSRunHudVitals
 {
 	/** Parts de la barre : vie, puis bord de la traînée. */
 	float Share = 1.f;
@@ -30,6 +32,15 @@ struct FBSRunHudVitals
 	/** Chaleur de l'arme (Frappe au rebond), en crans ; HeatMax nul : la règle est éteinte. */
 	int32 Heat = 0;
 	int32 HeatMax = 0;
+	/** Éclat de métal que le dernier coup a fait sauter : part perdue et âge (s). */
+	float ShardFrom = 0.f;
+	float ShardTo = 0.f;
+	float ShardAge = 1.0e9f;
+	/** Braise au bord de la cassure, vie basse (0..1). */
+	float Ember = 0.f;
+
+	/** Ce que montre la lame pour cette vie ; Mid et Low : ivoire et rouge vus par ce joueur. */
+	static FBSRunHudVitals From(const FBSHealthBarModel& Life, const FBSMenuColor& Mid, const FBSMenuColor& Low);
 };
 
 struct FBSRunHudSlot

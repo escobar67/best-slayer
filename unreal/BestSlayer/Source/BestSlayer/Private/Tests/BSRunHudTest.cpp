@@ -1561,6 +1561,8 @@ BS_TEST(FBSRunHudScenesTest, "BestSlayer.Interface.ScenesStayClear")
 				V.Offers = 1;
 				V.Rerolls = 2;
 				V.OfferKey = TEXT("C");
+				V.Debts = 2;
+				V.DebtsLeft = bBoss ? 1 : 2;
 				if (!bBoss)
 				{
 					for (int32 I = 0; I < 7; ++I)
@@ -1580,6 +1582,7 @@ BS_TEST(FBSRunHudScenesTest, "BestSlayer.Interface.ScenesStayClear")
 				FBSRunHudBoard B;
 				B.Configure(FBSRunHudTuning(), World().Menu.Texts);
 				for (int32 I = 0; I < 300; ++I) { B.Update(V, 0.016f); }
+				if (bBoss) { B.SetCalm(1.f, 0.25f); } // le boss frappe : le reste se tait
 
 				FBSRunHudVitals Life;
 				Life.Share = bBoss ? 0.43f : 0.62f;
@@ -1589,6 +1592,12 @@ BS_TEST(FBSRunHudScenesTest, "BestSlayer.Interface.ScenesStayClear")
 				Life.Fill = bBoss ? FBSMenuColor::Hex(0xE8DFC6u) : BSRunHudGauges::Whole;
 				Life.Heat = bBoss ? 4 : 2;
 				Life.HeatMax = 4;
+				if (bBoss)
+				{
+					Life.ShardFrom = Life.Trail;
+					Life.ShardTo = Life.Share;
+					Life.ShardAge = 0.14f;
+				}
 				FBSRunHudFocus Focus;
 				for (int32 I = 0; I < 3; ++I) { Focus.SetIcon(I, Slots(TEXT("fantassin"))[I].Icon); }
 				FBSRunHudBeat Beat;
@@ -1604,9 +1613,9 @@ BS_TEST(FBSRunHudScenesTest, "BestSlayer.Interface.ScenesStayClear")
 
 				FBSRunHudNewsQueue Queue;
 				FBSRunHudNews News;
-				News.Kind = bBoss ? EBSAnnounce::Event : EBSAnnounce::Wave;
-				News.Title = bBoss ? TEXT("Le Contremaître") : TEXT("VAGUE 7");
-				News.Sub = bBoss ? TEXT("« Tu esquives toujours à gauche. »") : TEXT("Dernière vague avant le boss !");
+				News.Kind = bBoss ? EBSAnnounce::Line : EBSAnnounce::Wave;
+				News.Title = bBoss ? TEXT("« Tu esquives toujours à gauche. »") : TEXT("VAGUE 7");
+				News.Sub = bBoss ? TEXT("") : TEXT("Dernière vague avant le boss !");
 				News.Color = BSMenuTint::Ink;
 				Queue.Say(News);
 				Queue.Update(false, 0.f);
@@ -1672,24 +1681,107 @@ BS_TEST(FBSRunHudScenesTest, "BestSlayer.Interface.ScenesStayClear")
 	BS_PASS;
 }
 
+BS_TEST(FBSRunHudBladeSheetTest, "BestSlayer.Interface.BladeAndTongs")
+{
+	// Arrange : la lame à trois vies, puis la pince aux trois tailles, avant l'impact et sur un clic juste
+	using namespace BSRunHudTestUtil;
+	const FBSRunHudGaugeLayout L;
+	FBSHealthBarModel Model;
+	Model.Update(100.f, 100.f, 0.016f);
+	const FBSMenuColor Ivory = FBSMenuColor::Hex(0xE8DFC6u);
+	const FBSMenuColor Low = FBSMenuColor::Hex(0xE0331Fu);
+	FRecorder Blades(1920.f);
+	const auto Draw = [&](float Top)
+	{
+		constexpr float K = 2.4f;
+		FBSRunHudZoom Big(Blades, K, 330.f - (Blades.Width() / K * 0.5f + L.Side) * K, Top - L.BladeY * K);
+		BSRunHudGauges::PaintVitals(Big, L, FBSRunHudVitals::From(Model, Ivory, Low), 1.f, 1.f);
+	};
+	// Act et Assert
+	Draw(200.f);
+	const FBSRunHudVitals Full = FBSRunHudVitals::From(Model, Ivory, Low);
+	BS_TRUE("pleine : rien ne saute, rien ne rougeoie", Full.ShardAge > 100.f && Full.Ember == 0.f);
+	Model.Update(76.f, 100.f, 0.016f);
+	Model.Update(52.f, 100.f, 0.12f);
+	const FBSRunHudVitals Hit = FBSRunHudVitals::From(Model, Ivory, Low);
+	BS_TRUE("un coup net fait sauter la part perdue", Hit.ShardAge < 0.2f && FMath::Abs(Hit.ShardFrom - 0.76f) < 0.01f && FMath::Abs(Hit.ShardTo - 0.52f) < 0.01f);
+	Draw(540.f);
+	Model.Update(19.f, 100.f, 0.016f);
+	for (int32 I = 0; I < 90; ++I) { Model.Update(19.f, 100.f, 0.016f); }
+	const FBSRunHudVitals Worn = FBSRunHudVitals::From(Model, Ivory, Low);
+	BS_TRUE("vie basse : braise, et l'éclat est retombé", Worn.Ember > 0.5f && Worn.ShardAge > 1.f);
+	Draw(880.f);
+	Blades.Save("hud_lame");
+
+	FRecorder Tongs(1920.f);
+	for (int32 Row = 0; Row < 2; ++Row)
+	{
+		for (int32 Col = 0; Col < 3; ++Col)
+		{
+			constexpr float K = 3.f;
+			FBSRunHudZoom Big(Tongs, K, 640.f * static_cast<float>(Col), 540.f * static_cast<float>(Row));
+			FBSLockSpot At;
+			At.bOn = true;
+			At.X = 106.f;
+			At.Y = 72.f;
+			At.R = 26.f + 18.f * static_cast<float>(Col);
+			FBSRunHudFocus Focus;
+			Focus.SetIcon(1, Slots(TEXT("fantassin"))[1].Icon);
+			FBSRunHudBeat Beat;
+			Beat.To = 9;
+			Beat.From = 2;
+			Beat.HeatMax = 4;
+			const float Before[3] = {0.3f, 0.9f, 0.7f};
+			const float After[3] = {0.55f, 1.f, 0.7f};
+			if (Row == 0) { Beat.ToStrike = 6; }
+			else { Beat.Since = 5; }
+			Focus.Update(Beat, Before, 0.05f);
+			for (int32 I = 0; I < 5; ++I) { Focus.Update(Beat, After, 0.03f); }
+			if (Row == 1)
+			{
+				Beat.Heat = 1;
+				Focus.Update(Beat, After, 0.03f);
+			}
+			const float Open = FBSLockMark::BeatOpening(Focus.JawAlpha(), Focus.Gap(), Focus.Loss(), false);
+			BS_TRUE("la pince suit le rythme", Row == 0 ? Open > 0.4f : Open < 0.35f);
+			for (const bool bLong : {false, true})
+			{
+				for (const float Rim : {6.f, FBSLockMark::RimPx, 0.f})
+				{
+					if (Rim > 5.f && Focus.Gain() <= 0.f) { continue; }
+					const FBSLockMark::FJaw Jaw = FBSLockMark::Jaw(bLong, At.R, Open, Rim);
+					const FBSMenuColor Tint = Rim > 5.f ? FBSMenuColor{1.f, 1.f, 1.f, 0.35f * Focus.Gain()}
+						: (Rim > 0.f ? BSRunHudGauges::NumberPlate.WithA(FBSLockMark::RimAlpha) : FBSMenuColor{0.94f, 0.91f, 0.84f, 1.f});
+					const auto On = [&At](const FVector2D& P) { return FBSMenuPoint{At.X + static_cast<float>(P.X), At.Y + static_cast<float>(P.Y)}; };
+					for (int32 I = 0; I + 1 < Jaw.Inner.Num(); ++I) { Big.Poly({On(Jaw.Inner[I]), On(Jaw.Outer[I]), On(Jaw.Outer[I + 1]), On(Jaw.Inner[I + 1])}, Tint); }
+				}
+			}
+			Focus.Paint(Big, At.X, At.Y, 1.f, 1.f, false, false, At);
+			Big.Box({At.X - 2.f, At.Y - 2.f, 4.f, 4.f}, BSMenuTint::Ink);
+		}
+	}
+	Tongs.Save("hud_pince");
+	BS_PASS;
+}
+
 BS_TEST(FBSRunHudKeySheetTest, "BestSlayer.Interface.KeySheet")
 {
 	// Arrange : les trois familles, en grand puis à la taille du jeu
 	using namespace BSRunHudTestUtil;
 	const TArray<FString> Desk = {TEXT("Clic gauche"), TEXT("Clic droit"), TEXT("Molette ↑"), TEXT("Souris 4"), TEXT("Maj"), TEXT("Espace"), TEXT("Tab"), TEXT("Échap"), TEXT("E"), TEXT("F"), TEXT("←"), TEXT("→")};
 	const TArray<FString> Pad = {TEXT("A"), TEXT("B"), TEXT("X"), TEXT("Y"), TEXT("LB"), TEXT("RB"), TEXT("LT"), TEXT("RT"), TEXT("Stick G"), TEXT("R3"), TEXT("Croix ↑"), TEXT("Croix →"), TEXT("Vue"), TEXT("Start")};
-	const TCHAR* const Titles[] = {TEXT("Clavier et souris"), TEXT("Xbox"), TEXT("PlayStation")};
+	const TCHAR* const Titles[] = {TEXT("Clavier et souris"), TEXT("Xbox"), TEXT("PlayStation"), TEXT("Switch")};
 	const FBSComfort Was = BSComfort::Get();
 	FRecorder C(1920.f);
 	C.Box({0.f, 0.f, 1920.f, 1080.f}, FBSMenuColor{0.045f, 0.055f, 0.07f, 1.f});
 	// Act
-	for (int32 Row = 0; Row < 3; ++Row)
+	for (int32 Row = 0; Row < 4; ++Row)
 	{
 		FBSComfort Now = Was;
-		Now.KeyArt = Row == 2 ? EBSKeyArt::PlayStation : EBSKeyArt::Xbox;
+		Now.KeyArt = Row == 3 ? EBSKeyArt::Switch : (Row == 2 ? EBSKeyArt::PlayStation : EBSKeyArt::Xbox);
 		BSComfort::Set(Now);
 		const BSKeyGlyph::EPad Kind = Row == 0 ? BSKeyGlyph::EPad::No : BSKeyGlyph::EPad::Yes;
-		const float Top = 110.f + 330.f * static_cast<float>(Row);
+		const float Top = 80.f + 258.f * static_cast<float>(Row);
 		C.Text(110.f, Top, FString(Titles[Row]), BSMenuDraw::Title(38.f));
 		for (const float H : {76.f, 33.f})
 		{

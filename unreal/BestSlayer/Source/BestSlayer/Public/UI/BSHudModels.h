@@ -185,6 +185,10 @@ public:
 	bool IsDead() const { return bInitialised && Cur <= 0.f; }
 	/** Compteur de coups nets (≥ HitMinShare) : le widget le compare d'une image à l'autre pour ses events et sons. */
 	int32 HitSerial() const { return HitCount; }
+	/** Dernier coup net : part tombée de la barre (de ShardFrom à ShardTo) et secondes écoulées depuis. */
+	float ShardFrom() const { return LostFrom; }
+	float ShardTo() const { return LostTo; }
+	float ShardAge() const { return SinceHit; }
 	/** PV perdus par le dernier coup net. */
 	float LastHitAmount() const { return LastHit; }
 
@@ -194,6 +198,8 @@ private:
 	bool bReduceMotion = false;
 	int32 HitCount = 0;
 	float LastHit = 0.f;
+	float LostFrom = 0.f;
+	float LostTo = 0.f;
 	/** Petites pertes additionnées depuis le dernier coup net (part du maximum) et temps sans perte. */
 	float SmallLoss = 0.f;
 	float SinceLoss = 1.0e9f;

@@ -37,6 +37,7 @@ Private/UI/Hud/BSRunHudBoard.cpp
 Private/UI/Hud/BSRunHudCaptions.cpp
 Private/UI/Hud/BSRunHudFill.cpp
 Private/UI/Hud/BSRunHudFocus.cpp
+Private/UI/Hud/BSLockMark.cpp
 Private/UI/Hud/BSRunHudGauges.cpp
 Private/UI/Hud/BSRunHudSheet.cpp
 Private/UI/Hud/BSRunHudSignals.cpp
