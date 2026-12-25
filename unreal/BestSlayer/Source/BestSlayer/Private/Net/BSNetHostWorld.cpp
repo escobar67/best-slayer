@@ -569,6 +569,18 @@ void FBSNetHostWorld::HandleCue(const FBSEnemyCue& Cue)
 		Marks.Add(Told);
 		return;
 	}
+	if (Cue.Kind == EBSEnemyCue::BestiaryOpen || Cue.Kind == EBSEnemyCue::BestiaryGauge)
+	{
+		FFoeMark Told;
+		Told.Enemy = Cue.Enemy;
+		Told.Mark.What = Cue.Kind == EBSEnemyCue::BestiaryOpen ? FBSNetFoeMark::Strike : FBSNetFoeMark::Gauge;
+		Told.Mark.Other = Cue.Zone;
+		Told.Mark.Origin = BSNetSpace::ToNet(Cue.At);
+		Told.Mark.Span = BSNetSpace::ToNet(Cue.Dir * static_cast<double>(Cue.LengthCm));
+		Told.Mark.WarnS = Cue.Seconds;
+		Marks.Add(Told);
+		return;
+	}
 	if (Cue.Kind != EBSEnemyCue::FissureWarn)
 	{
 		return;
@@ -867,7 +879,7 @@ void FBSNetHostWorld::ScanFoes()
 			if (F.Enemy == Told.Enemy) { Told.Mark.Foe = F.Id; }
 			if (Told.Other.IsValid() && F.Enemy == Told.Other) { Told.Mark.Other = F.Id; }
 		}
-		if (Told.Mark.What == FBSNetFoeMark::Echo || (Told.Mark.Foe > 0 && Told.Mark.Other > 0)) { R.Push(Told.Mark.ToEvent()); }
+		if (Told.Mark.What == FBSNetFoeMark::Echo || (Told.Mark.Foe > 0 && (Told.Mark.Other > 0 || Told.Mark.What == FBSNetFoeMark::Gauge))) { R.Push(Told.Mark.ToEvent()); }
 	}
 	Marks.Reset();
 	for (int32 I = Foes.Num() - 1; I >= 0; --I)

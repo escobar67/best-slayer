@@ -2,6 +2,7 @@
 
 #include "Bosses/BSContremaitre.h"
 #include "CoreMinimal.h"
+#include "Enemies/BSBestiary.h"
 #include "Enemies/BSEnemyProjectile.h"
 #include "Enemies/BSEnemySpecials.h"
 #include "Enemies/BSEnemyTypes.h"
@@ -79,6 +80,33 @@ class BESTSLAYER_API ABSPlayVolant : public ABSVolant
 	GENERATED_BODY()
 public:
 	ABSPlayVolant();
+	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Présentation") TObjectPtr<UBSModelPresenter> Model;
+};
+
+UCLASS()
+class BESTSLAYER_API ABSPlayArpenteur : public ABSArpenteur
+{
+	GENERATED_BODY()
+public:
+	ABSPlayArpenteur();
+	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Présentation") TObjectPtr<UBSModelPresenter> Model;
+};
+
+UCLASS()
+class BESTSLAYER_API ABSPlayBourdon : public ABSBourdon
+{
+	GENERATED_BODY()
+public:
+	ABSPlayBourdon();
+	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Présentation") TObjectPtr<UBSModelPresenter> Model;
+};
+
+UCLASS()
+class BESTSLAYER_API ABSPlayGlaneur : public ABSGlaneur
+{
+	GENERATED_BODY()
+public:
+	ABSPlayGlaneur();
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Présentation") TObjectPtr<UBSModelPresenter> Model;
 };
 

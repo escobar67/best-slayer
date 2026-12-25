@@ -5,7 +5,7 @@
 namespace BSNetCareerDetail
 {
 	/** Numéros envoyés sur le réseau : ajouter à la fin de chaque groupe, et changer FBSNetBuild::ProtocolVersion. */
-	const char* const Foes[] = {"faucheur", "tireur", "tank", "petard", "fissureur", "soigneur", "volant",
+	const char* const Foes[] = {"faucheur", "tireur", "tank", "petard", "fissureur", "soigneur", "volant", "arpenteur", "bourdon", "glaneur",
 		"contremaitre", "mere_crachat", "grand_recycleur", "astrarique"};
 	constexpr int32 FoeCount = static_cast<int32>(sizeof(Foes) / sizeof(Foes[0]));
 }

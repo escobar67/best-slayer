@@ -55,7 +55,8 @@ namespace BSAaaHitDetail
 
 	EMatter MatterOf(const FName Id)
 	{
-		if (Id == TEXT("tank") || Id == TEXT("tireur") || Id == TEXT("contremaitre") || Id == TEXT("grand_recycleur")) { return EMatter::Metal; }
+		if (Id == TEXT("tank") || Id == TEXT("tireur") || Id == TEXT("contremaitre") || Id == TEXT("grand_recycleur")
+			|| Id == TEXT("arpenteur") || Id == TEXT("bourdon") || Id == TEXT("glaneur")) { return EMatter::Metal; }
 		return Id == TEXT("astrarique") || Id == TEXT("fissureur") ? EMatter::Stone : EMatter::Flesh;
 	}
 

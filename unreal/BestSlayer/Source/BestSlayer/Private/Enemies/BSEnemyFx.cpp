@@ -1214,6 +1214,80 @@ namespace BSEnemyFx
 		}
 	}
 
+	// --- Bestiaire ---------------------------------------------------------------------------------------------------
+
+	void CompassThread(FBSVfxMesh& Glow, const FVector& Hand, const FBSAttackZone& Zone, float K, const FView& View, const FLinearColor& Color)
+	{
+		const FVector Lift = UpAxis * 6.0;
+		const FVector Ends[] = {ZonePoint(Zone, 0.5f, 0.f) + Lift, ZonePoint(Zone, 0.5f, 1.f) + Lift};
+		const FLinearColor Line = Lit(Color, 0.3f + 0.35f * K, View.Ref), Faint = BSVfxMath::WithAlpha(Line, Line.A * 0.25f);
+		for (const FVector& End : Ends)
+		{
+			Ribbon(Glow, Hand, End, 0.8f, 1.8f, View.Camera, Faint, Line, -1);
+		}
+		// Une graduation court sur le tracé, d'un bout à l'autre : il mesure, puis il coupe
+		const FVector Across(-Zone.Dir.Y, Zone.Dir.X, 0.0);
+		const int32 Ticks = FMath::Clamp(FMath::RoundToInt((Zone.FarCm - Zone.NearCm) / 50.f), 3, 26);
+		for (int32 I = 0; I <= Ticks; ++I)
+		{
+			const float V = static_cast<float>(I) / static_cast<float>(Ticks), On = FMath::Clamp((K * 1.6f - V) * 8.f, 0.f, 1.f);
+			if (On > 0.f)
+			{
+				const FVector P = ZonePoint(Zone, 0.5f, V) + Lift;
+				const double Half = static_cast<double>(Zone.HalfWidthCm) * (I % 4 == 0 ? 0.55 : 0.28);
+				const FLinearColor C = Lit(Color, (0.45f + 0.4f * K) * On, View.Ref);
+				GroundLine(Glow, P - Across * Half, P + Across * Half, 1.6f, 1.6f, C, C);
+			}
+		}
+	}
+
+	void ScrapFlight(FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FVector& From, const FVector& To, float T, const FView& View)
+	{
+		const float K = FMath::Clamp(T, 0.f, 1.f), Ease = K * K * (3.f - 2.f * K);
+		const auto At = [&](float S) { return Between(From, To, S) + UpAxis * (150.0 * FMath::Sin(S * PI)); };
+		const FVector P = At(Ease), Behind = At(FMath::Max(Ease - 0.12f, 0.f));
+		// La plaque tourne sur elle-même : du fer sombre, sa tranche encore chaude
+		const float Spin = 9.f * K + 1.3f;
+		const FVector A(FMath::Cos(Spin), FMath::Sin(Spin), 0.5 * FMath::Sin(Spin * 1.7f)), B(-FMath::Sin(Spin) * 0.6, FMath::Cos(Spin) * 0.6, 0.7 * FMath::Cos(Spin * 1.3f));
+		const FVector Ga = A.GetSafeNormal() * 20.0, Gb = B.GetSafeNormal() * 13.0;
+		const FLinearColor Iron(0.02f, 0.018f, 0.017f, 0.95f), Ember = Lit(FLinearColor(0.9f, 0.16f, 0.05f), 0.8f, View.Ref);
+		const FVector2D Mid(0.0, Crisp);
+		Dust.Quad(P - Ga - Gb, P + Ga - Gb * 0.6, P + Ga * 0.8 + Gb, P - Ga * 0.7 + Gb, Iron, Iron, Iron, Iron, Mid, Mid, Mid, Mid);
+		Ribbon(Glow, P + Ga - Gb * 0.6, P + Ga * 0.8 + Gb, 1.6f, 1.6f, View.Camera, Ember, Ember, -1);
+		Ribbon(Glow, Behind, P, 0.5f, 3.5f, View.Camera, BSVfxMath::WithAlpha(Ember, 0.f), BSVfxMath::WithAlpha(Ember, Ember.A * 0.5f), -1);
+	}
+
+	void DumpBurst(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSAttackZone& Zone, const FBSFloorPatch& Floor, const FLinearColor& Color)
+	{
+		const FBSVfxFoeStones Foe(Sim);
+		const FLinearColor Iron(0.11f, 0.1f, 0.095f), Dark(0.05f, 0.044f, 0.04f);
+		const int32 Heaps = FMath::Clamp(FMath::RoundToInt((Zone.FarCm - Zone.NearCm) / 80.f), 4, 10);
+		for (int32 I = 0; I < Heaps; ++I)
+		{
+			const float V = (static_cast<float>(I) + 0.5f) / static_cast<float>(Heaps), Delay = 0.12f * V, U = 0.5f + 0.7f * (BSVfxMath::Hash(I, 61) - 0.5f);
+			const FVector P = Floor.On(ZonePoint(Zone, U, V), 12.f);
+			const FVector Way = Zone.Dir + UpAxis * 0.6;
+			Sim.Burst(Open(Cfg.Bursts.Debris, 34.f), Emit(5.f, 1.2f, 1.5f, 1.f, 34.f, 1.f, Delay), P, Way, Iron);
+			Sim.Burst(Open(Cfg.Bursts.Rock, 30.f), Emit(2.f, 0.8f, 1.2f, 1.f, 28.f, 1.f, Delay), P, Way, Iron);
+			Sim.Burst(Open(Cfg.Bursts.Sparks, 40.f), Emit(3.f, 1.f, 1.f, 0.9f, 20.f, 1.f, Delay), P, Way, Color);
+			Sim.Burst(Open(Cfg.Bursts.Smoke, 40.f), Emit(1.f, 1.1f, 1.f, 0.9f, 30.f, 0.5f, Delay), P, Way, Dark);
+		}
+		Lamp(Sim, Floor.On(Zone.Middle(), 70.f), Color, 1.8f, 460.f, 0.25f);
+	}
+
+	void ScrapSpill(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir, int32 Pieces)
+	{
+		const FBSVfxFoeStones Foe(Sim);
+		const FLinearColor Iron(0.11f, 0.1f, 0.095f);
+		const FVector P = At + UpAxis * 120.0;
+		const float N = static_cast<float>(FMath::Clamp(Pieces, 1, 5));
+		// Des plaques qui dégringolent de haut, pas un souffle : aucun anneau
+		Sim.Burst(Open(Cfg.Bursts.Debris, 75.f), Emit(5.f * N, 1.f, 1.7f, 1.2f, 40.f), P, Dir + UpAxis * 0.5, Iron);
+		Sim.Burst(Open(Cfg.Bursts.Rock, 75.f), Emit(2.f * N, 0.8f, 1.3f, 1.2f, 40.f), P, Dir + UpAxis * 0.4, Iron);
+		Sim.Burst(Open(Cfg.Bursts.Sparks, 70.f), Emit(5.f * N, 0.9f, 1.f, 1.f, 40.f, 1.f, 0.12f), At + UpAxis * 14.0, UpAxis, FLinearColor(1.f, 0.34f, 0.12f));
+		Sim.Burst(Open(Cfg.Bursts.Smoke, 80.f), Emit(1.f * N, 1.f, 1.2f, 1.f, 60.f, 0.5f, 0.1f), At + UpAxis * 20.0, UpAxis, FLinearColor(0.06f, 0.055f, 0.05f));
+	}
+
 	// --- Jauge de rupture --------------------------------------------------------------------------------------------
 
 	void PoisePlates(FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FVector& At, int32 Lost, float Age, float Scale, const FView& View)

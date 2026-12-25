@@ -16,6 +16,7 @@
 #include "Core/BSProfileSubsystem.h"
 #include "CoreGlobals.h"
 #include "Data/BSGameDataSubsystem.h"
+#include "Enemies/BSBestiary.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Enemies/Elites/BSEliteComponent.h"
 #include "Enemies/Elites/BSEliteEcho.h"
@@ -1940,6 +1941,12 @@ void FBSNetGuestWorld::ApplyFx(const FBSNetEvent& E)
 			Cut.WarnS = Told.WarnS;
 			Cut.Damage = 0.f; // l'hôte seul blesse
 			ABSEliteEcho::Leave(World.Get(), Cut, Foe);
+		}
+		else if (Told.What == FBSNetFoeMark::Strike || Told.What == FBSNetFoeMark::Gauge)
+		{
+			ABSBestiaryFoe* Odd = Cast<ABSBestiaryFoe>(Foe);
+			if (Odd && Told.What == FBSNetFoeMark::Strike && Told.Other < static_cast<int32>(EBSBestiaryAttack::KindCount)) { Odd->FollowAttack(static_cast<EBSBestiaryAttack>(Told.Other), From, Span, Told.WarnS); }
+			else if (Odd && Told.What == FBSNetFoeMark::Gauge) { Odd->FollowGauge(Told.Other, From, Told.WarnS); }
 		}
 		else if (Foe && Told.What == FBSNetFoeMark::Wire) { Foe->TieWire(Cast<ABSEnemyBase>(Second ? Second->Actor.Get() : nullptr)); }
 		else if (Foe) { UBSEliteComponent::ShowSwap(*Foe, From, From + Span); }

@@ -791,6 +791,10 @@ float ABSEnemyBase::ApplyResolvedHit(float Damage, float KnockbackMS, const FVec
 	{
 		Elite->NotifyStruck(AIClock());
 	}
+	if (!IsDead())
+	{
+		OnStruck(Source, Tag, KnockbackMS, From, bArea);
+	}
 	return Applied;
 }
 
@@ -1020,6 +1024,10 @@ void ABSEnemyBase::Die(bool bByDamage, bool bCreditHero)
 	GetCharacterMovement()->DisableMovement();
 	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	OnDeath(bByDamage);
+	FBSEnemyCue Cue;
+	Cue.Kind = EBSEnemyCue::Died;
+	Cue.At = GetGroundPoint();
+	SendCue(Cue);
 	OnDied.Broadcast(this, bCreditHero);
 	// Le corps disparaît peu après (enemy_base.gd > _die) ; il n'entre plus dans la séparation ni les requêtes
 	SetLifeSpan(FMath::Max(DeathLingerSeconds, 0.05f));

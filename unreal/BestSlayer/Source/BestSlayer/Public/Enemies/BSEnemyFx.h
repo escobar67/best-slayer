@@ -209,6 +209,15 @@ namespace BSEnemyFx
 	BESTSLAYER_API void ZoneBurst(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const TArray<FBSAttackZone>& Zones, const FBSFloorPatch& Floor, EBSLateKind Kind,
 		const FLinearColor& Color);
 
+	/** Arpenteur : deux fils tendus de son aplomb aux deux bouts de l'entaille ; on sait qui l'ouvre. K : préparation 0 à 1. */
+	BESTSLAYER_API void CompassThread(FBSVfxMesh& Glow, const FVector& Hand, const FBSAttackZone& Zone, float K, const FView& View, const FLinearColor& Color);
+	/** Glaneur : une plaque morte s'arrache du sol et vole en cloche jusqu'à la hotte. T : 0 à 1. */
+	BESTSLAYER_API void ScrapFlight(FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FVector& From, const FVector& To, float T, const FView& View);
+	/** Glaneur : la hotte vidée tout le long du couloir. */
+	BESTSLAYER_API void DumpBurst(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSAttackZone& Zone, const FBSFloorPatch& Floor, const FLinearColor& Color);
+	/** Glaneur : la hotte se renverse sur ses voisins, vers Dir d'abord. */
+	BESTSLAYER_API void ScrapSpill(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir, int32 Pieces);
+
 	/** Jauge de rupture : quatre écailles d'acier au-dessus de la tête ; une tombée laisse son creux. Age : depuis la dernière chute (s). */
 	BESTSLAYER_API void PoisePlates(FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FVector& At, int32 Lost, float Age, float Scale, const FView& View);
 	/** Une écaille saute ; bBroke : la dernière, il s'ouvre. */

@@ -40,7 +40,13 @@ enum class EBSEnemyCue : uint8
 	/** Jauge de rupture vidée : il s'ouvre. Seconds : étourdissement. */
 	PoiseBreak,
 	/** Élite Permutant : il a pris la place d'un allié. At : d'où il part ; Dir : vecteur jusqu'où il arrive (cm). Other : l'allié. */
-	Swap
+	Swap,
+	/** Il meurt, quelle qu'en soit la cause. At : ses pieds. */
+	Died,
+	/** Bestiaire : un coup se prépare. At, Dir, LengthCm : sa zone ; Seconds : préparation ; Zone : EBSBestiaryAttack. */
+	BestiaryOpen,
+	/** Bestiaire : jauge du Bourdon ou charge du Glaneur. Zone : valeur ; At et Seconds : pièce qui vole vers lui (Seconds nul : aucune). */
+	BestiaryGauge
 };
 
 /** Un moment d'un ennemi. Longueurs et positions en cm ; les champs inutiles à un moment restent à zéro. */

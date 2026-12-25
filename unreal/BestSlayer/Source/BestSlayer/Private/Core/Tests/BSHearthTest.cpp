@@ -658,7 +658,7 @@ BS_TEST(FBSHearthTwist, "BestSlayer.Foyer.MutateursDeVague")
 	TArray<FString> Errors;
 	FBSWaveSelection Pick;
 	Pick.Mode = TEXT("complete");
-	Pick.AvailableTypes = {TEXT("faucheur"), TEXT("tireur"), TEXT("tank"), TEXT("petard"), TEXT("fissureur"), TEXT("soigneur"), TEXT("volant")};
+	Pick.AvailableTypes = {TEXT("faucheur"), TEXT("tireur"), TEXT("tank"), TEXT("petard"), TEXT("fissureur"), TEXT("soigneur"), TEXT("volant"), TEXT("arpenteur"), TEXT("bourdon"), TEXT("glaneur")};
 	FBSWaveTables Base;
 	FBSWaveTables::Build(Tuned(TEXT("arena_waves.json")), Tuned(TEXT("enemies.json")), Tuned(TEXT("arena_maps.json")), Pick, Base, Errors);
 	BS_EQ("données lues", Errors.Num(), 0);
