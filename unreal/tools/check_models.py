@@ -287,6 +287,10 @@ def check_hero_bodies(errors):
             errors.append("{} ne crée plus ses héros par BSMatchHeroes : vérifier qu'ils ont leur étoffe".format(path[-1]))
     if len(re.findall(r"Model = MatchHeroModel\(", read("Match", "BSMatchHeroes.cpp"))) != 3:
         errors.append("BSMatchHeroes.cpp : un héros n'a plus son UBSModelPresenter")
+    pose = read("Hero", "Control", "BSHeroPoseAnimInstance.cpp")
+    steps = [pose.find(call) for call in ("\tMoveBody(Locals);", "\tLiving.Plant(Locals);", "Cloth.Tick(")]
+    if min(steps) < 0 or steps != sorted(steps):
+        errors.append("BSHeroPoseAnimInstance.cpp : l'ordre penché, pieds, étoffe n'est plus tenu ; elle suivrait un corps qui n'est pas celui affiché")
     for folder, _, files in os.walk(source):
         for name in files:
             if name.endswith(".cpp") and name not in ("BSModelPresenter.cpp", "BSHeroDress.cpp", "BSHeroEntranceComponent.cpp"):

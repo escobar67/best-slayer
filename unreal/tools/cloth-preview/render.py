@@ -14,13 +14,13 @@ from PIL import Image
 
 from cloth_scene import STATURE, Model, simulate, to_scene, track, turn_only
 
-# (scénario, instant s) : repos, course, dash, saut, coup final
+# (scénario, instant s) : repos, course, dash, saut, coup final, virage à 300°/s, recul
 MOMENTS = {
-    "fantassin": [("repos", 1.5), ("course", 2.0), ("dash", 0.72), ("saut", 1.4), ("combo", 1.7)],
-    "severe": [("repos", 1.5), ("course", 2.0), ("dash", 0.85), ("saut", 1.2), ("combo", 1.5)],
-    "demain_9": [("repos", 1.5), ("course", 2.0), ("dash", 0.78), ("saut", 1.2), ("combo", 1.4)],
+    "fantassin": [("repos", 1.5), ("course", 2.0), ("dash", 0.72), ("saut", 1.4), ("combo", 1.7), ("virage", 1.8), ("recul", 1.6)],
+    "severe": [("repos", 1.5), ("course", 2.0), ("dash", 0.85), ("saut", 1.2), ("combo", 1.5), ("virage", 1.5), ("recul", 1.6)],
+    "demain_9": [("repos", 1.5), ("course", 2.0), ("dash", 0.78), ("saut", 1.2), ("combo", 1.4), ("virage", 1.5), ("recul", 1.6)],
 }
-SIZE = (380, 480)
+SIZE = (300, 400)
 RATE = 60
 
 
