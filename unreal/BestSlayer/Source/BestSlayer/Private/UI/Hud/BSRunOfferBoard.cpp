@@ -283,8 +283,11 @@ namespace BSRunOfferBoardDetail
 		// Prise, la carte se retourne : la sortie la montre
 		const bool bDown = More.bFaceDown && !V.bBoss && !bChosen;
 		if (bDown) { Back(C, Shell, Index, Rarity, Aim); }
-		else { Art(C, {Shell.X + 2.f, Shell.Y + 2.f, Shell.W - 4.f, ArtH + Grow}, More.Emblem, Rarity, 0.4f + 0.6f * Aim);
-		C.Gradient({Shell.X, Shell.Y + ArtH, Shell.W, Shell.H - ArtH}, false, {{0.f, OfferWhite.WithA(0.f)}, {0.25f, OfferWhite.WithA(0.03f)}, {1.f, FBSMenuColor{0.f, 0.f, 0.f, 0.3f}}}); }
+		else
+		{
+			Art(C, {Shell.X + 2.f, Shell.Y + 2.f, Shell.W - 4.f, ArtH + Grow}, More.Emblem, Rarity, 0.4f + 0.6f * Aim);
+			C.Gradient({Shell.X, Shell.Y + ArtH, Shell.W, Shell.H - ArtH}, false, {{0.f, OfferWhite.WithA(0.f)}, {0.25f, OfferWhite.WithA(0.03f)}, {1.f, FBSMenuColor{0.f, 0.f, 0.f, 0.3f}}});
+		}
 
 		// Rareté : couleur, mot et nombre de crans, pour ne jamais dépendre de la couleur seule
 		const float Cx = R.X + R.W * 0.5f;
