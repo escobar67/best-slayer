@@ -24,7 +24,7 @@ def frame(row, path):
     if row["after"]:
         # Repère de cible, posé où le jeu le pose : au torse du boss
         q, half = math.radians(row["pitch"]), math.tan(math.radians(row["fov"] / 2))
-        z = bodies[row["boss"]]["body"]["height"] * 0.65 + 0.2 - row["height"]; x = row["boss_m"] + row["back"]
+        z = bodies[row["boss"]]["body"]["height"] * 0.75 + 0.2 - row["height"]; x = row["boss_m"] + row["back"]
         depth = x * math.cos(q) + z * math.sin(q)
         cx = W / 2 * (1 - row["shoulder"] / (depth * half * W / H)); cy = H / 2 * (1 - (z * math.cos(q) - x * math.sin(q)) / (depth * half))
         for rim, color in ((True, (8, 12, 18, 215)), (False, (236, 230, 218, 255))):
