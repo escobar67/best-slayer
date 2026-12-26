@@ -36,7 +36,7 @@ namespace
 
 	/**
 	 * Valeurs codées en dur dans grand_recycleur.gd (pas dans bosses.json, écarts signalés dans la PR) :
-	 * cible des cubes sans héros (8 m devant), départ du télégraphe des scies (3,5 m) et de leur lancer (4 m), roulis des
+	 * cible des cubes sans héros (8 m devant), bout du télégraphe des scies (3,5 m + mark_length) et leur lancer (4 m), roulis des
 	 * scies (14 rad/s), pas des broyeurs (0,5 s), type et positions des renforts ((±8 ; 0 ; 4) m Godot), marge du
 	 * contact de l'Aimant (0,6 m), anneau du télégraphe de la Fonte (+1 m).
 	 */
@@ -192,10 +192,11 @@ void ABSGrandRecycleur::OnWindupStart(FName AttackId)
 	{
 		const float Angle = FMath::DegreesToRadians(N(TEXT("angle_deg"), 35.f));
 		Spots = BSRecycleurMath::SawDirs(Fwd, Angle, FMath::RoundToInt(N(TEXT("count"), 2.f)));
+		SawZones.Reset();
 		for (const FVector& Dir : Spots)
 		{
-			AddZone(EBSBossZoneShape::Corridor, Here + Dir * RecM(SawMarkStartM), Dir, RecM(N(TEXT("mark_length"), 5.f)),
-				RecM(N(TEXT("radius"), 1.2f)) * 2.f, OrangeMark);
+			// Tout ce que touche la scie, corps du héros compris, dès son lancer
+			SawZones.Add(AddSweep(Here + Dir * RecM(SawLaunchM), Dir, SawMarkCm(), RecM(N(TEXT("radius"), 1.2f)), OrangeMark));
 		}
 	}
 	else if (AttackId == Magnet)
@@ -257,11 +258,11 @@ bool ABSGrandRecycleur::OnRelease(FName AttackId)
 	}
 	else if (AttackId == SawsAttack)
 	{
-		ClearZones();
-		for (const FVector& Dir : Spots)
+		for (int32 i = 0; i < Spots.Num(); ++i)
 		{
-			LaunchSaw(Dir);
+			LaunchSaw(Spots[i], SawZones.IsValidIndex(i) ? SawZones[i] : 0);
 		}
+		ClearZones();
 	}
 	else if (AttackId == Magnet)
 	{
@@ -558,13 +559,22 @@ void ABSGrandRecycleur::DropCube(const FVector& Spot)
 
 // --- Scies ----------------------------------------------------------------------------------------------------------
 
-void ABSGrandRecycleur::LaunchSaw(const FVector& Dir)
+float ABSGrandRecycleur::SawMarkCm() const
+{
+	return BSRecycleurMath::SawMarkLength(RecM(SawLaunchM), RecM(SawMarkStartM + AttackNumber(SawsAttack, TEXT("mark_length"), 5.f)),
+		RecM(AttackNumber(SawsAttack, TEXT("radius"), 1.2f)) + HeroRadius(GetTarget()));
+}
+
+void ABSGrandRecycleur::LaunchSaw(const FVector& Dir, int32 ZoneId)
 {
 	const float RadiusM = AttackNumber(SawsAttack, TEXT("radius"), 1.2f);
 	FSawRun& Run = Saws.AddDefaulted_GetRef();
 	Run.Pos = FeetLocation() + Dir * RecM(SawLaunchM) + FVector(0.f, 0.f, RecM(RadiusM));
 	Run.Dir = Dir;
 	Run.Life = AttackNumber(SawsAttack, TEXT("life"), 6.f);
+	Run.ZoneId = ZoneId;
+	Run.MarkLeft = SawMarkCm();
+	HoldZone(ZoneId);
 	UWorld* World = GetWorld();
 	if (World && SawClass)
 	{
@@ -600,6 +610,7 @@ void ABSGrandRecycleur::TickSaws(float Dt)
 		Run.Life -= Dt;
 		if (Run.Life <= 0.f)
 		{
+			DropZone(Run.ZoneId);
 			if (Run.Actor.IsValid())
 			{
 				Run.Actor->Retire();
@@ -634,6 +645,9 @@ void ABSGrandRecycleur::TickSaws(float Dt)
 				Cube->ApplyDamage(AttackNumber(SawsAttack, TEXT("cube_damage"), 200.f), Pos);
 			}
 		}
+		// Au bout du chemin annoncé, ou déviée : sa bande ne dit plus rien
+		Run.MarkLeft = Dir.Equals(Run.Dir, 1e-4f) ? Run.MarkLeft - Speed * Dt : 0.f;
+		if (Run.MarkLeft <= 0.f) { DropZone(Run.ZoneId); }
 		Run.Dir = Dir;
 		Run.Pos = Pos;
 		Run.Roll += SawRollRadPerS * Dt;
@@ -841,6 +855,7 @@ void ABSGrandRecycleur::ClearProps(bool bSilent)
 {
 	for (FSawRun& Run : Saws)
 	{
+		DropZone(Run.ZoneId);
 		if (Run.Actor.IsValid())
 		{
 			if (bSilent)

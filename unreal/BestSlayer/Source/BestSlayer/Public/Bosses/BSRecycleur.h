@@ -124,6 +124,9 @@ private:
 		FVector Dir = FVector::ForwardVector;
 		float Life = 0.f;
 		float Roll = 0.f;
+		/** Sa bande au sol, tenue tant qu'il lui reste du chemin annoncé (cm). */
+		int32 ZoneId = 0;
+		float MarkLeft = 0.f;
 		/** Héros touchés : secondes avant de pouvoir être retouchés (hit_cooldown). */
 		TMap<TWeakObjectPtr<AActor>, float> Cooldowns;
 	};
@@ -145,7 +148,9 @@ private:
 	void DropCube(const FVector& Spot);
 	float CubeSizeM() const { return AttackNumber(TEXT("cubes"), TEXT("size"), 2.f); }
 	// Scies
-	void LaunchSaw(const FVector& Dir);
+	void LaunchSaw(const FVector& Dir, int32 ZoneId);
+	/** Chemin annoncé du centre d'une scie (cm). */
+	float SawMarkCm() const;
 	void TickSaws(float Dt);
 	// Aimant
 	void TickPulled(float Dt);
@@ -168,6 +173,8 @@ private:
 	int32 FinalClawZone = 0;
 	TArray<TWeakObjectPtr<ABSRecycleurCube>> Cubes;
 	TArray<FPulledCube> Pulled;
+	/** Bandes des scies en préparation, dans l'ordre de Spots. */
+	TArray<int32> SawZones;
 	/** Bandes annoncées par l'Aimant pendant sa préparation, une par cube. */
 	TMap<TWeakObjectPtr<ABSRecycleurCube>, int32> MagnetZones;
 	TArray<FSawRun> Saws;

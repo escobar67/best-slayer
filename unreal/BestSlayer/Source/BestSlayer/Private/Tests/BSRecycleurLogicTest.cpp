@@ -148,6 +148,31 @@ BS_TEST(FBSRecycleurSawDirsTest, "BestSlayer.Recycleur.SawsFanOut")
 	BS_PASS;
 }
 
+BS_TEST(FBSRecycleurSawMarkTest, "BestSlayer.Recycleur.SawMarkCoversWhatItTouches")
+{
+	using namespace BSRecycleurTest;
+	const FBSBossData B = Recycleur();
+	const float Launch = 4.f, Tip = 3.5f + A(B, TEXT("saws"), TEXT("mark_length")), Reach = A(B, TEXT("saws"), TEXT("radius")) + 0.4f;
+	const float Length = BSRecycleurMath::SawMarkLength(Launch, Tip, Reach);
+	BS_NEAR("la bande commence où la scie touche (2,4 m)", Launch - Reach, 2.4, 1e-5);
+	BS_NEAR("elle finit où elle finissait (8,5 m)", Launch + Length + Reach, 8.5, 1e-5);
+	const auto Gap = [&](float X, float Y) { const float Off = X - FMath::Clamp(X, Launch, Launch + Length); return FMath::Sqrt(Off * Off + Y * Y) - Reach; };
+	int32 Out = 0, Touched = 0;
+	for (float Saw = Launch; Saw <= Launch + Length; Saw += A(B, TEXT("saws"), TEXT("speed")) * Dt)
+	{
+		for (int32 I = 0; I < 64; ++I)
+		{
+			const float Turn = 2.f * PI * I / 64.f;
+			++Touched;
+			Out += Gap(Saw + Reach * FMath::Cos(Turn), Reach * FMath::Sin(Turn)) > 0.001f ? 1 : 0;
+		}
+	}
+	BS_TRUE("bords de la scie testés", Touched > 500);
+	BS_EQ("aucun point touché hors de la bande", Out, 0);
+	BS_NEAR("réglage trop court : jamais négatif", BSRecycleurMath::SawMarkLength(4.f, 3.f, 1.6f), 0.0, 1e-6);
+	BS_PASS;
+}
+
 BS_TEST(FBSRecycleurBounceTest, "BestSlayer.Recycleur.SawBouncesOnEdgesAndCubes")
 {
 	using namespace BSRecycleurTest;

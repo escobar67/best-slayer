@@ -39,6 +39,12 @@ namespace BSRecycleurMath
 	 */
 	BESTSLAYER_API TArray<FVector> SawDirs(const FVector& Fwd, float AngleRad, int32 Count);
 
+	/**
+	 * Annonce d'une scie lancée à Launch du boss : longueur parcourue par son centre pour que la bande (bouts ronds de
+	 * rayon Reach = scie + corps du héros) finisse à Tip. La bande commence donc à Launch − Reach, là où elle touche.
+	 */
+	BESTSLAYER_API float SawMarkLength(float Launch, float Tip, float Reach);
+
 	/** Bord intérieur des broyeurs (demi-côté du carré sûr) : arena_edge − edge_margin. */
 	BESTSLAYER_API float GrinderInnerEdge(float ArenaEdge, float EdgeMargin);
 	/** Vrai si Rel est dans les broyeurs : |x| ou |y| au-delà du bord intérieur. */
