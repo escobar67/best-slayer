@@ -579,7 +579,7 @@ void BSAaaRecipes::Struck(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matte
 	R.Body = Color;
 	R.Deep = BSVfxMath::Mix(Color, FLinearColor(0.f, 0.f, 0.f), 0.7f);
 	R.Dust = R.Deep;
-	// L'entaille dit le poids : 80 cm pour un petit coup, deux traits croisés pour un critique, 2,6 m pour un final
+	// L'entaille dit le poids : 1,3 m pour un petit coup, 2,2 m pour un coup lourd, deux traits croisés pour un critique, 3,1 m pour un final
 	const float Lengths[4] = {128.f, 215.f, 225.f, 310.f};
 	// En foule, une seule entaille pleine par balayage ; et près d'un danger annoncé, toutes s'effacent un peu
 	float Loud = 1.f - 0.68f * Sim.GetBladeCalm();
