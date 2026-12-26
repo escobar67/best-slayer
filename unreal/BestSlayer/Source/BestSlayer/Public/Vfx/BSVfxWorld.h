@@ -171,6 +171,7 @@ private:
 	FBSVfxReadability Readability;
 	FBSVfxFlashGate FlashGate;
 	FBSVfxMesh GlowBuffer, DustBuffer, SolidBuffer, MarkBuffer, SlabBuffer;
+	FBSGroundCrowd GroundCrowd;
 	TArray<FOrb> Orbs;
 	TMap<FName, FOverlay> Overlays;
 	/** Id du cratère montré par chaque décalque (0 = libre). */

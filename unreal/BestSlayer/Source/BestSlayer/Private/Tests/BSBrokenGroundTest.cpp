@@ -151,24 +151,135 @@ BS_TEST(FBSGroundRoundTest, "BestSlayer.Sol.Formes.JamaisUnCercleAuCompas")
 	BS_PASS;
 }
 
-BS_TEST(FBSGroundCrowdTest, "BestSlayer.Sol.Foule.LaCentiemeZoneSeVoitEncore")
+/** Des zones dessinées image après image avec le partage de la foule, comme ABSVfxWorld. */
+struct FGroundField
 {
-	FBSVfxMesh Glow, Rock;
-	Glow.Stone = &Rock;
-	int32 At25 = 0;
-	for (int32 I = 0; I < 100; ++I)
+	FBSGroundCrowd Crowd;
+	TArray<FBSAaaZoneMark> Marks;
+	int32 Total = 0;
+	void Add(const FVector& At, float RadiusCm)
 	{
 		FBSAaaZoneMark M;
-		M.Center = FVector(700.0 * (I % 10), 700.0 * (I / 10), 0);
-		M.HalfAlong = M.HalfAcross = 300.f;
+		M.Center = At;
+		M.HalfAlong = M.HalfAcross = RadiusCm;
 		M.Progress = 0.6f;
-		const int32 Before = Rock.Vertices.Num();
-		BSAaaZone::Break(M, 0.3f, nullptr, FVector(-300, 0, 330), 4.f, Glow);
-		BS_TRUE("chaque zone est dessinée", Rock.Vertices.Num() - Before >= 60);
-		if (I == 24) { At25 = Rock.Vertices.Num() - Before; }
+		Marks.Add(M);
 	}
-	std::printf("  mesure : 25e zone %d sommets, cent zones %d sommets\n", At25, Rock.Vertices.Num());
-	BS_TRUE("cent zones restent bornées", Rock.Vertices.Num() < 2 * BSBrokenGround::FullVertices);
+	/** Sommets de chaque zone ; bBackwards : enregistrées dans l'autre sens. */
+	TArray<int32> Draw(const FVector& Hero, bool bBackwards = false)
+	{
+		FBSVfxMesh Glow, Rock;
+		Glow.Stone = &Rock;
+		Crowd.Open(Hero);
+		BSBrokenGround::UseCrowd(&Crowd);
+		TArray<int32> Out;
+		for (int32 I = 0; I < Marks.Num(); ++I) { Out.Add(0); }
+		for (int32 N = 0; N < Marks.Num(); ++N)
+		{
+			const int32 I = bBackwards ? Marks.Num() - 1 - N : N, Before = Rock.Vertices.Num();
+			BSAaaZone::Break(Marks[I], 0.3f, nullptr, Hero + FVector(-420, 0, 330), 4.f, Glow);
+			Out[I] = Rock.Vertices.Num() - Before;
+		}
+		BSBrokenGround::UseCrowd(nullptr);
+		Total = Rock.Vertices.Num();
+		return Out;
+	}
+	/** 44 zones de 1,9 m, de 12 à 30 m du héros. */
+	void Far44()
+	{
+		for (int32 I = 0; I < 44; ++I) { Add(BSVfxMath::Yaw(FVector(1, 0, 0), 137.5f * I) * (1200.0 + 42.0 * I), 190.f); }
+	}
+};
+
+BS_TEST(FBSGroundPriceTest, "BestSlayer.Sol.Foule.LePrixDUneDalle")
+{
+	// Les prix de FBSGroundCrowd::FSeen::Cost : une dalle bien levée, à chaque détail
+	const float Priced[] = {77.f, 53.f, 19.f};
+	for (int32 Lod = 0; Lod < 3; ++Lod)
+	{
+		int32 Vertices = 0, Slabs = 0;
+		TArray<BSBrokenGround::FPiece> Pieces;
+		BSBrokenGround::Pieces(AllShapes()[1].Shape, Pieces);
+		for (const BSBrokenGround::FPiece& Piece : Pieces)
+		{
+			FBSVfxMesh Rock;
+			const double Z[BSBrokenGround::FPiece::Max] = {};
+			const FVector Eye(-2000, 300, 330);
+			BSBrokenGround::Slab(Piece, Z, FVector2D(1, 0), 16.f, 0.5f, FLinearColor(1.f, 0.f, 0.f), 0.f, Lod, Rock, &Eye);
+			Vertices += Rock.Vertices.Num();
+			++Slabs;
+		}
+		const float Mean = static_cast<float>(Vertices) / static_cast<float>(Slabs);
+		std::printf("  mesure : détail %d, %.1f sommets par dalle\n", Lod, Mean);
+		BS_NEAR("prix juste à un cinquième près", Mean, Priced[Lod], 0.2f * Priced[Lod]);
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSGroundNearFirstTest, "BestSlayer.Sol.Foule.LaZoneDuHerosGardeSesDalles")
+{
+	FGroundField Alone;
+	Alone.Add(FVector(40, 30, 0), 190.f);
+	Alone.Draw(FVector::ZeroVector);
+	const int32 Full = Alone.Draw(FVector::ZeroVector)[0];
+	FGroundField Field;
+	Field.Far44();
+	for (int32 I = 0; I < 30; ++I) { Field.Draw(FVector::ZeroVector); }
+	Field.Add(FVector(40, 30, 0), 190.f); // enregistrée après toutes les autres
+	const int32 First = Field.Draw(FVector::ZeroVector).Last();
+	TArray<int32> Seen;
+	for (int32 I = 0; I < 120; ++I) { Seen = Field.Draw(FVector::ZeroVector); BS_EQ("elle ne perd jamais une dalle", Seen.Last(), Full); }
+	std::printf("  mesure : seule %d sommets, après 44 zones au loin %d puis %d, ensemble %d\n", Full, First, Seen.Last(), Field.Total);
+	BS_EQ("dès sa première image, elle a toutes ses dalles", First, Full);
+	int32 Least = Full;
+	for (const int32 N : Seen) { Least = FMath::Min(Least, N); }
+	BS_TRUE("les 44 autres gardent un contour en dalles", Least >= 300);
+	BS_TRUE("la foule tient dans son budget", Field.Total < 11 * BSBrokenGround::FullVertices / 10);
+	const TArray<int32> Back = Field.Draw(FVector::ZeroVector, true);
+	for (int32 I = 0; I < Back.Num(); ++I) { BS_EQ("l'ordre d'enregistrement ne compte pas", Back[I], Seen[I]); }
+	BS_PASS;
+}
+
+BS_TEST(FBSGroundRankTest, "BestSlayer.Sol.Foule.ChangerDeRangNeClignotePas")
+{
+	// Le héros court à 7 m/s à travers 44 zones : elles changent de rang sans cesse
+	FGroundField Field;
+	for (int32 I = 0; I < 44; ++I) { Field.Add(FVector(520.0 * (I % 9) + 90.0 * (I % 2), 560.0 * (I / 9), 0), 190.f); }
+	for (int32 I = 0; I < 60; ++I) { Field.Draw(FVector(-200, 900, 0)); }
+	TArray<int32> Last = Field.Draw(FVector(-200, 900, 0)), Way;
+	for (int32 I = 0; I < 44; ++I) { Way.Add(0); }
+	float Worst = 0.f;
+	int32 Turns = 0;
+	for (int32 I = 1; I <= 400; ++I)
+	{
+		const TArray<int32> Now = Field.Draw(FVector(-200.0 + 11.7 * I, 900.0 + 60.0 * FMath::Sin(I * 0.05), 0));
+		for (int32 Z = 0; Z < 44; ++Z)
+		{
+			const int32 Step = Now[Z] - Last[Z];
+			Worst = FMath::Max(Worst, FMath::Abs(static_cast<float>(Step)) / static_cast<float>(Last[Z]));
+			const int32 Dir = Step > 40 ? 1 : Step < -40 ? -1 : 0; // moins : une tranche passée au dos, invisible
+			Turns += Dir != 0 && Way[Z] == -Dir ? 1 : 0;
+			Way[Z] = Dir != 0 ? Dir : Way[Z];
+		}
+		Last = Now;
+	}
+	std::printf("  mesure : au plus %.0f %% d'une zone change en une image, %d retours en arrière sur %d zones-images\n", 100.f * Worst, Turns, 44 * 400);
+	BS_TRUE("jamais une zone entière d'un coup", Worst < 0.25f);
+	BS_TRUE("pas d'aller-retour", Turns < 44 * 400 / 50);
+	BS_PASS;
+}
+
+BS_TEST(FBSGroundCrowdTest, "BestSlayer.Sol.Foule.LaCentiemeZoneSeVoitEncore")
+{
+	FGroundField Field;
+	for (int32 I = 0; I < 100; ++I) { Field.Add(FVector(700.0 * (I % 10), 700.0 * (I / 10), 0), 300.f); }
+	for (int32 I = 0; I < 3; ++I) { Field.Draw(FVector::ZeroVector); }
+	const TArray<int32> Seen = Field.Draw(FVector::ZeroVector);
+	int32 Least = 1000000;
+	for (const int32 N : Seen) { Least = FMath::Min(Least, N); }
+	std::printf("  mesure : cent zones %d sommets, la plus légère %d\n", Field.Total, Least);
+	BS_TRUE("chaque zone garde un contour en dalles levées", Least >= 300);
+	BS_TRUE("cent zones restent bornées", Field.Total < 2 * BSBrokenGround::FullVertices);
 	BS_PASS;
 }
 

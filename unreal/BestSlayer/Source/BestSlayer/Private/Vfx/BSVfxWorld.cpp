@@ -1698,11 +1698,14 @@ void ABSVfxWorld::Tick(float DeltaSeconds)
 	FBSGroundStone Stone = Config.GroundStone(BSAaaZoneDecal::PlaceOf(GetWorld()));
 	Stone.Day = BSAaaZoneDecal::IsDay(GetWorld()) ? FMath::Max(Stone.Day, 0.6f) : Stone.Day;
 	BSBrokenGround::UseStone(Stone);
+	GroundCrowd.Open(HeroFeet());
+	BSBrokenGround::UseCrowd(&GroundCrowd);
 	Sim.Build(Camera, GlowBuffer, DustBuffer, SolidBuffer, &MarkBuffer);
 	for (const TPair<FName, FOverlay>& Overlay : Overlays)
 	{
 		Overlay.Value(Camera, GlowBuffer, DustBuffer);
 	}
+	BSBrokenGround::UseCrowd(nullptr);
 	PushMesh(GlowMesh, GlowBuffer, GlowTier, CompanionShare);
 	PushMesh(DustMesh, DustBuffer, DustTier, CompanionShare);
 	PushMesh(SolidMesh, SolidBuffer, SolidTier);

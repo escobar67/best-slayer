@@ -6,6 +6,9 @@ namespace BSBrokenGroundDetail
 	using BSVfxMath::Hash;
 
 	FBSGroundStone Current;
+	FBSGroundCrowd* Crowd = nullptr;
+	/** Au-delà, une dalle ciselée ne se distingue plus. */
+	constexpr float CarvedCm = 1600.f;
 
 	double Dot2(const FVector2D& A, const FVector2D& B) { return A.X * B.X + A.Y * B.Y; }
 	double Long2(const FVector2D& A) { return FMath::Sqrt(Dot2(A, A)); }
@@ -419,8 +422,78 @@ float BSBrokenGround::RiseAt(const FBSGroundShape& Shape, EBSGroundOrder Order, 
 
 void BSBrokenGround::UseStone(const FBSGroundStone& InStone) { BSBrokenGroundDetail::Current = InStone; }
 const FBSGroundStone& BSBrokenGround::Stone() { return BSBrokenGroundDetail::Current; }
+void BSBrokenGround::UseCrowd(FBSGroundCrowd* InCrowd) { BSBrokenGroundDetail::Crowd = InCrowd; }
 
-void BSBrokenGround::Slab(const FPiece& Piece, const double* FloorZ, const FVector2D& Uphill, float RiseCm, float Heat, const FLinearColor& Hot, float Tint, int32 Lod, FBSVfxMesh& Rock)
+int32 FBSGroundCrowd::FSeen::Cost(int32 Detail) const
+{
+	// Sommets d'une dalle levée, mesurés (BestSlayer.Sol.Foule.LePrixDUneDalle)
+	constexpr int32 PerSlab[LastDetail + 1] = {77, 53, 19, 19};
+	return (Rim + (Detail < LastDetail ? Heart : 0)) * PerSlab[Detail];
+}
+
+float FBSGroundCrowd::Away(const FBSGroundShape& Shape, const FVector& Camera) const
+{
+	const auto Off = [&Shape](const FVector& P) { const float Gap = Shape.Gap(P); return Gap > 0.f ? Gap : -FMath::Max(Shape.Depth(P), 0.f); };
+	return bHero ? FMath::Min(Off(Hero), Off(Camera)) : Off(Camera);
+}
+
+void FBSGroundCrowd::Note(float AwayCm, int32 Rim, int32 Heart)
+{
+	FSeen& One = Seen.AddDefaulted_GetRef();
+	One.Away = AwayCm;
+	One.Rim = Rim;
+	One.Heart = Heart;
+}
+
+int32 FBSGroundCrowd::DetailOf(float AwayCm, int32 Id) const
+{
+	const float At = AwayCm + 300.f * (BSVfxMath::Hash(Id, 90) - 0.5f);
+	if (At <= FMath::Min(Limits[0], BSBrokenGroundDetail::CarvedCm)) { return 0; }
+	return At <= Limits[1] ? 1 : At <= Limits[2] ? 2 : LastDetail;
+}
+
+void FBSGroundCrowd::Share(int32 Budget, float* Out) const
+{
+	for (int32 D = 0; D < LastDetail; ++D) { Out[D] = NoLimit; }
+	int32 Left = Budget;
+	for (const FSeen& One : Seen) { Left -= One.Cost(LastDetail); } // chaque zone a d'abord son contour
+	// Part du reste que les dalles de chaque détail peuvent prendre : les zones moyennes en gardent aussi
+	const float Part[LastDetail] = {0.6f, 0.85f, 1.f};
+	const int32 Free = FMath::Max(Left, 0);
+	int32 Spent = 0, Detail = 0;
+	for (int32 I = 0; I < Seen.Num() && Detail < LastDetail; ++I)
+	{
+		const FSeen& One = Seen[I];
+		const auto Extra = [&One](int32 D) { return One.Cost(One.Away > BSBrokenGroundDetail::CarvedCm ? FMath::Max(D, 1) : D) - One.Cost(LastDetail); };
+		const auto Fits = [&](int32 D) { return Spent + Extra(D) <= (I == 0 ? Free : static_cast<int32>(Part[D] * Free)); };
+		while (Detail < LastDetail && !Fits(Detail)) { Out[Detail++] = I > 0 ? 0.5f * (Seen[I - 1].Away + One.Away) : One.Away - 150.f; }
+		if (Detail < LastDetail) { Spent += Extra(Detail); }
+	}
+}
+
+void FBSGroundCrowd::Open(const FVector& InHero)
+{
+	Hero = InHero;
+	bHero = true;
+	Seen.Sort([](const FSeen& A, const FSeen& B) { return A.Away < B.Away; });
+	float Tight[LastDetail], Loose[LastDetail];
+	Share(BSBrokenGround::FullVertices, Tight);
+	Share(BSBrokenGround::FullVertices * 4 / 5, Loose);
+	const float Last = Seen.Num() > 0 ? Seen.Last().Away + 300.f : 0.f;
+	int32 Now = 0;
+	for (const FSeen& One : Seen) { Now += One.Cost(DetailOf(One.Away, 0)); }
+	const bool bFlood = Now > BSBrokenGround::FullVertices * 3 / 2;
+	for (int32 D = 0; D < LastDetail; ++D)
+	{
+		// Entre les deux partages, la limite ne bouge pas : le rang d'une zone peut changer sans que ses dalles clignotent
+		const float Want = FMath::Clamp(Limits[D], FMath::Min(Loose[D], Tight[D]), Tight[D]);
+		if (Want >= Limits[D]) { Limits[D] = Limits[D] >= Last ? NoLimit : FMath::Min(Want, Limits[D] + 25.f); }
+		else { Limits[D] = bFlood ? Want : FMath::Max(Want, FMath::Min(Limits[D], Last) - 60.f); }
+	}
+	Seen.Reset();
+}
+
+void BSBrokenGround::Slab(const FPiece& Piece, const double* FloorZ, const FVector2D& Uphill, float RiseCm, float Heat, const FLinearColor& Hot, float Tint, int32 Lod, FBSVfxMesh& Rock, const FVector* Eye)
 {
 	using namespace BSBrokenGroundDetail;
 	const FBSGroundStone& Place = Stone();
@@ -430,7 +503,7 @@ void BSBrokenGround::Slab(const FPiece& Piece, const double* FloorZ, const FVect
 	double Z[FPiece::Max], High[FPiece::Max], Low[FPiece::Max];
 	for (int32 I = 0; I < Piece.Num; ++I) { Z[I] = FloorZ[I] + 0.8 + 0.5 * Hash(Id, 52); }
 	const FLinearColor Pit = BSVfxMath::Mix(Hot, FLinearColor(0.f, 0.f, 0.f), 0.35f);
-	R.Fan(Piece.P, Z, Piece.Num, Heated(Pit, 0.55f * Heat));
+	if (Lod < 2) { R.Fan(Piece.P, Z, Piece.Num, Heated(Pit, 0.55f * Heat)); }
 
 	FVector2D Rim[FPiece::Max], Top[FPiece::Max];
 	Shrink(Piece, 2.2, Rim);
@@ -470,6 +543,14 @@ void BSBrokenGround::Slab(const FPiece& Piece, const double* FloorZ, const FVect
 		const int32 J = (I + 1) % Num;
 		const double Open = FMath::Max(High[I] - FloorZ[I], High[J] - FloorZ[J]);
 		if (Open < 3.0) { continue; }
+		if (Lod >= 2)
+		{
+			// Dalle simple : une seule tranche jusqu'au sol, la même silhouette vue de loin
+			const FVector2D Heart = Piece.Heart(), Mid(0.5 * (Rim[I].X + Rim[J].X), 0.5 * (Rim[I].Y + Rim[J].Y));
+			if (Eye && Dot2(FVector2D(Mid.X - Heart.X, Mid.Y - Heart.Y), FVector2D(Eye->X - Mid.X, Eye->Y - Mid.Y)) < 0.0) { continue; }
+			R.Wall(Up3(Rim[I], High[I]), Up3(Rim[J], High[J]), Up3(Rim[J], FloorZ[J]), Up3(Rim[I], FloorZ[I]), Heated(Crust, 0.f), Heated(Hot, 0.9f * Heat));
+			continue;
+		}
 		// Tranche : croûte froide en haut, incandescente en bas ; dessous, la lumière sort du sol
 		R.Wall(Up3(Rim[I], High[I]), Up3(Rim[J], High[J]), Up3(Rim[J], Low[J]), Up3(Rim[I], Low[I]), Heated(Crust, 0.f), Heated(Hot, 0.8f * Heat));
 		if (Low[I] > FloorZ[I] + 1.5 || Low[J] > FloorZ[J] + 1.5)
@@ -527,7 +608,8 @@ void BSBrokenGround::Build(const FBSGroundShape& Shape, const FBSGroundLook& Loo
 	FBSVfxMesh& Rock = Glow.Stone ? *Glow.Stone : Glow;
 	const FBSGroundStone& Place = Stone();
 	const float Far = FMath::Max(static_cast<float>(Long2(FVector2D(Shape.Center.X - Camera.X, Shape.Center.Y - Camera.Y))) - FMath::Max(Shape.Along, Shape.Across), 0.f);
-	const int32 Lod = Rock.Vertices.Num() > FullVertices ? 2 : Far > 1600.f ? 1 : 0;
+	const float Away = Crowd ? Crowd->Away(Shape, Camera) : Far;
+	int32 RimUp = 0, HeartUp = 0;
 	const float K = FMath::Clamp(Look.Progress, 0.f, 1.f);
 	const float Now = Look.bPersistent ? 0.f : BSVfxMath::SmoothStep(0.8f, 1.f, K);
 	const float Blast = Look.Release > 0.f && !Look.bCalm ? Look.Flash * FMath::Exp(-Look.Release * 7.f) : 0.f;
@@ -546,6 +628,9 @@ void BSBrokenGround::Build(const FBSGroundShape& Shape, const FBSGroundLook& Loo
 		const float Luck = Hash(Piece.Id, 60);
 		const float Way = RiseAt(Shape, Look.Order, At);
 		const bool bUp = Luck < (bRim ? 0.68f : Look.bLiquid ? 0.12f : 0.46f) && FMath::Abs(Area2(Piece)) > 260.0;
+		RimUp += bUp && bRim ? 1 : 0;
+		HeartUp += bUp && !bRim ? 1 : 0;
+		const int32 Lod = Crowd ? Crowd->DetailOf(Away, Piece.Id) : Away > CarvedCm ? 1 : 0;
 		// Le bord se lit dès la première image ; le cœur se lève dalle après dalle jusqu'au coup
 		const float Turn = FMath::Clamp((K - 0.86f * Way + 0.05f) / 0.14f, 0.f, 1.f);
 		const float Pop = Turn * (1.f + 0.35f * FMath::Sin(PI * Turn));
@@ -553,7 +638,7 @@ void BSBrokenGround::Build(const FBSGroundShape& Shape, const FBSGroundLook& Loo
 		const float Early = bRim ? 0.42f : Luck < 0.13f ? 0.3f : 0.f;
 		// Le bord grandit jusqu'au coup, le cœur se lève d'un geste
 		const float Lift = Look.bPersistent ? 0.8f : bRim ? FMath::Lerp(Early, 1.f, 0.3f * Pop + 0.7f * K) : FMath::Lerp(Early, 1.f, Pop);
-		if (bUp && Lod < 2 && Lift > 0.03f)
+		if (bUp && (bRim || Lod < FBSGroundCrowd::LastDetail) && Lift > 0.03f)
 		{
 			// Levée côté dehors sur le bord, au hasard dedans
 			const float A = 2.f * PI * Hash(Piece.Id, 61);
@@ -571,7 +656,7 @@ void BSBrokenGround::Build(const FBSGroundShape& Shape, const FBSGroundLook& Loo
 			// Une dalle à peine tiède à côté d'une dalle ardente : le bord ne fait jamais une ligne de lumière continue
 			const float Warm = FMath::Lerp(0.55f, 1.f, Hash(Piece.Id, 67));
 			const float Heat = Warm * Look.Share * Out * (0.34f + 0.3f * K * Turn + 0.36f * Now + 0.4f * Blast) * (Look.bCalm || !Look.bPersistent ? 1.f : 0.85f + 0.15f * FMath::Sin(Look.TimeS * 2.3f + 9.f * Luck));
-			Slab(Piece, Z, Uphill, FMath::Max(Tall * Lift * Out + Shake + Jump, 2.f), Heat, Look.Color, Tint * FMath::Min(1.f, 0.55f + 0.45f * Look.Share) * FMath::Lerp(0.55f, 1.2f, Hash(Piece.Id, 68)), Lod, Rock);
+			Slab(Piece, Z, Uphill, FMath::Max(Tall * Lift * Out + Shake + Jump, 2.f), Heat, Look.Color, Tint * FMath::Min(1.f, 0.55f + 0.45f * Look.Share) * FMath::Lerp(0.55f, 1.2f, Hash(Piece.Id, 68)), Lod, Rock, &Camera);
 			if (bRim && Lod == 0 && EnergyRef > 0.f)
 			{
 				// Lueur qui sort de la fente, côté dehors
@@ -617,4 +702,5 @@ void BSBrokenGround::Build(const FBSGroundShape& Shape, const FBSGroundLook& Loo
 			Rock.Tri(Up3(M, Zm), Up3(B, Zb), Up3(Mi, Zm), C, C, C, T1, T2, T3);
 		}
 	}
+	if (Crowd) { Crowd->Note(Away, RimUp, HeartUp); }
 }

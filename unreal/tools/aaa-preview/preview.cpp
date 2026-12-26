@@ -418,9 +418,18 @@ namespace
 		if (S.Actors) { S.Actors(); }
 		FBSVfxMesh Glow, Dust, Solid, Slabs;
 		Glow.Stone = &Slabs;
+		BSBrokenGround::UseStone(StoneOf(S));
+		// La foule a déjà vécu quelques images : son partage est réglé
+		FBSGroundCrowd Crowd;
+		BSBrokenGround::UseCrowd(&Crowd);
+		for (int I = 0; I < 40; ++I)
+		{
+			Crowd.Open(bBack ? Back.At(6) : FVector::ZeroVector);
+			FBSVfxMesh Lost;
+			if (I < 39) { for (const FBSAaaZoneMark& Z : S.Zones) { BSAaaZone::Break(Z, TimeS, nullptr, View.At, 4.f, Lost); } }
+		}
 		S.Sim.Build(View.At, Glow, Dust, Solid);
 		SlabSun = S.Day > 0.f ? 1.8f : 1.f;
-		BSBrokenGround::UseStone(StoneOf(S));
 		if (bBack)
 		{
 			const FLinearColor Q = StoneOf(S).Stone;
@@ -430,6 +439,8 @@ namespace
 		for (const FBSAaaZoneMark& Z : S.Zones) { BSAaaZone::Break(Z, TimeS, FloorAt, View.At, 4.f, Glow); }
 		S.Laser.Build(View, 4.f, Glow);
 		if (S.Extra) { S.Extra(Glow, Solid); }
+		BSBrokenGround::UseCrowd(nullptr);
+		if (std::getenv("BS_COMPTE")) { std::printf("  dalles : %d sommets\n", Slabs.Vertices.Num()); }
 		DrawMesh(Solid, 0);
 		DrawMesh(Slabs, 3);
 		// Onde d'air : elle relit l'image derrière elle
@@ -949,6 +960,14 @@ int main(int Argc, char** Argv)
 			if (!bBack) { return; }
 			Watch(S);
 			if (T < .02f) { S.Sim.StartWave(BSVfxRecipes::MakeWave(C, C.SignatureOf(TEXT("contremaitre")), 1, Back.At(6) + Back.At(9) * 1150.0, 100.f, 1500.f, 1.4f, 120.f, 45.f)); } }},
+		// 44 zones au loin, puis une sous le héros, enregistrée la dernière : elle garde toutes ses dalles
+		{"lieu_foule_44", {.3f, .6f, .84f}, [&](FScene& S, float T) {
+			if (!bBack) { return; }
+			const FVector Hero = Back.At(6), Way = Back.At(9);
+			Watch(S);
+			S.Zones.clear();
+			for (int I = 0; I < 44; ++I) { S.Zones.push_back(Zone(0, Hero + BSVfxMath::Yaw(Way, -46.f + 23.f * (I % 5) + 5.f * (I / 5 % 2)) * (900.0 + 300.0 * (I / 5)), 190, 190, 0, Red, std::min(T / .9f, 1.f), 0, I)); }
+			S.Zones.push_back(Zone(0, Hero, 190, 190, 0, Red, std::min(T / .9f, 1.f), 0, 44)); }},
 		{"lieu_annonces_foule", {.2f, .5f, .84f, .89f}, [&](FScene& S, float T) {
 			if (!bBack) { return; }
 			const FVector Hero = Back.At(6), Way = Back.At(9);

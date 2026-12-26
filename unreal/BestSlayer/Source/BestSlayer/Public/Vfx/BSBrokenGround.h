@@ -83,6 +83,39 @@ struct BESTSLAYER_API FBSGroundLook
 	bool bCalm = false;
 };
 
+/**
+ * Partage des sommets entre les zones d'une image. Les plus proches du héros ou de la caméra gardent leurs dalles
+ * entières, les lointaines en ont de plus simples : l'ordre d'enregistrement ne compte jamais.
+ */
+struct BESTSLAYER_API FBSGroundCrowd
+{
+	/** 0 dalle ciselée, 1 dalle franche, 2 dalle simple, 3 contour en dalles simples. */
+	static constexpr int32 LastDetail = 3;
+	/** Nouvelle image : les limites de détail se règlent sur les zones de la précédente. */
+	void Open(const FVector& InHero);
+	/** Distance à plat (cm) de la zone au plus proche du héros ou de la caméra ; négative dedans. */
+	float Away(const FBSGroundShape& Shape, const FVector& Camera) const;
+	/** Une zone de cette image : ses dalles levées du bord et du cœur. */
+	void Note(float AwayCm, int32 Rim, int32 Heart);
+	/** Détail de la dalle Id : il change dalle après dalle, jamais toute la zone d'un coup. */
+	int32 DetailOf(float AwayCm, int32 Id) const;
+
+private:
+	struct FSeen
+	{
+		float Away = 0.f;
+		int32 Rim = 0, Heart = 0;
+		int32 Cost(int32 Detail) const;
+	};
+	static constexpr float NoLimit = 1.0e6f;
+	void Share(int32 Budget, float* Out) const;
+	TArray<FSeen> Seen;
+	FVector Hero = FVector::ZeroVector;
+	bool bHero = false;
+	/** Distance jusqu'où chaque détail est permis. */
+	float Limits[LastDetail] = {NoLimit, NoLimit, NoLimit};
+};
+
 namespace BSBrokenGround
 {
 	/** Débord le plus grand de la pierre montrée hors de la zone qui blesse ; moindre pour une petite zone (OverOf). */
@@ -114,20 +147,22 @@ namespace BSBrokenGround
 	/** Pierre du lieu dessinée par les annonces de cette image (ABSVfxWorld la pose avant de les appeler). */
 	BESTSLAYER_API void UseStone(const FBSGroundStone& InStone);
 	BESTSLAYER_API const FBSGroundStone& Stone();
+	/** Partage de la foule pour les zones qui suivent ; nullptr : le détail ne dépend que de la distance. */
+	BESTSLAYER_API void UseCrowd(FBSGroundCrowd* InCrowd);
 
 	/**
 	 * Dessine la zone. Glow.Stone reçoit la pierre et ses tranches lumineuses (sans elle, tout passe dans Glow) ; Glow, la
-	 * lueur au-dessus des dalles du bord. EnergyRef : 1 = lumière normale. Une zone se dessine toujours : au-delà du
-	 * budget de sommets, elle garde son bord et perd ses détails.
+	 * lueur au-dessus des dalles du bord. EnergyRef : 1 = lumière normale. Une zone garde toujours un contour en dalles
+	 * levées : dans une foule, les plus lointaines perdent d'abord leurs détails (FBSGroundCrowd).
 	 */
 	BESTSLAYER_API void Build(const FBSGroundShape& Shape, const FBSGroundLook& Look, const FFloor& Floor, const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow);
 
-	/** Une dalle, levée de RiseCm du côté Uphill. FloorZ : hauteur du sol sous chaque sommet de l'éclat. */
-	BESTSLAYER_API void Slab(const FPiece& Piece, const double* FloorZ, const FVector2D& Uphill, float RiseCm, float Heat, const FLinearColor& Hot, float Tint, int32 Lod, FBSVfxMesh& Rock);
+	/** Une dalle, levée de RiseCm du côté Uphill. FloorZ : hauteur du sol sous chaque sommet de l'éclat. Lod : détail de FBSGroundCrowd ; Eye : une dalle simple n'a pas de tranche au dos. */
+	BESTSLAYER_API void Slab(const FPiece& Piece, const double* FloorZ, const FVector2D& Uphill, float RiseCm, float Heat, const FLinearColor& Hot, float Tint, int32 Lod, FBSVfxMesh& Rock, const FVector* Eye = nullptr);
 
 	/** Éclat de pierre pointu en vol, de At vers Dir : le trajet d'un corps ou d'un tir annoncé. */
 	BESTSLAYER_API void Splinter(FBSVfxMesh& Glow, const FVector& At, const FVector& Dir, float LengthCm, float Spin, float Heat, const FLinearColor& Hot, int32 Id);
 
-	/** Sommets de pierre au-delà desquels les zones suivantes perdent leurs détails. */
+	/** Sommets de pierre partagés par toutes les zones d'une image. */
 	constexpr int32 FullVertices = 32000;
 }
