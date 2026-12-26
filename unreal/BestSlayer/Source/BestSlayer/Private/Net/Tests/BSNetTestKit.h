@@ -490,6 +490,8 @@ namespace BSNetTestKit
 		float BossWindup = 0.f;
 		/** Zones et ondes reçues avec une image du monde. */
 		int32 QuietFx = 0;
+		/** Pièges d'arène reçus avec une image du monde. */
+		FString QuietTraps;
 		/** Évènements du Débordement entendus, en direct ou dans une image. */
 		TArray<FBSNetEvent> Duel;
 		int32 Images = 0;
@@ -498,6 +500,7 @@ namespace BSNetTestKit
 		{
 			if (Event.Type == EBSNetEvent::Status) { FBSNetStatus::FromEvent(Event, Status); }
 			if (Event.Type == EBSNetEvent::Fx && !bLive) { ++QuietFx; }
+			if (Event.Type == EBSNetEvent::Match && !bLive && Event.TextAt(0) == FString(TEXT("mue"))) { QuietTraps = Event.TextAt(1); }
 			if (Event.Type == EBSNetEvent::PvpEvent) { Duel.Add(Event); }
 			if (Event.Type == EBSNetEvent::Boss)
 			{

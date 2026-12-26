@@ -6,6 +6,7 @@ Portée de `src/vfx/` et de `src/core/feedback/`. Rien ici ne change le jeu.
 |---|---|
 | `BSVfxSim` | Simulation sans moteur : particules, flammes, lames, ondes, zones, traînes, lumières |
 | `BSVfxRecipes` | Une fonction par effet (boss, ennemis, orbe, zones, quatre héros) |
+| `BSVfxRecipes::TrapArc` | Foudre des pylônes, tenue image par image (`Sustain`) au-dessus des têtes : trait fin à l'annonce, qui s'épaissit, puis brisé tant qu'il blesse. Rien au sol |
 | `BSDemainFx` | Effets tenus de Demain-9 : traîne du dash, lance qui suit la ruée, charge, temps de l'ancre |
 | `BSVfxConfig` | Réglages lus dans `assets/data` et `unreal/BestSlayer/Data/vfx.json` |
 | `BSVfxFeedback` | Budget de lisibilité, limite de flashs, vibrations de manette |

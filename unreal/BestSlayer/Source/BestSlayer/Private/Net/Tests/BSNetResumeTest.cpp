@@ -206,7 +206,8 @@ BS_TEST(FBSNetResumeStateTest, "BestSlayer.Net.ResumeState")
 	FBSNetZone Zone;
 	Zone.Boss = Kept;
 	Zone.Id = 3;
-	T.Host.Session.World()->SetLasting({ Zone.ToEvent() });
+	T.Host.Session.World()->SetLasting({ Zone.ToEvent(),
+		FBSNetEvent(EBSNetEvent::Match).Text(TEXT("mue")).Text(TEXT("1:28:105,-3,31")).Flag(true).Num(12.0).Vec(FVector(0.0, 0.0, 0.0)) });
 	const int32 Quiet = T.A.Game.QuietSpawns;
 	const int32 Live = T.A.Game.LiveSpawns;
 	BS_TRUE("reprise", T.Until([&T]() { return !T.A.Session.IsReconnecting(); }, 30.0));
@@ -219,6 +220,7 @@ BS_TEST(FBSNetResumeStateTest, "BestSlayer.Net.ResumeState")
 	BS_EQ("celui mort pendant l'absence s'efface sans mourir à l'écran", T.A.Game.Forgotten, 1);
 	BS_EQ("aucune mort jouée", T.A.Game.Kills, 0);
 	BS_EQ("zone en cours dans l'image", T.A.Game.QuietFx, 1);
+	BS_TRUE("pièges de l'arène dans l'image", T.A.Game.QuietTraps == FString(TEXT("1:28:105,-3,31")));
 	BS_EQ("aucune image de secours", T.A.World.Counters.HashDiff, 0);
 	T.Host.Session.ItemsChanged(2);
 	T.Run(0.3);

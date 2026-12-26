@@ -107,7 +107,7 @@ BS_TEST(FBSArenaShiftBossCapTest, "BestSlayer.ArenaShift.ABossLosesFivePercentAt
 					Bare = FMath::Max(Bare, BSArenaShiftBench::BossLoss(Shift, At, 1.6, 150.0, false));
 				}
 			}
-			if (std::getenv("BS_MUE")) { std::printf("boss %s + %s, graine %d : %.1f %% (sans plafond %.1f %%)\n", *Pair[0], *Pair[1], static_cast<int32>(Seed), 100.0 * Worst, 100.0 * Bare); }
+			if (std::getenv("BS_MUE")) { std::printf("boss %s + %s, graine %d : %.1f %% (sans plafond %.1f %%)\n", TCHAR_TO_UTF8(*Pair[0]), TCHAR_TO_UTF8(*Pair[1]), static_cast<int32>(Seed), 100.0 * Worst, 100.0 * Bare); }
 			BS_TRUE("5 % de sa vie au plus par combat", Worst <= 0.05 + 1.e-4);
 			BS_TRUE("le piège se sent quand même", Worst >= 0.01);
 		}
@@ -133,7 +133,7 @@ BS_TEST(FBSArenaShiftBalanceTest, "BestSlayer.ArenaShift.WaitingNeverBeatsFighti
 		const auto Same = BSArenaShiftBench::Play(Shift, Wait.At, Plan);
 		if (std::getenv("BS_MUE"))
 		{
-			std::printf("%-13s attendre : au mieux %.0f morts/min en (%.1f ; %.1f), %.0f pour lui, moyenne %.0f, perte %.4f/s | se battre : %.0f (dont piège %.0f, à lui %.0f), au même endroit %.0f (%.0f)\n", *FString(Boss),
+			std::printf("%-13s attendre : au mieux %.0f morts/min en (%.1f ; %.1f), %.0f pour lui, moyenne %.0f, perte %.4f/s | se battre : %.0f (dont piège %.0f, à lui %.0f), au même endroit %.0f (%.0f)\n", TCHAR_TO_UTF8(Boss),
 				Wait.Best.Kills, Wait.At.X, Wait.At.Y, Wait.Best.Mine, Wait.Mean.Kills, Wait.Mean.Loss, Fight.Mean.Kills, Fight.Mean.ByTrap, Fight.Mean.Mine, Same.Kills, Same.ByTrap);
 		}
 		BS_TRUE("le meilleur bord vaut moins de la moitié d'un combat ordinaire", Wait.Best.Kills < 0.5 * Fight.Mean.Kills);
