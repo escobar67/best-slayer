@@ -369,4 +369,49 @@ BS_TEST(FBSArenaShiftRoomTest, "BestSlayer.ArenaShift.BossesAndPlacesKeepClear")
 	BS_PASS;
 }
 
+BS_TEST(FBSArenaShiftMarkTest, "BestSlayer.ArenaShift.ShownIsWhatHurts")
+{
+	constexpr double Body = 0.4; // corps d'un héros
+	const auto Free = [](const FVector2D&) { return true; };
+	FBSArenaShift Shift = BSArenaShiftTest::Ready();
+	for (const TCHAR* Boss : BSArenaShiftTest::Bosses) { Shift.Add(FString(Boss), 5, Free, TArray<FVector2D>(), true); }
+	for (const FBSTrapSet& Set : Shift.GetSets())
+	{
+		for (int32 Unit = 0; Unit < Shift.UnitsOf(Set); ++Unit)
+		{
+			const FBSTrapStrike S = Shift.StrikeOf(Set, Unit, 1);
+			const FBSTrapMark M = FBSTrapMark::Of(S, Body);
+			BS_EQ("la foudre est un couloir, le reste un disque", M.bLane, Set.Kind == EBSArenaTrap::Pylons);
+			int32 Struck = 0;
+			for (double X = -M.AlongM - 1.0; X <= M.AlongM + 1.0; X += 0.13)
+			{
+				for (double Y = -M.AlongM - 1.0; Y <= M.AlongM + 1.0; Y += 0.13)
+				{
+					const FVector2D At(M.Middle.X + X, M.Middle.Y + Y);
+					// Couloir aux bouts ronds, comme FBSGroundShape::Lane
+					const double Core = M.AlongM - M.AcrossM;
+					const double T = FMath::Clamp(X * M.Dir.X + Y * M.Dir.Y, -Core, Core);
+					const double Edge = FVector2D::Distance(At, M.Middle + M.Dir * T) - M.AcrossM;
+					if (FMath::Abs(Edge) < 1.e-6) { continue; }
+					BS_EQ("montré si et seulement si le corps y est touché", Edge < 0.0, S.Hits(At, Body));
+					Struck += Edge < 0.0 ? 1 : 0;
+				}
+			}
+			BS_TRUE("zone parcourue", Struck > 100);
+		}
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSArenaShiftLookTest, "BestSlayer.ArenaShift.LookIsOptional")
+{
+	const FBSTrapLook Look = BSArenaShiftTest::Ready().GetLook();
+	BS_TRUE("une pierre à eux", Look.Mark.Len() == 7);
+	BS_TRUE("au repos, visible mais discret", Look.RestShare > 0.2f && Look.RestShare < 0.6f);
+	BS_TRUE("la foudre s'entend tant qu'elle blesse", Look.CrackleS > 0.f && Look.CrackleS < 0.7f);
+	const FBSTrapLook Bare;
+	BS_TRUE("sans la section : rien au repos, couleurs des attaques", Bare.Mark.IsEmpty() && Bare.RestShare <= 0.f && Bare.HammerShake <= 0.f);
+	BS_PASS;
+}
+
 #endif

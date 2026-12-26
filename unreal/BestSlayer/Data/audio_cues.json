@@ -199,6 +199,7 @@
 			"mue_marteau_arme": { "volume_db": -14.0, "bus": "Effets", "priority": 3, "pitch_var": 0.08, "files": ["ue_bos_contremaitre_windup_chain_1.ogg", "ue_bos_contremaitre_windup_chain_2.ogg"] },
 			"mue_marteau": { "volume_db": -13.0, "bus": "Effets", "priority": 2, "pitch_var": 0.14, "files": ["ue_impact_boss_contremaitre_1.ogg", "ue_impact_boss_contremaitre_2.ogg", "ue_impact_boss_contremaitre_3.ogg"] },
 			"mue_pylone_charge": { "volume_db": -11.0, "bus": "Effets", "priority": 3, "pitch_var": 0.08, "files": ["rec_etincelles_1.ogg", "rec_etincelles_2.ogg", "rec_etincelles_3.ogg"] },
+			"mue_foudre_tient": { "volume_db": -15.0, "bus": "Effets", "priority": 3, "pitch_var": 0.12, "files": ["rec_etincelles_1.ogg", "rec_etincelles_2.ogg", "rec_etincelles_3.ogg"] },
 			"mue_foudre": { "volume_db": -8.0, "bus": "Effets", "priority": 2, "pitch_var": 0.08, "files": ["ue_impact_foudre_1.ogg", "ue_impact_foudre_2.ogg", "ue_impact_foudre_3.ogg"] },
 			"_doc_motifs": "Le Rallumage, motif de Best Slayer (unreal/tools/music/motif.py) : arrivée d'un boss, nouvelle phase, ultime prêt.",
 			"mus_boss_contremaitre": { "volume_db": 0.0, "bus": "Musique", "priority": 1, "ui": true, "pitch_var": 0.0, "files": ["ue_mus_boss_contremaitre.ogg"] },

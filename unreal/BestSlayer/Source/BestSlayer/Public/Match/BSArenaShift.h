@@ -76,6 +76,34 @@ struct BESTSLAYER_API FBSTrapStrike
 	bool Hits(const FVector2D& Point, double BodyM) const;
 };
 
+/** Place au sol d'un coup, à montrer (m) : le disque ou le couloir aux bouts ronds où un corps est touché, ni plus ni moins. */
+struct BESTSLAYER_API FBSTrapMark
+{
+	FVector2D Middle = FVector2D(0.0, 0.0);
+	FVector2D Dir = FVector2D(1.0, 0.0);
+	/** Demi-longueur bouts ronds compris, et demi-largeur ; le rayon pour un disque. */
+	double AlongM = 0.0, AcrossM = 0.0;
+	bool bLane = false;
+
+	/** Là où Strike touche un corps de rayon BodyM. */
+	static FBSTrapMark Of(const FBSTrapStrike& Strike, double BodyM);
+};
+
+/** Mise en scène des pièges (arena_mue.json > look). Section absente : couleurs des attaques, rien au repos. */
+struct BESTSLAYER_API FBSTrapLook
+{
+	/** Pierre des pièges, commune aux trois (#RRGGBB) ; vide : la couleur de chaque attaque. */
+	FString Mark;
+	/** Chaleur de cette pierre : pleine, une teinte pâle vire au blanc. */
+	float Glow = 1.f;
+	/** Force du repère au repos et du sol qui se fend pendant la sortie, 0 à 1. */
+	float RestShare = 0.f, BreakShare = 0.f;
+	/** Secousses ressenties : la sortie du sol, puis un coup de marteau tout près (nulle au-delà de HammerFeltM). */
+	float RiseShake = 0.54f, HammerShake = 0.f, HammerFeltM = 9.f;
+	/** La foudre grésille tant qu'elle blesse, à cet intervalle (s) ; 0 : un seul claquement au départ. */
+	float CrackleS = 0.f;
+};
+
 /** Qui reçoit un coup de piège. */
 enum class EBSTrapVictim : uint8 { Foe, Elite, Boss, Hero };
 
@@ -94,6 +122,7 @@ public:
 	/** Réglages du piège de ce boss ; nul s'il n'en laisse pas. */
 	const FBSTrapTuning* TuningOf(const FString& Boss) const;
 	const FBSTrapTuning* TuningOf(EBSArenaTrap Kind) const;
+	const FBSTrapLook& GetLook() const { return Look; }
 
 	/** Point libre de décor. */
 	using FFree = TFunction<bool(const FVector2D&)>;
@@ -153,6 +182,7 @@ private:
 	double Clock = 0.0;
 	double GapM = 0.5;
 	double CenterM = 3.0;
+	FBSTrapLook Look;
 	TArray<FBSTrapTuning> Tunings;
 	TArray<FBSTrapSet> Sets;
 

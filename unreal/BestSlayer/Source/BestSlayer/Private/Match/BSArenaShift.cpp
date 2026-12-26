@@ -71,6 +71,22 @@ bool FBSTrapStrike::Hits(const FVector2D& Point, double BodyM) const
 	return FVector2D::Distance(Point, From + Way * T) <= RadiusM + BodyM;
 }
 
+FBSTrapMark FBSTrapMark::Of(const FBSTrapStrike& Strike, double BodyM)
+{
+	FBSTrapMark M;
+	const FVector2D Way = Strike.To - Strike.From;
+	const double Long = Way.Size();
+	M.Middle = (Strike.From + Strike.To) * 0.5;
+	M.AlongM = M.AcrossM = Strike.RadiusM + BodyM;
+	if (Long > 0.001)
+	{
+		M.bLane = true;
+		M.Dir = Way * (1.0 / Long);
+		M.AlongM += Long * 0.5;
+	}
+	return M;
+}
+
 // --- Réglages ---------------------------------------------------------------------------------------------------------
 
 bool FBSArenaShift::Load(const FBSFlatJson& Json, TArray<FString>& OutErrors)
@@ -130,6 +146,17 @@ bool FBSArenaShift::Load(const FBSFlatJson& Json, TArray<FString>& OutErrors)
 			continue;
 		}
 		Tunings.Add(T);
+	}
+	if (Json.HasObject(TEXT("look")))
+	{
+		Look.Mark = Json.TextOr(TEXT("look.mark"), FString());
+		Look.Glow = Read.Num(TEXT("look.glow"));
+		Look.RestShare = Read.Num(TEXT("look.rest_share"));
+		Look.BreakShare = Read.Num(TEXT("look.break_share"));
+		Look.RiseShake = Read.Num(TEXT("look.rise_shake"));
+		Look.HammerShake = Read.Num(TEXT("look.hammer_shake"));
+		Look.HammerFeltM = Read.Num(TEXT("look.hammer_felt_m"));
+		Look.CrackleS = Read.Num(TEXT("look.crackle_s"));
 	}
 	bOn = OutErrors.Num() == Before && Tunings.Num() > 0;
 	return bOn;

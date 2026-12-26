@@ -7,8 +7,6 @@
 
 class ABSEnemyBase;
 class UCapsuleComponent;
-class UDecalComponent;
-class UMaterialInstanceDynamic;
 class UPointLightComponent;
 class USceneComponent;
 class UStaticMesh;
@@ -66,13 +64,14 @@ private:
 		TWeakObjectPtr<UCapsuleComponent> Body;
 		/** Tête du marteau : solide tant qu'elle est au sol. */
 		TWeakObjectPtr<UCapsuleComponent> Head;
-		TWeakObjectPtr<UDecalComponent> Decal;
-		TWeakObjectPtr<UMaterialInstanceDynamic> Paint;
 		EBSTrapPhase Shown = EBSTrapPhase::Rest;
 		bool bBroke = false;
 		bool bSettled = false;
-		/** Prochain éclair ou prochaine bulle (temps du monde). */
-		double NextSpark = 0.0;
+		/** Prochain éclair, et prochain grésillement de la foudre (temps du monde). */
+		double NextSpark = 0.0, NextCrackle = 0.0;
+		/** Début du repos (temps du monde), et repos déjà vus : la zone d'un coup fini s'éteint sans devenir le repère suivant. */
+		double RestFrom = 0.0;
+		int32 Round = 0;
 		/** Zone d'effets de la fosse, allumée. */
 		bool bBurning = false;
 		/** Corps déjà foudroyés pendant ce passage. */
@@ -88,6 +87,8 @@ private:
 
 	FBSArenaShift Rules;
 	TArray<FPiece> Pieces;
+	/** Pierre commune des pièges (arena_mue.json > look.mark) ; opacité 0 : la couleur de chaque attaque. */
+	FLinearColor Chalk = FLinearColor(0.f, 0.f, 0.f, 0.f);
 	int32 Serial = 0;
 	bool bHurts = false;
 	double Accumulated = 0.0;
@@ -104,7 +105,12 @@ private:
 	/** Montre où en est ce piège : bras, annonce au sol, éclairs, lampe. */
 	void Show(FPiece& Piece, const FBSTrapSet& Set);
 	void ShowZone(FPiece& Piece, const FBSTrapStrike& Where, const FBSTrapBeat& Beat, const FLinearColor& Color);
-	void HideZone(FPiece& Piece);
+	/** Au repos : la limite du prochain coup, basse et sans remplissage. */
+	void ShowRest(FPiece& Piece, const FBSTrapStrike& Where);
+	/** Le sol se fend sous un piège qui sort, K de 0 à 1. */
+	void ShowBreak(const FPiece& Piece, const FBSTrapSet& Set, float K);
+	/** Secousse de ce poste, caméra et manette : l'hôte et l'invité la sentent chacun de leur place. */
+	void Feel(float Trauma) const;
 	void ShowArc(const FPiece& Piece, const FBSTrapStrike& Where, bool bFull);
 	void Burn(FPiece& Piece, bool bOn, float RadiusCm);
 

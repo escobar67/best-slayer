@@ -612,8 +612,6 @@ void ABSMatchDirector::TickShift()
 		{
 			Say(Trap->Title, Trap->Line, MatchSayCopper, true, EBSAnnounce::Event);
 			OnAllySay.Broadcast(0, Trap->Title, Trap->Line, MatchSayCopper, FString());
-			if (UBSBossStage* Shaker = GetWorld()->GetSubsystem<UBSBossStage>()) { Shaker->AddShake(CorpseShake * 0.6f); }
-			if (UBSMatchHeroRig* R = Rig.Get()) { R->RumbleBy(CorpseShake * 0.6f); }
 		}
 	}
 	const EBSMatchStage Now = Run->GetState().GetStage();

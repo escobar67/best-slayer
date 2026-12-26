@@ -6,13 +6,13 @@
 #include "Bosses/BSBossBase.h"
 #include "Combat/BSEnemyHit.h"
 #include "Components/CapsuleComponent.h"
-#include "Components/DecalComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Data/BSGameDataTypes.h"
 #include "Data/BSGamePaths.h"
 #include "Enemies/BSEnemyBase.h"
+#include "Enemies/BSLateAttack.h"
 #include "Engine/CollisionProfile.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/StaticMesh.h"
@@ -22,15 +22,13 @@
 #include "Hero/Common/BSFlatJson.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Camera/PlayerCameraManager.h"
+#include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Match/BSMatchDirector.h"
 #include "Match/BSMatchHeroRig.h"
-#include "Materials/MaterialInstanceDynamic.h"
-#include "Materials/MaterialInterface.h"
 #include "Net/BSNetFixedZone.h"
-#include "Presentation/BSPresentationData.h"
+#include "Presentation/BSBossStage.h"
 #include "Vfx/BSAaaWorld.h"
-#include "Vfx/BSAaaZoneDecal.h"
 #include "Vfx/BSVfxDanger.h"
 #include "Vfx/BSVfxRecipes.h"
 #include "Vfx/BSVfxWorld.h"
@@ -49,6 +47,12 @@ namespace
 	/** Haut de l'éclair, dans la fourche du pylône, et son second trait à hauteur de poitrine (cm). */
 	constexpr float ShiftArcHighCm = 246.f, ShiftArcLowCm = 112.f;
 	constexpr double ShiftArcEveryS = 0.085;
+	/** Effets réduits : la foudre tient d'un trait à l'autre, sans sauter. */
+	constexpr double ShiftArcCalmS = 0.2;
+	/** Le repère du repos apparaît en ce temps (s). */
+	constexpr double ShiftRestInS = 0.5;
+	/** Numéros de zone : le sol qui se fend, et le pas d'un repos au suivant. */
+	constexpr int32 ShiftBreakZone = 128, ShiftRoundZone = 256;
 	/** Clés des zones d'effets des fosses, sous celles des acteurs (ABSVfxWorld::ZoneKey part d'un million). */
 	constexpr int32 ShiftPitKey = 990000;
 	/** Au-dessus de cette hauteur, un corps en vol n'est pas dans l'acide (cm). */
@@ -140,6 +144,7 @@ bool ABSArenaShift::Load()
 	HammerArm = Model(TEXT("hammer_arm"));
 	Pit = Model(TEXT("pit"));
 	Pylon = Model(TEXT("pylon"));
+	if (!Rules.GetLook().Mark.IsEmpty()) { Chalk = FLinearColor::FromSRGBColor(FColor::FromHex(Rules.GetLook().Mark)); }
 	return true;
 }
 
@@ -353,21 +358,6 @@ void ABSArenaShift::BuildPiece(const FBSTrapSet& Set, FPiece& Piece)
 		if (Set.Kind == EBSArenaTrap::Hammers) { Piece.Head = MakeBody(Piece.Feet, ShiftHead); }
 	}
 
-	const FString& Path = FBSPresentationData::Get().ZoneMaterial;
-	if (UMaterialInterface* Ink = Path.IsEmpty() ? nullptr : LoadObject<UMaterialInterface>(nullptr, *Path))
-	{
-		UDecalComponent* Decal = NewObject<UDecalComponent>(this);
-		Decal->SetMobility(EComponentMobility::Movable);
-		Decal->SetupAttachment(Root);
-		Decal->SetRelativeRotation(FRotator(-90.f, 0.f, 0.f));
-		Decal->SetFadeScreenSize(0.f);
-		UMaterialInstanceDynamic* Paint = UMaterialInstanceDynamic::Create(Ink, this);
-		Decal->SetDecalMaterial(Paint);
-		Decal->SetVisibility(false);
-		Decal->RegisterComponent();
-		Piece.Decal = Decal;
-		Piece.Paint = Paint;
-	}
 }
 
 // --- Image ------------------------------------------------------------------------------------------------------------
@@ -415,6 +405,7 @@ void ABSArenaShift::Rise(FPiece& Piece, const FBSTrapSet& Set, float DeltaSecond
 	{
 		Piece.bBroke = true;
 		ShiftPlay(*this, ShiftSound(Set.Kind, false), Piece.Feet);
+		if (bFirst) { Feel(Rules.GetLook().RiseShake); }
 		if (ABSVfxWorld* Vfx = ABSVfxWorld::Find(this))
 		{
 			Vfx->Play(Piece.Feet, 0.9f, [&Piece](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSVfxRecipes::CorpseFall(Sim, Cfg, Piece.Feet, 0.55f, 1.2f, false); }, 2);
@@ -429,9 +420,11 @@ void ABSArenaShift::Rise(FPiece& Piece, const FBSTrapSet& Set, float DeltaSecond
 			Vfx->Play(Piece.Feet, 1.1f, [&Piece, bFirst](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSVfxRecipes::CorpseFall(Sim, Cfg, Piece.Feet, 0.8f, 1.4f, bFirst); }, 2);
 		}
 		ABSAaaWorld::Shock(this, TEXT("mue"), Piece.Feet, 180.f);
+		Feel(Rules.GetLook().RiseShake * 0.5f);
 	}
 	if (K < 1.f)
 	{
+		if (K > 0.f) { ShowBreak(Piece, Set, K); }
 		// Arraché par à-coups, comme hissé cran par cran, puis il dépasse d'un doigt et retombe
 		const float Notch = (FMath::FloorToFloat(K * 5.f) + FMath::InterpEaseOut(0.f, 1.f, FMath::Frac(K * 5.f), 3.f)) / 5.f;
 		const float Up = K > 0.9f ? 1.f + 0.02f * FMath::Sin((K - 0.9f) * 10.f * PI) : Notch * 1.02f;
@@ -481,12 +474,19 @@ void ABSArenaShift::Show(FPiece& Piece, const FBSTrapSet& Set)
 	const FBSTrapBeat Beat = Piece.Unit < Rules.UnitsOf(Set) ? Rules.BeatOf(Set, Piece.Unit) : FBSTrapBeat();
 	const bool bNew = Beat.Phase != Piece.Shown;
 	Piece.Shown = Beat.Phase;
+	const double Now = GetWorld()->GetTimeSeconds();
 	if (!T)
 	{
 		return;
 	}
+	if (!Rules.IsFormed(Set)) { Piece.RestFrom = Now; }
+	if (bNew && Beat.Phase == EBSTrapPhase::Rest)
+	{
+		Piece.RestFrom = Now;
+		++Piece.Round;
+	}
 	const FBSTrapStrike Where = Rules.StrikeOf(Set, Piece.Unit, Beat.Turn);
-	const double Now = GetWorld()->GetTimeSeconds();
+	if (Beat.Phase == EBSTrapPhase::Rest && Rules.IsFormed(Set) && Piece.Unit < Rules.UnitsOf(Set)) { ShowRest(Piece, Where); }
 	ABSVfxWorld* Vfx = ABSVfxWorld::Find(this);
 	UPointLightComponent* Lamp = Piece.Lamp.Get();
 
@@ -530,10 +530,17 @@ void ABSArenaShift::Show(FPiece& Piece, const FBSTrapSet& Set)
 			const APlayerCameraManager* Eye = UGameplayStatics::GetPlayerCameraManager(this, 0);
 			if (Vfx && (!Eye || FVector::Dist2D(Eye->GetCameraLocation(), At) < ShiftNearCm))
 			{
-				Vfx->Play(At, 0.8f, [&At, RadiusCm](FBSVfxSim& Sim, const FBSVfxConfig& Cfg)
+				Vfx->Play(At, 0.8f, [this, &At, RadiusCm](FBSVfxSim& Sim, const FBSVfxConfig& Cfg)
 				{
-					BSVfxRecipes::BossDisc(Sim, Cfg, Cfg.SignatureOf(TEXT("contremaitre")), At, RadiusCm, false);
+					if (Chalk.A > 0.f) { BSVfxRecipes::TrapSlam(Sim, Cfg, Chalk, At, RadiusCm); }
+					else { BSVfxRecipes::BossDisc(Sim, Cfg, Cfg.SignatureOf(TEXT("contremaitre")), At, RadiusCm, false); }
 				}, 2);
+			}
+			const APlayerController* Local = GetWorld()->GetFirstPlayerController();
+			if (const APawn* Hero = Local ? Local->GetPawn() : nullptr)
+			{
+				const FBSTrapLook& Look = Rules.GetLook();
+				Feel(FBSVfxConfig::FeltTrauma(Look.HammerShake, Look.HammerFeltM, static_cast<float>(FVector::Dist2D(Hero->GetActorLocation(), At)) / 100.f, 0.f));
 			}
 		}
 		if (UCapsuleComponent* Head = Piece.Head.Get())
@@ -547,7 +554,6 @@ void ABSArenaShift::Show(FPiece& Piece, const FBSTrapSet& Set)
 			}
 		}
 		if (Beat.Phase == EBSTrapPhase::Warn) { ShowZone(Piece, Where, Beat, BSVfxDanger::Arrival(TEXT("faucheur"))); }
-		else { HideZone(Piece); }
 		return;
 	}
 
@@ -558,8 +564,7 @@ void ABSArenaShift::Show(FPiece& Piece, const FBSTrapSet& Set)
 		const bool bLive = Beat.Phase == EBSTrapPhase::Live;
 		if (bNew && Beat.Phase == EBSTrapPhase::Warn && Piece.Unit == 0) { ShiftPlay(*this, TEXT("mue_fosse"), Piece.Feet); }
 		Burn(Piece, bLive, RadiusCm);
-		if (Beat.Phase == EBSTrapPhase::Rest) { HideZone(Piece); }
-		else { ShowZone(Piece, Where, Beat, FLinearColor(Acid.R * ShiftPitInk, Acid.G * ShiftPitInk, Acid.B * ShiftPitInk, Acid.A)); }
+		if (Beat.Phase != EBSTrapPhase::Rest) { ShowZone(Piece, Where, Beat, FLinearColor(Acid.R * ShiftPitInk, Acid.G * ShiftPitInk, Acid.B * ShiftPitInk, Acid.A)); }
 		if (Lamp)
 		{
 			const float Breath = 0.8f + 0.2f * FMath::Sin(static_cast<float>(Now) * 1.7f + 2.f * static_cast<float>(Piece.Unit));
@@ -574,14 +579,21 @@ void ABSArenaShift::Show(FPiece& Piece, const FBSTrapSet& Set)
 	const FLinearColor Volt = Vfx ? BSVfxRecipes::ZoneKindOf(Vfx->GetConfig(), TEXT("foudre")).Color : FLinearColor(0.12f, 0.42f, 1.f);
 	if (bNew && Beat.Phase == EBSTrapPhase::Warn) { ShiftPlay(*this, TEXT("mue_pylone_charge"), Piece.Feet); }
 	if (bNew && Beat.Phase == EBSTrapPhase::Live) { ShiftPlay(*this, TEXT("mue_foudre"), (ToWorld(Where.From) + ToWorld(Where.To)) * 0.5); }
-	if (Beat.Phase == EBSTrapPhase::Rest) { HideZone(Piece); }
-	else
+	if (Beat.Phase != EBSTrapPhase::Rest)
 	{
 		ShowZone(Piece, Where, Beat, Volt);
 		const bool bLive = Beat.Phase == EBSTrapPhase::Live;
+		// Le claquement ne dure pas : tant que la foudre blesse, on l'entend
+		const double CrackleS = Rules.GetLook().CrackleS;
+		if (bNew) { Piece.NextCrackle = Now + CrackleS * 0.5; }
+		else if (bLive && CrackleS > 0.0 && Now >= Piece.NextCrackle)
+		{
+			Piece.NextCrackle = Now + CrackleS;
+			ShiftPlay(*this, TEXT("mue_foudre_tient"), (ToWorld(Where.From) + ToWorld(Where.To)) * 0.5);
+		}
 		if (bNew || Now >= Piece.NextSpark)
 		{
-			Piece.NextSpark = Now + (bLive ? ShiftArcEveryS : FMath::Lerp(0.42, 0.16, static_cast<double>(Beat.K)));
+			Piece.NextSpark = Now + (bLive ? (ABSAaaWorld::IsPhotosensitive(this) ? ShiftArcCalmS : ShiftArcEveryS) : FMath::Lerp(0.42, 0.16, static_cast<double>(Beat.K)));
 			ShowArc(Piece, Where, bLive);
 		}
 	}
@@ -612,8 +624,9 @@ void ABSArenaShift::ShowArc(const FPiece& Piece, const FBSTrapStrike& Where, boo
 	}
 	const FVector From = ToWorld(Where.From) * FVector(1.0, 1.0, 0.0) + FVector(0.0, 0.0, Piece.Feet.Z);
 	const FVector To = ToWorld(Where.To) * FVector(1.0, 1.0, 0.0) + FVector(0.0, 0.0, Piece.Feet.Z);
-	// Purement visuel : le tirage n'est pas celui de la partie
-	const auto Near = [](float Z) { return FVector(FMath::FRandRange(-14.f, 14.f), FMath::FRandRange(-14.f, 14.f), Z + FMath::FRandRange(-10.f, 10.f)); };
+	// Purement visuel : le tirage n'est pas celui de la partie ; effets réduits, le trait ne saute pas
+	const bool bCalm = ABSAaaWorld::IsPhotosensitive(this);
+	const auto Near = [bCalm](float Z) { return bCalm ? FVector(0.0, 0.0, Z) : FVector(FMath::FRandRange(-14.f, 14.f), FMath::FRandRange(-14.f, 14.f), Z + FMath::FRandRange(-10.f, 10.f)); };
 	const FVector HighA = From + Near(ShiftArcHighCm), HighB = To + Near(ShiftArcHighCm);
 	if (!bFull)
 	{
@@ -652,38 +665,94 @@ void ABSArenaShift::Burn(FPiece& Piece, bool bOn, float RadiusCm)
 	}, 1);
 }
 
-void ABSArenaShift::ShowZone(FPiece& Piece, const FBSTrapStrike& Where, const FBSTrapBeat& Beat, const FLinearColor& Color)
+namespace
 {
-	const bool bLive = Beat.Phase == EBSTrapPhase::Live;
-	const FVector From = ToWorld(Where.From), To = ToWorld(Where.To);
-	const FVector Way = To - From;
-	FBSAaaZoneMark Mark;
-	Mark.Center = (From + To) * 0.5;
-	Mark.Center.Z = Piece.Feet.Z;
-	Mark.HalfAcross = Mark.HalfAlong = static_cast<float>(Where.RadiusM * 100.0);
-	if (Way.Size2D() > 1.0)
+	/** Zone montrée d'un coup : exactement là où il touche le corps d'un héros. */
+	FBSAaaZoneMark ShiftMark(const FBSTrapStrike& Where, const FVector& Middle, const FVector& Dir)
 	{
-		Mark.Shape = 1;
-		Mark.Dir = Way.GetSafeNormal2D();
-		Mark.HalfAlong = static_cast<float>(Way.Size2D() * 0.5);
-	}
-	Mark.Color = Color;
-	Mark.Progress = bLive ? 1.f : Beat.K;
-	Mark.bPersistent = bLive;
-	if (bLive) { Mark.Flash = 0.f; }
-	Mark.Seed = 17 + Piece.Set * 40 + Piece.Unit;
-	ABSAaaWorld::FeedZone(this, Piece.Set * 16 + Piece.Unit, Mark);
-	UDecalComponent* Decal = Piece.Decal.Get();
-	if (Decal && Piece.Paint.IsValid())
-	{
-		BSAaaZoneDecal::Apply(*Decal, Piece.Paint.Get(), Mark, FBSPresentationData::Get().DecalDepthM * 50.f, GetWorld()->GetTimeSeconds());
-		Decal->SetVisibility(true);
+		const FBSTrapMark Place = FBSTrapMark::Of(Where, BSDangerRules::HeroRadiusCm / 100.0);
+		FBSAaaZoneMark Mark;
+		Mark.Shape = Place.bLane ? 3 : 0;
+		Mark.Center = Middle;
+		if (Place.bLane) { Mark.Dir = Dir; }
+		Mark.HalfAlong = static_cast<float>(Place.AlongM * 100.0);
+		Mark.HalfAcross = static_cast<float>(Place.AcrossM * 100.0);
+		return Mark;
 	}
 }
 
-void ABSArenaShift::HideZone(FPiece& Piece)
+void ABSArenaShift::ShowZone(FPiece& Piece, const FBSTrapStrike& Where, const FBSTrapBeat& Beat, const FLinearColor& Color)
 {
-	if (UDecalComponent* Decal = Piece.Decal.Get()) { Decal->SetVisibility(false); }
+	const bool bLive = Beat.Phase == EBSTrapPhase::Live;
+	const bool bPit = Where.Kind == EBSArenaTrap::Pits;
+	const FVector From = ToWorld(Where.From), To = ToWorld(Where.To);
+	const FVector Middle((From.X + To.X) * 0.5, (From.Y + To.Y) * 0.5, Piece.Feet.Z);
+	FBSAaaZoneMark Mark = ShiftMark(Where, Middle, (To - From).GetSafeNormal2D());
+	// La flaque garde sa matière, et sa margelle prend la pierre des pièges
+	const bool bOwn = Chalk.A > 0.f;
+	Mark.Color = bOwn && !bPit ? Chalk : Color;
+	if (bOwn && bPit) { Mark.RimColor = Chalk; }
+	if (bOwn) { Mark.Glow = Rules.GetLook().Glow; }
+	Mark.Progress = bLive ? 1.f : Beat.K;
+	Mark.bPersistent = bLive;
+	// Une fosse s'emplit, elle n'explose pas
+	Mark.Flash = bLive || bPit ? 0.f : 1.f;
+	// Du repère au danger : les mêmes dalles montent, sans saut
+	const float Rest = Rules.GetLook().RestShare;
+	if (Rest > 0.f && !bLive) { Mark.Share = FMath::Lerp(Rest, 1.f, FMath::Clamp(Beat.K * 5.f, 0.f, 1.f)); }
+	Mark.Seed = 17 + Piece.Set * 40 + Piece.Unit;
+	ABSAaaWorld::FeedZone(this, (Piece.Round % 1024) * ShiftRoundZone + Piece.Set * 16 + Piece.Unit, Mark);
+}
+
+void ABSArenaShift::ShowRest(FPiece& Piece, const FBSTrapStrike& Where)
+{
+	const float In = static_cast<float>(FMath::Clamp((GetWorld()->GetTimeSeconds() - Piece.RestFrom) / ShiftRestInS, 0.0, 1.0));
+	const float Share = Rules.GetLook().RestShare * In;
+	if (Share <= 0.f || Chalk.A <= 0.f)
+	{
+		return;
+	}
+	const FVector From = ToWorld(Where.From), To = ToWorld(Where.To);
+	FBSAaaZoneMark Mark = ShiftMark(Where, FVector((From.X + To.X) * 0.5, (From.Y + To.Y) * 0.5, Piece.Feet.Z), (To - From).GetSafeNormal2D());
+	Mark.Color = Chalk;
+	Mark.Glow = Rules.GetLook().Glow;
+	Mark.Flash = 0.f;
+	Mark.Share = Share;
+	Mark.bDormant = true;
+	Mark.Seed = 17 + Piece.Set * 40 + Piece.Unit;
+	ABSAaaWorld::FeedZone(this, (Piece.Round % 1024) * ShiftRoundZone + Piece.Set * 16 + Piece.Unit, Mark);
+}
+
+void ABSArenaShift::ShowBreak(const FPiece& Piece, const FBSTrapSet& Set, float K)
+{
+	const FBSTrapTuning* T = Rules.TuningOf(Set.Kind);
+	const float Share = Rules.GetLook().BreakShare;
+	if (!T || Share <= 0.f || Chalk.A <= 0.f)
+	{
+		return;
+	}
+	FBSAaaZoneMark Mark;
+	Mark.Center = Piece.Feet;
+	Mark.HalfAlong = Mark.HalfAcross = static_cast<float>(T->FootM * 100.0) + BSDangerRules::HeroRadiusCm;
+	Mark.Color = Chalk;
+	Mark.Glow = Rules.GetLook().Glow;
+	Mark.Progress = K;
+	Mark.Share = Share;
+	Mark.bDormant = true;
+	Mark.Seed = 61 + Piece.Set * 40 + Piece.Unit;
+	ABSAaaWorld::FeedZone(this, ShiftBreakZone + Piece.Set * 16 + Piece.Unit, Mark);
+}
+
+void ABSArenaShift::Feel(float Trauma) const
+{
+	if (Trauma <= 0.01f)
+	{
+		return;
+	}
+	if (UBSBossStage* Shaker = GetWorld()->GetSubsystem<UBSBossStage>()) { Shaker->AddShake(Trauma); }
+	const APlayerController* Local = GetWorld()->GetFirstPlayerController();
+	const APawn* Hero = Local ? Local->GetPawn() : nullptr;
+	if (UBSMatchHeroRig* Rig = Hero ? UBSMatchHeroRig::Of(Hero) : nullptr) { Rig->RumbleBy(Trauma); }
 }
 
 // --- Coups ------------------------------------------------------------------------------------------------------------

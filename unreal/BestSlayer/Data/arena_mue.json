@@ -8,6 +8,8 @@
 	"center_m": 3.0,
 	"_doc_push": "push_credit_s : un ennemi poussé dans un piège depuis moins longtemps compte pour le héros qui l'a poussé.",
 	"push_credit_s": 2.5,
+	"_doc_look": "Mise en scène. mark : pierre commune aux trois pièges, aucune attaque d'ennemi ne l'a ; glow : sa chaleur (1, elle vire au blanc) ; rest_share : force du repère au repos (0 : rien) ; break_share : sol qui se fend pendant la sortie ; rise_shake : secousse de la sortie ; hammer_shake : d'un coup de marteau tout près, nulle à hammer_felt_m ; crackle_s : la foudre grésille à cet intervalle tant qu'elle blesse. Section absente : couleurs des attaques, rien au repos.",
+	"look": { "mark": "#D8C4A0", "glow": 0.72, "rest_share": 0.55, "break_share": 0.75, "rise_shake": 0.54, "hammer_shake": 0.22, "hammer_felt_m": 9.0, "crackle_s": 0.55 },
 	"_doc_traps": "ring_m : distance au centre ; foot_m : place prise au sol, libre de décor ; clear_m : écart gardé avec les autres pièges ; radius_m : ce qui blesse (disque, ou demi-largeur de l'éclair). Un cycle = rest_s, warn_s (annonce), live_s. foes, elites, bosses, heroes : part de la vie max par coup ; pour les fosses, par seconde passée dedans.",
 	"traps": {
 		"contremaitre": {
