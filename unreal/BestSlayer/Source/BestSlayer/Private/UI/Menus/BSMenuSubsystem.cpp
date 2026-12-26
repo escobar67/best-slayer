@@ -1752,7 +1752,7 @@ void UBSMenuSubsystem::HandleComboCue(const FString& Kind)
 	{
 		return;
 	}
-	const bool bSpent = Kind == TEXT("return_cut_spent") || Kind == TEXT("rebound_lost");
+	const bool bSpent = Kind == TEXT("return_cut_spent") || Kind == TEXT("rebound_lost") || Kind == TEXT("rush_tired");
 	// hub.gd > _show_combo_cue : la lame rattrapée se joue aussitôt, sa consigne ne traîne pas
 	Overlay->ShowCue(Text, bSpent ? BSMenuTint::Dim : BSMenuTint::Gold, Kind == TEXT("return_cut_ready") ? 0.5f : 1.f);
 }

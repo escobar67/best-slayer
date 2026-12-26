@@ -298,7 +298,7 @@ msgid "hero.breche.pitch"
 msgstr "A massive veteran who advances behind his ramparts: plenty of health and armor, but slow. He soaks up damage on guard, then pays it back with a shockwave or a charge that slams through everything in its path."
 
 msgid "hero.breche.attack"
-msgstr "Throws his ramparts to mid-range, then brings them together: the impact sets off a shockwave."
+msgstr "Throws his ramparts, then brings them together in a shockwave. Repeated within 3 s, his dash attack comes out winded."
 
 msgid "hero.breche.skill"
 msgstr "Closes his arches into a guard. Damage taken charges a throw, released with a second press."
@@ -310,7 +310,7 @@ msgid "hero.fantassin.pitch"
 msgstr "A soldier being devoured by his own power: sturdy, fast and easy to pick up. His sword marks enemies with Grasp, then he rips it out with a blade throw that hits on the way out and on the way back."
 
 msgid "hero.fantassin.attack"
-msgstr "Three sweeping strikes. The last one is wider and interrupts enemy wind-ups."
+msgstr "Three sweeping strikes; the last, wider one breaks wind-ups. Repeated within 3 s, his dash attack comes out winded."
 
 msgid "hero.fantassin.skill"
 msgstr "Thrown straight ahead, the blade hits on the way out and on the way back. Catching it refunds half its cooldown."
@@ -325,7 +325,7 @@ msgid "hero.severe.pitch"
 msgstr "A sovereign who floats above the fray. She's fragile, but controls the battlefield from afar with obsidian shards and ember seals: positioning is everything."
 
 msgid "hero.severe.attack"
-msgstr "Each click throws a shard. Once they're all out, the next click spreads them apart for extra damage."
+msgstr "Clicks throw shards; once all are out, the next spreads them. Repeated within 3 s, her dash attack is winded."
 
 msgid "hero.severe.skill"
 msgstr "Places a Seal that pulses 4 times. Spreading her shards inside it makes it detonate."
@@ -343,7 +343,7 @@ msgid "hero.demain_9.pitch"
 msgstr "The fastest of the roster, and the most fragile. She kicks, marks her target, leaps, then comes back to strike on the return. It's all about timing."
 
 msgid "hero.demain_9.skill"
-msgstr "Leaps and leaves an anchor. A second press brings her back, striking on the return and hitting marked targets harder."
+msgstr "Leaps and leaves an anchor. Press again to return and strike: harder on a marked target, and when the echo glows."
 
 msgid "hero.demain_9.passive"
 msgstr "Part of the melee damage she deals heals her, drawn from a small reserve that refills over time."
@@ -1136,3 +1136,6 @@ msgstr "Defeat"
 
 msgid "pvp.end.title.draw"
 msgstr "Draw"
+
+msgid "hero.demain_9.attack"
+msgstr "Three quick kicks; the last one marks the target. Repeated within 3 s, her dash attack comes out winded."

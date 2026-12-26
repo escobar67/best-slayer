@@ -24,6 +24,7 @@ namespace Hlsl
 	inline float3 operator*(float b, float3 a) { return a * b; }
 	inline float2 operator-(float2 a) { return a * -1.f; }
 	inline float3 operator-(float3 a) { return a * -1.f; }
+	inline float3& operator-=(float3& a, float3 b) { return a = a - b; }
 	inline float dot(float2 a, float2 b) { return a.x * b.x + a.y * b.y; }
 	inline float dot(float3 a, float3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 	inline float length(float2 a) { return std::sqrt(dot(a, a)); }

@@ -10,7 +10,8 @@
     "attack.edge_to",
     "dash_attack.tire_s",
     "dash_attack.tire_mult",
-    "dash_attack.tire_cools"
+    "dash_attack.tire_cools",
+    "dash_attack.tire_recover_ticks"
   ],
   "attack": {
     "combo_damage": [
@@ -31,9 +32,10 @@
   },
   "dash_attack": {
     "invulnerable_ticks": 4,
-    "tire_s": 1.5,
-    "tire_mult": 0.3,
-    "tire_cools": true
+    "tire_s": 3.0,
+    "tire_mult": 0.15,
+    "tire_cools": true,
+    "tire_recover_ticks": 8
   },
   "skill": {
     "ember_damage": 3,

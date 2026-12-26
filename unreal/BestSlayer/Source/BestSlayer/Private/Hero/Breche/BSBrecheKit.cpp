@@ -1354,6 +1354,7 @@ void FBSBrecheKit::RamSegment(const FVector& From, const FVector& To)
 		FImpact Impact;
 		// Martelé, le bélier s'essouffle ; seule l'onde qui le suit compte (EndRam) : esquiver ne fatigue pas
 		Impact.Damage = Config.RamDamage * StatOr(TEXT("ram_damage_mult"), 1.f) * Body.Reflex.RushFactor();
+		if (Body.Reflex.IsRushTired()) { Body.Reflex.TellWeak(); }
 		Impact.Knockback = Config.RamKnockback;
 		Impact.Tag = TEXT("breche_belier");
 		Impact.Swing = Body.Reflex.RushBlow();

@@ -797,7 +797,7 @@ void FBSSevereKit::ProcessStrike()
 		bAnyCrit = bAnyCrit || R.bCrit;
 		if (R.Final > 0)
 		{
-			OnDashHit(Enemy);
+			if (!Body.Reflex.IsRushWeak()) { OnDashHit(Enemy); } // essoufflée, la Comète ne pose rien
 			Landed.Add(Enemy);
 		}
 	}
@@ -815,7 +815,7 @@ void FBSSevereKit::ProcessStrike()
 	}
 	if (StrikeTicksLeft <= 0)
 	{
-		StrikeRecover = Config.DashAttackRecoverTicks;
+		StrikeRecover = Config.DashAttackRecoverTicks + Body.Reflex.WeakRecover();
 		const FVector Exit = AttackDirection * (Config.Body.MoveSpeed * FBSSevereConstants::StrikeExitSpeedFactor);
 		Velocity.X = Exit.X;
 		Velocity.Y = Exit.Y;

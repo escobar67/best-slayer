@@ -48,9 +48,9 @@
     "damage": 120.0
   },
   "dash_attack": {
-    "tire_s": 1.5,
-    "tire_mult": 0.3,
+    "tire_s": 3.0,
+    "tire_mult": 0.2,
     "tire_cools": true,
-    "tire_recover_ticks": 9
+    "tire_recover_ticks": 20
   }
 }

@@ -904,6 +904,7 @@ void ABSVfxWorld::OnFantassin(const FBSCombatEventData& Event)
 		{
 			BSVfxRecipes::FantassinReturnSlash(Sim, Config, Feet + FVector(0, 0, 115), Event.Dir, 240.f, 60.f, 1.f, -8.f);
 		}
+		if (!Event.bCharge && Combat->GetCombat().GetReflex().IsRushWeak()) { break; } // essoufflée : sa traînée terne (ABSAaaWorld::RushBreath)
 		BSVfxRecipes::FantassinThrust(Sim, Config, Feet, Event.Dir,
 			Event.bCharge ? Event.Reach * MeterCm : C.DashAttackStrikeSpeed * static_cast<float>(C.DashAttackStrikeTicks) * PerTick * MeterCm,
 			Event.bCharge ? Event.Ratio : 0.f);
@@ -1177,6 +1178,7 @@ void ABSVfxWorld::OnSevere(const FBSSevereEventInfo& Event)
 	case EBSSevereEventKind::Special:
 		if (Event.Name == TEXT("dash")) // la percée ; le dash simple passe par DashStart
 		{
+			if (Kit->GetKit().GetBody().Reflex.IsRushWeak()) { break; } // essoufflée : ABSAaaWorld::RushBreath
 			BSVfxRecipes::SevereComet(Sim, Config, HeroFeet(), HeroFacing(),
 				C.DashAttackStrikeSpeed * static_cast<float>(C.DashAttackStrikeTicks) / 60.f * static_cast<float>(BSVfxActor::CmPerMeter));
 		}
@@ -1307,6 +1309,7 @@ void ABSVfxWorld::OnDemain(const FBSDemain9EventInfo& Event)
 	}
 	case EBSDemain9EventKind::LungeStart: // la lance part avec le coup et suit la ruée (FeedHero)
 	{
+		if (!Event.bCharge && Demain.IsValid() && Demain->GetKit().GetBody().Reflex.IsRushWeak()) { break; } // essoufflée : ABSAaaWorld::RushBreath
 		const FVector Right = BSVfxMath::Yaw(BSVfxMath::Flat(Event.Direction), 90.f);
 		const FVector Shoulder = Event.From + FVector(0, 0, 128);
 		FVector View;
@@ -1423,7 +1426,9 @@ void ABSVfxWorld::OnBreche(const FBSBrecheEventInfo& Event)
 		break;
 	case EBSBrecheEventKind::Wave:
 		BSVfxRecipes::BrecheDisc(Sim, Config, Ground, FVector::DistSquared2D(Feet, HeroFeet()) > 2500.0 ? Feet - HeroFeet() : HeroFacing(), Event.RadiusCm, Event.DurationS,
-			Event.Name == TEXT("citadelle") ? 1.f : FMath::Clamp(Event.RadiusCm / 500.f, 0.3f, 0.9f));
+			(Event.Name == TEXT("citadelle") ? 1.f : FMath::Clamp(Event.RadiusCm / 500.f, 0.3f, 0.9f))
+				// Bélier essoufflé : son onde est terne elle aussi
+				* (Event.Name == TEXT("dash_attack") && Breche.IsValid() && Breche->GetKit().GetBody().Reflex.IsRushWeak() ? 0.35f : 1.f));
 		break;
 	case EBSBrecheEventKind::GuardHit:
 		BSVfxRecipes::BrecheGuardHit(Sim, Config, HeroFeet(), HeroFacing(), Event.bFlag);

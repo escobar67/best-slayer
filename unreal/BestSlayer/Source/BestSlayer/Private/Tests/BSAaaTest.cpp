@@ -397,6 +397,13 @@ BS_TEST(FBSAaaReboundTest, "BestSlayer.Aaa.Heros.FrappeAuRebond")
 	BSAaaRecipes::CoolWeapon(Cold, D.Vfx, Tip);
 	BS_EQ("Chaleur perdue : aucune étincelle", Cold.Count(EBSVfxPart::Spark) + Cold.Count(EBSVfxPart::Ember), 0);
 	BS_TRUE("Mais des éclats ternes qui tombent", Cold.Count(EBSVfxPart::Dust) + Cold.Count(EBSVfxPart::Chunk) + Cold.Count(EBSVfxPart::Shard) > 0);
+	// Attaque de dash essoufflée : de la poussière grise derrière elle, aucune lumière ; puis un trait clair quand elle revient
+	FBSVfxSim Tired, Back;
+	BSAaaRecipes::TiredRush(Tired, D.Vfx, Tip, FVector(1, 0, 0));
+	BS_EQ("Essoufflée : aucune étincelle, aucune lumière", Tired.Count(EBSVfxPart::Spark) + Tired.Count(EBSVfxPart::Ember) + Tired.GetLights().Num(), 0);
+	BS_TRUE("Mais une vraie traînée terne", Tired.Count(EBSVfxPart::Dust) >= 6 && Tired.Count(EBSVfxPart::Chunk) + Tired.Count(EBSVfxPart::Shard) > 0);
+	BSAaaRecipes::RushReady(Back, D.Vfx, Tip, FVector(1, 0, 0), Own);
+	BS_TRUE("De nouveau entière : lumière et étincelles", Back.GetLights().Num() > 0 && Back.Count(EBSVfxPart::Spark) > 0 && Back.Count(EBSVfxPart::Spark) < Full);
 	float Low = 9.f, High = 0.f;
 	for (int32 I = 0; I < 60; ++I)
 	{

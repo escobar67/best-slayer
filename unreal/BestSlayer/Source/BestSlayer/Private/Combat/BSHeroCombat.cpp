@@ -821,7 +821,7 @@ void FBSHeroCombat::StartDashAttack(const FBSCombatTickInput& In)
 	Spec.Knockback = Config.DashAttackKnockback;
 	Spec.Speed = Config.DashAttackStrikeSpeed;
 	Spec.HitRadius = Config.DashAttackHitRadius;
-	Spec.RecoverTicks = Config.DashAttackRecoverTicks;
+	Spec.RecoverTicks = Config.DashAttackRecoverTicks + Reflex.WeakRecover();
 	StartLunge(Dir, ESpecial::Dash, Spec, Config.DashAttackStrikeTicks, 0.f);
 }
 

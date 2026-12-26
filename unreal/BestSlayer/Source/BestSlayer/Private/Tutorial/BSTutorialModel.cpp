@@ -463,6 +463,8 @@ FString BSTutorial::ComboTextFor(const FBSMenuTexts& Texts, const FString& Kind,
 		{TEXT("rebound_full"), BS_N("ARME BRÛLANTE  ·  finis ton combo : c'est la Trempe"), TEXT("")},
 		{TEXT("rebound_temper"), BS_N("TREMPE  ·  toute la chaleur dans un seul coup"), TEXT("")},
 		{TEXT("rebound_lost"), BS_N("CHALEUR PERDUE  ·  un seul [%s], juste après l'impact"), TEXT("attack")},
+		{TEXT("rush_tired"), BS_N("DASH ESSOUFFLÉ  ·  alterne avec ton combo, il revient en 3 s"), TEXT("")},
+		{TEXT("echo_ripe"), BS_N("ÉCHO MÛR  ·  rappelle-la maintenant : il frappe bien plus fort"), TEXT("")},
 		{TEXT("second_wind"), TEXT("cue.second_wind"), TEXT("")},
 		{TEXT("second_wind_ready"), TEXT("cue.second_wind_ready"), TEXT("")}};
 	for (const FRow& Row : Rows)
