@@ -29,6 +29,7 @@ void FBSClipAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSecon
 			Body.Feet = Living.Pose.GetFeet(); // la pose précédente est finie : rien ne tourne sur le fil d'animation ici
 		}
 		Clips = Player->GetClips();
+		Living.Input.TrackS = Clips.Num() > 0 ? static_cast<double>(Clips.Last().Time + Clips.Last().Over) : 0.0;
 		Fades = Player->GetFades();
 		FlinchAxis = Player->GetFlinchAxis();
 		FlinchAngle = Player->GetFlinchAngle();
@@ -370,6 +371,7 @@ void UBSClipAnimInstance::SetCurrentTime(float Time)
 	if (Clips.Num() > 0)
 	{
 		Clips.Last().Time = FMath::Clamp(Time, 0.f, Clips.Last().Sequence->GetPlayLength());
+		Clips.Last().Over = 0.f;
 	}
 }
 
@@ -401,6 +403,7 @@ void UBSClipAnimInstance::Advance(FBSClipPlayback& Clip, float Dt) const
 	}
 	else
 	{
+		Clip.Over = Clip.Time > Length ? Clip.Over + Clip.Time - Length : 0.f;
 		Clip.Time = FMath::Clamp(Clip.Time, 0.f, Length);
 	}
 }

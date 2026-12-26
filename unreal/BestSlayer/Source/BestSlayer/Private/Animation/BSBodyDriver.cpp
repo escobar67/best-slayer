@@ -16,6 +16,7 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
+#include "Misc/Paths.h"
 
 namespace
 {
@@ -39,6 +40,7 @@ namespace
 		TWeakObjectPtr<const UWorld> World;
 		bool bRead = false;
 		FBSFlatJson Motion;
+		FBSFlatJson Gestures;
 		TArray<FString> HeavyTags;
 		TMap<FName, TSharedPtr<const FBSBodySetup>> Known;
 	};
@@ -53,6 +55,8 @@ namespace
 			return nullptr;
 		}
 		Out->HeavyTags = Files.HeavyTags;
+		Out->Config.Tracks = FBSGestureTrack::LoadAll(Files.Gestures, Id.ToString(), Out->Config.Legs.Num());
+		Out->Config.BladeAxis = FBSGestureTrack::LoadBlade(Files.Gestures, Id.ToString());
 		TArray<FString> Errors;
 		if (!Out->Config.GaitData.IsEmpty())
 		{
@@ -75,6 +79,8 @@ TSharedPtr<const FBSBodySetup> FBSBodySetup::Find(FName Id, const UWorld* World)
 		Files.World = World;
 		TArray<FString> Errors;
 		BSFlatJsonLoader::LoadFile(BSAnimationData::DefaultPath(), Files.Motion, Errors);
+		const FString Written = BSGamePaths::Project(TEXT("Data/gestes.json"));
+		if (FPaths::FileExists(Written)) { BSFlatJsonLoader::LoadFile(Written, Files.Gestures, Errors); }
 		FBSFlatJson Feel;
 		if (BSFlatJsonLoader::LoadDataFile(TEXT("feedback.json"), Feel, Errors)) { Files.HeavyTags = Feel.Texts(TEXT("impact.heavy_tags")); }
 		for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Warning, TEXT("Corps vivant : %s"), *Error); }
@@ -93,7 +99,7 @@ void FBSBodyDriver::Configure(const TSharedPtr<const FBSBodySetup>& InSetup, UAn
 	Setup = InSetup;
 	Gait = InGait;
 	Base = InBase;
-	if (Setup.IsValid()) { Input.Kind = Setup->Config.Classify(Clip); }
+	Named(Clip, !bOwnClip);
 }
 
 bool FBSBodyDriver::IsWanted() const
@@ -108,10 +114,12 @@ void FBSBodyDriver::ClipChanged(const FString& Name, float BlendS)
 	Named(Name);
 }
 
-void FBSBodyDriver::Named(const FString& Name)
+void FBSBodyDriver::Named(const FString& Name, bool bBorrowed)
 {
 	Clip = Name;
+	bOwnClip = !bBorrowed;
 	if (Setup.IsValid()) { Input.Kind = Setup->Config.Classify(Clip); }
+	Input.Track = Setup.IsValid() && bOwnClip ? FBSGestureTrack::Find(Setup->Config.Tracks, Clip) : INDEX_NONE;
 }
 
 void FBSBodyDriver::Strike(const FVector& PushWorld, bool bHeavy)

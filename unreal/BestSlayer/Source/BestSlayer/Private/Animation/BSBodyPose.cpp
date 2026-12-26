@@ -114,6 +114,7 @@ bool FBSBodyConfig::Load(const FBSFlatJson& Json, const FString& Prefix, const F
 	Shares(TEXT("breath_bones"), TEXT("breath_share"), Out.Breath);
 	Out.FullTokens = Json.Texts(Where(TEXT("full_body"), false));
 	Out.LocoTokens = Json.Texts(Where(TEXT("locomotion"), false));
+	Out.LayeredClips = Json.Texts(Where(TEXT("layered_clips"), true));
 	Out.GaitClip = Word(TEXT("gait_clip"));
 	Out.GaitData = Word(TEXT("gait_data"));
 
@@ -209,6 +210,7 @@ bool FBSBodyConfig::Load(const FBSFlatJson& Json, const FString& Prefix, const F
 
 EBSBodyClip FBSBodyConfig::Classify(const FString& Clip) const
 {
+	if (LayeredClips.Contains(Clip)) { return EBSBodyClip::Layered; }
 	const FString Name = Clip.ToLower();
 	for (const FString& Token : FullTokens)
 	{
@@ -297,6 +299,7 @@ bool FBSBodyPose::Bind(const FBSPoseSkeleton& InSkeleton, const FBSPoseFrame& In
 		}
 		LowerBody.Add(bLower ? 1 : 0);
 	}
+	BindTracks();
 	bBound = true;
 	return true;
 }
@@ -332,6 +335,11 @@ void FBSBodyPose::Shift(TArray<FBSPoseBone>& Locals, int32 Bone, const FVector& 
 	Locals[Bone].Pos = Locals[Bone].Pos + Held.Rot.Inverse().Rotate(By) / Held.Scale;
 }
 
+FBSPoseQuat FBSBodyPose::Tilted(const FVector& Deg) const
+{
+	return FBSPoseQuat::AroundAxis(Frame.Up, Deg.Y * BodyRad) * FBSPoseQuat::AroundAxis(Frame.Right, Deg.X * BodyRad) * FBSPoseQuat::AroundAxis(Frame.Forward * -1.0, Deg.Z * BodyRad);
+}
+
 double FBSBodyPose::YawOf(const FBSPoseBone& Flat)
 {
 	const FVector F = Flat.Rot.Rotate(FVector(0.0, 1.0, 0.0));
@@ -360,6 +368,7 @@ void FBSBodyPose::Blend(const FBSBodyInput& In, const FBSBodyGaitTable* Gait, TA
 		Phase = BSBodyMath::Wrap01(In.Seed * 0.73205);
 	}
 	LastPos = In.Flat.Pos;
+	PlayTrack(In, Locals);
 	Move(In, Dt, Used);
 	if (Used && LegWeight > 0.0)
 	{
@@ -512,12 +521,22 @@ void FBSBodyPose::StandOnPaws(const TArray<FVector>& Tips, TArray<FBSPoseBone>& 
 void FBSBodyPose::Smooth(const FBSBodyInput& In, double Dt, TArray<FBSPoseBone>& Locals)
 {
 	GapT += Dt;
+	// Geste écrit : un bassin très tourné fait dévier la jambe pendant le fondu des os ; le bout du pied, lui, va droit à sa place
+	const auto End = [this](const TArray<FBSPoseBone>& Pose, const FBSBodyLeg& Leg)
+	{
+		return Leg.Foot >= 0 ? Skeleton.Global(Pose, Leg.Foot).Pos : Skeleton.Global(Pose, Leg.Shin).ToParent(Leg.Tip);
+	};
+	const bool bGuide = Config.Tracks.IsValidIndex(In.Track) && !In.bStance && !Config.Gait.bHover;
+	TArray<FVector> Ends;
+	for (int32 I = 0; bGuide && I < Legs.Num(); ++I) { Ends.Add(End(Locals, Legs[I])); }
 	if (In.ClipSerial != SeenClip)
 	{
 		SeenClip = In.ClipSerial;
 		Gaps.Reset();
+		FootGaps.Reset();
 		if (Prev.Num() == Locals.Num())
 		{
+			for (int32 I = 0; I < Ends.Num(); ++I) { FootGaps.Add(End(Prev, Legs[I]) - Ends[I]); }
 			GapS = FMath::Max(In.BlendS * Config.InertiaMult, static_cast<double>(Config.InertiaMinS));
 			GapT = Dt;
 			const bool bSpeed = PrevPrev.Num() == Locals.Num() && PrevDt > 1e-4;
@@ -550,6 +569,16 @@ void FBSBodyPose::Smooth(const FBSBodyInput& In, double Dt, TArray<FBSPoseBone>&
 			const double Angle = BSBodyMath::Inertia(Gap.Angle, Gap.AngleV, GapS, GapT);
 			if (Angle > 1e-6) { Locals[I].Rot = (FBSPoseQuat::AroundAxis(Gap.Axis, Angle) * Locals[I].Rot).Normalized(); }
 			Locals[I].Pos = Locals[I].Pos + Gap.Dir * BSBodyMath::Inertia(Gap.Dist, Gap.DistV, GapS, GapT);
+		}
+		const double Left = BSBodyMath::Inertia(1.0, 0.0, GapS, GapT);
+		for (int32 I = 0; I < Ends.Num() && FootGaps.Num() == Ends.Num(); ++I)
+		{
+			const FBSBodyLeg& Leg = Legs[I];
+			const FBSPoseBone Shin = Skeleton.Global(Locals, Leg.Shin);
+			const FVector Knee = Shin.Pos - (Skeleton.Global(Locals, Leg.Thigh).Pos + End(Locals, Leg)) * 0.5;
+			const FBSPoseQuat Sole = Leg.Foot >= 0 ? Skeleton.Global(Locals, Leg.Foot).Rot : FBSPoseQuat();
+			BodyReach(Skeleton, Locals, Leg.Thigh, Leg.Shin, Leg.Foot >= 0 ? Locals[Leg.Foot].Pos : Leg.Tip, Ends[I] + FootGaps[I] * Left, Knee);
+			if (Leg.Foot >= 0) { Locals[Leg.Foot].Rot = (Skeleton.Global(Locals, Leg.Shin).Rot.Inverse() * Sole).Normalized(); }
 		}
 	}
 	else
@@ -642,6 +671,123 @@ void FBSBodyPose::AimFeet(const FBSBodyInput& In, double Dt, const FBSBodyGaitTa
 	}
 }
 
+// --- Geste écrit --------------------------------------------------------------------------------------------------------
+
+void FBSBodyPose::BindTracks()
+{
+	const TCHAR* const Arms[2][3] = {{TEXT("LeftArm"), TEXT("LeftForeArm"), TEXT("LeftHand")}, {TEXT("RightArm"), TEXT("RightForeArm"), TEXT("RightHand")}};
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		for (int32 I = 0; I < 3; ++I) { ArmBones[Side][I] = Skeleton.Find(FString(Arms[Side][I])); }
+	}
+	TrackBones.Reset();
+	for (const FBSGestureTrack& Track : Config.Tracks)
+	{
+		FTrackBones& Bound = TrackBones.AddDefaulted_GetRef();
+		for (const FBSGestureTrack::FTurn& Each : Track.Turns) { Bound.Turned.Add(Skeleton.Find(Each.Bone)); }
+		// Parents d'abord, quel que soit l'ordre du fichier
+		for (int32 Bone = 0; Bone < Skeleton.Num(); ++Bone)
+		{
+			for (int32 At = 0; At < Bound.Turned.Num(); ++At)
+			{
+				if (Bound.Turned[At] == Bone) { Bound.Order.Add(At); }
+			}
+		}
+	}
+}
+
+void FBSBodyPose::PlayTrack(const FBSBodyInput& In, TArray<FBSPoseBone>& Locals) const
+{
+	// Un geste de riposte emprunte des clips à d'autres attaques : leurs gestes écrits ne le suivent pas
+	if (In.bStance || !Config.Tracks.IsValidIndex(In.Track) || !TrackBones.IsValidIndex(In.Track)) { return; }
+	const FBSGestureTrack& Track = Config.Tracks[In.Track];
+	const FTrackBones& Bound = TrackBones[In.Track];
+	const double Time = In.TrackS;
+	struct FHeld
+	{
+		FVector End, Knee;
+		FBSPoseQuat Rot;
+	};
+	const auto Held = [this, &Locals](const FBSBodyLeg& Leg)
+	{
+		FHeld Out;
+		const FBSPoseBone Last = Skeleton.Global(Locals, Leg.Foot >= 0 ? Leg.Foot : Leg.Shin);
+		const FBSPoseBone Shin = Skeleton.Global(Locals, Leg.Shin);
+		Out.End = Leg.Foot >= 0 ? Last.Pos : Last.ToParent(Leg.Tip);
+		Out.Rot = Last.Rot;
+		Out.Knee = Shin.Pos - (Skeleton.Global(Locals, Leg.Thigh).Pos + Out.End) * 0.5;
+		return Out;
+	};
+	TArray<FHeld> Before;
+	for (const FBSBodyLeg& Leg : Legs) { Before.Add(Held(Leg)); }
+	TArray<FVector> Tips;
+	for (const FPaw& Paw : Paws) { Tips.Add(Skeleton.Global(Locals, Paw.Bone).ToParent(Paw.Tip)); }
+
+	const FVector By = Track.ShiftM.Vector(Time);
+	Shift(Locals, Pelvis, (Frame.Right * By.X + Frame.Forward * By.Y + Frame.Up * By.Z) * Frame.UnitsPerM);
+	for (const int32 I : Bound.Order) { Turn(Locals, Bound.Turned[I], Tilted(Track.Turns[I].Deg.Vector(Time))); }
+	for (int32 Side = 0; Side < 2; ++Side) { PlayHand(Track.Hands[Side], Side, Time, Locals); }
+
+	// En marchant, l'allure place les pieds : le grand écart du geste s'efface pour qu'aucun ne glisse à la réception
+	const double Wide = 1.0 - 0.7 * BSBodyMath::Smooth01(Vel.Size() / 1.5);
+	// Les pieds restent où le clip les a posés, plus ce que le geste leur demande ; un corps qui flotte les laisse au bassin
+	for (int32 I = 0; I < Legs.Num(); ++I)
+	{
+		const FBSBodyLeg& Leg = Legs[I];
+		const bool bAsked = Track.Feet.IsValidIndex(I) && Track.Feet[I].IsValid();
+		if (Config.Gait.bHover && !bAsked) { continue; }
+		const FHeld After = Held(Leg);
+		FHeld Goal = Config.Gait.bHover ? After : Before[I];
+		Goal.Knee = Goal.Knee + After.Knee; // le genou s'ouvre à mi-chemin du bassin
+		if (bAsked)
+		{
+			const FVector Off = Track.Feet[I].Vector(Time);
+			const FBSPoseQuat Out = FBSPoseQuat::AroundAxis(Frame.Up, Track.Feet[I].At(Time, 3) * BodyRad);
+			Goal.End = Goal.End + (Frame.Right * Off.X + Frame.Forward * Off.Y) * (Frame.UnitsPerM * Wide) + Frame.Up * (Off.Z * Frame.UnitsPerM);
+			Goal.Rot = Out * Goal.Rot;
+			Goal.Knee = Out.Rotate(Goal.Knee);
+		}
+		BodyReach(Skeleton, Locals, Leg.Thigh, Leg.Shin, Leg.Foot >= 0 ? Locals[Leg.Foot].Pos : Leg.Tip, Goal.End, Goal.Knee);
+		if (Leg.Foot >= 0) { Locals[Leg.Foot].Rot = (Skeleton.Global(Locals, Leg.Shin).Rot.Inverse() * Goal.Rot).Normalized(); }
+	}
+	// Une patte que le geste tourne lui-même quitte le sol ; les autres gardent leur appui
+	for (int32 I = 0; I < Paws.Num(); ++I)
+	{
+		if (Bound.Turned.Contains(Paws[I].Bone)) { Tips[I] = Skeleton.Global(Locals, Paws[I].Bone).ToParent(Paws[I].Tip); }
+	}
+	if (Paws.Num() > 0) { StandOnPaws(Tips, Locals); }
+}
+
+void FBSBodyPose::PlayHand(const FBSGestureHand& Hand, int32 Side, double Time, TArray<FBSPoseBone>& Locals) const
+{
+	const int32 Upper = ArmBones[Side][0], Lower = ArmBones[Side][1], Palm = ArmBones[Side][2];
+	if (Upper < 0 || Lower < 0 || Palm < 0) { return; }
+	const auto Way = [this](double TurnDeg, double RiseDeg)
+	{
+		const double Flat = std::cos(RiseDeg * BodyRad);
+		return Frame.Forward * (std::cos(TurnDeg * BodyRad) * Flat) + Frame.Right * (std::sin(TurnDeg * BodyRad) * Flat) + Frame.Up * std::sin(RiseDeg * BodyRad);
+	};
+	if (Hand.At.IsValid())
+	{
+		const FVector Root = Skeleton.Global(Locals, Upper).Pos;
+		const FVector Mid = Skeleton.Global(Locals, Lower).Pos;
+		const FVector End = Skeleton.Global(Locals, Palm).Pos;
+		const double Long = (Mid - Root).Size() + (End - Mid).Size();
+		const double Part = Hand.At.Width > 3 ? FMath::Clamp(Hand.At.At(Time, 3), 0.0, 1.0) : 1.0;
+		const FVector Goal = Root + Way(Hand.At.At(Time, 0), Hand.At.At(Time, 1)) * (Hand.At.At(Time, 2) * Long);
+		const FVector Pole = Hand.Elbow.IsValid() ? Way(Hand.Elbow.At(Time, 0), Hand.Elbow.At(Time, 1)) * Long : Mid - (Root + End) * 0.5;
+		const FVector Bend = (Mid - (Root + End) * 0.5) * (1.0 - Part) + Pole * Part;
+		BodyReach(Skeleton, Locals, Upper, Lower, Locals[Palm].Pos, End + (Goal - End) * Part, Bend);
+	}
+	if (Hand.Blade.IsValid() && Side == 1 && !Config.BladeAxis.IsNearlyZero())
+	{
+		const double Part = Hand.Blade.Width > 2 ? FMath::Clamp(Hand.Blade.At(Time, 2), 0.0, 1.0) : 1.0;
+		const FVector Now = Skeleton.Global(Locals, Palm).Rot.Rotate(Config.BladeAxis);
+		const FBSPoseQuat Aimed = FBSPoseQuat::Arc(Now.GetSafeNormal(), Way(Hand.Blade.At(Time, 0), Hand.Blade.At(Time, 1)));
+		Turn(Locals, Palm, FBSPoseQuat::Slerp(FBSPoseQuat(), Aimed, Part));
+	}
+}
+
 // --- Retouches du corps -------------------------------------------------------------------------------------------------
 
 void FBSBodyPose::Plant(const FBSBodyInput& In, TArray<FBSPoseBone>& Locals)
@@ -665,11 +811,7 @@ void FBSBodyPose::Plant(const FBSBodyInput& In, TArray<FBSPoseBone>& Locals)
 void FBSBodyPose::Posture(const FBSBodyInput& In, double Dt, TArray<FBSPoseBone>& Locals)
 {
 	const double Alive = In.Kind == EBSBodyClip::Full ? 0.0 : In.Weight;
-	const auto Tilt = [this](const FVector& Deg)
-	{
-		// Penché en avant, tourné à droite, basculé à droite
-		return FBSPoseQuat::AroundAxis(Frame.Up, Deg.Y * BodyRad) * FBSPoseQuat::AroundAxis(Frame.Right, Deg.X * BodyRad) * FBSPoseQuat::AroundAxis(Frame.Forward * -1.0, Deg.Z * BodyRad);
-	};
+	const auto Tilt = [this](const FVector& Deg) { return Tilted(Deg); };
 	ShakeS = ShakeS + Dt;
 	for (int32 P = 0; P < Config.Postures.Num(); ++P)
 	{

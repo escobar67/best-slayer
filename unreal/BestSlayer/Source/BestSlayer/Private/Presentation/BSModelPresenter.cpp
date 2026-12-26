@@ -1063,7 +1063,7 @@ void UBSModelPresenter::ApplyClipCommand(const FBSClipCommand& Command)
 	}
 	if (Under) { Instance->PlayClip(Under, true, Command.Blend, 1.f, 0.f, false); }
 	else { Instance->PlayClip(Sequence, Command.bLoop, Command.Blend, Command.Rate, Command.Start, Command.bRestart); }
-	Instance->Body().Named(Command.Clip);
+	Instance->Body().Named(Command.Clip, Under != nullptr);
 	const FBSModelEntry* Entry = FBSPresentationData::Get().FindModel(ModelId);
 	Instance->SetMirrorArms(Entry && !Command.Clip.IsEmpty() && Command.Clip == Entry->Roster.MirrorArmsClip);
 	Playing = Command.Clip;

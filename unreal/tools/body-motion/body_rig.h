@@ -9,6 +9,7 @@
 
 #include <cmath>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <sstream>
 #include <string>
@@ -100,6 +101,8 @@ struct FBodyRig
 	FBSBodyPose Body;
 	FBSBodyGaitTable Gait;
 	double Scale = 1.0;
+	/** Gestes écrits (gestes.json aplati) ; à donner avant Start. */
+	const FBSFlatJson* Gestures = nullptr;
 	bool bBody = true;
 	bool bOk = false;
 
@@ -121,6 +124,11 @@ struct FBodyRig
 	{
 		Scale = InScale;
 		bOk = Model.Load(PosePath) && FBSBodyConfig::Load(Json, TEXT("body_motion"), FString(Id.c_str()), Config);
+		if (bOk && Gestures)
+		{
+			Config.Tracks = FBSGestureTrack::LoadAll(*Gestures, FString(Id.c_str()), Config.Legs.Num());
+			Config.BladeAxis = FBSGestureTrack::LoadBlade(*Gestures, FString(Id.c_str()));
+		}
 		FBSPoseFrame Frame;
 		Frame.UnitsPerM = 100.0 / Scale;
 		bOk = bOk && Body.Bind(Model.Skeleton, Frame, Config);
@@ -151,6 +159,7 @@ struct FBodyRig
 		Time = 0.0;
 		Rate = InRate;
 		bLoop = bInLoop;
+		In.Track = FBSGestureTrack::Find(Config.Tracks, FString(Name.c_str()));
 		In.Kind = Config.Classify(FString(Name.c_str()));
 		In.BlendS = Blend;
 		++In.ClipSerial;
@@ -171,6 +180,7 @@ struct FBodyRig
 		Pos = Pos + VelCm * Dt;
 		Time += Dt * Rate;
 		Model.Clips[Clip].At(Time, bLoop, Pose);
+		In.TrackS = Time;
 		In.Dt = Dt;
 		In.Velocity = VelCm;
 		In.Flat = World();

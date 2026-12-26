@@ -31,6 +31,7 @@
 			"loops": ["idle", "run", "air"],
 			"rest_prefix": "posture__",
 			"hold_s": { "skill": 0.45, "ultimate": 0.56, "dash": 0.22, "hit": 0.3, "hit_heavy": 0.5, "default": 0.4 },
+			"hold_unreal_s": { "_doc": "Durée tenue propre à Unreal, à la place de hold_s : le geste écrit de l'ultime (gestes.json) a une réception et un retour.", "ultimate": 0.92 },
 			"hold_part": { "run_start": 0.9, "run_stop": 0.8, "land_still": 0.6 },
 			"blend_s": { "default": 0.1, "jump": 0.06, "air": 0.15, "land": 0.05, "run": 0.08, "charge": 0.15 },
 			"move_threshold_ms": 0.6,
@@ -86,7 +87,7 @@
 			"breath_deg": 1.1, "breath_hz": 0.27, "breath_effort": 2.4, "sway_m": 0.014, "sway_hz": 0.11
 		},
 		"profiles": {
-			"fantassin": {"gait_clip": "run", "ref_speed_ms": 7.0, "stride_legs": 1.08, "duty_min": 0.22, "lift_min_legs": 0.1, "hit_deg": 5},
+			"fantassin": {"gait_clip": "run", "layered_clips": ["quaternius__ultimate"], "ref_speed_ms": 7.0, "stride_legs": 1.08, "duty_min": 0.22, "lift_min_legs": 0.1, "hit_deg": 5},
 			"demain_9": {"gait_clip": "Sprint_Loop", "ref_speed_ms": 8.35, "cycle_s": 0.54, "stride_legs": 1.05, "duty_min": 0.17, "cadence_exp": 0.6, "lift_min_legs": 0.12, "bob_mult": 0.6, "hit_deg": 5, "breath_hz": 0.34, "sway_m": 0.02, "sway_hz": 0.17},
 			"breche": {
 				"_doc": "Course lourde : un seul corps mène deux remparts. Appui long, cadence basse qui monte peu, talon qui racle, bassin qui s'enfonce ; le bonus de vitesse allonge la foulée au lieu de mouliner.",

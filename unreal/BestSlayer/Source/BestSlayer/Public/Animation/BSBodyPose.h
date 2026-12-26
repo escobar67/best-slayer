@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Animation/BSBodyGait.h"
 #include "Animation/BSBodyMood.h"
+#include "Animation/BSGestureTrack.h"
 
 class FBSFlatJson;
 
@@ -82,6 +83,11 @@ struct BESTSLAYER_API FBSBodyConfig
 	/** Morceaux de nom de clip : corps entier, et locomotion (le premier l'emporte). */
 	TArray<FString> FullTokens;
 	TArray<FString> LocoTokens;
+	/** Clips joués sur leurs appuis malgré leur nom (nom exact) : les jambes suivent l'allure si le corps avance. */
+	TArray<FString> LayeredClips;
+	/** Gestes écrits par-dessus un clip (`gestes.json`), et axe de l'arme dans la main droite. */
+	TArray<FBSGestureTrack> Tracks;
+	FVector BladeAxis = FVector::ZeroVector;
 
 	/** Cycle de l'allure : clip du modèle, ou fichier de `Data/gaits/`. */
 	FString GaitClip;
@@ -173,6 +179,9 @@ struct BESTSLAYER_API FBSBodyInput
 	/** Change à chaque nouveau clip ; durée du fondu demandée. */
 	int32 ClipSerial = 0;
 	double BlendS = 0.12;
+	/** Geste écrit de ce clip (rang dans FBSBodyConfig::Tracks, négatif : aucun) et temps du clip, qui continue après sa dernière image. */
+	int32 Track = -1;
+	double TrackS = 0.0;
 	bool bLook = false;
 	FVector LookAt = FVector::ZeroVector;
 	TArray<FBSBodyGround> Ground;
@@ -255,6 +264,15 @@ private:
 	TArray<uint8> LowerBody;
 	TArray<int32> SpineBones, LookBones, HitBones, BreathBones;
 
+	/** Os d'un geste écrit : ceux qu'il tourne (parents d'abord), puis bras, avant-bras et main de chaque côté. */
+	struct FTrackBones
+	{
+		TArray<int32> Turned;
+		TArray<int32> Order;
+	};
+	TArray<FTrackBones> TrackBones;
+	int32 ArmBones[2][3] = {{-1, -1, -1}, {-1, -1, -1}};
+
 	struct FPaw
 	{
 		int32 Bone = -1;
@@ -283,6 +301,7 @@ private:
 	double GapS = 0.0;
 	double GapT = 0.0;
 	TArray<FGap> Gaps;
+	TArray<FVector> FootGaps; // écart du bout de chaque pied au départ du fondu (gestes écrits)
 	TArray<FBSPoseBone> Prev, PrevPrev;
 	double PrevDt = 0.0;
 
@@ -301,6 +320,9 @@ private:
 	double SwayPhase = 0.0;
 	double Dip = 0.0;
 
+	void BindTracks();
+	void PlayTrack(const FBSBodyInput& In, TArray<FBSPoseBone>& Locals) const;
+	void PlayHand(const FBSGestureHand& Hand, int32 Side, double Time, TArray<FBSPoseBone>& Locals) const;
 	void Move(const FBSBodyInput& In, double Dt, const FBSBodyGaitTable* Gait);
 	void MixGait(const FBSBodyInput& In, const FBSBodyGaitTable& Gait, TArray<FBSPoseBone>& Locals);
 	void Smooth(const FBSBodyInput& In, double Dt, TArray<FBSPoseBone>& Locals);
@@ -314,5 +336,7 @@ private:
 
 	void Turn(TArray<FBSPoseBone>& Locals, int32 Bone, const FBSPoseQuat& Rot) const;
 	void Shift(TArray<FBSPoseBone>& Locals, int32 Bone, const FVector& By) const;
+	/** Penché en avant, tourné à droite, basculé à droite (degrés). */
+	FBSPoseQuat Tilted(const FVector& Deg) const;
 	static double YawOf(const FBSPoseBone& Flat);
 };

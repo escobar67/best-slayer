@@ -1,0 +1,51 @@
+{
+	"_doc": "Gestes écrits par-dessus un clip (BSGestureTrack) : le bassin mène, le buste suit, la main finit. personnages > <id> > clips > <nom du clip>. Chaque courbe est une liste de clés [temps, valeurs…], temps en secondes DU CLIP (0 = début du clip, même si le jeu l'entame plus loin ; il s'étire avec l'annonce, gèle avec l'arrêt sur image et continue après la dernière image). turn > <os> : [t, penché avant, tourné à droite, basculé à droite] en degrés, ajoutés au clip. shift_m : bassin [t, droite, avant, haut] en m. main_g, main_d > at : [t, tour à droite, hauteur, part du bras tendu, poids] vu de l'épaule ; elbow : [t, tour, hauteur] ; blade : [t, tour, hauteur, poids] où pointe l'arme (axe « lame » dans la main). pieds : un par jambe (gauche puis droite) [t, droite, avant, haut, tour] ajoutés au pied du clip ; sans clé il reste planté. Présentation seule : aucun instant de coup n'est ici.",
+	"personnages": {
+		"fantassin": {
+			"lame": [0.672, 0.155, 0.724],
+			"clips": {
+				"quaternius__ultimate": {
+					"_doc": "Tempête dévorante. Le jeu le lance en l'air (5 m/s, sommet à 0,23 s, sol à 0,46 s) et lâche les lames à 0,30 s. 0 à 0,2 : il se ramasse et s'enroule, épée derrière lui ; 0,30 : tout le corps se détend et la lame fauche le cercle ; 0,46 : il retombe jambes ouvertes, tient, puis se relève (0,66 à 0,92).",
+					"turn": {
+						"Hips": [[0, 0, 0, 0], [0.17, 16, 62, 0], [0.21, 16, 66, 0], [0.38, 10, -78, -6], [0.5, 20, -84, -6], [0.66, 18, -80, -6], [0.92, 0, 0, 0]],
+						"Spine": [[0, 0, 0, 0], [0.19, 10, 16, 0], [0.23, 10, 18, 0], [0.4, 4, -16, 0], [0.54, 8, -18, 0], [0.68, 6, -16, 0], [0.92, 0, 0, 0]],
+						"Spine1": [[0, 0, 0, 0], [0.2, 8, 16, 0], [0.24, 8, 18, 0], [0.41, 2, -16, 0], [0.54, 6, -18, 0], [0.69, 4, -16, 0], [0.92, 0, 0, 0]],
+						"Spine2": [[0, 0, 0, 0], [0.2, 4, 12, 0], [0.24, 4, 14, 0], [0.42, -4, -14, 0], [0.54, 2, -16, 0], [0.7, 2, -14, 0], [0.92, 0, 0, 0]],
+						"Head": [[0, 0, 0, 0], [0.18, -20, -62, 0], [0.24, -20, -66, 0], [0.42, -10, 60, 0], [0.56, -14, 72, 0], [0.7, -12, 66, 0], [0.92, 0, 0, 0]]
+					},
+					"shift_m": [[0, 0, 0, 0], [0.12, 0, -0.04, -0.17], [0.2, 0, -0.06, -0.14], [0.32, 0, 0.05, 0.02], [0.44, 0, 0.04, -0.12], [0.53, 0, 0.06, -0.43], [0.68, 0, 0.05, -0.38], [0.92, 0, 0, 0]],
+					"main_d": {
+						"at": [[0, 60, -55, 0.8, 0], [0.12, 120, -40, 0.8, 1], [0.21, 158, -22, 0.86, 1], [0.3, 25, -4, 1, 1], [0.4, -104, 2, 1, 1], [0.54, -116, 10, 0.98, 1], [0.7, -108, 2, 0.94, 1], [0.92, -20, -50, 0.8, 0]],
+						"elbow": [[0, 120, -30], [0.2, 100, 40], [0.3, 90, -40], [0.42, 0, -60], [0.92, 60, -50]],
+						"blade": [[0, 60, -20, 0], [0.12, 170, -20, 1], [0.22, 225, -18, 1], [0.3, 60, -4, 1], [0.41, -112, 6, 1], [0.54, -132, 30, 1], [0.7, -122, 20, 1], [0.92, -40, -20, 0]]
+					},
+					"main_g": {
+						"at": [[0, 0, -20, 0.6, 0], [0.12, 40, -14, 0.5, 1], [0.22, 58, -8, 0.5, 1], [0.32, -50, 8, 0.85, 1], [0.42, -190, 16, 0.96, 1], [0.54, -204, 22, 0.94, 1], [0.7, -190, 0, 0.85, 1], [0.92, -90, -50, 0.75, 0]],
+						"elbow": [[0, -90, -40], [0.2, -30, -30], [0.42, -120, -50], [0.92, -120, -50]]
+					},
+					"pieds": [
+						[[0, 0, 0, 0, 0], [0.16, 0.04, 0.16, 0.24, 40], [0.3, -0.04, -0.12, 0.14, -20], [0.45, -0.1, -0.44, 0, -62], [0.72, -0.1, -0.44, 0, -62], [0.82, -0.04, -0.16, 0.09, -30], [0.92, 0, 0, 0, 0]],
+						[[0, 0, 0, 0, 0], [0.16, 0.06, -0.28, 0.34, 62], [0.3, 0.1, 0.06, 0.2, 0], [0.45, 0.04, 0.52, 0, -40], [0.68, 0.04, 0.52, 0, -40], [0.78, 0.02, 0.2, 0.09, -20], [0.88, 0, 0, 0, 0]]
+					]
+				},
+				"kit__hit_heavy": {
+					"_doc": "Choc lourd : le bassin part avec le coup, les genoux cassent, il se rattrape sur la jambe arrière.",
+					"turn": {
+						"Hips": [[0, 0, 0, 0], [0.08, -6, -24, 4], [0.18, 10, -30, 5], [0.32, 8, -16, 2], [0.5, 0, 0, 0]],
+						"Spine": [[0, 0, 0, 0], [0.09, 14, 0, 0], [0.2, 20, 0, 0], [0.34, 12, 0, 0], [0.5, 0, 0, 0]]
+					},
+					"shift_m": [[0, 0, 0, 0], [0.08, 0, -0.2, -0.08], [0.18, 0, -0.26, -0.22], [0.32, 0, -0.14, -0.18], [0.5, 0, 0, 0]]
+				},
+				"proc__plunge_plant": {
+					"_doc": "La lame plantée arrête la chute : le dos s’écrase au-dessus de la garde, puis se redresse.",
+					"turn": {
+						"Hips": [[0, 0, 0, 0], [0.06, 14, -10, 0], [0.14, 20, -14, 0], [0.3, 6, -4, 0]],
+						"Spine": [[0, 0, 0, 0], [0.07, 16, 0, 0], [0.15, 22, 0, 0], [0.3, 6, 0, 0]],
+						"Head": [[0, 0, 0, 0], [0.08, 14, 0, 0], [0.18, -10, 8, 0], [0.3, -6, 4, 0]]
+					},
+					"shift_m": [[0, 0, 0, 0], [0.07, 0, 0, -0.05], [0.15, 0, 0.02, -0.1], [0.3, 0, 0, -0.03]]
+				}
+			}
+		}
+	}
+}

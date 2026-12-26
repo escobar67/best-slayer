@@ -320,6 +320,10 @@ bool BSAnimationData::LoadHero(const FString& AnimPath, const FString& DataDir, 
 		AnimJsonNum(Hold, TEXT("hit_heavy"), Out.HoldHitHeavy);
 		AnimJsonNum(Hold, TEXT("default"), Out.HoldDefault);
 	}
+	if (const TSharedPtr<FJsonObject> Longer = AnimJsonChild(H, TEXT("hold_unreal_s")))
+	{
+		AnimJsonNum(Longer, TEXT("ultimate"), Out.HoldUltimate); // absente : la durée du jeu Godot
+	}
 	if (const TSharedPtr<FJsonObject> Part = AnimJsonChild(H, TEXT("hold_part")))
 	{
 		AnimJsonNum(Part, TEXT("run_start"), Out.RunStartHold);
