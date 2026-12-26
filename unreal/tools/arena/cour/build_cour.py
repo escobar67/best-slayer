@@ -412,6 +412,7 @@ float drain = rd.fbm(float3(G.x * 0.10 + G.z * 0.07, 5.0, G.z * 0.55 - G.x * 0.3
 float3 aged = lerp(float3(0.78, 0.89, 0.90), float3(1.24, 1.09, 0.86), plage);
 col *= lerp(float3(1.0, 1.0, 1.0), aged * lerp(0.90, 1.05, smoothstep(0.38, 0.56, drain + 0.25 * chip)), Vary);
 col = lerp(col, DUST_C * Tint * (0.75 + 0.5 * m_mid), Vary * 0.5 * smoothstep(0.5, 1.0, plage) * smoothstep(0.35, 0.75, sweep_b + chip) * (1.0 - 0.5 * joint));
+col *= 1.0 + 0.32 * Vary * smoothstep(9.0, 17.0, r);   // de jour, la pierre du pourtour a pâli au soleil ; le centre reste sombre et mat
 // le sol raconte : la méridienne de l'observatoire, son huit gravé jour après jour (l'analemme), arrêté le soir où l'étoile est morte.
 // Laiton terni, jamais lumineux ; effacé au centre, où les zones de danger restent seules.
 float calm = lerp(0.4, 1.0, smoothstep(4.0, 11.0, r));
@@ -791,6 +792,7 @@ for (int k = 0; k < 2; k++)
     float spark = step(k == 0 ? 0.985 : 0.978 - 0.05 * veil * Ribbon, pick) * smoothstep(k == 0 ? 0.16 : 0.22, 0.0, length(frac(sg) - 0.5 - off));
     col += float3(0.55, 0.6, 0.72) * spark * (k == 0 ? 1.0 : 0.4) * (0.75 + 0.25 * sin(TimeS * 1.3 + pick * 900.0)) * (1.0 - cover) * smoothstep(0.02, 0.3, alt);
 }
+col += Voile * float3(0.009, 0.012, 0.020);   // clarté diffuse de la lune éteinte : le zénith ne tombe jamais au noir
 return max(col, 0.0);
 """
 
@@ -890,20 +892,21 @@ def sky_material(name, code, scalars, vectors, sun=None, sun_pin="SunDir"):
 
 
 def build_skies(day, moon, obs_moon, sun):
-    night = sky_material("M_Cour_CielNuit", NIGHT_CODE, {"Clouds": 1.0, "Ribbon": 0.35, "Rift": 1.0},
+    night = sky_material("M_Cour_CielNuit", NIGHT_CODE, {"Clouds": 1.0, "Ribbon": 0.35, "Rift": 1.0, "Voile": 1.0},
                          {"Zenith": (0.064, 0.080, 0.130), "Horizon": (0.13, 0.15, 0.2), "CloudLit": (0.24, 0.27, 0.34),
                           "CloudDark": (0.124, 0.142, 0.194), "MoonGlow": (0.45, 0.5, 0.62), "Nebula": (0.3, 0.33, 0.42),
                           "RiftCore": (1.5, 1.05, 2.3), "RiftGlow": (0.42, 0.12, 0.74)},
                          moon, "MoonDir")
     make_instance("Nuit_Ciel", night)
     # observatoire : trouée plus large, ruban d'astres franc ; mêmes valeurs de fond que nebuleuse.gdshader
-    make_instance("Obs_Ciel", night, {"Clouds": 0.45, "Ribbon": 1.0, "Rift": 1.0}, {"Zenith": (0.029, 0.035, 0.058), "Horizon": (0.12, 0.135, 0.17),
+    make_instance("Obs_Ciel", night, {"Clouds": 0.45, "Ribbon": 1.0, "Rift": 1.0, "Voile": 0.0}, {"Zenith": (0.029, 0.035, 0.058), "Horizon": (0.12, 0.135, 0.17),
                                                                              "MoonDir": unreal.LinearColor(*obs_moon, 1.0)})
     sky = day["sky"]
     # horizon et dessous des nuages sont mauves dans Godot : cette couleur est réservée à la Faille, ils passent au gris-bleu
-    vectors = {"Zenith": "#3F69AE", "Horizon": "#B4BFCF", "Ground": "#61656E", "CloudLit": "#FFEFDC",
-               "CloudShade": "#8E98AB", "LightTint": day["sun_color"]}
-    scalars = {"CloudGain": sky["cloud_gain"], "Coverage": 0.5, "Sharpness": 0.26, "Cirrus": 0.4,
+    # plus clairs que lui aussi : un plein après-midi, pas un soir ; day_sky_gain compense pour que les ombres gardent leur valeur
+    vectors = {"Zenith": "#4B81DF", "Horizon": "#CEE4FD", "Ground": "#61656E", "CloudLit": "#FFEFDC",
+               "CloudShade": "#A4AFC4", "LightTint": day["sun_color"]}
+    scalars = {"CloudGain": 1.2 * sky["cloud_gain"], "Coverage": 0.5, "Sharpness": 0.26, "Cirrus": 0.4,
                "Rays": sky["rays"], "Halo": 0.25, "DiscPower": 1200.0, "DiscGain": 6.0, "Stars": 0.0}
     make_instance("Jour_Ciel", sky_material("M_Cour_CielJour", SKY_CODE, scalars, vectors, sun_direction(sun)))
 
@@ -937,7 +940,8 @@ def build_grade(place, profile):
     scene.set_editor_property("scene_texture_id", unreal.SceneTextureId.PPI_POST_PROCESS_INPUT0)
     stops = profile.get("s_stops") or [[0.0, profile["shadow"]], [profile.get("mid_at", 0.5), profile["mid"]], [1.0, profile["highlight"]]]
     if place == "Jour":
-        stops = [[stops[0][0], "#0A161F"]] + stops[1:]   # le bleu du profil commun voile les ombres de cette cour claire
+        # le bleu du profil commun voile les ombres de cette cour claire, et son blanc doré en fait une fin d'après-midi : blanc à peine chaud
+        stops = [[stops[0][0], "#0A161F"], [stops[1][0], "#758290"], [stops[-1][0], "#F8EDE3"]]
     e = custom(mat, name + "_couleur", grade_code(stops), [("Scene", scene, "Color")], F3, -300, 0)
     result(e, MP.MP_EMISSIVE_COLOR)
     make_instance(place + "_Etalonnage", finish(mat))
@@ -997,7 +1001,7 @@ def build_materials(arena, waves, grade, render):
         def make(name, parent, scalars=None, vectors=None, keep_sat=True):
             make_instance("{}_{}".format(place, name), parent, dict(sat, **(scalars or {})) if keep_sat else scalars, vectors)
 
-        make("Sol", floor, {"Value": st["stone_value"] * ({"Nuit": 0.8}.get(place, 1.0) if lit else 0.32), "Wet": look["floor_wet"], "WetRough": 0.22 if lit else 0.4, "Patch": 0.25 if lit else 0.35, "Vary": 0.0 if lit else 1.0}, {"Tint": look["floor_tint"] if lit else "#C9CBD2"})   # la teinte de Godot tire sur le mauve : un gris de plus
+        make("Sol", floor, {"Value": st["stone_value"] * ({"Nuit": 0.83}.get(place, 1.0) if lit else 0.32), "Wet": look["floor_wet"], "WetRough": 0.22 if lit else 0.4, "Patch": 0.25 if lit else 0.35, "Vary": 0.0 if lit else 1.0}, {"Tint": look["floor_tint"] if lit else "#C9CBD2"})   # la teinte de Godot tire sur le mauve : un gris de plus
         pale, mid = look["stone_pale_tint"], look["stone_mid_tint"]
         edge, bleach = (1.7, 0.33 if place == "Nuit" else 0.0) if lit else (0.2, 0.95)   # la nuit, la lune ne lave que le haut des murs
         if not lit:   # les teintes de Godot tirent sur le mauve
