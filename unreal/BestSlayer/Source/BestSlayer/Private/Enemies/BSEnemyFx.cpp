@@ -1400,25 +1400,30 @@ namespace BSEnemyFx
 
 	// --- Jauge de rupture --------------------------------------------------------------------------------------------
 
-	void PoisePlates(FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FVector& At, int32 Lost, float Age, float Scale, const FView& View)
+	void PoisePlates(FBSVfxMesh& Glow, FBSVfxMesh& Dust, const TArray<FBSArmorPlate>& Plates, int32 Lost, float Age, double HalfCm, const FView& View)
 	{
-		const FVector To = (At - View.Camera).GetSafeNormal();
-		const FVector Side = FVector::CrossProduct(UpAxis, To).GetSafeNormal();
-		const FVector Up = FVector::CrossProduct(To, Side);
 		const FLinearColor Steel(0.62f, 0.7f, 0.78f);
 		const FVector2D T(0.0, Crisp);
 		const float Kick = FMath::Clamp(1.f - Age / 0.25f, 0.f, 1.f);
-		const bool bOpen = Lost >= 4;
-		const double S = static_cast<double>(FMath::Lerp(1.f, Scale, 0.6f));
-		for (int32 I = 0; I < 4; ++I)
+		const bool bOpen = Lost >= FBSArmorPlates::PerSide;
+		const double S = HalfCm / 7.5;
+		for (int32 N = 0; N < Plates.Num(); ++N)
 		{
+			const FVector C = Plates[N].At, Out = Plates[N].Out;
+			// Posée sur le corps : vue de profil elle s'amincit et s'éteint, de dos elle est cachée
+			const float Seen = FMath::Clamp(static_cast<float>(FVector::DotProduct((View.Camera - C).GetSafeNormal(), Out)) * 4.f, 0.f, 1.f);
+			if (Seen <= 0.f)
+			{
+				continue;
+			}
 			// Écailles penchées qui se recouvrent, comme une épaulière ; elles sautent de gauche à droite
+			const FVector Side = FVector::CrossProduct(Out, UpAxis).GetSafeNormal();
+			const FVector Up = FVector::CrossProduct(Side, Out);
+			const int32 I = N % FBSArmorPlates::PerSide;
 			const bool bGone = I < Lost;
-			const double X = (static_cast<double>(I) - 1.5) * 15.0 * S;
-			const FVector C = At + Side * X + Up * (-2.2 * FMath::Abs(static_cast<double>(I) - 1.5) * S);
 			const FVector A0 = C + Side * (-7.5 * S) - Up * (6.0 * S), A1 = C + Side * (3.0 * S) - Up * (7.5 * S);
 			const FVector B1 = C + Side * (7.5 * S) + Up * (5.0 * S), B0 = C + Side * (-3.0 * S) + Up * (7.0 * S);
-			const FLinearColor Back(0.012f, 0.014f, 0.017f, bGone ? 0.55f : 0.9f);
+			const FLinearColor Back(0.012f, 0.014f, 0.017f, (bGone ? 0.55f : 0.9f) * Seen);
 			Dust.Quad(A0, A1, B1, B0, Back, Back, Back, Back, T, T, T, T);
 			const bool bLast = I == Lost - 1;
 			if (bGone && !(bLast && Kick > 0.f) && !bOpen)
@@ -1426,7 +1431,7 @@ namespace BSEnemyFx
 				continue;
 			}
 			const float Beat = bOpen ? 0.35f + 0.35f * FMath::Sin(View.TimeS * 18.f) : 0.f;
-			const float Energy = bGone ? FMath::Max(1.6f * Kick, Beat) : 0.42f + 0.25f * Kick;
+			const float Energy = Seen * (bGone ? FMath::Max(1.6f * Kick, Beat) : 0.3f + 0.25f * Kick);
 			const FLinearColor Low = Lit(Steel, Energy * 0.35f, View.Ref), High = Lit(Steel, Energy, View.Ref);
 			const FVector In0 = Between(A0, C, 0.22f), In1 = Between(A1, C, 0.22f), Out1 = Between(B1, C, 0.22f), Out0 = Between(B0, C, 0.22f);
 			if (!bGone)

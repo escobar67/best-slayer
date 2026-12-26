@@ -3,6 +3,7 @@
 #include "Combat/BSHittable.h"
 #include "CoreMinimal.h"
 #include "Data/BSGameDataTypes.h"
+#include "Enemies/BSArmorPlates.h"
 #include "Enemies/BSEnemyBrains.h"
 #include "Enemies/BSEnemyFx.h"
 #include "Enemies/BSEnemyReaction.h"
@@ -197,6 +198,8 @@ public:
 	/** Sursaute en ce moment (coup reçu) : il ne marche pas et ne lance rien. Juste aussi sur l'écran d'un invité. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") bool IsFlinching() const { return bShownFlinch || Flinch.IsFlinching(); }
 	/** Plaques tombées de sa jauge de rupture : 0 (intact, ou sans jauge) à 4 (rompu). */
+	/** Os cherché par son nom d'origine (« mixamorig:x », devenu « mixamorig_x » à l'import) et sa place au repos dans le maillage. */
+	static bool FindRestJoint(const USkeletalMeshComponent& Body, const FString& Bone, FName& OutName, FTransform& OutJoint);
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") int32 GetLostPlates() const { return ShownPlates; }
 	/** Rompu : étourdi par sa jauge, garde ouverte. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") bool IsPoiseBroken() const { return Phase == EBSEnemyPhase::Stunned && ShownPlates >= FBSPoise::Plates; }
@@ -542,6 +545,11 @@ private:
 	/** Couche dessinée en plus de l'annonce du type : zones de la deuxième attaque, plaques. */
 	void ShowLayer(const TCHAR* Layer, bool& bShown, bool bShow, void (ABSEnemyBase::*Draw)(const FVector&, float, FBSVfxMesh&, FBSVfxMesh&) const);
 	void DrawPlates(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const;
+	/** Plaques du type, ramenées dans le repère de l'os qui les porte ; cherchées à la première plaque perdue. */
+	void FitPlates();
+	FBSArmorPlates Armor;
+	FName ArmorBone;
+	bool bArmorSought = false;
 	bool bLateShown = false;
 	bool bPlatesShown = false;
 	/** Secondes depuis la dernière plaque tombée. */

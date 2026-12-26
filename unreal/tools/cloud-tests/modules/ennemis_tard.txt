@@ -9,6 +9,7 @@ Private/Enemies/BSEnemyBrains.cpp
 Private/Enemies/BSEnemyReaction.cpp
 Private/Enemies/BSEnemySpecialBrains.cpp
 Private/Enemies/BSLateAttack.cpp
+Private/Enemies/BSArmorPlates.cpp
 Private/Enemies/BSEnemyFx.cpp
 Private/Vfx/BSVfxTypes.cpp
 Private/Vfx/BSVfxSim.cpp
