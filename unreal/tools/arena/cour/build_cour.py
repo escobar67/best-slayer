@@ -891,8 +891,8 @@ def sky_material(name, code, scalars, vectors, sun=None, sun_pin="SunDir"):
 
 def build_skies(day, moon, obs_moon, sun):
     night = sky_material("M_Cour_CielNuit", NIGHT_CODE, {"Clouds": 1.0, "Ribbon": 0.35, "Rift": 1.0},
-                         {"Zenith": (0.043, 0.053, 0.088), "Horizon": (0.13, 0.15, 0.2), "CloudLit": (0.24, 0.27, 0.34),
-                          "CloudDark": (0.088, 0.099, 0.136), "MoonGlow": (0.45, 0.5, 0.62), "Nebula": (0.3, 0.33, 0.42),
+                         {"Zenith": (0.064, 0.080, 0.130), "Horizon": (0.13, 0.15, 0.2), "CloudLit": (0.24, 0.27, 0.34),
+                          "CloudDark": (0.124, 0.142, 0.194), "MoonGlow": (0.45, 0.5, 0.62), "Nebula": (0.3, 0.33, 0.42),
                           "RiftCore": (1.5, 1.05, 2.3), "RiftGlow": (0.42, 0.12, 0.74)},
                          moon, "MoonDir")
     make_instance("Nuit_Ciel", night)
@@ -997,9 +997,9 @@ def build_materials(arena, waves, grade, render):
         def make(name, parent, scalars=None, vectors=None, keep_sat=True):
             make_instance("{}_{}".format(place, name), parent, dict(sat, **(scalars or {})) if keep_sat else scalars, vectors)
 
-        make("Sol", floor, {"Value": st["stone_value"] * (1.0 if lit else 0.32), "Wet": look["floor_wet"], "WetRough": 0.22 if lit else 0.4, "Patch": 0.25 if lit else 0.35, "Vary": 0.0 if lit else 1.0}, {"Tint": look["floor_tint"] if lit else "#C9CBD2"})   # la teinte de Godot tire sur le mauve : un gris de plus
+        make("Sol", floor, {"Value": st["stone_value"] * ({"Nuit": 0.8}.get(place, 1.0) if lit else 0.32), "Wet": look["floor_wet"], "WetRough": 0.22 if lit else 0.4, "Patch": 0.25 if lit else 0.35, "Vary": 0.0 if lit else 1.0}, {"Tint": look["floor_tint"] if lit else "#C9CBD2"})   # la teinte de Godot tire sur le mauve : un gris de plus
         pale, mid = look["stone_pale_tint"], look["stone_mid_tint"]
-        edge, bleach = (1.7, 0.0) if lit else (0.2, 0.95)
+        edge, bleach = (1.7, 0.33 if place == "Nuit" else 0.0) if lit else (0.2, 0.95)   # la nuit, la lune ne lave que le haut des murs
         if not lit:   # les teintes de Godot tirent sur le mauve
             pale, mid = "#9F9482", "#7B7364"   # calcaire : le pied des murs, là où se lisent les ennemis pâles
         make("Pale", stone, {"Edge": edge, "Inside": inside, "Bleach": bleach}, {"Tint": pale})
