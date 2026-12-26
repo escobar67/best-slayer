@@ -73,6 +73,9 @@ for _k, _v in LOOK.items():
     be.KINDS[_k] = (_v["base"], 0.0, 1.0)
     pb.SURF[_k] = (_v["rough"], _v["metal"], _k)
     pb.BUMP[_k] = _v["relief"]
+# Le Tank prend un fer plus clair que celui des deux autres : de face, son corps tombait sur la valeur des ponts et du ciel de jour
+PLAIN = {}
+CLAIR = {"tank": {"t_fer": 1.45, "t_noir": 1.50, "t_maille": 1.45, "t_acier": 1.25}}
 RUST_A, RUST_B = (.420, .215, .110), (.235, .110, .065)
 # Marques propres au corps en cours : (effet, centre, rayon, force) ; coupes (p, q, demi-largeur) ; plan de suie (normale, distance, bord)
 Foe.quality = 88
@@ -1456,6 +1459,10 @@ def main():
         bpy.ops.wm.read_factory_settings(use_empty=True)
         ep._IMAGES.clear()
         STORY.update(zones=[], coupes=[], plan=None, echelle=1.0)
+        for kind, look in LOOK.items():
+            plain = PLAIN.setdefault(kind, (look["base"], look["base2"]))
+            k = CLAIR.get(key, {}).get(kind, 1.0)
+            look["base"], look["base2"] = (tuple(min(c * k, .95) for c in tone) for tone in plain)
         bpy.context.scene.render.fps = be.FPS
         B = BUILDS[key]()
         rig = be.make_rig(game_rig(key))
