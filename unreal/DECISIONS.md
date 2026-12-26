@@ -710,7 +710,7 @@ Rien ici n'a été vu en jeu : mesures, calculs et aperçus du cloud seulement. 
 - **Q-22. La phase 2 ajoute une règle** : les Rigoles se rallument pour le Contremaître, l'Écho rejoue l'attaque pour l'Astrarique.
 - **Q-23. Difficile et Cauchemar rendent les boss plus pressants, pas seulement plus solides** : PV ×1,1 et ×1,15, dégâts ×1,2 et ×1,4, patience ×0,7 et ×0,35. En Cauchemar, les attaques s'enchaînent. `arena_waves.json > difficulties`.
 - **Q-24. Un seul coup de boss ne prend jamais plus de 60, 65 ou 70 % des PV max** selon la difficulté. La presse du Recycleur tuait à pleine vie.
-- **Q-25. Le boss final se tire parmi les quatre**, 72 000 à 106 000 PV selon lui. L'Astrarique peut aussi venir à mi-parcours, à 65 % de ses PV. Remplace D-13 et D-14. `arena_waves.json > modes.complete`.
+- **Q-25. Le boss final se tire parmi les quatre**, 95 000 à 149 000 PV selon lui (voir Q-66). L'Astrarique peut aussi venir à mi-parcours, à 65 % de ses PV. Remplace D-13 et D-14. `arena_waves.json > modes.complete`.
 - **Q-26. À l'arrivée d'un boss, les survivants fuient en laissant leur XP.** L'entrée dure 2,5 à 2,7 s s'il est déjà connu, et le regard se rend au premier geste. Complète D-17. `bosses.json > arrival_short, retreat`.
 - **Q-27. Jouer à plusieurs ouvre des bonus contre les boss, jamais des conditions** : libérer un allié, prendre en tenaille. `bosses.json > coop`.
 
@@ -718,7 +718,7 @@ Rien ici n'a été vu en jeu : mesures, calculs et aperçus du cloud seulement. 
 - **Q-28. La difficulté suit l'horloge ou les vagues, la plus avancée des deux** (1,06 min par vague), et la rage part 5 min après l'entrée du boss final, plus à 30:00. Aller vite ne vide plus l'arène, être lent n'est pas puni deux fois. `arena_waves.json > modes.complete`.
 - **Q-29. 24 mutations de geste à la forge, en paires « l'une ou l'autre », deux par partie.** Chacune change un geste, pas un chiffre. `reglages/forge.json`.
 - **Q-30. Le Brasier brûle une carte contre un geste ; la Dette efface un coup mortel contre 12 % de PV max.** Cendre et poussière servent enfin à quelque chose. `forge.json > burn, debt`.
-- **Q-31. L'or paie des relances de cartes, 60 puis ×1,5 à chaque fois.** Il en restait toujours trop. `forge.json > reroll`.
+- **Q-31. L'or paie des relances de cartes, 50 puis ×1,2 à chaque fois (voir Q-76).** Il en restait toujours trop. `forge.json > reroll`.
 - **Q-32. 12 cartes croisées, proposées seulement si le joueur a déjà les deux familles.** `reglages/loot_items.json`.
 - **Q-33. Un objet n'arrête pas deux fois un ennemi en 2 s**, et les dashs offensifs ont leur propre délai. Sinon, dasher en boucle battait le combo.
 - **Q-34. Le Foyer : ce qui te tue donne une braise de sa couleur.** 72 paliers, trois au plus par partie, aucune puissance brute. Les braises suivent les vagues terminées, sinon mourir exprès payait ; une graine rejouée paie moitié moins. La partie courte en donne aussi et compte au profil, avec son record à elle : l'ancien record reste à la partie complète (S-10). `foyer.json`.
@@ -762,4 +762,17 @@ Rien ici n'a été vu en jeu : mesures, calculs et aperçus du cloud seulement. 
 - **Q-64. Mode nuit et mono dans Options, Son** ; les sous-titres de sons sont proposés à la première visite.
 
 ### Équilibre
-À compléter.
+- **Q-65. Un seul banc joue les vrais kits**, coup par coup ; plus de formule à part. Entre deux héros, 1,25 au plus en moyenne de partie, 1,3 aux vagues 1, 5 et 10 ou quand dix ennemis poursuivent. `BSBalanceSimTest.cpp`, `BSKitBench.h`.
+- **Q-66. Une partie dure 13 à 25 min, le boss final 150 s (110 à 210).** Mieux vaut finir à 13 min qu'allonger les pauses, 8 s. Boss final : 95 000 à 149 000 PV (corrige Q-25). `arena_waves.json > modes.complete`.
+- **Q-67. Une vague garde ses 65 s, les PV montent de 0,62 par vague.** À 46 s, le joueur lent n'en finissait qu'une sur quatre et l'arène débordait. `arena_waves.json > health_growth_per_wave`.
+- **Q-68. Une seule attaque de dash entière toutes les 3 s**, les suivantes s'essoufflent, et cela se voit et s'entend. Dasher en boucle battait le combo ; esquiver reste gratuit. `reglages/heroes/*.json > dash_attack.tire_*`.
+- **Q-69. L'écho de Demain-9 mûrit à la moitié du délai** : faible trop tôt, fort au bon moment, entre les deux si l'ancre est oubliée. Le joueur lent y gagne sans dépasser le bon rappel. `demain_9.json > skill.departure_echo, sweet_mult, early_mult, lost_mult`.
+- **Q-70. Sévère a une bonne distance, 5,2 à 8,2 m** : son tranchant s'allume, +15 %. Ailleurs, elle reste entre -13 et +8 % de sa moyenne. `severe.json > attack.edge_*`.
+- **Q-71. Lancer sa compétence ne fait jamais perdre un joueur lent** : l'ancre oubliée rentre seule, et Brèche lance ses remparts d'un clic en garde. Test `Equilibre.JoueurLent`.
+- **Q-72. Les bonus de compétence s'arrêtent à ×1,5.** Au-delà, ils écrasaient l'arme et les objets. `stats.json > skill_damage_mult.soft_cap`.
+- **Q-73. Finir une voie d'arme donne +12 % de dégâts.** Trois plans d'achat se valent à 10 % près ; acheter au hasard rend le boss final au moins 5 % plus long. `forge.json > mastery`.
+- **Q-74. Chaque mutation a un prix écrit, et une paire oppose boss et foule.** La deuxième coûte 330 or : on choisit, on n'empile pas. `forge.json > mutations`.
+- **Q-75. Dette de la Faille ou Dette de l'ombre, jamais les deux.** L'ombre prend 15 % des PV max tout de suite, contre +12 % de dégâts et un poing d'ombre tous les 8 coups. `forge.json > debt.pact`.
+- **Q-76. La relance de cartes coûte 50 or, puis ×1,2** (corrige Q-31). À ×1,5, l'or restait. `forge.json > reroll`.
+- **Q-77. En duel, 27 % d'avance au plus, 30 % de retard au plus**, approche comptée. Les correctifs restent entre 0,85 et 1,25 : au-delà, c'est le kit qu'il faut changer. `pvp.json > hero_damage_dealt, hero_damage_taken`.
+- **Q-78. Banc court à chaque suite, banc long pour régler.** Sur 12 parties, un héros varie de 10 % : le court juge les quatre ensemble. `BS_BANC_LONG=1`, puis `BS_ESSAI="clé=valeur"` pour essayer sans recompiler.
