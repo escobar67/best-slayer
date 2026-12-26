@@ -342,6 +342,7 @@ namespace
 		std::function<void()> Actors;
 		bool bHero = true, bLens = false, bBeam = false, bTeams = false;
 		bool bPale = false;  // sol bleuté clair, le pire cas pour une zone bleue
+		bool bSoot = true;   // les pièges de l'arène n'ont pas de décalque
 		float Day = 0.f; // arène au soleil : zones au profil du jour
 		float FogK = 1.f; // contour sous la Brume
 		FLinearColor HeroColor;
@@ -397,7 +398,7 @@ namespace
 				if (Real) { Base = Px{Real[0], Real[1], Real[2]}; }
 				if (S.Day > 0.f) { Base = S.bPale ? Px{Tone * 1.9f, Tone * 2.5f, Tone * 3.5f} : Px{Tone * SunFloor, Tone * SunFloor, Tone * SunFloor * 1.03f}; }
 				Px Em{};
-				for (const FBSAaaZoneMark& Z : S.Zones)
+				for (const FBSAaaZoneMark& Z : S.bSoot ? S.Zones : std::vector<FBSAaaZoneMark>())
 				{
 					const FVector D = P - Z.Center, Side(-Z.Dir.Y, Z.Dir.X, 0);
 					const float Pad = BSAaaZone::PadCm;
@@ -639,6 +640,61 @@ int main(int Argc, char** Argv)
 		S.Zones.clear();
 		if (T < .9f) { S.Zones.push_back(Zone(Shape, At, Along, Across, Inner, Color, T / .9f, 0, Seed)); }
 		else if (T < .9f + BSAaaZone::ReleaseS) { S.Zones.push_back(Zone(Shape, At, Along, Across, Inner, Color, 1.f, (T - .9f) / BSAaaZone::ReleaseS + .001f, Seed)); }
+	};
+	// Pièges de l'arène (Data/arena_mue.json) : couleur, places et tailles du jeu ; K : 0 repos, jusqu'à 1 annonce, puis 1 + secondes depuis le coup
+	const char* ChalkHex = std::getenv("BS_CRAIE");
+	const FLinearColor Chalk = BSVfxMath::HexToLinear(FString(ChalkHex ? ChalkHex : "#D8C4A0"), Red);
+	const float TrapRest = std::getenv("BS_REPOS") ? (float)std::atof(std::getenv("BS_REPOS")) : .55f;
+	const float TrapGlow = std::getenv("BS_CHALEUR") ? (float)std::atof(std::getenv("BS_CHALEUR")) : .72f;
+	const auto TrapAt = [&](double OutM, double SideM) { return Back.At(6) + Back.At(9) * (OutM * 100.0) + BSVfxMath::Yaw(Back.At(9), 90.f) * (SideM * 100.0); };
+	const auto Traps = [&](FScene& S, float K)
+	{
+		S.Zones.clear();
+		S.bSoot = false;
+		if (const char* Mode = std::getenv("BS_DALTONIEN")) { BSVfxDanger::Set(FBSDangerPalette(), static_cast<EBSColorblindMode>(std::atoi(Mode))); }
+		const auto Put = [&](FBSAaaZoneMark Z, bool bHolds, float Level)
+		{
+			Z.Share = Level <= 0.f ? TrapRest : FMath::Lerp(TrapRest, 1.f, FMath::Clamp(Level * 5.f, 0.f, 1.f));
+			Z.bDormant = Level <= 0.f;
+			Z.Glow = TrapGlow;
+			Z.Progress = FMath::Clamp(Level, 0.f, 1.f);
+			Z.bPersistent = bHolds && Level >= 1.f;
+			Z.Flash = bHolds ? 0.f : 1.f;
+			S.Zones.push_back(Z);
+		};
+		FBSAaaZoneMark Hammer = Zone(0, TrapAt(6.23, -1.02), 240, 240, 0, Chalk, 0, 0, 17);
+		if (K <= 1.f || K >= 2.f) { Put(Hammer, false, K >= 2.f ? 0.f : K); }
+		else if (K - 1.f < BSAaaZone::ReleaseS) { Hammer.Release = (K - 1.f) / BSAaaZone::ReleaseS + .001f; Put(Hammer, false, 1.f); }
+		FBSAaaZoneMark Pit = Zone(0, TrapAt(5.6, 4.3), 250, 250, 0, BSVfxRecipes::ZoneKindOf(C, TEXT("poison")).Color * .6f, 0, 0, 57);
+		if (K > 0.f) { Pit.RimColor = Chalk; }
+		else { Pit.Color = Chalk; }
+		Put(Pit, true, K);
+		const FVector Posts[3] = {TrapAt(11.5, -6.5), TrapAt(12.5, 7.3), TrapAt(24, 1)};
+		for (int I = 0; I < 3; ++I)
+		{
+			const FVector A = Posts[I], B = Posts[(I + 1) % 3];
+			FBSAaaZoneMark Z = Zone(3, (A + B) * .5, float((B - A).Size() * .5) + 95.f, 95, 0, Chalk, 0, 0, 97 + I);
+			Z.Dir = (B - A).GetSafeNormal();
+			Put(Z, true, I == 0 ? K : 0.f);
+		}
+	};
+	const auto Volts = [&](FScene& S, float T, bool bFull)
+	{
+		const bool bCalm = std::getenv("BS_CALME") != nullptr;
+		const double Every = bCalm ? .2 : bFull ? .085 : .25;
+		const int Beat = (int)(T / Every);
+		if (Beat == (int)((T - Dt) / Every) && T > Dt * 1.01f) { return; }
+		const FLinearColor Volt = BSVfxRecipes::ZoneKindOf(C, TEXT("foudre")).Color;
+		const auto Near = [&](int I, double Z) { return bCalm ? FVector(0, 0, Z) : FVector(28 * Rnd((float)Beat, (float)I) - 14, 28 * Rnd((float)I, (float)Beat) - 14, Z); };
+		const FVector A = TrapAt(11.5, -6.5), B = TrapAt(12.5, 7.3), HighA = A + Near(1, 246), HighB = B + Near(2, 246);
+		if (!bFull)
+		{
+			BSVfxRecipes::ItemArc(S.Sim, C, HighA, HighA + (HighB - HighA) * .17 + Near(5, -30), Volt);
+			BSVfxRecipes::ItemArc(S.Sim, C, HighB, HighB - (HighB - HighA) * .17 + Near(6, -30), Volt);
+			return;
+		}
+		BSVfxRecipes::ItemArc(S.Sim, C, HighA, HighB, Volt);
+		BSVfxRecipes::ItemArc(S.Sim, C, A + Near(3, 112), B + Near(4, 112), Volt);
 	};
 	FBSVfxSheet Slam;
 	Slam.Take(Feedback, TEXT("wall_slam"), TEXT("wall_slam"));
@@ -1045,6 +1101,31 @@ int main(int Argc, char** Argv)
 					}
 				}
 			}; }},
+		// Pièges laissés par les boss (ABSArenaShift), aux places de leurs modèles dans le fond. Repos, annonces, et une attaque d'ennemi à côté
+		{"lieu_mue_annonce", {.1f, .5f, .9f, 1.2f}, [&](FScene& S, float T) {
+			if (!bBack) { return; }
+			Watch(S);
+			Traps(S, T < .3f ? 0.f : T < .7f ? .45f : T < 1.f ? .93f : 2.f);
+			if (T > .3f && T < 1.f) { S.Zones.push_back(Zone(0, Back.At(6) + Back.At(9) * 640.0 + BSVfxMath::Yaw(Back.At(9), 90.f) * -720.0, 200, 200, 0, Red, T < .7f ? .45f : .93f, 0, 5)); }
+			if (T > .3f) { Volts(S, T, T > 1.f); } }},
+		{"lieu_mue_coup", {.04f, .12f, .3f, .7f}, [&](FScene& S, float T) {
+			if (!bBack) { return; }
+			Watch(S);
+			Traps(S, 1.f + T);
+			if (T <= Dt * 1.01f) { BSVfxRecipes::TrapSlam(S.Sim, C, Chalk, TrapAt(6.23, -1.02), 200.f); }
+			Volts(S, T, true); }},
+		// Le sol se fend sous un marteau qui sort
+		{"lieu_mue_sortie", {.2f, .5f, .8f, .95f}, [&](FScene& S, float T) {
+			if (!bBack) { return; }
+			Watch(S);
+			S.Zones.clear();
+			FBSAaaZoneMark Z = Zone(0, TrapAt(7.5, -4.5), 170, 170, 0, Chalk, T, 0, 61);
+			Z.Share = .75f;
+			Z.bDormant = true;
+			Z.Glow = TrapGlow;
+			S.Zones.push_back(Z);
+			S.bSoot = false;
+			if (T <= Dt * 1.01f) { BSVfxRecipes::CorpseFall(S.Sim, C, TrapAt(7.5, -4.5), .55f, 1.2f, false); } }},
 		// Une fissure et un piqué annoncés dans la même foule : lames et objets du héros baissent tout autour
 		{"melee_fissure_pique", {.5f, .6f, .72f, 1.f}, [&](FScene& S, float T) {
 			if (!bBack) { return; }
