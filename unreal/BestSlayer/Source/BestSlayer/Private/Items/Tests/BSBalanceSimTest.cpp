@@ -35,6 +35,8 @@ namespace BSBalanceSim
 	/** Part du temps où le joueur frappe utilement. Vif : il nettoie au plus vite ; Lent : calé sur les 27 min du bot (2026-12-02). */
 	constexpr double UseFast = 0.60;
 	constexpr double UseSlow = 0.20;
+	/** PV de chaque ennemi de la poursuite : vingt secondes environ pour nettoyer la meute. */
+	constexpr double ChaseHealth = 1200.0;
 	/** Part utile sur un boss (boss_ttk_test.gd). */
 	constexpr double UseBoss = 0.60;
 	/** Chemin pour aller à l'ennemi et ramasser (m par vague) : un héros lent met plus longtemps. */
@@ -783,6 +785,31 @@ BS_TEST(FBSBalanceKits, "BestSlayer.Equilibre.Kits")
 			else if (FMath::Abs(Haste - 2.f) < 0.01f) { BS_TRUE("à cadence double, au moins 60 % de frappes en plus pour chacun (I2)", Y.Blows >= 1.6 * Slow); }
 		}
 	}
+	BS_PASS;
+}
+
+BS_TEST(FBSBalanceChase, "BestSlayer.Equilibre.Poursuite")
+{
+	// Dix ennemis qui courent après le héros : le banc des places fixes ne voit pas ce qu'un kit perd quand la meute bouge
+	double Clear[2][4] = {};
+	for (int32 H = 0; H < 4; ++H)
+	{
+		const FString Hero(Heroes[H]);
+		const FBSHeroStats S = BSKitBench::Neutral(true, nullptr);
+		for (int32 Slow = 0; Slow < 2; ++Slow)
+		{
+			BSKitBench::FFight Plan;
+			Plan.Hand = Slow ? BSKitBench::EHand::Slow : BSKitBench::EHand::Rhythm;
+			Plan.SkillGap = Slow ? 240 : 30;
+			for (uint32 Seed = 0; Seed < 12; ++Seed) { Clear[Slow][H] += BSKitBench::Chase(BSKitBench::WhichOf(Hero), true, S, Plan, Tried("pv", ChaseHealth), 31u + 977u * Seed) / 12.0; }
+		}
+		if (RunsAsked() > 0) { std::printf("poursuite %-10s 10 ennemis : %.1f s au rythme, %.1f s lent\n", *Hero, Clear[0][H], Clear[1][H]); }
+	}
+	const auto Spread = [](const double (&Of)[4]) { return FMath::Max(FMath::Max(Of[0], Of[1]), FMath::Max(Of[2], Of[3])) / FMath::Min(FMath::Min(Of[0], Of[1]), FMath::Min(Of[2], Of[3])); };
+	if (RunsAsked() > 0) { std::printf("poursuite, écart entre héros : %.2f au rythme, %.2f lent\n", Spread(Clear[0]), Spread(Clear[1])); }
+	BS_TRUE("ennemis qui poursuivent : 1,3 au plus entre deux héros", Spread(Clear[0]) <= 1.3);
+	// Main très lente : Demain-9, faite pour le rythme, y reste derrière ; l'écart ne doit pas se rouvrir (1,74 avec un écho à 26)
+	BS_TRUE("… et 1,6 au plus pour une main très lente", Spread(Clear[1]) <= 1.6);
 	BS_PASS;
 }
 
