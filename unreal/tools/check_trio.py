@@ -3,7 +3,7 @@
 Compare unreal/tools/props/enm_<id>_tripo_rig.glb au modèle d'origine (assets/models/enemies), sans Unreal ni Blender :
 - os : mêmes noms, mêmes parents, même pose de repos ; clips : mêmes noms, mêmes clés, à l'octet près ;
 - peau : poids qui font 1 ; chaque clip déroulé en entier, le corps garde l'emprise de l'ancien (aucune pièce qui s'envole
-  ou s'étire) ; chaque pièce rigide reste rigide ;
+  ou s'étire) et ne s'enfonce pas plus sous le sol ; chaque pièce rigide reste rigide ;
 - silhouette de face, de profil et de dessus : recouvrement avec l'ancienne ; ancre du trophée d'Élite contre le corps ;
 - fichier de moins de 6 Mo, 15 000 à 20 500 triangles, couleur, normales, ORM et lueur cuites en 2048.
 
@@ -25,6 +25,8 @@ KIND = {5120: "i1", 5121: "u1", 5122: "<i2", 5123: "<u2", 5125: "<u4", 5126: "<f
 WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 # recouvrement (intersection / union) des silhouettes : même corps, pièces neuves ; et débord toléré en mouvement (m)
 SAME_SHAPE, SPILL_M = 0.7, 0.35
+# sous le sol : le nouveau corps ne s'enfonce jamais plus que l'ancien (m) : creux du clip et dernière image, puis un instant isolé
+SINK_M, SINK_ONCE_M = 0.03, 0.08
 
 
 class Glb:
@@ -182,15 +184,23 @@ def check(key, props):
     edges = new.faces[::7, :2]
     span0 = np.linalg.norm(b[edges[:, 0]] - b[edges[:, 1]], axis=1)
     stretch = 0.0
+    sunk = (0.0, "")
     for name in old.clips:
+        depth = []
         for t in np.linspace(0, old.length(name), 9):
             p, q = old.pose(name, t), new.pose(name, t)
+            depth.append((min(p[:, 1].min(), 0.0), min(q[:, 1].min(), 0.0)))
             spill = max((p.min(0) - q.min(0)).max(), (q.max(0) - p.max(0)).max())
             worst = max(worst, (float(spill), "{} à {:.2f} s".format(name, t)))
             size = max(np.ptp(q, axis=0).max() / np.ptp(b, axis=0).max(), 1.0)
             span = np.linalg.norm(q[edges[:, 0]] - q[edges[:, 1]], axis=1)
             stretch = max(stretch, float(np.percentile(span - span0 * size, 99.5)))
             frames += 1
+        was, now = np.array(depth).T
+        need(now.min() >= was.min() - SINK_M, "clip {} : s'enfonce de {:.2f} m sous le sol ({:.2f} avant)".format(name, -now.min(), -was.min()))
+        need(now[-1] >= was[-1] - SINK_M, "clip {} : finit {:.2f} m sous le sol ({:.2f} avant)".format(name, -now[-1], -was[-1]))
+        need((was - now).max() <= SINK_ONCE_M, "clip {} : {:.2f} m plus bas que l'ancien au même instant".format(name, (was - now).max()))
+        sunk = min(sunk, (float(now.min()), "{}, {:.2f} avant".format(name, -was.min())))
     need(worst[0] <= SPILL_M, "une pièce sort de l'emprise de l'ancien corps de {:.2f} m ({})".format(*worst))
     # --- Trophée d'Élite ---
     trophy = json.load(open(os.path.join(REPO, "unreal/BestSlayer/Data/trophees_elite.json"), encoding="utf-8"))["types"][key]
@@ -208,8 +218,8 @@ def check(key, props):
         v = new.doc["bufferViews"][im["bufferView"]]
         size = Image.open(io.BytesIO(new.bin[v.get("byteOffset", 0):v.get("byteOffset", 0) + v["byteLength"]])).size
         need(max(size) <= 2048, "image {} de {}".format(im.get("name"), size))
-    print("{:7s} {} os, {} clips identiques ; {} images de clip, débord max {:.2f} m ({}), étirement {:.3f} m ; silhouette {} ; trophée à {:.2f} m (avant {:.2f}) ; {} triangles, {:.1f} Mo".format(
-        key, len(new.names), len(new.clips), frames, *worst, stretch, " / ".join("{:.0%}".format(c) for c in cover), near[1], near[0], len(new.faces), new.weight / 1e6))
+    print("{:7s} {} os, {} clips identiques ; {} images de clip, débord max {:.2f} m ({}), étirement {:.3f} m, enfoncé de {:.2f} m au plus ({}) ; silhouette {} ; trophée à {:.2f} m (avant {:.2f}) ; {} triangles, {:.1f} Mo".format(
+        key, len(new.names), len(new.clips), frames, *worst, stretch, -sunk[0], sunk[1], " / ".join("{:.0%}".format(c) for c in cover), near[1], near[0], len(new.faces), new.weight / 1e6))
     return ["{} : {}".format(key, w) for w in wrong]
 
 
