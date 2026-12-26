@@ -4,6 +4,8 @@
 # Usage : powershell -ExecutionPolicy Bypass -File unreal\tools\matin.ps1 [-BudgetMinutes 10] [-ProofsDir <dossier>]
 # Retour du PC après une longue absence : ajouter -Retour (sans contrainte de temps). En plus : modèles 3D préparés et
 # réimportés, sons, cartes de la Fonderie, du Radôme et de la Cour refaites, puis une partie complète par héros et par boss, et le tour du hub.
+# Anciens sons « ue_* » sans source : mis de côté dans Saved\anciens-sons, jamais supprimés. En dernier, le jeu empaqueté (livrer.ps1,
+# -SansLivrer pour le sauter) : l'archive reste sur ce PC, seul son rapport part avec les preuves. Coupé en route : relancer la même commande.
 # À lancer dans le worktree du fil d’intégration, sur le commit à vérifier, sans éditeur Unreal ouvert.
 # Compilation rouge : le journal complet et les erreurs triées par fichier (compilation-erreurs.txt) sont poussés sur la branche des
 # preuves, puis le script attend une correction sur -BrancheSuivie, l'avance et recompile en incrémental, -Tours fois au plus (8 avec
@@ -15,6 +17,7 @@ param(
     [string]$ProofsDir = "",
     [switch]$SkipBuild,
     [switch]$Retour,
+    [switch]$SansLivrer,
     [int]$Tours = 1,
     [double]$AttenteMinutes = 45,
     [string]$BrancheSuivie = "claude/project-thread-4xk2a2-cloud",
@@ -210,6 +213,26 @@ if ($Retour) {
     $Scripts = @("import_models.py") + $Scripts + @("import_audio.py", "arena\build_fonderie.py", "arena\hub\build_hub.py", "arena\radome\build_radome.py", "arena\cour\build_cour.py")
     $ScriptLimit = 3600
 }
+# Un son importé dont la source n'existe plus se jouerait encore : le jeu cherche ses variantes par leur nom. Déplacé, pas supprimé.
+function Move-AnciensSons {
+    $importes = Join-Path (Split-Path $Project) "Content\BestSlayer\Audio\sfx"
+    if (-not (Test-Path $importes)) { return "aucun son importe" }
+    $sources = @{}
+    foreach ($dossier in @((Join-Path (Split-Path $Project) "Audio\sfx"), (Join-Path $Root "assets\audio\sfx"))) {
+        Get-ChildItem $dossier -File -ErrorAction SilentlyContinue | Where-Object { @(".wav", ".ogg", ".mp3") -contains $_.Extension } | ForEach-Object { $sources[$_.BaseName] = $true }
+    }
+    # Sans aucune source lue, tout semblerait ancien : on ne touche a rien
+    if (-not $sources.Count) { return "ROUGE : sources des sons introuvables, rien deplace" }
+    $vieux = @(Get-ChildItem $importes -Filter "ue_*.uasset" -File | Where-Object { -not $sources.ContainsKey($_.BaseName) })
+    if (-not $vieux.Count) { return "aucun a deplacer" }
+    $cote = Join-Path $Saved "anciens-sons\$Stamp"
+    New-Item -ItemType Directory -Force -Path $cote | Out-Null
+    $vieux | Move-Item -Destination $cote -Force -ErrorAction SilentlyContinue
+    $restes = @($vieux | Where-Object { Test-Path $_.FullName } | ForEach-Object { $_.BaseName })
+    if ($restes.Count) { return "ROUGE, encore en place : " + ($restes -join ", ") }
+    return "$($vieux.Count) deplace(s) dans Saved\anciens-sons\$Stamp : " + (($vieux | ForEach-Object { $_.BaseName }) -join ", ")
+}
+if ($Retour) { $Resume["anciens sons"] = Move-AnciensSons }
 # Rapports d'un passage précédent : effacés, sinon un script planté montrerait l'ancien comme neuf (R29)
 $Rapports = @("materiaux-modeles.json", "play_materials.json", "vfx_materials.json", "aaa_materials.json", "import-modeles.json", "import-audio.json", "arena-build.json", "hub-build.json", "radome-build.json", "cour-build.json")
 foreach ($rapport in $Rapports) { Remove-Item -Force (Join-Path $Saved $rapport) -ErrorAction SilentlyContinue }
@@ -229,15 +252,27 @@ if ($Retour -and (Test-Path $impReport)) {
 } elseif ($Retour) { $Resume["modeles"] += " ; ROUGE : pas de rapport d'import" }
 $matReport = Join-Path $Saved "materiaux-modeles.json"
 if (Test-Path $matReport) {
-    $gris = @((Get-Content $matReport -Raw -Encoding UTF8 | ConvertFrom-Json).errors)
+    $mat = Get-Content $matReport -Raw -Encoding UTF8 | ConvertFrom-Json
+    $gris = @($mat.errors | Where-Object { $_ })
+    $doutes = @($mat.warnings | Where-Object { $_ })
+    if ($doutes.Count) { $Resume["matieres des modeles"] = "ORANGE, $($doutes.Count) avertissement(s) : " + (($doutes | Select-Object -First 8) -join " | ") }
     if ($gris.Count) { $Resume["materiaux"] += " ; SANS TEXTURE : " + ($gris -join " | ") }
 } else { $Resume["materiaux"] += " ; ROUGE : pas de rapport des materiaux, setup_materials.py n'est pas alle au bout" }
 # Matieres des effets et planches de flammes : sans elles, le jeu revient a des formes simples sans le dire
-$aaaReport = Join-Path $Saved "aaa_materials.json"
-if (Test-Path $aaaReport) {
-    $manques = @((Get-Content $aaaReport -Raw -Encoding UTF8 | ConvertFrom-Json).errors | Where-Object { $_ -and $_ -notmatch "\(facultatif\)" })
-    if ($manques.Count) { $Resume["matieres des effets"] = "ROUGE, $($manques.Count) erreur(s) : " + (($manques | Select-Object -First 8) -join " | ") }
-} elseif ($Scripts -contains "setup_aaa_materials.py") { $Resume["matieres des effets"] = "ROUGE : pas de rapport, setup_aaa_materials.py n'est pas alle au bout" }
+foreach ($d in @(@("aaa_materials.json", "matieres des effets", "setup_aaa_materials.py"), @("play_materials.json", "matieres de jeu", "setup_play_materials.py"), @("vfx_materials.json", "matieres des coups", "setup_vfx_materials.py"))) {
+    $rapportMat = Join-Path $Saved $d[0]
+    if (Test-Path $rapportMat) {
+        $manques = @((Get-Content $rapportMat -Raw -Encoding UTF8 | ConvertFrom-Json).errors | Where-Object { $_ -and $_ -notmatch "\(facultatif\)" })
+        if ($manques.Count) { $Resume[$d[1]] = "ROUGE, $($manques.Count) erreur(s) : " + (($manques | Select-Object -First 8) -join " | ") }
+    } elseif ($Scripts -contains $d[2]) { $Resume[$d[1]] = "ROUGE : pas de rapport, $($d[2]) n'est pas alle au bout" }
+}
+$sonReport = Join-Path $Saved "import-audio.json"
+if ($Retour -and (Test-Path $sonReport)) {
+    $son = Get-Content $sonReport -Raw -Encoding UTF8 | ConvertFrom-Json
+    $rates = @($son.failed | Where-Object { $_ } | ForEach-Object { $_.file })
+    $absents = @($son.missing_for_audio_json | Where-Object { $_ })
+    $Resume["sons"] = if ($rates.Count -or $absents.Count) { "ROUGE, $($rates.Count) en echec, $($absents.Count) absent(s) : " + ((($rates + $absents) | Select-Object -First 8) -join " | ") } else { "$(@($son.imported).Count) importes" }
+} elseif ($Retour) { $Resume["sons"] = "ROUGE : pas de rapport, import_audio.py n'est pas alle au bout" }
 $hubReport = Join-Path $Saved "hub-build.json"
 if (Test-Path $hubReport) {
     $hub = Get-Content $hubReport -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -245,7 +280,7 @@ if (Test-Path $hubReport) {
     $Resume["hub"] = if ($manques.Count) { "ROUGE : " + ($manques -join " | ") } else { "$(@($hub.materials).Count) matieres pretes" }
 } elseif ($Retour) { $Resume["hub"] = "ROUGE : pas de rapport, build_hub.py n'est pas alle au bout" }
 # Décors : un échec de matière ou de module s'affiche ROUGE, jamais comme un succès (R39)
-foreach ($d in @(@("arena-build.json", "fonderie", "arena\build_fonderie.py"), @("radome-build.json", "radome", "arena\radome\build_radome.py"))) {
+foreach ($d in @(@("arena-build.json", "fonderie", "arena\build_fonderie.py"), @("radome-build.json", "radome", "arena\radome\build_radome.py"), @("cour-build.json", "cour", "arena\cour\build_cour.py"))) {
     if ($Scripts -notcontains $d[2]) { continue }
     $rapportDecor = Join-Path $Saved $d[0]
     if (Test-Path $rapportDecor) {
@@ -257,6 +292,20 @@ if (-not (Test-Path (Join-Path (Split-Path $Project) "Content\BestSlayer\Arena\F
     $Resume["decor fonderie"] = "$($Resume['decor fonderie']) ; ANCIEN DECOR : nouveau decor pas importe, relancer matin.ps1 -Retour".TrimStart(" ;")
 }
 Get-ChildItem $Saved -Include $Rapports -Recurse -Depth 0 -ErrorAction SilentlyContinue | Copy-Item -Destination $Out
+# Les tests de l'étape 2 passent avant l'import : les étoffes se vérifient sur les corps qui viennent d'arriver
+if ($Retour -and (Left) -gt 120) {
+    $EtoffeLog = Join-Path $Saved "tests-etoffes.log"
+    $EtoffeReport = Join-Path $Saved "RapportTestsEtoffes"
+    Remove-Item -Recurse -Force $EtoffeReport, $EtoffeLog -ErrorAction SilentlyContinue
+    $done = Run-Limited $EditorCmd "`"$Project`" -ExecCmds=`"Automation RunTests BestSlayer.HeroCloth.World; Quit`" -unattended -NoLiveCoding -nullrhi `"-abslog=$EtoffeLog`" `"-ReportExportPath=$EtoffeReport`"" 600
+    $index = Join-Path $EtoffeReport "index.json"
+    if (Test-Path $index) {
+        $r = Get-Content $index -Raw -Encoding UTF8 | ConvertFrom-Json
+        $Resume["etoffes"] = if ($r.failed) { "ROUGE, voir tests-etoffes.json" } elseif ($r.succeededWithWarnings) { "ORANGE, avertissement dans tests-etoffes.json" } elseif ($r.succeeded) { "vertes" } else { "ROUGE : aucun test trouve" }
+        Copy-Item $index (Join-Path $Out "tests-etoffes.json")
+    } else { $Resume["etoffes"] = "ROUGE : pas de rapport (termine : $done, code $LastCode)" }
+}
+if ($Retour) { Push-Proofs "imports et decors" }
 
 # --- 4. Partie de contrôle : captures, mesures, animateurs actifs -------------------------------------------------------
 if ((Left) -gt 60) {
@@ -282,8 +331,8 @@ if ((Left) -gt 60) {
 
 # --- 4 bis. Retour : partie complète, chaque héros puis chaque boss ------------------------------------------------------
 if ($Retour) {
-    # Réglages du joueur (aucun dpcvars) : ce passage doit montrer le jeu tel qu'il s'ouvre. Deux parties au Radôme, deux à la Cour (nuit et jour).
-    $Matchs = @(@("severe", "contremaitre", "fonderie"), @("demain_9", "crapaud", "fonderie"), @("breche", "grand_recycleur", "radome"), @("fantassin", "contremaitre", "radome"), @("fantassin", "crapaud", "fonderie"), @("severe", "contremaitre", "cour"), @("demain_9", "crapaud", "cour_jour"))
+    # Réglages du joueur (aucun dpcvars) : ce passage doit montrer le jeu tel qu'il s'ouvre. Chaque boss une fois au moins ; Radôme, Cour de nuit et Cour de jour compris.
+    $Matchs = @(@("severe", "contremaitre", "fonderie"), @("demain_9", "crapaud", "fonderie"), @("breche", "grand_recycleur", "radome"), @("fantassin", "astrarique", "radome"), @("fantassin", "crapaud", "fonderie"), @("severe", "contremaitre", "cour"), @("demain_9", "crapaud", "cour_jour"))
     $bilan = @()
     foreach ($m in $Matchs) {
         if ((Left) -lt 120) { break }
@@ -344,4 +393,22 @@ if ((Left) -gt 60) {
     Get-ChildItem $ProbeDir -Filter *.json -ErrorAction SilentlyContinue | Copy-Item -Destination $Out
 }
 Push-Proofs "fin du cycle"
+
+# --- 6. Retour : jeu empaqueté comme pour un testeur, toutes les autres preuves déjà poussées ----------------------------------------------
+if ($Retour -and -not $SansLivrer) {
+    if ((Left) -lt 3600) { $Resume["livraison"] = "pas lancee, moins d'une heure restante" }
+    else {
+        Write-Host "Derniere etape : le jeu s'empaquete puis s'essaie seul. Ne pas toucher au PC pendant qu'il joue." -ForegroundColor Yellow
+        $Livraison = Join-Path (Split-Path $Project) "Livraison\$Stamp-$Commit"
+        New-Item -ItemType Directory -Force -Path $Livraison | Out-Null
+        $done = Run-Limited "powershell.exe" "-ExecutionPolicy Bypass -File `"$(Join-Path $PSScriptRoot "livrer.ps1")`" -MoteurDir `"$($EngineDir.TrimEnd('\'))`" -Dossier `"$Livraison`"" ((Left) - 120)
+        $To = Join-Path $Out "livraison"
+        New-Item -ItemType Directory -Force -Path $To | Out-Null
+        Get-ChildItem $Livraison -File -ErrorAction SilentlyContinue | Where-Object { @("rapport.txt", "rapport.json") -contains $_.Name } | Copy-Item -Destination $To
+        # Les fins de journaux suffisent pour corriger ; l'archive, trop lourde, reste ici
+        Get-ChildItem $Livraison -Filter *.log -File -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_.FullName -Tail 300 | Set-Content -Encoding UTF8 (Join-Path $To "$($_.BaseName)-fin.txt") }
+        $Resume["livraison"] = if (-not $done) { "ROUGE : coupee a la limite" } elseif ($LastCode -eq 0) { "livrable, archive dans $Livraison" } elseif ($LastCode -eq 2) { "ROUGE : outil manquant, voir livraison\rapport.txt" } else { "ROUGE : voir livraison\rapport.txt" }
+    }
+    Push-Proofs "livraison"
+}
 Get-Content (Join-Path $Out "resume.json")
