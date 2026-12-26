@@ -1,4 +1,6 @@
 #include "Match/BSMatchDirector.h"
+
+#include "Match/BSArenaShiftStage.h"
 #include "Core/BSLangue.h"
 
 #include "UI/BSComfort.h"
@@ -312,6 +314,9 @@ bool ABSMatchDirector::TryStart()
 	ResumeMatch();
 	// On ne suspend jamais pendant un boss : ceux d'avant la reprise sont tous tombés
 	if (bResume) { FallenBosses = Run->GetUsedMidBosses(); }
+	// L'arène se transforme après chaque boss de mi-parcours ; reprise : les pièges d'avant sont déjà en place
+	Shift = ABSArenaShift::Ensure(*GetWorld(), GetActorLocation(), true);
+	for (const FString& Fallen : FallenBosses) { LayTrap(Fallen, true); }
 	bArrivalDue = true;
 	UE_LOG(LogBestSlayer, Log, TEXT("Partie lancée : héros %s, mode %s, boss final %s, graine %d"), *Found->HeroId.ToString(),
 		*Run->GetChoice().Mode, *Run->GetFinalBoss(), Seed);
@@ -556,7 +561,7 @@ void ABSMatchDirector::TickBossDeath(float Dt)
 		ChimeAt = -1.f;
 		TeamSound(TEXT("boss_victory"), true, FVector::ZeroVector, false);
 	}
-	if (HeldOffers.Num() > 0 && (bFinished || DeathAge >= OfferDelayS))
+	if (HeldOffers.Num() > 0 && (bFinished || (DeathAge >= OfferDelayS && !IsShifting())))
 	{
 		UBSProgressionSubsystem* P = Progress.Get();
 		if (P) { P->bHoldLevelOffers = false; }
@@ -569,6 +574,50 @@ void ABSMatchDirector::TickBossDeath(float Dt)
 		if (P && !bFinished) { P->OpenPending(); } // niveaux gagnés avec le butin du boss
 	}
 	if (CorpseHits.Num() == 0 && ChimeAt < 0.f && HeldOffers.Num() == 0) { DeathAge = -1.f; }
+}
+
+bool ABSMatchDirector::LayTrap(const FString& FallenId, bool bFormed)
+{
+	ABSArenaShift* Stage = Shift.Get();
+	if (!Stage || !Ground.IsValid())
+	{
+		return false;
+	}
+	// Rien ne pousse sur un événement en cours ni sous le portail de la Faille
+	TArray<FVector2D> Busy;
+	if (!bFormed && Run->GetEvents().HasPoi()) { Busy.Add(Run->GetEvents().PoiPos()); }
+	if (!bFormed && Run->GetRift().IsPortalOpen()) { Busy.Add(Run->GetRift().PortalPos()); }
+	return Stage->Arise(FallenId, Run->GetChoice().Seed, [this](const FVector2D& Point) { return Ground->IsFree(Point); }, Busy, bFormed);
+}
+
+bool ABSMatchDirector::IsShifting() const
+{
+	return (ShiftDue.Num() > 0 && !bBossUp) || (Shift.IsValid() && Shift->GetRules().IsForming());
+}
+
+void ABSMatchDirector::TickShift()
+{
+	ABSArenaShift* Stage = Shift.Get();
+	if (!Stage)
+	{
+		return;
+	}
+	// Double Boss : le jumeau encore debout finit d'abord son combat ; le même boss deux fois ne laisse qu'un piège
+	if (ShiftDue.Num() > 0 && !bBossUp && !Stage->GetRules().IsForming() && (DeathAge < 0.f || DeathAge >= Stage->GetRules().DelayS))
+	{
+		const FString Fallen = ShiftDue[0];
+		ShiftDue.RemoveAt(0);
+		const FBSTrapTuning* Trap = Stage->GetRules().TuningOf(Fallen);
+		if (LayTrap(Fallen, false) && Trap)
+		{
+			Say(Trap->Title, Trap->Line, MatchSayCopper, true, EBSAnnounce::Event);
+			OnAllySay.Broadcast(0, Trap->Title, Trap->Line, MatchSayCopper, FString());
+			if (UBSBossStage* Shaker = GetWorld()->GetSubsystem<UBSBossStage>()) { Shaker->AddShake(CorpseShake * 0.6f); }
+			if (UBSMatchHeroRig* R = Rig.Get()) { R->RumbleBy(CorpseShake * 0.6f); }
+		}
+	}
+	const EBSMatchStage Now = Run->GetState().GetStage();
+	Stage->SetAwake(!bFinished && !bEntrance && !IsShifting() && (Now == EBSMatchStage::Wave || Now == EBSMatchStage::Boss));
 }
 
 void ABSMatchDirector::KeepPace()
@@ -673,6 +722,7 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 		PlayMatchEvents();
 		PlayWaveEvents();
 		TickEntrance();
+		TickShift();
 		FollowTeam(FBSMatchRun::StepSeconds);
 		PlayNotices();
 		PublishState();
@@ -1276,6 +1326,7 @@ void ABSMatchDirector::HandleBossDied()
 		// Le vaincu devient le boss courant : butin, dépouille et dernier plan sont pour lui
 		Boss = Bosses[At];
 		FallenBosses.AddUnique(Boss->BossId.ToString());
+		if (Shift.IsValid() && !Boss->bFinalBoss) { ShiftDue.AddUnique(Boss->BossId.ToString()); }
 		Bosses.RemoveAt(At);
 		BossSeen.RemoveAt(At);
 		bBossUp = Bosses.Num() > 0;
@@ -1424,6 +1475,7 @@ void ABSMatchDirector::Finish()
 		if (Up.IsValid() && !Up->IsDead()) { Up->CustomTimeDilation = 0.f; }
 	}
 	BSWaveWorld::ClearHazards(GetWorld());
+	if (Shift.IsValid()) { Shift->SetAwake(false); } // les pièges se figent avec le combat
 	if (UBSMatchHeroRig* R = Rig.Get())
 	{
 		// Une arrivée ou une relève en cours rend le corps et l'image avant le plan de fin ; un héros à terre y reste

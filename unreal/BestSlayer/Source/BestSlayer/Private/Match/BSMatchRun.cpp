@@ -568,7 +568,7 @@ FVector2D FBSMatchRun::SafePoint(int32 Slot, const TArray<FVector2D>& Enemies, c
 	TArray<FVector2D> Candidates;
 	for (const FVector2D& P : BSMatchRules::RespawnCandidates(State.GetConfig()))
 	{
-		if (!Ground || Ground->IsFree(P))
+		if (!Ground || Ground->IsCalm(P))
 		{
 			Candidates.Add(P);
 		}
@@ -615,7 +615,7 @@ TArray<FBSEventNotice> FBSMatchRun::TakeNotices()
 
 bool FBSMatchRun::IsFree(const FVector2D& Pos) const
 {
-	return !Input.Ground || Input.Ground->IsFree(Pos);
+	return !Input.Ground || Input.Ground->IsCalm(Pos);
 }
 
 TArray<FBSAmbushEntry> FBSMatchRun::ComposeDanger(int32 Wave, float BudgetMult, FBSGameRng& InRng)

@@ -190,6 +190,16 @@
 			"theme_gain_db": { "arena": 0.0, "arena_cour_b": 0.0, "arena_fonderie_a": 0.0, "arena_fonderie_b": 0.0, "arena_radome_a": 0.0, "arena_radome_b": 0.0, "boss_astrarique": 1.0, "boss_contremaitre": 1.0, "boss_grand_recycleur": 1.0, "boss_mere_crachat": 1.0, "boss_contremaitre_final": 1.5, "boss_grand_recycleur_final": 1.5, "boss_mere_crachat_final": 1.5, "boss_astrarique_final": 1.5, "bs_victoire": 1.0, "bs_defaite": 1.0, "bs_egalite": 1.0 }
 		},
 		"events": {
+			"_doc_mue": "Pièges laissés par les boss (Data/arena_mue.json) : sortie du sol, puis chaque coup. Prises déjà dans le jeu, plus basses que les attaques d'ennemis et sans jamais faire baisser la musique : elles reviennent toute la partie.",
+			"mue_sort": { "volume_db": -9.0, "bus": "Effets", "priority": 2, "pitch_var": 0.08, "files": ["ue_lieu_pierre_travaille_1.ogg", "ue_lieu_pierre_travaille_2.ogg", "ue_lieu_pierre_travaille_3.ogg"] },
+			"mue_pose": { "volume_db": -9.0, "bus": "Effets", "priority": 2, "pitch_var": 0.1, "files": ["porte_chute_1.wav"] },
+			"mue_creve": { "volume_db": -7.0, "bus": "Effets", "priority": 2, "pitch_var": 0.08, "files": ["faille_fissure_1.wav"] },
+			"mue_fosse": { "volume_db": -9.0, "bus": "Effets", "priority": 2, "pitch_var": 0.08, "files": ["crachat_chute_1.wav"] },
+			"mue_pylone": { "volume_db": -10.0, "bus": "Effets", "priority": 2, "pitch_var": 0.06, "files": ["bos_astrarique_windup_orbits_1.wav"] },
+			"mue_marteau_arme": { "volume_db": -14.0, "bus": "Effets", "priority": 3, "pitch_var": 0.08, "files": ["ue_bos_contremaitre_windup_chain_1.ogg", "ue_bos_contremaitre_windup_chain_2.ogg"] },
+			"mue_marteau": { "volume_db": -13.0, "bus": "Effets", "priority": 2, "pitch_var": 0.14, "files": ["ue_impact_boss_contremaitre_1.ogg", "ue_impact_boss_contremaitre_2.ogg", "ue_impact_boss_contremaitre_3.ogg"] },
+			"mue_pylone_charge": { "volume_db": -11.0, "bus": "Effets", "priority": 3, "pitch_var": 0.08, "files": ["rec_etincelles_1.ogg", "rec_etincelles_2.ogg", "rec_etincelles_3.ogg"] },
+			"mue_foudre": { "volume_db": -8.0, "bus": "Effets", "priority": 2, "pitch_var": 0.08, "files": ["ue_impact_foudre_1.ogg", "ue_impact_foudre_2.ogg", "ue_impact_foudre_3.ogg"] },
 			"_doc_motifs": "Le Rallumage, motif de Best Slayer (unreal/tools/music/motif.py) : arrivée d'un boss, nouvelle phase, ultime prêt.",
 			"mus_boss_contremaitre": { "volume_db": 0.0, "bus": "Musique", "priority": 1, "ui": true, "pitch_var": 0.0, "files": ["ue_mus_boss_contremaitre.ogg"] },
 			"mus_finale_contremaitre": { "volume_db": 0.0, "bus": "Musique", "priority": 1, "ui": true, "pitch_var": 0.0, "files": ["ue_mus_finale_contremaitre.ogg"] },
