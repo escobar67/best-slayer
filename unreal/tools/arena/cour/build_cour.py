@@ -366,6 +366,7 @@ tex_r = lerp(tex_r, 0.72, run * 0.5);
 float mossy = smoothstep(0.62, 0.8, m_mid) * (1.0 - smoothstep(0.0, 3.0, foot)) * Moss * 4.0;
 col = lerp(col, MOSS_C * Tint, saturate(min(mossy, 0.6)));
 col *= lerp(lerp(1.0, 0.55, Weather), 1.0, smoothstep(0.0, 1.6, foot));
+col *= 1.0 + Bleach * smoothstep(3.5, 6.0, foot);   // de jour : au-dessus des têtes, la pluie lave et le soleil blanchit la pierre
 col = lerp(col, col * 1.35 + 0.02, smoothstep(0.6, 0.95, N.y) * Dust * 4.0 * m_mid);
 col *= lerp(0.82, 1.0, open_sky);
 // obstacles bas de la cour : dessus et arêtes plus clairs, on les lit à temps en se battant
@@ -960,7 +961,7 @@ def build_materials(arena, waves, grade, render):
     import_textures()
 
     stone_maps = {"A": "PierreA", "Nm": "PierreN", "R": "PierreR", "Mac": "Bruit"}
-    stone = surface("M_Cour_Pierre", BODY_STONE, {"Tile": 6.0, "Relief": 0.7, "Base": 0.0, "Moss": 0.12, "Dust": 0.15, "Weather": 1.0, "Plain": 0.0, "Edge": 0.0, "Inside": 29.5},
+    stone = surface("M_Cour_Pierre", BODY_STONE, {"Tile": 6.0, "Relief": 0.7, "Base": 0.0, "Moss": 0.12, "Dust": 0.15, "Weather": 1.0, "Plain": 0.0, "Edge": 0.0, "Inside": 29.5, "Bleach": 0.0},
                     {"Tint": (0.55, 0.54, 0.55)}, stone_maps)
     st, wet = arena["floor_stone"], arena["floor_wet_mask"]
     floor = surface("M_Cour_Sol", BODY_FLOOR,
@@ -996,18 +997,18 @@ def build_materials(arena, waves, grade, render):
         def make(name, parent, scalars=None, vectors=None, keep_sat=True):
             make_instance("{}_{}".format(place, name), parent, dict(sat, **(scalars or {})) if keep_sat else scalars, vectors)
 
-        make("Sol", floor, {"Value": st["stone_value"] * (1.0 if lit else 0.45), "Wet": look["floor_wet"], "WetRough": 0.22 if lit else 0.4, "Patch": 0.25 if lit else 0.35, "Vary": 0.0 if lit else 1.0}, {"Tint": look["floor_tint"] if lit else "#C9CBD2"})   # la teinte de Godot tire sur le mauve : un gris de plus
+        make("Sol", floor, {"Value": st["stone_value"] * (1.0 if lit else 0.32), "Wet": look["floor_wet"], "WetRough": 0.22 if lit else 0.4, "Patch": 0.25 if lit else 0.35, "Vary": 0.0 if lit else 1.0}, {"Tint": look["floor_tint"] if lit else "#C9CBD2"})   # la teinte de Godot tire sur le mauve : un gris de plus
         pale, mid = look["stone_pale_tint"], look["stone_mid_tint"]
-        edge = 1.7 if lit else 0.2
+        edge, bleach = (1.7, 0.0) if lit else (0.2, 0.95)
         if not lit:   # les teintes de Godot tirent sur le mauve
-            pale, mid = "#90867A", "#6E675E"   # calcaire au soleil
-        make("Pale", stone, {"Edge": edge, "Inside": inside}, {"Tint": pale})
-        make("Milieu", stone, {"Dust": 0.1, "Edge": edge, "Inside": inside}, {"Tint": mid})
+            pale, mid = "#9F9482", "#7B7364"   # calcaire : le pied des murs, là où se lisent les ennemis pâles
+        make("Pale", stone, {"Edge": edge, "Inside": inside, "Bleach": bleach}, {"Tint": pale})
+        make("Milieu", stone, {"Dust": 0.1, "Edge": edge, "Inside": inside, "Bleach": bleach}, {"Tint": mid})
         make("Sombre", stone, {"Moss": 0.05}, {"Tint": (0.42, 0.41, 0.43) if lit else (0.58, 0.59, 0.6)})
         make("Maconnerie", stone, {"Tile": 5.0}, {"Tint": (0.6, 0.55, 0.51)})
         make("Basalte", stone, {"Tile": 9.0, "Relief": 1.2, "Moss": 0.0}, {"Tint": (0.4, 0.4, 0.45) if lit else (0.56, 0.57, 0.58)})
-        make("Fut", stone, {"Plain": 1.0, "Edge": edge, "Inside": inside}, {"Tint": (0.6, 0.55, 0.51) if place == "Obs" else pale})
-        make("PaleMobile", stone, {"Plain": 1.0, "Tile": 5.0, "Base": -40.0, "Moss": 0.0, "Dust": 0.0}, {"Tint": pale})
+        make("Fut", stone, {"Plain": 1.0, "Edge": edge, "Inside": inside, "Bleach": bleach}, {"Tint": (0.6, 0.55, 0.51) if place == "Obs" else pale})
+        make("PaleMobile", stone, {"Plain": 1.0, "Tile": 5.0, "Base": -40.0, "Moss": 0.0, "Dust": 0.0, "Bleach": 0.33 * bleach}, {"Tint": pale})
         make("Dalle", stone, {"Tile": 2.4, "Base": -40.0, "Moss": 0.0, "Relief": 0.5, "Weather": 0.0}, {"Tint": slabs["tint"]})
         make("Incrustation", metal, {"Rough": 0.55, "Metal": 0.6, "Wear": 0.35}, {"Tint": (0.25, 0.25, 0.24)})
         make("Bronze", metal)
