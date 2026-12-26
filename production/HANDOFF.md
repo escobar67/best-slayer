@@ -11,6 +11,24 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-26 (Claude, fil « Corriger le jeu Unreal sans PC », PR 567) : **une vingtaine de lots assemblés sans jamais compiler sur le PC.**
+  Décisions Q-01 à Q-64 dans `unreal/DECISIONS.md`, section 11. Rien n'a été vu en jeu.
+  **Réglages superposés** : `unreal/BestSlayer/Data/reglages/<même chemin>.json` se pose sur `assets/data/`, qui ne bouge pas. Une clé retirée rend la
+  valeur de Godot. `-BSSansReglages` coupe tout : c'est ainsi que tournent les tests du PC, pour comparer avec Godot. Mode d'emploi : `reglages/README.md`.
+  **Lots, jeu** : héros, caméra, animation, capes, ennemis, bestiaire (Arpenteur, Bourdon, Glaneur), boss, économie, Foyer, partie, joueurs (codes, duel).
+  **Lots, image et son** : matières, horde (contour, sols, Élites), cartes, écrans, HUD (deux passes), textes français et anglais, son, musique, mixage.
+  **Lots, livraison** : jeu empaqueté (`unreal/tools/livrer.ps1`), profils d'image selon le PC. **Encore en cours** : équilibre des héros.
+  Protocole réseau 116. La musique se refait avec `unreal/tools/music/` (`derive_music_layers.py` n'existe plus).
+  **« Ton tueur »** reste refusé, voir l'entrée du 25.
+  **Attend le PC**, une seule commande, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -Retour` (voir `unreal/README.md`, « Sur le PC »).
+  Elle compile, teste, réimporte modèles, matières, sons et décors, met de côté les anciens sons sans source (`Saved\anciens-sons`), joue une partie par
+  héros et par boss, puis empaquette le jeu. Elle n'a jamais tourné sous cette forme. Ensuite : `production/qa/a-juger-sur-pc.md`, lignes P62 à P91.
+  Plus gros risques : `USpringArmComponent::BlendLocations`, `UInputDeviceSubsystem`, matières qui compilent, coût de 60 ennemis et des quatre lampes.
+  **À trancher** : la partie courte compte dans tout le profil, record de temps compris, alors que S-10 disait le contraire.
+  **Relancer les contrôles du cloud**, depuis la racine :
+  `bash unreal/tools/cloud-tests/run.sh [module...]` (logique, un module ou tous) ; `bash unreal/tools/cloud-tests/check-engine.sh` (syntaxe sans moteur) ;
+  `python3 unreal/tools/cloud-tests/tuned_data.py . --check` (réglages) ; puis `check_textes.py`, `check_sounds.py`, `check_melee_mix.py`,
+  `check_matieres.py`, `check_models.py` et `check_embarque.py`, tous dans `unreal/tools/`.
 - 2026-12-25 (Claude, fil « Pousser le jeu plus loin, sans PC ») : **« Ton tueur » retiré de la version Unreal**, à la demande de Juan David (idée jugée peu
   claire et peu amusante). PR 570, 571 et 572 annulées ; ne pas la reproposer. Gardé : la réparation des modules de test `economie` et `equilibre`.
 - 2026-12-24 (Claude, fil « Porter les modèles 3D vers Unreal ») : **Rempart de Brèche en blocs de grès sculptés** (R83 à R85, seconde PR après la 566).

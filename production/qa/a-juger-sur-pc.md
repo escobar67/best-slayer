@@ -17,6 +17,13 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 | P03 | Tests dans Unreal, dont ceux qui ne tournent que là | tout vert, dont `BestSlayer.Menus.World`, `BestSlayer.HeroSequence.World`, `BestSlayer.Enemies.World` |
 | P04 | Accueil, puis une partie de chaque héros jusqu'au boss | pas de plantage ; héros et boss texturés, ni gris ni en formes simples |
 | P05 | Fermer le jeu puis le relancer | profil, réglages et touches gardés, sur le vrai disque Windows |
+| P62 | Si la compilation est rouge : `USpringArmComponent::BlendLocations` (`BSHeroArmComponent`), puis `UInputDeviceSubsystem` (`WatchPadFamily`) | les deux compilent ; repli pour le second : vider `WatchPadFamily`, le choix de manette à la main reste |
+| P63 | `resume.json` du matin : lignes « matieres », « decor », « sons », « etoffes » | aucun ROUGE ni ORANGE ; « etoffes » est le test `BestSlayer.HeroCloth.World`, rejoué après l'import |
+| P64 | `materiaux-modeles.json` | `errors` et `warnings` vides, `masters > cout` rempli ; jamais « refait sans elle » |
+| P65 | `stat gpu` avec 60 ennemis au contact, en Épique puis en Moyenne ; ligne Lights pour les quatre lampes des personnages | 16,6 ms au plus en Moyenne ; coût des lampes noté |
+| P66 | Options, Image : « Belle image », 30 s de vague, « 60 images/s », 30 s, trois fois | une saccade au plus, ni plantage ni ombre perdue (repli : retirer `r.RayTracing.Enable` d'`ApplyRendering`) |
+| P67 | « Mesurer à nouveau » trois fois, puis `play_report.json` | palier stable, sinon recaler `profils_machine.json` ; `chargements_en_jeu` à 0 |
+| P68 | `livraison/rapport.txt` (jeu empaqueté, fait par `matin.ps1 -Retour`) | « livrable » ; Foyer, course de Brèche et sons présents dans le jeu empaqueté |
 
 ## Rang 2 : est-ce qu'on y joue bien ?
 
@@ -31,6 +38,16 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 | P12 | Sens et couleur des décalques de zone, zone rouge du tutoriel | décalque à l'endroit, rouge lisible sur sol clair et sombre | FX, tutoriel |
 | P13 | 60 ennemis, dont 8 Tanks près d'un socle | image à 16,6 ms ou moins | E30 |
 | P14 | Mort de l'Astrarique | les 21 pièces `SM_…` importées, à leur place et texturées ; aucune image au-delà de 16,6 ms, de l'agonie à l'éclatement | B27 |
+| P69 | Combo du Fantassin sur un ennemi, puis dans une nuée ; frappe au rebond au son seul | le coup final pèse nettement plus, sans saccade ; le bon moment se trouve sans aide | Q-06, Q-10 |
+| P70 | Verrou (A, R3) : prendre, changer, tuer la cible ; dash et ultime sous verrou | regard sans à-coup, pince lisible sur sol clair, suivante prise après un temps | Q-07 |
+| P71 | Contremaître : dos au mur, bras levés, puis autour d'un pilier | arme et héros visibles, la caméra glisse sans sauter, le tir part où il vise | Q-09 |
+| P72 | Pas imposé vers la cible : mur, bord, pente, flaque | le héros s'arrête au bord, jamais dedans | Q-05 |
+| P73 | Rester collé devant puis derrière chaque boss, deux fois chacun | corps, zone et son de la riposte partent ensemble ; toujours une issue ; Rigoles et Écho compris | Q-21, Q-22 |
+| P74 | Vagues 9 à 18 et une Élite : plaques, Rappel du Tank, Permutant près d'un mur | plaques comptées sans chercher ; Rappel évitable ; jamais d'échange dans le décor | Q-16, Q-17, Q-19 |
+| P75 | Arpenteur, Bourdon et Glaneur dans une foule de 30 | reconnus à 15 m ; 0,75 s pour sortir de l'entaille ; le silence face au Bourdon se sent | Q-18 |
+| P76 | Forge : muter, brûler, dette, relance, souris et manette ; suspendre puis reprendre | rien de perdu à la reprise ; maintien annulé si la fenêtre perd la main | Q-29 à Q-31 |
+| P77 | Hub après une partie qui ouvre un palier, puis une partie avec chaque épreuve | une brique et une phrase, une seule fois ; chaque règle se comprend en jouant | Q-34, Q-35 |
+| P78 | Trois défaites de suite, puis arrivée d'un boss connu | carte promise dans la première offre ; survivants qui fuient ; vue rendue au premier geste | Q-26, Q-36 |
 
 ## Rang 3 : est-ce que c'est beau et clair ?
 
@@ -46,6 +63,13 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 | P22 | Radôme : piste, poussière, ciel, flaques | clair comme la capture Godot, aucune traînée violette | R14 à R16, R34 |
 | P23 | HUD, cartes, pause, options en 16:9, 21:9 et 4:3 | rien de coupé ni de superposé, barres d'ennemis bien placées | U01 à U27 |
 | P24 | Touches : changer l'esquive en AZERTY et à la manette, relancer | la nouvelle touche agit et s'affiche partout | C13, C43, U12, T03 |
+| P79 | De dos puis de profil : cape du Fantassin, pans de Sévère, voile de Demain-9 ; pieds des quatre héros et des boss | l'étoffe traîne et ne traverse pas la cuisse ; les pieds ne glissent pas ; bras de Brèche entre les remparts | Q-12, Q-14 |
+| P80 | Tour complet de caméra au milieu de 30 ennemis, dans les quatre arènes | contour sans saut ni blanc brûlé ; Élites reconnues à leur dos ; coins sombres lisibles | Q-20, Q-53 |
+| P81 | Annonce d'un Faucheur et des boss | la lumière suit l'arme et finit à la pointe ; si elle flotte à côté, corriger `strike_glow` | Q-13 |
+| P82 | Boss à 1 m, en Épique, Moyenne puis Basse ; un coup reçu | grain net, rivets bombés, rien ne glisse ; éclat près du point touché ; le détail baisse avec la qualité | Q-11, Q-55 |
+| P83 | HUD : lame en mouvement, texte à 150 %, 21:9, 4K à trois mètres | la lame ne couvre jamais le héros ; rien de coupé ; les annonces ne clignotent pas | Q-44, Q-46 |
+| P84 | Menus, cartes et fins de partie dans chaque arène ; fond du premier accueil | ni image en retard ni éclair noir ; matières nettes ; le lieu de fin ressemble à l'arène quittée | Q-48, Q-49 |
+| P85 | Premier lancement selon la langue de Windows, puis changement de langue en pleine partie | bonne langue ; HUD, pause et étal changent aussitôt | Q-52 |
 
 ## Rang 4 : à écouter, casque sur les oreilles
 
@@ -64,6 +88,10 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 | P37 | 60 ennemis, Tank au contact, coup final en foule, `stat unit` affiché | les deux côtés du cône du Tank se voient ; temps d'image noté ; aucune pierre ne change d'un coup | V63, V69, V71 |
 | P38 | Coop à deux PC, liaison simulée à 30, 80 et 150 ms, une partie complète côté invité, puis coupure et retour | esquives justes à 80 ms ; repères et sons comme chez l'hôte ; alliés reconnus à 15 m ; aucun PV perdu au retour | U42, E62 à E68, S38 à S41, U66 à U70 |
 | P39 | Cour de nuit, de jour (`-BSMap=cour`, `cour_jour`) et observatoire : une vague face à l'ouest, chaque couleur de zone, sortie du boss par la vraie porte, `stat unit` | faucheur et tireur repérés à 12 m ; zones lisibles à 15 m de jour ; 60 images par seconde avec 60 ennemis | R60 à R65, V79, E70 |
+| P86 | Dix minutes de vague avec beaucoup de Faucheurs, puis 30 ennemis et un boss | le Faucheur s'entend sans fatiguer ; le reste s'écarte sans pomper | Q-60, Q-61 |
+| P87 | Pas et voix des quatre héros, yeux fermés | le son colle au pied ; quatre personnes distinctes, aucune ridicule | Q-59 |
+| P88 | Trois minutes sur un boss, puis sa dernière phase | couches ensemble, bascule sur la mesure, sans blanc ; vie basse : le cœur passe devant | Q-62, Q-63 |
+| P89 | Mode nuit et mono, activés en pleine partie | changement immédiat, aucun danger perdu | Q-64 |
 
 ## Rang 5 : tutoriel et entraînement
 
@@ -96,6 +124,8 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 | P57 | Débordement : test `PvP.World.ExplosionEpargneEnvoyeur`, puis au moins quatre envois adverses pendant une vague, néons gris chaud | test vert ; signe et couleur de l'envoyeur lisibles en foule ; aucun néon ambre | E100, V97, R76 |
 | P58 | Débordement : Entrée réglée sur une action du héros, puis un envoi ; un monstre poussé hors de la cour | la touche affichée envoie, et elle seule ; le monstre revient dans sa moitié | U112, E106 |
 | P59 | Débordement à deux machines, à 0, 80 et 150 ms (`-BSNetLag=`), puis une coupure (`-BSNetCut=20:8`) : duel, envoi, forge, boss, fin | coups sentis comptés ; aucune saccade ; chaque coup reçu s'entend une fois, avec la bonne direction ; même bilan des deux côtés | U108, U113, U114, E108 |
+| P90 | Deux PC : code court en local puis par Internet, hôte français et invité anglais | l'invité entre sans taper d'adresse ; code Internet masqué ; chacun lit sa langue | Q-41, Q-52 |
+| P91 | Deux PC, une partie avec épreuves : boss, départ puis retour de l'invité, K.O. | mêmes zones, même barre de boss et même bilan ; relève et ripostes justes des deux côtés | Q-27, Q-35, Q-39 |
 | P60 | Première attaque du boss et premier ultime de Sévère, cache de shaders vidé | aucune grille grise, aucun à-coup, aucun point visible au centre de l'écran | R05, R81, R82 |
 | P61 | Musique : cinq premières vagues, une pause, une vague pleine, un boss ; relancer `import_audio.py` avant | la batterie porte la vague ; le calme ne sonne pas étouffé ; pas d'entrées et sorties répétées ; reprise de boucle inaudible | S08, S48 à S51 |
 

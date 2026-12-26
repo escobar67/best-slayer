@@ -13,13 +13,17 @@ référence de comportement et n'est pas modifié.
 | `BestSlayer/Source/BestSlayer/Private/Data/` | Lecture des JSON d'équilibrage du jeu Godot (`assets/data/`) |
 | `BestSlayer/Source/BestSlayer/Private/Tests/` | Tests automatiques (`BestSlayer.*`) |
 | `BestSlayer/Content/` | Assets Unreal (`.uasset`, `.umap`, en Git LFS) |
-| `tools/build-and-test.ps1` | Compilation + tests sur le PC |
+| `BestSlayer/Data/reglages/` | Réglages propres à Unreal, posés sur ceux de Godot (`-BSSansReglages` les coupe) |
+| `tools/matin.ps1` | La commande du PC : `-Retour` fait tout |
+| `tools/build-and-test.ps1` | Compilation + tests seulement |
+| `tools/livrer.ps1` | Jeu empaqueté pour un testeur |
 | `.gdignore` | Godot ignore ce dossier |
 
 ## Règles
 
 - **Une seule source d'équilibrage** : les JSON de `assets/data/`. Unreal les lit au lancement
-  (`Config/DefaultEngine.ini > DataDirectory`). Changer une valeur dans un JSON la change dans les deux versions.
+  (`Config/DefaultEngine.ini > DataDirectory`). Changer une valeur dans un JSON la change dans les deux versions,
+  sauf si `Data/reglages/` la remplace.
   Pour s'écarter de Godot sans le modifier : `BestSlayer/Data/reglages/` (voir son README).
 - Unités des JSON gardées telles quelles (mètres, secondes, ticks à 60 Hz) ; conversion à l'usage (`BSUnits`).
 - Chemins `res://assets/…` des JSON → `/Game/BestSlayer/<Dossier>/…` (`BSAssetPaths`) : les assets importés
@@ -32,13 +36,19 @@ référence de comportement et n'est pas modifié.
 Prérequis : Unreal Engine 5.9 (Epic Games Launcher), Visual Studio avec « Développement Desktop en C++ » et
 « Développement de jeux en C++ », Git LFS (`git lfs install`).
 
+Tout préparer et tout vérifier, tous programmes Unreal fermés (c’est long ; ne pas toucher au PC quand le jeu s’ouvre) :
+
 ```powershell
 cd C:\Users\escoj\Documents\best-slayer-neuf
 git fetch origin
-git checkout claude/project-thread-4xk2a2
+git checkout --detach origin/claude/project-thread-4xk2a2-cloud
 git lfs pull
-powershell -ExecutionPolicy Bypass -File unreal\tools\build-and-test.ps1
+powershell -ExecutionPolicy Bypass -File unreal\tools\matin.ps1 -Retour
 ```
+
+`matin.ps1 -Retour` compile, teste, importe modèles, matières, sons et décors, joue des parties, puis empaquette le jeu (`-SansLivrer` pour s'en passer).
+Arrêté en route : relancer la même commande. Le bilan s'affiche à la fin et part sur la branche des preuves ; la suite est dans
+`production/qa/a-juger-sur-pc.md`. Pour compiler et tester seulement : `unreal\tools\build-and-test.ps1`.
 
 Puis ouvrir `unreal\BestSlayer\BestSlayer.uproject`.
 
