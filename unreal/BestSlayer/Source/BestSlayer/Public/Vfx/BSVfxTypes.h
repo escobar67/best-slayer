@@ -95,6 +95,20 @@ struct BESTSLAYER_API FBSVfxMesh
 	static int32 Tier(int32 Count, int32 Floor);
 };
 
+/** Taille d'une section dessinée : elle monte aussitôt, et ne redescend qu'après QuietS secondes d'un besoin plus petit. */
+struct BESTSLAYER_API FBSVfxTier
+{
+	static constexpr float QuietS = 4.f;
+	int32 Size = 0;
+	/** Vrai si la section doit être recréée à la nouvelle taille. */
+	bool Fit(int32 Count, int32 Floor, float Dt);
+
+private:
+	/** Plus grand palier demandé depuis le début du calme. */
+	int32 Peak = 0;
+	float Quiet = 0.f;
+};
+
 /**
  * Sous-arbre d'un JSON du jeu, gardé petit pour être lu à chaque effet. Une clé absente rend le repli et reste notée
  * dans Missing : les tests exigent une liste vide après avoir joué tous les effets.

@@ -176,7 +176,7 @@ private:
 	TMap<FName, FOverlay> Overlays;
 	/** Id du cratère montré par chaque décalque (0 = libre). */
 	TArray<int32> CraterIds;
-	int32 GlowTier = 0, DustTier = 0, SolidTier = 0, MarkTier = 0, SlabTier = 0;
+	FBSVfxTier GlowTier, DustTier, SolidTier, MarkTier, SlabTier;
 	int32 NextOrbKey = 100000;
 	int32 FurnaceLanes = 0;
 	/** Prochains instants (temps du jeu) des battements de charge, braises de lame et suintement d'Emprise. */
@@ -263,7 +263,7 @@ private:
 	/** Lames en vol, charge, marques d'Emprise et lames de l'ultime du Fantassin. */
 	void FeedFantassin(const UBSHeroCombatComponent& Combat, float NowS);
 	/** Share : part de l'opacité des sommets (effets en retrait d'un allié). */
-	void PushMesh(UProceduralMeshComponent* Mesh, FBSVfxMesh& Buffer, int32& Tier, float Share = 1.f, bool bRoot = false) const;
+	void PushMesh(UProceduralMeshComponent* Mesh, FBSVfxMesh& Buffer, FBSVfxTier& Tier, float Dt, float Share = 1.f, bool bRoot = false) const;
 	void PushLights();
 	void PushCraters();
 	UMaterialInstanceDynamic* Dress(UProceduralMeshComponent* Mesh, const TCHAR* Path, const TCHAR* Fallback);

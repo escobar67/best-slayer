@@ -271,6 +271,24 @@ BS_TEST(FBSGroundRankTest, "BestSlayer.Sol.Foule.ChangerDeRangNeClignotePas")
 	BS_PASS;
 }
 
+BS_TEST(FBSGroundTierTest, "BestSlayer.Sol.Foule.LeTamponRedescend")
+{
+	constexpr int32 Floor = 6144;
+	FBSVfxTier Tier;
+	BS_TRUE("première image", Tier.Fit(500, Floor, 0.016f) && Tier.Size == Floor);
+	BS_TRUE("une foule : il grandit aussitôt", Tier.Fit(30000, Floor, 0.016f) && Tier.Size == 49152);
+	int32 Made = 0;
+	for (int32 I = 0; I < 600; ++I) { Made += Tier.Fit(I % 100 < 50 ? 500 : 30000, Floor, 0.016f) ? 1 : 0; }
+	BS_EQ("des vagues rapprochées ne le recréent pas", Made, 0);
+	Tier.Fit(30000, Floor, 0.016f);
+	float Wait = 0.f;
+	while (!Tier.Fit(9000, Floor, 0.016f) && Wait < 10.f) { Wait += 0.016f; }
+	BS_TRUE("au calme, il redescend après quelques secondes", Wait > 3.f && Wait < 5.f);
+	BS_EQ("à la taille qu'il faut", Tier.Size, 12288);
+	BS_FALSE("puis ne bouge plus", Tier.Fit(9000, Floor, 0.016f));
+	BS_PASS;
+}
+
 BS_TEST(FBSGroundCrowdTest, "BestSlayer.Sol.Foule.LaCentiemeZoneSeVoitEncore")
 {
 	FGroundField Field;

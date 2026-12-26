@@ -1707,32 +1707,35 @@ void ABSVfxWorld::Tick(float DeltaSeconds)
 		Overlay.Value(Camera, GlowBuffer, DustBuffer);
 	}
 	BSBrokenGround::UseCrowd(nullptr);
-	PushMesh(GlowMesh, GlowBuffer, GlowTier, CompanionShare);
-	PushMesh(DustMesh, DustBuffer, DustTier, CompanionShare);
-	PushMesh(SolidMesh, SolidBuffer, SolidTier);
-	PushMesh(SlabMesh, SlabBuffer, SlabTier, 1.f, true);
-	PushMesh(MarkMesh, MarkBuffer, MarkTier, CompanionShare);
+	PushMesh(GlowMesh, GlowBuffer, GlowTier, DeltaSeconds, CompanionShare);
+	PushMesh(DustMesh, DustBuffer, DustTier, DeltaSeconds, CompanionShare);
+	PushMesh(SolidMesh, SolidBuffer, SolidTier, DeltaSeconds);
+	PushMesh(SlabMesh, SlabBuffer, SlabTier, DeltaSeconds, 1.f, true);
+	PushMesh(MarkMesh, MarkBuffer, MarkTier, DeltaSeconds, CompanionShare);
 	PushLights();
 	PushCraters();
 }
 
-void ABSVfxWorld::PushMesh(UProceduralMeshComponent* Mesh, FBSVfxMesh& Buffer, int32& Tier, float Share, bool bRoot) const
+void ABSVfxWorld::PushMesh(UProceduralMeshComponent* Mesh, FBSVfxMesh& Buffer, FBSVfxTier& Tier, float Dt, float Share, bool bRoot) const
 {
 	const bool bEmpty = Buffer.Vertices.Num() == 0;
 	Mesh->SetVisibility(!bEmpty);
-	if (bEmpty || Mesh->bHiddenInGame)
+	if (Mesh->bHiddenInGame || (bEmpty && Tier.Size == 0))
 	{
 		return;
 	}
-	const int32 Needed = FBSVfxMesh::Tier(Buffer.Vertices.Num(), BSVfxActor::TierFloor);
-	const bool bCreate = Needed > Tier;
-	Tier = FMath::Max(Tier, Needed);
-	Buffer.Pad(Tier);
+	// Une foule passée ne laisse pas un grand tampon à envoyer à chaque image
+	const bool bCreate = Tier.Fit(Buffer.Vertices.Num(), BSVfxActor::TierFloor, Dt);
+	if (bEmpty && !bCreate)
+	{
+		return;
+	}
+	Buffer.Pad(Tier.Size);
 
 	TArray<FColor> Colors;
 	TArray<FVector2D> ShapeUV;
-	Colors.Reserve(Tier);
-	ShapeUV.Reserve(Tier);
+	Colors.Reserve(Tier.Size);
+	ShapeUV.Reserve(Tier.Size);
 	for (int32 I = 0; I < Buffer.Vertices.Num(); ++I)
 	{
 		FLinearColor Tone = Buffer.Colors[I];
