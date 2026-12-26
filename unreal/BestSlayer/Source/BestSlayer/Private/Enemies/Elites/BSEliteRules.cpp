@@ -135,6 +135,7 @@ bool FBSEliteTables::Build(const FBSFlatJson& Enemies, FBSEliteTables& Out, TArr
 		M.LengthMult = EliteNumber(Enemies, ModsKey, TEXT("length_mult"), 1.0);
 		M.WidthMult = EliteNumber(Enemies, ModsKey, TEXT("width_mult"), 1.0);
 		M.GroundTimeMult = EliteNumber(Enemies, ModsKey, TEXT("ground_time_mult"), 1.0);
+		M.BodyScale = EliteNumber(Enemies, ModsKey, TEXT("body_scale"), 0.0);
 		M.ZonesBonus = FMath::RoundToInt(EliteNumber(Enemies, ModsKey, TEXT("zones_bonus"), 0.0));
 		M.TargetsBonus = FMath::RoundToInt(EliteNumber(Enemies, ModsKey, TEXT("targets_bonus"), 0.0));
 		Out.Mods.Add(M);
@@ -240,7 +241,7 @@ void BSEliteRules::Tune(FBSVolantTuning& Brain, const FBSEliteTypeMods& Mods, co
 	EliteScale(Brain.Windup, Mods.WindupMult * PrepMult(Worn, T));
 	EliteScale(Brain.HitRadius, Mods.HitRadiusMult);
 	EliteScale(Brain.GroundTime, Mods.GroundTimeMult);
-	EliteScale(Brain.CenterOffset, T.Scale); // volant.gd : center_offset × _visual_scale
+	EliteScale(Brain.CenterOffset, T.BodyScaleOf(Mods)); // volant.gd : center_offset × _visual_scale
 }
 
 void BSEliteRules::Tune(FBSArpenteurTuning& Brain, const FBSEliteTypeMods& Mods, const FBSEliteAffixPair& Worn, const FBSEliteTables& T)

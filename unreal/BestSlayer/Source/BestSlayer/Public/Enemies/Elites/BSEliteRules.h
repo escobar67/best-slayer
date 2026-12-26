@@ -93,6 +93,9 @@ struct BESTSLAYER_API FBSEliteTypeMods
 	double LengthMult = 1.0;
 	double WidthMult = 1.0;
 	double GroundTimeMult = 1.0;
+	/** Taille du corps (types.<id>.elite_mods.body_scale) ; 0 : celle de tous les Élites. Un type déjà grand grandit moins : il ne
+	 *  dépasse pas un boss. Les portées d'attaque suivent toujours FBSEliteTables::Scale. */
+	double BodyScale = 0.0;
 	/** En plus : fissures par plongée (Fissureur), alliés soignés (Soigneur). */
 	int32 ZonesBonus = 0;
 	int32 TargetsBonus = 0;
@@ -112,6 +115,8 @@ struct BESTSLAYER_API FBSEliteTables
 	static bool Build(const FBSFlatJson& Enemies, FBSEliteTables& Out, TArray<FString>& OutErrors);
 	/** Modificateurs du type ; tous à 1 s'il n'en a pas. */
 	FBSEliteTypeMods ModsOf(const FString& TypeId) const;
+	/** Taille du corps, donc du modèle et de la capsule qu'on frappe, pour ces modificateurs. */
+	double BodyScaleOf(const FBSEliteTypeMods& M) const { return M.BodyScale > 0.0 ? M.BodyScale : Scale; }
 };
 
 /** Affixes portés par un Élite, une fois vérifiés. */
