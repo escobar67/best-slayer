@@ -19,7 +19,7 @@
 	"_fill_elevation_deg": "Appoint presque rasant : il touche les murs, peu le sol.",
 	"fill_elevation_deg": 14.0,
 	"_night_fill_lux": "Appoint de nuit à l'opposé de l'astre, sans ombre ni reflet (lux) : il lit les murs à l'ombre.",
-	"night_fill_lux": 5.2,
+	"night_fill_lux": 5.05,
 	"_day_fill_lux": "Même appoint de jour, chaud : le rebond de la cour ensoleillée sur les façades à l'ombre.",
 	"day_fill_lux": 1.8,
 	"_gallery_cd": "Lueurs froides sans reflet, une travée sur deux des galeries, la nuit (cd).",
