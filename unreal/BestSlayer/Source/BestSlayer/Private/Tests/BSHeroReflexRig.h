@@ -86,6 +86,8 @@ namespace BSReflexRig
 		virtual bool IsStaggered() const = 0;
 		virtual bool IsFinisher() const = 0;
 		virtual bool SkillSpent() const = 0;
+		/** La seconde pression de la compétence paie plus tard : une main qui joue bien attend. */
+		virtual bool ShouldWaitSkill() const { return false; }
 		virtual bool UltStarted() const = 0;
 		virtual void FillUlt() = 0;
 		virtual int32 DashCooldown() const = 0;
@@ -355,6 +357,7 @@ namespace BSReflexRig
 		virtual bool IsFinisher() const override { return Kit.IsFinisher(); }
 		virtual bool UltStarted() const override { return Kit.IsUltimateWindup(); }
 		virtual int32 Combo() const override { return Kit.ComboStep(); }
+		virtual bool ShouldWaitSkill() const override { return Kit.HasRecast() && Kit.GetConfig().SweetFrom > 0.f && !Kit.IsEchoRipe(); }
 
 	protected:
 		virtual void Advance() override

@@ -590,6 +590,12 @@ float FBSDemain9Kit::AnchorRatio() const
 	return ReturnLeft > 0.0 && D > 0.f ? FMath::Clamp(static_cast<float>(ReturnLeft) / D, 0.f, 1.f) : -1.f;
 }
 
+bool FBSDemain9Kit::IsEchoRipe() const
+{
+	const float Left = AnchorRatio();
+	return Config.SweetFrom > 0.f && Left >= 0.f && Left <= 1.f - Config.SweetFrom;
+}
+
 bool FBSDemain9Kit::IsMarked(uint64 Id) const
 {
 	for (const FMark& M : Marks)
@@ -1615,7 +1621,9 @@ void FBSDemain9Kit::KitTick(IBSHeroWorld& World)
 	}
 	if (ReturnLeft > 0.0 && !bAnchorHeld)
 	{
+		const bool bWasRipe = IsEchoRipe();
 		ReturnLeft = FMath::Max(ReturnLeft - D9KitDt, 0.0);
+		if (!bWasRipe && IsEchoRipe()) { EmitCue(EBSDemain9Cue::EchoRipe); }
 		if (ReturnLeft <= 0.0)
 		{
 			ClearAnchor();
@@ -1875,7 +1883,7 @@ void FBSDemain9Kit::ReturnToAnchor(IBSHeroWorld& World)
 {
 	const FVector Start = Pos;
 	bAnchorHeld = false;
-	const float Waited = FMath::Clamp(1.f - static_cast<float>(ReturnLeft) / FMath::Max(AnchorDuration(), 0.01f), 0.f, 1.f);
+	const bool bRipe = IsEchoRipe();
 	const FVector Offset = D9FlatOf(Anchor - Start);
 	if (Offset.Size() > 0.001)
 	{
@@ -1900,7 +1908,8 @@ void FBSDemain9Kit::ReturnToAnchor(IBSHeroWorld& World)
 		// L'écho resté au départ frappe à sa place : rentrer tard ne fait plus perdre la foule qu'il quitte
 		Ret.Radius = Config.DepartureRadius;
 		Ret.bDisc = true;
-		KitArea(World, Start, Config.DepartureRadius, Config.DepartureEcho * (0.5f + 0.5f * Waited), TEXT("retour"));
+		Ret.bFinisher = bRipe;
+		KitArea(World, Start, Config.DepartureRadius, Config.DepartureEcho * (bRipe ? Config.SweetMult : Config.EarlyMult), TEXT("retour"));
 	}
 	CutReturn(Start, Finish, 1.f, World);
 }

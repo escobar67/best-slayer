@@ -537,6 +537,8 @@ FName UBSDemain9KitComponent::SoundFor(const FBSDemain9EventData& E) const
 		return Sfx.FindRef(TEXT("impact"));
 	case EBSDemain9Event::OrbReflected:
 		return FName(TEXT("reflect"));
+	case EBSDemain9Event::Cue:
+		return E.Cue == EBSDemain9Cue::EchoRipe ? FName(TEXT("hero.echo_ripe")) : NAME_None;
 	case EBSDemain9Event::DashStart:
 	case EBSDemain9Event::DiveStart:
 		return Sfx.FindRef(TEXT("dash"));

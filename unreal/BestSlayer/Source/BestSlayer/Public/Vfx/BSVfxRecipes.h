@@ -189,6 +189,8 @@ namespace BSVfxRecipes
 	/** Lame de temps et ses échos, de plus en plus pâles. */
 	BESTSLAYER_API void DemainKick(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, int32 Step, bool bFinisher);
 	BESTSLAYER_API void DemainStep(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& To);
+	/** Écho mûr : quatre aiguilles de temps se dressent autour des pieds, à l'endroit où il frappera. */
+	BESTSLAYER_API void DemainEchoRipe(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet);
 	BESTSLAYER_API void DemainEcho(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir, float RadiusCm);
 	BESTSLAYER_API void DemainDive(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, float RadiusCm, bool bOnGround);
 	BESTSLAYER_API void DemainCharge(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, bool bFull);

@@ -590,6 +590,39 @@ BS_TEST(FBSReflexRushTiredTest, "BestSlayer.Reponse.PerceeEssoufflee")
 	BS_PASS;
 }
 
+BS_TEST(FBSReflexRipeEchoTest, "BestSlayer.Reponse.EchoMur")
+{
+	// Demain-9 : l'écho mûrit pendant l'ancre. Rappeler trop tôt, au bon moment, ou l'oublier : le bon moment paie nettement
+	const auto Echo = [](int32 Wait, int32& OutTold)
+	{
+		const auto H = Make(2, true);
+		FBSDemain9Kit& Kit = static_cast<FDemain9&>(*H).Kit;
+		H->bWalks = true;
+		H->Keys.bSkill = true;
+		H->Step();
+		// Au point d'arrivée, hors du chemin du retour : seul l'écho du départ le touche
+		H->AddTarget(H->Pos + FVector(0, 1.9, 0), 0.4f);
+		const double Before = H->Dealt();
+		OutTold = 0;
+		for (int32 T = 0; T < 120; ++T)
+		{
+			H->Keys.bSkill = Wait >= 0 && T == Wait && Kit.HasRecast();
+			const bool bWas = Kit.IsEchoRipe();
+			H->Step();
+			OutTold += !bWas && Kit.IsEchoRipe() ? 1 : 0;
+		}
+		return H->Dealt() - Before;
+	};
+	int32 Told[3] = {};
+	const double Early = Echo(15, Told[0]), Ripe = Echo(62, Told[1]), Lost = Echo(-1, Told[2]);
+	std::printf("  écho : %.0f trop tôt, %.0f mûr, %.0f oublié\n", Early, Ripe, Lost);
+	BS_TRUE("tôt ou oublié : l'écho frappe quand même", Early > 0.0 && Lost > 0.0);
+	BS_TRUE("mûr : au moins une fois et demie", Ripe >= 1.5 * Early && Ripe >= 1.5 * Lost);
+	BS_EQ("rappelée trop tôt : jamais mûr", Told[0], 0);
+	BS_EQ("mûr : annoncé une fois", Told[1] + Told[2], 2);
+	BS_PASS;
+}
+
 BS_TEST(FBSReflexReboundRulesTest, "BestSlayer.Reponse.FrappeAuRebond")
 {
 	for (int32 W = 0; W < HeroCount; ++W)

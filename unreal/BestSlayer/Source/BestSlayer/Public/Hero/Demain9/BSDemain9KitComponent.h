@@ -35,9 +35,9 @@ UENUM(BlueprintType)
 enum class EBSDemain9CueKind : uint8
 {
 	None, TempoCut, HeelRefund, CounterTime, Paradox, ReverseElan, AnchoredDive, AnchoredDiveRefund, DashFollowUp,
-	ChargeFollowUp, EchoMarksReset, ReserveRefill
+	ChargeFollowUp, EchoMarksReset, ReserveRefill, EchoRipe
 };
-static_assert(static_cast<uint8>(EBSDemain9CueKind::ReserveRefill) == static_cast<uint8>(EBSDemain9Cue::ReserveRefill),
+static_assert(static_cast<uint8>(EBSDemain9CueKind::EchoRipe) == static_cast<uint8>(EBSDemain9Cue::EchoRipe),
 	"EBSDemain9CueKind doit suivre l'ordre de EBSDemain9Cue");
 
 /** Couche d'un modificateur de stat (miroir Blueprint de EBSStatLayer, même ordre) : (base + Flat) × (1 + Add) × Mult. */

@@ -166,6 +166,8 @@ enum class EBSDemain9Cue : uint8
 	EchoMarksReset,
 	/** Augment « Temps rendu » : la réserve de Temps volé est remplie. */
 	ReserveRefill,
+	/** L'écho resté au départ est mûr : rappeler maintenant le fait frapper bien plus fort. */
+	EchoRipe,
 };
 
 struct BESTSLAYER_API FBSDemain9EventData
@@ -369,6 +371,8 @@ public:
 	/** Ancre posée : point (m) et ratio 0..1 du temps qui reste ; faux sans ancre. */
 	bool AnchorPoint(FVector& Out) const;
 	float AnchorRatio() const;
+	/** L'écho est mûr : c'est le bon moment du rappel. */
+	bool IsEchoRipe() const;
 	bool IsAnchorHeld() const { return bAnchorHeld; }
 	/** Vrai si la cible porte une marque de l'Aller-retour. */
 	bool IsMarked(uint64 Id) const;

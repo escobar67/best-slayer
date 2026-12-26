@@ -1366,8 +1366,12 @@ void ABSVfxWorld::OnDemain(const FBSDemain9EventInfo& Event)
 		BSVfxRecipes::DemainStep(Sim, Config, Event.From, Event.To);
 		DemainFx.Leap(Sim, Config, Event.From, Event.To);
 		break;
+	case EBSDemain9EventKind::Cue:
+		if (Event.Cue == EBSDemain9CueKind::EchoRipe) { BSVfxRecipes::DemainEchoRipe(Sim, Config, HeroFeet()); }
+		break;
 	case EBSDemain9EventKind::Return: // le déplacement a déjà été montré par Step
 		Sim.TimeShards(Event.To + FVector(0, 0, 90), 8, 4.f, 0.18f, Config.DemainRamp.Body);
+		if (Event.bFinisher) { BSVfxRecipes::DemainEchoRipe(Sim, Config, Event.From); }
 		if (Event.RadiusCm > 0.f)
 		{
 			BSVfxRecipes::DemainDive(Sim, Config, Ground, Event.RadiusCm, true);

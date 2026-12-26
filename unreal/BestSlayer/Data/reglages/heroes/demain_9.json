@@ -10,6 +10,9 @@
     "skill.echo_returns",
     "skill.departure_echo",
     "skill.departure_radius",
+    "skill.sweet_from",
+    "skill.sweet_mult",
+    "skill.early_mult",
     "dash_attack.tire_s",
     "dash_attack.tire_mult",
     "dash_attack.tire_cools",
@@ -38,8 +41,11 @@
     "mark_burst_ratio": 0.5,
     "mark_burst_radius": 3.0,
     "echo_returns": 0.8,
-    "departure_echo": 110,
+    "departure_echo": 36,
     "departure_radius": 2.8,
-    "damage": 34.0
+    "damage": 34.0,
+    "sweet_from": 0.5,
+    "sweet_mult": 2,
+    "early_mult": 0.5
   }
 }

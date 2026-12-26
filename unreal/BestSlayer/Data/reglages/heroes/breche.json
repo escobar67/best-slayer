@@ -38,7 +38,7 @@
     "resonance_max": 5
   },
   "skill": {
-    "damage": 90.0,
+    "damage": 105.0,
     "rupture_ticks": 30,
     "rupture_heat": 3,
     "cooldown": 4.2,
