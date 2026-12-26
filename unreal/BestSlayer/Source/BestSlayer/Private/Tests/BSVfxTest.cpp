@@ -4,6 +4,7 @@
 #include "BSTestMacros.h"
 #include "BSVfxTestData.h"
 #include "Items/BSItemCueFx.h"
+#include "Vfx/BSBrokenGround.h"
 #include "Vfx/BSVfxDanger.h"
 #include "Vfx/BSVfxFeedback.h"
 #include "Vfx/BSDemainFx.h"
@@ -782,6 +783,23 @@ BS_TEST(FBSVfxWaveTest, "BestSlayer.Vfx.Wave.ShowsExactHitBand")
 	BS_TRUE("Bord intérieur dans la bande", Min >= 520.0 - Over && Min < 545.0);
 	BS_TRUE("Front dans la bande", Max <= 680.0 + Over && Max > 655.0);
 	BS_TRUE("La crête reste sautable à l'œil", Top > 20.0 && Top < 110.0);
+	// Effets réduits : la bande est la même, sans pan dressé ni front ardent
+	const auto Hottest = [](const FBSVfxMesh& M) { float A = 0.f; for (const FLinearColor& Tone : M.Colors) { A = FMath::Max(A, Tone.A); } return A; };
+	FBSVfxMesh CalmGlow, CalmDust, CalmSolid, CalmStone;
+	CalmGlow.Stone = &CalmStone;
+	BSBrokenGround::UseCalm(true);
+	Bare.Build(FVector(-900, 0, 400), CalmGlow, CalmDust, CalmSolid);
+	BSBrokenGround::UseCalm(false);
+	double CalmTop = 0.0, CalmMin = 1.0e9, CalmMax = 0.0;
+	for (const FVector& V : CalmStone.Vertices)
+	{
+		const double R = FMath::Sqrt(V.X * V.X + V.Y * V.Y);
+		CalmTop = FMath::Max(CalmTop, V.Z);
+		CalmMin = FMath::Min(CalmMin, R);
+		CalmMax = FMath::Max(CalmMax, R);
+	}
+	BS_TRUE("Effets réduits : pans plus bas, lueur plus douce", CalmTop < 0.75 * Top && CalmTop > 15.0 && Hottest(CalmStone) < 0.75f * Hottest(Stone));
+	BS_TRUE("Effets réduits : la bande qui touche ne change pas", FMath::Abs(CalmMin - Min) < 8.0 && FMath::Abs(CalmMax - Max) < 8.0);
 	S.EndWave(7);
 	BSVfxTestKit::Run(S, 4.f);
 	BS_TRUE("L'onde retombe", S.IsEmpty());

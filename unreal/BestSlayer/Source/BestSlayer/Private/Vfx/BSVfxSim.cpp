@@ -1988,8 +1988,10 @@ void FBSVfxSim::BuildWave(const FBSVfxWave& W, FBSVfxMesh& Glow) const
 	const float Side = W.R1 < 700.f ? 60.f : W.R1 < 1500.f ? 78.f : 108.f;
 	BSBrokenGround::Pieces(Band, Pieces, Waves.Num() > 4 ? Side * 1.4f : Side, FBSVfxWave::SlabOverCm); // plus de quatre ondes à la fois : dalles plus larges, aucune en moins
 	FBSVfxMesh& Rock = Glow.Stone ? *Glow.Stone : Glow;
-	const FLinearColor Hot = Mix(W.Look.Ember, W.Look.Flash, 0.12f);
-	const float Warm = FMath::Clamp(0.42f + 0.1f * W.Look.EmberEnergy, 0.42f, 0.85f);
+	// Effets réduits : la même bande au même endroit, sans pan qui bondit ni front qui flambe
+	const bool bCalm = BSBrokenGround::IsCalm();
+	const FLinearColor Hot = Mix(W.Look.Ember, W.Look.Flash, bCalm ? 0.f : 0.12f);
+	const float Warm = bCalm ? 0.34f : FMath::Clamp(0.42f + 0.1f * W.Look.EmberEnergy, 0.42f, 0.85f);
 	const float Tint = FMath::Lerp(0.03f, 0.6f, BSBrokenGround::Stone().Day);
 	for (const BSBrokenGround::FPiece& Piece : Pieces)
 	{
@@ -2001,7 +2003,7 @@ void FBSVfxSim::BuildWave(const FBSVfxWave& W, FBSVfxMesh& Glow) const
 		// Des pans entiers se dressent, entre eux un remous bas ; partout la bande reste levée, puisqu'elle blesse partout
 		const float Luck = Hash(Piece.Id, 82);
 		const float Pile = FMath::Clamp(Lane, 0.f, 1.f);
-		const float Pan = Luck > 0.8f ? FMath::Lerp(0.8f, 1.45f, Pile) : FMath::Lerp(0.22f, 0.95f, Pile) * FMath::Lerp(0.55f, 1.2f, Luck);
+		const float Pan = bCalm ? FMath::Lerp(0.35f, 0.6f, Luck) : Luck > 0.8f ? FMath::Lerp(0.8f, 1.45f, Pile) : FMath::Lerp(0.22f, 0.95f, Pile) * FMath::Lerp(0.55f, 1.2f, Luck);
 		const float Leap = Across > 0.f ? FMath::Lerp(1.f, 0.72f, Across * Across) : FMath::Lerp(1.f, 0.34f, -Across);
 		const float Rise = FMath::Max(W.CrestCm * W.Look.HeightMult * Power * Pan * Leap, 10.f * Power);
 		const float Turn = (Hash(Piece.Id, 84) - 0.5f) * 130.f;

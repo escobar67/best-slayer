@@ -13,7 +13,9 @@
 #include "Enemies/BSEnemyFx.h"
 #include "Enemies/BSEnemyRules.h"
 #include "Enemies/BSEnemySpecialBrains.h"
+#include "Enemies/BSLateAttack.h"
 #include "Enemies/BSSeparation.h"
+#include "Vfx/BSBrokenGround.h"
 
 namespace BSEnemySpecialsTest
 {
@@ -560,6 +562,46 @@ BS_TEST(FBSConeCostTest, "BestSlayer.Enemies.Fx.SlamConeStaysLight")
 	BS_TRUE("des dalles, pas un voile", Flat > 200);
 	BS_EQ("une rampe régulière ne coûte pas plus que le plat", Ramp, Flat);
 	BS_TRUE("le bord d'un socle non plus", Step <= Flat * 11 / 10);
+	BS_PASS;
+}
+
+BS_TEST(FBSOmenCalmTest, "BestSlayer.Enemies.Fx.EffetsReduitsPourToutesLesAnnonces")
+{
+	const FLinearColor Red(1.f, 0.f, 0.f);
+	/** La pierre de chaque annonce, à deux instants proches, juste avant le coup. */
+	const auto Moves = [&Red](int32 Which)
+	{
+		FBSVfxMesh Rock[2];
+		for (int32 I = 0; I < 2; ++I)
+		{
+			FBSVfxMesh Glow, Dust;
+			Glow.Stone = &Rock[I];
+			const BSEnemyFx::FView View{FVector(-400, 0, 330), 0.4f + 0.05f * static_cast<float>(I), 4.f};
+			const FBSFloorPatch Floor;
+			if (Which == 0) { BSEnemyFx::SlamCone(Glow, Floor, FVector::ZeroVector, FVector(1, 0, 0), 280.f, 50.f, 0.96f, View, Red); }
+			else if (Which == 1) { BSEnemyFx::AttackZone(Glow, FBSAttackZone::Arc(FVector::ZeroVector, FVector(1, 0, 0), 60.f, 330.f, 60.f), Floor, 0.96f, EBSLateKind::LongReap, View, Red); }
+			else if (Which == 2) { BSEnemyFx::AttackZone(Glow, FBSAttackZone::Lane(FVector::ZeroVector, FVector(1, 0, 0), -60.f, 800.f, 115.f), Floor, 0.96f, EBSLateKind::Gust, View, Red); }
+			else if (Which == 3) { BSEnemyFx::AttackZone(Glow, FBSAttackZone::Strip(FVector::ZeroVector, FVector(1, 0, 0), 0.f, 700.f, 35.f), Floor, 0.96f, EBSLateKind::PearlWire, View, Red); }
+			else
+			{
+				FBSFissure Crack = FBSFissure::Make(FBSFissureurTuning(), FVector::ZeroVector, FVector(1, 0, 0));
+				Crack.Age = 0.97f * Crack.Telegraph;
+				BSEnemyFx::Fissure(Glow, Dust, Crack, Floor, 3, View, BSEnemyFx::FFissureLook());
+			}
+		}
+		if (Rock[0].Vertices.Num() == 0 || Rock[0].Vertices.Num() != Rock[1].Vertices.Num()) { return true; }
+		double Most = 0.0;
+		for (int32 I = 0; I < Rock[0].Vertices.Num(); ++I) { Most = FMath::Max(Most, (Rock[0].Vertices[I] - Rock[1].Vertices[I]).Size()); }
+		return Most > 0.01;
+	};
+	for (int32 Which = 0; Which < 5; ++Which)
+	{
+		BSBrokenGround::UseCalm(true);
+		const bool bCalmMoves = Moves(Which);
+		BSBrokenGround::UseCalm(false);
+		BS_FALSE("effets réduits : aucune dalle ne tremble", bCalmMoves);
+		BS_TRUE("sinon elles tremblent juste avant le coup", Moves(Which));
+	}
 	BS_PASS;
 }
 

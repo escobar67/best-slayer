@@ -7,6 +7,7 @@ namespace BSBrokenGroundDetail
 
 	FBSGroundStone Current;
 	FBSGroundCrowd* Crowd = nullptr;
+	bool bAllCalm = false;
 	/** Au-delà, une dalle ciselée ne se distingue plus. */
 	constexpr float CarvedCm = 1600.f;
 
@@ -457,6 +458,8 @@ float BSBrokenGround::RiseAt(const FBSGroundShape& Shape, EBSGroundOrder Order, 
 
 void BSBrokenGround::UseStone(const FBSGroundStone& InStone) { BSBrokenGroundDetail::Current = InStone; }
 const FBSGroundStone& BSBrokenGround::Stone() { return BSBrokenGroundDetail::Current; }
+void BSBrokenGround::UseCalm(bool bOn) { BSBrokenGroundDetail::bAllCalm = bOn; }
+bool BSBrokenGround::IsCalm() { return BSBrokenGroundDetail::bAllCalm; }
 void BSBrokenGround::UseCrowd(FBSGroundCrowd* InCrowd) { BSBrokenGroundDetail::Crowd = InCrowd; }
 
 int32 FBSGroundCrowd::FSeen::Cost(int32 Detail) const
@@ -633,9 +636,11 @@ void BSBrokenGround::Splinter(FBSVfxMesh& Glow, const FVector& At, const FVector
 	}
 }
 
-void BSBrokenGround::Build(const FBSGroundShape& Shape, const FBSGroundLook& Look, const FFloor& Floor, const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow)
+void BSBrokenGround::Build(const FBSGroundShape& Shape, const FBSGroundLook& InLook, const FFloor& Floor, const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow)
 {
 	using namespace BSBrokenGroundDetail;
+	FBSGroundLook Look = InLook;
+	Look.bCalm |= IsCalm();
 	const float Out = Look.Release > 0.f ? 1.f - BSVfxMath::SmoothStep(0.12f, 0.95f, Look.Release) : 1.f;
 	if (Out <= 0.01f || Look.Share <= 0.01f) { return; }
 	TArray<FPiece> All;

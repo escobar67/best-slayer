@@ -83,7 +83,7 @@ struct BESTSLAYER_API FBSGroundLook
 	bool bLiquid = false;
 	/** Le bord seul : il tire ou il prévient, il ne blesse pas. */
 	bool bEdgeOnly = false;
-	/** Photosensible : ni tremblement ni éclat. */
+	/** Photosensible : ni tremblement ni éclat. BSBrokenGround::UseCalm le pose déjà pour toute l'image. */
 	bool bCalm = false;
 };
 
@@ -151,6 +151,9 @@ namespace BSBrokenGround
 	/** Pierre du lieu dessinée par les annonces de cette image (ABSVfxWorld la pose avant de les appeler). */
 	BESTSLAYER_API void UseStone(const FBSGroundStone& InStone);
 	BESTSLAYER_API const FBSGroundStone& Stone();
+	/** Effets réduits (photosensible) : posé une fois par image, il vaut pour toutes les annonces et toutes les ondes. */
+	BESTSLAYER_API void UseCalm(bool bOn);
+	BESTSLAYER_API bool IsCalm();
 	/** Partage de la foule pour les zones qui suivent ; nullptr : le détail ne dépend que de la distance. */
 	BESTSLAYER_API void UseCrowd(FBSGroundCrowd* InCrowd);
 

@@ -484,7 +484,7 @@ namespace BSEnemyFx
 			BSBrokenGround::Build(Lane, Ground, FloorOf(Floor), View.Camera, View.Ref, Glow);
 		}
 
-		const float Flick = 0.88f + 0.12f * FMath::Sin(View.TimeS * 17.f + static_cast<float>(Seed));
+		const float Flick = BSBrokenGround::IsCalm() ? 0.88f : 0.88f + 0.12f * FMath::Sin(View.TimeS * 17.f + static_cast<float>(Seed));
 		for (int32 I = 0; I < Steps; ++I)
 		{
 			const float T0 = static_cast<float>(I) / static_cast<float>(Steps), T1 = static_cast<float>(I + 1) / static_cast<float>(Steps);
@@ -1225,7 +1225,7 @@ namespace BSEnemyFx
 			{
 				continue;
 			}
-			const float Beat = bOpen ? 0.35f + 0.35f * FMath::Sin(View.TimeS * 18.f) : 0.f;
+			const float Beat = !bOpen ? 0.f : BSBrokenGround::IsCalm() ? 0.35f : 0.35f + 0.35f * FMath::Sin(View.TimeS * 18.f);
 			const float Energy = bGone ? FMath::Max(1.6f * Kick, Beat) : 0.42f + 0.25f * Kick;
 			const FLinearColor Low = Lit(Steel, Energy * 0.35f, View.Ref), High = Lit(Steel, Energy, View.Ref);
 			const FVector In0 = Between(A0, C, 0.22f), In1 = Between(A1, C, 0.22f), Out1 = Between(B1, C, 0.22f), Out0 = Between(B0, C, 0.22f);

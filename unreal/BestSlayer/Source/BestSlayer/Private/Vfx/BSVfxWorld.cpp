@@ -1698,6 +1698,7 @@ void ABSVfxWorld::Tick(float DeltaSeconds)
 	FBSGroundStone Stone = Config.GroundStone(BSAaaZoneDecal::PlaceOf(GetWorld()));
 	Stone.Day = BSAaaZoneDecal::IsDay(GetWorld()) ? FMath::Max(Stone.Day, 0.6f) : Stone.Day;
 	BSBrokenGround::UseStone(Stone);
+	BSBrokenGround::UseCalm(Sim.FlashGate && Sim.FlashGate->bPhotosensitive);
 	GroundCrowd.Open(HeroFeet());
 	BSBrokenGround::UseCrowd(&GroundCrowd);
 	Sim.Build(Camera, GlowBuffer, DustBuffer, SolidBuffer, &MarkBuffer);
