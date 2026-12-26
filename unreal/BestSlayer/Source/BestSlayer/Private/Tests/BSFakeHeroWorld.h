@@ -191,7 +191,15 @@ public:
 		return false;
 	}
 	virtual int32 BlockProjectilesInBox(const FVector& OriginFeet, const FVector& Dir, float Width, float HalfThickness) override { return 0; }
-	virtual FVector MoveHero(const FVector& Delta) override { return Delta; }
+	/** Déplacement sec (Aller-retour) : le banc qui laisse marcher son héros (bHeroWalks) donne ses pieds et les relit après. */
+	bool bHeroWalks = false;
+	FVector HeroAt = FVector(0, 0, 0);
+	virtual FVector MoveHero(const FVector& Delta) override
+	{
+		if (!bHeroWalks) { return Delta; }
+		HeroAt = HeroAt + Delta;
+		return HeroAt;
+	}
 	virtual float RandomUnit() override { return 0.5f; }
 
 private:

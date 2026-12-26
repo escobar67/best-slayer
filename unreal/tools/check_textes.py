@@ -39,7 +39,7 @@ SHOWN = {
     "currencies.json": r"\.(label|short|usage)$",
     "enemies.json": r"^elite\..*\.label$",
     "events.json": r"\.(label|sub)$|\.pitches\.",
-    "forge.json": r"\.(desc|label|weapon)$",
+    "forge.json": r"\.(desc|label|toll|weapon)$",
     "foyer.json": r"\.(court|dit|lu|nom|objet|ouvrage|texte|titre)$",
     "heroes": r"^combo_help\..*\.effect$|^role$|^(?!look|attach|entrance|cape|vfx|animation|orbit).*\bname$|\.release_name$",
     "hud.json": r"^sound_captions\..*\.text$",

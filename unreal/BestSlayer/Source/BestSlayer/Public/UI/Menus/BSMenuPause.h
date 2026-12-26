@@ -50,6 +50,9 @@ struct FBSMenuNote
 	FBSMenuColor Color;
 	/** Image peinte, relative à assets/ui ; vide : une barre de couleur. */
 	FString Emblem = FString();
+	/** Forge : ce que c'est (« Mutation »), et ce que ça coûte jusqu'à la fin de la partie. */
+	FString Kind = FString();
+	FString Toll = FString();
 };
 
 /** État de la partie au moment de la pause. Une valeur négative n'est pas connue du jeu : elle ne s'affiche pas. */
@@ -65,6 +68,8 @@ struct FBSMenuRun
 	/** Trois au plus ; vide : la vie prend tout le bandeau. */
 	TArray<FBSMenuStat> Headline;
 	TArray<FBSMenuNote> Forms;
+	/** Mutations, braises et dettes de la forge : à lire, rien ne s'y achète. */
+	TArray<FBSMenuNote> Forge;
 	TArray<FBSMenuNote> Mutators;
 	int32 Kills = -1;
 	int64 Gold = -1;
@@ -144,6 +149,7 @@ private:
 		FString Effect;
 		FString Emblem;
 		FString Kind;
+		FString Toll;
 		FBSMenuColor Tint;
 		int32 Count = 1;
 		int32 Row = 0;

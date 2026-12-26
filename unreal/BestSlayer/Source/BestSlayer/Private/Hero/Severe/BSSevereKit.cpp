@@ -389,6 +389,7 @@ void FBSSevereKit::KitTick(float Dt)
 	KitClock += Dt;
 	Crescents.SetBody(Feet, BodyYaw);
 	Crescents.Tick(Dt, *World, *this);
+	WatchEdge(Dt);
 	TickPyres();
 	TickSevereCombos();
 	Bolts.Tick(Dt, *World, *this);
@@ -526,7 +527,9 @@ void FBSSevereKit::StartAttack()
 	Runner.CloseCombo();
 	bAttacking = true;
 	bComboHitLive = true;
-	Runner.Start(BSCombatMath::ScaledPhases(Config.PhasesFor(Step), Stats.GetOr(TEXT("attack_speed_mult"), 1.f)));
+	const float Haste = Stats.GetOr(TEXT("attack_speed_mult"), 1.f);
+	Crescents.SetHaste(Haste);
+	Runner.Start(BSCombatMath::ScaledPhases(Config.PhasesFor(Step), Haste));
 	Body.Reflex.SwingStarted(IsFinisher());
 	const float Yaw = bHasSwingYaw ? SwingYaw : AimYaw;
 	AttackDirection = BSHitGeometry::DirFromYaw(Yaw);
@@ -640,6 +643,7 @@ void FBSSevereKit::OnCrescentHit(uint64 Enemy, int32 Step, const FVector& Origin
 		return;
 	}
 	Hit.Damage = Config.ComboDamage[Step] * CrescentFactor[FMath::Clamp(Step, 0, 2)] + (Step == 2 ? Crescents.FinisherBonus() : 0.f);
+	if (Step == 2 && Crescents.IsOnEdge()) { Hit.Damage *= 1.f + Config.EdgeBonus; }
 	Hit.Knockback = Config.ComboKnockback[Step];
 	Hit.Tag = Step == 2 ? TEXT("finisher") : TEXT("combo");
 	Hit.Blow = CrescentSwing[FMath::Clamp(Step, 0, 2)]; // celui du lancer, pas du coup en cours : le croissant vole encore
@@ -656,6 +660,23 @@ void FBSSevereKit::OnCrescentHit(uint64 Enemy, int32 Step, const FVector& Origin
 		Feel(Enemy, Step != 2 ? TEXT("projectile") : bCrescentTemper ? TEXT("temper") : TEXT("heavy"), R.bCrit);
 		Sound(Config.Sounds.Impact, EnemyFeet);
 	}
+}
+
+void FBSSevereKit::WatchEdge(float Dt)
+{
+	// L'ennemi visé est à la distance où les croissants s'écartent : ils s'allument, le joueur n'a rien à lire
+	float Want = 0.f;
+	if (Config.EdgeTo > Config.EdgeFrom && !IsCasting() && !Body.IsDead())
+	{
+		TArray<uint64> Seen;
+		World->QueryWedge(Feet, BSHitGeometry::DirFromYaw(AimYaw), Config.EdgeTo, FBSSevereConstants::EdgeHalfAngleDeg, Seen);
+		for (const uint64 Enemy : Seen)
+		{
+			FVector At;
+			if (World->TargetFeet(Enemy, At) && FVector(At.X - Feet.X, At.Y - Feet.Y, 0.0).Size() >= Config.EdgeFrom) { Want = 1.f; }
+		}
+	}
+	EdgeLit += FMath::Clamp(Want - EdgeLit, -Dt * FBSSevereConstants::EdgeFadeSpeed, Dt * FBSSevereConstants::EdgeFadeSpeed);
 }
 
 void FBSSevereKit::OnCrescentSplit(const FVector& Center)
@@ -735,6 +756,7 @@ void FBSSevereKit::StartDashAttack()
 	BodyYaw = BSHitGeometry::YawFromDir(AttackDirection);
 	StrikeTicksLeft = Config.DashAttackStrikeTicks;
 	StrikeRecover = 0;
+	StrikeDamage = Config.DashAttackDamage * Body.Reflex.RushYield();
 	StrikeHits.Reset();
 	Body.Reflex.RushStarted();
 	Sound(TEXT("severe_glisse"), Feet);
@@ -765,7 +787,7 @@ void FBSSevereKit::ProcessStrike()
 		}
 		StrikeHits.Add(Enemy);
 		FBSKitHit Hit;
-		Hit.Damage = Config.DashAttackDamage;
+		Hit.Damage = StrikeDamage;
 		Hit.Knockback = Config.DashAttackKnockback;
 		Hit.From = Feet - AttackDirection;
 		Hit.Tag = TEXT("dash_attack");
@@ -775,7 +797,7 @@ void FBSSevereKit::ProcessStrike()
 		bAnyCrit = bAnyCrit || R.bCrit;
 		if (R.Final > 0)
 		{
-			OnDashHit(Enemy);
+			if (!Body.Reflex.IsRushWeak()) { OnDashHit(Enemy); } // essoufflée, la Comète ne pose rien
 			Landed.Add(Enemy);
 		}
 	}
@@ -793,7 +815,7 @@ void FBSSevereKit::ProcessStrike()
 	}
 	if (StrikeTicksLeft <= 0)
 	{
-		StrikeRecover = Config.DashAttackRecoverTicks;
+		StrikeRecover = Config.DashAttackRecoverTicks + Body.Reflex.WeakRecover();
 		const FVector Exit = AttackDirection * (Config.Body.MoveSpeed * FBSSevereConstants::StrikeExitSpeedFactor);
 		Velocity.X = Exit.X;
 		Velocity.Y = Exit.Y;

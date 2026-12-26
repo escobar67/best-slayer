@@ -440,6 +440,7 @@ void ABSTutorialStage::HandleDemain9Move(const FBSDemain9EventInfo& Event)
 	if (Event.Kind == EBSDemain9EventKind::SwingStart) { NoteSwing(Event.Step, Event.bFinisher); }
 	if (Event.Kind != EBSDemain9EventKind::Cue) { return; }
 	if (Event.Cue == EBSDemain9CueKind::DashFollowUp) { ShowCombo(TEXT("dash_followup")); }
+	else if (Event.Cue == EBSDemain9CueKind::EchoRipe) { ShowCombo(TEXT("echo_ripe")); }
 	else if (Event.Cue == EBSDemain9CueKind::ChargeFollowUp) { ShowCombo(TEXT("charge_followup")); }
 }
 

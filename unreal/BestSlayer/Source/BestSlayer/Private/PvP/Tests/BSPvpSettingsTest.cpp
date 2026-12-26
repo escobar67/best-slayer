@@ -93,7 +93,10 @@ BS_TEST(FBSPvpDuelBalanceTest, "BestSlayer.PvP.DuelEquilibre")
 {
 	using namespace BSPvpSettingsKit;
 	const FBSPvpCombatConfig Was = BSPvpTestData::Combat();
-	const FBSPvpCombatConfig Now = BSPvpConfig::LoadCombat(BSPvpTestData::TunedPvp());
+	FBSPvpCombatConfig Now = BSPvpConfig::LoadCombat(BSPvpTestData::TunedPvp());
+	// Les règles seules : kits et correctifs de Godot des deux côtés. Les correctifs d'Unreal : BestSlayer.PvP.DuelQuatreHeros
+	Now.HeroDamageDealt = Was.HeroDamageDealt;
+	Now.HeroDamageTaken = Was.HeroDamageTaken;
 	const FBSPvpMatchConfig M = BSPvpTestData::Match();
 	FBuild Mid;
 	Mid.Power = 0.5f; Mid.Cadence = 1.35f; Mid.Skill = 1.6f; Mid.Cooldown = 0.75f; Mid.Health = 80.f; Mid.Armor = 40.f; Mid.Crit = 0.15f;
@@ -112,10 +115,50 @@ BS_TEST(FBSPvpDuelBalanceTest, "BestSlayer.PvP.DuelEquilibre")
 		BS_TRUE("un duel dure entre 6 et 16 s", KillNow > 6.f && KillNow < 16.f);
 	}
 	BS_TRUE("son avance varie moins du début à la fin", High[1] / Low[1] < High[0] / Low[0]);
-	const float FixWas = BSPvpFindNamed(Was.HeroDamageTaken, TEXT("breche"), 1.f);
-	const float FixNow = BSPvpFindNamed(Now.HeroDamageTaken, TEXT("breche"), 1.f);
-	BS_NEAR("dégâts subis : le correctif de Godot, tel quel", FixNow, FixWas, 1e-6);
-	BS_NEAR("dégâts infligés aussi", BSPvpFindNamed(Now.HeroDamageDealt, TEXT("breche"), 1.f), BSPvpFindNamed(Was.HeroDamageDealt, TEXT("breche"), 1.f), 1e-6);
+	BS_PASS;
+}
+
+BS_TEST(FBSPvpFourDuelTest, "BestSlayer.PvP.DuelQuatreHeros")
+{
+	// Les quatre kits d'Unreal en duel : des correctifs discrets, et un écart qui se referme (M11)
+	using namespace BSPvpSettingsKit;
+	const FBSPvpCombatConfig Now = BSPvpConfig::LoadCombat(BSPvpTestData::TunedPvp());
+	FBSPvpCombatConfig Was = Now;
+	Was.HeroDamageDealt = BSPvpTestData::Combat().HeroDamageDealt;
+	Was.HeroDamageTaken = BSPvpTestData::Combat().HeroDamageTaken;
+	const FBSPvpMatchConfig M = BSPvpTestData::Match();
+	FBuild Mid;
+	Mid.Power = 0.5f; Mid.Cadence = 1.35f; Mid.Skill = 1.6f; Mid.Cooldown = 0.75f; Mid.Health = 80.f; Mid.Armor = 40.f; Mid.Crit = 0.15f;
+	FBuild Late;
+	Late.Power = 0.9f; Late.Cadence = 1.7f; Late.Skill = 2.3f; Late.Cooldown = 0.55f; Late.Health = 160.f; Late.Armor = 80.f; Late.Crit = 0.3f;
+	const FBuild Stages[] = {FBuild(), Mid, Late};
+	float Low[2] = {99.f, 99.f}, High[2] = {0.f, 0.f};
+	for (const char* Id : {"fantassin", "breche", "severe", "demain_9"})
+	{
+		const FString Name(Id);
+		const float Dealt = BSPvpFindNamed(Now.HeroDamageDealt, Name, 1.f), Taken = BSPvpFindNamed(Now.HeroDamageTaken, Name, 1.f);
+		BS_TRUE("correctif de dégâts infligés entre 0,85 et 1,25", Dealt > 0.849f && Dealt < 1.251f);
+		BS_TRUE("correctif de dégâts subis entre 0,9 et 1,25", Taken > 0.899f && Taken < 1.251f);
+		float Lead[2] = {1.f, 1.f}, Walked = 1.f;
+		for (const FBuild& S : Stages)
+		{
+			Lead[0] *= LeadOf(Id, S, Was, M, true);
+			Lead[1] *= LeadOf(Id, S, Now, M, true);
+			Walked *= LeadOf(Id, S, Now, M, true, true);
+		}
+		for (int32 K = 0; K < 2; ++K)
+		{
+			Lead[K] = FMath::Pow(Lead[K], 1.f / 3.f);
+			Low[K] = FMath::Min(Low[K], Lead[K]);
+			High[K] = FMath::Max(High[K], Lead[K]);
+		}
+		Walked = FMath::Pow(Walked, 1.f / 3.f);
+		std::printf("        %-10s inflige x%.2f, subit x%.2f : avance au contact x%.2f -> x%.2f ; approche comptée x%.2f\n", Id, Dealt, Taken, Lead[0], Lead[1], Walked);
+		// Borne choisie : approche comptée, personne ne prend plus de 30 % d'avance ni de retard
+		BS_TRUE("approche comptée, une avance de 1,3 au plus", Walked <= 1.3f && Walked >= 1.f / 1.3f);
+	}
+	BS_TRUE("l'écart entre le meilleur et le moins bon duelliste baisse d'un tiers", High[1] / Low[1] < 0.67f * High[0] / Low[0]);
+	BS_TRUE("aucun héros n'est écrasé", Low[1] > 0.75f && High[1] < 1.5f);
 	BS_PASS;
 }
 #endif

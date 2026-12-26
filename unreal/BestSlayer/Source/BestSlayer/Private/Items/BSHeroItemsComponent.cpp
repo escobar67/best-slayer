@@ -19,6 +19,7 @@
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
 #include "Items/BSItemCueFx.h"
+#include "Match/BSMatchDirector.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Vfx/BSVfxRecipes.h"
 #include "Vfx/BSVfxWorld.h"
@@ -482,6 +483,16 @@ float UBSHeroItemsComponent::HeroArmor() const
 	if (const UBSBrecheComponent* B = Breche.Get()) { return B->GetKit().GetBody().GetArmor(); }
 	const UBSHeroCombatComponent* F = Fantassin.Get();
 	return F ? F->GetCombat().GetConfig().Armor : 0.f;
+}
+
+int32 UBSHeroItemsComponent::ItemWave() const
+{
+	if (!Match.IsValid() && GetWorld())
+	{
+		for (TActorIterator<ABSMatchDirector> It(GetWorld()); It; ++It) { Match = *It; break; }
+	}
+	const ABSMatchDirector* D = Match.Get();
+	return D && D->IsRunning() ? D->GetRun().GetFlow().GetWave() : 0;
 }
 
 float UBSHeroItemsComponent::DamageStat() const

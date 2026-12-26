@@ -166,6 +166,8 @@ enum class EBSDemain9Cue : uint8
 	EchoMarksReset,
 	/** Augment « Temps rendu » : la réserve de Temps volé est remplie. */
 	ReserveRefill,
+	/** L'écho resté au départ est mûr : rappeler maintenant le fait frapper bien plus fort. */
+	EchoRipe,
 };
 
 struct BESTSLAYER_API FBSDemain9EventData
@@ -369,6 +371,8 @@ public:
 	/** Ancre posée : point (m) et ratio 0..1 du temps qui reste ; faux sans ancre. */
 	bool AnchorPoint(FVector& Out) const;
 	float AnchorRatio() const;
+	/** L'écho est mûr : c'est le bon moment du rappel. */
+	bool IsEchoRipe() const;
 	bool IsAnchorHeld() const { return bAnchorHeld; }
 	/** Vrai si la cible porte une marque de l'Aller-retour. */
 	bool IsMarked(uint64 Id) const;
@@ -486,12 +490,18 @@ private:
 	void UseSkill(const FBSDemain9Input& In, IBSHeroWorld& World);
 	void KitUseSkill(const FVector& Direction, IBSHeroWorld& World);
 	void ReturnToAnchor(IBSHeroWorld& World);
+	/** Le retour coupe de Start à Finish : dégâts, marques récoltées, remboursements. */
+	void CutReturn(const FVector& Start, const FVector& Finish, float Share, IBSHeroWorld& World);
+	/** Bout de l'aller : d'où part l'écho laissé seul (FBSDemain9Config::EchoReturns). */
+	FVector OutboundEnd = FVector(0, 0, 0);
 	void StepBy(const FVector& Offset, IBSHeroWorld& World);
 	void MarkOutbound(const FVector& Start, const FVector& Finish, IBSHeroWorld& World);
 	void Mark(uint64 Id, float Duration, IBSHeroWorld& World);
 	void ClearAnchor();
 	/** Retire la marque I et le signale. */
 	void ClearMark(int32 I, bool bConsumed);
+	/** Chaque marque récoltée par le retour éclate sur ses voisins (FBSDemain9Config::MarkBurstRatio). */
+	void BurstMarks(const TArray<uint64>& Harvested, IBSHeroWorld& World);
 	FBSKitHitResult KitHit(IBSHeroWorld& World, uint64 Id, float Damage, const FVector& Origin, const FString& Tag);
 	/** Ressenti d'un appui ou d'un écho de l'ultime : petite secousse sans gel, ou palier « ultimate » pour le coup final. */
 	void UltimateFeel(bool bFinal, const TArray<uint64>& Touched);

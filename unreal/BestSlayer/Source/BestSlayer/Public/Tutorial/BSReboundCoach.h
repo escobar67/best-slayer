@@ -25,6 +25,7 @@ public:
 			bFound = true;
 			return TEXT("rebound_temper");
 		case EBSHeroReflexKind::HeatLost: return TEXT("rebound_lost");
+		case EBSHeroReflexKind::RushTired: return TEXT("rush_tired");
 		default: return FString();
 		}
 	}

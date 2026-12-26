@@ -13,13 +13,19 @@
 #include "Hero/Demain9/BSDemain9Kit.h"
 #include "Hero/Severe/BSSevereKit.h"
 #include "Net/BSNetInput.h"
+#include <map>
 #include <memory>
+#include <string>
 
 namespace BSReflexRig
 {
-	inline FBSFlatJson File(const char* Name, bool bTuned)
+	/** Un fichier de réglages, lu une seule fois : le banc construit des milliers de héros. */
+	inline const FBSFlatJson& File(const char* Name, bool bTuned)
 	{
-		FBSFlatJson Out;
+		static std::map<std::string, FBSFlatJson> Known[2];
+		const auto It = Known[bTuned ? 1 : 0].find(Name);
+		if (It != Known[bTuned ? 1 : 0].end()) { return It->second; }
+		FBSFlatJson& Out = Known[bTuned ? 1 : 0][Name];
 		if (bTuned)
 		{
 			for (const auto& E : BSTunedJsonFixture::Files().at(Name))
@@ -54,6 +60,10 @@ namespace BSReflexRig
 		FKeys Keys;
 		bool bHeld = false;
 		FVector MoveDir = FVector(0, 0, 0);
+		/** Visée à plat, en degrés ; 0 : vers +X. */
+		float AimDeg = 0.f;
+		/** L'Aller-retour déplace vraiment le héros ; faux : le test le remet à zéro à chaque image. */
+		bool bWalks = false;
 		FVector Pos = FVector(0, 0, 0);
 		FVector Vel = FVector(0, 0, 0);
 		bool bGrounded = true;
@@ -80,6 +90,8 @@ namespace BSReflexRig
 		virtual bool IsStaggered() const = 0;
 		virtual bool IsFinisher() const = 0;
 		virtual bool SkillSpent() const = 0;
+		/** La seconde pression de la compétence paie plus tard : une main qui joue bien attend. */
+		virtual bool ShouldWaitSkill() const { return false; }
 		virtual bool UltStarted() const = 0;
 		virtual void FillUlt() = 0;
 		virtual int32 DashCooldown() const = 0;
@@ -88,7 +100,12 @@ namespace BSReflexRig
 		virtual bool Hurt(float Damage) = 0;
 		virtual uint64 AddTarget(const FVector& At, float Radius) = 0;
 		virtual void MoveTarget(uint64 Target, double X) = 0;
+		virtual void PlaceTarget(uint64 Target, const FVector& Feet) = 0;
 		virtual double Dealt() const = 0;
+		/** Dégâts du combo et des ruées, puis ceux de la compétence et de l'ultime. */
+		virtual void Split(double& OutMelee, double& OutSkill) const = 0;
+		/** Dégâts par étiquette de coup, pour savoir d'où vient la puissance. */
+		virtual std::map<std::string, double> ByTag() const = 0;
 		virtual int32 HitsTagged(const char* Tag) const = 0;
 		/** Numéro de frappe et cible de chaque touche du combo ou de la ruée (FBSKitHit::Blow), dans l'ordre. */
 		struct FBlowHit { int32 Blow = 0; uint64 Target = 0; };
@@ -129,8 +146,8 @@ namespace BSReflexRig
 				OutPart = FMath::Max((WallX - From.X) / (To.X - From.X), 0.0);
 				return true;
 			};
-			const auto Measure = [&](float Free) { return BSHeroStepRule::Clip(Pos, FVector(1, 0, 0), Free, BodyRadius, Hazards, Scenery); };
-			Asked = Measure(BSHitGeometry::StepRoom(Pos, FVector(1, 0, 0), Points, Radii, C.StepConeDeg, C.StepSeekM, C.StepGapM));
+			const auto Measure = [&](float Free) { return BSHeroStepRule::Clip(Pos, BSHitGeometry::DirFromYaw(AimDeg), Free, BodyRadius, Hazards, Scenery); };
+			Asked = Measure(BSHitGeometry::StepRoom(Pos, BSHitGeometry::DirFromYaw(AimDeg), Points, Radii, C.StepConeDeg, C.StepSeekM, C.StepGapM));
 			if (bSends)
 			{
 				FBSNetInputFrame Frame;
@@ -159,6 +176,7 @@ namespace BSReflexRig
 			In.bGrounded = bGrounded;
 			In.Position = Pos;
 			In.Velocity = Vel;
+			In.AimYawDeg = AimDeg;
 		}
 		template <typename TWorld>
 		static double SumOf(const TWorld& World)
@@ -166,6 +184,18 @@ namespace BSReflexRig
 			double Sum = 0.0;
 			for (const auto& L : World.Log) { Sum += L.Hit.Damage; }
 			return Sum;
+		}
+		template <typename TWorld>
+		static std::map<std::string, double> TagsOf(const TWorld& World)
+		{
+			std::map<std::string, double> Out;
+			for (const auto& L : World.Log) { Out[std::string(*L.Hit.Tag)] += L.Hit.Damage; }
+			return Out;
+		}
+		template <typename TWorld>
+		static void SplitOf(const TWorld& World, double& OutMelee, double& OutSkill)
+		{
+			for (const auto& L : World.Log) { (L.Hit.bSkill ? OutSkill : OutMelee) += L.Hit.Damage; }
 		}
 		template <typename TWorld>
 		static TArray<FBlowHit> BlowsOf(const TWorld& World)
@@ -201,8 +231,8 @@ namespace BSReflexRig
 		explicit FFantassin(bool bInTuned) : FHero("fantassin", bInTuned)
 		{
 			FBSCombatConfig C = BSCombatTestUtil::FantassinConfig();
-			const FBSFlatJson Hero = File("heroes/fantassin.json", bTuned);
-			const FBSFlatJson Controller = File("hero_controller.json", bTuned);
+			const FBSFlatJson& Hero = File("heroes/fantassin.json", bTuned);
+			const FBSFlatJson& Controller = File("hero_controller.json", bTuned);
 			for (int32 I = 0; I < 3; ++I) { C.ComboDamage[I] = Hero.NumberOr(FString("attack.combo_damage.") + std::to_string(I).c_str(), 0.f); }
 			C.HitstopHitMs = Feedback.IntOr("hitstop_ms.hit", 0);
 			C.HitstopHeavyMs = Feedback.IntOr("hitstop_ms.heavy", 0);
@@ -212,10 +242,15 @@ namespace BSReflexRig
 			C.HitstopTemperMs = Feedback.IntOr("hitstop_ms.temper", C.HitstopFinisherMs);
 			C.Reflex.Read([&](const TCHAR* Path, float D) { return Controller.NumberOr(Path, D); }, [&](const TCHAR* Path, float D) { return Hero.NumberOr(Path, D); });
 			Combat.Configure(C);
-			FBSFantassinConfig K;
-			TArray<FString> Errors;
-			FBSFantassinConfig::Load(Hero, Feedback, File("loot_items.json", bTuned), K, Errors);
-			Kit.Configure(K);
+			static const auto Read = [](bool bT)
+			{
+				FBSFantassinConfig Out;
+				TArray<FString> Errors;
+				FBSFantassinConfig::Load(File("heroes/fantassin.json", bT), File("feedback.json", bT), File("loot_items.json", bT), Out, Errors);
+				return Out;
+			};
+			static const FBSFantassinConfig Before = Read(false), After = Read(true);
+			Kit.Configure(bTuned ? After : Before);
 		}
 		virtual FBSHeroReflex& Reflex() override { return Combat.GetReflex(); }
 		virtual bool IsAttacking() const override { return Combat.IsAttacking(); }
@@ -232,7 +267,10 @@ namespace BSReflexRig
 		virtual bool Hurt(float Damage) override { return Combat.ReceiveHit(Blow(Pos, Damage)).Taken > 0; }
 		virtual uint64 AddTarget(const FVector& At, float Radius) override { const uint64 T = World.AddTarget(At, 1e9f); World.Find(T)->Radius = Radius; return T; }
 		virtual void MoveTarget(uint64 Target, double X) override { World.Find(Target)->Feet.X = X; }
+		virtual void PlaceTarget(uint64 Target, const FVector& Feet) override { World.Find(Target)->Feet = Feet; }
 		virtual double Dealt() const override { return SumOf(World); }
+		virtual void Split(double& OutMelee, double& OutSkill) const override { SplitOf(World, OutMelee, OutSkill); }
+		virtual std::map<std::string, double> ByTag() const override { return TagsOf(World); }
 		virtual int32 HitsTagged(const char* Tag) const override { return World.CountTag(Tag); }
 		virtual TArray<FBlowHit> Blows() const override { return BlowsOf(World); }
 
@@ -304,7 +342,10 @@ namespace BSReflexRig
 		virtual bool Hurt(float Damage) override { return Kit.ReceiveHit(Blow(Pos, Damage)).Taken > 0; }
 		virtual uint64 AddTarget(const FVector& At, float Radius) override { const uint64 T = World.AddTarget(At, 1e9f); World.Find(T)->Radius = Radius; return T; }
 		virtual void MoveTarget(uint64 Target, double X) override { World.Find(Target)->Feet.X = X; }
+		virtual void PlaceTarget(uint64 Target, const FVector& Feet) override { World.Find(Target)->Feet = Feet; }
 		virtual double Dealt() const override { return SumOf(World); }
+		virtual void Split(double& OutMelee, double& OutSkill) const override { SplitOf(World, OutMelee, OutSkill); }
+		virtual std::map<std::string, double> ByTag() const override { return TagsOf(World); }
 		virtual int32 HitsTagged(const char* Tag) const override { return World.CountTag(Tag); }
 		virtual TArray<FBlowHit> Blows() const override { return BlowsOf(World); }
 	};
@@ -314,17 +355,24 @@ namespace BSReflexRig
 	public:
 		explicit FDemain9(bool bInTuned) : TRoster("demain_9", bInTuned)
 		{
-			FBSDemain9Config C;
-			TArray<FString> Errors;
-			Kit.Stats.LoadCatalog(File("stats.json", bTuned));
-			FBSDemain9Config::Load(File("heroes/demain_9.json", bTuned), File("hero_controller.json", bTuned), Feedback, File("loot_items.json", bTuned), C, Errors);
-			Kit.Configure(C);
+			static const auto Read = [](bool bT)
+			{
+				std::pair<FBSDemain9Config, FBSHeroStats> Out;
+				TArray<FString> Errors;
+				Out.second.LoadCatalog(File("stats.json", bT));
+				FBSDemain9Config::Load(File("heroes/demain_9.json", bT), File("hero_controller.json", bT), File("feedback.json", bT), File("loot_items.json", bT), Out.first, Errors);
+				return Out;
+			};
+			static const auto Before = Read(false), After = Read(true);
+			Kit.Stats = (bTuned ? After : Before).second;
+			Kit.Configure((bTuned ? After : Before).first);
 		}
 		virtual bool IsLunging() const override { return Kit.IsLunging(); }
 		virtual bool IsInvulnerable() const override { return Kit.IsInvulnerable(); }
 		virtual bool IsFinisher() const override { return Kit.IsFinisher(); }
 		virtual bool UltStarted() const override { return Kit.IsUltimateWindup(); }
 		virtual int32 Combo() const override { return Kit.ComboStep(); }
+		virtual bool ShouldWaitSkill() const override { return Kit.HasRecast() && Kit.GetConfig().SweetFrom > 0.f && !Kit.IsEchoRipe(); }
 
 	protected:
 		virtual void Advance() override
@@ -334,7 +382,10 @@ namespace BSReflexRig
 			In.bSkillPressed = Keys.bSkill;
 			In.bUltimatePressed = Keys.bUlt;
 			In.StepRoomM = Room(World);
+			World.bHeroWalks = bWalks;
+			World.HeroAt = Pos;
 			Kit.Tick(In, World);
+			if (bWalks) { Pos = World.HeroAt; }
 			if (Kit.GetFeedback().HitstopMs > 0) { Freezes.Add(Kit.GetFeedback().HitstopMs); }
 			const FBSDemain9Move& M = Kit.GetMove();
 			if (M.bTeleport) { Pos = M.TeleportTo; }
@@ -347,13 +398,16 @@ namespace BSReflexRig
 	public:
 		explicit FSevere(bool bInTuned) : TRoster("severe", bInTuned)
 		{
-			FBSSevereConfig C;
-			FBSHeroStats Catalog;
-			TArray<FString> Errors;
-			const FBSFlatJson StatsJson = File("stats.json", bTuned);
-			Catalog.LoadCatalog(StatsJson);
-			FBSSevereConfig::Load(File("heroes/severe.json", bTuned), File("hero_controller.json", bTuned), Feedback, StatsJson, File("loot_items.json", bTuned), C, Errors);
-			Kit.Configure(C, Catalog);
+			static const auto Read = [](bool bT)
+			{
+				std::pair<FBSSevereConfig, FBSHeroStats> Out;
+				TArray<FString> Errors;
+				Out.second.LoadCatalog(File("stats.json", bT));
+				FBSSevereConfig::Load(File("heroes/severe.json", bT), File("hero_controller.json", bT), File("feedback.json", bT), File("stats.json", bT), File("loot_items.json", bT), Out.first, Errors);
+				return Out;
+			};
+			static const auto Before = Read(false), After = Read(true);
+			Kit.Configure((bTuned ? After : Before).first, (bTuned ? After : Before).second);
 		}
 		virtual bool IsLunging() const override { return Kit.IsLunging(); }
 		virtual bool IsInvulnerable() const override { return Kit.IsInvulnerable(); }
@@ -383,10 +437,15 @@ namespace BSReflexRig
 	public:
 		explicit FBreche(bool bInTuned) : TRoster("breche", bInTuned)
 		{
-			FBSBrecheConfig C;
-			TArray<FString> Errors;
-			FBSBrecheConfig::Parse(File("heroes/breche.json", bTuned), File("hero_controller.json", bTuned), Feedback, File("loot_items.json", bTuned), C, Errors);
-			Kit.Configure(C, File("stats.json", bTuned), &World);
+			static const auto Read = [](bool bT)
+			{
+				FBSBrecheConfig Out;
+				TArray<FString> Errors;
+				FBSBrecheConfig::Parse(File("heroes/breche.json", bT), File("hero_controller.json", bT), File("feedback.json", bT), File("loot_items.json", bT), Out, Errors);
+				return Out;
+			};
+			static const FBSBrecheConfig Before = Read(false), After = Read(true);
+			Kit.Configure(bTuned ? After : Before, File("stats.json", bTuned), &World);
 		}
 		virtual bool IsLunging() const override { return false; } // sa ruée est un bélier : pas de percée
 		virtual bool IsInvulnerable() const override { return Kit.GetBody().IsInvulnerable(); }

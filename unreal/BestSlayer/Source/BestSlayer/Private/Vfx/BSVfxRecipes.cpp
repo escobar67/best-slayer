@@ -2399,7 +2399,7 @@ namespace BSVfxRecipes
 		if (Cfg.SevereHeavy.Ultimate > 0.f) { SevereCrownWave(Sim, Cfg, Ground, F, ReachCm, HalfAngleDeg, WaveS, Force); }
 	}
 
-	void SevereCrescent(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, int32 Key, const FVector& At, const FVector& Heading, float Size, bool bFlying, bool bBurning, float TimeS)
+	void SevereCrescent(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, int32 Key, const FVector& At, const FVector& Heading, float Size, bool bFlying, bool bBurning, float TimeS, float Edge)
 	{
 		const FBSVfxSheet& S = Cfg.Severe;
 		FBSVfxBlade B;
@@ -2426,6 +2426,12 @@ namespace BSVfxRecipes
 			B.Center = At - F * (Radius * 0.6f);
 			B.WidthCm *= 0.6f;
 			B.Energy *= 0.7f;
+			if (Edge >= 0.f)
+			{
+				// Ennemi à la bonne distance : le seul tranchant s'allume, un filet, sans le feu de la charge
+				B.WidthCm *= 0.45f;
+				B.Energy *= 1.6f * Edge;
+			}
 		}
 		B.Seed = Key;
 		Sim.Hold(B);
@@ -3103,6 +3109,17 @@ namespace BSVfxRecipes
 			DemainLance(Sim, Cfg, To + Off, F * -1.0, FMath::Min(Dist, S.N(TEXT("aaa.step.lance_max")) * CmPerM), 0.09f, S.N(TEXT("aaa.step.lance_life_s")), 0.8f);
 		}
 		Sim.TimeShards(To + UpZ * 90.0, 5, 3.f, 0.2f, Cfg.DemainRamp.Body);
+	}
+
+	void DemainEchoRipe(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet)
+	{
+		for (int32 I = 0; I < 4; ++I)
+		{
+			const FVector D = Yaw(FVector(1, 0, 0), 45.f + 90.f * static_cast<float>(I));
+			DemainLance(Sim, Cfg, Feet + D * 95.0 + UpZ * 15.0, UpZ, 85.f, 0.1f, 0.3f, 1.1f);
+		}
+		Sim.TimeShards(Feet + UpZ * 110.0, 7, 3.f, 0.25f, Cfg.DemainRamp.Body);
+		Light(Sim, Feet + UpZ * 100.0, Cfg.DemainRamp.Body, 1.4f, 260.f, 0.25f, 0.f);
 	}
 
 	void DemainEcho(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir, float RadiusCm)

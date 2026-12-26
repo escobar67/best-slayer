@@ -54,7 +54,7 @@ Un texte gardé en mémoire se relit quand `BSLangue::Revision()` change. Les no
 | Kits | Coup de rappel = Recall Strike · Tranche de rappel = Recall Slice · Emprise = Grasp (on l'« applies », puis on la « rips out ») · Aller-retour = Round Trip · Contretemps = Offbeat |
 | Chiffres | PV = HP · PM (maîtrise) = MP · dégâts par seconde = DPS · un dégât est un nombre seul, jamais « 6 HP » |
 | Hub | Foyer = Hearth · braise = ember · Banc d'épreuve = Proving Bench · épreuve = trial · poinçon = stamp · bougie = candle |
-| Forge | Forgeron = Blacksmith · Trempe = Quench · solde de dette = paid off · bon de reprise = trade-in slip |
+| Forge | Forgeron = Blacksmith · Trempe = Quench · solde de dette = paid off · bon de reprise = trade-in slip · Dette de la Faille = Rift Debt · Dette de l’ombre = Shadow Debt · en échange (prix d’une mutation) = in exchange |
 | Événements | Faille = Rift · Brèche (événement) = Breach · Marchand Louche = Shady Merchant · étal = stall |
 | Débordement | Débordement = Overflow · Fanal = Beacon · Rancune = Grudge · Cadence = Tempo (réglage vidéo : Frame rate) |
 | Ennemis | Arpenteur = Surveyor · Bourdon = Tollbell · Glaneur = Gleaner · Volant = Flyer · Tireur = Shooter · Faucheur = Reaper · Pétard = Firecracker · Fissureur = Fissurer · Soigneur = Healer |

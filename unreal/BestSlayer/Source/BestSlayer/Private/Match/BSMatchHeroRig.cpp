@@ -645,6 +645,11 @@ void UBSMatchHeroRig::HandleReflex(const FBSHeroReflexEvent& Event)
 		ABSAaaWorld::CoolWeapon(GetOwner());
 		return;
 	}
+	if (Event.Kind == EBSHeroReflexKind::RushTired || Event.Kind == EBSHeroReflexKind::RushReady)
+	{
+		ABSAaaWorld::RushBreath(GetOwner(), Event.Kind == EBSHeroReflexKind::RushReady);
+		return;
+	}
 	ABSAaaWorld::Rebound(GetOwner(), Event.Ratio(), Event.Kind == EBSHeroReflexKind::Temper);
 }
 

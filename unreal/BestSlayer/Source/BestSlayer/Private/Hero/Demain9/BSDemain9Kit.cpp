@@ -590,6 +590,12 @@ float FBSDemain9Kit::AnchorRatio() const
 	return ReturnLeft > 0.0 && D > 0.f ? FMath::Clamp(static_cast<float>(ReturnLeft) / D, 0.f, 1.f) : -1.f;
 }
 
+bool FBSDemain9Kit::IsEchoRipe() const
+{
+	const float Left = AnchorRatio();
+	return Config.SweetFrom > 0.f && Left >= 0.f && Left <= 1.f - Config.SweetFrom;
+}
+
 bool FBSDemain9Kit::IsMarked(uint64 Id) const
 {
 	for (const FMark& M : Marks)
@@ -1031,8 +1037,9 @@ void FBSDemain9Kit::StartDashAttack(const FBSDemain9Input& In)
 	}
 	Body.GetDash().Stop();
 	TicksSinceDash = 999; // une seule percée par dash
-	StartLunge(Dir, ESpecial::Dash, Config.DashAttackDamage, Config.DashAttackKnockback, Config.DashAttackStrikeTicks,
-		Config.DashAttackStrikeSpeed, Config.DashAttackHitRadius, Config.DashAttackRecoverTicks, TEXT("dash_attack"));
+	const float Damage = Config.DashAttackDamage * Body.Reflex.RushYield();
+	StartLunge(Dir, ESpecial::Dash, Damage, Config.DashAttackKnockback, Config.DashAttackStrikeTicks,
+		Config.DashAttackStrikeSpeed, Config.DashAttackHitRadius, Config.DashAttackRecoverTicks + Body.Reflex.WeakRecover(), TEXT("dash_attack"));
 }
 
 void FBSDemain9Kit::StartLunge(const FVector& Dir, ESpecial Kind, float Damage, float Knockback, int32 StrikeTicks,
@@ -1614,10 +1621,27 @@ void FBSDemain9Kit::KitTick(IBSHeroWorld& World)
 	}
 	if (ReturnLeft > 0.0 && !bAnchorHeld)
 	{
+		const bool bWasRipe = IsEchoRipe();
 		ReturnLeft = FMath::Max(ReturnLeft - D9KitDt, 0.0);
+		if (!bWasRipe && IsEchoRipe()) { EmitCue(EBSDemain9Cue::EchoRipe); }
 		if (ReturnLeft <= 0.0)
 		{
 			ClearAnchor();
+			if (Config.EchoReturns > 0.f && !Body.IsDead())
+			{
+				FBSDemain9EventData& Alone = Emit(EBSDemain9Event::Return);
+				Alone.From = OutboundEnd;
+				Alone.To = Anchor;
+				Alone.Dir = D9FlatOf(Anchor - OutboundEnd).GetSafeNormal();
+				Alone.Tag = TEXT("echo_seul");
+				if (Config.DepartureEcho > 0.f)
+				{
+					Alone.Radius = Config.DepartureRadius;
+					Alone.bDisc = true;
+					KitArea(World, OutboundEnd, Config.DepartureRadius, Config.DepartureEcho, TEXT("retour"));
+				}
+				CutReturn(OutboundEnd, Anchor, Config.EchoReturns, World);
+			}
 		}
 	}
 	if (bUltReturn)
@@ -1715,6 +1739,7 @@ void FBSDemain9Kit::KitUseSkill(const FVector& Direction, IBSHeroWorld& World)
 	E.Dir = Direction;
 	const FVector Start = Pos;
 	StepBy(Direction * Config.SkillRange, World);
+	OutboundEnd = Pos;
 	MarkOutbound(Start, Pos, World);
 }
 
@@ -1826,10 +1851,39 @@ void FBSDemain9Kit::OnDashHit(uint64 Id, IBSHeroWorld& World)
 	SetMark(Id, ClockS + Config.MarkTime, World);
 }
 
+void FBSDemain9Kit::BurstMarks(const TArray<uint64>& Harvested, IBSHeroWorld& World)
+{
+	if (Config.MarkBurstRatio <= 0.f || Config.MarkBurstRadius <= 0.f) { return; }
+	const float Damage = (Config.SkillDamage + Config.MarkBonus) * Config.MarkBurstRatio;
+	TArray<uint64> Struck; // un ennemi entre deux marques n'encaisse qu'un éclat
+	for (const uint64 Source : Harvested)
+	{
+		FVector At;
+		if (!World.TargetFeet(Source, At)) { continue; }
+		TArray<uint64> Near;
+		World.QueryDisc(At, Config.MarkBurstRadius, Near);
+		for (const uint64 Id : Near)
+		{
+			if (Id == Source || Struck.Contains(Id)) { continue; }
+			Struck.Add(Id);
+			KitHit(World, Id, Damage, At, TEXT("eclat_marque"));
+		}
+		for (int32 I = Events.Num() - 1; I >= 0; --I)
+		{
+			FBSDemain9EventData& E = Events[I];
+			if (E.Type != EBSDemain9Event::MarkCleared || E.TargetId != Source) { continue; }
+			E.Radius = Config.MarkBurstRadius; // l'affichage : l'éclat part de la marque
+			E.To = At;
+			break;
+		}
+	}
+}
+
 void FBSDemain9Kit::ReturnToAnchor(IBSHeroWorld& World)
 {
 	const FVector Start = Pos;
 	bAnchorHeld = false;
+	const bool bRipe = IsEchoRipe();
 	const FVector Offset = D9FlatOf(Anchor - Start);
 	if (Offset.Size() > 0.001)
 	{
@@ -1849,6 +1903,19 @@ void FBSDemain9Kit::ReturnToAnchor(IBSHeroWorld& World)
 		Ret.bDisc = true;
 		KitArea(World, Start, Config.AnchorBurstRadius, Config.AnchorBurstDamage, TEXT("unique_anchor_burst"));
 	}
+	if (Config.DepartureEcho > 0.f && !Ret.bDisc)
+	{
+		// L'écho resté au départ frappe à sa place : rentrer tard ne fait plus perdre la foule qu'il quitte
+		Ret.Radius = Config.DepartureRadius;
+		Ret.bDisc = true;
+		Ret.bFinisher = bRipe;
+		KitArea(World, Start, Config.DepartureRadius, Config.DepartureEcho * (bRipe ? Config.SweetMult : Config.EarlyMult), TEXT("retour"));
+	}
+	CutReturn(Start, Finish, 1.f, World);
+}
+
+void FBSDemain9Kit::CutReturn(const FVector& Start, const FVector& Finish, float Share, IBSHeroWorld& World)
+{
 	if ((Start - Finish).SizeSquared() <= 0.01)
 	{
 		return;
@@ -1859,13 +1926,14 @@ void FBSDemain9Kit::ReturnToAnchor(IBSHeroWorld& World)
 	bool bMarkedHit = false;
 	bool bMarkedCrit = false;
 	int32 Count = 0;
+	TArray<uint64> Harvested;
 	for (const uint64 Id : Targets)
 	{
 		const bool bMarked = IsMarked(Id);
 		const float Bonus = bMarked ? Config.MarkBonus : 0.f;
 		// Contre-temps : le retour interrompt une préparation, quel que soit le recul
 		const bool bInWindup = Config.bCounterTime && World.IsWindingUp(Id);
-		const FBSKitHitResult R = KitHit(World, Id, Config.SkillDamage + Bonus, Start, bMarked ? TEXT("retour_marque") : TEXT("retour"));
+		const FBSKitHitResult R = KitHit(World, Id, (Config.SkillDamage + Bonus) * Share, Start, bMarked ? TEXT("retour_marque") : TEXT("retour"));
 		if (R.Final <= 0)
 		{
 			continue;
@@ -1884,10 +1952,12 @@ void FBSDemain9Kit::ReturnToAnchor(IBSHeroWorld& World)
 				if (Marks[I].Id == Id) { ClearMark(I, true); }
 			}
 			bMarkedHit = true;
+			Harvested.Add(Id);
 			bMarkedCrit = bMarkedCrit || R.bCrit;
 			Feedback.FrozenTargets.Add(Id);
 		}
 	}
+	BurstMarks(Harvested, World);
 	// `Ret` peut avoir bougé (tableau agrandi) : on retrouve l'événement par son type
 	for (int32 I = Events.Num() - 1; I >= 0; --I)
 	{

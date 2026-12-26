@@ -715,19 +715,26 @@ BS_TEST(FBSBossRiposteChainTest, "BestSlayer.BossRiposte.EnchainementsDuCauchema
 BS_TEST(FBSBossRiposteBalanceTest, "BestSlayer.BossRiposte.DureeDesCombats")
 {
 	using namespace BSBossRiposteTest;
-	// Dégâts par seconde de frappe pleine : relevé pour que l'ancien boss final (Grand Recycleur, 94 000 PV) dure 157 s, le
-	// milieu de la fourchette mesurée par le banc d'équilibrage (128 à 193 s selon le héros, joueur moyen, solo Normal).
-	const FSetup Old = Make(BossIds[2], false);
+	// Durées voulues : un choix de design, écrit avec sa raison dans reglages/arena_waves.json > modes.complete.targets.
+	// Le joueur moyen est celui qui abat les quatre boss finals en final_boss_s en moyenne ; Equilibre.Rapport vérifie, sur les
+	// vrais kits et les mêmes PV, que chaque joueur type tient la même fourchette.
+	const float Goal = Num("complete.targets.final_boss_s", 0.f), GoalMin = Num("complete.targets.final_boss_min_s", 0.f), GoalMax = Num("complete.targets.final_boss_max_s", 0.f);
+	BS_TRUE("durées voulues écrites", Goal > 0.f && GoalMin < Goal && Goal < GoalMax);
+	const auto MeanOf = [](float Rate)
+	{
+		float Sum = 0.f;
+		for (const FName& Id : BossIds) { Sum += Average(Make(Id, true), false, false, 3000.f, Num("complete.final_boss_health." + Of(Id), 0.f) / Rate).KillS * 0.25f; }
+		return Sum;
+	};
 	float Lo = 100.f;
 	float Hi = 3000.f;
-	for (int32 i = 0; i < 24; ++i)
+	for (int32 i = 0; i < 14; ++i)
 	{
 		const float Mid = (Lo + Hi) * 0.5f;
-		(Average(Old, false, false, 3000.f, 94000.f / Mid).KillS > 157.f ? Lo : Hi) = Mid;
+		(MeanOf(Mid) > Goal ? Lo : Hi) = Mid;
 	}
 	const float Dps = (Lo + Hi) * 0.5f;
 	std::printf("  Boss final, joueur moyen (%.0f dégâts/s de frappe pleine) : Normal, Difficile, Cauchemar, puis à deux (PV et dégâts des deux)\n", Dps);
-	std::printf("  avant : grand_recycleur 157 s dans les trois difficultés\n");
 	float Fast = 1.0e6f;
 	float Slow = 0.f;
 	float SlowHard = 0.f;
@@ -753,8 +760,8 @@ BS_TEST(FBSBossRiposteBalanceTest, "BestSlayer.BossRiposte.DureeDesCombats")
 		BS_TRUE("à deux, plus court que seul", Duo < Time[0]);
 	}
 	BS_TRUE("quatre finals de même poids (20 % d'écart au plus)", Slow <= Fast * 1.2f);
-	BS_TRUE("entre 2 et 3 minutes", Fast >= 120.f && Slow <= 200.f);
-	BS_TRUE("Difficile : 200 s au plus", SlowHard <= 200.f);
+	BS_TRUE("chaque boss final tient la durée voulue", Fast >= GoalMin && Slow <= GoalMax);
+	BS_TRUE("Difficile : la durée voulue aussi", SlowHard <= GoalMax);
 	BS_TRUE("Cauchemar : 220 s au plus", SlowWorst <= 220.f);
 
 	// Boss de mi-parcours : l'Astrarique a sa part de PV pour durer comme les deux autres

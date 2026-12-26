@@ -528,7 +528,7 @@ void UBSForgeSubsystem::ShowAnswer(FBSForgeSession& Forge, const FString& Reques
 		// Le marteau, puis la voix de la matière : métal forgé, ou sève qui prend
 		BSForgeSubsystemDetail::Cue(this, TEXT("forge.strike"));
 		FString Burnt;
-		const bool bLoud = Request.Contains(TEXT("|")) || FBSForgeSession::ReadBurn(Request, Burnt) || Request == TEXT("debt")
+		const bool bLoud = Request.Contains(TEXT("|")) || FBSForgeSession::ReadBurn(Request, Burnt) || Request == TEXT("debt") || Request == TEXT("pact")
 			|| Forge.GetForge().Mutations().Contains(Request);
 		BSForgeSubsystemDetail::Cue(this, bLoud ? TEXT("item_gain_high") : TEXT("item_gain"));
 		AffordWait = 0.f;

@@ -1,6 +1,7 @@
 // Tests de la logique pure des sons et de la musique (BestSlayer.Audio.*) : cloud (g++) et Unreal (PC).
 // Données réelles du jeu : BSAudioTestData (audio.json, heroes/fantassin.json, arena_maps.json).
 
+#include "Hero/Common/BSHeroReflex.h"
 #include "Audio/BSAudioRules.h"
 #include "Audio/BSMusicMixer.h"
 #include "Audio/BSMusicModel.h"
@@ -377,6 +378,17 @@ BS_TEST(FBSAudioOverlayTest, "BestSlayer.Audio.Choix.SonsPropresUnreal")
 		if (Own != nullptr) { Forged.Add(Own->Files[0]); }
 	}
 	BS_EQ("rebond : cinq annonces, cinq sons", Forged.Num(), 5);
+	// Attaque de dash essoufflée, puis de nouveau entière : jamais muettes, jamais l'une pour l'autre ni pour la chaleur perdue
+	for (const EBSHeroReflexKind Kind : {EBSHeroReflexKind::RushTired, EBSHeroReflexKind::RushReady})
+	{
+		FBSHeroReflexEvent Told;
+		Told.Kind = Kind;
+		FBSAudioRules::ResolveCue(Cfg, Cues, *BSHeroReflexCue(Told), Ui, Out);
+		const FBSSoundEventDef* Own = Out.Num() == 1 ? Cfg.FindEvent(Out[0]) : nullptr;
+		BS_TRUE("dash essoufflé : un son", Own != nullptr && Own->Files.Num() > 0 && !Forged.Contains(Own->Files[0]));
+		BS_TRUE("aucun délai : chaque attaque s'entend", Own != nullptr && Own->MinIntervalS <= 0.f);
+		if (Own != nullptr) { Forged.Add(Own->Files[0]); }
+	}
 	const FBSSoundEventDef* Heal = Cfg.FindEvent(TEXT("soigneur_soin"));
 	BS_TRUE("soin : plus le son des récompenses", Heal != nullptr && !Heal->Files.Contains(TEXT("level_up_1.wav")) && !Heal->Files.Contains(TEXT("gem_1.wav")));
 	int32 Count = 0;

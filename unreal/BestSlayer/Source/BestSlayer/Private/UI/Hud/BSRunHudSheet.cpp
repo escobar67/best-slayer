@@ -38,7 +38,7 @@ namespace BSRunHudSheetDetail
 			const float In = NoteInset(M);
 			if (In > 0.f) { C.Image(M.Emblem, {X - 4.f, Y - 17.f, NoteArt, NoteArt}, {0.f, 0.f, 1.f, 1.f}, SheetWhite); }
 			C.TextFit(X + In, Y, W - In, M.Name, BSMenuDraw::Strong(20.f, M.Color));
-			Y = C.Paragraph(X + In, Y + 25.f, W - In, M.Effect, BSMenuDraw::Body(18.f), 23.f, 2) + 13.f;
+			Y = C.Paragraph(X + In, Y + 25.f, W - In, M.Effect, BSMenuDraw::Body(18.f), 23.f, M.Kind.IsEmpty() ? 2 : 3) + 13.f;
 		}
 		return Y;
 	}

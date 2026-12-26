@@ -817,11 +817,11 @@ void FBSHeroCombat::StartDashAttack(const FBSCombatTickInput& In)
 	TicksSinceDash = 999; // une seule percée par dash
 	ConsumeReturnCut();
 	FLunge Spec;
-	Spec.Damage = Config.DashAttackDamage;
+	Spec.Damage = Config.DashAttackDamage * Reflex.RushYield();
 	Spec.Knockback = Config.DashAttackKnockback;
 	Spec.Speed = Config.DashAttackStrikeSpeed;
 	Spec.HitRadius = Config.DashAttackHitRadius;
-	Spec.RecoverTicks = Config.DashAttackRecoverTicks;
+	Spec.RecoverTicks = Config.DashAttackRecoverTicks + Reflex.WeakRecover();
 	StartLunge(Dir, ESpecial::Dash, Spec, Config.DashAttackStrikeTicks, 0.f);
 }
 

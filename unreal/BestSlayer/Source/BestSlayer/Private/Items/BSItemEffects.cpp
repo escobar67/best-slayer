@@ -187,6 +187,7 @@ bool FBSItemEffectsConfig::Load(const FBSItemCatalog& Catalog, const FBSFlatJson
 	Tint(TEXT("last_breath"), TEXT("#ffd94d"));
 	Tint(TEXT("bulwark_pulse"), TEXT("#bac7d9"));
 	FBSItemGesture::LoadAll(LootItems, Gestures, OutErrors);
+	GestureGrowth = LootItems.NumberOr(TEXT("gesture_growth_per_wave"), 0.f);
 	return OutErrors.Num() == Before;
 }
 

@@ -126,6 +126,7 @@ namespace BSItemFightUtil
 		A.MaxHealth = MaxHealth;
 		A.Health = MaxHealth * Plan.HealthRatio;
 		A.Armor = Plan.Armor;
+		A.HeroName = Hero;
 		for (int32 I = 0; I < Plan.Foes; ++I) { A.AddFoe(Slots[I].X + Stand.X, Slots[I].Y, 1.0e9f); }
 		if (!Special.IsEmpty()) { A.Wear(*Special, Plan.Copies); }
 		FBSItemFeed Feed(A.Effects, FBSItemFeedRules::ForHero(Hero));
@@ -134,8 +135,11 @@ namespace BSItemFightUtil
 		const double Reach = static_cast<double>(N(TEXT("attack.range"), 3.f));
 		const bool bSevere = Hero == FString(TEXT("severe")), bBreche = Hero == FString(TEXT("breche"));
 		const auto TicksOf = [](float S) { return FMath::Max(FMath::CeilToInt(S * 60.f - 1e-3f), 1); };
+		// Les croissants suivent la cadence, avec le plancher du jeu (FBSSevereCrescents::SetHaste)
+		const float FlightFloor = N(TEXT("attack.flight_haste_floor"), 0.f);
+		const float Pace = FlightFloor > 0.f ? FMath::Max(1.f / FMath::Max(Plan.Haste, 1.f), FlightFloor) : 1.f;
 		std::vector<FBlow> Flying;
-		int32 Swings = 0, Rushes = 0, StrikeLeft = 0, DashReady = 0, CrescentsBack = 0, LastFire = -1;
+		int32 Swings = 0, Rushes = 0, RushAt = -100000, StrikeLeft = 0, DashReady = 0, CrescentsBack = 0, LastFire = -1;
 		FVector DashDir(1, 0, 0), Lunge(0, 0, 0);
 		int32 LungeLeft = 0;
 		const float SkillCooldown = N(TEXT("skill.cooldown"), 4.f);
@@ -149,6 +153,7 @@ namespace BSItemFightUtil
 		float SkillLeft = 0.f;
 		double DashSign = 1.0;
 		const int32 Ticks = Plan.Seconds * 60;
+		const auto Tired = [&](int32 T) { return T - RushAt < static_cast<int32>(N(TEXT("dash_attack.tire_s"), 0.f) * 60.f) ? N(TEXT("dash_attack.tire_mult"), 1.f) : 1.f; };
 		size_t Seen = 0;
 		// Brèche fonce : un bélier plus court, qui touche au passage, puis l'onde qui repousse la foule (même frappe, même numéro)
 		const int32 DashTicks = bBreche ? static_cast<int32>(N(TEXT("dash.ticks"), 6.f)) : 10;
@@ -185,7 +190,7 @@ namespace BSItemFightUtil
 				B.Kind = FBlow::EKind::Rush;
 				B.Number = -(++Rushes);
 				B.Tag = TEXT("breche_belier");
-				B.Damage = N(TEXT("dash.damage"), 16.f);
+				B.Damage = N(TEXT("dash.damage"), 16.f) * Tired(T);
 				B.From = A.Feet;
 				B.Dir = DashDir;
 				B.Life = DashTicks;
@@ -199,7 +204,9 @@ namespace BSItemFightUtil
 				FBlow B;
 				B.Number = -(bBreche ? Rushes : ++Rushes);
 				B.Tag = TEXT("dash_attack");
-				B.Damage = N(TEXT("dash_attack.damage"), 20.f);
+				// Martelée, la percée s'essouffle (FBSHeroReflex::RushYield)
+				B.Damage = N(TEXT("dash_attack.damage"), 20.f) * Tired(T);
+				RushAt = T;
 				B.From = A.Feet;
 				B.Dir = A.Aim;
 				B.Kind = bBreche ? FBlow::EKind::Wave : FBlow::EKind::Rush;
@@ -263,13 +270,13 @@ namespace BSItemFightUtil
 					if (bSevere)
 					{
 						B.Kind = Step == 2 ? FBlow::EKind::Split : FBlow::EKind::Crescent;
-						B.Life = TicksOf(N(Step == 2 ? TEXT("attack.split_time") : TEXT("attack.outbound_time"), 0.27f));
+						B.Life = TicksOf(N(Step == 2 ? TEXT("attack.split_time") : TEXT("attack.outbound_time"), 0.27f) * Pace);
 						B.Width = N(TEXT("attack.split_width"), 3.4f);
 						if (Step == 2)
 						{
 							// L'écart attend le dernier croissant ; le combo suivant attend leur retour
 							for (const FBlow& F : Flying) { if (F.Kind == FBlow::EKind::Crescent) { B.Age = FMath::Min(B.Age, F.Age - F.Life); } }
-							CrescentsBack = T - B.Age + B.Life + TicksOf(N(TEXT("attack.return_time"), 0.25f));
+							CrescentsBack = T - B.Age + B.Life + TicksOf(N(TEXT("attack.return_time"), 0.25f) * Pace);
 						}
 					}
 					else if (bBreche)

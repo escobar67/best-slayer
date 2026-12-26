@@ -465,3 +465,12 @@ msgstr "Crits open a small rift that hits nearby enemies"
 
 msgid "+40 PV max"
 msgstr "+40 max HP"
+
+msgid "Tous les 12 coups, huit lames partent en rosace là où tu frappes. +15 % de dégâts."
+msgstr "Every 12 hits, eight blades burst out where you strike. +15% damage."
+
+msgid "Tous les 8 coups, ta compétence gagne 0,6 s (Demain-9 : son dash gagne 0,3 s). +8 % de dégâts."
+msgstr "Every 8 hits cut 0.6 s off your skill cooldown (Demain-9: 0.3 s off the dash). +8% damage."
+
+msgid "Tous les 8 coups, ta compétence gagne 0,6 s (Demain-9 : 0,3 s de dash)."
+msgstr "Every 8 hits cut 0.6 s off your skill cooldown (Demain-9: 0.3 s off the dash)."

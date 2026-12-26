@@ -48,6 +48,20 @@ struct BESTSLAYER_API FBSDemain9Config
 	float ReturnTime = 0.f;
 	float MarkTime = 0.f;
 	float MarkBonus = 0.f;
+	/** La marque récoltée éclate : part du coup rendue aux autres ennemis, et rayon (`skill.mark_burst_*`) ; 0 : non, comme Godot. */
+	float MarkBurstRatio = 0.f;
+	/** L'écho qu'on n'a pas rappelé rentre seul et coupe quand même (`skill.echo_returns`, part des dégâts) ; 0 : l'ancre s'efface, comme Godot. */
+	float EchoReturns = 0.f;
+	/** Le rappel laisse au départ un écho qui frappe autour de lui (`skill.departure_echo`) ; 0 : non, comme Godot. */
+	float DepartureEcho = 0.f;
+	/** Écho mûr : rappeler une fois cette part de l'ancre écoulée (`skill.sweet_from`, 0 : jamais), avant qu'elle rentre
+	 *  seule, multiplie l'écho du départ (`skill.sweet_mult`). Oubliée : l'écho simple. */
+	float SweetFrom = 0.f;
+	float SweetMult = 1.f;
+	/** Rappelée avant l'heure : l'écho n'a pas eu le temps de se former (`skill.early_mult`). */
+	float EarlyMult = 1.f;
+	float DepartureRadius = 2.8f;
+	float MarkBurstRadius = 0.f;
 	/** Plancher (s) des réductions de recharge (`cooldown_cut_floor`). */
 	float CooldownCutFloor = 0.f;
 	float OutboundDamageRatio = 0.f;

@@ -96,3 +96,9 @@ msgstr "Dummy"
 
 msgid "Touché  ·  sors de la zone rouge avant l'impact"
 msgstr "Hit  ·  leave the red zone before impact"
+
+msgid "DASH ESSOUFFLÉ  ·  alterne avec ton combo, il revient en 3 s"
+msgstr "DASH WINDED  ·  mix in your combo, it recovers in 3 s"
+
+msgid "ÉCHO MÛR  ·  rappelle-la maintenant : il frappe bien plus fort"
+msgstr "ECHO RIPE  ·  recall now: it hits much harder"

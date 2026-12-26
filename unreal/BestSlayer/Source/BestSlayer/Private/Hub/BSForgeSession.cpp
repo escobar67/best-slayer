@@ -160,11 +160,12 @@ FBSForgeSheet FBSForgeSession::Build(const FBSForgeAccess& Access, const FBSHero
 			Row.Id = Track.Id;
 			Row.Label = BSLangue::Tr(Track.Label);
 			Row.Desc = BSLangue::Tr(Track.Desc);
+			if (!Config.MasteryLine.IsEmpty()) { Row.Desc += FString(TEXT(" ")) + BSLangue::Tr(Config.MasteryLine); }
 			Row.Art = FString(TEXT("v3/forge_")) + HeroId + TEXT("_") + Track.Id + TEXT(".png");
 			Row.Rank = Forge.TrackRank(Track.Id);
 			Row.Max = Track.MaxRank;
 			Row.bDone = Row.Rank >= Row.Max;
-			Row.Line = BSForgeSheetModel::Preview(StatMap, Stats, Track.Stats, Scales, Data.Texts);
+			Row.Line = BSForgeSheetModel::Preview(StatMap, Stats, Forge.NextRankStats(Track), Scales, Data.Texts);
 			PriceRow(Row);
 			Out.Rows.Add(Row);
 		}
@@ -187,10 +188,13 @@ FBSForgeSheet FBSForgeSession::Build(const FBSForgeAccess& Access, const FBSHero
 			Row.Pair = Mutation->Pair;
 			Row.Label = BSLangue::Tr(Mutation->Label);
 			Row.Desc = BSLangue::Tr(Mutation->Desc);
+			Row.Toll = Mutation->Toll.IsEmpty() ? FString() : BSLangue::Tr(Mutation->Toll);
+			if (!Row.Toll.IsEmpty()) { Row.Note = BS_SAY("En échange : %s.", Row.Toll); }
 			Row.Art = FString(TEXT("../../unreal/BestSlayer/Data/forge/mut_")) + Mutation->Id + TEXT(".png");
 			Row.Required = Required;
 			Row.bDone = Forge.Mutations().Contains(Mutation->Id);
-			Row.Line = BSForgeSheetModel::Preview(StatMap, Stats, Mutation->Stats, Scales, Data.Texts);
+			// Un geste se montre par son image ; sa contrepartie s'écrit, elle ne se lit pas comme un gain
+			if (Mutation->Special.IsEmpty()) { Row.Line = BSForgeSheetModel::Preview(StatMap, Stats, Mutation->Stats, Scales, Data.Texts); }
 			PriceRow(Row);
 			Out.Mutations.Add(Row);
 		}
@@ -227,12 +231,14 @@ FBSForgeSheet FBSForgeSession::Build(const FBSForgeAccess& Access, const FBSHero
 	if (!Forge.IsBasic() && Config.DebtDust.Num() > 0)
 	{
 		FBSForgeSheetRow Row;
+		const bool bEither = !Config.PactSpecial.IsEmpty();
 		Row.Kind = EBSForgeRowKind::Debt;
 		Row.Action = TEXT("debt");
 		Row.Id = Row.Action;
 		Row.Label = BS_TR("Dette de la Faille");
 		Row.Desc = BS_TR("Ton prochain coup mortel est effacé : tu te relèves et tout recule.");
-		Row.Note = BS_TR("La Faille se paie tout de suite, sur tes PV max, jusqu’à la fin de la partie.");
+		Row.Note = bEither ? BS_TR("Payée tout de suite, jusqu’à la fin. Si tu la signes, l’autre dette se ferme.")
+			: BS_TR("La Faille se paie tout de suite, sur tes PV max, jusqu’à la fin de la partie.");
 		Row.Art = TEXT("../../unreal/BestSlayer/Data/forge/dette.png");
 		Row.Rank = Forge.Snapshot().Debts;
 		Row.Max = Config.DebtDust.Num();
@@ -243,6 +249,24 @@ FBSForgeSheet FBSForgeSession::Build(const FBSForgeAccess& Access, const FBSHero
 		Row.Line = BSForgeSheetModel::Preview(StatMap, Stats, {Price}, Scales, Data.Texts);
 		PriceRow(Row);
 		Out.Rows.Add(Row);
+		if (bEither)
+		{
+			FBSForgeSheetRow Other;
+			Other.Kind = EBSForgeRowKind::Debt;
+			Other.Action = TEXT("pact");
+			Other.Id = Other.Action;
+			Other.Label = BSLangue::Tr(Config.PactLabel);
+			Other.Desc = BSLangue::Tr(Config.PactDesc);
+			Other.Note = Row.Note;
+			Other.Art = TEXT("../../unreal/BestSlayer/Data/forge/dette_ombre.png");
+			Other.Rank = Forge.HasPact() ? 1 : 0;
+			Other.Max = 1;
+			Other.bDone = Other.Rank > 0;
+			Price.Value = Config.PactHealth();
+			Other.Line = BSForgeSheetModel::Preview(StatMap, Stats, {Price}, Scales, Data.Texts);
+			PriceRow(Other);
+			Out.Rows.Add(Other);
+		}
 	}
 	if (!Forge.IsBasic() && Config.RerollGold > 0.0)
 	{
@@ -255,7 +279,7 @@ FBSForgeSheet FBSForgeSession::Build(const FBSForgeAccess& Access, const FBSHero
 		Row.Note = BS_TR("Vulcain en vend tant que tu as de l’or, chaque fois plus cher.");
 		Row.Art = TEXT("../../unreal/BestSlayer/Data/forge/relance.png");
 		Row.Rank = Forge.Snapshot().Rerolls;
-		Row.Required = Config.MaxRank;
+		Row.Required = Config.RerollRankNeeded();
 		PriceRow(Row);
 		Out.Rows.Add(Row);
 	}
@@ -400,6 +424,7 @@ FBSForgeAnswer FBSForgeSession::Told(const FString& Request, EBSForgeRefusal Rea
 		const bool bMutation = Forge.GetConfig().FindMutation(Request) != nullptr;
 		if (ReadBurn(Request, Item)) { Out.Text = BS_TR("L’objet a brûlé. Sa braise est à toi."); }
 		else if (Request == TEXT("debt")) { Out.Text = BS_TR("La Faille te doit une mort."); }
+		else if (Request == TEXT("pact")) { Out.Text = BS_TR("Ton ombre marche avec toi."); }
 		else if (Request == TEXT("reroll")) { Out.Text = BS_TR("Une relance de plus."); }
 		else { Out.Text = Data.Texts.Get(bEnchant ? TEXT("forge.enchanted") : bMutation ? TEXT("forge.mutated") : TEXT("forge.bought")); }
 	}
