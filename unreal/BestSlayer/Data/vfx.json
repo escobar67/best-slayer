@@ -187,12 +187,12 @@
 		"demain_9": {"girth": 1.8, "body": 1.0, "ultimate": 1.0}
 	},
 	"broken_ground": {
-		"_doc": "Pierre des dalles que les dangers soulèvent (BSBrokenGround), accordée au sol de chaque lieu. day : part de plein soleil, 0 à 1 ; la dalle levée prend alors la teinte du danger, le reste du sol ne change pas. gain : force de la tranche incandescente.",
+		"_doc": "Pierre des dalles que les dangers soulèvent (BSBrokenGround), accordée au sol de chaque lieu. day : part de plein soleil, 0 à 1 ; la dalle levée prend alors la teinte du danger, le reste du sol ne change pas. early : chaleur de plus au tout début de la montée, là où le sol sombre la noyait. gain : force de la tranche incandescente.",
 		"gain": 5.5,
 		"fonderie": {"stone": "#34363A", "day": 0},
 		"cour_nuit": {"stone": "#4B4F5A", "day": 0},
 		"cour_jour": {"stone": "#5C5A58", "day": 1},
-		"radome": {"stone": "#3E4043", "day": 0}
+		"radome": {"stone": "#5E5A55", "day": 0.8, "early": 0.55}
 	},
 	"budget": {
 		"_doc": "Plafonds d'une image : particules, langues, lames, lumières simultanées. candela_per_energy = conversion d'une énergie de lumière Godot ; gain = force du matériau additif ; energy_ref = énergie qui donne l'opacité pleine ; far_m = au-delà, la moitié des particules.",

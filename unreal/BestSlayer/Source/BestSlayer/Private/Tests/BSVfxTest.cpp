@@ -301,6 +301,37 @@ BS_TEST(FBSVfxGestureFormTest, "BestSlayer.Vfx.Items.EachGestureHasItsShape")
 	BS_PASS;
 }
 
+BS_TEST(FBSGroundEarlyTest, "BestSlayer.Sol.Jour.LeDebutDeMonteeSeLitAuRadome")
+{
+	const FBSGroundStone Was = BSBrokenGround::Stone();
+	FBSVfxConfig C;
+	BSVfxTestKit::Config(C);
+	const auto Glow = [](float Early, float Progress)
+	{
+		FBSGroundStone Stone;
+		Stone.Early = Early;
+		BSBrokenGround::UseStone(Stone);
+		FBSGroundShape Disc;
+		Disc.Along = Disc.Across = 200.f;
+		FBSGroundLook L;
+		L.Progress = Progress;
+		FBSVfxMesh Light, Rock;
+		Light.Stone = &Rock;
+		BSBrokenGround::Build(Disc, L, BSBrokenGround::FFloor(), FVector(-300, 0, 330), 1.f, Light);
+		float Sum = 0.f;
+		for (const FLinearColor& V : Rock.Colors) { Sum += V.A; }
+		return Sum;
+	};
+	const float Early = C.GroundStone(TEXT("radome")).Early;
+	BS_TRUE("réglé dans les données", Early > 0.2f);
+	BS_NEAR("les autres lieux ne changent pas", C.GroundStone(TEXT("cour_nuit")).Early, 0.f, 1e-6);
+	BS_TRUE("départ nettement plus chaud", Glow(Early, 0.05f) > 1.4f * Glow(0.f, 0.05f));
+	BS_NEAR("coup inchangé", Glow(Early, 1.f), Glow(0.f, 1.f), 0.02f * Glow(0.f, 1.f));
+	BS_TRUE("la chaleur monte encore jusqu'au coup", Glow(Early, 1.f) > 1.15f * Glow(Early, 0.05f));
+	BSBrokenGround::UseStone(Was);
+	BS_PASS;
+}
+
 BS_TEST(FBSVfxItemLookTest, "BestSlayer.Vfx.Items.LookAndCrowd")
 {
 	FBSVfxConfig C;

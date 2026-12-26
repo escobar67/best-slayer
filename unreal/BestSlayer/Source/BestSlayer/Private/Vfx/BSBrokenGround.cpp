@@ -565,7 +565,7 @@ void BSBrokenGround::Slab(const FPiece& Piece, const double* FloorZ, const FVect
 	Face = BSVfxMath::Mix(Face, Pigment(Hot) * 0.42f, Tint);
 	const FLinearColor Worn = BSVfxMath::Mix(Face, FLinearColor(0.5f, 0.48f, 0.46f), 0.22f);
 	const FLinearColor Crust = BSVfxMath::Mix(Face, FLinearColor(0.f, 0.f, 0.f), 0.35f);
-	const float Skin = 0.06f * Heat * Tint; // un rien de lueur dans la teinte du soleil
+	const float Skin = (0.06f + 0.3f * Place.Early) * Heat * Tint; // un rien de lueur dans la teinte du soleil
 	int32 Num = Piece.Num;
 	if (Lod == 0)
 	{
@@ -702,7 +702,7 @@ void BSBrokenGround::Build(const FBSGroundShape& Shape, const FBSGroundLook& InL
 			// Une dalle à peine tiède à côté d'une dalle ardente : le bord ne fait jamais une ligne de lumière continue
 			const float Warm = FMath::Lerp(bRim ? 0.5f : 0.22f, 1.f, Hash(Piece.Id, 67));
 			const float Paint = PaintOf(Piece.Id, bRim ? 0.34f : 0.55f);
-			const float Heat = Warm * Look.Share * Out * (0.34f + 0.3f * K * Turn + 0.36f * Now + 0.4f * Blast) * (Paint < 0.3f ? 0.55f : 1.f) * (Look.bCalm || !Look.bPersistent ? 1.f : 0.85f + 0.15f * FMath::Sin(Look.TimeS * 2.3f + 9.f * Luck));
+			const float Heat = Warm * Look.Share * Out * (0.34f + Place.Early * (1.f - K) * (bRim ? 1.f : 0.6f) + 0.3f * K * Turn + 0.36f * Now + 0.4f * Blast) * (Paint < 0.3f ? 0.55f : 1.f) * (Look.bCalm || !Look.bPersistent ? 1.f : 0.85f + 0.15f * FMath::Sin(Look.TimeS * 2.3f + 9.f * Luck));
 			Slab(Piece, Z, Uphill, FMath::Max(Tall * Lift * Out + Shake + Jump, 2.f), Heat, Look.Color, Tint * FMath::Min(1.f, 0.55f + 0.45f * Look.Share) * Paint, Lod, Rock, &Camera);
 			if (bRim && Lod == 0 && EnergyRef > 0.f)
 			{

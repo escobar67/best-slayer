@@ -218,6 +218,7 @@ bool FBSVfxConfig::Load(const FBSVfxSources& Src, TArray<FString>& OutErrors, co
 		P.Name = Place;
 		P.Stone.Stone = V.Color(Head + TEXT(".stone"));
 		P.Stone.Day = FMath::Clamp(V.J.NumberOr(Head + TEXT(".day"), 0.f), 0.f, 1.f);
+		P.Stone.Early = FMath::Clamp(V.J.NumberOr(Head + TEXT(".early"), 0.f), 0.f, 0.6f);
 	}
 
 	Remains.Reset();

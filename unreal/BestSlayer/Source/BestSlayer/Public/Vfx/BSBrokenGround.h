@@ -60,6 +60,8 @@ struct BESTSLAYER_API FBSGroundStone
 	FLinearColor Stone = FLinearColor(0.030f, 0.032f, 0.035f);
 	/** 1 en plein soleil : la dalle levée prend la teinte du danger, la lumière seule ne suffirait pas. */
 	float Day = 0.f;
+	/** Chaleur de plus au tout début de la montée, là où le sol du lieu la noyait. */
+	float Early = 0.f;
 };
 
 struct BESTSLAYER_API FBSGroundLook
