@@ -212,6 +212,43 @@ BS_TEST(FBSRecycleurMagnetTest, "BestSlayer.Recycleur.MagnetPullsCubesHome")
 	BS_PASS;
 }
 
+BS_TEST(FBSRecycleurMagnetZoneTest, "BestSlayer.Recycleur.MagnetZoneStaysWhileItHurts")
+{
+	using namespace BSRecycleurTest;
+	struct FZone { int32 Id = 0; bool bOwnClock = false; bool bHeld = false; float Progress = 0.f; };
+	const FBSBossData B = Recycleur();
+	const float Speed = A(B, TEXT("magnet"), TEXT("speed")), Arrive = A(B, TEXT("magnet"), TEXT("arrive"));
+	// Deux cubes, une riposte et une annonce ordinaire partagent la liste
+	TArray<FZone> Zones;
+	for (int32 Id = 1; Id <= 4; ++Id) { FZone Z; Z.Id = Id; Z.bOwnClock = Id == 3; Zones.Add(Z); }
+	const auto Has = [&Zones](int32 Id) { return Zones.ContainsByPredicate([Id](const FZone& Z) { return Z.Id == Id; }); };
+	BSBossZoneRules::Hold(Zones, 1);
+	BSBossZoneRules::Hold(Zones, 2);
+	BS_TRUE("l'annonce ordinaire part", BSBossZoneRules::Clear(Zones) && !Has(4));
+	BS_EQ("les bandes des cubes et la riposte restent", Zones.Num(), 3);
+	const FVector Boss(0, 0, 0);
+	FVector Cube[2] = {FVector(15, 0, 0), FVector(0, 9, 0)};
+	bool bGone[2] = {false, false};
+	int32 Bare = 0, Ticks = 0;
+	for (; Ticks < 120 && !(bGone[0] && bGone[1]); ++Ticks)
+	{
+		BSBossZoneRules::Clear(Zones); // le boss prépare déjà autre chose
+		BSBossZoneRules::Fill(Zones, 0.2f);
+		for (int32 I = 0; I < 2; ++I)
+		{
+			if (bGone[I]) { continue; }
+			Cube[I] = BSRecycleurMath::MagnetStep(Cube[I], Boss, Speed, Dt, Arrive, bGone[I]);
+			if (bGone[I]) { BSBossZoneRules::Drop(Zones, I + 1); }
+			else { Bare += Has(I + 1) ? 0 : 1; }
+		}
+		for (const FZone& Z : Zones) { if (Z.bHeld) { BS_NEAR("bande pleine pendant le trajet", Z.Progress, 1.0, 1e-6); } }
+	}
+	BS_EQ("aucun pas de cube sans sa bande", Bare, 0);
+	BS_TRUE("les cubes arrivent", bGone[0] && bGone[1]);
+	BS_TRUE("les bandes partent avec eux, la riposte garde la sienne", !Has(1) && !Has(2) && Has(3));
+	BS_PASS;
+}
+
 BS_TEST(FBSRecycleurMeltdownTest, "BestSlayer.Recycleur.MeltdownThreeWavesThenExposed")
 {
 	using namespace BSRecycleurTest;

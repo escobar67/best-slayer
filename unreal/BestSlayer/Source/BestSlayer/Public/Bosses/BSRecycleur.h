@@ -131,6 +131,8 @@ private:
 	{
 		TWeakObjectPtr<ABSRecycleurCube> Cube;
 		TSet<TWeakObjectPtr<AActor>> Hit;
+		/** Sa bande au sol, tenue jusqu'à ce qu'il arrive ou casse. */
+		int32 ZoneId = 0;
 	};
 
 	// Griffes
@@ -166,6 +168,8 @@ private:
 	int32 FinalClawZone = 0;
 	TArray<TWeakObjectPtr<ABSRecycleurCube>> Cubes;
 	TArray<FPulledCube> Pulled;
+	/** Bandes annoncées par l'Aimant pendant sa préparation, une par cube. */
+	TMap<TWeakObjectPtr<ABSRecycleurCube>, int32> MagnetZones;
 	TArray<FSawRun> Saws;
 	float MeltTime = 0.f;
 	float MeltDuration = 0.f;

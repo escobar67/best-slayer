@@ -200,14 +200,16 @@ void ABSGrandRecycleur::OnWindupStart(FName AttackId)
 	}
 	else if (AttackId == Magnet)
 	{
-		for (const ABSRecycleurCube* Cube : ValidCubes())
+		MagnetZones.Reset();
+		for (ABSRecycleurCube* Cube : ValidCubes())
 		{
 			FVector Dir;
 			float Length = 0.f;
 			const FVector From = Ground(Cube->GetActorLocation());
 			BSRecycleurMath::MagnetLane(From, Here, Dir, Length);
 			// Tout ce que touche le cube traîné (width / 2 + 0,6 m autour de lui), jusqu'à son arrêt contre le boss.
-			AddSweep(From, Dir, FMath::Max(Length - RecM(N(TEXT("arrive"), 3.5f)), 0.f), RecM(N(TEXT("width"), 2.2f)) * 0.5f + RecM(MagnetReachM), OrangeMark);
+			const int32 Lane = AddSweep(From, Dir, FMath::Max(Length - RecM(N(TEXT("arrive"), 3.5f)), 0.f), RecM(N(TEXT("width"), 2.2f)) * 0.5f + RecM(MagnetReachM), OrangeMark);
+			MagnetZones.Add(Cube, Lane);
 		}
 	}
 	else if (AttackId == Meltdown)
@@ -263,14 +265,17 @@ bool ABSGrandRecycleur::OnRelease(FName AttackId)
 	}
 	else if (AttackId == Magnet)
 	{
-		ClearZones();
 		TArray<ABSRecycleurCube*> Called = ValidCubes();
 		for (ABSRecycleurCube* Cube : Called)
 		{
 			FPulledCube& P = Pulled.AddDefaulted_GetRef();
 			P.Cube = Cube;
+			P.ZoneId = MagnetZones.FindRef(Cube);
+			HoldZone(P.ZoneId); // elle reste tant que le cube blesse, même si le boss passe à autre chose
 			Cube->SetPulled(true);
 		}
+		MagnetZones.Reset();
+		ClearZones();
 		Cubes.Reset();
 		BP_OnMagnetPull(Called);
 	}
@@ -676,6 +681,7 @@ void ABSGrandRecycleur::TickPulled(float Dt)
 		ABSRecycleurCube* Cube = P.Cube.Get();
 		if (!Cube || Cube->IsBroken())
 		{
+			DropZone(P.ZoneId);
 			Pulled.RemoveAt(i);
 			continue;
 		}
@@ -688,6 +694,7 @@ void ABSGrandRecycleur::TickPulled(float Dt)
 			BP_OnImpact(Magnet, Ground(At), Arrive * 0.4f);
 			ABSVfxWorld::BossImpact(this, Magnet, Ground(At), Arrive * 0.4f);
 			Cube->Break(false);
+			DropZone(P.ZoneId);
 			Pulled.RemoveAt(i);
 			continue;
 		}
@@ -857,6 +864,7 @@ void ABSGrandRecycleur::ClearProps(bool bSilent)
 	}
 	for (const FPulledCube& P : Pulled)
 	{
+		DropZone(P.ZoneId);
 		if (P.Cube.IsValid())
 		{
 			Left.Add(P.Cube.Get());

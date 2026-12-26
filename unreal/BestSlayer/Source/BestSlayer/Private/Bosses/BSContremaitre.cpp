@@ -136,7 +136,7 @@ bool ABSContremaitre::OnRelease(FName AttackId)
 {
 	if (AttackId == CtmHook)
 	{
-		ClearZones();
+		SetZonesProgress(1.f); // la bande reste tant que le crochet vole (SetHookStep l'efface)
 		HookFrom = FeetLocation() + FVector(0.f, 0.f, CtmM(N(TEXT("height"), 1.4f)));
 		HookDist = 0.f;
 		HookPoint = HookFrom;
@@ -413,6 +413,7 @@ void ABSContremaitre::SetHookStep(EBSHookStep Step)
 {
 	HookStep = Step;
 	StepTime = 0.f;
+	if (Step == EBSHookStep::Pull || Step == EBSHookStep::Anchored) { ClearZones(); } // le crochet ne blesse plus
 	BP_OnHook(Step, HookPoint);
 	if (Step == EBSHookStep::Anchored) { UBSAudioSubsystem::Cue(this, TEXT("contremaitre.hook_planted"), HookPoint, TEXT("contremaitre"), true); }
 }

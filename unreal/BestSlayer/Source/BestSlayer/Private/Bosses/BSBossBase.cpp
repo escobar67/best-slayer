@@ -1095,18 +1095,25 @@ void ABSBossBase::MoveZone(int32 Id, const FVector& Center)
 
 void ABSBossBase::SetZonesProgress(float Progress)
 {
-	for (FBSBossZone& Z : Zones)
-	{
-		if (!Z.bOwnClock) { Z.Progress = FMath::Clamp(Progress, 0.f, 1.f); }
-	}
+	BSBossZoneRules::Fill(Zones, Progress);
 }
 
 void ABSBossBase::ClearZones()
 {
-	if (Zones.RemoveAll([](const FBSBossZone& Z) { return !Z.bOwnClock; }) > 0)
+	if (BSBossZoneRules::Clear(Zones))
 	{
 		BP_OnZonesCleared();
 	}
+}
+
+void ABSBossBase::HoldZone(int32 Id)
+{
+	BSBossZoneRules::Hold(Zones, Id);
+}
+
+void ABSBossBase::DropZone(int32 Id)
+{
+	BSBossZoneRules::Drop(Zones, Id);
 }
 
 void ABSBossBase::LightGroundCalls()
