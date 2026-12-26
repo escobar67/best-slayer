@@ -149,7 +149,8 @@ void ABSCourArenaActor::BeginPlay()
 	{
 		Rebuild();
 	}
-	BSAaaZoneDecal::SetDay(GetWorld(), bBuilt && Layout.Look.bDay);
+	const bool bSun = bBuilt && Layout.Look.bDay;
+	BSAaaZoneDecal::SetPlace(GetWorld(), bSun ? TEXT("cour_jour") : TEXT("cour_nuit"), bSun);
 	for (const FString& Error : BuildErrors)
 	{
 		UE_LOG(LogBestSlayer, Error, TEXT("Cour des Astres Morts : %s"), *Error);

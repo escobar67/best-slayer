@@ -320,6 +320,11 @@ bool BSAnimationData::LoadHero(const FString& AnimPath, const FString& DataDir, 
 		AnimJsonNum(Hold, TEXT("hit_heavy"), Out.HoldHitHeavy);
 		AnimJsonNum(Hold, TEXT("default"), Out.HoldDefault);
 	}
+	if (const TSharedPtr<FJsonObject> Longer = AnimJsonChild(H, TEXT("hold_unreal_s")))
+	{
+		AnimJsonNum(Longer, TEXT("ultimate"), Out.HoldUltimate); // absente : la durée du jeu Godot
+		AnimJsonNum(Longer, TEXT("ultimate_landed"), Out.UltimateLandedS);
+	}
 	if (const TSharedPtr<FJsonObject> Part = AnimJsonChild(H, TEXT("hold_part")))
 	{
 		AnimJsonNum(Part, TEXT("run_start"), Out.RunStartHold);
@@ -570,6 +575,46 @@ namespace
 						Turn.Deg = FVector(V[0], V[1], V[2]);
 						Gesture.Turns.Add(Turn);
 					}
+					else
+					{
+						OutErrors.Add(FString::Printf(TEXT("boss_gestures.json : %s > %s > turns > %s, trois angles attendus"), *BossId, *Key, *Name));
+					}
+				}
+			}
+			const auto TurnOf = [&Gesture](const FString& Name) -> FBSBossTurn&
+			{
+				for (FBSBossTurn& Turn : Gesture.Turns)
+				{
+					if (Turn.Bone == FName(*Name)) { return Turn; }
+				}
+				FBSBossTurn& Fresh = Gesture.Turns.AddDefaulted_GetRef();
+				Fresh.Bone = FName(*Name);
+				return Fresh;
+			};
+			if (const TSharedPtr<FJsonObject> Pulled = AnimJsonChild(G, TEXT("moves_m")))
+			{
+				for (const auto& Bone : Pulled->Values)
+				{
+					const TArray<TSharedPtr<FJsonValue>>* Arr = nullptr;
+					const FString Name(*Bone.Key);
+					double V[3] = {};
+					if (Pulled->TryGetArrayField(*Name, Arr) && Arr && Arr->Num() == 3 && (*Arr)[0]->TryGetNumber(V[0]) && (*Arr)[1]->TryGetNumber(V[1]) && (*Arr)[2]->TryGetNumber(V[2]))
+					{
+						TurnOf(Name).MoveM = FVector(V[0], V[1], V[2]);
+					}
+					else
+					{
+						OutErrors.Add(FString::Printf(TEXT("boss_gestures.json : %s > %s > moves_m > %s, trois longueurs attendues"), *BossId, *Key, *Name));
+					}
+				}
+			}
+			if (const TSharedPtr<FJsonObject> Grown = AnimJsonChild(G, TEXT("scales")))
+			{
+				for (const auto& Bone : Grown->Values)
+				{
+					const FString Name(*Bone.Key);
+					double Size = 1.0;
+					if (Grown->TryGetNumberField(*Name, Size)) { TurnOf(Name).Grow = static_cast<float>(Size) - 1.f; }
 				}
 			}
 			if (!Out.SetGesture(Key, AnimResolve(Resolver, Gesture.Clip, false), Gesture))

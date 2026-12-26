@@ -1,5 +1,6 @@
 #include "Vfx/BSVfxSim.h"
 
+#include "Vfx/BSBrokenGround.h"
 #include "Vfx/BSVfxFeedback.h"
 
 namespace BSVfxSimDetail
@@ -8,8 +9,6 @@ namespace BSVfxSimDetail
 
 	/** À plus de tant de fois sa taille, une pierre naît sans sa cassure à mi-hauteur : elle ne se verrait pas. */
 	constexpr float SmallTimes = 13.f;
-	/** Une dalle d'onde ne vit que 1,1 m de course : l'œil n'a pas le temps d'y lire une cassure. */
-	constexpr float WaveTimes = 7.f;
 
 	/** 1 loin de l'œil, 0 contre lui : ce qui reste derrière le héros ne grossit pas devant la caméra. */
 	float FarFrom(const FVector& At, const FVector& Camera, float NearCm)
@@ -450,7 +449,143 @@ void FBSVfxSim::Burst(const FBSVfxBurst& Preset, const FBSVfxEmit& Emit, const F
 	}
 }
 
-void FBSVfxSim::TimeShards(const FVector& At, int32 Count, float SpeedM, float HangS, const FLinearColor& Color)
+int32 FBSVfxSim::CountPieces() const
+{
+	int32 Out = 0;
+	for (const FParticle& P : Particles) { Out += P.Piece != EBSVfxPiece::Block ? 1 : 0; }
+	return Out;
+}
+
+void FBSVfxSim::Shed(const FBSVfxRemains& From, const FVector& At, const FVector& Way, float Share, float SpreadCm, float SpeedM)
+{
+	using namespace BSVfxMath;
+	int32 Room = PiecesMax - CountPieces();
+	const FVector F = Way.IsNearlyZero() ? FVector(0, 0, 1) : Flat(Way);
+	for (const FBSVfxPieceLook& Look : From.Pieces)
+	{
+		// La part se tire au sort sous un morceau : un petit coup donne tantôt un os, tantôt un bout de drap
+		const float Want = static_cast<float>(Look.Count) * Share * Density;
+		int32 Count = FMath::FloorToInt(Want);
+		Count += Hash(++Serial, 20) < Want - static_cast<float>(Count) ? 1 : 0;
+		for (int32 I = 0; I < Count && Room > 0; ++I, --Room)
+		{
+			const int32 Id = ++Serial;
+			const bool bSoft = Look.Shape == EBSVfxPiece::Cloth;
+			const FVector Out = (Yaw(F, 210.f * (Hash(Id, 0) - 0.5f)) + FVector(0, 0, FMath::Lerp(0.25f, 1.2f, Hash(Id, 1)))).GetSafeNormal();
+			FParticle P;
+			P.Kind = EBSVfxPart::Chunk;
+			P.Piece = Look.Shape;
+			P.Pos = At + Yaw(F, 360.f * Hash(Id, 2)) * static_cast<double>(16.f * Hash(Id, 3)) + FVector(0, 0, SpreadCm * (2.f * Hash(Id, 4) - 1.f));
+			P.Vel = Out * (SpeedM * CmPerM * FMath::Lerp(0.6f, 1.25f, Hash(Id, 5)));
+			P.Life = bSoft ? FMath::Lerp(1.0f, 1.5f, Hash(Id, 6)) : FMath::Lerp(0.9f, 1.35f, Hash(Id, 6));
+			P.Size = FMath::Lerp(Look.Size0, Look.Size1, Hash(Id, 7));
+			P.Gravity = bSoft ? -620.f : -1750.f;
+			P.Damp = bSoft ? 2.6f : 0.4f; // le drap plane, le reste tombe
+			P.Floor = FloorZ;
+			P.Spin = 2.f * PI * Hash(Id, 8);
+			P.SpinRate = (bSoft ? 5.f : 15.f) * (Hash(Id, 9) * 2.f - 1.f);
+			P.Seed = Id;
+			P.Color = Look.Color;
+			P.bLoud = bFoeStones || bSignal;
+			P.Tier = Rank(EBSVfxTier::None, false);
+			P.bFar = SeenSmall(P.Pos, P.Size);
+			AddParticle(P);
+		}
+	}
+}
+
+void FBSVfxSim::BuildPiece(const FParticle& P, float SizeCm, const FVector& X, const FVector& Y, const FVector& Axis, const FLinearColor& Color, FBSVfxMesh& Solid) const
+{
+	using namespace BSVfxSimDetail;
+	const double S = SizeCm;
+	const FVector At = P.Pos;
+	const FLinearColor Pale = Mix(Color, FLinearColor(1.f, 1.f, 1.f), 0.14f), Dark(Color.R * 0.5f, Color.G * 0.5f, Color.B * 0.5f, 1.f);
+	switch (P.Piece)
+	{
+	case EBSVfxPiece::Bone:
+		// Fût mince, deux têtes
+		Block(Solid, At - Axis * S, X * (S * 0.13), Y * (S * 0.13), Axis * (S * 2.0), 0.9f, Color, Pale, P.Seed, true);
+		Block(Solid, At - Axis * (S * 1.15), X * (S * 0.3), Y * (S * 0.22), Axis * (S * 0.36), 0.7f, Pale, Pale, P.Seed + 1, true);
+		if (!P.bFar) { Block(Solid, At + Axis * (S * 0.8), X * (S * 0.26), Y * (S * 0.2), Axis * (S * 0.34), 0.6f, Pale, Pale, P.Seed + 2, true); }
+		break;
+	case EBSVfxPiece::Cloth:
+	{
+		// Lambeau qui ondule : quatre lés, bas déchiré
+		constexpr int32 Lengths = 4;
+		FVector L[Lengths + 1], R[Lengths + 1];
+		for (int32 I = 0; I <= Lengths; ++I)
+		{
+			const double T = static_cast<double>(I) / Lengths;
+			const double Wide = S * FMath::Lerp(0.62, 0.34, T) * (0.8 + 0.4 * Hash(P.Seed, 46 + I));
+			const FVector Mid = At + Axis * (S * (2.2 * T - 1.1)) + Y * (S * 0.34 * FMath::Sin(static_cast<float>(T) * 5.f + P.Age * 11.f + static_cast<float>(P.Seed % 7)));
+			L[I] = Mid - X * Wide + Axis * (I == Lengths ? S * 0.35 * Hash(P.Seed, 52) : 0.0);
+			R[I] = Mid + X * Wide - Axis * (I == Lengths ? S * 0.3 * Hash(P.Seed, 53) : 0.0);
+		}
+		for (int32 I = 0; I < Lengths; ++I)
+		{
+			const FLinearColor& A = I % 2 == 0 ? Color : Dark;
+			const FLinearColor& B = I % 2 == 0 ? Dark : Color;
+			Solid.Quad(L[I], R[I], R[I + 1], L[I + 1], A, A, B, B, Sharp, Sharp, Sharp, Sharp);
+		}
+		break;
+	}
+	case EBSVfxPiece::Plate:
+	{
+		// Tôle pliée en deux pans, bord clair où le métal est à nu
+		const FVector Fold = Y * (S * 0.42);
+		const FVector A = At - X * S - Axis * (S * 0.6), B = At - X * (S * 0.8) + Axis * (S * 0.7), C = At + Fold - Axis * (S * 0.75), D = At + Fold + Axis * (S * 0.55), E = At + X * (S * 0.95) - Axis * (S * 0.4), G = At + X * (S * 0.7) + Axis * (S * 0.75);
+		Solid.Quad(A, C, D, B, Dark, Color, Color, Pale, Sharp, Sharp, Sharp, Sharp);
+		Solid.Quad(C, E, G, D, Color, Pale, Color, Color, Sharp, Sharp, Sharp, Sharp);
+		if (!P.bFar)
+		{
+			const FVector Edge = Y * (S * -0.11);
+			Solid.Quad(A, C, C + Edge, A + Edge, Pale, Pale, Dark, Dark, Sharp, Sharp, Sharp, Sharp);
+			Solid.Quad(C, E, E + Edge, C + Edge, Pale, Pale, Dark, Dark, Sharp, Sharp, Sharp, Sharp);
+			Solid.Quad(E, G, G + Edge, E + Edge, Pale, Pale, Dark, Dark, Sharp, Sharp, Sharp, Sharp);
+		}
+		break;
+	}
+	case EBSVfxPiece::Glass:
+	{
+		// Éclat triangulaire à arête vive : une face claire, une sombre
+		const FVector Tip = At + Axis * (S * 1.3), Low = At - Axis * (S * 0.8) + X * (S * 0.25), Side = At + X * (S * 0.62), Back = At - X * (S * 0.4) - Axis * (S * 0.2), Ridge = At + Y * (S * 0.2);
+		const FLinearColor Glint = Mix(Color, FLinearColor(1.f, 1.f, 1.f), 0.45f);
+		Solid.Tri(Tip, Side, Ridge, Glint, Color, Glint, Sharp, Sharp, Sharp);
+		Solid.Tri(Side, Low, Ridge, Color, Dark, Glint, Sharp, Sharp, Sharp);
+		Solid.Tri(Low, Back, Ridge, Dark, Dark, Color, Sharp, Sharp, Sharp);
+		Solid.Tri(Back, Tip, Ridge, Dark, Color, Color, Sharp, Sharp, Sharp);
+		break;
+	}
+	case EBSVfxPiece::Ring:
+	{
+		// Roue ou cerclage cassé : il manque un quart du tour, deux dents
+		constexpr int32 Steps = 8;
+		const int32 Kept = P.bFar ? 5 : 6;
+		for (int32 I = 0; I < Kept; ++I)
+		{
+			const float A0 = 2.f * PI * static_cast<float>(I) / Steps, A1 = 2.f * PI * static_cast<float>(I + 1) / Steps;
+			const FVector D0 = X * FMath::Cos(A0) + Axis * FMath::Sin(A0), D1 = X * FMath::Cos(A1) + Axis * FMath::Sin(A1);
+			const double Out = S * (I % 3 == 1 ? 1.28 : 1.0);
+			Solid.Quad(At + D0 * (S * 0.62), At + D1 * (S * 0.62), At + D1 * Out, At + D0 * Out, Dark, Dark, Color, Color, Sharp, Sharp, Sharp, Sharp);
+			Solid.Quad(At + D0 * Out, At + D1 * Out, At + D1 * Out + Y * (S * 0.26), At + D0 * Out + Y * (S * 0.26), Pale, Pale, Color, Color, Sharp, Sharp, Sharp, Sharp);
+		}
+		break;
+	}
+	case EBSVfxPiece::Rod:
+	{
+		// Tige pliée : tube de cuivre, osier, rayon de roue
+		const FVector Knee = Axis * (S * 0.95) + X * (S * 0.5);
+		Block(Solid, At - Axis * (S * 1.1), X * (S * 0.1), Y * (S * 0.1), Axis * (S * 1.15), 0.95f, Color, Pale, P.Seed, true);
+		Block(Solid, At + Axis * (S * 0.02), X * (S * 0.095), Y * (S * 0.095), Knee, 0.8f, Color, Pale, P.Seed + 1, true);
+		break;
+	}
+	default:
+		// Rivet : petit, trapu, tête claire
+		Block(Solid, At, X * (S * 0.6), Y * (S * 0.6), Axis * (S * 0.75), 0.6f, Color, Pale, P.Seed, true);
+	}
+}
+
+void FBSVfxSim::TimeShards(const FVector& At, int32 Count, float SpeedM, float HangS, const FLinearColor& Color, const TArray<FLinearColor>* Hues)
 {
 	using namespace BSVfxMath;
 	for (int32 I = 0; I < Count; ++I)
@@ -466,7 +601,7 @@ void FBSVfxSim::TimeShards(const FVector& At, int32 Count, float SpeedM, float H
 		P.Size = FMath::Lerp(7.f, 16.f, Hash(Id, 3));
 		P.Spin = 2.f * PI * Hash(Id, 4);
 		P.Seed = Id;
-		P.Color = Color;
+		P.Color = Hues && Hues->Num() > 0 ? (*Hues)[Id % Hues->Num()] : Color;
 		P.Tier = Rank(EBSVfxTier::None, false);
 		AddParticle(P);
 	}
@@ -599,8 +734,8 @@ void FBSVfxSim::StartWave(const FBSVfxWave& W)
 	EndWave(W.Id);
 	FBSVfxWave N = W;
 	N.Density = Density;
-	N.Eye = LastEye;
-	N.bEye = bLastEye;
+	// Dalles à la taille de la course ; plus de quatre ondes à la fois : plus larges, aucune en moins
+	N.SideCm = (N.R1 < 700.f ? 60.f : N.R1 < 1500.f ? 78.f : 108.f) * (Waves.Num() >= 4 ? 1.4f : 1.f);
 	BSVfxSimDetail::AddCapped(Waves, N, 8);
 }
 
@@ -1399,7 +1534,7 @@ void FBSVfxSim::Build(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust,
 	for (const FBSVfxSpear& S : Spears) { BuildSpear(Calmed(S, S.From + S.Dir * static_cast<double>(S.LengthCm * 0.5f)), Camera, Glow); }
 	for (const FBSVfxSpear& S : HeldSpears) { BuildSpear(Calmed(S, S.From + S.Dir * static_cast<double>(S.LengthCm * 0.5f)), Camera, Glow); }
 	for (const FBSVfxSpike& S : Spikes) { BuildSpike(Calmed(S, S.Base), Glow, Solid); }
-	for (const FBSVfxWave& W : Waves) { BuildWave(W, Glow, Solid); }
+	for (const FBSVfxWave& W : Waves) { BuildWave(W, Glow); }
 	for (const FBSVfxTrail& T : Trails) { BuildTrail(Calmed(T, T.Points.Num() > 0 ? T.Points.Last().At : FVector::ZeroVector), Camera, Glow); }
 	for (const FBSVfxZone& Z : Zones) { BuildMelt(Z, Glow, Solid); }
 	for (const FBSVfxWisp& W : Wisps) { BuildWisp(Calmed(W, W.From), Camera, Glow); }
@@ -1488,6 +1623,11 @@ void FBSVfxSim::BuildParticles(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMe
 			const FVector Y = V * C - U * Sn;
 			const float Tone = FMath::Lerp(0.75f, 1.2f, Hash(P.Seed, 43));
 			const FLinearColor Col(P.Color.R * Tone, P.Color.G * Tone, P.Color.B * Tone, 1.f);
+			if (P.Piece != EBSVfxPiece::Block)
+			{
+				BuildPiece(P, S * 2.f, X, Y, Axis, Col, Solid);
+				continue;
+			}
 			Block(Solid, P.Pos - Axis * (S * 0.8f), X * S, Y * (S * 0.55f), Axis * (S * FMath::Lerp(1.2f, 2.3f, Hash(P.Seed, 45))), FMath::Lerp(0.55f, 0.95f, Hash(P.Seed, 44)), Col, Col, P.Seed, P.bFar);
 			continue;
 		}
@@ -1829,7 +1969,7 @@ void FBSVfxSim::BuildSpike(const FBSVfxSpike& S, FBSVfxMesh& Glow, FBSVfxMesh& S
 	}
 }
 
-void FBSVfxSim::BuildWave(const FBSVfxWave& W, FBSVfxMesh& Glow, FBSVfxMesh& Solid) const
+void FBSVfxSim::BuildWave(const FBSVfxWave& W, FBSVfxMesh& Glow) const
 {
 	using namespace BSVfxSimDetail;
 	const float R = W.Radius();
@@ -1839,69 +1979,42 @@ void FBSVfxSim::BuildWave(const FBSVfxWave& W, FBSVfxMesh& Glow, FBSVfxMesh& Sol
 	{
 		return;
 	}
-	// Dalles d'environ 60 cm, en deux rangs décalés : le front (haut) et la traîne (bas). Entre elles, des vides :
-	// une vague de pavés arrachés, jamais un anneau.
-	for (int32 Row = 0; Row < 2; ++Row)
+	// Le sol du lieu saute au passage du coup : ses dalles sont ancrées au monde, le front les arrache une à une, puis
+	// elles retombent derrière lui. Rien ne glisse sur le sol, aucun anneau ne grandit.
+	FBSGroundShape Band;
+	Band.Center = W.Center;
+	Band.Along = Band.Across = R + HalfW;
+	Band.InnerCm = FMath::Max(R - HalfW, 0.f);
+	TArray<BSBrokenGround::FPiece> Pieces;
+	BSBrokenGround::Pieces(Band, Pieces, W.SideCm, FBSVfxWave::SlabOverCm);
+	FBSVfxMesh& Rock = Glow.Stone ? *Glow.Stone : Glow;
+	// Effets réduits : la même bande au même endroit, sans pan qui bondit ni front qui flambe
+	const bool bCalm = BSBrokenGround::IsCalm();
+	const FLinearColor Hot = Mix(W.Look.Ember, W.Look.Flash, bCalm ? 0.f : 0.12f);
+	const float Warm = bCalm ? 0.34f : FMath::Clamp(0.42f + 0.1f * W.Look.EmberEnergy, 0.42f, 0.85f);
+	const float Tint = FMath::Lerp(0.03f, 0.6f, BSBrokenGround::Stone().Day);
+	for (const BSBrokenGround::FPiece& Piece : Pieces)
 	{
-		const float Mid = Row == 0 ? 0.48f : -0.48f;
-		const float Deep = HalfW * 0.42f; // les deux rangs couvrent la bande d'un bord à l'autre
-		const float Ring = R + HalfW * Mid;
-		if (Ring < 5.f)
-		{
-			continue;
-		}
-		const int32 N = FMath::Clamp(FMath::RoundToInt(2.f * PI * Ring / (Row == 0 ? 58.f : 74.f)), 10, 200); // front épaule contre épaule
-		const float Step = 360.f / static_cast<float>(N);
-		for (int32 I = 0; I < N; ++I)
-		{
-			// La graine change tous les 1,1 m de course : de nouvelles dalles se lèvent, l'ancienne rangée retombe
-			const int32 Lap = FMath::FloorToInt(R / 110.f + Hash(I + W.Id * 31, 80 + Row));
-			const float Frac = Wrap(R / 110.f + Hash(I + W.Id * 31, 80 + Row), 1.f);
-			const int32 Id = I * 53 + Lap * 911 + W.Id * 7 + Row * 17;
-			// Pans de dalles inégaux ; entre eux, des gravats bas : la bande touche là aussi, elle ne disparaît pas
-			const float Deg = Step * (static_cast<float>(I) + 0.6f * (Hash(Id, 83) - 0.5f));
-			const float Lane = W.Lane(Deg);
-			const bool bRubble = Lane < 0.22f;
-			// Le rang de front est complet : tout l'anneau blesse, aucun trou où se glisser (V40). Seule la traîne est clairsemée
-			if (Row == 1 && Hash(Id, 81) < 0.3f)
-			{
-				continue;
-			}
-			const float Bump = FMath::Sin(PI * FMath::Clamp(Frac, 0.f, 1.f));
-			const float Noise = Hash(Id, 82);
-			const float Height = W.CrestCm * W.Look.HeightMult * Power * (bRubble ? (Row == 0 ? 0.56f : 0.42f) + 0.25f * Noise : FMath::Max(Lane * (0.4f + 0.95f * Noise * Noise), Row == 0 ? 0.62f : 0.42f)) * (0.55f + 0.45f * Bump)
-				* FMath::Max(FBSVfxWave::Profile(Row == 0 ? 0.1f : -0.5f), 0.25f);
-			const FVector D = Yaw(FVector(1, 0, 0), Deg);
-			const FVector Side = Yaw(D, 90.f + 12.f * (Hash(Id, 84) - 0.5f));
-			const FVector Radial = Yaw(D, 12.f * (Hash(Id, 85) - 0.5f));
-			// Un gros bloc sur quatre, des plaques, des éclats : jamais deux dalles pareilles de suite
-			const float Pick = Hash(Id, 86);
-			const float HalfSide = PI * Ring / static_cast<float>(N) * (Row == 0 ? FMath::Lerp(0.95f, 1.35f, Pick) : bRubble ? FMath::Lerp(0.45f, 0.95f, Pick) : Pick > 0.74f ? FMath::Lerp(1.2f, 1.5f, Hash(Id, 94)) : FMath::Lerp(0.38f, 0.95f, Pick));
-			// La dalle bascule vers l'avant : crête dans la bande, jamais au-delà du bord qui touche
-			const float Reach = FMath::Max(Deep * (bRubble ? FMath::Lerp(0.25f, 0.5f, Pick) : FMath::Lerp(0.55f, 1.f, Hash(Id, 95))) - HalfSide * 0.1f, 4.f);
-			const float Slack = Deep - Reach - HalfSide * 0.1f;
-			const float At = Ring + FMath::Max(Slack, 0.f) * (2.f * Hash(Id, 96) - 1.f);
-			const FVector Base = W.Center + D * At - FVector(0, 0, 8);
-			// Jugé à la naissance de la dalle : elle ne change pas de forme sous les yeux du joueur
-			// Gravats bas et rang de traîne n'ont jamais de cassure : petite ou cachée par le front, elle ne se lit pas
-			const bool bFar = bRubble || Row == 1 || (W.bEye && (W.Center + D * static_cast<double>(At - 110.f * Frac) - W.Eye).Size() > static_cast<double>(W.CrestCm * W.Look.HeightMult * WaveTimes));
-			const FVector Top = FVector(0, 0, Height + 8.f) + Radial * (Reach * 0.35f) + Side * (HalfSide * 0.45f * (Hash(Id, 93) - 0.5f));
-			const FLinearColor Stone = Mix(W.Look.Stone, W.Look.Rim, 0.12f + 0.2f * Hash(Id, 87));
-			const FLinearColor Cap = Mix(W.Look.Stone, W.Look.Rim, 0.35f + 0.4f * Hash(Id, 88));
-			Block(Solid, Base, Side * HalfSide, Radial * Reach, Top, FMath::Lerp(0.3f, 0.7f, Hash(Id, 89)), Stone, Cap, Id, bFar, bShowBacks ? nullptr : &LastEye);
-			// Braise dans les joints : un segment court au pied de la dalle, côté front, une sur deux
-			if (W.Look.EmberEnergy > 0.f && Hash(Id, 90) < (Row == 0 ? 2.f : 1.f) * (bRubble ? 0.8f : W.Look.Molten > 0.f ? 0.95f : 0.62f))
-			{
-				const float Heat = (Row == 0 ? 1.f : 0.4f) * (bRubble ? 0.75f : 1.f);
-				const FVector Foot = W.Center + D * (At + Reach * 0.9f) + FVector(0, 0, 3);
-				const FVector Lip = Foot + FVector(0, 0, Height * FMath::Lerp(0.35f, 0.75f, Hash(Id, 91)) + 6.f) + Radial * (Reach * 0.1f);
-				const FVector S0 = Side * (HalfSide * (Row == 0 ? 1.05f : FMath::Lerp(0.4f, 0.9f, Hash(Id, 92))));
-				const FLinearColor Hot = BSVfxMath::WithAlpha(Mix(W.Look.Ember, W.Look.Flash, 0.35f), Alpha(W.Look.EmberEnergy * Heat, Power));
-				const FLinearColor Cool = BSVfxMath::WithAlpha(W.Look.Ember, 0.f);
-				Glow.Quad(Foot - S0, Foot + S0, Lip + S0 * 0.5, Lip - S0 * 0.5, Hot, Hot, Cool, Cool,
-					Tag(-1.f, 0.f, Id), Tag(1.f, 0.f, Id), Tag(1.f, 0.9f, Id), Tag(-1.f, 0.9f, Id));
-			}
-		}
+		const FVector2D H = Piece.Heart();
+		const FVector Out = FVector(H.X - W.Center.X, H.Y - W.Center.Y, 0.0);
+		const float Far = static_cast<float>(Out.Size());
+		const float Across = FMath::Clamp((Far - R) / HalfW, -1.f, 1.f);
+		const float Lane = W.Lane(FMath::RadiansToDegrees(static_cast<float>(FMath::Atan2(Out.Y, Out.X))));
+		// Des pans entiers se dressent, entre eux un remous bas ; partout la bande reste levée, puisqu'elle blesse partout
+		const float Luck = Hash(Piece.Id, 82);
+		const float Pile = FMath::Clamp(Lane, 0.f, 1.f);
+		const float Pan = bCalm ? FMath::Lerp(0.35f, 0.6f, Luck) : Luck > 0.8f ? FMath::Lerp(0.8f, 1.45f, Pile) : FMath::Lerp(0.22f, 0.95f, Pile) * FMath::Lerp(0.3f, 1.2f, Luck);
+		const float Leap = Across > 0.f ? FMath::Lerp(1.f, 0.72f, Across * Across) : FMath::Lerp(1.f, 0.34f, -Across);
+		const float Rise = FMath::Max(W.CrestCm * W.Look.HeightMult * Power * Pan * Leap, 10.f * Power);
+		const float Turn = (Hash(Piece.Id, 84) - 0.5f) * 130.f;
+		const FVector Up = Yaw(Far > 1.f ? Out / static_cast<double>(Far) : FVector(1, 0, 0), Turn);
+		double Z[BSBrokenGround::FPiece::Max];
+		for (int32 I = 0; I < Piece.Num; ++I) { Z[I] = W.Center.Z; }
+		// Le front brûle, la traîne refroidit ; les pans bas restent presque froids : pas de trait de feu continu
+		const float Heat = Warm * Power * (Across > 0.f ? 1.f : FMath::Lerp(1.f, 0.35f, -Across)) * FMath::Lerp(0.4f, 1.f, Hash(Piece.Id, 88)) * FMath::Lerp(0.5f, 1.f, FMath::Max(Pile, Luck > 0.8f ? 1.f : 0.f));
+		// Une dalle sur deux reste de pierre nue et à peine tiède : le front est un sol qui saute, pas un ruban peint
+		const float Paint = BSBrokenGround::PaintOf(Piece.Id, 0.52f);
+		BSBrokenGround::Slab(Piece, Z, FVector2D(Up.X, Up.Y), Rise, Heat * (Paint < 0.3f ? 0.45f : 1.f), Hot, Tint * Paint, Waves.Num() > 4 || Pieces.Num() > 260 ? 1 : 0, Rock);
 	}
 }
 

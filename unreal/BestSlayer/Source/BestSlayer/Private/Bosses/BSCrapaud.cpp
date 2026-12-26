@@ -4,6 +4,8 @@
 
 #include "Bosses/BSCrapaud.h"
 
+#include "Match/BSArenaShiftStage.h"
+
 #include "Audio/BSAudioSubsystem.h"
 #include "Bosses/BSCrapaudEgg.h"
 #include "Components/CapsuleComponent.h"
@@ -287,8 +289,8 @@ FVector ABSCrapaud::PounceTarget() const
 {
 	const FVector At = HasTarget() ? GetTarget()->GetActorLocation() : GetActorLocation() + Forward() * CrpM(NoTargetAimM);
 	const float Limit = CrpM(ArenaHalfSizeM - AttackNumber(CrpPounce, TEXT("radius"), 4.f));
-	return GroundAt(FVector(FMath::Clamp(At.X, ArenaCenter.X - Limit, ArenaCenter.X + Limit),
-		FMath::Clamp(At.Y, ArenaCenter.Y - Limit, ArenaCenter.Y + Limit), 0.f));
+	const FVector Spot(FMath::Clamp(At.X, ArenaCenter.X - Limit, ArenaCenter.X + Limit), FMath::Clamp(At.Y, ArenaCenter.Y - Limit, ArenaCenter.Y + Limit), 0.f);
+	return GroundAt(ABSArenaShift::LandingFor(GetWorld(), Spot, GetCapsuleComponent()->GetScaledCapsuleRadius()));
 }
 
 void ABSCrapaud::CleanupEffects()
@@ -858,7 +860,7 @@ void ABSCrapaud::TickHop(float Dt)
 	const float Start = FMath::DegreesToRadians(RootNumber(TEXT("hop_start_deg"), 90.f) + GodotToUnrealYawDeg);
 	const FVector Far = BSCrapaudMath::FarPoint(ArenaCenter, Start, FMath::RoundToInt(RootNumber(TEXT("hop_points"), 3.f)),
 		CrpM(RootNumber(TEXT("hop_radius"), 12.f)), GetTarget()->GetActorLocation(), true);
-	HopTowards(Far, RootNumber(TEXT("hop_time"), 0.8f));
+	HopTowards(ABSArenaShift::LandingFor(GetWorld(), Far, GetCapsuleComponent()->GetScaledCapsuleRadius()), RootNumber(TEXT("hop_time"), 0.8f));
 }
 
 void ABSCrapaud::HopTowards(const FVector& To, float Seconds)

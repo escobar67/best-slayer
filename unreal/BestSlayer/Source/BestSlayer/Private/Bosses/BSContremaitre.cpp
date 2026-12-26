@@ -2,6 +2,8 @@
 // Positions en cm (Unreal), valeurs des JSON en m, m/s et s : converties avec BSUnits::Meters.
 
 #include "Bosses/BSContremaitre.h"
+
+#include "Match/BSArenaShiftStage.h"
 #include "Audio/BSAudioSubsystem.h"
 
 #include "Components/CapsuleComponent.h"
@@ -74,7 +76,7 @@ void ABSContremaitre::OnWindupStart(FName AttackId)
 	if (AttackId == CtmHook)
 	{
 		HookDir = HasTarget() ? TargetOffset().GetSafeNormal() : Forward();
-		HookZone = AddZone(EBSBossZoneShape::Corridor, Here, HookDir, CtmM(N(TEXT("range"), 14.f)), CtmM(N(TEXT("width"), 1.4f)), TelegraphColor);
+		HookZone = AddSweep(Here, HookDir, CtmM(N(TEXT("range"), 14.f)), CtmM(N(TEXT("width"), 1.4f)) * 0.5f, TelegraphColor);
 	}
 	else if (AttackId == CtmPilon)
 	{
@@ -136,7 +138,7 @@ bool ABSContremaitre::OnRelease(FName AttackId)
 {
 	if (AttackId == CtmHook)
 	{
-		ClearZones();
+		SetZonesProgress(1.f); // la bande reste tant que le crochet vole (SetHookStep l'efface)
 		HookFrom = FeetLocation() + FVector(0.f, 0.f, CtmM(N(TEXT("height"), 1.4f)));
 		HookDist = 0.f;
 		HookPoint = HookFrom;
@@ -413,6 +415,7 @@ void ABSContremaitre::SetHookStep(EBSHookStep Step)
 {
 	HookStep = Step;
 	StepTime = 0.f;
+	if (Step == EBSHookStep::Pull || Step == EBSHookStep::Anchored) { ClearZones(); } // le crochet ne blesse plus
 	BP_OnHook(Step, HookPoint);
 	if (Step == EBSHookStep::Anchored) { UBSAudioSubsystem::Cue(this, TEXT("contremaitre.hook_planted"), HookPoint, TEXT("contremaitre"), true); }
 }
@@ -664,7 +667,7 @@ void ABSContremaitre::AimRam()
 	const float LenM = BSContremaitreMath::RamLength(FromArenaM, RamDir, WallDistanceM(RamDir), ArenaHalfSizeM,
 		AttackNumber(CtmRam, TEXT("max_length"), 40.f), AttackNumber(CtmRam, TEXT("min_length"), 10.f), AttackNumber(CtmRam, TEXT("wall_margin"), 2.5f));
 	RamLen = CtmM(LenM);
-	AddZone(EBSBossZoneShape::Corridor, RamFrom, RamDir, RamLen, CtmM(AttackNumber(CtmRam, TEXT("width"), 4.f)), TelegraphColor);
+	AddSweep(RamFrom, RamDir, RamLen, CtmM(AttackNumber(CtmRam, TEXT("width"), 4.f)) * 0.5f, TelegraphColor);
 }
 
 float ABSContremaitre::WallDistanceM(const FVector& Dir) const
@@ -808,8 +811,8 @@ FVector ABSContremaitre::LeapTarget() const
 	// Sous le héros visé, gardé dans l'arène (carré de demi-côté ArenaHalfSizeM, moins le rayon).
 	const FVector At = HasTarget() ? GetTarget()->GetActorLocation() : GetActorLocation() + Forward() * CtmM(8.f);
 	const float Limit = CtmM(ArenaHalfSizeM - AttackNumber(CtmLeap, TEXT("radius"), 4.5f));
-	return GroundAt(FVector(FMath::Clamp(At.X, ArenaCenter.X - Limit, ArenaCenter.X + Limit),
-		FMath::Clamp(At.Y, ArenaCenter.Y - Limit, ArenaCenter.Y + Limit), 0.f));
+	const FVector Spot(FMath::Clamp(At.X, ArenaCenter.X - Limit, ArenaCenter.X + Limit), FMath::Clamp(At.Y, ArenaCenter.Y - Limit, ArenaCenter.Y + Limit), 0.f);
+	return GroundAt(ABSArenaShift::LandingFor(GetWorld(), Spot, GetCapsuleComponent()->GetScaledCapsuleRadius()));
 }
 
 void ABSContremaitre::TickLeap(float Dt)

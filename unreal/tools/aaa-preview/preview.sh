@@ -4,6 +4,7 @@
 # Les formules des matériaux sont celles de setup_aaa_materials.py et setup_play_materials.py, compilées telles quelles.
 # BS_LINES=1080 BS_FULL=1 : pleine définition, pour juger l'épaisseur d'un trait.
 # BS_FOND=<fichier> … melee : la mêlée dans une vraie arène (arena/cour/preview_hlsl.py … --foule=1 --px=1280 --fond=<fichier>, puis BS_LINES=720).
+# BS_LIEU=fonderie|cour_nuit|cour_jour|radome avec BS_FOND … lieu_ : zones, onde, restes, coups et objets dans ce lieu.
 # Rendu logiciel approché (pas une capture Unreal) : juge formes, tailles, couleurs et rythme avant le PC.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -23,7 +24,7 @@ for path in glob.glob(os.path.join(sys.argv[1], "*.png")):
         f.write(Image.open(path).convert("RGBA").tobytes())
 PY
 g++ -std=c++20 -O2 -DBS_LINES="${BS_LINES:-540}" -DBS_CLOUD_TESTS -I"$BS_HERE/shim" -I"$BS_SRC/Public" -I"$BS_SRC/Private/Tests" -I"$BS_OUT" -I"$HERE" -o "$BS_OUT/preview" "$HERE/preview.cpp" \
-	"$BS_SRC"/Private/Hero/Common/BSFlatJson.cpp "$BS_SRC"/Private/UI/BSHudModels.cpp "$BS_SRC"/Private/Vfx/BSVfx{Types,Sim,Config,Recipes,Feedback}.cpp \
+	"$BS_SRC"/Private/Hero/Common/BSFlatJson.cpp "$BS_SRC"/Private/UI/BSHudModels.cpp "$BS_SRC"/Private/Vfx/BSVfx{Types,Sim,Config,Recipes,Feedback,Danger}.cpp "$BS_SRC"/Private/Vfx/BS{BrokenGround,DemainFx}.cpp \
 	"$BS_SRC"/Private/Bosses/BS{Crapaud,Recycleur}Logic.cpp "$BS_SRC"/Private/Vfx/BSAaa{Flip,Air,Laser,Hit,Extra,Hero,Zone}.cpp \
 	"$BS_SRC"/Private/Enemies/BSEnemy{Fx,SpecialBrains,Rules,Brains}.cpp "$BS_SRC"/Private/Enemies/BSLateAttack.cpp "$BS_SRC"/Private/Combat/BSCombatMath.cpp
 N="$(nproc)"

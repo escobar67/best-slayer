@@ -1,0 +1,59 @@
+{
+	"_doc": "L'arène se transforme après chaque boss (propre à Unreal, choix de Juan David du 2026-12-26) : un boss vaincu en milieu de partie laisse son piège dans l'arène jusqu'à la fin. Règles : FBSArenaShift ; mise en scène : ABSArenaShift. Fichier absent ou « on » à faux : l'arène ne change jamais. Distances en mètres, durées en secondes, parts = part de la vie max retirée.",
+	"on": true,
+	"_doc_form": "delay_s : après la mort du boss, une fois sa dépouille à terre ; form_s : durée de la transformation (les pièges ne blessent pas avant la vague suivante).",
+	"delay_s": 2.1,
+	"form_s": 2.8,
+	"gap_m": 0.6,
+	"center_m": 3.0,
+	"_doc_push": "push_credit_s : un ennemi poussé dans un piège depuis moins longtemps compte pour le héros qui l'a poussé. chase_credit : attiré sans être poussé, il compte pour le héros qu'il poursuivait dans cette part des cas, à tour de rôle (0,5 : un sur deux). Les titres et phrases des pièges disent la même chose.",
+	"push_credit_s": 2.5,
+	"chase_credit": 0.5,
+	"_doc_pushed": "pushed_mult : un ennemi qu'un héros vient de pousser (push_credit_s) y perd autant de fois plus ; pushed_mult_elites : une Élite. Un boss n'y perd jamais plus. Absents : 1.",
+	"pushed_mult": 3.0,
+	"pushed_mult_elites": 1.5,
+	"_doc_boss": "boss_fight_max : tous pièges confondus, un boss ne perd jamais plus de cette part de sa vie pendant un combat. Absent : pas de plafond.",
+	"boss_fight_max": 0.05,
+	"_doc_look": "Mise en scène. mark : pierre commune aux trois pièges, aucune attaque d'ennemi ne l'a ; glow : sa chaleur (1, elle vire au blanc) ; rest_share : force du repère au repos (0 : rien) ; break_share : sol qui se fend pendant la sortie ; rise_shake : secousse de la sortie ; hammer_shake : d'un coup de marteau tout près, nulle à hammer_felt_m ; crackle_s : la foudre grésille, et la fosse débordée bouillonne, à cet intervalle tant qu'elles blessent ; catch_s : un éclat de prise au plus dans ce délai, les ennemis tombés entre-temps y sont réunis ; places.<arène> : rest_share et glow propres à un lieu dont le sol noie le repère. Section absente : couleurs des attaques, rien au repos.",
+	"look": { "mark": "#D8C4A0", "glow": 0.72, "rest_share": 0.65, "break_share": 0.75, "rise_shake": 0.54, "hammer_shake": 0.22, "hammer_felt_m": 9.0, "crackle_s": 0.55, "catch_s": 0.3, "places": { "radome": { "rest_share": 0.9, "glow": 0.82 } } },
+	"_doc_traps": "ring_m : distance au centre ; foot_m : place prise au sol, libre de décor ; clear_m : écart gardé avec les autres pièges ; radius_m : ce qui blesse (disque, ou demi-largeur de l'éclair). Un cycle = rest_s, warn_s (annonce), live_s. Les marteaux tombent l'un après l'autre, les fosses débordent l'une après l'autre, la foudre finit un côté avant le suivant. foes, elites, bosses, heroes : part de la vie max par passage, plafond compris ; une fosse qui déborde l'enlève en plusieurs fois (tick_s), et en sortir tôt en sauve le reste. Réglages comparés par BestSlayer.ArenaShift.WaitingNeverBeatsFighting : un piège ne vaut jamais 1,5 fois un autre.",
+	"traps": {
+		"contremaitre": {
+			"kind": "marteaux",
+			"title": "Les marteaux du Contremaître",
+			"line": "Un ennemi poussé dessous compte pour toi ; attiré, un sur deux",
+			"count": 4, "ring_m": 10.5, "foot_m": 1.3, "clear_m": 2.8,
+			"arm_m": 3.7, "radius_m": 2.0, "turn_deg": 90,
+			"rest_s": 6.2, "warn_s": 1.2, "live_s": 1.0,
+			"foes": 0.34, "elites": 0.12, "bosses": 0.005, "heroes": 0.12,
+			"push_ms": 9.0, "stun_s": 0.0
+		},
+		"mere_crachat": {
+			"kind": "fosses",
+			"title": "Les fosses de la Mère-Crachat",
+			"line": "L'acide déborde, puis se calme : sors avant, pousse-les dedans",
+			"count": 3, "ring_m": 6.5, "foot_m": 2.4, "clear_m": 2.8,
+			"radius_m": 2.1, "tick_s": 0.5,
+			"rest_s": 5.6, "warn_s": 1.4, "live_s": 2.0,
+			"foes": 0.16, "elites": 0.07, "bosses": 0.004, "heroes": 0.08,
+			"push_ms": 0.0, "stun_s": 0.0
+		},
+		"astrarique": {
+			"kind": "pylones",
+			"title": "Les pylônes de l'Astrarique",
+			"line": "La foudre saute de l'un à l'autre : ne reste pas entre deux",
+			"count": 3, "ring_m": 8.0, "foot_m": 0.8, "clear_m": 1.6,
+			"radius_m": 0.55, "tick_s": 0.1,
+			"rest_s": 4.0, "warn_s": 1.1, "live_s": 2.2,
+			"foes": 0.22, "elites": 0.09, "bosses": 0.005, "heroes": 0.08,
+			"push_ms": 3.0, "stun_s": 0.9
+		}
+	},
+	"_doc_models": "Modèles faits par unreal/tools/blender/arena_traps.py ; absents ou non importés : formes simples.",
+	"models": {
+		"hammer_base": "res://assets/models/props/prp_mue_marteau_socle.glb",
+		"hammer_arm": "res://assets/models/props/prp_mue_marteau_bras.glb",
+		"pit": "res://assets/models/props/prp_mue_fosse.glb",
+		"pylon": "res://assets/models/props/prp_mue_pylone.glb"
+	}
+}

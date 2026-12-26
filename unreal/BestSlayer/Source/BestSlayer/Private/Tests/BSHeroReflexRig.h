@@ -102,6 +102,8 @@ namespace BSReflexRig
 		virtual void MoveTarget(uint64 Target, double X) = 0;
 		virtual void PlaceTarget(uint64 Target, const FVector& Feet) = 0;
 		virtual double Dealt() const = 0;
+		/** Dégâts reçus par une cible depuis la ligne From du journal ; From avance jusqu'à la fin. */
+		virtual void Collect(int32& From, std::map<uint64, double>& Into) const = 0;
 		/** Dégâts du combo et des ruées, puis ceux de la compétence et de l'ultime. */
 		virtual void Split(double& OutMelee, double& OutSkill) const = 0;
 		/** Dégâts par étiquette de coup, pour savoir d'où vient la puissance. */
@@ -269,6 +271,7 @@ namespace BSReflexRig
 		virtual void MoveTarget(uint64 Target, double X) override { World.Find(Target)->Feet.X = X; }
 		virtual void PlaceTarget(uint64 Target, const FVector& Feet) override { World.Find(Target)->Feet = Feet; }
 		virtual double Dealt() const override { return SumOf(World); }
+		virtual void Collect(int32& From, std::map<uint64, double>& Into) const override { for (; From < World.Log.Num(); ++From) { Into[World.Log[From].Target] += World.Log[From].Hit.Damage; } }
 		virtual void Split(double& OutMelee, double& OutSkill) const override { SplitOf(World, OutMelee, OutSkill); }
 		virtual std::map<std::string, double> ByTag() const override { return TagsOf(World); }
 		virtual int32 HitsTagged(const char* Tag) const override { return World.CountTag(Tag); }
@@ -344,6 +347,7 @@ namespace BSReflexRig
 		virtual void MoveTarget(uint64 Target, double X) override { World.Find(Target)->Feet.X = X; }
 		virtual void PlaceTarget(uint64 Target, const FVector& Feet) override { World.Find(Target)->Feet = Feet; }
 		virtual double Dealt() const override { return SumOf(World); }
+		virtual void Collect(int32& From, std::map<uint64, double>& Into) const override { for (; From < World.Log.Num(); ++From) { Into[World.Log[From].Target] += World.Log[From].Hit.Damage; } }
 		virtual void Split(double& OutMelee, double& OutSkill) const override { SplitOf(World, OutMelee, OutSkill); }
 		virtual std::map<std::string, double> ByTag() const override { return TagsOf(World); }
 		virtual int32 HitsTagged(const char* Tag) const override { return World.CountTag(Tag); }

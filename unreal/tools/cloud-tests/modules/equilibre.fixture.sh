@@ -4,9 +4,9 @@
 set -euo pipefail
 bash "$BS_HERE/modules/hub_forge.fixture.sh"
 bash "$BS_HERE/modules/heros_reponse.fixture.sh" # les vrais kits (BSKitBench.h)
-python3 - "$BS_REPO/assets/data" "$BS_OUT/reglages" "$BS_OUT/BSBalanceFixture.h" <<'PY'
+python3 - "$BS_REPO/assets/data" "$BS_OUT/reglages" "$BS_OUT/BSBalanceFixture.h" "$BS_REPO/unreal/BestSlayer/Data/arena_mue.json" <<'PY'
 import json, os, sys
-root, tuned, dst = sys.argv[1:4]
+root, tuned, dst, traps = sys.argv[1:5]
 files = ["loot_items.json", "progression.json", "currencies.json", "mutators.json", "stats.json", "arena_waves.json", "enemies.json",
          "bosses.json"] + [f"heroes/{h}.json" for h in ("fantassin", "breche", "severe", "demain_9")]
 def flat(p, v, out):
@@ -24,5 +24,7 @@ with open(dst, "w", encoding="utf-8") as f:
         for n in files:
             out = []; flat("", json.load(open(os.path.join(where, n), encoding="utf-8")), out)
             for k, v, t in out: f.write(f"{{{c(prefix + n)}, {c(k)}, {v!r}f, {c(t) if t is not None else 'nullptr'}}},\n")
+    out = []; flat("", json.load(open(traps, encoding="utf-8")), out) # les pièges de l'arène n'existent que dans Unreal
+    for k, v, t in out: f.write(f"{{{c('reglages/arena_mue.json')}, {c(k)}, {v!r}f, {c(t) if t is not None else 'nullptr'}}},\n")
     f.write("};\n}\n")
 PY

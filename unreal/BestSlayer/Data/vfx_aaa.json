@@ -47,7 +47,8 @@
 		"demain_finisher": {"radius": 1.8, "life": 0.3, "strength": 0.7},
 		"demain_echo": {"radius_mult": 1.0, "life": 0.32, "strength": 0.7},
 		"level_up": {"radius": 3.0, "life": 0.4, "strength": 0.8},
-		"flip_ring": {"radius_mult": 0.5, "life": 0.36, "strength": 0.6}
+		"flip_ring": {"radius_mult": 0.5, "life": 0.36, "strength": 0.6},
+		"mue": {"radius_mult": 1.1, "life": 0.38, "strength": 0.8}
 	},
 	"aura": {
 		"_doc": "Aura d'arme (weapon_aura.gd) ; elle ne monte presque pas pendant les coups (feedback.json > hero_light).",

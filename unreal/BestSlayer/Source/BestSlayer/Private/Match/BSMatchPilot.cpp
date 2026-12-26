@@ -271,10 +271,10 @@ void ABSMatchPilot::See(FBSPilotView& Out, const ABSMatchDirector& D, const UBSM
 		{
 			FBSPilotZone Zone;
 			Zone.Shape = Z.Shape == EBSBossZoneShape::Disc ? FBSPilotZone::EShape::Disc
-				: (Z.Shape == EBSBossZoneShape::Corridor ? FBSPilotZone::EShape::Corridor : FBSPilotZone::EShape::Annulus);
+				: (Z.Shape == EBSBossZoneShape::Corridor || Z.Shape == EBSBossZoneShape::Sweep ? FBSPilotZone::EShape::Corridor : FBSPilotZone::EShape::Annulus);
 			Zone.Center = MatchPilotFlat(Z.Center);
 			Zone.Direction = FVector2D(Z.Direction.X, Z.Direction.Y).GetSafeNormal();
-			Zone.A = Z.SizeA / 100.f;
+			Zone.A = (Z.Shape == EBSBossZoneShape::Sweep ? Z.SizeA + 0.5f * Z.SizeB : Z.SizeA) / 100.f;
 			Zone.B = Z.SizeB / 100.f;
 			Zone.Progress = Z.Progress;
 			Out.Zones.Add(Zone);

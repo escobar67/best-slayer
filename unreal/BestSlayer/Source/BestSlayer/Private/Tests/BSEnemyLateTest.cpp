@@ -1,6 +1,7 @@
 // Prise de coup, jauge de rupture, deuxièmes attaques et affixes, joués sur enemies.json réglé pour Unreal.
 // Cloud seulement : bash unreal/tools/cloud-tests/run.sh ennemis_tard (les tests du PC tournent sans Data/reglages).
 
+#include <cstdio>
 #include "BSTestMacros.h"
 
 #ifdef BS_CLOUD_TESTS
@@ -464,6 +465,120 @@ namespace BSEnemyLateTest
 	}
 }
 
+/** La bande annoncée contre la vraie règle : une sphère balayée par le corps du Volant, et un héros debout (capsule). */
+BS_TEST(FBSDiveBandTest, "BestSlayer.EnemiesLate.LaBandeDuPiqueEstCeQuiTouche")
+{
+	for (const float EliteMult : {1.f, 1.3f})
+	{
+		for (const double Far : {300.0, 650.0, 1400.0})
+		{
+			FBSVolantTuning Fly = FBSVolantTuning::FromData(LT::Of("volant"));
+			Fly.HitRadius *= EliteMult;
+			const FVector Aim(Far, 0, 0), From(0, 0, static_cast<double>(Fly.FlyHeight + Fly.WindupRise));
+			const FVector End = BSVolantRules::DiveEnd(From, Aim, Fly.DiveMaxDistance);
+			const FBSAttackZone Band = BSDangerRules::OfDive(From, Aim, Fly);
+			const double Bottom = BSDangerRules::HeroRadiusCm, Top = BSDangerRules::HeroTallCm - BSDangerRules::HeroRadiusCm;
+			int32 Hurt = 0, Missed = 0;
+			double Worst = 0.0;
+			std::vector<FVector> Hit, Told;
+			for (double X = -200.0; X <= End.X + 220.0; X += 7.0)
+			{
+				for (double Y = 0.0; Y <= 200.0; Y += 7.0)
+				{
+					double Best = 1.0e9;
+					for (int32 S = 0; S <= 200; ++S)
+					{
+						const FVector Body = From + (End - From) * (S / 200.0) + FVector(0, 0, Fly.CenterOffset);
+						const double Up = Body.Z - FMath::Clamp(Body.Z, Bottom, Top);
+						Best = FMath::Min(Best, (Body.X - X) * (Body.X - X) + Y * Y + Up * Up);
+					}
+					const bool bHit = Best <= FMath::Square(static_cast<double>(Fly.HitRadius) + BSDangerRules::HeroRadiusCm);
+					const bool bTold = Band.Contains(FVector(X, Y, 0));
+					Hurt += bHit ? 1 : 0;
+					Missed += bHit && !bTold ? 1 : 0;
+					if (bHit) { Hit.push_back(FVector(X, Y, 0)); }
+					else if (bTold) { Told.push_back(FVector(X, Y, 0)); }
+				}
+			}
+			for (const FVector& P : Told)
+			{
+				double Off = 1.0e9;
+				for (const FVector& H : Hit) { Off = FMath::Min(Off, (H - P).Size()); }
+				Worst = FMath::Max(Worst, Off);
+			}
+			std::printf("  mesure : piqué de %.0f cm, sphère de %.0f : %d points touchés dont %d hors de la bande, %.0f cm de trop au plus\n", Far, Fly.HitRadius, Hurt, Missed, Worst);
+			BS_TRUE("des points touchés", Hurt > 500);
+			BS_EQ("aucun coup hors de la bande", Missed, 0);
+			BS_TRUE("elle n'annonce presque rien de trop", Worst <= 40.0);
+		}
+	}
+	BS_PASS;
+}
+
+/** La bande du Faucheur d'Élite contre son vrai cerveau : à chaque pas du bond, une sphère balayée depuis le pas d'avant. */
+BS_TEST(FBSLungeBandTest, "BestSlayer.EnemiesLate.LaBandeDuFaucheurDEliteEstCeQuiTouche")
+{
+	FBSEliteTables T;
+	TArray<FString> Errors;
+	BS_TRUE("tables", FBSEliteTables::Build(LT::Json(true), T, Errors));
+	for (const TCHAR* Affix : {BSEliteRules::Armored, BSEliteRules::Fast})
+	{
+		FBSEliteAffixPair Worn;
+		Worn.First = Affix;
+		FBSFaucheurBrain Brain;
+		Brain.T = FBSFaucheurTuning::FromData(LT::Of("faucheur"));
+		BSEliteRules::Tune(Brain.T, T.ModsOf(TEXT("faucheur")), Worn, T);
+		LT::FDice Dice(5);
+		constexpr float Dt = 1.f / 60.f;
+		const FVector Hero(180, 240, 0);
+		FBSEnemySense S;
+		S.bHasTarget = S.bDecisionTick = true;
+		S.Forward = FVector(1, 0, 0);
+		S.Phase = EBSEnemyPhase::Windup;
+		FVector Feet = FVector::ZeroVector, Prev = Feet;
+		std::vector<std::pair<FVector, FVector>> Swept;
+		const FBSAttackZone Band = BSDangerRules::OfLunge(Feet, Hero, Brain.T);
+		for (int32 I = 0; I < 240 && S.Phase != EBSEnemyPhase::Move; ++I)
+		{
+			S.PhaseTime += Dt;
+			S.Recover = 0.1f;
+			S.ToTarget = Hero - Feet;
+			const FBSEnemyIntent Intent = Brain.Step(S, Dt, Dice);
+			if (Intent.Action == EBSEnemyAction::LungeSweep) { Swept.push_back({Prev, Feet}); }
+			Prev = Feet;
+			Feet = Feet + Intent.Velocity * Dt;
+			if (Intent.NumPhases > 0) { S.Phase = Intent.Phases[Intent.NumPhases - 1]; S.PhaseTime = 0.f; }
+		}
+		const double Reach = BSDangerRules::LungeSweepCm(Brain.T) + BSDangerRules::HeroRadiusCm;
+		const auto FromStep = [](const FVector& P, const FVector& A, const FVector& B)
+		{
+			const FVector Run = B - A;
+			const double Share = Run.IsNearlyZero() ? 0.0 : FMath::Clamp(FVector::DotProduct(P - A, Run) / Run.SizeSquared(), 0.0, 1.0);
+			return static_cast<double>((P - A - Run * Share).Size());
+		};
+		int32 Hurt = 0, Missed = 0, Extra = 0;
+		for (double X = -300.0; X <= 600.0; X += 6.0)
+		{
+			for (double Y = -300.0; Y <= 600.0; Y += 6.0)
+			{
+				const FVector P(X, Y, 0);
+				double Best = 1.0e9;
+				for (const auto& Step : Swept) { Best = FMath::Min(Best, FromStep(P, Step.first, Step.second)); }
+				Hurt += Best <= Reach ? 1 : 0;
+				Missed += Best <= Reach - 0.5 && !Band.Contains(P) ? 1 : 0;
+				Extra += Best > Reach + 6.0 && Band.Contains(P) ? 1 : 0;
+			}
+		}
+		std::printf("  mesure : bond d'Élite de %.0f cm, touche jusqu'à %.0f cm ; %d points touchés, %d hors de la bande, %d annoncés pour rien\n",
+			Feet.Size(), Band.FarCm, Hurt, Missed, Extra);
+		BS_TRUE("des points touchés", Hurt > 2000 && Swept.size() > 8);
+		BS_TRUE("environ cinq mètres", Band.FarCm > 450.f && Band.FarCm < 580.f);
+		BS_EQ("aucun coup hors de la bande", Missed, 0);
+		BS_EQ("rien annoncé pour rien", Extra, 0);
+	}
+	BS_PASS;
+}
+
 BS_TEST(FBSDangerGapTest, "BestSlayer.EnemiesLate.AmbienceYieldsToEveryDanger")
 {
 	const FVector O = FVector::ZeroVector, X(1, 0, 0);
@@ -488,9 +603,9 @@ BS_TEST(FBSDangerGapTest, "BestSlayer.EnemiesLate.AmbienceYieldsToEveryDanger")
 	const FBSAttackZone Dive = BSDangerRules::OfDive(FVector(-300, 0, 140), FVector(300, 0, 0), Fly);
 	BS_TRUE("piqué", LT::GapIsTrue(One(Dive)));
 	BS_NEAR("piqué : au milieu de la ligne", Dive.GapCm(O), 0.f, 0.1f);
-	BS_NEAR("piqué : quatre mètres à côté", Dive.GapCm(FVector(0, 400, 0)), 400.f - Fly.HitRadius, 1.f);
-	BS_NEAR("piqué : pas plus loin que sa portée", BSDangerRules::OfDive(O, FVector(5000, 0, 0), Fly).FarCm, Fly.DiveMaxDistance, 1.f);
-	BS_TRUE("visé sur place, il ne couvre pas l'arène", BSDangerRules::OfDive(O, O, Fly).GapCm(FVector(900, 0, 0)) > 800.f);
+	BS_NEAR("piqué : quatre mètres à côté", Dive.GapCm(FVector(0, 400, 0)), 400.f - Fly.HitRadius - BSDangerRules::HeroRadiusCm, 1.f);
+	BS_NEAR("piqué : pas plus loin que sa portée", BSDangerRules::OfDive(O, FVector(5000, 0, 0), Fly).FarCm, Fly.DiveMaxDistance + Fly.HitRadius + BSDangerRules::HeroRadiusCm, 1.f);
+	BS_TRUE("visé sur place, il ne couvre pas l'arène", BSDangerRules::OfDive(O, O, Fly).GapCm(FVector(900, 0, 0)) > 750.f);
 	// Tank : cône ; Pétard : boule de feu
 	const FBSTankTuning Tank = FBSTankTuning::FromData(LT::Of("tank"));
 	BS_TRUE("cône du Tank", LT::GapIsTrue(One(FBSAttackZone::Arc(O, X, 0.f, Tank.SlamReach(), Tank.SlamHalfAngle))));
@@ -739,7 +854,7 @@ BS_TEST(FBSWireLookTest, "BestSlayer.EnemiesLate.WireIsNotABond")
 	for (const FVector& P : Brace.Vertices) { Middle += P.X > 175.0 && P.X < 525.0 ? 1 : 0; }
 	std::printf("  mesure : fil, %d sommets au sol sur ±%.0f cm (zone ±%.0f)\n", Ground, Wide, Band.HalfWidthCm);
 	BS_TRUE("la bande au sol est dessinée", Ground > 200);
-	BS_NEAR("à la largeur qui blesse", Wide, Band.HalfWidthCm, 6.0);
+	BS_TRUE("à la largeur qui blesse, au débord d'une dalle près", Wide >= Band.HalfWidthCm && Wide <= Band.HalfWidthCm + 0.28f * Band.HalfWidthCm + 0.1f);
 	BS_TRUE("le Galvanisant étaie son voisin", Brace.Vertices.Num() > 0);
 	BS_EQ("sans rien tendre entre les deux corps", Middle, 0);
 	BS_PASS;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Vfx/BSBrokenGround.h"
 #include "Vfx/BSVfxSim.h"
 
 /** Ressenti d'une attaque de boss (feedback.json > boss_impacts > attacks > <boss>.<feel>). */
@@ -105,10 +106,16 @@ struct BESTSLAYER_API FBSVfxConfig
 	/** feedback.json > hero_readability > marks_max_height_px : hauteur des losanges d'Emprise pour 1080 px (0 = sans plafond). */
 	float MarksMaxPx = 0.f;
 	FBSVfxRamp FantassinRamp, SevereRamp, BrecheRamp, DemainRamp;
+	/** Reflets du tissu de Demain-9 (vfx.json > colors.demain_9.silk) ; vide : une seule teinte. */
+	TArray<FLinearColor> DemainSilk;
+	/** Sa teinte au reflet I : le cœur et le corps n'ont pas la même, comme son pan de tissu quand il tourne. */
+	FBSVfxRamp DemainAt(int32 I) const;
 	FLinearColor Soot, Gem, Stone, Metal;
 	FBSVfxBudget Budget;
 	float CandelaPerEnergy = 12.f;
 	float Gain = 8.f;
+	/** Force de la tranche incandescente des dalles brisées. */
+	float SlabGain = 5.5f;
 	float FarM = 45.f;
 
 	/** heroes/<id>.json > vfx, et vfx.json > petard, orb, tank_slam, ram_start, wall_crash, items. */
@@ -126,6 +133,10 @@ struct BESTSLAYER_API FBSVfxConfig
 	bool Load(const FBSVfxSources& Src, TArray<FString>& OutErrors, const FBSDangerPalette* Palette = nullptr,
 		EBSColorblindMode Mode = EBSColorblindMode::None);
 
+	/** Pierre des dalles brisées d'un lieu : fonderie, cour_nuit, cour_jour ou radome (vfx.json > broken_ground). Lieu inconnu : la Fonderie. */
+	FBSGroundStone GroundStone(const FString& Place) const;
+	/** Morceaux d'un ennemi (vfx.json > remains) ; nul s'il n'en a pas : débris communs de sa matière. */
+	const FBSVfxRemains* RemainsOf(const FString& EnemyId) const;
 	/** Matière d'un boss ; « forge » si l'id est inconnu. */
 	const FBSVfxSignature& SignatureOf(const FString& BossId) const;
 	/** Matière d'une attaque : la fonte garde son orange de feu, tout le reste prend la matière du boss (`grand_recycleur.gd` : "fonte"). */
@@ -140,6 +151,9 @@ struct BESTSLAYER_API FBSVfxConfig
 	static float FeltKick(float KickM, float RadiusM, float DistanceM);
 
 private:
+	struct FPlace { FString Name; FBSGroundStone Stone; };
+	TArray<FPlace> Places;
+	TArray<FBSVfxRemains> Remains;
 	struct FNamed { FString Name; FBSVfxSignature Look; };
 	struct FBossLook { FString Boss; FString Signature; };
 	TArray<FNamed> Signatures;

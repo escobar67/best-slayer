@@ -194,6 +194,75 @@ namespace BSKitBench
 		return Out;
 	}
 
+	/**
+	 * La poursuite : dix ennemis partent en cercle, courent après le héros et s'arrêtent au contact sans se marcher dessus. Le héros
+	 * vise le plus proche, le rejoint s'il est loin, dashe toutes les trois secondes (Sévère, en arrière) et lance son ultime dès qu'il est prêt. Rend les secondes pour tout nettoyer.
+	 */
+	inline double Chase(int32 Which, bool bTuned, const FBSHeroStats& S, const FFight& Plan, double Health, uint32 Seed)
+	{
+		const auto Hero = BSReflexRig::Make(Which, bTuned);
+		BSReflexRig::FHero& H = *Hero;
+		H.bWalks = true;
+		Wear(H, Which, S, {});
+		constexpr int32 Pack = 10;
+		constexpr double Pace = 4.0 / 60.0, Apart = 1.2, Near = 1.6; // Faucheur : 4 m/s ; separation_distance : 1,2 m (enemies.json)
+		const double Want = Which == 1 ? 5.0 : 2.0;
+		uint32 Dice = Seed;
+		const auto Roll = [&Dice](int32 Lo, int32 Hi) { Dice = Dice * 1664525u + 1013904223u; return Lo + static_cast<int32>((Dice >> 16) % static_cast<uint32>(Hi - Lo + 1)); };
+		std::vector<FVector> Feet;
+		std::vector<bool> Alive(Pack, true);
+		for (int32 I = 0; I < Pack; ++I)
+		{
+			const double A = 2.0 * 3.14159265 * (I + 0.01 * Roll(-30, 30)) / Pack, R = 0.1 * Roll(50, 90);
+			Feet.push_back(FVector(R * FMath::Cos(A), R * FMath::Sin(A), 0.0));
+			H.AddTarget(Feet.back(), 0.4f);
+		}
+		std::map<uint64, double> Hurt;
+		int32 Read = 0, Left = Pack, Due = 0, LastStrike = -1, NextSkill = 0;
+		constexpr int32 Limit = 90 * 60;
+		for (int32 T = 0; T < Limit; ++T)
+		{
+			const FVector Here(H.Pos.X, H.Pos.Y, 0.0);
+			int32 Aim = -1;
+			for (int32 I = 0; I < Pack; ++I) { if (Alive[I] && (Aim < 0 || (Feet[I] - Here).Size() < (Feet[Aim] - Here).Size())) { Aim = I; } }
+			const FVector To = Feet[Aim] - Here, Face = To.GetSafeNormal();
+			if (Face.SizeSquared() > 0.5) { H.AimDeg = static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(Face.Y, Face.X))); }
+			H.MoveDir = To.Size() > Want + 0.4 ? Face : FVector(0, 0, 0);
+			const int32 Since = H.Reflex().TicksSinceStrike();
+			if (Since == 0 && LastStrike != 0) { Due = T + (Plan.Hand == EHand::Rhythm ? 5 : 26) + (Roll(-4, 4) + Roll(-4, 4)) / 2; }
+			const bool bReach = To.Size() < (Which == 1 ? 7.0 : 3.2);
+			if (bReach && (T == Due || (!H.IsAttacking() && T > Due + (Plan.Hand == EHand::Rhythm ? 20 : 32)))) { H.Keys.bAttack = true; Due = FMath::Max(Due, T); }
+			LastStrike = Since;
+			if (Plan.bSkill && T >= NextSkill && !(Plan.Hand == EHand::Rhythm && H.ShouldWaitSkill()) && (Since == 4 || !H.IsAttacking())) { H.Keys.bSkill = true; NextSkill = T + Plan.SkillGap; }
+			H.Keys.bUlt = Plan.bUlt && T % 60 == 40;
+			if (Plan.bLively && T % 180 >= 90 && T % 180 < 110) { H.Keys.bDash = T % 180 == 90; H.MoveDir = Face * (Which == 1 ? -1.0 : 1.0); }
+			if (Plan.bLively && T % 300 == 200) { H.Hurt(12.f); }
+			H.Step();
+			H.Collect(Read, Hurt);
+			const FVector Now(H.Pos.X, H.Pos.Y, 0.0);
+			for (int32 I = 0; I < Pack; ++I)
+			{
+				if (!Alive[I]) { continue; }
+				if (Hurt[static_cast<uint64>(I + 1)] >= Health)
+				{
+					Alive[I] = false;
+					H.PlaceTarget(static_cast<uint64>(I + 1), FVector(1e6, 1e6, 0.0));
+					if (--Left == 0) { return (T + 1) / 60.0; }
+					continue;
+				}
+				const FVector D = Now - Feet[I];
+				if (D.Size() > Near) { Feet[I] = Feet[I] + D.GetSafeNormal() * FMath::Min(Pace, D.Size() - Near); }
+				for (int32 K = 0; K < Pack; ++K)
+				{
+					const FVector Gap = Feet[I] - Feet[K];
+					if (K != I && Alive[K] && Gap.Size() < Apart) { Feet[I] = Feet[I] + Gap.GetSafeNormal() * (0.25 * (Apart - Gap.Size())); }
+				}
+				H.PlaceTarget(static_cast<uint64>(I + 1), Feet[I]);
+			}
+		}
+		return Limit / 60.0;
+	}
+
 	/** Catalogue neutre, avec les seules stats de kit de S (arrondies). La cadence et la recharge de compétence sont posées à part. */
 	inline FBSHeroStats Neutral(bool bTuned, const FBSHeroStats* S, std::string* OutKey = nullptr)
 	{

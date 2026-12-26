@@ -195,6 +195,50 @@ BS_TEST(FBSBossGesturePlayTest, "BestSlayer.BossGestes.PoseTenueALInstantDuCoup"
 	BS_PASS;
 }
 
+BS_TEST(FBSBossGestureGrowTest, "BestSlayer.BossGestes.OsSortisEtGrossis")
+{
+	// Cou sorti de la carapace : pris avec la préparation, rendu ensuite
+	FBSBossGesture G;
+	G.Clip = FString("windup_gulp");
+	FBSBossTurn Neck;
+	Neck.Bone = FName(TEXT("head"));
+	Neck.MoveM = FVector(0.0, 1.2, 0.3);
+	Neck.Grow = 0.35f;
+	G.Turns.Add(Neck);
+	FBSBossGesturePlayer Player;
+	Player.Start(G, 0.5f);
+	for (int32 I = 0; I < 15; ++I) { Player.Tick(1.f / 60.f); }
+	BS_TRUE("un seul os", Player.GetTurns().Num() == 1);
+	const double Half = Player.GetTurns()[0].MoveM.Y;
+	BS_TRUE("il sort peu à peu", Half > 0.1 && Half < 1.15);
+	for (int32 I = 0; I < 16; ++I) { Player.Tick(1.f / 60.f); }
+	BS_NEAR("sorti à l'instant du coup", Player.GetTurns()[0].MoveM.Y, 1.2, 1e-3);
+	BS_NEAR("grossi à l'instant du coup", Player.GetTurns()[0].Grow, 0.35f, 1e-3);
+	Player.Release(0.16f);
+	for (int32 I = 0; I < 12; ++I) { Player.Tick(1.f / 60.f); }
+	BS_EQ("rendu au clip", Player.GetTurns().Num(), 0);
+
+	// Racine tournée d'un quart de tour et deux fois plus grande : l'os bouge et grossit quand même droit dans le repère du corps
+	TArray<int32> Parents, Bones;
+	Parents.Add(-1);
+	Parents.Add(0);
+	Bones.Add(1);
+	TArray<FBSPoseBone> Locals;
+	Locals.AddDefaulted(2);
+	Locals[0].Rot = FBSPoseQuat::AroundAxis(FVector(0.0, 0.0, 1.0), 1.5707963);
+	Locals[0].Scale = 2.0;
+	TArray<FVector> Turns, Moves;
+	TArray<float> Grows;
+	Turns.Add(FVector::ZeroVector);
+	Moves.Add(FVector(0.0, 40.0, 0.0));
+	Grows.Add(0.5f);
+	BSBossGesturePose::Apply(Parents, Bones, Turns, FVector::ZeroVector, Locals, Moves, Grows);
+	const FBSPoseBone Out = Locals[0].Child(Locals[1]);
+	BS_TRUE("déplacé de 40 vers l'avant", (Out.Pos - FVector(0.0, 40.0, 0.0)).Size() < 1e-3);
+	BS_NEAR("moitié plus gros", Out.Scale, 3.0, 1e-6);
+	BS_PASS;
+}
+
 BS_TEST(FBSBossGestureOffTest, "BestSlayer.BossGestes.SansFichierRienNeChange")
 {
 	using namespace BSBossGestureTest;

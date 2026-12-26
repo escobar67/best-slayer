@@ -20,6 +20,13 @@ FBSAttackZone FBSAttackZone::Strip(const FVector& InOrigin, const FVector& InDir
 	return Z;
 }
 
+FBSAttackZone FBSAttackZone::Lane(const FVector& InOrigin, const FVector& InDir, float InNearCm, float InFarCm, float InRadiusCm)
+{
+	FBSAttackZone Z = Strip(InOrigin, InDir, FMath::Min(InNearCm, InFarCm - 2.f * InRadiusCm), InFarCm, InRadiusCm);
+	Z.Shape = EShape::Lane;
+	return Z;
+}
+
 FBSAttackZone FBSAttackZone::Arc(const FVector& InOrigin, const FVector& InDir, float InNearCm, float InFarCm, float InHalfAngleDeg)
 {
 	FBSAttackZone Z = Strip(InOrigin, InDir, InNearCm, InFarCm, 0.f);
@@ -35,6 +42,7 @@ bool FBSAttackZone::Contains(const FVector& Feet) const
 	{
 		return false;
 	}
+	if (Shape == EShape::Lane) { return GapCm(Feet) <= 0.f; }
 	const double Along = To.X * Dir.X + To.Y * Dir.Y;
 	const double Across = To.Y * Dir.X - To.X * Dir.Y;
 	if (Shape == EShape::Strip)
@@ -47,7 +55,7 @@ bool FBSAttackZone::Contains(const FVector& Feet) const
 
 float FBSAttackZone::ReachCm() const
 {
-	return Shape == EShape::Strip ? (FarCm - NearCm) * 0.5f + HalfWidthCm : FarCm + (NearCm + FarCm) * 0.5f;
+	return Shape != EShape::Arc ? (FarCm - NearCm) * 0.5f + HalfWidthCm : FarCm + (NearCm + FarCm) * 0.5f;
 }
 
 float FBSAttackZone::GapCm(const FVector& Point) const
@@ -60,6 +68,11 @@ float FBSAttackZone::GapCm(const FVector& Point) const
 		const double Over = FMath::Max(FMath::Max(static_cast<double>(NearCm) - Along, Along - static_cast<double>(FarCm)), 0.0);
 		const double Side = FMath::Max(Across - static_cast<double>(HalfWidthCm), 0.0);
 		return static_cast<float>(FMath::Sqrt(Over * Over + Side * Side));
+	}
+	if (Shape == EShape::Lane)
+	{
+		const double Off = Along - FMath::Clamp(Along, static_cast<double>(NearCm + HalfWidthCm), static_cast<double>(FarCm - HalfWidthCm));
+		return static_cast<float>(FMath::Max(FMath::Sqrt(Off * Off + Across * Across) - static_cast<double>(HalfWidthCm), 0.0));
 	}
 	const double Half = FMath::DegreesToRadians(static_cast<double>(HalfAngleDeg));
 	const double Far = To.Size();
@@ -81,7 +94,24 @@ FBSAttackZone BSDangerRules::OfFissure(const FBSFissure& Fissure)
 FBSAttackZone BSDangerRules::OfDive(const FVector& From, const FVector& Aim, const FBSVolantTuning& T)
 {
 	const FVector Run = BSLateDetail::Level(BSVolantRules::DiveEnd(From, Aim, T.DiveMaxDistance) - From);
-	return FBSAttackZone::Strip(FVector(From.X, From.Y, Aim.Z), Run.IsNearlyZero() ? FVector(1, 0, 0) : Run, 0.f, static_cast<float>(Run.Size()), T.HitRadius);
+	const float Reach = T.HitRadius + HeroRadiusCm, Length = static_cast<float>(Run.Size());
+	// Au départ il est encore haut : sa sphère passe en partie au-dessus des têtes, la bande commence moins loin derrière lui
+	const float Drop = T.FlyHeight + T.WindupRise, Clear = HeroTallCm - HeroRadiusCm;
+	float Back = 0.f;
+	constexpr int32 Steps = 24;
+	for (int32 I = 0; I <= Steps; ++I)
+	{
+		const float S = static_cast<float>(I) / Steps;
+		const float Above = FMath::Max(Drop * (1.f - S) + T.CenterOffset - Clear, 0.f);
+		Back = Above < Reach ? FMath::Max(Back, FMath::Sqrt(Reach * Reach - Above * Above) - Length * S) : Back;
+	}
+	return FBSAttackZone::Lane(FVector(From.X, From.Y, Aim.Z), Run.IsNearlyZero() ? FVector(1, 0, 0) : Run, -Back, Length + Reach, Reach);
+}
+
+FBSAttackZone BSDangerRules::OfLunge(const FVector& Feet, const FVector& Dir, const FBSFaucheurTuning& T)
+{
+	const float Reach = LungeSweepCm(T) + HeroRadiusCm;
+	return FBSAttackZone::Lane(Feet, Dir, -Reach, T.LungeSpeed * T.LungeTime + Reach, Reach);
 }
 
 FBSAttackZone BSDangerRules::OfBlast(const FVector& Feet, float RadiusCm)

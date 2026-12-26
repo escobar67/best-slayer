@@ -14,6 +14,8 @@ struct FBSClipPlayback
 {
 	UAnimSequence* Sequence = nullptr;
 	float Time = 0.f;
+	/** Temps écoulé après la fin d'un clip sans boucle (s) : un geste écrit finit son retour. */
+	float Over = 0.f;
 	float Rate = 1.f;
 	bool bLoop = false;
 	/** Bras gauche et droit échangés. */
@@ -34,6 +36,9 @@ struct FBSBodyGesture
 {
 	TArray<FName> Bones;
 	TArray<FVector> Turns;
+	/** Par os : déplacement (repère et unités du maillage) et part de taille ajoutée. */
+	TArray<FVector> Moves;
+	TArray<float> Grows;
 	FVector Lift = FVector::ZeroVector;
 };
 

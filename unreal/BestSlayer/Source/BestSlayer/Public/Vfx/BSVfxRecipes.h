@@ -14,6 +14,18 @@ namespace BSVfxRecipes
 
 	/** Impact en disque : couronne d'éclats et de poussière au bord exact, éclair au cœur, cratère si l'attaque en laisse. */
 	BESTSLAYER_API void BossDisc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Look, const FVector& Center, float RadiusCm, bool bCrater);
+	/** Coup d'un piège de l'arène : la pierre et la poussière d'un impact lourd, dans la couleur des pièges, sans braise ni étincelle de boss. */
+	BESTSLAYER_API void TrapSlam(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FLinearColor& Mark, const FVector& Center, float RadiusCm);
+	/**
+	 * Foudre d'un piège, tenue une image (Sustain) : un seul trait continu tendu en l'air d'une fourche à l'autre, jamais au sol, et les deux
+	 * fourches allumées. K : 0 à 1, il s'épaissit pendant l'annonce ; bLive : il blesse. Beat : change la cassure du trait ; fixe, il ne bouge pas.
+	 */
+	/**
+	 * Prise : un piège achève un ennemi qu'un héros y a poussé. Un trait d'or monte droit du corps, une couronne d'éclats d'os
+	 * s'ouvre : ni la gerbe d'un coup, ni celle d'une mort. Count : ennemis tombés ensemble, un seul éclat à peine plus grand.
+	 */
+	BESTSLAYER_API void TrapCatch(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FLinearColor& Mark, const FVector& Feet, int32 Count);
+	BESTSLAYER_API void TrapArc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& To, const FLinearColor& Color, float K, bool bLive, int32 Beat);
 	/** Impact en secteur : WidthDeg = ouverture totale autour de Dir. */
 	/** Couronne : la matière saute entre InnerCm et OuterCm, jamais au centre. */
 	BESTSLAYER_API void BossRing(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Look, const FVector& Center, float InnerCm, float OuterCm);

@@ -194,6 +194,10 @@
       "glaneur": "#E0331F"
     }
   },
+  "impact": {
+    "_doc_demain_9": "Nacre rose de son pan de tissu, comme vfx.json > colors.demain_9 : le blanc bleuté se perdait sur le métal.",
+    "hero_colors": {"demain_9": "#F078C0"}
+  },
   "enemy_weight": {
     "_doc": "Bestiaire : leurs clips portent déjà la pose, le corps entier ne penche presque pas (trois mètres de compas).",
     "types": {

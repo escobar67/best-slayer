@@ -6,6 +6,8 @@ Private/Animation/BSBodyGait.cpp
 Private/Animation/BSBodyMood.cpp
 Private/Animation/BSBodyPose.cpp
 Private/Animation/BSBossGesture.cpp
+Private/Animation/BSGestureTrack.cpp
 Private/Animation/BSStrikeGlow.cpp
 Private/Tests/BSBodyTest.cpp
 Private/Tests/BSBestiaryBodyTest.cpp
+Private/Tests/BSAmplitudeTest.cpp

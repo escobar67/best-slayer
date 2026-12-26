@@ -120,6 +120,8 @@ public:
 	/** Son que toute l'équipe entend (portes, Faille, autel, dernier coup, chute d'un boss), avec sa secousse ; bEvent : nom d'audio.json. */
 	DECLARE_MULTICAST_DELEGATE_FiveParams(FOnTeamSound, const FString& /*Name*/, bool /*bEvent*/, const FVector& /*At*/, bool /*bPlaced*/, float /*Shake*/);
 	FOnTeamSound OnTeamSound;
+	/** Joue un son de la partie et le dit aux alliés (OnTeamSound). */
+	void TeamSound(const TCHAR* Name, bool bEvent, const FVector& At, bool bPlaced, float Shake = 0.f) const;
 	/** Le coup de Slot a vidé la vague : à lui l'éclat entier, une part de la secousse aux autres. Son compris. */
 	DECLARE_MULTICAST_DELEGATE_TwoParams(FOnWaveFinale, int32 /*Slot*/, const FVector& /*Feet*/);
 	FOnWaveFinale OnWaveFinale;
@@ -319,8 +321,16 @@ private:
 	void Say(const FString& Title, const FString& Sub, const FLinearColor& Color, bool bBig, EBSAnnounce Kind = EBSAnnounce::Event, double LifeS = FBSMatchToast::BigLifeS);
 	/** Son d'interface de la partie, sans place dans l'arène. */
 	void Chime(const TCHAR* EventId) const;
-	/** Joue un son de la partie et le dit aux alliés (OnTeamSound). */
-	void TeamSound(const TCHAR* Name, bool bEvent, const FVector& At, bool bPlaced, float Shake = 0.f) const;
+	/** Les boss vaincus laissent leur piège dans l'arène ; nul si Data/arena_mue.json manque ou est éteint. */
+	TWeakObjectPtr<class ABSArenaShift> Shift;
+	/** Boss vaincus dont le piège attend que la dépouille soit à terre et l'arène libre ; vide : rien à poser. */
+	TArray<FString> ShiftDue;
+	/** Pose le piège de ce boss ; bFormed : déjà en place (partie reprise). Faux s'il n'en laisse pas. */
+	bool LayTrap(const FString& Boss, bool bFormed);
+	/** Pose le piège attendu une fois le corps à terre, et n'éveille les pièges que pendant les combats. */
+	void TickShift();
+	/** L'arène se transforme, ou va le faire : aucune carte ne coupe ce moment. */
+	bool IsShifting() const;
 	void Refuse(const FString& Code);
 	/** Son d'un événement qui commence, propre à son type. */
 	void SoundEventStart(EBSMatchEventType Type) const;

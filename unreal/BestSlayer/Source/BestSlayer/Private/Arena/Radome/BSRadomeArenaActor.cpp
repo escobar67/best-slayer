@@ -125,7 +125,7 @@ void ABSRadomeArenaActor::BeginPlay()
 	{
 		Rebuild();
 	}
-	BSAaaZoneDecal::SetDay(GetWorld(), bBuilt && Layout.Look.bDayZones);
+	BSAaaZoneDecal::SetPlace(GetWorld(), TEXT("radome"), bBuilt && Layout.Look.bDayZones);
 	for (const FString& Error : BuildErrors)
 	{
 		UE_LOG(LogBestSlayer, Error, TEXT("Radôme : %s"), *Error);

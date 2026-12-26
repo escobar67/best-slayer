@@ -898,6 +898,24 @@ add("objet_mur_roulant", -12, mur_roulant, 2)
 add("objet_nid", -13, nid, 2)
 
 
+# Prise d'un piège : l'os casse net, puis une cloche courte monte d'une quinte. Aucun coup, aucune mort ne monte ainsi.
+def mue_prise(i):
+    v = pick(VAR, i)
+    crack = M((sat(hp(dec(S(pick(["rochecasse_01", "rochecasse_02", "rochecasse_03"], i), 1.25 * v), .12), 220), 4), 0, -1), (hp(dec(S("bois_craque", 1.3 * v), .1), 500), .008, -4))
+    bell = M((dec(S("cloche_3", 1.5 * v), .24), .05, -3), (dec(S("cloche_3", 2.25 * v), .34), .125, -2))
+    return M((crack, 0, 0), (hp(bell, 380), 0, 0), (tone([(1244 * v, 0), (1866 * v, -5)], .3, .22), .125, -13), d=.55)
+
+
+# Trois ennemis ou plus : la même, plus grave au départ, avec une troisième cloche à l'octave
+def mue_prise_groupe(i):
+    v = pick(VAR, i)
+    return M((lp(dec(S("boule_chute", .8 * v, .07), .3), 300), 0, 2), (mue_prise(i), 0, 0), (mue_prise(i + 1), .07, -5), (hp(dec(S("cloche_3", 3.0 * v), .4), 600), .215, -3), d=.8)
+
+
+add("mue_prise", -13, mue_prise, 3)
+add("mue_prise_groupe", -12, mue_prise_groupe, 2)
+
+
 def main():
     wanted = sys.argv[1:]
     os.makedirs(OUT, exist_ok=True)

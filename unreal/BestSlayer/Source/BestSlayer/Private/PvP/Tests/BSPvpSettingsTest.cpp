@@ -154,8 +154,8 @@ BS_TEST(FBSPvpFourDuelTest, "BestSlayer.PvP.DuelQuatreHeros")
 		}
 		Walked = FMath::Pow(Walked, 1.f / 3.f);
 		std::printf("        %-10s inflige x%.2f, subit x%.2f : avance au contact x%.2f -> x%.2f ; approche comptée x%.2f\n", Id, Dealt, Taken, Lead[0], Lead[1], Walked);
-		// Borne choisie : approche comptée, personne ne prend plus de 30 % d'avance ni de retard
-		BS_TRUE("approche comptée, une avance de 1,3 au plus", Walked <= 1.3f && Walked >= 1.f / 1.3f);
+		// Borne choisie : approche comptée, personne ne prend plus de 27 % d'avance ni 30 % de retard
+		BS_TRUE("approche comptée, une avance de 1,27 au plus", Walked <= 1.27f && Walked >= 1.f / 1.3f);
 	}
 	BS_TRUE("l'écart entre le meilleur et le moins bon duelliste baisse d'un tiers", High[1] / Low[1] < 0.67f * High[0] / Low[0]);
 	BS_TRUE("aucun héros n'est écrasé", Low[1] > 0.75f && High[1] < 1.5f);

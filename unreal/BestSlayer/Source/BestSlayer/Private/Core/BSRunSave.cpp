@@ -165,6 +165,7 @@ namespace BSRunSaveDetail
 		S.Field("pace", V.Pace);
 		S.Texts("mutators", V.Mutators);
 		S.Texts("used_bosses", V.UsedBosses);
+		S.Field("traps", V.Traps);
 
 		Streams(S, "rng", V.Rng);
 		Streams(S, "loot_rng", V.LootRng);

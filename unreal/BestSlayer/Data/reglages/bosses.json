@@ -1,5 +1,6 @@
 {
 	"_nouveau": [
+		"stagger.tag_gains.mue_acide",
 		"contremaitre.retreat",
 		"contremaitre.arrival_short",
 		"mere_crachat.retreat",
@@ -68,6 +69,11 @@
 		"astrarique.attacks.dark_side",
 		"astrarique.attacks.echo"
 	],
+	"stagger": {
+		"tag_gains": {
+			"mue_acide": 0.0
+		}
+	},
 	"_doc": "Boss, réglages propres à Unreal. riposte : 1 au contact, 2 dans le dos, 3 seulement par enchaînement ou par le script. strikes : coups au sol (shape 0 disque, 1 couloir, 2 couronne ; angle_deg autour du héros au contact, du regard dans le dos ; m et s ; at après la préparation, warn durée d'annonce).",
 	"contact": {
 		"_doc": "Coller un boss vide sa patience (s) ; à bout, sa prochaine attaque est une riposte ; si aucune n'est prête, il écarte les attaques qui ignorent un héros collé (far : 1).",

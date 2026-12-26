@@ -29,7 +29,7 @@
     },
     "hero_damage_taken": {
       "fantassin": 0.9,
-      "severe": 0.95,
+      "severe": 0.9,
       "demain_9": 0.9,
       "breche": 1.25
     }

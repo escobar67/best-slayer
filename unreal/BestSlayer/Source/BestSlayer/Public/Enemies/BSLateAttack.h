@@ -35,7 +35,8 @@ enum class EBSLateKind : uint8
 /** Forme exacte d'un coup au sol : ce qui est dessiné est ce qui blesse. On y est par les pieds. */
 struct BESTSLAYER_API FBSAttackZone
 {
-	enum class EShape : uint8 { Strip, Arc };
+	/** Lane : corps balayé en ligne, un couloir aux bouts ronds (NearCm et FarCm sont les pointes). */
+	enum class EShape : uint8 { Strip, Arc, Lane };
 
 	EShape Shape = EShape::Strip;
 	/** Au sol. */
@@ -49,6 +50,7 @@ struct BESTSLAYER_API FBSAttackZone
 	float HalfAngleDeg = 0.f;
 
 	static FBSAttackZone Strip(const FVector& Origin, const FVector& Dir, float NearCm, float FarCm, float HalfWidthCm);
+	static FBSAttackZone Lane(const FVector& Origin, const FVector& Dir, float NearCm, float FarCm, float RadiusCm);
 	static FBSAttackZone Arc(const FVector& Origin, const FVector& Dir, float NearCm, float FarCm, float HalfAngleDeg);
 
 	bool Contains(const FVector& Feet) const;
@@ -188,8 +190,15 @@ namespace BSDangerRules
 	inline bool IsLive(EBSEnemyPhase Phase) { return Phase == EBSEnemyPhase::Windup || Phase == EBSEnemyPhase::Active; }
 	/** Fissure ouverte, annoncée ou encore brûlante. */
 	BESTSLAYER_API FBSAttackZone OfFissure(const FBSFissure& Fissure);
-	/** Ligne de piqué, large comme le corps qui frappe. */
+	/** Rayon et taille du corps d'un héros : un coup balayé le touche dès qu'il frôle ce corps, pas seulement ses pieds. */
+	constexpr float HeroRadiusCm = 40.f;
+	constexpr float HeroTallCm = 180.f;
+	/** Piqué : tout endroit où un héros debout est touché, bouts ronds compris. */
 	BESTSLAYER_API FBSAttackZone OfDive(const FVector& From, const FVector& Aim, const FBSVolantTuning& T);
+	/** Rayon de la sphère balayée par le bond du Faucheur : une marge sous hit_radius, le corps du héros compte en plus. */
+	inline float LungeSweepCm(const FBSFaucheurTuning& T) { return FMath::Max(T.HitRadius - 40.f, 30.f); }
+	/** Bond du Faucheur parti de Feet : tout endroit où un héros est touché, bouts ronds compris. */
+	BESTSLAYER_API FBSAttackZone OfLunge(const FVector& Feet, const FVector& Dir, const FBSFaucheurTuning& T);
 	/** Mèche allumée : toute la boule de feu. */
 	BESTSLAYER_API FBSAttackZone OfBlast(const FVector& Feet, float RadiusCm);
 }

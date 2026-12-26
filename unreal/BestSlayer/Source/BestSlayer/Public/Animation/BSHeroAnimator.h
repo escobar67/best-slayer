@@ -56,6 +56,8 @@ struct BESTSLAYER_API FBSHeroAnimConfig
 	/** KIT_HOLD : durée tenue (s) des gestes sans impact ; la fin du clip s'efface si le héros se déplace. */
 	float HoldSkill = 0.45f;
 	float HoldUltimate = 0.56f;
+	/** Ultime : dès cet instant (s), de retour au sol, le saut et le rappel des lames ont de nouveau leur geste ; 0 : à la fin de la tenue. */
+	float UltimateLandedS = 0.f;
 	float HoldDash = 0.22f;
 	float HoldHit = 0.3f;
 	float HoldHitHeavy = 0.5f;
@@ -233,6 +235,8 @@ private:
 	float NextUnit();
 	void Emit(const FBSAnimClip& Clip, float Rate, float Start, float Blend, bool bRestart);
 	bool KitPlay(EBSHeroAnim Anim, float Hold, float From, float Blend);
+	/** Ultime en cours, déjà retombé au sol : un autre geste peut le couper. */
+	bool IsUltimateLanded() const;
 	void KitAction(EBSHeroAnim Anim, float Hold);
 	void KitSynced(EBSHeroAnim Anim, float WindupS, float TotalS);
 	void OnLanded(float GroundSpeed);

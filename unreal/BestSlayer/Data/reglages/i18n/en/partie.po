@@ -904,3 +904,21 @@ msgstr "Level %d!"
 
 msgid "or dans ta bourse"
 msgstr "gold in your purse"
+
+msgid "Les marteaux du Contremaître"
+msgstr "The Foreman's hammers"
+
+msgid "Un ennemi poussé dessous compte pour toi ; attiré, un sur deux"
+msgstr "An enemy pushed under counts as yours; lured in, one in two"
+
+msgid "Les fosses de la Mère-Crachat"
+msgstr "The Spitmother's pits"
+
+msgid "L'acide déborde, puis se calme : sors avant, pousse-les dedans"
+msgstr "The acid overflows, then settles: step out, push them in"
+
+msgid "Les pylônes de l'Astrarique"
+msgstr "The Astrarique's pylons"
+
+msgid "La foudre saute de l'un à l'autre : ne reste pas entre deux"
+msgstr "Lightning jumps from one to the next: don't stand between two"

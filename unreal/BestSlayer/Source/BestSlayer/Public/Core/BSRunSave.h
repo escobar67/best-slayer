@@ -89,6 +89,8 @@ struct FBSRunSave
 	std::vector<std::string> Mutators;
 	/** Boss intermédiaires déjà vus. */
 	std::vector<std::string> UsedBosses;
+	/** Pièges laissés dans l'arène, dans l'ordre des morts (FBSArenaShift::Pack) ; vide : aucun, ou partie gardée avant eux. */
+	std::string Traps;
 	TArray<FBSPactCount> Pacts;
 	FBSRiftCounters Rift;
 	/** Épreuves « La relève » et « Derniers mots » : ennemis abattus depuis la dernière fois. */

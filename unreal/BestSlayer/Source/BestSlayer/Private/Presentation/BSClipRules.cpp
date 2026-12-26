@@ -91,6 +91,19 @@ float BSClipRules::RunRate(float SpeedMS, float RunSpeedRefMS)
 	return FMath::Clamp(SpeedMS / FMath::Max(RunSpeedRefMS, 0.1f), 0.6f, 1.6f);
 }
 
+void BSClipRules::Advance(float& Time, float& Over, float Step, float Length, bool bLoop)
+{
+	if (bLoop)
+	{
+		Time = FMath::Fmod(Time + Step, Length);
+		Time = Time < 0.f ? Time + Length : Time;
+		return;
+	}
+	const float Whole = Time + Over + Step;
+	Time = FMath::Clamp(Whole, 0.f, Length);
+	Over = FMath::Max(Whole - Length, 0.f);
+}
+
 float BSClipRules::BlendAlpha(float Elapsed, float BlendS)
 {
 	if (BlendS <= 0.f)

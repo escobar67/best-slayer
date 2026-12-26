@@ -16,6 +16,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
+#include "Match/BSArenaShiftStage.h"
 
 namespace
 {
@@ -73,6 +74,13 @@ bool FBSWaveWorldGround::FindFloor(const FVector2D& Point, FVector& OutFeet, boo
 	return true;
 }
 
+bool FBSWaveWorldGround::IsCalm(const FVector2D& Point) const
+{
+	constexpr double RoomM = 1.5; // un héros tient à côté de l'autel ou du portail sans être touché
+	const ABSArenaShift* Traps = ABSArenaShift::Find(World);
+	return !(Traps && Traps->Reaches(BSWaveWorld::ToWorld(Point, Origin), RoomM)) && IsFree(Point);
+}
+
 bool FBSWaveWorldGround::IsFree(const FVector2D& Point) const
 {
 	if (!World)
@@ -88,6 +96,10 @@ bool FBSWaveWorldGround::IsFree(const FVector2D& Point) const
 			return false; // pente, estrade ou bassin
 		}
 		Feet = BSWaveWorld::ToWorld(Point, Origin); // aucun sol sous le point : accepté, comme Godot
+	}
+	if (const ABSArenaShift* Traps = ABSArenaShift::Find(World); Traps && Traps->Covers(Feet))
+	{
+		return false; // piège laissé par un boss
 	}
 	const float Radius = static_cast<float>(Tables.ClearanceRadius * 100.0);
 	const float HalfHeight = FMath::Max(static_cast<float>(Tables.ClearanceHeight * 50.0), Radius);
@@ -253,6 +265,17 @@ TArray<FBSWaveHazard> BSWaveWorld::ListHazards(const UWorld* World)
 			FBSWaveHazard& Zone = Out.AddDefaulted_GetRef();
 			Zone.Center = Puddle.Center;
 			Zone.RadiusCm = Puddle.RadiusCm;
+		}
+	}
+	if (const ABSArenaShift* Traps = ABSArenaShift::Find(World))
+	{
+		TArray<FVector> Pits;
+		const float RadiusCm = Traps->ListPits(Pits);
+		for (const FVector& Center : Pits)
+		{
+			FBSWaveHazard& Zone = Out.AddDefaulted_GetRef();
+			Zone.Center = Center;
+			Zone.RadiusCm = RadiusCm;
 		}
 	}
 	return Out;

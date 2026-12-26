@@ -1155,6 +1155,90 @@
 			"tag": "CoffreFaille"
 		},
 		{
+			"id": "mue_marteau_socle",
+			"path": "props/prp_mue_marteau_socle",
+			"kind": "static",
+			"source": "unreal_props",
+			"parts": [
+				"prp_mue_marteau_socle"
+			],
+			"owner": "match",
+			"game_scale": {
+				"file": "arena_mue.json (unreal/BestSlayer/Data)",
+				"key": "Piège laissé par un boss (ABSArenaShift) : échelle 1, pivot au sol, axe du marteau pour le bras",
+				"value_at_export": 1.0
+			},
+			"required_clips": [],
+			"look": {
+				"file": "aucun",
+				"key": "cartes cuites par unreal/tools/blender/arena_traps.py : matériaux du GLB tels quels"
+			},
+			"tag": "MueMarteauSocle"
+		},
+		{
+			"id": "mue_marteau_bras",
+			"path": "props/prp_mue_marteau_bras",
+			"kind": "static",
+			"source": "unreal_props",
+			"parts": [
+				"prp_mue_marteau_bras"
+			],
+			"owner": "match",
+			"game_scale": {
+				"file": "arena_mue.json (unreal/BestSlayer/Data)",
+				"key": "Piège laissé par un boss (ABSArenaShift) : échelle 1, pivot au sol, axe du marteau pour le bras",
+				"value_at_export": 1.0
+			},
+			"required_clips": [],
+			"look": {
+				"file": "aucun",
+				"key": "cartes cuites par unreal/tools/blender/arena_traps.py : matériaux du GLB tels quels"
+			},
+			"tag": "MueMarteauBras"
+		},
+		{
+			"id": "mue_fosse",
+			"path": "props/prp_mue_fosse",
+			"kind": "static",
+			"source": "unreal_props",
+			"parts": [
+				"prp_mue_fosse"
+			],
+			"owner": "match",
+			"game_scale": {
+				"file": "arena_mue.json (unreal/BestSlayer/Data)",
+				"key": "Piège laissé par un boss (ABSArenaShift) : échelle 1, pivot au sol, axe du marteau pour le bras",
+				"value_at_export": 1.0
+			},
+			"required_clips": [],
+			"look": {
+				"file": "aucun",
+				"key": "cartes cuites par unreal/tools/blender/arena_traps.py : matériaux du GLB tels quels"
+			},
+			"tag": "MueFosse"
+		},
+		{
+			"id": "mue_pylone",
+			"path": "props/prp_mue_pylone",
+			"kind": "static",
+			"source": "unreal_props",
+			"parts": [
+				"prp_mue_pylone"
+			],
+			"owner": "match",
+			"game_scale": {
+				"file": "arena_mue.json (unreal/BestSlayer/Data)",
+				"key": "Piège laissé par un boss (ABSArenaShift) : échelle 1, pivot au sol, axe du marteau pour le bras",
+				"value_at_export": 1.0
+			},
+			"required_clips": [],
+			"look": {
+				"file": "aucun",
+				"key": "cartes cuites par unreal/tools/blender/arena_traps.py : matériaux du GLB tels quels"
+			},
+			"tag": "MuePylone"
+		},
+		{
 			"id": "hub_enclume",
 			"path": "props/hub_enclume",
 			"kind": "static",

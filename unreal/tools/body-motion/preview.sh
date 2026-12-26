@@ -16,6 +16,6 @@ python3 "$here/flat_json.py" "$data/gaits/course_lourde.json" "$work/gait.flat"
 python3 "$here/flat_json.py" "$data/boss_gestures.json" "$work/gestures.flat"
 python3 "$here/flat_json.py" "$data/reglages/bosses.json" "$work/bosses.flat"
 g++ -std=c++20 -O2 -DBS_CLOUD_TESTS -I"$here/../cloud-tests/shim" -I"$src/Public" -I"$here" -o "$work/preview" "$here/preview.cpp" \
-	"$src"/Private/Animation/BS{BodyGait,BodyMood,BodyPose,BossGesture,StrikeGlow}.cpp "$src"/Private/Hero/Common/BSFlatJson.cpp "$src"/Private/Hero/Control/BSHeroPoseMath.cpp
+	"$src"/Private/Animation/BS{BodyGait,BodyMood,BodyPose,BossGesture,GestureTrack,StrikeGlow}.cpp "$src"/Private/Hero/Common/BSFlatJson.cpp "$src"/Private/Hero/Control/BSHeroPoseMath.cpp
 "$work/preview" "$work/pose" "$work/body.flat" "$work/gait.flat" "$work/poses.json" "$work/gestures.flat" "$work/bosses.flat"
 "${PYTHON:-python3}" "$here/render.py" "$work/poses.json" "$glb" "$dest" "$@"

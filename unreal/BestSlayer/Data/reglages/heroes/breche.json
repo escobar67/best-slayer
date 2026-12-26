@@ -19,8 +19,8 @@
   "attack": {
     "combo_damage": [
       21,
-      25,
-      48
+      24,
+      47
     ],
     "heat_bonus": 0.13,
     "temper_bonus": 0.5,

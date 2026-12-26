@@ -58,7 +58,7 @@ namespace BSAaaRecipes
 	/** Tête de la chaîne : fer chauffé à blanc sur ses arêtes, halo rouge. Dir nul : masse à pointes, sinon crochet. */
 	BESTSLAYER_API void HeadHeat(FBSVfxMesh& Glow, const FBSAaaView& View, const FVector& At, const FVector& Dir, float SizeCm, float SpinDeg, float Heat, float EnergyRef);
 	/** Couleur des coups d'objet : acier gris, à peine vert, loin des quatre héros et de la foudre. */
-	inline FLinearColor ItemSteel() { return FLinearColor(0.38f, 0.43f, 0.40f); }
+	inline FLinearColor ItemSteel() { return FLinearColor(0.55f, 0.62f, 0.60f); }
 	/** Crochet à trois dents au bout de la chaîne, tourné vers Dir. */
 	BESTSLAYER_API void Hook(FBSVfxMesh& Solid, const FVector& At, const FVector& Dir, float SizeCm);
 	/** Masse du moulinet au bout de la chaîne. */
@@ -84,15 +84,17 @@ namespace BSAaaRecipes
 	/** Ce dont un corps est fait : sa réponse au coup change de forme, pas seulement de couleur. */
 	enum class EMatter : uint8 { Flesh, Metal, Stone };
 	/** Lumière d'un corps qui se défait : celle de sa matière, à peine teintée par le héros qui l'a tué. */
-	BESTSLAYER_API FLinearColor DeathTone(EMatter Matter, const FLinearColor& Hero);
+	BESTSLAYER_API FLinearColor DeathTone(EMatter Matter, const FLinearColor& Hero, const FBSVfxRemains* Of = nullptr);
+	/** Matière d\'un ennemi ou d\'un boss, d\'après son identifiant. */
+	BESTSLAYER_API EMatter MatterOf(const FString& Id);
 	/** Poids du coup : longueur de l'entaille, quantité de matière. */
 	enum class EWeight : uint8 { Light, Heavy, Crit, Finisher };
 	/** Coup porté : entaille à la taille du coup, puis gerbe de limaille (métal), giclée sombre (chair) ou blocs et poussière (pierre). */
-	BESTSLAYER_API void Struck(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matter, EWeight Weight, const FVector& At, const FVector& Along, const FLinearColor& Color, int32 Serial, bool bCrit = false);
+	BESTSLAYER_API void Struck(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matter, EWeight Weight, const FVector& At, const FVector& Along, const FLinearColor& Color, int32 Serial, bool bCrit = false, const FBSVfxRemains* Of = nullptr);
 	/** Corps en volume d'un coup élémentaire (la planche animée n'en est que la lueur) : feu en langues, foudre en traits brisés, Faille en cristaux. */
 	BESTSLAYER_API void ElementHit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FString& Element, const FVector& At, const FVector& Along, const FLinearColor& Color, int32 Serial);
 	/** Mort : le corps se défait selon sa matière, son énergie remonte. SizeM : hauteur du corps. Wide : ampleur propre à une Élite. */
-	BESTSLAYER_API void Death(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matter, const FVector& At, float SizeM, const FLinearColor& Color, int32 Serial, const FVector& Push = FVector::ZeroVector, float Wide = 1.f);
+	BESTSLAYER_API void Death(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matter, const FVector& At, float SizeM, const FLinearColor& Color, int32 Serial, const FVector& Push = FVector::ZeroVector, float Wide = 1.f, const FBSVfxRemains* Of = nullptr);
 	/** Choc d'un ennemi projeté contre le décor (feedback.json > wall_slam). Normal sort du mur ; SpeedMS = vitesse du recul. */
 	BESTSLAYER_API void WallSlam(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSheet& Slam, const FVector& Point, const FVector& Normal, float FloorZ, float SpeedMS);
 	/** Étoiles d'un ennemi sonné, en couronne penchée au-dessus de lui (couche Glow). */

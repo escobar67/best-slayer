@@ -112,7 +112,8 @@ namespace BSNetEvents
 		constexpr FNamedShape MatchShapes[] = {
 			{ TEXT("announced"), TEXT("ttttf") }, { TEXT("ended"), TEXT("tt") }, { TEXT("rift_announced"), TEXT("tt") },
 			{ TEXT("rift_accepted"), TEXT("i") }, { TEXT("rift_wave"), TEXT("tt") }, { TEXT("rift_reward"), TEXT("iit") },
-			{ TEXT("sound"), TEXT("ttivf") } };
+			// Pièges laissés par les boss : places et âges (FBSArenaShift::Pack), éveillés, horloge, centre de l'arène
+			{ TEXT("sound"), TEXT("ttivf") }, { TEXT("mue"), TEXT("tbfv") } };
 		// « fact » : BSNetPvpMirror::Fact ; forge (emplacement, grand) et form (emplacement, transformation) : gerbe et lueur que tous voient ;
 		// foe : l'entité du réseau est ce monstre de la partie (moitié bleue, envoyé, miniboss, taille) ; home : héros ramené chez lui, protégé tant de secondes
 		constexpr FNamedShape PvpShapes[] = {
@@ -377,6 +378,7 @@ namespace BSNetEvents
 			{
 				return false;
 			}
+			if (E.TextAt(0) == FString(TEXT("mue"))) { return !E.TextAt(1).IsEmpty() && Between(E.NumAt(3), 0.f, 1.0e6f); }
 			return !(E.TextAt(0) == FString(TEXT("sound"))) || (BSNetSounds::SafeName(E.TextAt(1), false) && BSNetSounds::SafeName(E.TextAt(2), true)
 				&& E.IntAt(3) >= 0 && E.IntAt(3) <= 15 && Between(E.NumAt(5), 0.f, 1.f));
 		case EBSNetEvent::PvpEvent:

@@ -22,8 +22,8 @@ namespace BSDemainFxDetail
 		return S;
 	}
 
-	/** Même dégradé, tiré vers le bleu nuit : le passé, plus pâle que le présent. */
-	FBSVfxRamp Bluish(const FBSVfxRamp& Ramp, float Part)
+	/** Même dégradé, tiré vers le mauve : le passé, plus pâle que le présent. */
+	FBSVfxRamp Faded(const FBSVfxRamp& Ramp, float Part)
 	{
 		FBSVfxRamp R = Ramp;
 		R.Core = Mix(Ramp.Body, Ramp.Deep, FMath::Clamp(Part, 0.f, 1.f));
@@ -71,9 +71,10 @@ void FBSDemainFx::Dash(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& F
 		const float Long = FMath::Min(Length * (I % 2 == 0 ? 0.85f : 1.f), ClearCm + 60.f); // le mur arrête la pointe
 		FBSVfxSpear L = Lance(Cfg, NearEye, Start, F, Long, U.N(TEXT("dash.lance_width")) * Cfg.DemainHeavy.Girth, U.N(TEXT("dash.lance_life_s")), 1.1f);
 		L.Sweep = 0.3f;
+		L.Ramp = Cfg.DemainAt(I);
 		Sim.Add(L);
 	}
-	Sim.TimeShards(Feet + DemainUp * 90.0, S.I(TEXT("aaa.kick.shards")), 3.f, 0.2f, Cfg.DemainRamp.Body);
+	Sim.TimeShards(Feet + DemainUp * 90.0, S.I(TEXT("aaa.kick.shards")), 3.f, 0.2f, Cfg.DemainRamp.Body, &Cfg.DemainSilk);
 	Glint(Sim, Cfg, Feet + DemainUp * 100.0, U.N(TEXT("dash.light")), 350.f, 0.14f);
 	Trail(Cfg, F);
 }
@@ -110,18 +111,18 @@ void FBSDemainFx::FeedTrails(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVec
 	const float Radius = S.N(TEXT("aaa.step.trail_radius")) * CmPerM;
 	const float Life = U.N(TEXT("dash.trail_life_s"));
 	const float Energy = S.N(TEXT("aaa.trail_energy")) * U.N(TEXT("dash.trail_gain"));
-	// Argent bleuté, jamais blanc plein : le corps se lit au travers, vu de derrière
-	const FBSVfxRamp Silver = Bluish(Cfg.DemainRamp, 0.35f);
+	// Mauve, jamais blanc plein : le corps se lit au travers, vu de derrière
+	const FBSVfxRamp Veil = Faded(Cfg.DemainRamp, 0.35f);
 	// Vue de dos, la traîne centrale ferait une tache sur le corps : elle s'efface et les filets s'écartent
 	const float InLine = FMath::Abs(static_cast<float>(FVector::DotProduct(Way, Flat(Feet - Camera))));
 	const float Back = FMath::Clamp((InLine - 0.6f) / 0.35f, 0.f, 1.f);
-	Sim.FeedTrail(TrailKey, Chest, Radius, Life, Energy * FMath::Lerp(1.f, 0.3f, Back), Silver, Worn * Life, NearEye);
+	Sim.FeedTrail(TrailKey, Chest, Radius, Life, Energy * FMath::Lerp(1.f, 0.3f, Back), Veil, Worn * Life, NearEye);
 	// Deux filets plus vifs de part et d'autre des épaules : ils bordent la silhouette sans la couvrir
 	const FVector Side = Yaw(Way, 90.f);
 	const double Wide = static_cast<double>(U.N(TEXT("dash.strand_side")) * CmPerM * FMath::Lerp(1.f, 1.7f, Back));
 	const float Thin = FMath::Lerp(0.35f, 0.24f, Back);
-	Sim.FeedTrail(TrailKey + 1, Chest + Side * Wide + DemainUp * 34.0, Radius * Thin, Life * 1.15f, Energy * 1.7f, Silver, Worn * Life, NearEye);
-	Sim.FeedTrail(TrailKey + 2, Chest - Side * Wide - DemainUp * 30.0, Radius * Thin, Life * 1.15f, Energy * 1.7f, Silver, Worn * Life, NearEye);
+	Sim.FeedTrail(TrailKey + 1, Chest + Side * Wide + DemainUp * 34.0, Radius * Thin, Life * 1.15f, Energy * 1.7f, Cfg.DemainAt(1), Worn * Life, NearEye);
+	Sim.FeedTrail(TrailKey + 2, Chest - Side * Wide - DemainUp * 30.0, Radius * Thin, Life * 1.15f, Energy * 1.7f, Cfg.DemainAt(2), Worn * Life, NearEye);
 }
 
 void FBSDemainFx::LungeStart(const FVector& InFrom, const FVector& InDir, bool bHeavy, float RadiusCm, bool bLeft, float RightCm, float LeftCm)
@@ -204,7 +205,7 @@ void FBSDemainFx::Lances(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector&
 		FBSVfxSpear L = Lance(Cfg, NearEye, Start, Way3 / static_cast<double>(Length), Length, WidthM, Life, Energy * Fade);
 		if (Blue > 0.f)
 		{
-			L.Ramp = Bluish(Cfg.DemainRamp, Blue);
+			L.Ramp = Faded(Cfg.DemainRamp, Blue);
 		}
 		L.Sweep = 0.001f; // déjà déployée : c'est la ruée qui l'étire
 		L.TipCm = TipCm;
@@ -296,12 +297,12 @@ void FBSDemainFx::LungeHit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVecto
 	{
 		// Les suivantes : chacune sa touche, plus petite, sans second éclair
 		Star(Sim, Cfg, At, U.N(TEXT("lunge.star")) * U.N(TEXT("lunge.star_next")) * Power);
-		Sim.TimeShards(At, Shards / 2, 3.5f, 0.2f, Cfg.DemainRamp.Body);
+		Sim.TimeShards(At, Shards / 2, 3.5f, 0.2f, Cfg.DemainRamp.Body, &Cfg.DemainSilk);
 		return;
 	}
 	bStruck = true;
 	Star(Sim, Cfg, At, U.N(TEXT("lunge.star")) * Power);
-	Sim.TimeShards(At, Shards, 4.5f, 0.2f, Cfg.DemainRamp.Body);
+	Sim.TimeShards(At, Shards, 4.5f, 0.2f, Cfg.DemainRamp.Body, &Cfg.DemainSilk);
 	Glint(Sim, Cfg, At, U.N(TEXT("lunge.light")) * Power, 400.f, 0.14f);
 }
 
@@ -314,7 +315,7 @@ void FBSDemainFx::EchoHit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector
 	const FVector Body = Target.Feet - Along * static_cast<double>(Target.RadiusCm + 60.f);
 	FBSDemainFx Ghost;
 	Ghost.LungeStart(Body, Along, true, 90.f, FVector::DotProduct(Yaw(Along, 90.f), Eye - Body) < 0.0);
-	Sim.TimeShards(Ghost.Contact(Cfg, Body, Target, Eye), Cfg.DemainHeld.I(TEXT("lunge.echo_shards")), 4.f, 0.24f, Cfg.DemainRamp.Core);
+	Sim.TimeShards(Ghost.Contact(Cfg, Body, Target, Eye), Cfg.DemainHeld.I(TEXT("lunge.echo_shards")), 4.f, 0.24f, Cfg.DemainRamp.Core, &Cfg.DemainSilk);
 }
 
 void FBSDemainFx::LungeEnd(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& To, float ClearCm)
@@ -445,7 +446,7 @@ void FBSDemainFx::Step(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSDemainF
 			Born.Ratio = FMath::Clamp(Frame.ChargeRatio, 0.f, 1.f);
 			Born.Turn = Pulses++;
 			Alive.Add(Born);
-			Sim.TimeShards(Frame.Feet + DemainUp * 105.0, 2 + FMath::FloorToInt(Born.Ratio * 4.f), 2.f + 1.5f * Born.Ratio, 0.2f, Cfg.DemainRamp.Body);
+			Sim.TimeShards(Frame.Feet + DemainUp * 105.0, 2 + FMath::FloorToInt(Born.Ratio * 4.f), 2.f + 1.5f * Born.Ratio, 0.2f, Cfg.DemainRamp.Body, &Cfg.DemainSilk);
 		}
 	}
 	else

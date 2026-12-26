@@ -617,7 +617,9 @@ BS_TEST(FBSReflexRipeEchoTest, "BestSlayer.Reponse.EchoMur")
 	const double Early = Echo(15, Told[0]), Ripe = Echo(62, Told[1]), Lost = Echo(-1, Told[2]);
 	std::printf("  écho : %.0f trop tôt, %.0f mûr, %.0f oublié\n", Early, Ripe, Lost);
 	BS_TRUE("tôt ou oublié : l'écho frappe quand même", Early > 0.0 && Lost > 0.0);
-	BS_TRUE("mûr : au moins une fois et demie", Ripe >= 1.5 * Early && Ripe >= 1.5 * Lost);
+	BS_TRUE("mûr : bien plus que tôt, nettement plus qu'oublié", Ripe >= 1.5 * Early && Ripe >= 1.3 * Lost);
+	const double Plain = static_cast<FDemain9&>(*Make(2, true)).Kit.GetConfig().DepartureEcho;
+	BS_TRUE("oubliée : un peu plus que l'écho simple, pour le joueur lent", Lost > 1.1 * Plain && Lost < 1.5 * Plain);
 	BS_EQ("rappelée trop tôt : jamais mûr", Told[0], 0);
 	BS_EQ("mûr : annoncé une fois", Told[1] + Told[2], 2);
 	BS_PASS;

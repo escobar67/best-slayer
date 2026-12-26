@@ -13,6 +13,7 @@ Private/Enemies/BSArmorPlates.cpp
 Private/Enemies/BSEnemyFx.cpp
 Private/Vfx/BSVfxTypes.cpp
 Private/Vfx/BSVfxSim.cpp
+Private/Vfx/BSBrokenGround.cpp
 Private/Vfx/BSVfxFeedback.cpp
 Private/Enemies/Elites/BSEliteRules.cpp
 Private/Tests/BSEnemyLateTest.cpp
