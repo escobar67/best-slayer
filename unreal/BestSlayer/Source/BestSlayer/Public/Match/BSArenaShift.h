@@ -10,7 +10,7 @@ enum class EBSArenaTrap : uint8
 	None,
 	/** Marteaux de forge : ils s'abattent en rythme et tournent d'un quart de tour entre deux coups. */
 	Hammers,
-	/** Fosses d'acide : elles rongent tout ce qui reste dedans. */
+	/** Fosses d'acide : l'une après l'autre, elles bouillonnent, débordent puis se calment. */
 	Pits,
 	/** Pylônes : la foudre passe d'un côté du triangle au suivant. */
 	Pylons
@@ -69,8 +69,8 @@ struct BESTSLAYER_API FBSTrapStrike
 	FVector2D From = FVector2D(0.0, 0.0);
 	FVector2D To = FVector2D(0.0, 0.0);
 	double RadiusM = 0.0;
-	/** Durée de contact (s) que ce coup représente ; 0 : un coup entier. */
-	double ContactS = 0.0;
+	/** Part d'un passage que ce coup représente : la fosse qui déborde mord en plusieurs fois, jamais plus d'un passage en tout. */
+	double Part = 1.0;
 
 	/** Un corps de rayon BodyM à Point est touché. */
 	bool Hits(const FVector2D& Point, double BodyM) const;
@@ -164,27 +164,40 @@ public:
 	FVector2D Clear(const FVector2D& Point, double BodyM) const;
 	/** Vie retirée à un corps qui a MaxHealth. */
 	float DamageOf(const FBSTrapStrike& Strike, EBSTrapVictim Who, float MaxHealth) const;
+	/** Ce qu'un boss perd vraiment : tous pièges confondus, jamais plus de BossFightMax de sa vie. Taken : déjà perdu dans ce combat. */
+	float BossRoom(float Hurt, float MaxHealth, float Taken) const;
+	/** Un ennemi tué par un piège en poursuivant ce héros : vrai s'il compte pour lui (ChaseCredit : la part de ceux qui comptent). */
+	bool CreditsChase(uint32 Hero);
 
 	/** Texte court pour les alliés : genre, âge et places. */
 	FString Pack() const;
 	/** Reprend le texte de l'hôte ; un piège déjà connu garde son âge. Faux, et rien ne change, s'il est mal formé. */
 	bool Unpack(const FString& Text);
-	/** Horloge de l'hôte : recalée si l'écart se voit. */
+	/** Horloge de l'hôte : rattrapée en douceur, sans jamais reculer ; un grand écart se recale d'un coup. */
 	void Follow(bool bInAwake, double HostClock);
 
 	double DelayS = 2.0;
 	double FormS = 2.5;
 	double PushCreditS = 2.5;
+	/** Part de la vie d'un boss que tous les pièges ensemble peuvent lui prendre pendant un combat ; 0 : sans plafond. */
+	float BossFightMax = 0.f;
+	/** Part des ennemis attirés (pas poussés) sous un piège qui comptent pour le héros poursuivi ; 0 : aucun. */
+	float ChaseCredit = 0.f;
 
 private:
 	bool bOn = false;
 	bool bAwake = false;
 	double Clock = 0.0;
+	/** Avance (s) de l'horloge de l'hôte, rattrapée petit à petit. */
+	double Lag = 0.0;
 	double GapM = 0.5;
 	double CenterM = 3.0;
 	FBSTrapLook Look;
 	TArray<FBSTrapTuning> Tunings;
 	TArray<FBSTrapSet> Sets;
+	/** Ennemis attirés par chaque héros : ce qui reste dû au prochain. */
+	struct FChase { uint32 Hero = 0; float Due = 0.f; };
+	TArray<FChase> Chases;
 
 	/** Retard (s) de cette unité sur la première. */
 	double OffsetOf(const FBSTrapTuning& T, const FBSTrapSet& Set, int32 Unit) const;

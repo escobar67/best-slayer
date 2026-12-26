@@ -5,6 +5,10 @@
 
 #include "Hero/Common/BSFlatJson.h"
 #include "Match/BSArenaShift.h"
+#include "BSArenaShiftBench.h"
+
+#include <cstdio>
+#include <cstdlib>
 
 #ifdef BS_CLOUD_TESTS
 #include "BSArenaShiftFixture.h"
@@ -70,7 +74,8 @@ BS_TEST(FBSArenaShiftDataTest, "BestSlayer.ArenaShift.EveryMidBossLeavesATrap")
 		if (!T) { continue; }
 		BS_FALSE("annoncé par un titre", T->Title.IsEmpty() || T->Line.IsEmpty());
 		BS_TRUE("les ennemis prennent bien plus que le héros", T->Foes >= T->Heroes * 2.f);
-		BS_TRUE("un boss n'y perd que des miettes", T->Bosses <= 0.02f && T->Bosses < T->Elites && T->Elites < T->Foes);
+		BS_TRUE("un boss y perd moins qu'une Élite, une Élite moins qu'un ennemi", T->Bosses < T->Elites && T->Elites < T->Foes);
+		BS_TRUE("un temps calme, une annonce, un coup : les trois ont un cycle", T->RestS >= 1.0 && T->LiveS > 0.0);
 		BS_TRUE("toujours annoncé au moins une seconde", T->WarnS >= 1.0);
 	}
 	BS_TRUE("le boss final n'en laisse pas", Shift.TuningOf(FString(TEXT("grand_recycleur"))) == nullptr);
@@ -78,6 +83,83 @@ BS_TEST(FBSArenaShiftDataTest, "BestSlayer.ArenaShift.EveryMidBossLeavesATrap")
 	BS_FALSE("sans fichier, l'arène ne change pas", Off.Load(FBSFlatJson(), Errors));
 	BS_EQ("et sans erreur", Errors.Num(), 0);
 	BS_FALSE("rien n'est posé", Off.Add(FString(TEXT("contremaitre")), 1, BSArenaShiftTest::Yard, TArray<FVector2D>(), false));
+	BS_PASS;
+}
+
+BS_TEST(FBSArenaShiftBossCapTest, "BestSlayer.ArenaShift.ABossLosesFivePercentAtMostInAWholeFight")
+{
+	// 150 s, la durée voulue du boss final, planté au pire endroit de chaque paire de pièges
+	const FString Pairs[3][2] = { {TEXT("contremaitre"), TEXT("mere_crachat")}, {TEXT("contremaitre"), TEXT("astrarique")}, {TEXT("mere_crachat"), TEXT("astrarique")} };
+	for (const auto& Pair : Pairs)
+	{
+		for (uint64 Seed = 1; Seed <= 4; ++Seed)
+		{
+			FBSArenaShift Shift = BSArenaShiftTest::Ready();
+			for (const FString& Boss : Pair) { Shift.Add(Boss, Seed, BSArenaShiftTest::Yard, TArray<FVector2D>(), true); }
+			double Worst = 0.0, Bare = 0.0;
+			for (const FBSTrapSet& Set : Shift.GetSets())
+			{
+				for (int32 Unit = 0; Unit < Shift.UnitsOf(Set); ++Unit)
+				{
+					const FBSTrapStrike S = Shift.StrikeOf(Set, Unit, 0);
+					const FVector2D At = (S.From + S.To) * 0.5;
+					Worst = FMath::Max(Worst, BSArenaShiftBench::BossLoss(Shift, At, 1.6, 150.0, true));
+					Bare = FMath::Max(Bare, BSArenaShiftBench::BossLoss(Shift, At, 1.6, 150.0, false));
+				}
+			}
+			if (std::getenv("BS_MUE")) { std::printf("boss %s + %s, graine %d : %.1f %% (sans plafond %.1f %%)\n", *Pair[0], *Pair[1], static_cast<int32>(Seed), 100.0 * Worst, 100.0 * Bare); }
+			BS_TRUE("5 % de sa vie au plus par combat", Worst <= 0.05 + 1.e-4);
+			BS_TRUE("le piège se sent quand même", Worst >= 0.01);
+		}
+	}
+	const FBSArenaShift Shift = BSArenaShiftTest::Ready();
+	BS_NEAR("il reste ce qui manque", Shift.BossRoom(500.f, 10000.f, 300.f), 200.0, 0.01);
+	BS_NEAR("plafond atteint : plus rien", Shift.BossRoom(500.f, 10000.f, 520.f), 0.0, 1.e-6);
+	BS_NEAR("sans la clé, le coup entier", FBSArenaShift().BossRoom(500.f, 10000.f, 9000.f), 500.0, 1.e-6);
+	BS_PASS;
+}
+
+BS_TEST(FBSArenaShiftBalanceTest, "BestSlayer.ArenaShift.WaitingNeverBeatsFighting")
+{
+	double Most = 0.0, Least = 1.e9;
+	for (const TCHAR* Boss : BSArenaShiftTest::Bosses)
+	{
+		FBSArenaShift Shift = BSArenaShiftTest::Ready();
+		Shift.Add(FString(Boss), 3, BSArenaShiftTest::Yard, TArray<FVector2D>(), true);
+		BSArenaShiftBench::FPlan Plan;
+		const auto Wait = BSArenaShiftBench::Everywhere(Shift, Plan);
+		Plan.Play = BSArenaShiftBench::EPlay::Fight;
+		const auto Fight = BSArenaShiftBench::Everywhere(Shift, Plan, 3.0);
+		const auto Same = BSArenaShiftBench::Play(Shift, Wait.At, Plan);
+		if (std::getenv("BS_MUE"))
+		{
+			std::printf("%-13s attendre : au mieux %.0f morts/min en (%.1f ; %.1f), %.0f pour lui, moyenne %.0f, perte %.4f/s | se battre : %.0f (dont piège %.0f, à lui %.0f), au même endroit %.0f (%.0f)\n", *FString(Boss),
+				Wait.Best.Kills, Wait.At.X, Wait.At.Y, Wait.Best.Mine, Wait.Mean.Kills, Wait.Mean.Loss, Fight.Mean.Kills, Fight.Mean.ByTrap, Fight.Mean.Mine, Same.Kills, Same.ByTrap);
+		}
+		BS_TRUE("le meilleur bord vaut moins de la moitié d'un combat ordinaire", Wait.Best.Kills < 0.5 * Fight.Mean.Kills);
+		BS_TRUE("ce qui compte pour lui, encore moins", Wait.Best.Mine < 0.35 * Fight.Mean.Mine);
+		BS_TRUE("se battre et pousser au même endroit rapporte toujours plus", Same.Mine > 1.8 * Wait.Best.Mine);
+		BS_TRUE("le piège sert", Wait.Best.Kills >= 8.0);
+		Most = FMath::Max(Most, Wait.Best.Kills);
+		Least = FMath::Min(Least, Wait.Best.Kills);
+	}
+	BS_TRUE("aucun piège ne vaut 1,5 fois un autre", Most < 1.5 * Least);
+	BS_PASS;
+}
+
+BS_TEST(FBSArenaShiftCreditTest, "BestSlayer.ArenaShift.LuredFoesCountOneInTwo")
+{
+	FBSArenaShift Shift = BSArenaShiftTest::Ready();
+	int32 One = 0, Two = 0;
+	for (int32 I = 0; I < 20; ++I)
+	{
+		One += Shift.CreditsChase(7) ? 1 : 0;
+		if (I % 2 == 0) { Two += Shift.CreditsChase(9) ? 1 : 0; }
+	}
+	BS_EQ("la part promise, à tour de rôle", One, FMath::RoundToInt(20.f * Shift.ChaseCredit));
+	BS_EQ("chaque héros a son compte", Two, FMath::RoundToInt(10.f * Shift.ChaseCredit));
+	BS_TRUE("moins qu'un ennemi poussé", Shift.ChaseCredit > 0.f && Shift.ChaseCredit < 1.f);
+	BS_FALSE("sans la clé, seul l'ennemi poussé compte", FBSArenaShift().CreditsChase(7));
 	BS_PASS;
 }
 
@@ -264,19 +346,30 @@ BS_TEST(FBSArenaShiftArcTest, "BestSlayer.ArenaShift.LightningRunsOneSideAtATime
 	BS_PASS;
 }
 
-BS_TEST(FBSArenaShiftDamageTest, "BestSlayer.ArenaShift.PitsBurnPerSecondAndHammersHitOnce")
+BS_TEST(FBSArenaShiftDamageTest, "BestSlayer.ArenaShift.PitsOverflowOneByOneAndNeverTakeMoreThanAPass")
 {
 	FBSArenaShift Shift = BSArenaShiftTest::Ready();
 	Shift.Add(FString(TEXT("mere_crachat")), 5, BSArenaShiftTest::Yard, TArray<FVector2D>(), true);
 	const FBSTrapTuning T = *Shift.TuningOf(EBSArenaTrap::Pits);
 	Shift.SetAwake(true);
-	BSArenaShiftTest::Run(Shift, T.WarnS - 0.1);
-	float Burned = 0.f;
-	for (const FBSTrapStrike& S : BSArenaShiftTest::Run(Shift, 10.0))
+	// Trois tours complets : chaque fosse déborde une fois par tour, et rend exactement une part
+	float Burned[3] = {};
+	bool bAlone = true;
+	for (int32 I = 0; I < static_cast<int32>((3.0 * T.PeriodS() + T.PeriodS() * 2.0 / 3.0) / BSArenaShiftTest::StepS); ++I)
 	{
-		if (S.Unit == 0) { Burned += Shift.DamageOf(S, EBSTrapVictim::Foe, 200.f); }
+		int32 Up = 0;
+		for (int32 Unit = 0; Unit < 3; ++Unit) { Up += Shift.BeatOf(Shift.GetSets()[0], Unit).Phase == EBSTrapPhase::Live ? 1 : 0; }
+		bAlone = bAlone && Up <= 1;
+		TArray<FBSTrapStrike> Now;
+		Shift.Step(BSArenaShiftTest::StepS, Now);
+		for (const FBSTrapStrike& S : Now)
+		{
+			BS_TRUE("elle ne mord que débordée", Shift.BeatOf(Shift.GetSets()[0], S.Unit).Phase == EBSTrapPhase::Live);
+			if (S.Turn < 3) { Burned[S.Unit] += Shift.DamageOf(S, EBSTrapVictim::Foe, 200.f); }
+		}
 	}
-	BS_NEAR("part par seconde, sur la durée", Burned, 200.f * T.Foes * 10.f, 200.f * T.Foes * 0.6f);
+	BS_TRUE("une fosse à la fois", bAlone);
+	for (const float Lost : Burned) { BS_NEAR("rester tout un passage coûte la part annoncée, pas plus", Lost, 200.f * T.Foes * 3.f, 0.05); }
 	FBSTrapStrike Blow;
 	Blow.Kind = EBSArenaTrap::Hammers;
 	const FBSTrapTuning* H = Shift.TuningOf(EBSArenaTrap::Hammers);
@@ -315,8 +408,35 @@ BS_TEST(FBSArenaShiftWireTest, "BestSlayer.ArenaShift.GuestsRebuildTheSameArena"
 	const double Was = Guest.GetClock();
 	Guest.Follow(true, Was + 0.03);
 	BS_NEAR("un petit écart ne saccade pas", Guest.GetClock(), Was, 1.e-9);
-	Guest.Follow(true, Was + 1.0);
-	BS_NEAR("un grand se recale", Guest.GetClock(), Was + 1.0, 1.e-9);
+	Guest.Follow(true, Was + 5.0);
+	BS_NEAR("un grand se recale", Guest.GetClock(), Was + 5.0, 1.e-9);
+	for (const double Drift : { 0.3, -0.3 })
+	{
+		// Un écart moyen se rattrape sans jamais reculer : chaque coup sonne une seule fois
+		const double From = Guest.GetClock();
+		FBSArenaShift Even = Guest;
+		Guest.Follow(true, From + Drift);
+		BS_NEAR("aucun saut", Guest.GetClock(), From, 1.e-9);
+		double Before = From;
+		bool bForward = true;
+		TArray<FBSTrapStrike> Heard, Known;
+		for (int32 I = 0; I < 60 * 20; ++I)
+		{
+			Guest.Step(BSArenaShiftTest::StepS, Heard);
+			Even.Step(BSArenaShiftTest::StepS, Known);
+			bForward = bForward && Guest.GetClock() > Before;
+			Before = Guest.GetClock();
+		}
+		BS_TRUE("toujours en avant", bForward);
+		BS_NEAR("rattrapé", Guest.GetClock(), From + 20.0 + Drift, 1.e-6);
+		for (int32 A = 0; A < Heard.Num(); ++A)
+		{
+			for (int32 B = A + 1; B < Heard.Num(); ++B)
+			{
+				if (Heard[A].Kind == EBSArenaTrap::Hammers) { BS_FALSE("jamais deux fois le même coup", Heard[B].Kind == Heard[A].Kind && Heard[B].Unit == Heard[A].Unit && Heard[B].Turn == Heard[A].Turn); }
+			}
+		}
+	}
 	for (const TCHAR* Bad : { TEXT("x"), TEXT("4:0:1,1,1"), TEXT("1:0:"), TEXT("1:0:1,2"), TEXT("1:0:1,1,1|1:0:2,2,2"), TEXT("1:0:99999,0,0"), TEXT("3:0:1,1,1"), TEXT("1:0:1,1,1;") })
 	{
 		BS_FALSE("texte abîmé refusé", Guest.Unpack(FString(Bad)));

@@ -7,8 +7,10 @@
 namespace
 {
 	constexpr double ShiftTau = 6.283185307179586;
-	/** Écart d'horloge (s) avec l'hôte à partir duquel un invité se recale. */
-	constexpr double ShiftDriftS = 0.08;
+	/** En dessous (s), l'écart d'horloge avec l'hôte ne se voit pas ; au-dessus du second, l'invité se recale d'un coup. */
+	constexpr double ShiftDriftS = 0.03, ShiftJumpS = 1.2;
+	/** Rattrapage : l'horloge de l'invité va au plus un quart plus vite ou plus lentement, donc jamais en arrière. */
+	constexpr double ShiftCatchUp = 0.25;
 	/** Rotations essayées pour poser un piège, et distances au centre (parts de ring_m). */
 	constexpr int32 ShiftTurns = 48;
 	constexpr double ShiftRings[] = { 1.0, 1.16, 0.86, 1.32, 1.5, 1.7 };
@@ -101,6 +103,8 @@ bool FBSArenaShift::Load(const FBSFlatJson& Json, TArray<FString>& OutErrors)
 	DelayS = Read.Num(TEXT("delay_s"));
 	FormS = FMath::Max(static_cast<double>(Read.Num(TEXT("form_s"))), 0.1);
 	PushCreditS = Read.Num(TEXT("push_credit_s"));
+	BossFightMax = Json.NumberOr(TEXT("boss_fight_max"), 0.f);
+	ChaseCredit = Json.NumberOr(TEXT("chase_credit"), 0.f);
 	GapM = Read.Num(TEXT("gap_m"));
 	CenterM = Read.Num(TEXT("center_m"));
 	for (const TCHAR* Boss : { TEXT("contremaitre"), TEXT("mere_crachat"), TEXT("astrarique"), TEXT("grand_recycleur") })
@@ -139,8 +143,7 @@ bool FBSArenaShift::Load(const FBSFlatJson& Json, TArray<FString>& OutErrors)
 		{
 			T.TickS = Num(TEXT("tick_s"));
 		}
-		const bool bCycle = T.Kind == EBSArenaTrap::Pits ? T.TickS > 0.0 : T.PeriodS() > 0.0 && T.TickS > 0.0;
-		if (T.Kind == EBSArenaTrap::None || T.Count <= 0 || T.Count > ShiftMostSpots || !bCycle)
+		if (T.Kind == EBSArenaTrap::None || T.Count <= 0 || T.Count > ShiftMostSpots || T.LiveS <= 0.0 || T.TickS <= 0.0)
 		{
 			OutErrors.Add(FString(TEXT("arena_mue.json > ")) + Root + TEXT(" : piège inconnu, vide ou sans durée"));
 			continue;
@@ -293,7 +296,7 @@ bool FBSArenaShift::IsForming() const
 
 void FBSArenaShift::SetAwake(bool bInAwake)
 {
-	if (bInAwake && !bAwake) { Clock = 0.0; }
+	if (bInAwake && !bAwake) { Clock = Lag = 0.0; }
 	bAwake = bInAwake;
 }
 
@@ -307,9 +310,8 @@ int32 FBSArenaShift::UnitsOf(const FBSTrapSet& Set) const
 double FBSArenaShift::OffsetOf(const FBSTrapTuning& T, const FBSTrapSet& Set, int32 Unit) const
 {
 	const int32 Units = FMath::Max(UnitsOf(Set), 1);
-	// Les marteaux tombent l'un après l'autre dans un même cycle ; la foudre finit un côté avant de passer au suivant
-	if (Set.Kind == EBSArenaTrap::Hammers) { return T.PeriodS() * Unit / Units; }
-	return Set.Kind == EBSArenaTrap::Pylons ? T.PeriodS() * Unit : 0.0;
+	// Marteaux et fosses se suivent dans un même cycle ; la foudre finit un côté avant de passer au suivant
+	return Set.Kind == EBSArenaTrap::Pylons ? T.PeriodS() * Unit : T.PeriodS() * Unit / Units;
 }
 
 FBSTrapBeat FBSArenaShift::BeatOf(const FBSTrapSet& Set, int32 Unit) const
@@ -318,12 +320,6 @@ FBSTrapBeat FBSArenaShift::BeatOf(const FBSTrapSet& Set, int32 Unit) const
 	const FBSTrapTuning* T = TuningOf(Set.Kind);
 	if (!T || !bAwake || !IsFormed(Set))
 	{
-		return Beat;
-	}
-	if (Set.Kind == EBSArenaTrap::Pits)
-	{
-		Beat.Phase = Clock < T->WarnS ? EBSTrapPhase::Warn : EBSTrapPhase::Live;
-		Beat.K = Clock < T->WarnS ? static_cast<float>(Clock / T->WarnS) : 1.f;
 		return Beat;
 	}
 	const double Period = T->PeriodS() * (Set.Kind == EBSArenaTrap::Pylons ? UnitsOf(Set) : 1);
@@ -395,7 +391,7 @@ FBSTrapStrike FBSArenaShift::StrikeOf(const FBSTrapSet& Set, int32 Unit, int32 T
 	}
 	else
 	{
-		S.ContactS = T->TickS;
+		S.Part = 1.0 / FMath::Max(std::ceil(T->LiveS / T->TickS - 1.e-6), 1.0);
 	}
 	return S;
 }
@@ -411,7 +407,9 @@ void FBSArenaShift::Step(double Dt, TArray<FBSTrapStrike>& Out)
 	{
 		return;
 	}
-	Clock += Dt;
+	const double Catch = FMath::Clamp(Lag, -Dt * ShiftCatchUp, Dt * ShiftCatchUp);
+	Lag -= Catch;
+	Clock += Dt + Catch;
 	for (int32 At = 0; At < Sets.Num(); ++At)
 	{
 		const FBSTrapSet& Set = Sets[At];
@@ -430,8 +428,8 @@ void FBSArenaShift::Step(double Dt, TArray<FBSTrapStrike>& Out)
 		for (int32 Unit = 0; Unit < Units; ++Unit)
 		{
 			// Le premier coup de chaque cycle tombe à la fin de l'annonce, puis la foudre et l'acide mordent à chaque tick
-			const double Period = Set.Kind == EBSArenaTrap::Pits ? 0.0 : T->PeriodS() * (Set.Kind == EBSArenaTrap::Pylons ? Units : 1);
-			const double First = OffsetOf(*T, Set, Unit) + (Set.Kind == EBSArenaTrap::Pits ? 0.0 : T->RestS) + T->WarnS;
+			const double Period = T->PeriodS() * (Set.Kind == EBSArenaTrap::Pylons ? Units : 1);
+			const double First = OffsetOf(*T, Set, Unit) + T->RestS + T->WarnS;
 			if (Clock < First)
 			{
 				continue;
@@ -443,10 +441,10 @@ void FBSArenaShift::Step(double Dt, TArray<FBSTrapStrike>& Out)
 				if (Now > Then) { Strike(Unit, Now); }
 				continue;
 			}
-			const int32 Turn = Period > 0.0 ? static_cast<int32>(std::floor((Clock - First) / Period)) : 0;
+			const int32 Turn = static_cast<int32>(std::floor((Clock - First) / Period));
 			const double Into = Clock - First - Period * Turn;
 			const double IntoWas = Was - First - Period * Turn;
-			if (Period > 0.0 && Into >= T->LiveS)
+			if (Into >= T->LiveS)
 			{
 				continue;
 			}
@@ -526,7 +524,28 @@ float FBSArenaShift::DamageOf(const FBSTrapStrike& Strike, EBSTrapVictim Who, fl
 		return 0.f;
 	}
 	const float Share = Who == EBSTrapVictim::Foe ? T->Foes : Who == EBSTrapVictim::Elite ? T->Elites : Who == EBSTrapVictim::Boss ? T->Bosses : T->Heroes;
-	return Share * MaxHealth * (Strike.ContactS > 0.0 ? static_cast<float>(Strike.ContactS) : 1.f);
+	return Share * MaxHealth * static_cast<float>(Strike.Part);
+}
+
+float FBSArenaShift::BossRoom(float Hurt, float MaxHealth, float Taken) const
+{
+	return BossFightMax > 0.f ? FMath::Clamp(BossFightMax * MaxHealth - Taken, 0.f, Hurt) : Hurt;
+}
+
+bool FBSArenaShift::CreditsChase(uint32 Hero)
+{
+	FChase* Mine = nullptr;
+	for (FChase& C : Chases) { if (C.Hero == Hero) { Mine = &C; } }
+	if (!Mine)
+	{
+		Mine = &Chases.AddDefaulted_GetRef();
+		Mine->Hero = Hero;
+	}
+	// À tour de rôle, sans tirage : à 0,5, un ennemi sur deux
+	Mine->Due += ChaseCredit;
+	if (Mine->Due < 1.f - 1.e-4f) { return false; }
+	Mine->Due -= 1.f;
+	return true;
 }
 
 // --- Réseau -----------------------------------------------------------------------------------------------------------
@@ -594,6 +613,17 @@ bool FBSArenaShift::Unpack(const FString& Text)
 
 void FBSArenaShift::Follow(bool bInAwake, double HostClock)
 {
+	const bool bWoke = bInAwake && !bAwake;
 	SetAwake(bInAwake);
-	if (bAwake && FMath::Abs(Clock - HostClock) > ShiftDriftS) { Clock = FMath::Max(HostClock, 0.0); }
+	if (!bAwake)
+	{
+		return;
+	}
+	Lag = FMath::Max(HostClock, 0.0) - Clock;
+	if (bWoke || FMath::Abs(Lag) > ShiftJumpS)
+	{
+		Clock += Lag;
+		Lag = 0.0;
+	}
+	else if (FMath::Abs(Lag) < ShiftDriftS) { Lag = 0.0; }
 }
