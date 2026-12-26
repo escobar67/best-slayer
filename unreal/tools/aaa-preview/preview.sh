@@ -24,7 +24,7 @@ for path in glob.glob(os.path.join(sys.argv[1], "*.png")):
         f.write(Image.open(path).convert("RGBA").tobytes())
 PY
 g++ -std=c++20 -O2 -DBS_LINES="${BS_LINES:-540}" -DBS_CLOUD_TESTS -I"$BS_HERE/shim" -I"$BS_SRC/Public" -I"$BS_SRC/Private/Tests" -I"$BS_OUT" -I"$HERE" -o "$BS_OUT/preview" "$HERE/preview.cpp" \
-	"$BS_SRC"/Private/Hero/Common/BSFlatJson.cpp "$BS_SRC"/Private/UI/BSHudModels.cpp "$BS_SRC"/Private/Vfx/BSVfx{Types,Sim,Config,Recipes,Feedback}.cpp \
+	"$BS_SRC"/Private/Hero/Common/BSFlatJson.cpp "$BS_SRC"/Private/UI/BSHudModels.cpp "$BS_SRC"/Private/Vfx/BSVfx{Types,Sim,Config,Recipes,Feedback}.cpp "$BS_SRC"/Private/Vfx/BS{BrokenGround,DemainFx}.cpp \
 	"$BS_SRC"/Private/Bosses/BS{Crapaud,Recycleur}Logic.cpp "$BS_SRC"/Private/Vfx/BSAaa{Flip,Air,Laser,Hit,Extra,Hero,Zone}.cpp \
 	"$BS_SRC"/Private/Enemies/BSEnemy{Fx,SpecialBrains,Rules,Brains}.cpp "$BS_SRC"/Private/Enemies/BSLateAttack.cpp "$BS_SRC"/Private/Combat/BSCombatMath.cpp
 N="$(nproc)"

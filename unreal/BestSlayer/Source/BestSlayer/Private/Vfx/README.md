@@ -57,7 +57,8 @@ branché nulle part : il attend l'entrée manette du joueur.
 | `BSAaaHero*.cpp`, `BSAaaHit.*` | Silhouette, contour, auras ; flash et écrasement des corps |
 
 Réglages : `Data/vfx_aaa.json` (`flip.effects` ajoute ou remplace un effet de `feedback.json`). Matériaux : `tools/setup_aaa_materials.py`.
-Images hors moteur : `bash unreal/tools/aaa-preview/preview.sh <dossier> [filtre]`.
+Images hors moteur : `bash unreal/tools/aaa-preview/preview.sh <dossier> [filtre]` ; les planches `lieu_*` se jouent dans un vrai lieu (`BS_FOND`, `BS_LIEU`).
+Nouvel ennemi : ajouter ses morceaux à `Data/vfx.json > remains` ; sans eux, il jette les débris communs de sa matière.
 
 ## À ne pas doubler
 

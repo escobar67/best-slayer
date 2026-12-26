@@ -19,6 +19,24 @@
 		"stone": "#5E564F",
 		"metal": "#8A7F74"
 	},
+	"remains": {
+		"_doc": "Ce qui tombe d'un ennemi frappé ou tué, d'après son corps. bone os, cloth lambeau qui ondule, plate tôle pliée, glass éclat, ring roue ou cerclage cassé, rod tige, stud rivet. count = morceaux d'une mort (un coup en jette une part), size_0 à size_1 en m, spill = ce qui s'en échappe. Aucune couleur réservée. Ennemi absent : débris communs de sa matière.",
+		"ids": ["faucheur", "petard", "tireur", "tank", "fissureur", "soigneur", "volant", "arpenteur", "bourdon", "glaneur", "contremaitre", "grand_recycleur", "astrarique", "mere_crachat"],
+		"faucheur": {"spill": "#241414", "bone": {"color": "#D8CBB0", "count": 7, "size_0": 0.18, "size_1": 0.30}, "cloth": {"color": "#46292F", "count": 4, "size_0": 0.26, "size_1": 0.42}},
+		"petard": {"spill": "#2A2422", "plate": {"color": "#A6786A", "count": 6, "size_0": 0.18, "size_1": 0.30}, "stud": {"color": "#C9C2B6", "count": 5, "size_0": 0.05, "size_1": 0.09}, "rod": {"color": "#8E8A84", "count": 2, "size_0": 0.21, "size_1": 0.32}},
+		"tireur": {"spill": "#22302A", "plate": {"color": "#C2B79A", "count": 5, "size_0": 0.16, "size_1": 0.26}, "glass": {"color": "#6E8F7E", "count": 6, "size_0": 0.16, "size_1": 0.28}, "rod": {"color": "#8A6A3A", "count": 2, "size_0": 0.21, "size_1": 0.32}},
+		"tank": {"spill": "#1E1A18", "plate": {"color": "#5E6166", "count": 7, "size_0": 0.28, "size_1": 0.49}, "stud": {"color": "#A8A49C", "count": 7, "size_0": 0.07, "size_1": 0.12}, "cloth": {"color": "#43292D", "count": 3, "size_0": 0.32, "size_1": 0.49}},
+		"fissureur": {"spill": "#1A1614", "glass": {"color": "#3A3436", "count": 7, "size_0": 0.21, "size_1": 0.42}, "stud": {"color": "#5A4A44", "count": 7, "size_0": 0.10, "size_1": 0.21}},
+		"soigneur": {"spill": "#14161A", "cloth": {"color": "#2A2730", "count": 7, "size_0": 0.30, "size_1": 0.49}, "glass": {"color": "#DCE4DA", "count": 5, "size_0": 0.12, "size_1": 0.21}, "ring": {"color": "#6E6650", "count": 1, "size_0": 0.18, "size_1": 0.23}},
+		"volant": {"spill": "#1E1816", "cloth": {"color": "#5C4840", "count": 5, "size_0": 0.32, "size_1": 0.53}, "bone": {"color": "#CFC2A6", "count": 5, "size_0": 0.14, "size_1": 0.23}},
+		"arpenteur": {"spill": "#221C14", "ring": {"color": "#948462", "count": 4, "size_0": 0.18, "size_1": 0.32}, "rod": {"color": "#80766A", "count": 6, "size_0": 0.28, "size_1": 0.49}},
+		"bourdon": {"spill": "#2A2018", "ring": {"color": "#7C6450", "count": 2, "size_0": 0.28, "size_1": 0.42}, "plate": {"color": "#8A6F58", "count": 5, "size_0": 0.18, "size_1": 0.30}, "rod": {"color": "#6A5A48", "count": 4, "size_0": 0.21, "size_1": 0.32}},
+		"glaneur": {"spill": "#1E1A14", "rod": {"color": "#988666", "count": 8, "size_0": 0.25, "size_1": 0.46}, "plate": {"color": "#6A6660", "count": 3, "size_0": 0.16, "size_1": 0.26}, "cloth": {"color": "#5C5240", "count": 3, "size_0": 0.28, "size_1": 0.42}},
+		"contremaitre": {"spill": "#1C1816", "plate": {"color": "#54575C", "count": 7, "size_0": 0.35, "size_1": 0.60}, "stud": {"color": "#B0AAA0", "count": 8, "size_0": 0.09, "size_1": 0.16}, "ring": {"color": "#4A4644", "count": 2, "size_0": 0.28, "size_1": 0.42}},
+		"grand_recycleur": {"spill": "#201C18", "plate": {"color": "#A89866", "count": 8, "size_0": 0.35, "size_1": 0.60}, "stud": {"color": "#A8A49C", "count": 6, "size_0": 0.09, "size_1": 0.16}},
+		"astrarique": {"spill": "#20222C", "glass": {"color": "#A8B4C8", "count": 9, "size_0": 0.28, "size_1": 0.53}, "ring": {"color": "#948462", "count": 3, "size_0": 0.28, "size_1": 0.46}},
+		"mere_crachat": {"spill": "#201A14", "cloth": {"color": "#5E4C3A", "count": 6, "size_0": 0.42, "size_1": 0.67}, "plate": {"color": "#8A6A5A", "count": 5, "size_0": 0.28, "size_1": 0.46}, "bone": {"color": "#CFC2A6", "count": 4, "size_0": 0.25, "size_1": 0.39}}
+	},
 	"petard": {
 		"_doc": "Explosion du Pétard : orange du feu et des explosions, fer-blanc projeté, fumée sombre. ref_radius = rayon de dégâts pour lequel les tailles sont données ; échelle bornée par scale.",
 		"ref_radius": 3.0, "scale": [0.4, 2.5], "color": "#FF8A1F", "core": "#FFE3A8", "deep": "#6E1503", "smoke_color": "#2A2422",
