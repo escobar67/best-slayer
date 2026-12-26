@@ -47,8 +47,8 @@ namespace
 	/** Haut de l'éclair, dans la fourche du pylône, et son second trait à hauteur de poitrine (cm). */
 	constexpr float ShiftArcHighCm = 246.f, ShiftArcLowCm = 112.f;
 	constexpr double ShiftArcEveryS = 0.085;
-	/** Effets réduits : la foudre tient d'un trait à l'autre, sans sauter. */
-	constexpr double ShiftArcCalmS = 0.2;
+	/** Effets réduits : l'annonce tâtonne à ce rythme fixe (s), et la foudre refait toujours le même trait : elle ne clignote pas. */
+	constexpr double ShiftArcCalmS = 0.5;
 	/** Le repère du repos apparaît en ce temps (s). */
 	constexpr double ShiftRestInS = 0.5;
 	/** Numéros de zone : le sol qui se fend, et le pas d'un repos au suivant. */
@@ -593,7 +593,7 @@ void ABSArenaShift::Show(FPiece& Piece, const FBSTrapSet& Set)
 		}
 		if (bNew || Now >= Piece.NextSpark)
 		{
-			Piece.NextSpark = Now + (bLive ? (ABSAaaWorld::IsPhotosensitive(this) ? ShiftArcCalmS : ShiftArcEveryS) : FMath::Lerp(0.42, 0.16, static_cast<double>(Beat.K)));
+			Piece.NextSpark = Now + (bLive ? ShiftArcEveryS : ABSAaaWorld::IsPhotosensitive(this) ? ShiftArcCalmS : FMath::Lerp(0.42, 0.16, static_cast<double>(Beat.K)));
 			ShowArc(Piece, Where, bLive);
 		}
 	}

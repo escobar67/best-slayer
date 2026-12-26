@@ -644,7 +644,7 @@ int main(int Argc, char** Argv)
 	// Pièges de l'arène (Data/arena_mue.json) : couleur, places et tailles du jeu ; K : 0 repos, jusqu'à 1 annonce, puis 1 + secondes depuis le coup
 	const char* ChalkHex = std::getenv("BS_CRAIE");
 	const FLinearColor Chalk = BSVfxMath::HexToLinear(FString(ChalkHex ? ChalkHex : "#D8C4A0"), Red);
-	const float TrapRest = std::getenv("BS_REPOS") ? (float)std::atof(std::getenv("BS_REPOS")) : .55f;
+	const float TrapRest = std::getenv("BS_REPOS") ? (float)std::atof(std::getenv("BS_REPOS")) : .65f;
 	const float TrapGlow = std::getenv("BS_CHALEUR") ? (float)std::atof(std::getenv("BS_CHALEUR")) : .72f;
 	const auto TrapAt = [&](double OutM, double SideM) { return Back.At(6) + Back.At(9) * (OutM * 100.0) + BSVfxMath::Yaw(Back.At(9), 90.f) * (SideM * 100.0); };
 	const auto Traps = [&](FScene& S, float K)
@@ -681,7 +681,7 @@ int main(int Argc, char** Argv)
 	const auto Volts = [&](FScene& S, float T, bool bFull)
 	{
 		const bool bCalm = std::getenv("BS_CALME") != nullptr;
-		const double Every = bCalm ? .2 : bFull ? .085 : .25;
+		const double Every = bFull ? .085 : bCalm ? .5 : .25;
 		const int Beat = (int)(T / Every);
 		if (Beat == (int)((T - Dt) / Every) && T > Dt * 1.01f) { return; }
 		const FLinearColor Volt = BSVfxRecipes::ZoneKindOf(C, TEXT("foudre")).Color;
@@ -1108,7 +1108,7 @@ int main(int Argc, char** Argv)
 			Traps(S, T < .3f ? 0.f : T < .7f ? .45f : T < 1.f ? .93f : 2.f);
 			if (T > .3f && T < 1.f) { S.Zones.push_back(Zone(0, Back.At(6) + Back.At(9) * 640.0 + BSVfxMath::Yaw(Back.At(9), 90.f) * -720.0, 200, 200, 0, Red, T < .7f ? .45f : .93f, 0, 5)); }
 			if (T > .3f) { Volts(S, T, T > 1.f); } }},
-		{"lieu_mue_coup", {.04f, .12f, .3f, .7f}, [&](FScene& S, float T) {
+		{"lieu_mue_coup", {.04f, .12f, .3f, .42f, .46f, .5f, .54f}, [&](FScene& S, float T) {
 			if (!bBack) { return; }
 			Watch(S);
 			Traps(S, 1.f + T);

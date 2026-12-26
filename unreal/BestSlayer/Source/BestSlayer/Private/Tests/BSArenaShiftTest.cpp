@@ -407,7 +407,7 @@ BS_TEST(FBSArenaShiftLookTest, "BestSlayer.ArenaShift.LookIsOptional")
 {
 	const FBSTrapLook Look = BSArenaShiftTest::Ready().GetLook();
 	BS_TRUE("une pierre à eux", Look.Mark.Len() == 7);
-	BS_TRUE("au repos, visible mais discret", Look.RestShare > 0.2f && Look.RestShare < 0.6f);
+	BS_TRUE("au repos, visible mais discret", Look.RestShare > 0.2f && Look.RestShare < 0.7f);
 	BS_TRUE("la foudre s'entend tant qu'elle blesse", Look.CrackleS > 0.f && Look.CrackleS < 0.7f);
 	const FBSTrapLook Bare;
 	BS_TRUE("sans la section : rien au repos, couleurs des attaques", Bare.Mark.IsEmpty() && Bare.RestShare <= 0.f && Bare.HammerShake <= 0.f);
