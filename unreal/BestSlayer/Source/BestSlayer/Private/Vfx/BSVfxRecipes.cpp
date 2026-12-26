@@ -3925,6 +3925,59 @@ namespace BSVfxRecipes
 			Light(Sim, At + UpZ * 80.0, R.Core, 2.2f, RadiusCm * 1.8f, 0.22f);
 			return true;
 		}
+		if (Form == TEXT("bastion"))
+		{
+			// Quatre grands boucliers en pointe se plantent au bord de la zone : une place forte à quatre pans, ouverte aux coins
+			const float Hold = S.N(TEXT("forms.bastion_s"));
+			const float High = S.N(TEXT("forms.bastion_height")) * CmPerM;
+			const float Half = RadiusCm * 0.42f;
+			for (int32 I = 0; I < 4; ++I)
+			{
+				const FVector Out = Yaw(F, 90.f * static_cast<float>(I)), Lat = Yaw(Out, 90.f);
+				const FVector Nose = At + Out * static_cast<double>(RadiusCm * 0.94f);
+				const float Late = 0.02f * static_cast<float>(I);
+				for (int32 J = -1; J <= 1; J += 2)
+				{
+					// Deux pans repliés vers l'arrière : l'arête du milieu pointe vers l'ennemi
+					const FVector Back = (Lat * static_cast<double>(J) - Out * 0.45).GetSafeNormal();
+					const FVector Face = Yaw(Back, J > 0 ? -90.f : 90.f);
+					for (int32 K = 0; K < 3; ++K)
+					{
+						// Trois lames de fer par pan, de plus en plus basses vers le coin et jamais du même ton
+						const int32 Id = I * 6 + (J + 1) * 3 / 2 + K;
+						const float Tone = FMath::Lerp(0.3f, 0.75f, Hash(Id, 285));
+						Plate(Sim, Nose + Back * static_cast<double>(Half * (static_cast<float>(K) + 0.5f) / 3.f), UpZ + Out * static_cast<double>(FMath::Lerp(0.08f, 0.22f, Hash(Id, 286))), Face,
+							FVector(Half * 0.31f, 11.f, High * (1.f - 0.17f * static_cast<float>(K)) * FMath::Lerp(0.88f, 1.05f, Hash(Id, 287))), 0.8f, Hold, Mix(FLinearColor(0.f, 0.f, 0.f), Mix(Cfg.Metal, Color, 0.65f), Tone), Late);
+					}
+					Stick(Sim, Nose + Back * static_cast<double>(Half * 0.97f) + Out * 6.0, UpZ + Out * 0.16, High * 0.62f, 6.f, Hold, R.Body, Energy, false, Late, I);
+				}
+				Stick(Sim, Nose + Out * 8.0, UpZ + Out * 0.16, High * 1.12f, 13.f, Hold, R.Core, Energy * 1.2f, false, Late, I);
+				Sim.Burst(Cfg.Bursts.Smoke, Emit(2.f, 1.1f, 0.6f, 0.7f, 0.5f, 25.f, Late), Nose + UpZ * 10.0, Out + UpZ * 0.2, AshDust(Cfg));
+			}
+			Light(Sim, At + UpZ * 90.0, Color, S.N(TEXT("forms.light")), RadiusCm * 1.6f, Hold, 0.05f);
+			return true;
+		}
+		if (Form == TEXT("lances"))
+		{
+			// Le sol crache une gerbe de longues lances de fer, du cœur jusqu'au bord : bien plus haute que la mort d'un ennemi
+			const int32 N = Many(S.I(TEXT("forms.lances")));
+			const float Hold = S.N(TEXT("forms.lances_s"));
+			for (int32 I = 0; I < N; ++I)
+			{
+				const FVector Out = Yaw(F, 360.f * (static_cast<float>(I) + 0.45f * Hash(I, 281)) / static_cast<float>(N));
+				const bool bLow = I % 2 == 1; // une sur deux est couchée et va jusqu'au bord qui frappe
+				const FVector D = (Out + UpZ * static_cast<double>(bLow ? 0.34f : FMath::Lerp(1.3f, 2.1f, Hash(I, 282)))).GetSafeNormal();
+				const float Long = bLow ? RadiusCm * 0.98f : FMath::Lerp(200.f, 290.f, Hash(I, 283));
+				const FVector Foot = At + Out * 22.0 - UpZ * 10.0;
+				Plate(Sim, Foot, D, Yaw(Out, 90.f), FVector(bLow ? 26.f : 34.f, bLow ? 18.f : 24.f, Long), 0.08f, Hold, Mix(FLinearColor(0.f, 0.f, 0.f), Mix(Cfg.Metal, Color, 0.5f), 0.3f + 0.35f * Hash(I, 284)), 0.012f * static_cast<float>(I));
+				Spear(Sim, R, Foot + D * static_cast<double>(Long * 0.45f) + UpZ * 14.0, D, Long * 0.55f, 0.07f, Hold * 0.8f, Energy, 0.4f, 0.012f * static_cast<float>(I));
+			}
+			Flare(Sim, Cfg, At + UpZ * 60.0, Color, 0.22f);
+			Sim.Burst(Cfg.Bursts.Debris, Emit(16.f * Density, 1.6f, 1.3f), At + UpZ * 15.0, UpZ, Cfg.Stone);
+			Sim.Burst(Cfg.Bursts.Smoke, Emit(6.f * Density, 1.4f, 0.8f, 0.9f, 0.55f, 60.f), At + UpZ * 15.0, UpZ * 0.5, AshDust(Cfg));
+			Light(Sim, At + UpZ * 110.0, Color, S.N(TEXT("forms.light")) * 1.8f, RadiusCm * 1.6f, 0.24f);
+			return true;
+		}
 		if (Form == TEXT("spit"))
 		{
 			// À chaque battement, la fente crache quelques traits vers le bord

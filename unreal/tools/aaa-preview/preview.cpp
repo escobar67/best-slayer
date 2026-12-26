@@ -945,12 +945,17 @@ int main(int Argc, char** Argv)
 			Watch(S);
 			const auto Look = [&](const TCHAR* Effect) { return BSVfxMath::HexToLinear(C.Items.Json.TextOr(FString(TEXT("look.")) + Effect + TEXT(".color"), FString()), Steel); };
 			const auto Spot = [&](double Out, double Side) { return Back.At(6) + Back.At(9) * Out + BSVfxMath::Yaw(Back.At(9), 90.f) * Side; };
+			// Les paires à ne pas confondre : mort et coup de grâce, puis garde rendue et rempart d'armure
 			BSVfxRecipes::ItemBurst(S.Sim, C, Spot(420, -330), 260.f, Look(TEXT("kill_burst")));
-			BSVfxRecipes::ItemWhirl(S.Sim, C, Spot(420, 0), 260.f, Look(TEXT("whirl_cleave")));
-			BSVfxRecipes::ItemStar(S.Sim, C, Spot(420, 330), 260.f, Look(TEXT("skill_nova")));
-			BSVfxRecipes::ItemRampart(S.Sim, C, Spot(950, -420), 260.f, Look(TEXT("guard_shock")));
-			BSVfxRecipes::ItemBloom(S.Sim, C, Spot(950, 0), 260.f, Look(TEXT("kill_pulse")));
-			BSVfxRecipes::ItemCross(S.Sim, C, Spot(950, 420), 260.f, Look(TEXT("dash_strike"))); }},
+			BSVfxRecipes::ItemZone(S.Sim, C, C.Items.Json.TextOr(TEXT("look.finisher_blast.style"), FString()), Spot(420, 330), 260.f, Look(TEXT("finisher_blast")), 1.f, 0.f);
+			}},
+		{"lieu_objets_garde", {.06f, .14f, .26f, .42f}, [&](FScene& S, float T) {
+			if (!bBack || T > Dt * 1.01f) { if (bBack) { Watch(S); } return; }
+			Watch(S);
+			const auto Look = [&](const TCHAR* Effect) { return BSVfxMath::HexToLinear(C.Items.Json.TextOr(FString(TEXT("look.")) + Effect + TEXT(".color"), FString()), Steel); };
+			const auto Spot = [&](double Out, double Side) { return Back.At(6) + Back.At(9) * Out + BSVfxMath::Yaw(Back.At(9), 90.f) * Side; };
+			BSVfxRecipes::ItemRampart(S.Sim, C, Spot(420, -380), 260.f, Look(TEXT("guard_shock")));
+			BSVfxRecipes::ItemZone(S.Sim, C, C.Items.Json.TextOr(TEXT("look.bulwark_pulse.style"), FString()), Spot(420, 380), 260.f, Look(TEXT("bulwark_pulse")), 1.f, 0.f); }},
 		{"lieu_demain_9", {.04f, .1f, .18f, .3f}, [&](FScene& S, float T) {
 			if (!bBack) { return; }
 			Watch(S);

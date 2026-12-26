@@ -287,7 +287,7 @@ BS_TEST(FBSVfxGestureFormTest, "BestSlayer.Vfx.Items.EachGestureHasItsShape")
 		++Laid;
 	}
 	BS_EQ("huit objets posés", Laid, 8);
-	for (const TCHAR* const Form : {TEXT("hatch"), TEXT("spit"), TEXT("scatter"), TEXT("hammer"), TEXT("hooks"), TEXT("magnet"), TEXT("dial"), TEXT("standstill"), TEXT("shatter"), TEXT("again"), TEXT("pyre")})
+	for (const TCHAR* const Form : {TEXT("hatch"), TEXT("spit"), TEXT("scatter"), TEXT("hammer"), TEXT("hooks"), TEXT("magnet"), TEXT("dial"), TEXT("standstill"), TEXT("shatter"), TEXT("again"), TEXT("pyre"), TEXT("bastion"), TEXT("lances")})
 	{
 		FBSVfxSim S = BSVfxTestKit::Sim(C);
 		BS_TRUE("zone connue, en foule aussi", BSVfxRecipes::ItemZone(S, C, Form, At, 280.f, Grey, 0.4f, 0.8f));
@@ -316,6 +316,10 @@ BS_TEST(FBSVfxItemLookTest, "BestSlayer.Vfx.Items.LookAndCrowd")
 		const FLinearColor Shown = BSItemCueFx::ColorOf(C, Effect, FString());
 		BS_FALSE("jamais le rouge ennemi", Shown.R > 0.6f && Shown.G < 0.12f && Shown.B < 0.12f);
 	}
+	// Deux effets qui partent souvent ensemble n'ont pas la même silhouette
+	const auto Style = [&C](const TCHAR* Id) { return C.Items.Json.TextOr(FString(TEXT("look.")) + Id + TEXT(".style"), FString()); };
+	BS_FALSE("garde et rempart", Style(TEXT("guard_shock")) == Style(TEXT("bulwark_pulse")));
+	BS_FALSE("mort et coup de grâce", Style(TEXT("kill_burst")) == Style(TEXT("finisher_blast")));
 	FBSItemCue Death;
 	Death.Effect = TEXT("kill_burst");
 	Death.Radius = 3.f;
