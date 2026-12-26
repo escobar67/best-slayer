@@ -99,7 +99,7 @@ namespace BSEnemyFx
 	 * en entier dès le début ; ses dalles se lèvent du bord vers le cœur quand Progress va de 0 à 1.
 	 */
 	BESTSLAYER_API void SlamCone(FBSVfxMesh& Glow, const FBSFloorPatch& Floor, const FVector& Feet, const FVector& Fwd, float ReachCm, float HalfDeg, float Progress,
-		float TimeS, const FLinearColor& Color, float Ref, const FConeShare& Share = FConeShare());
+		const FView& View, const FLinearColor& Color, const FConeShare& Share = FConeShare());
 
 	/** Couleurs et dalles d'une fissure (enemies.json > types > fissureur, « fissure_look » compris ; cm, degrés). */
 	struct FFissureLook

@@ -921,7 +921,7 @@ int main(int Argc, char** Argv)
 			S.Zones.push_back(Zone(2, Hero + Way * 900.0 - Side * 620.0, 420, 420, 210, FLinearColor(1.f, .3f, .02f), K, Gone, 41));
 			FBSAaaZoneMark Lane = Zone(1, Hero + Way * 720.0 + Side * 40.0, 520, 90, 0, Green, K, Gone, 43); Lane.Dir = Way; S.Zones.push_back(Lane);
 			FBSAaaZoneMark Rect = Zone(1, Hero + Way * 1050.0 + Side * 620.0, 220, 330, 0, FLinearColor(.1f, .45f, 1.f), K, Gone, 47); Rect.Dir = BSVfxMath::Yaw(Way, 24.f); S.Zones.push_back(Rect);
-			S.Extra = [&, K, Hero, Way, Side](FBSVfxMesh& G, FBSVfxMesh&) { if (K < 1.f) { FBSFloorPatch Patch; Patch.Open(Hero + Way * 640.0, 500.f, [](const FVector& P, float& Z) { Z = FloorAt(P); return true; }); BSEnemyFx::SlamCone(G, Patch, Hero + Way * 640.0 + Side * 430.0, Way * -1.0 + Side * -0.3, 300.f, 45.f, K, K, Red, 4.f); } }; }},
+			S.Extra = [&, K, Hero, Way, Side](FBSVfxMesh& G, FBSVfxMesh&) { if (K < 1.f) { FBSFloorPatch Patch; Patch.Open(Hero + Way * 640.0, 500.f, [](const FVector& P, float& Z) { Z = FloorAt(P); return true; }); BSEnemyFx::SlamCone(G, Patch, Hero + Way * 640.0 + Side * 430.0, Way * -1.0 + Side * -0.3, 300.f, 45.f, K, BSEnemyFx::FView{View.At, K, 4.f}, Red); } }; }},
 		// Morts : les restes de chaque ennemi (vfx.json > remains), quatre par image, puis un balayage léger dans trente corps
 		{"lieu_restes_a", {.05f, .16f, .34f, .6f}, [&](FScene& S, float T) { if (bBack) { Watch(S); Remains(S, T, {"faucheur", "petard", "tireur", "tank", "fissureur"}); } }},
 		{"lieu_restes_b", {.05f, .16f, .34f, .6f}, [&](FScene& S, float T) { if (bBack) { Watch(S); Remains(S, T, {"soigneur", "volant", "arpenteur", "bourdon", "glaneur"}); } }},
@@ -1016,7 +1016,7 @@ int main(int Argc, char** Argv)
 					const float K = std::min(T / .9f, .99f);
 					switch (Told++ % 4)
 					{
-					case 0: BSEnemyFx::SlamCone(G, Patch, Foe, To, 280.f, 40.f, K, T, Red, 4.f); break;
+					case 0: BSEnemyFx::SlamCone(G, Patch, Foe, To, 280.f, 40.f, K, Look, Red); break;
 					case 1: BSEnemyFx::AttackZone(G, FBSAttackZone::Arc(Foe, To, 60.f, 330.f, 60.f), Patch, K, EBSLateKind::LongReap, Look, Red); break;
 					case 2: BSEnemyFx::AttackZone(G, FBSAttackZone::Strip(Foe, To, 40.f, 420.f, 45.f), Patch, K, EBSLateKind::Gust, Look, Red); break;
 					default: BSEnemyFx::DiveLine(G, Foe + Up * 150, Hero + Up * 90, K, Look, Red, BSEnemyFx::FDiveLook());

@@ -148,7 +148,7 @@ int main(int Argc, char** Argv)
 	const float VolantHit = static_cast<float>(BSEnemyTestData::Number(TEXT("volant"), TEXT("hit_radius"), .7f)) * 100.f;
 	std::vector<Shot> Shots = {
 		{"tank_cone_relief", {.15f * TankPrep, .5f * TankPrep, .8f * TankPrep, .98f * TankPrep}, {},
-			[&](FBSVfxMesh& G, FBSVfxMesh&) { BSEnemyFx::SlamCone(G, TankFloor, TankFeet, To, TankT.SlamReach(), TankT.SlamHalfAngle, std::min(TimeS / TankPrep, 1.f), TimeS, Red, Ref); },
+			[&](FBSVfxMesh& G, FBSVfxMesh&) { BSEnemyFx::SlamCone(G, TankFloor, TankFeet, To, TankT.SlamReach(), TankT.SlamHalfAngle, std::min(TimeS / TankPrep, 1.f), View0(), Red); },
 			[&] { DrawBody(Tank, TankFeet); }},
 		{"fissure_relief", {.45f * Tele, .95f * Tele, Tele + .7f * Zone.Rush, End + .35f * Zone.BurnTime},
 			[&](FBSVfxSim& S, float T, float Dt) {
@@ -179,7 +179,7 @@ int main(int Argc, char** Argv)
 				}
 				for (int I = 0; I < 3; ++I)
 				{
-					BSEnemyFx::SlamCone(G, FBSFloorPatch(), Cones[I].Feet, Cones[I].Fwd, Cones[I].ReachCm, TankT.SlamHalfAngle, std::clamp(1.f - Cones[I].LeftS / TankPrep, 0.f, 1.f), TimeS, Red, Ref,
+					BSEnemyFx::SlamCone(G, FBSFloorPatch(), Cones[I].Feet, Cones[I].Fwd, Cones[I].ReachCm, TankT.SlamHalfAngle, std::clamp(1.f - Cones[I].LeftS / TankPrep, 0.f, 1.f), View0(), Red,
 						BSEnemyFx::ShareCones(Cones, I));
 				}
 				DrawZone(G, D);

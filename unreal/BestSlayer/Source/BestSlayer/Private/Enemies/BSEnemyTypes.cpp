@@ -153,7 +153,7 @@ void ABSTank::DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow,
 			Announce(**It);
 		}
 	}
-	BSEnemyFx::SlamCone(Glow, ConeFloor, Feet, Forward(), SlamReachCm(), GetSlamHalfAngleDeg(), GetSlamProgress(), AIClock(), BSVfxDanger::Seen(TelegraphColor), EnergyRef,
+	BSEnemyFx::SlamCone(Glow, ConeFloor, Feet, Forward(), SlamReachCm(), GetSlamHalfAngleDeg(), GetSlamProgress(), BSEnemyFx::FView{Camera, AIClock(), EnergyRef}, BSVfxDanger::Seen(TelegraphColor),
 		BSEnemyFx::ShareCones(Cones, 0));
 }
 

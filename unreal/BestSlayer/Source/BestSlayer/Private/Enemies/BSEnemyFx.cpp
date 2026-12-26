@@ -332,8 +332,8 @@ namespace BSEnemyFx
 		return Share;
 	}
 
-	void SlamCone(FBSVfxMesh& Glow, const FBSFloorPatch& Floor, const FVector& Feet, const FVector& Fwd, float ReachCm, float HalfDeg, float Progress, float TimeS,
-		const FLinearColor& Color, float Ref, const FConeShare& Share)
+	void SlamCone(FBSVfxMesh& Glow, const FBSFloorPatch& Floor, const FVector& Feet, const FVector& Fwd, float ReachCm, float HalfDeg, float Progress, const FView& View,
+		const FLinearColor& Color, const FConeShare& Share)
 	{
 		FBSGroundShape Zone;
 		Zone.Center = Feet;
@@ -343,11 +343,11 @@ namespace BSEnemyFx
 		FBSGroundLook Look;
 		Look.Color = Color;
 		Look.Progress = Progress;
-		Look.TimeS = TimeS;
+		Look.TimeS = View.TimeS;
 		Look.Height = OmenHeight;
 		// La limite reste lisible même quand un autre coup part avant : elle dit où ne pas être
 		Look.Share = FMath::Lerp(0.45f, 1.f, Share.Front);
-		BSBrokenGround::Build(Zone, Look, FloorOf(Floor), Feet, Ref, Glow);
+		BSBrokenGround::Build(Zone, Look, FloorOf(Floor), View.Camera, View.Ref, Glow);
 	}
 
 	// --- Fissureur ---------------------------------------------------------------------------------------------------

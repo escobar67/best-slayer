@@ -500,7 +500,7 @@ BS_TEST(FBSFloorPatchTest, "BestSlayer.Enemies.Fx.OmensFollowTheGround")
 	BS_NEAR("rien ne flotte au pied de la marche", Floor.Z(FVector(0, 90, 0)), 0.0, 0.01);
 	BS_NEAR("et le dessus commence à son bord", Floor.Z(FVector(0, 112, 0)), 60.0, 0.01);
 	FBSVfxMesh Cone;
-	BSEnemyFx::SlamCone(Cone, Floor, FVector::ZeroVector, FVector(0, 1, 0), 180.f, 30.f, 0.5f, 0.f, FLinearColor(1.f, 0.f, 0.f), 4.f);
+	BSEnemyFx::SlamCone(Cone, Floor, FVector::ZeroVector, FVector(0, 1, 0), 180.f, 30.f, 0.5f, BSEnemyFx::FView(), FLinearColor(1.f, 0.f, 0.f));
 	bool bAcross = false;
 	for (int32 I = 0; I + 2 < Cone.Vertices.Num(); I += 3)
 	{
@@ -551,7 +551,7 @@ BS_TEST(FBSConeCostTest, "BestSlayer.Enemies.Fx.SlamConeStaysLight")
 		FBSFloorPatch Floor;
 		Floor.Open(FVector::ZeroVector, 280.f, Probe);
 		FBSVfxMesh Cone;
-		BSEnemyFx::SlamCone(Cone, Floor, FVector::ZeroVector, FVector(1, 0, 0), 280.f, 50.f, 0.55f, 0.f, Red, 4.f);
+		BSEnemyFx::SlamCone(Cone, Floor, FVector::ZeroVector, FVector(1, 0, 0), 280.f, 50.f, 0.55f, BSEnemyFx::FView(), Red);
 		return Cone.Vertices.Num();
 	};
 	const int32 Flat = Count([](const FVector&, float& OutZ) { OutZ = 0.f; return true; });
@@ -560,6 +560,21 @@ BS_TEST(FBSConeCostTest, "BestSlayer.Enemies.Fx.SlamConeStaysLight")
 	BS_TRUE("des dalles, pas un voile", Flat > 200);
 	BS_EQ("une rampe régulière ne coûte pas plus que le plat", Ramp, Flat);
 	BS_TRUE("le bord d'un socle non plus", Step <= Flat * 11 / 10);
+	BS_PASS;
+}
+
+BS_TEST(FBSConeCameraTest, "BestSlayer.Enemies.Fx.LeConeSeRegleSurLaCamera")
+{
+	const auto Top = [](double Away)
+	{
+		FBSVfxMesh Cone;
+		const BSEnemyFx::FView View{FVector(-Away, 0, 330), 0.f, 4.f};
+		BSEnemyFx::SlamCone(Cone, FBSFloorPatch(), FVector::ZeroVector, FVector(1, 0, 0), 280.f, 50.f, 0.9f, View, FLinearColor(1.f, 0.f, 0.f));
+		double Z = 0.0;
+		for (const FVector& V : Cone.Vertices) { Z = FMath::Max(Z, V.Z); }
+		return Z;
+	};
+	BS_TRUE("vues de loin, ses dalles se dressent davantage", Top(1500.0) > 1.3 * Top(300.0));
 	BS_PASS;
 }
 
