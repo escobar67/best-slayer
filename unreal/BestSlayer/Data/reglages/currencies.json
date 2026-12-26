@@ -16,6 +16,12 @@
 		}
 	},
 	"sources": {
+		"boss": {
+			"_doc": "3 ferrites (2 dans Godot) : l'arme ne reste plus bloquée au rang 6 avec de l'or en trop.",
+			"guaranteed": {
+				"ferrite": 3
+			}
+		},
 		"twin": {
 			"_doc": "Double Boss : le premier vaincu lâche tout de suite le butin de deux Élites, pour chacun ; la récompense de boss attend le second.",
 			"gold_base": 24,

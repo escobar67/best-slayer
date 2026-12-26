@@ -65,6 +65,9 @@ public:
 	virtual float HeroHealth() const = 0;
 	virtual float HeroMaxHealth() const = 0;
 	virtual float HeroArmor() const = 0;
+	/** Vague en cours, 0 hors d'une partie ; héros porté. */
+	virtual int32 ItemWave() const { return 0; }
+	virtual FString ItemHero() const { return FString(); }
 	/** Soin borné au maximum ; renvoie le soin réel. */
 	virtual float HealHero(float Amount) = 0;
 	/** Second souffle : le coup mortel laisse le héros à 1 PV, invulnérable InvulnSeconds secondes. */
@@ -132,6 +135,8 @@ struct BESTSLAYER_API FBSItemEffectsConfig
 	TArray<FBSTextPair> Colors;
 	/** Gestes des cartes croisées, des mutations et des braises ; vide sans réglages. */
 	TArray<FBSItemGesture> Gestures;
+	/** Dégâts ajoutés aux gestes à chaque vague (`loot_items.json > gesture_growth_per_wave`) ; 0 : figés. */
+	float GestureGrowth = 0.f;
 };
 
 /** Règles pures des effets (testées seules, sans monde). */

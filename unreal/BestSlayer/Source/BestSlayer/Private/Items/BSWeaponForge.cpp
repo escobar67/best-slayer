@@ -18,6 +18,7 @@ namespace BSForgeRules
 
 	const TCHAR* const Reroll = TEXT("reroll");
 	const TCHAR* const Debt = TEXT("debt");
+	const TCHAR* const Pact = TEXT("pact");
 	/** Au-delà, le prix de la relance ne grandit plus : il tient dans un entier. */
 	constexpr int32 MaxGrowth = 24;
 
@@ -37,6 +38,10 @@ bool FBSForgeConfig::Load(const FBSFlatJson& ForgeJson, TArray<FString>& OutErro
 	MaxRank = BSItemsJson::Int(ForgeJson, File, TEXT("max_rank"), OutErrors);
 	GoldBase = BSItemsJson::Num(ForgeJson, File, TEXT("cost.gold_base"), OutErrors);
 	GoldGrowth = BSItemsJson::Num(ForgeJson, File, TEXT("cost.gold_growth"), OutErrors);
+	LateFrom = ForgeJson.IntOr(TEXT("cost.late_from"), 0);
+	LateMult = BSProgressionNum::Exact(ForgeJson.NumberOr(TEXT("cost.late_mult"), 1.f));
+	MasteryStats = BSItemsJson::Numbers(ForgeJson, TEXT("mastery.stats"));
+	MasteryLine = ForgeJson.TextOr(TEXT("mastery.line"), FString());
 	MutationGold = BSItemsJson::Int(ForgeJson, File, TEXT("mutations.gold"), OutErrors);
 	MutationBones = BSItemsJson::Int(ForgeJson, File, TEXT("mutations.bones"), OutErrors);
 	MutationRanks.Reset();
@@ -57,6 +62,7 @@ bool FBSForgeConfig::Load(const FBSFlatJson& ForgeJson, TArray<FString>& OutErro
 		M.Hero = ForgeJson.TextOr(Root + TEXT(".hero"), FString());
 		M.Pair = ForgeJson.TextOr(Root + TEXT(".pair"), FString());
 		M.Special = ForgeJson.TextOr(Root + TEXT(".special"), FString());
+		M.Toll = ForgeJson.TextOr(Root + TEXT(".toll"), FString());
 		Mutations.Add(M);
 	}
 	const auto Whole = [&ForgeJson](const TCHAR* Key)
@@ -66,11 +72,17 @@ bool FBSForgeConfig::Load(const FBSFlatJson& ForgeJson, TArray<FString>& OutErro
 		return Out;
 	};
 	MutationMax = ForgeJson.IntOr(TEXT("mutations.max"), 0);
+	MutationGolds = Whole(TEXT("mutations.gold_each"));
+	RerollRank = ForgeJson.IntOr(TEXT("reroll.rank"), 0);
 	RerollGold = BSProgressionNum::Exact(ForgeJson.NumberOr(TEXT("reroll.gold"), 0.f));
 	RerollGrowth = BSProgressionNum::Exact(ForgeJson.NumberOr(TEXT("reroll.growth"), 1.f));
 	DebtDust = Whole(TEXT("debt.dust"));
 	DebtHealth = BSProgressionNum::Exact(ForgeJson.NumberOr(TEXT("debt.max_health_x"), 1.f));
 	DebtSpecial = ForgeJson.TextOr(TEXT("debt.special"), FString());
+	PactSpecial = ForgeJson.TextOr(TEXT("debt.pact.special"), FString());
+	PactLabel = ForgeJson.TextOr(TEXT("debt.pact.label"), FString());
+	PactDesc = ForgeJson.TextOr(TEXT("debt.pact.desc"), FString());
+	PactStats = BSItemsJson::Numbers(ForgeJson, TEXT("debt.pact.stats"));
 	BurnAsh = Whole(TEXT("burn.ash"));
 	BurnRarities = ForgeJson.Texts(TEXT("burn.rarities"));
 	Embers.Reset();
@@ -115,6 +127,15 @@ bool FBSForgeConfig::Load(const FBSFlatJson& ForgeJson, TArray<FString>& OutErro
 	return OutErrors.Num() == Before;
 }
 
+double FBSForgeConfig::PactHealth() const
+{
+	for (const FBSItemStat& S : PactStats)
+	{
+		if (S.Key == TEXT("max_health_x")) { return S.Value; }
+	}
+	return 1.0;
+}
+
 const FBSForgeHero* FBSForgeConfig::FindHero(const FString& HeroId) const
 {
 	for (const FBSForgeHero& H : Heroes)
@@ -157,7 +178,7 @@ bool FBSForgeConfig::HasOwnMutations(const FString& HeroId) const
 TArray<FBSResourceAmount> FBSForgeConfig::RankCost(int32 Rank) const
 {
 	TArray<FBSResourceAmount> Out;
-	Out.Add(BSForgeRules::Price(TEXT("gold"), BSProgressionNum::Ceil(GoldBase * std::pow(GoldGrowth, Rank))));
+	Out.Add(BSForgeRules::Price(TEXT("gold"), BSProgressionNum::Ceil(GoldBase * std::pow(GoldGrowth, Rank) * (LateFrom > 0 && Rank >= LateFrom ? LateMult : 1.0))));
 	Out.Add(BSForgeRules::Price(TEXT("ferrite"), Rank + 1));
 	return Out;
 }
@@ -209,12 +230,12 @@ TArray<FBSResourceAmount> FBSWeaponForge::CostOf(const FString& Action) const
 		Out.Add(BSForgeRules::Price(TEXT("gold"), BSProgressionNum::Ceil(Config->RerollGold * std::pow(Config->RerollGrowth, FMath::Min(State.Rerolls, BSForgeRules::MaxGrowth)))));
 		return Out;
 	}
-	if (Action == BSForgeRules::Debt)
+	if (Action == BSForgeRules::Debt || Action == BSForgeRules::Pact)
 	{
 		if (Config->DebtDust.Num() > 0) { Out.Add(BSForgeRules::Price(TEXT("rift_dust"), Config->DebtDust[FMath::Min(State.Debts, Config->DebtDust.Num() - 1)])); }
 		return Out;
 	}
-	Out.Add(BSForgeRules::Price(TEXT("gold"), Config->MutationGold));
+	Out.Add(BSForgeRules::Price(TEXT("gold"), Config->MutationGolds.IsEmpty() ? Config->MutationGold : Config->MutationGolds[FMath::Min(State.Mutations.Num(), Config->MutationGolds.Num() - 1)]));
 	Out.Add(BSForgeRules::Price(TEXT("bones"), Config->MutationBones));
 	return Out;
 }
@@ -232,12 +253,19 @@ EBSForgeRefusal FBSWeaponForge::Refusal(const FString& Action, const FString& He
 	else if (Action == BSForgeRules::Reroll)
 	{
 		if (bBasic || Config->RerollGold <= 0.0) { return EBSForgeRefusal::Unknown; }
-		if (WeaponRank() < Config->MaxRank) { return EBSForgeRefusal::WeaponUnfinished; }
+		if (WeaponRank() < Config->RerollRankNeeded()) { return EBSForgeRefusal::WeaponUnfinished; }
 	}
 	else if (Action == BSForgeRules::Debt)
 	{
 		if (bBasic || Config->DebtDust.IsEmpty()) { return EBSForgeRefusal::Unknown; }
+		if (HasPact()) { return EBSForgeRefusal::PathClosed; }
 		if (State.Debts >= Config->DebtDust.Num()) { return EBSForgeRefusal::DebtMax; }
+	}
+	else if (Action == BSForgeRules::Pact)
+	{
+		if (bBasic || Config->DebtDust.IsEmpty() || Config->PactSpecial.IsEmpty()) { return EBSForgeRefusal::Unknown; }
+		if (State.Debts > 0) { return EBSForgeRefusal::PathClosed; }
+		if (HasPact()) { return EBSForgeRefusal::DebtMax; }
 	}
 	else
 	{
@@ -255,6 +283,16 @@ EBSForgeRefusal FBSWeaponForge::Refusal(const FString& Action, const FString& He
 	return Wallet->CanAfford(CostOf(Action)) ? EBSForgeRefusal::None : EBSForgeRefusal::Cost;
 }
 
+TArray<FBSItemStat> FBSWeaponForge::NextRankStats(const FBSForgeTrack& Track) const
+{
+	TArray<FBSItemStat> Out = Track.Stats;
+	if (TrackRank(Track.Id) + 1 == Track.MaxRank)
+	{
+		for (const FBSItemStat& S : Config->MasteryStats) { Out.Add(S); }
+	}
+	return Out;
+}
+
 const TArray<FBSItemStat>* FBSWeaponForge::StatsOf(const FString& Action, const FString& HeroId) const
 {
 	FString TrackId;
@@ -269,6 +307,9 @@ const TArray<FBSItemStat>* FBSWeaponForge::StatsOf(const FString& Action, const 
 
 bool FBSWeaponForge::ChangesSomething(const FString& Action, const FString& HeroId, const FBSHeroStats& Stats) const
 {
+	// Une mutation qui change un geste sert toujours, même si sa contrepartie n'a plus rien à prendre
+	const FBSForgeMutation* Mutation = Config->FindMutation(Action);
+	if (Mutation && !Mutation->Special.IsEmpty()) { return true; }
 	const TArray<FBSItemStat>* ItemStats = StatsOf(Action, HeroId);
 	return ItemStats == nullptr || Moves(*ItemStats, Stats);
 }
@@ -344,6 +385,7 @@ EBSForgeRefusal FBSWeaponForge::Buy(const FString& Action, const FBSForgeAccess&
 		++State.Debts;
 		if (!Config->DebtSpecial.IsEmpty()) { State.Gifts.Add(Config->DebtSpecial); }
 	}
+	else if (Action == BSForgeRules::Pact) { State.Gifts.Add(Config->PactSpecial); }
 	else
 	{
 		State.Mutations.Add(Action);
@@ -532,12 +574,20 @@ EBSForgeRefusal FBSWeaponForge::Burn(const FString& ItemId, const FBSForgeAccess
 	return EBSForgeRefusal::None;
 }
 
+FString FBSForgeNote::Told() const
+{
+	return Toll.IsEmpty() ? Effect : Effect + TEXT(" ") + BS_SAY("En échange : %s.", Toll);
+}
+
 TArray<FBSForgeNote> FBSWeaponForge::Notes(int32 DebtsSpent) const
 {
 	TArray<FBSForgeNote> Out;
+	const FString Folder = TEXT("../../unreal/BestSlayer/Data/forge/");
 	for (const FString& Id : State.Mutations)
 	{
-		if (const FBSForgeMutation* M = Config->FindMutation(Id)) { Out.Add(FBSForgeNote{BSLangue::Tr(M->Label), BSLangue::Tr(M->Desc)}); }
+		const FBSForgeMutation* M = Config->FindMutation(Id);
+		if (M == nullptr) { continue; }
+		Out.Add(FBSForgeNote{BSLangue::Tr(M->Label), BSLangue::Tr(M->Desc), M->Toll.IsEmpty() ? FString() : FString(BSLangue::Tr(M->Toll)), BS_TR("Mutation"), Folder + TEXT("mut_") + Id + TEXT(".png")});
 	}
 	for (const FBSTextPair& Ember : Config->Embers)
 	{
@@ -545,16 +595,17 @@ TArray<FBSForgeNote> FBSWeaponForge::Notes(int32 DebtsSpent) const
 		for (const FString& Gift : State.Gifts) { Lit += Gift == Ember.Value ? 1 : 0; }
 		if (Lit == 0) { continue; }
 		const FString Name = BSLangue::Tr(FBSItemCatalog::TextOf(Config->EmberNames, Ember.Key, Ember.Key));
-		Out.Add(FBSForgeNote{Lit > 1 ? Name + TEXT(" ×") + FString::FromInt(Lit) : Name, BSLangue::Tr(FBSItemCatalog::TextOf(Config->EmberTexts, Ember.Key, FString()))});
+		Out.Add(FBSForgeNote{Lit > 1 ? Name + TEXT(" ×") + FString::FromInt(Lit) : Name, BSLangue::Tr(FBSItemCatalog::TextOf(Config->EmberTexts, Ember.Key, FString())), FString(), BS_TR("Braise"), Folder + TEXT("braise_") + Ember.Key + TEXT(".png")});
 	}
+	const auto Price = [](double Kept) { return BS_SAY("−%d %% de PV max", FMath::RoundToInt(100.0 * (1.0 - Kept))); };
 	if (State.Debts > 0)
 	{
 		const int32 Left = FMath::Max(State.Debts - DebtsSpent, 0);
-		const int32 Lost = FMath::RoundToInt(100.0 * (1.0 - FMath::Pow(Config->DebtHealth, static_cast<double>(State.Debts))));
 		const FString Fate = Left > 0 ? BS_COUNT(Left, "%d restante : elle efface un coup mortel.", "%d restantes : chacune efface un coup mortel.")
 			: FString(State.Debts > 1 ? BS_TR("Soldées : elles t’ont relevé.") : BS_TR("Soldée : elle t’a relevé."));
-		Out.Add(FBSForgeNote{State.Debts > 1 ? BS_SAY("Dettes de la Faille ×%d", State.Debts) : FString(BS_TR("Dette de la Faille")), Fate + TEXT(" ") + BS_SAY("−%d %% de PV max.", Lost)});
+		Out.Add(FBSForgeNote{State.Debts > 1 ? BS_SAY("Dettes de la Faille ×%d", State.Debts) : FString(BS_TR("Dette de la Faille")), Fate, Price(FMath::Pow(Config->DebtHealth, static_cast<double>(State.Debts))), BS_TR("Dette"), Folder + TEXT("dette.png")});
 	}
+	if (HasPact()) { Out.Add(FBSForgeNote{BSLangue::Tr(Config->PactLabel), BSLangue::Tr(Config->PactDesc), Price(Config->PactHealth()), BS_TR("Dette"), Folder + TEXT("dette_ombre.png")}); }
 	return Out;
 }
 
@@ -569,6 +620,7 @@ void FBSWeaponForge::Apply(FBSHeroStats& Stats, const FString& HeroId) const
 		{
 			const int32 Ranks = TrackRank(Track.Id);
 			if (Ranks > 0) { StatMap->Apply(Stats, Track.Stats, Source(), Ranks); }
+			if (Ranks > 0 && Ranks >= Track.MaxRank) { StatMap->Apply(Stats, Config->MasteryStats, Source()); }
 		}
 	}
 	for (const FString& Id : State.Mutations)
@@ -580,6 +632,7 @@ void FBSWeaponForge::Apply(FBSHeroStats& Stats, const FString& HeroId) const
 		// Un exemplaire en moins : l'inverse exact de ce qu'il avait posé
 		if (const FBSItemDef* Item = Catalog ? Catalog->Find(Id) : nullptr) { StatMap->Apply(Stats, Item->Stats, Source(), -1); }
 	}
+	if (HasPact()) { StatMap->Apply(Stats, Config->PactStats, Source()); }
 	if (State.Debts > 0)
 	{
 		FBSItemStat Price;
@@ -621,7 +674,7 @@ FString FBSWeaponForge::RefusalText(EBSForgeRefusal Reason, const TArray<FBSReso
 	case EBSForgeRefusal::EnchantNotOffered: return BS_TR("Proposition expirée");
 	case EBSForgeRefusal::PathClosed: return BS_TR("Tu as pris l’autre voie");
 	case EBSForgeRefusal::MutationMax: return BS_TR("Deux mutations par partie");
-	case EBSForgeRefusal::WeaponUnfinished: return BS_SAY("Arme +%d requise", Config->MaxRank);
+	case EBSForgeRefusal::WeaponUnfinished: return BS_SAY("Arme +%d requise", Config->RerollRankNeeded());
 	case EBSForgeRefusal::DebtMax: return BS_TR("La Faille ne prête plus");
 	case EBSForgeRefusal::NotBurnable: return BS_TR("Cet objet ne brûle pas");
 	case EBSForgeRefusal::Burned: return BS_TR("Déjà brûlé");

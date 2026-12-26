@@ -222,8 +222,8 @@ BS_TEST(FBSBestiarySilenceGain, "BestSlayer.Bestiary.AGestureBornInSilenceKeepsI
 			}
 			const float Gain = D.Raw > 0.f ? D.Dealt / D.Raw : 0.f;
 			std::printf("  %s, %s dans le silence : x%.2f sur %d touche(s)\n", Names[H], Kind == 0 ? "clic" : Kind == 1 ? "compétence" : "ultime", Gain, D.Hits);
-			// Le Sceau de la Sévère est une zone posée : elle ne sonne pas, donc sans bonus
-			if (H == 1 && Kind == 1) { BS_TRUE("le Sceau use sans sonner", D.Hits > 0 && D.Rings == 0); continue; }
+			// Le Sceau de Sévère sonne aussi (M1) : quatre pulsations et une détonation, une seule note
+			if (H == 1 && Kind == 1) { BS_EQ("le Sceau sonne une fois", D.Rings, 1); }
 			BS_TRUE("au moins moitié plus fort", Gain >= 1.5f);
 		}
 	}

@@ -496,6 +496,133 @@ BS_TEST(FBSReflexDashStrikeTest, "BestSlayer.Reponse.PerceeEngagee")
 	BS_PASS;
 }
 
+BS_TEST(FBSReflexRushTiredTest, "BestSlayer.Reponse.PerceeEssoufflee")
+{
+	// Les quatre héros : une deuxième attaque de dash dans les trois secondes s'essouffle et refroidit l'arme ;
+	// un vrai temps mort la rend entière, et esquiver sans attaquer ne coûte rien
+	struct FRusher
+	{
+		std::unique_ptr<FHero> H;
+		uint64 Foe = 0;
+		FRusher(int32 W, bool bNew) : H(Make(W, bNew)) { Foe = H->AddTarget(FVector(3.0, 0, 0), 0.9f); }
+		double Rush(bool bAttack, double At = 3.0)
+		{
+			while (H->DashCooldown() > 0) { H->Step(); }
+			const double Before = H->Dealt();
+			H->Pos = FVector(0, 0, 0);
+			H->MoveTarget(Foe, At);
+			H->Keys.bDash = true;
+			H->Step();
+			H->Keys.bAttack = bAttack;
+			H->Step();
+			H->Run(24);
+			return H->Dealt() - Before;
+		}
+	};
+	for (int32 W = 0; W < HeroCount; ++W)
+	{
+		struct FTold { double Ratio = 0.0; int32 Heat = 0; };
+		const int32 Tire = Make(W, true)->Reflex().Config.RushTireTicks;
+		const auto Hit = [W, Tire](bool bNew, int32 Rest, bool bFirstHits)
+		{
+			FRusher D(W, bNew);
+			const double First = D.Rush(true);
+			D.H->Run(Tire + 60);
+			D.Rush(bFirstHits);
+			D.H->Run(Rest);
+			D.H->Reflex().ShiftHeat(3);
+			FTold Out;
+			Out.Ratio = First > 0.0 ? D.Rush(true) / First : 0.0;
+			Out.Heat = D.H->Reflex().GetHeat();
+			return Out;
+		};
+		const double Kept = Make(W, true)->Reflex().Config.RushTireMult;
+		const FTold Hammered = Hit(true, 0, true), Rested = Hit(true, Tire, true), Dodged = Hit(true, 0, false);
+		std::printf("  héros %d : %.2f martelée, %.2f reposée, %.2f après une esquive\n", W, Hammered.Ratio, Rested.Ratio, Dodged.Ratio);
+		BS_TRUE("la règle vaut pour ce héros", Kept > 0.0 && Kept <= 0.5);
+		BS_NEAR("martelée : sa part, rien de plus", Hammered.Ratio, Kept, 0.05);
+		BS_EQ("et l'arme refroidit", Hammered.Heat, 0);
+		BS_NEAR("reposée : entière", Rested.Ratio, 1.0, 0.02);
+		BS_NEAR("esquiver ne fatigue pas", Dodged.Ratio, 1.0, 0.02);
+		BS_NEAR("sans réglage : comme Godot", Hit(false, 0, true).Ratio, 1.0, 0.02);
+
+		// Chaque attaque essoufflée se signale, arme chaude ou froide, et le retour aussi ; aucune annonce de chaleur en double
+		for (const int32 Heat : {0, 3})
+		{
+			FRusher D(W, true);
+			const double First = D.Rush(true);
+			int32 Weak = 0, Rushes = 1, Twice = 0;
+			// Martelée huit secondes : elle redevient entière au bout du délai, on n'y reste jamais enfermé
+			int32 Whole = 0;
+			while (D.H->Tick < 480)
+			{
+				while (D.H->DashCooldown() > 0) { D.H->Step(); }
+				D.H->Reflex().ShiftHeat(Heat);
+				const int32 Told = D.H->CountSaid(EBSHeroReflexKind::RushTired);
+				const int32 Spilt = D.H->CountSaid(EBSHeroReflexKind::HeatLost);
+				const bool bWeak = D.Rush(true) < 0.6 * First;
+				Twice += bWeak ? D.H->CountSaid(EBSHeroReflexKind::HeatLost) - Spilt : 0;
+				++Rushes;
+				Weak += bWeak ? 1 : 0;
+				Whole += bWeak ? 0 : 1;
+				BS_EQ("chaque attaque essoufflée se signale", D.H->CountSaid(EBSHeroReflexKind::RushTired) - Told, bWeak ? 1 : 0);
+			}
+			const int32 Back = D.H->CountSaid(EBSHeroReflexKind::RushReady);
+			std::printf("  héros %d, chaleur %d : %d attaques, %d essoufflées, %d retours\n", W, Heat, Rushes, Weak, Back);
+			BS_TRUE("martelée sans fin, elle redevient entière toutes les trois secondes", Weak >= 3 && Whole >= 480 / Tire - 1);
+			BS_TRUE("le retour se dit une fois par essoufflement, jamais plus", Back >= Whole && Back <= Whole + 1);
+			BS_EQ("la chaleur perdue ne se dit pas en plus", Twice, 0);
+			D.H->Run(Tire + 1);
+			const int32 Rested2 = D.H->CountSaid(EBSHeroReflexKind::RushReady);
+			D.H->Run(Tire * 2);
+			BS_EQ("au repos : plus rien à dire", D.H->CountSaid(EBSHeroReflexKind::RushReady), Rested2);
+		}
+		{
+			FRusher D(W, true);
+			D.Rush(true);
+			D.H->Run(Tire + 60);
+			BS_EQ("une seule attaque entière : aucun signal", D.H->CountSaid(EBSHeroReflexKind::RushTired) + D.H->CountSaid(EBSHeroReflexKind::RushReady), 0);
+			D.Rush(true);
+			for (int32 I = 0; I < 3; ++I) { D.Rush(false, 30.0); } // loin de tout : le bélier de Brèche, lui, frappe ce qu'il traverse
+			BS_EQ("esquiver, même fatigué : aucun signal", D.H->CountSaid(EBSHeroReflexKind::RushTired), 0);
+		}
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSReflexRipeEchoTest, "BestSlayer.Reponse.EchoMur")
+{
+	// Demain-9 : l'écho mûrit pendant l'ancre. Rappeler trop tôt, au bon moment, ou l'oublier : le bon moment paie nettement
+	const auto Echo = [](int32 Wait, int32& OutTold)
+	{
+		const auto H = Make(2, true);
+		FBSDemain9Kit& Kit = static_cast<FDemain9&>(*H).Kit;
+		H->bWalks = true;
+		H->Keys.bSkill = true;
+		H->Step();
+		// Au point d'arrivée, hors du chemin du retour : seul l'écho du départ le touche
+		H->AddTarget(H->Pos + FVector(0, 1.9, 0), 0.4f);
+		const double Before = H->Dealt();
+		OutTold = 0;
+		for (int32 T = 0; T < 120; ++T)
+		{
+			H->Keys.bSkill = Wait >= 0 && T == Wait && Kit.HasRecast();
+			const bool bWas = Kit.IsEchoRipe();
+			H->Step();
+			OutTold += !bWas && Kit.IsEchoRipe() ? 1 : 0;
+		}
+		return H->Dealt() - Before;
+	};
+	int32 Told[3] = {};
+	const double Early = Echo(15, Told[0]), Ripe = Echo(62, Told[1]), Lost = Echo(-1, Told[2]);
+	std::printf("  écho : %.0f trop tôt, %.0f mûr, %.0f oublié\n", Early, Ripe, Lost);
+	BS_TRUE("tôt ou oublié : l'écho frappe quand même", Early > 0.0 && Lost > 0.0);
+	BS_TRUE("mûr : au moins une fois et demie", Ripe >= 1.5 * Early && Ripe >= 1.5 * Lost);
+	BS_EQ("rappelée trop tôt : jamais mûr", Told[0], 0);
+	BS_EQ("mûr : annoncé une fois", Told[1] + Told[2], 2);
+	BS_PASS;
+}
+
 BS_TEST(FBSReflexReboundRulesTest, "BestSlayer.Reponse.FrappeAuRebond")
 {
 	for (int32 W = 0; W < HeroCount; ++W)

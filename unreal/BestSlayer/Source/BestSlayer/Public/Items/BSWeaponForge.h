@@ -55,6 +55,8 @@ struct BESTSLAYER_API FBSForgeMutation
 	FString Pair;
 	/** Geste donné au héros ; vide sans geste. */
 	FString Special;
+	/** Contrepartie posée par Stats, en clair (« −10 % de PV max ») ; vide : aucune. */
+	FString Toll;
 };
 
 /** Réglages lus dans `forge.json`. */
@@ -63,7 +65,15 @@ struct BESTSLAYER_API FBSForgeConfig
 	int32 MaxRank = 0;
 	double GoldBase = 0.0;
 	double GoldGrowth = 1.0;
+	/** Derniers rangs plus chers : à partir du rang LateFrom, or × LateMult (0 : jamais). */
+	int32 LateFrom = 0;
+	double LateMult = 1.0;
+	/** Voie achevée : ce que donne le dernier rang de chaque voie, et la phrase qui le promet. Vide : rien (Godot). */
+	TArray<FBSItemStat> MasteryStats;
+	FString MasteryLine;
 	int32 MutationGold = 0;
+	/** Or de la 1re, de la 2e… mutation ; vide : MutationGold pour toutes. */
+	TArray<int32> MutationGolds;
 	int32 MutationBones = 0;
 	/** Rang d'arme demandé par la 1re, la 2e… mutation. */
 	TArray<int32> MutationRanks;
@@ -73,10 +83,19 @@ struct BESTSLAYER_API FBSForgeConfig
 	/** Relance : or du premier achat (0 = service absent) et croissance. */
 	double RerollGold = 0.0;
 	double RerollGrowth = 1.0;
+	/** Rang d'arme qui ouvre la relance ; 0 : l'arme au bout. */
+	int32 RerollRank = 0;
 	/** Dette de la Faille : Poussière de la 1re, de la 2e… (vide = service absent), PV max gardés à chaque fois. */
 	TArray<int32> DebtDust;
 	double DebtHealth = 1.0;
 	FString DebtSpecial;
+	/** Deuxième dette : un geste contre d'autres PV max, au prix de la première ; on n'en signe qu'une des deux. Vide : absente. */
+	FString PactSpecial;
+	FString PactLabel;
+	FString PactDesc;
+	TArray<FBSItemStat> PactStats;
+	/** PV max gardés par la deuxième dette, lus dans PactStats. */
+	double PactHealth() const;
 	/** Brasier : Cendre du 1er, du 2e… (la dernière reste ; vide = service absent), raretés qui brûlent, braise par famille. */
 	TArray<int32> BurnAsh;
 	TArray<FString> BurnRarities;
@@ -97,6 +116,7 @@ struct BESTSLAYER_API FBSForgeConfig
 	TArray<FBSResourceAmount> RankCost(int32 Rank) const;
 	/** Rang demandé quand OwnedMutations mutations sont déjà actives. */
 	int32 MutationRankFor(int32 OwnedMutations) const;
+	int32 RerollRankNeeded() const { return RerollRank > 0 ? RerollRank : MaxRank; }
 };
 
 /** Pourquoi un service est refusé (clés `forge.*` de Godot). */
@@ -164,6 +184,14 @@ struct BESTSLAYER_API FBSForgeNote
 {
 	FString Name;
 	FString Effect;
+	/** Ce que l'achat coûte jusqu'à la fin (« −7 % de PV max ») ; vide : rien. */
+	FString Toll;
+	/** « Mutation », « Braise » ou « Dette ». */
+	FString Kind;
+	/** Image, relative à assets/ui. */
+	FString Art;
+	/** L'effet, puis son prix. */
+	FString Told() const;
 };
 
 /** Forge en cours de partie, pour la suspension (le portefeuille a son propre instantané). */
@@ -197,6 +225,8 @@ public:
 	/** Rang de l'arme : somme des rangs des voies. */
 	int32 WeaponRank() const;
 	int32 TrackRank(const FString& TrackId) const;
+	/** Stats du prochain rang de la voie, bonus de voie achevée compris si c'est le dernier. */
+	TArray<FBSItemStat> NextRankStats(const FBSForgeTrack& Track) const;
 	const TArray<FString>& Mutations() const { return State.Mutations; }
 	/** Prix de l'action : prochain rang d'arme pour une voie, prix fixe pour une mutation. */
 	TArray<FBSResourceAmount> CostOf(const FString& Action) const;
@@ -250,6 +280,8 @@ public:
 	 * retire (objet brûlé). UBSMatchHeroRig::FollowForge les pose une fois chacun.
 	 */
 	const TArray<FString>& Specials() const { return State.Gifts; }
+	/** La deuxième dette est signée : elle vit dans les effets donnés, donc dans la sauvegarde et sur le réseau sans rien ajouter. */
+	bool HasPact() const { return !Config->PactSpecial.IsEmpty() && State.Gifts.Contains(Config->PactSpecial); }
 
 	// --- Commun ---------------------------------------------------------------------------------------------------
 	/**

@@ -24,6 +24,7 @@ namespace BSForgeScreenDetail
 
 	constexpr float RowTop = 270.f;
 	constexpr float RowStep = 112.f;
+	constexpr float RowStepTight = 105.f;
 	constexpr float RowH = 106.f;
 	/** Mutations : trois paires, la couture « OU » serrée, les paires écartées. */
 	constexpr float MutH = 100.f;
@@ -228,7 +229,9 @@ FBSMenuRect FBSForgeScreen::RowRect(const FLayout& L, int32 Index) const
 	{
 		return {L.List.X, RowTop + MutPair * static_cast<float>(Index / 2) + MutH * static_cast<float>(Index % 2), L.List.W, MutH - 4.f};
 	}
-	return {L.List.X, RowTop + RowStep * static_cast<float>(Index), L.List.W, RowH};
+	// Six lignes à l'onglet de l'arme (deux dettes) : elles se serrent pour rester au-dessus du pied de page
+	const float Step = Rows().Num() > 5 ? RowStepTight : RowStep;
+	return {L.List.X, RowTop + Step * static_cast<float>(Index), L.List.W, Step - (RowStep - RowH)};
 }
 
 // --- État ------------------------------------------------------------------------------------------------------------
@@ -652,9 +655,13 @@ void FBSForgeScreen::PaintRows(IBSMenuCanvas& C, const FLayout& L) const
 		if (bLocked) { Effect = Texts.Format(TEXT("forge.sheet.needs_rank"), {FString::FromInt(Row.Required)}); }
 		// Une ligne fermée par une règle dit la règle : son avant → après la ferait croire à vendre
 		else if (Row.bBarred) { Effect = Row.Refusal; }
-		else if (Row.Line.bValid && !bBurn) { Effect = Row.bDone ? Row.Line.Before : Row.Line.Before + TEXT("  →  ") + Row.Line.After; }
+		else if (Row.Line.bValid && !bBurn) { Effect = Row.bDone ? (Row.Kind == EBSForgeRowKind::Debt ? Row.Line.Before : Row.Line.Label + TEXT(" ") + Row.Line.Before) // acquis : « Dégâts ×1,65 », jamais un nombre seul
+			: Row.Line.Before + TEXT("  →  ") + Row.Line.After; }
 		else if (!Row.Refusal.IsEmpty() && Row.Desc.IsEmpty()) { Effect = Row.Refusal; }
-		if (Row.Kind == EBSForgeRowKind::Debt && Row.Line.bValid && !Row.bBarred) { Effect = BS_SAY("Efface un coup mortel. PV max %s", Effect); }
+		if (Row.Kind == EBSForgeRowKind::Debt && Row.Line.bValid && !Row.bBarred)
+		{
+			Effect = Row.Action == TEXT("pact") ? BS_SAY("Ton ombre frappe. PV max %s", Effect) : BS_SAY("Efface un coup mortel. PV max %s", Effect);
+		}
 		const FBSMenuTextStyle Tag = Label(20.f, GoldLight).Aligned(EBSMenuAlign::Right);
 		float EffectRight = R.Right() - 32.f;
 		if (bNotched)
@@ -714,8 +721,9 @@ void FBSForgeScreen::PaintMutations(IBSMenuCanvas& C, const FLayout& L) const
 		DrawFitted(C, Row.Art, Medal.Grow(-4.f), FBSMenuColor{1.f, 1.f, 1.f, bLost ? 0.5f : 1.f});
 		if (Row.bDone) { C.Frame(Medal, 2.f, GoldLight); }
 		const float X = R.X + 118.f;
-		const FBSMenuTextStyle Tag = Label(18.f, Row.bDone ? GoldLight : InkDim).Aligned(EBSMenuAlign::Right);
-		const FString Word = Row.bDone ? BSMenuFormat::Upper(DoneWord(Row)) : FString();
+		const FBSMenuTextStyle Tag = (Row.bDone ? Label(18.f, GoldLight) : Body(18.f, Warn)).Aligned(EBSMenuAlign::Right);
+		// À droite du nom : la contrepartie tant qu'on choisit, « active » ensuite
+		const FString Word = Row.bDone ? BSMenuFormat::Upper(DoneWord(Row)) : Row.Toll;
 		const float Room = R.W - 118.f - 28.f;
 		C.TextFit(X, R.Y + 38.f, Room - (Word.IsEmpty() ? 0.f : C.TextWidth(Word, Tag) + 16.f), Row.Label, Title(30.f, bOn || Row.bDone ? GoldLight : Ink), 22.f);
 		if (!Word.IsEmpty()) { C.Text(R.Right() - 28.f, R.Y + 36.f, Word, Tag); }

@@ -107,6 +107,8 @@ public:
 	virtual float HeroHealth() const override;
 	virtual float HeroMaxHealth() const override;
 	virtual float HeroArmor() const override;
+	virtual int32 ItemWave() const override;
+	virtual FString ItemHero() const override { return HeroId.ToString(); }
 	virtual float HealHero(float Amount) override;
 	virtual void SurviveAtOneHealth(float InvulnSeconds) override;
 	virtual void CutSkillCooldown(float Seconds) override;
@@ -194,6 +196,8 @@ private:
 	TWeakObjectPtr<UBSHeroCombatComponent> Fantassin;
 
 	FName HeroId;
+	/** Partie de la vague lue par ItemWave, cherchée une fois. */
+	mutable TWeakObjectPtr<const class ABSMatchDirector> Match;
 	FBSItemsData Data;
 	FBSItemSpecials Specials;
 	TUniquePtr<FBSItemEffects> Effects;

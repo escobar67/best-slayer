@@ -1121,6 +1121,39 @@ void BSAaaRecipes::CoolWeapon(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVe
 	Sim.Burst(Cfg.Bursts.Scrap, Some(6, 0.35f, 1.f, 0.7f, 8.f), At, Up, Cfg.Metal);
 }
 
+void BSAaaRecipes::TiredRush(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Waist, const FVector& Along)
+{
+	using namespace BSAaaExtraDetail;
+	const FVector F = BSVfxMath::Flat(Along);
+	const FVector Back = (F * -1.0 + Up * 0.15).GetSafeNormal();
+	// Trois bouffées de plus en plus maigres : le souffle qui manque
+	for (int32 I = 0; I < 3; ++I)
+	{
+		const float Left = 1.f - 0.28f * static_cast<float>(I);
+		Sim.Burst(Cfg.Bursts.Smoke, Some(4 - I, 0.7f, 0.68f * Left, 0.7f, 14.f, 0.9f * Left), Waist - F * (45.0 * I) - Up * 35.0, Back, FLinearColor(0.2f, 0.205f, 0.215f));
+	}
+	Sim.Burst(Cfg.Bursts.Scrap, Some(7, 0.45f, 1.f, 0.7f, 16.f), Waist - Up * 45.0, Back, Cfg.Metal);
+}
+
+void BSAaaRecipes::RushReady(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Along, const FLinearColor& Color)
+{
+	using namespace BSAaaExtraDetail;
+	const FLinearColor White(1.f, 1.f, 1.f);
+	FBSVfxSpear S;
+	S.Dir = (BSVfxMath::Flat(Along) * 0.55 + Up).GetSafeNormal();
+	S.LengthCm = 130.f;
+	S.From = At - S.Dir * 55.0;
+	S.WidthCm = 6.f;
+	S.Life = 0.3f;
+	S.Sweep = 0.4f;
+	S.Energy = 2.f;
+	S.Ramp.Core = BSVfxMath::Mix(Color, White, 0.55f);
+	S.Ramp.Body = S.Ramp.Deep = Color;
+	Sim.Add(S);
+	Sim.Burst(Cfg.Bursts.Sparks, Some(6, 0.6f, 1.f, 0.8f), At + S.Dir * 60.0, S.Dir, S.Ramp.Core);
+	Flash(Sim, At, Color, 0.8f, 160.f, 0.14f);
+}
+
 void BSAaaRecipes::ReadDodge(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Chest, const FVector& Along)
 {
 	using namespace BSAaaExtraDetail;

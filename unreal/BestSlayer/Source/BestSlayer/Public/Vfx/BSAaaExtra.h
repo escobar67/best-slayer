@@ -117,6 +117,10 @@ namespace BSAaaRecipes
 	BESTSLAYER_API void HotWeapon(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Travel, const FLinearColor& Color, int32 Serial);
 	/** Chaleur perdue : un filet de vapeur grise et trois éclats ternes qui tombent. Aucune lumière : l'arme s'éteint. */
 	BESTSLAYER_API void CoolWeapon(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At);
+	/** Attaque de dash essoufflée : traînée de poussière grise derrière le héros, sans étincelle ni lumière. */
+	BESTSLAYER_API void TiredRush(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Waist, const FVector& Along);
+	/** L'attaque de dash est de nouveau entière : un seul trait de lumière remonte l'arme, à la couleur du héros. */
+	BESTSLAYER_API void RushReady(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Along, const FLinearColor& Color);
 
 	// --- Objets ---
 	/** Objet ramassé : colonne à la couleur de la rareté, braises et lumière (loot_items.json > pickup_fx). */

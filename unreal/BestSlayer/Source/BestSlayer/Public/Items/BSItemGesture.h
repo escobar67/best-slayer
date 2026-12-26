@@ -70,6 +70,9 @@ struct BESTSLAYER_API FBSItemGesture
 	/** Vitesse d'attraction vers le centre (m/s) ; la dernière frappe, elle, garde Knockback s'il y en a plusieurs. */
 	float Pull = 0.f;
 	float Stun = 0.f;
+	/** Duel : dégâts multipliés quand la frappe ne trouve qu'un ennemi. Foule : part ajoutée par ennemi de plus dans la frappe, 5 au plus. */
+	float AloneMult = 1.f;
+	float CrowdAdd = 0.f;
 	int32 DelayTicks = 0;
 	int32 Pulses = 1;
 	int32 IntervalTicks = 0;
@@ -84,11 +87,16 @@ struct BESTSLAYER_API FBSItemGesture
 	int32 WardTicks = 0;
 	float CutSkill = 0.f;
 	float CutDash = 0.f;
+	/** Ce héros gagne DashFor s de dash à la place du reste de compétence : la sienne a un plancher de recharge. */
+	FString DashHero;
+	float DashFor = 0.f;
 	bool bResetDash = false;
 	float Shake = 0.f;
 	/** Force ajoutée par exemplaire porté au-delà du premier (1 = double). */
 	float Stack = 1.f;
 
+	/** Force de la frappe selon le nombre d'ennemis qu'elle trouve. */
+	float Reach(int32 Found) const { return Found <= 1 ? AloneMult : 1.f + CrowdAdd * static_cast<float>(FMath::Min(Found - 1, 5)); }
 	float Power(int32 Worn) const { return Worn <= 0 ? 0.f : 1.f + static_cast<float>(Worn - 1) * Stack; }
 	static bool IsGestureTag(const FString& Tag) { return Tag.StartsWith(TEXT("geste_")); }
 	/** Lit `gestes` dans l'ordre du fichier ; une valeur inconnue est une erreur nommée. */

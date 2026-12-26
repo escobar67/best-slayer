@@ -356,7 +356,7 @@ BS_TEST(FBSTutorialCardsTest, "BestSlayer.Tutorial.Cartes")
 		Hints = 0;
 		Swings(18);
 		BS_EQ("deux clics justes au hasard : le rappel reste", Hints, 3);
-		for (const EBSHeroReflexKind Kind : {EBSHeroReflexKind::Rebound, EBSHeroReflexKind::Temper, EBSHeroReflexKind::HeatLost})
+		for (const EBSHeroReflexKind Kind : {EBSHeroReflexKind::Rebound, EBSHeroReflexKind::Temper, EBSHeroReflexKind::HeatLost, EBSHeroReflexKind::RushTired})
 		{
 			Told.Kind = Kind;
 			for (const int32 Heat : {1, 3})

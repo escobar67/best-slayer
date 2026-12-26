@@ -201,6 +201,8 @@ public:
 	const FBSUltimateGauge& GetGauge() const { return Gauge; }
 	FBSUltimateGauge& GetGauge() { return Gauge; }
 	const FBSSevereCrescents& GetCrescents() const { return Crescents; }
+	/** 1 : l'ennemi visé est au fil, à la distance où le finisher frappe le plus fort. Les croissants s'allument. */
+	float GetEdgeLit() const { return EdgeLit; }
 	const FBSKitBolts& GetBolts() const { return Bolts; }
 	const FBSAttackRunner& GetRunner() const { return Runner; }
 	bool IsAttacking() const { return bAttacking; }
@@ -352,6 +354,8 @@ private:
 	FBSUltimateGauge Gauge;
 	FBSAttackRunner Runner;
 	FBSSevereCrescents Crescents;
+	void WatchEdge(float Dt);
+	float EdgeLit = 0.f;
 	FBSKitBolts Bolts;
 
 	TArray<FBSSevereEventData> Events;
@@ -396,6 +400,8 @@ private:
 	// Dash et Comète
 	int32 TicksSinceDash = 999;
 	int32 StrikeTicksLeft = 0;
+	/** Dégâts de la Comète en cours : moindres si elle est martelée (FBSHeroReflex::RushYield). */
+	float StrikeDamage = 0.f;
 	int32 StrikeRecover = 0;
 	bool bSealCarried = false;
 	bool bDashStrikeConnected = false;

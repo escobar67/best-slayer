@@ -1315,6 +1315,9 @@ msgstr "Off"
 msgid "Tranche rapide"
 msgstr "Quick run"
 
+msgid "Éclat de marque"
+msgstr "Mark Burst"
+
 msgid "%s (plafond)"
 msgstr "%s (cap)"
 

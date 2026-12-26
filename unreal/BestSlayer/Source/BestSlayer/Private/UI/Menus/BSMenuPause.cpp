@@ -70,6 +70,8 @@ namespace BSMenuPauseDetail
 	}
 
 	/** Carte dont tous les exemplaires ont brûlé : la cendre remplace la couleur de rareté. */
+	/** Le prix d'une mutation, comme à la forge. */
+	const FBSMenuColor PriceTint{0.91f, 0.81f, 0.85f, 1.f};
 	const FBSMenuColor AshTint = FBSMenuColor::Hex(0x9A8F88u);
 
 	const FString& EmblemOf(const FBSMenuCatalog& Catalog, const FBSMenuPicked& P)
@@ -128,18 +130,21 @@ bool FBSMenuPause::FitsOpen() const
 	{
 		++(P.bAugment ? Augments : Objects);
 		const int32 Lines = P.bAugment ? (bNarrow ? 3 : 2) : (bNarrow ? 2 : 1);
-		if (LinesFor(P.Description, ColW - (P.bAugment ? 126.f : 82.f)) > Lines) { return false; }
+		if (LinesFor(P.Told(), ColW - (P.bAugment ? 126.f : 82.f)) > Lines) { return false; }
 	}
-	for (const TArray<FBSMenuNote>* Notes : {&Run.Forms, &Run.Mutators})
+	for (const TArray<FBSMenuNote>* Notes : {&Run.Forge, &Run.Forms, &Run.Mutators})
 	{
 		for (const FBSMenuNote& N : *Notes)
 		{
-			if (LinesFor(N.Effect, ColW - 26.f) > 2) { return false; }
+			if (LinesFor(N.Effect, ColW - (N.Emblem.IsEmpty() ? 26.f : 90.f)) > 2) { return false; }
+			// Le prix tient à droite du nom, ou tout passe en liste
+			if (!N.Toll.IsEmpty() && static_cast<float>(N.Name.Len() + N.Toll.Len()) * 10.5f + 24.f > ColW - 90.f) { return false; }
 		}
 	}
 	const auto Rows = [](int32 N) { return static_cast<float>((N + 1) / 2); };
 	const int32 Notes = Run.Forms.Num() + Run.Mutators.Num();
-	const float Need = (Augments > 0 ? Rows(Augments) * AugStep(bNarrow) + 52.f : 90.f) + (Objects > 0 ? Rows(Objects) * ObjStep(bNarrow) + 54.f : 90.f) + (Notes > 0 ? Rows(Notes) * NoteH + 14.f : 0.f);
+	const float Need = (Augments > 0 ? Rows(Augments) * AugStep(bNarrow) + 52.f : 90.f) + (Objects > 0 ? Rows(Objects) * ObjStep(bNarrow) + 54.f : 90.f) + (Notes > 0 ? Rows(Notes) * NoteH + 14.f : 0.f)
+		+ (Run.Forge.Num() > 0 ? Rows(Run.Forge.Num()) * NoteH + 54.f : 0.f);
 	return Need <= 606.f;
 }
 
@@ -193,6 +198,18 @@ void FBSMenuPause::BuildTiles()
 			Tile.Count = P.Count;
 			Put(Tile);
 		}
+	}
+	if (Run.Forge.Num() > 0) { Head(BS_TR("Forge")); }
+	for (const FBSMenuNote& N : Run.Forge)
+	{
+		FTile Tile;
+		Tile.Name = N.Name;
+		Tile.Effect = N.Effect;
+		Tile.Emblem = N.Emblem;
+		Tile.Kind = N.Kind;
+		Tile.Toll = N.Toll;
+		Tile.Tint = N.Color;
+		Put(Tile);
 	}
 	for (const bool bForm : {true, false})
 	{
@@ -815,23 +832,33 @@ void FBSMenuPause::PaintSheet(IBSMenuCanvas& C, const FBSMenuHero& H, float X, f
 void FBSMenuPause::PaintNotes(IBSMenuCanvas& C, float X, float Y, float W) const
 {
 	using namespace BSMenuPauseDetail;
-	TArray<const FBSMenuNote*> Notes;
+	const float ColW = (W - 20.f) * 0.5f;
+	const auto Block = [&](const FString& Title, const TArray<const FBSMenuNote*>& Notes)
+	{
+		if (Notes.Num() == 0) { return; }
+		BSMenuDraw::Section(C, X, Y, W, Title);
+		for (int32 I = 0; I < Notes.Num(); ++I)
+		{
+			const FBSMenuNote& N = *Notes[I];
+			const float Nx = X + (ColW + 20.f) * static_cast<float>(I % 2);
+			const float Ny = Y + 14.f + NoteH * static_cast<float>(I / 2);
+			const float Side = N.Emblem.IsEmpty() ? 0.f : NoteH - 18.f;
+			if (Side > 0.f) { C.Image(N.Emblem, {Nx, Ny + 4.f, Side, Side}, {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{}); }
+			const float Tx = Nx + (Side > 0.f ? Side + 14.f : 0.f);
+			const FBSMenuTextStyle Cost = BSMenuDraw::Strong(18.f, PriceTint);
+			const float TollW = N.Toll.IsEmpty() ? 0.f : C.TextWidth(N.Toll, Cost) + 16.f;
+			if (TollW > 0.f) { C.Text(Nx + ColW - 4.f, Ny + 20.f, N.Toll, BSMenuDraw::Strong(18.f, PriceTint).Aligned(EBSMenuAlign::Right)); }
+			C.TextFit(Tx, Ny + 20.f, ColW - 20.f - Side - TollW, N.Name, BSMenuDraw::Strong(20.f, N.Color));
+			(void)C.Paragraph(Tx, Ny + 43.f, ColW - 20.f - Side, N.Effect, BSMenuDraw::Body(18.f, Soft), 21.f, 2);
+		}
+		Y += 14.f + NoteH * static_cast<float>((Notes.Num() + 1) / 2) + 40.f;
+	};
+	TArray<const FBSMenuNote*> Forge, Notes;
+	for (const FBSMenuNote& N : Run.Forge) { Forge.Add(&N); }
 	for (const FBSMenuNote& N : Run.Forms) { Notes.Add(&N); }
 	for (const FBSMenuNote& N : Run.Mutators) { Notes.Add(&N); }
-	if (Notes.Num() == 0) { return; }
-	BSMenuDraw::Section(C, X, Y, W, Run.Forms.Num() == 0 ? BS_TR("Mutateurs") : (Run.Mutators.Num() == 0 ? BS_TR("Transformations") : BS_TR("Transformations et mutateurs")));
-	const float ColW = (W - 20.f) * 0.5f;
-	for (int32 I = 0; I < Notes.Num(); ++I)
-	{
-		const FBSMenuNote& N = *Notes[I];
-		const float Nx = X + (ColW + 20.f) * static_cast<float>(I % 2);
-		const float Ny = Y + 14.f + NoteH * static_cast<float>(I / 2);
-		const float Side = N.Emblem.IsEmpty() ? 0.f : NoteH - 18.f;
-		if (Side > 0.f) { C.Image(N.Emblem, {Nx, Ny + 4.f, Side, Side}, {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{}); }
-		const float Tx = Nx + (Side > 0.f ? Side + 14.f : 0.f);
-		C.TextFit(Tx, Ny + 20.f, ColW - 20.f - Side, N.Name, BSMenuDraw::Strong(20.f, N.Color));
-		(void)C.Paragraph(Tx, Ny + 43.f, ColW - 20.f - Side, N.Effect, BSMenuDraw::Body(18.f, Soft), 21.f, 2);
-	}
+	Block(BS_TR("Forge"), Forge);
+	Block(Run.Forms.Num() == 0 ? BS_TR("Mutateurs") : (Run.Mutators.Num() == 0 ? BS_TR("Transformations") : BS_TR("Transformations et mutateurs")), Notes);
 }
 
 /** Longue partie : cases nommées qui défilent, et l'effet entier de la case choisie. */
@@ -896,6 +923,11 @@ void FBSMenuPause::PaintDense(IBSMenuCanvas& C, float X, float W) const
 	C.TextFit(Tx, Card.Y + 35.f, Tw, Titled(Tile.Name, Tile.Count), BSMenuDraw::Strong(24.f, Tile.Tint), 20.f);
 	C.Text(Tx, Card.Y + 58.f, Tile.Kind, BSMenuDraw::Body(18.f, Dim));
 	(void)C.Paragraph(Tx, Card.Y + 85.f, Tw, Tile.Effect, BSMenuDraw::Body(20.f, Ink), 24.f, 3);
+	if (!Tile.Toll.IsEmpty())
+	{
+		// Le prix, à droite du genre : jamais sous l'effet, qui peut prendre trois lignes
+		C.Text(Card.Right() - 22.f, Card.Y + 58.f, BS_SAY("En échange : %s.", Tile.Toll), BSMenuDraw::Body(18.f, PriceTint).Aligned(EBSMenuAlign::Right));
+	}
 }
 
 void FBSMenuPause::PaintCombos(IBSMenuCanvas& C, const FBSMenuHero& H, float X, float W) const

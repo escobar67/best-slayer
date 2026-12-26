@@ -1570,6 +1570,103 @@ BS_TEST(FBSRunHudBlendsTest, "BestSlayer.Interface.CrossedCardsReadBothFamilies"
 		BS_TRUE("la carte brûlée le dit", Page.HasText(TEXT("Brûlée")));
 		BS_TRUE("il reste une dette", Page.HasText(TEXT("1 restante")));
 		BS_TRUE("la cendre et la poussière disent leur vrai usage", Page.HasText(TEXT("Brasier")) && Page.HasText(TEXT("un coup mortel")) && !Page.HasText(TEXT("Fusion d'objets")) && !Page.HasText(TEXT("Événements et pactes")));
+		// La même partie en pause : la carte brûlée, la mutation, la braise et la dette, chacune avec son prix ; rien ne s'y achète
+		{
+			for (const float W : {1440.f, 1920.f, 2520.f})
+			{
+				for (const bool bLong : {false, true})
+				{
+					FBSMenuRun Now;
+					Now.Hero = TEXT("fantassin");
+					Now.Level = S.Level;
+					Now.Wave = 11;
+					Now.FinalWave = 20;
+					Now.Time = 640.f;
+					Now.Health = S.Health;
+					Now.MaxHealth = S.MaxHealth;
+					Now.Picked = BSRunHudFill::Cards(P.Run.Player(1)->Picked, World().Art);
+					for (FBSMenuPicked& One : Now.Picked) { One.Name = BSLangue::Tr(One.Name); One.Description = BSLangue::ShowLines(One.Description); } // comme UBSMenuSubsystem
+					if (!bLong)
+					{
+						// La carte brûlée seule : tout tient en clair
+						TArray<FBSMenuPicked> Few;
+						for (const FBSMenuPicked& One : Now.Picked) { if (One.Id == FString(TEXT("lame_aiguisee"))) { Few.Add(One); } }
+						Now.Picked = Few;
+					}
+					else
+					{
+						for (int32 I = 0; I < 16; ++I) { FBSMenuPicked More = Now.Picked[0]; More.Id = FString(TEXT("double_")) + FString::FromInt(I); Now.Picked.Add(More); }
+					}
+					BSRunHudFill::Pause(Now, S.Stats, S.Forms, {});
+					BSRunHudFill::MarkPause(Now, Forge.Snapshot());
+					if (!bLong) { Now.Forms.Reset(); }
+					BS_TRUE("forge à part", Now.Forge.Num() == Forge.Notes().Num() && Now.Forge.Num() == 3);
+					BS_TRUE("la mutation et la dette ont un prix, la braise non", !Now.Forge[0].Toll.IsEmpty() && Now.Forge[1].Toll.IsEmpty() && !Now.Forge[2].Toll.IsEmpty());
+					FBSMenuPause Pause(World().Menu, Now);
+					Pause.Resize(W);
+					for (int32 I = 0; I < 40; ++I) { Pause.Tick(1.f / 40.f); }
+					const FString Name = FString(bLong ? TEXT("eco_pause_longue") : TEXT("eco_pause")) + (W < 1500.f ? TEXT("_4_3") : W > 2000.f ? TEXT("_21_9") : TEXT(""));
+					if (!Pause.IsDense())
+					{
+						FRecorder Clear(W);
+						Pause.Paint(Clear);
+						for (const FBSMenuNote& N : Now.Forge) { BS_TRUE("nom et prix en clair", Clear.HasText(N.Name) && (N.Toll.IsEmpty() || Clear.HasText(N.Toll))); }
+						BS_TRUE("la carte brûlée le dit en pause", Clear.HasText(TEXT("Brûlée")));
+						BS_TRUE("pause lisible", Fault(Clear, TCHAR_TO_UTF8(*Name)).IsEmpty());
+						continue;
+					}
+					BS_TRUE("seule la longue partie passe en liste, ou l'écran étroit", bLong || W < 1500.f);
+					Pause.Input(EBSMenuInput::Right);
+					int32 Seen3 = 0;
+					bool bBurnt = false;
+					for (int32 Guard = 0; Guard < 120; ++Guard)
+					{
+						FRecorder One(W);
+						Pause.Paint(One);
+						bBurnt = bBurnt || Pause.ChosenEffect().StartsWith(TEXT("Brûlée"));
+						for (const FBSMenuNote& N : Now.Forge)
+						{
+							if (!(Pause.ChosenName() == N.Name)) { continue; }
+							Seen3 |= N.Toll.IsEmpty() ? 1 : N.Kind == FString(TEXT("Mutation")) ? 2 : 4;
+							BS_TRUE("le prix se lit sur la case choisie", One.HasText(TEXT("En échange")) == !N.Toll.IsEmpty() && (N.Toll.IsEmpty() || One.HasText(N.Toll)));
+							BS_TRUE("liste lisible", Fault(One, TCHAR_TO_UTF8(*(N.Toll.IsEmpty() ? Name + TEXT("_braise") : Name))).IsEmpty());
+						}
+						const int32 Was = Pause.ChosenTile();
+						Pause.Input(EBSMenuInput::Right);
+						if (Pause.ChosenTile() != Was) { continue; }
+						for (int32 K = 0; K < 3; ++K) { const int32 At = Pause.ChosenTile(); if (At % 2 == 0) { break; } Pause.Input(EBSMenuInput::Left); if (Pause.ChosenTile() == At) { break; } }
+						if (!Pause.GetPage().FocusId().StartsWith(TEXT("tile:"))) { Pause.Input(EBSMenuInput::Right); }
+						const int32 Row = Pause.ChosenTile();
+						Pause.Input(EBSMenuInput::Down);
+						if (Pause.ChosenTile() == Row) { break; }
+					}
+					BS_TRUE("mutation, braise et dette atteintes à la manette", Seen3 == 7);
+					BS_TRUE("la carte brûlée le dit en pause", bBurnt);
+				}
+			}
+			// Chaque mutation du jeu, deux par deux, avec l'autre dette : rien ne déborde, le prix se lit
+			for (int32 I = 0; I + 1 < Smithy.Mutations.Num(); I += 2)
+			{
+				for (const float W : {1440.f, 1920.f})
+				{
+					FBSMenuRun Now;
+					Now.Hero = TEXT("fantassin");
+					for (int32 K = I; K < I + 2; ++K)
+					{
+						const FBSForgeMutation& M = Smithy.Mutations[K];
+						Now.Forge.Add(FBSMenuNote{BSLangue::Tr(M.Label), BSLangue::Tr(M.Desc), FBSMenuColor::Hex(0xE8A25Au), FString(), BS_TR("Mutation"), M.Toll.IsEmpty() ? FString() : FString(BSLangue::Tr(M.Toll))});
+					}
+					FBSMenuPause Pause(World().Menu, Now);
+					Pause.Resize(W);
+					for (int32 F = 0; F < 40; ++F) { Pause.Tick(1.f / 40.f); }
+					FRecorder One(W);
+					if (Pause.IsDense()) { Pause.Input(EBSMenuInput::Right); }
+					Pause.Paint(One);
+					BS_TRUE("prix écrit", Now.Forge[0].Toll.IsEmpty() || One.HasText(Now.Forge[0].Toll));
+					BS_TRUE("chaque mutation tient en pause", Fault(One, "eco_pause_mutations").IsEmpty());
+				}
+			}
+		}
 		// Le repère du HUD : une dette tenue, puis soldée
 		for (const int32 Spent : {0, 1})
 		{

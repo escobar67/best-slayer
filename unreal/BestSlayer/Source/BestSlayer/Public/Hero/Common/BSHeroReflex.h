@@ -46,6 +46,15 @@ struct BESTSLAYER_API FBSHeroReflexConfig
 	/** `heroes/<id>.json > dash_attack.invulnerable_ticks` : début protégé de la percée ; −1 = toute la ruée. */
 	int32 DashStrikeGuardTicks = -1;
 
+	/** Percée martelée : dans ce délai après une percée entière, les suivantes gardent cette part de leurs dégâts
+	 *  (`dash_attack.tire_s`, `tire_mult`) et refroidissent l'arme (`tire_cools`) ; 0 = jamais. Elles ne relancent pas le délai :
+	 *  on n'y reste pas enfermé. Un dash sans attaque, pour esquiver, ne compte pas. */
+	int32 RushTireTicks = 0;
+	float RushTireMult = 1.f;
+	bool bRushTireCools = false;
+	/** Récupération en plus après une percée essoufflée (`dash_attack.tire_recover_ticks`) : le héros reprend son souffle. */
+	int32 RushTireRecover = 0;
+
 	bool HasStep() const { return StepM > 0.f || FinisherStepM > 0.f; }
 	bool HasRebound() const { return ReboundTo > 0; }
 
@@ -69,6 +78,10 @@ struct BESTSLAYER_API FBSHeroReflexConfig
 		TemperBonus = Hero(TEXT("attack.temper_bonus"), 0.f);
 		StepM = Hero(TEXT("attack.step_m"), 0.f);
 		FinisherStepM = Hero(TEXT("attack.finisher_step_m"), 0.f);
+		RushTireTicks = Whole(Hero(TEXT("dash_attack.tire_s"), 0.f) * 60.f);
+		RushTireMult = Hero(TEXT("dash_attack.tire_mult"), 1.f);
+		bRushTireCools = Hero(TEXT("dash_attack.tire_cools"), 0.f) != 0.f;
+		RushTireRecover = Whole(Hero(TEXT("dash_attack.tire_recover_ticks"), 0.f));
 		DashStrikeGuardTicks = Whole(Hero(TEXT("dash_attack.invulnerable_ticks"), -1.f));
 	}
 };
@@ -83,6 +96,10 @@ enum class EBSHeroReflexKind : uint8
 	Temper,
 	/** Clic martelé, coup reçu ou arme refroidie : au moins deux crans sont perdus. */
 	HeatLost,
+	/** Une percée martelée vient de partir : elle frappe moins fort. Dite à chaque fois, arme chaude ou froide. */
+	RushTired,
+	/** Après au moins une percée essoufflée : la prochaine sera entière. */
+	RushReady,
 };
 
 struct BESTSLAYER_API FBSHeroReflexEvent
@@ -102,6 +119,8 @@ inline FString BSHeroReflexCue(const FBSHeroReflexEvent& Event)
 	{
 	case EBSHeroReflexKind::Temper: return TEXT("hero.temper");
 	case EBSHeroReflexKind::HeatLost: return TEXT("hero.heat_lost");
+	case EBSHeroReflexKind::RushTired: return TEXT("hero.rush_tired");
+	case EBSHeroReflexKind::RushReady: return TEXT("hero.rush_ready");
 	case EBSHeroReflexKind::Rebound: return Event.Ratio() >= 1.f ? TEXT("hero.rebound_full") : Event.Heat <= 1 ? TEXT("hero.rebound_first") : TEXT("hero.rebound");
 	default: return FString();
 	}
@@ -127,6 +146,9 @@ public:
 		StepLeft = 0.f;
 		StepTicks = 0;
 		bStepping = false;
+		RushTired = 0;
+		LastWeak = -1;
+		bRushWeak = bRushOwed = false;
 		Events.Reset();
 	}
 
@@ -136,6 +158,7 @@ public:
 		bThrownUp = bThrownUp && (bLocked || !bGrounded);
 		if (Held != EBSHeroAction::None && !bLocked && --HeldTicks <= 0) { Held = EBSHeroAction::None; }
 		if (SinceStrike >= 0) { ++SinceStrike; }
+		if (RushTired > 0 && --RushTired == 0 && bRushOwed) { bRushOwed = false; Say(EBSHeroReflexKind::RushReady); }
 		if (HeatLeft > 0 && --HeatLeft == 0) { LoseHeat(); }
 	}
 
@@ -198,6 +221,31 @@ public:
 
 	/** Une ruée part (attaque de dash, percée) : elle a son propre numéro de frappe, hors du compte du combo. */
 	void RushStarted() { ++Rushes; }
+	/** Part que garderait une percée partie maintenant, sans la compter. */
+	float RushFactor() const { return RushTired > 0 ? Config.RushTireMult : 1.f; }
+	bool IsRushTired() const { return RushTired > 0; }
+	/** Part des dégâts de la percée qui part, comptée une fois à son départ : martelée, elle s'essouffle. */
+	float RushYield()
+	{
+		const float Out = RushFactor();
+		bRushWeak = RushTired > 0;
+		if (!bRushWeak) { RushTired = Config.RushTireTicks; return Out; }
+		// Le son et la traînée de la percée essoufflée disent aussi la chaleur perdue : une seule annonce
+		if (Config.bRushTireCools) { LoseHeat(false); }
+		TellWeak();
+		return Out;
+	}
+	/** Annonce la ruée en cours comme essoufflée, une fois par ruée (le bélier de Brèche frappe avant son onde). */
+	void TellWeak()
+	{
+		if (LastWeak == Rushes) { return; }
+		LastWeak = Rushes;
+		bRushOwed = true;
+		Say(EBSHeroReflexKind::RushTired);
+	}
+	/** La percée en cours est partie essoufflée : sa traînée est terne. */
+	bool IsRushWeak() const { return bRushWeak; }
+	int32 WeakRecover() const { return bRushWeak ? Config.RushTireRecover : 0; }
 	/** Numéro de frappe de la ruée en cours, négatif : jamais celui d'un coup du combo. */
 	int32 RushBlow() const { return -Rushes; }
 
@@ -389,11 +437,11 @@ private:
 		HeatLeft = Config.HeatTicks;
 		Say(EBSHeroReflexKind::Rebound);
 	}
-	void LoseHeat()
+	void LoseHeat(bool bAloud = true)
 	{
 		HeatLeft = 0;
 		if (Heat <= 0) { return; }
-		const bool bTell = Heat >= LossToldFrom;
+		const bool bTell = bAloud && Heat >= LossToldFrom;
 		Heat = 0;
 		++Spills;
 		if (bTell) { Say(EBSHeroReflexKind::HeatLost); }
@@ -412,6 +460,12 @@ private:
 	bool bSwingFinisher = false;
 	int32 Swing = 0;
 	int32 Rushes = 0;
+	int32 RushTired = 0;
+	/** Dernière ruée annoncée essoufflée ; −1 : aucune. */
+	int32 LastWeak = -1;
+	bool bRushWeak = false;
+	/** Une percée essoufflée attend son retour. */
+	bool bRushOwed = false;
 	FClick Clicks[ClickSlots];
 	bool bThrownUp = false;
 	bool bTemper = false;

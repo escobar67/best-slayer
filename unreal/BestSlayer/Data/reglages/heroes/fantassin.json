@@ -4,15 +4,40 @@
     "attack.temper_bonus",
     "attack.step_m",
     "attack.finisher_step_m",
-    "dash_attack.invulnerable_ticks"
+    "dash_attack.invulnerable_ticks",
+    "dash_attack.tire_s",
+    "dash_attack.tire_mult",
+    "dash_attack.tire_cools",
+    "dash_attack.tire_recover_ticks"
   ],
   "attack": {
     "heat_bonus": 0.13,
     "temper_bonus": 0.5,
     "step_m": 0.5,
-    "finisher_step_m": 1.2
+    "finisher_step_m": 1.2,
+    "combo_damage": [
+      16.0,
+      16.0,
+      50.0
+    ]
   },
   "dash_attack": {
-    "invulnerable_ticks": 4
+    "invulnerable_ticks": 4,
+    "tire_s": 3.0,
+    "tire_mult": 0.35,
+    "tire_cools": true,
+    "tire_recover_ticks": 8
+  },
+  "ultimate": {
+    "damage": 12.0,
+    "charge_max": 240.0
+  },
+  "passive": {
+    "burst_damage": 4.0,
+    "rip_damage_per_mark": 18.0
+  },
+  "skill": {
+    "damage": 6.5,
+    "return_cut_bonus": 4.0
   }
 }

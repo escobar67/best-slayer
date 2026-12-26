@@ -205,7 +205,7 @@ void BSRunHudFill::MarkPause(FBSMenuRun& Out, const FBSForgeSnapshot& Forge)
 
 void BSRunHudFill::AddForge(TArray<FBSRunHudMutator>& Out, const TArray<FBSForgeNote>& Notes)
 {
-	for (const FBSForgeNote& N : Notes) { Out.Add(FBSRunHudMutator{N.Name, N.Effect, FBSMenuColor::Hex(0xE8A25Au)}); }
+	for (const FBSForgeNote& N : Notes) { Out.Add(FBSRunHudMutator{N.Name, N.Told(), FBSMenuColor::Hex(0xE8A25Au), FString(), N.Kind, N.Art, N.Effect, N.Toll}); }
 }
 
 TArray<FBSRunHudMutator> BSRunHudFill::Active(const FBSMutatorSet& Mutators, const FBSFlatJson& CardArt)
@@ -243,7 +243,12 @@ void BSRunHudFill::Pause(FBSMenuRun& Out, const TArray<FBSRunHudStatRow>& Rows, 
 	}
 	Out.Forms.Reset();
 	Out.Mutators.Reset();
-	for (const FBSRunHudMutator& M : Forms) { Out.Forms.Add(FBSMenuNote{M.Name, M.Effect, M.Color, M.Emblem}); }
+	Out.Forge.Reset();
+	for (const FBSRunHudMutator& M : Forms)
+	{
+		if (M.Kind.IsEmpty()) { Out.Forms.Add(FBSMenuNote{M.Name, M.Effect, M.Color, M.Emblem}); }
+		else { Out.Forge.Add(FBSMenuNote{M.Name, M.Bare, M.Color, M.Art, M.Kind, M.Toll}); }
+	}
 	for (const FBSRunHudMutator& M : Mutators) { Out.Mutators.Add(FBSMenuNote{M.Name, M.Effect, M.Color, M.Emblem}); }
 }
 

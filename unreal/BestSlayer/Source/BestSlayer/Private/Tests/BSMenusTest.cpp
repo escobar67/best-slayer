@@ -2113,6 +2113,11 @@ BS_TEST(FBSMenusPauseTest, "BestSlayer.Menus.Pause")
 			Long.Picked.Add(Item);
 		}
 		Long.Forms = {{BS_TR("Horloger"), BS_SAMPLE("Tes recharges tournent 15 % plus vite.", "Your cooldowns run 15% faster."), FBSMenuColor::Hex(0x9FD8D2)}, {BS_TR("Lame de l'Aube"), BS_SAMPLE("Le finisher projette une onde qui traverse les ennemis.", "The finisher sends out a wave that pierces enemies."), FBSMenuColor::Hex(0x6FA8FF)}};
+		// La forge a ses cases aussi : deux mutations et l'autre dette
+		for (const FString& Toll : {FString(BS_SAMPLE("dash 20 % plus lent", "dash 20% slower")), FString(BS_SAMPLE("−7 % de PV max", "−7% max HP")), FString()})
+		{
+			Long.Forge.Add(FBSMenuNote{BS_SAMPLE("Gemme de renfort ", "Backup Gem ") + FString::FromInt(Long.Forge.Num()), BS_SAMPLE("Ton coup final ouvre une faille qui blesse tout ce qui la traverse.", "Your finisher opens a rift that hurts everything crossing it."), FBSMenuColor::Hex(0xE8A25A), FString(), BS_TR("Mutation"), Toll});
+		}
 		FBSMenuPause Full(Slice(), Long);
 		Full.Resize(W);
 		BS_TRUE("liste dense", Full.IsDense());
@@ -2152,7 +2157,7 @@ BS_TEST(FBSMenusPauseTest, "BestSlayer.Menus.Pause")
 			Full.Input(EBSMenuInput::Down);
 			if (Full.ChosenTile() == Row) { break; }
 		}
-		BS_TRUE("toutes les cases se lisent à la manette", Read.Num() == 28 + 2 + 1);
+		BS_TRUE("toutes les cases se lisent à la manette", Read.Num() == 28 + 3 + 2 + 1);
 		Wait(Full, 0.5f);
 		BS_TRUE("bas de la longue liste propre", PaintFlaws(Full, W < 1500.f ? "pause_longue_4_3" : (W > 2000.f ? "pause_longue_21_9" : "pause_longue"), W).IsEmpty());
 		// À la souris : la molette remonte jusqu'à la première case, le survol la choisit
@@ -2171,7 +2176,7 @@ BS_TEST(FBSMenusPauseTest, "BestSlayer.Menus.Pause")
 		BS_TRUE("haut de la longue liste propre", PaintFlaws(Full, W < 1500.f ? "pause_longue_haut_4_3" : "pause_longue_haut", W).IsEmpty());
 		// La molette descend jusqu'au bout, focus dans la liste compris
 		for (int32 I = 0; I < 40; ++I) { Full.Wheel(-1.f); }
-		BS_TRUE("la molette descend jusqu'en bas", Full.GetPage().Find(TEXT("tile:30")) != nullptr);
+		BS_TRUE("la molette descend jusqu'en bas", Full.GetPage().Find(TEXT("tile:33")) != nullptr);
 		BS_TRUE("le détail suit la molette", Full.GetPage().FocusId() == FString(TEXT("tile:")) + FString::FromInt(Full.ChosenTile()));
 		// Changer de résolution garde la case choisie à l'écran et sous le focus
 		const int32 Kept = Full.ChosenTile();

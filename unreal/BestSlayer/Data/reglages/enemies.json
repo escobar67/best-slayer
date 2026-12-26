@@ -293,7 +293,7 @@
 					"gesture_gap": 0.45,
 					"skill_gap": 2.4,
 					"gestures": {
-						"_doc": "Étiquette du coup d'un kit : 1 balayage, 2 élan, 3 air, 4 compétence, 5 ultime. Un geste = une note, même en foule. Absente (zones posées, braises, échos, objets) : elle ne sonne pas.",
+						"_doc": "Étiquette du coup d'un kit : 1 balayage, 2 élan, 3 air, 4 compétence, 5 ultime. Un geste = une note, même en foule. Absente (tessons, flammèches, échos, objets) : elle ne sonne pas.",
 						"combo": 1,
 						"finisher": 1,
 						"moulinet": 1,
@@ -315,6 +315,9 @@
 						"aller": 4,
 						"retour": 4,
 						"retour_marque": 4,
+						"braise": 4,
+						"detonation_braise": 4,
+						"eclat_marque": 4,
 						"remparts": 4,
 						"remparts_charges": 4,
 						"blade_ult": 5,

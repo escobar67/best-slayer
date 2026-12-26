@@ -102,6 +102,10 @@ namespace BSItemEffectsTestUtil
 		virtual float HeroHealth() const override { return Body ? Body->GetHealth() : Health; }
 		virtual float HeroMaxHealth() const override { return Body ? Body->GetMaxHealth() : MaxHealth; }
 		virtual float HeroArmor() const override { return Armor; }
+		int32 Wave = 0;
+		FString HeroName;
+		virtual int32 ItemWave() const override { return Wave; }
+		virtual FString ItemHero() const override { return HeroName; }
 		virtual float HealHero(float Amount) override
 		{
 			if (Body) { return Body->Heal(Amount); }

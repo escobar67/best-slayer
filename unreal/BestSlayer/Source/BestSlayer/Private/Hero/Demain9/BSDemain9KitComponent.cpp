@@ -460,6 +460,10 @@ void UBSDemain9KitComponent::PublishEvents(const TArray<FBSDemain9EventData>& Li
 		case EBSDemain9Event::AnchorPlaced:
 		case EBSDemain9Event::Return:
 		case EBSDemain9Event::UltimateStrike:
+			if (E.Tag == TEXT("echo_seul"))
+			{
+				break; // l'écho rentre seul : le héros, lui, garde sa visée
+			}
 			// Le corps se tourne d'un coup vers l'action qui part, même stick tenu ailleurs
 			bSnapFacing = true;
 			SnapDirection = E.Dir;
@@ -533,6 +537,8 @@ FName UBSDemain9KitComponent::SoundFor(const FBSDemain9EventData& E) const
 		return Sfx.FindRef(TEXT("impact"));
 	case EBSDemain9Event::OrbReflected:
 		return FName(TEXT("reflect"));
+	case EBSDemain9Event::Cue:
+		return E.Cue == EBSDemain9Cue::EchoRipe ? FName(TEXT("hero.echo_ripe")) : NAME_None;
 	case EBSDemain9Event::DashStart:
 	case EBSDemain9Event::DiveStart:
 		return Sfx.FindRef(TEXT("dash"));

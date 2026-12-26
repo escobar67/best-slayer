@@ -118,6 +118,8 @@ struct BESTSLAYER_API FBSForgeSheetRow
 	FString Desc;
 	/** Ce que ça coûte en plus du prix, dit dans la fiche. */
 	FString Note;
+	/** Mutation : sa contrepartie, courte ; vide sans contrepartie. */
+	FString Toll;
 	/** Illustration (chemin d'assets/ui). */
 	FString Art;
 	FBSForgeStatLine Line;

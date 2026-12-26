@@ -64,5 +64,6 @@ void UBSHubComboCue::HandleDemain9(const FBSDemain9EventInfo& Event)
 {
 	if (Event.Kind != EBSDemain9EventKind::Cue) { return; }
 	if (Event.Cue == EBSDemain9CueKind::DashFollowUp) { Say(TEXT("dash_followup")); }
+	else if (Event.Cue == EBSDemain9CueKind::EchoRipe) { Say(TEXT("echo_ripe")); }
 	else if (Event.Cue == EBSDemain9CueKind::ChargeFollowUp) { Say(TEXT("charge_followup")); }
 }

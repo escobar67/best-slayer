@@ -25,7 +25,7 @@ namespace BSMenuHubDetail
 		{TEXT("breche_belier"), BS_N("Bélier")}, {TEXT("citadelle"), BS_N("Séisme de Faille")},
 		{TEXT("braise"), BS_N("Sceau de braise")}, {TEXT("detonation_braise"), BS_N("Détonation")},
 		{TEXT("flammeche"), TEXT("move.flammeche")}, {TEXT("tesson"), TEXT("move.tesson")}, {TEXT("couronne"), TEXT("move.couronne")},
-		{TEXT("retour_marque"), BS_N("Retour sur cible marquée")}, {TEXT("appui"), BS_N("Appui de l’ultime")}, {TEXT("echo"), BS_N("Écho retardé")},
+		{TEXT("retour_marque"), BS_N("Retour sur cible marquée")}, {TEXT("eclat_marque"), BS_N("Éclat de marque")}, {TEXT("appui"), BS_N("Appui de l’ultime")}, {TEXT("echo"), BS_N("Écho retardé")},
 		{TEXT("lame_montante"), TEXT("move.lame_montante")}, {TEXT("estoc_charge"), TEXT("move.estoc_charge")}, {TEXT("moulinet"), TEXT("move.moulinet")},
 		{TEXT("faille_ligne"), TEXT("move.faille_ligne")}, {TEXT("poussee"), TEXT("move.poussee")}, {TEXT("eventail"), TEXT("move.eventail")},
 		{TEXT("envol_braise"), TEXT("move.envol_braise")}, {TEXT("pique"), TEXT("move.pique")}, {TEXT("elan"), TEXT("move.elan")},
