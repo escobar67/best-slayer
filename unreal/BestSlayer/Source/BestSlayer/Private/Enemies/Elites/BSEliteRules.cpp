@@ -8,6 +8,10 @@ const TCHAR* const BSEliteRules::Fast = TEXT("rapide");
 const TCHAR* const BSEliteRules::Armored = TEXT("blinde");
 const TCHAR* const BSEliteRules::Burning = TEXT("incendiaire");
 const TCHAR* const BSEliteRules::Unstable = TEXT("instable");
+const TCHAR* const BSEliteRules::Swapping = TEXT("permutant");
+const TCHAR* const BSEliteRules::Echoing = TEXT("remanent");
+const TCHAR* const BSEliteRules::Leeching = TEXT("parasite");
+const TCHAR* const BSEliteRules::Bracing = TEXT("galvanisant");
 
 namespace
 {
@@ -32,6 +36,24 @@ FString FBSEliteAffixes::LabelOf(const FString& Id) const
 	return Id;
 }
 
+FString FBSEliteAffixes::FitFor(const FString& Id, const FString& TypeId, const FString& Taken) const
+{
+	int32 At = 0;
+	while (At < Ids.Num() && Ids[At] != Id)
+	{
+		++At;
+	}
+	for (int32 Step = 0; At < Ids.Num() && Step < Ids.Num(); ++Step)
+	{
+		const FString& Next = Ids[(At + Step) % Ids.Num()];
+		if (Next != Taken && Fits(Next, TypeId))
+		{
+			return Next;
+		}
+	}
+	return FString();
+}
+
 bool FBSEliteTables::Build(const FBSFlatJson& Enemies, FBSEliteTables& Out, TArray<FString>& OutErrors)
 {
 	Out = FBSEliteTables();
@@ -53,6 +75,10 @@ bool FBSEliteTables::Build(const FBSFlatJson& Enemies, FBSEliteTables& Out, TArr
 	for (const FString& Id : A.Ids)
 	{
 		A.Labels.Add(Enemies.TextOr(FBSFlatJson::Key(FBSFlatJson::Key(AffixRoot, Id), TEXT("label")), Id));
+		for (const FString& TypeId : Enemies.Texts(FBSFlatJson::Key(FBSFlatJson::Key(AffixRoot, Id), TEXT("not_for"))))
+		{
+			A.Barred.Add(Id + TEXT("/") + TypeId);
+		}
 	}
 	const FString FastKey = FBSFlatJson::Key(AffixRoot, FString(BSEliteRules::Fast));
 	A.FastSpeedMult = EliteNumber(Enemies, FastKey, TEXT("speed_mult"), 1.35);
@@ -73,6 +99,23 @@ bool FBSEliteTables::Build(const FBSFlatJson& Enemies, FBSEliteTables& Out, TArr
 	A.Burst.Burst = EliteNumber(Enemies, BurstKey, TEXT("damage"), 25.0);
 	A.Burst.Knockback = EliteNumber(Enemies, BurstKey, TEXT("knockback"), 8.0);
 	A.Burst.DamageType = Enemies.TextOr(FBSFlatJson::Key(BurstKey, TEXT("damage_type")), TEXT("foudre"));
+
+	const FString SwapKey = FBSFlatJson::Key(AffixRoot, FString(BSEliteRules::Swapping));
+	A.SwapHits = FMath::Max(FMath::RoundToInt(EliteNumber(Enemies, SwapKey, TEXT("hits"), 4.0)), 1);
+	A.SwapWindow = EliteNumber(Enemies, SwapKey, TEXT("window"), 2.5);
+	A.SwapCooldown = EliteNumber(Enemies, SwapKey, TEXT("cooldown"), 5.0);
+	A.SwapRange = EliteNumber(Enemies, SwapKey, TEXT("range"), 10.0);
+	const FString EchoKey = FBSFlatJson::Key(AffixRoot, FString(BSEliteRules::Echoing));
+	A.EchoLength = EliteNumber(Enemies, EchoKey, TEXT("length"), 5.0);
+	A.EchoWidth = EliteNumber(Enemies, EchoKey, TEXT("width"), 1.4);
+	A.EchoDelay = EliteNumber(Enemies, EchoKey, TEXT("delay"), 0.9);
+	A.EchoDamage = EliteNumber(Enemies, EchoKey, TEXT("damage"), 14.0);
+	A.EchoKnockback = EliteNumber(Enemies, EchoKey, TEXT("knockback"), 4.0);
+	A.EchoDamageType = Enemies.TextOr(FBSFlatJson::Key(EchoKey, TEXT("damage_type")), TEXT("faille"));
+	const FString LeechKey = FBSFlatJson::Key(AffixRoot, FString(BSEliteRules::Leeching));
+	A.LeechShare = FMath::Clamp(EliteNumber(Enemies, LeechKey, TEXT("share"), 0.6), 0.0, 0.95);
+	A.LeechRange = EliteNumber(Enemies, LeechKey, TEXT("range"), 4.5);
+	A.BraceRange = EliteNumber(Enemies, FBSFlatJson::Key(AffixRoot, FString(BSEliteRules::Bracing)), TEXT("range"), 6.0);
 
 	for (const FString& TypeId : FBSWaveTables::ChildIds(Enemies, TEXT("types")))
 	{
@@ -113,7 +156,7 @@ FBSEliteTypeMods FBSEliteTables::ModsOf(const FString& TypeId) const
 	return None;
 }
 
-FBSEliteAffixPair BSEliteRules::ResolveAffixes(const FString& Affix, const FString& Affix2, const FBSEliteAffixes& Known, FBSGameRng* Spawns)
+FBSEliteAffixPair BSEliteRules::ResolveAffixes(const FString& Affix, const FString& Affix2, const FBSEliteAffixes& Known, FBSGameRng* Spawns, const FString& TypeId)
 {
 	FBSEliteAffixPair Worn;
 	if (Known.Has(Affix))
@@ -124,9 +167,11 @@ FBSEliteAffixPair BSEliteRules::ResolveAffixes(const FString& Affix, const FStri
 	{
 		Worn.First = Known.Ids[Spawns->PickIndex(Known.Ids.Num())];
 	}
-	if (!Worn.First.IsEmpty() && Affix2 != Worn.First && Known.Has(Affix2))
+	const FString Asked = Worn.First;
+	Worn.First = Known.FitFor(Asked, TypeId, FString());
+	if (!Worn.First.IsEmpty() && Affix2 != Asked && Known.Has(Affix2))
 	{
-		Worn.Second = Affix2;
+		Worn.Second = Known.FitFor(Affix2, TypeId, Worn.First);
 	}
 	return Worn;
 }
@@ -198,12 +243,131 @@ void BSEliteRules::Tune(FBSVolantTuning& Brain, const FBSEliteTypeMods& Mods, co
 	EliteScale(Brain.CenterOffset, T.Scale); // volant.gd : center_offset × _visual_scale
 }
 
+void BSEliteRules::Tune(FBSArpenteurTuning& Brain, const FBSEliteTypeMods& Mods, const FBSEliteAffixPair& Worn, const FBSEliteTables& T)
+{
+	for (FBSBestiaryMove* Move : {&Brain.Trace, &Brain.Point})
+	{
+		EliteScale(Move->Windup, Mods.WindupMult * PrepMult(Worn, T));
+		EliteScale(Move->HalfWidth, Mods.WidthMult);
+	}
+	Brain.CrossShare = Mods.ZonesBonus > 0 ? 0.7f : 0.f; // son compas referme une croix sur l'esquive
+}
+
+void BSEliteRules::Tune(FBSBourdonTuning& Brain, const FBSEliteTypeMods& Mods, const FBSEliteAffixPair& Worn, const FBSEliteTables& T)
+{
+	for (FBSBestiaryMove* Move : {&Brain.Swing, &Brain.Overload})
+	{
+		EliteScale(Move->Windup, Mods.WindupMult * PrepMult(Worn, T));
+		EliteScale(Move->Far, Mods.RadiusMult);
+		EliteScale(Move->RangeMax, Mods.RadiusMult);
+	}
+	EliteScale(Brain.StopDistance, T.Scale);
+	Brain.Hits += Mods.TargetsBonus;
+}
+
+void BSEliteRules::Tune(FBSGlaneurTuning& Brain, const FBSEliteTypeMods& Mods, const FBSEliteAffixPair& Worn, const FBSEliteTables& T)
+{
+	for (FBSBestiaryMove* Move : {&Brain.Hook, &Brain.Dump})
+	{
+		EliteScale(Move->Windup, Mods.WindupMult * PrepMult(Worn, T));
+		EliteScale(Move->Far, Mods.WidthMult);
+		EliteScale(Move->HalfWidth, Mods.WidthMult);
+		EliteScale(Move->RangeMax, Mods.WidthMult);
+	}
+	EliteScale(Brain.StopDistance, T.Scale);
+	EliteScale(Brain.SpillRadius, T.Scale);
+}
+
+void BSEliteRules::Tune(FBSLateTuning& Late, const FBSEliteTypeMods& Mods, const FBSEliteAffixPair& Worn, const FBSEliteTables& T)
+{
+	EliteScale(Late.Windup, Mods.WindupMult * PrepMult(Worn, T));
+	EliteScale(Late.HoldS, PrepMult(Worn, T)); // arrêt de l'orbe, annonce des fissures
+	switch (Late.Kind)
+	{
+	case EBSLateKind::LongReap:
+		EliteScale(Late.RangeMax, Mods.TriggerRangeMult);
+		EliteScale(Late.Far, Mods.TriggerRangeMult);
+		EliteScale(Late.Near, T.Scale); // l'abri contre lui grandit avec son corps
+		EliteScale(Late.RangeMin, T.Scale); // il ne la lance pas sur un héros déjà à l'abri
+		break;
+	case EBSLateKind::Recall:
+		EliteScale(Late.HalfWidth, T.Scale);
+		break;
+	case EBSLateKind::FourFuses:
+		EliteScale(Late.Far, Mods.RadiusMult);
+		break;
+	case EBSLateKind::Vise:
+	{
+		const float Was = Late.HalfWidth;
+		EliteScale(Late.Far, Mods.LengthMult);
+		EliteScale(Late.HalfWidth, Mods.WidthMult);
+		Late.Gap += Late.HalfWidth - Was;
+		break;
+	}
+	case EBSLateKind::Gust:
+		EliteScale(Late.Far, Mods.HitRadiusMult);
+		break;
+	case EBSLateKind::PearlWire:
+		EliteScale(Late.Far, Mods.RadiusMult);
+		EliteScale(Late.SnapLength, Mods.RadiusMult);
+		break;
+	default:
+		break;
+	}
+}
+
+FBSAttackZone BSEliteRules::EchoZone(const FBSEliteAffixes& A, const FVector& At, double GroundZ, const FVector& Dir)
+{
+	return FBSAttackZone::Strip(FVector(At.X, At.Y, GroundZ) - Dir * (A.EchoLength * 50.0), Dir, 0.f, static_cast<float>(A.EchoLength * 100.0),
+		static_cast<float>(A.EchoWidth * 50.0));
+}
+
 FBSEliteZoneSpec BSEliteRules::AtWave(const FBSEliteZoneSpec& Zone, double WaveDamageScale)
 {
 	FBSEliteZoneSpec Out = Zone;
 	Out.Dps *= WaveDamageScale;
 	Out.Burst *= WaveDamageScale;
 	return Out;
+}
+
+int32 BSEliteRules::Farthest(const TArray<FNear>& Around, double RangeM)
+{
+	int32 Found = -1;
+	for (int32 I = 0; I < Around.Num(); ++I)
+	{
+		if (Around[I].bFit && Around[I].DistM <= RangeM && (Found == -1 || Around[I].DistM > Around[Found].DistM)) { Found = I; }
+	}
+	return Found;
+}
+
+int32 BSEliteRules::Nearest(const TArray<FNear>& Around, double RangeM)
+{
+	int32 Found = -1;
+	for (int32 I = 0; I < Around.Num(); ++I)
+	{
+		if (Around[I].bFit && Around[I].DistM <= RangeM && (Found == -1 || Around[I].DistM < Around[Found].DistM)) { Found = I; }
+	}
+	return Found;
+}
+
+bool FBSEliteSwapCount::Hit(const FBSEliteAffixes& T, double Now)
+{
+	while (Hits.Num() > 0 && Now - Hits[0] > T.SwapWindow)
+	{
+		Hits.RemoveAt(0);
+	}
+	if (Now < ReadyAt)
+	{
+		return false;
+	}
+	Hits.Add(Now);
+	if (Hits.Num() < T.SwapHits)
+	{
+		return false;
+	}
+	Hits.Reset();
+	ReadyAt = Now + T.SwapCooldown;
+	return true;
 }
 
 void FBSEliteZoneClock::Begin(const FBSEliteZoneSpec& InSpec)

@@ -148,6 +148,31 @@ BS_TEST(FBSRecycleurSawDirsTest, "BestSlayer.Recycleur.SawsFanOut")
 	BS_PASS;
 }
 
+BS_TEST(FBSRecycleurSawMarkTest, "BestSlayer.Recycleur.SawMarkCoversWhatItTouches")
+{
+	using namespace BSRecycleurTest;
+	const FBSBossData B = Recycleur();
+	const float Launch = 4.f, Tip = 3.5f + A(B, TEXT("saws"), TEXT("mark_length")), Reach = A(B, TEXT("saws"), TEXT("radius")) + 0.4f;
+	const float Length = BSRecycleurMath::SawMarkLength(Launch, Tip, Reach);
+	BS_NEAR("la bande commence où la scie touche (2,4 m)", Launch - Reach, 2.4, 1e-5);
+	BS_NEAR("elle finit où elle finissait (8,5 m)", Launch + Length + Reach, 8.5, 1e-5);
+	const auto Gap = [&](float X, float Y) { const float Off = X - FMath::Clamp(X, Launch, Launch + Length); return FMath::Sqrt(Off * Off + Y * Y) - Reach; };
+	int32 Out = 0, Touched = 0;
+	for (float Saw = Launch; Saw <= Launch + Length; Saw += A(B, TEXT("saws"), TEXT("speed")) * Dt)
+	{
+		for (int32 I = 0; I < 64; ++I)
+		{
+			const float Turn = 2.f * PI * I / 64.f;
+			++Touched;
+			Out += Gap(Saw + Reach * FMath::Cos(Turn), Reach * FMath::Sin(Turn)) > 0.001f ? 1 : 0;
+		}
+	}
+	BS_TRUE("bords de la scie testés", Touched > 500);
+	BS_EQ("aucun point touché hors de la bande", Out, 0);
+	BS_NEAR("réglage trop court : jamais négatif", BSRecycleurMath::SawMarkLength(4.f, 3.f, 1.6f), 0.0, 1e-6);
+	BS_PASS;
+}
+
 BS_TEST(FBSRecycleurBounceTest, "BestSlayer.Recycleur.SawBouncesOnEdgesAndCubes")
 {
 	using namespace BSRecycleurTest;
@@ -209,6 +234,43 @@ BS_TEST(FBSRecycleurMagnetTest, "BestSlayer.Recycleur.MagnetPullsCubesHome")
 	BS_TRUE("À la portée d'arrivée", Cube.X <= Arrive + 1e-3f && Cube.X > Arrive - Speed * Dt - 1e-3f);
 	// (15 − 3,5) / 16 = 0,72 s → 44 pas de déplacement + le pas d'arrivée.
 	BS_NEAR("En ≈ 0,72 s", static_cast<float>(Ticks) * Dt, (15.f - Arrive) / Speed, 2.0 * Dt);
+	BS_PASS;
+}
+
+BS_TEST(FBSRecycleurMagnetZoneTest, "BestSlayer.Recycleur.MagnetZoneStaysWhileItHurts")
+{
+	using namespace BSRecycleurTest;
+	struct FZone { int32 Id = 0; bool bOwnClock = false; bool bHeld = false; float Progress = 0.f; };
+	const FBSBossData B = Recycleur();
+	const float Speed = A(B, TEXT("magnet"), TEXT("speed")), Arrive = A(B, TEXT("magnet"), TEXT("arrive"));
+	// Deux cubes, une riposte et une annonce ordinaire partagent la liste
+	TArray<FZone> Zones;
+	for (int32 Id = 1; Id <= 4; ++Id) { FZone Z; Z.Id = Id; Z.bOwnClock = Id == 3; Zones.Add(Z); }
+	const auto Has = [&Zones](int32 Id) { return Zones.ContainsByPredicate([Id](const FZone& Z) { return Z.Id == Id; }); };
+	BSBossZoneRules::Hold(Zones, 1);
+	BSBossZoneRules::Hold(Zones, 2);
+	BS_TRUE("l'annonce ordinaire part", BSBossZoneRules::Clear(Zones) && !Has(4));
+	BS_EQ("les bandes des cubes et la riposte restent", Zones.Num(), 3);
+	const FVector Boss(0, 0, 0);
+	FVector Cube[2] = {FVector(15, 0, 0), FVector(0, 9, 0)};
+	bool bGone[2] = {false, false};
+	int32 Bare = 0, Ticks = 0;
+	for (; Ticks < 120 && !(bGone[0] && bGone[1]); ++Ticks)
+	{
+		BSBossZoneRules::Clear(Zones); // le boss prépare déjà autre chose
+		BSBossZoneRules::Fill(Zones, 0.2f);
+		for (int32 I = 0; I < 2; ++I)
+		{
+			if (bGone[I]) { continue; }
+			Cube[I] = BSRecycleurMath::MagnetStep(Cube[I], Boss, Speed, Dt, Arrive, bGone[I]);
+			if (bGone[I]) { BSBossZoneRules::Drop(Zones, I + 1); }
+			else { Bare += Has(I + 1) ? 0 : 1; }
+		}
+		for (const FZone& Z : Zones) { if (Z.bHeld) { BS_NEAR("bande pleine pendant le trajet", Z.Progress, 1.0, 1e-6); } }
+	}
+	BS_EQ("aucun pas de cube sans sa bande", Bare, 0);
+	BS_TRUE("les cubes arrivent", bGone[0] && bGone[1]);
+	BS_TRUE("les bandes partent avec eux, la riposte garde la sienne", !Has(1) && !Has(2) && Has(3));
 	BS_PASS;
 }
 

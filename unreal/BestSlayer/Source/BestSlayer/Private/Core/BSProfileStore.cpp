@@ -1,4 +1,5 @@
 #include "Core/BSProfileStore.h"
+#include "Core/BSLangue.h"
 
 #include <algorithm>
 #include <cmath>
@@ -55,6 +56,11 @@ namespace BSProfileStoreDetail
 		{
 			Mutators.Add(FBSSaveValue(Id));
 		}
+		Out.Set("killer", M.Killer);
+		Out.Set("boss_ids", M.Bosses);
+		Out.Set("banc", M.Stamps);
+		Out.Set("essais", M.Tried);
+		if (M.Pace < 1.0) { Out.Set("pace", M.Pace); }
 		return Out;
 	}
 
@@ -77,6 +83,11 @@ namespace BSProfileStoreDetail
 		{
 			M.Mutators.push_back(V["mutators"].At(I).AsText());
 		}
+		M.Killer = V["killer"].AsText();
+		M.Bosses = V["boss_ids"].AsText();
+		M.Stamps = Int(V["banc"]);
+		M.Tried = V["essais"].AsText();
+		M.Pace = V["pace"].AsDouble(1.0);
 		return M;
 	}
 
@@ -98,14 +109,22 @@ namespace BSProfileStoreDetail
 	/** Arrondi au dixième, comme snappedf(x, 0.1). */
 	double Tenth(double V) { return std::floor(V / 0.1 + 0.5) * 0.1; }
 
-	/** Meilleur temps : la plus petite durée d'une victoire. */
-	void Best(FBSSaveValue& V, double Duration)
+	/**
+	 * Meilleur temps : la plus petite durée d'une victoire. Une victoire à pleine vitesse passe toujours devant une partie
+	 * ralentie, qui garde sa marque (« best_pace », écrite seulement quand elle existe). La partie courte tient le sien à
+	 * part (« best_time_short »), écrit lui aussi seulement quand il existe. Rend vrai si le record tombe.
+	 */
+	bool Best(FBSSaveValue& V, const FBSMatchMeasures& M, bool bShort)
 	{
-		const double Before = V["best_time"].AsDouble();
-		if (Before <= 0.0 || Duration < Before)
-		{
-			V.Set("best_time", Duration);
-		}
+		const char* const TimeKey = bShort ? "best_time_short" : "best_time";
+		const char* const PaceKey = bShort ? "best_pace_short" : "best_pace";
+		const double Before = V[TimeKey].AsDouble();
+		const bool bSlow = M.Pace < 0.999;
+		const bool bWasSlow = V[PaceKey].AsDouble(1.0) < 0.999;
+		if (Before > 0.0 && (bSlow != bWasSlow ? bSlow : M.Duration >= Before)) { return false; }
+		V.Set(TimeKey, M.Duration);
+		if (bSlow || bWasSlow) { V.Set(PaceKey, bSlow ? M.Pace : 1.0); }
+		return true;
 	}
 }
 
@@ -159,7 +178,32 @@ FBSSaveValue FBSMatchMeasures::ToRun() const
 	Run.Set("bosses_killed", BossesKilled);
 	Run.Set("best_boss_time", BestBossTime);
 	Run.Set("respawns_used", RespawnsUsed);
+	if (!Killer.empty()) { Run.Set("killer", Killer); }
+	if (!Bosses.empty()) { Run.Set("bosses", Bosses); }
+	if (Stamps > 0) { Run.Set("banc", Stamps); }
+	if (!Tried.empty()) { Run.Set("essais", Tried); }
 	return Run;
+}
+
+void FBSProfileConfig::SetHearth(const FBSSaveValue& InHearth)
+{
+	Hearth = InHearth;
+	const auto AddTitles = [this](const FBSSaveValue& List, const std::string& Where)
+	{
+		for (int32 I = 0; I < List.Num(); ++I)
+		{
+			if (List.At(I)["type"].AsText() != "titre") { continue; }
+			FBSSaveValue Title = FBSSaveValue::Object();
+			Title.Set("id", List.At(I)["cible"].AsText());
+			Title.Set("kind", "title");
+			Title.Set("name", List.At(I)["nom"].AsText());
+			Title.Set("label", Where);
+			Meta.EditArray("unlocks").Add(Title);
+		}
+	};
+	const FBSSaveValue& Works = Hearth["ouvrages"];
+	for (int32 I = 0; I < Works.Num(); ++I) { AddTitles(Works.At(I)["paliers"], "Foyer : " + Works.At(I)["ouvrage"].AsText()); }
+	AddTitles(Hearth["banc"], "Foyer : le Banc d'épreuve");
 }
 
 // --- Fonctions pures ---------------------------------------------------------------------------------------------------
@@ -336,7 +380,7 @@ bool FBSProfileStore::StillOwner()
 	bOwnsLock = false;
 	bReadOnly = true;
 	bMayRetake = true;
-	Notify(TEXT("Le jeu a été ouvert ailleurs pendant une pause : tes parties seront enregistrées quand l'autre sera fermé."));
+	Notify(BS_TR("Le jeu a été ouvert ailleurs pendant une pause : tes parties seront enregistrées quand l'autre sera fermé."));
 	return false;
 }
 
@@ -423,7 +467,7 @@ void FBSProfileStore::Retake()
 	bQuiet = false;
 	if (!bReadOnly)
 	{
-		Notify(TEXT("Ta sauvegarde est de nouveau disponible : ta progression est enregistrée."));
+		Notify(BS_TR("Ta sauvegarde est de nouveau disponible : ta progression est enregistrée."));
 	}
 }
 
@@ -511,6 +555,11 @@ void FBSProfileStore::Complete()
 		Profile.Set("profile_id", MakeUuid(Disk));
 	}
 	Profile.Set("meta", BSMetaModel::Block(Profile, Config.Meta));
+	if (BSHearth::IsOn(Config.Hearth))
+	{
+		// Bloc inconnu de Godot, qui le garde tel quel
+		BSHearth::Settle(Profile, Config.Hearth);
+	}
 }
 
 void FBSProfileStore::Load(const std::string* Foreign)
@@ -524,7 +573,7 @@ void FBSProfileStore::Load(const std::string* Foreign)
 	bMayRetake = bReadOnly;
 	if (bReadOnly)
 	{
-		Notify(TEXT("Le jeu est déjà ouvert : tes parties seront enregistrées quand l'autre sera fermé."));
+		Notify(BS_TR("Le jeu est déjà ouvert : tes parties seront enregistrées quand l'autre sera fermé."));
 	}
 	else
 	{
@@ -546,14 +595,14 @@ void FBSProfileStore::Load(const std::string* Foreign)
 		bReadOnly = true;
 		bMayRetake = true;
 		ReleaseLock();
-		Notify(TEXT("Ta sauvegarde est tenue par un autre programme : tes parties seront enregistrées dès qu'elle sera libre."));
+		Notify(BS_TR("Ta sauvegarde est tenue par un autre programme : tes parties seront enregistrées dès qu'elle sera libre."));
 	}
 	if (Config.Meta.Num() == 0)
 	{
 		// Sans meta.json, compléter le profil viderait les objectifs du joueur
 		bReadOnly = true;
 		bMayRetake = false;
-		Notify(TEXT("Il manque des fichiers au jeu : rien ne sera enregistré, pour protéger ta progression. Vérifie l'installation."));
+		Notify(BS_TR("Il manque des fichiers au jeu : rien ne sera enregistré, pour protéger ta progression. Vérifie l'installation."));
 	}
 	FBSSaveValue Waiting;
 	if (!bReadOnly && !HasSound() && ReadSealed(TempFile, Waiting))
@@ -566,7 +615,7 @@ void FBSProfileStore::Load(const std::string* Foreign)
 		}
 		if (Disk.Rename(TempFile, ProfileFile))
 		{
-			Notify(TEXT("Ta sauvegarde était abîmée : la copie la plus récente a été restaurée."));
+			Notify(BS_TR("Ta sauvegarde était abîmée : la copie la plus récente a été restaurée."));
 		}
 	}
 	bool bAnyFile = false;
@@ -595,7 +644,7 @@ void FBSProfileStore::Load(const std::string* Foreign)
 			bReadOnly = true;
 			bMayRetake = false;
 			Profile = Data;
-			Notify(TEXT("Ce profil vient d'une version plus récente du jeu : il est ouvert en lecture seule."));
+			Notify(BS_TR("Ce profil vient d'une version plus récente du jeu : il est ouvert en lecture seule."));
 		}
 		else
 		{
@@ -603,7 +652,7 @@ void FBSProfileStore::Load(const std::string* Foreign)
 			Complete();
 			if (bImport)
 			{
-				Notify(TEXT("Ton profil de la version Godot a été repris : statistiques, maîtrise et déblocages sont là."));
+				Notify(BS_TR("Ton profil de la version Godot a été repris : statistiques, maîtrise et déblocages sont là."));
 			}
 			if (Before < SchemaVersion || bLeft || bImport)
 			{
@@ -612,7 +661,7 @@ void FBSProfileStore::Load(const std::string* Foreign)
 		}
 		if (K > 0 && !bHeld && !bLeft)
 		{
-			Notify(TEXT("Ta sauvegarde était abîmée : la copie de secours la plus récente a été restaurée."));
+			Notify(BS_TR("Ta sauvegarde était abîmée : la copie de secours la plus récente a été restaurée."));
 		}
 	}
 	if (!bFound)
@@ -622,7 +671,7 @@ void FBSProfileStore::Load(const std::string* Foreign)
 		{
 			Profile = Migrate(Data, Config.Meta);
 			Complete();
-			Notify(TEXT("Ton profil de la version Godot a été repris : statistiques, maîtrise et déblocages sont là."));
+			Notify(BS_TR("Ton profil de la version Godot a été repris : statistiques, maîtrise et déblocages sont là."));
 			Save("import_godot");
 		}
 		else
@@ -630,7 +679,7 @@ void FBSProfileStore::Load(const std::string* Foreign)
 			if (Disk.Exists(ProfileFile) && !bReadOnly)
 			{
 				SetCorruptAside();
-				Notify(TEXT("Ta sauvegarde était illisible : un nouveau profil a été créé (l'ancien fichier est conservé)."));
+				Notify(BS_TR("Ta sauvegarde était illisible : un nouveau profil a été créé (l'ancien fichier est conservé)."));
 			}
 			Profile = Blank();
 			Complete();
@@ -771,7 +820,7 @@ bool FBSProfileStore::Save(const std::string& Reason)
 	{
 		if (!bAgain)
 		{
-			Fail(bWritten ? TEXT("Impossible de remplacer la sauvegarde") : TEXT("Impossible d'écrire la sauvegarde"));
+			Fail(bWritten ? BS_TR("Impossible de remplacer la sauvegarde") : BS_TR("Impossible d'écrire la sauvegarde"));
 		}
 		return false;
 	}
@@ -789,7 +838,7 @@ bool FBSProfileStore::Save(const std::string& Reason)
 	}
 	if (bAgain)
 	{
-		Notify(TEXT("Ta progression est de nouveau enregistrée."));
+		Notify(BS_TR("Ta progression est de nouveau enregistrée."));
 	}
 	return true;
 }
@@ -808,6 +857,9 @@ FBSProfileSummary FBSProfileStore::Summary() const
 	Out.GoldEarned = S["gold_earned"].AsInt();
 	Out.TimePlayed = S["time_played"].AsDouble();
 	Out.BestTime = S["best_time"].AsDouble();
+	Out.BestPace = S["best_pace"].AsDouble(1.0);
+	Out.ShortTime = S["best_time_short"].AsDouble();
+	Out.ShortPace = S["best_pace_short"].AsDouble(1.0);
 	Out.BestLevel = Int(S["best_level"]);
 	Out.Pm = Int(Profile["meta"]["pm"]);
 	Out.Rank = BSMetaModel::RankProgress(Out.Pm, Config.Meta);
@@ -885,6 +937,24 @@ void FBSProfileStore::MarkGuideSeen(const std::string& Flag)
 	}
 }
 
+void FBSProfileStore::StokeHearth(const std::string& Genre)
+{
+	Choose("foyer", [this, Genre](FBSSaveValue& P) { BSHearth::Stoke(P, Genre, Config.Hearth); });
+}
+
+void FBSProfileStore::WearHearth(const std::string& Kind, const std::string& Target)
+{
+	Choose("foyer", [Kind, Target](FBSSaveValue& P) { BSHearth::Wear(P, Kind, Target); });
+}
+
+void FBSProfileStore::KeepPromise(const std::string& Card)
+{
+	if (!Card.empty() && BSHearth::Promised(Profile) == Card)
+	{
+		Choose("foyer", [](FBSSaveValue& P) { P.Edit("foyer").Set("promis", ""); });
+	}
+}
+
 void FBSProfileStore::RememberLaunch(const FBSSaveValue& Launch)
 {
 	if (Profile["last_launch"] != Launch)
@@ -957,7 +1027,7 @@ void FBSProfileStore::WriteMarker()
 	}
 }
 
-void FBSProfileStore::AddHeroStats(EBSMatchResult Result, const FBSMatchMeasures& M)
+void FBSProfileStore::AddHeroStats(EBSMatchResult Result, const FBSMatchMeasures& M, bool bShort)
 {
 	if (M.Hero.empty())
 	{
@@ -971,7 +1041,7 @@ void FBSProfileStore::AddHeroStats(EBSMatchResult Result, const FBSMatchMeasures
 	H.Set("best_time", H["best_time"].AsDouble());
 	if (Result == EBSMatchResult::Won)
 	{
-		BSProfileStoreDetail::Best(H, M.Duration);
+		BSProfileStoreDetail::Best(H, M, bShort);
 	}
 }
 
@@ -995,18 +1065,22 @@ bool FBSProfileStore::Count(const FUnkept& Match)
 	Raise(Stats, "gold_earned", std::max<int64>(M.GoldEarned, 0));
 	Stats.Set("time_played", Stats["time_played"].AsDouble() + M.Duration);
 	Stats.Set("best_level", std::max<int64>(Stats["best_level"].AsInt(), M.Level));
-	if (Result == EBSMatchResult::Won)
-	{
-		Best(Stats, M.Duration);
-	}
-	AddHeroStats(Result, M);
+	FBSRunRecord Record;
+	Record.bShort = IsShortMode(Match.Mode);
+	Record.bNew = Result == EBSMatchResult::Won && Best(Stats, M, Record.bShort);
+	Record.Time = Stats[Record.bShort ? "best_time_short" : "best_time"].AsDouble();
+	Record.Pace = Stats[Record.bShort ? "best_pace_short" : "best_pace"].AsDouble(1.0);
+	AddHeroStats(Result, M, Record.bShort);
 	if (!Match.Id.empty())
 	{
 		Profile.Set("last_match_id", Match.Id);
 	}
 	FBSSaveValue Run = M.ToRun();
 	Run.Set("result", BSMetaModel::ResultId(Result));
+	Run.Set("seed", M.Seed);
 	LastReport = BSMetaModel::ApplyMatch(Profile, Run, Config.Meta);
+	LastReport.Hearth = BSHearth::Apply(Profile, Run, Config.Hearth);
+	LastReport.Record = Record;
 
 	FBSSaveValue Entry = FBSSaveValue::Object();
 	Entry.Set("seed", M.Seed);
@@ -1070,9 +1144,9 @@ void FBSProfileStore::RecordMatch(EBSMatchResult Result, const FBSMatchMeasures&
 	if (!KeepMatches("match_" + BSMetaModel::ResultId(Result)) && bReadOnly)
 	{
 		// Sans reprise possible, le dire à chaque partie : l'annonce du lancement est loin
-		Notify(bMayRetake ? TEXT("Partie pas encore enregistrée : elle le sera quand ta sauvegarde sera libre. Ne ferme pas le jeu avant.")
-			: (Config.Meta.Num() == 0 ? TEXT("Partie non enregistrée : il manque des fichiers au jeu.")
-				: TEXT("Partie non enregistrée : ton profil vient d'une version plus récente du jeu.")));
+		Notify(bMayRetake ? BS_TR("Partie pas encore enregistrée : elle le sera quand ta sauvegarde sera libre. Ne ferme pas le jeu avant.")
+			: (Config.Meta.Num() == 0 ? BS_TR("Partie non enregistrée : il manque des fichiers au jeu.")
+				: BS_TR("Partie non enregistrée : ton profil vient d'une version plus récente du jeu.")));
 	}
 }
 
@@ -1194,7 +1268,7 @@ bool FBSProfileStore::SaveSuspend(const FBSSaveValue& Data)
 {
 	if (bReadOnly || !Data.IsObject())
 	{
-		Notify(TEXT("Impossible de suspendre : ta sauvegarde n'est pas accessible. La partie continue."));
+		Notify(BS_TR("Impossible de suspendre : ta sauvegarde n'est pas accessible. La partie continue."));
 		return false;
 	}
 	FBSSaveValue Full = Data;
@@ -1209,7 +1283,7 @@ bool FBSProfileStore::SaveSuspend(const FBSSaveValue& Data)
 	{
 		// La partie continue : un « .tmp » complet ne doit pas revenir au prochain lancement
 		ClearFile(std::string(BSProfileStoreDetail::SuspendFile) + ".tmp");
-		Notify(TEXT("La partie n'a pas pu être suspendue : le disque refuse l'écriture. Elle continue."));
+		Notify(BS_TR("La partie n'a pas pu être suspendue : le disque refuse l'écriture. Elle continue."));
 		return false;
 	}
 	MatchId.clear();
@@ -1227,7 +1301,7 @@ FBSSaveValue FBSProfileStore::ReadSuspend()
 	}
 	if (bReadOnly)
 	{
-		Notify(TEXT("La partie suspendue ne peut pas être reprise : ta sauvegarde n'est pas accessible."));
+		Notify(BS_TR("La partie suspendue ne peut pas être reprise : ta sauvegarde n'est pas accessible."));
 		return FBSSaveValue();
 	}
 	FBSSaveValue Data;
@@ -1235,25 +1309,25 @@ FBSSaveValue FBSProfileStore::ReadSuspend()
 	if (!Disk.Read(BSProfileStoreDetail::SuspendFile, Bytes))
 	{
 		// Tenue par un autre programme, pas abîmée
-		Notify(TEXT("La partie suspendue ne peut pas être lue pour l'instant : son fichier est bloqué. Réessaie."));
+		Notify(BS_TR("La partie suspendue ne peut pas être lue pour l'instant : son fichier est bloqué. Réessaie."));
 		return FBSSaveValue();
 	}
 	const bool bSound = BSSaveJson::Unseal(Bytes, Data);
 	const FBSSaveValue Raw = SuspendInfo();
 	if (bSound && !IsSameGame(Data))
 	{
-		Notify(TEXT("Le jeu a été mis à jour : cette partie ne peut plus être reprise. Elle ne compte pas comme un abandon."));
+		Notify(BS_TR("Le jeu a été mis à jour : cette partie ne peut plus être reprise. Elle ne compte pas comme un abandon."));
 		return FBSSaveValue();
 	}
 	if (!bSound)
 	{
 		if (!Disk.Remove(BSProfileStoreDetail::SuspendFile))
 		{
-			Notify(TEXT("La partie suspendue ne peut pas être reprise : son fichier est bloqué."));
+			Notify(BS_TR("La partie suspendue ne peut pas être reprise : son fichier est bloqué."));
 			return FBSSaveValue();
 		}
 		CountUnplayed(Raw);
-		Notify(TEXT("La partie suspendue ne peut pas être reprise (fichier modifié ou abîmé) : elle compte comme un abandon."));
+		Notify(BS_TR("La partie suspendue ne peut pas être reprise (fichier modifié ou abîmé) : elle compte comme un abandon."));
 		return FBSSaveValue();
 	}
 	return Data;
@@ -1366,6 +1440,7 @@ FBSMetaReport FBSProfileStore::RecordMulti(EBSMatchResult Result, const FBSSaveV
 		if (P["last_multi_match_id"].AsText() != Id)
 		{
 			LastReport = BSMetaModel::ApplyMatch(P, Bounded, Config.Meta);
+			LastReport.Hearth = BSHearth::Apply(P, Bounded, Config.Hearth);
 			P.Set("last_multi_match_id", Id);
 		}
 	});

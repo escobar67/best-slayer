@@ -3,15 +3,20 @@
 #   export_fantassin_glb.gd ou le godot_script du modèle (export_roster_glb.gd), avec leur fichier .clips.json.
 # - Les autres : textures WebP du jeu Godot → PNG/JPEG embarqués (glb_webp_to_png.py).
 # - Tous : pose de liaison ramenée à la pose de repos (glb_rest_pose.py).
+# - Tank, Pétard, Tireur, Faucheur, Fissureur (clé « dense ») : maillage de 15 à 22 000 triangles posé (glb_dense_mesh.py).
 # - Tank, Pétard, Tireur (bloc « relief ») : normales et rugosité cuites ajoutées (glb_add_relief.py), détails chauds du
 #   Tank (relief\tank_warm.png) ; Fissureur : détails chauds seuls (relief\fissureur_warm.png) ; Tank et Tireur (bloc « smooth_normals ») : normales soudées (glb_smooth_normals.py).
+# - Héros à cape, robe ou voile (BestSlayer\Data\etoffes.json) : os d'étoffe et poids ajoutés (glb_cloth.py), contrôlés.
 # Usage : powershell -ExecutionPolicy Bypass -File unreal\tools\prepare-models.ps1 [-KeepGodotExport]
 # -KeepGodotExport : garde un GLB « godot_export » déjà présent dans SourceArt (copié d'un autre poste) au lieu de le refaire.
 param([switch]$KeepGodotExport)
 # Il faut un Python 3 avec Pillow (« py -m pip install pillow ») et Godot 4.7.2 ($env:GODOT, sinon C:\Program Files\Godot).
 $ErrorActionPreference = "Stop"
+# Sortie de Python lue par un tube : en ANSI sur Windows, un seul caractère inconnu arrêterait le script
+$env:PYTHONIOENCODING = ":backslashreplace"
 $Root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $Models = (Get-Content (Join-Path $PSScriptRoot "models.json") -Raw -Encoding UTF8 | ConvertFrom-Json).models
+$Cloth = (Get-Content (Join-Path $Root "unreal\BestSlayer\Data\etoffes.json") -Raw -Encoding UTF8 | ConvertFrom-Json).heroes
 $Python = if (Get-Command py -ErrorAction SilentlyContinue) { "py" } else { "python" }
 
 function Find-Godot {
@@ -64,6 +69,11 @@ foreach ($m in $Models) {
         # Pose de liaison = pose de repos : sinon Interchange pose le Fantassin enfoncé de 86 cm (sans effet sur les autres).
         & $Python (Join-Path $PSScriptRoot "glb_rest_pose.py") $dst $dst
         if ($LASTEXITCODE -ne 0) { throw "Correction de la pose en échec : $dst" }
+        # Maillage dense des ennemis (tools\dense\, tiré des modèles d'origine : 15 à 22 000 triangles au lieu de 6 000).
+        if ($m.dense) {
+            & $Python (Join-Path $PSScriptRoot "glb_dense_mesh.py") $m.id $dst
+            if ($LASTEXITCODE -ne 0) { throw "Maillage dense en échec : $dst" }
+        }
         # Accessoires des boss : squelette d'un seul os retiré, le jeu les pose en StaticMesh.
         if ($m.kind -eq "static") {
             & $Python (Join-Path $PSScriptRoot "glb_unskin.py") $dst
@@ -92,6 +102,13 @@ foreach ($m in $Models) {
         if ($m.smooth_normals) {
             & $Python (Join-Path $PSScriptRoot "glb_smooth_normals.py") $dst $m.smooth_normals.angle_deg
             if ($LASTEXITCODE -ne 0) { throw "Lissage des normales en échec : $dst" }
+        }
+        # Étoffes : chaînes d'os de la cape, de la robe ou du voile. Sans elles la simulation n'a rien à bouger (V3).
+        if ($Cloth.PSObject.Properties.Name -contains $m.id) {
+            & $Python (Join-Path $PSScriptRoot "glb_cloth.py") $m.id $dst
+            if ($LASTEXITCODE -ne 0) { throw "Os d'étoffe non posés : $dst" }
+            & $Python (Join-Path $PSScriptRoot "check_models.py") "--etoffes" $m.id $dst
+            if ($LASTEXITCODE -ne 0) { throw "Étoffe activée sans ses os : $dst" }
         }
         Write-Host ("{0} prêt : {1}" -f $m.id, $dst)
     } catch {

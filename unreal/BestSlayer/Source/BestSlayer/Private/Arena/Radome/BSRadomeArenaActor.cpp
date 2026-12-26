@@ -12,6 +12,7 @@
 #include "Components/PostProcessComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
+#include "Data/BSGamePaths.h"
 #include "Engine/CollisionProfile.h"
 #include "Engine/StaticMesh.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
@@ -56,7 +57,7 @@ FString ABSRadomeArenaActor::ModulePath(const FString& Module, const FString& No
 
 FString ABSRadomeArenaActor::CalibrationPath()
 {
-	return FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("Data/arena_render_radome.json"));
+	return BSGamePaths::Project(TEXT("Data/arena_render_radome.json"));
 }
 
 ABSRadomeArenaActor::ABSRadomeArenaActor()
@@ -124,7 +125,7 @@ void ABSRadomeArenaActor::BeginPlay()
 	{
 		Rebuild();
 	}
-	BSAaaZoneDecal::SetDay(GetWorld(), bBuilt && Layout.Look.bDayZones);
+	BSAaaZoneDecal::SetPlace(GetWorld(), TEXT("radome"), bBuilt && Layout.Look.bDayZones);
 	for (const FString& Error : BuildErrors)
 	{
 		UE_LOG(LogBestSlayer, Error, TEXT("Radôme : %s"), *Error);

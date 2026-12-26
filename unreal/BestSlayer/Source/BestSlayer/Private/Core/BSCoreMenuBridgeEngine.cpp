@@ -1,4 +1,5 @@
 #include "Core/BSCoreMenuBridge.h"
+#include "Core/BSLangue.h"
 #include "Core/BSProfileSubsystem.h"
 #include "Core/BSSettingsSubsystem.h"
 #include "CoreGlobals.h"
@@ -16,7 +17,7 @@ namespace BSCoreMenuBridgeEngine
 		const auto Known = Names.find(Id);
 		if (Known != Names.end())
 		{
-			return Known->second;
+			return BSLangue::Tr(Known->second);
 		}
 		FString Name = BSSaveJson::FromUtf8(Id);
 		std::string Text;
@@ -29,7 +30,7 @@ namespace BSCoreMenuBridgeEngine
 			Name = BSSaveJson::FromUtf8(Hero["name"].AsText());
 		}
 		Names[Id] = Name;
-		return Name;
+		return BSLangue::Tr(Name);
 	}
 
 	void ReadKey(const TCHAR* Name, float& V) { GConfig->GetFloat(OldSection, Name, V, GGameUserSettingsIni); }
@@ -73,6 +74,29 @@ bool BSCoreMenuBridge::ReadOldSettings(FBSGameSettings& InOut)
 }
 
 FBSMenuSettings BSCoreMenuBridge::LoadSettings() { return BSMenuOptions::Clamp(ToMenu(UBSSettingsSubsystem::Current())); }
+
+FBSMenuMachine BSCoreMenuBridge::MachineFor(const UBSSettingsSubsystem& Owner)
+{
+	const FBSMachineReading Reading = Owner.GetMachine();
+	const FBSMachineRules Rules = Owner.GetMachineRules();
+	FBSMenuMachine Out;
+	Out.WindowLines = BSMachine::WindowLines(Reading.ScreenLines);
+	Out.bRays = Reading.bRays;
+	if (Reading.Gpu >= 0.f)
+	{
+		Out.Bench = BS_SAY("Carte : %d. Processeur : %d. Une RTX 3070 fait environ 500.", FMath::RoundToInt(Reading.Gpu), FMath::RoundToInt(Reading.Cpu));
+	}
+	if (Rules.Tiers.Num() > 0)
+	{
+		Out.ForProfile = [Rules, Reading](const FBSMenuSettings& Old, int32 Profile)
+		{
+			FBSGameSettings S = FromMenu(Old, UBSSettingsSubsystem::Current());
+			Rules.Apply(S, Profile, Reading);
+			return ToMenu(S);
+		};
+	}
+	return Out;
+}
 
 TArray<BSCoreMenuBridge::FCommandLine> BSCoreMenuBridge::LoadCommands()
 {

@@ -16,6 +16,10 @@ Private/PvP/BSPvpMatch.cpp
 Private/PvP/BSDebordementLayout.cpp
 Private/PvP/BSPvpCanvas.cpp
 Private/PvP/BSPvpHud.cpp
+Private/Progression/BSPvpCards.cpp
+Private/Progression/BSLootOffer.cpp
+Private/PvP/BSPvpItems.cpp
+Private/PvP/BSPvpAuras.cpp
 Private/PvP/BSPvpVitals.cpp
 Private/PvP/BSPvpEnd.cpp
 Private/PvP/BSPvpLobby.cpp
@@ -32,6 +36,16 @@ Private/UI/Hud/BSRunHudStats.cpp
 Private/UI/Hud/BSRunOfferBoard.cpp
 Private/UI/Menus/BSMenuCatalog.cpp
 Private/UI/Menus/BSMenuDraw.cpp
+Private/UI/BSComfort.cpp
+Private/UI/Hud/BSRunHudFocus.cpp
+Private/UI/Hud/BSRunHudBoard.cpp
+Private/UI/Hud/BSRunHudGauges.cpp
+Private/UI/Hud/BSRunHudBoss.cpp
+Private/UI/Hud/BSFoeBars.cpp
+Private/UI/Hud/BSRunHudCaptions.cpp
+Private/UI/Hud/BSLockMark.cpp
+Private/UI/Menus/BSKeyGlyph.cpp
+Private/UI/Menus/BSTextFit.cpp
 Private/UI/Menus/BSMenuPage.cpp
 Private/UI/Menus/BSMenuPause.cpp
 Private/UI/Menus/BSMenuSeed.cpp
@@ -70,6 +84,7 @@ Private/Items/BSEnchantments.cpp
 Private/Items/BSHeroInventory.cpp
 Private/Items/BSWeaponForge.cpp
 Private/Items/BSItemEffects.cpp
+Private/Items/BSItemGesture.cpp
 Private/Items/BSItemsData.cpp
 Private/Hub/BSForgeSheetModel.cpp
 Private/Hub/BSForgeSession.cpp
@@ -98,6 +113,8 @@ Private/Net/BSNetHeroPredictor.cpp
 Private/Net/BSNetBossFx.cpp
 Private/Net/BSNetForeseen.cpp
 Private/Net/BSNetPlay.cpp
+Private/Net/BSNetCode.cpp
+Private/Net/BSNetLan.cpp
 Private/Net/BSNetMenuView.cpp
 Private/Net/BSNetUpnp.cpp
 Private/Net/BSNetMotion.cpp

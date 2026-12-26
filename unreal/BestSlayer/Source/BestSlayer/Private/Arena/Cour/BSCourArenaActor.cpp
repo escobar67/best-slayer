@@ -13,6 +13,7 @@
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Data/BSGamePaths.h"
 #include "Engine/CollisionProfile.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
@@ -91,7 +92,7 @@ FString ABSCourArenaActor::MaterialPath(const FString& Place, const FString& Nam
 
 FString ABSCourArenaActor::CalibrationPath()
 {
-	return FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("Data/arena_render_cour.json"));
+	return BSGamePaths::Project(TEXT("Data/arena_render_cour.json"));
 }
 
 ABSCourArenaActor::ABSCourArenaActor()
@@ -148,7 +149,8 @@ void ABSCourArenaActor::BeginPlay()
 	{
 		Rebuild();
 	}
-	BSAaaZoneDecal::SetDay(GetWorld(), bBuilt && Layout.Look.bDay);
+	const bool bSun = bBuilt && Layout.Look.bDay;
+	BSAaaZoneDecal::SetPlace(GetWorld(), bSun ? TEXT("cour_jour") : TEXT("cour_nuit"), bSun);
 	for (const FString& Error : BuildErrors)
 	{
 		UE_LOG(LogBestSlayer, Error, TEXT("Cour des Astres Morts : %s"), *Error);

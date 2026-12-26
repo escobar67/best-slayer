@@ -1,4 +1,5 @@
 #include "Progression/BSItemCatalog.h"
+#include "Core/BSLangue.h"
 
 #include "Hero/Common/BSFlatJson.h"
 #include "Progression/BSProgressionNum.h"
@@ -120,6 +121,11 @@ double FBSHeroAffinity::WeightOf(const FString& Family) const
 	return 1.0;
 }
 
+double FBSHeroAffinity::WeightOf(const FBSItemDef& Item) const
+{
+	return Item.IsBlend() ? (WeightOf(Item.Family) + WeightOf(Item.With)) * 0.5 : WeightOf(Item.Family);
+}
+
 FString FBSItemCatalog::RarityId(int32 Rank)
 {
 	static const TCHAR* const Ids[RarityCount] = {TEXT("commun"), TEXT("rare"), TEXT("super_rare"), TEXT("epique"),
@@ -173,6 +179,8 @@ bool FBSItemCatalog::Load(const FBSFlatJson& LootItems, TArray<FString>& OutErro
 			else if (Tail == TEXT("rarity")) { Item.Rarity = E.Text; }
 			else if (Tail == TEXT("description")) { Item.Description = E.Text; }
 			else if (Tail == TEXT("family")) { Item.Family = E.Text; }
+			else if (Tail == TEXT("with")) { Item.With = E.Text; }
+			else if (Tail == TEXT("emblem")) { Item.Emblem = E.Text; }
 			else if (Tail == TEXT("special")) { Item.Special = E.Text; }
 			else if (Tail == TEXT("hero")) { Item.Hero = E.Text; }
 			else if (Tail == TEXT("kit")) { Item.Kit = E.Text; }
@@ -245,6 +253,10 @@ const FBSItemDef* FBSItemCatalog::Find(const FString& Id) const
 	{
 		if (Item.Id == Id) { return &Item; }
 	}
+	for (const FBSItemDef& Item : DuelItems)
+	{
+		if (Item.Id == Id) { return &Item; }
+	}
 	return nullptr;
 }
 
@@ -305,8 +317,8 @@ FString FBSItemCatalog::Describe(const TArray<FBSItemStat>& Stats, const FString
 	for (const FBSItemStat& S : Stats)
 	{
 		FString Label = TextOf(StatLabels, S.Key, S.Key);
-		if (S.Key == TEXT("skill_cooldown_mult")) { Label = TEXT("de temps de recharge de la compétence"); }
-		if (S.Key == TEXT("skill_cooldown_mult_x")) { Label = TEXT("temps de recharge de la compétence"); }
+		if (S.Key == TEXT("skill_cooldown_mult")) { Label = BS_N("de temps de recharge de la compétence"); }
+		if (S.Key == TEXT("skill_cooldown_mult_x")) { Label = BS_N("temps de recharge de la compétence"); }
 		if (S.Key.EndsWith(TEXT("_x")) || S.Key.EndsWith(TEXT("_factor")))
 		{
 			Line(FString(TEXT("×")) + Decimal2(S.Value) + TEXT(" ") + Label);

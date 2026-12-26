@@ -1,4 +1,5 @@
 #include "Tutorial/BSPracticeScreens.h"
+#include "Core/BSLangue.h"
 
 namespace BSPracticeScreensDetail
 {
@@ -35,11 +36,15 @@ void FBSPracticeOverlay::Paint(IBSMenuCanvas& C) const
 	{
 		const FBSMenuLayer Aimed(C, Still);
 		BSTrainingDraw::Crosshair(C, Aim, Hero.Spread);
+		if (!bDown) { BSTrainingDraw::Around(C, *this, FMath::Clamp(Scale, 0.8f, 1.3f)); }
 	}
 	const float Zoom = FMath::Clamp(Scale, 0.8f, 1.3f);
 	FBSTrainingScaled Low(C, Zoom, IBSMenuCanvas::Height);
 	const FBSMenuLayer Calm(Low, Still);
-	BSTrainingDraw::Vitals(Low, Hero, Env.bPad, bShield, Room / Zoom, Danger.Melee);
+	{
+		FBSTrainingRoom Free(C, Room);
+		BSTrainingDraw::Vitals(Free, *this, Zoom, Danger.Melee, bShield);
+	}
 	if (!Boss.IsEmpty() && Danger.BarAlpha() > 0.01f)
 	{
 		FBSTrainingScaled High(C, Zoom, 0.f);
@@ -48,7 +53,7 @@ void FBSPracticeOverlay::Paint(IBSMenuCanvas& C) const
 		const float X = (Room / Zoom - W) * 0.5f;
 		High.Gradient({X - 60.f, 26.f, W + 120.f, 84.f}, true, {{0.f, InkGround.WithA(0.f)}, {0.15f, InkGround.WithA(0.62f)}, {0.85f, InkGround.WithA(0.62f)}, {1.f, InkGround.WithA(0.f)}});
 		High.TextFit(X, 66.f, W - 130.f, Boss, BSMenuDraw::Title(34.f), 24.f);
-		High.Text(X + W, 66.f, FString(TEXT("Phase ")) + FString::FromInt(BossPhase), BSMenuDraw::Strong(20.f, Soft).Aligned(EBSMenuAlign::Right));
+		High.Text(X + W, 66.f, BS_SAY("Phase %d", BossPhase), BSMenuDraw::Strong(20.f, Soft).Aligned(EBSMenuAlign::Right));
 		const FBSMenuRect Bar{X, 80.f, W, 14.f};
 		High.Box(Bar, FBSMenuColor{0.f, 0.f, 0.f, 0.6f});
 		High.Box({Bar.X, Bar.Y, W * FMath::Clamp(BossTrail, 0.f, 1.f), Bar.H}, FBSMenuColor{1.f, 0.82f, 0.62f, 0.75f});
@@ -60,14 +65,16 @@ void FBSPracticeOverlay::Paint(IBSMenuCanvas& C) const
 		const FString KeyName(Env.bPad ? TEXT("Vue") : TEXT("F1"));
 		const float KeyW = BSMenuDraw::KeyWidth(Low, KeyName);
 		BSMenuDraw::Key(Low, 48.f, 1032.f, KeyName);
-		Low.Text(48.f + KeyW + 12.f, 1032.f, FString(TEXT("Boss et réglages")), BSMenuDraw::Body(20.f));
+		Low.Text(48.f + KeyW + 12.f, 1032.f, BS_TR("Boss et réglages"), BSMenuDraw::Body(20.f));
+		const FString Who = Hero.Level > 0 ? BS_SAY("%s  ·  niveau %d", Hero.Name, Hero.Level) : Hero.Name;
+		Low.TextFit(48.f, 944.f, Low.Width() * 0.3f, Who, BSMenuDraw::Strong(20.f, Soft));
 		Low.Text(48.f, 988.f, BSMenuFormat::GroupDigits(Dps), BSMenuDraw::Number(34.f, Dps > 0 ? Ink : Dim));
 		Low.Text(48.f + Low.TextWidth(BSMenuFormat::GroupDigits(Dps), BSMenuDraw::Number(34.f)) + 10.f, 988.f, BSTutorial::Phrase(Catalog.Texts, TEXT("practice.sheet.dps")), BSMenuDraw::Body(19.f, Dim));
 	}
 	if (bDown)
 	{
 		FBSTrainingScaled Middle(C, Zoom, 560.f);
-		BSTrainingDraw::Ribbon(Middle, 560.f, FString(TEXT("À terre. Tu reviens dans l'arène.")), BSMenuDraw::Strong(30.f), Red);
+		BSTrainingDraw::Ribbon(Middle, 560.f, BS_TR("À terre. Tu reviens dans l'arène."), BSMenuDraw::Strong(30.f), Red);
 	}
 }
 
@@ -122,6 +129,19 @@ void FBSPracticePanel::Rebuild()
 		It.Kind = EBSMenuItemKind::Button;
 		It.Rect = {X, Y, W, RowH};
 		Items.Add(It);
+		Y += RowH + 8.f;
+	}
+	// Trois ennemis à règle, côte à côte : on apprend l'esquive, le silence et le dos sans attendre leur vague
+	const TArray<FString> Foes = BSPractice::FoeOrder();
+	const float FoeW = (W - 8.f * static_cast<float>(Foes.Num() - 1)) / static_cast<float>(FMath::Max(Foes.Num(), 1));
+	for (int32 I = 0; I < Foes.Num(); ++I)
+	{
+		FBSMenuItem It;
+		It.Id = FString(TEXT("foe.")) + Foes[I];
+		It.Label = BSPractice::FoeLabel(Foes[I]);
+		It.Kind = EBSMenuItemKind::Minor;
+		It.Rect = {X + static_cast<float>(I) * (FoeW + 8.f), Y, FoeW, RowH};
+		Items.Add(It);
 	}
 	Page.Set(Items, Bosses.Num() > 0 ? FString(TEXT("boss.")) + Bosses[0].Id : FString(TEXT("clear")));
 }
@@ -170,6 +190,12 @@ void FBSPracticePanel::OnAccept(const FBSMenuItem& Item)
 		Emit(TEXT("summon"), Id.Mid(Prefix.Len(), Id.Len() - Prefix.Len()));
 		return;
 	}
+	const FString FoePrefix(TEXT("foe."));
+	if (Id.StartsWith(FoePrefix))
+	{
+		Emit(TEXT("foe"), Id.Mid(FoePrefix.Len(), Id.Len() - FoePrefix.Len()));
+		return;
+	}
 	Emit(Id);
 }
 
@@ -181,7 +207,7 @@ void FBSPracticePanel::OnPaint(IBSMenuCanvas& C) const
 	const FBSMenuRect R = Plate();
 	const float X = R.X + 32.f;
 	const float W = R.W - 64.f;
-	BSMenuDraw::Panel(C, R, SteelLight, 0.9f);
+	BSMenuDraw::Panel(C, R, SteelLight, 0.95f, EBSMatter::Wood);
 	C.Text(X, R.Y + 58.f, Catalog.T(TEXT("practice.title")), BSMenuDraw::Title(42.f));
 	const FString KeyName(Env.bPad ? TEXT("B") : TEXT("F1"));
 	BSMenuDraw::KeyHintRight(C, X + W, R.Y + 54.f, KeyName, Catalog.T(TEXT("tuto.close")));
@@ -194,7 +220,7 @@ void FBSPracticePanel::OnPaint(IBSMenuCanvas& C) const
 	if (!Notice.IsEmpty())
 	{
 		const float Lit = Env.bReduceMotion ? 1.f : FMath::Clamp(NoticeAge / 0.15f, 0.f, 1.f);
-		C.TextFit(X, InfoY + 6.f, W, Notice, BSMenuDraw::Strong(21.f, SteelLight.WithA(Lit)), 18.f);
+		C.Paragraph(X, InfoY + 2.f, W, Notice, BSMenuDraw::Strong(20.f, SteelLight.WithA(Lit)), 25.f, 2); // la règle d'un ennemi prend deux lignes
 	}
 	BSMenuDraw::Section(C, X, BossY - 8.f, W, Catalog.T(TEXT("practice.sheet.bosses")));
 	if (const FBSMenuItem* Hero = Page.Find(TEXT("invincible")))
@@ -206,7 +232,7 @@ void FBSPracticePanel::OnPaint(IBSMenuCanvas& C) const
 		BSMenuDraw::Section(C, X, Up->Rect.Y - 18.f, W, Catalog.T(TEXT("practice.sheet.progress")));
 		if (Level > 0)
 		{
-			C.Text(X + W, Up->Rect.Y - 18.f, FString(TEXT("Niveau ")) + FString::FromInt(Level), BSMenuDraw::Strong(20.f, Ink).Aligned(EBSMenuAlign::Right));
+			C.Text(X + W, Up->Rect.Y - 18.f, BS_SAY("Niveau %d", Level), BSMenuDraw::Strong(20.f, Ink).Aligned(EBSMenuAlign::Right));
 		}
 	}
 	DrawItems(C);

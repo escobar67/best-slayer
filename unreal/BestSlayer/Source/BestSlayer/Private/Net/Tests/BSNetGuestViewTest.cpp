@@ -12,6 +12,7 @@
 #include "Net/BSNetProps.h"
 #include "Net/BSNetReplica.h"
 #include "Net/BSNetReplicator.h"
+#include "Enemies/BSSurvivorExit.h"
 #include "Net/BSNetSounds.h"
 #include "Net/BSNetWire.h"
 
@@ -165,9 +166,41 @@ BS_TEST(FBSNetSoundsTest, "BestSlayer.Net.TeamSounds")
 	BS_TRUE("alertes d'attaque", BSNetSounds::IsBossAlert(FString(TEXT("contremaitre.ram_start"))) && BSNetSounds::IsBossAlert(FString(TEXT("mere_crachat.jet_lock")))
 		&& BSNetSounds::IsBossAlert(FString(TEXT("bos_astrarique_windup_dial")))
 		&& BSNetSounds::IsBossAlert(FString(TEXT("boss_impact_astrarique"))));
+	for (const EBSExitStyle Style : {EBSExitStyle::Flee, EBSExitStyle::Blast, EBSExitStyle::Magnet, EBSExitStyle::Rift})
+	{
+		BS_TRUE("la vague qui cède l'arène s'entend chez l'invité", BSNetSounds::IsBossAlert(BSExitCue::Of(Style)) && BSNetSounds::SafeName(BSExitCue::Of(Style), false));
+	}
 	BS_FALSE("déjà jouée par l'invité", BSNetSounds::IsBossAlert(FString(TEXT("boss.windup"))));
 	BS_FALSE("mort jouée par la copie", BSNetSounds::IsBossAlert(FString(TEXT("bos_astrarique_death"))));
-	BS_FALSE("fin d'une salve", BSNetSounds::IsBossAlert(FString(TEXT("mere_crachat.mortar_land"))));
+	BS_TRUE("chaque chute du mortier (audit du 2026-12-25, I5)", BSNetSounds::IsBossAlert(FString(TEXT("mere_crachat.mortar_land"))) && BSNetSounds::IsBossAlert(FString(TEXT("mere_crachat.mortar_land_quiet"))));
+	BS_PASS;
+}
+
+BS_TEST(FBSNetArenaShiftTest, "BestSlayer.Net.ArenaShiftTrip")
+{
+	using namespace BSNetGuestViewImpl;
+	struct FTraps : BSNetTestKit::FGuestGame
+	{
+		TArray<FBSNetEvent> Seen;
+		virtual void MatchEvent(const FBSNetEvent& Event, bool) override { if (Event.TextAt(0) == FString(TEXT("mue"))) { Seen.Add(Event); } }
+	};
+	const auto Told = [](double Clock)
+	{
+		return FBSNetEvent(EBSNetEvent::Match).Text(TEXT("mue")).Text(TEXT("1:28:105,-3,31;-104,2,7")).Flag(true).Num(Clock).Vec(FVector(1.0, 0.5, -2.0));
+	};
+	FBSNetReplicator Host(BSNetTestKit::Config());
+	Host.Push(Told(42.5));
+	const FBSNetFrameOut Out = Host.Build(3, TArray<FBSNetHeroState>(), TArray<FBSNetEntityState>());
+	FTraps Eyes;
+	FBSNetReplica Guest(BSNetTestKit::Config(), Eyes, false);
+	Guest.OnBatch(Bytes(Out.Batch));
+	BS_EQ("reçu une fois", Eyes.Seen.Num(), 1);
+	const FBSNetEvent& Got = Eyes.Seen[0];
+	BS_TRUE("mêmes pièges, éveillés", Got.TextAt(1) == FString(TEXT("1:28:105,-3,31;-104,2,7")) && Got.FlagAt(2));
+	BS_NEAR("même horloge", Got.NumAt(3), 42.5f, 0.01f);
+	BS_TRUE("même centre", (Got.VecAt(4) - FVector(1.0, 0.5, -2.0)).Size() < 0.02);
+	BS_FALSE("horloge folle", BSNetEvents::Valid(Told(-5.0)));
+	BS_FALSE("champs manquants", BSNetEvents::Valid(FBSNetEvent(EBSNetEvent::Match).Text(TEXT("mue")).Text(FString())));
 	BS_PASS;
 }
 

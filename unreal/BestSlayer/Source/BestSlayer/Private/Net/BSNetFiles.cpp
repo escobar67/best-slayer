@@ -1,8 +1,10 @@
 #include "Net/BSNetFiles.h"
 
 #include "BestSlayer.h"
+#include "Data/BSDataTuning.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Containers/StringConv.h"
+#include "Data/BSGamePaths.h"
 #include "Dom/JsonObject.h"
 #include "HAL/FileManager.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
@@ -45,10 +47,13 @@ bool BSNetFiles::Load(FBSNetConfig& OutConfig, FBSNetCatalog& OutCatalog, TArray
 		&& BSFlatJsonLoader::LoadDataFile(TEXT("hud.json"), Hud, OutErrors);
 	// Fichier absent (jeu empaqueté sans Data/) : les valeurs par défaut suffisent, la partie en ligne reste possible
 	TArray<FString> CoopErrors;
-	if (!BSFlatJsonLoader::LoadFile(FPaths::Combine(FPaths::ProjectDir(), TEXT("Data/coop.json")), Coop, CoopErrors))
+	if (!BSFlatJsonLoader::LoadFile(BSGamePaths::Project(TEXT("Data/coop.json")), Coop, CoopErrors))
 	{
 		UE_LOG(LogBestSlayer, Warning, TEXT("Data/coop.json illisible : réglages de coop par défaut"));
 	}
+	FBSFlatJson Mutators;
+	TArray<FString> TrialErrors; // illisible : le salon se passe du Banc d'épreuve
+	if (BSFlatJsonLoader::LoadDataFile(TEXT("mutators.json"), Mutators, TrialErrors)) { OutCatalog.LoadTrials(Mutators); }
 	return bRead && OutConfig.Load(Net, OutErrors) && OutConfig.LoadCoop(Coop, OutErrors) && OutCatalog.Load(MapsJson, Waves, Hud, OutErrors);
 }
 
@@ -89,6 +94,17 @@ bool BSNetFiles::LoadBuild(FBSNetBuild& Out, TArray<FString>& OutErrors)
 		}
 		BSNetFilesImpl::HashText(Hash, Domain);
 		BSNetFilesImpl::HashText(Hash, Text.Replace(TEXT("\r\n"), TEXT("\n")));
+		// Deux postes aux réglages différents ne doivent pas jouer ensemble : ils comptent dans l'empreinte
+		const FString Tuning = BSDataTuning::FileFor(File);
+		if (!Tuning.IsEmpty() && FPaths::FileExists(Tuning))
+		{
+			if (!FFileHelper::LoadFileToString(Text, *Tuning))
+			{
+				OutErrors.Add(FString::Printf(TEXT("%s : réglages illisibles"), *Tuning));
+				return false;
+			}
+			BSNetFilesImpl::HashText(Hash, Text.Replace(TEXT("\r\n"), TEXT("\n")));
+		}
 	}
 	Hash.Final();
 	uint8 Digest[20];

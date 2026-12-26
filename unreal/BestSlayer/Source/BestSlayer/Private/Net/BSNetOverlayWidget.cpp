@@ -17,8 +17,10 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/PlatformTime.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
+#include "Hero/Control/BSHeroViewComponent.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Match/BSMatchHud.h"
+#include "Match/BSHudWords.h"
 #include "Match/BSMatchPlay.h"
 #include "Net/BSNetGuestHud.h"
 #include "Net/BSNetSpace.h"
@@ -73,7 +75,7 @@ namespace BSNetOverlayImpl
 	/** Nom d'un allié ; à terre, ce qu'il attend et à quelle distance. */
 	FText PlateWords(const FString& Name, bool bDown, int32 FarM)
 	{
-		return Label(bDown ? FString::Printf(TEXT("%s, à relever · %d m"), *Name, FarM) : Name);
+		return Label(BSHudWords::Plate(Name, bDown, FarM));
 	}
 
 	/** S : taille du HUD choisie par le joueur comprise. */
@@ -195,6 +197,7 @@ void UBSNetOverlayWidget::PlacePlates(const FVector2f& Screen, float S, float Dt
 	const APlayerController* PC = GetOwningPlayer();
 	const TArray<FPlate> Before = Plates;
 	const TArray<FEdge> EdgesBefore = Edges;
+	const FVector2f Aimed(BSNetPlay::Reticle(FVector2D(Screen), static_cast<double>(UBSHeroViewComponent::AimScreenDrop(PC))));
 	Plates.Reset();
 	Edges.Reset();
 	if (!N || !PC || !PC->PlayerCameraManager) { return; }
@@ -244,7 +247,7 @@ void UBSNetOverlayWidget::PlacePlates(const FVector2f& Screen, float S, float Dt
 		const double Far = FVector::Dist(From, Head);
 		float Want = FMath::Lerp(1.f, PlateFarAlpha, static_cast<float>(FMath::Clamp((Far - PlateNearCm) / (PlateFarCm - PlateNearCm), 0.0, 1.0)));
 		if (bDown) { Want = DownAlpha; }
-		if (!bDown && (P.At - Screen * 0.5f).Size() < Screen.Y * PlateAimShare) // on court vers un allié à terre : son nom reste
+		if (!bDown && (P.At - Aimed).Size() < Screen.Y * PlateAimShare) // on court vers un allié à terre : son nom reste
 		{ Want = FMath::Min(Want, PlateAimAlpha); }
 		P.Lift = Old ? Old->Lift : 0.f;
 		P.Alpha = FMath::FInterpConstantTo(Shown, Want, Dt, PlateFadeRate);
@@ -408,7 +411,7 @@ void UBSNetOverlayWidget::SendSignal(const FGeometry& Geo)
 	if (!N || !PC || !PC->PlayerCameraManager || !World) { return; }
 	const FVector2f Screen(Geo.GetLocalSize());
 	const FVector From = PC->PlayerCameraManager->GetCameraLocation();
-	const FVector Way = PC->PlayerCameraManager->GetCameraRotation().Vector();
+	const FVector Way = UBSHeroViewComponent::AimAxis(*PC);
 	TArray<FBSNetSignalTarget> Targets;
 	TArray<AActor*> Actors;
 	const auto Offer = [&](AActor* Actor, EBSNetSignal Kind)
@@ -435,7 +438,7 @@ void UBSNetOverlayWidget::SendSignal(const FGeometry& Geo)
 	for (AActor* Thing : N->SignalObjects()) { Offer(Thing, EBSNetSignal::Object); }
 
 	const FBSNetSignalTuning& T = N->GetSignalTuning();
-	const FVector2D Middle(static_cast<double>(Screen.X) * 0.5, static_cast<double>(Screen.Y) * 0.5);
+	const FVector2D Middle = BSNetPlay::Reticle(FVector2D(Screen), static_cast<double>(UBSHeroViewComponent::AimScreenDrop(PC)));
 	const int32 Picked = BSNetPlay::PickSignal(Middle, static_cast<double>(Screen.Y / BSNetOverlayImpl::SignalBase), Targets, T);
 	if (Picked >= 0)
 	{

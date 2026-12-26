@@ -3,6 +3,7 @@
 Private/Core/BSSaveJson.cpp
 Private/Core/BSSaveDisk.cpp
 Private/Core/BSMetaModel.cpp
+Private/Core/BSHearth.cpp
 Private/Core/BSProfileStore.cpp
 Private/Core/BSSettingsModel.cpp
 Private/Core/BSSettingsStore.cpp

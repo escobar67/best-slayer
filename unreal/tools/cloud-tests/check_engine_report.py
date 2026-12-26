@@ -1,4 +1,5 @@
 """Regroupe les diagnostics de check-engine.sh par fichier. Usage interne."""
+import os
 import re
 import sys
 from collections import defaultdict
@@ -48,20 +49,21 @@ for log in sorted((out / "log").glob("*.nopch")):
 		found[(p, n, "ALERTE", f"[include] tient seulement grâce au PCH partagé : {t}")] = 1
 # Un compilateur qui plante ou refuse ses options ne donne aucun diagnostic situé : ne jamais le prendre pour un succès
 broken = []
-total = len(list(src.rglob("*.cpp")))
+partial = bool(os.environ.get("BS_SINCE"))   # contrôle rapide : seulement les unités touchées, sans la passe unity
+total = len((out / "units.txt").read_text(encoding="utf-8").splitlines()) if partial else len(list(src.rglob("*.cpp")))
 for f in list((out / "log").glob("*.rc")):
 	rc, text = int(f.read_text() or 255), f.with_suffix("").read_text(encoding="utf-8", errors="replace")
 	located = any(m and "error" in m.group(4) for m in map(LINE.match, text.splitlines()))
 	if rc > 1 or rc == 1 and not located or "PLEASE submit a bug" in text:
 		broken.append(f.stem)
-if not total or len(list((out / "log").glob("*.rc"))) != 3 * (total + 1) + 1:
+if not (total or partial) or len(list((out / "log").glob("*.rc"))) != 3 * (total + 1) + (0 if partial else 1):
 	broken.append(f"{total} .cpp trouvés, tous n'ont pas été contrôlés")
 if broken:
 	print(f"Outil en panne, résultat non fiable : {', '.join(broken[:5])}", file=sys.stderr)
 	sys.exit(2)
 alone = {(p, n, t) for p, n, _, t in found}
 seen = set()
-for p, n, k, t in read(out / "log" / "unity.txt"):
+for p, n, k, t in [] if partial else read(out / "log" / "unity.txt"):
 	# Un nom en double entraîne une erreur par usage : une alerte par nom et par fichier suffit
 	key = (p, re.sub(r"\(.*", "", t))
 	if k == "ERREUR" and (p, n, t) not in alone and key not in seen:

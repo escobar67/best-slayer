@@ -1,0 +1,146 @@
+{
+	"_nouveau": [
+		"difficulties.normal.boss_health_mult",
+		"difficulties.normal.boss_damage_mult",
+		"difficulties.normal.boss_patience_mult",
+		"difficulties.normal.boss_riposte_cooldown_mult",
+		"difficulties.normal.boss_recover_mult",
+		"difficulties.normal.boss_hit_cap",
+		"difficulties.normal.boss_chains",
+		"difficulties.difficile.boss_health_mult",
+		"difficulties.difficile.boss_damage_mult",
+		"difficulties.difficile.boss_patience_mult",
+		"difficulties.difficile.boss_riposte_cooldown_mult",
+		"difficulties.difficile.boss_recover_mult",
+		"difficulties.difficile.boss_hit_cap",
+		"difficulties.difficile.boss_chains",
+		"difficulties.cauchemar.boss_health_mult",
+		"difficulties.cauchemar.boss_damage_mult",
+		"difficulties.cauchemar.boss_patience_mult",
+		"difficulties.cauchemar.boss_riposte_cooldown_mult",
+		"difficulties.cauchemar.boss_recover_mult",
+		"difficulties.cauchemar.boss_hit_cap",
+		"difficulties.cauchemar.boss_chains",
+		"modes.complete.final_boss_pool",
+		"modes.complete.final_boss_health",
+		"modes.complete.final_boss_damage_mult",
+		"modes.complete.mid_boss_health_share",
+		"type_weights.arpenteur",
+		"type_weights.bourdon",
+		"type_weights.glaneur",
+		"type_unlock_wave.arpenteur",
+		"type_unlock_wave.bourdon",
+		"type_unlock_wave.glaneur",
+		"type_max_share.arpenteur",
+		"type_max_share.bourdon",
+		"type_max_share.glaneur",
+		"type_unlock_shuffle",
+		"modes.tranche.newcomer_waves",
+		"modes.complete.wave_minutes",
+		"modes.complete.rage_after_final",
+		"modes.complete.targets"
+	],
+	"_doc": "Boss de la partie et de la difficulté, réglages propres à Unreal. E2 : une partie rapide franchit les vagues avant que l’horloge n’avance. La foule et l’XP suivent donc l’horloge OU les vagues, la plus avancée des deux (wave_minutes : ce que vaut au moins une vague) ; la rage part de l’entrée du boss final (rage_after_final, en secondes), plus de 30:00. health_growth_per_wave : 0,62 (Godot 0,58), mesuré au banc BestSlayer.Equilibre.Rapport en gardant les ennemis restants d'une vague à l'autre. La durée d'une vague reste celle de Godot (65 s) : à 46 s, un joueur lent n'en finissait qu'une sur quatre et l'arène se remplissait jusqu'au plafond.",
+	"_doc_bestiaire": "Arpenteur, Bourdon et Glaneur arrivent aux vagues 3, 10 et 15, seules vagues sans leçon neuve. type_unlock_shuffle : la graine de la partie échange ces trois vagues entre eux. modes.tranche.newcomer_waves : la partie courte s'arrête à la vague 8, deux des trois y viennent, aux vagues 3 et 6.",
+	"type_weights": {
+		"arpenteur": 1.0,
+		"bourdon": 1.0,
+		"glaneur": 1.0
+	},
+	"type_unlock_wave": {
+		"glaneur": 3,
+		"bourdon": 10,
+		"arpenteur": 15
+	},
+	"type_max_share": {
+		"arpenteur": 0.12,
+		"bourdon": 0.15,
+		"glaneur": 0.12
+	},
+	"type_unlock_shuffle": [
+		"glaneur",
+		"bourdon",
+		"arpenteur"
+	],
+	"difficulties": {
+		"normal": {
+			"boss_health_mult": 1.0,
+			"boss_damage_mult": 1.0,
+			"boss_patience_mult": 1.0,
+			"boss_riposte_cooldown_mult": 1.0,
+			"boss_recover_mult": 1.0,
+			"boss_hit_cap": 0.6,
+			"boss_chains": false
+		},
+		"difficile": {
+			"sub": "Une réapparition. Plus d'ennemis, plus solides, et des boss moins patients.",
+			"boss_health_mult": 1.1,
+			"boss_damage_mult": 1.2,
+			"boss_patience_mult": 0.7,
+			"boss_riposte_cooldown_mult": 0.7,
+			"boss_recover_mult": 0.7,
+			"boss_hit_cap": 0.65,
+			"boss_chains": false
+		},
+		"cauchemar": {
+			"sub": "Une seule vie. Une marée d'ennemis, et des boss qui enchaînent.",
+			"boss_health_mult": 1.15,
+			"boss_damage_mult": 1.4,
+			"boss_patience_mult": 0.35,
+			"boss_riposte_cooldown_mult": 0.4,
+			"boss_recover_mult": 0.5,
+			"boss_hit_cap": 0.7,
+			"boss_chains": true
+		}
+	},
+	"modes": {
+		"tranche": {
+			"newcomer_waves": [
+				3,
+				6
+			]
+		},
+		"complete": {
+			"_doc": "Quatre boss finaux possibles, tirés de la graine de la partie. PV et dégâts du créneau final par boss ; l'Astrarique en a moins, sa garde fait le reste. Le Grand Recycleur ne vient jamais avant la fin.",
+			"wave_minutes": 1.06,
+			"rage_after_final": 300,
+			"final_boss": "random",
+			"final_boss_pool": [
+				"contremaitre",
+				"mere_crachat",
+				"grand_recycleur",
+				"astrarique"
+			],
+			"final_boss_health": {
+				"contremaitre": 149000.0,
+				"mere_crachat": 119000.0,
+				"grand_recycleur": 138000.0,
+				"astrarique": 95000.0
+			},
+			"final_boss_damage_mult": {
+				"contremaitre": 1.6,
+				"mere_crachat": 1.6,
+				"grand_recycleur": 1.0,
+				"astrarique": 1.6
+			},
+			"mid_boss_pool": [
+				"contremaitre",
+				"mere_crachat",
+				"astrarique"
+			],
+			"mid_boss_health_share": {
+				"astrarique": 0.65
+			},
+			"targets": {
+				"_doc": "Durées voulues, choisies et non mesurées. Boss final : 150 s pour un joueur moyen, assez pour voir ses trois phases deux fois sans lasser ; 110 s au moins pour qu’un bon build se sente sans sauter une phase, 210 s au plus, bien avant la rage (300 s). Partie : 13 à 25 min, une séance courte qui laisse le temps de finir un build ; mieux vaut finir à 13 min que rallonger la partie par de l’attente entre deux vagues (8 s). Les bancs BossRiposte et Equilibre lisent ces nombres.",
+				"final_boss_s": 150,
+				"final_boss_min_s": 110,
+				"final_boss_max_s": 210,
+				"run_min_min": 13,
+				"run_max_min": 25
+			}
+		}
+	},
+	"break_time": 8.0,
+	"health_growth_per_wave": 0.62
+}

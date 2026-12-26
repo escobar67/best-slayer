@@ -317,6 +317,31 @@ BS_TEST(FBSAnimHeroRecallTest, "BestSlayer.Animation.HeroPullsBladeBackWithoutCu
 	BS_PASS;
 }
 
+BS_TEST(FBSAnimHeroUltimateLandedTest, "BestSlayer.Animation.HeroUltimeRetombeRendLaMain")
+{
+	const auto Pressed = [](float LandedS, float AtS, bool bJump)
+	{
+		FBSHeroAnimConfig C = AnimTestHeroConfig();
+		C.Edit(EBSHeroAnim::Skill) = AnimTestClip("kit__skill_throw", 0.6f);
+		C.Edit(EBSHeroAnim::Ultimate) = AnimTestClip("quaternius__ultimate", 0.5f);
+		C.HoldUltimate = 0.92f;
+		C.UltimateLandedS = LandedS;
+		FBSHeroAnimator A(C);
+		A.OnUltimate();
+		AnimTestSettle(A, 0.f, AtS);
+		A.ConsumeCommands();
+		if (bJump) { A.OnJump(); } else { A.OnRecall(); }
+		return A.ConsumeCommands().Num();
+	};
+	for (const bool bJump : {true, false})
+	{
+		BS_EQ("en l'air : l'ultime garde le corps", Pressed(0.46f, 0.3f, bJump), 0);
+		BS_EQ("retombé : le geste demandé joue", Pressed(0.46f, 0.55f, bJump), 1);
+		BS_EQ("sans la clé : comme avant", Pressed(0.f, 0.55f, bJump), 0);
+	}
+	BS_PASS;
+}
+
 BS_TEST(FBSAnimHeroTailTest, "BestSlayer.Animation.HeroClipTailFadesWhenMoving")
 {
 	FBSHeroAnimator Still(AnimTestHeroConfig());

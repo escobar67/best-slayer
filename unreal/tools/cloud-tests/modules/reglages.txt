@@ -1,0 +1,2 @@
+# Contrôle de Data/reglages par la fixture ; les tests des réglages (BestSlayer.Reglages.*) sont dans les modules de chaque domaine.
+Private/Hero/Common/BSFlatJson.cpp

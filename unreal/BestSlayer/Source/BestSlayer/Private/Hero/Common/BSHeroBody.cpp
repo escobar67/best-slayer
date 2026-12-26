@@ -48,6 +48,7 @@ FBSHeroBodyConfig FBSHeroBodyConfig::FromCombatConfig(const FBSCombatConfig& C)
 	B.ReadRefillAfterDashS = C.ReadRefillAfterDashS;
 	B.ReadEmpoweredS = C.ReadEmpoweredS;
 	B.ReadDamageBonus = C.ReadDamageBonus;
+	B.Reflex = C.Reflex;
 	return B;
 }
 
@@ -55,6 +56,12 @@ void FBSHeroBodyConfig::ApplyHeroDash(const FBSFlatJson& HeroJson)
 {
 	DashSpeed = HeroJson.NumberOr(TEXT("dash.speed"), DashSpeed);
 	DashDurationTicks = HeroJson.IntOr(TEXT("dash.ticks"), DashDurationTicks);
+}
+
+void FBSHeroBodyConfig::ReadReflex(const FBSFlatJson& HeroJson, const FBSFlatJson& ControllerJson)
+{
+	Reflex.Read([&ControllerJson](const TCHAR* Path, float Default) { return ControllerJson.NumberOr(Path, Default); },
+		[&HeroJson](const TCHAR* Path, float Default) { return HeroJson.NumberOr(Path, Default); });
 }
 
 void FBSHeroBody::Configure(const FBSHeroBodyConfig& InConfig)
@@ -90,6 +97,8 @@ void FBSHeroBody::Reset()
 	DashBuffer = FBSInputBuffer();
 	JumpBuffer = FBSInputBuffer();
 	SkillBuffer = FBSInputBuffer();
+	Reflex.Config = Config.Reflex;
+	Reflex.Reset();
 }
 
 void FBSHeroBody::Revive(float InvulnerabilitySeconds, float HealthRatio)
@@ -159,6 +168,28 @@ void FBSHeroBody::PressInputs(bool bAttack, bool bDashKey, bool bJump, bool bSki
 	if (bDashKey) { DashBuffer.Press(Ticks); }
 	if (bJump) { JumpBuffer.Press(Ticks); }
 	if (bSkill) { SkillBuffer.Press(Ticks); }
+}
+
+void FBSHeroBody::OfferMoves(bool bDashPressed, bool bJumpPressed)
+{
+	if (Reflex.HasMemory())
+	{
+		DashBuffer.TicksLeft = bDashPressed || Reflex.IsHeld(EBSHeroAction::Dash) ? 1 : 0;
+		JumpBuffer.TicksLeft = bJumpPressed || Reflex.IsHeld(EBSHeroAction::Jump) ? 1 : 0;
+	}
+	else
+	{
+		PressInputs(false, bDashPressed, bJumpPressed, false);
+	}
+	bOfferedDash = DashBuffer.IsPending();
+	bOfferedJump = JumpBuffer.IsPending();
+}
+
+void FBSHeroBody::SettleMoves(bool bDashPressed, bool bJumpPressed)
+{
+	Reflex.Settle(EBSHeroAction::Jump, bJumpPressed, bOfferedJump && !JumpBuffer.IsPending(), EBSPressAnswer::Wait);
+	Reflex.Settle(EBSHeroAction::Dash, bDashPressed, bOfferedDash && !DashBuffer.IsPending(),
+		Reflex.Within(FMath::Max(Dash.CooldownTicksLeft, 1)));
 }
 
 bool FBSHeroBody::TryDash(const FVector& Dir, bool bGrounded, float CooldownMult)
@@ -323,6 +354,7 @@ FBSHeroHurtResult FBSHeroBody::ReceiveHit(const FBSHeroIncomingHit& Hit, const F
 			const float Refill = FMath::Max(Config.ReadRefillAfterDashS, Config.DashCooldownMinExtraSeconds);
 			Dash.CooldownTicksLeft = FMath::Min(Dash.CooldownTicksLeft, DashLeft + SecondsToTicks(Refill));
 			ReadTicks = SecondsToTicks(Config.ReadEmpoweredS);
+			Reflex.ReadDodged();
 			bReadSpent = false;
 			R.bReadDodge = true;
 		}
@@ -378,6 +410,7 @@ FBSHeroHurtResult FBSHeroBody::ReceiveHit(const FBSHeroIncomingHit& Hit, const F
 		bKnockPending = true;
 		if (!Hit.bDuel) { GrantIframes(Config.HurtIframesTicks); }
 		StaggerTicks = FMath::Max(StaggerTicks, Hit.bDuel ? Hit.DuelStaggerTicks : Config.HurtStaggerTicks);
+		Reflex.Interrupted(true);
 		R.bCancelledAttack = Ctx.bAttacking;
 		R.bStaggered = true;
 		R.Trauma = Config.ShakeHurt;

@@ -1,0 +1,4 @@
+# Module arene_mue (BestSlayer.ArenaShift.*) : l'arène se transforme après chaque boss.
+Private/Hero/Common/BSFlatJson.cpp
+Private/Match/BSArenaShift.cpp
+Private/Tests/BSArenaShiftTest.cpp

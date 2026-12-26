@@ -5,7 +5,9 @@
 
 class FBSVfxSim;
 struct FBSVfxConfig;
+struct FBSAttackZone;
 struct FBSFissure;
+enum class EBSLateKind : uint8;
 
 /**
  * Annonces et impacts des ennemis en images, sans moteur (planches : unreal/tools/enemy-fx-preview/). Positions en cm.
@@ -93,11 +95,11 @@ namespace BSEnemyFx
 	BESTSLAYER_API FConeShare ShareCones(const TArray<FConeOmen>& Cones, int32 Self);
 
 	/**
-	 * Zone du coup du Tank : secteur EXACT de rayon ReachCm et de demi-angle HalfDeg, visible en entier dès le début,
-	 * rempli depuis le Tank jusqu'au bord quand Progress va de 0 à 1.
+	 * Zone du coup du Tank : secteur EXACT de rayon ReachCm et de demi-angle HalfDeg, son bord brisé visible
+	 * en entier dès le début ; ses dalles se lèvent du bord vers le cœur quand Progress va de 0 à 1.
 	 */
 	BESTSLAYER_API void SlamCone(FBSVfxMesh& Glow, const FBSFloorPatch& Floor, const FVector& Feet, const FVector& Fwd, float ReachCm, float HalfDeg, float Progress,
-		float TimeS, const FLinearColor& Color, float Ref, const FConeShare& Share = FConeShare());
+		const FView& View, const FLinearColor& Color, const FConeShare& Share = FConeShare());
 
 	/** Couleurs et dalles d'une fissure (enemies.json > types > fissureur, « fissure_look » compris ; cm, degrés). */
 	struct FFissureLook
@@ -169,7 +171,7 @@ namespace BSEnemyFx
 		float TipRadius = 3.f;
 		float StreakRadius = 28.f;
 	};
-	/** Volant : ligne de piqué du corps au point visé, chevrons qui filent vers la cible. K : préparation 0 à 1. */
+	/** Volant : éclats de pierre semés du corps au point visé, qui filent vers la cible. K : préparation 0 à 1. */
 	BESTSLAYER_API void DiveLine(FBSVfxMesh& Glow, const FVector& From, const FVector& Tip, float K, const FView& View, const FLinearColor& Color,
 		const FDiveLook& Look);
 	/** Volant : traînée du départ au corps. Fade : 1 pendant le piqué, puis 0. */
@@ -195,4 +197,49 @@ namespace BSEnemyFx
 	BESTSLAYER_API void DiveStart(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir);
 	/** Strength < 1 : sa dépouille qui retombe, sans éclat ni cratère. */
 	BESTSLAYER_API void DiveLand(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir, const FLinearColor& Color, float Strength = 1.f);
+
+	/**
+	 * Zone d'une deuxième attaque (BSLateAttack.h) : dalles brisées à la limite EXACTE dès le début ; leur ordre de levée dit le geste.
+	 * Fauche : il balaie. Mèches et rappel : il court vers le corps. Coup d'aile : il en part. None : fente qui se ferme sur son axe (Rémanent).
+	 * K : préparation 0 à 1 ; le fil du Soigneur brûle à 1.
+	 */
+	BESTSLAYER_API void AttackZone(FBSVfxMesh& Glow, const FBSAttackZone& Zone, const FBSFloorPatch& Floor, float K, EBSLateKind Kind, const FView& View,
+		const FLinearColor& Color);
+	/** Le coup part dans ces zones. */
+	BESTSLAYER_API void ZoneBurst(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const TArray<FBSAttackZone>& Zones, const FBSFloorPatch& Floor, EBSLateKind Kind,
+		const FLinearColor& Color);
+
+	/** Arpenteur : deux files d'éclats, de son aplomb aux deux bouts de l'entaille ; on sait qui l'ouvre. K : préparation 0 à 1. */
+	BESTSLAYER_API void CompassThread(FBSVfxMesh& Glow, const FVector& Hand, const FBSAttackZone& Zone, float K, const FView& View, const FLinearColor& Color);
+	/** Glaneur : une plaque morte s'arrache du sol et vole en cloche jusqu'à la hotte. T : 0 à 1. */
+	BESTSLAYER_API void ScrapFlight(FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FVector& From, const FVector& To, float T, const FView& View);
+	/** Bourdon : le mur d'air de la note, de la cloche au bord exact du cône. */
+	BESTSLAYER_API void BellBurst(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSAttackZone& Zone, const FBSFloorPatch& Floor, const FLinearColor& Color);
+	/** Bourdon : le coup donné dans le silence se voit, un éclat d'acier clair vers Out. */
+	BESTSLAYER_API void ClearChime(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Out);
+	/** Glaneur : la hotte vidée tout le long du couloir. */
+	BESTSLAYER_API void DumpBurst(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSAttackZone& Zone, const FBSFloorPatch& Floor, const FLinearColor& Color);
+	/** Glaneur : la hotte se renverse sur ses voisins, vers Dir d'abord. */
+	BESTSLAYER_API void ScrapSpill(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir, int32 Pieces);
+
+	/** Jauge de rupture : quatre écailles d'acier au-dessus de la tête ; une tombée laisse son creux. Age : depuis la dernière chute (s). */
+	BESTSLAYER_API void PoisePlates(FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FVector& At, int32 Lost, float Age, float Scale, const FView& View);
+	/** Une écaille saute ; bBroke : la dernière, il s'ouvre. */
+	BESTSLAYER_API void PlateBurst(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, bool bBroke);
+
+	/** Liens d'Élite : hauteur au-dessus des pieds (cm). */
+	inline constexpr double BondLiftCm = 85.0;
+	/** Lien d'un affixe d'Élite entre deux corps, au niveau des hanches (From et To : pieds + BondLiftCm). */
+	enum class EBond : uint8
+	{
+		/** Permutant : tirets qui se croisent, de lui à celui dont il prendra la place. */
+		Swap,
+		/** Parasite : gouttes qui partent de lui vers l'hôte. */
+		Leech,
+		/** Galvanisant : le voisin est étayé, sans ligne entre les deux corps. */
+		Brace
+	};
+	BESTSLAYER_API void Bond(FBSVfxMesh& Glow, const FVector& From, const FVector& To, EBond Kind, const FView& View, const FLinearColor& Color);
+	/** Permutant : deux corps échangent leur place ; la traînée dit qui est où. */
+	BESTSLAYER_API void SwapBurst(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& To, const FLinearColor& Color);
 }

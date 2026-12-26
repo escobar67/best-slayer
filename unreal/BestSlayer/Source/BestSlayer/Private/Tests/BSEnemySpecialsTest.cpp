@@ -2,6 +2,7 @@
 // Références du vrai jeu Godot : BSEnemySpecialsGolden.h (unreal/tools/cloud-tests/modules/ennemis.golden.gd).
 // Cloud : bash unreal/tools/cloud-tests/run.sh ennemis. Unreal : Automation RunTests BestSlayer.Enemies
 
+#include <cstdio>
 #include "BSTestMacros.h"
 
 #if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
@@ -12,7 +13,9 @@
 #include "Enemies/BSEnemyFx.h"
 #include "Enemies/BSEnemyRules.h"
 #include "Enemies/BSEnemySpecialBrains.h"
+#include "Enemies/BSLateAttack.h"
 #include "Enemies/BSSeparation.h"
+#include "Vfx/BSBrokenGround.h"
 
 namespace BSEnemySpecialsTest
 {
@@ -438,6 +441,33 @@ BS_TEST(FBSFissureurCorpseTest, "BestSlayer.Enemies.Specials.BurrowerDiesAboveGr
 	BS_PASS;
 }
 
+BS_TEST(FBSFissureurExitTest, "BestSlayer.Enemies.Specials.BurrowerLeavesNoSlabs")
+{
+	const FBSFissureurTuning T = FBSFissureurTuning::FromData(BSEnemyTestData::FGetter{TEXT("fissureur")});
+	// Un boss arrive : une fissure annoncée, une en feu, le corps sous terre
+	TArray<FBSFissure> Open;
+	Open.Add(FBSFissure::Make(T, FVector::ZeroVector, FVector(1, 0, 0)));
+	Open.Add(FBSFissure::Make(T, FVector(900, 0, 0), FVector(0, 1, 0)));
+	for (float Age = 0.f; Age < T.ZoneTelegraph + 0.3f; Age += 1.f / 60.f) { Open[1].Step(1.f / 60.f); }
+	BS_TRUE("avant : ses dalles se redessinent à chaque image", BSFissureRules::Slabs(Open.Num(), 240) == BSFissureRules::ESlabs::Draw);
+	int32 Told = 0;
+	BSFissureRules::Quit(Open, [&Told](const FBSFissure&) { ++Told; });
+	BS_EQ("chaque fissure est dite éteinte", Told, 2);
+	BS_EQ("aucune ne peut plus s'ouvrir ni brûler", Open.Num(), 0);
+	BS_TRUE("les dalles déjà soulevées sont retirées", BSFissureRules::Slabs(Open.Num(), 240) == BSFissureRules::ESlabs::Wipe);
+	BS_TRUE("puis plus rien à faire", BSFissureRules::Slabs(Open.Num(), 0) == BSFissureRules::ESlabs::Keep);
+
+	// Chassé pendant qu'il file sous terre : il ressort (étourdi puis debout, à l'instant) avant de s'en aller
+	FBSFissureurBody Body;
+	Body.Step(EBSEnemyPhase::Active, 0.2f, T.Burrow, T.EmergeRise);
+	BS_NEAR("sous terre", Body.Depth, 1.f, 1e-4);
+	Body.Enter();
+	Body.Enter();
+	Body.Step(EBSEnemyPhase::Move, T.EmergeRise, T.Burrow, T.EmergeRise);
+	BS_NEAR("revenu au sol", Body.Depth, 0.f, 1e-4);
+	BS_PASS;
+}
+
 BS_TEST(FBSReflectedOrbTypeTest, "BestSlayer.Enemies.Rules.ReflectedOrbIgnoresPhysicalResist")
 {
 	// Orbe « faille » du Tireur renvoyé (ABSEnemyProjectile::ReflectedHit donne ce type) : ni armure, ni résistance physique du Tank
@@ -472,7 +502,7 @@ BS_TEST(FBSFloorPatchTest, "BestSlayer.Enemies.Fx.OmensFollowTheGround")
 	BS_NEAR("rien ne flotte au pied de la marche", Floor.Z(FVector(0, 90, 0)), 0.0, 0.01);
 	BS_NEAR("et le dessus commence à son bord", Floor.Z(FVector(0, 112, 0)), 60.0, 0.01);
 	FBSVfxMesh Cone;
-	BSEnemyFx::SlamCone(Cone, Floor, FVector::ZeroVector, FVector(0, 1, 0), 180.f, 30.f, 0.5f, 0.f, FLinearColor(1.f, 0.f, 0.f), 4.f);
+	BSEnemyFx::SlamCone(Cone, Floor, FVector::ZeroVector, FVector(0, 1, 0), 180.f, 30.f, 0.5f, BSEnemyFx::FView(), FLinearColor(1.f, 0.f, 0.f));
 	bool bAcross = false;
 	for (int32 I = 0; I + 2 < Cone.Vertices.Num(); I += 3)
 	{
@@ -514,7 +544,7 @@ BS_TEST(FBSConeShareTest, "BestSlayer.Enemies.Fx.NextSlamStandsOut")
 	BS_PASS;
 }
 
-/** Surface couverte et sommets : le voile suit le front sans trou ni doublon, et le bord d'un socle reste léger. */
+/** Le cône est fait des mêmes dalles sur tous les sols : ni la pente ni le bord d'un socle ne le découpent. */
 BS_TEST(FBSConeCostTest, "BestSlayer.Enemies.Fx.SlamConeStaysLight")
 {
 	const FLinearColor Red(1.f, 0.f, 0.f);
@@ -523,14 +553,70 @@ BS_TEST(FBSConeCostTest, "BestSlayer.Enemies.Fx.SlamConeStaysLight")
 		FBSFloorPatch Floor;
 		Floor.Open(FVector::ZeroVector, 280.f, Probe);
 		FBSVfxMesh Cone;
-		BSEnemyFx::SlamCone(Cone, Floor, FVector::ZeroVector, FVector(1, 0, 0), 280.f, 50.f, 0.55f, 0.f, Red, 4.f);
+		BSEnemyFx::SlamCone(Cone, Floor, FVector::ZeroVector, FVector(1, 0, 0), 280.f, 50.f, 0.55f, BSEnemyFx::FView(), Red);
 		return Cone.Vertices.Num();
 	};
 	const int32 Flat = Count([](const FVector&, float& OutZ) { OutZ = 0.f; return true; });
 	const int32 Ramp = Count([](const FVector& P, float& OutZ) { OutZ = static_cast<float>(P.X) * 0.4f; return true; });
 	const int32 Step = Count([](const FVector& P, float& OutZ) { OutZ = P.X > 130.0 ? 40.f : 0.f; return true; });
+	BS_TRUE("des dalles, pas un voile", Flat > 200);
 	BS_EQ("une rampe régulière ne coûte pas plus que le plat", Ramp, Flat);
-	BS_TRUE("au bord d'un socle, quatre fois le plat au plus", Step > Flat && Step < 4 * Flat);
+	BS_TRUE("le bord d'un socle non plus", Step <= Flat * 11 / 10);
+	BS_PASS;
+}
+
+BS_TEST(FBSOmenCalmTest, "BestSlayer.Enemies.Fx.EffetsReduitsPourToutesLesAnnonces")
+{
+	const FLinearColor Red(1.f, 0.f, 0.f);
+	/** La pierre de chaque annonce, à deux instants proches, juste avant le coup. */
+	const auto Moves = [&Red](int32 Which)
+	{
+		FBSVfxMesh Rock[2];
+		for (int32 I = 0; I < 2; ++I)
+		{
+			FBSVfxMesh Glow, Dust;
+			Glow.Stone = &Rock[I];
+			const BSEnemyFx::FView View{FVector(-400, 0, 330), 0.4f + 0.05f * static_cast<float>(I), 4.f};
+			const FBSFloorPatch Floor;
+			if (Which == 0) { BSEnemyFx::SlamCone(Glow, Floor, FVector::ZeroVector, FVector(1, 0, 0), 280.f, 50.f, 0.96f, View, Red); }
+			else if (Which == 1) { BSEnemyFx::AttackZone(Glow, FBSAttackZone::Arc(FVector::ZeroVector, FVector(1, 0, 0), 60.f, 330.f, 60.f), Floor, 0.96f, EBSLateKind::LongReap, View, Red); }
+			else if (Which == 2) { BSEnemyFx::AttackZone(Glow, FBSAttackZone::Lane(FVector::ZeroVector, FVector(1, 0, 0), -60.f, 800.f, 115.f), Floor, 0.96f, EBSLateKind::Gust, View, Red); }
+			else if (Which == 3) { BSEnemyFx::AttackZone(Glow, FBSAttackZone::Strip(FVector::ZeroVector, FVector(1, 0, 0), 0.f, 700.f, 35.f), Floor, 0.96f, EBSLateKind::PearlWire, View, Red); }
+			else
+			{
+				FBSFissure Crack = FBSFissure::Make(FBSFissureurTuning(), FVector::ZeroVector, FVector(1, 0, 0));
+				Crack.Age = 0.97f * Crack.Telegraph;
+				BSEnemyFx::Fissure(Glow, Dust, Crack, Floor, 3, View, BSEnemyFx::FFissureLook());
+			}
+		}
+		if (Rock[0].Vertices.Num() == 0 || Rock[0].Vertices.Num() != Rock[1].Vertices.Num()) { return true; }
+		double Most = 0.0;
+		for (int32 I = 0; I < Rock[0].Vertices.Num(); ++I) { Most = FMath::Max(Most, (Rock[0].Vertices[I] - Rock[1].Vertices[I]).Size()); }
+		return Most > 0.01;
+	};
+	for (int32 Which = 0; Which < 5; ++Which)
+	{
+		BSBrokenGround::UseCalm(true);
+		const bool bCalmMoves = Moves(Which);
+		BSBrokenGround::UseCalm(false);
+		BS_FALSE("effets réduits : aucune dalle ne tremble", bCalmMoves);
+		BS_TRUE("sinon elles tremblent juste avant le coup", Moves(Which));
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSConeCameraTest, "BestSlayer.Enemies.Fx.LeConeSeRegleSurLaCamera")
+{
+	const auto Top = [](double Away)
+	{
+		FBSVfxMesh Cone;
+		const BSEnemyFx::FView View{FVector(-Away, 0, 330), 0.f, 4.f};
+		BSEnemyFx::SlamCone(Cone, FBSFloorPatch(), FVector::ZeroVector, FVector(1, 0, 0), 280.f, 50.f, 0.9f, View, FLinearColor(1.f, 0.f, 0.f));
+		double Z = 0.0;
+		for (const FVector& V : Cone.Vertices) { Z = FMath::Max(Z, V.Z); }
+		return Z;
+	};
+	BS_TRUE("vues de loin, ses dalles se dressent davantage", Top(1500.0) > 1.3 * Top(300.0));
 	BS_PASS;
 }
 
@@ -579,7 +665,8 @@ BS_TEST(FBSFissureSlabsTest, "BestSlayer.Enemies.Fx.FissureLiftsSlabsWithoutBran
 	BS_TRUE("elles sortent du sol", Top > 5.f);
 	BS_FALSE("faces tournées vers l'extérieur", bInward);
 	// Aucune branche : pendant l'annonce, rien ne brille entre l'axe et les bords au ras du sol
-	FBSVfxMesh Glow, Dust;
+	FBSVfxMesh Glow, Dust, Rim;
+	Glow.Stone = &Rim;
 	BSEnemyFx::Fissure(Glow, Dust, Zone, Floor, 5, BSEnemyFx::FView(), Look);
 	bool bBranch = false;
 	for (const FVector& V : Glow.Vertices)
@@ -588,6 +675,13 @@ BS_TEST(FBSFissureSlabsTest, "BestSlayer.Enemies.Fx.FissureLiftsSlabsWithoutBran
 		bBranch |= Off > 0.5 && Off < 0.9 && V.X > Zone.Origin.X + 10.0 && V.X < Zone.Origin.X + Zone.LengthCm - 10.0;
 	}
 	BS_FALSE("aucun rameau lumineux au sol", bBranch);
+	float Inner = 1.0e6f;
+	for (const FVector& V : Rim.Vertices)
+	{
+		if (V.X > Zone.Origin.X + 90.0 && V.X < Zone.Origin.X + Zone.LengthCm - 90.0) { Inner = FMath::Min(Inner, static_cast<float>(FMath::Abs(V.Y)) / Zone.HalfWidthCm); }
+	}
+	BS_TRUE("les dalles cassées restent au bord du couloir", Rim.Vertices.Num() > 0 && Inner < 1.f);
+	std::printf("  mesure : liseré de la fissure, au plus près de l'axe %.2f demi-largeur\n", Inner);
 	Zone.Age = Zone.Telegraph + Zone.Rush + 0.1f;
 	BS_TRUE("dressées après le front", BSEnemyFx::SlabUp(Zone, 0.5f, Look) > 0.95f);
 	Glow.Vertices.Reset();

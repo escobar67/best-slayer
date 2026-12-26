@@ -101,15 +101,15 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 ### Boss : on suit Godot, sauf D-12
 
 - **D-12. Armure à paliers : Contremaître final seulement.** Elle vient de J-02 ; dans Godot, elle est inactive pour la même raison que le minuteur. Ni le Recycleur ni la Mère-Crachat n'ont ce bloc dans les données. Le Recycleur a déjà beaucoup de PV.
-- **D-13. Boss final au hasard : Contremaître ou Mère-Crachat.** Le Recycleur reste le final nommé du mode `complete` (20 vagues). Son absence de `final_boss_pool` est voulue.
-- **D-14. Astrarique : pas dans les parties normales.** Il reste dans la Cour des Astres morts, l'Entraînement et le choix explicite. Avec 850 PV, il n'est pas calibré pour finir une partie.
+- ~~**D-13. Boss final au hasard : Contremaître ou Mère-Crachat.** Le Recycleur reste le final nommé du mode `complete` (20 vagues). Son absence de `final_boss_pool` est voulue.~~ Remplacée par Q-25.
+- ~~**D-14. Astrarique : pas dans les parties normales.** Il reste dans la Cour des Astres morts, l'Entraînement et le choix explicite. Avec 850 PV, il n'est pas calibré pour finir une partie.~~ Remplacée par Q-25.
 - **D-15. Gorgée de la Mère-Crachat : nombre d'orbes arrondi au supérieur** (4 flaques = 2 orbes, de 1 à 4). Le GDD dit « 1 par tranche de 3 » ; les deux donnent 2 orbes pour 6 flaques.
 - **D-16. Ondes de la Fonte du Recycleur : pas de type « feu ».** Godot ne le donne qu'aux broyeurs du bord. Les effets restent orange.
-- **D-17. Durée des entrées : `intro_time` de chaque boss.** La durée imposée par la partie courte ne vaut que pour la porte du Contremaître et ne coupe jamais une apparition.
+- **D-17. Durée des entrées : `intro_time` de chaque boss.** La durée imposée par la partie courte ne vaut que pour la porte du Contremaître et ne coupe jamais une apparition. Complétée par Q-26 : entrée plus courte pour un boss déjà vu.
 
 ### Héros, objets et combat : on suit Godot
 
-- **D-18. Pas de mémoire d'entrée pour la compétence et l'ultime.** Le GDD (F7) la limite au saut et au dash ; Godot l'ajoute au clic. À revoir seulement si une touche paraît perdue en jeu.
+- ~~**D-18. Pas de mémoire d'entrée pour la compétence et l'ultime.** Le GDD (F7) la limite au saut et au dash ; Godot l'ajoute au clic. À revoir seulement si une touche paraît perdue en jeu.~~ Remplacée par Q-03.
 - **D-19. Aller-retour de Demain-9 : plancher de recharge de 1,4 s gardé.** Il annule souvent la remise du retour marqué, et c'est voulu : sans lui, la boucle est infinie (audit du 05/12).
 - **D-20. Coup entièrement absorbé par un bouclier : c'est un coup reçu.** Son et éclair joués, garde de Brèche remplie. La jauge d'ultime ne compte que les dégâts passés. Côté code, tester `bLanded`, jamais `Taken > 0`.
 - **D-21. Gant de Surcharge : la percée et l'Estoc ne le chargent pas, le Bélier oui.**
@@ -122,7 +122,7 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **D-30. Relance : R au clavier, Y à la manette. Fiche du héros : Tab ou Vue, tenue.**
 - **D-31. Une carte montre le gain réel, une seule fois.** Quand chaque bonus chiffré du texte a sa ligne « avant → après », les phrases qui ne font que l'annoncer se taisent : « +30 % » à côté d'un gain réel de 27 % avait l'air faux. Un effet spécial garde toujours son texte.
 - **D-32. En combat, la rangée d'objets portés s'efface.** Elle revient 4 s à chaque gain et reste affichée au calme. La fiche montre tout, à tout moment. Godot l'affiche en permanence.
-- **D-33. Vie des héros et des coéquipiers : vert au-dessus de 60 %, ivoire au milieu, rouge sous 30 %** (seuils de `hud.json`), sur le HUD, la pause et la fiche.
+- ~~**D-33. Vie des héros et des coéquipiers : vert au-dessus de 60 %, ivoire au milieu, rouge sous 30 %** (seuils de `hud.json`), sur le HUD, la pause et la fiche.~~ Remplacée par Q-44.
 - **D-34. Pause d'une longue partie : une liste à parcourir.** Tant que tous les effets tiennent en clair, rien ne change ; sinon objets, augments, transformations et mutateurs deviennent des cases nommées, et l'effet entier de la case choisie s'écrit dessous (souris, molette, clavier, manette). Godot coupe la liste.
 - **D-35. La pause écrit les stats comme la fiche du héros** : mêmes libellés, mêmes valeurs, prises au même endroit. Les pourcentages de Godot (« +24 % ») disparaissent de la pause.
 - **D-36. Réaffectation des touches : une page de deux colonnes, sans défilement**, clavier et manette côte à côte. Avant un échange, l'écran dit ce que chaque action recevra (« Saut prendra E. Ultime prendra J. ») ; « Remplacer » au lieu d'« Échanger » quand une action y perd sa touche, et sa case passe au rouge. Tab ou Y rend sa touche d'origine à une seule case (absent de Godot).
@@ -148,7 +148,7 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 
 ### Partie, son et PvP
 
-- **D-23. Équilibrage : aucune valeur ne change sans vraie partie.** Le pilote automatique gagne en étant remis en vie 31 à 37 fois, donc ses victoires ne prouvent rien. Les PV ennemis ne baissent pas : Juan David trouve le jeu trop facile.
+- **D-23. ~~Équilibrage : aucune valeur ne change sans vraie partie.~~ (remplacé par Q-01)** Le pilote automatique gagne en étant remis en vie 31 à 37 fois, donc ses victoires ne prouvent rien. Les PV ennemis ne baissent pas : Juan David trouve le jeu trop facile.
 - **D-24. Chrono arrêté à la mort du boss final.**
 - **D-25. Son : on suit le code Godot, pas le GDD** (volume ±1 dB ; à la limite globale, on coupe la voix la moins importante, puis la plus ancienne, jamais une priorité 1).
 - **D-26. Convoi : solo seulement**, avec les règles du 03/12. En coop, il n'apparaît pas.
@@ -195,7 +195,7 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **A-30. La « Nuit Néon » assombrit aussi le ciel de la Cour** et ses lumières d'appoint (`BSMatchNight`, repérés par étiquette).
 - **A-31. Un grand repère par côté de la Cour** : rosace à l'ouest, astronome colossal au sud, astrolabe au nord, porte de forge à l'est. Tentures propres à chaque façade : festons à l'ouest, bannières au sud, les deux à l'est. Décor seul, aucune collision.
 - **A-32. Braseros sans ombre portée**, comme Godot (`brazier_shadows` dans `arena_render_cour.json`).
-- **A-33. Contre-lumière des personnages à 7 lux la nuit** dans la Cour et l'observatoire (2 en commun, 12 à la Fonderie, dont le sol est plus noir) ; de jour, valeur commune. À juger en jeu.
+- ~~**A-33. Contre-lumière des personnages à 7 lux la nuit** dans la Cour et l'observatoire (2 en commun, 12 à la Fonderie, dont le sol est plus noir) ; de jour, valeur commune. À juger en jeu.~~ Remplacée par Q-53.
 - **A-34. Sol de jour : grandes plages usées et coulées de pluie**, dont le bord suit les dalles. Jamais de tache ronde, qui passerait pour une zone de danger.
 
 ### Hub et forge
@@ -213,7 +213,7 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **HF-12. Allée de six vasques et filets de bronze** du départ à la Porte, qui s'ouvre sur une nuit étoilée : la cour vide manquait d'un axe.
 - **HF-13. Le panneau « Maîtrise » de Godot est dans la stèle des Records** (onglet Progression) : objectifs en cours du profil, titre porté et son bouton, trois derniers déblocages. L'onglet Statistiques garde les totaux et le tableau par héros ; ses défaites ne comptent pas les abandons, affichés à part.
 - **HF-14. Prix hors de portée écrits en rouille sur la ligne** (icône et montant manquant), pour ne plus ouvrir chaque fiche.
-- **HF-15. Feux du hub vivants** : langues et braises redessinées à chaque image, foyer de forge près de l'établi. Pas de crépitement : aucun son de feu dans le jeu.
+- **HF-15. Feux du hub vivants** : langues et braises redessinées à chaque image, foyer de forge près de l'établi. ~~Pas de crépitement : aucun son de feu dans le jeu.~~ (remplacé par les feux sonores des lieux, `audio_cues.json > audio_overlay > places`)
 - **HF-16. Le hub joue l'ambiance de la Cour des Astres**, quelle que soit l'arène chargée dessous.
 - **HF-17. Le hub a sa propre nuit** (lune, ciel étoilé, brume, exposition), posée par `ABSHubNight` d'après `hub.gd` : celle de la carte chargée dessous est éteinte. Valeurs dans `BSHubNightLook.h`.
 - **HF-18. Rien ne se vend si rien ne change** : une ligne fermée (arme au rang maximal, mutation trop tôt) montre un cadenas et la raison, sans prix ; un renfort sans effet est refusé. Godot l'encaissait : écart voulu.
@@ -258,7 +258,7 @@ Base : `src/core` de Godot. Le fichier `profile.json` garde le même format et l
 - **S-07. Échap, F11 et Menu (manette) ne se remappent pas** ; les menus gardent des touches fixes. Le bouton B reste un second dash tant qu'aucune action ne le prend.
 - **S-08. Réglages Godot non repris** : style de rendu, MSAA, style d'interface. Ils n'ont pas de sens dans Unreal.
 - **S-09. Quitter une partie en cours compte un abandon ; fermer le jeu ou planter aussi.** Un boss final déjà vaincu compte une victoire, même si on quitte pendant sa chute.
-- **S-10. Seules les parties complètes comptent dans le profil.** Ni la partie courte, ni le hub, ni le pilote automatique.
+- **S-10. ~~Seules les parties complètes comptent dans le profil.~~** (remplacé par Q-34) La partie courte compte aussi : gains et statistiques. Son temps ne bat jamais celui d'une partie complète, chaque longueur tient son propre record. Ni le hub, ni le pilote automatique ne comptent.
 - **S-11. Une partie compte dès sa préparation**, comme dans Godot : la quitter avant la première vague est un abandon.
 - **S-12. Fichier tenu par un autre programme : jamais réécrit.** Le jeu réessaie 0,15 s, ouvre la copie de secours en lecture seule et le dit, puis reprend le vrai fichier dès qu'il est libre. Godot le prenait pour un fichier abîmé.
 - **S-13. Mise à jour qui ajoute une action : les touches choisies ne bougent pas.** La nouvelle action prend la touche libérée, sinon aucune.
@@ -275,7 +275,7 @@ Base : `src/core` de Godot. Le fichier `profile.json` garde le même format et l
 - **S-24. Stick partiellement remappé : les sens restés sur le stick gardent leur progressivité** (marche lente, visée fine). Dans Godot aussi, chaque sens est lu à part.
 - **S-25. La molette ne sert pas aux actions qui se tiennent** (se déplacer, tourner la caméra, fiche, relance). Un échange qui l'y mettrait laisse la case vide et le dit.
 - **S-26. Viseur, arrêt sur image et taille des chiffres ont leur ligne et leur effet**, comme Godot. Le viseur existe dans la partie complète et à l'Entraînement, pas dans la partie courte, amenée à disparaître.
-- **S-27. Trois réglages de Godot abandonnés sous Unreal**, gardés dans le fichier mais sans ligne. *Échelle d'interface* : « Taille du HUD » suffit, les menus suivent la hauteur de l'écran. *Plafond de dégâts* : essai de comparaison, éteint par défaut. *Langue* : tous les textes d'Unreal sont en français ; la ligne reviendra avec la traduction.
+- **S-27. Trois réglages de Godot abandonnés sous Unreal**, gardés dans le fichier mais sans ligne. *Échelle d'interface* : « Taille du HUD » suffit, les menus suivent la hauteur de l'écran. *Plafond de dégâts* : essai de comparaison, éteint par défaut. ~~*Langue* : tous les textes d'Unreal sont en français ; la ligne reviendra avec la traduction.~~ (remplacé par Q-52)
 - **S-28. Les parties jouées sous Unreal avant la sauvegarde ne sont pas reprises.** L'ancien compteur ne gardait ni mode, ni héros, ni date : l'importer aurait faussé records et maîtrise. Le profil Godot, lui, est repris en entier.
 - **S-29. L'écran de fin montre la maîtrise gagnée** (points, objectifs, rang, déblocages) après une partie complète. La partie courte et l'Entraînement ne comptent pas.
 - **S-30. Une partie suspendue d'une ancienne version ne compte pas comme un abandon.** L'accueil la montre grisée et dit pourquoi ; la partie suivante l'efface sans confirmation. Godot la comptait comme une défaite. Un fichier abîmé reste un abandon, annoncé lui aussi avant tout appui.
@@ -291,7 +291,7 @@ Base : `src/core` de Godot. Le fichier `profile.json` garde le même format et l
 - **F-08. Un feu ne brûle jamais devant une chaudière** (cuves ou presse à la place) et des bannières gris-bleu marquent la porte du boss : aucune couleur réservée sur les toiles.
 - **F-09. Reflets directs de la lune presque coupés, à 4 %** (`moon_specular_scale`) : le satiné vient du ciel et des feux, et chaque dalle a son dévers et son poli, donc les reflets se cassent d'une dalle à l'autre : pleins et uniformes, ils blanchissaient le sol satiné à contre-jour et noyaient ennemis et télégraphes.
 - **F-10. Une lampe sur quatre environ est morte** (voûtes effondrées et une machine par côté) et les feux n'ont pas la même taille : le rythme des arcades se casse. L'appoint froid évite le noir.
-- **F-11. L'appoint froid de la cour porte ombre**, contre le mur qui cache la lune : sans lui, ni ombre ni jambes lisibles au pied du mur. La contre-lumière des personnages passe de 2 à 9 lux à la Fonderie seulement (`arena_render.json > character_fill_lux`) ; les autres arènes gardent la valeur commune.
+- **F-11. L'appoint froid de la cour porte ombre**, contre le mur qui cache la lune : sans lui, ni ombre ni jambes lisibles au pied du mur. ~~La contre-lumière des personnages passe de 2 à 9 lux à la Fonderie seulement (`arena_render.json > character_fill_lux`) ; les autres arènes gardent la valeur commune.~~ (remplacé par Q-53)
 - **F-13. Lune à l'est (75°) dans Unreal, au lieu de 35° dans Godot** (`moon_yaw_deg`) : les ombres tombent de côté et ancrent héros et ennemis quand la caméra regarde le nord ou le sud. Ciel peint, lumière et contre-lumière suivent. Hauteur de la lune inchangée (50°).
 - **F-14. Pierre des murs assombrie d'un quart et patinée** (coulures, mousse) : sous la lune, les arcs clairs attiraient l'œil avant les ennemis.
 - **F-15. Trois feux de forge sur huit couvent sous leurs braises** (sud, est, ouest) : les vasques du jeu restent à leur place, sans flamme ni lumière. Un brasero devant chaque machine faisait vitrine. Haut-fourneau et porte gardent les leurs.
@@ -330,7 +330,7 @@ Tranché le 2026-12-23 par le fil « Finir le héros vers Unreal ». Code dans `
 - **H-04. L'arrivée se passe avec l'attaque ou le dash**, comme Godot. Un appui trop tôt est oublié : le clic du menu ne passe pas l'arrivée.
 - **H-05. Après une mort, le joueur retrouve la hauteur de son regard**, en douceur, sans jamais lutter contre sa souris ; la direction, elle, reste celle choisie par la partie (vers le boss ou le centre). Le plan de mort du volant laissait la caméra plongeante.
 - **H-06. Poses calculées en direct**, pas de clip cuit : mêmes données, et le fondu part toujours de la pose affichée.
-- **H-07. Cape du Fantassin : simulation prête, endormie.** Le modèle en jeu n'a pas d'os de cape, dans Godot non plus. Seul le bras tenu sous la cape agit.
+- ~~**H-07. Cape du Fantassin : simulation prête, endormie.** Le modèle en jeu n'a pas d'os de cape, dans Godot non plus. Seul le bras tenu sous la cape agit.~~ Remplacée par Q-14.
 - **H-08. Bots : le motif de Godot, sans rien de plus.** C'est un outil d'essai ; l'équilibrage ne s'y mesure pas.
 - **H-09. Coup de lentille de l'ultime (`screen_punch`)** : pas dans ce lot, il revient au fil des effets AAA avec les autres effets d'écran.
 - **H-10. Touche gardée enfoncée pendant un menu (H39)** : elle ne compte plus à la reprise, il faut la relâcher puis la presser. Vaut pour toutes les actions du héros.
@@ -380,7 +380,7 @@ Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants
 - **FX-01. Images fantômes du dash : éteintes.** Juan David les a retirées de Godot le 14/12. Rien n'est porté, pas même en réserve.
 - **FX-02. Aucun anneau dessiné.** Les anneaux des planches Godot deviennent une déformation de l'air, sans trait ni aplat au sol.
 - **FX-03. Occultation : le héros se voit à travers l'obstacle, le décor ne se perce pas.** Godot faisait les deux ; percer le décor clignotait dans la foule.
-- **FX-04. Lumière clé et liseré du héros : portés mais éteints**, comme dans les données Godot. Seules les lames et les gemmes éclairent.
+- ~~**FX-04. Lumière clé et liseré du héros : portés mais éteints**, comme dans les données Godot. Seules les lames et les gemmes éclairent.~~ Remplacée par Q-53.
 - **FX-05. Zone de danger : la limite est exacte, tout ce qui déborde est de la lumière.** Bord rongé, jamais un trait parfait. Une zone annulée s'efface sans éclat : l'éclat veut dire « le coup est parti ».
 - **FX-06. Les objets quittent les couleurs de danger.** Turquoise pour l'onde du héros, acier pour la lame, fer mat pour la garde, ivoire pour le soin. Le second souffle n'est plus doré : l'or reste aux récompenses.
 - **FX-07. États vitaux du héros : toujours montrés** (garde brisée, garde prête, second souffle), même quand la foule d'effets allège le reste.
@@ -537,8 +537,8 @@ Tranché le 2026-12-23 par le fil « Porter la fin du PvP vers Unreal ». Code d
 - **V-35. Bots moins mécaniques en duel.** Ils esquivent de côté environ 4 coups annoncés sur 10 (héros adverse ou boss), et frappent un héros par séries de 3 à 6 avant un souffle où ils tournent autour de lui. Contre les monstres, rien ne change. Écart volontaire avec Godot ; réglages dans `FBSPvpBotConfig`, clés `bots.duel` prévues.
 - **V-36. Le brouillard gêne aussi les bots.** Dans leur moitié embrumée, ils frappent deux fois moins souvent et n'esquivent presque plus. Dans Godot, cet envoi ne leur faisait rien : le joueur payait pour rien.
 - **V-37. Un coup annulé se voit.** Dash, ultime ou protection au retour : la même gerbe grise que le coup plafonné. Les éclats du retour durent exactement le temps de la protection.
-- **V-38. Trois phrases de `fr.po` sont corrigées à la lecture** (`BSPvpText::Complete`) : « Votre équipe » partout, « Envoi dans leur moitié : Meute ». Sans effet dès que le fichier sera repris (V-17).
-- **V-39. « Votre Fanal est attaqué »** s'affiche au centre avec le son de danger, au plus toutes les 10 s, quand un héros adverse le frappe. Le bruit du coup ne porte pas jusqu'à la fosse.
+- ~~**V-38. Trois phrases de `fr.po` sont corrigées à la lecture** (`BSPvpText::Complete`) : « Votre équipe » partout, « Envoi dans leur moitié : Meute ». Sans effet dès que le fichier sera repris (V-17).~~ Remplacée par Q-51.
+- **V-39. « Votre Fanal est attaqué »** s'affiche au centre avec le son de danger, au plus toutes les 10 s, quand un héros adverse le frappe. Le bruit du coup ne porte pas jusqu'à la fosse. Texte actuel : « Ton Fanal est attaqué » (Q-51).
 - **V-40. La fin du Débordement joue la musique de victoire ou de défaite**, silence à égalité, et le boss figé se tait. Godot laissait courir la musique de combat.
 - **V-41. Bande de cartes d'un tiers moins haute**, cartes non choisies plus transparentes : le héros et le sol restent visibles pendant le choix, puisque la partie continue.
 - **V-42. Chaque coup sur le Fanal répond.** Au-delà de 3 coups par seconde, les dégâts restent nuls (F-P10), mais la pierre fait une gerbe grise et un choc sourd. Dans Godot, ces coups étaient muets.
@@ -557,7 +557,7 @@ Tranché le 2026-12-23 par le fil « Porter la fin du PvP vers Unreal ». Code d
 - **V-55. Contour d'équipe autour des autres héros** (U62) : trait fin d'acier pour l'allié, trait épais rose clair pour l'adversaire (`enemy_tint`, voir V-64). L'épaisseur suffit à les distinguer sans la couleur. Jamais à travers un mur : voir un adversaire caché changerait le duel. Sous la Brume, il n'en reste qu'un quart : l'adversaire l'a payée pour vous aveugler. Votre héros garde son propre contour. À terre, un héros perd le sien jusqu'à son retour : il n'est plus une menace.
 - **V-56. Une mise à terre revient à l'auteur du coup fatal, et à lui seul** (E60), comme Godot : pas au dernier héros qui a visé la victime. Achevée par un monstre, elle ne rapporte à personne.
 - **V-57. Brèche ouverte, le duel vaut à toute portée** (H61) : plus de limite à 14 m, un tir lointain compte comme un coup d'épée.
-- **V-58. Tous les textes du Débordement vouvoient le joueur**, comme le reste du jeu. Une flèche au bout de « Votre Fanal est attaqué » pointe vers lui (U65).
+- **V-58. ~~Tous les textes du Débordement vouvoient le joueur~~ (remplacé par Q-51)**, comme le reste du jeu. Une flèche au bout de « Votre Fanal est attaqué » pointe vers lui (U65).
 - **V-59. Le mini-boss envoyé arrive dans une colonne de nuit** (V60), bordée de deux filets fins à la couleur de l'envoyeur (ambre brûlé, V-43, ou acier), sous son signe (losange adverse, écusson allié). Peu de lumière autour : le feu reste aux explosions.
 - **V-60. L'écran de fin est une scène devant VOTRE Fanal** (U64). Victoire : vos deux héros face à vous, flamme haute, lumière chaude. Défaite : flamme soufflée (tour tombée si elle l'est), les deux adversaires la regardent, de dos, vos héros à terre. Égalité : les deux camps se font face, de profil, lumière basse. Signe d'équipe et nom au-dessus de chacun. La scène paraît sans un mot (0,6 s), puis le titre et les noms ; à 2,2 s le tableau entre et l'image s'élargit pour garder les héros et la tour entiers, flèche comprise ; tout appui le fait venir plus tôt, sans rien choisir. Un stick encore penché depuis le combat ne compte pas : il doit d'abord revenir au neutre. Mouvements réduits : image déjà redressée, fixe. Après une victoire serrée, la flamme remonte sous vos yeux. Défaite au temps : la tour reste debout mais éteinte, alors qu'il lui reste des PV ; le tableau garde le vrai chiffre. Les vainqueurs font leur geste l'un après l'autre, chez moi comme chez l'adversaire ; les braises retombent de la tour abattue. Fanal abattu : l'écran attend la fin de sa chute, ralenti compris (environ 3 s) ; sinon 2 s, comme Godot. Réglages : `BestSlayer/Data/pvp_fin.json`.
 - **V-61. La forge s'ouvre partout dans sa moitié, dans un étal étroit contre le bord droit, sans que la partie s'arrête** (GDD D5, jamais codé dans Godot). L'arène, la vie, le Fanal et ses alertes restent visibles : l'écran plein du solo cachait le combat, et une bande au bas de l'écran aurait caché les pieds du héros et les zones de danger. Trois pages au plus : l'arme, ses mutations, l'enchantement de l'objet le plus rare qui n'en a pas (le choix de l'objet, possible en solo, prendrait trop de temps en combat). Le HUD montre « Forge », sa touche et la bourse dès que quelque chose est à votre portée ; le repère passe au gris quand la forge est fermée. Un coup reçu ferme l'étal, même arrêté par la garde de Brèche (pas les dégâts continus), et il faut 1,5 s de calme pour la rouvrir : forger est un pari, pas un refuge. Hors de sa moitié, une phrase dit pourquoi elle reste fermée. Elle rouvre là où l'on en était. Molette ou haut et bas pour choisir, gauche et droite pour changer de page ; Interagir tenu forge ; bref, il ferme au clavier comme en solo, et passe à la carte suivante à la manette, sans quitter les sticks ; le stick droit reste à la caméra, et B esquive en fermant l'étal, Start le ferme sans esquiver. Un achat se voit de tous : gerbe d'étincelles sur l'arme. Pas d'étal à rejoindre : le terrain n'en a pas, et la traversée se paierait deux fois. Réglages : `Data/pvp_forge.json`.
@@ -578,12 +578,12 @@ Tranché le 2026-12-23 par le fil « Porter la fin du PvP vers Unreal ». Code d
 Tranché le 2026-12-22 et le 2026-12-23 par le fil « Porter le réseau et la coop vers Unreal ». Référence : `src/net`, ADR-0015 et ADR-0016.
 
 - **N-01. Liaison UDP maison** (`FBSNetUdpLink`, port 24680), pas la réplication d'Unreal ni ENet. Chaque joueur garde son propre monde, la liaison survit aux chargements et tout se teste sans moteur. Pas de chiffrement, comme dans Godot. Un relais Steam ou EOS pourra remplacer la prise derrière `IBSNetTransport`.
-- **N-02. Protocole du jeu Unreal : 106.** Il monte à chaque changement de message. Le jeu Unreal et le jeu Godot (protocoles 1 à 6) ne se parlent pas. Contenu différent : connexion refusée, avec la phrase qui dit pourquoi.
+- **N-02. Protocole du jeu Unreal : ~~106~~ 116 le 26/12/2026.** Il monte à chaque changement de message. Le jeu Unreal et le jeu Godot (protocoles 1 à 6) ne se parlent pas. Contenu différent : connexion refusée, avec la phrase qui dit pourquoi.
 - **N-03. L'hôte décide de tout.** Un invité n'envoie que ses commandes et ses choix. Emplacement, dégâts et gains lui viennent de l'hôte.
 - **N-04. Le héros d'un invité joue son vrai kit chez lui**, sans attendre l'hôte. Position, PV et jauge suivent l'hôte ; enchaînement et préparation de l'ultime ne sont pas corrigés : ses gestes touchent aussi chez lui (N-34), l'enchaînement reste donc d'accord.
 - **N-05. Pas de pause, de gel ni de ralenti** tant qu'un invité est là. L'hôte resté seul retrouve la pause.
 - **N-06. Règles de coop de Godot pour tout le monde, hôte compris** : relève par un allié ou retour après un délai, défaite quand tous sont à terre. Vagues, événements et boss suivent le nombre de joueurs présents (`arena_waves.json`, `bosses.json > coop`).
-- **N-07. Le nombre de joueurs d'un boss est lu à son apparition.** Un départ en plein combat ne change pas ses PV, comme dans Godot.
+- ~~**N-07. Le nombre de joueurs d'un boss est lu à son apparition.** Un départ en plein combat ne change pas ses PV, comme dans Godot.~~ Remplacée par Q-39.
 - **N-08. Marchand, autel, coffres et portail : chaque joueur**, aux mêmes règles. L'hôte vérifie portée, prix et bourse. Forge en partie : N-40.
 - **N-09. L'offre d'un boss va à chaque joueur.** Chacun choisit la sienne, sans arrêter les autres. Un joueur coupé à cet instant trouve la sienne à son retour.
 - **N-10. Chacun voit ses propres dégâts et son butin**, plus le butin partagé.
@@ -670,5 +670,118 @@ Tranché le 2026-12-24 par le fil « Réécrire Best Slayer sous Unreal », à p
 - **G-08. L'XP d'un ennemi est arrondie avant le multiplicateur d'Élite** (E82), comme Godot.
 - **G-09. Fin de vague par un allié : 40 % de la secousse, sans arrêt sur image** (E89).
 - **G-10. L'Astrarique fermée le dit dans sa barre de vie** (B34) : voile violet, hachures, « PROTÉGÉE · DÉGÂTS ×0,1 », puis « OUVERTE ! FRAPPE ». Le mot sous la jauge de déséquilibre disparaît.
-- **G-11. La musique de combat a trois couches** (S08), au-delà de Godot qui joue une piste unique. Les dix thèmes CC0 sont séparés en fond, batterie et brillance ; réunies, elles redonnent la piste d'origine. La batterie et la brillance montent en continu avec le combat ; la vague la plus calme reste plus vive que la pause, l'entrée d'un boss coupe la batterie. Réglages : `audio_cues.json > audio_overlay > music_score`, à la place des seuils d'`audio.json`, que Godot n'a jamais fait entendre. Retour en arrière thème par thème : supprimer ses trois fichiers de `unreal/BestSlayer/Audio/music/`.
+- **G-11. La musique de combat a trois couches** (S08), au-delà de Godot qui joue une piste unique. ~~Les dix thèmes CC0 sont séparés en fond, batterie et brillance ; réunies, elles redonnent la piste d'origine.~~ (remplacé par Q-62) La batterie et la brillance montent en continu avec le combat ; la vague la plus calme reste plus vive que la pause, l'entrée d'un boss coupe la batterie. Réglages : `audio_cues.json > audio_overlay > music_score`, à la place des seuils d'`audio.json`, que Godot n'a jamais fait entendre. Retour en arrière thème par thème : supprimer ses trois fichiers de `unreal/BestSlayer/Audio/music/`.
 - **G-12. Les matières de combat sont préparées au lancement de la carte** (R05), derrière l'accueil ou l'entrée du héros. Toute nouvelle matière posée en combat s'ajoute à `presentation.json > warmup`.
+
+## 11. Passe de qualité sans PC (24 au 26/12/2026)
+
+Rien ici n'a été vu en jeu : mesures, calculs et aperçus du cloud seulement. Sauf mention, les fichiers sont dans `unreal/BestSlayer/Data/` ; `reglages/` s'ajoute par-dessus les données de Godot, et `-BSSansReglages` le coupe.
+
+### Règle générale
+- **Q-01. Unreal a ses propres réglages, sans toucher Godot.** La copie fidèle était finie ; le jeu devait gagner en qualité sans perdre sa référence. Remplace D-23. `reglages/README.md`.
+- **Q-02. « Ton tueur » est retiré à la demande du créateur** ; ne pas le reproposer.
+
+### Commandes et caméra
+- **Q-03. Le dernier appui reste en mémoire 11 ticks (0,18 s), compétence et ultime compris.** Assez pour couvrir une réception, trop court pour jouer un geste oublié. Remplace D-18. `reglages/hero_controller.json > input`.
+- **Q-04. Une charge relâchée trop tôt donne le coup suivant du combo.** Un clic un peu long ne perd plus son tour. Même fichier.
+- **Q-05. Un pas vers la cible, arrêté à 0,9 m**, devant un mur, un vide ou une zone qui blesse. Pas pour la Sévère, qui se bat de loin. `hero_controller.json > aim`.
+- **Q-06. Frappe au rebond** : recliquer 2 à 9 ticks après l'impact chauffe l'arme, trois crans au plus, puis le finisher devient la Trempe. Facultatif : marteler marche comme avant. `hero_controller.json > rebound`.
+- **Q-07. Verrouiller une cible : A en AZERTY, R3 à la manette.** Le verrou tourne le regard, jamais le tir contre un joueur. Son repère est une pince de forge ivoire, sans couleur réservée. `hero_controller.json > lock`.
+- **Q-08. À la manette, les envois du Débordement passent sur L3 tenu.** R3 sert au verrou, comme ailleurs. Une touche déjà choisie par le joueur est gardée.
+- **Q-09. Face à un géant, la caméra recule, puis descend, puis élargit le champ en dernier**, car le champ déforme (option « Cadrer les géants »). Un corps collé à l'objectif s'efface de cette vue seulement.
+
+### Coups et corps
+- **Q-10. Le coup fort garde tout son arrêt ; les coups légers se partagent 90 ms par seconde**, 290 au total, contre les saccades. La cible recule de 7 cm et la secousse suit l'axe du coup. `reglages/feedback.json > hitstop_tiers`.
+- **Q-11. Un coup reçu allume le point touché, pas tout le corps** (0,015 partout, 0,03 en critique, éclat sur 90 cm). `feedback.json > rim`.
+- **Q-12. Les pieds suivent la vitesse réelle et le corps plie par la colonne.** C'est la seule façon de ne pas glisser. `animation.json > body_motion`.
+- **Q-13. L'annonce d'un coup monte le long de l'arme** et atteint la pointe quand il part : on lit ce qui frappe et quand. `animation.json > strike_glow`.
+- **Q-14. Cape du Fantassin, pans de Sévère et voile de Demain-9 simulés.** Rien pour Brèche, dont la tunique est une plaque, ni pour la foule, trop chère. Remplace H-07. `etoffes.json`.
+
+### Ennemis
+- **Q-15. Un ennemi touché sursaute 0,16 s, ou 0,42 s sur un coup final.** Un coup léger ne casse jamais une attaque annoncée ; la répétition endurcit. `reglages/enemies.json > ai.hit_reaction`.
+- **Q-16. Tanks et Élites ont quatre plaques d'acier à faire tomber**, puis restent étourdis 1,5 s ou 1,1 s. On compte des plaques, pas une barre de plus.
+- **Q-17. Chaque type apprend une deuxième attaque, une nouveauté par vague** : 9 Faucheur, 11 Tank, 12 Pétard, 13 Tireur, 14 Fissureur, 16 Volant, 18 Soigneur. `enemies.json`.
+- **Q-18. Trois ennemis nouveaux retournent une habitude** : l'Arpenteur vise ton esquive, le Bourdon ton rythme, le Glaneur l'ordre de tes victimes. Vagues 3, 10 et 15, mélangées par la graine ; 3 et 6 en partie courte. Pris sur le budget de la vague : plus de variété, pas plus d'ennemis. `reglages/arena_waves.json`.
+- **Q-19. Quatre affixes d'Élite changent une règle, pas un pourcentage** : Permutant, Rémanent, Parasite, Galvanisant. Pas proposés au Champion du Débordement. `enemies.json > elite.affixes`.
+- **Q-20. Une Élite porte dans le dos les armes de Slayers tombés.** Le signe tient à la silhouette, pas à la lumière. `trophees_elite.json`.
+
+### Boss
+- **Q-21. Rester collé à un boss, ou dans son dos, n'est plus un abri.** Après 1,8 s, il répond par une riposte annoncée, une devant et une derrière pour chacun. `reglages/bosses.json > contact`.
+- **Q-22. La phase 2 ajoute une règle** : les Rigoles se rallument pour le Contremaître, l'Écho rejoue l'attaque pour l'Astrarique.
+- **Q-23. Difficile et Cauchemar rendent les boss plus pressants, pas seulement plus solides** : PV ×1,1 et ×1,15, dégâts ×1,2 et ×1,4, patience ×0,7 et ×0,35. En Cauchemar, les attaques s'enchaînent. `arena_waves.json > difficulties`.
+- **Q-24. Un seul coup de boss ne prend jamais plus de 60, 65 ou 70 % des PV max** selon la difficulté. La presse du Recycleur tuait à pleine vie.
+- **Q-25. Le boss final se tire parmi les quatre**, 95 000 à 149 000 PV selon lui (voir Q-67). L'Astrarique peut aussi venir à mi-parcours, à 65 % de ses PV. Remplace D-13 et D-14. `arena_waves.json > modes.complete`.
+- **Q-26. À l'arrivée d'un boss, les survivants fuient en laissant leur XP.** L'entrée dure 2,5 à 2,7 s s'il est déjà connu, et le regard se rend au premier geste. Complète D-17. `bosses.json > arrival_short, retreat`.
+- **Q-27. Jouer à plusieurs ouvre des bonus contre les boss, jamais des conditions** : libérer un allié, prendre en tenaille. `bosses.json > coop`.
+
+### Partie, forge et Foyer
+- **Q-28. La difficulté suit l'horloge ou les vagues, la plus avancée des deux** (1,06 min par vague), et la rage part 5 min après l'entrée du boss final, plus à 30:00. Aller vite ne vide plus l'arène, être lent n'est pas puni deux fois. `arena_waves.json > modes.complete`.
+- **Q-29. 24 mutations de geste à la forge, en paires « l'une ou l'autre », deux par partie.** Chacune change un geste, pas un chiffre. `reglages/forge.json`.
+- **Q-30. Le Brasier brûle une carte contre un geste ; la Dette efface un coup mortel contre 12 % de PV max.** Cendre et poussière servent enfin à quelque chose. `forge.json > burn, debt`.
+- **Q-31. L'or paie des relances de cartes, 50 puis ×1,2 à chaque fois (voir Q-77).** Il en restait toujours trop. `forge.json > reroll`.
+- **Q-32. 12 cartes croisées, proposées seulement si le joueur a déjà les deux familles.** `reglages/loot_items.json`.
+- **Q-33. Un objet n'arrête pas deux fois un ennemi en 2 s**, et les dashs offensifs ont leur propre délai. Sinon, dasher en boucle battait le combo.
+- **Q-34. Le Foyer : ce qui te tue donne une braise de sa couleur.** 72 paliers, trois au plus par partie, aucune puissance brute. Les braises suivent les vagues terminées, sinon mourir exprès payait ; une graine rejouée paie moitié moins. La partie courte en donne aussi et compte au profil, avec son record à elle : l'ancien record reste à la partie complète (S-10). `foyer.json`.
+- **Q-35. Banc d'épreuve : huit épreuves choisies par le joueur**, qui changent des règles. Au salon, l'hôte coche et chacun gagne ses poinçons. `reglages/mutators.json`.
+- **Q-36. Après trois défaites, la première offre contient une carte de survie.** `foyer.json > secours`.
+- **Q-37. Le K.O. nomme le tueur et dit comment le battre.** La leçon revient au chargement et avant la vague où il ressort.
+- **Q-38. En coop, un joueur à terre garde 50 % de l'XP ramassée par les autres** : il ne décroche pas. `reglages/progression.json`.
+- **Q-39. Les PV du boss se recalent si un joueur part ou revient**, à la même part de barre. Remplace N-07. `bosses.json > coop`.
+- **Q-40. Pas de suspension en coop** : la sauvegarde vit chez l'hôte, et des gains pourraient compter deux fois.
+
+- **Q-65. L'arène se transforme après chaque boss** (choix de Juan David, 2026-12-26). Chaque boss vaincu en milieu de partie laisse son piège jusqu'à la fin :
+  marteaux du Contremaître, fosses de la Mère-Crachat, pylônes de l'Astrarique. Places tirées de la graine, sans toucher aux autres tirages. Les pièges ne frappent
+  que pendant les combats, annoncent leurs coups, et blessent bien plus les ennemis que le héros. Un ennemi poussé dedans compte pour celui qui l'a poussé
+  et y perd 3 fois plus de vie (une Élite 1,5 fois, un boss pas plus), avec un éclat d'or et un son à part : c'est la poussée qui paie, pas l'attente ;
+  un ennemi attiré compte une fois sur deux pour le héros qu'il poursuivait. Les trois pièges ont un rythme : annonce, coup, repos. La fosse déborde 2 s puis se
+  calme, et prend au plus 16 % de la vie d'un ennemi par débordement, 48 % s'il a été poussé. Tous pièges confondus, un boss perd au plus 5 % de sa vie par combat. Attendre à côté
+  d'un piège rapporte toujours moins que combattre (test `ArenaShift.WaitingNeverBeatsFighting`). Une partie reprise retrouve les mêmes pièges aux mêmes places.
+  Valeurs : `Data/arena_mue.json` (`on: false` : l'arène ne change jamais). Écarté : changer la lumière générale (à juger d'abord sur le PC).
+
+### Débordement et réseau
+- **Q-41. Rejoindre un ami par un code court**, sans serveur ni compte. Un code Internet reste masqué, car il contient l'adresse de la maison.
+- **Q-42. 15 objets de duel sur 19 en jeu, une attaque, une défense et une spéciale par offre.** Trois sont écartés faute d'effet visible ou en double, un l'était déjà dans Godot. Chaque prise adverse affiche son nom et sa parade ; tenir Tab montre la liste. `reglages/pvp_items.json`.
+- **Q-43. Un envoi s'annonce 2 s au lieu de 0,6 s**, pour laisser le temps de se placer. Il se choisit en deux temps : trois familles, puis quatre envois au plus. `reglages/pvp.json > sends`.
+
+### Interface et textes
+- **Q-44. La vie est une lame d'acier à droite du héros**, ivoire puis rouge, jamais verte : le vert est réservé aux tirs ennemis. Remplace D-33. `UI/Hud/BSRunHudGauges.h`.
+- **Q-45. Le HUD s'efface après 4 s de calme, et une seule annonce passe à la fois**, par priorité, jamais au centre pendant un boss. `reglages/hud.json > comfort, announce_queue`.
+- **Q-46. Sept barres d'ennemis au plus**, neuf le temps d'en finir une. À 30 ennemis, plus rien ne se lisait. `hud.json > foe_bars`.
+- **Q-47. Confort** : textes de 100 à 150 %, appuyer au lieu de maintenir, sons écrits, jeu ralenti jusqu'à 80 % en solo.
+- **Q-48. Chaque écran a sa matière et son lieu** : ardoise, bois, fer, drap, cuir, un seul bouton de cuivre. Pas de papier ni de crème, choix du créateur.
+- **Q-49. Les cartes montrent l'objet au moment où il agit** : le nom et la rareté sont déjà écrits. `reglages/ui/cards/`.
+- **Q-50. Super rare devient #cc9eff** : distinct de Rare, même en vision rouge-vert, et assez loin d'Unique. `loot_items.json > rarities`.
+- **Q-51. Le jeu dit « tu » partout.** Remplace V-58 et V-38. `reglages/i18n/fr/`.
+- **Q-52. Le jeu se lit en français ou en anglais**, selon la langue de Windows, au choix dans Options, Confort. En ligne, chacun garde la sienne. Remplace la fin de S-27. `reglages/i18n/en/`.
+
+### Image
+- **Q-53. Le contour des personnages suit la caméra, et sept types sombres ont leur lampe de face.** Une lumière fixe laissait la moitié des vues à contre-jour ; le contour seul laissait les corps sombres noirs. Remplace A-33, FX-04 et la fin de F-11. `contour_personnages.json`.
+- **Q-54. Trois étages d'effets : danger, frappe, ambiance.** L'ambiance perd la moitié de sa lumière à moins de 4 m d'un danger ; un danger n'est jamais retiré. `vfx.json > hierarchy`.
+- **Q-55. Chaque boss a sa matière de près**, collée au corps. En qualité Basse, elle s'éteint. `matieres.json`.
+- **Q-56. Le sol raconte l'arène** : moule du Contremaître dans les dalles de J-12, méridienne de la Cour, « 12 » du Radôme, centre calme pour les zones de danger. La Faille violette reste dans le ciel de nuit : au sol, le violet annonce un danger.
+- **Q-57. L'image se règle sur le PC au premier lancement**, puis la finesse 3D baisse seule si la cadence chute, jamais les textes. `profils_machine.json`.
+- **Q-58. Au loin, un ennemi perd du détail à 12 puis 22 m, mais garde toutes ses images quand il frappe.** `foule_lointaine.json`.
+
+### Son et musique
+- **Q-59. Le pas sonne quand le pied se pose, et chaque héros a sa voix sans mots.** Sévère flotte : on entend sa robe. Pas de répliques parlées. `audio_cues.json > audio_overlay > bodies, voices`.
+- **Q-60. Le reste s'écarte devant une annonce : 10 dB, 3 dB pour les coups du joueur.** Une annonce qui vise le joueur ne baisse jamais. `audio_overlay > fx_push, danger`.
+- **Q-61. Chaque ennemi et chaque attaque de boss a son registre** : on sait qui frappe, et quoi, sans regarder. `audio_overlay > enemy_telegraphs`.
+- **Q-62. Entre deux vagues, la batterie s'arrête et le morceau reste clair.** Remplace le découpage de G-11. `audio_overlay > music_score`.
+- **Q-63. Un motif de sept notes, « le Rallumage », relie le hub, les boss et les fins** ; à la défaite, la dernière note manque. Chaque boss a aussi sa musique de dernière phase (`music_score > finale`).
+- **Q-64. Mode nuit et mono dans Options, Son** ; les sous-titres de sons sont proposés à la première visite.
+
+### Équilibre
+- **Q-66. Un seul banc joue les vrais kits**, coup par coup ; plus de formule à part. Entre deux héros, 1,25 au plus en moyenne de partie, 1,3 aux vagues 1, 5 et 10 ou quand dix ennemis poursuivent. `BSBalanceSimTest.cpp`, `BSKitBench.h`.
+- **Q-67. Une partie dure 13 à 25 min, le boss final 150 s (110 à 210).** Mieux vaut finir à 13 min qu'allonger les pauses, 8 s. Boss final : 95 000 à 149 000 PV (corrige Q-25). `arena_waves.json > modes.complete`.
+- **Q-68. Une vague garde ses 65 s, les PV montent de 0,62 par vague.** À 46 s, le joueur lent n'en finissait qu'une sur quatre et l'arène débordait. `arena_waves.json > health_growth_per_wave`.
+- **Q-69. Une seule attaque de dash entière toutes les 3 s**, les suivantes s'essoufflent, et cela se voit et s'entend. Dasher en boucle battait le combo ; esquiver reste gratuit. `reglages/heroes/*.json > dash_attack.tire_*`.
+- **Q-70. L'écho de Demain-9 mûrit à la moitié du délai** : faible trop tôt, fort au bon moment, entre les deux si l'ancre est oubliée. Le joueur lent y gagne sans dépasser le bon rappel. `demain_9.json > skill.departure_echo, sweet_mult, early_mult, lost_mult`.
+- **Q-71. Sévère a une bonne distance, 5,2 à 8,2 m** : son tranchant s'allume, +15 %. Ailleurs, elle reste entre -13 et +8 % de sa moyenne. `severe.json > attack.edge_*`.
+- **Q-72. Lancer sa compétence ne fait jamais perdre un joueur lent** : l'ancre oubliée rentre seule, et Brèche lance ses remparts d'un clic en garde. Test `Equilibre.JoueurLent`.
+- **Q-73. Les bonus de compétence s'arrêtent à ×1,5.** Au-delà, ils écrasaient l'arme et les objets. `stats.json > skill_damage_mult.soft_cap`.
+- **Q-74. Finir une voie d'arme donne +12 % de dégâts.** Trois plans d'achat se valent à 10 % près ; acheter au hasard rend le boss final au moins 5 % plus long. `forge.json > mastery`.
+- **Q-75. Chaque mutation a un prix écrit, et une paire oppose boss et foule.** La deuxième coûte 330 or : on choisit, on n'empile pas. `forge.json > mutations`.
+- **Q-76. Dette de la Faille ou Dette de l'ombre, jamais les deux.** L'ombre prend 15 % des PV max tout de suite, contre +12 % de dégâts et un poing d'ombre tous les 8 coups. `forge.json > debt.pact`.
+- **Q-77. La relance de cartes coûte 50 or, puis ×1,2** (corrige Q-31). À ×1,5, l'or restait. `forge.json > reroll`.
+- **Q-78. En duel, 27 % d'avance au plus, 30 % de retard au plus**, approche comptée. Les correctifs restent entre 0,85 et 1,25 : au-delà, c'est le kit qu'il faut changer. `pvp.json > hero_damage_dealt, hero_damage_taken`.
+- **Q-79. Banc court à chaque suite, banc long pour régler.** Sur 12 parties, un héros varie de 10 % : le court juge les quatre ensemble. `BS_BANC_LONG=1`, puis `BS_ESSAI="clé=valeur"` pour essayer sans recompiler.

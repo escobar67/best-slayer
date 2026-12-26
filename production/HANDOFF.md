@@ -11,6 +11,32 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-26 (Claude, fil « Pousser le jeu plus loin, sans PC ») : **l'arène se transforme après chaque boss** (Unreal seulement, choix de Juan David, Q-65).
+  Règles pures `Match/BSArenaShift`, mise en scène `Match/BSArenaShiftStage`, réglages `unreal/BestSlayer/Data/arena_mue.json`. Posé par `ABSMatchDirector::TickShift`
+  une fois la dépouille à terre, avant les cartes ; remis en place à la reprise ; coop : événement `mue`, protocole 117. Les apparitions évitent les pièges.
+  Modèles : `unreal/tools/blender/arena_traps.py` vers `unreal/tools/props/prp_mue_*.glb`. Tests : `run.sh arene_mue net`. **Attend le PC** : jamais compilé par MSVC,
+  jamais vu en jeu ; `prepare-models.ps1`, `import_models.py`, puis ligne P92 de `production/qa/a-juger-sur-pc.md`.
+- 2026-12-26 (Claude, fil « Corriger le jeu Unreal sans PC », PR 567) : **une vingtaine de lots assemblés sans jamais compiler sur le PC.**
+  Décisions Q-01 à Q-64 dans `unreal/DECISIONS.md`, section 11. Rien n'a été vu en jeu.
+  **Réglages superposés** : `unreal/BestSlayer/Data/reglages/<même chemin>.json` se pose sur `assets/data/`, qui ne bouge pas. Une clé retirée rend la
+  valeur de Godot. `-BSSansReglages` coupe tout : c'est ainsi que tournent les tests du PC, pour comparer avec Godot. Mode d'emploi : `reglages/README.md`.
+  **Lots, jeu** : héros, caméra, animation, capes, ennemis, bestiaire (Arpenteur, Bourdon, Glaneur), boss, économie, Foyer, partie, joueurs (codes, duel).
+  **Lots, image et son** : matières, horde (contour, sols, Élites), cartes, écrans, HUD (deux passes), textes français et anglais, son, musique, mixage.
+  **Lots, livraison** : jeu empaqueté (`unreal/tools/livrer.ps1`), profils d'image selon le PC. **Encore en cours** : équilibre des héros.
+  Protocole réseau 116. La musique se refait avec `unreal/tools/music/` (`derive_music_layers.py` n'existe plus).
+  **« Ton tueur »** reste refusé, voir l'entrée du 25.
+  **Attend le PC**, une seule commande, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -Retour` (voir `unreal/README.md`, « Sur le PC »).
+  Elle compile, teste, réimporte modèles, matières, sons et décors, met de côté les anciens sons sans source (`Saved\anciens-sons`), joue une partie par
+  héros et par boss, puis empaquette le jeu. Essayée à blanc sur le cloud, étape par étape et panne par panne, avec de faux programmes ; jamais
+  encore avec le vrai Unreal. Elle finit par un bilan : tout est vert, ou les lignes ROUGE et ORANGE. La même commande reprend tout. Ensuite : `production/qa/a-juger-sur-pc.md`, lignes P62 à P91.
+  Plus gros risques : `USpringArmComponent::BlendLocations`, `UInputDeviceSubsystem`, matières qui compilent, coût de 60 ennemis et des quatre lampes.
+  **Tranché** : la partie courte donne ses gains et ses statistiques, avec un record de temps à elle ; il ne bat jamais celui d'une partie complète (S-10).
+  **Relancer les contrôles du cloud**, depuis la racine :
+  `bash unreal/tools/cloud-tests/run.sh [module...]` (logique, un module ou tous) ; `bash unreal/tools/cloud-tests/check-engine.sh` (syntaxe sans moteur) ;
+  `python3 unreal/tools/cloud-tests/tuned_data.py . --check` (réglages) ; puis `check_textes.py`, `check_sounds.py`, `check_melee_mix.py`,
+  `check_matieres.py`, `check_models.py` et `check_embarque.py`, tous dans `unreal/tools/`.
+- 2026-12-25 (Claude, fil « Pousser le jeu plus loin, sans PC ») : **« Ton tueur » retiré de la version Unreal**, à la demande de Juan David (idée jugée peu
+  claire et peu amusante). PR 570, 571 et 572 annulées ; ne pas la reproposer. Gardé : la réparation des modules de test `economie` et `equilibre`.
 - 2026-12-24 (Claude, fil « Porter les modèles 3D vers Unreal ») : **Rempart de Brèche en blocs de grès sculptés** (R83 à R85, seconde PR après la 566).
   `unreal/tools/blender/rempart_profile.py` relève le contour de la vitrine (creusé côté héros, recouvrement 0,86, silhouette validée par le contrôle AAA
   avant texture) dans `rempart_profile.json` ; `hero_weapons.py breche` bâtit voussoirs biseautés, noyau plein derrière les joints, bloc de gemme, bandeau,

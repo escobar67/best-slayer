@@ -1,0 +1,920 @@
+{
+	"contremaitre": {
+		"avant": {
+			"A": {
+				"part": 0.793,
+				"luminance": 0.028,
+				"saturation": 0.353,
+				"rugosite": 0.493,
+				"ecart_rugosite": 0.084,
+				"metal": 0.043
+			},
+			"B": {
+				"part": 0.112,
+				"luminance": 0.037,
+				"saturation": 0.51,
+				"rugosite": 0.521,
+				"ecart_rugosite": 0.076,
+				"metal": 0.061
+			},
+			"C": {
+				"part": 0.095,
+				"luminance": 0.039,
+				"saturation": 0.493,
+				"rugosite": 0.771,
+				"ecart_rugosite": 0.065,
+				"metal": 0.031
+			}
+		},
+		"apres": {
+			"A": {
+				"luminance": 0.028,
+				"saturation": 0.339,
+				"rugosite": 0.524,
+				"metal": 0.55,
+				"nu": 0.075,
+				"coulures": 0.018,
+				"teinte": 1.0,
+				"ecart": 0.442
+			},
+			"B": {
+				"luminance": 0.037,
+				"saturation": 0.508,
+				"rugosite": 0.545,
+				"metal": 0.05,
+				"nu": 0.043,
+				"coulures": 0.023,
+				"teinte": 0.997,
+				"ecart": 0.772
+			},
+			"C": {
+				"luminance": 0.039,
+				"saturation": 0.487,
+				"rugosite": 0.804,
+				"metal": 0.0,
+				"nu": 0.0,
+				"coulures": 0.0,
+				"teinte": 1.0,
+				"ecart": 0.2
+			}
+		},
+		"empreinte": "d93bb5e7b3fc2005"
+	},
+	"grand_recycleur": {
+		"avant": {
+			"A": {
+				"part": 0.837,
+				"luminance": 0.013,
+				"saturation": 0.307,
+				"rugosite": 0.694,
+				"ecart_rugosite": 0.016,
+				"metal": 0.029
+			},
+			"B": {
+				"part": 0.112,
+				"luminance": 0.047,
+				"saturation": 0.601,
+				"rugosite": 0.696,
+				"ecart_rugosite": 0.019,
+				"metal": 0.03
+			},
+			"C": {
+				"part": 0.051,
+				"luminance": 0.094,
+				"saturation": 0.074,
+				"rugosite": 0.707,
+				"ecart_rugosite": 0.011,
+				"metal": 0.029
+			}
+		},
+		"apres": {
+			"A": {
+				"luminance": 0.023,
+				"saturation": 0.37,
+				"rugosite": 0.709,
+				"metal": 0.4,
+				"nu": 0.028,
+				"coulures": 0.076,
+				"teinte": 0.905,
+				"ecart": 1.536
+			},
+			"B": {
+				"luminance": 0.047,
+				"saturation": 0.608,
+				"rugosite": 0.659,
+				"metal": 0.05,
+				"nu": 0.097,
+				"coulures": 0.076,
+				"teinte": 0.963,
+				"ecart": 0.399
+			},
+			"C": {
+				"luminance": 0.11,
+				"saturation": 0.108,
+				"rugosite": 0.565,
+				"metal": 0.62,
+				"nu": 0.149,
+				"coulures": 0.059,
+				"teinte": 0.948,
+				"ecart": 1.237
+			}
+		},
+		"empreinte": "6882ecd9f1fd0bc8"
+	},
+	"mere_crachat": {
+		"avant": {
+			"A": {
+				"part": 0.086,
+				"luminance": 0.079,
+				"saturation": 0.104,
+				"rugosite": 0.612,
+				"ecart_rugosite": 0.013,
+				"metal": 0.014
+			},
+			"B": {
+				"part": 0.257,
+				"luminance": 0.057,
+				"saturation": 0.451,
+				"rugosite": 0.62,
+				"ecart_rugosite": 0.01,
+				"metal": 0.015
+			},
+			"C": {
+				"part": 0.657,
+				"luminance": 0.023,
+				"saturation": 0.332,
+				"rugosite": 0.617,
+				"ecart_rugosite": 0.012,
+				"metal": 0.018
+			}
+		},
+		"apres": {
+			"A": {
+				"luminance": 0.079,
+				"saturation": 0.219,
+				"rugosite": 0.584,
+				"metal": 0.6,
+				"nu": 0.023,
+				"coulures": 0.036,
+				"teinte": 0.953,
+				"ecart": 2.02
+			},
+			"B": {
+				"luminance": 0.057,
+				"saturation": 0.45,
+				"rugosite": 0.529,
+				"metal": 0.0,
+				"nu": 0.006,
+				"coulures": 0.021,
+				"teinte": 0.983,
+				"ecart": 0.04
+			},
+			"C": {
+				"luminance": 0.023,
+				"saturation": 0.361,
+				"rugosite": 0.611,
+				"metal": 0.45,
+				"nu": 0.002,
+				"coulures": 0.038,
+				"teinte": 0.956,
+				"ecart": 0.927
+			}
+		},
+		"empreinte": "e8742e9494889f32"
+	},
+	"astrarique": {
+		"avant": {
+			"A": {
+				"part": 0.332,
+				"luminance": 0.199,
+				"saturation": 0.216,
+				"rugosite": 0.318,
+				"ecart_rugosite": 0.088,
+				"metal": 0.305
+			},
+			"B": {
+				"part": 0.501,
+				"luminance": 0.107,
+				"saturation": 0.441,
+				"rugosite": 0.262,
+				"ecart_rugosite": 0.066,
+				"metal": 0.249
+			},
+			"C": {
+				"part": 0.166,
+				"luminance": 0.125,
+				"saturation": 0.508,
+				"rugosite": 0.181,
+				"ecart_rugosite": 0.082,
+				"metal": 0.383
+			}
+		},
+		"apres": {
+			"A": {
+				"luminance": 0.199,
+				"saturation": 0.177,
+				"rugosite": 0.466,
+				"metal": 0.35,
+				"nu": 0.053,
+				"coulures": 0.0,
+				"teinte": 0.993,
+				"ecart": 1.626
+			},
+			"B": {
+				"luminance": 0.12,
+				"saturation": 0.504,
+				"rugosite": 0.455,
+				"metal": 0.75,
+				"nu": 0.11,
+				"coulures": 0.0,
+				"teinte": 0.844,
+				"ecart": 3.396
+			},
+			"C": {
+				"luminance": 0.125,
+				"saturation": 0.512,
+				"rugosite": 0.212,
+				"metal": 0.382,
+				"nu": 0.0,
+				"coulures": 0.0,
+				"teinte": 1.0,
+				"ecart": 0.32
+			}
+		},
+		"empreinte": "bf29222ef748910e"
+	},
+	"faucheur": {
+		"avant": {
+			"A": {
+				"part": 0.879,
+				"luminance": 0.034,
+				"saturation": 0.075,
+				"rugosite": 0.502,
+				"ecart_rugosite": 0.137,
+				"metal": 0.09
+			},
+			"C": {
+				"part": 0.121,
+				"luminance": 0.027,
+				"saturation": 0.416,
+				"rugosite": 0.869,
+				"ecart_rugosite": 0.195,
+				"metal": 0.039
+			}
+		},
+		"apres": {
+			"A": {
+				"luminance": 0.035,
+				"saturation": 0.045,
+				"rugosite": 0.531,
+				"metal": 0.55,
+				"nu": 0.026,
+				"coulures": 0.0,
+				"teinte": 1.0,
+				"ecart": 0.82
+			},
+			"C": {
+				"luminance": 0.027,
+				"saturation": 0.415,
+				"rugosite": 0.831,
+				"metal": 0.0,
+				"nu": 0.0,
+				"coulures": 0.0,
+				"teinte": 1.0,
+				"ecart": 0.049
+			}
+		},
+		"empreinte": "dc04d0b24feb7de1"
+	},
+	"tank": {
+		"avant": {
+			"A": {
+				"part": 0.944,
+				"luminance": 0.027,
+				"saturation": 0.215,
+				"rugosite": 0.494,
+				"ecart_rugosite": 0.021,
+				"metal": 0.2
+			},
+			"B": {
+				"part": 0.042,
+				"luminance": 0.183,
+				"saturation": 0.136,
+				"rugosite": 0.485,
+				"ecart_rugosite": 0.011,
+				"metal": 0.2
+			},
+			"C": {
+				"part": 0.014,
+				"luminance": 0.026,
+				"saturation": 0.653,
+				"rugosite": 0.493,
+				"ecart_rugosite": 0.016,
+				"metal": 0.2
+			}
+		},
+		"apres": {
+			"A": {
+				"luminance": 0.027,
+				"saturation": 0.217,
+				"rugosite": 0.525,
+				"metal": 0.5,
+				"nu": 0.008,
+				"coulures": 0.0,
+				"teinte": 1.0,
+				"ecart": 0.104
+			},
+			"B": {
+				"luminance": 0.184,
+				"saturation": 0.159,
+				"rugosite": 0.493,
+				"metal": 0.051,
+				"nu": 0.054,
+				"coulures": 0.0,
+				"teinte": 0.959,
+				"ecart": 0.537
+			},
+			"C": {
+				"luminance": 0.026,
+				"saturation": 0.65,
+				"rugosite": 0.832,
+				"metal": 0.0,
+				"nu": 0.0,
+				"coulures": 0.0,
+				"teinte": 1.0,
+				"ecart": 0.114
+			}
+		},
+		"empreinte": "4e2d0396a41748f3"
+	},
+	"petard": {
+		"avant": {
+			"A": {
+				"part": 0.873,
+				"luminance": 0.049,
+				"saturation": 0.271,
+				"rugosite": 0.918,
+				"ecart_rugosite": 0.071,
+				"metal": 0.0
+			},
+			"B": {
+				"part": 0.127,
+				"luminance": 0.04,
+				"saturation": 0.8,
+				"rugosite": 0.91,
+				"ecart_rugosite": 0.021,
+				"metal": 0.0
+			}
+		},
+		"apres": {
+			"A": {
+				"luminance": 0.049,
+				"saturation": 0.272,
+				"rugosite": 0.632,
+				"metal": 0.5,
+				"nu": 0.01,
+				"coulures": 0.0,
+				"teinte": 1.0,
+				"ecart": 0.059
+			},
+			"B": {
+				"luminance": 0.04,
+				"saturation": 0.8,
+				"rugosite": 0.633,
+				"metal": 0.051,
+				"nu": 0.055,
+				"coulures": 0.0,
+				"teinte": 0.993,
+				"ecart": 0.124
+			}
+		},
+		"empreinte": "8aa12ade84594b0e"
+	},
+	"tireur": {
+		"avant": {
+			"A": {
+				"part": 0.425,
+				"luminance": 0.068,
+				"saturation": 0.389,
+				"rugosite": 0.923,
+				"ecart_rugosite": 0.027,
+				"metal": 0.0
+			},
+			"B": {
+				"part": 0.055,
+				"luminance": 0.263,
+				"saturation": 0.09,
+				"rugosite": 0.909,
+				"ecart_rugosite": 0.014,
+				"metal": 0.0
+			},
+			"C": {
+				"part": 0.52,
+				"luminance": 0.014,
+				"saturation": 0.325,
+				"rugosite": 0.935,
+				"ecart_rugosite": 0.037,
+				"metal": 0.0
+			}
+		},
+		"apres": {
+			"A": {
+				"luminance": 0.068,
+				"saturation": 0.534,
+				"rugosite": 0.578,
+				"metal": 0.6,
+				"nu": 0.055,
+				"coulures": 0.0,
+				"teinte": 0.918,
+				"ecart": 4.004
+			},
+			"B": {
+				"luminance": 0.263,
+				"saturation": 0.109,
+				"rugosite": 0.633,
+				"metal": 0.053,
+				"nu": 0.075,
+				"coulures": 0.0,
+				"teinte": 0.973,
+				"ecart": 0.455
+			},
+			"C": {
+				"luminance": 0.014,
+				"saturation": 0.329,
+				"rugosite": 0.928,
+				"metal": 0.0,
+				"nu": 0.0,
+				"coulures": 0.0,
+				"teinte": 1.0,
+				"ecart": 0.044
+			}
+		},
+		"empreinte": "f7b0aae480aebdfd"
+	},
+	"fissureur": {
+		"avant": {
+			"A": {
+				"part": 1.0,
+				"luminance": 0.032,
+				"saturation": 0.183,
+				"rugosite": 0.612,
+				"ecart_rugosite": 0.036,
+				"metal": 0.03
+			}
+		},
+		"apres": {
+			"A": {
+				"luminance": 0.032,
+				"saturation": 0.178,
+				"rugosite": 0.689,
+				"metal": 0.0,
+				"nu": 0.03,
+				"coulures": 0.0,
+				"teinte": 0.999,
+				"ecart": 0.074
+			}
+		},
+		"empreinte": "df3a9b33d53672c9"
+	},
+	"soigneur": {
+		"avant": {
+			"A": {
+				"part": 0.013,
+				"luminance": 0.046,
+				"saturation": 0.458,
+				"rugosite": 0.426,
+				"ecart_rugosite": 0.104,
+				"metal": 0.853
+			},
+			"C": {
+				"part": 0.987,
+				"luminance": 0.01,
+				"saturation": 0.161,
+				"rugosite": 0.824,
+				"ecart_rugosite": 0.144,
+				"metal": 0.102
+			}
+		},
+		"apres": {
+			"A": {
+				"luminance": 0.046,
+				"saturation": 0.497,
+				"rugosite": 0.457,
+				"metal": 0.607,
+				"nu": 0.034,
+				"coulures": 0.0,
+				"teinte": 0.981,
+				"ecart": 0.949
+			},
+			"C": {
+				"luminance": 0.01,
+				"saturation": 0.156,
+				"rugosite": 0.814,
+				"metal": 0.0,
+				"nu": 0.0,
+				"coulures": 0.0,
+				"teinte": 1.0,
+				"ecart": 0.037
+			}
+		},
+		"empreinte": "df1348a9d166ac99"
+	},
+	"volant": {
+		"avant": {
+			"A": {
+				"part": 0.105,
+				"luminance": 0.028,
+				"saturation": 0.423,
+				"rugosite": 0.503,
+				"ecart_rugosite": 0.111,
+				"metal": 0.618
+			},
+			"B": {
+				"part": 0.895,
+				"luminance": 0.008,
+				"saturation": 0.302,
+				"rugosite": 0.697,
+				"ecart_rugosite": 0.085,
+				"metal": 0.059
+			}
+		},
+		"apres": {
+			"A": {
+				"luminance": 0.041,
+				"saturation": 0.446,
+				"rugosite": 0.49,
+				"metal": 0.601,
+				"nu": 0.015,
+				"coulures": 0.0,
+				"teinte": 0.985,
+				"ecart": 1.263
+			},
+			"B": {
+				"luminance": 0.01,
+				"saturation": 0.302,
+				"rugosite": 0.515,
+				"metal": 0.0,
+				"nu": 0.0,
+				"coulures": 0.0,
+				"teinte": 1.0,
+				"ecart": 0.243
+			}
+		},
+		"empreinte": "83a3287c2c8e7b69"
+	},
+	"fantassin": {
+		"avant": {
+			"A": {
+				"part": 0.38,
+				"luminance": 0.08,
+				"saturation": 0.034,
+				"rugosite": 0.736,
+				"ecart_rugosite": 0.197,
+				"metal": 0.582
+			},
+			"C": {
+				"part": 0.62,
+				"luminance": 0.014,
+				"saturation": 0.59,
+				"rugosite": 0.75,
+				"ecart_rugosite": 0.23,
+				"metal": 0.497
+			}
+		},
+		"apres": {
+			"A": {
+				"luminance": 0.08,
+				"saturation": 0.035,
+				"rugosite": 0.461,
+				"metal": 0.75,
+				"nu": 0.005,
+				"coulures": 0.0,
+				"teinte": 1.0,
+				"ecart": 0.056
+			},
+			"C": {
+				"luminance": 0.014,
+				"saturation": 0.594,
+				"rugosite": 0.839,
+				"metal": 0.0,
+				"nu": 0.0,
+				"coulures": 0.0,
+				"teinte": 1.0,
+				"ecart": 0.052
+			}
+		},
+		"empreinte": "eea7faafb33d1b21"
+	},
+	"severe": {
+		"avant": {
+			"A": {
+				"part": 0.176,
+				"luminance": 0.278,
+				"saturation": 0.527,
+				"rugosite": 0.587,
+				"ecart_rugosite": 0.072,
+				"metal": 0.662
+			},
+			"C": {
+				"part": 0.824,
+				"luminance": 0.017,
+				"saturation": 0.872,
+				"rugosite": 0.867,
+				"ecart_rugosite": 0.193,
+				"metal": 0.077
+			}
+		},
+		"apres": {
+			"A": {
+				"luminance": 0.278,
+				"saturation": 0.536,
+				"rugosite": 0.574,
+				"metal": 0.75,
+				"nu": 0.021,
+				"coulures": 0.0,
+				"teinte": 0.979,
+				"ecart": 0.502
+			},
+			"C": {
+				"luminance": 0.017,
+				"saturation": 0.853,
+				"rugosite": 0.824,
+				"metal": 0.0,
+				"nu": 0.0,
+				"coulures": 0.0,
+				"teinte": 1.0,
+				"ecart": 1.512
+			}
+		},
+		"empreinte": "17358ce9d0924998"
+	},
+	"breche": {
+		"avant": {
+			"B": {
+				"part": 0.434,
+				"luminance": 0.279,
+				"saturation": 0.411,
+				"rugosite": 0.837,
+				"ecart_rugosite": 0.128,
+				"metal": 0.452
+			},
+			"C": {
+				"part": 0.566,
+				"luminance": 0.022,
+				"saturation": 0.275,
+				"rugosite": 0.897,
+				"ecart_rugosite": 0.096,
+				"metal": 0.028
+			}
+		},
+		"apres": {
+			"B": {
+				"luminance": 0.279,
+				"saturation": 0.411,
+				"rugosite": 0.649,
+				"metal": 0.054,
+				"nu": 0.082,
+				"coulures": 0.0,
+				"teinte": 0.999,
+				"ecart": 0.091
+			},
+			"C": {
+				"luminance": 0.022,
+				"saturation": 0.271,
+				"rugosite": 0.896,
+				"metal": 0.0,
+				"nu": 0.0,
+				"coulures": 0.0,
+				"teinte": 1.0,
+				"ecart": 0.044
+			}
+		},
+		"empreinte": "afa48227cec5c1a6"
+	},
+	"demain_9": {
+		"avant": {
+			"A": {
+				"part": 0.159,
+				"luminance": 0.183,
+				"saturation": 0.665,
+				"rugosite": 0.64,
+				"ecart_rugosite": 0.121,
+				"metal": 0.511
+			},
+			"B": {
+				"part": 0.381,
+				"luminance": 0.207,
+				"saturation": 0.302,
+				"rugosite": 0.541,
+				"ecart_rugosite": 0.127,
+				"metal": 0.244
+			},
+			"C": {
+				"part": 0.459,
+				"luminance": 0.023,
+				"saturation": 0.377,
+				"rugosite": 0.871,
+				"ecart_rugosite": 0.147,
+				"metal": 0.06
+			}
+		},
+		"apres": {
+			"A": {
+				"luminance": 0.183,
+				"saturation": 0.6,
+				"rugosite": 0.569,
+				"metal": 0.75,
+				"nu": 0.01,
+				"coulures": 0.0,
+				"teinte": 0.991,
+				"ecart": 3.758
+			},
+			"B": {
+				"luminance": 0.207,
+				"saturation": 0.313,
+				"rugosite": 0.521,
+				"metal": 0.056,
+				"nu": 0.13,
+				"coulures": 0.0,
+				"teinte": 0.99,
+				"ecart": 0.428
+			},
+			"C": {
+				"luminance": 0.023,
+				"saturation": 0.377,
+				"rugosite": 0.812,
+				"metal": 0.0,
+				"nu": 0.0,
+				"coulures": 0.0,
+				"teinte": 1.0,
+				"ecart": 0.006
+			}
+		},
+		"empreinte": "4d1561784d596a90"
+	},
+	"arpenteur": {
+		"avant": {
+			"A": {
+				"part": 0.56,
+				"luminance": 0.111,
+				"saturation": 0.036,
+				"rugosite": 0.538,
+				"ecart_rugosite": 0.122,
+				"metal": 0.805
+			},
+			"B": {
+				"part": 0.117,
+				"luminance": 0.082,
+				"saturation": 0.432,
+				"rugosite": 0.522,
+				"ecart_rugosite": 0.104,
+				"metal": 0.855
+			},
+			"C": {
+				"part": 0.324,
+				"luminance": 0.049,
+				"saturation": 0.297,
+				"rugosite": 0.919,
+				"ecart_rugosite": 0.145,
+				"metal": 0.093
+			}
+		},
+		"apres": {
+			"A": {
+				"luminance": 0.111,
+				"saturation": 0.023,
+				"rugosite": 0.54,
+				"metal": 0.6,
+				"nu": 0.029,
+				"coulures": 0.0,
+				"teinte": 1.0,
+				"ecart": 0.385
+			},
+			"B": {
+				"luminance": 0.082,
+				"saturation": 0.466,
+				"rugosite": 0.533,
+				"metal": 0.7,
+				"nu": 0.014,
+				"coulures": 0.0,
+				"teinte": 0.976,
+				"ecart": 0.968
+			},
+			"C": {
+				"luminance": 0.049,
+				"saturation": 0.298,
+				"rugosite": 0.807,
+				"metal": 0.0,
+				"nu": 0.0,
+				"coulures": 0.0,
+				"teinte": 1.0,
+				"ecart": 0.026
+			}
+		},
+		"empreinte": "39214d05120ea17d"
+	},
+	"bourdon": {
+		"avant": {
+			"A": {
+				"part": 0.323,
+				"luminance": 0.031,
+				"saturation": 0.439,
+				"rugosite": 0.577,
+				"ecart_rugosite": 0.113,
+				"metal": 0.783
+			},
+			"B": {
+				"part": 0.255,
+				"luminance": 0.09,
+				"saturation": 0.148,
+				"rugosite": 0.528,
+				"ecart_rugosite": 0.117,
+				"metal": 0.79
+			},
+			"C": {
+				"part": 0.422,
+				"luminance": 0.025,
+				"saturation": 0.449,
+				"rugosite": 0.897,
+				"ecart_rugosite": 0.163,
+				"metal": 0.189
+			}
+		},
+		"apres": {
+			"A": {
+				"luminance": 0.041,
+				"saturation": 0.59,
+				"rugosite": 0.572,
+				"metal": 0.6,
+				"nu": 0.042,
+				"coulures": 0.0,
+				"teinte": 0.934,
+				"ecart": 4.551
+			},
+			"B": {
+				"luminance": 0.09,
+				"saturation": 0.149,
+				"rugosite": 0.535,
+				"metal": 0.55,
+				"nu": 0.019,
+				"coulures": 0.0,
+				"teinte": 1.0,
+				"ecart": 0.004
+			},
+			"C": {
+				"luminance": 0.025,
+				"saturation": 0.449,
+				"rugosite": 0.812,
+				"metal": 0.0,
+				"nu": 0.0,
+				"coulures": 0.0,
+				"teinte": 1.0,
+				"ecart": 0.014
+			}
+		},
+		"empreinte": "7ebd80c88cdcd45b"
+	},
+	"glaneur": {
+		"avant": {
+			"A": {
+				"part": 0.502,
+				"luminance": 0.103,
+				"saturation": 0.153,
+				"rugosite": 0.524,
+				"ecart_rugosite": 0.155,
+				"metal": 0.728
+			},
+			"C": {
+				"part": 0.498,
+				"luminance": 0.046,
+				"saturation": 0.468,
+				"rugosite": 0.899,
+				"ecart_rugosite": 0.151,
+				"metal": 0.155
+			}
+		},
+		"apres": {
+			"A": {
+				"luminance": 0.103,
+				"saturation": 0.153,
+				"rugosite": 0.531,
+				"metal": 0.5,
+				"nu": 0.039,
+				"coulures": 0.0,
+				"teinte": 1.0,
+				"ecart": 0.013
+			},
+			"C": {
+				"luminance": 0.046,
+				"saturation": 0.469,
+				"rugosite": 0.808,
+				"metal": 0.0,
+				"nu": 0.0,
+				"coulures": 0.0,
+				"teinte": 1.0,
+				"ecart": 0.011
+			}
+		},
+		"empreinte": "b4718f6802f8bfed"
+	}
+}

@@ -62,6 +62,7 @@ void FBSHeroCombat::ApplyTuning(const FBSCombatConfig& InConfig)
 	Dash.CooldownMultFloor = Config.DashCooldownMultFloor;
 	Dash.CooldownMinExtraSeconds = Config.DashCooldownMinExtraSeconds;
 	Dash.AirDashes = Config.AirDashes;
+	Reflex.Config = Config.Reflex;
 }
 
 void FBSHeroCombat::Configure(const FBSCombatConfig& InConfig)
@@ -84,6 +85,8 @@ void FBSHeroCombat::Reset(float HealthRatio, float InvulnerabilitySeconds)
 {
 	Runner.Cancel(false);
 	Dash.Reset();
+	Reflex.Reset();
+	ChargeLinkStep = -1;
 	Events.Reset();
 	Move = FBSCombatMoveOutput();
 	SwingHits.Reset();
@@ -202,6 +205,7 @@ void FBSHeroCombat::BeginTick(const FBSCombatTickInput& In)
 			PlungeWindup = 0;
 			DashBuffer = 0;
 			JumpBuffer = 0;
+			Reflex.ForgetPress();
 		}
 	}
 	// Fin du tick précédent côté Godot (après le déplacement) : réception de la plongée, contact avec le sol
@@ -248,18 +252,34 @@ void FBSHeroCombat::BeginTick(const FBSCombatTickInput& In)
 	bTickSkipped = bDead;
 	if (bDead)
 	{
+		Reflex.ForgetPress();
 		// Mort : plus aucune action, l'élan retombe
 		ProcessMovement(In, false);
 		return;
 	}
+	Reflex.BeginTick(IsActionLocked(), In.bGrounded);
 	TickCharge(In);
 
-	// Mémoire d'entrée (F7) : un appui recharge sa mémoire, qui s'use d'un tick à chaque tick sans appui
-	const int32 Keep = Config.InputBufferTicks() + 1;
-	DashBuffer = In.bDashPressed ? Keep : FMath::Max(DashBuffer - 1, 0);
-	JumpBuffer = In.bJumpPressed ? Keep : FMath::Max(JumpBuffer - 1, 0);
+	if (Reflex.HasMemory())
+	{
+		// Une seule mémoire pour les cinq gestes : le dash et le saut s'essaient à chaque tick tant qu'elle les garde
+		DashBuffer = In.bDashPressed || Reflex.IsHeld(EBSHeroAction::Dash) ? 1 : 0;
+		JumpBuffer = In.bJumpPressed || Reflex.IsHeld(EBSHeroAction::Jump) ? 1 : 0;
+	}
+	else
+	{
+		// Mémoire d'entrée (F7) : un appui recharge sa mémoire, qui s'use d'un tick à chaque tick sans appui
+		const int32 Keep = Config.InputBufferTicks() + 1;
+		DashBuffer = In.bDashPressed ? Keep : FMath::Max(DashBuffer - 1, 0);
+		JumpBuffer = In.bJumpPressed ? Keep : FMath::Max(JumpBuffer - 1, 0);
+	}
 
-	if (In.bAttackPressed)
+	if (In.bAttackPressed && bAttacking && Special == ESpecial::None && Reflex.ClickInSwing())
+	{
+		bAttackBuffered = true; // clic juste : gardé jusqu'à la fin du coup, même long
+		Reflex.ForgetPress();
+	}
+	else if (Reflex.Take(EBSHeroAction::Attack, In.bAttackPressed, AttackAnswer(In)))
 	{
 		RequestAttack(In);
 	}
@@ -271,6 +291,15 @@ void FBSHeroCombat::EndTick(const FBSCombatTickInput& In)
 	{
 		return;
 	}
+	const bool bTriedDash = DashBuffer > 0;
+	const bool bTriedJump = JumpBuffer > 0;
+	RunActions(In);
+	Reflex.Settle(EBSHeroAction::Jump, In.bJumpPressed, bTriedJump && JumpBuffer <= 0, EBSPressAnswer::Wait);
+	Reflex.Settle(EBSHeroAction::Dash, In.bDashPressed, bTriedDash && DashBuffer <= 0, Reflex.Within(FMath::Max(Dash.CooldownTicksLeft, 1)));
+}
+
+void FBSHeroCombat::RunActions(const FBSCombatTickInput& In)
+{
 	const bool bDashPressed = DashBuffer > 0;
 	const bool bJumpPressed = JumpBuffer > 0;
 
@@ -338,6 +367,28 @@ void FBSHeroCombat::EndTick(const FBSCombatTickInput& In)
 
 // --- Combo ---------------------------------------------------------------------------------------------------------
 
+EBSPressAnswer FBSHeroCombat::AttackAnswer(const FBSCombatTickInput& In) const
+{
+	if (bDead || bCharging)
+	{
+		return EBSPressAnswer::Never;
+	}
+	if (StaggerTicks > 0 || bPlunging || PlungeRecover > 0 || bUltWindup)
+	{
+		return EBSPressAnswer::Wait;
+	}
+	if (!bAttacking || Dash.IsDashing())
+	{
+		return EBSPressAnswer::Now;
+	}
+	if (Special != ESpecial::None)
+	{
+		return StrikeTicksLeft <= 0 && StrikeRecover <= 1 ? EBSPressAnswer::Now : EBSPressAnswer::Wait;
+	}
+	const bool bPlungeNow = !In.bGrounded && !Reflex.IsThrownUp() && TicksSinceFloor >= PlungeAirborneTicks && Runner.Phase == FBSAttackRunner::EPhase::Recovery;
+	return bPlungeNow || Runner.TicksLeft() <= 1 ? EBSPressAnswer::Now : EBSPressAnswer::Wait;
+}
+
 void FBSHeroCombat::RequestAttack(const FBSCombatTickInput& In)
 {
 	if (bPlunging || PlungeRecover > 0 || StaggerTicks > 0 || bDead || bCharging)
@@ -367,7 +418,7 @@ void FBSHeroCombat::RequestAttack(const FBSCombatTickInput& In)
 	}
 	// En l'air : estoc plongeant, aussi depuis la récupération d'un coup (clic, saut, clic)
 	const bool bAttackDone = !bAttacking || (Special == ESpecial::None && Runner.Phase == FBSAttackRunner::EPhase::Recovery);
-	if (!In.bGrounded && TicksSinceFloor >= PlungeAirborneTicks && bAttackDone)
+	if (!In.bGrounded && !Reflex.IsThrownUp() && TicksSinceFloor >= PlungeAirborneTicks && bAttackDone)
 	{
 		StartPlunge(In);
 		return;
@@ -433,6 +484,8 @@ void FBSHeroCombat::StartSwing(const FBSCombatTickInput& In)
 	const float Step = bFinisher ? Config.FinisherStepForward : Config.StepForward;
 	Move.Velocity.X += AttackDirection.X * Step;
 	Move.Velocity.Y += AttackDirection.Y * Step;
+	Reflex.SwingStarted(bFinisher);
+	Reflex.PlanStep(bFinisher, Runner.Phases[1]);
 	SwingHits.Reset();
 	Emit(EBSCombatEvent::SwingStart);
 }
@@ -465,6 +518,10 @@ void FBSHeroCombat::ProcessSwing(const FBSCombatTickInput& In)
 		bSwingActive = true;
 		const int32 K = Runner.ActiveIndex;
 		const int32 N = Runner.Phases[1];
+		if (K == 1)
+		{
+			Reflex.SwingStruck();
+		}
 		if (bMoulinet)
 		{
 			// Moulinet : tour complet au premier tick actif, plus loin que la lame (radius_mult)
@@ -504,6 +561,7 @@ void FBSHeroCombat::ProcessSwing(const FBSCombatTickInput& In)
 	else if (Ev == FBSAttackRunner::EEvent::Done)
 	{
 		bAttacking = false;
+		Reflex.SwingEnded();
 		bPauseReady = Special == ESpecial::None && bComboHitLive && ComboStepIndex == Config.ComboSize() - 2 && In.bGrounded;
 		Special = ESpecial::None;
 		if (IsFinisher())
@@ -532,6 +590,7 @@ void FBSHeroCombat::CancelAttack()
 	{
 		Emit(EBSCombatEvent::AttackCancelled);
 	}
+	Reflex.Interrupted(false);
 	bMoulinet = false;
 	StrikeRecover = 0;
 	bReturnCut = false;
@@ -577,6 +636,7 @@ FBSHitSpec FBSHeroCombat::CurrentHit() const
 	FBSHitSpec Hit;
 	if (Special != ESpecial::None)
 	{
+		Hit.Blow = Reflex.RushBlow();
 		Hit.Damage = Lunge.Damage + ReturnCutDamage();
 		Hit.Knockback = Lunge.Knockback;
 		Hit.Tag = Special == ESpecial::Charge ? EBSHitTag::ChargeThrust : EBSHitTag::DashAttack;
@@ -586,14 +646,15 @@ FBSHitSpec FBSHeroCombat::CurrentHit() const
 	{
 		return Hit;
 	}
+	Hit.Blow = Reflex.CurrentSwing();
 	if (bMoulinet)
 	{
-		Hit.Damage = Config.ComboDamage[ComboStepIndex] * Config.PauseDamageMult + ReturnCutDamage();
+		Hit.Damage = Config.ComboDamage[ComboStepIndex] * Config.PauseDamageMult * Reflex.Factor() + ReturnCutDamage();
 		Hit.Knockback = Config.PauseKnockback;
 		Hit.Tag = EBSHitTag::Moulinet;
 		return Hit;
 	}
-	Hit.Damage = Config.ComboDamage[ComboStepIndex] + ReturnCutDamage();
+	Hit.Damage = Config.ComboDamage[ComboStepIndex] * Reflex.Factor() + ReturnCutDamage();
 	Hit.Knockback = Config.ComboKnockback.IsValidIndex(ComboStepIndex) ? Config.ComboKnockback[ComboStepIndex] : 0.f;
 	Hit.Tag = IsFinisher() ? EBSHitTag::Finisher : EBSHitTag::Combo;
 	return Hit;
@@ -661,17 +722,18 @@ FBSHitFeedback FBSHeroCombat::ReportHits(EBSHitSource Source, int32 Count, bool 
 	{
 		// Percée = coup lourd (feedback.json > heavy) ; secousse et kick de finisher
 		bStrikeConnected = true;
-		Fb.HitstopMs = bAnyCrit ? Config.HitstopCritMs : Config.HitstopHeavyMs;
+		Fb.HitstopMs = bAnyCrit ? Config.HitstopHeavyCritMs : Config.HitstopHeavyMs;
 		Fb.Trauma = Config.ShakeFinisher;
 		Fb.KickM = Config.KickFinisherM;
 		return Fb;
 	}
 	// Coup du combo : finisher > critique > coup
 	bSwingLanded = true;
+	Reflex.SwingTouched(Reflex.CurrentSwing());
 	if (IsFinisher())
 	{
-		Fb.HitstopMs = Config.HitstopFinisherMs;
-		Fb.Trauma = Config.ShakeFinisher;
+		Fb.HitstopMs = Reflex.IsTempered() ? Config.HitstopTemperMs : Config.HitstopFinisherMs;
+		Fb.Trauma = Reflex.IsTempered() ? Config.ShakeTemper : Config.ShakeFinisher;
 		Fb.KickM = Config.KickFinisherM;
 	}
 	else if (bAnyCrit)
@@ -755,11 +817,11 @@ void FBSHeroCombat::StartDashAttack(const FBSCombatTickInput& In)
 	TicksSinceDash = 999; // une seule percée par dash
 	ConsumeReturnCut();
 	FLunge Spec;
-	Spec.Damage = Config.DashAttackDamage;
+	Spec.Damage = Config.DashAttackDamage * Reflex.RushYield();
 	Spec.Knockback = Config.DashAttackKnockback;
 	Spec.Speed = Config.DashAttackStrikeSpeed;
 	Spec.HitRadius = Config.DashAttackHitRadius;
-	Spec.RecoverTicks = Config.DashAttackRecoverTicks;
+	Spec.RecoverTicks = Config.DashAttackRecoverTicks + Reflex.WeakRecover();
 	StartLunge(Dir, ESpecial::Dash, Spec, Config.DashAttackStrikeTicks, 0.f);
 }
 
@@ -780,6 +842,7 @@ void FBSHeroCombat::StartLunge(const FVector& Dir, ESpecial Kind, const FLunge& 
 	StrikeTicksLeft = Ticks;
 	LungeInvulnAbove = -1;
 	StrikeRecover = 0;
+	Reflex.RushStarted();
 	SwingHits.Reset();
 	FBSCombatEventData& E = EmitData(EBSCombatEvent::LungeStart);
 	E.Reach = Spec.Speed * static_cast<float>(Ticks) * TickSeconds;
@@ -970,6 +1033,8 @@ void FBSHeroCombat::TickCharge(const FBSCombatTickInput& In)
 	if (HoldTicks >= Config.ChargeHoldTicks && CanStartCharge(In.bGrounded)
 		&& Runner.Phase != FBSAttackRunner::EPhase::Windup && Runner.Phase != FBSAttackRunner::EPhase::Active)
 	{
+		const bool bLink = bAttacking ? Special == ESpecial::None : Runner.ComboWindowLeft > 0;
+		ChargeLinkStep = bLink && !IsFinisher() ? ComboStepIndex : -1;
 		CancelAttack();
 		ClearComboFlags();
 		Runner.CloseCombo();
@@ -999,6 +1064,13 @@ void FBSHeroCombat::ReleaseCharge(const FBSCombatTickInput& In)
 	if (Ratio < 0.f)
 	{
 		CancelCharge();
+		if (Reflex.Config.bEarlyReleaseAttack && In.bGrounded)
+		{
+			// Relâché trop tôt : ce n'était qu'un clic un peu long, le combo reprend là où la charge l'avait coupé
+			ComboStepIndex = FMath::Max(ChargeLinkStep, 0);
+			Runner.ComboWindowLeft = ChargeLinkStep >= 0 ? 1 : 0;
+			StartSwing(In);
+		}
 		return;
 	}
 	bCharging = false;
@@ -1151,6 +1223,10 @@ void FBSHeroCombat::ProcessMovement(const FBSCombatTickInput& In, bool bJumpPres
 		Accel = BSCombatMath::KnockbackDecel; // F5 : le recul décélère à 30 m/s²
 	}
 	Move.Velocity = MoveTowardFlat(Move.Velocity, Target, Accel * TickSeconds);
+	if (bAttacking && Special == ESpecial::None && In.bGrounded)
+	{
+		Reflex.ApplyStep(Move.Velocity, AttackDirection, Target, Runner, In.StepRoomM);
+	}
 	// Le corps se tourne vers l'entrée, aussi pendant l'étourdissement (`hero_tick.gd > update_body_rotation`)
 	if (bCharging)
 	{
@@ -1239,6 +1315,7 @@ FBSHurtResult FBSHeroCombat::ReceiveHitFrom(const FBSIncomingHit& Hit, uint64 So
 			Dash.CooldownTicksLeft = FMath::Min(Dash.CooldownTicksLeft, DashLeft + RefillTicks);
 			ReadTicks = FMath::Max(0, FMath::CeilToInt(Config.ReadEmpoweredS * 60.f - 1e-4f));
 			bReadSpent = false;
+			Reflex.ReadDodged();
 			R.bReadDodge = true;
 		}
 		return R;
@@ -1308,6 +1385,7 @@ FBSHurtResult FBSHeroCombat::ReceiveHitFrom(const FBSIncomingHit& Hit, uint64 So
 		HoldTicks = 0;
 		bHoldEligible = false;
 		CancelAttack();
+		Reflex.Interrupted(true);
 		R.bStaggered = true;
 		R.Trauma = Config.ShakeHurt;
 		R.HitstopMs = Config.HitstopHurtMs;

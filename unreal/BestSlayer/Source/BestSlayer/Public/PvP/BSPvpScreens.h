@@ -140,6 +140,8 @@ private:
 	float VerdictK = 0.f;
 	bool bShown = true;
 	bool bOptionsDue = true;
+	/** Clic de stick tenu pour ouvrir les envois (s) ; négatif : relâché, ou déjà servi. */
+	float SendsHeldS = -1.f;
 	/** Temps à terre ; la réserve s'ouvre une fois par chute. */
 	float DownFor = 0.f;
 	/** Ce que la forge montrait (FBSPvpForge::StampOf) ; −1 : à refaire. */

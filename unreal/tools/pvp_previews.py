@@ -78,7 +78,7 @@ class Painter:
 		if box[2] - box[0] < 0.01 or box[3] - box[1] < 0.01:
 			return
 		a = np.asarray(im.resize((pw, ph), Image.LANCZOS, box=box), dtype=np.float32) / 255.0
-		self.blend(x0, y0, a[..., :3], a[..., 3] * d["a"])
+		self.blend(x0, y0, a[..., :3] * np.clip(np.array(d.get("c", [1, 1, 1, 1])[:3], dtype=np.float32), 0, 1), a[..., 3] * d["a"])
 
 	def text(self, d):
 		key = (d["f"], d["px"])

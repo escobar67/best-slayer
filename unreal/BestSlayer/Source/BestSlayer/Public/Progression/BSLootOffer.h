@@ -42,6 +42,8 @@ struct BESTSLAYER_API FBSOfferRequest
 	FString MinRarity;
 	/** Clés de stats sans effet pour ce héros (BSLootOffer::CappedKitStats). */
 	TArray<FString> ExcludedStats;
+	/** Cartes que le joueur n'a pas encore ouvertes au Foyer. */
+	TArray<FString> LockedItems;
 	int32 PityMisses = 0;
 	/** Relance ou carte de remplacement : flux « loot_reroll », sans décaler les offres suivantes. */
 	bool bReroll = false;
@@ -86,6 +88,9 @@ namespace BSLootOffer
 	/** Après Threshold offres sans carte rare (Misses), une carte devient rare ou mieux. Aucun hasard consommé sinon. */
 	BESTSLAYER_API TArray<FString> ApplyPity(FBSGameRng& Rng, const TArray<FString>& Offer, const TArray<FBSItemDef>& Items,
 		const FBSInventory& Owned, int32 Misses, int32 Threshold);
+
+	/** Retire les cartes croisées dont le joueur ne possède pas encore les deux familles. */
+	BESTSLAYER_API void DropUnreadyBlends(TArray<FBSItemDef>& Items, const FBSItemCatalog& Catalog, const FBSInventory& Owned);
 
 	/**
 	 * Tirage complet d'une offre dans les flux de la partie (« loot » ou « loot_reroll », et « uniques » du joueur).

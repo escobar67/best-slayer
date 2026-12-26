@@ -34,7 +34,8 @@ namespace
 		Cam = Sc.From;
 		Look(Sc.To);
 		Focal = (W * 0.5f) / std::tan(Sc.Fov * 0.5f * 3.14159f / 180.f);
-		FBSVfxMesh So, G, D;
+		FBSVfxMesh So, G, D, Slabs;
+		G.Stone = &Slabs;
 		Lights.clear();
 		Sc.Draw(T, So, G, D);
 		const FVector Mid = Sc.To;
@@ -55,6 +56,7 @@ namespace
 			}
 		}
 		DrawMesh(So, Solid);
+		DrawSlabs(Slabs);
 		DrawMesh(D, Dust);
 		DrawMesh(G, Glow);
 		if (FILE* F = std::fopen(Path.c_str(), "wb"))

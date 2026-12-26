@@ -1,0 +1,25 @@
+# Module foyer (BestSlayer.Foyer.*) : braises, paliers, verrous, Banc d'épreuve, paroles de la Veilleuse, 100 parties simulées.
+# Fixture : foyer.fixture.sh (données réglées, reglages/ compris ; Data/foyer.json brut). BS_FOYER_DUMP=<fichier> : rythme en CSV.
+Private/Hero/Common/BSFlatJson.cpp
+Private/Hero/Common/BSHeroStats.cpp
+Private/Progression/BSGameRng.cpp
+Private/Progression/BSItemCatalog.cpp
+Private/Progression/BSWallet.cpp
+Private/Progression/BSStatTools.cpp
+Private/Progression/BSLootOffer.cpp
+Private/Progression/BSOfferLedger.cpp
+Private/Progression/BSXpCurve.cpp
+Private/Progression/BSDropTables.cpp
+Private/Progression/BSMutators.cpp
+Private/Progression/BSRunProgression.cpp
+Private/Progression/BSPvpCards.cpp
+Private/Waves/BSWaveTables.cpp
+Private/Waves/BSWaveCompose.cpp
+Private/Match/BSMatchTwist.cpp
+Private/Core/BSSaveJson.cpp
+Private/Core/BSSaveDisk.cpp
+Private/Core/BSRunSave.cpp
+Private/Core/BSHearth.cpp
+Private/Core/BSMetaModel.cpp
+Private/Core/BSProfileStore.cpp
+Private/Core/Tests/BSHearthTest.cpp

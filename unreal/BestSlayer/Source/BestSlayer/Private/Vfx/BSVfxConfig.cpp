@@ -203,10 +203,45 @@ bool FBSVfxConfig::Load(const FBSVfxSources& Src, TArray<FString>& OutErrors, co
 	SevereRamp = ReadRamp(V, TEXT("severe"));
 	BrecheRamp = ReadRamp(V, TEXT("breche"));
 	DemainRamp = ReadRamp(V, TEXT("demain_9"));
+	DemainSilk.Reset();
+	for (const FString& Hex : V.J.Texts(TEXT("colors.demain_9.silk"))) { DemainSilk.Add(BSVfxMath::HexToLinear(Hex, DemainRamp.Body)); }
 	Soot = V.Color(TEXT("colors.severe.soot"));
 	Gem = V.Color(TEXT("colors.breche.gem"));
 	Stone = V.Color(TEXT("colors.stone"));
 	Metal = V.Color(TEXT("colors.metal"));
+	SlabGain = V.J.NumberOr(TEXT("broken_ground.gain"), SlabGain);
+	Places.Reset();
+	for (const TCHAR* Place : {TEXT("fonderie"), TEXT("cour_nuit"), TEXT("cour_jour"), TEXT("radome")})
+	{
+		const FString Head = FString(TEXT("broken_ground.")) + Place;
+		FPlace& P = Places.AddDefaulted_GetRef();
+		P.Name = Place;
+		P.Stone.Stone = V.Color(Head + TEXT(".stone"));
+		P.Stone.Day = FMath::Clamp(V.J.NumberOr(Head + TEXT(".day"), 0.f), 0.f, 1.f);
+		P.Stone.Early = FMath::Clamp(V.J.NumberOr(Head + TEXT(".early"), 0.f), 0.f, 0.6f);
+	}
+
+	Remains.Reset();
+	const struct { const TCHAR* Name; EBSVfxPiece Shape; } Shapes[] = {{TEXT("bone"), EBSVfxPiece::Bone}, {TEXT("cloth"), EBSVfxPiece::Cloth}, {TEXT("plate"), EBSVfxPiece::Plate}, {TEXT("glass"), EBSVfxPiece::Glass},
+		{TEXT("ring"), EBSVfxPiece::Ring}, {TEXT("rod"), EBSVfxPiece::Rod}, {TEXT("stud"), EBSVfxPiece::Stud}};
+	for (const FString& Id : V.J.Texts(TEXT("remains.ids")))
+	{
+		const FString Head = FString(TEXT("remains.")) + Id;
+		FBSVfxRemains& R = Remains.AddDefaulted_GetRef();
+		R.Id = Id;
+		R.Spill = V.Color(Head + TEXT(".spill"));
+		for (const auto& One : Shapes)
+		{
+			const FString Key = Head + TEXT(".") + One.Name;
+			if (!V.J.Has(Key + TEXT(".color"))) { continue; }
+			FBSVfxPieceLook& Look = R.Pieces.AddDefaulted_GetRef();
+			Look.Shape = One.Shape;
+			Look.Color = V.Color(Key + TEXT(".color"));
+			Look.Count = FMath::RoundToInt(V.Num(Key + TEXT(".count")));
+			Look.Size0 = V.Num(Key + TEXT(".size_0")) * BSVfxMath::CmPerM;
+			Look.Size1 = V.Num(Key + TEXT(".size_1")) * BSVfxMath::CmPerM;
+		}
+	}
 
 	Budget.Particles = FMath::RoundToInt(V.Num(TEXT("budget.particles")));
 	Budget.Tongues = FMath::RoundToInt(V.Num(TEXT("budget.tongues")));
@@ -215,6 +250,21 @@ bool FBSVfxConfig::Load(const FBSVfxSources& Src, TArray<FString>& OutErrors, co
 	Budget.Spikes = FMath::RoundToInt(V.Num(TEXT("budget.spikes")));
 	Budget.Lights = FMath::RoundToInt(V.Num(TEXT("budget.lights")));
 	Budget.EnergyRef = V.Num(TEXT("budget.energy_ref"));
+	Budget.QuietShare = FMath::Clamp(V.J.NumberOr(TEXT("hierarchy.quiet_share"), 1.f), 0.f, 1.f); // clé absente : règle éteinte
+	Budget.QuietCm = V.J.NumberOr(TEXT("hierarchy.quiet_m"), 4.f) * BSVfxMath::CmPerM;
+	const auto Heavy = [&V](const TCHAR* Who)
+	{
+		const FString Head = FString(TEXT("heavy.")) + Who;
+		FBSVfxHeavy H;
+		H.Girth = V.J.NumberOr(Head + TEXT(".girth"), H.Girth);
+		H.Body = V.J.NumberOr(Head + TEXT(".body"), H.Body);
+		H.Ultimate = V.J.NumberOr(Head + TEXT(".ultimate"), H.Ultimate);
+		return H;
+	};
+	FantassinHeavy = Heavy(TEXT("fantassin"));
+	SevereHeavy = Heavy(TEXT("severe"));
+	BrecheHeavy = Heavy(TEXT("breche"));
+	DemainHeavy = Heavy(TEXT("demain_9"));
 	CandelaPerEnergy = V.Num(TEXT("budget.candela_per_energy"));
 	Gain = V.Num(TEXT("budget.gain"));
 	FarM = V.Num(TEXT("budget.far_m"));
@@ -274,6 +324,7 @@ bool FBSVfxConfig::Load(const FBSVfxSources& Src, TArray<FString>& OutErrors, co
 			A.KickM = Src.Feedback.NumberOr(K + TEXT("kick_m"), 0.f);
 			A.bCrater = Src.Feedback.BoolOr(K + TEXT("crater"), false);
 			A.bOwnSound = Src.Feedback.Text(K + TEXT("sound"), A.Sound);
+			Src.Feedback.Text(K + TEXT("signature"), A.Signature);
 			Attacks.Add(A);
 		}
 	}
@@ -338,6 +389,33 @@ const FBSVfxSignature* FBSVfxConfig::SignatureNamed(const FString& Name) const
 	return nullptr;
 }
 
+FBSGroundStone FBSVfxConfig::GroundStone(const FString& Place) const
+{
+	for (const FPlace& P : Places)
+	{
+		if (P.Name == Place) { return P.Stone; }
+	}
+	return Places.Num() > 0 ? Places[0].Stone : FBSGroundStone();
+}
+
+FBSVfxRamp FBSVfxConfig::DemainAt(int32 I) const
+{
+	FBSVfxRamp R = DemainRamp;
+	const int32 N = DemainSilk.Num();
+	if (N > 0)
+	{
+		R.Body = DemainSilk[FMath::Abs(I) % N];
+		R.Core = BSVfxMath::Mix(DemainRamp.Core, DemainSilk[(FMath::Abs(I) + 1) % N], 0.45f);
+	}
+	return R;
+}
+
+const FBSVfxRemains* FBSVfxConfig::RemainsOf(const FString& EnemyId) const
+{
+	for (const FBSVfxRemains& R : Remains) { if (R.Id == EnemyId) { return &R; } }
+	return nullptr;
+}
+
 const FBSVfxSignature& FBSVfxConfig::SignatureOf(const FString& BossId) const
 {
 	for (const FBossLook& L : BossLooks)
@@ -362,7 +440,20 @@ const FBSVfxSignature& FBSVfxConfig::SignatureFor(const FString& BossId, const F
 			return *Melt;
 		}
 	}
-	return SignatureOf(BossId);
+	const FBSVfxBossAttack* Attack = AttackOf(BossId, Feel);
+	const FBSVfxSignature* Own = Attack && !Attack->Signature.IsEmpty() ? SignatureNamed(Attack->Signature) : nullptr;
+	return Own ? *Own : SignatureOf(BossId);
+}
+
+FString FBSVfxConfig::SoundFor(const FString& BossId, const FString& Feel) const
+{
+	const FBSVfxBossAttack* Attack = AttackOf(BossId, Feel);
+	if (Attack && Attack->bOwnSound)
+	{
+		return Attack->Sound;
+	}
+	const FBSVfxSignature* Own = Attack && !Attack->Signature.IsEmpty() ? SignatureNamed(Attack->Signature) : nullptr;
+	return Own ? Own->Sound : SignatureOf(BossId).Sound;
 }
 
 const FBSVfxBossAttack* FBSVfxConfig::AttackOf(const FString& BossId, const FString& Feel) const

@@ -9,15 +9,24 @@
 #include <cstdlib>
 #include <string>
 
+#include "BSLangueProbe.h"
 #include "BSMenuFixture.h"
 #include "PvP/BSPvpCanvas.h"
+#include "UI/BSComfort.h"
 #include "UI/Menus/BSMenuTexts.h"
 
 namespace BSPvpRec
 {
 	inline const FBSMenuTexts& Texts()
 	{
-		static const FBSMenuTexts T = [] { FBSMenuTexts X; X.ParsePo(FString(BSMenuFixture::Po())); BSPvpText::Complete(X); return X; }();
+		static FBSMenuTexts T;
+		static int32 Read = 0; // relus quand la langue change
+		if (Read != BSLangue::Revision())
+		{
+			Read = BSLangue::Revision();
+			T = FBSMenuTexts();
+			T.ParsePo(FString(BSMenuFixture::Po()));
+		}
 		return T;
 	}
 
@@ -28,6 +37,7 @@ namespace BSPvpRec
 	{
 	public:
 		explicit FCanvas(float InW = 1920.f) : W(InW) {}
+		virtual ~FCanvas() override { for (const FTextBox& B : Boxes) { BSLangueProbe::Drawn(B.Text, B.R.X, B.R.Right(), W); } }
 		virtual float Width() const override { return W; }
 		virtual float TextWidth(const FString& Text, EBSMenuFont Font, float Px) const override
 		{
@@ -97,8 +107,9 @@ namespace BSPvpRec
 		void Save(const char* Name) const
 		{
 			const char* Dir = std::getenv("BS_PVP_DUMP");
-			if (Dir == nullptr) { return; }
-			if (FILE* F = std::fopen((std::string(Dir) + "/" + Name + ".jsonl").c_str(), "w"))
+			const char* Tail = BSLangueProbe::DumpTail();
+			if (Dir == nullptr || Tail == nullptr) { return; }
+			if (FILE* F = std::fopen((std::string(Dir) + "/" + Name + Tail + ".jsonl").c_str(), "w"))
 			{
 				std::fprintf(F, "{\"w\":%.1f}\n%s", static_cast<double>(W), Dump.c_str());
 				std::fclose(F);
@@ -151,17 +162,48 @@ namespace BSPvpRec
 			}
 			Dump += "{\"k\":\"text\",\"x\":" + N(X) + ",\"y\":" + N(BaselineY) + ",\"t\":" + Q(Text) + ",\"f\":" + std::to_string(static_cast<int>(Font)) + ",\"px\":" + N(Px) + ",\"g\":" + N(Gap) + ",\"c\":" + C4(C) + "}\n";
 		}
-		virtual void EmitImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, float Alpha) override
+		virtual void EmitImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint) override
 		{
 			++Calls;
 			Images.Add(Path);
-			Dump += "{\"k\":\"img\",\"p\":" + Q(Path) + ",\"r\":" + R4(R) + ",\"uv\":" + R4(Uv) + ",\"a\":" + N(Alpha) + "}\n";
+			Dump += "{\"k\":\"img\",\"p\":" + Q(Path) + ",\"r\":" + R4(R) + ",\"uv\":" + R4(Uv) + ",\"a\":" + N(Tint.A) + ",\"c\":" + C4(Tint) + "}\n";
 		}
 
 	private:
 		float W;
 		std::string Dump;
 	};
+
+	/** Le même écran avec la taille de texte à 100 et 150 % : premier défaut, ou vide. À 150 %, les petits textes grandissent vraiment. */
+	template <typename TPaint>
+	FString GrownFault(float W, TPaint&& Paint, const char* Name, float Shot = 1920.f)
+	{
+		const FBSComfort Was = BSComfort::Get();
+		float Mean[2] = {0.f, 0.f};
+		FString Bad;
+		for (int32 I = 0; I < 2 && Bad.IsEmpty(); ++I)
+		{
+			FBSComfort Now = Was;
+			Now.TextScale = I == 0 ? 1.f : BSComfort::TextMax;
+			BSComfort::Set(Now);
+			FCanvas C(W);
+			FBSPvpFitCanvas Fit(C);
+			Paint(static_cast<IBSPvpCanvas&>(Fit));
+			Fit.Finish();
+			if (I == 0)
+			{
+				FCanvas Direct(W);
+				Paint(static_cast<IBSPvpCanvas&>(Direct));
+				Direct.Flush();
+				if (C.Triangles != Direct.Triangles) { BSComfort::Set(Was); return FString("dessins perdus : ") + FString::FromInt(Direct.Triangles - C.Triangles); }
+			}
+			if (I == 1 && W == Shot) { C.Save((std::string(Name) + "_150").c_str()); }
+			for (const FTextBox& B : C.Boxes) { Mean[I] += B.R.H / FMath::Max(static_cast<float>(C.Boxes.Num()), 1.f); }
+			Bad = C.bBadNumber ? FString("sommet") : (!C.Outside().IsEmpty() ? FString("hors cadre ") + C.Outside() : C.Overlap());
+		}
+		BSComfort::Set(Was);
+		return Bad.IsEmpty() && Mean[1] < Mean[0] * 1.05f ? FString("les textes ne grandissent pas") : Bad;
+	}
 }
 
 #endif

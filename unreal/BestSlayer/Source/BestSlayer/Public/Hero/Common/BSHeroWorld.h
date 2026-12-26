@@ -43,6 +43,11 @@ struct BESTSLAYER_API FBSKitHit
 	 * (FBSStatValue::ChainFactor) avant de passer le paquet à la cible.
 	 */
 	float ChainExtra = 1.f;
+	/**
+	 * Numéro de la frappe, donné par le kit : le même pour tous les ennemis qu'elle touche, au contact ou en vol ; positif
+	 * pour un coup du combo, négatif pour une ruée, 0 pour tout le reste. Les effets « tous les N coups » comptent ces numéros.
+	 */
+	int32 Blow = 0;
 };
 
 /** Ce que le coup a produit chez la cible (dégâts finaux, critique pour le palier d'impact, mort pour gain_kill). */
@@ -94,6 +99,8 @@ public:
 	virtual bool TargetCenter(uint64 Id, FVector& OutCenter) const = 0;
 	/** Faux si la cible est morte ou a disparu. */
 	virtual bool IsAlive(uint64 Id) const = 0;
+	/** La cible est un héros adverse (Débordement). */
+	virtual bool IsHero(uint64 Id) const { return false; }
 	/** La cible prépare une attaque (télégraphe en cours : Contre-temps de Demain-9). */
 	virtual bool IsWindingUp(uint64 Id) const = 0;
 	/**

@@ -1,0 +1,20 @@
+# Module boss_entree (BestSlayer.Boss.Entrance.*) : survivants chassés, entrée courte, vue rendue, boss à la taille de l'équipe ; bosses.json avec et sans réglages Unreal.
+Private/Hero/Common/BSFlatJson.cpp
+Private/UI/BSHudModels.cpp
+Private/Vfx/BSVfxTypes.cpp
+Private/Vfx/BSVfxSim.cpp
+Private/Vfx/BSBrokenGround.cpp
+Private/Vfx/BSVfxConfig.cpp
+Private/Vfx/BSVfxRecipes.cpp
+Private/Vfx/BSVfxFeedback.cpp
+Private/Progression/BSGameRng.cpp
+Private/Bosses/BSRecycleurLogic.cpp
+Private/Presentation/BSScrapPlan.cpp
+Private/Presentation/BSAssembleModel.cpp
+Private/Presentation/BSBossArrival.cpp
+Private/Presentation/BSForgeDoorModel.cpp
+Private/Presentation/BSArrivalFx.cpp
+Private/Enemies/BSSurvivorExit.cpp
+Private/Hero/Control/BSHeroCameraRules.cpp
+Private/Bosses/BSBossLogic.cpp
+Private/Tests/BSBossEntranceTest.cpp

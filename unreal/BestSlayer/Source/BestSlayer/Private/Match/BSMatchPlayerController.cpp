@@ -1,5 +1,7 @@
 #include "Match/BSMatchPlayerController.h"
 
+#include "HAL/PlatformTime.h"
+#include "UI/BSComfort.h"
 #include "Core/BSInputBinder.h"
 #include "Arena/BSArenaStage.h"
 #include "Engine/LocalPlayer.h"
@@ -8,6 +10,7 @@
 #include "EnhancedInputSubsystems.h"
 #include "Hero/Control/BSHeroEntranceComponent.h"
 #include "Hero/Control/BSHeroInput.h"
+#include "Hero/Control/BSHeroLockComponent.h"
 #include "Hero/Control/BSHeroViewComponent.h"
 #include "InputAction.h"
 #include "InputCoreTypes.h"
@@ -22,6 +25,7 @@
 #include "Match/BSMatchPlay.h"
 #include "Presentation/BSPresentationData.h"
 #include "UI/BSOfferScreenWidget.h"
+#include "UI/Menus/BSMenuSubsystem.h"
 
 namespace
 {
@@ -253,6 +257,18 @@ void ABSMatchPlayerController::AddLook(float YawDeg, float PitchDeg)
 	SetControlRotation(R);
 }
 
+void ABSMatchPlayerController::NoteLook(float YawDeg, float PitchDeg)
+{
+	LookAsked += FVector2D(static_cast<double>(FMath::Abs(YawDeg)), static_cast<double>(FMath::Abs(PitchDeg)));
+}
+
+FVector2D ABSMatchPlayerController::TakeLookAsked()
+{
+	const FVector2D Asked = LookAsked;
+	LookAsked = FVector2D::ZeroVector;
+	return Asked;
+}
+
 void ABSMatchPlayerController::OnMove(const FInputActionValue& Value) { MoveValue = Value.Get<FVector2D>(); }
 void ABSMatchPlayerController::OnMoveStop(const FInputActionValue& Value) { MoveValue = FVector2D::ZeroVector; }
 
@@ -261,7 +277,11 @@ void ABSMatchPlayerController::OnLookMouse(const FInputActionValue& Value)
 	const FVector2D D = Value.Get<FVector2D>();
 	if (bStartMenu) { return; }
 	const float DegPerPx = FMath::RadiansToDegrees(FBSPresentationData::Get().MouseRadPerPx) * MouseScale;
-	AddLook(D.X * DegPerPx, D.Y * DegPerPx * LookUpSign);
+	const float YawDeg = static_cast<float>(D.X) * DegPerPx;
+	const float PitchDeg = static_cast<float>(D.Y) * DegPerPx * LookUpSign;
+	NoteLook(YawDeg, PitchDeg);
+	UBSHeroLockComponent* Lock = GetPawn() ? GetPawn()->FindComponentByClass<UBSHeroLockComponent>() : nullptr;
+	if (!Lock || !Lock->TakeLook(YawDeg, PitchDeg)) { AddLook(YawDeg, PitchDeg); }
 }
 
 void ABSMatchPlayerController::OnLookStick(const FInputActionValue& Value)
@@ -277,6 +297,12 @@ void ABSMatchPlayerController::OnAttack(const FInputActionValue& Value)
 	{
 		if (bStartMenu || !AllowsKey(BSHeroButton::Attack)) { return; }
 		AskSkip();
+		Latch.LatchS = BSComfort::Get().HoldLatchS;
+		if (!Latch.Press(FPlatformTime::Seconds()))
+		{
+			R->SetAttackHeld(false); // second appui : le coup chargé part, sans en ajouter un autre
+			return;
+		}
 		R->PressAttack();
 		R->SetAttackHeld(true);
 	}
@@ -285,12 +311,13 @@ void ABSMatchPlayerController::OnAttack(const FInputActionValue& Value)
 void ABSMatchPlayerController::OnAttackHold(const FInputActionValue& Value)
 {
 	// Bouton gardé pendant une pause : le maintien reprend de lui-même
-	if (UBSMatchHeroRig* R = Rig(); R && !bStartMenu && AllowsKey(BSHeroButton::Attack)) { R->SetAttackHeld(true); }
+	if (UBSMatchHeroRig* R = Rig(); R && !bStartMenu && Latch.WhileDown() && AllowsKey(BSHeroButton::Attack)) { R->SetAttackHeld(true); }
 }
 
 void ABSMatchPlayerController::OnAttackStop(const FInputActionValue& Value)
 {
-	if (UBSMatchHeroRig* R = Rig()) { R->SetAttackHeld(false); }
+	const bool bKept = Latch.Release(FPlatformTime::Seconds(), BSComfort::Get().bHoldToggle);
+	if (UBSMatchHeroRig* R = Rig(); R && !bKept) { R->SetAttackHeld(false); }
 }
 
 void ABSMatchPlayerController::OnJump(const FInputActionValue& Value)
@@ -450,6 +477,7 @@ void ABSMatchPlayerController::ReleaseHero()
 {
 	MoveValue = FVector2D::ZeroVector;
 	StickLook = FVector2D::ZeroVector;
+	Latch.Drop();
 	if (UBSMatchHeroRig* R = Rig())
 	{
 		R->SetMove(FVector::ZeroVector);
@@ -510,18 +538,28 @@ void ABSMatchPlayerController::PlayerTick(float DeltaTime)
 		return; // le héros attend, on choisit
 	}
 	const UBSHeroViewComponent* Look = GetPawn() ? GetPawn()->FindComponentByClass<UBSHeroViewComponent>() : nullptr;
-	if (!StickLook.IsNearlyZero())
+	UBSHeroLockComponent* Lock = GetPawn() ? GetPawn()->FindComponentByClass<UBSHeroLockComponent>() : nullptr;
+	const float DegS = FMath::RadiansToDegrees(FBSPresentationData::Get().GamepadRadS) * PadScale;
+	NoteLook(static_cast<float>(StickLook.X) * DegS * DeltaTime, static_cast<float>(StickLook.Y) * DegS * DeltaTime);
+	if (!StickLook.IsNearlyZero() && !(Lock && Lock->IsLocked()))
 	{
-		const float DegS = FMath::RadiansToDegrees(FBSPresentationData::Get().GamepadRadS) * PadScale;
 		float YawDeg = static_cast<float>(StickLook.X) * DegS * DeltaTime;
 		float PitchDeg = static_cast<float>(StickLook.Y) * DegS * DeltaTime * LookUpSign;
 		if (Look) { Look->AssistStick(YawDeg, PitchDeg, FMath::Min(static_cast<float>(StickLook.Size()), 1.f), DeltaTime); }
 		AddLook(YawDeg, PitchDeg);
 	}
 	UBSMatchHeroRig* R = Rig();
+	// K.O. et retour, seul, chez l'hôte, en JcJ ou à l'Entraînement : l'attaque accrochée (« Appuyer ») ne survit ni à l'un ni à l'autre
+	if (R && Latch.Follow(!R->IsDead())) { ReleaseHero(); }
 	if (!R || bPiloted)
 	{
 		return;
+	}
+	if (Lock)
+	{
+		const UBSMenuSubsystem* Menus = GetWorld()->GetSubsystem<UBSMenuSubsystem>();
+		const bool bCanAct = !bHalted && !bOfferShown && !bStickLookOff && !IsChoosing() && !(Menus && Menus->IsMenuOpen());
+		Lock->Drive(*this, StickLook, LookUpSign, bCanAct, DeltaTime);
 	}
 	// Déplacement relatif au lacet de la caméra ; la visée suit la caméra
 	const FRotator View = GetControlRotation();

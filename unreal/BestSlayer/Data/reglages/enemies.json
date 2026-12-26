@@ -1,0 +1,446 @@
+{
+	"_doc": "Réglages d'Unreal : prise de coup, deuxième attaque des sept types (vagues 9 à 18), trois types nouveaux (arpenteur, bourdon, glaneur : Enemies/BSBestiaryBrains.h), quatre affixes d'Élite. Distances en m, vitesses en m/s. Le déroulé est dans Enemies/BSLateAttack.h.",
+	"_nouveau": [
+		"look.types.arpenteur",
+		"look.types.bourdon",
+		"look.types.glaneur",
+		"ai.hit_reaction",
+		"ai.poise",
+		"types.faucheur.late_attack",
+		"types.tank.late_attack",
+		"types.petard.late_attack",
+		"types.tireur.late_attack",
+		"types.fissureur.late_attack",
+		"types.volant.late_attack",
+		"types.soigneur.late_attack",
+		"types.tank.poise",
+		"types.arpenteur",
+		"types.bourdon",
+		"types.glaneur",
+		"elite.affixes.permutant",
+		"elite.affixes.remanent",
+		"elite.affixes.parasite",
+		"elite.affixes.galvanisant"
+	],
+	"ai": {
+		"hit_reaction": {
+			"_doc": "Prise de coup des petits corps : sursaut, puis ils s'endurcissent à chaque sursaut et tiennent bon de steady_at à steady_until.",
+			"light_s": 0.16,
+			"heavy_s": 0.42,
+			"_doc_heavy": "Coups finaux par étiquette : fin d'enchaînement, coup chargé, plongée, ultime. heavy_knockback ne sert qu'aux coups sans étiquette (explosion, allié).",
+			"heavy_tags": ["finisher", "moulinet", "estoc_charge", "estoc_devorant", "plunge", "couronne", "poussee", "belier_blinde", "breche_belier", "remparts_charges", "citadelle", "elan", "elan_inverse", "pique"],
+			"heavy_knockback": 5.0,
+			"min_knockback": 0.5,
+			"resist_light": 0.14,
+			"resist_heavy": 0.3,
+			"resist_decay_per_s": 0.22,
+			"steady_at": 0.7,
+			"steady_until": 0.3,
+			"heavy_interrupts": 1.0,
+			"strongest_push_wins": 1.0,
+			"_doc_item_stun": "Arrêt donné par un objet ou une mutation (Point mort, Temps mort, Harpon) : après un arrêt, item_stun_rest_s s sans pouvoir être figé de nouveau, tous héros confondus ; un Élite ne subit que item_stun_elite_mult de la durée.",
+			"item_stun_rest_s": 2.0,
+			"item_stun_elite_mult": 0.5
+		},
+		"poise": {
+			"_doc": "Jauge de rupture : Tank (types.tank.poise.max) et Élites. Quatre plaques, puis il s'ouvre.",
+			"elite_max": 140.0,
+			"hit_cost": 4.0,
+			"per_knockback": 3.0,
+			"light_max": 16.0,
+			"final_min": 40.0,
+			"final_max": 46.0,
+			"guarded_share": 0.5,
+			"regen_delay_s": 2.5,
+			"regen_s": 3.0,
+			"break_s": 1.5,
+			"elite_break_s": 1.1,
+			"lock_s": 3.0
+		}
+	},
+	"look": {
+		"_doc": "Lu par setup_materials.py seulement. Leurs cartes sont déjà ternes : moins de désaturation que les modèles d'origine, fer un peu plus clair.",
+		"types": {
+			"arpenteur": {"saturation": 0.8, "tint": "#E4E6EA", "brightness": 1.2},
+			"bourdon": {"saturation": 0.85, "tint": "#E8E4DE", "brightness": 1.1},
+			"glaneur": {"saturation": 0.85, "tint": "#E8E4DE", "brightness": 1.22}
+		}
+	},
+	"types": {
+		"faucheur": {
+			"late_attack": {
+				"_doc": "Longue fauche : croissant vide près de lui. L'abri est contre lui, pas dehors.",
+				"wave": 9,
+				"chance": 1.0,
+				"cooldown": 7.0,
+				"cooldown_jitter": 0.3,
+				"first_delay": [1.0, 4.0],
+				"range": [1.6, 4.2],
+				"windup": 0.75,
+				"lock_share": 0.7,
+				"active": 0.15,
+				"recover": 0.8,
+				"damage_mult": 1.1,
+				"knockback": 7.0,
+				"near": 1.7,
+				"far": 4.4,
+				"half_angle": 75.0
+			}
+		},
+		"tank": {
+			"poise": {
+				"max": 95.0
+			},
+			"late_attack": {
+				"_doc": "Rappel : il ramène vers lui ceux qui restent dans l'axe, sous son propre écrasement et la fauche des Faucheurs.",
+				"wave": 11,
+				"chance": 1.0,
+				"cooldown": 9.0,
+				"cooldown_jitter": 0.3,
+				"first_delay": [1.5, 5.0],
+				"range": [3.5, 8.0],
+				"windup": 0.9,
+				"lock_share": 0.65,
+				"active": 0.15,
+				"recover": 0.35,
+				"damage_mult": 0.5,
+				"knockback": 15.0,
+				"near": 0.9,
+				"far": 8.5,
+				"width": 1.4
+			}
+		},
+		"petard": {
+			"late_attack": {
+				"_doc": "Quatre mèches : le feu court en croix, l'abri est sur les diagonales. Un Pétard sur deux la connaît.",
+				"wave": 12,
+				"chance": 0.5,
+				"cooldown": 6.0,
+				"cooldown_jitter": 0.2,
+				"first_delay": [0.0, 0.5],
+				"range": [0.0, 4.0],
+				"windup": 1.05,
+				"lock_share": 0.0,
+				"active": 0.05,
+				"recover": 0.1,
+				"damage_mult": 0.9,
+				"knockback": 6.0,
+				"near": 0.0,
+				"far": 5.5,
+				"width": 1.1
+			}
+		},
+		"tireur": {
+			"late_attack": {
+				"_doc": "Orbe de garde : elle dépasse le héros, s'arrête dans son dos, vise, puis revient tout droit.",
+				"wave": 13,
+				"chance": 1.0,
+				"cooldown": 8.0,
+				"cooldown_jitter": 0.3,
+				"first_delay": [1.0, 4.0],
+				"range": [4.0, 11.0],
+				"windup": 0.85,
+				"lock_share": 0.8,
+				"active": 0.05,
+				"recover": 0.8,
+				"damage_mult": 1.0,
+				"knockback": 4.0,
+				"gap": 4.0,
+				"hold": 0.9,
+				"return_speed": 13.0
+			}
+		},
+		"fissureur": {
+			"late_attack": {
+				"_doc": "Étau : deux fissures parallèles, un couloir sûr au milieu, ouvert vers le Tank ou le Tireur le plus proche.",
+				"wave": 14,
+				"chance": 1.0,
+				"cooldown": 10.0,
+				"cooldown_jitter": 0.3,
+				"first_delay": [1.0, 4.0],
+				"range": [2.0, 10.0],
+				"windup": 0.55,
+				"lock_share": 0.9,
+				"active": 0.1,
+				"recover": 0.9,
+				"damage_mult": 1.0,
+				"knockback": 5.0,
+				"far": 7.0,
+				"width": 1.2,
+				"gap": 1.9,
+				"hold": 0.95,
+				"snap_length": 12.0
+			}
+		},
+		"volant": {
+			"late_attack": {
+				"_doc": "Coup d'aile : il repousse les héros et lance les Pétards allumés sur eux.",
+				"wave": 16,
+				"chance": 1.0,
+				"cooldown": 9.0,
+				"cooldown_jitter": 0.3,
+				"first_delay": [1.0, 4.0],
+				"range": [2.0, 7.5],
+				"windup": 0.8,
+				"lock_share": 0.65,
+				"active": 0.15,
+				"recover": 0.7,
+				"damage_mult": 0.35,
+				"knockback": 17.0,
+				"near": 0.0,
+				"far": 8.0,
+				"half_angle": 32.0,
+				"ally_push": 19.0,
+				"ally_fuse_min": 0.4,
+				"ally_settle": 0.25
+			}
+		},
+		"soigneur": {
+			"late_attack": {
+				"_doc": "Fil de perle : une suture rouge (color : il blesse, ce n'est plus la nacre des soins), tendue vers un allié, il suit ses pas. Éloigner l'allié le casse.",
+				"color": "#E0331F",
+				"wave": 18,
+				"chance": 1.0,
+				"cooldown": 11.0,
+				"cooldown_jitter": 0.3,
+				"first_delay": [1.0, 4.0],
+				"range": [0.0, 12.0],
+				"windup": 0.9,
+				"lock_share": 1.0,
+				"active": 3.0,
+				"recover": 1.0,
+				"damage": 12.0,
+				"knockback": 1.5,
+				"near": 4.0,
+				"far": 11.0,
+				"width": 0.7,
+				"snap_length": 13.0,
+				"rehit": 0.8
+			}
+		},
+		"arpenteur": {
+			"_doc": "Il mesure les esquives : une entaille de Faille s'ouvre sur le tracé exact de la dernière, et blesse aussi la horde. Sans esquive pendant idle_time s, il pointe le héros.",
+			"health": 34,
+			"speed": 3.4,
+			"damage": 16,
+			"armor": 0,
+			"knockback_resist": 0.1,
+			"xp": 3,
+			"cost": 2.0,
+			"damage_type": "faille",
+			"min_distance": 6.0,
+			"max_distance": 10.5,
+			"leash_radius": 17.0,
+			"sight": 14.0,
+			"dash_min": 1.5,
+			"dash_memory": 0.45,
+			"trace_pad": 0.4,
+			"attack_cooldown": 2.2,
+			"first_attack_delay": 1.2,
+			"idle_time": 5.0,
+			"elite_foe_share": 0.25,
+			"moves": {
+				"trace": {
+					"windup": 0.75,
+					"active": 0.15,
+					"recover": 0.6,
+					"range": 14.0,
+					"width": 1.1,
+					"damage_mult": 1.0,
+					"knockback": 5.0,
+					"foe_share": 0.4
+				},
+				"point": {
+					"windup": 0.85,
+					"lock_share": 0.6,
+					"active": 0.15,
+					"recover": 0.9,
+					"range": 11.0,
+					"near": 0.8,
+					"far": 13.0,
+					"width": 0.7,
+					"damage_mult": 1.0,
+					"knockback": 5.0,
+					"foe_share": 0.4
+				}
+			},
+			"resist": {"foudre": -0.25},
+			"elite_mods": {"windup_mult": 1.0, "width_mult": 1.15, "zones_bonus": 1}
+		},
+		"bourdon": {
+			"_doc": "Cloche de fonderie. Chaque coup la fait monter ; au cinquième, la note part en cône : elle blesse et repousse le héros, elle étourdit la horde. Se taire silence s l'apaise, et le premier geste dans le silence porte silent_mult fois plus, sur toutes ses touches ; zones posées, échos et objets usent la cloche sans sonner ni gagner ce bonus.",
+			"health": 120,
+			"speed": 2.9,
+			"damage": 18,
+			"armor": 10,
+			"knockback_resist": 0.4,
+			"xp": 6,
+			"cost": 3.5,
+			"damage_type": "physique",
+			"stop_distance": 1.5,
+			"attack_cooldown": 1.1,
+			"elite_foe_share": 0.25,
+			"moves": {
+				"gauge": {
+					"hits": 5,
+					"hits_per_hero": 2,
+					"crowd_time": 3.0,
+					"min_gap": 0.12,
+					"silence": 0.8,
+					"silent_mult": 2.5,
+					"note_share": 0.45,
+					"brace": 0.2,
+					"gesture_gap": 0.45,
+					"skill_gap": 2.4,
+					"gestures": {
+						"_doc": "Étiquette du coup d'un kit : 1 balayage, 2 élan, 3 air, 4 compétence, 5 ultime. Un geste = une note, même en foule. Absente (tessons, flammèches, échos, objets) : elle ne sonne pas.",
+						"combo": 1,
+						"finisher": 1,
+						"moulinet": 1,
+						"dash_attack": 2,
+						"breche_belier": 2,
+						"belier_blinde": 2,
+						"estoc_charge": 2,
+						"estoc_devorant": 2,
+						"elan": 2,
+						"plunge": 3,
+						"lame_montante": 3,
+						"envol_braise": 3,
+						"faille_ligne": 3,
+						"ancre_rempart": 3,
+						"poussee": 3,
+						"pique": 3,
+						"blade": 4,
+						"eventail": 4,
+						"aller": 4,
+						"retour": 4,
+						"retour_marque": 4,
+						"braise": 4,
+						"detonation_braise": 4,
+						"eclat_marque": 4,
+						"remparts": 4,
+						"remparts_charges": 4,
+						"blade_ult": 5,
+						"couronne": 5,
+						"appui": 5,
+						"point_zero": 5,
+						"citadelle": 5
+					}
+				},
+				"swing": {
+					"windup": 0.7,
+					"lock_share": 0.65,
+					"active": 0.15,
+					"recover": 0.8,
+					"range": 2.5,
+					"far": 2.8,
+					"half_angle": 50.0,
+					"damage_mult": 1.0,
+					"knockback": 9.0
+				},
+				"overload": {
+					"windup": 0.75,
+					"lock_share": 0.55,
+					"active": 0.2,
+					"recover": 1.6,
+					"far": 6.0,
+					"half_angle": 50.0,
+					"damage_mult": 1.4,
+					"knockback": 11.0,
+					"foe_share": 0.3,
+					"foe_stun": 1.3
+				}
+			},
+			"resist": {"physique": 0.1, "foudre": -0.2},
+			"elite_mods": {"windup_mult": 1.0, "radius_mult": 1.2, "targets_bonus": 2}
+		},
+		"glaneur": {
+			"_doc": "Il ramasse ce que la horde laisse en mourant près de lui (moves.load). Chargé, il pare devant et déverse sa hotte sur le héros ; le frapper dans le dos la renverse sur ses voisins.",
+			"health": 45,
+			"speed": 3.4,
+			"damage": 15,
+			"armor": 0,
+			"knockback_resist": 0.15,
+			"xp": 3,
+			"cost": 2.0,
+			"damage_type": "physique",
+			"min_distance": 4.2,
+			"max_distance": 6.5,
+			"leash_radius": 17.0,
+			"stop_distance": 1.3,
+			"attack_cooldown": 1.4,
+			"elite_foe_share": 0.25,
+			"moves": {
+				"load": {
+					"reach": 9.0,
+					"flight": 0.7,
+					"interval": 0.35,
+					"dump_from": 3,
+					"far_per_scrap": 0.8,
+					"damage_per_scrap": 0.2,
+					"guard_per_scrap": 0.1,
+					"guard_half_angle": 70.0,
+					"back_mult": 1.25,
+					"topple_stun": 1.4,
+					"spill_radius": 2.8,
+					"spill_share": 0.09,
+					"spill_cap": 0.35
+				},
+				"hook": {
+					"windup": 0.6,
+					"lock_share": 0.65,
+					"active": 0.15,
+					"recover": 0.7,
+					"range": 2.2,
+					"far": 2.5,
+					"half_angle": 40.0,
+					"damage_mult": 0.8,
+					"knockback": 6.0
+				},
+				"dump": {
+					"windup": 0.95,
+					"lock_share": 0.6,
+					"active": 0.2,
+					"recover": 1.2,
+					"near": 0.6,
+					"far": 4.0,
+					"width": 1.8,
+					"damage_mult": 1.0,
+					"knockback": 9.0
+				}
+			},
+			"resist": {"feu": -0.2},
+			"elite_mods": {"windup_mult": 1.0, "width_mult": 1.2}
+		}
+	},
+	"elite": {
+		"affixes": {
+			"permutant": {
+				"label": "Permutant",
+				"not_for": ["volant"],
+				"hits": 4,
+				"window": 2.5,
+				"cooldown": 5.0,
+				"range": 10.0
+			},
+			"remanent": {
+				"label": "Rémanent",
+				"length": 5.0,
+				"width": 1.4,
+				"delay": 0.9,
+				"damage": 14.0,
+				"knockback": 4.0,
+				"damage_type": "faille"
+			},
+			"parasite": {
+				"label": "Parasite",
+				"share": 0.6,
+				"range": 4.5
+			},
+			"galvanisant": {
+				"label": "Galvanisant",
+				"range": 6.0
+			}
+		}
+	}
+}

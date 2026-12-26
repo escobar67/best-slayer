@@ -12,6 +12,8 @@ struct FBSMenuKitPiece
 	FString Label;
 	FString Name;
 	FString Text;
+	/** Emblème peint de la pièce, relatif à assets/ui. */
+	FString Art;
 };
 
 struct FBSMenuStatBar
@@ -45,6 +47,8 @@ struct FBSMenuHero
 	FBSMenuColor Color;
 	/** Illustration en pied (assets/ui) : zone de l'image en fractions, fond de studio du peintre, visage. */
 	FString Art;
+	/** Le même, détouré et à mi-corps (Data/heros, cut_heroes.py) : à poser sur un tissu ou une plaque. */
+	FString Cut;
 	FBSMenuRect ArtUv;
 	/** Zones de l'image à fondre dans le fond : débris des voisins de la planche. */
 	TArray<FBSMenuRect> HideUv;
@@ -64,6 +68,32 @@ struct FBSMenuChoice
 	FString Art;
 	FString Tag;
 	bool bLocked = false;
+	/** Difficulté : vies de réserve en solo. */
+	int32 Lives = 0;
+	/** Mode : dernière vague. */
+	int32 Waves = 0;
+};
+
+/** Épreuve du Banc d'épreuve : un malus choisi, qui vaut un ou deux poinçons (mutators.json > epreuve). */
+struct FBSMenuTrial
+{
+	FString Id;
+	FString Label;
+	FString Text;
+	int32 Stamps = 1;
+	/** Elle retire les vies de réserve : sans objet quand la difficulté n'en laisse aucune. */
+	bool bNeedsLives = false;
+	/** À plusieurs, quand la règle s'y lit autrement ; vide : le même texte. */
+	FString TeamText;
+};
+
+/** Texte d'une carte (« carte:id ») ou d'un mutateur (« mutateur:id »). */
+struct FBSMenuHearthNote
+{
+	FString Id;
+	FString Text;
+	/** Emblème de la carte, relatif à assets/ui ; vide pour un mutateur. */
+	FString Art;
 };
 
 struct FBSMenuCreditEntry
@@ -142,6 +172,11 @@ struct FBSMenuFiles
 	FBSFlatJson MapArt;
 	FBSFlatJson Waves;
 	FBSFlatJson Meta;
+	/** Cartes et mutateurs : leurs textes au Foyer, et les épreuves du Banc d'épreuve. */
+	FBSFlatJson Items;
+	FBSFlatJson Mutators;
+	/** Emblème de chaque carte (card_art.json) ; illisible : le signe du palier à la place. */
+	FBSFlatJson CardArt;
 	FBSFlatJson Credits;
 	/** Version du jeu et formulaire des bugs (alpha.json). */
 	FBSFlatJson Alpha;
@@ -198,6 +233,10 @@ struct BESTSLAYER_API FBSMenuCatalog
 	FBSMenuEndTuning End;
 	TArray<FBSMenuTagRule> TagRules;
 	TArray<FBSMenuObjective> Objectives;
+	TArray<FBSMenuTrial> Trials;
+	TArray<FBSMenuHearthNote> HearthNotes;
+	/** Image d'une carte qui n'a pas la sienne. */
+	FString CardFallback = FString(TEXT("cards/emblem_defaut.png"));
 	int32 RankMax = 50;
 	float RankBase = 100.f;
 	float RankExponent = 1.5f;
@@ -211,6 +250,12 @@ struct BESTSLAYER_API FBSMenuCatalog
 	/** Points cumulés pour atteindre un rang : base × rang^exposant (meta_model.gd > rank_threshold). */
 	int32 RankThreshold(int32 Rank) const;
 	int32 RankFor(int32 Pm) const;
+	/** Ce que fait une carte ou un mutateur, ou l'ambiance d'une arène ; vide pour le reste. */
+	FString HearthNote(const FString& Kind, const FString& Target) const;
+	/** Illustration d'un palier : emblème de la carte ou vignette de l'arène ; vide : il n'en a pas. */
+	FString HearthArt(const FString& Kind, const FString& Target) const;
+	/** Images des épreuves du Banc, à lire avant de l'ouvrir. */
+	TArray<FString> TrialArt() const;
 };
 
 namespace BSMenuCatalog

@@ -42,15 +42,23 @@ namespace BSItemsTestData
 		FBSWalletConfig WalletConfig;
 		TArray<FString> Errors;
 
-		FShipped()
+		/** bTuned : avec les réglages d'Unreal (Data/reglages) ; au cloud seulement, le PC lit toujours les données de Godot. */
+		explicit FShipped(bool bTuned = false)
 		{
 			FBSFlatJson Currencies;
-			LoadJson(TEXT("loot_items.json"), Loot);
-			LoadJson(TEXT("forge.json"), Forge);
-			LoadJson(TEXT("stats.json"), StatsJson);
-			LoadJson(TEXT("currencies.json"), Currencies);
+			LoadJson(bTuned ? TEXT("reglages/loot_items.json") : TEXT("loot_items.json"), Loot);
+			LoadJson(bTuned ? TEXT("reglages/forge.json") : TEXT("forge.json"), Forge);
+			LoadJson(bTuned ? TEXT("reglages/stats.json") : TEXT("stats.json"), StatsJson);
+			LoadJson(bTuned ? TEXT("reglages/currencies.json") : TEXT("currencies.json"), Currencies);
 			Data.Load(Loot, Forge, StatsJson, Errors);
 			WalletConfig.Load(Currencies, Errors);
+		}
+		/** Données partagées, lues une seule fois : l'équilibre joue des milliers de combats. */
+		static const FShipped& Once(bool bTuned)
+		{
+			static const FShipped Tuned(true);
+			static const FShipped Godot(false);
+			return bTuned ? Tuned : Godot;
 		}
 		FBSHeroStats FreshStats() const
 		{

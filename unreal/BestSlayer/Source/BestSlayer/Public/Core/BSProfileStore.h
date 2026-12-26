@@ -11,6 +11,8 @@ struct BESTSLAYER_API FBSProfileConfig
 {
 	/** meta.json. */
 	FBSSaveValue Meta = FBSSaveValue::Object();
+	/** Data/foyer.json ; vide : pas de Foyer. À poser par SetHearth. */
+	FBSSaveValue Hearth;
 	int32 BackupCount = 3;
 	int32 HistorySize = 20;
 	int64 DataVersion = 0;
@@ -21,6 +23,8 @@ struct BESTSLAYER_API FBSProfileConfig
 
 	/** Depuis progression.json, meta.json et arena_waves.json. */
 	static FBSProfileConfig FromData(const FBSSaveValue& Progression, const FBSSaveValue& InMeta, const FBSSaveValue& ArenaWaves);
+	/** Branche le Foyer ; ses titres rejoignent ceux de la maîtrise (même bouton, même affichage). */
+	void SetHearth(const FBSSaveValue& InHearth);
 };
 
 /** Mesures d'une partie finie. */
@@ -30,6 +34,8 @@ struct BESTSLAYER_API FBSMatchMeasures
 	int64 Seed = 0;
 	/** Secondes. */
 	double Duration = 0.0;
+	/** Vitesse de jeu la plus lente employée (0,8 à 1). */
+	double Pace = 1.0;
 	int32 Kills = 0;
 	int32 Level = 0;
 	int64 DamageDealt = 0;
@@ -41,6 +47,14 @@ struct BESTSLAYER_API FBSMatchMeasures
 	double BestBossTime = 0.0;
 	int32 RespawnsUsed = 0;
 	std::vector<std::string> Mutators;
+	/** Type de l'ennemi du dernier coup reçu ; vide : décor ou inconnu ; « duel » : partie PvP. */
+	std::string Killer;
+	/** Boss vaincus, séparés par des virgules. */
+	std::string Bosses;
+	/** Poinçons mis en jeu. */
+	int32 Stamps = 0;
+	/** Cartes prises, mutateurs et arène joués (« carte:x,mutateur:y,arene:z ») : ils cessent d'être « Nouveau » au Foyer. */
+	std::string Tried;
 
 	/** Mesures lues par les objectifs de maîtrise, sans le résultat. */
 	FBSSaveValue ToRun() const;
@@ -58,8 +72,13 @@ struct FBSProfileSummary
 	int64 DamageDealt = 0;
 	int64 GoldEarned = 0;
 	double TimePlayed = 0.0;
-	/** Meilleure victoire (s) ; 0 : aucune. */
+	/** Meilleure victoire en partie complète (s) ; 0 : aucune. */
 	double BestTime = 0.0;
+	/** Vitesse de jeu de ce record : moins de 1, il s'affiche avec sa marque. */
+	double BestPace = 1.0;
+	/** Les mêmes, en partie courte : ce record-là ne se mêle jamais à l'autre. */
+	double ShortTime = 0.0;
+	double ShortPace = 1.0;
 	int32 BestLevel = 0;
 	int32 Pm = 0;
 	FBSRankProgress Rank;
@@ -134,6 +153,14 @@ public:
 	/** Consignes montrées une seule fois (« pvp.debordement.defend »). */
 	bool IsGuideSeen(const std::string& Flag) const { return Profile["guides_seen"].ContainsText(Flag); }
 	void MarkGuideSeen(const std::string& Flag);
+	// --- Foyer (BSHearth) -----------------------------------------------------------------------------------------------
+	const FBSSaveValue& HearthData() const { return Config.Hearth; }
+	/** Ce qui a fini la dernière partie perdue (« tireur ») ; vide après une victoire ou sans Foyer. */
+	std::string LastFoe() const { return Profile["foyer"]["tueur"].AsText(); }
+	/** Une offre se montre : la carte promise y est, la Veilleuse a tenu parole. */
+	void KeepPromise(const std::string& Card);
+	void StokeHearth(const std::string& Genre);
+	void WearHearth(const std::string& Kind, const std::string& Target);
 	/** Dernière partie choisie à l'accueil (carte, mode, difficulté) : objet « last_launch », inconnu de Godot qui le garde. */
 	void RememberLaunch(const FBSSaveValue& Launch);
 
@@ -147,6 +174,8 @@ public:
 	/** Bilan de maîtrise de la dernière partie comptée (bValid faux : aucune depuis le début de la suivante). */
 	const FBSMetaReport& GetLastReport() const { return LastReport; }
 	static bool IsSoloMode(const std::string& Mode) { return Mode.compare(0, 10, "arena_solo") == 0; }
+	/** Partie courte. Tout le reste, « arena_solo » d'un ancien profil compris, vaut une partie complète. */
+	static bool IsShortMode(const std::string& Mode) { return Mode == "arena_solo_tranche"; }
 
 	// --- Partie suspendue -----------------------------------------------------------------------------------------------
 	bool HasSuspend() const { return Disk.Exists("suspend.json"); }
@@ -268,7 +297,7 @@ private:
 	static FUnkept Unplayed(const FBSSaveValue& Info);
 	void CountUnplayed(const FBSSaveValue& Info);
 	void ClearFile(const std::string& Name);
-	void AddHeroStats(EBSMatchResult Result, const FBSMatchMeasures& M);
+	void AddHeroStats(EBSMatchResult Result, const FBSMatchMeasures& M, bool bShort);
 	void Notify(const FString& Text) const;
 	void Fail(const FString& Text) const;
 };

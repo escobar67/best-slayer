@@ -1,5 +1,7 @@
 #include "Game/BSPlayerController.h"
 
+#include "HAL/PlatformTime.h"
+#include "UI/BSComfort.h"
 #include "Combat/BSHeroCombatComponent.h"
 #include "Core/BSInputBinder.h"
 #include "Core/BSSettingsSubsystem.h"
@@ -195,14 +197,17 @@ void ABSPlayerController::OnAttack(const FInputActionValue& Value)
 {
 	if (ABSPlayableHero* H = Hero(); H && H->Combat && AllowsKey(BSHeroButton::Attack))
 	{
-		H->Combat->PressAttack();
-		H->Combat->SetAttackHeld(true);
+		Latch.LatchS = BSComfort::Get().HoldLatchS;
+		const bool bHit = Latch.Press(FPlatformTime::Seconds());
+		if (bHit) { H->Combat->PressAttack(); }
+		H->Combat->SetAttackHeld(bHit);
 	}
 }
 
 void ABSPlayerController::OnAttackStop(const FInputActionValue& Value)
 {
-	if (ABSPlayableHero* H = Hero(); H && H->Combat)
+	const bool bKept = Latch.Release(FPlatformTime::Seconds(), BSComfort::Get().bHoldToggle);
+	if (ABSPlayableHero* H = Hero(); H && H->Combat && !bKept)
 	{
 		H->Combat->SetAttackHeld(false);
 	}
@@ -278,6 +283,7 @@ void ABSPlayerController::PlayerTick(float DeltaTime)
 	{
 		return;
 	}
+	if (Latch.Follow(!H->Combat->IsDead())) { H->Combat->SetAttackHeld(false); } // K.O. et retour : plus rien n'est accroché
 	// Déplacement relatif au lacet de la caméra ; la visée suit la caméra (coups dans la direction regardée)
 	const FRotator View = GetControlRotation();
 	const FRotator YawOnly(0.f, View.Yaw, 0.f);

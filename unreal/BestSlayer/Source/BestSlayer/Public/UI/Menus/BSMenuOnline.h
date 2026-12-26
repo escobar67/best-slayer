@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "UI/Menus/BSMenuBench.h"
 #include "UI/Menus/BSMenuCatalog.h"
 #include "UI/Menus/BSMenuPage.h"
 
@@ -28,6 +29,22 @@ struct FBSMenuOnlineAddress
 	/** « 192.168.1.20:24680 ». */
 	FString Text;
 	EBSMenuOnlineReach Reach = EBSMenuOnlineReach::Local;
+	/** Code à donner à la place de l'adresse (« K7MP-4R2X ») ; vide : l'adresse se donne telle quelle. */
+	FString Code = FString();
+	const FString& Given() const { return Code.IsEmpty() ? Text : Code; }
+};
+
+/** Salon vu sur le réseau local. */
+struct FBSMenuOnlineFound
+{
+	FString Address;
+	/** Nom de l'hôte ; vide : il n'en a pas choisi. */
+	FString Name;
+	FString Mode;
+	int32 Players = 1;
+	int32 MaxPlayers = 4;
+	/** Pourquoi il ne peut pas être rejoint : « full », « playing », « old_me », « old_host », « files » ; vide : il peut. */
+	FString Why;
 };
 
 /** Valeur d'un texte de fr.po : « {guest} » → Value. */
@@ -69,6 +86,8 @@ struct FBSMenuOnlineView
 	FString Mode;
 	FString Difficulty;
 	FString Map;
+	/** Épreuves du Banc d'épreuve choisies par l'hôte. */
+	TArray<FString> Trials;
 	/** Choix jouables en ligne ; vide : tous ceux du catalogue qui ne sont pas verrouillés. */
 	TArray<FString> Modes;
 	TArray<FString> Maps;
@@ -79,6 +98,12 @@ struct FBSMenuOnlineView
 	FString Nat;
 	/** Invité : aller et retour vers l'hôte (ms ; négatif : pas encore mesuré). */
 	int32 PingMs = -1;
+	/** Salons du réseau local ; bSearching : la recherche tourne. */
+	TArray<FBSMenuOnlineFound> Found;
+	bool bSearching = false;
+	/** Partie quittée par une coupure : secondes pendant lesquelles sa place est encore gardée (0 : aucune), et son adresse. */
+	int32 ResumeS = 0;
+	FString ResumeAddress;
 	/** Adresse en cours de connexion, ou dernière utilisée (préremplit le champ). */
 	FString Address;
 	/** Nom de ce joueur, gardé d'une fois sur l'autre (préremplit le champ). */
@@ -107,11 +132,15 @@ namespace BSMenuOnline
 	constexpr float BackS = 1.1f;
 	/** Retour de la liaison : le voile se lève et le mot s'efface ; ne prend aucune commande. T : secondes depuis le retour. */
 	BESTSLAYER_API void PaintBack(IBSMenuCanvas& C, float T, bool bReduceMotion);
+	/** Durée d'un mot dit en pleine partie : le temps de le lire sans quitter le combat des yeux. */
+	constexpr float NoteS = 3.2f;
+	/** Mot dit en pleine partie, sans voile, au même endroit que « Reconnecté ». */
+	BESTSLAYER_API void PaintNote(IBSMenuCanvas& C, float T, const FString& Text, bool bReduceMotion);
 }
 
 /**
  * Écran de la coop en ligne.
- * Demandes au réseau (Id « online.… ») : name (texte, vide permis), host, join (adresse), leave, hero (id), ready (0 ou 1), mode, difficulty,
+ * Demandes au réseau (Id « online.… ») : name (texte, vide permis), host, join (adresse), leave, hero (id), ready (0 ou 1), trials (« a,b »), mode, difficulty,
  * map (id), start, kick (emplacement).
  * Demandes au jeu : « copy » (texte à mettre dans le presse-papiers), « paste » (à rendre par Pasted), « close ».
  */
@@ -125,6 +154,8 @@ public:
 	const FBSMenuOnlineView& GetView() const { return View; }
 	/** Le message affiché a déjà été lu (écran rouvert) : il ne revient pas. */
 	void MarkRead() { bRead = true; }
+	void SetHearth(const FBSMenuHearth& InHearth);
+	bool IsOnBench() const { return IsOnTeam() && bBench; }
 	/** Seconde étape : le héros est choisi, l'équipe et les réglages sont à l'écran. */
 	bool IsOnTeam() const { return InLobby() && bTeam; }
 	const FBSMenuHero& CurrentHero() const { return Catalog.Heroes[HeroIndex]; }
@@ -161,6 +192,10 @@ private:
 	bool bNaming = false;
 	bool bKeypad = false;
 	bool bLetters = false;
+	/** Pavé des 31 signes d'un code, page d'office de la manette. */
+	bool bCodePad = false;
+	/** Écrite au pavé de code : c'est un code, quelle que soit son allure. */
+	bool bSureCode = false;
 	/** Adresse publique montrée en clair, à la demande du joueur seulement. */
 	bool bReveal = false;
 	/** Message propre à l'écran (champ vide), avant celui du réseau. */
@@ -168,6 +203,12 @@ private:
 	/** Le dernier message du réseau a été lu : une nouvelle saisie ou demande le retire. */
 	bool bRead = false;
 	bool bTeam = false;
+	/** « Ça ne marche pas ? » ouvert : les autres codes, et ce que la box permet. */
+	bool bNetHelp = false;
+	/** Feuille du Banc d'épreuve ouverte par-dessus l'équipe : l'hôte coche, un invité lit. */
+	bool bBench = false;
+	/** Foyer de ce joueur : ce que les poinçons lui ouvriraient, à lui. */
+	FBSMenuHearth Hearth;
 	bool bCombos = false;
 	int32 HeroIndex = 0;
 	int32 LastHeroIndex = -1;
@@ -187,10 +228,10 @@ private:
 	/** Adresse copiée, et depuis quand. */
 	FString Copied;
 	float CopiedT = 0.f;
-	/** Invité : réglage changé par l'hôte (« la carte »), et depuis quand ; secondes de chaque ligne (mode, difficulté, carte). */
+	/** Invité : réglage changé par l'hôte (« la carte »), et depuis quand ; secondes de chaque ligne (mode, difficulté, carte, épreuves). */
 	FString Changed;
 	float ChangedT = 0.f;
-	float RowAge[3] = {100.f, 100.f, 100.f};
+	float RowAge[4] = {100.f, 100.f, 100.f, 100.f};
 	/** Avis affiché au salon depuis ce temps. */
 	float NoticeT = 0.f;
 	/** Joueur dont le retrait est demandé (0 : aucun), et depuis quand. */
@@ -229,14 +270,35 @@ private:
 	FString Setup() const;
 	TArray<const FBSMenuChoice*> Offered(const FString& Row) const;
 	const FBSMenuChoice* Chosen(const FString& Row) const;
+	FBSMenuBench Bench() const;
+	/** Le Banc se montre dans ce salon ; bOpen : ce joueur peut en ouvrir la feuille. */
+	bool HasBench() const { return !IsVersus() && Catalog.Trials.Num() > 0 && Hearth.bOn; }
+	bool CanBench() const { return HasBench() && (View.bHost ? Hearth.bWon : View.Trials.Num() > 0); }
+	void GoBench(bool bOpen);
+	void PaintBenchRow(IBSMenuCanvas& C, const FBSMenuRect& R, const FBSMenuItem* Item) const;
+	/** Lignes « mode, difficulté, carte », puis le Banc : plus serrées quand il est là. */
+	FBSMenuRect RowRect(int32 Row) const;
 	/** Débordement choisi : difficulté et carte vont avec. */
 	bool IsVersus() const;
 	FBSMenuColor SlotColor(int32 Slot) const;
 
+	/** Un code s'écrit en majuscules avec son tiret ; une adresse reste comme tapée. */
+	FString Written() const;
+	/** Clé de la faute, vide si l'adresse est utilisable. */
+	FString WrongAddress() const;
+	/** À masquer hors saisie : adresse publique, ou code qui en contient une, même mal recopié. */
+	bool IsSecret() const;
+	/** À la place de l'adresse, ou du code, d'un hôte sur Internet. */
+	FString Masked() const;
+	void BuildFound(TArray<FBSMenuItem>& Out) const;
+	void PaintFound(IBSMenuCanvas& C) const;
+	void JoinFound(const FString& Where);
+	FString DoorNote() const { return BS_TR("Son code, comme K7MP-4R2X, ou son adresse IP"); }
 	void BuildDoor(TArray<FBSMenuItem>& Out) const;
 	void BuildHero(TArray<FBSMenuItem>& Out) const;
 	void BuildTeam(TArray<FBSMenuItem>& Out) const;
 	void PaintDoor(IBSMenuCanvas& C) const;
+	void PaintHall(IBSMenuCanvas& C) const;
 	void PaintHero(IBSMenuCanvas& C) const;
 	void PaintTeam(IBSMenuCanvas& C) const;
 	FBSMenuRect SlotRect(int32 Slot) const;

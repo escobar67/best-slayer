@@ -3,17 +3,23 @@
 
 #include "Async/Async.h"
 #include "BSMenuSlateCanvas.h"
+#include "UI/BSComfort.h"
+#include "UI/Menus/BSKeyGlyph.h"
 #include "BestSlayer.h"
 #include "Core/BSKeyboardLayout.h"
 #include "Core/BSSaveJson.h"
 #include "CoreGlobals.h"
-#include "Data/BSGameDataSubsystem.h"
+#include "Data/BSGamePaths.h"
 #include "Engine/Texture2D.h"
+#include "Framework/Application/SlateApplication.h"
 #include "HAL/PlatformApplicationMisc.h"
 #include "Hero/Control/BSHeroKeyWatch.h"
 #include "ImageCore.h"
 #include "ImageUtils.h"
 #include "InputCoreTypes.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
+#include "Loading/BSRunPreload.h"
 #include "Misc/Paths.h"
 #include "Modules/ModuleManager.h"
 #include "UI/Menus/BSMenuHub.h"
@@ -90,9 +96,45 @@ namespace BSMenuWidgetDetail
 
 namespace BSMenuTexturesDetail
 {
+	/** Les grands fonds sont peints en 4K ; sous 1440p, leur version 1080p suffit et se lit quatre fois plus vite. */
+	bool WantsLight(const FString& Path)
+	{
+		if (!Path.Contains(TEXT("/Data/fonds/")) || GEngine == nullptr || GEngine->GameViewport == nullptr) { return false; }
+		FVector2D Size = FVector2D::ZeroVector;
+		GEngine->GameViewport->GetViewportSize(Size);
+		return Size.Y > 1.0 && Size.Y < 1440.0;
+	}
+
 	FString FileOf(const FString& Path)
 	{
-		return FPaths::ConvertRelativePathToFull(FPaths::Combine(UBSGameDataSubsystem::ResolveDataDirectory(), TEXT(".."), TEXT("ui"), Path));
+		const FString Full = BSGamePaths::UiImage(Path);
+		if (!WantsLight(Path)) { return Full; }
+		const FString Light = FPaths::Combine(FPaths::GetPath(Full), TEXT("1080"), FPaths::GetCleanFilename(Full));
+		return FPaths::FileExists(Light) ? Light : Full;
+	}
+
+	const TCHAR* const SmallTag = TEXT("@petit");
+
+	bool IsCard(const FString& Path) { return Path.Contains(TEXT("/Data/cards/emblem_")) || Path.Contains(TEXT("/Data/forge/mut_")); }
+
+	/** Petite image peinte pour elle-même (contour épais, sans étincelles) : dossier petit/ à côté, même nom. Vide : cette image n'en a pas. */
+	FString OwnSmall(const FString& Path)
+	{
+		if (!IsCard(Path)) { return FString(); }
+		const FString Full = FileOf(Path);
+		const FString Own = FPaths::Combine(FPaths::GetPath(Full), TEXT("petit"), FPaths::GetCleanFilename(Full));
+		return FPaths::FileExists(Own) ? Own : FString();
+	}
+
+	/** Version pour les petites cases ; faux si l'image est déjà petite. Marche hors du fil de jeu. */
+	bool Reduce(const FString& Path, const FImage& Big, FImage& OutSmall)
+	{
+		constexpr int32 Px = UBSMenuTextures::SmallPx;
+		const FString Own = OwnSmall(Path);
+		if (!Own.IsEmpty() && FImageUtils::LoadImage(*Own, OutSmall)) { return true; }
+		if (Big.SizeX <= Px || Big.SizeY <= 0) { return false; }
+		Big.ResizeTo(OutSmall, Px, FMath::Max(Px * Big.SizeY / Big.SizeX, 1), ERawImageFormat::BGRA8, EGammaSpace::sRGB);
+		return true;
 	}
 }
 
@@ -115,6 +157,13 @@ const FSlateBrush* UBSMenuTextures::Keep(const FString& Name, UTexture2D* Textur
 	return Brush.Get();
 }
 
+const FSlateBrush* UBSMenuTextures::KeepBoth(const FString& Path, const FString& File, const FImage& Big, const FImage* Small)
+{
+	const FString Name = Path + BSMenuTexturesDetail::SmallTag;
+	if (Small != nullptr && !Brushes.Contains(Name)) { Keep(Name, FImageUtils::CreateTexture2DFromImage(*Small), File); }
+	return Brushes.Contains(Path) ? Brushes.FindRef(Path).Get() : Keep(Path, FImageUtils::CreateTexture2DFromImage(Big), File);
+}
+
 const FSlateBrush* UBSMenuTextures::Find(const FString& Path)
 {
 	if (const TSharedPtr<FSlateBrush>* Known = Brushes.Find(Path))
@@ -126,63 +175,95 @@ const FSlateBrush* UBSMenuTextures::Find(const FString& Path)
 		return nullptr; // écran de chargement : ses images ont été lues avant
 	}
 	const FString Full = BSMenuTexturesDetail::FileOf(Path);
-	return Keep(Path, !Path.IsEmpty() && FPaths::FileExists(Full) ? FImageUtils::ImportFileAsTexture2D(Full) : nullptr, Full);
+	UBSRunPreload::NoteStall(this, Path);
+	Ahead.Remove(Path);
+	FImage Big;
+	FImage Small;
+	if (Path.IsEmpty() || !FPaths::FileExists(Full) || !FImageUtils::LoadImage(*Full, Big)) { return Keep(Path, nullptr, Full); }
+	return KeepBoth(Path, Full, Big, BSMenuTexturesDetail::Reduce(Path, Big, Small) ? &Small : nullptr);
+}
+
+bool UBSMenuTextures::IsComing(const FString& Path)
+{
+	if (OnTheWay.Contains(Path)) { return true; }
+	if (Ahead.Remove(Path) == 0) { return false; }
+	Ahead.Insert(Path, 0);
+	return true;
+}
+
+const FSlateBrush* UBSMenuTextures::Drawn(const FString& Path, float OnScreen)
+{
+	const bool bSmall = OnScreen <= static_cast<float>(SmallPx);
+	if (bSmall && BSMenuTexturesDetail::IsCard(Path)) { return FindSmall(Path); }
+	if (!Brushes.Contains(Path) && IsInGameThread() && IsComing(Path)) { return nullptr; }
+	const FSlateBrush* Big = Find(Path);
+	return bSmall && Big != nullptr && static_cast<float>(Big->ImageSize.X) > OnScreen * 2.5f ? FindSmall(Path) : Big;
 }
 
 void UBSMenuTextures::LoadAhead(const FString& Path)
 {
-	const FString Full = BSMenuTexturesDetail::FileOf(Path);
-	if (Brushes.Contains(Path) || OnTheWay.Contains(Path) || Path.IsEmpty() || !FPaths::FileExists(Full))
+	if (Path.IsEmpty() || Brushes.Contains(Path) || OnTheWay.Contains(Path) || Ahead.Contains(Path)) { return; }
+	Ahead.Add(Path);
+	PumpAhead();
+}
+
+void UBSMenuTextures::LoadAhead(const TArray<FString>& Paths)
+{
+	for (const FString& Path : Paths) { LoadAhead(Path); }
+}
+
+void UBSMenuTextures::PumpAhead()
+{
+	while (Ahead.Num() > 0 && OnTheWay.Num() < AheadAtOnce)
 	{
-		return;
-	}
-	OnTheWay.Add(Path);
-	// Le module se charge sur le fil de jeu ; la lecture et le décodage n'y touchent plus
-	FModuleManager::LoadModuleChecked<IModuleInterface>(TEXT("ImageWrapper"));
-	const TWeakObjectPtr<UBSMenuTextures> Weak(this);
-	AsyncTask(ENamedThreads::AnyBackgroundThreadNormalTask, [Weak, Path, Full]()
-	{
-		const TSharedPtr<FImage> Pixels = MakeShared<FImage>();
-		const bool bRead = FImageUtils::LoadImage(*Full, *Pixels);
-		AsyncTask(ENamedThreads::GameThread, [Weak, Path, Full, Pixels, bRead]()
+		const FString Path = Ahead[0];
+		Ahead.RemoveAt(0);
+		const FString Full = BSMenuTexturesDetail::FileOf(Path);
+		if (Brushes.Contains(Path) || !FPaths::FileExists(Full)) { continue; }
+		OnTheWay.Add(Path);
+		// Le module se charge sur le fil de jeu ; la lecture et le décodage n'y touchent plus
+		FModuleManager::LoadModuleChecked<IModuleInterface>(TEXT("ImageWrapper"));
+		const TWeakObjectPtr<UBSMenuTextures> Weak(this);
+		AsyncTask(ENamedThreads::AnyBackgroundThreadNormalTask, [Weak, Path, Full]()
 		{
-			UBSMenuTextures* Self = Weak.Get();
-			if (Self == nullptr)
+			const TSharedPtr<FImage> Pixels = MakeShared<FImage>();
+			const TSharedPtr<FImage> Reduced = MakeShared<FImage>();
+			const bool bRead = FImageUtils::LoadImage(*Full, *Pixels);
+			const bool bReduced = bRead && BSMenuTexturesDetail::Reduce(Path, *Pixels, *Reduced);
+			AsyncTask(ENamedThreads::GameThread, [Weak, Path, Full, Pixels, Reduced, bRead, bReduced]()
 			{
-				return;
-			}
-			Self->OnTheWay.Remove(Path);
-			// L'écran a pu s'ouvrir avant et la lire lui-même
-			if (bRead && !Self->Brushes.Contains(Path))
-			{
-				if (UTexture2D* Texture = FImageUtils::CreateTexture2DFromImage(*Pixels)) { Self->Keep(Path, Texture, Full); }
-			}
+				UBSMenuTextures* Self = Weak.Get();
+				if (Self == nullptr)
+				{
+					return;
+				}
+				Self->OnTheWay.Remove(Path);
+				if (bRead) { Self->KeepBoth(Path, Full, *Pixels, bReduced ? Reduced.Get() : nullptr); }
+				Self->PumpAhead();
+			});
 		});
-	});
+	}
 }
 
 const FSlateBrush* UBSMenuTextures::FindSmall(const FString& Path)
 {
-	const FString Name = Path + TEXT("@petit");
+	const FString Name = Path + BSMenuTexturesDetail::SmallTag;
 	if (const TSharedPtr<FSlateBrush>* Known = Brushes.Find(Name))
 	{
 		return Known->Get();
 	}
-	if (!IsInGameThread())
+	if (!IsInGameThread() || Brushes.Contains(Path))
 	{
-		return Find(Path); // écran de chargement : l'image entière est déjà là, la réduite peut-être pas
+		return Find(Path); // écran de chargement, ou image déjà petite : l'entière est là
 	}
-	const FString Full = BSMenuTexturesDetail::FileOf(Path);
-	FImage Big;
-	if (!FImageUtils::LoadImage(*Full, Big) || Big.SizeX <= SmallPx || Big.SizeY <= 0)
-	{
-		const FSlateBrush* Same = Find(Path);
-		Brushes.Add(Name, Brushes.FindRef(Path)); // ne relit pas le fichier à chaque image
-		return Same;
-	}
+	if (IsComing(Path)) { return nullptr; }
+	// Une carte vue seulement en petit ne charge pas sa grande image
 	FImage Small;
-	Big.ResizeTo(Small, SmallPx, FMath::Max(SmallPx * Big.SizeY / Big.SizeX, 1), ERawImageFormat::BGRA8, EGammaSpace::sRGB);
-	return Keep(Name, FImageUtils::CreateTexture2DFromImage(Small), Full);
+	const FString Own = BSMenuTexturesDetail::OwnSmall(Path);
+	if (!Own.IsEmpty() && FImageUtils::LoadImage(*Own, Small)) { return Keep(Name, FImageUtils::CreateTexture2DFromImage(Small), Own); }
+	const FSlateBrush* Big = Find(Path);
+	const TSharedPtr<FSlateBrush> Both = Brushes.FindRef(Name);
+	return Both.IsValid() ? Both.Get() : Big;
 }
 
 void UBSMenuWidget::NativeOnInitialized()
@@ -218,6 +299,7 @@ void UBSMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	{
 		BackT = BackT + Dt < BSMenuOnline::BackS ? BackT + Dt : -1.f;
 	}
+	if (NoteT >= 0.f) { NoteT = NoteT + Dt < BSMenuOnline::NoteS ? NoteT + Dt : -1.f; }
 	if (!Screen.IsValid())
 	{
 		// Un écran ouvert fige le hub : consigne, fenêtre d'enchaînement et mesure reprennent où elles en étaient
@@ -236,6 +318,8 @@ void UBSMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		else if (StickWishS <= 0.f) { Take(StickWish); }
 	}
 	TickStick(Dt);
+	// Fenêtre quittée touche tenue : son relâchement n'arrivera pas, un maintien s'arrête donc ici
+	if (FSlateApplication::IsInitialized() && !FSlateApplication::Get().IsActive()) { Screen->Release(); }
 	Screen->Tick(Dt);
 }
 
@@ -246,13 +330,16 @@ int32 UBSMenuWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Allott
 	FBSMenuSlateCanvas Canvas(OutDrawElements, Base, AllottedGeometry, Textures);
 	if (Overlay.IsValid() && !Screen.IsValid())
 	{
-		Overlay->Paint(Canvas);
+		BSKeyGlyph::SetPadShown(Overlay->Env.bPad);
+		const FBSComfort Comfort = BSComfort::Get();
+		FBSTextFit::Run(Canvas, Comfort.TextScale, Comfort.bContrast, TextRoom, [this](IBSMenuCanvas& C) { Overlay->Paint(C); });
 	}
 	if (Screen.IsValid())
 	{
 		Screen->Paint(Canvas);
 	}
 	BSMenuOnline::PaintBack(Canvas, BackT, bBackStill);
+	if (BackT < 0.f) { BSMenuOnline::PaintNote(Canvas, NoteT, Note, bBackStill); }
 	return Canvas.LastLayer();
 }
 
@@ -337,7 +424,15 @@ FReply UBSMenuWidget::NativeOnKeyUp(const FGeometry& InGeometry, const FKeyEvent
 	if (InKeyEvent.GetKey() == StickWish) { StickWish = FKey(); }
 	if (InKeyEvent.GetKey() == HeldKey) { HeldKey = FKey(); }
 	if (InKeyEvent.GetKey() == Taken) { Taken = FKey(); }
+	EBSMenuInput Let = EBSMenuInput::Back;
+	if (Screen.IsValid() && BSMenuWidgetDetail::Translate(InKeyEvent.GetKey(), Screen->IsTyping(), Screen->ClosesOnInteract(), Let) && Let == EBSMenuInput::Accept) { Screen->Release(); }
 	return Super::NativeOnKeyUp(InGeometry, InKeyEvent);
+}
+
+void UBSMenuWidget::NativeOnFocusLost(const FFocusEvent& InFocusEvent)
+{
+	Super::NativeOnFocusLost(InFocusEvent);
+	if (Screen.IsValid()) { Screen->Release(); }
 }
 
 FReply UBSMenuWidget::NativeOnAnalogValueChanged(const FGeometry& InGeometry, const FAnalogInputEvent& InAnalogEvent)

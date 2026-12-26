@@ -14,6 +14,7 @@
 #include "UI/Menus/BSMenuOptions.h"
 #include "UI/Menus/BSMenuPause.h"
 #include "Waves/BSMatchFeed.h"
+#include "Core/BSLangue.h"
 #include "BSMenuSubsystem.generated.h"
 
 class ABSEnemyBase;
@@ -26,7 +27,7 @@ class UBSMenuWidget;
 struct FBSMenuLoadCard;
 
 /** Écran ouvert, du plus ancien au plus récent : les options et les crédits se posent par-dessus et rendent la main. */
-enum class EBSMenuScreenKind : uint8 { Home, Pause, End, Options, Credits, Records, Guide, Online, Reconnect,
+enum class EBSMenuScreenKind : uint8 { Home, Pause, End, Options, Credits, Records, Hearth, Guide, Online, Reconnect,
 	/** Écran d'un autre système (la forge) : ses demandes lui reviennent. */
 	Guest };
 
@@ -59,10 +60,21 @@ public:
 	void OpenPause();
 	/** Échap ou Start devant les cartes : la pause passe par-dessus, elles restent telles quelles dessous. */
 	void OpenPauseOverCards();
+	/** Le joueur ne tient plus la partie (fenêtre quittée, manette coupée) : pause, avec sa raison. Rien au parvis ni sur l'écran de fin. */
+	void PauseAway(const FString& Why);
+	bool CanPauseAway() const;
+	/** Partie en ligne ouverte ou en cours : elle n'attend personne. */
+	static bool IsOnline();
+	/** Quelques mots par-dessus la partie, qui s'effacent seuls. */
+	void ShowNote(const FString& Text);
 	void OpenEnd(bool bWon, const FString& Cause = FString());
 	void Open(EBSMenuScreenKind Kind);
 	void CloseAll();
 	bool IsMenuOpen() const { return Stack.Num() > 0; }
+	/** L'accueil est l'écran du dessus. */
+	bool IsHomeOnTop() const { return Stack.Num() > 0 && Stack.Last().Kind == EBSMenuScreenKind::Home; }
+	/** « Lancer » de l'accueil, avec les choix affichés : le chemin du joueur. Faux : l'accueil n'est pas à l'écran. */
+	bool PressLaunch();
 	/** La touche de cette action vient de fermer un écran et reste tenue : sa répétition n'est pas un nouvel appui. */
 	bool IsHeldSinceClose(const TCHAR* Action) const;
 	/** Curseur que le dernier menu rendra en se fermant ; l'écran des cartes le corrige s'il s'ouvre ou se ferme dessous. */
@@ -76,6 +88,10 @@ public:
 	void CloseGuest() { Remove(EBSMenuScreenKind::Guest); }
 	/** Lit une image d'écran à l'avance (chemin relatif à assets/ui) : l'écran s'ouvre sans à-coup. */
 	void Preload(const FString& Image);
+	/** Images d'assets/ui du monde, partagées par le HUD, les cartes et les menus : chacune n'est lue qu'une fois. */
+	UBSMenuTextures* Pictures();
+	/** Les mêmes, ou une réserve à part si ce monde n'a pas de menus. */
+	static UBSMenuTextures* PicturesFor(AActor& Owner);
 	void RunCommand(const FString& Name);
 
 	/** Partie choisie à l'accueil (héros, carte, mode, difficulté, graine) ; survit au rechargement de la carte. */
@@ -98,6 +114,8 @@ public:
 	void SetOnlineView(const FBSMenuOnlineView& View);
 	/** Montre la porte ou le salon (retour de partie, avis à lire). Un salon ouvert revient seul avec l'accueil. */
 	void OpenOnline();
+	/** L'écran « Coop en ligne » est affiché : le réseau cherche les salons voisins. */
+	bool IsOnlineShown() const { return Shown(EBSMenuScreenKind::Online) != nullptr; }
 	/** Invité dont la liaison est coupée : secondes avant l'abandon, à redonner aussi souvent que voulu ; faux : revenue. */
 	void SetReconnect(bool bLost, float Seconds = 0.f);
 
@@ -130,6 +148,8 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UBSMenuTextures> Textures;
 	FBSMenuCatalog Catalog;
 	bool bCatalogTried = false;
+	/** Langue des noms du catalogue (BSLangue::Revision). */
+	int32 CatalogLangue = 0;
 	bool bCatalogOk = false;
 	FBSMenuSettings Settings;
 	FBSMenuProfile Profile;
@@ -153,6 +173,8 @@ private:
 	/** ≥ 0 : temps restant avant l'écran de fin (la chute du boss se regarde). */
 	float EndWait = -1.f;
 	bool bEndWon = false;
+	/** Raison de la pause qui s'ouvre, quand le joueur ne l'a pas demandée. */
+	FString AwayWhy;
 	bool bRecorded = false;
 	bool bHomeWanted = false;
 	/** « Lancer » montre l'écran de chargement tout de suite ; les autres trajets, seulement s'ils durent. */
@@ -178,6 +200,13 @@ private:
 	/** Instant (horloge du hub) où la jauge s'est vidée ; négatif : pleine ou jamais remplie. */
 	float UltSpentAt = -1.f;
 	bool bUltSeenFull = false;
+	/** La Veilleuse a déjà parlé depuis l'arrivée au hub. */
+	bool bHubGreeted = false;
+	/** Une partie vient de finir : ce qu'elle a rallumé reste à montrer au hub. */
+	bool bFreshGain = false;
+	/** Corps qui porte déjà la lueur choisie au Foyer. */
+	TWeakObjectPtr<APawn> GlowOn;
+	void DressGlow();
 	/** Touche qui vient de fermer le dernier écran, encore tenue : sa répétition ne rouvre rien. */
 	FKey ClosingKey;
 	double ClosingAt = 0.0;
@@ -185,6 +214,10 @@ private:
 	class FBSUltimateGauge* Ultimate() const;
 
 	bool EnsureReady();
+	/** Ce que la pause affiche de la partie, à l'instant. */
+	FBSMenuRun PauseFacts();
+	/** Langue changée dans les options : noms, profil et écrans ouverts se relisent. */
+	void Reword();
 	APlayerController* Player() const;
 	void Push(EBSMenuScreenKind Kind, const TSharedPtr<FBSMenuScreen>& Screen);
 	void Pop();

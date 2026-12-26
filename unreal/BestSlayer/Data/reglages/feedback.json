@@ -1,0 +1,230 @@
+{
+  "_doc": "Gel court pour le coup léger, plein pour le coup fort. hitstop_tiers : dès strong_from_ms le gel dure toujours en entier ; budgets par seconde. Chocs des ripostes de boss (bosses.json) : son, secousse, matière. « _quiet » : les coups qui tombent en même temps que le premier.",
+  "_nouveau": [
+    "boss_focus.release_deg", "boss_focus.release_grace_s", "boss_focus.release_forget_deg_s", "boss_focus.give_back_s",
+    "telegraph.colors.arpenteur",
+    "telegraph.colors.bourdon",
+    "telegraph.colors.glaneur",
+    "enemy_weight.types.arpenteur", "enemy_weight.types.bourdon", "enemy_weight.types.glaneur",
+    "crowd_variety.looks.types.arpenteur", "crowd_variety.looks.types.bourdon", "crowd_variety.looks.types.glaneur",
+    "hitstop_ms.heavy_crit",
+    "hitstop_ms.temper",
+    "shake.temper",
+    "hitstop_tiers",
+    "hitstop_freeze.punch_m",
+    "shake.along",
+    "boss_impacts.attacks.contremaitre.purge",
+    "boss_impacts.attacks.contremaitre.purge_quiet",
+    "boss_impacts.attacks.contremaitre.exhaust",
+    "boss_impacts.attacks.contremaitre.exhaust_quiet",
+    "boss_impacts.attacks.contremaitre.gutters",
+    "boss_impacts.attacks.contremaitre.gutters_quiet",
+    "boss_impacts.attacks.mere_crachat.pustules",
+    "boss_impacts.attacks.mere_crachat.pustules_quiet",
+    "boss_impacts.attacks.mere_crachat.glands",
+    "boss_impacts.attacks.mere_crachat.glands_quiet",
+    "boss_impacts.attacks.grand_recycleur.scrap",
+    "boss_impacts.attacks.grand_recycleur.scrap_quiet",
+    "boss_impacts.attacks.grand_recycleur.rebuild",
+    "boss_impacts.attacks.grand_recycleur.rebuild_quiet",
+    "boss_impacts.attacks.astrarique.perigee",
+    "boss_impacts.attacks.astrarique.perigee_quiet",
+    "boss_impacts.attacks.astrarique.dark_side",
+    "boss_impacts.attacks.astrarique.dark_side_quiet",
+    "boss_impacts.attacks.astrarique.echo",
+    "boss_impacts.attacks.astrarique.echo_quiet",
+    "rim.hit_reach_cm",
+    "rim.hit_reach_part",
+    "rim.hit_far"
+  ],
+  "boss_focus": {
+    "_doc": "Entrée d'un boss : le regard du joueur qui tourne de release_deg (petits mouvements oubliés à release_forget_deg_s par s) lui rend la vue, sauf pendant les release_grace_s premières secondes ; elle revient de toute façon give_back_s avant que le boss puisse frapper.",
+    "release_deg": 2.5, "release_grace_s": 0.5, "release_forget_deg_s": 4.0, "give_back_s": 0.45
+  },
+  "rim": {
+    "_doc": "Coup reçu : la lumière d'ensemble (hit_emission, crit_emission) est très basse, sinon le corps devient un aplat la nuit. hit_reach_cm / hit_reach_part : portée autour du point touché, en cm et en part de la hauteur du corps (la plus grande gagne) ; hit_far : liseré gardé plus loin.",
+    "hit_emission": 0.015,
+    "crit_emission": 0.03,
+    "hit_reach_cm": 90.0,
+    "hit_reach_part": 0.3,
+    "hit_far": 0.12
+  },
+  "hitstop_ms": {
+    "hit": 28,
+    "projectile": 22,
+    "crit": 50,
+    "heavy": 100,
+    "heavy_crit": 120,
+    "finisher": 115,
+    "temper": 140,
+    "ultimate": 150
+  },
+  "hitstop_tiers": {
+    "strong_from_ms": 80,
+    "light_ms_per_s": 90,
+    "total_ms_per_s": 290
+  },
+  "hitstop_freeze": {
+    "punch_m": 0.07
+  },
+  "shake": {
+    "along": 0.7,
+    "temper": 0.75
+  },
+  "boss_impacts": {
+    "attacks": {
+      "contremaitre.purge": {
+        "trauma": 0.5,
+        "radius_m": 28.0,
+        "kick_m": 0.2,
+        "signature": "fonte",
+        "sound": "boss_fonte_vague"
+      },
+      "contremaitre.purge_quiet": {
+        "trauma": 0.0,
+        "radius_m": 1.0,
+        "sound": "",
+        "signature": "fonte"
+      },
+      "contremaitre.exhaust": {
+        "trauma": 0.35,
+        "radius_m": 24.0,
+        "kick_m": 0.12,
+        "signature": "fonte",
+        "sound": "recycleur_vapeur"
+      },
+      "contremaitre.exhaust_quiet": {
+        "trauma": 0.0,
+        "radius_m": 1.0,
+        "sound": "",
+        "signature": "fonte"
+      },
+      "contremaitre.gutters": {
+        "trauma": 0.3,
+        "radius_m": 26.0,
+        "kick_m": 0.08,
+        "signature": "fonte",
+        "sound": "bos_contremaitre_attack_furnace"
+      },
+      "contremaitre.gutters_quiet": {
+        "trauma": 0.0,
+        "radius_m": 1.0,
+        "sound": "",
+        "signature": "fonte"
+      },
+      "mere_crachat.pustules": {
+        "trauma": 0.2,
+        "radius_m": 18.0,
+        "kick_m": 0.06
+      },
+      "mere_crachat.pustules_quiet": {
+        "trauma": 0.0,
+        "radius_m": 1.0,
+        "sound": ""
+      },
+      "mere_crachat.glands": {
+        "trauma": 0.25,
+        "radius_m": 20.0,
+        "kick_m": 0.08,
+        "sound": "crachat_atterrissage"
+      },
+      "mere_crachat.glands_quiet": {
+        "trauma": 0.0,
+        "radius_m": 1.0,
+        "sound": ""
+      },
+      "grand_recycleur.scrap": {
+        "trauma": 0.4,
+        "radius_m": 24.0,
+        "kick_m": 0.14,
+        "sound": "porte_chute"
+      },
+      "grand_recycleur.scrap_quiet": {
+        "trauma": 0.0,
+        "radius_m": 1.0,
+        "sound": ""
+      },
+      "grand_recycleur.rebuild": {
+        "trauma": 0.35,
+        "radius_m": 24.0,
+        "kick_m": 0.12,
+        "sound": "bos_grand_recycleur_attack_claws"
+      },
+      "grand_recycleur.rebuild_quiet": {
+        "trauma": 0.0,
+        "radius_m": 1.0,
+        "sound": ""
+      },
+      "astrarique.perigee": {
+        "trauma": 0.2,
+        "radius_m": 20.0,
+        "kick_m": 0.06
+      },
+      "astrarique.perigee_quiet": {
+        "trauma": 0.0,
+        "radius_m": 1.0,
+        "sound": ""
+      },
+      "astrarique.dark_side": {
+        "trauma": 0.3,
+        "radius_m": 24.0,
+        "kick_m": 0.1
+      },
+      "astrarique.dark_side_quiet": {
+        "trauma": 0.0,
+        "radius_m": 1.0,
+        "sound": ""
+      },
+      "astrarique.echo": {
+        "trauma": 0.2,
+        "radius_m": 22.0,
+        "kick_m": 0.05
+      },
+      "astrarique.echo_quiet": {
+        "trauma": 0.0,
+        "radius_m": 1.0,
+        "sound": ""
+      }
+    }
+  },
+  "telegraph": {
+    "colors": {
+      "arpenteur": "#9B4DFF",
+      "bourdon": "#E0331F",
+      "glaneur": "#E0331F"
+    }
+  },
+  "impact": {
+    "_doc_demain_9": "Nacre rose de son pan de tissu, comme vfx.json > colors.demain_9 : le blanc bleuté se perdait sur le métal.",
+    "hero_colors": {"demain_9": "#F078C0"}
+  },
+  "enemy_weight": {
+    "_doc": "Bestiaire : leurs clips portent déjà la pose, le corps entier ne penche presque pas (trois mètres de compas).",
+    "types": {
+      "arpenteur": {"lean_back_deg": 3, "crouch_m": 0.0, "strike_lean_deg": 4},
+      "bourdon": {"lean_back_deg": 4, "crouch_m": 0.06, "strike_lean_deg": 8, "recover_hold": 0.55, "recover_rate": 0.55, "hit_hold_s": 0.1, "windup_tremble": 0.5, "tremble_m": 0.015},
+      "glaneur": {"lean_back_deg": 5, "crouch_m": 0.05, "strike_lean_deg": 8, "recover_hold": 0.45}
+    }
+  },
+  "crowd_variety": {
+    "looks": {
+      "types": {
+        "arpenteur": [
+          {"id": "acier_bleui", "tint": "#FFFFFF", "build": [1.0, 1.0]},
+          {"id": "laiton", "tint": "#D2C6AC", "bright": 1.12, "roughness_add": -0.08, "build": [1.05, 0.97]},
+          {"id": "suie", "tint": "#A09B96", "roughness_add": 0.12, "build": [0.96, 1.04]}
+        ],
+        "bourdon": [
+          {"id": "bronze", "tint": "#FFFFFF", "build": [1.0, 1.0]},
+          {"id": "vert_de_gris", "tint": "#B4C0B4", "bright": 1.1, "roughness_add": 0.12, "build": [1.05, 0.97]},
+          {"id": "fonte_noire", "tint": "#A29C98", "roughness_add": 0.1, "build": [0.97, 1.04]}
+        ],
+        "glaneur": [
+          {"id": "bure", "tint": "#FFFFFF", "build": [1.0, 1.0]},
+          {"id": "cendre", "tint": "#BDB7AE", "bright": 1.15, "roughness_add": 0.1, "build": [1.06, 0.96]},
+          {"id": "goudron", "tint": "#A29B94", "build": [0.96, 1.04]}
+        ]
+      }
+    }
+  }
+}

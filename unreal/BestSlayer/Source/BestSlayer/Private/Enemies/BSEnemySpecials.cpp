@@ -67,6 +67,7 @@ namespace
 ABSFissureur::ABSFissureur()
 {
 	EnemyId = TEXT("fissureur");
+	LateKind = EBSLateKind::Vise;
 	CreateDefaultSubobject<UBSEnemyBody>(TEXT("Body"));
 	Slabs = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Slabs"));
 	Slabs->SetupAttachment(GetRootComponent());
@@ -105,6 +106,29 @@ void ABSFissureur::PerformAction(const FBSEnemyIntent& Intent)
 		return;
 	}
 	OpenFissure(FBSFissure::Make(Brain.T, GetFeet(), Intent.ActionDir), static_cast<int32>(GetUniqueID() % 97u) + 7 * FissuresMade++, false);
+}
+
+void ABSFissureur::PerformLate(const FBSEnemyIntent& Intent)
+{
+	TArray<FBSLateAlly> Allies;
+	TArray<ABSEnemyBase*> Actors;
+	GatherLateAllies(Allies, Actors);
+	for (const FBSFissure& Jaw : BSLateRules::ViseJaws(Late.T, Brain.T, GetFeet(), GetFeet() + TargetOffset(), Allies))
+	{
+		OpenFissure(Jaw, static_cast<int32>(GetUniqueID() % 97u) + 7 * FissuresMade++, false);
+	}
+	ShowLateRelease();
+}
+
+void ABSFissureur::ShowLateRelease()
+{
+	Super::ShowLateRelease(); // son et secousse : l'annonce au sol est celle des deux fissures
+	const FVector Feet = GetFeet();
+	if (ABSVfxWorld* Vfx = ABSVfxWorld::Find(this))
+	{
+		const FLinearColor Hot = Look.Hot;
+		Vfx->Play(Feet, 1.2f, [&Feet, &Hot](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::DigBurst(Sim, Cfg, Feet, 0.8f, Hot); });
+	}
 }
 
 void ABSFissureur::OpenFissure(const FBSFissure& Zone, int32 Seed, bool bShowOnly)
@@ -148,6 +172,10 @@ void ABSFissureur::Dig(EBSEnemyCue Kind, float Strength)
 void ABSFissureur::OnPhaseEntered(EBSEnemyPhase NewPhase)
 {
 	Super::OnPhaseEntered(NewPhase);
+	if (IsLateAttacking() && NewPhase != EBSEnemyPhase::Dead)
+	{
+		return; // la mâchoire se frappe debout : il ne plonge pas, on peut l'interrompre
+	}
 	const bool bWasBuried = bBuriedNow;
 	Ground.Enter();
 	switch (NewPhase)
@@ -162,8 +190,7 @@ void ABSFissureur::OnPhaseEntered(EBSEnemyPhase NewPhase)
 		break;
 	case EBSEnemyPhase::Dead:
 		SetBuried(false);
-		Fissures.Reset(); // ses fissures s'éteignent avec lui ; Die retire l'annonce
-		DrawSlabs();
+		CloseFissures(); // elles s'éteignent avec lui ; Die retire l'annonce
 		break;
 	default:
 		SetBuried(false);
@@ -177,6 +204,19 @@ void ABSFissureur::OnPhaseEntered(EBSEnemyPhase NewPhase)
 		}
 		break;
 	}
+}
+
+void ABSFissureur::CloseFissures()
+{
+	BSFissureRules::Quit(Fissures, [this](const FOpenFissure& Open)
+	{
+		FBSEnemyCue Cue;
+		Cue.Kind = EBSEnemyCue::FissureEnd;
+		Cue.At = Open.Zone.Origin;
+		Cue.Zone = Open.Seed;
+		SendCue(Cue);
+	});
+	DrawSlabs();
 }
 
 void ABSFissureur::SetBuried(bool bBuried)
@@ -216,8 +256,9 @@ void ABSFissureur::SlipOut()
 
 void ABSFissureur::OnStep(float Dt)
 {
-	Ground.Step(Phase, PhaseTime, WindupDuration, Brain.T.EmergeRise);
-	switch (Phase)
+	const EBSEnemyPhase Dug = IsLateAttacking() ? EBSEnemyPhase::Move : Phase;
+	Ground.Step(Dug, PhaseTime, WindupDuration, Brain.T.EmergeRise);
+	switch (Dug)
 	{
 	case EBSEnemyPhase::Windup:
 		break;
@@ -308,9 +349,10 @@ void ABSFissureur::DressSlabs()
 
 void ABSFissureur::DrawSlabs()
 {
-	if (Fissures.Num() == 0)
+	const BSFissureRules::ESlabs Now = BSFissureRules::Slabs(Fissures.Num(), SlabVertices);
+	if (Now != BSFissureRules::ESlabs::Draw)
 	{
-		if (SlabVertices > 0)
+		if (Now == BSFissureRules::ESlabs::Wipe)
 		{
 			Slabs->ClearAllMeshSections();
 			SlabVertices = 0;
@@ -452,6 +494,13 @@ void ABSFissureur::StepFissures(float Dt)
 	}
 }
 
+TArray<FBSAttackZone> ABSFissureur::DangerZones() const
+{
+	TArray<FBSAttackZone> Out;
+	for (const FOpenFissure& Open : Fissures) { Out.Add(BSDangerRules::OfFissure(Open.Zone)); }
+	return Out;
+}
+
 void ABSFissureur::DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const
 {
 	const BSEnemyFx::FView View{Camera, AIClock(), EnergyRef};
@@ -469,6 +518,7 @@ void ABSFissureur::DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& 
 ABSSoigneur::ABSSoigneur()
 {
 	EnemyId = TEXT("soigneur");
+	LateKind = EBSLateKind::PearlWire;
 	Lamp = CreateDefaultSubobject<UPointLightComponent>(TEXT("Lamp"));
 	Lamp->SetupAttachment(GetMesh(), TEXT("Lantern"));
 	Lamp->SetIntensityUnits(ELightUnits::Candelas);
@@ -605,9 +655,34 @@ void ABSSoigneur::PerformAction(const FBSEnemyIntent& Intent)
 	OnPulse();
 }
 
+void ABSSoigneur::PerformLate(const FBSEnemyIntent& Intent)
+{
+	if (Intent.Enters(EBSEnemyPhase::Active))
+	{
+		WireBurns.Reset();
+		ShowLateRelease();
+	}
+	StrikeZones(LateZones(), LateDamage(), Late.T.KnockbackMS, false, TEXT("late"), &WireBurns);
+}
+
+void ABSSoigneur::ShowLateRelease()
+{
+	// Le fil est l'image : seule la lanterne éclate quand il prend
+	const FVector Lantern = GetLantern();
+	if (ABSVfxWorld* Vfx = ABSVfxWorld::Find(this))
+	{
+		Vfx->Play(Lantern, 0.8f, [this, &Lantern](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSEnemyFx::HealBurst(Sim, Cfg, Lantern, true, BSVfxDanger::Seen(LateColor())); });
+	}
+	UBSAudioSubsystem::Cue(this, TEXT("late.soigneur"), Lantern, EnemyId.ToString());
+}
+
 void ABSSoigneur::OnPhaseEntered(EBSEnemyPhase NewPhase)
 {
 	Super::OnPhaseEntered(NewPhase);
+	if (IsLateAttacking() && NewPhase != EBSEnemyPhase::Dead)
+	{
+		return; // ni colonne ni filaments de soin : ce geste-là blesse
+	}
 	if (NewPhase == EBSEnemyPhase::Dead)
 	{
 		Lamp->SetVisibility(false); // la flamme meurt avec lui
@@ -633,6 +708,13 @@ void ABSSoigneur::OnPhaseEntered(EBSEnemyPhase NewPhase)
 
 void ABSSoigneur::OnStep(float Dt)
 {
+	if (IsLateAttacking() && Phase != EBSEnemyPhase::Recover)
+	{
+		// Le fil au lieu du soin : la lanterne bat, sans colonne de lumière
+		const float Beat = Phase == EBSEnemyPhase::Active ? 0.8f + 0.2f * FMath::Sin(PhaseTime * 30.f) : 0.5f * TelegraphAmount;
+		Lamp->SetIntensity((SpecialsLampIdle + SpecialsLampHeal * Beat) * FBSPresentationData::Get().FxLightCandela);
+		return;
+	}
 	if (Phase == EBSEnemyPhase::Windup)
 	{
 		GlowK = FMath::Clamp(PhaseTime / FMath::Max(WindupDuration, 0.01f), 0.02f, 1.f);
@@ -672,6 +754,7 @@ void ABSSoigneur::DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& G
 ABSVolant::ABSVolant()
 {
 	EnemyId = TEXT("volant");
+	LateKind = EBSLateKind::Gust;
 	CreateDefaultSubobject<UBSEnemyBody>(TEXT("Body"));
 	UCharacterMovementComponent* Move = GetCharacterMovement();
 	Move->DefaultLandMovementMode = MOVE_Flying;
@@ -718,9 +801,39 @@ FVector ABSVolant::BodyCentre(const FVector& Feet) const
 	return Feet + FVector(0.0, 0.0, Brain.T.CenterOffset * GetActorScale3D().Z);
 }
 
+FVector ABSVolant::LateOrigin() const
+{
+	const FVector Feet = GetFeet();
+	return FVector(Feet.X, Feet.Y, static_cast<double>(GroundZ));
+}
+
+void ABSVolant::PerformLate(const FBSEnemyIntent& Intent)
+{
+	Super::PerformLate(Intent);
+	if (IsDead())
+	{
+		return;
+	}
+	// Les Pétards allumés pris dans le souffle partent avec : la mèche arrive sur le héros
+	const TArray<FBSAttackZone> Zones = LateZones();
+	for (TActorIterator<ABSEnemyBase> It(GetWorld()); It; ++It)
+	{
+		const float PushMS = It->IsDead() ? 0.f : BSLateRules::GustPushMS(Late.T, It->GetFuseLeft(), It->KnockbackDecayMS2);
+		if (PushMS <= 0.f)
+		{
+			continue;
+		}
+		const FVector Feet = It->GetFeet();
+		if (Zones.ContainsByPredicate([&Feet](const FBSAttackZone& Zone) { return Zone.Contains(Feet); }))
+		{
+			It->Shove(FVector(Feet.X - LateOrigin().X, Feet.Y - LateOrigin().Y, 0.0).GetSafeNormal() * BSUnits::Meters(PushMS));
+		}
+	}
+}
+
 float ABSVolant::VerticalSpeedCm() const
 {
-	return Brain.VerticalSpeed(Phase, PhaseTime, static_cast<float>(GetFeet().Z), GroundZ);
+	return Brain.VerticalSpeed(IsLateAttacking() ? EBSEnemyPhase::Move : Phase, PhaseTime, static_cast<float>(GetFeet().Z), GroundZ);
 }
 
 float ABSVolant::IncomingMultiplier(const FVector& From, bool bArea) const
@@ -774,6 +887,10 @@ void ABSVolant::PerformAction(const FBSEnemyIntent& Intent)
 void ABSVolant::OnPhaseEntered(EBSEnemyPhase NewPhase)
 {
 	Super::OnPhaseEntered(NewPhase);
+	if (IsLateAttacking() && NewPhase != EBSEnemyPhase::Dead)
+	{
+		return; // le coup d'aile se donne en l'air, sans piqué
+	}
 	const bool bWasDiving = bDiving;
 	bDiving = NewPhase == EBSEnemyPhase::Active;
 	ABSVfxWorld* Vfx = ABSVfxWorld::Find(this);
@@ -878,7 +995,7 @@ void ABSVolant::OnStep(float Dt)
 	{
 		ProbeGround();
 	}
-	if (Phase == EBSEnemyPhase::Windup || Phase == EBSEnemyPhase::Active)
+	if (!IsLateAttacking() && (Phase == EBSEnemyPhase::Windup || Phase == EBSEnemyPhase::Active))
 	{
 		return;
 	}
@@ -887,6 +1004,26 @@ void ABSVolant::OnStep(float Dt)
 	{
 		HideOmen();
 	}
+}
+
+TArray<FBSAttackZone> ABSVolant::DangerZones() const
+{
+	TArray<FBSAttackZone> Out = Super::DangerZones();
+	if (!IsDead() && !IsLateAttacking() && BSDangerRules::IsLive(Phase))
+	{
+		Out.Add(BSDangerRules::OfDive(Phase == EBSEnemyPhase::Windup ? GetFeet() : Brain.GetDiveFrom(), Brain.GetAimPoint(), Brain.T));
+	}
+	return Out;
+}
+
+void ABSVolant::DrawDiveBand(FVector From, const FVector& Aim, float Share, const BSEnemyFx::FView& View, FBSVfxMesh& Glow) const
+{
+	From.Z = GroundZ;
+	if (!DiveFloor.IsAround(From))
+	{
+		DiveFloor.Open(From, Brain.T.DiveMaxDistance + Brain.T.HitRadius + BSDangerRules::HeroRadiusCm + 60.f, FloorProbe());
+	}
+	BSEnemyFx::AttackZone(Glow, BSDangerRules::OfDive(From, FVector(Aim.X, Aim.Y, From.Z), Brain.T), DiveFloor, Share, EBSLateKind::Gust, View, BSVfxDanger::Seen(TelegraphColor));
 }
 
 void ABSVolant::DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const
@@ -899,6 +1036,11 @@ void ABSVolant::DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glo
 		const FVector End = BSVolantRules::DiveEnd(GetFeet(), Brain.GetAimPoint(), Brain.T.DiveMaxDistance);
 		BSEnemyFx::DiveLine(Glow, Body + Forward() * 50.f, End + FVector(0.0, 0.0, LineTargetCm),
 			FMath::Clamp(PhaseTime / FMath::Max(WindupDuration, 0.01f), 0.f, 1.f), View, BSVfxDanger::Seen(TelegraphColor), Look);
+		DrawDiveBand(GetFeet(), Brain.GetAimPoint(), FMath::Clamp(PhaseTime / FMath::Max(WindupDuration, 0.01f), 0.f, 1.f), View, Glow);
+	}
+	else if (Phase == EBSEnemyPhase::Active && !IsLateAttacking())
+	{
+		DrawDiveBand(Brain.GetDiveFrom(), Brain.GetAimPoint(), 1.f, View, Glow); // il vole encore : la bande blesse jusqu'au bout
 	}
 	if (StreakFade > 0.f)
 	{

@@ -3,11 +3,15 @@
 #include "Components/ActorComponent.h"
 #include "CoreMinimal.h"
 #include "Enemies/Elites/BSEliteRules.h"
+#include "Hero/Common/BSFlatJson.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "BSEliteComponent.generated.h"
 
+class ABSEnemyBase;
 struct FBSEnemyAIData;
 struct FBSEnemyData;
+struct FBSVfxMesh;
+class UStaticMeshComponent;
 class UTextRenderComponent;
 
 /** Réglages des Élites (enemies.json > elite), lus une fois par lancement du jeu. */
@@ -19,6 +23,8 @@ class BESTSLAYER_API UBSEliteDataSubsystem : public UGameInstanceSubsystem
 public:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	const FBSEliteTables& GetTables() const { return Tables; }
+	/** Data/trophees_elite.json ; vide si le fichier manque. */
+	const FBSFlatJson& GetTrophies() const { return Trophies; }
 	bool IsReady() const { return bReady; }
 
 	/** Tables de la partie de ce contexte ; nullptr si elles ne sont pas lues. */
@@ -26,14 +32,15 @@ public:
 
 private:
 	FBSEliteTables Tables;
+	FBSFlatJson Trophies;
 	bool bReady = false;
 };
 
 /**
  * Ce qui fait d'un ennemi un Élite : affixes, valeurs, taille, étiquette au-dessus de la tête, flaque et éclat. Porté par
  * les classes ABSElite* (BSEliteEnemies.h), qui lui passent leurs valeurs au moment de SetupFromData.
- * Manques par rapport à Godot, qui dépendent du socle ou des effets : liseré blanc-argent (elite.visual ; la surcouche du
- * corps sert déjà au télégraphe), barre de vie permanente, élan d'apparition, ciblage par menace en coop (elite.targeting),
+ * En plus de Godot : les trophées plantés dans son dos (FBSEliteTrophy), qui le désignent sans dépendre de la lumière.
+ * Manques par rapport à Godot, qui dépendent du socle ou des effets : barre de vie permanente, élan d'apparition, ciblage par menace en coop (elite.targeting),
  * étiquette visible à travers le décor avec contour (demande un matériau de texte du projet).
  */
 UCLASS(ClassGroup = (BestSlayer))
@@ -44,7 +51,7 @@ class BESTSLAYER_API UBSEliteComponent : public UActorComponent
 public:
 	UBSEliteComponent();
 
-	/** Affixes voulus par les vagues (rapide, blinde, incendiaire, instable), posés avant BeginPlay. */
+	/** Affixes voulus par les vagues (ids de enemies.json > elite > affixes), posés avant BeginPlay. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Élite") FString Affix;
 	/** Second affixe, à trois héros ou plus ; vide sinon. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Élite") FString Affix2;
@@ -80,22 +87,52 @@ public:
 
 	/** Incendiaire : flaque à At (cm) quand l'attaque du type porte ou se déclenche. */
 	void NotifyAttack(const FVector& At, float WaveDamageScale);
+	/** Parasite : son voisin prend une part du coup ; renvoie ce que l'Élite garde. */
+	float PassOn(float Damage, AActor* Source);
+	/** Permutant : un coup de héros reçu ; assez de coups de suite et il change de place avec un allié. */
+	void NotifyStruck(float Now);
+	/** Image et son de l'échange, chez l'hôte comme chez l'invité (pieds, cm). */
+	static void ShowSwap(const AActor& Elite, const FVector& FromFeet, const FVector& ToFeet);
+	/** Un Galvanisant vivant se tient-il près de cet ennemi ? */
+	static bool IsHardened(const ABSEnemyBase& Enemy);
+
 	/** Instable : éclat à At (cm) à la mort, quelle qu'en soit la cause. L'étiquette disparaît. */
 	void NotifyDeath(const FVector& At, float WaveDamageScale);
 
 	/** Montre ou cache l'étiquette (Fissureur sous terre). */
 	void SetLabelShown(bool bShown);
 
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
+	/** Composants que la dissolution du corps emporte avec lui. */
+	static const FName TrophyTag;
+
 private:
-	void BuildLabel(float HeadCm);
+	void BuildLabel();
+	/** Étiquette au-dessus du corps et des trophées (BSEliteLabel). */
+	void PlaceLabel(double TrophyTopCm);
+	/** Plante les trophées dans le dos, dès que le modèle est là ; l'étiquette passe au-dessus. */
+	void PlantTrophy();
+	/** Ennemis autour, vus par ses affixes ; OutActors suit les mêmes rangs. bSwap : seulement ceux dont il peut prendre la place. */
+	void LookAround(TArray<BSEliteRules::FNear>& OutNear, TArray<ABSEnemyBase*>& OutActors, bool bSwap) const;
+	/** Permutant : l'allié avec qui il échange, le plus loin dont les deux corps ont la place ; nul si aucun. Le lien et l'échange le lisent. */
+	ABSEnemyBase* SwapPartner(const ABSEnemyBase& Self) const;
+	/** Liens de ses affixes vers ses voisins, dessinés à chaque image chez l'hôte comme chez l'invité. */
+	void DrawBonds(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow) const;
+	/** Rémanent : l'entaille qui frappera encore là où il vient de frapper. */
+	void LeaveEcho(const FVector& At, float WaveDamageScale);
+	FBSEliteSwapCount SwapCount;
+	bool bBondsShown = false;
+	bool bTrophySought = false;
 
 	FBSEliteTables Tables;
 	FBSEliteTypeMods Mods;
 	FBSEliteAffixPair Worn;
 	FString LabelText;
 	bool bPromoted = false;
+	/** Haut du corps au-dessus des pieds (cm) ; 0 avant la promotion. */
+	float HeadCm = 0.f;
 
 	UPROPERTY(Transient) TObjectPtr<UTextRenderComponent> LabelComponent;
 };

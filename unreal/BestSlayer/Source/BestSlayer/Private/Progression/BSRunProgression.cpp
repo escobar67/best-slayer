@@ -1,4 +1,5 @@
 #include "Progression/BSRunProgression.h"
+#include "Core/BSLangue.h"
 
 #include "Core/BSRunSave.h"
 #include "Progression/BSProgressionNum.h"
@@ -51,8 +52,18 @@ bool FBSProgressionData::Load(const FBSFlatJson& LootItems, const FBSFlatJson& P
 	return OutErrors.Num() == Before;
 }
 
+bool FBSProgressionData::LoadDuel(const IBSPvpNumbers& PvpItems, TArray<FString>& OutErrors)
+{
+	const bool bOk = Duel.Load(PvpItems, OutErrors);
+	Items.DuelItems.Reset();
+	for (const FBSPvpCards::FBase& C : Duel.GetBase()) { Items.DuelItems.Add(C.Item); }
+	for (const FBSPvpCards::FSpecial& C : Duel.GetSpecials()) { Items.DuelItems.Add(C.Item); }
+	return bOk;
+}
+
 void FBSRunProgression::Begin(uint64 Seed, const FString& Mode)
 {
+	bDuelCards = Data->Duel.bOn && Mode == TEXT("debordement");
 	Players.Reset();
 	LootShare = 0;
 	Ledger.Reset();
@@ -60,7 +71,7 @@ void FBSRunProgression::Begin(uint64 Seed, const FString& Mode)
 	Rng.BeginMatch(Seed);
 	bRunning = true;
 	TArray<FString> Ids;
-	if (FBSGameRng* Stream = Rng.Stream(TEXT("mutators"))) { Ids = Data->Mutators.Draw(Mode, *Stream); }
+	if (FBSGameRng* Stream = Rng.Stream(TEXT("mutators"))) { Ids = Data->Mutators.Draw(Mode, *Stream, LockedMutators); }
 	ActiveMutators = FBSMutatorSet(Data->Mutators, Ids);
 }
 
@@ -83,6 +94,29 @@ void FBSRunProgression::SetMutators(const TArray<FString>& Ids)
 	{
 		if (P.Stats) { ActiveMutators.ApplyTo(*P.Stats, EBSMutatorSide::Players); }
 	}
+}
+
+void FBSRunProgression::AddTrials(const TArray<FString>& Trials, uint64 Seed, const FString& Mode)
+{
+	if (Trials.Num() == 0) { return; }
+	TArray<FString> All;
+	if (Mode.IsEmpty())
+	{
+		for (const FBSMutatorDef& M : ActiveMutators.Active()) { All.Add(M.Id); }
+	}
+	else
+	{
+		TArray<FString> Out = LockedMutators;
+		for (const FBSMutatorDef& M : Data->Mutators.Mutators)
+		{
+			for (const FString& Trial : Trials) { if (Data->Mutators.AreIncompatible(M.Id, Trial)) { Out.Add(M.Id); } }
+		}
+		FBSRngStreams Fresh;
+		Fresh.BeginMatch(Seed);
+		if (FBSGameRng* Stream = Fresh.Stream(TEXT("mutators"))) { All = Data->Mutators.Draw(Mode, *Stream, Out); }
+	}
+	for (const FString& T : Trials) { All.Add(T); }
+	SetMutators(All);
 }
 
 bool FBSRunProgression::AddPlayer(int32 Slot, const FString& HeroId)
@@ -176,7 +210,7 @@ void FBSRunProgression::StripStats()
 int32 FBSRunProgression::AddXp(int32 Slot, int32 Amount)
 {
 	FBSPlayerProgress* P = FindPlayer(Slot);
-	if (!bRunning || !P || !P->bAlive || Amount <= 0)
+	if (!bRunning || !P || (!P->bAlive && Data->Xp.DownedShare <= 0.f) || Amount <= 0)
 	{
 		return 0;
 	}
@@ -209,14 +243,17 @@ float FBSRunProgression::PickupRadiusM(int32 Slot) const
 TArray<FBSItemDef> FBSRunProgression::Roll(FBSPlayerProgress& P, bool bBoss, const FString& MinRarity, bool bReroll, int32 Count)
 {
 	const bool bFull = Count <= 0;
+	if (bDuelCards && !bBoss && MinRarity.IsEmpty()) { return RollDuel(P, bReroll, bFull); }
 	FBSOfferRequest R;
 	R.Slot = P.Slot;
 	R.HeroId = P.HeroId;
 	R.Inventory = P.Inventory;
-	R.Count = bFull ? Data->Offers.ChoicesPerLevel : Count;
+	const int32 Choices = FMath::RoundToInt(static_cast<float>(ActiveMutators.Hook(TEXT("offer_choices"), 0.0)));
+	R.Count = !bFull ? Count : (Choices > 0 && !bBoss ? Choices : Data->Offers.ChoicesPerLevel);
 	R.MinRarity = MinRarity;
 	R.PityMisses = P.PityMisses;
 	R.bReroll = bReroll;
+	R.LockedItems = LockedCards;
 	if (P.Stats)
 	{
 		R.Luck = BSProgressionNum::Exact(P.Stats->Get(TEXT("luck")));
@@ -227,6 +264,58 @@ TArray<FBSItemDef> FBSRunProgression::Roll(FBSPlayerProgress& P, bool bBoss, con
 	return Out;
 }
 
+TArray<FBSItemDef> FBSRunProgression::RollDuel(FBSPlayerProgress& P, bool bReroll, bool bFull)
+{
+	FBSGameRng* Stream = Rng.Stream(bReroll ? TEXT("loot_reroll") : TEXT("loot"), P.Slot);
+	if (!Stream) { return TArray<FBSItemDef>(); }
+	FBSPvpOfferRequest Ask;
+	Ask.TeamSize = LootHeroes();
+	Ask.PityMisses = P.PityMisses;
+	Ask.PityAfter = Data->Offers.PityAfterOffers;
+	Ask.SpecialMisses = P.SpecialMisses;
+	Ask.KitChance = Data->Offers.KitOfferChance;
+	const TArray<FString> Useless = P.Stats ? BSLootOffer::CappedKitStats(Data->Items, P.HeroId, *P.Stats, Data->Stats) : TArray<FString>();
+	for (const FBSItemDef& Item : Data->Items.ItemsForHero(P.HeroId))
+	{
+		bool bFree = Item.IsKitItem() && !BSLootOffer::IsMaxed(Item, P.Inventory) && !LockedCards.Contains(Item.Id);
+		for (const FString& Stat : Useless) { bFree = bFree && !Item.HasStat(Stat); }
+		if (bFree) { Ask.KitItems.Add(Item); }
+	}
+	bool bSpecial = false;
+	const TArray<FBSItemDef> Out = Data->Duel.Roll(*Stream, P.Inventory, P.Picked, Ask, bSpecial);
+	if (!bFull)
+	{
+		// Une seule carte à remplacer : c'est une spéciale arrivée à son maximum
+		return Out.Num() > 0 ? TArray<FBSItemDef>{Out.Last()} : Out;
+	}
+	if (Out.Num() > 0) { P.PityMisses = BSLootOffer::HasGoodCard(Out) ? 0 : P.PityMisses + 1; }
+	P.SpecialMisses = bSpecial ? 0 : P.SpecialMisses + 1;
+	return Out;
+}
+
+void FBSRunProgression::Promise(int32 Slot, const FString& ItemId)
+{
+	if (FBSPlayerProgress* P = FindPlayer(Slot)) { P->Promised = ItemId; }
+}
+
+void FBSRunProgression::KeepPromise(FBSPlayerProgress& P, TArray<FBSItemDef>& Cards, const FString& MinRarity) const
+{
+	if (P.Promised.IsEmpty() || Cards.Num() == 0 || bDuelCards) { return; }
+	const FString Due = P.Promised;
+	const FBSItemDef* Card = Data->Items.Find(Due);
+	if (Card && Card->RarityRank() < FBSItemCatalog::RarityRank(MinRarity)) { return; } // offre d'un rang plus haut : elle attend la suivante
+	P.Promised = FString();
+	if (!Card || BSLootOffer::IsMaxed(*Card, P.Inventory) || Cards.ContainsByPredicate([&Due](const FBSItemDef& One) { return One.Id == Due; })) { return; }
+	// À la place de la carte de même famille, sinon de la moins rare : jamais deux fois la même famille dans une offre
+	int32 Place = 0;
+	for (int32 I = 1; I < Cards.Num(); ++I) { if (Cards[I].RarityRank() < Cards[Place].RarityRank()) { Place = I; } }
+	for (int32 I = 0; I < Cards.Num(); ++I)
+	{
+		if (!Card->Family.IsEmpty() && (Cards[I].Family == Card->Family || Cards[I].With == Card->Family)) { Place = I; }
+	}
+	Cards[Place] = *Card;
+}
+
 int32 FBSRunProgression::OpenOffer(int32 Slot, bool bBoss, int32 Level, const FString& MinRarity)
 {
 	FBSPlayerProgress* P = FindPlayer(Slot);
@@ -234,8 +323,11 @@ int32 FBSRunProgression::OpenOffer(int32 Slot, bool bBoss, int32 Level, const FS
 	{
 		return -1;
 	}
-	const FString Floor = MinRarity.IsEmpty() && bBoss ? FString(TEXT("epique")) : MinRarity;
-	const TArray<FBSItemDef> Rolled = Roll(*P, bBoss, Floor, false, 0);
+	FString Floor = MinRarity.IsEmpty() && bBoss ? FString(TEXT("epique")) : MinRarity;
+	const int32 Least = FMath::RoundToInt(static_cast<float>(ActiveMutators.Hook(TEXT("offer_min_rarity"), 0.0)));
+	if (!bBoss && Least > FBSItemCatalog::RarityRank(Floor)) { Floor = FBSItemCatalog::RarityId(Least); }
+	TArray<FBSItemDef> Rolled = Roll(*P, bBoss, Floor, false, 0);
+	KeepPromise(*P, Rolled, Floor);
 	return Rolled.Num() > 0 ? Ledger.Register(Slot, Rolled, bBoss, Level, Floor) : -1;
 }
 
@@ -247,7 +339,9 @@ TArray<FBSItemDef> FBSRunProgression::RollStock(int32 Slot, FBSGameRng& Stream, 
 	{
 		return Out;
 	}
-	const TArray<FBSItemDef> Items = Data->Items.ItemsForHero(P->HeroId);
+	TArray<FBSItemDef> Items = Data->Items.ItemsForHero(P->HeroId);
+	Items.RemoveAll([this](const FBSItemDef& Item) { return LockedCards.Contains(Item.Id); });
+	BSLootOffer::DropUnreadyBlends(Items, Data->Items, P->Inventory);
 	const double Luck = P->Stats ? BSProgressionNum::Exact(P->Stats->Get(TEXT("luck"))) : 0.0;
 	const TArray<int32> Weights = BSLootOffer::RarityWeights(Data->Items.Rarities, Luck, FMath::Max(FBSItemCatalog::RarityRank(MinRarity), 0));
 	for (const FString& Id : BSLootOffer::Generate(Stream, Weights, Items, P->Inventory, Count, nullptr))
@@ -302,8 +396,9 @@ void FBSRunProgression::RefreshOffer(int32 Slot, int32 OfferId)
 	if (bChanged) { Ledger.Replace(Slot, OfferId, Fresh); }
 }
 
-void FBSRunProgression::Take(FBSPlayerProgress& P, const FBSItemDef& Item)
+void FBSRunProgression::Take(FBSPlayerProgress& P, const FBSItemDef& Taken)
 {
+	const FBSItemDef Item = bDuelCards ? Data->Duel.Clamp(Taken, P.Picked) : Taken;
 	P.Picked.Add(Item);
 	P.Inventory.Add(Item.Id);
 	if (!Item.Special.IsEmpty()) { P.Specials.Add(Item.Special); }
@@ -373,9 +468,9 @@ TArray<FBSOfferCard> FBSRunProgression::Cards(int32 OfferId) const
 	{
 		FBSOfferCard C;
 		C.Id = Item.Id;
-		C.Name = Item.Name;
+		C.Name = BSLangue::Tr(Item.Name);
 		C.Rarity = static_cast<EBSRarity>(FMath::Max(Item.RarityRank(), 0));
-		BSRunProgressionDetail::SplitInto(Item.Description, TEXT('\n'), C.EffectLines);
+		BSRunProgressionDetail::SplitInto(BSLangue::ShowLines(Item.Description), TEXT('\n'), C.EffectLines);
 		for (const FBSItemStat& S : Item.Stats) { BSRunProgressionDetail::SplitInto(S.Key, TEXT('_'), C.Tokens); }
 		BSRunProgressionDetail::SplitInto(Item.Special, TEXT('_'), C.Tokens);
 		C.KitPiece = Item.Kit;
@@ -406,6 +501,7 @@ void FBSRunProgression::FillSave(int32 Slot, FBSRunSave& Out) const
 	Out.Player.Items = P->Picked;
 	Out.Wallet = P->Wallet.Snapshot();
 	Out.RerollsUsed = Data->Offers.RerollsPerGame - Rerolls.Remaining(Slot, false);
+	Out.RerollsBonus = Rerolls.Bonus(Slot);
 	Out.Mutators.clear();
 	for (const FBSMutatorDef& M : ActiveMutators.Active()) { Out.Mutators.push_back(BSSaveJson::ToUtf8(M.Id)); }
 	Out.LootRng = Rng.Snapshot();
@@ -427,6 +523,7 @@ bool FBSRunProgression::Resume(int32 Slot, const FBSRunSave& Save)
 	for (int32 L = 2; L <= P->Level; ++L) { ApplyLevelBonus(*P, L); }
 	P->Wallet.Restore(Save.Wallet);
 	Rerolls.SetRemaining(Slot, Data->Offers.RerollsPerGame - Save.RerollsUsed);
+	Rerolls.GrantBonus(Slot, Save.RerollsBonus, FMath::Max(Save.RerollsBonus, 0));
 	// Take et non GiveItem : un maximum abaissé depuis ne retire rien au joueur
 	for (const FBSItemDef& Item : Save.Player.Items)
 	{
@@ -464,7 +561,7 @@ bool FBSRunProgression::Spend(int32 Slot, const TArray<FBSResourceAmount>& Costs
 	FBSPlayerProgress* P = FindPlayer(Slot);
 	if (!bRunning || !P || !Rng.IsAuthority())
 	{
-		if (OutReason) { *OutReason = bRunning ? TEXT("Seul le serveur valide les transactions") : TEXT("La partie est terminée"); }
+		if (OutReason) { *OutReason = bRunning ? BS_N("Seul le serveur valide les transactions") : BS_N("La partie est terminée"); }
 		return false;
 	}
 	const bool bOk = P->Wallet.Spend(Costs, OutReason);

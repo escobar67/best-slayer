@@ -3,9 +3,11 @@
 # tutoriel aplatis avec la même règle que BSFlatJsonLoader.
 set -euo pipefail
 bash "$BS_HERE/modules/menus.fixture.sh"
-python3 - "$BS_REPO" "$BS_OUT/BSTutorialFixture.h" <<'PY'
+# Étal et marchand comme en jeu, réglages compris (BSHudWordsTest.cpp)
+python3 "$BS_HERE/tuned_data.py" "$BS_REPO" "$BS_OUT/reglages-tutoriel"
+python3 - "$BS_REPO" "$BS_OUT/BSTutorialFixture.h" "$BS_OUT/reglages-tutoriel" <<'PY'
 import json, os, sys
-repo, dst = sys.argv[1], sys.argv[2]
+repo, dst, tuned = sys.argv[1:4]
 def flat(p, v, out):
     if isinstance(v, dict):
         for k, x in v.items():
@@ -15,7 +17,8 @@ def flat(p, v, out):
     elif isinstance(v, (bool, int, float)): out.append((p, float(v), None))
     elif isinstance(v, str): out.append((p, 0.0, v))
 def c(s): return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") + '"'
-src = {"tutorial.json": "assets/data/tutorial.json", "loot_items.json": "assets/data/loot_items.json", "arena_maps.json": "assets/data/arena_maps.json", "arena_waves.json": "assets/data/arena_waves.json", "card_art.json": "assets/ui/cards/card_art.json"}
+src = {"tutorial.json": "assets/data/tutorial.json", "loot_items.json": os.path.join(tuned, "loot_items.json"), "arena_maps.json": "assets/data/arena_maps.json", "arena_waves.json": "assets/data/arena_waves.json", "card_art.json": os.path.join(tuned, "ui/cards/card_art.json"),
+       "etal_objets.json": os.path.join(tuned, "loot_items.json"), "etal_marchand.json": os.path.join(tuned, "events.json")}
 with open(dst, "w", encoding="utf-8") as f:
     f.write("// Généré par modules/tutoriel.fixture.sh : ne pas modifier.\n#pragma once\n#include <map>\n#include <string>\n#include <vector>\nnamespace BSTutorialFixture {\nstruct FEntry { const char* Key; float Number; const char* Text; };\n")
     f.write("inline const std::map<std::string, std::vector<FEntry>>& Files() { static const std::map<std::string, std::vector<FEntry>> M = {\n")

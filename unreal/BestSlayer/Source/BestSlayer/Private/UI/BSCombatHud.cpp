@@ -1,7 +1,9 @@
 #include "UI/BSCombatHud.h"
+#include "Core/BSLangue.h"
 
 #include "BestSlayer.h"
 #include "Data/BSGameDataSubsystem.h"
+#include "Data/BSGamePaths.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
@@ -54,7 +56,7 @@ void ABSCombatHud::BeginPlay()
 	}
 	CombatHud->SetDangerPalette(Palette);
 	// Images du HUD du jeu (assets/ui/v3) à côté du dossier de données (assets/data) : une seule source
-	CombatHud->SetIconDirectory(FPaths::ConvertRelativePathToFull(FPaths::Combine(DataDir, TEXT(".."), TEXT("ui"), TEXT("v3"))));
+	CombatHud->SetIconDirectory(BSGamePaths::Asset(TEXT("ui/v3")));
 	OfferScreen->SetTuning(Tuning);
 	CombatHud->SetOfferScreen(OfferScreen);
 	CombatHud->AddToViewport(10);
@@ -174,10 +176,10 @@ void ABSCombatHud::HandleCardsNeeded(EBSOfferKind Kind, int32 Level)
 		--PreviewUniquePending;
 		FBSOfferCard Unique;
 		Unique.Id = TEXT("apercu_unique");
-		Unique.Name = TEXT("Cœur de la Faille (aperçu)");
+		Unique.Name = BS_TR("Cœur de la Faille (aperçu)");
 		Unique.Rarity = EBSRarity::Unique;
-		Unique.EffectLines = {TEXT("+18 % de dégâts"), TEXT("+12 % de vitesse d'attaque"), TEXT("+8 % de chances de coup critique"),
-			TEXT("Les coups critiques ouvrent une petite faille qui frappe les ennemis proches"), TEXT("+40 PV max")};
+		Unique.EffectLines = {BS_TR("+18 % de dégâts"), BS_TR("+12 % de vitesse d'attaque"), BS_TR("+8 % de chances de coup critique"),
+			BS_TR("Les coups critiques ouvrent une petite faille qui frappe les ennemis proches"), BS_TR("+40 PV max")};
 		Unique.Tokens = {TEXT("damage"), TEXT("attack"), TEXT("speed"), TEXT("crit"), TEXT("chance"), TEXT("rift")};
 		Picked[Picked.Num() - 1] = Unique;
 	}

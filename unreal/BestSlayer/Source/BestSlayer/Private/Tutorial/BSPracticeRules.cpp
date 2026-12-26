@@ -1,5 +1,8 @@
 #include "Tutorial/BSPracticeRules.h"
 
+#include "Enemies/BSBestiaryLines.h"
+#include "Core/BSLangue.h"
+
 namespace BSPracticeRulesDetail
 {
 	static const int32 DamageSteps[] = {1, 3, 10};
@@ -35,6 +38,17 @@ void FBSPracticeMeter::Reset(int64 TotalDealt)
 FString BSPractice::Source()
 {
 	return FString(TEXT("practice"));
+}
+
+TArray<FString> BSPractice::FoeOrder()
+{
+	return {TEXT("arpenteur"), TEXT("bourdon"), TEXT("glaneur")};
+}
+
+FString BSPractice::FoeLabel(const FString& TypeId)
+{
+	FString Title, Rule;
+	return BSBestiaryLines::Line(TypeId, Title, Rule) ? FString(BSLangue::Tr(Title)) : TypeId;
 }
 
 TArray<FString> BSPractice::BossOrder()

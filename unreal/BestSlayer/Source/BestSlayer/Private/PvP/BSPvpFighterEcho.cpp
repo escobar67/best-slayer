@@ -1,5 +1,6 @@
 #include "PvP/BSPvpFighterEcho.h"
 
+#include "Audio/BSAudioRules.h"
 #include "Audio/BSAudioSubsystem.h"
 #include "Bosses/BSBossBase.h"
 #include "Combat/BSHeroCombat.h"
@@ -23,15 +24,11 @@ namespace BSPvpFighterEchoImpl
 	constexpr float StruckS = 0.5f;
 	constexpr int32 AllyStars = 3;
 
-	BSAaaRecipes::EMatter MatterOf(const AActor& Target)
+	FString StruckId(const AActor& Target)
 	{
-		const IBSHittable* Hittable = Cast<IBSHittable>(&Target);
-		if (Hittable && Hittable->IsStone()) { return BSAaaRecipes::EMatter::Stone; }
-		FName Id;
-		if (const ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(&Target)) { Id = Enemy->EnemyId; }
-		else if (const ABSBossBase* Boss = Cast<ABSBossBase>(&Target)) { Id = Boss->BossId; }
-		if (Id == TEXT("tank") || Id == TEXT("tireur") || Id == TEXT("contremaitre") || Id == TEXT("grand_recycleur")) { return BSAaaRecipes::EMatter::Metal; }
-		return Id == TEXT("astrarique") || Id == TEXT("fissureur") ? BSAaaRecipes::EMatter::Stone : BSAaaRecipes::EMatter::Flesh;
+		if (const ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(&Target)) { return Enemy->EnemyId.ToString(); }
+		const ABSBossBase* Boss = Cast<ABSBossBase>(&Target);
+		return Boss ? Boss->BossId.ToString() : FString();
 	}
 }
 
@@ -53,7 +50,7 @@ void UBSPvpFighterEcho::Listen(UBSMatchHeroRig& InRig)
 	FBSFlatJson Feedback;
 	TArray<FString> Errors;
 	BSFlatJsonLoader::LoadDataFile(TEXT("feedback.json"), Feedback, Errors);
-	const FString Tint = Feedback.TextOr(FString(TEXT("combat_fx.hero_colors.")) + InRig.HeroId.ToString(), FString());
+	const FString Tint = Feedback.TextOr(FString(TEXT("impact.hero_colors.")) + InRig.HeroId.ToString(), FString());
 	HeroColor = BSVfxMath::HexToLinear(Tint, Config.HeroColor);
 	InRig.OnHit.AddUObject(this, &UBSPvpFighterEcho::ShowHit);
 
@@ -143,7 +140,12 @@ void UBSPvpFighterEcho::HandleLanded(const FBSHitLandedInfo& Hit)
 void UBSPvpFighterEcho::HandleHurt(const FBSHeroHurtInfo& Hurt)
 {
 	if (Hurt.bReadDodge) { Say(TEXT("hero.read_dodge"), GetOwner()->GetActorLocation()); }
-	else if (Hurt.bLanded && !Hurt.bSoft && !Hurt.bEvaded) { Say(TEXT("hero.hurt"), GetOwner()->GetActorLocation()); }
+	else if (Hurt.bLanded && !Hurt.bSoft && !Hurt.bEvaded && !(Rig.IsValid() && Rig->bHurtSoundElsewhere))
+	{
+		const UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>();
+		const float Share = Hurt.MaxHealth > 0.f ? static_cast<float>(Hurt.Taken) / Hurt.MaxHealth : -1.f;
+		Say(Audio ? FString(FBSAudioRules::HurtCue(Audio->GetConfig(), Share)) : FString(TEXT("hero.hurt")), GetOwner()->GetActorLocation());
+	}
 }
 
 void UBSPvpFighterEcho::HandleReflected(int32 Count, FName SoundEvent)
@@ -177,7 +179,9 @@ void UBSPvpFighterEcho::ShowHit(const FBSMatchHit& Hit)
 	if (const IBSHittable* Hittable = Cast<IBSHittable>(Target)) { Hittable->GetStrikePoint(From, At); }
 	const FVector Along = Hit.Direction.IsNearlyZero() ? (Body - From).GetSafeNormal2D() : Hit.Direction.GetSafeNormal();
 	const BSAaaRecipes::EWeight Weight = Hit.Tag == TEXT("finisher") ? BSAaaRecipes::EWeight::Heavy : BSAaaRecipes::EWeight::Light;
-	const BSAaaRecipes::EMatter Matter = MatterOf(*Target);
+	const FString Id = StruckId(*Target);
+	const IBSHittable* Struck = Cast<IBSHittable>(Target);
+	const BSAaaRecipes::EMatter Matter = Struck && Struck->IsStone() ? BSAaaRecipes::EMatter::Stone : BSAaaRecipes::MatterOf(Id);
 	const int32 Mine = ++Serial;
-	Vfx->Play(At, StruckS, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::Struck(Sim, Cfg, Matter, Weight, At, Along, HeroColor, Mine); }, Rank);
+	Vfx->Play(At, StruckS, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::Struck(Sim, Cfg, Matter, Weight, At, Along, HeroColor, Mine, false, Cfg.RemainsOf(Id)); }, Rank);
 }

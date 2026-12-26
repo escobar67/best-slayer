@@ -14,7 +14,21 @@ namespace BSVfxRecipes
 
 	/** Impact en disque : couronne d'éclats et de poussière au bord exact, éclair au cœur, cratère si l'attaque en laisse. */
 	BESTSLAYER_API void BossDisc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Look, const FVector& Center, float RadiusCm, bool bCrater);
+	/** Coup d'un piège de l'arène : la pierre et la poussière d'un impact lourd, dans la couleur des pièges, sans braise ni étincelle de boss. */
+	BESTSLAYER_API void TrapSlam(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FLinearColor& Mark, const FVector& Center, float RadiusCm);
+	/**
+	 * Foudre d'un piège, tenue une image (Sustain) : un seul trait continu tendu en l'air d'une fourche à l'autre, jamais au sol, et les deux
+	 * fourches allumées. K : 0 à 1, il s'épaissit pendant l'annonce ; bLive : il blesse. Beat : change la cassure du trait ; fixe, il ne bouge pas.
+	 */
+	/**
+	 * Prise : un piège achève un ennemi qu'un héros y a poussé. Un trait d'or monte droit du corps, une couronne d'éclats d'os
+	 * s'ouvre : ni la gerbe d'un coup, ni celle d'une mort. Count : ennemis tombés ensemble, un seul éclat à peine plus grand.
+	 */
+	BESTSLAYER_API void TrapCatch(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FLinearColor& Mark, const FVector& Feet, int32 Count);
+	BESTSLAYER_API void TrapArc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& To, const FLinearColor& Color, float K, bool bLive, int32 Beat);
 	/** Impact en secteur : WidthDeg = ouverture totale autour de Dir. */
+	/** Couronne : la matière saute entre InnerCm et OuterCm, jamais au centre. */
+	BESTSLAYER_API void BossRing(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Look, const FVector& Center, float InnerCm, float OuterCm);
 	BESTSLAYER_API void BossSector(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Look, const FVector& Center, const FVector& Dir, float RadiusCm, float WidthDeg);
 	/** Impact en rectangle (Presse, coup de bélier long) : à partir de Start, longueur vers Dir. */
 	BESTSLAYER_API void BossRect(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Look, const FVector& Start, const FVector& Dir, float LengthCm, float WidthCm);
@@ -148,7 +162,7 @@ namespace BSVfxRecipes
 	/** Sortie de l'ultime : croissants de feu, puis front de flammes qui avance jusqu'à ReachCm (WaveS secondes). */
 	BESTSLAYER_API void SevereWave(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Ground, const FVector& Dir, float ReachCm, float HalfAngleDeg, float WaveS, bool bEcho);
 	/** Croissant tenu une image : au repos il est fermé et penché, en vol il tourne. */
-	BESTSLAYER_API void SevereCrescent(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, int32 Key, const FVector& At, const FVector& Heading, float Size, bool bFlying, bool bBurning, float TimeS);
+	BESTSLAYER_API void SevereCrescent(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, int32 Key, const FVector& At, const FVector& Heading, float Size, bool bFlying, bool bBurning, float TimeS, float Edge = -1.f);
 	BESTSLAYER_API void SevereBolt(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, int32 Key, const FVector& At, const FVector& Heading);
 
 	// --- Brèche (`breche_fx.gd`) ---
@@ -187,10 +201,14 @@ namespace BSVfxRecipes
 	/** Lame de temps et ses échos, de plus en plus pâles. */
 	BESTSLAYER_API void DemainKick(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, int32 Step, bool bFinisher);
 	BESTSLAYER_API void DemainStep(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& To);
+	/** Écho mûr : quatre aiguilles de temps se dressent autour des pieds, à l'endroit où il frappera. */
+	BESTSLAYER_API void DemainEchoRipe(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet);
 	BESTSLAYER_API void DemainEcho(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir, float RadiusCm);
 	BESTSLAYER_API void DemainDive(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, float RadiusCm, bool bOnGround);
 	BESTSLAYER_API void DemainCharge(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, bool bFull);
 	BESTSLAYER_API void DemainMark(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Head);
+	/** Onde de la Citadelle : des pans de rempart jaillissent devant Brèche jusqu'à la portée, tiennent, puis tombent vers l'ennemi. Un pan qui cacherait un ennemi ou un danger reste bas (FBSVfxSim::Sight). */
+	BESTSLAYER_API void BrecheCitadelWalls(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Center, const FVector& Facing, float RadiusCm, float DurS);
 	BESTSLAYER_API void DemainUltimate(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float RadiusCm);
 
 	// --- Objets (Items/) : couleur de l'effet, `vfx.json > items` ---
@@ -221,6 +239,12 @@ namespace BSVfxRecipes
 	/** Second souffle : deux éventails de plumes depuis les épaules, sans rien poser au sol. */
 	BESTSLAYER_API void ItemWings(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FLinearColor& Color);
 	BESTSLAYER_API void ItemPulse(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FLinearColor& Color);
+	/** Objet posé par un geste, tenu HoldS secondes : nest, figure, gash, seals, hourglass, kindling, ghost, sun. Faux si la forme est inconnue. */
+	BESTSLAYER_API bool ItemLaid(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FString& Form, const FVector& At, float RadiusCm, const FLinearColor& Color, float HoldS);
+	/** Zone d'un geste : hatch, spit, scatter, hammer, hooks, magnet, dial, standstill, shatter, again, pyre. HoldS : durée d'un arrêt du temps. */
+	BESTSLAYER_API bool ItemZone(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FString& Form, const FVector& At, float RadiusCm, const FLinearColor& Color, float Density, float HoldS);
+	/** Trait d'un geste (cm, à hauteur de corps) : march, trail, stitch, feints, comet, rungs, brands. */
+	BESTSLAYER_API bool ItemWay(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FString& Form, const FVector& From, const FVector& To, float HalfCm, const FLinearColor& Color);
 	/** Prochaine attaque armée : aiguilles aspirées vers la poitrine. */
 	BESTSLAYER_API void ItemReady(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FLinearColor& Color);
 	/** Le bouclier vole en éclats, en grands pans courbes. */
@@ -231,6 +255,12 @@ namespace BSVfxRecipes
 	BESTSLAYER_API void ItemHeldCharges(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float PhaseS, int32 Count, const FLinearColor& Color);
 	/** Riposte du Second souffle : flammes d'or dans le dos. */
 	BESTSLAYER_API void ItemHeldRiposte(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float PhaseS, const FLinearColor& Color);
+	/** Écorce vive (JcJ) : épines plantées dans le corps, pointe dehors, immobiles. */
+	BESTSLAYER_API void ItemHeldBark(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FLinearColor& Color);
+	/** Ralenti (JcJ) : traits qui tombent des hanches vers les pieds. */
+	BESTSLAYER_API void ItemHeldHeavy(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float PhaseS, const FLinearColor& Color);
+	/** Armure fendue (JcJ) : fêlures en zigzag sur le torse. */
+	BESTSLAYER_API void ItemHeldCracked(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FLinearColor& Color);
 
 	/** Temps fort d'une arrivée, d'une mort ou d'une relève (slam, embers, rift, echo, rise, fall, dust) ; bFull faux : allié, version allégée. */
 	/** Traînée du balancier et du laser de l'Astrarique : dalles brisées de part et d'autre de la ligne, braises violettes entre elles, jamais un trait continu. */

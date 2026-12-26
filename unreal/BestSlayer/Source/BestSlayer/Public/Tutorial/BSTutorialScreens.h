@@ -7,6 +7,7 @@
 #include "Tutorial/BSTrainingDanger.h"
 #include "Tutorial/BSTrainingDraw.h"
 #include "Tutorial/BSTutorialModel.h"
+#include "UI/Hud/BSRunOfferBoard.h"
 #include "UI/Menus/BSMenuCatalog.h"
 
 /** Repère de l'étape en cours, projeté à l'écran. */
@@ -50,6 +51,8 @@ public:
 protected:
 	virtual void OnTick(float Dt) override;
 
+	/** Place laissée à gauche du bloc du héros, sur une surface déjà agrandie de Zoom. */
+	static float KeysRoom(float ScreenW, float Zoom);
 private:
 	const FBSMenuCatalog& Catalog;
 	const FBSTutorialConfig& Config;
@@ -64,6 +67,8 @@ private:
 	FBSMenuColor LessonTint(const FString& GoalId) const;
 	/** Rend la ligne de base libre au-dessus du bandeau des touches. */
 	float PaintKeys(IBSMenuCanvas& C) const;
+	/** Capacité demandée par l'étape en cours (« dash », « skill », « ultimate ») ; vide : aucune. */
+	FString WantedPiece() const;
 	void PaintGuide(IBSMenuCanvas& C) const;
 };
 
@@ -139,7 +144,8 @@ private:
 	FString Chosen;
 	float ChosenAge = 0.f;
 	bool bClosed = false;
-	void PaintCard(IBSMenuCanvas& C, const FBSMenuPicked& Card, const FBSMenuItem& Item, int32 Index) const;
+	/** Ces cartes, comme l'écran d'une vraie partie les reçoit. */
+	FBSRunOfferView View() const;
 };
 
 /** Vestiaire : changer de héros recommence la liste. Événements : « hero » (Arg : identifiant), « close ». */

@@ -227,6 +227,8 @@ namespace BSNetPvpMirror
 			.Num(bMonster ? M.RadiusM : E.Extra2).Vec(FVector(At.X, At.Y, 0.0)).Text(bMonster ? M.Entry.TypeId : E.Kind).Text(bMonster ? M.Entry.Affix : E.Text);
 	}
 
+	bool IsRecall(const FBSPvpEvent& E) { return E.bOn && (E.Type == EBSPvpEventType::ItemTaken || E.Type == EBSPvpEventType::ItemMoment); }
+
 	bool ReadFact(const FBSNetEvent& N, FBSPvpEvent& Out)
 	{
 		if (N.Type != EBSNetEvent::PvpEvent || !(N.TextAt(0) == FString(FactKind))) { return false; }

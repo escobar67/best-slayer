@@ -15,16 +15,25 @@ JSON du jeu ↔ GLB du dépôt. Sort en erreur (code 1) au premier écart listé
   comme le Fantassin, que mesh_yaw_deg (−90) tourne vers +X dans Unreal ;
 - modèles « godot_export » : si Godot 4.7.2 est là ($GODOT, sinon ~/.cache/best-slayer/godot-4.7.2/), ils sont
   exportés dans un dossier temporaire puis contrôlés comme les autres (hauteur, clips, sens, pièces).
+- étoffes : un héros dont la cape est activée (heroes/<id>.json > cape ou Data/etoffes.json > heroes) a ses os d'étoffe
+  dans le modèle préparé, sans qu'un os ni un clip du jeu ait bougé (glb_cloth.py), sans triangle étiré en rideau
+  (plus de 3 fois et de 6 cm dans les clips du héros) ni miette flottante (glb_cloth_fit.py, essayé ici sur un cas connu) ;
+- corps des héros : chez l'hôte, chez l'invité, au hub et au tutoriel, tous passent par UBSModelPresenter, qui leur pose
+  l'étoffe (BSHeroDress) ; aucun autre fichier ne remet le lecteur de clips simple sur un héros ;
 Usage : python3 unreal/tools/check_models.py
+        python3 unreal/tools/check_models.py --etoffes <id> <fichier.glb>   (étoffe seule, après prepare-models.ps1)
         python3 unreal/tools/check_models.py --sens <fichier.glb>...   (sens seul, après prepare-models.ps1)
 """
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
 
+import glb_cloth
+import glb_cloth_fit
 import glb_materials
 from glb_webp_to_png import read_glb
 
@@ -226,6 +235,83 @@ def check_glb(mid, model, glb, errors):
                 mid, forward[1], forward[2], forward[0]))
 
 
+def check_cloth_data(models, errors):
+    """Capes activées sans étoffe, ou étape oubliée dans la chaîne : se voit même sans Godot."""
+    spec = load(glb_cloth.SPEC)
+    for mid in models:
+        hero = os.path.join(DATA, "heroes", mid + ".json")
+        cape = (load(hero).get("cape") or {}) if os.path.exists(hero) else {}
+        if cape.get("enabled") and not (spec["heroes"].get(mid) or {}).get("sheets"):
+            errors.append("{} : cape activée dans heroes/{}.json, sans chaînes dans etoffes.json : elle resterait raide".format(mid, mid))
+    for mid in spec["heroes"]:
+        names = glb_cloth.expected_bones(spec, mid)
+        if mid not in models:
+            errors.append("etoffes.json > {} : pas de modèle de ce nom".format(mid))
+        if len(set(names)) != len(names):
+            errors.append("etoffes.json > {} : deux chaînes du même nom".format(mid))
+    with open(os.path.join(TOOLS, "prepare-models.ps1"), encoding="utf-8-sig") as f:
+        if "glb_cloth.py" not in f.read():
+            errors.append("prepare-models.ps1 n'appelle pas glb_cloth.py : les capes n'auraient pas d'os")
+
+
+def check_cloth_tools(errors):
+    """Les deux contrôles de glb_cloth_fit.py voient bien un rideau et une miette, et rien d'autre."""
+    still = [1.0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 1.0]
+    away = still[:12] + [0.0, 0.3, 0.0, 1.0]
+    points = [(0.0, 0.0, 0.0), (0.04, 0.0, 0.0), (0.0, 0.04, 0.0), (0.04, 0.04, 0.0), (0.5, 0.0, 0.0), (0.51, 0.0, 0.0), (0.5, 0.01, 0.0)]
+    faces = [(0, 1, 2), (1, 2, 3), (4, 5, 6)]
+    weights = [[(0, 1.0)], [(0, 1.0)], [(0, 1.0)], [(1, 1.0)]] + [[(1, 1.0)]] * 3
+    if glb_cloth_fit.stretched(faces, points, points, weights, [[still, away]]) != {1}:
+        errors.append("glb_cloth_fit.py : un triangle tendu entre deux os qui s'éloignent n'est plus vu, ou un sain est accusé")
+    if glb_cloth_fit.crumbs(faces, points, 0.005, 2, lambda _: True) != {2}:
+        errors.append("glb_cloth_fit.py : une miette isolée n'est plus vue, ou une pièce tenue est accusée")
+
+
+def check_hero_bodies(errors):
+    """Le héros local, ses alliés (hôte et invité), le hub et le tutoriel : même corps habillé, donc même étoffe."""
+    source = os.path.join(TOOLS, "..", "BestSlayer", "Source", "BestSlayer", "Private")
+
+    def read(*path):
+        with open(os.path.join(source, *path), encoding="utf-8") as f:
+            return f.read()
+
+    presenter = read("Presentation", "BSModelPresenter.cpp")
+    if not re.search(r'ScaleFrom == TEXT\("hero_stature"\)\) \{ BSHeroDress::Dress\(', presenter):
+        errors.append("BSModelPresenter.cpp n'habille plus les héros (BSHeroDress::Dress) : les alliés auraient une cape raide")
+    show = load(os.path.join(TOOLS, "..", "BestSlayer", "Data", "presentation.json"))["models"]
+    for mid in load(glb_cloth.SPEC)["heroes"]:
+        if show.get(mid, {}).get("scale_from") != "hero_stature":
+            errors.append("presentation.json > {} : scale_from n'est pas hero_stature, son étoffe resterait raide".format(mid))
+    for path in (("Net", "BSNetHostWorld.cpp"), ("Net", "BSNetGuestWorld.cpp"), ("UI", "Menus", "BSMenuHubActor.cpp")):
+        if "BSMatchHeroes::ClassFor(" not in read(*path):
+            errors.append("{} ne crée plus ses héros par BSMatchHeroes : vérifier qu'ils ont leur étoffe".format(path[-1]))
+    if len(re.findall(r"Model = MatchHeroModel\(", read("Match", "BSMatchHeroes.cpp"))) != 3:
+        errors.append("BSMatchHeroes.cpp : un héros n'a plus son UBSModelPresenter")
+    pose = read("Hero", "Control", "BSHeroPoseAnimInstance.cpp")
+    steps = [pose.find(call) for call in ("\tMoveBody(Locals);", "\tLiving.Plant(Locals);", "Cloth.Tick(")]
+    if min(steps) < 0 or steps != sorted(steps):
+        errors.append("BSHeroPoseAnimInstance.cpp : l'ordre penché, pieds, étoffe n'est plus tenu ; elle suivrait un corps qui n'est pas celui affiché")
+    for folder, _, files in os.walk(source):
+        for name in files:
+            if name.endswith(".cpp") and name not in ("BSModelPresenter.cpp", "BSHeroDress.cpp", "BSHeroEntranceComponent.cpp"):
+                if re.search(r"SetAnimInstanceClass\(UBS(Clip|HeroPose)AnimInstance", read(folder, name)):
+                    errors.append("{} pose lui-même un lecteur de clips : un héros y perdrait son étoffe".format(name))
+
+
+def check_cloth(mid, glb, errors):
+    """Modèle exporté : étoffe posée sur une copie, comme prepare-models.ps1, puis comparée à l'original."""
+    spec = load(glb_cloth.SPEC)
+    if not glb_cloth.hero_sheets(spec, mid):
+        return
+    dressed = glb + ".etoffe.glb"
+    shutil.copyfile(glb, dressed)
+    try:
+        glb_cloth.main(mid, dressed)
+        errors += ["{} : {}".format(mid, line) for line in glb_cloth.problems(spec, mid, dressed, glb)]
+    except ValueError as wrong:
+        errors.append("{} : {}".format(mid, wrong))
+
+
 def check_pieces(mid, model, models, errors):
     """Pièces d'un boss qui se brise : découpées comme prepare-models.ps1, elles doivent tomber dans les boîtes de
     depouilles.json, que le jeu fait rouler (glb_shatter_pieces.py et glb_piece_boxes.py suivent la même règle)."""
@@ -252,12 +338,16 @@ def main():
     models = {m["id"]: m for m in load(os.path.join(TOOLS, "models.json"))["models"]}
     presentation = load(os.path.join(TOOLS, "..", "BestSlayer", "Data", "presentation.json"))["models"]
 
-    # Ennemis Tripo (6 000 triangles) et héros (toujours à l'écran, à 3,9 m) : maillage plein seul, la réduction
-    # automatique d'Unreal les dégradait de près (R23, R28).
+    # Héros (toujours à l'écran, à 3,9 m) : maillage plein seul, la réduction automatique d'Unreal les dégradait de près
+    # (R23, R28). Ennemis : deux niveaux de plus, mais c'est Data/foule_lointaine.json qui décide quand, jamais avant 10 m.
+    far = load(os.path.join(TOOLS, "..", "BestSlayer", "Data", "foule_lointaine.json"))["niveaux_m"]
+    if len(far) != 2 or far[0] < 10 or far[1] <= far[0]:
+        errors.append("foule_lointaine.json : deux distances croissantes attendues, la première à 10 m au moins (R23)")
     for mid, model in models.items():
         file = (model.get("look") or {}).get("file", "")
-        if not model.get("kind") and (file == "enemies.json" or file.startswith("heroes/")) and model.get("lods") != 1:
-            errors.append("{} : sans « lods »: 1 (LOD réduits de près)".format(mid))
+        want = 3 if file == "enemies.json" else (1 if file.startswith("heroes/") else 0)
+        if not model.get("kind") and want and model.get("lods") != want:
+            errors.append("{} : « lods »: {} attendu".format(mid, want))
     # Clips demandés par les animateurs (Data/animation.json > heroes > <id> > clips) : tous importés (R33).
     animation = load(os.path.join(TOOLS, "..", "BestSlayer", "Data", "animation.json"))
     for hid, cfg in (animation.get("heroes") or {}).items():
@@ -344,6 +434,11 @@ def main():
                 errors.append("{} : {} introuvable".format(mid, glb))
                 continue
         check_glb(mid, model, glb, errors)
+        if model.get("source") == "godot_export":
+            check_cloth(mid, glb, errors)
+    check_cloth_data(models, errors)
+    check_cloth_tools(errors)
+    check_hero_bodies(errors)
 
     bosses = load(os.path.join(DATA, "bosses.json"))
     by_path = {"res://assets/models/{}.glb".format(m["path"]): mid for mid, m in models.items() if m.get("source") != "godot_export"}
@@ -391,4 +486,9 @@ def main_sens(paths):
 if __name__ == "__main__":
     if len(sys.argv) > 2 and sys.argv[1] == "--sens":
         sys.exit(main_sens(sys.argv[2:]))
+    if len(sys.argv) == 4 and sys.argv[1] == "--etoffes":
+        wrong = glb_cloth.problems(load(glb_cloth.SPEC), sys.argv[2], sys.argv[3])
+        for line in wrong:
+            print("ÉCHEC   {} : {}".format(sys.argv[2], line))
+        sys.exit(1 if wrong else 0)
     sys.exit(main())

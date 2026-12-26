@@ -5,8 +5,11 @@
 #include "Data/BSGameDataTypes.h"
 #include "Enemies/BSEnemyBrains.h"
 #include "Enemies/BSEnemyFx.h"
+#include "Enemies/BSEnemyReaction.h"
 #include "Enemies/BSEnemyRules.h"
+#include "Enemies/BSLateAttack.h"
 #include "Enemies/BSSeparation.h"
+#include "Enemies/BSSurvivorExit.h"
 #include "Enemies/BSTargetSelector.h"
 #include "GameFramework/Character.h"
 #include "BSEnemyBase.generated.h"
@@ -32,6 +35,9 @@ private:
 
 namespace BSEnemyWorld
 {
+	/** Identifiant de l'ennemi ou du boss (« tireur », « mere_crachat ») ; None pour tout le reste. */
+	BESTSLAYER_API FName IdOf(const AActor* Actor);
+
 	/**
 	 * Le décor coupe-t-il le segment From → To ? Seuls les objets qui BLOQUENT le canal Channel comptent (pas les volumes
 	 * déclencheurs ni les ramassables en recouvrement), sauf les personnages, les ennemis et les orbes (étiquettes
@@ -51,8 +57,13 @@ namespace BSEnemyWorld
 	BESTSLAYER_API void GatherTargets(const AActor& Seeker, TArray<AActor*>& OutHeroes, TArray<FBSTargetCandidate>& OutCandidates);
 }
 
+/** Comment il se déplace par rapport à son regard : choix du clip de marche. Même ordre que BSEnemyRules::EGait. */
+UENUM(BlueprintType)
+enum class EBSEnemyGait : uint8 { Still, Forward, Back, Left, Right, TurnLeft, TurnRight };
+
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FBSEnemyPhaseChanged, ABSEnemyBase*, Enemy, EBSEnemyPhase, NewPhase);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FBSEnemyDied, ABSEnemyBase*, Enemy, bool, bKilledByHero);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSEnemyLeft, ABSEnemyBase*, Enemy);
 
 /**
  * Base des ennemis de la partie courte (GDD IA ennemie ; repris de enemy_base.gd).
@@ -133,21 +144,33 @@ public:
 	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Ennemi")
 	float AttackCooldownScale = 1.f;
 
+	/** Épreuve : il connaît sa deuxième attaque quelle que soit la vague. Posé avant BeginPlay. */
+	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Ennemi")
+	bool bEarlyLesson = false;
+
+	/** Vague de l'ennemi, posée avant BeginPlay : elle ouvre sa deuxième attaque. 0 : inconnue, il ne la connaît pas. */
+	UPROPERTY(BlueprintReadWrite, Category = "Best Slayer|Ennemi")
+	int32 Wave = 0;
+
 	/** Héros que ses explosions épargnent (Débordement : l'équipe qui l'a envoyé) ; vide : personne. */
 	TFunction<bool(const AActor& Hero)> SparesFromBlast;
 
 	UPROPERTY(BlueprintAssignable) FBSEnemyPhaseChanged OnPhaseChanged;
 	UPROPERTY(BlueprintAssignable) FBSEnemyDied OnDied;
+	/** Il cède l'arène à un boss, vivant : jamais suivi de OnDied, donc ni gerbe, ni cri, ni élimination. */
+	UPROPERTY(BlueprintAssignable) FBSEnemyLeft OnLeft;
 
 	/** Vrai si l'acteur est un héros (pour le crédit des morts : XP, récompenses). */
 	static bool IsHero(const AActor* Actor);
 	/** Qui a porté le coup mortel ; nullptr s'il vit, ou s'il est mort sans héros (PvP : à qui revient l'élimination). */
 	AActor* GetKiller() const { return Killer.Get(); }
+	/** Héros qui l'a repoussé depuis moins de WithinS secondes ; nul sinon (pièges de l'arène : l'élimination est à lui). */
+	AActor* RecentPusher(float WithinS) const { return AIClock() - LastPushAt <= WithinS ? LastPusher.Get() : nullptr; }
 
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") EBSEnemyPhase GetPhase() const { return Phase; }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") float GetHealth() const { return Health; }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") float GetMaxHealth() const { return MaxHealth; }
-	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") bool IsDead() const { return Phase == EBSEnemyPhase::Dead; }
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") bool IsDead() const { return Phase == EBSEnemyPhase::Dead || bLeftArena; }
 
 	/** Corps affiché, lu à chaque image par UBSEnemyBody, même après la mort : hauteur ajoutée au maillage (cm). Sans effet sur les règles. */
 	virtual float StepBodyLift(float Dt) { return 0.f; }
@@ -156,6 +179,8 @@ public:
 	/** Clip à lancer maintenant, vide si rien ne change ; bOutLoop : en boucle ; bOutHold : l'animateur commun ne choisit plus les clips. Vivant seulement. */
 	virtual FString StepBodyClip(bool bFinished, bool& bOutHold, bool& bOutLoop) { return FString(); }
 	/** Avancement du télégraphe en cours (0..1), pour l'animation et les VFX. */
+	/** Qui il vise, pour le regard ; nul chez un invité. */
+	AActor* GetLookTarget() const { return Target.Get(); }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") float GetTelegraphAmount() const { return TelegraphAmount; }
 	/** Durée tirée de la préparation en cours (s). */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") float GetWindupDuration() const { return WindupDuration; }
@@ -163,15 +188,80 @@ public:
 	/**
 	 * Applique un coup dont les dégâts sont déjà calculés (armure, critique : BSCombatMath, côté combat).
 	 * Gère le bouclier (IncomingMultiplier), l'interruption de la préparation (R7), le recul et la mort.
-	 * @param KnockbackMS recul brut en m/s (unité des JSON) ; @return dégâts appliqués.
+	 * @param KnockbackMS recul brut en m/s (unité des JSON) ; @param Tag étiquette du coup du héros, vide pour le reste
+	 * (explosion, allié) ; @return dégâts appliqués.
 	 */
-	float ApplyResolvedHit(float Damage, float KnockbackMS, const FVector& From, bool bArea, AActor* Source);
+	float ApplyResolvedHit(float Damage, float KnockbackMS, const FVector& From, bool bArea, AActor* Source, FName Tag = NAME_None);
 
 	/** Résistance au recul (0..1), Élite comprise. */
 	float GetKnockbackResist() const { return Data.KnockbackResist; }
 
+	/** Sursaute en ce moment (coup reçu) : il ne marche pas et ne lance rien. Juste aussi sur l'écran d'un invité. */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") bool IsFlinching() const { return bShownFlinch || Flinch.IsFlinching(); }
+	/** Plaques tombées de sa jauge de rupture : 0 (intact, ou sans jauge) à 4 (rompu). */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") int32 GetLostPlates() const { return ShownPlates; }
+	/** Rompu : étourdi par sa jauge, garde ouverte. */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") bool IsPoiseBroken() const { return Phase == EBSEnemyPhase::Stunned && ShownPlates >= FBSPoise::Plates; }
+
+	/** Marche en cours par rapport au regard, juste aussi sur l'écran d'un invité ; pour le choix du clip. */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") EBSEnemyGait GetGait() const { return static_cast<EBSEnemyGait>(Gait); }
+	/** Marche en travers (X, vers la droite) et vers l'avant (Y), en part de sa vitesse, bornée à 1 : mélange de clips. */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") FVector2D GetMoveAxes() const;
+	/** La même marche en vitesse réelle (cm/s, monde), non bornée : les pieds suivent aussi une ruée. */
+	FVector GetWalkVelocity() const { return GetVelocity() - KnockbackVelocity; }
+
+	/** Prépare, porte ou finit sa deuxième attaque (BSLateAttack.h). */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") bool IsLateAttacking() const { return bLateNow; }
+	EBSLateKind GetLateKind() const { return LateKind; }
+	/** Zones de sa deuxième attaque à cet instant : les mêmes sont dessinées et blessent. */
+	TArray<FBSAttackZone> LateZones() const;
+	/** Tout ce que cet ennemi annonce au sol en ce moment, chez l'hôte comme chez l'invité. Un type qui annonce autre chose l'ajoute. */
+	virtual TArray<FBSAttackZone> DangerZones() const;
+	/** Distance à plat (cm) d'un point à son danger le plus proche ; FBSAttackZone::NoGap s'il n'annonce rien. */
+	float DangerGapCm(const FVector& Point) const { return FBSAttackZone::GapTo(DangerZones(), Point); }
+	/** Le sol sous lui (cm) : ses pieds, sauf s'il vole. */
+	FVector GetGroundPoint() const { return LateOrigin(); }
+
+	/** L'autre bout de son Fil de perle, tant qu'il le tient. */
+	const ABSEnemyBase* GetWireAlly() const { return bLateNow && LateKind == EBSLateKind::PearlWire ? LateAlly.Get() : nullptr; }
+	/** Allié au bout du fil du Soigneur, choisi ici ou reçu de l'hôte. */
+	void TieWire(ABSEnemyBase* Ally) { LateAlly = Ally; }
+
+	/** Mèche restante d'un Pétard allumé (s) ; négatif : rien ne brûle. */
+	virtual float GetFuseLeft() const { return -1.f; }
+
+	/** Élan donné par un allié (coup d'aile du Volant), à plat, cm/s : la poussée la plus forte gagne. */
+	void Shove(const FVector& PushCmS);
+
+	/** Son corps tiendrait-il debout là (pieds, cm) : ni mur, ni plafond, ni héros. Les autres ennemis s'écartent d'eux-mêmes. */
+	bool HasRoomAt(const FVector& Feet) const;
+	/** Le Permutant change deux ennemis de place : le corps saute d'un coup, sans traverser personne. */
+	void JumpTo(const FVector& Feet);
+
+	/** Un boss arrive : il cède l'arène (BSSurvivorExit). Ses attaques, ses annonces et sa mèche s'arrêtent à l'instant. */
+	void BeginExit(const FBSSurvivorExit& Route);
+	bool IsLeaving() const { return Exit.IsOn(); }
+	/** Le même départ chez un invité, à l'instant où l'hôte l'annonce : Route part de ses pieds. */
+	void ShowLeaving(const FBSSurvivorExit& Route);
+	/** Parti vivant : hors des règles (IsDead), sans mort ni élimination. Son corps finit seulement sa sortie. */
+	bool HasLeft() const { return bLeftArena; }
+	/** Une image de sa sortie, une fois parti. */
+	void StepGone(float Dt);
+	/** Un boss arrive (écran d'un invité) : ses annonces s'effacent et ses jambes pourront courir, comme chez l'hôte. */
+	void FeelBoss(const FBSExitTuning& Retreat) { StrideMax = Retreat.Pace; DropOmens(); }
+	/** En fuite : jusqu'où sa foulée accélère (fois sa marche) ; 0 : réglage habituel. */
+	float GetStrideMax() const { return StrideMax; }
+	/** Sa sortie : allure du corps lue par la présentation. */
+	const FBSSurvivorExit& GetExit() const { return Exit; }
+	float GetExitTime() const { return ExitT; }
+	/** Garde d'un boss qui fait son entrée : au garde-à-vous, tournée vers le héros, elle ne frappe pas. Un coup de héros la réveille. */
+	void StandGuard(bool bOn) { bStandGuard = bOn; }
+	bool IsOnGuard() const { return bStandGuard; }
+
 	/** Étourdit (s) : interrompt tout, prolongé par un nouvel étourdissement. */
 	void Stun(float Seconds);
+	/** Arrêt donné par un objet : un répit le suit, un Élite n'en subit qu'une part (BSEnemyRules::ItemStun). */
+	void StunFromItem(float Seconds);
 
 	/** Faux quand le choc contre un mur ne doit pas l'étourdir (mèche allumée du Pétard : petard.gd > can_wall_stun). */
 	virtual bool CanBeStunned() const { return true; }
@@ -249,6 +339,8 @@ protected:
 
 	/** Fin de chaque pas d'IA d'un ennemi vivant : ce qui vit à côté du cerveau (fissures ouvertes du Fissureur). */
 	virtual void OnStep(float Dt) {}
+	/** Il cède l'arène : ce qu'il a posé hors de son corps (fissures, soins en cours) s'éteint. Appelé au début de la sortie, puis au départ. */
+	virtual void OnExitBegun() {}
 
 	/** Héros à portée de Center (corps qui touche la sphère de RadiusCm) ; ni ennemis, ni boss. */
 	TArray<AActor*> HeroesNear(const FVector& Center, float RadiusCm) const;
@@ -269,9 +361,54 @@ protected:
 	/** Vrai si la préparation en cours peut être interrompue par un gros coup (faux pour la mèche du Pétard). */
 	virtual bool IsWindupInterruptible() const { return true; }
 
+	/** Un coup reçu ne l'a pas tué ; appelé en dernier, après le sursaut et l'interruption. */
+	virtual void OnStruck(AActor* Source, FName Tag, float KnockbackMS, const FVector& From, bool bArea) {}
+
 	virtual void OnPhaseEntered(EBSEnemyPhase NewPhase) {}
 	/** bByDamage : tué par des dégâts (coup, orbe, explosion), et non par sa propre explosion. */
 	virtual void OnDeath(bool bByDamage) {}
+
+	/** Deuxième attaque de ce type, posée par son constructeur ; elle ne sert qu'avec un bloc late_attack, à la bonne vague. */
+	EBSLateKind LateKind = EBSLateKind::None;
+	/** Le coup : par défaut, blesse les héros dans ses zones. Appelé à chaque pas pour le fil du Soigneur. */
+	virtual void PerformLate(const FBSEnemyIntent& Intent);
+	/** Image et son du coup, chez l'hôte comme chez l'invité. */
+	virtual void ShowLateRelease();
+	/** Couleur d'annonce de sa deuxième attaque (late_attack.color), sinon celle du type. */
+	FLinearColor LateColor() const;
+	/**
+	 * Blesse les héros dont les pieds sont dans une des zones ; bPull : ramenés vers lui au lieu d'être repoussés.
+	 * Burns : un même héros n'est repris qu'après rehit s (fil du Soigneur) ; heure (AIClock) de sa prochaine brûlure.
+	 */
+	int32 StrikeZones(const TArray<FBSAttackZone>& Zones, float Damage, float KnockbackMS, bool bPull, FName Tag,
+		TMap<TWeakObjectPtr<AActor>, float>* Burns = nullptr);
+	/** Dégâts de sa deuxième attaque, montée des vagues comprise. */
+	float LateDamage() const;
+	/** Départ de sa deuxième attaque, au sol (le Volant est en l'air). */
+	virtual FVector LateOrigin() const { return GetFeet(); }
+	virtual void DrawLate(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const;
+	void SetLateNow(bool bNow);
+	/** Alliés utiles à sa deuxième attaque ; OutActors suit les mêmes rangs. */
+	void GatherLateAllies(TArray<FBSLateAlly>& OutAllies, TArray<ABSEnemyBase*>& OutActors) const;
+	FBSLateAttack Late;
+	bool bLateNow = false;
+	/** Bout du fil du Soigneur. */
+	TWeakObjectPtr<ABSEnemyBase> LateAlly;
+
+	/** Coup reçu : sursaut, ou usure de la jauge de rupture. */
+	void TakeReaction(float KnockbackMS, bool bFinal, bool bGuarded);
+	/** Un Élite Galvanisant tout près : il encaisse sans broncher. */
+	bool IsSteadied() const;
+	/** Plaques montrées : comptées chez l'hôte, reçues chez un invité. */
+	void ShowPlates(int32 Lost);
+	/** Relève sa marche et fait vivre ses plaques, une fois par image. */
+	void StepShown(float Dt);
+	int32 ShownPlates = 0;
+	/** Sursaut reçu de l'hôte (copie chez l'invité). */
+	bool bShownFlinch = false;
+	FBSHitReactionTuning Reaction;
+	FBSFlinch Flinch;
+	FBSPoise Poise;
 
 	/** Change de phase si la table le permet ; renvoie faux sinon. */
 	bool SetPhase(EBSEnemyPhase NewPhase);
@@ -302,6 +439,9 @@ protected:
 	 * montée des dégâts des vagues (DamageScale) ne vaut que pour les héros.
 	 */
 	void Blast(const FVector& Center, float RadiusCm, float Damage, bool bHurtEnemies, float KnockbackMS, AActor* Credit = nullptr);
+
+	/** Son explosion touche un autre ennemi : résistance et armure de la victime, sans la montée des vagues. */
+	void BlastEnemy(ABSEnemyBase& Enemy, float Damage, float KnockbackMS, const FVector& Center, AActor* Credit);
 
 	/** Surbrillance du télégraphe (0 = éteint, 1 = coup imminent), couleur feedback.json > telegraph > colors. */
 	void SetTelegraph(float Amount);
@@ -348,6 +488,8 @@ protected:
 	float MaxHealth = 0.f;
 	float MoveSpeedCm = 0.f;
 	float StunLeft = 0.f;
+	/** Instant (AIClock) où un objet peut de nouveau l'arrêter. */
+	float ItemStunReadyAt = 0.f;
 	float TelegraphAmount = 0.f;
 	/** Position au pas précédent (capsule balayée des bonds). */
 	FVector PrevLocation = FVector::ZeroVector;
@@ -384,7 +526,32 @@ private:
 	float BelowArenaTime = 0.f;
 	float HealedTotal = 0.f;
 
+	FBSSurvivorExit Exit;
+	float ExitT = 0.f;
+	float LastShiver = 0.f;
+	float StrideMax = 0.f;
+	bool bStandGuard = false;
+	bool bLeftArena = false;
+	/** Taille et cap du corps au moment où il s'en va. */
+	FVector GoneScale = FVector(1.0, 1.0, 1.0);
+	FRotator GoneFacing = FRotator::ZeroRotator;
+	void StepExit(float Dt);
+	void DropOmens();
+	void Leave(const FBSSurvivorExit& Route);
+
 	void CheckWallSlam();
+	bool StepLate(const FBSEnemySense& Sense, float Dt, IBSEnemyDice& Dice, FBSEnemyIntent& Out);
+	/** Couche dessinée en plus de l'annonce du type : zones de la deuxième attaque, plaques. */
+	void ShowLayer(const TCHAR* Layer, bool& bShown, bool bShow, void (ABSEnemyBase::*Draw)(const FVector&, float, FBSVfxMesh&, FBSVfxMesh&) const);
+	void DrawPlates(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const;
+	bool bLateShown = false;
+	bool bPlatesShown = false;
+	/** Secondes depuis la dernière plaque tombée. */
+	float PlateAge = 10.f;
+	mutable FBSFloorPatch LateFloor;
+	BSEnemyRules::EGait Gait = BSEnemyRules::EGait::Still;
+	float LastYaw = 0.f;
+	float YawRate = 0.f;
 	FVector SkirtObstacles(const FVector& Desired);
 	/** Sommet de l'obstacle derrière le contact, au-dessus des pieds (cm) ; négatif : rien, ou plus haut que LimitCm. */
 	float ObstacleTop(const FContact& Contact, float LimitCm) const;

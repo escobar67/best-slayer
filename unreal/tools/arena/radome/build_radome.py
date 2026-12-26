@@ -400,6 +400,71 @@ float wear = smoothstep(0.35, 0.6, rd.fbm(p * 1.4));
 float ring = 1.0 - smoothstep(LINE_W * 0.5, LINE_W * 0.5 + 0.02, abs(r - LINE_R));
 ring += (1.0 - smoothstep(INNER_W * 0.5, INNER_W * 0.5 + 0.02, abs(r - INNER_R))) * 0.8;
 col = lerp(col, PAINT, saturate(ring) * wear);
+// le sol raconte : le « 12 » géant de la station, au pochoir, lisible en arrivant ; la ligne qui mène au dôme ; et ce qui est
+// sorti par la brèche, traîné en travers du chiffre. Peinture morte, effacée au centre où les zones de danger restent seules.
+float2 q = float2(G.x, -G.z);
+float2 one = abs(q - float2(-6.2, 0.0)) - float2(1.15, 7.6);
+float sten = max(max(one.x, one.y), 0.34 - abs(q.y + 1.2));
+float2 fa = q - float2(-6.6, 6.9), fb = float2(-2.6, -2.7);
+sten = min(sten, length(fa - fb * saturate(dot(fa, fb) / dot(fb, fb))) - 0.85);
+float2 pa = q - float2(3.4, 3.35);
+float bow = abs(length(pa) - 3.1) - 1.15;
+bow = (pa.y > 0.0 || (pa.x > 0.0 && pa.y > -0.85 * pa.x)) ? bow : 9.0;
+float2 da = q - float2(5.7, 1.2), db = float2(-5.6, -7.2);
+float diag = length(da - db * saturate(dot(da, db) / dot(db, db))) - 1.15;
+float2 foot = abs(q - float2(3.4, -6.45)) - float2(4.3, 1.15);
+float two = min(bow, min(diag, max(foot.x, foot.y)));
+sten = min(sten, max(two, 0.34 - abs(q.x - 3.4)));                      // ponts du pochoir
+float lead = max(abs(q.x - 1.4 * sin((q.y - 9.0) * 0.13)) - 0.16, max(9.4 - q.y, abs(frac(q.y / 3.2) - 0.5) * 3.2 - 1.05));
+float2 stop_bar = abs(q - float2(0.0, 9.6)) - float2(2.6, 0.16);
+lead = min(lead, max(stop_bar.x, stop_bar.y));
+// quatre places de véhicules autour du centre, équerres au sol et numéro en barres ; les gommes noires disent comment ils sont
+// partis : tous d'un coup, dos à la brèche
+float bay = 9.0;
+float skid = 0.0;
+for (int b = 0; b < 4; b++)
+{
+    static const float4 place[4] = { float4(9.6, 8.0, 0.88, 0.47), float4(-10.4, 7.2, 0.80, -0.60), float4(-9.8, -8.2, 0.94, 0.34), float4(10.2, -7.4, 0.77, -0.64) };
+    float2 o = q - place[b].xy;
+    float2 l = float2(place[b].z * o.x + place[b].w * o.y, -place[b].w * o.x + place[b].z * o.y);
+    float2 a = abs(l) - float2(1.7, 2.9);
+    float frame = abs(max(a.x, a.y)) - 0.085;
+    bay = min(bay, max(frame, -max(a.x, a.y) > 1.0 ? 9.0 : max(-1.1 - a.x, -1.1 - a.y)));   // seuls les coins restent
+    float bars = max(abs(l.y + 2.2) - 0.32, abs(frac((l.x + 1.0) / 0.42) - 0.5) * 0.42 - 0.10);
+    bay = min(bay, max(bars, max(-1.0 - l.x, l.x + 1.0 - 0.42 * float(b + 1))));
+    float t = 2.2 - l.y;   // mètres depuis le démarrage
+    float gum = abs(abs(l.x + 0.018 * t * t * (b % 2 == 0 ? 1.0 : -1.0)) - 0.86) - lerp(0.13, 0.09, saturate(t / 4.0));
+    skid = max(skid, smoothstep(0.02, -0.02, gum) * step(0.0, t) * smoothstep(10.0, 4.0, t));
+}
+// peinture écaillée : bords francs, mordus par les gravillons ; dessous, le bitume est resté plus noir
+float bite = 0.10 * (rd.fbm(p * 5.0 + 3.0) - 0.42);
+float coat = min(min(sten, lead), bay) + bite;
+float keep = 0.62 * rd.fbm(p * 0.75 + 5.0) + 0.38 * rd.fbm(p * 3.4 + 9.0);
+float flake = smoothstep(0.435, 0.45, keep) * (1.0 - 0.9 * open_crack);
+float quiet = lerp(0.55, 1.0, smoothstep(3.0, 8.0, r));
+float inside = smoothstep(0.012, -0.012, coat);
+col *= 1.0 - 0.30 * inside * (1.0 - flake) * quiet;
+col = lerp(col, PAINT * 0.86 * (0.82 + 0.36 * rd.noise(p * 7.0)), inside * flake * 0.75 * quiet);
+tex_r = lerp(tex_r, 0.62, inside * flake * quiet);
+col = lerp(col, crack * 0.32, skid * (0.55 + 0.45 * rd.noise(p * 9.0)) * 0.85 * quiet);
+// usure large : dalles refaites plus sombres, plages poncées par le vent
+float wide_wear = rd.fbm(p * 0.075 + 23.0);
+col *= lerp(0.80, 1.20, smoothstep(0.36, 0.64, wide_wear));
+// traînée venue de la brèche (nord-est) : quatre sillons larges et parallèles, courbes, qui s'éteignent avant le centre
+float2 way = float2(0.883, 0.469);
+float far_on = dot(q, way), across = dot(q, float2(-way.y, way.x)) - 0.018 * (far_on - 26.0) * (far_on - 26.0) + 2.0;
+float rut = abs(frac(across / 1.7) - 0.5) * 1.7 + 0.5 * (rd.fbm(float3(far_on * 0.4, across, 3.0)) - 0.5);
+float torn = 0.30 + 0.12 * (rd.fbm(p * 2.6 + 6.0) - 0.45);   // bord arraché par mottes, jamais au cordeau
+float lane = step(abs(across), 3.4) * smoothstep(5.5, 9.0, far_on) * smoothstep(30.5, 28.0, r);
+float haul = smoothstep(torn + 0.012, torn - 0.03, rut) * lane;
+// au fond, la couche de base : bitume noir et cailloux mis à nu ; sur la lèvre, l'enrobé soulevé, plus clair
+float stones = smoothstep(0.56, 0.66, rd.noise(p * 11.0));
+col = lerp(col, crack * lerp(0.42, 1.7, stones), haul * 0.88);
+float ridge = smoothstep(torn + 0.16, torn + 0.05, rut) * smoothstep(torn, torn + 0.02, rut) * lane * smoothstep(0.38, 0.5, rd.fbm(p * 1.7 + 12.0));
+col = lerp(col, col * 1.35 + 0.035, ridge);
+float bank = clamp((rut - torn * 0.55) / (torn * 0.45), 0.0, 1.0) * haul - 0.6 * ridge;   // pente des bords
+tilt += float3(-way.y, 0.0, -way.x) * (frac(across / 1.7) < 0.5 ? 1.0 : -1.0) * bank * 0.55 + float3(0.0, 0.0, 0.25) * (rd.noise(p * 11.0 + 0.7) - 0.5) * haul;
+tex_r = lerp(tex_r, 0.9, haul);
 float pv = step(PAVER_R, r) * step(r, PAVER_R + PAVER_W);
 if (pv > 0.0)
 {
@@ -917,16 +982,16 @@ def build_materials(arena, look, profile, render):
                     vectors={"Tint": (0.5, 0.5, 0.5), "Dirt": (0.16, 0.14, 0.12)}, two_sided=True)
     islands = arena["islands"]
     slabs = json.load(open(os.path.join(DATA, "arena_maps.json"), encoding="utf-8"))["maps"]["radome"]["arena_overrides"]["gate_slabs"]
-    #        teinte, rugosité, métal, usure
+    #        teinte, rugosité, métal, usure (bornes communes : Data/matieres.json > familles ; tôle peinte = métal 0,1 au plus)
     flat = {
         "Caniveau": ((0.22, 0.22, 0.23), 0.55, 0.6, 0.5),
         "Acier": (islands["steel_color"], 0.6, 0.4, 0.35),
         "Metal": ("#5F6367", 0.55, float(islands["metal_metallic"]), 0.5),   # metal_tint × plaque salie du jeu
-        "GardeCorps": ((0.62, 0.5, 0.18), 0.7, 0.3, 0.55),
+        "GardeCorps": ((0.62, 0.5, 0.18), 0.7, 0.1, 0.55),
         "Sombre": ((0.05, 0.05, 0.055), 0.6, 0.5, 0.0),
         "Bache": ((0.5, 0.47, 0.39), 0.95, 0.0, 0.4),
         "Fut": ((0.28, 0.3, 0.26), 0.7, 0.4, 0.45),
-        "Parabole": ((0.78, 0.78, 0.76), 0.6, 0.2, 0.4),
+        "Parabole": ((0.78, 0.78, 0.76), 0.6, 0.1, 0.4),
         "Peinture": ((0.7, 0.68, 0.62), 0.85, 0.0, 0.6),
         "Dalle": (slabs["tint"], 0.85, 0.0, 0.45),
         "Bronze": (slabs["inlay_color"], 0.55, 0.6, 0.3),

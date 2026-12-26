@@ -692,6 +692,10 @@ float FBSPvpMatch::HitFanal(EBSPvpTeam Team, int32 AttackerSlot)
 	return Lost;
 }
 
+float FBSPvpMatch::SlowScale(int32 Slot) { return VictimFor(Slot).Duel.SlowScale(TickCount, 60, Setup.Combat); }
+
+int32 FBSPvpMatch::ControlHero(int32 Slot, int32 BaseTicks) { return VictimFor(Slot).Duel.Control(BaseTicks, TickCount, 60, Setup.Combat); }
+
 FBSPvpDuelOutcome FBSPvpMatch::HitHero(int32 VictimSlot, const FBSPvpDuelHit& Hit)
 {
 	const FBSPvpHero* Victim = FindHero(VictimSlot);
@@ -969,7 +973,7 @@ void FBSPvpMatch::LaunchMonsters(EBSPvpTeam Team, const FString& Kind, const FSt
 		M.DamageScale = Setup.Match.CatchupDmg[Tier];
 		M.bMiniboss = Row.bMiniboss;
 		M.VisualScale = Row.bMiniboss ? Row.MinibossScale : 1.f;
-		M.MarkerS = Row.MarkerTime > 0.f ? Row.MarkerTime : static_cast<float>(Setup.Waves.MarkerTime);
+		M.MarkerS = Row.MarkerTime > 0.f ? Row.MarkerTime : (Deb.SendsArriveDelayS > 0.f ? Deb.SendsArriveDelayS : static_cast<float>(Setup.Waves.MarkerTime));
 		M.bNoPool = Row.bNoPool;
 		Announce(M);
 		if (Row.bMiniboss)

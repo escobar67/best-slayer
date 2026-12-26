@@ -44,6 +44,7 @@ bool FBSDemain9Config::Load(const FBSFlatJson& Hero, const FBSFlatJson& Controll
 	B.DashCooldownMinExtraSeconds = C.Num(TEXT("dash.cooldown_min_extra_seconds"));
 	B.AirDashes = C.Int(TEXT("dash.air_dashes"));
 	B.ApplyHeroDash(Hero); // dash propre (heroes/demain_9.json > dash : speed 30, ticks 10)
+	B.ReadReflex(Hero, Controller);
 	B.Acceleration = C.Num(TEXT("movement.acceleration"));
 	B.AirControl = C.Num(TEXT("movement.air_control"));
 	B.JumpVelocity = C.Num(TEXT("jump.velocity"));
@@ -84,6 +85,15 @@ bool FBSDemain9Config::Load(const FBSFlatJson& Hero, const FBSFlatJson& Controll
 	Out.ReturnTime = H.Num(TEXT("skill.return_time"));
 	Out.MarkTime = H.Num(TEXT("skill.mark_time"));
 	Out.MarkBonus = H.Num(TEXT("skill.mark_bonus"));
+	Out.DepartureEcho = H.Opt(TEXT("skill.departure_echo"), 0.f);
+	Out.SweetFrom = H.Opt(TEXT("skill.sweet_from"), 0.f);
+	Out.SweetMult = H.Opt(TEXT("skill.sweet_mult"), 1.f);
+	Out.EarlyMult = H.Opt(TEXT("skill.early_mult"), 1.f);
+	Out.LostMult = H.Opt(TEXT("skill.lost_mult"), 1.f);
+	Out.DepartureRadius = H.Opt(TEXT("skill.departure_radius"), 2.8f);
+	Out.EchoReturns = H.Opt(TEXT("skill.echo_returns"), 0.f);
+	Out.MarkBurstRatio = H.Opt(TEXT("skill.mark_burst_ratio"), 0.f);
+	Out.MarkBurstRadius = H.Opt(TEXT("skill.mark_burst_radius"), 0.f);
 	Out.CooldownCutFloor = H.Opt(TEXT("skill.cooldown_cut_floor"), 0.f);
 	Out.OutboundDamageRatio = H.Num(TEXT("skill.outbound_damage_ratio"));
 
@@ -200,11 +210,14 @@ bool FBSDemain9Config::Load(const FBSFlatJson& Hero, const FBSFlatJson& Controll
 	Out.HitstopHitMs = F.Int(TEXT("hitstop_ms.hit"));
 	Out.HitstopHeavyMs = F.Int(TEXT("hitstop_ms.heavy"));
 	Out.HitstopCritMs = F.Int(TEXT("hitstop_ms.crit"));
+	Out.HitstopHeavyCritMs = F.OptInt(TEXT("hitstop_ms.heavy_crit"), Out.HitstopCritMs);
 	Out.HitstopFinisherMs = F.Int(TEXT("hitstop_ms.finisher"));
+	Out.HitstopTemperMs = F.OptInt(TEXT("hitstop_ms.temper"), Out.HitstopFinisherMs);
 	Out.HitstopUltimateMs = F.Int(TEXT("hitstop_ms.ultimate"));
 	Out.ShakeHit = F.Num(TEXT("shake.hit"));
 	Out.ShakeCrit = F.Num(TEXT("shake.crit"));
 	Out.ShakeFinisher = F.Num(TEXT("shake.finisher"));
+	Out.ShakeTemper = F.Opt(TEXT("shake.temper"), Out.ShakeFinisher);
 	Out.ShakeProjectile = F.Num(TEXT("shake.projectile"));
 	Out.ShakeUltimate = F.Num(TEXT("shake.ultimate"));
 	Out.KickLightM = F.Num(TEXT("shake.kick.light_m"));

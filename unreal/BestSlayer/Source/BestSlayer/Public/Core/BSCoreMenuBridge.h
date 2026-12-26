@@ -7,6 +7,8 @@
 #include "UI/Menus/BSMenuOptions.h"
 #include <functional>
 
+class UBSSettingsSubsystem;
+
 /**
  * Passage entre les écrans des menus (FBSMenuSettings, FBSMenuProfile) et la sauvegarde. Les quatre fonctions du même nom de
  * BSMenuDataLoader n'ont plus qu'à appeler celles-ci (Core/README.md).
@@ -38,11 +40,17 @@ namespace BSCoreMenuBridge
 	BESTSLAYER_API FBSMenuProfile ToMenu(const FBSProfileStore& Store, const std::function<FString(const std::string&)>& HeroName);
 	/** Bilan de maîtrise de la partie finie, pour l'écran de fin ; bKnown faux si rien n'a été compté (Entraînement). */
 	BESTSLAYER_API FBSMenuMasteryReport ToMenu(const FBSMetaReport& Report);
+	/** Le même, avec les braises et les paliers du Foyer. */
+	BESTSLAYER_API FBSMenuMasteryReport ToMenu(const FBSMetaReport& Report, const FBSSaveValue& HearthData);
+	/** Foyer du profil ; bOn faux si le jeu n'a pas de foyer.json. */
+	BESTSLAYER_API FBSMenuHearth Hearth(const FBSSaveValue& Profile, const FBSSaveValue& HearthData, const std::function<FString(const std::string&)>& HeroName = nullptr);
 	BESTSLAYER_API FBSSaveValue LaunchToSave(const FBSMenuLaunch& Launch);
 	BESTSLAYER_API FBSMenuLaunch LaunchFromSave(const FBSSaveValue& Saved);
 
 	// --- Moteur (BSCoreMenuBridgeEngine.cpp) ----------------------------------------------------------------------------
 	BESTSLAYER_API FBSMenuSettings LoadSettings();
+	/** Ce PC, vu par la page vidéo : fenêtres possibles, rayons, mesure et profils. */
+	BESTSLAYER_API FBSMenuMachine MachineFor(const UBSSettingsSubsystem& Owner);
 	/** Celles du moment. */
 	BESTSLAYER_API TArray<FCommandLine> LoadCommands();
 	/** Seen : la copie que l'écran avait avant ce changement (Merge). */

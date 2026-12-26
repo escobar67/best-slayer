@@ -58,7 +58,7 @@ def run(name, args, textures, w, h):
     float3 o = float3(Custom({call}));
     res[id.y * {w} + id.x] = float4(o, 1.0);
 }}
-""".format(w=w, h=h, call=", ".join(n for _, n in names), sets="\n    ".join("{} {} = {};".format(k, n, args[n]) for k, n in names))
+""".format(w=w, h=h, call=", ".join(n for _, n in names), sets="\n    ".join("{} {} = {};".format(k, n, args.get(n, "1.0")) for k, n in names))
     module = dev.load_module_from_source("{}_{}".format(name, abs(hash(code))), code)
     prog = dev.create_compute_kernel(dev.link_program([module], [module.entry_point("calcul")]))
     usage = spy.BufferUsage.shader_resource | spy.BufferUsage.unordered_access

@@ -40,6 +40,8 @@ struct BESTSLAYER_API FBSEnemyHitPacket
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) int32 DuelStaggerTicks = 0;
 	/** Ennemi ou boss qui frappe. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) TWeakObjectPtr<AActor> Source;
+	/** Son identifiant (« tireur »), noté au départ du tir ou de la zone : il reste vrai quand Source est déjà mort. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) FName SourceId;
 };
 
 UINTERFACE(MinimalAPI)

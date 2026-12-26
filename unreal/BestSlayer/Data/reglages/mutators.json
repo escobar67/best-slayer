@@ -1,0 +1,414 @@
+{
+ "_doc": "Mutateurs propres à Unreal : 12 de plus au tirage (le Foyer les ouvre un par un, voir Data/foyer.json), et les épreuves du Banc d'épreuve (poids 0, `epreuve` : poinçons), choisies par le joueur. Crochets des vagues lus par BSMatchTwist ; enemy_xp_mult garde la même expérience totale quand le nombre d'ennemis change. pese_sur : deux mutateurs qui pèsent au même endroit ne se cumulent jamais, et une épreuve choisie écarte du tirage ceux qui pèsent comme elle.",
+ "_nouveau": [
+  "mutators.maree",
+  "mutators.poids_lourds",
+  "mutators.fourmiliere",
+  "mutators.semelles_de_plomb",
+  "mutators.pieds_brulants",
+  "mutators.grimoire_ouvert",
+  "mutators.poings_dabord",
+  "mutators.souffle_court",
+  "mutators.porte_unique",
+  "mutators.tetes_couronnees",
+  "mutators.main_forcee",
+  "mutators.murs_minces",
+  "mutators.t_sans_repit",
+  "mutators.t_paires",
+  "mutators.t_releve",
+  "mutators.t_garde",
+  "mutators.t_derniers_mots",
+  "mutators.t_face_cachee",
+  "mutators.t_lecons",
+  "mutators.t_derniere_chance",
+  "mutators.sang_chaud.pese_sur",
+  "mutators.cadence_folle.pese_sur",
+  "mutators.double_boss.pese_sur"
+ ],
+ "mutators": {
+  "maree": {
+   "label": "Marée haute",
+   "desc": "Presque aucune pause entre les vagues ; ennemis 15 % moins solides.",
+   "weight": 8,
+   "threat": 1,
+   "scope": "enemies",
+   "incompatible": [],
+   "pese_sur": [
+    "repit"
+   ],
+   "modifiers": [],
+   "hooks": {
+    "wave_break_mult": 0.35,
+    "enemy_health_mult": 0.85
+   }
+  },
+  "poids_lourds": {
+   "label": "Poids lourds",
+   "desc": "Deux fois moins d'ennemis, presque deux fois plus coriaces.",
+   "weight": 8,
+   "threat": 0,
+   "scope": "enemies",
+   "incompatible": [
+    "fourmiliere"
+   ],
+   "pese_sur": [
+    "nombre"
+   ],
+   "modifiers": [],
+   "hooks": {
+    "wave_budget_mult": 0.55,
+    "wave_alive_mult": 0.6,
+    "enemy_health_mult": 1.8,
+    "enemy_xp_mult": 1.8
+   }
+  },
+  "fourmiliere": {
+   "label": "Fourmilière",
+   "desc": "Beaucoup plus d'ennemis, beaucoup plus fragiles.",
+   "weight": 8,
+   "threat": 0,
+   "scope": "enemies",
+   "incompatible": [
+    "poids_lourds"
+   ],
+   "pese_sur": [
+    "nombre"
+   ],
+   "modifiers": [],
+   "hooks": {
+    "wave_budget_mult": 1.5,
+    "wave_alive_mult": 1.4,
+    "enemy_health_mult": 0.6,
+    "enemy_xp_mult": 0.67
+   }
+  },
+  "semelles_de_plomb": {
+   "label": "Semelles de plomb",
+   "desc": "Tu tombes comme une enclume : dash plus rare, mais tu encaisses 20 % de moins.",
+   "weight": 8,
+   "threat": 0,
+   "scope": "players",
+   "incompatible": [
+    "gravite_lunaire",
+    "pieds_brulants"
+   ],
+   "modifiers": [
+    {
+     "stat": "gravity_mult",
+     "layer": "mult",
+     "value": 1.6
+    },
+    {
+     "stat": "dash_cooldown_mult",
+     "layer": "mult",
+     "value": 1.6
+    },
+    {
+     "stat": "damage_taken_mult",
+     "layer": "add",
+     "value": -0.2
+    }
+   ],
+   "hooks": {}
+  },
+  "pieds_brulants": {
+   "label": "Pieds brûlants",
+   "desc": "Dash deux fois plus souvent, coups 15 % plus faibles.",
+   "weight": 8,
+   "threat": -1,
+   "scope": "players",
+   "incompatible": [
+    "semelles_de_plomb"
+   ],
+   "modifiers": [
+    {
+     "stat": "dash_cooldown_mult",
+     "layer": "mult",
+     "value": 0.5
+    },
+    {
+     "stat": "damage_mult",
+     "layer": "mult",
+     "value": 0.85
+    }
+   ],
+   "hooks": {}
+  },
+  "grimoire_ouvert": {
+   "label": "Grimoire ouvert",
+   "desc": "Ta compétence revient deux fois plus vite, tes attaques sont plus lentes.",
+   "weight": 8,
+   "threat": 0,
+   "scope": "players",
+   "incompatible": [
+    "poings_dabord"
+   ],
+   "modifiers": [
+    {
+     "stat": "skill_cooldown_mult",
+     "layer": "mult",
+     "value": 0.5
+    },
+    {
+     "stat": "attack_speed_mult",
+     "layer": "mult",
+     "value": 0.7
+    }
+   ],
+   "hooks": {}
+  },
+  "poings_dabord": {
+   "label": "Poings d'abord",
+   "desc": "Attaques 35 % plus rapides, compétence bien plus lente à revenir.",
+   "weight": 8,
+   "threat": 0,
+   "scope": "players",
+   "incompatible": [
+    "grimoire_ouvert"
+   ],
+   "modifiers": [
+    {
+     "stat": "attack_speed_mult",
+     "layer": "mult",
+     "value": 1.35
+    },
+    {
+     "stat": "skill_cooldown_mult",
+     "layer": "mult",
+     "value": 1.7
+    }
+   ],
+   "hooks": {}
+  },
+  "souffle_court": {
+   "label": "Souffle court",
+   "desc": "Un tiers de PV en moins ; chaque élimination te soigne de 3 %.",
+   "weight": 8,
+   "threat": 1,
+   "scope": "players",
+   "incompatible": [
+    "sang_chaud"
+   ],
+   "pese_sur": [
+    "peau"
+   ],
+   "modifiers": [
+    {
+     "stat": "max_health",
+     "layer": "mult",
+     "value": 0.67
+    }
+   ],
+   "hooks": {
+    "on_kill_heal_pct": 0.03
+   }
+  },
+  "porte_unique": {
+   "label": "Une seule porte",
+   "desc": "Tout arrive par la même porte, en groupes plus gros.",
+   "weight": 8,
+   "threat": 0,
+   "scope": "enemies",
+   "incompatible": [],
+   "modifiers": [],
+   "hooks": {
+    "wave_gates": 1,
+    "wave_group_add": 2
+   }
+  },
+  "tetes_couronnees": {
+   "label": "Têtes couronnées",
+   "desc": "Les Élites arrivent dès la vague 2, et bien plus souvent.",
+   "weight": 7,
+   "threat": 1,
+   "scope": "enemies",
+   "incompatible": [],
+   "pese_sur": [
+    "elites"
+   ],
+   "modifiers": [],
+   "hooks": {
+    "elite_add": 0.5,
+    "elite_from_wave": 2
+   }
+  },
+  "main_forcee": {
+   "label": "Main forcée",
+   "desc": "Une seule carte par niveau, sans choix. Elle est toujours Super rare ou mieux.",
+   "weight": 8,
+   "threat": 0,
+   "scope": "players",
+   "incompatible": [],
+   "pese_sur": [
+    "cartes"
+   ],
+   "modifiers": [],
+   "hooks": {
+    "offer_choices": 1,
+    "offer_min_rarity": 2
+   }
+  },
+  "murs_minces": {
+   "label": "Murs minces",
+   "desc": "Une Faille s'ouvre une pause sur deux. Tu entres ou tu passes ton chemin.",
+   "weight": 8,
+   "threat": 1,
+   "scope": "both",
+   "incompatible": [],
+   "pese_sur": [],
+   "modifiers": [],
+   "hooks": {
+    "rift_chance": 1,
+    "rift_max": 10
+   }
+  },
+  "t_sans_repit": {
+   "label": "Sans répit",
+   "desc": "Pauses entre les vagues divisées par deux.",
+   "weight": 0,
+   "threat": 1,
+   "scope": "enemies",
+   "incompatible": [],
+   "pese_sur": [
+    "repit"
+   ],
+   "modifiers": [],
+   "hooks": {
+    "wave_break_mult": 0.5
+   },
+   "epreuve": 1
+  },
+  "t_paires": {
+   "label": "Jamais seul",
+   "desc": "Chaque Élite arrive avec un second, d'un autre type et d'un autre pouvoir.",
+   "weight": 0,
+   "threat": 1,
+   "scope": "enemies",
+   "incompatible": [],
+   "pese_sur": [
+    "elites"
+   ],
+   "modifiers": [],
+   "hooks": {
+    "elite_pairs": 1
+   },
+   "epreuve": 1
+  },
+  "t_releve": {
+   "label": "La relève",
+   "desc": "Un ennemi abattu sur quatre est remplacé là où il est tombé.",
+   "weight": 0,
+   "threat": 1,
+   "scope": "enemies",
+   "incompatible": [],
+   "pese_sur": [
+    "nombre"
+   ],
+   "modifiers": [],
+   "hooks": {
+    "relay_every": 4,
+    "enemy_xp_mult": 0.8
+   },
+   "epreuve": 1
+  },
+  "t_garde": {
+   "label": "Garde rapprochée",
+   "desc": "Deux Élites escortent chaque boss, et il en rappelle un à chaque phase.",
+   "weight": 0,
+   "threat": 1,
+   "scope": "enemies",
+   "incompatible": [],
+   "pese_sur": [
+    "boss"
+   ],
+   "modifiers": [],
+   "hooks": {
+    "boss_guard": 2,
+    "boss_guard_phase": 1,
+    "boss_guard_side_m": 4
+   },
+   "epreuve": 1
+  },
+  "t_derniers_mots": {
+   "label": "Derniers mots",
+   "desc": "Un ennemi abattu sur trois saute là où il tombe. Frappe, puis recule.",
+   "weight": 0,
+   "threat": 2,
+   "scope": "enemies",
+   "incompatible": [],
+   "pese_sur": [
+    "depouilles"
+   ],
+   "modifiers": [],
+   "hooks": {
+    "last_word_every": 3
+   },
+   "epreuve": 2
+  },
+  "t_face_cachee": {
+   "label": "Face cachée",
+   "desc": "Une seule carte se montre. Des autres, tu ne vois que la rareté.",
+   "weight": 0,
+   "threat": 2,
+   "scope": "players",
+   "incompatible": [],
+   "pese_sur": [
+    "cartes"
+   ],
+   "modifiers": [],
+   "hooks": {
+    "offer_face_down": 1
+   },
+   "epreuve": 2
+  },
+  "t_lecons": {
+   "label": "Bons élèves",
+   "desc": "Dès la vague 1, tes ennemis connaissent leur deuxième attaque.",
+   "weight": 0,
+   "threat": 2,
+   "scope": "enemies",
+   "incompatible": [],
+   "pese_sur": [
+    "attaques"
+   ],
+   "modifiers": [],
+   "hooks": {
+    "early_lessons": 1
+   },
+   "epreuve": 2
+  },
+  "t_derniere_chance": {
+   "label": "Dernière chance",
+   "desc": "Aucune vie de réserve.",
+   "desc_coop": "À terre, plus de retour tout seul : il faut qu'un allié te relève.",
+   "weight": 0,
+   "threat": 2,
+   "scope": "players",
+   "incompatible": [],
+   "pese_sur": [
+    "vies"
+   ],
+   "modifiers": [],
+   "hooks": {
+    "no_lives": 1
+   },
+   "epreuve": 2
+  },
+  "sang_chaud": {
+   "desc": "Chaque élimination te soigne de 2 % ; dégâts subis ×1,5.",
+   "pese_sur": [
+    "peau"
+   ]
+  },
+  "cadence_folle": {
+   "pese_sur": [
+    "cadence"
+   ]
+  },
+  "double_boss": {
+   "pese_sur": [
+    "boss"
+   ]
+  }
+ }
+}

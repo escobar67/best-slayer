@@ -125,6 +125,7 @@ void UBSCoreWorldLink::Sample()
 	}
 	Last.Seed = Match->Seed;
 	Last.Duration = State.Clock();
+	Last.Pace = Match->GetRun().GetSlowestPace();
 	Last.Kills = State.GetKills();
 	Last.DamageDealt = State.GetDamageDealt();
 	Last.Wave = Stats.Wave;
@@ -139,11 +140,18 @@ void UBSCoreWorldLink::Sample()
 		Last.Level = Player->Level;
 		Last.GoldEarned = Player->Wallet.Earned(TEXT("gold"));
 		Last.Mutators.clear();
+		Last.Tried = "arene:" + BSSaveJson::ToUtf8(Match->GetRun().GetChoice().Map);
+		for (const FBSItemDef& Card : Player->Picked) { Last.Tried += ",carte:" + BSSaveJson::ToUtf8(Card.Id); }
 		for (const FBSMutatorDef& Def : Run->Mutators().Active())
 		{
 			Last.Mutators.push_back(BSSaveJson::ToUtf8(Def.Id));
+			Last.Tried += ",mutateur:" + Last.Mutators.back();
 		}
+		Last.Stamps = Run->Mutators().Stamps();
 	}
+	Last.Killer = BSSaveJson::ToUtf8(Match->GetStriker());
+	Last.Bosses.clear();
+	for (const FString& Id : Match->GetFallenBosses()) { Last.Bosses += (Last.Bosses.empty() ? "" : ",") + BSSaveJson::ToUtf8(Id); }
 	bWon = Match->IsVictory();
 	const UBSNetSubsystem* Net = OnlineId.IsEmpty() ? nullptr : UBSNetSubsystem::Of(this);
 	FBSNetRun Mine;

@@ -4,6 +4,7 @@ Private/Hero/Common/BSFlatJson.cpp
 Private/UI/BSHudModels.cpp
 Private/Vfx/BSVfxTypes.cpp
 Private/Vfx/BSVfxSim.cpp
+Private/Vfx/BSBrokenGround.cpp
 Private/Vfx/BSVfxConfig.cpp
 Private/Vfx/BSVfxDanger.cpp
 Private/Vfx/BSVfxRecipes.cpp
@@ -11,3 +12,4 @@ Private/Vfx/BSDemainFx.cpp
 Private/Vfx/BSVfxFeedback.cpp
 Private/Items/BSItemCueFx.cpp
 Private/Tests/BSVfxTest.cpp
+Private/Tests/BSVfxRankTest.cpp

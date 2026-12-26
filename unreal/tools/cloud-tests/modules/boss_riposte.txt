@@ -1,0 +1,5 @@
+# Ripostes au contact, difficulté et boss finaux (BestSlayer.BossRiposte.*), sur les données du jeu ET les réglages Unreal.
+# Fixture : modules/boss_riposte.fixture.sh (bosses.json seul = avant ; avec Data/reglages = après).
+Private/Bosses/BSBossLogic.cpp
+Private/Bosses/BSBossRiposte.cpp
+Private/Tests/BSBossRiposteTest.cpp

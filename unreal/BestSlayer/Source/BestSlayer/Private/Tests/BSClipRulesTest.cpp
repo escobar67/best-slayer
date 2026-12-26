@@ -41,6 +41,29 @@ BS_TEST(FBSClipRulesEnemyTest, "BestSlayer.Presentation.EnemyClipFollowsPhase")
 	BS_PASS;
 }
 
+BS_TEST(FBSClipRulesAdvanceTest, "BestSlayer.Presentation.ArretSurCoupNeRembobinePas")
+{
+	// Ultime du Fantassin : clip de 0,5 s, geste écrit jusqu'à 0,92 s
+	float Time = 0.f, Over = 0.f;
+	for (int32 I = 0; I < 42; ++I) { BSClipRules::Advance(Time, Over, 1.f / 60.f, 0.5f, false); }
+	BS_NEAR("clip à sa dernière image", Time, 0.5f, 1e-4);
+	BS_NEAR("le geste continue", Time + Over, 0.7f, 1e-3);
+	for (int32 I = 0; I < 5; ++I) { BSClipRules::Advance(Time, Over, 0.f, 0.5f, false); }
+	BS_NEAR("arrêt sur coup d'un coéquipier : rien ne recule", Time + Over, 0.7f, 1e-3);
+	BSClipRules::Advance(Time, Over, 1.f / 60.f, 0.5f, false);
+	BS_NEAR("il repart de là", Time + Over, 0.7f + 1.f / 60.f, 1e-3);
+	Time = 0.1f;
+	Over = 0.f;
+	BSClipRules::Advance(Time, Over, 0.f, 0.5f, false);
+	BS_NEAR("arrêt avant la fin : le clip attend", Time, 0.1f, 1e-6);
+	BS_NEAR("et rien ne déborde", Over, 0.f, 1e-6);
+	Time = 0.45f;
+	BSClipRules::Advance(Time, Over, 0.1f, 0.5f, true);
+	BS_NEAR("un cycle reprend au début", Time, 0.05f, 1e-4);
+	BS_NEAR("un cycle ne déborde pas", Over, 0.f, 1e-6);
+	BS_PASS;
+}
+
 BS_TEST(FBSClipRulesBossTest, "BestSlayer.Presentation.BossClipFollowsState")
 {
 	using namespace BSClipRules;

@@ -10,8 +10,13 @@
 #include <vector>
 #include "hlsl.h"
 #include "BSVfxTestData.h"
+#include "Enemies/BSEnemyFx.h"
+#include "Enemies/BSEnemySpecialBrains.h"
+#include "Enemies/BSLateAttack.h"
+#include "Vfx/BSVfxDanger.h"
 #include "Vfx/BSAaaAir.h"
 #include "Vfx/BSAaaExtra.h"
+#include "Vfx/BSDemainFx.h"
 #include "Vfx/BSAaaHero.h"
 #include "Vfx/BSAaaHit.h"
 #include "Vfx/BSAaaLaser.h"
@@ -43,6 +48,70 @@ namespace
 	std::vector<FBSVfxLight> Lights;
 	struct FTex { int Size = 0; std::vector<unsigned char> Data; };
 	std::vector<FTex> Sheets;
+
+	/** Vraie arène en fond (BS_FOND, écrit par arena/foule/foule.py > backdrop) : la mêlée se juge avec ses 30 ennemis. */
+	struct FBack
+	{
+		int Head[3] = {};
+		float Cam[12] = {};                         // œil, sens du regard, pieds du héros, sens du héros
+		std::vector<float> Foes;                    // pieds (cm), puis 1 pour un Élite
+		std::vector<float> Pixels;                  // rouge, vert, bleu, profondeur, sol libre
+		FVector At(int I) const { return FVector(Cam[I], Cam[I + 1], Cam[I + 2]); }
+		bool Load(const char* Path)
+		{
+			FILE* F = std::fopen(Path, "rb");
+			if (!F) { return false; }
+			bool bOk = std::fread(Head, 4, 3, F) == 3 && Head[0] == W && Head[1] == H && std::fread(Cam, 4, 12, F) == 12;
+			if (bOk)
+			{
+				Foes.resize(Head[2] * 4);
+				Pixels.resize(W * H * 5);
+				bOk = std::fread(Foes.data(), 4, Foes.size(), F) == Foes.size() && std::fread(Pixels.data(), 4, Pixels.size(), F) == Pixels.size();
+			}
+			std::fclose(F);
+			return bOk;
+		}
+	};
+	FBack Back;
+	Px SlabTint{1, 1, 1}; // lumière du lieu : son sol à l'écran, rapporté à la pierre des dalles
+	float SlabSun = 1.f; // soleil du lieu sur la pierre levée
+	bool bBack = false;
+
+	/** Hauteur du sol du fond, par cases de 50 cm, relue dans sa profondeur ; sans fond : 0. */
+	std::map<std::pair<int, int>, std::pair<float, int>> Heights;
+	Px FloorTone{};
+	float FloorMid = 0.f;
+	float FloorAt(const FVector& P)
+	{
+		const auto It = Heights.find({(int)std::floor(P.X / 50), (int)std::floor(P.Y / 50)});
+		return It != Heights.end() ? It->second.first / It->second.second : FloorMid;
+	}
+	void ReadFloor()
+	{
+		std::vector<float> All;
+		std::vector<Px> Tones;
+		const FBSAaaView Eye = FBSAaaView::LookAt(Back.At(0), Back.At(0) + Back.At(3) * 100.0);
+		const float Wide = (W * 0.5f) / std::tan(51.f * Pi / 180.f);
+		for (int Y = 0; Y < H; ++Y)
+		{
+			for (int X = 0; X < W; ++X)
+			{
+				const float* Q = &Back.Pixels[(Y * W + X) * 5];
+				if (Q[4] < 0.5f || Q[3] > 4000.f) { continue; }
+				const FVector P = Eye.At + (Eye.Fwd + Eye.Right * ((X + 0.5 - W * 0.5) / Wide) - Eye.Up * ((Y + 0.5 - H * 0.5) / Wide)) * Q[3];
+				auto& Cell = Heights[{(int)std::floor(P.X / 50), (int)std::floor(P.Y / 50)}];
+				Cell.first += (float)P.Z; Cell.second += 1;
+				All.push_back((float)P.Z);
+				if (Q[3] < 1500.f) { Tones.push_back({Q[0], Q[1], Q[2]}); }
+			}
+		}
+		if (All.empty()) { return; }
+		std::nth_element(All.begin(), All.begin() + All.size() / 2, All.end());
+		FloorMid = All[All.size() / 2];
+		std::nth_element(Tones.begin(), Tones.begin() + Tones.size() / 2, Tones.end(), [](const Px& A, const Px& B) { return A.G < B.G; });
+		FloorTone = Tones[Tones.size() / 2];
+		std::printf("sol du fond : médiane %.1f cm\n", FloorMid);
+	}
 
 	/** Sommet : couleur, puis huit valeurs libres. */
 	struct V { FVector P; float A[12] = {}; };
@@ -97,11 +166,10 @@ namespace
 		}
 	}
 
-	Px Lit(const FVector& P, const FVector& N, Px Base)
+	/** Ce que les lampes des effets ajoutent à une surface. */
+	Px Lamps(const FVector& P, const FVector& N, Px Base)
 	{
-		const FVector Sun = FVector(-0.35, -0.5, 0.8).GetSafeNormal();
-		const float K = 0.35f + 0.9f * Sat((float)FVector::DotProduct(N, Sun));
-		Px O = Base * K;
+		Px O{};
 		for (const FBSVfxLight& L : Lights)
 		{
 			const FVector To = L.At - P;
@@ -111,6 +179,11 @@ namespace
 			O = O + Px{Base.R * L.Color.R * Fall, Base.G * L.Color.G * Fall, Base.B * L.Color.B * Fall};
 		}
 		return O;
+	}
+	Px Lit(const FVector& P, const FVector& N, Px Base)
+	{
+		const FVector Sun = FVector(-0.35, -0.5, 0.8).GetSafeNormal();
+		return Base * (0.35f + 0.9f * Sat((float)FVector::DotProduct(N, Sun))) + Lamps(P, N, Base);
 	}
 	const FShade LitShade = [](const float* A, const FVector& P, const FVector& N, float, float, Px) { return Lit(P, N, Px{A[0], A[1], A[2]}); };
 
@@ -180,8 +253,18 @@ namespace
 	float Fbm(float X, float Y) { return 0.65f * Value(X, Y) + 0.35f * Value(X * 2.3f + 5.1f, Y * 2.3f + 1.7f); }
 	float Smooth(float A, float B, float X) { const float T = Sat((X - A) / (B - A)); return T * T * (3 - 2 * T); }
 
+	/** Mode : 0 volumes, 1 poussière, 2 lumière, 3 pierre brisée (M_VfxSlab). */
 	void DrawMesh(const FBSVfxMesh& M, int Mode)
 	{
+		const FShade Slab = [](const float* A, const FVector& P, const FVector& N, float, float, Px)
+		{
+			// Le matériau relit la couleur en 8 bits, en racine carrée
+			const auto Code = [&](int I) { return std::floor(std::sqrt(Sat(A[I])) * 255.f + 0.5f) / 255.f; };
+			const Hlsl::float3 C(Code(0), Code(1), Code(2));
+			const Hlsl::float2 UV(A[4], A[5]);
+			const Px L = Lit(P, N, Of(Hlsl::SLAB_BASE(C, A[3], UV))) * SlabSun;
+			return Px{L.R * SlabTint.R, L.G * SlabTint.G, L.B * SlabTint.B} + Of(Hlsl::SLAB_GLOW(C, A[3], UV, 5.5f));
+		};
 		const FShade Glow = [](const float* A, const FVector&, const FVector&, float, float Gap, Px Back)
 		{
 			float K = 1;
@@ -210,7 +293,7 @@ namespace
 				T[K].A[0] = C.R; T[K].A[1] = C.G; T[K].A[2] = C.B; T[K].A[3] = C.A;
 				T[K].A[4] = (float)M.UVs[J].X; T[K].A[5] = (float)M.UVs[J].Y;
 			}
-			Tri(T[0], T[1], T[2], Mode == 0, Mode == 0 ? LitShade : Mode == 1 ? Dust : Glow);
+			Tri(T[0], T[1], T[2], Mode == 0 || Mode == 3, Mode == 0 ? LitShade : Mode == 3 ? Slab : Mode == 1 ? Dust : Glow);
 		}
 	}
 
@@ -259,13 +342,23 @@ namespace
 		std::function<void()> Actors;
 		bool bHero = true, bLens = false, bBeam = false, bTeams = false;
 		bool bPale = false;  // sol bleuté clair, le pire cas pour une zone bleue
+		bool bSoot = true;   // les pièges de l'arène n'ont pas de décalque
 		float Day = 0.f; // arène au soleil : zones au profil du jour
 		float FogK = 1.f; // contour sous la Brume
 		FLinearColor HeroColor;
 	};
 
+	const FBSVfxConfig* Fx = nullptr;
+	/** Pierre du lieu (vfx.json > broken_ground) ; BS_LIEU : fonderie, cour_nuit, cour_jour ou radome. */
+	FBSGroundStone StoneOf(const FScene& S)
+	{
+		const char* Place = std::getenv("BS_LIEU");
+		return Fx->GroundStone(Place ? Place : S.Day > 0.f ? "cour_jour" : "fonderie");
+	}
+
 	void Render(FScene& S, const char* Path)
 	{
+		if (const char* Place = std::getenv("BS_LIEU"); Place && std::string(Place) == "cour_jour") { S.Day = 1.f; }
 		Img.assign(W * H, Px{});
 		Depth.assign(W * H, 1.0e6f);
 		Own.assign(W * H, 1.0e9f);
@@ -284,18 +377,28 @@ namespace
 			{
 				const FVector Ray = View.Fwd + View.Right * ((X + 0.5 - W * 0.5) / Focal) - View.Up * ((Y + 0.5 - H * 0.5) / Focal);
 				Px& O = Img[Y * W + X];
-				const float Far = Ray.Z < -0.001 ? (float)(-View.At.Z / Ray.Z) : 1.0e6f;
+				const float* Real = bBack ? &Back.Pixels[(Y * W + X) * 5] : nullptr;
+				const float Far = Real ? Real[3] : Ray.Z < -0.001 ? (float)(-View.At.Z / Ray.Z) : 1.0e6f;
 				const FVector P = View.At + Ray * Far;
 				const Px Fog{0.012f, 0.014f, 0.020f};
+				if (Real && (Real[4] < 0.5f || Far > 6000.f))
+				{
+					// Décor et corps déjà éclairés par leur arène : les lampes des effets s'y ajoutent
+					O = Px{Real[0], Real[1], Real[2]};
+					Depth[Y * W + X] = Far;
+					if (Far < 6000.f) { O = O + Lamps(P, View.Fwd * -1.0, O); }
+					continue;
+				}
 				if (Far > 6000.f) { O = Fog; continue; }
 				Depth[Y * W + X] = Far;
 				const float Tx = (float)P.X / 200.f, Ty = (float)P.Y / 200.f;
 				const float Joint = std::min({Tx - std::floor(Tx), Ty - std::floor(Ty), 1 - Tx + std::floor(Tx), 1 - Ty + std::floor(Ty)});
 				const float Tone = (0.05f + 0.022f * Rnd(std::floor(Tx), std::floor(Ty)) + 0.02f * (Fbm((float)P.X * 0.03f, (float)P.Y * 0.03f) - 0.5f)) * (Joint < 0.012f ? 0.45f : 1.f);
 				Px Base{Tone, Tone * 0.97f, Tone * 0.95f};
+				if (Real) { Base = Px{Real[0], Real[1], Real[2]}; }
 				if (S.Day > 0.f) { Base = S.bPale ? Px{Tone * 1.9f, Tone * 2.5f, Tone * 3.5f} : Px{Tone * SunFloor, Tone * SunFloor, Tone * SunFloor * 1.03f}; }
 				Px Em{};
-				for (const FBSAaaZoneMark& Z : S.Zones)
+				for (const FBSAaaZoneMark& Z : S.bSoot ? S.Zones : std::vector<FBSAaaZoneMark>())
 				{
 					const FVector D = P - Z.Center, Side(-Z.Dir.Y, Z.Dir.X, 0);
 					const float Pad = BSAaaZone::PadCm;
@@ -309,17 +412,40 @@ namespace
 					Base = Mix(Base, Of(Hlsl::ZONE_PAINT(F3(Z.Color), S.Day)), Op);
 					Em = Em * (1 - Op) + Light * Op;
 				}
+				if (Real) { O = Base + Lamps(P, FVector(0, 0, 1), Base) + Em; continue; }
 				O = Mix(Lit(P, FVector(0, 0, 1), Base) * (1.f + 0.8f * S.Day) + Em, Fog, Smooth(1800.f, 6000.f, Far));
 			}
 		}
 		if (S.bHero) { Body(FVector(0, 0, 0), HeroShape, FLinearColor(0.10f, 0.11f, 0.13f), {}, &Own); }
 		if (S.Actors) { S.Actors(); }
-		FBSVfxMesh Glow, Dust, Solid;
+		FBSVfxMesh Glow, Dust, Solid, Slabs;
+		Glow.Stone = &Slabs;
+		BSBrokenGround::UseStone(StoneOf(S));
+		BSBrokenGround::UseCalm(std::getenv("BS_CALME") != nullptr);
+		// La foule a déjà vécu quelques images : son partage est réglé
+		FBSGroundCrowd Crowd;
+		BSBrokenGround::UseCrowd(&Crowd);
+		for (int I = 0; I < 40; ++I)
+		{
+			Crowd.Open(bBack ? Back.At(6) : FVector::ZeroVector);
+			FBSVfxMesh Lost;
+			if (I < 39) { for (const FBSAaaZoneMark& Z : S.Zones) { BSAaaZone::Break(Z, TimeS, nullptr, View.At, 4.f, Lost); } }
+		}
 		S.Sim.Build(View.At, Glow, Dust, Solid);
-		for (const FBSAaaZoneMark& Z : S.Zones) { BSAaaZone::Curtain(Z, TimeS, Glow); }
+		SlabSun = S.Day > 0.f ? 1.8f : 1.f;
+		if (bBack)
+		{
+			const FLinearColor Q = StoneOf(S).Stone;
+			SlabSun = 1.f;
+			SlabTint = Px{FloorTone.R / (Q.R * 0.98f), FloorTone.G / (Q.G * 0.98f), FloorTone.B / (Q.B * 0.98f)};
+		}
+		for (const FBSAaaZoneMark& Z : S.Zones) { BSAaaZone::Break(Z, TimeS, FloorAt, View.At, 4.f, Glow); }
 		S.Laser.Build(View, 4.f, Glow);
 		if (S.Extra) { S.Extra(Glow, Solid); }
+		BSBrokenGround::UseCrowd(nullptr);
+		if (std::getenv("BS_COMPTE")) { std::printf("  dalles : %d sommets\n", Slabs.Vertices.Num()); }
 		DrawMesh(Solid, 0);
+		DrawMesh(Slabs, 3);
 		// Onde d'air : elle relit l'image derrière elle
 		FBSAaaQuads Air;
 		S.Air.Build(View, Air);
@@ -474,6 +600,12 @@ int main(int Argc, char** Argv)
 		else { std::printf("planche %s absente\n", *Sheet.Name); return 1; }
 		Sheets.push_back(T);
 	}
+	if (const char* Path = std::getenv("BS_FOND"))
+	{
+		bBack = Back.Load(Path);
+		if (!bBack) { std::printf("fond %s illisible, ou pas en %d x %d\n", Path, W, H); return 1; }
+		ReadFloor();
+	}
 	const FLinearColor Green(0.2f, 1.f, 0.05f), Red(0.9f, 0.1f, 0.05f), Violet(0.42f, 0.13f, 1.f), Teal(0.05f, 0.9f, 0.7f), Steel(0.10f, 0.10f, 0.11f), Flesh(0.13f, 0.09f, 0.07f), Toadskin(0.07f, 0.10f, 0.05f);
 	const FVector Fw(1, 0, 0), Up(0, 0, 1), O(0, 0, 0);
 	const float Dt = 1.f / 60.f;
@@ -493,6 +625,15 @@ int main(int Argc, char** Argv)
 		Z.Shape = Shape; Z.Center = At; Z.HalfAlong = Along; Z.HalfAcross = Across; Z.InnerCm = Inner; Z.Color = Color; Z.Progress = Progress; Z.Release = Release; Z.Seed = Seed;
 		return Z;
 	};
+	// Mêlée dans la vraie arène : l'œil du fond, et ce qu'un ultime doit laisser voir
+	const auto Watch = [&](FScene& S)
+	{
+		View = FBSAaaView::LookAt(Back.At(0), Back.At(0) + Back.At(3) * 100.0);
+		S.bHero = false;
+		S.Sim.Sight.Eye = View.At;
+		S.Sim.Sight.Points.Reset();
+		for (int I = 0; I + 3 < (int)Back.Foes.size(); I += 4) { S.Sim.Sight.Points.Add(FVector(Back.Foes[I], Back.Foes[I + 1], Back.Foes[I + 2] + 100)); }
+	};
 	// Une zone vit 0,9 s puis se consume, comme en jeu
 	const auto Life = [&](FScene& S, float T, int Shape, const FVector& At, float Along, float Across, float Inner, const FLinearColor& Color, int Seed)
 	{
@@ -500,11 +641,57 @@ int main(int Argc, char** Argv)
 		if (T < .9f) { S.Zones.push_back(Zone(Shape, At, Along, Across, Inner, Color, T / .9f, 0, Seed)); }
 		else if (T < .9f + BSAaaZone::ReleaseS) { S.Zones.push_back(Zone(Shape, At, Along, Across, Inner, Color, 1.f, (T - .9f) / BSAaaZone::ReleaseS + .001f, Seed)); }
 	};
+	// Pièges de l'arène (Data/arena_mue.json) : couleur, places et tailles du jeu ; K : 0 repos, jusqu'à 1 annonce, puis 1 + secondes depuis le coup
+	const char* ChalkHex = std::getenv("BS_CRAIE");
+	const FLinearColor Chalk = BSVfxMath::HexToLinear(FString(ChalkHex ? ChalkHex : "#D8C4A0"), Red);
+	const float TrapRest = std::getenv("BS_REPOS") ? (float)std::atof(std::getenv("BS_REPOS")) : .65f;
+	const float TrapGlow = std::getenv("BS_CHALEUR") ? (float)std::atof(std::getenv("BS_CHALEUR")) : .72f;
+	const auto TrapAt = [&](double OutM, double SideM) { return Back.At(6) + Back.At(9) * (OutM * 100.0) + BSVfxMath::Yaw(Back.At(9), 90.f) * (SideM * 100.0); };
+	const auto Traps = [&](FScene& S, float K)
+	{
+		S.Zones.clear();
+		S.bSoot = false;
+		if (const char* Mode = std::getenv("BS_DALTONIEN")) { BSVfxDanger::Set(FBSDangerPalette(), static_cast<EBSColorblindMode>(std::atoi(Mode))); }
+		const auto Put = [&](FBSAaaZoneMark Z, bool bHolds, float Level)
+		{
+			Z.Share = Level <= 0.f ? TrapRest : FMath::Lerp(TrapRest, 1.f, FMath::Clamp(Level * 5.f, 0.f, 1.f));
+			Z.bDormant = Level <= 0.f;
+			Z.Glow = TrapGlow;
+			Z.Progress = FMath::Clamp(Level, 0.f, 1.f);
+			Z.bPersistent = bHolds && Level >= 1.f;
+			Z.bBoil = Z.RimColor.A > 0.f;
+			Z.Flash = bHolds ? 0.f : 1.f;
+			S.Zones.push_back(Z);
+		};
+		FBSAaaZoneMark Hammer = Zone(0, TrapAt(6.23, -1.02), 240, 240, 0, Chalk, 0, 0, 17);
+		if (K <= 1.f || K >= 2.f) { Put(Hammer, false, K >= 2.f ? 0.f : K); }
+		else if (K - 1.f < BSAaaZone::ReleaseS) { Hammer.Release = (K - 1.f) / BSAaaZone::ReleaseS + .001f; Put(Hammer, false, 1.f); }
+		FBSAaaZoneMark Pit = Zone(0, TrapAt(5.6, 4.3), 250, 250, 0, BSVfxRecipes::ZoneKindOf(C, TEXT("poison")).Color * .6f, 0, 0, 57);
+		if (K > 0.f) { Pit.RimColor = Chalk; }
+		else { Pit.Color = Chalk; }
+		Put(Pit, true, K);
+		const FVector Posts[3] = {TrapAt(11.5, -6.5), TrapAt(12.5, 7.3), TrapAt(24, 1)};
+		for (int I = 0; I < 3; ++I)
+		{
+			const FVector A = Posts[I], B = Posts[(I + 1) % 3];
+			FBSAaaZoneMark Z = Zone(3, (A + B) * .5, float((B - A).Size() * .5) + 95.f, 95, 0, Chalk, 0, 0, 97 + I);
+			Z.Dir = (B - A).GetSafeNormal();
+			Put(Z, true, I == 0 ? K : 0.f);
+		}
+	};
+	// K : 0 à 1, l'annonce ; au-delà, la foudre passe. Tenue image par image, comme en jeu
+	const auto Volts = [&](FScene& S, float T, float K)
+	{
+		const FVector Up(0, 0, 246);
+		const bool bLive = K > 1.f;
+		BSVfxRecipes::TrapArc(S.Sim, C, TrapAt(11.5, -6.5) + Up, TrapAt(12.5, 7.3) + Up, BSVfxRecipes::ZoneKindOf(C, TEXT("foudre")).Color, K, bLive,
+			bLive && !std::getenv("BS_CALME") ? (int)(T / .085f) : 1);
+	};
 	FBSVfxSheet Slam;
 	Slam.Take(Feedback, TEXT("wall_slam"), TEXT("wall_slam"));
 	FBSAaaFlash Flash;
 	FBSAaaSquash Squash;
-	const FVector Foe(230, 0, 0);
+	const FVector Foe(230, 0, 0), HitPoint = Foe + FVector(-40, 0, 115);
 	// Corps touché : liseré du matériau et écrasement
 	const auto Dummy = [&](FScene& S, const FVector& At, const FProfile& Shape, const FLinearColor& Tone, float Idle)
 	{
@@ -516,8 +703,9 @@ int main(int Argc, char** Argv)
 			const float Level = Flash.IsAlive() ? Flash.Now() : 0.f;
 			const bool bHit = Level * Flash.Strength > Idle;
 			const FLinearColor Ink = bHit ? Flash.Color() : FLinearColor(0.75f, 0.85f, 1.f);
-			Body(At, Now, Tone, [=, &HitCfg](const FVector&, float Facing)
-				{ return Of(Hlsl::RIM_LOOK(F3(Ink), Facing, std::max(Level * Flash.Strength, Idle), bHit ? Level * Flash.Emission : 0.f, bHit ? HitCfg.Sharpness : 3.2f)); });
+			Body(At, Now, Tone, [=, &HitCfg](const FVector& P, float Facing)
+				{ return Of(Hlsl::RIM_LOOK(F3(Ink), Facing, F3(P), F3(HitPoint), F3(FVector(-1, 0, 0)), std::max(Level * Flash.Strength, Idle),
+					bHit ? Level * Flash.Emission : 0.f, bHit ? HitCfg.Sharpness : 3.2f, bHit ? HitCfg.ReachOf(180.f) : 0.f, HitCfg.FarOf(Level * Flash.Strength, Idle))); });
 		};
 	};
 	const auto Struck = [&](const char* Effect, bool bCrit, bool bBig, const FProfile& Shape, const FLinearColor& Tone, BSAaaRecipes::EMatter Matter, BSAaaRecipes::EWeight Weight)
@@ -547,6 +735,18 @@ int main(int Argc, char** Argv)
 		if (T < .1f) { return; }
 		const FLinearColor Colors[5] = {Red, FLinearColor(1.f, .35f, .04f), Green, FLinearColor(.12f, .45f, 1.f), Violet};
 		for (int I = 0; I < 5; ++I) { S.Zones.push_back(Zone(0, FVector(1000, (I - 2) * 540, 0), 250, 250, 0, Colors[I], T, 0, 37 + I * 211)); }
+	};
+	const auto Remains = [&](FScene& S, float T, const std::vector<const char*>& Ids)
+	{
+		if (T > Dt * 1.01f) { return; }
+		for (int I = 0; I < (int)Ids.size(); ++I)
+		{
+			const FVector At = Back.At(6) + Back.At(9) * 430.0 + BSVfxMath::Yaw(Back.At(9), 90.f) * (-330.0 + 165.0 * I) + FVector(0, 0, 95);
+			const FString Id = Ids[I];
+			const FBSVfxRemains* Of = C.RemainsOf(Id);
+			BSAaaRecipes::Death(S.Sim, C, BSAaaRecipes::MatterOf(Id), At, Id == TEXT("tank") ? 2.4f : 1.9f, Teal, 3 + I, Back.At(9), 1.f, Of);
+			S.Flip.Play(TEXT("death"), At, Up, BSAaaRecipes::DeathTone(BSAaaRecipes::MatterOf(Id), Teal, Of), 1.f, 1.05f);
+		}
 	};
 	const std::vector<FShot> Shots = {
 		{"zone_disque_rouge", {.3f, .72f, .88f, 1.f}, [&](FScene& S, float T) { Life(S, T, 0, FVector(350, 0, 0), 350, 350, 0, Red, 37); }},
@@ -676,8 +876,8 @@ int main(int Argc, char** Argv)
 			const float K = std::min(T / .9f, 1.f);
 			S.Zones.push_back(Zone(0, FVector(700, -60, 0), 260, 260, 0, Red, K, 0, 37)); S.Zones.push_back(Zone(0, FVector(480, 420, 0), 220, 220, 0, FLinearColor(1.f, .3f, .02f), K, 0, 41));
 			S.Zones.push_back(Zone(0, FVector(520, -420, 0), 220, 220, 0, FLinearColor(.1f, .45f, 1.f), K, 0, 43)); S.Zones.push_back(Zone(0, FVector(1050, 300, 0), 240, 240, 0, Green, K, 0, 47)); }},
-		{"mort_ennemi", {.04f, .12f, .25f, .45f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::Death(S.Sim, C, BSAaaRecipes::EMatter::Flesh, Foe + FVector(0, 0, 95), 1.9f, Teal, 3, FVector(.75, .65, 0)); S.Flip.Play(TEXT("death"), Foe + FVector(0, 0, 95), Up, BSAaaRecipes::DeathTone(BSAaaRecipes::EMatter::Flesh, Teal), 1.f, 1.05f); } }, HitEye, HitAim},
-		{"mort_elite", {.04f, .12f, .25f, .45f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::Death(S.Sim, C, BSAaaRecipes::EMatter::Flesh, Foe + FVector(0, 0, 95), 1.9f, Teal, 3, FVector(.75, .65, 0), 1.6f); S.Flip.Play(TEXT("death"), Foe + FVector(0, 0, 95), Up, BSAaaRecipes::DeathTone(BSAaaRecipes::EMatter::Flesh, Teal), 1.f, 1.05f * 1.6f); } }, HitEye, HitAim},
+		{"mort_ennemi", {.04f, .12f, .25f, .45f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::Death(S.Sim, C, BSAaaRecipes::EMatter::Flesh, Foe + FVector(0, 0, 95), 1.9f, Teal, 3, FVector(.75, .65, 0), 1.f, C.RemainsOf(TEXT("faucheur"))); S.Flip.Play(TEXT("death"), Foe + FVector(0, 0, 95), Up, BSAaaRecipes::DeathTone(BSAaaRecipes::EMatter::Flesh, Teal, C.RemainsOf(TEXT("faucheur"))), 1.f, 1.05f); } }, HitEye, HitAim},
+		{"mort_elite", {.04f, .12f, .25f, .45f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::Death(S.Sim, C, BSAaaRecipes::EMatter::Flesh, Foe + FVector(0, 0, 95), 1.9f, Teal, 3, FVector(.75, .65, 0), 1.6f, C.RemainsOf(TEXT("faucheur"))); S.Flip.Play(TEXT("death"), Foe + FVector(0, 0, 95), Up, BSAaaRecipes::DeathTone(BSAaaRecipes::EMatter::Flesh, Teal, C.RemainsOf(TEXT("faucheur"))), 1.f, 1.05f * 1.6f); } }, HitEye, HitAim},
 		{"explosion_petard", {.04f, .12f, .25f, .5f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { const FVector At(420, 0, 60); BSVfxRecipes::PetardExplosion(S.Sim, C, At, 0.f, 250.f); S.Flip.Play(TEXT("explosion"), At, Up, FlipCfg.ExplosionColor, 1.f, 250.f / FlipCfg.ExplosionRef); S.Air.Play(TEXT("petard"), At, 250.f, C.Stone); } }},
 		{"elements_feu_foudre_faille", {.03f, .08f, .16f, .3f}, [&](FScene& S, float T) {
 			S.Actors = [&] { Body(FVector(290, -230, 0), EnemyShape, Flesh); Body(FVector(290, 0, 0), EnemyShape, Flesh); Body(FVector(290, 230, 0), EnemyShape, Flesh); };
@@ -701,6 +901,17 @@ int main(int Argc, char** Argv)
 				S.Actors = [&, Elite] { Elite(); Body(FVector(300, -120, 0), {{0, 0}, {60, 2}, {70, 80}, {85, 150}, {60, 190}, {25, 195}, {28, 225}, {0, 235}}, Steel); };
 				BSAaaRecipes::ShieldBlock(S.Sim, C, FVector(205, -110, 120), FVector(-1, 0, 0)); } }},
 		{"esquive_lue", {.04f, .1f, .18f, .28f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::ReadDodge(S.Sim, C, Up * 110, Fw); } }},
+		{"rebond_premier_cran", {.03f, .1f, .18f, .28f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::Rebound(S.Sim, C, FVector(45, 25, 105), Fw, Teal, 1.f / 3.f, false); } }},
+		{"rebond_plein", {.03f, .1f, .18f, .28f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::Rebound(S.Sim, C, FVector(45, 25, 105), Fw, Teal, 1.f, false); } }},
+		{"rebond_arme_prete", {.3f, .6f, .9f, 1.2f}, [&, Drip = 0, Next = 0.f](FScene& S, float T) mutable {
+			if (T <= Dt * 1.01f) { Drip = 0; Next = 0.f; }
+			Next -= Dt;
+			if (Next <= 0.f) { Next = BSAaaRecipes::HotWeaponEveryS; BSAaaRecipes::HotWeapon(S.Sim, C, FVector(35, 25, 95), O, Teal, ++Drip); } }},
+		{"rebond_trempe", {.03f, .1f, .18f, .28f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::Rebound(S.Sim, C, FVector(45, 25, 105), Fw, Teal, 0.f, true); BSAaaRecipes::SwordArc(S.Sim, C, Up * 110, Fw, 340, 80, 1, -20, true, Teal); } }},
+		{"rebond_chaleur_perdue", {.05f, .15f, .3f, .5f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::CoolWeapon(S.Sim, C, FVector(35, 25, 95)); } }},
+		{"dash_essouffle", {.05f, .15f, .3f, .5f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::TiredRush(S.Sim, C, Up * 100, Fw); } }},
+		{"dash_de_nouveau_entier", {.05f, .12f, .2f, .28f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::RushReady(S.Sim, C, FVector(35, 25, 95), Fw, Teal); } }},
+		{"demain_echo_mur", {.05f, .12f, .2f, .3f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSVfxRecipes::DemainEchoRipe(S.Sim, C, O); } }},
 		{"objet_legendaire", {.08f, .25f, .5f, .8f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { BSAaaRecipes::ItemPickup(S.Sim, C, O, FLinearColor(1.f, .55f, .05f), 8.f, .9f, 14, 2.4f, 350.f, 34.f); } }},
 		{"montee_de_niveau", {.06f, .18f, .35f, .55f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { FBSAaaLevelUpLook Look; TArray<FString> Bad; Look.Load(Aaa, Bad); BSAaaRecipes::LevelUp(S.Sim, C, O, Look, FVector(-600, 0, 300)); S.Air.Play(TEXT("level_up"), O, 0.f, C.Stone); } }},
 		{"montee_trois_niveaux", {.06f, .18f, .35f, .55f}, [&](FScene& S, float T) { if (T <= Dt * 1.01f) { FBSAaaLevelUpLook Look; TArray<FString> Bad; Look.Load(Aaa, Bad); Look = Look.For(3, false); BSAaaRecipes::LevelUp(S.Sim, C, O, Look, FVector(-600, 0, 300)); S.Air.Play(TEXT("level_up"), O, 0.f, C.Stone); } }},
@@ -727,6 +938,217 @@ int main(int Argc, char** Argv)
 				Body(Guard, {{0, 0}, {3.5f, 1}, {4.5f, 60}, {3, 105}, {0, 120}}, FLinearColor(.25f, .27f, .3f), [&](const FVector& P, float Facing) {
 					const float Go = T * Aura.GlintSpeed; return Of(Hlsl::AURA_LOOK(F3(P - View.At), F3(Guard - View.At), F3(Axis), F3(Aura.Color), F3(Aura.Core), T, Facing, Aura.Speed, Aura.Density, Aura.Energy, Aura.Glint, Aura.GlintWidthCm,
 						Aura.Now(), 16.f, 120.f, std::max(Aura.MaskFromCm, 0.f), std::max(Aura.MaskToCm, 1.f), Aura.GlintFromCm + (Aura.GlintToCm - Aura.GlintFromCm) * (Go - std::floor(Go)))); }, &Own, Axis); }; }, FVector(-380, 70, 230), FVector(60, 0, 110)},
+		// Tout à la fois, dans la vraie arène (BS_FOND) : 30 ennemis, 3 Élites, la zone qui va frapper et l'ultime du Fantassin
+		{"melee_ultime", {.36f, .42f, .48f, .6f}, [&](FScene& S, float T) {
+			if (!bBack) { return; }
+			const FVector Hero = Back.At(6), Way = Back.At(9);
+			Watch(S);
+			FVector Hot = Hero + Way * 520.0;
+			for (int I = 0; I + 3 < (int)Back.Foes.size(); I += 4)
+			{
+				const FVector Foe(Back.Foes[I], Back.Foes[I + 1], 0);
+				if (Back.Foes[I + 3] > 0.5f && FVector::DotProduct(Foe - Hero, Way) > 350.0) { Hot = Foe + (Hero - Foe).GetSafeNormal() * 260.0; break; }
+			}
+			S.Zones.clear();
+			S.Zones.push_back(Zone(0, Hot, 240, 240, 0, Red, .62f + T * .4f, 0, 37));
+			S.Sim.SetDangers([Hot](const FVector& P) { return std::max((float)(P - Hot).Size() - 240.f, 0.f); });
+			if (T < .3f) { BSVfxRecipes::FantassinStormGather(S.Sim, C, Hero, 8, T / .3f); }
+			else if (T < .3f + Dt) { BSVfxRecipes::FantassinStormRelease(S.Sim, C, Hero + Up * 50, Hero, 8); }
+			if (T >= .3f) { for (int I = 0; I < 8; ++I) { const FVector D = BSVfxMath::Yaw(Way, 45.f * I);
+				BSVfxRecipes::FantassinBladeCross(S.Sim, C, Hero + Up * 110 + D * (80 + (T - .3f) * 1500), BSVfxRecipes::FantassinBladeAxis(C, D), BSVfxRecipes::FantassinBladeSpin(I, T), 1.f, .4f); } } },
+			FVector(-560, 60, 330), FVector(250, 0, 90), 51.f},
+		// Zones de danger dans un vrai lieu (BS_FOND, BS_LIEU) : de près, à 10 m, toutes les formes, puis sous la foule
+		{"lieu_zone_pres", {.2f, .6f, .84f, .97f}, [&](FScene& S, float T) { if (bBack) { Watch(S); Life(S, T, 0, Back.At(6) + Back.At(9) * 430.0, 350, 350, 0, Red, 37); } }},
+		{"lieu_zone_10m", {.2f, .6f, .84f, .97f}, [&](FScene& S, float T) { if (bBack) { Watch(S); Life(S, T, 0, Back.At(6) + Back.At(9) * 1000.0, 300, 300, 0, Red, 37); } }},
+		{"lieu_formes", {.2f, .55f, .84f, .97f}, [&](FScene& S, float T) {
+			if (!bBack) { return; }
+			const FVector Hero = Back.At(6), Way = Back.At(9), Side(-Way.Y, Way.X, 0);
+			Watch(S);
+			const float K = std::min(T / .9f, 1.f), Gone = T < .9f ? 0.f : (T - .9f) / BSAaaZone::ReleaseS + .001f;
+			S.Zones.clear();
+			S.Zones.push_back(Zone(2, Hero + Way * 900.0 - Side * 620.0, 420, 420, 210, FLinearColor(1.f, .3f, .02f), K, Gone, 41));
+			FBSAaaZoneMark Lane = Zone(1, Hero + Way * 720.0 + Side * 40.0, 520, 90, 0, Green, K, Gone, 43); Lane.Dir = Way; S.Zones.push_back(Lane);
+			FBSAaaZoneMark Rect = Zone(1, Hero + Way * 1050.0 + Side * 620.0, 220, 330, 0, FLinearColor(.1f, .45f, 1.f), K, Gone, 47); Rect.Dir = BSVfxMath::Yaw(Way, 24.f); S.Zones.push_back(Rect);
+			S.Extra = [&, K, Hero, Way, Side](FBSVfxMesh& G, FBSVfxMesh&) { if (K < 1.f) { FBSFloorPatch Patch; Patch.Open(Hero + Way * 640.0, 500.f, [](const FVector& P, float& Z) { Z = FloorAt(P); return true; }); BSEnemyFx::SlamCone(G, Patch, Hero + Way * 640.0 + Side * 430.0, Way * -1.0 + Side * -0.3, 300.f, 45.f, K, BSEnemyFx::FView{View.At, K, 4.f}, Red); } }; }},
+		// Morts : les restes de chaque ennemi (vfx.json > remains), quatre par image, puis un balayage léger dans trente corps
+		{"lieu_restes_a", {.05f, .16f, .34f, .6f}, [&](FScene& S, float T) { if (bBack) { Watch(S); Remains(S, T, {"faucheur", "petard", "tireur", "tank", "fissureur"}); } }},
+		{"lieu_restes_b", {.05f, .16f, .34f, .6f}, [&](FScene& S, float T) { if (bBack) { Watch(S); Remains(S, T, {"soigneur", "volant", "arpenteur", "bourdon", "glaneur"}); } }},
+		{"lieu_coups_legers", {.03f, .09f, .4f, .75f}, [&](FScene& S, float T) {
+			if (!bBack) { return; }
+			Watch(S);
+			const char* Ids[6] = {"faucheur", "petard", "tireur", "tank", "soigneur", "volant"};
+			for (int Beat = 0; Beat < 3; ++Beat)
+			{
+				if (std::fabs(T - (Dt + .33f * Beat)) > Dt * .5f) { continue; }
+				for (int I = 0; I < 30; ++I)
+				{
+					const FVector At = Back.At(6) + Back.At(9) * (330. + 95. * (I / 6)) + BSVfxMath::Yaw(Back.At(9), 90.f) * (-240. + 96. * (I % 6)) + FVector(0, 0, 110);
+					const FString Id = Ids[(I * 5 + I / 6) % 6];
+					if (I == 0) { S.Flip.Play(TEXT("hit_light"), At, Back.At(9), Teal); }
+					BSAaaRecipes::Struck(S.Sim, C, BSAaaRecipes::MatterOf(Id), BSAaaRecipes::EWeight::Light, At, Back.At(9), Teal, Beat * 30 + I, false, C.RemainsOf(Id));
+				}
+			} }},
+		{"lieu_objets", {.06f, .14f, .26f, .42f}, [&](FScene& S, float T) {
+			if (!bBack || T > Dt * 1.01f) { if (bBack) { Watch(S); } return; }
+			Watch(S);
+			const auto Look = [&](const TCHAR* Effect) { return BSVfxMath::HexToLinear(C.Items.Json.TextOr(FString(TEXT("look.")) + Effect + TEXT(".color"), FString()), Steel); };
+			const auto Spot = [&](double Out, double Side) { return Back.At(6) + Back.At(9) * Out + BSVfxMath::Yaw(Back.At(9), 90.f) * Side; };
+			// Les paires à ne pas confondre : mort et coup de grâce, puis garde rendue et rempart d'armure
+			BSVfxRecipes::ItemBurst(S.Sim, C, Spot(420, -330), 260.f, Look(TEXT("kill_burst")));
+			BSVfxRecipes::ItemZone(S.Sim, C, C.Items.Json.TextOr(TEXT("look.finisher_blast.style"), FString()), Spot(420, 330), 260.f, Look(TEXT("finisher_blast")), 1.f, 0.f);
+			}},
+		{"lieu_objets_garde", {.06f, .14f, .26f, .42f}, [&](FScene& S, float T) {
+			if (!bBack || T > Dt * 1.01f) { if (bBack) { Watch(S); } return; }
+			Watch(S);
+			const auto Look = [&](const TCHAR* Effect) { return BSVfxMath::HexToLinear(C.Items.Json.TextOr(FString(TEXT("look.")) + Effect + TEXT(".color"), FString()), Steel); };
+			const auto Spot = [&](double Out, double Side) { return Back.At(6) + Back.At(9) * Out + BSVfxMath::Yaw(Back.At(9), 90.f) * Side; };
+			BSVfxRecipes::ItemRampart(S.Sim, C, Spot(420, -380), 260.f, Look(TEXT("guard_shock")));
+			BSVfxRecipes::ItemZone(S.Sim, C, C.Items.Json.TextOr(TEXT("look.bulwark_pulse.style"), FString()), Spot(420, 380), 260.f, Look(TEXT("bulwark_pulse")), 1.f, 0.f); }},
+		{"lieu_demain_9", {.04f, .1f, .18f, .3f}, [&](FScene& S, float T) {
+			if (!bBack) { return; }
+			Watch(S);
+			const FVector Feet = Back.At(6) + Back.At(9) * 60.0;
+			if (T <= Dt * 1.01f) { BSVfxRecipes::DemainKick(S.Sim, C, Feet, Back.At(9), 2, true); }
+			if (std::fabs(T - .1f) <= Dt * .5f) { FBSDemainFx Fx; Fx.Dash(S.Sim, C, Feet + BSVfxMath::Yaw(Back.At(9), 90.f) * 260.0, Back.At(9), 900.f, 200.f, 200.f); } }},
+		{"lieu_onde", {.25f, .55f, .85f, 1.05f}, [&](FScene& S, float T) {
+			if (!bBack) { return; }
+			Watch(S);
+			if (T < .02f) { S.Sim.StartWave(BSVfxRecipes::MakeWave(C, C.SignatureOf(TEXT("contremaitre")), 1, Back.At(6) + Back.At(9) * 1150.0, 100.f, 1500.f, 1.4f, 120.f, 45.f)); } }},
+		// 44 zones au loin, puis une sous le héros, enregistrée la dernière : elle garde toutes ses dalles
+		{"lieu_foule_44", {.3f, .6f, .84f}, [&](FScene& S, float T) {
+			if (!bBack) { return; }
+			const FVector Hero = Back.At(6), Way = Back.At(9);
+			Watch(S);
+			S.Zones.clear();
+			for (int I = 0; I < 44; ++I) { S.Zones.push_back(Zone(0, Hero + BSVfxMath::Yaw(Way, -46.f + 23.f * (I % 5) + 5.f * (I / 5 % 2)) * (900.0 + 300.0 * (I / 5)), 190, 190, 0, Red, std::min(T / .9f, 1.f), 0, I)); }
+			S.Zones.push_back(Zone(0, Hero, 190, 190, 0, Red, std::min(T / .9f, 1.f), 0, 44)); }},
+		// Piqué du Volant (0 à 1), puis pendant le vol, puis bélier du Contremaître : corps balayés, bouts ronds
+		{"lieu_pique", {.5f, .95f, 1.2f, 2.8f}, [&](FScene& S, float T) {
+			if (!bBack) { return; }
+			const FVector Hero = Back.At(6), Way = Back.At(9);
+			Watch(S);
+			S.Zones.clear();
+			S.Extra = nullptr;
+			if (T > 2.f) { S.Zones.push_back(Zone(3, Hero + Way * 380.0, 700, 238, 0, Red, T - 2.f, 0, 3)); return; }
+			S.Extra = [&, T, Hero, Way](FBSVfxMesh& G, FBSVfxMesh&)
+			{
+				const BSEnemyFx::FView Look{View.At, T, 4.f};
+				const FBSVolantTuning Fly;
+				const FVector From = Hero + Way * 850.0 + Up * 190.0;
+				FBSFloorPatch Patch;
+				Patch.Open(Hero, 1400.f, [](const FVector& P, float& Z) { Z = FloorAt(P); return true; });
+				BSEnemyFx::AttackZone(G, BSDangerRules::OfDive(From, Hero, Fly), Patch, std::min(T, 1.f), EBSLateKind::Gust, Look, Red);
+				if (T < 1.f) { BSEnemyFx::DiveLine(G, From + Up * 45, Hero + Up * 100, T, Look, Red, BSEnemyFx::FDiveLook()); }
+				else { BSEnemyFx::DiveStreak(G, From + Up * 45, From + (Hero - From) * 0.5 + Up * 45, 1.f, Look, Red, BSEnemyFx::FDiveLook()); }
+			}; }},
+		// Zone qui grandit de 1,3 à 5 m : ses dalles gardent leur taille ; à droite, le cône du Tank vu de loin
+		{"lieu_grandit", {.1f, .4f, .7f, 1.f}, [&](FScene& S, float T) {
+			if (!bBack) { return; }
+			const FVector Hero = Back.At(6), Way = Back.At(9), Side = BSVfxMath::Yaw(Way, 90.f);
+			Watch(S);
+			const float R = 130.f + 370.f * std::min(T, 1.f);
+			FBSAaaZoneMark Z = Zone(0, Hero + Way * 620.0, R, R, 0, Red, .85f, 0, 7);
+			BSAaaZone::KeepSlabs(Z, S.Zones.empty() ? nullptr : &S.Zones.front());
+			S.Zones.clear();
+			S.Zones.push_back(Z);
+			S.Extra = [&, T, Hero, Way, Side](FBSVfxMesh& G, FBSVfxMesh&)
+			{
+				FBSFloorPatch Patch;
+				Patch.Open(Hero + Way * 1000.0 + Side * 1000.0, 600.f, [](const FVector& P, float& Z) { Z = FloorAt(P); return true; });
+				BSEnemyFx::SlamCone(G, Patch, Hero + Way * 1100.0 + Side * 950.0, (Way * -1.0 - Side * 0.4).GetSafeNormal(), 300.f, 45.f, std::min(T, .99f), BSEnemyFx::FView{View.At, T, 4.f}, Red);
+			}; }},
+		// Flaque d'acide : sans option, puis dans chaque mode daltonien
+		{"lieu_flaque", {.5f, .6f, .7f, .8f}, [&](FScene& S, float T) {
+			if (!bBack) { return; }
+			Watch(S);
+			S.Zones.clear();
+			BSVfxDanger::Set(FBSDangerPalette(), static_cast<EBSColorblindMode>(static_cast<int>(T * 10.f + .5f) - 5));
+			S.Zones.push_back(Zone(0, Back.At(6) + Back.At(9) * 330.0, 250, 250, 0, FLinearColor(.11f, .34f, .03f), .95f, 0, 9));
+			S.Zones.back().bPersistent = true; }},
+		{"lieu_annonces_foule", {.2f, .5f, .84f, .89f}, [&](FScene& S, float T) {
+			if (!bBack) { return; }
+			const FVector Hero = Back.At(6), Way = Back.At(9);
+			Watch(S);
+			S.Zones.clear();
+			S.Zones.push_back(Zone(0, Hero + Way * 760.0, 260, 260, 0, Red, std::min(T / .9f, 1.f), 0, 37));
+			S.Extra = [&, T, Hero](FBSVfxMesh& G, FBSVfxMesh&)
+			{
+				const BSEnemyFx::FView Look{View.At, T, 4.f};
+				FBSFloorPatch Patch;
+				Patch.Open(Hero, 1900.f, [](const FVector& P, float& Z) { Z = FloorAt(P); return true; });
+				int Told = 0;
+				for (int I = 0; I + 3 < (int)Back.Foes.size() && Told < 12; I += 4)
+				{
+					const FVector Foe(Back.Foes[I], Back.Foes[I + 1], Back.Foes[I + 2]), To = (Hero - Foe).GetSafeNormal();
+					const double Far = (Hero - Foe).Size();
+					if (Far > 1500.0 || FVector::DotProduct(Foe - Hero, Back.At(9)) < 0) { continue; }
+					const float K = std::min(T / .9f, .99f);
+					switch (Told++ % 4)
+					{
+					case 0: BSEnemyFx::SlamCone(G, Patch, Foe, To, 280.f, 40.f, K, Look, Red); break;
+					case 1: BSEnemyFx::AttackZone(G, FBSAttackZone::Arc(Foe, To, 60.f, 330.f, 60.f), Patch, K, EBSLateKind::LongReap, Look, Red); break;
+					case 2: BSEnemyFx::AttackZone(G, FBSAttackZone::Strip(Foe, To, 40.f, 420.f, 45.f), Patch, K, EBSLateKind::Gust, Look, Red); break;
+					default: BSEnemyFx::DiveLine(G, Foe + Up * 150, Hero + Up * 90, K, Look, Red, BSEnemyFx::FDiveLook());
+					}
+				}
+			}; }},
+		// Pièges laissés par les boss (ABSArenaShift), aux places de leurs modèles dans le fond. Repos, annonces, et une attaque d'ennemi à côté
+		{"lieu_mue_annonce", {.1f, .5f, .9f, 1.2f}, [&](FScene& S, float T) {
+			if (!bBack) { return; }
+			Watch(S);
+			Traps(S, T < .3f ? 0.f : T < .7f ? .45f : T < 1.f ? .93f : 2.f);
+			if (T > .3f && T < 1.f) { S.Zones.push_back(Zone(0, Back.At(6) + Back.At(9) * 640.0 + BSVfxMath::Yaw(Back.At(9), 90.f) * -720.0, 200, 200, 0, Red, T < .7f ? .45f : .93f, 0, 5)); }
+			if (T > .3f) { Volts(S, T, T < .7f ? .45f : T < 1.f ? .93f : 2.f); } }},
+		{"lieu_mue_coup", {.04f, .12f, .3f, .42f, .46f, .5f, .54f}, [&](FScene& S, float T) {
+			if (!bBack) { return; }
+			Watch(S);
+			Traps(S, 1.f + T);
+			if (T <= Dt * 1.01f) { BSVfxRecipes::TrapSlam(S.Sim, C, Chalk, TrapAt(6.23, -1.02), 200.f); }
+			Volts(S, T, 2.f); }},
+		// Prise : le marteau achève un ennemi poussé dessous ; puis trois d'un coup dans la fosse
+		{"lieu_mue_prise", {.06f, .14f, .26f, .56f, .64f, .76f}, [&](FScene& S, float T) {
+			if (!bBack) { return; }
+			Watch(S);
+			Traps(S, 1.f + T);
+			if (T <= Dt * 1.01f) { BSVfxRecipes::TrapSlam(S.Sim, C, Chalk, TrapAt(6.23, -1.02), 200.f); BSVfxRecipes::TrapCatch(S.Sim, C, Chalk, TrapAt(6.23, -1.6), 1); }
+			if (std::fabs(T - .5f) <= Dt * .5f) { BSVfxRecipes::TrapCatch(S.Sim, C, Chalk, TrapAt(5.6, 4.3), 3); } }},
+		// Le sol se fend sous un marteau qui sort
+		{"lieu_mue_sortie", {.2f, .5f, .8f, .95f}, [&](FScene& S, float T) {
+			if (!bBack) { return; }
+			Watch(S);
+			S.Zones.clear();
+			FBSAaaZoneMark Z = Zone(0, TrapAt(7.5, -4.5), 170, 170, 0, Chalk, T, 0, 61);
+			Z.Share = .75f;
+			Z.bDormant = true;
+			Z.Glow = TrapGlow;
+			S.Zones.push_back(Z);
+			S.bSoot = false;
+			if (T <= Dt * 1.01f) { BSVfxRecipes::CorpseFall(S.Sim, C, TrapAt(7.5, -4.5), .55f, 1.2f, false); } }},
+		// Une fissure et un piqué annoncés dans la même foule : lames et objets du héros baissent tout autour
+		{"melee_fissure_pique", {.5f, .6f, .72f, 1.f}, [&](FScene& S, float T) {
+			if (!bBack) { return; }
+			const FVector Hero = Back.At(6), Way = Back.At(9), Side(-Way.Y, Way.X, 0);
+			Watch(S);
+			S.Zones.clear();
+			FBSFissure Crack = FBSFissure::Make(FBSFissureurTuning(), Hero + Way * 400.0 + Side * 300.0, Way * -1.0 - Side * 0.3);
+			Crack.Age = T;
+			const FBSFloorPatch Ground;
+			const BSEnemyFx::FView Look{View.At, T, C.Budget.EnergyRef};
+			BSEnemyFx::FFissureLook Lava;
+			Lava.Omen = Lava.Molten = FLinearColor(.687f, .051f, .003f);
+			Lava.Hot = FLinearColor(1.f, .254f, .023f);
+			const FVector Wing = Hero + Way * 820.0 - Side * 640.0 + Up * 330.0;
+			S.Extra = [=](FBSVfxMesh& G, FBSVfxMesh& Solid) {
+				FBSVfxMesh Smoke;
+				BSEnemyFx::Fissure(G, Smoke, Crack, Ground, 3, Look, Lava);
+				BSEnemyFx::FFissureLook Stone = Lava;
+				Stone.Rock = FLinearColor(.06f, .065f, .078f); // la dalle de cette cour
+				BSEnemyFx::FissureSlabs(&Solid, &G, Crack, Ground, 3, Look.Ref, Stone);
+				if (T < .85f) { BSEnemyFx::DiveLine(G, Wing, Hero + Up * 60, T / .85f, Look, FLinearColor(.745f, .033f, .014f), BSEnemyFx::FDiveLook()); } };
+			S.Sim.SetBladeCalm(std::min(T * 6.f, 1.f));
+			S.Sim.SetDangers([Crack](const FVector& P) { return Crack.Contains(P, 9999.f) ? 0.f : std::max((float)(P - Crack.Origin - Crack.Dir * (Crack.LengthCm * .5)).Size() - Crack.LengthCm * .5f, 0.f); });
+			if (std::fabs(T - .45f) < Dt * .5f) { BSVfxRecipes::FantassinFinisher(S.Sim, C, Hero, Way, 320.f); BSVfxRecipes::ItemBurst(S.Sim, C, Hero + Way * 420.0 - Side * 140.0, 150.f, FLinearColor(.45f, .5f, .5f), 1.f); } },
+			FVector(-560, 60, 330), FVector(250, 0, 90), 51.f},
 		{"equipes_debordement", {.03f, .06f, .1f, .13f}, [&](FScene& S, float) {
 			S.bTeams = true;
 			S.Actors = [&] {
@@ -748,6 +1170,7 @@ int main(int Argc, char** Argv)
 				Body(FVector(Far, 150, 0), HeroShape, Cloth, {}, &FoeOwn);
 				Box(FVector(Far, 330, 0), 9, 9, 0, 150, BSVfxMath::HexToLinear(TEXT("#FFC94D"), Teal)); }; }, FVector(-430, 60, 260), FVector(300, 0, 90)},
 	};
+	Fx = &C;
 	const int Shard = Argc > 3 ? std::atoi(Argv[3]) : 0, ShardCount = Argc > 4 ? std::atoi(Argv[4]) : 1;
 	for (int Index = 0; Index < (int)Shots.size(); ++Index)
 	{
@@ -760,7 +1183,7 @@ int main(int Argc, char** Argv)
 		S.Laser.Config = BeamCfg;
 		S.Air = AirCfg;
 		View = FBSAaaView::LookAt(Sh.Eye, Sh.Aim);
-		Focal = (W * 0.5f) / std::tan(Sh.HalfFov * Pi / 180.f);
+		Focal = (W * 0.5f) / std::tan((Sh.Name.compare(0, 5, "lieu_") == 0 ? 51.f : Sh.HalfFov) * Pi / 180.f);
 		size_t Next = 0;
 		for (int I = 1; Next < Sh.Times.size(); ++I)
 		{

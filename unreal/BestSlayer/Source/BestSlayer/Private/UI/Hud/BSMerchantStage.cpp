@@ -2,6 +2,7 @@
 
 #include "Core/BSInputBinder.h"
 #include "Core/BSSettingsSubsystem.h"
+#include "Data/BSGamePaths.h"
 #include "Engine/World.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "InputCoreTypes.h"
@@ -10,6 +11,7 @@
 #include "UI/Hud/BSMerchantScreen.h"
 #include "UI/Hud/BSRunHudStats.h"
 #include "UI/Menus/BSMenuSubsystem.h"
+#include "Core/BSLangue.h"
 
 namespace BSMerchantStageDetail
 {
@@ -24,9 +26,9 @@ namespace BSMerchantStageDetail
 			for (const FBSMerchantEntry& E : Stall->Entries)
 			{
 				FBSMerchantRow Row;
-				Row.Name = E.Item.Name;
+				Row.Name = BSLangue::Tr(E.Item.Name);
 				Row.Rarity = E.Item.Rarity;
-				Row.Description = E.Item.Description;
+				Row.Description = BSLangue::ShowLines(E.Item.Description);
 				Row.Curse = E.Curse;
 				Row.Pitch = E.Pitch;
 				Row.Emblem = BSRunHudArt::Emblem(Art, E.Item);
@@ -60,7 +62,7 @@ bool BSMerchantStage::Open(ABSMatchDirector& Director)
 	}
 	const TSharedRef<FBSFlatJson> Art = MakeShared<FBSFlatJson>();
 	TArray<FString> Errors;
-	BSFlatJsonLoader::LoadDataFile(TEXT("../ui/cards/card_art.json"), *Art, Errors);
+	BSFlatJsonLoader::LoadFile(BSGamePaths::Asset(TEXT("ui/cards/card_art.json")), *Art, Errors);
 	static const FBSMenuTexts Unused; // seules les fenêtres de confirmation les lisent : l'étal n'en a pas
 	const TSharedPtr<FBSMerchantScreen> Screen = MakeShared<FBSMerchantScreen>(Unused, BSMerchantStageDetail::Read(Director, *Art));
 	const TWeakObjectPtr<ABSMatchDirector> WeakDirector(&Director);

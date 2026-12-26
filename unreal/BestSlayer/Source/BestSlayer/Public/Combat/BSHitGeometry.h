@@ -54,6 +54,13 @@ namespace BSHitGeometry
 	 */
 	BESTSLAYER_API float MeleeSnapYaw(const FVector& Origin, float AimYawDeg, const TArray<FVector>& Points, float ConeDeg, float MaxM);
 
+	/**
+	 * Place (m) jusqu'à la cible la plus proche dans le demi-angle ConeDeg autour de Dir, moins GapM entre le héros et sa
+	 * surface : le pas d'attaque s'arrête là. −1 sans cible à SeekM ou à portée de marche verticale (2 m).
+	 */
+	BESTSLAYER_API float StepRoom(const FVector& Feet, const FVector& Dir, const TArray<FVector>& TargetFeet, const TArray<float>& TargetRadii,
+		float ConeDeg, float SeekM, float GapM);
+
 	/** Cible ramassée pour l'aide à la visée : pieds (m) et nature. */
 	struct FAimCandidate
 	{

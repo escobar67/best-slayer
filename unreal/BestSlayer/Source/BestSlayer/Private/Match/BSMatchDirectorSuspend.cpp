@@ -1,11 +1,13 @@
 // ABSMatchDirector, troisième partie : suspendre la partie entre deux vagues, et la reprendre plus tard.
 
 #include "BestSlayer.h"
+#include "Core/BSLangue.h"
 #include "Bosses/BSBossObserver.h"
 #include "Core/BSCoreWorldLink.h"
 #include "Core/BSProfileSubsystem.h"
 #include "Core/BSRunSave.h"
 #include "Engine/World.h"
+#include "Match/BSArenaShiftStage.h"
 #include "Match/BSMatchDirector.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Progression/BSProgressionSubsystem.h"
@@ -70,11 +72,13 @@ bool ABSMatchDirector::Suspend()
 	}
 	Save.Offers.Append(KeptOffers);
 	P->FillSave(Save);
+	if (const ABSArenaShift* Traps = Shift.Get()) { Save.Traps = BSSaveJson::ToUtf8(Traps->GetRules().Pack()); }
 	const FBSMatchVitals Vitals = Rig->GetVitals();
 	Save.Player.Health = static_cast<double>(Vitals.Health);
 	Save.Player.Ultimate = static_cast<double>(Vitals.Ultimate);
 	Save.Player.SkillCooldown = static_cast<double>(Vitals.SkillCooldown);
 	Save.Player.BreathKillsLeft = Vitals.BreathKillsLeft;
+	Save.Player.DebtsUsed = Vitals.DebtsUsed;
 	Save.Player.GuardArmor = static_cast<double>(Vitals.GuardArmor);
 	Save.DamageTaken = FMath::Max<int64>(Facts.Taken, 0);
 	if (const UBSBossObserver* Observer = UBSBossObserver::Of(this)) { Save.Habits = Observer->MakeSave(); }
@@ -145,7 +149,7 @@ void ABSMatchDirector::CancelResume()
 	Suspended.Reset();
 	Run.Reset();
 	bFailed = true;
-	Failure = TEXT("la partie suspendue n'a pas pu être rendue");
+	Failure = BS_TR("la partie suspendue n'a pas pu être rendue");
 }
 
 void ABSMatchDirector::LeaveFailedResume()
@@ -175,6 +179,7 @@ void ABSMatchDirector::ResumeMatch()
 		Vitals.Ultimate = static_cast<float>(Save->Player.Ultimate);
 		Vitals.SkillCooldown = static_cast<float>(Save->Player.SkillCooldown);
 		Vitals.BreathKillsLeft = Save->Player.BreathKillsLeft;
+		Vitals.DebtsUsed = Save->Player.DebtsUsed;
 		Vitals.GuardArmor = static_cast<float>(Save->Player.GuardArmor);
 		R->RestoreVitals(Vitals);
 	}
@@ -189,8 +194,7 @@ void ABSMatchDirector::ResumeMatch()
 		}
 	}
 	if (UBSMenuSubsystem* Menus = GetWorld()->GetSubsystem<UBSMenuSubsystem>()) { Menus->ResumeRun(Save->Kills, static_cast<float>(Run->GetState().Clock())); }
-	Say(TEXT("Partie reprise"), Save->Waves.Wave > 0 ? FString(TEXT("Vague ")) + FString::FromInt(Save->Waves.Wave) + TEXT(" passée")
-		: FString(TEXT("Avant la première vague")), MatchResumeColor, true);
+	Say(BS_N("Partie reprise"), Save->Waves.Wave > 0 ? BS_PACK("Vague %d passée", Save->Waves.Wave) : FString(BS_N("Avant la première vague")), MatchResumeColor, true);
 	UE_LOG(LogBestSlayer, Log, TEXT("Partie reprise après la vague %d"), Save->Waves.Wave);
 }
 

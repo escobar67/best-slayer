@@ -1,13 +1,16 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Bosses/BSBossTeam.h"
 #include "Core/BSRunSave.h"
+#include "Enemies/BSBestiaryMeet.h"
 #include "GameFramework/Actor.h"
 #include "Match/BSMatchLoot.h"
 #include "Match/BSMatchPlay.h"
 #include "Match/BSMatchRun.h"
 #include "Progression/BSMutators.h"
 #include "Templates/UniquePtr.h"
+#include "UI/Hud/BSRunHudAnnounce.h"
 #include "Waves/BSMatchFeed.h"
 #include "Waves/BSWaveWorld.h"
 #include "BSMatchDirector.generated.h"
@@ -35,6 +38,10 @@ struct BESTSLAYER_API FBSMatchToast
 	double LifeS = BigLifeS;
 	/** Horloge du monde à l'affichage (s). */
 	double At = 0.0;
+	/** Ce qui passe devant quand plusieurs grandes annonces se suivent (FBSRunHudNewsQueue). */
+	EBSAnnounce Kind = EBSAnnounce::Event;
+	/** Ordre d'arrivée, posé par Say : chaque annonce n'est dite et envoyée qu'une fois. */
+	int32 Serial = 0;
 	/** Ne regarde que le joueur de ce poste (sa transformation, ses esquives) : jamais envoyée aux alliés. */
 	bool bPersonal = false;
 };
@@ -79,6 +86,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Partie") int32 Seed = 1;
 	/** Mutateurs imposés, séparés par des virgules (essai, capture) ; « off » : aucun ; vide : ceux tirés au sort par la partie. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Partie") FString Mutators;
+	/** Épreuves du Banc d'épreuve choisies à l'accueil (« t_face_cachee,t_derniers_mots ») : elles s'ajoutent au tirage. Solo seulement. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Partie") FString Epreuves;
 	/** Porte d'entrée du Contremaître. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Best Slayer|Partie") TObjectPtr<AActor> BossDoor;
 
@@ -111,6 +120,8 @@ public:
 	/** Son que toute l'équipe entend (portes, Faille, autel, dernier coup, chute d'un boss), avec sa secousse ; bEvent : nom d'audio.json. */
 	DECLARE_MULTICAST_DELEGATE_FiveParams(FOnTeamSound, const FString& /*Name*/, bool /*bEvent*/, const FVector& /*At*/, bool /*bPlaced*/, float /*Shake*/);
 	FOnTeamSound OnTeamSound;
+	/** Joue un son de la partie et le dit aux alliés (OnTeamSound). */
+	void TeamSound(const TCHAR* Name, bool bEvent, const FVector& At, bool bPlaced, float Shake = 0.f) const;
 	/** Le coup de Slot a vidé la vague : à lui l'éclat entier, une part de la secousse aux autres. Son compris. */
 	DECLARE_MULTICAST_DELEGATE_TwoParams(FOnWaveFinale, int32 /*Slot*/, const FVector& /*Feet*/);
 	FOnWaveFinale OnWaveFinale;
@@ -122,6 +133,10 @@ public:
 		void Read(const FBSFlatJson& Feel);
 	};
 	const FFinale& GetFinale() const { return Finale; }
+	/** Tous les alliés présents ont déjà vu entrer ce boss. Nul en solo. */
+	TFunction<bool(const FString& /*BossId*/)> AlliesKnowBoss;
+	/** Un boss fait son entrée : les survivants s'en vont, les cartes attendent. */
+	bool IsBossEntering() const { return bEntrance; }
 	/** Boss vaincu : chaque joueur présent a reçu son offre ; à qui tient les absents de garder la leur. */
 	DECLARE_MULTICAST_DELEGATE_OneParam(FOnBossReward, const FString& /*MinRarity*/);
 	FOnBossReward OnBossReward;
@@ -160,6 +175,11 @@ public:
 	bool IsRunning() const { return Run.IsValid() && Run->IsStarted(); }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") bool IsOver() const { return IsRunning() && Run->GetState().IsOver(); }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") bool IsVictory() const;
+	const TArray<FString>& GetFallenBosses() const { return FallenBosses; }
+	/** Type de l'ennemi qui a frappé le joueur de ce poste en dernier ; vide : décor. */
+	FString GetStriker() const;
+	/** Boss debout le plus entamé : son identifiant et la vie qui lui reste, en % (1 à 100) ; 0 : aucun. */
+	int32 GetBossLeft(FString& OutId) const;
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") int32 GetAliveEnemies() const { return Enemies.Num(); }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Partie") ABSBossBase* GetBoss() const { return Boss.Get(); }
 	/** Boss debout ; deux avec le mutateur Double Boss. GetBoss est celui que le joueur vient de frapper. */
@@ -256,6 +276,12 @@ private:
 	/** Niveau, cartes et objets pris, vers les menus, seulement quand ils changent. */
 	void PublishBuild();
 	void SpawnBoss(const FBSMatchBossOrder& Order);
+	/** L'arène se vide devant le boss (bosses.json > retreat) : survivants, tirs et zones de la vague. */
+	void ClearForBoss(const ABSBossBase& Arriving, const FVector& Feet);
+	/** Fin de l'entrée : la garde se réveille, les cartes retenues s'ouvrent. */
+	void TickEntrance();
+	/** Un joueur est parti ou revenu : les boss debout changent de taille avec l'équipe. */
+	void FollowTeam(float Dt);
 	// --- Mutateurs et objets (BSMatchDirectorBuild.cpp) ---
 	/** Mutateurs de la partie : règles des boss, ennemis, nuit, et leur bannière à venir. */
 	void StartMutators();
@@ -292,13 +318,19 @@ private:
 		UStaticMesh* Model = nullptr);
 	void DropMarks(int32 Group, float FadeS);
 	FVector FloorAt(const FVector2D& Point) const;
-	void Say(const FString& Title, const FString& Sub, const FLinearColor& Color, bool bBig, double LifeS = FBSMatchToast::BigLifeS);
-	/** Réplique d'un boss : grande annonce affichée tout de suite, celles qui attendent passent après. */
-	void SayNow(const FString& Title, const FString& Sub, const FLinearColor& Color);
+	void Say(const FString& Title, const FString& Sub, const FLinearColor& Color, bool bBig, EBSAnnounce Kind = EBSAnnounce::Event, double LifeS = FBSMatchToast::BigLifeS);
 	/** Son d'interface de la partie, sans place dans l'arène. */
 	void Chime(const TCHAR* EventId) const;
-	/** Joue un son de la partie et le dit aux alliés (OnTeamSound). */
-	void TeamSound(const TCHAR* Name, bool bEvent, const FVector& At, bool bPlaced, float Shake = 0.f) const;
+	/** Les boss vaincus laissent leur piège dans l'arène ; nul si Data/arena_mue.json manque ou est éteint. */
+	TWeakObjectPtr<class ABSArenaShift> Shift;
+	/** Boss vaincus dont le piège attend que la dépouille soit à terre et l'arène libre ; vide : rien à poser. */
+	TArray<FString> ShiftDue;
+	/** Pose le piège de ce boss ; bFormed : déjà en place (partie reprise). Faux s'il n'en laisse pas. */
+	bool LayTrap(const FString& Boss, bool bFormed);
+	/** Pose le piège attendu une fois le corps à terre, et n'éveille les pièges que pendant les combats. */
+	void TickShift();
+	/** L'arène se transforme, ou va le faire : aucune carte ne coupe ce moment. */
+	bool IsShifting() const;
 	void Refuse(const FString& Code);
 	/** Son d'un événement qui commence, propre à son type. */
 	void SoundEventStart(EBSMatchEventType Type) const;
@@ -306,6 +338,9 @@ private:
 	void SyncStats();
 
 	UFUNCTION() void HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero);
+	/** Chassé par un boss : pas une élimination, mais son expérience reste à l'équipe. */
+	UFUNCTION() void HandleEnemyLeft(ABSEnemyBase* Enemy);
+	int32 XpOf(const ABSEnemyBase& Enemy, const UBSWaveSpawnInfo& Info);
 	UFUNCTION() void HandleBossDied();
 	UFUNCTION() void HandleBossPhase(int32 Phase);
 	UFUNCTION() void HandleBossAdds(ABSBossBase* Caller, FName Type, const TArray<FVector>& Points);
@@ -360,6 +395,9 @@ private:
 	bool bEnraged = false;
 	/** Heure réelle (s) de la fin du ralenti qui suit le dernier coup d'une vague ou de la partie. */
 	double SlowUntil = -1.0;
+	/** Vitesse choisie par un joueur seul, déjà posée au monde ; les ralentis y reviennent. */
+	float Pace = 1.f;
+	void KeepPace();
 
 	TWeakObjectPtr<UBSMatchHeroRig> Rig;
 	TWeakObjectPtr<UBSProgressionSubsystem> Progress;
@@ -373,7 +411,8 @@ private:
 	/** Dernier relevé envoyé aux menus : niveau et or restent lisibles une fois la progression fermée. */
 	FBSMatchFeedRun Facts;
 	int32 ShownLevel = 0;
-	int32 ShownCards = -1;
+	/** Empreinte de la liste des cartes déjà envoyée. */
+	uint32 ShownSign = 0;
 	bool bHeroDown = false;
 
 	TArray<TWeakObjectPtr<ABSEnemyBase>> Enemies;
@@ -384,14 +423,23 @@ private:
 	{
 		float Health = -1.f;
 		double HitAt = -100.0;
+		/** Phase au dernier relevé : dit lequel des deux boss vient d'en changer. */
+		int32 Phase = 1;
 	};
 	TArray<FBossSeen> BossSeen;
+	/** Un boss au moins est encore dans son entrée. */
+	bool bEntrance = false;
+	FBSBossTeam BossTeam;
 	/** Boss qui n'est pas le dernier : il tombe sans carillon de victoire. */
 	bool bQuietDeath = false;
 	FBSMatchLoot Loot;
 	bool bLoot = false;
 	FBSEnemyMutation Mutation;
 	float KillHealPct = 0.f;
+	/** Reste d'expérience quand un mutateur change le nombre d'ennemis (FBSMatchTwist::KillXp). */
+	double XpCarry = 0.0;
+	/** Boss tombés dans cette partie, pour les trophées du hub. */
+	TArray<FString> FallenBosses;
 	/** Attente de la bannière des mutateurs ; négatif : dite, ou rien à dire. */
 	float BannerIn = -1.f;
 	bool bNightWaits = false;
@@ -427,4 +475,7 @@ private:
 	int32 Steps = 0;
 	TArray<FMarkEntry> Marks;
 	TArray<FBSMatchToast> Toasts;
+	int32 LastToast = 0;
+	/** Ennemis à règle que ce joueur n'a jamais croisés. */
+	FBSBestiaryMeet Meet;
 };

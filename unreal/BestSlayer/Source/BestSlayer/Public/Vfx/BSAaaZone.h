@@ -1,15 +1,16 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Vfx/BSBrokenGround.h"
 #include "Vfx/BSVfxTypes.h"
 
 /**
- * Zone de danger au sol telle qu'elle est montrée (cm). Le matériau M_DangerZone et le rideau de lumière lisent les
- * mêmes tailles que le coup : ce qui est montré est ce qui frappe, au bord ondulé près (moins de 30 cm).
+ * Zone de danger au sol telle qu'elle est montrée (cm). Ses dalles sont taillées à la limite du coup : aucun point qui
+ * blesse n'est oublié, et la pierre dépasse de 40 cm au plus (BSBrokenGround::OverOf).
  */
 struct BESTSLAYER_API FBSAaaZoneMark
 {
-	/** 0 disque, 1 couloir, 2 couronne (EBSBossZoneShape). */
+	/** 0 disque, 1 couloir, 2 couronne, 3 corps balayé (couloir aux bouts ronds, compris dans HalfAlong) : EBSBossZoneShape. */
 	int32 Shape = 0;
 	FVector Center = FVector::ZeroVector;
 	FVector Dir = FVector(1, 0, 0);
@@ -25,8 +26,20 @@ struct BESTSLAYER_API FBSAaaZoneMark
 	/** Éclat au moment du coup ; 0 = elle s'éteint sans éclat (flaque qui sèche). */
 	float Flash = 1.6f;
 	int32 Seed = 0;
+	/** Côté de ses dalles (cm), figé à sa première image par BSAaaZone::KeepSlabs ; 0 : celui de sa surface. */
+	float SideCm = 0.f;
 	/** Danger installé (flaque, broyeur) : il ne bat jamais comme l'annonce d'un coup. */
 	bool bPersistent = false;
+	/** Elle bout et déborde (fosse d'un piège) : FBSGroundLook::bBoil. */
+	bool bBoil = false;
+	/** Part de force, 0 à 1 : hauteur et chaleur des dalles. */
+	float Share = 1.f;
+	/** Piège au repos, ou qui sort du sol : le bord seul, bas. On le voit, il ne blesse pas : ce n'est pas un danger. */
+	bool bDormant = false;
+	/** Pierres du bord d'une autre couleur (couleur du jeu) ; opacité 0 : celle de la zone. */
+	FLinearColor RimColor = FLinearColor(0.f, 0.f, 0.f, 0.f);
+	/** Chaleur des pierres : une teinte pâle à pleine chaleur vire au blanc (FBSGroundLook::Glow). */
+	float Glow = 1.f;
 
 	/** Vrai si un point à plat est dans la zone qui frappe. */
 	bool Covers(const FVector& Point) const;
@@ -34,7 +47,7 @@ struct BESTSLAYER_API FBSAaaZoneMark
 	float Gap(const FVector& Point) const;
 };
 
-/** Zones au sol (`telegraph_decal.gd`), sans moteur : rideau de lumière, battement final, broyeurs du Grand Recycleur. */
+/** Zones au sol (`telegraph_decal.gd`), sans moteur : dalles brisées, battement final, broyeurs du Grand Recycleur. */
 namespace BSAaaZone
 {
 	/** Marge du décalque autour de la zone : le bord ondulé ne se coupe pas net. */
@@ -55,8 +68,12 @@ namespace BSAaaZone
 	BESTSLAYER_API float Pulse(float Progress, float TimeS, bool bCalm = false);
 	/** Une zone retirée a-t-elle frappé ? LastStep : avance de sa jauge à sa dernière image. Sinon elle a été interrompue. */
 	BESTSLAYER_API bool Struck(float Progress, float LastStep);
-	/** Rideau de lumière vertical sur le pourtour, coupé en langues irrégulières (couche Glow). */
-	BESTSLAYER_API void Curtain(const FBSAaaZoneMark& Mark, float TimeS, FBSVfxMesh& Glow, bool bCalm = false);
+	/** Forme au sol de la zone, à la taille exacte du coup. */
+	BESTSLAYER_API FBSGroundShape GroundShape(const FBSAaaZoneMark& Mark);
+	/** Même zone à l'image suivante : elle peut grandir, la taille de ses dalles ne saute pas. Before : l'image d'avant, ou nullptr. */
+	BESTSLAYER_API void KeepSlabs(FBSAaaZoneMark& Mark, const FBSAaaZoneMark* Before);
+	/** Dalles brisées de la zone (BSBrokenGround) : c'est elles qui la montrent, le décalque n'y ajoute que de la suie. Mark.Color est la couleur du jeu : le mode daltonien (BSVfxDanger) s'applique ici. */
+	BESTSLAYER_API void Break(const FBSAaaZoneMark& Mark, float TimeS, const BSBrokenGround::FFloor& Floor, const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, bool bCalm = false);
 	/** Les quatre bandes des broyeurs, exactement là où InGrinder blesse, sans recouvrement. */
 	BESTSLAYER_API void GrinderBands(const FVector& SafeCenter, float InnerEdgeCm, float MarginCm, const FLinearColor& Color, TArray<FBSAaaZoneMark>& Out);
 	/** Rouleau denté à demi enterré (couche Solid) : axe selon X, centré, longueur LengthCm. */

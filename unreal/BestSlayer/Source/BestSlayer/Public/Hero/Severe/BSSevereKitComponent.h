@@ -67,6 +67,8 @@ struct BESTSLAYER_API FBSSevereCrescentView
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Severe") float Size = 1.f;
 	/** Croissant enflammé par son passage dans le Sceau (Retour brûlant). */
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Severe") bool bBurning = false;
+	/** 0 à 1 : l'ennemi visé est à la bonne distance, le tranchant s'allume. */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Severe") float Edge = 0.f;
 };
 
 /** Un projectile du kit à afficher (éclat de l'Éventail, tesson, flammèche). */

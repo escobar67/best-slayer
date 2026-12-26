@@ -30,8 +30,10 @@ SOURCE_ART = os.path.join(PROJECT, "SourceArt")
 REPORT = os.path.join(PROJECT, "Saved", "import-modeles.json")
 HEIGHT_TOLERANCE = 0.05
 PIVOT_TOLERANCE_CM = 2.0
-# Normes de l'art-bible § 8, par dossier de assets/models/ : (triangles max, côté de texture max en px).
-BUDGETS = {"characters": (25000, 2048), "enemies": (10000, 1024), "bosses": (50000, 2048)}
+# Normes de l'art-bible § 8, par dossier de assets/models/ : (triangles max, côté de texture max en px). Ennemis : au-dessus de
+# la norme du jeu Godot (10 000, 1024), pour Unreal seul (V12 : maillages denses, cartes gardées en 2048). Le plein ne sert
+# qu'à moins de 12 m (Data/foule_lointaine.json), les niveaux réduits au-delà.
+BUDGETS = {"characters": (25000, 2048), "enemies": (24000, 2048), "bosses": (50000, 2048)}
 
 
 def budget(model):
@@ -149,7 +151,7 @@ def import_glb(source, destination, model=None):
 
 def fix_texture(info, max_px):
     """Cartes de données (normales, rugosité/métal) en linéaire : en sRGB elles faussent l'éclairage. Côté plafonné à
-    la norme de l'art-bible (1024 px pour un ennemi) sans toucher la source."""
+    la norme (BUDGETS) sans toucher la source."""
     name = info["name"].lower()
     if info["class"] != "Texture2D":
         return None
@@ -469,21 +471,61 @@ def tidy_names(model, destination):
 LOD_COUNT = 3  # LOD0 + 2 réductions automatiques d'Unreal (héros et boss lointains)
 
 
-def make_lods(destination, count=LOD_COUNT):
-    """LOD automatiques du SkeletalMesh (réduction du moteur). count = models.json > lods (1 = maillage plein seul :
-    ennemis Tripo de 6 000 triangles, que la réduction par défaut d'Unreal affichait réduits dès 3 à 5 m, contrôle
-    AAA R23). Renvoie le nombre de LOD, ou l'erreur si l'API a changé : le rapport le dit au lieu de bloquer l'import."""
+LOD_TOLERANCE = 0.35
+
+
+def lod_settings(targets, full):
+    """Réglage de réduction (asset partagé entre modèles de même taux) : un niveau par cible de triangles, LOD0 intact. Sans lui, le
+    moteur garde la moitié puis le quart : 10 000 et 5 000 triangles pour un ennemi dense, trop pour soixante corps."""
+    shares = [1.0] + [round(min(t / float(full), 1.0), 3) for t in targets]
+    name = "DA_LOD_" + "_".join(str(int(s * 1000)) for s in shares[1:])
+    path = "/Game/BestSlayer/Models/" + name
+    asset = unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else None
+    if not asset:
+        factory = unreal.DataAssetFactory()
+        factory.set_editor_property("data_asset_class", unreal.SkeletalMeshLODSettings)
+        asset = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, "/Game/BestSlayer/Models", unreal.SkeletalMeshLODSettings, factory)
+    groups = []
+    for share in shares:
+        reduction = unreal.SkeletalMeshOptimizationSettings()
+        reduction.set_editor_property("termination_criterion", unreal.SkeletalMeshTerminationCriterion.SMTC_NUM_OF_TRIANGLES)
+        reduction.set_editor_property("num_of_triangles_percentage", share)
+        group = unreal.SkeletalMeshLODGroupSettings()
+        group.set_editor_property("reduction_settings", reduction)
+        groups.append(group)
+    asset.set_editor_property("lod_groups", groups)
+    unreal.EditorAssetLibrary.save_loaded_asset(asset, only_if_is_dirty=False)
+    return asset
+
+
+def lod_report(vertices, full, targets):
+    """{triangles estimés par niveau, verdict} : sommets de chaque niveau rapportés au maillage plein. Pur, contrôlé sans Unreal."""
+    got = [int(round(full * v / float(max(vertices[0], 1)))) for v in vertices]
+    fair = len(got) == len(targets) + 1 and all(t * (1 - LOD_TOLERANCE) <= g <= t * (1 + LOD_TOLERANCE) for g, t in zip(got[1:], targets))
+    return {"triangles_estimes": got, "vises": [full] + list(targets), "verdict": "ok" if fair else "a_verifier"}
+
+
+def make_lods(destination, count=LOD_COUNT, targets=None, full=None):
+    """LOD automatiques du SkeletalMesh (réduction du moteur). count = models.json > lods (1 = maillage plein seul : héros,
+    que la réduction par défaut d'Unreal affichait réduits dès 3 à 5 m, contrôle AAA R23 ; ennemis : 3 niveaux, choisis en jeu
+    par la distance, Data/foule_lointaine.json). targets = models.json > lod_triangles : triangles voulus par niveau réduit.
+    Renvoie (nombre de LOD ou l'erreur si l'API a changé, relevé des triangles ou None) : le rapport le dit au lieu de bloquer l'import."""
     try:
         subsystem = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem)
         for path in unreal.EditorAssetLibrary.list_assets(destination, recursive=False, include_folder=False):
             mesh = unreal.load_asset(str(path))
             if isinstance(mesh, unreal.SkeletalMesh):
-                subsystem.regenerate_lod(mesh, count, False, False)
+                wanted = bool(targets and full)
+                if wanted:
+                    mesh.set_editor_property("lod_settings", lod_settings(targets, full))
+                    subsystem.regenerate_lod(mesh, 1, False, False)   # les anciens niveaux partent, sinon ils gardent leur taux
+                subsystem.regenerate_lod(mesh, count, wanted, False)
                 unreal.EditorAssetLibrary.save_loaded_asset(mesh)
-                return subsystem.get_lod_count(mesh)
+                done = subsystem.get_lod_count(mesh)
+                return done, lod_report([subsystem.get_num_verts(mesh, i) for i in range(done)], full, targets) if wanted else None
     except Exception as error:  # noqa: BLE001 — noté dans le rapport
-        return "erreur : {}".format(error)
-    return 0
+        return "erreur : {}".format(error), {"verdict": "a_verifier", "erreur": str(error)} if targets else None
+    return 0, None
 
 
 def make_nanite(destination):
@@ -540,7 +582,8 @@ def import_one(model, source, destination, entry, errors):
     """Importe un modèle, LOD, contrôles ; remplit entry (rapport). errors : ce qui a manqué sans arrêter l'import."""
     import_glb(source, destination, model)
     entry["renommages"] = tidy_names(model, destination)
-    entry["lods"] = make_lods(destination, int(model.get("lods", LOD_COUNT)))
+    targets = model.get("lod_triangles")
+    entry["lods"], sizes = make_lods(destination, int(model.get("lods", LOD_COUNT)), targets, glb_triangles(source) if targets else None)
     if model.get("nanite"):
         entry["nanite"] = make_nanite(destination)
         if isinstance(entry["nanite"], str):
@@ -556,6 +599,8 @@ def import_one(model, source, destination, entry, errors):
             fixed[info["name"]] = change
     entry["textures_corrigees"] = fixed
     entry["checks"] = check(model, entry)
+    if sizes:
+        entry["checks"]["lod"] = sizes
     entry["verdict"] = "ok" if all(c["verdict"] == "ok" for c in entry["checks"].values()) else "a_verifier"
     unreal.log("Best Slayer : {} importé ({} assets, {})".format(model["id"], len(entry["assets"]), entry["verdict"]))
 

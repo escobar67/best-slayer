@@ -1,20 +1,30 @@
 #include "Core/BSSettingsSubsystem.h"
+#include "Core/BSLangueLoader.h"
 
 #include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
 #include "Combat/BSFeedbackModels.h"
 #include "Core/BSCoreMenuBridge.h"
 #include "Core/BSKeyboardLayout.h"
+#include "Core/BSScreenRate.h"
 #include "CoreGlobals.h"
+#include "Data/BSGamePaths.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "GameFramework/GameUserSettings.h"
+#include "GameFramework/InputDeviceSubsystem.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMisc.h"
+#include "HAL/PlatformTime.h"
+#include "Hero/Common/BSFlatJsonLoader.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "RHIGlobals.h"
+#include "UI/BSComfort.h"
+#include "UI/Menus/BSMenuSubsystem.h"
+#include "UI/Menus/BSMenuTransit.h"
 #include "UnrealClient.h"
 
 namespace BSSettingsSubsystemDetail
@@ -38,6 +48,51 @@ namespace BSSettingsSubsystemDetail
 		{
 			Variable->Set(Value);
 		}
+	}
+
+	/** Gamma d'écran d'Unreal pour une luminosité de 1. */
+	constexpr float BaseGamma = 2.2f;
+	/** Travail demandé au banc d'essai : la valeur d'Epic. */
+	constexpr int32 BenchWork = 10;
+	/** Au plancher de finesse sans tenir la cadence aussi longtemps : la qualité elle-même est trop haute (s). */
+	constexpr float TooHeavyS = 15.f;
+
+	/** Confort de lecture : menus, HUD et JcJ le lisent au moment de dessiner, l'effet se voit donc dès l'option changée. */
+	void ApplyComfort(const FBSGameSettings& Now)
+	{
+		FBSComfort Out = BSComfort::Get();
+		Out.TextScale = Now.TextScale;
+		Out.HudScale = static_cast<float>(Now.HudScale);
+		Out.HudOpacity = static_cast<float>(Now.HudOpacity);
+		Out.bContrast = Now.bHighContrast;
+		Out.KeyArt = static_cast<EBSKeyArt>(FMath::Clamp(Now.KeyArt, 0, 3));
+		Out.bHoldToggle = Now.bHoldToggle;
+		static const float LatchS = []
+		{
+			FBSFlatJson Json;
+			TArray<FString> Errors;
+			const bool bRead = BSFlatJsonLoader::LoadDataFile(TEXT("hud.json"), Json, Errors); // erreurs déjà au journal (HUD)
+			return bRead ? Json.NumberOr(TEXT("comfort.hold_latch_s"), 0.3f) : 0.3f;
+		}();
+		Out.HoldLatchS = LatchS;
+		BSComfort::Set(Out);
+	}
+
+	/** Famille de la dernière manette touchée. Une manette Sony vue par Windows comme une Xbox ne se trahit pas : l'option choisit alors. */
+	void WatchPadFamily()
+	{
+		const UInputDeviceSubsystem* Devices = GEngine != nullptr ? GEngine->GetEngineSubsystem<UInputDeviceSubsystem>() : nullptr;
+		if (Devices == nullptr) { return; }
+		const FHardwareDeviceIdentifier Last = Devices->GetMostRecentlyUsedHardwareDevice(FPlatformMisc::GetPlatformUserForUserIndex(0));
+		const FString Name = Last.InputClassName.ToString() + TEXT(" ") + Last.HardwareDeviceIdentifier;
+		if (Name.Contains(TEXT("Keyboard")) || Name.Contains(TEXT("Mouse"))) { return; } // la manette posée garde ses dessins
+		FBSComfort Out = BSComfort::Get();
+		const bool bSony = BSComfort::IsSonyName(Name);
+		const bool bSwitch = BSComfort::IsSwitchName(Name);
+		if (Out.bSonyPad == bSony && Out.bSwitchPad == bSwitch) { return; }
+		Out.bSonyPad = bSony;
+		Out.bSwitchPad = bSwitch;
+		BSComfort::Set(Out);
 	}
 
 	EWindowMode::Type ToWindowMode(int32 Setting)
@@ -79,15 +134,33 @@ void UBSSettingsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	{
 		// Premier lancement avec ce fichier : reprend ce que l'écran des options gardait dans GameUserSettings.ini
 		FBSGameSettings Imported = Store->Get();
-		if (BSCoreMenuBridge::ReadOldSettings(Imported))
-		{
-			Store->Change(Imported);
-		}
+		if (!BSCoreMenuBridge::ReadOldSettings(Imported)) { Imported.Profile = EBSImageProfile::Machine; }
+		Store->Change(Imported);
+	}
+	else if (Store->WasDamaged())
+	{
+		FBSGameSettings Again = Store->Get();
+		Again.Profile = EBSImageProfile::Machine;
+		Store->Change(Again);
+	}
+	FBSFlatJson Profiles;
+	TArray<FString> Errors;
+	if (BSFlatJsonLoader::LoadFile(BSGamePaths::Project(TEXT("Data/profils_machine.json")), Profiles, Errors))
+	{
+		MachineRules.Load(Profiles, Errors);
+		FrameGuard.Tuning.Load(Profiles);
+	}
+	for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Warning, TEXT("Image selon le PC : %s"), *Error); }
+	if (OwnsWindow())
+	{
+		GuardTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UBSSettingsSubsystem::HandleGuard), 0.f);
 	}
 	// Premier lancement ou fichier perdu : la fenêtre et la qualité gardées par Unreal ne sont plus celles des options
 	bVideoPending = !bFound || Store->WasDamaged();
 	Shown = Store->Get();
+	BSLangueLoader::Apply(GetLanguage()); // avant le premier écran : jamais une image dans l'autre langue
 	FBSHitstopModel::bAllowed = Shown.bHitstop;
+	BSSettingsSubsystemDetail::ApplyComfort(Shown);
 	KnownLayout = GetLayout();
 	RefreshKeys();
 	LayoutTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UBSSettingsSubsystem::HandleLayout),
@@ -109,6 +182,7 @@ void UBSSettingsSubsystem::Deinitialize()
 	}
 	FTSTicker::GetCoreTicker().RemoveTicker(WriteTicker);
 	FTSTicker::GetCoreTicker().RemoveTicker(LayoutTicker);
+	FTSTicker::GetCoreTicker().RemoveTicker(GuardTicker);
 	if (Store.IsValid())
 	{
 		// Un écran d'options encore ouvert à la fermeture du jeu : ses changements sont gardés
@@ -138,6 +212,7 @@ bool UBSSettingsSubsystem::HandleWrite(float /*DeltaTime*/)
 
 bool UBSSettingsSubsystem::HandleLayout(float /*DeltaTime*/)
 {
+	BSSettingsSubsystemDetail::WatchPadFamily();
 	if (const FBSKeyLayout Now = GetLayout(); !(Now == KnownLayout))
 	{
 		KnownLayout = Now;
@@ -207,18 +282,27 @@ void UBSSettingsSubsystem::HandleChanged(EBSSettingsPart Part)
 	const FBSGameSettings Before = Shown;
 	const FBSGameSettings& Now = Store->Get();
 	Shown = Now;
+	BSLangueLoader::Apply(GetLanguage());
 	FBSHitstopModel::bAllowed = Now.bHitstop;
+	BSSettingsSubsystemDetail::ApplyComfort(Now);
 	if (BSHasPart(Part, EBSSettingsPart::Video) && !bApplying)
 	{
 		if (Before.WindowMode != Now.WindowMode || Before.bVSync != Now.bVSync || Before.FpsCap != Now.FpsCap || Before.Quality != Now.Quality
-			|| Before.Shadows != Now.Shadows || Before.Effects != Now.Effects)
+			|| Before.Shadows != Now.Shadows || Before.Effects != Now.Effects || Before.WindowLines != Now.WindowLines)
 		{
 			ApplyVideo();
 			ApplyRendering();
 		}
-		else if (Before.bTemporalAA != Now.bTemporalAA || Before.bGlow != Now.bGlow || Before.bAmbientOcclusion != Now.bAmbientOcclusion)
+		else if (Before.bTemporalAA != Now.bTemporalAA || Before.bGlow != Now.bGlow || Before.bAmbientOcclusion != Now.bAmbientOcclusion
+			|| Before.bHardwareRays != Now.bHardwareRays || Before.Brightness != Now.Brightness)
 		{
 			ApplyRendering();
+		}
+		// Un choix du joueur repart d'une image pleine : le gardien juge la nouvelle, pas l'ancienne
+		if (Before.Brightness == Now.Brightness)
+		{
+			FrameGuard.Reset();
+			ApplyShare();
 		}
 		// Le curseur d'échelle passe par ici à chaque cran : lui seul bouge, sans refaire la qualité ni écrire de fichier
 		HandleResized(nullptr, 0);
@@ -242,6 +326,7 @@ void UBSSettingsSubsystem::ApplyAudio(const UWorld& World) const
 	Bus(TEXT("Ambiance"), S.Ambience);
 	Bus(TEXT("Voix"), General * S.Voices);
 	Bus(TEXT("Interface"), General * S.Interface);
+	Audio->SetListening(S.bMono, S.bNight);
 }
 
 void UBSSettingsSubsystem::SetSoundShare(const UWorld& World, float Share)
@@ -262,6 +347,9 @@ void UBSSettingsSubsystem::HandleWorldReady(const UWorld& World)
 		bWindowBound = true;
 		ResizeHandle = FViewport::ViewportResizedEvent.AddUObject(this, &UBSSettingsSubsystem::HandleResized);
 		FullscreenHandle = GEngine->GameViewport->OnToggleFullscreen().AddUObject(this, &UBSSettingsSubsystem::HandleFullscreen);
+		// Premier lancement, ou carte graphique changée : c'est la mesure qui choisit l'image
+		const FBSGameSettings& S = Store->Get();
+		if (S.Profile == EBSImageProfile::Machine && (S.BenchGpu < 0.0 || S.BenchCard != CardId())) { MeasureMachine(); }
 		ApplyRendering();
 		// Unreal garde aussi ces choix, mais les siens peuvent différer (Alt+Entrée, fichier effacé) : l'écran des options a raison
 		if (bVideoPending || !IsVideoApplied())
@@ -274,6 +362,102 @@ void UBSSettingsSubsystem::HandleWorldReady(const UWorld& World)
 			HandleResized(nullptr, 0);
 		}
 	}
+	ScreenHz = BSScreenRate::Read(ScreenHz);
+	// Nouvelle carte, écran encore voilé : le moment d'alléger ce que la partie d'avant n'a pas tenu
+	if (bTooHeavy)
+	{
+		bTooHeavy = false;
+		FBSGameSettings Lighter = Store->Get();
+		if (Lighter.Profile == EBSImageProfile::Machine && MachineRules.StepDown(Lighter)) { Store->Change(Lighter); }
+	}
+}
+
+FBSMachineReading UBSSettingsSubsystem::GetMachine() const
+{
+	const FBSGameSettings& S = Store->Get();
+	const UGameUserSettings* Video = UGameUserSettings::GetGameUserSettings();
+	FBSMachineReading Out;
+	Out.Gpu = static_cast<float>(S.BenchGpu);
+	Out.Cpu = static_cast<float>(S.BenchCpu);
+	Out.ScreenLines = Video != nullptr ? Video->GetDesktopResolution().Y : 0;
+	Out.bRays = GRHISupportsRayTracing;
+	return Out;
+}
+
+int32 UBSSettingsSubsystem::CardId()
+{
+	return static_cast<int32>(GetTypeHash(FPlatformMisc::GetPrimaryGPUBrand()) & 0x7fffffffu);
+}
+
+void UBSSettingsSubsystem::MeasureMachine()
+{
+	UGameUserSettings* Video = OwnsWindow() ? UGameUserSettings::GetGameUserSettings() : nullptr;
+	if (Video == nullptr || MachineRules.Tiers.Num() == 0) { return; }
+	Video->RunHardwareBenchmark(BSSettingsSubsystemDetail::BenchWork, 1.f, 1.f);
+	FBSGameSettings S = Store->Get();
+	S.BenchGpu = Video->GetLastGPUBenchmarkResult();
+	S.BenchCpu = Video->GetLastCPUBenchmarkResult();
+	S.BenchCard = CardId();
+	FBSMachineReading Machine = GetMachine();
+	Machine.Gpu = static_cast<float>(S.BenchGpu);
+	Machine.Cpu = static_cast<float>(S.BenchCpu);
+	MachineRules.Apply(S, EBSImageProfile::Machine, Machine);
+	const FBSMachineRules::FTier* Tier = MachineRules.TierOf(Machine);
+	UE_LOG(LogBestSlayer, Log, TEXT("Image selon le PC : carte %.0f, processeur %.0f, rayons %s, palier %s (qualité %d, 3D en %d lignes à %.0f %%)"),
+		Machine.Gpu, Machine.Cpu, Machine.bRays ? TEXT("oui") : TEXT("non"), Tier != nullptr ? *Tier->Id : TEXT("aucun"), S.Quality, S.RenderLines, S.RenderScale * 100.0);
+	Store->Change(S);
+}
+
+// --- Gardien de la cadence --------------------------------------------------------------------------------------------
+
+bool UBSSettingsSubsystem::IsPlayFrame() const
+{
+	const UWorld* World = GetWorld();
+	const UGameViewportClient* Client = GEngine != nullptr ? GEngine->GameViewport.Get() : nullptr;
+	if (World == nullptr || !World->HasBegunPlay() || World->IsPaused() || Client == nullptr || Client->Viewport == nullptr || !Client->Viewport->IsForegroundWindow()) { return false; }
+	const UBSMenuSubsystem* Menus = World->GetSubsystem<UBSMenuSubsystem>();
+	return !UBSMenuTransit::IsHiding(World) && (Menus == nullptr || !Menus->IsMenuOpen());
+}
+
+bool UBSSettingsSubsystem::HandleGuard(float /*DeltaTime*/)
+{
+	const double Now = FPlatformTime::Seconds();
+	const float Real = static_cast<float>(Now - LastFrameAt); // le temps du jeu est borné, celui-ci dit la vérité
+	LastFrameAt = Now;
+	// Fenêtre revenue devant : l'écran a pu changer de fréquence, ou la fenêtre d'écran
+	const UGameViewportClient* Client = GEngine != nullptr ? GEngine->GameViewport.Get() : nullptr;
+	const bool bFront = Client != nullptr && Client->Viewport != nullptr && Client->Viewport->IsForegroundWindow();
+	if (bFront && !bWasFront) { ScreenHz = BSScreenRate::Read(ScreenHz); }
+	bWasFront = bFront;
+	const FBSGameSettings& S = Store->Get();
+	if (!S.bAdaptive) { return true; }
+	// Au-dessus de 60 images/s, l'image reste aussi belle que le joueur l'a voulue
+	const float Target = BSMachine::TargetFps(S.FpsCap, S.bVSync, ScreenHz);
+	const float Before = FrameGuard.GetShare();
+	const bool bCpuBefore = FrameGuard.IsCpuBound();
+	const bool bPlay = IsPlayFrame();
+	const float Share = FrameGuard.Update(Real, 1.f / Target, bPlay);
+	if (bPlay && Real < 0.25f) { JudgedS += Real; }
+	if (Share != Before)
+	{
+		ApplyShare();
+		UE_LOG(LogBestSlayer, Verbose, TEXT("Gardien de cadence : finesse %.0f %%"), Share * 100.f);
+	}
+	if (FrameGuard.IsCpuBound() && !bCpuBefore) { UE_LOG(LogBestSlayer, Log, TEXT("Gardien de cadence : le processeur fait la cadence, finesse rendue")); }
+	if (!bTooHeavy && S.Profile == EBSImageProfile::Machine && FrameGuard.GetFloorS() > BSSettingsSubsystemDetail::TooHeavyS)
+	{
+		bTooHeavy = true;
+		UE_LOG(LogBestSlayer, Log, TEXT("Gardien de cadence : qualité trop haute pour ce PC, un cran de moins à la prochaine carte"));
+	}
+	return true;
+}
+
+void UBSSettingsSubsystem::ApplyShare() const
+{
+	IConsoleVariable* Percent = OwnsWindow() ? IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage")) : nullptr;
+	const float Share = Store->Get().bAdaptive ? FrameGuard.GetShare() : 1.f;
+	// Même rang que la qualité d'Unreal : une console de développement garde la main
+	if (Percent != nullptr && AppliedScale > 0.0) { Percent->Set(static_cast<float>(FMath::Max(AppliedScale * Share * 100.0, 25.0)), ECVF_SetByScalability); }
 }
 
 bool UBSSettingsSubsystem::IsVideoApplied() const
@@ -284,6 +468,7 @@ bool UBSSettingsSubsystem::IsVideoApplied() const
 		return true;
 	}
 	const FBSGameSettings& S = Store->Get();
+	if (S.WindowLines > 0 && S.WindowMode != 1 && Video->GetScreenResolution().Y != S.WindowLines) { return false; }
 	return Video->GetFullscreenMode() == BSSettingsSubsystemDetail::ToWindowMode(S.WindowMode) && Video->IsVSyncEnabled() == S.bVSync
 		&& FMath::IsNearlyEqual(Video->GetFrameRateLimit(), static_cast<float>(S.FpsCap), 0.5f) && Video->GetTextureQuality() == S.Quality
 		&& Video->GetShadowQuality() == BSSettingsSubsystemDetail::LevelOf(S.Shadows, S.Quality)
@@ -305,7 +490,7 @@ FIntPoint UBSSettingsSubsystem::WindowSize()
 
 FString UBSSettingsSubsystem::GetLanguage() const
 {
-	return BSSaveJson::FromUtf8(BSSettingsModel::LanguageOf(Store->Get().Language, BSSaveJson::ToUtf8(FPlatformMisc::GetDefaultLocale())));
+	return BSSaveJson::FromUtf8(BSSettingsModel::LanguageOf(Store->Get().Language, BSSaveJson::ToUtf8(BSLangueLoader::OfThisPc())));
 }
 
 void UBSSettingsSubsystem::ApplyVideo()
@@ -319,13 +504,17 @@ void UBSSettingsSubsystem::ApplyVideo()
 	const FBSGameSettings& S = Store->Get();
 	const EWindowMode::Type Mode = BSSettingsSubsystemDetail::ToWindowMode(S.WindowMode);
 	int32 Height = WindowSize().Y;
-	if (Video->GetFullscreenMode() != Mode || Height <= 0)
+	const bool bSized = S.WindowLines > 0 && Mode != EWindowMode::WindowedFullscreen;
+	const bool bResize = Mode != EWindowMode::WindowedFullscreen && (bSized ? Video->GetScreenResolution().Y != S.WindowLines : AppliedLines > 0);
+	AppliedLines = bSized ? S.WindowLines : 0;
+	if (Video->GetFullscreenMode() != Mode || Height <= 0 || bResize)
 	{
 		// Plein écran : taille du bureau. Fenêtre : les trois quarts, pour que ses bords restent attrapables.
 		const FIntPoint Desktop = Video->GetDesktopResolution();
 		if (Desktop.X > 0 && Desktop.Y > 0)
 		{
-			const FIntPoint Size = Mode == EWindowMode::Windowed ? FIntPoint(Desktop.X * 3 / 4, Desktop.Y * 3 / 4) : Desktop;
+			const FIntPoint Size = bSized ? FIntPoint(BSMachine::WidthFor(S.WindowLines, Desktop.X, Desktop.Y), S.WindowLines)
+				: (Mode == EWindowMode::Windowed ? FIntPoint(Desktop.X * 3 / 4, Desktop.Y * 3 / 4) : Desktop);
 			Video->SetScreenResolution(Size);
 			Height = Size.Y;
 		}
@@ -337,9 +526,11 @@ void UBSSettingsSubsystem::ApplyVideo()
 	Video->SetOverallScalabilityLevel(S.Quality);
 	Video->SetShadowQuality(BSSettingsSubsystemDetail::LevelOf(S.Shadows, S.Quality));
 	Video->SetVisualEffectQuality(BSSettingsSubsystemDetail::LevelOf(S.Effects, S.Quality));
-	AppliedScale = BSSettingsModel::EffectiveRenderScale(Height, S.RenderScale, S.bNativeResolution);
+	AppliedScale = BSSettingsModel::EffectiveRenderScale(Height, S.RenderScale, S.bNativeResolution, S.RenderLines);
 	Video->SetResolutionScaleValueEx(static_cast<float>(AppliedScale * 100.0));
 	Video->ApplySettings(false);
+	ScreenHz = BSScreenRate::Read(ScreenHz);
+	ApplyShare();
 }
 
 void UBSSettingsSubsystem::ApplyRendering() const
@@ -353,22 +544,31 @@ void UBSSettingsSubsystem::ApplyRendering() const
 	// TSR ou FXAA ; lueur et ombres de contact au niveau de la qualité choisie
 	SetVariable(TEXT("r.AntiAliasingMethod"), S.bTemporalAA ? 4 : 1);
 	SetVariable(TEXT("r.BloomQuality"), S.bGlow ? (S.Quality >= 2 ? 5 : 4) : 0);
+	SetVariable(TEXT("r.MaterialQualityLevel"), BSSettingsModel::MaterialQualityLevel(S.Quality));
 	SetVariable(TEXT("r.AmbientOcclusionLevels"), S.bAmbientOcclusion ? FMath::Clamp(S.Quality, 1, 3) : 0);
 	// Avec Lumen, les ombres de contact viennent de son propre calcul de proximité et non du précédent
 	SetVariable(TEXT("r.Lumen.ScreenProbeGather.ShortRangeAO"), S.bAmbientOcclusion ? 1 : 0);
+	// Sans rayons matériels, Lumen passe par ses champs de distance ; MegaLights, qui les exige, rend la main aux lampes ordinaires
+	const int32 Rays = S.bHardwareRays && GRHISupportsRayTracing ? 1 : 0;
+	SetVariable(TEXT("r.Lumen.HardwareRayTracing"), Rays);
+	SetVariable(TEXT("r.MegaLights.Allowed"), Rays);
+	// Ne plus tenir à jour la scène des rayons quand personne ne les lit
+	SetVariable(TEXT("r.RayTracing.Enable"), Rays);
+	if (GEngine != nullptr) { GEngine->DisplayGamma = BSSettingsSubsystemDetail::BaseGamma * static_cast<float>(S.Brightness); }
 }
 
 void UBSSettingsSubsystem::HandleResized(FViewport* /*Viewport*/, uint32 /*Unused*/)
 {
 	// La 3D est plafonnée en hauteur : une fenêtre agrandie change donc l'échelle à appliquer
 	const int32 Height = WindowSize().Y;
+	if (!bApplying && OwnsWindow()) { ScreenHz = BSScreenRate::Read(ScreenHz); }
 	UGameUserSettings* Video = OwnsWindow() ? UGameUserSettings::GetGameUserSettings() : nullptr;
 	if (bApplying || Video == nullptr || Height <= 0)
 	{
 		return;
 	}
 	const FBSGameSettings& S = Store->Get();
-	const double Scale = BSSettingsModel::EffectiveRenderScale(Height, S.RenderScale, S.bNativeResolution);
+	const double Scale = BSSettingsModel::EffectiveRenderScale(Height, S.RenderScale, S.bNativeResolution, S.RenderLines);
 	if (FMath::IsNearlyEqual(Scale, AppliedScale, 0.001))
 	{
 		return;
@@ -377,6 +577,7 @@ void UBSSettingsSubsystem::HandleResized(FViewport* /*Viewport*/, uint32 /*Unuse
 	AppliedScale = Scale;
 	Video->SetResolutionScaleValueEx(static_cast<float>(Scale * 100.0));
 	Video->ApplyNonResolutionSettings();   // sans écrire GameUserSettings.ini : l'échelle est reposée à chaque lancement
+	ApplyShare();
 }
 
 void UBSSettingsSubsystem::HandleFullscreen(bool bFullscreen)

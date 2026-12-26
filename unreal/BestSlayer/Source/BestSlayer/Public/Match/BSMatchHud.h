@@ -7,6 +7,7 @@
 #include "Match/BSMatchPlay.h"
 #include "UI/BSCombatHud.h"
 #include "UI/BSHudModels.h"
+#include "UI/BSHudReading.h"
 #include "UI/Hud/BSRunHudGauges.h"
 #include "BSMatchHud.generated.h"
 
@@ -66,9 +67,15 @@ public:
 		bFeed = Box.W > 0.f;
 		if (bFeed) { FeedBox = Box; } // gardée à la disparition : le repère redescend en glissant
 	}
-	bool IsAnnouncing() const { return Wave.Banner().Kind != EBSBannerKind::None; }
+	bool IsAnnouncing() const { return Reading.News.IsShowing() || Show.CardAge < Show.CardS; }
+	/** Part du HUD de progression encore montrée : il s'efface avec le calme. */
+	float CalmAlpha() const { return Reading.Calm.Alpha(); }
+	/** Part gardée pendant un coup de boss : niveau, ressources et objets attendent. */
+	float StillAlpha() const { return Reading.Still(); }
 	/** Place de la vie et des capacités (hud.json), et confort choisi par le joueur. */
 	FBSRunHudGaugeLayout GaugeLayout() const;
+	/** Plaques du haut de l'écran, que les barres d'ennemis laissent libres. */
+	const TArray<FBSMenuRect>& TopPlates() const { return Reading.TopPlates(); }
 	bool WantsOfferReserve() const { return bOfferReserve; }
 	/** Part de la fiche du héros à l'écran : le HUD lui laisse la place. */
 	void SetCovered(float Share) { Covered = Share; }
@@ -150,7 +157,7 @@ private:
 	/** Dt : temps de jeu, nul en pause et ralenti avec le monde ; LiveDt : temps réel hors pause, pour les éclats et la carte. */
 	void WatchBoss(float Dt, float LiveDt);
 	static EBSHudPhase PhaseOf(const ABSMatchDirector& D);
-	void FeedSlot(int32 Index, const TCHAR* Name, const TCHAR* ActionId, float ReadyShare, bool bGauge, float Dt);
+	void FeedSlot(int32 Index, const FString& Name, const TCHAR* ActionId, float ReadyShare, bool bGauge, float Dt);
 
 	int32 PaintVitals(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer) const;
 	int32 PaintSlots(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer) const;
@@ -164,7 +171,6 @@ private:
 	int32 PaintChoice(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Top, float A) const;
 	int32 PaintDown(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, const ABSMatchDirector& D) const;
 	int32 PaintHurt(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S) const;
-	int32 PaintStagger(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Top) const;
 	UFUNCTION() void HandleStagger(float Value, float Maximum);
 	UFUNCTION() void HandleStaggered();
 	void HandleHurt(const FVector& From);
@@ -175,6 +181,12 @@ private:
 	/** Touche choisie par le joueur pour cette action, sur l'appareil qu'il tient. */
 	FString KeyLabel(const TCHAR* ActionId) const;
 	bool OnPad() const;
+
+	/** Calme, viseur, annonces et sons écrits : les mêmes que chez l'invité. */
+	void WatchReading(const ABSMatchDirector& D, float Dt);
+	FBSHudReading Reading;
+	/** Dernière annonce de la partie déjà lue (FBSMatchToast::Serial). */
+	int32 HeardToast = 0;
 
 	static constexpr int32 SlotCount = 3;
 	FSlot Slots[SlotCount];

@@ -16,6 +16,7 @@ REPO = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
 CPP = os.path.join(REPO, "unreal", "BestSlayer", "Source", "BestSlayer", "Private", "Arena", "Radome", "BSRadomeDecor.cpp")
 
 assets, customs = {}, []
+parameters, overrides, parents = [], [], {}   # comme check_cour.py : lus par l'aperçu (cour/preview_hlsl.py)
 
 
 def glb_meshes(path):
@@ -84,8 +85,19 @@ class Mel(Obj):
     def create_material_expression(self, mat, cls, x, y):
         e = Obj(cls=cls)
         if cls == "MaterialExpressionCustom":
+            e.owner = mat.name
             customs.append(e)
+        if "Parameter" in cls:
+            parameters.append(((cls, mat.name), e))
         return e
+
+    def set_material_instance_parent(self, mi, parent):
+        parents[mi.name] = parent.name
+
+    def set_material_instance_scalar_parameter_value(self, mi, key, value):
+        overrides.append((mi.name, parents[mi.name], key, value))
+
+    set_material_instance_vector_parameter_value = set_material_instance_scalar_parameter_value
 
     def connect_material_expressions(self, src, out, dst, pin):
         dst.links[pin] = src
@@ -121,7 +133,11 @@ class Unreal(types.ModuleType):
             return Names()
         if key in ("Vector", "Rotator", "LinearColor", "Name", "CustomInput", "AssetImportTask", "MaterialFactoryNew",
                    "MaterialInstanceConstantFactoryNew"):
-            return lambda *a: Obj(cls=key)
+            def make(*args):
+                made = Obj(cls=key)
+                made.args = args
+                return made
+            return make
         return key
 
 
@@ -195,8 +211,9 @@ for e in customs:
         except RuntimeError as error:
             errors.append("{} : {}".format(e.props["description"], str(error)[:600]))
 
-for line in errors:
-    print("ÉCHEC ", line)
-print("{} matières, {} modules, {} nœuds HLSL {}, {} avertissement(s), {} erreur(s)".format(len(report["materials"]), len(report["modules"]),
-      len(customs), "compilés" if compiler else "NON compilés (slangpy absent)", len(report["warnings"]), len(errors)))
-sys.exit(1 if errors else 0)
+if __name__ == "__main__":
+    for line in errors:
+        print("ÉCHEC ", line)
+    print("{} matières, {} modules, {} nœuds HLSL {}, {} avertissement(s), {} erreur(s)".format(len(report["materials"]), len(report["modules"]),
+          len(customs), "compilés" if compiler else "NON compilés (slangpy absent)", len(report["warnings"]), len(errors)))
+    sys.exit(1 if errors else 0)

@@ -7,6 +7,7 @@
 #include "Fonts/SlateFontInfo.h"
 #include "Layout/Geometry.h"
 #include "Rendering/DrawElements.h"
+#include "UI/BSComfort.h"
 #include "UI/BSHudModels.h"
 
 namespace BSHudPaint
@@ -27,12 +28,7 @@ namespace BSHudPaint
 		const FLinearColor Trail = FLinearColor(FColor(143, 134, 118));    // Color(0.56, 0.525, 0.463)
 		/** Barre du boss (hud.json > boss_bar). */
 		const FLinearColor BossFill = FLinearColor(FColor(196, 32, 26));     // #C4201A
-		const FLinearColor BossGuard = FLinearColor(FColor(164, 92, 255));   // #A45CFF, violet de la Faille
-		const FLinearColor BossGuardVeil = FLinearColor(FColor(74, 44, 114)); // #4A2C72
 		const FLinearColor BossFillTop = FLinearColor(FColor(255, 90, 60));  // #FF5A3C
-		const FLinearColor BossTrail = FLinearColor(FColor(244, 230, 200));  // #F4E6C8
-		const FLinearColor BossBack = FLinearColor(FColor(18, 12, 14));      // #120C0E
-		const FLinearColor BossFrame = FLinearColor(FColor(185, 168, 138));  // #B9A88A
 	}
 
 	/** Rectangle plein. */
@@ -61,21 +57,6 @@ namespace BSHudPaint
 	/** Polygone convexe plein (éventail), une couleur par sommet. */
 	void ConvexFill(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, const TArray<FVector2f>& Points,
 		const TArray<FLinearColor>& Colors);
-	/** Polygone convexe coupé entre deux verticales x = MinX et x = MaxX (Sutherland-Hodgman). */
-	TArray<FVector2f> ClipX(const TArray<FVector2f>& Poly, float MinX, float MaxX);
-	/** Forme de la barre de boss (hud_boss_bar.gd > _shape) : bande à pointes, Inset px vers l'intérieur. */
-	TArray<FVector2f> BossShape(float X0, float Y0, float W, float H, float Inset);
-
-	/**
-	 * Garde d'un boss « fermé » par-dessus sa barre (hud_boss_bar.gd > _draw_guard_hatch, _draw_guard_label) : vie voilée
-	 * de violet et hachurée, cadre violet, puis éclat à l'ouverture. deux couches.
-	 */
-	void BossGuard(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, float X0, float Y0, float W, float H, float Inset,
-		float S, const FBSBossBarModel& Bar, float HatchPx, float Alpha);
-	/** Texte de la garde dans une pastille sombre au milieu de la barre ; à poser après les marques de phase (deux couches). */
-	void BossGuardLabel(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, float X0, float Y0, float W, float H,
-		float S, const FBSBossBarModel& Bar, const FSlateFontInfo& Font, float Alpha);
-
 	/** Taille d'un texte dans une police. */
 	FVector2f Measure(const FText& Text, const FSlateFontInfo& Font);
 	/** Texte posé à Pos (coin haut gauche), avec une ombre portée douce pour rester lisible sur le décor clair. */
@@ -100,15 +81,36 @@ namespace BSHudPaint
 	FSlateFontInfo GameFont(const TCHAR* File, float SizePx, FName EngineFallback = TEXT("Regular"));
 	/** Même police à une autre taille (FSlateFontInfo compte en points : 1 px de la base 1080p = 0,75 pt). */
 	FSlateFontInfo Sized(const FSlateFontInfo& Font, float SizePx);
-	/** Texte courant : SizePx × Scale, jamais sous 18 px à 1080p (plancher de lisibilité du jeu, ui_theme.gd), même
-	 *  avec une taille de HUD réduite. Base1080 = échelle de l'écran seule, sans le réglage du joueur. */
+	/** Jamais sous le plancher de lisibilité (20 px à 1080p), même avec un HUD réduit ; sans la taille de texte du joueur, pour ce
+	 *  qui s'agrandit déjà en bloc. Base1080 = échelle de l'écran seule, sans le réglage du joueur. */
+	inline FSlateFontInfo ReadableFixed(const FSlateFontInfo& Font, float SizePx, float Scale, float Base1080)
+	{
+		return Sized(Font, FMath::Max(SizePx * Scale, BSComfort::FloorPx * Base1080));
+	}
+	/** Texte courant : la même, avec la taille de texte choisie par le joueur (100 à 150 %). */
 	inline FSlateFontInfo Readable(const FSlateFontInfo& Font, float SizePx, float Scale, float Base1080)
 	{
-		return Sized(Font, FMath::Max(SizePx * Scale, 18.f * Base1080));
+		return ReadableFixed(Font, BSComfort::Grown(SizePx), Scale, Base1080);
 	}
+	/** Hauteur d'une ligne fixée à Px pour la taille normale, à la taille de texte du joueur. */
+	inline float Row(float Px) { return Px * BSComfort::Get().TextScale; }
+
+	/** Pictogramme d'une touche, calé à gauche sur X et centré sur MidY (pixels du widget) ; H : hauteur. Rend sa largeur. */
+	float KeyWidth(FSlateWindowElementList& Out, const FGeometry& Geo, const FString& Name, float H);
+	int32 Key(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, float X, float MidY, const FString& Name, float H, float Alpha);
+
+	/** Une touche et ce qu'elle fait, centrées sur Cx : l'invite d'interaction. Un seul dessin, chez l'hôte et chez l'invité. */
+	int32 Prompt(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, float Cx, float Y, const FString& KeyName, const FString& Words,
+		const FSlateFontInfo& Font, float S, float Alpha);
+	/** Plusieurs touches et leurs mots sur une ligne centrée. */
+	struct FKeyWord { FString KeyName; FString Words; };
+	int32 KeyLine(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, float Cx, float Y, const TArray<FKeyWord>& Row,
+		const FSlateFontInfo& Font, float S, float Alpha);
 
 	/** Échelle de la base 1080p pour un widget de cette taille. */
 	inline float Scale1080(const FGeometry& Geo) { return FMath::Max(Geo.GetLocalSize().Y / 1080.f, 0.25f); }
+	/** Teinte d'une rareté, la même que sur les cartes et dans les menus (BSMenuRarity) ; un commun reste en ivoire. */
+	FLinearColor RarityTone(const FString& Rarity);
 	inline FLinearColor WithAlpha(FLinearColor C, float A) { C.A *= A; return C; }
 	/** Couleur de danger adaptée au mode daltonien (comparaison en sRGB, comme danger_palette.gd) ; alpha conservé. */
 	FLinearColor AdaptDanger(const FLinearColor& C, const FBSDangerPalette& Danger, EBSColorblindMode Mode);

@@ -1,8 +1,10 @@
 // Effets visuels (Vfx/) : logique pure sur les vraies données. Cloud : unreal/tools/cloud-tests/run.sh vfx.
 
+#include <cstdio>
 #include "BSTestMacros.h"
 #include "BSVfxTestData.h"
 #include "Items/BSItemCueFx.h"
+#include "Vfx/BSBrokenGround.h"
 #include "Vfx/BSVfxDanger.h"
 #include "Vfx/BSVfxFeedback.h"
 #include "Vfx/BSDemainFx.h"
@@ -149,10 +151,13 @@ namespace BSVfxTestKit
 		case 87: { const FLinearColor Teal(0.2f, 1.f, 0.8f); for (const TCHAR* Kind : {TEXT("slam"), TEXT("rift"), TEXT("echo"), TEXT("rise"), TEXT("embers"), TEXT("fall"), TEXT("dust")}) { HeroStage(S, C, Kind, Zero, Fwd, Teal, true); } return true; }
 		case 88: AstralLine(S, C, Zero, Fwd, 1400.f, 1.5f); return true;
 		case 89: CorpseFall(S, C, Zero, 0.6f, 2.f, false); CorpseFall(S, C, Zero, 0.f, 2.f, true); CorpseReward(S, C, Zero, 2.f); return true;
+		case 90: ItemHeldBark(S, C, Zero, FLinearColor(0.2f, 0.7f, 1.f)); return true;
+		case 91: ItemHeldHeavy(S, C, Zero, 0.3f, FLinearColor(0.2f, 0.7f, 1.f)); return true;
+		case 92: ItemHeldCracked(S, C, Zero, FLinearColor(0.2f, 0.7f, 1.f)); return true;
 		default: return false;
 		}
 	}
-	const int32 RecipeCount = 90;
+	const int32 RecipeCount = 93;
 }
 
 BS_TEST(FBSVfxMarksLayerTest, "BestSlayer.Vfx.Fantassin.MarksHaveTheirOwnLayer")
@@ -238,6 +243,95 @@ BS_TEST(FBSVfxConfigTest, "BestSlayer.Vfx.Config.RealData")
 	BS_PASS;
 }
 
+BS_TEST(FBSVfxGestureFormTest, "BestSlayer.Vfx.Items.EachGestureHasItsShape")
+{
+	FBSVfxConfig C;
+	BSVfxTestKit::Config(C);
+	FBSFlatJson Loot;
+	BS_TRUE("gestes lus", BSVfxTestData::LoadTuned(TEXT("loot_items"), Loot));
+	const auto Look = [&C](const FString& Id, const TCHAR* Key) { return C.Items.Json.TextOr(FString(TEXT("look.")) + Id + TEXT(".") + Key, FString()); };
+	const FVector At(400, 0, 0);
+	const FLinearColor Grey(0.2f, 0.2f, 0.2f);
+	// Les dix-huit mutations : deux gestes du même héros n'ont jamais la même forme
+	const TArray<TArray<FString>> Heroes = {
+		{TEXT("geste_faille_ouverte"), TEXT("geste_taille_croix"), TEXT("geste_lame_aimant"), TEXT("geste_lame_fendue"), TEXT("geste_contre_pied"), TEXT("geste_estoc_vide")},
+		{TEXT("geste_marteau"), TEXT("geste_mur_roulant"), TEXT("geste_dette_de_fer"), TEXT("geste_epines"), TEXT("geste_harpon")},
+		{TEXT("geste_soleil_froid"), TEXT("geste_nid"), TEXT("geste_sceau_jumeau"), TEXT("geste_sceau_prede"), TEXT("geste_trainee"), TEXT("geste_pas_de_cendre")},
+		{TEXT("geste_deuxieme_passage"), TEXT("geste_point_mort"), TEXT("geste_couloir"), TEXT("geste_paradoxe"), TEXT("geste_temps_mort")}};
+	for (const TArray<FString>& Kit : Heroes)
+	{
+		TArray<FString> Seen;
+		for (const FString& Id : Kit)
+		{
+			const FString Style = Look(Id, TEXT("style"));
+			BS_FALSE("une forme à soi", Style.IsEmpty() || Seen.Contains(Style));
+			Seen.Add(Style);
+		}
+	}
+	int32 Laid = 0;
+	for (const TCHAR* const Id : {TEXT("geste_faille_ouverte"), TEXT("geste_soleil_froid"), TEXT("geste_nid"), TEXT("geste_sceau_jumeau"), TEXT("geste_pas_de_cendre"),
+		TEXT("geste_deuxieme_passage"), TEXT("geste_paradoxe"), TEXT("geste_braise_canalisation")})
+	{
+		// L'objet posé tient exactement le temps que le geste met à partir : il ne ment pas sur le moment
+		const FString G = FString(TEXT("gestes.")) + Id;
+		const float Hold = static_cast<float>(C.Items.Json.NumberOr(FString(TEXT("look.")) + Id + TEXT(".hold_s"), 0.0));
+		const double Delay = Loot.NumberOr(G + TEXT(".delay"), 0.0);
+		const double Whole = Delay + (Loot.NumberOr(G + TEXT(".pulses"), 1.0) - 1.0) * Loot.NumberOr(G + TEXT(".interval"), 0.0);
+		BS_NEAR("tenu jusqu'au bout", Hold, Whole, 0.06);
+		FBSVfxSim S = BSVfxTestKit::Sim(C);
+		BS_TRUE("objet connu", BSVfxRecipes::ItemLaid(S, C, Look(Id, TEXT("laid")), At, 260.f, Grey, Hold));
+		BSVfxTestKit::Run(S, Hold * 0.6f);
+		BS_TRUE("encore là avant de partir", S.GetSpikes().Num() > 0);
+		BSVfxTestKit::Run(S, Hold * 0.4f + 0.3f);
+		BS_EQ("parti après", S.GetSpikes().Num(), 0);
+		++Laid;
+	}
+	BS_EQ("huit objets posés", Laid, 8);
+	for (const TCHAR* const Form : {TEXT("hatch"), TEXT("spit"), TEXT("scatter"), TEXT("hammer"), TEXT("hooks"), TEXT("magnet"), TEXT("dial"), TEXT("standstill"), TEXT("shatter"), TEXT("again"), TEXT("pyre"), TEXT("bastion"), TEXT("lances")})
+	{
+		FBSVfxSim S = BSVfxTestKit::Sim(C);
+		BS_TRUE("zone connue, en foule aussi", BSVfxRecipes::ItemZone(S, C, Form, At, 280.f, Grey, 0.4f, 0.8f));
+		BS_EQ("aucun cratère ni cercle au sol", S.GetCraters().Num(), 0);
+	}
+	for (const TCHAR* const Form : {TEXT("march"), TEXT("trail"), TEXT("stitch"), TEXT("feints"), TEXT("comet"), TEXT("rungs"), TEXT("brands")})
+	{
+		FBSVfxSim S = BSVfxTestKit::Sim(C);
+		BS_TRUE("trait connu, même sans longueur", BSVfxRecipes::ItemWay(S, C, Form, At, At, 100.f, Grey) && BSVfxRecipes::ItemWay(S, C, Form, At, FVector(0, 0, 90), 100.f, Grey));
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSGroundEarlyTest, "BestSlayer.Sol.Jour.LeDebutDeMonteeSeLitAuRadome")
+{
+	const FBSGroundStone Was = BSBrokenGround::Stone();
+	FBSVfxConfig C;
+	BSVfxTestKit::Config(C);
+	const auto Glow = [](float Early, float Progress)
+	{
+		FBSGroundStone Stone;
+		Stone.Early = Early;
+		BSBrokenGround::UseStone(Stone);
+		FBSGroundShape Disc;
+		Disc.Along = Disc.Across = 200.f;
+		FBSGroundLook L;
+		L.Progress = Progress;
+		FBSVfxMesh Light, Rock;
+		Light.Stone = &Rock;
+		BSBrokenGround::Build(Disc, L, BSBrokenGround::FFloor(), FVector(-300, 0, 330), 1.f, Light);
+		float Sum = 0.f;
+		for (const FLinearColor& V : Rock.Colors) { Sum += V.A; }
+		return Sum;
+	};
+	const float Early = C.GroundStone(TEXT("radome")).Early;
+	BS_TRUE("réglé dans les données", Early > 0.2f);
+	BS_NEAR("les autres lieux ne changent pas", C.GroundStone(TEXT("cour_nuit")).Early, 0.f, 1e-6);
+	BS_TRUE("départ nettement plus chaud", Glow(Early, 0.05f) > 1.4f * Glow(0.f, 0.05f));
+	BS_NEAR("coup inchangé", Glow(Early, 1.f), Glow(0.f, 1.f), 0.02f * Glow(0.f, 1.f));
+	BS_TRUE("la chaleur monte encore jusqu'au coup", Glow(Early, 1.f) > 1.15f * Glow(Early, 0.05f));
+	BSBrokenGround::UseStone(Was);
+	BS_PASS;
+}
+
 BS_TEST(FBSVfxItemLookTest, "BestSlayer.Vfx.Items.LookAndCrowd")
 {
 	FBSVfxConfig C;
@@ -253,6 +347,10 @@ BS_TEST(FBSVfxItemLookTest, "BestSlayer.Vfx.Items.LookAndCrowd")
 		const FLinearColor Shown = BSItemCueFx::ColorOf(C, Effect, FString());
 		BS_FALSE("jamais le rouge ennemi", Shown.R > 0.6f && Shown.G < 0.12f && Shown.B < 0.12f);
 	}
+	// Deux effets qui partent souvent ensemble n'ont pas la même silhouette
+	const auto Style = [&C](const TCHAR* Id) { return C.Items.Json.TextOr(FString(TEXT("look.")) + Id + TEXT(".style"), FString()); };
+	BS_FALSE("garde et rempart", Style(TEXT("guard_shock")) == Style(TEXT("bulwark_pulse")));
+	BS_FALSE("mort et coup de grâce", Style(TEXT("kill_burst")) == Style(TEXT("finisher_blast")));
 	FBSItemCue Death;
 	Death.Effect = TEXT("kill_burst");
 	Death.Radius = 3.f;
@@ -483,6 +581,78 @@ BS_TEST(FBSVfxMeltColorTest, "BestSlayer.Vfx.Boss.MeltStaysOrange")
 	BS_PASS;
 }
 
+BS_TEST(FBSVfxBossRingTest, "BestSlayer.Vfx.Boss.CouronneVideAuCentre")
+{
+	// Purge, 2e temps : la bande de 4,2 à 7,4 m frappe, le centre est l'abri. Rien n'y naît, tout le tour se lit
+	FBSVfxConfig C;
+	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
+	const auto Look = [&C](bool bRing, float& Nearest, float& Farthest, int32& Quarters)
+	{
+		FBSVfxSim S = BSVfxTestKit::Sim(C);
+		if (bRing) { BSVfxRecipes::BossRing(S, C, C.SignatureOf(TEXT("contremaitre")), BSVfxTestKit::Zero, 420.f, 740.f); }
+		else { BSVfxRecipes::BossDisc(S, C, C.SignatureOf(TEXT("contremaitre")), BSVfxTestKit::Zero, 740.f, false); }
+		S.BeginFrame();
+		S.Step(1.f / 60.f);
+		Nearest = 1.0e6f;
+		Farthest = 0.f;
+		bool Seen[4] = {};
+		FBSVfxMesh Meshes[3];
+		S.Build(FVector(0.0, 0.0, 2000.0), Meshes[0], Meshes[1], Meshes[2]);
+		for (const FBSVfxMesh& M : Meshes)
+		{
+			for (const FVector& V : M.Vertices)
+			{
+				const float Far = static_cast<float>(FVector(V.X, V.Y, 0.0).Size());
+				Nearest = FMath::Min(Nearest, Far);
+				Farthest = FMath::Max(Farthest, Far);
+				Seen[(V.X > 0.0 ? 1 : 0) + (V.Y > 0.0 ? 2 : 0)] = true;
+			}
+		}
+		for (const FBSVfxLight& L : S.GetLights()) { Nearest = FMath::Min(Nearest, static_cast<float>(FVector(L.At.X, L.At.Y, 0.0).Size())); }
+		Quarters = Seen[0] + Seen[1] + Seen[2] + Seen[3];
+	};
+	float Near = 0.f, Far = 0.f, DiscNear = 0.f, DiscFar = 0.f;
+	int32 Quarters = 0, Unused = 0;
+	Look(true, Near, Far, Quarters);
+	Look(false, DiscNear, DiscFar, Unused);
+#ifdef BS_CLOUD_TESTS
+	std::printf("  effets les plus proches du centre : disque %.0f cm, couronne %.0f cm (bord intérieur 420)\n", DiscNear, Near);
+#endif
+	BS_TRUE("le disque, lui, éclate au centre", DiscNear < 200.f);
+	BS_TRUE("rien dans l'abri", Near > 420.f - 25.f);
+	BS_TRUE("jusqu'au bord dehors", Far > 640.f);
+	BS_EQ("tout autour", Quarters, 4);
+	BS_PASS;
+}
+
+#ifdef BS_CLOUD_TESTS
+BS_TEST(FBSVfxRiposteSoundTest, "BestSlayer.Vfx.Boss.ChaqueRiposteASonSon")
+{
+	FBSVfxSources S;
+	TArray<FString> Errors;
+	FBSVfxConfig C;
+	BSVfxTestData::LoadAll(S);
+	FBSFlatJson Tuned;
+	BS_TRUE("réglages Unreal lus", BSVfxTestData::LoadTuned(TEXT("feedback"), Tuned));
+	S.Feedback = Tuned;
+	BS_TRUE("Réglages", C.Load(S, Errors, nullptr, EBSColorblindMode::None));
+	const FString Boss(TEXT("contremaitre"));
+	const FString Pilon = C.SoundFor(Boss, FString(TEXT("pilon_stomp")));
+	const TCHAR* Feels[] = {TEXT("purge"), TEXT("exhaust"), TEXT("gutters")};
+	for (int32 i = 0; i < 3; ++i)
+	{
+		const FString Mine = C.SoundFor(Boss, FString(Feels[i]));
+		BS_FALSE("ne sonne pas comme le pilon", Mine.IsEmpty() || Mine == Pilon);
+		for (int32 j = 0; j < i; ++j) { BS_FALSE("ni comme une autre", Mine == C.SoundFor(Boss, FString(Feels[j]))); }
+		BS_TRUE("les coups du même instant se taisent", C.SoundFor(Boss, FString(Feels[i]) + TEXT("_quiet")).IsEmpty());
+	}
+	BS_TRUE("une attaque sans son garde celui du boss", C.SoundFor(Boss, FString(TEXT("inconnue"))) == C.SignatureOf(Boss).Sound);
+	BS_FALSE("Ferraille et Remontage diffèrent", C.SoundFor(FString(TEXT("grand_recycleur")), FString(TEXT("scrap"))) == C.SoundFor(FString(TEXT("grand_recycleur")), FString(TEXT("rebuild"))));
+	BS_FALSE("Pustules et Glandes diffèrent", C.SoundFor(FString(TEXT("mere_crachat")), FString(TEXT("pustules"))) == C.SoundFor(FString(TEXT("mere_crachat")), FString(TEXT("glands"))));
+	BS_PASS;
+}
+#endif
+
 BS_TEST(FBSVfxFoeStonesTest, "BestSlayer.Vfx.Sim.FoeStonesStay")
 {
 	FBSVfxConfig C;
@@ -547,6 +717,7 @@ BS_TEST(FBSVfxBudgetTest, "BestSlayer.Vfx.Sim.BudgetHolds")
 	S.Step(0.05f);
 	FBSVfxMesh Glow, Dust, Solid;
 	S.Build(FVector(-600, 0, 300), Glow, Dust, Solid);
+	std::printf("  mesure : pire cas, %d + %d + %d sommets, %d ondes\n", Glow.Vertices.Num(), Dust.Vertices.Num(), Solid.Vertices.Num(), S.GetWaves().Num());
 	BS_TRUE("Pire cas borné", Glow.Vertices.Num() + Dust.Vertices.Num() + Solid.Vertices.Num() < 140000);
 	S.Clear();
 	BS_TRUE("Clear vide tout", S.IsEmpty());
@@ -626,7 +797,8 @@ BS_TEST(FBSVfxWaveTest, "BestSlayer.Vfx.Wave.ShowsExactHitBand")
 		S.Step(1.f / 60.f);
 	}
 	BS_NEAR("À mi-course : rayon de la règle", S.GetWaves()[0].Radius(), 600.f, 1.f);
-	FBSVfxMesh Glow, Dust, Solid;
+	FBSVfxMesh Glow, Dust, Solid, Stone;
+	Glow.Stone = &Stone;
 	FBSVfxSim Bare = BSVfxTestKit::Sim(C);
 	FBSVfxWave W = BSVfxRecipes::MakeWave(C, C.SignatureOf(TEXT("contremaitre")), 7, BSVfxTestKit::Zero, 100.f, 1100.f, 1.f, 160.f, 50.f);
 	W.DebrisPerS = W.DustPerS = W.SparksPerS = 0.f;
@@ -634,17 +806,35 @@ BS_TEST(FBSVfxWaveTest, "BestSlayer.Vfx.Wave.ShowsExactHitBand")
 	Bare.Step(0.5f);
 	Bare.Build(FVector(-900, 0, 400), Glow, Dust, Solid);
 	double Min = 1.0e9, Max = 0.0, Top = 0.0;
-	for (const FVector& V : Solid.Vertices)
+	for (const FVector& V : Stone.Vertices)
 	{
 		const double R = FMath::Sqrt(V.X * V.X + V.Y * V.Y);
 		Min = FMath::Min(Min, R);
 		Max = FMath::Max(Max, R);
 		Top = FMath::Max(Top, V.Z);
 	}
-	BS_TRUE("Des dalles se lèvent", Solid.Vertices.Num() > 0);
-	BS_TRUE("Bord intérieur dans la bande", Min >= 520.0 - 6.0 && Min < 545.0);
-	BS_TRUE("Front dans la bande", Max <= 680.0 + 6.0 && Max > 655.0);
+	const double Over = FBSVfxWave::SlabOverCm + 0.1; // une dalle entière au bord de la bande
+	BS_TRUE("Des dalles se lèvent", Stone.Vertices.Num() > 0);
+	BS_TRUE("Bord intérieur dans la bande", Min >= 520.0 - Over && Min < 545.0);
+	BS_TRUE("Front dans la bande", Max <= 680.0 + Over && Max > 655.0);
 	BS_TRUE("La crête reste sautable à l'œil", Top > 20.0 && Top < 110.0);
+	// Effets réduits : la bande est la même, sans pan dressé ni front ardent
+	const auto Hottest = [](const FBSVfxMesh& M) { float A = 0.f; for (const FLinearColor& Tone : M.Colors) { A = FMath::Max(A, Tone.A); } return A; };
+	FBSVfxMesh CalmGlow, CalmDust, CalmSolid, CalmStone;
+	CalmGlow.Stone = &CalmStone;
+	BSBrokenGround::UseCalm(true);
+	Bare.Build(FVector(-900, 0, 400), CalmGlow, CalmDust, CalmSolid);
+	BSBrokenGround::UseCalm(false);
+	double CalmTop = 0.0, CalmMin = 1.0e9, CalmMax = 0.0;
+	for (const FVector& V : CalmStone.Vertices)
+	{
+		const double R = FMath::Sqrt(V.X * V.X + V.Y * V.Y);
+		CalmTop = FMath::Max(CalmTop, V.Z);
+		CalmMin = FMath::Min(CalmMin, R);
+		CalmMax = FMath::Max(CalmMax, R);
+	}
+	BS_TRUE("Effets réduits : pans plus bas, lueur plus douce", CalmTop < 0.75 * Top && CalmTop > 15.0 && Hottest(CalmStone) < 0.75f * Hottest(Stone));
+	BS_TRUE("Effets réduits : la bande qui touche ne change pas", FMath::Abs(CalmMin - Min) < 8.0 && FMath::Abs(CalmMax - Max) < 8.0);
 	S.EndWave(7);
 	BSVfxTestKit::Run(S, 4.f);
 	BS_TRUE("L'onde retombe", S.IsEmpty());
@@ -653,7 +843,7 @@ BS_TEST(FBSVfxWaveTest, "BestSlayer.Vfx.Wave.ShowsExactHitBand")
 
 BS_TEST(FBSVfxWaveHoleTest, "BestSlayer.Vfx.Wave.NoFalseGap")
 {
-	// V40 : tout l'anneau blesse, donc aucun passage de plus de 80 cm entre deux pierres du front, et rien de plus haut que la règle
+	// V40 : tout l'anneau blesse, donc aucun passage de plus de 80 cm entre deux pierres de la bande, et rien de plus haut que la règle
 	FBSVfxConfig C;
 	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
 	float Widest = 0.f, Top = 0.f;
@@ -667,21 +857,22 @@ BS_TEST(FBSVfxWaveHoleTest, "BestSlayer.Vfx.Wave.NoFalseGap")
 			S.StartWave(W);
 			S.Step(0.1f * static_cast<float>(Shot));
 			const float R = S.GetWaves()[0].Radius();
-			FBSVfxMesh Glow, Dust, Solid;
+			FBSVfxMesh Glow, Dust, Solid, Stone;
+			Glow.Stone = &Stone;
 			S.Build(FVector(-900, 0, 400), Glow, Dust, Solid);
-			// Tour découpé en cases d'un quart de degré, cochées par l'arc que couvre chaque triangle du front
+			// Tour découpé en cases d'un quart de degré, cochées par l'arc que couvre chaque triangle de la bande
 			constexpr int32 Cells = 1440;
 			TArray<uint8> Full;
 			for (int32 I = 0; I < Cells; ++I) { Full.Add(0); }
-			for (int32 I = 0; I + 2 < Solid.Triangles.Num(); I += 3)
+			for (int32 I = 0; I + 2 < Stone.Triangles.Num(); I += 3)
 			{
 				float From = 0.f, Lo = 0.f, Hi = 0.f, High = 0.f;
-				bool bFront = true;
+				bool bFront = false;
 				for (int32 K = 0; K < 3; ++K)
 				{
-					const FVector& V = Solid.Vertices[Solid.Triangles[I + K]];
+					const FVector& V = Stone.Vertices[Stone.Triangles[I + K]];
 					const float A = FMath::RadiansToDegrees(FMath::Atan2(static_cast<float>(V.Y), static_cast<float>(V.X)));
-					bFront = bFront && V.X * V.X + V.Y * V.Y > static_cast<double>(R * R);
+					bFront = bFront || FMath::Abs(FMath::Sqrt(V.X * V.X + V.Y * V.Y) - R) < 55.0;
 					High = FMath::Max(High, static_cast<float>(V.Z));
 					if (K == 0) { From = A; }
 					const float Off = BSVfxMath::Wrap(A - From + 180.f, 360.f) - 180.f;
@@ -870,19 +1061,15 @@ BS_TEST(FBSVfxFarStonesTest, "BestSlayer.Vfx.Sim.FarStonesAreLight")
 	// V71 : la caméra qui avance ou recule ne change jamais une pierre déjà née
 	BS_EQ("Née près, vue de loin : inchangée", Look(NearEye, FarEye, Same), Near);
 	BS_EQ("Née loin, vue de près : inchangée", Look(FarEye, NearEye, Same), Far);
-	// Les faces qui tournent le dos à la caméra ne coûtent plus rien
+	// Une onde en plein élan reste dans le budget de pierre d'une image
 	FBSVfxSim Wave = BSVfxTestKit::Sim(C);
-	Wave.StartWave(BSVfxRecipes::MakeWave(C, C.SignatureOf(TEXT("contremaitre")), 7, BSVfxTestKit::Zero, 100.f, 1100.f, 1.f, 160.f, 50.f));
-	Wave.Step(0.6f);
-	const auto Cost = [&](bool bAll)
-	{
-		FBSVfxMesh Glow, Dust, Solid;
-		Wave.bShowBacks = bAll;
-		Wave.Build(FVector(-600, 0, 400), Glow, Dust, Solid);
-		return static_cast<float>(Solid.Triangles.Num() / 3);
-	};
-	const float All = Cost(true), Seen = Cost(false);
-	BS_TRUE("Onde de boss : un quart de triangles en moins", All > 900.f && Seen < All * 0.77f && Seen > All * 0.35f);
+	Wave.StartWave(BSVfxRecipes::MakeWave(C, C.SignatureOf(TEXT("contremaitre")), 7, BSVfxTestKit::Zero, 100.f, 1800.f, 1.f, 160.f, 50.f));
+	Wave.Step(0.95f);
+	FBSVfxMesh Glow, Dust, Solid, Stone;
+	Glow.Stone = &Stone;
+	Wave.Build(FVector(-600, 0, 400), Glow, Dust, Solid);
+	std::printf("  mesure : onde de 17 m, %d sommets\n", Stone.Vertices.Num());
+	BS_TRUE("Onde de boss : sous 32 000 sommets", Stone.Vertices.Num() > 2000 && Stone.Vertices.Num() < 32000);
 	BS_PASS;
 }
 

@@ -1,4 +1,6 @@
 #include "Net/BSNetEvents.h"
+
+#include "Enemies/BSSurvivorExit.h"
 #include "Net/BSNetSounds.h"
 #include "Net/BSNetWire.h"
 
@@ -12,8 +14,9 @@ FBSNetValue FBSNetValue::Data(const TArray<uint8>& Value) { FBSNetValue O; O.Kin
 
 FString FBSNetWhisper::ToText() const
 {
-	if (bBig && Slot == 0 && Cue.IsEmpty()) { return FString(TEXT("big")); }
-	return FString(bBig ? TEXT("big:") : TEXT("small:")) + FString::FromInt(FMath::Clamp(Slot, 0, 9)) + FString(TEXT(":")) + Cue;
+	if (bBig && Slot == 0 && Cue.IsEmpty() && Rank == RankEvent) { return FString(TEXT("big")); }
+	const FString Last = Rank == RankEvent ? FString() : FString(TEXT("|")) + FString::FromInt(FMath::Clamp(Rank, 0, RankMax));
+	return FString(bBig ? TEXT("big:") : TEXT("small:")) + FString::FromInt(FMath::Clamp(Slot, 0, 9)) + FString(TEXT(":")) + Cue + Last;
 }
 
 FBSNetWhisper FBSNetWhisper::From(const FString& Text)
@@ -26,7 +29,13 @@ FBSNetWhisper FBSNetWhisper::From(const FString& Text)
 	if (Text.Len() < At + 2 || Chars[At] < TEXT('0') || Chars[At] > TEXT('9') || Chars[At + 1] != TEXT(':')) { return Out; }
 	Out.bBig = !bSmall;
 	Out.Slot = static_cast<int32>(Chars[At] - TEXT('0'));
-	Out.Cue = Text.Mid(At + 2, Text.Len() - At - 2);
+	int32 End = Text.Len();
+	if (End >= At + 4 && Chars[End - 2] == TEXT('|') && Chars[End - 1] >= TEXT('0') && Chars[End - 1] <= TEXT('0') + RankMax)
+	{
+		Out.Rank = static_cast<int32>(Chars[End - 1] - TEXT('0'));
+		End -= 2;
+	}
+	Out.Cue = Text.Mid(At + 2, End - At - 2);
 	return Out;
 }
 
@@ -36,7 +45,8 @@ namespace BSNetEvents
 	{
 		static const TArray<FString> Kinds = { TEXT(""), TEXT("faucheur"), TEXT("tireur"), TEXT("tank"), TEXT("petard"),
 			TEXT("contremaitre"), TEXT("mere_crachat"), TEXT("grand_recycleur"), TEXT("astrarique"),
-			TEXT("fissureur"), TEXT("soigneur"), TEXT("volant") };
+			TEXT("fissureur"), TEXT("soigneur"), TEXT("volant"),
+			TEXT("arpenteur"), TEXT("bourdon"), TEXT("glaneur") };
 		return Kinds;
 	}
 
@@ -84,7 +94,7 @@ namespace BSNetEvents
 	const TArray<FString>& FxKinds()
 	{
 		static const TArray<FString> Kinds = { TEXT("ring"), TEXT("disc"), TEXT("sector"), TEXT("rect"), TEXT("wall"), TEXT("shock"), TEXT("fissure"), TEXT("strike"),
-			TEXT("stagger") };
+			TEXT("stagger"), TEXT("foe") };
 		return Kinds;
 	}
 
@@ -102,7 +112,8 @@ namespace BSNetEvents
 		constexpr FNamedShape MatchShapes[] = {
 			{ TEXT("announced"), TEXT("ttttf") }, { TEXT("ended"), TEXT("tt") }, { TEXT("rift_announced"), TEXT("tt") },
 			{ TEXT("rift_accepted"), TEXT("i") }, { TEXT("rift_wave"), TEXT("tt") }, { TEXT("rift_reward"), TEXT("iit") },
-			{ TEXT("sound"), TEXT("ttivf") } };
+			// Pièges laissés par les boss : places et âges (FBSArenaShift::Pack), éveillés, horloge, centre de l'arène
+			{ TEXT("sound"), TEXT("ttivf") }, { TEXT("mue"), TEXT("tbfv") } };
 		// « fact » : BSNetPvpMirror::Fact ; forge (emplacement, grand) et form (emplacement, transformation) : gerbe et lueur que tous voient ;
 		// foe : l'entité du réseau est ce monstre de la partie (moitié bleue, envoyé, miniboss, taille) ; home : héros ramené chez lui, protégé tant de secondes
 		constexpr FNamedShape PvpShapes[] = {
@@ -307,7 +318,7 @@ namespace BSNetEvents
 		case EBSNetEvent::Hazard: return TEXT("nvfffbcfft");
 		case EBSNetEvent::Egg: return TEXT("nvfffft");
 		case EBSNetEvent::Marker: return TEXT("nvcffb");
-		case EBSNetEvent::Downs: return TEXT("(kffv)");
+		case EBSNetEvent::Downs: return TEXT("(kffvk)");
 		case EBSNetEvent::Fx: return TEXT("tP");
 		case EBSNetEvent::Match: return TEXT("tP");
 		case EBSNetEvent::Poi: return TEXT("nvttcb");
@@ -337,7 +348,8 @@ namespace BSNetEvents
 		case EBSNetEvent::Enemy:
 			return E.IntAt(1) > 0 && E.IntAt(1) < EntityKinds().Num() && E.NumAt(3) > 0.f && E.NumAt(7) > 0.f;
 		case EBSNetEvent::Kill:
-			return E.IntAt(0) != 0 && E.IntAt(2) >= 0 && E.IntAt(2) <= static_cast<int32>(EBSNetKill::Fall);
+			return E.IntAt(0) != 0 && E.IntAt(2) >= 0 && E.IntAt(2) <= static_cast<int32>(EBSNetKill::Rift)
+				&& (E.IntAt(2) < static_cast<int32>(EBSNetKill::Flee) || E.IntAt(1) == 0); // un départ n'a pas de tueur
 		case EBSNetEvent::Shot:
 			return Between(E.NumAt(3), 0.f, 1000.f) && Between(E.NumAt(4), 0.f, 20.f) && Between(E.NumAt(6), 0.f, 60.f);
 		case EBSNetEvent::Hero:
@@ -366,6 +378,7 @@ namespace BSNetEvents
 			{
 				return false;
 			}
+			if (E.TextAt(0) == FString(TEXT("mue"))) { return !E.TextAt(1).IsEmpty() && Between(E.NumAt(3), 0.f, 1.0e6f); }
 			return !(E.TextAt(0) == FString(TEXT("sound"))) || (BSNetSounds::SafeName(E.TextAt(1), false) && BSNetSounds::SafeName(E.TextAt(2), true)
 				&& E.IntAt(3) >= 0 && E.IntAt(3) <= 15 && Between(E.NumAt(5), 0.f, 1.f));
 		case EBSNetEvent::PvpEvent:
@@ -643,4 +656,15 @@ bool FBSNetStatus::FromEvent(const FBSNetEvent& Event, FBSNetStatus& Out)
 	Out.Clock = FMath::Clamp(Event.IntAt(11), 0, 360000);
 	Out.Special = Event.TextAt(12);
 	return true;
+}
+
+EBSNetKill BSNetExit::ToNet(EBSExitStyle Style)
+{
+	return Style == EBSExitStyle::None ? EBSNetKill::Hit : static_cast<EBSNetKill>(static_cast<int32>(EBSNetKill::Flee) + static_cast<int32>(Style) - 1);
+}
+
+EBSExitStyle BSNetExit::FromNet(EBSNetKill How)
+{
+	const int32 Rank = static_cast<int32>(How) - static_cast<int32>(EBSNetKill::Flee) + 1;
+	return Rank >= 1 && Rank <= static_cast<int32>(EBSExitStyle::Rift) ? static_cast<EBSExitStyle>(Rank) : EBSExitStyle::None;
 }

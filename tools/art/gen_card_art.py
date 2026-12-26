@@ -12,6 +12,7 @@ sombre) avec une ligne d'énergie émissive et un halo de sa couleur d'accent. L
 Usage : python3 tools/art/gen_card_art.py   (depuis la racine du dépôt ; ~20 s)
        python3 tools/art/gen_card_art.py --kits   (seulement les emblèmes héros + pièce du kit)
        python3 tools/art/gen_card_art.py --items  (seulement les emblèmes des objets à effet spécial)
+       python3 tools/art/gen_card_art.py --duel   (seulement les emblèmes des objets de duel)
 """
 from __future__ import annotations
 
@@ -895,6 +896,190 @@ def emblem_recharge_super_rare(x, y):
     return body, union(sand, arrow, trail)
 
 
+# Objets de duel du Débordement (lot « joueurs », 2026-12) : un objet reconnaissable chacun, pour que l'offre à trois
+# cartes se lise à l'image. `python3 tools/art/gen_card_art.py --duel`
+
+def emblem_bouclier_rancune(x, y):
+    """Écu fendu d'un coup ; la fente rougeoie : le bouclier naît du coup reçu."""
+    shield = polygon(x, y, [(-0.58, 0.66), (0.58, 0.66), (0.62, 0.10), (0.36, -0.46), (0.0, -0.86), (-0.36, -0.46), (-0.62, 0.10)]) - 0.02
+    crack = bolt(x, y, [(0.34, 0.80), (0.10, 0.36), (0.24, 0.16), (-0.10, -0.22), (0.02, -0.40), (-0.16, -0.72)], 0.030)
+    rim = inter(np.abs(shield + 0.11) - 0.010, shield)
+    return sub(sub(shield, rim), crack), inter(crack + 0.012, shield)
+
+
+def emblem_pas_fossoyeur(x, y):
+    """Pelle de fossoyeur plantée en travers, deux empreintes derrière elle."""
+    px, py = rot(x, y, math.radians(-28), 0.16, 0.04)
+    spade = polygon(px, py, [(-0.26, -0.18), (0.26, -0.18), (0.24, -0.56), (0.0, -0.86), (-0.24, -0.56)]) - 0.02
+    body = union(spade, box(px, py, 0.0, 0.26, 0.05, 0.46, r=0.02), box(px, py, 0.0, 0.76, 0.20, 0.055, r=0.03))
+    prints = union(*[union(box(x, y, -0.62 + 0.24 * i, 0.10 + 0.40 * i, 0.075, 0.13, -0.35, 0.07),
+                           circle(x, y, -0.70 + 0.24 * i, -0.13 + 0.40 * i, 0.055)) for i in range(2)])
+    return body, prints
+
+
+def emblem_relais_foule(x, y):
+    """Torche de relais passée d'une main à l'autre : deux anneaux et une goutte de vie."""
+    px, py = rot(x, y, math.radians(-40))
+    baton = box(px, py, 0.0, -0.10, 0.10, 0.62, r=0.05)
+    bands = union(box(px, py, 0.0, 0.22, 0.17, 0.06, r=0.03), box(px, py, 0.0, -0.42, 0.17, 0.06, r=0.03))
+    drop = smooth_union(circle(px, py, 0.0, 0.66, 0.15), polygon(px, py, [(-0.10, 0.74), (0.10, 0.74), (0.0, 1.0)]), 0.04)
+    arcs = union(inter(ring(x, y, 0, 0, 0.80, 0.014), np.maximum(x + 0.15, -y - 0.35)), inter(ring(x, y, 0, 0, 0.80, 0.014), np.maximum(-x + 0.15, y - 0.35)))
+    return union(baton, bands), union(drop, arcs)
+
+
+def emblem_sabots_foudre(x, y):
+    """Fer à cheval clouté, éclair entre les branches."""
+    arc = inter(ring(x, y, 0.0, 0.12, 0.54, 0.15), -(y - 0.12) - 0.0)
+    shoe = union(inter(ring(x, y, 0.0, 0.10, 0.54, 0.15), 0.10 - y), polygon(x, y, [(-0.69, 0.10), (-0.39, 0.10), (-0.26, -0.66), (-0.52, -0.66)]),
+                 polygon(x, y, [(0.69, 0.10), (0.39, 0.10), (0.26, -0.66), (0.52, -0.66)]))
+    nails = union(*[circle(x, y, 0.54 * math.cos(a), 0.10 + 0.54 * math.sin(a), 0.045) for a in (0.35, 1.05, 2.09, 2.79)])
+    strike = polygon(x, y, [(0.12, 0.40), (-0.20, -0.18), (-0.02, -0.18), (-0.12, -0.84), (0.22, -0.06), (0.03, -0.06)])
+    return sub(shoe, nails) * 1.0 + 0.0 * arc, union(strike, inter(nails + 0.02, shoe))
+
+
+def emblem_dernier_elan(x, y):
+    """Cœur presque vide qui file : une seule braise, trois traits de vitesse."""
+    outer = heart(x, y, 0.20, 0.0, 1.02)
+    inner = heart(x, y, 0.20, 0.02, 0.76)
+    ember = inter(inner + 0.05, y + 0.14)
+    trails = union(*[capsule(x, y, -0.90 + 0.10 * abs(i), 0.02 + 0.28 * i, -0.38 + 0.02 * i, 0.02 + 0.28 * i, 0.022) for i in (-1, 0, 1)])
+    return sub(outer, inner), union(ember, trails)
+
+
+def emblem_coup_de_grace(x, y):
+    """Miséricorde, dague fine pointe en bas, au-dessus d'une dernière étincelle."""
+    blade = polygon(x, y, [(-0.07, 0.30), (0.07, 0.30), (0.05, -0.30), (0.0, -0.62), (-0.05, -0.30)])
+    guard = capsule(x, y, -0.32, 0.36, 0.32, 0.36, 0.055)
+    body = union(blade, guard, box(x, y, 0.0, 0.58, 0.05, 0.18, r=0.02), circle(x, y, 0.0, 0.82, 0.095))
+    spark = star_burst(x, y, 0.0, -0.74, 0.05, 0.22, 4, math.pi / 2)
+    ground = union(capsule(x, y, -0.60, -0.74, -0.30, -0.74, 0.012), capsule(x, y, 0.30, -0.74, 0.60, -0.74, 0.012))
+    return body, union(spark, ground, capsule(x, y, 0.0, 0.22, 0.0, -0.40, 0.008))
+
+
+def emblem_competence_voisine(x, y):
+    """Le choc saute d'une grosse bille à la voisine : deux masses et un seul éclair, lisibles à 32 px."""
+    near, far = circle(x, y, -0.46, -0.36, 0.42), circle(x, y, 0.56, 0.48, 0.28)
+    hop = bolt(x, y, [(-0.40, 0.02), (-0.20, 0.56), (0.08, 0.24), (0.34, 0.62)], 0.075)
+    hits = union(circle(x, y, -0.46, -0.36, 0.13), circle(x, y, 0.56, 0.48, 0.09))
+    return union(sub(near, ring(x, y, -0.46, -0.36, 0.27, 0.022)), far), union(hop, hits)
+
+
+def emblem_sceau_ultime(x, y):
+    """Sceau de cire à l'étoile des ultimes, ruban en dessous."""
+    a = np.arctan2(y - 0.12, x)
+    wax = np.hypot(x, y - 0.12) - (0.56 + 0.035 * np.cos(9 * a))
+    ribbons = union(polygon(x, y, [(-0.30, -0.26), (-0.04, -0.36), (-0.20, -0.92), (-0.32, -0.76), (-0.50, -0.82)]),
+                    polygon(x, y, [(0.30, -0.26), (0.04, -0.36), (0.20, -0.92), (0.32, -0.76), (0.50, -0.82)]))
+    groove = ring(x, y, 0.0, 0.12, 0.42, 0.014)
+    star = kit_glyph_ultimate(x / 0.58, (y - 0.12) / 0.58) * 0.58
+    return union(sub(wax, groove), ribbons), star
+
+
+def emblem_garde_brisee(x, y):
+    """Un anneau de fer rompu en deux, l'éclat au milieu : deux masses qui s'écartent, lisibles à 32 px."""
+    lx, ly = rot(x, y, math.radians(14), -0.17, -0.02)
+    rx, ry = rot(x, y, math.radians(14), 0.17, 0.02)
+    left = sub(ring(lx, ly, 0.0, 0.0, 0.58, 0.155), polygon(lx, ly, [(-0.10, 1.0), (0.08, 0.60), (-0.08, 0.40), (0.0, 0.0), (-0.10, -0.40), (0.06, -0.60), (-0.10, -1.0), (1.2, -1.0), (1.2, 1.0)]))
+    right = sub(ring(rx, ry, 0.0, 0.0, 0.58, 0.155), polygon(rx, ry, [(0.10, 1.0), (0.22, 0.60), (0.04, 0.40), (0.0, 0.0), (0.04, -0.40), (0.18, -0.60), (0.06, -1.0), (-1.2, -1.0), (-1.2, 1.0)]))
+    return union(left, right), star_burst(x, y, 0.0, 0.0, 0.13, 0.46, 4, math.pi / 4 + 0.24)
+
+
+def emblem_bouclier_dernier_coup(x, y):
+    """Heaume d'un allié tombé, posé sur un écu ; la visière brille encore."""
+    shield = polygon(x, y, [(-0.56, 0.10), (0.56, 0.10), (0.50, -0.42), (0.0, -0.90), (-0.50, -0.42)]) - 0.02
+    helm = union(inter(circle(x, y, 0.0, 0.36, 0.40), -(y - 0.30)), box(x, y, 0.0, 0.20, 0.40, 0.20, r=0.06))
+    slit = union(box(x, y, 0.0, 0.32, 0.27, 0.035), box(x, y, 0.0, 0.14, 0.030, 0.17))
+    crest = polygon(x, y, [(-0.04, 0.70), (0.04, 0.70), (0.07, 0.94), (-0.07, 0.94)])
+    gap = np.abs(union(helm, crest)) - 0.018
+    return union(sub(shield, np.maximum(gap, -shield - 0.6)), helm, crest), union(inter(slit, helm), inter(np.abs(shield + 0.09) - 0.009, 0.0 + y + 0.10))
+
+
+def emblem_ecorce_vive(x, y):
+    """Écu d'écorce : trois plaques de bois veinées, une pousse qui repart."""
+    trunk = polygon(x, y, [(-0.46, 0.50), (-0.18, 0.62), (0.14, 0.54), (0.46, 0.62), (0.52, -0.20), (0.30, -0.70), (-0.02, -0.84), (-0.36, -0.66), (-0.54, -0.12)]) - 0.02
+    seams = union(bolt(x, y, [(-0.20, 0.66), (-0.12, 0.20), (-0.24, -0.20), (-0.12, -0.80)], 0.022), bolt(x, y, [(0.18, 0.62), (0.26, 0.10), (0.14, -0.30), (0.20, -0.78)], 0.022))
+    stem = bolt(x, y, [(0.0, 0.46), (0.02, 0.72), (0.0, 0.80)], 0.020)
+    leaf = inter(circle(x, y, 0.06, 0.94, 0.22), circle(x, y, 0.28, 0.76, 0.22))
+    leaf2 = inter(circle(x, y, -0.06, 0.86, 0.18), circle(x, y, -0.24, 0.70, 0.18))
+    return sub(trunk, seams), union(inter(seams + 0.012, trunk), stem, leaf, leaf2)
+
+
+def emblem_pacte_sang(x, y):
+    """Coupe à pied, pleine de sang ; une goutte y tombe, une autre s'en échappe."""
+    bowl = inter(circle(x, y, 0.0, 0.22, 0.52), y - 0.22)
+    body = union(sub(bowl, inter(circle(x, y, 0.0, 0.26, 0.42), y - 0.60)), box(x, y, 0.0, 0.22, 0.56, 0.045, r=0.03), polygon(x, y, [(-0.08, -0.22), (0.08, -0.22), (0.05, -0.64), (-0.05, -0.64)]),
+                 circle(x, y, 0.0, -0.44, 0.10), polygon(x, y, [(-0.34, -0.76), (0.34, -0.76), (0.10, -0.60), (-0.10, -0.60)]))
+    drop = smooth_union(circle(x, y, 0.0, 0.56, 0.11), polygon(x, y, [(-0.07, 0.62), (0.07, 0.62), (0.0, 0.86)]), 0.03)
+    run = union(capsule(x, y, 0.30, 0.20, 0.30, -0.12, 0.024), circle(x, y, 0.30, -0.16, 0.045))
+    return body, union(drop, run, box(x, y, 0.0, 0.275, 0.42, 0.014))
+
+
+def emblem_poche_profonde(x, y):
+    """Bourse de cuir nouée, trois pièces qui en débordent."""
+    bag = smooth_union(circle(x, y, 0.0, -0.32, 0.50), polygon(x, y, [(-0.18, 0.30), (0.18, 0.30), (0.26, -0.10), (-0.26, -0.10)]), 0.16)
+    neck = polygon(x, y, [(-0.30, 0.56), (-0.10, 0.48), (0.10, 0.48), (0.30, 0.56), (0.16, 0.26), (-0.16, 0.26)])
+    tie = box(x, y, 0.0, 0.24, 0.23, 0.045, r=0.03)
+    coins = union(circle(x, y, 0.0, 0.76, 0.14), circle(x, y, 0.56, 0.20, 0.13), circle(x, y, -0.58, 0.16, 0.11))
+    mark = polygon(x, y, [(0.0, -0.10), (0.16, -0.32), (0.0, -0.54), (-0.16, -0.32)])
+    return union(bag, neck, tie), union(coins, np.abs(mark) - 0.014)
+
+
+def emblem_pari_combat(x, y):
+    """Dé jeté sur l'arête, faces 1, 2 et 3 allumées."""
+    top = polygon(x, y, [(0.0, 0.78), (0.62, 0.44), (0.0, 0.10), (-0.62, 0.44)])
+    left = polygon(x, y, [(-0.65, 0.38), (-0.03, 0.04), (-0.03, -0.72), (-0.65, -0.36)])
+    right = polygon(x, y, [(0.65, 0.38), (0.03, 0.04), (0.03, -0.72), (0.65, -0.36)])
+    def pip(cx, cy, w, h):
+        return (np.hypot((x - cx) / w, (y - cy) / h) - 1.0) * min(w, h)
+    pips = union(pip(0.0, 0.44, 0.13, 0.075), pip(-0.48, 0.10, 0.065, 0.09), pip(-0.20, -0.42, 0.065, 0.09),
+                 pip(0.18, 0.02, 0.06, 0.085), pip(0.34, -0.17, 0.06, 0.085), pip(0.50, -0.36, 0.06, 0.085))
+    return union(top, left, right), pips
+
+
+def emblem_sablier_fele(x, y):
+    """Sablier penché, verre fêlé, le sable fuit par la fêlure."""
+    px, py = rot(x, y, math.radians(-14))
+    plates = union(box(px, py, 0, 0.70, 0.44, 0.065, r=0.02), box(px, py, 0, -0.70, 0.44, 0.065, r=0.02))
+    glass = union(polygon(px, py, [(-0.34, 0.64), (0.34, 0.64), (0.05, 0.0), (-0.05, 0.0)]), polygon(px, py, [(-0.05, 0.0), (0.05, 0.0), (0.34, -0.64), (-0.34, -0.64)]))
+    shell = np.abs(glass) - 0.028
+    posts = union(box(px, py, -0.40, 0, 0.03, 0.66), box(px, py, 0.40, 0, 0.03, 0.66))
+    crack = bolt(px, py, [(0.14, -0.20), (0.02, -0.34), (0.14, -0.44), (0.02, -0.60)], 0.012)
+    leak = union(*[circle(x, y, 0.44 + 0.10 * i, -0.36 - 0.13 * i, 0.045 - 0.007 * i) for i in range(4)])
+    return union(plates, shell, posts), union(inter(glass + 0.05, py + 0.30), crack, leak)
+
+
+LEAF = (0.52, 0.95, 0.42)       # écorce et pousse
+DUEL_EMBLEMS = {
+    # id (pvp_items.json > items) : (fonction, accent, teinte du métal)
+    "bouclier_rancune": (emblem_bouclier_rancune, BLOOD, (0.78, 0.80, 0.86)),
+    "pas_fossoyeur": (emblem_pas_fossoyeur, CYAN, (0.74, 0.70, 0.64)),
+    "relais_foule": (emblem_relais_foule, LIFE, (0.88, 0.80, 0.62)),
+    "sabots_foudre": (emblem_sabots_foudre, VOLT, (0.80, 0.82, 0.88)),
+    "dernier_elan": (emblem_dernier_elan, BLOOD, (0.86, 0.82, 0.78)),
+    "coup_de_grace": (emblem_coup_de_grace, BLOOD, (0.84, 0.86, 0.90)),
+    "competence_voisine": (emblem_competence_voisine, CYAN, (0.82, 0.84, 0.90)),
+    "sceau_ultime": (emblem_sceau_ultime, LIFE, (0.80, 0.34, 0.30)),
+    "garde_brisee": (emblem_garde_brisee, PEARL, (0.76, 0.78, 0.82)),
+    "bouclier_dernier_coup": (emblem_bouclier_dernier_coup, CYAN, (0.80, 0.78, 0.74)),
+    "ecorce_vive": (emblem_ecorce_vive, LEAF, (0.62, 0.48, 0.34)),
+    "pacte_sang": (emblem_pacte_sang, BLOOD, (0.90, 0.78, 0.52)),
+    "poche_profonde": (emblem_poche_profonde, GOLD, (0.60, 0.44, 0.32)),
+    "pari_combat": (emblem_pari_combat, GOLD, (0.88, 0.86, 0.80)),
+    "sablier_fele": (emblem_sablier_fele, CYAN, (0.88, 0.80, 0.62)),
+}
+
+
+def main_duel() -> None:
+    """Emblèmes des objets de duel, propres à Unreal (pvp_items.json > items.<id>.embleme) : hors d'assets/."""
+    out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../unreal/BestSlayer/Data/cards")
+    x, y = grid(EMBLEM_PX)
+    for i, (item_id, (fn, accent, metal)) in enumerate(DUEL_EMBLEMS.items()):
+        body, energy = fn(x, y)
+        render_emblem(body, energy, accent, metal, seed=200 + i).save(os.path.join(out, f"emblem_{item_id}_pvp.png"), optimize=True)
+        print("emblème duel", item_id)
+
+
+
 ITEM_EMBLEMS = {
     # id de l'objet (card_art.json > items) : (fonction, accent, teinte du métal)
     "dague_phase": (emblem_dague_phase, (0.55, 0.88, 1.00), (0.82, 0.86, 0.92)),
@@ -1038,7 +1223,10 @@ if __name__ == "__main__":
         main_kits()
     elif "--items" in sys.argv:
         main_items()
+    elif "--duel" in sys.argv:
+        main_duel()
     else:
         main()
         main_kits()
         main_items()
+        main_duel()

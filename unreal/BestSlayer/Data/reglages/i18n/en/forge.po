@@ -1,0 +1,476 @@
+# Textes anglais propres à Unreal : Forge et monnaies. Le français est la clé. Mode d'emploi : ../README.md
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Forger maintenant"
+msgstr "Forge now"
+
+msgid "Brûler (maintenir)"
+msgstr "Burn (hold)"
+
+msgid "Signer"
+msgstr "Sign"
+
+msgid "Acheter"
+msgstr "Buy"
+
+msgid "Brûlé"
+msgstr "Burned"
+
+msgid "Plus de crédit"
+msgstr "No credit left"
+
+msgid "Forgé. Les mutations sont ouvertes : un bonus permanent, payé en or et en os"
+msgstr "Forged. Mutations unlocked: a lasting bonus, paid in gold and bones"
+
+msgid "Forgé. Une mutation t’attend : regarde l’onglet Mutations"
+msgstr "Forged. A mutation is ready: check the Mutations tab"
+
+msgid "Rien n’a brûlé. Maintiens jusqu’au bout pour brûler l’objet."
+msgstr "Nothing burned. Keep holding until the end to burn the item."
+
+msgid "Grave un effet de plus avec de la sève, ou brûle l’objet : sa braise reste dans ton arme."
+msgstr "Engrave an extra effect with sap, or burn the item: its ember stays in your weapon."
+
+msgid "Chaque mutation change un de tes gestes. Une par paire, %d par partie : %d / %d."
+msgstr "Each mutation changes one of your moves. One per pair, %d per run: %d / %d."
+
+msgid "Brûler : %s"
+msgstr "Burn: %s"
+
+msgid "Efface un coup mortel. PV max %s"
+msgstr "Negates one lethal hit. Max HP %s"
+
+msgid "OU"
+msgstr "OR"
+
+msgid "La sève ajoute un chiffre. La cendre change une carte commune ou rare en geste."
+msgstr "Sap boosts a stat. Ash turns a common or rare card into a move."
+
+msgid "Prêt de la Faille"
+msgstr "Rift Loan"
+
+msgid "Achetées"
+msgstr "Owned"
+
+msgid "Brasier"
+msgstr "Brazier"
+
+msgid "Tu perds : %s"
+msgstr "You lose: %s"
+
+msgid "Changer d’objet"
+msgstr "Change item"
+
+msgid "Dette de la Faille"
+msgstr "Rift Debt"
+
+msgid "Ton prochain coup mortel est effacé : tu te relèves et tout recule."
+msgstr "The next hit that would kill you is negated: you get back up and everything is knocked back."
+
+msgid "La Faille se paie tout de suite, sur tes PV max, jusqu’à la fin de la partie."
+msgstr "The Rift takes its price up front, from your max HP, for the rest of the run."
+
+msgid "Relance de cartes"
+msgstr "Card reroll"
+
+msgid "Une relance de plus pour tes prochains niveaux."
+msgstr "One extra reroll for your next level-ups."
+
+msgid "Vulcain en vend tant que tu as de l’or, chaque fois plus cher."
+msgstr "Vulcain keeps selling them as long as you have gold. Each one costs more."
+
+msgid "Un exemplaire de %s perd ses bonus et son effet pour toute la partie."
+msgstr "One copy of %s loses its bonuses and effect for the rest of the run."
+
+msgid "Un exemplaire de %s perd ses bonus pour toute la partie."
+msgstr "One copy of %s loses its bonuses for the rest of the run."
+
+msgid "%s perd ses bonus et son effet pour toute la partie."
+msgstr "%s loses its bonuses and effect for the rest of the run."
+
+msgid "%s perd ses bonus pour toute la partie."
+msgstr "%s loses its bonuses for the rest of the run."
+
+msgid "La carte compte encore pour tes transformations et garde son bonus de sève."
+msgstr "The card still counts toward your transformations and keeps its sap bonus."
+
+msgid "La carte compte encore pour tes transformations."
+msgstr "The card still counts toward your transformations."
+
+msgid "L’objet a brûlé. Sa braise est à toi."
+msgstr "Item burned. Its ember is yours."
+
+msgid "La Faille te doit une mort."
+msgstr "The Rift owes you a death."
+
+msgid "Une relance de plus."
+msgstr "One extra reroll."
+
+msgid "dégâts physiques"
+msgstr "physical damage"
+
+msgid "%d restante : elle efface un coup mortel."
+msgstr "%d left: it negates one lethal hit."
+
+msgid "%d restantes : chacune efface un coup mortel."
+msgstr "%d left: each one negates a lethal hit."
+
+msgid "Soldées : elles t’ont relevé."
+msgstr "Paid off: they got you back up."
+
+msgid "Soldée : elle t’a relevé."
+msgstr "Paid off: it got you back up."
+
+msgid "Dettes de la Faille ×%d"
+msgstr "Rift Debts ×%d"
+
+msgid "−%d %% de PV max."
+msgstr "−%d%% max HP."
+
+msgid "Service inconnu"
+msgstr "Unknown service"
+
+msgid "Arme au rang maximal"
+msgstr "Weapon at max rank"
+
+msgid "Voie au maximum"
+msgstr "Upgrade maxed out"
+
+msgid "Mutation active"
+msgstr "Mutation active"
+
+msgid "Arme +%d requise"
+msgstr "Weapon +%d required"
+
+msgid "Sans effet : déjà au maximum"
+msgstr "No effect: already at max"
+
+msgid "Objet absent"
+msgstr "Item missing"
+
+msgid "Déjà enchanté"
+msgstr "Already enchanted"
+
+msgid "Proposition expirée"
+msgstr "Offer expired"
+
+msgid "Tu as pris l’autre voie"
+msgstr "You took the other path"
+
+msgid "Deux mutations par partie"
+msgstr "Two mutations per run"
+
+msgid "La Faille ne prête plus"
+msgstr "The Rift won't lend any more"
+
+msgid "Cet objet ne brûle pas"
+msgstr "This item can't be burned"
+
+msgid "Déjà brûlé"
+msgstr "Already burned"
+
+msgid "Le forgeron est disponible entre les vagues"
+msgstr "The blacksmith is available between waves"
+
+msgid "Brasier de la forge : brûle un objet, rend sa braise."
+msgstr "Forge brazier: burn an item, get its ember."
+
+msgid "Dette de la Faille, à la forge : efface un coup mortel."
+msgstr "Rift Debt, at the forge: negates one lethal hit."
+
+msgid "Faille ouverte"
+msgstr "Open Rift"
+
+msgid "Ton coup final laisse une fente debout dans l’air : elle mord 4 fois. Ennemi seul : ×2."
+msgstr "Your finisher leaves a rift hanging in the air that hits 4 times. Lone enemy: ×2."
+
+msgid "Taille en croix"
+msgstr "Cross Cut"
+
+msgid "Ton coup final part aussi en croix, 3 m de chaque côté. Plus fort en foule."
+msgstr "Your finisher also strikes in a cross, 3 m to each side. Stronger in crowds."
+
+msgid "Lame-aimant"
+msgstr "Magnet Blade"
+
+msgid "Ta lame boomerang ramène vers elle tout ce qu’elle touche. Plus fort en foule."
+msgstr "Your boomerang blade pulls in everything it hits. Stronger in crowds."
+
+msgid "Lame fendue"
+msgstr "Split Blade"
+
+msgid "Ta lame boomerang se fend sur sa cible : deux éclats filent derrière. Ennemi seul : ×2."
+msgstr "Your boomerang blade splits on impact: two shards fly on behind the target. Lone enemy: ×2."
+
+msgid "Contre-pied"
+msgstr "Wrong-Footed"
+
+msgid "Après ton dash, ta trace tranche ce qui te suit. Prêt toutes les 2,5 s. Plus fort en foule."
+msgstr "After you dash, your trail slashes whatever chases you. Ready every 2.5 s. Stronger in crowds."
+
+msgid "Estoc vidé"
+msgstr "All-In Thrust"
+
+msgid "Ton premier coup après un dash perce sur 9 m. Prêt toutes les 2,5 s. Ennemi seul : ×2."
+msgstr "Your first hit after a dash pierces 9 m ahead. Ready every 2.5 s. Lone enemy: ×2."
+
+msgid "Marteau-pilon"
+msgstr "Power Hammer"
+
+msgid "Tes remparts lancés frappent sur place, trois coups de suite. Ennemi seul : ×2."
+msgstr "Thrown ramparts slam the same spot three times in a row. Lone enemy: ×2."
+
+msgid "Mur roulant"
+msgstr "Rolling Wall"
+
+msgid "Tes remparts lancés poussent un mur de 13 m droit devant. Plus fort en foule."
+msgstr "Your thrown ramparts push a wall 13 m forward. Stronger in crowds."
+
+msgid "Dette de fer"
+msgstr "Iron Debt"
+
+msgid "Ton coup final rend d’un bloc ce que tu as encaissé, 250 au plus. Ennemi seul : ×2."
+msgstr "Your finisher returns all the damage you've taken in one blow, up to 250. Lone enemy: ×2."
+
+msgid "Épines de bastion"
+msgstr "Bastion Thorns"
+
+msgid "Un coup reçu sur deux renvoie cinq lances vers les ennemis. Plus fort en foule."
+msgstr "Every 2nd hit you take fires five spears back at enemies. Stronger in crowds."
+
+msgid "Harpon"
+msgstr "Harpoon"
+
+msgid "La fin de ton dash tire tout à toi sur 6 m. Prêt toutes les 2,5 s. Plus fort en foule."
+msgstr "Ending a dash pulls in every enemy within 6 m. Ready every 2.5 s. Stronger in crowds."
+
+msgid "Socle"
+msgstr "Bedrock"
+
+msgid "La fin de ton dash te donne un bouclier et avance ta compétence. Prêt toutes les 2,5 s."
+msgstr "Ending a dash grants a shield and shortens your skill cooldown. Ready every 2.5 s."
+
+msgid "Soleil froid"
+msgstr "Cold Sun"
+
+msgid "Ton coup final revient vers toi et coupe tout sur le retour. Ennemi seul : ×2."
+msgstr "Your finisher flies back to you, cutting everything in its path. Lone enemy: ×2."
+
+msgid "Nid de braises"
+msgstr "Ember Nest"
+
+msgid "Ton coup final pose un nid. Il éclate un instant après. Plus fort en foule."
+msgstr "Your finisher lays a nest that explodes a moment later. Stronger in crowds."
+
+msgid "Sceau jumeau"
+msgstr "Twin Seal"
+
+msgid "Le Sceau de braise explose une deuxième fois au même endroit. Ennemi seul : ×2."
+msgstr "The Ember Seal explodes a second time in the same spot. Lone enemy: ×2."
+
+msgid "Sceau prédateur"
+msgstr "Predator Seal"
+
+msgid "Le Sceau aspire les ennemis, te soigne un peu et revient plus vite. Plus fort en foule."
+msgstr "The Seal pulls enemies in, heals you a little and recharges faster. Stronger in crowds."
+
+msgid "Traînée ardente"
+msgstr "Burning Trail"
+
+msgid "Ton dash laisse derrière toi un sillage de cendre. Prêt toutes les 2,5 s. Ennemi seul : ×2."
+msgstr "Your dash leaves a trail of burning ash. Ready every 2.5 s. Lone enemy: ×2."
+
+msgid "Pas de cendre"
+msgstr "Ash Step"
+
+msgid "Au départ du dash, ton double attire et explose. Prêt toutes les 2,5 s. Plus fort en foule."
+msgstr "When you dash, you leave a decoy that draws enemies in, then explodes. Ready every 2.5 s. Stronger in crowds."
+
+msgid "Deuxième passage"
+msgstr "Second Pass"
+
+msgid "Ton coup final se rejoue tout seul, une demi-seconde plus tard. Ennemi seul : ×2."
+msgstr "Your finisher repeats itself half a second later. Lone enemy: ×2."
+
+msgid "Point mort"
+msgstr "Dead Stop"
+
+msgid "Ton coup final fige les ennemis touchés presque une seconde. Plus fort en foule."
+msgstr "Your finisher freezes the enemies it hits for almost a second. Stronger in crowds."
+
+msgid "Couloir"
+msgstr "Kill Corridor"
+
+msgid "Ton Aller-retour coupe tout entre sa cible et toi. Ennemi seul : ×2."
+msgstr "Your Round Trip cuts everything between the target and you. Lone enemy: ×2."
+
+msgid "Chaque écho fait éclater l’air autour de sa cible. Plus fort en foule."
+msgstr "Each echo explodes around its target. Stronger in crowds."
+
+msgid "Avance rapide"
+msgstr "Fast Forward"
+
+msgid "Tuer juste après un dash te le rend et éclate sur les voisins. Plus fort en foule."
+msgstr "A kill right after a dash refunds the dash and explodes onto nearby enemies. Stronger in crowds."
+
+msgid "Temps mort"
+msgstr "Dead Time"
+
+msgid "La fin de ton dash fige les ennemis tout près. Prêt toutes les 2,5 s. Ennemi seul : ×2."
+msgstr "Ending a dash freezes enemies right next to you. Ready every 2.5 s. Lone enemy: ×2."
+
+msgid "Braise vive"
+msgstr "Live Ember"
+
+msgid "Tous les 6 coups, ta cible explose et blesse ses voisins."
+msgstr "Every 6 hits, your target explodes and hurts nearby enemies."
+
+msgid "Braise battante"
+msgstr "Beating Ember"
+
+msgid "Tous les 7 coups, trois lames partent, devant toi et sur tes côtés."
+msgstr "Every 7 hits, you launch three blades, forward and to both sides."
+
+msgid "Braise chaude"
+msgstr "Warm Ember"
+
+msgid "Une élimination sur quatre te rend 2 % de tes PV."
+msgstr "Every 4th kill restores 2% of your HP."
+
+msgid "Braise dure"
+msgstr "Hard Ember"
+
+msgid "Encaisser un coup te couvre d’un bouclier et repousse les ennemis."
+msgstr "Taking a hit grants a shield and knocks enemies back."
+
+msgid "Braise lancée"
+msgstr "Thrown Ember"
+
+msgid "Ta compétence fait éclater le sol 3 m devant toi."
+msgstr "Your skill blasts the ground 3 m in front of you."
+
+msgid "Braise filante"
+msgstr "Shooting Ember"
+
+msgid "Ton dash coupe sur sa trace et avance ta compétence (toutes les 2 s)."
+msgstr "Your dash slashes along its path and shortens your skill cooldown (every 2 s)."
+
+msgid "Brûler"
+msgstr "Burn"
+
+msgid "Lame boomerang affûtée"
+msgstr "Sharpened Boomerang"
+
+msgid "Recharge de dash récupérée au retour"
+msgstr "Dash refund on return"
+
+msgid "Dégâts bonus de base du coup de rappel"
+msgstr "Recall Strike base damage"
+
+msgid "pts"
+msgstr "pts"
+
+msgid "Ton ombre frappe. PV max %s"
+msgstr "Your shadow strikes. Max HP %s"
+
+msgid "En échange : %s."
+msgstr "In exchange: %s."
+
+msgid "Payée tout de suite, jusqu’à la fin. Si tu la signes, l’autre dette se ferme."
+msgstr "Paid up front, for the rest of the run. Sign it and the other debt closes."
+
+msgid "Ton ombre marche avec toi."
+msgstr "Your shadow walks with you."
+
+msgid "Mutation"
+msgstr "Mutation"
+
+msgid "−%d %% de PV max"
+msgstr "−%d%% max HP"
+
+msgid "Dette"
+msgstr "Debt"
+
+msgid "−6 % de vitesse d’attaque"
+msgstr "−6% attack speed"
+
+msgid "compétence 15 % plus lente"
+msgstr "skill 15% slower"
+
+msgid "dash 10 % plus lent"
+msgstr "dash 10% slower"
+
+msgid "−8 d’armure"
+msgstr "−8 armor"
+
+msgid "−8 % de vitesse"
+msgstr "−8% move speed"
+
+msgid "dash 20 % plus lent"
+msgstr "dash 20% slower"
+
+msgid "−5 % de dégâts"
+msgstr "−5% damage"
+
+msgid "Dette de l’ombre"
+msgstr "Shadow Debt"
+
+msgid "+12 % de dégâts. Toutes les 8 frappes, ton ombre traverse tout sur 9 m devant toi."
+msgstr "+12% damage. Every 8 hits, your shadow cuts through everything for 9 m in front of you."
+
+msgid "compétence 20 % plus faible"
+msgstr "skill 20% weaker"
+
+msgid "combo 12 % plus court"
+msgstr "combo reach 12% shorter"
+
+msgid "+10 % de dégâts subis"
+msgstr "+10% damage taken"
+
+msgid "−12 % de vitesse"
+msgstr "−12% move speed"
+
+msgid "+12 % de dégâts subis"
+msgstr "+12% damage taken"
+
+msgid "−10 % de vitesse d’attaque"
+msgstr "−10% attack speed"
+
+msgid "−12 % de PV max"
+msgstr "−12% max HP"
+
+msgid "Le combo porte 10 % plus loin et frappe 4 % plus vite."
+msgstr "Your combo reaches 10% farther and strikes 4% faster."
+
+msgid "Le coup armé par le rappel frappe 40 % plus fort, tous les autres 6 %."
+msgstr "Your Recall Strike hits 40% harder, every other hit 6%."
+
+msgid "+10 d’armure et +4 % de dégâts : Brèche encaisse et rend."
+msgstr "+10 armor and +4% damage: Brèche takes the blow and gives it back."
+
+msgid "Les remparts lancés vont 12 % plus loin et frappent 35 % plus fort."
+msgstr "Thrown ramparts fly 12% farther and hit 35% harder."
+
+msgid "La garde stocke 25 % d’impact en plus ; tout frappe 3 % plus fort et 6 % plus vite."
+msgstr "Your guard stores 25% more impact; everything hits 3% harder and 6% faster."
+
+msgid "Un tesson de plus au coup final, et +5 % de dégâts."
+msgstr "One more shard on your finisher, and +5% damage."
+
+msgid "La détonation frappe 25 % plus fort, le Sceau et ses flammes 15 %."
+msgstr "The detonation hits 25% harder, the Seal and its flames 15%."
+
+msgid "Récolter une marque avance ton dash de 15 % ; tout frappe 4 % plus fort et 4 % plus vite."
+msgstr "Reaping a mark cuts 15% off your dash cooldown; everything hits 4% harder and 4% faster."
+
+msgid "Les échos de l’ultime frappent 20 % plus fort, tout le reste 6 %."
+msgstr "Your ultimate’s echoes hit 20% harder, everything else 6%."
+
+msgid "Contretemps raccourcit l’Aller-retour, qui frappe 20 % plus fort."
+msgstr "Offbeat shortens Round Trip’s cooldown, and Round Trip hits 20% harder."
+
+msgid "Voie achevée : +12 % de dégâts."
+msgstr "Finished path: +12% damage."

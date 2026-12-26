@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "UI/Hud/BSFoeBars.h"
 #include "UI/Menus/BSMenuCanvas.h"
 #include "UI/Menus/BSMenuTexts.h"
 
@@ -17,7 +18,12 @@ public:
 	/** (InX, InY) : point de l'écran où tombe (0, 0) du dessin. */
 	FBSRunHudZoom(IBSMenuCanvas& InInner, float InScale, float InX, float InY) : Inner(InInner), K(InScale), X0(InX), Y0(InY) {}
 	virtual float Width() const override { return Inner.Width() / K; }
-	virtual float TextWidth(const FString& InText, const FBSMenuTextStyle& Style) const override { return Inner.TextWidth(InText, Scaled(Style)) / K; }
+	virtual float Reduction() const override { return Inner.Reduction() * K; }
+	virtual float TextWidth(const FString& InText, const FBSMenuTextStyle& Style) const override
+	{
+		const FExact Same(*this);
+		return Inner.TextWidth(InText, Scaled(Style)) / K;
+	}
 	virtual FBSMenuPoint ImageSize(const FString& Path) const override { return Inner.ImageSize(Path); }
 
 protected:
@@ -26,13 +32,23 @@ protected:
 	virtual void DrawImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint) override { Inner.Image(Path, Placed(R), Uv, Tint); }
 	virtual void DrawTextLine(float X, float BaselineY, const FString& InText, const FBSMenuTextStyle& Style, float Grow) override
 	{
+		const FExact Same(*this);
 		Inner.Text(X0 + X * K, Y0 + BaselineY * K, InText, Scaled(Style), Grow);
 	}
 	virtual void DrawGlow(const FBSMenuRect& R, float Spread, const FBSMenuColor& C) override { Inner.Glow(Placed(R), Spread * K, C); }
 	virtual void DrawPoly(const TArray<FBSMenuPoint>& Points, const FBSMenuColor& C) override { Inner.Poly(Placed(Points), C); }
 	virtual void DrawStroke(const TArray<FBSMenuPoint>& Points, float T, const FBSMenuColor& C) override { Inner.Stroke(Placed(Points), T * K, C); }
+	virtual void DrawMesh(const FBSMenuMeshRef& M, const FBSMenuPlace& At, float Alpha) override { Inner.Mesh(M, {At.K * K, X0 + At.X * K, Y0 + At.Y * K}, Alpha); }
 
 private:
+	/** Lettre gravée sur une touche : la surface d'en dessous garde aussi sa taille. */
+	struct FExact
+	{
+		explicit FExact(const FBSRunHudZoom& Z) : Under(Z.Inner), bWas(Z.Inner.bExactText) { Under.bExactText = bWas || Z.bExactText; }
+		~FExact() { Under.bExactText = bWas; }
+		IBSMenuCanvas& Under;
+		bool bWas;
+	};
 	TArray<FBSMenuPoint> Placed(const TArray<FBSMenuPoint>& Points) const
 	{
 		TArray<FBSMenuPoint> Out;
@@ -43,8 +59,8 @@ private:
 	FBSMenuTextStyle Scaled(const FBSMenuTextStyle& Style) const
 	{
 		FBSMenuTextStyle Out = Style;
-		// HUD réduit : les textes ne passent pas sous 18 px, sauf ceux déjà plus petits
-		Out.Px = FMath::Max(Style.Px * K, FMath::Min(Style.Px, 18.f));
+		// HUD réduit : les textes ne passent pas sous le plancher de lisibilité, sauf ceux déjà plus petits
+		Out.Px = bExactText ? Style.Px * K : FMath::Max(Style.Px * K, FMath::Min(Style.Px, 20.f));
 		Out.Shadow *= K;
 		return Out;
 	}
@@ -84,7 +100,10 @@ struct FBSRunHudItem
 	FString Description;
 	FString Emblem;
 	int32 Count = 1;
+	/** Exemplaires passés au Brasier : la carte reste au compte, sans ses bonus. */
+	int32 Burned = 0;
 	bool bAugment = false;
+	bool IsAsh() const { return Burned > 0 && Burned >= Count; }
 };
 
 enum class EBSRunHudAlly : uint8 { Up, Down, Reviving, Away };
@@ -109,22 +128,6 @@ struct FBSRunHudAlly
 	float Revive = 0.f;
 };
 
-/** Barre de vie d'un ennemi, déjà projetée à l'écran (pixels de la base 1080p). */
-struct FBSRunHudFoe
-{
-	/** Identité stable de l'ennemi, pour sa traînée. */
-	uint32 Key = 0;
-	float X = 0.f;
-	float Y = 0.f;
-	float Health = 1.f;
-	/** Échelle due à la distance (1 = au contact). */
-	float Near = 1.f;
-	bool bElite = false;
-	/** Affixes d'une Élite (« RAPIDE · BLINDÉ ») et leur couleur. */
-	FString Title;
-	FBSMenuColor Tint;
-};
-
 /** Ce que la partie montre maintenant. */
 struct FBSRunHudView
 {
@@ -132,6 +135,9 @@ struct FBSRunHudView
 	float XpShare = 0.f;
 	TArray<FBSRunHudResource> Resources;
 	TArray<FBSRunHudItem> Items;
+	/** Dettes de la Faille : signées, et celles qui effaceront encore un coup mortel. */
+	int32 Debts = 0;
+	int32 DebtsLeft = 0;
 	/** Offres en réserve et touche pour les ouvrir. */
 	int32 Offers = 0;
 	FString OfferKey;
@@ -144,6 +150,10 @@ struct FBSRunHudView
 	TArray<FBSRunHudFoe> Foes;
 	/** Héros à l'écran (base 1080) ; largeur nulle : à terre ou hors champ. */
 	FBSMenuRect Hero;
+	/** Viseur (base 1080) : l'ennemi dessous garde sa barre ; négatif : aucun. */
+	FBSMenuPoint Reticle{-1.f, -1.f};
+	/** Plaques du haut (barre du boss, annonce ; base 1080) : aucune barre d'ennemi ne passe dessous. Les alliés s'y ajoutent seuls. */
+	TArray<FBSMenuRect> Shut;
 	/** Rien ne se superpose au bas gauche : étal du marchand ouvert, héros à terre… */
 	bool bQuiet = false;
 	/** Des ennemis sont en vie : la rangée d'objets s'efface, elle revient au calme ou à chaque gain. */
@@ -165,15 +175,13 @@ struct FBSRunHudTuning
 	float Left = 58.f;
 	float BarW = 415.f;
 	float BarTop = 960.f;
-	/** Bas droite : place des capacités depuis le bord ; la rangée d'objets s'arrête avant. */
-	float SlotsW = 392.f;
+	/** Demi-largeur gardée au milieu de l'écran, pour le héros ; la rangée d'objets s'arrête avant. */
+	float HeroHalfW = 300.f;
 	/** Objets portés : secondes à l'écran après un gain ou le dernier ennemi, puis en combat ils s'effacent. */
 	float ItemsHoldS = 4.f;
 	float ItemsFadeS = 0.35f;
-	/** feedback.json > hero_readability.bars : barres d'ennemis qui couvrent le héros. */
-	float HeroMarginPx = 24.f;
-	float FoeFaded = 0.1f;
-	float FoeFadePerS = 8.f;
+	/** Barres de vie des ennemis. */
+	FBSFoeBarsTuning Foes;
 };
 
 /** État animé du HUD de progression. */
@@ -190,8 +198,11 @@ public:
 	void PushOverflow(int32 Xp);
 	/** Alpha : opacité du HUD ; Zoom : taille choisie par le joueur. */
 	void Paint(IBSMenuCanvas& C, float Alpha, float Zoom) const;
+	/** Part montrée du niveau, des ressources et des objets quand rien ne se passe ; un gain les ramène. Les offres restent. */
+	/** InStill : part gardée pendant un coup de boss (FBSHudReading::Still), même pour ce qui vient de changer. */
+	void SetCalm(float Share, float InStill) { Calm = Share; Still = InStill; }
 	/** Barres des ennemis, sous le reste du HUD ; elles gardent leur taille. */
-	void PaintFoes(IBSMenuCanvas& C, float Alpha) const;
+	void PaintFoes(IBSMenuCanvas& C, float Alpha) const { Bars.Paint(C, Alpha, View.bPhotosensitive); }
 
 	/** Niveau et part d'XP affichés (la barre rattrape la vraie valeur). */
 	int32 ShownLevel() const { return FMath::FloorToInt(Shown + 1.0e-4f); }
@@ -204,14 +215,14 @@ public:
 	/** Place des objets ramassés à l'écran (base 1080), pour que rien ne s'y pose ; largeur nulle : aucun. */
 	FBSMenuRect FeedBox(float ScreenW, float Zoom) const;
 	/** Opacité de la barre d'un ennemi : elle s'efface quand elle couvre le héros. */
-	float FoeVeil(uint32 Key) const;
+	float FoeVeil(uint32 Key) const { return Bars.Veil(Key); }
+	const FBSFoeBars& FoeBars() const { return Bars; }
 	/** Opacité de la rangée d'objets portés. */
 	float ItemsShown() const { return ItemsAlpha; }
 
 private:
 	struct FFeed { FBSRunHudItem Item; float Age = 0.f; };
 	struct FCounter { FString Id; int32 Count = 0; float Since = 100.f; };
-	struct FTrail { uint32 Key = 0; float Shown = 1.f; float Hold = 0.f; float Since = 100.f; float Last = 1.f; float Veil = 1.f; bool bSeen = false; };
 
 	void PaintProgress(IBSMenuCanvas& C) const;
 	void PaintItems(IBSMenuCanvas& C) const;
@@ -229,6 +240,9 @@ private:
 	/** Niveau + part d'XP affichés, en un seul nombre qui ne fait que monter. */
 	float Shown = 1.f;
 	float SinceLevel = 100.f;
+	float Calm = 1.f;
+	float Still = 1.f;
+	float ShownShare() const;
 	float Clock = 0.f;
 	float SinceOffers = 100.f;
 	float OverflowAge = 100.f;
@@ -241,5 +255,7 @@ private:
 	TArray<FFeed> Feed;
 	TArray<FCounter> Counters;
 	TArray<FCounter> ItemCounts;
-	TArray<FTrail> Trails;
+	FBSFoeBars Bars;
+	/** Taille de HUD de la dernière image dessinée. */
+	mutable float SeenZoom = 1.f;
 };

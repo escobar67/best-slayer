@@ -1,5 +1,6 @@
 #include "Hero/Breche/BSBrecheComponent.h"
 
+#include "Hero/Common/BSHeroStepProbe.h"
 #include "BestSlayer.h"
 #include "Bosses/BSRecycleurProps.h"
 #include "Combat/BSCombatMath.h"
@@ -191,6 +192,9 @@ void UBSBrecheComponent::BeginPlay()
 	Kit.SetFacing(GetOwner()->GetActorForwardVector());
 	AimYaw = static_cast<float>(GetOwner()->GetActorRotation().Yaw);
 	Hitstop = FBSHitstopModel(FeedbackJson.IntOr(TEXT("hitstop_budget_ms_per_s"), 160));
+	Impact.Read([&FeedbackJson](const TCHAR* Path, float Default) { return FeedbackJson.NumberOr(Path, Default); });
+	Hitstop.Tiers = Impact.Tiers;
+	Shake.Along = Impact.Along;
 	Shake.MaxOffset = FeedbackJson.NumberOr(TEXT("shake_max_offset"), Shake.MaxOffset);
 	Shake.MaxRollDeg = FeedbackJson.NumberOr(TEXT("shake_max_roll_deg"), Shake.MaxRollDeg);
 	Shake.Decay = FeedbackJson.NumberOr(TEXT("shake_decay_per_s"), Shake.Decay);
@@ -430,8 +434,10 @@ void UBSBrecheComponent::StepSimulation()
 	bPendingAttack = bPendingDash = bPendingJump = bPendingSkill = bPendingUltimate = false;
 	In.MoveDir = FVector(MoveInput.X, MoveInput.Y, 0.f).GetClampedToMaxSize(1.f);
 	In.AimYawDeg = AimYaw;
-	In.SwingYawDeg = (In.bAttackPressed || Kit.IsAttacking()) ? AssistedAimYaw() : AimYaw;
+	const bool bAims = In.bAttackPressed || Kit.WantsSwingAim();
+	In.SwingYawDeg = bAims ? AssistedAimYaw() : AimYaw;
 	In.bHasSwingYaw = true;
+	In.StepRoomM = bAims ? StepRoomMeters(true) : -1.f;
 	In.AimPitchDeg = AimPitch;
 	In.BodyDir = GetOwner()->GetActorForwardVector().GetSafeNormal2D();
 	In.bHasBodyDir = !In.BodyDir.IsNearlyZero();
@@ -489,6 +495,10 @@ void UBSBrecheComponent::StepSimulation()
 		FreezeActors.Add(ActorOf(Id));
 	}
 	ApplyFeedback(TickFeedback, FreezeActors);
+	for (const FBSHeroReflexEvent& Reflex : Kit.GetBody().Reflex.TakeEvents())
+	{
+		OnHeroReflex.Broadcast(Reflex);
+	}
 	// Un abonné qui fait réapparaître le héros périme le reste (ResetCount)
 	const int32 ResetBefore = ResetCount;
 	for (const FBSBrecheEventData& Event : TickEvents)
@@ -647,6 +657,36 @@ float UBSBrecheComponent::AssistedAimYaw() const
 	return BSHitGeometry::MeleeSnapYaw(Feet, AimYaw, BSHitGeometry::AimAssistPoints(Candidates), MeleeSnapDeg, MeleeSnapRangeM);
 }
 
+float UBSBrecheComponent::StepRoomMeters(bool bGiven) const
+{
+	const FBSHeroReflexConfig& Rule = Kit.GetBody().Reflex.Config;
+	const UCharacterMovementComponent* Mover = Character.IsValid() ? Character->GetCharacterMovement() : nullptr;
+	if (!Rule.HasStep() || (Mover && !Mover->IsMovingOnGround()))
+	{
+		return -1.f;
+	}
+	const FVector Feet = FeetMeters() + SubTickOffset;
+	const bool bFromFrame = bGiven && bStepGiven;
+	TArray<FVector> Points;
+	TArray<float> Radii;
+	TArray<FCandidate> Found;
+	if (!bFromFrame) { Gather(Feet, Rule.StepSeekM, Found); }
+	for (const FCandidate& C : Found)
+	{
+		const AActor* A = C.Actor.Get();
+		if (A && A->ActorHasTag(EnemyTag) && !A->ActorHasTag(EnemyProjectileTag))
+		{
+			Points.Add(C.Feet);
+			Radii.Add(C.Radius);
+		}
+	}
+	const FVector Dir = Kit.IsAttacking() ? Kit.AttackDir() : BSHitGeometry::DirFromYaw(AssistedAimYaw());
+	const UCapsuleComponent* Body = Character.IsValid() ? Character->GetCapsuleComponent() : nullptr;
+	return BSHeroStepProbe::Clip(GetWorld(), GetOwner(), Feet, Dir,
+		bFromFrame ? GivenStepRoom : BSHitGeometry::StepRoom(Feet, Dir, Points, Radii, Rule.StepConeDeg, Rule.StepSeekM, Rule.StepGapM),
+		Body ? static_cast<float>(Body->GetScaledCapsuleRadius() / BrecheCm) : 0.4f);
+}
+
 void UBSBrecheComponent::UpdateFacing(float DeltaTime)
 {
 	AActor* Owner = GetOwner();
@@ -677,6 +717,7 @@ void UBSBrecheComponent::ApplyFeedback(const FBSHitFeedback& Fb, const TArray<TW
 	StartHitstop(Fb.HitstopMs, HitActors);
 	if (Fb.Trauma > 0.f)
 	{
+		Shake.Axis = KickScreenDir(Kit.GetKickDir());
 		Shake.Add(Fb.Trauma);
 	}
 	if (Fb.KickM > 0.f)
@@ -766,6 +807,7 @@ void UBSBrecheComponent::FreezeActor(AActor* Actor, bool bShakeTarget, const FVe
 		Entry.OwnerForward = Actor->GetActorForwardVector().GetSafeNormal2D();
 		Entry.bShake = bShakeTarget;
 		Entry.ShakeDir = ShakeDir;
+		Entry.FrozenAt = NowSeconds();
 		Mesh->bPauseAnims = true;
 		Frozen.Add(Entry);
 	}
@@ -788,9 +830,9 @@ void UBSBrecheComponent::UpdateFrozen()
 		if (bFrozenNow && !F.bReleased)
 		{
 			FVector Tremble = FVector::ZeroVector;
-			if (F.bShake && Config.FreezeShakeHz > 0.f)
+			if (F.bShake)
 			{
-				Tremble = F.ShakeDir * (FMath::Sin(Now * 2.0 * UE_DOUBLE_PI * Config.FreezeShakeHz) * Config.FreezeShakeM * BrecheCm);
+				Tremble = F.ShakeDir * (BSHitstopReturn::Recoil(Now, Now - F.FrozenAt, Impact.PunchM, Config.FreezeShakeM, Config.FreezeShakeHz) * BrecheCm);
 			}
 			Mesh->SetWorldLocationAndRotation(F.FrozenWorld + Tremble, F.FrozenRotation);
 			continue;
@@ -948,6 +990,7 @@ float UBSBrecheComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 	StartHitstop(R.HitstopMs, TArray<TWeakObjectPtr<AActor>>());
 	if (R.Trauma > 0.f)
 	{
+		Shake.Axis = KickScreenDir(GetOwner()->GetActorLocation() - Packet.From);
 		Shake.Add(R.Trauma);
 	}
 	// Réapparue pendant une annonce (mort suivie d'un retour immédiat) : la suite appartient à la vie d'avant
@@ -991,6 +1034,7 @@ float UBSBrecheComponent::ReceiveEnemyHit(const FBSEnemyHitPacket& Packet)
 		Info.Health = Kit.GetBody().GetHealth();
 		Info.MaxHealth = Kit.GetBody().GetMaxHealth();
 		Info.Source = Packet.Source.Get();
+		Info.SourceId = Packet.SourceId;
 		Info.Trauma = R.Trauma;
 		OnHeroHurtBP.Broadcast(Info);
 	}
@@ -1296,6 +1340,7 @@ FBSKitHitResult UBSBrecheComponent::ApplyHit(uint64 Id, const FBSKitHit& Hit)
 		Info.FinalDamage = R.Final;
 		Info.bCrit = R.bCrit;
 		Info.Tag = FName(*Hit.Tag);
+		Info.Blow = Hit.Blow;
 		Info.DamageType = FName(*Hit.DamageType);
 		Info.Direction = Packet.Direction;
 		Info.bArea = Hit.bArea;

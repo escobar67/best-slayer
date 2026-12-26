@@ -180,14 +180,17 @@ void BSAaaRecipes::GulpFlow(FBSVfxMesh& Glow, const FBSVfxConfig& Cfg, const FBS
 	const FBSVfxRamp Ramp = AcidRamp(Cfg);
 	const FVector2D Sharp(0.0, -1.0);
 	// Portée exacte de l'aspiration : un bord cassé, bas, sans remplissage (elle tire, elle ne blesse pas)
-	FBSAaaZoneMark Reach;
+	FBSGroundShape Reach;
 	Reach.Center = Feet;
-	Reach.HalfAlong = Reach.HalfAcross = RadiusCm;
-	Reach.Color = Ramp.Body;
-	Reach.Progress = 0.45f * K;
-	Reach.bPersistent = true;
-	Reach.Seed = 61;
-	BSAaaZone::Curtain(Reach, TimeS, Glow);
+	Reach.Along = RadiusCm;
+	FBSGroundLook Pull;
+	Pull.Color = Ramp.Body;
+	Pull.Progress = 0.5f;
+	Pull.TimeS = TimeS;
+	Pull.Share = K;
+	Pull.Height = 0.55f;
+	Pull.bPersistent = Pull.bEdgeOnly = true;
+	BSBrokenGround::Build(Reach, Pull, {}, View.At, Cfg.Budget.EnergyRef, Glow);
 	constexpr int32 Streams = 52;
 	constexpr int32 Steps = 9;
 	for (int32 I = 0; I < Streams; ++I)
@@ -564,7 +567,7 @@ void BSAaaRecipes::SwordArc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVect
 	Sim.Burst(Cfg.Bursts.Sparks, Bits, Chest + Exit * (ReachCm * 0.92f), BSVfxMath::Yaw(Exit, 80.f * Side), BSVfxMath::Mix(Color, White, 0.3f));
 }
 
-void BSAaaRecipes::Struck(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matter, EWeight Weight, const FVector& At, const FVector& Along, const FLinearColor& Color, int32 Serial, bool bCrit)
+void BSAaaRecipes::Struck(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matter, EWeight Weight, const FVector& At, const FVector& Along, const FLinearColor& Color, int32 Serial, bool bCrit, const FBSVfxRemains* Of)
 {
 	using namespace BSAaaExtraDetail;
 	const FVector F = BSVfxMath::Flat(Along);
@@ -576,8 +579,8 @@ void BSAaaRecipes::Struck(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matte
 	R.Body = Color;
 	R.Deep = BSVfxMath::Mix(Color, FLinearColor(0.f, 0.f, 0.f), 0.7f);
 	R.Dust = R.Deep;
-	// L'entaille dit le poids : 80 cm pour un petit coup, deux traits croisés pour un critique, 2,6 m pour un final
-	const float Lengths[4] = {105.f, 215.f, 225.f, 310.f};
+	// L'entaille dit le poids : 1,3 m pour un petit coup, 2,2 m pour un coup lourd, deux traits croisés pour un critique, 3,1 m pour un final
+	const float Lengths[4] = {128.f, 215.f, 225.f, 310.f};
 	// En foule, une seule entaille pleine par balayage ; et près d'un danger annoncé, toutes s'effacent un peu
 	float Loud = 1.f - 0.68f * Sim.GetBladeCalm();
 	for (const FBSVfxSpear& Same : Sim.GetSpears())
@@ -609,6 +612,16 @@ void BSAaaRecipes::Struck(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matte
 	}
 	const FVector Spray = (F + Up * 0.45).GetSafeNormal();
 	const float Push = bBig ? 1.25f : 0.8f;
+	if (!bBig && Share > 0.9f)
+	{
+		// Le petit coup claque une image sur le premier corps touché ; les autres gardent l'entaille et leurs morceaux
+		Sim.Burst(Cfg.Bursts.Flare, Some(1, 0.6f, 0.55f * Loud), At, F, R.Core);
+	}
+	if (Of)
+	{
+		const float Shares[4] = {0.17f, 0.4f, 0.45f, 0.65f};
+		Sim.Shed(*Of, At, F, Shares[W] * FMath::Lerp(0.6f, 1.f, Share), 18.f, bBig ? 5.5f : 3.6f);
+	}
 	switch (Matter)
 	{
 	case EMatter::Metal:
@@ -616,7 +629,7 @@ void BSAaaRecipes::Struck(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matte
 		// La lame ripe : limaille brûlante qui revient vers le héros en éventail serré, et des copeaux sur un gros coup
 		const FVector Back = (Up * 0.8 - F).GetSafeNormal();
 		Sim.Burst(Cfg.Bursts.Sparks, Some(FMath::Max(FMath::RoundToInt((bBig ? 26.f : 14.f) * Share), 4), Push * 1.1f, bBig ? 0.75f : 0.55f, 0.8f), At, Back, Cfg.Fire.Hot);
-		if (bBig) { Sim.Burst(Cfg.Bursts.Scrap, Some(3 + W, 0.7f, 0.5f, 0.7f), At, Spray, Cfg.Metal); }
+		if (bBig && !Of) { Sim.Burst(Cfg.Bursts.Scrap, Some(3 + W, 0.7f, 0.5f, 0.7f), At, Spray, Cfg.Metal); }
 		break;
 	}
 	case EMatter::Stone:
@@ -627,7 +640,7 @@ void BSAaaRecipes::Struck(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matte
 		break;
 	default:
 		// La chair gicle dans le sens du coup : brume sombre étirée et lambeaux qui retombent, aucun débris anguleux
-		if (bBig)
+		if (bBig && !Of)
 		{
 			Sim.Burst(Cfg.Bursts.Rock, Some(3, 1.5f, 1.1f, 0.9f, 8.f), At + F * 30.0, Spray, FLinearColor(0.085f, 0.014f, 0.013f));
 			Sim.Burst(Cfg.Bursts.Debris, Some(9, 1.8f, 0.9f, 0.8f, 10.f), At + F * 30.0, Spray, FLinearColor(0.12f, 0.016f, 0.014f));
@@ -638,7 +651,7 @@ void BSAaaRecipes::Struck(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matte
 			const FVector D = (BSVfxMath::Yaw(F, 70.f * (H - 0.5f)) + Up * static_cast<double>(0.2f + 0.5f * BSVfxMath::Hash(Serial + I, 92))).GetSafeNormal();
 			FBSVfxEmit Mist = Some(1, bBig ? 4.2f : 2.f, bBig ? 0.32f : 0.3f, 0.6f, 6.f, 1.1f);
 			Mist.DelayS = 0.012f * static_cast<float>(I);
-			Sim.Burst(Cfg.Bursts.Smoke, Mist, At + D * 35.0, D, FLinearColor(0.13f, 0.014f, 0.013f));
+			Sim.Burst(Cfg.Bursts.Smoke, Mist, At + D * 35.0, D, Of ? Of->Spill : FLinearColor(0.13f, 0.014f, 0.013f));
 			FBSVfxWisp Drop;
 			Drop.From = At + F * (bBig ? 22.0 : 0.0);
 			Drop.To = At + D * static_cast<double>((bBig ? 235.f : 80.f) * (0.6f + 0.6f * H)) - Up * 45.0;
@@ -651,6 +664,12 @@ void BSAaaRecipes::Struck(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matte
 			Drop.Ramp.Core = FLinearColor(0.55f, 0.025f, 0.018f); // la chair saigne rouge sombre, pas à la couleur du héros
 			Drop.Ramp.Body = FLinearColor(0.28f, 0.014f, 0.011f);
 			Drop.Ramp.Deep = Drop.Ramp.Dust = FLinearColor(0.05f, 0.005f, 0.005f);
+			if (Of)
+			{
+				Drop.Ramp.Core = BSVfxMath::Mix(Of->Spill, FLinearColor(1.f, 1.f, 1.f), 0.25f);
+				Drop.Ramp.Body = Of->Spill;
+				Drop.Ramp.Deep = Drop.Ramp.Dust = BSVfxMath::Mix(Of->Spill, FLinearColor(0.f, 0.f, 0.f), 0.7f);
+			}
 			Sim.Add(Drop);
 		}
 		if (bBig) { Sim.Burst(Cfg.Bursts.Embers, Some(8 + 3 * W, 1.6f, 0.8f, 0.7f), At, Spray, R.Body); }
@@ -760,13 +779,24 @@ void BSAaaRecipes::ElementHit(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FSt
 	Flash(Sim, At, Color, 1.8f, 320.f, 0.16f);
 }
 
-FLinearColor BSAaaRecipes::DeathTone(EMatter Matter, const FLinearColor& Hero)
+BSAaaRecipes::EMatter BSAaaRecipes::MatterOf(const FString& Id)
 {
+	for (const TCHAR* Metal : {TEXT("tank"), TEXT("tireur"), TEXT("petard"), TEXT("arpenteur"), TEXT("bourdon"), TEXT("glaneur"), TEXT("contremaitre"), TEXT("grand_recycleur")})
+	{
+		if (Id == Metal) { return EMatter::Metal; }
+	}
+	return Id == TEXT("astrarique") || Id == TEXT("fissureur") ? EMatter::Stone : EMatter::Flesh;
+}
+
+FLinearColor BSAaaRecipes::DeathTone(EMatter Matter, const FLinearColor& Hero, const FBSVfxRemains* Of)
+{
+	// La gerbe a la teinte du corps : os, cuivre, verre… et sa part sombre
+	if (Of && Of->Pieces.Num() > 0) { return BSVfxMath::Mix(BSVfxMath::Mix(Of->Pieces[0].Color, Of->Spill, 0.3f), Hero, 0.08f); }
 	const FLinearColor Own = Matter == EMatter::Metal ? FLinearColor(0.72f, 0.36f, 0.14f) : Matter == EMatter::Stone ? FLinearColor(0.50f, 0.44f, 0.36f) : FLinearColor(0.46f, 0.13f, 0.09f);
 	return BSVfxMath::Mix(Own, Hero, 0.12f);
 }
 
-void BSAaaRecipes::Death(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matter, const FVector& At, float SizeM, const FLinearColor& Color, int32 Serial, const FVector& Push, float Wide)
+void BSAaaRecipes::Death(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matter, const FVector& At, float SizeM, const FLinearColor& Color, int32 Serial, const FVector& Push, float Wide, const FBSVfxRemains* Of)
 {
 	using namespace BSAaaExtraDetail;
 	const float K = FMath::Clamp(SizeM / 1.8f, 0.6f, 1.8f) * Wide;
@@ -774,7 +804,18 @@ void BSAaaRecipes::Death(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matter
 	const auto N = [K](float Count) { return FMath::RoundToInt(Count * K); };
 	// Élite : la gerbe part plus loin, sans quitter le corps en hauteur
 	const auto Far = [Wide](FBSVfxEmit E) { E.Speed *= Wide; return E; };
-	if (Matter == EMatter::Metal)
+	const FVector Thrown = Push.IsNearlyZero() ? BSVfxMath::Yaw(FVector(1, 0, 0), 360.f * BSVfxMath::Hash(Serial, 101)) : BSVfxMath::Flat(Push);
+	if (Of)
+	{
+		// Le corps se défait en ses propres morceaux, emportés par le coup
+		Sim.Shed(*Of, At, Thrown, K, Tall * 0.6f, 6.2f * Wide);
+		for (int32 I = 0; I < 3; ++I)
+		{
+			Sim.Burst(Cfg.Bursts.Smoke, Far(Some(1, 2.6f, 0.6f * K, 0.5f, Tall * 0.2f, 1.1f)), At + Up * static_cast<double>(Tall * (0.5f * static_cast<float>(I) - 0.4f)), (BSVfxMath::Yaw(Thrown, 34.f * static_cast<float>(I - 1)) + Up * 0.2).GetSafeNormal(), Of->Spill);
+		}
+		if (Matter == EMatter::Metal) { Sim.Burst(Cfg.Bursts.Sparks, Far(Some(N(8.f), 0.9f, 0.7f, 0.8f, Tall * 0.3f)), At, Up, Cfg.Fire.Hot); }
+	}
+	else if (Matter == EMatter::Metal)
 	{
 		Sim.Burst(Cfg.Bursts.Scrap, Far(Some(N(11.f), 0.8f, 0.9f, 1.f, Tall * 0.4f)), At, Up, Cfg.Metal);
 		Sim.Burst(Cfg.Bursts.Sparks, Far(Some(N(16.f), 0.9f, 0.7f, 1.f, Tall * 0.3f)), At, Up, Cfg.Fire.Hot);
@@ -787,7 +828,7 @@ void BSAaaRecipes::Death(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matter
 	else
 	{
 		// Chair : le corps éclate en quelques gros morceaux emportés par le coup, qui retombent lourdement. Rouge sombre, aucune goutte claire
-		const FVector Way = Push.IsNearlyZero() ? BSVfxMath::Yaw(FVector(1, 0, 0), 360.f * BSVfxMath::Hash(Serial, 101)) : BSVfxMath::Flat(Push);
+		const FVector Way = Thrown;
 		const FLinearColor Meat(0.085f, 0.014f, 0.013f), Hide(0.045f, 0.03f, 0.03f);
 		for (int32 I = 0; I < 3; ++I)
 		{
@@ -822,12 +863,12 @@ void BSAaaRecipes::Death(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matter
 	// Le corps se défait du bas vers le haut : cendre sombre, puis son énergie s'échappe en filets
 	for (int32 I = 0; I < 3; ++I)
 	{
-		FBSVfxEmit Ash = Some(N(4.f), 0.8f, 0.85f * K, 1.f, Tall * 0.4f, 1.3f);
+		FBSVfxEmit Ash = Some(N(Of ? 1.4f : 4.f), 0.8f, 0.85f * K, 1.f, Tall * 0.4f, 1.3f);
 		Ash.DelayS = 0.05f * static_cast<float>(I);
 		Sim.Burst(Cfg.Bursts.Smoke, Ash, At + Up * static_cast<double>(Tall * (0.55f * static_cast<float>(I) - 0.6f)), Up, Matter == EMatter::Stone ? Cfg.Stone : FLinearColor(0.05f, 0.044f, 0.05f));
 	}
 	FBSVfxRamp R;
-	const FLinearColor Tone = DeathTone(Matter, Color);
+	const FLinearColor Tone = DeathTone(Matter, Color, Of);
 	R.Core = BSVfxMath::Mix(Tone, FLinearColor(1.f, 1.f, 1.f), 0.2f);
 	R.Body = Tone;
 	R.Deep = BSVfxMath::Mix(Tone, FLinearColor(0.f, 0.f, 0.f), 0.75f);
@@ -840,11 +881,11 @@ void BSAaaRecipes::Death(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matter
 	{
 		const float T = static_cast<float>(I) / static_cast<float>(Bands - 1);
 		const float Girth = FMath::Lerp(0.2f, 0.3f, FMath::Sin(PI * FMath::Clamp(T * 1.15f, 0.f, 1.f))); // étroit aux pieds, large au buste
-		FBSVfxEmit Band = Some(N(Matter == EMatter::Flesh ? 1.4f : 4.f), 0.75f, Matter == EMatter::Flesh ? 0.8f : 1.f, 1.15f, Tall * Girth);
+		FBSVfxEmit Band = Some(N(Of || Matter == EMatter::Flesh ? 1.4f : 4.f), 0.75f, Matter == EMatter::Flesh ? 0.8f : 1.f, 1.15f, Tall * Girth);
 		Band.DelayS = 0.045f * static_cast<float>(I);
-		Sim.Burst(Cfg.Bursts.Embers, Band, At + Up * static_cast<double>(Tall * (1.85f * T - 0.95f)), Lean, Matter == EMatter::Flesh ? FLinearColor(0.34f, 0.016f, 0.010f) : Tone);
+		Sim.Burst(Cfg.Bursts.Embers, Band, At + Up * static_cast<double>(Tall * (1.85f * T - 0.95f)), Lean, Matter == EMatter::Flesh && !Of ? FLinearColor(0.34f, 0.016f, 0.010f) : Tone);
 	}
-	const int32 Threads = Matter == EMatter::Flesh ? 0 : FMath::Clamp(N(7.f), 5, 11); // la chair tombe, elle ne s'envole pas en filets
+	const int32 Threads = Of || Matter == EMatter::Flesh ? 0 : FMath::Clamp(N(7.f), 5, 11); // ce qui tombe ne s'envole pas en filets
 	for (int32 I = 0; I < Threads; ++I)
 	{
 		const float H = BSVfxMath::Hash(Serial + I, 93);
@@ -1090,6 +1131,68 @@ FString BSAaaRecipes::HeroColorKey(const FString& HeroId)
 FLinearColor BSAaaRecipes::HeroColor(const FBSFlatJson& Feedback, const FString& HeroId, const FLinearColor& Fallback)
 {
 	return BSVfxMath::HexToLinear(Feedback.TextOr(HeroColorKey(HeroId), FString()), Fallback);
+}
+
+void BSAaaRecipes::Rebound(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Along, const FLinearColor& Color, float Heat, bool bTemper)
+{
+	using namespace BSAaaExtraDetail;
+	const FVector F = BSVfxMath::Flat(Along);
+	const float Hot = FMath::Clamp(Heat, 0.f, 1.f);
+	const FLinearColor Metal = BSVfxMath::Mix(Color, FLinearColor(1.f, 1.f, 1.f), 0.25f + 0.35f * Hot);
+	// Clic juste : une gerbe brève qui monte avec la chaleur. Trempe : elle part vers l'avant, avec la lame
+	Sim.Burst(Cfg.Bursts.Sparks, bTemper ? Some(26, 1.7f, 1.4f, 1.2f) : Some(5 + FMath::RoundToInt(9.f * Hot), 0.8f + 0.4f * Hot, 1.f, 0.8f),
+		At, (F * (bTemper ? 1.0 : 0.25) + Up * (bTemper ? 0.35 : 1.0)).GetSafeNormal(), Metal);
+	Flash(Sim, At, Metal, bTemper ? 2.2f : 0.5f + 0.6f * Hot, bTemper ? 320.f : 150.f, bTemper ? 0.18f : 0.1f);
+}
+
+void BSAaaRecipes::HotWeapon(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Travel, const FLinearColor& Color, int32 Serial)
+{
+	using namespace BSAaaExtraDetail;
+	const FLinearColor Metal = BSVfxMath::Mix(Color, FLinearColor(1.f, 1.f, 1.f), 0.55f);
+	// Gouttes de métal qui tombent derrière la lame, et une braise qui monte une fois sur deux
+	const FVector Trail = (Travel * -0.004 - Up).GetSafeNormal();
+	Sim.Burst(Cfg.Bursts.Sparks, Some(2, 0.22f, 0.9f, 1.1f, 9.f), At, Trail, Metal);
+	if (Serial % 2 == 0) { Sim.Burst(Cfg.Bursts.Embers, Some(2, 0.5f, 1.1f, 0.6f, 12.f), At, Up, Metal); }
+}
+
+void BSAaaRecipes::CoolWeapon(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At)
+{
+	using namespace BSAaaExtraDetail;
+	Sim.Burst(Cfg.Bursts.Smoke, Some(4, 0.8f, 0.36f, 0.6f, 9.f, 0.9f), At + Up * 10.0, Up, FLinearColor(0.2f, 0.205f, 0.215f));
+	Sim.Burst(Cfg.Bursts.Scrap, Some(6, 0.35f, 1.f, 0.7f, 8.f), At, Up, Cfg.Metal);
+}
+
+void BSAaaRecipes::TiredRush(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Waist, const FVector& Along)
+{
+	using namespace BSAaaExtraDetail;
+	const FVector F = BSVfxMath::Flat(Along);
+	const FVector Back = (F * -1.0 + Up * 0.15).GetSafeNormal();
+	// Trois bouffées de plus en plus maigres : le souffle qui manque
+	for (int32 I = 0; I < 3; ++I)
+	{
+		const float Left = 1.f - 0.28f * static_cast<float>(I);
+		Sim.Burst(Cfg.Bursts.Smoke, Some(4 - I, 0.7f, 0.68f * Left, 0.7f, 14.f, 0.9f * Left), Waist - F * (45.0 * I) - Up * 35.0, Back, FLinearColor(0.2f, 0.205f, 0.215f));
+	}
+	Sim.Burst(Cfg.Bursts.Scrap, Some(7, 0.45f, 1.f, 0.7f, 16.f), Waist - Up * 45.0, Back, Cfg.Metal);
+}
+
+void BSAaaRecipes::RushReady(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Along, const FLinearColor& Color)
+{
+	using namespace BSAaaExtraDetail;
+	const FLinearColor White(1.f, 1.f, 1.f);
+	FBSVfxSpear S;
+	S.Dir = (BSVfxMath::Flat(Along) * 0.55 + Up).GetSafeNormal();
+	S.LengthCm = 130.f;
+	S.From = At - S.Dir * 55.0;
+	S.WidthCm = 6.f;
+	S.Life = 0.3f;
+	S.Sweep = 0.4f;
+	S.Energy = 2.f;
+	S.Ramp.Core = BSVfxMath::Mix(Color, White, 0.55f);
+	S.Ramp.Body = S.Ramp.Deep = Color;
+	Sim.Add(S);
+	Sim.Burst(Cfg.Bursts.Sparks, Some(6, 0.6f, 1.f, 0.8f), At + S.Dir * 60.0, S.Dir, S.Ramp.Core);
+	Flash(Sim, At, Color, 0.8f, 160.f, 0.14f);
 }
 
 void BSAaaRecipes::ReadDodge(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Chest, const FVector& Along)
