@@ -67,7 +67,7 @@ struct BESTSLAYER_API FBSStickStepper
 enum class EBSOfferKind : uint8 { Level, Boss };
 
 /**
- * File des offres et sélection (R7, R9). Ouvrir, recevoir les cartes, choisir, fermer ; titre « NIVEAU 7 !  (1/2) ».
+ * File des offres et sélection (R7, R9). Ouvrir, recevoir les cartes, choisir, fermer ; titre « Niveau 7 !  (1/2) ».
  * Les durées viennent du widget (secondes réelles : le jeu est en pause pendant l'offre en solo).
  */
 class BESTSLAYER_API FBSOfferQueue

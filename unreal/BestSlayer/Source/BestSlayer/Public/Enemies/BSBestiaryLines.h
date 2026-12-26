@@ -65,6 +65,11 @@ namespace BSBestiaryLines
 		}
 		return nullptr;
 	}
+	/** Son portrait, nommé depuis assets/ui (unreal/tools/render_portraits.py) ; vide si l'identifiant est inconnu. */
+	inline FString Portrait(const FString& TypeId)
+	{
+		return Lesson(TypeId) ? FString(TEXT("../../unreal/BestSlayer/Data/portraits/")) + TypeId + TEXT(".png") : FString();
+	}
 	/** Sous le K.O. : « Un Tireur t'a eu. » et comment le battre ; vide si on ne sait pas qui. */
 	inline FString Fell(const FString& TypeId)
 	{

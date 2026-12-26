@@ -18,6 +18,9 @@ struct FBSMenuPicked
 	FString Kit;
 	/** Emblème (chemin relatif à assets/ui) ; vide : emblème par défaut. */
 	FString Emblem;
+	/** Fond peint derrière l'emblème et mots de l'effet (étiquettes) : le tutoriel les montre comme en partie. */
+	FString Ground;
+	TArray<FString> Tokens;
 	int32 Count = 1;
 	/** Augment du kit (liste) plutôt qu'objet (emplacement). */
 	bool bAugment = false;
@@ -125,6 +128,7 @@ protected:
 	virtual bool OnInput(EBSMenuInput In) override;
 	virtual void OnFocus(const FBSMenuItem& Item) override;
 	virtual void OnWheel(float Delta) override;
+	virtual EBSMatter Stuff() const override;
 	virtual void OnPaint(IBSMenuCanvas& C) const override;
 
 private:
@@ -133,8 +137,10 @@ private:
 	/** Ligne au-dessus des sorties qui perdent la partie ; 0 : absente. */
 	float LossY = 0.f;
 	/** Haut du bloc « Cette partie », toujours sous la dernière entrée du menu. */
-	float RunY = 770.f;
+	float RunY = 640.f;
 	bool bCombos = false;
+	/** « Quitter… » ouvert : les sorties remplacent le menu. */
+	bool bLeaving = false;
 
 	/** Une case de la liste dense. */
 	struct FTile
@@ -179,10 +185,15 @@ private:
 	void Reveal(int32 Index);
 	void Choose(int32 Index);
 	void SetCombos(bool bOpen);
+	void SetLeaving(bool bOpen);
 	bool MoveInList(EBSMenuInput In);
+	void PaintRoll(IBSMenuCanvas& C, float K) const;
+	void PaintPocket(IBSMenuCanvas& C, const FBSMenuRect& R, bool bEmpty = false) const;
 	void PaintNotes(IBSMenuCanvas& C, float X, float Y, float W) const;
 	void PaintDense(IBSMenuCanvas& C, float X, float W) const;
-	float SheetX() const { return FMath::Max(FMath::Max(Width * 0.4f, 690.f), Width - 96.f - 1080.f); }
+	float SheetX() const { return FMath::Clamp(Width * 0.365f, 630.f, 700.f); }
+	/** Bas du contenu de la fiche : la trousse s'arrête dessous. */
+	float SheetBottom() const;
 	void PaintSheet(IBSMenuCanvas& C, const FBSMenuHero& H, float X, float W) const;
 	void PaintCombos(IBSMenuCanvas& C, const FBSMenuHero& H, float X, float W) const;
 	void PaintRun(IBSMenuCanvas& C) const;

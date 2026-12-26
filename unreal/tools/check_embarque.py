@@ -62,7 +62,12 @@ def check_code(cfg, code, packed):
             for m in re.finditer(OUTSIDE, text):
                 out.append(f"{path}:{line(m.start())} {m.group(0)} : passer par BSGamePaths, sinon le jeu empaqueté ne trouve pas le fichier")
             for m in re.finditer(r'TEXT\("(\.\.(?:/[^"]*)?)"\)', text):
-                if not m.group(1).startswith(("../../unreal/BestSlayer/Data/forge/", "../../unreal/BestSlayer/Data/cards/")):
+                # BSGamePaths::UiImage ramène ces dossiers d'images au jeu empaqueté ; un fichier nommé en entier doit y être
+                own = re.match(r"\.\./\.\./unreal/BestSlayer/(Data/(?:forge|cards|fonds|heros|lieux|matieres|portraits)/)(.*)", m.group(1))
+                if own:
+                    if "." in own.group(2):
+                        need(path, "projet/" + own.group(1) + own.group(2), line(m.start()))
+                else:
                     out.append(f"{path}:{line(m.start())} chemin « {m.group(1)} » qui remonte : passer par BSGamePaths::Asset")
         if re.search(READERS, text) and path not in cfg["lecteurs"]:
             out.append(f"{path}:{line(re.search(READERS, text).start())} nouvelle lecture de fichier : vérifier d'où vient le chemin, puis l'inscrire dans embarque.json > lecteurs")

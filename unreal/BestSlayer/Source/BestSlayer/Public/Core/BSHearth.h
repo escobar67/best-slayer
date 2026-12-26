@@ -14,6 +14,8 @@ struct FBSHearthPiece
 	std::string Kind;
 	std::string Target;
 	std::string Name;
+	/** Nom raccourci d'une brique étroite ; vide quand le nom entier y tient. */
+	std::string Short;
 	bool IsValid() const { return Index >= 0; }
 	/** Identité gardée dans le profil. */
 	std::string Id() const { return Kind + ":" + Target; }

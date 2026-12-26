@@ -59,7 +59,9 @@ public:
 	/** Image d'assets/ui étirée dans R. */
 	void Image(const FString& Path, const FBSMenuRect& R, float Alpha = 1.f) { ImageUv(Path, R, FBSMenuRect{0.f, 0.f, 1.f, 1.f}, Alpha); }
 	/** Partie Uv (fractions) d'une image. */
-	void ImageUv(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, float Alpha = 1.f);
+	void ImageUv(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, float Alpha = 1.f) { ImageTinted(Path, R, Uv, FBSMenuColor{1.f, 1.f, 1.f, Alpha}); }
+	/** La même, multipliée par une couleur : un étendard teint, une plaque dans l'ombre. */
+	void ImageTinted(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint);
 	/** Image à neuf parts : marges fixes MarginX, MarginY (px) aux coins, milieu étiré. Source : taille SrcW × SrcH. */
 	void NineSlice(const FString& Path, const FBSMenuRect& R, float MarginX, float MarginY, float SrcW, float SrcH, float Alpha = 1.f);
 
@@ -86,7 +88,7 @@ public:
 	/** Dessins déjà prêts, sans décalage ni opacité (FBSPvpFitCanvas). */
 	void PutMesh(const FBSPvpMesh& Mesh) { EmitMesh(Mesh); }
 	void PutText(float X, float BaselineY, const FString& Text, EBSMenuFont Font, float Px, const FBSMenuColor& C, float Gap) { EmitText(X, BaselineY, Text, Font, Px, C, Gap); }
-	void PutImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, float Alpha) { EmitImage(Path, R, Uv, Alpha); }
+	void PutImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint) { EmitImage(Path, R, Uv, Tint); }
 	/** Vrai : la lettre d'une touche dessinée garde sa taille quand les textes grandissent. */
 	bool bExactText = false;
 
@@ -94,9 +96,11 @@ protected:
 	virtual void EmitMesh(const FBSPvpMesh& Mesh) = 0;
 	/** Texte aligné à gauche, ligne de base à BaselineY ; Gap : px entre deux lettres. */
 	virtual void EmitText(float X, float BaselineY, const FString& Text, EBSMenuFont Font, float Px, const FBSMenuColor& C, float Gap) = 0;
-	virtual void EmitImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, float Alpha) = 0;
+	virtual void EmitImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint) = 0;
 	/** Alignement demandé pour le texte en cours d'émission ; EmitText reçoit toujours son bord gauche. */
 	EBSMenuAlign Aligned = EBSMenuAlign::Left;
+	/** Vrai : cet alignement est voulu ; faux : un texte posé à la main, peut-être centré à l'œil. */
+	bool bAnchored = false;
 
 private:
 	uint32 Vertex(float X, float Y, const FBSMenuColor& C);
@@ -125,7 +129,7 @@ public:
 protected:
 	virtual void EmitMesh(const FBSPvpMesh& Mesh) override;
 	virtual void EmitText(float X, float BaselineY, const FString& Text, EBSMenuFont Font, float Px, const FBSMenuColor& C, float Gap) override;
-	virtual void EmitImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, float Alpha) override;
+	virtual void EmitImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint) override;
 
 private:
 	struct FPart
@@ -141,6 +145,7 @@ private:
 		FBSMenuRect R;
 		FBSMenuRect Uv;
 		bool bExact = false;
+		bool bAnchored = false;
 	};
 	IBSPvpCanvas& Inner;
 	TArray<FPart> Parts;

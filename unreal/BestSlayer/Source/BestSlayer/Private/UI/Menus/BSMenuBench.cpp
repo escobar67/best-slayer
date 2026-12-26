@@ -3,6 +3,73 @@
 #include "Core/BSLangue.h"
 #include "UI/Menus/BSMenuDraw.h"
 
+namespace BSMenuBenchDetail
+{
+	/** La règle et ses huit plaques se tiennent ensemble : en 21:9 le tout reste au milieu de l'atelier. */
+	float EdgeOf(float Width) { return FMath::Max(72.f, (Width - 1840.f) * 0.5f); }
+	constexpr float PlateTop = 244.f;
+	constexpr float PlateH = 146.f;
+	constexpr float PlatePitch = 162.f;
+	constexpr float Between = 20.f;
+	/** Graduations de la règle : le total d'une partie complète. */
+	constexpr int32 Marks = 12;
+
+	/** La règle à gauche, les plaques à droite ; en 4:3 la règle se serre. */
+	float GaugeW(float Width) { return Width < 1700.f ? 372.f : 500.f; }
+	float PlatesX(float Width) { return EdgeOf(Width) + GaugeW(Width) + 36.f; }
+
+	constexpr float SayAt = 96.f;
+	constexpr float SayEnd = 46.f;
+	constexpr float SayLead = 1.24f;
+
+	/** Taille et hauteur communes des huit effets : agrandis comme le joueur l'a demandé, jusqu'où la plaque la plus bavarde le tient. */
+	struct FSaid
+	{
+		float Px = 22.f;
+		float Down = 0.f;
+	};
+	FSaid Measure(IBSMenuCanvas& C, float W, const TArray<FString>& All)
+	{
+		FSaid Out;
+		const FBSMenuTextStyle Base = BSMenuDraw::Body(Out.Px);
+		const float Asked = C.TextWidth(TEXT("poinçon"), Base);
+		C.bExactText = true;
+		Out.Px = Out.Px * Asked / FMath::Max(C.TextWidth(TEXT("poinçon"), Base), 1.f);
+		int32 Most = 1;
+		const auto Lines = [&C, &Base, &All, W](float Px)
+		{
+			int32 N = 1;
+			for (const FString& Text : All) { N = FMath::Max(N, C.Wrap(Text, Base.At(Px), W).Num()); }
+			return N;
+		};
+		for (Most = Lines(Out.Px); Out.Px > 18.f && static_cast<float>(Most) * Out.Px * SayLead > PlateH - 64.f; Most = Lines(Out.Px)) { Out.Px -= 0.5f; }
+		C.bExactText = false;
+		// Une seule ligne sous le nom : le tout descend au milieu de la plaque, partout pareil
+		Out.Down = FMath::Max((PlateH - 62.f - static_cast<float>(Most) * Out.Px * SayLead) * 0.5f, 0.f);
+		return Out;
+	}
+
+	void Says(IBSMenuCanvas& C, float X, float Top, float W, const FString& Text, const FBSMenuTextStyle& Style)
+	{
+		C.bExactText = true;
+		// Ligne par ligne, à la taille mesurée : un paragraphe s'agrandirait encore de lui-même et toucherait le bas de la plaque
+		float Y = Top + Style.Px * 0.95f;
+		for (const FString& Row : C.Wrap(Text, Style, W))
+		{
+			C.Text(X, Y, Row, Style);
+			Y += Style.Px * SayLead;
+		}
+		C.bExactText = false;
+	}
+
+	/** Contour d'une plaque aux coins abattus. */
+	void Outline(IBSMenuCanvas& C, const FBSMenuRect& R, float T, const FBSMenuColor& Tint)
+	{
+		const float K = 20.f * R.H / 152.f;
+		C.Stroke({{R.X + K, R.Y}, {R.Right() - K, R.Y}, {R.Right(), R.Y + K}, {R.Right(), R.Bottom() - K}, {R.Right() - K, R.Bottom()}, {R.X + K, R.Bottom()}, {R.X, R.Bottom() - K}, {R.X, R.Y + K}, {R.X + K, R.Y}}, T, Tint);
+	}
+}
+
 int32 FBSMenuBench::Count() const
 {
 	int32 Sum = 0;
@@ -71,15 +138,18 @@ FString FBSMenuBench::Aim(bool& bReached) const
 	return BSLangue::Fill(BSLangue::Plural(Next->Stamps, BS_TR("À %d poinçon : %s"), BS_TR("À %d poinçons : %s")), {FString::FromInt(Next->Stamps), Prize});
 }
 
-void FBSMenuBench::Build(TArray<FBSMenuItem>& Out, float X, float W) const
+void FBSMenuBench::Build(TArray<FBSMenuItem>& Out, float Width) const
 {
+	using namespace BSMenuBenchDetail;
+	const float X = PlatesX(Width);
+	const float W = (Width - EdgeOf(Width) - X - Between) * 0.5f;
 	for (int32 I = 0; I < Catalog.Trials.Num(); ++I)
 	{
 		FBSMenuItem It;
 		It.Id = FString(TEXT("trial:")) + Catalog.Trials[I].Id;
 		It.Label = Catalog.Trials[I].Label;
 		It.Kind = EBSMenuItemKind::Custom;
-		It.Rect = {X, 252.f + 82.f * static_cast<float>(I), W, 74.f};
+		It.Rect = {X + (W + Between) * static_cast<float>(I % 2), PlateTop + PlatePitch * static_cast<float>(I / 2), W, PlateH};
 		It.bOn = Taken.Contains(Catalog.Trials[I].Id);
 		It.Note = bReadOnly ? FString() : WhyIdle(Catalog.Trials[I]);
 		It.bEnabled = !bReadOnly && It.Note.IsEmpty();
@@ -89,29 +159,86 @@ void FBSMenuBench::Build(TArray<FBSMenuItem>& Out, float X, float W) const
 	Done.Id = TEXT("bench.done");
 	Done.Label = bReadOnly ? BS_TR("Retour à l'équipe") : BS_TR("Garder ces épreuves");
 	Done.Kind = EBSMenuItemKind::Primary;
-	Done.Rect = {X, 948.f, W, 68.f};
+	Done.Rect = {X + W + Between, 916.f, W, 68.f}; // à droite, là où finit la lecture
 	Out.Add(Done);
+}
+
+/** La règle d'acier : douze graduations, le gain écrit devant la sienne, et le curseur au nombre de poinçons en jeu. */
+void FBSMenuBench::PaintGauge(IBSMenuCanvas& C, const FBSMenuRect& R) const
+{
+	using namespace BSMenuTint;
+	using namespace BSMenuBenchDetail;
+	BSMenuDraw::Matter(C, R, EBSMatter::Steel, 1.f);
+	const int32 Now = FMath::Min(Kept(), Marks);
+	const float Step = (R.H - 74.f) / static_cast<float>(Marks);
+	const float Zero = R.Bottom() - 34.f;
+	const float X = R.X + 22.f;
+	const auto Y = [Zero, Step](int32 Mark) { return Zero - Step * static_cast<float>(Mark); };
+	// Ce qui est déjà en jeu : la gorge de la règle se remplit de métal clair
+	C.Box({X, Y(Marks), 6.f, Zero - Y(Marks)}, FBSMenuColor{0.f, 0.f, 0.f, 0.6f});
+	C.Box({X, Y(Now), 6.f, Zero - Y(Now)}, SteelLight);
+	for (int32 Mark = 0; Mark <= Marks; ++Mark)
+	{
+		const bool bIn = Mark <= Now;
+		const float Long = Mark % 3 == 0 ? 26.f : 15.f;
+		C.Box({X + 10.f, Y(Mark) - 1.f, Long, 2.f}, bIn ? SteelLight : FBSMenuColor{0.f, 0.f, 0.f, 0.7f});
+		C.Box({X + 10.f, Y(Mark) + 1.f, Long, 1.f}, FBSMenuColor{0.8f, 0.9f, 1.f, 0.16f});
+	}
+	const float NumberX = X + 66.f;
+	const float NameX = X + 84.f;
+	for (const FBSMenuHearthPiece& P : Hearth.Bench)
+	{
+		if (P.Stamps < 1 || P.Stamps > Marks) { continue; }
+		const bool bIn = P.Stamps <= Now;
+		const float Base = Y(P.Stamps) + 8.f;
+		C.Text(NumberX, Base, FString::FromInt(P.Stamps), BSMenuDraw::Number(22.f, bIn ? Ink : Soft).Aligned(EBSMenuAlign::Right));
+		// Déjà à toi : éteint et coché ; à portée de ce choix : en or
+		const FBSMenuColor Tone = P.bOwned ? Dim : (bIn ? GoldLight : Ink);
+		C.TextFit(NameX, Base, R.Right() - 58.f - NameX, P.Name, BSMenuDraw::Strong(21.f, Tone), 18.f);
+		const float Mid = Y(P.Stamps);
+		if (P.bOwned) { C.Stroke({{R.Right() - 42.f, Mid}, {R.Right() - 35.f, Mid + 7.f}, {R.Right() - 22.f, Mid - 8.f}}, 3.f, SteelLight); }
+		else { BSMenuHearth::PaintSign(C, P.Kind, {R.Right() - 32.f, Mid}, 21.f, bIn ? GoldLight : Soft); }
+	}
+	if (Now > 0) { C.Poly({{X + 6.f, Y(Now)}, {X - 12.f, Y(Now) - 11.f}, {X - 12.f, Y(Now) + 11.f}}, Ink); }
 }
 
 void FBSMenuBench::Paint(IBSMenuCanvas& C, const FBSMenuPage& Page, float Time) const
 {
 	using namespace BSMenuTint;
+	using namespace BSMenuBenchDetail;
 	const FBSMenuItem* Done = Page.Find(TEXT("bench.done"));
 	if (Done == nullptr) { return; }
-	const float X = Done->Rect.X;
-	const float W = Done->Rect.W;
+	const float Wide = C.Width();
+	const float Edge = EdgeOf(Wide);
+	const float X = PlatesX(Wide);
 	const int32 Stamps = Kept();
 	const bool bShort = Count() > Stamps;
-	C.Text(X, 118.f, BS_TR("Le Banc d'épreuve"), BSMenuDraw::Title(52.f));
-	C.Text(X + W, 122.f, FString::FromInt(Stamps), BSMenuDraw::Number(64.f, Stamps > 0 ? SteelLight : Dim).Aligned(EBSMenuAlign::Right));
-	C.Text(X + W, 152.f, BSLangue::Plural(Stamps, BS_TR("poinçon"), BS_TR("poinçons")), BSMenuDraw::Body(19.f, Dim).Aligned(EBSMenuAlign::Right));
+	BSMenuDraw::Place(C, TEXT("banc.jpg"), 0.5f, 0.92f);
+	C.Gradient({0.f, 0.f, Wide, 250.f}, false, {{0.f, InkGround.WithA(0.9f)}, {0.6f, InkGround.WithA(0.72f)}, {1.f, InkGround.WithA(0.f)}});
+	C.Gradient({0.f, 860.f, Wide, 220.f}, false, {{0.f, InkGround.WithA(0.f)}, {0.6f, InkGround.WithA(0.8f)}, {1.f, InkGround.WithA(0.92f)}});
+	C.Text(Edge, 112.f, BS_TR("Le Banc d'épreuve"), BSMenuDraw::Title(56.f));
+	const FBSMenuTextStyle Big = BSMenuDraw::Number(64.f, Stamps > 0 ? Ink : Soft).Aligned(EBSMenuAlign::Right);
+	const FString Total = FString::FromInt(Stamps);
+	const FString Unit = BSLangue::Plural(Stamps, BS_TR("poinçon"), BS_TR("poinçons"));
+	C.Text(Wide - Edge, 122.f, Unit, BSMenuDraw::Body(22.f, Soft).Aligned(EBSMenuAlign::Right));
+	const float UnitW = C.TextWidth(Unit, BSMenuDraw::Body(22.f)) + 14.f;
+	C.Text(Wide - Edge - UnitW, 122.f, Total, Big);
 	const FString Rule = !bTeam ? BS_TR("Coche ce que tu acceptes de subir. Tout se cumule.")
 		: bReadOnly ? BS_TR("L'hôte choisit. Gagne, et ces poinçons sont pour toi aussi.") : BS_TR("Coche ce que l'équipe va subir. Chacun gagne les poinçons.");
-	C.TextFit(X, 162.f, W - 120.f, bShort ? BS_SAY("Partie courte : %d poinçons comptent, pas plus.", Stamps) : Rule,
-		BSMenuDraw::Body(21.f, bShort ? GoldLight : Soft), 18.f);
+	C.TextFit(Edge, 156.f, Wide - 2.f * Edge - UnitW - 120.f, bShort ? BS_SAY("Partie courte : %d poinçons comptent, pas plus.", Stamps) : Rule,
+		BSMenuDraw::Body(22.f, bShort ? GoldLight : Soft), 18.f);
 	bool bReached = false;
 	const FString Say = Aim(bReached);
-	C.TextFit(X, 212.f, W, Say, BSMenuDraw::Strong(21.f, bReached ? GoldLight : Dim));
+	C.TextFit(X, 218.f, Wide - Edge - X, Say, BSMenuDraw::Strong(22.f, bReached ? GoldLight : Ink), 18.f);
+	PaintGauge(C, {Edge, 192.f, GaugeW(Wide), Done->Rect.Bottom() - 192.f});
+	const auto Told = [this](const FBSMenuTrial& Trial)
+	{
+		const FString Idle = WhyIdle(Trial);
+		return !Idle.IsEmpty() ? Idle : (bTeam && !Trial.TeamText.IsEmpty() ? Trial.TeamText : Trial.Text);
+	};
+	TArray<FString> All;
+	for (const FBSMenuTrial& Trial : Catalog.Trials) { All.Add(Told(Trial)); }
+	const FSaid Shared = Measure(C, Done->Rect.W - SayAt - SayEnd, All);
 	for (int32 I = 0; I < Page.Items.Num(); ++I)
 	{
 		const FBSMenuItem& It = Page.Items[I];
@@ -120,24 +247,20 @@ void FBSMenuBench::Paint(IBSMenuCanvas& C, const FBSMenuPage& Page, float Time) 
 		const FString Idle = WhyIdle(Trial);
 		const bool bDull = !Idle.IsEmpty() || (bReadOnly && !It.bOn);
 		const FBSMenuRect& R = It.Rect;
-		C.Box(R, InkGround.WithA(0.72f));
-		if (It.bOn)
-		{
-			C.Gradient(R, true, {{0.f, SteelLight.WithA(0.24f)}, {1.f, SteelLight.WithA(0.03f)}});
-			C.Box({R.X, R.Y, 3.f, R.H}, SteelLight);
-		}
-		C.Frame(R, 1.f, (It.Glow > 0.5f ? SteelLight : Steel).WithA(0.18f + 0.6f * It.Glow));
-		// Un coup de poinçon par poinçon : en creux dans la plaque, puis frappé quand l'épreuve est prise
+		C.Glow({R.X + 8.f, R.Y + 10.f, R.W - 16.f, R.H - 12.f}, 16.f, FBSMenuColor{0.f, 0.f, 0.f, 0.65f});
+		// Prise, la plaque sort de l'ombre et ses coups brillent ; sinon elle attend, plus sombre
+		BSMenuDraw::ProofPlate(C, R, I, (bDull ? 0.44f : (It.bOn ? 1.f : 0.6f)) + (It.bOn ? 0.f : 0.16f * It.Glow) + 0.1f * It.Press);
+		if (It.bOn) { Outline(C, R.Grow(-1.f), 2.f, SteelLight.WithA(0.55f)); }
+		if (It.Glow > 0.01f) { Outline(C, R.Grow(4.f), 2.f, Ink.WithA(0.95f * It.Glow)); }
+		const float PunchX = R.X + 52.f;
 		for (int32 D = 0; D < Trial.Stamps; ++D)
 		{
-			const float Side = Trial.Stamps > 1 ? 13.f * (D == 0 ? -1.f : 1.f) : 0.f;
-			BSMenuDraw::Punch(C, {R.X + 43.f + Side, R.Y + R.H * 0.5f}, 34.f, It.bOn ? 1.f : 0.f);
+			const float Aside = Trial.Stamps > 1 ? 27.f * (D == 0 ? -1.f : 1.f) : 0.f;
+			BSMenuDraw::Punch(C, {PunchX, R.Y + R.H * 0.5f + Aside}, 50.f, It.bOn ? 1.f : 0.f);
 		}
-		const FString Art = Catalog.HearthArt(TEXT("mutateur"), Trial.Id);
-		const float ArtW = Art.IsEmpty() ? 0.f : R.H;
-		if (ArtW > 0.f) { C.Image(Art, {R.Right() - R.H - 2.f, R.Y + 2.f, R.H - 4.f, R.H - 4.f}, {0.f, 0.f, 1.f, 1.f}, FBSMenuColor{1.f, 1.f, 1.f, bDull ? 0.45f : 1.f}); }
-		C.TextFit(R.X + 84.f, R.Y + 33.f, R.W - 104.f - ArtW, Trial.Label, BSMenuDraw::Strong(22.f, bDull ? Dim : (It.bOn || It.Glow > 0.5f ? Ink : Soft)));
-		const FString& Text = bTeam && !Trial.TeamText.IsEmpty() ? Trial.TeamText : Trial.Text;
-		C.TextFit(R.X + 84.f, R.Y + 59.f, R.W - 104.f - ArtW, Idle.IsEmpty() ? Text : Idle, BSMenuDraw::Body(19.f, It.bOn ? Soft : Dim), 18.f);
+		const float TextX = R.X + SayAt;
+		const float Room = R.W - SayAt - SayEnd;
+		C.TextFit(TextX, R.Y + 42.f + Shared.Down, Room, Trial.Label, BSMenuDraw::Title(29.f, bDull ? Soft : Ink), 22.f);
+		Says(C, TextX, R.Y + 52.f + Shared.Down, Room, Told(Trial), BSMenuDraw::Body(Shared.Px, bDull ? Soft : Ink));
 	}
 }

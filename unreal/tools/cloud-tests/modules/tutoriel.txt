@@ -35,6 +35,8 @@ Private/UI/Hud/BSRunHudCaptions.cpp
 Private/UI/Hud/BSRunHudFocus.cpp
 Private/UI/Hud/BSRunHudGauges.cpp
 Private/UI/Hud/BSRunHudStats.cpp
+Private/UI/BSOfferModels.cpp
+Private/UI/Hud/BSRunOfferBoard.cpp
 Private/Combat/BSHeroCombat.cpp
 Private/Combat/BSCombatMath.cpp
 Private/Combat/BSAttackRunner.cpp

@@ -170,5 +170,5 @@ namespace BSTrainingDraw
 	/** Image d'assets/ui d'une pièce du kit (« skill », « ultimate », « dash »). */
 	BESTSLAYER_API FString KitIcon(const FString& HeroId, const FString& Piece);
 	/** Voile et panneau titré ; K : avancée de l'entrée (0..1). */
-	BESTSLAYER_API void Shell(IBSMenuCanvas& C, const FBSMenuRect& R, float K, const FString& Title, const FBSMenuColor& Accent);
+	BESTSLAYER_API void Shell(IBSMenuCanvas& C, const FBSMenuRect& R, float K, const FString& Title, const FBSMenuColor& Accent, EBSMatter Kind = EBSMatter::Iron);
 }

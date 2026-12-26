@@ -118,20 +118,8 @@ namespace BSForgeScreenDetail
 	void DrawIronPlate(IBSMenuCanvas& C, const FBSMenuRect& R)
 	{
 		C.Glow(R, 34.f, FBSMenuColor{0.f, 0.f, 0.f, 0.55f});
-		C.Gradient(R, false, {{0.f, FBSMenuColor{0.085f, 0.08f, 0.075f, 0.95f}}, {1.f, FBSMenuColor{0.055f, 0.052f, 0.05f, 0.95f}}});
-		C.Frame(R, 1.f, Gold.WithA(0.35f));
-		C.Frame(R.Grow(-7.f), 1.f, Gold.WithA(0.1f));
-		constexpr float Arm = 22.f;
-		for (int32 K = 0; K < 4; ++K)
-		{
-			const bool bRight = (K & 1) != 0;
-			const bool bLow = (K & 2) != 0;
-			const float X = bRight ? R.Right() : R.X;
-			const float Y = bLow ? R.Bottom() : R.Y;
-			C.Box({bRight ? X - Arm : X, bLow ? Y - 2.f : Y, Arm, 2.f}, Gold.WithA(0.85f));
-			C.Box({bRight ? X - 2.f : X, bLow ? Y - Arm : Y, 2.f, Arm}, Gold.WithA(0.85f));
-			C.Box({(bRight ? X - 11.f : X + 7.f), (bLow ? Y - 11.f : Y + 7.f), 4.f, 4.f}, Gold.WithA(0.7f));
-		}
+		// La tôle des menus, chauffée d'or sur son arête haute
+		BSMenuDraw::Panel(C, R, Gold, 0.98f);
 	}
 
 	void DrawMedallion(IBSMenuCanvas& C, const FBSMenuRect& R)
@@ -506,7 +494,7 @@ void FBSForgeScreen::PaintHeader(IBSMenuCanvas& C, const FLayout& L) const
 {
 	using namespace BSForgeScreenDetail;
 	using namespace BSMenuDraw;
-	C.Text(L.Left - 3.f, 100.f, BSMenuFormat::Upper(T(TEXT("forge.screen_title"))), Title(64.f, Ink));
+	C.Text(L.Left - 3.f, 100.f, T(TEXT("forge.screen_title")), Title(64.f, Ink));
 
 	// Bourse : une dépense se voit descendre
 	const FBSMenuTextStyle Count = Number(26.f, Ink);
@@ -547,7 +535,7 @@ void FBSForgeScreen::PaintHeader(IBSMenuCanvas& C, const FLayout& L) const
 		if (Item == nullptr) { continue; }
 		const bool bOn = I == TabIndex();
 		const float TX = Item->Rect.X + 8.f;
-		const FBSMenuTextStyle Style = Title(30.f, Ink.WithA(bOn ? 1.f : 0.5f + 0.35f * Item->Glow));
+		const FBSMenuTextStyle Style = Title(30.f, Ink.WithA(bOn ? 1.f : 0.58f + 0.3f * Item->Glow));
 		// Les chiffres anciens de la police de titre feraient lire « o sève » : à partir du nombre, police de texte
 		int32 Cut = 0;
 		while (Cut < Names[I].Len() && (I != 2 || !(Names[I].Mid(Cut, Sap.Len()) == Sap))) { ++Cut; }
@@ -558,7 +546,7 @@ void FBSForgeScreen::PaintHeader(IBSMenuCanvas& C, const FLayout& L) const
 		float TW = HeadW;
 		if (!Tail.IsEmpty())
 		{
-			const FBSMenuTextStyle Count2 = Body(23.f, Ink.WithA(bOn ? 1.f : 0.5f + 0.35f * Item->Glow));
+			const FBSMenuTextStyle Count2 = Body(23.f, Ink.WithA(bOn ? 1.f : 0.58f + 0.3f * Item->Glow));
 			C.Text(TX + HeadW, 212.f, Tail, Count2);
 			TW += C.TextWidth(Tail, Count2);
 		}
@@ -606,12 +594,11 @@ void FBSForgeScreen::PaintRows(IBSMenuCanvas& C, const FLayout& L) const
 		const bool bOn = I == Selected;
 		const bool bLocked = Row.Kind == EBSForgeRowKind::Locked;
 		const float RowIn = Env.bReduceMotion ? 1.f : Ease(Time, 0.04f * static_cast<float>(I), 0.24f);
-		const FBSMenuLayer Layer(C, RowIn * (bLocked && !bOn ? 0.6f : 1.f), -22.f * (1.f - RowIn));
+		const FBSMenuLayer Layer(C, RowIn * (bLocked && !bOn ? 0.74f : 1.f), -22.f * (1.f - RowIn));
 		if (bOn)
 		{
 			C.Gradient(R, false, {{0.f, FBSMenuColor{0.16f, 0.13f, 0.09f, 0.94f}}, {1.f, FBSMenuColor{0.09f, 0.085f, 0.08f, 0.9f}}});
 			C.Frame(R, 1.f, Gold.WithA(0.6f));
-			C.Box({R.X, R.Y, 5.f, R.H}, Gold);
 			// Chevron vers la fiche
 			for (int32 K = 0; K < 9; ++K)
 			{
@@ -718,8 +705,7 @@ void FBSForgeScreen::PaintMutations(IBSMenuCanvas& C, const FLayout& L) const
 		if (bOn)
 		{
 			C.Gradient(R, false, {{0.f, FBSMenuColor{0.16f, 0.13f, 0.09f, 0.94f}}, {1.f, FBSMenuColor{0.09f, 0.085f, 0.08f, 0.9f}}});
-			C.Frame(R, 1.f, Gold.WithA(0.6f));
-			C.Box({R.X, R.Y, 5.f, R.H}, Gold);
+			C.Frame(R, 2.f, Gold.WithA(0.85f));
 		}
 		else
 		{
@@ -1085,8 +1071,8 @@ void FBSForgeScreen::PaintDetail(IBSMenuCanvas& C, const FLayout& L) const
 	// Au clavier ou à la manette le bouton est toujours prêt ; à la souris il s'allume au survol
 	const float Burnt = HoldAction.IsEmpty() ? 0.f : FMath::Clamp(HoldS / BurnHoldS, 0.f, 1.f);
 	const float Lit = bCan && Burnt <= 0.f ? FMath::Max(Page.FocusId() == TEXT("pay") ? Button->Glow : 0.f, Heat()) : 0.f;
-	C.Box(B, bCan ? Iron.WithA(0.95f) : IronDark.WithA(0.9f));
-	if (Lit > 0.f) { C.Gradient(B, false, {{0.f, GoldLight.WithA(Lit)}, {1.f, Gold.WithA(Lit)}}); }
+	if (bCan) { PrimaryFace(C, B, Lit); }
+	else { C.Box(B, IronDark.WithA(0.9f)); }
 	if (Button->Press > 0.f && bCan && Burnt <= 0.f) { C.Box(B, HotWhite.WithA((Env.bPhotosensitive ? 0.1f : 0.35f) * Button->Press)); }
 	if (Burnt > 0.f)
 	{
@@ -1095,10 +1081,10 @@ void FBSForgeScreen::PaintDetail(IBSMenuCanvas& C, const FLayout& L) const
 		C.Gradient(Fire, true, {{0.f, CoalDark}, {1.f, Coal}});
 		C.Box({Fire.Right() - 3.f, B.Y, 3.f, B.H}, HotWhite.WithA(Env.bPhotosensitive ? 0.5f : 0.9f));
 	}
-	C.Frame(B, bCan ? 2.f : 1.f, bCan ? Mix(Gold, GoldLight, Lit) : Ink.WithA(0.18f));
+	if (!bCan) { C.Frame(B, 1.f, Ink.WithA(0.18f)); }
 	const FString KeyName = Env.bPad ? TEXT("A") : TEXT("Entrée");
 	Key(C, B.X + 18.f, B.Y + 42.f, KeyName);
-	C.Text(B.X + B.W * 0.5f, B.Y + 47.f, BSMenuFormat::Upper(Verb()), Title(32.f, bCan ? (Burnt > 0.f ? HotWhite : Mix(GoldLight, FBSMenuColor::Hex(0x1C160E), Lit)) : Ink.WithA(0.4f)).Aligned(EBSMenuAlign::Center));
+	C.Text(B.X + B.W * 0.5f, B.Y + 45.f, Verb(), Strong(26.f, bCan ? HotWhite : BSMenuTint::Off).Aligned(EBSMenuAlign::Center));
 	if (!Row->Refusal.IsEmpty())
 	{
 		// Un refus répété secoue la phrase au lieu de la répéter
@@ -1130,6 +1116,8 @@ void FBSForgeScreen::PaintFooter(IBSMenuCanvas& C, const FLayout& L) const
 		C.TextFit(L.Left, 1030.f, X - L.Left - 40.f, Status, Body(22.f, bStatusOk ? GoldLight : Warn));
 	}
 }
+
+EBSMatter FBSForgeScreen::Stuff() const { return EBSMatter::Iron; }
 
 void FBSForgeScreen::OnPaint(IBSMenuCanvas& C) const
 {

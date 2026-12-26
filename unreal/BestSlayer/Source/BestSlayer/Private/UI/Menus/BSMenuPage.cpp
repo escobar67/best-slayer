@@ -177,6 +177,8 @@ void FBSMenuPage::Tick(float Dt, bool bInstant)
 	}
 }
 
+EBSMatter FBSMenuScreen::Stuff() const { return EBSMatter::Slate; }
+
 void FBSMenuScreen::Resize(float NewWidth)
 {
 	const float Scale = BSComfort::Get().TextScale;
@@ -410,7 +412,7 @@ void FBSMenuScreen::PointerDown(const FBSMenuPoint& P)
 	if (Item.bEnabled && Item.Kind == EBSMenuItemKind::Option)
 	{
 		// Moitié gauche de la valeur : précédent ; ailleurs : suivant
-		const FBSMenuRect Track = BSMenuDraw::SliderTrack(Item.Rect);
+		const FBSMenuRect Track = BSMenuDraw::ChoiceTrack(Item.Rect);
 		OnAdjust(Item, P.X >= Track.X && P.X < Track.X + Track.W * 0.5f ? -1 : 1);
 		return;
 	}
@@ -432,6 +434,6 @@ void FBSMenuScreen::Paint(IBSMenuCanvas& Canvas) const
 	FBSTextFit::Run(Canvas, Look.TextScale, Look.bContrast, TextRoom, [this](IBSMenuCanvas& C)
 	{
 		OnPaint(C);
-		if (Confirm.bOpen) { BSMenuDraw::ConfirmWindow(C, Confirm, Texts, Env); }
+		if (Confirm.bOpen) { BSMenuDraw::ConfirmWindow(C, Confirm, Texts, Env, Stuff()); }
 	});
 }

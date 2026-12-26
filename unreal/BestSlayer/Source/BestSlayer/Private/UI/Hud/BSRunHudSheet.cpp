@@ -21,24 +21,9 @@ namespace BSRunHudSheetDetail
 		C.Image(Path, {R.X + (R.W - Size.X * K) * 0.5f, R.Y + (R.H - Size.Y * K) * 0.5f, Size.X * K, Size.Y * K}, {0.f, 0.f, 1.f, 1.f}, SheetWhite);
 	}
 
-	/** Niveaux en acier, objets à leur rareté, le reste en cuivre. */
-	FBSMenuColor PartColor(const FBSRunHudStatPart& P)
-	{
-		if (!P.Rarity.IsEmpty()) { return BSMenuRarity::Color(P.Rarity); }
-		return P.bLevels ? BSMenuTint::Steel : BSMenuTint::Copper;
-	}
-
 	/** Côté de l'image d'un mutateur, et la place qu'elle prend au texte. */
 	constexpr float NoteArt = 60.f;
 	float NoteInset(const FBSRunHudMutator& M) { return M.Emblem.IsEmpty() ? 0.f : NoteArt + 12.f; }
-
-	/** Hauteur d'une section de transformations ou de mutateurs, titre compris ; nulle si elle est vide. */
-	float NotesHeight(IBSMenuCanvas& C, const TArray<FBSRunHudMutator>& Lines, float W)
-	{
-		float Out = Lines.Num() > 0 ? 62.f : 0.f;
-		for (const FBSRunHudMutator& M : Lines) { Out += 38.f + 23.f * static_cast<float>(FMath::Clamp(C.Wrap(M.Effect, BSMenuDraw::Body(18.f), W - NoteInset(M)).Num(), 1, M.Kind.IsEmpty() ? 2 : 3)); }
-		return Out;
-	}
 
 	/** Une section de transformations ou de mutateurs ; renvoie le bas. Low : bas de la colonne. */
 	float Notes(IBSMenuCanvas& C, const TArray<FBSRunHudMutator>& Lines, const FString& Title, float X, float Y, float W, float Low)
@@ -58,115 +43,89 @@ namespace BSRunHudSheetDetail
 		return Y;
 	}
 
-	/** Ligne de la première ressource, sous la vie. */
-	constexpr float PurseTop = Top + 330.f;
+	/** Bas de l'étendard, puis ligne de la première ressource. */
+	constexpr float HemY = Top + 396.f;
+	constexpr float PurseTop = HemY + 128.f;
 
-	/** Ce que la colonne du héros garde : Silent premières ressources sans usage ; Aside 1 : mutateurs sous la défense, 2 : transformations aussi. */
-	struct FHeroPlan
-	{
-		int32 Silent = 0;
-		int32 Aside = 0;
-	};
-
-	FHeroPlan PlanHero(IBSMenuCanvas& C, const FBSRunHudSheetView& V, float W, float SpareW, float SpareH)
+	/** Nombre de premières ressources dont l'usage se tait, l'or d'abord, pour que la colonne tienne. */
+	int32 SilentUses(const IBSMenuCanvas& C, const FBSRunHudSheetView& V, float W, float Low)
 	{
 		TArray<float> Rows;
 		for (const FBSRunHudResource& R : V.Resources)
 		{
-			if (R.Count > 0) { Rows.Add(R.Usage.IsEmpty() ? 0.f : 5.f + 21.f * static_cast<float>(FMath::Min(C.Wrap(R.Usage, BSMenuDraw::Body(18.f), W - 40.f).Num(), 3))); }
+			if (R.Count > 0) { Rows.Add(R.Usage.IsEmpty() ? 0.f : 2.f + 21.f * static_cast<float>(FMath::Min(C.Wrap(R.Usage, BSMenuDraw::Body(18.f), W - 40.f).Num(), 2))); }
 		}
-		FHeroPlan Out;
-		for (Out.Silent = 0; Out.Silent <= Rows.Num(); ++Out.Silent)
+		int32 Out = 0;
+		for (; Out < Rows.Num(); ++Out)
 		{
-			float Purse = 32.f * static_cast<float>(FMath::Max(Rows.Num(), 1));
-			for (int32 I = Out.Silent; I < Rows.Num(); ++I) { Purse += Rows[I]; }
-			for (Out.Aside = 0; Out.Aside < 3; ++Out.Aside)
-			{
-				const float Here = Purse + (Out.Aside < 2 ? NotesHeight(C, V.Forms, W) : 0.f) + (Out.Aside < 1 ? NotesHeight(C, V.Mutators, W) : 0.f);
-				const float There = (Out.Aside > 0 ? NotesHeight(C, V.Mutators, SpareW) : 0.f) + (Out.Aside > 1 ? NotesHeight(C, V.Forms, SpareW) : 0.f);
-				if (Here <= Bottom - 60.f - PurseTop && (There <= 0.f || There <= SpareH)) { return Out; }
-			}
+			float Purse = 34.f * static_cast<float>(Rows.Num());
+			for (int32 I = Out; I < Rows.Num(); ++I) { Purse += Rows[I]; }
+			if (PurseTop + Purse <= Low) { break; }
 		}
-		Out.Aside = 0;
 		return Out;
 	}
 
-	/** Spare : place sous la colonne de défense, pour ce que le plan y envoie. */
-	void HeroColumn(IBSMenuCanvas& C, const FBSRunHudSheetView& V, float X, float W, const FBSMenuRect& Spare, const FHeroPlan& Plan)
+	/** Le héros sur son étendard, sa vie, sa bourse. */
+	void HeroColumn(IBSMenuCanvas& C, const FBSRunHudSheetView& V, float X, float W)
 	{
-		const float Side = FMath::Min(150.f, W * 0.42f);
-		const FBSMenuRect Face{X, Top, Side, Side};
-		C.Box(Face, V.Ground);
-		C.Image(V.Art, Face, V.FaceUv, SheetWhite);
-		C.Frame(Face, 1.f, V.Color.WithA(0.7f));
-		C.Box({Face.X, Face.Bottom() - 3.f, Face.W, 3.f}, V.Color);
-		const float Tx = Face.Right() + 20.f;
-		// Un nom long passe sur deux lignes plutôt que d'être coupé
-		const FBSMenuTextStyle NameStyle = BSMenuDraw::Title(C.TextWidth(V.HeroName, BSMenuDraw::Title(38.f)) <= X + W - Tx ? 38.f : 28.f);
-		const TArray<FString> NameLines = C.Wrap(V.HeroName, NameStyle, X + W - Tx);
-		float Ny = Top + (NameLines.Num() > 1 ? 18.f : 38.f);
-		for (int32 I = 0; I < NameLines.Num() && I < 2; ++I)
+		const float Mid = X + W * 0.5f;
+		const float Full = W * 900.f / 480.f;
+		const float Drop = HemY - Top + 22.f;
+		const FBSMenuColor Dye{V.Color.R * 0.4f + 0.04f, V.Color.G * 0.4f + 0.04f, V.Color.B * 0.4f + 0.04f, 1.f};
+		BSMenuDraw::Banner(C, {X, Top - 26.f, W, Full}, Dye, FMath::Min(Drop / Full, 1.f));
+		const FBSMenuPoint Size = C.ImageSize(V.Cut);
+		if (Size.X > 0.f && Size.Y > 0.f)
 		{
-			C.TextFit(Tx, Ny, X + W - Tx, NameLines[I], NameStyle, 22.f);
-			Ny += 28.f;
+			const float K = FMath::Min(270.f / Size.Y, W / Size.X);
+			C.Image(V.Cut, {Mid - Size.X * K * 0.5f, Top + 258.f - Size.Y * K, Size.X * K, Size.Y * K}, {0.f, 0.f, 1.f, 1.f}, SheetWhite);
 		}
-		C.TextFit(Tx, Ny + 1.f, X + W - Tx, V.Role, BSMenuDraw::Body(19.f, BSMenuTint::Dim));
-		C.Text(Tx, Top + 112.f, BS_SAY("Niveau %d", V.Level), BSMenuDraw::Strong(24.f));
-		C.TextFit(Tx, Top + 141.f, X + W - Tx, BS_SAY("XP  %d / %d", V.Xp, V.XpNeeded), BSMenuDraw::Body(18.f));
-		float Y = Top + 172.f;
-		BSMenuDraw::Bar(C, {X, Y, W, 6.f}, V.XpNeeded > 0 ? static_cast<float>(V.Xp) / static_cast<float>(V.XpNeeded) : 0.f, BSMenuTint::Steel);
-		Y += 46.f;
-		C.Text(X, Y, BS_TR("Points de vie"), BSMenuDraw::Body(19.f));
-		C.Text(X + W, Y, FString::FromInt(FMath::CeilToInt(V.Health)) + FString(TEXT(" / ")) + FString::FromInt(FMath::RoundToInt(V.MaxHealth)), BSMenuDraw::Number(24.f).Aligned(EBSMenuAlign::Right));
-		const float Share = V.MaxHealth > 0.f ? V.Health / V.MaxHealth : 0.f;
-		BSMenuDraw::Bar(C, {X, Y + 14.f, W, 10.f}, Share, Share < 0.3f ? BSMenuTint::Red : (Share < 0.6f ? BSMenuTint::Ink : Better));
+		const float Hem = W * 0.06f;
+		C.Gradient({X + Hem, Top + 190.f, W - 2.f * Hem, 80.f}, false, {{0.f, FBSMenuColor{0.f, 0.f, 0.f, 0.f}}, {1.f, FBSMenuColor{0.f, 0.f, 0.f, 0.55f}}});
+		C.Gradient({X + Hem, Top + 270.f, W - 2.f * Hem, 90.f}, false, {{0.f, FBSMenuColor{0.f, 0.f, 0.f, 0.55f}}, {1.f, FBSMenuColor{0.f, 0.f, 0.f, 0.f}}});
+		C.TextFit(Mid, Top + 284.f, W - 2.f * Hem - 16.f, V.HeroName, BSMenuDraw::Title(36.f).Aligned(EBSMenuAlign::Center), 22.f);
+		C.TextFit(Mid, Top + 314.f, W - 2.f * Hem - 16.f, BS_SAY("Niveau %d", V.Level) + FString(TEXT("  ·  ")) + V.Role, BSMenuDraw::Strong(20.f, BSMenuTint::Soft).Aligned(EBSMenuAlign::Center), 18.f);
+		C.TextFit(Mid, Top + 338.f, W - 2.f * Hem - 60.f, BS_SAY("XP  %d / %d", V.Xp, V.XpNeeded), BSMenuDraw::Body(18.f).Aligned(EBSMenuAlign::Center), 18.f);
 
-		Y += 76.f;
-		BSMenuDraw::Section(C, X, Y, W, BS_TR("Ressources"));
-		Y += 36.f;
-		// À quoi sert chaque ressource : écrit tant qu'il y a la place. Quand la colonne déborde, les mutateurs puis les
-		// transformations passent sous la défense ; en dernier recours l'usage se tait, l'or d'abord
+		float Y = HemY + 34.f;
+		C.Text(X, Y, BS_TR("Points de vie"), BSMenuDraw::Body(20.f));
+		C.Text(X + W, Y, FString::FromInt(FMath::CeilToInt(V.Health)) + FString(TEXT(" / ")) + FString::FromInt(FMath::RoundToInt(V.MaxHealth)), BSMenuDraw::Number(26.f).Aligned(EBSMenuAlign::Right));
+		const float Share = V.MaxHealth > 0.f ? V.Health / V.MaxHealth : 0.f;
+		BSMenuDraw::Bar(C, {X, Y + 13.f, W, 10.f}, Share, Share < 0.3f ? BSMenuTint::Red : (Share < 0.6f ? BSMenuTint::Ink : Better));
+
+		BSMenuDraw::Section(C, X, PurseTop - 34.f, W, BS_TR("Ressources"));
+		Y = PurseTop;
+		const float Low = Bottom - (V.Seed.IsEmpty() ? 0.f : 30.f) - (V.Rerolls >= 0 ? 30.f : 0.f);
+		const int32 Silent = SilentUses(C, V, W, Low);
 		const FBSMenuTextStyle Uses = BSMenuDraw::Body(18.f, BSMenuTint::Dim);
 		bool bPurse = false;
 		int32 Seen = 0;
 		for (const FBSRunHudResource& R : V.Resources)
 		{
-			if (R.Count <= 0) { continue; } // une ressource vide prend la place d'un mutateur
+			if (R.Count <= 0) { continue; }
 			bPurse = true;
 			Fit(C, R.Icon, {X, Y - 20.f, 26.f, 26.f});
-			// Le plafond se lit à côté du compte ; plein, la suite devient de l'XP : le nombre passe au cuivre
-			const FString Cap = R.Cap > 0 ? FString(TEXT(" / ")) + BSMenuFormat::GroupDigits(R.Cap) : FString();
+			// Le plafond ne se dit que lorsqu'il approche ; plein, la suite devient de l'XP : le nombre passe au cuivre
+			const FString Cap = R.Cap > 0 && R.Count * 5 >= R.Cap * 4 ? FString(TEXT(" / ")) + BSMenuFormat::GroupDigits(R.Cap) : FString();
 			const FBSMenuTextStyle CapStyle = BSMenuDraw::Body(18.f, BSMenuTint::Dim).Aligned(EBSMenuAlign::Right);
-			const FBSMenuTextStyle CountStyle = BSMenuDraw::Number(20.f, R.Cap > 0 && R.Count >= R.Cap ? BSMenuTint::Copper : BSMenuTint::Ink).Aligned(EBSMenuAlign::Right);
+			const FBSMenuTextStyle CountStyle = BSMenuDraw::Number(22.f, R.Cap > 0 && R.Count >= R.Cap ? BSMenuTint::Copper : BSMenuTint::Ink).Aligned(EBSMenuAlign::Right);
 			const FString Count = BSMenuFormat::GroupDigits(R.Count);
-			const float CapW = C.TextWidth(Cap, CapStyle);
-			C.TextFit(X + 40.f, Y, W - 54.f - CapW - C.TextWidth(Count, CountStyle), R.Label, BSMenuDraw::Body(19.f));
+			const float CapW = Cap.IsEmpty() ? 0.f : C.TextWidth(Cap, CapStyle);
+			C.TextFit(X + 40.f, Y, W - 54.f - CapW - C.TextWidth(Count, CountStyle), R.Label, BSMenuDraw::Body(20.f, BSMenuTint::Ink));
 			if (!Cap.IsEmpty()) { C.Text(X + W, Y, Cap, CapStyle); }
 			C.Text(X + W - CapW, Y, Count, CountStyle);
-			const bool bUse = Seen++ >= Plan.Silent && !R.Usage.IsEmpty();
-			Y = bUse ? C.Paragraph(X + 40.f, Y + 22.f, W - 40.f, R.Usage, Uses, 21.f, 3) + 15.f : Y + 32.f;
+			const bool bUse = Seen++ >= Silent && !R.Usage.IsEmpty();
+			Y = bUse ? C.Paragraph(X + 40.f, Y + 22.f, W - 40.f, R.Usage, Uses, 21.f, 2) + 15.f : Y + 34.f;
 		}
-		if (!bPurse)
+		if (!bPurse) { C.Text(X, Y, BS_TR("Aucune"), BSMenuDraw::Body(20.f, BSMenuTint::Dim)); }
+		float Foot = Bottom;
+		const auto Say = [&C, &Foot, X, W](const FString& Label, const FString& Value)
 		{
-			C.Text(X, Y, BS_TR("Aucune"), BSMenuDraw::Body(19.f, BSMenuTint::Dim));
-			Y += 32.f;
-		}
-		// Transformations gagnées d'abord : ce que le joueur a construit ; la section n'existe pas avant la première
-		if (V.Forms.Num() > 0 && Plan.Aside < 2) { Y = Notes(C, V.Forms, BS_TR("Transformations"), X, Y + 26.f, W, Bottom); }
-		if (Plan.Aside < 1) { (void)Notes(C, V.Mutators, BS_TR("Mutateurs"), X, Y + 26.f, W, Bottom); }
-		float Sy = Spare.Y;
-		if (V.Forms.Num() > 0 && Plan.Aside > 1) { Sy = Notes(C, V.Forms, BS_TR("Transformations"), Spare.X, Sy, Spare.W, Bottom + 60.f) + 26.f; }
-		if (Plan.Aside > 0) { (void)Notes(C, V.Mutators, BS_TR("Mutateurs"), Spare.X, Sy, Spare.W, Bottom + 60.f); }
-		if (V.Rerolls >= 0)
-		{
-			C.Text(X, Bottom - 30.f, BS_TR("Relances de cartes"), BSMenuDraw::Body(18.f, BSMenuTint::Dim));
-			C.Text(X + W, Bottom - 30.f, FString::FromInt(V.Rerolls), BSMenuDraw::Number(18.f, BSMenuTint::Soft).Aligned(EBSMenuAlign::Right));
-		}
-		if (!V.Seed.IsEmpty())
-		{
-			C.Text(X, Bottom, BS_TR("Graine"), BSMenuDraw::Body(18.f, BSMenuTint::Dim));
-			C.Text(X + W, Bottom, V.Seed, BSMenuDraw::Number(18.f, BSMenuTint::Soft).Aligned(EBSMenuAlign::Right));
-		}
+			C.Text(X, Foot, Label, BSMenuDraw::Body(18.f, BSMenuTint::Dim));
+			C.Text(X + W, Foot, Value, BSMenuDraw::Number(18.f, BSMenuTint::Soft).Aligned(EBSMenuAlign::Right));
+			Foot -= 30.f;
+		};
+		if (!V.Seed.IsEmpty()) { Say(BS_TR("Graine"), V.Seed); }
+		if (V.Rerolls >= 0) { Say(BS_TR("Relances de cartes"), FString::FromInt(V.Rerolls)); }
 	}
 
 	/** Effet d'un objet ; brûlé, ce qu'il en reste. */
@@ -248,151 +207,81 @@ namespace BSRunHudSheetDetail
 		return Y + Step * static_cast<float>((At + Columns - 1) / Columns) + 30.f;
 	}
 
-	FString PartWord(const FBSRunHudStatPart& P)
+	/** Les six chiffres qui disent où en est le héros ; le reste n'apparaît que s'il a changé. */
+	const TCHAR* const KeyFigures[6] = {TEXT("damage_mult"), TEXT("attack_speed_mult"), TEXT("crit_chance"), TEXT("skill_cooldown_mult"), TEXT("armor"), TEXT("move_speed_mult")};
+
+	bool IsKeyFigure(const FString& Key)
 	{
-		return (P.bSoftCap ? BS_TR("Rendement réduit") : P.Name) + FString(TEXT(" ")) + P.Text;
+		for (const TCHAR* const One : KeyFigures) { if (Key == One) { return true; } }
+		return false;
 	}
 
-	/** Sources nommées en entier, à la ligne quand il le faut ; Draw nul : mesure seule. Renvoie le nombre de lignes. */
-	int32 PartLines(const IBSMenuCanvas& C, IBSMenuCanvas* Draw, const FBSRunHudStatRow& R, float X, float Base, float W)
+	/** D'où vient le bonus, en une ligne : la plus forte source, et combien d'autres si la place le permet. */
+	FString SourceOf(const IBSMenuCanvas& C, const FBSRunHudStatRow& R, const FBSMenuTextStyle& Style, float Room)
 	{
-		constexpr int32 MaxPartLines = 3;
-		float Tx = X;
-		int32 Line = 0;
-		for (int32 I = 0; I < R.Parts.Num(); ++I)
-		{
-			const FBSRunHudStatPart& P = R.Parts[I];
-			const FBSMenuTextStyle S = BSMenuDraw::Body(18.f, P.bGood ? PartColor(P) : Worse);
-			const FString Word = PartWord(P);
-			const float Ww = C.TextWidth(Word, S);
-			if (Tx > X && Tx + Ww > X + W)
-			{
-				Tx = X;
-				++Line;
-				if (Line + 1 == MaxPartLines && I + 1 < R.Parts.Num())
-				{
-					const int32 Left = R.Parts.Num() - I;
-					if (Draw) { Draw->Text(X, Base + 22.f * static_cast<float>(Line), BS_COUNT(Left, "+%d autre", "+%d autres"), BSMenuDraw::Body(18.f, BSMenuTint::Dim)); }
-					break;
-				}
-			}
-			if (Draw) { Draw->TextFit(Tx, Base + 22.f * static_cast<float>(Line), X + W - Tx, Word, S); }
-			Tx += Ww + 16.f;
-		}
-		return Line + 1;
-	}
-
-	/** Hauteur d'une ligne de stat ; Detail 2 : sources nommées, 1 : barre seule, 0 : valeur seule. */
-	float RowHeight(const IBSMenuCanvas& C, const FBSRunHudStatRow& R, int32 Detail, float W)
-	{
-		if (!R.bChanged || R.Parts.Num() == 0) { return R.Note.IsEmpty() ? 31.f : 52.f; }
-		return 31.f + (R.Note.IsEmpty() ? 0.f : 21.f) + (Detail >= 1 && R.Parts.Num() > 1 ? 11.f : 0.f)
-			+ (Detail >= 2 ? 4.f + 22.f * static_cast<float>(PartLines(C, nullptr, R, 0.f, 0.f, W)) : 0.f);
-	}
-
-	void StatRow(IBSMenuCanvas& C, const FBSRunHudStatRow& R, float X, float Y, float W, int32 Detail)
-	{
-		const FBSMenuColor Tone = !R.bChanged ? BSMenuTint::Soft.WithA(0.75f) : (R.bBetter ? Better : Worse);
-		const FString Value = R.bAtCap ? BS_SAY("%s  (plafond)", R.Value) : R.Value;
-		const FBSMenuTextStyle Vs = BSMenuDraw::Number(20.f, Tone);
-		C.TextFit(X, Y + 20.f, W - C.TextWidth(Value, Vs) - 14.f, R.Label, BSMenuDraw::Body(19.f, R.bChanged ? BSMenuTint::Ink : BSMenuTint::Dim));
-		C.Text(X + W, Y + 20.f, Value, Vs.Aligned(EBSMenuAlign::Right));
-		float At = Y + 28.f;
-		if (!R.Note.IsEmpty())
-		{
-			// Ce que vaut la valeur, sous le libellé ; la source vient après
-			C.Text(X, At + 13.f, R.Note, BSMenuDraw::Body(18.f, BSMenuTint::Soft));
-			At += 21.f;
-		}
-		if (!R.bChanged || R.Parts.Num() == 0 || Detail < 1) { return; }
-		float Sum = 0.f;
-		for (const FBSRunHudStatPart& P : R.Parts) { Sum += P.Weight; }
-		// Chaque segment vaut sa part du bonus ; un malus est creux
-		float Px = X;
-		const float Room = W - 3.f * static_cast<float>(R.Parts.Num() - 1);
-		// Une seule source : son nom suffit, une barre pleine n'apprendrait rien
-		const bool bBar = R.Parts.Num() > 1;
-		if (!bBar) { At -= 11.f; }
 		for (const FBSRunHudStatPart& P : R.Parts)
 		{
-			if (!bBar) { break; }
-			const float Pw = FMath::Max(Room * P.Weight / FMath::Max(Sum, 0.0001f), 3.f);
-			const FBSMenuRect Seg{Px, At, FMath::Min(Pw, X + W - Px), 5.f};
-			if (P.bGood) { C.Box(Seg, PartColor(P)); }
-			else { C.Frame(Seg, 1.f, Worse); }
-			Px += Pw + 3.f;
+			if (P.bSoftCap) { continue; }
+			int32 Others = -1;
+			for (const FBSRunHudStatPart& Q : R.Parts) { Others += Q.bSoftCap ? 0 : 1; }
+			const FString First = P.Name + FString(TEXT(" ")) + P.Text;
+			const FString More = Others > 0 ? First + FString(TEXT("  ·  ")) + BS_COUNT(Others, "+%d autre", "+%d autres") : First;
+			return C.TextWidth(More, Style) <= Room ? More : First;
 		}
-		if (Detail < 2) { return; }
-		(void)PartLines(C, &C, R, X, At + 24.f, W);
+		return R.Note;
 	}
 
-	/** Bonus nul et sans intérêt à lire ligne par ligne : « 0 % », « ×1,00 », « +0 % ». */
-	bool IsNeutral(const FBSRunHudStatRow& R)
+	/** Six grands chiffres sur deux rangs (trois si la colonne est étroite) ; renvoie le bas. */
+	float Figures(IBSMenuCanvas& C, const FBSRunHudSheetView& V, float X, float Y, float W)
 	{
-		return !R.bChanged && (R.Value == BSRunHudFormat::Stat(TEXT("pct"), 0.0) || R.Value == FString(TEXT("+")) + BSRunHudFormat::Stat(TEXT("pct"), 0.0)
-			|| R.Value == BSRunHudFormat::Stat(TEXT("mult"), 1.0) || R.Value == BSRunHudFormat::Stat(TEXT("int"), 0.0));
-	}
-
-	/** Renvoie le bas de la colonne, où peut venir « Sans bonus ». */
-	float StatColumn(IBSMenuCanvas& C, const FBSRunHudSheetView& V, EBSRunHudStatGroup A, EBSRunHudStatGroup B, const FString& TitleA, const FString& TitleB, float X, float W)
-	{
-		// Le détail se retire par degrés plutôt que de couper des lignes
-		int32 Detail = 2;
-		bool bIdle = true;
-		for (; ; --Detail)
+		const int32 Columns = W < 640.f ? 2 : 3;
+		const float Cell = W / static_cast<float>(Columns);
+		constexpr float RowH = 124.f;
+		int32 At = 0;
+		for (const TCHAR* const Key : KeyFigures)
 		{
-			float Need = 2.f * 42.f + 20.f + 110.f; // les stats sans bonus, repliées en bas
 			for (const FBSRunHudStatRow& R : V.Stats)
 			{
-				if ((R.Group == A || R.Group == B) && !IsNeutral(R)) { Need += RowHeight(C, R, Detail, W); }
-			}
-			if (Need <= Bottom - Top + 16.f) { break; }
-			if (Detail == 0)
-			{
-				bIdle = false;
+				if (!(R.Key == Key)) { continue; }
+				const float Px = X + Cell * static_cast<float>(At % Columns);
+				const float Py = Y + RowH * static_cast<float>(At / Columns);
+				if (At % Columns == 0 && At > 0) { BSMenuDraw::Groove(C, X, Py - 12.f, W); }
+				const FBSMenuColor Tone = !R.bChanged ? BSMenuTint::Ink : (R.bBetter ? Better : Worse);
+				C.TextFit(Px, Py + 40.f, Cell - 24.f, R.Value, BSMenuDraw::Number(42.f, Tone), 26.f);
+				C.TextFit(Px, Py + 66.f, Cell - 24.f, R.bAtCap ? BS_SAY("%s (plafond)", R.Label) : R.Label, BSMenuDraw::Body(20.f, BSMenuTint::Ink), 18.f);
+				if (R.bChanged)
+				{
+					const FBSMenuTextStyle Origin = BSMenuDraw::Body(18.f, BSMenuTint::Dim);
+					C.TextFit(Px, Py + 91.f, Cell - 24.f, SourceOf(C, R, Origin, Cell - 24.f), Origin, 18.f);
+				}
+				++At;
 				break;
 			}
 		}
-		float Y = Top + 16.f;
-		for (int32 Pass = 0; Pass < 2; ++Pass)
-		{
-			const EBSRunHudStatGroup G = Pass == 0 ? A : B;
-			bool bAny = false;
-			for (const FBSRunHudStatRow& R : V.Stats)
-			{
-				if (R.Group != G || IsNeutral(R) || (!bIdle && !R.bChanged)) { continue; }
-				if (!bAny)
-				{
-					BSMenuDraw::Section(C, X, Y, W, Pass == 0 ? TitleA : TitleB);
-					Y += 18.f;
-					bAny = true;
-				}
-				StatRow(C, R, X, Y, W, Detail);
-				Y += RowHeight(C, R, Detail, W);
-			}
-			if (bAny) { Y += 44.f; }
-		}
-		return Y;
+		return Y + RowH * static_cast<float>((At + Columns - 1) / Columns);
 	}
 
-	/** Tout ce qui vaut zéro tient en une phrase : les vrais bonus ressortent. Vide s'il n'y a rien ou pas la place. */
-	FString IdleOf(const FBSRunHudSheetView& V, EBSRunHudStatGroup A, EBSRunHudStatGroup B, float Y)
+	/** Les autres stats que la partie a changées, une ligne chacune sur deux colonnes ; renvoie le bas. */
+	float OtherFigures(IBSMenuCanvas& C, const FBSRunHudSheetView& V, float X, float Y, float W, float Low)
 	{
-		FString Idle;
-		for (const FBSRunHudStatRow& R : V.Stats)
+		TArray<const FBSRunHudStatRow*> Rows;
+		for (const FBSRunHudStatRow& R : V.Stats) { if (R.bChanged && !IsKeyFigure(R.Key)) { Rows.Add(&R); } }
+		if (Rows.Num() == 0) { return Y; }
+		BSMenuDraw::Section(C, X, Y, W, BS_TR("Autres bonus"));
+		constexpr float Gap = 44.f;
+		constexpr float Step = 34.f;
+		const float Cell = (W - Gap) * 0.5f;
+		const int32 Lines = FMath::Min((Rows.Num() + 1) / 2, FMath::Max(FMath::FloorToInt((Low - Y - 20.f) / Step), 1));
+		for (int32 I = 0; I < FMath::Min(Rows.Num(), Lines * 2); ++I)
 		{
-			if ((R.Group == A || R.Group == B) && IsNeutral(R)) { Idle = Idle.IsEmpty() ? R.Label : Idle + FString(TEXT(" · ")) + R.Label; }
+			const FBSRunHudStatRow& R = *Rows[I];
+			const float Px = X + (Cell + Gap) * static_cast<float>(I % 2);
+			const float Py = Y + 38.f + Step * static_cast<float>(I / 2);
+			const FBSMenuTextStyle Vs = BSMenuDraw::Number(20.f, R.bBetter ? Better : Worse);
+			C.TextFit(Px, Py, Cell - C.TextWidth(R.Value, Vs) - 14.f, R.Label, BSMenuDraw::Body(20.f), 18.f);
+			C.Text(Px + Cell, Py, R.Value, Vs.Aligned(EBSMenuAlign::Right));
 		}
-		return Y > Bottom - 50.f ? FString() : Idle;
-	}
-
-	int32 IdleLines(float Y) { return FMath::Max(FMath::FloorToInt((Bottom - Y - 30.f) / 24.f), 1); }
-
-	void PaintIdle(IBSMenuCanvas& C, const FString& Idle, float X, float Y, float W)
-	{
-		if (Idle.IsEmpty()) { return; }
-		BSMenuDraw::Section(C, X, Y, W, BS_TR("Sans bonus"));
-		(void)C.Paragraph(X, Y + 38.f, W, Idle, BSMenuDraw::Body(18.f, BSMenuTint::Dim), 24.f, IdleLines(Y));
+		return Y + 38.f + Step * static_cast<float>(Lines);
 	}
 }
 
@@ -402,41 +291,30 @@ void BSRunHudSheet::Paint(IBSMenuCanvas& Screen, const FBSRunHudSheetView& V, fl
 	if (Shown <= 0.005f) { return; }
 	const FBSMenuLayer Fade(Screen, Shown, 0.f, bReduceMotion ? 0.f : (1.f - Shown) * 18.f);
 	// Le combat continue derrière : on le devine encore, au centre surtout
-	Screen.Box({0.f, -20.f, Screen.Width(), IBSMenuCanvas::Height + 40.f}, Ink.WithA(0.74f));
+	Screen.Box({0.f, -20.f, Screen.Width(), IBSMenuCanvas::Height + 40.f}, Ink.WithA(0.82f));
 	const float Design = FMath::Clamp(Screen.Width(), NarrowWidth, DesignWidth);
 	const float Ease = (Design - NarrowWidth) / (DesignWidth - NarrowWidth);
 	const float K = FMath::Min(Screen.Width() / Design, 1.f);
 	FBSRunHudZoom C(Screen, K, (Screen.Width() - Design * K) * 0.5f, IBSMenuCanvas::Height * (1.f - K) * 0.5f);
-	constexpr float Left = 40.f;
-	const float HeroW = 276.f + 84.f * Ease;
-	const float Pad = 18.f + 8.f * Ease;
-	const float LootX = Left + HeroW + 56.f + 14.f * Ease;
-	const float LootW = 372.f + 138.f * Ease;
-	const float StatX = LootX + LootW + 56.f + 14.f * Ease;
-	const float StatGap = 26.f + 14.f * Ease;
-	const float StatW = (Design - Left - StatX - StatGap) * 0.5f;
-	BSMenuDraw::Panel(C, {Left - Pad, Top - 34.f, HeroW + 2.f * Pad, Bottom - Top + 62.f}, V.Color, 0.55f);
-	BSMenuDraw::Panel(C, {LootX - Pad, Top - 34.f, LootW + 2.f * Pad, Bottom - Top + 62.f}, FBSMenuColor{0.f, 0.f, 0.f, 0.f}, 0.55f);
-	BSMenuDraw::Panel(C, {StatX - Pad, Top - 34.f, 2.f * StatW + StatGap + 2.f * Pad, Bottom - Top + 62.f}, FBSMenuColor{0.f, 0.f, 0.f, 0.f}, 0.55f);
+	const float Left = 40.f + 16.f * Ease;
+	const float HeroW = 288.f + 52.f * Ease;
+	const float Gap = 44.f + 32.f * Ease;
+	const float LootX = Left + HeroW + Gap;
+	const float LootW = 412.f + 88.f * Ease;
+	const float StatX = LootX + LootW + Gap;
+	const float StatW = Design - Left - StatX;
+	// Trois colonnes sur le combat assombri, sans cadre : l'étendard tient la page
+	HeroColumn(C, V, Left, HeroW);
 	// Les augments d'abord (ils changent la façon de jouer), en laissant toujours leur place aux objets
-	const float Middle = Loot(C, V.Items, true, LootX, Top + 16.f, LootW, Top + (Bottom - Top) * 0.55f);
+	const float Middle = Loot(C, V.Items, true, LootX, Top, LootW, Top + (Bottom - Top) * 0.55f);
 	(void)Loot(C, V.Items, false, LootX, Middle + 14.f, LootW, Bottom + 8.f);
-	const float AttackEnd = StatColumn(C, V, EBSRunHudStatGroup::Attack, EBSRunHudStatGroup::Kit, BS_TR("Attaque"), BS_TR("Kit du héros"), StatX, StatW);
-	PaintIdle(C, IdleOf(V, EBSRunHudStatGroup::Attack, EBSRunHudStatGroup::Kit, AttackEnd), StatX, AttackEnd, StatW);
-	const float GuardX = StatX + StatW + StatGap;
-	float Under = StatColumn(C, V, EBSRunHudStatGroup::Defense, EBSRunHudStatGroup::Utility, BS_TR("Défense"), BS_TR("Mobilité et butin"), GuardX, StatW);
-	// À quoi sert une ressource vaut mieux que la liste des bonus nuls : elle cède sa place s'il le faut
-	const FString Idle = IdleOf(V, EBSRunHudStatGroup::Defense, EBSRunHudStatGroup::Utility, Under);
-	const float IdleH = Idle.IsEmpty() ? 0.f : 64.f + 24.f * static_cast<float>(FMath::Min(C.Wrap(Idle, BSMenuDraw::Body(18.f), StatW).Num(), IdleLines(Under)));
-	constexpr float Slack = 26.f + 13.f + 8.f; // NotesHeight compte un écart avant et après, inutiles ici ; même bas que les objets
-	FHeroPlan Plan = PlanHero(C, V, HeroW, StatW, Bottom - Under - IdleH + Slack);
-	const FHeroPlan Bare = PlanHero(C, V, HeroW, StatW, Bottom - Under + Slack);
-	if (Bare.Silent < Plan.Silent) { Plan = Bare; }
-	else
-	{
-		PaintIdle(C, Idle, GuardX, Under, StatW);
-		Under += IdleH;
-	}
-	HeroColumn(C, V, Left, HeroW, {GuardX, Under, StatW, Bottom - Under}, Plan);
-	if (!V.Key.IsEmpty()) { BSMenuDraw::KeyHintRight(C, StatX + 2.f * StatW + StatGap, Bottom + 58.f, V.Key, BS_TR("Relâcher pour fermer")); }
+	BSMenuDraw::Section(C, StatX, Top, StatW, BS_TR("Ton héros en six chiffres"));
+	float Y = Figures(C, V, StatX, Top + 14.f, StatW) + 22.f;
+	Y = OtherFigures(C, V, StatX, Y, StatW, Bottom - 200.f) + 22.f;
+	// Transformations gagnées et mutateurs, côte à côte : ce qui change les règles de cette partie
+	const bool bBoth = V.Forms.Num() > 0 && V.Mutators.Num() > 0;
+	const float NoteW = bBoth ? (StatW - 44.f) * 0.5f : StatW;
+	if (V.Forms.Num() > 0) { (void)Notes(C, V.Forms, BS_TR("Transformations"), StatX, Y, NoteW, Bottom + 60.f); }
+	if (V.Mutators.Num() > 0) { (void)Notes(C, V.Mutators, BS_TR("Mutateurs"), bBoth ? StatX + NoteW + 44.f : StatX, Y, NoteW, Bottom + 60.f); }
+	if (!V.Key.IsEmpty()) { BSMenuDraw::KeyHintRight(C, Design - Left, Bottom + 54.f, V.Key, BS_TR("Relâcher pour fermer")); }
 }

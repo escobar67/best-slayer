@@ -76,9 +76,14 @@ public:
 	float CardAlpha(double Now) const;
 	/** Astuce montrée (1 à TipCount), et son opacité. */
 	int32 Tip(double Now, float& OutAlpha) const;
+	/** Portraits que ce passage peut montrer, à charger avant de partir. */
+	TArray<FString> Faces() const;
 	void Paint(IBSMenuCanvas& C, const FBSMenuTexts& Texts, double Now) const;
 
 private:
+	/** Portrait de l'astuce de ce tour ; vide : elle ne parle d'aucun ennemi. */
+	FString FaceAt(int32 Turn) const;
+
 	FBSMenuLoadCard Card;
 	EStage Stage = EStage::Idle;
 	double StartAt = 0.0;
@@ -101,13 +106,15 @@ namespace BSMenuLoading
 	constexpr int32 ReboundTip = 10;
 	/** Suivante, propre à Unreal aussi : le verrouillage de cible. */
 	constexpr int32 LockTip = 11;
-	/** Arpenteur, Bourdon, Glaneur : une astuce chacun, à la suite. */
+	/** Une astuce par ennemi, à la suite, son portrait à côté. */
 	constexpr int32 FoeTip = 12;
-	constexpr int32 LastTip = 14;
+	constexpr int32 LastTip = 21;
 	/** La leçon de Card.LastFoe, rendue par FBSMenuPassage::Tip à la place de la première astuce. */
 	constexpr int32 FoeLesson = 100;
 	/** Ligne d'une astuce ; Kind : « tip » (le conseil) ou « quip » (la petite phrase). */
 	BESTSLAYER_API FString TipLine(const FBSMenuTexts& Texts, const TCHAR* Kind, int32 No);
+	/** L'ennemi dont parle une astuce (« tank ») ; vide pour les autres. */
+	BESTSLAYER_API FString FoeOf(int32 No);
 	/** Astuce à montrer d'abord, tirée par Roll : une qui se lit en un coup d'œil, l'écran peut ne durer que MinShowS. */
 	BESTSLAYER_API int32 QuickTip(const FBSMenuTexts& Texts, int32 TipCount, int32 Roll);
 	/** Retour à l'accueil ou au parvis : la peinture du jeu et le nom du lieu. */

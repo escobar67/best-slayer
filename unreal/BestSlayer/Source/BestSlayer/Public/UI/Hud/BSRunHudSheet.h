@@ -5,8 +5,8 @@
 #include "UI/Hud/BSRunHudStats.h"
 
 /**
- * Fiche du héros (hud.gd > stat_sheet), tenue ouverte pendant la partie : portrait, ressources, mutateurs, augments,
- * objets et stats. Sous chaque stat modifiée, une barre dit d'où vient le bonus, à la couleur de l'objet qui le donne.
+ * Fiche du héros (hud.gd > stat_sheet), tenue ouverte pendant la partie : le héros sur son étendard, sa bourse, ses
+ * cartes, six grands chiffres et leur première source, puis seulement ce que la partie a changé.
  * SANS moteur.
  */
 
@@ -29,6 +29,8 @@ struct FBSRunHudSheetView
 	FString HeroName;
 	FString Role;
 	FString Art;
+	/** Le héros détouré, posé sur son étendard. */
+	FString Cut;
 	FBSMenuRect FaceUv{0.f, 0.f, 1.f, 1.f};
 	FBSMenuColor Ground;
 	FBSMenuColor Color;

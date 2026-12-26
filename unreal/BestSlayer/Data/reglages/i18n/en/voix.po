@@ -47,7 +47,7 @@ msgstr "Vulcain 2.0, the Court's automaton blacksmith, upgrades your weapon. Ver
 msgid "tuto.forge.when"
 msgstr "He's only open between waves. A golden banner at the top right of the screen tells you when."
 msgid "tuto.cards.what"
-msgstr "Each time you level up, the game pauses and offers 3 cards. You keep one. The frame and diamonds show rarity."
+msgstr "Each time you level up, the game pauses and offers 3 cards. You keep one. The frame and segments show rarity."
 msgid "tuto.rift.what"
 msgstr "Between waves, a violet portal may open in the arena. Ignoring it costs you nothing."
 msgid "tuto.rift.reward"
@@ -61,7 +61,7 @@ msgstr "Controller sensitivity"
 msgid "goal.toucher_avec_le_finisher"
 msgstr "Hit with the finisher after a plunge"
 msgid "hub.plongee_touchee_apres_la"
-msgstr "PLUNGE HIT  ·  [%s] after landing for the finisher"
+msgstr "Plunge landed  ·  [%s] after landing for the finisher"
 msgid "Finisher de plongée"
 msgstr "Plunge finisher"
 msgid "Entre dans la Faille : vague plus dure, meilleure récompense."
@@ -328,13 +328,13 @@ msgid "hero.severe.attack"
 msgstr "Each click throws a shard. Once they're all out, the next click spreads them apart for extra damage."
 
 msgid "hero.severe.skill"
-msgstr "Places a seal that pulses three times. Spreading her shards inside it makes it detonate."
+msgstr "Places a Seal that pulses 4 times. Spreading her shards inside it makes it detonate."
 
 msgid "hero.severe.passive"
-msgstr "Coming soon: not in the game yet."
+msgstr "Every shard that hits leaves an ember on the enemy, up to 3. Detonating the Seal burns them all: +5 damage per ember."
 
 msgid "hero.severe.ultimate"
-msgstr "Her shards spin in front of her for a second, then blast out in a cone that damages and knocks back."
+msgstr "Her shards spin in front of her for a moment, then blast out in a cone that damages and knocks back."
 
 msgid "hero.demain_9.style"
 msgstr "Assassin · fast melee, in and out"
@@ -349,7 +349,7 @@ msgid "hero.demain_9.passive"
 msgstr "Part of the melee damage she deals heals her, drawn from a small reserve that refills over time."
 
 msgid "hero.demain_9.ultimate"
-msgstr "Three anchor strikes, then three echoes in the same spots."
+msgstr "4 anchored strikes on the enemies around her, then their 4 echoes in the same spots."
 
 msgid "hero.difficulty.1"
 msgstr "Easy"
@@ -439,7 +439,7 @@ msgid "loading.tip.1"
 msgstr "On the upgrade screen, R rerolls all three cards. You get three rerolls per run."
 
 msgid "loading.tip.3"
-msgstr "The Reaper is pointy. The Shooter is round with a hole. The Tank is wide and square. The Firecracker is small with a fuse. The Fissurer is low, wide and veined with lava. The Healer is tall and thin, with a lantern on his staff: kill him first. The Flyer circles overhead with its wings spread: dodge its dive, then hit it on the ground."
+msgstr "Read their shape: pointed ones charge, round ones shoot, wide ones soak up hits."
 
 msgid "loading.tip.4"
 msgstr "Enemy and boss attack warnings always show on top of other effects: watch the ground."
@@ -526,7 +526,7 @@ msgid "tuto.rift.risk"
 msgstr "Opening it makes the next wave harder for the whole team."
 
 msgid "cue.telegraph_missed"
-msgstr "HIT  ·  press [%s] to leave the red zone before impact"
+msgstr "Hit  ·  [%s] to leave the red zone before impact"
 
 msgid "cue.read_dodge"
 msgstr "PERFECT DODGE  ·  dash ready, next hit empowered"
@@ -559,13 +559,13 @@ msgid "goal.toucher_avec_un_appui"
 msgstr "Hit with an anchor strike from your ultimate"
 
 msgid "hub.onde_d_entrainement_pour"
-msgstr "TRAINING SHOCKWAVE  ·  [%s] to raise your guard"
+msgstr "Training wave  ·  [%s] to raise your guard"
 
 msgid "hub.onde_bloquee_pour_relancer"
-msgstr "SHOCKWAVE BLOCKED  ·  [%s] to throw the ramparts back"
+msgstr "Wave blocked  ·  [%s] to throw the ramparts again"
 
 msgid "hub.lame_receptionnee_maintenant"
-msgstr "BLADE CAUGHT  ·  [%s] now"
+msgstr "Blade caught  ·  [%s] now"
 
 msgid "guide.breche.chute"
 msgstr "Rampart Fall · [%s] then [%s]: he slams the ground and sends a rift running ahead of him."
@@ -1061,3 +1061,78 @@ msgstr "Wins: %d  (%s)   ·   Defeats: %d   ·   Abandoned: %d"
 
 msgid "Les monstres tués lâchent parfois une bourse d'or (environ une sur 8 ; Élite : toujours, ×6)."
 msgstr "Killed monsters sometimes drop a gold purse (about one in 8; Elites: always, ×6)."
+
+msgid "hero.breche.passive"
+msgstr "Each point of armor increases his damage, up to +20%."
+
+msgid "Le Faucheur fonce tout droit : esquive de côté, puis frappe."
+msgstr "The Reaper charges in a straight line: dodge sideways, then strike."
+
+msgid "Droit au but. Le but, c'est toi."
+msgstr "Straight to the point. You are the point."
+
+msgid "Le Tireur recule son canon avant de tirer : décale-toi à ce moment-là."
+msgstr "The Shooter pulls its cannon back before firing: step aside right then."
+
+msgid "Beaucoup de pattes, un seul canon. Il a choisi son métier."
+msgstr "Many legs, one cannon. It picked its trade."
+
+msgid "Le bouclier du Tank ne couvre que l'avant : passe dans son dos."
+msgstr "The Tank's shield only covers its front: get behind it."
+
+msgid "Personne ne lui a dit pour la porte de derrière."
+msgstr "Nobody told him about the back door."
+
+msgid "Tue le Pétard de loin, ou sors de sa zone avant la fin de la mèche."
+msgstr "Kill the Firecracker from afar, or clear its zone before the fuse runs out."
+
+msgid "Il tient beaucoup à te serrer dans ses bras."
+msgstr "It really wants to give you a hug."
+
+msgid "Quand le Fissureur plonge, bouge : la fissure s'ouvre où tu étais."
+msgstr "When the Fissurer burrows, move: the crack opens where you stood."
+
+msgid "Il ne casse rien par méchanceté. C'est le sol qui a commencé."
+msgstr "It means no harm. The floor started it."
+
+msgid "Tue le Soigneur en premier : il soigne les autres, et son fil rouge blesse."
+msgstr "Kill the Healer first: it heals the others, and its red thread hurts."
+
+msgid "Très bon médecin. Mauvais camp."
+msgstr "Excellent doctor. Wrong side."
+
+msgid "Le Volant pique tout droit : esquive, puis frappe-le au sol."
+msgstr "The Flyer plunges in a straight line: dodge, then hit it on the ground."
+
+msgid "Ce qui monte redescend. Lui, tête la première."
+msgstr "What goes up must come down. This one, head first."
+
+msgid "hud.ko_title"
+msgstr "K.O."
+
+msgid "tuto.station.wardrobe"
+msgstr "Locker room · Switch hero"
+
+msgid "tuto.station.forge"
+msgstr "Anvil · The forge"
+
+msgid "tuto.station.cards"
+msgstr "Card altar"
+
+msgid "tuto.station.rift"
+msgstr "The Rift"
+
+msgid "hub.percee_touchee_pour_enchainer"
+msgstr "Dash strike landed  ·  [%s] to chain"
+
+msgid "hub.charge_de_rappel_utilisee"
+msgstr "Recall charge used"
+
+msgid "pvp.end.title.won"
+msgstr "Victory"
+
+msgid "pvp.end.title.lost"
+msgstr "Defeat"
+
+msgid "pvp.end.title.draw"
+msgstr "Draw"

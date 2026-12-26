@@ -1277,6 +1277,8 @@ void UBSPvpLobbyWidget::Setup(const TSharedRef<FBSPvpScreenData>& InData, UBSMen
 		Card.Role = Hero.Role;
 		Card.Art = Hero.Art;
 		Card.Bust = Hero.FaceUv;
+		Card.Cut = Hero.Cut;
+		if (const FSlateBrush* Brush = Textures != nullptr ? Textures->Drawn(Hero.Cut, 1e9f) : nullptr; Brush != nullptr && Brush->ImageSize.Y > 0.f) { Card.CutRatio = static_cast<float>(Brush->ImageSize.X / Brush->ImageSize.Y); }
 		Card.bPlayable = !Hero.bLocked;
 	}
 	Lobby = MakeUnique<FBSPvpLobby>(Data->Lobby, Data->Catalog.Texts, Cards, LocalHero, InSeed, Choices);

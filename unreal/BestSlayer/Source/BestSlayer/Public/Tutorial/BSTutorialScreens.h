@@ -7,6 +7,7 @@
 #include "Tutorial/BSTrainingDanger.h"
 #include "Tutorial/BSTrainingDraw.h"
 #include "Tutorial/BSTutorialModel.h"
+#include "UI/Hud/BSRunOfferBoard.h"
 #include "UI/Menus/BSMenuCatalog.h"
 
 /** Repère de l'étape en cours, projeté à l'écran. */
@@ -143,7 +144,8 @@ private:
 	FString Chosen;
 	float ChosenAge = 0.f;
 	bool bClosed = false;
-	void PaintCard(IBSMenuCanvas& C, const FBSMenuPicked& Card, const FBSMenuItem& Item, int32 Index) const;
+	/** Ces cartes, comme l'écran d'une vraie partie les reçoit. */
+	FBSRunOfferView View() const;
 };
 
 /** Vestiaire : changer de héros recommence la liste. Événements : « hero » (Arg : identifiant), « close ». */

@@ -278,6 +278,13 @@ FBSMenuProfile BSCoreMenuBridge::ToMenu(const FBSProfileStore& Store, const std:
 	AddHeroes(Out, Store.Get()["hero_stats"], HeroName);
 	AddMastery(Out, Store);
 	const FBSSaveValue& History = Store.Get()["history"];
+	if (History.Num() > 0)
+	{
+		const FBSSaveValue& Last = History.At(0);
+		Out.LastResult = BSSaveJson::FromUtf8(Last["result"].AsText());
+		Out.LastSeconds = static_cast<float>(Last["duration"].AsDouble());
+		Out.LastKills = static_cast<int32>(Last["kills"].AsInt());
+	}
 	for (int32 i = 0; i < FMath::Min(History.Num(), RecentLines); ++i)
 	{
 		const FBSSaveValue& Entry = History.At(i);
@@ -342,6 +349,7 @@ namespace BSCoreMenuBridgeDetail
 		Out.Kind = Fr(P.Kind);
 		Out.Target = Fr(P.Target);
 		Out.Name = Said(P.Name);
+		Out.Short = Said(P.Short);
 		if (P.Kind == "page") { Out.Text = Said(Data["pages"][P.Target]["texte"].AsText()); }
 		return Out;
 	}

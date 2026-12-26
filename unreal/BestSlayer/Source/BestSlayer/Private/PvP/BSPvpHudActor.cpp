@@ -12,6 +12,7 @@
 #include "UI/BSCombatHudWidget.h"
 #include "UI/Hud/BSRunHudFill.h"
 #include "UI/Menus/BSMenuDataLoader.h"
+#include "UI/Menus/BSMenuDraw.h"
 #include "UI/Menus/BSMenuSubsystem.h"
 #include "UI/Menus/BSMenuWidget.h"
 
@@ -57,6 +58,7 @@ void ABSPvpHud::LoadCardTexts()
 	{
 		for (const FBSFlatJson::FEntry& Entry : DuelCards.Entries) { if (!Entry.bIsNumber && Entry.Key.EndsWith(TEXT(".embleme"))) { Ahead.Add(Entry.Text); } }
 	}
+	Images->LoadAhead(BSMenuDraw::MatterFiles());
 	Images->LoadAhead(Ahead); // la première offre s'ouvre avec ses images
 	for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Warning, TEXT("Cartes du PvP : %s"), *Error); }
 }

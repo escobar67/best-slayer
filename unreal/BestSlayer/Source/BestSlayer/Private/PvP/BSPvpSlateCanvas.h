@@ -22,7 +22,7 @@ public:
 protected:
 	virtual void EmitMesh(const FBSPvpMesh& Mesh) override;
 	virtual void EmitText(float X, float BaselineY, const FString& Text, EBSMenuFont Font, float Px, const FBSMenuColor& C, float Gap) override;
-	virtual void EmitImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, float Alpha) override;
+	virtual void EmitImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint) override;
 
 private:
 	/** Nature du dernier dessin : Slate ne garantit l'ordre qu'entre couches différentes. */
@@ -51,7 +51,7 @@ public:
 protected:
 	virtual void EmitMesh(const FBSPvpMesh& Mesh) override {}
 	virtual void EmitText(float X, float BaselineY, const FString& Text, EBSMenuFont Font, float Px, const FBSMenuColor& C, float Gap) override {}
-	virtual void EmitImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, float Alpha) override {}
+	virtual void EmitImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint) override {}
 
 private:
 	float S = 1.f;

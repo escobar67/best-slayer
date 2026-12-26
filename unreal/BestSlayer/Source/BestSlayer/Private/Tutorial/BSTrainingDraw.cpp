@@ -97,7 +97,7 @@ void BSTrainingDraw::Labels(IBSMenuCanvas& C, const TArray<FBSMenuHubLabel>& Lis
 		{
 			continue;
 		}
-		const FBSMenuTextStyle Name = BSMenuDraw::Strong(24.f, L.bInside ? Ink : Soft);
+		const FBSMenuTextStyle Name = BSMenuDraw::Title(30.f, L.bInside ? Ink : Ink.Fade(0.88f));
 		const FBSMenuTextStyle Small = BSMenuDraw::Body(20.f, Ink);
 		const float KeyW = L.bInside ? BSMenuDraw::KeyWidth(C, KeyName) + 14.f : 0.f;
 		const float NameW = C.TextWidth(L.Text, Name);
@@ -110,9 +110,8 @@ void BSTrainingDraw::Labels(IBSMenuCanvas& C, const TArray<FBSMenuHubLabel>& Lis
 		Placed.Add(Seat);
 		FBSTrainingScaled Big(C, Zoom, Seat.Y);
 		const FBSMenuRect R{Seat.X / Zoom, Seat.Y, W, H};
-		const FBSMenuLayer Layer(Big, L.bInside ? 1.f : FMath::Clamp(1.25f - L.Distance * 0.045f, 0.62f, 1.f));
-		Big.Box(R, InkGround.WithA(L.bInside ? 0.86f : 0.6f));
-		Big.Box({R.X, R.Bottom() - 2.f, R.W, 2.f}, L.Tint.WithA(L.bInside ? 1.f : 0.55f));
+		const FBSMenuLayer Layer(Big, L.bInside ? 1.f : FMath::Clamp(1.25f - L.Distance * 0.045f, 0.85f, 1.f));
+		BSMenuDraw::PlaceShade(Big, R, NameW + KeyW, L.Tint, L.bInside);
 		const float X = R.X + (W - KeyW - NameW) * 0.5f;
 		if (L.bInside)
 		{
@@ -151,13 +150,18 @@ void BSTrainingDraw::Ribbon(IBSMenuCanvas& C, float BaselineY, const FString& Te
 {
 	using namespace BSMenuTint;
 	const float Mid = At > 0.f ? At : C.Width() * 0.5f;
-	const float W = FMath::Min(C.TextWidth(Text, Style) + 240.f, 2.f * FMath::Min(Mid, C.Width() - Mid) - 24.f);
+	// Une consigne longue sur un écran étroit rapetisse plutôt que de sortir du cadre
+	const float Most = 2.f * FMath::Min(Mid, C.Width() - Mid) - 24.f;
+	FBSMenuTextStyle Fits = Style.Aligned(EBSMenuAlign::Left);
+	while (Fits.Px > 18.f && BSMenuDraw::KeyedWidth(C, Text, Fits) > Most) { Fits.Px -= 1.f; }
+	const float TextW = BSMenuDraw::KeyedWidth(C, Text, Fits);
+	const float W = FMath::Min(TextW + 240.f, Most);
 	const float Up = Style.Px * 1.15f;
 	const float H = Style.Px * 1.85f;
 	const FBSMenuRect R{Mid - W * 0.5f, BaselineY - Up, W, H};
 	C.Gradient(R, true, {{0.f, InkGround.WithA(0.f)}, {0.2f, InkGround.WithA(0.82f)}, {0.8f, InkGround.WithA(0.82f)}, {1.f, InkGround.WithA(0.f)}});
 	C.Gradient({R.X, R.Bottom() - 2.f, R.W, 2.f}, true, {{0.f, Tint.WithA(0.f)}, {0.5f, Tint}, {1.f, Tint.WithA(0.f)}});
-	C.Text(Mid, BaselineY, Text, Style.Aligned(EBSMenuAlign::Center));
+	BSMenuDraw::Keyed(C, Mid - TextW * 0.5f, BaselineY, TextW + 4.f, Text, Fits, Fits.Px * 1.3f, 1);
 }
 
 FString BSTrainingDraw::KitIcon(const FString& HeroId, const FString& Piece)
@@ -240,13 +244,15 @@ void BSTrainingDraw::Vitals(IBSMenuCanvas& C, const IBSTrainingOverlay& View, fl
 	if (View.bCaptions) { View.Captions.PaintOver(C, Room, Zoom, View.Ear, View.EarYaw, 1.f); }
 }
 
-void BSTrainingDraw::Shell(IBSMenuCanvas& C, const FBSMenuRect& R, float K, const FString& Title, const FBSMenuColor& Accent)
+void BSTrainingDraw::Shell(IBSMenuCanvas& C, const FBSMenuRect& R, float K, const FString& Title, const FBSMenuColor& Accent, EBSMatter Kind)
 {
 	using namespace BSMenuTint;
 	C.Box({0.f, 0.f, C.Width(), IBSMenuCanvas::Height}, InkGround.WithA(0.6f * K));
-	BSMenuDraw::Panel(C, R, Accent, 0.94f);
+	C.Glow(R, 34.f, FBSMenuColor{0.f, 0.f, 0.f, 0.6f});
+	BSMenuDraw::Matter(C, R, Kind, 0.5f, 0.98f);
 	C.TextFit(R.X + 56.f, R.Y + 78.f, R.W - 112.f, Title, BSMenuDraw::Title(56.f), 36.f);
-	BSMenuDraw::Rule(C, R.X + 56.f, R.Y + 104.f, R.W - 112.f, Accent.WithA(0.6f));
+	BSMenuDraw::Groove(C, R.X + 56.f, R.Y + 104.f, R.W - 112.f);
+	C.Gradient({R.X + 56.f, R.Y + 103.f, 260.f, 2.f}, true, {{0.f, Accent.WithA(0.9f)}, {1.f, Accent.WithA(0.f)}});
 }
 
 void FBSTrainingScaled::DrawTextLine(float X, float BaselineY, const FString& Text, const FBSMenuTextStyle& Style, float TextScale)

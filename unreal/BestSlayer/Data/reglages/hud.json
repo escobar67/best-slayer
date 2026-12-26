@@ -48,6 +48,12 @@
       ]
     }
   },
+  "pvp_menus": {
+    "end": {
+      "panel_w": 840,
+      "col_w": 92
+    }
+  },
   "foe_bars": {
     "max": 7,
     "spare": 2,
@@ -71,7 +77,7 @@
     "aim_px": 14
   },
   "loading_screen": {
-    "tip_count": 14
+    "tip_count": 21
   },
   "first_offers": {
     "openings": 2,

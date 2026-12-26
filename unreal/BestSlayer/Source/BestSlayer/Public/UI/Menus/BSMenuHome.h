@@ -66,6 +66,10 @@ struct FBSMenuProfile
 	TArray<FString> RecentInfo;
 	/** Partie de chaque ligne de Recent, pour la rejouer à l'identique ; SeedText vide : graine inconnue (ancienne ligne). */
 	TArray<FBSMenuLaunch> RecentRuns;
+	/** Dernière partie, pour ce que Vulcain en dit au hub : « won », « lost » ou « abandoned », durée, éliminations. Vide : aucune. */
+	FString LastResult;
+	float LastSeconds = 0.f;
+	int32 LastKills = 0;
 	/** Partie suspendue à reprendre (vide : aucune). */
 	FString Suspended;
 	/** Son arène et sa difficulté, en identifiants. */

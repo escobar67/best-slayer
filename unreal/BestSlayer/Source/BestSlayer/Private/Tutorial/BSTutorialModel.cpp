@@ -316,7 +316,7 @@ bool BSTutorial::IsUnset(const FString& KeyLabel) { return KeyLabel == FString(T
 FString BSTutorial::MissedPhrase(const FBSMenuTexts& Texts, bool bPad)
 {
 	const FString Dash = KeyName(TEXT("dash"), bPad);
-	return IsUnset(Dash) ? BS_TR("TOUCHÉ  ·  sors de la zone rouge avant l'impact") : Texts.Format(TEXT("cue.telegraph_missed"), {SpokenKey(TEXT("dash"), bPad)});
+	return IsUnset(Dash) ? BS_TR("Touché  ·  sors de la zone rouge avant l'impact") : Texts.Format(TEXT("cue.telegraph_missed"), {SpokenKey(TEXT("dash"), bPad)});
 }
 
 FString BSTutorial::Phrase(const FBSMenuTexts& Texts, const FString& Key)
@@ -352,9 +352,9 @@ FString BSTutorial::CardPhrase(const FBSMenuTexts& Texts, const FString& Key, bo
 		const FString Open = KeyName(TEXT("open_offer"), bPad);
 		if (IsUnset(Open))
 		{
-			return BS_TR("Chaque niveau gagné met 3 cartes en réserve, mais aucune touche ne les ouvre. Le cadre et les losanges donnent la rareté.");
+			return BS_TR("Chaque niveau gagné met 3 cartes en réserve, mais aucune touche ne les ouvre. Le cadre et les segments donnent la rareté.");
 		}
-		return BS_SAY("Chaque niveau gagné met 3 cartes en réserve. Appuie sur [%s] quand tu veux : tu en gardes une. Le cadre et les losanges donnent la rareté.",
+		return BS_SAY("Chaque niveau gagné met 3 cartes en réserve. Appuie sur [%s] quand tu veux : tu en gardes une. Le cadre et les segments donnent la rareté.",
 			SpokenKey(TEXT("open_offer"), bPad));
 	}
 	return Phrase(Texts, Key);
@@ -407,7 +407,24 @@ TArray<FBSMenuPicked> BSTutorial::SampleCards(const FBSFlatJson& Loot, const FBS
 			P.Special = Special;
 			P.Kit = Get(TEXT("kit"));
 			P.Emblem = Emblem(Art, P.Id, Get(TEXT("family")), Hero, P.Kit);
+			P.Ground = Art.TextOr(TEXT("ground"), FString());
 			P.bAugment = !P.Kit.IsEmpty();
+			const FString Stats = Row + FString(TEXT(".stats."));
+			const auto Split = [&P](const FString& Key)
+			{
+				FString Word;
+				for (int32 N = 0; N <= Key.Len(); ++N)
+				{
+					const FString Ch = N < Key.Len() ? Key.Mid(N, 1) : FString(TEXT("_"));
+					if (Ch != FString(TEXT("_"))) { Word += Ch; }
+					else if (!Word.IsEmpty()) { P.Tokens.Add(Word); Word = FString(); }
+				}
+			};
+			for (const FBSFlatJson::FEntry& Entry : Loot.Entries)
+			{
+				if (Entry.Key.StartsWith(Stats)) { Split(Entry.Key.Mid(Stats.Len(), Entry.Key.Len() - Stats.Len())); }
+			}
+			Split(P.Special);
 			Out.Add(P);
 			break;
 		}

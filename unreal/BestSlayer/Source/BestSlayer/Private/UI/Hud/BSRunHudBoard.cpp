@@ -26,6 +26,12 @@ namespace BSRunHudBoardDetail
 		C.Gradient(R, true, {{0.f, Ink.WithA(0.72f * A)}, {0.7f, Ink.WithA(0.5f * A)}, {1.f, Ink.WithA(0.f)}});
 	}
 
+	/** La couleur d'une plaque : un filet sous elle, qui s'éteint avec son fond. */
+	void Underline(IBSMenuCanvas& C, const FBSMenuRect& R, const FBSMenuColor& Tint)
+	{
+		C.Gradient({R.X, R.Bottom() - 2.f, R.W, 2.f}, true, {{0.f, Tint}, {0.6f, Tint.WithA(0.6f * Tint.A)}, {1.f, Tint.WithA(0.f)}});
+	}
+
 	/** Image contenue dans R, proportions gardées. */
 	void Fit(IBSMenuCanvas& C, const FString& Path, const FBSMenuRect& R, float A)
 	{
@@ -346,7 +352,7 @@ void FBSRunHudBoard::PaintOffer(IBSMenuCanvas& C, float X, float Base) const
 	const float W = 26.f + C.TextWidth(Label, Style) + KeyW + 16.f;
 	const FBSMenuRect R{X - 10.f, Base - 27.f, W + 10.f, 38.f};
 	C.Box(R, Ink.WithA(0.82f));
-	C.Box({R.X, R.Y, 3.f, R.H}, BSMenuTint::Gold);
+	Underline(C, R, BSMenuTint::Gold);
 	if (Call > 0.01f)
 	{
 		C.Glow(R, 22.f, BSMenuTint::Gold.WithA(0.45f * Call));
@@ -414,7 +420,7 @@ void FBSRunHudBoard::PaintFeed(IBSMenuCanvas& C) const
 		Bottom = Y;
 		const FBSMenuColor Tint = BSMenuRarity::Color(F.Item.Rarity);
 		Plate(C, {Tuning.Left - 4.f, Y, TextW + 90.f, RowH - 8.f}, 1.15f);
-		C.Box({Tuning.Left - 4.f, Y, 3.f, RowH - 8.f}, Tint);
+		Underline(C, {Tuning.Left - 4.f, Y, TextW + 90.f, RowH - 8.f}, Tint);
 		Emblem(C, F.Item, {Tuning.Left + 5.f, Y + 5.f, 48.f, 48.f});
 		const float X = Tuning.Left + 68.f;
 		FString Name = F.Item.Name;
@@ -447,7 +453,6 @@ void FBSRunHudBoard::PaintKeys(IBSMenuCanvas& C, float Y) const
 	}
 	const FBSMenuRect R{Tuning.Left - 14.f, Y, KeysW + LabelW + 46.f, Row * static_cast<float>(View.Keys.Num()) + 20.f};
 	C.Box(R, Ink.WithA(0.72f));
-	C.Box({R.X, R.Y, 3.f, R.H}, BSMenuTint::Steel.WithA(0.7f));
 	for (int32 I = 0; I < View.Keys.Num(); ++I)
 	{
 		// Touches calées à droite, gestes à gauche d'une même colonne : l'œil descend tout droit
@@ -472,17 +477,16 @@ float FBSRunHudBoard::PaintAllies(IBSMenuCanvas& C) const
 		const bool bUp = A.State == EBSRunHudAlly::Up;
 		const float Dim = bUp ? 1.f : 0.5f;
 		const FBSMenuRect Face{X, Y, 52.f, 52.f};
-		Plate(C, {X - 6.f, Y - 6.f, 330.f, 64.f}, 1.f);
+		Plate(C, {X - 6.f, Y - 6.f, 390.f, 64.f}, 1.15f);
 		C.Box(Face, A.Ground);
 		C.Image(A.Art, Face, A.FaceUv, FBSMenuColor{Dim, Dim, Dim, 1.f});
-		C.Box({Face.X - 6.f, Face.Y, 4.f, Face.H}, A.Color);
-		C.Frame(Face, 1.f, A.Color.WithA(0.7f));
+		C.Frame(Face, 3.f, A.Color);
 		const float Tx = Face.Right() + 14.f;
 		C.TextFit(Tx, Y + 18.f, 170.f, A.Name.IsEmpty() ? BSRunHudFormat::Named(Texts.Get(TEXT("hud.ally.name")), {FString(TEXT("slot")), FString::FromInt(A.Slot), FString(TEXT("hero")), A.Hero}) : A.Name, BSMenuDraw::Strong(20.f, A.Color));
 		const float Rx = Tx + 236.f;
 		if (A.State != EBSRunHudAlly::Away)
 		{
-			C.Text(Rx, Y + 18.f, BSRunHudFormat::Named(Texts.Get(TEXT("hud.ally.level")), {FString(TEXT("level")), FString::FromInt(A.Level)}), BSMenuDraw::Body(20.f, BSMenuTint::Soft).Aligned(EBSMenuAlign::Right));
+			C.Text(Rx, Y + 18.f, BSRunHudFormat::Named(Texts.Get(TEXT("hud.ally.level")), {FString(TEXT("level")), FString::FromInt(A.Level)}), BSMenuDraw::Strong(20.f, BSMenuTint::Ink).Aligned(EBSMenuAlign::Right));
 		}
 		const FBSMenuRect Bar{Tx, Y + 27.f, 236.f, 7.f};
 		if (bUp)

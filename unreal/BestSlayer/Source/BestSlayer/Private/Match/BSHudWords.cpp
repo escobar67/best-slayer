@@ -2,6 +2,7 @@
 
 #include "Core/BSLangue.h"
 #include "Match/BSMatchPlay.h"
+#include "UI/Menus/BSMenuTexts.h"
 
 FString BSHudWords::Wave(const FBSWaveLine& Line, bool bBoss, const FString& Special)
 {
@@ -40,8 +41,8 @@ FString BSHudWords::Curse(const FString& Words) { return BS_SAY("Maudit : %s", B
 FString BSHudWords::Price(bool bSold, int32 Gold, int32 Short)
 {
 	if (bSold) { return BS_TR("Vendu"); }
-	FString Said = BS_SAY("%d or", Gold);
-	if (Short > 0) { Said += FString(TEXT("  ·  ")) + BS_SAY("il manque %d", Short); }
+	FString Said = BS_SAY("%s or", BSMenuFormat::GroupDigits(Gold));
+	if (Short > 0) { Said += FString(TEXT("  ·  ")) + BS_SAY("il manque %s", BSMenuFormat::GroupDigits(Short)); }
 	return Said;
 }
 

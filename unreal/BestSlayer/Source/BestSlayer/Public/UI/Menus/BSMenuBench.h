@@ -8,7 +8,8 @@
 class IBSMenuCanvas;
 
 /**
- * Feuille du Banc d'épreuve : les épreuves, leurs poinçons, et ce qu'ils ouvriraient dans le profil de celui qui regarde.
+ * Le Banc d'épreuve : son atelier, une plaque d'acier par épreuve, et la règle graduée de 1 à 12 qui montre ce que les
+ * poinçons en jeu ouvriraient dans le profil de celui qui regarde.
  * Commune à l'accueil (partie solo) et au salon en ligne, où l'hôte coche et où les invités lisent.
  */
 struct BESTSLAYER_API FBSMenuBench
@@ -37,7 +38,10 @@ struct BESTSLAYER_API FBSMenuBench
 	FString Names() const;
 	/** Le prochain palier du profil, atteint ou non par ce choix. */
 	FString Aim(bool& bReached) const;
-	/** Une tuile par épreuve (« trial:id »), puis le bouton « bench.done ». */
-	void Build(TArray<FBSMenuItem>& Out, float X, float W) const;
+	/** Une plaque par épreuve (« trial:id »), sur deux colonnes, puis le bouton « bench.done ». */
+	void Build(TArray<FBSMenuItem>& Out, float Width) const;
 	void Paint(IBSMenuCanvas& C, const FBSMenuPage& Page, float Time) const;
+
+private:
+	void PaintGauge(IBSMenuCanvas& C, const FBSMenuRect& R) const;
 };

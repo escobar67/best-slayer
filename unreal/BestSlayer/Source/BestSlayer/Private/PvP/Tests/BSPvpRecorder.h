@@ -162,11 +162,11 @@ namespace BSPvpRec
 			}
 			Dump += "{\"k\":\"text\",\"x\":" + N(X) + ",\"y\":" + N(BaselineY) + ",\"t\":" + Q(Text) + ",\"f\":" + std::to_string(static_cast<int>(Font)) + ",\"px\":" + N(Px) + ",\"g\":" + N(Gap) + ",\"c\":" + C4(C) + "}\n";
 		}
-		virtual void EmitImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, float Alpha) override
+		virtual void EmitImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint) override
 		{
 			++Calls;
 			Images.Add(Path);
-			Dump += "{\"k\":\"img\",\"p\":" + Q(Path) + ",\"r\":" + R4(R) + ",\"uv\":" + R4(Uv) + ",\"a\":" + N(Alpha) + "}\n";
+			Dump += "{\"k\":\"img\",\"p\":" + Q(Path) + ",\"r\":" + R4(R) + ",\"uv\":" + R4(Uv) + ",\"a\":" + N(Tint.A) + ",\"c\":" + C4(Tint) + "}\n";
 		}
 
 	private:

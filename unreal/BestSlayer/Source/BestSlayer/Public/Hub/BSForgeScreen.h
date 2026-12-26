@@ -61,6 +61,7 @@ protected:
 	virtual void OnAccept(const FBSMenuItem& Item) override;
 	virtual void OnBack() override { Sound(EBSMenuSound::Back); Emit(TEXT("close")); }
 	virtual bool OnInput(EBSMenuInput In) override;
+	virtual EBSMatter Stuff() const override;
 	virtual void OnPaint(IBSMenuCanvas& C) const override;
 
 private:

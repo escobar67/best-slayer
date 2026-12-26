@@ -160,6 +160,7 @@ protected:
 	virtual void OnAdjust(const FBSMenuItem& Item, int32 Step) override;
 	virtual void OnConfirmed(const FBSMenuEvent& E) override;
 	virtual void OnSlide(const FBSMenuItem& Item, float Ratio) override;
+	virtual EBSMatter Stuff() const override;
 	virtual void OnPaint(IBSMenuCanvas& C) const override;
 	virtual void OnTick(float Dt) override;
 	virtual bool AcceptsInput() const override { return !WantsKey(); }

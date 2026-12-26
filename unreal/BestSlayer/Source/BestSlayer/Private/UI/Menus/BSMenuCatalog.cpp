@@ -140,6 +140,7 @@ namespace BSMenuCatalogDetail
 			if (const FArt* A = FindArt(H.Id))
 			{
 				H.Art = A->Path;
+				H.Cut = FString(TEXT("../../unreal/BestSlayer/Data/heros/")) + H.Id + TEXT(".png");
 				H.ArtUv = ToUv(A->Body, *A);
 				for (const FBSMenuRect& Px : A->Hide) { H.HideUv.Add(ToUv(Px, *A)); }
 				H.FaceUv = ToUv(A->Face, *A);

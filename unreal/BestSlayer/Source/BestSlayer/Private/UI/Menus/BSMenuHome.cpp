@@ -7,7 +7,22 @@
 
 namespace BSMenuHomeDetail
 {
-	/** « Deux réapparitions. La partie… » : la première phrase tient dans une case, le reste se lit dessous. */
+	/** Ce qui nomme une arène, avant ses détails : « Une usine en ruine : … » donne « Une usine en ruine ». */
+	FString FirstClause(const FString& Text)
+	{
+		for (int32 I = 1; I < Text.Len(); ++I)
+		{
+			const FString Ch = Text.Mid(I, 1);
+			if (Ch == TEXT(":") || (Ch == TEXT(".") && I + 1 < Text.Len()))
+			{
+				int32 End = I;
+				while (End > 0 && (Text.Mid(End - 1, 1) == TEXT(" ") || Text.Mid(End - 1, 1) == TEXT("\u00A0") || Text.Mid(End - 1, 1) == TEXT("\u202F"))) { --End; }
+				return Text.Mid(0, End);
+			}
+		}
+		return Text;
+	}
+
 	FString FirstSentence(const FString& Text)
 	{
 		for (int32 I = 0; I + 1 < Text.Len(); ++I)
@@ -121,8 +136,7 @@ void FBSMenuHome::Rebuild()
 	}
 	else if (Phase == EBSMenuHomePhase::Bench)
 	{
-		const float W = BSMenuHeroStage::SetupWidth(Width);
-		Bench().Build(Items, Width - 72.f - W, W);
+		Bench().Build(Items, Width);
 		Default = Items[0].Id;
 	}
 	else
@@ -279,8 +293,7 @@ void FBSMenuHome::BuildSetup(TArray<FBSMenuItem>& Out) const
 void FBSMenuHome::PaintBench(IBSMenuCanvas& C) const
 {
 	const float A = BSMenuDraw::Ease(PhaseT, 0.f, 0.26f);
-	BSMenuHeroStage::PaintName(C, CurrentHero());
-	const FBSMenuLayer Layer(C, A, 40.f * (1.f - A));
+	const FBSMenuLayer Layer(C, A);
 	Bench().Paint(C, Page, Time);
 }
 
@@ -603,7 +616,7 @@ void FBSMenuHome::PaintMain(IBSMenuCanvas& C) const
 	// Très lent recul de la peinture : l'écran respire sans rien faire bouger sous le texte
 	const float Breath = Env.bReduceMotion ? 0.f : 0.5f - 0.5f * FMath::Cos(Time * 0.09f);
 	const float Over = 26.f * Breath;
-	C.ImageCover(TEXT("astral/bg_accueil.jpg"), {-Over, -Over * 0.6f, W + 2.f * Over, IBSMenuCanvas::Height + 1.2f * Over}, {0.62f, 0.5f}, FBSMenuColor{});
+	C.ImageCover(TEXT("../../unreal/BestSlayer/Data/fonds/accueil.jpg"), {-Over, -Over * 0.6f, W + 2.f * Over, IBSMenuCanvas::Height + 1.2f * Over}, {0.62f, 0.5f}, FBSMenuColor{});
 	C.Gradient({0.f, 0.f, W * 0.52f, IBSMenuCanvas::Height}, true,
 		{{0.f, InkGround.WithA(0.9f)}, {0.5f, InkGround.WithA(0.66f)}, {1.f, InkGround.WithA(0.f)}});
 	C.Gradient({0.f, 820.f, W, 260.f}, false, {{0.f, InkGround.WithA(0.f)}, {1.f, InkGround.WithA(0.82f)}});
@@ -640,8 +653,7 @@ void FBSMenuHome::PaintMain(IBSMenuCanvas& C) const
 		const float NoticeW = 560.f;
 		const TArray<FString> Rows = C.Wrap(Catalog.DataNotice, Say, NoticeW - 48.f);
 		const FBSMenuRect R{W - 72.f - NoticeW, 72.f, NoticeW, 34.f + 27.f * static_cast<float>(Rows.Num())};
-		C.Box(R, InkGround.WithA(0.82f));
-		C.Box({R.X, R.Y, 3.f, R.H}, Copper);
+		BSMenuDraw::Panel(C, R, Copper, 0.94f, EBSMatter::Slate);
 		for (int32 I = 0; I < Rows.Num(); ++I) { C.Text(R.X + 26.f, R.Y + 36.f + 27.f * static_cast<float>(I), Rows[I], Say); }
 	}
 }
@@ -680,7 +692,7 @@ void FBSMenuHome::PaintHero(IBSMenuCanvas& C) const
 	}
 	const float S = BSMenuDraw::Ease(PhaseT, 0.12f, 0.32f);
 	const FBSMenuLayer Layer(C, S, 36.f * (1.f - S));
-	BSMenuHeroStage::PaintSheet(C, BSMenuHeroStage::SheetRect(Width), CurrentHero(), Env.bReduceMotion ? 1.f : BSMenuDraw::Ease(HeroT, 0.f, 1.f), bCombos, Texts);
+	BSMenuHeroStage::PaintSheet(C, BSMenuHeroStage::SheetRect(Width), CurrentHero(), Env.bReduceMotion ? 1.f : BSMenuDraw::Ease(HeroT, 0.f, 1.f), bCombos, Texts, Env);
 	for (const FBSMenuItem& It : Page.Items)
 	{
 		BSMenuDraw::Item(C, It, false, Time);
@@ -720,7 +732,8 @@ void FBSMenuHome::PaintSetup(IBSMenuCanvas& C) const
 		// La case montre déjà la première phrase : la ligne ne sert que s'il y en a une seconde
 		if (D.Id == Shown && FirstSentence(D.Sub).Len() + 1 < D.Sub.Len())
 		{
-			C.TextFit(X, 806.f, W, D.Sub, BSMenuDraw::Body(19.f, Soft));
+			const int32 Seen = FirstSentence(D.Sub).Len() + 2;
+			C.TextFit(X, 806.f, W, D.Sub.Mid(Seen, D.Sub.Len() - Seen), BSMenuDraw::Body(19.f, Soft));
 		}
 	}
 	for (const FBSMenuItem& It : Page.Items)
@@ -738,15 +751,18 @@ void FBSMenuHome::PaintSetup(IBSMenuCanvas& C) const
 		const FBSMenuRect& R = It.Rect;
 		const float G = It.Glow;
 		C.Box(R, InkGround);
-		const float Lit = !It.bEnabled ? 0.3f : (It.bOn ? 1.f : 0.6f + 0.25f * G);
+		const float Lit = !It.bEnabled ? 0.3f : (It.bOn ? 0.86f : 0.6f + 0.2f * G);
 		C.ImageCover(M->Art, R, {0.5f, 0.5f}, FBSMenuColor{Lit, Lit, Lit, 1.f});
-		C.Gradient({R.X, R.Y + R.H * 0.35f, R.W, R.H * 0.65f}, false, {{0.f, InkGround.WithA(0.f)}, {1.f, InkGround.WithA(0.92f)}});
-		const FString Line = It.bEnabled ? M->Sub : It.Note;
-		const FBSMenuTextStyle Small = BSMenuDraw::Body(18.f, It.bEnabled ? Soft : Steel);
-		const int32 Rows = FMath::Min(C.Wrap(Line, Small, R.W - 36.f).Num(), 3);
-		const float Top = R.Bottom() - 16.f - 22.f * static_cast<float>(Rows - 1);
-		C.TextFit(R.X + 18.f, Top - 25.f, R.W - 36.f, M->Label, BSMenuDraw::Title(31.f, Ink.WithA(It.bEnabled ? 1.f : 0.65f)), 24.f);
-		C.Paragraph(R.X + 18.f, Top, R.W - 36.f, Line, Small, 22.f, 3);
+		// Le nom et une ligne, sur un bandeau plein : l'image reste entière au-dessus, le texte ne la traverse jamais
+		const FString Line = It.bEnabled ? FirstClause(M->Sub) : It.Note;
+		const FBSMenuTextStyle Small = BSMenuDraw::Body(18.f, It.bEnabled ? Soft : Off);
+		const int32 Rows = FMath::Min(C.Wrap(Line, Small, R.W - 36.f).Num(), 2);
+		const float Top = R.Bottom() - 18.f - 22.f * static_cast<float>(Rows - 1);
+		const float Band = Top - 62.f;
+		C.Gradient({R.X, Band - 44.f, R.W, 44.f}, false, {{0.f, InkGround.WithA(0.f)}, {1.f, InkGround.WithA(0.9f)}});
+		C.Box({R.X, Band, R.W, R.Bottom() - Band}, InkGround.WithA(0.9f));
+		C.TextFit(R.X + 18.f, Top - 27.f, R.W - 36.f, M->Label, BSMenuDraw::Title(32.f, It.bEnabled ? Ink : Off), 24.f);
+		C.Paragraph(R.X + 18.f, Top, R.W - 36.f, Line, Small, 22.f, 2);
 		if (It.bEnabled && Profile.Hearth.IsNew(FString(TEXT("arene")), M->Id)) { BSMenuDraw::NewTag(C, R.Right() - 10.f, R.Y + 33.f); }
 		C.Frame(R, 1.f, Steel.WithA(0.2f + 0.4f * G));
 		if (It.bOn)
@@ -788,10 +804,6 @@ void FBSMenuHome::PaintHints(IBSMenuCanvas& C) const
 	if (Phase == EBSMenuHomePhase::Hero)
 	{
 		BSMenuDraw::KeyHintRight(C, X, Y, FString(Env.bPad ? TEXT("Y") : TEXT("Tab")), bCombos ? BS_TR("Kit") : T(TEXT("pause.combos")));
-	}
-	if (Phase == EBSMenuHomePhase::Main && !Catalog.Version.IsEmpty())
-	{
-		C.Text(X, Y, Catalog.Version, BSMenuDraw::Body(18.f, Dim.WithA(0.75f)).Aligned(EBSMenuAlign::Right));
 	}
 }
 
@@ -866,7 +878,7 @@ void FBSMenuCredits::OnPaint(IBSMenuCanvas& C) const
 	using namespace BSMenuTint;
 	const float W = C.Width();
 	C.Box({0.f, 0.f, W, IBSMenuCanvas::Height}, InkGround);
-	C.ImageCover(TEXT("astral/bg_accueil.jpg"), {0.f, 0.f, W, IBSMenuCanvas::Height}, {0.62f, 0.5f}, FBSMenuColor{1.f, 1.f, 1.f, 0.35f});
+	C.ImageCover(TEXT("../../unreal/BestSlayer/Data/fonds/accueil.jpg"), {0.f, 0.f, W, IBSMenuCanvas::Height}, {0.62f, 0.5f}, FBSMenuColor{1.f, 1.f, 1.f, 0.35f});
 	C.Box({0.f, 0.f, W, IBSMenuCanvas::Height}, InkGround.WithA(0.45f));
 	const float X = 132.f;
 	const float ColW = FMath::Min(W - 264.f, 1200.f);
@@ -920,6 +932,7 @@ void FBSMenuCredits::OnPaint(IBSMenuCanvas& C) const
 	C.Text(X, 156.f, T(TEXT("credits.subtitle")), BSMenuDraw::Body(21.f));
 	BSMenuDraw::Rule(C, X, 178.f, ColW, Steel.WithA(0.45f));
 	C.Text(X, 1052.f, T(TEXT("credits.scroll_hint")), BSMenuDraw::Body(18.f, Dim));
+	if (!Catalog.Version.IsEmpty()) { C.Text(X + ColW, 1052.f, Catalog.Version, BSMenuDraw::Body(18.f, Dim).Aligned(EBSMenuAlign::Right)); }
 	const float Room = FMath::Max(ContentHeight - 800.f, 0.f);
 	if (Room > 0.f)
 	{

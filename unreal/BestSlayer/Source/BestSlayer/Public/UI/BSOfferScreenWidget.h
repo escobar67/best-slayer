@@ -13,7 +13,7 @@ DECLARE_MULTICAST_DELEGATE_TwoParams(FBSOnOfferCardsNeeded, EBSOfferKind /*Kind*
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBSOnOfferOpenChanged, bool, bOpen);
 
 /**
- * Écran des cartes d'amélioration (GDD Écran d'amélioration ; maquette levelup v3) : titre « NIVEAU 2 ! », trois
+ * Écran des cartes d'amélioration (GDD Écran d'amélioration ; maquette levelup v3) : titre « Niveau 2 ! », trois
  * cartes au cadre de leur famille de rareté (fer, argent violet, or ; lumière qui tourne autour d'un Unique),
  * emblème peint, effets en clair, valeurs avant et après, transformation, « ×2 → ×3 », « Nouveau » si le Foyer vient de l'ouvrir. Choix à la souris, aux touches 1/2/3, aux flèches ou à la
  * manette ; relance (R, Y, clic) ; verrou anti-clic (progression.json > offer_lock_*). Dessin : BSRunOfferBoard, sans .uasset.

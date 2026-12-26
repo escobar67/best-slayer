@@ -145,7 +145,7 @@ namespace BSTutorialTestUtil
 		return {Label(Catalog().T(TEXT("tuto.station.wardrobe")), 300.f, 470.f, false, 11.f, FBSMenuColor{0.4f, 0.8f, 1.f, 1.f}),
 			Label(Catalog().T(TEXT("tuto.station.rift")), 640.f, 420.f, false, 7.f, FBSMenuColor::Hex(0xA45CFF)),
 			Label(Catalog().T(TEXT("tuto.station.cards")), 1330.f, 430.f, true, 1.8f, BSMenuTint::Gold),
-			Label(BS_SAMPLE("MANNEQUIN", "DUMMY"), 960.f, 350.f, false, 5.f, BSMenuTint::Steel, BS_SAMPLE("42  ·  Finisher  ·  118 dégâts/s", "42  ·  Finisher  ·  118 damage/s"))};
+			Label(BS_SAMPLE("Mannequin", "Dummy"), 960.f, 350.f, false, 5.f, BSMenuTint::Steel, BS_SAMPLE("42  ·  Finisher  ·  118 dégâts/s", "42  ·  Finisher  ·  118 damage/s"))};
 	}
 }
 

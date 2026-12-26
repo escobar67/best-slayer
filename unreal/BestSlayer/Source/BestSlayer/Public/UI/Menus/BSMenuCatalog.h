@@ -47,6 +47,8 @@ struct FBSMenuHero
 	FBSMenuColor Color;
 	/** Illustration en pied (assets/ui) : zone de l'image en fractions, fond de studio du peintre, visage. */
 	FString Art;
+	/** Le même, détouré et à mi-corps (Data/heros, cut_heroes.py) : à poser sur un tissu ou une plaque. */
+	FString Cut;
 	FBSMenuRect ArtUv;
 	/** Zones de l'image à fondre dans le fond : débris des voisins de la planche. */
 	TArray<FBSMenuRect> HideUv;

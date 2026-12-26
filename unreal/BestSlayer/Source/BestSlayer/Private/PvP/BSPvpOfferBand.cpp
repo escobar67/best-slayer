@@ -247,7 +247,8 @@ void FBSPvpOfferBand::DrawCard(IBSPvpCanvas& C, const FBSPvpPalette& Pal, int32 
 	C.Rect(FBSMenuRect{R.X + 10.f, R.Y, R.W - 20.f, 4.f}, Rarity);
 	const FString Id = BSRunOfferBoard::RarityId(Card.Rarity);
 	const FString Word = BSMenuFormat::Upper(BSMenuRarity::Name(Id));
-	C.Text(R.X + PadPx, R.Y + 12.f, Word, Tech, SmallPx, Rarity);
+	// Le mot s'éclaircit pour se lire sur la plaque ; le filet et les crans gardent la vraie teinte
+	C.Text(R.X + PadPx, R.Y + 12.f, Word, Tech, SmallPx, BSPvpDraw::Mix(Rarity, Pal.Ink, 0.42f).WithA(FMath::Lerp(0.92f, 1.f, Up)));
 	const int32 Rank = BSOfferMath::RarityRank(Card.Rarity) + 1;
 	for (int32 I = 0; I < 6; ++I)
 	{

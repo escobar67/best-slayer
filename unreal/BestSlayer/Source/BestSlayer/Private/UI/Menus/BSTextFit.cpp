@@ -242,6 +242,24 @@ int32 FBSTextFit::Solve()
 		Lay(L, L.Most);
 		Now.Add(BoxOf(L, L.Most));
 	}
+	// Une matière est posée en plusieurs morceaux (coins, bords, milieu) : pour les textes, c'est une seule plaque
+	TArray<FBSMenuRect> Shapes;
+	for (int32 I = 0; I < Commands.Num();)
+	{
+		FBSMenuRect Whole = Commands[I].R;
+		int32 End = I + 1;
+		if (Commands[I].Kind == EKind::Image && Commands[I].Name.Contains(TEXT("/Data/matieres/")))
+		{
+			for (; End < Commands.Num() && Commands[End].Kind == EKind::Image && Commands[End].Name == Commands[I].Name && Touch(Commands[End].R, Whole, 1.f); ++End)
+			{
+				const FBSMenuRect& Piece = Commands[End].R;
+				const float X0 = FMath::Min(Whole.X, Piece.X);
+				const float Y0 = FMath::Min(Whole.Y, Piece.Y);
+				Whole = FBSMenuRect{X0, Y0, FMath::Max(Whole.Right(), Piece.Right()) - X0, FMath::Max(Whole.Bottom(), Piece.Bottom()) - Y0};
+			}
+		}
+		for (; I < End; ++I) { Shapes.Add(Whole); }
+	}
 	const auto Quiet = [this](const FLine& L) { return L.bCovered || L.Style.Color.A < Ghost; };
 	// 1. Chaque texte contre les formes : rester dans son cadre, ne rien toucher de nouveau
 	for (int32 I = 0; I < Lines.Num(); ++I)
@@ -254,24 +272,25 @@ int32 FBSTextFit::Solve()
 		for (int32 J = 0; J < Commands.Num(); ++J)
 		{
 			const FCommand& C = Commands[J];
+			const FBSMenuRect& Form = Shapes[J];
 			if (C.Text >= 0 || C.Kind == EKind::Glow) { continue; }
 			const bool bPlate = C.Kind == EKind::Box || C.Kind == EKind::Gradient || C.Kind == EKind::Image;
 			if (J > At[I])
 			{
 				// Une fenêtre opaque posée par-dessus : ce texte est au second plan
-				if (C.Kind == EKind::Box && C.Color.A > 0.6f && Inside(Home, C.R, 0.f)) { L.bCovered = true; break; }
+				if (C.Kind == EKind::Box && C.Color.A > 0.6f && Inside(Home, Form, 0.f)) { L.bCovered = true; break; }
 			}
-			else if (bPlate && C.R.H >= Home.H * 0.9f && C.R.H >= 20.f && Inside(Home, C.R, 1.f))
+			else if (bPlate && Form.H >= Home.H * 0.9f && Form.H >= 20.f && Inside(Home, Form, 1.f))
 			{
-				if (C.R.W * C.R.H < Frame.W * Frame.H) { Frame = C.R; }
+				if (Form.W * Form.H < Frame.W * Frame.H) { Frame = Form; }
 				continue;
 			}
 			// À cheval sur le bord d'une plaque : la mise en page a poussé ce texte dehors
-			bAstride = bAstride || (J < At[I] && bPlate && C.Color.A >= 0.1f && C.R.H >= 20.f && C.R.W >= 40.f && Touch(Home, C.R, -2.f));
-			if (C.Color.A < 0.1f || Touch(Home, C.R, 0.f)) { continue; }
+			bAstride = bAstride || (J < At[I] && bPlate && C.Color.A >= 0.1f && Form.H >= 20.f && Form.W >= 40.f && Touch(Home, Form, -2.f));
+			if (C.Color.A < 0.1f || Touch(Home, Form, 0.f)) { continue; }
 			// Un mot agrandi garde 8 px avec son voisin de gauche ou de droite (curseur, icône), s'il les avait
-			const FBSMenuRect Wide{C.R.X - 8.f, C.R.Y, C.R.W + 16.f, C.R.H};
-			const FBSMenuRect& Wall = Touch(Home, Wide, 0.f) ? C.R : Wide;
+			const FBSMenuRect Wide{Form.X - 8.f, Form.Y, Form.W + 16.f, Form.H};
+			const FBSMenuRect& Wall = Touch(Home, Wide, 0.f) ? Form : Wide;
 			if (Touch(Now[I], Wall, 0.f)) { Walls.Add(Wall); }
 		}
 		if (Quiet(L)) { continue; }
@@ -316,6 +335,7 @@ int32 FBSTextFit::Solve()
 		}
 	}
 	// 3. Une même colonne ou une même rangée garde une même taille : la plus petite retenue
+	const auto Figure = [](const FLine& L) { return L.MaxLines <= 0 && !L.Text.IsEmpty() && (*L.Text)[0] >= '0' && (*L.Text)[0] <= '9'; };
 	for (bool bMoved = true; bMoved;)
 	{
 		bMoved = false;
@@ -326,9 +346,12 @@ int32 FBSTextFit::Solve()
 			{
 				const FLine& A = Lines[I];
 				const FLine& B = Lines[J];
+				// Un tableau de chiffres : toutes ses cases à la même taille, la meilleure valeur en gras comprise
+				const bool bFigures = I != J && !Quiet(B) && Figure(A) && Figure(B) && FMath::Abs(A.Style.Px - B.Style.Px) < 0.1f
+					&& A.Style.Align == EBSMenuAlign::Right && B.Style.Align == EBSMenuAlign::Right && (FMath::Abs(A.X - B.X) < 2.f || FMath::Abs(A.Y - B.Y) < 1.f);
 				const bool bKin = I != J && !Quiet(B) && A.Style.Font == B.Style.Font && FMath::Abs(A.Style.Px - B.Style.Px) < 0.1f
 					&& A.Style.Align == B.Style.Align && (FMath::Abs(A.X - B.X) < 2.f || (A.Style.Align != EBSMenuAlign::Right && FMath::Abs(A.Y - B.Y) < 1.f));
-				if (bKin && B.K < A.K - 0.001f && A.K > 1.f)
+				if ((bKin || bFigures) && B.K < A.K - 0.001f && A.K > 1.f)
 				{
 					Lay(Lines[I], FMath::Max(B.K, 1.f));
 					bMoved = true;

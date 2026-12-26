@@ -28,9 +28,6 @@ msgstr "Arena cleared"
 msgid "Invincible"
 msgstr "Invincible"
 
-msgid "TOUCHÉ  ·  sors de la zone rouge avant l'impact"
-msgstr "HIT  ·  get out of the red zone before impact"
-
 msgid "Tutoriel · %s   %d / %d"
 msgstr "Tutorial · %s   %d / %d"
 
@@ -48,12 +45,6 @@ msgstr "Your next cards will wait for you. Set a key for saved cards in the opti
 
 msgid "Tes prochaines cartes t'attendront ici. [%s] les ouvre quand tu veux, même en plein combat."
 msgstr "Your next cards will wait here. Press [%s] to open them anytime, even mid-fight."
-
-msgid "Chaque niveau gagné met 3 cartes en réserve, mais aucune touche ne les ouvre. Le cadre et les losanges donnent la rareté."
-msgstr "Each level-up saves 3 cards for later, but no key is set to open them. The frame and diamonds show rarity."
-
-msgid "Chaque niveau gagné met 3 cartes en réserve. Appuie sur [%s] quand tu veux : tu en gardes une. Le cadre et les losanges donnent la rareté."
-msgstr "Each level-up saves 3 cards for later. Press [%s] anytime and keep one. The frame and diamonds show rarity."
 
 msgid "FRAPPE AU REBOND  ·  un seul [%s], juste après l'impact : ton arme chauffe"
 msgstr "REBOUND STRIKE  ·  press [%s] once, right after impact, to heat up your weapon"
@@ -85,9 +76,6 @@ msgstr "Switching heroes restarts the checklist."
 msgid "Actuel"
 msgstr "Current"
 
-msgid "MANNEQUIN"
-msgstr "DUMMY"
-
 msgid "%d dégâts/s"
 msgstr "%d DPS"
 
@@ -96,3 +84,15 @@ msgstr "Lock on to a target"
 
 msgid "%s : vaincu"
 msgstr "%s defeated"
+
+msgid "Chaque niveau gagné met 3 cartes en réserve, mais aucune touche ne les ouvre. Le cadre et les segments donnent la rareté."
+msgstr "Each level you gain stores 3 cards, but no key is set to open them. The frame and segments show rarity."
+
+msgid "Chaque niveau gagné met 3 cartes en réserve. Appuie sur [%s] quand tu veux : tu en gardes une. Le cadre et les segments donnent la rareté."
+msgstr "Each level you gain stores 3 cards. Press [%s] whenever you want: you keep one. The frame and segments show rarity."
+
+msgid "Mannequin"
+msgstr "Dummy"
+
+msgid "Touché  ·  sors de la zone rouge avant l'impact"
+msgstr "Hit  ·  leave the red zone before impact"

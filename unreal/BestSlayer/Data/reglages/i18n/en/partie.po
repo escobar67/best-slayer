@@ -178,9 +178,6 @@ msgstr "“Sold out.”"
 msgid "Vendu"
 msgstr "Sold"
 
-msgid "il manque %d"
-msgstr "need %d more"
-
 msgid "Temps"
 msgstr "Time"
 
@@ -376,14 +373,8 @@ msgstr "EXPOSED! ATTACK"
 msgid "PROTÉGÉE · DÉGÂTS ×%s"
 msgstr "SHIELDED · DAMAGE ×%s"
 
-msgid "Il manque %d or"
-msgstr "Need %d more gold"
-
 msgid "« Prends ton temps, la vague t'attend. »"
 msgstr "“Take your time. The wave can wait.”"
-
-msgid "Ta bourse : %d or"
-msgstr "Your gold: %d"
 
 msgid "Reprendre"
 msgstr "Resume"
@@ -764,7 +755,7 @@ msgid "Presque aucune pause entre les vagues ; ennemis 15 % moins solides."
 msgstr "Almost no break between waves; enemies have 15% less health."
 
 msgid "Poids lourds"
-msgstr "Heavyweights"
+msgstr "Heavies"
 
 msgid "Deux fois moins d'ennemis, presque deux fois plus coriaces."
 msgstr "Half as many enemies, almost twice as tanky."
@@ -892,3 +883,24 @@ msgstr "resume"
 
 msgid "rejouer"
 msgstr "play again"
+
+msgid "%s or"
+msgstr "%s gold"
+
+msgid "il manque %s"
+msgstr "need %s more"
+
+msgid "Il manque %s or"
+msgstr "Need %s more gold"
+
+msgid "Ta bourse : %s or"
+msgstr "Your gold: %s"
+
+msgid "Récompense du boss !"
+msgstr "Boss reward!"
+
+msgid "Niveau %d !"
+msgstr "Level %d!"
+
+msgid "or dans ta bourse"
+msgstr "gold in your purse"

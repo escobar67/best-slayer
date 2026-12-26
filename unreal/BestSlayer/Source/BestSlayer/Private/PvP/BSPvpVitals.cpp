@@ -253,7 +253,7 @@ void FBSPvpVitals::DrawForgeSign(IBSPvpCanvas& C) const
 	const FBSRunHudGaugeLayout L;
 	const FBSMenuRect R{(L.Left - 10.f + (Frame.Offers > 0 ? 262.f : 0.f)) * K, ViewH - (ViewH - L.BarTop + 60.f) * K, Sw + Kw + 46.f * K, 38.f * K};
 	C.Rect(R, FBSMenuColor{0.027f, 0.035f, 0.051f, 0.82f * A});
-	C.Rect(FBSMenuRect{R.X, R.Y, 3.f, R.H}, Steel.WithA(A));
+	C.RectH(FBSMenuRect{R.X, R.Bottom() - 2.f, R.W, 2.f}, Steel.WithA(A), Steel.WithA(0.f));
 	C.Text(R.X + 16.f * K, R.Y + 5.f * K, Said, Tech, 21.f * K, Cfg.Pal.Ink.WithA(A));
 	const FBSMenuRect Cap{R.X + 28.f * K + Sw, R.Y + (R.H - BSPvpDraw::KeycapHeight(18.f * K)) * 0.5f, Kw, BSPvpDraw::KeycapHeight(18.f * K)};
 	BSPvpDraw::Keycap(C, Cap.X, Cap.Y, Frame.ForgeKey, 18.f * K, Cfg.Pal, A);

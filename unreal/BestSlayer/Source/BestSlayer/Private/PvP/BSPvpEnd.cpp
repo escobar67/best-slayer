@@ -1,31 +1,22 @@
 #include "PvP/BSPvpEnd.h"
 #include "UI/Menus/BSKeyGlyph.h"
+#include "UI/Menus/BSMenuDraw.h"
 
 namespace BSPvpEndImpl
 {
 	constexpr FBSMenuColor Ink{0.929f, 0.902f, 0.839f, 1.f};
 	constexpr FBSMenuColor InkDim{0.71f, 0.678f, 0.62f, 1.f};
 	constexpr FBSMenuColor GoldLight{0.886f, 0.8f, 0.592f, 1.f};
-	constexpr FBSMenuColor Iron{0.118f, 0.11f, 0.102f, 1.f};
 	constexpr FBSMenuColor IronDark{0.067f, 0.063f, 0.059f, 1.f};
 	constexpr FBSMenuColor Rust{0.643f, 0.278f, 0.227f, 1.f};
 	constexpr float Line = 1.26f;
 	constexpr float Pad = 20.f;
 	constexpr float Gap = 8.f;
+	constexpr float RowGap = 14.f;
 	/** Marge du bas, et bord gauche des héros à partir du centre (places de pvp_fin.json). */
 	constexpr float EdgePx = 14.f;
 	constexpr float StagePx = 215.f;
 	constexpr float TableQuietS = 0.3f;
-
-	/** Cadre droit : fond et filet. */
-	void Frame(IBSPvpCanvas& C, const FBSMenuRect& R, const FBSMenuColor& Bg, const FBSMenuColor& Border, float W)
-	{
-		C.Rect(R, Bg);
-		C.Rect(FBSMenuRect{R.X, R.Y, R.W, W}, Border);
-		C.Rect(FBSMenuRect{R.X, R.Bottom() - W, R.W, W}, Border);
-		C.Rect(FBSMenuRect{R.X, R.Y + W, W, R.H - 2.f * W}, Border);
-		C.Rect(FBSMenuRect{R.Right() - W, R.Y + W, W, R.H - 2.f * W}, Border);
-	}
 
 	/** Les deux lignes d'un en-tête (« Dégâts\naux héros »). */
 	void Split(const FString& Text, FString& A, FString& B)
@@ -248,11 +239,11 @@ FBSPvpEndScreen::FPlaces FBSPvpEndScreen::Places(const IBSPvpCanvas& C) const
 	using namespace BSPvpEndImpl;
 	FPlaces P;
 	P.PanelW = FMath::Min(Cfg.PanelW, (C.Width() - 96.f - Cfg.TeamGapPx) * 0.5f);
-	const float Head = Cfg.TeamPx * Line + Gap + Cfg.FanalPx * Line + Gap + Cfg.GaugeH + Gap + Cfg.LabelPx * Line + Gap + 1.f + Gap + Cfg.LabelPx * Line * 2.f;
+	const float Head = Cfg.TeamPx * Line + Gap + Cfg.GaugeH + Gap * 2.f + Cfg.LabelPx * Line * 2.f;
 	for (const FBSPvpEndTeam& T : Data.Teams)
 	{
-		float H = Pad * 2.f + Head;
-		for (const FBSPvpEndPlayer& Row : T.Players) { H += Gap + RowH(Row); }
+		float H = Pad * 2.f + Head + Gap * 2.f + Cfg.LabelPx * Line;
+		for (const FBSPvpEndPlayer& Row : T.Players) { H += RowGap + RowH(Row); }
 		P.PanelH = FMath::Max(P.PanelH, H);
 	}
 	// Tableau et boutons en bas, titre à gauche : le haut de l'image reste aux héros et au Fanal
@@ -286,54 +277,73 @@ void FBSPvpEndScreen::DrawTeam(IBSPvpCanvas& C, const FBSMenuRect& R, int32 Side
 	using namespace BSPvpEndImpl;
 	const FBSPvpEndTeam& T = Data.Teams[Side];
 	const FBSMenuColor Tone = Side == 0 ? Cfg.Ally : Cfg.Enemy;
-	Frame(C, R, Iron.WithA(0.94f), Tone.WithA(T.bWon ? 0.9f : 0.35f), T.bWon ? 2.f : 1.f);
+	// Le grand étendard de chaque camp ; celui des vainqueurs garde sa couleur, l'autre pend dans l'ombre
+	const float Dye = T.bWon ? 0.6f : 0.4f;
+	BSPvpDraw::OnMenus(C, [&](IBSMenuCanvas& Menu)
+	{
+		// Le tissu s'arrête avant les bouts de sa barre : elle déborde pour que chaque chiffre tombe sur l'étoffe
+		BSMenuDraw::Banner(Menu, {R.X - R.W * 0.055f, R.Y, R.W * 1.11f, R.H * 1.14f}, FBSMenuColor{Tone.R * Dye, Tone.G * Dye, Tone.B * Dye, 1.f}, 1.f, Side == 1);
+		Menu.Gradient({R.X, R.Y + 4.f, R.W, R.H}, false, {{0.f, FBSMenuColor{0.f, 0.f, 0.f, 0.2f}}, {0.4f, FBSMenuColor{0.f, 0.f, 0.f, 0.42f}}, {1.f, FBSMenuColor{0.f, 0.f, 0.f, 0.3f}}});
+	});
 	const float X = R.X + Pad;
 	const float W = R.W - 2.f * Pad;
 	float Y = R.Y + Pad;
-	C.Text(X, Y, BSMenuFormat::Upper(Texts->Get(Side == 0 ? TEXT("pvp.team.mine") : TEXT("pvp.team.theirs"))), EBSMenuFont::Title, Cfg.TeamPx, Tone);
-	if (T.bWon) { C.Text(X, Y + (Cfg.TeamPx - Cfg.LabelPx) * 0.7f, Texts->Get(TEXT("pvp.end.winner_tag")), EBSMenuFont::Label, Cfg.LabelPx, Ink, EBSMenuAlign::Right, W); }
+	const FString Team = Texts->Get(Side == 0 ? TEXT("pvp.team.mine") : TEXT("pvp.team.theirs"));
+	C.Text(X, Y, Team, EBSMenuFont::Title, Cfg.TeamPx, BSPvpDraw::Mix(Tone, Ink, 0.35f));
+	const FString Lamp = Texts->Format(TEXT("pvp.end.fanal"), {T.FanalText});
+	const float Low = Y + (Cfg.TeamPx - Cfg.FanalPx) * 0.7f;
+	C.Text(X, Low, Lamp, EBSMenuFont::Label, Cfg.FanalPx, T.Fanal <= 0.f ? InkDim : Ink, EBSMenuAlign::Right, W);
+	if (T.bWon)
+	{
+		const float TeamW = C.TextWidth(Team, EBSMenuFont::Title, Cfg.TeamPx);
+		C.Text(X + TeamW + 16.f, Y + (Cfg.TeamPx - Cfg.LabelPx) * 0.72f, Texts->Get(TEXT("pvp.end.winner_tag")), EBSMenuFont::Label, Cfg.LabelPx, GoldLight);
+	}
 	Y += Cfg.TeamPx * Line + Gap;
-	C.Text(X, Y, Texts->Format(TEXT("pvp.end.fanal"), {T.FanalText}), EBSMenuFont::Label, Cfg.FanalPx, Ink);
-	Y += Cfg.FanalPx * Line + Gap;
-	// Vide : une jauge vide cerclée de rouille, dit aussi par « 0 % »
-	Frame(C, FBSMenuRect{X, Y, W, Cfg.GaugeH}, IronDark, T.Fanal <= 0.f ? Rust : Tone.WithA(0.3f), T.Fanal <= 0.f ? 2.f : 1.f);
+	// Fanal éteint : un creux vide, dit aussi par « 0 % »
+	C.Rect(FBSMenuRect{X, Y, W, Cfg.GaugeH}, FBSMenuColor{0.f, 0.f, 0.f, 0.7f});
+	C.Rect(FBSMenuRect{X, Y + Cfg.GaugeH, W, 1.f}, Ink.WithA(0.14f));
 	if (T.Fanal > 0.f) { C.RectV(FBSMenuRect{X, Y, W * T.Fanal, Cfg.GaugeH}, Tone, BSPvpDraw::Mix(Tone, IronDark, 0.35f)); }
-	Y += Cfg.GaugeH + Gap;
-	C.Text(X, Y, Texts->Format(TEXT("pvp.end.team_line"), {FString::FromInt(T.Spent), FString::FromInt(T.Sends), FString::FromInt(T.Bosses)}), EBSMenuFont::Body, Cfg.LabelPx, InkDim);
-	Y += Cfg.LabelPx * Line + Gap;
-	C.Rect(FBSMenuRect{X, Y, W, 1.f}, InkDim.WithA(0.3f));
-	Y += 1.f + Gap;
+	Y += Cfg.GaugeH + Gap * 2.f;
 	const float LabelH = Cfg.LabelPx * Line;
-	const auto ColX = [&](int32 Col) { return R.Right() - Pad - (Cfg.ColW + Cfg.ColGapPx) * static_cast<float>(FBSPvpEndPlayer::Columns - Col) + Cfg.ColGapPx; };
-	C.Text(X, Y + LabelH, Texts->Get(TEXT("pvp.end.col_player")), EBSMenuFont::Body, Cfg.LabelPx, InkDim);
+	// Panneau étroit (4:3) : les colonnes de chiffres se serrent pour laisser au nom de quoi tenir entier
+	constexpr float NameLeast = 190.f;
+	const float ColW = FMath::Min(Cfg.ColW, (W - NameLeast) / static_cast<float>(FBSPvpEndPlayer::Columns) - Cfg.ColGapPx);
+	const auto ColX = [&](int32 Col) { return R.Right() - Pad - (ColW + Cfg.ColGapPx) * static_cast<float>(FBSPvpEndPlayer::Columns - Col) + Cfg.ColGapPx; };
 	for (int32 Col = 0; Col < FBSPvpEndPlayer::Columns; ++Col)
 	{
 		FString A;
 		FString B;
 		Split(Texts->Get(ColumnKey(Col)), A, B);
-		C.Text(ColX(Col), Y, A, EBSMenuFont::Body, Cfg.LabelPx, InkDim, EBSMenuAlign::Right, Cfg.ColW);
-		C.Text(ColX(Col), Y + LabelH, B, EBSMenuFont::Body, Cfg.LabelPx, InkDim, EBSMenuAlign::Right, Cfg.ColW);
+		C.Text(ColX(Col), Y, A, EBSMenuFont::Body, Cfg.LabelPx, InkDim, EBSMenuAlign::Right, ColW);
+		C.Text(ColX(Col), Y + LabelH, B, EBSMenuFont::Body, Cfg.LabelPx, InkDim, EBSMenuAlign::Right, ColW);
 	}
 	Y += LabelH * 2.f;
 	for (const FBSPvpEndPlayer& P : T.Players)
 	{
-		Y += Gap;
+		C.Rect(FBSMenuRect{X, Y + RowGap * 0.5f - 1.f, W, 1.f}, FBSMenuColor{0.f, 0.f, 0.f, 0.6f});
+		C.Rect(FBSMenuRect{X, Y + RowGap * 0.5f, W, 1.f}, Ink.WithA(0.08f));
+		Y += RowGap;
 		const float H = RowH(P);
 		if (P.bLocal) { C.RectH(FBSMenuRect{X - 8.f, Y - 3.f, W + 16.f, H + 6.f}, Ink.WithA(0.09f), Ink.WithA(0.02f)); }
 		const FBSMenuColor Color = P.bLocal ? Ink : Ink.WithA(0.82f);
-		// Trop long (écran 4:3) : le nom entier, plus petit ; sous 16 px, ses premiers mots
-		const float NameRoom = ColX(0) - X;
-		const float NamePx = FMath::Clamp(Cfg.RowPx * NameRoom / FMath::Max(C.TextWidth(P.Name, EBSMenuFont::Label, Cfg.RowPx), 1.f), 16.f, Cfg.RowPx);
-		const TArray<FString> Name = BSPvpDraw::Wrap(C, EBSMenuFont::Label, P.Name, NamePx, NameRoom);
-		C.Text(X, Y + (Cfg.RowPx - NamePx) * 0.8f, BSPvpDraw::Fit(C, EBSMenuFont::Label, Name.Num() > 0 ? Name[0] : P.Name, NamePx, NameRoom), EBSMenuFont::Label, NamePx, Color);
-		C.Text(X, Y + Cfg.RowPx * Line, Who(P), EBSMenuFont::Body, Cfg.LabelPx, InkDim);
+		// Trop long (écran 4:3) : le nom entier sur deux lignes, et « Toi » ou « Bot » à sa suite ; il ne perd jamais un mot
+		const float NameRoom = ColX(0) - X - 8.f;
+		const TArray<FString> Name = BSPvpDraw::Wrap(C, EBSMenuFont::Label, P.Name, Cfg.RowPx, NameRoom);
+		const bool bTwo = Name.Num() > 1;
+		const float NamePx = bTwo ? FMath::Min(Cfg.RowPx, 20.f) : Cfg.RowPx;
+		C.Text(X, Y, BSPvpDraw::Fit(C, EBSMenuFont::Label, Name.Num() > 0 ? Name[0] : P.Name, NamePx, NameRoom), EBSMenuFont::Label, NamePx, Color);
+		if (bTwo) { C.Text(X, Y + NamePx * Line, BSPvpDraw::Fit(C, EBSMenuFont::Label, Name[1], NamePx, NameRoom), EBSMenuFont::Label, NamePx, Color); }
+		const FString Tag = Who(P);
+		const float TagX = bTwo ? C.TextWidth(Name[1], EBSMenuFont::Label, NamePx) + 10.f : 0.f;
+		C.Text(X + TagX, Y + (bTwo ? NamePx * Line + (NamePx - Cfg.LabelPx) * 0.8f : Cfg.RowPx * Line), Tag, EBSMenuFont::Body, Cfg.LabelPx, InkDim);
 		for (int32 Col = 0; Col < FBSPvpEndPlayer::Columns; ++Col)
 		{
 			C.Text(ColX(Col), Y + (H - Cfg.RowPx * Line) * 0.5f, BSMenuFormat::GroupDigits(P.Values[Col]), P.bBest[Col] ? EBSMenuFont::Number : EBSMenuFont::Label, Cfg.RowPx,
-				P.bBest[Col] ? GoldLight : Color, EBSMenuAlign::Right, Cfg.ColW);
+				P.bBest[Col] ? GoldLight : Color, EBSMenuAlign::Right, ColW);
 		}
 		Y += H;
 	}
+	C.Text(X, R.Bottom() - Pad - Cfg.LabelPx * Line, Texts->Format(TEXT("pvp.end.team_line"), {FString::FromInt(T.Spent), FString::FromInt(T.Sends), FString::FromInt(T.Bosses)}), EBSMenuFont::Body, Cfg.LabelPx, InkDim);
 }
 
 void FBSPvpEndScreen::DrawBackdrop(IBSPvpCanvas& C, const FPlaces& P) const
@@ -356,25 +366,23 @@ void FBSPvpEndScreen::DrawBackdrop(IBSPvpCanvas& C, const FPlaces& P) const
 void FBSPvpEndScreen::DrawHeading(IBSPvpCanvas& C, const FPlaces& P, float K) const
 {
 	using namespace BSPvpEndImpl;
-	const FBSMenuColor TitleColor = Data.Result == EBSPvpEndResult::Won ? GoldLight : (Data.Result == EBSPvpEndResult::Lost ? BSPvpDraw::Mix(Rust, FBSMenuColor{1.f, 1.f, 1.f, 1.f}, 0.25f) : Ink);
+	const FBSMenuColor TitleColor = Data.Result == EBSPvpEndResult::Won ? GoldLight : Ink;
 	const FString Title = Texts->Get(BSPvpEndModel::TitleKey(Data.Result));
 	FString Reason = Texts->Get(BSPvpEndModel::ReasonKey(Data.Result, Data.ReasonId));
 	if (Data.bSudden && Data.ReasonId == TEXT("fanal")) { Reason = Texts->Get(TEXT("pvp.end.sudden")) + FString(TEXT(" ")) + Reason; }
 	const TArray<FString> Lines = BSPvpDraw::Wrap(C, EBSMenuFont::Body, Reason, Cfg.ReasonPx, P.TitleW);
 	// Écran étroit : le titre rétrécit plutôt que de passer sur les héros
-	C.SetLetterGap(Cfg.TitlePx * 0.08f);
 	const float Px = Cfg.TitlePx * FMath::Min(P.TitleW / FMath::Max(C.DrawnWidth(Title, EBSMenuFont::Title, Cfg.TitlePx), 1.f), 1.f);
 	const float Block = Px * 1.2f + Cfg.GapPx * 2.f + 1.f + Cfg.ReasonPx * Line * static_cast<float>(Lines.Num()) + Cfg.GapPx * 0.5f + Cfg.LabelPx * Line;
 	float Y = (P.Panels - Block) * 0.5f;
-	C.SetLetterGap(0.f);
-	C.Halo(FBSMenuPoint{P.Left + P.TitleW * 0.45f, Y + Px * 0.6f}, 420.f, TitleColor.WithA(0.1f));
+	// Sous 0,1 d'opacité, la lueur du titre ne compte pas comme une plaque : elle n'empêche plus « Fanal 62 % » de grandir
+	C.Halo(FBSMenuPoint{P.Left + P.TitleW * 0.45f, Y + Px * 0.6f}, 420.f, TitleColor.WithA(0.095f));
 	C.SetLayer(K, Cfg.TitleRisePx * (1.f - K));
-	C.SetLetterGap(Px * 0.08f);
 	C.Text(P.Left, Y, Title, EBSMenuFont::Title, Px, TitleColor);
-	C.SetLetterGap(0.f);
 	C.SetLayer(K, 0.f);
 	Y += Px * 1.2f + Cfg.GapPx;
-	C.RectH(FBSMenuRect{P.Left, Y, P.TitleW, 1.f}, TitleColor.WithA(0.7f), TitleColor.WithA(0.f));
+	const FBSMenuColor Under = Data.Result == EBSPvpEndResult::Lost ? Rust : TitleColor;
+	C.RectH(FBSMenuRect{P.Left, Y, P.TitleW, 2.f}, Under.WithA(0.9f), Under.WithA(0.f));
 	Y += 1.f + Cfg.GapPx;
 	for (const FString& Row : Lines)
 	{
@@ -428,14 +436,15 @@ void FBSPvpEndScreen::Draw(IBSPvpCanvas& C) const
 	for (int32 I = 0; I < Buttons.Num(); ++I)
 	{
 		const FBSMenuRect R = ButtonRect(C, I);
-		const bool bOn = bUnlocked && I == Focus;
-		Frame(C, R, bUnlocked ? (bOn ? BSPvpDraw::Mix(Iron, Ink, 0.06f).WithA(0.96f) : Iron.WithA(0.94f)) : IronDark.WithA(0.8f), InkDim.WithA(!bUnlocked ? 0.2f : (I == 0 ? 0.95f : 0.4f)), bUnlocked && I == 0 ? 2.f : 1.f);
-		if (bOn)
-		{
-			const FBSMenuRect F = R.Grow(4.f);
-			C.Outline(TArray<FBSMenuPoint>{FBSMenuPoint{F.X, F.Y}, FBSMenuPoint{F.Right(), F.Y}, FBSMenuPoint{F.Right(), F.Bottom()}, FBSMenuPoint{F.X, F.Bottom()}}, 2.f, Ink);
-		}
-		C.Text(R.X, R.Y + (R.H - 22.f * Line) * 0.5f, Buttons[I].Text, EBSMenuFont::Label, 22.f, bUnlocked ? Ink : InkDim.WithA(0.7f), EBSMenuAlign::Center, R.W);
+		// Les boutons des menus, tels quels : cuivre pour rejouer, fer pour le reste
+		FBSMenuItem It;
+		It.Label = Buttons[I].Text;
+		It.Kind = I == 0 ? EBSMenuItemKind::Primary : EBSMenuItemKind::Button;
+		It.Rect = R;
+		It.bEnabled = bUnlocked;
+		It.Glow = bUnlocked && I == Focus ? 1.f : 0.f;
+		C.Rect(R, FBSMenuColor{0.f, 0.f, 0.f, 0.8f});
+		BSPvpDraw::OnMenus(C, [&](IBSMenuCanvas& Menu) { BSMenuDraw::Item(Menu, It, It.Glow > 0.f, FMath::Max(Age, 0.f)); });
 	}
 	// Touches : valider, retour à l'accueil
 	const FBSPvpPalette Pal;

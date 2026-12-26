@@ -1217,7 +1217,7 @@ namespace BSPvpHudViewImpl
 		{
 			const FString Over = H.TrF(TEXT("pvp.hud.over"), {{TEXT("n"), FString::FromInt(S.Notches.Over)}});
 			const float X = bMine ? Shape.Right() + 10.f : Shape.X - 10.f - C.TextWidth(Over, Num, D.Value);
-			C.Text(X, R.Y - 4.f, Over, Num, D.Value, BSPvpDraw::Mix(bMine ? Pal.Alert : TeamColor, Pal.Ink, 0.15f + 0.25f * Wave(H.TimeS, H.Cfg.Gauge.OverPulseHz)));
+			C.Text(X, R.Y - 4.f, Over, Num, D.Value, BSPvpDraw::Mix(bMine ? Pal.Alert : TeamColor, Pal.Ink, 0.34f + 0.2f * Wave(H.TimeS, H.Cfg.Gauge.OverPulseHz)));
 		}
 		C.Text(R.X, R.Y - 4.f, PercentText(H, BSPvpHudImpl::Percent(S.Ratio)), Num, D.Value, Pal.Ink, bMine ? EBSMenuAlign::Right : EBSMenuAlign::Left, R.W);
 	}
@@ -1336,7 +1336,7 @@ namespace BSPvpHudViewImpl
 			C.Outline(TArray<FBSMenuPoint>{FBSMenuPoint{F.X, F.Y}, FBSMenuPoint{F.Right(), F.Y}, FBSMenuPoint{F.Right(), F.Bottom()}, FBSMenuPoint{F.X, F.Bottom()}}, 2.f, H.Ally.WithA(0.9f));
 		}
 		const float Kw = BSPvpDraw::KeycapWidth(C, H.MenuKey, K.KeyPx * Z);
-		BSPvpDraw::Keycap(C, R.X + (R.W - Kw) * 0.5f, R.Bottom() + 17.f * Z, H.MenuKey, K.KeyPx * Z, Pal, H.bAffordable ? 1.f : 0.55f, H.bAffordable ? &H.Ally : nullptr);
+		BSPvpDraw::Keycap(C, R.X + (R.W - Kw) * 0.5f, R.Bottom() + 17.f * Z, H.MenuKey, K.KeyPx * Z, Pal, H.bAffordable ? 1.f : 0.8f, H.bAffordable ? &H.Ally : nullptr);
 		const float Ax = R.Right() + 14.f * Z;
 		const float Ay = R.Y + R.H * 0.5f - K.AmountPx * Z * 0.66f;
 		const FString Held = FString::FromInt(FMath::TruncToInt(H.Rancune));
@@ -1432,7 +1432,6 @@ namespace BSPvpHudViewImpl
 		if (Z.Name == TEXT("guide"))
 		{
 			BSPvpDraw::Plate(C, R, 8.f, Pal, A);
-			C.Rect(FBSMenuRect{R.X, R.Y + 8.f, 3.f, R.H - 16.f}, Pal.Ink.WithA(0.6f * A));
 			C.Text(R.X + 20.f, R.Y + 8.f, BSMenuFormat::Upper(E.Sub), Tech, Z.SubPx, Pal.Ink.WithA(0.7f * A));
 			const TArray<FString> Lines = BSPvpDraw::Wrap(C, Tech, E.Title, Z.TitlePx, R.W - 38.f);
 			for (int32 I = 0; I < Lines.Num(); ++I)
@@ -1451,7 +1450,7 @@ namespace BSPvpHudViewImpl
 			const float X = R.Right() - 12.f - Tw;
 			const FBSMenuRect Plate{X - 12.f - Lead, R.Y + 1.f, Tw + 24.f + Lead, R.H - 4.f};
 			BSPvpDraw::Plate(C, Plate, 5.f, Pal, 0.85f * A);
-			C.Rect(FBSMenuRect{Plate.Right() - 3.f, Plate.Y + 4.f, 3.f, Plate.H - 8.f}, Tone.WithA(A));
+			C.RectH(FBSMenuRect{Plate.X + 6.f, Plate.Bottom() - 2.f, Plate.W - 12.f, 2.f}, Tone.WithA(0.1f * A), Tone.WithA(A));
 			if (bTeam) { BSPvpDraw::TeamShape(C, E.Tone == EBSPvpTone::Ally, FBSMenuRect{Plate.X + 8.f, R.Y + (R.H - 20.f) * 0.5f, 16.f, 18.f}, Tone.WithA(A)); }
 			C.Text(X - 2.f, R.Y + (R.H - Z.TitlePx * 1.26f) * 0.5f - 1.f, Title, Tech, Z.TitlePx, Pal.Ink.WithA(A));
 			return;
