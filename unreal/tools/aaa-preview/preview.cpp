@@ -678,23 +678,13 @@ int main(int Argc, char** Argv)
 			Put(Z, true, I == 0 ? K : 0.f);
 		}
 	};
-	const auto Volts = [&](FScene& S, float T, bool bFull)
+	// K : 0 à 1, l'annonce ; au-delà, la foudre passe. Tenue image par image, comme en jeu
+	const auto Volts = [&](FScene& S, float T, float K)
 	{
-		const bool bCalm = std::getenv("BS_CALME") != nullptr;
-		const double Every = bFull ? .085 : bCalm ? .5 : .25;
-		const int Beat = (int)(T / Every);
-		if (Beat == (int)((T - Dt) / Every) && T > Dt * 1.01f) { return; }
-		const FLinearColor Volt = BSVfxRecipes::ZoneKindOf(C, TEXT("foudre")).Color;
-		const auto Near = [&](int I, double Z) { return bCalm ? FVector(0, 0, Z) : FVector(28 * Rnd((float)Beat, (float)I) - 14, 28 * Rnd((float)I, (float)Beat) - 14, Z); };
-		const FVector A = TrapAt(11.5, -6.5), B = TrapAt(12.5, 7.3), HighA = A + Near(1, 246), HighB = B + Near(2, 246);
-		if (!bFull)
-		{
-			BSVfxRecipes::ItemArc(S.Sim, C, HighA, HighA + (HighB - HighA) * .17 + Near(5, -30), Volt);
-			BSVfxRecipes::ItemArc(S.Sim, C, HighB, HighB - (HighB - HighA) * .17 + Near(6, -30), Volt);
-			return;
-		}
-		BSVfxRecipes::ItemArc(S.Sim, C, HighA, HighB, Volt);
-		BSVfxRecipes::ItemArc(S.Sim, C, A + Near(3, 112), B + Near(4, 112), Volt);
+		const FVector Up(0, 0, 246);
+		const bool bLive = K > 1.f;
+		BSVfxRecipes::TrapArc(S.Sim, C, TrapAt(11.5, -6.5) + Up, TrapAt(12.5, 7.3) + Up, BSVfxRecipes::ZoneKindOf(C, TEXT("foudre")).Color, K, bLive,
+			bLive && !std::getenv("BS_CALME") ? (int)(T / .085f) : 1);
 	};
 	FBSVfxSheet Slam;
 	Slam.Take(Feedback, TEXT("wall_slam"), TEXT("wall_slam"));
@@ -1107,13 +1097,13 @@ int main(int Argc, char** Argv)
 			Watch(S);
 			Traps(S, T < .3f ? 0.f : T < .7f ? .45f : T < 1.f ? .93f : 2.f);
 			if (T > .3f && T < 1.f) { S.Zones.push_back(Zone(0, Back.At(6) + Back.At(9) * 640.0 + BSVfxMath::Yaw(Back.At(9), 90.f) * -720.0, 200, 200, 0, Red, T < .7f ? .45f : .93f, 0, 5)); }
-			if (T > .3f) { Volts(S, T, T > 1.f); } }},
+			if (T > .3f) { Volts(S, T, T < .7f ? .45f : T < 1.f ? .93f : 2.f); } }},
 		{"lieu_mue_coup", {.04f, .12f, .3f, .42f, .46f, .5f, .54f}, [&](FScene& S, float T) {
 			if (!bBack) { return; }
 			Watch(S);
 			Traps(S, 1.f + T);
 			if (T <= Dt * 1.01f) { BSVfxRecipes::TrapSlam(S.Sim, C, Chalk, TrapAt(6.23, -1.02), 200.f); }
-			Volts(S, T, true); }},
+			Volts(S, T, 2.f); }},
 		// Le sol se fend sous un marteau qui sort
 		{"lieu_mue_sortie", {.2f, .5f, .8f, .95f}, [&](FScene& S, float T) {
 			if (!bBack) { return; }

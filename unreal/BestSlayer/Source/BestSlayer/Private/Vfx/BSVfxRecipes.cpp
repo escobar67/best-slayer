@@ -656,6 +656,58 @@ namespace BSVfxRecipes
 		BossDisc(Sim, Cfg, Look, Center, RadiusCm, false);
 	}
 
+	void TrapArc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& To, const FLinearColor& Color, float K, bool bLive, int32 Beat)
+	{
+		const FBSVfxTierScope Threat(Sim, EBSVfxTier::Danger);
+		const FVector Way = To - From;
+		const float Dist = static_cast<float>(Way.Size());
+		if (Dist < 20.f)
+		{
+			return;
+		}
+		const float Grow = bLive ? 1.f : FMath::Clamp(K, 0.f, 1.f);
+		FBSVfxSpear Leg;
+		Leg.Ramp.Core = Mix(Color, FLinearColor(1.f, 1.f, 1.f), bLive ? 0.3f : 0.12f);
+		Leg.Ramp.Body = Color;
+		Leg.Ramp.Deep = Leg.Ramp.Dust = Mix(Color, FLinearColor(0.f, 0.f, 0.f), 0.6f);
+		Leg.WidthCm = bLive ? 40.f : FMath::Lerp(9.f, 28.f, Grow);
+		Leg.Energy = bLive ? 2.f : FMath::Lerp(0.8f, 1.5f, Grow);
+		const FVector Across = Yaw(Flat(Way), 90.f);
+		const float Swing = bLive ? 24.f : 9.f;
+		const int32 Links = FMath::Clamp(FMath::RoundToInt(Dist / 130.f), 4, 12);
+		FVector Last = From;
+		for (int32 I = 1; I <= Links; ++I)
+		{
+			const float T = static_cast<float>(I) / static_cast<float>(Links);
+			const float Side = (I % 2 == 0 ? 1.f : -1.f) * FMath::Lerp(0.5f, 1.f, Hash(I + Beat * 13, 63));
+			const FVector Next = I == Links ? To : From + Way * static_cast<double>(T) + Across * static_cast<double>(Swing * Side) + UpZ * static_cast<double>(Swing * (Hash(I + Beat * 13, 64) - 0.4f));
+			const FVector Step = Next - Last;
+			// Les segments se recouvrent : une ligne sans trou d'une fourche à l'autre
+			Leg.Dir = Step.GetSafeNormal();
+			Leg.From = Last - Step * 0.3;
+			Leg.LengthCm = static_cast<float>(Step.Size()) * 1.6f;
+			Leg.Seed = 700 + I;
+			Sim.Hold(Leg);
+			Last = Next;
+		}
+		// Les deux fourches brûlent : on voit d'où à où elle va passer, même au-dessus d'une foule
+		for (const FVector& Fork : { From, To })
+		{
+			Leg.From = Fork - UpZ * 85.0;
+			Leg.Dir = UpZ;
+			Leg.LengthCm = 150.f;
+			Leg.WidthCm = bLive ? 58.f : FMath::Lerp(20.f, 46.f, Grow);
+			Leg.Seed = 720;
+			Sim.Hold(Leg);
+			FBSVfxLight Lamp;
+			Lamp.At = Fork;
+			Lamp.Color = Color;
+			Lamp.Energy = bLive ? 3.f : FMath::Lerp(0.6f, 2.2f, Grow);
+			Lamp.RangeCm = 520.f;
+			Sim.Hold(Lamp);
+		}
+	}
+
 	void BossRing(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Matter, const FVector& Center, float InnerCm, float OuterCm)
 	{
 		const FBSVfxFoeStones Foe(Sim);

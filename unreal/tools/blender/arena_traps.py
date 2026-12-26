@@ -32,9 +32,9 @@ ARM_M = 3.7      # arena_mue.json > contremaitre > arm_m
 PIT_M = 2.1      # arena_mue.json > mere_crachat > radius_m
 
 be.KINDS.update({"acide_epais": ((0.10, 0.16, 0.05), 0.0, 0.0), "acide_croute": ((0.115, 0.125, 0.085), 0.0, 0.5),
-                 "croc": ((0.40, 0.37, 0.29), 0.0, 0.6), "cuivre": ((0.36, 0.25, 0.18), 0.10, 1.0)})
+                 "croc": ((0.40, 0.37, 0.29), 0.0, 0.6), "os": ((0.62, 0.53, 0.38), 0.0, 0.3), "cuivre": ((0.36, 0.25, 0.18), 0.10, 1.0)})
 ep.pbr_bake.SURF.update({"acide_epais": (0.22, 0.0, "smooth"), "acide_croute": (0.85, 0.0, "leather"),
-                         "croc": (0.60, 0.0, "smooth"), "cuivre": (0.45, 0.9, "metal")})
+                         "croc": (0.60, 0.0, "smooth"), "os": (0.70, 0.0, "smooth"), "cuivre": (0.45, 0.9, "metal")})
 
 
 def slab(B, x, y, size, yaw, tilt, z, seed, kind="f_pierre", thick=0.16):
@@ -104,11 +104,16 @@ def build_bras():
         for iy in (-1, 1):
             spike(B, (ix * 0.36, head + iy * 0.25, drop + 0.26), (ix * 0.40, head + iy * 0.29, drop), 0.17, "f_fer",
                   "root", sides=4, power=8)
+    # arêtes d'os : la pierre claire des pièges, pour que la tête noire se découpe sur la nuit et la Fonderie
+    for z, wide, deep, t in ((-0.54, 1.20, 1.02, 0.085), (drop + 0.215, 1.09, 0.93, 0.075)):
+        for s in (-1, 1):
+            box(B, (wide + t, t, t), (0, head + s * deep / 2, z), "os", "root", bevel=0.018)
+            box(B, (t, deep, t), (s * wide / 2, head, z), "os", "root", bevel=0.018)
     for s in (-1, 1):
         for y in (-0.33, 0.33):
             bolt(B, (s * 0.61, head + y, -0.72), 0.055, "f_fer", "root", axis="x")
         # cornes de fonte de la tête : la silhouette pointe, on lit le sens de chute à 15 m
-        spike(B, (s * 0.36, head - 0.05, 0.10), (s * 0.72, head - 0.18, 0.56), 0.13, "f_rouille", "root", sides=6,
+        spike(B, (s * 0.36, head - 0.05, 0.10), (s * 0.72, head - 0.18, 0.56), 0.13, "os", "root", sides=6,
               bend=(s * 0.09, 0, -0.03))
     # contrepoids : trois disques de fonte dépareillés
     for y, r in ((0.78, 0.36), (0.96, 0.46), (1.16, 0.40)):

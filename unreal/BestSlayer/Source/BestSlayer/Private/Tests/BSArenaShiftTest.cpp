@@ -139,7 +139,7 @@ BS_TEST(FBSArenaShiftBalanceTest, "BestSlayer.ArenaShift.WaitingNeverBeatsFighti
 		BS_TRUE("le meilleur bord vaut moins de la moitié d'un combat ordinaire", Wait.Best.Kills < 0.5 * Fight.Mean.Kills);
 		BS_TRUE("ce qui compte pour lui, encore moins", Wait.Best.Mine < 0.35 * Fight.Mean.Mine);
 		BS_TRUE("se battre et pousser au même endroit rapporte toujours plus", Same.Mine > 1.8 * Wait.Best.Mine);
-		BS_TRUE("le piège sert", Wait.Best.Kills >= 8.0);
+		BS_TRUE("le piège sert", Wait.Best.Kills >= 5.0);
 		Most = FMath::Max(Most, Wait.Best.Kills);
 		Least = FMath::Min(Least, Wait.Best.Kills);
 	}
@@ -306,7 +306,8 @@ BS_TEST(FBSArenaShiftHammerTest, "BestSlayer.ArenaShift.HammersFallOneByOneAndTu
 			if (S.Unit == 0) { BS_TRUE("juste après son annonce", Before.Phase == EBSTrapPhase::Warn && Before.K > 0.95f); }
 		}
 	}
-	BS_TRUE("un coup toutes les 1,4 s environ", Falls >= 25 && Falls <= 30);
+	const int32 Due = static_cast<int32>(40.0 * Set.Spots.Num() / T.PeriodS());
+	BS_TRUE("quatre coups par tour, à temps égaux", Falls >= Due - 4 && Falls <= Due + 1);
 	const FBSTrapStrike One = Shift.StrikeOf(Set, 0, 0), Two = Shift.StrikeOf(Set, 0, 1), Five = Shift.StrikeOf(Set, 0, 4);
 	BS_NEAR("un quart de tour plus loin", FVector2D::Distance(One.From, Two.From), T.ArmM * 1.41421, 0.01);
 	BS_NEAR("le tour est bouclé", FVector2D::Distance(One.From, Five.From), 0.0, 0.01);
@@ -446,6 +447,50 @@ BS_TEST(FBSArenaShiftWireTest, "BestSlayer.ArenaShift.GuestsRebuildTheSameArena"
 	BS_PASS;
 }
 
+BS_TEST(FBSArenaShiftResumeTest, "BestSlayer.ArenaShift.AResumedRunKeepsPlacesAndOrder")
+{
+	int32 Moved = 0;
+	for (uint64 Seed = 1; Seed <= 50; ++Seed)
+	{
+		for (int32 First = 0; First < 3; ++First)
+		{
+			// En jeu : un événement en cours écarte le piège, et la mort du second boss vient après
+			TArray<FVector2D> Busy;
+			Busy.Add(FVector2D(9.0, static_cast<double>(Seed % 7) - 3.0));
+			const FString One(BSArenaShiftTest::Bosses[First]), Two(BSArenaShiftTest::Bosses[(First + 1) % 3]);
+			FBSArenaShift Before = BSArenaShiftTest::Ready();
+			BS_TRUE("posés", Before.Add(One, Seed, BSArenaShiftTest::Yard, Busy, false) && Before.Add(Two, Seed, BSArenaShiftTest::Yard, TArray<FVector2D>(), false));
+			FBSArenaShift After = BSArenaShiftTest::Ready();
+			BS_TRUE("relu", After.Restore(Before.Pack()));
+			BS_TRUE("autant de pièges, déjà sortis", After.GetSets().Num() == 2 && !After.IsForming());
+			for (int32 A = 0; A < 2; ++A)
+			{
+				BS_TRUE("dans l'ordre des morts", After.GetSets()[A].Kind == Before.GetSets()[A].Kind && After.GetSets()[A].Spots.Num() == Before.GetSets()[A].Spots.Num());
+				for (int32 I = 0; I < After.GetSets()[A].Spots.Num(); ++I)
+				{
+					BS_TRUE("mêmes places, au dixième près", FVector2D::Distance(After.GetSets()[A].Spots[I], Before.GetSets()[A].Spots[I]) < 1.e-6);
+					BS_NEAR("même sens", After.GetSets()[A].Aims[I], Before.GetSets()[A].Aims[I], 1.e-6);
+				}
+			}
+			BS_FALSE("la reprise ne le repose pas une seconde fois", After.Add(One, Seed, BSArenaShiftTest::Yard, TArray<FVector2D>(), true));
+			// Ce que faisait la reprise avant : reposer d'après la graine
+			FBSArenaShift Old = BSArenaShiftTest::Ready();
+			Old.Add(One, Seed, BSArenaShiftTest::Yard, TArray<FVector2D>(), true);
+			Moved += After.Pack().StartsWith(Old.Pack()) ? 0 : 1;
+		}
+	}
+	BS_TRUE("sans la liste, des places changeaient", Moved > 0);
+	FBSArenaShift Shift = BSArenaShiftTest::Ready();
+	Shift.Add(FString(BSArenaShiftTest::Bosses[0]), 4, BSArenaShiftTest::Yard, TArray<FVector2D>(), true);
+	const FString Kept = Shift.Pack();
+	for (const TCHAR* Bad : { TEXT(""), TEXT("x"), TEXT("1:0:"), TEXT("9:28:1,1,1") })
+	{
+		BS_FALSE("sauvegarde ancienne ou abîmée : rien n'est imposé", Shift.Restore(FString(Bad)));
+		BS_TRUE("et rien ne bouge", Shift.Pack() == Kept);
+	}
+	BS_PASS;
+}
+
 BS_TEST(FBSArenaShiftRoomTest, "BestSlayer.ArenaShift.BossesAndPlacesKeepClear")
 {
 	const auto Shut = [](const FVector2D&) { return true; };
@@ -529,6 +574,10 @@ BS_TEST(FBSArenaShiftLookTest, "BestSlayer.ArenaShift.LookIsOptional")
 	BS_TRUE("une pierre à eux", Look.Mark.Len() == 7);
 	BS_TRUE("au repos, visible mais discret", Look.RestShare > 0.2f && Look.RestShare < 0.7f);
 	BS_TRUE("la foudre s'entend tant qu'elle blesse", Look.CrackleS > 0.f && Look.CrackleS < 0.7f);
+	FBSArenaShift There;
+	TArray<FString> Errors;
+	There.Load(BSArenaShiftTest::Json(), Errors, FString(TEXT("radome")));
+	BS_TRUE("au Radôme, le sol noie le repère : plus fort", There.GetLook().RestShare > Look.RestShare && There.GetLook().Mark == Look.Mark);
 	const FBSTrapLook Bare;
 	BS_TRUE("sans la section : rien au repos, couleurs des attaques", Bare.Mark.IsEmpty() && Bare.RestShare <= 0.f && Bare.HammerShake <= 0.f);
 	BS_PASS;

@@ -115,8 +115,8 @@ enum class EBSTrapVictim : uint8 { Foe, Elite, Boss, Hero };
 class BESTSLAYER_API FBSArenaShift
 {
 public:
-	/** Lit les réglages ; faux si le fichier est vide, éteint ou incomplet : l'arène ne change alors jamais. */
-	bool Load(const FBSFlatJson& Json, TArray<FString>& OutErrors);
+	/** Lit les réglages, avec l'aspect propre à l'arène Place (look.places) ; faux si le fichier est vide, éteint ou incomplet : l'arène ne change alors jamais. */
+	bool Load(const FBSFlatJson& Json, TArray<FString>& OutErrors, const FString& Place = FString());
 	bool IsOn() const { return bOn; }
 
 	/** Réglages du piège de ce boss ; nul s'il n'en laisse pas. */
@@ -173,6 +173,8 @@ public:
 	FString Pack() const;
 	/** Reprend le texte de l'hôte ; un piège déjà connu garde son âge. Faux, et rien ne change, s'il est mal formé. */
 	bool Unpack(const FString& Text);
+	/** Partie reprise : les mêmes pièges, aux mêmes places et dans le même ordre, déjà sortis. Faux, et rien ne change, si le texte est vide ou abîmé. */
+	bool Restore(const FString& Text);
 	/** Horloge de l'hôte : rattrapée en douceur, sans jamais reculer ; un grand écart se recale d'un coup. */
 	void Follow(bool bInAwake, double HostClock);
 

@@ -32,6 +32,8 @@ namespace BSArenaShiftBench
 		double Loss = 0.0;
 		/** Part de sa propre vie que le héros perd en une minute s'il ne bouge pas. */
 		double Pain = 0.0;
+		/** Passages de piège par minute qui le visent : autant d'écarts à faire. */
+		double Dodges = 0.0;
 	};
 
 	inline FYield Play(FBSArenaShift Shift, const FVector2D& Hero, const FPlan& Plan)
@@ -51,6 +53,7 @@ namespace BSArenaShiftBench
 		Shift.SetAwake(true);
 		FYield Out;
 		double Swing = 0.0, Now = 0.0;
+		int32 LastSet = -1, LastUnit = -1, LastTurn = -1;
 		// Une mise en place d'abord : la foule arrive, les cycles se décalent
 		const double Lead = 12.0;
 		for (; Now < Lead + Plan.Seconds; Now += Dt)
@@ -74,7 +77,12 @@ namespace BSArenaShiftBench
 			for (const FBSTrapStrike& S : Hits)
 			{
 				const bool bOnce = S.Kind == EBSArenaTrap::Pylons;
-				if (bCount && S.Hits(Hero, 0.4)) { Out.Pain += Shift.DamageOf(S, EBSTrapVictim::Hero, 1.f) * 60.0 / Plan.Seconds; }
+				if (bCount && S.Hits(Hero, 0.4))
+				{
+					if (S.Set != LastSet || S.Unit != LastUnit || S.Turn != LastTurn) { Out.Dodges += 60.0 / Plan.Seconds; }
+					LastSet = S.Set; LastUnit = S.Unit; LastTurn = S.Turn;
+					Out.Pain += Shift.DamageOf(S, EBSTrapVictim::Hero, 1.f) * 60.0 / Plan.Seconds;
+				}
 				for (FFoe& F : Foes)
 				{
 					if (!S.Hits(F.At, Body) || (bOnce && F.Unit == S.Unit && F.Turn == S.Turn)) { continue; }
@@ -153,12 +161,12 @@ namespace BSArenaShiftBench
 				if (Hero.Size() > 12.0 || FVector2D::Distance(Shift.Clear(Hero, 0.4), Hero) > 1.e-6) { continue; }
 				const FYield Y2 = Play(Shift, Hero, Plan);
 				++Seen;
-				Out.Mean.Kills += Y2.Kills; Out.Mean.ByTrap += Y2.ByTrap; Out.Mean.Mine += Y2.Mine; Out.Mean.Loss += Y2.Loss; Out.Mean.Pain += Y2.Pain;
+				Out.Mean.Kills += Y2.Kills; Out.Mean.ByTrap += Y2.ByTrap; Out.Mean.Mine += Y2.Mine; Out.Mean.Loss += Y2.Loss; Out.Mean.Pain += Y2.Pain; Out.Mean.Dodges += Y2.Dodges;
 				if (Y2.Kills > Out.Best.Kills) { Out.Best = Y2; Out.At = Hero; }
 			}
 		}
 		const double N = FMath::Max(Seen, 1);
-		Out.Mean.Kills /= N; Out.Mean.ByTrap /= N; Out.Mean.Mine /= N; Out.Mean.Loss /= N; Out.Mean.Pain /= N;
+		Out.Mean.Kills /= N; Out.Mean.ByTrap /= N; Out.Mean.Mine /= N; Out.Mean.Loss /= N; Out.Mean.Pain /= N; Out.Mean.Dodges /= N;
 		return Out;
 	}
 

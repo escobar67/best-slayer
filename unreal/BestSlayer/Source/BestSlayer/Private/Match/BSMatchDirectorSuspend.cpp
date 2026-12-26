@@ -7,6 +7,7 @@
 #include "Core/BSProfileSubsystem.h"
 #include "Core/BSRunSave.h"
 #include "Engine/World.h"
+#include "Match/BSArenaShiftStage.h"
 #include "Match/BSMatchDirector.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Progression/BSProgressionSubsystem.h"
@@ -71,6 +72,7 @@ bool ABSMatchDirector::Suspend()
 	}
 	Save.Offers.Append(KeptOffers);
 	P->FillSave(Save);
+	if (const ABSArenaShift* Traps = Shift.Get()) { Save.Traps = BSSaveJson::ToUtf8(Traps->GetRules().Pack()); }
 	const FBSMatchVitals Vitals = Rig->GetVitals();
 	Save.Player.Health = static_cast<double>(Vitals.Health);
 	Save.Player.Ultimate = static_cast<double>(Vitals.Ultimate);

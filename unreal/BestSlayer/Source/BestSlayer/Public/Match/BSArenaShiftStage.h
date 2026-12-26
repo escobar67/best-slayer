@@ -26,12 +26,14 @@ public:
 
 	/** Celui de ce monde ; nul si l'arène ne change pas. */
 	static ABSArenaShift* Find(const UWorld* World);
-	/** Le crée au centre de l'arène, au sol ; nul si Data/arena_mue.json manque ou est éteint. bHurts : il porte les coups. */
-	static ABSArenaShift* Ensure(UWorld& World, const FVector& Origin, bool bHurts);
+	/** Le crée au centre de l'arène Place, au sol ; nul si Data/arena_mue.json manque ou est éteint. bHurts : il porte les coups. */
+	static ABSArenaShift* Ensure(UWorld& World, const FVector& Origin, bool bHurts, const FString& Place);
 
 	const FBSArenaShift& GetRules() const { return Rules; }
 	/** Pose le piège de ce boss (FBSArenaShift::Add). Ground : point libre, dans le repère de l'arène. */
 	bool Arise(const FString& Boss, uint64 Seed, const FBSArenaShift::FFree& Free, const TArray<FVector2D>& Busy, bool bFormed);
+	/** Partie reprise : les pièges gardés par la sauvegarde (FBSArenaShift::Restore). */
+	bool Recall(const FString& Packed);
 	/** Les pièges ne frappent qu'éveillés : pendant une vague ou un boss, jamais entre les deux. */
 	void SetAwake(bool bAwake);
 	/** Reprend l'arène de l'hôte (invité). Faux si le texte est mal formé. */
@@ -45,7 +47,7 @@ public:
 	bool Reaches(const FVector& At, double MarginM) const;
 	/** Où un corps de rayon BodyCm atterrit à côté des pièges solides au lieu de tomber dedans ; At si rien ne gêne. */
 	static FVector LandingFor(const UWorld* World, const FVector& At, float BodyCm);
-	/** Fosses qui rongent en ce moment : centres au sol (cm) ; rend leur rayon (cm), 0 s'il n'y en a pas. */
+	/** Fosses éveillées, calmes ou non (elles débordent l'une après l'autre) : centres au sol (cm) ; rend leur rayon (cm), 0 s'il n'y en a pas. */
 	float ListPits(TArray<FVector>& Out) const;
 
 	virtual void Tick(float DeltaSeconds) override;
@@ -67,8 +69,8 @@ private:
 		EBSTrapPhase Shown = EBSTrapPhase::Rest;
 		bool bBroke = false;
 		bool bSettled = false;
-		/** Prochain éclair, et prochain grésillement de la foudre (temps du monde). */
-		double NextSpark = 0.0, NextCrackle = 0.0;
+		/** Prochain grésillement de la foudre (temps du monde). */
+		double NextCrackle = 0.0;
 		/** Début du repos (temps du monde), et repos déjà vus : la zone d'un coup fini s'éteint sans devenir le repère suivant. */
 		double RestFrom = 0.0;
 		int32 Round = 0;
@@ -92,8 +94,10 @@ private:
 	int32 Serial = 0;
 	bool bHurts = false;
 	double Accumulated = 0.0;
+	/** Vie que les pièges ont déjà prise à chaque boss. */
+	TMap<TWeakObjectPtr<AActor>, float> BossTaken;
 
-	bool Load();
+	bool Load(const FString& Place);
 	void Build();
 	void BuildPiece(const FBSTrapSet& Set, FPiece& Piece);
 	void AddMesh(USceneComponent& Parent, UStaticMesh& Mesh);
@@ -111,7 +115,8 @@ private:
 	void ShowBreak(const FPiece& Piece, const FBSTrapSet& Set, float K);
 	/** Secousse de ce poste, caméra et manette : l'hôte et l'invité la sentent chacun de leur place. */
 	void Feel(float Trauma) const;
-	void ShowArc(const FPiece& Piece, const FBSTrapStrike& Where, bool bFull);
+	/** La foudre, tenue image par image : un trait qui s'épaissit pendant l'annonce, puis se brise tant qu'il blesse. */
+	void ShowArc(const FPiece& Piece, const FBSTrapStrike& Where, const FBSTrapBeat& Beat);
 	void Burn(FPiece& Piece, bool bOn, float RadiusCm);
 
 	/** Porte ce coup aux ennemis, aux boss et aux héros. */

@@ -1326,6 +1326,7 @@ BS_TEST(FBSCoreRunSave, "BestSlayer.Core.Suspension.PartieEntiere")
 	Run.Rift.Opened = 1;
 	Run.Rift.Dry = 2;
 	Run.Rift.LastWave = 6;
+	Run.Traps = "2:28:65,0,3;-32,56,1|1:28:0,105,7";
 
 	// Aller-retour par un vrai fichier, puis réécriture identique : aucun champ perdu
 	FBSMemoryDisk Disk;
@@ -1343,6 +1344,11 @@ BS_TEST(FBSCoreRunSave, "BestSlayer.Core.Suspension.PartieEntiere")
 	BS_TRUE("braises, dette et relances de la forge", Back.Forge.Rerolls == 3 && Back.Forge.Debts == 1 && Back.Forge.Burned.Num() == 1 && Back.Forge.Burned[0] == Run.Forge.Burned[0] && Back.Forge.Gifts.Num() == 1 && Back.Forge.Gifts[0] == Run.Forge.Gifts[0]);
 	BS_EQ("prochain groupe", Back.Waves.NextGroup, 41);
 	BS_EQ("horloge", Back.Ticks, static_cast<int64>(18123));
+	BS_TRUE("pièges, places et ordre", Back.Traps == Run.Traps);
+	FBSSaveValue Older = BSRunSave::Encode(Run);
+	Older.Remove("traps");
+	FBSRunSave Before;
+	BS_TRUE("partie gardée avant les pièges : relue, sans place imposée", BSRunSave::Decode(Older, Before) && Before.Traps.empty() && Before.Waves.Wave == Back.Waves.Wave);
 	BS_TRUE("offres en attente", Back.Offers.Num() == 2 && Back.Offers[0].Level == 9 && Back.Offers[1].MinRarity == TEXT("rare"));
 	BS_NEAR("esquives retenues", Back.Habits.Seats[0].Counts[1], 4.25, 0.0);
 	FBSSaveValue Holed = BSRunSave::Encode(Run);

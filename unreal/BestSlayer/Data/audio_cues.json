@@ -195,6 +195,7 @@
 			"mue_pose": { "volume_db": -9.0, "bus": "Effets", "priority": 2, "pitch_var": 0.1, "files": ["porte_chute_1.wav"] },
 			"mue_creve": { "volume_db": -7.0, "bus": "Effets", "priority": 2, "pitch_var": 0.08, "files": ["faille_fissure_1.wav"] },
 			"mue_fosse": { "volume_db": -9.0, "bus": "Effets", "priority": 2, "pitch_var": 0.08, "files": ["crachat_chute_1.wav"] },
+			"mue_fosse_bout": { "pitch": 0.62, "length_s": 1.4, "fade_s": 0.5, "volume_db": -13.0, "bus": "Effets", "priority": 3, "pitch_var": 0.08, "files": ["bos_mere_crachat_windup_gulp_1.wav"] },
 			"mue_pylone": { "volume_db": -10.0, "bus": "Effets", "priority": 2, "pitch_var": 0.06, "files": ["bos_astrarique_windup_orbits_1.wav"] },
 			"mue_marteau_arme": { "volume_db": -14.0, "bus": "Effets", "priority": 3, "pitch_var": 0.08, "files": ["ue_bos_contremaitre_windup_chain_1.ogg", "ue_bos_contremaitre_windup_chain_2.ogg"] },
 			"mue_marteau": { "volume_db": -13.0, "bus": "Effets", "priority": 2, "pitch_var": 0.14, "files": ["ue_impact_boss_contremaitre_1.ogg", "ue_impact_boss_contremaitre_2.ogg", "ue_impact_boss_contremaitre_3.ogg"] },

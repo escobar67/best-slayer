@@ -1097,6 +1097,8 @@ void FBSNetHostWorld::PublishLasting(int64 Tick)
 	{
 		for (const FBSPvpEvent& E : Lead->RecallItems()) { Lasting.Add(BSNetPvpMirror::Fact(E)); }
 	}
+	// Qui arrive ou revient voit les pièges tout de suite, sans attendre le prochain rappel
+	if (FBSNetEvent Traps; ShiftNow(Traps)) { Lasting.Add(Traps); }
 	Session->World()->SetLasting(Lasting);
 	TellDrops();
 }
@@ -1739,16 +1741,24 @@ void FBSNetHostWorld::ShowForm(FSeat& Seat, const FBSTransformationDef& Form)
 	PushHero(Seat.Slot, EBSNetHeroAct::Transform, Form.Id);
 }
 
+bool FBSNetHostWorld::ShiftNow(FBSNetEvent& Out) const
+{
+	const ABSArenaShift* Traps = ABSArenaShift::Find(World.Get());
+	if (!Traps || Traps->GetRules().GetSets().Num() == 0) { return false; }
+	const FBSArenaShift& Now = Traps->GetRules();
+	Out = FBSNetEvent(EBSNetEvent::Match).Text(TEXT("mue")).Text(Now.Pack()).Flag(Now.IsAwake()).Num(Now.GetClock()).Vec(BSNetSpace::ToNet(Traps->GetActorLocation()));
+	return true;
+}
+
 void FBSNetHostWorld::PublishShift(int64 Tick)
 {
 	constexpr int64 RepeatTicks = 180; // trois secondes
 	const ABSArenaShift* Traps = ABSArenaShift::Find(World.Get());
-	if (!Traps || Traps->GetRules().GetSets().Num() == 0 || (Traps->GetSerial() == ShiftSerial && Tick - ShiftTick < RepeatTicks)) { return; }
+	FBSNetEvent Event;
+	if (!Traps || (Traps->GetSerial() == ShiftSerial && Tick - ShiftTick < RepeatTicks) || !ShiftNow(Event)) { return; }
 	ShiftSerial = Traps->GetSerial();
 	ShiftTick = Tick;
-	const FBSArenaShift& Now = Traps->GetRules();
-	Session->World()->Push(FBSNetEvent(EBSNetEvent::Match).Text(TEXT("mue")).Text(Now.Pack()).Flag(Now.IsAwake()).Num(Now.GetClock())
-		.Vec(BSNetSpace::ToNet(Traps->GetActorLocation())));
+	Session->World()->Push(Event);
 }
 
 void FBSNetHostWorld::PublishMatch(int64 Tick)

@@ -311,11 +311,14 @@ bool ABSMatchDirector::TryStart()
 	SyncStats();
 	Found->TakeDamageDealt();
 	Found->TakeHealthLost();
+	const FString KeptTraps = Suspended.IsValid() ? BSSaveJson::FromUtf8(Suspended->Traps) : FString();
 	ResumeMatch();
 	// On ne suspend jamais pendant un boss : ceux d'avant la reprise sont tous tombés
 	if (bResume) { FallenBosses = Run->GetUsedMidBosses(); }
 	// L'arène se transforme après chaque boss de mi-parcours ; reprise : les pièges d'avant sont déjà en place
-	Shift = ABSArenaShift::Ensure(*GetWorld(), GetActorLocation(), true);
+	Shift = ABSArenaShift::Ensure(*GetWorld(), GetActorLocation(), true, Map);
+	// Aux places et dans l'ordre gardés ; une partie suspendue avant cette liste les repose d'après sa graine
+	if (Shift.IsValid() && !KeptTraps.IsEmpty()) { Shift->Recall(KeptTraps); }
 	for (const FString& Fallen : FallenBosses) { LayTrap(Fallen, true); }
 	bArrivalDue = true;
 	UE_LOG(LogBestSlayer, Log, TEXT("Partie lancée : héros %s, mode %s, boss final %s, graine %d"), *Found->HeroId.ToString(),

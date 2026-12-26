@@ -1931,7 +1931,7 @@ void FBSNetGuestWorld::MatchEvent(const FBSNetEvent& Event, bool bLive)
 		{
 			// Pièges laissés par les boss : l'hôte porte les coups, ce poste montre les mêmes au même moment
 			UWorld* W = Board.bEnded ? nullptr : World.Get();
-			if (ABSArenaShift* Traps = W ? ABSArenaShift::Ensure(*W, BSNetSpace::ToCm(Event.VecAt(4)), false) : nullptr)
+			if (ABSArenaShift* Traps = W ? ABSArenaShift::Ensure(*W, BSNetSpace::ToCm(Event.VecAt(4)), false, Setup.Options.Map) : nullptr)
 			{
 				Traps->Take(Event.TextAt(1), Event.FlagAt(2), Event.NumAt(3));
 			}

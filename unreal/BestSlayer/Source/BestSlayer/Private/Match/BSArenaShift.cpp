@@ -91,7 +91,7 @@ FBSTrapMark FBSTrapMark::Of(const FBSTrapStrike& Strike, double BodyM)
 
 // --- Réglages ---------------------------------------------------------------------------------------------------------
 
-bool FBSArenaShift::Load(const FBSFlatJson& Json, TArray<FString>& OutErrors)
+bool FBSArenaShift::Load(const FBSFlatJson& Json, TArray<FString>& OutErrors, const FString& Place)
 {
 	*this = FBSArenaShift();
 	if (!Json.BoolOr(TEXT("on"), false))
@@ -160,6 +160,9 @@ bool FBSArenaShift::Load(const FBSFlatJson& Json, TArray<FString>& OutErrors)
 		Look.HammerShake = Read.Num(TEXT("look.hammer_shake"));
 		Look.HammerFeltM = Read.Num(TEXT("look.hammer_felt_m"));
 		Look.CrackleS = Read.Num(TEXT("look.crackle_s"));
+		const FString Here = FString(TEXT("look.places.")) + Place;
+		Look.RestShare = Json.NumberOr(Here + TEXT(".rest_share"), Look.RestShare);
+		Look.Glow = Json.NumberOr(Here + TEXT(".glow"), Look.Glow);
 	}
 	bOn = OutErrors.Num() == Before && Tunings.Num() > 0;
 	return bOn;
@@ -608,6 +611,22 @@ bool FBSArenaShift::Unpack(const FString& Text)
 		Read.Add(Set);
 	}
 	Sets = Read;
+	return true;
+}
+
+bool FBSArenaShift::Restore(const FString& Text)
+{
+	FBSArenaShift Try = *this;
+	if (!bOn || Text.IsEmpty() || !Try.Unpack(Text))
+	{
+		return false;
+	}
+	for (FBSTrapSet& Set : Try.Sets)
+	{
+		if (!TuningOf(Set.Kind)) { return false; }
+		Set.Age = FormS;
+	}
+	Sets = Try.Sets;
 	return true;
 }
 

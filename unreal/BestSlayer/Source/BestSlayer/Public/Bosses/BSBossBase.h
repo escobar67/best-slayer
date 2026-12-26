@@ -169,6 +169,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") int32 GetBossPhase() const { return Phases.Phase; }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") float GetHealth() const { return Health; }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") float GetMaxHealth() const { return MaxHealth; }
+	/** Ce qu'un coup lui retire vraiment, en ce moment, par point de dégât (Étourdi, armure, point faible ouvert) : les pièges plafonnent là-dessus. */
+	float TrapWeakness() const { return IncomingMultiplier(); }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Boss") bool IsDead() const { return State == EBSBossState::Dead; }
 	/** Auteur du coup de grâce, connu dès OnBossDied ; nul s'il vit. */
 	AActor* GetVanquisher() const { return Vanquisher.Get(); }

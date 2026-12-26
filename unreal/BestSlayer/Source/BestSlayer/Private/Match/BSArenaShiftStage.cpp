@@ -44,11 +44,9 @@ namespace
 	constexpr float ShiftArmUp = 58.f, ShiftArmHigh = 71.f;
 	/** Le bras tombe pendant ce dernier temps de l'annonce (s) : le coup part quand la tête touche le sol. */
 	constexpr float ShiftFallS = 0.17f;
-	/** Haut de l'éclair, dans la fourche du pylône, et son second trait à hauteur de poitrine (cm). */
-	constexpr float ShiftArcHighCm = 246.f, ShiftArcLowCm = 112.f;
+	/** Hauteur de l'éclair, dans la fourche du pylône et au-dessus des têtes (cm), et le temps (s) entre deux cassures du trait. */
+	constexpr float ShiftArcHighCm = 246.f;
 	constexpr double ShiftArcEveryS = 0.085;
-	/** Effets réduits : l'annonce tâtonne à ce rythme fixe (s), et la foudre refait toujours le même trait : elle ne clignote pas. */
-	constexpr double ShiftArcCalmS = 0.5;
 	/** Le repère du repos apparaît en ce temps (s). */
 	constexpr double ShiftRestInS = 0.5;
 	/** Numéros de zone : le sol qui se fend, et le pas d'un repos au suivant. */
@@ -111,7 +109,7 @@ ABSArenaShift* ABSArenaShift::Find(const UWorld* World)
 	return nullptr;
 }
 
-ABSArenaShift* ABSArenaShift::Ensure(UWorld& World, const FVector& Origin, bool bInHurts)
+ABSArenaShift* ABSArenaShift::Ensure(UWorld& World, const FVector& Origin, bool bInHurts, const FString& Place)
 {
 	if (ABSArenaShift* Known = Find(&World))
 	{
@@ -120,7 +118,7 @@ ABSArenaShift* ABSArenaShift::Ensure(UWorld& World, const FVector& Origin, bool 
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	ABSArenaShift* Made = World.SpawnActor<ABSArenaShift>(ABSArenaShift::StaticClass(), FTransform(Origin), Params);
-	if (Made && !Made->Load())
+	if (Made && !Made->Load(Place))
 	{
 		Made->Destroy();
 		return nullptr;
@@ -129,11 +127,11 @@ ABSArenaShift* ABSArenaShift::Ensure(UWorld& World, const FVector& Origin, bool 
 	return Made;
 }
 
-bool ABSArenaShift::Load()
+bool ABSArenaShift::Load(const FString& Place)
 {
 	FBSFlatJson Json;
 	TArray<FString> Errors;
-	if (!BSFlatJsonLoader::LoadFile(BSGamePaths::Project(TEXT("Data/arena_mue.json")), Json, Errors) || !Rules.Load(Json, Errors))
+	if (!BSFlatJsonLoader::LoadFile(BSGamePaths::Project(TEXT("Data/arena_mue.json")), Json, Errors) || !Rules.Load(Json, Errors, Place))
 	{
 		for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Warning, TEXT("Arène changeante : %s"), *Error); }
 		return false;
@@ -151,6 +149,17 @@ bool ABSArenaShift::Load()
 bool ABSArenaShift::Arise(const FString& Boss, uint64 Seed, const FBSArenaShift::FFree& Free, const TArray<FVector2D>& Busy, bool bFormed)
 {
 	if (!Rules.Add(Boss, Seed, Free, Busy, bFormed))
+	{
+		return false;
+	}
+	Build();
+	++Serial;
+	return true;
+}
+
+bool ABSArenaShift::Recall(const FString& Packed)
+{
+	if (!Rules.Restore(Packed))
 	{
 		return false;
 	}
@@ -562,7 +571,19 @@ void ABSArenaShift::Show(FPiece& Piece, const FBSTrapSet& Set)
 		const float RadiusCm = static_cast<float>(T->RadiusM * 100.0);
 		const FLinearColor Acid = Vfx ? BSVfxRecipes::ZoneKindOf(Vfx->GetConfig(), TEXT("poison")).Color : FLinearColor(0.42f, 0.86f, 0.1f);
 		const bool bLive = Beat.Phase == EBSTrapPhase::Live;
-		if (bNew && Beat.Phase == EBSTrapPhase::Warn && Piece.Unit == 0) { ShiftPlay(*this, TEXT("mue_fosse"), Piece.Feet); }
+		// Un gargouillis grave à la place de chaque fosse : on entend laquelle monte sans la regarder
+		const double BoilS = Rules.GetLook().CrackleS * 2.0;
+		if (bNew && Beat.Phase == EBSTrapPhase::Warn) { ShiftPlay(*this, TEXT("mue_fosse_bout"), Piece.Feet); }
+		if (bNew && bLive)
+		{
+			Piece.NextCrackle = Now + BoilS;
+			ShiftPlay(*this, TEXT("mue_fosse"), Piece.Feet);
+		}
+		else if (bLive && BoilS > 0.0 && Now >= Piece.NextCrackle)
+		{
+			Piece.NextCrackle = Now + BoilS;
+			ShiftPlay(*this, TEXT("mue_fosse_bout"), Piece.Feet);
+		}
 		Burn(Piece, bLive, RadiusCm);
 		if (Beat.Phase != EBSTrapPhase::Rest) { ShowZone(Piece, Where, Beat, FLinearColor(Acid.R * ShiftPitInk, Acid.G * ShiftPitInk, Acid.B * ShiftPitInk, Acid.A)); }
 		if (Lamp)
@@ -570,7 +591,7 @@ void ABSArenaShift::Show(FPiece& Piece, const FBSTrapSet& Set)
 			const float Breath = 0.8f + 0.2f * FMath::Sin(static_cast<float>(Now) * 1.7f + 2.f * static_cast<float>(Piece.Unit));
 			const float Out = Rules.IsFormed(Set) ? 1.f : 0.f;
 			Lamp->SetLightColor(BSVfxDanger::Seen(Acid));
-			Lamp->SetIntensity(Out * Breath * (bLive ? 5.f : 1.6f));
+			Lamp->SetIntensity(Out * Breath * (bLive ? 5.f : Beat.Phase == EBSTrapPhase::Warn ? 1.2f + 3.f * Beat.K : 1.2f));
 		}
 		return;
 	}
@@ -591,11 +612,7 @@ void ABSArenaShift::Show(FPiece& Piece, const FBSTrapSet& Set)
 			Piece.NextCrackle = Now + CrackleS;
 			ShiftPlay(*this, TEXT("mue_foudre_tient"), (ToWorld(Where.From) + ToWorld(Where.To)) * 0.5);
 		}
-		if (bNew || Now >= Piece.NextSpark)
-		{
-			Piece.NextSpark = Now + (bLive ? ShiftArcEveryS : ABSAaaWorld::IsPhotosensitive(this) ? ShiftArcCalmS : FMath::Lerp(0.42, 0.16, static_cast<double>(Beat.K)));
-			ShowArc(Piece, Where, bLive);
-		}
+		ShowArc(Piece, Where, Beat);
 	}
 	if (Lamp)
 	{
@@ -606,47 +623,31 @@ void ABSArenaShift::Show(FPiece& Piece, const FBSTrapSet& Set)
 		{
 			if (Side != Piece.Unit && (Side + 1) % Set.Spots.Num() != Piece.Unit) { continue; }
 			const FBSTrapBeat Other = Rules.BeatOf(Set, Side);
-			if (Other.Phase == EBSTrapPhase::Warn) { Power = FMath::Max(Power, 1.2f + 9.f * Other.K); }
-			if (Other.Phase == EBSTrapPhase::Live) { Power = FMath::Max(Power, 18.f); }
+			if (Other.Phase == EBSTrapPhase::Warn) { Power = FMath::Max(Power, 6.f + 20.f * Other.K); }
+			if (Other.Phase == EBSTrapPhase::Live) { Power = FMath::Max(Power, 34.f); }
 		}
-		if (ABSAaaWorld::IsPhotosensitive(this)) { Power = FMath::Min(Power, 6.f); }
+		if (ABSAaaWorld::IsPhotosensitive(this)) { Power = FMath::Min(Power, 14.f); }
 		Lamp->SetLightColor(BSVfxDanger::Seen(Volt));
 		Lamp->SetIntensity(Power);
 	}
 }
 
-void ABSArenaShift::ShowArc(const FPiece& Piece, const FBSTrapStrike& Where, bool bFull)
+void ABSArenaShift::ShowArc(const FPiece& Piece, const FBSTrapStrike& Where, const FBSTrapBeat& Beat)
 {
 	ABSVfxWorld* Vfx = ABSVfxWorld::Find(this);
 	if (!Vfx)
 	{
 		return;
 	}
-	const FVector From = ToWorld(Where.From) * FVector(1.0, 1.0, 0.0) + FVector(0.0, 0.0, Piece.Feet.Z);
-	const FVector To = ToWorld(Where.To) * FVector(1.0, 1.0, 0.0) + FVector(0.0, 0.0, Piece.Feet.Z);
-	// Purement visuel : le tirage n'est pas celui de la partie ; effets réduits, le trait ne saute pas
-	const bool bCalm = ABSAaaWorld::IsPhotosensitive(this);
-	const auto Near = [bCalm](float Z) { return bCalm ? FVector(0.0, 0.0, Z) : FVector(FMath::FRandRange(-14.f, 14.f), FMath::FRandRange(-14.f, 14.f), Z + FMath::FRandRange(-10.f, 10.f)); };
-	const FVector HighA = From + Near(ShiftArcHighCm), HighB = To + Near(ShiftArcHighCm);
-	if (!bFull)
+	const FVector Up(0.0, 0.0, Piece.Feet.Z + ShiftArcHighCm);
+	const FVector A = ToWorld(Where.From) * FVector(1.0, 1.0, 0.0) + Up, B = ToWorld(Where.To) * FVector(1.0, 1.0, 0.0) + Up;
+	const bool bLive = Beat.Phase == EBSTrapPhase::Live;
+	// L'annonce est un trait posé qui s'épaissit ; la foudre qui blesse se brise sans cesse, sauf en effets réduits
+	const int32 Shape = bLive && !ABSAaaWorld::IsPhotosensitive(this) ? static_cast<int32>(FMath::Fmod(GetWorld()->GetTimeSeconds() / ShiftArcEveryS, 4096.0)) : 1;
+	Vfx->Sustain(static_cast<float>(Piece.Feet.Z), [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg)
 	{
-		// Annonce : la foudre tâtonne, un bout de trait part de chaque fourche vers l'autre
-		const FVector Way = HighB - HighA;
-		Vfx->Play(HighA, 0.2f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg)
-		{
-			const FLinearColor Color = BSVfxRecipes::ZoneKindOf(Cfg, TEXT("foudre")).Color;
-			BSVfxRecipes::ItemArc(Sim, Cfg, HighA, HighA + Way * 0.17 + Near(-30.f), Color);
-			BSVfxRecipes::ItemArc(Sim, Cfg, HighB, HighB - Way * 0.17 + Near(-30.f), Color);
-		}, 2);
-		return;
-	}
-	const FVector LowA = From + Near(ShiftArcLowCm), LowB = To + Near(ShiftArcLowCm);
-	Vfx->Play((HighA + HighB) * 0.5, 0.2f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg)
-	{
-		const FLinearColor Color = BSVfxRecipes::ZoneKindOf(Cfg, TEXT("foudre")).Color;
-		BSVfxRecipes::ItemArc(Sim, Cfg, HighA, HighB, Color);
-		BSVfxRecipes::ItemArc(Sim, Cfg, LowA, LowB, Color); // à hauteur de poitrine : on voit ce qui touche
-	}, 1);
+		BSVfxRecipes::TrapArc(Sim, Cfg, A, B, BSVfxRecipes::ZoneKindOf(Cfg, TEXT("foudre")).Color, Beat.K, bLive, Shape);
+	});
 }
 
 void ABSArenaShift::Burn(FPiece& Piece, bool bOn, float RadiusCm)
@@ -806,17 +807,23 @@ void ABSArenaShift::Strike(const FBSTrapStrike& Hit)
 		{
 			if (Boss->IsDead()) { continue; }
 			// Un marteau ou la foudre compte dans sa jauge de déséquilibre comme un coup simple ; l'acide, jamais
-			const float Hurt = Rules.DamageOf(Hit, EBSTrapVictim::Boss, Boss->GetMaxHealth());
-			Boss->ApplyResolvedHit(Hurt, Origins(*Body), bAcid ? TEXT("mue_acide") : TEXT("mue"), nullptr);
+			// Tous pièges confondus, un boss n'y laisse qu'une petite part de sa vie : le combat reste celui du héros
+			float& Taken = BossTaken.FindOrAdd(Body);
+			const float Weak = FMath::Max(Boss->TrapWeakness(), 0.01f);
+			const float Hurt = Rules.BossRoom(Rules.DamageOf(Hit, EBSTrapVictim::Boss, Boss->GetMaxHealth()) * Weak, Boss->GetMaxHealth(), Taken) / Weak;
+			if (Hurt <= 0.f) { continue; }
+			Taken += Boss->ApplyResolvedHit(Hurt, Origins(*Body), bAcid ? TEXT("mue_acide") : TEXT("mue"), nullptr);
 		}
 		else if (ABSEnemyBase* Foe = Cast<ABSEnemyBase>(Body))
 		{
 			if (Foe->IsDead() || Foe->IsLeaving() || Foe->IsInvulnerableNow()) { continue; }
 			const UBSWaveSpawnInfo* Info = UBSWaveSpawnInfo::Of(Foe);
 			const float Hurt = Rules.DamageOf(Hit, Info && Info->bElite ? EBSTrapVictim::Elite : EBSTrapVictim::Foe, Foe->GetMaxHealth());
-			// Poussé dedans par un héros : l'élimination est à lui
-			AActor* Pusher = Foe->RecentPusher(static_cast<float>(Rules.PushCreditS));
-			Foe->ApplyResolvedHit(Hurt, bAcid ? 0.f : T->PushMS, Origins(*Body), true, Pusher, TEXT("mue"));
+			// Poussé dedans par un héros : l'élimination est à lui. Attiré : à celui qu'il poursuivait, une fois sur deux (chase_credit)
+			AActor* Owed = Foe->RecentPusher(static_cast<float>(Rules.PushCreditS));
+			AActor* Prey = Foe->GetLookTarget();
+			if (!Owed && Prey && ABSEnemyBase::IsHero(Prey) && Hurt >= Foe->GetHealth() && Rules.CreditsChase(Prey->GetUniqueID())) { Owed = Prey; }
+			Foe->ApplyResolvedHit(Hurt, bAcid ? 0.f : T->PushMS, Origins(*Body), true, Owed, TEXT("mue"));
 			if (T->StunS > 0.f && !Foe->IsDead() && Foe->CanBeStunned()) { Foe->StunFromItem(T->StunS); }
 		}
 		else { continue; }

@@ -52,6 +52,7 @@ Private/Enemies/BSEnemySpecialBrains.cpp
 Private/UI/BSOfferModels.cpp
 Private/Core/BSSaveJson.cpp
 Private/Match/BSMatchRules.cpp
+Private/Match/BSArenaShift.cpp
 Private/UI/Menus/BSKeyGlyph.cpp
 Private/UI/Menus/BSTextFit.cpp
 Private/UI/BSComfort.cpp
