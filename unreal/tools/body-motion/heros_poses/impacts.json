@@ -1,0 +1,376 @@
+{
+	"_doc": "Instant d'impact et durée (s) des clips de héros, lus dans les .clips.json de leur export.",
+	"fantassin": {
+		"kit__charge_hold": {
+			"impact": 0,
+			"length": 1.0
+		},
+		"kit__charge_release": {
+			"impact": 0.033,
+			"length": 0.66
+		},
+		"kit__combo_1": {
+			"impact": 0.2315,
+			"length": 0.43
+		},
+		"kit__combo_2": {
+			"impact": 0.265,
+			"length": 0.53
+		},
+		"kit__combo_3": {
+			"impact": 0.4259,
+			"length": 0.95
+		},
+		"kit__dash": {
+			"impact": 0,
+			"length": 0.4
+		},
+		"kit__dash_attack": {
+			"impact": 0.3235,
+			"length": 0.55
+		},
+		"kit__hit_front": {
+			"impact": 0,
+			"length": 0.33
+		},
+		"kit__hit_heavy": {
+			"impact": 0,
+			"length": 0.7
+		},
+		"kit__jump_start": {
+			"impact": 0,
+			"length": 0.43
+		},
+		"kit__land": {
+			"impact": 0,
+			"length": 0.63
+		},
+		"kit__rising": {
+			"impact": 0.4306,
+			"length": 0.53
+		},
+		"kit__run_start": {
+			"impact": 0,
+			"length": 0.27
+		},
+		"kit__run_stop": {
+			"impact": 0,
+			"length": 0.36
+		},
+		"kit__skill_throw": {
+			"impact": 0.2009,
+			"length": 0.77
+		},
+		"kit__spin": {
+			"impact": 0.2686,
+			"length": 0.47
+		},
+		"proc__plunge_dive": {
+			"impact": 0,
+			"length": 0.5
+		},
+		"proc__plunge_plant": {
+			"impact": 0,
+			"length": 0.5
+		},
+		"quaternius__ultimate": {
+			"impact": 0,
+			"length": 0.5
+		},
+		"run": {
+			"impact": 0,
+			"length": 0.5417
+		},
+		"ual__Jump_Loop": {
+			"impact": 0,
+			"length": 2.5
+		},
+		"ual__Sword_Idle": {
+			"impact": 0,
+			"length": 1.6667
+		}
+	},
+	"severe": {
+		"Float": {
+			"impact": 0,
+			"length": 1.4583
+		},
+		"Hover": {
+			"impact": 0,
+			"length": 1.875
+		},
+		"banque__Incantation": {
+			"impact": 0,
+			"length": 2.0
+		},
+		"banque__Spell_Simple_Idle_Loop": {
+			"impact": 0,
+			"length": 2.0833
+		},
+		"kit__charge_release": {
+			"impact": 0.3015,
+			"length": 0.67
+		},
+		"kit__combo_1": {
+			"impact": 0.102,
+			"length": 0.68
+		},
+		"kit__combo_2": {
+			"impact": 0.102,
+			"length": 0.68
+		},
+		"kit__combo_3": {
+			"impact": 0.3333,
+			"length": 0.8
+		},
+		"kit__dash": {
+			"impact": 0,
+			"length": 0.38
+		},
+		"kit__dash_attack": {
+			"impact": 0.1643,
+			"length": 0.46
+		},
+		"kit__ember_rise": {
+			"impact": 0.2,
+			"length": 0.7
+		},
+		"kit__hit_front": {
+			"impact": 0,
+			"length": 0.33
+		},
+		"kit__hit_heavy": {
+			"impact": 0,
+			"length": 0.42
+		},
+		"kit__jump_start": {
+			"impact": 0,
+			"length": 0.54
+		},
+		"kit__land": {
+			"impact": 0,
+			"length": 0.54
+		},
+		"kit__plunge": {
+			"impact": 0.3015,
+			"length": 0.67
+		},
+		"kit__run_start": {
+			"impact": 0,
+			"length": 0.3
+		},
+		"kit__run_stop": {
+			"impact": 0,
+			"length": 0.36
+		},
+		"kit__skill": {
+			"impact": 0.135,
+			"length": 0.54
+		},
+		"kit__ult_windup": {
+			"impact": 0,
+			"length": 0.8
+		},
+		"kit__ultimate": {
+			"impact": 0,
+			"length": 0.79
+		}
+	},
+	"demain_9": {
+		"Crouch_Idle_Loop": {
+			"impact": 0,
+			"length": 2.9333
+		},
+		"Idle_Loop": {
+			"impact": 0,
+			"length": 2.5
+		},
+		"Jump_Loop": {
+			"impact": 0,
+			"length": 2.5
+		},
+		"Sprint_Loop": {
+			"impact": 0,
+			"length": 0.6667
+		},
+		"kit__charge_release": {
+			"impact": 0.0647,
+			"length": 0.55
+		},
+		"kit__combo_1": {
+			"impact": 0.1794,
+			"length": 0.46
+		},
+		"kit__combo_2": {
+			"impact": 0.1794,
+			"length": 0.46
+		},
+		"kit__combo_3": {
+			"impact": 0.1794,
+			"length": 0.46
+		},
+		"kit__dash": {
+			"impact": 0,
+			"length": 0.5
+		},
+		"kit__dash_attack": {
+			"impact": 0.1794,
+			"length": 0.46
+		},
+		"kit__dive": {
+			"impact": 0,
+			"length": 0.5
+		},
+		"kit__dive_bounce": {
+			"impact": 0,
+			"length": 0.55
+		},
+		"kit__dive_land": {
+			"impact": 0,
+			"length": 0.62
+		},
+		"kit__heel_echo": {
+			"impact": 0.1794,
+			"length": 0.46
+		},
+		"kit__hit_front": {
+			"impact": 0,
+			"length": 0.33
+		},
+		"kit__hit_heavy": {
+			"impact": 0,
+			"length": 0.7
+		},
+		"kit__jump_start": {
+			"impact": 0,
+			"length": 0.5
+		},
+		"kit__land": {
+			"impact": 0,
+			"length": 0.63
+		},
+		"kit__run_start": {
+			"impact": 0,
+			"length": 0.24
+		},
+		"kit__run_stop": {
+			"impact": 0,
+			"length": 0.33
+		},
+		"kit__skill_out": {
+			"impact": 0,
+			"length": 0.55
+		},
+		"kit__skill_return": {
+			"impact": 0,
+			"length": 0.55
+		},
+		"kit__ult_step": {
+			"impact": 0.0667,
+			"length": 0.4
+		},
+		"temps__incantation": {
+			"impact": 0,
+			"length": 0.6
+		}
+	},
+	"breche": {
+		"Idle_Shield_Loop": {
+			"impact": 0,
+			"length": 2.5
+		},
+		"Jump_Loop": {
+			"impact": 0,
+			"length": 2.5
+		},
+		"Walk_Carry_Loop": {
+			"impact": 0,
+			"length": 2.0
+		},
+		"Walk_Loop": {
+			"impact": 0,
+			"length": 1.3333
+		},
+		"kit__charge_hold": {
+			"impact": 0,
+			"length": 1.0
+		},
+		"kit__charge_release": {
+			"impact": 0.1,
+			"length": 0.7
+		},
+		"kit__combo_1": {
+			"impact": 0.2,
+			"length": 0.8
+		},
+		"kit__combo_2": {
+			"impact": 0.1667,
+			"length": 0.7
+		},
+		"kit__combo_3": {
+			"impact": 0.0996,
+			"length": 0.83
+		},
+		"kit__dash": {
+			"impact": 0,
+			"length": 0.6
+		},
+		"kit__dash_attack": {
+			"impact": 0.2667,
+			"length": 0.7
+		},
+		"kit__guard_up": {
+			"impact": 0,
+			"length": 0.5
+		},
+		"kit__hit_front": {
+			"impact": 0,
+			"length": 0.33
+		},
+		"kit__hit_heavy": {
+			"impact": 0,
+			"length": 0.7
+		},
+		"kit__jump_start": {
+			"impact": 0,
+			"length": 0.43
+		},
+		"kit__land": {
+			"impact": 0,
+			"length": 0.63
+		},
+		"kit__leap": {
+			"impact": 0,
+			"length": 0.6
+		},
+		"kit__plunge": {
+			"impact": 0,
+			"length": 0.5
+		},
+		"kit__plunge_land": {
+			"impact": 0.1015,
+			"length": 0.88
+		},
+		"kit__run_start": {
+			"impact": 0,
+			"length": 0.3
+		},
+		"kit__run_stop": {
+			"impact": 0,
+			"length": 0.36
+		},
+		"kit__skill_throw": {
+			"impact": 0.4,
+			"length": 1.0
+		},
+		"kit__ult_windup": {
+			"impact": 0,
+			"length": 0.53
+		},
+		"kit__ultimate": {
+			"impact": 0.3,
+			"length": 0.8
+		}
+	},
+	"ennemis": {}
+}

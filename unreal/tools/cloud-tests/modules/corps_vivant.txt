@@ -10,3 +10,4 @@ Private/Animation/BSGestureTrack.cpp
 Private/Animation/BSStrikeGlow.cpp
 Private/Tests/BSBodyTest.cpp
 Private/Tests/BSBestiaryBodyTest.cpp
+Private/Tests/BSAmplitudeTest.cpp
