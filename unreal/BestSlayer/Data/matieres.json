@@ -830,7 +830,7 @@
 					"creux": 0.6,
 					"metal": 0.5,
 					"nu": {
-						"teinte": "#7E766E",
+						"teinte": "#A4A9B0",
 						"rugosite": 0.46,
 						"metal": 0.95
 					},
@@ -839,7 +839,7 @@
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
 						"rugosite_decalage": 0.0,
-						"compense": 1.004,
+						"compense": 0.968,
 						"metal": 0.509
 					}
 				},
@@ -862,8 +862,8 @@
 					"accord": {
 						"gain": 1.0,
 						"saturation": 1.0,
-						"rugosite_echelle": 0.501,
-						"rugosite_decalage": 0.132,
+						"rugosite_echelle": 0.5,
+						"rugosite_decalage": 0.135,
 						"compense": 1.041,
 						"metal": 0.05
 					}
@@ -889,7 +889,7 @@
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
 						"rugosite_decalage": -0.044,
-						"compense": 1.029,
+						"compense": 1.033,
 						"metal": 0
 					}
 				}
@@ -898,7 +898,7 @@
 				"cm": 90,
 				"force": 0.22
 			},
-			"crasse": "#6B5F55",
+			"crasse": "#5A5A5E",
 			"coule": {
 				"teinte": "#3A1C0E",
 				"force": 0.0,
