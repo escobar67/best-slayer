@@ -10,7 +10,7 @@
  */
 struct BESTSLAYER_API FBSAaaZoneMark
 {
-	/** 0 disque, 1 couloir, 2 couronne (EBSBossZoneShape). */
+	/** 0 disque, 1 couloir, 2 couronne, 3 corps balayé (couloir aux bouts ronds, compris dans HalfAlong) : EBSBossZoneShape. */
 	int32 Shape = 0;
 	FVector Center = FVector::ZeroVector;
 	FVector Dir = FVector(1, 0, 0);

@@ -1016,13 +1016,12 @@ TArray<FBSAttackZone> ABSVolant::DangerZones() const
 	return Out;
 }
 
-void ABSVolant::DrawDiveBand(const FVector& Aim, float Share, const BSEnemyFx::FView& View, FBSVfxMesh& Glow) const
+void ABSVolant::DrawDiveBand(FVector From, const FVector& Aim, float Share, const BSEnemyFx::FView& View, FBSVfxMesh& Glow) const
 {
-	FVector From = GetFeet();
 	From.Z = GroundZ;
 	if (!DiveFloor.IsAround(From))
 	{
-		DiveFloor.Open(From, Brain.T.DiveMaxDistance + Brain.T.HitRadius + 60.f, FloorProbe());
+		DiveFloor.Open(From, Brain.T.DiveMaxDistance + Brain.T.HitRadius + BSDangerRules::HeroRadiusCm + 60.f, FloorProbe());
 	}
 	BSEnemyFx::AttackZone(Glow, BSDangerRules::OfDive(From, FVector(Aim.X, Aim.Y, From.Z), Brain.T), DiveFloor, Share, EBSLateKind::Gust, View, BSVfxDanger::Seen(TelegraphColor));
 }
@@ -1037,7 +1036,11 @@ void ABSVolant::DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glo
 		const FVector End = BSVolantRules::DiveEnd(GetFeet(), Brain.GetAimPoint(), Brain.T.DiveMaxDistance);
 		BSEnemyFx::DiveLine(Glow, Body + Forward() * 50.f, End + FVector(0.0, 0.0, LineTargetCm),
 			FMath::Clamp(PhaseTime / FMath::Max(WindupDuration, 0.01f), 0.f, 1.f), View, BSVfxDanger::Seen(TelegraphColor), Look);
-		DrawDiveBand(Brain.GetAimPoint(), FMath::Clamp(PhaseTime / FMath::Max(WindupDuration, 0.01f), 0.f, 1.f), View, Glow);
+		DrawDiveBand(GetFeet(), Brain.GetAimPoint(), FMath::Clamp(PhaseTime / FMath::Max(WindupDuration, 0.01f), 0.f, 1.f), View, Glow);
+	}
+	else if (Phase == EBSEnemyPhase::Active && !IsLateAttacking())
+	{
+		DrawDiveBand(Brain.GetDiveFrom(), Brain.GetAimPoint(), 1.f, View, Glow); // il vole encore : la bande blesse jusqu'au bout
 	}
 	if (StreakFade > 0.f)
 	{

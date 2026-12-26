@@ -17,6 +17,8 @@ struct BESTSLAYER_API FBSGroundShape
 	{
 		/** Along × Across, demi-tailles autour de Center. */
 		Rect,
+		/** Corps balayé en ligne : un couloir aux deux bouts ronds. Along : demi-longueur, bouts compris ; Across : rayon. */
+		Lane,
 		/** Rayon Along, trou de rayon InnerCm, demi-ouverture HalfDeg (180 : disque ou anneau). */
 		Sector
 	};
@@ -34,6 +36,8 @@ struct BESTSLAYER_API FBSGroundShape
 	/** Plus grande profondeur possible. */
 	float Deepest() const;
 	float AreaM2() const;
+	/** Couloir : le point de l'axe le plus proche de P, compté depuis Center. */
+	double AxisAt(const FVector& P) const;
 };
 
 /** Ordre de levée des dalles : il dit le geste. */

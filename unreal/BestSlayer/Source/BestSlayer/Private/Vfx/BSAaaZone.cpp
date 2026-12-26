@@ -2,6 +2,7 @@
 
 bool FBSAaaZoneMark::Covers(const FVector& Point) const
 {
+	if (Shape == 3) { return Gap(Point) <= 0.f; }
 	const FVector Rel(Point.X - Center.X, Point.Y - Center.Y, 0.0);
 	if (Shape == 1)
 	{
@@ -14,6 +15,7 @@ bool FBSAaaZoneMark::Covers(const FVector& Point) const
 
 float FBSAaaZoneMark::Gap(const FVector& Point) const
 {
+	if (Shape == 3) { return BSAaaZone::GroundShape(*this).Gap(Point); }
 	const FVector Rel(Point.X - Center.X, Point.Y - Center.Y, 0.0);
 	if (Shape == 1)
 	{
@@ -67,7 +69,7 @@ float BSAaaZone::Pulse(float Progress, float TimeS, bool bCalm)
 FBSGroundShape BSAaaZone::GroundShape(const FBSAaaZoneMark& Mark)
 {
 	FBSGroundShape S;
-	S.Kind = Mark.Shape == 1 ? FBSGroundShape::EKind::Rect : FBSGroundShape::EKind::Sector;
+	S.Kind = Mark.Shape == 1 ? FBSGroundShape::EKind::Rect : Mark.Shape == 3 ? FBSGroundShape::EKind::Lane : FBSGroundShape::EKind::Sector;
 	S.Center = Mark.Center;
 	S.Dir = Mark.Dir;
 	S.Along = Mark.HalfAlong;

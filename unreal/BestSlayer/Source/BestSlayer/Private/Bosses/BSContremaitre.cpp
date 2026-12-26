@@ -74,7 +74,7 @@ void ABSContremaitre::OnWindupStart(FName AttackId)
 	if (AttackId == CtmHook)
 	{
 		HookDir = HasTarget() ? TargetOffset().GetSafeNormal() : Forward();
-		HookZone = AddZone(EBSBossZoneShape::Corridor, Here, HookDir, CtmM(N(TEXT("range"), 14.f)), CtmM(N(TEXT("width"), 1.4f)), TelegraphColor);
+		HookZone = AddSweep(Here, HookDir, CtmM(N(TEXT("range"), 14.f)), CtmM(N(TEXT("width"), 1.4f)) * 0.5f, TelegraphColor);
 	}
 	else if (AttackId == CtmPilon)
 	{
@@ -664,7 +664,7 @@ void ABSContremaitre::AimRam()
 	const float LenM = BSContremaitreMath::RamLength(FromArenaM, RamDir, WallDistanceM(RamDir), ArenaHalfSizeM,
 		AttackNumber(CtmRam, TEXT("max_length"), 40.f), AttackNumber(CtmRam, TEXT("min_length"), 10.f), AttackNumber(CtmRam, TEXT("wall_margin"), 2.5f));
 	RamLen = CtmM(LenM);
-	AddZone(EBSBossZoneShape::Corridor, RamFrom, RamDir, RamLen, CtmM(AttackNumber(CtmRam, TEXT("width"), 4.f)), TelegraphColor);
+	AddSweep(RamFrom, RamDir, RamLen, CtmM(AttackNumber(CtmRam, TEXT("width"), 4.f)) * 0.5f, TelegraphColor);
 }
 
 float ABSContremaitre::WallDistanceM(const FVector& Dir) const

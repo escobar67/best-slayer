@@ -75,7 +75,7 @@ void BSAaaZoneDecal::Apply(UDecalComponent& Decal, UMaterialInstanceDynamic* Mat
 	Material->SetVectorParameterValue(TEXT("Color"), BSVfxDanger::SeenZone(Mark.Color));
 	Material->SetVectorParameterValue(TEXT("Size"), FLinearColor(Mark.HalfAlong * MeterPerCm, Mark.HalfAcross * MeterPerCm, Mark.InnerCm * MeterPerCm, 0.f));
 	Material->SetScalarParameterValue(TEXT("Pad"), BSAaaZone::PadCm * MeterPerCm);
-	Material->SetScalarParameterValue(TEXT("Shape"), static_cast<float>(Mark.Shape));
+	Material->SetScalarParameterValue(TEXT("Shape"), static_cast<float>(Mark.Shape == 3 ? 1 : Mark.Shape)); // la suie d'un corps balayé est celle d'un couloir
 	Material->SetScalarParameterValue(TEXT("Pattern"), static_cast<float>(BSAaaZone::PatternOf(Mark.Color)));
 	Material->SetScalarParameterValue(TEXT("Seed"), static_cast<float>(FMath::Abs(Mark.Seed) % 1000) / 1000.f);
 	Material->SetScalarParameterValue(TEXT("Progress"), FMath::Clamp(Mark.Progress, 0.f, 1.f));

@@ -968,6 +968,25 @@ int main(int Argc, char** Argv)
 			S.Zones.clear();
 			for (int I = 0; I < 44; ++I) { S.Zones.push_back(Zone(0, Hero + BSVfxMath::Yaw(Way, -46.f + 23.f * (I % 5) + 5.f * (I / 5 % 2)) * (900.0 + 300.0 * (I / 5)), 190, 190, 0, Red, std::min(T / .9f, 1.f), 0, I)); }
 			S.Zones.push_back(Zone(0, Hero, 190, 190, 0, Red, std::min(T / .9f, 1.f), 0, 44)); }},
+		// Piqué du Volant (0 à 1), puis pendant le vol, puis bélier du Contremaître : corps balayés, bouts ronds
+		{"lieu_pique", {.5f, .95f, 1.2f, 2.8f}, [&](FScene& S, float T) {
+			if (!bBack) { return; }
+			const FVector Hero = Back.At(6), Way = Back.At(9);
+			Watch(S);
+			S.Zones.clear();
+			S.Extra = nullptr;
+			if (T > 2.f) { S.Zones.push_back(Zone(3, Hero + Way * 380.0, 700, 238, 0, Red, T - 2.f, 0, 3)); return; }
+			S.Extra = [&, T, Hero, Way](FBSVfxMesh& G, FBSVfxMesh&)
+			{
+				const BSEnemyFx::FView Look{View.At, T, 4.f};
+				const FBSVolantTuning Fly;
+				const FVector From = Hero + Way * 850.0 + Up * 190.0;
+				FBSFloorPatch Patch;
+				Patch.Open(Hero, 1400.f, [](const FVector& P, float& Z) { Z = FloorAt(P); return true; });
+				BSEnemyFx::AttackZone(G, BSDangerRules::OfDive(From, Hero, Fly), Patch, std::min(T, 1.f), EBSLateKind::Gust, Look, Red);
+				if (T < 1.f) { BSEnemyFx::DiveLine(G, From + Up * 45, Hero + Up * 100, T, Look, Red, BSEnemyFx::FDiveLook()); }
+				else { BSEnemyFx::DiveStreak(G, From + Up * 45, From + (Hero - From) * 0.5 + Up * 45, 1.f, Look, Red, BSEnemyFx::FDiveLook()); }
+			}; }},
 		{"lieu_annonces_foule", {.2f, .5f, .84f, .89f}, [&](FScene& S, float T) {
 			if (!bBack) { return; }
 			const FVector Hero = Back.At(6), Way = Back.At(9);

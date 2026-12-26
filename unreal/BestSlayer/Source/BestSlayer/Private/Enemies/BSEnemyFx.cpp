@@ -94,7 +94,7 @@ namespace BSEnemyFxDetail
 			S.HalfDeg = Zone.HalfAngleDeg;
 			return S;
 		}
-		S.Kind = FBSGroundShape::EKind::Rect;
+		S.Kind = Zone.Shape == FBSAttackZone::EShape::Lane ? FBSGroundShape::EKind::Lane : FBSGroundShape::EKind::Rect;
 		S.Center = Zone.Middle();
 		S.Along = 0.5f * (Zone.FarCm - Zone.NearCm);
 		S.Across = Zone.HalfWidthCm;

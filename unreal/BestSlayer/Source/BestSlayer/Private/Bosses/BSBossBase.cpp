@@ -1076,6 +1076,11 @@ int32 ABSBossBase::AddZone(EBSBossZoneShape Shape, const FVector& Center, const 
 	return Z.Id;
 }
 
+int32 ABSBossBase::AddSweep(const FVector& From, const FVector& Dir, float LengthCm, float RadiusCm, const FLinearColor& Color)
+{
+	return AddZone(EBSBossZoneShape::Sweep, From, Dir, LengthCm, 2.f * (RadiusCm + HeroRadius(GetTarget())), Color);
+}
+
 void ABSBossBase::MoveZone(int32 Id, const FVector& Center)
 {
 	for (FBSBossZone& Z : Zones)

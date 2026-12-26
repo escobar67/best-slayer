@@ -38,7 +38,9 @@ enum class EBSBossZoneShape : uint8
 	/** Couloir qui part de Center vers Direction : longueur SizeA, largeur SizeB. */
 	Corridor,
 	/** Couronne entre SizeA (intérieur) et SizeB (extérieur). */
-	Annulus
+	Annulus,
+	/** Corps balayé de Center sur SizeA vers Direction, large de SizeB : ses deux bouts ronds débordent de SizeB / 2. */
+	Sweep
 };
 
 /**
@@ -307,6 +309,8 @@ protected:
 
 	/** Zones au sol : ajout (renvoie l'id), déplacement, remplissage, suppression. */
 	/** AttackTag remplace l'attaque en cours pour le choix du décalque (ex. pilon_final). */
+	/** Zone d'un corps de rayon RadiusCm balayé sur LengthCm : tout endroit où il touche un héros. */
+	int32 AddSweep(const FVector& From, const FVector& Dir, float LengthCm, float RadiusCm, const FLinearColor& Color);
 	int32 AddZone(EBSBossZoneShape Shape, const FVector& Center, const FVector& Dir, float SizeA, float SizeB, const FLinearColor& Color, FName AttackTag = NAME_None);
 	void MoveZone(int32 Id, const FVector& Center);
 	void SetZonesProgress(float Progress);

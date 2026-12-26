@@ -206,8 +206,8 @@ void ABSGrandRecycleur::OnWindupStart(FName AttackId)
 			float Length = 0.f;
 			const FVector From = Ground(Cube->GetActorLocation());
 			BSRecycleurMath::MagnetLane(From, Here, Dir, Length);
-			// Largeur EXACTE des coups du cube traîné (width / 2 + 0,6 m de chaque côté), pas seulement celle du cube.
-			AddZone(EBSBossZoneShape::Corridor, From, Dir, Length, RecM(N(TEXT("width"), 2.2f)) + 2.f * RecM(MagnetReachM), OrangeMark);
+			// Tout ce que touche le cube traîné (width / 2 + 0,6 m autour de lui), jusqu'à son arrêt contre le boss.
+			AddSweep(From, Dir, FMath::Max(Length - RecM(N(TEXT("arrive"), 3.5f)), 0.f), RecM(N(TEXT("width"), 2.2f)) * 0.5f + RecM(MagnetReachM), OrangeMark);
 		}
 	}
 	else if (AttackId == Meltdown)

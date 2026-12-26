@@ -134,6 +134,27 @@ namespace BSBrokenGroundDetail
 			Keep(P);
 		}
 
+		/** Couloir aux bouts ronds : une cassure droite tangente au bord le plus proche. */
+		void Lane(FPiece P, int32 Turn) const
+		{
+			if (P.Num < 3) { return; }
+			const FPiece Before = P;
+			const FVector2D H = P.Heart();
+			const double On = S.AxisAt(Up3(H, 0.0));
+			const FVector2D Q(C.X + F.X * On, C.Y + F.Y * On);
+			const FVector2D Away = Unit(FVector2D(H.X - Q.X, H.Y - Q.Y), N);
+			Clip(P, Away, Dot2(Q, Away) + S.Across + (Turn >= 3 ? 0.0 : Over(P.Id, 0, 0.6 * Cap)), true);
+			if (Turn < 3 && WorstGap(P) > Cap - JagCm)
+			{
+				FPiece A, B;
+				Split(Before, H, Turn % 2 == 0 ? FVector2D(-Away.Y, Away.X) : Away, A, B);
+				Lane(A, Turn + 1);
+				Lane(B, Turn + 1);
+				return;
+			}
+			Keep(P);
+		}
+
 		void Sector(FPiece P, int32 Turn) const
 		{
 			if (P.Num < 3) { return; }
@@ -219,6 +240,7 @@ namespace BSBrokenGroundDetail
 			if (!Touches(P)) { return; }
 			if (Whole(P)) { Keep(P); return; }
 			if (S.Kind == FBSGroundShape::EKind::Rect) { Rect(P); return; }
+			if (S.Kind == FBSGroundShape::EKind::Lane) { Lane(P, 0); return; }
 			if (Wide > 0.5 * PI && Wide < PI - 0.01)
 			{
 				// Un éclat à cheval sur l'arrière du cône appartient à deux bords : un morceau chacun
@@ -295,8 +317,20 @@ bool BSBrokenGround::FPiece::HasRim() const
 	return false;
 }
 
+double FBSGroundShape::AxisAt(const FVector& P) const
+{
+	const FVector F = BSVfxMath::Flat(Dir);
+	const double Half = FMath::Max(static_cast<double>(Along - Across), 0.0);
+	return FMath::Clamp((P.X - Center.X) * F.X + (P.Y - Center.Y) * F.Y, -Half, Half);
+}
+
 float FBSGroundShape::Depth(const FVector& P) const
 {
+	if (Kind == EKind::Lane)
+	{
+		const FVector Off = P - Center - BSVfxMath::Flat(Dir) * AxisAt(P);
+		return Across - static_cast<float>(FMath::Sqrt(Off.X * Off.X + Off.Y * Off.Y));
+	}
 	const FVector F = BSVfxMath::Flat(Dir);
 	const double X = (P.X - Center.X) * F.X + (P.Y - Center.Y) * F.Y, Y = (P.Y - Center.Y) * F.X - (P.X - Center.X) * F.Y;
 	if (Kind == EKind::Rect) { return static_cast<float>(FMath::Min(Along - FMath::Abs(X), Across - FMath::Abs(Y))); }
@@ -313,6 +347,7 @@ float FBSGroundShape::Depth(const FVector& P) const
 
 float FBSGroundShape::Gap(const FVector& P) const
 {
+	if (Kind == EKind::Lane) { return FMath::Max(-Depth(P), 0.f); }
 	const FVector F = BSVfxMath::Flat(Dir);
 	const double X = (P.X - Center.X) * F.X + (P.Y - Center.Y) * F.Y, Y = FMath::Abs((P.Y - Center.Y) * F.X - (P.X - Center.X) * F.Y);
 	if (Kind == EKind::Rect)
@@ -329,7 +364,7 @@ float FBSGroundShape::Gap(const FVector& P) const
 
 float FBSGroundShape::Deepest() const
 {
-	if (Kind == EKind::Rect) { return FMath::Min(Along, Across); }
+	if (Kind != EKind::Sector) { return FMath::Min(Along, Across); }
 	float D = InnerCm > 1.f ? 0.5f * (Along - InnerCm) : Along;
 	if (HalfDeg < 90.f)
 	{
@@ -342,7 +377,7 @@ float FBSGroundShape::Deepest() const
 
 float FBSGroundShape::AreaM2() const
 {
-	return (Kind == EKind::Rect ? 4.f * Along * Across : FMath::DegreesToRadians(FMath::Min(HalfDeg, 180.f)) * (Along * Along - InnerCm * InnerCm)) * 1.0e-4f;
+	return (Kind != EKind::Sector ? 4.f * Along * Across : FMath::DegreesToRadians(FMath::Min(HalfDeg, 180.f)) * (Along * Along - InnerCm * InnerCm)) * 1.0e-4f;
 }
 
 float BSBrokenGround::OverOf(const FBSGroundShape& Shape) { return FMath::Clamp(0.28f * Shape.Deepest(), 9.f, OverCm); }
@@ -359,7 +394,7 @@ void BSBrokenGround::Pieces(const FBSGroundShape& Shape, TArray<FPiece>& Out, fl
 	const double Cell = SideCm > 0.f ? SideCm : CellCm(Shape.AreaM2());
 	const FVector F = BSVfxMath::Flat(Shape.Dir);
 	double Hx = Shape.Along, Hy = Shape.Along;
-	if (Shape.Kind == FBSGroundShape::EKind::Rect)
+	if (Shape.Kind != FBSGroundShape::EKind::Sector)
 	{
 		Hx = FMath::Abs(F.X) * Shape.Along + FMath::Abs(F.Y) * Shape.Across;
 		Hy = FMath::Abs(F.Y) * Shape.Along + FMath::Abs(F.X) * Shape.Across;
@@ -397,7 +432,7 @@ float BSBrokenGround::RiseAt(const FBSGroundShape& Shape, EBSGroundOrder Order, 
 {
 	const FVector F = BSVfxMath::Flat(Shape.Dir);
 	const float X = static_cast<float>((P.X - Shape.Center.X) * F.X + (P.Y - Shape.Center.Y) * F.Y), Y = static_cast<float>((P.Y - Shape.Center.Y) * F.X - (P.X - Shape.Center.X) * F.Y);
-	const bool bRect = Shape.Kind == FBSGroundShape::EKind::Rect;
+	const bool bRect = Shape.Kind != FBSGroundShape::EKind::Sector;
 	float K = 0.f;
 	switch (Order)
 	{

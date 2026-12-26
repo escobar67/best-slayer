@@ -8,8 +8,8 @@ struct BESTSLAYER_API FBSNetZone
 {
 	/** Forme d'une zone retirée. */
 	static constexpr int32 Removed = -1;
-	/** Dernière forme connue (EBSBossZoneShape : disque, couloir, anneau). */
-	static constexpr int32 LastShape = 2;
+	/** Dernière forme connue (EBSBossZoneShape : disque, couloir, anneau, corps balayé). */
+	static constexpr int32 LastShape = 3;
 
 	/** Identifiant réseau du boss, puis identifiant de la zone chez lui. */
 	int32 Boss = 0;

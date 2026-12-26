@@ -86,6 +86,12 @@ void UBSDangerZoneDecals::TickComponent(float DeltaTime, ELevelTick TickType, FA
 			Mark.HalfAcross = Zone.SizeB * 0.5f;
 			Mark.HalfAlong = Zone.SizeA * 0.5f;
 		}
+		else if (Zone.Shape == EBSBossZoneShape::Sweep)
+		{
+			Mark.Center += Mark.Dir * (Zone.SizeA * 0.5f);
+			Mark.HalfAcross = Zone.SizeB * 0.5f;
+			Mark.HalfAlong = (Zone.SizeA + Zone.SizeB) * 0.5f;
+		}
 		else if (Zone.Shape == EBSBossZoneShape::Annulus)
 		{
 			Mark.HalfAcross = Mark.HalfAlong = Zone.SizeB;

@@ -24,6 +24,7 @@ namespace BSBrokenGroundTestKit
 		Out.Add({"anneau", {EKind::Sector, FVector(10, 10, 0), FVector(1, 0, 0), 600.f, 600.f, 400.f, 180.f}});
 		Out.Add({"ligne", {EKind::Rect, FVector(300, -70, 0), Skew, 900.f, 45.f, 0.f, 180.f}});
 		Out.Add({"rectangle", {EKind::Rect, FVector(300, -70, 0), Skew, 400.f, 220.f, 0.f, 180.f}});
+		Out.Add({"corps balayé", {EKind::Lane, FVector(300, -70, 0), Skew, 460.f, 115.f, 0.f, 180.f}});
 		return Out;
 	}
 	bool Inside(const BSBrokenGround::FPiece& Piece, const FVector2D& P)
