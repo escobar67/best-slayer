@@ -731,9 +731,10 @@ Rien ici n'a été vu en jeu : mesures, calculs et aperçus du cloud seulement. 
 
 - **Q-65. L'arène se transforme après chaque boss** (choix de Juan David, 2026-12-26). Chaque boss vaincu en milieu de partie laisse son piège jusqu'à la fin :
   marteaux du Contremaître, fosses de la Mère-Crachat, pylônes de l'Astrarique. Places tirées de la graine, sans toucher aux autres tirages. Les pièges ne frappent
-  que pendant les combats, annoncent leurs coups, et blessent bien plus les ennemis que le héros. Un ennemi poussé dedans compte pour celui qui l'a poussé ;
+  que pendant les combats, annoncent leurs coups, et blessent bien plus les ennemis que le héros. Un ennemi poussé dedans compte pour celui qui l'a poussé
+  et y perd 3 fois plus de vie (une Élite 1,5 fois, un boss pas plus), avec un éclat d'or et un son à part : c'est la poussée qui paie, pas l'attente ;
   un ennemi attiré compte une fois sur deux pour le héros qu'il poursuivait. Les trois pièges ont un rythme : annonce, coup, repos. La fosse déborde 2 s puis se
-  calme, et prend au plus 20 % de la vie d'un ennemi par débordement. Tous pièges confondus, un boss perd au plus 5 % de sa vie par combat. Attendre à côté
+  calme, et prend au plus 16 % de la vie d'un ennemi par débordement, 48 % s'il a été poussé. Tous pièges confondus, un boss perd au plus 5 % de sa vie par combat. Attendre à côté
   d'un piège rapporte toujours moins que combattre (test `ArenaShift.WaitingNeverBeatsFighting`). Une partie reprise retrouve les mêmes pièges aux mêmes places.
   Valeurs : `Data/arena_mue.json` (`on: false` : l'arène ne change jamais). Écarté : changer la lumière générale (à juger d'abord sur le PC).
 

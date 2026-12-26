@@ -1023,6 +1023,7 @@ void FBSNetGuestWorld::PlayTeamSound(const FBSNetEvent& Event) const
 		PunchFinale(FCString::Atoi(*Heard.Who) == Setup.MySlot, At);
 		return;
 	}
+	ABSArenaShift::ShowCatch(W, Heard.Name, At);
 	ABSVfxWorld::BossCorpse(W, Heard.Name, At, FMath::Min(Heard.Shake, 1.f)); // chute d'un boss : même poussière et même gerbe que chez l'hôte
 	if (Heard.Shake > 0.f)
 	{

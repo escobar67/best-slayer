@@ -73,6 +73,27 @@ bool FBSTrapStrike::Hits(const FVector2D& Point, double BodyM) const
 	return FVector2D::Distance(Point, From + Way * T) <= RadiusM + BodyM;
 }
 
+void FBSTrapCatch::Note(const FVector& At)
+{
+	Sum = Sum + At;
+	++Count;
+}
+
+bool FBSTrapCatch::Step(double Dt, double EveryS, FVector& OutAt, int32& OutCount)
+{
+	Wait = FMath::Max(Wait - Dt, 0.0);
+	if (Count == 0 || Wait > 0.0)
+	{
+		return false;
+	}
+	OutAt = Sum * (1.0 / Count);
+	OutCount = Count;
+	Sum = FVector(0.0, 0.0, 0.0);
+	Count = 0;
+	Wait = EveryS;
+	return true;
+}
+
 FBSTrapMark FBSTrapMark::Of(const FBSTrapStrike& Strike, double BodyM)
 {
 	FBSTrapMark M;
@@ -105,6 +126,8 @@ bool FBSArenaShift::Load(const FBSFlatJson& Json, TArray<FString>& OutErrors, co
 	PushCreditS = Read.Num(TEXT("push_credit_s"));
 	BossFightMax = Json.NumberOr(TEXT("boss_fight_max"), 0.f);
 	ChaseCredit = Json.NumberOr(TEXT("chase_credit"), 0.f);
+	PushedMult = Json.NumberOr(TEXT("pushed_mult"), 1.f);
+	PushedElites = Json.NumberOr(TEXT("pushed_mult_elites"), 1.f);
 	GapM = Read.Num(TEXT("gap_m"));
 	CenterM = Read.Num(TEXT("center_m"));
 	for (const TCHAR* Boss : { TEXT("contremaitre"), TEXT("mere_crachat"), TEXT("astrarique"), TEXT("grand_recycleur") })
@@ -160,6 +183,7 @@ bool FBSArenaShift::Load(const FBSFlatJson& Json, TArray<FString>& OutErrors, co
 		Look.HammerShake = Read.Num(TEXT("look.hammer_shake"));
 		Look.HammerFeltM = Read.Num(TEXT("look.hammer_felt_m"));
 		Look.CrackleS = Read.Num(TEXT("look.crackle_s"));
+		Look.CatchS = Json.NumberOr(TEXT("look.catch_s"), 0.3f);
 		const FString Here = FString(TEXT("look.places.")) + Place;
 		Look.RestShare = Json.NumberOr(Here + TEXT(".rest_share"), Look.RestShare);
 		Look.Glow = Json.NumberOr(Here + TEXT(".glow"), Look.Glow);
@@ -519,7 +543,7 @@ FVector2D FBSArenaShift::Clear(const FVector2D& Point, double BodyM) const
 	return Point;
 }
 
-float FBSArenaShift::DamageOf(const FBSTrapStrike& Strike, EBSTrapVictim Who, float MaxHealth) const
+float FBSArenaShift::DamageOf(const FBSTrapStrike& Strike, EBSTrapVictim Who, float MaxHealth, bool bPushed) const
 {
 	const FBSTrapTuning* T = TuningOf(Strike.Kind);
 	if (!T)
@@ -527,7 +551,8 @@ float FBSArenaShift::DamageOf(const FBSTrapStrike& Strike, EBSTrapVictim Who, fl
 		return 0.f;
 	}
 	const float Share = Who == EBSTrapVictim::Foe ? T->Foes : Who == EBSTrapVictim::Elite ? T->Elites : Who == EBSTrapVictim::Boss ? T->Bosses : T->Heroes;
-	return Share * MaxHealth * static_cast<float>(Strike.Part);
+	const float Gain = !bPushed ? 1.f : Who == EBSTrapVictim::Foe ? PushedMult : Who == EBSTrapVictim::Elite ? PushedElites : 1.f;
+	return Share * Gain * MaxHealth * static_cast<float>(Strike.Part);
 }
 
 float FBSArenaShift::BossRoom(float Hurt, float MaxHealth, float Taken) const

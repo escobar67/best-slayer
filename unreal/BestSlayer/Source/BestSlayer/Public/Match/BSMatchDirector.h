@@ -120,6 +120,8 @@ public:
 	/** Son que toute l'équipe entend (portes, Faille, autel, dernier coup, chute d'un boss), avec sa secousse ; bEvent : nom d'audio.json. */
 	DECLARE_MULTICAST_DELEGATE_FiveParams(FOnTeamSound, const FString& /*Name*/, bool /*bEvent*/, const FVector& /*At*/, bool /*bPlaced*/, float /*Shake*/);
 	FOnTeamSound OnTeamSound;
+	/** Joue un son de la partie et le dit aux alliés (OnTeamSound). */
+	void TeamSound(const TCHAR* Name, bool bEvent, const FVector& At, bool bPlaced, float Shake = 0.f) const;
 	/** Le coup de Slot a vidé la vague : à lui l'éclat entier, une part de la secousse aux autres. Son compris. */
 	DECLARE_MULTICAST_DELEGATE_TwoParams(FOnWaveFinale, int32 /*Slot*/, const FVector& /*Feet*/);
 	FOnWaveFinale OnWaveFinale;
@@ -329,8 +331,6 @@ private:
 	void TickShift();
 	/** L'arène se transforme, ou va le faire : aucune carte ne coupe ce moment. */
 	bool IsShifting() const;
-	/** Joue un son de la partie et le dit aux alliés (OnTeamSound). */
-	void TeamSound(const TCHAR* Name, bool bEvent, const FVector& At, bool bPlaced, float Shake = 0.f) const;
 	void Refuse(const FString& Code);
 	/** Son d'un événement qui commence, propre à son type. */
 	void SoundEventStart(EBSMatchEventType Type) const;

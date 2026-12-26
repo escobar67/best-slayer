@@ -30,6 +30,8 @@ struct BESTSLAYER_API FBSAaaZoneMark
 	float SideCm = 0.f;
 	/** Danger installé (flaque, broyeur) : il ne bat jamais comme l'annonce d'un coup. */
 	bool bPersistent = false;
+	/** Elle bout et déborde (fosse d'un piège) : FBSGroundLook::bBoil. */
+	bool bBoil = false;
 	/** Part de force, 0 à 1 : hauteur et chaleur des dalles. */
 	float Share = 1.f;
 	/** Piège au repos, ou qui sort du sol : le bord seul, bas. On le voit, il ne blesse pas : ce n'est pas un danger. */

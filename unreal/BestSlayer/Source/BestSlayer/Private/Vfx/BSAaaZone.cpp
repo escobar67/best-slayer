@@ -96,7 +96,8 @@ void BSAaaZone::Break(const FBSAaaZoneMark& Mark, float TimeS, const BSBrokenGro
 	L.TimeS = TimeS;
 	L.bPersistent = Mark.bPersistent;
 	// La matière se lit sur la couleur d'origine : en daltonien, l'acide montré bleu reste une flaque
-	L.bLiquid = Mark.bPersistent && PatternOf(Mark.Color) == 1;
+	L.bBoil = Mark.bPersistent && Mark.bBoil;
+	L.bLiquid = L.bBoil || (Mark.bPersistent && PatternOf(Mark.Color) == 1);
 	L.bCalm = bCalm;
 	L.Share = Mark.Share;
 	L.Glow = Mark.Glow;

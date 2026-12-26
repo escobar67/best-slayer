@@ -50,6 +50,9 @@ public:
 	/** Fosses éveillées, calmes ou non (elles débordent l'une après l'autre) : centres au sol (cm) ; rend leur rayon (cm), 0 s'il n'y en a pas. */
 	float ListPits(TArray<FVector>& Out) const;
 
+	/** Éclat d'une prise (un piège achève un ennemi poussé), chez l'hôte comme chez l'invité ; sans effet pour un autre son. */
+	static void ShowCatch(const UObject* Context, const FString& Sound, const FVector& At);
+
 	virtual void Tick(float DeltaSeconds) override;
 
 private:
@@ -94,6 +97,7 @@ private:
 	int32 Serial = 0;
 	bool bHurts = false;
 	double Accumulated = 0.0;
+	FBSTrapCatch Catch;
 	/** Vie que les pièges ont déjà prise à chaque boss. */
 	TMap<TWeakObjectPtr<AActor>, float> BossTaken;
 

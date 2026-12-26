@@ -656,6 +656,27 @@ namespace BSVfxRecipes
 		BossDisc(Sim, Cfg, Look, Center, RadiusCm, false);
 	}
 
+	void TrapCatch(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FLinearColor& Mark, const FVector& Feet, int32 Count)
+	{
+		const float K = 1.f + 0.2f * static_cast<float>(FMath::Clamp(Count, 1, 4) - 1);
+		const FLinearColor& Gold = Cfg.Corpse.Reward;
+		Sim.FloorZ = static_cast<float>(Feet.Z);
+		FBSVfxRamp Ray;
+		Ray.Core = Mix(Gold, FLinearColor(1.f, 1.f, 1.f), 0.35f);
+		Ray.Body = Gold;
+		Ray.Deep = Ray.Dust = Mix(Gold, FLinearColor(0.f, 0.f, 0.f), 0.55f);
+		Spear(Sim, Ray, Feet + UpZ * 20.0, UpZ, 330.f * K, 0.34f * K, 0.34f, 2.f, 0.25f);
+		// Six éclats couchés en étoile irrégulière, au ras du sol : on voit d'où vient l'or
+		for (int32 I = 0; I < 6; ++I)
+		{
+			const FVector Out = Yaw(FVector(1.0, 0.0, 0.0), 60.f * static_cast<float>(I) + 26.f * Hash(I, 71));
+			Spear(Sim, Ray, Feet + Out * 34.0 + UpZ * 16.0, (Out + UpZ * 0.28).GetSafeNormal(), FMath::Lerp(70.f, 150.f, Hash(I, 72)) * K, 0.13f, 0.24f, 1.3f, 0.3f);
+		}
+		Sim.Burst(Cfg.Bursts.Sparks, Emit(16.f * K, 1.1f, 1.3f, 1.3f, 1.f, 30.f), Feet + UpZ * 90.0, UpZ, Gold);
+		Sim.Burst(Cfg.Bursts.Rock, Emit(7.f * K, 1.2f, 1.1f, 1.f, 1.f, 40.f), Feet + UpZ * 30.0, UpZ, Mark);
+		Light(Sim, Feet + UpZ * 120.0, Gold, 3.f * K, 520.f, 0.4f);
+	}
+
 	void TrapArc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& To, const FLinearColor& Color, float K, bool bLive, int32 Beat)
 	{
 		const FBSVfxTierScope Threat(Sim, EBSVfxTier::Danger);

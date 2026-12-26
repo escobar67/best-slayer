@@ -129,16 +129,22 @@ BS_TEST(FBSArenaShiftBalanceTest, "BestSlayer.ArenaShift.WaitingNeverBeatsFighti
 		BSArenaShiftBench::FPlan Plan;
 		const auto Wait = BSArenaShiftBench::Everywhere(Shift, Plan);
 		Plan.Play = BSArenaShiftBench::EPlay::Fight;
-		const auto Fight = BSArenaShiftBench::Everywhere(Shift, Plan, 3.0);
-		const auto Same = BSArenaShiftBench::Play(Shift, Wait.At, Plan);
-		if (std::getenv("BS_MUE"))
+		if (std::getenv("BS_MUE")) { std::printf("%-13s attendre : au mieux %.0f morts/min en (%.1f ; %.1f), %.0f pour lui, moyenne %.0f\n", TCHAR_TO_UTF8(Boss), Wait.Best.Kills, Wait.At.X, Wait.At.Y, Wait.Best.Mine, Wait.Mean.Kills); }
+		for (const BSArenaShiftBench::FHands& Hero : BSArenaShiftBench::Hands)
 		{
-			std::printf("%-13s attendre : au mieux %.0f morts/min en (%.1f ; %.1f), %.0f pour lui, moyenne %.0f, perte %.4f/s | se battre : %.0f (dont piège %.0f, à lui %.0f), au même endroit %.0f (%.0f)\n", TCHAR_TO_UTF8(Boss),
-				Wait.Best.Kills, Wait.At.X, Wait.At.Y, Wait.Best.Mine, Wait.Mean.Kills, Wait.Mean.Loss, Fight.Mean.Kills, Fight.Mean.ByTrap, Fight.Mean.Mine, Same.Kills, Same.ByTrap);
+			BSArenaShiftBench::Take(Plan, Hero);
+			const auto Fight = BSArenaShiftBench::Everywhere(Shift, Plan, 3.0);
+			const auto Same = BSArenaShiftBench::Play(Shift, Wait.At, Plan);
+			if (std::getenv("BS_MUE"))
+			{
+				std::printf("   %-10s se battre : %.0f morts/min, dont piège %.1f (%.0f %%), au mieux %.0f dont piège %.0f ; au bord %.0f dont piège %.0f ; douleur %.2f/min\n", TCHAR_TO_UTF8(Hero.Hero),
+					Fight.Mean.Kills, Fight.Mean.ByTrap, 100.0 * Fight.Mean.ByTrap / Fight.Mean.Kills, Fight.Best.Kills, Fight.Best.ByTrap, Same.Kills, Same.ByTrap, Fight.Mean.Pain);
+			}
+			BS_TRUE("le meilleur bord vaut moins de la moitié d'un combat ordinaire", Wait.Best.Kills < 0.5 * Fight.Mean.Kills);
+			BS_TRUE("ce qui compte pour lui, encore moins", Wait.Best.Mine < 0.35 * Fight.Mean.Mine);
+			BS_TRUE("se battre et pousser au même endroit rapporte toujours plus", Same.Mine > 1.8 * Wait.Best.Mine);
+			BS_TRUE("bien placé, un piège achève au moins un ennemi sur dix : il n'est pas un décor", Same.ByTrap > 0.1 * Same.Kills);
 		}
-		BS_TRUE("le meilleur bord vaut moins de la moitié d'un combat ordinaire", Wait.Best.Kills < 0.5 * Fight.Mean.Kills);
-		BS_TRUE("ce qui compte pour lui, encore moins", Wait.Best.Mine < 0.35 * Fight.Mean.Mine);
-		BS_TRUE("se battre et pousser au même endroit rapporte toujours plus", Same.Mine > 1.8 * Wait.Best.Mine);
 		BS_TRUE("le piège sert", Wait.Best.Kills >= 5.0);
 		Most = FMath::Max(Most, Wait.Best.Kills);
 		Least = FMath::Min(Least, Wait.Best.Kills);
@@ -160,6 +166,47 @@ BS_TEST(FBSArenaShiftCreditTest, "BestSlayer.ArenaShift.LuredFoesCountOneInTwo")
 	BS_EQ("chaque héros a son compte", Two, FMath::RoundToInt(10.f * Shift.ChaseCredit));
 	BS_TRUE("moins qu'un ennemi poussé", Shift.ChaseCredit > 0.f && Shift.ChaseCredit < 1.f);
 	BS_FALSE("sans la clé, seul l'ennemi poussé compte", FBSArenaShift().CreditsChase(7));
+	BS_PASS;
+}
+
+BS_TEST(FBSArenaShiftPushedTest, "BestSlayer.ArenaShift.APushedFoeLosesFarMore")
+{
+	const FBSArenaShift Shift = BSArenaShiftTest::Ready();
+	BS_TRUE("pousser paie : trois fois plus sur un ennemi, moins sur une Élite", Shift.PushedMult >= 2.f && Shift.PushedElites > 1.f && Shift.PushedElites < Shift.PushedMult);
+	for (const TCHAR* Boss : BSArenaShiftTest::Bosses)
+	{
+		FBSTrapStrike Hit;
+		Hit.Kind = Shift.TuningOf(FString(Boss))->Kind;
+		const auto Of = [&](EBSTrapVictim Who, bool bPushed) { return Shift.DamageOf(Hit, Who, 1000.f, bPushed); };
+		BS_NEAR("ennemi", Of(EBSTrapVictim::Foe, true), Of(EBSTrapVictim::Foe, false) * Shift.PushedMult, 0.01);
+		BS_NEAR("Élite", Of(EBSTrapVictim::Elite, true), Of(EBSTrapVictim::Elite, false) * Shift.PushedElites, 0.01);
+		BS_NEAR("un boss, jamais", Of(EBSTrapVictim::Boss, true), Of(EBSTrapVictim::Boss, false), 1.e-6);
+		BS_NEAR("un héros, jamais", Of(EBSTrapVictim::Hero, true), Of(EBSTrapVictim::Hero, false), 1.e-6);
+	}
+	BS_NEAR("sans la clé, rien ne change", FBSArenaShift().PushedMult, 1.0, 1.e-6);
+	BS_PASS;
+}
+
+BS_TEST(FBSArenaShiftCatchTest, "BestSlayer.ArenaShift.CatchesTogetherMakeOneFlash")
+{
+	FBSTrapCatch Catch;
+	FVector At;
+	int32 Count = 0;
+	BS_FALSE("personne : rien", Catch.Step(0.1, 0.3, At, Count));
+	Catch.Note(FVector(100.0, 0.0, 0.0));
+	Catch.Note(FVector(300.0, 0.0, 0.0));
+	Catch.Note(FVector(200.0, 300.0, 0.0));
+	BS_TRUE("trois ensemble : un seul éclat, tout de suite", Catch.Step(0.016, 0.3, At, Count) && Count == 3);
+	BS_NEAR("au milieu d'eux", (At - FVector(200.0, 100.0, 0.0)).Size(), 0.0, 0.01);
+	// Un par image pendant une seconde : quatre éclats au plus, et personne n'est oublié
+	int32 Flashes = 0, Told = 0;
+	for (int32 I = 0; I < 100; ++I)
+	{
+		if (I < 60) { Catch.Note(At); }
+		if (Catch.Step(1.0 / 60.0, 0.3, At, Count)) { ++Flashes; Told += Count; }
+	}
+	BS_TRUE("jamais de rafale", Flashes >= 3 && Flashes <= 5);
+	BS_EQ("chacun compté une fois", Told, 60);
 	BS_PASS;
 }
 

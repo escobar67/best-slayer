@@ -653,6 +653,71 @@ void BSBrokenGround::Splinter(FBSVfxMesh& Glow, const FVector& At, const FVector
 	}
 }
 
+namespace BSBrokenGroundDetail
+{
+	/** Un pan de la nappe qui déborde. Les couleurs suivent le lieu, pas le pan : des veines vives entre des creux presque noirs. */
+	void Boil(const FPiece& Piece, const double* FloorZ, const FBSGroundShape& Shape, const FBSGroundLook& Look, float Out, FBSVfxMesh& Rock)
+	{
+		const FLinearColor Dark = BSVfxMath::Mix(Look.Color * 0.1f, FLinearColor(0.f, 0.f, 0.f), 0.35f);
+		const float Slow = Look.bCalm ? 0.f : Look.TimeS;
+		const FVector2D H = Piece.Heart();
+		// 0 dans un creux, 1 sur une veine : deux ondes croisées qui glissent lentement
+		const auto Vein = [&](const FVector2D& P)
+		{
+			const double X = P.X - Shape.Center.X, Y = P.Y - Shape.Center.Y;
+			const float A = FMath::Sin(static_cast<float>(X * 0.043 + Y * 0.019) + Slow * 0.9f), B = FMath::Sin(static_cast<float>(Y * 0.051 - X * 0.027) - Slow * 0.6f);
+			return BSVfxMath::SmoothStep(0.3f, 1.f, 1.f - FMath::Abs(A + B) * 1.05f);
+		};
+		const auto Tone = [&](float K) { return Heated(BSVfxMath::Mix(Dark, Look.Color * 0.8f, K), Out * Look.Share * FMath::Lerp(0.02f, 0.42f, K)); };
+		// La nappe gonfle vers le milieu et passe par-dessus la margelle
+		const auto Swell = [&](const FVector2D& P)
+		{
+			const float In = BSVfxMath::SmoothStep(0.f, 90.f, FMath::Max(Shape.Depth(Up3(P, Shape.Center.Z)), 0.f));
+			return 1.6 + static_cast<double>(In * Out) * (17.0 + 4.0 * FMath::Sin(static_cast<float>((P.X - P.Y) * 0.05) + Slow * 2.1f));
+		};
+		FVector2D Edge[FPiece::Max];
+		double High[FPiece::Max];
+		for (int32 I = 0; I < Piece.Num; ++I)
+		{
+			// Le bord est mangé d'un côté, pas de l'autre : jamais un cercle
+			const bool bOuter = Piece.Rim[I] || Piece.Rim[(I + Piece.Num - 1) % Piece.Num];
+			const double Bite = bOuter ? 0.42 * Hash(Piece.Id, 90 + I) : 0.0;
+			Edge[I] = FVector2D(FMath::Lerp(Piece.P[I].X, H.X, Bite), FMath::Lerp(Piece.P[I].Y, H.Y, Bite));
+			High[I] = FloorZ[I] + Swell(Edge[I]);
+		}
+		double Floor = 0.0;
+		for (int32 I = 0; I < Piece.Num; ++I) { Floor += FloorZ[I] / Piece.Num; }
+		const FVector Mid = Up3(H, Floor + Swell(H));
+		const FRock R{Rock, FVector2D(4.0 * Hash(Piece.Id, 60), 4.0 * Hash(Piece.Id, 51))};
+		const FLinearColor Heart = Tone(Vein(H));
+		for (int32 I = 0; I < Piece.Num; ++I)
+		{
+			const int32 J = (I + 1) % Piece.Num;
+			Rock.Tri(Mid, Up3(Edge[I], High[I]), Up3(Edge[J], High[J]), Heart, Tone(Vein(Edge[I])), Tone(Vein(Edge[J])), R.Uv(0, 0), R.Uv(Edge[I].X - H.X, Edge[I].Y - H.Y), R.Uv(Edge[J].X - H.X, Edge[J].Y - H.Y));
+		}
+		// Une bulle sur deux pans : elle enfle, s'amincit, crève, et une autre monte plus tard
+		if (Hash(Piece.Id, 91) > 0.55f) { return; }
+		const float Beat = Look.bCalm ? 0.35f + 0.4f * Hash(Piece.Id, 92) : FMath::Fmod(Look.TimeS * FMath::Lerp(0.8f, 1.5f, Hash(Piece.Id, 93)) + Hash(Piece.Id, 92), 1.f);
+		if (Beat > 0.86f) { return; }
+		const float Grow = FMath::Sin(0.5f * PI * FMath::Min(Beat / 0.7f, 1.f));
+		const double Wide = FMath::Lerp(9.0, 30.0, static_cast<double>(FMath::Square(Hash(Piece.Id, 94)))) * Grow * Out;
+		if (Wide < 1.5) { return; }
+		constexpr int32 Sides = 7;
+		const FLinearColor Foot = Tone(0.1f), Side = Tone(0.55f), Cap = Heated(Look.Color, Out * Look.Share * FMath::Lerp(0.35f, 0.75f, Beat));
+		const auto Ring = [&](int32 I, double Share, double Rise)
+		{
+			const double A = 2.0 * PI * I / Sides + Piece.Id;
+			return Mid + FVector(FMath::Cos(A) * Wide * Share, FMath::Sin(A) * Wide * Share, Wide * Rise);
+		};
+		const FVector Top = Mid + FVector(0.0, 0.0, Wide * 0.95);
+		for (int32 I = 0; I < Sides; ++I)
+		{
+			Rock.Quad(Ring(I, 1.0, -0.05), Ring(I + 1, 1.0, -0.05), Ring(I + 1, 0.72, 0.66), Ring(I, 0.72, 0.66), Foot, Foot, Side, Side, R.Uv(I * 8, 0), R.Uv(I * 8 + 8, 0), R.Uv(I * 8 + 8, 10), R.Uv(I * 8, 10));
+			Rock.Tri(Ring(I, 0.72, 0.66), Ring(I + 1, 0.72, 0.66), Top, Side, Side, Cap, R.Uv(I * 8, 10), R.Uv(I * 8 + 8, 10), R.Uv(I * 8 + 4, 18));
+		}
+	}
+}
+
 void BSBrokenGround::Build(const FBSGroundShape& Shape, const FBSGroundLook& InLook, const FFloor& Floor, const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow)
 {
 	using namespace BSBrokenGroundDetail;
@@ -733,7 +798,8 @@ void BSBrokenGround::Build(const FBSGroundShape& Shape, const FBSGroundLook& InL
 			}
 			continue;
 		}
-		if (Look.bLiquid)
+		if (Look.bBoil) { Boil(Piece, Z, Shape, Look, Out, Rock); }
+		else if (Look.bLiquid)
 		{
 			double Zs[FPiece::Max];
 			for (int32 I = 0; I < Piece.Num; ++I) { Zs[I] = Z[I] + 1.6 + 0.02 * Hash(Piece.Id, 65); }

@@ -84,6 +84,9 @@ namespace
 		if (Kind == EBSArenaTrap::Pits) { return bSettle ? TEXT("mue_fosse") : TEXT("mue_creve"); }
 		return bSettle ? TEXT("mue_pylone") : TEXT("mue_sort");
 	}
+	/** Prises : sons d'audio_cues.json, dits aux alliés par leur nom. */
+	const TCHAR* const ShiftCatchOne = TEXT("mue_prise");
+	const TCHAR* const ShiftCatchMany = TEXT("mue_prise_groupe");
 	void ShiftPlay(const AActor& From, const TCHAR* EventId, const FVector& At)
 	{
 		if (UBSAudioSubsystem* Audio = From.GetWorld()->GetSubsystem<UBSAudioSubsystem>()) { Audio->PlayEvent(EventId, At, true); }
@@ -388,6 +391,14 @@ void ABSArenaShift::Tick(float DeltaSeconds)
 	{
 		if (bHurts) { Strike(Hit); }
 	}
+	FVector At;
+	int32 Caught = 0;
+	if (bHurts && Catch.Step(static_cast<double>(DeltaSeconds), Rules.GetLook().CatchS, At, Caught))
+	{
+		// Le directeur le joue ici et le dit aux alliés, qui montrent le même éclat (ShowCatch)
+		const TCHAR* Name = Caught >= FBSTrapCatch::Group ? ShiftCatchMany : ShiftCatchOne;
+		for (TActorIterator<ABSMatchDirector> It(GetWorld()); It; ++It) { It->TeamSound(Name, true, At, true); break; }
+	}
 	for (FPiece& Piece : Pieces)
 	{
 		if (!Rules.GetSets().IsValidIndex(Piece.Set)) { continue; }
@@ -650,6 +661,19 @@ void ABSArenaShift::ShowArc(const FPiece& Piece, const FBSTrapStrike& Where, con
 	});
 }
 
+void ABSArenaShift::ShowCatch(const UObject* Context, const FString& Sound, const FVector& At)
+{
+	const bool bMany = Sound == ShiftCatchMany;
+	ABSVfxWorld* Vfx = bMany || Sound == ShiftCatchOne ? ABSVfxWorld::Find(Context) : nullptr;
+	if (!Vfx)
+	{
+		return;
+	}
+	const ABSArenaShift* Traps = Find(Vfx->GetWorld());
+	const FLinearColor Bone = Traps && Traps->Chalk.A > 0.f ? Traps->Chalk : FLinearColor(0.68f, 0.55f, 0.37f);
+	Vfx->Play(At, 0.8f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSVfxRecipes::TrapCatch(Sim, Cfg, Bone, At, bMany ? FBSTrapCatch::Group : 1); }, 1);
+}
+
 void ABSArenaShift::Burn(FPiece& Piece, bool bOn, float RadiusCm)
 {
 	ABSVfxWorld* Vfx = Piece.bBurning != bOn ? ABSVfxWorld::Find(this) : nullptr;
@@ -696,6 +720,7 @@ void ABSArenaShift::ShowZone(FPiece& Piece, const FBSTrapStrike& Where, const FB
 	if (bOwn) { Mark.Glow = Rules.GetLook().Glow; }
 	Mark.Progress = bLive ? 1.f : Beat.K;
 	Mark.bPersistent = bLive;
+	Mark.bBoil = bPit;
 	// Une fosse s'emplit, elle n'explose pas
 	Mark.Flash = bLive || bPit ? 0.f : 1.f;
 	// Du repère au danger : les mêmes dalles montent, sans saut
@@ -818,12 +843,14 @@ void ABSArenaShift::Strike(const FBSTrapStrike& Hit)
 		{
 			if (Foe->IsDead() || Foe->IsLeaving() || Foe->IsInvulnerableNow()) { continue; }
 			const UBSWaveSpawnInfo* Info = UBSWaveSpawnInfo::Of(Foe);
-			const float Hurt = Rules.DamageOf(Hit, Info && Info->bElite ? EBSTrapVictim::Elite : EBSTrapVictim::Foe, Foe->GetMaxHealth());
-			// Poussé dedans par un héros : l'élimination est à lui. Attiré : à celui qu'il poursuivait, une fois sur deux (chase_credit)
-			AActor* Owed = Foe->RecentPusher(static_cast<float>(Rules.PushCreditS));
+			// Poussé dedans par un héros : il y perd bien plus (pushed_mult) et l'élimination est à lui. Attiré : à celui qu'il poursuivait, une fois sur deux (chase_credit)
+			AActor* Pusher = Foe->RecentPusher(static_cast<float>(Rules.PushCreditS));
+			AActor* Owed = Pusher;
+			const float Hurt = Rules.DamageOf(Hit, Info && Info->bElite ? EBSTrapVictim::Elite : EBSTrapVictim::Foe, Foe->GetMaxHealth(), Pusher != nullptr);
 			AActor* Prey = Foe->GetLookTarget();
 			if (!Owed && Prey && ABSEnemyBase::IsHero(Prey) && Hurt >= Foe->GetHealth() && Rules.CreditsChase(Prey->GetUniqueID())) { Owed = Prey; }
 			Foe->ApplyResolvedHit(Hurt, bAcid ? 0.f : T->PushMS, Origins(*Body), true, Owed, TEXT("mue"));
+			if (Pusher && Foe->IsDead()) { Catch.Note(FVector(Body->GetActorLocation().X, Body->GetActorLocation().Y, FloorZ)); }
 			if (T->StunS > 0.f && !Foe->IsDead() && Foe->CanBeStunned()) { Foe->StunFromItem(T->StunS); }
 		}
 		else { continue; }

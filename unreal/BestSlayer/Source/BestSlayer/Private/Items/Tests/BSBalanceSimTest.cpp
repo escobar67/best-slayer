@@ -297,29 +297,35 @@ namespace BSBalanceSim
 	{
 		/** Part de vie perdue par ennemi debout et par seconde, et par un boss ; part du temps que le héros passe à s'écarter. */
 		double Foe = 0.0, Boss = 0.0, Busy = 0.0;
-		/** Ce qu'une Élite perd à côté d'un ennemi ordinaire. */
+		/** Ce qu'une Élite perd à côté d'un ennemi ordinaire, poussée ou non. */
 		double Elite = 0.5;
 	};
 	/** Un écart : le pas de côté et le retour au contact (s). */
 	constexpr double DodgeS = 0.7;
-	/** Paires de boss de mi-partie, donc de pièges : 0 à 2 ; Laid : combien sont déjà sortis. */
-	const FTraps& TrapsOf(int32 Pair, int32 Laid)
+	/** Paires de boss de mi-partie, donc de pièges : 0 à 2 ; 4 à 6 : un seul piège, jusqu'à la fin. Laid : combien sont déjà sortis. Hero : ce que ses coups poussent. */
+	const FTraps& TrapsOf(int32 Pair, int32 Laid, const TCHAR* Hero)
 	{
 		static const FTraps None;
 		static std::map<int32, FTraps> Known;
 		if (Pair < 0 || Laid <= 0) { return None; }
-		const int32 Key = Pair * 10 + Laid;
+		const BSArenaShiftBench::FHands* Of = &BSArenaShiftBench::Hands[0];
+		for (const BSArenaShiftBench::FHands& H : BSArenaShiftBench::Hands) { if (FString(H.Hero) == FString(Hero)) { Of = &H; } }
+		const bool bLone = Pair > 3;
+		const int32 First = bLone ? Pair - 4 : Pair;
+		Laid = FMath::Min(Laid, bLone ? 1 : 2);
+		const int32 Key = static_cast<int32>(Of - BSArenaShiftBench::Hands) * 100 + First * 10 + Laid;
 		if (const auto Found = Known.find(Key); Found != Known.end()) { return Found->second; }
 		const TCHAR* const Bosses[3] = {TEXT("contremaitre"), TEXT("mere_crachat"), TEXT("astrarique")};
 		FBSArenaShift Shift;
 		TArray<FString> Errors;
 		Shift.Load(Read("arena_mue.json", true), Errors);
-		for (int32 I = 0; I < FMath::Min(Laid, 2); ++I)
+		for (int32 I = 0; I < Laid; ++I)
 		{
-			Shift.Add(FString(Bosses[(Pair + I) % 3]), 3, [](const FVector2D& P) { return FMath::Abs(P.X) < 22.5 && FMath::Abs(P.Y) < 22.5; }, TArray<FVector2D>(), true);
+			Shift.Add(FString(Bosses[(First + I) % 3]), 3, [](const FVector2D& P) { return FMath::Abs(P.X) < 22.5 && FMath::Abs(P.Y) < 22.5; }, TArray<FVector2D>(), true);
 		}
 		BSArenaShiftBench::FPlan Plan;
 		Plan.Play = BSArenaShiftBench::EPlay::Fight;
+		BSArenaShiftBench::Take(Plan, *Of);
 		const auto Mean = BSArenaShiftBench::Everywhere(Shift, Plan, 3.0).Mean;
 		FTraps Out;
 		Out.Foe = Mean.Loss;
@@ -330,6 +336,9 @@ namespace BSBalanceSim
 		Out.Boss /= Seen;
 		Out.Elite = 0.0;
 		for (const FBSTrapSet& Set : Shift.GetSets()) { const FBSTrapTuning& T = *Shift.TuningOf(Set.Kind); Out.Elite += static_cast<double>(T.Elites / T.Foes) / Shift.GetSets().Num(); }
+		// Ce que la poussée ajoute compte trois fois sur un ennemi, une fois et demie sur une Élite
+		const double Pushed = Mean.Loss > 0.0 ? Mean.Shoved / Mean.Loss : 0.0;
+		Out.Elite *= 1.0 - Pushed + Pushed * static_cast<double>(Shift.PushedElites / Shift.PushedMult);
 		return Known[Key] = Out;
 	}
 	double BossCap() { return static_cast<double>(Read("arena_mue.json", true).NumberOr(TEXT("boss_fight_max"), 1.f)); }
@@ -528,7 +537,7 @@ namespace BSBalanceSim
 			AtWave = Wave;
 			const FPower P = Now();
 			// Chaque boss vaincu a laissé son piège : le second en a un dans les jambes, le boss final deux
-			const FTraps& Laid = TrapsOf(bTuned ? Pair : -1, Boss);
+			const FTraps& Laid = TrapsOf(bTuned ? Pair : -1, Boss, Hero);
 			const double Hand = UseBoss * (1.0 - Laid.Busy);
 			static const double Most = BossCap();
 			const double Alone = BossHealth[Boss] / (P.Boss * Hand);
@@ -563,13 +572,13 @@ namespace BSBalanceSim
 				Lives.push_back(W.Enemies.NumberOr(Type + TEXT(".health"), 20.f) * Mult * (E.bElite ? W.Enemies.NumberOr(TEXT("elite.health_mult"), 5.f) : 1.f));
 				Gems.push_back(FMath::Max(1, FMath::RoundToInt(W.Enemies.NumberOr(Type + TEXT(".xp"), 1.f) * static_cast<float>(BSWaveSchedule::XpScale(Tier, 1, W.Tables)))) * (E.bElite ? W.Enemies.NumberOr(TEXT("elite.xp_mult"), 8.f) : 1.f));
 				Health += Lives.back();
-				Soft += Lives.back() * (E.bElite ? TrapsOf(bTuned ? Pair : -1, Boss).Elite : 1.0);
+				Soft += Lives.back() * (E.bElite ? TrapsOf(bTuned ? Pair : -1, Boss, Hero).Elite : 1.0);
 				Xp += Gems.back();
 			}
 			// La foule limite aussi l'aire d'effet : à 6 vivants, un coup de zone ne touche pas 30 ennemis
 			const double Dense = std::pow(FMath::Min(static_cast<double>(Cap), Count) / 9.0, 0.35);
 			const double Spawn = static_cast<double>(Queue.Num()) / 4.0 * 0.7;
-			const FTraps& Laid = TrapsOf(bTuned ? Pair : -1, Boss);
+			const FTraps& Laid = TrapsOf(bTuned ? Pair : -1, Boss, Hero);
 			const double Rate = Now().Wave * Use * Dense * (1.0 - Laid.Busy) + Laid.Foe * Soft * FMath::Min(static_cast<double>(Cap) / FMath::Max(Count, 1.0), 1.0), Walk = WalkM / static_cast<double>(R.Stats.GetOr(TEXT("move_speed"), 7.f));
 			const double Whole = FMath::Max(Health / Rate, Spawn) + Walk;
 			// La dernière vague se vide en entier ; les autres s'arrêtent au chrono
@@ -1192,20 +1201,33 @@ BS_TEST(FBSBalancePlans, "BestSlayer.Equilibre.Plans")
 
 BS_TEST(FBSBalanceTraps, "BestSlayer.Equilibre.Pieges")
 {
-	// Les mêmes parties sans piège, puis avec chaque paire : un piège dès la vague 9, deux du second boss à la fin
+	// Les mêmes parties sans piège, avec chaque paire (un piège dès la vague 9, deux du second boss à la fin), puis avec un seul
 	const bool bSay = RunsAsked() > 0;
 	const auto Goal = [](const char* Key) { return static_cast<double>(Read("arena_waves.json", true).NumberOr(FString(TEXT("modes.complete.targets.")) + FString(Key), 0.f)); };
-	const char* const Names[4] = {"sans piège", "marteaux + fosses", "fosses + pylônes", "pylônes + marteaux"};
+	const char* const Names[8] = {"sans piège", "marteaux + fosses", "fosses + pylônes", "pylônes + marteaux", "", "marteaux seuls", "fosses seules", "pylônes seuls"};
 	const int32 Runs = RunsAsked() > 0 ? RunsAsked() : 3;
 	double Bare[4] = {}, Long0[4] = {};
-	for (int32 Pair = -1; Pair < 3; ++Pair)
+	for (const BSArenaShiftBench::FHands& Of : BSArenaShiftBench::Hands)
 	{
+		const FBSFlatJson Kit = Read("heroes/" + std::string(*FString(Of.Hero)) + ".json", true);
+		for (int32 I = 0; I < 3; ++I)
+		{
+			const FString At = FString(TEXT("attack.combo_knockback.")) + FString::FromInt(I);
+			BS_NEAR("le banc des pièges pousse comme le héros", Kit.NumberOr(At, -1.f), Of.Combo[I], 1.e-4);
+		}
+	}
+	for (int32 Pair = -1; Pair < 7; ++Pair)
+	{
+		if (Pair == 3) { continue; } // 3 : les paires à tour de rôle, c'est Rapport
 		if (bSay && Pair >= 0)
 		{
-			for (int32 Laid = 1; Laid <= 2; ++Laid)
+			for (int32 Laid = 1; Laid <= (Pair > 3 ? 1 : 2); ++Laid)
 			{
-				const FTraps& T = TrapsOf(Pair, Laid);
-				std::printf("pièges %-20s %d sorti(s) : un ennemi perd %.2f %%/s, un boss %.3f %%/s, le héros s'écarte %.1f %% du temps\n", Names[Pair + 1], Laid, 100.0 * T.Foe, 100.0 * T.Boss, 100.0 * T.Busy);
+				for (const TCHAR* Hero : Heroes)
+				{
+					const FTraps& T = TrapsOf(Pair, Laid, Hero);
+					std::printf("pièges %-20s %-9s %d sorti(s) : un ennemi perd %.2f %%/s, un boss %.3f %%/s, le héros s'écarte %.1f %% du temps\n", Names[Pair + 1], *FString(Hero), Laid, 100.0 * T.Foe, 100.0 * T.Boss, 100.0 * T.Busy);
+				}
 			}
 		}
 		double Least = 1.e9, Most = 0.0;
@@ -1219,7 +1241,8 @@ BS_TEST(FBSBalanceTraps, "BestSlayer.Equilibre.Pieges")
 			// Trois parties ne font pas une moyenne : les bornes de la partie se jugent à douze (et dans Rapport), le banc court compare
 			BS_TRUE("partie dans ses bornes, quels que soient les pièges", Runs < 12 || (Minutes >= Goal("run_min_min") && Minutes <= Goal("run_max_min")));
 			if (Pair < 0) { Bare[H] = Final; Long0[H] = Minutes; }
-			else { BS_TRUE("les pièges raccourcissent la partie d'une demi-minute au plus", Long0[H] - Minutes <= 0.5 && Minutes <= Long0[H] + 0.5); }
+			// 5 % d'une partie : pousser dans un piège paie (Brèche, qui pousse le plus, y gagne 0,7 min), sans changer la durée promise
+			else { BS_TRUE("les pièges raccourcissent la partie de trois quarts de minute au plus", Long0[H] - Minutes <= 0.75 && Minutes <= Long0[H] + 0.75); }
 			BS_TRUE("les pièges changent le combat, pas sa durée", FMath::Abs(Final / Bare[H] - 1.0) <= 0.1);
 			Least = FMath::Min(Least, Final);
 			Most = FMath::Max(Most, Final);

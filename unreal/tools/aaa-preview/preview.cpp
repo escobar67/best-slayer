@@ -659,6 +659,7 @@ int main(int Argc, char** Argv)
 			Z.Glow = TrapGlow;
 			Z.Progress = FMath::Clamp(Level, 0.f, 1.f);
 			Z.bPersistent = bHolds && Level >= 1.f;
+			Z.bBoil = Z.RimColor.A > 0.f;
 			Z.Flash = bHolds ? 0.f : 1.f;
 			S.Zones.push_back(Z);
 		};
@@ -1104,6 +1105,13 @@ int main(int Argc, char** Argv)
 			Traps(S, 1.f + T);
 			if (T <= Dt * 1.01f) { BSVfxRecipes::TrapSlam(S.Sim, C, Chalk, TrapAt(6.23, -1.02), 200.f); }
 			Volts(S, T, 2.f); }},
+		// Prise : le marteau achève un ennemi poussé dessous ; puis trois d'un coup dans la fosse
+		{"lieu_mue_prise", {.06f, .14f, .26f, .56f, .64f, .76f}, [&](FScene& S, float T) {
+			if (!bBack) { return; }
+			Watch(S);
+			Traps(S, 1.f + T);
+			if (T <= Dt * 1.01f) { BSVfxRecipes::TrapSlam(S.Sim, C, Chalk, TrapAt(6.23, -1.02), 200.f); BSVfxRecipes::TrapCatch(S.Sim, C, Chalk, TrapAt(6.23, -1.6), 1); }
+			if (std::fabs(T - .5f) <= Dt * .5f) { BSVfxRecipes::TrapCatch(S.Sim, C, Chalk, TrapAt(5.6, 4.3), 3); } }},
 		// Le sol se fend sous un marteau qui sort
 		{"lieu_mue_sortie", {.2f, .5f, .8f, .95f}, [&](FScene& S, float T) {
 			if (!bBack) { return; }

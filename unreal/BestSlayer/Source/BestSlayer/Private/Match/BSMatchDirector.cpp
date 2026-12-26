@@ -143,6 +143,7 @@ void ABSMatchDirector::TeamSound(const TCHAR* Name, bool bEvent, const FVector& 
 	if (Audio) { Audio->PlayEvent(Name, bPlaced ? At : FVector::ZeroVector, bPlaced); }
 	else if (!bEvent) { UBSAudioSubsystem::Cue(this, Name, At, FString(), false, bPlaced); }
 	ABSVfxWorld::BossCorpse(this, FString(Name), At, CorpseShake > 0.f ? Shake / CorpseShake : 1.f);
+	ABSArenaShift::ShowCatch(this, FString(Name), At);
 	OnTeamSound.Broadcast(FString(Name), bEvent, At, bPlaced, Shake);
 }
 

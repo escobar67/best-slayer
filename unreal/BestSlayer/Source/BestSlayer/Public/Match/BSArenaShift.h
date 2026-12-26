@@ -76,6 +76,25 @@ struct BESTSLAYER_API FBSTrapStrike
 	bool Hits(const FVector2D& Point, double BodyM) const;
 };
 
+/**
+ * Prises : les ennemis poussés qu'un piège vient d'achever. Un seul éclat et un seul son toutes les EveryS secondes, au milieu
+ * de ceux tombés entre-temps : trois morts d'un coup font un éclat plus fort, pas trois sons.
+ */
+struct BESTSLAYER_API FBSTrapCatch
+{
+	/** À partir de ce nombre, l'éclat est celui d'un groupe. */
+	static constexpr int32 Group = 3;
+
+	void Note(const FVector& At);
+	/** Avance le temps ; vrai quand un éclat part : son milieu, et combien d'ennemis il fête. */
+	bool Step(double Dt, double EveryS, FVector& OutAt, int32& OutCount);
+
+private:
+	FVector Sum = FVector(0.0, 0.0, 0.0);
+	int32 Count = 0;
+	double Wait = 0.0;
+};
+
 /** Place au sol d'un coup, à montrer (m) : le disque ou le couloir aux bouts ronds où un corps est touché, ni plus ni moins. */
 struct BESTSLAYER_API FBSTrapMark
 {
@@ -102,6 +121,8 @@ struct BESTSLAYER_API FBSTrapLook
 	float RiseShake = 0.54f, HammerShake = 0.f, HammerFeltM = 9.f;
 	/** La foudre grésille tant qu'elle blesse, à cet intervalle (s) ; 0 : un seul claquement au départ. */
 	float CrackleS = 0.f;
+	/** Un éclat de prise au plus dans ce délai (s) : FBSTrapCatch. */
+	double CatchS = 0.3;
 };
 
 /** Qui reçoit un coup de piège. */
@@ -162,8 +183,8 @@ public:
 	bool Reaches(const FVector2D& Point, double MarginM) const;
 	/** Le point le plus proche où un corps de rayon BodyM tient à côté des marteaux et des pylônes (les fosses se traversent). */
 	FVector2D Clear(const FVector2D& Point, double BodyM) const;
-	/** Vie retirée à un corps qui a MaxHealth. */
-	float DamageOf(const FBSTrapStrike& Strike, EBSTrapVictim Who, float MaxHealth) const;
+	/** Vie retirée à un corps qui a MaxHealth. bPushed : un héros vient de le pousser (PushedMult, PushedElites) ; rien de plus pour un boss ou un héros. */
+	float DamageOf(const FBSTrapStrike& Strike, EBSTrapVictim Who, float MaxHealth, bool bPushed = false) const;
 	/** Ce qu'un boss perd vraiment : tous pièges confondus, jamais plus de BossFightMax de sa vie. Taken : déjà perdu dans ce combat. */
 	float BossRoom(float Hurt, float MaxHealth, float Taken) const;
 	/** Un ennemi tué par un piège en poursuivant ce héros : vrai s'il compte pour lui (ChaseCredit : la part de ceux qui comptent). */
@@ -181,6 +202,9 @@ public:
 	double DelayS = 2.0;
 	double FormS = 2.5;
 	double PushCreditS = 2.5;
+	/** Un ennemi poussé dans un piège depuis moins de PushCreditS y perd autant de fois plus ; une Élite, PushedElites. */
+	float PushedMult = 1.f;
+	float PushedElites = 1.f;
 	/** Part de la vie d'un boss que tous les pièges ensemble peuvent lui prendre pendant un combat ; 0 : sans plafond. */
 	float BossFightMax = 0.f;
 	/** Part des ennemis attirés (pas poussés) sous un piège qui comptent pour le héros poursuivi ; 0 : aucun. */

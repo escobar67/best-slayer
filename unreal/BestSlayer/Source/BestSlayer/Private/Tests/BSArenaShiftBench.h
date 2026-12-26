@@ -22,7 +22,32 @@ namespace BSArenaShiftBench
 		double Power = 1.0;
 		/** Pas (m/s) d'un ennemi, et recul (m) d'un coup qui pousse. */
 		double Walk = 3.2, PushM = 1.6;
+		/** Part des coups du héros qui poussent vraiment vers le piège (FHands) ; les autres blessent sans déplacer. */
+		double PushShare = 0.5;
 	};
+
+	/**
+	 * Ce que les coups d'un héros déplacent, tiré de son enchaînement (heroes/<id>.json > attack.combo_knockback) et de la
+	 * retenue des ennemis (ABSEnemyBase::KnockbackDecayMS2) : à v m/s, un corps glisse de v² / 60 mètres.
+	 * Un coup compte s'il déplace d'un quart de mètre ; un sur deux seulement part vers le piège, les compétences et les
+	 * objets sans recul prennent le reste.
+	 */
+	struct FHands { const TCHAR* Hero; double Combo[3]; };
+	constexpr FHands Hands[4] = { { TEXT("fantassin"), { 4.0, 4.0, 14.0 } }, { TEXT("severe"), { 3.0, 4.0, 10.0 } },
+		{ TEXT("breche"), { 7.0, 9.0, 20.0 } }, { TEXT("demain_9"), { 1.2, 1.8, 5.5 } } };
+	constexpr double AimedShare = 0.5;
+	inline void Take(FPlan& Plan, const FHands& Of)
+	{
+		int32 Pushes = 0;
+		double Total = 0.0;
+		for (const double Speed : Of.Combo)
+		{
+			const double M = Speed * Speed / 60.0;
+			if (M >= 0.25) { ++Pushes; Total += M; }
+		}
+		Plan.PushShare = AimedShare * Pushes / 3.0;
+		Plan.PushM = Pushes > 0 ? Total / Pushes : 0.0;
+	}
 
 	struct FYield
 	{
@@ -30,6 +55,8 @@ namespace BSArenaShiftBench
 		double Kills = 0.0, ByTrap = 0.0, Mine = 0.0;
 		/** Part de vie retirée par les pièges, par ennemi debout et par seconde. */
 		double Loss = 0.0;
+		/** La même perte, seulement sur les ennemis que le héros venait de pousser. */
+		double Shoved = 0.0;
 		/** Part de sa propre vie que le héros perd en une minute s'il ne bouge pas. */
 		double Pain = 0.0;
 		/** Passages de piège par minute qui le visent : autant d'écarts à faire. */
@@ -39,7 +66,7 @@ namespace BSArenaShiftBench
 	inline FYield Play(FBSArenaShift Shift, const FVector2D& Hero, const FPlan& Plan)
 	{
 		constexpr double Dt = 1.0 / 30.0, Body = 0.45, Room = 0.95, Contact = 1.35;
-		struct FFoe { FVector2D At = FVector2D(0.0, 0.0); double Life = 1.0; double PushedAt = -100.0; int32 Unit = -1, Turn = -1; };
+		struct FFoe { FVector2D At = FVector2D(0.0, 0.0); double Life = 1.0; double PushedAt = -100.0, HitAt = -100.0; int32 Unit = -1, Turn = -1; };
 		std::vector<FFoe> Foes(static_cast<size_t>(Plan.Alive));
 		int32 Came = 0;
 		const auto Arrive = [&Came, &Hero](FFoe& F)
@@ -52,7 +79,7 @@ namespace BSArenaShiftBench
 		for (FFoe& F : Foes) { Arrive(F); }
 		Shift.SetAwake(true);
 		FYield Out;
-		double Swing = 0.0, Now = 0.0;
+		double Swing = 0.0, Now = 0.0, Due = 0.0;
 		int32 LastSet = -1, LastUnit = -1, LastTurn = -1;
 		// Une mise en place d'abord : la foule arrive, les cycles se décalent
 		const double Lead = 12.0;
@@ -87,16 +114,17 @@ namespace BSArenaShiftBench
 				{
 					if (!S.Hits(F.At, Body) || (bOnce && F.Unit == S.Unit && F.Turn == S.Turn)) { continue; }
 					if (bOnce) { F.Unit = S.Unit; F.Turn = S.Turn; }
-					const double Hurt = FMath::Min(static_cast<double>(Shift.DamageOf(S, EBSTrapVictim::Foe, 1.f)), F.Life);
+					const bool bShoved = Now - F.PushedAt <= Shift.PushCreditS;
+					const double Hurt = FMath::Min(static_cast<double>(Shift.DamageOf(S, EBSTrapVictim::Foe, 1.f, bShoved)), F.Life);
 					F.Life -= Hurt;
-					if (bCount) { Out.Loss += Hurt / (Plan.Alive * Plan.Seconds); }
+					if (bCount) { Out.Loss += Hurt / (Plan.Alive * Plan.Seconds); Out.Shoved += bShoved ? Hurt / (Plan.Alive * Plan.Seconds) : 0.0; }
 					if (F.Life > 1.e-6) { continue; }
 					if (bCount)
 					{
 						const double PerMin = 60.0 / Plan.Seconds;
 						Out.Kills += PerMin;
 						Out.ByTrap += PerMin;
-						Out.Mine += Now - F.PushedAt <= Shift.PushCreditS ? PerMin : PerMin * static_cast<double>(Shift.ChaseCredit);
+						Out.Mine += bShoved ? PerMin : PerMin * static_cast<double>(Shift.ChaseCredit);
 					}
 					Arrive(F);
 				}
@@ -111,11 +139,15 @@ namespace BSArenaShiftBench
 				for (FFoe& F : Foes)
 				{
 					const double Far = FVector2D::Distance(F.At, Hero);
-					if (Far < 2.6 && F.PushedAt < Now - 0.01 && (!Near || Far < FVector2D::Distance(Near->At, Hero))) { Near = &F; }
+					if (Far < 2.6 && F.HitAt < Now - 0.01 && (!Near || Far < FVector2D::Distance(Near->At, Hero))) { Near = &F; }
 				}
 				if (!Near) { break; }
 				Near->Life -= Plan.Power / 6.0;
-				Near->PushedAt = Now;
+				Near->HitAt = Now;
+				Due += Plan.PushShare;
+				const bool bPush = Due >= 1.0;
+				Due -= bPush ? 1.0 : 0.0;
+				if (bPush) { Near->PushedAt = Now; }
 				// Il pousse vers le piège qui s'annonce ou qui frappe, s'il est à portée ; sinon droit devant
 				FVector2D Dir = (Near->At - Hero).GetSafeNormal();
 				double Best = 6.0;
@@ -132,7 +164,7 @@ namespace BSArenaShiftBench
 						if (To.Size() < Best && To.Size() > 1.e-6) { Best = To.Size(); Dir = To.GetSafeNormal(); }
 					}
 				}
-				Near->At = Near->At + Dir * FMath::Min(Plan.PushM, Best);
+				if (bPush) { Near->At = Near->At + Dir * FMath::Min(Plan.PushM, Best); }
 				if (Near->Life <= 1.e-6)
 				{
 					if (bCount) { Out.Kills += 60.0 / Plan.Seconds; Out.Mine += 60.0 / Plan.Seconds; }
@@ -161,12 +193,12 @@ namespace BSArenaShiftBench
 				if (Hero.Size() > 12.0 || FVector2D::Distance(Shift.Clear(Hero, 0.4), Hero) > 1.e-6) { continue; }
 				const FYield Y2 = Play(Shift, Hero, Plan);
 				++Seen;
-				Out.Mean.Kills += Y2.Kills; Out.Mean.ByTrap += Y2.ByTrap; Out.Mean.Mine += Y2.Mine; Out.Mean.Loss += Y2.Loss; Out.Mean.Pain += Y2.Pain; Out.Mean.Dodges += Y2.Dodges;
+				Out.Mean.Kills += Y2.Kills; Out.Mean.ByTrap += Y2.ByTrap; Out.Mean.Mine += Y2.Mine; Out.Mean.Loss += Y2.Loss; Out.Mean.Shoved += Y2.Shoved; Out.Mean.Pain += Y2.Pain; Out.Mean.Dodges += Y2.Dodges;
 				if (Y2.Kills > Out.Best.Kills) { Out.Best = Y2; Out.At = Hero; }
 			}
 		}
 		const double N = FMath::Max(Seen, 1);
-		Out.Mean.Kills /= N; Out.Mean.ByTrap /= N; Out.Mean.Mine /= N; Out.Mean.Loss /= N; Out.Mean.Pain /= N; Out.Mean.Dodges /= N;
+		Out.Mean.Kills /= N; Out.Mean.ByTrap /= N; Out.Mean.Mine /= N; Out.Mean.Loss /= N; Out.Mean.Shoved /= N; Out.Mean.Pain /= N; Out.Mean.Dodges /= N;
 		return Out;
 	}
 
