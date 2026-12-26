@@ -239,7 +239,7 @@ struct BESTSLAYER_API FBSCourCalibration
 	/** Les mêmes de jour : rebond chaud de la cour ensoleillée sous les voûtes. */
 	float DayGalleryCd = 120.f;
 	/** Dernière lampe du registre des astres, repère du sud (cd) : la nuit seulement. */
-	float LastStarCd = 1500.f;
+	float LastStarCd = 400.f;
 	/** Contre-lumière des personnages, la nuit (lux) : sans elle, un ennemi à 10 m a la valeur du sol. Négatif : valeur commune. */
 	float NightCharacterFillLux = 7.f;
 	/** La même de jour. */
