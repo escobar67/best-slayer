@@ -2,6 +2,7 @@
 	"_doc": "Réglages d'Unreal : prise de coup, deuxième attaque des sept types (vagues 9 à 18), trois types nouveaux (arpenteur, bourdon, glaneur : Enemies/BSBestiaryBrains.h), quatre affixes d'Élite. Distances en m, vitesses en m/s. Le déroulé est dans Enemies/BSLateAttack.h.",
 	"_nouveau": [
 		"look.types.faucheur.rouge_franc",
+		"look.types.faucheur.brightness",
 		"look.types.fissureur.brightness",
 		"look.types.volant",
 		"look.types.tank",
@@ -72,11 +73,11 @@
 		"types": {
 			"faucheur": {"saturation": 0.5, "rouge_franc": 1.0, "brightness": 1.15},
 			"fissureur": {"saturation": 0.95, "brightness": 0.88},
-			"volant": {"saturation": 0.85, "tint": "#DCD4A4", "brightness": 1.2},
-			"arpenteur": {"saturation": 0.8, "tint": "#E4E6EA", "brightness": 0.86},
-			"bourdon": {"saturation": 0.85, "tint": "#E8E4DE", "brightness": 0.86},
-			"glaneur": {"saturation": 0.85, "tint": "#E8E4DE", "brightness": 0.64},
-			"tank": {"saturation": 0.62, "tint": "#DCE0E8", "brightness": 1.02},
+			"volant": {"saturation": 0.85, "tint": "#DCD4A4", "brightness": 1.15},
+			"arpenteur": {"saturation": 0.8, "tint": "#E4E6EA", "brightness": 0.94},
+			"bourdon": {"saturation": 0.85, "tint": "#E8E4DE", "brightness": 0.82},
+			"glaneur": {"saturation": 0.85, "tint": "#E8E4DE", "brightness": 0.61},
+			"tank": {"saturation": 0.62, "tint": "#DCE0E8", "brightness": 1.08},
 			"tireur": {"saturation": 0.75, "tint": "#DEE2E6", "brightness": 1.0},
 			"petard": {"saturation": 0.85, "tint": "#E6E6E8", "brightness": 1.05}
 		}

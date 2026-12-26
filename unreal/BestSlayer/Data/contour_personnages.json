@@ -4,9 +4,9 @@
 	"sombres": {"types": ["faucheur", "volant", "soigneur", "arpenteur", "bourdon", "glaneur", "fissureur"], "reflet": 0.25},
 	"arenes": {
 		"fonderie": {"lux": 9.5, "second": 0.45, "color": "#B9D2F2", "side_deg": 42, "pitch_deg": 34, "front_lux": 3.4, "sombres_lux": 7, "front_side_deg": 38, "front_pitch_deg": 30, "front_color": "#D8DCE6"},
-		"cour": {"lux": 12, "second": 0.45, "color": "#B4C6F0", "side_deg": 42, "pitch_deg": 34, "front_lux": 5.5, "sombres_lux": 7.5, "front_side_deg": 38, "front_pitch_deg": 30, "front_color": "#EADFCF"},
+		"cour": {"lux": 13.5, "second": 0.45, "color": "#B4C6F0", "side_deg": 42, "pitch_deg": 34, "front_lux": 5.5, "sombres_lux": 7.5, "front_side_deg": 38, "front_pitch_deg": 30, "front_color": "#EADFCF"},
 		"cour_jour": {"lux": 8.0, "second": 0.45, "color": "#FFF1DC", "side_deg": 45, "pitch_deg": 50, "front_lux": 3.8, "sombres_lux": 13, "front_side_deg": 38, "front_pitch_deg": 30, "front_color": "#F2EEE6"},
-		"radome": {"lux": 8.0, "second": 0.45, "color": "#A9CCFF", "side_deg": 42, "pitch_deg": 30, "front_lux": 4.2, "sombres_lux": 14, "front_side_deg": 38, "front_pitch_deg": 30, "front_color": "#F3E2D0"},
+		"radome": {"lux": 8.1, "second": 0.45, "color": "#A9CCFF", "side_deg": 42, "pitch_deg": 30, "front_lux": 3.9, "sombres_lux": 14, "front_side_deg": 38, "front_pitch_deg": 30, "front_color": "#F3E2D0"},
 		"astres_morts": {"lux": 10, "second": 0.45, "color": "#B4C6F0", "side_deg": 42, "pitch_deg": 34, "front_lux": 5.5, "sombres_lux": 7.5, "front_side_deg": 38, "front_pitch_deg": 30, "front_color": "#EADFCF"}
 	},
 	"rangs": {
@@ -15,6 +15,6 @@
 		"proche": 0.3, "ecart": 0.8, "elite": 0.6, "taille_proche": 0.13, "taille_fond": 0.05, "efface": 0.9,
 		"monte_s": 0.12, "baisse_s": 0.7, "tient_s": 0.5,
 		"voile": {"part": 0.12, "grand_m": 1.9, "pres_m": 4, "frappe_s": 1.0, "attente_s": 0.8, "force": 0.7, "pose_s": 0.5, "retour_s": 0.12},
-		"image": {"foule_gain": 2.7, "foule_lisere": 2.4, "boss_gain": 5.4, "clair_menage": 10, "attaque_gain": 1.75, "attaque_lueur": 3.2, "attaque_mat": 0.4, "attaque_lisere": 1.3, "fond_lisere": 0.5, "fond_gain": 0.75, "fond_clair": 1.5, "fond_gris": 0.22, "fond_mat": 0.25, "fond_lueur": 0.45}
+		"image": {"foule_gain": 2.7, "foule_lisere": 2.4, "boss_gain": 5.6, "clair_menage": 10, "attaque_gain": 1.78, "attaque_lueur": 4, "attaque_mat": 0.4, "attaque_lisere": 1.3, "fond_lisere": 0.5, "fond_gain": 0.75, "fond_clair": 1.5, "fond_gris": 0.22, "fond_mat": 0.25, "fond_lueur": 0.45}
 	}
 }
