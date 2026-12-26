@@ -93,7 +93,8 @@ struct BESTSLAYER_API FBSGroundLook
 
 /**
  * Partage des sommets entre les zones d'une image. Les plus proches du héros ou de la caméra gardent leurs dalles
- * entières, les lointaines en ont de plus simples : l'ordre d'enregistrement ne compte jamais.
+ * entières, les lointaines en ont de plus simples : l'ordre d'enregistrement ne compte pas, sauf l'image où des zones
+ * naissent en nombre (FloorOf).
  */
 struct BESTSLAYER_API FBSGroundCrowd
 {
@@ -107,6 +108,11 @@ struct BESTSLAYER_API FBSGroundCrowd
 	void Note(float AwayCm, int32 Rim, int32 Heart);
 	/** Détail de la dalle Id : il change dalle après dalle, jamais toute la zone d'un coup. */
 	int32 DetailOf(float AwayCm, int32 Id) const;
+	/**
+	 * Détail au plus fin d'une zone de plus que l'image d'avant : les limites ne la connaissent pas encore. Les zones où
+	 * se tient le héros et les autres zones ont chacune leur moitié du budget : une foule n'ôte rien au danger du héros.
+	 */
+	int32 FloorOf(float AwayCm) const;
 
 private:
 	struct FSeen
@@ -117,7 +123,12 @@ private:
 	};
 	static constexpr float NoLimit = 1.0e6f;
 	void Share(int32 Budget, float* Out) const;
+	/** À moins : le héros ou la caméra est dedans, ou presque. */
+	static constexpr float NearCm = 60.f;
 	TArray<FSeen> Seen;
+	/** Zones de l'image d'avant, et sommets déjà donnés dans celle-ci : proches, lointaines. */
+	int32 Known = 0;
+	int32 Given[2] = {0, 0};
 	FVector Hero = FVector::ZeroVector;
 	bool bHero = false;
 	/** Distance jusqu'où chaque détail est permis. */

@@ -482,10 +482,12 @@ float FBSGroundCrowd::Away(const FBSGroundShape& Shape, const FVector& Camera) c
 
 void FBSGroundCrowd::Note(float AwayCm, int32 Rim, int32 Heart)
 {
+	const int32 Floor = FloorOf(AwayCm);
 	FSeen& One = Seen.AddDefaulted_GetRef();
 	One.Away = AwayCm;
 	One.Rim = Rim;
 	One.Heart = Heart;
+	Given[AwayCm < NearCm ? 0 : 1] += One.Cost(FMath::Max(DetailOf(AwayCm, 0), Floor));
 }
 
 int32 FBSGroundCrowd::DetailOf(float AwayCm, int32 Id) const
@@ -493,6 +495,13 @@ int32 FBSGroundCrowd::DetailOf(float AwayCm, int32 Id) const
 	const float At = AwayCm + 300.f * (BSVfxMath::Hash(Id, 90) - 0.5f);
 	if (At <= FMath::Min(Limits[0], BSBrokenGroundDetail::CarvedCm)) { return 0; }
 	return At <= Limits[1] ? 1 : At <= Limits[2] ? 2 : LastDetail;
+}
+
+int32 FBSGroundCrowd::FloorOf(float AwayCm) const
+{
+	if (Seen.Num() < Known) { return 0; }
+	const int32 Eighths = Given[AwayCm < NearCm ? 0 : 1] * 8 / BSBrokenGround::FullVertices;
+	return Eighths < 2 ? 0 : Eighths < 3 ? 1 : Eighths < 4 ? 2 : LastDetail;
 }
 
 void FBSGroundCrowd::Share(int32 Budget, float* Out) const
@@ -533,6 +542,8 @@ void FBSGroundCrowd::Open(const FVector& InHero)
 		if (Want >= Limits[D]) { Limits[D] = Limits[D] >= Last ? NoLimit : FMath::Min(Want, Limits[D] + 25.f); }
 		else { Limits[D] = bFlood ? Want : FMath::Max(Want, FMath::Min(Limits[D], Last) - 60.f); }
 	}
+	Known = Seen.Num();
+	Given[0] = Given[1] = 0;
 	Seen.Reset();
 }
 
@@ -656,6 +667,7 @@ void BSBrokenGround::Build(const FBSGroundShape& Shape, const FBSGroundLook& InL
 	const FBSGroundStone& Place = Stone();
 	const float Far = FMath::Max(static_cast<float>(Long2(FVector2D(Shape.Center.X - Camera.X, Shape.Center.Y - Camera.Y))) - FMath::Max(Shape.Along, Shape.Across), 0.f);
 	const float Away = Crowd ? Crowd->Away(Shape, Camera) : Far;
+	const int32 Coarse = Crowd ? Crowd->FloorOf(Away) : 0;
 	int32 RimUp = 0, HeartUp = 0;
 	const float K = FMath::Clamp(Look.Progress, 0.f, 1.f);
 	const float Now = Look.bPersistent ? 0.f : BSVfxMath::SmoothStep(0.8f, 1.f, K);
@@ -676,7 +688,7 @@ void BSBrokenGround::Build(const FBSGroundShape& Shape, const FBSGroundLook& InL
 		const bool bUp = Luck < (bRim ? 0.68f : Look.bLiquid ? 0.12f : 0.46f) && FMath::Abs(Area2(Piece)) > 260.0;
 		RimUp += bUp && bRim ? 1 : 0;
 		HeartUp += bUp && !bRim ? 1 : 0;
-		const int32 Lod = Crowd ? Crowd->DetailOf(Away, Piece.Id) : Away > CarvedCm ? 1 : 0;
+		const int32 Lod = Crowd ? FMath::Max(Crowd->DetailOf(Away, Piece.Id), Coarse) : Away > CarvedCm ? 1 : 0;
 		// Le bord se lit dès la première image ; le cœur se lève dalle après dalle jusqu'au coup
 		const float Turn = FMath::Clamp((K - 0.86f * Way + 0.05f) / 0.14f, 0.f, 1.f);
 		const float Pop = Turn * (1.f + 0.35f * FMath::Sin(PI * Turn));

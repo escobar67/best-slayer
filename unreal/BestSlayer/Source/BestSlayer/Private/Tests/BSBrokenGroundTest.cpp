@@ -242,6 +242,31 @@ BS_TEST(FBSGroundNearFirstTest, "BestSlayer.Sol.Foule.LaZoneDuHerosGardeSesDalle
 	BS_PASS;
 }
 
+BS_TEST(FBSGroundBirthTest, "BestSlayer.Sol.Foule.SoixanteZonesNeesEnsemble")
+{
+	FGroundField Alone;
+	Alone.Add(FVector(40, 30, 0), 190.f);
+	const int32 Full = Alone.Draw(FVector::ZeroVector)[0];
+	// Au loin, puis serrées autour du héros ; celle du héros est enregistrée la dernière
+	for (const double Apart : {42.0, 6.0})
+	{
+		FGroundField Field;
+		for (int32 I = 0; I < 59; ++I) { Field.Add(BSVfxMath::Yaw(FVector(1, 0, 0), 137.5f * I) * (600.0 + Apart * I), 190.f); }
+		Field.Add(FVector(40, 30, 0), 190.f);
+		const TArray<int32> First = Field.Draw(FVector::ZeroVector);
+		const int32 Birth = Field.Total;
+		int32 Least = Full, Most = 0;
+		for (const int32 N : First) { Least = FMath::Min(Least, N); }
+		for (int32 I = 0; I < 60; ++I) { Field.Draw(FVector::ZeroVector); Most = FMath::Max(Most, Field.Total); }
+		std::printf("  mesure : soixante zones nées ensemble %d sommets, puis %d au plus ; la plus légère %d, celle du héros %d\n", Birth, Most, Least, First.Last());
+		BS_TRUE("bornées dès la première image", Birth < 3 * BSBrokenGround::FullVertices / 2);
+		BS_TRUE("et ensuite", Most < 3 * BSBrokenGround::FullVertices / 2);
+		BS_TRUE("chacune a son contour en dalles", Least >= 250);
+		BS_EQ("celle du héros a toutes ses dalles", First.Last(), Full);
+	}
+	BS_PASS;
+}
+
 BS_TEST(FBSGroundRankTest, "BestSlayer.Sol.Foule.ChangerDeRangNeClignotePas")
 {
 	// Le héros court à 7 m/s à travers 44 zones : elles changent de rang sans cesse
