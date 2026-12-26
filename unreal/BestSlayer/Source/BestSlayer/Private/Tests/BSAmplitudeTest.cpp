@@ -248,6 +248,116 @@ BS_TEST(FBSAmplitudeFlawsTest, "BestSlayer.Body.AmplitudeCorpsEntier")
 	BS_PASS;
 }
 
+BS_TEST(FBSAmplitudeWallsTest, "BestSlayer.Body.AmplitudeRemparts")
+{
+	const FAmplitudeBench& Bench = FAmplitudeBench::Get();
+	FBrecheWalls Walls;
+	BS_TRUE("remparts lus", Walls.Read(BS_BODY_DIR "remparts.txt"));
+	int Seen = 0;
+	for (const FStrikePlay& S : Bench.All)
+	{
+		if (S.Id != "breche") { continue; }
+		for (const double Speed : {0.0, 4.0})
+		{
+			const FWallMargin M = WallMarginOf(S, Bench.Pose(S), BS_BODY_DIR "breche_bras.peau", Walls, Bench.Body, &Bench.Written, Bench.Bosses, Speed);
+			if (M.Cm < 2.0) { std::printf("  breche %s à %.0f m/s : %.1f cm entre %s et le bras à %.3f s\n", S.Name.c_str(), Speed, M.Cm, M.Where.c_str(), M.At); }
+			BS_TRUE((S.Name + " se joue").c_str(), M.bOk);
+			BS_TRUE((S.Name + " : aucun bras ne touche un rempart").c_str(), M.Cm >= 2.0);
+		}
+		++Seen;
+	}
+	BS_TRUE("les treize gestes de Brèche", Seen >= 13);
+	// Sans les gestes écrits, les clips seuls traversent : le contrôle voit bien quelque chose
+	const FStrikePlay* Leap = Bench.Find("breche", "saut");
+	BS_TRUE("le clip seul du bond traverse", WallMarginOf(*Leap, Bench.Pose(*Leap), BS_BODY_DIR "breche_bras.peau", Walls, Bench.Body, nullptr, Bench.Bosses).Cm < 1.0);
+	BS_PASS;
+}
+
+BS_TEST(FBSAmplitudeStretchTest, "BestSlayer.Body.AmplitudeEtirement")
+{
+	const FAmplitudeBench& Bench = FAmplitudeBench::Get();
+	int Seen = 0;
+	for (const FStrikePlay& S : Bench.All)
+	{
+		if (AmplitudeHero(S.Id) || !Bench.Here(S)) { continue; }
+		const FStrikeStretch M = StretchOf(S, Bench.Pose(S), std::string(BS_BODY_DIR) + S.Model + ".tri", Bench.Body, &Bench.Written, Bench.Bosses);
+		const std::string Name = S.Id + " " + S.Name;
+		// Le fer de faux du faucheur s'étire dans son clip d'origine : sa part de surface suffit
+		const double Most = S.Id == "faucheur" ? 20.0 : 12.0;
+		if (M.TornPct.Value > 5.0 || M.Most.Value > Most) { std::printf("  %s : %.1f %% de la peau déchirée à %.2f s, étirée jusqu'à x%.1f à %.2f s\n", Name.c_str(), M.TornPct.Value, M.TornPct.At, M.Most.Value, M.Most.At); }
+		BS_TRUE((Name + " a ses triangles").c_str(), M.bOk);
+		BS_TRUE((Name + " ne déchire pas la peau").c_str(), M.TornPct.Value <= 5.0);
+		BS_TRUE((Name + " n'étire pas la peau en lambeaux").c_str(), M.Most.Value <= Most);
+		++Seen;
+	}
+	BS_TRUE("ennemis et boss", Seen >= 40);
+	BS_PASS;
+}
+
+BS_TEST(FBSAmplitudeCutTest, "BestSlayer.Body.AmplitudeGesteCoupe")
+{
+	// Une esquive ou un retour au repos coupe le geste n'importe où : les bras rattrapent, ils ne sautent pas
+	const FAmplitudeBench& Bench = FAmplitudeBench::Get();
+	int Seen = 0;
+	double Free = 0.0;
+	for (const FStrikePlay& S : Bench.All)
+	{
+		if (!AmplitudeHero(S.Id) || (S.Name != "ultime" && S.Name != "coup_1" && S.Name != "choc_lourd")) { continue; }
+		for (double Cut = 0.05; Cut < 0.8; Cut += 1.0 / 30.0)
+		{
+			FStrikePlay Broken = S;
+			Broken.Segs.clear();
+			double Left = Cut;
+			for (const FStrikeSeg& Seg : S.Segs)
+			{
+				if (Seg.Kind == 'A') { Broken.Segs.push_back(Seg); continue; }
+				if (Left <= 0.0) { break; }
+				Broken.Segs.push_back(Seg);
+				Broken.Segs.back().Dur = FMath::Min(Seg.Dur, Left);
+				Left -= Seg.Dur;
+			}
+			if (Left > 0.0) { break; }
+			FStrikeSeg Dash;
+			Dash.Kind = 'C';
+			Dash.Clip = "kit__dash";
+			Dash.Gesture = Dash.Held = "-";
+			Dash.Dur = 0.3;
+			Broken.Segs.push_back(Dash);
+			const auto Turn = [&](const FBSFlatJson* Written)
+			{
+				FStrikePeak Most;
+				std::vector<FBSPoseQuat> Last;
+				double Start = 0.0;
+				for (const FStrikeSeg& Seg : Broken.Segs) { Start += Seg.Dur; }
+				Start -= Dash.Dur;
+				FStrikeRun Run;
+				const bool bOk = Run.Play(Broken, Bench.Pose(S), Bench.Body, Written, Bench.Bosses, [&](const FBodyRig& Rig, char, double T)
+				{
+					std::vector<FBSPoseQuat> Now;
+					for (const char* Name : {"LeftArm", "LeftForeArm", "LeftHand", "RightArm", "RightForeArm", "RightHand"})
+					{
+						Now.push_back(Rig.World().Child(Rig.Model.Skeleton.Global(Rig.Pose, Rig.Model.Skeleton.Find(FString(Name)))).Rot);
+						if (T > Start && !Last.empty()) { Most.Take(FBSPoseQuat::Angle(Now.back(), Last[Now.size() - 1]) * 57.29577951, T - Start, Name); }
+					}
+					Last = Now;
+				});
+				BS_TRUE("l'esquive se joue", bOk);
+				return Most;
+			};
+			const FStrikePeak Now = Turn(&Bench.Written);
+			const double Was = Turn(nullptr).Value; // un clip d'origine coupé garde sa vivacité
+			Free = FMath::Max(Free, Was);
+			const double Most = FMath::Max(60.0, Was + 2.0);
+			if (Now.Value > Most) { std::printf("  %s %s coupé à %.2f s : %s tourne de %.0f° en une image\n", S.Id.c_str(), S.Name.c_str(), Cut, Now.Where.c_str(), Now.Value); }
+			BS_TRUE((S.Id + " " + S.Name + " coupé : aucun bras ne saute").c_str(), Now.Value <= Most);
+			++Seen;
+		}
+	}
+	std::printf("  gestes coupés par une esquive : %d essais, clips seuls jusqu'à %.0f° par image\n", Seen, Free);
+	BS_TRUE("tous les héros", Seen >= 60);
+	BS_PASS;
+}
+
 BS_TEST(FBSAmplitudeKeysTest, "BestSlayer.Body.AmplitudeClesEtOs")
 {
 	const FAmplitudeBench& Bench = FAmplitudeBench::Get();

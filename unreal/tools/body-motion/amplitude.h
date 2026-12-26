@@ -7,6 +7,9 @@
 
 #include "Animation/BSStrikeGlow.h"
 
+#include <algorithm>
+#include <array>
+
 struct FStrikeSeg
 {
 	char Kind = 'A';
@@ -230,11 +233,25 @@ inline double SunkIn(const FVector& P, const FVector& A, const FVector& B, doubl
 	return FMath::Max(R - (P - (A + Along * T)).Size(), 0.0);
 }
 
+/** Rayons du corps (cm, à l'échelle 1) mesurés sur le maillage de chaque héros : distance médiane de la peau à l'os, sans cape ni robe. */
+struct FHeroGirth
+{
+	double Trunk = 11.5, Thigh = 7.0, Head = 9.0, Forearm = 4.0;
+
+	static FHeroGirth Of(const std::string& Id)
+	{
+		if (Id == "breche") { return {16.0, 14.0, 8.5, 8.0}; } // 17 cm au buste avec sa stature (1,075)
+		if (Id == "severe") { return {11.5, 7.0, 6.7, 4.0}; }
+		if (Id == "demain_9") { return {10.7, 7.5, 10.3, 3.6}; }
+		return {};
+	}
+};
+
 inline FStrikeFlaws FlawsOf(const FStrikePlay& Strike, const std::string& PosePath, const FBSFlatJson& Body, const FBSFlatJson* Written, const FBSFlatJson& Bosses, const FBSFlatJson& Blades, double WalkMS = 0.0)
 {
 	constexpr double Deg = 180.0 / 3.14159265358979;
-	/** Longueur de l'épée depuis la main et rayons du corps (cm, à l'échelle 1), mesurés sur les maillages des héros. */
-	constexpr double BladeCm = 92.0, TrunkCm = 11.5, ThighCm = 7.0, HeadCm = 9.0, ForearmCm = 4.0;
+	constexpr double BladeCm = 92.0; // longueur de l'épée depuis la main
+	const FHeroGirth Girth = FHeroGirth::Of(Strike.Id);
 	const char* const Free[] = {"Hips", "Spine2", "LeftArm", "LeftForeArm", "RightArm", "RightForeArm", "LeftHand", "RightHand", "Head"};
 	FStrikeFlaws Out;
 	FStrikeRun Run;
@@ -272,8 +289,8 @@ inline FStrikeFlaws FlawsOf(const FStrikePlay& Strike, const std::string& PosePa
 			const FVector Hips = At("Hips").Pos, Neck = At("Neck").Pos, Head = At("Head").Pos, Top = At("HeadTop_End").Pos;
 			const auto Sunk = [&](const FVector& P)
 			{
-				double In = FMath::Max(SunkIn(P, Hips, Hips + (Neck - Hips) * 0.85, TrunkCm * S), SunkIn(P, Head + (Top - Head) * 0.3, Head + (Top - Head) * 0.7, HeadCm * S));
-				for (const std::string Side : {"Left", "Right"}) { In = FMath::Max(In, SunkIn(P, At((Side + "UpLeg").c_str()).Pos, At((Side + "Leg").c_str()).Pos, ThighCm * S)); }
+				double In = FMath::Max(SunkIn(P, Hips, Hips + (Neck - Hips) * 0.85, Girth.Trunk * S), SunkIn(P, Head + (Top - Head) * 0.3, Head + (Top - Head) * 0.7, Girth.Head * S));
+				for (const std::string Side : {"Left", "Right"}) { In = FMath::Max(In, SunkIn(P, At((Side + "UpLeg").c_str()).Pos, At((Side + "Leg").c_str()).Pos, Girth.Thigh * S)); }
 				return In;
 			};
 			for (const std::string Side : {"Left", "Right"})
@@ -287,7 +304,7 @@ inline FStrikeFlaws FlawsOf(const FStrikePlay& Strike, const std::string& PosePa
 				for (double Far = 15.0; Far <= BladeCm; Far += 5.0)
 				{
 					const FVector P = Palm.Pos + Palm.Rot.Rotate(Axis) * (Far * S);
-					Out.Blade.Take(FMath::Max(Sunk(P), SunkIn(P, At("LeftForeArm").Pos, At("LeftHand").Pos, ForearmCm * S)), Since, "lame");
+					Out.Blade.Take(FMath::Max(Sunk(P), SunkIn(P, At("LeftForeArm").Pos, At("LeftHand").Pos, Girth.Forearm * S)), Since, "lame");
 				}
 			}
 		}
@@ -389,24 +406,35 @@ struct FBodySkin
 		return !Points.empty();
 	}
 
+	/** Points dans le monde (cm), corps ramené à l'origine. */
+	std::vector<FVector> Spots(const FBodyRig& Rig) const
+	{
+		std::vector<FBSPoseBone> Bones;
+		std::vector<FVector> Out;
+		for (int32 I = 0; I < Rig.Pose.Num(); ++I) { Bones.push_back(Rig.World().Child(Rig.Model.Skeleton.Global(Rig.Pose, I))); }
+		Out.reserve(Points.size());
+		for (const std::vector<FHold>& Point : Points)
+		{
+			FVector P = FVector::ZeroVector;
+			double Whole = 0.0;
+			for (const FHold& H : Point) { P = P + Bones[static_cast<size_t>(H.Bone)].ToParent(H.At) * H.Weight; Whole += H.Weight; }
+			Out.push_back(P * (1.0 / Whole) - Rig.Pos);
+		}
+		return Out;
+	}
+
 	/** Silhouette à DistCm, sous un angle (degrés) : 0 = de dos, 180 = de face. TallCm : hauteur du corps au repos, qui fixe le cadre. */
 	FMask Black(const FBodyRig& Rig, double YawDeg, double PitchDeg, double DistCm, double TallCm) const
 	{
 		constexpr double Rad = 3.14159265358979 / 180.0;
-		std::vector<FBSPoseBone> Bones;
-		for (int32 I = 0; I < Rig.Pose.Num(); ++I) { Bones.push_back(Rig.World().Child(Rig.Model.Skeleton.Global(Rig.Pose, I))); }
 		const FVector Flat(-std::sin(YawDeg * Rad), std::cos(YawDeg * Rad), 0.0);
 		const FVector Look = Flat * std::cos(PitchDeg * Rad) - FVector(0.0, 0.0, std::sin(PitchDeg * Rad));
 		const FVector Right(Flat.Y, -Flat.X, 0.0);
 		const FVector Up = FVector(0.0, 0.0, std::cos(PitchDeg * Rad)) + Flat * std::sin(PitchDeg * Rad);
 		const double Zoom = Side / (TallCm * 2.0) * DistCm;
 		FMask Mask(static_cast<size_t>(Side * Side), 0);
-		for (const std::vector<FHold>& Point : Points)
+		for (FVector P : Spots(Rig))
 		{
-			FVector P = FVector::ZeroVector;
-			double Whole = 0.0;
-			for (const FHold& H : Point) { P = P + Bones[static_cast<size_t>(H.Bone)].ToParent(H.At) * H.Weight; Whole += H.Weight; }
-			P = P * (1.0 / Whole) - Rig.Pos;
 			P.X = -P.X;
 			const FVector From = P - FVector(0.0, 0.0, TallCm * 0.6) + Look * DistCm;
 			const double Deep = FVector::DotProduct(From, Look);
@@ -465,5 +493,225 @@ inline FStrikeShade ShadeOf(const FStrikePlay& Strike, const std::string& PosePa
 		Out.Views[V] = Changed / FMath::Max(Was, 1.0);
 	}
 	Out.bOk = true;
+	return Out;
+}
+
+/** Peau tirée par un geste : un trou ou un éclat entre deux plaques se voit ici avant de se voir à l'écran. */
+struct FStrikeStretch
+{
+	bool bOk = false;
+	/** Part de la surface affichée dont l'aire a plus que quadruplé (%), et étirement dépassé par 1 % de la surface (fois), au pire moment. */
+	FStrikePeak TornPct, Most;
+};
+
+inline FStrikeStretch StretchOf(const FStrikePlay& Strike, const std::string& PosePath, const std::string& TriPath, const FBSFlatJson& Body, const FBSFlatJson* Written, const FBSFlatJson& Bosses)
+{
+	FStrikeStretch Out;
+	FStrikeRun Run;
+	FBodySkin Tris;
+	/** Repos d'un triangle : premier côté, second côté le long du premier et en travers. */
+	std::vector<std::array<double, 3>> Flat;
+	double Rest = 0.0, Last = -1.0;
+	for (const FStrikeSeg& Seg : Strike.Segs)
+	{
+		if (Seg.Kind != 'A') { break; }
+		Rest += Seg.Dur;
+	}
+	int Frame = 0;
+	const bool bPlayed = Run.Play(Strike, PosePath, Body, Written, Bosses, [&](const FBodyRig& Rig, char Kind, double T)
+	{
+		if (Last < 0.0) { Tris.Read(TriPath, Rig.Model.Skeleton); }
+		Last = T;
+		const bool bRest = Kind == 'A' && std::fabs(T - Rest) < 0.5 / 60.0;
+		if (!bRest && (Flat.empty() || ++Frame % 3 != 0)) { return; }
+		const std::vector<FVector> At = Tris.Spots(Rig);
+		std::vector<std::pair<double, double>> Pulled; // étirement, aire gagnée
+		double Whole = 0.0, Torn = 0.0;
+		for (size_t I = 0; I + 2 < At.size(); I += 3)
+		{
+			const FVector A = At[I + 1] - At[I], B = At[I + 2] - At[I];
+			if (bRest)
+			{
+				const double Long = FMath::Max(A.Size(), 1e-6), Along = FVector::DotProduct(A, B) / Long;
+				Flat.push_back({Long, Along, std::sqrt(FMath::Max(B.SizeSquared() - Along * Along, 0.0))});
+				continue;
+			}
+			const std::array<double, 3>& Was = Flat[I / 3];
+			if (Was[2] < 0.05 || Was[0] < 0.05) { continue; }
+			const FVector U = A * (1.0 / Was[0]), V = (B - U * Was[1]) * (1.0 / Was[2]);
+			const double Uu = U.SizeSquared(), Vv = V.SizeSquared(), Uv = FVector::DotProduct(U, V);
+			const double Area = std::sqrt(FMath::Max(Uu * Vv - Uv * Uv, 0.0));
+			Pulled.push_back({std::sqrt((Uu + Vv) * 0.5 + std::sqrt((Uu - Vv) * (Uu - Vv) * 0.25 + Uv * Uv)), Area});
+			Whole += Area;
+			Torn += Area > 4.0 ? Area : 0.0;
+		}
+		if (bRest || Pulled.empty()) { return; }
+		std::sort(Pulled.rbegin(), Pulled.rend());
+		double Seen = 0.0, Most = 0.0;
+		for (const auto& Each : Pulled) { Most = Each.first; Seen += Each.second; if (Seen > Whole * 0.01) { break; } }
+		Out.TornPct.Take(Torn / Whole * 100.0, T - Rest, "peau");
+		Out.Most.Take(Most, T - Rest, "peau");
+	});
+	Out.bOk = bPlayed && !Flat.empty();
+	return Out;
+}
+
+/** Les deux remparts de Brèche tels que le kit les place : BSBrecheKit.cpp, TickHeldWalls, HeldPose et RempartPose. */
+struct FBrecheWalls
+{
+	static constexpr double Stature = 1.075, Cell = 4.0, FarCm = 8.0;
+	/** Surface de chaque pièce (cm, X à droite, Y devant, Z en haut), rangée en cases de Cell. */
+	std::vector<FVector> Piece[2];
+	std::vector<std::vector<int>> Cells[2];
+	/** Cases à moins de FarCm d'une case pleine : ailleurs, rien à chercher. */
+	std::vector<char> Close[2];
+	static constexpr int Wide = 36;
+
+	static int Slot(const FVector& P)
+	{
+		const int X = static_cast<int>(std::floor(P.X / Cell)) + Wide / 2, Y = static_cast<int>(std::floor(P.Y / Cell)) + Wide / 2, Z = static_cast<int>(std::floor(P.Z / Cell)) + Wide / 2;
+		return X < 0 || Y < 0 || Z < 0 || X >= Wide || Y >= Wide || Z >= Wide ? -1 : (Z * Wide + Y) * Wide + X;
+	}
+
+	template <typename FDo>
+	static void Around(const FVector& P, FDo Do)
+	{
+		for (double X = -FarCm; X <= FarCm; X += Cell)
+		{
+			for (double Y = -FarCm; Y <= FarCm; Y += Cell)
+			{
+				for (double Z = -FarCm; Z <= FarCm; Z += Cell)
+				{
+					const int At = Slot(P + FVector(X, Y, Z));
+					if (At >= 0) { Do(static_cast<size_t>(At)); }
+				}
+			}
+		}
+	}
+
+	bool Read(const std::string& Path)
+	{
+		std::ifstream In(Path);
+		int Side = 0;
+		FVector P;
+		for (std::vector<std::vector<int>>& C : Cells) { C.assign(static_cast<size_t>(Wide * Wide * Wide), {}); }
+		while (In >> Side >> P.X >> P.Y >> P.Z)
+		{
+			P = P * Stature;
+			const int At = Slot(P);
+			if (Side < 0 || Side > 1 || At < 0) { return false; }
+			Cells[Side][static_cast<size_t>(At)].push_back(static_cast<int>(Piece[Side].size()));
+			Piece[Side].push_back(P);
+		}
+		for (int S = 0; S < 2; ++S)
+		{
+			Close[S].assign(Cells[S].size(), 0);
+			for (const FVector& Each : Piece[S]) { Around(Each, [&](size_t At) { Close[S][At] = 1; }); }
+		}
+		return !Piece[0].empty() && !Piece[1].empty();
+	}
+
+	/** Distance (cm) d'un point à la surface d'une pièce, dans son repère ; FarCm au-delà. */
+	double Off(int Side, const FVector& P) const
+	{
+		const int Here = Slot(P);
+		if (Here < 0 || !Close[Side][static_cast<size_t>(Here)]) { return FarCm; }
+		double Best = FarCm * FarCm;
+		Around(P, [&](size_t At)
+		{
+			for (const int I : Cells[Side][At]) { Best = FMath::Min(Best, (Piece[Side][static_cast<size_t>(I)] - P).SizeSquared()); }
+		});
+		return std::sqrt(Best);
+	}
+};
+
+/** Plus petite distance (cm) entre les avant-bras ou les mains de Brèche et ses remparts : zéro dès que l'un entre dans l'autre. */
+struct FWallMargin
+{
+	bool bOk = false;
+	double Cm = 1e9, At = 0.0;
+	std::string Where;
+	/** Points de peau à moins de 2,5 cm, toutes images confondues : ce qui reste à dégager. */
+	int Near = 0;
+};
+
+inline FWallMargin WallMarginOf(const FStrikePlay& Strike, const std::string& PosePath, const std::string& ArmPath, const FBrecheWalls& Walls, const FBSFlatJson& Body, const FBSFlatJson* Written, const FBSFlatJson& Bosses, double WalkMS = 0.0)
+{
+	constexpr double Dt = 1.0 / 60.0, Pi = 3.14159265358979;
+	FWallMargin Out;
+	FStrikeRun Run;
+	FBodySkin Arms;
+	if (WalkMS > 0.0) { Run.Walk = [WalkMS](double) { return FVector(0.0, WalkMS, 0.0); }; }
+	/** Ce que fait le kit et quand : élan du bras, garde, rempart lancé (bit 0 gauche, bit 1 droite). */
+	struct FBeat { double At; bool bSwing, bGuard; int Thrown; };
+	std::vector<FBeat> Beats;
+	double Start = 0.0, Rest = -1.0;
+	for (const FStrikeSeg& Seg : Strike.Segs)
+	{
+		if (Seg.Kind != 'A' && Rest < 0.0) { Rest = Start; }
+		const bool bIdle = Seg.Clip.rfind("kit__", 0) != 0 || Seg.Clip == "kit__charge_hold" || Seg.Clip == "kit__ult_windup" || Seg.Clip.rfind("kit__hit_", 0) == 0;
+		const bool bGuard = Seg.Clip == "kit__guard_up";
+		if (!bIdle) { Beats.push_back({Start, !bGuard, bGuard, Seg.Clip == "kit__skill_throw" ? 3 : 0}); }
+		const int Thrown = Seg.Clip == "kit__combo_1" ? 2 : Seg.Clip == "kit__combo_2" ? 1 : Seg.Clip == "kit__combo_3" ? 3 : 0;
+		if (Thrown) { Beats.push_back({Start + Seg.Dur, false, false, Thrown}); }
+		Start += Seg.Dur;
+	}
+	FVector Held(0.69, -0.18, 1.31), Before = Held, From[2];
+	double Swing = 0.0, FlownS[2] = {1.0, 1.0};
+	int Volley = 0;
+	bool bGuard = false, bRead = false;
+	size_t Next = 0;
+	const bool bPlayed = Run.Play(Strike, PosePath, Body, Written, Bosses, [&](const FBodyRig& Rig, char Kind, double T)
+	{
+		if (!bRead) { bRead = Arms.Read(ArmPath, Rig.Model.Skeleton); }
+		for (double& Flown : FlownS) { Flown += Dt; }
+		for (; Next < Beats.size() && Beats[Next].At < T - Dt * 0.5; ++Next)
+		{
+			const FBeat& Beat = Beats[Next];
+			if (Beat.bSwing) { Swing = 1.0; }
+			bGuard = bGuard || Beat.bGuard;
+			for (int Side = 0; Side < 2; ++Side) { if (Beat.Thrown & (1 << Side)) { From[Side] = Held; FlownS[Side] = 0.0; Volley = Beat.Thrown; } }
+		}
+		Swing = FMath::Max(Swing - Dt * 4.6, 0.0);
+		const double Push = std::sin(Swing * Pi);
+		Before = Held;
+		Held = Held + ((bGuard ? FVector(0.37, 0.42, 1.31) : FVector(0.69 + Push * 0.24, -0.18 + Push * 0.8, 1.31)) - Held) * (1.0 - std::exp(-16.0 * Dt));
+		if (Kind == 'A' || !bRead) { return; }
+		const std::vector<FVector> At = Arms.Spots(Rig);
+		for (int Side = 0; Side < 2; ++Side)
+		{
+			const double Sign = Side == 0 ? -1.0 : 1.0, Go = FMath::Min(FlownS[Side] / 0.16, 1.0), Back = FMath::Clamp((FlownS[Side] - 0.16) / 0.28, 0.0, 1.0);
+			const double Open = (bGuard ? 0.38 : 0.08) - (FlownS[Side] < 0.44 ? std::sin(Go * Pi) * 0.28 : 0.0);
+			const double Cos = std::cos(Open), Sin = std::sin(Open) * -Sign;
+			// L'image tombe entre deux ticks du kit, et le bouclier flotte de 4 cm en hauteur
+			for (const FVector& Tick : {Before, Held})
+			{
+				FVector Spot(Tick.X * Sign, Tick.Y, Tick.Z);
+				if (FlownS[Side] < 0.44)
+				{
+					const FVector Left(From[Side].X * Sign, From[Side].Y, From[Side].Z), Far(Volley == 3 ? 0.0 : Left.X, 5.0, 1.31);
+					Spot = (Left + (Far - Left) * Go) * (1.0 - Back) + Spot * Back;
+				}
+				for (const double Bob : {-0.04, 0.0, 0.04})
+				{
+					const FVector Middle = (Spot + FVector(0.0, 0.0, Bob)) * (100.0 * FBrecheWalls::Stature);
+					for (size_t I = 0; I < At.size(); ++I)
+					{
+						// Le banc regarde vers +Y avec la droite du corps en −X
+						const double X = -At[I].X - Middle.X, Y = At[I].Y - Middle.Y;
+						const double Cm = Walls.Off(Side, FVector(X * Cos - Y * Sin, X * Sin + Y * Cos, At[I].Z - Middle.Z));
+						Out.Near += Cm < 2.5 ? 1 : 0;
+						if (Cm < Out.Cm)
+						{
+							Out.Cm = Cm;
+							Out.At = T - Rest;
+							Out.Where = std::string(Side == 0 ? "rempart gauche, " : "rempart droit, ") + *Rig.Model.Skeleton.Names[Arms.Points[I][0].Bone];
+						}
+					}
+				}
+			}
+		}
+	});
+	Out.bOk = bPlayed && bRead;
 	return Out;
 }

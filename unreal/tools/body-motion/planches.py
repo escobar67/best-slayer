@@ -99,6 +99,7 @@ class Model:
                 C.append(self.color(p, mix(self.acc(a["TEXCOORD_0"]).astype(float)) if "TEXCOORD_0" in a else None, n))
         self.P, self.N, self.C, self.J, self.W = (np.concatenate(x) if x else None for x in (P, N, C, J, W))
         self.rest = np.array(self.rest)
+        self.tris = [(pos, idx, area, j, w) for pos, idx, area, p, a, j, w in tris]
 
     def acc(self, i):
         a = self.d["accessors"][i]

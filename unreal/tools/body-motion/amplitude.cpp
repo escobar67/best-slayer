@@ -1,5 +1,5 @@
 // Tableau d'amplitude de tous les coups, ou poses d'un coup image par image (planches.py).
-//   amplitude <dossier des poses> <animation> <gestes> <gestes de boss> <frappes> tableau|avant|defauts|ombres
+//   amplitude <dossier des poses> <animation> <gestes> <gestes de boss> <frappes> tableau|avant|defauts|ombres|remparts [<id> <coup>]
 //   amplitude … poses <id> <coup> <avant 0|1> <marche m/s vers l'avant> <saut 0|1>
 #include "amplitude.h"
 
@@ -39,15 +39,36 @@ namespace
 		return 0;
 	}
 
-	/** Silhouettes noires de chaque annonce : surface changée (% du repos), vue du jeu, de face, de profil ; puis plus grande rotation d'un os en une image. */
+	/** Silhouettes noires de chaque annonce : surface changée (% du repos), vue du jeu, de face, de profil ; plus grande rotation d'un os en une image ; peau étirée. */
 	int Shades(const std::vector<FStrikePlay>& All, const std::string& Dir, const FBSFlatJson& Body, const FBSFlatJson& Written, const FBSFlatJson& Bosses)
 	{
 		for (const FStrikePlay& S : All)
 		{
 			const FStrikeShade M = ShadeOf(S, Dir + S.Model + ".txt", Dir + S.Model + ".peau", Body, &Written, Bosses);
 			if (!M.bOk) { continue; }
+			const FStrikeStretch Skin = StretchOf(S, Dir + S.Model + ".txt", Dir + S.Model + ".tri", Body, &Written, Bosses);
 			const FStrikePeak Jump = JumpOf(S, Dir + S.Model + ".txt", Body, &Written, Bosses);
-			std::printf("%-16s %-12s %4.0f %4.0f %4.0f   os %3.0f %s@%.2f\n", S.Id.c_str(), S.Name.c_str(), M.Views[0] * 100.0, M.Views[1] * 100.0, M.Views[2] * 100.0, Jump.Value, Jump.Where.c_str(), Jump.At);
+			std::printf("%-16s %-12s %4.0f %4.0f %4.0f   os %3.0f %s@%.2f   peau %4.1f %% x%.1f@%.2f\n", S.Id.c_str(), S.Name.c_str(), M.Views[0] * 100.0, M.Views[1] * 100.0, M.Views[2] * 100.0, Jump.Value, Jump.Where.c_str(), Jump.At,
+				Skin.TornPct.Value, Skin.Most.Value, Skin.Most.At);
+		}
+		return 0;
+	}
+
+	/** Marge entre les bras de Brèche et ses remparts, à l'arrêt et en marche ; geste écrit puis clip seul. */
+	int Margins(const std::vector<FStrikePlay>& All, const std::string& Dir, const FBSFlatJson& Body, const FBSFlatJson& Written, const FBSFlatJson& Bosses)
+	{
+		FBrecheWalls Walls;
+		if (!Walls.Read(Dir + "remparts.txt")) { return 1; }
+		for (const FStrikePlay& S : All)
+		{
+			if (S.Id != "breche") { continue; }
+			std::printf("%-13s", S.Name.c_str());
+			for (const auto& Case : {std::pair<const FBSFlatJson*, double>{&Written, 0.0}, {&Written, 4.0}, {nullptr, 0.0}})
+			{
+				const FWallMargin M = WallMarginOf(S, Dir + S.Model + ".txt", Dir + "breche_bras.peau", Walls, Body, Case.first, Bosses, Case.second);
+				std::printf(" | %4.1f cm %5.3f %-38s %5d", M.Cm, M.At, M.Where.c_str(), M.Near);
+			}
+			std::printf("\n");
 		}
 		return 0;
 	}
@@ -94,8 +115,10 @@ int main(int Argc, char** Argv)
 	if (Argc < 7) { return 2; }
 	const std::string Dir = std::string(Argv[1]) + "/", Way = Argv[6];
 	const FBSFlatJson Body = BodyFlat(Argv[2]), Written = BodyFlat(Argv[3]), Bosses = BodyFlat(Argv[4]);
-	const std::vector<FStrikePlay> All = FStrikePlay::Read(Argv[5]);
+	std::vector<FStrikePlay> All = FStrikePlay::Read(Argv[5]);
+	if (Way != "poses" && Argc > 8) { std::erase_if(All, [&](const FStrikePlay& S) { return S.Id != Argv[7] || S.Name != Argv[8]; }); }
 	if (Way == "ombres") { return Shades(All, Dir, Body, Written, Bosses); }
+	if (Way == "remparts") { return Margins(All, Dir, Body, Written, Bosses); }
 	if (Way == "defauts") { return Flaws(All, Dir, Body, Written, Bosses); }
 	if (Way != "poses") { return Table(All, Dir, Body, Way == "avant" ? nullptr : &Written, Bosses); }
 	if (Argc < 12) { return 2; }
