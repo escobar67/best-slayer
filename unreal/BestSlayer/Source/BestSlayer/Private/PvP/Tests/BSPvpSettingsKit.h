@@ -122,7 +122,7 @@ namespace BSPvpSettingsKit
 					for (int32 I = 0; I < Pulses; ++I) { Cast(21 * I, Skill, false); }
 					Cast(21 * Pulses, Num(N, TEXT("skill.detonation_damage")) + (bTuned ? 0.5f * static_cast<float>(Pulses) * Num(N, TEXT("skill.detonation_per_pulse")) : 0.f), false); // la moitié des pulsations tombe
 				}
-				else { Cast(0, Skill * 0.5f, false); Cast(20, Skill + Num(N, TEXT("skill.mark_bonus")) + 0.25f * Num(N, TEXT("skill.departure_echo")), false); } // l'écho du départ, à demi-force, un sur deux
+				else { Cast(0, Skill * 0.5f, false); Cast(20, Skill + Num(N, TEXT("skill.mark_bonus")) + 0.25f * (Num(N, TEXT("skill.sweet_mult"), 1.f) + Num(N, TEXT("skill.early_mult"), 1.f)) * Num(N, TEXT("skill.departure_echo")), false); } // l'écho du départ : un sur deux touche, un sur deux est mûr
 				Next = static_cast<float>(T) + Num(N, TEXT("skill.cooldown")) * 60.f * B.Cooldown * (bTuned ? 1.f - 0.5f * Num(N, TEXT("skill.catch_refund")) : 1.f); // une lame sur deux rattrapée
 				T += 14;
 			}

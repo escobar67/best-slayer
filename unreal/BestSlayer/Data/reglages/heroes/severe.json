@@ -24,7 +24,7 @@
     "flight_haste_floor": 0.4,
     "shard_damage": 6.0,
     "finisher_bonus_per_extra": 10,
-    "return_radius": 2.2,
+    "return_radius": 2.5,
     "edge_bonus": 0.15,
     "edge_from": 5.2,
     "edge_to": 8.2,
