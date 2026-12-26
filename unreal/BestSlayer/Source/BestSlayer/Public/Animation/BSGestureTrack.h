@@ -57,9 +57,15 @@ struct BESTSLAYER_API FBSGestureTrack
 	/** Par jambe des réglages : droite, avant, haut (m), tour à droite (degrés). Sans clé, le pied reste où le clip l'a posé. */
 	TArray<FBSGestureCurve> Feet;
 
-	/** Tous les gestes d'un personnage ; vide s'il n'en a pas. */
-	static TArray<FBSGestureTrack> LoadAll(const FBSFlatJson& Json, const FString& Id, int32 Legs);
+	/** Tous les gestes d'un personnage ; vide s'il n'en a pas. Problems reçoit une ligne par clé mal écrite ou inconnue. */
+	static TArray<FBSGestureTrack> LoadAll(const FBSFlatJson& Json, const FString& Id, int32 Legs, TArray<FString>* Problems = nullptr);
 	/** Axe de l'arme dans la main droite (« lame » du personnage) ; nul : la main ne se tourne pas. */
 	static FVector LoadBlade(const FBSFlatJson& Json, const FString& Id);
+	/** Pli de la tête sur le buste, au plus (« cou_max_deg » du personnage) ; 0 : libre. */
+	static float LoadNeckMax(const FBSFlatJson& Json, const FString& Id);
+	/** Vitesse d'un bras, au plus (« bras_max_deg_s » du personnage) ; 0 : libre. */
+	static float LoadArmMax(const FBSFlatJson& Json, const FString& Id);
+	/** Os que les gestes tournent et que ce corps n'a pas, avec leur clip. */
+	static TArray<FString> LostBones(const TArray<FBSGestureTrack>& All, const FBSPoseSkeleton& Skeleton);
 	static int32 Find(const TArray<FBSGestureTrack>& All, const FString& Name);
 };

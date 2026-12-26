@@ -50,6 +50,38 @@ namespace
 		Out.Blade = FBSGestureCurve::Load(Mine, TEXT("blade"), 2);
 		return Out;
 	}
+
+	/** Une ligne par courbe refusée et par clé inconnue d'un geste : sans elle, la partie du geste manque sans un mot. */
+	void GestureProblems(const FBSFlatJson& One, const FString& Where, int32 Legs, TArray<FString>& Out)
+	{
+		const auto Check = [&One, &Where, &Out](const FString& Path, int32 MinWidth)
+		{
+			if (!FBSGestureCurve::Load(One, Path, MinWidth).IsValid()) { Out.Add(Where + TEXT(" > ") + Path + TEXT(" : clés mal écrites, courbe ignorée")); }
+		};
+		for (const FString& Part : GestureNames(One))
+		{
+			const FBSFlatJson Under = GestureUnder(One, Part);
+			if (Part == TEXT("_doc")) { continue; }
+			if (Part == TEXT("shift_m")) { Check(Part, 3); }
+			else if (Part == TEXT("turn"))
+			{
+				for (const FString& Bone : GestureNames(Under)) { Check(FBSFlatJson::Key(Part, Bone), 3); }
+			}
+			else if (Part == TEXT("pieds"))
+			{
+				for (int32 I = 0; I < Legs; ++I) { Check(FBSFlatJson::Key(Part, I), 4); }
+			}
+			else if (Part == TEXT("main_g") || Part == TEXT("main_d"))
+			{
+				for (const FString& Curve : GestureNames(Under))
+				{
+					if (Curve == TEXT("at") || Curve == TEXT("elbow") || Curve == TEXT("blade")) { Check(FBSFlatJson::Key(Part, Curve), Curve == TEXT("at") ? 3 : 2); }
+					else { Out.Add(Where + TEXT(" > ") + Part + TEXT(" > ") + Curve + TEXT(" : clé inconnue")); }
+				}
+			}
+			else { Out.Add(Where + TEXT(" > ") + Part + TEXT(" : clé inconnue")); }
+		}
+	}
 }
 
 FBSGestureCurve FBSGestureCurve::Load(const FBSFlatJson& Json, const FString& Prefix, int32 MinWidth)
@@ -94,7 +126,7 @@ double FBSGestureCurve::At(double Time, int32 Channel) const
 	return Value(K) * (2.0 * U3 - 3.0 * U2 + 1.0) + Speed(K) * Long * (U3 - 2.0 * U2 + U) + Value(K + 1) * (3.0 * U2 - 2.0 * U3) + Speed(K + 1) * Long * (U3 - U2);
 }
 
-TArray<FBSGestureTrack> FBSGestureTrack::LoadAll(const FBSFlatJson& Json, const FString& Id, int32 Legs)
+TArray<FBSGestureTrack> FBSGestureTrack::LoadAll(const FBSFlatJson& Json, const FString& Id, int32 Legs, TArray<FString>* Problems)
 {
 	TArray<FBSGestureTrack> Out;
 	const FBSFlatJson Mine = GestureUnder(GestureUnder(Json, FBSFlatJson::Key(FString(TEXT("personnages")), Id)), TEXT("clips"));
@@ -103,6 +135,7 @@ TArray<FBSGestureTrack> FBSGestureTrack::LoadAll(const FBSFlatJson& Json, const 
 		const FBSFlatJson One = GestureUnder(Mine, Name);
 		FBSGestureTrack Track;
 		Track.Clip = Name;
+		if (Problems) { GestureProblems(One, Id + TEXT(" > ") + Name, Legs, *Problems); }
 		const FBSFlatJson Turned = GestureUnder(One, TEXT("turn"));
 		for (const FString& Bone : GestureNames(Turned))
 		{
@@ -124,6 +157,29 @@ FVector FBSGestureTrack::LoadBlade(const FBSFlatJson& Json, const FString& Id)
 {
 	const TArray<float> Axis = Json.Numbers(FBSFlatJson::Key(FBSFlatJson::Key(FString(TEXT("personnages")), Id), FString(TEXT("lame"))));
 	return Axis.Num() == 3 ? FVector(Axis[0], Axis[1], Axis[2]).GetSafeNormal() : FVector::ZeroVector;
+}
+
+float FBSGestureTrack::LoadNeckMax(const FBSFlatJson& Json, const FString& Id)
+{
+	return Json.NumberOr(FBSFlatJson::Key(FBSFlatJson::Key(FString(TEXT("personnages")), Id), FString(TEXT("cou_max_deg"))), 0.f);
+}
+
+float FBSGestureTrack::LoadArmMax(const FBSFlatJson& Json, const FString& Id)
+{
+	return Json.NumberOr(FBSFlatJson::Key(FBSFlatJson::Key(FString(TEXT("personnages")), Id), FString(TEXT("bras_max_deg_s"))), 0.f);
+}
+
+TArray<FString> FBSGestureTrack::LostBones(const TArray<FBSGestureTrack>& All, const FBSPoseSkeleton& Skeleton)
+{
+	TArray<FString> Out;
+	for (const FBSGestureTrack& Track : All)
+	{
+		for (const FTurn& Turned : Track.Turns)
+		{
+			if (Skeleton.Find(Turned.Bone) < 0) { Out.Add(Track.Clip + TEXT(" > ") + Turned.Bone); }
+		}
+	}
+	return Out;
 }
 
 int32 FBSGestureTrack::Find(const TArray<FBSGestureTrack>& All, const FString& Name)

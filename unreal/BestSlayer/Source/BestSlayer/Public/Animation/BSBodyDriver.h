@@ -84,6 +84,8 @@ private:
 	float ProbeIn = 0.f;
 
 	void Probe(const USkeletalMeshComponent& Mesh, const AActor& Owner);
+	/** Un os nommé par gestes.json et absent du modèle : dit une fois au journal. */
+	void TellLostBones(const USkeletalMeshComponent& Mesh) const;
 	void Aim(const AActor& Owner);
 };
 

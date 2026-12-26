@@ -88,6 +88,9 @@ struct BESTSLAYER_API FBSBodyConfig
 	/** Gestes écrits par-dessus un clip (`gestes.json`), et axe de l'arme dans la main droite. */
 	TArray<FBSGestureTrack> Tracks;
 	FVector BladeAxis = FVector::ZeroVector;
+	float NeckMaxDeg = 0.f;
+	/** Pendant un geste écrit, un bras ne tourne pas plus vite (degrés par seconde) ; 0 : libre. */
+	float ArmMaxDegS = 0.f;
 
 	/** Cycle de l'allure : clip du modèle, ou fichier de `Data/gaits/`. */
 	FString GaitClip;
@@ -272,6 +275,22 @@ private:
 	};
 	TArray<FTrackBones> TrackBones;
 	int32 ArmBones[2][3] = {{-1, -1, -1}, {-1, -1, -1}};
+	/** Buste, cou, tête (−1 : absent), et pli de la tête sur le buste au repos. */
+	int32 NeckBones[3] = {-1, -1, -1};
+	FBSPoseQuat NeckRest;
+	/** Bout d'une jambe avant le geste. High : hauteur du contact au-dessus du sol. */
+	struct FHeldLeg
+	{
+		FVector End = FVector::ZeroVector, Knee = FVector::ZeroVector;
+		FBSPoseQuat Rot;
+		double High = 0.0;
+	};
+	/** Tampons de chaque image : rien n'est alloué pendant un geste. */
+	TArray<FHeldLeg> HeldLegs;
+	TArray<FVector> HeldTips, SmoothEnds;
+	/** Bras à l'image précédente, repère du modèle ; vaut si bArmsSeen. */
+	FBSPoseQuat ArmsSeen[2][3];
+	bool bArmsSeen = false;
 
 	struct FPaw
 	{
@@ -321,7 +340,14 @@ private:
 	double Dip = 0.0;
 
 	void BindTracks();
-	void PlayTrack(const FBSBodyInput& In, TArray<FBSPoseBone>& Locals) const;
+	void PlayTrack(const FBSBodyInput& In, TArray<FBSPoseBone>& Locals);
+	/** Tête trop tournée : l'excès est rendu, moitié par le cou, moitié par la tête. */
+	void EaseNeck(TArray<FBSPoseBone>& Locals) const;
+	/** Bras retenus sous leur vitesse : quel que soit le geste coupé, aucun membre ne saute d'une image à l'autre. */
+	void EaseArms(const FBSBodyInput& In, double Dt, TArray<FBSPoseBone>& Locals);
+	/** Semelle : au sol, tenue comme Sole (corps) ; en l'air, la cheville garde son pli et le pied suit le tibia. */
+	void SetSole(const FBSBodyLeg& Leg, const FBSPoseQuat& Sole, double High, TArray<FBSPoseBone>& Locals) const;
+	FHeldLeg HeldLeg(const FBSBodyLeg& Leg, const TArray<FBSPoseBone>& Locals) const;
 	void PlayHand(const FBSGestureHand& Hand, int32 Side, double Time, TArray<FBSPoseBone>& Locals) const;
 	void Move(const FBSBodyInput& In, double Dt, const FBSBodyGaitTable* Gait);
 	void MixGait(const FBSBodyInput& In, const FBSBodyGaitTable& Gait, TArray<FBSPoseBone>& Locals);

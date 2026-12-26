@@ -300,6 +300,7 @@ bool FBSBodyPose::Bind(const FBSPoseSkeleton& InSkeleton, const FBSPoseFrame& In
 		LowerBody.Add(bLower ? 1 : 0);
 	}
 	BindTracks();
+	bArmsSeen = false;
 	bBound = true;
 	return true;
 }
@@ -307,6 +308,7 @@ bool FBSBodyPose::Bind(const FBSPoseSkeleton& InSkeleton, const FBSPoseFrame& In
 void FBSBodyPose::Reset()
 {
 	bStarted = false;
+	bArmsSeen = false;
 	Prev.Reset();
 	PrevPrev.Reset();
 	Gaps.Reset();
@@ -527,7 +529,8 @@ void FBSBodyPose::Smooth(const FBSBodyInput& In, double Dt, TArray<FBSPoseBone>&
 		return Leg.Foot >= 0 ? Skeleton.Global(Pose, Leg.Foot).Pos : Skeleton.Global(Pose, Leg.Shin).ToParent(Leg.Tip);
 	};
 	const bool bGuide = Config.Tracks.IsValidIndex(In.Track) && !In.bStance && !Config.Gait.bHover;
-	TArray<FVector> Ends;
+	TArray<FVector>& Ends = SmoothEnds;
+	Ends.Reset();
 	for (int32 I = 0; bGuide && I < Legs.Num(); ++I) { Ends.Add(End(Locals, Legs[I])); }
 	if (In.ClipSerial != SeenClip)
 	{
@@ -576,15 +579,16 @@ void FBSBodyPose::Smooth(const FBSBodyInput& In, double Dt, TArray<FBSPoseBone>&
 			const FBSBodyLeg& Leg = Legs[I];
 			const FBSPoseBone Shin = Skeleton.Global(Locals, Leg.Shin);
 			const FVector Knee = Shin.Pos - (Skeleton.Global(Locals, Leg.Thigh).Pos + End(Locals, Leg)) * 0.5;
-			const FBSPoseQuat Sole = Leg.Foot >= 0 ? Skeleton.Global(Locals, Leg.Foot).Rot : FBSPoseQuat();
+			const FHeldLeg Now = HeldLeg(Leg, Locals);
 			BodyReach(Skeleton, Locals, Leg.Thigh, Leg.Shin, Leg.Foot >= 0 ? Locals[Leg.Foot].Pos : Leg.Tip, Ends[I] + FootGaps[I] * Left, Knee);
-			if (Leg.Foot >= 0) { Locals[Leg.Foot].Rot = (Skeleton.Global(Locals, Leg.Shin).Rot.Inverse() * Sole).Normalized(); }
+			SetSole(Leg, Now.Rot, Now.High + FVector::DotProduct(Ends[I] + FootGaps[I] * Left - Now.End, Frame.Up), Locals);
 		}
 	}
 	else
 	{
 		Gaps.Reset();
 	}
+	EaseArms(In, Dt, Locals);
 	if (Dt > 1e-6)
 	{
 		PrevPrev = Prev;
@@ -680,6 +684,13 @@ void FBSBodyPose::BindTracks()
 	{
 		for (int32 I = 0; I < 3; ++I) { ArmBones[Side][I] = Skeleton.Find(FString(Arms[Side][I])); }
 	}
+	NeckBones[2] = Skeleton.Find(TEXT("Head"));
+	NeckBones[1] = Skeleton.Find(TEXT("Neck"));
+	NeckBones[0] = NeckBones[1] >= 0 ? Skeleton.Parents[NeckBones[1]] : -1;
+	if (NeckBones[0] >= 0 && NeckBones[2] >= 0)
+	{
+		NeckRest = Skeleton.Global(Skeleton.Rest, NeckBones[0]).Rot.Inverse() * Skeleton.Global(Skeleton.Rest, NeckBones[2]).Rot;
+	}
 	TrackBones.Reset();
 	for (const FBSGestureTrack& Track : Config.Tracks)
 	{
@@ -696,36 +707,83 @@ void FBSBodyPose::BindTracks()
 	}
 }
 
-void FBSBodyPose::PlayTrack(const FBSBodyInput& In, TArray<FBSPoseBone>& Locals) const
+FBSBodyPose::FHeldLeg FBSBodyPose::HeldLeg(const FBSBodyLeg& Leg, const TArray<FBSPoseBone>& Locals) const
+{
+	FHeldLeg Out;
+	const FBSPoseBone Last = Skeleton.Global(Locals, Leg.Foot >= 0 ? Leg.Foot : Leg.Shin);
+	const FBSPoseBone Shin = Skeleton.Global(Locals, Leg.Shin);
+	Out.End = Leg.Foot >= 0 ? Last.Pos : Last.ToParent(Leg.Tip);
+	Out.Rot = Last.Rot;
+	Out.Knee = Shin.Pos - (Skeleton.Global(Locals, Leg.Thigh).Pos + Out.End) * 0.5;
+	Out.High = FVector::DotProduct(Skeleton.Global(Locals, Leg.ContactBone()).ToParent(Leg.Tip), Frame.Up);
+	return Out;
+}
+
+void FBSBodyPose::SetSole(const FBSBodyLeg& Leg, const FBSPoseQuat& Sole, double High, TArray<FBSPoseBone>& Locals) const
+{
+	if (Leg.Foot < 0) { return; }
+	const double Air = BSBodyMath::Smooth01((High / Leg.Length - 0.05) / 0.12);
+	const FBSPoseQuat Flat = Skeleton.Global(Locals, Leg.Shin).Rot.Inverse() * Sole;
+	Locals[Leg.Foot].Rot = FBSPoseQuat::Slerp(Flat, Locals[Leg.Foot].Rot, Air).Normalized();
+}
+
+void FBSBodyPose::EaseNeck(TArray<FBSPoseBone>& Locals) const
+{
+	const double Most = Config.NeckMaxDeg * BodyRad;
+	if (Most <= 0.0 || NeckBones[0] < 0 || NeckBones[2] < 0) { return; }
+	const FBSPoseQuat Straight = Skeleton.Global(Locals, NeckBones[0]).Rot * NeckRest;
+	const FBSPoseQuat Head = Skeleton.Global(Locals, NeckBones[2]).Rot;
+	const double Angle = FBSPoseQuat::Angle(Straight, Head);
+	// Libre jusqu'aux deux tiers, puis de plus en plus retenue : elle s'approche de la borne sans jamais la toucher
+	const double Loose = Most * 2.0 / 3.0;
+	if (Angle <= Loose) { return; }
+	const double Kept = Loose + (Most - Loose) * (1.0 - std::exp(-(Angle - Loose) / (Most - Loose)));
+	const FBSPoseQuat Wanted = FBSPoseQuat::Slerp(Straight, Head, Kept / Angle);
+	Turn(Locals, NeckBones[1], FBSPoseQuat::Slerp(FBSPoseQuat(), Wanted * Head.Inverse(), 0.5));
+	Turn(Locals, NeckBones[2], Wanted * Skeleton.Global(Locals, NeckBones[2]).Rot.Inverse());
+}
+
+void FBSBodyPose::EaseArms(const FBSBodyInput& In, double Dt, TArray<FBSPoseBone>& Locals)
+{
+	const bool bHeld = bArmsSeen && Config.ArmMaxDegS > 0.f && Config.Tracks.IsValidIndex(In.Track) && !In.bStance;
+	const double Most = Config.ArmMaxDegS * BodyRad * Dt;
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		for (int32 I = 0; I < 3; ++I)
+		{
+			const int32 Bone = ArmBones[Side][I];
+			if (Bone < 0) { continue; }
+			FBSPoseQuat Now = Skeleton.Global(Locals, Bone).Rot;
+			const double Angle = FBSPoseQuat::Angle(ArmsSeen[Side][I], Now);
+			if (bHeld && Angle > Most)
+			{
+				const FBSPoseQuat Kept = FBSPoseQuat::Slerp(ArmsSeen[Side][I], Now, Most / Angle);
+				Turn(Locals, Bone, Kept * Now.Inverse());
+				Now = Kept;
+			}
+			ArmsSeen[Side][I] = Now;
+		}
+	}
+	bArmsSeen = true;
+}
+
+void FBSBodyPose::PlayTrack(const FBSBodyInput& In, TArray<FBSPoseBone>& Locals)
 {
 	// Un geste de riposte emprunte des clips à d'autres attaques : leurs gestes écrits ne le suivent pas
 	if (In.bStance || !Config.Tracks.IsValidIndex(In.Track) || !TrackBones.IsValidIndex(In.Track)) { return; }
 	const FBSGestureTrack& Track = Config.Tracks[In.Track];
 	const FTrackBones& Bound = TrackBones[In.Track];
 	const double Time = In.TrackS;
-	struct FHeld
-	{
-		FVector End, Knee;
-		FBSPoseQuat Rot;
-	};
-	const auto Held = [this, &Locals](const FBSBodyLeg& Leg)
-	{
-		FHeld Out;
-		const FBSPoseBone Last = Skeleton.Global(Locals, Leg.Foot >= 0 ? Leg.Foot : Leg.Shin);
-		const FBSPoseBone Shin = Skeleton.Global(Locals, Leg.Shin);
-		Out.End = Leg.Foot >= 0 ? Last.Pos : Last.ToParent(Leg.Tip);
-		Out.Rot = Last.Rot;
-		Out.Knee = Shin.Pos - (Skeleton.Global(Locals, Leg.Thigh).Pos + Out.End) * 0.5;
-		return Out;
-	};
-	TArray<FHeld> Before;
-	for (const FBSBodyLeg& Leg : Legs) { Before.Add(Held(Leg)); }
-	TArray<FVector> Tips;
+	HeldLegs.Reset();
+	for (const FBSBodyLeg& Leg : Legs) { HeldLegs.Add(HeldLeg(Leg, Locals)); }
+	TArray<FVector>& Tips = HeldTips;
+	Tips.Reset();
 	for (const FPaw& Paw : Paws) { Tips.Add(Skeleton.Global(Locals, Paw.Bone).ToParent(Paw.Tip)); }
 
 	const FVector By = Track.ShiftM.Vector(Time);
 	Shift(Locals, Pelvis, (Frame.Right * By.X + Frame.Forward * By.Y + Frame.Up * By.Z) * Frame.UnitsPerM);
 	for (const int32 I : Bound.Order) { Turn(Locals, Bound.Turned[I], Tilted(Track.Turns[I].Deg.Vector(Time))); }
+	EaseNeck(Locals);
 	for (int32 Side = 0; Side < 2; ++Side) { PlayHand(Track.Hands[Side], Side, Time, Locals); }
 
 	// En marchant, l'allure place les pieds : le grand écart du geste s'efface pour qu'aucun ne glisse à la réception
@@ -736,19 +794,20 @@ void FBSBodyPose::PlayTrack(const FBSBodyInput& In, TArray<FBSPoseBone>& Locals)
 		const FBSBodyLeg& Leg = Legs[I];
 		const bool bAsked = Track.Feet.IsValidIndex(I) && Track.Feet[I].IsValid();
 		if (Config.Gait.bHover && !bAsked) { continue; }
-		const FHeld After = Held(Leg);
-		FHeld Goal = Config.Gait.bHover ? After : Before[I];
+		const FHeldLeg After = HeldLeg(Leg, Locals);
+		FHeldLeg Goal = Config.Gait.bHover ? After : HeldLegs[I];
 		Goal.Knee = Goal.Knee + After.Knee; // le genou s'ouvre à mi-chemin du bassin
 		if (bAsked)
 		{
 			const FVector Off = Track.Feet[I].Vector(Time);
 			const FBSPoseQuat Out = FBSPoseQuat::AroundAxis(Frame.Up, Track.Feet[I].At(Time, 3) * BodyRad);
 			Goal.End = Goal.End + (Frame.Right * Off.X + Frame.Forward * Off.Y) * (Frame.UnitsPerM * Wide) + Frame.Up * (Off.Z * Frame.UnitsPerM);
+			Goal.High += Off.Z * Frame.UnitsPerM;
 			Goal.Rot = Out * Goal.Rot;
 			Goal.Knee = Out.Rotate(Goal.Knee);
 		}
 		BodyReach(Skeleton, Locals, Leg.Thigh, Leg.Shin, Leg.Foot >= 0 ? Locals[Leg.Foot].Pos : Leg.Tip, Goal.End, Goal.Knee);
-		if (Leg.Foot >= 0) { Locals[Leg.Foot].Rot = (Skeleton.Global(Locals, Leg.Shin).Rot.Inverse() * Goal.Rot).Normalized(); }
+		SetSole(Leg, Goal.Rot, Goal.High, Locals);
 	}
 	// Une patte que le geste tourne lui-même quitte le sol ; les autres gardent leur appui
 	for (int32 I = 0; I < Paws.Num(); ++I)

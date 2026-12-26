@@ -127,6 +127,8 @@ struct FBodyRig
 		if (bOk && Gestures)
 		{
 			Config.Tracks = FBSGestureTrack::LoadAll(*Gestures, FString(Id.c_str()), Config.Legs.Num());
+			Config.ArmMaxDegS = FBSGestureTrack::LoadArmMax(*Gestures, FString(Id.c_str()));
+			Config.NeckMaxDeg = FBSGestureTrack::LoadNeckMax(*Gestures, FString(Id.c_str()));
 			Config.BladeAxis = FBSGestureTrack::LoadBlade(*Gestures, FString(Id.c_str()));
 		}
 		FBSPoseFrame Frame;
@@ -208,13 +210,16 @@ struct FBodyRig
 	{
 		const FBSPoseFrame Frame;
 		TArray<int32> Bones;
-		TArray<FVector> Turns;
+		TArray<FVector> Turns, Moves;
+		TArray<float> Grows;
 		for (const FBSBossTurn& T : Gesture->GetTurns())
 		{
+			Moves.Add((Frame.Right * T.MoveM.X + Frame.Forward * T.MoveM.Y + Frame.Up * T.MoveM.Z) * (100.0 / Scale));
+			Grows.Add(T.Grow);
 			Bones.Add(Model.Skeleton.Find(T.Bone.ToString()));
 			Turns.Add((Frame.Right * T.Deg.X + Frame.Forward * T.Deg.Y + Frame.Up * T.Deg.Z) * (3.14159265358979 / 180.0));
 		}
-		BSBossGesturePose::Apply(Model.Skeleton.Parents, Bones, Turns, Frame.Up * (Gesture->GetLiftM() * 100.0 / Scale), Pose);
+		BSBossGesturePose::Apply(Model.Skeleton.Parents, Bones, Turns, Frame.Up * (Gesture->GetLiftM() * 100.0 / Scale), Pose, Moves, Grows);
 	}
 
 	FVector Bone(const char* Name) const { return World().ToParent(Model.Skeleton.Global(Pose, Model.Skeleton.Find(FString(Name))).Pos); }
@@ -292,7 +297,9 @@ struct FBodyRiposte
 			FBSBossTurn Turn;
 			Turn.Bone = FName(Bone.c_str());
 			Turn.Deg = FVector(Num(("turns." + Bone + ".0").c_str(), 0.f), Num(("turns." + Bone + ".1").c_str(), 0.f), Num(("turns." + Bone + ".2").c_str(), 0.f));
-			if (Turn.Deg.Size() > 0.0) { Out.Turns.Add(Turn); }
+			Turn.MoveM = FVector(Num(("moves_m." + Bone + ".0").c_str(), 0.f), Num(("moves_m." + Bone + ".1").c_str(), 0.f), Num(("moves_m." + Bone + ".2").c_str(), 0.f));
+			Turn.Grow = Num(("scales." + Bone).c_str(), 1.f) - 1.f;
+			if (Turn.Deg.Size() + Turn.MoveM.Size() + std::fabs(Turn.Grow) > 0.0) { Out.Turns.Add(Turn); }
 		}
 		return Out;
 	}
