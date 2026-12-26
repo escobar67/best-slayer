@@ -100,7 +100,7 @@
 			"windup_brood": {"clip": "windup_brood", "from": 0.0, "to": 1.0, "lift_m": 0.25, "turns": {"pelvis": [0, 22, 0], "spine": [0, 14, 0], "head": [20, -20, 0], "shell": [0, 16, 0]}, "_doc": "Elle roule sur le flanc et soulève l'autre côté pour pondre."},
 			"windup_gulp": {"clip": "windup_gulp", "from": 0.0, "to": 1.0, "lift_m": 0.7, "turns": {"pelvis": [10, 0, 0], "spine": [12, 0, 0], "head": [-34, 0, 0], "jaw": [62, 0, 0], "shell": [-6, 0, 0]}, "moves_m": {"head": [0, 1.25, 0.35], "throat": [0, 0.95, -0.15]}, "scales": {"head": 1.35, "jaw": 1.2, "throat": 1.5}, "_doc": "Haute sur pattes, le cou sort de la carapace et la gueule s'ouvre en grand devant elle : elle va avaler."},
 			"windup_pounce": {"clip": "windup_mortar", "from": 0.0, "to": 1.0, "lift_m": -0.7, "turns": {"pelvis": [14, 0, 0], "spine": [10, 0, 0], "head": [-26, 0, 0], "shell": [-8, 0, 0]}, "shake": [1.0, 14], "_doc": "Ramassée, croupe haute et museau levé vers sa proie : elle va sauter."},
-			"windup_pustules": {"clip": "windup_brood", "from": 0.0, "to": 0.6, "lift_m": 0.9, "turns": {"spine": [32, 0, 0], "head": [22, 0, 0], "shell": [-10, 0, 0], "stack_1": [0, -18, 0], "stack_3": [0, 18, 0]}, "scales": {"shell": 1.35, "head": 0.75}, "shake": [1.5, 15], "_doc": "Tête rentrée, carapace qui gonfle et tremble."},
+			"windup_pustules": {"clip": "windup_brood", "from": 0.0, "to": 0.6, "lift_m": 0.9, "turns": {"spine": [26, 0, 0], "head": [4, 0, 0], "shell": [8, 0, 0], "stack_1": [0, -18, 0], "stack_3": [0, 18, 0]}, "scales": {"shell": 1.08, "head": 0.85, "stack_1": 1.7, "stack_2": 1.7, "stack_3": 1.7}, "shake": [1.5, 15], "_doc": "Tête rentrée sous la carapace, les sacs gonflent et tremblent."},
 			"attack_pustules": {
 				"clip": "windup_brood",
 				"from": 0.6,
@@ -123,7 +123,7 @@
 					11
 				]
 			},
-			"windup_glands": {"clip": "windup_gulp", "from": 0.0, "to": 0.5, "lift_m": 0.7, "turns": {"pelvis": [9, 0, 0], "leg_B_L": [-9, 0, 0], "leg_B_R": [-9, 0, 0], "spine": [17, 0, 0], "leg_F_L": [-29, 26, 0], "leg_F_R": [-29, -26, 0], "head": [20, 0, 0], "shell": [38, 0, 0]}, "moves_m": {"shell": [0, -0.2, 0.6]}, "scales": {"stack_1": 1.8, "stack_2": 1.9, "stack_3": 1.9, "shell": 1.2}, "shake": [1.5, 13], "_doc": "Nez au sol, croupe dressée : la carapace se soulève comme un couvercle et les sacs du dos doublent de volume."},
+			"windup_glands": {"clip": "windup_gulp", "from": 0.0, "to": 0.5, "lift_m": 0.85, "turns": {"pelvis": [9, 0, 0], "leg_B_L": [-9, 0, 0], "leg_B_R": [-9, 0, 0], "spine": [17, 0, 0], "leg_F_L": [-29, 26, 0], "leg_F_R": [-29, -26, 0], "head": [20, 0, 0], "shell": [8, 0, 0]}, "moves_m": {"shell": [0, 0, 0.08]}, "scales": {"stack_1": 1.95, "stack_2": 1.95, "stack_3": 1.95}, "shake": [1.5, 13], "_doc": "Nez au sol, croupe dressée : les sacs du dos doublent et poussent la carapace, qui ne s'ouvre pas."},
 			"attack_glands": {
 				"free_feet": ["foot_F_L", "foot_F_R"],
 				"clip": "idle",
