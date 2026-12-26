@@ -22,9 +22,10 @@
   **« Ton tueur »** reste refusé, voir l'entrée du 25.
   **Attend le PC**, une seule commande, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -Retour` (voir `unreal/README.md`, « Sur le PC »).
   Elle compile, teste, réimporte modèles, matières, sons et décors, met de côté les anciens sons sans source (`Saved\anciens-sons`), joue une partie par
-  héros et par boss, puis empaquette le jeu. Elle n'a jamais tourné sous cette forme. Ensuite : `production/qa/a-juger-sur-pc.md`, lignes P62 à P91.
+  héros et par boss, puis empaquette le jeu. Essayée à blanc sur le cloud, étape par étape et panne par panne, avec de faux programmes ; jamais
+  encore avec le vrai Unreal. Elle finit par un bilan : tout est vert, ou les lignes ROUGE et ORANGE. La même commande reprend tout. Ensuite : `production/qa/a-juger-sur-pc.md`, lignes P62 à P91.
   Plus gros risques : `USpringArmComponent::BlendLocations`, `UInputDeviceSubsystem`, matières qui compilent, coût de 60 ennemis et des quatre lampes.
-  **À trancher** : la partie courte compte dans tout le profil, record de temps compris, alors que S-10 disait le contraire.
+  **Tranché** : la partie courte donne ses gains et ses statistiques, avec un record de temps à elle ; il ne bat jamais celui d'une partie complète (S-10).
   **Relancer les contrôles du cloud**, depuis la racine :
   `bash unreal/tools/cloud-tests/run.sh [module...]` (logique, un module ou tous) ; `bash unreal/tools/cloud-tests/check-engine.sh` (syntaxe sans moteur) ;
   `python3 unreal/tools/cloud-tests/tuned_data.py . --check` (réglages) ; puis `check_textes.py`, `check_sounds.py`, `check_melee_mix.py`,

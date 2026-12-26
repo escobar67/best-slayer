@@ -258,7 +258,7 @@ Base : `src/core` de Godot. Le fichier `profile.json` garde le même format et l
 - **S-07. Échap, F11 et Menu (manette) ne se remappent pas** ; les menus gardent des touches fixes. Le bouton B reste un second dash tant qu'aucune action ne le prend.
 - **S-08. Réglages Godot non repris** : style de rendu, MSAA, style d'interface. Ils n'ont pas de sens dans Unreal.
 - **S-09. Quitter une partie en cours compte un abandon ; fermer le jeu ou planter aussi.** Un boss final déjà vaincu compte une victoire, même si on quitte pendant sa chute.
-- **S-10. ~~Seules les parties complètes comptent dans le profil.~~** (remplacé par Q-34 : la partie courte compte aussi) ~~Ni la partie courte,~~ ni le hub, ni le pilote automatique.
+- **S-10. ~~Seules les parties complètes comptent dans le profil.~~** (remplacé par Q-34) La partie courte compte aussi : gains et statistiques. Son temps ne bat jamais celui d'une partie complète, chaque longueur tient son propre record. Ni le hub, ni le pilote automatique ne comptent.
 - **S-11. Une partie compte dès sa préparation**, comme dans Godot : la quitter avant la première vague est un abandon.
 - **S-12. Fichier tenu par un autre programme : jamais réécrit.** Le jeu réessaie 0,15 s, ouvre la copie de secours en lecture seule et le dit, puis reprend le vrai fichier dès qu'il est libre. Godot le prenait pour un fichier abîmé.
 - **S-13. Mise à jour qui ajoute une action : les touches choisies ne bougent pas.** La nouvelle action prend la touche libérée, sinon aucune.
@@ -721,7 +721,7 @@ Rien ici n'a été vu en jeu : mesures, calculs et aperçus du cloud seulement. 
 - **Q-31. L'or paie des relances de cartes, 60 puis ×1,5 à chaque fois.** Il en restait toujours trop. `forge.json > reroll`.
 - **Q-32. 12 cartes croisées, proposées seulement si le joueur a déjà les deux familles.** `reglages/loot_items.json`.
 - **Q-33. Un objet n'arrête pas deux fois un ennemi en 2 s**, et les dashs offensifs ont leur propre délai. Sinon, dasher en boucle battait le combo.
-- **Q-34. Le Foyer : ce qui te tue donne une braise de sa couleur.** 72 paliers, trois au plus par partie, aucune puissance brute. Les braises suivent les vagues terminées, sinon mourir exprès payait ; une graine rejouée paie moitié moins. La partie courte en donne aussi et compte au profil, contre S-10. `foyer.json`.
+- **Q-34. Le Foyer : ce qui te tue donne une braise de sa couleur.** 72 paliers, trois au plus par partie, aucune puissance brute. Les braises suivent les vagues terminées, sinon mourir exprès payait ; une graine rejouée paie moitié moins. La partie courte en donne aussi et compte au profil, avec son record à elle : l'ancien record reste à la partie complète (S-10). `foyer.json`.
 - **Q-35. Banc d'épreuve : huit épreuves choisies par le joueur**, qui changent des règles. Au salon, l'hôte coche et chacun gagne ses poinçons. `reglages/mutators.json`.
 - **Q-36. Après trois défaites, la première offre contient une carte de survie.** `foyer.json > secours`.
 - **Q-37. Le K.O. nomme le tueur et dit comment le battre.** La leçon revient au chargement et avant la vague où il ressort.
