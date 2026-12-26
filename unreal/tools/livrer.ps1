@@ -18,6 +18,8 @@ param(
     [switch]$SansCompiler
 )
 $ErrorActionPreference = "Continue"
+# Sortie de Python lue par un tube : en ANSI sur Windows, un seul caractère inconnu arrêterait le script
+$env:PYTHONIOENCODING = ":backslashreplace"
 $Clock = [System.Diagnostics.Stopwatch]::StartNew()
 $Root = (Resolve-Path (Join-Path $PSScriptRoot "../..")).Path
 $ProjectDir = Join-Path $Root "unreal/BestSlayer"
@@ -257,7 +259,6 @@ if ($SansJouer) {
 # tar est dans Windows 10 et 11 ; Compress-Archive refuse les fichiers de plus de 2 Go
 if ($rouges) { Stop-Livraison "parties d'essai" "$rouges rouges : pas d'archive. Le jeu empaqueté reste dans $Jeu" }
 $Nom = "BestSlayer-$Commit" + $(if ($SansJouer) { "-non-essaye" } else { "" })
-$Paquet = Join-Path $Sortie $Nom
 Rename-Item $Jeu $Nom
 $Zip = Join-Path $Dossier "$Nom.zip"
 $code = Invoke-Outil "7-archive.log" "tar" @("-a", "-c", "-f", $Zip, "-C", $Sortie, $Nom)

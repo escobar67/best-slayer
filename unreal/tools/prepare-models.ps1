@@ -12,6 +12,8 @@
 param([switch]$KeepGodotExport)
 # Il faut un Python 3 avec Pillow (« py -m pip install pillow ») et Godot 4.7.2 ($env:GODOT, sinon C:\Program Files\Godot).
 $ErrorActionPreference = "Stop"
+# Sortie de Python lue par un tube : en ANSI sur Windows, un seul caractère inconnu arrêterait le script
+$env:PYTHONIOENCODING = ":backslashreplace"
 $Root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $Models = (Get-Content (Join-Path $PSScriptRoot "models.json") -Raw -Encoding UTF8 | ConvertFrom-Json).models
 $Cloth = (Get-Content (Join-Path $Root "unreal\BestSlayer\Data\etoffes.json") -Raw -Encoding UTF8 | ConvertFrom-Json).heroes

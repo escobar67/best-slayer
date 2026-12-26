@@ -26,6 +26,8 @@ param(
 if ($Retour -and -not $PSBoundParameters.ContainsKey("Tours")) { $Tours = 8 }
 if ($Retour -and -not $PSBoundParameters.ContainsKey("BudgetMinutes")) { $BudgetMinutes = 600 }
 $ErrorActionPreference = "Continue"
+# Sortie de Python lue par un tube : en ANSI sur Windows, un seul caractère inconnu arrêterait le script
+$env:PYTHONIOENCODING = ":backslashreplace"
 $Clock = [System.Diagnostics.Stopwatch]::StartNew()
 $Root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $Project = Join-Path $Root "unreal\BestSlayer\BestSlayer.uproject"
@@ -72,7 +74,8 @@ function Push-Proofs([string]$What) {
         git -C $ProofsDir pull -q --rebase origin $ProofsBranch
         git -C $ProofsDir push -q origin "HEAD:refs/heads/$ProofsBranch"
     }
-    Write-Host ("[{0:n0} s] {1} : preuves poussees" -f $Clock.Elapsed.TotalSeconds, $What)
+    $envoi = if ($LASTEXITCODE -eq 0) { "preuves poussees" } else { "ORANGE, preuves gardees dans $Out mais pas envoyees (reseau ?)" }
+    Write-Host ("[{0:n0} s] {1} : {2}" -f $Clock.Elapsed.TotalSeconds, $What, $envoi)
 }
 
 # Lance un programme avec une limite de temps ; $true s'il a fini seul. Arguments : une seule ligne, déjà entre guillemets.
@@ -187,9 +190,10 @@ $done = Run-Limited $EditorCmd "`"$Project`" -ExecCmds=`"Automation RunTests Bes
 $index = Join-Path $Report "index.json"
 if (Test-Path $index) {
     $r = Get-Content $index -Raw -Encoding UTF8 | ConvertFrom-Json
-    $Resume["tests"] = "{0} verts, {1} avec avertissement, {2} en echec" -f $r.succeeded, $r.succeededWithWarnings, $r.failed
+    $couleur = if ($r.failed -or -not ($r.succeeded + $r.succeededWithWarnings)) { "ROUGE, " } elseif ($r.succeededWithWarnings) { "ORANGE, " } else { "" }
+    $Resume["tests"] = "{0}{1} verts, {2} avec avertissement, {3} en echec" -f $couleur, $r.succeeded, $r.succeededWithWarnings, $r.failed
     Copy-Item $index (Join-Path $Out "tests.json")
-} else { $Resume["tests"] = "sans rapport (termine : $done, code $LastCode)" }
+} else { $Resume["tests"] = "ROUGE : sans rapport (termine : $done, code $LastCode)" }
 if (Test-Path $TestLog) {
     Select-String -Path $TestLog -Pattern "Error:|Result=\{Fail|Assertion failed|Unhandled Exception|Ensure condition" | ForEach-Object { $_.Line } | Set-Content -Encoding UTF8 (Join-Path $Out "tests-erreurs.txt")
 }
@@ -241,8 +245,9 @@ foreach ($script in $Scripts) {
     $py = Join-Path $PSScriptRoot $script
     $pyLog = Join-Path $Saved ((Split-Path $script -Leaf) + ".log")
     $done = Run-Limited $EditorCmd "`"$Project`" -run=pythonscript `"-script=$py`" -AllowCommandletRendering -unattended -NoLiveCoding `"-abslog=$pyLog`"" $ScriptLimit
-    $ok += "$script : $(if ($done) { "code $LastCode" } else { 'coupe' })"
+    $ok += "$script : $(if (-not $done) { 'ROUGE, coupe a la limite' } elseif ($LastCode) { "ORANGE, code $LastCode" } else { 'code 0' })"
 }
+if ($Scripts | Where-Object { ($ok -join " ") -notlike "*$_ :*" }) { $ok += "ORANGE, la suite pas lancee : temps epuise" }
 $Resume["materiaux"] = $ok -join " ; "
 $impReport = Join-Path $Saved "import-modeles.json"
 if ($Retour -and (Test-Path $impReport)) {
@@ -256,7 +261,7 @@ if (Test-Path $matReport) {
     $gris = @($mat.errors | Where-Object { $_ })
     $doutes = @($mat.warnings | Where-Object { $_ })
     if ($doutes.Count) { $Resume["matieres des modeles"] = "ORANGE, $($doutes.Count) avertissement(s) : " + (($doutes | Select-Object -First 8) -join " | ") }
-    if ($gris.Count) { $Resume["materiaux"] += " ; SANS TEXTURE : " + ($gris -join " | ") }
+    if ($gris.Count) { $Resume["materiaux"] += " ; ROUGE, SANS TEXTURE : " + ($gris -join " | ") }
 } else { $Resume["materiaux"] += " ; ROUGE : pas de rapport des materiaux, setup_materials.py n'est pas alle au bout" }
 # Matieres des effets et planches de flammes : sans elles, le jeu revient a des formes simples sans le dire
 foreach ($d in @(@("aaa_materials.json", "matieres des effets", "setup_aaa_materials.py"), @("play_materials.json", "matieres de jeu", "setup_play_materials.py"), @("vfx_materials.json", "matieres des coups", "setup_vfx_materials.py"))) {
@@ -289,7 +294,7 @@ foreach ($d in @(@("arena-build.json", "fonderie", "arena\build_fonderie.py"), @
     } else { $Resume["decor $($d[1])"] = "ROUGE : pas de rapport, $($d[2]) n'est pas alle au bout" }
 }
 if (-not (Test-Path (Join-Path (Split-Path $Project) "Content\BestSlayer\Arena\Fonderie\Kit\SM_Fonderie_sol.uasset"))) {
-    $Resume["decor fonderie"] = "$($Resume['decor fonderie']) ; ANCIEN DECOR : nouveau decor pas importe, relancer matin.ps1 -Retour".TrimStart(" ;")
+    $Resume["decor fonderie"] = "$($Resume['decor fonderie']) ; ORANGE, ANCIEN DECOR : nouveau decor pas importe, relancer matin.ps1 -Retour".TrimStart(" ;")
 }
 Get-ChildItem $Saved -Include $Rapports -Recurse -Depth 0 -ErrorAction SilentlyContinue | Copy-Item -Destination $Out
 # Les tests de l'étape 2 passent avant l'import : les étoffes se vérifient sur les corps qui viennent d'arriver
@@ -325,7 +330,8 @@ if ((Left) -gt 60) {
     if (Test-Path $PlayLog) {
         Select-String -Path $PlayLog -Pattern "Error:|Ensure condition|Fatal|Partie de contr|absent" | Select-Object -First 80 | ForEach-Object { $_.Line } | Set-Content -Encoding UTF8 (Join-Path $Out "partie-erreurs.txt")
     }
-    $Resume["partie"] = if ($done) { "finie, code $LastCode" } else { "coupee" }
+    $Resume["partie"] = if (-not $done) { "ROUGE : coupee a la limite" } elseif ($LastCode) { "ROUGE : arretee, code $LastCode" } else { "finie, code 0" }
+    if ($Resume["effets"] -like "sans effets*") { $Resume["effets"] = "ROUGE : " + $Resume["effets"] }
     Push-Proofs "partie $($Resume['partie'])"
 }
 
@@ -347,14 +353,14 @@ if ($Retour) {
         if (Test-Path $PlayLog) {
             Select-String -Path $PlayLog -Pattern "Error:|Ensure condition|Fatal|absent|non import|introuvable" | Select-Object -First 80 | ForEach-Object { $_.Line } | Set-Content -Encoding UTF8 (Join-Path $To "erreurs.txt")
         }
-        $bilan += "$nom : $(if ($done) { "code $LastCode" } else { 'coupee a la limite' })"
+        $bilan += "$nom : $(if (-not $done) { 'ROUGE, coupee a la limite' } elseif ($LastCode) { "ROUGE, code $LastCode" } else { 'code 0' })"
         $Resume["parties completes"] = $bilan -join " ; "
         Push-Proofs $nom
     }
 }
 
 # --- 4 ter. Retour : tour du hub (forge, mannequin, armurerie, départ), captures et temps d'image sans limite de cadence -----------------
-if ($Retour -and (Left) -le 60) { $Resume["tour du hub"] = "pas lance, temps epuise" }
+if ($Retour -and (Left) -le 60) { $Resume["tour du hub"] = "ORANGE, pas lance, temps epuise" }
 elseif ($Retour) {
     $HubDir = Join-Path $Saved "HubTour"
     Remove-Item -Recurse -Force $HubDir -ErrorAction SilentlyContinue
@@ -374,7 +380,7 @@ elseif ($Retour) {
         $attendu = @($vues.PSObject.Properties).Count
         $Resume["tour du hub"] = $(if ($images -lt $attendu) { "ROUGE, $images capture(s) sur $attendu ; " } else { "$images captures ; " }) + (($vues.PSObject.Properties | ForEach-Object { "$($_.Name) $([math]::Round($_.Value.ms_moyenne, 1)) ms" }) -join ", ") + " ; en $($tour.largeur)x$($tour.hauteur)"
         if ($tour.shaders_en_retard) { $Resume["tour du hub"] += " ; ORANGE, shaders encore en cours, images et temps a refaire" }
-        if (-not $done) { $Resume["tour du hub"] += " ; coupe a la limite en quittant" } elseif ($LastCode -ne 0) { $Resume["tour du hub"] += " ; ROUGE, sortie en code $LastCode" }
+        if (-not $done) { $Resume["tour du hub"] += " ; ORANGE, coupe a la limite en quittant" } elseif ($LastCode -ne 0) { $Resume["tour du hub"] += " ; ROUGE, sortie en code $LastCode" }
     } else { $Resume["tour du hub"] = "ROUGE : pas de rapport, $(if ($done) { "code $LastCode" } else { 'coupe a la limite' })" }
     Push-Proofs "tour du hub"
 }
@@ -388,15 +394,16 @@ if ((Left) -gt 60) {
     if (Test-Path $ProbeLog) {
         $lines = Select-String -Path $ProbeLog -Pattern "BS_ARENA_PROBE|Validation|du d.part" | ForEach-Object { $_.Line }
         $lines | Set-Content -Encoding UTF8 (Join-Path $Out "sonde.txt")
-        $Resume["sonde"] = ($lines | Select-Object -Last 1)
     }
+    $verdict = Select-String -Path $ProbeLog -Pattern "BS_ARENA_PROBE" -ErrorAction SilentlyContinue | Select-Object -Last 1 | ForEach-Object { $_.Line }
+    $Resume["sonde"] = if (-not $done) { "ROUGE : coupee a la limite" } elseif ($LastCode) { "ROUGE : arretee, code $LastCode" } elseif (-not $verdict) { "ROUGE : pas de resultat, voir sonde-matin.log" } elseif ($verdict -match "ECHEC") { "ROUGE : $verdict" } else { $verdict }
     Get-ChildItem $ProbeDir -Filter *.json -ErrorAction SilentlyContinue | Copy-Item -Destination $Out
 }
 Push-Proofs "fin du cycle"
 
 # --- 6. Retour : jeu empaqueté comme pour un testeur, toutes les autres preuves déjà poussées ----------------------------------------------
 if ($Retour -and -not $SansLivrer) {
-    if ((Left) -lt 3600) { $Resume["livraison"] = "pas lancee, moins d'une heure restante" }
+    if ((Left) -lt 3600) { $Resume["livraison"] = "ORANGE, pas lancee, moins d'une heure restante" }
     else {
         Write-Host "Derniere etape : le jeu s'empaquete puis s'essaie seul. Ne pas toucher au PC pendant qu'il joue." -ForegroundColor Yellow
         $Livraison = Join-Path (Split-Path $Project) "Livraison\$Stamp-$Commit"
@@ -411,4 +418,13 @@ if ($Retour -and -not $SansLivrer) {
     }
     Push-Proofs "livraison"
 }
-Get-Content (Join-Path $Out "resume.json")
+Get-Content (Join-Path $Out "resume.json") -Encoding UTF8
+# Le bilan en clair, en dernier à l'écran : seulement ce qui demande une suite
+$rouges = @($Resume.Keys | Where-Object { "$($Resume[$_])" -cmatch "ROUGE" })
+$oranges = @($Resume.Keys | Where-Object { "$($Resume[$_])" -cmatch "ORANGE|pas lanc" -and $rouges -notcontains $_ })
+Write-Host ""
+foreach ($cle in $rouges) { Write-Host "ROUGE   $cle : $($Resume[$cle])" -ForegroundColor Red }
+foreach ($cle in $oranges) { Write-Host "ORANGE  $cle : $($Resume[$cle])" -ForegroundColor Yellow }
+if ($rouges.Count) { Write-Host "Bilan : $($rouges.Count) ROUGE, $($oranges.Count) ORANGE. Rien n'est perdu : la meme commande reprend tout." -ForegroundColor Red }
+elseif ($oranges.Count) { Write-Host "Bilan : aucun ROUGE, $($oranges.Count) ORANGE a relire." -ForegroundColor Yellow }
+else { Write-Host "Bilan : tout est vert." -ForegroundColor Green }
