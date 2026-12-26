@@ -75,11 +75,11 @@
 			"fissureur": {"saturation": 0.95, "brightness": 0.88},
 			"volant": {"saturation": 0.85, "tint": "#DCD4A4", "brightness": 1.15},
 			"arpenteur": {"saturation": 0.8, "tint": "#E4E6EA", "brightness": 0.94},
-			"bourdon": {"saturation": 0.85, "tint": "#E8E4DE", "brightness": 0.82},
+			"bourdon": {"saturation": 0.85, "tint": "#E8E4DE", "brightness": 0.78},
 			"glaneur": {"saturation": 0.85, "tint": "#E8E4DE", "brightness": 0.61},
 			"tank": {"saturation": 0.62, "tint": "#DCE0E8", "brightness": 1.08},
 			"tireur": {"saturation": 0.75, "tint": "#DEE2E6", "brightness": 1.0},
-			"petard": {"saturation": 0.85, "tint": "#E6E6E8", "brightness": 1.05}
+			"petard": {"saturation": 0.85, "tint": "#E6E6E8", "brightness": 1.2}
 		}
 	},
 	"materials": {
