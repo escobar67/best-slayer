@@ -1,0 +1,20 @@
+# Module ecoute_golden (BestSlayer.EcouteGolden.*) : musique adaptative, voix, plans de caméra des séquences (arrivée,
+# mort, réapparition, relève), tutoriel et pertes réseau simulées comparés au VRAI jeu Godot.
+# Références : Private/Tests/Golden/BSEcouteGolden.h, régénéré par
+#   godot --headless --path . unreal/tools/cloud-tests/modules/ecoute_golden.tscn
+# Données : fixture du module heros_commun (héros, feedback.json, hero_controller.json), plus tutorial.json ; réglages de musique
+# de Godot écrits dans BSEcouteGolden.h (GodotMusic).
+Private/Hero/Common/BSFlatJson.cpp
+Private/Hero/Control/BSHeroEntranceRules.cpp
+Private/Hero/Control/BSHeroPoseMath.cpp
+Private/Hero/Control/BSHeroShot.cpp
+Private/Audio/BSVoiceModel.cpp
+Private/Audio/BSAudioRules.cpp
+Private/Audio/BSMusicModel.cpp
+Private/Net/BSNetWire.cpp
+Private/Net/BSNetConfig.cpp
+Private/Net/BSNetTime.cpp
+Private/Hub/BSHubMoves.cpp
+Private/UI/Menus/BSMenuTexts.cpp
+Private/Tutorial/BSTutorialModel.cpp
+Private/Tests/Golden/BSEcouteGoldenTest.cpp
