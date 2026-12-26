@@ -684,7 +684,7 @@ void ABSAaaWorld::StepZones(float Dt)
 		{
 			Burn.Mark.Flash = FMath::Min(Burn.Mark.Flash, 0.4f);
 		}
-		ShowDecal(Burn.Mark);
+		if (!Burn.Mark.bDormant) { ShowDecal(Burn.Mark); } // rien n'a brûlé : pas de suie
 	}
 }
 

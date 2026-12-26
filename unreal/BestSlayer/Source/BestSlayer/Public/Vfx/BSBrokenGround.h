@@ -85,6 +85,10 @@ struct BESTSLAYER_API FBSGroundLook
 	bool bPersistent = false;
 	/** Flaque : les dalles couchées sont noyées, seuls des îlots de pierre dépassent. */
 	bool bLiquid = false;
+	/** Pierres du bord d'une autre couleur que la matière (flaque d'un piège de l'arène) ; opacité 0 : la même. Déjà passée par BSVfxDanger. */
+	FLinearColor RimColor = FLinearColor(0.f, 0.f, 0.f, 0.f);
+	/** Chaleur des pierres de RimColor, ou de toute la zone si elle n'a qu'une couleur : une teinte pâle à pleine chaleur vire au blanc. */
+	float Glow = 1.f;
 	/** Le bord seul : il tire ou il prévient, il ne blesse pas. */
 	bool bEdgeOnly = false;
 	/** Photosensible : ni tremblement ni éclat. BSBrokenGround::UseCalm le pose déjà pour toute l'image. */

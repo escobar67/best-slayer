@@ -643,6 +643,19 @@ namespace BSVfxRecipes
 		}
 	}
 
+	void TrapSlam(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FLinearColor& Mark, const FVector& Center, float RadiusCm)
+	{
+		FBSVfxSignature Look = Cfg.SignatureOf(TEXT("contremaitre"));
+		const FLinearColor Dull(Mark.R * 0.5f, Mark.G * 0.5f, Mark.B * 0.5f);
+		Look.Ember = Look.Flash = Look.Light = Dull;
+		Look.DebrisColor = Mix(Look.DebrisColor, Mark, 0.35f);
+		Look.Dust = Mix(Look.Dust, Mark, 0.3f);
+		Look.EmberEnergy *= 0.35f;
+		Look.LightEnergy *= 0.4f;
+		Look.Sparks = Look.Molten = 0.f;
+		BossDisc(Sim, Cfg, Look, Center, RadiusCm, false);
+	}
+
 	void BossRing(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Matter, const FVector& Center, float InnerCm, float OuterCm)
 	{
 		const FBSVfxFoeStones Foe(Sim);

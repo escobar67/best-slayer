@@ -98,6 +98,11 @@ void BSAaaZone::Break(const FBSAaaZoneMark& Mark, float TimeS, const BSBrokenGro
 	// La matière se lit sur la couleur d'origine : en daltonien, l'acide montré bleu reste une flaque
 	L.bLiquid = Mark.bPersistent && PatternOf(Mark.Color) == 1;
 	L.bCalm = bCalm;
+	L.Share = Mark.Share;
+	L.Glow = Mark.Glow;
+	L.Height = FMath::Lerp(0.3f, 1.f, Mark.Share);
+	L.bEdgeOnly = Mark.bDormant;
+	if (Mark.RimColor.A > 0.f) { L.RimColor = BSVfxDanger::SeenZone(Mark.RimColor); }
 	BSBrokenGround::Build(GroundShape(Mark), L, Floor, Camera, EnergyRef, Glow);
 }
 

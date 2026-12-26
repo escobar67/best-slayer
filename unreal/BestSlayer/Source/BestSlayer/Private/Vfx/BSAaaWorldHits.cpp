@@ -436,7 +436,7 @@ float ABSAaaWorld::DangerNear(const UObject* Context)
 	float Near = 0.f;
 	for (const FZone& Zone : W->Zones)
 	{
-		Near = FMath::Max(Near, BSAaaZone::Presence(Zone.Mark.Gap(Hero)));
+		if (!Zone.Mark.bDormant) { Near = FMath::Max(Near, BSAaaZone::Presence(Zone.Mark.Gap(Hero))); }
 	}
 	for (TActorIterator<ABSEnemyBase> It(W->GetWorld()); It; ++It)
 	{
@@ -456,7 +456,7 @@ TFunction<float(const FVector&)> ABSAaaWorld::DangerGap(const UObject* Context)
 	TArray<FBSAttackZone> Omens;
 	for (const FZone& Zone : W->Zones)
 	{
-		Marks.Add(Zone.Mark);
+		if (!Zone.Mark.bDormant) { Marks.Add(Zone.Mark); }
 	}
 	for (TActorIterator<ABSEnemyBase> It(W->GetWorld()); It; ++It)
 	{
@@ -489,7 +489,10 @@ FBSVfxSight ABSAaaWorld::SightLines(const UObject* Context)
 		if (!It->IsDead()) { Out.Points.Add(It->GetActorLocation()); }
 		for (const FBSAttackZone& Omen : It->DangerZones()) { Out.Points.Add(Omen.Middle()); }
 	}
-	for (const FZone& Zone : W->Zones) { Out.Points.Add(Zone.Mark.Center); }
+	for (const FZone& Zone : W->Zones)
+	{
+		if (!Zone.Mark.bDormant) { Out.Points.Add(Zone.Mark.Center); }
+	}
 	return Out;
 }
 

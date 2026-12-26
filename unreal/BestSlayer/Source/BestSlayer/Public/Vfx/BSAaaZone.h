@@ -30,6 +30,14 @@ struct BESTSLAYER_API FBSAaaZoneMark
 	float SideCm = 0.f;
 	/** Danger installé (flaque, broyeur) : il ne bat jamais comme l'annonce d'un coup. */
 	bool bPersistent = false;
+	/** Part de force, 0 à 1 : hauteur et chaleur des dalles. */
+	float Share = 1.f;
+	/** Piège au repos, ou qui sort du sol : le bord seul, bas. On le voit, il ne blesse pas : ce n'est pas un danger. */
+	bool bDormant = false;
+	/** Pierres du bord d'une autre couleur (couleur du jeu) ; opacité 0 : celle de la zone. */
+	FLinearColor RimColor = FLinearColor(0.f, 0.f, 0.f, 0.f);
+	/** Chaleur des pierres : une teinte pâle à pleine chaleur vire au blanc (FBSGroundLook::Glow). */
+	float Glow = 1.f;
 
 	/** Vrai si un point à plat est dans la zone qui frappe. */
 	bool Covers(const FVector& Point) const;

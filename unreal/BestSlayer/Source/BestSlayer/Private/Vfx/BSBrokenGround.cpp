@@ -683,6 +683,8 @@ void BSBrokenGround::Build(const FBSGroundShape& Shape, const FBSGroundLook& InL
 		Ground(Piece, Floor, At, Z);
 		const bool bRim = Piece.HasRim();
 		if (Look.bEdgeOnly && !bRim) { continue; }
+		const FLinearColor& Hot = bRim && Look.RimColor.A > 0.f ? Look.RimColor : Look.Color;
+		const float Ember = Look.RimColor.A > 0.f && !bRim ? 1.f : Look.Glow;
 		const float Luck = Hash(Piece.Id, 60);
 		const float Way = RiseAt(Shape, Look.Order, At);
 		const bool bUp = Luck < (bRim ? 0.68f : Look.bLiquid ? 0.12f : 0.46f) && FMath::Abs(Area2(Piece)) > 260.0;
@@ -714,17 +716,17 @@ void BSBrokenGround::Build(const FBSGroundShape& Shape, const FBSGroundLook& InL
 			// Une dalle à peine tiède à côté d'une dalle ardente : le bord ne fait jamais une ligne de lumière continue
 			const float Warm = FMath::Lerp(bRim ? 0.5f : 0.22f, 1.f, Hash(Piece.Id, 67));
 			const float Paint = PaintOf(Piece.Id, bRim ? 0.34f : 0.55f);
-			const float Heat = Warm * Look.Share * Out * (0.34f + Place.Early * (1.f - K) * (bRim ? 1.f : 0.6f) + 0.3f * K * Turn + 0.36f * Now + 0.4f * Blast) * (Paint < 0.3f ? 0.55f : 1.f) * (Look.bCalm || !Look.bPersistent ? 1.f : 0.85f + 0.15f * FMath::Sin(Look.TimeS * 2.3f + 9.f * Luck));
-			Slab(Piece, Z, Uphill, FMath::Max(Tall * Lift * Out + Shake + Jump, 2.f), Heat, Look.Color, Tint * FMath::Min(1.f, 0.55f + 0.45f * Look.Share) * Paint, Lod, Rock, &Camera);
+			const float Heat = Ember * Warm * Look.Share * Out * (0.34f + Place.Early * (1.f - K) * (bRim ? 1.f : 0.6f) + 0.3f * K * Turn + 0.36f * Now + 0.4f * Blast) * (Paint < 0.3f ? 0.55f : 1.f) * (Look.bCalm || !Look.bPersistent ? 1.f : 0.85f + 0.15f * FMath::Sin(Look.TimeS * 2.3f + 9.f * Luck));
+			Slab(Piece, Z, Uphill, FMath::Max(Tall * Lift * Out + Shake + Jump, 2.f), Heat, Hot, Tint * FMath::Min(1.f, 0.55f + 0.45f * Look.Share) * Paint, Lod, Rock, &Camera);
 			if (bRim && Lod == 0 && EnergyRef > 0.f)
 			{
 				// Lueur qui sort de la fente, côté dehors
-				const float E = Warm * Warm * Look.Share * Out * (0.10f + 0.16f * K + 0.22f * Now + 0.5f * Blast) / EnergyRef;
+				const float E = Ember * Warm * Warm * Look.Share * Out * (0.10f + 0.16f * K + 0.22f * Now + 0.5f * Blast) / EnergyRef;
 				for (int32 I = 0; I < Piece.Num; ++I)
 				{
 					if (!Piece.Rim[I]) { continue; }
 					const FVector A0 = Up3(Piece.P[I], Z[I] + 2.0), B0 = Up3(Piece.P[(I + 1) % Piece.Num], Z[(I + 1) % Piece.Num] + 2.0), Rise(0, 0, Tall * Lift * Out + 9.f);
-					const FLinearColor C = BSVfxMath::WithAlpha(Look.Color, E), Zero = BSVfxMath::WithAlpha(Look.Color, 0.f);
+					const FLinearColor C = BSVfxMath::WithAlpha(Hot, E), Zero = BSVfxMath::WithAlpha(Hot, 0.f);
 					const FVector2D Crisp(0.0, -1.0);
 					Glow.Quad(A0, B0, B0 + Rise, A0 + Rise, C, C, Zero, Zero, Crisp, Crisp, Crisp, Crisp);
 				}
@@ -755,7 +757,7 @@ void BSBrokenGround::Build(const FBSGroundShape& Shape, const FBSGroundLook& InL
 			const FVector2D M = Bend(Shape.Gap(Up3(Bend(Jag), 0.0)) <= OverOf(Shape) ? Jag : 0.0);
 			const double Wm = -Way2 * FMath::Lerp(5.0, 13.0, static_cast<double>(Hash(Piece.Id, 74 + I))), Za = Z[I] + 1.8, Zb = Z[(I + 1) % Piece.Num] + 1.8, Zm = 0.5 * (Za + Zb);
 			const FVector2D Mi(M.X + Off.X * Wm, M.Y + Off.Y * Wm);
-			const FLinearColor C = Heated(Look.Color, FMath::Lerp(0.6f, 1.f, Hash(Piece.Id, 67)) * Look.Share * Out * (0.4f + 0.25f * K + 0.35f * Now + 0.4f * Blast));
+			const FLinearColor C = Heated(Hot, FMath::Lerp(0.6f, 1.f, Hash(Piece.Id, 67)) * Ember * Look.Share * Out * (0.4f + 0.25f * K + 0.35f * Now + 0.4f * Blast));
 			const FVector2D T0(4.0 * Luck, 4.0 * Hash(Piece.Id, 51)), T1(T0.X + L * T * 0.01, T0.Y), T2(T0.X + L * 0.01, T0.Y), T3(T1.X, T1.Y + 0.1);
 			Rock.Tri(Up3(A, Za), Up3(M, Zm), Up3(Mi, Zm), C, C, C, T0, T1, T3);
 			Rock.Tri(Up3(M, Zm), Up3(B, Zb), Up3(Mi, Zm), C, C, C, T1, T2, T3);

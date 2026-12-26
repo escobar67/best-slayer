@@ -14,6 +14,8 @@ namespace BSVfxRecipes
 
 	/** Impact en disque : couronne d'éclats et de poussière au bord exact, éclair au cœur, cratère si l'attaque en laisse. */
 	BESTSLAYER_API void BossDisc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Look, const FVector& Center, float RadiusCm, bool bCrater);
+	/** Coup d'un piège de l'arène : la pierre et la poussière d'un impact lourd, dans la couleur des pièges, sans braise ni étincelle de boss. */
+	BESTSLAYER_API void TrapSlam(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FLinearColor& Mark, const FVector& Center, float RadiusCm);
 	/** Impact en secteur : WidthDeg = ouverture totale autour de Dir. */
 	/** Couronne : la matière saute entre InnerCm et OuterCm, jamais au centre. */
 	BESTSLAYER_API void BossRing(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxSignature& Look, const FVector& Center, float InnerCm, float OuterCm);
