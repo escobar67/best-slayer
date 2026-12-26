@@ -1,5 +1,6 @@
 // Effets visuels (Vfx/) : logique pure sur les vraies données. Cloud : unreal/tools/cloud-tests/run.sh vfx.
 
+#include <cstdio>
 #include "BSTestMacros.h"
 #include "BSVfxTestData.h"
 #include "Items/BSItemCueFx.h"
@@ -680,6 +681,7 @@ BS_TEST(FBSVfxBudgetTest, "BestSlayer.Vfx.Sim.BudgetHolds")
 	S.Step(0.05f);
 	FBSVfxMesh Glow, Dust, Solid;
 	S.Build(FVector(-600, 0, 300), Glow, Dust, Solid);
+	std::printf("  mesure : pire cas, %d + %d + %d sommets, %d ondes\n", Glow.Vertices.Num(), Dust.Vertices.Num(), Solid.Vertices.Num(), S.GetWaves().Num());
 	BS_TRUE("Pire cas borné", Glow.Vertices.Num() + Dust.Vertices.Num() + Solid.Vertices.Num() < 140000);
 	S.Clear();
 	BS_TRUE("Clear vide tout", S.IsEmpty());
@@ -759,7 +761,8 @@ BS_TEST(FBSVfxWaveTest, "BestSlayer.Vfx.Wave.ShowsExactHitBand")
 		S.Step(1.f / 60.f);
 	}
 	BS_NEAR("À mi-course : rayon de la règle", S.GetWaves()[0].Radius(), 600.f, 1.f);
-	FBSVfxMesh Glow, Dust, Solid;
+	FBSVfxMesh Glow, Dust, Solid, Stone;
+	Glow.Stone = &Stone;
 	FBSVfxSim Bare = BSVfxTestKit::Sim(C);
 	FBSVfxWave W = BSVfxRecipes::MakeWave(C, C.SignatureOf(TEXT("contremaitre")), 7, BSVfxTestKit::Zero, 100.f, 1100.f, 1.f, 160.f, 50.f);
 	W.DebrisPerS = W.DustPerS = W.SparksPerS = 0.f;
@@ -767,16 +770,17 @@ BS_TEST(FBSVfxWaveTest, "BestSlayer.Vfx.Wave.ShowsExactHitBand")
 	Bare.Step(0.5f);
 	Bare.Build(FVector(-900, 0, 400), Glow, Dust, Solid);
 	double Min = 1.0e9, Max = 0.0, Top = 0.0;
-	for (const FVector& V : Solid.Vertices)
+	for (const FVector& V : Stone.Vertices)
 	{
 		const double R = FMath::Sqrt(V.X * V.X + V.Y * V.Y);
 		Min = FMath::Min(Min, R);
 		Max = FMath::Max(Max, R);
 		Top = FMath::Max(Top, V.Z);
 	}
-	BS_TRUE("Des dalles se lèvent", Solid.Vertices.Num() > 0);
-	BS_TRUE("Bord intérieur dans la bande", Min >= 520.0 - 6.0 && Min < 545.0);
-	BS_TRUE("Front dans la bande", Max <= 680.0 + 6.0 && Max > 655.0);
+	const double Over = FBSVfxWave::SlabOverCm + 0.1; // une dalle entière au bord de la bande
+	BS_TRUE("Des dalles se lèvent", Stone.Vertices.Num() > 0);
+	BS_TRUE("Bord intérieur dans la bande", Min >= 520.0 - Over && Min < 545.0);
+	BS_TRUE("Front dans la bande", Max <= 680.0 + Over && Max > 655.0);
 	BS_TRUE("La crête reste sautable à l'œil", Top > 20.0 && Top < 110.0);
 	S.EndWave(7);
 	BSVfxTestKit::Run(S, 4.f);
@@ -786,7 +790,7 @@ BS_TEST(FBSVfxWaveTest, "BestSlayer.Vfx.Wave.ShowsExactHitBand")
 
 BS_TEST(FBSVfxWaveHoleTest, "BestSlayer.Vfx.Wave.NoFalseGap")
 {
-	// V40 : tout l'anneau blesse, donc aucun passage de plus de 80 cm entre deux pierres du front, et rien de plus haut que la règle
+	// V40 : tout l'anneau blesse, donc aucun passage de plus de 80 cm entre deux pierres de la bande, et rien de plus haut que la règle
 	FBSVfxConfig C;
 	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
 	float Widest = 0.f, Top = 0.f;
@@ -800,21 +804,22 @@ BS_TEST(FBSVfxWaveHoleTest, "BestSlayer.Vfx.Wave.NoFalseGap")
 			S.StartWave(W);
 			S.Step(0.1f * static_cast<float>(Shot));
 			const float R = S.GetWaves()[0].Radius();
-			FBSVfxMesh Glow, Dust, Solid;
+			FBSVfxMesh Glow, Dust, Solid, Stone;
+			Glow.Stone = &Stone;
 			S.Build(FVector(-900, 0, 400), Glow, Dust, Solid);
-			// Tour découpé en cases d'un quart de degré, cochées par l'arc que couvre chaque triangle du front
+			// Tour découpé en cases d'un quart de degré, cochées par l'arc que couvre chaque triangle de la bande
 			constexpr int32 Cells = 1440;
 			TArray<uint8> Full;
 			for (int32 I = 0; I < Cells; ++I) { Full.Add(0); }
-			for (int32 I = 0; I + 2 < Solid.Triangles.Num(); I += 3)
+			for (int32 I = 0; I + 2 < Stone.Triangles.Num(); I += 3)
 			{
 				float From = 0.f, Lo = 0.f, Hi = 0.f, High = 0.f;
-				bool bFront = true;
+				bool bFront = false;
 				for (int32 K = 0; K < 3; ++K)
 				{
-					const FVector& V = Solid.Vertices[Solid.Triangles[I + K]];
+					const FVector& V = Stone.Vertices[Stone.Triangles[I + K]];
 					const float A = FMath::RadiansToDegrees(FMath::Atan2(static_cast<float>(V.Y), static_cast<float>(V.X)));
-					bFront = bFront && V.X * V.X + V.Y * V.Y > static_cast<double>(R * R);
+					bFront = bFront || FMath::Abs(FMath::Sqrt(V.X * V.X + V.Y * V.Y) - R) < 55.0;
 					High = FMath::Max(High, static_cast<float>(V.Z));
 					if (K == 0) { From = A; }
 					const float Off = BSVfxMath::Wrap(A - From + 180.f, 360.f) - 180.f;
@@ -1003,19 +1008,15 @@ BS_TEST(FBSVfxFarStonesTest, "BestSlayer.Vfx.Sim.FarStonesAreLight")
 	// V71 : la caméra qui avance ou recule ne change jamais une pierre déjà née
 	BS_EQ("Née près, vue de loin : inchangée", Look(NearEye, FarEye, Same), Near);
 	BS_EQ("Née loin, vue de près : inchangée", Look(FarEye, NearEye, Same), Far);
-	// Les faces qui tournent le dos à la caméra ne coûtent plus rien
+	// Une onde en plein élan reste dans le budget de pierre d'une image
 	FBSVfxSim Wave = BSVfxTestKit::Sim(C);
-	Wave.StartWave(BSVfxRecipes::MakeWave(C, C.SignatureOf(TEXT("contremaitre")), 7, BSVfxTestKit::Zero, 100.f, 1100.f, 1.f, 160.f, 50.f));
-	Wave.Step(0.6f);
-	const auto Cost = [&](bool bAll)
-	{
-		FBSVfxMesh Glow, Dust, Solid;
-		Wave.bShowBacks = bAll;
-		Wave.Build(FVector(-600, 0, 400), Glow, Dust, Solid);
-		return static_cast<float>(Solid.Triangles.Num() / 3);
-	};
-	const float All = Cost(true), Seen = Cost(false);
-	BS_TRUE("Onde de boss : un quart de triangles en moins", All > 900.f && Seen < All * 0.77f && Seen > All * 0.35f);
+	Wave.StartWave(BSVfxRecipes::MakeWave(C, C.SignatureOf(TEXT("contremaitre")), 7, BSVfxTestKit::Zero, 100.f, 1800.f, 1.f, 160.f, 50.f));
+	Wave.Step(0.95f);
+	FBSVfxMesh Glow, Dust, Solid, Stone;
+	Glow.Stone = &Stone;
+	Wave.Build(FVector(-600, 0, 400), Glow, Dust, Solid);
+	std::printf("  mesure : onde de 17 m, %d sommets\n", Stone.Vertices.Num());
+	BS_TRUE("Onde de boss : sous 32 000 sommets", Stone.Vertices.Num() > 2000 && Stone.Vertices.Num() < 32000);
 	BS_PASS;
 }
 

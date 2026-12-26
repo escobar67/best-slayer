@@ -12,6 +12,7 @@
 #include "BSVfxTestData.h"
 #include "Enemies/BSEnemyFx.h"
 #include "Enemies/BSEnemySpecialBrains.h"
+#include "Enemies/BSLateAttack.h"
 #include "Vfx/BSAaaAir.h"
 #include "Vfx/BSAaaExtra.h"
 #include "Vfx/BSAaaHero.h"
@@ -71,8 +72,46 @@ namespace
 	};
 	FBack Back;
 	bool bBack = false;
+	Px SlabTint{1, 1, 1}; // lumière du lieu : son sol à l'écran, rapporté à la pierre des dalles
+	float SlabSun = 1.f; // soleil du lieu sur la pierre levée
 
 	/** Sommet : couleur, puis huit valeurs libres. */
+	/** Hauteur du sol du fond, par cases de 50 cm, relue dans sa profondeur ; sans fond : 0. */
+	std::map<std::pair<int, int>, std::pair<float, int>> Heights;
+	Px FloorTone{};
+	float FloorMid = 0.f;
+	float FloorAt(const FVector& P)
+	{
+		const auto It = Heights.find({(int)std::floor(P.X / 50), (int)std::floor(P.Y / 50)});
+		return It != Heights.end() ? It->second.first / It->second.second : FloorMid;
+	}
+	void ReadFloor()
+	{
+		std::vector<float> All;
+		std::vector<Px> Tones;
+		const FBSAaaView Eye = FBSAaaView::LookAt(Back.At(0), Back.At(0) + Back.At(3) * 100.0);
+		const float Wide = (W * 0.5f) / std::tan(51.f * Pi / 180.f);
+		for (int Y = 0; Y < H; ++Y)
+		{
+			for (int X = 0; X < W; ++X)
+			{
+				const float* Q = &Back.Pixels[(Y * W + X) * 5];
+				if (Q[4] < 0.5f || Q[3] > 4000.f) { continue; }
+				const FVector P = Eye.At + (Eye.Fwd + Eye.Right * ((X + 0.5 - W * 0.5) / Wide) - Eye.Up * ((Y + 0.5 - H * 0.5) / Wide)) * Q[3];
+				auto& Cell = Heights[{(int)std::floor(P.X / 50), (int)std::floor(P.Y / 50)}];
+				Cell.first += (float)P.Z; Cell.second += 1;
+				All.push_back((float)P.Z);
+				if (Q[3] < 1500.f) { Tones.push_back({Q[0], Q[1], Q[2]}); }
+			}
+		}
+		if (All.empty()) { return; }
+		std::nth_element(All.begin(), All.begin() + All.size() / 2, All.end());
+		FloorMid = All[All.size() / 2];
+		std::nth_element(Tones.begin(), Tones.begin() + Tones.size() / 2, Tones.end(), [](const Px& A, const Px& B) { return A.G < B.G; });
+		FloorTone = Tones[Tones.size() / 2];
+		std::printf("sol du fond : médiane %.1f cm\n", FloorMid);
+	}
+
 	struct V { FVector P; float A[12] = {}; };
 	/** Rend la couleur du pixel ; Px reçoit le fond déjà dessiné. */
 	using FShade = std::function<Px(const float*, const FVector&, const FVector&, float, float, Px)>;
@@ -213,6 +252,7 @@ namespace
 	float Smooth(float A, float B, float X) { const float T = Sat((X - A) / (B - A)); return T * T * (3 - 2 * T); }
 
 	void DrawMesh(const FBSVfxMesh& M, int Mode)
+	/** Mode : 0 volumes, 1 poussière, 2 lumière, 3 pierre brisée (M_VfxSlab). */
 	{
 		const FShade Glow = [](const float* A, const FVector&, const FVector&, float, float Gap, Px Back)
 		{
@@ -242,7 +282,7 @@ namespace
 				T[K].A[0] = C.R; T[K].A[1] = C.G; T[K].A[2] = C.B; T[K].A[3] = C.A;
 				T[K].A[4] = (float)M.UVs[J].X; T[K].A[5] = (float)M.UVs[J].Y;
 			}
-			Tri(T[0], T[1], T[2], Mode == 0, Mode == 0 ? LitShade : Mode == 1 ? Dust : Glow);
+			Tri(T[0], T[1], T[2], Mode == 0 || Mode == 3, Mode == 0 ? LitShade : Mode == 3 ? Slab : Mode == 1 ? Dust : Glow);
 		}
 	}
 
@@ -306,8 +346,17 @@ namespace
 		Lights.clear();
 		TArray<FBSVfxLight> Held;
 		S.Sim.ZoneLights(Held);
+	const FBSVfxConfig* Fx = nullptr;
+	/** Pierre du lieu (vfx.json > broken_ground) ; BS_LIEU : fonderie, cour_nuit, cour_jour ou radome. */
+	FBSGroundStone StoneOf(const FScene& S)
+	{
+		const char* Place = std::getenv("BS_LIEU");
+		return Fx->GroundStone(Place ? Place : S.Day > 0.f ? "cour_jour" : "fonderie");
+	}
+
 		S.Laser.Lights(Held);
 		for (const FBSVfxLight& L : S.Sim.GetLights()) { Lights.push_back(L); }
+		if (const char* Place = std::getenv("BS_LIEU"); Place && std::string(Place) == "cour_jour") { S.Day = 1.f; }
 		for (FBSVfxLight L : Held) { L.Age = 0.0001f; L.Rise = 0.f; Lights.push_back(L); }
 		// Sol : dalles de 2 m, puis les décalques avec la formule du matériau
 		for (int Y = 0; Y < H; ++Y)
@@ -357,9 +406,18 @@ namespace
 		}
 		if (S.bHero) { Body(FVector(0, 0, 0), HeroShape, FLinearColor(0.10f, 0.11f, 0.13f), {}, &Own); }
 		if (S.Actors) { S.Actors(); }
-		FBSVfxMesh Glow, Dust, Solid;
+		FBSVfxMesh Glow, Dust, Solid, Slabs;
+		Glow.Stone = &Slabs;
 		S.Sim.Build(View.At, Glow, Dust, Solid);
-		for (const FBSAaaZoneMark& Z : S.Zones) { BSAaaZone::Curtain(Z, TimeS, Glow); }
+		SlabSun = S.Day > 0.f ? 1.8f : 1.f;
+		BSBrokenGround::UseStone(StoneOf(S));
+		if (bBack)
+		{
+			const FLinearColor Q = StoneOf(S).Stone;
+			SlabSun = 1.f;
+			SlabTint = Px{FloorTone.R / (Q.R * 0.98f), FloorTone.G / (Q.G * 0.98f), FloorTone.B / (Q.B * 0.98f)};
+		}
+		for (const FBSAaaZoneMark& Z : S.Zones) { BSAaaZone::Break(Z, TimeS, FloorAt, View.At, 4.f, Glow); }
 		S.Laser.Build(View, 4.f, Glow);
 		if (S.Extra) { S.Extra(Glow, Solid); }
 		DrawMesh(Solid, 0);
@@ -373,6 +431,7 @@ namespace
 			const float Z = (float)FVector::DotProduct(D, View.Fwd), Soft = Sat(Gap / 30.f);
 			const int X = std::clamp((int)(W * 0.5f + Focal * (float)FVector::DotProduct(D, View.Right) / Z + A[6] * Soft * W), 0, W - 1);
 			const int Y = std::clamp((int)(H * 0.5f - Focal * (float)FVector::DotProduct(D, View.Up) / Z + A[7] * Soft * H), 0, H - 1);
+		DrawMesh(Slabs, 3);
 			return Mix(Copy[Y * W + X], Px{A[0], A[1], A[2]} * 0.6f, Sat(A[3] * Soft));
 		});
 		DrawMesh(Dust, 1);
@@ -531,6 +590,7 @@ int main(int Argc, char** Argv)
 		std::vector<float> Times;
 		std::function<void(FScene&, float)> Each;
 		FVector Eye = FVector(-560, 60, 330), Aim = FVector(250, 0, 90);
+		ReadFloor();
 		float HalfFov = 40.f; // 51 : la caméra du jeu
 	};
 	const FVector HighEye(-760, 120, 620), HighAim(400, 0, 0);
@@ -873,7 +933,7 @@ int main(int Argc, char** Argv)
 		S.Laser.Config = BeamCfg;
 		S.Air = AirCfg;
 		View = FBSAaaView::LookAt(Sh.Eye, Sh.Aim);
-		Focal = (W * 0.5f) / std::tan(Sh.HalfFov * Pi / 180.f);
+		Focal = (W * 0.5f) / std::tan((Sh.Name.compare(0, 5, "lieu_") == 0 ? 51.f : Sh.HalfFov) * Pi / 180.f);
 		size_t Next = 0;
 		for (int I = 1; Next < Sh.Times.size(); ++I)
 		{
@@ -888,3 +948,4 @@ int main(int Argc, char** Argv)
 	}
 	return 0;
 }
+	Fx = &C;

@@ -1,11 +1,12 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Vfx/BSBrokenGround.h"
 #include "Vfx/BSVfxTypes.h"
 
 /**
- * Zone de danger au sol telle qu'elle est montrée (cm). Le matériau M_DangerZone et le rideau de lumière lisent les
- * mêmes tailles que le coup : ce qui est montré est ce qui frappe, au bord ondulé près (moins de 30 cm).
+ * Zone de danger au sol telle qu'elle est montrée (cm). Ses dalles sont taillées à la limite du coup : aucun point qui
+ * blesse n'est oublié, et la pierre dépasse de 40 cm au plus (BSBrokenGround::OverOf).
  */
 struct BESTSLAYER_API FBSAaaZoneMark
 {
@@ -34,7 +35,7 @@ struct BESTSLAYER_API FBSAaaZoneMark
 	float Gap(const FVector& Point) const;
 };
 
-/** Zones au sol (`telegraph_decal.gd`), sans moteur : rideau de lumière, battement final, broyeurs du Grand Recycleur. */
+/** Zones au sol (`telegraph_decal.gd`), sans moteur : dalles brisées, battement final, broyeurs du Grand Recycleur. */
 namespace BSAaaZone
 {
 	/** Marge du décalque autour de la zone : le bord ondulé ne se coupe pas net. */
@@ -55,8 +56,10 @@ namespace BSAaaZone
 	BESTSLAYER_API float Pulse(float Progress, float TimeS, bool bCalm = false);
 	/** Une zone retirée a-t-elle frappé ? LastStep : avance de sa jauge à sa dernière image. Sinon elle a été interrompue. */
 	BESTSLAYER_API bool Struck(float Progress, float LastStep);
-	/** Rideau de lumière vertical sur le pourtour, coupé en langues irrégulières (couche Glow). */
-	BESTSLAYER_API void Curtain(const FBSAaaZoneMark& Mark, float TimeS, FBSVfxMesh& Glow, bool bCalm = false);
+	/** Forme au sol de la zone, à la taille exacte du coup. */
+	BESTSLAYER_API FBSGroundShape GroundShape(const FBSAaaZoneMark& Mark);
+	/** Dalles brisées de la zone (BSBrokenGround) : c'est elles qui la montrent, le décalque n'y ajoute que de la suie. Color déjà passée par BSVfxDanger. */
+	BESTSLAYER_API void Break(const FBSAaaZoneMark& Mark, float TimeS, const BSBrokenGround::FFloor& Floor, const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, bool bCalm = false);
 	/** Les quatre bandes des broyeurs, exactement là où InGrinder blesse, sans recouvrement. */
 	BESTSLAYER_API void GrinderBands(const FVector& SafeCenter, float InnerEdgeCm, float MarginCm, const FLinearColor& Color, TArray<FBSAaaZoneMark>& Out);
 	/** Rouleau denté à demi enterré (couche Solid) : axe selon X, centré, longueur LengthCm. */

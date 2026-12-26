@@ -33,6 +33,7 @@
 #include "Presentation/BSPresentationData.h"
 #include "ProceduralMeshComponent.h"
 #include "Vfx/BSAaaWorld.h"
+#include "Vfx/BSAaaZoneDecal.h"
 #include "Vfx/BSVfxDanger.h"
 #include "Vfx/BSVfxRecipes.h"
 
@@ -42,6 +43,7 @@ namespace BSVfxActor
 	const TCHAR* const MarkPath = TEXT("/Game/BestSlayer/Materials/Vfx/M_VfxMark.M_VfxMark");
 	const TCHAR* const GlowFallback = TEXT("/Game/BestSlayer/Materials/Play/M_CombatFx.M_CombatFx");
 	const TCHAR* const DustPath = TEXT("/Game/BestSlayer/Materials/Vfx/M_VfxDust.M_VfxDust");
+	const TCHAR* const SlabPath = TEXT("/Game/BestSlayer/Materials/Vfx/M_VfxSlab.M_VfxSlab");
 	const TCHAR* const SolidPath = TEXT("/Game/BestSlayer/Materials/Vfx/M_VfxSolid.M_VfxSolid");
 	const TCHAR* const CraterPath = TEXT("/Game/BestSlayer/Materials/Vfx/M_VfxCrater.M_VfxCrater");
 
@@ -78,7 +80,8 @@ ABSVfxWorld::ABSVfxWorld()
 	DustMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Dust"));
 	SolidMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Solid"));
 	MarkMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Marks"));
-	UProceduralMeshComponent* const Surfaces[] = { GlowMesh.Get(), DustMesh.Get(), SolidMesh.Get(), MarkMesh.Get() };
+	SlabMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Slabs"));
+	UProceduralMeshComponent* const Surfaces[] = { GlowMesh.Get(), DustMesh.Get(), SolidMesh.Get(), MarkMesh.Get(), SlabMesh.Get() };
 	for (UProceduralMeshComponent* Surface : Surfaces)
 	{
 		Surface->SetupAttachment(RootComponent);
@@ -267,6 +270,12 @@ void ABSVfxWorld::BeginPlay()
 	bFireShown = Dress(GlowMesh, BSVfxActor::GlowPath, BSVfxActor::GlowFallback) != nullptr;
 	Dress(DustMesh, BSVfxActor::DustPath, nullptr);
 	Dress(SolidMesh, BSVfxActor::SolidPath, nullptr);
+	if (UMaterialInstanceDynamic* Slab = Dress(SlabMesh, BSVfxActor::SlabPath, nullptr))
+	{
+		Slab->SetScalarParameterValue(TEXT("Gain"), Config.SlabGain);
+		GlowBuffer.Stone = &SlabBuffer;
+	}
+	// Matière absente : les dalles passent dans la lumière (Glow.Stone reste nul). Un danger se voit toujours.
 	Dress(MarkMesh, BSVfxActor::MarkPath, BSVfxActor::GlowFallback);
 
 	for (int32 I = 0; I < Config.Budget.Lights; ++I)
@@ -1685,6 +1694,10 @@ void ABSVfxWorld::Tick(float DeltaSeconds)
 
 	FVector Camera;
 	Eye(Camera);
+	SlabBuffer.Reset();
+	FBSGroundStone Stone = Config.GroundStone(BSAaaZoneDecal::PlaceOf(GetWorld()));
+	Stone.Day = BSAaaZoneDecal::IsDay(GetWorld()) ? FMath::Max(Stone.Day, 0.6f) : Stone.Day;
+	BSBrokenGround::UseStone(Stone);
 	Sim.Build(Camera, GlowBuffer, DustBuffer, SolidBuffer, &MarkBuffer);
 	for (const TPair<FName, FOverlay>& Overlay : Overlays)
 	{
@@ -1693,12 +1706,13 @@ void ABSVfxWorld::Tick(float DeltaSeconds)
 	PushMesh(GlowMesh, GlowBuffer, GlowTier, CompanionShare);
 	PushMesh(DustMesh, DustBuffer, DustTier, CompanionShare);
 	PushMesh(SolidMesh, SolidBuffer, SolidTier);
+	PushMesh(SlabMesh, SlabBuffer, SlabTier, 1.f, true);
 	PushMesh(MarkMesh, MarkBuffer, MarkTier, CompanionShare);
 	PushLights();
 	PushCraters();
 }
 
-void ABSVfxWorld::PushMesh(UProceduralMeshComponent* Mesh, FBSVfxMesh& Buffer, int32& Tier, float Share) const
+void ABSVfxWorld::PushMesh(UProceduralMeshComponent* Mesh, FBSVfxMesh& Buffer, int32& Tier, float Share, bool bRoot) const
 {
 	const bool bEmpty = Buffer.Vertices.Num() == 0;
 	Mesh->SetVisibility(!bEmpty);
@@ -1719,6 +1733,7 @@ void ABSVfxWorld::PushMesh(UProceduralMeshComponent* Mesh, FBSVfxMesh& Buffer, i
 	{
 		FLinearColor Tone = Buffer.Colors[I];
 		Tone.A *= Share;
+		if (bRoot) { Tone = FLinearColor(FMath::Sqrt(FMath::Clamp(Tone.R, 0.f, 1.f)), FMath::Sqrt(FMath::Clamp(Tone.G, 0.f, 1.f)), FMath::Sqrt(FMath::Clamp(Tone.B, 0.f, 1.f)), Tone.A); } // la pierre sombre garde ses nuances sur 8 bits
 		Colors.Add(Tone.ToFColor(false)); // linéaire : le matériau lit la couleur de sommet telle quelle
 		// Graine resserrée (10 → 2 par cran) : un UV en demi-précision garde ainsi le détail de V. Le matériau lit V / 2.
 		const FVector2D& UV = Buffer.UVs[I];

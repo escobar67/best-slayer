@@ -180,14 +180,17 @@ void BSAaaRecipes::GulpFlow(FBSVfxMesh& Glow, const FBSVfxConfig& Cfg, const FBS
 	const FBSVfxRamp Ramp = AcidRamp(Cfg);
 	const FVector2D Sharp(0.0, -1.0);
 	// Portée exacte de l'aspiration : un bord cassé, bas, sans remplissage (elle tire, elle ne blesse pas)
-	FBSAaaZoneMark Reach;
+	FBSGroundShape Reach;
 	Reach.Center = Feet;
-	Reach.HalfAlong = Reach.HalfAcross = RadiusCm;
-	Reach.Color = Ramp.Body;
-	Reach.Progress = 0.45f * K;
-	Reach.bPersistent = true;
-	Reach.Seed = 61;
-	BSAaaZone::Curtain(Reach, TimeS, Glow);
+	Reach.Along = RadiusCm;
+	FBSGroundLook Pull;
+	Pull.Color = Ramp.Body;
+	Pull.Progress = 0.5f;
+	Pull.TimeS = TimeS;
+	Pull.Share = K;
+	Pull.Height = 0.55f;
+	Pull.bPersistent = Pull.bEdgeOnly = true;
+	BSBrokenGround::Build(Reach, Pull, {}, View.At, Cfg.Budget.EnergyRef, Glow);
 	constexpr int32 Streams = 52;
 	constexpr int32 Steps = 9;
 	for (int32 I = 0; I < Streams; ++I)

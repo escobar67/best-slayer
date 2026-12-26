@@ -173,3 +173,11 @@
 		"particles": 900, "tongues": 128, "blades": 40, "spears": 128, "spikes": 112, "lights": 6, "craters": 6, "candela_per_energy": 12, "gain": 8, "energy_ref": 4.0, "far_m": 45
 	}
 }
+	"broken_ground": {
+		"_doc": "Pierre des dalles que les dangers soulèvent (BSBrokenGround), accordée au sol de chaque lieu. day : part de plein soleil, 0 à 1 ; la dalle levée prend alors la teinte du danger, le reste du sol ne change pas. gain : force de la tranche incandescente.",
+		"gain": 5.5,
+		"fonderie": {"stone": "#34363A", "day": 0},
+		"cour_nuit": {"stone": "#4B4F5A", "day": 0},
+		"cour_jour": {"stone": "#5C5A58", "day": 1},
+		"radome": {"stone": "#3E4043", "day": 0}
+	},

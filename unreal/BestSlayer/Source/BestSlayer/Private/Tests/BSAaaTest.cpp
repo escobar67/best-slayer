@@ -235,7 +235,7 @@ BS_TEST(FBSAaaGrinderTest, "BestSlayer.Aaa.Zones.BroyeursExacts")
 	BS_PASS;
 }
 
-BS_TEST(FBSAaaZoneTest, "BestSlayer.Aaa.Zones.RideauEtBattement")
+BS_TEST(FBSAaaZoneTest, "BestSlayer.Aaa.Zones.DallesEtBattement")
 {
 	BS_NEAR("Pas de battement au début", BSAaaZone::Pulse(0.5f, 1.f), 0.f, 0.0001f);
 	float Late = 0.f, Early = 0.f;
@@ -264,21 +264,15 @@ BS_TEST(FBSAaaZoneTest, "BestSlayer.Aaa.Zones.RideauEtBattement")
 		M.InnerCm = 250.f;
 		M.Progress = 0.6f;
 		M.Seed = 5;
-		FBSVfxMesh Glow;
-		BSAaaZone::Curtain(M, 1.3f, Glow);
-		BS_TRUE("Rideau sain", Glow.Vertices.Num() > 0 && Sane(Glow));
-		float Lit = 0.f, All = 0.f;
-		for (int32 I = 0; I < Glow.Vertices.Num(); ++I)
-		{
-			const FVector& V = Glow.Vertices[I];
-			BS_TRUE("Jamais hors de la zone de plus de 30 cm", FMath::Sqrt(V.X * V.X + V.Y * V.Y) <= (Shape == 1 ? FMath::Sqrt(400.f * 400.f + 150.f * 150.f) : 400.f) + 30.f);
-			BS_TRUE("Jamais en deçà de la limite qui frappe", !M.Covers(V));
-			if (V.Z < 0.5) { Lit += Glow.Colors[I].A > 0.01f ? 1.f : 0.f; All += 1.f; }
-		}
-		BS_TRUE("Pied interrompu : pas un trait continu", All > 0.f && Lit / All < 0.97f);
+		FBSVfxMesh Glow, Rock;
+		Glow.Stone = &Rock;
+		BSAaaZone::Break(M, 1.3f, nullptr, FVector(-600, 0, 300), 4.f, Glow);
+		BS_TRUE("Dalles saines", Rock.Vertices.Num() > 0 && Sane(Glow) && Sane(Rock));
+		const float Over = BSBrokenGround::OverOf(BSAaaZone::GroundShape(M));
+		for (const FVector& V : Rock.Vertices) { BS_TRUE("Jamais hors de la zone de plus d'un éclat", M.Gap(V) <= Over + 0.1f); }
 		M.Release = 1.f;
 		FBSVfxMesh Off;
-		BSAaaZone::Curtain(M, 1.3f, Off);
+		BSAaaZone::Break(M, 1.3f, nullptr, FVector(-600, 0, 300), 4.f, Off);
 		BS_EQ("Consumée : plus rien", Off.Vertices.Num(), 0);
 	}
 	BS_PASS;

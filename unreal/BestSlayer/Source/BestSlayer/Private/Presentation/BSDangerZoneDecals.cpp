@@ -25,7 +25,6 @@ void UBSDangerZoneDecals::BeginPlay()
 	{
 		UE_LOG(LogBestSlayer, Warning, TEXT("%s : matériau des zones %s absent (unreal/tools/setup_play_materials.py)"),
 			*GetNameSafe(GetOwner()), *Path);
-		SetComponentTickEnabled(false);
 	}
 }
 
@@ -52,7 +51,7 @@ void UBSDangerZoneDecals::TickComponent(float DeltaTime, ELevelTick TickType, FA
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	const ABSBossBase* Boss = Cast<ABSBossBase>(GetOwner());
-	if (!Boss || !ZoneMaterial)
+	if (!Boss)
 	{
 		return;
 	}
@@ -63,7 +62,7 @@ void UBSDangerZoneDecals::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	{
 		Alive.Add(Zone.Id);
 		FShown* Item = Shown.Find(Zone.Id);
-		if (!Item || !Item->Decal.IsValid())
+		if (ZoneMaterial && (!Item || !Item->Decal.IsValid()))
 		{
 			// Décalque indépendant du boss (il reste au sol quand le boss bouge) : composant de l'acteur, en repère monde
 			UDecalComponent* Decal = NewObject<UDecalComponent>(GetOwner());
@@ -76,9 +75,6 @@ void UBSDangerZoneDecals::TickComponent(float DeltaTime, ELevelTick TickType, FA
 			Decal->SetDecalMaterial(Mid);
 			Item = &Shown.Add(Zone.Id, FShown{Decal, Mid});
 		}
-		UDecalComponent* Decal = Item->Decal.Get();
-		UMaterialInstanceDynamic* Mid = Item->Material.Get();
-
 		FBSAaaZoneMark Mark;
 		Mark.Shape = static_cast<int32>(Zone.Shape);
 		Mark.Dir = Zone.Direction.GetSafeNormal2D().IsNearlyZero() ? FVector::ForwardVector : Zone.Direction.GetSafeNormal2D();
@@ -98,8 +94,11 @@ void UBSDangerZoneDecals::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		Mark.Color = Zone.Color;
 		Mark.Progress = Zone.Progress;
 		Mark.Seed = Zone.EdgeSeed;
-		BSAaaZoneDecal::Apply(*Decal, Mid, Mark, DepthCm * 0.5f, GetWorld()->GetTimeSeconds());
-		if (!Boss->IsHidden()) { ABSAaaWorld::FeedZone(Boss, Zone.Id, Mark); }
+		if (UDecalComponent* Decal = Item ? Item->Decal.Get() : nullptr) // sans matière, les dalles montrent quand même la zone
+		{
+			BSAaaZoneDecal::Apply(*Decal, Item->Material.Get(), Mark, DepthCm * 0.5f, GetWorld()->GetTimeSeconds());
+		}
+		ABSAaaWorld::FeedZone(Boss, Zone.Id, Mark); // boss caché ou non : son coup tombera
 	}
 	for (auto It = Shown.CreateIterator(); It; ++It)
 	{

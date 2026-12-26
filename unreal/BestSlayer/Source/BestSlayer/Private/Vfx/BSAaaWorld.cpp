@@ -623,6 +623,7 @@ void ABSAaaWorld::FeedZone(const UObject* Host, int32 ZoneId, const FBSAaaZoneMa
 				FBurn& Burn = W->Burns.AddDefaulted_GetRef();
 				Burn.Mark = Zone.Mark;
 				Burn.Mark.Progress = 1.f;
+				Burn.bUnder = true;
 			}
 			Zone.LastStep = FMath::Max(Mark.Progress - Zone.Mark.Progress, 0.f);
 			Zone.Mark = Mark;
@@ -643,8 +644,14 @@ void ABSAaaWorld::StepZones(float Dt)
 		FZone& Zone = Zones[I];
 		if (!Zone.bFed)
 		{
+			if (Zone.Mark.Release > 0.5f)
+			{
+				Zones.RemoveAt(I); // son porteur l'a déjà éteinte jusqu'au bout
+				continue;
+			}
 			FBurn& Burn = Burns.AddDefaulted_GetRef();
 			Burn.Mark = Zone.Mark;
+			Burn.Floor = Zone.Floor;
 			if (Zone.Mark.bPersistent || !BSAaaZone::Struck(Zone.Mark.Progress, Zone.LastStep))
 			{
 				// Interrompue ou simplement finie : elle se retire vite, sans l'éclat d'un coup
@@ -713,24 +720,42 @@ void ABSAaaWorld::ShowDecal(const FBSAaaZoneMark& Mark)
 	++ZoneDecalsUsed;
 }
 
+FBSFloorPatch::FProbe ABSAaaWorld::ZoneProbe() const
+{
+	return [Self = TWeakObjectPtr<const ABSAaaWorld>(this)](const FVector& At, float& OutZ)
+	{
+		const ABSAaaWorld* W = Self.Get();
+		FHitResult Hit;
+		if (!W || !W->GetWorld() || !W->GetWorld()->LineTraceSingleByObjectType(Hit, At + FVector(0.0, 0.0, BSEnemyFx::FloorProbeUpCm), At - FVector(0.0, 0.0, BSEnemyFx::FloorProbeDownCm),
+			FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionQueryParams(SCENE_QUERY_STAT(BSZoneFloor), false, W)) || Hit.bStartPenetrating)
+		{
+			return false;
+		}
+		OutZ = static_cast<float>(Hit.ImpactPoint.Z);
+		return true;
+	};
+}
+
 // --- Lumière partagée ----------------------------------------------------------------------------------------------
 
 void ABSAaaWorld::DrawGlow(FBSVfxMesh& Glow)
 {
-	const auto Seen = [](FBSAaaZoneMark Mark)
-	{
-		Mark.Color = BSVfxDanger::SeenZone(Mark.Color);
-		return Mark;
-	};
-	for (const FZone& Zone : Zones)
-	{
-		BSAaaZone::Curtain(Seen(Zone.Mark), Clock, Glow, Gate.bPhotosensitive);
-	}
-	for (const FBurn& Burn : Burns)
-	{
-		BSAaaZone::Curtain(Seen(Burn.Mark), Clock, Glow, Gate.bPhotosensitive);
-	}
 	const float EnergyRef = Vfx.IsValid() ? Vfx->GetEnergyRef() : 4.f;
+	// Aucune limite de nombre : toutes les zones ont leurs dalles, seul le décalque de suie est compté (ShowDecal)
+	const auto Ground = [&](FBSAaaZoneMark Mark, FBSFloorPatch& Floor)
+	{
+		if (!Floor.IsAround(Mark.Center))
+		{
+			Floor.Open(Mark.Center, FMath::Max(Mark.HalfAlong, Mark.Shape == 1 ? Mark.HalfAcross : 0.f) * (Mark.Shape == 1 ? 1.45f : 1.f) + 60.f, ZoneProbe());
+		}
+		Mark.Color = BSVfxDanger::SeenZone(Mark.Color);
+		BSAaaZone::Break(Mark, Clock, [&Floor](const FVector& P) { return Floor.Z(P); }, View.At, EnergyRef, Glow, Gate.bPhotosensitive);
+	};
+	for (FZone& Zone : Zones) { Ground(Zone.Mark, Zone.Floor); }
+	for (FBurn& Burn : Burns)
+	{
+		if (!Burn.bUnder) { Ground(Burn.Mark, Burn.Floor); }
+	}
 	Laser.Build(View, EnergyRef, Glow);
 	if (ChainK > 0.01f)
 	{

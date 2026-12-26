@@ -413,10 +413,7 @@ void UBSMatchCrapaudFx::Place(FMark& Mark, FBSAaaZoneMark Zone)
 		BSAaaZoneDecal::Apply(*Decal, Cast<UMaterialInstanceDynamic>(Decal->GetDecalMaterial()), Zone, FBSPresentationData::Get().DecalDepthM * 50.f,
 			GetWorld()->GetTimeSeconds());
 	}
-	if (Zone.Flash > 0.f)
-	{
-		ABSAaaWorld::FeedZone(GetOwner(), Mark.Key, Zone); // une flaque sèche sans rideau ni éclat
-	}
+	ABSAaaWorld::FeedZone(GetOwner(), Mark.Key, Zone); // la flaque aussi : ses dalles noyées sont la seule marque du danger
 }
 
 void UBSMatchCrapaudFx::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)

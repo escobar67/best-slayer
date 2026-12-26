@@ -6,37 +6,53 @@
 #include "Vfx/BSAaaWorld.h"
 #include "Vfx/BSVfxDanger.h"
 
-namespace
+namespace BSAaaZoneDecalDetail
 {
-	/** Mondes dont l'arène est au soleil : un monde fermé s'oublie de lui-même, l'arène suivante repart de nuit. */
-	TArray<TWeakObjectPtr<const UWorld>> SunlitWorlds;
+	/** Un monde fermé s'oublie de lui-même : l'arène suivante repart de la Fonderie, de nuit. */
+	struct FPlaced
+	{
+		TWeakObjectPtr<const UWorld> World;
+		FString Place;
+		bool bDay = false;
+	};
+	TArray<FPlaced> Known;
+
+	const FPlaced* Of(const UWorld* World)
+	{
+		for (const FPlaced& P : Known)
+		{
+			if (World && P.World.Get() == World) { return &P; }
+		}
+		return nullptr;
+	}
 }
 
-void BSAaaZoneDecal::SetDay(const UWorld* World, bool bDay)
+void BSAaaZoneDecal::SetPlace(const UWorld* World, const FString& Place, bool bDay)
 {
-	for (int32 i = SunlitWorlds.Num() - 1; i >= 0; --i)
+	using namespace BSAaaZoneDecalDetail;
+	for (int32 i = Known.Num() - 1; i >= 0; --i)
 	{
-		if (!SunlitWorlds[i].IsValid() || SunlitWorlds[i].Get() == World)
-		{
-			SunlitWorlds.RemoveAt(i);
-		}
+		if (!Known[i].World.IsValid() || Known[i].World.Get() == World) { Known.RemoveAt(i); }
 	}
-	if (World && bDay)
+	if (World)
 	{
-		SunlitWorlds.Add(World);
+		FPlaced& P = Known.AddDefaulted_GetRef();
+		P.World = World;
+		P.Place = Place;
+		P.bDay = bDay;
 	}
+}
+
+FString BSAaaZoneDecal::PlaceOf(const UWorld* World)
+{
+	const BSAaaZoneDecalDetail::FPlaced* P = BSAaaZoneDecalDetail::Of(World);
+	return P ? P->Place : FString(TEXT("fonderie"));
 }
 
 bool BSAaaZoneDecal::IsDay(const UWorld* World)
 {
-	for (const TWeakObjectPtr<const UWorld>& Sunlit : SunlitWorlds)
-	{
-		if (World && Sunlit.Get() == World)
-		{
-			return true;
-		}
-	}
-	return false;
+	const BSAaaZoneDecalDetail::FPlaced* P = BSAaaZoneDecalDetail::Of(World);
+	return P && P->bDay;
 }
 
 void BSAaaZoneDecal::Apply(UDecalComponent& Decal, UMaterialInstanceDynamic* Material, const FBSAaaZoneMark& Mark, float HalfDepthCm, float TimeS)

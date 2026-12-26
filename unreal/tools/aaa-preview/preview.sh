@@ -4,6 +4,7 @@
 # Les formules des matériaux sont celles de setup_aaa_materials.py et setup_play_materials.py, compilées telles quelles.
 # BS_LINES=1080 BS_FULL=1 : pleine définition, pour juger l'épaisseur d'un trait.
 # BS_FOND=<fichier> … melee : la mêlée dans une vraie arène (arena/cour/preview_hlsl.py … --foule=1 --px=1280 --fond=<fichier>, puis BS_LINES=720).
+# BS_LIEU=fonderie|cour_nuit|cour_jour|radome avec BS_FOND … lieu_ : zones, onde, restes, coups et objets dans ce lieu.
 # Rendu logiciel approché (pas une capture Unreal) : juge formes, tailles, couleurs et rythme avant le PC.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

@@ -206,6 +206,13 @@ namespace
 	/** Lévitation du mannequin (cm). */
 	float BodyLift = 0.f;
 
+	/** Dalles brisées : la part incandescente (A) approche M_VfxSlab ; la vraie matière est dans aaa-preview. */
+	void DrawSlabs(FBSVfxMesh M)
+	{
+		for (FLinearColor& Q : M.Colors) { const float K = 1.f + 7.f * Q.A * Q.A; Q = FLinearColor(Q.R * K, Q.G * K, Q.B * K, 1.f); }
+		DrawMesh(M, Solid);
+	}
+
 	void Render(const FBSVfxSim& S, const char* Path, const std::function<void(FBSVfxMesh&, FBSVfxMesh&)>& Draw)
 	{
 		Img.assign(W * H, Px{0.02f, 0.022f, 0.03f});
@@ -244,10 +251,12 @@ namespace
 		Box(HeroAt, 16, 28, BodyLift + 90, BodyLift + 150, Body);
 		Box(HeroAt, 12, 12, BodyLift + 152, BodyLift + 180, Body);
 		if (Props) { Props(); }
-		FBSVfxMesh G, D, So;
+		FBSVfxMesh G, D, So, Slabs;
+		G.Stone = &Slabs;
 		S.Build(Cam, G, D, So);
 		if (Draw) { Draw(G, D); }
 		DrawMesh(So, Solid);
+		DrawSlabs(Slabs);
 		DrawMesh(D, Dust);
 		DrawMesh(G, Glow);
 		if (FILE* F = std::fopen(Path, "wb"))
