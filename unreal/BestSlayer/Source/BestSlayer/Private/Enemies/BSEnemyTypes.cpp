@@ -116,6 +116,16 @@ void ABSTank::OnPhaseEntered(EBSEnemyPhase NewPhase)
 	}
 }
 
+TArray<FBSAttackZone> ABSTank::DangerZones() const
+{
+	TArray<FBSAttackZone> Out = Super::DangerZones();
+	if (bConeShown && !IsDead())
+	{
+		Out.Add(FBSAttackZone::Arc(GetFeet(), Forward(), 0.f, SlamReachCm(), GetSlamHalfAngleDeg()));
+	}
+	return Out;
+}
+
 void ABSTank::DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const
 {
 	// Le coup part du centre du corps, comme WedgeHeroes : mêmes pieds, même axe, même portée, même angle
@@ -172,6 +182,16 @@ ABSPetard::ABSPetard()
 void ABSPetard::SetupFromData(const FBSEnemyData& D)
 {
 	Brain.T = FBSPetardTuning::FromData(NumberGetter(D));
+}
+
+TArray<FBSAttackZone> ABSPetard::DangerZones() const
+{
+	TArray<FBSAttackZone> Out = Super::DangerZones();
+	if (bFuseLit && !bCross && !IsDead())
+	{
+		Out.Add(BSDangerRules::OfBlast(GetFeet(), Brain.T.Radius));
+	}
+	return Out;
 }
 
 void ABSPetard::PerformAction(const FBSEnemyIntent& Intent)

@@ -8,6 +8,7 @@ class ULightComponent;
 class UPrimitiveComponent;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
+class UMeshComponent;
 class USkeletalMeshComponent;
 
 /**
@@ -21,6 +22,8 @@ public:
 	void Measure(const USkeletalMeshComponent& Mesh);
 	/** Pose les matériaux ; faux si le modèle ou le matériau maître manque (setup_materials.py pas encore passé). */
 	bool Wear(USkeletalMeshComponent& Mesh, const FBSDissolveLook& Look, const FLinearColor& Tint);
+	/** Un objet porté par le corps part avec lui (trophées d'un Élite) ; à appeler après Wear. */
+	void WearAlso(UMeshComponent& Rider, const FBSDissolveLook& Look, const FLinearColor& Tint);
 	/** Avancement de 0 (intact) à 1 (disparu). */
 	void Set(const USkeletalMeshComponent& Mesh, float Progress);
 	bool IsWorn() const { return Skins.Num() > 0; }
@@ -33,6 +36,8 @@ public:
 	FVector FrontOf(const USkeletalMeshComponent& Mesh, float Progress) const;
 
 private:
+	void Cover(UMeshComponent& Mesh, UMaterialInterface& Master, const FBSDissolveLook& Look, const FLinearColor& Tint);
+
 	TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> Skins;
 	FName TopBone;
 	float FallbackHeightM = 2.f;

@@ -646,6 +646,9 @@ int main(int Argc, char** Argv)
 		{"breche_pull", {.1f, .25f, .4f, .55f}, [&](FBSVfxSim& S) { BrechePull(S, C, Z0, 600.f, .5f); }, {}},
 		{"breche_wave", {.05f, .15f, .3f, .5f}, [&](FBSVfxSim& S) { BrecheWave(S, C, Z0, F, 500.f, .35f, 1.f); }, {}},
 		{"breche_line", {.08f, .2f, .35f, .6f}, [&](FBSVfxSim& S) { BrecheLine(S, C, Z0, F, 900.f, 200.f); }, {}},
+		{"breche_ultime", {.12f, .3f, .5f, .75f}, [&](FBSVfxSim& S) { BrecheDisc(S, C, Z0, F, 830.f, .48f, 1.f); BrecheCitadelWalls(S, C, Z0, F, 830.f, .48f); }, {}},
+		{"breche_coup_fort", {.03f, .1f, .2f, .32f}, [&](FBSVfxSim& S) { BrecheHit(S, C, FVector(250, 60, 0), F, true); }, {}},
+		{"severe_coup_fort", {.04f, .1f, .18f, .28f}, [&](FBSVfxSim& S) { SevereHit(S, C, FVector(300, 40, 90), F, true); }, {}},
 		{"breche_guard", {.1f, .52f, .58f, .7f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
 			BrecheGuard(S, C, Z0, F, .6f);
 			if (T > .5f && T < .517f) { BrecheGuardHit(S, C, Z0, F, true); } }},

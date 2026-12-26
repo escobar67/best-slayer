@@ -157,6 +157,17 @@
 		"lunge": {"lead": 0.4, "echo_lag": 0.9, "echo_fade": 0.38, "foot_height": 1.0, "foot_side": 0.25, "ghost": 0.55, "heavy_width": 1.4, "tip": 1.7, "tip_thin": 0.4, "star": 1.1, "star_side": 0.5, "star_next": 0.6, "crit": 1.45, "echo_shards": 9, "shards": 8, "light": 1.8},
 		"charge": {"every_s": 0.2, "needles_min": 4, "needles_max": 10, "length_min": 0.5, "length_max": 1.3, "reach": 0.3, "life_s": 0.3, "light": 1.8, "hands": 4, "hand_min": 0.25, "hand_max": 1.5, "hand_side": 0.7}
 	},
+	"hierarchy": {
+		"_doc": "Trois étages de lecture (audit V9) : danger ennemi, coup du héros, puis ambiance (zones du héros, objets, mutations de forge, traînes). quiet_share = part de lumière gardée par l'ambiance à moins de quiet_m mètres d'un danger annoncé.",
+		"quiet_share": 0.5, "quiet_m": 4.0
+	},
+	"heavy": {
+		"_doc": "Étage 2 (audit V9) : corps des coups forts et des ultimes. girth = largeur des lances, langues et lames ; body = force du volume bref du coup fort ; ultimate = force de la pièce maîtresse de l'ultime (mâchoires de tôle, couronne de sept feux, courtines et tours, trois aiguilles). Clé absente : comme avant.",
+		"fantassin": {"girth": 1.9, "body": 1.0, "ultimate": 1.0},
+		"severe": {"girth": 2.0, "body": 1.0, "ultimate": 1.0},
+		"breche": {"body": 1.0, "ultimate": 1.0},
+		"demain_9": {"girth": 1.8, "body": 1.0, "ultimate": 1.0}
+	},
 	"budget": {
 		"_doc": "Plafonds d'une image : particules, langues, lames, lumières simultanées. candela_per_energy = conversion d'une énergie de lumière Godot ; gain = force du matériau additif ; energy_ref = énergie qui donne l'opacité pleine ; far_m = au-delà, la moitié des particules.",
 		"particles": 900, "tongues": 128, "blades": 40, "spears": 128, "spikes": 112, "lights": 6, "craters": 6, "candela_per_energy": 12, "gain": 8, "energy_ref": 4.0, "far_m": 45

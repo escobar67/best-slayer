@@ -313,6 +313,43 @@ BS_TEST(FBSBestiaryDump, "BestSlayer.Bestiary.DumpGrowsWithTheLoad")
 
 // ---------------------------------------------------------------- Communs
 
+BS_TEST(FBSBestiaryDanger, "BestSlayer.Bestiary.AmbienceYieldsToTheirZones")
+{
+	// Un corps, un pas à la fois : le danger lu par les effets est la zone qui frappera, et rien d'autre avant ni après
+	const auto Follow = [](auto Body, EBSBestiaryAttack Kind)
+	{
+		int32 Warned = 0;
+		for (int32 i = 0; i < 60 * 8 && Body.Struck.empty(); ++i)
+		{
+			Body.Step();
+			const TArray<FBSAttackZone> Now = Body.Brain.Dangers(Body.Phase, Body.At, Body.Forward);
+			if (Body.Phase == EBSEnemyPhase::Move && Now.Num() > 0) { return false; }
+			if (Body.Phase == EBSEnemyPhase::Windup)
+			{
+				++Warned;
+				const FBSAttackZone& Z = Now[0];
+				const FVector Side(-Z.Dir.Y, Z.Dir.X, 0.0);
+				if (Z.GapCm(Z.Middle()) > 0.1f || FBSAttackZone::GapTo(Now, Z.Middle() + Side * 4000.0) < 2000.f) { return false; }
+			}
+		}
+		while (Body.Phase != EBSEnemyPhase::Recover && Body.Ticks < 60 * 10) { Body.Step(); }
+		return Warned > 10 && !Body.Struck.empty() && Body.Struck[0] == Kind && Body.Brain.Dangers(Body.Phase, Body.At, Body.Forward).Num() == 0;
+	};
+	auto Cut = Arpenteur();
+	Cut.Hero = FVector(700, 0, 0);
+	Cut.Run(2.f);
+	BS_TRUE("l'Arpenteur relève l'esquive", Cut.Brain.NoteDash(Cut.At, Cut.Hero, Cut.Hero + FVector(0, 380, 0)));
+	BS_TRUE("Arpenteur : l'entaille posée sur l'esquive", Follow(Cut, EBSBestiaryAttack::Trace));
+	auto Bell = Bourdon();
+	Bell.Hero = FVector(170, 0, 0);
+	BS_TRUE("Bourdon : le coup de cloche", Follow(Bell, EBSBestiaryAttack::Swing));
+	auto Full = Glaneur();
+	Full.Hero = FVector(520, 0, 0);
+	Full.Brain.SetLoad(5);
+	BS_TRUE("Glaneur : la hotte déversée", Follow(Full, EBSBestiaryAttack::Dump));
+	BS_PASS;
+}
+
 BS_TEST(FBSBestiaryLongRun, "BestSlayer.Bestiary.LongRunsKeepLegalPhases")
 {
 	std::mt19937 Rng(3);

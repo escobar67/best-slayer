@@ -24,9 +24,10 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.dirname(HERE)
-sys.path[:0] = [HERE, TOOLS, os.path.join(TOOLS, "arena", "fonderie")]
+sys.path[:0] = [HERE, TOOLS, os.path.join(TOOLS, "arena", "fonderie"), os.path.join(TOOLS, "arena", "foule")]
 ARGV, sys.argv = sys.argv, sys.argv[:1]
 import glb_np  # noqa: E402
+import foule  # noqa: E402
 import material_look  # noqa: E402
 import matiere_noeuds  # noqa: E402
 import matiere_regles  # noqa: E402
@@ -238,12 +239,12 @@ def etats(model_id, path, high):
         # Un boss s'évapore à sa couleur (BSBossRemains.cpp), un ennemi mêle la sienne au liseré (BSDissolve.cpp)
         vanish = {**boss.get("model", {}).get("shatter", {}).get("vanish", {}),
                   **tuned("bosses.json").get(model_id, {}).get("model", {}).get("shatter", {}).get("vanish", {})}
-        own = d["body_colors"].get(model_id)
-        edge = np.array(lin(vanish.get("edge_color") or d["edge_color"]))
-        if own and not vanish:
+        own, coal = d["body_colors"].get(model_id), d.get("ember_colors", {}).get(model_id)
+        edge = np.array(lin(vanish.get("edge_color") or coal or d["edge_color"]))
+        if own and not coal and not vanish:
             edge = edge + (np.array(lin(own)) - edge) * d["body_mix"]
         hot = np.array(lin(d["hot_color"]))
-        hot = hot + (edge - hot) * vanish.get("hot_tint", 0.0)
+        hot = hot + (edge - hot) * (vanish.get("hot_tint", 0.0) if vanish else d.get("hot_tint", 0.0))
         v.update({"FONTE": ETAT["fonte"], "FONTEB": d["noise_scale"] * 2.0 / high, "FONTEH": high, "FONTEP": d["height_bias"], "FONTEL": d["edge_width"], "FONTEC": d["char_width"],
                   "FONTENOIR": lin(d["char_color"]), "FONTEBORD": tuple(edge), "FONTECHAUD": tuple(hot), "FONTEE": vanish.get("edge_energy", d["edge_energy"]) * d["edge_gain"]})
     limbs = data("unreal", "BestSlayer", "Data", "animation.json")["strike_glow"].get(model_id, {}).get("default", [])
@@ -608,6 +609,20 @@ def place(name, cast):
     return math.log2(float(tone.get("exposure", 1.0))) + R["exposure_ev"]
 
 
+def follow(cast, look, name, ids):
+    """Contour des personnages qui suit la caméra ; il remplace l'appoint fixe (BSArenaStage::SpawnCharacterFill)."""
+    spec = foule.rim(name)
+    if not spec:
+        return
+    for o in [o for o in bpy.data.objects if o.name.split("_")[0] in ("contre", "face", "personnages") and o.light_linking.receiver_collection]:
+        bpy.data.objects.remove(o)
+    dark = bpy.data.collections.new("Figurants sombres")
+    if ids[0] in foule.SHARED["sombres"]["types"]:
+        for o in cast.objects:
+            dark.objects.link(o)
+    foule.follow_lights(types.SimpleNamespace(cast=cast, dark=dark), look.normalized(), spec, fonderie.rgb)
+
+
 # --- Image ---------------------------------------------------------------------------------------------------------------
 
 def shoot(path, exposure):
@@ -718,6 +733,7 @@ def main():
     cam.location, cam.rotation_mode = eye, "QUATERNION"
     cam.rotation_quaternion = (aim - eye).to_track_quat("-Z", "Y")
     ev = place(a.lieu, cast)
+    follow(cast, aim - eye, a.lieu, ids)
     images = []
     for name, on in (("avant", False), ("apres", True)):
         if a.seul and a.seul != name:

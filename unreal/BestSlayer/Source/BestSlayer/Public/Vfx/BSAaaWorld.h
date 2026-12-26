@@ -113,8 +113,12 @@ public:
 	static void SetWeaponHeat(const AActor* Hero, float Heat);
 	/** Vrai pendant l'arrêt sur image du héros local : les effets déjà nés s'arrêtent avec lui. */
 	static bool IsHitstop(const UObject* Context);
-	/** Danger annoncé ou installé près du héros, mesuré à sa vraie forme (cône du Tank compris) : 1 à moins de 1 m, 0 au-delà de 2,2 m. Ses lames s'effacent alors devant. */
+	/** Danger annoncé ou installé près du héros, mesuré à sa vraie forme (zones des boss et des Élites, et ABSEnemyBase::DangerZones de chaque ennemi) : 1 à moins de 1 m, 0 au-delà de 2,2 m. Ses lames s'effacent alors devant. */
 	static float DangerNear(const UObject* Context);
+	/** Distance à plat (cm) d'un point au danger annoncé le plus proche ; vide s'il n'y en a aucun (FBSVfxSim::SetDangers). */
+	static TFunction<float(const FVector&)> DangerGap(const UObject* Context);
+	/** Ennemis et dangers à garder visibles depuis la caméra locale (FBSVfxSim::Sight). */
+	static FBSVfxSight SightLines(const UObject* Context);
 
 	void SetPhotosensitive(bool bOn);
 	/** Option « photosensible » : aucune lumière brève à l'impact. */

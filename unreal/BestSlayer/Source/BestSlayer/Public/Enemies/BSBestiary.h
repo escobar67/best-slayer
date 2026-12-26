@@ -27,6 +27,7 @@ public:
 	virtual void FollowGauge(int32 Value, const FVector& From, float FlightS) {}
 
 	virtual FString StepBodyClip(bool bFinished, bool& bOutHold, bool& bOutLoop) override;
+	virtual TArray<FBSAttackZone> DangerZones() const override { return Mind && !IsDead() ? Mind->Dangers(Phase, GetFeet(), Forward()) : TArray<FBSAttackZone>(); }
 
 protected:
 	virtual FVector Think(float Dt) override { return RunBrain(*Mind, Dt); }

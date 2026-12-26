@@ -145,6 +145,7 @@ UPoseableMeshComponent* FBSBossRemains::CopyOnly(ABSBossBase& Boss, int32 Bone, 
 	Copy->SetSkinnedAssetAndUpdate(Mesh->GetSkeletalMeshAsset());
 	Copy->SetBoundsScale(3.f); // sa boîte reste celle du boss entier, posée sur l'articulation
 	Copy->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Copy->SetLightingChannels(true, true, false); // éclairé comme les corps
 	Copy->RegisterComponent();
 	Copy->CopyPoseFromSkeletalComponent(Mesh);
 	TArray<FTransform>& Pose = Copy->BoneSpaceTransforms;
@@ -194,6 +195,7 @@ bool FBSBossRemains::AddPart(ABSBossBase& Boss, int32 Index, const FVector& Hear
 		Piece->SetMobility(EComponentMobility::Movable);
 		Piece->SetStaticMesh(Solid);
 		Piece->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Piece->SetLightingChannels(true, true, false); // éclairé comme les corps
 		Piece->RegisterComponent();
 		Shown = Piece;
 	}
@@ -570,6 +572,7 @@ bool FBSBossRemains::TickVanish(ABSBossBase& Boss)
 		Look.DurationS = DurationS;
 		Look.HeightM = Cfg.N(TEXT("vanish.height_m"), 3.f);
 		// Un boss s'éteint à sa couleur : le blanc chaud commun aux ennemis ordinaires l'effaçait sur un si grand liseré
+		Look.HotTint = 0.f; // un boss dose la sienne
 		Look.Hot = BSVfxMath::Mix(Look.Hot, Edge, FMath::Clamp(Cfg.N(TEXT("vanish.hot_tint"), 0.f), 0.f, 1.f));
 		Look.EdgeEnergy = Cfg.N(TEXT("vanish.edge_energy"), Look.EdgeEnergy);
 		if (Skin.Wear(*Mesh, Look, Edge))

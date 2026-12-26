@@ -69,7 +69,7 @@ void FBSDemainFx::Dash(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& F
 		const float Wide = FMath::Min(U.N(TEXT("dash.lance_side")) * CmPerM * FMath::Abs(Across), Across > 0.f ? RightCm : LeftCm); // un mur longé les serre
 		const FVector Start = Feet + Side * static_cast<double>(Across < 0.f ? -Wide : Wide) + DemainUp * FMath::Lerp(50.f, 140.f, K) - F * 60.0;
 		const float Long = FMath::Min(Length * (I % 2 == 0 ? 0.85f : 1.f), ClearCm + 60.f); // le mur arrête la pointe
-		FBSVfxSpear L = Lance(Cfg, NearEye, Start, F, Long, U.N(TEXT("dash.lance_width")), U.N(TEXT("dash.lance_life_s")), 1.1f);
+		FBSVfxSpear L = Lance(Cfg, NearEye, Start, F, Long, U.N(TEXT("dash.lance_width")) * Cfg.DemainHeavy.Girth, U.N(TEXT("dash.lance_life_s")), 1.1f);
 		L.Sweep = 0.3f;
 		Sim.Add(L);
 	}
@@ -355,7 +355,7 @@ void FBSDemainFx::DrawPulse(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVect
 		const float Angle = 360.f * (static_cast<float>(I) + 0.7f * Hash(Seed, 3)) / static_cast<float>(FMath::Max(N, 1)) + 47.f * static_cast<float>(Pulse.Turn);
 		const FVector Out = (Yaw(FVector(1, 0, 0), Angle) + DemainUp * FMath::Lerp(-0.25f, 0.9f, Hash(Seed, 5))).GetSafeNormal();
 		const float Long = Length * FMath::Lerp(0.75f, 1.2f, Hash(Seed, 7));
-		FBSVfxSpear L = Lance(Cfg, NearEye, Chest + Out * static_cast<double>(Reach + Long), Out * -1.0, Long, FMath::Lerp(0.07f, 0.13f, K), U.N(TEXT("charge.life_s")), FMath::Lerp(0.8f, 1.5f, K));
+		FBSVfxSpear L = Lance(Cfg, NearEye, Chest + Out * static_cast<double>(Reach + Long), Out * -1.0, Long, FMath::Lerp(0.07f, 0.13f, K) * Cfg.DemainHeavy.Girth, U.N(TEXT("charge.life_s")), FMath::Lerp(0.8f, 1.5f, K));
 		if (Age >= L.Life)
 		{
 			continue;
@@ -386,7 +386,7 @@ void FBSDemainFx::ChargeHands(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVe
 		// Aiguilles dressées qui tournent autour d'elle : leur hauteur et leur vitesse disent la charge
 		const FVector Out = Yaw(FVector(1, 0, 0), SpinDeg + 360.f * static_cast<float>(I) / static_cast<float>(FMath::Max(N, 1)));
 		const FVector Base = Feet + Out * static_cast<double>(U.N(TEXT("charge.hand_side")) * CmPerM) + DemainUp * static_cast<double>(100.f - Tall * 0.5f);
-		FBSVfxSpear L = Lance(Cfg, NearEye, Base, (DemainUp + Yaw(Out, 90.f) * 0.18).GetSafeNormal(), Tall, (K >= 1.f ? 0.19f : FMath::Lerp(0.06f, 0.12f, K)), 0.2f, K >= 1.f ? 1.3f : FMath::Lerp(0.5f, 1.f, K)); // pleine : le trait double, d'un coup
+		FBSVfxSpear L = Lance(Cfg, NearEye, Base, (DemainUp + Yaw(Out, 90.f) * 0.18).GetSafeNormal(), Tall, (K >= 1.f ? 0.19f : FMath::Lerp(0.06f, 0.12f, K)) * Cfg.DemainHeavy.Girth, 0.2f, K >= 1.f ? 1.3f : FMath::Lerp(0.5f, 1.f, K)); // pleine : le trait double, d'un coup
 		L.Sweep = 0.01f;
 		Sim.Hold(L);
 	}

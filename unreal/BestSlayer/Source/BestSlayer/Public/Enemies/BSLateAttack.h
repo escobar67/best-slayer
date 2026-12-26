@@ -55,6 +55,11 @@ struct BESTSLAYER_API FBSAttackZone
 	FVector Middle() const { return Origin + Dir * static_cast<double>((NearCm + FarCm) * 0.5f); }
 	/** Rayon qui couvre toute la zone autour de Middle. */
 	float ReachCm() const;
+	/** Distance à plat (cm) d'un point à la zone ; 0 dedans. */
+	float GapCm(const FVector& Point) const;
+	/** Distance à la plus proche de ces zones ; NoGap s'il n'y en a aucune. */
+	static float GapTo(const TArray<FBSAttackZone>& Zones, const FVector& Point);
+	static constexpr float NoGap = 1.0e6f;
 };
 
 /** Un allié possible (fil du Soigneur, axe du Fissureur). */
@@ -174,6 +179,19 @@ namespace BSLateRules
 
 	/** Distance au sol d'un point au segment A-B. */
 	BESTSLAYER_API double GapToSegment(const FVector& P, const FVector& A, const FVector& B);
+}
+
+/** Dangers annoncés par un ennemi, pour que l'ambiance baisse autour d'eux (ABSEnemyBase::DangerZones). Une fonction par forme. */
+namespace BSDangerRules
+{
+	/** De l'annonce au coup ; ensuite le joueur n'a plus rien à fuir. */
+	inline bool IsLive(EBSEnemyPhase Phase) { return Phase == EBSEnemyPhase::Windup || Phase == EBSEnemyPhase::Active; }
+	/** Fissure ouverte, annoncée ou encore brûlante. */
+	BESTSLAYER_API FBSAttackZone OfFissure(const FBSFissure& Fissure);
+	/** Ligne de piqué, large comme le corps qui frappe. */
+	BESTSLAYER_API FBSAttackZone OfDive(const FVector& From, const FVector& Aim, const FBSVolantTuning& T);
+	/** Mèche allumée : toute la boule de feu. */
+	BESTSLAYER_API FBSAttackZone OfBlast(const FVector& Feet, float RadiusCm);
 }
 
 /** Déroulé d'une deuxième attaque : attente, préparation qui se fige, coup, récupération. */

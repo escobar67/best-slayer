@@ -213,6 +213,10 @@ public:
 	EBSLateKind GetLateKind() const { return LateKind; }
 	/** Zones de sa deuxième attaque à cet instant : les mêmes sont dessinées et blessent. */
 	TArray<FBSAttackZone> LateZones() const;
+	/** Tout ce que cet ennemi annonce au sol en ce moment, chez l'hôte comme chez l'invité. Un type qui annonce autre chose l'ajoute. */
+	virtual TArray<FBSAttackZone> DangerZones() const;
+	/** Distance à plat (cm) d'un point à son danger le plus proche ; FBSAttackZone::NoGap s'il n'annonce rien. */
+	float DangerGapCm(const FVector& Point) const { return FBSAttackZone::GapTo(DangerZones(), Point); }
 	/** Le sol sous lui (cm) : ses pieds, sauf s'il vole. */
 	FVector GetGroundPoint() const { return LateOrigin(); }
 

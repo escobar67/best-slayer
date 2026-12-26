@@ -8,6 +8,12 @@ class FBSVfxFlashGate;
 /** Nature d'une particule. Spark, Ember, Flare et Shard : lumière additive ; Dust : bouffée ; Chunk : débris solide. */
 enum class EBSVfxPart : uint8 { Spark, Ember, Flare, Dust, Chunk, Shard };
 
+/**
+ * Étage de lecture d'une pièce (audit V9). Danger : ce qui va toucher ou vient de toucher le héros, jamais baissé ni évincé par
+ * le reste. Strike : le geste du héros. Ambient : zones posées, objets, mutations de forge, traînes ; près d'un danger, il baisse.
+ */
+enum class EBSVfxTier : uint8 { None, Danger, Strike, Ambient };
+
 /** Gerbe type (vfx.json > bursts, portée de `fx_bursts.gd`). Tailles et vitesses en cm. */
 struct BESTSLAYER_API FBSVfxBurst
 {
@@ -40,6 +46,8 @@ struct BESTSLAYER_API FBSVfxEmit
 /** Langue de flamme en volume : base au sol, elle jaillit, culmine et se déchire. */
 struct BESTSLAYER_API FBSVfxTongue
 {
+	/** Étage de lecture ; None : celui de la recette en cours (FBSVfxTierScope). */
+	EBSVfxTier Tier = EBSVfxTier::None;
 	FVector Base = FVector::ZeroVector;
 	/** Feu ennemi : il ne cède jamais la place à un autre. Posé par FBSVfxFoeStones. */
 	bool bFoe = false;
@@ -64,6 +72,8 @@ struct BESTSLAYER_API FBSVfxTongue
 /** Croissant d'énergie en volume (`fx_meshes.gd > crescent_volume`), balayé d'un bout à l'autre puis dissous par la queue. */
 struct BESTSLAYER_API FBSVfxBlade
 {
+	/** Étage de lecture ; None : celui de la recette en cours (FBSVfxTierScope). */
+	EBSVfxTier Tier = EBSVfxTier::None;
 	FVector Center = FVector::ZeroVector;
 	FVector Dir = FVector(1, 0, 0);
 	/** Rayon de départ et d'arrivée (front d'onde qui grandit) ; égaux = lame fixe. */
@@ -96,6 +106,8 @@ struct BESTSLAYER_API FBSVfxBlade
 /** Lance d'énergie dans un axe : la pointe court jusqu'au bout, la queue s'efface. */
 struct BESTSLAYER_API FBSVfxSpear
 {
+	/** Étage de lecture ; None : celui de la recette en cours (FBSVfxTierScope). */
+	EBSVfxTier Tier = EBSVfxTier::None;
 	FVector From = FVector::ZeroVector;
 	FVector Dir = FVector(1, 0, 0);
 	float LengthCm = 200.f;
@@ -121,6 +133,8 @@ struct BESTSLAYER_API FBSVfxSpear
 /** Pointe qui jaillit du sol, tient, puis se rétracte (éclats de temps du Talon, améthystes de Brèche). */
 struct BESTSLAYER_API FBSVfxSpike
 {
+	/** Étage de lecture ; None : celui de la recette en cours (FBSVfxTierScope). */
+	EBSVfxTier Tier = EBSVfxTier::None;
 	FVector Base = FVector::ZeroVector;
 	FVector Dir = FVector(0, 0, 1);
 	float HeightCm = 100.f;
@@ -150,6 +164,22 @@ struct BESTSLAYER_API FBSVfxSpike
 	float TopRatio = 1.f;
 };
 
+/** Ce que le joueur doit voir derrière un grand décor : ennemis (à la poitrine) et dangers (au sol), depuis l'œil. Relevé au départ d'un ultime. Vide : rien à garder. */
+struct BESTSLAYER_API FBSVfxSight
+{
+	FVector Eye = FVector::ZeroVector;
+	TArray<FVector> Points;
+
+	/** Plus bas passage de la vue au-dessus de cette pierre (cm depuis son pied) ; négatif si elle ne gêne personne. */
+	float LowestOver(const FBSVfxSpike& Stone) const;
+	/** Cette pierre, debout, cache-t-elle ce point ? */
+	bool Hides(const FBSVfxSpike& Stone, const FVector& Point) const;
+	/** Rabaisse la pierre à 1,4 m au plus, et plus bas s'il le faut, quand elle cache un de ces points. */
+	void Clear(FBSVfxSpike& Stone) const;
+	/** Une lueur de A à B, large de WidthCm, passe-t-elle devant l'un d'eux ? */
+	bool Veils(const FVector& A, const FVector& B, float WidthCm) const;
+};
+
 /** Limite au sol d'un coup : aucune pierre posée pendant qu'elle vaut n'en sort de plus de 15 cm, pointe comprise. ReachCm nul : aucune limite. */
 struct BESTSLAYER_API FBSVfxFence
 {
@@ -163,6 +193,8 @@ struct BESTSLAYER_API FBSVfxFence
 /** Lumière brève (énergie Godot ; l'acteur la convertit en candelas). */
 struct BESTSLAYER_API FBSVfxLight
 {
+	/** Étage de lecture ; None : celui de la recette en cours (FBSVfxTierScope). */
+	EBSVfxTier Tier = EBSVfxTier::None;
 	FVector At = FVector::ZeroVector;
 	FLinearColor Color = FLinearColor(1.f, 1.f, 1.f);
 	float Energy = 1.f;
@@ -292,6 +324,8 @@ struct BESTSLAYER_API FBSVfxZoneKind
 /** Zone vivante : disque (B = 0, rayon A) ou couloir (longueur A, largeur B, à partir de At vers Dir). */
 struct BESTSLAYER_API FBSVfxZone
 {
+	/** Étage de lecture ; None : celui de la recette en cours (FBSVfxTierScope). */
+	EBSVfxTier Tier = EBSVfxTier::None;
 	int32 Id = 0;
 	FBSVfxZoneKind Kind;
 	FVector At = FVector::ZeroVector;
@@ -316,6 +350,8 @@ struct BESTSLAYER_API FBSVfxZone
 /** Traîne lumineuse qui suit un point (clé stable). Non nourrie, elle finit sa course seule. */
 struct BESTSLAYER_API FBSVfxTrail
 {
+	/** Étage de lecture ; None : celui de la recette en cours (FBSVfxTierScope). */
+	EBSVfxTier Tier = EBSVfxTier::None;
 	struct FPoint { FVector At = FVector::ZeroVector; float Age = 0.f; };
 	int32 Key = 0;
 	TArray<FPoint> Points;
@@ -333,6 +369,8 @@ struct BESTSLAYER_API FBSVfxTrail
 /** Filament qui s'arrache d'un corps, monte, puis plonge vers un point qui bouge (Emprise bue par le héros). */
 struct BESTSLAYER_API FBSVfxWisp
 {
+	/** Étage de lecture ; None : celui de la recette en cours (FBSVfxTierScope). */
+	EBSVfxTier Tier = EBSVfxTier::None;
 	FVector From = FVector::ZeroVector;
 	/** Arrivée ; suit le héros par FBSVfxSim::AimWisps. */
 	FVector To = FVector::ZeroVector;
@@ -403,6 +441,10 @@ struct BESTSLAYER_API FBSVfxBudget
 	int32 Craters = 6;
 	int32 Lights = 6;
 	float EnergyRef = 4.f;
+	/** Près d'un danger, part de lumière gardée par l'étage Ambient ; 1 = règle éteinte. */
+	float QuietShare = 1.f;
+	/** Distance (cm) au bord d'un danger en deçà de laquelle l'étage Ambient est baissé. */
+	float QuietCm = 400.f;
 };
 
 /**
@@ -481,6 +523,17 @@ public:
 	/** 0 à 1 : un danger est annoncé tout près. Les lames gardent leur tranchant, puis s'amincissent et s'effacent. */
 	void SetBladeCalm(float K) { BladeCalm = K; }
 	float GetBladeCalm() const { return BladeCalm; }
+	/**
+	 * Dangers de cette image : InGap rend la distance à plat (cm) d'un point au danger le plus proche, 0 dedans. Vide : aucun danger ;
+	 * l'étage Ambient remonte alors en douceur.
+	 */
+	/** Ennemis et dangers à garder visibles : une pierre du héros qui les cacherait naît plus basse, une lueur plus fine et plus pâle. */
+	FBSVfxSight Sight;
+	void SetDangers(const TFunction<float(const FVector&)>& InGap);
+	/** Part de lumière gardée en At par une pièce de cet étage (1 = pleine). */
+	float Quiet(EBSVfxTier InTier, const FVector& At) const;
+	/** Étage des pièces en train de se poser. */
+	EBSVfxTier NowTier = EBSVfxTier::Strike;
 	void Step(float Dt);
 	/** Tout s'arrête (changement de partie). */
 	void Clear();
@@ -495,8 +548,16 @@ public:
 	bool IsEmpty() const;
 	int32 Count(EBSVfxPart Kind) const;
 	const TArray<FBSVfxLight>& GetLights() const { return Lights; }
+	int32 CountParticles(EBSVfxTier InTier) const
+	{
+		int32 N = 0;
+		for (const FParticle& P : Particles) { N += P.Tier == InTier ? 1 : 0; }
+		return N;
+	}
 	/** Lumières continues de cette image (zones, lumières tenues), à la suite des lumières brèves. */
 	void ZoneLights(TArray<FBSVfxLight>& Out) const;
+	/** Ordre d'attribution des lampes du monde, en nombre compté : l'étage d'abord (danger, coup, ambiance), puis la force. */
+	static void RankLights(TArray<FBSVfxLight>& Lamps);
 	const TArray<FBSVfxCrater>& GetCraters() const { return Craters; }
 	const TArray<FBSVfxWave>& GetWaves() const { return Waves; }
 	const TArray<FBSVfxZone>& GetZones() const { return Zones; }
@@ -532,6 +593,15 @@ public:
 
 private:
 	float TakeFlash();
+	/** Étage d'une pièce qui se pose : un coup ennemi passe devant tout, un signal du héros n'est jamais de l'ambiance. */
+	EBSVfxTier Rank(EBSVfxTier Own, bool bDanger) const
+	{
+		return bDanger || bFoeStones ? EBSVfxTier::Danger : bSignal ? EBSVfxTier::Strike : Own != EBSVfxTier::None ? Own : NowTier;
+	}
+	TFunction<float(const FVector&)> DangerGap;
+	bool bDangers = false;
+	/** 0 à 1 : montée et retombée de la baisse, sans saut à l'écran. */
+	float QuietNow = 0.f;
 	double FlashNowS = 0.0;
 	float BladeCalm = 0.f;
 	float FlashScale = 1.f;
@@ -549,6 +619,7 @@ private:
 	{
 		/** Coup ennemi ou signal du héros : jamais atténué. */
 		bool bLoud = false;
+		EBSVfxTier Tier = EBSVfxTier::Strike;
 		/** Bloc né loin de l'œil : allégé. */
 		bool bFar = false;
 		EBSVfxPart Kind = EBSVfxPart::Spark;
@@ -633,6 +704,19 @@ struct FBSVfxSignal
 private:
 	FBSVfxSim& Sim;
 	bool bBefore;
+};
+
+/** Le temps d'une recette, tout ce qui se pose est de cet étage. */
+struct FBSVfxTierScope
+{
+	FBSVfxTierScope(FBSVfxSim& InSim, EBSVfxTier InTier) : Sim(InSim), Before(InSim.NowTier) { Sim.NowTier = InTier; }
+	~FBSVfxTierScope() { Sim.NowTier = Before; }
+	FBSVfxTierScope(const FBSVfxTierScope&) = delete;
+	FBSVfxTierScope& operator=(const FBSVfxTierScope&) = delete;
+
+private:
+	FBSVfxSim& Sim;
+	EBSVfxTier Before;
 };
 
 /** Le temps d'une recette ennemie, tout ce qui se pose porte la marque du coup ennemi. */

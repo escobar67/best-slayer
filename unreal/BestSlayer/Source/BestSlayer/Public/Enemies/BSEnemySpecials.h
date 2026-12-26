@@ -36,6 +36,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Fissureur") float GetDepth() const { return Ground.Depth; }
 	/** Fissures ouvertes ou annoncées. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Fissureur") int32 GetFissureCount() const { return Fissures.Num(); }
+	virtual TArray<FBSAttackZone> DangerZones() const override;
 
 protected:
 	virtual void SetupFromData(const FBSEnemyData& InData) override;
@@ -173,6 +174,7 @@ public:
 	EBSVolantStage GetStage() const { return IsLateAttacking() ? EBSVolantStage::Orbit : Brain.Stage(Phase, PhaseTime); }
 	/** Cloué au sol : la fenêtre de punition. */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Volant") bool IsGrounded() const { return GetStage() == EBSVolantStage::Ground; }
+	virtual TArray<FBSAttackZone> DangerZones() const override;
 
 protected:
 	virtual void SetupFromData(const FBSEnemyData& InData) override;

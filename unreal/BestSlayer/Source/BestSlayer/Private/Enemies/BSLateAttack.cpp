@@ -50,6 +50,52 @@ float FBSAttackZone::ReachCm() const
 	return Shape == EShape::Strip ? (FarCm - NearCm) * 0.5f + HalfWidthCm : FarCm + (NearCm + FarCm) * 0.5f;
 }
 
+float FBSAttackZone::GapCm(const FVector& Point) const
+{
+	const FVector To = BSLateDetail::Level(Point - Origin);
+	const double Along = To.X * Dir.X + To.Y * Dir.Y;
+	const double Across = FMath::Abs(To.Y * Dir.X - To.X * Dir.Y);
+	if (Shape == EShape::Strip)
+	{
+		const double Over = FMath::Max(FMath::Max(static_cast<double>(NearCm) - Along, Along - static_cast<double>(FarCm)), 0.0);
+		const double Side = FMath::Max(Across - static_cast<double>(HalfWidthCm), 0.0);
+		return static_cast<float>(FMath::Sqrt(Over * Over + Side * Side));
+	}
+	const double Half = FMath::DegreesToRadians(static_cast<double>(HalfAngleDeg));
+	const double Far = To.Size();
+	if (Along >= Far * FMath::Cos(Half))
+	{
+		return static_cast<float>(FMath::Max(FMath::Max(static_cast<double>(NearCm) - Far, Far - static_cast<double>(FarCm)), 0.0));
+	}
+	// Hors de l'ouverture : le plus près est sur le bord droit du croissant
+	const double On = FMath::Clamp(Along * FMath::Cos(Half) + Across * FMath::Sin(Half), static_cast<double>(NearCm), static_cast<double>(FarCm));
+	const double Dx = Along - On * FMath::Cos(Half), Dy = Across - On * FMath::Sin(Half);
+	return static_cast<float>(FMath::Sqrt(Dx * Dx + Dy * Dy));
+}
+
+FBSAttackZone BSDangerRules::OfFissure(const FBSFissure& Fissure)
+{
+	return FBSAttackZone::Strip(Fissure.Origin, Fissure.Dir, 0.f, Fissure.LengthCm, Fissure.HalfWidthCm);
+}
+
+FBSAttackZone BSDangerRules::OfDive(const FVector& From, const FVector& Aim, const FBSVolantTuning& T)
+{
+	const FVector Run = BSLateDetail::Level(BSVolantRules::DiveEnd(From, Aim, T.DiveMaxDistance) - From);
+	return FBSAttackZone::Strip(FVector(From.X, From.Y, Aim.Z), Run.IsNearlyZero() ? FVector(1, 0, 0) : Run, 0.f, static_cast<float>(Run.Size()), T.HitRadius);
+}
+
+FBSAttackZone BSDangerRules::OfBlast(const FVector& Feet, float RadiusCm)
+{
+	return FBSAttackZone::Arc(Feet, FVector(1, 0, 0), 0.f, RadiusCm, 180.f);
+}
+
+float FBSAttackZone::GapTo(const TArray<FBSAttackZone>& Zones, const FVector& Point)
+{
+	float Gap = NoGap;
+	for (const FBSAttackZone& Zone : Zones) { Gap = FMath::Min(Gap, Zone.GapCm(Point)); }
+	return Gap;
+}
+
 TArray<FBSAttackZone> BSLateRules::Zones(const FBSLateTuning& T, const FVector& Origin, const FVector& Dir, float ReachCm)
 {
 	TArray<FBSAttackZone> Out;

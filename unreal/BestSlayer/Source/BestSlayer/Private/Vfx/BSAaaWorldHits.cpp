@@ -12,7 +12,6 @@
 #include "Enemies/BSEnemyBase.h"
 #include "Enemies/BSEnemyCues.h"
 #include "Enemies/BSEnemyProjectile.h"
-#include "Enemies/BSEnemyTypes.h"
 #include "Enemies/Elites/BSEliteComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -181,7 +180,7 @@ void ABSAaaWorld::StepBodies(float Dt)
 			const float Level = bFlash ? Body.Flash.Now() : 0.f;
 			const float Idle = bElite ? HitConfig.EliteRim : 0.f;
 			const bool bHit = Level * Body.Flash.Strength > Idle;
-			Mid->SetVectorParameterValue(TEXT("Color"), bHit ? Body.Flash.Color() : BSAaaHitDetail::Silver);
+			Mid->SetVectorParameterValue(TEXT("Color"), bHit ? Body.Flash.Color() : bElite ? FMath::Lerp(BSAaaHitDetail::Silver, Elite->GetAffixColor(), 0.6f) : BSAaaHitDetail::Silver);
 			Mid->SetScalarParameterValue(TEXT("Strength"), FMath::Max(Level * Body.Flash.Strength, Idle));
 			Mid->SetScalarParameterValue(TEXT("Core"), bHit ? Level * Body.Flash.Emission : 0.f);
 			Mid->SetScalarParameterValue(TEXT("Sharpness"), bHit ? HitConfig.Sharpness : 3.2f);
@@ -444,14 +443,59 @@ float ABSAaaWorld::DangerNear(const UObject* Context)
 	{
 		Near = FMath::Max(Near, BSAaaZone::Presence(Zone.Mark.Gap(Hero)));
 	}
-	for (TActorIterator<ABSTank> It(W->GetWorld()); It; ++It)
+	for (TActorIterator<ABSEnemyBase> It(W->GetWorld()); It; ++It)
 	{
-		if (It->IsConeShown())
-		{
-			Near = FMath::Max(Near, BSAaaZone::Presence(BSAaaZone::ConeGap(It->GetActorLocation(), It->GetActorForwardVector(), It->SlamReachCm(), It->GetSlamHalfAngleDeg(), Hero)));
-		}
+		Near = FMath::Max(Near, BSAaaZone::Presence(It->DangerGapCm(Hero)));
 	}
 	return Near;
+}
+
+TFunction<float(const FVector&)> ABSAaaWorld::DangerGap(const UObject* Context)
+{
+	const ABSAaaWorld* W = Find(Context);
+	if (!W)
+	{
+		return nullptr;
+	}
+	TArray<FBSAaaZoneMark> Marks;
+	TArray<FBSAttackZone> Omens;
+	for (const FZone& Zone : W->Zones)
+	{
+		Marks.Add(Zone.Mark);
+	}
+	for (TActorIterator<ABSEnemyBase> It(W->GetWorld()); It; ++It)
+	{
+		Omens.Append(It->DangerZones());
+	}
+	if (Marks.Num() == 0 && Omens.Num() == 0)
+	{
+		return nullptr;
+	}
+	return [Marks, Omens](const FVector& Point)
+	{
+		float Gap = FBSAttackZone::GapTo(Omens, Point);
+		for (const FBSAaaZoneMark& Mark : Marks) { Gap = FMath::Min(Gap, Mark.Gap(Point)); }
+		return Gap;
+	};
+}
+
+FBSVfxSight ABSAaaWorld::SightLines(const UObject* Context)
+{
+	FBSVfxSight Out;
+	const ABSAaaWorld* W = Find(Context);
+	const APlayerController* PC = W ? W->GetWorld()->GetFirstPlayerController() : nullptr;
+	if (!PC || !PC->PlayerCameraManager)
+	{
+		return Out;
+	}
+	Out.Eye = PC->PlayerCameraManager->GetCameraLocation();
+	for (TActorIterator<ABSEnemyBase> It(W->GetWorld()); It; ++It)
+	{
+		if (!It->IsDead()) { Out.Points.Add(It->GetActorLocation()); }
+		for (const FBSAttackZone& Omen : It->DangerZones()) { Out.Points.Add(Omen.Middle()); }
+	}
+	for (const FZone& Zone : W->Zones) { Out.Points.Add(Zone.Mark.Center); }
+	return Out;
 }
 
 bool ABSAaaWorld::IsHitstop(const UObject* Context)

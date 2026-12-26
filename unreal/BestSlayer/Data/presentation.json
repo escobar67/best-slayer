@@ -518,11 +518,15 @@
 		"material": "/Game/BestSlayer/Materials/M_BS_Personnage_Dissolution.M_BS_Personnage_Dissolution",
 		"edge_gain": 6.0,
 		"sound": "impact_feu",
-		"_doc_forme": "Ces quatre valeurs passent devant celles de feedback.json : avec le bruit 3D d'Unreal, celles de Godot faisaient un simple trait qui descend.",
+		"_doc_forme": "Ces valeurs passent devant celles de feedback.json : avec le bruit 3D d'Unreal, celles de Godot faisaient un simple trait qui descend. edge_energy : à 0,8 le liseré devenait un trait blanc sous le contour des personnages.",
 		"noise_scale": 4.0,
 		"height_bias": 0.5,
 		"edge_width": 0.025,
 		"char_width": 0.16,
+		"edge_energy": 0.24,
+		"_doc_braise": "ember_colors : braise de chaque type, lue sur le bord qui part et dans les cendres ; hot_tint : sa part dans le cœur du liseré (0 : la braise crème commune). Tons rouillés, jamais les couleurs des attaques.",
+		"hot_tint": 0.85,
+		"ember_colors": { "faucheur": "#B8452E", "tireur": "#8C9A46", "petard": "#C8762E", "tank": "#6388AE", "fissureur": "#A8623E", "soigneur": "#6FA0AC", "volant": "#A24A50", "arpenteur": "#A08C5E", "bourdon": "#B5803C", "glaneur": "#8F6A52" },
 		"body_colors": {"faucheur": "#66211A", "tireur": "#386126", "petard": "#8C4714", "tank": "#333B4A", "fissureur": "#332E2B", "soigneur": "#363B45", "volant": "#2B2426", "arpenteur": "#2C2C30", "bourdon": "#3A2C22", "glaneur": "#2A2523"}
 	},
 	"end_stage": {

@@ -3,21 +3,29 @@
 #include "BestSlayer.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
+#include "Data/BSAssetPaths.h"
 #include "Data/BSGameDataTypes.h"
+#include "Data/BSGamePaths.h"
 #include "Audio/BSAudioSubsystem.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Enemies/BSEnemyCues.h"
 #include "Enemies/BSEnemyFx.h"
 #include "Enemies/Elites/BSEliteEcho.h"
+#include "Enemies/Elites/BSEliteTrophy.h"
 #include "Enemies/Elites/BSEliteZone.h"
 #include "Engine/GameInstance.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Internationalization/Text.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Progression/BSGameRng.h"
 #include "Vfx/BSVfxWorld.h"
@@ -47,6 +55,7 @@ void UBSEliteDataSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	FBSFlatJson Enemies;
 	TArray<FString> Errors;
 	bReady = BSFlatJsonLoader::LoadDataFile(TEXT("enemies.json"), Enemies, Errors) && FBSEliteTables::Build(Enemies, Tables, Errors);
+	BSFlatJsonLoader::LoadFile(BSGamePaths::Project(TEXT("Data/trophees_elite.json")), Trophies, Errors);
 	for (const FString& Error : Errors)
 	{
 		UE_LOG(LogBestSlayer, Error, TEXT("Élites : %s"), *Error);
@@ -111,11 +120,12 @@ bool UBSEliteComponent::Promote(FName TypeId, int32 AISeed, FBSEnemyData& Data, 
 	Body->AddActorWorldOffset(FVector(0.f, 0.f, HalfHeight * (Scale - 1.f)), false, nullptr, ETeleportType::TeleportPhysics);
 	// Au-dessus de tout le modèle : les ailes relevées du Volant ne cachent plus son nom
 	const ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(Body);
-	BuildLabel(FMath::Max(HalfHeight * Scale, Enemy ? (Enemy->GetModelTopCm() - HalfHeight) * Scale : 0.f));
+	HeadCm = FMath::Max(2.f * HalfHeight, Enemy ? Enemy->GetModelTopCm() : 0.f) * Scale;
+	BuildLabel();
 	return true;
 }
 
-void UBSEliteComponent::BuildLabel(float HeadCm)
+void UBSEliteComponent::BuildLabel()
 {
 	if (Worn.First.IsEmpty())
 	{
@@ -150,8 +160,16 @@ void UBSEliteComponent::BuildLabel(float HeadCm)
 	LabelComponent->SetCastShadow(false);
 	LabelComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	LabelComponent->RegisterComponent();
-	LabelComponent->SetWorldLocation(GetOwner()->GetActorLocation() + FVector(0.f, 0.f, HeadCm + LabelLiftCm));
+	PlaceLabel(0.0);
 	SetComponentTickEnabled(true);
+}
+
+void UBSEliteComponent::PlaceLabel(double TrophyTopCm)
+{
+	const ACharacter* Body = Cast<ACharacter>(GetOwner());
+	if (!LabelComponent || !Body) { return; }
+	const float MiddleCm = static_cast<float>(BSEliteLabel::MiddleCm(HeadCm, TrophyTopCm, LabelLiftCm));
+	LabelComponent->SetWorldLocation(Body->GetActorLocation() + FVector(0.f, 0.f, MiddleCm - Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
 }
 
 void UBSEliteComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
@@ -162,6 +180,10 @@ void UBSEliteComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	{
 		SetLabelShown(false); // il a cédé l'arène au boss : son nom ne flotte pas au-dessus d'un corps qui se défait
 		return;
+	}
+	if (!bTrophySought)
+	{
+		PlantTrophy();
 	}
 	if (!bBondsShown && (Worn.Has(BSEliteRules::Swapping) || Worn.Has(BSEliteRules::Leeching) || Worn.Has(BSEliteRules::Bracing)))
 	{
@@ -184,6 +206,75 @@ void UBSEliteComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 		const FRotator View = Player->PlayerCameraManager->GetCameraRotation();
 		LabelComponent->SetWorldRotation(FRotator(-View.Pitch, View.Yaw + 180.f, 0.f));
 	}
+}
+
+const FName UBSEliteComponent::TrophyTag(TEXT("TropheesElite"));
+
+void UBSEliteComponent::PlantTrophy()
+{
+	const ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(GetOwner());
+	USkeletalMeshComponent* Body = Enemy ? Enemy->GetMesh() : nullptr;
+	const USkeletalMesh* Model = Body ? Body->GetSkeletalMeshAsset() : nullptr;
+	const UGameInstance* Game = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
+	const UBSEliteDataSubsystem* Shared = Game ? Game->GetSubsystem<UBSEliteDataSubsystem>() : nullptr;
+	if (!Model || !Shared || GetNetMode() == NM_DedicatedServer)
+	{
+		return; // le modèle peut arriver après la promotion
+	}
+	bTrophySought = true;
+	// Les grands modèles dépassent leur capsule (coiffe du Soigneur, compas de l'Arpenteur) : leur nom passe au-dessus d'eux
+	HeadCm = FMath::Max(HeadCm, static_cast<float>(Model->GetImportedBounds().GetBox().Max.Z * Body->GetRelativeScale3D().Z) * GetBodyScale());
+	PlaceLabel(0.0);
+	FBSEliteTrophy Spot;
+	if (!Spot.Load(Shared->GetTrophies(), Enemy->EnemyId.ToString()))
+	{
+		return;
+	}
+	UStaticMesh* Arms = LoadObject<UStaticMesh>(nullptr, *BSAssetPaths::PropMesh(Spot.Mesh), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	const FReferenceSkeleton& Rest = Model->GetRefSkeleton();
+	int32 Bone = Body->GetBoneIndex(FName(*Spot.Bone));
+	if (Bone == INDEX_NONE)
+	{
+		Bone = Body->GetBoneIndex(FName(*Spot.Bone.Replace(TEXT("mixamorig:"), TEXT("mixamorig_"))));
+	}
+	if (!Arms || Bone == INDEX_NONE)
+	{
+		UE_LOG(LogBestSlayer, Warning, TEXT("Élites : trophées non posés sur %s (modèle importé : %s, os %s)"), *Enemy->EnemyId.ToString(), Arms ? TEXT("oui") : TEXT("non"), *Spot.Bone);
+		return;
+	}
+	FTransform Joint = Rest.GetRefBonePose()[Bone];
+	for (int32 Up = Rest.GetParentIndex(Bone); Up >= 0; Up = Rest.GetParentIndex(Up))
+	{
+		Joint = Joint * Rest.GetRefBonePose()[Up];
+	}
+	const double BodyScale = Body->GetRelativeScale3D().Z;
+	const FTransform AtRest(FQuat::FindBetweenNormals(FVector(0, 0, 1), Spot.Up()), Spot.InBody(BodyScale), FVector(static_cast<double>(Spot.Size) / FMath::Max(BodyScale, 1.0e-3)));
+
+	UStaticMeshComponent* Trophy = NewObject<UStaticMeshComponent>(GetOwner(), TEXT("EliteTrophy"));
+	Trophy->SetStaticMesh(Arms);
+	Trophy->SetupAttachment(Body, Body->GetBoneName(Bone));
+	Trophy->SetRelativeTransform(AtRest.GetRelativeTransform(Joint));
+	Trophy->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Trophy->SetReceivesDecals(false);
+	Trophy->SetLightingChannels(Body->LightingChannels.bChannel0, Body->LightingChannels.bChannel1, Body->LightingChannels.bChannel2); // un corps sombre a sa lampe : ses trophées aussi
+	Trophy->ComponentTags.Add(TrophyTag);
+	Trophy->RegisterComponent();
+	const TArray<FName> Slots = Trophy->GetMaterialSlotNames();
+	for (int32 I = 0; I < Slots.Num(); ++I)
+	{
+		if (!Slots[I].ToString().Contains(TEXT("lueur")))
+		{
+			continue;
+		}
+		if (UMaterialInstanceDynamic* Groove = UMaterialInstanceDynamic::Create(Trophy->GetMaterial(I), Trophy))
+		{
+			Groove->SetVectorParameterValue(TEXT("EmissiveFactor"), GetAffixColor());
+			Groove->SetScalarParameterValue(TEXT("Glow"), Spot.Glow);
+			Trophy->SetMaterial(I, Groove);
+		}
+	}
+	Trophy->SetVisibility(Body->IsVisible());
+	PlaceLabel(Spot.TopCm(Arms->GetBounds().GetBox().Max.Z, static_cast<double>(GetBodyScale())));
 }
 
 void UBSEliteComponent::SetLabelShown(bool bShown)

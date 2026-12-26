@@ -215,6 +215,21 @@ bool FBSVfxConfig::Load(const FBSVfxSources& Src, TArray<FString>& OutErrors, co
 	Budget.Spikes = FMath::RoundToInt(V.Num(TEXT("budget.spikes")));
 	Budget.Lights = FMath::RoundToInt(V.Num(TEXT("budget.lights")));
 	Budget.EnergyRef = V.Num(TEXT("budget.energy_ref"));
+	Budget.QuietShare = FMath::Clamp(V.J.NumberOr(TEXT("hierarchy.quiet_share"), 1.f), 0.f, 1.f); // clé absente : règle éteinte
+	Budget.QuietCm = V.J.NumberOr(TEXT("hierarchy.quiet_m"), 4.f) * BSVfxMath::CmPerM;
+	const auto Heavy = [&V](const TCHAR* Who)
+	{
+		const FString Head = FString(TEXT("heavy.")) + Who;
+		FBSVfxHeavy H;
+		H.Girth = V.J.NumberOr(Head + TEXT(".girth"), H.Girth);
+		H.Body = V.J.NumberOr(Head + TEXT(".body"), H.Body);
+		H.Ultimate = V.J.NumberOr(Head + TEXT(".ultimate"), H.Ultimate);
+		return H;
+	};
+	FantassinHeavy = Heavy(TEXT("fantassin"));
+	SevereHeavy = Heavy(TEXT("severe"));
+	BrecheHeavy = Heavy(TEXT("breche"));
+	DemainHeavy = Heavy(TEXT("demain_9"));
 	CandelaPerEnergy = V.Num(TEXT("budget.candela_per_energy"));
 	Gain = V.Num(TEXT("budget.gain"));
 	FarM = V.Num(TEXT("budget.far_m"));
