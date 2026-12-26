@@ -41,7 +41,8 @@ BOSSES = ("contremaitre", "grand_recycleur", "mere_crachat", "astrarique")
 # Plafonds d'un maître : (instructions SPIR-V de calcul, lectures écrites). La première version coûtait 616 calculs à tout le monde.
 # Lectures faites par pixel : 4 cartes, + masque, bruit, pièces et 2 planches (complet) ou masque, bruit et 1 planche (simple).
 COMPLET, SIMPLE, LOIN, BASSE = (410, 13), (310, 9), (120, 5), (66, 4)
-FONTE = 256           # calculs de la dissolution elle-même
+FONTE = 260           # calculs de la dissolution elle-même et de l'effacement d'un Élite
+RANG = 38             # rang de lumière dans la foule et rouge franc : ce qui remplace des lumières et des dessins de plus, pour les seuls ennemis
 TEINTE_MIN = 0.70     # part d'un emplacement qui garde sa couleur d'origine (écart Lab a, b sous 10)
 TEINTE_CRISTAL = 0.97  # un cristal n'a ni rouille ni poudre : sa couleur ne bouge pas
 ECART_MAX = 5.0       # écart de la couleur moyenne d'un emplacement (Lab a, b)
@@ -129,7 +130,7 @@ def check_master(data):
                 plain = name == "sans_matiere"
                 for level, far, top in (("Default", False, BASSE if plain else SIMPLE if "Ordinaire" in name else COMPLET), ("Default", True, LOIN), ("Medium", False, SIMPLE), ("Low", False, BASSE)):
                     cost, reads = faux_moteur.measure(lib, faux_moteur.shader(mat, level, far))
-                    limit = top[0] + (FONTE if "Dissolution" in name else 0)
+                    limit = top[0] + (FONTE if "Dissolution" in name else 0) + (RANG if "Dissolution" in name or "Ordinaire" in name else 0)
                     check(cost <= limit and reads <= top[1], "{} {}{} : compile, {} calculs (plafond {}), {} lectures écrites".format(
                         name, {"Default": "Haute", "Medium": "Moyenne", "Low": "Basse"}[level], ", de loin" if far else "", cost, limit, reads))
             except RuntimeError as error:

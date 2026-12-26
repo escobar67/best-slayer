@@ -3,11 +3,15 @@
 #include "CoreMinimal.h"
 #include "Components/SceneComponent.h"
 #include "Enemies/BSCrowdGrid.h"
+#include "Presentation/BSCrowdRank.h"
 #include "Presentation/BSFarCrowd.h"
+#include "UObject/StrongObjectPtr.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "BSEnemyCrowd.generated.h"
 
 class ABSEnemyBase;
+class UMaterialInterface;
+class UMeshComponent;
 struct FBSSeparation;
 
 /**
@@ -38,17 +42,37 @@ private:
 		TWeakObjectPtr<ABSEnemyBase> Body;
 		int32 Level = -1;
 		bool bSpaced = false;
+		/** Rang de lumière montré, et envoyé à la matière ; lumière tenue après un coup (s). */
+		float Rank = 0.f, SentRank = 0.f, ReadyLeftS = 0.f, SentLift = 0.f;
+		FBSCrowdVeil Veil;
+		float SentVeil = 0.f;
+		/** Matières rendues au corps quand l'effacement finit ; tenues ici, plus rien d'autre ne les garde en vie. */
+		struct FWorn
+		{
+			TWeakObjectPtr<UMeshComponent> Mesh;
+			TArray<TStrongObjectPtr<UMaterialInterface>> Own;
+		};
+		TArray<FWorn> Worn;
 	};
 	void HandleSpawned(AActor* Spawned);
 	void HandleMoved(USceneComponent* Component, EUpdateTransformFlags Flags, ETeleportType Teleport, int32 Id);
 	int32 Enter(ABSEnemyBase& Enemy);
 	bool Gather(const ABSEnemyBase& Self, double RadiusCm, TArray<FVector>& OutPlaces, TArray<int32>& OutRanks);
+	/** Range la foule en trois rangs de lumière et efface un Élite qui cache le boss (FBSCrowdRank). */
+	void ShowRanks(const FVector& Eye, const FVector& Ahead, float FovDeg, float DeltaTime);
+	/** Pose sur le corps et ses trophées la donnée par primitive que lit la matière. */
+	static void Send(ABSEnemyBase& Enemy, int32 Slot, float Value);
+	/** L'effacement a besoin d'une matière découpée : le corps la porte seulement pendant ce temps. */
+	static void WearVeil(FMember& Member, ABSEnemyBase& Enemy, bool bWear);
 	void ShowFar(FMember& Member, ABSEnemyBase& Enemy, const FVector& Eye, float FovDeg) const;
 
 	FBSCrowdGrid Grid;
 	TArray<FMember> Members;
 	TMap<TWeakObjectPtr<const ABSEnemyBase>, int32> Ids;
 	FBSFarCrowd Far;
+	FBSCrowdRank Rank;
+	/** Clarté de la foule montrée (FBSCrowdRank::Force). */
+	float Lift = 0.f;
 	FDelegateHandle SpawnHandle;
 	/** Contrôle au vol, hors version finale : un relevé sur cent est comparé au parcours complet. */
 	int32 Checks = 0;

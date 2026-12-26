@@ -1,0 +1,76 @@
+#pragma once
+
+#include "CoreMinimal.h"
+
+class FBSFlatJson;
+
+/** Un ennemi ou un boss, vu par la règle des rangs de lumière. */
+struct BESTSLAYER_API FBSCrowdFoe
+{
+	/** Milieu du corps (cm) et hauteur (cm). */
+	FVector At = FVector::ZeroVector;
+	float HeightCm = 180.f;
+	/** Numéro du corps, le même toute sa vie : il décale un peu son rang. */
+	int32 Id = 0;
+	bool bElite = false;
+	bool bBoss = false;
+	/** Prépare un coup ou frappe. */
+	bool bReady = false;
+};
+
+/** Suivi d'un corps qui passe devant un boss : depuis combien de temps, et combien il s'efface. */
+struct BESTSLAYER_API FBSCrowdVeil
+{
+	float HidesS = 0.f;
+	/** 0 : corps plein ; au plus FBSCrowdRank::VeilMax. */
+	float Shown = 0.f;
+};
+
+/**
+ * Hiérarchie de la foule à l'image (Data/contour_personnages.json > rangs), pour que 60 ennemis ne fassent pas une masse.
+ * Rang d'un corps : -1, un cran au-dessus de la pleine lumière (il prépare un coup) ; 0, pleine lumière (boss, Élite) ; entre
+ * les deux, un proche qui attend ; 1, fond de foule, plus sourd et moins saturé. La matière le lit dans une donnée par
+ * primitive (setup_materials.py > RANG) : ni appel de dessin, ni lumière, ni matériau de plus. Calcul pur, propre à chaque
+ * joueur : rien n'est répliqué ni simulé. Même règle que unreal/tools/arena/foule/rang.py.
+ */
+struct BESTSLAYER_API FBSCrowdRank
+{
+	/** Effectif où la foule commence à se ranger, et où elle l'est tout à fait : un duel garde toute sa lumière. */
+	float Few = 12.f, Many = 48.f;
+	/** Rang d'un proche qui attend. */
+	float Near = 0.3f;
+	/** Demi-hauteur à l'écran (tangente) d'un proche et du fond : dit la distance et la stature à la fois. */
+	float NearSize = 0.13f, FarSize = 0.05f;
+	/** Écart de rang au plus entre deux voisins de même taille à l'écran (0 par défaut). */
+	float Spread = 0.f;
+	/** Rang que prend celui qui cache un ennemi prêt à frapper. */
+	float Yield = 1.f;
+	/** Temps d'un cran (s) vers la lumière, puis vers l'ombre ; lumière tenue après le coup (s). */
+	float RiseS = 0.12f, FallS = 0.7f, HoldS = 0.5f;
+	/** Élite devant un boss : part du boss cachée, attente (s), effacement, temps de l'effacement et du retour (s). */
+	float VeilFrom = 0.3f, VeilWaitS = 0.8f, VeilMax = 0.6f, VeilS = 0.5f, VeilBackS = 0.12f;
+
+	/** Données par primitive lues par les matières. */
+	static constexpr int32 RankSlot = 0;
+	static constexpr int32 VeilSlot = 1;
+	static constexpr int32 LiftSlot = 2;
+
+	/** Faux, et tout éteint, sans bloc « rangs ». */
+	bool Load(const FBSFlatJson& Json);
+	bool IsOn() const { return bOn; }
+
+	/** 0 dans un duel, 1 dans une foule pleine : combien les rangs s'écartent. La matière éclaire d'autant tous les ennemis,
+	 * pour que le fond recule sans que le premier rang s'éteigne. */
+	float Force(int32 Count) const;
+	/** Rang visé par chacun. Ahead : regard de la caméra ; Zoom : 1 au champ du jeu (102°), plus dans un plan serré. */
+	void Aim(const TArray<FBSCrowdFoe>& Foes, const FVector& Eye, const FVector& Ahead, float Zoom, TArray<float>& OutRanks) const;
+	/** Rang affiché après Dt : vite vers la lumière, lentement vers l'ombre, jamais d'un coup. */
+	float Ease(float Now, float Wanted, float Dt) const;
+	/** Part d'un boss que ce corps cache à l'écran (0 s'il est derrière lui ou n'est pas un Élite). */
+	float Hides(const FBSCrowdFoe& Body, const TArray<FBSCrowdFoe>& Foes, const FVector& Eye, const FVector& Ahead) const;
+	/** Avance l'effacement d'un Élite qui cache un boss ; il revient dès qu'il prépare un coup. */
+	void StepVeil(FBSCrowdVeil& Veil, float Hidden, bool bReady, float Dt) const;
+
+private:
+	bool bOn = false;
+};

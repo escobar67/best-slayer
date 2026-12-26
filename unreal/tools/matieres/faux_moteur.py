@@ -195,7 +195,7 @@ def shader(mat, qualite="Default", loin=False):
         elif cls == "Clamp":
             text, w = "saturate({})".format(get["A"][0]), get["A"][1]
         elif cls == "Fresnel":
-            text, w = "pow(max(1.0 - saturate(dot(i.n, i.v)), 0.0001), {})".format(get["ExponentIn"][0]), 1
+            text, w = "pow(max(1.0 - saturate(dot(i.n, i.v)), 0.0001), {})".format(get["ExponentIn"][0] if "ExponentIn" in get else node.props["exponent"]), 1
         elif cls == "Noise":
             text, w = "i.bruit", 1
         elif cls == "TwoSidedSign":
@@ -212,6 +212,7 @@ def shader(mat, qualite="Default", loin=False):
     uniforms = sorted(set(uniforms))
     outs = "".join("\tr.o{} = float4({}, 1.0);\n".format(i, t) for i, t in enumerate(total))
     return ("cbuffer Reglages {{\n{}\n}};\n{}\nfloat4 deballer(float4 t) {{ float2 n = t.xy * 2.0 - 1.0; return float4(n, sqrt(saturate(1.0 - dot(n, n))), 1.0); }}\n"
+            "static struct {{ float4 SvPosition; }} Parameters;\nstatic struct {{ float StateFrameIndexMod8; }} View;\n"
             "struct Entree {{ float3 q : A0; float3 nq : A1; float3 p : A2; float3 n : A3; float3 t : A4; float3 b : A5; float3 v : A6; float2 uv : A7; float bruit : A8; float cote : A9; float3 cam : A10; }};\n"
             "struct Sortie {{ {} }};\n{}\n[shader(\"pixel\")]\nSortie main(Entree i)\n{{\n{}\n\tSortie r;\n{}\treturn r;\n}}\n").format(
         "\n".join(uniforms), "\n".join("Texture2D t_{0}; SamplerState s_{0};".format(t) for t in dict.fromkeys(textures)),

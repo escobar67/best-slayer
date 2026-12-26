@@ -8,5 +8,13 @@
 		"cour_jour": {"lux": 8.8, "second": 0.45, "color": "#FFF1DC", "side_deg": 45, "pitch_deg": 50, "front_lux": 3.8, "sombres_lux": 18.5, "front_side_deg": 38, "front_pitch_deg": 30, "front_color": "#F2EEE6"},
 		"radome": {"lux": 9.2, "second": 0.45, "color": "#A9CCFF", "side_deg": 42, "pitch_deg": 30, "front_lux": 4.4, "sombres_lux": 18, "front_side_deg": 38, "front_pitch_deg": 30, "front_color": "#F3E2D0"},
 		"astres_morts": {"lux": 10, "second": 0.45, "color": "#B4C6F0", "side_deg": 42, "pitch_deg": 34, "front_lux": 5.5, "sombres_lux": 7.5, "front_side_deg": 38, "front_pitch_deg": 30, "front_color": "#EADFCF"}
+	},
+	"rangs": {
+		"_doc": "Trois rangs de lumière dans la foule (Presentation/BSCrowdRank ; matière : setup_materials.py > RANG, à relancer après un changement d'« image »). Rang -1 : il prépare un coup, un cran au-dessus de la pleine lumière ; 0 : boss et Élites ; proche : un voisin qui attend ; 1 : fond de foule, ou celui qui passe devant un ennemi prêt à frapper (efface). assez : effectif où la foule commence à se ranger, puis l'est tout à fait. taille_* : demi-hauteur à l'écran (tangente), qui dit la distance et la stature. ecart : ce qui sépare au plus deux voisins de même taille. monte_s, baisse_s : temps d'un cran ; tient_s : lumière gardée après le coup. voile : un Élite qui cache plus que `part` d'un boss pendant attente_s s'efface de `force`, sauf quand il attaque. image : gains de la couleur et du liseré, part de gris, matité et lueurs du fond ; foule_gain, foule_lisere : clarté et bord de tous les ennemis dans une foule pleine, rien dans un duel.",
+		"assez": [12, 48],
+		"proche": 0.3, "ecart": 0.6, "taille_proche": 0.13, "taille_fond": 0.05, "efface": 0.8,
+		"monte_s": 0.12, "baisse_s": 0.7, "tient_s": 0.5,
+		"voile": {"part": 0.3, "attente_s": 0.8, "force": 0.6, "pose_s": 0.5, "retour_s": 0.12},
+		"image": {"foule_gain": 1.2, "foule_lisere": 1.8, "attaque_gain": 1.9, "attaque_lisere": 2.0, "fond_lisere": 1.0, "fond_gain": 0.74, "fond_gris": 0.4, "fond_mat": 0.25, "fond_lueur": 0.45}
 	}
 }

@@ -1,8 +1,11 @@
 #include "Enemies/BSEnemyCrowd.h"
 
 #include "BestSlayer.h"
+#include "Bosses/BSBossBase.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/SceneComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/MeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Data/BSGamePaths.h"
 #include "Enemies/BSEnemyBase.h"
@@ -11,6 +14,9 @@
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
+#include "Enemies/Elites/BSEliteComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Presentation/BSDissolveSkin.h"
 
 namespace BSEnemyCrowdDetail
 {
@@ -68,6 +74,8 @@ void UBSEnemyCrowd::OnWorldBeginPlay(UWorld& InWorld)
 	FBSFlatJson Json;
 	TArray<FString> Errors;
 	if (BSFlatJsonLoader::LoadFile(BSGamePaths::Project(TEXT("Data/foule_lointaine.json")), Json, Errors)) { Far.Load(Json); }
+	FBSFlatJson Light;
+	if (BSFlatJsonLoader::LoadFile(BSGamePaths::Project(TEXT("Data/contour_personnages.json")), Light, Errors)) { Rank.Load(Light); }
 	for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Warning, TEXT("Ennemis lointains : %s"), *Error); }
 	for (TActorIterator<ABSEnemyBase> It(&InWorld); It; ++It) { Enter(**It); }
 	SpawnHandle = InWorld.AddOnActorSpawnedHandler(FOnActorSpawned::FDelegate::CreateUObject(this, &UBSEnemyCrowd::HandleSpawned));
@@ -146,6 +154,121 @@ void UBSEnemyCrowd::Tick(float DeltaTime)
 		}
 		if (Camera != nullptr) { ShowFar(Members[Id], *Enemy, Camera->GetCameraLocation(), Camera->GetFOVAngle()); }
 	}
+	if (Camera != nullptr && Rank.IsOn() && GetWorld()->GetNetMode() != NM_DedicatedServer)
+	{
+		ShowRanks(Camera->GetCameraLocation(), Camera->GetCameraRotation().Vector(), Camera->GetFOVAngle(), DeltaTime);
+	}
+}
+
+void UBSEnemyCrowd::ShowRanks(const FVector& Eye, const FVector& Ahead, float FovDeg, float DeltaTime)
+{
+	TArray<FBSCrowdFoe> Foes;
+	TArray<int32> Owners;
+	for (const auto& Pair : Ids)
+	{
+		FMember& Member = Members[Pair.Value];
+		const ABSEnemyBase* Enemy = Member.Body.Get();
+		if (Enemy == nullptr) { continue; }
+		if (Enemy->IsDead())
+		{
+			// Il meurt plein : la dissolution découpe un corps entier
+			if (Member.SentVeil > 0.f) { Send(*Member.Body.Get(), FBSCrowdRank::VeilSlot, Member.SentVeil = 0.f); }
+			continue;
+		}
+		const EBSEnemyPhase Phase = Enemy->GetPhase();
+		const bool bStrikes = Phase == EBSEnemyPhase::Windup || Phase == EBSEnemyPhase::Active;
+		Member.ReadyLeftS = bStrikes ? Rank.HoldS : FMath::Max(Member.ReadyLeftS - DeltaTime, 0.f);
+		FBSCrowdFoe Foe;
+		Foe.Id = Pair.Value;
+		Foe.HeightCm = FMath::Max(2.f * Enemy->GetSimpleCollisionHalfHeight(), Enemy->GetModelTopCm() * static_cast<float>(Enemy->GetActorScale3D().Z));
+		Foe.At = Enemy->GetFeet() + FVector(0.0, 0.0, 0.5 * Foe.HeightCm);
+		Foe.bElite = Enemy->IsElite();
+		Foe.bReady = Member.ReadyLeftS > 0.f;
+		Foes.Add(Foe);
+		Owners.Add(Pair.Value);
+	}
+	for (TActorIterator<ABSBossBase> It(GetWorld()); It; ++It)
+	{
+		if (It->IsDead()) { continue; }
+		FBSCrowdFoe Foe;
+		Foe.At = It->GetActorLocation();
+		Foe.HeightCm = 2.f * It->GetSimpleCollisionHalfHeight();
+		Foe.bBoss = true;
+		Foes.Add(Foe);
+	}
+	TArray<float> Wanted;
+	Rank.Aim(Foes, Eye, Ahead, FMath::Tan(FMath::DegreesToRadians(51.f)) / FMath::Tan(FMath::DegreesToRadians(FMath::Clamp(FovDeg, 5.f, 170.f) * 0.5f)), Wanted);
+	Lift = FMath::FInterpConstantTo(Lift, Rank.Force(Foes.Num()), DeltaTime, 1.f / FMath::Max(Rank.FallS, 0.01f));
+	for (int32 I = 0; I < Owners.Num(); ++I)
+	{
+		FMember& Member = Members[Owners[I]];
+		ABSEnemyBase& Enemy = *Member.Body.Get();
+		Member.Rank = Rank.Ease(Member.Rank, Wanted[I], DeltaTime);
+		// Un cinquantième de cran ne se voit pas : la foule immobile n'envoie rien à la carte graphique
+		if (FMath::Abs(Member.Rank - Member.SentRank) >= 0.02f || (Member.Rank != Member.SentRank && Member.Rank == Wanted[I]))
+		{
+			Member.SentRank = Member.Rank;
+			Send(Enemy, FBSCrowdRank::RankSlot, Member.Rank);
+		}
+		if (FMath::Abs(Lift - Member.SentLift) >= 0.02f)
+		{
+			Member.SentLift = Lift;
+			Send(Enemy, FBSCrowdRank::LiftSlot, Lift);
+		}
+		if (!Foes[I].bElite) { continue; }
+		Rank.StepVeil(Member.Veil, Rank.Hides(Foes[I], Foes, Eye, Ahead), Foes[I].bReady, DeltaTime);
+		if (Member.Veil.Shown != Member.SentVeil)
+		{
+			if (Member.SentVeil <= 0.f) { WearVeil(Member, Enemy, true); }
+			Member.SentVeil = Member.Veil.Shown;
+			Send(Enemy, FBSCrowdRank::VeilSlot, Member.SentVeil);
+			if (Member.SentVeil <= 0.f) { WearVeil(Member, Enemy, false); }
+		}
+	}
+}
+
+void UBSEnemyCrowd::Send(ABSEnemyBase& Enemy, int32 Slot, float Value)
+{
+	if (USkeletalMeshComponent* Mesh = Enemy.GetMesh()) { Mesh->SetCustomPrimitiveDataFloat(Slot, Value); }
+	if (!Enemy.IsElite()) { return; }
+	Enemy.ForEachComponent<UMeshComponent>(false, [Slot, Value](UMeshComponent* Part)
+	{
+		if (Part->ComponentHasTag(UBSEliteComponent::TrophyTag)) { Part->SetCustomPrimitiveDataFloat(Slot, Value); }
+	});
+}
+
+void UBSEnemyCrowd::WearVeil(FMember& Member, ABSEnemyBase& Enemy, bool bWear)
+{
+	if (!bWear)
+	{
+		for (const FMember::FWorn& One : Member.Worn)
+		{
+			UMeshComponent* Mesh = One.Mesh.Get();
+			for (int32 Slot = 0; Mesh != nullptr && Slot < One.Own.Num(); ++Slot) { Mesh->SetMaterial(Slot, One.Own[Slot].Get()); }
+		}
+		Member.Worn.Reset();
+		return;
+	}
+	UMaterialInterface* Cut = FBSDissolveSkin::SharedMaterial();
+	if (Cut == nullptr) { return; }
+	const USkeletalMeshComponent* Body = Enemy.GetMesh();
+	Enemy.ForEachComponent<UMeshComponent>(false, [&Member, Cut, Body](UMeshComponent* Part)
+	{
+		if (Part != Body && !Part->ComponentHasTag(UBSEliteComponent::TrophyTag)) { return; }
+		FMember::FWorn One;
+		One.Mesh = Part;
+		for (int32 Slot = 0; Slot < Part->GetNumMaterials(); ++Slot)
+		{
+			UMaterialInterface* Own = Part->GetMaterial(Slot);
+			One.Own.Emplace(Own);
+			if (UMaterialInstanceDynamic* Skin = Own != nullptr ? UMaterialInstanceDynamic::Create(Cut, Part) : nullptr)
+			{
+				Skin->K2_CopyMaterialInstanceParameters(Own);
+				Part->SetMaterial(Slot, Skin);
+			}
+		}
+		Member.Worn.Add(One);
+	});
 }
 
 void UBSEnemyCrowd::ShowFar(FMember& Member, ABSEnemyBase& Enemy, const FVector& Eye, float FovDeg) const

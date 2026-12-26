@@ -1,6 +1,6 @@
 """Images de la Cour sans Unreal : le vrai décor C++ (preview_export.sh) habillé par le HLSL de build_cour.py.
 
-Usage : python3 preview_hlsl.py <decor.bin> <nuit|jour|obs|radome> <dossier> [vue ...] [--px=1280] [--spp=48] [--t=0] [--pos=x,y,z --to=x,y,z --fov=]
+Usage : python3 preview_hlsl.py <decor.bin> <nuit|jour|obs|radome> <dossier> [vue ...] [--px=1280] [--spp=48] [--ss=2] [--t=0] [--pos=x,y,z --to=x,y,z --fov=]
 Besoins : pip install bpy slangpy OpenEXR ; apt install mesa-vulkan-drivers (Vulkan logiciel).
 
 Le Radôme passe par le même outil (radome/preview_export.sh, HLSL de build_radome.py, valeurs d'arena_render_radome.json).
@@ -37,7 +37,7 @@ else:
     import check_cour as built   # noqa: E402  exécute build_cour.py avec un faux moteur et garde ses nœuds
 
 REPO, (PATH, PLACE, OUT), VIEWS = built.REPO, args[:3], args[3:]
-PX, SPP, TIME, SS = int(opts.get("px", 1280)), int(opts.get("spp", 48)), float(opts.get("t", 0)), 2
+PX, SPP, TIME, SS = int(opts.get("px", 1280)), int(opts.get("spp", 48)), float(opts.get("t", 0)), int(opts.get("ss", 2))
 W, H = PX * SS, PX * SS * 9 // 16
 TITLE = {"nuit": "Nuit", "jour": "Jour", "obs": "Obs", "radome": "Radome"}[PLACE]
 DAY = PLACE == "jour"
@@ -563,14 +563,14 @@ RIM = {"nuit": "cour", "jour": "cour_jour", "obs": "astres_morts"}.get(PLACE, PL
 if HORDE and not foule.rim(RIM):   # sinon le contour le remplace (BSArenaStage::SpawnCharacterFill)
     fill = {"radome": "character_fill_lux", "jour": "day_character_fill_lux"}.get(PLACE, "night_character_fill_lux")
     foule.fixed_lights(crowd.cast, [-c for c in godot_to_blender(*sun)], render.get(fill, -1), render.get(fill.replace("fill", "key"), 0), linear)
-for view in VIEWS or (list(foule.VIEWS) if HORDE else ["jeu", "nord", "est"]):
+for view in VIEWS or (list(foule.MAIN) if HORDE else ["jeu", "nord", "est"]):
     pos, to, fov = CAMS.get(view, CAMS["jeu"])
     if "pos" in opts:
         pos, to = (tuple(map(float, opts[k].split(","))) for k in ("pos", "to"))
     fov = float(opts.get("fov", fov))
     eye, target = np.array(godot_to_blender(*pos)), np.array(godot_to_blender(*to))
     if HORDE:
-        at, aim, _ = foule.camera(*foule.VIEWS[view])
+        at, aim, _ = foule.camera(*foule.spot(view))
         eye, target, fov = np.array(at), np.array(at + aim), 102.0
         spot, _ = crowd.show(view)
         if not RADOME:
@@ -684,8 +684,8 @@ for view in VIEWS or (list(foule.VIEWS) if HORDE else ["jeu", "nord", "est"]):
     Image.fromarray((np.clip(image, 0, 1) * 255 + .5).astype("u1")).save(path)
     print("écrit", path, flush=True)
     if HORDE:
-        m = foule.measure(np.clip(image, 0, 1), foule_index.reshape(H, W)[::SS, ::SS], foule_own.reshape(H, W, 3)[::SS, ::SS], crowd.who)
+        m = foule.measure(np.clip(image, 0, 1), foule_index.reshape(H, W)[::SS, ::SS], foule_own.reshape(H, W, 3)[::SS, ::SS], crowd.who, crowd.ranks)
         if "fond" in opts:   # --fond=fichier : pour la mêlée d'aaa-preview
-            foule.backdrop(opts["fond"], crowd, np.clip(image, 0, 1), position.reshape(H, W, 3)[::SS, ::SS], foule_index.reshape(H, W)[::SS, ::SS], eye, aim, *foule.VIEWS[view])
+            foule.backdrop(opts["fond"], crowd, np.clip(image, 0, 1), position.reshape(H, W, 3)[::SS, ::SS], foule_index.reshape(H, W)[::SS, ::SS], eye, aim, *foule.spot(view))
         foule.record(os.path.join(OUT, "mesures.json"), PLACE + "_" + view, m)
         print(foule.tell(PLACE + " " + view, m), flush=True)

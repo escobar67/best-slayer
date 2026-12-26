@@ -68,7 +68,7 @@
 		"types": {
 			"faucheur": {"saturation": 0.5, "rouge_franc": 1.0},
 			"fissureur": {"saturation": 0.95},
-			"volant": {"saturation": 0.85, "tint": "#DCD4A4", "brightness": 1.28},
+			"volant": {"saturation": 0.85, "tint": "#DCD4A4", "brightness": 1.42},
 			"arpenteur": {"saturation": 0.8, "tint": "#E4E6EA", "brightness": 1.2},
 			"bourdon": {"saturation": 0.85, "tint": "#E8E4DE", "brightness": 1.1},
 			"glaneur": {"saturation": 0.85, "tint": "#E8E4DE", "brightness": 1.22}
