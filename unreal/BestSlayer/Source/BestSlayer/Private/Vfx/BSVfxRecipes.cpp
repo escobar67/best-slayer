@@ -476,7 +476,7 @@ namespace BSVfxRecipesDetail
 			L.Sweep = 0.2f;
 			L.DelayS = 0.016f * static_cast<float>(I);
 			L.Energy = FMath::Lerp(0.35f, 1.1f, T * T); // le passé pâlit, le présent frappe
-			L.Ramp = Cfg.DemainRamp;
+			L.Ramp = Cfg.DemainAt(I);
 			L.Ramp.Core = Mix(L.Ramp.Core, L.Ramp.Deep, 0.5f * (1.f - T));
 			L.NearCm = 260.f;
 			Sim.Add(L);
@@ -3061,7 +3061,7 @@ namespace BSVfxRecipes
 
 	static void DemainLance(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& Dir, float LengthCm, float WidthM, float LifeS, float Fade, float DelayS = 0.f)
 	{
-		Spear(Sim, Cfg.DemainRamp, From, Dir, LengthCm, WidthM * Cfg.DemainHeavy.Girth, LifeS, Cfg.Demain9.N(TEXT("aaa.volume_energy")) * 1.05f * Fade, 0.25f, DelayS);
+		Spear(Sim, Cfg.DemainAt(FMath::RoundToInt(DelayS * 60.f)), From, Dir, LengthCm, WidthM * Cfg.DemainHeavy.Girth, LifeS, Cfg.Demain9.N(TEXT("aaa.volume_energy")) * 1.05f * Fade, 0.25f, DelayS);
 	}
 
 	void DemainKick(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, int32 Step, bool bFinisher)
@@ -3086,7 +3086,7 @@ namespace BSVfxRecipes
 		if (bFinisher && Cfg.DemainHeavy.Body > 0.f) { DemainBody(Sim, Cfg, B); }
 		const FVector Tip = B.Center + F * B.R0;
 		DemainBlade(Sim, Cfg, B, S.I(TEXT("aaa.kick.echoes")) + (bFinisher ? 1 : 0), S.N(TEXT("aaa.kick.echo_gap_s")));
-		Sim.TimeShards(Tip, S.I(TEXT("aaa.kick.shards")) + (bFinisher ? 5 : 0), 4.f, 0.2f, R.Body);
+		Sim.TimeShards(Tip, S.I(TEXT("aaa.kick.shards")) + (bFinisher ? 5 : 0), 4.f, 0.2f, R.Body, &Cfg.DemainSilk);
 		Sim.Burst(Cfg.Bursts.Sparks, Emit(bFinisher ? 6.f : 4.f, 0.9f), Tip, F + UpZ * 0.2, R.Body);
 		Light(Sim, Tip, R.Body, S.N(TEXT("aaa.kick.light_energy")) * K, 350.f, 0.12f);
 	}
@@ -3108,7 +3108,7 @@ namespace BSVfxRecipes
 			const FVector Off = Side * (28.0 * (I - 1)) + UpZ * FMath::Lerp(50.f, 140.f, static_cast<float>(I) / static_cast<float>(FMath::Max(N - 1, 1)));
 			DemainLance(Sim, Cfg, To + Off, F * -1.0, FMath::Min(Dist, S.N(TEXT("aaa.step.lance_max")) * CmPerM), 0.09f, S.N(TEXT("aaa.step.lance_life_s")), 0.8f);
 		}
-		Sim.TimeShards(To + UpZ * 90.0, 5, 3.f, 0.2f, Cfg.DemainRamp.Body);
+		Sim.TimeShards(To + UpZ * 90.0, 5, 3.f, 0.2f, Cfg.DemainRamp.Body, &Cfg.DemainSilk);
 	}
 
 	void DemainEchoRipe(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet)
@@ -3118,7 +3118,7 @@ namespace BSVfxRecipes
 			const FVector D = Yaw(FVector(1, 0, 0), 45.f + 90.f * static_cast<float>(I));
 			DemainLance(Sim, Cfg, Feet + D * 95.0 + UpZ * 15.0, UpZ, 85.f, 0.1f, 0.3f, 1.1f);
 		}
-		Sim.TimeShards(Feet + UpZ * 110.0, 7, 3.f, 0.25f, Cfg.DemainRamp.Body);
+		Sim.TimeShards(Feet + UpZ * 110.0, 7, 3.f, 0.25f, Cfg.DemainRamp.Body, &Cfg.DemainSilk);
 		Light(Sim, Feet + UpZ * 100.0, Cfg.DemainRamp.Body, 1.4f, 260.f, 0.25f, 0.f);
 	}
 
@@ -3147,7 +3147,7 @@ namespace BSVfxRecipes
 			const FVector D = Yaw(F, 360.f * (static_cast<float>(I) + Hash(Seed, 1)) / static_cast<float>(FMath::Max(N, 1)));
 			DemainLance(Sim, Cfg, At + UpZ * FMath::Lerp(40.f, 130.f, Hash(Seed + I, 2)) + D * (RadiusCm * 0.15f), D, RadiusCm * FMath::Lerp(0.5f, 0.85f, Hash(Seed + I, 3)), 0.08f, 0.2f, 0.8f);
 		}
-		Sim.TimeShards(At + UpZ * 80.0, S.I(TEXT("echo_shards")), 5.f, 0.35f, R.Body);
+		Sim.TimeShards(At + UpZ * 80.0, S.I(TEXT("echo_shards")), 5.f, 0.35f, R.Body, &Cfg.DemainSilk);
 		Light(Sim, At + UpZ * 100.0, R.Body, 2.4f, RadiusCm * 2.5f, 0.2f);
 	}
 
@@ -3186,7 +3186,7 @@ namespace BSVfxRecipes
 			S.Color = R.Body;
 			Sim.Add(S);
 		}
-		Sim.TimeShards(At + UpZ * 50.0, 14, 6.f, 0.3f, R.Body);
+		Sim.TimeShards(At + UpZ * 50.0, 14, 6.f, 0.3f, R.Body, &Cfg.DemainSilk);
 		if (bOnGround)
 		{
 			Sim.Burst(Cfg.Bursts.Smoke, Emit(4.f, 1.1f, 0.6f, 0.8f, 0.8f, RadiusCm * 0.5f), At + UpZ * 15.0, UpZ, R.Dust);
@@ -3198,7 +3198,7 @@ namespace BSVfxRecipes
 	void DemainCharge(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, bool bFull)
 	{
 		const FBSVfxSignal Signal(Sim);
-		Sim.TimeShards(Feet + UpZ * 90.0, bFull ? 10 : 5, bFull ? 4.5f : 3.f, 0.25f, Cfg.DemainRamp.Body);
+		Sim.TimeShards(Feet + UpZ * 90.0, bFull ? 10 : 5, bFull ? 4.5f : 3.f, 0.25f, Cfg.DemainRamp.Body, &Cfg.DemainSilk);
 		Flare(Sim, Cfg, Feet + UpZ * 100.0, Cfg.DemainRamp.Core, bFull ? 1.6f : 0.8f);
 	}
 
@@ -3227,7 +3227,7 @@ namespace BSVfxRecipes
 				const FVector Side = Yaw(FVector(1, 0, 0), 40.f * Hash(FMath::RoundToInt(static_cast<float>(Feet.X + Feet.Y)), 7) + 70.f + 160.f * static_cast<float>(I));
 				const FVector Foot = Feet + Side * static_cast<double>(R * 0.55f);
 				const FVector Lean = (UpZ + Side * 0.24).GetSafeNormal();
-				Spear(Sim, Ramp, Foot + Lean * 820.0, Lean * -1.0, 810.f, 0.95f * Cfg.DemainHeavy.Ultimate, 0.34f, Full, 0.2f, 0.08f * static_cast<float>(I + 1), 420.f);
+				Spear(Sim, Cfg.DemainAt(I + 1), Foot + Lean * 820.0, Lean * -1.0, 810.f, 0.95f * Cfg.DemainHeavy.Ultimate, 0.34f, Full, 0.2f, 0.08f * static_cast<float>(I + 1), 420.f);
 				Light(Sim, Foot + UpZ * 130.0, Ramp.Body, 2.4f, R * 1.6f, 0.16f, 0.02f, 0.08f * static_cast<float>(I + 1));
 			}
 		}
@@ -3277,7 +3277,7 @@ namespace BSVfxRecipes
 			Left.Ramp = Ramp;
 			Sim.Add(Left);
 		}
-		Sim.TimeShards(Feet + UpZ * 90.0, 16, 6.f, 0.5f, Ramp.Body);
+		Sim.TimeShards(Feet + UpZ * 90.0, 16, 6.f, 0.5f, Ramp.Body, &Cfg.DemainSilk);
 		FBSVfxEmit Dust = Emit(6.f, 1.6f, 0.75f, 0.9f, 0.55f, R * 0.4f);
 		Dust.DelayS = Beat;
 		Sim.Burst(Cfg.Bursts.Smoke, Dust, Feet + UpZ * 15.0, UpZ * 0.3, Ramp.Dust);

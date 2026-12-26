@@ -1377,7 +1377,7 @@ void ABSVfxWorld::OnDemain(const FBSDemain9EventInfo& Event)
 	case EBSDemain9EventKind::EchoesCleared:
 		if (Sim.ClearAnchor(BSVfxActor::AnchorKey, Freed))
 		{
-			Sim.TimeShards(Freed + FVector(0, 0, 90), 6, 3.f, 0.15f, Config.DemainRamp.Body);
+			Sim.TimeShards(Freed + FVector(0, 0, 90), 6, 3.f, 0.15f, Config.DemainRamp.Body, &Config.DemainSilk);
 		}
 		break;
 	case EBSDemain9EventKind::Step:
@@ -1388,7 +1388,7 @@ void ABSVfxWorld::OnDemain(const FBSDemain9EventInfo& Event)
 		if (Event.Cue == EBSDemain9CueKind::EchoRipe) { BSVfxRecipes::DemainEchoRipe(Sim, Config, HeroFeet()); }
 		break;
 	case EBSDemain9EventKind::Return: // le déplacement a déjà été montré par Step
-		Sim.TimeShards(Event.To + FVector(0, 0, 90), 8, 4.f, 0.18f, Config.DemainRamp.Body);
+		Sim.TimeShards(Event.To + FVector(0, 0, 90), 8, 4.f, 0.18f, Config.DemainRamp.Body, &Config.DemainSilk);
 		if (Event.bFinisher) { BSVfxRecipes::DemainEchoRipe(Sim, Config, Event.From); }
 		if (Event.RadiusCm > 0.f)
 		{
@@ -1405,7 +1405,7 @@ void ABSVfxWorld::OnDemain(const FBSDemain9EventInfo& Event)
 		if (Event.Count > 0 && Event.RadiusCm > 0.f)
 		{
 			BSVfxRecipes::DemainEcho(Sim, Config, Event.To, Event.Direction, Event.RadiusCm * 0.6f);
-			Sim.TimeShards(Event.To + FVector(0, 0, 110), 10, Event.RadiusCm * 0.02f, 0.22f, Config.DemainRamp.Body);
+			Sim.TimeShards(Event.To + FVector(0, 0, 110), 10, Event.RadiusCm * 0.02f, 0.22f, Config.DemainRamp.Body, &Config.DemainSilk);
 		}
 		break;
 	case EBSDemain9EventKind::UltimateWindup:
