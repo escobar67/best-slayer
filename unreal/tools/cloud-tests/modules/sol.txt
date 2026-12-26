@@ -1,6 +1,8 @@
 # Module sol (BestSlayer.Sol.*) : zones de danger en dalles brisées (Vfx/BSBrokenGround).
 Private/Hero/Common/BSFlatJson.cpp
+Private/UI/BSHudModels.cpp
 Private/Vfx/BSVfxTypes.cpp
 Private/Vfx/BSBrokenGround.cpp
+Private/Vfx/BSVfxDanger.cpp
 Private/Vfx/BSAaaZone.cpp
 Private/Tests/BSBrokenGroundTest.cpp

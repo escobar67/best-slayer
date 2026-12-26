@@ -1,5 +1,7 @@
 #include "Vfx/BSAaaZone.h"
 
+#include "Vfx/BSVfxDanger.h"
+
 bool FBSAaaZoneMark::Covers(const FVector& Point) const
 {
 	if (Shape == 3) { return Gap(Point) <= 0.f; }
@@ -81,12 +83,13 @@ FBSGroundShape BSAaaZone::GroundShape(const FBSAaaZoneMark& Mark)
 void BSAaaZone::Break(const FBSAaaZoneMark& Mark, float TimeS, const BSBrokenGround::FFloor& Floor, const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, bool bCalm)
 {
 	FBSGroundLook L;
-	L.Color = Mark.Color;
+	L.Color = BSVfxDanger::SeenZone(Mark.Color);
 	L.Progress = Mark.Progress;
 	L.Release = Mark.Release;
 	L.Flash = Mark.Flash;
 	L.TimeS = TimeS;
 	L.bPersistent = Mark.bPersistent;
+	// La matière se lit sur la couleur d'origine : en daltonien, l'acide montré bleu reste une flaque
 	L.bLiquid = Mark.bPersistent && PatternOf(Mark.Color) == 1;
 	L.bCalm = bCalm;
 	BSBrokenGround::Build(GroundShape(Mark), L, Floor, Camera, EnergyRef, Glow);

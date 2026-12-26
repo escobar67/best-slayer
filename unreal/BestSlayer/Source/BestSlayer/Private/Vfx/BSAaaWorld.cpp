@@ -748,7 +748,6 @@ void ABSAaaWorld::DrawGlow(FBSVfxMesh& Glow)
 		{
 			Floor.Open(Mark.Center, FMath::Max(Mark.HalfAlong, Mark.Shape % 2 == 1 ? Mark.HalfAcross : 0.f) * (Mark.Shape % 2 == 1 ? 1.45f : 1.f) + 60.f, ZoneProbe());
 		}
-		Mark.Color = BSVfxDanger::SeenZone(Mark.Color);
 		BSAaaZone::Break(Mark, Clock, [&Floor](const FVector& P) { return Floor.Z(P); }, View.At, EnergyRef, Glow, Gate.bPhotosensitive);
 	};
 	for (FZone& Zone : Zones) { Ground(Zone.Mark, Zone.Floor); }

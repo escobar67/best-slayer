@@ -58,7 +58,7 @@ namespace BSAaaZone
 	BESTSLAYER_API bool Struck(float Progress, float LastStep);
 	/** Forme au sol de la zone, à la taille exacte du coup. */
 	BESTSLAYER_API FBSGroundShape GroundShape(const FBSAaaZoneMark& Mark);
-	/** Dalles brisées de la zone (BSBrokenGround) : c'est elles qui la montrent, le décalque n'y ajoute que de la suie. Color déjà passée par BSVfxDanger. */
+	/** Dalles brisées de la zone (BSBrokenGround) : c'est elles qui la montrent, le décalque n'y ajoute que de la suie. Mark.Color est la couleur du jeu : le mode daltonien (BSVfxDanger) s'applique ici. */
 	BESTSLAYER_API void Break(const FBSAaaZoneMark& Mark, float TimeS, const BSBrokenGround::FFloor& Floor, const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, bool bCalm = false);
 	/** Les quatre bandes des broyeurs, exactement là où InGrinder blesse, sans recouvrement. */
 	BESTSLAYER_API void GrinderBands(const FVector& SafeCenter, float InnerEdgeCm, float MarginCm, const FLinearColor& Color, TArray<FBSAaaZoneMark>& Out);

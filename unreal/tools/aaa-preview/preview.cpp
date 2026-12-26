@@ -13,6 +13,7 @@
 #include "Enemies/BSEnemyFx.h"
 #include "Enemies/BSEnemySpecialBrains.h"
 #include "Enemies/BSLateAttack.h"
+#include "Vfx/BSVfxDanger.h"
 #include "Vfx/BSAaaAir.h"
 #include "Vfx/BSAaaExtra.h"
 #include "Vfx/BSDemainFx.h"
@@ -987,6 +988,14 @@ int main(int Argc, char** Argv)
 				if (T < 1.f) { BSEnemyFx::DiveLine(G, From + Up * 45, Hero + Up * 100, T, Look, Red, BSEnemyFx::FDiveLook()); }
 				else { BSEnemyFx::DiveStreak(G, From + Up * 45, From + (Hero - From) * 0.5 + Up * 45, 1.f, Look, Red, BSEnemyFx::FDiveLook()); }
 			}; }},
+		// Flaque d'acide : sans option, puis dans chaque mode daltonien
+		{"lieu_flaque", {.5f, .6f, .7f, .8f}, [&](FScene& S, float T) {
+			if (!bBack) { return; }
+			Watch(S);
+			S.Zones.clear();
+			BSVfxDanger::Set(FBSDangerPalette(), static_cast<EBSColorblindMode>(static_cast<int>(T * 10.f + .5f) - 5));
+			S.Zones.push_back(Zone(0, Back.At(6) + Back.At(9) * 330.0, 250, 250, 0, FLinearColor(.11f, .34f, .03f), .95f, 0, 9));
+			S.Zones.back().bPersistent = true; }},
 		{"lieu_annonces_foule", {.2f, .5f, .84f, .89f}, [&](FScene& S, float T) {
 			if (!bBack) { return; }
 			const FVector Hero = Back.At(6), Way = Back.At(9);

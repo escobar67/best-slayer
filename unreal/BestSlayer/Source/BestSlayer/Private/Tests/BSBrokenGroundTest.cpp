@@ -3,6 +3,7 @@
 #include "BSTestMacros.h"
 #include "Vfx/BSAaaZone.h"
 #include "Vfx/BSBrokenGround.h"
+#include "Vfx/BSVfxDanger.h"
 
 namespace BSBrokenGroundTestKit
 {
@@ -281,6 +282,38 @@ BS_TEST(FBSGroundCrowdTest, "BestSlayer.Sol.Foule.LaCentiemeZoneSeVoitEncore")
 	std::printf("  mesure : cent zones %d sommets, la plus légère %d\n", Field.Total, Least);
 	BS_TRUE("chaque zone garde un contour en dalles levées", Least >= 300);
 	BS_TRUE("cent zones restent bornées", Field.Total < 2 * BSBrokenGround::FullVertices);
+	BS_PASS;
+}
+
+BS_TEST(FBSGroundBlindTest, "BestSlayer.Sol.Daltonien.LaFlaqueResteUneFlaque")
+{
+	FBSDangerPalette Palette;
+	FBSAaaZoneMark Pool;
+	Pool.HalfAlong = Pool.HalfAcross = 220.f;
+	Pool.Color = FLinearColor(0.11f, 0.34f, 0.03f);
+	Pool.Progress = 0.95f;
+	Pool.bPersistent = true;
+	const auto Draw = [&](EBSColorblindMode Mode, const FBSAaaZoneMark& Mark)
+	{
+		BSVfxDanger::Set(Palette, Mode);
+		FBSVfxMesh Glow, Rock;
+		Glow.Stone = &Rock;
+		BSAaaZone::Break(Mark, 0.3f, nullptr, FVector(-300, 0, 330), 4.f, Glow);
+		BSVfxDanger::Set(Palette, EBSColorblindMode::None);
+		return Rock;
+	};
+	const FBSVfxMesh Plain = Draw(EBSColorblindMode::None, Pool);
+	FBSAaaZoneMark Dry = Pool;
+	Dry.Color = FLinearColor(0.8f, 0.05f, 0.02f);
+	BS_TRUE("une flaque ne se dessine pas comme un feu", Draw(EBSColorblindMode::None, Dry).Vertices.Num() != Plain.Vertices.Num());
+	for (const EBSColorblindMode Mode : {EBSColorblindMode::Protanopia, EBSColorblindMode::Deuteranopia, EBSColorblindMode::Tritanopia})
+	{
+		const FBSVfxMesh Seen = Draw(Mode, Pool);
+		BS_EQ("mêmes îlots de pierre noyés dans ce mode", Seen.Vertices.Num(), Plain.Vertices.Num());
+		bool bSame = true;
+		for (int32 I = 0; I < Seen.Vertices.Num(); ++I) { bSame &= (Seen.Vertices[I] - Plain.Vertices[I]).Size() < 0.01; }
+		BS_TRUE("à la même place", bSame);
+	}
 	BS_PASS;
 }
 
