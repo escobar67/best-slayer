@@ -10,12 +10,14 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Data/BSGamePaths.h"
 #include "Engine/HitResult.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
+#include "Misc/Paths.h"
 
 namespace
 {
@@ -39,6 +41,7 @@ namespace
 		TWeakObjectPtr<const UWorld> World;
 		bool bRead = false;
 		FBSFlatJson Motion;
+		FBSFlatJson Gestures;
 		TArray<FString> HeavyTags;
 		TMap<FName, TSharedPtr<const FBSBodySetup>> Known;
 	};
@@ -53,6 +56,12 @@ namespace
 			return nullptr;
 		}
 		Out->HeavyTags = Files.HeavyTags;
+		TArray<FString> Problems;
+		Out->Config.Tracks = FBSGestureTrack::LoadAll(Files.Gestures, Id.ToString(), Out->Config.Legs.Num(), &Problems);
+		for (const FString& Problem : Problems) { UE_LOG(LogBestSlayer, Warning, TEXT("gestes.json : %s"), *Problem); }
+		Out->Config.ArmMaxDegS = FBSGestureTrack::LoadArmMax(Files.Gestures, Id.ToString());
+		Out->Config.NeckMaxDeg = FBSGestureTrack::LoadNeckMax(Files.Gestures, Id.ToString());
+		Out->Config.BladeAxis = FBSGestureTrack::LoadBlade(Files.Gestures, Id.ToString());
 		TArray<FString> Errors;
 		if (!Out->Config.GaitData.IsEmpty())
 		{
@@ -75,6 +84,8 @@ TSharedPtr<const FBSBodySetup> FBSBodySetup::Find(FName Id, const UWorld* World)
 		Files.World = World;
 		TArray<FString> Errors;
 		BSFlatJsonLoader::LoadFile(BSAnimationData::DefaultPath(), Files.Motion, Errors);
+		const FString Written = BSGamePaths::Project(TEXT("Data/gestes.json"));
+		if (FPaths::FileExists(Written)) { BSFlatJsonLoader::LoadFile(Written, Files.Gestures, Errors); }
 		FBSFlatJson Feel;
 		if (BSFlatJsonLoader::LoadDataFile(TEXT("feedback.json"), Feel, Errors)) { Files.HeavyTags = Feel.Texts(TEXT("impact.heavy_tags")); }
 		for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Warning, TEXT("Corps vivant : %s"), *Error); }
@@ -93,7 +104,7 @@ void FBSBodyDriver::Configure(const TSharedPtr<const FBSBodySetup>& InSetup, UAn
 	Setup = InSetup;
 	Gait = InGait;
 	Base = InBase;
-	if (Setup.IsValid()) { Input.Kind = Setup->Config.Classify(Clip); }
+	Named(Clip, !bOwnClip);
 }
 
 bool FBSBodyDriver::IsWanted() const
@@ -108,10 +119,12 @@ void FBSBodyDriver::ClipChanged(const FString& Name, float BlendS)
 	Named(Name);
 }
 
-void FBSBodyDriver::Named(const FString& Name)
+void FBSBodyDriver::Named(const FString& Name, bool bBorrowed)
 {
 	Clip = Name;
+	bOwnClip = !bBorrowed;
 	if (Setup.IsValid()) { Input.Kind = Setup->Config.Classify(Clip); }
+	Input.Track = Setup.IsValid() && bOwnClip ? FBSGestureTrack::Find(Setup->Config.Tracks, Clip) : INDEX_NONE;
 }
 
 void FBSBodyDriver::Strike(const FVector& PushWorld, bool bHeavy)
@@ -138,6 +151,20 @@ void FBSBodyDriver::SetFreeFeet(const TArray<FString>& Names)
 	}
 }
 
+void FBSBodyDriver::TellLostBones(const USkeletalMeshComponent& Mesh) const
+{
+	static TSet<const FBSBodySetup*> Told; // fil du jeu ; une fois par personnage, sur le squelette entier (un niveau de détail en cache)
+	if (Setup->Config.Tracks.Num() == 0 || !Mesh.GetSkeletalMeshAsset() || Told.Contains(Setup.Get())) { return; }
+	Told.Add(Setup.Get());
+	const FReferenceSkeleton& Reference = Mesh.GetSkeletalMeshAsset()->GetRefSkeleton();
+	FBSPoseSkeleton Bones;
+	for (int32 I = 0; I < Reference.GetNum(); ++I) { Bones.Names.Add(Reference.GetBoneName(I).ToString()); }
+	for (const FString& Lost : FBSGestureTrack::LostBones(Setup->Config.Tracks, Bones))
+	{
+		UE_LOG(LogBestSlayer, Warning, TEXT("gestes.json : os absent de %s, %s"), *Mesh.GetSkeletalMeshAsset()->GetName(), *Lost);
+	}
+}
+
 void FBSBodyDriver::Tick(USkeletalMeshComponent* Mesh, float Dt)
 {
 	const ACharacter* Owner = Mesh ? Cast<ACharacter>(Mesh->GetOwner()) : nullptr;
@@ -146,6 +173,7 @@ void FBSBodyDriver::Tick(USkeletalMeshComponent* Mesh, float Dt)
 	{
 		return;
 	}
+	TellLostBones(*Mesh);
 	Input.Kind = Setup->Config.Classify(Clip);
 	if (Input.bStance && Input.Kind == EBSBodyClip::Loco) { Input.Kind = EBSBodyClip::Layered; }
 	const FTransform Now = Mesh->GetComponentTransform();

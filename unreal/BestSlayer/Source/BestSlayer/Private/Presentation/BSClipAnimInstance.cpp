@@ -29,6 +29,7 @@ void FBSClipAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSecon
 			Body.Feet = Living.Pose.GetFeet(); // la pose précédente est finie : rien ne tourne sur le fil d'animation ici
 		}
 		Clips = Player->GetClips();
+		Living.Input.TrackS = Clips.Num() > 0 ? static_cast<double>(Clips.Last().Time + Clips.Last().Over) : 0.0;
 		Fades = Player->GetFades();
 		FlinchAxis = Player->GetFlinchAxis();
 		FlinchAngle = Player->GetFlinchAngle();
@@ -225,7 +226,7 @@ namespace
 		}
 		TArray<FBSPoseBone> Locals;
 		FBSBodyRunner::Read(Pose, Locals);
-		BSBossGesturePose::Apply(Parents, Turned, Gesture.Turns, Gesture.Lift, Locals);
+		BSBossGesturePose::Apply(Parents, Turned, Gesture.Turns, Gesture.Lift, Locals, Gesture.Moves, Gesture.Grows);
 		FBSBodyRunner::Write(Locals, Pose);
 	}
 }
@@ -370,6 +371,7 @@ void UBSClipAnimInstance::SetCurrentTime(float Time)
 	if (Clips.Num() > 0)
 	{
 		Clips.Last().Time = FMath::Clamp(Time, 0.f, Clips.Last().Sequence->GetPlayLength());
+		Clips.Last().Over = 0.f;
 	}
 }
 
@@ -390,19 +392,7 @@ void UBSClipAnimInstance::Advance(FBSClipPlayback& Clip, float Dt) const
 		return;
 	}
 	const float Length = FMath::Max(Clip.Sequence->GetPlayLength(), KINDA_SMALL_NUMBER);
-	Clip.Time += Dt * Clip.Rate * (Clip.bLoop ? Living.GetClipSign() : 1.f);
-	if (Clip.bLoop)
-	{
-		Clip.Time = FMath::Fmod(Clip.Time, Length);
-		if (Clip.Time < 0.f)
-		{
-			Clip.Time += Length;
-		}
-	}
-	else
-	{
-		Clip.Time = FMath::Clamp(Clip.Time, 0.f, Length);
-	}
+	BSClipRules::Advance(Clip.Time, Clip.Over, Dt * Clip.Rate * (Clip.bLoop ? Living.GetClipSign() : 1.f), Length, Clip.bLoop);
 }
 
 void UBSClipAnimInstance::NativeUpdateAnimation(float DeltaSeconds)

@@ -14,6 +14,8 @@ void FBSBossGesturePlayer::Aim(const TArray<FBSBossTurn>& Targets, float InRiseS
 		FMove M;
 		M.Bone = Target.Bone;
 		M.To = Target.Deg;
+		M.MoveTo = Target.MoveM;
+		M.GrowTo = Target.Grow;
 		Next.Add(M);
 	}
 	for (const FBSBossTurn& Held : Now)
@@ -29,6 +31,8 @@ void FBSBossGesturePlayer::Aim(const TArray<FBSBossTurn>& Targets, float InRiseS
 			Same->Bone = Held.Bone;
 		}
 		Same->From = Shortest(Held.Deg);
+		Same->MoveFrom = Held.MoveM;
+		Same->GrowFrom = Held.Grow;
 	}
 	Moves = Next;
 	RiseS = FMath::Max(InRiseS, 0.01f);
@@ -76,13 +80,15 @@ void FBSBossGesturePlayer::Tick(float Dt)
 		FBSBossTurn Turn;
 		Turn.Bone = M.Bone;
 		Turn.Deg = M.From + (M.To - M.From) * static_cast<double>(Ease);
+		Turn.MoveM = M.MoveFrom + (M.MoveTo - M.MoveFrom) * static_cast<double>(Ease);
+		Turn.Grow = M.GrowFrom + (M.GrowTo - M.GrowFrom) * Ease;
 		if (ShakeDeg > 0.f)
 		{
 			// Chaque os bat à contretemps du précédent, dans son propre sens
 			const FVector Way = M.To.GetSafeNormal();
 			Turn.Deg += Way * static_cast<double>(ShakeDeg * Ease * FMath::Sin(2.f * PI * ShakeHz * Clock + 2.1f * static_cast<float>(I)));
 		}
-		bHeld = bHeld || !M.To.IsNearlyZero();
+		bHeld = bHeld || !M.To.IsNearlyZero() || !M.MoveTo.IsNearlyZero() || M.GrowTo != 0.f;
 		Now.Add(Turn);
 	}
 	if (!bHeld && T >= 1.f)
@@ -92,7 +98,8 @@ void FBSBossGesturePlayer::Tick(float Dt)
 	}
 }
 
-void BSBossGesturePose::Apply(const TArray<int32>& Parents, const TArray<int32>& Bones, const TArray<FVector>& Turns, const FVector& Lift, TArray<FBSPoseBone>& Locals)
+void BSBossGesturePose::Apply(const TArray<int32>& Parents, const TArray<int32>& Bones, const TArray<FVector>& Turns, const FVector& Lift, TArray<FBSPoseBone>& Locals,
+	const TArray<FVector>& Moves, const TArray<float>& Grows)
 {
 	const auto RotationOf = [&Parents, &Locals](int32 Bone)
 	{
@@ -104,9 +111,17 @@ void BSBossGesturePose::Apply(const TArray<int32>& Parents, const TArray<int32>&
 	{
 		for (int32 I = 0; I < Bones.Num() && I < Turns.Num(); ++I)
 		{
+			if (Bones[I] != Bone) { continue; }
 			const double Angle = Turns[I].Size();
-			if (Bones[I] != Bone || Angle < 1e-5) { continue; }
 			const FBSPoseQuat Held = RotationOf(Parents[Bone]);
+			if (Moves.IsValidIndex(I) && !Moves[I].IsNearlyZero())
+			{
+				double Size = 1.0;
+				for (int32 Up = Parents[Bone]; Up >= 0; Up = Parents[Up]) { Size *= Locals[Up].Scale; }
+				Locals[Bone].Pos = Locals[Bone].Pos + Held.Inverse().Rotate(Moves[I]) / FMath::Max(Size, 1e-3);
+			}
+			if (Grows.IsValidIndex(I)) { Locals[Bone].Scale *= FMath::Max(1.0 + static_cast<double>(Grows[I]), 0.05); }
+			if (Angle < 1e-5) { continue; }
 			Locals[Bone].Rot = (Held.Inverse() * FBSPoseQuat::AroundAxis(Turns[I] / Angle, Angle) * Held * Locals[Bone].Rot).Normalized();
 		}
 	}
