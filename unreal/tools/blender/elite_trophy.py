@@ -25,10 +25,10 @@ from hub_props import OUT, be, box, ep, glb_rest_pose, glb_unskin, lathe, loft, 
 NAME, BANNER = "prp_trophees_elite", "prp_banniere_glaneur"
 
 
-# Capes de chasseurs : lin sale et laine rouille, à côté du drap ardoise du Refuge (mêmes fils, autre teinture)
-hp.SCANS.update({"h_lin": (*hp.SCANS["h_drap"][:2], 0.46, (0.50, 0.46, 0.38), *hp.SCANS["h_drap"][4:]), "h_rouille": (*hp.SCANS["h_drap"][:2], 0.24, (0.33, 0.17, 0.11), *hp.SCANS["h_drap"][4:])})
-be.KINDS.update({"h_lin": ((0.48, 0.44, 0.36), 0.0, 0.0), "h_rouille": ((0.32, 0.16, 0.10), 0.0, 0.0)})
-for _k in ("h_lin", "h_rouille"):
+# Capes de chasseurs : lin sale, laine tannée et laine rouille (le drap du Refuge, autre teinture). Pas de bleu : lin, bleu, rouille faisait un drapeau
+hp.SCANS.update({"h_lin": (*hp.SCANS["h_drap"][:2], 0.46, (0.50, 0.46, 0.38), *hp.SCANS["h_drap"][4:]), "h_rouille": (*hp.SCANS["h_drap"][:2], 0.24, (0.33, 0.17, 0.11), *hp.SCANS["h_drap"][4:]), "h_tan": (*hp.SCANS["h_drap"][:2], 0.2, (0.19, 0.15, 0.10), *hp.SCANS["h_drap"][4:])})
+be.KINDS.update({"h_lin": ((0.48, 0.44, 0.36), 0.0, 0.0), "h_rouille": ((0.32, 0.16, 0.10), 0.0, 0.0), "h_tan": ((0.18, 0.14, 0.10), 0.0, 0.0)})
+for _k in ("h_lin", "h_tan", "h_rouille"):
     hp.pbr_bake.SURF[_k] = hp.pbr_bake.SURF["h_drap"]
 
 
@@ -148,7 +148,7 @@ def build_banner():
     for x, up in ((-0.07, 1.33), (0.34, 1.62), (0.72, 1.50)):
         rod(B, [(x, 0.06, up), (x + 0.012, 0.075, (up + 1.33) / 2), (x, 0.07, 1.30)], 0.008, "h_corde", sides=6, res=2)
     cape(B, (-0.015, 0.075, 1.31), 0.36, 0.98, "h_lin", 4, -0.03)
-    cape(B, (0.310, 0.075, 1.34), 0.34, 0.80, "h_drap", 9, 0.02)
+    cape(B, (0.310, 0.075, 1.34), 0.34, 0.80, "h_tan", 9, 0.02)
     cape(B, (0.600, 0.075, 1.31), 0.30, 0.58, "h_rouille", 15, 0.06)
     stitches(B, (0.150, 1.24), (0.150, 0.68), 4, 0.085)
     stitches(B, (0.465, 1.24), (0.470, 0.84), 3, 0.085)
