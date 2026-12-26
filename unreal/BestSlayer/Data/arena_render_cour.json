@@ -47,7 +47,7 @@
 	"_nuit": "arena_look.gd > _dress_environment : brume de nuit (0.19, 0.2, 0.24) à 0,0065 ; ici un peu plus claire et plus dense : le fond des galeries et les tours ne tombent plus au noir (audit V8).",
 	"nuit": { "fog_color": "#363D4F", "fog_density": 0.0075 },
 	"_jour": "Soleil plus haut que Godot (-32) : ombres plus courtes, la cour respire ; brume qui ne commence qu'à fog_start_m de la caméra, volumétrique allégée, sinon elle voile et raye la cour.",
-	"jour": { "sun_rotation_deg": [-48.0, 45.0, 0.0], "vol_fog_scale": 0.6, "fog_start_m": 24.0, "fog_color": "#A2ADBF" },
+	"jour": { "sun_rotation_deg": [-48.0, 45.0, 0.0], "vol_fog_scale": 0.6, "fog_start_m": 24.0, "fog_color": "#95A1B4" },
 	"_hero_spawns": "arena.tscn : le héros part au centre, tourné vers l'astrolabe ; la coopération se pose autour.",
 	"hero_spawns": [[0.0, 0.0], [-2.0, 1.0], [2.0, 1.0], [0.0, 2.5]],
 	"_door": "Portail du Contremaître, galerie Est (x de Godot, m) : seuil au nu du mur du fond ; place de combat au pied de la terrasse (sa marche finit à 26,2), corps de 2,55 m ; si le relief tiré l'occupe, le code la rapproche du centre.",

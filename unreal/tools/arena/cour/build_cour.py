@@ -982,7 +982,7 @@ def build_materials(arena, waves, grade, render):
     day, obs = arena["lighting_jour"], render["observatoire"]
     looks = {
         "Nuit": dict(arena["lighting_peint"], fog=render["nuit"]["fog_color"], far=(0.12, 0.122, 0.13), cap=grade["profiles"]["night"].get("saturation_cap", 1.0)),
-        "Jour": dict(arena["lighting_peint_jour"], fog=render["jour"]["fog_color"], far=(0.22, 0.225, 0.24), cap=grade["profiles"]["day"].get("saturation_cap", 1.0)),
+        "Jour": dict(arena["lighting_peint_jour"], fog=render["jour"]["fog_color"], far=(0.17, 0.175, 0.19), cap=grade["profiles"]["day"].get("saturation_cap", 1.0)),
         "Obs": dict(arena["lighting_peint"], fog=obs["fog_color"], far=(0.13, 0.135, 0.15), cap=1.0),
     }
     for place, look in looks.items():
@@ -1012,7 +1012,7 @@ def build_materials(arena, waves, grade, render):
         make("Fer", metal, {"Rough": 0.6, "Metal": 0.6, "Wear": 0.45}, {"Tint": (0.09, 0.09, 0.1), "Patina": (0.17, 0.12, 0.09)})
         make("Cire", metal, {"Rough": 0.55, "Metal": 0.0, "Wear": 0.1, "GlowGain": 0.25 if lit else 0.08}, {"Tint": (0.75, 0.70, 0.6), "Patina": (0.6, 0.54, 0.44)})
         make("Drap", cloth)
-        make("Lointain", far, {"MistGain": 0.18 if lit else 0.6}, {"Tint": look["far"], "Mist": look["fog"]})
+        make("Lointain", far, {"MistGain": 0.18 if lit else 0.48}, {"Tint": look["far"], "Mist": look["fog"]})
         make("Braise", furnace)
         make("Fenetre", window, {"Gain": {"Nuit": 2.2, "Jour": 0.35, "Obs": 1.3}[place]})
         make("Lune", moon, {"Gain": 0.4 if lit else 0.1}, None if lit else {"Tint": (0.8, 0.8, 0.78)})
