@@ -1638,7 +1638,7 @@ void FBSDemain9Kit::KitTick(IBSHeroWorld& World)
 				{
 					Alone.Radius = Config.DepartureRadius;
 					Alone.bDisc = true;
-					KitArea(World, OutboundEnd, Config.DepartureRadius, Config.DepartureEcho, TEXT("retour"));
+					KitArea(World, OutboundEnd, Config.DepartureRadius, Config.DepartureEcho * Config.LostMult, TEXT("retour"));
 				}
 				CutReturn(OutboundEnd, Anchor, Config.EchoReturns, World);
 			}

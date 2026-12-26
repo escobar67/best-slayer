@@ -89,6 +89,7 @@ bool FBSDemain9Config::Load(const FBSFlatJson& Hero, const FBSFlatJson& Controll
 	Out.SweetFrom = H.Opt(TEXT("skill.sweet_from"), 0.f);
 	Out.SweetMult = H.Opt(TEXT("skill.sweet_mult"), 1.f);
 	Out.EarlyMult = H.Opt(TEXT("skill.early_mult"), 1.f);
+	Out.LostMult = H.Opt(TEXT("skill.lost_mult"), 1.f);
 	Out.DepartureRadius = H.Opt(TEXT("skill.departure_radius"), 2.8f);
 	Out.EchoReturns = H.Opt(TEXT("skill.echo_returns"), 0.f);
 	Out.MarkBurstRatio = H.Opt(TEXT("skill.mark_burst_ratio"), 0.f);

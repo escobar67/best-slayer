@@ -60,6 +60,8 @@ struct BESTSLAYER_API FBSDemain9Config
 	float SweetMult = 1.f;
 	/** Rappelée avant l'heure : l'écho n'a pas eu le temps de se former (`skill.early_mult`). */
 	float EarlyMult = 1.f;
+	/** L'écho d'une ancre oubliée jusqu'au bout : entre le rappel pressé et le rappel mûr. */
+	float LostMult = 1.f;
 	float DepartureRadius = 2.8f;
 	float MarkBurstRadius = 0.f;
 	/** Plancher (s) des réductions de recharge (`cooldown_cut_floor`). */
