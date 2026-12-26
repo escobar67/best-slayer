@@ -19,9 +19,13 @@
 
 namespace BSReflexRig
 {
-	inline FBSFlatJson File(const char* Name, bool bTuned)
+	/** Un fichier de réglages, lu une seule fois : le banc construit des milliers de héros. */
+	inline const FBSFlatJson& File(const char* Name, bool bTuned)
 	{
-		FBSFlatJson Out;
+		static std::map<std::string, FBSFlatJson> Known[2];
+		const auto It = Known[bTuned ? 1 : 0].find(Name);
+		if (It != Known[bTuned ? 1 : 0].end()) { return It->second; }
+		FBSFlatJson& Out = Known[bTuned ? 1 : 0][Name];
 		if (bTuned)
 		{
 			for (const auto& E : BSTunedJsonFixture::Files().at(Name))
@@ -227,8 +231,8 @@ namespace BSReflexRig
 		explicit FFantassin(bool bInTuned) : FHero("fantassin", bInTuned)
 		{
 			FBSCombatConfig C = BSCombatTestUtil::FantassinConfig();
-			const FBSFlatJson Hero = File("heroes/fantassin.json", bTuned);
-			const FBSFlatJson Controller = File("hero_controller.json", bTuned);
+			const FBSFlatJson& Hero = File("heroes/fantassin.json", bTuned);
+			const FBSFlatJson& Controller = File("hero_controller.json", bTuned);
 			for (int32 I = 0; I < 3; ++I) { C.ComboDamage[I] = Hero.NumberOr(FString("attack.combo_damage.") + std::to_string(I).c_str(), 0.f); }
 			C.HitstopHitMs = Feedback.IntOr("hitstop_ms.hit", 0);
 			C.HitstopHeavyMs = Feedback.IntOr("hitstop_ms.heavy", 0);
@@ -238,10 +242,15 @@ namespace BSReflexRig
 			C.HitstopTemperMs = Feedback.IntOr("hitstop_ms.temper", C.HitstopFinisherMs);
 			C.Reflex.Read([&](const TCHAR* Path, float D) { return Controller.NumberOr(Path, D); }, [&](const TCHAR* Path, float D) { return Hero.NumberOr(Path, D); });
 			Combat.Configure(C);
-			FBSFantassinConfig K;
-			TArray<FString> Errors;
-			FBSFantassinConfig::Load(Hero, Feedback, File("loot_items.json", bTuned), K, Errors);
-			Kit.Configure(K);
+			static const auto Read = [](bool bT)
+			{
+				FBSFantassinConfig Out;
+				TArray<FString> Errors;
+				FBSFantassinConfig::Load(File("heroes/fantassin.json", bT), File("feedback.json", bT), File("loot_items.json", bT), Out, Errors);
+				return Out;
+			};
+			static const FBSFantassinConfig Before = Read(false), After = Read(true);
+			Kit.Configure(bTuned ? After : Before);
 		}
 		virtual FBSHeroReflex& Reflex() override { return Combat.GetReflex(); }
 		virtual bool IsAttacking() const override { return Combat.IsAttacking(); }
@@ -346,11 +355,17 @@ namespace BSReflexRig
 	public:
 		explicit FDemain9(bool bInTuned) : TRoster("demain_9", bInTuned)
 		{
-			FBSDemain9Config C;
-			TArray<FString> Errors;
-			Kit.Stats.LoadCatalog(File("stats.json", bTuned));
-			FBSDemain9Config::Load(File("heroes/demain_9.json", bTuned), File("hero_controller.json", bTuned), Feedback, File("loot_items.json", bTuned), C, Errors);
-			Kit.Configure(C);
+			static const auto Read = [](bool bT)
+			{
+				std::pair<FBSDemain9Config, FBSHeroStats> Out;
+				TArray<FString> Errors;
+				Out.second.LoadCatalog(File("stats.json", bT));
+				FBSDemain9Config::Load(File("heroes/demain_9.json", bT), File("hero_controller.json", bT), File("feedback.json", bT), File("loot_items.json", bT), Out.first, Errors);
+				return Out;
+			};
+			static const auto Before = Read(false), After = Read(true);
+			Kit.Stats = (bTuned ? After : Before).second;
+			Kit.Configure((bTuned ? After : Before).first);
 		}
 		virtual bool IsLunging() const override { return Kit.IsLunging(); }
 		virtual bool IsInvulnerable() const override { return Kit.IsInvulnerable(); }
@@ -383,13 +398,16 @@ namespace BSReflexRig
 	public:
 		explicit FSevere(bool bInTuned) : TRoster("severe", bInTuned)
 		{
-			FBSSevereConfig C;
-			FBSHeroStats Catalog;
-			TArray<FString> Errors;
-			const FBSFlatJson StatsJson = File("stats.json", bTuned);
-			Catalog.LoadCatalog(StatsJson);
-			FBSSevereConfig::Load(File("heroes/severe.json", bTuned), File("hero_controller.json", bTuned), Feedback, StatsJson, File("loot_items.json", bTuned), C, Errors);
-			Kit.Configure(C, Catalog);
+			static const auto Read = [](bool bT)
+			{
+				std::pair<FBSSevereConfig, FBSHeroStats> Out;
+				TArray<FString> Errors;
+				Out.second.LoadCatalog(File("stats.json", bT));
+				FBSSevereConfig::Load(File("heroes/severe.json", bT), File("hero_controller.json", bT), File("feedback.json", bT), File("stats.json", bT), File("loot_items.json", bT), Out.first, Errors);
+				return Out;
+			};
+			static const auto Before = Read(false), After = Read(true);
+			Kit.Configure((bTuned ? After : Before).first, (bTuned ? After : Before).second);
 		}
 		virtual bool IsLunging() const override { return Kit.IsLunging(); }
 		virtual bool IsInvulnerable() const override { return Kit.IsInvulnerable(); }
@@ -419,10 +437,15 @@ namespace BSReflexRig
 	public:
 		explicit FBreche(bool bInTuned) : TRoster("breche", bInTuned)
 		{
-			FBSBrecheConfig C;
-			TArray<FString> Errors;
-			FBSBrecheConfig::Parse(File("heroes/breche.json", bTuned), File("hero_controller.json", bTuned), Feedback, File("loot_items.json", bTuned), C, Errors);
-			Kit.Configure(C, File("stats.json", bTuned), &World);
+			static const auto Read = [](bool bT)
+			{
+				FBSBrecheConfig Out;
+				TArray<FString> Errors;
+				FBSBrecheConfig::Parse(File("heroes/breche.json", bT), File("hero_controller.json", bT), File("feedback.json", bT), File("loot_items.json", bT), Out, Errors);
+				return Out;
+			};
+			static const FBSBrecheConfig Before = Read(false), After = Read(true);
+			Kit.Configure(bTuned ? After : Before, File("stats.json", bTuned), &World);
 		}
 		virtual bool IsLunging() const override { return false; } // sa ruée est un bélier : pas de percée
 		virtual bool IsInvulnerable() const override { return Kit.GetBody().IsInvulnerable(); }

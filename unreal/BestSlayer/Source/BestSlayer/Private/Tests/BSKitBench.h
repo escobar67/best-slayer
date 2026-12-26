@@ -219,7 +219,7 @@ namespace BSKitBench
 		static const char* const Own[] = {"unique_recall_blades", "unique_guard_burst", "unique_seal_burst", "unique_anchor_burst", "storm_undertow", "citadel_gravity",
 			"crown_pyres", "zero_point", "twin_boomerang", "storm_blades", "storm_rust", "echo_marks"};
 		std::string Key = std::string(*Hero) + (bTuned ? "+" : "-") + std::to_string(Plan.Foes) + "/" + std::to_string(static_cast<int32>(Plan.Hand))
-			+ (Plan.bSkill ? "s" : "") + (Plan.bUlt ? "u" : "") + (Plan.bLively ? "l" : "") + (Plan.bClumsy ? "m" : "") + (Plan.bDashSpam ? "p" + std::to_string(Plan.DashEvery) : std::string()) + (Plan.Delay > 0 ? "d" + std::to_string(Plan.Delay) : std::string()) + (Plan.SkillGap != 30 ? "g" + std::to_string(Plan.SkillGap) : std::string()) + std::to_string(Plan.Seconds) + "@" + std::to_string(FMath::RoundToInt(static_cast<float>(Plan.Stand * 10.0))) + ":";
+			+ (Plan.bSkill ? "s" : "") + (Plan.bUlt ? "u" : "") + (Plan.bLively ? "l" : "") + (Plan.bClumsy ? "m" : "") + (Plan.bDashSpam ? "p" + std::to_string(Plan.DashEvery) : std::string()) + (Plan.Delay > 0 ? "d" + std::to_string(Plan.Delay) : std::string()) + (Plan.SkillGap != 30 ? "g" + std::to_string(Plan.SkillGap) : std::string()) + std::to_string(Plan.Seconds) + "h" + std::to_string(Plan.Hands) + "@" + std::to_string(FMath::RoundToInt(static_cast<float>(Plan.Stand * 10.0))) + ":";
 		FBSHeroStats Worn = Neutral(bTuned, S, &Key);
 		FOwned Mine;
 		for (const char* Id : Own)
