@@ -120,6 +120,16 @@ BS_TEST(FBSCourDecorBudgetTest, "BestSlayer.Arena.Cour.DecorBudgetAndLights")
 			BS_EQ("dix candélabres éclairés, comme Godot", CountLights(*D, EBSCourLight::Candle), 10);
 			BS_TRUE("lueurs froides réparties dans les galeries", CountLights(*D, EBSCourLight::Gallery) >= 10 && CountLights(*D, EBSCourLight::Gallery) <= 16);
 			BS_EQ("une lueur de forge", CountLights(*D, EBSCourLight::Door), 1);
+			BS_EQ("une seule lampe veille au registre des astres", CountLights(*D, EBSCourLight::LastStar), 1);
+			for (const FBSCourLight& Li : D->Lights)
+			{
+				if (Li.Kind == EBSCourLight::LastStar)
+				{
+					// repère Unreal : le sud de Godot (+Z) est à -X, l'est (+X) à +Y
+					BS_TRUE("au sud, au-delà des murs de collision", std::fabs(Li.Location.X) > 2900.0);
+					BS_TRUE("hors de l'axe", std::fabs(Li.Location.Y) > 800.0);
+				}
+			}
 		}
 	}
 	BS_TRUE("nom d'instance", FString(FBSCourDecor::MaterialName(EBSCourMat::Lune)) == FString(TEXT("Lune")));
