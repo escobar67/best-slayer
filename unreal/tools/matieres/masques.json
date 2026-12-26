@@ -1,5 +1,5 @@
 {
-	"_doc": "Où se trouve chaque matière sur chaque corps (cuire_masques.py). A, B, C : trois emplacements de planche de Data/matieres.json. `teintes` : couleurs relevées sur la carte du modèle, la plus proche gagne (L compte pour 0,45). `lueur` : zones laissées sans détail (braise, œil, peau du visage). `os` limite une matière à des os, `rugosite_min` / `rugosite_max` à une plage de la carte. `impose` : une boîte en cm du jeu (x, y, z de vue.py) mise d'office dans un emplacement. Le résultat passe ensuite un vote de voisinage en 3D : pas de confetti ni de couture d'UV.",
+	"_doc": "Où se trouve chaque matière sur chaque corps (cuire_masques.py). A, B, C : trois emplacements de planche de Data/matieres.json. `teintes` : couleurs relevées sur la carte du modèle, la plus proche gagne (L compte pour 0,45). `lueur` : zones laissées sans détail (braise, œil, peau du visage). `os` limite une matière à des os, `rugosite_min` / `rugosite_max` à une plage de la carte. `impose` : une boîte en cm du jeu (x, y, z de vue.py) mise d'office dans un emplacement. `genres` (Tank, Tireur, Pétard) : genres de pièces de blender/enemy_trio.py, qui écrit genres/<id>.png avec sa cuisson ; rien à deviner. Le résultat passe ensuite un vote de voisinage en 3D : pas de confetti ni de couture d'UV.",
 	"contremaitre": {
 		"A": {"teintes": ["#36261f", "#1c110d", "#5e483f", "#9d7d6e", "#2a2523"]},
 		"B": {"teintes": ["#773c3e", "#4b211e", "#8f3f3a", "#a67a3c"], "rugosite_max": 0.52},
@@ -30,21 +30,13 @@
 		"lueur": {"teintes": ["#c01010"]}
 	},
 	"tank": {
-		"A": {"teintes": ["#1a1410", "#2d211c", "#483730", "#6d5a56", "#73523d"]},
-		"B": {"teintes": ["#af9488", "#c3aca0", "#8f7a70"], "os": ["shield", "arm_L"]},
-		"C": {"teintes": ["#58201f", "#902726", "#701c1c"], "os": ["rag", "hips"]},
-		"lueur": {"teintes": ["#c8401c"]}
+		"genres": {"A": ["t_fer", "t_noir", "t_acier", "t_bronze", "t_maille"], "B": ["t_email", "t_rouge"], "C": ["t_drap"], "lueur": ["glow", "suie"]}
 	},
 	"petard": {
-		"A": {"teintes": ["#423025", "#20150e", "#674f43", "#946b52", "#ba9f8f"]},
-		"B": {"teintes": ["#973607", "#5c2b13", "#b04a10"]},
-		"lueur": {"teintes": ["#f49e40", "#ffc060"]}
+		"genres": {"A": ["p_fer", "p_cuivre", "t_fer", "t_noir", "t_acier", "weld"], "B": ["p_orange"], "lueur": ["glow", "suie"]}
 	},
 	"tireur": {
-		"A": {"teintes": ["#4f3d2e", "#846548", "#6a4f38"]},
-		"B": {"teintes": ["#c5b39f", "#d8cbb8", "#a89a88"]},
-		"C": {"teintes": ["#100c06", "#1e150d", "#302318"]},
-		"lueur": {"teintes": ["#2e5f21", "#b1ba16", "#7a9a18"]}
+		"genres": {"A": ["s_cuivre", "t_fer", "t_noir", "t_acier"], "B": ["s_ivoire"], "C": ["s_soufflet"], "lueur": ["glow", "s_acide", "s_croute", "suie"]}
 	},
 	"fissureur": {
 		"A": {"teintes": ["#110f0c", "#292421", "#443f3c", "#635e5d", "#8c8b8b"]},

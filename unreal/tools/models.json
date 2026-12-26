@@ -79,7 +79,7 @@
 			"path": "enemies/enm_tank_tripo_rig",
 			"lods": 3,
 			"lod_triangles": [5000, 1800],
-			"dense": true,
+			"source": "unreal_props",
 			"native_height_m": 2.13,
 			"game_scale": {
 				"file": "enemies.json",
@@ -98,32 +98,7 @@
 			],
 			"look": {
 				"file": "enemies.json",
-				"key": "look > default + types > tank ; materials > tank"
-			},
-			"smooth_normals": {"_doc": "glb_smooth_normals.py : normales soudées aux coutures d'UV (plis d'îlots Tripo, contrôle AAA R21) ; angle_deg = arête vive gardée au-delà.", "angle_deg": 60},
-			"relief": {
-				"size": 1024,
-				"soft_px": 256,
-				"base_px": 32,
-				"forms_strength": 1.8,
-				"forms_distance_m": 0.03,
-				"paint_strength": 0.15,
-				"paint_distance_m": 0.01,
-				"grain_scale": 10.0,
-				"grain_strength": 0.05,
-				"grain_distance_m": 0.004,
-				"roughness": 0.72,
-				"roughness_max": 0.95,
-				"cavity_amount": 0.1,
-				"ao_distance_m": 0.05,
-				"ao_samples": 64,
-				"edge_radius_m": 0.012,
-				"edge_from": 0.08,
-				"edge_to": 0.3,
-				"edge_breakup_scale": 6.0,
-				"edge_roughness": 0.42,
-				"edge_metal": 0.0,
-				"normal_samples": 16
+				"key": "look > default + types > tank (reglages/enemies.json) ; modèle, matières et cartes : blender/enemy_trio.py"
 			}
 		},
 		{
@@ -131,7 +106,7 @@
 			"path": "enemies/enm_petard_tripo_rig",
 			"lods": 3,
 			"lod_triangles": [5000, 1800],
-			"dense": true,
+			"source": "unreal_props",
 			"native_height_m": 1.09,
 			"game_scale": {
 				"file": "enemies.json",
@@ -149,31 +124,7 @@
 			],
 			"look": {
 				"file": "enemies.json",
-				"key": "look > default + types > petard"
-			},
-			"relief": {
-				"size": 1024,
-				"soft_px": 256,
-				"base_px": 32,
-				"forms_strength": 1.0,
-				"forms_distance_m": 0.03,
-				"paint_strength": 0.15,
-				"paint_distance_m": 0.01,
-				"grain_scale": 10.0,
-				"grain_strength": 0.05,
-				"grain_distance_m": 0.004,
-				"roughness": 0.72,
-				"roughness_max": 0.95,
-				"cavity_amount": 0.1,
-				"ao_distance_m": 0.05,
-				"ao_samples": 64,
-				"edge_radius_m": 0.012,
-				"edge_from": 0.08,
-				"edge_to": 0.3,
-				"edge_breakup_scale": 6.0,
-				"edge_roughness": 0.42,
-				"edge_metal": 0.0,
-				"normal_samples": 16
+				"key": "look > default + types > petard (reglages/enemies.json) ; modèle, matières et cartes : blender/enemy_trio.py"
 			}
 		},
 		{
@@ -181,7 +132,7 @@
 			"path": "enemies/enm_tireur_tripo_rig",
 			"lods": 3,
 			"lod_triangles": [5000, 1800],
-			"dense": true,
+			"source": "unreal_props",
 			"native_height_m": 1.7,
 			"game_scale": {
 				"file": "enemies.json",
@@ -199,32 +150,7 @@
 			],
 			"look": {
 				"file": "enemies.json",
-				"key": "look > default + types > tireur"
-			},
-			"smooth_normals": {"_doc": "glb_smooth_normals.py : normales soudées aux coutures d'UV (plis d'îlots Tripo, contrôle AAA R21) ; angle_deg = arête vive gardée au-delà.", "angle_deg": 60},
-			"relief": {
-				"size": 1024,
-				"soft_px": 256,
-				"base_px": 32,
-				"forms_strength": 1.8,
-				"forms_distance_m": 0.03,
-				"paint_strength": 0.15,
-				"paint_distance_m": 0.01,
-				"grain_scale": 10.0,
-				"grain_strength": 0.05,
-				"grain_distance_m": 0.004,
-				"roughness": 0.72,
-				"roughness_max": 0.95,
-				"cavity_amount": 0.1,
-				"ao_distance_m": 0.05,
-				"ao_samples": 64,
-				"edge_radius_m": 0.012,
-				"edge_from": 0.08,
-				"edge_to": 0.3,
-				"edge_breakup_scale": 6.0,
-				"edge_roughness": 0.42,
-				"edge_metal": 0.0,
-				"normal_samples": 16
+				"key": "look > default + types > tireur (reglages/enemies.json) ; modèle, matières et cartes : blender/enemy_trio.py"
 			}
 		},
 		{

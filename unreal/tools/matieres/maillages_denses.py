@@ -1,4 +1,4 @@
-"""Ennemis Tripo à 16-18 000 triangles, tirés de leur modèle d'origine (V12). Fabrication au cloud, une fois.
+"""Faucheur et Fissureur à 16-17 000 triangles, tirés de leur modèle d'origine (V12). Fabrication au cloud, une fois.
 
 Le jeu Godot garde ses modèles à 6 000 triangles. Le modèle d'origine (28 à 39 000) a la même carte de couleur et les mêmes
 UV : on le ramène dans le repère du modèle articulé, on le réduit sans toucher aux coutures d'UV (meshoptimizer), et chaque
@@ -25,9 +25,8 @@ import glb_np  # noqa: E402
 ROOT = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
 OUT = os.path.normpath(os.path.join(HERE, "..", "dense"))
 RIG = os.path.join(ROOT, "assets", "models", "enemies", "enm_{}_tripo_rig.glb")
-SOURCES = {"faucheur": "faucheur_tripo_brut.glb", "fissureur": "lava monster (Fissureur) brut.glb",
-           "petard": "petard_tripo_brut.glb", "tank": "tank_tripo_brut.glb", "tireur": "tireur_tripo_brut.glb"}
-TARGET = {"faucheur": 17000, "fissureur": 16000, "petard": 15000, "tank": 18000, "tireur": 18000}
+SOURCES = {"faucheur": "faucheur_tripo_brut.glb", "fissureur": "lava monster (Fissureur) brut.glb"}   # Tank, Tireur, Pétard : blender/enemy_trio.py
+TARGET = {"faucheur": 17000, "fissureur": 16000}
 
 ERROR = {"faucheur": 0.006}   # lambeaux de tissu : la réduction ne doit pas les raccourcir
 
@@ -88,10 +87,10 @@ def samples(mesh, count=250000):
     return p, n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9), f[pick], bary
 
 
-# Pièce rigide dont des morceaux suivaient l'os voisin (ferrures du bouclier du Tank, laissées en l'air quand il le lève)
-SOLID = {"tank": ("shield", 0.60)}   # os, et abscisse (m, pose de repos) au-delà de laquelle tout est bouclier
+# Pièce rigide dont des morceaux suivaient l'os voisin
+SOLID = {}   # {id: (os, abscisse en m au repos au-delà de laquelle tout suit cet os)} ; servait au bouclier du Tank d'avant enemy_trio.py
 
-RIGID = ("petard",)   # automate en pièces : un os par triangle
+RIGID = ()   # automates en pièces : un os par triangle
 
 
 def joint_index(name, bone):

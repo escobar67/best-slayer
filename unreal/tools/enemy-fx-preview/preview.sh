@@ -20,10 +20,10 @@ BS_ENEMIES="$BS_OUT/reglages/enemies.json" bash "$BS_HERE/modules/ennemis.fixtur
 bash "$BS_HERE/modules/bestiaire.fixture.sh"
 MODELS="$BS_REPO/assets/models/enemies"
 pose() { python3 "$HERE/pose_dump.py" "$1" "$2" "$3" "$BS_OUT/corps/$4.tri"; }
-pose "$MODELS/enm_tank_tripo_rig.glb" attack_windup 0.6 tank
 pose "$MODELS/enm_fissureur_tripo_rig.glb" attack_windup 0.6 fissureur
 pose "$MODELS/enm_faucheur_tripo_rig.glb" idle 0.3 faucheur
 PROPS="$HERE/../props"
+pose "$PROPS/enm_tank_tripo_rig.glb" attack_windup 0.6 tank
 pose "$PROPS/enm_arpenteur.glb" attack_windup 0.8 arpenteur
 pose "$PROPS/enm_bourdon.glb" overload_windup 0.9 bourdon
 pose "$PROPS/enm_glaneur.glb" dump_windup 0.9 glaneur

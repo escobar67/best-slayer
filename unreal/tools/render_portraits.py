@@ -23,9 +23,9 @@ SIZE = (640, 760)
 # identifiant : (modèle, clip, part du clip, angle autour de lui en degrés, saturation de presentation)
 SHOTS = {
     "faucheur": (FOES / "enm_faucheur_tripo_rig.glb", "attack_windup", 0.45, -24, 0.55),
-    "tireur": (FOES / "enm_tireur_tripo_rig.glb", "attack_windup", 1.0, 38, 0.65),
-    "tank": (FOES / "enm_tank_tripo_rig.glb", "idle", 0.3, 12, 0.6),
-    "petard": (FOES / "enm_petard_tripo_rig.glb", "attack_windup", 0.6, 28, 0.7),
+    "tireur": (OWN / "enm_tireur_tripo_rig.glb", "attack_windup", 1.0, 38, 0.9),
+    "tank": (OWN / "enm_tank_tripo_rig.glb", "idle", 0.3, 12, 0.9),
+    "petard": (OWN / "enm_petard_tripo_rig.glb", "attack_windup", 0.6, 28, 0.95),
     "fissureur": (FOES / "enm_fissureur_tripo_rig.glb", "attack_windup", 0.8, 30, 0.8),
     "soigneur": (BUILT / "enm_soigneur_jeu.glb", "attack_windup", 1.0, 30, 0.7),
     "volant": (BUILT / "enm_volant_jeu.glb", "attack_windup", 0.7, 34, 0.7),
