@@ -969,8 +969,6 @@ def main():
     c.sample_clamp_indirect = 3.0
     c.use_light_tree = True
     sc.render.resolution_x, sc.render.resolution_y = w, h
-    if w <= 960:   # petite image : des cartes de 1024 suffisent, et la foule tient en mémoire
-        sc.render.use_simplify, c.texture_limit_render = True, "1024"
     sc.render.use_persistent_data = True
     if hasattr(sc.render.image_settings, "media_type"):   # Blender 5
         sc.render.image_settings.media_type = "MULTI_LAYER_IMAGE"

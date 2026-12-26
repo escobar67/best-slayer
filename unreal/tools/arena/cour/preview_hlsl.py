@@ -447,8 +447,6 @@ c = scene.cycles
 c.max_bounces, c.pixel_filter_type, c.filter_width = 3, "BOX", 0.01
 c.sample_clamp_indirect = 4
 scene.render.resolution_x, scene.render.resolution_y = W, H
-if W <= 960:   # petite image : des cartes de 1024 suffisent, et la foule tient en mémoire
-    scene.render.use_simplify, c.texture_limit_render = True, "1024"
 scene.view_settings.view_transform = "Raw"
 view_layer.use_pass_position = view_layer.use_pass_normal = True
 image_settings = scene.render.image_settings
