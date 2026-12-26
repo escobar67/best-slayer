@@ -64,7 +64,7 @@ LOOK.update({
     "s_acide": dict(base=(.420, .610, .090), base2=(.270, .410, .070), rough=.22, metal=0, dessous=((.190, .220, .080), .6, 0), eclat=.18, rouille=0, arete=.2, coule=((.62, .82, .16), .8), grain="emaille", relief=.0040),
     "s_croute": dict(base=(.520, .580, .210), base2=(.330, .380, .130), rough=.34, metal=0, dessous=((.70, .72, .42), .7, 0), eclat=.12, rouille=0, arete=.5, coule=((.20, .23, .08), .3), grain="coule_fonte", relief=.0030),
     # Pétard
-    "p_orange": dict(base=(.770, .290, .075), base2=(.620, .195, .055), rough=.27, metal=0, dessous=((.230, .165, .140), .72, .45), eclat=.23, rouille=.50, arete=.8, coule=((.22, .10, .06), .55), grain="emaille", relief=.0036),
+    "p_orange": dict(base=(.815, .450, .098), base2=(.665, .345, .076), rough=.27, metal=0, dessous=((.230, .165, .140), .72, .45), eclat=.23, rouille=.50, arete=.8, coule=((.22, .10, .06), .55), grain="emaille", relief=.0036),
     "p_fer": dict(base=(.390, .320, .285), base2=(.265, .215, .195), rough=.52, metal=.68, dessous=((.70, .64, .58), .36, 1.0), eclat=.06, rouille=.55, arete=.95, coule=((.40, .20, .10), .45), grain="martele", relief=.0030),
     "p_cuivre": dict(base=(.560, .395, .235), base2=(.400, .265, .160), rough=.42, metal=.85, dessous=((.88, .68, .42), .28, 1.0), eclat=.02, rouille=0, arete=1.0, coule=((.20, .13, .09), .4), grain="martele", relief=.0018),
     "p_meche": dict(base=(.640, .530, .360), base2=(.480, .370, .240), rough=.95, metal=0, dessous=((.74, .64, .46), .95, 0), eclat=.12, rouille=0, arete=.4, coule=((.28, .20, .13), .4), grain="corde", relief=.0020),
@@ -1072,11 +1072,11 @@ def build_petard():
         loft(B, [(x, .092, .050), (x, .055, .066), (x, .000, .072), (x * 1.02, -.055, .058), (x * 1.04, -.120, .052), (x * 1.05, -.178, .040), (x * 1.05, -.196, .030)],
              [(.030, .026), (.056, .050), (.060, .056), (.063, .044), (.074, .046), (.054, .032), (.018, .012)], kind, bone, sides=18, power=2.4, res=3, up=(0, 0, 1))
         turned([(.095, .050), (.118, .047), (.128, .051), (.133, .046)], 18, kind, bone, B, at=(x, .022, 0), thick=.006)
-        loft(B, [(x, .098, .013), (x, .040, .013), (x * 1.02, -.040, .013), (x * 1.04, -.125, .013), (x * 1.05, -.206, .014)], [(.040, .013), (.064, .013), (.066, .013), (.082, .013), (.030, .012)], "suie", bone, sides=20, power=3, res=3, up=(0, 0, 1))
+        loft(B, [(x, .098, .013), (x, .040, .013), (x * 1.02, -.040, .013), (x * 1.04, -.125, .021), (x * 1.05, -.192, .044)], [(.040, .013), (.064, .013), (.066, .013), (.082, .013), (.030, .012)], "suie", bone, sides=20, power=3, res=3, up=(0, 0, 1))
         for y in (.075, .035, -.05, -.09, -.13, -.17):   # crampons
             w = .062 if y > 0 else .080 if y > -.15 else .056
             for f in (-1, 1):
-                box(B, (.018, .020, .020), (x * 1.02 + (w - .004) * f, y, .012), "suie", bone, bevel=.003)
+                box(B, (.018, .020, .020), (x * 1.02 + (w - .004) * f, y, .012 + max(0, -y - .08) * .30), "suie", bone, bevel=.003)
         if s > 0:   # l'un est une botte de cuir ferrée au bout
             sph_plate(B, (x * 1.05, -.135, .020), (.079, .070, .066), (-185, 5), (0, 78), .006, "t_acier", bone, nu=14, nv=6)
             for y, z, w in ((-.020, .108, .054), (-.052, .100, .058)):
