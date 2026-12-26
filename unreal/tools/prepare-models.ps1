@@ -3,9 +3,9 @@
 #   export_fantassin_glb.gd ou le godot_script du modèle (export_roster_glb.gd), avec leur fichier .clips.json.
 # - Les autres : textures WebP du jeu Godot → PNG/JPEG embarqués (glb_webp_to_png.py).
 # - Tous : pose de liaison ramenée à la pose de repos (glb_rest_pose.py).
-# - Tank, Pétard, Tireur, Faucheur, Fissureur (clé « dense ») : maillage de 15 à 22 000 triangles posé (glb_dense_mesh.py).
-# - Tank, Pétard, Tireur (bloc « relief ») : normales et rugosité cuites ajoutées (glb_add_relief.py), détails chauds du
-#   Tank (relief\tank_warm.png) ; Fissureur : détails chauds seuls (relief\fissureur_warm.png) ; Tank et Tireur (bloc « smooth_normals ») : normales soudées (glb_smooth_normals.py).
+# - Tank, Tireur, Pétard refaits pour Unreal : pris tels quels dans unreal\tools\props (enemy_trio.py, contrôle check_trio.py).
+# - Faucheur, Fissureur (clé « dense ») : maillage de 15 à 22 000 triangles posé (glb_dense_mesh.py).
+# - Fissureur : détails chauds ajoutés (glb_add_relief.py, relief\fissureur_warm.png).
 # - Héros à cape, robe ou voile (BestSlayer\Data\etoffes.json) : os d'étoffe et poids ajoutés (glb_cloth.py), contrôlés.
 # Usage : powershell -ExecutionPolicy Bypass -File unreal\tools\prepare-models.ps1 [-KeepGodotExport]
 # -KeepGodotExport : garde un GLB « godot_export » déjà présent dans SourceArt (copié d'un autre poste) au lieu de le refaire.

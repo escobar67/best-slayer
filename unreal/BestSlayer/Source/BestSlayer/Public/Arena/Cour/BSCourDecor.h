@@ -64,7 +64,7 @@ struct BESTSLAYER_API FBSCourBlock
 };
 
 /** Gallery : lueur froide sans reflet au fond des galeries, la nuit. */
-enum class EBSCourLight : uint8 { Candle, Brazier, Focal, Door, Gallery };
+enum class EBSCourLight : uint8 { Candle, Brazier, Focal, Door, Gallery, LastStar };
 
 /** Lumière locale (position en cm). Couleur, énergie, portée : FBSCourLook. */
 struct FBSCourLight

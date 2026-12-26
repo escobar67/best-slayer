@@ -46,7 +46,7 @@ def models():
 
 
 def game_glb(model):
-    return os.path.join(ROOT, "assets", "models", *model["path"].split("/")) + ".glb"
+    return glb_materials.repo_glb(model)
 
 
 def prepared_view(model):
@@ -63,6 +63,15 @@ def check_surfaces():
     for mid in ("tireur", "petard", "tank"):
         model = ms[mid]
         game = glb_materials.read_materials(game_glb(model))[0]
+        if not model.get("relief"):   # refait pour Unreal (blender/enemy_trio.py) : ses cartes cuites font foi, rien par-dessus
+            for mat in glb_materials.read_materials(game_glb(model)):
+                got = material_look.surface_scalars({"materials": mats.get(mid, {})}, mat)
+                if mat["name"].endswith("_lueur"):
+                    check("Emissive" in mat["textures"], "{} : la lueur a son image d'émission".format(mid))
+                    continue
+                check({"BaseColor", "Normal", "MetallicRoughness"} <= set(mat["textures"]) and got["baked"] and got["RoughnessFactor"] == 1.0
+                      and got["Grime"] == 0.0, "{} : couleur, normale, rugosité et métal cuits, posés tels quels".format(mid))
+            continue
         got = material_look.surface_scalars({"materials": mats.get(mid, {})}, prepared_view(model), model["relief"], game["scalars"])
         pbr = mats.get(mid, {})
         want_rough = pbr.get("roughness", max(game["scalars"]["roughnessfactor"], material_look.ROUGHNESS_MIN))
@@ -250,11 +259,13 @@ def check_saturation():
 
 def check_warm(tmp):
     ms = models()
+    with open(os.path.join(TOOLS, "..", "BestSlayer", "Data", "reglages", "enemies.json"), encoding="utf-8") as f:
+        own = json.load(f).get("materials", {})
     mats = data("enemies.json").get("materials", {})
     for mid, model in ms.items():
         cfg = (mats.get(mid) or {}).get("warm_glow")
-        if not cfg:
-            continue
+        if not cfg or (model.get("source") == "unreal_props" and mid in own and own[mid].get("warm_glow", 0) is None):
+            continue   # éteint dans reglages/enemies.json : le modèle refait a sa propre lueur
         path = os.path.join(TOOLS, "relief", mid + "_warm.png")
         check(os.path.exists(path), "{} : relief/{}_warm.png présent".format(mid, mid))
         if not os.path.exists(path):

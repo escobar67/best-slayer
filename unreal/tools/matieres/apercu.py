@@ -292,9 +292,10 @@ def shader_source(near, look, on, keep="matiere", state=None):
 # --- Modèles -------------------------------------------------------------------------------------------------------------
 
 def model_glb(model_id, exports):
-    path = next(m["path"] for m in data("unreal", "tools", "models.json")["models"] if m["id"] == model_id)
+    entry = next(m for m in data("unreal", "tools", "models.json")["models"] if m["id"] == model_id)
+    path = entry["path"]
     for p in ([os.path.join(exports, model_id + ".glb"), os.path.join(exports, os.path.basename(path) + ".glb")] if exports else []) + \
-            [os.path.join(REPO, "assets", "models", *path.split("/")) + ".glb"]:
+            [regards.glb_materials.repo_glb(entry)]:
         if os.path.exists(p):
             return p
     raise SystemExit("GLB introuvable : " + model_id)
@@ -389,6 +390,8 @@ def freeze(arm):
 def dress(mat, model_id, path, on, high):
     """Remplace la matière importée par la copie du maître ; renvoie une fonction (actif) qui rebranche le calcul."""
     look = regards.look(model_id, mat.name.split(".")[0], path)
+    entries = regards.glb_materials.read_materials(path)
+    lueur = next((m for m in entries if m["name"] == mat.name.split(".")[0]), entries[0])["vectors"]["emissivefactor"]   # le maître multiplie l'image par ce facteur
     tree = mat.node_tree
     bsdf = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED")
 
@@ -484,8 +487,8 @@ def dress(mat, model_id, path, on, high):
             link(out, s.inputs[pin])
         if e:
             glow = tree.nodes.new("ShaderNodeVectorMath")
-            glow.operation = "SCALE"
-            glow.inputs["Scale"].default_value = strength * look["glow"]
+            glow.operation = "MULTIPLY"
+            glow.inputs[1].default_value = [c * strength * look["glow"] for c in lueur]
             link(e.outputs[0], glow.inputs[0])
             link(glow.outputs[0], s.inputs["Lueur"])
         for out, pin in (("Couleur", "Base Color"), ("Rugosite", "Roughness"), ("Metal", "Metallic"), ("Normale", "Normal"), ("Emission", "Emission Color"),

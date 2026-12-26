@@ -427,9 +427,7 @@ def main():
                 errors.append("{} : export Godot en échec ({})".format(mid, script))
                 continue
         else:
-            glb = os.path.join(REPO, "assets", "models", model["path"] + ".glb")
-            if model.get("source") == "unreal_props":   # event_props.py : GLB propres à Unreal
-                glb = os.path.join(TOOLS, "props", os.path.basename(model["path"]) + ".glb")
+            glb = glb_materials.repo_glb(model)
             if not os.path.exists(glb):
                 errors.append("{} : {} introuvable".format(mid, glb))
                 continue

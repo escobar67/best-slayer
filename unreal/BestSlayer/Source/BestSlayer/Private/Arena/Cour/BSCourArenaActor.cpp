@@ -44,6 +44,9 @@ namespace BSCourActorImpl
 	const FBSRadomeRgb CourFillNight = {0.80f, 0.83f, 0.90f};
 	const FBSRadomeRgb CourFillDay = {1.f, 0.87f, 0.70f};
 	constexpr float CourGalleryRangeCm = 1000.f;
+	/** Dernière lampe du registre des astres : blanc de lune éteinte, ni feu ni foudre. */
+	const FBSRadomeRgb CourLastStarColor = {0.80f, 0.87f, 0.94f};
+	constexpr float CourLastStarRangeCm = 2200.f;
 
 	FLinearColor CourLinear(const FBSRadomeRgb& C)
 	{
@@ -533,6 +536,17 @@ void ABSCourArenaActor::BuildLighting(const FBSCourDecor& Source, bool bPaintedS
 			Cd = Calib.DoorSpillCd;
 			Range = CourForgeRangeCm;
 			Tint = CourForgeColor;
+			break;
+		case EBSCourLight::LastStar:
+			if (L.bDay)
+			{
+				continue;
+			}
+			Name = TEXT("DerniereLampe");
+			Cd = Calib.LastStarCd;
+			Range = CourLastStarRangeCm;
+			Tint = CourLastStarColor;
+			Specular = 0.f;
 			break;
 		case EBSCourLight::Gallery:
 			Name = TEXT("LueurGalerie");

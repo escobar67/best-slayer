@@ -33,6 +33,7 @@ import etirement  # noqa: E402
 import faux_moteur  # noqa: E402
 import glb_dense_mesh  # noqa: E402
 import glb_np  # noqa: E402
+import glb_materials  # noqa: E402
 import matiere_regles  # noqa: E402
 import material_look  # noqa: E402
 
@@ -70,7 +71,7 @@ def models():
 
 
 def game_glb(model):
-    path = os.path.join(ROOT, "assets", "models", *model["path"].split("/")) + ".glb"
+    path = glb_materials.repo_glb(model)
     return path if os.path.exists(path) else None
 
 
@@ -168,7 +169,7 @@ def check_images(data):
         inside = np.asarray(Image.open(matiere_regles.masque(mid)).resize(px.shape[1::-1], Image.NEAREST))[..., :3].max(2) > 240
         share = {"relief": (np.abs(px[inside][:, :2]).max(1) > 12).mean(), "nuance": (np.abs(px[inside][:, 2]) > 12).mean(), "coulures": (px[inside][:, 3] < -40).mean(),
                  "nu": (px[inside][:, 3] > 40).mean()}
-        check(px.shape == (2048, 2048, 4) and share["relief"] > 0.025 and 0.15 < share["nuance"] < 0.75 and share["nu"] < 0.08,
+        check(px.shape == (4096, 4096, 4) and share["relief"] > 0.025 and 0.15 < share["nuance"] < 0.75 and share["nu"] < 0.08,
               "{} : pièces posées, {}".format(mid, ", ".join("{} {:.0%}".format(k, v) for k, v in share.items())))
     for mid, own in data["modeles"].items():
         path = matiere_regles.masque(mid)

@@ -408,7 +408,7 @@ float chip = 0.9 * (height - 0.5) - 0.25 * joint + 0.7 * (rd.fbm(float3(G.x * 0.
 float plage = smoothstep(0.2, 0.8, 0.6 * sweep_a + 0.4 * sweep_b + chip);
 float drain = rd.fbm(float3(G.x * 0.10 + G.z * 0.07, 5.0, G.z * 0.55 - G.x * 0.38));   // coulées de pluie en biais
 // la teinte porte l'écart, pas la valeur : une plage sombre se lirait comme une ombre portée et cacherait celle des combattants
-float3 aged = lerp(float3(0.83, 0.90, 0.86), float3(1.18, 1.09, 0.95), plage);
+float3 aged = lerp(float3(0.78, 0.89, 0.90), float3(1.24, 1.09, 0.86), plage);
 col *= lerp(float3(1.0, 1.0, 1.0), aged * lerp(0.90, 1.05, smoothstep(0.38, 0.56, drain + 0.25 * chip)), Vary);
 col = lerp(col, DUST_C * Tint * (0.75 + 0.5 * m_mid), Vary * 0.5 * smoothstep(0.5, 1.0, plage) * smoothstep(0.35, 0.75, sweep_b + chip) * (1.0 - 0.5 * joint));
 // le sol raconte : la méridienne de l'observatoire, son huit gravé jour après jour (l'analemme), arrêté le soir où l'étoile est morte.
@@ -433,7 +433,10 @@ float brass = smoothstep(0.02, -0.02, brass_d) * eaten * calm * (1.0 - 0.7 * joi
 float groove = smoothstep(0.075, 0.03, abs(brass_d - 0.02)) * calm;
 // bandeau de dalles claires sous le huit : le motif se lit de loin par la pierre, le laiton n'est que son fil
 float field = smoothstep(1.35, 1.15, loop) * calm * smoothstep(0.25, 0.6, 0.5 * m_big + 0.5 * m_mid + 0.12);
-col *= 1.0 + 0.42 * field;
+col *= lerp(float3(1.42, 1.42, 1.42), float3(1.66, 1.46, 1.14), Vary * field) * field + 1.0 - field;   // de jour, le bandeau est un marbre ocre que le soleil révèle
+// de jour, poussière de fer soufflée des forges : elle dort dans les joints et au pied des murs, jamais au centre
+float iron = Vary * smoothstep(7.0, 16.0, r) * smoothstep(0.42, 0.66, 0.55 * sweep_b + 0.45 * rd.fbm(float3(G.x * 0.31, 13.0, G.z * 0.31)));
+col = lerp(col, col * float3(1.15, 0.95, 0.76), iron * lerp(0.35, 0.9, joint));
 // le soir de l'étoile : la dernière décade est brûlée, une plage de suie en éventail vers l'astrolabe
 float2 last = G.xz - float2(5.8, -10.4);
 float2 star = float2(last.x * 0.94 + last.y * 0.34, last.x * 0.34 - last.y * 0.94);   // en travers, vers l'astrolabe
@@ -993,11 +996,11 @@ def build_materials(arena, waves, grade, render):
         def make(name, parent, scalars=None, vectors=None, keep_sat=True):
             make_instance("{}_{}".format(place, name), parent, dict(sat, **(scalars or {})) if keep_sat else scalars, vectors)
 
-        make("Sol", floor, {"Value": st["stone_value"] * (1.0 if lit else 0.48), "Wet": look["floor_wet"], "WetRough": 0.22 if lit else 0.4, "Patch": 0.25 if lit else 0.35, "Vary": 0.0 if lit else 1.0}, {"Tint": look["floor_tint"]})
+        make("Sol", floor, {"Value": st["stone_value"] * (1.0 if lit else 0.45), "Wet": look["floor_wet"], "WetRough": 0.22 if lit else 0.4, "Patch": 0.25 if lit else 0.35, "Vary": 0.0 if lit else 1.0}, {"Tint": look["floor_tint"] if lit else "#C9CBD2"})   # la teinte de Godot tire sur le mauve : un gris de plus
         pale, mid = look["stone_pale_tint"], look["stone_mid_tint"]
         edge = 1.7 if lit else 0.2
         if not lit:   # les teintes de Godot tirent sur le mauve
-            pale, mid = "#A8A6A5", "#8A8889"
+            pale, mid = "#90867A", "#6E675E"   # calcaire au soleil
         make("Pale", stone, {"Edge": edge, "Inside": inside}, {"Tint": pale})
         make("Milieu", stone, {"Dust": 0.1, "Edge": edge, "Inside": inside}, {"Tint": mid})
         make("Sombre", stone, {"Moss": 0.05}, {"Tint": (0.42, 0.41, 0.43) if lit else (0.58, 0.59, 0.6)})

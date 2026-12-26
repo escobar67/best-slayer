@@ -17,6 +17,7 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.dirname(HERE)]
+import glb_materials  # noqa: E402
 import glb_np  # noqa: E402
 import matiere_regles  # noqa: E402
 
@@ -28,8 +29,8 @@ SLOTS = ("A", "B", "C")
 
 def model_file(model_id, folder):
     with open(os.path.join(HERE, "..", "models.json"), encoding="utf-8") as f:
-        path = next(m["path"] for m in json.load(f)["models"] if m["id"] == model_id)
-    repo = os.path.join(ROOT, "assets", "models", *path.split("/")) + ".glb"
+        model = next(m for m in json.load(f)["models"] if m["id"] == model_id)
+    path, repo = model["path"], glb_materials.repo_glb(model)
     if os.path.exists(repo):
         return repo
     return next(p for p in (os.path.join(folder, model_id + ".glb"), os.path.join(folder, path.split("/")[-1] + ".glb")) if os.path.exists(p))
@@ -95,8 +96,7 @@ def convexity(points, normals, mesh, radius):
 
 
 def bake(model_id, rules, folder):
-    from scipy.ndimage import distance_transform_edt, gaussian_filter      # ici seulement : le contrôle se passe de scipy
-    from scipy.spatial import cKDTree
+    from scipy.spatial import cKDTree      # ici seulement : le contrôle se passe de scipy
 
     path = model_file(model_id, folder)
     gltf, binary = glb_np.load(path)
@@ -116,6 +116,10 @@ def bake(model_id, rules, folder):
     lead = mesh["os"][np.arange(len(mesh["p"])), mesh["poids"].argmax(1)]
     bone = lead[corners[np.arange(len(p)), w.argmax(1)]]
     classes = list(SLOTS) + ["lueur"]
+    if "genres" in rules:      # modèle de blender/enemy_trio.py : la fabrique sait déjà quelle matière porte chaque point
+        kind = np.asarray(Image.open(os.path.join(HERE, "genres", model_id + ".png")).convert("L").resize((SIZE, SIZE), Image.NEAREST))[inside]
+        winner = np.eye(5)[np.minimum(kind, 4)][:, [1, 2, 3, 4]]
+        return finish(model_id, mesh, p, n, winner, inside, classes)
     cost = np.full((len(p), 4), 1e6)
     for c, key in enumerate(classes):
         rule = rules.get(key)
@@ -140,6 +144,13 @@ def bake(model_id, rules, folder):
         at = np.stack([p[:, 0], -p[:, 2], p[:, 1]], 1) * 100 * matiere_regles.echelle(model_id)
         low, high = np.array(f["boite"], float).reshape(3, 2).T
         winner[np.isin(bone, [names.index(b) for b in f["os"]]) & ((at >= low) & (at <= high)).all(1)] = np.eye(4)[classes.index(f["emplacement"])]
+    finish(model_id, mesh, p, n, winner, inside, classes)
+
+
+def finish(model_id, mesh, p, n, winner, inside, classes):
+    """Ajoute arêtes et creux au masque et l'écrit."""
+    from scipy.ndimage import distance_transform_edt, gaussian_filter
+    tall = np.ptp(mesh["p"], axis=0).max()
     edge = 0.6 * convexity(p, n, mesh, 0.010 * tall) + 0.4 * convexity(p, n, mesh, 0.028 * tall)
     spread = max(np.percentile(np.abs(edge), 92), 1e-4)
     out = np.zeros((SIZE, SIZE, 4))

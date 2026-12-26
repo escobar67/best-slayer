@@ -430,7 +430,7 @@ def elite_scale(kind):
 
 def model(kind):
     """GLB du jeu : importé dans le dépôt, fabriqué par nos outils, ou exporté de Godot dans le cache."""
-    for path in (os.path.join(REPO, "assets/models/enemies/enm_{}_tripo_rig.glb"), os.path.join(REPO, "unreal/tools/props/enm_{}.glb"), os.path.expanduser("~/.cache/best-slayer/enm_{}_jeu.glb")):
+    for path in (os.path.join(REPO, "unreal/tools/props/enm_{}_tripo_rig.glb"), os.path.join(REPO, "assets/models/enemies/enm_{}_tripo_rig.glb"), os.path.join(REPO, "unreal/tools/props/enm_{}.glb"), os.path.expanduser("~/.cache/best-slayer/enm_{}_jeu.glb")):
         if os.path.exists(path.format(kind)):
             return path.format(kind)
     raise SystemExit("{} absent : godot --headless --path . -s unreal/tools/export_enemy_shapes_glb.gd -- {} ~/.cache/best-slayer/enm_{}_jeu.glb".format(kind, kind, kind))

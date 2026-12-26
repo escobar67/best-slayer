@@ -568,6 +568,9 @@ BS_TEST(FBSRadomeCalibrationTest, "BestSlayer.Arena.Radome.RenderCalibration")
 	BS_NEAR("soleil", C.SunLuxPerEnergy, J.NumberOr(TEXT("sun_lux_per_energy"), -1.f), 1e-6);
 	BS_NEAR("densité de la poussière", C.DustAmountScale, J.NumberOr(TEXT("dust_amount_scale"), -1.f), 1e-6);
 	BS_NEAR("projecteurs", C.AccentCdPerEnergy, J.NumberOr(TEXT("accent_cd_per_energy"), -1.f), 1e-6);
+	BS_NEAR("appoint froid", C.ColdFillLux, J.NumberOr(TEXT("cold_fill_lux"), -1.f), 1e-6);
+	BS_TRUE("ombres froides : ciel et appoint tirent au bleu", C.SkyLightTint.B > C.SkyLightTint.R && C.ColdFillTint.B > C.ColdFillTint.R);
+	BS_TRUE("le soleil du crépuscule domine l'appoint", C.ColdFillLux < 0.5f * C.SunLuxPerEnergy * BSRadomeLogicTest::Real().Layout.Look.SunEnergy);
 	const FBSRadomeCalibration Default = FBSRadomeCalibration::Parse(FBSFlatJson());
 	BS_NEAR("défaut gardé sans fichier", Default.SunLuxPerEnergy, FBSRadomeCalibration().SunLuxPerEnergy, 1e-6);
 	BS_PASS;
