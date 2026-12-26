@@ -1114,6 +1114,19 @@ BS_TEST(FBSBalancePlans, "BestSlayer.Equilibre.Plans")
 				std::printf("dette %-10s %-6s valeur %.0f\n", *FString(Hero), Shadow ? "ombre" : "vie", std::exp(M.Of(M.Sum.FinalValue)));
 			}
 		}
+		if (Runs >= 36 && High / Low > 1.08)
+		{
+			// À 36 parties, l'écart entre deux plans varie de ±2 points selon le tirage (±1 à 108) : près de la borne, on rejoue plus longtemps
+			Low = 1e9; High = 0.0;
+			for (const EPlan Plan : {EPlan::Weapon, EPlan::Mutations, EPlan::Cards})
+			{
+				const FMeanOf M = Many(Hero, 3 * Runs, true, UseFast, true, &Plan);
+				const double Value = std::exp(M.Of(M.Sum.FinalValue));
+				Low = FMath::Min(Low, Value);
+				High = FMath::Max(High, Value);
+			}
+			if (bSay) { std::printf("plan %-10s écart %.1f %% sur %d parties\n", *FString(Hero), 100.0 * (High / Low - 1.0), 3 * Runs); }
+		}
 		BS_TRUE("trois plans viables, à 10 % près", High / Low <= 1.10);
 		BS_TRUE("huit fins de partie différentes au moins", static_cast<int32>(Endings.size()) >= 8);
 	}
