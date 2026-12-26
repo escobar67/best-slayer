@@ -153,6 +153,8 @@ namespace BSBrokenGround
 	/** Pierre du lieu dessinée par les annonces de cette image (ABSVfxWorld la pose avant de les appeler). */
 	BESTSLAYER_API void UseStone(const FBSGroundStone& InStone);
 	BESTSLAYER_API const FBSGroundStone& Stone();
+	/** Part de teinte de la dalle Id, 0 à 1,2 : BareShare d'entre elles restent de pierre nue, sinon la zone fait un ruban uni. */
+	BESTSLAYER_API float PaintOf(int32 Id, float BareShare);
 	/** Effets réduits (photosensible) : posé une fois par image, il vaut pour toutes les annonces et toutes les ondes. */
 	BESTSLAYER_API void UseCalm(bool bOn);
 	BESTSLAYER_API bool IsCalm();

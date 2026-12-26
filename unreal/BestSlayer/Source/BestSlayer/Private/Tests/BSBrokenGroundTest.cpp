@@ -407,5 +407,9 @@ BS_TEST(FBSGroundDayTest, "BestSlayer.Sol.Jour.SeulesLesDallesLeveesPrennentLaTe
 	BS_TRUE("de nuit le dessus reste de pierre", RedOf(0.f) < 1.6f);
 	BS_TRUE("de jour il prend la teinte", RedOf(0.62f) > 2.5f);
 	BSBrokenGround::UseStone(Was);
+	// Une zone garde assez de pierre nue pour ne jamais faire un ruban uni, et assez de teinte pour se lire
+	int32 Bare = 0;
+	for (int32 Id = 0; Id < 1000; ++Id) { Bare += BSBrokenGround::PaintOf(Id, 0.5f) < 0.3f ? 1 : 0; }
+	BS_TRUE("une dalle sur deux reste nue", Bare > 420 && Bare < 580);
 	BS_PASS;
 }

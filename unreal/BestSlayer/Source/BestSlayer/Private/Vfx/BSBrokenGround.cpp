@@ -457,6 +457,12 @@ float BSBrokenGround::RiseAt(const FBSGroundShape& Shape, EBSGroundOrder Order, 
 
 void BSBrokenGround::UseStone(const FBSGroundStone& InStone) { BSBrokenGroundDetail::Current = InStone; }
 const FBSGroundStone& BSBrokenGround::Stone() { return BSBrokenGroundDetail::Current; }
+
+float BSBrokenGround::PaintOf(int32 Id, float BareShare)
+{
+	const float Luck = BSVfxMath::Hash(Id, 68);
+	return Luck < BareShare ? 0.05f + 0.15f * Luck / FMath::Max(BareShare, 0.01f) : FMath::Lerp(0.45f, 1.2f, (Luck - BareShare) / FMath::Max(1.f - BareShare, 0.01f));
+}
 void BSBrokenGround::UseCalm(bool bOn) { BSBrokenGroundDetail::bAllCalm = bOn; }
 bool BSBrokenGround::IsCalm() { return BSBrokenGroundDetail::bAllCalm; }
 void BSBrokenGround::UseCrowd(FBSGroundCrowd* InCrowd) { BSBrokenGroundDetail::Crowd = InCrowd; }
@@ -580,16 +586,17 @@ void BSBrokenGround::Slab(const FPiece& Piece, const double* FloorZ, const FVect
 		const int32 J = (I + 1) % Num;
 		const double Open = FMath::Max(High[I] - FloorZ[I], High[J] - FloorZ[J]);
 		if (Open < 3.0) { continue; }
+		const float Burn = Heat * FMath::Lerp(0.3f, 1.f, Hash(Id, 90 + I)); // chaque tranche brûle à sa façon : jamais un mur de lumière uni
 		if (Lod >= 2)
 		{
 			// Dalle simple : une seule tranche jusqu'au sol, la même silhouette vue de loin
 			const FVector2D Heart = Piece.Heart(), Mid(0.5 * (Rim[I].X + Rim[J].X), 0.5 * (Rim[I].Y + Rim[J].Y));
 			if (Eye && Dot2(FVector2D(Mid.X - Heart.X, Mid.Y - Heart.Y), FVector2D(Eye->X - Mid.X, Eye->Y - Mid.Y)) < 0.0) { continue; }
-			R.Wall(Up3(Rim[I], High[I]), Up3(Rim[J], High[J]), Up3(Rim[J], FloorZ[J]), Up3(Rim[I], FloorZ[I]), Heated(Crust, 0.f), Heated(Hot, 0.9f * Heat));
+			R.Wall(Up3(Rim[I], High[I]), Up3(Rim[J], High[J]), Up3(Rim[J], FloorZ[J]), Up3(Rim[I], FloorZ[I]), Heated(Crust, 0.f), Heated(Hot, 0.9f * Burn));
 			continue;
 		}
 		// Tranche : croûte froide en haut, incandescente en bas ; dessous, la lumière sort du sol
-		R.Wall(Up3(Rim[I], High[I]), Up3(Rim[J], High[J]), Up3(Rim[J], Low[J]), Up3(Rim[I], Low[I]), Heated(Crust, 0.f), Heated(Hot, 0.8f * Heat));
+		R.Wall(Up3(Rim[I], High[I]), Up3(Rim[J], High[J]), Up3(Rim[J], Low[J]), Up3(Rim[I], Low[I]), Heated(Crust, 0.f), Heated(Hot, 0.8f * Burn));
 		if (Low[I] > FloorZ[I] + 1.5 || Low[J] > FloorZ[J] + 1.5)
 		{
 			const FVector2D H = Piece.Heart();
@@ -693,9 +700,10 @@ void BSBrokenGround::Build(const FBSGroundShape& Shape, const FBSGroundLook& InL
 			const float Shake = Look.bCalm ? 0.f : Now * 1.6f * FMath::Sin(Look.TimeS * 47.f + 6.f * Luck);
 			const float Jump = Blast * FMath::Lerp(8.f, 34.f, Hash(Piece.Id, 63)) * FMath::Sin(PI * FMath::Min(Look.Release * 2.2f + 0.15f, 1.f));
 			// Une dalle à peine tiède à côté d'une dalle ardente : le bord ne fait jamais une ligne de lumière continue
-			const float Warm = FMath::Lerp(0.55f, 1.f, Hash(Piece.Id, 67));
-			const float Heat = Warm * Look.Share * Out * (0.34f + 0.3f * K * Turn + 0.36f * Now + 0.4f * Blast) * (Look.bCalm || !Look.bPersistent ? 1.f : 0.85f + 0.15f * FMath::Sin(Look.TimeS * 2.3f + 9.f * Luck));
-			Slab(Piece, Z, Uphill, FMath::Max(Tall * Lift * Out + Shake + Jump, 2.f), Heat, Look.Color, Tint * FMath::Min(1.f, 0.55f + 0.45f * Look.Share) * FMath::Lerp(0.55f, 1.2f, Hash(Piece.Id, 68)), Lod, Rock, &Camera);
+			const float Warm = FMath::Lerp(bRim ? 0.5f : 0.22f, 1.f, Hash(Piece.Id, 67));
+			const float Paint = PaintOf(Piece.Id, bRim ? 0.34f : 0.55f);
+			const float Heat = Warm * Look.Share * Out * (0.34f + 0.3f * K * Turn + 0.36f * Now + 0.4f * Blast) * (Paint < 0.3f ? 0.55f : 1.f) * (Look.bCalm || !Look.bPersistent ? 1.f : 0.85f + 0.15f * FMath::Sin(Look.TimeS * 2.3f + 9.f * Luck));
+			Slab(Piece, Z, Uphill, FMath::Max(Tall * Lift * Out + Shake + Jump, 2.f), Heat, Look.Color, Tint * FMath::Min(1.f, 0.55f + 0.45f * Look.Share) * Paint, Lod, Rock, &Camera);
 			if (bRim && Lod == 0 && EnergyRef > 0.f)
 			{
 				// Lueur qui sort de la fente, côté dehors

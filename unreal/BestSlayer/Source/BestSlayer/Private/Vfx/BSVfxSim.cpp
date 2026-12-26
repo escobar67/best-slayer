@@ -2003,7 +2003,7 @@ void FBSVfxSim::BuildWave(const FBSVfxWave& W, FBSVfxMesh& Glow) const
 		// Des pans entiers se dressent, entre eux un remous bas ; partout la bande reste levée, puisqu'elle blesse partout
 		const float Luck = Hash(Piece.Id, 82);
 		const float Pile = FMath::Clamp(Lane, 0.f, 1.f);
-		const float Pan = bCalm ? FMath::Lerp(0.35f, 0.6f, Luck) : Luck > 0.8f ? FMath::Lerp(0.8f, 1.45f, Pile) : FMath::Lerp(0.22f, 0.95f, Pile) * FMath::Lerp(0.55f, 1.2f, Luck);
+		const float Pan = bCalm ? FMath::Lerp(0.35f, 0.6f, Luck) : Luck > 0.8f ? FMath::Lerp(0.8f, 1.45f, Pile) : FMath::Lerp(0.22f, 0.95f, Pile) * FMath::Lerp(0.3f, 1.2f, Luck);
 		const float Leap = Across > 0.f ? FMath::Lerp(1.f, 0.72f, Across * Across) : FMath::Lerp(1.f, 0.34f, -Across);
 		const float Rise = FMath::Max(W.CrestCm * W.Look.HeightMult * Power * Pan * Leap, 10.f * Power);
 		const float Turn = (Hash(Piece.Id, 84) - 0.5f) * 130.f;
@@ -2012,7 +2012,9 @@ void FBSVfxSim::BuildWave(const FBSVfxWave& W, FBSVfxMesh& Glow) const
 		for (int32 I = 0; I < Piece.Num; ++I) { Z[I] = W.Center.Z; }
 		// Le front brûle, la traîne refroidit ; les pans bas restent presque froids : pas de trait de feu continu
 		const float Heat = Warm * Power * (Across > 0.f ? 1.f : FMath::Lerp(1.f, 0.35f, -Across)) * FMath::Lerp(0.4f, 1.f, Hash(Piece.Id, 88)) * FMath::Lerp(0.5f, 1.f, FMath::Max(Pile, Luck > 0.8f ? 1.f : 0.f));
-		BSBrokenGround::Slab(Piece, Z, FVector2D(Up.X, Up.Y), Rise, Heat, Hot, Tint * FMath::Lerp(0.6f, 1.2f, Hash(Piece.Id, 89)), Waves.Num() > 4 || Pieces.Num() > 260 ? 1 : 0, Rock);
+		// Une dalle sur deux reste de pierre nue et à peine tiède : le front est un sol qui saute, pas un ruban peint
+		const float Paint = BSBrokenGround::PaintOf(Piece.Id, 0.52f);
+		BSBrokenGround::Slab(Piece, Z, FVector2D(Up.X, Up.Y), Rise, Heat * (Paint < 0.3f ? 0.45f : 1.f), Hot, Tint * Paint, Waves.Num() > 4 || Pieces.Num() > 260 ? 1 : 0, Rock);
 	}
 }
 
