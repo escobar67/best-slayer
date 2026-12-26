@@ -77,6 +77,11 @@ struct BESTSLAYER_API FBSVfxMesh
 	 * forme par un bruit ; V < 0 : forme nette (étincelle). Dust : U, V de 0 à 1 dans la bouffée.
 	 */
 	TArray<FVector2D> UVs;
+	/**
+	 * Pierre brisée dessinée avec cette couche (Vfx/BSBrokenGround.h), posée par ABSVfxWorld sur Glow : opaque, éclairée ;
+	 * A = part incandescente ; UV en mètres, propres à chaque dalle.
+	 */
+	FBSVfxMesh* Stone = nullptr;
 
 	void Reset();
 	void Tri(const FVector& A, const FVector& B, const FVector& C, const FLinearColor& Ca, const FLinearColor& Cb, const FLinearColor& Cc,
@@ -88,6 +93,20 @@ struct BESTSLAYER_API FBSVfxMesh
 	void Pad(int32 Capacity);
 	/** Palier de sommets pour Count : multiple de 3, doublé depuis Floor. Une section n'est recréée qu'au changement de palier. */
 	static int32 Tier(int32 Count, int32 Floor);
+};
+
+/** Taille d'une section dessinée : elle monte aussitôt, et ne redescend qu'après QuietS secondes d'un besoin plus petit. */
+struct BESTSLAYER_API FBSVfxTier
+{
+	static constexpr float QuietS = 4.f;
+	int32 Size = 0;
+	/** Vrai si la section doit être recréée à la nouvelle taille. */
+	bool Fit(int32 Count, int32 Floor, float Dt);
+
+private:
+	/** Plus grand palier demandé depuis le début du calme. */
+	int32 Peak = 0;
+	float Quiet = 0.f;
 };
 
 /**

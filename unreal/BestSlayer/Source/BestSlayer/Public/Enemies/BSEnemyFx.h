@@ -95,11 +95,11 @@ namespace BSEnemyFx
 	BESTSLAYER_API FConeShare ShareCones(const TArray<FConeOmen>& Cones, int32 Self);
 
 	/**
-	 * Zone du coup du Tank : secteur EXACT de rayon ReachCm et de demi-angle HalfDeg, visible en entier dès le début,
-	 * rempli depuis le Tank jusqu'au bord quand Progress va de 0 à 1.
+	 * Zone du coup du Tank : secteur EXACT de rayon ReachCm et de demi-angle HalfDeg, son bord brisé visible
+	 * en entier dès le début ; ses dalles se lèvent du bord vers le cœur quand Progress va de 0 à 1.
 	 */
 	BESTSLAYER_API void SlamCone(FBSVfxMesh& Glow, const FBSFloorPatch& Floor, const FVector& Feet, const FVector& Fwd, float ReachCm, float HalfDeg, float Progress,
-		float TimeS, const FLinearColor& Color, float Ref, const FConeShare& Share = FConeShare());
+		const FView& View, const FLinearColor& Color, const FConeShare& Share = FConeShare());
 
 	/** Couleurs et dalles d'une fissure (enemies.json > types > fissureur, « fissure_look » compris ; cm, degrés). */
 	struct FFissureLook
@@ -171,7 +171,7 @@ namespace BSEnemyFx
 		float TipRadius = 3.f;
 		float StreakRadius = 28.f;
 	};
-	/** Volant : ligne de piqué du corps au point visé, chevrons qui filent vers la cible. K : préparation 0 à 1. */
+	/** Volant : éclats de pierre semés du corps au point visé, qui filent vers la cible. K : préparation 0 à 1. */
 	BESTSLAYER_API void DiveLine(FBSVfxMesh& Glow, const FVector& From, const FVector& Tip, float K, const FView& View, const FLinearColor& Color,
 		const FDiveLook& Look);
 	/** Volant : traînée du départ au corps. Fade : 1 pendant le piqué, puis 0. */
@@ -199,8 +199,8 @@ namespace BSEnemyFx
 	BESTSLAYER_API void DiveLand(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir, const FLinearColor& Color, float Strength = 1.f);
 
 	/**
-	 * Zone d'une deuxième attaque (BSLateAttack.h) : bords EXACTS dès le début, puis un remplissage qui dit le geste. Fauche :
-	 * il balaie. Mèches et rappel : il court vers le corps. Coup d'aile : il en part. None : fente qui s'ouvre (Rémanent).
+	 * Zone d'une deuxième attaque (BSLateAttack.h) : dalles brisées à la limite EXACTE dès le début ; leur ordre de levée dit le geste.
+	 * Fauche : il balaie. Mèches et rappel : il court vers le corps. Coup d'aile : il en part. None : fente qui se ferme sur son axe (Rémanent).
 	 * K : préparation 0 à 1 ; le fil du Soigneur brûle à 1.
 	 */
 	BESTSLAYER_API void AttackZone(FBSVfxMesh& Glow, const FBSAttackZone& Zone, const FBSFloorPatch& Floor, float K, EBSLateKind Kind, const FView& View,
@@ -209,7 +209,7 @@ namespace BSEnemyFx
 	BESTSLAYER_API void ZoneBurst(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const TArray<FBSAttackZone>& Zones, const FBSFloorPatch& Floor, EBSLateKind Kind,
 		const FLinearColor& Color);
 
-	/** Arpenteur : deux fils tendus de son aplomb aux deux bouts de l'entaille ; on sait qui l'ouvre. K : préparation 0 à 1. */
+	/** Arpenteur : deux files d'éclats, de son aplomb aux deux bouts de l'entaille ; on sait qui l'ouvre. K : préparation 0 à 1. */
 	BESTSLAYER_API void CompassThread(FBSVfxMesh& Glow, const FVector& Hand, const FBSAttackZone& Zone, float K, const FView& View, const FLinearColor& Color);
 	/** Glaneur : une plaque morte s'arrache du sol et vole en cloche jusqu'à la hotte. T : 0 à 1. */
 	BESTSLAYER_API void ScrapFlight(FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FVector& From, const FVector& To, float T, const FView& View);

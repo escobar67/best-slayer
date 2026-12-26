@@ -1,65 +1,10 @@
 #include "Vfx/BSAaaZone.h"
 
-namespace BSAaaZoneDetail
-{
-	/** Bruit lent à une dimension, lissé : allume et éteint le rideau par plaques. */
-	float Drift(float X, int32 Seed)
-	{
-		const int32 I = FMath::FloorToInt(X);
-		const float F = X - static_cast<float>(I);
-		return FMath::Lerp(BSVfxMath::Hash(I, Seed), BSVfxMath::Hash(I + 1, Seed), F * F * (3.f - 2.f * F));
-	}
-
-	/** Un pan de rideau entre deux points du pourtour, parcouru sur S cm. */
-	struct FVeil
-	{
-		const FBSAaaZoneMark& Mark;
-		float TimeS;
-		float HeightCm;
-		float Alpha;
-		FBSVfxMesh& Glow;
-
-		float Wander(float S) const { return 2.f + 11.f * Drift(S / 90.f, Mark.Seed + 3); }
-
-		void Side(const FVector& A, const FVector& B, float S0, float S1) const
-		{
-			const float N0 = Drift(S0 / 85.f + TimeS * 0.9f, Mark.Seed + 7), N1 = Drift(S1 / 85.f + TimeS * 0.9f, Mark.Seed + 7);
-			// Le rideau n'existe que par grands pans : entre eux, le bord s'ouvre sur deux à quatre mètres
-			const float K0 = BSVfxMath::SmoothStep(0.46f, 0.74f, N0) * BSVfxMath::SmoothStep(0.44f, 0.6f, Drift(S0 / 270.f, Mark.Seed + 41));
-			const float K1 = BSVfxMath::SmoothStep(0.46f, 0.74f, N1) * BSVfxMath::SmoothStep(0.44f, 0.6f, Drift(S1 / 270.f, Mark.Seed + 41));
-			if (K0 + K1 < 0.02f)
-			{
-				return;
-			}
-			const float H0 = HeightCm * FMath::Lerp(0.35f, 1.f, 0.62f * Drift(S0 / 34.f - TimeS * 2.1f, Mark.Seed + 19) + 0.38f * Drift(S0 / 11.f + TimeS * 3.4f, Mark.Seed + 29)) * (0.3f + 0.7f * K0);
-			const float H1 = HeightCm * FMath::Lerp(0.35f, 1.f, 0.62f * Drift(S1 / 34.f - TimeS * 2.1f, Mark.Seed + 19) + 0.38f * Drift(S1 / 11.f + TimeS * 3.4f, Mark.Seed + 29)) * (0.3f + 0.7f * K1);
-			const FVector2D Sharp(0.0, -1.0);
-			const FLinearColor Foot0 = BSVfxMath::WithAlpha(Mark.Color, Alpha * K0), Foot1 = BSVfxMath::WithAlpha(Mark.Color, Alpha * K1);
-			const FLinearColor Mid0 = BSVfxMath::WithAlpha(Mark.Color, Alpha * K0 * 0.3f), Mid1 = BSVfxMath::WithAlpha(Mark.Color, Alpha * K1 * 0.3f);
-			const FLinearColor Top = BSVfxMath::WithAlpha(Mark.Color, 0.f);
-			const FVector UpA(0, 0, H0), UpB(0, 0, H1);
-			Glow.Quad(A, B, B + UpB * 0.35, A + UpA * 0.35, Foot0, Foot1, Mid1, Mid0, Sharp, Sharp, Sharp, Sharp);
-			Glow.Quad(A + UpA * 0.35, B + UpB * 0.35, B + UpB, A + UpA, Mid0, Mid1, Top, Top, Sharp, Sharp, Sharp, Sharp);
-		}
-
-		/** Out : +1 bord extérieur, -1 bord intérieur d'une couronne. */
-		void Arc(float RadiusCm, float Out) const
-		{
-			const int32 Steps = FMath::Clamp(FMath::RoundToInt(RadiusCm * 0.5f), 32, 200);
-			for (int32 I = 0; I < Steps; ++I)
-			{
-				const float D0 = 360.f * static_cast<float>(I) / static_cast<float>(Steps), D1 = 360.f * static_cast<float>(I + 1) / static_cast<float>(Steps);
-				const float Arc0 = 2.f * PI * RadiusCm * D0 / 360.f, Arc1 = 2.f * PI * RadiusCm * D1 / 360.f;
-				// Le pied ondule hors de la zone seulement : jamais un cercle tracé au compas, jamais en deçà de ce qui frappe
-				const float R0 = RadiusCm + Out * Wander(Arc0), R1 = RadiusCm + Out * Wander(I + 1 == Steps ? 0.f : Arc1);
-				Side(Mark.Center + BSVfxMath::Yaw(Mark.Dir, D0) * R0, Mark.Center + BSVfxMath::Yaw(Mark.Dir, D1) * R1, Arc0, Arc1);
-			}
-		}
-	};
-}
+#include "Vfx/BSVfxDanger.h"
 
 bool FBSAaaZoneMark::Covers(const FVector& Point) const
 {
+	if (Shape == 3) { return Gap(Point) <= 0.f; }
 	const FVector Rel(Point.X - Center.X, Point.Y - Center.Y, 0.0);
 	if (Shape == 1)
 	{
@@ -72,6 +17,7 @@ bool FBSAaaZoneMark::Covers(const FVector& Point) const
 
 float FBSAaaZoneMark::Gap(const FVector& Point) const
 {
+	if (Shape == 3) { return BSAaaZone::GroundShape(*this).Gap(Point); }
 	const FVector Rel(Point.X - Center.X, Point.Y - Center.Y, 0.0);
 	if (Shape == 1)
 	{
@@ -122,40 +68,37 @@ float BSAaaZone::Pulse(float Progress, float TimeS, bool bCalm)
 	return bCalm ? 0.7f * Rise : Rise * (0.5f + 0.5f * FMath::Sin(TimeS * 2.f * PI * PulseHz));
 }
 
-void BSAaaZone::Curtain(const FBSAaaZoneMark& Mark, float TimeS, FBSVfxMesh& Glow, bool bCalm)
+FBSGroundShape BSAaaZone::GroundShape(const FBSAaaZoneMark& Mark)
 {
-	const float Live = Mark.Progress >= 0.999f ? 1.f : 0.f;
-	const float Out = 1.f - BSVfxMath::SmoothStep(0.35f, 1.f, Mark.Release);
-	const float Flash = Mark.Release > 0.f ? Mark.Flash * FMath::Exp(-Mark.Release * 9.f) : 0.f;
-	const float Alpha = (0.05f + 0.07f * Mark.Progress + 0.05f * Live + (Mark.bPersistent ? 0.f : 0.14f * Pulse(Mark.Progress, TimeS, bCalm))) * (1.f + Flash) * Out;
-	if (Alpha < 0.002f)
-	{
-		return;
-	}
-	const BSAaaZoneDetail::FVeil Veil{Mark, TimeS, 95.f * FMath::Lerp(0.35f, 1.f, Mark.Progress) * (1.f - 0.6f * Mark.Release), Alpha, Glow};
-	if (Mark.Shape != 1)
-	{
-		Veil.Arc(Mark.HalfAlong, 1.f);
-		if (Mark.Shape == 2 && Mark.InnerCm > 40.f)
-		{
-			Veil.Arc(Mark.InnerCm, -1.f);
-		}
-		return;
-	}
-	const FVector D = BSVfxMath::Flat(Mark.Dir);
-	const FVector N(-D.Y, D.X, 0.0);
-	for (int32 S = -1; S <= 1; S += 2)
-	{
-		const FVector Aside = N * static_cast<float>(S);
-		const FVector Edge = Mark.Center + Aside * Mark.HalfAcross - D * Mark.HalfAlong;
-		const int32 Steps = FMath::Clamp(FMath::RoundToInt(Mark.HalfAlong * 2.f / 45.f), 2, 90);
-		const float Len = Mark.HalfAlong * 2.f / static_cast<float>(Steps);
-		for (int32 I = 0; I < Steps; ++I)
-		{
-			const float S0 = Len * static_cast<float>(I), S1 = Len * static_cast<float>(I + 1), Shift = S > 0 ? 5000.f : 0.f;
-			Veil.Side(Edge + D * S0 + Aside * Veil.Wander(S0 + Shift), Edge + D * S1 + Aside * Veil.Wander(S1 + Shift), S0 + Shift, S1 + Shift);
-		}
-	}
+	FBSGroundShape S;
+	S.Kind = Mark.Shape == 1 ? FBSGroundShape::EKind::Rect : Mark.Shape == 3 ? FBSGroundShape::EKind::Lane : FBSGroundShape::EKind::Sector;
+	S.Center = Mark.Center;
+	S.Dir = Mark.Dir;
+	S.Along = Mark.HalfAlong;
+	S.Across = Mark.HalfAcross;
+	S.InnerCm = Mark.Shape == 2 ? Mark.InnerCm : 0.f;
+	return S;
+}
+
+void BSAaaZone::KeepSlabs(FBSAaaZoneMark& Mark, const FBSAaaZoneMark* Before)
+{
+	Mark.SideCm = Before && Before->SideCm > 0.f ? Before->SideCm : BSBrokenGround::CellCm(GroundShape(Mark).AreaM2());
+}
+
+void BSAaaZone::Break(const FBSAaaZoneMark& Mark, float TimeS, const BSBrokenGround::FFloor& Floor, const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, bool bCalm)
+{
+	FBSGroundLook L;
+	L.Color = BSVfxDanger::SeenZone(Mark.Color);
+	L.Progress = Mark.Progress;
+	L.SideCm = Mark.SideCm;
+	L.Release = Mark.Release;
+	L.Flash = Mark.Flash;
+	L.TimeS = TimeS;
+	L.bPersistent = Mark.bPersistent;
+	// La matière se lit sur la couleur d'origine : en daltonien, l'acide montré bleu reste une flaque
+	L.bLiquid = Mark.bPersistent && PatternOf(Mark.Color) == 1;
+	L.bCalm = bCalm;
+	BSBrokenGround::Build(GroundShape(Mark), L, Floor, Camera, EnergyRef, Glow);
 }
 
 void BSAaaZone::GrinderBands(const FVector& SafeCenter, float InnerEdgeCm, float MarginCm, const FLinearColor& Color, TArray<FBSAaaZoneMark>& Out)

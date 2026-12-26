@@ -2,6 +2,7 @@
 
 #include "Enemies/BSEnemySpecialBrains.h"
 #include "Enemies/BSLateAttack.h"
+#include "Vfx/BSBrokenGround.h"
 #include "Vfx/BSVfxConfig.h"
 #include "Vfx/BSVfxSim.h"
 
@@ -78,6 +79,33 @@ namespace BSEnemyFxDetail
 		M.Quad(A, B, B + UpAxis * Hb, A + UpAxis * Ha, Ca, Cb, BSVfxMath::WithAlpha(Cb, 0.f), BSVfxMath::WithAlpha(Ca, 0.f),
 			Uv(0.f, Va, Seed), Uv(0.f, Vb, Seed), Uv(1.f, Vb, Seed), Uv(1.f, Va, Seed));
 	}
+
+	/** Les dalles d'un ennemi restent sous le genou : elles ne cachent ni ses jambes ni son geste. */
+	constexpr float OmenHeight = 0.62f;
+	FBSGroundShape GroundOf(const FBSAttackZone& Zone)
+	{
+		FBSGroundShape S;
+		S.Dir = Zone.Dir;
+		if (Zone.Shape == FBSAttackZone::EShape::Arc)
+		{
+			S.Center = Zone.Origin;
+			S.Along = Zone.FarCm;
+			S.InnerCm = Zone.NearCm;
+			S.HalfDeg = Zone.HalfAngleDeg;
+			return S;
+		}
+		S.Kind = Zone.Shape == FBSAttackZone::EShape::Lane ? FBSGroundShape::EKind::Lane : FBSGroundShape::EKind::Rect;
+		S.Center = Zone.Middle();
+		S.Along = 0.5f * (Zone.FarCm - Zone.NearCm);
+		S.Across = Zone.HalfWidthCm;
+		return S;
+	}
+	/** Côté des dalles d'une annonce : un couloir s'allonge avec sa cible, seule sa largeur compte. */
+	float SideOf(const FBSGroundShape& S)
+	{
+		return BSBrokenGround::CellCm(S.Kind == FBSGroundShape::EKind::Sector ? S.AreaM2() : 12.0e-4f * S.Across * S.Across);
+	}
+	BSBrokenGround::FFloor FloorOf(const FBSFloorPatch& Floor) { return [&Floor](const FVector& P) { return Floor.Z(P); }; }
 
 	/** Écart de hauteur au-delà duquel un morceau d'annonce est recoupé, et nombre de coupes en deux. */
 	constexpr float SplitCm = 12.f;
@@ -309,84 +337,22 @@ namespace BSEnemyFx
 		return Share;
 	}
 
-	void SlamCone(FBSVfxMesh& Glow, const FBSFloorPatch& Floor, const FVector& Feet, const FVector& Fwd, float ReachCm, float HalfDeg, float Progress, float TimeS,
-		const FLinearColor& Color, float Ref, const FConeShare& Share)
+	void SlamCone(FBSVfxMesh& Glow, const FBSFloorPatch& Floor, const FVector& Feet, const FVector& Fwd, float ReachCm, float HalfDeg, float Progress, const FView& View,
+		const FLinearColor& Color, const FConeShare& Share)
 	{
-		const float K = FMath::Clamp(Progress, 0.f, 1.f);
-		const float Beat = 0.85f + 0.15f * FMath::Sin(TimeS * (10.f + 16.f * K));
-		auto On = [&](const FVector& Dir, float R) { return Floor.On(Feet + Dir * R, 3.f); };
-		// Le front reste rouge « corps à corps » : à peine réchauffé, jamais pêche ni blanc
-		const FLinearColor Hot = BSVfxMath::Mix(Color, FLinearColor(1.f, 0.35f, 0.12f), 0.06f);
-		constexpr int32 Slices = 14;
-		constexpr int32 Rings = 6;
-		auto Ray = [&](int32 I) { return BSVfxMath::Yaw(Fwd, HalfDeg * (2.f * static_cast<float>(I) / Slices - 1.f)); };
-
-		const float Front = ReachCm * K;
+		FBSGroundShape Zone;
+		Zone.Center = Feet;
+		Zone.Dir = Fwd;
+		Zone.Along = ReachCm;
+		Zone.HalfDeg = HalfDeg;
+		FBSGroundLook Look;
+		Look.Color = Color;
+		Look.Progress = Progress;
+		Look.TimeS = View.TimeS;
+		Look.Height = OmenHeight;
 		// La limite reste lisible même quand un autre coup part avant : elle dit où ne pas être
-		const float Limit = FMath::Lerp(0.5f, 1.f, Share.Front);
-		// Voile : toute la zone d'emblée, à peine ; la part remplie, franche et mouvante. Un seul voile porte les deux
-		const float Veil = 0.045f * FMath::Lerp(0.6f, 1.f, Share.Veil), Full = Veil + (0.16f + 0.16f * K) * Beat * Share.Veil;
-		for (int32 I = 0; I < Slices; ++I)
-		{
-			const FVector D0 = Ray(I), D1 = Ray(I + 1);
-			for (int32 J = 0; J < Rings; ++J)
-			{
-				// U : d'un rayon à l'autre ; V : du Tank vers le bord. Plus dense vers le bord : le pied du Tank reste lisible
-				const float R0 = ReachCm * static_cast<float>(J) / Rings, R1 = ReachCm * static_cast<float>(J + 1) / Rings;
-				auto Tex = [&](float U, float R) { return Between(Uv(0.25f, R / ReachCm, I), Uv(0.25f, R / ReachCm, I + 1), U); };
-				auto Piece = [&](const FVector& A, const FVector& B, const FVector& C, const FVector& D, float U0, float U1, float Ra, float Rb, float Energy)
-				{
-					const FLinearColor Ca = Lit(Color, Energy * (0.35f + 0.65f * Ra / ReachCm), Ref), Cb = Lit(Color, Energy * (0.35f + 0.65f * Rb / ReachCm), Ref);
-					Glow.Quad(A, B, C, D, Ca, Ca, Cb, Cb, Tex(U0, Ra), Tex(U1, Ra), Tex(U1, Rb), Tex(U0, Rb));
-				};
-				Pave([&](float U, float V) { return On(Between(D0, D1, U), FMath::Lerp(R0, R1, V)); }, 0.f, 0.f, 1.f, 1.f,
-					[&](const FVector& A, const FVector& B, const FVector& C, const FVector& D, float U0, float V0, float U1, float V1)
-					{
-						const float Ra = FMath::Lerp(R0, R1, V0), Rb = FMath::Lerp(R0, R1, V1);
-						if (Front > Ra + 0.5f && Front < Rb - 0.5f)
-						{
-							// Le front passe ici : le pan est partagé exactement sous lui
-							const float Cut = (Front - Ra) / (Rb - Ra);
-							const FVector Ad = Between(A, D, Cut), Bc = Between(B, C, Cut);
-							Piece(A, B, Bc, Ad, U0, U1, Ra, Front, Full);
-							Piece(Ad, Bc, C, D, U0, U1, Front, Rb, Veil);
-							return;
-						}
-						Piece(A, B, C, D, U0, U1, Ra, Rb, Front >= Rb - 0.5f ? Full : Veil);
-					});
-			}
-			// Front qui avance : braises debout, plus hautes à l'approche du coup
-			if (Front > 12.f)
-			{
-				const FLinearColor C = Lit(Hot, (0.42f + 0.3f * K) * Beat * Share.Front, Ref);
-				const float V0 = static_cast<float>(I) / Slices, V1 = static_cast<float>(I + 1) / Slices;
-				Trace([&](float T) { return On(Between(D0, D1, T), Front); }, 0.f, 1.f, [&](const FVector& A, const FVector& B, float Ta, float Tb)
-				{
-					Curtain(Glow, A, B, 14.f + 26.f * K, 14.f + 26.f * K, C, C, 3, FMath::Lerp(V0, V1, Ta), FMath::Lerp(V0, V1, Tb));
-					GroundLine(Glow, A, B, 5.f, 5.f, C, C);
-				});
-			}
-			// Limite exacte de la portée
-			const FLinearColor Edge = Lit(Color, (0.45f + 0.3f * K) * Limit, Ref);
-			Trace([&](float T) { return On(Between(D0, D1, T), ReachCm); }, 0.f, 1.f,
-				[&](const FVector& A, const FVector& B, float, float) { GroundLine(Glow, A, B, 3.5f, 3.5f, Edge, Edge); });
-		}
-		for (int32 S = -1; S <= 1; S += 2)
-		{
-			const FVector D = BSVfxMath::Yaw(Fwd, HalfDeg * static_cast<float>(S));
-			constexpr int32 Bits = 6;
-			for (int32 I = 0; I < Bits; ++I)
-			{
-				auto Line = [&](float T) { return Lit(Color, FMath::Lerp(0.25f, 0.6f + 0.25f * K, T) * Limit, Ref); };
-				auto Flame = [&](float T) { return BSVfxMath::Mix(Lit(Color, 0.2f * Limit, Ref), Lit(Hot, (0.4f + 0.25f * K) * Limit, Ref), T); };
-				Trace([&](float T) { return On(D, FMath::Lerp(25.f, ReachCm, T)); }, static_cast<float>(I) / Bits, static_cast<float>(I + 1) / Bits,
-					[&](const FVector& A, const FVector& B, float T0, float T1)
-					{
-						GroundLine(Glow, A, B, FMath::Lerp(2.f, 4.f, T0), FMath::Lerp(2.f, 4.f, T1), Line(T0), Line(T1));
-						Curtain(Glow, A, B, FMath::Lerp(3.f, 16.f + 14.f * K, T0), FMath::Lerp(3.f, 16.f + 14.f * K, T1), Flame(T0), Flame(T1), S + 5, T0, T1);
-					});
-			}
-		}
+		Look.Share = FMath::Lerp(0.45f, 1.f, Share.Front);
+		BSBrokenGround::Build(Zone, Look, FloorOf(Floor), View.Camera, View.Ref, Glow);
 	}
 
 	// --- Fissureur ---------------------------------------------------------------------------------------------------
@@ -502,59 +468,28 @@ namespace BSEnemyFx
 			}
 		}
 
-		// Bords exacts du couloir : deux liserés de braise, plus vifs à l'approche de l'éruption
-		if (Since < 0.f)
+		// Bords exacts du couloir : ses dalles se lèvent pendant l'annonce, puis rougeoient tant que la terre brûle
+		if (Since < 0.f || Fade > 0.f)
 		{
-			const FLinearColor C = Lit(Look.Omen, 0.18f + 0.55f * Warn * Warn, View.Ref);
-			const float High = 5.f + 9.f * Warn;
-			for (int32 I = 0; I < Steps; ++I)
-			{
-				const float T0 = static_cast<float>(I) / static_cast<float>(Steps), T1 = static_cast<float>(I + 1) / static_cast<float>(Steps);
-				for (int32 S = -1; S <= 1; S += 2)
-				{
-					const float X = Zone.HalfWidthCm * static_cast<float>(S);
-					Trace([&](float T) { return At(T, X, 3.f); }, T0, T1, [&](const FVector& A, const FVector& B, float Ta, float Tb)
-					{
-						GroundLine(Glow, A, B, 2.5f, 2.5f, C, C);
-						Curtain(Glow, A, B, High, High, C, C, Seed + S + 2, Ta, Tb);
-					});
-				}
-			}
-			for (int32 I = 0; I < 4; ++I)
-			{
-				const float X0 = Zone.HalfWidthCm * (0.5f * static_cast<float>(I) - 1.f), X1 = X0 + Zone.HalfWidthCm * 0.5f;
-				for (int32 E = 0; E < 2; ++E)
-				{
-					Trace([&](float X) { return At(static_cast<float>(E), X, 3.f); }, X0, X1, [&](const FVector& A, const FVector& B, float, float) { GroundLine(Glow, A, B, 2.f, 2.f, C, C); });
-				}
-			}
-		}
-		else if (Fade > 0.f)
-		{
-			// Le couloir brûle encore : son bord rougeoie, irrégulier comme une terre qui se consume, jamais un trait net
-			auto Rim = [&](int32 I, int32 S) { return Zone.HalfWidthCm * static_cast<float>(S) * (0.9f + 0.1f * BSVfxMath::Hash(Seed * 13 + I, 50 + S)); };
-			for (int32 I = 0; I < Steps; ++I)
-			{
-				const float T0 = static_cast<float>(I) / static_cast<float>(Steps), T1 = static_cast<float>(I + 1) / static_cast<float>(Steps);
-				if (Reach <= T0 * Zone.LengthCm)
-				{
-					continue;
-				}
-				for (int32 S = -1; S <= 1; S += 2)
-				{
-					const float Xa = Rim(I, S), Xb = Rim(I + 1, S);
-					const float Pulse = 0.7f + 0.3f * FMath::Sin(View.TimeS * 7.f + 2.3f * static_cast<float>(I * S + Seed));
-					const FLinearColor C = Lit(Look.Molten, (0.35f + 0.55f * Heat) * Fade * Pulse, View.Ref);
-					Trace([&](float T) { return At(T, FMath::Lerp(Xa, Xb, (T - T0) / (T1 - T0)), 3.f); }, T0, T1, [&](const FVector& A, const FVector& B, float Ta, float Tb)
-					{
-						GroundLine(Glow, A, B, 6.f, 6.f, C, C);
-						Curtain(Glow, A, B, 9.f + 9.f * Heat, 9.f + 9.f * Heat, C, C, Seed + I + S + 2, Ta, Tb);
-					});
-				}
-			}
+			FBSGroundShape Lane;
+			Lane.Kind = FBSGroundShape::EKind::Rect;
+			Lane.Center = Zone.Origin + Zone.Dir * (Zone.LengthCm * 0.5f);
+			Lane.Dir = Zone.Dir;
+			Lane.Along = Zone.LengthCm * 0.5f;
+			Lane.Across = Zone.HalfWidthCm;
+			FBSGroundLook Ground;
+			Ground.Color = Since < 0.f ? Look.Omen : Look.Molten;
+			Ground.Order = EBSGroundOrder::Along;
+			Ground.Progress = Since < 0.f ? Warn : 1.f;
+			Ground.TimeS = View.TimeS;
+			Ground.Height = 0.5f;
+			Ground.Share = Since < 0.f ? 1.f : Fade;
+			Ground.bPersistent = Since >= 0.f;
+			Ground.bEdgeOnly = true; // au milieu, FissureSlabs dresse déjà les siennes
+			BSBrokenGround::Build(Lane, Ground, FloorOf(Floor), View.Camera, View.Ref, Glow);
 		}
 
-		const float Flick = 0.88f + 0.12f * FMath::Sin(View.TimeS * 17.f + static_cast<float>(Seed));
+		const float Flick = BSBrokenGround::IsCalm() ? 0.88f : 0.88f + 0.12f * FMath::Sin(View.TimeS * 17.f + static_cast<float>(Seed));
 		for (int32 I = 0; I < Steps; ++I)
 		{
 			const float T0 = static_cast<float>(I) / static_cast<float>(Steps), T1 = static_cast<float>(I + 1) / static_cast<float>(Steps);
@@ -791,25 +726,21 @@ namespace BSEnemyFx
 		{
 			return;
 		}
+		// Le trajet se lit en éclats de pierre arrachés au sol : ils filent vers la cible, plus serrés et plus chauds à
+		// l'approche du départ. Ni trait, ni flèche.
 		const FVector Dir = Run / Far;
-		const float Pulse = 0.85f + 0.15f * FMath::Sin(View.TimeS * 22.f);
-		const float E = (0.12f + Look.LineAlpha * K) * Pulse;
-		const float Wide = 0.6f + 0.8f * K;
-		Ribbon(Glow, From, Tip, Look.LineRadius * Wide, Look.TipRadius * Wide, View.Camera, Lit(Color, E * 0.5f, View.Ref), Lit(Color, E * 1.6f, View.Ref), 4);
-		Ribbon(Glow, From, Tip, 1.5f, 1.5f + 1.5f * K, View.Camera, Lit(Color, E, View.Ref), Lit(Color, E * 3.f, View.Ref), -1);
-		// Chevrons : la direction et l'urgence se lisent sans regarder le Volant
-		constexpr int32 Marks = 5;
+		FVector U, V;
+		BSVfxMath::Basis(Dir, U, V);
+		const int32 Marks = FMath::Clamp(FMath::RoundToInt(static_cast<float>(Far) / 42.f), 6, 26);
 		for (int32 I = 0; I < Marks; ++I)
 		{
-			const float T = BSVfxMath::Wrap(static_cast<float>(I) / Marks + View.TimeS * (0.5f + 1.3f * K), 1.f);
-			const FVector P = From + Run * T;
-			const FVector Side = FVector::CrossProduct(Dir, View.Camera - P).GetSafeNormal();
-			const float Size = (10.f + 9.f * K) * (1.f - 0.35f * T);
-			const FLinearColor C = Lit(Color, (0.5f + 2.2f * K) * FMath::Sin(T * Pi2 * 0.5f), View.Ref);
-			for (int32 S = -1; S <= 1; S += 2)
-			{
-				Ribbon(Glow, P + Dir * Size, P + Side * (Size * static_cast<float>(S)) - Dir * (Size * 0.4f), 2.6f, 0.8f, View.Camera, C, BSVfxMath::WithAlpha(C, C.A * 0.4f), -1);
-			}
+			const float T = BSVfxMath::Wrap((static_cast<float>(I) + 0.7f * BSVfxMath::Hash(I, 5)) / static_cast<float>(Marks) + View.TimeS * (0.12f + 0.5f * K * K), 1.f);
+			const float Shown = FMath::Min(1.f, 8.f * FMath::Min(T, 1.f - T)) * FMath::Clamp((K * 1.5f + 0.35f - BSVfxMath::Hash(I, 6)) * 4.f, 0.f, 1.f);
+			if (Shown <= 0.02f) { continue; }
+			const float Turn = Pi2 * BSVfxMath::Hash(I, 7), Off = Look.LineRadius * (1.6f - 1.2f * K) * BSVfxMath::Hash(I, 8);
+			const float Size = FMath::Lerp(16.f, 34.f, BSVfxMath::Hash(I, 9)) * (0.75f + 0.45f * K) * Shown;
+			BSBrokenGround::Splinter(Glow, From + Run * T + U * (Off * FMath::Cos(Turn)) + V * (Off * FMath::Sin(Turn)), Dir, Size, Turn + 2.f * View.TimeS,
+				(0.45f + 0.55f * K) * Shown, Color, I);
 		}
 	}
 
@@ -876,8 +807,7 @@ namespace BSEnemyFx
 	}
 
 	/**
-	 * Fil du Soigneur : une suture. Au sol, un laçage serré coud les deux bords exacts de la bande, des deux bouts vers le milieu ;
-	 * à la dernière maille, elle brûle. Au-dessus, le fil lâche des plombs jusqu'au sol : une clôture, pas un lien.
+	 * Fil du Soigneur : une suture. Au sol, les dalles de la bande exacte se soulèvent, puis brûlent. Au-dessus, le fil lâche des plombs jusqu'au sol : une clôture, pas un lien.
 	 */
 	static void WireOmen(FBSVfxMesh& Glow, const FBSAttackZone& Zone, const FBSFloorPatch& Floor, float K, const FView& View, const FLinearColor& Color)
 	{
@@ -885,44 +815,19 @@ namespace BSEnemyFx
 		const float Long = Zone.FarCm - Zone.NearCm;
 		const FLinearColor Hot = BSVfxMath::Mix(Color, FLinearColor(1.f, 0.55f, 0.32f), 0.35f);
 		const auto On = [&](float U, float V, float Lift) { return Floor.On(ZonePoint(Zone, U, V), Lift); };
-		/** 1 quand la couture a atteint V ; Fresh : la maille qui se pose, plus vive. */
+		/** 1 quand la couture a atteint V. */
 		const auto Sewn = [&](float V) { return bLive ? 1.f : FMath::Clamp((K * 1.04f - 2.f * FMath::Min(V, 1.f - V)) * 9.f, 0.f, 1.f); };
-		const auto Fresh = [&](float V) { return bLive ? 0.f : FMath::Clamp(1.f - FMath::Abs(K * 1.04f - 2.f * FMath::Min(V, 1.f - V)) * 6.f, 0.f, 1.f); };
 		const auto Wave = [&](float V) { return bLive ? FMath::Pow(0.5f + 0.5f * FMath::Sin((V * Long / 210.f - View.TimeS * 1.7f) * Pi2), 3.f) : 0.f; };
 
-		// Bords : posés d'emblée, francs
-		const int32 Bits = FMath::Clamp(FMath::RoundToInt(Long / 60.f), 3, 24);
-		const FLinearColor Edge = Lit(Color, bLive ? 1.15f : 0.5f + 0.3f * K, View.Ref), Ember = Lit(Color, bLive ? 0.6f : 0.12f + 0.22f * K, View.Ref);
-		const float High = bLive ? 20.f : 6.f + 8.f * K;
-		for (int32 I = 0; I < Bits; ++I)
-		{
-			for (const float U : {0.f, 1.f})
-			{
-				Trace([&](float T) { return On(U, T, 3.f); }, static_cast<float>(I) / Bits, static_cast<float>(I + 1) / Bits, [&](const FVector& A, const FVector& B, float Ta, float Tb)
-				{
-					GroundLine(Glow, A, B, 4.4f, 4.4f, Edge, Edge);
-					Curtain(Glow, A, B, High, High, Ember, Ember, 2 + static_cast<int32>(U), Ta, Tb);
-				});
-			}
-		}
-		// Laçage : une croix par maille, le brin du dessus plus vif
-		const int32 Loops = FMath::Clamp(FMath::RoundToInt(Long / 62.f), 4, 22);
-		for (int32 I = 0; I < Loops; ++I)
-		{
-			const float V0 = static_cast<float>(I) / Loops, V1 = static_cast<float>(I + 1) / Loops, Mid = 0.5f * (V0 + V1), Shown = Sewn(Mid);
-			if (Shown <= 0.f)
-			{
-				continue;
-			}
-			const float Energy = Shown * (bLive ? 0.75f + 0.9f * Wave(Mid) : 0.42f + 0.25f * K + 0.9f * Fresh(Mid));
-			for (const bool bOver : {false, true})
-			{
-				const float Ua = bOver ? 0.f : 1.f, Ub = 1.f - Ua;
-				const FLinearColor C = Lit(bOver ? Hot : Color, Energy * (bOver ? 1.f : 0.55f), View.Ref);
-				Trace([&](float T) { return On(FMath::Lerp(Ua, Ub, T), FMath::Lerp(V0, V1, T), bOver ? 4.5f : 3.5f); }, 0.f, 1.f,
-					[&](const FVector& A, const FVector& B, float, float) { GroundLine(Glow, A, B, 3.2f, 3.2f, C, C); });
-			}
-		}
+		// La bande qui brûlera : ses dalles se fendent des deux bouts vers le milieu, comme le fil se tend
+		FBSGroundLook Look;
+		Look.Color = Color;
+		Look.Progress = K;
+		Look.TimeS = View.TimeS;
+		Look.Height = OmenHeight;
+		Look.bPersistent = bLive;
+		Look.SideCm = SideOf(GroundOf(Zone));
+		BSBrokenGround::Build(GroundOf(Zone), Look, FloorOf(Floor), View.Camera, View.Ref, Glow);
 		// Le fil : lâche tant qu'il se prépare, raide quand il brûle
 		const auto Hang = [&](float V) { return On(0.5f, V, 104.f - FMath::Sin(V * PI) * (bLive ? 2.f : 30.f * (1.f - K))); };
 		constexpr int32 Steps = 16;
@@ -957,111 +862,18 @@ namespace BSEnemyFx
 			WireOmen(Glow, Zone, Floor, K, View, Color);
 			return;
 		}
-		const bool bArc = Zone.Shape == FBSAttackZone::EShape::Arc;
-		const bool bSweep = Kind == EBSLateKind::LongReap;
-		const bool bInward = Kind == EBSLateKind::FourFuses || Kind == EBSLateKind::Recall;
-		const bool bSlit = Kind == EBSLateKind::None;
-		const float Long = Zone.FarCm - Zone.NearCm;
-		const float Wide = bArc ? FMath::DegreesToRadians(Zone.HalfAngleDeg * 2.f) * Zone.FarCm : Zone.HalfWidthCm * 2.f;
-		const int32 Nu = FMath::Clamp(FMath::RoundToInt(Wide / 45.f), 2, 16), Nv = FMath::Clamp(FMath::RoundToInt(Long / 60.f), 3, 14);
-		const float Beat = 0.85f + 0.15f * FMath::Sin(View.TimeS * (10.f + 16.f * K));
-		const auto On = [&](float U, float V, float Lift = 3.f) { return Floor.On(ZonePoint(Zone, U, V), Lift); };
-		// Chaleur du geste en ce point : une traîne courte derrière le front, puis presque rien (jamais un aplat)
-		const float Tail = FMath::Clamp(150.f / FMath::Max(bSweep || bSlit ? Wide : Long, 1.f), 0.16f, 0.6f);
-		const auto Taken = [&](float U, float V)
-		{
-			const float Way = bSweep ? U : bInward ? 1.f - V : bSlit ? FMath::Abs(2.f * U - 1.f) : V;
-			const float Behind = K * 1.08f - Way;
-			return FMath::Clamp(Behind * 9.f, 0.f, 1.f) * (0.05f + 0.95f * FMath::Square(FMath::Clamp(1.f - Behind / Tail, 0.f, 1.f)));
-		};
-		const auto Veil = [&](float U, float V) { return Lit(Color, 0.012f + (0.15f + 0.13f * K) * Beat * Taken(U, V), View.Ref); };
-		for (int32 I = 0; I < Nu; ++I)
-		{
-			for (int32 J = 0; J < Nv; ++J)
-			{
-				const float U0 = static_cast<float>(I) / Nu, U1 = static_cast<float>(I + 1) / Nu, V0 = static_cast<float>(J) / Nv, V1 = static_cast<float>(J + 1) / Nv;
-				Pave([&](float U, float V) { return On(FMath::Lerp(U0, U1, U), FMath::Lerp(V0, V1, V)); }, 0.f, 0.f, 1.f, 1.f,
-					[&](const FVector& A, const FVector& B, const FVector& C, const FVector& D, float Ua, float Va, float Ub, float Vb)
-					{
-						const float Pu = FMath::Lerp(U0, U1, Ua), Qu = FMath::Lerp(U0, U1, Ub), Pv = FMath::Lerp(V0, V1, Va), Qv = FMath::Lerp(V0, V1, Vb);
-						// Une seule nappe de bruit pour toute la zone : aucun raccord visible d'un carreau à l'autre
-						const auto Tex = [&](float U, float V) { return Uv(0.55f * (2.f * U - 1.f), V, 3); };
-						Glow.Quad(A, B, C, D, Veil(Pu, Pv), Veil(Qu, Pv), Veil(Qu, Qv), Veil(Pu, Qv), Tex(Pu, Pv), Tex(Qu, Pv), Tex(Qu, Qv), Tex(Pu, Qv));
-					});
-			}
-		}
-		// Bords exacts : un trait franc et des braises basses, du premier instant au coup
-		const FLinearColor Edge = Lit(Color, 0.5f + 0.35f * K, View.Ref), Ember = Lit(Color, (0.2f + 0.3f * K) * Beat, View.Ref);
-		const auto Border = [&](const auto& Point, int32 Bits, int32 Seed)
-		{
-			for (int32 I = 0; I < Bits; ++I)
-			{
-				Trace(Point, static_cast<float>(I) / Bits, static_cast<float>(I + 1) / Bits, [&](const FVector& A, const FVector& B, float Ta, float Tb)
-				{
-					GroundLine(Glow, A, B, 3.4f, 3.4f, Edge, Edge);
-					Curtain(Glow, A, B, 8.f + 10.f * K, 8.f + 10.f * K, Ember, Ember, Seed, Ta, Tb);
-				});
-			}
-		};
-		Border([&](float T) { return On(T, 1.f); }, Nu, 1);
-		if (Zone.NearCm > 1.f || !bArc)
-		{
-			Border([&](float T) { return On(T, 0.f); }, Nu, 2);
-		}
-		Border([&](float T) { return On(0.f, T); }, Nv, 4);
-		Border([&](float T) { return On(1.f, T); }, Nv, 5);
-
-		// Le front du geste : ce qui avance dit quand, et d'où, ça tombe
-		if (K > 0.02f && K < 1.f)
-		{
-			const FLinearColor Hot = Lit(BSVfxMath::Mix(Color, FLinearColor(1.f, 0.6f, 0.3f), 0.12f), (0.55f + 0.4f * K) * Beat, View.Ref);
-			const float High = 16.f + 26.f * K;
-			const auto Front = [&](const auto& Point, int32 Bits)
-			{
-				for (int32 I = 0; I < Bits; ++I)
-				{
-					Trace(Point, static_cast<float>(I) / Bits, static_cast<float>(I + 1) / Bits, [&](const FVector& A, const FVector& B, float Ta, float Tb)
-					{
-						Curtain(Glow, A, B, High, High, Hot, Hot, 6, Ta, Tb);
-						GroundLine(Glow, A, B, 4.5f, 4.5f, Hot, Hot);
-					});
-				}
-			};
-			if (bSweep)
-			{
-				Front([&](float T) { return On(K, T); }, Nv);
-			}
-			else if (bSlit)
-			{
-				Front([&](float T) { return On(0.5f - 0.5f * K, T); }, Nv);
-				Front([&](float T) { return On(0.5f + 0.5f * K, T); }, Nv);
-			}
-			else
-			{
-				Front([&](float T) { return On(T, bInward ? 1.f - K : K); }, Nu);
-			}
-		}
-		// Rappel et coup d'aile : des chevrons couchés disent dans quel sens on sera emporté
-		if (Kind == EBSLateKind::Recall || Kind == EBSLateKind::Gust)
-		{
-			const float Sense = bInward ? -1.f : 1.f;
-			const int32 Lanes = bArc ? 3 : 1;
-			for (int32 L = 0; L < Lanes; ++L)
-			{
-				const float Mid = (static_cast<float>(L) + 0.5f) / static_cast<float>(Lanes);
-				for (int32 I = 0; I < 5; ++I)
-				{
-					const float V = BSVfxMath::Wrap(static_cast<float>(I) / 5.f + Sense * View.TimeS * (0.35f + 0.6f * K), 1.f);
-					const float Half = bArc ? 0.1f : 0.3f, Deep = 26.f / FMath::Max(Long, 1.f) * Sense;
-					const FLinearColor C = Lit(Color, (0.35f + 0.85f * K) * FMath::Sin(V * PI), View.Ref);
-					const FVector Tip = On(Mid, FMath::Clamp(V + Deep, 0.f, 1.f), 6.f);
-					for (const float S : {-1.f, 1.f})
-					{
-						GroundLine(Glow, On(Mid + S * Half, FMath::Clamp(V - Deep, 0.f, 1.f), 6.f), Tip, 2.f, 6.f, BSVfxMath::WithAlpha(C, C.A * 0.3f), C);
-					}
-				}
-			}
-		}
+		// Mêmes dalles brisées que les zones des boss, à la taille exacte du coup ; leur ordre de levée dit le geste
+		FBSGroundLook Look;
+		Look.Color = Color;
+		Look.Order = Kind == EBSLateKind::LongReap ? EBSGroundOrder::Sweep
+			: Kind == EBSLateKind::FourFuses || Kind == EBSLateKind::Recall ? EBSGroundOrder::Against
+			: Kind == EBSLateKind::Gust ? EBSGroundOrder::Along
+			: Kind == EBSLateKind::None ? EBSGroundOrder::Closing : EBSGroundOrder::Inward;
+		Look.SideCm = SideOf(GroundOf(Zone));
+		Look.Progress = K;
+		Look.TimeS = View.TimeS;
+		Look.Height = OmenHeight;
+		BSBrokenGround::Build(GroundOf(Zone), Look, FloorOf(Floor), View.Camera, View.Ref, Glow);
 	}
 
 	void ZoneBurst(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const TArray<FBSAttackZone>& Zones, const FBSFloorPatch& Floor, EBSLateKind Kind, const FLinearColor& Color)
@@ -1218,25 +1030,20 @@ namespace BSEnemyFx
 
 	void CompassThread(FBSVfxMesh& Glow, const FVector& Hand, const FBSAttackZone& Zone, float K, const FView& View, const FLinearColor& Color)
 	{
-		const FVector Lift = UpAxis * 6.0;
+		// Deux files d'éclats relient sa main aux bouts de l'entaille : on sait qui l'ouvre, sans fil ni graduation
+		const FVector Lift = UpAxis * 10.0;
 		const FVector Ends[] = {ZonePoint(Zone, 0.5f, 0.f) + Lift, ZonePoint(Zone, 0.5f, 1.f) + Lift};
-		const FLinearColor Line = Lit(Color, 0.3f + 0.35f * K, View.Ref), Faint = BSVfxMath::WithAlpha(Line, Line.A * 0.25f);
-		for (const FVector& End : Ends)
+		for (int32 E = 0; E < 2; ++E)
 		{
-			Ribbon(Glow, Hand, End, 0.8f, 1.8f, View.Camera, Faint, Line, -1);
-		}
-		// Une graduation court sur le tracé, d'un bout à l'autre : il mesure, puis il coupe
-		const FVector Across(-Zone.Dir.Y, Zone.Dir.X, 0.0);
-		const int32 Ticks = FMath::Clamp(FMath::RoundToInt((Zone.FarCm - Zone.NearCm) / 50.f), 3, 26);
-		for (int32 I = 0; I <= Ticks; ++I)
-		{
-			const float V = static_cast<float>(I) / static_cast<float>(Ticks), On = FMath::Clamp((K * 1.6f - V) * 8.f, 0.f, 1.f);
-			if (On > 0.f)
+			const FVector Run = Ends[E] - Hand;
+			const double Far = Run.Size();
+			if (Far < 10.0) { continue; }
+			const int32 Bits = FMath::Clamp(FMath::RoundToInt(static_cast<float>(Far) / 38.f), 3, 14);
+			for (int32 I = 0; I < Bits; ++I)
 			{
-				const FVector P = ZonePoint(Zone, 0.5f, V) + Lift;
-				const double Half = static_cast<double>(Zone.HalfWidthCm) * (I % 4 == 0 ? 0.55 : 0.28);
-				const FLinearColor C = Lit(Color, (0.45f + 0.4f * K) * On, View.Ref);
-				GroundLine(Glow, P - Across * Half, P + Across * Half, 1.6f, 1.6f, C, C);
+				const float T = BSVfxMath::Wrap((static_cast<float>(I) + 0.5f * BSVfxMath::Hash(I, 11 + E)) / static_cast<float>(Bits) + 0.35f * View.TimeS, 1.f);
+				const float Shown = FMath::Min(1.f, 6.f * FMath::Min(T, 1.f - T)) * (0.55f + 0.45f * K);
+				BSBrokenGround::Splinter(Glow, Hand + Run * T, Run / Far, FMath::Lerp(9.f, 19.f, BSVfxMath::Hash(I, 13 + E)) * Shown, View.TimeS + static_cast<float>(I), 0.5f + 0.5f * K, Color, I + 40 * E);
 			}
 		}
 	}
@@ -1425,7 +1232,7 @@ namespace BSEnemyFx
 			{
 				continue;
 			}
-			const float Beat = bOpen ? 0.35f + 0.35f * FMath::Sin(View.TimeS * 18.f) : 0.f;
+			const float Beat = !bOpen ? 0.f : BSBrokenGround::IsCalm() ? 0.35f : 0.35f + 0.35f * FMath::Sin(View.TimeS * 18.f);
 			const float Energy = bGone ? FMath::Max(1.6f * Kick, Beat) : 0.42f + 0.25f * Kick;
 			const FLinearColor Low = Lit(Steel, Energy * 0.35f, View.Ref), High = Lit(Steel, Energy, View.Ref);
 			const FVector In0 = Between(A0, C, 0.22f), In1 = Between(A1, C, 0.22f), Out1 = Between(B1, C, 0.22f), Out0 = Between(B0, C, 0.22f);

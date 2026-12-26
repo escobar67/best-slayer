@@ -37,7 +37,7 @@ struct BESTSLAYER_API FBSDemainFxFrame
 };
 
 /**
- * Effets tenus de Demain-9 (portée de `demain_fx.gd > step_aaa`, `hero_moves.gd > charge`) : traîne argentée du dash,
+ * Effets tenus de Demain-9 (portée de `demain_fx.gd > step_aaa`, `hero_moves.gd > charge`) : traîne nacrée du dash,
  * lance de temps qui suit la ruée, charge qui monte, temps restant de l'ancre. Sans moteur : ABSVfxWorld le nourrit.
  * Réglages : `demain_9.json > vfx > aaa` et `vfx.json > demain_9`.
  */

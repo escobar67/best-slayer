@@ -235,7 +235,7 @@ BS_TEST(FBSAaaGrinderTest, "BestSlayer.Aaa.Zones.BroyeursExacts")
 	BS_PASS;
 }
 
-BS_TEST(FBSAaaZoneTest, "BestSlayer.Aaa.Zones.RideauEtBattement")
+BS_TEST(FBSAaaZoneTest, "BestSlayer.Aaa.Zones.DallesEtBattement")
 {
 	BS_NEAR("Pas de battement au début", BSAaaZone::Pulse(0.5f, 1.f), 0.f, 0.0001f);
 	float Late = 0.f, Early = 0.f;
@@ -264,21 +264,15 @@ BS_TEST(FBSAaaZoneTest, "BestSlayer.Aaa.Zones.RideauEtBattement")
 		M.InnerCm = 250.f;
 		M.Progress = 0.6f;
 		M.Seed = 5;
-		FBSVfxMesh Glow;
-		BSAaaZone::Curtain(M, 1.3f, Glow);
-		BS_TRUE("Rideau sain", Glow.Vertices.Num() > 0 && Sane(Glow));
-		float Lit = 0.f, All = 0.f;
-		for (int32 I = 0; I < Glow.Vertices.Num(); ++I)
-		{
-			const FVector& V = Glow.Vertices[I];
-			BS_TRUE("Jamais hors de la zone de plus de 30 cm", FMath::Sqrt(V.X * V.X + V.Y * V.Y) <= (Shape == 1 ? FMath::Sqrt(400.f * 400.f + 150.f * 150.f) : 400.f) + 30.f);
-			BS_TRUE("Jamais en deçà de la limite qui frappe", !M.Covers(V));
-			if (V.Z < 0.5) { Lit += Glow.Colors[I].A > 0.01f ? 1.f : 0.f; All += 1.f; }
-		}
-		BS_TRUE("Pied interrompu : pas un trait continu", All > 0.f && Lit / All < 0.97f);
+		FBSVfxMesh Glow, Rock;
+		Glow.Stone = &Rock;
+		BSAaaZone::Break(M, 1.3f, nullptr, FVector(-600, 0, 300), 4.f, Glow);
+		BS_TRUE("Dalles saines", Rock.Vertices.Num() > 0 && Sane(Glow) && Sane(Rock));
+		const float Over = BSBrokenGround::OverOf(BSAaaZone::GroundShape(M));
+		for (const FVector& V : Rock.Vertices) { BS_TRUE("Jamais hors de la zone de plus d'un éclat", M.Gap(V) <= Over + 0.1f); }
 		M.Release = 1.f;
 		FBSVfxMesh Off;
-		BSAaaZone::Curtain(M, 1.3f, Off);
+		BSAaaZone::Break(M, 1.3f, nullptr, FVector(-600, 0, 300), 4.f, Off);
 		BS_EQ("Consumée : plus rien", Off.Vertices.Num(), 0);
 	}
 	BS_PASS;
@@ -561,6 +555,68 @@ BS_TEST(FBSAaaEliteDeathTest, "BestSlayer.Aaa.MortElite")
 	};
 	const float Plain = Spread(1.f), Elite = Spread(D.Feedback.NumberOr(TEXT("death_burst.elite_mult"), 0.f));
 	BS_TRUE("Une Élite éclate au moins 1,5 fois plus loin", Plain > 50.f && Elite > Plain * 1.5f);
+	BS_PASS;
+}
+
+BS_TEST(FBSAaaRemainsTest, "BestSlayer.Aaa.RestesPropresACorps")
+{
+	using BSAaaRecipes::EWeight;
+	FAll D;
+	const FLinearColor Hero(0.f, 0.8f, 0.7f);
+	const FVector X(1, 0, 0);
+	const TCHAR* const Ids[] = {TEXT("faucheur"), TEXT("petard"), TEXT("tireur"), TEXT("tank"), TEXT("fissureur"), TEXT("soigneur"), TEXT("volant"), TEXT("arpenteur"), TEXT("bourdon"), TEXT("glaneur"),
+		TEXT("contremaitre"), TEXT("grand_recycleur"), TEXT("astrarique"), TEXT("mere_crachat")};
+	TArray<FString> Seen;
+	for (const TCHAR* const Id : Ids)
+	{
+		const FBSVfxRemains* Of = D.Vfx.RemainsOf(Id);
+		BS_TRUE("chaque ennemi et chaque boss a ses restes", Of != nullptr && Of->Pieces.Num() >= 2);
+		FString Mark;
+		for (const FBSVfxPieceLook& P : Of->Pieces)
+		{
+			Mark += FString::FromInt(static_cast<int32>(P.Shape)) + TEXT(":") + FString::FromInt(P.Count) + TEXT(" ");
+			BS_FALSE("aucun morceau au rouge du danger", P.Color.R > 0.12f && P.Color.R > 3.f * FMath::Max(P.Color.G, P.Color.B));
+			BS_TRUE("une taille qui se voit", P.Size0 >= 5.f && P.Size1 > P.Size0);
+		}
+		BS_FALSE("deux ennemis ne laissent pas la même chose", Seen.Contains(Mark));
+		Seen.Add(Mark);
+		FBSVfxSim Sim;
+		Sim.Budget = D.Vfx.Budget;
+		BSAaaRecipes::Death(Sim, D.Vfx, BSAaaRecipes::MatterOf(Id), FVector(0, 0, 95), 1.9f, Hero, 1, X, 1.f, Of);
+		BS_TRUE("la mort jette ses morceaux", Sim.CountPieces() >= 8);
+		Sim.Step(0.1f);
+		FBSVfxMesh Glow, Dust, Solid;
+		Sim.Build(FVector(-600, 0, 300), Glow, Dust, Solid);
+		BS_TRUE("et on les voit", Solid.Triangles.Num() > 60);
+		for (int32 I = 0; I < 30; ++I) { Sim.Step(0.1f); }
+		BS_EQ("rien ne reste au sol", Sim.CountPieces(), 0);
+	}
+	BS_TRUE("ennemi inconnu : débris de sa matière", D.Vfx.RemainsOf(TEXT("inconnu")) == nullptr);
+	// Trente corps balayés trois fois de suite, puis dix morts : la foule reste sous le plafond
+	FBSVfxSim Crowd;
+	Crowd.Budget = D.Vfx.Budget;
+	int32 First = 0;
+	for (int32 Beat = 0; Beat < 3; ++Beat)
+	{
+		for (int32 I = 0; I < 30; ++I)
+		{
+			const TCHAR* const Id = Ids[I % 10];
+			BSAaaRecipes::Struck(Crowd, D.Vfx, BSAaaRecipes::MatterOf(Id), EWeight::Light, FVector(100.0 * (I / 6), 100.0 * (I % 6), 110), X, Hero, Beat * 30 + I, false, D.Vfx.RemainsOf(Id));
+		}
+		First = Beat == 0 ? Crowd.CountPieces() : First;
+		Crowd.Step(0.3f);
+	}
+	BS_TRUE("le coup léger jette un ou deux morceaux par corps", First >= 25 && First <= 75);
+	for (int32 I = 0; I < 10; ++I) { BSAaaRecipes::Death(Crowd, D.Vfx, BSAaaRecipes::MatterOf(Ids[I]), FVector(100.0 * I, 0, 95), 1.9f, Hero, 200 + I, X, 1.f, D.Vfx.RemainsOf(Ids[I])); }
+	BS_TRUE("jamais plus que le plafond", Crowd.CountPieces() <= FBSVfxSim::PiecesMax);
+	// Demain-9 : trois reflets, aucun turquoise ni violet de la Faille
+	BS_TRUE("reflets lus", D.Vfx.DemainSilk.Num() >= 3);
+	for (int32 I = 0; I < D.Vfx.DemainSilk.Num(); ++I)
+	{
+		const FLinearColor C = D.Vfx.DemainAt(I).Body;
+		BS_TRUE("nacre : le rouge et le bleu portent, jamais le turquoise", C.R > C.G && C.R > 0.4f);
+		BS_FALSE("ni gris ni blanc", C.R - C.G < 0.15f);
+	}
 	BS_PASS;
 }
 

@@ -43,6 +43,28 @@ struct BESTSLAYER_API FBSVfxEmit
 	float DelayS = 0.f;
 };
 
+/** Forme d'un morceau d'ennemi : on reconnaît le corps à ce qui en tombe. Block : la pierre taillée des autres débris. */
+enum class EBSVfxPiece : uint8 { Block, Bone, Cloth, Plate, Glass, Ring, Rod, Stud };
+
+/** Une sorte de morceaux (vfx.json > remains > <ennemi> > <forme>). */
+struct BESTSLAYER_API FBSVfxPieceLook
+{
+	EBSVfxPiece Shape = EBSVfxPiece::Block;
+	FLinearColor Color = FLinearColor(0.2f, 0.2f, 0.2f);
+	/** Morceaux d'une mort ordinaire. */
+	int32 Count = 4;
+	float Size0 = 8.f, Size1 = 16.f;
+};
+
+/** Ce dont un ennemi est fait. */
+struct BESTSLAYER_API FBSVfxRemains
+{
+	FString Id;
+	TArray<FBSVfxPieceLook> Pieces;
+	/** Ce qui coule ou s'échappe de lui : sang noir, vapeur, encre ; jamais une couleur de danger. */
+	FLinearColor Spill = FLinearColor(0.05f, 0.044f, 0.05f);
+};
+
 /** Langue de flamme en volume : base au sol, elle jaillit, culmine et se déchire. */
 struct BESTSLAYER_API FBSVfxTongue
 {
@@ -246,7 +268,7 @@ struct BESTSLAYER_API FBSVfxSignature
 	FString Sound;
 };
 
-/** Onde de choc d'un boss : vague de dalles soulevées dont la largeur est EXACTEMENT la bande qui touche. */
+/** Onde de choc d'un boss : les dalles du sol sautent là où la bande qui touche passe (BSBrokenGround), à sa largeur EXACTE. */
 struct BESTSLAYER_API FBSVfxWave
 {
 	int32 Id = 0;
@@ -265,11 +287,14 @@ struct BESTSLAYER_API FBSVfxWave
 	float Retired = -1.f;
 	float DebrisDebt = 0.f, DustDebt = 0.f, SparkDebt = 0.f;
 	int32 Emitted = 0;
-	/** Place de l'œil au départ : chaque dalle garde le même détail du début à la fin. */
-	FVector Eye = FVector::ZeroVector;
-	bool bEye = false;
 	/** Densité au départ de l'onde : un effet lointain qui suit ne la change pas. */
 	float Density = 1.f;
+
+	/** Côté de ses dalles (cm), choisi au départ (FBSVfxSim::StartWave) : il ne change jamais en route. */
+	float SideCm = 60.f;
+
+	/** Débord d'une dalle entière hors de la bande : au plus quelques centièmes de seconde de course, et sans lui le front serait un cercle. */
+	static constexpr float SlabOverCm = 44.f;
 
 	float Radius() const;
 	/** Opacité et hauteur : naissance en 4 % de la course, retombée en FadeOutS. */
@@ -465,8 +490,13 @@ public:
 	float FloorZ = -1.0e6f;
 
 	void Burst(const FBSVfxBurst& Preset, const FBSVfxEmit& Emit, const FVector& At, const FVector& Dir, const FLinearColor& Color);
+	/** Morceaux d'un ennemi. Share : part du nombre d'une mort ; Way : sens du coup ; SpreadCm : hauteur d'où ils partent. Plafonné (PiecesMax) : une foule ne remplit pas le sol. */
+	void Shed(const FBSVfxRemains& From, const FVector& At, const FVector& Way, float Share, float SpreadCm, float SpeedM);
+	static constexpr int32 PiecesMax = 150;
+	/** Morceaux d'ennemis encore visibles. */
+	int32 CountPieces() const;
 	/** Éclats de temps : ils jaillissent en 0,07 s, se figent HangS, puis se rétractent. */
-	void TimeShards(const FVector& At, int32 Count, float SpeedM, float HangS, const FLinearColor& Color);
+	void TimeShards(const FVector& At, int32 Count, float SpeedM, float HangS, const FLinearColor& Color, const TArray<FLinearColor>* Hues = nullptr);
 	void Add(const FBSVfxTongue& T);
 	void Add(const FBSVfxBlade& B);
 	void Add(const FBSVfxSpear& S);
@@ -623,6 +653,7 @@ private:
 		/** Bloc né loin de l'œil : allégé. */
 		bool bFar = false;
 		EBSVfxPart Kind = EBSVfxPart::Spark;
+		EBSVfxPiece Piece = EBSVfxPiece::Block;
 		FVector Pos = FVector::ZeroVector;
 		FVector Vel = FVector::ZeroVector;
 		float Age = 0.f, Life = 1.f, Size = 5.f, Gravity = 0.f, Damp = 0.f, Grow0 = 1.f, Grow1 = 1.f, Alpha = 1.f, Floor = -1.0e6f;
@@ -641,6 +672,7 @@ private:
 	void AddParticle(const FParticle& P);
 	float Alpha(float Energy, float Fade) const;
 
+	void BuildPiece(const FParticle& P, float SizeCm, const FVector& X, const FVector& Y, const FVector& Axis, const FLinearColor& Color, FBSVfxMesh& Solid) const;
 	void BuildParticles(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust, FBSVfxMesh& Solid) const;
 	void BuildTongue(const FBSVfxTongue& T, const FVector& Camera, FBSVfxMesh& Glow) const;
 	void BuildBlade(const FBSVfxBlade& B, bool bHeld, const FVector& Camera, FBSVfxMesh& Glow) const;
@@ -648,7 +680,7 @@ private:
 	void BuildSpike(const FBSVfxSpike& S, FBSVfxMesh& Glow, FBSVfxMesh& Solid) const;
 	/** Nappe d'une coulée (zone en couloir avec FlowS) : fond sombre et fonte vive. */
 	void BuildMelt(const FBSVfxZone& Z, FBSVfxMesh& Glow, FBSVfxMesh& Solid) const;
-	void BuildWave(const FBSVfxWave& W, FBSVfxMesh& Glow, FBSVfxMesh& Solid) const;
+	void BuildWave(const FBSVfxWave& W, FBSVfxMesh& Glow) const;
 	void BuildTrail(const FBSVfxTrail& T, const FVector& Camera, FBSVfxMesh& Glow) const;
 	void BuildWisp(const FBSVfxWisp& W, const FVector& Camera, FBSVfxMesh& Glow) const;
 	void BuildPips(const FBSVfxPips& P, const FVector& Camera, FBSVfxMesh& Glow) const;

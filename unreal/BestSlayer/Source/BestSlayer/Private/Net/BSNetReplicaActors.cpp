@@ -70,6 +70,7 @@ namespace BSNetReplicaImpl
 	/** Le corps d'un ennemi passe d'une phase à l'autre : ce que son acteur joue sur ce passage. */
 	template <typename TFoe>
 	void OnStep(TFoe&, EBSEnemyPhase, EBSEnemyPhase) {}
+	void OnStep(ABSNetFaucheur& Foe, EBSEnemyPhase Before, EBSEnemyPhase After) { Foe.EnterPhase(Before, After); }
 	void OnStep(ABSNetTank& Foe, EBSEnemyPhase Before, EBSEnemyPhase After) { Foe.EnterPhase(Before, After); }
 	void OnStep(ABSNetFissureur& Foe, EBSEnemyPhase Before, EBSEnemyPhase After) { Foe.EnterPhase(Before, After); }
 	void OnStep(ABSNetSoigneur& Foe, EBSEnemyPhase Before, EBSEnemyPhase After) { Foe.EnterPhase(Before, After); }
@@ -588,6 +589,11 @@ void ABSNetVolant::DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& 
 		const FVector End = BSVolantRules::DiveEnd(GetFeet(), AimFeet, Brain.T.DiveMaxDistance);
 		BSEnemyFx::DiveLine(Glow, Middle() + Forward() * 50.f, End + FVector(0.0, 0.0, LineHeightCm),
 			FMath::Clamp(PhaseTime / FMath::Max(WindupDuration, 0.01f), 0.f, 1.f), View, BSVfxDanger::Seen(TelegraphColor), DiveLook);
+		DrawDiveBand(GetFeet(), AimFeet, FMath::Clamp(PhaseTime / FMath::Max(WindupDuration, 0.01f), 0.f, 1.f), View, Glow);
+	}
+	else if (Phase == EBSEnemyPhase::Active && !IsLateAttacking())
+	{
+		DrawDiveBand(DiveStartAt, AimFeet, 1.f, View, Glow);
 	}
 	if (Trail > 0.f)
 	{

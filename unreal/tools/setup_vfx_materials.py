@@ -200,6 +200,18 @@ def dust():
     finish(mat)
 
 
+FACET = r"""
+// Pas de dérivées d'écran en lancer de rayons : sans cette garde la matière ne compile pas
+#if RAYHITGROUPSHADER
+float3 n = V;
+#else
+float3 n = cross(ddx(P), ddy(P));
+#endif
+n = n / max(length(n), 0.00001);
+return dot(n, V) < 0.0 ? -n : n;
+"""
+
+
 def solid():
     mat = fresh_material("M_VfxSolid")
     mat.set_editor_property("two_sided", True)
@@ -210,21 +222,67 @@ def solid():
     # Relative à la caméra : un simple float3 (la position absolue est en double précision, illisible dans un nœud Custom)
     pos.set_editor_property("world_position_shader_offset", unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE)
     cam = expr(mat, unreal.MaterialExpressionCameraVectorWS, -1100, 400)
-    normal = custom(mat, "M_VfxSolid : facette", r"""
-// Pas de dérivées d'écran en lancer de rayons : sans cette garde la matière ne compile pas
-#if RAYHITGROUPSHADER
-float3 n = V;
-#else
-float3 n = cross(ddx(P), ddy(P));
-#endif
-n = n / max(length(n), 0.00001);
-return dot(n, V) < 0.0 ? -n : n;
-""", [("P", pos, ""), ("V", cam, "")], F3, -500, 300)
+    normal = custom(mat, "M_VfxSolid : facette", FACET, [("P", pos, ""), ("V", cam, "")], F3, -500, 300)
     rough = expr(mat, unreal.MaterialExpressionConstant, -500, 500)
     rough.set_editor_property("r", 0.82)
     link(vc, "", MP.MP_BASE_COLOR, "M_VfxSolid > couleur")
     link(normal, "", MP.MP_NORMAL, "M_VfxSolid > normale")
     link(rough, "", MP.MP_ROUGHNESS, "M_VfxSolid > rugosité")
+    finish(mat)
+
+
+# Dalles brisées des dangers (Vfx/BSBrokenGround) : couleur de sommet en racine carrée, pour que la pierre sombre garde
+# ses nuances sur 8 bits ; A = part incandescente ; UV en mètres, propres à chaque dalle.
+SLAB = r"""
+struct FSlab
+{
+    float Hash(float2 p) { return frac(sin(dot(p, float2(12.9898, 78.233))) * 43758.5453); }
+    float Noise(float2 p)
+    {
+        float2 i = floor(p);
+        float2 f = p - i;
+        f = f * f * (3.0 - 2.0 * f);
+        return lerp(lerp(Hash(i), Hash(i + float2(1.0, 0.0)), f.x), lerp(Hash(i + float2(0.0, 1.0)), Hash(i + float2(1.0, 1.0)), f.x), f.y);
+    }
+};
+FSlab S;
+float coarse = S.Noise(UV * 5.0);
+float grain = S.Noise(UV * 34.0);
+float grit = S.Noise(UV * 95.0);
+float3 tone = Code * Code;
+"""
+SLAB_BASE = SLAB + r"""
+float worn = 0.62 + 0.42 * coarse + 0.34 * grain + 0.22 * (grit - 0.5);
+return tone * worn * (1.0 - 0.9 * saturate(Heat * 1.4));
+"""
+# La chaleur mange la pierre par plaques : jamais un aplat, jamais un trait
+SLAB_GLOW = SLAB + r"""
+float eaten = saturate(Heat * 1.35 - 0.55 * (1.0 - coarse) * (1.0 - Heat) - 0.22 * grain);
+float3 hot = tone + eaten * eaten * eaten * 0.16 * (tone.x + tone.y + tone.z) * float3(1.0, 0.5, 0.45);
+return hot * eaten * (0.55 + 0.75 * grain) * Gain;
+"""
+
+
+def slab():
+    mat = fresh_material("M_VfxSlab")
+    mat.set_editor_property("two_sided", True)
+    mat.set_editor_property("tangent_space_normal", False)
+    vc = expr(mat, unreal.MaterialExpressionVertexColor, -1100, 0)
+    uv = expr(mat, unreal.MaterialExpressionTextureCoordinate, -1100, 150)
+    pos = expr(mat, unreal.MaterialExpressionWorldPosition, -1100, 250)
+    pos.set_editor_property("world_position_shader_offset", unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE)
+    cam = expr(mat, unreal.MaterialExpressionCameraVectorWS, -1100, 400)
+    gain = scalar(mat, "Gain", 5.5, -1100, 550)
+    ins = [("Code", vc, ""), ("Heat", vc, "A"), ("UV", uv, "")]
+    base = custom(mat, "Dalle : pierre", SLAB_BASE, ins, F3, -500, 0)
+    glowing = custom(mat, "Dalle : tranche incandescente", SLAB_GLOW, ins + [("Gain", gain, "")], F3, -500, 150)
+    normal = custom(mat, "Dalle : facette", FACET, [("P", pos, ""), ("V", cam, "")], F3, -500, 300)
+    rough = expr(mat, unreal.MaterialExpressionConstant, -500, 500)
+    rough.set_editor_property("r", 0.78)
+    link(base, "", MP.MP_BASE_COLOR, "M_VfxSlab > couleur")
+    link(glowing, "", MP.MP_EMISSIVE_COLOR, "M_VfxSlab > lumière")
+    link(normal, "", MP.MP_NORMAL, "M_VfxSlab > normale")
+    link(rough, "", MP.MP_ROUGHNESS, "M_VfxSlab > rugosité")
     finish(mat)
 
 
@@ -258,7 +316,7 @@ return float3(1.0, 0.27, 0.05) * ember * Heat * 6.0;
 def main():
     if not eal.does_directory_exist(ROOT):
         eal.make_directory(ROOT)
-    for step in (glow, mark, dust, solid, crater):
+    for step in (glow, mark, dust, solid, slab, crater):
         try:
             step()
         except Exception as exc:  # le rapport garde l'erreur, les autres matériaux se font quand même

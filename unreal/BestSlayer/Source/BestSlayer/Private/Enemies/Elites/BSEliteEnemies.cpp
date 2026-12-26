@@ -1,6 +1,8 @@
 #include "Enemies/Elites/BSEliteEnemies.h"
 
+#include "Enemies/BSEnemyFx.h"
 #include "Enemies/Elites/BSEliteComponent.h"
+#include "Vfx/BSVfxDanger.h"
 
 namespace
 {
@@ -25,11 +27,64 @@ void ABSEliteFaucheur::SetupFromData(const FBSEnemyData& InData)
 void ABSEliteFaucheur::OnPhaseEntered(EBSEnemyPhase NewPhase)
 {
 	Super::OnPhaseEntered(NewPhase);
+	FollowLunge(NewPhase);
 	// Seule la fin du bond mène à la récupération : la préparation d'un Élite ne s'interrompt pas
 	if (NewPhase == EBSEnemyPhase::Recover)
 	{
 		Elite->NotifyAttack(GetActorLocation(), DamageScale);
 	}
+}
+
+bool ABSEliteFaucheur::IsLunging() const
+{
+	return Elite->IsPromoted() && !IsDead() && !IsLateAttacking() && BSDangerRules::IsLive(Phase);
+}
+
+void ABSEliteFaucheur::FollowLunge(EBSEnemyPhase NewPhase)
+{
+	if (!IsLunging())
+	{
+		HideOmen();
+		return;
+	}
+	if (NewPhase == EBSEnemyPhase::Active)
+	{
+		LungeFrom = GetFeet();
+		// Chez l'invité, le cerveau ne tourne pas : l'axe du corps reçu de l'hôte
+		LungeAlong = HasTarget() ? Brain.GetLungeDir() : Forward();
+	}
+	else
+	{
+		LungeFloor.Close();
+	}
+	ShowOmen();
+}
+
+FBSAttackZone ABSEliteFaucheur::LungeZone() const
+{
+	if (Phase == EBSEnemyPhase::Active) { return BSDangerRules::OfLunge(LungeFrom, LungeAlong, Brain.T); }
+	// Il vise jusqu'au départ du bond : la bande suit la cible comme lui
+	const FVector To = HasTarget() ? TargetOffset() : FVector::ZeroVector;
+	return BSDangerRules::OfLunge(GetFeet(), To.Size() > 10.0 ? To : Forward(), Brain.T);
+}
+
+TArray<FBSAttackZone> ABSEliteFaucheur::DangerZones() const
+{
+	TArray<FBSAttackZone> Out = Super::DangerZones();
+	if (IsLunging()) { Out.Add(LungeZone()); }
+	return Out;
+}
+
+void ABSEliteFaucheur::DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const
+{
+	if (!IsLunging()) { return; }
+	const FBSAttackZone Zone = LungeZone();
+	if (!LungeFloor.IsAround(Zone.Origin))
+	{
+		LungeFloor.Open(Zone.Origin, Zone.FarCm + 60.f, FloorProbe());
+	}
+	const float Share = Phase == EBSEnemyPhase::Active ? 1.f : FMath::Clamp(PhaseTime / FMath::Max(WindupDuration, 0.01f), 0.f, 1.f);
+	BSEnemyFx::AttackZone(Glow, Zone, LungeFloor, Share, EBSLateKind::Gust, BSEnemyFx::FView{Camera, AIClock(), EnergyRef}, BSVfxDanger::Seen(TelegraphColor));
 }
 
 void ABSEliteFaucheur::OnDeath(bool bByDamage)

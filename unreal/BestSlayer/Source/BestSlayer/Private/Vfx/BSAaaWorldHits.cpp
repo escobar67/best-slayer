@@ -52,13 +52,6 @@ namespace BSAaaHitDetail
 		return NAME_None;
 	}
 
-	EMatter MatterOf(const FName Id)
-	{
-		if (Id == TEXT("tank") || Id == TEXT("tireur") || Id == TEXT("contremaitre") || Id == TEXT("grand_recycleur")
-			|| Id == TEXT("arpenteur") || Id == TEXT("bourdon") || Id == TEXT("glaneur")) { return EMatter::Metal; }
-		return Id == TEXT("astrarique") || Id == TEXT("fissureur") ? EMatter::Stone : EMatter::Flesh;
-	}
-
 	/** Point touché : sur le corps, du côté du héros, à hauteur de torse. */
 	FVector Contact(const AActor& Target, const FVector& Hero)
 	{
@@ -374,19 +367,21 @@ void ABSAaaWorld::HandleEnemyDied(ABSEnemyBase* Enemy, bool)
 	const FVector At = Enemy->GetActorLocation();
 	const bool bElite = Enemy->IsElite();
 	const float Wide = bElite ? EliteDeath : 1.f;
+	const FString Id = Enemy->EnemyId.ToString();
+	const BSAaaRecipes::EMatter Matter = BSAaaRecipes::MatterOf(Id);
+	const FBSVfxRemains* const Of = Vfx.IsValid() ? Vfx->GetConfig().RemainsOf(Id) : nullptr;
 	if (Vfx.IsValid())
 	{
 		++HitSerial;
 		const int32 Serial = HitSerial;
-		const BSAaaHitDetail::EMatter Matter = BSAaaHitDetail::MatterOf(Enemy->EnemyId);
 		const FVector Push = HeroPawn.IsValid() ? (At - HeroPawn->GetActorLocation()).GetSafeNormal2D() : FVector::ZeroVector;
-		Vfx->Play(At, 0.8f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::Death(Sim, Cfg, Matter, At, SizeM, HeroColor, Serial, Push, Wide); }, 3);
+		Vfx->Play(At, 0.8f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::Death(Sim, Cfg, Matter, At, SizeM, HeroColor, Serial, Push, Wide, Of); }, 3);
 	}
 	const bool bMerged = !bElite && Clock - LastDeathS < BSAaaHitDetail::MergeDeathS && FVector::Dist(At, LastDeathAt) < BSAaaHitDetail::MergeDeathCm;
 	if (!bMerged)
 	{
 		// Une mort par grappe : les suivantes gardent leur dissolution, sans empiler les gerbes
-		PlayFlip(TEXT("death"), At, FVector(0, 0, 1), BSAaaRecipes::DeathTone(BSAaaHitDetail::MatterOf(Enemy->EnemyId), HeroColor), 1.f, FMath::Clamp(SizeM * 0.55f, 0.7f, 1.6f) * Wide);
+		PlayFlip(TEXT("death"), At, FVector(0, 0, 1), BSAaaRecipes::DeathTone(Matter, HeroColor, Of), 1.f, FMath::Clamp(SizeM * 0.55f, 0.7f, 1.6f) * Wide);
 		LastDeathS = Clock;
 		LastDeathAt = At;
 		DeathsMerged = 0;
@@ -397,7 +392,7 @@ void ABSAaaWorld::HandleEnemyDied(ABSEnemyBase* Enemy, bool)
 		LastDeathAt = (LastDeathAt + At) * 0.5;
 		if (DeathsMerged == 2)
 		{
-			PlayFlip(TEXT("death"), LastDeathAt, FVector(0, 0, 1), BSAaaRecipes::DeathTone(BSAaaHitDetail::MatterOf(Enemy->EnemyId), HeroColor), 1.f, FMath::Clamp(SizeM * 0.9f, 1.3f, 2.2f));
+			PlayFlip(TEXT("death"), LastDeathAt, FVector(0, 0, 1), BSAaaRecipes::DeathTone(Matter, HeroColor, Of), 1.f, FMath::Clamp(SizeM * 0.9f, 1.3f, 2.2f));
 		}
 	}
 }
@@ -697,9 +692,10 @@ void ABSAaaWorld::HeroStruck(AActor* Target, bool bCrit, bool bArea, bool bFinis
 	}
 	const EWeight Weight = bFinisher ? EWeight::Finisher : bCrit ? EWeight::Crit : bHeavy ? EWeight::Heavy : EWeight::Light;
 	const IBSHittable* Hittable = Cast<IBSHittable>(Target);
-	const EMatter Matter = Hittable && Hittable->IsStone() ? EMatter::Stone : MatterOf(IdOf(Target));
+	const EMatter Matter = Hittable && Hittable->IsStone() ? EMatter::Stone : BSAaaRecipes::MatterOf(IdOf(Target).ToString());
+	const FString Id = IdOf(Target).ToString();
 	++HitSerial;
-	Vfx->PlayHit(At, bBig, bArea, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::Struck(Sim, Cfg, Matter, Weight, At, Along, Tint, HitSerial, bCrit); });
+	Vfx->PlayHit(At, bBig, bArea, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::Struck(Sim, Cfg, Matter, Weight, At, Along, Tint, HitSerial, bCrit, Cfg.RemainsOf(Id)); });
 }
 
 void ABSAaaWorld::OnRigHit(const FBSMatchHit& Hit)

@@ -50,13 +50,15 @@ branché nulle part : il attend l'entrée manette du joueur.
 | Fichier | Rôle |
 |---|---|
 | `BSAaaWorld*.cpp` | Acteur : héros et arrivées, coups et morts (`Hits`), boss (`Boss`) |
-| `BSAaaZone.*`, `BSAaaZoneDecal.*` | Zones de danger : limite exacte, battement, consumation |
+| `BSBrokenGround.*` | Zones de danger et onde de boss : dalles soulevées, taillées à la vraie limite (disque, cône, ligne, anneau, rectangle, couloir au bout rond `Lane` pour un corps qui balaie). `UseStone` : pierre du lieu ; `UseCalm` : effets réduits, posé à chaque image ; `FBSGroundCrowd` : budget de sommets, les zones proches du héros d'abord ; `SideCm` : taille des dalles, figée au début de l'annonce |
+| `BSAaaZone.*`, `BSAaaZoneDecal.*` | Vie d'une zone : montée, battement, dalles qui retombent, suie |
 | `BSAaaFlip.*`, `BSAaaAir.*` | Planches animées ; déformation de l'air et coup de lentille |
-| `BSAaaLaser.*`, `BSAaaExtra.*` | Laser et bile ; recettes (matières, crochet, cœur ouvert, choc au mur) |
+| `BSAaaLaser.*`, `BSAaaExtra.*` | Laser et bile ; recettes (matières, coups et morts, crochet, cœur ouvert, choc au mur) |
 | `BSAaaHero*.cpp`, `BSAaaHit.*` | Silhouette, contour, auras ; flash et écrasement des corps |
 
 Réglages : `Data/vfx_aaa.json` (`flip.effects` ajoute ou remplace un effet de `feedback.json`). Matériaux : `tools/setup_aaa_materials.py`.
-Images hors moteur : `bash unreal/tools/aaa-preview/preview.sh <dossier> [filtre]`.
+Images hors moteur : `bash unreal/tools/aaa-preview/preview.sh <dossier> [filtre]` ; les planches `lieu_*` se jouent dans un vrai lieu (`BS_FOND`, `BS_LIEU`).
+Nouvel ennemi : ajouter ses morceaux à `Data/vfx.json > remains` ; sans eux, il jette les débris communs de sa matière.
 
 ## À ne pas doubler
 
@@ -67,6 +69,6 @@ Images hors moteur : `bash unreal/tools/aaa-preview/preview.sh <dossier> [filtre
 
 ## Vérifier
 
-- Règles et durée de vie de chaque effet : `bash unreal/tools/cloud-tests/run.sh vfx`
+- Règles et durée de vie de chaque effet : `bash unreal/tools/cloud-tests/run.sh vfx sol aaa`
 - Images depuis la caméra de jeu, sans Unreal : `bash unreal/tools/vfx-preview/preview.sh <dossier> [filtre]`
 - Règles de l'art bible tenues ici : la zone qui touche est montrée à sa taille exacte ; ni cercle plat ni fissure en racine au sol.

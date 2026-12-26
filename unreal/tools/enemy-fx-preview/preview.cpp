@@ -145,9 +145,10 @@ int main(int Argc, char** Argv)
 	const FVector HealAt(520, -60, 0), Lamp = HealAt + FVector(-22, -58, 285);
 	const FVector Hurt[2] = {FVector(260, 210, 0), FVector(330, -250, 0)};
 	const FVector FlyFrom(600, 60, 190), FlyBody = FlyFrom + FVector(0, 0, 45), Feet(40, 0, 0);
+	const float VolantHit = static_cast<float>(BSEnemyTestData::Number(TEXT("volant"), TEXT("hit_radius"), .7f)) * 100.f;
 	std::vector<Shot> Shots = {
 		{"tank_cone_relief", {.15f * TankPrep, .5f * TankPrep, .8f * TankPrep, .98f * TankPrep}, {},
-			[&](FBSVfxMesh& G, FBSVfxMesh&) { BSEnemyFx::SlamCone(G, TankFloor, TankFeet, To, TankT.SlamReach(), TankT.SlamHalfAngle, std::min(TimeS / TankPrep, 1.f), TimeS, Red, Ref); },
+			[&](FBSVfxMesh& G, FBSVfxMesh&) { BSEnemyFx::SlamCone(G, TankFloor, TankFeet, To, TankT.SlamReach(), TankT.SlamHalfAngle, std::min(TimeS / TankPrep, 1.f), View0(), Red); },
 			[&] { DrawBody(Tank, TankFeet); }},
 		{"fissure_relief", {.45f * Tele, .95f * Tele, Tele + .7f * Zone.Rush, End + .35f * Zone.BurnTime},
 			[&](FBSVfxSim& S, float T, float Dt) {
@@ -178,7 +179,7 @@ int main(int Argc, char** Argv)
 				}
 				for (int I = 0; I < 3; ++I)
 				{
-					BSEnemyFx::SlamCone(G, FBSFloorPatch(), Cones[I].Feet, Cones[I].Fwd, Cones[I].ReachCm, TankT.SlamHalfAngle, std::clamp(1.f - Cones[I].LeftS / TankPrep, 0.f, 1.f), TimeS, Red, Ref,
+					BSEnemyFx::SlamCone(G, FBSFloorPatch(), Cones[I].Feet, Cones[I].Fwd, Cones[I].ReachCm, TankT.SlamHalfAngle, std::clamp(1.f - Cones[I].LeftS / TankPrep, 0.f, 1.f), View0(), Red,
 						BSEnemyFx::ShareCones(Cones, I));
 				}
 				DrawZone(G, D);
@@ -215,7 +216,7 @@ int main(int Argc, char** Argv)
 				if (Once(T, Dt, 1.2f)) { BSEnemyFx::DiveLand(S, C, Feet, Dir, Dive); }
 			},
 			[&](FBSVfxMesh& G, FBSVfxMesh&) {
-				if (TimeS < .85f) { BSEnemyFx::DiveLine(G, FlyBody + To * 50.f, FVector(0, 0, 100), TimeS / .85f, View(), Dive, DiveLook); return; }
+				if (TimeS < .85f) { BSEnemyFx::DiveLine(G, FlyBody + To * 50.f, FVector(0, 0, 100), TimeS / .85f, View(), Dive, DiveLook); BSEnemyFx::AttackZone(G, FBSAttackZone::Strip(FVector(FlyFrom.X, FlyFrom.Y, 0), BSVfxMath::Flat(Feet - FlyFrom), 0.f, static_cast<float>(FVector(FlyFrom.X - Feet.X, FlyFrom.Y - Feet.Y, 0).Size()), VolantHit), FBSFloorPatch(), TimeS / .85f, EBSLateKind::Gust, View(), Dive); return; }
 				const float K = Sat((TimeS - .85f) / .35f);
 				BSEnemyFx::DiveStreak(G, FlyBody, FlyBody + (Feet + FVector(0, 0, 45) - FlyBody) * K, 1.f - Sat((TimeS - 1.2f) / .35f), View(), Dive, DiveLook);
 			},

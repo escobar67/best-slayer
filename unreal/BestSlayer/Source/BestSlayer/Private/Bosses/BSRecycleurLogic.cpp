@@ -73,6 +73,11 @@ TArray<FVector> BSRecycleurMath::SawDirs(const FVector& Fwd, float AngleRad, int
 	return Out;
 }
 
+float BSRecycleurMath::SawMarkLength(float Launch, float Tip, float Reach)
+{
+	return FMath::Max(Tip - Reach - Launch, 0.f);
+}
+
 float BSRecycleurMath::GrinderInnerEdge(float ArenaEdge, float EdgeMargin)
 {
 	return ArenaEdge - EdgeMargin;

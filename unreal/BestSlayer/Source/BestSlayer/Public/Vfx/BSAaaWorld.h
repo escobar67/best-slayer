@@ -11,6 +11,7 @@
 #include "Vfx/BSAaaFlip.h"
 #include "Vfx/BSAaaHit.h"
 #include "Vfx/BSAaaLaser.h"
+#include "Enemies/BSEnemyFx.h"
 #include "Vfx/BSAaaZone.h"
 #include "Vfx/BSVfxFeedback.h"
 #include "BSAaaWorld.generated.h"
@@ -195,8 +196,10 @@ private:
 	FBSAaaParry Parry;
 
 	// --- Zones ---
-	struct FZone { uint64 Key = 0; FBSAaaZoneMark Mark; bool bFed = false; float LastStep = 0.f; };
-	struct FBurn { FBSAaaZoneMark Mark; float Age = 0.f; };
+	struct FZone { uint64 Key = 0; FBSAaaZoneMark Mark; bool bFed = false; float LastStep = 0.f; FBSFloorPatch Floor; };
+	/** bUnder : le danger dure, ses dalles vivantes sont déjà dessinées. */
+	struct FBurn { FBSAaaZoneMark Mark; float Age = 0.f; FBSFloorPatch Floor; bool bUnder = false; };
+	FBSFloorPatch::FProbe ZoneProbe() const;
 	TArray<FZone> Zones;
 	TArray<FBurn> Burns;
 	int32 ZoneDecalsUsed = 0;

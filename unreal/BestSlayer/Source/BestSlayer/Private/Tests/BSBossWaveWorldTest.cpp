@@ -139,9 +139,11 @@ bool FBSContremaitreFightLoopTest::RunTest(const FString& Parameters)
 	bool bLeftIntro = false;
 	TSet<FName> Attacks;
 	float HeroMin = HeroMax;
+	int32 BareHook = 0; // images où le crochet vole sans sa bande au sol
 	for (int32 i = 0; i < 60 * 30 && !Boss->IsDead(); ++i)
 	{
 		Boss->StepBoss(BSBossWaveWorldTest::Step);
+		BareHook += Boss->GetHookStep() == EBSHookStep::Fly && !Boss->Zones.ContainsByPredicate([](const FBSBossZone& Z) { return Z.Attack == TEXT("hook"); }) ? 1 : 0;
 		bLeftIntro |= Boss->GetBossState() != EBSBossState::Intro;
 		if (!Boss->GetCurrentAttack().IsNone())
 		{
@@ -157,6 +159,7 @@ bool FBSContremaitreFightLoopTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Le boss sort de son entrée"), bLeftIntro);
 	TestTrue(FString::Printf(TEXT("Plusieurs attaques jouées (%d)"), Attacks.Num()), Attacks.Num() >= 2);
 	TestTrue(TEXT("Le héros a perdu des PV"), HeroMin < HeroMax);
+	TestEqual(TEXT("La bande du crochet reste au sol pendant tout son vol"), BareHook, 0);
 
 	// Act 2 : un coup énorme bute sur le seuil de phase, puis la phase 2 démarre.
 	while (Boss->GetBossState() == EBSBossState::Stunned || Boss->GetBossState() == EBSBossState::Transition)
