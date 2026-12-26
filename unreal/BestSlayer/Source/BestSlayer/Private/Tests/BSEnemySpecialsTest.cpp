@@ -2,6 +2,7 @@
 // Références du vrai jeu Godot : BSEnemySpecialsGolden.h (unreal/tools/cloud-tests/modules/ennemis.golden.gd).
 // Cloud : bash unreal/tools/cloud-tests/run.sh ennemis. Unreal : Automation RunTests BestSlayer.Enemies
 
+#include <cstdio>
 #include "BSTestMacros.h"
 
 #if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
@@ -541,7 +542,7 @@ BS_TEST(FBSConeShareTest, "BestSlayer.Enemies.Fx.NextSlamStandsOut")
 	BS_PASS;
 }
 
-/** Surface couverte et sommets : le voile suit le front sans trou ni doublon, et le bord d'un socle reste léger. */
+/** Le cône est fait des mêmes dalles sur tous les sols : ni la pente ni le bord d'un socle ne le découpent. */
 BS_TEST(FBSConeCostTest, "BestSlayer.Enemies.Fx.SlamConeStaysLight")
 {
 	const FLinearColor Red(1.f, 0.f, 0.f);
@@ -556,8 +557,9 @@ BS_TEST(FBSConeCostTest, "BestSlayer.Enemies.Fx.SlamConeStaysLight")
 	const int32 Flat = Count([](const FVector&, float& OutZ) { OutZ = 0.f; return true; });
 	const int32 Ramp = Count([](const FVector& P, float& OutZ) { OutZ = static_cast<float>(P.X) * 0.4f; return true; });
 	const int32 Step = Count([](const FVector& P, float& OutZ) { OutZ = P.X > 130.0 ? 40.f : 0.f; return true; });
+	BS_TRUE("des dalles, pas un voile", Flat > 200);
 	BS_EQ("une rampe régulière ne coûte pas plus que le plat", Ramp, Flat);
-	BS_TRUE("au bord d'un socle, quatre fois le plat au plus", Step > Flat && Step < 4 * Flat);
+	BS_TRUE("le bord d'un socle non plus", Step <= Flat * 11 / 10);
 	BS_PASS;
 }
 
@@ -606,7 +608,8 @@ BS_TEST(FBSFissureSlabsTest, "BestSlayer.Enemies.Fx.FissureLiftsSlabsWithoutBran
 	BS_TRUE("elles sortent du sol", Top > 5.f);
 	BS_FALSE("faces tournées vers l'extérieur", bInward);
 	// Aucune branche : pendant l'annonce, rien ne brille entre l'axe et les bords au ras du sol
-	FBSVfxMesh Glow, Dust;
+	FBSVfxMesh Glow, Dust, Rim;
+	Glow.Stone = &Rim;
 	BSEnemyFx::Fissure(Glow, Dust, Zone, Floor, 5, BSEnemyFx::FView(), Look);
 	bool bBranch = false;
 	for (const FVector& V : Glow.Vertices)
@@ -615,6 +618,13 @@ BS_TEST(FBSFissureSlabsTest, "BestSlayer.Enemies.Fx.FissureLiftsSlabsWithoutBran
 		bBranch |= Off > 0.5 && Off < 0.9 && V.X > Zone.Origin.X + 10.0 && V.X < Zone.Origin.X + Zone.LengthCm - 10.0;
 	}
 	BS_FALSE("aucun rameau lumineux au sol", bBranch);
+	float Inner = 1.0e6f;
+	for (const FVector& V : Rim.Vertices)
+	{
+		if (V.X > Zone.Origin.X + 90.0 && V.X < Zone.Origin.X + Zone.LengthCm - 90.0) { Inner = FMath::Min(Inner, static_cast<float>(FMath::Abs(V.Y)) / Zone.HalfWidthCm); }
+	}
+	BS_TRUE("les dalles cassées restent au bord du couloir", Rim.Vertices.Num() > 0 && Inner < 1.f);
+	std::printf("  mesure : liseré de la fissure, au plus près de l'axe %.2f demi-largeur\n", Inner);
 	Zone.Age = Zone.Telegraph + Zone.Rush + 0.1f;
 	BS_TRUE("dressées après le front", BSEnemyFx::SlabUp(Zone, 0.5f, Look) > 0.95f);
 	Glow.Vertices.Reset();

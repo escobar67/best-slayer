@@ -196,10 +196,13 @@ protected:
 	virtual void PerformLate(const FBSEnemyIntent& Intent) override;
 	/** Il touche le sol au bout d'un piqué (flaque de l'Élite incendiaire). */
 	virtual void OnDiveLanded() {}
+	/** Couloir du piqué au sol, en dalles brisées, à la largeur exacte qui touche (BSDangerRules::OfDive). */
+	void DrawDiveBand(const FVector& Aim, float Share, const BSEnemyFx::FView& View, FBSVfxMesh& Glow) const;
 
 	FBSVolantBrain Brain;
 
 private:
+	mutable FBSFloorPatch DiveFloor;
 	BSEnemyFx::FDiveLook Look;
 	float LineTargetCm = 100.f;
 	float StreakFadeS = 0.35f;

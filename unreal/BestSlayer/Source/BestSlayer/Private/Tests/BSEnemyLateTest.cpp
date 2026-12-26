@@ -739,7 +739,7 @@ BS_TEST(FBSWireLookTest, "BestSlayer.EnemiesLate.WireIsNotABond")
 	for (const FVector& P : Brace.Vertices) { Middle += P.X > 175.0 && P.X < 525.0 ? 1 : 0; }
 	std::printf("  mesure : fil, %d sommets au sol sur ±%.0f cm (zone ±%.0f)\n", Ground, Wide, Band.HalfWidthCm);
 	BS_TRUE("la bande au sol est dessinée", Ground > 200);
-	BS_NEAR("à la largeur qui blesse", Wide, Band.HalfWidthCm, 6.0);
+	BS_TRUE("à la largeur qui blesse, au débord d'une dalle près", Wide >= Band.HalfWidthCm && Wide <= Band.HalfWidthCm + 0.28f * Band.HalfWidthCm + 0.1f);
 	BS_TRUE("le Galvanisant étaie son voisin", Brace.Vertices.Num() > 0);
 	BS_EQ("sans rien tendre entre les deux corps", Middle, 0);
 	BS_PASS;

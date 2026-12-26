@@ -588,6 +588,7 @@ void ABSNetVolant::DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& 
 		const FVector End = BSVolantRules::DiveEnd(GetFeet(), AimFeet, Brain.T.DiveMaxDistance);
 		BSEnemyFx::DiveLine(Glow, Middle() + Forward() * 50.f, End + FVector(0.0, 0.0, LineHeightCm),
 			FMath::Clamp(PhaseTime / FMath::Max(WindupDuration, 0.01f), 0.f, 1.f), View, BSVfxDanger::Seen(TelegraphColor), DiveLook);
+		DrawDiveBand(AimFeet, FMath::Clamp(PhaseTime / FMath::Max(WindupDuration, 0.01f), 0.f, 1.f), View, Glow);
 	}
 	if (Trail > 0.f)
 	{
