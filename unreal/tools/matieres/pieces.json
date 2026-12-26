@@ -3,6 +3,11 @@
 	"contremaitre": [
 		{"type": "pans", "emplacements": "AB", "force": 0.13, "lent": 0.10, "cm": 80},
 		{"type": "joints", "os": ["LeftLeg", "RightLeg", "Foot", "ToeBase", "UpLeg"], "emplacements": "AB", "cm": 44, "largeur": 0.7, "ton": 0.08, "force": 0.75},
+		{"type": "toles", "os": ["LeftLeg", "RightLeg"], "emplacements": "AB", "cm": 44, "epais": 6.0, "clair": 0.75, "ombre": 0.95, "nu": 0.75},
+		{"type": "toles", "os": ["LeftUpLeg", "RightUpLeg"], "emplacements": "AB", "cm": 50, "epais": 6.5, "clair": 0.75, "ombre": 0.95, "nu": 0.75},
+		{"type": "toles", "os": ["Hips"], "emplacements": "A", "cm": 46, "epais": 6.0, "clair": 0.75, "ombre": 0.95, "nu": 0.75},
+		{"type": "martele", "os": ["Hips"], "emplacements": "A", "nombre": 90, "rayon": [12, 22], "ecart": 21, "graine": 21, "force": 1.7, "nuance": 0.36},
+		{"type": "martele", "os": ["LeftLeg", "RightLeg", "LeftUpLeg", "RightUpLeg", "ToeBase"], "emplacements": "AB", "nombre": 420, "rayon": [12, 22], "ecart": 21, "graine": 22, "force": 1.7, "nuance": 0.36},
 		{"type": "joints", "os": ["RightHand"], "cm": 62, "largeur": 0.8, "ton": 0.08, "vis_cm": 2.8, "force": 0.8},
 		{"type": "crateres", "os": ["crochet", "chaine_1", "chaine_2", "chaine_3", "chaine_4"], "nombre": 90, "rayon": [2.5, 7], "ecart": 8, "graine": 12, "force": 0.45},
 		{"type": "soudure", "os": ["Leg"], "boite": [70, 290, -200, 20, 120, 330], "miroir": 46, "normale": [0.25, 0, 1], "point": [188, 0, 212], "largeur": 5, "rivets": 24, "rivet_cm": 4.2, "emplacements": "B"},
@@ -77,6 +82,8 @@
 		{"type": "crateres", "os": ["weight"], "emplacements": "A", "nombre": 26, "rayon": [4, 12], "ecart": 15, "graine": 3},
 		{"type": "crateres", "os": ["plate_up_L", "plate_up_R", "plate_low_L", "plate_low_R"], "emplacements": "A", "nombre": 34, "rayon": [2.5, 6.5], "ecart": 22, "graine": 6},
 		{"type": "soudure", "os": ["petal_1", "petal_2", "petal_3", "petal_4", "petal_5", "petal_6", "petal_7", "petal_8", "petal_9", "petal_10"], "normale": [0, 0, 1], "point": [0, 0, 440], "largeur": 2.0, "onde": 14},
+		{"type": "toles", "os": ["petal_1", "petal_2", "petal_3", "petal_4", "petal_5", "petal_6", "petal_7", "petal_8", "petal_9", "petal_10"], "emplacements": "AB", "cm": 25, "epais": 2.6, "biais": 0.35, "clair": 0.5, "nu": 0.7},
+		{"type": "martele", "os": ["petal_1", "petal_2", "petal_3", "petal_4", "petal_5", "petal_6", "petal_7", "petal_8", "petal_9", "petal_10"], "emplacements": "AB", "nombre": 420, "rayon": [4, 8], "ecart": 8, "graine": 23},
 		{"type": "zone", "os": ["plate_up_L"], "centre": [262, 0, 330], "rayons": [46, 30, 60], "etat": 0.8, "ton": -0.12, "grain": 18},
 		{"type": "zone", "os": ["plate_low_R"], "centre": [-190, 0, 215], "rayons": [50, 30, 44], "etat": 0.8, "ton": -0.12, "grain": 18},
 		{"type": "zone", "os": ["weight"], "emplacements": "A", "centre": [0, 0, 60], "rayons": [80, 80, 52], "ton": -0.45, "grain": 20}
