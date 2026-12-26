@@ -104,6 +104,23 @@
 			"saturation_max": 0.8,
 			"ecart_rugosite_max": 0.12
 		},
+		"email_vif": {
+			"_doc": "émail neuf d'un corps petit et mobile (Pétard) : même finition que la peinture, teinte pleine pour se voir à 15 m",
+			"rugosite": [
+				0.42,
+				0.72
+			],
+			"metal": [
+				0,
+				0.1
+			],
+			"luminance": [
+				0.03,
+				0.58
+			],
+			"saturation_max": 0.97,
+			"ecart_rugosite_max": 0.12
+		},
 		"tissu": {
 			"_doc": "drap, cuir usé, bure",
 			"rugosite": [
@@ -119,6 +136,23 @@
 				0.2
 			],
 			"saturation_max": 0.85,
+			"ecart_rugosite_max": 0.12
+		},
+		"drap_teint": {
+			"_doc": "laine teinte en pleine cuve (tabard du Tank) : finition du tissu, rouge plein pour le reconnaître à 15 m",
+			"rugosite": [
+				0.76,
+				0.97
+			],
+			"metal": [
+				0,
+				0.05
+			],
+			"luminance": [
+				0.01,
+				0.2
+			],
+			"saturation_max": 0.96,
 			"ecart_rugosite_max": 0.12
 		},
 		"chair": {
@@ -345,7 +379,7 @@
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
 						"rugosite_decalage": 0.001,
-						"compense": 0.918,
+						"compense": 0.921,
 						"metal": 0.603
 					}
 				},
@@ -370,7 +404,7 @@
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
 						"rugosite_decalage": 0.0,
-						"compense": 1.066,
+						"compense": 1.071,
 						"metal": 0.05
 					}
 				},
@@ -395,7 +429,7 @@
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
 						"rugosite_decalage": 0.027,
-						"compense": 1.12,
+						"compense": 1.121,
 						"metal": 0.0
 					}
 				}
@@ -445,7 +479,7 @@
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
 						"rugosite_decalage": 0.0,
-						"compense": 0.852,
+						"compense": 0.857,
 						"metal": 0.446
 					}
 				},
@@ -470,7 +504,7 @@
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
 						"rugosite_decalage": -0.048,
-						"compense": 1.1,
+						"compense": 1.098,
 						"metal": 0.05
 					}
 				},
@@ -541,7 +575,7 @@
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
 						"rugosite_decalage": 0.0,
-						"compense": 0.979,
+						"compense": 0.981,
 						"metal": 0.625
 					}
 				},
@@ -566,7 +600,7 @@
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
 						"rugosite_decalage": -0.1,
-						"compense": 1.148,
+						"compense": 1.156,
 						"metal": 0.0
 					}
 				},
@@ -591,7 +625,7 @@
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
 						"rugosite_decalage": 0.0,
-						"compense": 1.034,
+						"compense": 1.038,
 						"metal": 0.483
 					}
 				}
@@ -636,7 +670,7 @@
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
 						"rugosite_decalage": 0.124,
-						"compense": 0.919,
+						"compense": 0.914,
 						"metal": 0.37
 					}
 				},
@@ -804,9 +838,9 @@
 						"gain": 1.0,
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
-						"rugosite_decalage": 0.014,
-						"compense": 0.977,
-						"metal": 0.52
+						"rugosite_decalage": 0.0,
+						"compense": 1.003,
+						"metal": 0.509
 					}
 				},
 				"B": {
@@ -828,15 +862,15 @@
 					"accord": {
 						"gain": 1.0,
 						"saturation": 1.0,
-						"rugosite_echelle": 1.0,
-						"rugosite_decalage": 0.0,
-						"compense": 1.082,
+						"rugosite_echelle": 0.505,
+						"rugosite_decalage": 0.135,
+						"compense": 1.046,
 						"metal": 0.05
 					}
 				},
 				"C": {
 					"planche": "drap_brule",
-					"famille": "tissu",
+					"famille": "drap_teint",
 					"carreau_cm": 80,
 					"relief": 0.8,
 					"ton_couleur": 0.35,
@@ -854,8 +888,8 @@
 						"gain": 1.0,
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
-						"rugosite_decalage": 0.338,
-						"compense": 1.029,
+						"rugosite_decalage": -0.044,
+						"compense": 1.034,
 						"metal": 0
 					}
 				}
@@ -897,16 +931,16 @@
 					},
 					"accord": {
 						"gain": 1.0,
-						"saturation": 1.0,
+						"saturation": 0.837,
 						"rugosite_echelle": 1.0,
-						"rugosite_decalage": -0.296,
-						"compense": 1.003,
-						"metal": 0.517
+						"rugosite_decalage": 0.0,
+						"compense": 1.006,
+						"metal": 0.511
 					}
 				},
 				"B": {
 					"planche": "email_ecaille",
-					"famille": "peinture",
+					"famille": "email_vif",
 					"carreau_cm": 80,
 					"relief": 0.6,
 					"ton_couleur": 0.3,
@@ -923,9 +957,9 @@
 					"accord": {
 						"gain": 1.0,
 						"saturation": 0.987,
-						"rugosite_echelle": 1.0,
-						"rugosite_decalage": -0.28,
-						"compense": 1.053,
+						"rugosite_echelle": 0.838,
+						"rugosite_decalage": 0.173,
+						"compense": 1.027,
 						"metal": 0.05
 					}
 				}
@@ -969,9 +1003,9 @@
 						"gain": 1.0,
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
-						"rugosite_decalage": -0.338,
-						"compense": 0.851,
-						"metal": 0.611
+						"rugosite_decalage": 0.0,
+						"compense": 0.935,
+						"metal": 0.608
 					}
 				},
 				"B": {
@@ -993,8 +1027,8 @@
 					"accord": {
 						"gain": 1.0,
 						"saturation": 1.0,
-						"rugosite_echelle": 1.0,
-						"rugosite_decalage": -0.268,
+						"rugosite_echelle": 0.861,
+						"rugosite_decalage": 0.12,
 						"compense": 1.055,
 						"metal": 0.05
 					}
@@ -1019,8 +1053,8 @@
 						"gain": 1.0,
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
-						"rugosite_decalage": -0.002,
-						"compense": 1.075,
+						"rugosite_decalage": 0.097,
+						"compense": 1.045,
 						"metal": 0
 					}
 				}
