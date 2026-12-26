@@ -4,8 +4,8 @@
 // Couvre la musique adaptative (intensité, couches, thèmes tournants des cartes, boss, fin, tempo, Débordement), les
 // voix (limites, vol, doublons, ducking, atténuation), les plans d'arrivée, de mort, de réapparition et de relève des
 // quatre héros (complet, réduit, coop), la checklist et l'exercice du tutoriel, et les pertes réseau simulées.
-// Musique : comparée SANS la partition propre à Unreal (audio_cues.json > audio_overlay > music_score), qui remplace
-// exprès les seuils de Godot ; Godot n'a jamais fait entendre ces seuils (une piste par thème).
+// Musique : règles comparées avec les réglages de Godot (audio.json > music), SANS ceux propres à Unreal
+// (audio_cues.json > audio_overlay > music_score : partition, tempos, gains, thèmes de fin), qui changent exprès le son.
 // Unreal : UnrealEditor-Cmd.exe "<abs>/BestSlayer.uproject" -ExecCmds="Automation RunTests BestSlayer.EcouteGolden; Quit" -unattended -nullrhi
 // Cloud (logique pure, sans Unreal) : bash unreal/tools/cloud-tests/run.sh ecoute_golden
 
@@ -14,11 +14,10 @@
 #if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
 
 #include "CoreMinimal.h"
-#include "BSEcouteGolden.h"
-#include "../BSAudioTestData.h"
-#include "../BSHeroTestData.h"
 #include "Audio/BSMusicModel.h"
 #include "Audio/BSVoiceModel.h"
+#include "BSEcouteGolden.h"
+#include "../BSHeroTestData.h"
 #include "Hero/Control/BSHeroShot.h"
 #include "Net/BSNetTime.h"
 #include "Tutorial/BSTutorialModel.h"
@@ -470,9 +469,10 @@ namespace BSEcouteGoldenUtil
 BS_TEST(FBSEcouteGoldenSoundTest, "BestSlayer.EcouteGolden.MusicVoicesTutorialAndLossMatchGodot")
 {
 	using namespace BSEcouteGoldenUtil;
-	// Arrange : audio.json lu par le lecteur du jeu Unreal ; musique sans la partition propre à Unreal (seuils de Godot).
-	FBSMusicConfig Music = BSAudioTestData::Config().Music;
-	Music.Score.bOn = false;
+	// Arrange : les réglages de musique avec lesquels Godot a calculé (BSEcouteGolden::GodotMusic), sans les réglages
+	// propres à Unreal (audio_cues.json > audio_overlay : partition, tempos, gains et thèmes de fin).
+	FBSMusicConfig Music;
+	BSEcouteGolden::GodotMusic(Music);
 	FShots Shots;
 
 	// Act + Assert

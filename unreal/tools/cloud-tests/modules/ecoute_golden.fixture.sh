@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
-# Module ecoute_golden : données des modules heros_commun (héros, feedback.json, hero_controller.json) et audio
-# (audio.json), plus BSEcouteJsonFixture.h : tutorial.json aplati avec la même règle que BSFlatJsonLoader.
+# Module ecoute_golden : données du module heros_commun (héros, feedback.json, hero_controller.json), plus
+# BSEcouteJsonFixture.h : tutorial.json aplati avec la même règle que BSFlatJsonLoader.
 set -euo pipefail
 bash "$BS_HERE/modules/heros_commun.fixture.sh"
-bash "$BS_HERE/modules/audio.fixture.sh"
 python3 - "$BS_REPO/assets/data/tutorial.json" "$BS_OUT/BSEcouteJsonFixture.h" <<'PY'
 import json, sys
 src, dst = sys.argv[1], sys.argv[2]

@@ -43,6 +43,7 @@ func _ready() -> void:
 	lines.append("struct FCase { const char* Fn; const char* S; double In[10]; int NOut; double Out[10]; const char* SOut; };")
 	lines.append("")
 	_music()
+	_music_config()
 	_voice_static()
 	_voice_steps()
 	_shots()
@@ -82,6 +83,14 @@ static func _n(v: float) -> String:
 	if s == "-0":
 		s = "0"
 	return s
+
+
+## Littéral float C++ (« 3.0f », « 0.25f »).
+static func _f(v: float) -> String:
+	var s := _n(v)
+	if s.find(".") < 0 and s.find("e") < 0:
+		s += ".0"
+	return s + "f"
 
 
 static func _q(s: String) -> String:
@@ -188,6 +197,68 @@ func _music() -> void:
 		for boss in [false, true]:
 			for dead in [false, true]:
 				_s("music_pvp_layers", [i, 1 if boss else 0, 1 if dead else 0], MusicModel.pvp_layers(i, boss, dead))
+
+
+## Réglages de musique avec lesquels Godot a calculé (audio.json > music, défauts de music_model.gd) : le test C++ les
+## reprend tels quels, sans les réglages propres à Unreal (audio_cues.json > audio_overlay), qui changent exprès des
+## thèmes, des tempos et des gains.
+func _music_config() -> void:
+	var o := PackedStringArray()
+	var m := func(k: String) -> Variant: return MusicModel.setting(k)
+	var three := func(name: String, xs: Array) -> void:
+		for i in 3:
+			o.append("\tM.%s[%d] = %s;" % [name, i, _f(float(xs[i]))])
+	three.call("Weights", m.call("weights"))
+	o.append("\tM.WaveFull = %d;" % int(m.call("wave_full")))
+	o.append("\tM.Thresholds[0] = %s; M.Thresholds[1] = %s;" % [_f(float(m.call("thresholds")[0])), _f(float(m.call("thresholds")[1]))])
+	for pair: Array in [["SmoothingS", "smoothing_s"], ["LayerFadeS", "layer_fade_s"], ["ThemeFadeS", "theme_fade_s"],
+			["LowHealthRatio", "low_health_ratio"], ["LowHealthDb", "low_health_db"], ["Bpm", "bpm"]]:
+		o.append("\tM.%s = %s;" % [pair[0], _f(float(m.call(pair[1])))])
+	three.call("MenuLayers", m.call("menu_layers"))
+	three.call("BreakLayers", m.call("break_layers"))
+	var bl: Dictionary = m.call("boss_layers")
+	three.call("BossIntroLayers", bl.get("intro", [1.0, 0.0, 0.0]))
+	three.call("BossFirstLayers", bl.get("first", [1.0, 1.0, 0.0]))
+	three.call("BossLastLayers", bl.get("last", [1.0, 1.0, 1.0]))
+	o.append("\tM.MatchTheme = TEXT(%s);" % _q(str(m.call("match_theme"))))
+	o.append("\tM.BossLocalFallback = TEXT(%s);" % _q(str(m.call("boss_local_fallback")).strip_edges()))
+	o.append("\tM.bBarSync = %s;" % ("true" if bool(m.call("bar_sync")) else "false"))
+	o.append("\tM.BeatsPerBar = %d;" % int(m.call("beats_per_bar")))
+	var tempo: Dictionary = m.call("tempo")
+	for th: String in tempo:
+		if th.begins_with("_") or not (tempo[th] is Dictionary):
+			continue
+		var tv: Dictionary = tempo[th]
+		o.append("\t{ FBSTempo& T = M.Tempo.AddDefaulted_GetRef(); T.Theme = TEXT(%s); T.Bpm = %s; T.BeatsPerBar = %d; }" % [_q(th),
+			_f(float(tv.get("bpm", m.call("bpm")))), int(tv.get("beats_per_bar", m.call("beats_per_bar")))])
+	var et: Dictionary = m.call("end_themes")
+	o.append("\tM.EndVictory = TEXT(%s); M.EndDefeat = TEXT(%s); M.EndDraw = TEXT(%s);" % [_q(str(et.get("victory", ""))),
+		_q(str(et.get("defeat", ""))), _q(str(et.get("draw", "")))])
+	var gains: Dictionary = m.call("theme_gain_db")
+	for th: String in gains:
+		if not th.begins_with("_"):
+			o.append("\tM.ThemeGainDb.Set(TEXT(%s), %s);" % [_q(th), _f(float(gains[th]))])
+	var arenas: Dictionary = m.call("arena_themes")
+	for map_id: String in arenas:
+		if map_id.begins_with("_") or not (arenas[map_id] is Array):
+			continue
+		var names := PackedStringArray()
+		for t: Variant in arenas[map_id]:
+			names.append("TEXT(%s)" % _q(str(t).strip_edges()))
+		o.append("\t{ TArray<FString> L; %s M.ArenaThemes.Set(TEXT(%s), L); }" % [" ".join(Array(names).map(func(x: String) -> String: return "L.Add(%s);" % x)), _q(map_id)])
+	o.append("\tM.ArenaRotateWaves = %d;" % int(m.call("arena_rotate_waves")))
+	for pair: Array in [["PvpPressure", "pressure"], ["PvpEnemyShare", "enemy_share"], ["PvpBreach", "breach"], ["PvpHurt", "hurt"],
+			["PvpSudden", "sudden"], ["PvpCalmVolume", "calm_volume"]]:
+		o.append("\tM.%s = %s;" % [pair[0], _f(MusicModel._pvp(pair[1]))])
+	var pv: Dictionary = m.call("pvp")
+	three.call("PvpBossLayers", pv.get("boss_layers", [1.0, 1.0, 1.0]))
+	lines.append("/** Réglages de musique de Godot (audio.json > music et défauts de music_model.gd), sans la partition propre à Unreal. */")
+	lines.append("inline void GodotMusic(FBSMusicConfig& M)")
+	lines.append("{")
+	lines.append("\tM = FBSMusicConfig();")
+	lines.append_array(o)
+	lines.append("}")
+	lines.append("")
 
 
 # --- Voix ---------------------------------------------------------------------------------------------

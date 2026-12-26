@@ -2,7 +2,8 @@
 # mort, réapparition, relève), tutoriel et pertes réseau simulées comparés au VRAI jeu Godot.
 # Références : Private/Tests/Golden/BSEcouteGolden.h, régénéré par
 #   godot --headless --path . unreal/tools/cloud-tests/modules/ecoute_golden.tscn
-# Données : fixtures des modules heros_commun (héros, feedback.json, hero_controller.json) et audio (audio.json), plus tutorial.json.
+# Données : fixture du module heros_commun (héros, feedback.json, hero_controller.json), plus tutorial.json ; réglages de musique
+# de Godot écrits dans BSEcouteGolden.h (GodotMusic).
 Private/Hero/Common/BSFlatJson.cpp
 Private/Hero/Control/BSHeroEntranceRules.cpp
 Private/Hero/Control/BSHeroPoseMath.cpp

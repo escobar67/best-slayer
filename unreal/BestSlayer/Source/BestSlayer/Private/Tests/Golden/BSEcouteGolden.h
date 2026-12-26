@@ -8,6 +8,85 @@ namespace BSEcouteGolden
 /** Fn(In, S) = Out (nombres) et SOut (texte). Dans Steps, les cas d'un même modèle se rejouent dans l'ordre ; Fn « …new » le recrée. */
 struct FCase { const char* Fn; const char* S; double In[10]; int NOut; double Out[10]; const char* SOut; };
 
+/** Réglages de musique de Godot (audio.json > music et défauts de music_model.gd), sans la partition propre à Unreal. */
+inline void GodotMusic(FBSMusicConfig& M)
+{
+	M = FBSMusicConfig();
+	M.Weights[0] = 0.5f;
+	M.Weights[1] = 0.3f;
+	M.Weights[2] = 0.2f;
+	M.WaveFull = 20;
+	M.Thresholds[0] = 0.35f; M.Thresholds[1] = 0.7f;
+	M.SmoothingS = 2.0f;
+	M.LayerFadeS = 1.5f;
+	M.ThemeFadeS = 2.0f;
+	M.LowHealthRatio = 0.2f;
+	M.LowHealthDb = -27.0f;
+	M.Bpm = 120.0f;
+	M.MenuLayers[0] = 0.8f;
+	M.MenuLayers[1] = 0.0f;
+	M.MenuLayers[2] = 0.0f;
+	M.BreakLayers[0] = 1.0f;
+	M.BreakLayers[1] = 0.25f;
+	M.BreakLayers[2] = 0.0f;
+	M.BossIntroLayers[0] = 1.0f;
+	M.BossIntroLayers[1] = 0.0f;
+	M.BossIntroLayers[2] = 0.0f;
+	M.BossFirstLayers[0] = 1.0f;
+	M.BossFirstLayers[1] = 1.0f;
+	M.BossFirstLayers[2] = 0.0f;
+	M.BossLastLayers[0] = 1.0f;
+	M.BossLastLayers[1] = 1.0f;
+	M.BossLastLayers[2] = 1.0f;
+	M.MatchTheme = TEXT("nordic_match");
+	M.BossLocalFallback = TEXT("combat_contremaitre");
+	M.bBarSync = true;
+	M.BeatsPerBar = 4;
+	{ FBSTempo& T = M.Tempo.AddDefaulted_GetRef(); T.Theme = TEXT("arena"); T.Bpm = 80.0f; T.BeatsPerBar = 4; }
+	{ FBSTempo& T = M.Tempo.AddDefaulted_GetRef(); T.Theme = TEXT("hub"); T.Bpm = 0.0f; T.BeatsPerBar = 4; }
+	{ FBSTempo& T = M.Tempo.AddDefaulted_GetRef(); T.Theme = TEXT("boss_contremaitre"); T.Bpm = 0.0f; T.BeatsPerBar = 4; }
+	{ FBSTempo& T = M.Tempo.AddDefaulted_GetRef(); T.Theme = TEXT("boss_grand_recycleur"); T.Bpm = 0.0f; T.BeatsPerBar = 4; }
+	{ FBSTempo& T = M.Tempo.AddDefaulted_GetRef(); T.Theme = TEXT("boss_mere_crachat"); T.Bpm = 0.0f; T.BeatsPerBar = 4; }
+	{ FBSTempo& T = M.Tempo.AddDefaulted_GetRef(); T.Theme = TEXT("boss_astrarique"); T.Bpm = 0.0f; T.BeatsPerBar = 4; }
+	{ FBSTempo& T = M.Tempo.AddDefaulted_GetRef(); T.Theme = TEXT("arena_cour_b"); T.Bpm = 0.0f; T.BeatsPerBar = 4; }
+	{ FBSTempo& T = M.Tempo.AddDefaulted_GetRef(); T.Theme = TEXT("arena_radome_a"); T.Bpm = 0.0f; T.BeatsPerBar = 4; }
+	{ FBSTempo& T = M.Tempo.AddDefaulted_GetRef(); T.Theme = TEXT("arena_radome_b"); T.Bpm = 0.0f; T.BeatsPerBar = 4; }
+	{ FBSTempo& T = M.Tempo.AddDefaulted_GetRef(); T.Theme = TEXT("arena_fonderie_a"); T.Bpm = 190.0f; T.BeatsPerBar = 4; }
+	{ FBSTempo& T = M.Tempo.AddDefaulted_GetRef(); T.Theme = TEXT("arena_fonderie_b"); T.Bpm = 0.0f; T.BeatsPerBar = 4; }
+	M.EndVictory = TEXT("victory"); M.EndDefeat = TEXT("defeat"); M.EndDraw = TEXT("");
+	M.ThemeGainDb.Set(TEXT("local_home"), -6.0f);
+	M.ThemeGainDb.Set(TEXT("pvp_lobby"), 0.0f);
+	M.ThemeGainDb.Set(TEXT("arena"), 3.0f);
+	M.ThemeGainDb.Set(TEXT("victory"), 3.0f);
+	M.ThemeGainDb.Set(TEXT("defeat"), 3.0f);
+	M.ThemeGainDb.Set(TEXT("local_combat_contremaitre"), 3.0f);
+	M.ThemeGainDb.Set(TEXT("local_combat_final"), 3.0f);
+	M.ThemeGainDb.Set(TEXT("boss_contremaitre"), 0.0f);
+	M.ThemeGainDb.Set(TEXT("boss_grand_recycleur"), 0.0f);
+	M.ThemeGainDb.Set(TEXT("boss_mere_crachat"), 0.0f);
+	M.ThemeGainDb.Set(TEXT("boss_astrarique"), 0.0f);
+	M.ThemeGainDb.Set(TEXT("arena_cour_b"), 3.0f);
+	M.ThemeGainDb.Set(TEXT("arena_radome_a"), 3.0f);
+	M.ThemeGainDb.Set(TEXT("arena_radome_b"), 3.0f);
+	M.ThemeGainDb.Set(TEXT("arena_fonderie_a"), 3.0f);
+	M.ThemeGainDb.Set(TEXT("arena_fonderie_b"), 3.0f);
+	{ TArray<FString> L; L.Add(TEXT("arena")); L.Add(TEXT("arena_cour_b")); M.ArenaThemes.Set(TEXT("cour"), L); }
+	{ TArray<FString> L; L.Add(TEXT("arena")); L.Add(TEXT("arena_cour_b")); M.ArenaThemes.Set(TEXT("cour_jour"), L); }
+	{ TArray<FString> L; L.Add(TEXT("arena")); L.Add(TEXT("arena_cour_b")); M.ArenaThemes.Set(TEXT("proto_portails"), L); }
+	{ TArray<FString> L; L.Add(TEXT("arena_radome_a")); L.Add(TEXT("arena_radome_b")); M.ArenaThemes.Set(TEXT("radome"), L); }
+	{ TArray<FString> L; L.Add(TEXT("arena_fonderie_a")); L.Add(TEXT("arena_fonderie_b")); M.ArenaThemes.Set(TEXT("fonderie"), L); }
+	M.ArenaRotateWaves = 2;
+	M.PvpPressure = 0.6f;
+	M.PvpEnemyShare = 0.6f;
+	M.PvpBreach = 0.25f;
+	M.PvpHurt = 0.15f;
+	M.PvpSudden = 0.75f;
+	M.PvpCalmVolume = 0.55f;
+	M.PvpBossLayers[0] = 1.0f;
+	M.PvpBossLayers[1] = 1.0f;
+	M.PvpBossLayers[2] = 1.0f;
+}
+
 inline const FCase Scalars[] = {
 	{"music_intensity", "", {0, 0, -0.2, 0, 0, 0, 0, 0, 0, 0}, 1, {0.3, 0, 0, 0, 0, 0, 0, 0, 0, 0}, ""},
 	{"music_intensity", "", {0, 0, -0.2, 3, 0, 0, 0, 0, 0, 0}, 1, {0.33, 0, 0, 0, 0, 0, 0, 0, 0, 0}, ""},
