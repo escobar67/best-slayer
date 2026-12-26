@@ -70,6 +70,7 @@ namespace BSNetReplicaImpl
 	/** Le corps d'un ennemi passe d'une phase à l'autre : ce que son acteur joue sur ce passage. */
 	template <typename TFoe>
 	void OnStep(TFoe&, EBSEnemyPhase, EBSEnemyPhase) {}
+	void OnStep(ABSNetFaucheur& Foe, EBSEnemyPhase Before, EBSEnemyPhase After) { Foe.EnterPhase(Before, After); }
 	void OnStep(ABSNetTank& Foe, EBSEnemyPhase Before, EBSEnemyPhase After) { Foe.EnterPhase(Before, After); }
 	void OnStep(ABSNetFissureur& Foe, EBSEnemyPhase Before, EBSEnemyPhase After) { Foe.EnterPhase(Before, After); }
 	void OnStep(ABSNetSoigneur& Foe, EBSEnemyPhase Before, EBSEnemyPhase After) { Foe.EnterPhase(Before, After); }

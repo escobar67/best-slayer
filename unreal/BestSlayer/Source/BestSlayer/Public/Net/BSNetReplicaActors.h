@@ -90,6 +90,7 @@ class BESTSLAYER_API ABSNetFaucheur : public ABSEliteFaucheur, public FBSNetFoe
 	GENERATED_BODY()
 	friend struct FBSNetFoeRun;
 public:
+	void EnterPhase(EBSEnemyPhase Before, EBSEnemyPhase After) { FollowLunge(After); }
 	virtual void Tick(float DeltaSeconds) override;
 	virtual int32 ReceiveHeroHit(const FBSHitPacket& Packet) override;
 	virtual bool CanBeStunned() const override { return false; } // l'hôte seul étourdit et interrompt

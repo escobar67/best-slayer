@@ -18,6 +18,7 @@ class BESTSLAYER_API ABSEliteFaucheur : public ABSPlayFaucheur
 	GENERATED_BODY()
 public:
 	ABSEliteFaucheur();
+	virtual TArray<FBSAttackZone> DangerZones() const override;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Best Slayer|Élite") TObjectPtr<UBSEliteComponent> Elite;
 
 protected:
@@ -25,6 +26,17 @@ protected:
 	virtual bool IsWindupInterruptible() const override { return false; }
 	virtual void OnPhaseEntered(EBSEnemyPhase NewPhase) override;
 	virtual void OnDeath(bool bByDamage) override;
+	virtual void DrawOmen(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const override;
+	/** Bande au sol de son bond : lui seul en a une, sa portée (5 m) ne se devine pas. Aussi chez les invités. */
+	void FollowLunge(EBSEnemyPhase NewPhase);
+
+private:
+	bool IsLunging() const;
+	FBSAttackZone LungeZone() const;
+	/** Départ et axe du bond, figés quand il part. */
+	FVector LungeFrom = FVector::ZeroVector;
+	FVector LungeAlong = FVector::ForwardVector;
+	mutable FBSFloorPatch LungeFloor;
 };
 
 UCLASS()

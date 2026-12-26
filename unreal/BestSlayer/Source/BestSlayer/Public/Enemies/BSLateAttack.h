@@ -195,6 +195,10 @@ namespace BSDangerRules
 	constexpr float HeroTallCm = 180.f;
 	/** Piqué : tout endroit où un héros debout est touché, bouts ronds compris. */
 	BESTSLAYER_API FBSAttackZone OfDive(const FVector& From, const FVector& Aim, const FBSVolantTuning& T);
+	/** Rayon de la sphère balayée par le bond du Faucheur : une marge sous hit_radius, le corps du héros compte en plus. */
+	inline float LungeSweepCm(const FBSFaucheurTuning& T) { return FMath::Max(T.HitRadius - 40.f, 30.f); }
+	/** Bond du Faucheur parti de Feet : tout endroit où un héros est touché, bouts ronds compris. */
+	BESTSLAYER_API FBSAttackZone OfLunge(const FVector& Feet, const FVector& Dir, const FBSFaucheurTuning& T);
 	/** Mèche allumée : toute la boule de feu. */
 	BESTSLAYER_API FBSAttackZone OfBlast(const FVector& Feet, float RadiusCm);
 }

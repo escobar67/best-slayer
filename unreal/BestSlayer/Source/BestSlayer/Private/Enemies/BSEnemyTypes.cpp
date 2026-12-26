@@ -45,7 +45,7 @@ void ABSFaucheur::PerformAction(const FBSEnemyIntent& Intent)
 		return;
 	}
 	// Capsule balayée entre l'ancienne et la nouvelle position (ADR-0004) ; un seul coup par bond.
-	if (SweepHeroes(PrevLocation, GetActorLocation(), FMath::Max(Brain.T.HitRadius - 40.f, 30.f), Data.Damage, Brain.T.Knockback) > 0)
+	if (SweepHeroes(PrevLocation, GetActorLocation(), BSDangerRules::LungeSweepCm(Brain.T), Data.Damage, Brain.T.Knockback) > 0)
 	{
 		Brain.NotifyLungeHit();
 		BP_OnLungeHit();

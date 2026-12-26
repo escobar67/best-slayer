@@ -108,6 +108,12 @@ FBSAttackZone BSDangerRules::OfDive(const FVector& From, const FVector& Aim, con
 	return FBSAttackZone::Lane(FVector(From.X, From.Y, Aim.Z), Run.IsNearlyZero() ? FVector(1, 0, 0) : Run, -Back, Length + Reach, Reach);
 }
 
+FBSAttackZone BSDangerRules::OfLunge(const FVector& Feet, const FVector& Dir, const FBSFaucheurTuning& T)
+{
+	const float Reach = LungeSweepCm(T) + HeroRadiusCm;
+	return FBSAttackZone::Lane(Feet, Dir, -Reach, T.LungeSpeed * T.LungeTime + Reach, Reach);
+}
+
 FBSAttackZone BSDangerRules::OfBlast(const FVector& Feet, float RadiusCm)
 {
 	return FBSAttackZone::Arc(Feet, FVector(1, 0, 0), 0.f, RadiusCm, 180.f);

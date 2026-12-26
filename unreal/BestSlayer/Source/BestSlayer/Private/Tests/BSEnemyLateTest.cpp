@@ -515,6 +515,70 @@ BS_TEST(FBSDiveBandTest, "BestSlayer.EnemiesLate.LaBandeDuPiqueEstCeQuiTouche")
 	BS_PASS;
 }
 
+/** La bande du Faucheur d'Élite contre son vrai cerveau : à chaque pas du bond, une sphère balayée depuis le pas d'avant. */
+BS_TEST(FBSLungeBandTest, "BestSlayer.EnemiesLate.LaBandeDuFaucheurDEliteEstCeQuiTouche")
+{
+	FBSEliteTables T;
+	TArray<FString> Errors;
+	BS_TRUE("tables", FBSEliteTables::Build(LT::Json(true), T, Errors));
+	for (const TCHAR* Affix : {BSEliteRules::Armored, BSEliteRules::Fast})
+	{
+		FBSEliteAffixPair Worn;
+		Worn.First = Affix;
+		FBSFaucheurBrain Brain;
+		Brain.T = FBSFaucheurTuning::FromData(LT::Of("faucheur"));
+		BSEliteRules::Tune(Brain.T, T.ModsOf(TEXT("faucheur")), Worn, T);
+		LT::FDice Dice(5);
+		constexpr float Dt = 1.f / 60.f;
+		const FVector Hero(180, 240, 0);
+		FBSEnemySense S;
+		S.bHasTarget = S.bDecisionTick = true;
+		S.Forward = FVector(1, 0, 0);
+		S.Phase = EBSEnemyPhase::Windup;
+		FVector Feet = FVector::ZeroVector, Prev = Feet;
+		std::vector<std::pair<FVector, FVector>> Swept;
+		const FBSAttackZone Band = BSDangerRules::OfLunge(Feet, Hero, Brain.T);
+		for (int32 I = 0; I < 240 && S.Phase != EBSEnemyPhase::Move; ++I)
+		{
+			S.PhaseTime += Dt;
+			S.Recover = 0.1f;
+			S.ToTarget = Hero - Feet;
+			const FBSEnemyIntent Intent = Brain.Step(S, Dt, Dice);
+			if (Intent.Action == EBSEnemyAction::LungeSweep) { Swept.push_back({Prev, Feet}); }
+			Prev = Feet;
+			Feet = Feet + Intent.Velocity * Dt;
+			if (Intent.NumPhases > 0) { S.Phase = Intent.Phases[Intent.NumPhases - 1]; S.PhaseTime = 0.f; }
+		}
+		const double Reach = BSDangerRules::LungeSweepCm(Brain.T) + BSDangerRules::HeroRadiusCm;
+		const auto FromStep = [](const FVector& P, const FVector& A, const FVector& B)
+		{
+			const FVector Run = B - A;
+			const double Share = Run.IsNearlyZero() ? 0.0 : FMath::Clamp(FVector::DotProduct(P - A, Run) / Run.SizeSquared(), 0.0, 1.0);
+			return static_cast<double>((P - A - Run * Share).Size());
+		};
+		int32 Hurt = 0, Missed = 0, Extra = 0;
+		for (double X = -300.0; X <= 600.0; X += 6.0)
+		{
+			for (double Y = -300.0; Y <= 600.0; Y += 6.0)
+			{
+				const FVector P(X, Y, 0);
+				double Best = 1.0e9;
+				for (const auto& Step : Swept) { Best = FMath::Min(Best, FromStep(P, Step.first, Step.second)); }
+				Hurt += Best <= Reach ? 1 : 0;
+				Missed += Best <= Reach - 0.5 && !Band.Contains(P) ? 1 : 0;
+				Extra += Best > Reach + 6.0 && Band.Contains(P) ? 1 : 0;
+			}
+		}
+		std::printf("  mesure : bond d'Élite de %.0f cm, touche jusqu'à %.0f cm ; %d points touchés, %d hors de la bande, %d annoncés pour rien\n",
+			Feet.Size(), Band.FarCm, Hurt, Missed, Extra);
+		BS_TRUE("des points touchés", Hurt > 2000 && Swept.size() > 8);
+		BS_TRUE("environ cinq mètres", Band.FarCm > 450.f && Band.FarCm < 580.f);
+		BS_EQ("aucun coup hors de la bande", Missed, 0);
+		BS_EQ("rien annoncé pour rien", Extra, 0);
+	}
+	BS_PASS;
+}
+
 BS_TEST(FBSDangerGapTest, "BestSlayer.EnemiesLate.AmbienceYieldsToEveryDanger")
 {
 	const FVector O = FVector::ZeroVector, X(1, 0, 0);
