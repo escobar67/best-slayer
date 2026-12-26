@@ -26,6 +26,8 @@ struct BESTSLAYER_API FBSAaaZoneMark
 	/** Éclat au moment du coup ; 0 = elle s'éteint sans éclat (flaque qui sèche). */
 	float Flash = 1.6f;
 	int32 Seed = 0;
+	/** Côté de ses dalles (cm), figé à sa première image par BSAaaZone::KeepSlabs ; 0 : celui de sa surface. */
+	float SideCm = 0.f;
 	/** Danger installé (flaque, broyeur) : il ne bat jamais comme l'annonce d'un coup. */
 	bool bPersistent = false;
 
@@ -58,6 +60,8 @@ namespace BSAaaZone
 	BESTSLAYER_API bool Struck(float Progress, float LastStep);
 	/** Forme au sol de la zone, à la taille exacte du coup. */
 	BESTSLAYER_API FBSGroundShape GroundShape(const FBSAaaZoneMark& Mark);
+	/** Même zone à l'image suivante : elle peut grandir, la taille de ses dalles ne saute pas. Before : l'image d'avant, ou nullptr. */
+	BESTSLAYER_API void KeepSlabs(FBSAaaZoneMark& Mark, const FBSAaaZoneMark* Before);
 	/** Dalles brisées de la zone (BSBrokenGround) : c'est elles qui la montrent, le décalque n'y ajoute que de la suie. Mark.Color est la couleur du jeu : le mode daltonien (BSVfxDanger) s'applique ici. */
 	BESTSLAYER_API void Break(const FBSAaaZoneMark& Mark, float TimeS, const BSBrokenGround::FFloor& Floor, const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, bool bCalm = false);
 	/** Les quatre bandes des broyeurs, exactement là où InGrinder blesse, sans recouvrement. */

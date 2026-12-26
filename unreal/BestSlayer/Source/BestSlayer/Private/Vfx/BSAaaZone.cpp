@@ -80,11 +80,17 @@ FBSGroundShape BSAaaZone::GroundShape(const FBSAaaZoneMark& Mark)
 	return S;
 }
 
+void BSAaaZone::KeepSlabs(FBSAaaZoneMark& Mark, const FBSAaaZoneMark* Before)
+{
+	Mark.SideCm = Before && Before->SideCm > 0.f ? Before->SideCm : BSBrokenGround::CellCm(GroundShape(Mark).AreaM2());
+}
+
 void BSAaaZone::Break(const FBSAaaZoneMark& Mark, float TimeS, const BSBrokenGround::FFloor& Floor, const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, bool bCalm)
 {
 	FBSGroundLook L;
 	L.Color = BSVfxDanger::SeenZone(Mark.Color);
 	L.Progress = Mark.Progress;
+	L.SideCm = Mark.SideCm;
 	L.Release = Mark.Release;
 	L.Flash = Mark.Flash;
 	L.TimeS = TimeS;

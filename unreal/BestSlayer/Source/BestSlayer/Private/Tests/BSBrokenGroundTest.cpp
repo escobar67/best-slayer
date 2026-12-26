@@ -289,6 +289,32 @@ BS_TEST(FBSGroundTierTest, "BestSlayer.Sol.Foule.LeTamponRedescend")
 	BS_PASS;
 }
 
+BS_TEST(FBSGroundGrowTest, "BestSlayer.Sol.Formes.UneZoneQuiGranditGardeSesDalles")
+{
+	// De 1 m à 5 m : 3, 28 puis 78 m², au-delà de chaque pas de CellCm
+	FBSAaaZoneMark Last;
+	TArray<BSBrokenGround::FPiece> Before;
+	for (int32 I = 0; I <= 80; ++I)
+	{
+		FBSAaaZoneMark Now;
+		Now.HalfAlong = Now.HalfAcross = 100.f + 5.f * static_cast<float>(I);
+		BSAaaZone::KeepSlabs(Now, I > 0 ? &Last : nullptr);
+		TArray<BSBrokenGround::FPiece> After;
+		BSBrokenGround::Pieces(BSAaaZone::GroundShape(Now), After, Now.SideCm);
+		// Une dalle du cœur ne bouge plus jamais : elle garde son tirage et sa place
+		for (const BSBrokenGround::FPiece& Old : Before)
+		{
+			if (Old.HasRim() || Old.Heart().Size() > Last.HalfAlong - 120.0) { continue; }
+			const bool bKept = After.ContainsByPredicate([&Old](const BSBrokenGround::FPiece& New) { return New.Id == Old.Id && (New.Heart() - Old.Heart()).Size() < 0.01; });
+			BS_TRUE("la dalle est restée", bKept);
+		}
+		Before = After;
+		Last = Now;
+	}
+	BS_TRUE("elle a vraiment grandi", Before.Num() > 150);
+	BS_PASS;
+}
+
 BS_TEST(FBSGroundCrowdTest, "BestSlayer.Sol.Foule.LaCentiemeZoneSeVoitEncore")
 {
 	FGroundField Field;

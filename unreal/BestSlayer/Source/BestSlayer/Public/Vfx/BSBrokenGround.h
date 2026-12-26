@@ -76,6 +76,8 @@ struct BESTSLAYER_API FBSGroundLook
 	float TimeS = 0.f;
 	/** Part de force quand plusieurs annonces se recouvrent (0 à 1). */
 	float Share = 1.f;
+	/** Côté des dalles (cm), figé au début de l'annonce si la zone change de taille ; 0 : celui de sa surface (CellCm). */
+	float SideCm = 0.f;
 	/** Hauteur des dalles, 1 pour une zone de boss. */
 	float Height = 1.f;
 	bool bPersistent = false;
@@ -141,7 +143,7 @@ namespace BSBrokenGround
 		FVector2D Heart() const;
 		bool HasRim() const;
 	};
-	/** Côté des dalles pour cette surface. */
+	/** Côté des dalles pour cette surface ; par pas : à figer (FBSGroundLook::SideCm) pour une zone qui grandit. */
 	BESTSLAYER_API float CellCm(float AreaM2);
 	/** SideCm : côté imposé des dalles, 0 : celui de la surface. SlackCm : débord imposé, 0 : OverOf. */
 	BESTSLAYER_API void Pieces(const FBSGroundShape& Shape, TArray<FPiece>& Out, float SideCm = 0.f, float SlackCm = 0.f);

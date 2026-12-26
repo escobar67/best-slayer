@@ -290,6 +290,9 @@ struct BESTSLAYER_API FBSVfxWave
 	/** Densité au départ de l'onde : un effet lointain qui suit ne la change pas. */
 	float Density = 1.f;
 
+	/** Côté de ses dalles (cm), choisi au départ (FBSVfxSim::StartWave) : il ne change jamais en route. */
+	float SideCm = 60.f;
+
 	/** Débord d'une dalle entière hors de la bande : au plus quelques centièmes de seconde de course, et sans lui le front serait un cercle. */
 	static constexpr float SlabOverCm = 44.f;
 

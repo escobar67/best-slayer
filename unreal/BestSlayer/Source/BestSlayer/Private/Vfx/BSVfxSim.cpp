@@ -734,6 +734,8 @@ void FBSVfxSim::StartWave(const FBSVfxWave& W)
 	EndWave(W.Id);
 	FBSVfxWave N = W;
 	N.Density = Density;
+	// Dalles à la taille de la course ; plus de quatre ondes à la fois : plus larges, aucune en moins
+	N.SideCm = (N.R1 < 700.f ? 60.f : N.R1 < 1500.f ? 78.f : 108.f) * (Waves.Num() >= 4 ? 1.4f : 1.f);
 	BSVfxSimDetail::AddCapped(Waves, N, 8);
 }
 
@@ -1984,9 +1986,7 @@ void FBSVfxSim::BuildWave(const FBSVfxWave& W, FBSVfxMesh& Glow) const
 	Band.Along = Band.Across = R + HalfW;
 	Band.InnerCm = FMath::Max(R - HalfW, 0.f);
 	TArray<BSBrokenGround::FPiece> Pieces;
-	// La taille des dalles suit la course entière : elle ne change jamais en route
-	const float Side = W.R1 < 700.f ? 60.f : W.R1 < 1500.f ? 78.f : 108.f;
-	BSBrokenGround::Pieces(Band, Pieces, Waves.Num() > 4 ? Side * 1.4f : Side, FBSVfxWave::SlabOverCm); // plus de quatre ondes à la fois : dalles plus larges, aucune en moins
+	BSBrokenGround::Pieces(Band, Pieces, W.SideCm, FBSVfxWave::SlabOverCm);
 	FBSVfxMesh& Rock = Glow.Stone ? *Glow.Stone : Glow;
 	// Effets réduits : la même bande au même endroit, sans pan qui bondit ni front qui flambe
 	const bool bCalm = BSBrokenGround::IsCalm();

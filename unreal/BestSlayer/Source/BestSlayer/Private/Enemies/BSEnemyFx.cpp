@@ -100,6 +100,11 @@ namespace BSEnemyFxDetail
 		S.Across = Zone.HalfWidthCm;
 		return S;
 	}
+	/** Côté des dalles d'une annonce : un couloir s'allonge avec sa cible, seule sa largeur compte. */
+	float SideOf(const FBSGroundShape& S)
+	{
+		return BSBrokenGround::CellCm(S.Kind == FBSGroundShape::EKind::Sector ? S.AreaM2() : 12.0e-4f * S.Across * S.Across);
+	}
 	BSBrokenGround::FFloor FloorOf(const FBSFloorPatch& Floor) { return [&Floor](const FVector& P) { return Floor.Z(P); }; }
 
 	/** Écart de hauteur au-delà duquel un morceau d'annonce est recoupé, et nombre de coupes en deux. */
@@ -821,6 +826,7 @@ namespace BSEnemyFx
 		Look.TimeS = View.TimeS;
 		Look.Height = OmenHeight;
 		Look.bPersistent = bLive;
+		Look.SideCm = SideOf(GroundOf(Zone));
 		BSBrokenGround::Build(GroundOf(Zone), Look, FloorOf(Floor), View.Camera, View.Ref, Glow);
 		// Le fil : lâche tant qu'il se prépare, raide quand il brûle
 		const auto Hang = [&](float V) { return On(0.5f, V, 104.f - FMath::Sin(V * PI) * (bLive ? 2.f : 30.f * (1.f - K))); };
@@ -863,6 +869,7 @@ namespace BSEnemyFx
 			: Kind == EBSLateKind::FourFuses || Kind == EBSLateKind::Recall ? EBSGroundOrder::Against
 			: Kind == EBSLateKind::Gust ? EBSGroundOrder::Along
 			: Kind == EBSLateKind::None ? EBSGroundOrder::Closing : EBSGroundOrder::Inward;
+		Look.SideCm = SideOf(GroundOf(Zone));
 		Look.Progress = K;
 		Look.TimeS = View.TimeS;
 		Look.Height = OmenHeight;

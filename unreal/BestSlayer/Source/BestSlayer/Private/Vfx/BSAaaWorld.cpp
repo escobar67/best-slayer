@@ -626,7 +626,9 @@ void ABSAaaWorld::FeedZone(const UObject* Host, int32 ZoneId, const FBSAaaZoneMa
 				Burn.bUnder = true;
 			}
 			Zone.LastStep = FMath::Max(Mark.Progress - Zone.Mark.Progress, 0.f);
+			const FBSAaaZoneMark Before = Zone.Mark;
 			Zone.Mark = Mark;
+			BSAaaZone::KeepSlabs(Zone.Mark, &Before);
 			Zone.bFed = true;
 			return;
 		}
@@ -634,6 +636,7 @@ void ABSAaaWorld::FeedZone(const UObject* Host, int32 ZoneId, const FBSAaaZoneMa
 	FZone& Zone = W->Zones.AddDefaulted_GetRef();
 	Zone.Key = Key;
 	Zone.Mark = Mark;
+	BSAaaZone::KeepSlabs(Zone.Mark, nullptr);
 	Zone.bFed = true;
 }
 

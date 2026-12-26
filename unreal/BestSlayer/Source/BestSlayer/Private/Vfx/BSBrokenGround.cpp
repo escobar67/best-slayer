@@ -385,7 +385,6 @@ float BSBrokenGround::OverOf(const FBSGroundShape& Shape) { return FMath::Clamp(
 
 float BSBrokenGround::CellCm(float AreaM2)
 {
-	// Des pas francs : une zone qui grandit un peu garde ses dalles
 	return AreaM2 < 6.f ? 54.f : AreaM2 < 16.f ? 66.f : AreaM2 < 60.f ? 80.f : AreaM2 < 140.f ? 105.f : 145.f;
 }
 
@@ -644,7 +643,8 @@ void BSBrokenGround::Build(const FBSGroundShape& Shape, const FBSGroundLook& InL
 	const float Out = Look.Release > 0.f ? 1.f - BSVfxMath::SmoothStep(0.12f, 0.95f, Look.Release) : 1.f;
 	if (Out <= 0.01f || Look.Share <= 0.01f) { return; }
 	TArray<FPiece> All;
-	Pieces(Shape, All);
+	const float Size = Look.SideCm > 0.f ? Look.SideCm : CellCm(Shape.AreaM2());
+	Pieces(Shape, All, Size);
 	FBSVfxMesh& Rock = Glow.Stone ? *Glow.Stone : Glow;
 	const FBSGroundStone& Place = Stone();
 	const float Far = FMath::Max(static_cast<float>(Long2(FVector2D(Shape.Center.X - Camera.X, Shape.Center.Y - Camera.Y))) - FMath::Max(Shape.Along, Shape.Across), 0.f);
@@ -656,7 +656,6 @@ void BSBrokenGround::Build(const FBSGroundShape& Shape, const FBSGroundLook& InL
 	const float Tint = FMath::Lerp(0.05f, 0.62f, Place.Day);
 	// Vue rasante : de loin, les dalles se dressent davantage, sinon la zone n'est plus qu'un trait
 	const float Stand = Look.Height * (1.f + 0.55f * FMath::Clamp((Far - 350.f) / 900.f, 0.f, 1.f));
-	const float Size = CellCm(Shape.AreaM2());
 	for (const FPiece& Piece : All)
 	{
 		const FVector2D H = Piece.Heart();
