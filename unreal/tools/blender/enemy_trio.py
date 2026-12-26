@@ -73,9 +73,15 @@ for _k, _v in LOOK.items():
     be.KINDS[_k] = (_v["base"], 0.0, 1.0)
     pb.SURF[_k] = (_v["rough"], _v["metal"], _k)
     pb.BUMP[_k] = _v["relief"]
-# Le Tank prend un fer plus clair que celui des deux autres : de face, son corps tombait sur la valeur des ponts et du ciel de jour
-PLAIN = {}
-CLAIR = {"tank": {"t_fer": 1.45, "t_noir": 1.50, "t_maille": 1.45, "t_acier": 1.25}}
+# Fers du Tank seul : gris froid, à peine plus clairs que ceux des deux autres, presque sans rouille ; ce sont ses arêtes d'acier poli qui le
+# détachent, et l'émail pâle du bouclier tranche. Plus clair, le corps se lisait comme du plâtre rosé.
+TANK = {
+    "t_fer": dict(base=(.408, .418, .432), base2=(.284, .292, .304), dessous=((.82, .84, .87), .28, 1.0), rouille=.20, arete=1.35, coule=((.125, .115, .115), .32)),
+    "t_noir": dict(base=(.244, .251, .262), base2=(.170, .176, .186), dessous=((.64, .66, .69), .36, 1.0), rouille=.14, arete=1.1, coule=((.07, .065, .065), .3)),
+    "t_acier": dict(base=(.622, .636, .654), base2=(.470, .482, .498), rough=.36, dessous=((.86, .88, .91), .24, 1.0), rouille=.10, arete=1.2),
+    "t_maille": dict(base=(.252, .258, .267), base2=(.150, .154, .161)),
+}
+COMMUN = {k: dict(LOOK[k]) for k in TANK}
 RUST_A, RUST_B = (.420, .215, .110), (.235, .110, .065)
 # Marques propres au corps en cours : (effet, centre, rayon, force) ; coupes (p, q, demi-largeur) ; plan de suie (normale, distance, bord)
 Foe.quality = 88
@@ -1459,10 +1465,9 @@ def main():
         bpy.ops.wm.read_factory_settings(use_empty=True)
         ep._IMAGES.clear()
         STORY.update(zones=[], coupes=[], plan=None, echelle=1.0)
-        for kind, look in LOOK.items():
-            plain = PLAIN.setdefault(kind, (look["base"], look["base2"]))
-            k = CLAIR.get(key, {}).get(kind, 1.0)
-            look["base"], look["base2"] = (tuple(min(c * k, .95) for c in tone) for tone in plain)
+        for kind in TANK:
+            LOOK[kind].update(COMMUN[kind], **(TANK[kind] if key == "tank" else {}))
+            pb.SURF[kind] = (LOOK[kind]["rough"], LOOK[kind]["metal"], kind)
         bpy.context.scene.render.fps = be.FPS
         B = BUILDS[key]()
         rig = be.make_rig(game_rig(key))
