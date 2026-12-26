@@ -170,17 +170,22 @@ float red = saturate((Raw.r / (max(Raw.g, Raw.b) + 0.002) - 1.35) * 1.6) * Amoun
 return lerp(Sat, Raw.r * float3(0.8, 0.02, 0.014), red);
 """
 # Rang de lumière d'un corps dans la foule (FBSCrowdRank ; contour_personnages.json > rangs > image). Rank > 0 : recul ;
-# Rank < 0 : il prépare un coup. Les héros et les boss n'en reçoivent pas : 0, couleur intacte.
+# Rank < 0 : il prépare un coup (-1), ou c'est un Élite. Les héros n'en reçoivent pas ; un boss s'éclaire par son réglage Brightness.
+# clair_menage, fond_clair : une matière déjà claire monte moins, et recule davantage ; ni crème devant, ni phare au fond.
 # Lift : clarté donnée à toute la foule quand les rangs s'écartent, pour que le fond recule sans que le premier rang s'éteigne.
 RANG = r"""
 float back = saturate(Rank);
-float3 c = lerp(Base, dot(Base, float3(0.2126, 0.7152, 0.0722)).xxx, back * %(fond_gris).4f);
-return c * (1.0 + back * (%(fond_gain).4f - 1.0) + saturate(-Rank) * (%(attaque_gain).4f - 1.0)) * (1.0 + Lift * (%(foule_gain).4f - 1.0));
+float lum = dot(Base, float3(0.2126, 0.7152, 0.0722));
+float up = (1.0 + saturate(-Rank) * (%(attaque_gain).4f - 1.0)) * (1.0 + Lift * (%(foule_gain).4f - 1.0));
+up = 1.0 + (up - 1.0) / (1.0 + lum * %(clair_menage).4f);
+float down = (1.0 + back * (%(fond_gain).4f - 1.0)) / (1.0 + back * lum * %(fond_clair).4f);
+return lerp(Base, lum.xxx, back * %(fond_gris).4f) * (up * down);
 """
-RANG_MATTE = "return lerp(Rough, 1.0, saturate(Rank) * %(fond_mat).4f);"
+RANG_MATTE = "return lerp(Rough, 1.0, saturate(Rank) * %(fond_mat).4f + saturate(-Rank) * %(attaque_mat).4f);"
 # Dans une foule, un corps de devant garde un bord de sa propre teinte ; celui du fond le perd : l'un se découpe sur l'autre.
 RANG_RIM = "return Rim * (1.0 + saturate(Rank) * (%(fond_lisere).4f - 1.0) + saturate(-Rank) * (%(attaque_lisere).4f - 1.0)) * (1.0 + Lift * (%(foule_lisere).4f - 1.0));"
-RANG_GLOW = "return Glow * lerp(1.0, %(fond_lueur).4f, saturate(Rank));"
+# Les lueurs du type montent avec le corps qui attaque : les fissures du Bourdon ne s'éteignent pas dans sa propre clarté
+RANG_GLOW = "return Glow * (1.0 + saturate(Rank) * (%(fond_lueur).4f - 1.0) + saturate(-Rank) * (%(attaque_lueur).4f - 1.0));"
 RIM_FROM_ALBEDO = r"""
 float3 b = max(Base, 0.0);
 float peak = max(max(b.r, b.g), max(b.b, 0.0001));

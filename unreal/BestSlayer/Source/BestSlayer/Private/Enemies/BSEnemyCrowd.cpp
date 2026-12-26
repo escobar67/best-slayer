@@ -12,6 +12,7 @@
 #include "Enemies/BSSeparation.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Enemies/Elites/BSEliteComponent.h"
@@ -84,6 +85,11 @@ void UBSEnemyCrowd::OnWorldBeginPlay(UWorld& InWorld)
 void UBSEnemyCrowd::Deinitialize()
 {
 	if (UWorld* World = GetWorld()) { World->RemoveOnActorSpawnedHandler(SpawnHandle); }
+	// Un corps effacé à cet instant tient ses matières : sans ceci, elles gardaient tout l'ancien niveau en mémoire
+	for (FMember& Member : Members) { DropVeil(Member); }
+	Members.Empty();
+	Ids.Empty();
+	Bosses.Empty();
 	Super::Deinitialize();
 }
 
@@ -148,6 +154,7 @@ void UBSEnemyCrowd::Tick(float DeltaTime)
 		if (Enemy == nullptr)
 		{
 			Grid.Remove(Id);
+			DropVeil(Members[Id]);
 			Members[Id] = FMember();
 			It.RemoveCurrent();
 			continue;
@@ -164,6 +171,9 @@ void UBSEnemyCrowd::ShowRanks(const FVector& Eye, const FVector& Ahead, float Fo
 {
 	TArray<FBSCrowdFoe> Foes;
 	TArray<int32> Owners;
+	const APlayerController* Player = GetWorld()->GetFirstPlayerController();
+	const APawn* Pawn = Player != nullptr ? Player->GetPawn() : nullptr;
+	const FVector Hero = Pawn != nullptr ? Pawn->GetActorLocation() : Eye;
 	for (const auto& Pair : Ids)
 	{
 		FMember& Member = Members[Pair.Value];
@@ -171,24 +181,31 @@ void UBSEnemyCrowd::ShowRanks(const FVector& Eye, const FVector& Ahead, float Fo
 		if (Enemy == nullptr) { continue; }
 		if (Enemy->IsDead())
 		{
-			// Il meurt plein : la dissolution découpe un corps entier
+			// Il meurt plein et dans sa matière : la dissolution découpe un corps entier
 			if (Member.SentVeil > 0.f) { Send(*Member.Body.Get(), FBSCrowdRank::VeilSlot, Member.SentVeil = 0.f); }
+			DropVeil(Member);
 			continue;
 		}
 		const EBSEnemyPhase Phase = Enemy->GetPhase();
 		const bool bStrikes = Phase == EBSEnemyPhase::Windup || Phase == EBSEnemyPhase::Active;
 		Member.ReadyLeftS = bStrikes ? Rank.HoldS : FMath::Max(Member.ReadyLeftS - DeltaTime, 0.f);
+		const float Life = Enemy->GetHealth();
+		Member.StruckAgoS = Member.Health >= 0.f && Life < Member.Health ? 0.f : Member.StruckAgoS + DeltaTime;
+		Member.Health = Life;
 		FBSCrowdFoe Foe;
 		Foe.Id = Pair.Value;
 		Foe.HeightCm = FMath::Max(2.f * Enemy->GetSimpleCollisionHalfHeight(), Enemy->GetModelTopCm() * static_cast<float>(Enemy->GetActorScale3D().Z));
 		Foe.At = Enemy->GetFeet() + FVector(0.0, 0.0, 0.5 * Foe.HeightCm);
 		Foe.bElite = Enemy->IsElite();
 		Foe.bReady = Member.ReadyLeftS > 0.f;
+		Foe.bFought = Member.StruckAgoS < Rank.VeilStruckS || FVector::Dist2D(Hero, Enemy->GetActorLocation()) < Rank.VeilNearCm;
 		Foes.Add(Foe);
 		Owners.Add(Pair.Value);
 	}
+	const float Spaced = Rank.Force(Foes.Num());
 	for (TActorIterator<ABSBossBase> It(GetWorld()); It; ++It)
 	{
+		LightBoss(**It, It->IsDead() ? 0.f : Spaced, DeltaTime);
 		if (It->IsDead()) { continue; }
 		FBSCrowdFoe Foe;
 		Foe.At = It->GetActorLocation();
@@ -215,14 +232,13 @@ void UBSEnemyCrowd::ShowRanks(const FVector& Eye, const FVector& Ahead, float Fo
 			Member.SentLift = Lift;
 			Send(Enemy, FBSCrowdRank::LiftSlot, Lift);
 		}
-		if (!Foes[I].bElite) { continue; }
-		Rank.StepVeil(Member.Veil, Rank.Hides(Foes[I], Foes, Eye, Ahead), Foes[I].bReady, DeltaTime);
+		Rank.StepVeil(Member.Veil, Rank.Hides(Foes[I], Foes, Eye, Ahead), Foes[I].bReady || Foes[I].bFought, DeltaTime);
 		if (Member.Veil.Shown != Member.SentVeil)
 		{
-			if (Member.SentVeil <= 0.f) { WearVeil(Member, Enemy, true); }
+			if (!Member.Worn.IsLent()) { WearVeil(Member, Enemy); }
 			Member.SentVeil = Member.Veil.Shown;
 			Send(Enemy, FBSCrowdRank::VeilSlot, Member.SentVeil);
-			if (Member.SentVeil <= 0.f) { WearVeil(Member, Enemy, false); }
+			if (Member.SentVeil <= 0.f) { DropVeil(Member); }
 		}
 	}
 }
@@ -237,38 +253,56 @@ void UBSEnemyCrowd::Send(ABSEnemyBase& Enemy, int32 Slot, float Value)
 	});
 }
 
-void UBSEnemyCrowd::WearVeil(FMember& Member, ABSEnemyBase& Enemy, bool bWear)
+void UBSEnemyCrowd::WearVeil(FMember& Member, ABSEnemyBase& Enemy)
 {
-	if (!bWear)
-	{
-		for (const FMember::FWorn& One : Member.Worn)
-		{
-			UMeshComponent* Mesh = One.Mesh.Get();
-			for (int32 Slot = 0; Mesh != nullptr && Slot < One.Own.Num(); ++Slot) { Mesh->SetMaterial(Slot, One.Own[Slot].Get()); }
-		}
-		Member.Worn.Reset();
-		return;
-	}
 	UMaterialInterface* Cut = FBSDissolveSkin::SharedMaterial();
 	if (Cut == nullptr) { return; }
 	const USkeletalMeshComponent* Body = Enemy.GetMesh();
 	Enemy.ForEachComponent<UMeshComponent>(false, [&Member, Cut, Body](UMeshComponent* Part)
 	{
 		if (Part != Body && !Part->ComponentHasTag(UBSEliteComponent::TrophyTag)) { return; }
-		FMember::FWorn One;
-		One.Mesh = Part;
 		for (int32 Slot = 0; Slot < Part->GetNumMaterials(); ++Slot)
 		{
 			UMaterialInterface* Own = Part->GetMaterial(Slot);
-			One.Own.Emplace(Own);
 			if (UMaterialInstanceDynamic* Skin = Own != nullptr ? UMaterialInstanceDynamic::Create(Cut, Part) : nullptr)
 			{
 				Skin->K2_CopyMaterialInstanceParameters(Own);
+				Member.Worn.Lend(Part, Slot, TStrongObjectPtr<UMaterialInterface>(Own), static_cast<UMaterialInterface*>(Skin));
 				Part->SetMaterial(Slot, Skin);
 			}
 		}
-		Member.Worn.Add(One);
 	});
+}
+
+void UBSEnemyCrowd::DropVeil(FMember& Member)
+{
+	Member.Worn.GiveBack(
+		[](const TWeakObjectPtr<UMeshComponent>& Mesh, int32 Slot) -> const void* { return Mesh.IsValid() ? Mesh->GetMaterial(Slot) : nullptr; },
+		[](const TWeakObjectPtr<UMeshComponent>& Mesh, int32 Slot, const TStrongObjectPtr<UMaterialInterface>& Own) { Mesh->SetMaterial(Slot, Own.Get()); });
+}
+
+void UBSEnemyCrowd::LightBoss(ABSBossBase& Boss, float Wanted, float DeltaTime)
+{
+	USkeletalMeshComponent* Mesh = Boss.GetMesh();
+	if (Rank.BossGain <= 1.f || Mesh == nullptr) { return; }
+	FLitBoss* Lit = Bosses.FindByPredicate([&Boss](const FLitBoss& One) { return One.Body.Get() == &Boss; });
+	if (Lit == nullptr)
+	{
+		if (Wanted <= 0.f) { return; }
+		Bosses.RemoveAll([](const FLitBoss& One) { return !One.Body.IsValid(); });
+		Lit = &Bosses.AddDefaulted_GetRef();
+		Lit->Body = &Boss;
+	}
+	Lit->Shown = Rank.Ease(Lit->Shown, Wanted, DeltaTime);
+	if (FMath::Abs(Lit->Shown - Lit->Sent) < 0.02f && (Lit->Shown == Lit->Sent || Lit->Shown != Wanted)) { return; }
+	Lit->Sent = Lit->Shown;
+	for (int32 Slot = 0; Slot < Mesh->GetNumMaterials(); ++Slot)
+	{
+		// Rend l'instance déjà en place s'il y en a une (arrivée du Recycleur, impacts)
+		UMaterialInstanceDynamic* Skin = Mesh->GetMaterial(Slot) != nullptr ? Mesh->CreateDynamicMaterialInstance(Slot) : nullptr;
+		if (Lit->Own.Num() <= Slot) { Lit->Own.Add(Skin != nullptr ? Skin->K2_GetScalarParameterValue(TEXT("Brightness")) : 1.f); }
+		if (Skin != nullptr) { Skin->SetScalarParameterValue(TEXT("Brightness"), Lit->Own[Slot] * (1.f + (Rank.BossGain - 1.f) * Lit->Shown)); }
+	}
 }
 
 void UBSEnemyCrowd::ShowFar(FMember& Member, ABSEnemyBase& Enemy, const FVector& Eye, float FovDeg) const

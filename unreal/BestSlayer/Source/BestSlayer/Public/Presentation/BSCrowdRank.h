@@ -16,6 +16,8 @@ struct BESTSLAYER_API FBSCrowdFoe
 	bool bBoss = false;
 	/** Prépare un coup ou frappe. */
 	bool bReady = false;
+	/** Le joueur s'en occupe : frappé il y a peu, ou à portée de son arme. Il ne s'efface jamais. */
+	bool bFought = false;
 };
 
 /** Suivi d'un corps qui passe devant un boss : depuis combien de temps, et combien il s'efface. */
@@ -28,8 +30,8 @@ struct BESTSLAYER_API FBSCrowdVeil
 
 /**
  * Hiérarchie de la foule à l'image (Data/contour_personnages.json > rangs), pour que 60 ennemis ne fassent pas une masse.
- * Rang d'un corps : -1, un cran au-dessus de la pleine lumière (il prépare un coup) ; 0, pleine lumière (boss, Élite) ; entre
- * les deux, un proche qui attend ; 1, fond de foule, plus sourd et moins saturé. La matière le lit dans une donnée par
+ * Rang d'un corps : -1, un cran au-dessus de la pleine lumière (il prépare un coup) ; entre -1 et 0, un Élite ; de 0 à 1, un
+ * proche qui attend ; 1, fond de foule, plus sourd et moins saturé. Un boss a son propre éclat (0 à -1, BossGain). La matière le lit dans une donnée par
  * primitive (setup_materials.py > RANG) : ni appel de dessin, ni lumière, ni matériau de plus. Calcul pur, propre à chaque
  * joueur : rien n'est répliqué ni simulé. Même règle que unreal/tools/arena/foule/rang.py.
  */
@@ -43,12 +45,17 @@ struct BESTSLAYER_API FBSCrowdRank
 	float NearSize = 0.13f, FarSize = 0.05f;
 	/** Écart de rang au plus entre deux voisins de même taille à l'écran (0 par défaut). */
 	float Spread = 0.f;
-	/** Rang que prend celui qui cache un ennemi prêt à frapper. */
+	/** Rang d'un Élite qui attend (négatif : au-dessus de la pleine lumière) ; clarté d'un boss dans une foule pleine. */
+	float EliteRank = 0.f, BossGain = 1.f;
+	/** Rang que prend celui qui touche à l'écran un ennemi prêt à frapper, un Élite ou le boss. */
 	float Yield = 1.f;
 	/** Temps d'un cran (s) vers la lumière, puis vers l'ombre ; lumière tenue après le coup (s). */
 	float RiseS = 0.12f, FallS = 0.7f, HoldS = 0.5f;
-	/** Élite devant un boss : part du boss cachée, attente (s), effacement, temps de l'effacement et du retour (s). */
+	/** Devant un boss : part du boss cachée, attente (s), effacement, temps de l'effacement et du retour (s). */
 	float VeilFrom = 0.3f, VeilWaitS = 0.8f, VeilMax = 0.6f, VeilS = 0.5f, VeilBackS = 0.12f;
+	/** Hauteur (cm) dès laquelle un ennemi ordinaire s'efface aussi ; distance (cm) au héros où personne ne s'efface ; temps (s)
+	 * pendant lequel un coup reçu garde le corps plein. */
+	float VeilTallCm = 1.0e6f, VeilNearCm = 0.f, VeilStruckS = 0.f;
 
 	/** Données par primitive lues par les matières. */
 	static constexpr int32 RankSlot = 0;
@@ -59,6 +66,8 @@ struct BESTSLAYER_API FBSCrowdRank
 	bool Load(const FBSFlatJson& Json);
 	bool IsOn() const { return bOn; }
 
+	/** Éclat de celui qui attaque : 0 dans un duel (ses annonces suffisent), entier dès que la foule est à demi rangée. */
+	float LeadOf(float Spaced) const { return FMath::Min(2.f * Spaced, 1.f); }
 	/** 0 dans un duel, 1 dans une foule pleine : combien les rangs s'écartent. La matière éclaire d'autant tous les ennemis,
 	 * pour que le fond recule sans que le premier rang s'éteigne. */
 	float Force(int32 Count) const;
@@ -66,10 +75,10 @@ struct BESTSLAYER_API FBSCrowdRank
 	void Aim(const TArray<FBSCrowdFoe>& Foes, const FVector& Eye, const FVector& Ahead, float Zoom, TArray<float>& OutRanks) const;
 	/** Rang affiché après Dt : vite vers la lumière, lentement vers l'ombre, jamais d'un coup. */
 	float Ease(float Now, float Wanted, float Dt) const;
-	/** Part d'un boss que ce corps cache à l'écran (0 s'il est derrière lui ou n'est pas un Élite). */
+	/** Part d'un boss que ce corps cache à l'écran (0 s'il est derrière lui, trop petit, ou si le joueur le combat). */
 	float Hides(const FBSCrowdFoe& Body, const TArray<FBSCrowdFoe>& Foes, const FVector& Eye, const FVector& Ahead) const;
-	/** Avance l'effacement d'un Élite qui cache un boss ; il revient dès qu'il prépare un coup. */
-	void StepVeil(FBSCrowdVeil& Veil, float Hidden, bool bReady, float Dt) const;
+	/** Avance l'effacement d'un corps qui cache un boss ; bNeeded : il prépare un coup ou le joueur le combat, il revient aussitôt. */
+	void StepVeil(FBSCrowdVeil& Veil, float Hidden, bool bNeeded, float Dt) const;
 
 private:
 	bool bOn = false;

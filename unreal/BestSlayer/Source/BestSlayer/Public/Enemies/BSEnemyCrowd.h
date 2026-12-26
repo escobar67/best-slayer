@@ -5,10 +5,12 @@
 #include "Enemies/BSCrowdGrid.h"
 #include "Presentation/BSCrowdRank.h"
 #include "Presentation/BSFarCrowd.h"
+#include "Presentation/BSLentSkins.h"
 #include "UObject/StrongObjectPtr.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "BSEnemyCrowd.generated.h"
 
+class ABSBossBase;
 class ABSEnemyBase;
 class UMaterialInterface;
 class UMeshComponent;
@@ -46,29 +48,36 @@ private:
 		float Rank = 0.f, SentRank = 0.f, ReadyLeftS = 0.f, SentLift = 0.f;
 		FBSCrowdVeil Veil;
 		float SentVeil = 0.f;
-		/** Matières rendues au corps quand l'effacement finit ; tenues ici, plus rien d'autre ne les garde en vie. */
-		struct FWorn
-		{
-			TWeakObjectPtr<UMeshComponent> Mesh;
-			TArray<TStrongObjectPtr<UMaterialInterface>> Own;
-		};
-		TArray<FWorn> Worn;
+		TBSLentSkins<TWeakObjectPtr<UMeshComponent>, TStrongObjectPtr<UMaterialInterface>> Worn;
+		/** Vie au dernier relevé (-1 : pas encore lue) et temps depuis le dernier coup reçu (s). */
+		float Health = -1.f, StruckAgoS = 1.0e6f;
 	};
 	void HandleSpawned(AActor* Spawned);
 	void HandleMoved(USceneComponent* Component, EUpdateTransformFlags Flags, ETeleportType Teleport, int32 Id);
 	int32 Enter(ABSEnemyBase& Enemy);
 	bool Gather(const ABSEnemyBase& Self, double RadiusCm, TArray<FVector>& OutPlaces, TArray<int32>& OutRanks);
-	/** Range la foule en trois rangs de lumière et efface un Élite qui cache le boss (FBSCrowdRank). */
+	/** Éclat d'un boss dans la foule : sa propre matière, plus claire. */
+	struct FLitBoss
+	{
+		TWeakObjectPtr<ABSBossBase> Body;
+		float Shown = 0.f, Sent = 0.f;
+		TArray<float> Own;
+	};
+	/** Range la foule en rangs de lumière et efface ce qui cache le boss (FBSCrowdRank). */
 	void ShowRanks(const FVector& Eye, const FVector& Ahead, float FovDeg, float DeltaTime);
 	/** Pose sur le corps et ses trophées la donnée par primitive que lit la matière. */
 	static void Send(ABSEnemyBase& Enemy, int32 Slot, float Value);
 	/** L'effacement a besoin d'une matière découpée : le corps la porte seulement pendant ce temps. */
-	static void WearVeil(FMember& Member, ABSEnemyBase& Enemy, bool bWear);
+	static void WearVeil(FMember& Member, ABSEnemyBase& Enemy);
+	/** Rend au corps ses matières et les lâche : fin de l'effacement, mort, ou fin du niveau. */
+	static void DropVeil(FMember& Member);
+	void LightBoss(ABSBossBase& Boss, float Wanted, float DeltaTime);
 	void ShowFar(FMember& Member, ABSEnemyBase& Enemy, const FVector& Eye, float FovDeg) const;
 
 	FBSCrowdGrid Grid;
 	TArray<FMember> Members;
 	TMap<TWeakObjectPtr<const ABSEnemyBase>, int32> Ids;
+	TArray<FLitBoss> Bosses;
 	FBSFarCrowd Far;
 	FBSCrowdRank Rank;
 	/** Clarté de la foule montrée (FBSCrowdRank::Force). */

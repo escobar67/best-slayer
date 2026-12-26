@@ -65,12 +65,17 @@ bool FBSCrowdRank::Load(const FBSFlatJson& Json)
 	FarSize = FMath::Min(Json.NumberOr(TEXT("rangs.taille_fond"), FarSize), NearSize - 0.001f);
 	Spread = FMath::Clamp(Json.NumberOr(TEXT("rangs.ecart"), Spread), 0.f, 1.f);
 	Yield = FMath::Clamp(Json.NumberOr(TEXT("rangs.efface"), Yield), 0.f, 1.f);
+	EliteRank = -FMath::Clamp(Json.NumberOr(TEXT("rangs.elite"), 0.f), 0.f, 1.f);
+	BossGain = FMath::Max(Json.NumberOr(TEXT("rangs.image.boss_gain"), BossGain), 1.f);
 	RiseS = Json.NumberOr(TEXT("rangs.monte_s"), RiseS);
 	FallS = Json.NumberOr(TEXT("rangs.baisse_s"), FallS);
 	HoldS = Json.NumberOr(TEXT("rangs.tient_s"), HoldS);
 	VeilFrom = Json.NumberOr(TEXT("rangs.voile.part"), VeilFrom);
 	VeilWaitS = Json.NumberOr(TEXT("rangs.voile.attente_s"), VeilWaitS);
 	VeilMax = FMath::Clamp(Json.NumberOr(TEXT("rangs.voile.force"), VeilMax), 0.f, 0.8f);
+	VeilTallCm = 100.f * Json.NumberOr(TEXT("rangs.voile.grand_m"), 0.01f * VeilTallCm);
+	VeilNearCm = 100.f * Json.NumberOr(TEXT("rangs.voile.pres_m"), 0.f);
+	VeilStruckS = Json.NumberOr(TEXT("rangs.voile.frappe_s"), VeilStruckS);
 	VeilS = Json.NumberOr(TEXT("rangs.voile.pose_s"), VeilS);
 	VeilBackS = Json.NumberOr(TEXT("rangs.voile.retour_s"), VeilBackS);
 	bOn = true;
@@ -93,38 +98,48 @@ void FBSCrowdRank::Aim(const TArray<FBSCrowdFoe>& Foes, const FVector& Eye, cons
 	}
 	const FEye View(Eye, Ahead);
 	TArray<FSeen> Seen;
-	TArray<int32> Ready;
+	TArray<int32> Leads;
 	for (int32 I = 0; I < Foes.Num(); ++I)
 	{
 		Seen.Add(View.See(Foes[I]));
-		if (Foes[I].bReady) { Ready.Add(I); }
+		if (Foes[I].bReady || Foes[I].bElite || Foes[I].bBoss) { Leads.Add(I); }
 	}
 	const float Spaced = Force(Foes.Num());
+	/** De 0 à 1, combien deux corps se touchent à l'écran, l'un devant l'autre ou côte à côte. */
+	const auto Touch = [&Seen](int32 A, int32 B)
+	{
+		const float Reach = static_cast<float>(Seen[A].Half + Seen[B].Half);
+		const float Gap = static_cast<float>(FVector2D(Seen[A].X - Seen[B].X, Seen[A].Y - Seen[B].Y).Size());
+		return Seen[B].bFront ? 1.f - Smooth(0.5f * Reach, Reach, Gap) : 0.f;
+	};
 	for (int32 I = 0; I < Foes.Num(); ++I)
 	{
 		const FSeen& Here = Seen[I];
 		if (Foes[I].bReady)
 		{
-			OutRanks[I] = -1.f;
+			OutRanks[I] = -LeadOf(Spaced);
 			continue;
 		}
-		if (Foes[I].bElite || Foes[I].bBoss || !Here.bFront || Spaced <= 0.f)
+		if (Foes[I].bBoss || !Here.bFront || Spaced <= 0.f)
 		{
+			OutRanks[I] = Foes[I].bBoss ? -Spaced : 0.f;
 			continue;
 		}
-		float Rank = Near + (1.f - Near) * (1.f - Smooth(FarSize, NearSize, static_cast<float>(Here.Half) * Zoom));
-		// Deux voisins de même taille ne prennent pas la même lumière : leur bord se lit
-		Rank += Spread * static_cast<float>(FMath::Fmod(Foes[I].Id * 0.618034, 1.0) - 0.5);
-		// Devant un ennemi qui prépare son coup : il s'efface, à mesure qu'il le couvre
-		for (const int32 J : Ready)
+		// La taille à l'écran dit la distance
+		float Rank = Foes[I].bElite ? EliteRank : Near + (1.f - Near) * (1.f - Smooth(FarSize, NearSize, static_cast<float>(Here.Half) * Zoom)), Masks = 0.f;
+		// Contre un corps plus important que lui, il recule à mesure qu'il le touche : un Élite devant le boss, les autres devant tous
+		for (const int32 J : Leads)
 		{
-			const FSeen& There = Seen[J];
-			if (!There.bFront || There.DeepCm <= Here.DeepCm) { continue; }
-			const float Reach = static_cast<float>(Here.Half + There.Half);
-			const float Gap = static_cast<float>(FVector2D(Here.X - There.X, Here.Y - There.Y).Size());
-			Rank = FMath::Max(Rank, Yield * (1.f - Smooth(0.5f * Reach, Reach, Gap)));
+			if (!Foes[I].bElite)
+			{
+				Rank = FMath::Max(Rank, Yield * Touch(I, J));
+				if (Foes[J].bReady && Seen[J].DeepCm > Here.DeepCm) { Masks = FMath::Max(Masks, Yield * Touch(I, J)); }
+			}
+			else if (Foes[J].bBoss) { Rank = FMath::Max(Rank, FMath::Lerp(EliteRank, Near, Touch(I, J))); }
 		}
-		OutRanks[I] = FMath::Clamp(Rank, 0.f, 1.f) * Spaced;
+		// Deux voisins ne prennent pas la même lumière : leur bord se lit. Sauf devant celui qui frappe : là, chacun s'efface
+		if (!Foes[I].bElite) { Rank = FMath::Max(Rank + Spread * static_cast<float>(FMath::Fmod(Foes[I].Id * 0.618034, 1.0) - 0.5), Masks); }
+		OutRanks[I] = FMath::Clamp(Rank, Foes[I].bElite ? EliteRank : 0.f, 1.f) * Spaced;
 	}
 }
 
@@ -137,7 +152,7 @@ float FBSCrowdRank::Ease(float Now, float Wanted, float Dt) const
 float FBSCrowdRank::Hides(const FBSCrowdFoe& Body, const TArray<FBSCrowdFoe>& Foes, const FVector& Eye, const FVector& Ahead) const
 {
 	using namespace BSCrowdRankDetail;
-	if (!bOn || !Body.bElite)
+	if (!bOn || Body.bBoss || Body.bReady || Body.bFought || (!Body.bElite && Body.HeightCm < VeilTallCm))
 	{
 		return 0.f;
 	}
@@ -155,13 +170,13 @@ float FBSCrowdRank::Hides(const FBSCrowdFoe& Body, const TArray<FBSCrowdFoe>& Fo
 	return static_cast<float>(FMath::Min(Most, 1.0));
 }
 
-void FBSCrowdRank::StepVeil(FBSCrowdVeil& Veil, float Hidden, bool bReady, float Dt) const
+void FBSCrowdRank::StepVeil(FBSCrowdVeil& Veil, float Hidden, bool bNeeded, float Dt) const
 {
 	// Il faut découvrir la moitié de ce qui a déclenché l'effacement pour en sortir : pas de va-et-vient au seuil
-	const bool bHides = !bReady && Hidden >= (Veil.HidesS >= VeilWaitS ? 0.5f * VeilFrom : VeilFrom);
+	const bool bHides = !bNeeded && Hidden >= (Veil.HidesS >= VeilWaitS ? 0.5f * VeilFrom : VeilFrom);
 	Veil.HidesS = bHides ? FMath::Min(Veil.HidesS + Dt, VeilWaitS) : 0.f;
 	const float Wanted = Veil.HidesS >= VeilWaitS ? VeilMax : 0.f;
-	const float Span = Wanted > Veil.Shown ? VeilS : bReady ? VeilBackS : VeilS;
+	const float Span = Wanted > Veil.Shown ? VeilS : bNeeded ? VeilBackS : VeilS;
 	const float Step = Span <= 0.f ? 1.f : VeilMax * Dt / Span;
 	Veil.Shown = FMath::Clamp(Wanted, Veil.Shown - Step, Veil.Shown + Step);
 }
