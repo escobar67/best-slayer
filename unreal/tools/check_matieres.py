@@ -373,8 +373,8 @@ def cour():
     out = {}
     for when, look in (("", arena["lighting_peint"]), (" (jour)", arena["lighting_peint_jour"])):
         lit = not when
-        env.update({"lit": lit, "look": look, "pale": look["stone_pale_tint"] if lit else "#BEBCBB", "mid": look["stone_mid_tint"] if lit else "#9C9A9B",
-                    "edge": 0, "inside": 0, "cloth": 0})
+        env.update({"lit": lit, "look": look, "pale": look["stone_pale_tint"] if lit else "#9F9482", "mid": look["stone_mid_tint"] if lit else "#7B7364",
+                    "edge": 0, "inside": 0, "cloth": 0, "bleach": 0})
         for n in ast.walk(tree):
             if not (isinstance(n, ast.Call) and getattr(n.func, "id", "") == "make" and getattr(n.args[1], "id", "") in ("metal", "stone", "floor", "cloth")):
                 continue

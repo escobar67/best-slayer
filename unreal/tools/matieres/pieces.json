@@ -3,9 +3,9 @@
 	"contremaitre": [
 		{"type": "pans", "emplacements": "AB", "force": 0.13, "lent": 0.10, "cm": 80},
 		{"type": "joints", "os": ["LeftLeg", "RightLeg", "Foot", "ToeBase", "UpLeg"], "emplacements": "AB", "cm": 44, "largeur": 0.7, "ton": 0.08, "force": 0.75},
-		{"type": "toles", "os": ["LeftLeg", "RightLeg"], "emplacements": "AB", "cm": 44, "epais": 6.0, "clair": 0.75, "ombre": 0.95, "nu": 0.95},
-		{"type": "toles", "os": ["LeftUpLeg", "RightUpLeg"], "emplacements": "AB", "cm": 50, "epais": 6.5, "clair": 0.75, "ombre": 0.95, "nu": 0.95},
-		{"type": "toles", "os": ["Hips"], "emplacements": "A", "cm": 46, "epais": 6.0, "clair": 0.75, "ombre": 0.95, "nu": 0.95},
+		{"type": "toles", "os": ["LeftLeg", "RightLeg"], "emplacements": "AB", "cm": 44, "epais": 6.0, "clair": 0.75, "ombre": 0.95, "nu": 0.75},
+		{"type": "toles", "os": ["LeftUpLeg", "RightUpLeg"], "emplacements": "AB", "cm": 50, "epais": 6.5, "clair": 0.75, "ombre": 0.95, "nu": 0.75},
+		{"type": "toles", "os": ["Hips"], "emplacements": "A", "cm": 46, "epais": 6.0, "clair": 0.75, "ombre": 0.95, "nu": 0.75},
 		{"type": "martele", "os": ["Hips"], "emplacements": "A", "nombre": 90, "rayon": [12, 22], "ecart": 21, "graine": 21, "force": 1.7, "nuance": 0.36},
 		{"type": "martele", "os": ["LeftLeg", "RightLeg", "LeftUpLeg", "RightUpLeg", "ToeBase"], "emplacements": "AB", "nombre": 420, "rayon": [12, 22], "ecart": 21, "graine": 22, "force": 1.7, "nuance": 0.36},
 		{"type": "joints", "os": ["RightHand"], "cm": 62, "largeur": 0.8, "ton": 0.08, "vis_cm": 2.8, "force": 0.8},

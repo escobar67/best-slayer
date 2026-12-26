@@ -29,23 +29,23 @@
 		"apres": {
 			"A": {
 				"luminance": 0.028,
-				"saturation": 0.333,
+				"saturation": 0.335,
 				"rugosite": 0.524,
 				"metal": 0.55,
-				"nu": 0.093,
+				"nu": 0.087,
 				"coulures": 0.018,
 				"teinte": 1.0,
-				"ecart": 0.573
+				"ecart": 0.529
 			},
 			"B": {
 				"luminance": 0.037,
-				"saturation": 0.511,
+				"saturation": 0.51,
 				"rugosite": 0.546,
 				"metal": 0.051,
-				"nu": 0.063,
+				"nu": 0.059,
 				"coulures": 0.022,
 				"teinte": 0.997,
-				"ecart": 1.067
+				"ecart": 1.001
 			},
 			"C": {
 				"luminance": 0.039,
@@ -58,7 +58,7 @@
 				"ecart": 0.199
 			}
 		},
-		"empreinte": "ec1a64db993ea816"
+		"empreinte": "59eb39b288145f6e"
 	},
 	"grand_recycleur": {
 		"avant": {
