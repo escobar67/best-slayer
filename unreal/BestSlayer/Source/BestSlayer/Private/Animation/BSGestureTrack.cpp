@@ -52,11 +52,11 @@ namespace
 	}
 
 	/** Une ligne par courbe refusée et par clé inconnue d'un geste : sans elle, la partie du geste manque sans un mot. */
-	void GestureProblems(const FBSFlatJson& One, const FString& Where, int32 Legs, TArray<FString>& Out)
+	void GestureProblems(const FBSFlatJson& One, const FString& Where, int32 Legs, TArray<FString>& Problems)
 	{
-		const auto Check = [&One, &Where, &Out](const FString& Path, int32 MinWidth)
+		const auto Check = [&One, &Where, &Problems](const FString& Path, int32 MinWidth)
 		{
-			if (!FBSGestureCurve::Load(One, Path, MinWidth).IsValid()) { Out.Add(Where + TEXT(" > ") + Path + TEXT(" : clés mal écrites, courbe ignorée")); }
+			if (!FBSGestureCurve::Load(One, Path, MinWidth).IsValid()) { Problems.Add(Where + TEXT(" > ") + Path + TEXT(" : clés mal écrites, courbe ignorée")); }
 		};
 		for (const FString& Part : GestureNames(One))
 		{
@@ -76,10 +76,10 @@ namespace
 				for (const FString& Curve : GestureNames(Under))
 				{
 					if (Curve == TEXT("at") || Curve == TEXT("elbow") || Curve == TEXT("blade")) { Check(FBSFlatJson::Key(Part, Curve), Curve == TEXT("at") ? 3 : 2); }
-					else { Out.Add(Where + TEXT(" > ") + Part + TEXT(" > ") + Curve + TEXT(" : clé inconnue")); }
+					else { Problems.Add(Where + TEXT(" > ") + Part + TEXT(" > ") + Curve + TEXT(" : clé inconnue")); }
 				}
 			}
-			else { Out.Add(Where + TEXT(" > ") + Part + TEXT(" : clé inconnue")); }
+			else { Problems.Add(Where + TEXT(" > ") + Part + TEXT(" : clé inconnue")); }
 		}
 	}
 }
