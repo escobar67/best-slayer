@@ -940,7 +940,7 @@ def horde(sc, grains, co, a):
         m = foule.measure(np.asarray(Image.open(png).convert("RGB"), "f") / 255, index, own, crowd.who)
         foule.record(os.path.join(a.dossier, "mesures.json"), "fonderie_" + name, m)
         if a.fond:
-            at = next(v for k, v in ch.items() if "Position" in k)[..., :3]
+            at = np.dstack([next(v for k, v in ch.items() if k.endswith("Position." + c)) for c in "XYZ"])
             foule.backdrop(a.fond, crowd, np.asarray(Image.open(png).convert("RGB"), "f") / 255, at, index, eye, fwd, *foule.VIEWS[name])
         print(foule.tell("fonderie " + name, m), flush=True)
 
