@@ -392,20 +392,7 @@ void UBSClipAnimInstance::Advance(FBSClipPlayback& Clip, float Dt) const
 		return;
 	}
 	const float Length = FMath::Max(Clip.Sequence->GetPlayLength(), KINDA_SMALL_NUMBER);
-	Clip.Time += Dt * Clip.Rate * (Clip.bLoop ? Living.GetClipSign() : 1.f);
-	if (Clip.bLoop)
-	{
-		Clip.Time = FMath::Fmod(Clip.Time, Length);
-		if (Clip.Time < 0.f)
-		{
-			Clip.Time += Length;
-		}
-	}
-	else
-	{
-		Clip.Over = Clip.Time > Length ? Clip.Over + Clip.Time - Length : 0.f;
-		Clip.Time = FMath::Clamp(Clip.Time, 0.f, Length);
-	}
+	BSClipRules::Advance(Clip.Time, Clip.Over, Dt * Clip.Rate * (Clip.bLoop ? Living.GetClipSign() : 1.f), Length, Clip.bLoop);
 }
 
 void UBSClipAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
