@@ -394,7 +394,18 @@ namespace BSCourCourtImpl
 			for (int32 k = 0; X < HalfW - 0.01; ++k)
 			{
 				const double Wide = std::min(1.5 + 1.1 * CourHash(r * 7.3 + k * 2.1) + (k == 0 && r % 2 ? 0.7 : 0.0), HalfW - X);
-				if (Y < Crest(X + Wide * 0.5) - 0.4 * CourHash(r * 1.9 + k))
+				const double Room = Crest(X + Wide * 0.5) + 1.5 * (CourHash(r * 1.9 + k * 4.3) - 0.62) - Y;   // ce qui reste de mur au-dessus de ce bloc
+				if (Room > 0.0 && Room < 1.0 && r > 0)
+				{
+					// bloc de la ligne de rupture : épaufré, plus bas d'un bout, déchaussé de quelques degrés
+					const double Tall = Course * (0.55 + 0.45 * CourHash(r * 2.3 + k * 6.7)), Slip = 0.12 * (CourHash(r * 8.9 + k * 1.7) - 0.5);
+					const double Lean = 0.26 * (CourHash(r * 4.1 + k * 7.9) - 0.5), Chip = Wide * (0.62 + 0.3 * CourHash(r * 6.3 + k * 2.9));
+					const double Side = CourHash(r * 5.7 + k * 3.7) < 0.5 ? -1.0 : 1.0;
+					const FCourFrame Loose = G.Moved(Center + X + Wide * 0.5, Y - (Course - Tall) * 0.5, Z + Slip);
+					M.Stone(EMat::Pale, Loose, FVector(0, -Tall * 0.18, 0), FVector(Wide - 0.02, Tall * 0.64, 1.5), 0.12, 0.5);
+					M.Stone(EMat::Pale, Loose.Moved(Side * (Wide - Chip) * 0.5, Tall * 0.2, 0).Rolled(Lean), FVector(0, 0, 0), FVector(Chip, Tall * 0.62, 1.38), 0.17, 0.6);
+				}
+				else if (Room > 0.0)
 				{
 					const double Push = 0.07 * (CourHash(r * 3.7 + k * 5.9) - 0.5);
 					M.Stone(EMat::Pale, G, FVector(Center + X + Wide * 0.5, Y, Z + Push), FVector(Wide - 0.02, Course - 0.02, 1.5), 0.05, 0.38 + 0.3 * CourHash(r * 5.1 + k * 3.3));
@@ -443,7 +454,7 @@ namespace BSCourCourtImpl
 				const double Lx = -4.7 + k * 1.6 + (r % 2) * 0.75 + 0.7 * (CourHash(r * 2.7 + k * 9.1) - 0.5);
 				const double Y = Upper + 1.9 + r * 1.55 + 0.6 * (CourHash(r * 6.1 + k * 1.3) - 0.5);
 				const double Size = 0.17 + 0.36 * std::pow(CourHash(r * 4.9 + k * 3.1), 1.6);
-				if (std::fabs(Lx) > HalfW - 0.5 || Y > Crest(Lx) - 1.3 || Y > Crest(Lx - 0.7) - 1.0 || Y > Crest(Lx + 0.7) - 1.0
+				if (std::fabs(Lx) > HalfW - 0.5 || Y > Crest(Lx) - 2.1 || Y > Crest(Lx - 0.7) - 1.8 || Y > Crest(Lx + 0.7) - 1.8
 					|| std::hypot(Lx - Last.X, Y - Last.Y) < 2.6)
 				{
 					continue;

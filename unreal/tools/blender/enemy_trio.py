@@ -64,7 +64,7 @@ LOOK.update({
     "s_acide": dict(base=(.420, .610, .090), base2=(.270, .410, .070), rough=.22, metal=0, dessous=((.190, .220, .080), .6, 0), eclat=.18, rouille=0, arete=.2, coule=((.62, .82, .16), .8), grain="emaille", relief=.0040),
     "s_croute": dict(base=(.520, .580, .210), base2=(.330, .380, .130), rough=.34, metal=0, dessous=((.70, .72, .42), .7, 0), eclat=.12, rouille=0, arete=.5, coule=((.20, .23, .08), .3), grain="coule_fonte", relief=.0030),
     # Pétard
-    "p_orange": dict(base=(.770, .290, .075), base2=(.620, .195, .055), rough=.27, metal=0, dessous=((.230, .165, .140), .72, .45), eclat=.23, rouille=.50, arete=.8, coule=((.22, .10, .06), .55), grain="emaille", relief=.0036),
+    "p_orange": dict(base=(.815, .450, .098), base2=(.665, .345, .076), rough=.27, metal=0, dessous=((.230, .165, .140), .72, .45), eclat=.23, rouille=.50, arete=.8, coule=((.22, .10, .06), .55), grain="emaille", relief=.0036),
     "p_fer": dict(base=(.390, .320, .285), base2=(.265, .215, .195), rough=.52, metal=.68, dessous=((.70, .64, .58), .36, 1.0), eclat=.06, rouille=.55, arete=.95, coule=((.40, .20, .10), .45), grain="martele", relief=.0030),
     "p_cuivre": dict(base=(.560, .395, .235), base2=(.400, .265, .160), rough=.42, metal=.85, dessous=((.88, .68, .42), .28, 1.0), eclat=.02, rouille=0, arete=1.0, coule=((.20, .13, .09), .4), grain="martele", relief=.0018),
     "p_meche": dict(base=(.640, .530, .360), base2=(.480, .370, .240), rough=.95, metal=0, dessous=((.74, .64, .46), .95, 0), eclat=.12, rouille=0, arete=.4, coule=((.28, .20, .13), .4), grain="corde", relief=.0020),
@@ -317,6 +317,28 @@ def poly(pts, u):
     return tuple(a + (b - a) * (k - i) for a, b in zip(pts[i], pts[i + 1]))
 
 
+def galbe(pts, u, plis=()):
+    """Point d'une courbe tendue qui passe par `pts` (tôle emboutie) ; `plis` : indices où l'arête reste vive."""
+    n = len(pts) - 1
+    k = min(max(u, 0.0), 1.0) * n
+    i = min(int(k), n - 1)
+    f = k - i
+    p0 = pts[i - 1] if i > 0 and i not in plis else tuple(2 * a - b for a, b in zip(pts[i], pts[i + 1]))
+    p3 = pts[i + 2] if i + 2 <= n and i + 1 not in plis else tuple(2 * b - a for a, b in zip(pts[i], pts[i + 1]))
+    return tuple(.5 * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f * f + (3 * b - a - 3 * c + d) * f ** 3) for a, b, c, d in zip(p0, pts[i], pts[i + 1], p3))
+
+
+def bombe(pts, rows, c=(0, 0), plis=()):
+    """Comme `facet`, mais galbée dans les deux sens : aucune facette plate sur les grandes tôles."""
+    rows = [tuple(q) + (0,) * (4 - len(q)) for q in rows]
+
+    def fn(u, v):
+        x, y = galbe(pts, u, plis)
+        z, rx, ry, dy = galbe(rows, v)
+        return (c[0] + x * rx, c[1] + dy + y * ry, z)
+    return fn
+
+
 def facet(pts, rows, c=(0, 0)):
     """fn(u, v) d'une tôle pliée : profil brisé `pts` (x, y) mis à l'échelle par les lignes (z, rx, ry[, dy])."""
     def fn(u, v):
@@ -370,9 +392,9 @@ def build_tank():
     rng = random.Random(4)
     # cuirasse : plastron à carène, dossière, trois lames de ventre
     body = [(1.415, .372, .285), (1.47, .420, .322), (1.60, .452, .335), (1.68, .405, .285), (1.745, .280, .190)]
-    chest = facet(FRONT, body)
+    chest = bombe(FRONT, body, plis=(4,))
     plaque(B, chest, 32, 12, .034, "t_fer", "torso", rolls="hbgd", roll=.015, roll_kind="t_bronze", inner=(0, 0, 1.55), studs=[(u, .13) for u in (.07, .19, .31, .69, .81, .93)] + [(u, .80) for u in (.19, .81)])
-    back = facet(BACK, body)
+    back = bombe(BACK, body)
     plaque(B, back, 20, 8, .034, "t_fer", "torso", rolls="hb", roll=.014, inner=(0, 0, 1.55), studs=[(u, .12) for u in (.1, .3, .7, .9)])
     # lame de sternum : une seconde épaisseur, soudée là où il prend les coups
     sternum = lambda u, v: Vector(chest(.375 + .25 * u, .16 + .62 * v - .20 * abs(2 * u - 1) * (1 - v))) + Vector((0, -.024, 0))  # noqa: E731
@@ -381,7 +403,7 @@ def build_tank():
     patch = lambda u, v: Vector(chest(.135 + .20 * u + .02 * v, .30 + .36 * v)) + normal_of(chest, .135 + .20 * u, .30 + .36 * v, (0, 0, 1.55)) * .024  # noqa: E731
     plaque(B, patch, 6, 6, .018, "t_noir", "torso", inner=(0, 0, 1.5), studs=[(.1, .12), (.9, .12), (.1, .88), (.9, .88), (.5, .1), (.5, .9)], stud=.013)
     for k, (z, rx, ry) in enumerate(((1.250, .285, .215), (1.310, .295, .225), (1.372, .318, .245))):
-        plaque(B, facet(FRONT, [(z - .040, rx * 1.05, ry * 1.05), (z + .040, rx * .96, ry * .96)]), 32, 2, .018, "t_noir" if k % 2 else "t_fer", "torso" if k else "hips", rolls="b", roll=.008)
+        plaque(B, bombe(FRONT, [(z - .040, rx * 1.05, ry * 1.05), (z + .040, rx * .96, ry * .96)], plis=(4,)), 32, 2, .018, "t_noir" if k % 2 else "t_fer", "torso" if k else "hips", rolls="b", roll=.008)
     loft(B, [(0, 0, 1.18), (0, 0, 1.45)], [(.262, .20), (.29, .22)], "t_maille", "torso", sides=18)
     # gorgerin : un collier de fonte sous le casque
     plaque(B, around(-180, 180, [(1.695, .315, .215), (1.745, .235, .185), (1.785, .222, .180)], c=(0, .0)), 30, 4, .024, "t_noir", "torso", rolls="h", roll=.013, roll_kind="t_bronze")
@@ -440,23 +462,25 @@ def build_tank():
 
             def fn(u, v, a=a, b=b, lift=lift):
                 t = a + (b - a) * v
-                y, h = poly(hood, u)
-                wide = .74 + .26 * min(1.0, t * 2.2) - .10 * max(0.0, t - .75) / .25
-                return (s * (x0 + L * t - .05 * max(0.0, h - .6)), .01 + y * (ry * wide + lift), z - drop * t * t + h * (rz * (.86 + .14 * wide) + lift))
+                y, h = galbe(hood, u)
+                wide = .74 + .24 * math.sin(math.pi * min(1.0, .06 + .80 * t))   # la tôle s'ouvre puis se referme : un galbe, pas un tuyau
+                gonfle = lift + .016 * math.sin(math.pi * v)
+                return (s * (x0 + L * t - .05 * max(0.0, h - .6)), .01 + y * (ry * wide + gonfle), z - drop * t * t + h * (rz * (.86 + .14 * wide) + gonfle))
             plaque(B, fn, 28, 4, .026, "t_fer" if k != 1 else "t_noir", bone, rolls="hgd" if k == lames - 1 else "h", roll=.014, roll_kind="t_bronze" if k == lames - 1 else None, inner=(s * (x0 + x1) / 2, 0, z - .1),
                    studs=[(u, .62) for u in (.07, .215, .40, .60, .785, .93)], stud=.016)
         # joue du bout : un pan incliné, fendu d'une nervure d'acier
         zc = z - drop
 
         def cheek(u, v):
-            y, h = poly(hood, u)
-            return (s * (x1 + .075 * (1 - v) ** .8), .01 + y * ry * .90 * (.42 + .58 * v), zc + (h - .1) * rz * .97 * (.42 + .58 * v) + .1 * rz)
-        plaque(B, cheek, 28, 3, .022, "t_fer", bone, inner=(0, 0, z))
+            y, h = galbe(hood, u)
+            k = .20 + .80 * v
+            return (s * (x1 + .085 * math.sqrt(max(0.0, 1 - k ** 2.2))), .01 + y * ry * .90 * k, zc + (h - .1) * rz * .97 * k + .1 * rz)
+        plaque(B, cheek, 28, 5, .022, "t_fer", bone, inner=(0, 0, z))
         core = lambda u, v: cheek(u, .0) if v > .5 else (cheek(u, 0)[0] + s * .004, .01, zc + .20 * rz)  # noqa: E731
         shell(B, core, 28, 2, .012, "t_noir", bone)
-        box(B, (.045, .062, rz * 1.02), (s * (x1 + .072), .01, zc + .33 * rz), "t_acier", bone, bevel=.010)
+        box(B, (.045, .062, rz * 1.02), (s * (x1 + .080), .01, zc + .33 * rz), "t_acier", bone, bevel=.010)
         for q in (-.02, .68):
-            dome(B, (s * (x1 + .094), .01, zc + q * rz), (s, 0, 0), .016, "t_noir", bone)
+            dome(B, (s * (x1 + .102), .01, zc + q * rz), (s, 0, 0), .016, "t_noir", bone)
     pauldron(-1, .270, .800, .315, .300, 1.715, .085, 3, "arm_R")
     pauldron(1, .270, .580, .255, .240, 1.720, .030, 2, "arm_L")
 
@@ -501,7 +525,10 @@ def build_tank():
     def leg(s):
         th, sn = ("thigh_L", "shin_L") if s > 0 else ("thigh_R", "shin_R")
         hip, knee, ank = Vector((.205 * s, .01, .985)), Vector((.268 * s, -.03, .615)), Vector((.300 * s, .02, .165))
-        loft(B, [hip, hip.lerp(knee, .45), knee], [.150, .148, .118], "t_maille", th, sides=16, res=3)
+        loft(B, [hip, hip.lerp(knee, .45), knee], [.150, .150, .138], "t_maille", th, sides=16, res=3)
+        # genou plein : la boule de maille ferme la cuisse et la genouillère, quel que soit le pli
+        sphere(B, 1.0, tuple(knee + Vector((0, 0, .02))), "t_maille", th, u=16, v=10, scale=(.136, .138, .140))
+        sphere(B, 1.0, tuple(knee + Vector((0, -.015, .010))), "t_noir", sn, u=20, v=12, scale=(.147, .156, .146))
         cuisse = around(-172, -8, [(.66, .128, .128, -.02), (.78, .155, .152), (.94, .160, .155)], c=(.24 * s, 0), keel=.08, power=2.2)
         plaque(B, cuisse, 16, 6, .020, "t_fer", th, rolls="b", roll=.010, inner=(.24 * s, 0, .8), studs=[(.1, .3), (.9, .3)])
         # tassettes : une grande devant, une derrière, pendues par des lanières
@@ -516,8 +543,8 @@ def build_tank():
             mid = Vector(tas(.5, .5)) + normal_of(tas, .5, .5, (.19 * s, 0, 1)) * .018
             strap(B, [Vector(tas(.5, 1.0)) + Vector((0, 0, .055)), Vector(tas(.5, .92)) + normal_of(tas, .5, .92, (.19 * s, 0, 1)) * .018, mid + Vector((0, 0, .03))], .042, th, kind="cuir", buckle=1, up=tuple(normal_of(tas, .5, .5, (.19 * s, 0, 1))), res=3)
         # genou : coque d'acier et pointe de bronze
-        plaque(B, lambda u, v: _dome(knee + Vector((0, -.015, .01)), (.150, .160, .150), -190 + 200 * u, -48 + 105 * v, .10), 18, 9, .021, "t_acier", sn, rolls="bh", roll=.010, inner=tuple(knee), studs=[(.10, .5), (.90, .5)], stud=.020, stud_kind="t_bronze")
-        loft(B, [knee + Vector((0, -.150, -.085)), knee + Vector((0, -.195, .0)), knee + Vector((0, -.172, .085))], [(.030, .016), (.052, .034), (.024, .014)], "t_bronze", sn, sides=8, power=1.5, res=3)
+        plaque(B, lambda u, v: _dome(knee + Vector((0, -.015, .01)), (.150, .160, .150), -190 + 200 * u, -48 + 88 * v, .04), 18, 8, .021, "t_acier", sn, rolls="bh", roll=.010, inner=tuple(knee), studs=[(.10, .5), (.90, .5)], stud=.020, stud_kind="t_bronze")
+        loft(B, [knee + Vector((0, -.150, -.085)), knee + Vector((0, -.195, .0)), knee + Vector((0, -.166, .080))], [(.030, .016), (.052, .034), (.024, .014)], "t_bronze", sn, sides=8, power=1.5, res=3)
         # grève en cloche : deux coques, charnière dehors, lanières au mollet
         c = (.290 * s, .0)
         rows = [(.150, .196, .205, .0), (.235, .158, .168), (.36, .164, .172), (.49, .190, .192), (.585, .160, .160)]
@@ -529,9 +556,9 @@ def build_tank():
         # soleret : cinq lames qui se chevauchent, pointe d'acier usée
         for k, (y, z, w, h) in enumerate(((-.005, .145, .150, .105), (-.085, .118, .158, .092), (-.160, .095, .155, .076), (-.225, .074, .140, .060))):
             sph_plate(B, (.306 * s, y, .022), (w * 1.12, .118, (z + .028) * 1.12), (-180, 0), (0, 84), .015, "t_fer" if k % 2 == 0 else "t_noir", sn, nu=14, nv=6, bevel=.003)
-        loft(B, [(.302 * s, -.225, .050), (.304 * s, -.300, .044), (.306 * s, -.375, .022)], [(.140, .052), (.104, .040), (.014, .014)], "t_acier", sn, sides=12, power=2.6, res=3, up=(0, 0, 1))
+        loft(B, [(.302 * s, -.225, .050), (.304 * s, -.275, .044), (.306 * s, -.305, .026)], [(.140, .052), (.104, .040), (.014, .014)], "t_acier", sn, sides=12, power=2.6, res=3, up=(0, 0, 1))
         loft(B, [(.302 * s, .165, .075), (.302 * s, .06, .10)], [(.112, .072), (.140, .098)], "t_noir", sn, sides=14, power=3.2, up=(0, 0, 1), bevel=.01)
-        loft(B, [(.302 * s, .185, .016), (.302 * s, .0, .016), (.303 * s, -.20, .016), (.305 * s, -.345, .014)], [(.125, .018), (.176, .018), (.166, .018), (.056, .012)], "cuir", sn, sides=14, power=3.5, res=2, up=(0, 0, 1))
+        loft(B, [(.302 * s, .185, .016), (.302 * s, .0, .016), (.303 * s, -.19, .016), (.305 * s, -.285, .014)], [(.125, .018), (.176, .018), (.166, .018), (.056, .012)], "cuir", sn, sides=14, power=3.5, res=2, up=(0, 0, 1))
     mirror(leg)
 
     # pagne : deux épaisseurs de laine rouge, ourlet brûlé, un rapiéçage cousu
@@ -541,7 +568,7 @@ def build_tank():
             fold = math.sin(u * math.pi * waves + phase) * (.007 + .030 * v)
             return (x + .012 * math.sin(3 * v + phase), y + sign * (.030 * v + .045 * v * v) + fold - sign * .035 * (2 * u - 1) ** 2, z0 - long * v)
         return fn
-    front = pan(.315, .74, -.318, 1.165, 5, .4, -1)
+    front = pan(.315, .67, -.318, 1.165, 5, .4, -1)
     cloth(B, front, "rag", "t_drap", nu=26, nv=16, tear=.20, seed=6, thick=.012)
     cloth(B, pan(.250, .56, -.286, 1.165, 4, 1.9, -1), "rag", "cuir", nu=16, nv=9, tear=.14, seed=2)
     for u0, v0, du, dv in ((.60, .42, .24, .13),):
@@ -555,11 +582,11 @@ def build_tank():
 
     # LA PORTE DU FOUR. u : de l'avant vers l'arrière ; v : du bas vers le haut
     def door(u, v, out=0.0):
-        front_edge = -.500 + .085 * v + .05 * math.sin(math.pi * v)
+        front_edge = -.455 + .125 * v + .035 * math.sin(math.pi * v) + .13 * max(0, (v - .70) / .30) ** 2 + .05 * max(0, (.15 - v) / .15) ** 2
         rear = .600 - .045 * v
         y = front_edge + (rear - front_edge) * u
-        top = 2.105 - .150 * u - .28 * max(0, u - .42) ** 1.2 - .10 * max(0, .10 - u) / .10
-        low = .425 + .05 * max(0, u - .8) / .2 + .045 * max(0, .12 - u) / .12
+        top = 2.105 - .150 * u - .28 * max(0, u - .42) ** 1.2 - .15 * max(0, (.24 - u) / .24) ** 1.5
+        low = .450 + .05 * max(0, u - .8) / .2 + .10 * max(0, (.22 - u) / .22) ** 1.5
         z = low + (top - low) * v
         bulge = .150 * (1 - (2 * u - 1) ** 2)
         return Vector((.655 + out + bulge + .095 * (1 - v) ** 1.5 - .04 * v, y, z))
@@ -623,7 +650,7 @@ def build_tank():
 
     STORY["plan"] = (tuple(Vector((0, -.52, 1.0)).normalized()), .735, .045, "t_email")
     STORY["zones"] = [("poli", P_ + ax * .19, .13, .9), ("suie", (0, .50, 1.80), .26, .85), ("suie", (0, .56, 1.42), .16, .6), ("poli", door(.10, .60, 0), .15, .45), ("suie", (0, -.42, .46), .22, .95), ("suie", (0, .42, .42), .20, .9),
-                      ("poli", (.302, -.36, .04), .11, .9), ("suie", door(.40, .85, -.05), .30, .7)]
+                      ("poli", (.302, -.31, .04), .11, .9), ("suie", door(.40, .85, -.05), .30, .7)]
     cut = lambda u0, v0, u1, v1, w: (door(u0, v0, .02), door(u1, v1, .02), w)  # noqa: E731
     STORY["coupes"] = [cut(.10, .93, .28, .74, .011), cut(.55, .84, .80, .60, .013), cut(.62, .86, .84, .66, .008), cut(.16, .64, .34, .42, .009), cut(.52, .62, .70, .56, .007), cut(.74, .50, .90, .36, .010),
                        (chest(.68, .74), chest(.86, .40), .009), ((-.34, -.16, 2.00), (-.62, -.20, 1.96), .009)]
@@ -1045,11 +1072,11 @@ def build_petard():
         loft(B, [(x, .092, .050), (x, .055, .066), (x, .000, .072), (x * 1.02, -.055, .058), (x * 1.04, -.120, .052), (x * 1.05, -.178, .040), (x * 1.05, -.196, .030)],
              [(.030, .026), (.056, .050), (.060, .056), (.063, .044), (.074, .046), (.054, .032), (.018, .012)], kind, bone, sides=18, power=2.4, res=3, up=(0, 0, 1))
         turned([(.095, .050), (.118, .047), (.128, .051), (.133, .046)], 18, kind, bone, B, at=(x, .022, 0), thick=.006)
-        loft(B, [(x, .098, .013), (x, .040, .013), (x * 1.02, -.040, .013), (x * 1.04, -.125, .013), (x * 1.05, -.206, .014)], [(.040, .013), (.064, .013), (.066, .013), (.082, .013), (.030, .012)], "suie", bone, sides=20, power=3, res=3, up=(0, 0, 1))
+        loft(B, [(x, .098, .013), (x, .040, .013), (x * 1.02, -.040, .013), (x * 1.04, -.125, .021), (x * 1.05, -.192, .044)], [(.040, .013), (.064, .013), (.066, .013), (.082, .013), (.030, .012)], "suie", bone, sides=20, power=3, res=3, up=(0, 0, 1))
         for y in (.075, .035, -.05, -.09, -.13, -.17):   # crampons
             w = .062 if y > 0 else .080 if y > -.15 else .056
             for f in (-1, 1):
-                box(B, (.018, .020, .020), (x * 1.02 + (w - .004) * f, y, .012), "suie", bone, bevel=.003)
+                box(B, (.018, .020, .020), (x * 1.02 + (w - .004) * f, y, .012 + max(0, -y - .08) * .30), "suie", bone, bevel=.003)
         if s > 0:   # l'un est une botte de cuir ferrée au bout
             sph_plate(B, (x * 1.05, -.135, .020), (.079, .070, .066), (-185, 5), (0, 78), .006, "t_acier", bone, nu=14, nv=6)
             for y, z, w in ((-.020, .108, .054), (-.052, .100, .058)):

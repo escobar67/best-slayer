@@ -472,12 +472,13 @@ float askew = 0.5 * (rd.hash(float3(lot, 4.0)) - 0.5);
 float2 on_lot = q - at_lot;
 on_lot = float2(on_lot.x + askew * on_lot.y, on_lot.y - askew * on_lot.x);
 float2 side = abs(on_lot) - float2(0.7 + 1.1 * rd.hash(float3(lot, 5.0)), 0.6 + 0.9 * rd.hash(float3(lot, 6.0)));
-float mend = max(side.x, side.y) + 0.05 * (rd.fbm(p * 2.2 + 8.0) - 0.45);
+// coins ronds et bord mordu : le rouleau a étalé l'enrobé, il ne l'a pas coupé
+float mend = length(max(side + 0.35, 0.0)) + min(max(side.x, side.y) + 0.35, 0.0) - 0.35 + 0.42 * (rd.fbm(p * 1.3 + 8.0) - 0.45) + 0.10 * (rd.fbm(p * 5.0 + 4.0) - 0.45);
 mend = rd.hash(float3(lot, 7.0)) < 0.42 ? mend : 9.0;
-float around_mid = smoothstep(6.5, 9.0, r) * (1.0 - haul);
-float mended = smoothstep(0.01, -0.01, mend) * around_mid;
-col = lerp(col, crack * (1.05 + 0.5 * rd.noise(p * 26.0)), mended * 0.72);
-col = lerp(col, crack * 0.45, smoothstep(0.075, 0.045, abs(mend)) * around_mid * 0.85);
+float around_mid = smoothstep(9.0, 13.0, r) * (1.0 - haul);
+float mended = smoothstep(0.05, -0.12, mend) * around_mid;
+col = lerp(col, crack * (1.35 + 0.6 * rd.noise(p * 26.0)), mended * 0.52);
+col = lerp(col, crack * 0.6, smoothstep(0.08, 0.03, abs(mend)) * around_mid * 0.45 * smoothstep(0.36, 0.56, rd.fbm(p * 1.9 + 15.0)));   // cordon de goudron, usé par endroits
 // givre : il tient dans les creux et le long des fissures, là où le soleil ne passe plus ; poudre mate, gris-bleu, mordue par les pas
 float cold = smoothstep(0.50, 0.66, rd.fbm(p * 0.22 + 41.0)) * smoothstep(7.5, 15.0, r);
 float grit = rd.fbm(p * 6.5 + 2.0);

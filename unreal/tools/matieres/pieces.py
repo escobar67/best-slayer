@@ -8,7 +8,8 @@ pieces.json dit quoi et où, en cm du jeu, dans la pose de repos : x vers la gau
 
 Types : soudure (cordon dans un plan, rivets en option), plaque (tôle rapportée, soudée tout autour), griffes (rayures parallèles profondes),
 coulure (filets qui tombent d'une ligne), zone (tache de matière aux bords rongés), cercles (gravure concentrique), cloques, crateres, pans (chaque
-os et chaque pan a sa nuance), joints (grandes faces redécoupées en tôles vissées, irrégulières), rides (plis de peau ou fissures de roche).
+os et chaque pan a sa nuance), joints (grandes faces redécoupées en tôles vissées, irrégulières), rides (plis de peau ou fissures de roche),
+toles (lames qui se recouvrent, bord épais et martelé, ombre portée dessous), martele (coups de marteau larges et doux).
 Usage : python pieces.py [id…]      (numpy, scipy, pillow ; au cloud)
 """
 import json
@@ -192,6 +193,31 @@ def crateres(f, at, p, n, s, cache):
     f.add(at, k * r * (0.20 * rim - 0.42 * bowl), k * (0.28 * rim - 0.55 * step(1.0, 0.5, q)))
 
 
+def martele(f, at, p, n, s, cache):
+    """Coups de marteau : creux larges à fond doux, lèvre à peine relevée. Le relief moyen, entre la tôle et le grain."""
+    q, r = semis(p, s, cache, 90)
+    bowl, rim = np.clip(1 - q ** 2, 0, 1) ** 2, np.exp(-((q - 1.0) / 0.22) ** 2)
+    k = s.get("force", 1.0)
+    f.add(at, k * r * (0.05 * rim - 0.26 * bowl), s.get("nuance", 0.15) * (0.9 * rim - bowl))
+
+
+def toles(f, at, p, n, s):
+    """Lames qui se recouvrent, l'une sur l'autre vers le bas : le bord a une épaisseur, il est battu au marteau, usé clair, et fait son ombre."""
+    tall, thick = s["cm"], s.get("epais", 4.0)
+    side = f.bone[at] * 5.0 + (n[:, 1] > 0) * 2 + (n[:, 0] > 0)
+    tilt = s.get("biais", 0.12) * (noise(np.stack([f.bone[at] * 1.0, side * 0, side * 0], 1), 91) - 0.5) * 2
+    v = p[:, 2] + tilt * p[:, 0] + s.get("jeu", 0.10) * tall * (noise(p / (0.55 * tall), 92) - 0.5) + 0.9 * thick * (noise(p / (1.9 * thick), 93) - 0.5)
+    row = np.floor(v / tall)
+    up = v - row * tall                                                     # hauteur au-dessus du bord de sa lame
+    gap = tall - up                                                         # distance sous le bord de la lame du dessus
+    there = step(0.25, 0.45, noise(np.stack([f.bone[at] * 1.0, row, row * 0], 1), 94)) if s.get("rare") else 1.0
+    wall = step(0.75, 0.35, np.abs(n[:, 2])) * there                        # une face couchée n'a pas de lame
+    edge = step(0.0, 0.45 * thick, up)
+    lip = np.exp(-((up - 0.9 * thick) / (0.7 * thick)) ** 2)
+    worn = step(0.30, 0.62, noise(p / (2.6 * thick), 95))
+    f.add(at, thick * ((1 - up / tall) * edge + 0.30 * lip), s.get("clair", 0.34) * lip * worn - s.get("ombre", 0.62) * np.exp(-gap / (0.9 * thick)), s.get("nu", 0.0) * lip * worn, wall)
+
+
 def semis(p, s, cache, seed):
     """Les centres sont tirés une fois : les trois mesures de hauteur (pente) voient le même semis."""
     key = id(s)
@@ -302,9 +328,9 @@ def paint(f, rules, names, slots, cache, strict=True):
             c = s["centre"]
             face = step(0.2, 0.45, n[:, axis] * sign) * (np.abs(p[:, axis] - c[axis]) < s.get("profondeur", 80))
             globals()[s["type"]](f, at, p, n, s, p[:, iu] - c[iu], p[:, iv] - c[iv], face)
-        elif s["type"] in ("cloques", "crateres"):
+        elif s["type"] in ("cloques", "crateres", "martele"):
             globals()[s["type"]](f, at, p, n, s, cache)
-        elif s["type"] in ("soudure", "coulure", "zone", "pans", "joints", "rides"):
+        elif s["type"] in ("soudure", "coulure", "zone", "pans", "joints", "rides", "toles"):
             globals()[s["type"]](f, at, p, n, s)
         else:
             raise SystemExit("type de pièce inconnu : " + s["type"])
