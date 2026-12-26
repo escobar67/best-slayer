@@ -150,8 +150,8 @@ def game_maps(model_id, path, size):
     return {"base": lin[inside], "rugosite": rough[inside], "metal": metal[inside], "q": q, "n": n, "dedans": inside, "poids": weight}
 
 
-def corps(model_id, path, data=None, size=512, maps=None):
-    """Matière du corps entier, vue de près. maps : cartes déjà lues par game_maps (réglage en boucle)."""
+def corps(model_id, path, data=None, size=512, maps=None, vu=1.0):
+    """Matière du corps entier. maps : cartes déjà lues par game_maps (réglage en boucle) ; vu : 1 de près, 0 au loin, où le grain s'éteint."""
     m = maps or game_maps(model_id, path, size)
     size = m["dedans"].shape[0]
     near = matiere_regles.parametres(model_id, data)
@@ -176,7 +176,7 @@ def corps(model_id, path, data=None, size=512, maps=None):
         piece = _f(px[:, 2:] / 127.5 - 1.00392)
     out = np.zeros((n, 9), np.float32)
     args = [_f(m["base"]), _f(m["rugosite"]), _f(m["metal"])]
-    lib.matiere(n, *(_p(a) for a in args), _p(zone), _p(courbe), _p(nr), _p(bruit), _p(ton), _p(piece), _p(par), ctypes.c_float(1.0), _p(out))
+    lib.matiere(n, *(_p(a) for a in args), _p(zone), _p(courbe), _p(nr), _p(bruit), _p(ton), _p(piece), _p(par), ctypes.c_float(vu), _p(out))
     return {**m, "slot": np.where(zone.max(1) > 0.9, lead, -1), "couleur": out[:, :3].astype(np.float64), "rug": out[:, 3], "met": out[:, 4],
             "nu": out[:, 5], "crasse": out[:, 6], "filet": out[:, 7], "poudre": out[:, 8], "ton": ton}
 

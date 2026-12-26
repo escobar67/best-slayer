@@ -18,20 +18,21 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
-from empreinte import stamp
+from empreinte import BOSSES, HERO_GLB, model, stamp   # noqa: F401 (BOSSES : lu par les aperçus)
+import peau
 import rang
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
 RULES = json.load(open(os.path.join(HERE, "foule.json"), encoding="utf-8"))
-HERO_GLB = os.path.expanduser("~/.cache/best-slayer/chr_fantassin_tripo_jeu.glb")
 TROPHY = json.load(open(os.path.join(REPO, "unreal/BestSlayer/Data/trophees_elite.json"), encoding="utf-8"))
 
 # vue : position du héros (x, z de Godot, m), lacet du regard (0 = nord, 90 = est)
 VIEWS = {"centre": ((0, 9), 0), "coin_ne": ((5, -5), 45), "coin_se": ((5, 5), 135), "coin_so": ((-5, 5), 225), "coin_no": ((-5, -5), 315),
          "sud": ((0, -9), 180), "ouest": ((9, 0), 270)}
-MAIN = ("centre", "coin_ne", "coin_se", "coin_so", "coin_no")   # vues par défaut
+MAIN = ("centre", "sud", "coin_ne", "coin_se", "coin_so", "coin_no")   # vues par défaut
 PITCH = -10.0
+FOV = 102.0
 
 
 def spot(view):
@@ -208,15 +209,54 @@ def look_of(kind):
     return out
 
 
-def dress(me, kind):
+def _skin(t, p, skin, math_, link):
+    """Branche sur une matière la peau du jeu (peau.py), cuite de près et de loin ; entre les deux, le grain s'éteint avec la distance
+    comme dans matiere.hlsl > BsPres, à la finesse d'un écran 1080p."""
+    def tex(path, linear):
+        n = t.nodes.new("ShaderNodeTexImage")
+        n.image = bpy.data.images.load(path, check_existing=True)
+        n.image.colorspace_settings.name = "Non-Color" if linear else "sRGB"
+        return n.outputs[0]
+    color, finish = (tex(path, k) for k, path in enumerate(skin["loin"]))
+    if skin["pres"]:
+        eye = t.nodes.new("ShaderNodeCameraData")
+        step = math_("MULTIPLY", eye.outputs["View Distance"], 2 * math.tan(math.radians(FOV / 2)) * 100 / 1920)
+        fade = t.nodes.new("ShaderNodeMapRange")
+        fade.interpolation_type = "SMOOTHSTEP"
+        link(step, fade.inputs[0])
+        fade.inputs[1].default_value, fade.inputs[2].default_value = .4 * skin["loin_cm"], skin["loin_cm"]
+
+        def blend(far, near):
+            n = t.nodes.new("ShaderNodeMix")
+            n.data_type = "RGBA"
+            link(fade.outputs[0], n.inputs[0])
+            link(near, n.inputs[6])
+            link(far, n.inputs[7])
+            return n.outputs[2]
+        color, finish = (blend(far, tex(path, k)) for k, (far, path) in enumerate(zip((color, finish), skin["pres"])))
+    split = t.nodes.new("ShaderNodeSeparateColor")
+    link(finish, split.inputs[0])
+    link(color, p.inputs["Base Color"])
+    link(split.outputs[1], p.inputs["Roughness"])
+    link(split.outputs[2], p.inputs["Metallic"])
+    p.inputs["Specular IOR Level"].default_value = skin["specular"]
+
+
+def dress(me, kind, model_id, path):
     """Pose sur les matières d'un figurant les nœuds de couleur du jeu. Le rang vient de la couleur de l'objet : rouge = recul,
-    vert = éclat, bleu = clarté de la foule (l'équivalent du nombre par primitive d'Unreal)."""
-    look, tier = look_of(kind), SHARED["rangs"]["image"]
+    vert = éclat, bleu = clarté de la foule (l'équivalent du nombre par primitive d'Unreal). Le corps reçoit sa peau du jeu ; une lueur
+    ou une arme, à part dans le GLB, garde ses cartes et prend la couleur du type."""
+    tier = SHARED["rangs"]["image"]
     for m in me.materials:
         if not m or not m.use_nodes or m.get("bs_rang"):
             continue
         m["bs_rang"] = 1
         t = m.node_tree
+        look, skin = look_of(kind), peau.baked(model_id, path)
+        if m.name.split(".")[0] != skin["nom"] or os.environ.get("BS_SANS_LOOK"):
+            skin = None
+        else:
+            look.update({"saturation": 1.0, "linear": [1, 1, 1], "rouge_franc": 0.0})      # déjà dans la peau
         new, link = t.nodes.new, t.links.new
 
         def math_(op, a, b):
@@ -240,10 +280,13 @@ def dress(me, kind):
         link(info.outputs["Color"], split.inputs[0])
         back, lead, lift = split.outputs
         for p in [n for n in t.nodes if n.type == "BSDF_PRINCIPLED"]:
+            if skin:
+                _skin(t, p, skin, math_, link)
             code = new("ShaderNodeGroup")
             code.node_tree = _color_group()
             for k, v in (("Saturation", look["saturation"]), ("Rouge", look["rouge_franc"]), ("Gris", tier["fond_gris"]), ("Fond", tier["fond_gain"]),
-                         ("Eclat", tier["attaque_gain"])):
+                         ("Eclat", tier["boss_gain" if kind == "boss" else "attaque_gain"]), ("Menage", 0 if kind == "boss" else tier["clair_menage"]),
+                         ("Fond clair", tier["fond_clair"])):
                 code.inputs[k].default_value = v
             code.inputs["Teinte"].default_value = look["linear"] + [1]
             link(source(p.inputs["Base Color"]), code.inputs["Couleur"])
@@ -252,10 +295,20 @@ def dress(me, kind):
             link(math_("ADD", 1.0, math_("MULTIPLY", lift, tier["foule_gain"] - 1)), code.inputs["Foule"])
             link(code.outputs[0], p.inputs["Base Color"])
             rough = source(p.inputs["Roughness"])
-            link(math_("ADD", rough, math_("MULTIPLY", math_("SUBTRACT", 1.0, rough), math_("MULTIPLY", back, tier["fond_mat"]))), p.inputs["Roughness"])
+            link(math_("ADD", rough, math_("MULTIPLY", math_("SUBTRACT", 1.0, rough), math_("ADD", math_("MULTIPLY", back, tier["fond_mat"]), math_("MULTIPLY", lead, 0 if kind == "boss" else tier["attaque_mat"])))), p.inputs["Roughness"])
             _edge(t, p, code.outputs[0], back, lead, lift, math_, link) if look["rim"] else None
             glow = source(p.inputs["Emission Strength"])
-            link(math_("MULTIPLY", glow, math_("SUBTRACT", 1.0, math_("MULTIPLY", back, 1 - tier["fond_lueur"]))), p.inputs["Emission Strength"])
+            alive = math_("SUBTRACT", 1.0, math_("MULTIPLY", back, 1 - tier["fond_lueur"]))
+            if kind != "boss":
+                alive = math_("ADD", alive, math_("MULTIPLY", lead, tier["attaque_lueur"] - 1))
+            link(math_("MULTIPLY", glow, alive), p.inputs["Emission Strength"])
+        # l'effacement devant un boss : dans le jeu une trame fine, ici la même part de transparence
+        for o in [n for n in t.nodes if n.type == "OUTPUT_MATERIAL" and n.inputs[0].is_linked]:
+            clear, both = new("ShaderNodeBsdfTransparent"), new("ShaderNodeMixShader")
+            link(info.outputs["Alpha"], both.inputs[0])
+            link(clear.outputs[0], both.inputs[1])
+            link(o.inputs[0].links[0].from_socket, both.inputs[2])
+            link(both.outputs[0], o.inputs[0])
 
 
 READ = json.load(open(os.path.join(REPO, "unreal/BestSlayer/Data/presentation.json"), encoding="utf-8"))["readability"]
@@ -297,7 +350,7 @@ def _color_group():
     g = bpy.data.node_groups.new("BS_Rang", "ShaderNodeTree")
     for name in ("Couleur", "Teinte"):
         g.interface.new_socket(name, in_out="INPUT", socket_type="NodeSocketColor")
-    for name in ("Saturation", "Rouge", "Recul", "Avant", "Gris", "Fond", "Eclat", "Foule"):
+    for name in ("Saturation", "Rouge", "Recul", "Avant", "Gris", "Fond", "Eclat", "Foule", "Menage", "Fond clair"):
         g.interface.new_socket(name, in_out="INPUT", socket_type="NodeSocketFloat")
     g.interface.new_socket("Sortie", in_out="OUTPUT", socket_type="NodeSocketColor")
     new, link = g.nodes.new, g.links.new
@@ -330,8 +383,11 @@ def _color_group():
     c = [m("MULTIPLY", lerp(a, b, red), t) for a, b, t in zip(grey, pure, tint)]
     lum = m("ADD", m("ADD", m("MULTIPLY", c[0], .2126), m("MULTIPLY", c[1], .7152)), m("MULTIPLY", c[2], .0722))
     dull = m("MULTIPLY", i["Recul"], i["Gris"])
-    gain = m("MULTIPLY", lerp(1.0, i["Fond"], i["Recul"]), lerp(1.0, i["Eclat"], i["Avant"]))
-    gain = m("MULTIPLY", gain, i["Foule"])
+    # une matière déjà claire monte moins, et recule davantage : ni crème devant, ni phare au fond
+    up = m("MULTIPLY", lerp(1.0, i["Eclat"], i["Avant"]), i["Foule"])
+    up = m("ADD", 1.0, m("DIVIDE", m("SUBTRACT", up, 1.0), m("ADD", 1.0, m("MULTIPLY", lum, i["Menage"]))))
+    down = m("DIVIDE", lerp(1.0, i["Fond"], i["Recul"]), m("ADD", 1.0, m("MULTIPLY", m("MULTIPLY", lum, i["Recul"]), i["Fond clair"])))
+    gain = m("MULTIPLY", up, down)
     out = new("ShaderNodeCombineColor")
     for k, v in enumerate(c):
         link(m("MULTIPLY", lerp(v, lum, dull), gain), out.inputs[k])
@@ -346,7 +402,7 @@ class Crowd:
         self.half, self.radius, self.cache, self.live = half, radius, {}, []
         self.cast = bpy.data.collections.get("Figurants") or bpy.data.collections.new("Figurants")
         self.dark = bpy.data.collections.get("Figurants sombres") or bpy.data.collections.new("Figurants sombres")
-        self.boss, self.grooves, self.who = RULES["boss"][boss], {}, {}
+        self.boss, self.boss_id, self.grooves, self.who = RULES["boss"][boss], boss, {}, {}
 
     def _put(self, z, key, path, clip, frame, height, at, face, index, elite=""):
         kind = key.rstrip("01+")
@@ -357,7 +413,7 @@ class Crowd:
         meshes, hold = self.cache[key]
         self.who[index] = kind + ("+" if elite else "")
         for me in meshes:
-            dress(me, kind)
+            dress(me, kind, {"hero": "fantassin", "boss": self.boss_id}.get(kind, kind), path)
         worn = [(me, T) for me in meshes]
         if elite:
             spot = TROPHY["types"][kind]
@@ -367,7 +423,8 @@ class Crowd:
             o = bpy.data.objects.new("Fig_" + key, me)
             o.matrix_world, o.pass_index = at_world, index
             tier = self.tier.get(index, 0.0)
-            o.color = (max(tier, 0), max(-tier, 0), self.lift, 1)
+            # héros et boss ont une autre matière : la clarté de la foule ne les touche pas
+            o.color = (max(tier, 0), max(-tier, 0), self.lift if index > 2 else 0, 1 - SHARED["rangs"]["voile"]["force"] * (index in self.veiled))
             bpy.context.scene.collection.objects.link(o)
             self.cast.objects.link(o)
             if kind in SHARED["sombres"]["types"]:
@@ -407,17 +464,39 @@ class Crowd:
                 clip, frame = (("move", .3), ("attack_windup", .7))[k]
                 plan.append((name + str(k), model(kind), clip, frame, RULES["height_m"][kind] * size * (elite_scale(kind) if elite else 1), at, face, 3 + i, elite))
         eye, look, _ = camera(hero, yaw)
-        self.ranks = rang.still(
-            [rang.Foe(index, (at[0], (RULES["fly_m"].get(kind, 0) + height * .5), at[1]), height, bool(elite) or index == 2, key.endswith("1"))
-             for key, path, clip, frame, height, at, face, index, *rest in plan if index > 1
-             for kind, elite in [(key.rstrip("01+"), "+" in key)]],
-            (-eye.y, eye.z, -eye.x), (-look.y, look.z, -look.x), SHARED["rangs"])
+        cfg, sight = SHARED["rangs"], ((-eye.y, eye.z, -eye.x), (-look.y, look.z, -look.x))
+        near = lambda at: math.hypot(at[0] - hero[0], at[1] - hero[1]) < cfg["voile"]["pres_m"]
+        stand = [rang.Foe(index, (at[0], (RULES["fly_m"].get(kind, 0) + height * .5), at[1]), height, elite, index == 2, key.endswith("1"), near(at))
+                 for key, path, clip, frame, height, at, face, index, *rest in plan if index > 1
+                 for kind, elite in [(key.rstrip("01+"), "+" in key)]]
+        self.ranks = rang.still(stand, *sight, cfg)
+        # une image fixe : tous ceux qui cachent le boss ont eu le temps de s'effacer
+        self.veiled = set() if os.environ.get("BS_SANS_RANGS") else {f.mask for f in stand if rang.hides(f, stand, *sight, cfg) >= cfg["voile"]["part"]}
         self.lift = 0 if os.environ.get("BS_SANS_RANGS") else rang.force(len(self.ranks), SHARED["rangs"])
         self.tier = {} if os.environ.get("BS_SANS_RANGS") else self.ranks
         # le sol d'abord : pas de figurant debout sur un autre
         for z, p in [(ground(-p[5][1], -p[5][0]) + RULES["fly_m"].get(p[0].rstrip("01+"), 0), p) for p in plan]:
             self._put(z, *p)
         return hero, yaw
+
+    def seen(self, shoot):
+        """Numéros de figurant par pixel, ceux qui s'effacent retirés, et part du boss que l'on voit : sans personne devant lui pour
+        référence, avant l'effacement, puis avec. shoot() : rend les numéros de la scène telle quelle."""
+        def count(kept):
+            for o in self.live:
+                o.hide_render = not kept(o.pass_index)
+            index = np.rint(shoot()).astype(int)
+            return index, int((index == 2).sum())
+        _, whole = count(lambda i: i < 3)
+        index, solid = count(lambda i: True)
+        open_, self.ghost = solid, np.isin(index, list(self.veiled))   # là où un corps effacé couvre encore l'image
+        if self.veiled:
+            index, open_ = count(lambda i: i not in self.veiled)
+        for o in self.live:
+            o.hide_render = False
+        part = SHARED["rangs"]["voile"]["force"]
+        return index, {"avant": round(solid / max(whole, 1), 3), "vu": round(((1 - part) * solid + part * open_) / max(whole, 1), 3),
+                       "effaces": [self.who[i] for i in sorted(self.veiled)]}
 
 
 def elite_scale(kind):
@@ -428,15 +507,8 @@ def elite_scale(kind):
     return own["types"].get(kind, {}).get("elite_mods", {}).get("body_scale", own["elite"]["scale"])
 
 
-def model(kind):
-    """GLB du jeu : importé dans le dépôt, fabriqué par nos outils, ou exporté de Godot dans le cache."""
-    for path in (os.path.join(REPO, "unreal/tools/props/enm_{}_tripo_rig.glb"), os.path.join(REPO, "assets/models/enemies/enm_{}_tripo_rig.glb"), os.path.join(REPO, "unreal/tools/props/enm_{}.glb"), os.path.expanduser("~/.cache/best-slayer/enm_{}_jeu.glb")):
-        if os.path.exists(path.format(kind)):
-            return path.format(kind)
-    raise SystemExit("{} absent : godot --headless --path . -s unreal/tools/export_enemy_shapes_glb.gd -- {} ~/.cache/best-slayer/enm_{}_jeu.glb".format(kind, kind, kind))
-
-
-SHARED = json.load(open(os.path.join(REPO, "unreal/BestSlayer/Data/contour_personnages.json"), encoding="utf-8"))
+# BS_CONTOUR : un autre fichier de réglages, pour essayer sans toucher à celui du jeu
+SHARED = json.load(open(os.environ.get("BS_CONTOUR") or os.path.join(REPO, "unreal/BestSlayer/Data/contour_personnages.json"), encoding="utf-8"))
 
 
 def rim(map_id):
@@ -491,9 +563,29 @@ def _lab(picture):
     return np.stack([116 * f[..., 1] - 16, 500 * (f[..., 0] - f[..., 1]), 200 * (f[..., 1] - f[..., 2])], -1)
 
 
-def measure(picture, index, albedo=None, who=None, ranks=None):
+def first_look(lab, index, ranks):
+    """Où l'œil va d'abord : l'image réduite à 80 pixels de large et floutée, le point d'un ennemi qui s'écarte le plus de ce qui
+    l'entoure (écart CIELAB). Rend le numéro du corps, et la force du plus fort de chaque rang : attaquants et boss, puis qui attend."""
+    from scipy.ndimage import gaussian_filter
+    step = lab.shape[1] // 80
+    h, w = lab.shape[0] // step, lab.shape[1] // step
+    small = lab[:h * step, :w * step].reshape(h, step, w, step, 3).mean((1, 3))
+    blur = lambda s: np.stack([gaussian_filter(small[..., c], s) for c in range(3)], -1)
+    pull = np.linalg.norm(blur(1.2) - blur(8), axis=-1)
+    best = {}
+    for i in ranks:
+        part = gaussian_filter((index[:h * step, :w * step] == i).reshape(h, step, w, step).mean((1, 3)), 1.2)
+        if part.max() >= .2:
+            best[i] = float((pull * (part >= min(.5, part.max() * .8))).max())
+    lead = lambda i: ranks[i] <= -.99
+    top = lambda test: max([v for i, v in best.items() if test(i)], default=0.0)
+    return max(best, key=best.get), round(top(lead), 1), round(top(lambda i: not lead(i)), 1)
+
+
+def measure(picture, index, albedo=None, who=None, ranks=None, boss=None, ghost=None):
     """picture : H × W × 3 affichée (0 à 1) ; index : numéro de figurant par pixel ; albedo : couleur propre de la matière (linéaire),
-    pour savoir si l'éclairage la couvre d'un reflet pâle ; who : type de chaque figurant ; ranks : son rang de lumière."""
+    pour savoir si l'éclairage la couvre d'un reflet pâle ; who : type de chaque figurant ; ranks : son rang de lumière ;
+    ghost : pixels couverts par un corps qui s'efface, dont les bords sont comptés à part."""
     from scipy.ndimage import binary_dilation, binary_erosion, find_objects, gaussian_filter
     w = np.array([.2126, .7152, .0722])
     shown = picture @ w
@@ -542,7 +634,19 @@ def measure(picture, index, albedo=None, who=None, ranks=None):
         ready, wait = lit(lambda e: e["rang"] < 0), lit(lambda e: e["rang"] > 0)
         if ready and wait:
             out["attaque"] = round(float(np.median(ready) / np.median(wait)), 2)   # clarté de ceux qui préparent un coup, contre ceux qui attendent
-    out["touches"] = touching(lab, index, [e["id"] for e in out["ennemis"]], px)
+        # le boss et chaque Élite contre chaque ennemi ordinaire qui attend : part des paires où le premier est plus clair
+        wins = lambda own: round(float(np.mean([a > b for a in own for b in wait])), 3) if own and wait else None
+        out["paires"] = {"boss": wins(lit(lambda e: e["id"] == 2)), "elites": wins(lit(lambda e: e["type"].endswith("+"))),
+                         "tous": wins(lit(lambda e: e["id"] == 2 or e["type"].endswith("+")))}
+        first, lead, rest = first_look(lab, index, ranks)
+        out["regard"] = {"type": who[first], "rang": round(ranks[first], 2), "devant": lead, "attend": rest}
+    if boss:
+        out["boss"] = boss
+    known = [e["id"] for e in out["ennemis"]]
+    if ghost is not None and ghost.any():
+        out["touches_voile"] = touching(lab, np.where(ghost, index, 0), known, px)
+        index = np.where(ghost, 0, index)
+    out["touches"] = touching(lab, index, known, px)
     out["petits_vus"], out["deux_fois"] = len(out["ennemis"]), sum(e["clair"] for e in out["ennemis"])
     seen = [e for e in out["ennemis"] if e["aire"] >= RULES["min_pixels"]]
     out["vus"], out["detaches"] = len(seen), sum(e["ok"] for e in seen)
@@ -580,10 +684,11 @@ def touching(lab, index, ids, px):
             for (a, b), g in sorted(rows_.items()) if len(g) >= RULES["touch_pixels"] * px]
 
 
-def merged(m):
-    """Part des bords entre ennemis qui se fondent l'un dans l'autre."""
-    total = sum(t[2] for t in m["touches"])
-    return sum(t[2] * t[4] for t in m["touches"]) / total if total else 0.0
+def merged(m, veiled=False):
+    """Part des bords entre ennemis qui se fondent l'un dans l'autre ; veiled : avec ceux qu'on voit à travers un corps effacé."""
+    edges = m["touches"] + (m.get("touches_voile", []) if veiled else [])
+    total = sum(t[2] for t in edges)
+    return sum(t[2] * t[4] for t in edges) / total if total else 0.0
 
 
 def backdrop(path, crowd, picture, position, index, eye, fwd, hero, yaw):
@@ -608,8 +713,13 @@ def backdrop(path, crowd, picture, position, index, eye, fwd, hero, yaw):
 
 
 def tell(name, m):
-    return "{} : noirs {:.1%}, moyenne {:.3f}, brûlé {:.1%}, ennemis détachés {}/{}, deux fois plus clairs ou sombres {}/{} (corps/sol médian {:.2f}), reflets pâles {:.1%}, bords entre ennemis fondus {:.1%}, attaquants {:.1f} fois plus clairs {}".format(
-        name, m["noir"], m["moyenne"], m["brule"], m["detaches"], m["vus"], m["deux_fois"], m["petits_vus"], m["corps_median"], m["reflet"], merged(m), m.get("attaque", 0), "OK" if m["tenu"] else "HORS RÈGLE")
+    text = "{} : noirs {:.1%}, détachés {}/{}, deux fois plus clairs {}/{}, reflets {:.1%}, bords fondus {:.1%} (avec le voile {:.1%})".format(
+        name, m["noir"], m["detaches"], m["vus"], m["deux_fois"], m["petits_vus"], m["reflet"], merged(m), merged(m, True))
+    if m.get("paires"):
+        ready = [e for e in m["ennemis"] if e["rang"] <= -.99 and e["id"] != 2]
+        text += ", attaquants x{} (reflets {:.1%}, deux fois {}/{}), paires boss {} Élites {} tous {}, regard {type} {rang} ({devant} contre {attend})".format(
+            m.get("attaque", 0), float(np.mean([e.get("reflet", 0) for e in ready])) if ready else 0, sum(e["clair"] for e in ready), len(ready), *m["paires"].values(), **m["regard"])
+    return text + (", boss vu {vu:.0%} (sans effacement {avant:.0%}) {effaces}".format(**m["boss"]) if "boss" in m else "")
 
 
 def record(path, name, m):
