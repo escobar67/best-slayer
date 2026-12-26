@@ -301,6 +301,7 @@ bool FBSBodyPose::Bind(const FBSPoseSkeleton& InSkeleton, const FBSPoseFrame& In
 	}
 	BindTracks();
 	bArmsSeen = false;
+	ArmsLateS = 0.0;
 	bBound = true;
 	return true;
 }
@@ -309,6 +310,7 @@ void FBSBodyPose::Reset()
 {
 	bStarted = false;
 	bArmsSeen = false;
+	ArmsLateS = 0.0;
 	Prev.Reset();
 	PrevPrev.Reset();
 	Gaps.Reset();
@@ -745,7 +747,11 @@ void FBSBodyPose::EaseNeck(TArray<FBSPoseBone>& Locals) const
 
 void FBSBodyPose::EaseArms(const FBSBodyInput& In, double Dt, TArray<FBSPoseBone>& Locals)
 {
-	const bool bHeld = bArmsSeen && Config.ArmMaxDegS > 0.f && Config.Tracks.IsValidIndex(In.Track) && !In.bStance;
+	constexpr double LateS = 0.25; // le fondu d'une esquive (0,1 s) et l'élan de l'inertie y tiennent
+	const bool bWritten = Config.Tracks.IsValidIndex(In.Track) && !In.bStance;
+	ArmsLateS = bWritten ? LateS : FMath::Max(ArmsLateS - Dt, 0.0);
+	const bool bHeld = bArmsSeen && Config.ArmMaxDegS > 0.f && ArmsLateS > 0.0;
+	bool bBehind = false;
 	const double Most = Config.ArmMaxDegS * BodyRad * Dt;
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
@@ -760,10 +766,12 @@ void FBSBodyPose::EaseArms(const FBSBodyInput& In, double Dt, TArray<FBSPoseBone
 				const FBSPoseQuat Kept = FBSPoseQuat::Slerp(ArmsSeen[Side][I], Now, Most / Angle);
 				Turn(Locals, Bone, Kept * Now.Inverse());
 				Now = Kept;
+				bBehind = true;
 			}
 			ArmsSeen[Side][I] = Now;
 		}
 	}
+	if (bBehind) { ArmsLateS = FMath::Max(ArmsLateS, Dt * 2.0); } // jamais lâchés avant d'avoir rattrapé le clip
 	bArmsSeen = true;
 }
 

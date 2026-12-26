@@ -89,7 +89,7 @@ struct BESTSLAYER_API FBSBodyConfig
 	TArray<FBSGestureTrack> Tracks;
 	FVector BladeAxis = FVector::ZeroVector;
 	float NeckMaxDeg = 0.f;
-	/** Pendant un geste écrit, un bras ne tourne pas plus vite (degrés par seconde) ; 0 : libre. */
+	/** Pendant un geste écrit, et juste après, un bras ne tourne pas plus vite (degrés par seconde) ; 0 : libre. */
 	float ArmMaxDegS = 0.f;
 
 	/** Cycle de l'allure : clip du modèle, ou fichier de `Data/gaits/`. */
@@ -291,6 +291,8 @@ private:
 	/** Bras à l'image précédente, repère du modèle ; vaut si bArmsSeen. */
 	FBSPoseQuat ArmsSeen[2][3];
 	bool bArmsSeen = false;
+	/** Temps restant (s) où les bras restent retenus après un geste écrit, coupé ou fini. */
+	double ArmsLateS = 0.0;
 
 	struct FPaw
 	{
@@ -343,7 +345,7 @@ private:
 	void PlayTrack(const FBSBodyInput& In, TArray<FBSPoseBone>& Locals);
 	/** Tête trop tournée : l'excès est rendu, moitié par le cou, moitié par la tête. */
 	void EaseNeck(TArray<FBSPoseBone>& Locals) const;
-	/** Bras retenus sous leur vitesse : quel que soit le geste coupé, aucun membre ne saute d'une image à l'autre. */
+	/** Bras retenus sous leur vitesse pendant un geste écrit et 0,25 s après : même coupé par une esquive, aucun membre ne saute. */
 	void EaseArms(const FBSBodyInput& In, double Dt, TArray<FBSPoseBone>& Locals);
 	/** Semelle : au sol, tenue comme Sole (corps) ; en l'air, la cheville garde son pli et le pied suit le tibia. */
 	void SetSole(const FBSBodyLeg& Leg, const FBSPoseQuat& Sole, double High, TArray<FBSPoseBone>& Locals) const;
