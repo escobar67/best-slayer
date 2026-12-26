@@ -319,6 +319,8 @@ namespace BSMenusTestUtil
 		P.Kills = 4218;
 		P.BestLevel = 14;
 		P.BestTime = 724.f;
+		P.ShortTime = 311.f;
+		P.ShortPace = 0.8f;
 		P.Pm = 610;
 		P.Recent = {BS_PACK("%s  ·  %s  ·  %s", BS_N("Victoire"), BS_TR("Le Fantassin Consumé"), TEXT("12:04")), BS_PACK("%s  ·  %s  ·  %s", BS_N("Défaite"), BS_TR("Le Fantassin Consumé"), TEXT("08:41")), BS_PACK("%s  ·  %s  ·  %s", BS_N("Victoire"), BS_TR("Le Fantassin Consumé"), TEXT("13:20"))};
 		P.RecentInfo = {FString(TEXT("23/12/2026  ·  ")) + BS_SAY("niv. %d", 14), FString(TEXT("22/12/2026  ·  ")) + BS_SAY("niv. %d", 9), FString(TEXT("20/12/2026  ·  ")) + BS_SAY("niv. %d", 13)};
@@ -328,7 +330,7 @@ namespace BSMenusTestUtil
 		P.bHasTitles = true;
 		P.Unlocks = {BS_SAY("titre « %s »", BS_TR("Sans filet")), BS_SAY("héros %s", TEXT("Demain-9")), BS_SAY("titre « %s »", BS_TR("Recrue de la Cour"))};
 		P.Objectives = {{TEXT("win_fantassin"), BS_TR("Gagner avec le Fantassin"), 40}, {TEXT("streak_30"), BS_TR("Enchaîner une série de 30 éliminations"), 25}, {TEXT("boss_fast"), BS_TR("Vaincre un boss en moins de 60 s"), 30}};
-		P.Heroes = {{BS_TR("Le Fantassin Consumé"), 14, 6, 724.f, 14}, {BS_TR("Brèche"), 5, 2, 801.f, 12}, {BS_TR("Demain-9"), 3, 1, 955.f, 11}, {BS_TR("Sévère"), 1, 0, 0.f, 6}};
+		P.Heroes = {{BS_TR("Le Fantassin Consumé"), 14, 6, 724.f, 1.f, 14, 311.f, 0.8f}, {BS_TR("Brèche"), 5, 2, 801.f, 0.7f, 12}, {BS_TR("Demain-9"), 3, 1, 955.f, 1.f, 11, 402.f}, {BS_TR("Sévère"), 1, 0, 0.f, 1.f, 6}};
 		P.RecentRuns.Add(FBSMenuLaunch());
 		P.RecentRuns.Add(FBSMenuLaunch());
 		P.RecentRuns[0].SeedText = BSMenuSeed::Encode(481516);
@@ -395,6 +397,7 @@ namespace BSMenusTestUtil
 		E.Mastery.bKnown = true;
 		E.Mastery.Gained = bWon ? 70 : 40;
 		E.Mastery.PmBefore = 610;
+		E.Mastery.Record = {!bWon, bWon, bWon ? 642.f : 311.f, 1.f};
 		if (bWon && Slice().Objectives.Num() > 0)
 		{
 			E.Mastery.Done.Add(Slice().Objectives[0]);
@@ -634,6 +637,18 @@ BS_TEST(FBSMenusTravelTest, "BestSlayer.Menus.Lancement")
 	BS_TRUE("partie courte : son mode de jeu, sans option", BSMenuTravel::Options(L) == FString(TEXT("game=/Script/BestSlayer.BSGameMode")));
 	BS_PASS;
 }
+
+#ifdef BS_CLOUD_TESTS
+BS_TEST(FBSMenusRecordEnglishTest, "BestSlayer.Menus.RecordParLongueurEnAnglais")
+{
+	const BSLangueProbe::FTongue Mine(EBSLangue::En);
+	BS_TRUE("nouveau, courte", BSMenuEndModel::RecordText({true, true, 311.f, 1.f}) == FString(TEXT("New best time in a short run")));
+	BS_TRUE("nouveau, complète", BSMenuEndModel::RecordText({false, true, 724.f, 1.f}) == FString(TEXT("New best time in a full run")));
+	BS_TRUE("à battre, courte", BSMenuEndModel::RecordText({true, false, 311.f, 1.f}) == FString(TEXT("Best time in a short run: 5:11")));
+	BS_TRUE("à battre, complète", BSMenuEndModel::RecordText({false, false, 724.f, 1.f}) == FString(TEXT("Best time in a full run: 12:04")));
+	BS_PASS;
+}
+#endif
 
 BS_TEST(FBSMenusSeedTest, "BestSlayer.Menus.Graine")
 {
@@ -2264,6 +2279,25 @@ BS_TEST(FBSMenusEndTest, "BestSlayer.Menus.FinDePartie")
 			BS_TRUE("Rejouer", EndScreen.HasEvent(TEXT("replay")));
 		}
 	}
+	// Le record annoncé est celui de la longueur jouée, victoire ou défaite, aux trois largeurs
+	for (const float W : {1440.f, 1920.f, 2520.f})
+	{
+		for (int32 I = 0; I < 8; ++I)
+		{
+			const bool bWon = (I & 1) != 0;
+			const bool bShort = (I & 2) != 0;
+			const bool bNew = (I & 4) != 0;
+			FBSMenuEndRun Run = End(bWon);
+			Run.Mastery.Record = {bShort, bNew, 311.f, 0.8f};
+			FBSMenuEnd Told(Slice(), Run);
+			Told.Resize(W);
+			Wait(Told, 5.f);
+			const TCHAR* const Want = bNew ? (bShort ? TEXT("Nouveau record en partie courte") : TEXT("Nouveau record en partie complète"))
+				: (bShort ? TEXT("Record en partie courte : 5:11 à 80 %") : TEXT("Record en partie complète : 5:11 à 80 %"));
+			BS_TRUE("record de sa longueur, lisible", PaintFlaws(Told, (std::string("fin_record_") + std::to_string(I)).c_str(), W).IsEmpty() && ShowsText(Told, Want));
+		}
+	}
+	BS_TRUE("aucun record : rien n'est écrit", BSMenuEndModel::RecordText(FBSMenuRunRecord()).IsEmpty());
 	// Le lieu suit l'arène de la partie : chaque arène du jeu a son image de victoire et de défaite, sans défaut de texte dessus
 	for (const FBSMenuChoice& Arena : Full().Maps)
 	{
@@ -2765,6 +2799,7 @@ BS_TEST(FBSMenusHubTest, "BestSlayer.Menus.Hub")
 		BS_TRUE("statistiques lisibles", Book.GetTab() == 1 && PaintFlaws(Book, "hub_records_stats").IsEmpty());
 		FRecorder Figures(1920.f);
 		Book.Paint(Figures);
+		BS_TRUE("un record par longueur, chacun nommé", Figures.HasText(TEXT("Record, partie complète")) && Figures.HasText(TEXT("12:04")) && Figures.HasText(TEXT("Record, partie courte")) && Figures.HasText(TEXT("5:11 à 80 %")));
 		BS_TRUE("chiffres du profil", Figures.HasText(TEXT("Abandons")) && Figures.HasText(TEXT("Taux de victoire")) && Figures.HasText(TEXT("Sévère")));
 		FBSMenuProfile Fresh;
 		Fresh.Objectives = Profile().Objectives; // la première partie a déjà ses objectifs

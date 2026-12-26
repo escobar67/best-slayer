@@ -487,6 +487,68 @@ BS_TEST(FBSCorePaceMark, "BestSlayer.Core.Profil.RecordEnJeuRalentiMarque")
 	BS_PASS;
 }
 
+BS_TEST(FBSCoreRecordByLength, "BestSlayer.Core.Profil.UnRecordParLongueur")
+{
+	FBSMemoryDisk Disk;
+	{
+		FGame Game(Disk);
+		int64 Seed = 200;
+		const auto Play = [&Game, &Seed](const char* Mode, double Seconds, EBSMatchResult Result, double Pace = 1.0)
+		{
+			FBSMatchMeasures M = Measures("fantassin", Seconds);
+			M.Seed = ++Seed;
+			M.Pace = Pace;
+			Game.Store.BeginMatch(M.Seed, Mode, M.Hero);
+			Game.Store.RecordMatch(Result, M);
+			return Game.Store.GetLastReport().Record;
+		};
+		// Partie courte d'abord : la complète n'a toujours aucun record
+		FBSRunRecord Said = Play("arena_solo_tranche", 300.0, EBSMatchResult::Won);
+		BS_TRUE("record de la courte, dit comme tel", Said.bShort && Said.bNew && Said.Time == 300.0);
+		FBSProfileSummary Now = Game.Store.Summary();
+		BS_TRUE("la complète n'en a pas", Now.ShortTime == 300.0 && Now.BestTime == 0.0);
+		BS_TRUE("gains et statistiques gardés", Now.Played == 1 && Now.Won == 1 && Now.Kills > 0 && Now.TimePlayed == 300.0 && Now.Pm > 0 && Now.GoldEarned > 0);
+		Said = Play("arena_solo_complete", 900.0, EBSMatchResult::Won);
+		BS_TRUE("premier record de la complète, trois fois plus long", !Said.bShort && Said.bNew && Said.Time == 900.0);
+		Said = Play("arena_solo_tranche", 200.0, EBSMatchResult::Won);
+		Now = Game.Store.Summary();
+		BS_TRUE("une courte ne bat jamais la complète", Said.bNew && Now.ShortTime == 200.0 && Now.BestTime == 900.0);
+		Said = Play("arena_solo_tranche", 250.0, EBSMatchResult::Won);
+		BS_TRUE("courte plus lente : son record reste à battre", Said.bShort && !Said.bNew && Said.Time == 200.0);
+		Said = Play("arena_solo_complete", 100.0, EBSMatchResult::Lost);
+		BS_TRUE("défaite : le record de sa longueur, inchangé", !Said.bShort && !Said.bNew && Said.Time == 900.0);
+		(void)Play("arena_solo_tranche", 150.0, EBSMatchResult::Won, 0.8);
+		BS_TRUE("ralentie : même règle dans chaque longueur", Game.Store.Summary().ShortTime == 200.0 && Game.Store.Summary().ShortPace == 1.0);
+		const FBSSaveValue& Hero = Game.Store.Get()["hero_stats"]["fantassin"];
+		BS_TRUE("le héros tient les deux aussi", Hero["best_time"].AsDouble() == 900.0 && Hero["best_time_short"].AsDouble() == 200.0);
+		Game.Store.Close();
+	}
+	FGame Again(Disk);
+	BS_TRUE("relus au lancement suivant", Again.Store.Summary().BestTime == 900.0 && Again.Store.Summary().ShortTime == 200.0);
+	BS_PASS;
+}
+
+BS_TEST(FBSCoreRecordOldProfile, "BestSlayer.Core.Profil.AncienRecordALaPartieComplete")
+{
+	using namespace BSCoreTestData;
+	FBSMemoryDisk Disk;
+	Disk.Files["profile.json"] = BSCoreGodotGolden::ProfileFile;
+	FBSProfileStore Store(Disk, SaveConfig());
+	Store.Load();
+	const FBSProfileSummary Old = Store.Summary();
+	BS_TRUE("ancien record : à la partie complète, au centième près", Old.BestTime == 580.15 && Old.BestPace == 1.0 && Old.ShortTime == 0.0);
+	BS_TRUE("rien d'autre de perdu", Old.Played == 7 && Old.Won == 4 && Old.Kills == 900 && Old.Pm == 455);
+	BS_FALSE("aucune clé de plus tant qu'aucune courte n'est gagnée", Store.Get()["stats"].Has("best_time_short"));
+	FBSMatchMeasures M = Measures("severe", 200.0);
+	M.Seed = 77;
+	Store.BeginMatch(M.Seed, "arena_solo_tranche", M.Hero);
+	Store.RecordMatch(EBSMatchResult::Won, M);
+	const FBSProfileSummary Now = Store.Summary();
+	BS_TRUE("une courte s'ajoute, l'ancien record reste", Now.BestTime == 580.15 && Now.ShortTime == 200.0 && Now.Played == 8);
+	BS_TRUE("chaque héros garde le sien", Store.Get()["hero_stats"]["severe"]["best_time"].AsDouble() == 612.94 && Store.Get()["hero_stats"]["breche"]["best_time"].AsDouble() == 598.349999);
+	BS_PASS;
+}
+
 BS_TEST(FBSCoreHistory, "BestSlayer.Core.Profil.HistoriqueDeVingt")
 {
 	FBSMemoryDisk Disk;

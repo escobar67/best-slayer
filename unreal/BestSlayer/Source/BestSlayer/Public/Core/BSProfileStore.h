@@ -72,10 +72,13 @@ struct FBSProfileSummary
 	int64 DamageDealt = 0;
 	int64 GoldEarned = 0;
 	double TimePlayed = 0.0;
-	/** Meilleure victoire (s) ; 0 : aucune. */
+	/** Meilleure victoire en partie complète (s) ; 0 : aucune. */
 	double BestTime = 0.0;
 	/** Vitesse de jeu de ce record : moins de 1, il s'affiche avec sa marque. */
 	double BestPace = 1.0;
+	/** Les mêmes, en partie courte : ce record-là ne se mêle jamais à l'autre. */
+	double ShortTime = 0.0;
+	double ShortPace = 1.0;
 	int32 BestLevel = 0;
 	int32 Pm = 0;
 	FBSRankProgress Rank;
@@ -171,6 +174,8 @@ public:
 	/** Bilan de maîtrise de la dernière partie comptée (bValid faux : aucune depuis le début de la suivante). */
 	const FBSMetaReport& GetLastReport() const { return LastReport; }
 	static bool IsSoloMode(const std::string& Mode) { return Mode.compare(0, 10, "arena_solo") == 0; }
+	/** Partie courte. Tout le reste, « arena_solo » d'un ancien profil compris, vaut une partie complète. */
+	static bool IsShortMode(const std::string& Mode) { return Mode == "arena_solo_tranche"; }
 
 	// --- Partie suspendue -----------------------------------------------------------------------------------------------
 	bool HasSuspend() const { return Disk.Exists("suspend.json"); }
@@ -292,7 +297,7 @@ private:
 	static FUnkept Unplayed(const FBSSaveValue& Info);
 	void CountUnplayed(const FBSSaveValue& Info);
 	void ClearFile(const std::string& Name);
-	void AddHeroStats(EBSMatchResult Result, const FBSMatchMeasures& M);
+	void AddHeroStats(EBSMatchResult Result, const FBSMatchMeasures& M, bool bShort);
 	void Notify(const FString& Text) const;
 	void Fail(const FString& Text) const;
 };

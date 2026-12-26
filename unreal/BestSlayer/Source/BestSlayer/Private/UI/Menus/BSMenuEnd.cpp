@@ -104,6 +104,13 @@ FString BSMenuEndModel::PlaceFile(const FBSMenuCatalog& Catalog, const FString& 
 	return FString(TEXT("fin_")) + Known + (bWon ? TEXT("_victoire.jpg") : TEXT("_defaite.jpg"));
 }
 
+FString BSMenuEndModel::RecordText(const FBSMenuRunRecord& Record)
+{
+	if (Record.Time <= 0.f) { return FString(); }
+	if (Record.bNew) { return Record.bShort ? BS_TR("Nouveau record en partie courte") : BS_TR("Nouveau record en partie complète"); }
+	return BSLangue::Fill(Record.bShort ? BS_TR("Record en partie courte : %s") : BS_TR("Record en partie complète : %s"), {BSMenuFormat::RecordTime(Record.Time, Record.Pace)});
+}
+
 FString BSMenuEndModel::Subtitle(const FBSMenuTexts& Texts, const FBSMenuEndRun& Run, const FString& HeroName)
 {
 	TArray<FString> Parts;
@@ -639,10 +646,12 @@ void FBSMenuEnd::PaintWon(IBSMenuCanvas& C, float Veil) const
 		{
 			const bool bBig = I == 0 && Run.Damage >= 0;
 			const float Room = Unit * (bBig ? 1.6f : 1.f);
-			C.TextFit(X, 350.f, Room - 24.f, Cells[I].Value, BSMenuDraw::Number(bBig ? 72.f : 46.f), 30.f);
-			C.TextFit(X + 2.f, 382.f, Room - 24.f, Cells[I].Label, BSMenuDraw::Body(20.f, Soft));
+			C.TextFit(X, 338.f, Room - 24.f, Cells[I].Value, BSMenuDraw::Number(bBig ? 72.f : 46.f), 30.f);
+			C.TextFit(X + 2.f, 368.f, Room - 24.f, Cells[I].Label, BSMenuDraw::Body(20.f, Soft));
 			X += Room;
 		}
+		const FBSMenuRunRecord& Best = Run.Mastery.Record;
+		C.TextFit(Left + 2.f, 402.f, MainW, BSMenuEndModel::RecordText(Best), BSMenuDraw::Strong(19.f, Best.bNew ? GoldLight : Soft));
 	}
 	float LowY = 716.f;
 	if (bDetails || Items.Num() == 0) { LowY = 446.f; }
@@ -779,10 +788,11 @@ void FBSMenuEnd::PaintLost(IBSMenuCanvas& C, float Veil) const
 			{
 				const bool bBig = I == 0 && Run.Damage >= 0;
 				const float Room = Unit * (bBig ? 1.5f : 1.f);
-				C.TextFit(At, Top + 56.f, Room - 16.f, Cells[I].Value, BSMenuDraw::Number(bBig ? 46.f : 34.f), 24.f);
-				C.TextFit(At, Top + 84.f, Room - 16.f, Cells[I].Label, BSMenuDraw::Body(18.f, Soft));
+				C.TextFit(At, Top + 50.f, Room - 16.f, Cells[I].Value, BSMenuDraw::Number(bBig ? 46.f : 34.f), 24.f);
+				C.TextFit(At, Top + 76.f, Room - 16.f, Cells[I].Label, BSMenuDraw::Body(18.f, Soft));
 				At += Room;
 			}
+			C.TextFit(Left, Top + 103.f, ColW, BSMenuEndModel::RecordText(Run.Mastery.Record), BSMenuDraw::Body(18.f, Soft));
 			PaintSources(C, Left, Top + 134.f, ColW);
 		}
 	}

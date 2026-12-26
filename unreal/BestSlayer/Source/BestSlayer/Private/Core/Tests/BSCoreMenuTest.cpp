@@ -136,6 +136,17 @@ BS_TEST(FBSCoreMenuProfileTest, "BestSlayer.Core.Menus.Profil")
 	BS_EQ("abandons", Menu.Abandons, 1);
 	BS_EQ("éliminations", Menu.Kills, 60);
 	BS_NEAR("record", Menu.BestTime, 724.f, 0.01f);
+	{
+		FBSMemoryDisk Other;
+		FBSProfileStore Short(Other, SaveConfig());
+		Short.Load();
+		Short.BeginMatch(43, "arena_solo_tranche", "fantassin");
+		Short.RecordMatch(EBSMatchResult::Won, Measures("fantassin", 320.0));
+		const FBSMenuProfile Seen = BSCoreMenuBridge::ToMenu(Short, &NameOfHero);
+		BS_TRUE("partie courte : à sa place, joueur et héros", Seen.ShortTime == 320.f && Seen.BestTime == 0.f && Seen.Heroes[0].ShortTime == 320.f && Seen.Heroes[0].BestTime == 0.f);
+		const FBSMenuRunRecord Said = BSCoreMenuBridge::ToMenu(Short.GetLastReport()).Record;
+		BS_TRUE("l'écran de fin le reçoit", Said.bShort && Said.bNew && Said.Time == 320.f);
+	}
 	BS_TRUE("points de maîtrise", Menu.Pm > 0);
 	BS_EQ("cinq lignes au plus", Menu.Recent.Num(), 5);
 	BS_TRUE("la plus récente d'abord", Menu.Recent[0] == FString(TEXT("Abandon  ·  Fantassin  ·  12:04")));

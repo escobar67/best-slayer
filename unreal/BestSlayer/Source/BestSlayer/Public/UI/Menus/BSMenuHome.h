@@ -27,11 +27,14 @@ struct FBSMenuHeroRecord
 	FString Name;
 	int32 Games = 0;
 	int32 Victories = 0;
-	/** Secondes ; 0 : aucune victoire. */
+	/** Partie complète, en secondes ; 0 : aucune victoire. */
 	float BestTime = 0.f;
 	/** Vitesse de jeu de ce record : sous 1, il porte sa marque. */
 	float BestPace = 1.f;
 	int32 BestLevel = 0;
+	/** Record de la partie courte, tenu à part. */
+	float ShortTime = 0.f;
+	float ShortPace = 1.f;
 };
 
 /** Ce que l'accueil sait du joueur (profil, dernière partie choisie). */
@@ -43,10 +46,13 @@ struct FBSMenuProfile
 	int32 Abandons = 0;
 	int32 Kills = 0;
 	int32 BestLevel = 0;
-	/** Secondes ; 0 : aucun record. */
+	/** Partie complète, en secondes ; 0 : aucun record. */
 	float BestTime = 0.f;
 	/** Vitesse de jeu de ce record : sous 1, il porte sa marque. */
 	float BestPace = 1.f;
+	/** Record de la partie courte, tenu à part. */
+	float ShortTime = 0.f;
+	float ShortPace = 1.f;
 	int32 Pm = 0;
 	int64 Damage = 0;
 	/** Temps de jeu (s). */

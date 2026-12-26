@@ -996,13 +996,18 @@ void FBSMenuRecords::PaintFigures(IBSMenuCanvas& C, const FBSMenuRect& R) const
 		C.Stroke({{NX + Lean + 1.5f, Top + 1.f}, {NX + 1.5f, Low + 1.f}}, 4.f, FBSMenuColor{0.f, 0.f, 0.f, 0.6f});
 		C.Stroke({{NX + Lean, Top}, {NX, Low}}, 3.f, I < WonTo ? Gold : (I < LostTo ? Steel.WithA(0.55f) : Steel.WithA(0.32f)));
 	}
-	const TArray<FTile> Tiles = {{BS_TR("Temps de jeu"), BSMenuFormat::ClockOrDash(static_cast<float>(Profile.Played))}, {BS_TR("Meilleur temps"), BSMenuFormat::RecordTime(Profile.BestTime, Profile.BestPace)},
+	const TArray<FTile> Tiles = {{BS_TR("Temps de jeu"), BSMenuFormat::ClockOrDash(static_cast<float>(Profile.Played))}, {BS_TR("Record, partie complète"), BSMenuFormat::RecordTime(Profile.BestTime, Profile.BestPace)},
+		{BS_TR("Record, partie courte"), BSMenuFormat::RecordTime(Profile.ShortTime, Profile.ShortPace)},
 		{BS_TR("Meilleur niveau"), Profile.BestLevel > 0 ? FString::FromInt(Profile.BestLevel) : FString(TEXT("—"))},
 		{BS_TR("Éliminations"), BSMenuFormat::GroupDigits(Profile.Kills)}, {BS_TR("Dégâts infligés"), BSMenuFormat::GroupDigits(Profile.Damage)}};
-	const float Cell = W / static_cast<float>(Tiles.Num());
+	// Les deux records disent leur longueur : leurs cases sont plus larges
+	const auto Wide = [](int32 I) { return I == 1 || I == 2 ? 1.5f : 1.f; };
+	const float Share = W / (static_cast<float>(Tiles.Num()) + 1.f);
+	float CX = X - Share;
 	for (int32 I = 0; I < Tiles.Num(); ++I)
 	{
-		const float CX = X + Cell * static_cast<float>(I);
+		const float Cell = Share * Wide(I);
+		CX += Share * (I == 0 ? 1.f : Wide(I - 1));
 		const float CY = R.Y + Down(338.f, 40.f);
 		C.TextFit(CX, CY, Cell - 24.f, Tiles[I].Value, BSMenuDraw::Number(32.f), 22.f);
 		C.TextFit(CX, CY + Down(28.f, 12.f), Cell - 16.f, Tiles[I].Label, BSMenuDraw::Body(20.f, Dim), 18.f);
@@ -1014,19 +1019,20 @@ void FBSMenuRecords::PaintFigures(IBSMenuCanvas& C, const FBSMenuRect& R) const
 		C.Text(X, R.Y + Down(478.f, 60.f), BS_TR("Joue une partie pour remplir ce tableau."), BSMenuDraw::Body(20.f, Dim));
 		return;
 	}
-	const TCHAR* const Heads[] = {BS_N("Parties"), BS_N("Victoires"), BS_N("Taux"), BS_N("Meilleur temps"), BS_N("Niveau max")};
-	const float Ends[] = {W * 0.46f, W * 0.59f, W * 0.69f, W * 0.86f, W};
+	const TCHAR* const Heads[] = {BS_N("Parties"), BS_N("Victoires"), BS_N("Taux"), BS_N("Record en complète"), BS_N("Record en courte"), BS_N("Niveau max")};
+	const float Ends[] = {W * 0.39f, W * 0.49f, W * 0.565f, W * 0.73f, W * 0.88f, W};
 	// Colonne vide pour tout le monde (parties d'avant la mesure du niveau) : elle ne se montre pas
-	int32 Columns = 4;
-	for (const FBSMenuHeroRecord& One : Profile.Heroes) { Columns = One.BestLevel > 0 ? 5 : Columns; }
+	int32 Columns = 5;
+	for (const FBSMenuHeroRecord& One : Profile.Heroes) { Columns = One.BestLevel > 0 ? 6 : Columns; }
 	for (int32 K = 0; K < Columns; ++K) { C.Text(X + Ends[K], R.Y + Down(460.f, 60.f), BSLangue::Tr(FString(Heads[K])), BSMenuDraw::Body(18.f, Dim).Aligned(EBSMenuAlign::Right)); }
 	for (int32 I = 0; I < Profile.Heroes.Num(); ++I)
 	{
 		const FBSMenuHeroRecord& H = Profile.Heroes[I];
 		const float Y = R.Y + BSMenuRecordsDetail::HeroTop() + BSMenuRecordsDetail::HeroH * static_cast<float>(I);
 		BSMenuDraw::Groove(C, X, Y, W);
-		C.TextFit(X, Y + 34.f, W * 0.36f, H.Name, BSMenuDraw::Title(26.f), 20.f);
+		C.TextFit(X, Y + 34.f, W * 0.31f, H.Name, BSMenuDraw::Title(26.f), 20.f);
 		const FString Values[] = {BSMenuFormat::GroupDigits(H.Games), BSMenuFormat::GroupDigits(H.Victories), Rate(H.Victories, H.Games), BSMenuFormat::RecordTime(H.BestTime, H.BestPace),
+			BSMenuFormat::RecordTime(H.ShortTime, H.ShortPace),
 			H.BestLevel > 0 ? FString::FromInt(H.BestLevel) : FString(TEXT("—"))};
 		for (int32 K = 0; K < Columns; ++K) { C.Text(X + Ends[K], Y + 33.f, Values[K], BSMenuDraw::Number(22.f).Aligned(EBSMenuAlign::Right)); }
 	}

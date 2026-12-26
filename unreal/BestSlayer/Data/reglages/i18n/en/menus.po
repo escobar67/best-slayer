@@ -460,8 +460,29 @@ msgstr "Win rate"
 msgid "Temps de jeu"
 msgstr "Time played"
 
-msgid "Meilleur temps"
-msgstr "Best time"
+msgid "Record, partie complète"
+msgstr "Best time, full run"
+
+msgid "Record, partie courte"
+msgstr "Best time, short run"
+
+msgid "Record en complète"
+msgstr "Best full run"
+
+msgid "Record en courte"
+msgstr "Best short run"
+
+msgid "Nouveau record en partie complète"
+msgstr "New best time in a full run"
+
+msgid "Nouveau record en partie courte"
+msgstr "New best time in a short run"
+
+msgid "Record en partie complète : %s"
+msgstr "Best time in a full run: %s"
+
+msgid "Record en partie courte : %s"
+msgstr "Best time in a short run: %s"
 
 msgid "Meilleur niveau"
 msgstr "Best level"

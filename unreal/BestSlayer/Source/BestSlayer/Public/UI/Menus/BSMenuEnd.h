@@ -14,6 +14,16 @@ struct FBSMenuTagDamage
 	int64 Damage = 0;
 };
 
+/** Meilleur temps de la longueur jouée ; Time 0 : aucune victoire de cette longueur, rien ne s'affiche. */
+struct FBSMenuRunRecord
+{
+	bool bShort = false;
+	/** Posé par cette partie. */
+	bool bNew = false;
+	float Time = 0.f;
+	float Pace = 1.f;
+};
+
 /** Progression de maîtrise gagnée pendant la partie (rapport de MetaModel). */
 struct FBSMenuMasteryReport
 {
@@ -26,6 +36,7 @@ struct FBSMenuMasteryReport
 	TArray<FString> Unlocked;
 	/** Braises gagnées et paliers rallumés. */
 	FBSMenuHearthGain Hearth;
+	FBSMenuRunRecord Record;
 };
 
 /** Résultat d'une partie, rempli par le jeu. Une valeur négative ne s'affiche pas. */
@@ -108,6 +119,8 @@ namespace BSMenuEndModel
 	BESTSLAYER_API FString BossLeftText(const FBSMenuEndRun& Run);
 	/** Le lieu derrière la fin : l'arène où la partie s'est jouée, à son heure (render_lieux.py, fonds_fin.py) ; arène inconnue : la Fonderie. */
 	BESTSLAYER_API FString PlaceFile(const FBSMenuCatalog& Catalog, const FString& MapId, bool bWon);
+	/** « Nouveau record en partie courte », ou celui qui reste à battre ; toujours celui de la longueur jouée. */
+	BESTSLAYER_API FString RecordText(const FBSMenuRunRecord& Record);
 	BESTSLAYER_API FString Subtitle(const FBSMenuTexts& Texts, const FBSMenuEndRun& Run, const FString& HeroName);
 	BESTSLAYER_API FString Classify(const FBSMenuCatalog& Catalog, const FString& Tag);
 	/** D'où viennent les dégâts, du plus fort au plus faible ; « Autres coups » ferme la liste. */

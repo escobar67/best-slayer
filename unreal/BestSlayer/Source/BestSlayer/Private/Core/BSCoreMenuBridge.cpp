@@ -138,6 +138,8 @@ namespace BSCoreMenuBridgeDetail
 			Row.Victories = static_cast<int32>(H["won"].AsInt());
 			Row.BestTime = static_cast<float>(H["best_time"].AsDouble());
 			Row.BestPace = static_cast<float>(H["best_pace"].AsDouble(1.0));
+			Row.ShortTime = static_cast<float>(H["best_time_short"].AsDouble());
+			Row.ShortPace = static_cast<float>(H["best_pace_short"].AsDouble(1.0));
 			Row.BestLevel = static_cast<int32>(H["best_level"].AsInt());
 			Out.Heroes.Add(Row);
 		}
@@ -272,6 +274,8 @@ FBSMenuProfile BSCoreMenuBridge::ToMenu(const FBSProfileStore& Store, const std:
 	Out.BestLevel = Sum.BestLevel;
 	Out.BestTime = static_cast<float>(Sum.BestTime);
 	Out.BestPace = static_cast<float>(Sum.BestPace);
+	Out.ShortTime = static_cast<float>(Sum.ShortTime);
+	Out.ShortPace = static_cast<float>(Sum.ShortPace);
 	Out.Pm = Sum.Pm;
 	Out.Damage = Sum.DamageDealt;
 	Out.Played = Sum.TimePlayed;
@@ -326,6 +330,7 @@ FBSMenuMasteryReport BSCoreMenuBridge::ToMenu(const FBSMetaReport& Report)
 	Out.Gained = Report.Pm.Gained;
 	Out.bCapped = Report.Pm.bCapped;
 	Out.PmBefore = Report.PmTotal - Report.Pm.Gained;
+	Out.Record = FBSMenuRunRecord{Report.Record.bShort, Report.Record.bNew, static_cast<float>(Report.Record.Time), static_cast<float>(Report.Record.Pace)};
 	for (const FBSMetaObjective& Goal : Report.Accomplished)
 	{
 		Out.Done.Add(FBSMenuObjective{BSSaveJson::FromUtf8(Goal.Id), BSLangue::Tr(BSSaveJson::FromUtf8(Goal.Label)), Goal.Pm});

@@ -42,6 +42,17 @@ struct FBSMatchPm
 	int32 VictoryBonus = 0;
 };
 
+/** Meilleur temps de la longueur jouée (partie complète ou courte), une fois la partie comptée. */
+struct FBSRunRecord
+{
+	bool bShort = false;
+	/** Cette victoire vient de le poser. */
+	bool bNew = false;
+	/** Secondes ; 0 : aucune victoire de cette longueur. */
+	double Time = 0.0;
+	double Pace = 1.0;
+};
+
 /** Bilan de maîtrise d'une partie, pour l'écran de fin. bValid faux : aucune partie enregistrée. */
 struct FBSMetaReport
 {
@@ -57,6 +68,7 @@ struct FBSMetaReport
 	std::vector<std::string> Active;
 	/** Braises et paliers du Foyer (bValid faux : Foyer éteint, abandon ou PvP). */
 	FBSHearthReport Hearth;
+	FBSRunRecord Record;
 };
 
 /** Objectifs actifs, accomplis, et place dans la liste. */

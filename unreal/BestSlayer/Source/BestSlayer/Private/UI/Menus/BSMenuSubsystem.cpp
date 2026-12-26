@@ -451,7 +451,9 @@ void UBSMenuSubsystem::Record(bool bWon, bool bAbandon)
 	if (bWon)
 	{
 		++Profile.Victories;
-		Profile.BestTime = Profile.BestTime > 0.f ? FMath::Min(Profile.BestTime, RunTime) : RunTime;
+		// Un record par longueur : la partie courte ne bat jamais la complète
+		float& Mine = GetLaunch().Mode == FString(TEXT("tranche")) || !IsFullGame() ? Profile.ShortTime : Profile.BestTime;
+		Mine = Mine > 0.f ? FMath::Min(Mine, RunTime) : RunTime;
 	}
 	else if (bAbandon)
 	{
@@ -920,7 +922,7 @@ void UBSMenuSubsystem::OpenEnd(bool bWon, const FString& Cause)
 	End.bHost = Net.bHost;
 	End.MySlot = Net.MySlot;
 	if (UBSMatchFeed* Live = End.bOnline && LiveFeed() != nullptr ? UBSMatchFeed::Of(GetWorld()) : nullptr) { End.Team = Live->Team.Close(); }
-	// La partie vient d'être comptée, à l'annonce de sa fin ; la partie courte, elle, ne compte pas
+	// La partie vient d'être comptée, à l'annonce de sa fin ; la partie d'essai (« mini »), elle, ne compte pas
 	if (const UBSProfileSubsystem* Mine = UBSProfileSubsystem::Get(); Mine != nullptr && IsFullGame()) { End.Mastery = BSCoreMenuBridge::ToMenu(Mine->GetStore().GetLastReport(), Mine->GetStore().HearthData()); End.FoeId = bWon ? FString() : FString(UTF8_TO_TCHAR(Mine->GetStore().LastFoe().c_str())); }
 	bFreshGain = End.Mastery.Hearth.bKnown;
 	Push(EBSMenuScreenKind::End, MakeShared<FBSMenuEnd>(Catalog, End));

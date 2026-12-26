@@ -111,16 +111,20 @@ namespace BSProfileStoreDetail
 
 	/**
 	 * Meilleur temps : la plus petite durée d'une victoire. Une victoire à pleine vitesse passe toujours devant une partie
-	 * ralentie, qui garde sa marque (« best_pace », écrite seulement quand elle existe).
+	 * ralentie, qui garde sa marque (« best_pace », écrite seulement quand elle existe). La partie courte tient le sien à
+	 * part (« best_time_short »), écrit lui aussi seulement quand il existe. Rend vrai si le record tombe.
 	 */
-	void Best(FBSSaveValue& V, const FBSMatchMeasures& M)
+	bool Best(FBSSaveValue& V, const FBSMatchMeasures& M, bool bShort)
 	{
-		const double Before = V["best_time"].AsDouble();
+		const char* const TimeKey = bShort ? "best_time_short" : "best_time";
+		const char* const PaceKey = bShort ? "best_pace_short" : "best_pace";
+		const double Before = V[TimeKey].AsDouble();
 		const bool bSlow = M.Pace < 0.999;
-		const bool bWasSlow = V["best_pace"].AsDouble(1.0) < 0.999;
-		if (Before > 0.0 && (bSlow != bWasSlow ? bSlow : M.Duration >= Before)) { return; }
-		V.Set("best_time", M.Duration);
-		if (bSlow || bWasSlow) { V.Set("best_pace", bSlow ? M.Pace : 1.0); }
+		const bool bWasSlow = V[PaceKey].AsDouble(1.0) < 0.999;
+		if (Before > 0.0 && (bSlow != bWasSlow ? bSlow : M.Duration >= Before)) { return false; }
+		V.Set(TimeKey, M.Duration);
+		if (bSlow || bWasSlow) { V.Set(PaceKey, bSlow ? M.Pace : 1.0); }
+		return true;
 	}
 }
 
@@ -854,6 +858,8 @@ FBSProfileSummary FBSProfileStore::Summary() const
 	Out.TimePlayed = S["time_played"].AsDouble();
 	Out.BestTime = S["best_time"].AsDouble();
 	Out.BestPace = S["best_pace"].AsDouble(1.0);
+	Out.ShortTime = S["best_time_short"].AsDouble();
+	Out.ShortPace = S["best_pace_short"].AsDouble(1.0);
 	Out.BestLevel = Int(S["best_level"]);
 	Out.Pm = Int(Profile["meta"]["pm"]);
 	Out.Rank = BSMetaModel::RankProgress(Out.Pm, Config.Meta);
@@ -1021,7 +1027,7 @@ void FBSProfileStore::WriteMarker()
 	}
 }
 
-void FBSProfileStore::AddHeroStats(EBSMatchResult Result, const FBSMatchMeasures& M)
+void FBSProfileStore::AddHeroStats(EBSMatchResult Result, const FBSMatchMeasures& M, bool bShort)
 {
 	if (M.Hero.empty())
 	{
@@ -1035,7 +1041,7 @@ void FBSProfileStore::AddHeroStats(EBSMatchResult Result, const FBSMatchMeasures
 	H.Set("best_time", H["best_time"].AsDouble());
 	if (Result == EBSMatchResult::Won)
 	{
-		BSProfileStoreDetail::Best(H, M);
+		BSProfileStoreDetail::Best(H, M, bShort);
 	}
 }
 
@@ -1059,11 +1065,12 @@ bool FBSProfileStore::Count(const FUnkept& Match)
 	Raise(Stats, "gold_earned", std::max<int64>(M.GoldEarned, 0));
 	Stats.Set("time_played", Stats["time_played"].AsDouble() + M.Duration);
 	Stats.Set("best_level", std::max<int64>(Stats["best_level"].AsInt(), M.Level));
-	if (Result == EBSMatchResult::Won)
-	{
-		Best(Stats, M);
-	}
-	AddHeroStats(Result, M);
+	FBSRunRecord Record;
+	Record.bShort = IsShortMode(Match.Mode);
+	Record.bNew = Result == EBSMatchResult::Won && Best(Stats, M, Record.bShort);
+	Record.Time = Stats[Record.bShort ? "best_time_short" : "best_time"].AsDouble();
+	Record.Pace = Stats[Record.bShort ? "best_pace_short" : "best_pace"].AsDouble(1.0);
+	AddHeroStats(Result, M, Record.bShort);
 	if (!Match.Id.empty())
 	{
 		Profile.Set("last_match_id", Match.Id);
@@ -1073,6 +1080,7 @@ bool FBSProfileStore::Count(const FUnkept& Match)
 	Run.Set("seed", M.Seed);
 	LastReport = BSMetaModel::ApplyMatch(Profile, Run, Config.Meta);
 	LastReport.Hearth = BSHearth::Apply(Profile, Run, Config.Hearth);
+	LastReport.Record = Record;
 
 	FBSSaveValue Entry = FBSSaveValue::Object();
 	Entry.Set("seed", M.Seed);
