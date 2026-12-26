@@ -14,9 +14,12 @@ import subprocess
 import sys
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
 
-WORK, PLAN, DEST = sys.argv[1:4]
+try:
+    from PIL import Image, ImageDraw, ImageFont
+except ImportError:            # peaux.py ne prend que les points
+    Image = None
+WORK, PLAN, DEST = (sys.argv[1:4] + [""] * 3)[:3]
 CELL = (300, 400)
 SS = 2
 TYPES = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
@@ -34,7 +37,7 @@ def mat(t, q, s):
 
 
 class Model:
-    def __init__(self, path, count=260000):
+    def __init__(self, path, count=260000, painted=True):
         raw = open(path, "rb").read()
         size = struct.unpack("<I", raw[12:16])[0]
         d, self.bin = json.loads(raw[20:20 + size]), raw[28 + size:]
@@ -92,8 +95,9 @@ class Model:
             best = v[np.arange(n), bary.argmax(1)]
             J.append(j[best])
             W.append(w[best])
-            C.append(self.color(p, mix(self.acc(a["TEXCOORD_0"]).astype(float)) if "TEXCOORD_0" in a else None, n))
-        self.P, self.N, self.C, self.J, self.W = (np.concatenate(x) for x in (P, N, C, J, W))
+            if painted:
+                C.append(self.color(p, mix(self.acc(a["TEXCOORD_0"]).astype(float)) if "TEXCOORD_0" in a else None, n))
+        self.P, self.N, self.C, self.J, self.W = (np.concatenate(x) if x else None for x in (P, N, C, J, W))
         self.rest = np.array(self.rest)
 
     def acc(self, i):

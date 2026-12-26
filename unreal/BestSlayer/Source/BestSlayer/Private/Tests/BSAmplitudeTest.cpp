@@ -6,7 +6,9 @@
 
 #include "BSBodyFixture.h"
 
+#include <algorithm>
 #include <cstdio>
+#include <fstream>
 
 namespace
 {
@@ -26,6 +28,7 @@ namespace
 		static std::string Pose(const FStrikePlay& S) { return std::string(BS_BODY_DIR) + S.Model + ".txt"; }
 
 		/** Les modèles du soigneur et du volant sont des exports du jeu : pas dans le dépôt. */
+		static std::string Skin(const FStrikePlay& S) { return std::string(BS_BODY_DIR) + S.Model + ".peau"; }
 		static bool Here(const FStrikePlay& S) { return std::ifstream(Pose(S)).good(); }
 
 		FStrikeSize Size(const FStrikePlay& S, bool bWritten = true) const { return MeasureStrike(S, Pose(S), Body, bWritten ? &Written : nullptr, Bosses); }
@@ -106,10 +109,17 @@ BS_TEST(FBSAmplitudeWarningTest, "BestSlayer.Body.AmplitudeAnnonces")
 		const FStrikeSize M = Bench.Size(S);
 		const std::string Name = S.Id + " " + S.Name;
 		BS_TRUE((Name + " se joue").c_str(), M.bOk && M.bHasReady);
-		// À l'instant du coup, un point du corps est à plus de 23 % de la taille de sa place au repos
-		constexpr double Least = 23.0;
-		if (M.Ready * 100.0 < Least) { std::printf("  %s : préparation %.0f %%\n", Name.c_str(), M.Ready * 100.0); }
-		BS_TRUE((Name + " s'annonce par le corps").c_str(), M.Ready * 100.0 >= Least);
+		// En noir, à la distance de jeu : la surface gagnée ou perdue depuis le repos, pas le chemin d'un point
+		const FStrikeShade Shade = ShadeOf(S, Bench.Pose(S), Bench.Skin(S), Bench.Body, &Bench.Written, Bench.Bosses);
+		BS_TRUE((Name + " a sa silhouette").c_str(), Shade.bOk);
+		const bool bClear = Shade.Mean() >= 0.33 && Shade.Least() >= 0.27;
+		if (!bClear) { std::printf("  %s : silhouette changée de %.0f, %.0f et %.0f %%\n", Name.c_str(), Shade.Views[0] * 100.0, Shade.Views[1] * 100.0, Shade.Views[2] * 100.0); }
+		BS_TRUE((Name + " se lit en noir").c_str(), bClear);
+		// Scies, vannes, roues et anneaux tournent sur eux-mêmes : eux seuls ont le droit de filer
+		const FStrikePeak Jump = JumpOf(S, Bench.Pose(S), Bench.Body, &Bench.Written, Bench.Bosses);
+		bool bSpins = false;
+		for (const char* Free : {"saw_", "valve", "ring", "Wheel"}) { bSpins = bSpins || Jump.Where.find(Free) != std::string::npos; }
+		BS_TRUE((Name + " : aucun membre ne saute d'une image à l'autre").c_str(), bSpins || Jump.Value <= 60.0);
 		++Seen;
 	}
 	BS_TRUE("ennemis et boss", Seen >= 40);
@@ -171,6 +181,121 @@ BS_TEST(FBSAmplitudeSyncTest, "BestSlayer.Body.AmplitudeSynchro")
 	std::printf("  ultime du Fantassin : la lame va le plus vite à %.2f s (lames lâchées à 0,30 s), %.0f %% du fauchage à moins de 0,085 s\n", PeakAt, Around / Swept * 100.0);
 	BS_NEAR("la lame fauche quand les lames partent", PeakAt, 0.30, 0.05);
 	BS_TRUE("le fauchage tient autour du lâcher", Around > Swept * 0.5);
+	BS_PASS;
+}
+
+BS_TEST(FBSAmplitudeBeatTest, "BestSlayer.Body.AmplitudeInstantDuCoup")
+{
+	const FAmplitudeBench& Bench = FAmplitudeBench::Get();
+	int Seen = 0;
+	for (const FStrikePlay& S : Bench.All)
+	{
+		// Rien ne frappe à la fin de ces préparations : garde levée, corps qui tombe, temps suspendu
+		if (!AmplitudeHero(S.Id) || S.Name == "plongeon" || S.Name == "touche" || S.Name == "choc_lourd" || S.Name.rfind("competence", 0) == 0) { continue; }
+		if (S.Id == "demain_9" && S.Name.rfind("ultime", 0) == 0) { continue; }
+		const FStrikeBeat Beat = BeatOf(S, Bench.Pose(S), Bench.Body, &Bench.Written, Bench.Bosses);
+		if (!Beat.bOk) { continue; }
+		const std::string Name = S.Id + " " + S.Name;
+		// Trois images : l'élan du Fantassin et le bond de Sévère, clips d'origine
+		if (Beat.Late > 0.055) { std::printf("  %s : le membre le plus rapide culmine %.2f s après le coup\n", Name.c_str(), Beat.Late); }
+		BS_TRUE((Name + " frappe à son instant").c_str(), Beat.Late <= 0.055);
+		if (S.Name == "ultime") { BS_TRUE((Name + " : une main devant quand le coup part").c_str(), Beat.AheadCm >= 25.0); }
+		++Seen;
+	}
+	BS_TRUE("les coups des quatre héros", Seen >= 20);
+	BS_PASS;
+}
+
+BS_TEST(FBSAmplitudeFlawsTest, "BestSlayer.Body.AmplitudeCorpsEntier")
+{
+	const FAmplitudeBench& Bench = FAmplitudeBench::Get();
+	const auto Flaws = [&](const FStrikePlay& S, bool bWritten, double Speed) { return FlawsOf(S, Bench.Pose(S), Bench.Body, bWritten ? &Bench.Written : nullptr, Bench.Bosses, Bench.Written, Speed); };
+	for (const std::string Hero : {"fantassin", "severe", "demain_9", "breche"})
+	{
+		for (const double Speed : {0.0, 4.0})
+		{
+			// Ce que les clips d'origine de ce héros plient au plus : un geste écrit n'a pas le droit d'aller au-delà
+			double Neck = 0.0, Wrist = 0.0;
+			std::vector<std::pair<const FStrikePlay*, FStrikeFlaws>> Clips;
+			for (const FStrikePlay& S : Bench.All)
+			{
+				if (S.Id != Hero) { continue; }
+				Clips.push_back({&S, Flaws(S, false, Speed)});
+				Neck = FMath::Max(Neck, Clips.back().second.Neck.Value);
+				Wrist = FMath::Max(Wrist, Clips.back().second.Wrist.Value);
+			}
+			for (const auto& Each : Clips)
+			{
+				const FStrikeFlaws& Was = Each.second;
+				const FStrikeFlaws Now = Flaws(*Each.first, true, Speed);
+				const std::string Name = Hero + " " + Each.first->Name;
+				const struct { const char* What; const FStrikePeak& Peak; double Most; } Rules[] = {
+					{"tourne d'un bloc en une image", Now.Turn, FMath::Max(60.0, Was.Turn.Value + 2.0)},
+					{"se tord le cou", Now.Neck, FMath::Max(70.0, Neck + 1.0)},
+					{"se casse la cheville", Now.Ankle, FMath::Max(75.0, Was.Ankle.Value + 2.0)},
+					{"se casse le poignet", Now.Wrist, Wrist + 2.0},
+					{"a une main dans le corps", Now.Hand, FMath::Max(2.0, Was.Hand.Value + 0.5)},
+					{"a la lame dans le corps", Now.Blade, FMath::Max(2.0, Was.Blade.Value + 0.5)}};
+				BS_TRUE((Name + " se joue").c_str(), Now.bOk && Was.bOk);
+				for (const auto& Rule : Rules)
+				{
+					if (Rule.Peak.Value > Rule.Most) { std::printf("  %s à %.0f m/s %s : %.0f (%.0f au plus), %s à %.2f s\n", Name.c_str(), Speed, Rule.What, Rule.Peak.Value, Rule.Most, Rule.Peak.Where.c_str(), Rule.Peak.At); }
+					BS_TRUE((Name + " : jamais « " + Rule.What + " »").c_str(), Rule.Peak.Value <= Rule.Most);
+				}
+			}
+		}
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSAmplitudeKeysTest, "BestSlayer.Body.AmplitudeClesEtOs")
+{
+	const FAmplitudeBench& Bench = FAmplitudeBench::Get();
+	std::vector<std::string> Done;
+	for (const FStrikePlay& S : Bench.All)
+	{
+		if (!Bench.Here(S) || std::find(Done.begin(), Done.end(), S.Id) != Done.end()) { continue; }
+		Done.push_back(S.Id);
+		FStrikeRun Run;
+		FStrikePlay First = S;
+		First.Segs.resize(1);
+		BS_TRUE("le corps se charge", Run.Play(First, Bench.Pose(S), Bench.Body, &Bench.Written, Bench.Bosses, [](const FBodyRig&, char, double) {}));
+		TArray<FString> Problems;
+		const TArray<FBSGestureTrack> All = FBSGestureTrack::LoadAll(Bench.Written, FString(S.Id.c_str()), Run.Rig.Config.Legs.Num(), &Problems);
+		for (const FString& Problem : Problems) { std::printf("  %s\n", *Problem); }
+		BS_EQ((S.Id + " : aucune clé mal écrite").c_str(), Problems.Num(), 0);
+		const TArray<FString> Lost = FBSGestureTrack::LostBones(All, Run.Rig.Model.Skeleton);
+		for (const FString& Bone : Lost) { std::printf("  %s : os absent, %s\n", S.Id.c_str(), *Bone); }
+		BS_EQ((S.Id + " : tous les os existent").c_str(), Lost.Num(), 0);
+	}
+	BS_TRUE("tous les corps", Done.size() >= 14);
+
+	// Une clé inconnue et un os inventé se voient
+	const std::string Path = std::string(BS_BODY_DIR) + "gestes_faux.flat";
+	{
+		std::ifstream In(std::string(BS_BODY_DIR) + "gestes_ecrits.flat");
+		std::ofstream Out(Path);
+		std::string Line;
+		while (std::getline(In, Line))
+		{
+			for (const auto& Swap : {std::pair<std::string, std::string>{"fantassin.clips.quaternius__ultimate.turn.Hips", "fantassin.clips.quaternius__ultimate.turn.Hanches"},
+				{"fantassin.clips.quaternius__ultimate.shift_m", "fantassin.clips.quaternius__ultimate.shift_cm"}})
+			{
+				const size_t At = Line.find(Swap.first);
+				if (At != std::string::npos) { Line.replace(At, Swap.first.size(), Swap.second); }
+			}
+			Out << Line << "\n";
+		}
+	}
+	const FBSFlatJson Wrong = BodyFlat(Path);
+	FStrikeRun Run;
+	FStrikePlay First = *Bench.Find("fantassin", "ultime");
+	First.Segs.resize(1);
+	Run.Play(First, Bench.Pose(First), Bench.Body, &Bench.Written, Bench.Bosses, [](const FBodyRig&, char, double) {});
+	TArray<FString> Problems;
+	const TArray<FBSGestureTrack> All = FBSGestureTrack::LoadAll(Wrong, TEXT("fantassin"), 2, &Problems);
+	BS_TRUE("clé inconnue signalée", Problems.Num() >= 1);
+	BS_TRUE("os inventé signalé", FBSGestureTrack::LostBones(All, Run.Rig.Model.Skeleton).Num() >= 1);
 	BS_PASS;
 }
 

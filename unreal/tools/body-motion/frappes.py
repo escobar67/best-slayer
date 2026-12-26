@@ -87,6 +87,7 @@ def hero(who):
     for i, clip in enumerate(combo):
         strike(who, who, scale, "coup_%d" % (i + 1), before + swing(clip, phases[i]))
         before = before + swing(clip, phases[i], "A")
+    strike(who, who, scale, "reprise", before + swing(combo[0], phases[0]))   # on enchaîne : le premier coup part du retour du troisième
 
     def led(name, clip, dur, by):
         start = max(impact.get(clip, 0) - by, 0)
