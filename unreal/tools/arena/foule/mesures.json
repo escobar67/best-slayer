@@ -1,7 +1,7 @@
 {
  "jour_coin_so": {
-  "noir": 0.004105179398148148,
-  "moyenne": 0.25377296769808444,
+  "noir": 0.0041021653163580245,
+  "moyenne": 0.2535285452719909,
   "brule": 0.0,
   "ennemis": [
    {
@@ -16,7 +16,7 @@
      0.342,
      0.374
     ],
-    "reflet": 0.054,
+    "reflet": 0.053,
     "type": "boss"
    },
    {
@@ -126,7 +126,7 @@
    },
    {
     "id": 11,
-    "corps": 4.07,
+    "corps": 4.08,
     "lisere": 6.99,
     "contour": 0.66,
     "clair": true,
@@ -171,9 +171,9 @@
    },
    {
     "id": 15,
-    "corps": 1.75,
-    "lisere": 4.55,
-    "contour": 0.52,
+    "corps": 1.72,
+    "lisere": 4.56,
+    "contour": 0.51,
     "clair": false,
     "ok": true,
     "aire": 25229,
@@ -415,13 +415,13 @@
   "vus": 23,
   "detaches": 22,
   "corps_median": 2.68,
-  "reflet": 0.0658695652173913,
+  "reflet": 0.06582608695652174,
   "tenu": true,
   "reglages": "81e517e897220817"
  },
  "jour_coin_no": {
   "noir": 0.004234784915123457,
-  "moyenne": 0.30344536080224804,
+  "moyenne": 0.3033681974864759,
   "brule": 0.0,
   "ennemis": [
    {
@@ -501,9 +501,9 @@
    },
    {
     "id": 7,
-    "corps": 1.14,
-    "lisere": 1.97,
-    "contour": 0.55,
+    "corps": 1.11,
+    "lisere": 1.96,
+    "contour": 0.57,
     "clair": false,
     "ok": true,
     "aire": 3443,
@@ -511,7 +511,7 @@
      0.521,
      0.314
     ],
-    "reflet": 0.282,
+    "reflet": 0.277,
     "type": "glaneur+"
    },
    {
@@ -865,13 +865,13 @@
   "vus": 25,
   "detaches": 23,
   "corps_median": 2.37,
-  "reflet": 0.13212,
+  "reflet": 0.13192,
   "tenu": true,
   "reglages": "81e517e897220817"
  },
  "jour_centre": {
-  "noir": 0.0028272087191358024,
-  "moyenne": 0.3065590997996883,
+  "noir": 0.002830222800925926,
+  "moyenne": 0.306421055457802,
   "brule": 0.0,
   "ennemis": [
    {
@@ -1131,9 +1131,9 @@
    },
    {
     "id": 21,
-    "corps": 0.89,
+    "corps": 0.88,
     "lisere": 1.99,
-    "contour": 0.53,
+    "contour": 0.54,
     "clair": false,
     "ok": true,
     "aire": 10645,
@@ -1141,7 +1141,7 @@
      0.245,
      0.297
     ],
-    "reflet": 0.165,
+    "reflet": 0.164,
     "type": "glaneur+"
    },
    {
@@ -1285,13 +1285,13 @@
   "vus": 18,
   "detaches": 17,
   "corps_median": 2.59,
-  "reflet": 0.09561111111111112,
+  "reflet": 0.09555555555555556,
   "tenu": true,
   "reglages": "81e517e897220817"
  },
  "jour_coin_ne": {
-  "noir": 0.004783347800925926,
-  "moyenne": 0.2855220112624057,
+  "noir": 0.004786361882716049,
+  "moyenne": 0.28538199361830274,
   "brule": 0.0,
   "ennemis": [
    {
@@ -1611,9 +1611,9 @@
    },
    {
     "id": 26,
-    "corps": 0.99,
+    "corps": 0.97,
     "lisere": 2.22,
-    "contour": 0.6,
+    "contour": 0.61,
     "clair": false,
     "ok": true,
     "aire": 11448,
@@ -1621,7 +1621,7 @@
      0.361,
      0.278
     ],
-    "reflet": 0.171,
+    "reflet": 0.17,
     "type": "glaneur+"
    },
    {
@@ -1720,13 +1720,13 @@
   "vus": 24,
   "detaches": 24,
   "corps_median": 2.5999999999999996,
-  "reflet": 0.08920833333333333,
+  "reflet": 0.08916666666666666,
   "tenu": true,
   "reglages": "81e517e897220817"
  },
  "jour_coin_se": {
-  "noir": 0.00634765625,
-  "moyenne": 0.2592390262906524,
+  "noir": 0.006359712577160494,
+  "moyenne": 0.258956916221086,
   "brule": 0.0,
   "ennemis": [
    {
@@ -1926,10 +1926,10 @@
    },
    {
     "id": 20,
-    "corps": 2.01,
-    "lisere": 3.86,
-    "contour": 0.55,
-    "clair": true,
+    "corps": 1.96,
+    "lisere": 3.85,
+    "contour": 0.56,
+    "clair": false,
     "ok": true,
     "aire": 21543,
     "centre": [
@@ -2091,7 +2091,7 @@
    }
   ],
   "petits_vus": 24,
-  "deux_fois": 21,
+  "deux_fois": 20,
   "vus": 21,
   "detaches": 20,
   "corps_median": 2.77,
@@ -2100,8 +2100,8 @@
   "reglages": "81e517e897220817"
  },
  "nuit_coin_so": {
-  "noir": 0.09356312692901235,
-  "moyenne": 0.20420143153441384,
+  "noir": 0.0936083381558642,
+  "moyenne": 0.20390080609063718,
   "brule": 0.0,
   "ennemis": [
    {
@@ -2286,8 +2286,8 @@
    },
    {
     "id": 15,
-    "corps": 2.71,
-    "lisere": 6.14,
+    "corps": 2.65,
+    "lisere": 6.15,
     "contour": 0.58,
     "clair": true,
     "ok": true,
@@ -2317,7 +2317,7 @@
    {
     "id": 18,
     "corps": 2.32,
-    "lisere": 3.95,
+    "lisere": 3.96,
     "contour": 0.41,
     "clair": true,
     "ok": true,
@@ -2437,7 +2437,7 @@
    {
     "id": 26,
     "corps": 1.74,
-    "lisere": 3.31,
+    "lisere": 3.3,
     "contour": 0.41,
     "clair": false,
     "ok": true,
@@ -2535,8 +2535,8 @@
   "reglages": "36d14e099534dd8f"
  },
  "nuit_coin_no": {
-  "noir": 0.1363208912037037,
-  "moyenne": 0.18868922643994612,
+  "noir": 0.13636610243055555,
+  "moyenne": 0.1886173405186931,
   "brule": 0.0,
   "ennemis": [
    {
@@ -2616,9 +2616,9 @@
    },
    {
     "id": 7,
-    "corps": 5.49,
-    "lisere": 10.54,
-    "contour": 0.74,
+    "corps": 5.35,
+    "lisere": 10.58,
+    "contour": 0.76,
     "clair": true,
     "ok": true,
     "aire": 3443,
@@ -2626,7 +2626,7 @@
      0.521,
      0.314
     ],
-    "reflet": 0.118,
+    "reflet": 0.116,
     "type": "glaneur+"
    },
    {
@@ -2662,7 +2662,7 @@
    {
     "id": 10,
     "corps": 2.69,
-    "lisere": 6.46,
+    "lisere": 6.47,
     "contour": 0.42,
     "clair": true,
     "ok": true,
@@ -2980,19 +2980,19 @@
   "vus": 25,
   "detaches": 24,
   "corps_median": 2.76,
-  "reflet": 0.03104,
+  "reflet": 0.03096,
   "tenu": true,
   "reglages": "36d14e099534dd8f"
  },
  "nuit_centre": {
-  "noir": 0.08671814718364197,
-  "moyenne": 0.19389094032133053,
+  "noir": 0.08678144290123457,
+  "moyenne": 0.1937494031208579,
   "brule": 0.0,
   "ennemis": [
    {
     "id": 2,
     "corps": 3.97,
-    "lisere": 7.98,
+    "lisere": 7.99,
     "contour": 0.61,
     "clair": true,
     "ok": true,
@@ -3246,9 +3246,9 @@
    },
    {
     "id": 21,
-    "corps": 4.18,
-    "lisere": 9.97,
-    "contour": 0.65,
+    "corps": 4.09,
+    "lisere": 10.0,
+    "contour": 0.66,
     "clair": true,
     "ok": true,
     "aire": 10645,
@@ -3256,7 +3256,7 @@
      0.245,
      0.297
     ],
-    "reflet": 0.054,
+    "reflet": 0.053,
     "type": "glaneur+"
    },
    {
@@ -3400,13 +3400,13 @@
   "vus": 18,
   "detaches": 18,
   "corps_median": 2.64,
-  "reflet": 0.02227777777777778,
+  "reflet": 0.022222222222222223,
   "tenu": true,
   "reglages": "36d14e099534dd8f"
  },
  "nuit_coin_ne": {
-  "noir": 0.08708285108024691,
-  "moyenne": 0.1990286512019835,
+  "noir": 0.0871069637345679,
+  "moyenne": 0.1988863021845022,
   "brule": 0.0,
   "ennemis": [
    {
@@ -3561,7 +3561,7 @@
    },
    {
     "id": 14,
-    "corps": 3.8,
+    "corps": 3.81,
     "lisere": 6.01,
     "contour": 0.63,
     "clair": true,
@@ -3726,7 +3726,7 @@
    },
    {
     "id": 26,
-    "corps": 2.0,
+    "corps": 1.96,
     "lisere": 4.71,
     "contour": 0.71,
     "clair": false,
@@ -3840,8 +3840,8 @@
   "reglages": "36d14e099534dd8f"
  },
  "nuit_coin_se": {
-  "noir": 0.08231155960648148,
-  "moyenne": 0.21567837006866455,
+  "noir": 0.08236279899691358,
+  "moyenne": 0.21539762055444003,
   "brule": 0.0,
   "ennemis": [
    {
@@ -3907,7 +3907,7 @@
    {
     "id": 7,
     "corps": 1.71,
-    "lisere": 6.26,
+    "lisere": 6.27,
     "contour": 0.56,
     "clair": false,
     "ok": true,
@@ -4041,9 +4041,9 @@
    },
    {
     "id": 20,
-    "corps": 2.4,
+    "corps": 2.35,
     "lisere": 4.78,
-    "contour": 0.52,
+    "contour": 0.54,
     "clair": true,
     "ok": true,
     "aire": 21543,
@@ -4192,7 +4192,7 @@
    {
     "id": 32,
     "corps": 0.6,
-    "lisere": 1.66,
+    "lisere": 1.65,
     "contour": 0.42,
     "clair": false,
     "ok": true,
@@ -4215,8 +4215,8 @@
   "reglages": "36d14e099534dd8f"
  },
  "fonderie_coin_so": {
-  "noir": 0.08235375675154322,
-  "moyenne": 0.2270682265169251,
+  "noir": 0.08236279899691358,
+  "moyenne": 0.22689443970786982,
   "brule": 3.0140817901234566e-06,
   "ennemis": [
    {
@@ -4266,7 +4266,7 @@
    },
    {
     "id": 5,
-    "corps": 2.18,
+    "corps": 2.19,
     "lisere": 4.33,
     "contour": 0.51,
     "clair": true,
@@ -4551,9 +4551,9 @@
    },
    {
     "id": 29,
-    "corps": 3.0,
-    "lisere": 5.79,
-    "contour": 0.68,
+    "corps": 2.91,
+    "lisere": 5.81,
+    "contour": 0.65,
     "clair": true,
     "ok": true,
     "aire": 7739,
@@ -4561,7 +4561,7 @@
      0.658,
      0.286
     ],
-    "reflet": 0.251,
+    "reflet": 0.249,
     "type": "glaneur+"
    },
    {
@@ -4600,13 +4600,13 @@
   "vus": 22,
   "detaches": 21,
   "corps_median": 2.7800000000000002,
-  "reflet": 0.08349999999999999,
+  "reflet": 0.0834090909090909,
   "tenu": true,
   "reglages": "ba741e6d9a3c8069"
  },
  "fonderie_coin_no": {
-  "noir": 0.09586287133487655,
-  "moyenne": 0.23176036222445828,
+  "noir": 0.09587492766203703,
+  "moyenne": 0.23167311811213145,
   "brule": 0.0016336323302469137,
   "ennemis": [
    {
@@ -4642,7 +4642,7 @@
    {
     "id": 4,
     "corps": 4.93,
-    "lisere": 9.24,
+    "lisere": 9.25,
     "contour": 0.73,
     "clair": true,
     "ok": true,
@@ -4686,8 +4686,8 @@
    },
    {
     "id": 7,
-    "corps": 2.72,
-    "lisere": 4.79,
+    "corps": 2.65,
+    "lisere": 4.81,
     "contour": 0.63,
     "clair": true,
     "ok": true,
@@ -4696,7 +4696,7 @@
      0.521,
      0.314
     ],
-    "reflet": 0.278,
+    "reflet": 0.272,
     "type": "glaneur+"
    },
    {
@@ -4716,8 +4716,8 @@
    },
    {
     "id": 9,
-    "corps": 5.46,
-    "lisere": 11.71,
+    "corps": 5.47,
+    "lisere": 11.72,
     "contour": 0.61,
     "clair": true,
     "ok": true,
@@ -4747,7 +4747,7 @@
    {
     "id": 11,
     "corps": 2.88,
-    "lisere": 5.78,
+    "lisere": 5.79,
     "contour": 0.18,
     "clair": true,
     "ok": true,
@@ -4807,7 +4807,7 @@
    {
     "id": 16,
     "corps": 3.19,
-    "lisere": 7.08,
+    "lisere": 7.09,
     "contour": 0.49,
     "clair": true,
     "ok": true,
@@ -5020,13 +5020,13 @@
   "vus": 22,
   "detaches": 21,
   "corps_median": 2.8099999999999996,
-  "reflet": 0.11049999999999999,
+  "reflet": 0.11022727272727272,
   "tenu": true,
   "reglages": "ba741e6d9a3c8069"
  },
  "fonderie_centre": {
-  "noir": 0.04140745563271605,
-  "moyenne": 0.24534089970210254,
+  "noir": 0.04141649787808642,
+  "moyenne": 0.2451906713826114,
   "brule": 0.00025016878858024694,
   "ennemis": [
    {
@@ -5301,9 +5301,9 @@
    },
    {
     "id": 21,
-    "corps": 2.12,
+    "corps": 2.07,
     "lisere": 4.91,
-    "contour": 0.48,
+    "contour": 0.49,
     "clair": true,
     "ok": true,
     "aire": 10665,
@@ -5341,7 +5341,7 @@
      0.268,
      0.47
     ],
-    "reflet": 0.148,
+    "reflet": 0.146,
     "type": "faucheur"
    },
    {
@@ -5455,13 +5455,13 @@
   "vus": 18,
   "detaches": 17,
   "corps_median": 2.615,
-  "reflet": 0.07700000000000001,
+  "reflet": 0.0768888888888889,
   "tenu": true,
   "reglages": "ba741e6d9a3c8069"
  },
  "fonderie_coin_ne": {
-  "noir": 0.07158142843364197,
-  "moyenne": 0.2268942619653993,
+  "noir": 0.07165979456018519,
+  "moyenne": 0.22657283424248334,
   "brule": 1.5070408950617283e-05,
   "ennemis": [
    {
@@ -5557,7 +5557,7 @@
    {
     "id": 10,
     "corps": 0.98,
-    "lisere": 3.05,
+    "lisere": 3.06,
     "contour": 0.1,
     "clair": false,
     "ok": true,
@@ -5781,9 +5781,9 @@
    },
    {
     "id": 26,
-    "corps": 3.77,
-    "lisere": 7.92,
-    "contour": 0.76,
+    "corps": 3.67,
+    "lisere": 7.97,
+    "contour": 0.74,
     "clair": true,
     "ok": true,
     "aire": 16298,
@@ -5791,7 +5791,7 @@
      0.798,
      0.274
     ],
-    "reflet": 0.19,
+    "reflet": 0.188,
     "type": "glaneur+"
    },
    {
@@ -5811,7 +5811,7 @@
    },
    {
     "id": 28,
-    "corps": 3.73,
+    "corps": 3.74,
     "lisere": 8.49,
     "contour": 0.64,
     "clair": true,
@@ -5827,7 +5827,7 @@
    {
     "id": 29,
     "corps": 1.78,
-    "lisere": 3.51,
+    "lisere": 3.52,
     "contour": 0.41,
     "clair": false,
     "ok": true,
@@ -5842,7 +5842,7 @@
    {
     "id": 30,
     "corps": 2.72,
-    "lisere": 6.45,
+    "lisere": 6.46,
     "contour": 0.48,
     "clair": true,
     "ok": true,
@@ -5890,13 +5890,13 @@
   "vus": 22,
   "detaches": 21,
   "corps_median": 2.76,
-  "reflet": 0.08031818181818182,
+  "reflet": 0.08022727272727272,
   "tenu": true,
   "reglages": "ba741e6d9a3c8069"
  },
  "fonderie_coin_se": {
-  "noir": 0.13144410686728394,
-  "moyenne": 0.2060977388882456,
+  "noir": 0.13145917727623457,
+  "moyenne": 0.20604411238443154,
   "brule": 6.028163580246913e-06,
   "ennemis": [
    {
@@ -5916,9 +5916,9 @@
    },
    {
     "id": 3,
-    "corps": 4.07,
-    "lisere": 8.1,
-    "contour": 0.61,
+    "corps": 3.99,
+    "lisere": 8.09,
+    "contour": 0.6,
     "clair": true,
     "ok": true,
     "aire": 3948,
@@ -5926,7 +5926,7 @@
      0.436,
      0.324
     ],
-    "reflet": 0.139,
+    "reflet": 0.135,
     "type": "glaneur+"
    },
    {
@@ -5947,7 +5947,7 @@
    {
     "id": 5,
     "corps": 4.21,
-    "lisere": 9.96,
+    "lisere": 9.97,
     "contour": 0.48,
     "clair": true,
     "ok": true,
@@ -5977,7 +5977,7 @@
    {
     "id": 8,
     "corps": 3.16,
-    "lisere": 5.54,
+    "lisere": 5.55,
     "contour": 0.56,
     "clair": true,
     "ok": true,
@@ -6157,7 +6157,7 @@
    {
     "id": 21,
     "corps": 1.63,
-    "lisere": 2.8,
+    "lisere": 2.81,
     "contour": 0.24,
     "clair": false,
     "ok": false,
@@ -6217,7 +6217,7 @@
    {
     "id": 25,
     "corps": 3.19,
-    "lisere": 5.82,
+    "lisere": 5.81,
     "contour": 0.53,
     "clair": true,
     "ok": true,
@@ -6325,13 +6325,13 @@
   "vus": 25,
   "detaches": 23,
   "corps_median": 3.52,
-  "reflet": 0.07523999999999999,
+  "reflet": 0.07508,
   "tenu": true,
   "reglages": "ba741e6d9a3c8069"
  },
  "radome_coin_so": {
-  "noir": 0.12551842206790123,
-  "moyenne": 0.318946847765563,
+  "noir": 0.1256419994212963,
+  "moyenne": 0.3187605144198877,
   "brule": 0.0,
   "ennemis": [
    {
@@ -6681,9 +6681,9 @@
    },
    {
     "id": 29,
-    "corps": 0.93,
+    "corps": 0.9,
     "lisere": 1.83,
-    "contour": 0.45,
+    "contour": 0.44,
     "clair": false,
     "ok": true,
     "aire": 7196,
@@ -6691,7 +6691,7 @@
      0.658,
      0.284
     ],
-    "reflet": 0.271,
+    "reflet": 0.269,
     "type": "glaneur+"
    },
    {
@@ -6712,7 +6712,7 @@
    {
     "id": 31,
     "corps": 4.79,
-    "lisere": 11.42,
+    "lisere": 11.43,
     "contour": 0.73,
     "clair": true,
     "ok": true,
@@ -6745,13 +6745,13 @@
   "vus": 22,
   "detaches": 22,
   "corps_median": 2.965,
-  "reflet": 0.06799999999999999,
+  "reflet": 0.0679090909090909,
   "tenu": true,
   "reglages": "bbb003bc50d95d39"
  },
  "radome_coin_no": {
-  "noir": 0.06778368537808642,
-  "moyenne": 0.2904968691384952,
+  "noir": 0.06779574170524691,
+  "moyenne": 0.29028958510769737,
   "brule": 0.0,
   "ennemis": [
    {
@@ -6817,7 +6817,7 @@
    {
     "id": 6,
     "corps": 3.89,
-    "lisere": 11.11,
+    "lisere": 11.1,
     "contour": 0.52,
     "clair": true,
     "ok": true,
@@ -6907,7 +6907,7 @@
    {
     "id": 12,
     "corps": 4.0,
-    "lisere": 16.33,
+    "lisere": 16.32,
     "contour": 0.35,
     "clair": true,
     "ok": true,
@@ -6937,7 +6937,7 @@
    {
     "id": 15,
     "corps": 3.86,
-    "lisere": 9.7,
+    "lisere": 9.71,
     "contour": 0.63,
     "clair": true,
     "ok": true,
@@ -7086,7 +7086,7 @@
    },
    {
     "id": 26,
-    "corps": 3.94,
+    "corps": 3.95,
     "lisere": 8.01,
     "contour": 0.73,
     "clair": true,
@@ -7116,9 +7116,9 @@
    },
    {
     "id": 28,
-    "corps": 1.1,
-    "lisere": 2.21,
-    "contour": 0.6,
+    "corps": 1.07,
+    "lisere": 2.22,
+    "contour": 0.59,
     "clair": false,
     "ok": true,
     "aire": 9650,
@@ -7126,7 +7126,7 @@
      0.736,
      0.272
     ],
-    "reflet": 0.275,
+    "reflet": 0.273,
     "type": "glaneur+"
    },
    {
@@ -7177,7 +7177,7 @@
    {
     "id": 32,
     "corps": 3.47,
-    "lisere": 16.56,
+    "lisere": 16.55,
     "contour": 0.21,
     "clair": true,
     "ok": true,
@@ -7195,13 +7195,13 @@
   "vus": 26,
   "detaches": 26,
   "corps_median": 3.8049999999999997,
-  "reflet": 0.08565384615384616,
+  "reflet": 0.08557692307692309,
   "tenu": true,
   "reglages": "bbb003bc50d95d39"
  },
  "radome_centre": {
-  "noir": 0.04806254822530864,
-  "moyenne": 0.27656461609126004,
+  "noir": 0.04807460455246913,
+  "moyenne": 0.2764276950202549,
   "brule": 0.0,
   "ennemis": [
    {
@@ -7416,7 +7416,7 @@
    },
    {
     "id": 21,
-    "corps": 1.33,
+    "corps": 1.3,
     "lisere": 2.74,
     "contour": 0.59,
     "clair": false,
@@ -7426,7 +7426,7 @@
      0.467,
      0.289
     ],
-    "reflet": 0.25,
+    "reflet": 0.239,
     "type": "glaneur+"
    },
    {
@@ -7600,13 +7600,13 @@
   "vus": 21,
   "detaches": 20,
   "corps_median": 2.48,
-  "reflet": 0.1114285714285714,
+  "reflet": 0.1109047619047619,
   "tenu": true,
   "reglages": "bbb003bc50d95d39"
  },
  "radome_coin_ne": {
-  "noir": 0.043188777970679014,
-  "moyenne": 0.29550296288971406,
+  "noir": 0.04318576388888889,
+  "moyenne": 0.2953488809702469,
   "brule": 0.0,
   "ennemis": [
    {
@@ -7627,7 +7627,7 @@
    {
     "id": 3,
     "corps": 2.01,
-    "lisere": 8.04,
+    "lisere": 8.05,
     "contour": 0.56,
     "clair": true,
     "ok": true,
@@ -7941,9 +7941,9 @@
    },
    {
     "id": 26,
-    "corps": 0.82,
+    "corps": 0.79,
     "lisere": 1.63,
-    "contour": 0.49,
+    "contour": 0.45,
     "clair": false,
     "ok": true,
     "aire": 7542,
@@ -7951,7 +7951,7 @@
      0.424,
      0.25
     ],
-    "reflet": 0.274,
+    "reflet": 0.262,
     "type": "glaneur+"
    },
    {
@@ -8035,13 +8035,13 @@
   "vus": 25,
   "detaches": 24,
   "corps_median": 2.63,
-  "reflet": 0.10732000000000001,
+  "reflet": 0.10684,
   "tenu": true,
   "reglages": "bbb003bc50d95d39"
  },
  "radome_coin_se": {
-  "noir": 0.036461347415123455,
-  "moyenne": 0.309381901078579,
+  "noir": 0.03646436149691358,
+  "moyenne": 0.30932208979294906,
   "brule": 0.0,
   "ennemis": [
    {
@@ -8061,9 +8061,9 @@
    },
    {
     "id": 3,
-    "corps": 1.11,
+    "corps": 1.08,
     "lisere": 2.33,
-    "contour": 0.43,
+    "contour": 0.4,
     "clair": false,
     "ok": true,
     "aire": 3660,
@@ -8071,7 +8071,7 @@
      0.436,
      0.312
     ],
-    "reflet": 0.187,
+    "reflet": 0.184,
     "type": "glaneur+"
    },
    {
@@ -8272,7 +8272,7 @@
    {
     "id": 18,
     "corps": 2.41,
-    "lisere": 5.57,
+    "lisere": 5.58,
     "contour": 0.4,
     "clair": true,
     "ok": true,
@@ -8485,7 +8485,7 @@
   "vus": 29,
   "detaches": 29,
   "corps_median": 3.34,
-  "reflet": 0.07200000000000001,
+  "reflet": 0.07189655172413793,
   "tenu": true,
   "reglages": "bbb003bc50d95d39"
  }
