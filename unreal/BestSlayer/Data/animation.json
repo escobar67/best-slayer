@@ -31,7 +31,7 @@
 			"loops": ["idle", "run", "air"],
 			"rest_prefix": "posture__",
 			"hold_s": { "skill": 0.45, "ultimate": 0.56, "dash": 0.22, "hit": 0.3, "hit_heavy": 0.5, "default": 0.4 },
-			"hold_unreal_s": { "_doc": "Durée tenue propre à Unreal, à la place de hold_s : le geste écrit de l'ultime (gestes.json) a une réception et un retour.", "ultimate": 0.92 },
+			"hold_unreal_s": { "_doc": "Durée tenue propre à Unreal, à la place de hold_s : le geste écrit de l'ultime (gestes.json) a une réception et un retour. ultimate_landed : retour au sol ; dès là, le saut et le rappel des lames le coupent.", "ultimate": 0.92, "ultimate_landed": 0.46 },
 			"hold_part": { "run_start": 0.9, "run_stop": 0.8, "land_still": 0.6 },
 			"blend_s": { "default": 0.1, "jump": 0.06, "air": 0.15, "land": 0.05, "run": 0.08, "charge": 0.15 },
 			"move_threshold_ms": 0.6,
