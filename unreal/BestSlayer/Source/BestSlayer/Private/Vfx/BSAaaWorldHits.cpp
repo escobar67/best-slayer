@@ -713,7 +713,7 @@ void ABSAaaWorld::CoolWeapon(const AActor* Hero)
 	W->Vfx->Play(At, 0.5f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::CoolWeapon(Sim, Cfg, At); }, 3);
 }
 
-void ABSAaaWorld::RushBreath(const AActor* Hero, bool bReady)
+void ABSAaaWorld::RushBreath(const AActor* Hero, bool bWhole)
 {
 	ABSAaaWorld* W = Find(Hero);
 	if (!W || !W->Vfx.IsValid() || !Hero || Hero != W->HeroPawn.Get())
@@ -721,10 +721,10 @@ void ABSAaaWorld::RushBreath(const AActor* Hero, bool bReady)
 		return;
 	}
 	const FVector Along = Hero->GetVelocity().IsNearlyZero() ? Hero->GetActorForwardVector() : Hero->GetVelocity().GetSafeNormal2D();
-	const FVector At = bReady ? W->HeroLook->WeaponAt(*W->HeroPawn) : Hero->GetActorLocation();
+	const FVector At = bWhole ? W->HeroLook->WeaponAt(*W->HeroPawn) : Hero->GetActorLocation();
 	W->Vfx->Play(At, 0.5f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg)
 	{
-		if (bReady) { BSAaaRecipes::RushReady(Sim, Cfg, At, Hero->GetActorForwardVector(), W->HeroColor); }
+		if (bWhole) { BSAaaRecipes::RushReady(Sim, Cfg, At, Hero->GetActorForwardVector(), W->HeroColor); }
 		else { BSAaaRecipes::TiredRush(Sim, Cfg, At, Along); }
 	}, 1);
 }

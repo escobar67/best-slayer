@@ -110,7 +110,7 @@ public:
 	/** Le héros local perd la chaleur de son arme. */
 	static void CoolWeapon(const AActor* Hero);
 	/** Attaque de dash essoufflée du héros local (bReady : la prochaine est de nouveau entière). */
-	static void RushBreath(const AActor* Hero, bool bReady);
+	static void RushBreath(const AActor* Hero, bool bWhole);
 	/** Chaleur de l'arme du héros local (0 à 1), à chaque image : à 1 elle sème du métal et sa lueur bat, la Trempe est prête. */
 	static void SetWeaponHeat(const AActor* Hero, float Heat);
 	/** Vrai pendant l'arrêt sur image du héros local : les effets déjà nés s'arrêtent avec lui. */
