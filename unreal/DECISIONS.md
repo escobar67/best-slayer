@@ -729,6 +729,11 @@ Rien ici n'a été vu en jeu : mesures, calculs et aperçus du cloud seulement. 
 - **Q-39. Les PV du boss se recalent si un joueur part ou revient**, à la même part de barre. Remplace N-07. `bosses.json > coop`.
 - **Q-40. Pas de suspension en coop** : la sauvegarde vit chez l'hôte, et des gains pourraient compter deux fois.
 
+- **Q-65. L'arène se transforme après chaque boss** (choix de Juan David, 2026-12-26). Chaque boss vaincu en milieu de partie laisse son piège jusqu'à la fin :
+  marteaux du Contremaître, fosses de la Mère-Crachat, pylônes de l'Astrarique. Places tirées de la graine, sans toucher aux autres tirages. Les pièges ne frappent
+  que pendant les combats, annoncent leurs coups, et blessent bien plus les ennemis que le héros. Un ennemi poussé dedans compte pour celui qui l'a poussé.
+  Valeurs : `Data/arena_mue.json` (`on: false` : l'arène ne change jamais). Écarté : changer la lumière générale (à juger d'abord sur le PC).
+
 ### Débordement et réseau
 - **Q-41. Rejoindre un ami par un code court**, sans serveur ni compte. Un code Internet reste masqué, car il contient l'adresse de la maison.
 - **Q-42. 15 objets de duel sur 19 en jeu, une attaque, une défense et une spéciale par offre.** Trois sont écartés faute d'effet visible ou en double, un l'était déjà dans Godot. Chaque prise adverse affiche son nom et sa parade ; tenir Tab montre la liste. `reglages/pvp_items.json`.

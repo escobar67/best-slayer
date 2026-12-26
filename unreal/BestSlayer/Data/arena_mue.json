@@ -1,0 +1,51 @@
+{
+	"_doc": "L'arène se transforme après chaque boss (propre à Unreal, choix de Juan David du 2026-12-26) : un boss vaincu en milieu de partie laisse son piège dans l'arène jusqu'à la fin. Règles : FBSArenaShift ; mise en scène : ABSArenaShift. Fichier absent ou « on » à faux : l'arène ne change jamais. Distances en mètres, durées en secondes, parts = part de la vie max retirée.",
+	"on": true,
+	"_doc_form": "delay_s : après la mort du boss, une fois sa dépouille à terre ; form_s : durée de la transformation (les pièges ne blessent pas avant la vague suivante).",
+	"delay_s": 2.1,
+	"form_s": 2.8,
+	"gap_m": 0.6,
+	"center_m": 3.0,
+	"_doc_push": "push_credit_s : un ennemi poussé dans un piège depuis moins longtemps compte pour le héros qui l'a poussé.",
+	"push_credit_s": 2.5,
+	"_doc_traps": "ring_m : distance au centre ; foot_m : place prise au sol, libre de décor ; clear_m : écart gardé avec les autres pièges ; radius_m : ce qui blesse (disque, ou demi-largeur de l'éclair). Un cycle = rest_s, warn_s (annonce), live_s. foes, elites, bosses, heroes : part de la vie max par coup ; pour les fosses, par seconde passée dedans.",
+	"traps": {
+		"contremaitre": {
+			"kind": "marteaux",
+			"title": "Les marteaux du Contremaître",
+			"line": "Ils restent jusqu'à la fin : attire les ennemis dessous",
+			"count": 4, "ring_m": 10.5, "foot_m": 1.3, "clear_m": 2.8,
+			"arm_m": 3.7, "radius_m": 2.0, "turn_deg": 90,
+			"rest_s": 3.4, "warn_s": 1.2, "live_s": 1.0,
+			"foes": 0.5, "elites": 0.25, "bosses": 0.012, "heroes": 0.16,
+			"push_ms": 9.0, "stun_s": 0.0
+		},
+		"mere_crachat": {
+			"kind": "fosses",
+			"title": "Les fosses de la Mère-Crachat",
+			"line": "L'acide ronge tout ce qui marche dedans, toi aussi",
+			"count": 3, "ring_m": 6.5, "foot_m": 2.4, "clear_m": 2.8,
+			"radius_m": 2.1, "tick_s": 0.5,
+			"rest_s": 0.0, "warn_s": 1.4, "live_s": 0.0,
+			"foes": 0.16, "elites": 0.08, "bosses": 0.004, "heroes": 0.07,
+			"push_ms": 0.0, "stun_s": 0.0
+		},
+		"astrarique": {
+			"kind": "pylones",
+			"title": "Les pylônes de l'Astrarique",
+			"line": "La foudre saute de l'un à l'autre : ne reste pas entre deux",
+			"count": 3, "ring_m": 8.0, "foot_m": 0.8, "clear_m": 1.6,
+			"radius_m": 0.55, "tick_s": 0.1,
+			"rest_s": 1.8, "warn_s": 1.1, "live_s": 2.2,
+			"foes": 0.35, "elites": 0.18, "bosses": 0.01, "heroes": 0.12,
+			"push_ms": 3.0, "stun_s": 0.9
+		}
+	},
+	"_doc_models": "Modèles faits par unreal/tools/blender/arena_traps.py ; absents ou non importés : formes simples.",
+	"models": {
+		"hammer_base": "res://assets/models/props/prp_mue_marteau_socle.glb",
+		"hammer_arm": "res://assets/models/props/prp_mue_marteau_bras.glb",
+		"pit": "res://assets/models/props/prp_mue_fosse.glb",
+		"pylon": "res://assets/models/props/prp_mue_pylone.glb"
+	}
+}

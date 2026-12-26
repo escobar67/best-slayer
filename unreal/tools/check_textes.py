@@ -40,6 +40,7 @@ SHOWN = {
     "enemies.json": r"^elite\..*\.label$",
     "events.json": r"\.(label|sub)$|\.pitches\.",
     "forge.json": r"\.(desc|label|toll|weapon)$",
+    "arena_mue.json": r"\.(title|line)$",
     "foyer.json": r"\.(court|dit|lu|nom|objet|ouvrage|texte|titre)$",
     "heroes": r"^combo_help\..*\.effect$|^role$|^(?!look|attach|entrance|cape|vfx|animation|orbit).*\bname$|\.release_name$",
     "hud.json": r"^sound_captions\..*\.text$",
@@ -355,6 +356,7 @@ def data_files():
         if over.exists():
             tuned_data.merge(data, json.loads(over.read_text(encoding="utf-8")))
         yield name, data, rule
+    yield "arena_mue.json", json.loads((OWN / "arena_mue.json").read_text(encoding="utf-8")), SHOWN["arena_mue.json"]
     yield "foyer.json", json.loads((OWN / "foyer.json").read_text(encoding="utf-8")), SHOWN["foyer.json"]
     yield "credits.json", json.loads((ROOT / "assets/ui/credits.json").read_text(encoding="utf-8")), SHOWN["credits.json"]
 

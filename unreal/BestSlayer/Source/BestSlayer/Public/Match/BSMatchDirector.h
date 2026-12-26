@@ -319,6 +319,16 @@ private:
 	void Say(const FString& Title, const FString& Sub, const FLinearColor& Color, bool bBig, EBSAnnounce Kind = EBSAnnounce::Event, double LifeS = FBSMatchToast::BigLifeS);
 	/** Son d'interface de la partie, sans place dans l'arène. */
 	void Chime(const TCHAR* EventId) const;
+	/** Les boss vaincus laissent leur piège dans l'arène ; nul si Data/arena_mue.json manque ou est éteint. */
+	TWeakObjectPtr<class ABSArenaShift> Shift;
+	/** Boss vaincus dont le piège attend que la dépouille soit à terre et l'arène libre ; vide : rien à poser. */
+	TArray<FString> ShiftDue;
+	/** Pose le piège de ce boss ; bFormed : déjà en place (partie reprise). Faux s'il n'en laisse pas. */
+	bool LayTrap(const FString& Boss, bool bFormed);
+	/** Pose le piège attendu une fois le corps à terre, et n'éveille les pièges que pendant les combats. */
+	void TickShift();
+	/** L'arène se transforme, ou va le faire : aucune carte ne coupe ce moment. */
+	bool IsShifting() const;
 	/** Joue un son de la partie et le dit aux alliés (OnTeamSound). */
 	void TeamSound(const TCHAR* Name, bool bEvent, const FVector& At, bool bPlaced, float Shake = 0.f) const;
 	void Refuse(const FString& Code);

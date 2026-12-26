@@ -41,6 +41,7 @@ public:
 	FBSWaveWorldGround(const UWorld* InWorld, const FVector& InOrigin, const FBSWaveTables& InTables) : World(InWorld), Origin(InOrigin), Tables(InTables) {}
 
 	virtual bool IsFree(const FVector2D& Point) const override;
+	virtual bool IsCalm(const FVector2D& Point) const override;
 	virtual bool SeesPoint(const FVector2D& From, const FVector2D& To) const override;
 
 	/** Le sol plat de l'arène sous Point (cm) ; faux sinon. bOutNothing (facultatif) : vrai s'il n'y a aucun sol du tout. */

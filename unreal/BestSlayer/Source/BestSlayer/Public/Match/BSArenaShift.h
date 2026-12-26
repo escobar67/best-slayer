@@ -1,0 +1,162 @@
+#pragma once
+
+#include "CoreMinimal.h"
+
+class FBSFlatJson;
+
+/** Les pièges qu'un boss vaincu laisse dans l'arène. */
+enum class EBSArenaTrap : uint8
+{
+	None,
+	/** Marteaux de forge : ils s'abattent en rythme et tournent d'un quart de tour entre deux coups. */
+	Hammers,
+	/** Fosses d'acide : elles rongent tout ce qui reste dedans. */
+	Pits,
+	/** Pylônes : la foudre passe d'un côté du triangle au suivant. */
+	Pylons
+};
+
+/** Moment du cycle d'un piège. */
+enum class EBSTrapPhase : uint8 { Rest, Warn, Live };
+
+/** Où en est un marteau, une fosse ou un côté des pylônes. */
+struct BESTSLAYER_API FBSTrapBeat
+{
+	EBSTrapPhase Phase = EBSTrapPhase::Rest;
+	/** Avance dans la phase, 0 à 1. */
+	float K = 0.f;
+	/** Cycles finis : le quart de tour du marteau, le côté des pylônes. */
+	int32 Turn = 0;
+};
+
+/** Réglages d'un piège (Data/arena_mue.json > traps > boss). Mètres, secondes, parts de la vie max. */
+struct BESTSLAYER_API FBSTrapTuning
+{
+	EBSArenaTrap Kind = EBSArenaTrap::None;
+	/** Boss qui le laisse. */
+	FString Boss;
+	FString Title;
+	FString Line;
+	int32 Count = 0;
+	double RingM = 0.0, FootM = 0.0, ClearM = 0.0, ArmM = 0.0, RadiusM = 0.0, TurnRad = 0.0;
+	double RestS = 0.0, WarnS = 0.0, LiveS = 0.0, TickS = 0.5;
+	float Foes = 0.f, Elites = 0.f, Bosses = 0.f, Heroes = 0.f, PushMS = 0.f, StunS = 0.f;
+
+	double PeriodS() const { return RestS + WarnS + LiveS; }
+};
+
+/** Un piège posé : ses marteaux, fosses ou pylônes, dans l'ordre. Repère de l'arène (m). */
+struct BESTSLAYER_API FBSTrapSet
+{
+	EBSArenaTrap Kind = EBSArenaTrap::None;
+	TArray<FVector2D> Spots;
+	/** Sens de départ de chaque marteau (rad). */
+	TArray<double> Aims;
+	/** Âge (s) : la transformation dure FormS. */
+	double Age = 0.0;
+};
+
+/** Un coup de piège à cet instant. */
+struct BESTSLAYER_API FBSTrapStrike
+{
+	EBSArenaTrap Kind = EBSArenaTrap::None;
+	int32 Set = 0;
+	/** Marteau, fosse ou côté qui frappe. */
+	int32 Unit = 0;
+	/** Cycle du coup : un corps n'est foudroyé qu'une fois par passage. */
+	int32 Turn = 0;
+	/** De From à To, à RadiusM de large de chaque côté ; un disque si From = To. */
+	FVector2D From = FVector2D(0.0, 0.0);
+	FVector2D To = FVector2D(0.0, 0.0);
+	double RadiusM = 0.0;
+	/** Durée de contact (s) que ce coup représente ; 0 : un coup entier. */
+	double ContactS = 0.0;
+
+	/** Un corps de rayon BodyM à Point est touché. */
+	bool Hits(const FVector2D& Point, double BodyM) const;
+};
+
+/** Qui reçoit un coup de piège. */
+enum class EBSTrapVictim : uint8 { Foe, Elite, Boss, Hero };
+
+/**
+ * L'arène se transforme après chaque boss : chaque boss vaincu en milieu de partie y laisse son piège jusqu'à la fin. Les
+ * pièges frappent les ennemis bien plus que les héros, et dorment entre les vagues et pendant l'entrée d'un boss.
+ * Règles pures : ABSArenaShift les montre et porte les coups. Même graine, même arène : mêmes places.
+ */
+class BESTSLAYER_API FBSArenaShift
+{
+public:
+	/** Lit les réglages ; faux si le fichier est vide, éteint ou incomplet : l'arène ne change alors jamais. */
+	bool Load(const FBSFlatJson& Json, TArray<FString>& OutErrors);
+	bool IsOn() const { return bOn; }
+
+	/** Réglages du piège de ce boss ; nul s'il n'en laisse pas. */
+	const FBSTrapTuning* TuningOf(const FString& Boss) const;
+	const FBSTrapTuning* TuningOf(EBSArenaTrap Kind) const;
+
+	/** Point libre de décor. */
+	using FFree = TFunction<bool(const FVector2D&)>;
+	/**
+	 * Pose le piège de ce boss autour du centre, à l'écart des autres pièges et de Busy (événement en cours). Faux s'il n'en
+	 * laisse pas, s'il est déjà posé, ou si aucune place ne convient. bFormed : déjà en place (partie reprise).
+	 */
+	bool Add(const FString& Boss, uint64 Seed, const FFree& Free, const TArray<FVector2D>& Busy, bool bFormed);
+	bool Has(EBSArenaTrap Kind) const;
+
+	const TArray<FBSTrapSet>& GetSets() const { return Sets; }
+	/** Part de la transformation faite, 0 à 1. */
+	float FormK(const FBSTrapSet& Set) const;
+	bool IsFormed(const FBSTrapSet& Set) const { return Set.Age >= FormS; }
+	/** Un piège est en train de sortir du sol. */
+	bool IsForming() const;
+
+	/** Réveille ou endort les pièges ; au réveil, tous repartent du repos. */
+	void SetAwake(bool bInAwake);
+	bool IsAwake() const { return bAwake; }
+	double GetClock() const { return Clock; }
+	/** Avance le temps et rend les coups portés pendant ce pas. */
+	void Step(double Dt, TArray<FBSTrapStrike>& Out);
+
+	/** Nombre de choses qui frappent : marteaux, fosses, ou côtés entre deux pylônes. */
+	int32 UnitsOf(const FBSTrapSet& Set) const;
+	/** Moment du cycle d'une unité ; au repos quand les pièges dorment. */
+	FBSTrapBeat BeatOf(const FBSTrapSet& Set, int32 Unit) const;
+	/** Sens (rad) d'un marteau : il tourne pendant la première moitié du repos. */
+	double AimOf(const FBSTrapSet& Set, int32 Unit) const;
+	/** Où frappe cette unité au cycle Turn. */
+	FBSTrapStrike StrikeOf(const FBSTrapSet& Set, int32 Unit, int32 Turn) const;
+
+	/** Vrai si un piège occupe ce point : rien n'y apparaît. */
+	bool Covers(const FVector2D& Point) const;
+	/** Vrai si un piège peut frapper ici, un jour ou l'autre : ni événement, ni portail, ni retour d'un héros à cet endroit. */
+	bool Reaches(const FVector2D& Point, double MarginM) const;
+	/** Le point le plus proche où un corps de rayon BodyM tient à côté des marteaux et des pylônes (les fosses se traversent). */
+	FVector2D Clear(const FVector2D& Point, double BodyM) const;
+	/** Vie retirée à un corps qui a MaxHealth. */
+	float DamageOf(const FBSTrapStrike& Strike, EBSTrapVictim Who, float MaxHealth) const;
+
+	/** Texte court pour les alliés : genre, âge et places. */
+	FString Pack() const;
+	/** Reprend le texte de l'hôte ; un piège déjà connu garde son âge. Faux, et rien ne change, s'il est mal formé. */
+	bool Unpack(const FString& Text);
+	/** Horloge de l'hôte : recalée si l'écart se voit. */
+	void Follow(bool bInAwake, double HostClock);
+
+	double DelayS = 2.0;
+	double FormS = 2.5;
+	double PushCreditS = 2.5;
+
+private:
+	bool bOn = false;
+	bool bAwake = false;
+	double Clock = 0.0;
+	double GapM = 0.5;
+	double CenterM = 3.0;
+	TArray<FBSTrapTuning> Tunings;
+	TArray<FBSTrapSet> Sets;
+
+	/** Retard (s) de cette unité sur la première. */
+	double OffsetOf(const FBSTrapTuning& T, const FBSTrapSet& Set, int32 Unit) const;
+	bool Fits(const FBSTrapTuning& T, const FVector2D& At, const FFree& Free, const TArray<FVector2D>& Busy) const;
+};

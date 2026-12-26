@@ -2,6 +2,8 @@
 // Positions en cm (Unreal), valeurs des JSON en m, m/s et s : converties avec BSUnits::Meters.
 
 #include "Bosses/BSContremaitre.h"
+
+#include "Match/BSArenaShiftStage.h"
 #include "Audio/BSAudioSubsystem.h"
 
 #include "Components/CapsuleComponent.h"
@@ -808,8 +810,8 @@ FVector ABSContremaitre::LeapTarget() const
 	// Sous le héros visé, gardé dans l'arène (carré de demi-côté ArenaHalfSizeM, moins le rayon).
 	const FVector At = HasTarget() ? GetTarget()->GetActorLocation() : GetActorLocation() + Forward() * CtmM(8.f);
 	const float Limit = CtmM(ArenaHalfSizeM - AttackNumber(CtmLeap, TEXT("radius"), 4.5f));
-	return GroundAt(FVector(FMath::Clamp(At.X, ArenaCenter.X - Limit, ArenaCenter.X + Limit),
-		FMath::Clamp(At.Y, ArenaCenter.Y - Limit, ArenaCenter.Y + Limit), 0.f));
+	const FVector Spot(FMath::Clamp(At.X, ArenaCenter.X - Limit, ArenaCenter.X + Limit), FMath::Clamp(At.Y, ArenaCenter.Y - Limit, ArenaCenter.Y + Limit), 0.f);
+	return GroundAt(ABSArenaShift::LandingFor(GetWorld(), Spot, GetCapsuleComponent()->GetScaledCapsuleRadius()));
 }
 
 void ABSContremaitre::TickLeap(float Dt)

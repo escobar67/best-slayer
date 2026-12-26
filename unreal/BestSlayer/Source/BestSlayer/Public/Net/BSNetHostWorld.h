@@ -293,6 +293,10 @@ private:
 	/** Annonce destinée aux invités : à un seul (To.Slot), ou à tous. */
 	void Whisper(const FBSNetWhisper& To, const FString& Title, const FString& Sub, const FLinearColor& Color, float LifeS);
 	void PublishMatch(int64 Tick);
+	/** Envoie les pièges laissés par les boss : à chaque changement, puis de temps en temps pour l'horloge et les arrivants. */
+	void PublishShift(int64 Tick);
+	int32 ShiftSerial = 0;
+	int64 ShiftTick = 0;
 	/** Lieux à rejoindre et événement en cours, avec leur décompte : ce que l'écran de l'hôte montre. */
 	TArray<FBSNetPlace> ReadPlaces() const;
 	/** Vrai si ce coup attend l'esquive de l'invité (UBSMatchHeroRig::HoldHit). */

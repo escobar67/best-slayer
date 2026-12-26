@@ -176,6 +176,34 @@ BS_TEST(FBSNetSoundsTest, "BestSlayer.Net.TeamSounds")
 	BS_PASS;
 }
 
+BS_TEST(FBSNetArenaShiftTest, "BestSlayer.Net.ArenaShiftTrip")
+{
+	using namespace BSNetGuestViewImpl;
+	struct FTraps : BSNetTestKit::FGuestGame
+	{
+		TArray<FBSNetEvent> Seen;
+		virtual void MatchEvent(const FBSNetEvent& Event, bool) override { if (Event.TextAt(0) == FString(TEXT("mue"))) { Seen.Add(Event); } }
+	};
+	const auto Told = [](double Clock)
+	{
+		return FBSNetEvent(EBSNetEvent::Match).Text(TEXT("mue")).Text(TEXT("1:28:105,-3,31;-104,2,7")).Flag(true).Num(Clock).Vec(FVector(1.0, 0.5, -2.0));
+	};
+	FBSNetReplicator Host(BSNetTestKit::Config());
+	Host.Push(Told(42.5));
+	const FBSNetFrameOut Out = Host.Build(3, TArray<FBSNetHeroState>(), TArray<FBSNetEntityState>());
+	FTraps Eyes;
+	FBSNetReplica Guest(BSNetTestKit::Config(), Eyes, false);
+	Guest.OnBatch(Bytes(Out.Batch));
+	BS_EQ("reçu une fois", Eyes.Seen.Num(), 1);
+	const FBSNetEvent& Got = Eyes.Seen[0];
+	BS_TRUE("mêmes pièges, éveillés", Got.TextAt(1) == FString(TEXT("1:28:105,-3,31;-104,2,7")) && Got.FlagAt(2));
+	BS_NEAR("même horloge", Got.NumAt(3), 42.5f, 0.01f);
+	BS_TRUE("même centre", (Got.VecAt(4) - FVector(1.0, 0.5, -2.0)).Size() < 0.02);
+	BS_FALSE("horloge folle", BSNetEvents::Valid(Told(-5.0)));
+	BS_FALSE("champs manquants", BSNetEvents::Valid(FBSNetEvent(EBSNetEvent::Match).Text(TEXT("mue")).Text(FString())));
+	BS_PASS;
+}
+
 BS_TEST(FBSNetBossNextTest, "BestSlayer.Net.BossNextTrip")
 {
 	for (int32 Bits = 0; Bits < 4; ++Bits)
