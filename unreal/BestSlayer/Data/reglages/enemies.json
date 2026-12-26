@@ -1,6 +1,9 @@
 {
 	"_doc": "Réglages d'Unreal : prise de coup, deuxième attaque des sept types (vagues 9 à 18), trois types nouveaux (arpenteur, bourdon, glaneur : Enemies/BSBestiaryBrains.h), quatre affixes d'Élite. Distances en m, vitesses en m/s. Le déroulé est dans Enemies/BSLateAttack.h.",
 	"_nouveau": [
+		"look.types.tank",
+		"look.types.tireur",
+		"look.types.petard",
 		"look.types.arpenteur",
 		"look.types.bourdon",
 		"look.types.glaneur",
@@ -64,9 +67,9 @@
 			"arpenteur": {"saturation": 0.8, "tint": "#E4E6EA", "brightness": 1.2},
 			"bourdon": {"saturation": 0.85, "tint": "#E8E4DE", "brightness": 1.1},
 			"glaneur": {"saturation": 0.85, "tint": "#E8E4DE", "brightness": 1.22},
-			"tank": {"saturation": 0.62, "tint": "#DCE0E8", "brightness": 0.85},
-			"tireur": {"saturation": 0.75, "tint": "#DEE2E6", "brightness": 0.95},
-			"petard": {"saturation": 0.85, "tint": "#E6E6E8", "brightness": 0.92}
+			"tank": {"saturation": 0.62, "tint": "#DCE0E8", "brightness": 1.05},
+			"tireur": {"saturation": 0.75, "tint": "#DEE2E6", "brightness": 1.12},
+			"petard": {"saturation": 0.85, "tint": "#E6E6E8", "brightness": 1.05}
 		}
 	},
 	"materials": {
