@@ -11,6 +11,11 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-26 (Claude, fil « Pousser le jeu plus loin, sans PC ») : **l'arène se transforme après chaque boss** (Unreal seulement, choix de Juan David, Q-65).
+  Règles pures `Match/BSArenaShift`, mise en scène `Match/BSArenaShiftStage`, réglages `unreal/BestSlayer/Data/arena_mue.json`. Posé par `ABSMatchDirector::TickShift`
+  une fois la dépouille à terre, avant les cartes ; remis en place à la reprise ; coop : événement `mue`, protocole 117. Les apparitions évitent les pièges.
+  Modèles : `unreal/tools/blender/arena_traps.py` vers `unreal/tools/props/prp_mue_*.glb`. Tests : `run.sh arene_mue net`. **Attend le PC** : jamais compilé par MSVC,
+  jamais vu en jeu ; `prepare-models.ps1`, `import_models.py`, puis ligne P92 de `production/qa/a-juger-sur-pc.md`.
 - 2026-12-26 (Claude, fil « Corriger le jeu Unreal sans PC », PR 567) : **une vingtaine de lots assemblés sans jamais compiler sur le PC.**
   Décisions Q-01 à Q-64 dans `unreal/DECISIONS.md`, section 11. Rien n'a été vu en jeu.
   **Réglages superposés** : `unreal/BestSlayer/Data/reglages/<même chemin>.json` se pose sur `assets/data/`, qui ne bouge pas. Une clé retirée rend la

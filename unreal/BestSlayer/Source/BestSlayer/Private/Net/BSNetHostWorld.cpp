@@ -1,4 +1,6 @@
 #include "Net/BSNetHostWorld.h"
+
+#include "Match/BSArenaShiftStage.h"
 #include "Net/BSNetMateFx.h"
 
 #include "Arena/BSArenaStage.h"
@@ -1737,8 +1739,21 @@ void FBSNetHostWorld::ShowForm(FSeat& Seat, const FBSTransformationDef& Form)
 	PushHero(Seat.Slot, EBSNetHeroAct::Transform, Form.Id);
 }
 
+void FBSNetHostWorld::PublishShift(int64 Tick)
+{
+	constexpr int64 RepeatTicks = 180; // trois secondes
+	const ABSArenaShift* Traps = ABSArenaShift::Find(World.Get());
+	if (!Traps || Traps->GetRules().GetSets().Num() == 0 || (Traps->GetSerial() == ShiftSerial && Tick - ShiftTick < RepeatTicks)) { return; }
+	ShiftSerial = Traps->GetSerial();
+	ShiftTick = Tick;
+	const FBSArenaShift& Now = Traps->GetRules();
+	Session->World()->Push(FBSNetEvent(EBSNetEvent::Match).Text(TEXT("mue")).Text(Now.Pack()).Flag(Now.IsAwake()).Num(Now.GetClock())
+		.Vec(BSNetSpace::ToNet(Traps->GetActorLocation())));
+}
+
 void FBSNetHostWorld::PublishMatch(int64 Tick)
 {
+	PublishShift(Tick);
 	FBSNetReplicator& R = *Session->World();
 	const ABSMatchDirector* D = Director.Get();
 	const FBSMatchRun& Run = D->GetRun();

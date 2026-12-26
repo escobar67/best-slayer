@@ -1,5 +1,7 @@
 #include "Net/BSNetGuestWorld.h"
 
+#include "Match/BSArenaShiftStage.h"
+
 #include "Data/BSGamePaths.h"
 #include "Net/BSNetPvpDesk.h"
 #include "Net/BSNetPvpGuestDirector.h"
@@ -1171,6 +1173,7 @@ void FBSNetGuestWorld::ShowEnd(bool bWon, const FString& Cause)
 	}
 	TellFeed();
 	Board.bEnded = true;
+	if (ABSArenaShift* Traps = ABSArenaShift::Find(World.Get())) { Traps->SetAwake(false); }
 	Board.bWon = bWon;
 	Board.EndAgeS = 0.f;
 	OnShop(FBSNetShop());
@@ -1922,6 +1925,16 @@ void FBSNetGuestWorld::MatchEvent(const FBSNetEvent& Event, bool bLive)
 		if (bLive && Kind == TEXT("sound"))
 		{
 			PlayTeamSound(Event);
+			return;
+		}
+		if (Kind == TEXT("mue"))
+		{
+			// Pièges laissés par les boss : l'hôte porte les coups, ce poste montre les mêmes au même moment
+			UWorld* W = Board.bEnded ? nullptr : World.Get();
+			if (ABSArenaShift* Traps = W ? ABSArenaShift::Ensure(*W, BSNetSpace::ToCm(Event.VecAt(4)), false) : nullptr)
+			{
+				Traps->Take(Event.TextAt(1), Event.FlagAt(2), Event.NumAt(3));
+			}
 			return;
 		}
 		if (!bLive || (Kind != TEXT("announced") && Kind != TEXT("rift_announced") && Kind != TEXT("rift_wave")))

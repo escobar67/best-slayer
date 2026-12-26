@@ -164,6 +164,8 @@ public:
 	static bool IsHero(const AActor* Actor);
 	/** Qui a porté le coup mortel ; nullptr s'il vit, ou s'il est mort sans héros (PvP : à qui revient l'élimination). */
 	AActor* GetKiller() const { return Killer.Get(); }
+	/** Héros qui l'a repoussé depuis moins de WithinS secondes ; nul sinon (pièges de l'arène : l'élimination est à lui). */
+	AActor* RecentPusher(float WithinS) const { return AIClock() - LastPushAt <= WithinS ? LastPusher.Get() : nullptr; }
 
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") EBSEnemyPhase GetPhase() const { return Phase; }
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") float GetHealth() const { return Health; }
