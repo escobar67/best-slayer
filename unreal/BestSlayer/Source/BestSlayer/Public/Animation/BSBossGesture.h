@@ -14,6 +14,10 @@ struct BESTSLAYER_API FBSBossTurn
 {
 	FName Bone;
 	FVector Deg = FVector::ZeroVector;
+	/** Os tiré hors de sa place (m à l'écran) : droite, avant, haut du corps. Un cou qui sort d'une carapace. */
+	FVector MoveM = FVector::ZeroVector;
+	/** Os grossi : part ajoutée à sa taille (0,5 = moitié plus gros), enfants compris. */
+	float Grow = 0.f;
 };
 
 struct BESTSLAYER_API FBSBossGesture
@@ -61,6 +65,10 @@ private:
 		FName Bone;
 		FVector From = FVector::ZeroVector;
 		FVector To = FVector::ZeroVector;
+		FVector MoveFrom = FVector::ZeroVector;
+		FVector MoveTo = FVector::ZeroVector;
+		float GrowFrom = 0.f;
+		float GrowTo = 0.f;
 	};
 	TArray<FMove> Moves;
 	TArray<FBSBossTurn> Now;
@@ -82,7 +90,9 @@ namespace BSBossGesturePose
 {
 	/**
 	 * Tourne chaque os autour de son attache. Bones : rangs des os (parent avant enfant dans Locals), −1 : absent ; Turns :
-	 * vecteurs de rotation (rad, repère du modèle) ; Lift : corps entier, unités du modèle.
+	 * vecteurs de rotation (rad, repère du modèle) ; Lift : corps entier, unités du modèle. Moves : déplacements (unités du
+	 * modèle), Grows : parts de taille ajoutées ; vides ou plus courts que Bones : rien de tel.
 	 */
-	BESTSLAYER_API void Apply(const TArray<int32>& Parents, const TArray<int32>& Bones, const TArray<FVector>& Turns, const FVector& Lift, TArray<FBSPoseBone>& Locals);
+	BESTSLAYER_API void Apply(const TArray<int32>& Parents, const TArray<int32>& Bones, const TArray<FVector>& Turns, const FVector& Lift, TArray<FBSPoseBone>& Locals,
+		const TArray<FVector>& Moves = TArray<FVector>(), const TArray<float>& Grows = TArray<float>());
 }
