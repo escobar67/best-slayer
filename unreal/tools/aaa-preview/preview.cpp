@@ -420,6 +420,7 @@ namespace
 		FBSVfxMesh Glow, Dust, Solid, Slabs;
 		Glow.Stone = &Slabs;
 		BSBrokenGround::UseStone(StoneOf(S));
+		BSBrokenGround::UseCalm(std::getenv("BS_CALME") != nullptr);
 		// La foule a déjà vécu quelques images : son partage est réglé
 		FBSGroundCrowd Crowd;
 		BSBrokenGround::UseCrowd(&Crowd);
@@ -992,6 +993,22 @@ int main(int Argc, char** Argv)
 				BSEnemyFx::AttackZone(G, BSDangerRules::OfDive(From, Hero, Fly), Patch, std::min(T, 1.f), EBSLateKind::Gust, Look, Red);
 				if (T < 1.f) { BSEnemyFx::DiveLine(G, From + Up * 45, Hero + Up * 100, T, Look, Red, BSEnemyFx::FDiveLook()); }
 				else { BSEnemyFx::DiveStreak(G, From + Up * 45, From + (Hero - From) * 0.5 + Up * 45, 1.f, Look, Red, BSEnemyFx::FDiveLook()); }
+			}; }},
+		// Zone qui grandit de 1,3 à 5 m : ses dalles gardent leur taille ; à droite, le cône du Tank vu de loin
+		{"lieu_grandit", {.1f, .4f, .7f, 1.f}, [&](FScene& S, float T) {
+			if (!bBack) { return; }
+			const FVector Hero = Back.At(6), Way = Back.At(9), Side = BSVfxMath::Yaw(Way, 90.f);
+			Watch(S);
+			const float R = 130.f + 370.f * std::min(T, 1.f);
+			FBSAaaZoneMark Z = Zone(0, Hero + Way * 620.0, R, R, 0, Red, .85f, 0, 7);
+			BSAaaZone::KeepSlabs(Z, S.Zones.empty() ? nullptr : &S.Zones.front());
+			S.Zones.clear();
+			S.Zones.push_back(Z);
+			S.Extra = [&, T, Hero, Way, Side](FBSVfxMesh& G, FBSVfxMesh&)
+			{
+				FBSFloorPatch Patch;
+				Patch.Open(Hero + Way * 1000.0 + Side * 1000.0, 600.f, [](const FVector& P, float& Z) { Z = FloorAt(P); return true; });
+				BSEnemyFx::SlamCone(G, Patch, Hero + Way * 1100.0 + Side * 950.0, (Way * -1.0 - Side * 0.4).GetSafeNormal(), 300.f, 45.f, std::min(T, .99f), BSEnemyFx::FView{View.At, T, 4.f}, Red);
 			}; }},
 		// Flaque d'acide : sans option, puis dans chaque mode daltonien
 		{"lieu_flaque", {.5f, .6f, .7f, .8f}, [&](FScene& S, float T) {
