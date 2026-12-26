@@ -36,6 +36,9 @@ struct FBSBodyGesture
 {
 	TArray<FName> Bones;
 	TArray<FVector> Turns;
+	/** Par os : déplacement (repère et unités du maillage) et part de taille ajoutée. */
+	TArray<FVector> Moves;
+	TArray<float> Grows;
 	FVector Lift = FVector::ZeroVector;
 };
 

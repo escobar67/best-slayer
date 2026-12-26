@@ -1538,12 +1538,22 @@ void UBSModelPresenter::PoseBossGesture(const ABSBossBase* Boss)
 		}
 		if (SkMesh->GetBoneIndex(Bone) == INDEX_NONE)
 		{
+			static TSet<FString> Told; // fil du jeu ; une fois par os et par boss
+			const FString Lost = Boss->GetClass()->GetName() + TEXT(" > ") + Turn.Bone.ToString();
+			if (!Told.Contains(Lost))
+			{
+				Told.Add(Lost);
+				UE_LOG(LogBestSlayer, Warning, TEXT("boss_gestures.json : os absent du modèle, %s"), *Lost);
+			}
 			continue;
 		}
 		// Axes du corps ramenés dans le repère du maillage ; la pose fait le reste, sans image de retard
 		const FVector World = Boss->GetActorRightVector() * Turn.Deg.X + Boss->GetActorForwardVector() * Turn.Deg.Y + Boss->GetActorUpVector() * Turn.Deg.Z;
 		Posed.Bones.Add(Bone);
 		Posed.Turns.Add(Placed.InverseTransformVectorNoScale(World) * FMath::DegreesToRadians(1.0));
+		const FVector Pulled = Boss->GetActorRightVector() * Turn.MoveM.X + Boss->GetActorForwardVector() * Turn.MoveM.Y + Boss->GetActorUpVector() * Turn.MoveM.Z;
+		Posed.Moves.Add(Placed.InverseTransformVector(Pulled * 100.0));
+		Posed.Grows.Add(Turn.Grow);
 	}
 	Instance->SetGesture(Posed);
 	Instance->Body().SetFreeFeet(BossAnimator->GetFreeFeet());

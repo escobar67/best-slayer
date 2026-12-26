@@ -226,7 +226,7 @@ namespace
 		}
 		TArray<FBSPoseBone> Locals;
 		FBSBodyRunner::Read(Pose, Locals);
-		BSBossGesturePose::Apply(Parents, Turned, Gesture.Turns, Gesture.Lift, Locals);
+		BSBossGesturePose::Apply(Parents, Turned, Gesture.Turns, Gesture.Lift, Locals, Gesture.Moves, Gesture.Grows);
 		FBSBodyRunner::Write(Locals, Pose);
 	}
 }

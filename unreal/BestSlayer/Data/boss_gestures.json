@@ -59,48 +59,7 @@
 				],
 				"_doc": "Il se vide d'un coup, plié sur sa trappe."
 			},
-			"windup_exhaust": {
-				"clip": "idle",
-				"from": 0.0,
-				"to": 0.25,
-				"turns": {
-					"Spine": [
-						22,
-						0,
-						0
-					],
-					"Spine1": [
-						22,
-						0,
-						0
-					],
-					"Spine2": [
-						15,
-						0,
-						0
-					],
-					"Head": [
-						-35,
-						0,
-						0
-					],
-					"LeftArm": [
-						-60,
-						0,
-						30
-					],
-					"RightArm": [
-						-60,
-						0,
-						-30
-					]
-				},
-				"shake": [
-					1.2,
-					13
-				],
-				"_doc": "Dos rond, bras serrés sur le ventre : les tuyères du dos sont à découvert."
-			},
+			"windup_exhaust": {"clip": "idle", "from": 0.0, "to": 0.25, "lift_m": -0.8, "turns": {"Spine": [32, 0, 0], "Spine1": [28, 0, 0], "Spine2": [20, 0, 0], "Head": [-40, 0, 0], "LeftArm": [-60, 0, 30], "RightArm": [-60, 0, -30]}, "shake": [1.2, 13], "_doc": "Accroupi, dos rond, bras serrés sur le ventre : les tuyères du dos sont à découvert."},
 			"attack_exhaust": {
 				"clip": "idle",
 				"from": 0.25,
@@ -139,46 +98,9 @@
 			"windup_mortar": {"clip": "windup_mortar", "from": 0.0, "to": 1.0, "lift_m": -0.95, "turns": {"pelvis": [-15, 0, 0], "spine": [-12, 0, 0], "head": [16, 0, 0], "canon": [12, 0, 0], "shell": [14, 0, 0]}, "_doc": "Elle s'aplatit au sol, pattes écartées, tuyaux dressés : une mise en batterie."},
 			"windup_jet": {"clip": "windup_jet", "from": 0.0, "to": 1.0, "free_feet": ["foot_F_L", "foot_F_R"], "turns": {"pelvis": [-14, 0, 0], "spine": [-24, 0, 0], "head": [-22, 0, 0], "throat": [18, 0, 0], "leg_F_L": [-30, 20, 0], "leg_F_R": [-30, -20, 0]}, "lift_m": 0.15, "shake": [1.0, 9], "_doc": "Elle se cabre, pattes avant décollées, tête rejetée : la gorge se remplit. Le jet part quand elle retombe."},
 			"windup_brood": {"clip": "windup_brood", "from": 0.0, "to": 1.0, "lift_m": 0.25, "turns": {"pelvis": [0, 22, 0], "spine": [0, 14, 0], "head": [20, -20, 0], "shell": [0, 16, 0]}, "_doc": "Elle roule sur le flanc et soulève l'autre côté pour pondre."},
-			"windup_gulp": {"clip": "windup_gulp", "from": 0.0, "to": 1.0, "lift_m": 0.9, "turns": {"pelvis": [22, 0, 0], "spine": [30, 0, 0], "head": [-46, 0, 0], "jaw": [34, 0, 0], "shell": [34, 0, 0]}, "_doc": "Haute sur pattes, le cou tendu en avant, gueule grande ouverte."},
+			"windup_gulp": {"clip": "windup_gulp", "from": 0.0, "to": 1.0, "lift_m": 0.7, "turns": {"pelvis": [10, 0, 0], "spine": [12, 0, 0], "head": [-34, 0, 0], "jaw": [62, 0, 0], "shell": [-6, 0, 0]}, "moves_m": {"head": [0, 1.25, 0.35], "throat": [0, 0.95, -0.15]}, "scales": {"head": 1.35, "jaw": 1.2, "throat": 1.5}, "_doc": "Haute sur pattes, le cou sort de la carapace et la gueule s'ouvre en grand devant elle : elle va avaler."},
 			"windup_pounce": {"clip": "windup_mortar", "from": 0.0, "to": 1.0, "lift_m": -0.7, "turns": {"pelvis": [14, 0, 0], "spine": [10, 0, 0], "head": [-26, 0, 0], "shell": [-8, 0, 0]}, "shake": [1.0, 14], "_doc": "Ramassée, croupe haute et museau levé vers sa proie : elle va sauter."},
-			"windup_pustules": {
-				"clip": "windup_brood",
-				"from": 0.0,
-				"to": 0.6,
-				"lift_m": 0.9,
-				"turns": {
-					"spine": [
-						32,
-						0,
-						0
-					],
-					"head": [
-						22,
-						0,
-						0
-					],
-					"shell": [
-						-10,
-						0,
-						0
-					],
-					"stack_1": [
-						0,
-						-18,
-						0
-					],
-					"stack_3": [
-						0,
-						18,
-						0
-					]
-				},
-				"shake": [
-					1.5,
-					15
-				],
-				"_doc": "Tête rentrée, carapace qui gonfle et tremble."
-			},
+			"windup_pustules": {"clip": "windup_brood", "from": 0.0, "to": 0.6, "lift_m": 0.9, "turns": {"spine": [32, 0, 0], "head": [22, 0, 0], "shell": [-10, 0, 0], "stack_1": [0, -18, 0], "stack_3": [0, 18, 0]}, "scales": {"shell": 1.35, "head": 0.75}, "shake": [1.5, 15], "_doc": "Tête rentrée, carapace qui gonfle et tremble."},
 			"attack_pustules": {
 				"clip": "windup_brood",
 				"from": 0.6,
@@ -201,59 +123,7 @@
 					11
 				]
 			},
-			"windup_glands": {
-				"clip": "windup_gulp",
-				"from": 0.0,
-				"to": 0.5,
-				"lift_m": 0.7,
-				"turns": {
-					"pelvis": [
-						9,
-						0,
-						0
-					],
-					"leg_B_L": [
-						-9,
-						0,
-						0
-					],
-					"leg_B_R": [
-						-9,
-						0,
-						0
-					],
-					"spine": [
-						17,
-						0,
-						0
-					],
-					"leg_F_L": [
-						-29,
-						26,
-						0
-					],
-					"leg_F_R": [
-						-29,
-						-26,
-						0
-					],
-					"head": [
-						20,
-						0,
-						0
-					],
-					"shell": [
-						38,
-						0,
-						0
-					]
-				},
-				"shake": [
-					1.5,
-					13
-				],
-				"_doc": "Nez au sol, croupe dressée, la carapace ouverte derrière comme un couvercle."
-			},
+			"windup_glands": {"clip": "windup_gulp", "from": 0.0, "to": 0.5, "lift_m": 0.7, "turns": {"pelvis": [9, 0, 0], "leg_B_L": [-9, 0, 0], "leg_B_R": [-9, 0, 0], "spine": [17, 0, 0], "leg_F_L": [-29, 26, 0], "leg_F_R": [-29, -26, 0], "head": [20, 0, 0], "shell": [38, 0, 0]}, "moves_m": {"shell": [0, -0.2, 0.6]}, "scales": {"stack_1": 1.8, "stack_2": 1.9, "stack_3": 1.9, "shell": 1.2}, "shake": [1.5, 13], "_doc": "Nez au sol, croupe dressée : la carapace se soulève comme un couvercle et les sacs du dos doublent de volume."},
 			"attack_glands": {
 				"free_feet": ["foot_F_L", "foot_F_R"],
 				"clip": "idle",
@@ -295,6 +165,8 @@
 			}
 		},
 		"grand_recycleur": {
+			"windup_magnet": {"clip": "windup_magnet", "from": 0.0, "to": 1.0, "lift_m": 0.35, "turns": {"crane": [-14, 0, 0], "shoulder_L": [0, -20, 0], "shoulder_R": [0, 20, 0]}, "_doc": "Il se dresse, bras ouverts, l'aimant en avant."},
+			"windup_cubes": {"clip": "windup_cubes", "from": 0.0, "to": 1.0, "lift_m": -0.5, "turns": {"chest": [-20, 0, 0], "crane": [-20, 0, 0], "shoulder_L": [0, -26, 0], "shoulder_R": [0, 26, 0]}, "_doc": "Il se cale en arrière sur ses pattes pliées, gueule vers le ciel : les cubes vont partir en cloche."},
 			"windup_scrap": {
 				"clip": "windup_meltdown",
 				"from": 0.0,
@@ -334,24 +206,7 @@
 					14
 				]
 			},
-			"windup_rebuild": {
-				"clip": "windup_magnet",
-				"from": 0.2,
-				"to": 1.0,
-				"turns": {
-					"shoulder_L": [
-						0,
-						0,
-						-150
-					],
-					"shoulder_R": [
-						0,
-						0,
-						150
-					]
-				},
-				"_doc": "Ses deux bras passent derrière lui : les pinces se referment dans son dos."
-			},
+			"windup_rebuild": {"clip": "windup_magnet", "from": 0.2, "to": 1.0, "lift_m": -0.6, "turns": {"chest": [26, 0, 0], "crane": [14, 0, 0], "shoulder_L": [0, 0, -150], "shoulder_R": [0, 0, 150]}, "_doc": "Il ploie, ses deux bras passent derrière lui : les pinces se referment dans son dos."},
 			"attack_rebuild": {
 				"clip": "windup_magnet",
 				"from": 1.0,
@@ -377,8 +232,9 @@
 			}
 		},
 		"astrarique": {
+			"windup_orbits": {"clip": "windup_orbits", "from": 0.0, "to": 1.0, "lift_m": 0.35, "turns": {"arm_up_L": [0, -22, 14], "arm_up_R": [0, 22, -14], "arm_low_L": [0, -22, -10], "arm_low_R": [0, 22, 10]}, "scales": {"ring": 1.3}, "_doc": "L'anneau s'élargit et les quatre bras s'ouvrent : les lunes prennent leur orbite."},
 			"windup_pendulum": {"clip": "idle", "from": 0.0, "to": 0.25, "turns": {"hover": [0, -28, 0], "chain_1": [0, 62, 0], "arm_low_L": [0, 40, 0], "arm_low_R": [0, 40, 0]}, "_doc": "Elle penche, le poids tiré loin sur le côté : le balancier est armé."},
-			"windup_alignment": {"clip": "windup_alignment", "from": 0.0, "to": 1.0, "lift_m": 0.7, "turns": {"arm_up_L": [0, -62, 0], "arm_up_R": [0, 62, 0], "arm_low_L": [0, 34, 0], "arm_low_R": [0, -34, 0]}, "_doc": "Tout se range sur un seul axe : une colonne haute et étroite."},
+			"windup_alignment": {"clip": "windup_alignment", "from": 0.0, "to": 1.0, "lift_m": 0.7, "turns": {"arm_up_L": [0, 56, 0], "arm_up_R": [0, -56, 0], "arm_low_L": [0, 38, 0], "arm_low_R": [0, -38, 0]}, "_doc": "Tout se range sur un seul axe : les quatre bras se rabattent en cloche contre la chaîne, une colonne haute et étroite."},
 			"windup_dial": {"clip": "windup_dial", "from": 0.0, "to": 1.0, "lift_m": 0.4, "turns": {"core": [74, 0, 0], "ring": [10, 0, 0], "arm_up_L": [0, -50, 0], "arm_low_R": [0, -44, 0], "root": [0, 0, -40]}, "_doc": "La fleur se couche face au joueur et devient un cadran ; deux bras s'écartent comme des aiguilles."},
 			"windup_perigee": {
 				"clip": "windup_orbits",
