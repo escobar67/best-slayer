@@ -648,6 +648,10 @@ BS_TEST(FBSEconomyPreviews, "BestSlayer.Economie.Ecran.Apercus")
 			BSForgeTestUtil::FForgeRecorder C(1920.f);
 			S.Paint(C);
 			BS_TRUE("l'écran se peint", C.Calls > 50);
+			for (const FBSForgeSheetRow& Row : R.Build().Rows)
+			{
+				if (Steps == 0 && Row.Kind == EBSForgeRowKind::Track && Row.bDone && Row.Line.bValid) { BS_TRUE("voie maîtrisée : le nombre dit ce qu'il mesure", C.HasText(Row.Line.Label + TEXT(" ") + Row.Line.Before)); }
+			}
 			C.Save(*(FString(TEXT("eco_")) + Hero + TEXT("_") + Tab));
 		}
 	}

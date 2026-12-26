@@ -655,7 +655,8 @@ void FBSForgeScreen::PaintRows(IBSMenuCanvas& C, const FLayout& L) const
 		if (bLocked) { Effect = Texts.Format(TEXT("forge.sheet.needs_rank"), {FString::FromInt(Row.Required)}); }
 		// Une ligne fermée par une règle dit la règle : son avant → après la ferait croire à vendre
 		else if (Row.bBarred) { Effect = Row.Refusal; }
-		else if (Row.Line.bValid && !bBurn) { Effect = Row.bDone ? Row.Line.Before : Row.Line.Before + TEXT("  →  ") + Row.Line.After; }
+		else if (Row.Line.bValid && !bBurn) { Effect = Row.bDone ? (Row.Kind == EBSForgeRowKind::Debt ? Row.Line.Before : Row.Line.Label + TEXT(" ") + Row.Line.Before) // acquis : « Dégâts ×1,65 », jamais un nombre seul
+			: Row.Line.Before + TEXT("  →  ") + Row.Line.After; }
 		else if (!Row.Refusal.IsEmpty() && Row.Desc.IsEmpty()) { Effect = Row.Refusal; }
 		if (Row.Kind == EBSForgeRowKind::Debt && Row.Line.bValid && !Row.bBarred)
 		{
