@@ -9,9 +9,25 @@ void FBSSaveNotice::Configure(const FBSSaveValue& Hud)
 	FadeSeconds = static_cast<float>(std::clamp(Hud["save_fade_seconds"].AsDouble(FadeSeconds), 0.0, IconSeconds * 0.5));
 }
 
+namespace
+{
+	/** Rien que des blancs : save_indicator_model.gd > _push écarte le texte après strip_edges (un bandeau vide resterait 5 s). */
+	bool IsBlank(const FString& Text)
+	{
+		for (auto P = *Text; *P; ++P)
+		{
+			if (*P != ' ' && *P != '\t' && *P != '\n' && *P != '\r')
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+}
+
 void FBSSaveNotice::Say(const FString& Text)
 {
-	if (Text.IsEmpty() || (Queue.Num() > 0 && Queue[Queue.Num() - 1] == Text))
+	if (IsBlank(Text) || (Queue.Num() > 0 && Queue[Queue.Num() - 1] == Text))
 	{
 		return;
 	}
