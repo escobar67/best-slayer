@@ -2,14 +2,15 @@
 Le test cloud BestSlayer.Crowd.Rangs.CommeLesApercus relit des cas calculés ici : les deux ne peuvent pas s'écarter.
 
 Rang rendu : -1 en pleine lumière et un cran au-dessus (il prépare un coup), entre -1 et 0 un Élite, 1 fond de foule. Un boss va de
-0 à -1 avec l'effectif : c'est l'éclat de sa propre matière (image > boss_gain).
+0 à -1 avec l'effectif : c'est l'éclat de sa propre matière (rangs > boss_gain).
 """
 import math
 from collections import namedtuple
 
 # mask : numéro ; at : milieu du corps (x, hauteur, z), m ; height : hauteur, m ; ready : prépare un coup ou frappe ;
-# fought : frappé il y a peu ou à portée du héros, il ne s'efface pas
-Foe = namedtuple("Foe", "mask at height elite boss ready fought", defaults=(False,))
+# fought : frappé il y a peu ou à portée du héros, il ne s'efface pas ;
+# wide : largeur couverte, en part de la hauteur
+Foe = namedtuple("Foe", "mask at height elite boss ready fought wide", defaults=(False, .56))
 HALF_WIDE = .28   # largeur d'un corps, en part de sa hauteur
 # ROUGE_FRANC : vert et bleu d'un tissu rouge, en part de son rouge (linéaire)
 RED = (.8, .02, .014)
@@ -61,17 +62,15 @@ def still(foes, eye, look, cfg):
         elif f.boss or here is None:
             out[f.mask] = -spaced if f.boss else 0.0
         elif f.elite:
-            # contre le boss, un Élite recule au rang d'un proche
-            rank = max([elite] + [elite + (near - elite) * touch(here, seen[o.mask]) for o in foes if o.boss and seen[o.mask]])
-            out[f.mask] = rank * spaced
+            out[f.mask] = elite * spaced
         else:
             # la taille à l'écran dit à la fois la distance et la stature
             rank = near + (1 - near) * (1 - _smooth(cfg["taille_fond"], cfg["taille_proche"], here[3]))
             # contre un ennemi qui prépare son coup, un Élite ou le boss : il recule à mesure qu'il le touche
             rank = max([rank] + [cfg["efface"] * touch(here, seen[o.mask]) for o in foes if (o.ready or o.elite or o.boss) and seen[o.mask]])
-            # l'écart sépare deux voisins, sauf devant celui qui frappe : là, chacun s'efface
+            # l'écart tire un corps sur deux vers la lumière, l'autre vers l'ombre, sauf devant celui qui frappe : là, chacun s'efface
             masks = max([0.0] + [cfg["efface"] * touch(here, seen[o.mask]) for o in foes if o.ready and seen[o.mask] and seen[o.mask][2] > here[2]])
-            rank = max(rank + cfg["ecart"] * ((f.mask * .618034) % 1 - .5), masks)
+            rank = max(rank + cfg["ecart"] * ((f.mask * .618034 % 1 >= .5) - rank), masks)
             out[f.mask] = min(max(rank, 0.0), 1.0) * spaced
     return out
 
@@ -86,6 +85,6 @@ def hides(body, foes, eye, look, cfg):
     for f in foes:
         boss = _seen(f, eye, look) if f.boss else None
         if mine and boss and boss[2] > mine[2]:
-            wide = common(mine[0], mine[3] * 2 * HALF_WIDE, boss[0], boss[3] * 2 * HALF_WIDE)
+            wide = common(mine[0], mine[3] * body.wide, boss[0], boss[3] * 2 * HALF_WIDE)
             most = max(most, wide * common(mine[1], mine[3], boss[1], boss[3]) / (boss[3] ** 2 * 8 * HALF_WIDE))
     return min(most, 1.0)
