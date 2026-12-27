@@ -5476,3 +5476,7 @@ Même méthode que les PR 498, 542 et 569 : le jeu Godot calcule sur les vrais J
 - Vérifié : ecoute_golden 3/3 ; vu en échec avec des valeurs faussées (musique, plan, tutoriel, pertes : 0/3), puis restauré ; tous les modules cloud 979/979 ; check-engine 518 .cpp à 0 erreur ; rejoué sur la tête de la PR 567 : 20/20 avec le module tutoriel ; GdUnit4 (Godot non modifié) 4 306 cas, 0 échec.
 - À savoir pour la PR 567 : sur sa tête, `BSTutorialModel.cpp` dépend de `BSKeyGlyph` et du dessin des menus ; le module seul ne se lie plus (`run.sh ecoute_golden`), il se lie avec `tutoriel` ou dans la suite complète. À l'intégration de la 567, ajouter à `ecoute_golden.txt` les fichiers du module tutoriel qu'elle ajoute.
 - Reste sur PC : compiler (MSVC), lancer `Automation RunTests BestSlayer.EcouteGolden`.
+
+## 2026-12-27 (nuit) — Unreal : modèles d'interface (HUD, barre de boss, cartes, chiffres de dégâts, forge, fin de partie, HUD du Débordement) comparés à Godot (claude/nuit-1227-golden → claude/project-thread-4xk2a2-cloud) [En cours, Claude]
+
+Même méthode que les PR 498, 542, 569 et 574 : le jeu Godot calcule sur les vrais JSON, le C++ doit retrouver les mêmes nombres et les mêmes textes. Systèmes encore jamais comparés : src/ui/*_model.gd portés (hud_model, combat_hud_model, boss_bar_model, levelup_model, damage_number_model, save_indicator_model, forge_shop_model, pvp_hud_model, end_screen_model…). Fichiers neufs seulement, sauf écart réel.
