@@ -215,20 +215,20 @@
 				"saturation": 0.174,
 				"rugosite": 0.465,
 				"metal": 0.35,
-				"nu": 0.064,
+				"nu": 0.067,
 				"coulures": 0.0,
 				"teinte": 0.993,
-				"ecart": 1.702
+				"ecart": 1.722
 			},
 			"B": {
 				"luminance": 0.122,
-				"saturation": 0.512,
+				"saturation": 0.515,
 				"rugosite": 0.455,
 				"metal": 0.75,
-				"nu": 0.118,
+				"nu": 0.12,
 				"coulures": 0.0,
-				"teinte": 0.835,
-				"ecart": 3.773
+				"teinte": 0.831,
+				"ecart": 3.899
 			},
 			"C": {
 				"luminance": 0.125,
@@ -238,10 +238,10 @@
 				"nu": 0.0,
 				"coulures": 0.0,
 				"teinte": 1.0,
-				"ecart": 0.318
+				"ecart": 0.317
 			}
 		},
-		"empreinte": "c188f456e5bf2bf2"
+		"empreinte": "9d481cc256fe52f2"
 	},
 	"faucheur": {
 		"avant": {
