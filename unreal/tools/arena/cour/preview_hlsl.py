@@ -695,7 +695,8 @@ for view in VIEWS or (list(foule.MAIN) if HORDE else ["jeu", "nord", "est"]):
     Image.fromarray((np.clip(image, 0, 1) * 255 + .5).astype("u1")).save(path)
     print("écrit", path, flush=True)
     if HORDE:
-        m = foule.measure(np.clip(image, 0, 1), foule_index.reshape(H, W)[::SS, ::SS], foule_own.reshape(H, W, 3)[::SS, ::SS], crowd.who, crowd.ranks, boss_seen, crowd.ghost.reshape(H, W)[::SS, ::SS])
+        m = foule.measure(np.clip(image, 0, 1), foule_index.reshape(H, W)[::SS, ::SS], foule_own.reshape(H, W, 3)[::SS, ::SS], crowd.who, crowd.ranks, boss_seen, crowd.ghost.reshape(H, W)[::SS, ::SS],
+                          sky=~solid.reshape(H, W)[::SS, ::SS])
         if "fond" in opts:   # --fond=fichier : pour la mêlée d'aaa-preview
             foule.backdrop(opts["fond"], crowd, np.clip(image, 0, 1), position.reshape(H, W, 3)[::SS, ::SS], foule_index.reshape(H, W)[::SS, ::SS], eye, aim, *foule.spot(view))
         foule.record(os.path.join(OUT, "mesures.json"), PLACE + "_" + view, m)

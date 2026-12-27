@@ -2,7 +2,7 @@
 	"_doc": "Réglages d'Unreal : prise de coup, deuxième attaque des sept types (vagues 9 à 18), trois types nouveaux (arpenteur, bourdon, glaneur : Enemies/BSBestiaryBrains.h), quatre affixes d'Élite. Distances en m, vitesses en m/s. Le déroulé est dans Enemies/BSLateAttack.h.",
 	"_nouveau": [
 		"look.types.faucheur.rouge_franc",
-		"look.types.faucheur.brightness",
+		"look.types.faucheur.brightness", "look.types.faucheur.tint",
 		"look.types.fissureur.brightness",
 		"look.types.volant",
 		"look.types.tank",
@@ -68,18 +68,18 @@
 		}
 	},
 	"look": {
-		"_doc": "Lu par setup_materials.py seulement. Leurs cartes sont déjà ternes : moins de désaturation que les modèles d'origine, fer un peu plus clair. rouge_franc : part du rouge d'un tissu que la désaturation ne touche pas (le Faucheur doit rester rouge, pas rose ni chrome). default : un peu plus de couleur que Godot, sinon soixante corps du même fer gris font une seule masse. Volant : ailes en cuir tanné, son noir se perdait devant les murs.",
+		"_doc": "Lu par setup_materials.py seulement. Leurs cartes sont déjà ternes : moins de désaturation que les modèles d'origine, fer un peu plus clair. rouge_franc : part du rouge d'un tissu que la désaturation ne touche pas (le Faucheur doit rester rouge, pas rose ni chrome). default : un peu plus de couleur que Godot, sinon soixante corps du même fer gris font une seule masse. Volant : ailes en cuir tanné, son noir se perdait devant les murs. tint : fer froid pour le Faucheur et l'Arpenteur, laiton et os passés pour le Tank, le Tireur et le Glaneur, cuivre pour le Bourdon : deux types côte à côte gardent un bord, à la même clarté.",
 		"default": {"saturation": 0.7},
 		"types": {
-			"faucheur": {"saturation": 0.5, "rouge_franc": 1.0, "brightness": 1.15},
+			"faucheur": {"saturation": 0.5, "rouge_franc": 1.0, "tint": "#C6D5EA", "brightness": 1.1},
 			"fissureur": {"saturation": 0.95, "brightness": 0.88},
-			"volant": {"saturation": 0.85, "tint": "#DCD4A4", "brightness": 1.25},
-			"arpenteur": {"saturation": 0.8, "tint": "#E4E6EA", "brightness": 0.94},
-			"bourdon": {"saturation": 0.85, "tint": "#E8E4DE", "brightness": 0.78},
-			"glaneur": {"saturation": 0.85, "tint": "#E8E4DE", "brightness": 0.61},
-			"tank": {"saturation": 0.62, "tint": "#DCE0E8", "brightness": 1.08},
-			"tireur": {"saturation": 0.75, "tint": "#DEE2E6", "brightness": 1.1},
-			"petard": {"saturation": 0.85, "tint": "#E6E6E8", "brightness": 1.26}
+			"volant": {"saturation": 0.85, "tint": "#DCD4A4", "brightness": 1.36},
+			"arpenteur": {"saturation": 0.8, "tint": "#C2D6F2", "brightness": 0.93},
+			"bourdon": {"saturation": 0.85, "tint": "#F0DCC8", "brightness": 0.8},
+			"glaneur": {"saturation": 0.85, "tint": "#EADEC2", "brightness": 0.63},
+			"tank": {"saturation": 0.62, "tint": "#E8DECA", "brightness": 1.08},
+			"tireur": {"saturation": 0.72, "tint": "#E8DDC0", "brightness": 1.0},
+			"petard": {"saturation": 0.85, "tint": "#E6E6E8", "brightness": 1.04}
 		}
 	},
 	"materials": {

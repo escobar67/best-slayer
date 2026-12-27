@@ -36,16 +36,16 @@ for scene, count in enumerate((6, 18, 40, 60)):
     look = (math.sin(a) * math.cos(.2), -math.sin(.2), -math.cos(a) * math.cos(.2))
     eye = tuple(-v * 5 + h for v, h in zip(look, (0, 2, 0)))
     foes = [rang.Foe(k, (14 * math.sin(k * 2.4) * math.sqrt((k + 1) / count), .8 + .3 * (k % 4), 14 * math.cos(k * 2.4) * math.sqrt((k + 1) / count)),
-                     1.1 + .7 * (k % 4), k % 13 == 5, k == 4, k % 6 == 2, k % 9 == 7) for k in range(count)]
+                     1.1 + .7 * (k % 4), k % 13 == 5, k == 4, k % 6 == 2, k % 9 == 7, 1.45 if k % 5 == 3 else .56) for k in range(count)]
     foes[4] = foes[4]._replace(height=6.0, at=(math.sin(a) * 9, 3.0, -math.cos(a) * 9))
     got = rang.still(foes, eye, look, cfg)
     for f in foes:
-        cases.append("{{{}, {{{}}}, {{{}}}, {{{}}}, {}f, {}, {}, {}, {}, {}f, {}f}}".format(
+        cases.append("{{{}, {{{}}}, {{{}}}, {{{}}}, {}f, {}, {}, {}, {}, {}f, {}f, {}f}}".format(
             scene, ", ".join("%.6f" % v for v in eye), ", ".join("%.6f" % v for v in look), ", ".join("%.6f" % v for v in f.at), repr(f.height),
-            *(str(v).lower() for v in (f.elite, f.boss, f.ready, f.fought)), repr(round(got[f.mask], 5)), repr(round(rang.hides(f, foes, eye, look, cfg), 5))))
+            *(str(v).lower() for v in (f.elite, f.boss, f.ready, f.fought)), repr(f.wide), repr(round(got[f.mask], 5)), repr(round(rang.hides(f, foes, eye, look, cfg), 5))))
 with open(out + "/BSCrowdFixture.h", "w", encoding="utf-8") as f:
     f.write("// Généré par modules/foule.fixture.sh : ne pas modifier.\n#pragma once\n#include \"CoreMinimal.h\"\nnamespace BSCrowdFixture\n{\n"
             "struct FRow { const TCHAR* File; const TCHAR* Key; float Number; const TCHAR* Text; };\ninline const FRow Rows[] = {\n" + ",\n".join(rows) + "\n};\n"
-            "/** Mètres : x, hauteur, z. */\nstruct FCase { int Scene; double Eye[3]; double Look[3]; double At[3]; float Height; bool bElite; bool bBoss; bool bReady; bool bFought; float Rank; float Hidden; };\n"
+            "/** Mètres : x, hauteur, z. */\nstruct FCase { int Scene; double Eye[3]; double Look[3]; double At[3]; float Height; bool bElite; bool bBoss; bool bReady; bool bFought; float Wide; float Rank; float Hidden; };\n"
             "inline const FCase Cases[] = {\n" + ",\n".join(cases) + "\n};\n}\n")
 PY

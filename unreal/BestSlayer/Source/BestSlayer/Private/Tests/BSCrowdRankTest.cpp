@@ -85,7 +85,15 @@ BS_TEST(FBSCrowdRankOrderTest, "BestSlayer.Crowd.Rangs.QuiMenaceEstEnLumiere")
 	const TArray<float> Got = CT::Aim(Rank, Foes);
 	BS_NEAR("celui qui prépare un coup passe devant tout le monde", Got[10], -1.f, 0.f);
 	BS_TRUE("l'Élite qui attend passe devant la foule, pas devant celui qui attaque", Got[50] < -0.2f && Got[50] > -0.8f);
-	BS_TRUE("le boss a son propre éclat", Got[59] == -1.f && Rank.BossGain > 1.2f);
+	BS_TRUE("le boss a son propre éclat", Got[59] == -1.f);
+	// Plus clair que dans un duel, sans perdre ses teintes : chaque boss a son plafond
+	const struct { const TCHAR* Id; float Most; } Bosses[] = {{TEXT("contremaitre"), 2.f}, {TEXT("astrarique"), 2.f}, {TEXT("grand_recycleur"), 2.5f}, {TEXT("mere_crachat"), 2.5f}};
+	for (const auto& One : Bosses)
+	{
+		const float Gain = Rank.BossGainOf(FName(One.Id));
+		BS_TRUE("dans la foule, le boss s'éclaire sans virer au blanc", Gain > 1.2f && Gain <= One.Most);
+	}
+	BS_NEAR("un boss sans réglage garde sa matière", Rank.BossGainOf(FName(TEXT("inconnu"))), 1.f, 0.f);
 	// Deux voisins de même taille, au même endroit, ne prennent pas la même lumière
 	TArray<FBSCrowdFoe> Pair = CT::Crowd(60);
 	Pair[1].At = Pair[0].At;
@@ -186,6 +194,7 @@ BS_TEST(FBSCrowdRankTwinTest, "BestSlayer.Crowd.Rangs.CommeLesApercus")
 		Foe.HeightCm = Case.Height * 100.f;
 		Foe.bElite = Case.bElite;
 		Foe.bBoss = Case.bBoss;
+		Foe.Wide = Case.Wide;
 		Foe.bFought = Case.bFought;
 		Foe.bReady = Case.bReady;
 		Foes.Add(Foe);
@@ -235,6 +244,14 @@ BS_TEST(FBSCrowdVeilTest, "BestSlayer.Crowd.Elites.NeCachentPasLeBoss")
 	};
 	BS_TRUE("un Arpenteur, un Glaneur, un Bourdon s'effacent", HiddenBy(334.f, false, false) > Rank.VeilFrom && HiddenBy(312.f, false, false) > Rank.VeilFrom && HiddenBy(258.f * 0.95f, false, false) > 0.f);
 	BS_TRUE("un Faucheur collé à la vue aussi : c'est la part cachée qui compte", HiddenBy(200.f, false, false) > 0.f);
+	// Un Volant qui plane devant le boss : ce sont ses ailes qui le cachent, pas son corps
+	FBSCrowdFoe Wings = CT::Foe(600.0, 0.0, 196.f);
+	Wings.At.Z = 350.0;
+	const TArray<FBSCrowdFoe> Tall = {[] { FBSCrowdFoe Boss = CT::Foe(1100.0, 0.0, 941.f); Boss.bBoss = true; return Boss; }()};
+	const float Trunk = Rank.Hides(Wings, Tall, CT::Eye, CT::Ahead);
+	Wings.Wide = Rank.WideOf(FName(TEXT("volant")));
+	BS_TRUE("les ailes comptent", Wings.Wide > 1.f && Trunk < Rank.VeilFrom && Rank.Hides(Wings, Tall, CT::Eye, CT::Ahead) > Rank.VeilFrom);
+	BS_NEAR("les autres types gardent la largeur d'un corps debout", Rank.WideOf(FName(TEXT("tank"))), FBSCrowdFoe().Wide, 0.f);
 	BS_NEAR("un Pétard ou un Tireur jamais", HiddenBy(170.f, false, false), 0.f, 0.f);
 	BS_NEAR("un corps qui prépare son coup reste plein", HiddenBy(334.f, true, false), 0.f, 0.f);
 	BS_NEAR("un corps que le joueur combat aussi", HiddenBy(334.f, false, true), 0.f, 0.f);

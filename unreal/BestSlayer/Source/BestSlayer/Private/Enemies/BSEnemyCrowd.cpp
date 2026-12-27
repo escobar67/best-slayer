@@ -196,6 +196,7 @@ void UBSEnemyCrowd::ShowRanks(const FVector& Eye, const FVector& Ahead, float Fo
 		Foe.Id = Pair.Value;
 		Foe.HeightCm = FMath::Max(2.f * Enemy->GetSimpleCollisionHalfHeight(), Enemy->GetModelTopCm() * static_cast<float>(Enemy->GetActorScale3D().Z));
 		Foe.At = Enemy->GetFeet() + FVector(0.0, 0.0, 0.5 * Foe.HeightCm);
+		Foe.Wide = Rank.WideOf(Enemy->EnemyId);
 		Foe.bElite = Enemy->IsElite();
 		Foe.bReady = Member.ReadyLeftS > 0.f;
 		Foe.bFought = Member.StruckAgoS < Rank.VeilStruckS || FVector::Dist2D(Hero, Enemy->GetActorLocation()) < Rank.VeilNearCm;
@@ -284,7 +285,8 @@ void UBSEnemyCrowd::DropVeil(FMember& Member)
 void UBSEnemyCrowd::LightBoss(ABSBossBase& Boss, float Wanted, float DeltaTime)
 {
 	USkeletalMeshComponent* Mesh = Boss.GetMesh();
-	if (Rank.BossGain <= 1.f || Mesh == nullptr) { return; }
+	const float Gain = Rank.BossGainOf(Boss.BossId);
+	if (Gain <= 1.f || Mesh == nullptr) { return; }
 	FLitBoss* Lit = Bosses.FindByPredicate([&Boss](const FLitBoss& One) { return One.Body.Get() == &Boss; });
 	if (Lit == nullptr)
 	{
@@ -301,7 +303,7 @@ void UBSEnemyCrowd::LightBoss(ABSBossBase& Boss, float Wanted, float DeltaTime)
 		// Rend l'instance déjà en place s'il y en a une (arrivée du Recycleur, impacts)
 		UMaterialInstanceDynamic* Skin = Mesh->GetMaterial(Slot) != nullptr ? Mesh->CreateDynamicMaterialInstance(Slot) : nullptr;
 		if (Lit->Own.Num() <= Slot) { Lit->Own.Add(Skin != nullptr ? Skin->K2_GetScalarParameterValue(TEXT("Brightness")) : 1.f); }
-		if (Skin != nullptr) { Skin->SetScalarParameterValue(TEXT("Brightness"), Lit->Own[Slot] * (1.f + (Rank.BossGain - 1.f) * Lit->Shown)); }
+		if (Skin != nullptr) { Skin->SetScalarParameterValue(TEXT("Brightness"), Lit->Own[Slot] * (1.f + (Gain - 1.f) * Lit->Shown)); }
 	}
 }
 

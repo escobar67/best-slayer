@@ -44,6 +44,15 @@ namespace BSCrowdRankDetail
 		}
 	};
 
+	/** Un nombre par ennemi ou par boss : « tête.identifiant ». */
+	void ReadById(const FBSFlatJson& Json, const FString& Head, float Least, float Most, TMap<FName, float>& Out)
+	{
+		for (const FBSFlatJson::FEntry& Entry : Json.Entries)
+		{
+			if (Entry.bIsNumber && Entry.Key.StartsWith(Head)) { Out.Add(FName(*Entry.Key.Mid(Head.Len(), Entry.Key.Len())), FMath::Clamp(Entry.Number, Least, Most)); }
+		}
+	}
+
 	double Common(double A, double HalfA, double B, double HalfB)
 	{
 		return FMath::Max(FMath::Min(A + HalfA, B + HalfB) - FMath::Max(A - HalfA, B - HalfB), 0.0);
@@ -66,7 +75,8 @@ bool FBSCrowdRank::Load(const FBSFlatJson& Json)
 	Spread = FMath::Clamp(Json.NumberOr(TEXT("rangs.ecart"), Spread), 0.f, 1.f);
 	Yield = FMath::Clamp(Json.NumberOr(TEXT("rangs.efface"), Yield), 0.f, 1.f);
 	EliteRank = -FMath::Clamp(Json.NumberOr(TEXT("rangs.elite"), 0.f), 0.f, 1.f);
-	BossGain = FMath::Max(Json.NumberOr(TEXT("rangs.image.boss_gain"), BossGain), 1.f);
+	BSCrowdRankDetail::ReadById(Json, TEXT("rangs.boss_gain."), 1.f, MaxBossGain, BossGains);
+	BSCrowdRankDetail::ReadById(Json, TEXT("rangs.voile.largeur."), 0.1f, 4.f, Wides);
 	RiseS = Json.NumberOr(TEXT("rangs.monte_s"), RiseS);
 	FallS = Json.NumberOr(TEXT("rangs.baisse_s"), FallS);
 	HoldS = Json.NumberOr(TEXT("rangs.tient_s"), HoldS);
@@ -127,18 +137,15 @@ void FBSCrowdRank::Aim(const TArray<FBSCrowdFoe>& Foes, const FVector& Eye, cons
 		}
 		// La taille à l'écran dit la distance
 		float Rank = Foes[I].bElite ? EliteRank : Near + (1.f - Near) * (1.f - Smooth(FarSize, NearSize, static_cast<float>(Here.Half) * Zoom)), Masks = 0.f;
-		// Contre un corps plus important que lui, il recule à mesure qu'il le touche : un Élite devant le boss, les autres devant tous
+		// Contre un corps plus important que lui, il recule à mesure qu'il le touche ; un Élite garde son éclat
 		for (const int32 J : Leads)
 		{
-			if (!Foes[I].bElite)
-			{
-				Rank = FMath::Max(Rank, Yield * Touch(I, J));
-				if (Foes[J].bReady && Seen[J].DeepCm > Here.DeepCm) { Masks = FMath::Max(Masks, Yield * Touch(I, J)); }
-			}
-			else if (Foes[J].bBoss) { Rank = FMath::Max(Rank, FMath::Lerp(EliteRank, Near, Touch(I, J))); }
+			if (Foes[I].bElite) { break; }
+			Rank = FMath::Max(Rank, Yield * Touch(I, J));
+			if (Foes[J].bReady && Seen[J].DeepCm > Here.DeepCm) { Masks = FMath::Max(Masks, Yield * Touch(I, J)); }
 		}
-		// Deux voisins ne prennent pas la même lumière : leur bord se lit. Sauf devant celui qui frappe : là, chacun s'efface
-		if (!Foes[I].bElite) { Rank = FMath::Max(Rank + Spread * static_cast<float>(FMath::Fmod(Foes[I].Id * 0.618034, 1.0) - 0.5), Masks); }
+		// Un corps sur deux tire vers la lumière, l'autre vers l'ombre : le bord entre voisins se lit. Sauf devant celui qui frappe : là, chacun s'efface
+		if (!Foes[I].bElite) { Rank = FMath::Max(FMath::Lerp(Rank, FMath::Fmod(Foes[I].Id * 0.618034, 1.0) >= 0.5 ? 1.f : 0.f, Spread), Masks); }
 		OutRanks[I] = FMath::Clamp(Rank, Foes[I].bElite ? EliteRank : 0.f, 1.f) * Spaced;
 	}
 }
@@ -163,7 +170,7 @@ float FBSCrowdRank::Hides(const FBSCrowdFoe& Body, const TArray<FBSCrowdFoe>& Fo
 	{
 		const FSeen Boss = Foe.bBoss ? View.See(Foe) : FSeen();
 		if (!Mine.bFront || !Boss.bFront || Boss.DeepCm <= Mine.DeepCm) { continue; }
-		const double Wide = Common(Mine.X, Mine.Half * 2.0 * HalfWide, Boss.X, Boss.Half * 2.0 * HalfWide);
+		const double Wide = Common(Mine.X, Mine.Half * Body.Wide, Boss.X, Boss.Half * 2.0 * HalfWide);
 		const double Tall = Common(Mine.Y, Mine.Half, Boss.Y, Boss.Half);
 		Most = FMath::Max(Most, Wide * Tall / (Boss.Half * Boss.Half * 8.0 * HalfWide));
 	}

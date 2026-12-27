@@ -10,6 +10,8 @@ struct BESTSLAYER_API FBSCrowdFoe
 	/** Milieu du corps (cm) et hauteur (cm). */
 	FVector At = FVector::ZeroVector;
 	float HeightCm = 180.f;
+	/** Largeur qu'il couvre à l'écran, en part de sa hauteur. */
+	float Wide = 0.56f;
 	/** Numéro du corps, le même toute sa vie : il décale un peu son rang. */
 	int32 Id = 0;
 	bool bElite = false;
@@ -31,7 +33,7 @@ struct BESTSLAYER_API FBSCrowdVeil
 /**
  * Hiérarchie de la foule à l'image (Data/contour_personnages.json > rangs), pour que 60 ennemis ne fassent pas une masse.
  * Rang d'un corps : -1, un cran au-dessus de la pleine lumière (il prépare un coup) ; entre -1 et 0, un Élite ; de 0 à 1, un
- * proche qui attend ; 1, fond de foule, plus sourd et moins saturé. Un boss a son propre éclat (0 à -1, BossGain). La matière le lit dans une donnée par
+ * proche qui attend ; 1, fond de foule, plus sourd et moins saturé. Un boss a son propre éclat (0 à -1, BossGainOf). La matière le lit dans une donnée par
  * primitive (setup_materials.py > RANG) : ni appel de dessin, ni lumière, ni matériau de plus. Calcul pur, propre à chaque
  * joueur : rien n'est répliqué ni simulé. Même règle que unreal/tools/arena/foule/rang.py.
  */
@@ -45,8 +47,12 @@ struct BESTSLAYER_API FBSCrowdRank
 	float NearSize = 0.13f, FarSize = 0.05f;
 	/** Écart de rang au plus entre deux voisins de même taille à l'écran (0 par défaut). */
 	float Spread = 0.f;
-	/** Rang d'un Élite qui attend (négatif : au-dessus de la pleine lumière) ; clarté d'un boss dans une foule pleine. */
-	float EliteRank = 0.f, BossGain = 1.f;
+	/** Rang d'un Élite qui attend (négatif : au-dessus de la pleine lumière). */
+	float EliteRank = 0.f;
+	/** Clarté de chaque boss dans une foule pleine (rangs.boss_gain), bornée pour qu'il garde ses teintes. */
+	TMap<FName, float> BossGains;
+	/** Largeur couverte, en part de la hauteur, des types bien plus larges qu'un corps debout (rangs.voile.largeur). */
+	TMap<FName, float> Wides;
 	/** Rang que prend celui qui touche à l'écran un ennemi prêt à frapper, un Élite ou le boss. */
 	float Yield = 1.f;
 	/** Temps d'un cran (s) vers la lumière, puis vers l'ombre ; lumière tenue après le coup (s). */
@@ -57,6 +63,9 @@ struct BESTSLAYER_API FBSCrowdRank
 	 * pendant lequel un coup reçu garde le corps plein. */
 	float VeilTallCm = 1.0e6f, VeilNearCm = 0.f, VeilStruckS = 0.f;
 
+	/** Au-delà, un boss vire à la porcelaine : ses teintes validées ne se reconnaissent plus. */
+	static constexpr float MaxBossGain = 2.5f;
+
 	/** Données par primitive lues par les matières. */
 	static constexpr int32 RankSlot = 0;
 	static constexpr int32 VeilSlot = 1;
@@ -65,6 +74,9 @@ struct BESTSLAYER_API FBSCrowdRank
 	/** Faux, et tout éteint, sans bloc « rangs ». */
 	bool Load(const FBSFlatJson& Json);
 	bool IsOn() const { return bOn; }
+	/** 1, donc rien ne change, pour un boss sans réglage. */
+	float BossGainOf(FName BossId) const { const float* Gain = BossGains.Find(BossId); return Gain != nullptr ? *Gain : 1.f; }
+	float WideOf(FName EnemyId) const { const float* Share = Wides.Find(EnemyId); return Share != nullptr ? *Share : FBSCrowdFoe().Wide; }
 
 	/** Éclat de celui qui attaque : 0 dans un duel (ses annonces suffisent), entier dès que la foule est à demi rangée. */
 	float LeadOf(float Spaced) const { return FMath::Min(2.f * Spaced, 1.f); }
