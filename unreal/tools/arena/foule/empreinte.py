@@ -29,7 +29,7 @@ def _read(path):
 
 
 # seuils de verifier.py : les changer ne change ni l'image ni la mesure
-GATES = ("dark_share", "detached_share", "glare_share", "twice_share", "touch_share", "touch_veil_share", "ready_touch_share", "front_share", "front_twice_share", "attack_ratio", "ready_glare_share", "pair_share", "boss_seen")
+GATES = ("dark_share", "detached_share", "glare_share", "twice_share", "touch_share", "touch_veil_share", "ready_touch_share", "front_share", "front_twice_share", "attack_ratio", "ready_glare_share", "pair_share", "boss_seen", "boss_touch_share")
 # rythme des rangs de lumière et de l'effacement : rien à voir sur une image fixe
 PACE = ("monte_s", "baisse_s", "tient_s", "frappe_s", "attente_s", "pose_s", "retour_s")
 # les matières du sol, écrites dans les outils des arènes : fichier, définitions, appels (fonction, nom de la matière)

@@ -36,12 +36,12 @@ FOV = 102.0
 
 
 def spot(view):
-    """Place et regard du héros ; « centre_60 » : la vue « centre » avec 60 ennemis."""
+    """Place et regard du héros ; « centre_60 » : la vue « centre » avec 60 ennemis ; « centre_60b » : les mêmes, placés par un autre tirage."""
     return VIEWS[view.rsplit("_60", 1)[0]]
 
 
 def crowd_size(view):
-    return 60 if view.endswith("_60") else 30
+    return 60 if "_60" in view else 30
 
 
 def camera(hero, yaw, pitch=PITCH):
@@ -285,7 +285,7 @@ def dress(me, kind, model_id, path):
             code = new("ShaderNodeGroup")
             code.node_tree = _color_group()
             for k, v in (("Saturation", look["saturation"]), ("Rouge", look["rouge_franc"]), ("Gris", tier["fond_gris"]), ("Fond", tier["fond_gain"]),
-                         ("Eclat", tier["boss_gain" if kind == "boss" else "attaque_gain"]), ("Menage", 0 if kind == "boss" else tier["clair_menage"]),
+                         ("Eclat", SHARED["rangs"]["boss_gain"][model_id] if kind == "boss" else tier["attaque_gain"]), ("Menage", 0 if kind == "boss" else tier["clair_menage"]),
                          ("Fond clair", tier["fond_clair"])):
                 code.inputs[k].default_value = v
             code.inputs["Teinte"].default_value = look["linear"] + [1]
@@ -466,7 +466,7 @@ class Crowd:
         eye, look, _ = camera(hero, yaw)
         cfg, sight = SHARED["rangs"], ((-eye.y, eye.z, -eye.x), (-look.y, look.z, -look.x))
         near = lambda at: math.hypot(at[0] - hero[0], at[1] - hero[1]) < cfg["voile"]["pres_m"]
-        stand = [rang.Foe(index, (at[0], (RULES["fly_m"].get(kind, 0) + height * .5), at[1]), height, elite, index == 2, key.endswith("1"), near(at))
+        stand = [rang.Foe(index, (at[0], (RULES["fly_m"].get(kind, 0) + height * .5), at[1]), height, elite, index == 2, key.endswith("1"), near(at), cfg["voile"]["largeur"].get(kind, .56))
                  for key, path, clip, frame, height, at, face, index, *rest in plan if index > 1
                  for kind, elite in [(key.rstrip("01+"), "+" in key)]]
         self.ranks = rang.still(stand, *sight, cfg)
@@ -582,10 +582,11 @@ def first_look(lab, index, ranks):
     return max(best, key=best.get), round(top(lead), 1), round(top(lambda i: not lead(i)), 1)
 
 
-def measure(picture, index, albedo=None, who=None, ranks=None, boss=None, ghost=None):
+def measure(picture, index, albedo=None, who=None, ranks=None, boss=None, ghost=None, sky=None):
     """picture : H × W × 3 affichée (0 à 1) ; index : numéro de figurant par pixel ; albedo : couleur propre de la matière (linéaire),
     pour savoir si l'éclairage la couvre d'un reflet pâle ; who : type de chaque figurant ; ranks : son rang de lumière ;
-    ghost : pixels couverts par un corps qui s'efface, dont les bords sont comptés à part."""
+    ghost : pixels couverts par un corps qui s'efface, dont les bords sont comptés à part ;
+    sky : pixels de ciel ; « ciel », la part de la lumière du fond, autour d'un corps, qui vient d'eux."""
     from scipy.ndimage import binary_dilation, binary_erosion, find_objects, gaussian_filter
     w = np.array([.2126, .7152, .0722])
     shown = picture @ w
@@ -617,7 +618,7 @@ def measure(picture, index, albedo=None, who=None, ranks=None, boss=None, ghost=
         cut = float((np.linalg.norm(lab[y, x] - local, axis=-1)[band] >= RULES["color_gap"]).mean()) if band.any() else 0.0
         bright = ratio >= RULES["body_ratio"] or ratio <= 1 / RULES["body_ratio"]
         ok = bright or line >= RULES["edge_ratio"] or cut >= RULES["color_share"]
-        out["ennemis"].append({"id": k, "corps": round(float(ratio), 2), "lisere": round(float(line), 2), "contour": round(cut, 2), "clair": bool(bright), "ok": bool(ok),
+        out["ennemis"].append({"id": k, "corps": round(float(ratio), 2), "lisere": round(float(line), 2), "contour": round(cut, 2), "clair": bool(bright), "fond": round(float(back), 3), "ciel": round(float((L * sky[y, x])[behind].sum() / max(L[behind].sum(), 1e-6)), 2) if sky is not None else 0.0, "ok": bool(ok),
                                "aire": int(me.sum() / px / px), "centre": [round((x.start + x.stop) / 2 / picture.shape[1], 3), round((y.start + y.stop) / 2 / picture.shape[0], 3)]})
         if albedo is not None:
             own = np.clip(albedo[y, x][me], 0, 1)
