@@ -5,8 +5,8 @@
 	"arenes": {
 		"fonderie": {"lux": 8.9, "second": 0.45, "color": "#B9D2F2", "side_deg": 42, "pitch_deg": 34, "front_lux": 3.4, "sombres_lux": 7, "front_side_deg": 38, "front_pitch_deg": 30, "front_color": "#D8DCE6"},
 		"cour": {"lux": 17.5, "second": 0.45, "color": "#B4C6F0", "side_deg": 42, "pitch_deg": 34, "front_lux": 5.5, "sombres_lux": 7.5, "front_side_deg": 38, "front_pitch_deg": 30, "front_color": "#EADFCF"},
-		"cour_jour": {"lux": 6.4, "second": 0.45, "color": "#FFF1DC", "side_deg": 45, "pitch_deg": 50, "front_lux": 3.8, "sombres_lux": 16.5, "front_side_deg": 38, "front_pitch_deg": 30, "front_color": "#F2EEE6"},
-		"radome": {"lux": 7.8, "second": 0.45, "color": "#A9CCFF", "side_deg": 42, "pitch_deg": 30, "front_lux": 3.6, "sombres_lux": 17.5, "front_side_deg": 38, "front_pitch_deg": 30, "front_color": "#F3E2D0"},
+		"cour_jour": {"lux": 7.0, "second": 0.45, "color": "#FFF1DC", "side_deg": 45, "pitch_deg": 50, "front_lux": 3.8, "sombres_lux": 13, "front_side_deg": 38, "front_pitch_deg": 30, "front_color": "#F2EEE6"},
+		"radome": {"lux": 7.8, "second": 0.45, "color": "#A9CCFF", "side_deg": 42, "pitch_deg": 30, "front_lux": 3.6, "sombres_lux": 14, "front_side_deg": 38, "front_pitch_deg": 30, "front_color": "#F3E2D0"},
 		"astres_morts": {"lux": 10, "second": 0.45, "color": "#B4C6F0", "side_deg": 42, "pitch_deg": 34, "front_lux": 5.5, "sombres_lux": 7.5, "front_side_deg": 38, "front_pitch_deg": 30, "front_color": "#EADFCF"}
 	},
 	"rangs": {
