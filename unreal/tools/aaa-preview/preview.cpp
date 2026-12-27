@@ -345,6 +345,7 @@ namespace
 		bool bSoot = true;   // les pièges de l'arène n'ont pas de décalque
 		float Day = 0.f; // arène au soleil : zones au profil du jour
 		float FogK = 1.f; // contour sous la Brume
+		FBSGroundCrowd Crowd;
 		FLinearColor HeroColor;
 	};
 
@@ -354,6 +355,17 @@ namespace
 	{
 		const char* Place = std::getenv("BS_LIEU");
 		return Fx->GroundStone(Place ? Place : S.Day > 0.f ? "cour_jour" : "fonderie");
+	}
+
+	/** Une image de plus pour les zones, sans la dessiner : leur ordre de chute se lit à la vitesse de leur jauge. */
+	void Follow(FScene& S)
+	{
+		FBSVfxMesh Lost, Rock;
+		S.Crowd.Open(bBack ? Back.At(6) : FVector::ZeroVector);
+		BSBrokenGround::UseCrowd(&S.Crowd);
+		for (const FBSAaaZoneMark& Z : S.Zones) { BSAaaZone::Break(Z, TimeS, nullptr, View.At, 4.f, Lost); }
+		if (S.Extra) { S.Extra(Lost, Rock); }
+		BSBrokenGround::UseCrowd(nullptr);
 	}
 
 	void Render(FScene& S, const char* Path)
@@ -422,8 +434,8 @@ namespace
 		Glow.Stone = &Slabs;
 		BSBrokenGround::UseStone(StoneOf(S));
 		BSBrokenGround::UseCalm(std::getenv("BS_CALME") != nullptr);
-		// La foule a déjà vécu quelques images : son partage est réglé
-		FBSGroundCrowd Crowd;
+		// La foule a déjà vécu quelques images : son partage est réglé. Celle du plan suit les zones pas à pas (Follow)
+		FBSGroundCrowd Crowd = S.Crowd;
 		BSBrokenGround::UseCrowd(&Crowd);
 		for (int I = 0; I < 40; ++I)
 		{
@@ -729,6 +741,21 @@ int main(int Argc, char** Argv)
 	float Debt = 0.f;
 	int32 Serial = 0;
 	FBSAaaAura Aura;
+	const auto Turns = [&](FScene& S, float T, double Out, double Size)
+	{
+		const FVector Mid = Back.At(6) + Back.At(9) * Out, Side(-Back.At(9).Y, Back.At(9).X, 0);
+		const auto One = [&](int Shape, const FVector& At, float Along, float Across, float Lands, int Seed)
+		{
+			if (T >= Lands + BSAaaZone::ReleaseS) { return; }
+			FBSAaaZoneMark Z = Zone(Shape, At, Along * (float)Size, Across * (float)Size, 0, Red, std::min(T / Lands, 1.f), T < Lands ? 0.f : (T - Lands) / BSAaaZone::ReleaseS + .001f, Seed);
+			if (Shape == 1) { Z.Dir = BSVfxMath::Yaw(Back.At(9), 62.f); }
+			S.Zones.push_back(Z);
+		};
+		S.Zones.clear();
+		One(0, Mid - Side * (150.0 * Size), 260, 260, 1.8f, 11);
+		One(0, Mid + Side * (150.0 * Size), 260, 260, .9f, 12);
+		One(1, Mid - Back.At(9) * (60.0 * Size), 520, 85, 1.3f, 13);
+	};
 	const auto Five = [&](FScene& S, float T)
 	{
 		S.Zones.clear();
@@ -960,6 +987,9 @@ int main(int Argc, char** Argv)
 		// Zones de danger dans un vrai lieu (BS_FOND, BS_LIEU) : de près, à 10 m, toutes les formes, puis sous la foule
 		{"lieu_zone_pres", {.2f, .6f, .84f, .97f}, [&](FScene& S, float T) { if (bBack) { Watch(S); Life(S, T, 0, Back.At(6) + Back.At(9) * 430.0, 350, 350, 0, Red, 37); } }},
 		{"lieu_zone_10m", {.2f, .6f, .84f, .97f}, [&](FScene& S, float T) { if (bBack) { Watch(S); Life(S, T, 0, Back.At(6) + Back.At(9) * 1000.0, 300, 300, 0, Red, 37); } }},
+		// Trois zones qui se croisent et ne tombent pas ensemble : 0,9 s, 1,3 s puis 1,8 s ; de près, puis sous la foule à 10 m
+		{"lieu_tour_pres", {.3f, .6f, .84f, 1.2f}, [&](FScene& S, float T) { if (bBack) { Watch(S); Turns(S, T, 520.0, 1.0); } }},
+		{"lieu_tour_10m", {.3f, .6f, .84f, 1.2f}, [&](FScene& S, float T) { if (bBack) { Watch(S); Turns(S, T, 960.0, 1.1); } }},
 		{"lieu_formes", {.2f, .55f, .84f, .97f}, [&](FScene& S, float T) {
 			if (!bBack) { return; }
 			const FVector Hero = Back.At(6), Way = Back.At(9), Side(-Way.Y, Way.X, 0);
@@ -1193,6 +1223,7 @@ int main(int Argc, char** Argv)
 			S.Sim.Step(Dt);
 			S.Flip.Step(Dt);
 			S.Air.Step(Dt);
+			Follow(S);
 			if (TimeS + 0.001f >= Sh.Times[Next]) { Render(S, (File + std::to_string(Next) + ".raw").c_str()); ++Next; }
 		}
 	}

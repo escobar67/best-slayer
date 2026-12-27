@@ -504,6 +504,71 @@ int32 FBSGroundCrowd::FloorOf(float AwayCm) const
 	return Eighths < 2 ? 0 : Eighths < 3 ? 1 : Eighths < 4 ? 2 : LastDetail;
 }
 
+float FBSGroundCrowd::FOmen::LeftS() const
+{
+	// Jauge pas encore mesurée, ou arrêtée : une seconde, l'ordre de grandeur d'une annonce
+	return FMath::Min((1.f - K) / (Rate > 0.02f ? Rate : 1.f), 5.f);
+}
+
+float FBSGroundCrowd::FTurn::CoverAt(const FVector& P) const
+{
+	float C = 0.f;
+	for (const FOver& One : Over) { C = FMath::Max(C, One.Weight * FMath::Clamp(One.Shape.Depth(P) / 20.f + 0.5f, 0.f, 1.f)); }
+	return C;
+}
+
+FBSGroundCrowd::FTurn FBSGroundCrowd::TurnOf(const FBSGroundShape& Shape, const TArray<FVector>& Places, float Progress, float TimeS, float Out)
+{
+	// La même zone à l'image d'avant : même forme, au même endroit ou presque, une jauge qui n'a pas reculé
+	int32 Self = -1;
+	double Best = 90.0;
+	for (int32 I = 0; I < Before.Num(); ++I)
+	{
+		const FOmen& Old = Before[I];
+		const double Off = (Old.Shape.Center - Shape.Center).Size() + FMath::Abs(Old.Shape.Along - Shape.Along) + 200.0 * FMath::Abs(Progress - Old.K);
+		if (Old.Shape.Kind == Shape.Kind && Progress > Old.K - 0.02f && Off < Best) { Best = Off; Self = I; }
+	}
+	FOmen Now;
+	Now.Shape = Shape;
+	Now.K = Progress;
+	Now.TimeS = TimeS;
+	Now.Out = Out;
+	if (Self >= 0)
+	{
+		const FOmen& Old = Before[Self];
+		const float Dt = TimeS - Old.TimeS;
+		const float Rate = Dt > 0.001f ? FMath::Max(Progress - Old.K, 0.f) / Dt : Old.Rate;
+		Now.Rate = Old.Rate > 0.f ? FMath::Lerp(Old.Rate, Rate, 0.4f) : Rate;
+		Now.Age = Old.Age + FMath::Clamp(Dt, 0.f, 0.1f);
+	}
+	FTurn Turn;
+	const float Left = Now.LeftS();
+	for (int32 I = 0; I < Before.Num(); ++I)
+	{
+		const FOmen& Other = Before[I];
+		if (I == Self || (Other.Shape.Center - Shape.Center).Size() > static_cast<double>(Other.Shape.Along + Other.Shape.Across + Shape.Along + Shape.Across)) { continue; }
+		int32 In = 0;
+		for (const FVector& P : Places) { In += Other.Shape.Depth(P) > 0.f ? 1 : 0; }
+		// Un vingtième de sa surface suffit à compter ; en dessous, l'effet s'éteint sans saut
+		const float Met = FMath::Min(20.f * static_cast<float>(In) / static_cast<float>(FMath::Max(Places.Num(), 1)), 1.f);
+		if (Met <= 0.f) { continue; }
+		const float Gap = Left - Other.LeftS();
+		// Une zone qui vient de naître ou qui retombe prend et rend sa place en douceur
+		const float First = Met * Other.Out * FMath::Clamp(Other.Age / 0.15f, 0.f, 1.f) * BSVfxMath::SmoothStep(SameBeatS, 0.28f, Gap);
+		if (First > 0.f)
+		{
+			FTurn::FOver& One = Turn.Over.AddDefaulted_GetRef();
+			One.Shape = Other.Shape;
+			One.Weight = First;
+			Turn.Share = FMath::Min(Turn.Share, FMath::Lerp(1.f, 0.4f, First));
+		}
+		Turn.Lead = FMath::Max(Turn.Lead, Met * Other.Out * BSVfxMath::SmoothStep(SameBeatS, 0.28f, -Gap));
+	}
+	Turn.Lead *= Turn.Share;
+	Omens.Add(Now);
+	return Turn;
+}
+
 void FBSGroundCrowd::Share(int32 Budget, float* Out) const
 {
 	for (int32 D = 0; D < LastDetail; ++D) { Out[D] = NoLimit; }
@@ -545,6 +610,8 @@ void FBSGroundCrowd::Open(const FVector& InHero)
 	Known = Seen.Num();
 	Given[0] = Given[1] = 0;
 	Seen.Reset();
+	Before = Omens;
+	Omens.Reset();
 }
 
 void BSBrokenGround::Slab(const FPiece& Piece, const double* FloorZ, const FVector2D& Uphill, float RiseCm, float Heat, const FLinearColor& Hot, float Tint, int32 Lod, FBSVfxMesh& Rock, const FVector* Eye)
@@ -739,7 +806,17 @@ void BSBrokenGround::Build(const FBSGroundShape& Shape, const FBSGroundLook& InL
 	const float Blast = Look.Release > 0.f && !Look.bCalm ? Look.Flash * FMath::Exp(-Look.Release * 7.f) : 0.f;
 	const float Tint = FMath::Lerp(0.05f, 0.62f, Place.Day);
 	// Vue rasante : de loin, les dalles se dressent davantage, sinon la zone n'est plus qu'un trait
-	const float Stand = Look.Height * (1.f + 0.55f * FMath::Clamp((Far - 350.f) / 900.f, 0.f, 1.f));
+	float Stand = Look.Height * (1.f + 0.55f * FMath::Clamp((Far - 350.f) / 900.f, 0.f, 1.f));
+	// Zones qui se croisent : la première à tomber garde le terrain commun, plus haute et plus vive ; les autres couvent
+	FBSGroundCrowd::FTurn Turn;
+	if (Crowd && !Look.bPersistent && !Look.bEdgeOnly)
+	{
+		TArray<FVector> Places;
+		for (const FPiece& Piece : All) { Places.Add(Up3(Piece.Heart(), Shape.Center.Z)); }
+		Turn = Crowd->TurnOf(Shape, Places, K, Look.TimeS, Out);
+		Look.Share = FMath::Min(Look.Share, Turn.Share);
+		Stand *= FMath::Lerp(0.45f, 1.f, (Turn.Share - 0.4f) / 0.6f) * (1.f + 0.35f * Turn.Lead);
+	}
 	for (const FPiece& Piece : All)
 	{
 		const FVector2D H = Piece.Heart();
@@ -755,10 +832,12 @@ void BSBrokenGround::Build(const FBSGroundShape& Shape, const FBSGroundLook& InL
 		const bool bUp = Luck < (bRim ? 0.68f : Look.bLiquid ? 0.12f : 0.46f) && FMath::Abs(Area2(Piece)) > 260.0;
 		RimUp += bUp && bRim ? 1 : 0;
 		HeartUp += bUp && !bRim ? 1 : 0;
+		const float Bare = 1.f - Turn.CoverAt(At);
+		if (Bare < 0.06f) { continue; }
 		const int32 Lod = Crowd ? FMath::Max(Crowd->DetailOf(Away, Piece.Id), Coarse) : Away > CarvedCm ? 1 : 0;
 		// Le bord se lit dès la première image ; le cœur se lève dalle après dalle jusqu'au coup
-		const float Turn = FMath::Clamp((K - 0.86f * Way + 0.05f) / 0.14f, 0.f, 1.f);
-		const float Pop = Turn * (1.f + 0.35f * FMath::Sin(PI * Turn));
+		const float Climb = FMath::Clamp((K - 0.86f * Way + 0.05f) / 0.14f, 0.f, 1.f);
+		const float Pop = Climb * (1.f + 0.35f * FMath::Sin(PI * Climb));
 		// Quelques dalles du cœur sont déjà décollées au départ : la zone n'est jamais une couronne vide
 		const float Early = bRim ? 0.42f : Luck < 0.13f ? 0.3f : 0.f;
 		// Le bord grandit jusqu'au coup, le cœur se lève d'un geste
@@ -781,12 +860,12 @@ void BSBrokenGround::Build(const FBSGroundShape& Shape, const FBSGroundLook& InL
 			// Une dalle à peine tiède à côté d'une dalle ardente : le bord ne fait jamais une ligne de lumière continue
 			const float Warm = FMath::Lerp(bRim ? 0.5f : 0.22f, 1.f, Hash(Piece.Id, 67));
 			const float Paint = PaintOf(Piece.Id, bRim ? 0.34f : 0.55f);
-			const float Heat = Ember * Warm * Look.Share * Out * (0.34f + Place.Early * (1.f - K) * (bRim ? 1.f : 0.6f) + 0.3f * K * Turn + 0.36f * Now + 0.4f * Blast) * (Paint < 0.3f ? 0.55f : 1.f) * (Look.bCalm || !Look.bPersistent ? 1.f : 0.85f + 0.15f * FMath::Sin(Look.TimeS * 2.3f + 9.f * Luck));
-			Slab(Piece, Z, Uphill, FMath::Max(Tall * Lift * Out + Shake + Jump, 2.f), Heat, Hot, Tint * FMath::Min(1.f, 0.55f + 0.45f * Look.Share) * Paint, Lod, Rock, &Camera);
+			const float Heat = Bare * Ember * Warm * Look.Share * Out * (0.34f + Place.Early * (1.f - K) * (bRim ? 1.f : 0.6f) + 0.3f * K * Climb + 0.36f * Now + 0.14f * Turn.Lead + 0.4f * Blast) * (Paint < 0.3f ? 0.55f : 1.f) * (Look.bCalm || !Look.bPersistent ? 1.f : 0.85f + 0.15f * FMath::Sin(Look.TimeS * 2.3f + 9.f * Luck));
+			Slab(Piece, Z, Uphill, FMath::Max((Tall * Lift * Out + Shake) * Bare + Jump, 2.f), Heat, Hot, Tint * FMath::Min(1.f, 0.55f + 0.45f * Look.Share) * Paint, Lod, Rock, &Camera);
 			if (bRim && Lod == 0 && EnergyRef > 0.f)
 			{
 				// Lueur qui sort de la fente, côté dehors
-				const float E = Ember * Warm * Warm * Look.Share * Out * (0.10f + 0.16f * K + 0.22f * Now + 0.5f * Blast) / EnergyRef;
+				const float E = Bare * Ember * Warm * Warm * Look.Share * Out * (0.10f + 0.16f * K + 0.22f * Now + 0.5f * Blast) / EnergyRef;
 				for (int32 I = 0; I < Piece.Num; ++I)
 				{
 					if (!Piece.Rim[I]) { continue; }
@@ -823,7 +902,7 @@ void BSBrokenGround::Build(const FBSGroundShape& Shape, const FBSGroundLook& InL
 			const FVector2D M = Bend(Shape.Gap(Up3(Bend(Jag), 0.0)) <= OverOf(Shape) ? Jag : 0.0);
 			const double Wm = -Way2 * FMath::Lerp(5.0, 13.0, static_cast<double>(Hash(Piece.Id, 74 + I))), Za = Z[I] + 1.8, Zb = Z[(I + 1) % Piece.Num] + 1.8, Zm = 0.5 * (Za + Zb);
 			const FVector2D Mi(M.X + Off.X * Wm, M.Y + Off.Y * Wm);
-			const FLinearColor C = Heated(Hot, FMath::Lerp(0.6f, 1.f, Hash(Piece.Id, 67)) * Ember * Look.Share * Out * (0.4f + 0.25f * K + 0.35f * Now + 0.4f * Blast));
+			const FLinearColor C = Heated(Hot, FMath::Lerp(0.6f, 1.f, Hash(Piece.Id, 67)) * Bare * Ember * Look.Share * Out * (0.4f + 0.25f * K + 0.35f * Now + 0.4f * Blast));
 			const FVector2D T0(4.0 * Luck, 4.0 * Hash(Piece.Id, 51)), T1(T0.X + L * T * 0.01, T0.Y), T2(T0.X + L * 0.01, T0.Y), T3(T1.X, T1.Y + 0.1);
 			Rock.Tri(Up3(A, Za), Up3(M, Zm), Up3(Mi, Zm), C, C, C, T0, T1, T3);
 			Rock.Tri(Up3(M, Zm), Up3(B, Zb), Up3(Mi, Zm), C, C, C, T1, T2, T3);

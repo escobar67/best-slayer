@@ -354,6 +354,56 @@ BS_TEST(FBSGroundCrowdTest, "BestSlayer.Sol.Foule.LaCentiemeZoneSeVoitEncore")
 	BS_PASS;
 }
 
+BS_TEST(FBSGroundTurnTest, "BestSlayer.Sol.Foule.LaPremiereATomberPasseDevant")
+{
+	// Deux disques qui se croisent : l'un tombe à 0,9 s, l'autre à SecondS. Hauteur moyenne des dalles levées et chaleur la plus vive de chacun
+	struct FSeen { float Top[2] = {}, Heat[2] = {}; int32 Shared = 0; };
+	const auto Play = [](float SecondS, float UntilS, double Apart)
+	{
+		FBSGroundCrowd Crowd;
+		FSeen Out;
+		BSBrokenGround::UseCrowd(&Crowd);
+		for (float T = 0.f; T <= UntilS; T += 1.f / 60.f)
+		{
+			Crowd.Open(FVector(-300, 0, 0));
+			Out = FSeen();
+			for (int32 I = 0; I < 2; ++I)
+			{
+				const float Lands = I == 0 ? 0.9f : SecondS;
+				if (T >= Lands + BSAaaZone::ReleaseS) { continue; }
+				FBSAaaZoneMark M, Other;
+				M.Center = FVector(0, I * Apart, 0);
+				Other.Center = FVector(0, (1 - I) * Apart, 0);
+				M.HalfAlong = M.HalfAcross = Other.HalfAlong = Other.HalfAcross = 260.f;
+				M.Progress = FMath::Min(T / Lands, 1.f);
+				M.Release = T < Lands ? 0.f : (T - Lands) / BSAaaZone::ReleaseS + 0.001f;
+				FBSVfxMesh Glow, Rock;
+				Glow.Stone = &Rock;
+				BSAaaZone::Break(M, T, nullptr, FVector(-300, 0, 330), 4.f, Glow, true);
+				for (int32 V = 0; V < Rock.Vertices.Num(); ++V)
+				{
+					Out.Top[I] = FMath::Max(Out.Top[I], static_cast<float>(Rock.Vertices[V].Z));
+					Out.Heat[I] = FMath::Max(Out.Heat[I], Rock.Colors[V].A);
+					Out.Shared += I == 1 && BSAaaZone::GroundShape(Other).Depth(Rock.Vertices[V]) > 60.f ? 1 : 0;
+				}
+			}
+		}
+		BSBrokenGround::UseCrowd(nullptr);
+		return Out;
+	};
+	const FSeen Early = Play(1.8f, 0.6f, 300.0), Late = Play(1.8f, 1.5f, 300.0), Same = Play(0.93f, 0.6f, 300.0), Apart = Play(1.8f, 0.6f, 900.0);
+	std::printf("  mesure : à 0,6 s, hauteurs %.0f et %.0f cm, chaleurs %.2f et %.2f, %d sommets de la seconde sur le terrain commun ; à 1,5 s, la seconde %.0f cm, %.2f, %d\n",
+		Early.Top[0], Early.Top[1], Early.Heat[0], Early.Heat[1], Early.Shared, Late.Top[1], Late.Heat[1], Late.Shared);
+	BS_TRUE("la première est nettement plus haute", Early.Top[0] > 1.8f * Early.Top[1]);
+	BS_TRUE("et plus vive", Early.Heat[0] > 1.6f * Early.Heat[1]);
+	BS_EQ("elle garde seule le terrain commun", Early.Shared, 0);
+	BS_TRUE("la seconde ne disparaît jamais", Early.Top[1] > 8.f && Early.Heat[1] > 0.12f);
+	BS_TRUE("elle prend la place dès que la première est tombée", Late.Shared > 100 && Late.Top[1] > 2.f * Early.Top[1]);
+	BS_TRUE("ensemble : aucune ne s'efface", Same.Top[1] > 0.7f * Same.Top[0] && Same.Shared > 100);
+	BS_TRUE("chacune chez soi : aucune ne s'efface", Apart.Top[1] > 1.6f * Early.Top[1]);
+	BS_PASS;
+}
+
 BS_TEST(FBSGroundBlindTest, "BestSlayer.Sol.Daltonien.LaFlaqueResteUneFlaque")
 {
 	FBSDangerPalette Palette;

@@ -120,7 +120,43 @@ struct BESTSLAYER_API FBSGroundCrowd
 	 */
 	int32 FloorOf(float AwayCm) const;
 
+	/** Place d'une annonce parmi celles qu'elle croise : la première à tomber passe devant. */
+	struct FTurn
+	{
+		/** Part de force : 1, moins quand une autre tombe avant. */
+		float Share = 1.f;
+		/** 0 à 1 : elle tombe avant une autre qu'elle croise. */
+		float Lead = 0.f;
+		/** Part cachée de ce point : une zone qui tombe avant l'occupe déjà. */
+		float CoverAt(const FVector& P) const;
+
+	private:
+		friend struct FBSGroundCrowd;
+		struct FOver
+		{
+			FBSGroundShape Shape;
+			float Weight = 0.f;
+		};
+		TArray<FOver> Over;
+	};
+	/**
+	 * Note cette annonce et dit sa place. Le temps qui lui reste se lit à la vitesse de sa jauge, d'une image à l'autre :
+	 * aucun appelant n'a rien à dire. Places : le cœur de ses dalles. Out : 1 vivante, 0 retombée.
+	 */
+	FTurn TurnOf(const FBSGroundShape& Shape, const TArray<FVector>& Places, float Progress, float TimeS, float Out);
+	/** Deux coups plus proches que cela tombent ensemble : aucun ne s'efface. */
+	static constexpr float SameBeatS = 0.08f;
+
 private:
+	struct FOmen
+	{
+		FBSGroundShape Shape;
+		float K = 0.f, TimeS = 0.f, Age = 0.f, Out = 1.f;
+		/** Avance de la jauge par seconde ; 0 : pas encore connue. */
+		float Rate = 0.f;
+		float LeftS() const;
+	};
+	TArray<FOmen> Omens, Before;
 	struct FSeen
 	{
 		float Away = 0.f;
