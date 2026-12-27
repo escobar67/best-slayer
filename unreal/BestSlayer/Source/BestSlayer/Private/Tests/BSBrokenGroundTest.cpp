@@ -417,13 +417,125 @@ BS_TEST(FBSGroundTurnTest, "BestSlayer.Sol.Foule.LaPremiereATomberPasseDevant")
 	const FSeen Early = Play(1.8f, 0.6f, 300.0), Late = Play(1.8f, 1.5f, 300.0), Same = Play(0.93f, 0.6f, 300.0), Apart = Play(1.8f, 0.6f, 900.0);
 	std::printf("  mesure : à 0,6 s, hauteurs %.0f et %.0f cm, chaleurs %.2f et %.2f, %d sommets de la seconde sur le terrain commun ; à 1,5 s, la seconde %.0f cm, %.2f, %d\n",
 		Early.Top[0], Early.Top[1], Early.Heat[0], Early.Heat[1], Early.Shared, Late.Top[1], Late.Heat[1], Late.Shared);
-	BS_TRUE("la première est nettement plus haute", Early.Top[0] > 1.8f * Early.Top[1]);
+	BS_TRUE("la première est nettement plus haute", Early.Top[0] > 1.5f * Early.Top[1]);
 	BS_TRUE("et plus vive", Early.Heat[0] > 1.6f * Early.Heat[1]);
-	BS_EQ("elle garde seule le terrain commun", Early.Shared, 0);
+	BS_TRUE("elle garde seule le terrain commun, hors dalles à cheval sur sa limite", Early.Shared < Late.Shared / 20);
 	BS_TRUE("la seconde ne disparaît jamais", Early.Top[1] > 8.f && Early.Heat[1] > 0.12f);
-	BS_TRUE("elle prend la place dès que la première est tombée", Late.Shared > 100 && Late.Top[1] > 2.f * Early.Top[1]);
+	BS_TRUE("elle prend la place dès que la première est tombée", Late.Shared > 100 && Late.Top[1] > 1.6f * Early.Top[1]);
 	BS_TRUE("ensemble : aucune ne s'efface", Same.Top[1] > 0.7f * Same.Top[0] && Same.Shared > 100);
-	BS_TRUE("chacune chez soi : aucune ne s'efface", Apart.Top[1] > 1.6f * Early.Top[1]);
+	BS_TRUE("chacune chez soi : aucune ne s'efface", Apart.Top[1] > 1.2f * Early.Top[1]);
+	BS_PASS;
+}
+
+namespace BSGroundTurnKit
+{
+	FBSGroundShape Round(double X, float R)
+	{
+		FBSGroundShape Disc;
+		Disc.Center = FVector(X, 0, 0);
+		Disc.Along = Disc.Across = R;
+		return Disc;
+	}
+
+	/** Deux annonces suivies d'image en image ; Slip : recalages ajoutés à la jauge de la première à chaque image. Rend la place de chacune. */
+	void Follow(const FBSGroundShape& A, const FBSGroundShape& B, float LandsA, float LandsB, float UntilS, const TFunction<float(int32)>& Slip, FBSGroundCrowd::FTurn& OutA, FBSGroundCrowd::FTurn& OutB, const TFunction<void()>& Each = nullptr)
+	{
+		FBSGroundCrowd Crowd;
+		TArray<FVector> In[2];
+		TArray<BSBrokenGround::FPiece> Cut;
+		BSBrokenGround::Pieces(A, Cut);
+		for (const BSBrokenGround::FPiece& Piece : Cut) { In[0].Add(FVector(Piece.Heart().X, Piece.Heart().Y, 0)); }
+		Cut.Reset();
+		BSBrokenGround::Pieces(B, Cut);
+		for (const BSBrokenGround::FPiece& Piece : Cut) { In[1].Add(FVector(Piece.Heart().X, Piece.Heart().Y, 0)); }
+		for (int32 I = 0; static_cast<float>(I) / 60.f <= UntilS; ++I)
+		{
+			const float T = static_cast<float>(I) / 60.f;
+			Crowd.Open(FVector::ZeroVector);
+			OutA = Crowd.TurnOf(A, In[0], FMath::Clamp(T / LandsA + Slip(I), 0.f, 1.f), T, 1.f);
+			OutB = Crowd.TurnOf(B, In[1], FMath::Min(T / LandsB, 1.f), T, 1.f);
+			if (Each) { Each(); }
+		}
+	}
+
+	const TFunction<float(int32)> Steady = [](int32) { return 0.f; };
+}
+
+BS_TEST(FBSGroundStraddleTest, "BestSlayer.Sol.Foule.ToutPointQuiBlesseGardeUneDalle")
+{
+	using namespace BSGroundTurnKit;
+	// La seconde s'efface sous la première : chaque point de l'une ou de l'autre reste sous une dalle montrée
+	int32 Hurt = 0, Lost = 0, Gone = 0;
+	for (int32 Step = 0; Step < 12; ++Step)
+	{
+		const FBSGroundShape First = Round(0.0, 240.f), Second = Round(60.0 + 35.0 * Step, 300.f);
+		FBSGroundCrowd::FTurn A, B;
+		Follow(First, Second, 0.9f, 1.8f, 0.6f, Steady, A, B);
+		TArray<BSBrokenGround::FPiece> Cut, Shown;
+		BSBrokenGround::Pieces(Second, Cut);
+		for (const BSBrokenGround::FPiece& Piece : Cut)
+		{
+			if (B.CoverOf(Piece, 0.0) > 0.94f) { ++Gone; }
+			else { Shown.Add(Piece); }
+		}
+		for (double X = -300.0; X <= 300.0; X += 7.0)
+		{
+			for (double Y = -300.0; Y <= 300.0; Y += 7.0)
+			{
+				const FVector P(Second.Center.X + X, Y, 0.0);
+				if (Second.Depth(P) <= 0.f || First.Depth(P) > 0.f) { continue; }
+				++Hurt;
+				bool bUnder = false;
+				for (int32 I = 0; I < Shown.Num() && !bUnder; ++I)
+				{
+					const BSBrokenGround::FPiece& Piece = Shown[I];
+					int32 Plus = 0, Minus = 0;
+					for (int32 K = 0; K < Piece.Num; ++K)
+					{
+						const FVector2D& U = Piece.P[K];
+						const FVector2D& V = Piece.P[(K + 1) % Piece.Num];
+						const double Cross = (V.X - U.X) * (P.Y - U.Y) - (V.Y - U.Y) * (P.X - U.X);
+						Plus += Cross > 0.5 ? 1 : 0;
+						Minus += Cross < -0.5 ? 1 : 0;
+					}
+					bUnder = Plus == 0 || Minus == 0;
+				}
+				Lost += bUnder ? 0 : 1;
+			}
+		}
+	}
+	std::printf("  mesure : %d points hors du terrain commun, %d sans dalle ; %d dalles retirées\n", Hurt, Lost, Gone);
+	BS_TRUE("des dalles cèdent bien la place", Gone > 40);
+	BS_EQ("aucun point qui blesse sans dalle", Lost, 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSGroundShareTest, "BestSlayer.Sol.Foule.UnPetitCoupNAffaiblitPasUneGrandeZone")
+{
+	using namespace BSGroundTurnKit;
+	FBSGroundCrowd::FTurn Small, Big;
+	Follow(Round(500.0, 190.f), Round(0.0, 620.f), 0.9f, 1.8f, 0.6f, Steady, Small, Big);
+	std::printf("  mesure : grande zone croisée par un petit coup, force gardée %.2f\n", Big.Share);
+	BS_TRUE("croisée sur un dixième, elle garde presque toute sa force", Big.Share > 0.88f && Big.Share < 1.f);
+	BS_TRUE("mais cède le terrain commun", Big.CoverAt(FVector(500, 0, 0)) > 0.94f && Big.CoverAt(FVector(-300, 0, 0)) <= 0.f);
+	Follow(Round(40.0, 300.f), Round(0.0, 300.f), 0.9f, 1.8f, 0.6f, Steady, Small, Big);
+	BS_NEAR("presque toute recouverte : 70 % au moins hors du terrain commun", Big.Share, 0.7f, 0.02f);
+	BS_PASS;
+}
+
+BS_TEST(FBSGroundResyncTest, "BestSlayer.Sol.Foule.UnRecalageReseauNeChangePasLOrdre")
+{
+	using namespace BSGroundTurnKit;
+	// La plus lente des deux est recalée d'un coup, en avant puis en arrière : elle reste la seconde à toutes les images
+	for (const float Jump : {0.15f, -0.12f})
+	{
+		FBSGroundCrowd::FTurn Late, Soon;
+		int32 Frame = 0, Wrong = 0;
+		const auto Slip = [Jump](int32 I) { return I >= 24 ? Jump : 0.f; };
+		Follow(Round(0.0, 260.f), Round(250.0, 260.f), 1.8f, 0.9f, 0.8f, Slip, Late, Soon, [&]() { if (++Frame > 16) { Wrong += Late.Lead > 0.f || Soon.Share < 1.f || Late.Share > 0.9f ? 1 : 0; } });
+		std::printf("  mesure : recalage de %.2f, %d images où l'ordre se trompe\n", Jump, Wrong);
+		BS_EQ("l'ordre ne bouge pas", Wrong, 0);
+	}
 	BS_PASS;
 }
 

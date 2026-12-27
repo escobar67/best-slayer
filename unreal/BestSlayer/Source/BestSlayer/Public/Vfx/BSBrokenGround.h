@@ -100,6 +100,8 @@ struct BESTSLAYER_API FBSGroundLook
 	bool bCalm = false;
 };
 
+namespace BSBrokenGround { struct FPiece; }
+
 /**
  * Partage des sommets entre les zones d'une image. Les plus proches du héros ou de la caméra gardent leurs dalles
  * entières, les lointaines en ont de plus simples : l'ordre d'enregistrement ne compte pas, sauf l'image où des zones
@@ -132,6 +134,8 @@ struct BESTSLAYER_API FBSGroundCrowd
 		float Lead = 0.f;
 		/** Part cachée de ce point : une zone qui tombe avant l'occupe déjà. */
 		float CoverAt(const FVector& P) const;
+		/** Part cachée d'une dalle entière : 0 dès qu'un de ses coins dépasse de la voisine. */
+		float CoverOf(const BSBrokenGround::FPiece& Piece, double Z) const;
 
 	private:
 		friend struct FBSGroundCrowd;
@@ -149,6 +153,10 @@ struct BESTSLAYER_API FBSGroundCrowd
 	FTurn TurnOf(const FBSGroundShape& Shape, const TArray<FVector>& Places, float Progress, float TimeS, float Out);
 	/** Deux coups plus proches que cela tombent ensemble : aucun ne s'efface. */
 	static constexpr float SameBeatS = 0.08f;
+	/** Force gardée hors du terrain commun, même presque toute recouverte. */
+	static constexpr float LeastShare = 0.7f;
+	/** Avance la plus rapide d'une jauge (par seconde), et recul toléré d'un recalage. */
+	static constexpr float FastestRate = 4.f, SlipK = 0.25f;
 
 private:
 	struct FOmen

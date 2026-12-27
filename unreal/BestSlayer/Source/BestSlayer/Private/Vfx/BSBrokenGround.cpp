@@ -548,16 +548,35 @@ float FBSGroundCrowd::FTurn::CoverAt(const FVector& P) const
 	return C;
 }
 
+float FBSGroundCrowd::FTurn::CoverOf(const BSBrokenGround::FPiece& Piece, double Z) const
+{
+	float C = 0.f;
+	for (const FOver& One : Over)
+	{
+		// Coins et milieux des côtés, tous dans la même voisine : à cheval sur deux, il resterait un trou entre elles
+		float Least = 1.f;
+		for (int32 I = 0; I < Piece.Num && Least > 0.f; ++I)
+		{
+			const FVector2D& A = Piece.P[I];
+			const FVector2D& B = Piece.P[(I + 1) % Piece.Num];
+			const float Depth = FMath::Min(One.Shape.Depth(FVector(A.X, A.Y, Z)), One.Shape.Depth(FVector(0.5 * (A.X + B.X), 0.5 * (A.Y + B.Y), Z)));
+			Least = FMath::Min(Least, FMath::Clamp(Depth / 10.f, 0.f, 1.f));
+		}
+		C = FMath::Max(C, One.Weight * Least);
+	}
+	return C;
+}
+
 FBSGroundCrowd::FTurn FBSGroundCrowd::TurnOf(const FBSGroundShape& Shape, const TArray<FVector>& Places, float Progress, float TimeS, float Out)
 {
-	// La même zone à l'image d'avant : même forme, au même endroit ou presque, une jauge qui n'a pas reculé
+	// La même zone à l'image d'avant : même forme, au même endroit ou presque, une jauge qui n'a pas reculé, sauf un petit recalage du réseau
 	int32 Self = -1;
 	double Best = 90.0;
 	for (int32 I = 0; I < Before.Num(); ++I)
 	{
 		const FOmen& Old = Before[I];
 		const double Off = (Old.Shape.Center - Shape.Center).Size() + FMath::Abs(Old.Shape.Along - Shape.Along) + 200.0 * FMath::Abs(Progress - Old.K);
-		if (Old.Shape.Kind == Shape.Kind && Progress > Old.K - 0.02f && Off < Best) { Best = Off; Self = I; }
+		if (Old.Shape.Kind == Shape.Kind && Progress > Old.K - SlipK && Off < Best) { Best = Off; Self = I; }
 	}
 	FOmen Now;
 	Now.Shape = Shape;
@@ -568,8 +587,11 @@ FBSGroundCrowd::FTurn FBSGroundCrowd::TurnOf(const FBSGroundShape& Shape, const 
 	{
 		const FOmen& Old = Before[Self];
 		const float Dt = TimeS - Old.TimeS;
-		const float Rate = Dt > 0.001f ? FMath::Max(Progress - Old.K, 0.f) / Dt : Old.Rate;
-		Now.Rate = Old.Rate > 0.f ? FMath::Lerp(Old.Rate, Rate, 0.4f) : Rate;
+		// Aucune annonce ne dure moins d'un quart de seconde : au-delà, c'est un recalage de la jauge, pas sa vitesse
+		float Rate = Dt > 0.001f ? FMath::Clamp((Progress - Old.K) / Dt, 0.f, FastestRate) : Old.Rate;
+		const bool bKnown = Old.Rate > 0.f && Old.Age > 0.12f;
+		if (bKnown) { Rate = FMath::Clamp(Rate, Old.Rate / 1.5f, Old.Rate * 1.5f); }
+		Now.Rate = Old.Rate > 0.f ? FMath::Lerp(Old.Rate, Rate, bKnown ? 0.15f : 0.4f) : Rate;
 		Now.Age = Old.Age + FMath::Clamp(Dt, 0.f, 0.1f);
 	}
 	FTurn Turn;
@@ -581,7 +603,8 @@ FBSGroundCrowd::FTurn FBSGroundCrowd::TurnOf(const FBSGroundShape& Shape, const 
 		int32 In = 0;
 		for (const FVector& P : Places) { In += Other.Shape.Depth(P) > 0.f ? 1 : 0; }
 		// Un vingtième de sa surface suffit à compter ; en dessous, l'effet s'éteint sans saut
-		const float Met = FMath::Min(20.f * static_cast<float>(In) / static_cast<float>(FMath::Max(Places.Num(), 1)), 1.f);
+		const float Part = static_cast<float>(In) / static_cast<float>(FMath::Max(Places.Num(), 1));
+		const float Met = FMath::Min(20.f * Part, 1.f);
 		if (Met <= 0.f) { continue; }
 		const float Gap = Left - Other.LeftS();
 		// Une zone qui vient de naître ou qui retombe prend et rend sa place en douceur
@@ -591,7 +614,8 @@ FBSGroundCrowd::FTurn FBSGroundCrowd::TurnOf(const FBSGroundShape& Shape, const 
 			FTurn::FOver& One = Turn.Over.AddDefaulted_GetRef();
 			One.Shape = Other.Shape;
 			One.Weight = First;
-			Turn.Share = FMath::Min(Turn.Share, FMath::Lerp(1.f, 0.4f, First));
+			// Elle cède le terrain commun ; ailleurs elle ne baisse qu'à la mesure de ce qu'on lui prend
+			Turn.Share = FMath::Min(Turn.Share, FMath::Lerp(1.f, LeastShare, First * FMath::Min(Part / 0.35f, 1.f)));
 		}
 		Turn.Lead = FMath::Max(Turn.Lead, Met * Other.Out * BSVfxMath::SmoothStep(SameBeatS, 0.28f, -Gap));
 	}
@@ -900,7 +924,7 @@ void BSBrokenGround::Build(const FBSGroundShape& Shape, const FBSGroundLook& InL
 		for (const FPiece& Piece : All) { Places.Add(Up3(Piece.Heart(), Shape.Center.Z)); }
 		Turn = Crowd->TurnOf(Shape, Places, K, Look.TimeS, Out);
 		Look.Share = FMath::Min(Look.Share, Turn.Share);
-		Stand *= FMath::Lerp(0.45f, 1.f, (Turn.Share - 0.4f) / 0.6f) * (1.f + 0.35f * Turn.Lead);
+		Stand *= Turn.Share * (1.f + 0.35f * Turn.Lead);
 	}
 	for (const FPiece& Piece : All)
 	{
@@ -918,8 +942,10 @@ void BSBrokenGround::Build(const FBSGroundShape& Shape, const FBSGroundLook& InL
 		const bool bUp = Luck < (bRim ? FMath::Lerp(0.5f, 0.86f, Block) : Look.bLiquid ? 0.12f : 0.56f) && FMath::Abs(Area2(Piece)) > 260.0;
 		RimUp += bUp && bRim ? 1 : 0;
 		HeartUp += bUp && !bRim ? 1 : 0;
-		const float Bare = 1.f - Turn.CoverAt(At);
-		if (Bare < 0.06f) { continue; }
+		// À cheval sur la limite de la voisine, elle reste : sombre, mais tout ce qui blesse garde sa dalle
+		const float Taken = Turn.CoverOf(Piece, Shape.Center.Z);
+		if (Taken > 0.94f) { continue; }
+		const float Bare = 1.f - FMath::Lerp(Taken, Turn.CoverAt(At), 0.6f);
 		const int32 Lod = Crowd ? FMath::Max(Crowd->DetailOf(Away, Piece.Id), Coarse) : Away > CarvedCm ? 1 : 0;
 		// Le bord se lit dès la première image ; le cœur se lève dalle après dalle jusqu'au coup
 		const float Climb = FMath::Clamp((K - 0.86f * Way + 0.05f) / 0.14f, 0.f, 1.f);
