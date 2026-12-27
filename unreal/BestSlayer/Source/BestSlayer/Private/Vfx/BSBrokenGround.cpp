@@ -931,7 +931,7 @@ void BSBrokenGround::Build(const FBSGroundShape& Shape, const FBSGroundLook& InL
 		if (bRim && !Look.bPersistent && !Look.bEdgeOnly && Lod < FBSGroundCrowd::LastDetail && Hash(Piece.Id, 97) < 0.42f)
 		{
 			// Débris décollés du bord : ils montent avec la jauge, sautent au coup, et restent dans la marge montrée
-			const float Rise = FMath::Lerp(16.f, 105.f, FMath::Pow(Hash(Piece.Id, 98), 1.7f)) * Look.Height * (0.4f + 0.6f * K) * Out * Bare * Look.Share;
+			const float Rise = FMath::Lerp(14.f, 78.f, FMath::Pow(Hash(Piece.Id, 98), 1.7f)) * (1.f + 0.7f * Remote) * Look.Height * (0.4f + 0.6f * K) * Out * Bare * Look.Share;
 			const float Bob = Look.bCalm ? 0.f : 3.5f * FMath::Sin(Look.TimeS * 2.6f + 9.f * Luck), Small = FMath::Lerp(12.f, 30.f, FMath::Square(Hash(Piece.Id, 99))) * FMath::Clamp(Size / 66.f, 0.8f, 1.3f);
 			const float Glare = Bare * Ember * Look.Share * Out * (0.35f + 0.3f * K + 0.35f * Now);
 			Chip(FVector(H.X, H.Y, Z[0] + Rise + Bob + 40.f * Blast), Small * (0.4f + 0.6f * Out) * FMath::Clamp(Shape.Deepest() / 90.f, 0.35f, 1.f), Look.bCalm ? 6.f * Luck : 6.f * Luck + 0.7f * Look.TimeS, Glare, BSVfxMath::Mix(Place.Stone, Hot * 0.42f, Tint), Hot, Piece.Id, Rock);
