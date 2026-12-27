@@ -21,8 +21,8 @@ bool FBSEliteTrophy::Load(const FBSFlatJson& Json, const FString& TypeId)
 
 FVector FBSEliteTrophy::InBody(double BodyScale) const
 {
-	const double Cm = 100.0 / FMath::Max(BodyScale, 1.0e-3);
-	return FVector(AtM.X * Cm, -AtM.Y * Cm, AtM.Z * Cm); // le dos du modèle regarde -Y
+	const double ToCm = 100.0 / FMath::Max(BodyScale, 1.0e-3);
+	return FVector(AtM.X * ToCm, -AtM.Y * ToCm, AtM.Z * ToCm); // le dos du modèle regarde -Y
 }
 
 FVector FBSEliteTrophy::Up() const

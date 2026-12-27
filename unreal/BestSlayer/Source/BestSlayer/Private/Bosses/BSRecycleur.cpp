@@ -20,7 +20,7 @@ namespace
 {
 	const FName Claws(TEXT("claws"));
 	const FName ClawsFinal(TEXT("claws_final"));
-	const FName Press(TEXT("press"));
+	const FName PressMove(TEXT("press"));
 	const FName CubesAttack(TEXT("cubes"));
 	const FName SawsAttack(TEXT("saws"));
 	const FName Magnet(TEXT("magnet"));
@@ -164,7 +164,7 @@ void ABSGrandRecycleur::OnWindupStart(FName AttackId)
 			AddZone(EBSBossZoneShape::Disc, Spots[i], Fwd, RecM(N(TEXT("radius"), 3.5f)), 0.f, RedMark);
 		}
 	}
-	else if (AttackId == Press)
+	else if (AttackId == PressMove)
 	{
 		Spots.Add(Fwd);
 		AddZone(EBSBossZoneShape::Corridor, Here + Fwd * RecM(N(TEXT("start"), 2.5f)), Fwd, RecM(N(TEXT("length"), 9.f)),
@@ -225,7 +225,7 @@ void ABSGrandRecycleur::WindupTick(float T, float Dt, const FVector& ToTarget)
 {
 	// La Presse est verrouillée dès l'annonce : le rectangle ne suit pas le héros, on en sort sur le côté ; le corps
 	// s'aligne sur le rectangle (la mâchoire montre où elle tombe).
-	if (CurrentAttack == Press && Spots.Num() > 0)
+	if (CurrentAttack == PressMove && Spots.Num() > 0)
 	{
 		Face(Spots[0], Dt);
 	}
@@ -244,7 +244,7 @@ bool ABSGrandRecycleur::OnRelease(FName AttackId)
 		FinalClawZone = 0;
 		return true;
 	}
-	if (AttackId == Press)
+	if (AttackId == PressMove)
 	{
 		ClearZones();
 		PressSlam();
@@ -487,7 +487,7 @@ void ABSGrandRecycleur::PressSlam()
 	{
 		if (Under(*Hero))
 		{
-			HitHero(Hero, BossDamage(N(TEXT("damage"), 45.f)), N(TEXT("knockback"), 14.f), GetActorLocation(), true, Press);
+			HitHero(Hero, BossDamage(N(TEXT("damage"), 45.f)), N(TEXT("knockback"), 14.f), GetActorLocation(), true, PressMove);
 		}
 	}
 	// La plaque s'abat sur le rectangle EXACT qui frappe (audit des ondes 2026-12-13 P0-3).
