@@ -5506,3 +5506,19 @@ Même méthode que les PR 498, 542 et 569 : le jeu Godot calcule sur les vrais J
 - Vérifié : ecoute_golden 3/3 ; vu en échec avec des valeurs faussées (musique, plan, tutoriel, pertes : 0/3), puis restauré ; tous les modules cloud 979/979 ; check-engine 518 .cpp à 0 erreur ; rejoué sur la tête de la PR 567 : 20/20 avec le module tutoriel ; GdUnit4 (Godot non modifié) 4 306 cas, 0 échec.
 - À savoir pour la PR 567 : sur sa tête, `BSTutorialModel.cpp` dépend de `BSKeyGlyph` et du dessin des menus ; le module seul ne se lie plus (`run.sh ecoute_golden`), il se lie avec `tutoriel` ou dans la suite complète. À l'intégration de la 567, ajouter à `ecoute_golden.txt` les fichiers du module tutoriel qu'elle ajoute.
 - Reste sur PC : compiler (MSVC), lancer `Automation RunTests BestSlayer.EcouteGolden`.
+
+## 2026-12-27 (nuit) — Unreal : modèles d'interface (HUD de combat, barre de boss, cartes, HUD du Débordement, écran de fin, indicateur de sauvegarde) comparés à Godot (claude/nuit-1227-golden → claude/project-thread-4xk2a2-cloud, PR 576) [Fait, Claude]
+
+Même méthode que les PR 498, 542, 569 et 574 : le jeu Godot calcule, le C++ doit retrouver les mêmes nombres et les mêmes textes.
+
+**Fait**
+- `unreal/tools/cloud-tests/modules/interface_golden.golden.gd` (+ `.tscn`, `.txt`) écrit `Private/Tests/Golden/BSInterfaceGolden.h` : 8 524 cas (6 720 fonctions, 1 804 pas). Régénérer : `godot --headless --path . unreal/tools/cloud-tests/modules/interface_golden.tscn`.
+- `BSInterfaceGoldenTest.cpp`, 3 tests `BestSlayer.InterfaceGolden.*` : HUD de combat (bande et chiffres de vie, traînée, pulsation, éclats, secondes de recharge, réglages bornés), barre de boss (marques de phase, remplissage d'entrée, romains), cartes (rareté, verrou anti-clic, stick dans la bande, pas à pas), HUD du Débordement (horloge, prochain envoi et voile d'attente, part du boss, curseur, motifs de refus, ligne de débordement, pastilles, repères des héros), écran de fin (titre qui tombe, flash d'or), indicateur de sauvegarde (pas à pas).
+- **Un écart réel corrigé** : `FBSSaveNotice::Say` gardait un message fait de blancs (bandeau vide 5 s, qui retardait les vrais messages) ; Godot l'écarte (`strip_edges`). Test vu rouge avant la correction.
+- Hors comparaison, exprès : placement des chiffres de dégâts (Unreal choisit au moindre coût avec plus de places, écart AAA V99) ; textes traduits du HUD (FBSMenuTexts côté Unreal) ; forge (textes).
+
+**Vérifié** : module 3/3 ; 32 familles de valeurs faussées → 32 écarts vus ; tous les modules cloud 982/982 ; check-engine 519 .cpp, 0 erreur ; tête de la PR 567 : 3/3 avec la liste de sources de ses modules pvp, menus et core.
+
+**À l'intégration de la PR 567** : `interface_golden.txt` reprend les sources (hors tests) de pvp.txt, menus.txt et core.txt ; la PR 567 en ajoute (BSHearth, BSKeyGlyph, Hud/…) : refaire la liste avec la même commande (en tête du fichier), sinon l'édition des liens échoue.
+
+**Attend le PC** : `Automation RunTests BestSlayer.InterfaceGolden` (jamais compilé avec MSVC).
