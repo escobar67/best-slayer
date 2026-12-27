@@ -3399,11 +3399,11 @@ namespace BSVfxRecipes
 			FBSVfxSpike P;
 			P.HeightCm = S.N(TEXT("burst.shard_height")) * CmPerM * FMath::Lerp(0.5f, 1.2f, Hash(I, 24)) * (bCrowd ? 0.75f : 1.f);
 			P.WidthCm = P.HeightCm * FMath::Lerp(0.22f, 0.42f, Hash(I, 25));
-			P.Base = Center + D * static_cast<double>(RadiusCm * Far - P.HeightCm * 0.4f);
+			P.Base = Center + D * static_cast<double>(RadiusCm * Far - P.HeightCm * 0.55f);
 			P.Dir = (UpZ + D * static_cast<double>(FMath::Lerp(0.6f, 1.3f, Hash(I, 21)))).GetSafeNormal();
 			P.Rise = 0.05f;
-			P.Hold = 0.09f;
-			P.Fall = 0.2f;
+			P.Hold = bCrowd ? 0.09f : S.N(TEXT("burst.hold_s"), 0.09f);
+			P.Fall = 0.24f;
 			P.DelayS = 0.05f * Far;
 			P.bSolid = true;
 			P.Color = Mix(Color, Cfg.Metal, 0.35f + 0.45f * Hash(I, 26));

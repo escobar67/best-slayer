@@ -628,7 +628,10 @@ void BSAaaRecipes::Struck(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matte
 	{
 		// La lame ripe : limaille brûlante qui revient vers le héros en éventail serré, et des copeaux sur un gros coup
 		const FVector Back = (Up * 0.8 - F).GetSafeNormal();
-		Sim.Burst(Cfg.Bursts.Sparks, Some(FMath::Max(FMath::RoundToInt((bBig ? 26.f : 14.f) * Share), 4), Push * 1.1f, bBig ? 0.75f : 0.55f, 0.8f), At, Back, Cfg.Fire.Hot);
+		// Cuivre brûlé et non jaune pâle : sur une tôle claire ou de l'os, la limaille pâle disparaissait
+		Sim.Burst(Cfg.Bursts.Sparks, Some(FMath::Max(FMath::RoundToInt((bBig ? 26.f : 12.f) * Share), 4), Push * 1.1f, bBig ? 0.95f : 0.8f, 1.f, 0.f, 0.42f), At, Back, BSVfxMath::Mix(Cfg.Fire.Hot, FLinearColor(0.62f, 0.09f, 0.01f), 0.9f));
+		// Et quelques copeaux sombres, qui se détachent sur le clair là où une lumière ne peut pas
+		if (!bBig && Share > 0.5f) { Sim.Burst(Cfg.Bursts.Scrap, Some(3, 0.6f, 0.9f, 0.8f), At, Back, FLinearColor(0.035f, 0.03f, 0.028f)); }
 		if (bBig && !Of) { Sim.Burst(Cfg.Bursts.Scrap, Some(3 + W, 0.7f, 0.5f, 0.7f), At, Spray, Cfg.Metal); }
 		break;
 	}

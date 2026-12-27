@@ -656,8 +656,8 @@ int main(int Argc, char** Argv)
 	// Pièges de l'arène (Data/arena_mue.json) : couleur, places et tailles du jeu ; K : 0 repos, jusqu'à 1 annonce, puis 1 + secondes depuis le coup
 	const char* ChalkHex = std::getenv("BS_CRAIE");
 	const FLinearColor Chalk = BSVfxMath::HexToLinear(FString(ChalkHex ? ChalkHex : "#D8C4A0"), Red);
-	const float TrapRest = std::getenv("BS_REPOS") ? (float)std::atof(std::getenv("BS_REPOS")) : .65f;
-	const float TrapGlow = std::getenv("BS_CHALEUR") ? (float)std::atof(std::getenv("BS_CHALEUR")) : .72f;
+	const float TrapRest = std::getenv("BS_REPOS") ? (float)std::atof(std::getenv("BS_REPOS")) : .69f;
+	const float TrapGlow = std::getenv("BS_CHALEUR") ? (float)std::atof(std::getenv("BS_CHALEUR")) : .8f;
 	const auto TrapAt = [&](double OutM, double SideM) { return Back.At(6) + Back.At(9) * (OutM * 100.0) + BSVfxMath::Yaw(Back.At(9), 90.f) * (SideM * 100.0); };
 	const auto Traps = [&](FScene& S, float K)
 	{

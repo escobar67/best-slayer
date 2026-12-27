@@ -936,9 +936,9 @@ void BSBrokenGround::Build(const FBSGroundShape& Shape, const FBSGroundLook& InL
 			const float Glare = Bare * Ember * Look.Share * Out * (0.35f + 0.3f * K + 0.35f * Now);
 			Chip(FVector(H.X, H.Y, Z[0] + Rise + Bob + 40.f * Blast), Small * (0.4f + 0.6f * Out) * FMath::Clamp(Shape.Deepest() / 90.f, 0.35f, 1.f), Look.bCalm ? 6.f * Luck : 6.f * Luck + 0.7f * Look.TimeS, Glare, BSVfxMath::Mix(Place.Stone, Hot * 0.42f, Tint), Hot, Piece.Id, Rock);
 		}
-		if (bRim && !Look.bPersistent && !Look.bEdgeOnly && Hash(Piece.Id, 100) < (Lod < FBSGroundCrowd::LastDetail ? 0.2f : 0.1f) && FMath::Abs(Area2(Piece)) > 500.0)
+		if (bRim && !Look.bPersistent && Hash(Piece.Id, 100) < (Lod < FBSGroundCrowd::LastDetail ? 0.2f : 0.1f) && FMath::Abs(Area2(Piece)) > 500.0)
 		{
-			// De loin elles se dressent bien plus : le bord doit se lire au-dessus des jambes d'une foule
+			// Un piège au repos garde les siennes, basses : on voit sa place sans le croire armé. De loin elles se dressent bien plus : le bord doit se lire au-dessus des jambes d'une foule
 			const float High = FMath::Lerp(34.f, 80.f, Hash(Piece.Id, 101)) * Look.Height * (1.f + 1.3f * Remote) * Stand / FMath::Max(StandBare, 0.01f);
 			const float Grown = FMath::Lerp(0.4f, 1.f, K) * Out * Bare;
 			const FVector2D In = Unit(FVector2D(Shape.Center.X - H.X, Shape.Center.Y - H.Y), FVector2D(1, 0));
