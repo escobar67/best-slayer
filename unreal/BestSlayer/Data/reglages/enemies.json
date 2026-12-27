@@ -1,6 +1,10 @@
 {
 	"_doc": "Réglages d'Unreal : prise de coup, deuxième attaque des sept types (vagues 9 à 18), trois types nouveaux (arpenteur, bourdon, glaneur : Enemies/BSBestiaryBrains.h), quatre affixes d'Élite. Distances en m, vitesses en m/s. Le déroulé est dans Enemies/BSLateAttack.h.",
 	"_nouveau": [
+		"look.types.faucheur.rouge_franc",
+		"look.types.faucheur.brightness",
+		"look.types.fissureur.brightness",
+		"look.types.volant",
 		"look.types.tank",
 		"look.types.tireur",
 		"look.types.petard",
@@ -17,6 +21,8 @@
 		"types.volant.late_attack",
 		"types.soigneur.late_attack",
 		"types.tank.poise",
+		"types.tank.elite_mods",
+		"types.soigneur.elite_mods.body_scale",
 		"types.arpenteur",
 		"types.bourdon",
 		"types.glaneur",
@@ -62,14 +68,18 @@
 		}
 	},
 	"look": {
-		"_doc": "Lu par setup_materials.py seulement. Leurs cartes sont déjà ternes : moins de désaturation que les modèles d'origine, fer un peu plus clair.",
+		"_doc": "Lu par setup_materials.py seulement. Leurs cartes sont déjà ternes : moins de désaturation que les modèles d'origine, fer un peu plus clair. rouge_franc : part du rouge d'un tissu que la désaturation ne touche pas (le Faucheur doit rester rouge, pas rose ni chrome). default : un peu plus de couleur que Godot, sinon soixante corps du même fer gris font une seule masse. Volant : ailes en cuir tanné, son noir se perdait devant les murs.",
+		"default": {"saturation": 0.7},
 		"types": {
-			"arpenteur": {"saturation": 0.8, "tint": "#E4E6EA", "brightness": 1.2},
-			"bourdon": {"saturation": 0.85, "tint": "#E8E4DE", "brightness": 1.1},
-			"glaneur": {"saturation": 0.85, "tint": "#E8E4DE", "brightness": 1.22},
-			"tank": {"saturation": 0.62, "tint": "#DCE0E8", "brightness": 1.05},
-			"tireur": {"saturation": 0.75, "tint": "#DEE2E6", "brightness": 1.12},
-			"petard": {"saturation": 0.85, "tint": "#E6E6E8", "brightness": 1.05}
+			"faucheur": {"saturation": 0.5, "rouge_franc": 1.0, "brightness": 1.15},
+			"fissureur": {"saturation": 0.95, "brightness": 0.88},
+			"volant": {"saturation": 0.85, "tint": "#DCD4A4", "brightness": 1.25},
+			"arpenteur": {"saturation": 0.8, "tint": "#E4E6EA", "brightness": 0.94},
+			"bourdon": {"saturation": 0.85, "tint": "#E8E4DE", "brightness": 0.78},
+			"glaneur": {"saturation": 0.85, "tint": "#E8E4DE", "brightness": 0.61},
+			"tank": {"saturation": 0.62, "tint": "#DCE0E8", "brightness": 1.08},
+			"tireur": {"saturation": 0.75, "tint": "#DEE2E6", "brightness": 1.1},
+			"petard": {"saturation": 0.85, "tint": "#E6E6E8", "brightness": 1.26}
 		}
 	},
 	"materials": {
@@ -98,6 +108,7 @@
 			}
 		},
 		"tank": {
+			"elite_mods": {"_doc": "body_scale : taille d'un Élite de ce type. Les plus grands grandissent moins : aucun ne dépasse le plus petit boss (Mère-Crachat, 4,79 m). Les portées gardent elite.scale.", "body_scale": 1.45},
 			"poise": {
 				"max": 95.0
 			},
@@ -206,6 +217,7 @@
 			}
 		},
 		"soigneur": {
+			"elite_mods": {"body_scale": 1.35},
 			"late_attack": {
 				"_doc": "Fil de perle : une suture rouge (color : il blesse, ce n'est plus la nacre des soins), tendue vers un allié, il suit ses pas. Éloigner l'allié le casse.",
 				"color": "#E0331F",
@@ -275,7 +287,7 @@
 				}
 			},
 			"resist": {"foudre": -0.25},
-			"elite_mods": {"windup_mult": 1.0, "width_mult": 1.15, "zones_bonus": 1}
+			"elite_mods": {"windup_mult": 1.0, "width_mult": 1.15, "zones_bonus": 1, "body_scale": 1.25}
 		},
 		"bourdon": {
 			"_doc": "Cloche de fonderie. Chaque coup la fait monter ; au cinquième, la note part en cône : elle blesse et repousse le héros, elle étourdit la horde. Se taire silence s l'apaise, et le premier geste dans le silence porte silent_mult fois plus, sur toutes ses touches ; zones posées, échos et objets usent la cloche sans sonner ni gagner ce bonus.",
@@ -362,7 +374,7 @@
 				}
 			},
 			"resist": {"physique": 0.1, "foudre": -0.2},
-			"elite_mods": {"windup_mult": 1.0, "radius_mult": 1.2, "targets_bonus": 2}
+			"elite_mods": {"windup_mult": 1.0, "radius_mult": 1.2, "targets_bonus": 2, "body_scale": 1.35}
 		},
 		"glaneur": {
 			"_doc": "Il ramasse ce que la horde laisse en mourant près de lui (moves.load). Chargé, il pare devant et déverse sa hotte sur le héros ; le frapper dans le dos la renverse sur ses voisins.",
@@ -420,7 +432,7 @@
 				}
 			},
 			"resist": {"feu": -0.2},
-			"elite_mods": {"windup_mult": 1.0, "width_mult": 1.2}
+			"elite_mods": {"windup_mult": 1.0, "width_mult": 1.2, "body_scale": 1.25}
 		}
 	},
 	"elite": {

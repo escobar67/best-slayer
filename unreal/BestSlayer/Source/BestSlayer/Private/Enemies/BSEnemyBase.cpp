@@ -10,6 +10,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Data/BSGameDataSubsystem.h"
+#include "Data/BSGamePaths.h"
 #include "Enemies/BSEnemyCrowd.h"
 #include "Enemies/BSEnemyCues.h"
 #include "Enemies/Elites/BSEliteComponent.h"
@@ -17,7 +18,10 @@
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Engine/SkeletalMesh.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Hero/Common/BSFlatJson.h"
+#include "Hero/Common/BSFlatJsonLoader.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Net/BSNetFixedZone.h"
@@ -39,6 +43,20 @@ namespace
 
 	/** Marge de recherche du cône du Tank (cm) : le corps d'un héros dépasse de sa position. */
 	constexpr float WedgeSearchMarginCm = 250.f;
+
+	/** Data/plaques_armure.json, lu une fois pour toute la foule. */
+	const FBSFlatJson& EnemyArmorPlates()
+	{
+		static const FBSFlatJson Json = []
+		{
+			FBSFlatJson Read;
+			TArray<FString> Errors;
+			BSFlatJsonLoader::LoadFile(BSGamePaths::Project(TEXT("Data/plaques_armure.json")), Read, Errors);
+			for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Warning, TEXT("Plaques d'armure : %s"), *Error); }
+			return Read;
+		}();
+		return Json;
+	}
 
 	FVector EnemyBaseFlat(const FVector& V) { return FVector(V.X, V.Y, 0.f); }
 }
@@ -1196,17 +1214,69 @@ void ABSEnemyBase::ShowPlates(int32 Lost)
 	ShownPlates = Lost;
 }
 
+bool ABSEnemyBase::FindRestJoint(const USkeletalMeshComponent& Body, const FString& Bone, FName& OutName, FTransform& OutJoint)
+{
+	const USkeletalMesh* Model = Body.GetSkeletalMeshAsset();
+	int32 Index = Body.GetBoneIndex(FName(*Bone));
+	if (Index == INDEX_NONE)
+	{
+		Index = Body.GetBoneIndex(FName(*Bone.Replace(TEXT("mixamorig:"), TEXT("mixamorig_"))));
+	}
+	if (!Model || Index == INDEX_NONE)
+	{
+		return false;
+	}
+	const FReferenceSkeleton& Rest = Model->GetRefSkeleton();
+	OutName = Body.GetBoneName(Index);
+	OutJoint = Rest.GetRefBonePose()[Index];
+	for (int32 Up = Rest.GetParentIndex(Index); Up >= 0; Up = Rest.GetParentIndex(Up))
+	{
+		OutJoint = OutJoint * Rest.GetRefBonePose()[Up];
+	}
+	return true;
+}
+
+void ABSEnemyBase::FitPlates()
+{
+	const USkeletalMeshComponent* Body = GetMesh();
+	if (bArmorSought || !Body || !Body->GetSkeletalMeshAsset())
+	{
+		return;
+	}
+	bArmorSought = true;
+	FTransform Joint;
+	if (!Armor.Load(EnemyArmorPlates(), EnemyId.ToString()) || !FindRestJoint(*Body, Armor.Bone, ArmorBone, Joint))
+	{
+		Armor.Rest.Reset();
+		UE_LOG(LogBestSlayer, Warning, TEXT("%s : plaques d'armure non posées (type ou os absent)"), *EnemyId.ToString());
+		return;
+	}
+	const double BodyScale = FMath::Max(Body->GetRelativeScale3D().Z, 1.0e-3);
+	for (FBSArmorPlate& Plate : Armor.Rest)
+	{
+		Plate.At = Joint.InverseTransformPosition(Plate.At / BodyScale);
+		Plate.Out = Joint.InverseTransformVectorNoScale(Plate.Out);
+	}
+}
+
 void ABSEnemyBase::DrawPlates(const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, FBSVfxMesh& Dust) const
 {
 	const BSEnemyFx::FView View{Camera, AIClock(), EnergyRef};
-	const float Half = GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
-	const float Top = FMath::Max(2.f * Half, GetModelTopCm() * static_cast<float>(GetActorScale3D().Z));
-	BSEnemyFx::PoisePlates(Glow, Dust, GetFeet() + FVector(0.0, 0.0, Top + 16.0), ShownPlates, PlateAge, static_cast<float>(GetActorScale3D().Z), View);
+	const FTransform Bone = GetMesh()->GetSocketTransform(ArmorBone);
+	TArray<FBSArmorPlate> Worn;
+	for (const FBSArmorPlate& Plate : Armor.Rest)
+	{
+		FBSArmorPlate& Now = Worn.AddDefaulted_GetRef();
+		Now.At = Bone.TransformPosition(Plate.At);
+		Now.Out = Bone.TransformVectorNoScale(Plate.Out).GetSafeNormal();
+	}
+	BSEnemyFx::PoisePlates(Glow, Dust, Worn, ShownPlates, PlateAge, static_cast<double>(Armor.SizeCm) * GetActorScale3D().Z, View);
 }
 
 void ABSEnemyBase::StepShown(float Dt)
 {
 	PlateAge += Dt;
+	if (ShownPlates > 0) { FitPlates(); }
 	ShowLayer(TEXT("Plates"), bPlatesShown, ShownPlates > 0 && !IsDead() && !IsInvulnerableNow(), &ABSEnemyBase::DrawPlates);
 
 	const float Yaw = GetActorRotation().Yaw;

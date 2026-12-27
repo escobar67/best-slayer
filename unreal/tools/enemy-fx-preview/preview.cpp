@@ -1,6 +1,7 @@
 // Aperçu cloud des annonces et impacts des ennemis (Enemies/BSEnemyFx), avec le rendu logiciel de vfx-preview.
 // Ce n'est PAS une capture Unreal. Compilé et lancé par preview.sh ; les corps viennent des vrais modèles (pose_dump.py).
 #define main BSVfxPreviewMain
+#include <fstream>
 #include "../vfx-preview/preview.cpp"
 #undef main
 
@@ -100,6 +101,17 @@ int main(int Argc, char** Argv)
 	const auto Body = [&](const char* Name) { return ReadBody(Bodies + "/" + Name + ".tri"); };
 	const auto Tank = Body("tank"), Beast = Body("fissureur"), Healer = Body("soigneur_prep"), HealerHit = Body("soigneur_impulsion"), Reaper = Body("faucheur"),
 		Rear = Body("volant_cabre"), Diving = Body("volant_pique"), Down = Body("volant_sol");
+
+	// Plaques posées sur la même pose que le corps (pose_dump.py)
+	struct FArmor { TArray<FBSArmorPlate> Plates; double HalfCm = 0.0; };
+	const auto Armor = [&](const char* Name, const FVector& At) {
+		FArmor Read;
+		std::ifstream In(Bodies + "/" + Name + ".tri.plaques");
+		In >> Read.HalfCm;
+		for (double V[6]; In >> V[0] >> V[1] >> V[2] >> V[3] >> V[4] >> V[5];) { Read.Plates.Add({At + FVector(V[0], V[1], V[2]), FVector(V[3], V[4], V[5])}); }
+		return Read; };
+	const FVector ArmoredAt[2] = {FVector(-40, -170, 0), FVector(-60, 130, 0)};
+	const FArmor TankArmor = Armor("tank", ArmoredAt[0]), ReaperArmor = Armor("faucheur", ArmoredAt[1]);
 
 	// Vingt ennemis autour du héros, trois Tanks en pleine préparation
 	std::vector<FVector> Crowd = {FVector(210, -130, 0), FVector(250, 170, 0), FVector(-60, 230, 0), FVector(420, 10, 0), FVector(620, -260, 0)};
@@ -284,9 +296,9 @@ int main(int Argc, char** Argv)
 			[&] { DrawBody(Reaper, FVector(600, 70, 0)); }});
 	}
 	Shots.push_back({"tard_plaques", {.3f, .62f, 1.2f, 1.86f}, [&](FBSVfxSim& S, float T, float Dt) {
-			for (int I = 1; I <= 4; ++I) { if (Once(T, Dt, .45f * static_cast<float>(I))) { BSEnemyFx::PlateBurst(S, C, FVector(240, 0, 260), I == 4); } } },
-		[&](FBSVfxMesh& G, FBSVfxMesh& D) { const int Lost = std::min(static_cast<int>(TimeS / .45f), 4); BSEnemyFx::PoisePlates(G, D, FVector(240, 0, 260), Lost, TimeS - .45f * static_cast<float>(Lost), 1.2f, View0()); },
-		[&] { DrawBody(Tank, FVector(240, 0, 0)); }});
+			for (int I = 1; I <= 4; ++I) { if (Once(T, Dt, .45f * static_cast<float>(I))) { BSEnemyFx::PlateBurst(S, C, ArmoredAt[0] + FVector(0, 0, 130), I == 4); } } },
+		[&](FBSVfxMesh& G, FBSVfxMesh& D) { const int Lost = std::min(static_cast<int>(TimeS / .45f), 4); for (const auto* One : {&TankArmor, &ReaperArmor}) { BSEnemyFx::PoisePlates(G, D, One->Plates, Lost, TimeS - .45f * static_cast<float>(Lost), One->HalfCm, View0()); } },
+		[&] { DrawBody(Tank, ArmoredAt[0]); DrawBody(Reaper, ArmoredAt[1]); }});
 	const FVector Hub[4] = {FVector(420, -300, 0), FVector(520, 120, 0), FVector(180, -190, 0), FVector(300, 330, 0)}, Up(0, 0, 85);
 	const FLinearColor SwapTint(.11f, .62f, .51f), LeechTint(.8f, .34f, .4f), BraceTint(.55f, .6f, .43f);
 	Shots.push_back({"tard_liens", {.2f, .5f, .8f, 1.1f}, [&](FBSVfxSim& S, float T, float Dt) { if (Once(T, Dt, 1.f)) { BSEnemyFx::SwapBurst(S, C, Hub[0] + Up, Hub[1] + Up, SwapTint); } },

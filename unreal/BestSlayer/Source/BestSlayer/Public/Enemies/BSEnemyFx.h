@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Enemies/BSArmorPlates.h"
 #include "Vfx/BSVfxTypes.h"
 
 class FBSVfxSim;
@@ -222,8 +223,9 @@ namespace BSEnemyFx
 	/** Glaneur : la hotte se renverse sur ses voisins, vers Dir d'abord. */
 	BESTSLAYER_API void ScrapSpill(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir, int32 Pieces);
 
-	/** Jauge de rupture : quatre écailles d'acier au-dessus de la tête ; une tombée laisse son creux. Age : depuis la dernière chute (s). */
-	BESTSLAYER_API void PoisePlates(FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FVector& At, int32 Lost, float Age, float Scale, const FView& View);
+	/** Jauge de rupture : quatre plaques d'acier sur le torse, les quatre mêmes dans le dos ; une tombée laisse son creux. Seules
+	 *  celles tournées vers la caméra se voient. HalfCm : demi-largeur ; Age : depuis la dernière chute (s). */
+	BESTSLAYER_API void PoisePlates(FBSVfxMesh& Glow, FBSVfxMesh& Dust, const TArray<FBSArmorPlate>& Plates, int32 Lost, float Age, double HalfCm, const FView& View);
 	/** Une écaille saute ; bBroke : la dernière, il s'ouvre. */
 	BESTSLAYER_API void PlateBurst(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, bool bBroke);
 

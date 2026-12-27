@@ -29,10 +29,11 @@ namespace
 	const FName Vent(TEXT("vent"));
 	const FName FireType(TEXT("feu"));
 
-	/** Couleurs des télégraphes de grand_recycleur.gd (RED, ORANGE) : rouge = corps à corps, orange = projectiles et feu. */
-	const FLinearColor RedMark(1.f, 0.15f, 0.1f, 0.30f);
-	const FLinearColor RedMarkFinal(1.f, 0.15f, 0.1f, 0.55f);
-	const FLinearColor OrangeMark(1.f, 0.54f, 0.12f, 0.30f);
+	/** Couleurs des télégraphes de grand_recycleur.gd (RED, ORANGE) : rouge = corps à corps, orange = projectiles et feu. Ce sont
+	 *  des valeurs d'écran : servies telles quelles, le rouge virait au saumon et l'orange à l'or des récompenses. */
+	const FLinearColor RedMark = FLinearColor::FromSRGBColor(FColor(255, 38, 26)).CopyWithNewOpacity(0.30f);
+	const FLinearColor RedMarkFinal = RedMark.CopyWithNewOpacity(0.55f);
+	const FLinearColor OrangeMark = FLinearColor::FromSRGBColor(FColor(255, 138, 31)).CopyWithNewOpacity(0.30f);
 
 	/**
 	 * Valeurs codées en dur dans grand_recycleur.gd (pas dans bosses.json, écarts signalés dans la PR) :

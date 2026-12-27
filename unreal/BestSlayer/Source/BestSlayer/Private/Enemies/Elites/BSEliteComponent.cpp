@@ -34,10 +34,11 @@
 namespace BSEliteBonds
 {
 	FLinearColor Srgb(uint8 R, uint8 G, uint8 B) { return FLinearColor::FromSRGBColor(FColor(R, G, B)); }
-	/** Aucune de ces teintes n'est une couleur de danger : turquoise terni, chair, laine. */
-	FLinearColor Swap() { return Srgb(94, 206, 190); }
+	/** Aucune de ces teintes n'est une couleur de danger ni celle d'un héros : laiton terni, chair, os froid. Le turquoise est au
+	 *  Fantassin, l'or franc aux récompenses. */
+	FLinearColor Swap() { return Srgb(186, 150, 96); }
 	FLinearColor Leech() { return Srgb(232, 158, 170); }
-	FLinearColor Brace() { return Srgb(196, 204, 176); }
+	FLinearColor Brace() { return Srgb(200, 206, 212); }
 	/** Violet de la Faille : l'entaille du Rémanent est un danger. */
 	FLinearColor Echo() { return Srgb(176, 98, 255); }
 	/** Galvanisants vivants, tous mondes confondus : lue à chaque coup, elle évite de parcourir toute la foule. */
@@ -105,7 +106,8 @@ bool UBSEliteComponent::Promote(FName TypeId, int32 AISeed, FBSEnemyData& Data, 
 	Data.KnockbackResist = static_cast<float>(Raised.KnockbackResist);
 	Data.Armor = static_cast<float>(Raised.Armor);
 	SpeedCm = static_cast<float>(Raised.Speed);
-	AI.SeparationDistance *= static_cast<float>(Tables.Scale);
+	const float Scale = static_cast<float>(Tables.BodyScaleOf(Mods));
+	AI.SeparationDistance *= Scale;
 	AI.Targeting = AI.EliteTargeting; // relu par l'ennemi à chaque choix de cible
 	bPromoted = true;
 	if (Worn.Has(BSEliteRules::Bracing))
@@ -114,7 +116,6 @@ bool UBSEliteComponent::Promote(FName TypeId, int32 AISeed, FBSEnemyData& Data, 
 	}
 
 	// Tout le corps grandit (capsule, modèle, membres attachés) ; les pieds restent au sol
-	const float Scale = static_cast<float>(Tables.Scale);
 	const float HalfHeight = Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 	Body->SetActorScale3D(Body->GetActorScale3D() * Scale);
 	Body->AddActorWorldOffset(FVector(0.f, 0.f, HalfHeight * (Scale - 1.f)), false, nullptr, ETeleportType::TeleportPhysics);
@@ -231,28 +232,20 @@ void UBSEliteComponent::PlantTrophy()
 		return;
 	}
 	UStaticMesh* Arms = LoadObject<UStaticMesh>(nullptr, *BSAssetPaths::PropMesh(Spot.Mesh), nullptr, LOAD_NoWarn | LOAD_Quiet);
-	const FReferenceSkeleton& Rest = Model->GetRefSkeleton();
-	int32 Bone = Body->GetBoneIndex(FName(*Spot.Bone));
-	if (Bone == INDEX_NONE)
-	{
-		Bone = Body->GetBoneIndex(FName(*Spot.Bone.Replace(TEXT("mixamorig:"), TEXT("mixamorig_"))));
-	}
-	if (!Arms || Bone == INDEX_NONE)
+	FName Bone;
+	FTransform Joint;
+	const bool bJointed = ABSEnemyBase::FindRestJoint(*Body, Spot.Bone, Bone, Joint);
+	if (!Arms || !bJointed)
 	{
 		UE_LOG(LogBestSlayer, Warning, TEXT("Élites : trophées non posés sur %s (modèle importé : %s, os %s)"), *Enemy->EnemyId.ToString(), Arms ? TEXT("oui") : TEXT("non"), *Spot.Bone);
 		return;
-	}
-	FTransform Joint = Rest.GetRefBonePose()[Bone];
-	for (int32 Up = Rest.GetParentIndex(Bone); Up >= 0; Up = Rest.GetParentIndex(Up))
-	{
-		Joint = Joint * Rest.GetRefBonePose()[Up];
 	}
 	const double BodyScale = Body->GetRelativeScale3D().Z;
 	const FTransform AtRest(FQuat::FindBetweenNormals(FVector(0, 0, 1), Spot.Up()), Spot.InBody(BodyScale), FVector(static_cast<double>(Spot.Size) / FMath::Max(BodyScale, 1.0e-3)));
 
 	UStaticMeshComponent* Trophy = NewObject<UStaticMeshComponent>(GetOwner(), TEXT("EliteTrophy"));
 	Trophy->SetStaticMesh(Arms);
-	Trophy->SetupAttachment(Body, Body->GetBoneName(Bone));
+	Trophy->SetupAttachment(Body, Bone);
 	Trophy->SetRelativeTransform(AtRest.GetRelativeTransform(Joint));
 	Trophy->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Trophy->SetReceivesDecals(false);

@@ -216,13 +216,13 @@ FLinearColor ABSMatchNight::GlowOf(const AActor& Foe)
 	if (const ABSBossBase* Boss = Cast<ABSBossBase>(&Foe))
 	{
 		const FLinearColor* Found = BossColors.Find(Boss->BossId);
-		return Found ? *Found : FLinearColor(1.f, 0.1f, 0.05f);
+		return Found ? *Found : FLinearColor::FromSRGBColor(FColor(224, 51, 31));
 	}
 	const UGameInstance* Game = GetGameInstance();
 	const UBSGameDataSubsystem* Data = Game ? Game->GetSubsystem<UBSGameDataSubsystem>() : nullptr;
 	const ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(&Foe);
 	const FLinearColor* Found = Data && Enemy ? Data->GetData().Feedback.TelegraphColors.Find(Enemy->EnemyId) : nullptr;
-	return Found ? *Found : FLinearColor(1.f, 0.1f, 0.05f);
+	return Found ? *Found : FLinearColor::FromSRGBColor(FColor(224, 51, 31));
 }
 
 void ABSMatchNight::TickLamps(float Dt)

@@ -1,6 +1,8 @@
 """Pose un modèle GLB à un instant d'un clip et l'écrit en triangles colorés pour preview.cpp.
-Usage : pose_dump.py <modele.glb> <clip> <temps s> <sortie.tri>   (cm, pieds à l'origine, regard vers −X)"""
+Usage : pose_dump.py <modele.glb> <clip> <temps s> <sortie.tri> [type]   (cm, pieds à l'origine, regard vers −X)
+type : écrit aussi <sortie.tri>.plaques, ses plaques d'armure (Data/plaques_armure.json) portées par la même pose."""
 import io
+import json
 import os
 import sys
 
@@ -36,10 +38,11 @@ def matrix(t, q, s):
     return m
 
 
-def main(path, clip, t, out):
+def main(path, clip, t, out, kind=""):
     g, b = read_glb(path)
     nodes = g["nodes"]
-    pose = [[n.get("translation", [0, 0, 0]), n.get("rotation", [0, 0, 0, 1]), n.get("scale", [1, 1, 1])] for n in nodes]
+    rest = pose = [[n.get("translation", [0, 0, 0]), n.get("rotation", [0, 0, 0, 1]), n.get("scale", [1, 1, 1])] for n in nodes]
+    pose = [list(p) for p in rest]
     for anim in g.get("animations", []):
         if anim.get("name") != clip:
             continue
@@ -53,9 +56,22 @@ def main(path, clip, t, out):
             pose[ch["target"]["node"]][slot] = v / np.linalg.norm(v) if slot == 1 else v
     parent = {c: i for i, n in enumerate(nodes) for c in n.get("children", [])}
 
-    def world(i):
-        own = np.array(nodes[i]["matrix"], "f8").reshape(4, 4).T if "matrix" in nodes[i] else matrix(*pose[i])
-        return world(parent[i]) @ own if i in parent else own
+    def world(i, held=pose):
+        own = np.array(nodes[i]["matrix"], "f8").reshape(4, 4).T if "matrix" in nodes[i] else matrix(*held[i])
+        return world(parent[i], held) @ own if i in parent else own
+
+    if kind:
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, "../../BestSlayer/Data/plaques_armure.json"), encoding="utf-8") as f:
+            spot = json.load(f)["types"][kind]
+        joint = next(i for i, n in enumerate(nodes) if n.get("name", "").replace("_", ":") == spot["bone"].replace("_", ":"))
+        moved = world(joint) @ np.linalg.inv(world(joint, rest))
+        turn = lambda v: (-v[2], v[0], v[1])   # glTF vers le repère de l'aperçu
+        with open(out + ".plaques", "w", encoding="utf-8") as f:
+            f.write("{}\n".format(spot["size"] * 100))
+            for x, back, up, nx, nback, nup in spot["at"]:
+                at, n = moved @ np.array([x, up, -back, 1]) * 100, moved[:3, :3] @ np.array([nx, nup, -nback])
+                f.write(" ".join("{:.3f}".format(v) for v in (*turn(at), *turn(n / np.linalg.norm(n)))) + "\n")
 
     rows = []
     for i, n in enumerate(nodes):
@@ -92,4 +108,4 @@ def main(path, clip, t, out):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2], float(sys.argv[3]), sys.argv[4])
+    main(sys.argv[1], sys.argv[2], float(sys.argv[3]), *sys.argv[4:6])

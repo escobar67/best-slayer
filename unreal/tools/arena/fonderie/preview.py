@@ -925,24 +925,31 @@ def horde(sc, grains, co, a):
     if foule.rim("fonderie"):   # le contour remplace l'appoint fixe (BSArenaStage::SpawnCharacterFill)
         for o in [o for o in bpy.data.objects if o.name.startswith("Personnages")]:
             bpy.data.objects.remove(o)
-    for name in a.vues or foule.VIEWS:
-        eye, fwd, right = camera(*foule.VIEWS[name], foule.PITCH)
+    for name in a.vues or foule.MAIN:
+        eye, fwd, right = camera(*foule.spot(name), foule.PITCH)
         co.location, co.rotation_mode, co.rotation_quaternion = eye, "QUATERNION", fwd.to_track_quat("-Z", "Y")
         crowd.show(name)
         foule.follow_lights(crowd, fwd, foule.rim("fonderie"), lambda c: rgb(c))
         place_grains(sc, grains, eye, fwd, right)
         exr, png = os.path.join(tempfile.mkdtemp(), "v.exr"), os.path.join(a.dossier, "foule_fonderie_{}.png".format(name))
-        sc.render.filepath = exr
+        sc.render.filepath, c = exr, sc.cycles
+
+        def numbers():
+            full = c.samples, c.use_denoising, c.max_bounces
+            c.samples, c.use_denoising, c.max_bounces = 1, False, 0
+            bpy.ops.render.render(write_still=True)
+            c.samples, c.use_denoising, c.max_bounces = full
+            return next(np.array(v.pixels) for p in OpenEXR.File(exr).parts for k, v in p.channels.items() if "Index" in k and "aterial" not in k)
+        index, boss_seen = crowd.seen(numbers)
         bpy.ops.render.render(write_still=True)
         develop(exr, png, eye, fwd, right)
         ch = {k: v.pixels for p in OpenEXR.File(exr).parts for k, v in p.channels.items()}
-        index = next(v for k, v in ch.items() if "Index" in k and "aterial" not in k)
         own = sum(next(v for k, v in ch.items() if w in k)[..., :3] for w in ("Diffuse Color", "Glossy Color"))
-        m = foule.measure(np.asarray(Image.open(png).convert("RGB"), "f") / 255, index, own, crowd.who)
+        m = foule.measure(np.asarray(Image.open(png).convert("RGB"), "f") / 255, index, own, crowd.who, crowd.ranks, boss_seen, crowd.ghost)
         foule.record(os.path.join(a.dossier, "mesures.json"), "fonderie_" + name, m)
         if a.fond:
             at = np.dstack([next(v for k, v in ch.items() if k.endswith("Position." + c)) for c in "XYZ"])
-            foule.backdrop(a.fond, crowd, np.asarray(Image.open(png).convert("RGB"), "f") / 255, at, index, eye, fwd, *foule.VIEWS[name])
+            foule.backdrop(a.fond, crowd, np.asarray(Image.open(png).convert("RGB"), "f") / 255, at, index, eye, fwd, *foule.spot(name))
         print(foule.tell("fonderie " + name, m), flush=True)
 
 

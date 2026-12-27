@@ -27,7 +27,7 @@ namespace
 	const FName CtmGutters(TEXT("gutters"));
 
 	/** Repli si furnace.molten_color manque : orange du feu (code couleur du jeu). */
-	const FLinearColor FireOrangeFallback(1.f, 0.54f, 0.12f, 1.f);
+	const FLinearColor FireOrangeFallback = FLinearColor::FromSRGBColor(FColor(255, 138, 31));
 
 	float CtmM(float Meters) { return BSUnits::Meters(Meters); }
 	FVector CtmFlat(const FVector& V) { return FVector(V.X, V.Y, 0.f); }

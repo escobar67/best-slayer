@@ -1,12 +1,20 @@
 {
 	"_doc": "Lumière des personnages seuls (canal d'éclairage 1, sans ombre), qui suit la caméra : le décor garde sa nuit et chaque ennemi s'en détache, où que regarde le joueur (audit V8). lux = contour qui vient de derrière les corps ; second = part du contour de l'autre côté ; side_deg = écart à l'axe de la caméra ; pitch_deg = hauteur ; reflet = part du contour qui brille sur le métal (à 1, une armure devient du chrome) ; sombres > types : corps noirs qui reçoivent en plus sombres_lux de face, dont une part `reflet` brille sur le métal : ils se lisent aussi bien que les os clairs, sans que ceux-ci blanchissent ; front_lux, front_side_deg, front_pitch_deg = visage du corps, éclairé de trois quarts côté caméra. Une arène absente garde l'ancien appoint fixe (presentation.json > character_fill). Mesures : unreal/tools/arena/foule.",
-	"reflet": 0.27,
-	"sombres": {"types": ["faucheur", "volant", "soigneur", "arpenteur", "bourdon", "glaneur", "fissureur"], "reflet": 0.6},
+	"reflet": 0.2,
+	"sombres": {"types": ["faucheur", "volant", "soigneur", "arpenteur", "bourdon", "glaneur", "fissureur"], "reflet": 0.25},
 	"arenes": {
-		"fonderie": {"lux": 8.7, "second": 0.45, "color": "#B9D2F2", "side_deg": 42, "pitch_deg": 34, "front_lux": 3.4, "sombres_lux": 7, "front_side_deg": 38, "front_pitch_deg": 30, "front_color": "#D8DCE6"},
-		"cour": {"lux": 10, "second": 0.45, "color": "#B4C6F0", "side_deg": 42, "pitch_deg": 34, "front_lux": 5.5, "sombres_lux": 7.5, "front_side_deg": 38, "front_pitch_deg": 30, "front_color": "#EADFCF"},
-		"cour_jour": {"lux": 8.8, "second": 0.45, "color": "#FFF1DC", "side_deg": 45, "pitch_deg": 50, "front_lux": 3.8, "sombres_lux": 18.5, "front_side_deg": 38, "front_pitch_deg": 30, "front_color": "#F2EEE6"},
-		"radome": {"lux": 9.2, "second": 0.45, "color": "#A9CCFF", "side_deg": 42, "pitch_deg": 30, "front_lux": 4.4, "sombres_lux": 18, "front_side_deg": 38, "front_pitch_deg": 30, "front_color": "#F3E2D0"},
+		"fonderie": {"lux": 8.9, "second": 0.45, "color": "#B9D2F2", "side_deg": 42, "pitch_deg": 34, "front_lux": 3.4, "sombres_lux": 7, "front_side_deg": 38, "front_pitch_deg": 30, "front_color": "#D8DCE6"},
+		"cour": {"lux": 17.5, "second": 0.45, "color": "#B4C6F0", "side_deg": 42, "pitch_deg": 34, "front_lux": 5.5, "sombres_lux": 7.5, "front_side_deg": 38, "front_pitch_deg": 30, "front_color": "#EADFCF"},
+		"cour_jour": {"lux": 7.0, "second": 0.45, "color": "#FFF1DC", "side_deg": 45, "pitch_deg": 50, "front_lux": 3.8, "sombres_lux": 13, "front_side_deg": 38, "front_pitch_deg": 30, "front_color": "#F2EEE6"},
+		"radome": {"lux": 7.8, "second": 0.45, "color": "#A9CCFF", "side_deg": 42, "pitch_deg": 30, "front_lux": 3.6, "sombres_lux": 14, "front_side_deg": 38, "front_pitch_deg": 30, "front_color": "#F3E2D0"},
 		"astres_morts": {"lux": 10, "second": 0.45, "color": "#B4C6F0", "side_deg": 42, "pitch_deg": 34, "front_lux": 5.5, "sombres_lux": 7.5, "front_side_deg": 38, "front_pitch_deg": 30, "front_color": "#EADFCF"}
+	},
+	"rangs": {
+		"_doc": "Trois rangs de lumière dans la foule (Presentation/BSCrowdRank ; matière : setup_materials.py > RANG, à relancer après un changement d'« image »). Rang -1 : il prépare un coup, un cran au-dessus de la pleine lumière ; elite : un Élite qui attend, entre 0 et -1 (contre le boss, il recule à proche) ; proche : un voisin qui attend ; 1 : fond de foule ; efface : celui qui touche à l'écran un ennemi prêt à frapper, un Élite ou le boss. assez : effectif où la foule commence à se ranger, puis l'est tout à fait. taille_* : demi-hauteur à l'écran (tangente), qui dit la distance et la stature. ecart : ce qui sépare au plus deux voisins de même taille. monte_s, baisse_s : temps d'un cran ; tient_s : lumière gardée après le coup. voile : un Élite, ou un ennemi d'au moins grand_m, qui cache plus que `part` d'un boss pendant attente_s s'efface de `force` ; jamais s'il attaque, s'il a été frappé depuis moins de frappe_s ou s'il est à moins de pres_m du héros. image : gains de la couleur et du liseré, part de gris, matité et lueurs du fond ; foule_gain, foule_lisere : clarté et bord de tous les ennemis dans une foule pleine, rien dans un duel (jusqu'à 12, attaque comprise) ; boss_gain : clarté du boss dans une foule pleine ; clair_menage, fond_clair : une matière déjà claire monte moins et recule davantage ; attaque_lueur, attaque_mat : les lueurs de celui qui attaque, et sa matité (sans elle, un attaquant brille comme du chrome).",
+		"assez": [12, 38],
+		"proche": 0.3, "ecart": 0.8, "elite": 0.6, "taille_proche": 0.13, "taille_fond": 0.05, "efface": 0.9,
+		"monte_s": 0.12, "baisse_s": 0.7, "tient_s": 0.5,
+		"voile": {"part": 0.12, "grand_m": 1.9, "pres_m": 4, "frappe_s": 1.0, "attente_s": 0.8, "force": 0.7, "pose_s": 0.5, "retour_s": 0.12},
+		"image": {"foule_gain": 2.78, "foule_lisere": 3.1, "boss_gain": 5.6, "clair_menage": 10, "attaque_gain": 1.67, "attaque_lueur": 4, "attaque_mat": 0.55, "attaque_lisere": 1.3, "fond_lisere": 0.5, "fond_gain": 0.7, "fond_clair": 1.5, "fond_gris": 0.22, "fond_mat": 0.25, "fond_lueur": 0.45}
 	}
 }
