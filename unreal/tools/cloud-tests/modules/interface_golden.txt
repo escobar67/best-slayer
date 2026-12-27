@@ -24,6 +24,8 @@ Private/Arena/BSFonderieKit.cpp
 Private/Core/BSSaveJson.cpp
 Private/Core/BSSettingsModel.cpp
 Private/PvP/BSPvpHud.cpp
+Private/PvP/BSPvpItems.cpp
+Private/PvP/BSPvpAuras.cpp
 Private/PvP/BSPvpVitals.cpp
 Private/PvP/BSPvpEnd.cpp
 Private/PvP/BSPvpLobby.cpp
@@ -40,6 +42,16 @@ Private/UI/Hud/BSRunHudStats.cpp
 Private/UI/Hud/BSRunOfferBoard.cpp
 Private/UI/Menus/BSMenuCatalog.cpp
 Private/UI/Menus/BSMenuDraw.cpp
+Private/UI/BSComfort.cpp
+Private/UI/Hud/BSRunHudFocus.cpp
+Private/UI/Hud/BSRunHudBoard.cpp
+Private/UI/Hud/BSRunHudGauges.cpp
+Private/UI/Hud/BSRunHudBoss.cpp
+Private/UI/Hud/BSFoeBars.cpp
+Private/UI/Hud/BSRunHudCaptions.cpp
+Private/UI/Hud/BSLockMark.cpp
+Private/UI/Menus/BSKeyGlyph.cpp
+Private/UI/Menus/BSTextFit.cpp
 Private/UI/Menus/BSMenuPage.cpp
 Private/UI/Menus/BSMenuPause.cpp
 Private/UI/Menus/BSMenuSeed.cpp
@@ -63,6 +75,8 @@ Private/Waves/BSWaveTables.cpp
 Private/Waves/BSWaveCompose.cpp
 Private/Waves/BSWaveSchedule.cpp
 Private/Waves/BSWavePlacer.cpp
+Private/Progression/BSLootOffer.cpp
+Private/Progression/BSPvpCards.cpp
 Private/Progression/BSItemCatalog.cpp
 Private/Progression/BSWallet.cpp
 Private/Items/BSItemStatMap.cpp
@@ -73,17 +87,28 @@ Private/Items/BSEnchantments.cpp
 Private/Items/BSHeroInventory.cpp
 Private/Items/BSWeaponForge.cpp
 Private/Items/BSItemEffects.cpp
+Private/Items/BSItemGesture.cpp
 Private/Items/BSItemsData.cpp
 Private/Hub/BSForgeSheetModel.cpp
 Private/Hub/BSForgeSession.cpp
 Private/PvP/BSPvpForgeRules.cpp
 Private/PvP/BSPvpForgeSeat.cpp
 Private/PvP/BSPvpForgeBand.cpp
+Private/Core/BSContentHash.cpp
+Private/Core/BSCoreMenuBridge.cpp
+Private/Core/BSHearth.cpp
+Private/Core/BSMetaModel.cpp
+Private/Core/BSProfileStore.cpp
 Private/Core/BSSaveDisk.cpp
 Private/Core/BSSettingsStore.cpp
 Private/UI/Menus/BSMenuAddress.cpp
+Private/Net/BSNetCode.cpp
+Private/Net/BSNetHandshake.cpp
+Private/Net/BSNetWire.cpp
+Private/UI/Menus/BSMenuBench.cpp
 Private/UI/Menus/BSMenuEnd.cpp
 Private/UI/Menus/BSMenuHeroStage.cpp
+Private/UI/Menus/BSMenuHearth.cpp
 Private/UI/Menus/BSMenuHome.cpp
 Private/UI/Menus/BSMenuHub.cpp
 Private/UI/Menus/BSMenuHubLayout.cpp
@@ -92,10 +117,8 @@ Private/UI/Menus/BSMenuLoading.cpp
 Private/UI/Menus/BSMenuOnline.cpp
 Private/UI/Menus/BSMenuOptions.cpp
 Private/UI/Menus/BSMenuTravel.cpp
-Private/Core/BSMetaModel.cpp
-Private/Core/BSProfileStore.cpp
 Private/Core/BSSaveNotice.cpp
-Private/Core/BSContentHash.cpp
 Private/Core/BSRunSave.cpp
-Private/Core/BSCoreMenuBridge.cpp
+# Références : Private/Tests/Golden/BSInterfaceGolden.h, régénéré par
+#   cat pvp.txt menus.txt core.txt | grep -v "^#" | grep -v /Tests/ | grep -v "^$" | awk '!s[$0]++'
 Private/Tests/Golden/BSInterfaceGoldenTest.cpp

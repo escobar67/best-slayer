@@ -799,3 +799,6 @@ Rien ici n'a été vu en jeu : mesures, calculs et aperçus du cloud seulement. 
 - **Q-89. Turquoise au seul Fantassin, violet à la seule Faille.** Liens d'Élites en laiton, aura de Brèche en ivoire. Le Pétard est orange, le Faucheur vraiment rouge. Un contrôle refuse une couleur d'écran servie comme linéaire : `check_couleurs.py`.
 - **Q-90. Tank, Tireur et Pétard resculptés en Blender**, mêmes os, mêmes clips, même silhouette. Aucun service payant. `tools/blender/enemy_trio.py`.
 - **Q-91. Cour des Astres Morts : un vrai après-midi le jour, et au sud le registre des astres**, un mur de lampes mortes dont une seule brûle encore. Radôme : ombres bleues, pour que le feu ressorte.
+- **Q-92. Deux zones qui se croisent : la première à tomber garde le terrain commun.** L'autre garde au moins 70 % de sa force ailleurs. À moins de 0,08 s d'écart, aucune ne s'efface. `BSBrokenGround.cpp`.
+- **Q-93. Le bord d'un danger est cassé, inégal, avec des dents de pierre au pied des corps.** Un cercle régulier trahissait le calcul. La surface qui blesse reste toute couverte.
+- **Q-94. L'ultime du Fantassin a deux temps** : une grande lame suit l'épée, puis la pierre éclate au retour au sol. Moins de lances, plus grosses.
