@@ -1029,7 +1029,7 @@ void ABSVfxWorld::OnFantassinKit(const FBSFantassinEventData& Event)
 		{
 			// Lignes de vue : au départ d'un ultime seulement, jamais à chaque image
 			const TGuardValue<FBSVfxSight> Seen(Sim.Sight, ABSAaaWorld::SightLines(this));
-			BSVfxRecipes::FantassinStormRelease(Sim, Config, HeroFeet(), FloorUnder(HeroFeet()), Event.Count);
+			BSVfxRecipes::FantassinStormRelease(Sim, Config, HeroFeet(), FloorUnder(HeroFeet()), HeroFacing(), Event.Count);
 		}
 		break;
 	default:

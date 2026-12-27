@@ -1,4 +1,5 @@
 #include "Vfx/BSVfxRecipes.h"
+#include "Vfx/BSBrokenGround.h"
 
 namespace BSVfxRecipesDetail
 {
@@ -356,6 +357,9 @@ namespace BSVfxRecipesDetail
 		}
 	}
 
+	/** De l'éclat des lames au retour au sol, dans le geste de la Tempête (gestes.json : lames à 0,30 s, sol à 0,46 s). */
+	constexpr float StormLandS = 0.16f;
+
 	/** Tempête dévorante : les lames géantes partent dans l'axe des vraies, et deux mâchoires de tôle se dressent au bout de leur course. */
 	void FantassinJaws(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Floor, int32 Count)
 	{
@@ -365,19 +369,23 @@ namespace BSVfxRecipesDetail
 		for (int32 I = 0; I < N; ++I)
 		{
 			const FVector D = Yaw(FVector(1, 0, 0), 360.f * static_cast<float>(I) / static_cast<float>(N));
-			FBSVfxSpear Giant;
-			Giant.Ramp = Cfg.FantassinRamp;
-			Giant.From = Floor + UpZ * static_cast<double>(FMath::Lerp(95.f, 170.f, Hash(I, 311))) + D * 190.0;
-			Giant.Dir = (D + UpZ * static_cast<double>(FMath::Lerp(0.02f, 0.14f, Hash(I, 312)))).GetSafeNormal();
-			Giant.LengthCm = Reach * 0.85f;
-			Giant.WidthCm = 44.f * Power; // longue et fine : une lame, pas un nuage
-			Giant.Life = 0.36f;
-			Giant.Sweep = 0.5f;
-			Giant.Energy = 0.85f;
-			Giant.DelayS = 0.012f * static_cast<float>(I % 3);
-			Giant.NearCm = 620.f;
-			Unveil(Sim, Giant);
-			Sim.Add(Giant);
+			// Une lame sur deux seulement : la grande lame du coup doit rester seule à l'image
+			if (I % 2 == 0)
+			{
+				FBSVfxSpear Giant;
+				Giant.Ramp = Cfg.FantassinRamp;
+				Giant.From = Floor + UpZ * static_cast<double>(FMath::Lerp(95.f, 170.f, Hash(I, 311))) + D * 190.0;
+				Giant.Dir = (D + UpZ * static_cast<double>(FMath::Lerp(0.02f, 0.14f, Hash(I, 312)))).GetSafeNormal();
+				Giant.LengthCm = Reach * 0.85f;
+				Giant.WidthCm = 44.f * Power; // longue et fine : une lame, pas un nuage
+				Giant.Life = 0.36f;
+				Giant.Sweep = 0.5f;
+				Giant.Energy = 0.85f;
+				Giant.DelayS = 0.012f * static_cast<float>(I % 3);
+				Giant.NearCm = 620.f;
+				Unveil(Sim, Giant);
+				Sim.Add(Giant);
+			}
 			// Trois crocs de tôle par lame, inégaux, penchés vers le centre : la tempête mord ce qu'elle encercle
 			for (int32 K = 0; K < 3; ++K)
 			{
@@ -391,7 +399,7 @@ namespace BSVfxRecipesDetail
 				Fang.Rise = 0.07f;
 				Fang.Hold = 0.16f + 0.08f * Hash(Pick, 317);
 				Fang.Fall = 0.24f;
-				Fang.DelayS = 0.16f + 0.05f * Hash(Pick, 318);
+				Fang.DelayS = StormLandS + 0.05f * Hash(Pick, 318);
 				Fang.bSolid = true;
 				Fang.Color = Mix(Cfg.Metal, FLinearColor(0.02f, 0.021f, 0.024f), 0.45f + 0.3f * Hash(Pick, 319));
 				Fang.Seed = 330 + Pick;
@@ -1849,70 +1857,52 @@ namespace BSVfxRecipes
 		}
 	}
 
-	void FantassinStormRelease(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Floor, int32 Count)
+	void FantassinStormRelease(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Floor, const FVector& Facing, int32 Count)
 	{
 		const FBSVfxSheet& S = Cfg.Fantassin;
 		const FBSVfxRamp& R = Cfg.FantassinRamp;
 		const FVector Chest = Feet + UpZ * 110.0;
 		const float Star = S.N(TEXT("ultimate.star_radius")) * CmPerM;
 		Sim.FloorZ = static_cast<float>(Floor.Z); // le héros est en l'air : la pierre, elle, reste au sol
-		// Une lance dans l'axe de quelques lames : la Tempête a du corps en hauteur, pas seulement au sol
-		const int32 Lances = FMath::Max(FMath::Min(Count, S.I(TEXT("ultimate.lances_max"))) / 2, 1);
-		for (int32 I = 0; I < Lances; ++I)
+		// Premier temps, 0 à 0,1 s : une seule grande lame suit l'épée, de sa droite à sa gauche en passant devant (gestes.json > quaternius__ultimate)
+		FBSVfxBlade Great;
+		Great.Ramp = R;
+		Great.Center = Feet + UpZ * 92.0;
+		Great.Dir = Yaw(Facing, 8.f);
+		Great.R0 = 270.f; // le vide autour du corps : le héros reste lisible au milieu
+		Great.R1 = S.N(TEXT("ultimate.shock_radius")) * CmPerM * 0.62f;
+		Great.HalfDeg = 104.f; // ouvert derrière lui, côté œil : jamais un anneau
+		Great.WidthCm = 165.f;
+		Great.ThickCm = 42.f; // large et mince : un tranchant, pas un tube de lumière
+		Great.Side = -1.f;
+		Great.TiltDeg = 11.f;
+		Great.Life = 0.34f;
+		Great.Sweep = 0.3f;
+		Great.Energy = 1.f;
+		Great.NearCm = 330.f;
+		Sim.Add(Great);
+		// Second temps, à l'instant où il retombe : la pierre éclate. Esquilles basses près de lui, dalles arrachées plus loin
+		for (int32 I = 0; I < 32; ++I)
 		{
-			const FVector D = Yaw(FVector(1, 0, 0), 360.f * static_cast<float>(FMath::RoundToInt(static_cast<float>(I * Count) / static_cast<float>(Lances))) / static_cast<float>(FMath::Max(Count, 1)));
-			FBSVfxSpear Lance;
-			Lance.Ramp = R;
-			Lance.From = Feet + UpZ * 100.0 + D * 150.0;
-			Lance.Dir = D;
-			Lance.LengthCm = S.N(TEXT("ultimate.lance_length")) * CmPerM;
-			Lance.WidthCm = 20.f;
-			Lance.Life = 0.36f;
-			Lance.Energy = 1.f;
-			Lance.Sweep = 0.22f;
-			Lance.NearCm = 560.f;
-			Unveil(Sim, Lance);
-			Sim.Add(Lance);
-		}
-		// Le souffle : lames d'air courtes et inégales qui s'écartent à trois hauteurs, jamais un anneau
-		for (int32 I = 0; I < 1; ++I)
-		{
-			FBSVfxBlade B;
-			B.Ramp = R;
-			B.Center = Feet + UpZ * (78.0 + 42.0 * static_cast<double>(I));
-			B.Dir = Yaw(FVector(1, 0, 0), 120.f * static_cast<float>(I) + 25.f);
-			B.R0 = 170.f; // le vide autour du corps : le héros reste lisible au milieu
-			B.R1 = S.N(TEXT("ultimate.shock_radius")) * CmPerM * (0.62f + 0.14f * static_cast<float>(I));
-			B.HalfDeg = 34.f - 5.f * static_cast<float>(I);
-			B.WidthCm = 24.f;
-			B.ThickCm = 9.f;
-			B.Side = 0.f;
-			B.TiltDeg = 22.f - 21.f * static_cast<float>(I);
-			B.Life = 0.38f;
-			B.Energy = 0.34f;
-			B.DelayS = 0.03f * static_cast<float>(I);
-			B.NearCm = 420.f; // le souffle passe la caméra sans blanchir l'image
-			Sim.Add(B);
-		}
-		// La pierre se fend sous lui : esquilles minces, nombreuses et basses ; de gros blocs au premier plan faisaient jouet
-		for (int32 I = 0; I < 18; ++I)
-		{
-			const FVector D = Yaw(FVector(1, 0, 0), 20.f * (static_cast<float>(I) + 0.7f * Hash(I, 81)));
+			const FVector D = Yaw(FVector(1, 0, 0), 11.25f * (static_cast<float>(I) + 1.4f * Hash(I, 81)));
+			const bool bBig = I % 2 == 0;
 			FBSVfxSpike P;
-			P.Base = Floor + D * (Star * FMath::Lerp(0.3f, 0.9f, Hash(I, 82)));
+			P.Base = Floor + D * static_cast<double>(bBig ? FMath::Lerp(420.f, 620.f, Hash(I, 82)) : Star * FMath::Lerp(0.3f, 0.9f, Hash(I, 82)));
 			P.Dir = (D * static_cast<double>(FMath::Lerp(0.7f, 1.3f, Hash(I, 84))) + UpZ).GetSafeNormal();
-			P.HeightCm = FMath::Lerp(12.f, 30.f, Hash(I, 83) * Hash(I, 83));
+			P.HeightCm = bBig ? FMath::Lerp(45.f, 95.f, Hash(I, 83)) : FMath::Lerp(12.f, 30.f, Hash(I, 83) * Hash(I, 83));
 			P.WidthCm = P.HeightCm * FMath::Lerp(0.4f, 0.75f, Hash(I, 85));
 			P.Rise = 0.05f;
 			P.Hold = 0.3f;
 			P.Fall = 0.4f;
+			P.DelayS = StormLandS + 0.02f * Hash(I, 86);
 			P.bSolid = true;
-			P.Color = Cfg.Stone;
+			P.Color = Mix(BSBrokenGround::Stone().Stone, Cfg.Stone, 0.15f + 0.3f * Hash(I, 87)); // la pierre du lieu, pas celle d'ailleurs
 			P.Seed = 360 + I;
+			Sim.Fit(P);
 			Sim.Add(P);
 		}
-		Sim.Burst(Cfg.Bursts.Smoke, Emit(S.N(TEXT("ultimate.dust")) * 0.4f, 1.3f, 0.9f, 0.9f, 0.9f, S.N(TEXT("ultimate.dust_radius")) * CmPerM), Floor + UpZ * 15.0, UpZ, S.Color(TEXT("dust.tint")));
-		Sim.Burst(Cfg.Bursts.Debris, Emit(S.N(TEXT("ultimate.debris")) * 1.6f, 1.f, 0.45f, 1.f, 1.f, Star * 0.4f), Floor + UpZ * 10.0, UpZ, Cfg.Stone);
+		Sim.Burst(Cfg.Bursts.Smoke, Emit(S.N(TEXT("ultimate.dust")) * 0.6f, 1.3f, 0.9f, 0.9f, 0.9f, S.N(TEXT("ultimate.dust_radius")) * CmPerM, StormLandS), Floor + UpZ * 15.0, UpZ, S.Color(TEXT("dust.tint")));
+		Sim.Burst(Cfg.Bursts.Debris, Emit(S.N(TEXT("ultimate.debris")) * 2.2f, 1.35f, 0.6f, 1.f, 1.f, Star, StormLandS), Floor + UpZ * 10.0, UpZ, Cfg.Stone);
 		// Les étincelles partent avec les lames, vers le dehors : en gerbe serrée, elles blanchissaient la tête du héros
 		for (int32 I = 0; I < 6; ++I)
 		{

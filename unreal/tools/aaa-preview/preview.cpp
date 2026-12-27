@@ -980,7 +980,7 @@ int main(int Argc, char** Argv)
 			S.Zones.push_back(Zone(0, Hot, 240, 240, 0, Red, .62f + T * .4f, 0, 37));
 			S.Sim.SetDangers([Hot](const FVector& P) { return std::max((float)(P - Hot).Size() - 240.f, 0.f); });
 			if (T < .3f) { BSVfxRecipes::FantassinStormGather(S.Sim, C, Hero, 8, T / .3f); }
-			else if (T < .3f + Dt) { BSVfxRecipes::FantassinStormRelease(S.Sim, C, Hero + Up * 50, Hero, 8); }
+			else if (T < .3f + Dt) { BSVfxRecipes::FantassinStormRelease(S.Sim, C, Hero + Up * 50, Hero, Way, 8); }
 			if (T >= .3f) { for (int I = 0; I < 8; ++I) { const FVector D = BSVfxMath::Yaw(Way, 45.f * I);
 				BSVfxRecipes::FantassinBladeCross(S.Sim, C, Hero + Up * 110 + D * (80 + (T - .3f) * 1500), BSVfxRecipes::FantassinBladeAxis(C, D), BSVfxRecipes::FantassinBladeSpin(I, T), 1.f, .4f); } } },
 			FVector(-560, 60, 330), FVector(250, 0, 90), 51.f},

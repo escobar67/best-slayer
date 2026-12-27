@@ -187,7 +187,7 @@ BS_TEST(FBSVfxRankUltimateTest, "BestSlayer.Vfx.Etages.UltimesTroisFoisPlusGrand
 		/ Span(Played(C, [](FBSVfxSim& S, const FBSVfxConfig& K) { BSVfxRecipes::DemainKick(S, K, Origin, Ahead, 0, false); }));
 	const float Severe = Span(Played(C, [](FBSVfxSim& S, const FBSVfxConfig& K) { BSVfxRecipes::SevereWave(S, K, Origin, Ahead, 1050.f, 33.f, .34f, false); }))
 		/ Span(Played(C, [](FBSVfxSim& S, const FBSVfxConfig& K) { BSVfxRecipes::SevereHit(S, K, Origin, Ahead, false); }));
-	const float Fantassin = Span(Played(C, [](FBSVfxSim& S, const FBSVfxConfig& K) { BSVfxRecipes::FantassinStormRelease(S, K, Origin, Origin, 8); }))
+	const float Fantassin = Span(Played(C, [](FBSVfxSim& S, const FBSVfxConfig& K) { BSVfxRecipes::FantassinStormRelease(S, K, Origin, Origin, Ahead, 8); }))
 		/ Span(Played(C, [](FBSVfxSim& S, const FBSVfxConfig& K) { BSVfxRecipes::FantassinReturnSlash(S, K, FVector(0, 0, 115), Ahead, 240.f, 60.f, 1.f, 20.f); }));
 	const float Breche = Span(Played(C, [](FBSVfxSim& S, const FBSVfxConfig& K) { BSVfxRecipes::BrecheDisc(S, K, Origin, Ahead, 830.f, .48f, 1.f); BSVfxRecipes::BrecheCitadelWalls(S, K, Origin, Ahead, 830.f, .48f); }))
 		/ Span(Played(C, [](FBSVfxSim& S, const FBSVfxConfig& K) { BSVfxRecipes::BrecheSwing(S, K, Origin, Ahead, 0); }));
@@ -250,7 +250,7 @@ BS_TEST(FBSVfxRankSightTest, "BestSlayer.Vfx.Etages.UltimeNeCacheNiEnnemiNiDange
 	BS_TRUE("La citadelle garde des tours hautes là où rien n'est caché", Tall >= 5);
 	const FBSVfxSim Needles = Under(Sight, [](FBSVfxSim& S, const FBSVfxConfig& K) { BSVfxRecipes::DemainUltimate(S, K, Origin, 0.f); });
 	const FBSVfxSim Crown = Under(Sight, [](FBSVfxSim& S, const FBSVfxConfig& K) { BSVfxRecipes::SevereWave(S, K, Origin, Ahead, 1050.f, 33.f, .34f, false); });
-	const FBSVfxSim Jaws = Under(Sight, [](FBSVfxSim& S, const FBSVfxConfig& K) { BSVfxRecipes::FantassinStormRelease(S, K, Origin, Origin, 8); });
+	const FBSVfxSim Jaws = Under(Sight, [](FBSVfxSim& S, const FBSVfxConfig& K) { BSVfxRecipes::FantassinStormRelease(S, K, Origin, Origin, Ahead, 8); });
 	BS_EQ("Demain-9", Hidden(Needles), 0);
 	BS_EQ("Sévère", Hidden(Crown), 0);
 	BS_EQ("Fantassin", Hidden(Jaws), 0);
@@ -280,7 +280,7 @@ BS_TEST(FBSVfxRankStormTest, "BestSlayer.Vfx.Etages.TempeteLaisseVoirEnnemisEtHe
 		FBSVfxSim Sim;
 		Sim.Budget = C.Budget;
 		Sim.Sight = Seen;
-		BSVfxRecipes::FantassinStormRelease(Sim, C, FVector(0, 0, 50), Origin, 8);
+		BSVfxRecipes::FantassinStormRelease(Sim, C, FVector(0, 0, 50), Origin, Ahead, 8);
 		return Sim;
 	};
 	const auto End = [](const FBSVfxSpear& L) { return L.From + L.Dir * static_cast<double>(L.LengthCm); };
@@ -304,6 +304,13 @@ BS_TEST(FBSVfxRankStormTest, "BestSlayer.Vfx.Etages.TempeteLaisseVoirEnnemisEtHe
 		BS_FALSE("Aucune lame ne passe devant la tête du héros", Head.Veils(Shy.From, End(Shy), 0.f));
 	}
 	BS_TRUE("Plusieurs lames s'effacent devant la foule", Before >= 2);
+	// Le temps fort : une seule grande lame, dans le sens de l'épée (droite vers gauche), puis la pierre quand il retombe
+	BS_EQ("Une grande lame, pas une gerbe", Crowd.GetBlades().Num(), 1);
+	const FBSVfxBlade& Great = Crowd.GetBlades()[0];
+	BS_TRUE("De sa droite à sa gauche", Great.Side < 0.f && FVector::DotProduct(Great.Dir, Ahead) > 0.95);
+	BS_TRUE("Passée quand l'épée a fini sa fauche (0,1 s)", Great.DelayS + Great.Life * Great.Sweep < 0.12f);
+	BS_TRUE("Jamais un anneau", Great.HalfDeg < 115.f);
+	for (const FBSVfxSpike& Chip : Crowd.GetSpikes()) { BS_TRUE("La pierre attend le retour au sol", Chip.DelayS >= 0.15f && Chip.DelayS < 0.25f); }
 	// La pierre du premier plan : des esquilles, pas des blocs
 	for (const FBSVfxSpike& Chip : Crowd.GetSpikes())
 	{
