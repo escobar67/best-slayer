@@ -171,21 +171,23 @@ s = saturate(lerp(float3(m, m, m), s, Sat));
 return lerp(s / 12.92, pow((s + 0.055) / 1.055, 2.4), step(0.04045, s));
 """
 # Un tissu rouge garde son rouge quand la désaturation des ennemis grise le reste : le Faucheur à 0,38 devenait rose et chrome.
-# Sat : couleur désaturée ; Raw : texture d'origine ; Amount : enemies.json > look > rouge_franc (0 = aucun effet).
+# Sat : couleur désaturée ; Raw : texture d'origine ; Amount : enemies.json > look > rouge_franc (0 = aucun effet), ou rouge_eteint en
+# négatif : ce tissu passe au brun, pour que le rouge reste celui du danger et du Faucheur.
 ROUGE_FRANC = r"""
-float red = saturate((Raw.r / (max(Raw.g, Raw.b) + 0.002) - 1.35) * 1.6) * Amount;
-return lerp(Sat, Raw.r * float3(0.8, 0.02, 0.014), red);
+float red = saturate((Raw.r / (max(Raw.g, Raw.b) + 0.002) - 1.35) * 1.6);
+return lerp(Sat, Raw.r * (Amount < 0.0 ? float3(0.34, 0.2, 0.11) : float3(0.8, 0.02, 0.014)), red * abs(Amount));
 """
 # Rang de lumière d'un corps dans la foule (FBSCrowdRank ; contour_personnages.json > rangs > image). Rank > 0 : recul ;
 # Rank < 0 : il prépare un coup (-1), ou c'est un Élite. Les héros n'en reçoivent pas ; un boss s'éclaire par son réglage Brightness.
 # clair_menage, fond_clair : une matière déjà claire monte moins, et recule davantage ; ni crème devant, ni phare au fond.
+# Rest : enemies.json > look > repos, clarté propre à un type tant qu'il attend (les grandes ailes du Volant).
 # Lift : clarté donnée à toute la foule quand les rangs s'écartent, pour que le fond recule sans que le premier rang s'éteigne.
 RANG = r"""
 float back = saturate(Rank);
 float lum = dot(Base, float3(0.2126, 0.7152, 0.0722));
 float up = (1.0 + saturate(-Rank) * (%(attaque_gain).4f - 1.0)) * (1.0 + Lift * (%(foule_gain).4f - 1.0));
 up = 1.0 + (up - 1.0) / (1.0 + lum * %(clair_menage).4f);
-float down = (1.0 + back * (%(fond_gain).4f - 1.0)) / (1.0 + back * lum * %(fond_clair).4f);
+float down = (1.0 + back * (%(fond_gain).4f - 1.0)) / (1.0 + back * lum * %(fond_clair).4f) * lerp(1.0, Rest, saturate(3.0 * Rank));
 return lerp(Base, lum.xxx, back * %(fond_gris).4f) * (up * down);
 """
 RANG_MATTE = "return lerp(Rough, 1.0, saturate(Rank) * %(fond_mat).4f + saturate(-Rank) * %(attaque_mat).4f);"
@@ -267,7 +269,7 @@ def _rank(mat, base, rough):
         look = json.load(f)["rangs"]["image"]
     rank = _per_body(mat, "CrowdRank", 0, -200, -700)
     lift = _per_body(mat, "CrowdLift", 2, -200, -800)
-    color = _custom(mat, "Rang de lumiere", RANG % look, [("Base", base), ("Rank", rank), ("Lift", lift)], unreal.CustomMaterialOutputType.CMOT_FLOAT3, 0, -500)
+    color = _custom(mat, "Rang de lumiere", RANG % look, [("Base", base), ("Rank", rank), ("Lift", lift), ("Rest", _scalar(mat, "Rest", 1.0, -200, -900))], unreal.CustomMaterialOutputType.CMOT_FLOAT3, 0, -500)
     matte = _custom(mat, "Matite du fond", RANG_MATTE % look, [("Rough", rough), ("Rank", rank)], unreal.CustomMaterialOutputType.CMOT_FLOAT1, 0, 100)
     return color, matte, rank, lift, RANG_GLOW % look, RANG_RIM % look
 
@@ -624,7 +626,7 @@ def _look_from_data(model_id, ref):
         for src in (block.get("default", {}), block.get("types", {}).get(model_id, {})):
             look.update({k: v for k, v in src.items() if not k.startswith("_")})
     return {"saturation": look.get("saturation", 1.0), "tint": look.get("tint"), "brightness": look.get("brightness", 1.0),
-            "red_keep": look.get("rouge_franc", 0.0), "glow": 1.0, "rim": _rim(look), "rim_color": None,
+            "red_keep": look.get("rouge_franc", 0.0) - look.get("rouge_eteint", 0.0), "rest": look.get("repos", 1.0), "glow": 1.0, "rim": _rim(look), "rim_color": None,
             "materials": (enemies.get("materials", {}) or {}).get(model_id) or {}}
 
 
@@ -756,6 +758,8 @@ def make_instance(model_id, slot_name, source, master, look, folder, glb, textur
     MEL.set_material_instance_vector_parameter_value(mi, "Tint", _color(look.get("tint"), brightness=look.get("brightness", 1.0)))
     if look.get("rim_color"):
         MEL.set_material_instance_vector_parameter_value(mi, "RimColor", _color(look.get("rim_color")))
+    if look.get("rest", 1.0) != 1.0:
+        scalars["Rest"] = look["rest"]
     near = set_near(mi, model_id, near_textures or {}, glb["name"] if glb else slot_name)
     MEL.update_material_instance(mi)
     unreal.EditorAssetLibrary.save_loaded_asset(mi)
