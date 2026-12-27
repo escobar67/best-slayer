@@ -822,6 +822,8 @@ void FBSBodyPose::PlayTrack(const FBSBodyInput& In, TArray<FBSPoseBone>& Locals)
 	{
 		if (Bound.Turned.Contains(Paws[I].Bone)) { Tips[I] = Skeleton.Global(Locals, Paws[I].Bone).ToParent(Paws[I].Tip); }
 	}
+	// Le clip du mortier qui se cabre enfonçait ses pattes d'appui : sous un geste écrit, un bout de patte s'arrête au sol
+	for (FVector& Tip : Tips) { Tip = Tip + Frame.Up * FMath::Max(-FVector::DotProduct(Tip, Frame.Up), 0.0); }
 	if (Paws.Num() > 0) { StandOnPaws(Tips, Locals); }
 }
 
