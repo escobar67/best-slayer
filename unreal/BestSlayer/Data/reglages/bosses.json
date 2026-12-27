@@ -35,6 +35,8 @@
 		"mere_crachat.model.shatter.vanish.hot_tint",
 		"mere_crachat.model.shatter.vanish.edge_energy",
 		"mere_crachat.model.clip_alias",
+		"mere_crachat.model.brightness",
+		"mere_crachat.model.lisere",
 		"mere_crachat.attacks.mortar.chain_to",
 		"mere_crachat.attacks.gulp.far",
 		"mere_crachat.attacks.brood.far",
@@ -282,6 +284,10 @@
 			"text": "Deux œufs brisés coup sur coup, par deux héros : l'acide la secoue deux fois plus."
 		},
 		"model": {
+			"saturation": 0.6,
+			"tint": "#A6CAC0",
+			"brightness": 1.13,
+			"lisere": {"rim": 0.14, "power": 3.5, "color": "#A9CFE0", "albedo": 0.2},
 			"clip_alias": {
 				"windup_pustules": "windup_gulp",
 				"attack_pustules": "attack_brood",

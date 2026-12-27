@@ -112,7 +112,7 @@ def bodies(place):
         made += [os.path.join(folder, "planches", s["planche"] + ".jpg") for s in near.get("emplacements", {}).values()]
         made += [path for path in (os.path.join(folder, "masques", kind + "_matiere.png"), os.path.join(folder, "pieces", kind + "_pieces.png")) if near and os.path.exists(path)]
         out[kind] = [_digest(made), near, {k: entry.get(k) for k in ("look", "relief", "game_scale")}, [c.get("materials", {}).get(kind) for c in coats]]
-    out["heros et boss"] = [_read(os.path.join(REPO, "assets", "data", "heroes", "fantassin.json")).get("look"), _read(os.path.join(REPO, "assets", "data", "bosses.json")).get(boss, {}).get("model")]
+    out["heros et boss"] = [_read(os.path.join(REPO, "assets", "data", "heroes", "fantassin.json")).get("look"), _read(os.path.join(REPO, "assets", "data", "bosses.json")).get(boss, {}).get("model"), {k: v for k, v in _read(os.path.join(DATA, "reglages", "bosses.json")).get(boss, {}).get("model", {}).items() if k not in ("clip_alias", "shatter")}, _read(os.path.join(DATA, "presentation.json"))["readability"]]
     trophies = _read(os.path.join(DATA, "trophees_elite.json"))
     out["trophees"] = _digest(sorted({os.path.join(tools, "props", os.path.basename(t.get("mesh", trophies["mesh"]))) for t in trophies["types"].values()}))
     return [out, _digest([os.path.join(tools, "matieres", "matiere.hlsl"), os.path.join(tools, "matieres", "bruit.png")])]

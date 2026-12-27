@@ -193,8 +193,8 @@ return lerp(Base, lum.xxx, back * %(fond_gris).4f) * (up * down);
 RANG_MATTE = "return lerp(Rough, 1.0, saturate(Rank) * %(fond_mat).4f + saturate(-Rank) * %(attaque_mat).4f);"
 # Dans une foule, un corps de devant garde un bord de sa propre teinte ; celui du fond le perd : l'un se découpe sur l'autre.
 RANG_RIM = "return Rim * (1.0 + saturate(Rank) * (%(fond_lisere).4f - 1.0) + saturate(-Rank) * (%(attaque_lisere).4f - 1.0)) * (1.0 + Lift * (%(foule_lisere).4f - 1.0));"
-# Les lueurs du type montent avec le corps qui attaque : les fissures du Bourdon ne s'éteignent pas dans sa propre clarté
-RANG_GLOW = "return Glow * (1.0 + saturate(Rank) * (%(fond_lueur).4f - 1.0) + saturate(-Rank) * (%(attaque_lueur).4f - 1.0));"
+# Les lueurs du type montent avec le corps qui attaque ; dès qu'il attend dans la foule elles baissent : une lueur vive veut dire « il frappe »
+RANG_GLOW = "return Glow * (1.0 + saturate(3.0 * Rank) * (%(fond_lueur).4f - 1.0) + saturate(-Rank) * (%(attaque_lueur).4f - 1.0));"
 # Celui qui attaque devant un boss laisse voir à travers lui, mais pas son annonce : ce que la trame enlève à son liseré et à ses
 # lueurs, les pixels gardés le rendent
 RANG_KEEP = "return Light / (1.0 - min(Veil, 0.8) * saturate(-Rank));"
@@ -535,14 +535,19 @@ def _load(name):
         return json.load(f)
 
 
-def _enemies():
-    """enemies.json, complété par les réglages d'Unreal : les ennemis du bestiaire n'existent que là."""
+def _tuned(name):
+    """Un fichier du jeu, complété par les réglages d'Unreal (Data/reglages)."""
     def lay(base, over):
         for k, v in over.items():
             base[k] = lay(base.get(k) or {}, v) if isinstance(v, dict) else v
         return base
-    with open(os.path.join(PROJECT, "Data", "reglages", "enemies.json"), encoding="utf-8") as f:
-        return lay(_load("enemies.json"), json.load(f))
+    with open(os.path.join(PROJECT, "Data", "reglages", name), encoding="utf-8") as f:
+        return lay(_load(name), json.load(f))
+
+
+def _enemies():
+    """Les ennemis du bestiaire n'existent que dans les réglages d'Unreal."""
+    return _tuned("enemies.json")
 
 
 def _color(hex_str, default=(1, 1, 1), brightness=1.0):
@@ -572,12 +577,12 @@ def _hero_look(hero_id):
 
 
 def _boss_look(boss_id):
-    bosses = _load("bosses.json")
+    bosses = _tuned("bosses.json")
     cfg = (bosses.get(boss_id) or bosses.get("bosses", {}).get(boss_id, {})).get("model", {})
     # model > materials s'applique matériau par matériau (material_look.surface_scalars, comme painted_look.gd) : la
     # surface « contremaitre_peint » ne vise pas le robot Tripo, qui garde ses cartes (contrôle AAA R19, aspect plastique).
     return {"saturation": cfg.get("saturation", 1.0), "tint": cfg.get("tint"), "brightness": cfg.get("brightness", 1.0),
-            "glow": cfg.get("glow", 1.0), "rim": 0.0, "rim_color": None,
+            "glow": cfg.get("glow", 1.0), "rim": 0.0, "rim_color": None, "own_rim": cfg.get("lisere"),
             "roughness_scale": cfg.get("roughness_scale", 1.0), "specular": cfg.get("specular", material_look.PBR_SPECULAR),
             "materials": cfg.get("materials", {}) or {}}
 
@@ -645,6 +650,7 @@ def readable(model_id, look):
     else:
         block = None
     if block:
+        block = dict(block, **(look.get("own_rim") or {}))   # reglages/bosses.json > model > lisere : une couleur propre à ce boss
         look.update({"rim": block["rim"], "rim_power": block["power"], "rim_color": block["color"],
                      "rim_albedo": block.get("albedo", 0.0)})
     return look
@@ -752,14 +758,14 @@ def make_instance(model_id, slot_name, source, master, look, folder, glb, textur
     }
     if look.get("red_keep"):
         scalars["RedKeep"] = look["red_keep"]
+    if look.get("rest", 1.0) != 1.0:
+        scalars["Rest"] = look["rest"]
     scalars.update({k: v for k, v in pbr.items() if k != "baked"})
     for k, v in scalars.items():
         MEL.set_material_instance_scalar_parameter_value(mi, k, float(v))
     MEL.set_material_instance_vector_parameter_value(mi, "Tint", _color(look.get("tint"), brightness=look.get("brightness", 1.0)))
     if look.get("rim_color"):
         MEL.set_material_instance_vector_parameter_value(mi, "RimColor", _color(look.get("rim_color")))
-    if look.get("rest", 1.0) != 1.0:
-        scalars["Rest"] = look["rest"]
     near = set_near(mi, model_id, near_textures or {}, glb["name"] if glb else slot_name)
     MEL.update_material_instance(mi)
     unreal.EditorAssetLibrary.save_loaded_asset(mi)
