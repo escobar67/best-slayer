@@ -48,7 +48,7 @@ def look(model_id, mat_name, glb_path):
     lk = s["readable"](model_id, s["look_for"](model_id, cfg.get("look")))
     mats = glb_materials.read_materials(glb_path)
     mat = next((m for m in mats if m["name"] == mat_name), mats[0])
-    game = os.path.join(TOOLS, "..", "..", "assets", "models", *cfg["path"].split("/")) + ".glb"
+    game = glb_materials.repo_glb(cfg)
     game_mats = glb_materials.read_materials(game) if os.path.exists(game) else []
     has = "MetallicRoughness" in mat["textures"]
     out = material_look.surface_scalars(lk, mat, cfg.get("relief") if has else None, game_mats[0]["scalars"] if game_mats else None)

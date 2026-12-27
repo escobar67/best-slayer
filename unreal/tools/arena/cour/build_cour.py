@@ -366,6 +366,7 @@ tex_r = lerp(tex_r, 0.72, run * 0.5);
 float mossy = smoothstep(0.62, 0.8, m_mid) * (1.0 - smoothstep(0.0, 3.0, foot)) * Moss * 4.0;
 col = lerp(col, MOSS_C * Tint, saturate(min(mossy, 0.6)));
 col *= lerp(lerp(1.0, 0.55, Weather), 1.0, smoothstep(0.0, 1.6, foot));
+col *= 1.0 + Bleach * smoothstep(3.5, 6.0, foot);   // de jour : au-dessus des têtes, la pluie lave et le soleil blanchit la pierre
 col = lerp(col, col * 1.35 + 0.02, smoothstep(0.6, 0.95, N.y) * Dust * 4.0 * m_mid);
 col *= lerp(0.82, 1.0, open_sky);
 // obstacles bas de la cour : dessus et arêtes plus clairs, on les lit à temps en se battant
@@ -408,9 +409,10 @@ float chip = 0.9 * (height - 0.5) - 0.25 * joint + 0.7 * (rd.fbm(float3(G.x * 0.
 float plage = smoothstep(0.2, 0.8, 0.6 * sweep_a + 0.4 * sweep_b + chip);
 float drain = rd.fbm(float3(G.x * 0.10 + G.z * 0.07, 5.0, G.z * 0.55 - G.x * 0.38));   // coulées de pluie en biais
 // la teinte porte l'écart, pas la valeur : une plage sombre se lirait comme une ombre portée et cacherait celle des combattants
-float3 aged = lerp(float3(0.83, 0.90, 0.86), float3(1.18, 1.09, 0.95), plage);
+float3 aged = lerp(float3(0.78, 0.89, 0.90), float3(1.24, 1.09, 0.86), plage);
 col *= lerp(float3(1.0, 1.0, 1.0), aged * lerp(0.90, 1.05, smoothstep(0.38, 0.56, drain + 0.25 * chip)), Vary);
 col = lerp(col, DUST_C * Tint * (0.75 + 0.5 * m_mid), Vary * 0.5 * smoothstep(0.5, 1.0, plage) * smoothstep(0.35, 0.75, sweep_b + chip) * (1.0 - 0.5 * joint));
+col *= 1.0 + 0.32 * Vary * smoothstep(9.0, 17.0, r);   // de jour, la pierre du pourtour a pâli au soleil ; le centre reste sombre et mat
 // le sol raconte : la méridienne de l'observatoire, son huit gravé jour après jour (l'analemme), arrêté le soir où l'étoile est morte.
 // Laiton terni, jamais lumineux ; effacé au centre, où les zones de danger restent seules.
 float calm = lerp(0.4, 1.0, smoothstep(4.0, 11.0, r));
@@ -433,7 +435,10 @@ float brass = smoothstep(0.02, -0.02, brass_d) * eaten * calm * (1.0 - 0.7 * joi
 float groove = smoothstep(0.075, 0.03, abs(brass_d - 0.02)) * calm;
 // bandeau de dalles claires sous le huit : le motif se lit de loin par la pierre, le laiton n'est que son fil
 float field = smoothstep(1.35, 1.15, loop) * calm * smoothstep(0.25, 0.6, 0.5 * m_big + 0.5 * m_mid + 0.12);
-col *= 1.0 + 0.42 * field;
+col *= lerp(float3(1.42, 1.42, 1.42), float3(1.66, 1.46, 1.14), Vary * field) * field + 1.0 - field;   // de jour, le bandeau est un marbre ocre que le soleil révèle
+// de jour, poussière de fer soufflée des forges : elle dort dans les joints et au pied des murs, jamais au centre
+float iron = Vary * smoothstep(7.0, 16.0, r) * smoothstep(0.42, 0.66, 0.55 * sweep_b + 0.45 * rd.fbm(float3(G.x * 0.31, 13.0, G.z * 0.31)));
+col = lerp(col, col * float3(1.15, 0.95, 0.76), iron * lerp(0.35, 0.9, joint));
 // le soir de l'étoile : la dernière décade est brûlée, une plage de suie en éventail vers l'astrolabe
 float2 last = G.xz - float2(5.8, -10.4);
 float2 star = float2(last.x * 0.94 + last.y * 0.34, last.x * 0.34 - last.y * 0.94);   // en travers, vers l'astrolabe
@@ -787,6 +792,7 @@ for (int k = 0; k < 2; k++)
     float spark = step(k == 0 ? 0.985 : 0.978 - 0.05 * veil * Ribbon, pick) * smoothstep(k == 0 ? 0.16 : 0.22, 0.0, length(frac(sg) - 0.5 - off));
     col += float3(0.55, 0.6, 0.72) * spark * (k == 0 ? 1.0 : 0.4) * (0.75 + 0.25 * sin(TimeS * 1.3 + pick * 900.0)) * (1.0 - cover) * smoothstep(0.02, 0.3, alt);
 }
+col += Voile * float3(0.009, 0.012, 0.020);   // clarté diffuse de la lune éteinte : le zénith ne tombe jamais au noir
 return max(col, 0.0);
 """
 
@@ -886,20 +892,21 @@ def sky_material(name, code, scalars, vectors, sun=None, sun_pin="SunDir"):
 
 
 def build_skies(day, moon, obs_moon, sun):
-    night = sky_material("M_Cour_CielNuit", NIGHT_CODE, {"Clouds": 1.0, "Ribbon": 0.35, "Rift": 1.0},
-                         {"Zenith": (0.043, 0.053, 0.088), "Horizon": (0.13, 0.15, 0.2), "CloudLit": (0.24, 0.27, 0.34),
-                          "CloudDark": (0.088, 0.099, 0.136), "MoonGlow": (0.45, 0.5, 0.62), "Nebula": (0.3, 0.33, 0.42),
+    night = sky_material("M_Cour_CielNuit", NIGHT_CODE, {"Clouds": 1.0, "Ribbon": 0.35, "Rift": 1.0, "Voile": 1.0},
+                         {"Zenith": (0.064, 0.080, 0.130), "Horizon": (0.13, 0.15, 0.2), "CloudLit": (0.24, 0.27, 0.34),
+                          "CloudDark": (0.124, 0.142, 0.194), "MoonGlow": (0.45, 0.5, 0.62), "Nebula": (0.3, 0.33, 0.42),
                           "RiftCore": (1.5, 1.05, 2.3), "RiftGlow": (0.42, 0.12, 0.74)},
                          moon, "MoonDir")
     make_instance("Nuit_Ciel", night)
     # observatoire : trouée plus large, ruban d'astres franc ; mêmes valeurs de fond que nebuleuse.gdshader
-    make_instance("Obs_Ciel", night, {"Clouds": 0.45, "Ribbon": 1.0, "Rift": 1.0}, {"Zenith": (0.029, 0.035, 0.058), "Horizon": (0.12, 0.135, 0.17),
+    make_instance("Obs_Ciel", night, {"Clouds": 0.45, "Ribbon": 1.0, "Rift": 1.0, "Voile": 0.0}, {"Zenith": (0.029, 0.035, 0.058), "Horizon": (0.12, 0.135, 0.17),
                                                                              "MoonDir": unreal.LinearColor(*obs_moon, 1.0)})
     sky = day["sky"]
     # horizon et dessous des nuages sont mauves dans Godot : cette couleur est réservée à la Faille, ils passent au gris-bleu
-    vectors = {"Zenith": "#3F69AE", "Horizon": "#B4BFCF", "Ground": "#61656E", "CloudLit": "#FFEFDC",
-               "CloudShade": "#8E98AB", "LightTint": day["sun_color"]}
-    scalars = {"CloudGain": sky["cloud_gain"], "Coverage": 0.5, "Sharpness": 0.26, "Cirrus": 0.4,
+    # plus clairs que lui aussi : un plein après-midi, pas un soir ; day_sky_gain compense pour que les ombres gardent leur valeur
+    vectors = {"Zenith": "#4B81DF", "Horizon": "#CEE4FD", "Ground": "#61656E", "CloudLit": "#FFEFDC",
+               "CloudShade": "#A4AFC4", "LightTint": day["sun_color"]}
+    scalars = {"CloudGain": 1.2 * sky["cloud_gain"], "Coverage": 0.5, "Sharpness": 0.26, "Cirrus": 0.4,
                "Rays": sky["rays"], "Halo": 0.25, "DiscPower": 1200.0, "DiscGain": 6.0, "Stars": 0.0}
     make_instance("Jour_Ciel", sky_material("M_Cour_CielJour", SKY_CODE, scalars, vectors, sun_direction(sun)))
 
@@ -933,7 +940,8 @@ def build_grade(place, profile):
     scene.set_editor_property("scene_texture_id", unreal.SceneTextureId.PPI_POST_PROCESS_INPUT0)
     stops = profile.get("s_stops") or [[0.0, profile["shadow"]], [profile.get("mid_at", 0.5), profile["mid"]], [1.0, profile["highlight"]]]
     if place == "Jour":
-        stops = [[stops[0][0], "#0A161F"]] + stops[1:]   # le bleu du profil commun voile les ombres de cette cour claire
+        # le bleu du profil commun voile les ombres de cette cour claire, et son blanc doré en fait une fin d'après-midi : blanc à peine chaud
+        stops = [[stops[0][0], "#0A161F"], [stops[1][0], "#758290"], [stops[-1][0], "#F8EDE3"]]
     e = custom(mat, name + "_couleur", grade_code(stops), [("Scene", scene, "Color")], F3, -300, 0)
     result(e, MP.MP_EMISSIVE_COLOR)
     make_instance(place + "_Etalonnage", finish(mat))
@@ -957,7 +965,7 @@ def build_materials(arena, waves, grade, render):
     import_textures()
 
     stone_maps = {"A": "PierreA", "Nm": "PierreN", "R": "PierreR", "Mac": "Bruit"}
-    stone = surface("M_Cour_Pierre", BODY_STONE, {"Tile": 6.0, "Relief": 0.7, "Base": 0.0, "Moss": 0.12, "Dust": 0.15, "Weather": 1.0, "Plain": 0.0, "Edge": 0.0, "Inside": 29.5},
+    stone = surface("M_Cour_Pierre", BODY_STONE, {"Tile": 6.0, "Relief": 0.7, "Base": 0.0, "Moss": 0.12, "Dust": 0.15, "Weather": 1.0, "Plain": 0.0, "Edge": 0.0, "Inside": 29.5, "Bleach": 0.0},
                     {"Tint": (0.55, 0.54, 0.55)}, stone_maps)
     st, wet = arena["floor_stone"], arena["floor_wet_mask"]
     floor = surface("M_Cour_Sol", BODY_FLOOR,
@@ -993,18 +1001,18 @@ def build_materials(arena, waves, grade, render):
         def make(name, parent, scalars=None, vectors=None, keep_sat=True):
             make_instance("{}_{}".format(place, name), parent, dict(sat, **(scalars or {})) if keep_sat else scalars, vectors)
 
-        make("Sol", floor, {"Value": st["stone_value"] * (1.0 if lit else 0.48), "Wet": look["floor_wet"], "WetRough": 0.22 if lit else 0.4, "Patch": 0.25 if lit else 0.35, "Vary": 0.0 if lit else 1.0}, {"Tint": look["floor_tint"]})
+        make("Sol", floor, {"Value": st["stone_value"] * ({"Nuit": 0.83}.get(place, 1.0) if lit else 0.32), "Wet": look["floor_wet"], "WetRough": 0.22 if lit else 0.4, "Patch": 0.25 if lit else 0.35, "Vary": 0.0 if lit else 1.0}, {"Tint": look["floor_tint"] if lit else "#C9CBD2"})   # la teinte de Godot tire sur le mauve : un gris de plus
         pale, mid = look["stone_pale_tint"], look["stone_mid_tint"]
-        edge = 1.7 if lit else 0.2
+        edge, bleach = (1.7, 0.33 if place == "Nuit" else 0.0) if lit else (0.2, 0.95)   # la nuit, la lune ne lave que le haut des murs
         if not lit:   # les teintes de Godot tirent sur le mauve
-            pale, mid = "#A8A6A5", "#8A8889"
-        make("Pale", stone, {"Edge": edge, "Inside": inside}, {"Tint": pale})
-        make("Milieu", stone, {"Dust": 0.1, "Edge": edge, "Inside": inside}, {"Tint": mid})
+            pale, mid = "#9F9482", "#7B7364"   # calcaire : le pied des murs, là où se lisent les ennemis pâles
+        make("Pale", stone, {"Edge": edge, "Inside": inside, "Bleach": bleach}, {"Tint": pale})
+        make("Milieu", stone, {"Dust": 0.1, "Edge": edge, "Inside": inside, "Bleach": bleach}, {"Tint": mid})
         make("Sombre", stone, {"Moss": 0.05}, {"Tint": (0.42, 0.41, 0.43) if lit else (0.58, 0.59, 0.6)})
         make("Maconnerie", stone, {"Tile": 5.0}, {"Tint": (0.6, 0.55, 0.51)})
         make("Basalte", stone, {"Tile": 9.0, "Relief": 1.2, "Moss": 0.0}, {"Tint": (0.4, 0.4, 0.45) if lit else (0.56, 0.57, 0.58)})
-        make("Fut", stone, {"Plain": 1.0, "Edge": edge, "Inside": inside}, {"Tint": (0.6, 0.55, 0.51) if place == "Obs" else pale})
-        make("PaleMobile", stone, {"Plain": 1.0, "Tile": 5.0, "Base": -40.0, "Moss": 0.0, "Dust": 0.0}, {"Tint": pale})
+        make("Fut", stone, {"Plain": 1.0, "Edge": edge, "Inside": inside, "Bleach": bleach}, {"Tint": (0.6, 0.55, 0.51) if place == "Obs" else pale})
+        make("PaleMobile", stone, {"Plain": 1.0, "Tile": 5.0, "Base": -40.0, "Moss": 0.0, "Dust": 0.0, "Bleach": 0.33 * bleach}, {"Tint": pale})
         make("Dalle", stone, {"Tile": 2.4, "Base": -40.0, "Moss": 0.0, "Relief": 0.5, "Weather": 0.0}, {"Tint": slabs["tint"]})
         make("Incrustation", metal, {"Rough": 0.55, "Metal": 0.6, "Wear": 0.35}, {"Tint": (0.25, 0.25, 0.24)})
         make("Bronze", metal)

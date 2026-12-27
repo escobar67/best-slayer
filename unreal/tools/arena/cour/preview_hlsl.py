@@ -379,6 +379,8 @@ if RADOME:
     lamp("SUN", linear(look["sun_color"]), look["sun_energy"] * render["sun_lux_per_energy"], math.radians(look["sun_soft_deg"]), direction=[-c for c in godot_to_blender(*sun)])
     back = built.script["sun_direction"](look["rim_rotation_deg"])
     lamp("SUN", linear(look["rim_color"]), look["rim_energy"] * render["rim_lux_per_energy"], .01, direction=[-c for c in godot_to_blender(*back)], shadow=False, specular=0)
+    if render.get("cold_fill_lux"):   # appoint froid du décor, à l'opposé du soleil (ColdFill)
+        lamp("SUN", render["cold_fill_tint"], render["cold_fill_lux"], .01, direction=godot_to_blender(sun[0], -math.hypot(sun[0], sun[2]) * math.tan(math.radians(render["cold_fill_elevation_deg"])), sun[2]), shadow=False, specular=0)
     for kind, li in lights:
         lamp("POINT", li[3:6], math.pi * li[6] * render[("accent_cd_per_energy", "dome_cd_per_energy", "lamp_cd_per_energy")[kind]], .12, at=li[:3] * UE2B, shadow=False, specular=0)
 else:
@@ -391,9 +393,10 @@ else:
          at=godot_to_blender(*look["hero_light_offset"]), shadow=False, specular=.2)
     CD = {0: ((1, .62, .32), look["candle_energy"] * render["candle_cd_per_energy"]), 1: (linear(look["brazier_color"]), look["brazier_energy"] * render["brazier_cd_per_energy"]),
           2: (linear(look["focal_color"]), look["focal_energy"] * render["focal_cd_per_energy"]), 3: ((1, .32, .08), render["door_spill_cd"]),
-          4: (linear((1, .9, .77) if DAY else (.72, .79, .92)), render["day_gallery_cd" if DAY else "gallery_cd"])}
+          4: (linear((1, .9, .77) if DAY else (.72, .79, .92)), render["day_gallery_cd" if DAY else "gallery_cd"]),
+          5: ((.80, .87, .94), 0 if DAY else render.get("last_star_cd", 0))}
     for kind, p in lights:
-        lamp("POINT", CD[kind][0], math.pi * CD[kind][1], {2: 1.2, 4: .6}.get(kind, .14), at=p * UE2B, shadow=kind == 1 and bool(render.get("brazier_shadows", 0)), specular=0 if kind in (0, 1, 2, 4) else .5)
+        lamp("POINT", CD[kind][0], math.pi * CD[kind][1], {2: 1.2, 4: .6, 5: .5}.get(kind, .14), at=p * UE2B, shadow=kind == 1 and bool(render.get("brazier_shadows", 0)), specular=0 if kind in (0, 1, 2, 4, 5) else .5)
 
 
 def sky(directions):
@@ -409,7 +412,7 @@ panorama = sky(dome)
 if not os.environ.get("BS_GARDER_BAS"):
     panorama[dome[:, 2] < 0] = np.array(linear(look["fog_color"])) * .25   # LowerHemisphereColor
 ambient = np.array(linear(look.get("ambient_color", "#FFFFFF")))
-panorama *= look["ambient_energy"] * render["sky_light_per_energy"] if RADOME else (ambient * .33 + ambient @ (.2126, .7152, .0722) * .67) * look["ambient_energy"] * render["sky_light_per_energy"] * render["day_sky_gain" if DAY else "night_sky_gain"] * (np.array(render["day_sky_tint"]) if DAY else 1)
+panorama *= np.array(render.get("sky_light_tint", (1, 1, 1))) * look["ambient_energy"] * render["sky_light_per_energy"] if RADOME else (ambient * .33 + ambient @ (.2126, .7152, .0722) * .67) * look["ambient_energy"] * render["sky_light_per_energy"] * render["day_sky_gain" if DAY else "night_sky_gain"] * (np.array(render["day_sky_tint"]) if DAY else 1)
 env = bpy.data.images.new("ciel", 1024, 512, float_buffer=True, is_data=True)
 env.pixels.foreach_set(np.concatenate([panorama, np.ones((len(panorama), 1))], 1).astype("f").ravel())
 world = bpy.data.worlds.new("Ciel")

@@ -2,6 +2,14 @@
 	"_doc": "Pièces posées à la main sur chaque boss (pieces.py les cuit dans tools/matieres/pieces/). cm du jeu, pose de repos : x vers la gauche du boss, y vers son dos, z vers le haut. `os` : fin du nom des os visés ; `boite` : x, x, y, y, z, z ; `miroir` : la même pièce de l'autre côté du plan x = cette valeur ; `emplacements` : lettres de matieres.json. `etat` : +1 métal nu (1 exactement : laqué, si le corps a une `laque`), -1 coulure ; `ton` : -1 à 1. Après un changement : pieces.py, accorder.py, check_matieres.py.",
 	"contremaitre": [
 		{"type": "pans", "emplacements": "AB", "force": 0.13, "lent": 0.10, "cm": 80},
+		{"type": "joints", "os": ["LeftLeg", "RightLeg", "Foot", "ToeBase", "UpLeg"], "emplacements": "AB", "cm": 44, "largeur": 0.7, "ton": 0.08, "force": 0.75},
+		{"type": "toles", "os": ["LeftLeg", "RightLeg"], "emplacements": "AB", "cm": 44, "epais": 6.0, "clair": 0.75, "ombre": 0.95, "nu": 0.75},
+		{"type": "toles", "os": ["LeftUpLeg", "RightUpLeg"], "emplacements": "AB", "cm": 50, "epais": 6.5, "clair": 0.75, "ombre": 0.95, "nu": 0.75},
+		{"type": "toles", "os": ["Hips"], "emplacements": "A", "cm": 46, "epais": 6.0, "clair": 0.75, "ombre": 0.95, "nu": 0.75},
+		{"type": "martele", "os": ["Hips"], "emplacements": "A", "nombre": 90, "rayon": [12, 22], "ecart": 21, "graine": 21, "force": 1.7, "nuance": 0.36},
+		{"type": "martele", "os": ["LeftLeg", "RightLeg", "LeftUpLeg", "RightUpLeg", "ToeBase"], "emplacements": "AB", "nombre": 420, "rayon": [12, 22], "ecart": 21, "graine": 22, "force": 1.7, "nuance": 0.36},
+		{"type": "joints", "os": ["RightHand"], "cm": 62, "largeur": 0.8, "ton": 0.08, "vis_cm": 2.8, "force": 0.8},
+		{"type": "crateres", "os": ["crochet", "chaine_1", "chaine_2", "chaine_3", "chaine_4"], "nombre": 90, "rayon": [2.5, 7], "ecart": 8, "graine": 12, "force": 0.45},
 		{"type": "soudure", "os": ["Leg"], "boite": [70, 290, -200, 20, 120, 330], "miroir": 46, "normale": [0.25, 0, 1], "point": [188, 0, 212], "largeur": 5, "rivets": 24, "rivet_cm": 4.2, "emplacements": "B"},
 		{"type": "soudure", "os": ["Leg"], "boite": [-250, 330, -200, 20, 100, 200], "normale": [0, 0, 1], "point": [46, 0, 146], "largeur": 5, "rivets": 24, "rivet_cm": 4.2, "emplacements": "B"},
 		{"type": "soudure", "os": ["LeftUpLeg", "RightUpLeg"], "normale": [0, 0, 1], "point": [46, 0, 455], "largeur": 5, "rivets": 24, "rivet_cm": 4.2},
@@ -22,6 +30,8 @@
 	],
 	"grand_recycleur": [
 		{"type": "pans", "emplacements": "ABC", "force": 0.24, "lent": 0.12, "cm": 64},
+		{"type": "joints", "os": ["chest", "press", "hips", "magnet", "thigh_L", "thigh_R", "shin_L", "shin_R", "foot_L", "foot_R", "arm_L", "arm_R"], "cm": 34, "largeur": 0.7, "ton": 0.18, "vis_cm": 1.9},
+		{"type": "crateres", "os": ["claw_low_L", "claw_low_R", "claw_up_L", "claw_up_R"], "nombre": 120, "rayon": [1.5, 5], "ecart": 7, "graine": 14, "force": 0.6},
 		{"type": "plaque", "os": ["press"], "cote": "face", "centre": [0, -80, 512], "taille": [56, 116], "angle": 2, "ton": 0.3, "etat": 1.0, "profondeur": 90},
 		{"type": "plaque", "os": ["chest", "press"], "cote": "face", "centre": [102, -75, 372], "taille": [40, 150], "angle": 0, "ton": 0.2, "etat": 0.75, "profondeur": 50},
 		{"type": "zone", "os": ["chest", "press"], "centre": [-104, -75, 385], "rayons": [40, 70, 120], "etat": -0.95, "ton": 0.0, "grain": 34},
@@ -47,6 +57,8 @@
 	],
 	"mere_crachat": [
 		{"type": "pans", "emplacements": "AC", "force": 0.14, "lent": 0.12, "cm": 46},
+		{"type": "rides", "emplacements": "B", "cm": 7, "tasse": 1.5, "finesse": 0.84, "force": 0.4, "par_plaques": true},
+		{"type": "joints", "os": ["shell", "leg_F_L", "leg_F_R", "leg_B_L", "leg_B_R", "pelvis"], "emplacements": "AC", "cm": 38, "largeur": 0.7, "ton": 0.14, "vis_cm": 2.0},
 		{"type": "coulure", "os": ["jaw", "throat"], "de": [-130, 130], "z": 236, "longueur": 120, "ecart": 27, "largeur": 9, "rare": 0.1, "ton": -0.30},
 		{"type": "coulure", "os": ["shell"], "de": [-190, 190], "z": 432, "longueur": 160, "ecart": 30, "largeur": 9, "tour": true, "ton": -0.18},
 		{"type": "coulure", "os": ["leg_F_L", "leg_F_R", "shin_F_L", "shin_F_R"], "de": [-230, 230], "z": 226, "longueur": 120, "ecart": 25, "largeur": 5, "rare": 0.45, "tour": true},
@@ -62,6 +74,7 @@
 	],
 	"astrarique": [
 		{"type": "pans", "emplacements": "AB", "force": 0.10, "lent": 0.10, "cm": 60},
+		{"type": "rides", "emplacements": "A", "cm": 26, "finesse": 0.93, "force": 0.8, "par_plaques": true},
 		{"type": "cercles", "os": ["plate_up_L"], "cote": "face", "centre": [212, 0, 388], "rayons": [34, 52, 55], "graduations": 60, "trait": 7, "largeur": 1.3, "miroir": 0},
 		{"type": "cercles", "os": ["plate_low_L"], "cote": "face", "centre": [134, 0, 250], "rayons": [30, 46, 49], "graduations": 48, "trait": 6, "largeur": 1.3, "miroir": 0},
 		{"type": "cercles", "os": ["plate_up_L"], "cote": "dos", "centre": [212, 0, 388], "rayons": [34, 52, 55], "graduations": 60, "trait": 7, "largeur": 1.3, "miroir": 0},
@@ -69,6 +82,8 @@
 		{"type": "crateres", "os": ["weight"], "emplacements": "A", "nombre": 26, "rayon": [4, 12], "ecart": 15, "graine": 3},
 		{"type": "crateres", "os": ["plate_up_L", "plate_up_R", "plate_low_L", "plate_low_R"], "emplacements": "A", "nombre": 34, "rayon": [2.5, 6.5], "ecart": 22, "graine": 6},
 		{"type": "soudure", "os": ["petal_1", "petal_2", "petal_3", "petal_4", "petal_5", "petal_6", "petal_7", "petal_8", "petal_9", "petal_10"], "normale": [0, 0, 1], "point": [0, 0, 440], "largeur": 2.0, "onde": 14},
+		{"type": "toles", "os": ["petal_1", "petal_2", "petal_3", "petal_4", "petal_5", "petal_6", "petal_7", "petal_8", "petal_9", "petal_10"], "emplacements": "AB", "cm": 34, "epais": 5.0, "biais": 0.35, "clair": 0.75, "ombre": 0.95, "nu": 0.6},
+		{"type": "martele", "os": ["petal_1", "petal_2", "petal_3", "petal_4", "petal_5", "petal_6", "petal_7", "petal_8", "petal_9", "petal_10"], "emplacements": "AB", "nombre": 260, "rayon": [8, 15], "ecart": 14, "graine": 23, "force": 1.7, "nuance": 0.36},
 		{"type": "zone", "os": ["plate_up_L"], "centre": [262, 0, 330], "rayons": [46, 30, 60], "etat": 0.8, "ton": -0.12, "grain": 18},
 		{"type": "zone", "os": ["plate_low_R"], "centre": [-190, 0, 215], "rayons": [50, 30, 44], "etat": 0.8, "ton": -0.12, "grain": 18},
 		{"type": "zone", "os": ["weight"], "emplacements": "A", "centre": [0, 0, 60], "rayons": [80, 80, 52], "ton": -0.45, "grain": 20}

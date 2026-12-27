@@ -465,6 +465,27 @@ col = lerp(col, col * 1.35 + 0.035, ridge);
 float bank = clamp((rut - torn * 0.55) / (torn * 0.45), 0.0, 1.0) * haul - 0.6 * ridge;   // pente des bords
 tilt += float3(-way.y, 0.0, -way.x) * (frac(across / 1.7) < 0.5 ? 1.0 : -1.0) * bank * 0.55 + float3(0.0, 0.0, 0.25) * (rd.noise(p * 11.0 + 0.7) - 0.5) * haul;
 tex_r = lerp(tex_r, 0.9, haul);
+// rustines d'enrobé : on a rebouché la piste par carrés, plus noirs et plus lisses, cernés d'un cordon de goudron. Rien au centre
+float2 lot = floor((q + 3.0) / 6.0);
+float2 at_lot = (lot + 0.5) * 6.0 - 3.0 + 2.2 * (float2(rd.hash(float3(lot, 1.0)), rd.hash(float3(lot, 2.0))) - 0.5);
+float askew = 0.5 * (rd.hash(float3(lot, 4.0)) - 0.5);
+float2 on_lot = q - at_lot;
+on_lot = float2(on_lot.x + askew * on_lot.y, on_lot.y - askew * on_lot.x);
+float2 side = abs(on_lot) - float2(0.7 + 1.1 * rd.hash(float3(lot, 5.0)), 0.6 + 0.9 * rd.hash(float3(lot, 6.0)));
+// coins ronds et bord mordu : le rouleau a étalé l'enrobé, il ne l'a pas coupé
+float mend = length(max(side + 0.35, 0.0)) + min(max(side.x, side.y) + 0.35, 0.0) - 0.35 + 0.42 * (rd.fbm(p * 1.3 + 8.0) - 0.45) + 0.10 * (rd.fbm(p * 5.0 + 4.0) - 0.45);
+mend = rd.hash(float3(lot, 7.0)) < 0.42 ? mend : 9.0;
+float around_mid = smoothstep(9.0, 13.0, r) * (1.0 - haul);
+float mended = smoothstep(0.05, -0.12, mend) * around_mid;
+col = lerp(col, crack * (1.35 + 0.6 * rd.noise(p * 26.0)), mended * 0.52);
+col = lerp(col, crack * 0.6, smoothstep(0.08, 0.03, abs(mend)) * around_mid * 0.45 * smoothstep(0.36, 0.56, rd.fbm(p * 1.9 + 15.0)));   // cordon de goudron, usé par endroits
+// givre : il tient dans les creux et le long des fissures, là où le soleil ne passe plus ; poudre mate, gris-bleu, mordue par les pas
+float cold = smoothstep(0.50, 0.66, rd.fbm(p * 0.22 + 41.0)) * smoothstep(7.5, 15.0, r);
+float grit = rd.fbm(p * 6.5 + 2.0);
+float hug = max(smoothstep(0.022, 0.004, c) * broken, smoothstep(0.92, 0.60, hollow));
+float rime = saturate(cold * smoothstep(0.44, 0.62, grit + 0.22 * hug) + 0.55 * hug * cold);
+col = lerp(col, float3(0.30, 0.345, 0.40) * (0.75 + 0.5 * grit), rime * 0.62 * (1.0 - skid));
+tex_r = lerp(tex_r, 0.95, rime);
 float pv = step(PAVER_R, r) * step(r, PAVER_R + PAVER_W);
 if (pv > 0.0)
 {

@@ -507,7 +507,7 @@ def _boss_look(boss_id):
 
 def warm_glow_for(model_id, mat_name):
     """Vrai si enemies.json > materials vise ce matériau d'un warm_glow (painted_look.gd > material_settings)."""
-    block = (_load("enemies.json").get("materials", {}) or {}).get(model_id) or {}
+    block = (_enemies().get("materials", {}) or {}).get(model_id) or {}
     return bool(material_look.material_settings(block, mat_name).get("warm_glow"))
 
 

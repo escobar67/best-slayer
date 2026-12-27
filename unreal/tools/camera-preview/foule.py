@@ -36,7 +36,8 @@ for ground in ("neige", "braise"):
         if all(math.dist(p, q) > 1.25 for q in spots): spots.append(p)
     for i, p in enumerate(spots):
         name, tall = KINDS[0] if i == 0 else KINDS[i % len(KINDS)]
-        bring(f"{REPO}/assets/models/enemies/{name}.glb", tall, p, math.atan2(p[0], -p[1]) * -1 + random.uniform(-.3, .3))
+        own = f"{REPO}/unreal/tools/props/{name}.glb"   # Tank, Tireur, Pétard refaits
+        bring(own if os.path.exists(own) else f"{REPO}/assets/models/enemies/{name}.glb", tall, p, math.atan2(p[0], -p[1]) * -1 + random.uniform(-.3, .3))
     bring(REPO + "/assets/models/characters/chr_severe_rig.glb", 1.8, (0, 0), math.pi)
     bpy.ops.mesh.primitive_plane_add(size=80, location=(0, 10, 0))
     m = bpy.data.materials.new("sol"); m.use_nodes = True; bpy.context.object.data.materials.append(m)

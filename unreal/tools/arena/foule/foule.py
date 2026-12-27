@@ -26,7 +26,7 @@ HERO_GLB = os.path.expanduser("~/.cache/best-slayer/chr_fantassin_tripo_jeu.glb"
 TROPHY = json.load(open(os.path.join(REPO, "unreal/BestSlayer/Data/trophees_elite.json"), encoding="utf-8"))
 
 # vue : position du héros (x, z de Godot, m), lacet du regard (0 = nord, 90 = est)
-VIEWS = {"centre": ((0, 9), 0), "coin_ne": ((5, -5), 45), "coin_se": ((5, 5), 135), "coin_so": ((-5, 5), 225), "coin_no": ((-5, -5), 315)}
+VIEWS = {"centre": ((0, 9), 0), "coin_ne": ((5, -5), 45), "coin_se": ((5, 5), 135), "coin_so": ((-5, 5), 225), "coin_no": ((-5, -5), 315), "sud": ((0, -9), 180)}
 PITCH = -10.0
 
 
@@ -219,7 +219,7 @@ class Crowd:
 
 def model(kind):
     """GLB du jeu : importé dans le dépôt, fabriqué par nos outils, ou exporté de Godot dans le cache."""
-    for path in (os.path.join(REPO, "assets/models/enemies/enm_{}_tripo_rig.glb"), os.path.join(REPO, "unreal/tools/props/enm_{}.glb"), os.path.expanduser("~/.cache/best-slayer/enm_{}_jeu.glb")):
+    for path in (os.path.join(REPO, "unreal/tools/props/enm_{}_tripo_rig.glb"), os.path.join(REPO, "assets/models/enemies/enm_{}_tripo_rig.glb"), os.path.join(REPO, "unreal/tools/props/enm_{}.glb"), os.path.expanduser("~/.cache/best-slayer/enm_{}_jeu.glb")):
         if os.path.exists(path.format(kind)):
             return path.format(kind)
     raise SystemExit("{} absent : godot --headless --path . -s unreal/tools/export_enemy_shapes_glb.gd -- {} ~/.cache/best-slayer/enm_{}_jeu.glb".format(kind, kind, kind))

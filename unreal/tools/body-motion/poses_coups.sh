@@ -22,7 +22,8 @@ pose() {
 for f in "$here"/heros_poses/*.gz; do fait "$(basename "$f" .gz)" "$f" -- ouvre "$f" "$dest/$(basename "$f" .gz)"; done
 walls="$repo/unreal/tools/props/wpn_remparts_breche.glb"
 fait remparts.txt "$walls" "$here/peaux.py" "$here/planches.py" -- python3 "$here/peaux.py" "$walls" - "$dest/remparts.txt"
-for m in faucheur tank fissureur tireur petard; do pose "$repo/assets/models/enemies/enm_${m}_tripo_rig.glb"; done
-for m in arpenteur bourdon glaneur; do pose "$repo/unreal/tools/props/enm_$m.glb"; done
+for m in faucheur fissureur; do pose "$repo/assets/models/enemies/enm_${m}_tripo_rig.glb"; done
+# Modèles propres à Unreal, resculptés ou neufs
+for m in tank_tripo_rig tireur_tripo_rig petard_tripo_rig arpenteur bourdon glaneur; do pose "$repo/unreal/tools/props/enm_$m.glb"; done
 for m in soigneur volant; do pose "${ENM_JEU:-/root/.cache/best-slayer}/enm_${m}_jeu.glb"; done
 for m in contremaitre_robot mere_crachat_tripo grand_recycleur_tripo astrarique_tripo; do pose "$repo/assets/models/bosses/bos_$m.glb"; done

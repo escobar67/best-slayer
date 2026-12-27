@@ -828,7 +828,8 @@ def actors(sc, hero, yaw, foes):
         f, r = (math.sin(a), -math.cos(a)), (math.cos(a), math.sin(a))
         at = lambda d, s: (hero[0] + f[0] * d + r[0] * s, hero[1] + f[1] * d + r[1] * s)
         for name, h, d, s in (("faucheur", 2.0, 7, 3.6), ("tireur", 1.7, 13, -4.5), ("tank", 2.6, 11, 1.0), ("petard", 1.1, 6, -3.2)):
-            put(os.path.join(mod, "enemies", "enm_{}_tripo_rig.glb".format(name)), h, at(d, s), yaw + 180, name)
+            own = os.path.join(REPO, "unreal", "tools", "props", "enm_{}_tripo_rig.glb".format(name))   # refaits pour Unreal
+            put(own if os.path.exists(own) else os.path.join(mod, "enemies", os.path.basename(own)), h, at(d, s), yaw + 180, name)
 
 
 # =====================================================================================================================

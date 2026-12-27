@@ -338,11 +338,11 @@ namespace BSCourCourtImpl
 		}
 	}
 
-	/** Repère du sud : un astronome colossal, debout sur la galerie, un soleil de bronze derrière la capuche. */
+	/** Gardien du registre, au sud : un astronome colossal, debout sur la galerie, un soleil de bronze derrière la capuche. */
 	void Colossus(FCourBuilder& M, const FCourFrame& G)
 	{
 		constexpr double Scale = 2.45;
-		const FVector Foot(0, Upper + 0.5, GalleryIn + 2.4);
+		const FVector Foot(-4.9, Upper + 0.5, GalleryIn + 2.4);
 		int32 Before[static_cast<int32>(EMat::Count)];
 		for (int32 m = 0; m < static_cast<int32>(EMat::Count); ++m)
 		{
@@ -374,6 +374,131 @@ namespace BSCourCourtImpl
 				Vertices[v] = Pivot + (Vertices[v] - Pivot) * Scale;
 			}
 		}
+	}
+
+	/**
+	 * Repère du sud, hors de l'axe : le registre des astres. Une veilleuse par étoile, scellée dans un pan de mur, éteinte le soir
+	 * où l'étoile meurt ; toutes sont noires sauf une. L'astronome, à côté, garde la dernière.
+	 */
+	void StarRegister(FCourBuilder& M, const FCourFrame& G, TArray<FBSCourLight>& Lights)
+	{
+		constexpr double Center = -14.0, HalfW = 5.6, Course = 1.05;
+		constexpr int32 Courses = 11;
+		const double Z = GalleryIn + 3.3, Front = Z - 0.75;
+		// pan rompu en escalier : il monte vers la lampe qui veille encore, comme si le reste s'était défait autour d'elle
+		auto Crest = [&](double Lx) { return Upper + 0.3 + (Lx < -3.2 ? 6.8 : (Lx < -0.6 ? 9.6 : (Lx < 3.6 ? 11.5 : 8.4))); };
+		for (int32 r = 0; r < Courses; ++r)
+		{
+			const double Y = Upper + 0.3 + (r + 0.5) * Course;
+			double X = -HalfW;
+			for (int32 k = 0; X < HalfW - 0.01; ++k)
+			{
+				const double Wide = std::min(1.5 + 1.1 * CourHash(r * 7.3 + k * 2.1) + (k == 0 && r % 2 ? 0.7 : 0.0), HalfW - X);
+				const double Room = Crest(X + Wide * 0.5) + 1.5 * (CourHash(r * 1.9 + k * 4.3) - 0.62) - Y;   // ce qui reste de mur au-dessus de ce bloc
+				if (Room > 0.0 && Room < 1.0 && r > 0)
+				{
+					// bloc de la ligne de rupture : épaufré, plus bas d'un bout, déchaussé de quelques degrés
+					const double Tall = Course * (0.55 + 0.45 * CourHash(r * 2.3 + k * 6.7)), Slip = 0.12 * (CourHash(r * 8.9 + k * 1.7) - 0.5);
+					const double Lean = 0.26 * (CourHash(r * 4.1 + k * 7.9) - 0.5), Chip = Wide * (0.62 + 0.3 * CourHash(r * 6.3 + k * 2.9));
+					const double Side = CourHash(r * 5.7 + k * 3.7) < 0.5 ? -1.0 : 1.0;
+					const FCourFrame Loose = G.Moved(Center + X + Wide * 0.5, Y - (Course - Tall) * 0.5, Z + Slip);
+					M.Stone(EMat::Pale, Loose, FVector(0, -Tall * 0.18, 0), FVector(Wide - 0.02, Tall * 0.64, 1.5), 0.12, 0.5);
+					M.Stone(EMat::Pale, Loose.Moved(Side * (Wide - Chip) * 0.5, Tall * 0.2, 0).Rolled(Lean), FVector(0, 0, 0), FVector(Chip, Tall * 0.62, 1.38), 0.17, 0.6);
+				}
+				else if (Room > 0.0)
+				{
+					const double Push = 0.07 * (CourHash(r * 3.7 + k * 5.9) - 0.5);
+					M.Stone(EMat::Pale, G, FVector(Center + X + Wide * 0.5, Y, Z + Push), FVector(Wide - 0.02, Course - 0.02, 1.5), 0.05, 0.38 + 0.3 * CourHash(r * 5.1 + k * 3.3));
+				}
+				X += Wide;
+			}
+		}
+		for (const double S : {-1.0, 1.0})   // contreforts à ressaut
+		{
+			const double Tall = S < 0.0 ? 5.2 : 7.6;
+			M.Stone(EMat::Pale, G, FVector(Center + S * (HalfW + 0.5), Upper + 0.3 + Tall * 0.5, Z), FVector(1.2, Tall, 2.1), 0.08, 0.5);
+			M.Stone(EMat::Pale, G, FVector(Center + S * (HalfW + 0.5), Upper + 0.45 + Tall, Z), FVector(1.5, 0.32, 2.4), 0.07, 0.6);
+			M.Spire(EMat::Pale, G.Moved(Center + S * (HalfW + 0.5), Upper + 0.6 + Tall, Z), 0.75, 3.4, 4, 5);
+		}
+
+		auto Ring = [&](const FCourFrame& F, double R, double Radius, double From, double To, EMat Mat)
+		{
+			const int32 Steps = R > 1.0 ? 28 : 16;
+			std::vector<FVector> Path;
+			const bool bWhole = To - From > 0.999;
+			for (int32 k = 0; k < (bWhole ? Steps : Steps + 1); ++k)
+			{
+				const double A = CourTau * (From + (To - From) * k / Steps);
+				Path.push_back(F.At(std::cos(A) * R, std::sin(A) * R, 0));
+			}
+			M.Sweep(Mat, Path, Radius, R > 1.0 ? 7 : 5, bWhole, 0.6);
+		};
+		// la dernière lampe : grande, encore pleine, cerclée de ses rayons de bronze
+		const FVector2D Last(1.5, Upper + 7.2);
+		const FCourFrame Lamp = G.Moved(Center + Last.X, Last.Y, Front);
+		Ring(Lamp.Moved(0, 0, -0.1), 1.5, 0.13, 0.0, 1.0, EMat::Bronze);
+		Ring(Lamp.Moved(0, 0, -0.06), 1.95, 0.05, 0.0, 1.0, EMat::Bronze);
+		for (int32 k = 0; k < 20; ++k)
+		{
+			const FCourFrame Ray = Lamp.Moved(0, 0, -0.06).Rolled(CourTau * k / 20.0).Moved(0, 1.62, 0);
+			M.Lathe(EMat::Bronze, Ray, {{0.075, 0.0}, {0.05, 0.2}, {0.0, k % 5 == 0 ? 1.15 : 0.5}}, 6, true, 0.6);
+		}
+		M.Ball(EMat::Lune, Lamp, FVector(0, 0, 0.35), 1.38, 26);
+
+		// veilleuses éteintes : niche noire, cercle de bronze, coupelle ; certaines n'ont plus que leur trou
+		std::vector<FVector2D> Dead;
+		for (int32 r = 0; r < 7; ++r)
+		{
+			for (int32 k = 0; k < 7; ++k)
+			{
+				const double Lx = -4.7 + k * 1.6 + (r % 2) * 0.75 + 0.7 * (CourHash(r * 2.7 + k * 9.1) - 0.5);
+				const double Y = Upper + 1.9 + r * 1.55 + 0.6 * (CourHash(r * 6.1 + k * 1.3) - 0.5);
+				const double Size = 0.17 + 0.36 * std::pow(CourHash(r * 4.9 + k * 3.1), 1.6);
+				if (std::fabs(Lx) > HalfW - 0.5 || Y > Crest(Lx) - 2.1 || Y > Crest(Lx - 0.7) - 1.8 || Y > Crest(Lx + 0.7) - 1.8
+					|| std::hypot(Lx - Last.X, Y - Last.Y) < 2.6)
+				{
+					continue;
+				}
+				const FCourFrame N = G.Moved(Center + Lx, Y, Front);
+				const double Fate = CourHash(r * 8.3 + k * 4.7);
+				M.Open = 0.2;
+				M.Lathe(EMat::Fer, N.Moved(0, 0, -0.055).Pitched(-CourPi * 0.5), {{Size, -0.02}, {Size, 0.0}, {0.0, 0.0}}, 18, false, 0.1);
+				M.Open = 1.0;
+				Ring(N.Moved(0, 0, -0.07), Size + 0.05, 0.055, Fate < 0.25 ? 0.12 + Fate : 0.0, Fate < 0.25 ? 0.75 + Fate : 1.0, EMat::Bronze);
+				if (Fate > 0.18)
+				{
+					M.Ball(EMat::Milieu, N, FVector(0, 0, 0.02), Size * 0.62, 10, 0.35);
+				}
+				if (Fate > 0.4)   // la fumée du soir où on l'a mouchée, restée sur la pierre
+				{
+					const double Tall = Size * (1.8 + 2.2 * Fate), Lean = 0.3 * (Fate - 0.6);
+					M.Quad(EMat::Sombre, N.At(-Size * 0.7, Size * 0.6, -0.05), N.At(Size * 0.7, Size * 0.6, -0.05), N.At(Lean + 0.05, Size + Tall, -0.05), N.At(Lean - 0.05, Size + Tall, -0.05), -N.Z, 0.2);
+				}
+				Dead.push_back(FVector2D(Lx, Y));
+			}
+		}
+		// fils de laiton entre veilleuses voisines : les constellations du registre
+		for (size_t i = 0; i < Dead.size(); ++i)
+		{
+			size_t Near = i;
+			double Best = 2.6;
+			for (size_t j = i + 1; j < Dead.size(); ++j)
+			{
+				const double D = std::hypot(Dead[i].X - Dead[j].X, Dead[i].Y - Dead[j].Y);
+				if (D < Best && CourHash(static_cast<double>(i) * 1.7 + static_cast<double>(j) * 0.9) > 0.35)
+				{
+					Best = D;
+					Near = j;
+				}
+			}
+			if (Near != i)
+			{
+				const FVector2D A = Dead[i], B = Dead[Near];
+				const double Ux = (B.X - A.X) / Best, Uy = (B.Y - A.Y) / Best;
+				M.Sweep(EMat::Bronze, {G.At(Center + A.X + Ux * 0.55, A.Y + Uy * 0.55, Front - 0.05), G.At(Center + B.X - Ux * 0.55, B.Y - Uy * 0.55, Front - 0.05)}, 0.03, 5);
+			}
+		}
+		M.Light(EBSCourLight::LastStar, G.At(Center + Last.X, Last.Y - 0.6, Front - 3.2), Lights);
 	}
 
 	/** Statue ou candélabre, bannière ou feston : même règle que Godot pour les tentures et les bougies. */
@@ -421,9 +546,10 @@ namespace BSCourCourtImpl
 		{
 			return Line > 1 && Line < N - 1 && std::abs(Line - DoorBay) > 1 && CourHash(Line * 5.7 + SideIndex * 2.3) < 0.2;
 		};
-		// trois travées hautes laissent la place au repère du côté : rosace à l'ouest, colosse au sud
+		// trois travées hautes laissent la place au repère du côté : rosace à l'ouest, registre des astres au sud, hors de l'axe
 		const bool bLandmark = SideIndex != 0;
-		auto Cleared = [&](double X) { return bLandmark && std::fabs(X) < 8.9; };
+		const double LandmarkX = bSouth ? -12.0 : 0.0;
+		auto Cleared = [&](double X) { return bLandmark && std::fabs(X - LandmarkX) < 8.9; };
 		for (int32 i = 0; i < N; ++i)
 		{
 			FCourBay& B = Bays[static_cast<size_t>(i)];
@@ -703,6 +829,7 @@ namespace BSCourCourtImpl
 		else if (bSouth)
 		{
 			Colossus(M, G);
+			StarRegister(M, G, Lights);
 		}
 		for (const double X : {-12.0, 12.0})
 		{

@@ -260,6 +260,14 @@ struct BESTSLAYER_API FBSRadomeCalibration
 	float ExposureEV = 0.4f;
 	float SunLuxPerEnergy = 3.14f;
 	float RimLuxPerEnergy = 3.14f;
+	/** Appoint froid du décor, à l'opposé du soleil, sans ombre ni reflet (lux ; 0 = éteint). */
+	float ColdFillLux = 0.f;
+	/** Sa couleur (linéaire). */
+	FLinearColor ColdFillTint = FLinearColor(0.3f, 0.5f, 1.f);
+	/** Sa hauteur (degrés) : assez haut pour toucher le sol. */
+	float ColdFillElevationDeg = 40.f;
+	/** Balance de la SkyLight (linéaire) : le ciel du couchant peindrait les ombres en orange. */
+	FLinearColor SkyLightTint = FLinearColor(1.f, 1.f, 1.f);
 	float AccentCdPerEnergy = 11.3f;
 	float DomeCdPerEnergy = 31.f;
 	float LampCdPerEnergy = 6.3f;
