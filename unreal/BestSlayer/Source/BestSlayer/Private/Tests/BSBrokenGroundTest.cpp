@@ -150,6 +150,29 @@ BS_TEST(FBSGroundRoundTest, "BestSlayer.Sol.Formes.JamaisUnCercleAuCompas")
 	for (const float R : Far) { Var += FMath::Square(R - Mean) / 72.f; }
 	std::printf("  mesure : bord d'un disque de 620 cm, écart type %.1f cm autour de %.0f\n", FMath::Sqrt(Var), Mean);
 	BS_TRUE("le bord n'est pas un cercle", FMath::Sqrt(Var) > 7.f);
+	// Des arêtes droites, longues et inégales, dont aucun coin ne sort de la marge, de 0,6 à 40 m
+	for (const float R : {60.f, 190.f, 350.f, 620.f, 1500.f, 4000.f})
+	{
+		for (int32 Seed = 0; Seed < 12; ++Seed)
+		{
+			FBSGroundShape Round;
+			Round.Along = Round.Across = R;
+			Round.Seed = Seed;
+			TArray<BSBrokenGround::FPiece> Cut;
+			BSBrokenGround::Pieces(Round, Cut);
+			float Worst = 0.f;
+			for (const BSBrokenGround::FPiece& Piece : Cut) { for (int32 I = 0; I < Piece.Num; ++I) { Worst = FMath::Max(Worst, Round.Gap(FVector(Piece.P[I].X, Piece.P[I].Y, 0.0))); } }
+			BS_TRUE("ses coins restent dans la marge", Worst <= BSBrokenGround::OverOf(Round) + 0.1f);
+			BS_TRUE("et il en a vraiment", Worst > 0.25f * BSBrokenGround::OverOf(Round));
+		}
+	}
+	// Dès le début de l'annonce, le milieu a déjà ses dalles : on lit une surface, pas une couronne
+	FBSGroundLook Start = LookAt(0.f);
+	Start.bCalm = true;
+	int32 Inner = 0;
+	for (const FVector& V : FShot(Disc, Start).Rock.Vertices) { Inner += V.Z > 3.0 && Disc.Depth(V) > 0.4f * Disc.Along ? 1 : 0; }
+	std::printf("  mesure : %d sommets levés au milieu dès la première image\n", Inner);
+	BS_TRUE("le milieu n'est pas vide", Inner > 400);
 	BS_PASS;
 }
 

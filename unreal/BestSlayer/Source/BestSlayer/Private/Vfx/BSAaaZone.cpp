@@ -77,12 +77,15 @@ FBSGroundShape BSAaaZone::GroundShape(const FBSAaaZoneMark& Mark)
 	S.Along = Mark.HalfAlong;
 	S.Across = Mark.HalfAcross;
 	S.InnerCm = Mark.Shape == 2 ? Mark.InnerCm : 0.f;
+	S.Seed = Mark.Seed;
 	return S;
 }
 
 void BSAaaZone::KeepSlabs(FBSAaaZoneMark& Mark, const FBSAaaZoneMark* Before)
 {
 	Mark.SideCm = Before && Before->SideCm > 0.f ? Before->SideCm : BSBrokenGround::CellCm(GroundShape(Mark).AreaM2());
+	// Un contour à elle, tiré de sa place de naissance quand l'appelant n'a rien dit
+	if (Mark.Seed == 0) { Mark.Seed = Before ? Before->Seed : 1 + FMath::FloorToInt(997.f * BSVfxMath::Hash(FMath::RoundToInt(static_cast<float>(Mark.Center.X)), FMath::RoundToInt(static_cast<float>(Mark.Center.Y)))); }
 }
 
 void BSAaaZone::Break(const FBSAaaZoneMark& Mark, float TimeS, const BSBrokenGround::FFloor& Floor, const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow, bool bCalm)

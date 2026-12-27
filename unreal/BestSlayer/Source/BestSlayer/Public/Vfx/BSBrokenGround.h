@@ -8,7 +8,8 @@
  *
  * Le sol est découpé en éclats de dalles ancrés au monde. Une zone prend tous les éclats qu'elle touche ; ceux qui en
  * sortent trop sont taillés à sa limite. La zone montrée contient donc toujours la zone qui blesse, et la dépasse d'un
- * demi-pas au plus (OverCm).
+ * demi-pas au plus (OverCm). Un disque se casse en longues arêtes droites et inégales, tangentes au cercle qui blesse :
+ * leurs coins dépassent dans la même marge, et le bord ne se lit plus comme un cercle.
  * Des dalles se lèvent du bord vers le cœur : quand la dernière monte, le coup tombe. Rien ne part du centre.
  */
 struct BESTSLAYER_API FBSGroundShape
@@ -28,6 +29,8 @@ struct BESTSLAYER_API FBSGroundShape
 	float Along = 100.f, Across = 100.f;
 	float InnerCm = 0.f;
 	float HalfDeg = 180.f;
+	/** Tirage du contour d'un disque ou d'un arc : ses cassures restent en place tant qu'il ne change pas. */
+	int32 Seed = 0;
 
 	/** Distance à plat (cm) d'un point à la forme ; 0 dedans. */
 	float Gap(const FVector& P) const;
@@ -223,8 +226,8 @@ namespace BSBrokenGround
 	 */
 	BESTSLAYER_API void Build(const FBSGroundShape& Shape, const FBSGroundLook& Look, const FFloor& Floor, const FVector& Camera, float EnergyRef, FBSVfxMesh& Glow);
 
-	/** Une dalle, levée de RiseCm du côté Uphill. FloorZ : hauteur du sol sous chaque sommet de l'éclat. Lod : détail de FBSGroundCrowd ; Eye : une dalle simple n'a pas de tranche au dos. */
-	BESTSLAYER_API void Slab(const FPiece& Piece, const double* FloorZ, const FVector2D& Uphill, float RiseCm, float Heat, const FLinearColor& Hot, float Tint, int32 Lod, FBSVfxMesh& Rock, const FVector* Eye = nullptr);
+	/** Une dalle, levée de RiseCm du côté Uphill. FloorZ : hauteur du sol sous chaque sommet de l'éclat. Lod : détail de FBSGroundCrowd ; Eye : une dalle simple n'a pas de tranche au dos. BackCm : la pierre s'est effritée d'autant, le trou ardent garde la vraie taille. */
+	BESTSLAYER_API void Slab(const FPiece& Piece, const double* FloorZ, const FVector2D& Uphill, float RiseCm, float Heat, const FLinearColor& Hot, float Tint, int32 Lod, FBSVfxMesh& Rock, const FVector* Eye = nullptr, float BackCm = 0.f);
 
 	/** Éclat de pierre pointu en vol, de At vers Dir : le trajet d'un corps ou d'un tir annoncé. */
 	BESTSLAYER_API void Splinter(FBSVfxMesh& Glow, const FVector& At, const FVector& Dir, float LengthCm, float Spin, float Heat, const FLinearColor& Hot, int32 Id);
