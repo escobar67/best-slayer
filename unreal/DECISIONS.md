@@ -785,3 +785,17 @@ Rien ici n'a été vu en jeu : mesures, calculs et aperçus du cloud seulement. 
 - **Q-77. La relance de cartes coûte 50 or, puis ×1,2** (corrige Q-31). À ×1,5, l'or restait. `forge.json > reroll`.
 - **Q-78. En duel, 27 % d'avance au plus, 30 % de retard au plus**, approche comptée. Les correctifs restent entre 0,85 et 1,25 : au-delà, c'est le kit qu'il faut changer. `pvp.json > hero_damage_dealt, hero_damage_taken`.
 - **Q-79. Banc court à chaque suite, banc long pour régler.** Sur 12 parties, un héros varie de 10 % : le court juge les quatre ensemble. `BS_BANC_LONG=1`, puis `BS_ESSAI="clé=valeur"` pour essayer sans recompiler.
+
+### Dernière passe d'image (audit du 25/12 : 7,6/10)
+- **Q-80. Les gestes s'écrivent dans les données, par-dessus les clips.** Aucun import à réussir de plus. L'ultime du Fantassin devient un vrai geste ; Sévère, Brèche, Demain-9 et les boss engagent bassin et buste. Aucun dégât décalé. `gestes.json`, `boss_gestures.json`.
+- **Q-81. Aucun coup ne peut redevenir une pose fixe** : 100 coups contrôlés (ampleur, instant, corps, silhouette noire à 15 m). `BestSlayer.Body.Amplitude*`.
+- **Q-82. Un danger au sol, ce sont des dalles qui se lèvent**, taillées à la limite qui blesse. Un disque peint reste un disque. La part levée dit le temps restant. `vfx.json > broken_ground`.
+- **Q-83. L'annonce reste tant que le coup blesse** : Volant, bélier, crochet, aimant, scies. Le bond du Faucheur n'a sa bande que chez l'Élite : une par Faucheur saturerait le sol.
+- **Q-84. Demain-9 a une nacre rose, mauve et pêche**, prise à son pan de tissu. Chaque ennemi laisse ses propres débris. `vfx.json`.
+- **Q-85. Les pièges d'arène récompensent la poussée** (suite de Q-65) : un ennemi poussé y perd trois fois plus, attendre au bord rapporte peu, un boss y perd 5 % de sa vie au plus. `arena_mue.json`.
+- **Q-86. En foule, trois rangs de lumière** : qui attaque, puis boss et Élites, puis ceux qui attendent. Rien ne change jusqu'à 12 ennemis. `contour_personnages.json > rangs`.
+- **Q-87. Un grand corps qui attend devant le boss s'efface.** Jamais s'il attaque, vient d'être frappé ou est à moins de 4 m du héros.
+- **Q-88. Un boss ne s'éclaire que dans une limite propre à lui** : trop clair, le Contremaître perdait ses teintes validées. Sa taille et sa place visible comptent plus que sa clarté.
+- **Q-89. Turquoise au seul Fantassin, violet à la seule Faille.** Liens d'Élites en laiton, aura de Brèche en ivoire. Le Pétard est orange, le Faucheur vraiment rouge. Un contrôle refuse une couleur d'écran servie comme linéaire : `check_couleurs.py`.
+- **Q-90. Tank, Tireur et Pétard resculptés en Blender**, mêmes os, mêmes clips, même silhouette. Aucun service payant. `tools/blender/enemy_trio.py`.
+- **Q-91. Cour des Astres Morts : un vrai après-midi le jour, et au sud le registre des astres**, un mur de lampes mortes dont une seule brûle encore. Radôme : ombres bleues, pour que le feu ressorte.

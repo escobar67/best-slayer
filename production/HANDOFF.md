@@ -11,6 +11,10 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-27 (Claude, fil « Corriger le jeu Unreal sans PC », PR 567) : **dernière passe d'image, après un audit neuf à 7,6/10.**
+  Décisions Q-66 à Q-91. Gestes écrits par-dessus les clips (`Data/gestes.json`), dangers au sol en dalles levées (`Vfx/BSBrokenGround`), rangs de lumière en
+  foule (`Enemies/BSCrowdRank`), pièges d'arène rééquilibrés (Q-85), Tank, Tireur et Pétard resculptés, Radôme et Cour rééclairés, équilibre des héros terminé.
+  Contrôles neufs : `check_couleurs.py`, `check_trio.py`, `arena/foule/verifier.py`. **Attend le PC** : `matin.ps1 -Retour`, puis P93 à P97. Jamais vu en jeu.
 - 2026-12-26 (Claude, fil « Pousser le jeu plus loin, sans PC ») : **l'arène se transforme après chaque boss** (Unreal seulement, choix de Juan David, Q-65).
   Règles pures `Match/BSArenaShift`, mise en scène `Match/BSArenaShiftStage`, réglages `unreal/BestSlayer/Data/arena_mue.json`. Posé par `ABSMatchDirector::TickShift`
   une fois la dépouille à terre, avant les cartes ; remis en place à la reprise ; coop : événement `mue`, protocole 117. Les apparitions évitent les pièges.
@@ -22,7 +26,7 @@
   valeur de Godot. `-BSSansReglages` coupe tout : c'est ainsi que tournent les tests du PC, pour comparer avec Godot. Mode d'emploi : `reglages/README.md`.
   **Lots, jeu** : héros, caméra, animation, capes, ennemis, bestiaire (Arpenteur, Bourdon, Glaneur), boss, économie, Foyer, partie, joueurs (codes, duel).
   **Lots, image et son** : matières, horde (contour, sols, Élites), cartes, écrans, HUD (deux passes), textes français et anglais, son, musique, mixage.
-  **Lots, livraison** : jeu empaqueté (`unreal/tools/livrer.ps1`), profils d'image selon le PC. **Encore en cours** : équilibre des héros.
+  **Lots, livraison** : jeu empaqueté (`unreal/tools/livrer.ps1`), profils d'image selon le PC. Équilibre des héros : fini le 27.
   Protocole réseau 116. La musique se refait avec `unreal/tools/music/` (`derive_music_layers.py` n'existe plus).
   **« Ton tueur »** reste refusé, voir l'entrée du 25.
   **Attend le PC**, une seule commande, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -Retour` (voir `unreal/README.md`, « Sur le PC »).
