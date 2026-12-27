@@ -149,9 +149,16 @@ float cut = lerp(-(EdgeWidth + CharWidth), 1.0, Progress);
 float edge = 1.0 - smoothstep(cut, cut + max(EdgeWidth, 0.0001), v);
 float charred = 1.0 - smoothstep(cut + EdgeWidth, cut + EdgeWidth + max(CharWidth, 0.0001), v);
 float on = step(0.0001, Progress);
-// Un Élite qui cache le boss s'efface en trame fine (FBSCrowdRank::StepVeil), que l'anticrénelage temporel fond
+// Un corps qui cache le boss s'efface en trame fine (VEIL), que l'anticrénelage temporel fond
 float grain = frac(52.9829189 * frac(dot(Parameters.SvPosition.xy + 5.588238 * View.StateFrameIndexMod8, float2(0.06711056, 0.00583715))));
 return float4(Progress >= 1.0 || grain < Veil ? 0.0 : step(cut, v), edge * on, charred * on, 1.0);
+"""
+# Le corps ne s'ouvre que là où il couvre le boss, bord fondu : ailes, tête et pieds restent pleins à côté (FBSCrowdWindow::OpenAt).
+# Pos : position relative à la caméra ; X, Y, W, H : place du boss à l'écran, en tangentes du champ.
+VEIL = r"""
+float3 q = float3(dot(Pos, View.ViewRight), dot(Pos, View.ViewUp), dot(Pos, View.ViewForward));
+float2 s = (q.xy / max(q.z, 1.0) - float2(X, Y)) / max(float2(W, H), 0.0001);
+return Veil * (1.0 - smoothstep(1.0, 1.0 + %(fondu).4f, sqrt(length(s * s))));
 """
 # Saturation de painted_look.gd > adjust_albedo (Image.adjust_bcs) : sur les valeurs sRGB de la texture, vers la moyenne
 # des trois canaux. Le nœud Desaturation d'Unreal travaille en linéaire vers la luminance : ennemis plus gris que dans
@@ -186,6 +193,9 @@ RANG_MATTE = "return lerp(Rough, 1.0, saturate(Rank) * %(fond_mat).4f + saturate
 RANG_RIM = "return Rim * (1.0 + saturate(Rank) * (%(fond_lisere).4f - 1.0) + saturate(-Rank) * (%(attaque_lisere).4f - 1.0)) * (1.0 + Lift * (%(foule_lisere).4f - 1.0));"
 # Les lueurs du type montent avec le corps qui attaque : les fissures du Bourdon ne s'éteignent pas dans sa propre clarté
 RANG_GLOW = "return Glow * (1.0 + saturate(Rank) * (%(fond_lueur).4f - 1.0) + saturate(-Rank) * (%(attaque_lueur).4f - 1.0));"
+# Celui qui attaque devant un boss laisse voir à travers lui, mais pas son annonce : ce que la trame enlève à son liseré et à ses
+# lueurs, les pixels gardés le rendent
+RANG_KEEP = "return Light / (1.0 - min(Veil, 0.8) * saturate(-Rank));"
 RIM_FROM_ALBEDO = r"""
 float3 b = max(Base, 0.0);
 float peak = max(max(b.r, b.g), max(b.b, 0.0001));
@@ -211,13 +221,21 @@ def _custom(mat, title, code, inputs, output_type, x, y):
     return e
 
 
-def _dissolve(mat, base, emission):
+def _veil(mat):
+    """Part effacée de chaque point d'un corps devant un boss, et la position relative à la caméra qui a servi."""
+    with open(os.path.join(PROJECT, "Data", "contour_personnages.json"), encoding="utf-8") as f:
+        code = VEIL % json.load(f)["rangs"]["voile"]
+    pos = _expr(mat, unreal.MaterialExpressionWorldPosition, 0, 1900,
+                world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE)
+    pins = [("Veil", _per_body(mat, "CrowdVeil", 1, 0, 3150))] + [(pin, _per_body(mat, "CrowdWindow" + pin, 3 + i, 0, 3250 + 100 * i)) for i, pin in enumerate("XYWH")]
+    return _custom(mat, "Fenetre sur le boss", code, [("Pos", pos)] + pins, unreal.CustomMaterialOutputType.CMOT_FLOAT1, 250, 3150), pos
+
+
+def _dissolve(mat, base, emission, veil, pos):
     """Branche couleur, émission et découpe de la dissolution sur base et emission."""
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
     mat.set_editor_property("opacity_mask_clip_value", 0.5)
     # Les deux positions en espace relatif à la caméra : un nœud Custom ne reçoit pas les grandes coordonnées du monde
-    pos = _expr(mat, unreal.MaterialExpressionWorldPosition, 0, 1900,
-                world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE)
     origin = _expr(mat, unreal.MaterialExpressionTransformPosition, 200, 2050,
                    transform_source_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD,
                    transform_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_TRANSLATED_WORLD)
@@ -225,7 +243,7 @@ def _dissolve(mat, base, emission):
     dials = [("Noise", 1.6), ("Seed", 0.0), ("Height", 2.0), ("HeightBias", 0.75), ("EdgeWidth", 0.015), ("CharWidth", 0.14), ("Progress", 0.0)]
     inputs = [("Pos", pos), ("Origin", origin), ("Up", _vector(mat, "DissolveUp", unreal.LinearColor(0, 0, 1, 0), 0, 2250))]
     inputs += [(pin, _scalar(mat, "Dissolve" + pin, value, 0, 2450 + 100 * i)) for i, (pin, value) in enumerate(dials)]
-    inputs.append(("Veil", _per_body(mat, "CrowdVeil", 1, 0, 3150)))
+    inputs.append(("Veil", veil))
     state = _custom(mat, "Dissolution", DISSOLVE_MASK, inputs, unreal.CustomMaterialOutputType.CMOT_FLOAT4, 500, 1900)
     float3 = unreal.CustomMaterialOutputType.CMOT_FLOAT3
     color = _custom(mat, "Matiere brulee", DISSOLVE_COLOR, [
@@ -397,7 +415,10 @@ def build_master(name, two_sided, pieces=False, dissolve=False, near=True, plain
         offset = _vector(mat, "BuildOffset", unreal.LinearColor(0, 0, 0, 0), -500, 2200)
         MEL.connect_material_property(offset, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     elif dissolve:
-        _dissolve(mat, final_color, add)
+        veil, pos = _veil(mat)
+        add = _custom(mat, "Annonce entiere", RANG_KEEP, [("Light", add), ("Veil", veil), ("Rank", rank)],
+                      unreal.CustomMaterialOutputType.CMOT_FLOAT3, -100, 1150)
+        _dissolve(mat, final_color, add, veil, pos)
     else:
         MEL.connect_material_property(add, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
 

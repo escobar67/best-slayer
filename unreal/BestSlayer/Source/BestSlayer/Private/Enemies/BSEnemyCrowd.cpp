@@ -199,7 +199,8 @@ void UBSEnemyCrowd::ShowRanks(const FVector& Eye, const FVector& Ahead, float Fo
 		Foe.Wide = Rank.WideOf(Enemy->EnemyId);
 		Foe.bElite = Enemy->IsElite();
 		Foe.bReady = Member.ReadyLeftS > 0.f;
-		Foe.bFought = Member.StruckAgoS < Rank.VeilStruckS || FVector::Dist2D(Hero, Enemy->GetActorLocation()) < Rank.VeilNearCm;
+		Foe.bFought = Member.StruckAgoS < Rank.VeilStruckS;
+		Foe.bNear = FVector::Dist2D(Hero, Enemy->GetActorLocation()) < Rank.VeilNearCm;
 		Foes.Add(Foe);
 		Owners.Add(Pair.Value);
 	}
@@ -211,6 +212,7 @@ void UBSEnemyCrowd::ShowRanks(const FVector& Eye, const FVector& Ahead, float Fo
 		FBSCrowdFoe Foe;
 		Foe.At = It->GetActorLocation();
 		Foe.HeightCm = 2.f * It->GetSimpleCollisionHalfHeight();
+		Foe.Wide = Rank.WideOf(It->BossId);
 		Foe.bBoss = true;
 		Foes.Add(Foe);
 	}
@@ -221,6 +223,7 @@ void UBSEnemyCrowd::ShowRanks(const FVector& Eye, const FVector& Ahead, float Fo
 	{
 		FMember& Member = Members[Owners[I]];
 		ABSEnemyBase& Enemy = *Member.Body.Get();
+		Wanted[I] = Rank.VeiledRank(Wanted[I], Member.Veil, Foes[I].bReady || Foes[I].bNear);
 		Member.Rank = Rank.Ease(Member.Rank, Wanted[I], DeltaTime);
 		// Un cinquantième de cran ne se voit pas : la foule immobile n'envoie rien à la carte graphique
 		if (FMath::Abs(Member.Rank - Member.SentRank) >= 0.02f || (Member.Rank != Member.SentRank && Member.Rank == Wanted[I]))
@@ -233,7 +236,9 @@ void UBSEnemyCrowd::ShowRanks(const FVector& Eye, const FVector& Ahead, float Fo
 			Member.SentLift = Lift;
 			Send(Enemy, FBSCrowdRank::LiftSlot, Lift);
 		}
-		Rank.StepVeil(Member.Veil, Rank.Hides(Foes[I], Foes, Eye, Ahead), Foes[I].bReady || Foes[I].bFought, DeltaTime);
+		FBSCrowdWindow Window = Member.Window;
+		Rank.StepVeil(Member.Veil, Rank.Hides(Foes[I], Foes, Eye, Ahead, &Window), Foes[I], DeltaTime);
+		if (Member.Veil.Shown > 0.f) { SendWindow(Member, Enemy, Window); }
 		if (Member.Veil.Shown != Member.SentVeil)
 		{
 			if (!Member.Worn.IsLent()) { WearVeil(Member, Enemy); }
@@ -252,6 +257,18 @@ void UBSEnemyCrowd::Send(ABSEnemyBase& Enemy, int32 Slot, float Value)
 	{
 		if (Part->ComponentHasTag(UBSEliteComponent::TrophyTag)) { Part->SetCustomPrimitiveDataFloat(Slot, Value); }
 	});
+}
+
+void UBSEnemyCrowd::SendWindow(FMember& Member, ABSEnemyBase& Enemy, const FBSCrowdWindow& Now)
+{
+	const float Next[] = {Now.X, Now.Y, Now.HalfWide, Now.HalfTall}, Last[] = {Member.Window.X, Member.Window.Y, Member.Window.HalfWide, Member.Window.HalfTall};
+	for (int32 I = 0; I < 4; ++I)
+	{
+		// Un millième de champ : moins d'un pixel
+		if (FMath::Abs(Next[I] - Last[I]) < 0.001f && Member.SentVeil > 0.f) { continue; }
+		Send(Enemy, FBSCrowdRank::WindowSlot + I, Next[I]);
+		(I == 0 ? Member.Window.X : I == 1 ? Member.Window.Y : I == 2 ? Member.Window.HalfWide : Member.Window.HalfTall) = Next[I];
+	}
 }
 
 void UBSEnemyCrowd::WearVeil(FMember& Member, ABSEnemyBase& Enemy)

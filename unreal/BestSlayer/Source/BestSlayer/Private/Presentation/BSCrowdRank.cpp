@@ -4,9 +4,6 @@
 
 namespace BSCrowdRankDetail
 {
-	/** Largeur d'un corps, en part de sa hauteur : assez pour ses bras et sa hotte. */
-	constexpr double HalfWide = 0.28;
-
 	float Smooth(float A, float B, float X)
 	{
 		const float T = FMath::Clamp((X - A) / (B - A), 0.f, 1.f);
@@ -83,6 +80,7 @@ bool FBSCrowdRank::Load(const FBSFlatJson& Json)
 	VeilFrom = Json.NumberOr(TEXT("rangs.voile.part"), VeilFrom);
 	VeilWaitS = Json.NumberOr(TEXT("rangs.voile.attente_s"), VeilWaitS);
 	VeilMax = FMath::Clamp(Json.NumberOr(TEXT("rangs.voile.force"), VeilMax), 0.f, 0.8f);
+	VeilReady = FMath::Clamp(Json.NumberOr(TEXT("rangs.voile.force_attaque"), VeilReady), 0.f, VeilMax);
 	VeilTallCm = 100.f * Json.NumberOr(TEXT("rangs.voile.grand_m"), 0.01f * VeilTallCm);
 	VeilNearCm = 100.f * Json.NumberOr(TEXT("rangs.voile.pres_m"), 0.f);
 	VeilStruckS = Json.NumberOr(TEXT("rangs.voile.frappe_s"), VeilStruckS);
@@ -90,6 +88,13 @@ bool FBSCrowdRank::Load(const FBSFlatJson& Json)
 	VeilBackS = Json.NumberOr(TEXT("rangs.voile.retour_s"), VeilBackS);
 	bOn = true;
 	return true;
+}
+
+float FBSCrowdWindow::OpenAt(float AtX, float AtY, float Soft) const
+{
+	if (!IsSet() || HalfWide <= 0.f) { return 0.f; }
+	const float U = (AtX - X) / HalfWide, V = (AtY - Y) / HalfTall;
+	return 1.f - BSCrowdRankDetail::Smooth(1.f, 1.f + Soft, FMath::Sqrt(FMath::Sqrt(U * U * U * U + V * V * V * V)));
 }
 
 float FBSCrowdRank::Force(int32 Count) const
@@ -156,10 +161,10 @@ float FBSCrowdRank::Ease(float Now, float Wanted, float Dt) const
 	return Span <= 0.f ? Wanted : FMath::Clamp(Wanted, Now - Dt / Span, Now + Dt / Span);
 }
 
-float FBSCrowdRank::Hides(const FBSCrowdFoe& Body, const TArray<FBSCrowdFoe>& Foes, const FVector& Eye, const FVector& Ahead) const
+float FBSCrowdRank::Hides(const FBSCrowdFoe& Body, const TArray<FBSCrowdFoe>& Foes, const FVector& Eye, const FVector& Ahead, FBSCrowdWindow* OutWindow) const
 {
 	using namespace BSCrowdRankDetail;
-	if (!bOn || Body.bBoss || Body.bReady || Body.bFought || (!Body.bElite && Body.HeightCm < VeilTallCm))
+	if (!bOn || Body.bBoss || ((Body.bReady || Body.bNear) && VeilReady <= 0.f) || Body.bFought || (!Body.bElite && Body.HeightCm < VeilTallCm))
 	{
 		return 0.f;
 	}
@@ -170,20 +175,30 @@ float FBSCrowdRank::Hides(const FBSCrowdFoe& Body, const TArray<FBSCrowdFoe>& Fo
 	{
 		const FSeen Boss = Foe.bBoss ? View.See(Foe) : FSeen();
 		if (!Mine.bFront || !Boss.bFront || Boss.DeepCm <= Mine.DeepCm) { continue; }
-		const double Wide = Common(Mine.X, Mine.Half * Body.Wide, Boss.X, Boss.Half * 2.0 * HalfWide);
+		const double Wide = Common(Mine.X, Mine.Half * Body.Wide, Boss.X, Boss.Half * Foe.Wide);
 		const double Tall = Common(Mine.Y, Mine.Half, Boss.Y, Boss.Half);
-		Most = FMath::Max(Most, Wide * Tall / (Boss.Half * Boss.Half * 8.0 * HalfWide));
+		const double Part = Wide * Tall / (Boss.Half * Boss.Half * 4.0 * Foe.Wide);
+		if (Part <= Most) { continue; }
+		Most = Part;
+		if (OutWindow != nullptr) { *OutWindow = {static_cast<float>(Boss.X), static_cast<float>(Boss.Y), static_cast<float>(Boss.Half * Foe.Wide), static_cast<float>(Boss.Half)}; }
 	}
 	return static_cast<float>(FMath::Min(Most, 1.0));
 }
 
-void FBSCrowdRank::StepVeil(FBSCrowdVeil& Veil, float Hidden, bool bNeeded, float Dt) const
+void FBSCrowdRank::StepVeil(FBSCrowdVeil& Veil, float Hidden, const FBSCrowdFoe& Body, float Dt) const
 {
+	const bool bLight = Body.bReady || Body.bNear;
 	// Il faut découvrir la moitié de ce qui a déclenché l'effacement pour en sortir : pas de va-et-vient au seuil
-	const bool bHides = !bNeeded && Hidden >= (Veil.HidesS >= VeilWaitS ? 0.5f * VeilFrom : VeilFrom);
-	Veil.HidesS = bHides ? FMath::Min(Veil.HidesS + Dt, VeilWaitS) : 0.f;
-	const float Wanted = Veil.HidesS >= VeilWaitS ? VeilMax : 0.f;
-	const float Span = Wanted > Veil.Shown ? VeilS : bNeeded ? VeilBackS : VeilS;
+	const bool bHides = !Body.bFought && Hidden >= (Veil.HidesS >= VeilWaitS ? 0.5f * VeilFrom : VeilFrom);
+	// Une attaque est plus courte que l'attente : devant le boss, celui qui frappe le découvre tout de suite
+	Veil.HidesS = !bHides ? 0.f : Body.bReady ? VeilWaitS : FMath::Min(Veil.HidesS + Dt, VeilWaitS);
+	const float Wanted = Veil.HidesS >= VeilWaitS ? (bLight ? VeilReady : VeilMax) : 0.f;
+	const float Span = Wanted > Veil.Shown ? VeilS : Body.bReady || Body.bFought ? VeilBackS : VeilS;
 	const float Step = Span <= 0.f ? 1.f : VeilMax * Dt / Span;
 	Veil.Shown = FMath::Clamp(Wanted, Veil.Shown - Step, Veil.Shown + Step);
+}
+
+float FBSCrowdRank::VeiledRank(float Wanted, const FBSCrowdVeil& Veil, bool bReady) const
+{
+	return bReady || VeilMax <= 0.f || Veil.Shown <= 0.f ? Wanted : FMath::Lerp(Wanted, 1.f, FMath::Min(Veil.Shown / VeilMax, 1.f));
 }

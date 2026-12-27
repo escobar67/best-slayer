@@ -468,6 +468,11 @@ def shoot(path, spp, denoise):
     return out
 
 
+def own_color(passes):
+    """Couleur propre de ce que voit chaque point, sans lumière."""
+    return sum(stack(next(v for k, v in passes.items() if w in k), "RGB") for w in ("Diffuse Color", "Glossy Color"))
+
+
 def stack(group, axes):
     return np.stack([group[a] if a in group else group[a.lower()] for a in axes], -1).reshape(-1, 3)
 
@@ -597,11 +602,15 @@ for view in VIEWS or (list(foule.MAIN) if HORDE else ["jeu", "nord", "est"]):
             return next(iter(passes[next(k for k in passes if "Index" in k)].values()))
         foule_index, boss_seen = crowd.seen(numbers)
         for o in crowd.live:   # le décor se calcule aussi derrière un corps qui s'efface
-            o.hide_render = o.pass_index in crowd.veiled
+            o.hide_render = o.pass_index in crowd.veil
     g = shoot(os.path.join(TMP, "g.exr"), 1, False)
     for o in crowd.live if HORDE else ():
         o.hide_render = False
-    foule_own = sum(stack(next(v for k, v in g.items() if w in k), "RGB") for w in ("Diffuse Color", "Glossy Color")) if HORDE else None
+    if HORDE and crowd.veil:   # là où ce corps reste plein, sa propre couleur et sa brume, pas celles du fond
+        whole_g = shoot(os.path.join(TMP, "g2.exr"), 1, False)
+    foule_own = own_color(g) if HORDE else None
+    if HORDE and crowd.veil:
+        foule_own = np.where(crowd.ghost.ravel()[:, None], foule_own, own_color(whole_g))
     c.max_bounces = 3
     code = np.rint(stack(g["Misc"], "RGB")[:, 2]).astype(int)
     ids, block_of = np.where(code > 0, code % 64, 0), np.maximum(code, 0) // 64
@@ -651,12 +660,22 @@ for view in VIEWS or (list(foule.MAIN) if HORDE else ["jeu", "nord", "est"]):
     ray = (np.stack(np.meshgrid(np.arange(W) + .5 - W / 2, H / 2 - np.arange(H) - .5), -1) / focal).reshape(-1, 2)
     ray = ray[:, :1] * right + ray[:, 1:] * up + front
     ray /= np.linalg.norm(ray, axis=1)[:, None]
-    fogged = fog(eye, position)[:, None]
+    seen_at = position
+    worn = np.isin(crowd.cover.ravel(), list(crowd.veil)) if HORDE else np.zeros(len(rgb), bool)   # points d'un corps effacé, même en partie
+    if worn.any():
+        seen_at = np.where((worn & (crowd.clear.ravel() < .5))[:, None], stack(whole_g["Position"], "XYZ"), position)
+    fogged = fog(eye, seen_at)[:, None]
     fog_c = np.array(linear(look["fog_color"]))
-    rgb = np.where(solid[:, None], rgb * fogged + fog_c * (1 - fogged), 0)
+    body = rgb * fogged + fog_c * (1 - fogged)
+    rgb = np.where(solid[:, None], body, 0)
     empty = np.nonzero(~solid)[0]
     if len(empty):
         rgb[empty] = sky(ray[empty])
+        thin = empty[worn[empty]]   # Blender a mis derrière lui son ciel d'ambiance : on le remplace par le vrai
+        r = ray[thin]
+        at = ((np.arcsin(np.clip(r[:, 2], -1, 1)) / np.pi + .5) * 512).astype(int).clip(0, 511) * 1024 + ((.5 - np.arctan2(r[:, 1], r[:, 0]) / 2 / np.pi) * 1024).astype(int).clip(0, 1023)
+        clear = crowd.clear.ravel()[thin, None]
+        rgb[thin] = np.maximum(body[thin] - panorama[at] * clear, 0) + rgb[thin] * clear
     depth = np.where(solid, (position - eye) @ front, 1e9).reshape(H, W)
     for level, layer in sorted(mist):   # de la plus basse à la plus haute, vue du dessus
         t = (level * .01 - eye[2]) / np.where(np.abs(ray[:, 2]) < 1e-5, 1e-5, ray[:, 2])

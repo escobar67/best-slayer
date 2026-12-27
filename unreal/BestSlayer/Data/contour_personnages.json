@@ -14,7 +14,7 @@
 		"assez": [12, 38],
 		"proche": 0.55, "ecart": 0.3, "elite": 0.6, "taille_proche": 0.13, "taille_fond": 0.05, "efface": 0.9,
 		"monte_s": 0.12, "baisse_s": 0.7, "tient_s": 0.5,
-		"voile": {"part": 0.12, "grand_m": 1.9, "pres_m": 4, "frappe_s": 1.0, "attente_s": 0.8, "force": 0.7, "largeur": {"volant": 1.45}, "pose_s": 0.5, "retour_s": 0.12},
+		"voile": {"part": 0.12, "grand_m": 1.9, "pres_m": 4, "frappe_s": 1.0, "attente_s": 0.8, "force": 0.7, "force_attaque": 0.55, "fondu": 0.35, "largeur": {"volant": 2.4, "bourdon": 0.95, "contremaitre": 0.8, "astrarique": 0.9, "grand_recycleur": 1.05, "mere_crachat": 1.05}, "pose_s": 0.5, "retour_s": 0.12},
 		"boss_gain": {"contremaitre": 2, "astrarique": 2, "grand_recycleur": 2.5, "mere_crachat": 2.5},
 		"image": {"foule_gain": 3.1, "foule_lisere": 3.5, "clair_menage": 10, "attaque_gain": 1.42, "attaque_lueur": 4, "attaque_mat": 0.7, "attaque_lisere": 1.3, "fond_lisere": 0.25, "fond_gain": 0.64, "fond_clair": 1.5, "fond_gris": 0.22, "fond_mat": 0.25, "fond_lueur": 0.45}
 	}
