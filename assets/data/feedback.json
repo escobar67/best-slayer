@@ -297,7 +297,7 @@
 		"heavy": {"push_mps": 4.6, "lift_mps": 2.0, "topple_mps": 8.0, "spin_rps": 4.0},
 		"friction": 0.8, "bounce": 0.1, "linear_damp": 0.1, "angular_damp": 1.5,
 		"landing": {"_doc": "fall_mps = chute minimale ; gap_s = écart mini entre deux sons.", "fall_mps": 1.2, "sound": "pantin_chute_leger", "dust": 3, "dust_size": 0.8, "dust_color": "#6A625A", "gap_s": 0.06},
-		"block": {"slide_m": 0.4, "fall_min_s": 0.45, "void_m": 8.0, "rest_s": 0.25},
+		"block": {"slide_m": 0.4, "fall_min_s": 0.45, "void_m": 8.0, "bounce": 0.06, "rest_s": 0.25},
 		"dim": {"time_s": 0.7, "glass": 0.85},
 		"types": {
 			"faucheur": {"prefix": "mixamorig_", "topple_mult": 1.0, "bones": [
@@ -358,9 +358,9 @@
 				{"part": "baton", "mass": 2, "free": true, "angular_damp": 0.6}
 			]},
 			"volant": {"push_mult": 1.0, "topple_mult": 0.4, "tumble_rps": 4.0, "sound": "pantin_chute_lourd", "height_m": 0.9, "topple_deg": 24, "lie_m": 0.05, "parts": [
-				{"part": "", "mass": 14},
-				{"part": "aile_g", "mass": 1.5, "swing": 110, "twist": 40, "linear_damp": 0.15, "angular_damp": 0.4},
-				{"part": "aile_d", "mass": 1.5, "swing": 110, "twist": 40, "linear_damp": 0.15, "angular_damp": 0.4},
+				{"part": "", "mass": 14, "slump_nm_kg": 10},
+				{"part": "aile_g", "mass": 1.5, "swing": 110, "twist": 40, "linear_damp": 0.15, "angular_damp": 0.4, "twitch_mps": 2.6},
+				{"part": "aile_d", "mass": 1.5, "swing": 110, "twist": 40, "linear_damp": 0.15, "angular_damp": 0.4, "twitch_mps": 2.6},
 				{"part": "queue", "mass": 1.5, "swing": 45, "twist": 20}
 			]}
 		}

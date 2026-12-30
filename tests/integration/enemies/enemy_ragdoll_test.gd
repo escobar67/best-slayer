@@ -295,3 +295,18 @@ func test_only_the_lantern_goes_dark() -> void:
 		else:
 			assert_float(m.albedo_color.v).override_failure_message("%s : %s devient %s" % [mi.name, before[mi], m.albedo_color]).is_equal_approx((before[mi] as Color).v, 0.03)
 	assert_int(dark).is_equal(1)
+
+
+## Le Volant mort se couche : il restait assis sur ses pattes, le bec à plus de 40° en l'air, une fois sur deux.
+func test_a_dead_volant_ends_up_lying_down() -> void:
+	for i in 6:
+		_spawn("volant", Vector3(i * 9.0, 0, 0))
+	await _physics(40)
+	for e in _world.get_children():
+		if e is CharacterBody3D:
+			Combat.hit(e, 100000.0, (e as Node3D).global_position + Vector3(0, 0, -2.0), 4.0, {})
+	await _physics(100)
+	assert_int(_pantins().size()).is_equal(6)
+	for sim: Node in _pantins():
+		var nose := -(sim.get_child(0) as Node3D).global_basis.z
+		assert_float(rad_to_deg(asin(clampf(nose.y, -1.0, 1.0)))).override_failure_message("le Volant reste assis, bec en l'air").is_less(30.0)

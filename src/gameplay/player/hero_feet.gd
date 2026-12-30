@@ -140,6 +140,11 @@ func planted(side: int) -> bool:
 	return not _st.is_empty() and (_st[side] as Foot).locked and _w > 0.5
 
 
+## Le pied `side` fait un pas réflexe : il se déplace en l'air, exprès (tests et diagnostic).
+func stepping(side: int) -> bool:
+	return not _st.is_empty() and (_st[side] as Foot).step >= 0.0
+
+
 ## Position monde affichée de la cheville `side` à la dernière image (tests).
 func foot_position(side: int) -> Vector3:
 	return (_st[side] as Foot).out if not _st.is_empty() else Vector3.ZERO

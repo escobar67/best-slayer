@@ -14,12 +14,12 @@
 - 2026-12-30 (Claude, fil « lancer des fils pour avancer », branche `claude/project-thread-ggc43y`, PR 584) : **points restés sous AAA
   après les réels**. **Dépouilles** : les morts se heurtent et s'empilent (couche `BossRagdoll.CROWD_LAYER`, ignorée du jeu).
   **Soigneur et Volant**, sans squelette, disparaissaient en 0,2 s : `parts_corpse.gd` rend leurs pièces à la physique
-  (étiquettes `corpse_part` posées par `enemy_shapes.gd`), bâton lâché, lanterne qui s'éteint ; repli d'un bloc en effets
+  (étiquettes `corpse_part` posées par `enemy_shapes.gd`), bâton lâché, lanterne qui s'éteint, ailes prises de spasmes, Volant qui se couche (`slump_nm_kg`) ; repli d'un bloc en effets
   bas. **Pieds** (`hero_feet.gd`) : arrêt de course en vrais pas (`braking`), glissement du Fantassin 2,05 → 0,00 m/s à
-  60 images/s et 2,65 → 0,06 à 144 (l'avance `_ahead` suivait la vitesse lissée après l'arrêt du corps) ; jambe de frappe de Demain-9 sans sursaut (`kick_leg` du kit), 43 → 25 rad/s
+  60 images/s et 2,65 → 0,06 à 144 (pieds à moins de 3 cm du sol ; le pied qui avance est levé ; l'avance `_ahead` suivait la vitesse lissée après l'arrêt du corps) ; jambe de frappe de Demain-9 sans sursaut (`kick_leg` du kit), 43 → 25 rad/s
   à l'arrêt, inchangé (57) quand le coup part en pleine course. `EnemyDissolve.apply` partage une matière par matière d'origine. Réglages : `feedback.json > enemy_ragdoll`
   (`parts`, `block`, `dim`) et `hero_motion > feet`. Outils : `capture_pantins.gd` (soigneur, volant, profil),
-  `capture_pieds.gd` → `production/qa/evidence/depouilles-2026-12-30/`. data_version 290. Reste : modèle du Soigneur (cône
+  `capture_pieds.gd` → `production/qa/evidence/depouilles-2026-12-30/`. data_version 290. Plafond : 6 pantins en effets moyens, 12 en hauts ; au-delà, chute d'un bloc sans heurt. Reste : modèle du Soigneur (cône
   gris) trop simple, cristaux d'XP très voyants, coup de Demain-9 lancé en course, Unreal à porter.
 - 2026-12-30 (Claude, fil « Améliorer le ressenti du combat », PR 581) : **ressenti du combat, six idées tirées des
   réels** de Juan David. **Pas** : `hero_footsteps.gd` (posés par le pied réel, pierre ou métal selon `floor_inlay.gd`,

@@ -7,7 +7,8 @@ extends Node
 ## Une pièce = les maillages qui portent (eux ou un parent, sous `Body`) la même étiquette `corpse_part`, posée par
 ## `enemy_shapes.gd` ; sans étiquette, un maillage va à la première pièce, le tronc. Réglages :
 ## `feedback.json > enemy_ragdoll > types > <id> > parts` : `part` (étiquette), `mass` (kg), `swing` / `twist`
-## (degrés), `anchor` (m, repère du corps ; absent = origine du nœud étiqueté), `free` (pièce lâchée, sans lien).
+## (degrés), `anchor` (m, repère du corps ; absent = origine du nœud étiqueté), `free` (pièce lâchée, sans lien),
+## `twitch_mps` (derniers battements), `slump_nm_kg` (affaissement du tronc).
 ##
 ## Au-delà du plafond, en effets bas ou sans écran : la dépouille tombe d'un bloc, sans physique (réglages `block`,
 ## extinction des lumières : `dim`). Présentation seule
@@ -170,6 +171,10 @@ static func _loosen(corpse: Node3D, body: Node3D, pieces: Dictionary, type: Dict
 		if not bodies.is_empty() and not bool(part.get("free", false)):
 			_tie(sim, bodies[0], rb, anchor, center, part)
 		bodies.append(rb)
+		if part.has("twitch_mps"):
+			_twitch(rb, float(part["twitch_mps"]))
+		if part.has("slump_nm_kg"):
+			_slump(rb, float(part["slump_nm_kg"]))
 	for rb in bodies:
 		var share := clampf((rb.global_position.y - feet) / maxf(top - feet, 0.01), 0.0, 1.0)
 		rb.linear_velocity = (go["push"] as Vector3) + (go["topple"] as Vector3) * share
@@ -181,6 +186,26 @@ static func _loosen(corpse: Node3D, body: Node3D, pieces: Dictionary, type: Dict
 		watch.cfg = landing
 		sim.add_child(watch)
 	return bodies
+
+
+## Derniers battements d'une aile : trois à-coups vers le haut, de plus en plus faibles.
+static func _twitch(rb: RigidBody3D, mps: float) -> void:
+	var tween := rb.create_tween()
+	for share: float in [1.0, 0.65, 0.35]:
+		tween.tween_interval(0.2)
+		tween.tween_callback(rb.apply_central_impulse.bind(Vector3.UP * rb.mass * mps * share))
+
+
+## Le tronc s'affaisse à plat ventre après la chute, au lieu de rester assis sur ses pattes, le bec en l'air. Couple par
+## kg, proportionnel à l'inclinaison ; il cesse avant la dissolution.
+static func _slump(rb: RigidBody3D, nm_kg: float) -> void:
+	var tween := rb.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	tween.tween_interval(0.3)
+	tween.tween_method(func(_t: float) -> void:
+		var nose := -rb.global_basis.z
+		var flat := Vector3(nose.x, 0.0, nose.z)
+		if flat.length() > 0.05:
+			rb.apply_torque(nose.cross(flat.normalized()) * rb.mass * nm_kg), 0.0, 1.0, 1.4)
 
 
 static func _anchor(body: Node3D, meshes: Array, part: Dictionary) -> Vector3:
@@ -238,12 +263,14 @@ static func _topple(corpse: Node3D, pivot: Node3D, pieces: Dictionary, away: Vec
 	var lie := float(type.get("lie_m", 0.2)) * size   # demi-épaisseur du corps couché : il se pose sur la dalle, pas dedans
 	var slide := float(block.get("slide_m", 0.4)) * size
 	var time := maxf(sqrt(2.0 * drop / 9.8), float(block.get("fall_min_s", 0.45)))
-	var turn := func(k: float) -> void:
+	var hop := float(block.get("bounce", 0.06))
+	var turn := func(t: float) -> void:   # t = 1 au contact ; il s'accélère jusque-là, puis se relève à peine et se pose
+		var k := t * t if t <= 1.0 else 1.0 - hop * sin(PI * (t - 1.0) / 0.5)
 		pivot.basis = Basis(axis, angle * k)
 		pivot.position = flat * slide * k + Vector3.UP * (lie * k)
 	var tween := corpse.create_tween().set_parallel(true)
 	tween.tween_property(corpse, "position:y", corpse.position.y - drop, time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tween.tween_method(turn, 0.0, 1.0, time * 1.5).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	tween.tween_method(turn, 0.0, 1.5, time * 1.5)
 	var landing: Dictionary = (cfg.get("landing", {}) as Dictionary).duplicate()
 	if not hit.is_empty() and not landing.is_empty():
 		landing["sound"] = type.get("sound", landing.get("sound", ""))

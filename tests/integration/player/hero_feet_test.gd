@@ -71,9 +71,25 @@ func test_the_run_stop_brakes_with_steps_then_plants_both_feet() -> void:
 		return
 	assert_bool(bool(feet.get("braking"))).is_false()
 	_move = Vector2.ZERO
+	# À chaque image affichée, un pied d'appui ne bouge pas une fois le corps arrêté (un pas réflexe, en l'air, ne compte pas)
+	var slip := [0.0, 0]
+	var last := [null, null]
+	var watch := func() -> void:
+		for side in 2:
+			var still: bool = hero.velocity.length() < 0.01 and bool(feet.call("planted", side)) and not bool(feet.call("stepping", side))
+			var at: Vector3 = feet.call("foot_position", side)
+			if still and last[side] != null:
+				slip[0] = maxf(slip[0], Vector2(at.x - last[side].x, at.z - last[side].z).length())
+				slip[1] += 1
+			last[side] = at if still else null
+	get_tree().process_frame.connect(watch)
 	var braked := false
 	for i in 90:
 		await _ticks(hero, 1)
 		braked = braked or bool(feet.get("braking"))
+	get_tree().process_frame.disconnect(watch)
+	assert_int(slip[1]).is_greater(30)
+	print("pied posé : au plus %.4f m par image, %d mesures" % slip)
+	assert_float(slip[0]).override_failure_message("un pied posé glisse de %.3f m en une image" % slip[0]).is_less(0.018)
 	assert_bool(braked).is_true()
 	assert_bool(bool(feet.call("planted", 0)) and bool(feet.call("planted", 1))).is_true()
