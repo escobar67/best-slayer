@@ -6,6 +6,7 @@
 
 #include "BSBodyFixture.h"
 
+#include <cmath>
 #include <algorithm>
 #include <cstdio>
 #include <fstream>

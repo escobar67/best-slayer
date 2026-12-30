@@ -12,6 +12,8 @@
 #include "BSAudioTestData.h"
 #include "BSTestMacros.h"
 
+#include <cmath>
+
 #if WITH_DEV_AUTOMATION_TESTS || defined(BS_CLOUD_TESTS)
 
 // --- Voix (R3, CA-02) ------------------------------------------------------------------------------------------------

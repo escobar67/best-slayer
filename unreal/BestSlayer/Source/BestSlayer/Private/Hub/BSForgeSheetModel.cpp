@@ -6,6 +6,8 @@
 #include "UI/Menus/BSMenuTexts.h"
 #include "Core/BSLangue.h"
 
+#include <cmath>
+
 namespace BSForgeSheetModelDetail
 {
 	struct FStatRow

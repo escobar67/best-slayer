@@ -4,6 +4,8 @@
 #include "Hero/Common/BSFlatJson.h"
 #include "Progression/BSProgressionNum.h"
 
+#include <cmath>
+
 namespace BSItemCatalogDetail
 {
 	/** Coupe « items.12.stats.armor » après Prefix au point suivant : Head = « 12 », Tail = « stats.armor ». */

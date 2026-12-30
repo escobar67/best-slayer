@@ -84,7 +84,7 @@ namespace BSSettingsSubsystemDetail
 		const UInputDeviceSubsystem* Devices = GEngine != nullptr ? GEngine->GetEngineSubsystem<UInputDeviceSubsystem>() : nullptr;
 		if (Devices == nullptr) { return; }
 		const FHardwareDeviceIdentifier Last = Devices->GetMostRecentlyUsedHardwareDevice(FPlatformMisc::GetPlatformUserForUserIndex(0));
-		const FString Name = Last.InputClassName.ToString() + TEXT(" ") + Last.HardwareDeviceIdentifier;
+		const FString Name = Last.InputClassName.ToString() + TEXT(" ") + Last.HardwareDeviceIdentifier.ToString();
 		if (Name.Contains(TEXT("Keyboard")) || Name.Contains(TEXT("Mouse"))) { return; } // la manette posée garde ses dessins
 		FBSComfort Out = BSComfort::Get();
 		const bool bSony = BSComfort::IsSonyName(Name);

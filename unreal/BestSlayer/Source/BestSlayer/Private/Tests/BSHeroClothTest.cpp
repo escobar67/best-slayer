@@ -13,6 +13,8 @@
 #include "Misc/Paths.h"
 #endif
 
+#include <cmath>
+
 // Étoffes vivantes (constat V3 de l'audit) sur la vraie fiche Data/etoffes.json : ce que le joueur voit bouger dans le
 // dos du héros. FClothRun : squelette d'essai simple. FClothPlay : vrai squelette et vrais clips du jeu (BSHeroClothClips.inl).
 

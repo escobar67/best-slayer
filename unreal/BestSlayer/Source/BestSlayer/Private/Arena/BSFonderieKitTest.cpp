@@ -9,6 +9,8 @@
 
 #include "BSFonderieFixture.h"
 
+#include <cmath>
+
 namespace BSFonderieKitTest
 {
 	template <typename... T> std::string Text(const char* Format, T... Args)

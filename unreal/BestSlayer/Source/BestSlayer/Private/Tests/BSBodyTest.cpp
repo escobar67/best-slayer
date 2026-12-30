@@ -7,6 +7,7 @@
 #include "Animation/BSStrikeGlow.h"
 #include "BSBodyFixture.h"
 
+#include <cmath>
 #include <cstdio>
 
 namespace

@@ -156,7 +156,8 @@ struct BESTSLAYER_API FBSGroundCrowd
 	/** Force gardée hors du terrain commun, même presque toute recouverte. */
 	static constexpr float LeastShare = 0.7f;
 	/** Avance la plus rapide d'une jauge (par seconde), et recul toléré d'un recalage. */
-	static constexpr float FastestRate = 4.f, SlipK = 0.25f;
+	static constexpr float FastestRate = 4.f;
+	static constexpr float SlipK = 0.25f;
 
 private:
 	struct FOmen
