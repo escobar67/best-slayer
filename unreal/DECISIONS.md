@@ -281,6 +281,7 @@ Base : `src/core` de Godot. Le fichier `profile.json` garde le même format et l
 - **S-30. Une partie suspendue d'une ancienne version ne compte pas comme un abandon.** L'accueil la montre grisée et dit pourquoi ; la partie suivante l'efface sans confirmation. Godot la comptait comme une défaite. Un fichier abîmé reste un abandon, annoncé lui aussi avant tout appui.
 - **S-31. Suspendre avec un événement ou un portail ouvert demande confirmation** et nomme ce qui aura disparu (S-22). Godot ne disait rien.
 - **S-32. La forge entre dans la partie suspendue par `UBSProfileSubsystem::OnRunSuspending` et `OnRunResuming`** : le directeur ne dépend pas du dossier Hub/. À brancher par la PR 492.
+- **S-33. Souris deux fois plus rapide que Godot à 100 %** : 0,005 rad par point au lieu de 0,0025 (`presentation.json > camera.mouse_rad_per_px`). Juan David l'a jugée beaucoup trop lente sur PC le 2026-12-30. Valeur choisie sur ce ressenti, pas mesurée, à juger en jeu. Options > Sensibilité souris va de 10 à 300 % (0,0005 à 0,015) ; un réglage déjà enregistré garde son pourcentage, donc double aussi. Godot ne change pas.
 
 ### Décor de la Fonderie (visuel, aucune règle de jeu changée)
 

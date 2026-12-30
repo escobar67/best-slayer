@@ -55,6 +55,8 @@ bool FBSPlayPresentationDataTest::RunTest(const FString& Parameters)
 		TestNotNull(FString::Printf(TEXT("Modèle %s de la préparation"), *Id.ToString()), Data.FindModel(Id));
 	}
 	TestTrue(TEXT("Tangage borné"), Data.PitchMinDeg < 0.f && Data.PitchMaxDeg > 0.f);
+	TestEqual(TEXT("Souris : vitesse de base à 100 % (S-33)"), Data.MouseRadPerPx, 0.005f);
+	TestEqual(TEXT("Souris : repli du code égal au fichier"), FBSPresentationData().MouseRadPerPx, Data.MouseRadPerPx);
 	TestEqual(TEXT("Cadrage rapproché : plein au contact du boss"), Data.BossCloseShare(Data.BossCloseNearM - 1.f), 1.f);
 	TestEqual(TEXT("Cadrage rapproché : nul de loin"), Data.BossCloseShare(Data.BossCloseFarM + 1.f), 0.f);
 	TestTrue(TEXT("Contre-lumière des personnages réglée"), Data.CharacterFillLux > 0.f && Data.CharacterFillPitchDeg < 0.f);

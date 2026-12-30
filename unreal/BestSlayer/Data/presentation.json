@@ -364,9 +364,9 @@
 		"hold_s": { "dash": 0.22, "hit": 0.3, "land": 0.18 }
 	},
 	"camera": {
-		"_doc": "Réglages joueur par défaut du jeu Godot (settings_model.gd) : fov vertical 70° (Unreal le convertit en horizontal selon l'écran), souris 0,0025 rad/pixel, manette 2,6 rad/s. Bornes de tangage de la caméra à l'épaule (player.gd > pitch_min_deg, pitch_max_deg), en degrés.",
+		"_doc": "Réglages joueur par défaut du jeu Godot (settings_model.gd) : fov vertical 70° (Unreal le convertit en horizontal selon l'écran), manette 2,6 rad/s. Souris : 0,005 rad/pixel à 100 %, le double de Godot (0,0025), jugée beaucoup trop lente sur PC par Juan David le 2026-12-30 (décision S-33) ; Options > Sensibilité souris règle de 10 à 300 %. Bornes de tangage de la caméra à l'épaule (player.gd > pitch_min_deg, pitch_max_deg), en degrés.",
 		"vertical_fov_deg": 70.0,
-		"mouse_rad_per_px": 0.0025,
+		"mouse_rad_per_px": 0.005,
 		"gamepad_rad_s": 2.6,
 		"pitch_min_deg": -60.0,
 		"pitch_max_deg": 35.0
