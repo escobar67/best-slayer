@@ -24,6 +24,7 @@ from build_sfx import SR, OUT, fade, gain, norm, hp, lp, pitch, mix, court, fini
 
 ARGS = None
 STONE = ["L1", "R1", "L2", "R2", "R3"]   # L3 écartée : un second contact tardif sonne comme un pas double
+TRIM = {"R3": 0.078}   # un second contact aussi fort que le premier : on ne garde que le premier (s)
 # Prises d'armure les plus nettes (attaque franche, pas de bruit de fond)
 ARMOR = [3, 7, 9, 10, 11, 19, 23, 24]
 # Tôles qui résonnent (fondamentale 200 à 1 100 Hz), jamais les claquements secs au-dessus de 5 kHz
@@ -66,7 +67,10 @@ def level(x, rms_db=-20.0, win=0.06):
 
 
 def sole(h, i, extra=0.0):
-    x = norm(load(os.path.join(ARGS.pierre, "Fantozzi-Stone%s.flac" % STONE[i % len(STONE)])), -3)
+    name = STONE[i % len(STONE)]
+    x = norm(load(os.path.join(ARGS.pierre, "Fantozzi-Stone%s.flac" % name)), -3)
+    if name in TRIM:
+        x = head(x, TRIM[name], 0.018)
     x = pitch(x, h["semis"] + extra)
     return lp(hp(x, 70), h["lp"])
 

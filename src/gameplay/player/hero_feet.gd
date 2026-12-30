@@ -6,8 +6,10 @@ extends SkeletonModifier3D
 ## 2. appui : un pied qui touche le sol y reste, le corps passe au-dessus, puis il repart avec le clip ;
 ## 3. coup avec élan (combo, sort) : quand le corps s'éloigne trop d'un pied posé, le pied fait un vrai petit pas ;
 ## 4. sol : aucune semelle ne passe sous la dalle (`lift_for`), et un pied que le clip traîne au ras du sol se lève.
-## Les jambes suivent par cinématique inverse (hanche, genou, cheville), le genou garde son sens. Sur une pente, chaque
-## pied se pose à la hauteur du sol sous lui.
+## Les jambes suivent par cinématique inverse (hanche, genou, cheville), le genou garde son sens. Sur une pente, une marche
+## ou un débris, chaque pied se pose à la hauteur du sol sous lui (un rayon par pied).
+## Au-delà de 60 images par seconde, le corps avance par à-coups (ticks physiques) : appuis et vitesses se mesurent sur sa
+## position prolongée entre deux ticks (`_ahead`), sinon le pied posé serait traîné à chaque tick.
 ##
 ## Le nœud annonce aussi chaque appui (`stepped`) : `hero_footsteps.gd` en fait le bruit de pas, calé sur l'image.
 ## Rien en l'air, en ruée, en lévitation, à terre ou pendant une séquence. Présentation seulement (ADR-0005) : lit l'état
@@ -32,6 +34,8 @@ class Foot:
 	var from := Vector3.ZERO
 	var out := Vector3.ZERO     # cheville affichée
 	var quiet := 0.0            # temps depuis le dernier appui annoncé (s)
+	var raised := 0.0           # plus grande hauteur affichée depuis le dernier appui annoncé (m)
+	var rise := 0.0             # hauteur du sol sous ce pied par rapport au sol sous le héros (m), lissée
 	var shown := Vector3.ZERO   # plante affichée à l'image précédente (monde), si `lift_seen`
 	var lift_seen := false
 	var lift := 0.0             # hauteur ajoutée au clip (m) : sol et pied traîné
@@ -60,9 +64,13 @@ var run_contact_m := 0.06
 var run_clear_m := 0.03
 ## Course : quand les deux pieds sont en l'air, le bassin descend d'une part de la hauteur du pied le plus bas (borné, m).
 ## La foulée garde son élan mais le corps pèse : les pieds passent plus de temps au sol.
-var run_sink_share := 0.8
-var run_sink_max_m := 0.2
+var run_sink_share := 0.9
+var run_sink_max_m := 0.26
 var sink_half_s := 0.03
+## Un pied ne sonne en se posant que s'il s'est levé d'au moins cela (m).
+var heard_m := 0.05
+## La même hauteur sur place, plus grande : un combo piétine, seuls ses vrais pas doivent s'entendre.
+var heard_still_m := 0.12
 ## Vitesse du héros (m/s) à partir de laquelle un pas sonne à pleine force.
 var full_speed := 6.0
 
@@ -77,6 +85,9 @@ var _st: Array = []          # par côté : état (voir `_new_state`)
 var _w := 0.0
 var _hero_prev := Vector3.ZERO
 var _hero_vel := Vector3.ZERO
+var _ahead := Vector3.ZERO   # avance du corps depuis le dernier tick physique, pas encore affichée (m)
+var _still := 0.0            # temps depuis le dernier déplacement du corps (s)
+var _tick_vel := Vector3.ZERO
 var _yaw_prev := 0.0
 var _yaw_rate := 0.0
 var _stretch := 1.0      # foulée appliquée, lissée (la course démarre et s'arrête sans saut du pied)
@@ -93,7 +104,7 @@ func configure(cfg: Dictionary, p_hero: CharacterBody3D) -> void:
 	_enabled = bool(cfg.get("enabled", true))
 	for k: String in ["contact_m", "leave_m", "clip_step_mps", "run_slack_m", "step_trigger_m", "step_time_s",
 			"step_height_m", "max_drift_m", "release_half_s", "full_speed", "drag_clear_m", "lift_half_s", "run_contact_m", "run_clear_m",
-			"run_sink_share", "run_sink_max_m", "sink_half_s"]:
+			"run_sink_share", "run_sink_max_m", "sink_half_s", "heard_m", "heard_still_m"]:
 		if cfg.has(k):
 			set(k, float(cfg[k]))
 
@@ -160,14 +171,23 @@ func _process_modification_with_delta(delta: float) -> void:
 		if not _enabled:
 			return
 	var pos := hero.global_position
-	var vel := (pos - _hero_prev) / delta
+	var moved := pos - _hero_prev
+	_still += delta
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	if moved.length_squared() > 0.0000001:
+		_tick_vel = moved / maxf(roundf(_still / tick) * tick, tick)
+		_still = 0.0
+	elif _still > tick * 2.5:
+		_tick_vel = Vector3.ZERO
+	var vel := _tick_vel
 	var yaw := sk.global_rotation.y
 	_yaw_rate = lerpf(_yaw_rate, angle_difference(_yaw_prev, yaw) / delta, 0.5)
 	_yaw_prev = yaw
-	var jumped := vel.length() > 60.0
+	var jumped := moved.length() > 1.0
 	_hero_prev = pos
 	# Le corps avance par ticks physiques : vitesse lissée, pour la direction de la foulée et l'anticipation du pas
 	_hero_vel = Vector3.ZERO if jumped else _hero_vel.lerp(Vector3(vel.x, 0.0, vel.z), 1.0 - exp(-18.0 * delta))
+	_ahead = _hero_vel * Engine.get_physics_interpolation_fraction() * tick
 	_stretch = lerpf(_stretch, stride if running else 1.0, 1.0 - exp(-12.0 * delta))
 	_air = 0.0 if hero.is_on_floor() else _air + delta
 	var able := _can_plant() and not jumped
@@ -218,23 +238,21 @@ func _foot(sk: Skeleton3D, xf: Transform3D, side: int, delta: float, pos: Vector
 	var dir := _hero_vel / speed if speed > 0.5 else Vector3.ZERO
 	target += dir * (toe - hip).dot(dir) * (_stretch - 1.0)
 	# Pente : hauteur du sol sous ce pied par rapport au sol sous le héros
-	var rise := 0.0
-	if n.y > 0.5 and n.y < 0.9995:
-		rise = clampf(-(n.x * (target.x - pos.x) + n.z * (target.z - pos.z)) / n.y, -0.3, 0.3)
-	target.y += rise
+	st.rise = lerpf(_ground_under(target, pos, n), st.rise, pow(0.5, delta / 0.03)) if st.seen else 0.0
+	target.y += st.rise
 	var h := minf(ankle.y - pos.y - float(_rest_h[side][0]), toe.y - pos.y - float(_rest_h[side][1]))
 	var body := toe - pos   # position du pied par rapport au corps : ce que fait le clip lui-même
 	var clip_v := Vector2(body.x - st.body.x, body.z - st.body.z).length() / delta if st.seen else 0.0
-	var world_v := Vector2(target.x - st.last.x, target.z - st.last.z).length() / delta if st.seen else 0.0
+	var smooth := target + _ahead   # là où le pied serait si le corps avançait à chaque image
+	var world_v := Vector2(smooth.x - st.last.x, smooth.z - st.last.z).length() / delta if st.seen else 0.0
 	# En course, seul un pied qui recule sous le corps est en appui (un pied qui passe au ras du sol vers l'avant ne l'est pas)
 	var sweep := (body - st.body).dot(dir) / delta if st.seen else 0.0
 	var pushing := st.seen and sweep < -0.26 * speed
 	st.body = body
-	st.last = target
+	st.last = smooth
 	st.seen = true
 	st.quiet = st.quiet + delta
-	var was_low := st.low
-	st.low = h < (leave_m if was_low else (run_contact_m if running else contact_m))
+	st.low = h < (leave_m if st.low else (run_contact_m if running else contact_m))
 	# Demi-tour sec vers une cible : les pieds tournent avec le corps au lieu de rester vissés
 	var hold: bool = st.low and absf(_yaw_rate) < 14.0 and (pushing if running else (clip_v < clip_step_mps or world_v < clip_step_mps))
 	var before := st.off
@@ -246,20 +264,20 @@ func _foot(sk: Skeleton3D, xf: Transform3D, side: int, delta: float, pos: Vector
 		if not st.locked:
 			st.locked = true
 			st.lock = target + st.off
-			if not was_low or running:
-				_announce(st, side, target, clampf(speed / full_speed, 0.25, 1.0))
-		var drift := Vector3(st.lock.x - target.x, 0.0, st.lock.z - target.z)
+		# L'écart se juge sur la position prolongée, puis s'applique à la position affichée
+		var drift := Vector3(st.lock.x - smooth.x, 0.0, st.lock.z - smooth.z)
 		if drift.length() > max_drift_m:
-			st.lock = target
+			st.lock = smooth
 			drift = Vector3.ZERO
 		elif running:
 			if drift.length() > run_slack_m:
-				st.lock = target + drift.limit_length(run_slack_m)
+				st.lock = smooth + drift.limit_length(run_slack_m)
 				drift = drift.limit_length(run_slack_m)
-		elif drift.length() > step_trigger_m and other.step < 0.0:
+		elif drift.length() > step_trigger_m and (other.step < 0.0 or other.step > 0.6 or drift.length() > step_trigger_m * 1.6):
+			# Un pied après l'autre, sauf si le corps file : attendre ferait sauter le pied d'un coup
 			st.step = 0.0
-			st.from = target + drift
-		st.off = drift
+			st.from = target + drift + _flat_ahead()
+		st.off = drift + _flat_ahead()
 	else:
 		st.locked = false
 		# Ressort amorti qui part de la vitesse du pied : il quitte le sol en accélérant, pas d'un coup
@@ -271,8 +289,9 @@ func _foot(sk: Skeleton3D, xf: Transform3D, side: int, delta: float, pos: Vector
 	if hold or st.step >= 0.0:
 		st.off_v = ((st.off - before) / delta).limit_length(9.0)
 	target += st.off
-	var glide := Vector2(target.x - st.shown.x, target.z - st.shown.z).length() / delta if st.lift_seen else 0.0
-	st.shown = target
+	var carried := target if st.locked else target + _ahead
+	var glide := Vector2(carried.x - st.shown.x, carried.z - st.shown.z).length() / delta if st.lift_seen else 0.0
+	st.shown = carried
 	st.lift_seen = true
 	# En course, la jambe qui passe se lève à peine : une vraie garde ferait flotter le héros
 	var want := lift_for(h, glide, st.locked or st.step >= 0.0, run_clear_m if running else drag_clear_m)
@@ -281,13 +300,34 @@ func _foot(sk: Skeleton3D, xf: Transform3D, side: int, delta: float, pos: Vector
 	# Il monte vite (le pied part), redescend plus doucement (il se pose) ; un pied d'appui relâché n'est pas arraché du sol
 	var half := lift_half_s * (0.5 if running else 1.0)
 	if want > st.lift:
-		half = lift_half_s * (0.3 if st.lift >= 0.0 else 1.2)
-	st.lift = maxf(lerpf(want, st.lift, pow(0.5, delta / maxf(half, 0.001))), -h)
+		half = lift_half_s * (0.45 if st.lift >= 0.0 else 1.2)
+	st.lift = maxf(lerpf(want, st.lift, pow(0.5, delta / maxf(half, 0.001))), -h - 0.025)
 	target.y += st.lift
+	# Le pas s'entend quand la semelle touche, pas quand l'appui se verrouille : pendant un coup, le pied se pose en bougeant
+	var sole := h + st.lift
+	st.raised = maxf(st.raised, sole)
+	if st.raised > (heard_m if running else heard_still_m) and st.step < 0.0 and (st.locked or not running and sole < 0.02):
+		_announce(st, side, target, clampf(maxf(speed / full_speed, st.raised * 1.6), 0.25, 1.0))
 	target = ankle + (target - toe) * _w
 	st.out = target
 	if target.distance_squared_to(ankle) > 0.000004:
 		_solve(sk, xf, ids, hip, knee, ankle, target)
+
+
+func _flat_ahead() -> Vector3:
+	return Vector3(_ahead.x, 0.0, _ahead.z)
+
+
+## Hauteur du sol sous `at` par rapport au sol sous le héros `pos` (m), bornée : au bord d'un vide ou contre un mur, la
+## pente `n` sous le héros sert de repli.
+func _ground_under(at: Vector3, pos: Vector3, n: Vector3) -> float:
+	var query := PhysicsRayQueryParameters3D.create(Vector3(at.x, pos.y + 0.45, at.z), Vector3(at.x, pos.y - 0.35, at.z), 1, [hero.get_rid()])
+	var hit := hero.get_world_3d().direct_space_state.intersect_ray(query)
+	if not hit.is_empty() and (hit["normal"] as Vector3).y > 0.7 and not hit["collider"] is CharacterBody3D:
+		return clampf((hit["position"] as Vector3).y - pos.y, -0.3, 0.3)
+	if n.y > 0.5 and n.y < 0.9995:
+		return clampf(-(n.x * (at.x - pos.x) + n.z * (at.z - pos.z)) / n.y, -0.3, 0.3)
+	return 0.0
 
 
 ## Pas réflexe hors course : le pied quitte son appui et rejoint le clip en arc, un peu devant le corps qui avance.
@@ -307,9 +347,10 @@ func _advance_step(st: Foot, target: Vector3, delta: float, side: int) -> void:
 
 
 func _announce(st: Foot, side: int, at: Vector3, strength: float) -> void:
-	if st.quiet < 0.14 or _w < 0.4:
+	if st.quiet < (0.14 if running else 0.24) or _w < 0.4:
 		return
 	st.quiet = 0.0
+	st.raised = 0.0
 	stepped.emit(side, at, strength)
 
 

@@ -49,6 +49,43 @@ func test_running_is_heard_step_by_step() -> void:
 		await get_tree().process_frame
 
 
+## Pendant un combo sur place, les pieds qui se lèvent puis se reposent s'entendent aussi.
+func test_steps_of_a_combo_are_heard() -> void:
+	for id: String in ["fantassin", "demain_9"]:
+		var hero := _spawn(id)
+		await _hold(hero, 150)
+		var heard := _heard(hero)
+		for i in 20:
+			await _hold(hero, 6, Vector2.ZERO, InputFrame.ATTACK)
+		assert_int(heard.size()).override_failure_message("%s : %d" % [id, heard.size()]).is_between(3, 11)
+		hero.queue_free()
+		await get_tree().process_frame
+
+
+## Un débris sous un seul pied : ce pied monte dessus, l'autre reste sur la dalle.
+func test_each_foot_rests_on_its_own_ground() -> void:
+	var hero := _spawn("fantassin")
+	await _hold(hero, 120)
+	var feet := hero.get_node("Body/Model").find_child("HeroFeet", true, false)
+	var left: Vector3 = feet.call("foot_position", 0)
+	var right: Vector3 = feet.call("foot_position", 1)
+	var slab := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.3, 0.1, 0.6)
+	cs.shape = box
+	slab.add_child(cs)
+	slab.collision_mask = 0
+	_world.add_child(slab)
+	var out := (left - right).normalized()
+	slab.global_position = Vector3(left.x, 0.05, left.z) + Vector3(out.x, 0.0, out.z) * 0.1
+	hero.set_physics_process(false)   # le corps ne bouge pas : seule la pose répond
+	for i in 30:
+		await get_tree().process_frame
+	assert_float((feet.call("foot_position", 0) as Vector3).y - left.y).is_between(0.05, 0.13)
+	assert_float(absf((feet.call("foot_position", 1) as Vector3).y - right.y)).is_less(0.04)
+
+
 func test_severe_levitates_without_steps() -> void:
 	var hero := _spawn("severe")
 	await _hold(hero, 60)

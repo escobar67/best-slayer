@@ -330,7 +330,7 @@ func _build_up(key: String) -> float:
 
 
 ## Énergie aspirée dans l'arme pendant la préparation de l'ultime (`energy_draw.gd`) : l'épée du Fantassin, les remparts
-## de Brèche, les croissants de Sévère, la poitrine de Demain-9. La durée est celle de la préparation, inchangée.
+## de Brèche, le point où les lames de Sévère se rassemblent au-dessus d'elle, la poitrine de Demain-9. La durée est celle de la préparation, inchangée.
 func draw_ultimate_energy(duration: float) -> void:
 	var visual := _h.get_node_or_null("Body/Model") as Node3D
 	if visual == null:
@@ -347,11 +347,25 @@ func draw_ultimate_energy(duration: float) -> void:
 		if not null in walls:
 			for i in 2:
 				var mi := walls[i] as MeshInstance3D
-				EnergyDraw.spawn(_h.get_parent(), walls[i] as Node3D, mi.get_aabb().get_center() if mi != null else Vector3.ZERO,
+				EnergyDraw.spawn(_h.get_parent(), walls[i] as Node3D, _outer_face(mi) if mi != null else Vector3.ZERO,
 					Roster.COLORS[_h.hero_id], duration, 0.6, 1.9 * i)
 			return
-	var height: float = {"breche": 1.25, "severe": 1.7, "demain_9": 1.15}.get(_h.hero_id, 1.2)
-	EnergyDraw.spawn(_h.get_parent(), _h, Vector3(0.0, height, 0.0), Roster.COLORS[_h.hero_id], duration)
+	var height: float = {"breche": 1.25, "severe": 2.35, "demain_9": 1.15}.get(_h.hero_id, 1.2)
+	# Repère du modèle, pas du héros : Demain-9 et Sévère s'élèvent pendant la préparation
+	var at := visual.global_transform.affine_inverse() * (visual.global_position + Vector3.UP * height)
+	EnergyDraw.spawn(_h.get_parent(), visual, at, Roster.COLORS[_h.hero_id], duration)
+
+
+## Milieu de la face extérieure d'un rempart, dans son repère : là où brille sa gemme. Le centre de sa boîte serait dans
+## le creux, entre la coque et le dos de Brèche.
+func _outer_face(wall: MeshInstance3D) -> Vector3:
+	var box := wall.get_aabb()
+	var out := wall.global_transform * box.get_center() - _h.global_position
+	out.y = 0.0
+	if out.length() < 0.05:
+		return box.get_center()
+	var local := (wall.global_basis.inverse() * out).normalized()
+	return box.get_center() + local * box.size.dot(local.abs()) * 0.42
 
 
 ## Effets du Fantassin refaits le 2026-11-22 (`src/vfx/fantassin_fx.gd`) : entaille qui se trace, finisher qui fend

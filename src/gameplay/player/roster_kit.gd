@@ -1295,10 +1295,11 @@ func _tick_volley(delta: float) -> void:
 			last_convergence_point = center
 			# Les deux remparts raclent la dalle avant de s'entrechoquer (traces de combat, 2026-12-30)
 			var run := center - _floor_point(player.global_position)
-			var apart := float((GroundScars.cfg().get("breche_finisher", {}) as Dictionary).get("apart", 1.2))
+			var scar: Dictionary = GroundScars.cfg().get("breche_finisher", {})
+			var apart := float(scar.get("apart", 1.2))
 			for hand: float in [-1.0, 1.0]:
-				GroundScars.cut(player.get_parent(), center - run.normalized() * 1.2 + run.normalized().cross(Vector3.UP) * apart * hand,
-					run, "breche_finisher")
+				GroundScars.cut(player.get_parent(), center - run.normalized() * 1.9 + run.normalized().cross(Vector3.UP) * apart * hand,
+					run.rotated(Vector3.UP, hand * deg_to_rad(float(scar.get("converge_deg", 16.0)))), "breche_finisher")
 			_start_wave(center, float(volley.impact.radius), 0.19, volley.impact, 0.30, volley.hits)
 			# Le son de la convergence est dans `sfx > finisher` (joué au lancer, l'entrechoc arrive 0,16 s après)
 			player.add_shake(0.48)

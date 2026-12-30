@@ -23,7 +23,7 @@
   `tools/qa/mesure_pieds.gd`, `mesure_pantins.gd`, `capture_ressenti.gd`, `capture_pantins.gd` →
   `production/qa/evidence/ressenti-combat-2026-12-30/`. data_version 289. Plafond de 9 000 caractères de notes par JSON
   presque atteint dans `feedback.json` et `audio.json`. Glissement en course 0,12 à
-  0,38 m/s (2,3 à 4,9 avant), aucune semelle sous la dalle pendant un coup (jusqu'à 23 cm avant), pose du coup en place
+  0,16 m/s (2,3 à 4,9 avant ; 0,04 à 0,49 à 144 images/s, à remesurer avec `--fixed-fps 144` après tout changement), aucune semelle sous la dalle pendant un coup (jusqu'à 23 cm avant), pose du coup en place
   au tick de l'impact (écart < 2 cm ; `_cut(clip, blend, lead)` avec `lead` = temps avant l'impact, à donner à tout coup). Reste : sons à écouter au
   casque, version Unreal des six idées.
 - 2026-12-30 (Claude, fil « Séparer la cape du bras du Fantassin ») : **la cape n'est plus collée au bras** (3e retour

@@ -1,6 +1,7 @@
 extends SceneTree
 ## Mesure le glissement des pieds et les à-coups d'un héros en mouvement (2026-12-30), sans écran.
 ##   godot --headless --path . --fixed-fps 60 -s res://tools/qa/mesure_pieds.gd -- <héros> [ancien]
+## À refaire avec `--fixed-fps 144` : sur un écran rapide, le corps avance par ticks et le clip à chaque image.
 ## `ancien` coupe `hero_motion` (rendu d'avant). Affiche : glissement moyen et 90e centile (m/s) des pieds au sol, en
 ## course puis en coup ; à-coups = variation de vitesse angulaire des os d'une image à l'autre (rad/s), 99e centile et
 ## plus fort, sur les images qui suivent un changement de clip. En course : part des images où aucun pied n'est à moins de
@@ -134,7 +135,7 @@ func _snapshot() -> Dictionary:
 
 
 func _measure(shot: Dictionary) -> void:
-	var dt := 1.0 / 60.0
+	var dt := root.get_process_delta_time()
 	var now: Array = shot["feet"]
 	if _phase != "" and _hero.is_on_floor():
 		if not _depth.has(_phase):
