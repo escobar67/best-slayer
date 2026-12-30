@@ -38,7 +38,10 @@ public:
 	bool HoldsRope() const { return RopeBones.Num() > 0; }
 	/** Le corps tombe de son poids (`model.ragdoll`) ; ses chocs au sol suivent sa chute, pas le clip. */
 	bool FallsFreely() const { return bFalls; }
-	int32 NumLandings() const { return Landings; }
+	int32 NumLandings() const { return LandedAt.Num(); }
+	/** Où, au sol, et avec quelle part de sa force (1 : entière). */
+	const FVector& LandingAt(int32 Index) const { return LandedAt[Index]; }
+	float LandingShare(int32 Index) const { return LandedShare[Index]; }
 
 private:
 	struct FPart
@@ -78,7 +81,9 @@ private:
 	FBSBodyFall Fall;
 	bool bFalls = false;
 	float FallAtS = 0.f, FallPaceS = 0.f;
-	int32 Landings = 0, MaxLandings = 1;
+	int32 MaxLandings = 1;
+	TArray<FVector> LandedAt;
+	TArray<float> LandedShare;
 	TArray<FName> FallBones;
 	TArray<FVector> FallTips;
 	TArray<FVector> FallWas;

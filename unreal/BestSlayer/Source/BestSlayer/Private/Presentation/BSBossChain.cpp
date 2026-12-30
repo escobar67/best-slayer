@@ -111,6 +111,10 @@ void FBSBossChain::Tick(ABSBossBase& Boss, float Dt)
 	FBSChainInput In;
 	In.Hand = Body->GetBoneTransform(Body->GetBoneIndex(Grip)).TransformPosition(GripAt);
 	In.FloorZ = Boss.GetActorLocation().Z - static_cast<double>(Boss.GetSimpleCollisionHalfHeight());
+	if (const ABSVfxWorld* Vfx = ABSVfxWorld::Find(&Boss))
+	{
+		In.FloorZ = FMath::Min(In.FloorZ, Vfx->GroundUnder(In.Hand).Z); // en plein saut, le sol reste en bas
+	}
 	for (const FLeg& Leg : Legs)
 	{
 		FBSChainPost Post;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Arena/BSArenaFade.h"
 #include "Enemies/BSBestiaryMeet.h"
 #include "Enemies/BSSurvivorExit.h"
 #include "Engine/StaticMesh.h"
@@ -383,6 +384,8 @@ private:
 	TArray<TWeakObjectPtr<ABSGroundPickup>> Leaving;
 	FBSNetZoneBoard Zones;
 	FBSNetGuestBoard Board;
+	/** Le décor qui perd ses couleurs avec le temps de la partie, comme chez l'hôte. */
+	FBSArenaFade Fade;
 	/** Ennemis à règle que ce joueur n'a jamais croisés. */
 	FBSBestiaryMeet Meet;
 	/** Maillages de l'autel et du marchand, chargés avec l'arène. */

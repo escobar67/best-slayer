@@ -23,7 +23,9 @@ import sys
 import unreal
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(TOOLS, "fonderie"))
+sys.path[:0] = [os.path.join(TOOLS, "fonderie"), TOOLS]
+import decor_saturation  # noqa: E402 — module voisin
+
 REPO = os.path.normpath(os.path.join(TOOLS, "..", "..", ".."))
 PROJECT = os.path.join(REPO, "unreal", "BestSlayer")
 DATA = os.path.join(REPO, "assets", "data")
@@ -184,7 +186,7 @@ def build_pbr_master(defaults):
     tint = vector_rgb(mat, "Teinte", unreal.LinearColor(1, 1, 1, 1), -900, -600)
     colored = multiply(mat, desat, "", tint, "", -500, -450)
     base = multiply(mat, colored, "", scalar(mat, "Valeur", 1.0, -700, -200), "", -300, -400)
-    mel.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(decor_saturation.fade(mat, base, report), "", unreal.MaterialProperty.MP_BASE_COLOR)
 
     flat = expr(mat, unreal.MaterialExpressionConstant3Vector, -700, 80)
     flat.set_editor_property("constant", unreal.LinearColor(0, 0, 1, 1))
@@ -401,7 +403,7 @@ def build_floor_master(tex, macro):
     col = custom(mat, "SolCouleur", FLOOR_PROLOGUE + "return col;", inputs, F3, -700, -300)
     nrm = custom(mat, "SolNormale", FLOOR_PROLOGUE + "return normalize(VN + tilt);", inputs, F3, -700, 0)
     misc = custom(mat, "SolRugositeAO", FLOOR_PROLOGUE + "return float3(rough, ao_out, 0.0);", inputs, F3, -700, 300)
-    mel.connect_material_property(col, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(decor_saturation.fade(mat, col, report), "", unreal.MaterialProperty.MP_BASE_COLOR)
     mel.connect_material_property(nrm, "", unreal.MaterialProperty.MP_NORMAL)
     mel.connect_material_property(mask(mat, misc, "r", -400, 300), "", unreal.MaterialProperty.MP_ROUGHNESS)
     mel.connect_material_property(mask(mat, misc, "g", -400, 400), "", unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
@@ -523,7 +525,7 @@ def build_triplanar_master(defaults):
     to_world.set_editor_property("transform_source_type", unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL)
     to_world.set_editor_property("transform_type", unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
     mel.connect_material_expressions(nrm, "", to_world, "")
-    mel.connect_material_property(col, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(decor_saturation.fade(mat, col, report), "", unreal.MaterialProperty.MP_BASE_COLOR)
     mel.connect_material_property(to_world, "", unreal.MaterialProperty.MP_NORMAL)
     mel.connect_material_property(mask(mat, misc, "r", -500, 400), "", unreal.MaterialProperty.MP_ROUGHNESS)
     mel.connect_material_property(mask(mat, misc, "g", -500, 500), "", unreal.MaterialProperty.MP_METALLIC)

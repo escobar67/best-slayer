@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Arena/BSArenaFade.h"
 #include "Bosses/BSBossTeam.h"
 #include "Core/BSRunSave.h"
 #include "Enemies/BSBestiaryMeet.h"
@@ -346,6 +347,8 @@ private:
 	UFUNCTION() void HandleBossAdds(ABSBossBase* Caller, FName Type, const TArray<FVector>& Points);
 
 	TUniquePtr<FBSMatchRun> Run;
+	/** Le décor qui perd ses couleurs avec le temps de la partie. */
+	FBSArenaFade Fade;
 	/** Modèles des événements (events.json > model, sinon Data/match_models.json), chargés au début de la partie et non à leur apparition. */
 	UPROPERTY(Transient) TMap<FString, TObjectPtr<UStaticMesh>> EventModels;
 	/** Coffre de la Faille modélisé (Data/match_models.json > breach_chest) ; nul : formes simples. */

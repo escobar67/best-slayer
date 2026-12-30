@@ -550,6 +550,7 @@ void FBSNetGuestWorld::Present(double Alpha, float DeltaSeconds, int64 NowMs)
 	Board.RefusalAgeS += DeltaSeconds;
 	if (Board.bEnded) { Board.EndAgeS += DeltaSeconds; }
 	else if (Board.bRunning) { Board.PlayedS += DeltaSeconds; }
+	if (Board.bRunning && World.IsValid()) { Fade.Follow(*World, Board.PlayedS); }
 	for (FBSNetMate& M : Board.Mates)
 	{
 		if (M.Seconds > 0.f) { M.Seconds = FMath::Max(M.Seconds - DeltaSeconds, 0.f); }

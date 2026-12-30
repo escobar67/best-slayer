@@ -14,12 +14,16 @@ Rapport : BestSlayer/Saved/radome-build.json. Vérification sans moteur : python
 import json
 import math
 import os
+import sys
 import struct
 import tempfile
 
 import unreal
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(TOOLS))
+import decor_saturation  # noqa: E402 — module voisin
+
 REPO = os.path.normpath(os.path.join(TOOLS, "..", "..", "..", ".."))
 PROJECT = os.path.join(REPO, "unreal", "BestSlayer")
 DATA = os.path.join(REPO, "assets", "data")
@@ -290,7 +294,8 @@ def surface(name, body, textures=None, scalars=None, vectors=None, extra=None, t
     for key, cls in (extra or {}).items():
         inputs.append((key, expr(mat, cls, -900, 900), ""))
     code = FRAME + body
-    mel.connect_material_property(custom(mat, name + "_couleur", code + OUT_COLOR, inputs, F3, -400, -300), "", MP.MP_BASE_COLOR)
+    couleur = custom(mat, name + "_couleur", code + OUT_COLOR, inputs, F3, -400, -300)
+    mel.connect_material_property(decor_saturation.fade(mat, couleur, report), "", MP.MP_BASE_COLOR)
     mel.connect_material_property(custom(mat, name + "_normale", code + OUT_NORMAL, inputs, F3, -400, 0), "", MP.MP_NORMAL)
     misc = custom(mat, name + "_matiere", code + OUT_MISC, inputs, F3, -400, 300)
     mel.connect_material_property(channel(mat, misc, "r", -150, 300), "", MP.MP_ROUGHNESS)

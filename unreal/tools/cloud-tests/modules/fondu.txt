@@ -1,0 +1,4 @@
+# Module fondu (BestSlayer.Arena.Fade.*) : le décor qui perd ses couleurs au fil de la partie.
+Private/Hero/Common/BSFlatJson.cpp
+Private/Arena/BSArenaFadeRamp.cpp
+Private/Tests/BSArenaFadeTest.cpp

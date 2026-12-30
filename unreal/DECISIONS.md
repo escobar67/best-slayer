@@ -166,7 +166,7 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
   anneaux de l'observatoire qui tournent lentement. Aucune collision ajoutée : ce qui bloque reste celui de Godot.
 - **A-07. Observatoire ramené du mauve au gris-bleu** (lune, ambiante, brume, nébuleuse) : le violet est réservé à la Faille.
 - **A-08. Murs à l'ombre éclaircis par un appoint sans ombre ni reflet** (nuit et jour) et des lueurs froides au fond des galeries la nuit. Le ciel seul blanchissait le sol mouillé.
-- **A-09. Désaturation progressive du décor au fil de la partie (1 à 0,72 en 25 minutes) : pas portée.** À reprendre pour toutes les arènes à la fois.
+- **A-09. Désaturation progressive du décor au fil de la partie (1 à 0,72 en 25 minutes) : portée le 30/12, voir Q-103.**
 - **A-10. Distance de sortie du boss donnée par l'arène** (`FBSArenaStage::BossExitM`) ; à défaut, `presentation.json > exit_m`.
 - **A-11. Porte de forge à l'échelle 1, pas 0,76.** Les gestes de l'arrivée (coups, battants, éclats) sont réglés à cette taille dans `Presentation/`.
   La galerie s'y adapte : le plancher haut s'arrête de part et d'autre du portail, la voûte passe sous un caisson.
@@ -814,3 +814,5 @@ Rien ici n'a été vu en jeu : mesures, calculs et aperçus du cloud seulement. 
 - **Q-100. Le fracas suit le corps, pas l'horloge.** Poussière, secousse, cratère et flaque attendent que le corps touche vraiment le sol. Une chute qui n'en finit pas ne retient jamais la fin de partie plus de 4 s.
 - **Q-101. Le grappin lance la vraie chaîne.** Ses maillons s'allongent avec des copies du même modèle, et la pointe du crochet se tourne vers le sol pour mordre. Au moulinet, elle va devant.
 - **Q-102. Le Contremaître bascule plus fort que dans Godot** (6,5 m/s au lieu de 3,5). Sinon il s'effondre plié sur ses genoux ; là, il s'étale face contre terre avec deux chocs nets.
+- **Q-103. Le décor perd ses couleurs dans toutes les arènes.** Godot ne le fait qu'à la Cour. Ici la Fonderie, le Radôme, la Cour et le Débordement suivent la même rampe (1 à 0,72 en 25 minutes), pour que les coups ressortent dans les longues parties. Héros, ennemis, effets et interface gardent leurs couleurs. Le hub n'est pas touché.
+- **Q-104. Retenu par un mur, un boss mort ne frappe qu'une fois.** Le second fracas prévu devient un affaissement à 35 % de sa force.

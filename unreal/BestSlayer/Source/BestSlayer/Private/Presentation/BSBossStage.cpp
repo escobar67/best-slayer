@@ -130,7 +130,7 @@ bool UBSBossStage::HoldsBody(const ABSBossBase* InBoss)
 	return Show && Show->Remains.IsValid() && Show->Remains->ThrowsPieces();
 }
 
-bool UBSBossStage::CorpseLanded(const ABSBossBase* InBoss, int32 Index, float Age, float PlannedS)
+bool UBSBossStage::CorpseLanded(const ABSBossBase* InBoss, int32 Index, float Age, float PlannedS, FVector& At, float& Share)
 {
 	const UWorld* W = InBoss ? InBoss->GetWorld() : nullptr;
 	const UBSBossStage* Stage = W ? W->GetSubsystem<UBSBossStage>() : nullptr;
@@ -140,7 +140,10 @@ bool UBSBossStage::CorpseLanded(const ABSBossBase* InBoss, int32 Index, float Ag
 		return Age >= PlannedS;
 	}
 	constexpr float LongestS = 4.f; // une chute qui n'en finit pas ne retient pas la fin de la partie
-	return Show->Remains->NumLandings() > Index || Age >= PlannedS + LongestS;
+	if (Show->Remains->NumLandings() <= Index) { return Age >= PlannedS + LongestS; }
+	At = Show->Remains->LandingAt(Index);
+	Share = Show->Remains->LandingShare(Index);
+	return true;
 }
 
 const FBSBossChain* UBSBossStage::ChainOf(const ABSBossBase* InBoss)

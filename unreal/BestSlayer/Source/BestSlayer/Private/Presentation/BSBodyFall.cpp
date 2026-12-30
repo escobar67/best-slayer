@@ -21,6 +21,51 @@ namespace BSBodyFallDetail
 	}
 }
 
+TArray<FBSFallWall> BSFallWalls::Merge(const FVector& From, const TArray<FBSFallWall>& Hits)
+{
+	struct FFace { FVector At, Out, Along; double Low = 0.0, High = 0.0; };
+	TArray<FFace> Faces;
+	for (const FBSFallWall& Hit : Hits)
+	{
+		const FVector Off = Hit.At - From;
+		const double Far = FMath::Max(FVector(Off.X, Off.Y, 0.0).Size(), 1.0);
+		// Jusqu'au rayon voisin : plus large quand le mur est loin ou pris de biais
+		const double Slant = FMath::Max(FMath::Abs(FVector::DotProduct(Off, Hit.Out)) / Far, 0.25);
+		const double Side = FMath::Min(Far * 2.0 * PI / Rays / Slant, 300.0) * 0.6 + 20.0;
+		FFace* Same = nullptr;
+		for (FFace& Face : Faces)
+		{
+			const double S = FVector::DotProduct(Hit.At - Face.At, Face.Along);
+			if (FVector::DotProduct(Face.Out, Hit.Out) > 0.995 && FMath::Abs(FVector::DotProduct(Hit.At - Face.At, Face.Out)) < 8.0 && S > Face.Low - Side && S < Face.High + Side)
+			{
+				Same = &Face;
+			}
+		}
+		if (!Same)
+		{
+			FFace Face;
+			Face.At = Hit.At;
+			Face.Out = Hit.Out;
+			Face.Along = FVector(-Hit.Out.Y, Hit.Out.X, 0.0);
+			Faces.Add(Face);
+			Same = &Faces.Last();
+		}
+		const double S = FVector::DotProduct(Hit.At - Same->At, Same->Along);
+		Same->Low = FMath::Min(Same->Low, S - Side);
+		Same->High = FMath::Max(Same->High, S + Side);
+	}
+	TArray<FBSFallWall> Walls;
+	for (const FFace& Face : Faces)
+	{
+		FBSFallWall Wall;
+		Wall.At = Face.At + Face.Along * ((Face.Low + Face.High) * 0.5);
+		Wall.Out = Face.Out;
+		Wall.ReachCm = (Face.High - Face.Low) * 0.5;
+		Walls.Add(Wall);
+	}
+	return Walls;
+}
+
 int32 FBSBodyFall::Find(const FString& Name) const
 {
 	for (int32 I = 0; I < Joints.Num(); ++I)
@@ -289,7 +334,7 @@ float FBSBodyFall::Substep(double Dt)
 	const TArray<FVector> Was = P;
 	// Passé l'effondrement, le fer s'immobilise ; ses genoux ne le poussent plus (cette règle seule n'a pas de contrepartie)
 	const bool bSettling = Age > SettleS;
-	const double Keep = std::exp(-(bSettling ? Damp + 3.0 : Damp) * Dt);
+	const double Keep = std::exp(-(bSettling ? Damp + 3.0 * (Age - SettleS + 1.0) : Damp) * Dt);
 	// Frottement des articulations : un membre lourd suit celui qui le porte, il ne fouette pas
 	for (const FPart& Part : Parts)
 	{
@@ -309,7 +354,9 @@ float FBSBodyFall::Substep(double Dt)
 		P[I] = P[I] + V[I] * Dt;
 	}
 	const int32 Hips = Blocks[0].Points[0], Neck = Blocks.Last().Points[3];
-	uint32 Down = 0;
+	uint32 Down = 0, Hurled = 0;
+	TArray<double> Into; // vitesse contre le mur touché
+	for (int32 I = 0; I < P.Num(); ++I) { Into.Add(0.0); }
 	for (int32 Pass = 0; Pass < 14; ++Pass)
 	{
 		for (const FTie& Tie : Ties)
@@ -344,13 +391,13 @@ float FBSBodyFall::Substep(double Dt)
 			for (const int32 End : {Part.A, Part.B})
 			{
 				const FVector Axis = P[Neck] - P[Hips];
-				const double Along = FMath::Clamp(FVector::DotProduct(P[End] - P[Hips], Axis) / FMath::Max(Axis.SizeSquared(), 1.0), 0.0, 1.0);
-				const FVector Out = P[End] - (P[Hips] + Axis * Along);
+				const double Up = FMath::Clamp(FVector::DotProduct(P[End] - P[Hips], Axis) / FMath::Max(Axis.SizeSquared(), 1.0), 0.0, 1.0);
+				const FVector Out = P[End] - (P[Hips] + Axis * Up);
 				const double Far = FMath::Max(Out.Size(), 0.01), Need = Thick[Neck] * 0.75 + Part.RadiusCm * 0.8;
 				if (Far < Need)
 				{
-					const double We = 1.0 / Weight[End], Wh = (1.0 - Along) / Weight[Hips], Wn = Along / Weight[Neck];
-					const FVector Fix = Out * ((Need - Far) / Far / (We + (1.0 - Along) * Wh + Along * Wn));
+					const double We = 1.0 / Weight[End], Wh = (1.0 - Up) / Weight[Hips], Wn = Up / Weight[Neck];
+					const FVector Fix = Out * ((Need - Far) / Far / (We + (1.0 - Up) * Wh + Up * Wn));
 					P[End] = P[End] + Fix * We;
 					P[Hips] = P[Hips] - Fix * Wh;
 					P[Neck] = P[Neck] - Fix * Wn;
@@ -365,7 +412,12 @@ float FBSBodyFall::Substep(double Dt)
 				const double Before = FVector::DotProduct(Was[I] - Wall.At, Wall.Out) - Thick[I];
 				// Déjà dans le mur au départ : il en ressort lentement, il n'en est pas craché
 				const double Deep = FVector::DotProduct(Off, Wall.Out) - Thick[I] - FMath::Min(Before + 0.8, 0.0);
-				if (Deep < 0.0 && Before > -2.0 * Thick[I] - 60.0 && FVector(Off.X, Off.Y, 0.0).Size() < Wall.ReachCm) { P[I] = P[I] - Wall.Out * Deep; }
+				if (Deep < 0.0 && Before > -2.0 * Thick[I] - 60.0 && FVector(Off.X, Off.Y, 0.0).Size() < Wall.ReachCm)
+				{
+					P[I] = P[I] - Wall.Out * Deep;
+					Into[I] = FMath::Max(Into[I], -FVector::DotProduct(V[I], Wall.Out));
+					Hurled |= 1u << I;
+				}
 			}
 			if (P[I].Z < FloorZ + Thick[I])
 			{
@@ -375,9 +427,17 @@ float FBSBodyFall::Substep(double Dt)
 		}
 	}
 	float Power = 0.f;
+	const auto Strike = [&](int32 I, double Speed)
+	{
+		if (Weight[I] < 12.0 || Speed <= LandCm || SinceCrash <= 0.2 || Crashes >= Powers.Num()) { return; }
+		Power = Powers[Crashes++];
+		SinceCrash = 0.0;
+		Crash = FVector(P[I].X, P[I].Y, FloorZ);
+	};
 	for (int32 I = 0; I < P.Num(); ++I)
 	{
 		V[I] = (P[I] - Was[I]) / Dt;
+		if (Hurled & (1u << I)) { Strike(I, Into[I]); }
 		if ((Down & (1u << I)) == 0) { continue; }
 		// Le poids tient au sol ce qui y repose ; un choc rend à peine
 		const FVector Slide(V[I].X, V[I].Y, 0.0);
@@ -385,13 +445,7 @@ float FBSBodyFall::Substep(double Dt)
 		const FVector Left = Slide.Size() <= Hold + 6.0 ? FVector::ZeroVector : Slide * (1.0 - Hold / Slide.Size());
 		V[I] = FVector(Left.X, Left.Y, Falling[I] > LandCm ? Falling[I] * Bounce : FMath::Min(V[I].Z, 0.0));
 		if (Left.IsNearlyZero()) { P[I].X = Was[I].X; P[I].Y = Was[I].Y; }
-		const bool bHeavy = Weight[I] >= 12.0;
-		if (bHeavy && Falling[I] > LandCm && SinceCrash > 0.2 && Crashes < Powers.Num())
-		{
-			Power = Powers[Crashes++];
-			SinceCrash = 0.0;
-			Crash = FVector(P[I].X, P[I].Y, FloorZ);
-		}
+		Strike(I, Falling[I]);
 	}
 	return Power;
 }

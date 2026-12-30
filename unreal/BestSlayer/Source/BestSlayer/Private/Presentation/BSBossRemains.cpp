@@ -21,6 +21,8 @@
 
 namespace BSBossRemainsDetail
 {
+	/** Force laissée à un fracas que la chute n'a pas donné. */
+	constexpr float SoftLanding = 0.35f;
 	constexpr float MetreCm = 100.f;
 	/** Tout ce qui n'est pas la pièce tient dans un point, sur son articulation. */
 	constexpr double SpeckScale = 1.0e-3;
@@ -164,25 +166,24 @@ void FBSBossRemains::StartFall(ABSBossBase& Boss, const TArray<FVector>& Now)
 		LaidFrom.Add(Mesh->GetBoneTransform(Mesh->GetBoneIndex(Bone)));
 	}
 	// Les murs proches arrêtent sa chute
-	TArray<FBSFallWall> Walls;
+	TArray<FBSFallWall> Hits;
 	const FVector From(Boss.GetActorLocation().X, Boss.GetActorLocation().Y, static_cast<double>(FloorZ) + 140.0);
 	const FCollisionQueryParams Params(SCENE_QUERY_STAT(BSBossFallWall), false, &Boss);
-	for (int32 I = 0; I < 16; ++I)
+	for (int32 I = 0; I < BSFallWalls::Rays; ++I)
 	{
-		const double Turn = static_cast<double>(I) * PI / 8.0;
+		const double Turn = static_cast<double>(I) * 2.0 * PI / BSFallWalls::Rays;
 		FHitResult Hit;
-		if (Boss.GetWorld()->LineTraceSingleByObjectType(Hit, From, From + FVector(FMath::Cos(Turn), FMath::Sin(Turn), 0.0) * 900.0, FCollisionObjectQueryParams(ECC_WorldStatic), Params) &&
+		if (Boss.GetWorld()->LineTraceSingleByObjectType(Hit, From, From + FVector(FMath::Cos(Turn), FMath::Sin(Turn), 0.0) * BSFallWalls::RangeCm, FCollisionObjectQueryParams(ECC_WorldStatic), Params) &&
 			!Hit.bStartPenetrating && FMath::Abs(Hit.ImpactNormal.Z) < 0.6)
 		{
 			FBSFallWall Wall;
 			Wall.At = Hit.ImpactPoint;
 			Wall.Out = FVector(Hit.ImpactNormal.X, Hit.ImpactNormal.Y, 0.0).GetSafeNormal();
-			Wall.ReachCm = 170.0;
-			Walls.Add(Wall);
+			Hits.Add(Wall);
 		}
 	}
 	const FVector Ahead = Boss.GetActorForwardVector();
-	Fall.Start(Now, FallWas, static_cast<double>(FallPaceS), FVector(Ahead.X, Ahead.Y, 0.0), static_cast<double>(FloorZ), Walls);
+	Fall.Start(Now, FallWas, static_cast<double>(FallPaceS), FVector(Ahead.X, Ahead.Y, 0.0), static_cast<double>(FloorZ), BSFallWalls::Merge(From, Hits));
 }
 
 void FBSBossRemains::TickFall(ABSBossBase& Boss, float Dt)
@@ -208,11 +209,15 @@ void FBSBossRemains::TickFall(ABSBossBase& Boss, float Dt)
 	}
 	if (Fall.Step(Dt) > 0.f)
 	{
-		++Landings;
+		LandedAt.Add(Fall.GetCrash());
+		LandedShare.Add(1.f);
 	}
-	if (Fall.IsAtRest())
+	while (Fall.IsSpent() && NumLandings() < MaxLandings)
 	{
-		Landings = FMath::Max(Landings, MaxLandings);
+		// Retenu par un mur, il ne frappe qu'une fois : le dernier fracas n'est plus que son poids qui s'affaisse
+		LandedAt.Add(Fall.PartAt(0));
+		LandedAt.Last().Z = static_cast<double>(FloorZ);
+		LandedShare.Add(BSBossRemainsDetail::SoftLanding);
 	}
 	Anim->SetRate(0.f); // les os que la chute ne tient pas (doigts, mâchoire) restent où la mort les a pris
 	const FTransform Space = Mesh->GetComponentTransform();
@@ -630,7 +635,7 @@ void FBSBossRemains::HitGround(ABSBossBase& Boss)
 		return;
 	}
 	// Un corps qui tombe de son poids creuse le sol quand il le touche pour de bon
-	if (bFalls ? Landings < MaxLandings : Age < Cfg.N(Block + TEXT(".at_s"), 1.5f))
+	if (bFalls ? NumLandings() < MaxLandings : Age < Cfg.N(Block + TEXT(".at_s"), 1.5f))
 	{
 		return;
 	}

@@ -501,6 +501,7 @@ void ABSPvpDirector::Tick(float DeltaSeconds)
 		Backlog -= StepS;
 		Step(static_cast<float>(StepS));
 	}
+	Fade.Follow(*GetWorld(), static_cast<double>(Match->Clock()));
 	for (int32 I = 0; I < 2; ++I)
 	{
 		const EBSPvpTeam Team = BSPvpTeams::At(I);

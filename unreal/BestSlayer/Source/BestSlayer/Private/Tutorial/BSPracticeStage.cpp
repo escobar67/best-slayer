@@ -568,19 +568,21 @@ void ABSPracticeStage::WatchFall(float Dt)
 		return;
 	}
 	DeathAge += Dt;
-	while (Falls.Num() > 0 && UBSBossStage::CorpseLanded(Corpse.Get(), FallsDone, DeathAge, Falls[0].At))
+	FVector HitAt = FallAt;
+	float HitShare = 1.f;
+	while (Falls.Num() > 0 && UBSBossStage::CorpseLanded(Corpse.Get(), FallsDone, DeathAge, Falls[0].At, HitAt, HitShare))
 	{
 		++FallsDone;
-		const float Power = Falls[0].Power;
+		const float Power = Falls[0].Power * HitShare;
 		Falls.RemoveAt(0);
-		PlayAt(TEXT("boss_corpse_fall"), FallAt);
-		ABSVfxWorld::BossCorpse(this, TEXT("boss_corpse_fall"), FallAt, Power);
+		PlayAt(TEXT("boss_corpse_fall"), HitAt);
+		ABSVfxWorld::BossCorpse(this, TEXT("boss_corpse_fall"), HitAt, Power);
 		if (UBSBossStage* Shaker = GetWorld()->GetSubsystem<UBSBossStage>()) { Shaker->AddShake(FallShake * Power); }
 		if (UBSMatchHeroRig* Rig = HeroRig()) { Rig->RumbleBy(FallShake * Power); }
 		if (Falls.Num() == 0)
 		{
-			PlayAt(TEXT("boss_corpse_rumble"), FallAt);
-			ABSVfxWorld::BossCorpse(this, TEXT("boss_corpse_rumble"), FallAt);
+			PlayAt(TEXT("boss_corpse_rumble"), HitAt);
+			ABSVfxWorld::BossCorpse(this, TEXT("boss_corpse_rumble"), HitAt);
 			ChimeAt = DeathAge + ChimeDelayS;
 		}
 	}

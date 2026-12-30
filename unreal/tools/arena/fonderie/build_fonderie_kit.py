@@ -20,6 +20,8 @@ import unreal
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+sys.path.append(os.path.dirname(HERE))
+import decor_saturation   # noqa: E402
 import fonderie_look as look   # noqa: E402
 
 REPO = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
@@ -182,7 +184,9 @@ class Mat:
         mel.connect_material_expressions(src, "", e, "")
         return e
 
-    def out(self, node, prop):
+    def out(self, node, prop, decor=False):
+        """decor : couleur de pierre ou de fer, qui perd sa saturation au fil de la partie (decor_saturation.py)."""
+        node = decor_saturation.fade(self.m, node, report) if decor else node
         if mel.connect_material_property(node, "", prop) is False:
             report["errors"].append("{} : sortie {} non branchée".format(self.name, prop))
 
@@ -280,7 +284,7 @@ def surface_master(noise, render):
     m.scalar("Nuit", 1.0)   # part de jour de la brume lumineuse (mutateur Nuit Néon, BSMatchNight.cpp)
     m.vector("Moyenne", (0.16, 0.12, 0.08, 0)).vector("Teinte", (0.15, 0.15, 0.15, 0)).vector("Usure", (0.3, 0.3, 0.3, 0.5))
     m.vector("Salete", (0.05, 0.06, 0.03, 0.8)).vector("Reglages", (0.5, 0.25, 0.5, 1.0)).vector("Matiere", (0.7, 0.98, 0.0, 0.0))
-    m.out(m.custom("couleur", SURFACE + "return max(col * (1.0 - haze), 0.0);", F3), MP.MP_BASE_COLOR)
+    m.out(m.custom("couleur", SURFACE + "return max(col * (1.0 - haze), 0.0);", F3), MP.MP_BASE_COLOR, decor=True)
     m.out(m.custom("brume", SURFACE + "return {} * haze * {} * Nuit;".format(f3(render["fog_color"]), num(look.HAZE["gain"])), F3), MP.MP_EMISSIVE_COLOR)
     m.out(m.custom("normale", "float2 n = (Texture2DSample(Normale, NormaleSampler, Uv0 * Reglages.x).xy * 2.0 - 1.0) * Reglages.w;\n"
                    "return normalize(float3(n, 1.0));", F3), MP.MP_NORMAL)
@@ -480,7 +484,7 @@ def build_floor(arena, noise):
         m = Mat("M_FonderieKit_" + slot)
         m.uv("Uv0").uv("Uv1", 1).uv("Uv2", 2).arena_position().tex("Bruit", noise, LINEAR)
         m.tex("Albedo", t["albedo"], COLOR).tex("Normale", t["normal"], NORMAL).tex("Rugosite", t["rough"], GREY).scalar("Joint", joint)
-        m.out(m.custom("couleur", code_ + "return max(col, 0.0);", F3), MP.MP_BASE_COLOR)
+        m.out(m.custom("couleur", code_ + "return max(col, 0.0);", F3), MP.MP_BASE_COLOR, decor=True)
         m.out(m.custom("normale", code_ + "float2 n = (Texture2DSample(Normale, NormaleSampler, uv).xy * 2.0 - 1.0) * {} * (1.0 - pud);\n"
                        "n += (lip + (own.xy - 0.5) * 2.0 * {}) * (1.0 - pud);\n"
                        "return normalize(float3(n, 1.0));".format(num(look.FLOOR["normal"]), num(look.FLOOR["slab_tilt"])), F3), MP.MP_NORMAL)
@@ -501,7 +505,7 @@ float2 Uv0 = abs(VN.z) > 0.5 ? M.xy : (abs(VN.x) > abs(VN.y) ? M.yz : M.xz);
 float2 Uv1 = float2(1.0, 1.0);
 float2 Uv2 = float2(1.0, 0.5);
 """ + code
-    m.out(m.custom("couleur", torn + "return max(col, 0.0);", F3), MP.MP_BASE_COLOR)
+    m.out(m.custom("couleur", torn + "return max(col, 0.0);", F3), MP.MP_BASE_COLOR, decor=True)
     m.out(m.custom("rugosite", torn + "return rough;", F1), MP.MP_ROUGHNESS)
     instance(slot, m.done(nanite=False))
 

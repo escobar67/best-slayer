@@ -15,10 +15,14 @@ python3 preview_hlsl.py (le HLSL de ce fichier, exécuté pixel par pixel sur le
 import json
 import math
 import os
+import sys
 
 import unreal
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(TOOLS))
+import decor_saturation  # noqa: E402 — module voisin
+
 REPO = os.path.normpath(os.path.join(TOOLS, "..", "..", "..", ".."))
 PROJECT = os.path.join(REPO, "unreal", "BestSlayer")
 DATA = os.path.join(REPO, "assets", "data")
@@ -301,7 +305,7 @@ def surface(name, body, scalars=None, vectors=None, maps=None, uv1=False, time=F
     def node(kind, y):
         return custom(mat, "{}_{}".format(name, kind), code + OUT[kind], inputs, F3, -400, y)
 
-    result(node("couleur", -300), MP.MP_BASE_COLOR)
+    result(decor_saturation.fade(mat, node("couleur", -300), report), MP.MP_BASE_COLOR)
     result(turned(mat, node("normale", 0), "LOCAL", "WORLD", -150, 0), MP.MP_NORMAL)
     misc = node("matiere", 300)
     result(channel(mat, misc, "r", -150, 300), MP.MP_ROUGHNESS)

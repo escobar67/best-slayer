@@ -546,18 +546,21 @@ void ABSMatchDirector::TickBossDeath(float Dt)
 		return;
 	}
 	DeathAge += Dt;
-	while (CorpseHits.Num() > 0 && UBSBossStage::CorpseLanded(FallingBoss.Get(), CorpseHitsDone, DeathAge, CorpseHits[0].At))
+	FVector HitAt = CorpseAt;
+	float HitShare = 1.f;
+	while (CorpseHits.Num() > 0 && UBSBossStage::CorpseLanded(FallingBoss.Get(), CorpseHitsDone, DeathAge, CorpseHits[0].At, HitAt, HitShare))
 	{
 		++CorpseHitsDone;
-		const FCorpseHit Hit = CorpseHits[0];
+		FCorpseHit Hit = CorpseHits[0];
+		Hit.Power *= HitShare;
 		CorpseHits.RemoveAt(0);
-		TeamSound(TEXT("boss_corpse_fall"), true, CorpseAt, true, CorpseShake * Hit.Power);
+		TeamSound(TEXT("boss_corpse_fall"), true, HitAt, true, CorpseShake * Hit.Power);
 		if (UBSBossStage* Stage = GetWorld()->GetSubsystem<UBSBossStage>()) { Stage->AddShake(CorpseShake * Hit.Power); }
 		if (UBSMatchHeroRig* R = Rig.Get()) { R->RumbleBy(CorpseShake * Hit.Power); }
 		if (CorpseHits.Num() == 0)
 		{
 			// Le corps est à terre : grondement, puis le carillon de la victoire un instant après
-			TeamSound(TEXT("boss_corpse_rumble"), true, CorpseAt, true);
+			TeamSound(TEXT("boss_corpse_rumble"), true, HitAt, true);
 			if (!bQuietDeath) { ChimeAt = DeathAge + ChimeDelayS; }
 		}
 	}
@@ -761,6 +764,7 @@ void ABSMatchDirector::Tick(float DeltaSeconds)
 			TeamSound(TEXT("match.stage_start"), false, B->GetActorLocation(), true);
 		}
 	}
+	Fade.Follow(*GetWorld(), Run->GetState().Clock());
 	TickMutators(DeltaSeconds);
 	TickResume(DeltaSeconds);
 	WatchBoss();

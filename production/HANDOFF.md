@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-30 (Claude, fil « Rendre Unreal aussi complet que Godot ») : **version jouable, corrections de l'audit et derniers manques réunis** sur
+  `claude/project-thread-nyxdc1` (PR 580 + PR 567 + ce fil). Chaîne du Contremaître avec ses propres maillons (`BSChainSim`, `BSBossChain`) ; vraie chute du
+  Contremaître, de la Mère-Crachat et du Recycleur (`BSBodyFall`), fracas au vrai point de choc ; décor qui perd ses couleurs au fil de la partie (`BSArenaFade`,
+  `decor_saturation.py`, `MPC_BS_Decor`). Décisions Q-99 à Q-104. Preuves : `production/qa/evidence/unreal-parite-2026-12-30/` (aperçus hors moteur).
+  **Attend le PC** : compiler, `matin.ps1 -Retour` (nouveau modèle `bos_contremaitre_maillon`, matières des arènes refaites), puis juger les trois morts, la chaîne
+  sur le corps couché et les couleurs après 20 minutes. Le contrôle `horde` reste rouge (Q-98).
 - 2026-12-30 (Claude, PC de Juan David, « dernière version jouable ») : **premier passage complet sous Unreal 5.9 réel** (bcb379c6, `claude/project-thread-z2gjur`).
   Corrigé : boss tous en signature rouge (`BSVfxConfig.cpp`, `EndsWith("")` est faux dans Unreal), vecteurs non initialisés, `WalkHeight` qui ignorait les
   bassins de la Cour, normales nulles de la Cour, `setup_materials.py` / `import_models.py` / `build_fonderie*.py` (fonctions absentes en 5.9).

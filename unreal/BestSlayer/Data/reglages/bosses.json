@@ -50,6 +50,7 @@
 		"mere_crachat.coop_hint",
 		"mere_crachat.model.ragdoll.blocks",
 		"mere_crachat.model.ragdoll.tips",
+		"mere_crachat.model.ragdoll.limb_gain",
 		"mere_crachat.model.shatter.vanish.hot_tint",
 		"mere_crachat.model.shatter.vanish.edge_energy",
 		"mere_crachat.model.clip_alias",
@@ -328,6 +329,7 @@
 			"ragdoll": {
 				"_blocks_doc": "Pantin d'Unreal (BSBodyFall), voir contremaitre. tips : bouts sans os, dans la pose de repos du modèle (m, repère d'Unreal).",
 				"blocks": [["pelvis", "leg_B_L", "leg_B_R", "head", "spine", "leg_F_L", "leg_F_R"]],
+				"limb_gain": {"leg_F_L": 1.25, "leg_F_R": 1.25, "shin_F_L": 1.7, "shin_F_R": 1.7, "foot_F_L": 2.2, "foot_F_R": 2.2},
 				"tips": {"head+": [0.0, 0.727, 1.714], "foot_F_L+": [0.918, 1.416, 0.004], "foot_F_R+": [-0.918, 1.416, 0.004], "foot_B_L+": [1.202, -1.583, -0.086], "foot_B_R+": [-1.202, -1.583, -0.086]}
 			},
 			"saturation": 0.6,

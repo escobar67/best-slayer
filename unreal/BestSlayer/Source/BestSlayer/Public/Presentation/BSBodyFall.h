@@ -12,6 +12,15 @@ struct BESTSLAYER_API FBSFallWall
 	double ReachCm = 350.0;
 };
 
+namespace BSFallWalls
+{
+	/** Rayons lancés tout autour du boss, et leur portée : aucun mur à sa taille ne passe entre deux. */
+	constexpr int32 Rays = 48;
+	constexpr double RangeCm = 1200.0;
+	/** Murs d'après les points touchés (At, Out), dans l'ordre des rayons : les points d'une même face n'en font qu'un. */
+	BESTSLAYER_API TArray<FBSFallWall> Merge(const FVector& From, const TArray<FBSFallWall>& Hits);
+}
+
 /**
  * Vraie chute d'un boss mort (boss_ragdoll.gd ; Juan David, 2026-12-12 : « il flotte, c'est une statue ») : à `at_s`
  * son clip s'arrête et son poids prend le relais. Pantin de points tenus par les longueurs de ses os, les limites de ses
@@ -44,6 +53,8 @@ public:
 	FVector PartAt(int32 Part) const { return P[Parts[Part].A]; }
 	/** Tour de ce morceau depuis le départ de la chute. */
 	FBSPoseQuat PartTurn(int32 Part) const { return Turns[Part]; }
+	/** À terre ou contre un mur, le tronc ne bouge plus : aucun autre fracas ne viendra. */
+	bool IsSpent() const { return bRest || (Crashes > 0 && RootStill > 0.12 && Slumps == 0); }
 	/** Dernier fracas : où, au sol. */
 	const FVector& GetCrash() const { return Crash; }
 

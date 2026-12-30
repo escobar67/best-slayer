@@ -58,8 +58,11 @@ public:
 	static bool HoldsBody(const ABSBossBase* InBoss);
 	/** Chaîne de son propre modèle, si ce boss en a une et qu'elle montre ses lancers ; nul sinon. */
 	static const FBSBossChain* ChainOf(const ABSBossBase* InBoss);
-	/** Vrai quand la dépouille a touché le sol pour la Index-ième fois : sa vraie chute quand elle en a une, sinon l'heure prévue. */
-	static bool CorpseLanded(const ABSBossBase* InBoss, int32 Index, float Age, float PlannedS);
+	/**
+	 * Vrai quand la dépouille a touché le sol pour la Index-ième fois : sa vraie chute quand elle en a une, sinon l'heure prévue.
+	 * At et Share ne changent que pour une vraie chute : où elle a frappé, et la part de sa force.
+	 */
+	static bool CorpseLanded(const ABSBossBase* InBoss, int32 Index, float Age, float PlannedS, FVector& At, float& Share);
 	/** Une entrée de boss tient la caméra du joueur local. */
 	static bool HoldsView(const UWorld* World);
 	/** Drapeau du profil « ce boss est déjà entré devant moi » : son arrivée suivante est courte (bosses.json > arrival_short). */

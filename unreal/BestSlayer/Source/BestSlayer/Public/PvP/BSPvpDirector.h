@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Arena/BSArenaFade.h"
 #include "GameFramework/Actor.h"
 #include "PvP/BSDebordementLayout.h"
 #include "PvP/BSPvpAuras.h"
@@ -210,6 +211,8 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|PvP") TObjectPtr<UBSPvpTeamOutline> Outline;
 
 	TUniquePtr<FBSPvpMatch> Match;
+	/** Le décor qui perd ses couleurs avec le temps de la partie. */
+	FBSArenaFade Fade;
 	TUniquePtr<FBSWaveWorldGround> Ground;
 	/** Copie qui vit autant que Ground. */
 	FBSWaveTables Tables;
