@@ -1,9 +1,11 @@
 #include "Hero/Control/BSHeroArmComponent.h"
 
+#include "Arena/BSArenaStage.h"
 #include "CollisionQueryParams.h"
 #include "CollisionShape.h"
 #include "Engine/HitResult.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
 #include "Presentation/BSPresentationData.h"
 
@@ -68,7 +70,22 @@ FVector UBSHeroArmComponent::BlendLocations(const FVector& DesiredArmLocation, c
 	Fan.FreeM = static_cast<float>(bHitSomething ? FVector::Dist(Origin, TraceHitLocation) : Full) / 100.f;
 	const float Long = Ease.Step(Rules, static_cast<float>(Full) / 100.f, Fan, DeltaTime);
 	const FVector Lens = Long * 100.f >= static_cast<float>(Full) - 0.01f ? DesiredArmLocation : Origin + Way * (static_cast<double>(Long) * 100.0 / Full);
-	return StepAside(Origin, Lens, DeltaTime);
+	return KeepIn(Origin, StepAside(Origin, Lens, DeltaTime), DeltaTime);
+}
+
+FVector UBSHeroArmComponent::KeepIn(const FVector& Origin, const FVector& Lens, float DeltaTime)
+{
+	RoomLookS -= DeltaTime;
+	if (!bRoomKnown && RoomLookS <= 0.f)
+	{
+		RoomLookS = 1.f;
+		FBSArenaStage Stage;
+		for (TActorIterator<AActor> It(GetWorld()); It && !bRoomKnown; ++It) { bRoomKnown = BSArenaStage::Describe(*It, Stage); }
+		RoomCenter = Stage.Center;
+		RoomHalf = Stage.ViewHalfM > 0.f ? static_cast<double>(Stage.ViewHalfM * 100.f - ProbeSize) : 0.0;
+	}
+	// Dernier garde-fou : quoi qu'en dise la sonde, l'image ne se prend jamais derrière les balustrades de la Cour
+	return FBSArmEase::Within(Origin, Lens, RoomCenter, RoomHalf);
 }
 
 float UBSHeroArmComponent::Reach(const FVector& Origin, const FVector& Tip) const

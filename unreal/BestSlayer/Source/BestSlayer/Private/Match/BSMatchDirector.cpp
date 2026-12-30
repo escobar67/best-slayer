@@ -241,6 +241,7 @@ bool ABSMatchDirector::TryStart()
 	// (convoi : events.json ; autel, marchand et coffre : Data/match_models.json, propre à Unreal)
 	EventModels.Reset();
 	ChestModel = nullptr;
+	GateModel = nullptr;
 	FBSFlatJson ModelJson;
 	TArray<FString> ModelErrors;
 	BSFlatJsonLoader::LoadFile(BSGamePaths::Project(TEXT("Data/match_models.json")), ModelJson, ModelErrors); // sans lui : formes simples
@@ -250,6 +251,7 @@ bool ABSMatchDirector::TryStart()
 		if (UStaticMesh* Mesh = LoadMarkModel(Models.ForEvent(Def))) { EventModels.Add(Def.Id, Mesh); }
 	}
 	ChestModel = LoadMarkModel(Models.BreachChest);
+	GateModel = LoadMarkModel(Models.Gate);
 	TArray<FString> ArtErrors;
 	BSFlatJsonLoader::LoadFile(BSGamePaths::Asset(TEXT("ui/cards/card_art.json")), CardArt, ArtErrors); // sans lui : emblème par défaut
 	WatchHabits(*Found);
@@ -1023,7 +1025,7 @@ void ABSMatchDirector::PlayWaveEvent(const FBSWaveEvent& E)
 			if (!Gate)
 			{
 				const FVector Feet = FloorAt(E.Points[i]);
-				Gate = ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Gate, Feet, (Center - Feet).Rotation().Yaw);
+				Gate = ABSMatchMarker::Drop(*GetWorld(), EBSMatchMark::Gate, Feet, (Center - Feet).Rotation().Yaw, 0.f, false, 1.f, GateModel);
 				FMarkEntry Entry;
 				Entry.Group = MatchGateGroup;
 				Entry.Id = E.GateIds[i];

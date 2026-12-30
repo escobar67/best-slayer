@@ -76,6 +76,8 @@ namespace
 	constexpr int32 MatchCurtainBlades = 9;
 	/** Intensités des repères ramenées sous le blanc : le code couleur doit survivre au bloom. */
 	constexpr float MatchGlowK = 0.42f;
+	/** Lumière d'une porte : fermée, une lueur froide ; ouverte, sa teinte. Au-dessus, elle virait au blanc pur (captures du PC, 30/12). */
+	constexpr float MatchGateGlow = 2.2f;
 	/** Pièces de la cassure de la Faille Instable, posées avant son trait vers le ciel. */
 	constexpr int32 MatchBreachSlit = 3;
 	/** Corps simples et trait de la Faille, posés en premier et remplacés par la déchirure dessinée. */
@@ -154,7 +156,7 @@ bool ABSMatchMarker::PutModel()
 	const BSMatchBlocks::EModel Which = Kind == EBSMatchMark::Altar ? BSMatchBlocks::EModel::Altar
 		: Kind == EBSMatchMark::Merchant ? BSMatchBlocks::EModel::Merchant
 		: Kind == EBSMatchMark::Chest ? BSMatchBlocks::EModel::Chest
-		: Kind == EBSMatchMark::Convoy ? BSMatchBlocks::EModel::Convoy : BSMatchBlocks::EModel::None;
+		: Kind == EBSMatchMark::Convoy ? BSMatchBlocks::EModel::Convoy : BSMatchBlocks::EModel::None; // une porte ne bloque personne
 	for (const FBSMarkerBlock& Block : BSMatchBlocks::Of(Which))
 	{
 		// Héros seuls : pions bloqués, tout le reste ignoré (caméra, coups, projectiles) ; hors navigation
@@ -208,6 +210,17 @@ void ABSMatchMarker::PutBeam(float FromZ)
 	const FVector Middle(0.f, 0.f, FromZ + HighCm * 0.5f);
 	Put(static_cast<int32>(MatchForm::Cylinder), Middle, FVector(46, 46, HighCm), FRotator::ZeroRotator, Color, 1.6f);
 	Put(static_cast<int32>(MatchForm::Cylinder), Middle, FVector(10, 10, HighCm), FRotator::ZeroRotator, FMath::Lerp(Color, FLinearColor::White, 0.35f), 7.f);
+}
+
+void ABSMatchMarker::PutCurtain()
+{
+	for (int32 i = 0; i < MatchCurtainBlades; ++i)
+	{
+		// Fuseaux effilés aux deux bouts : des filets d'énergie, pas des barres
+		Curtain.Add(Put(static_cast<int32>(MatchForm::Sphere), FVector::ZeroVector, FVector(3, 5, 200), FRotator::ZeroRotator, Color, MatchGateGlow));
+	}
+	SpreadCurtain();
+	Light->SetRelativeLocation(FVector(110, 0, 170));
 }
 
 void ABSMatchMarker::SpreadCurtain()
@@ -284,6 +297,19 @@ void ABSMatchMarker::Build()
 		break;
 	case EBSMatchMark::Gate:
 		Color = MatchCold;
+		if (PutModel())
+		{
+			// Porte modélisée : la lumière court dans la rainure des rails, devant et derrière
+			for (const float Side : {-1.f, 1.f})
+			{
+				for (const float Face : {-1.f, 1.f})
+				{
+					Put(Form(MatchForm::Cube), FVector(35 * Face, 172 * Side, 136), FVector(4, 5, 182), FRotator::ZeroRotator, Color, MatchGateGlow);
+				}
+			}
+			PutCurtain();
+			break;
+		}
 		for (const float Side : {-1.f, 1.f})
 		{
 			// Montants à redans, trait de lumière sur les deux faces : la porte se lit de l'arène comme de l'extérieur
@@ -292,7 +318,7 @@ void ABSMatchMarker::Build()
 			Put(Form(MatchForm::Cone), FVector(0, 192 * Side, 392), FVector(40, 40, 120), FRotator(0, 0, 9 * Side), MatchStone, 0.f);
 			for (const float Face : {-1.f, 1.f})
 			{
-				Put(Form(MatchForm::Cube), FVector(26 * Face, 172 * Side, 168), FVector(5, 11, 236), FRotator::ZeroRotator, Color, 6.f);
+				Put(Form(MatchForm::Cube), FVector(26 * Face, 172 * Side, 168), FVector(5, 6, 236), FRotator::ZeroRotator, Color, MatchGateGlow);
 			}
 		}
 		// Linteau brisé au milieu, sa clé descend dans l'ouverture
@@ -301,12 +327,7 @@ void ABSMatchMarker::Build()
 			Put(Form(MatchForm::Cube), FVector(0, 88 * Side, 338), FVector(58, 190, 34), FRotator(0, 0, 5 * Side), MatchStone, 0.f);
 		}
 		Put(Form(MatchForm::Cube), FVector(0, 0, 334), FVector(66, 46, 62), FRotator(0, 0, 45), MatchIron, 0.f);
-		for (int32 i = 0; i < MatchCurtainBlades; ++i)
-		{
-			Curtain.Add(Put(Form(MatchForm::Cube), FVector::ZeroVector, FVector(3, 5, 200), FRotator::ZeroRotator, Color, 6.f));
-		}
-		SpreadCurtain();
-		Light->SetRelativeLocation(FVector(110, 0, 170));
+		PutCurtain();
 		break;
 	case EBSMatchMark::Altar:
 		Color = MatchCold;

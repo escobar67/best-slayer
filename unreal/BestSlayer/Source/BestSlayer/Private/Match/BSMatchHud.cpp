@@ -690,6 +690,7 @@ int32 UBSMatchHudWidget::PaintGuides(const FGeometry& Geo, FSlateWindowElementLi
 	Look.FeedMin = FVector2D(FeedBox.X * Px, FeedBox.Y * Px);
 	Look.FeedMax = FVector2D(FeedBox.Right() * Px, FeedBox.Bottom() * Px);
 	Look.FeedK = FeedK * FeedK * (3.f - 2.f * FeedK);
+	for (const FBSMenuRect& R : Reading.TopPlates()) { Look.Shut.Add(FVector4f(R.X * Px, R.Y * Px, R.W * Px, R.H * Px)); }
 	return BSHudGuides::Paint(Geo, Out, Layer, GetOwningPlayer(), D.GetGuides(), Look);
 }
 
@@ -738,18 +739,19 @@ int32 UBSMatchHudWidget::PaintBossShow(const FGeometry& Geo, FSlateWindowElement
 {
 	using namespace BSHudPaint;
 	const FVector2f Screen(Geo.GetLocalSize());
-	if (Show.Bands > 0.001f)
-	{
-		const float Tall = Show.BandPx * S * (bReduceMotion ? 1.f : BSHudMath::EaseOut(Show.Bands));
-		const FLinearColor Black(0.f, 0.f, 0.f, 0.92f * (bReduceMotion ? Show.Bands : 1.f));
-		Box(Out, Layer, Geo, FVector2f(0.f, 0.f), FVector2f(Screen.X, Tall), Black);
-		Box(Out, Layer, Geo, FVector2f(0.f, Screen.Y - Tall), FVector2f(Screen.X, Tall), Black);
-	}
+	// L'éclat reste sous les bandes noires et sous le nom : la mise en scène garde son cadre
 	constexpr float FlashS = 0.45f;
 	const float Flash = Show.FlashAlpha * FMath::Square(FMath::Clamp(1.f - Show.FlashAge / FlashS, 0.f, 1.f)) * (bPhotosensitive ? 0.2f : 1.f);
 	if (Flash > 0.005f)
 	{
-		Box(Out, Layer + 1, Geo, FVector2f(0.f, 0.f), Screen, WithAlpha(FMath::Lerp(Show.Accent, FLinearColor::White, 0.55f), Flash));
+		Box(Out, Layer, Geo, FVector2f(0.f, 0.f), Screen, WithAlpha(FMath::Lerp(Show.Accent, FLinearColor::White, 0.55f), Flash));
+	}
+	if (Show.Bands > 0.001f)
+	{
+		const float Tall = Show.BandPx * S * (bReduceMotion ? 1.f : BSHudMath::EaseOut(Show.Bands));
+		const FLinearColor Black(0.f, 0.f, 0.f, 0.92f * (bReduceMotion ? Show.Bands : 1.f));
+		Box(Out, Layer + 1, Geo, FVector2f(0.f, 0.f), FVector2f(Screen.X, Tall), Black);
+		Box(Out, Layer + 1, Geo, FVector2f(0.f, Screen.Y - Tall), FVector2f(Screen.X, Tall), Black);
 	}
 	if (Show.CardAge < Show.CardS && Boss.IsValid() && !Boss->IsDead())
 	{

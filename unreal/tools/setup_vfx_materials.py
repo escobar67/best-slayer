@@ -211,6 +211,28 @@ n = n / max(length(n), 0.00001);
 return dot(n, V) < 0.0 ? -n : n;
 """
 
+# Grain des débris de pierre : seules les faces qui portent leur place en mètres (V sous -2) en reçoivent
+GRAIN = r"""
+struct FGrain
+{
+    float Hash(float2 p) { return frac(sin(dot(p, float2(12.9898, 78.233))) * 43758.5453); }
+    float Value(float2 p)
+    {
+        float2 i = floor(p);
+        float2 f = frac(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return lerp(lerp(Hash(i), Hash(i + float2(1.0, 0.0)), f.x), lerp(Hash(i + float2(0.0, 1.0)), Hash(i + float2(1.0, 1.0)), f.x), f.y);
+    }
+} G;
+float On = UV.y < -2.0 ? 1.0 : 0.0;
+float Far = saturate(1.0 - length(P) / 2600.0);
+float Broad = G.Value(UV * 9.0);
+float Fine = G.Value(UV * 34.0 + 7.3);
+float Crack = 1.0 - smoothstep(0.015, 0.06, abs(G.Value(UV * 6.0 + 3.1) - 0.5));
+float K = lerp(0.62, 1.3, Broad) * lerp(1.0, lerp(0.72, 1.24, Fine), Far) * (1.0 - 0.55 * Crack * Far);
+return C * lerp(1.0, K, On);
+"""
+
 
 def solid():
     mat = fresh_material("M_VfxSolid")
@@ -225,7 +247,8 @@ def solid():
     normal = custom(mat, "M_VfxSolid : facette", FACET, [("P", pos, ""), ("V", cam, "")], F3, -500, 300)
     rough = expr(mat, unreal.MaterialExpressionConstant, -500, 500)
     rough.set_editor_property("r", 0.82)
-    link(vc, "", MP.MP_BASE_COLOR, "M_VfxSolid > couleur")
+    grain = custom(mat, "M_VfxSolid : grain", GRAIN, [("C", vc, ""), ("UV", expr(mat, unreal.MaterialExpressionTextureCoordinate, -1100, 600), ""), ("P", pos, "")], F3, -500, 0)
+    link(grain, "", MP.MP_BASE_COLOR, "M_VfxSolid > couleur")
     link(normal, "", MP.MP_NORMAL, "M_VfxSolid > normale")
     link(rough, "", MP.MP_ROUGHNESS, "M_VfxSolid > rugosité")
     finish(mat)

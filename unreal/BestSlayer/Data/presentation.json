@@ -405,7 +405,7 @@
 		"side_screen": 0.9,
 		"hero_screen": 0.88,
 		"hero_keep_m": 0.6,
-		"hero_last_keep_m": 1.1,
+		"hero_last_keep_m": 0.95,
 		"max_tilt_deg": 36.0,
 		"corner": {
 			"max_tilt_deg": 54.0,

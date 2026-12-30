@@ -108,6 +108,10 @@ struct FBSMenuHubDecor
 	/** Centre et rayon du voile du portail. */
 	FVector PortalCenter = FVector(0, 0, 0);
 	float PortalRadius = 0.f;
+	/** Cœur de l'ouverture de l'anneau brisé, juste devant ses astres, et demi-axes (m) : place du tourbillon. */
+	FVector PortalMouth = FVector(0, 0, 0);
+	float PortalHalfWide = 0.f;
+	float PortalHalfTall = 0.f;
 };
 
 /** Sommes pondérées du décor : BSMenuHubLayout::Totals. */

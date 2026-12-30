@@ -42,6 +42,25 @@ float FBSArmEase::Along(const FConfig& C, float ArmM, float ShoulderM, const FFa
 	return ArmM * Settled(C, WayM, Fan) / WayM;
 }
 
+FVector FBSArmEase::Within(const FVector& Origin, const FVector& Lens, const FVector& Center, double Half)
+{
+	if (Half <= 0.0) { return Lens; }
+	const FVector A = Origin - Center;
+	const FVector B = Lens - Center;
+	double Part = 1.0;
+	for (const FVector2D& Axis : {FVector2D(A.X, B.X), FVector2D(A.Y, B.Y)})
+	{
+		// Seul un axe qui sort du carré raccourcit le bras ; il garde sa direction, donc le héros sa place dans l'image
+		if (FMath::Abs(Axis.X) < Half && FMath::Abs(Axis.Y) > Half)
+		{
+			const double Edge = Axis.Y > 0.0 ? Half : -Half;
+			Part = FMath::Min(Part, (Edge - Axis.X) / (Axis.Y - Axis.X));
+		}
+	}
+	const FVector Out = Origin + (Lens - Origin) * Part;
+	return FVector(FMath::Clamp(Out.X, Center.X - Half, Center.X + Half), FMath::Clamp(Out.Y, Center.Y - Half, Center.Y + Half), Out.Z);
+}
+
 float FBSArmEase::Step(const FConfig& C, float FullM, const FFan& Fan, float Dt)
 {
 	const float Must = FMath::Max(FullM - Fan.FreeM, 0.f);

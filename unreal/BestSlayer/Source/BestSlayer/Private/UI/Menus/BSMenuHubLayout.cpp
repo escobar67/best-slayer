@@ -595,6 +595,9 @@ namespace BSMenuHubLayoutDetail
 		// Un seul ovale lisse : les deux moitiés d'anneau se sont écartées en se brisant, il remplit tout l'espace entre elles
 		constexpr int32 Around = 64;
 		const FVector Heart(0, -0.3f, -0.42f);
+		Out.PortalMouth = Centre + FVector(0, Heart.Y, -0.3);
+		Out.PortalHalfTall = PortalR - 0.5f * PortalK;
+		Out.PortalHalfWide = Out.PortalHalfTall + 0.6f;
 		auto Rim = [&](int32 I)
 		{
 			const float A = Pi * 2.f * static_cast<float>(I) / static_cast<float>(Around);
@@ -1099,6 +1102,8 @@ FBSMenuHubDecor BSMenuHubLayout::Build()
 	}
 	Arcade(K, W, SouthIn, 7, 0);
 	FarSkyline(K, W);
+	// L'arcade sud jette son ombre sur l'arrivée : la lune qui passe ses arches rend le sol et le dos du héros
+	K.Moon({-2.5f, 6.f, HalfZ - 3.f}, 3.2f, 16.f);
 	// Aire de jeu fermée : murs invisibles au nu du décor
 	const float H = 4.f;
 	for (const float S : {-1.f, 1.f})

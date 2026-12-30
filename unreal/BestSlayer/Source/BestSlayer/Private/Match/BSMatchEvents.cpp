@@ -86,6 +86,10 @@ FBSMatchModels FBSMatchModels::Read(const FBSFlatJson& Json)
 		{
 			Out.BreachChest = E.Text;
 		}
+		else if (E.Key == TEXT("gate"))
+		{
+			Out.Gate = E.Text;
+		}
 		else if (E.Key.StartsWith(Prefix) && !E.Key.Mid(Prefix.Len(), E.Key.Len()).Contains(TEXT(".")))
 		{
 			FEventModel Model;

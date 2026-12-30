@@ -151,4 +151,22 @@ BS_TEST(FBSArmAsideTest, "BestSlayer.Camera.PasDeCote")
 	BS_PASS;
 }
 
+BS_TEST(FBSArmWithinTest, "BestSlayer.Camera.JamaisDerriereLeMur")
+{
+	const FVector Center(100.0, 0.0, 0.0);
+	const FVector Hero(-2700.0, 200.0, 90.0);
+	const FVector Free(-2800.0, 300.0, 200.0);
+	const FVector Beyond(-3300.0, 500.0, 390.0);
+	constexpr double Half = 3000.0;
+	BS_TRUE("dans la salle : rien ne change", (FBSArmEase::Within(Hero, Free, Center, Half) - Free).Size() < 0.01);
+	BS_TRUE("sans salle connue : rien ne change", (FBSArmEase::Within(Hero, Beyond, Center, 0.0) - Beyond).Size() < 0.01);
+	const FVector Cut = FBSArmEase::Within(Hero, Beyond, Center, Half);
+	BS_NEAR("arrêté au mur", static_cast<float>(Cut.X), -2900.f, 0.1f);
+	BS_NEAR("le héros garde sa place dans l'image (largeur)", static_cast<float>(Cut.Y), 300.f, 0.1f);
+	BS_NEAR("le héros garde sa place dans l'image (hauteur)", static_cast<float>(Cut.Z), 190.f, 0.1f);
+	const FVector Lost = FBSArmEase::Within(FVector(-3200.0, 0.0, 90.0), Beyond, Center, Half);
+	BS_TRUE("héros projeté dehors : l'objectif reste dedans", Lost.X >= -2900.01);
+	BS_PASS;
+}
+
 #endif

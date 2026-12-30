@@ -42,6 +42,9 @@ struct BESTSLAYER_API FBSArmEase
 	/** La même, sur le bras seul : le moteur le sonde avec le décalage de l'épaule. */
 	static float Along(const FConfig& C, float ArmM, float ShoulderM, const FFan& Fan);
 
+	/** Lens ramené vers Origin jusqu'au carré de demi-côté Half (mêmes unités, centré sur Center) ; Origin dehors : Lens est ramené au bord. */
+	static FVector Within(const FVector& Origin, const FVector& Lens, const FVector& Center, double Half);
+
 	/** Longueur du bras à cette image, jamais plus que Fan.FreeM. */
 	float Step(const FConfig& C, float FullM, const FFan& Fan, float Dt);
 	/** Téléportation, réapparition : rien à lisser. */

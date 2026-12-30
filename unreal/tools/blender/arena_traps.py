@@ -228,8 +228,97 @@ def build_pylone():
     return B
 
 
+# --- Porte des vagues -------------------------------------------------------------------------------------------------
+GATE_X = 1.76     # axe d'un pilier (ABSMatchMarker : 176 cm)
+GATE_SPRING = 2.25
+
+
+def ogive(half, spring, rise, n):
+    """Moitié droite d'un arc brisé, de la naissance (half, spring) à la pointe (0, spring + rise)."""
+    r = (half * half + rise * rise) / (2 * half)
+    a1 = math.asin(min(rise / r, 1.0))
+    return [(half - r + r * math.cos(a1 * i / n), spring + r * math.sin(a1 * i / n)) for i in range(n + 1)]
+
+
+def build_porte():
+    """Porte de fonderie gothique que les vagues forcent : piliers appareillés, arc brisé dont la clé a sauté, ferrures
+    de forge et rails de fer où court la lumière. L'ouverture (3 m) reste vide : le jeu y tend son rideau."""
+    B = ep.Prop("porte_vague", (0.62, 0.78, 0.81))
+    B.tex = 2048
+    rnd = random.Random(31)
+    for s in (-1, 1):
+        x = s * GATE_X
+        box(B, (0.98, 1.06, 0.20), (x, 0, 0.10), "f_pierre", "root", bevel=0.035)
+        box(B, (0.80, 0.88, 0.24), (x, 0, 0.31), "f_pierre", "root", bevel=0.04, taper=(0.86, 0.86))
+        z = 0.42
+        for i, h in enumerate((0.44, 0.38, 0.46, 0.36, 0.25)):   # assises de hauteurs inégales, joints ouverts
+            w = 0.60 + rnd.uniform(-0.02, 0.025)
+            box(B, (w, 0.66 + rnd.uniform(-0.02, 0.03), h - 0.014), (x + s * rnd.uniform(-0.006, 0.014), rnd.uniform(-0.012, 0.012), z + h / 2),
+                "f_pierre", "root", bevel=0.028, rot=(0, 0, rnd.uniform(-1.2, 1.2)))
+            z += h
+        # contrefort à deux ressauts sur le flanc extérieur
+        box(B, (0.34, 0.46, 1.30), (x + s * 0.42, 0, 0.85), "f_pierre", "root", bevel=0.03, taper=(0.72, 0.86))
+        box(B, (0.26, 0.38, 0.62), (x + s * 0.36, 0, 1.76), "f_pierre", "root", bevel=0.03, taper=(0.5, 0.8))
+        # imposte moulurée
+        box(B, (0.80, 0.84, 0.10), (x, 0, z + 0.05), "f_pierre", "root", bevel=0.03)
+        box(B, (0.72, 0.76, 0.08), (x, 0, z + 0.14), "f_pierre", "root", bevel=0.02)
+        # pinacle : fût, gable et flèche ; celui de droite est cassé
+        box(B, (0.40, 0.42, 0.62), (s * 1.98, 0, z + 0.48), "f_pierre", "root", bevel=0.025, taper=(0.9, 0.9))
+        box(B, (0.50, 0.52, 0.07), (s * 1.98, 0, z + 0.80), "f_pierre", "root", bevel=0.02)
+        if s < 0:
+            spike(B, (s * 1.98, 0, z + 0.82), (s * 1.99, 0.01, z + 1.62), 0.20, "f_pierre", "root", sides=4, power=3)
+            for k in range(3):   # crochets de la flèche
+                for f in (-1, 1):
+                    spike(B, (s * 1.98 + f * (0.15 - 0.035 * k), 0, z + 0.95 + 0.18 * k),
+                          (s * 1.98 + f * (0.25 - 0.04 * k), 0, z + 1.03 + 0.18 * k), 0.035, "f_pierre", "root", sides=5)
+        else:
+            box(B, (0.30, 0.30, 0.26), (s * 1.97, 0.02, z + 0.94), "f_pierre", "root", bevel=0.05, taper=(0.55, 0.8), rot=(7, -9, 12))
+        # rails de fer devant et derrière : la lumière du jeu passe dans la rainure (x = 172 cm)
+        for f in (-1, 1):
+            for dx in (-0.075, 0.075):
+                box(B, (0.045, 0.055, 1.86), (s * 1.72 + dx, f * 0.36, 1.36), "f_fer", "root", bevel=0.010)
+            for zz in (0.50, 1.02, 1.70, 2.22):
+                box(B, (0.34, 0.05, 0.085), (s * 1.72, f * 0.385, zz), "f_rouille", "root", bevel=0.012)
+                for dx in (-0.12, 0.12):
+                    bolt(B, (s * 1.72 + dx, f * 0.415, zz), 0.022, "f_fer", "root", axis="y")
+        # frettes de forge qui ceinturent le pilier
+        for zz in (0.86, 1.92):
+            box(B, (0.67, 0.73, 0.06), (x, 0, zz), "f_rouille", "root", bevel=0.010)
+        # arc : claveaux taillés, un vide à la clé
+        inner = ogive(1.47, GATE_SPRING + 0.12, 1.12, 6)
+        outer = ogive(1.98, GATE_SPRING + 0.12, 1.66, 6)
+        for i in range(6):
+            a, b, c, d = inner[i], inner[i + 1], outer[i + 1], outer[i]
+            if i == 5:   # la clé a sauté : dernier claveau rogné
+                b = (a[0] + (b[0] - a[0]) * 0.72, a[1] + (b[1] - a[1]) * 0.72)
+                c = (d[0] + (c[0] - d[0]) * (0.55 if s < 0 else 0.80), d[1] + (c[1] - d[1]) * (0.55 if s < 0 else 0.80))
+            m = ((a[0] + b[0] + c[0] + d[0]) / 4, (a[1] + b[1] + c[1] + d[1]) / 4)
+            pts = [((p[0] - m[0]) * 0.975, (p[1] - m[1]) * 0.975) for p in (a, d, c, b)]
+            pts = [(s * px, py) for px, py in pts]
+            if s < 0:
+                pts.reverse()
+            deep = 0.60 + rnd.uniform(-0.03, 0.04)
+            prism(B, pts, deep, "f_pierre", "root", be.mtx((s * m[0], deep / 2 + rnd.uniform(-0.015, 0.015), m[1]), (90, 0, 0)), bevel=0.022)
+        # nervure de fer sous l'arc, rivetée
+        rib = ogive(1.40, GATE_SPRING + 0.10, 1.06, 7)
+        for i, (p, q) in enumerate(zip(rib[:-1], rib[1:])):
+            if i < 6:
+                between(B, (s * p[0], 0, p[1]), (s * q[0], 0, q[1]), 0.045, "f_fer", "root", sides=6)
+        spike(B, (s * rib[6][0], 0, rib[6][1]), (s * (rib[6][0] - 0.05), 0, rib[6][1] - 0.20), 0.045, "f_fer", "root", sides=6)
+    # agrafe tordue qui tient encore les deux moitiés, chaînes rompues
+    chain(B, [(-0.80, -0.35, 3.44), (-0.44, -0.37, 3.17), (0.02, -0.37, 3.06), (0.46, -0.37, 3.18), (0.80, -0.35, 3.46)], "f_rouille", "root", link=0.13, wire=0.024)
+    chain(B, [(1.16, -0.35, 3.08), (1.14, -0.37, 2.74), (1.17, -0.37, 2.44)], "f_rouille", "root", link=0.12, wire=0.022)
+    for px, pz in ((-0.80, 3.46), (0.80, 3.48), (1.16, 3.10)):   # pitons plantés dans les claveaux
+        bolt(B, (px, -0.34, pz), 0.055, "f_fer", "root", axis="y")
+    # éclats de la clé tombés de part et d'autre du passage
+    for i, (px, py, sz) in enumerate(((-1.22, -0.62, 0.17), (1.16, 0.58, 0.20), (1.30, -0.74, 0.12), (-1.10, 0.70, 0.13))):
+        slab(B, px, py, sz, 40 * i, rnd.uniform(-14, 18), 0.05, 70 + i, "f_pierre", sz * 0.75)
+    return B
+
+
 BUILDS = {"socle": ("prp_mue_marteau_socle", build_socle), "bras": ("prp_mue_marteau_bras", build_bras),
-          "fosse": ("prp_mue_fosse", build_fosse), "pylone": ("prp_mue_pylone", build_pylone)}
+          "fosse": ("prp_mue_fosse", build_fosse), "pylone": ("prp_mue_pylone", build_pylone),
+          "porte": ("prp_porte_vague", build_porte)}
 
 def paint_glow(path, cold, hot, seed):
     """Peint la lueur : froide par plaques, vive par veines. Sans carte, Unreal l'éteint (check_models.py)."""

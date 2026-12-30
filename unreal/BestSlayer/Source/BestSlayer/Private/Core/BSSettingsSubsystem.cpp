@@ -118,6 +118,8 @@ bool UBSSettingsSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 void UBSSettingsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
+	// « Preparing Shaders » et les avis du moteur ne se posent jamais sur l'image du joueur
+	if (GEngine != nullptr) { GEngine->Exec(nullptr, TEXT("DisableAllScreenMessages")); }
 	Disk = MakeUnique<FBSEngineDisk>(FBSEngineDisk::PlayerFolder());
 	Store = MakeUnique<FBSSettingsStore>(*Disk);
 	Store->OnSaveFailed = [this](const FString& Message)
@@ -171,6 +173,7 @@ void UBSSettingsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 
 void UBSSettingsSubsystem::Deinitialize()
 {
+	if (GEngine != nullptr && GIsEditor) { GEngine->Exec(nullptr, TEXT("EnableAllScreenMessages")); } // l'éditeur retrouve ses avis
 	if (bWindowBound)
 	{
 		FViewport::ViewportResizedEvent.Remove(ResizeHandle);

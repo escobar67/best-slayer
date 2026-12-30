@@ -180,8 +180,10 @@ struct BESTSLAYER_API FBSMatchModels
 	struct FEventModel { FString Id; FString Path; };
 	TArray<FEventModel> Events;
 	FString BreachChest;
+	/** Porte des vagues. */
+	FString Gate;
 
-	/** Lit `events.<id>` et `breach_chest` ; les clés inconnues ou numériques sont ignorées. */
+	/** Lit `events.<id>`, `breach_chest` et `gate` ; les clés inconnues ou numériques sont ignorées. */
 	static FBSMatchModels Read(const FBSFlatJson& Json);
 	/** Modèle d'un événement : celui de events.json d'abord (convoi), sinon celui de match_models.json. */
 	FString ForEvent(const FBSEventDef& Def) const;

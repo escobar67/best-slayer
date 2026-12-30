@@ -19,6 +19,7 @@
 #include "Presentation/BSForgeDoorModel.h"
 #include "Vfx/BSAaaRift.h"
 #include "Vfx/BSDemainFx.h"
+#include "Vfx/BSHubPortal.h"
 #include "Vfx/BSVfxRecipes.h"
 
 using namespace BSVfxRecipes;
@@ -499,6 +500,11 @@ int main(int Argc, char** Argv)
 		BSAaaRift::FTear R; R.Foot = WholeRiftAt; R.Toward = FVector(-1, 0, 0); R.AgeS = TimeS; R.SizeK = K; R.EnergyRef = C.Budget.EnergyRef;
 		BSAaaRift::Draw(G, D, C.MatchRift, R, Cam);
 	};
+	const auto HubPortal = [&](FBSVfxMesh& G, FBSVfxMesh& D)
+	{
+		BSHubPortal::FPortal P; P.Heart = FVector(1500, 0, 440); P.Side = FVector(0, -1, 0); P.Out = FVector(-1, 0, 0); P.HalfWide = 372.f; P.HalfTall = 317.f; P.TimeS = TimeS * 4.f; P.EnergyRef = C.Budget.EnergyRef;
+		BSHubPortal::Draw(G, D, P, Cam);
+	};
 	const std::vector<Shot> Shots = {
 		{"boss_corpse_choc", {.05f, .2f, .5f, 1.f}, [&](FBSVfxSim& S) { CorpseFall(S, C, Boss, 1.f, 2.f, false); }, {}},
 		{"boss_corpse_vague", {.15f, .4f, .7f, 1.3f}, [&](FBSVfxSim& S) { CorpseFall(S, C, Boss, 1.f, 2.f, false); CorpseFall(S, C, Boss, 0.f, 2.f, true); }, {}},
@@ -699,6 +705,8 @@ int main(int Argc, char** Argv)
 		{"faille_partie_loin", {.45f, 1.6f, 3.2f, 3.4f}, [](FBSVfxSim&) {}, [](FBSVfxSim&, float) {}, [&](FBSVfxMesh& G, FBSVfxMesh& D) {
 			BSAaaRift::FTear R; R.Foot = FVector(2600, 200, 0); R.Toward = FVector(-1, 0, 0); R.AgeS = TimeS; R.EnergyRef = C.Budget.EnergyRef; R.Fade = TimeS > 3.3f ? .5f : 1.f; BSAaaRift::Draw(G, D, C.MatchRift, R, Cam); }, true, FVector(-420, 60, 260), FVector(900, 0, 120)},
 		// La Faille telle que la partie la montre (pierres, rayon de repérage, lumière), à sa taille puis à 0,6 (tutoriel)
+		{"portail_hub", {.5f, 1.5f, 2.5f, 3.4f}, [&](FBSVfxSim& S) { S.FloorZ = 0.f; }, [](FBSVfxSim&, float) {}, [&](FBSVfxMesh& G, FBSVfxMesh& D) { HubPortal(G, D); }, true, FVector(500, 0, 300), FVector(1500, 0, 440)},
+		{"portail_biais", {.5f, 1.5f, 2.5f, 3.4f}, [&](FBSVfxSim& S) { S.FloorZ = 0.f; }, [](FBSVfxSim&, float) {}, [&](FBSVfxMesh& G, FBSVfxMesh& D) { HubPortal(G, D); }, true, FVector(700, 700, 200), FVector(1500, 0, 440)},
 		{"faille_complete", {.45f, 1.2f, 1.6f, 3.2f}, [&](FBSVfxSim& S) { RiftLamp(S, 1.f); }, [](FBSVfxSim&, float) {}, [&](FBSVfxMesh& G, FBSVfxMesh& D) { WholeRift(G, D, 1.f); }, true, FVector(-620, 90, 260), FVector(500, 0, 330)},
 		{"faille_tutoriel", {.45f, 1.2f, 1.6f, 3.2f}, [&](FBSVfxSim& S) { RiftLamp(S, .6f); }, [](FBSVfxSim&, float) {}, [&](FBSVfxMesh& G, FBSVfxMesh& D) { WholeRift(G, D, .6f); }, true, FVector(-620, 90, 260), FVector(500, 0, 330)},
 		{"arrivee_saut", {.24f, .4f, .8f, 1.4f}, [&](FBSVfxSim& S) { BSArrivalFx::LeapGust(S, C, LeapCfg, FVector(1000, 0, 0)); }, [&](FBSVfxSim& S, float T) {

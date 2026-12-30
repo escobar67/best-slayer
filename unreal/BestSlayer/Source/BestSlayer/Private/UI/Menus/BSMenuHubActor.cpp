@@ -670,6 +670,11 @@ void ABSMenuHubActor::BeginPlay()
 		BuildMesh(Shelf, Plan.Trophies);
 	}
 	// Voile : disque vertical face au parvis. Sans la matière lumineuse du jeu, un disque opaque boucherait la porte
+	Vortex.Heart = GetActorLocation() + BSArenaSpace::ToUnreal(Plan.PortalMouth);
+	Vortex.Side = BSArenaSpace::ToUnreal(FVector(1, 0, 0)).GetSafeNormal();
+	Vortex.Out = BSArenaSpace::ToUnreal(FVector(0, 0, 1)).GetSafeNormal();
+	Vortex.HalfWide = Plan.PortalHalfWide * 100.f;
+	Vortex.HalfTall = Plan.PortalHalfTall * 100.f;
 	VeilGlow = Cast<UMaterialInstanceDynamic>(BSMenuHubActorDetail::Material(Veil, EBSMenuHubMat::Cold));
 	if (VeilGlow != nullptr && Plan.PortalRadius > 0.f)
 	{
@@ -750,14 +755,36 @@ void ABSMenuHubActor::BeginPlay()
 
 void ABSMenuHubActor::TintVeil(const FBSMenuHearth& State)
 {
-	if (VeilGlow == nullptr)
+	const FBSMenuColor& C = State.Veil;
+	const FLinearColor Tone = State.bOn && State.bVeil
+		? FLinearColor(FColor(static_cast<uint8>(C.R * 255.f), static_cast<uint8>(C.G * 255.f), static_cast<uint8>(C.B * 255.f)))
+		: FLinearColor(BSMenuHubActorDetail::Look(EBSMenuHubMat::Cold).Color);
+	Vortex.Color = Tone;
+	if (VeilGlow != nullptr) { VeilGlow->SetVectorParameterValue(TEXT("Color"), Tone); }
+}
+
+void ABSMenuHubActor::RaiseVortex()
+{
+	ABSVfxWorld* Fx = bVortex ? nullptr : ABSVfxWorld::Ensure(*GetWorld());
+	if (Fx == nullptr)
 	{
 		return;
 	}
-	const FBSMenuColor& C = State.Veil;
-	VeilGlow->SetVectorParameterValue(TEXT("Color"), State.bOn && State.bVeil
-		? FLinearColor(FColor(static_cast<uint8>(C.R * 255.f), static_cast<uint8>(C.G * 255.f), static_cast<uint8>(C.B * 255.f)))
-		: FLinearColor(BSMenuHubActorDetail::Look(EBSMenuHubMat::Cold).Color));
+	bVortex = true;
+	Veil->SetVisibility(false);
+	Vortex.EnergyRef = Fx->GetEnergyRef();
+	// Retiré dans EndPlay : le dessin ne survit jamais au parvis
+	Fx->SetOverlay(GetFName(), [this](const FVector& Eye, FBSVfxMesh& Glow, FBSVfxMesh& Dust)
+	{
+		Vortex.TimeS = Clock;
+		BSHubPortal::Draw(Glow, Dust, Vortex, Eye);
+	});
+}
+
+void ABSMenuHubActor::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (ABSVfxWorld* Fx = ABSVfxWorld::Find(this)) { Fx->SetOverlay(GetFName(), nullptr); }
+	Super::EndPlay(Reason);
 }
 
 void ABSMenuHubActor::Flare(const TArray<FString>& Genres)
@@ -797,6 +824,7 @@ void ABSMenuHubActor::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Clock += DeltaSeconds;
+	RaiseVortex();
 	for (int32 I = 0; I < Flaring.Num(); ++I) { Hearths[Flaring[I]].H = FlareRest[I] * BSMenuHubLayout::FlareScale(Clock - FlareAt); }
 	if (Flaring.Num() > 0 && Clock - FlareAt > BSMenuHubLayout::FlareS) { Flaring.Reset(); }
 	if (bTongues)

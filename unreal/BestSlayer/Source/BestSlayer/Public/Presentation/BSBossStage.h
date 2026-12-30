@@ -137,7 +137,7 @@ private:
 	FBSVfxSheet Risen;
 	bool bLoaded = false;
 	bool bScrapsPlaced = false;
-	struct FFocusTuning { float TurnK = 6.f, AimUpM = 1.6f, PitchBiasDeg = -6.f, MaxExtraS = 0.5f, FrameShare = 0.42f, MinFovDeg = 34.f, ZoomK = 2.5f; float ReleaseDeg = 0.f, GiveBackS = 0.f; bool bEnabled = true; };
+	struct FFocusTuning { float TurnK = 6.f, AimUpM = 1.6f, PitchBiasDeg = -6.f, MaxExtraS = 0.5f, MaxUpDeg = 14.f, FrameShare = 0.42f, MinFovDeg = 34.f, ZoomK = 2.5f; float ReleaseDeg = 0.f, GiveBackS = 0.f; bool bEnabled = true; };
 	FFocusTuning Tuning;
 
 	// --- Caméra du joueur local ---

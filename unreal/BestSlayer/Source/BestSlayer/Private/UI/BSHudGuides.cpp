@@ -190,7 +190,15 @@ int32 BSHudGuides::Paint(const FGeometry& Geo, FSlateWindowElementList& Out, int
 			FVector2D Unused;
 			if (!G.Title.IsEmpty() && !AimAt(PC, G.At + FVector(0.f, 0.f, NameUpCm), Aspect, 1.f, Unused, &Spot))
 			{
-				TextCentered(Out, Layer + 1, Geo, Spot.X * Screen.X, FMath::Max(Spot.Y * Screen.Y, NameTopPx * S), Label(BSLangue::ShowKept(G.Title)), TitleF, WithAlpha(G.Color, A), 2.f * S);
+				const FText Name = Label(BSLangue::ShowKept(G.Title));
+				const FVector2f Size = Measure(Name, TitleF);
+				const FVector2f At(Spot.X * Screen.X, FMath::Max(Spot.Y * Screen.Y, NameTopPx * S));
+				bool bUnder = false;
+				for (const FVector4f& R : Look.Shut)
+				{
+					bUnder |= At.X + Size.X * 0.5f > R.X && At.X - Size.X * 0.5f < R.X + R.Z && At.Y + Size.Y > R.Y && At.Y < R.Y + R.W;
+				}
+				if (!bUnder) { TextCentered(Out, Layer + 1, Geo, At.X, At.Y, Name, TitleF, WithAlpha(G.Color, A), 2.f * S); }
 			}
 			continue;
 		}

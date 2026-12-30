@@ -26,6 +26,8 @@ namespace BSHudGuides
 		FVector2D FeedMax = FVector2D(0.0, 0.0);
 		/** 0 à 1 : part du chemin faite pour les éviter, animée pour que le repère glisse. */
 		float FeedK = 1.f;
+		/** Plaques d'annonce déjà à l'écran (pixels, X/Y puis largeur/hauteur) : le nom d'un lieu s'efface dessous. */
+		TArray<FVector4f> Shut;
 	};
 
 	/** Direction au bord de l'image d'un point du monde (nulle s'il est visible), et sa place dans l'image (0 à 1). Faux s'il est visible. */

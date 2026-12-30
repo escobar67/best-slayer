@@ -109,6 +109,7 @@ void UBSBossStage::LoadTuning()
 	Tuning.TurnK = Feedback.NumberOr(TEXT("boss_focus.turn_k"), Tuning.TurnK);
 	Tuning.AimUpM = Feedback.NumberOr(TEXT("boss_focus.aim_up_m"), Tuning.AimUpM);
 	Tuning.PitchBiasDeg = Feedback.NumberOr(TEXT("boss_focus.pitch_bias_deg"), Tuning.PitchBiasDeg);
+	Tuning.MaxUpDeg = Feedback.NumberOr(TEXT("boss_focus.max_up_deg"), Tuning.MaxUpDeg);
 	Tuning.MaxExtraS = Feedback.NumberOr(TEXT("boss_focus.max_extra_s"), Tuning.MaxExtraS);
 	Tuning.FrameShare = Feedback.NumberOr(TEXT("boss_focus.frame_share"), Tuning.FrameShare);
 	Tuning.MinFovDeg = Feedback.NumberOr(TEXT("boss_focus.min_fov_deg"), Tuning.MinFovDeg);
@@ -1022,7 +1023,7 @@ void UBSBossStage::TickCamera(float Dt)
 		{
 			HeldYaw = BSBossArrival::ApproachDeg(HeldYaw, Yaw, Tuning.TurnK, Dt);
 			const float Tilt = static_cast<float>(LensBaseRot.Pitch);
-			HeldPitch = BSBossArrival::ApproachDeg(HeldPitch, FMath::Clamp(Pitch + Tuning.PitchBiasDeg - Tilt, -60.f, 60.f), Tuning.TurnK, Dt);
+			HeldPitch = BSBossArrival::ApproachDeg(HeldPitch, FMath::Clamp(FMath::Min(Pitch + Tuning.PitchBiasDeg, Tuning.MaxUpDeg) - Tilt, -60.f, 60.f), Tuning.TurnK, Dt);
 		}
 		PC->SetControlRotation(FRotator(HeldPitch, HeldYaw, 0.f));
 		if (UBSHeroViewComponent* Look = Pawn->FindComponentByClass<UBSHeroViewComponent>()) { Look->NotePlacedLook(); }

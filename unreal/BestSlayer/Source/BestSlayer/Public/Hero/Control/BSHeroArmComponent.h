@@ -31,4 +31,10 @@ private:
 	float AsideCm = 0.f;
 	float BossHoldS = 0.f;
 	FVector LastOrigin = FVector::ZeroVector;
+	/** Cour : carré que l'objectif ne quitte pas (cm), cherché une fois par seconde tant que l'arène n'est pas là. */
+	FVector RoomCenter = FVector::ZeroVector;
+	double RoomHalf = 0.0;
+	bool bRoomKnown = false;
+	float RoomLookS = 0.f;
+	FVector KeepIn(const FVector& Origin, const FVector& Lens, float DeltaTime);
 };

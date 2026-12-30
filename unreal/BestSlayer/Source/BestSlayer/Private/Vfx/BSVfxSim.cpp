@@ -16,6 +16,10 @@ namespace BSVfxSimDetail
 		return NearCm > 0.f ? BSVfxMath::SmoothStep(NearCm * 0.4f, NearCm, static_cast<float>((At - Camera).Size())) : 1.f;
 	}
 
+	/** Tout éclat ou débris entre l'œil et le héros s'efface avant de cacher le combat ; à la distance du héros il est entier. */
+	constexpr float EyeGlowCm = 330.f;
+	constexpr float EyeSolidCm = 260.f;
+
 	/** Part de vie écoulée, ou −1 tant que le retard n'est pas passé (Age < 0). */
 	float Phase(float Age, float Life)
 	{
@@ -36,7 +40,12 @@ namespace BSVfxSimDetail
 		const FLinearColor& Side, const FLinearColor& Cap, int32 Seed, bool bFar = false, const FVector* Eye = nullptr)
 	{
 		const FVector Heart = Base + Top * 0.45;
-		const auto Face3 = [&](const FVector& A, const FVector& B, const FVector& C, const FLinearColor& Ca, const FLinearColor& Cb, const FLinearColor& Cc)
+		// Place sur la face, en mètres, V sous −2,5 : la matière y pose le grain de la pierre et ses fentes (M_VfxSolid)
+		const auto Lay = [Seed](const FVector& P, const FVector& O, const FVector& U, const FVector& W)
+		{
+			return FVector2D(FVector::DotProduct(P - O, U) * 0.01 + static_cast<double>(Seed % 5) * 0.37, -2.5 - FMath::Abs(FVector::DotProduct(P - O, W)) * 0.01);
+		};
+		const auto Face3 = [&](const FVector& A, const FVector& B, const FVector& C, const FLinearColor& Ca, const FLinearColor& Cb, const FLinearColor& Cc, const FVector& U)
 		{
 			if (Eye)
 			{
@@ -45,12 +54,14 @@ namespace BSVfxSimDetail
 				const double Turned = FVector::DotProduct(Raw, (*Eye - Mean).GetSafeNormal()) * (FVector::DotProduct(Raw, Mean - Heart) < 0.0 ? -1.0 : 1.0);
 				if (Turned < -0.1) { return; } // marge : la caméra peut avancer d'une image
 			}
-			Out.Tri(A, B, C, Ca, Cb, Cc, Sharp, Sharp, Sharp);
+			const FVector W = ((C - A) - U * FVector::DotProduct(C - A, U)).GetSafeNormal();
+			Out.Tri(A, B, C, Ca, Cb, Cc, Lay(A, A, U, W), Lay(B, A, U, W), Lay(C, A, U, W));
 		};
 		const auto Face4 = [&](const FVector& A, const FVector& B, const FVector& C, const FVector& D, const FLinearColor& Low, const FLinearColor& High)
 		{
-			Face3(A, B, C, Low, Low, High);
-			Face3(A, C, D, Low, High, High);
+			const FVector U = (B - A).GetSafeNormal();
+			Face3(A, B, C, Low, Low, High, U);
+			Face3(A, C, D, Low, High, High, U);
 		};
 		const auto Jit = [Seed](int32 I, int32 Salt) { return Hash(Seed * 7 + I, Salt) - 0.5f; };
 		const FVector Corner[4] = {-Du - Dv, Du - Dv, Du + Dv, -Du + Dv};
@@ -79,8 +90,9 @@ namespace BSVfxSimDetail
 			Face4(Mid[I], Mid[J], Lid[J], Lid[I], Rise0, Crest);
 		}
 		const FLinearColor Worn = Shade(Cap, 0.86f);
-		Face3(Lid[0], Lid[1], Lid[2], Cap, Worn, Cap);
-		Face3(Lid[0], Lid[2], Lid[3], Cap, Cap, Worn);
+		const FVector Flatly = (Lid[1] - Lid[0]).GetSafeNormal();
+		Face3(Lid[0], Lid[1], Lid[2], Cap, Worn, Cap, Flatly);
+		Face3(Lid[0], Lid[2], Lid[3], Cap, Cap, Worn, Flatly);
 	}
 
 	template <typename T>
@@ -1613,7 +1625,8 @@ void FBSVfxSim::BuildParticles(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMe
 		if (P.Kind == EBSVfxPart::Chunk)
 		{
 			// Débris : bloc 1 × 0,55 × 0,8 qui culbute et rentre dans le sol en fin de vie
-			const float S = Size * FMath::Clamp((1.f - T) / 0.2f, 0.f, 1.f) * 0.5f;
+			const float S = Size * FMath::Clamp((1.f - T) / 0.2f, 0.f, 1.f) * 0.5f * FarFrom(P.Pos, Camera, EyeSolidCm);
+			if (S < 0.05f) { continue; }
 			const FVector Axis = FVector(Hash(P.Seed, 40) - 0.5f, Hash(P.Seed, 41) - 0.5f, Hash(P.Seed, 42) - 0.5f).GetSafeNormal();
 			FVector U, V;
 			Basis(Axis, U, V);
@@ -1631,7 +1644,9 @@ void FBSVfxSim::BuildParticles(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMe
 			Block(Solid, P.Pos - Axis * (S * 0.8f), X * S, Y * (S * 0.55f), Axis * (S * FMath::Lerp(1.2f, 2.3f, Hash(P.Seed, 45))), FMath::Lerp(0.55f, 0.95f, Hash(P.Seed, 44)), Col, Col, P.Seed, P.bFar);
 			continue;
 		}
-		const float Left = P.bLoud ? 1.f : FBSVfxFoeBlow::Left(FoeBlows, P.Pos) * Quiet(P.Tier, P.Pos);
+		const float Clear = FarFrom(P.Pos, Camera, EyeGlowCm);
+		if (Clear <= 0.f) { continue; }
+		const float Left = (P.bLoud ? 1.f : FBSVfxFoeBlow::Left(FoeBlows, P.Pos) * Quiet(P.Tier, P.Pos)) * Clear;
 		if (P.Kind == EBSVfxPart::Flare)
 		{
 			// Éclat en étoile irrégulière : jamais un disque
@@ -1658,7 +1673,7 @@ void FBSVfxSim::BuildParticles(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMe
 			const FVector Side = FVector::CrossProduct(D, View).GetSafeNormal();
 			// L'arrêt net se lit : éclat vif pendant l'élan, puis tenu plus bas
 			const FLinearColor Bright = BSVfxMath::WithAlpha(Mix(P.Color, FLinearColor(1.f, 1.f, 1.f), 0.35f), Alpha((P.Age < P.Dash ? 3.4f : 2.f) * Left, 1.f));
-			const FLinearColor Dim = BSVfxMath::WithAlpha(P.Color, Alpha(1.6f, 1.f));
+			const FLinearColor Dim = BSVfxMath::WithAlpha(P.Color, Alpha(1.6f * Clear, 1.f));
 			Glow.Tri(P.Pos - D * (S * 0.9f), P.Pos + Side * (S * 0.3f), P.Pos + D * (S * 0.9f), Dim, Bright, Dim, Sharp, Sharp, Sharp);
 			Glow.Tri(P.Pos - D * (S * 0.9f), P.Pos + D * (S * 0.9f), P.Pos - Side * (S * 0.3f), Dim, Dim, Dim, Sharp, Sharp, Sharp);
 			continue;
@@ -1720,7 +1735,7 @@ void FBSVfxSim::BuildTongue(const FBSVfxTongue& T, const FVector& Camera, FBSVfx
 	const float Dye = 1.f - Room;
 	const FLinearColor Heart = Mix(T.Ramp.Core, Mix(T.Ramp.Body, T.Ramp.Deep, 0.25f), FMath::Min(Dye * 1.6f, 1.f));
 	const FLinearColor Flesh = Mix(T.Ramp.Body, T.Ramp.Deep, 0.45f * Dye);
-	const float Fade = (1.f - SmoothStep(0.55f, 1.f, L)) * Room;
+	const float Fade = (1.f - SmoothStep(0.55f, 1.f, L)) * Room * FarFrom(T.Base + FVector(0, 0, T.HeightCm * 0.4f), Camera, T.bFoe ? 0.f : EyeGlowCm);
 	constexpr int32 Rows = 8;
 	FVector Mid[Rows + 1];
 	FVector Half[Rows + 1];

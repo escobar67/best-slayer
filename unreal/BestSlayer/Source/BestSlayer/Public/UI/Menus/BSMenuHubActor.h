@@ -6,6 +6,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "Hub/BSHubPractice.h"
 #include "UI/Menus/BSMenuHubLayout.h"
+#include "Vfx/BSHubPortal.h"
 #include "BSMenuHubActor.generated.h"
 
 class UCapsuleComponent;
@@ -95,6 +96,7 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
 	struct FFlame
@@ -124,6 +126,11 @@ private:
 	TArray<int32> GroupOf;
 	bool bTongues = false;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> VeilGlow;
+	/** Tourbillon de la Porte, dessiné par l'acteur des effets ; sans lui, le voile uni reste. */
+	BSHubPortal::FPortal Vortex;
+	bool bVortex = false;
+	/** Confie le tourbillon à l'acteur des effets, dès qu'il est prêt ; le voile uni s'efface alors. */
+	void RaiseVortex();
 	UPROPERTY(Transient) TObjectPtr<ABSMenuHubDummy> Dummy;
 	TArray<FFlame> Flames;
 	float Clock = 0.f;

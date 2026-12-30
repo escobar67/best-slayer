@@ -53,6 +53,7 @@ void FBSForgeNotice::Paint(IBSMenuCanvas& C, const FBSMenuTexts& Texts) const
 	const FBSMenuLayer Layer(C, K, (1.f - K) * 46.f, 0.f);
 	// Une tôle de la forge ; son arête haute rougeoie quand un palier se paie
 	C.Glow(R, 16.f, FBSMenuColor{0.f, 0.f, 0.f, 0.5f});
+	C.Box(R, FBSMenuColor{0.03f, 0.045f, 0.07f, 0.86f}); // fond sombre plein : lisible sur un ciel ou un sol clair
 	BSMenuDraw::Panel(C, R, bCanPay ? Lit : Edge, 0.96f);
 	C.Gradient({R.X, R.Y, R.W, R.H}, true, {{0.f, Edge.WithA(bCanPay ? 0.22f : 0.1f)}, {0.55f, Edge.WithA(0.f)}, {1.f, Edge.WithA(0.f)}});
 	const float Glint = bReduceMotion ? 1.f : FMath::Clamp((Age - InS) / GlintS, 0.f, 1.f);

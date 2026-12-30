@@ -9,6 +9,7 @@
 #include "Vfx/BSAaaHit.h"
 #include "Vfx/BSAaaLaser.h"
 #include "Vfx/BSAaaRift.h"
+#include "Vfx/BSHubPortal.h"
 #include "Vfx/BSAaaZone.h"
 
 namespace BSAaaTestKit
@@ -728,6 +729,38 @@ BS_TEST(FBSAaaMatchRiftTest, "BestSlayer.Aaa.Faille.Partie")
 	BSAaaRift::Draw(Glow, Dust, Cfg, Tear, FVector(1200, 200, 300));
 	BS_EQ("Refermée : rien", Glow.Vertices.Num(), Drawn);
 	BS_EQ("Aucun réglage manquant", Cfg.Missing.Num(), 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSAaaHubPortalTest, "BestSlayer.Aaa.Porte.Parvis")
+{
+	BSHubPortal::FPortal Portal;
+	Portal.Heart = FVector(1000, 0, 400);
+	Portal.Out = FVector(-1, 0, 0);
+	const FVector Front(-1500, 0, 250), Side(700, 900, 200);
+	// La pierre ferme le fond : tout reste dans le plan de l'ouverture et dans l'anneau, même de biais
+	for (const FVector& Eye : {Front, Side})
+	{
+		FBSVfxMesh Glow, Dust;
+		Portal.TimeS = 3.7f;
+		BSHubPortal::Draw(Glow, Dust, Portal, Eye);
+		BS_TRUE("Tourbillon et gouffre dessinés", Glow.Vertices.Num() > 800 && Dust.Vertices.Num() > 100);
+		BS_TRUE("Maillages sains", Sane(Glow) && Sane(Dust));
+		bool bInside = true;
+		for (const FVector& V : Glow.Vertices)
+		{
+			const double Y = V.Y / static_cast<double>(Portal.HalfWide), Z = (V.Z - 400.0) / static_cast<double>(Portal.HalfTall);
+			bInside = bInside && FMath::Abs(V.X - 1000.0) < 0.5 && Y * Y + Z * Z < 1.1;
+		}
+		BS_TRUE("Rien ne sort de la Porte", bInside);
+	}
+	// Une vraie profondeur : le fond glisse quand le héros se déplace, pas le bord
+	const FVector Left(-1500, -400, 250);
+	BS_TRUE("Le fond glisse", (BSHubPortal::Seen(Portal, 0.f, 0.f, 900.f, Front) - BSHubPortal::Seen(Portal, 0.f, 0.f, 900.f, Left)).Size() > 60.0);
+	BS_TRUE("Le bord tient", (BSHubPortal::Seen(Portal, 1.f, 0.9f, 0.f, Front) - BSHubPortal::Seen(Portal, 1.f, 0.9f, 0.f, Left)).Size() < 0.5);
+	FBSVfxMesh Glow, Dust;
+	BSHubPortal::Draw(Glow, Dust, Portal, FVector(2000, 0, 400));
+	BS_EQ("Rien vu de dos", Glow.Vertices.Num(), 0);
 	BS_PASS;
 }
 

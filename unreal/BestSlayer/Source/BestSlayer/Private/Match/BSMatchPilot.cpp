@@ -1,6 +1,7 @@
 #include "Match/BSMatchPilot.h"
 
 #include "BestSlayer.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Bosses/BSBossBase.h"
 #include "Components/CapsuleComponent.h"
 #include "Dom/JsonObject.h"
@@ -9,6 +10,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "HAL/PlatformMisc.h"
+#include "GameFramework/Pawn.h"
 #include "InputCoreTypes.h"
 #include "Loading/BSRunPreload.h"
 #include "Match/BSMatchDirector.h"
@@ -171,7 +173,11 @@ void ABSMatchPilot::FlushShots()
 		Waiting.RemoveAt(i);
 		FScreenshotRequest::RequestScreenshot(Path, true, false);
 		Shots.Add(Path);
-		UE_LOG(LogBestSlayer, Log, TEXT("Capture demandée : %s"), *Path);
+		// Où étaient le héros et l'objectif : une image prise dans un mur se comprend sans rejouer la partie
+		const APlayerController* Seer = GetWorld()->GetFirstPlayerController();
+		const APawn* Seen = Seer ? Seer->GetPawn() : nullptr;
+		UE_LOG(LogBestSlayer, Log, TEXT("Capture demandée : %s (héros %s, objectif %s)"), *Path, Seen ? *Seen->GetActorLocation().ToCompactString() : TEXT("-"),
+			Seer && Seer->PlayerCameraManager ? *Seer->PlayerCameraManager->GetCameraLocation().ToCompactString() : TEXT("-"));
 		return;
 	}
 }

@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-30, 23 h (Claude, même fil, PR 582) : **défauts de la relecture (6,5/10) corrigés, avant le dernier passage PC.**
+  Porte des vagues en vrai modèle (`prp_porte_vague.glb`, `arena_traps.py > build_porte`) ; portail du parvis en tourbillon (`Vfx/BSHubPortal`) et lune sur l'arrivée ;
+  l'objectif ne sort plus de la Cour (`FBSArmEase::Within`, `FBSArenaStage::ViewHalfM`, cause du passage à travers le mur non trouvée, positions écrites au journal
+  des captures) ; entrée d'un boss sans contre-plongée (`boss_focus.max_up_deg`), éclat sous les bandes noires ; nom d'un lieu effacé sous une annonce, avis de la
+  forge sur fond plein ; éclats, flammes et débris effacés entre l'œil et le héros (`EyeGlowCm`, `EyeSolidCm`, `flipbooks.near_fade_m`) ; grain et fentes sur les
+  débris de pierre (`M_VfxSolid`, à refaire par `setup_vfx_materials.py`) ; messages du moteur coupés en jeu. **Attend le PC** : même passage, puis note finale.
 - 2026-12-30, fin de soirée (Claude, même fil, PR 582) : **images du PC relues, puis corrigées.** 4 boss meurent en jeu, 0 test rouge sur 1 227. Bilan de fin
   directe affiché 1,9 s après la chute (il couvrait le plan de fin) et titre sorti des bandes noires (`BSMatchHud.cpp`) ; plan de fin qui contourne ou survole la dépouille
   (`BSEndStage::ChooseSide`, `FBSEndShot::BoneRadius` et `SetLift`) ; voile en haut du HUD pour les ciels clairs ; captures `mort_*` de la partie de contrôle ;

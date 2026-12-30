@@ -1187,6 +1187,27 @@
 			"tag": "MuePylone"
 		},
 		{
+			"id": "porte_vague",
+			"path": "props/prp_porte_vague",
+			"kind": "static",
+			"source": "unreal_props",
+			"parts": [
+				"prp_porte_vague"
+			],
+			"owner": "match",
+			"game_scale": {
+				"file": "aucun",
+				"key": "Porte des vagues (ABSMatchMarker) : échelle 1, pivot au sol, avant vers le centre de l'arène",
+				"value_at_export": 1.0
+			},
+			"required_clips": [],
+			"look": {
+				"file": "aucun",
+				"key": "cartes cuites par unreal/tools/blender/arena_traps.py : matériaux du GLB tels quels"
+			},
+			"tag": "PorteVague"
+		},
+		{
 			"id": "hub_enclume",
 			"path": "props/hub_enclume",
 			"kind": "static",
