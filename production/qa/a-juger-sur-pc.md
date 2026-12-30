@@ -98,6 +98,7 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 | P59 | Débordement à deux machines, à 0, 80 et 150 ms (`-BSNetLag=`), puis une coupure (`-BSNetCut=20:8`) : duel, envoi, forge, boss, fin | coups sentis comptés ; aucune saccade ; chaque coup reçu s'entend une fois, avec la bonne direction ; même bilan des deux côtés | U108, U113, U114, E108 |
 | P60 | Première attaque du boss et premier ultime de Sévère, cache de shaders vidé | aucune grille grise, aucun à-coup, aucun point visible au centre de l'écran | R05, R81, R82 |
 | P61 | Musique : cinq premières vagues, une pause, une vague pleine, un boss ; relancer `import_audio.py` avant | la batterie porte la vague ; le calme ne sonne pas étouffé ; pas d'entrées et sorties répétées ; reprise de boucle inaudible | S08, S48 à S51 |
+| P100 | Sol de la Fonderie, caméra basse, en marchant et en tournant autour d'une fissure ; relancer `build_fonderie.py` avant | les fissures se creusent et montrent leur paroi ; le grain ne « nage » pas sous les pieds ; ni scintillement au loin, ni perte d'images par seconde | — |
 
 ## Ensuite
 

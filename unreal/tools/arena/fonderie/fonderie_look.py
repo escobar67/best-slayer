@@ -58,6 +58,9 @@ FLOOR = {
     "rough": (0.36, 0.68), "rough_wet": 0.27, "wet_dark": 0.72, "wet_amount": 0.92, "wet_centre": 1.0, "wear_rough": 0.25,
     "puddle_rough": 0.09, "puddle_from": 17.5, "puddle_to": 22.5,
     "crack_scale": 0.42, "crack_share": 0.62, "crack_dark": 0.22, "chip": 0.8,   # chip : arêtes ébréchées le long des fissures
+    # parallaxe : creux du grain et des fissures (m) ; relief_steep : plancher de l'angle du regard, contre l'étirement au loin ;
+    # hollow : creux du grain (début, fin, part d'ombre)
+    "relief": 0.08, "crack_deep": 0.035, "relief_steep": 0.30, "hollow": (0.42, 0.66, 0.4),
     "slab_tilt": 0.034, "slab_gloss": 0.26,   # chaque dalle a son dévers et son poli : les reflets se cassent d'une dalle à l'autre
     "wear": (0.056, 0.060, 0.066), "joint": (0.012, 0.013, 0.014), "moss": (0.020, 0.029, 0.011), "soot": (0.007, 0.007, 0.008),
     "moss_from": 17.0, "moss_to": 23.5, "joint_moss_from": 8.0, "joint_moss_to": 23.0,

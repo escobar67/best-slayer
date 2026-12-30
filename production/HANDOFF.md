@@ -11,6 +11,14 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-30 (Claude, fil « Améliorer le ressenti du combat ») : **relief du sol de la Fonderie sous Unreal** (idée tirée
+  d'un réel de Juan David, déjà en place sous Godot). `build_fonderie_kit.py > RELIEF` : parallaxe du grain (carte de
+  hauteur `pierre_grain/height.jpg`, trois lectures) sur le dessus des dalles, creux ombrés, et fissures devenues de vraies
+  entailles (calcul direct, sans relire la texture). Même chose pour la grande cour du PvP. Les éclats arrachés par le
+  Fissureur gardent des creux ombrés, sans parallaxe. Réglages : `fonderie_look.py > FLOOR > relief, crack_deep, relief_steep, hollow`.
+  `hlsl_view.py … sol` montre le vrai HLSL vu par la caméra de jeu, avec et sans relief → `production/qa/evidence/
+  unreal-sol-relief-2026-12-30/`. `check_fonderie.py` : 41 nœuds HLSL compilés, 0 erreur. Rien vu dans Unreal : relancer
+  `build_fonderie.py` sur le PC pour reconstruire les matières, puis P100.
 - 2026-12-24 (Claude, fil « Porter les modèles 3D vers Unreal ») : **Rempart de Brèche en blocs de grès sculptés** (R83 à R85, seconde PR après la 566).
   `unreal/tools/blender/rempart_profile.py` relève le contour de la vitrine (creusé côté héros, recouvrement 0,86, silhouette validée par le contrôle AAA
   avant texture) dans `rempart_profile.json` ; `hero_weapons.py breche` bâtit voussoirs biseautés, noyau plein derrière les joints, bloc de gemme, bandeau,
