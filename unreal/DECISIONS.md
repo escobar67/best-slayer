@@ -802,3 +802,7 @@ Rien ici n'a été vu en jeu : mesures, calculs et aperçus du cloud seulement. 
 - **Q-92. Deux zones qui se croisent : la première à tomber garde le terrain commun.** L'autre garde au moins 70 % de sa force ailleurs. À moins de 0,08 s d'écart, aucune ne s'efface. `BSBrokenGround.cpp`.
 - **Q-93. Le bord d'un danger est cassé, inégal, avec des dents de pierre au pied des corps.** Un cercle régulier trahissait le calcul. La surface qui blesse reste toute couverte.
 - **Q-94. L'ultime du Fantassin a deux temps** : une grande lame suit l'épée, puis la pierre éclate au retour au sol. Moins de lances, plus grosses.
+- **Q-95. En foule, la carrure compte autant que la lumière.** Tank en acier bleu, Mère-Crachat verte, moins de rouge : chacun garde sa teinte de danger. Un ennemi qui attaque reste plus net que celui qui attend.
+- **Q-96. Les petits corps comptent ensemble devant le boss.** Seuls, ils ne le cachent pas ; à trois, si. Ils s'ouvrent alors tous. Un attaquant garde toujours 60 % de son corps. Un ennemi qui attend n'en garde que 30 %, ou 45 % à moins de 4 m du héros. `BSCrowdRank.cpp`.
+- **Q-97. La bannière du Glaneur Élite s'assourdit tant qu'il attend.** Elle attirait l'œil avant les vraies menaces. Elle reprend toute sa force dès qu'il attaque.
+- **Q-98. Le contrôle `horde` reste rouge, aucun seuil baissé.** 38 dépassements sur 56 vues. Le juge en voit peu à l'œil, mais la mesure reste stricte jusqu'au PC. À reprendre : boss à 52 % dans un coin de la Cour, foule peu détachée au Radôme, Tank vitreux en Fonderie ouest.

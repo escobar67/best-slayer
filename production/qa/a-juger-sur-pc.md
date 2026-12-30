@@ -132,6 +132,8 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 | P95 | Tests `BestSlayer.ArenaShift.World` et `Bosses.World.ContremaitreFightLoop`, puis pousser dix ennemis dans chaque piège | tests verts ; on a envie de pousser ; son et éclat de prise nets sans couvrir la mêlée | Q-85 |
 | P96 | Soixante ennemis avec boss, caméra en mouvement ; quitter pendant qu'un corps est effacé, puis `obj list class=World` | l'œil va à celui qui arme son coup ; aucun scintillement ; Contremaître à ses teintes ; un seul monde en mémoire | Q-86 à Q-88 |
 | P97 | Tank, Tireur et Pétard à 4 m et 15 m, marche, attaque, mort ; Cour de jour et de nuit vers le sud | même niveau que l'Arpenteur ; Tank ni pâle ni noir ; lampe du registre allumée la nuit seulement | Q-90, Q-91 |
+| P98 | Soixante ennemis et un boss, caméra en mouvement, dans les quatre lieux ; surtout coin sud-est de la Cour et centre du Radôme. Relancer `setup_materials.py` avant | le boss reste lisible à travers les corps ; aucun Tank vitreux ; la fenêtre ne clignote pas | Q-95 à Q-98 |
+| P99 | Deux zones croisées, à 10 m, de nuit, avec soixante ennemis ; ultime du Fantassin | on sait laquelle tombe d'abord ; la grande lame ne brûle pas l'écran | Q-92 à Q-94 |
 | P60 | Première attaque du boss et premier ultime de Sévère, cache de shaders vidé | aucune grille grise, aucun à-coup, aucun point visible au centre de l'écran | R05, R81, R82 |
 | P61 | Musique : cinq premières vagues, une pause, une vague pleine, un boss ; relancer `import_audio.py` avant | la batterie porte la vague ; le calme ne sonne pas étouffé ; pas d'entrées et sorties répétées ; reprise de boucle inaudible | S08, S48 à S51 |
 

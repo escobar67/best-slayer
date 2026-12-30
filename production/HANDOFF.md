@@ -12,8 +12,10 @@
 
 ## Fait
 - 2026-12-27 (Claude, fil « Corriger le jeu Unreal sans PC », PR 567) : **dernière passe d'image, après un audit neuf à 7,6/10.**
-  Décisions Q-66 à Q-91. Gestes écrits par-dessus les clips (`Data/gestes.json`), dangers au sol en dalles levées (`Vfx/BSBrokenGround`), rangs de lumière en
+  Décisions Q-66 à Q-98. Gestes écrits par-dessus les clips (`Data/gestes.json`), dangers au sol en dalles levées (`Vfx/BSBrokenGround`), rangs de lumière en
   foule (`Enemies/BSCrowdRank`), pièges d'arène rééquilibrés (Q-85), Tank, Tireur et Pétard resculptés, Radôme et Cour rééclairés, équilibre des héros terminé.
+  Reprise du 30 (Q-92 à Q-98) : bords des dangers en pierre cassée (juge 8,7), boss dégagé à 60 ennemis (juge 8,3). Image du jeu à 8,0/10 avant ces deux passes.
+  **`run.sh horde` est ROUGE** : `verifier.py` relève 38 dépassements sur 56 vues et arrête le module avant ses 3 tests C++, verts quand on les lance à part. Aucun seuil baissé.
   Contrôles neufs : `check_couleurs.py`, `check_trio.py`, `arena/foule/verifier.py`. **Attend le PC** : `matin.ps1 -Retour`, puis P93 à P97. Jamais vu en jeu.
 - 2026-12-26 (Claude, fil « Pousser le jeu plus loin, sans PC ») : **l'arène se transforme après chaque boss** (Unreal seulement, choix de Juan David, Q-65).
   Règles pures `Match/BSArenaShift`, mise en scène `Match/BSArenaShiftStage`, réglages `unreal/BestSlayer/Data/arena_mue.json`. Posé par `ABSMatchDirector::TickShift`
