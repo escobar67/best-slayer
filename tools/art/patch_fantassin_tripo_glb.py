@@ -13,8 +13,10 @@ Ce que fait le script (2026-12-06, fil « Adopter le nouveau modèle du Fantassi
   4. Cape nettoyée (2026-12-07) : les points cyan isolés du tissu (bruit de génération Tripo) sont retirés de la
      couleur de base avant le calcul de la lueur (`despeckle`, `--speck`) ; lueur adoucie (plages 3 %, intensité 1,6).
 
-Ne touche ni au squelette, ni aux nœuds, ni à l'ordre ou au nombre des sommets : les clips cuits sur ce squelette
-restent valides. Idempotent : la source est toujours le GLB non retouché du commit 3339da2 (copié dans `.scratch/`).
+  5. Vrai bras gauche et os de cape (2026-12-24) : `cape_fantassin_tripo.py`.
+
+Ne touche pas aux os d'origine (la passe 5 ajoute les siens à la fin) : les clips cuits sur ce squelette restent
+valides. Idempotent : la source est toujours le GLB non retouché du commit 3339da2 (copié dans `.scratch/`).
 
 Usage : python3 tools/art/patch_fantassin_tripo_glb.py [--emission-strength 1.6] [--size 2048] [--speck 60]
 (demande numpy, Pillow et scipy)
@@ -358,6 +360,7 @@ def main():
     ap.add_argument("--plage", type=float, default=0.03, help="éclat des grandes plages cyan (tissu), 0 à 1")
     ap.add_argument("--fade", type=float, default=0.04, help="fondu (unités du GLB) au-delà du rayon d'un membre")
     ap.add_argument("--no-cape", action="store_true")
+    ap.add_argument("--no-cape-bones", action="store_true", help="sans bras gauche ni os de cape (avant le 2026-12-24)")
     ap.add_argument("--loose-arms", action="store_true", help="anciens rayons des bras (avant le 2026-12-07)")
     ap.add_argument("--speck", type=int, default=60, help="aire max (texels à 2048) d'un point cyan isolé retiré, 0 = aucun")
     args = ap.parse_args()
@@ -410,6 +413,9 @@ def main():
         fix_cape_weights(gltf, views, prim, args, cloth)
         if not args.loose_arms:
             detach_cape_hem(gltf, views, prim, base)
+        if not args.no_cape_bones:
+            import cape_fantassin_tripo   # vrai bras gauche et os de cape (2026-12-24)
+            cape_fantassin_tripo.build(gltf, views)
     write_glb(GLB, gltf, views)
     print("écrit", GLB, os.path.getsize(GLB) // 1024, "Ko")
 

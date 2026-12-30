@@ -34,10 +34,8 @@ static func install(model: Node, cfg: Dictionary) -> Node:
 	var sk := model.find_child("Skeleton3D", true, false) as Skeleton3D
 	if sk == null:
 		return null
-	var chains: Array = cfg.get("chains", [])
-	for c: String in chains:
-		if sk.find_bone(str(cfg.get("bone_format", "cape_%s_%d")) % [c, 1]) < 0:
-			return null
+	if _present_chains(sk, cfg).is_empty():
+		return null
 	var existing := model.get_node_or_null("CapeVivante")
 	if existing != null:
 		return existing
@@ -49,6 +47,12 @@ static func install(model: Node, cfg: Dictionary) -> Node:
 	return node
 
 
+## Chaînes de `cfg` que le squelette possède (ancien modèle : 3 ; modèle Tripo : 5, dont 2 pans sur le bras).
+static func _present_chains(sk: Skeleton3D, cfg: Dictionary) -> Array:
+	var fmt := str(cfg.get("bone_format", "cape_%s_%d"))
+	return (cfg.get("chains", []) as Array).filter(func(c: String) -> bool: return sk.find_bone(fmt % [c, 1]) >= 0)
+
+
 func _build(model: Node3D, sk: Skeleton3D, cfg: Dictionary) -> void:
 	_model = model
 	skeleton = sk
@@ -56,7 +60,7 @@ func _build(model: Node3D, sk: Skeleton3D, cfg: Dictionary) -> void:
 	_phase = _cosmetic.randf() * TAU
 	var sim := SpringBoneSimulator3D.new()
 	sim.name = "CapeRessorts"
-	var chains: Array = cfg.get("chains", [])
+	var chains := _present_chains(sk, cfg)
 	var fmt := str(cfg.get("bone_format", "cape_%s_%d"))
 	var count := int(cfg.get("bones_per_chain", 4))
 	sim.setting_count = chains.size()
@@ -176,7 +180,26 @@ func advance(delta: float) -> void:
 		+ 0.5 * sin(_time * float(fl.get("gust_hz", 0.7)) * 2.3 * TAU + _phase * 1.7)
 	force += side * gust * lerpf(float(fl.get("idle_gust", 0.0)), float(fl.get("run_gust", 0.0)), run)
 	force += Vector3.UP * float(fl.get("run_lift", 0.0)) * run
+	# Au repos, le vent gonfle la cape vers l'arrière par bouffées lentes : jamais plaquée au dos, jamais figée
+	var puff := 1.0 + 0.7 * sin(_time * float(fl.get("gust_hz", 0.7)) * 0.45 * TAU + _phase * 0.6)
+	force -= _model.global_basis.z.normalized() * float(fl.get("idle_back", 0.0)) * puff * (1.0 - run)
 	simulator.external_force = force
+	_spread_chains(fl.get("spread", {}))
+
+
+## Écarte les pans en éventail : la pesanteur de chaque chaîne penche vers la gauche (+) ou la droite (-) du héros.
+func _spread_chains(spread: Dictionary) -> void:
+	if spread.is_empty():
+		return
+	var left := _model.global_basis.x.normalized()
+	for i in simulator.setting_count:
+		var chain := simulator.get_root_bone_name(i).get_slice("_", 1)
+		var dir := (Vector3.DOWN + left * float(spread.get(chain, 0.0))).normalized()
+		if simulator.is_config_individual(i):
+			for j in simulator.get_joint_count(i):
+				simulator.set_joint_gravity_direction(i, j, dir)
+		else:
+			simulator.set_gravity_direction(i, dir)
 
 
 ## Position (monde) de chaque articulation simulée : tests et mesures.

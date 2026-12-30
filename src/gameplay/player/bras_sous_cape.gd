@@ -1,12 +1,10 @@
 extends SkeletonModifier3D
-## Bras gauche du Fantassin Tripo tenu sous la cape (2026-12-07, retour de Juan David en jeu : « la cape est toujours
-## collée au coude, elle n'est pas séparée ; il y a un problème avec l'articulation de la main gauche »).
+## Bras gauche du Fantassin Tripo borné près de la cape (2026-12-07 ; revu le 2026-12-24).
 ##
-## Le modèle Tripo n'a pas de bras modélisé sous la cape : le tissu en tient lieu. Les clips Mixamo et UAL lancent le
-## bras gauche loin devant (course, coups) ; la cape suivait comme une manche et se pliait au coude. Le tissu est
-## désormais porté par la clavicule et le buste (`tools/art/patch_fantassin_tripo_glb.py > CAPE_ARM_SHARE`), et ce
-## modificateur borne, après l'animation, l'écart du bras à sa pose de repos (bras pendant, celle du maillage) :
-## l'avant-bras sort de sous la cape et bouge librement au coude.
+## À l'origine le modèle n'avait pas de bras sous la cape : l'écart était borné à 22° et le bras paraissait collé au
+## tissu. Depuis `tools/art/cape_fantassin_tripo.py`, le bras gauche est complet et la cape a ses propres os, repoussés
+## par le bras (`cape_vivante.gd`). La borne passe à 60° : les clips Mixamo et UAL jouent presque en entier, et l'épaule
+## ne traverse pas l'épaulière.
 ##
 ## La main Tripo a des doigts soudés : plier chaque phalange la tordait (doigts qui ondulent, main « fondue »). Le
 ## poignet est borné de même, et les doigts sont ramenés vers leur pose de repos (main détendue, telle que modélisée).
@@ -18,7 +16,7 @@ extends SkeletonModifier3D
 @export var arm_bone := &"mixamorig_LeftArm"
 @export var arm_child := &"mixamorig_LeftForeArm"
 ## Écart maximal du bras à sa pose de repos, en degrés (0 = bras figé, 180 = libre).
-@export_range(0.0, 180.0) var arm_max_deg := 22.0
+@export_range(0.0, 180.0) var arm_max_deg := 60.0
 @export var hand_bone := &"mixamorig_LeftHand"
 @export var hand_child := &"mixamorig_LeftHandMiddle1"
 ## Flexion maximale du poignet, en degrés.
