@@ -153,6 +153,14 @@ static func set_axis(mats: Array, axis: Vector3) -> void:
 			m.set_shader_parameter("height_m", axis.length())
 
 
+## Pieds du corps dans le monde quand la dépouille n'est plus à l'endroit de sa mort (pantin projeté).
+static func set_origin(mats: Array, feet: Vector3) -> void:
+	for m: ShaderMaterial in mats:
+		if m != null:
+			m.set_shader_parameter("use_origin", true)
+			m.set_shader_parameter("origin_world", feet)
+
+
 ## Graine du motif propre à une dépouille (hachage de l'identifiant d'instance, jamais un flux de hasard de jeu).
 static func seed_for(id: int) -> float:
 	return float(absi(id) % 997) * 0.731

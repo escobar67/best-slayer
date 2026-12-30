@@ -290,6 +290,66 @@
 		"elite_mult": 1.6,
 		"color": "#FFE9C4"
 	},
+	"enemy_ragdoll": {
+		"_doc": "Petits ennemis en pantin (enemy_ragdoll.gd, 2026-12-30) : max = pantins à la fois en qualité basse, moyenne, haute (au-delà, mort animée) ; fall_s × enemy_dissolve.start_frac = début de la dissolution ; light / heavy = coup simple ou lourd : push, lift, topple (m/s), spin (rad/s) ; vary, spread_deg = écarts d'un ennemi à l'autre ; carry = part de sa course gardée ; types : os (voir contremaitre.ragdoll), push_mult = légèreté, topple_mult = bascule du haut du corps.",
+		"enabled": true, "max": [0, 6, 12], "fall_s": 2.6, "vary": 0.25, "spread_deg": 16.0, "carry": 0.5, "carry_max_mps": 3.0,
+		"light": {"push_mps": 2.6, "lift_mps": 1.2, "topple_mps": 2.8, "spin_rps": 1.5},
+		"heavy": {"push_mps": 6.0, "lift_mps": 3.2, "topple_mps": 3.5, "spin_rps": 4.0},
+		"friction": 0.8, "bounce": 0.1, "linear_damp": 0.1, "angular_damp": 1.5,
+		"landing": {"_doc": "Premier contact avec le sol : fall_mps = chute minimale, sound, dust (bouffées), gap_s = écart mini entre deux sons de chute.", "fall_mps": 1.2, "sound": "pantin_chute_leger", "dust": 3, "dust_size": 0.8, "dust_color": "#6A625A", "gap_s": 0.06},
+		"types": {
+			"faucheur": {"prefix": "mixamorig_", "bones": [
+				{"bone": "Hips", "tip": "Spine1", "radius": 0.13, "mass": 12, "joint": "none"},
+				{"bone": "Spine1", "tip": "Neck", "radius": 0.15, "mass": 14, "swing": 35, "twist": 20},
+				{"bone": "Head", "tip": "HeadTop_End", "radius": 0.1, "mass": 4, "swing": 45, "twist": 30},
+				{"bone": "LeftArm", "tip": "LeftForeArm", "radius": 0.06, "mass": 2.5, "swing": 80, "twist": 40},
+				{"bone": "LeftForeArm", "tip": "LeftHand", "radius": 0.05, "mass": 2, "joint": "hinge"},
+				{"bone": "RightArm", "tip": "RightForeArm", "radius": 0.06, "mass": 2.5, "swing": 80, "twist": 40},
+				{"bone": "RightForeArm", "tip": "RightHand", "radius": 0.05, "mass": 3, "joint": "hinge"},
+				{"bone": "LeftUpLeg", "tip": "LeftLeg", "radius": 0.08, "mass": 6, "swing": 55, "twist": 20},
+				{"bone": "LeftLeg", "tip": "LeftFoot", "radius": 0.07, "mass": 4, "joint": "hinge"},
+				{"bone": "RightUpLeg", "tip": "RightLeg", "radius": 0.08, "mass": 6, "swing": 55, "twist": 20},
+				{"bone": "RightLeg", "tip": "RightFoot", "radius": 0.07, "mass": 4, "joint": "hinge"}
+			]},
+			"tank": {"push_mult": 0.6, "topple_mult": 1.6, "sound": "pantin_chute_lourd", "bounce": 0.03, "bones": [
+				{"bone": "hips", "tip": "torso", "radius": 0.24, "mass": 40, "joint": "none"},
+				{"bone": "torso", "tip": "head", "radius": 0.34, "mass": 50, "swing": 22, "twist": 12},
+				{"bone": "head", "length": 0.25, "radius": 0.16, "mass": 8, "swing": 35, "twist": 25},
+				{"bone": "arm_R", "tip": "forearm_R", "radius": 0.13, "mass": 8, "swing": 70, "twist": 30},
+				{"bone": "forearm_R", "length": 0.45, "radius": 0.13, "mass": 8, "joint": "hinge"},
+				{"bone": "arm_L", "tip": "shield", "radius": 0.14, "mass": 18, "swing": 55, "twist": 25},
+				{"bone": "thigh_L", "tip": "shin_L", "radius": 0.15, "mass": 14, "swing": 45, "twist": 12},
+				{"bone": "shin_L", "length": 0.5, "radius": 0.14, "mass": 10, "joint": "hinge"},
+				{"bone": "thigh_R", "tip": "shin_R", "radius": 0.15, "mass": 14, "swing": 45, "twist": 12},
+				{"bone": "shin_R", "length": 0.5, "radius": 0.14, "mass": 10, "joint": "hinge"}
+			]},
+			"tireur": {"push_mult": 0.9, "bones": [
+				{"bone": "body", "tip": "valve", "radius": 0.42, "cap": 0.0, "mass": 30, "joint": "none"},
+				{"bone": "leg_FL", "length": 0.5, "radius": 0.06, "mass": 2, "swing": 55, "twist": 15},
+				{"bone": "leg_FR", "length": 0.5, "radius": 0.06, "mass": 2, "swing": 55, "twist": 15},
+				{"bone": "leg_BL", "length": 0.5, "radius": 0.06, "mass": 2, "swing": 55, "twist": 15},
+				{"bone": "leg_BR", "length": 0.5, "radius": 0.06, "mass": 2, "swing": 55, "twist": 15}
+			]},
+			"petard": {"push_mult": 1.25, "bounce": 0.3, "bones": [
+				{"bone": "body", "tip": "fuse", "radius": 0.3, "cap": 0.0, "mass": 12, "joint": "none"},
+				{"bone": "arm_L", "length": 0.25, "radius": 0.05, "mass": 1, "swing": 70, "twist": 30},
+				{"bone": "arm_R", "length": 0.25, "radius": 0.05, "mass": 1, "swing": 70, "twist": 30},
+				{"bone": "leg_L", "length": 0.25, "radius": 0.06, "mass": 1.5, "swing": 50, "twist": 15},
+				{"bone": "leg_R", "length": 0.25, "radius": 0.06, "mass": 1.5, "swing": 50, "twist": 15}
+			]},
+			"fissureur": {"push_mult": 0.85, "bones": [
+				{"bone": "body", "tip": "chest", "radius": 0.24, "mass": 20, "joint": "none"},
+				{"bone": "chest", "tip": "head", "radius": 0.26, "mass": 20, "swing": 25, "twist": 15},
+				{"bone": "arm_L", "tip": "forearm_L", "radius": 0.1, "mass": 5, "swing": 60, "twist": 25},
+				{"bone": "forearm_L", "length": 0.45, "radius": 0.1, "mass": 5, "joint": "hinge"},
+				{"bone": "arm_R", "tip": "forearm_R", "radius": 0.1, "mass": 5, "swing": 60, "twist": 25},
+				{"bone": "forearm_R", "length": 0.45, "radius": 0.1, "mass": 5, "joint": "hinge"},
+				{"bone": "tail_1", "tip": "tail_2", "radius": 0.1, "mass": 3, "swing": 40, "twist": 15},
+				{"bone": "thigh_L", "tip": "shin_L", "radius": 0.09, "mass": 4, "swing": 50, "twist": 15},
+				{"bone": "thigh_R", "tip": "shin_R", "radius": 0.09, "mass": 4, "swing": 50, "twist": 15}
+			]}
+		}
+	},
 	"enemy_dissolve": {
 		"_doc": "Dissolution de la dépouille : début start_frac, durée duration_s (s), affaissement sink_m (m), liseré, calcination, braises et suie ; enabled false = ancien rendu.",
 		"enabled": true,
