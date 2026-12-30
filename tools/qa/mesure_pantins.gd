@@ -1,6 +1,6 @@
 extends SceneTree
 ## Coût des petits ennemis en pantin (2026-12-30) : 12 ennemis tués au même tick, temps par tick avec et sans pantins.
-## <godot> --headless --path . --fixed-fps 60 -s res://tools/qa/mesure_pantins.gd
+## <godot> --headless --path . --fixed-fps 60 -s res://tools/qa/mesure_pantins.gd [-- <scène : enemy, volant, soigneur…>]
 
 const COUNT := 12
 
@@ -23,7 +23,7 @@ func _run() -> void:
 		world.add_child(body)
 		var crowd: Array[Node3D] = []
 		for i in COUNT:
-			var e := (load("res://src/gameplay/enemies/enemy.tscn") as PackedScene).instantiate() as Node3D
+			var e := (load("res://src/gameplay/enemies/%s.tscn" % (OS.get_cmdline_user_args()[0] if not OS.get_cmdline_user_args().is_empty() else "enemy")) as PackedScene).instantiate() as Node3D
 			world.add_child(e)
 			e.global_position = Vector3((i % 4) * 2.0, 1.0, (i / 4) * 2.0)
 			crowd.append(e)

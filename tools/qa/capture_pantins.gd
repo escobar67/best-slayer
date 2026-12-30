@@ -5,7 +5,7 @@ extends SceneTree
 ##   --audio-driver Dummy -s res://tools/qa/capture_pantins.gd -- <dossier absolu> [carte.tscn] [lourd|leger] [ids,…] [profil]
 
 const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
-const SCENES := {"faucheur": "enemy", "tank": "tank", "tireur": "enemy_ranged", "petard": "petard", "fissureur": "fissureur"}
+const SCENES := {"faucheur": "enemy", "tank": "tank", "tireur": "enemy_ranged", "petard": "petard", "fissureur": "fissureur", "soigneur": "soigneur", "volant": "volant"}
 
 var _out := "/tmp"
 var _player: Node3D

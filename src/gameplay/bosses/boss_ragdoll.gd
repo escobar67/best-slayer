@@ -17,6 +17,9 @@ const WORLD_LAYER := 1
 ## Couche propre au pantin (aucun autre corps ne la regarde) : une couche vide le mettrait hors collision sous Jolt.
 const RAGDOLL_LAYER := 1 << 19
 
+## Couche des dépouilles des petits ennemis : elles se heurtent entre elles et s'empilent, sans toucher un vivant.
+const CROWD_LAYER := 1 << 21
+
 ## Nœud du simulateur posé sous le squelette.
 const SIM_NAME := "Pantin"
 

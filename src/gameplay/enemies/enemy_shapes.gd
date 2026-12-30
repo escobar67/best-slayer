@@ -45,6 +45,7 @@ const MODELS := {
 	"petard": "res://assets/models/enemies/enm_petard.glb",
 }
 const Motion := preload("res://src/gameplay/enemies/enemy_motion.gd")
+const PartsCorpse := preload("res://src/gameplay/enemies/parts_corpse.gd")
 const Animator := preload("res://src/gameplay/enemies/enemy_animator.gd")
 const CrowdVariety := preload("res://src/vfx/crowd_variety.gd")
 const EnemyVariety := preload("res://src/vfx/enemy_variety.gd")
@@ -113,9 +114,18 @@ static func decorate(enemy: Node3D, body_mat: BaseMaterial3D) -> Array:
 			_petard(body, body_mat, accent)
 		"soigneur":
 			_soigneur(body, body_mat, accent)
+			_fall_in_parts(enemy)
 		"volant":
 			_volant(body, body_mat, accent)
+			_fall_in_parts(enemy)
 	return []
+
+
+## Sans squelette, la mort rend les pièces à la physique (parts_corpse.gd) ; étiquette `corpse_part` = pièce séparée.
+static func _fall_in_parts(enemy: Node3D) -> void:
+	var corpse := PartsCorpse.new()
+	enemy.add_child(corpse)
+	corpse.setup(enemy)
 
 
 static func _use_model(enemy: Node3D, body: Node3D, id: String) -> Array:
@@ -199,6 +209,11 @@ static func _part(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, rot_d
 	return mi
 
 
+## Range `node` (et ses maillages) dans la pièce `part` de la dépouille (parts_corpse.gd).
+static func _tag(node: Node3D, part: String) -> void:
+	node.set_meta(PartsCorpse.TAG, part)
+
+
 static func _cone(r: float, h: float) -> CylinderMesh:
 	var m := CylinderMesh.new()
 	m.top_radius = 0.0
@@ -271,28 +286,30 @@ static func _soigneur(body: Node3D, mat: Material, accent: Material) -> void:
 	var head := SphereMesh.new()
 	head.radius = 0.17
 	head.height = 0.34
-	_part(body, head, mat, Vector3(0, 1.66, 0))
-	_part(body, _cone(0.23, 0.42), accent, Vector3(0, 1.86, 0.03), Vector3(-8, 0, 0))   # capuche pointue
+	_tag(_part(body, head, mat, Vector3(0, 1.66, 0)), "tete")
+	_tag(_part(body, _cone(0.23, 0.42), accent, Vector3(0, 1.86, 0.03), Vector3(-8, 0, 0)), "tete")   # capuche pointue
 	_part(body, _box(Vector3(0.62, 0.08, 0.26)), accent, Vector3(0, 1.43, 0))           # mantelet
 	for side in [-1.0, 1.0]:
-		_part(body, _box(Vector3(0.09, 0.62, 0.09)), mat, Vector3(0.27 * side, 1.12, -0.04), Vector3(-10, 0, 6 * side))
+		_tag(_part(body, _box(Vector3(0.09, 0.62, 0.09)), mat, Vector3(0.27 * side, 1.12, -0.04), Vector3(-10, 0, 6 * side)),
+				"bras_g" if side < 0.0 else "bras_d")
 	var staff := CylinderMesh.new()
 	staff.top_radius = 0.03
 	staff.bottom_radius = 0.04
 	staff.height = 2.4
 	staff.radial_segments = 6
-	_part(body, staff, accent, Vector3(0.46, 1.2, -0.18))
-	_part(body, _box(Vector3(0.26, 0.05, 0.05)), accent, Vector3(0.46, 2.38, -0.18))     # traverse du porte-lanterne
+	_tag(_part(body, staff, accent, Vector3(0.46, 1.2, -0.18)), "baton")
+	_tag(_part(body, _box(Vector3(0.26, 0.05, 0.05)), accent, Vector3(0.46, 2.38, -0.18)), "baton")     # traverse du porte-lanterne
 	var lamp := SphereMesh.new()
 	lamp.radius = 0.13
 	lamp.height = 0.26
 	var lantern := _part(body, lamp, mat, Vector3(0.46, 2.58, -0.18))
 	lantern.name = "Lantern"
+	_tag(lantern, "baton")
 	lantern.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in 4:
 		var a := TAU * i / 4.0 + PI / 4.0
-		_part(body, _box(Vector3(0.025, 0.34, 0.025)), accent, Vector3(0.46 + cos(a) * 0.15, 2.58, -0.18 + sin(a) * 0.15))
-	_part(body, _cone(0.1, 0.12), accent, Vector3(0.46, 2.8, -0.18))                   # chapeau de la cage
+		_tag(_part(body, _box(Vector3(0.025, 0.34, 0.025)), accent, Vector3(0.46 + cos(a) * 0.15, 2.58, -0.18 + sin(a) * 0.15)), "baton")
+	_tag(_part(body, _cone(0.1, 0.12), accent, Vector3(0.46, 2.8, -0.18)), "baton")                   # chapeau de la cage
 
 
 ## Volant : la seule silhouette horizontale et large (≈ 3,3 m d'envergure pour un corps de 0,8 m), lisible de loin par
@@ -349,6 +366,7 @@ static func _volant(body: Node3D, mat: Material, accent: Material) -> void:
 	# Queue articulée à dard
 	var tail := Node3D.new()
 	tail.name = "Tail"
+	_tag(tail, "queue")
 	tail.position = Vector3(0, c - 0.02, 0.42)
 	frame.add_child(tail)
 	for i in 3:
@@ -386,6 +404,7 @@ static func _volant(body: Node3D, mat: Material, accent: Material) -> void:
 	for side in [-1.0, 1.0]:
 		var pivot := Node3D.new()
 		pivot.name = "WingL" if side < 0.0 else "WingR"
+		_tag(pivot, "aile_g" if side < 0.0 else "aile_d")
 		pivot.position = Vector3(0.2 * side, c + 0.12, -0.12)
 		frame.add_child(pivot)
 		# Aile de gargouille : bras levé vers l'extérieur, doigts en éventail vers le bas, membrane presque verticale

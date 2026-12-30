@@ -3,7 +3,7 @@ extends RefCounted
 ## clip et tombe avec son poids, dans le sens du coup ; un coup lourd le projette. Même mécanique que les boss
 ## (`boss_ragdoll.gd`), avec un squelette simplifié par type.
 ##
-## Présentation seule (ADR-0005) : la dépouille ne touche que le décor, jamais un héros ni un ennemi vivant, et rien
+## Présentation seule (ADR-0005) : la dépouille ne touche que le décor et les autres dépouilles, jamais un héros ni un ennemi vivant, et rien
 ## dans la simulation ne la lit. Nombre de pantins à la fois plafonné par la qualité des effets : au-delà, l'ancienne
 ## animation de mort prend le relais. Sans écran (serveur, tests), aucun pantin.
 ## Réglages : `feedback.json > enemy_ragdoll`.
@@ -43,15 +43,30 @@ static func impulse(cfg: Dictionary, id: String, away: Vector3, heavy: bool, car
 	}
 
 
+## Reste-t-il une place pour un pantin (qualité d'effets, plafond, écran) ? `node` : nœud de la dépouille, dans l'arbre.
+static func has_room(node: Node, cfg: Dictionary) -> bool:
+	if not node.is_inside_tree() or (DisplayServer.get_name() == "headless" and not allow_headless):
+		return false
+	var fb := node.get_node_or_null("/root/Feedback")
+	var quality := int(fb.call("fx_quality")) if fb != null and fb.has_method("fx_quality") else 2
+	return node.get_tree().get_node_count_in_group(GROUP) < limit(cfg, quality)
+
+
+## Les dépouilles se heurtent entre elles (couche `CROWD_LAYER`), mais les os d'un même corps, qui se chevauchent aux
+## articulations, s'ignorent.
+static func _crowd(sim: PhysicalBoneSimulator3D) -> void:
+	for b: Node in sim.get_children():
+		if b is PhysicalBone3D:
+			(b as PhysicalBone3D).collision_layer = BossRagdoll.CROWD_LAYER
+			(b as PhysicalBone3D).collision_mask = BossRagdoll.WORLD_LAYER | BossRagdoll.CROWD_LAYER
+			sim.physical_bones_add_collision_exception((b as PhysicalBone3D).get_rid())
+
+
 ## Transforme la dépouille `body` (l'animateur et son modèle) en pantin. Null si coupé, plafonné ou sans os décrits :
 ## l'appelant joue alors la mort animée.
 static func drop(body: Node3D, id: String, cfg: Dictionary, away: Vector3, heavy: bool, carried: Vector3, roll: float) -> PhysicalBoneSimulator3D:
 	var type: Dictionary = (cfg.get("types", {}) as Dictionary).get(id, {})
-	if type.is_empty() or not body.is_inside_tree() or (DisplayServer.get_name() == "headless" and not allow_headless):
-		return null
-	var fb := body.get_node_or_null("/root/Feedback")
-	var quality := int(fb.call("fx_quality")) if fb != null and fb.has_method("fx_quality") else 2
-	if body.get_tree().get_node_count_in_group(GROUP) >= limit(cfg, quality):
+	if type.is_empty() or not has_room(body, cfg):
 		return null
 	var found := body.find_children("*", "Skeleton3D", true, false)
 	if found.is_empty():
@@ -66,6 +81,7 @@ static func drop(body: Node3D, id: String, cfg: Dictionary, away: Vector3, heavy
 	if sim == null:
 		return null
 	sim.add_to_group(GROUP)
+	_crowd(sim)
 	var go := impulse(cfg, id, away, heavy, carried, roll)
 	BossRagdoll.start(sim, go["push"], go["topple"])
 	for b: Node in sim.get_children():
@@ -126,13 +142,13 @@ class Landing extends Node:
 	const WATCH_S := 1.4   # au-delà, le corps est tombé dans le vide ou déjà dissous
 
 	var cfg := {}
-	var _root: PhysicalBone3D
+	var _root: Node3D   # premier corps du pantin : le bassin ou le tronc
 	var _prev := INF
 	var _falling := false
 	var _t := 0.0
 
 	func _ready() -> void:
-		_root = get_parent().get_child(0) as PhysicalBone3D
+		_root = get_parent().get_child(0) as Node3D
 
 	func _physics_process(delta: float) -> void:
 		_t += delta
