@@ -1,0 +1,9 @@
+{
+  "materials": [
+    "/Game/BestSlayer/Materials/Vfx/M_VfxGlow.M_VfxGlow",
+    "/Game/BestSlayer/Materials/Vfx/M_VfxDust.M_VfxDust",
+    "/Game/BestSlayer/Materials/Vfx/M_VfxSolid.M_VfxSolid",
+    "/Game/BestSlayer/Materials/Vfx/M_VfxCrater.M_VfxCrater"
+  ],
+  "errors": []
+}
