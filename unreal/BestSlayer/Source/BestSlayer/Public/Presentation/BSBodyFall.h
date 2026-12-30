@@ -73,7 +73,7 @@ private:
 	TArray<FTie> Ties;
 	TArray<FKnee> Knees;
 	TArray<FBlock> Blocks;
-	TArray<FString> KneeNames, ArmNames;
+	TArray<FString> KneeNames, ArmNames, FlatNames;
 	TArray<FBSPoseQuat> Turns;
 	TArray<FBSFallWall> Walls;
 	TArray<float> Powers;

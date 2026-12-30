@@ -6,6 +6,7 @@
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
+#include "Vfx/BSAaaZoneDecal.h"
 
 namespace
 {
@@ -22,6 +23,8 @@ void FBSArenaFade::Follow(UWorld& World, double Seconds)
 		TArray<FString> Errors;
 		BSFlatJsonLoader::LoadDataFile(TEXT("arena_grade.json"), Grade, Errors);
 		Ramp.Load(Grade);
+		// Seule la Cour de jour a un plafond dans ses matières (build_cour.py)
+		Cap = BSAaaZoneDecal::PlaceOf(&World) == TEXT("cour_jour") ? Grade.NumberOr(TEXT("profiles.day.saturation_cap"), 1.f) : 1.f;
 		bRead = true;
 		Collection = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/BestSlayer/Materials/MPC_BS_Decor.MPC_BS_Decor"));
 		if (!Collection.IsValid())
@@ -29,7 +32,7 @@ void FBSArenaFade::Follow(UWorld& World, double Seconds)
 			UE_LOG(LogBestSlayer, Warning, TEXT("Décor : MPC_BS_Decor absent, il garde ses couleurs toute la partie (relancer matin.ps1 -Retour)"));
 		}
 	}
-	const float Now = Ramp.SaturationAt(Seconds);
+	const float Now = Ramp.SaturationAt(Seconds, Cap);
 	UMaterialParameterCollection* Values = Collection.Get();
 	if (!Values || FMath::Abs(Now - Shown) < ArenaFadeStep)
 	{

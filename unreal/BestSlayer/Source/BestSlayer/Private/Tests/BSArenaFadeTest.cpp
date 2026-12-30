@@ -18,6 +18,11 @@ BS_TEST(FBSArenaFadeTest, "BestSlayer.Arena.Fade.DecorLosesItsColours")
 	BS_NEAR("au bout de la rampe", Fade.SaturationAt(1500.0), 0.72f, Tol);
 	BS_NEAR("puis elle ne bouge plus", Fade.SaturationAt(9000.0), 0.72f, Tol);
 	BS_NEAR("jamais plus vive avant le départ", Fade.SaturationAt(-5.0), 1.f, Tol);
+	// Lieu plafonné à 0,94 (Cour de jour) : ce qui se voit est le plus bas des deux, comme dans Godot
+	constexpr float Cap = 0.94f;
+	BS_NEAR("plafond seul au départ", Fade.SaturationAt(0.0, Cap) * Cap, 0.94f, Tol);
+	BS_NEAR("sous le plafond, la rampe seule", Fade.SaturationAt(750.0, Cap) * Cap, 0.86f, Tol);
+	BS_NEAR("même fin partout", Fade.SaturationAt(1500.0, Cap) * Cap, 0.72f, Tol);
 
 	FBSArenaFadeRamp Still;
 	Still.Load(FBSFlatJson());

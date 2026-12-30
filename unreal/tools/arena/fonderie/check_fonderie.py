@@ -17,6 +17,7 @@ CPP = os.path.join(REPO, "unreal", "BestSlayer", "Source", "BestSlayer", "Privat
 sys.dont_write_bytecode = True
 
 assets, customs = {}, []
+colors = []   # nœud branché sur la couleur de base de chaque matière
 
 
 def glb_meshes(path):
@@ -76,6 +77,8 @@ class StaticMesh(Obj):
                 o.set_editor_property("material_slot_name", name)
                 out.append(o)
             return out
+        if key in ("positive_bounds_extension", "negative_bounds_extension") and key not in self.props:
+            return types.SimpleNamespace(x=0.0, y=0.0, z=0.0)   # comme Unreal : nulle tant que rien ne la règle
         return super().get_editor_property(key)
 
     def set_material(self, i, mi):
@@ -89,6 +92,8 @@ class StaticMesh(Obj):
 class Tools(Obj):
     def create_asset(self, name, root, cls, factory):
         a = assets["{}/{}".format(root, name)] = Obj("{}/{}".format(root, name), str(cls))
+        if cls == "MaterialParameterCollection":
+            a.props["scalar_parameters"] = []
         return a
 
     def import_asset_tasks(self, tasks):
@@ -111,6 +116,11 @@ class Mel(Obj):
 
     def connect_material_expressions(self, src, out, dst, pin):
         dst.links[pin] = src
+        return True
+
+    def connect_material_property(self, src, out, prop):
+        if prop == "MP_BASE_COLOR":
+            colors.append(src)
         return True
 
 
@@ -142,8 +152,13 @@ class Unreal(types.ModuleType):
                    "TranslucencyLightingMode", "MaterialUsage", "MaterialVectorCoordTransformSource", "MaterialVectorCoordTransform"):
             return Names()
         if key in ("Vector", "Rotator", "LinearColor", "Name", "CustomInput", "AssetImportTask", "MaterialFactoryNew",
-                   "MaterialInstanceConstantFactoryNew"):
-            return lambda *a: Obj(cls=key)
+                   "MaterialInstanceConstantFactoryNew", "MaterialParameterCollectionFactoryNew", "CollectionScalarParameter"):
+            def make(*args):
+                made = Obj(cls=key)
+                if key == "Vector":
+                    made.x, made.y, made.z = args if len(args) == 3 else (0.0, 0.0, 0.0)
+                return made
+            return make
         return key
 
 
@@ -178,7 +193,12 @@ for module in re.findall(r'TEXT\("(\w+)"\)', posed):
     elif any(mesh.worn.get(i) != "MI_FonderieKit_" + slot for i, slot in enumerate(mesh.slots)):
         errors.append("module {} mal habillé : {}".format(module, mesh.worn))
 
-TYPES = {"MaterialExpressionPerInstanceRandom": "float", "MaterialExpressionAppendVector": "float4", "MaterialExpressionScalarParameter": "float", "MaterialExpressionTime": "float", "MaterialExpressionPixelDepth": "float",
+# le décor perd ses couleurs au fil de la partie : au moins une matière passe par ce nœud, relié à la collection
+faded = [c for c in colors if c.props.get("description") == "Saturation du décor"]
+if not faded or any(c.links["Sat"].cls != "MaterialExpressionCollectionParameter" for c in faded):
+    errors.append("saturation du décor jamais branchée sur la couleur de base")
+
+TYPES = {"MaterialExpressionPerInstanceRandom": "float", "MaterialExpressionAppendVector": "float4", "MaterialExpressionScalarParameter": "float", "MaterialExpressionTime": "float", "MaterialExpressionCollectionParameter": "float", "MaterialExpressionPixelDepth": "float",
          "MaterialExpressionTextureCoordinate": "float2", "MaterialExpressionSceneTexture": "float4"}
 try:
     import slangpy

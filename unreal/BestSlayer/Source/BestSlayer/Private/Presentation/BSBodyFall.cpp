@@ -8,6 +8,8 @@ namespace BSBodyFallDetail
 	constexpr double FallGravityCm = 980.0;
 	constexpr double FallCm = 100.0;
 	constexpr double SettleS = 2.0;
+	/** Hauteur de cheville au-dessus de laquelle une patte ne cherche plus le sol. */
+	constexpr double FlatRiseCm = 60.0;
 
 	FBSPoseQuat Frame(const FVector& Across, const FVector& Along)
 	{
@@ -134,6 +136,7 @@ bool FBSBodyFall::Setup(const FBSFlatJson& Json, const FString& Block, double Mo
 	if (Blocks.Num() == 0 || Joints.Num() > 32) { Joints.Reset(); Parts.Reset(); return false; }
 	KneeNames = Json.Texts(Block + TEXT(".knees"));
 	ArmNames = Json.Texts(Block + TEXT(".arms"));
+	FlatNames = Json.Texts(Block + TEXT(".flat_feet"));
 	const auto N = [&](const TCHAR* Key, double Fallback) { return static_cast<double>(Json.NumberOr(Block + TEXT(".") + Key, static_cast<float>(Fallback))); };
 	PushCm = N(TEXT("push_mps"), 0.0) * FallCm;
 	DropCm = N(TEXT("drop_mps"), 0.0) * FallCm;
@@ -473,7 +476,17 @@ bool FBSBodyFall::Turn(double Dt)
 		// Un membre suit celui qui le porte, puis s'oriente au plus court : pas de vrille
 		const FBSPoseQuat Carrier = Block >= 0 ? Held[Block] : Part.Parent >= 0 ? Turns[Part.Parent] : FBSPoseQuat();
 		const FVector Old = Carrier.Rotate((From[Part.B] - From[Part.A]).GetSafeNormal());
-		Reach(I, FBSPoseQuat::Arc(Old, Along(Part.A, Part.B)) * Carrier);
+		FBSPoseQuat Goal = FBSPoseQuat::Arc(Old, Along(Part.A, Part.B)) * Carrier;
+		if (FlatNames.Contains(Joints[Part.A]))
+		{
+			// Une patte qui touche le sol y pose sa semelle : elle roule sur son axe, le dessus vers le haut
+			const FVector Axis = Along(Part.A, Part.B), Top = Goal.Rotate(FallUp);
+			const FVector Seen = (Top - Axis * FVector::DotProduct(Top, Axis)).GetSafeNormal(), Want = (FallUp - Axis * FVector::DotProduct(FallUp, Axis)).GetSafeNormal();
+			const double Touch = FMath::Clamp(1.0 - (P[Part.A].Z - FloorZ - Thick[Part.A]) / FlatRiseCm, 0.0, 1.0);
+			const double Roll = std::atan2(FVector::DotProduct(FVector::CrossProduct(Seen, Want), Axis), FVector::DotProduct(Seen, Want));
+			if (!Seen.IsNearlyZero() && !Want.IsNearlyZero()) { Goal = (FBSPoseQuat::AroundAxis(Axis, Roll * Touch) * Goal).Normalized(); }
+		}
+		Reach(I, Goal);
 	}
 	return bThere;
 }

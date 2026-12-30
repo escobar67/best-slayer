@@ -159,6 +159,9 @@ void FBSBossRemains::SetupFall(const ABSBossBase& Boss, const FBSFlatJson& BossJ
 void FBSBossRemains::StartFall(ABSBossBase& Boss, const TArray<FVector>& Now)
 {
 	USkeletalMeshComponent* Mesh = Boss.GetMesh();
+	// Il tombe loin du point de sa mort : même hors de l'écran, son corps et sa boîte le suivent, sinon il resterait invisible
+	Mesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+	Mesh->SetBoundsScale(3.f);
 	for (int32 I = 0; I < Fall.NumParts(); ++I)
 	{
 		const FName Bone = FallBones[Fall.GetJoints().Find(Fall.PartBone(I))];

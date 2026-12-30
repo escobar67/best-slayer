@@ -232,6 +232,11 @@ BS_TEST(FBSBodyFallOthersTest, "BestSlayer.Presentation.Fall.TheToadAndTheRecycl
 			BS_TRUE("près de lui", FVector(Fall.GetCrash().X, Fall.GetCrash().Y, 0.0).Size() < 700.0);
 			const TArray<FString> Feet = bToad ? TArray<FString>{TEXT("foot_F_L+"), TEXT("foot_F_R+"), TEXT("foot_B_L+"), TEXT("foot_B_R+")} : TArray<FString>{TEXT("foot_L+"), TEXT("foot_R+")};
 			for (const FString& Foot : Feet) { BS_TRUE("aucune patte ne reste en l'air", At(Fall, *Foot).Z < 60.0); }
+			for (int32 K = 0; bToad && K < Fall.NumParts(); ++K)
+			{
+				if (!Fall.PartBone(K).StartsWith(TEXT("foot_"))) { continue; }
+				BS_TRUE("semelle au sol, doigts à plat", Fall.PartTurn(K).Rotate(FVector(0, 0, 1)).Z > 0.8);
+			}
 			BS_TRUE("le corps est à terre", At(Fall, bToad ? TEXT("pelvis") : TEXT("hips")).Z < 170.0);
 		}
 	}

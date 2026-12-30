@@ -19,6 +19,7 @@ public:
 private:
 	FBSArenaFadeRamp Ramp;
 	float Shown = -1.f;
+	float Cap = 1.f;
 	bool bRead = false;
 	TWeakObjectPtr<UMaterialParameterCollection> Collection;
 };
