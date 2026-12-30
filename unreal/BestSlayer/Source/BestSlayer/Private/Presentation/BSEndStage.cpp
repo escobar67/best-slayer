@@ -42,6 +42,10 @@ namespace BSEndStageDetail
 	constexpr float EyeRadiusCm = 22.f;
 	/** Marge gardée autour du corps d'un boss (cm). */
 	constexpr double BulkMarginCm = 40.0;
+	/** Épaisseur prêtée à chaque os d'une dépouille (cm). */
+	constexpr float CorpseBoneCm = 60.f;
+	/** Une dépouille ne rapproche jamais l'œil sous cette part du plan : plutôt frôler ses pièces que filmer une ceinture. */
+	constexpr float CorpseFloor = 0.6f;
 	/** Lacets essayés, du plus proche du plan écrit au plus éloigné. */
 	constexpr float Swings[] = {0.f, -35.f, 35.f, -65.f, 65.f, -95.f, 95.f, -125.f, 125.f};
 
@@ -345,6 +349,18 @@ float UBSEndStage::FreeView(const FVector& Aim, const FVector& Eye) const
 		const ACharacter* Boss = Cast<ACharacter>(One.Get());
 		if (!Boss || Boss->IsHidden() || !Boss->GetMesh())
 		{
+			continue;
+		}
+		if (const ABSBossBase* Fallen = Cast<ABSBossBase>(Boss); Fallen && Fallen->IsDead())
+		{
+			// Boss effondré : sa boîte englobe le héros venu l'achever et collait l'œil contre lui ; ses os disent où il est
+			const USkeletalMeshComponent* Mesh = Boss->GetMesh();
+			float Past = 1.f;
+			for (int32 Bone = 1; Bone < Mesh->GetNumBones(); ++Bone)
+			{
+				Past = FMath::Min(Past, FBSEndShot::FreePast(Aim, Eye, Mesh->GetBoneLocation(Mesh->GetBoneName(Bone)), CorpseBoneCm));
+			}
+			Free = FMath::Min(Free, FMath::Max(Past, CorpseFloor));
 			continue;
 		}
 		const FBox Body = Boss->GetMesh()->Bounds.GetBox();

@@ -40,7 +40,8 @@ void UBSBladePresenter::Start(UBSModelPresenter& InPresenter)
 		const TArray<FName> SlotNames = Mesh->GetMaterialSlotNames();
 		for (int32 I = 0; I < SlotNames.Num(); ++I)
 		{
-			if (SlotNames[I].ToString().Contains(TEXT("lames")))
+			// « M20F_ARMES » : matière de la croix dans le GLB du Fantassin (maillage « Lames »)
+			if (const FString Slot = SlotNames[I].ToString(); Slot.Contains(TEXT("lames")) || Slot.Contains(TEXT("ARMES")))
 			{
 				BackSlots.Add(I);
 			}

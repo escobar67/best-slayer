@@ -79,6 +79,9 @@ BS_TEST(FBSEndStageRoomTest, "BestSlayer.Presentation.EndStage.Room")
 	using namespace BSEndStageTestKit;
 	const FVector BoxMin(100, -50, 0), BoxMax(200, 50, 300);
 	BS_NEAR("boss devant l'œil : le trajet s'arrête à son corps", FBSEndShot::FreeShare(FVector(0, 0, 100), FVector(400, 0, 100), BoxMin, BoxMax), 0.25f, 0.001f);
+	BS_NEAR("os de la dépouille sur le trajet", FBSEndShot::FreePast(FVector(0, 0, 100), FVector(400, 0, 100), FVector(200, 0, 100), 60.f), 0.35f, 0.001f);
+	BS_NEAR("os à l'écart", FBSEndShot::FreePast(FVector(0, 0, 100), FVector(400, 0, 100), FVector(200, 90, 100), 60.f), 1.f, 0.001f);
+	BS_NEAR("os contre le héros", FBSEndShot::FreePast(FVector(0, 0, 100), FVector(400, 0, 100), FVector(30, 0, 100), 60.f), 1.f, 0.001f);
 	BS_NEAR("à côté : rien ne gêne", FBSEndShot::FreeShare(FVector(0, 0, 100), FVector(0, 400, 100), BoxMin, BoxMax), 1.f, 0.001f);
 	BS_NEAR("boss au-delà de l'œil : rien ne gêne", FBSEndShot::FreeShare(FVector(0, 0, 100), FVector(90, 0, 100), BoxMin, BoxMax), 1.f, 0.001f);
 

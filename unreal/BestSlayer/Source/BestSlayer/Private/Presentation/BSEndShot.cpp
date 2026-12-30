@@ -190,6 +190,23 @@ float FBSEndShot::FreeShare(const FVector& Origin, const FVector& Goal, const FV
 	return static_cast<float>(In);
 }
 
+float FBSEndShot::FreePast(const FVector& Origin, const FVector& Goal, const FVector& Ball, float RadiusCm)
+{
+	const FVector Way = Goal - Origin;
+	const double Length = Way.Size();
+	const double Radius = static_cast<double>(RadiusCm);
+	if (Length < 1.0 || (Ball - Origin).Size() <= Radius)
+	{
+		return 1.f;
+	}
+	const double Along = FMath::Clamp(FVector::DotProduct(Ball - Origin, Way) / Length, 0.0, Length);
+	if ((Ball - (Origin + Way * (Along / Length))).Size() >= Radius)
+	{
+		return 1.f;
+	}
+	return static_cast<float>(FMath::Max(Along - Radius, 0.0) / Length);
+}
+
 FVector FBSEndShot::LampAt(const FVector& OffsetM, const FVector& Eye) const
 {
 	FVector ToEye(Eye.X - Anchor.X, Eye.Y - Anchor.Y, 0.0);

@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-30 (Claude, PC de Juan David, « dernière version jouable ») : **premier passage complet sous Unreal 5.9 réel** (bcb379c6, `claude/project-thread-z2gjur`).
+  Corrigé : boss tous en signature rouge (`BSVfxConfig.cpp`, `EndsWith("")` est faux dans Unreal), vecteurs non initialisés, `WalkHeight` qui ignorait les
+  bassins de la Cour, normales nulles de la Cour, `setup_materials.py` / `import_models.py` / `build_fonderie*.py` (fonctions absentes en 5.9).
+  Tests : 996 passent, 2 échouent, propres aux tests : `Menus.Parvis` (empreinte de hub_decor.glb, arrondis MSVC) et `Menus.Roster` (portraits factices).
+  Aussi : plan de victoire collé au héros par la boîte de la dépouille du boss final (`BSEndStage.cpp`), croix du Fantassin cachée pendant le lancer
+  (`BSBladePresenter.cpp`), texte jaune des ombres retiré de l'écran (`DefaultEngine.ini`). Contrôle AAA avant ces trois reprises : 5,5/10.
+  Prochaine étape : coût des ombres de la Cour (maillages sans Nanite), portails et débris trop lisses, ultime de Sévère brûlé, héros masqué dans le Radôme.
 - 2026-12-30 (Claude, fil « Corriger la sensibilité souris Unreal ») : **souris Unreal doublée** (S-33). `presentation.json > camera.mouse_rad_per_px`
   passe de 0,0025 à 0,005, repli C++ aligné dans `BSPresentationData.h`, contrôle ajouté à `BestSlayer.Play.PresentationDataLoads`. Le curseur d'Options
   (10 à 300 %) existait déjà. **Attend le PC** : compiler, puis juger la vitesse en jeu.
