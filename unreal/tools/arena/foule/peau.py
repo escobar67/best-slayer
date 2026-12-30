@@ -26,7 +26,7 @@ import matiere_regles     # noqa: E402
 import regards            # noqa: E402
 
 SIZE = 1024
-RED = (.8, .02, .014)     # setup_materials.py > ROUGE_FRANC
+RED, DULL = (.8, .02, .014), (.34, .2, .11)     # setup_materials.py > ROUGE_FRANC : rouge gardé, ou éteint en brun
 CODE = [os.path.join(MATTER, n) for n in ("matiere.hlsl", "calcul.py", "regards.py", "bruit.png")] + [
     os.path.join(os.path.dirname(MATTER), n) for n in ("matiere_regles.py", "material_look.py")] + [os.path.abspath(__file__)]
 
@@ -68,8 +68,8 @@ def _red(maps, path, own):
     ref = glb_np.body(gltf, binary)["materiau"]["pbrMetallicRoughness"]["baseColorTexture"]
     raw = np.asarray(glb_np.image(gltf, binary, path, ref).resize((SIZE, SIZE), Image.BOX), dtype=np.float64) / 255
     raw = calcul.to_linear(raw)[maps["dedans"]]
-    red = np.clip((raw[:, 0] / (raw[:, 1:].max(1) + .002) - 1.35) * 1.6, 0, 1)[:, None] * own["rouge_franc"]
-    pure = raw[:, :1] * np.array(RED) * np.array(own["teinte"]) * (1 - .5 * own["Grime"])
+    red = np.clip((raw[:, 0] / (raw[:, 1:].max(1) + .002) - 1.35) * 1.6, 0, 1)[:, None] * abs(own["rouge_franc"])
+    pure = raw[:, :1] * np.array(DULL if own["rouge_franc"] < 0 else RED) * np.array(own["teinte"]) * (1 - .5 * own["Grime"])
     maps["base"] = maps["base"] * (1 - red) + pure * red
 
 

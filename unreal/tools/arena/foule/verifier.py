@@ -15,6 +15,7 @@ b) DEVANT UN CIEL CLAIR, « deux fois plus clair ou plus sombre que son fond » 
 
 Le boss seul n'est pas jugé à sa clarté contre la foule : le pousser au-dessus de tous le changeait en porcelaine. Il doit se détacher du
 décor, se voir à boss_seen et ne pas se fondre dans ses voisins (boss_touch_share). « Battre pair_share en clarté » reste la règle des Élites.
+Un attaquant qui laisse voir le boss à travers lui compte comme un corps plein, tous ses bords compris.
 Chaque vue à soixante est mesurée deux fois, avec deux tirages des places (« _60 », « _60b ») : un réglage ne doit pas tenir par chance.
 """
 import json
@@ -29,6 +30,11 @@ VIEWS = ("centre", "sud", "coin_ne", "coin_se", "coin_so", "coin_no")
 # soixante ennemis et un boss : la foule devant soi, puis tout autour
 FULL = ("sud_60", "centre_60")
 TWIN = ("sud_60b", "centre_60b")
+# les mêmes foules vues de côté et d'un coin : là où un ennemi proche cachait le boss. Jugées à part, elles ne diluent pas les deux autres
+SIDE = ("ouest_60", "coin_se_60")
+SIDE_TWIN = ("ouest_60b", "coin_se_60b")
+SIXTY = ((FULL, "soixante"), (TWIN, "soixante (second tirage)"), (SIDE, "soixante, de côté"), (SIDE_TWIN, "soixante, de côté (second tirage)"))
+ALL = VIEWS + sum((v for v, _ in SIXTY), ())
 BIG_READY = 400        # pixels : au-dessus, un attaquant n'est jamais toléré
 
 rule = json.load(open(os.path.join(HERE, "foule.json"), encoding="utf-8"))
@@ -88,7 +94,7 @@ def fused(edges):
 
 
 for place in PLACES:
-    for view in VIEWS + FULL + TWIN:
+    for view in ALL:
         got = kept.get("{}_{}".format(place, view))
         if got is None:
             faults.append("{} {} : pas mesurée".format(place, view))
@@ -100,13 +106,13 @@ for place in PLACES:
         if got["noir"] > rule["dark_share"]:
             faults.append("{} {} : {:.0%} de pixels presque noirs".format(place, view, got["noir"]))
         seen = [e for e in got["ennemis"] if e["aire"] >= rule["min_pixels"]]
-        big = view in FULL + TWIN
+        big = view not in VIEWS
         if big:
             faults += ["{} {} : {}".format(place, view, f) for f in ranks(got)]
         held, fine = enough(place, "détachés", rule["detached_share"]["soixante" if big else "trente"], seen, lambda e: e["ok"])
         if not fine:
             faults.append("{} {} : {} ennemis sur {} détachés".format(place, view, held, len(seen)))
-    for views, tag, title in ((VIEWS, "trente", "trente"), (FULL, "soixante", "soixante"), (TWIN, "soixante", "soixante (second tirage)")):
+    for views, tag, title in ((VIEWS, "trente", "trente"),) + tuple((v, "soixante", t) for v, t in SIXTY):
         books = [kept[k] for k in ("{}_{}".format(place, v) for v in views) if k in kept]
         # à côté, la seule règle de clarté, sur tout ce qui se voit : c'est elle qui baisse quand on ne regarde que les couleurs
         crowd = [e for b in books for e in b["ennemis"]]
@@ -125,7 +131,7 @@ for place in PLACES:
             if lost > rule[key][tag]:
                 faults.append("{} à {} : {:.0%} des bords entre ennemis se fondent{}, {:.0%} permis".format(place, title, lost, what, rule[key][tag]))
     # à soixante : ceux qui préparent un coup ressortent contre leurs voisins
-    for views, title in ((FULL, "soixante"), (TWIN, "soixante (second tirage)")):
+    for views, title in SIXTY:
         front, edges = [], []
         for b in [kept[k] for k in ("{}_{}".format(place, v) for v in views) if k in kept]:
             ready = {e["id"] for e in b["ennemis"] if attacks(e)}
@@ -139,5 +145,5 @@ for place in PLACES:
             faults.append("{} à {} : {} du premier rang deux fois plus clairs que leur fond, sur {}".format(place, title, clear, len(front)))
         if fused(edges) > rule["ready_touch_share"]:
             faults.append("{} à {} : {:.0%} du bord entre un ennemi qui prépare un coup et ses voisins se fond".format(place, title, fused(edges)))
-print("\n".join(spared + faults + ([] if faults else ["foule : {} vues tiennent la règle".format(len(PLACES) * len(VIEWS + FULL + TWIN))])))
+print("\n".join(spared + faults + ([] if faults else ["foule : {} vues tiennent la règle".format(len(PLACES) * len(ALL))])))
 sys.exit(1 if faults else 0)

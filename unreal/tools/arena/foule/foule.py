@@ -199,7 +199,7 @@ LOOK = _merged("enemies.json")["look"]
 
 def look_of(kind):
     """Saturation, teinte linéaire et rouge franc d'un type, comme setup_materials.py les pose ; neutre pour héros et boss."""
-    out = {"saturation": 1.0, "tint": "#FFFFFF", "brightness": 1.0, "rouge_franc": 0.0}
+    out = {"saturation": 1.0, "tint": "#FFFFFF", "brightness": 1.0, "rouge_franc": 0.0, "rouge_eteint": 0.0, "repos": 1.0}
     if kind in RULES["height_m"] and not os.environ.get("BS_SANS_LOOK"):
         for own in (LOOK["default"], LOOK["types"].get(kind, {})):
             out.update({k: v for k, v in own.items() if k in out})
@@ -242,6 +242,46 @@ def _skin(t, p, skin, math_, link):
     p.inputs["Specular IOR Level"].default_value = skin["specular"]
 
 
+def _window_group():
+    """Fenêtre sur le boss (setup_materials.py > VEIL), en nœuds ; Crowd.show y pose sa place à l'écran."""
+    g = bpy.data.node_groups.get("BS_Fenetre")
+    if g:
+        return g
+    g = bpy.data.node_groups.new("BS_Fenetre", "ShaderNodeTree")
+    g.interface.new_socket("Ouvert", in_out="OUTPUT", socket_type="NodeSocketFloat")
+    new, link = g.nodes.new, g.links.new
+
+    def m(op, a, b):
+        n = new("ShaderNodeMath")
+        n.operation = op
+        for k, v in enumerate((a, b)):
+            link(v, n.inputs[k])
+        return n.outputs[0]
+    at, place = new("ShaderNodeSeparateXYZ"), {}
+    link(new("ShaderNodeCameraData").outputs["View Vector"], at.inputs[0])
+    for name in "XYWH":
+        place[name] = new("ShaderNodeValue")
+        place[name].name = "place " + name
+        place[name].outputs[0].default_value = 1e-4 if name in "WH" else 0
+    side = [m("DIVIDE", m("SUBTRACT", m("DIVIDE", at.outputs[k], at.outputs[2]), place[a].outputs[0]), place[b].outputs[0]) for k, a, b in ((0, "X", "W"), (1, "Y", "H"))]
+    square = [m("MULTIPLY", v, v) for v in side]
+    total, root = m("ADD", *[m("MULTIPLY", v, v) for v in square]), new("ShaderNodeMath")
+    root.operation, root.inputs[1].default_value = "POWER", .25
+    link(total, root.inputs[0])
+    soft = new("ShaderNodeMapRange")
+    soft.interpolation_type = "SMOOTHSTEP"
+    link(root.outputs[0], soft.inputs[0])
+    for k, v in enumerate((1.0, 1.0 + SHARED["rangs"]["voile"]["fondu"], 1.0, 0.0), 1):
+        soft.inputs[k].default_value = v
+    link(soft.outputs[0], new("NodeGroupOutput").inputs[0])
+    return g
+
+
+def _boss_rim(boss_id):
+    """Liseré propre à un boss (reglages/bosses.json > model > lisere), sinon celui de tous les boss."""
+    return dict(READ["bosses"], **_merged("bosses.json").get(boss_id, {}).get("model", {}).get("lisere", {}))
+
+
 def dress(me, kind, model_id, path):
     """Pose sur les matières d'un figurant les nœuds de couleur du jeu. Le rang vient de la couleur de l'objet : rouge = recul,
     vert = éclat, bleu = clarté de la foule (l'équivalent du nombre par primitive d'Unreal). Le corps reçoit sa peau du jeu ; une lueur
@@ -256,7 +296,7 @@ def dress(me, kind, model_id, path):
         if m.name.split(".")[0] != skin["nom"] or os.environ.get("BS_SANS_LOOK"):
             skin = None
         else:
-            look.update({"saturation": 1.0, "linear": [1, 1, 1], "rouge_franc": 0.0})      # déjà dans la peau
+            look.update({"saturation": 1.0, "linear": [1, 1, 1], "rouge_franc": 0.0, "rouge_eteint": 0.0})      # déjà dans la peau
         new, link = t.nodes.new, t.links.new
 
         def math_(op, a, b):
@@ -279,16 +319,24 @@ def dress(me, kind, model_id, path):
         split = new("ShaderNodeSeparateColor")
         link(info.outputs["Color"], split.inputs[0])
         back, lead, lift = split.outputs
+        # setup_materials.py > RANG_KEEP : l'annonce d'un attaquant qui laisse voir le boss reste entière
+        pane = new("ShaderNodeGroup")
+        pane.node_tree = _window_group()
+        gone = math_("MULTIPLY", math_("SUBTRACT", 1.0, info.outputs["Alpha"]), pane.outputs[0])
+        whole = math_("DIVIDE", 1.0, math_("SUBTRACT", 1.0, math_("MULTIPLY", gone, lead)))
+        calm = math_("MINIMUM", math_("MULTIPLY", back, 3.0), 1.0)
         for p in [n for n in t.nodes if n.type == "BSDF_PRINCIPLED"]:
             if skin:
                 _skin(t, p, skin, math_, link)
             code = new("ShaderNodeGroup")
             code.node_tree = _color_group()
-            for k, v in (("Saturation", look["saturation"]), ("Rouge", look["rouge_franc"]), ("Gris", tier["fond_gris"]), ("Fond", tier["fond_gain"]),
+            for k, v in (("Saturation", look["saturation"]), ("Rouge", max(look["rouge_franc"], look["rouge_eteint"])), ("Gris", tier["fond_gris"]), ("Fond", tier["fond_gain"]),
                          ("Eclat", SHARED["rangs"]["boss_gain"][model_id] if kind == "boss" else tier["attaque_gain"]), ("Menage", 0 if kind == "boss" else tier["clair_menage"]),
                          ("Fond clair", tier["fond_clair"])):
                 code.inputs[k].default_value = v
             code.inputs["Teinte"].default_value = look["linear"] + [1]
+            code.inputs["Pur"].default_value = list(peau.DULL if look["rouge_eteint"] else peau.RED) + [1]
+            link(math_("SUBTRACT", 1.0, math_("MULTIPLY", calm, 1 - look["repos"])), code.inputs["Repos"])
             link(source(p.inputs["Base Color"]), code.inputs["Couleur"])
             link(back, code.inputs["Recul"])
             link(lead, code.inputs["Avant"])
@@ -296,16 +344,19 @@ def dress(me, kind, model_id, path):
             link(code.outputs[0], p.inputs["Base Color"])
             rough = source(p.inputs["Roughness"])
             link(math_("ADD", rough, math_("MULTIPLY", math_("SUBTRACT", 1.0, rough), math_("ADD", math_("MULTIPLY", back, tier["fond_mat"]), math_("MULTIPLY", lead, 0 if kind == "boss" else tier["attaque_mat"])))), p.inputs["Roughness"])
-            _edge(t, p, code.outputs[0], back, lead, lift, math_, link) if look["rim"] else None
+            if look["rim"]:
+                _edge(t, p, code.outputs[0], back, lead, lift, whole, math_, link)
+            elif kind == "boss" and not os.environ.get("BS_SANS_LISERE"):
+                _edge(t, p, code.outputs[0], None, None, None, whole, math_, link, _boss_rim(model_id))
             glow = source(p.inputs["Emission Strength"])
-            alive = math_("SUBTRACT", 1.0, math_("MULTIPLY", back, 1 - tier["fond_lueur"]))
+            alive = math_("SUBTRACT", 1.0, math_("MULTIPLY", calm, 1 - tier["fond_lueur"]))
             if kind != "boss":
                 alive = math_("ADD", alive, math_("MULTIPLY", lead, tier["attaque_lueur"] - 1))
-            link(math_("MULTIPLY", glow, alive), p.inputs["Emission Strength"])
+            link(math_("MULTIPLY", math_("MULTIPLY", glow, alive), whole), p.inputs["Emission Strength"])
         # l'effacement devant un boss : dans le jeu une trame fine, ici la même part de transparence
         for o in [n for n in t.nodes if n.type == "OUTPUT_MATERIAL" and n.inputs[0].is_linked]:
             clear, both = new("ShaderNodeBsdfTransparent"), new("ShaderNodeMixShader")
-            link(info.outputs["Alpha"], both.inputs[0])
+            link(math_("SUBTRACT", 1.0, gone), both.inputs[0])
             link(clear.outputs[0], both.inputs[1])
             link(o.inputs[0].links[0].from_socket, both.inputs[2])
             link(both.outputs[0], o.inputs[0])
@@ -314,10 +365,11 @@ def dress(me, kind, model_id, path):
 READ = json.load(open(os.path.join(REPO, "unreal/BestSlayer/Data/presentation.json"), encoding="utf-8"))["readability"]
 
 
-def _edge(t, p, color, back, lead, lift, math_, link):
+def _edge(t, p, color, back, lead, lift, whole, math_, link, rule=None):
     """Liseré des ennemis (presentation.json > readability, setup_materials.py > Rim) : la teinte de la matière à pleine valeur, sur les
-    bords ; les rangs le règlent."""
-    tier, rule = SHARED["rangs"]["image"], READ["enemies"]
+    bords ; les rangs le règlent. rule : celui d'un boss, que les rangs ne touchent pas ; albedo : part de la teinte de la matière."""
+    tier, own = SHARED["rangs"]["image"], rule is not None
+    rule = rule or READ["enemies"]
     new = t.nodes.new
     side, hue, full, tint, light, both = (new("ShaderNode" + k) for k in ("LayerWeight", "SeparateColor", "CombineColor", "Mix", "Emission", "AddShader"))
     side.inputs["Blend"].default_value = .5
@@ -329,10 +381,13 @@ def _edge(t, p, color, back, lead, lift, math_, link):
     link(hue.outputs[1], full.inputs[1])
     full.inputs[2].default_value = 1
     tint.data_type, tint.blend_type, tint.inputs[0].default_value = "RGBA", "MULTIPLY", 1
-    link(full.outputs[0], tint.inputs[6])
+    soft = new("ShaderNodeMix")
+    soft.data_type, soft.inputs[0].default_value, soft.inputs[6].default_value = "RGBA", rule.get("albedo", 0.0), (1, 1, 1, 1)
+    link(full.outputs[0], soft.inputs[7])
+    link(soft.outputs[2], tint.inputs[6])
     tint.inputs[7].default_value = list(rang.linear(rule["color"])) + [1]
-    scale = math_("ADD", math_("ADD", 1.0, math_("MULTIPLY", back, tier["fond_lisere"] - 1)), math_("MULTIPLY", lead, tier["attaque_lisere"] - 1))
-    scale = math_("MULTIPLY", scale, math_("ADD", 1.0, math_("MULTIPLY", lift, tier["foule_lisere"] - 1)))
+    scale = whole if own else math_("ADD", math_("ADD", 1.0, math_("MULTIPLY", back, tier["fond_lisere"] - 1)), math_("MULTIPLY", lead, tier["attaque_lisere"] - 1))
+    scale = scale if own else math_("MULTIPLY", math_("MULTIPLY", scale, whole), math_("ADD", 1.0, math_("MULTIPLY", lift, tier["foule_lisere"] - 1)))
     link(tint.outputs[2], light.inputs["Color"])
     link(math_("MULTIPLY", math_("POWER", side.outputs["Facing"], rule["power"]), math_("MULTIPLY", scale, rule["rim"])), light.inputs["Strength"])
     after = [l.to_socket for l in p.outputs[0].links]
@@ -348,9 +403,9 @@ def _color_group():
     if g:
         return g
     g = bpy.data.node_groups.new("BS_Rang", "ShaderNodeTree")
-    for name in ("Couleur", "Teinte"):
+    for name in ("Couleur", "Teinte", "Pur"):
         g.interface.new_socket(name, in_out="INPUT", socket_type="NodeSocketColor")
-    for name in ("Saturation", "Rouge", "Recul", "Avant", "Gris", "Fond", "Eclat", "Foule", "Menage", "Fond clair"):
+    for name in ("Saturation", "Rouge", "Recul", "Avant", "Gris", "Fond", "Eclat", "Foule", "Menage", "Fond clair", "Repos"):
         g.interface.new_socket(name, in_out="INPUT", socket_type="NodeSocketFloat")
     g.interface.new_socket("Sortie", in_out="OUTPUT", socket_type="NodeSocketColor")
     new, link = g.nodes.new, g.links.new
@@ -379,7 +434,7 @@ def _color_group():
     side = m("MAXIMUM", own[1], own[2])
     red = m("MULTIPLY", i["Rouge"], m("MULTIPLY", m("SUBTRACT", m("DIVIDE", own[0], m("ADD", side, .002)), 1.35), 1.6, True))
     red = m("MINIMUM", red, 1.0)
-    pure = [m("MULTIPLY", own[0], k) for k in rang.RED]
+    pure = [m("MULTIPLY", own[0], k) for k in cut(i["Pur"])]
     c = [m("MULTIPLY", lerp(a, b, red), t) for a, b, t in zip(grey, pure, tint)]
     lum = m("ADD", m("ADD", m("MULTIPLY", c[0], .2126), m("MULTIPLY", c[1], .7152)), m("MULTIPLY", c[2], .0722))
     dull = m("MULTIPLY", i["Recul"], i["Gris"])
@@ -387,7 +442,7 @@ def _color_group():
     up = m("MULTIPLY", lerp(1.0, i["Eclat"], i["Avant"]), i["Foule"])
     up = m("ADD", 1.0, m("DIVIDE", m("SUBTRACT", up, 1.0), m("ADD", 1.0, m("MULTIPLY", lum, i["Menage"]))))
     down = m("DIVIDE", lerp(1.0, i["Fond"], i["Recul"]), m("ADD", 1.0, m("MULTIPLY", m("MULTIPLY", lum, i["Recul"]), i["Fond clair"])))
-    gain = m("MULTIPLY", up, down)
+    gain = m("MULTIPLY", m("MULTIPLY", up, down), i["Repos"])
     out = new("ShaderNodeCombineColor")
     for k, v in enumerate(c):
         link(m("MULTIPLY", lerp(v, lum, dull), gain), out.inputs[k])
@@ -424,7 +479,7 @@ class Crowd:
             o.matrix_world, o.pass_index = at_world, index
             tier = self.tier.get(index, 0.0)
             # héros et boss ont une autre matière : la clarté de la foule ne les touche pas
-            o.color = (max(tier, 0), max(-tier, 0), self.lift if index > 2 else 0, 1 - SHARED["rangs"]["voile"]["force"] * (index in self.veiled))
+            o.color = (max(tier, 0), max(-tier, 0), self.lift if index > 2 else 0, 1 - self.veil.get(index, 0.0))
             bpy.context.scene.collection.objects.link(o)
             self.cast.objects.link(o)
             if kind in SHARED["sombres"]["types"]:
@@ -466,37 +521,65 @@ class Crowd:
         eye, look, _ = camera(hero, yaw)
         cfg, sight = SHARED["rangs"], ((-eye.y, eye.z, -eye.x), (-look.y, look.z, -look.x))
         near = lambda at: math.hypot(at[0] - hero[0], at[1] - hero[1]) < cfg["voile"]["pres_m"]
-        stand = [rang.Foe(index, (at[0], (RULES["fly_m"].get(kind, 0) + height * .5), at[1]), height, elite, index == 2, key.endswith("1"), near(at), cfg["voile"]["largeur"].get(kind, .56))
+        stand = [rang.Foe(index, (at[0], (RULES["fly_m"].get(kind, 0) + height * .5), at[1]), height, elite, index == 2, key.endswith("1"), False, cfg["voile"]["largeur"].get(kind, .56), near(at))
                  for key, path, clip, frame, height, at, face, index, *rest in plan if index > 1
                  for kind, elite in [(key.rstrip("01+"), "+" in key)]]
+        stand = [f._replace(wide=cfg["voile"]["largeur"].get(self.boss_id, .56)) if f.boss else f for f in stand]
+        self.stand = stand
         self.ranks = rang.still(stand, *sight, cfg)
-        # une image fixe : tous ceux qui cachent le boss ont eu le temps de s'effacer
-        self.veiled = set() if os.environ.get("BS_SANS_RANGS") else {f.mask for f in stand if rang.hides(f, stand, *sight, cfg) >= cfg["voile"]["part"]}
+        # une image fixe : tous ceux qui cachent le boss ont eu le temps de s'effacer ; un attaquant, moins, et son annonce reste entière
+        veil = cfg["voile"]
+        self.veil = {} if os.environ.get("BS_SANS_RANGS") else {f.mask: veil.get("force_attaque", 0) if f.ready or f.near else veil["force"] for f in stand if rang.hides(f, stand, *sight, cfg) >= veil["part"]}
+        self.veiled, self.pierced = {f.mask for f in stand if f.mask in self.veil and not (f.ready or f.near)}, {f.mask for f in stand if f.mask in self.veil and (f.ready or f.near)}
+        self.place = rang.window(stand, *sight) if self.veil else None
+        for name, v in zip("XYWH", self.place or (0, 0, 1e-4, 1e-4)):
+            _window_group().nodes["place " + name].outputs[0].default_value = v
         self.lift = 0 if os.environ.get("BS_SANS_RANGS") else rang.force(len(self.ranks), SHARED["rangs"])
-        self.tier = {} if os.environ.get("BS_SANS_RANGS") else self.ranks
+        # FBSCrowdRank::VeiledRank : celui qui s'efface en attendant devient sombre, pas un tas de fils clairs
+        self.tier = {} if os.environ.get("BS_SANS_RANGS") else {**self.ranks, **{i: 1.0 for i in self.veiled}}
         # le sol d'abord : pas de figurant debout sur un autre
         for z, p in [(ground(-p[5][1], -p[5][0]) + RULES["fly_m"].get(p[0].rstrip("01+"), 0), p) for p in plan]:
             self._put(z, *p)
         return hero, yaw
 
     def seen(self, shoot):
-        """Numéros de figurant par pixel, ceux qui s'effacent retirés, et part du boss que l'on voit : sans personne devant lui pour
-        référence, avant l'effacement, puis avec. shoot() : rend les numéros de la scène telle quelle."""
+        """Numéros de figurant par pixel, ceux qui s'effacent en attendant retirés, et part du boss que l'on voit : sans personne devant
+        lui pour référence, avant l'effacement, puis avec. Un attaquant devant le boss reste compté comme un corps plein : sa lecture ne
+        doit rien à sa transparence. shoot() : rend les numéros de la scène telle quelle."""
         def count(kept):
             for o in self.live:
                 o.hide_render = not kept(o.pass_index)
-            index = np.rint(shoot()).astype(int)
-            return index, int((index == 2).sum())
-        _, whole = count(lambda i: i < 3)
-        index, solid = count(lambda i: True)
-        open_, self.ghost = solid, np.isin(index, list(self.veiled))   # là où un corps effacé couvre encore l'image
+            return np.rint(shoot()).astype(int)
+        clear = [(o, tuple(o.color)) for o in self.live]
+        for o, own in clear:
+            o.color = own[:3] + (1.0,)   # sinon Blender compte le corps derrière
+        whole, solid = count(lambda i: i < 3) == 2, count(lambda i: True)
+        # ce que chaque point du corps de devant laisse passer : tout l'effacement sur le boss, rien à côté
+        self.cover, self.clear = solid, np.zeros(solid.shape)
+        at = np.isin(solid, list(self.veil))
+        if at.any():
+            w, h = (bpy.context.scene.render.resolution_x, bpy.context.scene.render.resolution_y)
+            row, col = np.divmod(np.nonzero(at.ravel())[0], w)
+            reach = math.tan(math.radians(FOV / 2)) * 2 / w
+            open_ = np.vectorize(rang.opening, excluded=(0, 3))(self.place, (col + .5 - w / 2) * reach, (h / 2 - row - .5) * reach, SHARED["rangs"]["voile"]["fondu"])
+            self.clear[at] = open_ * np.array([self.veil[i] for i in solid[at]])
+        self.ghost = np.isin(solid, list(self.veiled)) & (self.clear > .5 * SHARED["rangs"]["voile"]["force"])
+        index, part = solid, (solid == 2).astype(float)
         if self.veiled:
-            index, open_ = count(lambda i: i not in self.veiled)
+            behind = count(lambda i: i not in self.veiled)
+            index = np.where(self.ghost, behind, solid)
+            part = np.maximum(part, self.clear * (behind == 2))
+        if self.pierced:
+            part = np.maximum(part, self.clear * (count(lambda i: i not in self.pierced) == 2))
+        if self.veiled and self.pierced:   # à travers un corps de chaque sorte
+            part = np.maximum(part, self.clear * SHARED["rangs"]["voile"]["force_attaque"] * (count(lambda i: i not in self.veil) == 2))
         for o in self.live:
             o.hide_render = False
-        part = SHARED["rangs"]["voile"]["force"]
-        return index, {"avant": round(solid / max(whole, 1), 3), "vu": round(((1 - part) * solid + part * open_) / max(whole, 1), 3),
-                       "effaces": [self.who[i] for i in sorted(self.veiled)]}
+        for o, own in clear:
+            o.color = own
+        full = max(int(whole.sum()), 1)
+        return index, {"avant": round(int((solid == 2).sum()) / full, 3), "vu": round(float(part.sum()) / full, 3),
+                       "effaces": [self.who[i] for i in sorted(self.veiled)], "perces": [self.who[i] for i in sorted(self.pierced)]}
 
 
 def elite_scale(kind):
@@ -720,7 +803,7 @@ def tell(name, m):
         ready = [e for e in m["ennemis"] if e["rang"] <= -.99 and e["id"] != 2]
         text += ", attaquants x{} (reflets {:.1%}, deux fois {}/{}), paires boss {} Élites {} tous {}, regard {type} {rang} ({devant} contre {attend})".format(
             m.get("attaque", 0), float(np.mean([e.get("reflet", 0) for e in ready])) if ready else 0, sum(e["clair"] for e in ready), len(ready), *m["paires"].values(), **m["regard"])
-    return text + (", boss vu {vu:.0%} (sans effacement {avant:.0%}) {effaces}".format(**m["boss"]) if "boss" in m else "")
+    return text + (", boss vu {vu:.0%} (sans effacement {avant:.0%}) effacés {effaces} percés {perces}".format(**m["boss"]) if "boss" in m else "")
 
 
 def record(path, name, m):

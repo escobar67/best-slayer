@@ -68,17 +68,17 @@
 		}
 	},
 	"look": {
-		"_doc": "Lu par setup_materials.py seulement. Leurs cartes sont déjà ternes : moins de désaturation que les modèles d'origine, fer un peu plus clair. rouge_franc : part du rouge d'un tissu que la désaturation ne touche pas (le Faucheur doit rester rouge, pas rose ni chrome). default : un peu plus de couleur que Godot, sinon soixante corps du même fer gris font une seule masse. Volant : ailes en cuir tanné, son noir se perdait devant les murs. tint : fer froid pour le Faucheur et l'Arpenteur, laiton et os passés pour le Tank, le Tireur et le Glaneur, cuivre pour le Bourdon : deux types côte à côte gardent un bord, à la même clarté.",
+		"_doc": "Lu par setup_materials.py seulement. Leurs cartes sont déjà ternes : moins de désaturation que les modèles d'origine, fer un peu plus clair. rouge_franc : part du rouge d'un tissu que la désaturation ne touche pas (le Faucheur doit rester rouge, pas rose ni chrome). rouge_eteint : à l'inverse, part du rouge d'un tissu passée au brun (Tank, Glaneur, Bourdon), pour que le rouge n'annonce que le danger. repos : clarté d'un type tant qu'il attend dans une foule. default : un peu plus de couleur que Godot, sinon soixante corps du même fer gris font une seule masse. Volant : ailes en cuir tanné, son noir se perdait devant les murs. tint : fer froid pour le Faucheur et l'Arpenteur, fer bleuté pour le Tank, laiton verdi pour le Tireur, osier brun et toile pour le Glaneur, cuivre pour le Bourdon : deux types côte à côte gardent un bord, à la même clarté.",
 		"default": {"saturation": 0.7},
 		"types": {
-			"faucheur": {"saturation": 0.5, "rouge_franc": 1.0, "tint": "#C6D5EA", "brightness": 1.1},
+			"faucheur": {"saturation": 0.5, "rouge_franc": 1.0, "tint": "#C6D5EA", "brightness": 1.12},
 			"fissureur": {"saturation": 0.95, "brightness": 0.88},
-			"volant": {"saturation": 0.85, "tint": "#DCD4A4", "brightness": 1.36},
+			"volant": {"saturation": 0.85, "tint": "#DCD4A4", "brightness": 1.36, "repos": 0.95},
 			"arpenteur": {"saturation": 0.8, "tint": "#C2D6F2", "brightness": 0.93},
-			"bourdon": {"saturation": 0.85, "tint": "#F0DCC8", "brightness": 0.8},
-			"glaneur": {"saturation": 0.85, "tint": "#EADEC2", "brightness": 0.63},
-			"tank": {"saturation": 0.62, "tint": "#E8DECA", "brightness": 1.08},
-			"tireur": {"saturation": 0.72, "tint": "#E8DDC0", "brightness": 1.0},
+			"bourdon": {"saturation": 0.85, "tint": "#F0D2B4", "brightness": 0.86, "rouge_eteint": 0.8},
+			"glaneur": {"saturation": 0.85, "tint": "#DDBE94", "brightness": 0.82, "rouge_eteint": 0.85},
+			"tank": {"saturation": 0.62, "tint": "#BEC6D2", "brightness": 0.95, "rouge_eteint": 0.9},
+			"tireur": {"saturation": 0.72, "tint": "#D2CB9E", "brightness": 1.0},
 			"petard": {"saturation": 0.85, "tint": "#E6E6E8", "brightness": 1.04}
 		}
 	},

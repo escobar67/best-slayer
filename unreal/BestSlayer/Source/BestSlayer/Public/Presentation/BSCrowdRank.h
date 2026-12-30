@@ -10,7 +10,7 @@ struct BESTSLAYER_API FBSCrowdFoe
 	/** Milieu du corps (cm) et hauteur (cm). */
 	FVector At = FVector::ZeroVector;
 	float HeightCm = 180.f;
-	/** Largeur qu'il couvre à l'écran, en part de sa hauteur. */
+	/** Largeur qu'il couvre à l'écran, en part de sa hauteur (boss compris). */
 	float Wide = 0.56f;
 	/** Numéro du corps, le même toute sa vie : il décale un peu son rang. */
 	int32 Id = 0;
@@ -18,15 +18,26 @@ struct BESTSLAYER_API FBSCrowdFoe
 	bool bBoss = false;
 	/** Prépare un coup ou frappe. */
 	bool bReady = false;
-	/** Le joueur s'en occupe : frappé il y a peu, ou à portée de son arme. Il ne s'efface jamais. */
+	/** Le joueur vient de le frapper : il ne s'efface jamais. */
 	bool bFought = false;
+	/** À portée du joueur : il ne s'efface qu'en partie, comme celui qui attaque. */
+	bool bNear = false;
+};
+
+/** Place d'un boss à l'écran (tangentes du champ) : la fenêtre par où on le voit à travers un corps. */
+struct BESTSLAYER_API FBSCrowdWindow
+{
+	float X = 0.f, Y = 0.f, HalfWide = 0.f, HalfTall = 0.f;
+	bool IsSet() const { return HalfTall > 0.f; }
+	/** 1 sur le boss, 0 au-delà du bord fondu (Soft, en part de sa taille). Même calcul que setup_materials.py > DISSOLVE_MASK et rang.py. */
+	float OpenAt(float AtX, float AtY, float Soft) const;
 };
 
 /** Suivi d'un corps qui passe devant un boss : depuis combien de temps, et combien il s'efface. */
 struct BESTSLAYER_API FBSCrowdVeil
 {
 	float HidesS = 0.f;
-	/** 0 : corps plein ; au plus FBSCrowdRank::VeilMax. */
+	/** 0 : corps plein ; au plus FBSCrowdRank::VeilMax, ou VeilReady s'il attaque. */
 	float Shown = 0.f;
 };
 
@@ -59,6 +70,9 @@ struct BESTSLAYER_API FBSCrowdRank
 	float RiseS = 0.12f, FallS = 0.7f, HoldS = 0.5f;
 	/** Devant un boss : part du boss cachée, attente (s), effacement, temps de l'effacement et du retour (s). */
 	float VeilFrom = 0.3f, VeilWaitS = 0.8f, VeilMax = 0.6f, VeilS = 0.5f, VeilBackS = 0.12f;
+	/** Celui qui attaque, ou que le joueur a sous la main, laisse voir le boss à travers lui, sans attente et moins que les autres ;
+	 * liseré, lueurs et annonce restent entiers (setup_materials.py > RANG_KEEP). 0 : il reste plein. */
+	float VeilReady = 0.f;
 	/** Hauteur (cm) dès laquelle un ennemi ordinaire s'efface aussi ; distance (cm) au héros où personne ne s'efface ; temps (s)
 	 * pendant lequel un coup reçu garde le corps plein. */
 	float VeilTallCm = 1.0e6f, VeilNearCm = 0.f, VeilStruckS = 0.f;
@@ -70,6 +84,8 @@ struct BESTSLAYER_API FBSCrowdRank
 	static constexpr int32 RankSlot = 0;
 	static constexpr int32 VeilSlot = 1;
 	static constexpr int32 LiftSlot = 2;
+	/** Quatre à la suite : FBSCrowdWindow. */
+	static constexpr int32 WindowSlot = 3;
 
 	/** Faux, et tout éteint, sans bloc « rangs ». */
 	bool Load(const FBSFlatJson& Json);
@@ -87,10 +103,14 @@ struct BESTSLAYER_API FBSCrowdRank
 	void Aim(const TArray<FBSCrowdFoe>& Foes, const FVector& Eye, const FVector& Ahead, float Zoom, TArray<float>& OutRanks) const;
 	/** Rang affiché après Dt : vite vers la lumière, lentement vers l'ombre, jamais d'un coup. */
 	float Ease(float Now, float Wanted, float Dt) const;
-	/** Part d'un boss que ce corps cache à l'écran (0 s'il est derrière lui, trop petit, ou si le joueur le combat). */
-	float Hides(const FBSCrowdFoe& Body, const TArray<FBSCrowdFoe>& Foes, const FVector& Eye, const FVector& Ahead) const;
-	/** Avance l'effacement d'un corps qui cache un boss ; bNeeded : il prépare un coup ou le joueur le combat, il revient aussitôt. */
-	void StepVeil(FBSCrowdVeil& Veil, float Hidden, bool bNeeded, float Dt) const;
+	/** Part d'un boss que ce corps cache à l'écran (0 s'il est derrière lui, trop petit, si le joueur le frappe, ou s'il attaque sans
+	 * VeilReady). OutWindow : la place de ce boss, laissée telle quelle si rien n'est caché. */
+	float Hides(const FBSCrowdFoe& Body, const TArray<FBSCrowdFoe>& Foes, const FVector& Eye, const FVector& Ahead, FBSCrowdWindow* OutWindow = nullptr) const;
+	/** Avance l'effacement d'un corps qui cache un boss, donc Hidden. Il prépare un coup ou il est à portée : il revient aussitôt à
+	 * VeilReady ; le joueur le frappe : il redevient plein. */
+	void StepVeil(FBSCrowdVeil& Veil, float Hidden, const FBSCrowdFoe& Body, float Dt) const;
+	/** Rang montré d'un corps effacé qui attend : il s'assombrit à mesure, pour ne laisser devant le boss ni fils clairs ni reflets. */
+	float VeiledRank(float Wanted, const FBSCrowdVeil& Veil, bool bReady) const;
 
 private:
 	bool bOn = false;

@@ -8,10 +8,9 @@ import math
 from collections import namedtuple
 
 # mask : numéro ; at : milieu du corps (x, hauteur, z), m ; height : hauteur, m ; ready : prépare un coup ou frappe ;
-# fought : frappé il y a peu ou à portée du héros, il ne s'efface pas ;
+# fought : frappé il y a peu, il ne s'efface pas ; near : à portée du héros, il s'efface moins ;
 # wide : largeur couverte, en part de la hauteur
-Foe = namedtuple("Foe", "mask at height elite boss ready fought wide", defaults=(False, .56))
-HALF_WIDE = .28   # largeur d'un corps, en part de sa hauteur
+Foe = namedtuple("Foe", "mask at height elite boss ready fought wide near", defaults=(False, .56, False))
 # ROUGE_FRANC : vert et bleu d'un tissu rouge, en part de son rouge (linéaire)
 RED = (.8, .02, .014)
 
@@ -78,13 +77,27 @@ def still(foes, eye, look, cfg):
 def hides(body, foes, eye, look, cfg):
     """Part d'un boss que ce corps cache à l'écran ; 0 s'il ne doit pas s'effacer (FBSCrowdRank::Hides)."""
     veil = cfg["voile"]
-    if body.boss or body.ready or body.fought or not (body.elite or body.height >= veil["grand_m"]):
+    if body.boss or body.fought or (body.ready or body.near) and not veil.get("force_attaque", 0) or not (body.elite or body.height >= veil["grand_m"]):
         return 0.0
     mine, most = _seen(body, eye, look), 0.0
     common = lambda a, ha, b, hb: max(min(a + ha, b + hb) - max(a - ha, b - hb), 0.0)
     for f in foes:
         boss = _seen(f, eye, look) if f.boss else None
         if mine and boss and boss[2] > mine[2]:
-            wide = common(mine[0], mine[3] * body.wide, boss[0], boss[3] * 2 * HALF_WIDE)
-            most = max(most, wide * common(mine[1], mine[3], boss[1], boss[3]) / (boss[3] ** 2 * 8 * HALF_WIDE))
+            wide = common(mine[0], mine[3] * body.wide, boss[0], boss[3] * f.wide)
+            most = max(most, wide * common(mine[1], mine[3], boss[1], boss[3]) / (boss[3] ** 2 * 4 * f.wide))
     return min(most, 1.0)
+
+
+def window(foes, eye, look):
+    """Place du boss à l'écran : milieu, demi-largeur, demi-hauteur (tangentes) ; None s'il n'est pas devant la caméra."""
+    for f in foes:
+        boss = _seen(f, eye, look) if f.boss else None
+        if boss:
+            return boss[0], boss[1], boss[3] * f.wide, boss[3]
+    return None
+
+
+def opening(place, x, y, soft):
+    """FBSCrowdWindow::OpenAt : 1 sur le boss, 0 au-delà du bord fondu."""
+    return 1 - _smooth(1.0, 1.0 + soft, (((x - place[0]) / place[2]) ** 4 + ((y - place[1]) / place[3]) ** 4) ** .25)

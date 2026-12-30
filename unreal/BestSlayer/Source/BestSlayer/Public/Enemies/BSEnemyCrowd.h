@@ -48,6 +48,8 @@ private:
 		float Rank = 0.f, SentRank = 0.f, ReadyLeftS = 0.f, SentLift = 0.f;
 		FBSCrowdVeil Veil;
 		float SentVeil = 0.f;
+		/** Place du boss qu'il cache, envoyée à la matière. */
+		FBSCrowdWindow Window;
 		TBSLentSkins<TWeakObjectPtr<UMeshComponent>, TStrongObjectPtr<UMaterialInterface>> Worn;
 		/** Vie au dernier relevé (-1 : pas encore lue) et temps depuis le dernier coup reçu (s). */
 		float Health = -1.f, StruckAgoS = 1.0e6f;
@@ -67,6 +69,8 @@ private:
 	void ShowRanks(const FVector& Eye, const FVector& Ahead, float FovDeg, float DeltaTime);
 	/** Pose sur le corps et ses trophées la donnée par primitive que lit la matière. */
 	static void Send(ABSEnemyBase& Enemy, int32 Slot, float Value);
+	/** Suit à l'écran le boss qu'un corps effacé laisse voir : seul l'endroit qui le couvre s'ouvre. */
+	static void SendWindow(FMember& Member, ABSEnemyBase& Enemy, const FBSCrowdWindow& Now);
 	/** L'effacement a besoin d'une matière découpée : le corps la porte seulement pendant ce temps. */
 	static void WearVeil(FMember& Member, ABSEnemyBase& Enemy);
 	/** Rend au corps ses matières et les lâche : fin de l'effacement, mort, ou fin du niveau. */

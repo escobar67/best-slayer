@@ -149,9 +149,16 @@ float cut = lerp(-(EdgeWidth + CharWidth), 1.0, Progress);
 float edge = 1.0 - smoothstep(cut, cut + max(EdgeWidth, 0.0001), v);
 float charred = 1.0 - smoothstep(cut + EdgeWidth, cut + EdgeWidth + max(CharWidth, 0.0001), v);
 float on = step(0.0001, Progress);
-// Un Élite qui cache le boss s'efface en trame fine (FBSCrowdRank::StepVeil), que l'anticrénelage temporel fond
+// Un corps qui cache le boss s'efface en trame fine (VEIL), que l'anticrénelage temporel fond
 float grain = frac(52.9829189 * frac(dot(Parameters.SvPosition.xy + 5.588238 * View.StateFrameIndexMod8, float2(0.06711056, 0.00583715))));
 return float4(Progress >= 1.0 || grain < Veil ? 0.0 : step(cut, v), edge * on, charred * on, 1.0);
+"""
+# Le corps ne s'ouvre que là où il couvre le boss, bord fondu : ailes, tête et pieds restent pleins à côté (FBSCrowdWindow::OpenAt).
+# Pos : position relative à la caméra ; X, Y, W, H : place du boss à l'écran, en tangentes du champ.
+VEIL = r"""
+float3 q = float3(dot(Pos, View.ViewRight), dot(Pos, View.ViewUp), dot(Pos, View.ViewForward));
+float2 s = (q.xy / max(q.z, 1.0) - float2(X, Y)) / max(float2(W, H), 0.0001);
+return Veil * (1.0 - smoothstep(1.0, 1.0 + %(fondu).4f, sqrt(length(s * s))));
 """
 # Saturation de painted_look.gd > adjust_albedo (Image.adjust_bcs) : sur les valeurs sRGB de la texture, vers la moyenne
 # des trois canaux. Le nœud Desaturation d'Unreal travaille en linéaire vers la luminance : ennemis plus gris que dans
@@ -164,28 +171,33 @@ s = saturate(lerp(float3(m, m, m), s, Sat));
 return lerp(s / 12.92, pow((s + 0.055) / 1.055, 2.4), step(0.04045, s));
 """
 # Un tissu rouge garde son rouge quand la désaturation des ennemis grise le reste : le Faucheur à 0,38 devenait rose et chrome.
-# Sat : couleur désaturée ; Raw : texture d'origine ; Amount : enemies.json > look > rouge_franc (0 = aucun effet).
+# Sat : couleur désaturée ; Raw : texture d'origine ; Amount : enemies.json > look > rouge_franc (0 = aucun effet), ou rouge_eteint en
+# négatif : ce tissu passe au brun, pour que le rouge reste celui du danger et du Faucheur.
 ROUGE_FRANC = r"""
-float red = saturate((Raw.r / (max(Raw.g, Raw.b) + 0.002) - 1.35) * 1.6) * Amount;
-return lerp(Sat, Raw.r * float3(0.8, 0.02, 0.014), red);
+float red = saturate((Raw.r / (max(Raw.g, Raw.b) + 0.002) - 1.35) * 1.6);
+return lerp(Sat, Raw.r * (Amount < 0.0 ? float3(0.34, 0.2, 0.11) : float3(0.8, 0.02, 0.014)), red * abs(Amount));
 """
 # Rang de lumière d'un corps dans la foule (FBSCrowdRank ; contour_personnages.json > rangs > image). Rank > 0 : recul ;
 # Rank < 0 : il prépare un coup (-1), ou c'est un Élite. Les héros n'en reçoivent pas ; un boss s'éclaire par son réglage Brightness.
 # clair_menage, fond_clair : une matière déjà claire monte moins, et recule davantage ; ni crème devant, ni phare au fond.
+# Rest : enemies.json > look > repos, clarté propre à un type tant qu'il attend (les grandes ailes du Volant).
 # Lift : clarté donnée à toute la foule quand les rangs s'écartent, pour que le fond recule sans que le premier rang s'éteigne.
 RANG = r"""
 float back = saturate(Rank);
 float lum = dot(Base, float3(0.2126, 0.7152, 0.0722));
 float up = (1.0 + saturate(-Rank) * (%(attaque_gain).4f - 1.0)) * (1.0 + Lift * (%(foule_gain).4f - 1.0));
 up = 1.0 + (up - 1.0) / (1.0 + lum * %(clair_menage).4f);
-float down = (1.0 + back * (%(fond_gain).4f - 1.0)) / (1.0 + back * lum * %(fond_clair).4f);
+float down = (1.0 + back * (%(fond_gain).4f - 1.0)) / (1.0 + back * lum * %(fond_clair).4f) * lerp(1.0, Rest, saturate(3.0 * Rank));
 return lerp(Base, lum.xxx, back * %(fond_gris).4f) * (up * down);
 """
 RANG_MATTE = "return lerp(Rough, 1.0, saturate(Rank) * %(fond_mat).4f + saturate(-Rank) * %(attaque_mat).4f);"
 # Dans une foule, un corps de devant garde un bord de sa propre teinte ; celui du fond le perd : l'un se découpe sur l'autre.
 RANG_RIM = "return Rim * (1.0 + saturate(Rank) * (%(fond_lisere).4f - 1.0) + saturate(-Rank) * (%(attaque_lisere).4f - 1.0)) * (1.0 + Lift * (%(foule_lisere).4f - 1.0));"
-# Les lueurs du type montent avec le corps qui attaque : les fissures du Bourdon ne s'éteignent pas dans sa propre clarté
-RANG_GLOW = "return Glow * (1.0 + saturate(Rank) * (%(fond_lueur).4f - 1.0) + saturate(-Rank) * (%(attaque_lueur).4f - 1.0));"
+# Les lueurs du type montent avec le corps qui attaque ; dès qu'il attend dans la foule elles baissent : une lueur vive veut dire « il frappe »
+RANG_GLOW = "return Glow * (1.0 + saturate(3.0 * Rank) * (%(fond_lueur).4f - 1.0) + saturate(-Rank) * (%(attaque_lueur).4f - 1.0));"
+# Celui qui attaque devant un boss laisse voir à travers lui, mais pas son annonce : ce que la trame enlève à son liseré et à ses
+# lueurs, les pixels gardés le rendent
+RANG_KEEP = "return Light / (1.0 - min(Veil, 0.8) * saturate(-Rank));"
 RIM_FROM_ALBEDO = r"""
 float3 b = max(Base, 0.0);
 float peak = max(max(b.r, b.g), max(b.b, 0.0001));
@@ -211,13 +223,21 @@ def _custom(mat, title, code, inputs, output_type, x, y):
     return e
 
 
-def _dissolve(mat, base, emission):
+def _veil(mat):
+    """Part effacée de chaque point d'un corps devant un boss, et la position relative à la caméra qui a servi."""
+    with open(os.path.join(PROJECT, "Data", "contour_personnages.json"), encoding="utf-8") as f:
+        code = VEIL % json.load(f)["rangs"]["voile"]
+    pos = _expr(mat, unreal.MaterialExpressionWorldPosition, 0, 1900,
+                world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE)
+    pins = [("Veil", _per_body(mat, "CrowdVeil", 1, 0, 3150))] + [(pin, _per_body(mat, "CrowdWindow" + pin, 3 + i, 0, 3250 + 100 * i)) for i, pin in enumerate("XYWH")]
+    return _custom(mat, "Fenetre sur le boss", code, [("Pos", pos)] + pins, unreal.CustomMaterialOutputType.CMOT_FLOAT1, 250, 3150), pos
+
+
+def _dissolve(mat, base, emission, veil, pos):
     """Branche couleur, émission et découpe de la dissolution sur base et emission."""
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
     mat.set_editor_property("opacity_mask_clip_value", 0.5)
     # Les deux positions en espace relatif à la caméra : un nœud Custom ne reçoit pas les grandes coordonnées du monde
-    pos = _expr(mat, unreal.MaterialExpressionWorldPosition, 0, 1900,
-                world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE)
     origin = _expr(mat, unreal.MaterialExpressionTransformPosition, 200, 2050,
                    transform_source_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD,
                    transform_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_TRANSLATED_WORLD)
@@ -225,7 +245,7 @@ def _dissolve(mat, base, emission):
     dials = [("Noise", 1.6), ("Seed", 0.0), ("Height", 2.0), ("HeightBias", 0.75), ("EdgeWidth", 0.015), ("CharWidth", 0.14), ("Progress", 0.0)]
     inputs = [("Pos", pos), ("Origin", origin), ("Up", _vector(mat, "DissolveUp", unreal.LinearColor(0, 0, 1, 0), 0, 2250))]
     inputs += [(pin, _scalar(mat, "Dissolve" + pin, value, 0, 2450 + 100 * i)) for i, (pin, value) in enumerate(dials)]
-    inputs.append(("Veil", _per_body(mat, "CrowdVeil", 1, 0, 3150)))
+    inputs.append(("Veil", veil))
     state = _custom(mat, "Dissolution", DISSOLVE_MASK, inputs, unreal.CustomMaterialOutputType.CMOT_FLOAT4, 500, 1900)
     float3 = unreal.CustomMaterialOutputType.CMOT_FLOAT3
     color = _custom(mat, "Matiere brulee", DISSOLVE_COLOR, [
@@ -249,7 +269,7 @@ def _rank(mat, base, rough):
         look = json.load(f)["rangs"]["image"]
     rank = _per_body(mat, "CrowdRank", 0, -200, -700)
     lift = _per_body(mat, "CrowdLift", 2, -200, -800)
-    color = _custom(mat, "Rang de lumiere", RANG % look, [("Base", base), ("Rank", rank), ("Lift", lift)], unreal.CustomMaterialOutputType.CMOT_FLOAT3, 0, -500)
+    color = _custom(mat, "Rang de lumiere", RANG % look, [("Base", base), ("Rank", rank), ("Lift", lift), ("Rest", _scalar(mat, "Rest", 1.0, -200, -900))], unreal.CustomMaterialOutputType.CMOT_FLOAT3, 0, -500)
     matte = _custom(mat, "Matite du fond", RANG_MATTE % look, [("Rough", rough), ("Rank", rank)], unreal.CustomMaterialOutputType.CMOT_FLOAT1, 0, 100)
     return color, matte, rank, lift, RANG_GLOW % look, RANG_RIM % look
 
@@ -397,7 +417,10 @@ def build_master(name, two_sided, pieces=False, dissolve=False, near=True, plain
         offset = _vector(mat, "BuildOffset", unreal.LinearColor(0, 0, 0, 0), -500, 2200)
         MEL.connect_material_property(offset, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     elif dissolve:
-        _dissolve(mat, final_color, add)
+        veil, pos = _veil(mat)
+        add = _custom(mat, "Annonce entiere", RANG_KEEP, [("Light", add), ("Veil", veil), ("Rank", rank)],
+                      unreal.CustomMaterialOutputType.CMOT_FLOAT3, -100, 1150)
+        _dissolve(mat, final_color, add, veil, pos)
     else:
         MEL.connect_material_property(add, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
 
@@ -512,14 +535,19 @@ def _load(name):
         return json.load(f)
 
 
-def _enemies():
-    """enemies.json, complété par les réglages d'Unreal : les ennemis du bestiaire n'existent que là."""
+def _tuned(name):
+    """Un fichier du jeu, complété par les réglages d'Unreal (Data/reglages)."""
     def lay(base, over):
         for k, v in over.items():
             base[k] = lay(base.get(k) or {}, v) if isinstance(v, dict) else v
         return base
-    with open(os.path.join(PROJECT, "Data", "reglages", "enemies.json"), encoding="utf-8") as f:
-        return lay(_load("enemies.json"), json.load(f))
+    with open(os.path.join(PROJECT, "Data", "reglages", name), encoding="utf-8") as f:
+        return lay(_load(name), json.load(f))
+
+
+def _enemies():
+    """Les ennemis du bestiaire n'existent que dans les réglages d'Unreal."""
+    return _tuned("enemies.json")
 
 
 def _color(hex_str, default=(1, 1, 1), brightness=1.0):
@@ -549,12 +577,12 @@ def _hero_look(hero_id):
 
 
 def _boss_look(boss_id):
-    bosses = _load("bosses.json")
+    bosses = _tuned("bosses.json")
     cfg = (bosses.get(boss_id) or bosses.get("bosses", {}).get(boss_id, {})).get("model", {})
     # model > materials s'applique matériau par matériau (material_look.surface_scalars, comme painted_look.gd) : la
     # surface « contremaitre_peint » ne vise pas le robot Tripo, qui garde ses cartes (contrôle AAA R19, aspect plastique).
     return {"saturation": cfg.get("saturation", 1.0), "tint": cfg.get("tint"), "brightness": cfg.get("brightness", 1.0),
-            "glow": cfg.get("glow", 1.0), "rim": 0.0, "rim_color": None,
+            "glow": cfg.get("glow", 1.0), "rim": 0.0, "rim_color": None, "own_rim": cfg.get("lisere"),
             "roughness_scale": cfg.get("roughness_scale", 1.0), "specular": cfg.get("specular", material_look.PBR_SPECULAR),
             "materials": cfg.get("materials", {}) or {}}
 
@@ -603,7 +631,7 @@ def _look_from_data(model_id, ref):
         for src in (block.get("default", {}), block.get("types", {}).get(model_id, {})):
             look.update({k: v for k, v in src.items() if not k.startswith("_")})
     return {"saturation": look.get("saturation", 1.0), "tint": look.get("tint"), "brightness": look.get("brightness", 1.0),
-            "red_keep": look.get("rouge_franc", 0.0), "glow": 1.0, "rim": _rim(look), "rim_color": None,
+            "red_keep": look.get("rouge_franc", 0.0) - look.get("rouge_eteint", 0.0), "rest": look.get("repos", 1.0), "glow": 1.0, "rim": _rim(look), "rim_color": None,
             "materials": (enemies.get("materials", {}) or {}).get(model_id) or {}}
 
 
@@ -622,6 +650,7 @@ def readable(model_id, look):
     else:
         block = None
     if block:
+        block = dict(block, **(look.get("own_rim") or {}))   # reglages/bosses.json > model > lisere : une couleur propre à ce boss
         look.update({"rim": block["rim"], "rim_power": block["power"], "rim_color": block["color"],
                      "rim_albedo": block.get("albedo", 0.0)})
     return look
@@ -729,6 +758,8 @@ def make_instance(model_id, slot_name, source, master, look, folder, glb, textur
     }
     if look.get("red_keep"):
         scalars["RedKeep"] = look["red_keep"]
+    if look.get("rest", 1.0) != 1.0:
+        scalars["Rest"] = look["rest"]
     scalars.update({k: v for k, v in pbr.items() if k != "baked"})
     for k, v in scalars.items():
         MEL.set_material_instance_scalar_parameter_value(mi, k, float(v))
