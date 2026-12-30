@@ -1292,6 +1292,24 @@ uint32 BSMenuHubLayout::Stamp(const TArray<FBSMenuHubFace>& Faces)
 	return Hash;
 }
 
+FBSMenuHubTotals BSMenuHubLayout::Totals(const TArray<FBSMenuHubFace>& Faces)
+{
+	FBSMenuHubTotals Out;
+	int32 Turn = 0;
+	for (const FBSMenuHubFace& F : Faces)
+	{
+		const int32 Weight = 1 + (Turn++ % 7); // deux faces échangées ne se compensent pas
+		Out.Mats += Weight * static_cast<int32>(F.Mat);
+		for (const FVector& P : {F.A, F.B, F.C, F.D})
+		{
+			Out.X += static_cast<double>(P.X) * Weight;
+			Out.Y += static_cast<double>(P.Y) * Weight;
+			Out.Z += static_cast<double>(P.Z) * Weight;
+		}
+	}
+	return Out;
+}
+
 void BSMenuHubLayout::BuildDummy(TArray<FBSMenuHubFace>& Body, TArray<FBSMenuHubFace>& Target)
 {
 	using namespace BSMenuHubLayoutDetail;

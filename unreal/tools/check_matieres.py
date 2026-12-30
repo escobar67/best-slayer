@@ -42,8 +42,9 @@ BOSSES = ("contremaitre", "grand_recycleur", "mere_crachat", "astrarique")
 # Plafonds d'un maître : (instructions SPIR-V de calcul, lectures écrites). La première version coûtait 616 calculs à tout le monde.
 # Lectures faites par pixel : 4 cartes, + masque, bruit, pièces et 2 planches (complet) ou masque, bruit et 1 planche (simple).
 COMPLET, SIMPLE, LOIN, BASSE = (410, 13), (310, 9), (120, 5), (66, 4)
-FONTE = 260           # calculs de la dissolution elle-même et de l'effacement d'un Élite
-RANG = 38             # rang de lumière dans la foule et rouge franc : ce qui remplace des lumières et des dessins de plus, pour les seuls ennemis
+FONTE = 278           # (260 avant que le faux moteur sache lire la vue) calculs de la dissolution elle-même et de l'effacement d'un Élite
+RANG = 53             # (38 avant le 30/12 : les couleurs par type en demandent 10 à 15 de plus, relevé corrigé)
+# rang de lumière dans la foule et rouge franc : ce qui remplace des lumières et des dessins de plus, pour les seuls ennemis
 TEINTE_MIN = 0.70     # part d'un emplacement qui garde sa couleur d'origine (écart Lab a, b sous 10)
 TEINTE_CRISTAL = 0.97  # un cristal n'a ni rouille ni poudre : sa couleur ne bouge pas
 ECART_MAX = 5.0       # écart de la couleur moyenne d'un emplacement (Lab a, b)
@@ -105,8 +106,9 @@ def check_script(data, space, engine):
     engine.types_simple = lambda **k: type("Cout", (), k)
     near = lambda mat: any(e.props.get("description") == "Matiere couleur" for e in mat.nodes)
     for label, broken, wants_near, errors, warnings in (("maître accepté", lambda m: False, True, 0, 0), ("maître refusé", near, False, 1, 0),
-                                                        ("coût jamais donné", lambda m: True, True, 0, 1)):
-        engine.cost, report = cost(broken), {"masters": [], "errors": [], "warnings": []}
+                                                        ("coût jamais donné", lambda m: True, True, 0, 1), ("maître refusé même simple", lambda m: True, False, 1, 0)):
+        known = [{"cout": {"instructions": 700}}] if label == "maître refusé même simple" else []
+        engine.cost, report = cost(broken), {"masters": known, "errors": [], "warnings": []}
         got = space["checked_master"](report, "essai", False)
         check(near(got) == wants_near and len(report["errors"]) == errors and len(report["warnings"]) == warnings
               and all("compilation non vérifiée" in w for w in report["warnings"]), "script : {}, matière de près {}".format(label, "gardée" if wants_near else "retirée et signalée"))
@@ -121,6 +123,10 @@ def check_master(data):
     for name, mat in made.items():
         loose = [e.props.get("description") for e in mat.nodes if e.cls == "Custom" and any(p.props["input_name"] not in e.links for p in e.props["inputs"])]
         check(not loose, "{} : nœuds HLSL entièrement branchés {}".format(name, loose or ""))
+        # Un shader de lancer de rayons n'a ni Sample ni ddx : un seul suffit pour que le maître ne compile plus (corps blancs, 30/12)
+        raster = [e.props.get("description") for e in mat.nodes if e.cls == "Custom"
+                  and re.search(r"\.Sample(Bias|Cmp)?\s*\(|\bdd[xy](_fine|_coarse)?\s*\(|\bfwidth\s*\(|\bclip\s*\(", re.sub(r"//[^\n]*", "", e.props["code"]))]
+        check(not raster, "{} : aucun nœud HLSL réservé au pixel shader {}".format(name, raster or ""))
         wrong = [e.cls for e in mat.nodes for src, _ in e.links.values() if src.cls.startswith("PreSkinned") and e.cls != "VertexInterpolator"]
         check(not wrong, "{} : position et normale d'avant l'animation portées par un VertexInterpolator {}".format(name, wrong or ""))
         for prop in ("MP_BASE_COLOR", "MP_ROUGHNESS", "MP_METALLIC", "MP_NORMAL", "MP_EMISSIVE_COLOR", "MP_SPECULAR"):

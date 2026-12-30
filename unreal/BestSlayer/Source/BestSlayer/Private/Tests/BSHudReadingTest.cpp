@@ -16,6 +16,7 @@
 #if defined(BS_CLOUD_TESTS)
 #include "BSRunHudFixture.h"
 #else
+#include "Data/BSDataTuning.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #endif
 
@@ -91,6 +92,7 @@ namespace BSHudReadingTestUtil
 		for (const auto& E : BSRunHudFixture::Hud) { if (E.Text) { Out.AddText(E.Key, E.Text); } else { Out.AddNumber(E.Key, E.Number); } }
 		for (const char* Name : BSRunHudFixture::Cues) { Cues.Add(FString(Name)); }
 #else
+		const BSDataTuning::FScopedOn On;
 		TArray<FString> Errors;
 		BSFlatJsonLoader::LoadDataFile(TEXT("hud.json"), Out, Errors);
 #endif

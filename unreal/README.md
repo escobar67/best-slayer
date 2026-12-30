@@ -180,5 +180,6 @@ Commandes : ZQSD/WASD, souris, clic gauche (attaque), espace (saut), Maj gauche 
 Entrée / Start relance en fin de partie. Réglages : `BestSlayer/Data/presentation.json` (modèles, corps de collision
 des scènes Godot, clips, caméra). Partie de contrôle sans joueur (captures + mesure des images) :
 `UnrealEditor.exe <uproject> "/Game/BestSlayer/Maps/L_Fonderie?game=/Script/BestSlayer.BSGameMode" -game -NoLiveCoding -BSAutoPlay -BSAutoPlayKeepAlive -BSSeed=7`
-→ `BestSlayer/Saved/PlayReport/` (`play_report.json` + captures).
+→ `BestSlayer/Saved/PlayReport/` (`play_report.json` + captures). Partie entière : `BSMatchGameMode`, et pour filmer la mort
+d'un boss sans jouer toutes les vagues, `-BSBoss=contremaitre -BSFinalWave=1 -BSAutoPlayPower=4` (avec `-BSAutoPlay` seulement).
 

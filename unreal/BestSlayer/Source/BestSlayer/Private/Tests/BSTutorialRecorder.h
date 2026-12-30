@@ -4,6 +4,7 @@
 // pour les aperçus (BS_MENU_DUMP, menu_previews.py) et relève les défauts. Même enregistreur que BSMenusTest.cpp.
 
 #include "BSLangueProbe.h"
+#include "BSTestPaint.h"
 #include "UI/Menus/BSMenuCatalog.h"
 #include "UI/Menus/BSMenuPage.h"
 
@@ -62,7 +63,7 @@ namespace BSTutorialTestUtil
 			}
 			return Sum * Style.Px / 1000.f;
 #else
-			return static_cast<float>(Text.Len()) * Style.Px * 0.45f;
+			return BSTestPaint::TextWidth(Text, Style);
 #endif
 		}
 		virtual FBSMenuPoint ImageSize(const FString& Path) const override

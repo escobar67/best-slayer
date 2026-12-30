@@ -112,9 +112,11 @@ namespace BSMenuHubParts
 {{
 	inline constexpr int32 Faces = {};
 	inline constexpr uint32 Stamp = {}u;
+	inline constexpr int32 Mats = {};
+	inline constexpr double SumX = {}, SumY = {}, SumZ = {};
 	inline constexpr const TCHAR* Names[] = {{{}}};
 }}
-'''.format(stamp[0], stamp[1], ", ".join('TEXT("{}")'.format(n) for n in names)))
+'''.format(*stamp, ", ".join('TEXT("{}")'.format(n) for n in names)))
     text = open(MODELS, encoding="utf-8").read()
     data = json.loads(text)
     entry = next((m for m in data["models"] if m["id"] == "hub_decor"), None)

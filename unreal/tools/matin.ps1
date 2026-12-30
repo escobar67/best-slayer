@@ -340,13 +340,16 @@ if ($Retour) {
     # Réglages du joueur (aucun dpcvars) : ce passage doit montrer le jeu tel qu'il s'ouvre. Chaque boss une fois au moins ; Radôme, Cour de nuit et Cour de jour compris.
     $Matchs = @(@("severe", "contremaitre", "fonderie"), @("demain_9", "crapaud", "fonderie"), @("breche", "grand_recycleur", "radome"), @("fantassin", "astrarique", "radome"), @("fantassin", "crapaud", "fonderie"), @("severe", "contremaitre", "cour"), @("demain_9", "crapaud", "cour_jour"))
     $bilan = @()
-    foreach ($m in $Matchs) {
+    # Quatre boss tout de suite (vague 1, héros plus fort) : leur combat, leur mort et la chute du corps tiennent dans la limite
+    $Directs = @(@("severe", "contremaitre", "fonderie"), @("demain_9", "crapaud", "fonderie"), @("breche", "grand_recycleur", "radome"), @("fantassin", "astrarique", "cour"))
+    foreach ($m in @($Directs | ForEach-Object { , ($_ + "direct") }) + $Matchs) {
         if ((Left) -lt 120) { break }
-        $nom = "match-$($m[0])-$($m[1])-$($m[2])"
+        $nom = "match-$($m[0])-$($m[1])-$($m[2])$(if ($m[3]) { '-direct' })"
+        $aide = if ($m[3]) { "-BSFinalWave=1 -BSAutoPlayPower=4" } else { "" }
         $PlayDir = Join-Path $Saved "PlayReport"
         Remove-Item -Recurse -Force $PlayDir -ErrorAction SilentlyContinue
         $PlayLog = Join-Path $Saved "$nom.log"
-        $done = Run-Limited $Editor "`"$Project`" `"/Game/BestSlayer/Maps/L_Fonderie?game=/Script/BestSlayer.BSMatchGameMode`" -game -windowed -ResX=1920 -ResY=1080 -NoLiveCoding -BSHero=$($m[0]) -BSBoss=$($m[1]) -BSMap=$($m[2]) -BSMode=tranche -BSSeed=12 -BSAutoPlay -BSAutoPlayKeepAlive -BSAutoPlayTimeout=300 `"-abslog=$PlayLog`"" 360
+        $done = Run-Limited $Editor "`"$Project`" `"/Game/BestSlayer/Maps/L_Fonderie?game=/Script/BestSlayer.BSMatchGameMode`" -game -windowed -ResX=1920 -ResY=1080 -NoLiveCoding -BSHero=$($m[0]) -BSBoss=$($m[1]) -BSMap=$($m[2]) -BSMode=tranche -BSSeed=12 -BSAutoPlay -BSAutoPlayKeepAlive $aide -BSAutoPlayTimeout=420 `"-abslog=$PlayLog`"" 480
         $To = Join-Path $Out $nom
         New-Item -ItemType Directory -Force -Path $To | Out-Null
         Get-ChildItem $PlayDir -Recurse -Include *.png, *.json -ErrorAction SilentlyContinue | Copy-Item -Destination $To

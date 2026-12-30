@@ -136,6 +136,8 @@ namespace
 		int32 BossLeft = -1;
 		/** Mutateur Double Boss ; les ordres reçus, jumeaux compris. */
 		int32 BossCount = 1;
+		/** Vague du boss final imposée (-BSFinalWave=), 0 : celle du mode. */
+		int32 FinalWave = 0;
 		TArray<FBSMatchBossOrder> Orders;
 		bool bInteract = true;
 		int32 Players = 1;
@@ -167,7 +169,9 @@ namespace
 		bool Begin(const FBSMatchChoice& Choice)
 		{
 			TArray<FString> Errors;
-			const bool bOk = Economy.Setup(Choice.Seed, Choice.Mode, Players) && Run.Begin(MatchRunFiles(), Choice, Economy, Errors);
+			FBSMatchFiles Files = MatchRunFiles();
+			if (FinalWave > 0) { Files.ArenaWaves.SetNumber(FString(TEXT("modes.")) + Choice.Mode + TEXT(".final_wave"), static_cast<float>(FinalWave)); }
+			const bool bOk = Economy.Setup(Choice.Seed, Choice.Mode, Players) && Run.Begin(Files, Choice, Economy, Errors);
 			Run.SetBossRules(BossCount, 0.6f);
 			return bOk;
 		}
@@ -437,6 +441,16 @@ BS_TEST(FBSMatchRunFinalBoss, "BestSlayer.MatchRun.BossChoisi")
 	S.Begin(Choice);
 	S.Play();
 	BS_TRUE("boss choisi au lancement", S.Bosses.Num() == 1 && S.Bosses[0] == TEXT("mere_crachat"));
+
+	// Partie de contrôle qui filme une mort de boss : il vient dès la première vague finie, avec tous ses points de vie
+	FMatchRunSim D;
+	D.bInteract = false;
+	D.FinalWave = 1;
+	BS_TRUE("le boss tout de suite", D.Begin(Choice));
+	D.Play();
+	BS_TRUE("une vague, son boss, la victoire", D.Waves == 1 && D.Bosses.Num() == 1 && D.Bosses[0] == TEXT("mere_crachat")
+		&& D.Run.GetState().GetOutcome() == EBSMatchOutcome::Victory);
+	BS_TRUE("la même santé qu'en partie", D.BossHealth.Num() == 1 && S.BossHealth.Num() == 1 && FMath::Abs(D.BossHealth[0] - S.BossHealth[0]) < 1.f);
 
 	// Boss final introuvable : défaite nommée ; à mi-parcours : la partie continue
 	FMatchRunSim M;

@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-30, soir (Claude, même fil, PR 582) : **premier passage sur le PC, puis corrections.** Compile, se lance, aucun plantage en jeu, mais corps blancs.
+  Cause : `Carte.Sample` dans la matière des pièces, interdit en lancer de rayons, le maître entier ne compilait plus (`matiere_noeuds.py`, garde ajoutée dans `check_matieres.py`).
+  Aussi : clips absents recherchés sur le disque à chaque apparition (`BSModelPresenter::Clip`), test de musique qui plantait et coupait toute la série, tests qui
+  mesuraient les textes à 0,45 cadratin (`BSTestPaint.h` lit les vraies polices), réglages rendus aux tests qui les vérifient (`BSDataTuning::FScopedOn`), empreinte du
+  parvis comparée par sommes. Neuf : `BS_COMME_PC=1 bash run.sh menus interface` joue ici les tests comme le PC ; `-BSFinalWave=1 -BSAutoPlayPower=4` filme la mort
+  d'un boss tout de suite (4 parties `-direct` dans `matin.ps1 -Retour`) ; une partie de contrôle mise en pause par le clavier repart seule. **Attend le PC** : même passage.
 - 2026-12-30 (Claude, fil « Rendre Unreal aussi complet que Godot ») : **version jouable, corrections de l'audit et derniers manques réunis** sur
   `claude/project-thread-nyxdc1` (PR 580 + PR 567 + ce fil). Chaîne du Contremaître avec ses propres maillons (`BSChainSim`, `BSBossChain`) ; vraie chute du
   Contremaître, de la Mère-Crachat et du Recycleur (`BSBodyFall`), fracas au vrai point de choc ; décor qui perd ses couleurs au fil de la partie (`BSArenaFade`,

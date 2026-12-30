@@ -5,6 +5,7 @@
 
 #include "CoreMinimal.h"
 #include "UI/Menus/BSMenuCanvas.h"
+#include "../../Tests/BSTestPaint.h"
 
 #if defined(BS_CLOUD_TESTS)
 #include "BSForgeFixture.h"
@@ -58,7 +59,7 @@ namespace BSForgeTestUtil
 			}
 			return Sum * Style.Px / 1000.f;
 #else
-			return static_cast<float>(Text.Len()) * Style.Px * 0.45f;
+			return BSTestPaint::TextWidth(Text, Style);
 #endif
 		}
 		virtual FBSMenuPoint ImageSize(const FString& Path) const override

@@ -558,7 +558,8 @@ namespace BSMusicTestKit
 		FBSMusicMoment Now = Moment;
 		int32 Beats = 0;
 		FBSMusicModel::TempoOf(M, Mix.AppliedTheme(), Now.BeatS, Beats);
-		Now.ToBeatS = FBSMusicModel::SecondsToNextBar(Mix.Theme(Mix.Find(Mix.AppliedTheme())).PositionS, Now.BeatS, 1);
+		const int32 Playing = Mix.Find(Mix.AppliedTheme()); // -1 pendant un silence
+		Now.ToBeatS = FBSMusicModel::SecondsToNextBar(Playing >= 0 ? Mix.Theme(Playing).PositionS : 0.f, Now.BeatS, 1);
 		Now.BeatS = 60.f / Now.BeatS;
 		const FBSMusicScene Scene = Scenes.Tick(M, Now, 1.f / 60.f);
 		const float Down = Scene.bBreak || Moment.bPaused ? M.Score.Break[1] : 1.f;

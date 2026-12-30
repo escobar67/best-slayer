@@ -7,6 +7,7 @@
 #ifdef BS_CLOUD_TESTS
 #include "BSFoyerFixture.h"
 #else
+#include "Data/BSDataTuning.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #endif
 
@@ -37,6 +38,7 @@ namespace BSHearthTestData
 			if (E.Text) { Out.AddText(E.Key, E.Text); } else { Out.AddNumber(E.Key, E.Number); }
 		}
 #else
+		const BSDataTuning::FScopedOn On;
 		TArray<FString> Errors;
 		BSFlatJsonLoader::LoadDataFile(File, Out, Errors);
 #endif

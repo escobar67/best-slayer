@@ -22,6 +22,7 @@
 #include "Hero/Control/BSHeroDress.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "Misc/PackageName.h"
 #include "Presentation/BSBladePresenter.h"
 #include "Presentation/BSCharacterRimActor.h"
 #include "Presentation/BSClipAnimInstance.h"
@@ -192,7 +193,11 @@ UAnimSequence* UBSModelPresenter::Clip(const FString& Name)
 		return nullptr;
 	}
 	const FString* Alias = Model->ClipAlias.Find(Name);
-	UAnimSequence* Sequence = LoadObject<UAnimSequence>(nullptr, *Model->ClipObjectPath(Alias ? *Alias : Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	const FString Path = Model->ClipObjectPath(Alias ? *Alias : Name);
+	// Les règles demandent des clips que beaucoup de modèles n'ont pas : les chercher au disque fige l'image à chaque apparition
+	const UObject* const InMemory = FindObject<UAnimSequence>(nullptr, *Path);
+	UAnimSequence* Sequence = InMemory || FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(Path))
+		? LoadObject<UAnimSequence>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet) : nullptr;
 	if (!Sequence)
 	{
 		MissingClips.Add(Name);

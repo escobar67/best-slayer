@@ -62,6 +62,8 @@ public:
 
 	/** Le pilote de contrôle tient le héros et la caméra : les commandes du joueur ne les touchent plus. */
 	void SetPiloted(bool bOn) { bPiloted = bOn; }
+	/** Referme la pause de la partie, comme Échap. */
+	void ClosePause() { if (bHalted) { SetHalted(false); } }
 	bool IsPiloted() const { return bPiloted; }
 
 	/** Relance la partie (console). */

@@ -39,10 +39,11 @@ float bruit = Bruit.SampleGrad(BruitSampler, M.BsBruitUV(Q, Macro.x).xy, M.BsBru
 return float4(bruit, M.BsDessus(normalize(Nr), bruit), pres, max(pres, Pieces));
 """)
 
-# Carte des pièces : pente (repère tangent) en xy, clair ou foncé en z, état en w ; tout à zéro sans carte
+# Carte des pièces : pente (repère tangent) en xy, clair ou foncé en z, état en w ; tout à zéro sans carte.
+# SampleGrad partout : Sample n'existe pas dans un shader de lancer de rayons, et le maître entier cesse de compiler (corps blancs)
 PIECES = """
 [branch] if (Force <= 0.0) { return float4(0.0, 0.0, 0.0, 0.0); }
-return (Carte.Sample(CarteSampler, UV) * 2.0 - 1.00392) * Force;
+return (Carte.SampleGrad(CarteSampler, UV, UVx, UVy) * 2.0 - 1.00392) * Force;
 """
 
 # Pente (repère du modèle) en xyz, ton de la planche en w
@@ -176,7 +177,8 @@ def brancher(o, mat, couleur, rugosite, metal, normale, complet=True):
         piece = []
         if plein:
             uv = o.expr(mat, unreal.MaterialExpressionTextureCoordinate, -2500, 1400)
-            piece = [("Piece", o.custom(mat, "Matiere pieces", PIECES, [("Carte", o.objet_texture(mat, "Pieces", -2500, 800)), ("UV", uv), ("Force", force)],
+            piece = [("Piece", o.custom(mat, "Matiere pieces", PIECES, [("Carte", o.objet_texture(mat, "Pieces", -2500, 800)), ("UV", uv), ("UVx", derivee("DDX", uv, 1400)),
+                                        ("UVy", derivee("DDY", uv, 1480)), ("Force", force)],
                                         f4, -1900, y - 200))]
         etat = o.custom(mat, "Matiere usure", USURE if plein else USURE_SIMPLE, commun + [("Courbe", courbe), ("Bruits", bruits)]
                         + (piece + [("Coule", v["CouleReglage"]), ("Poudres", v["PoudreForce"])] if plein else []) + choix("Use"), f4, -1300, y)

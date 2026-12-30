@@ -68,6 +68,10 @@ private:
 	float EndAt = -1.f;
 	float TimeoutS = 900.f;
 	bool bKeepAlive = false;
+	/** Dégâts du héros multipliés (-BSAutoPlayPower=) : voir la mort d'un boss sans attendre dix vagues. */
+	float Power = 1.f;
+	/** Temps passé en pause sans écran de cartes : quelqu'un a touché le clavier, la partie repart seule. */
+	float IdlePause = 0.f;
 	bool bReady = false;
 	bool bHelped = false;
 	bool bReported = false;

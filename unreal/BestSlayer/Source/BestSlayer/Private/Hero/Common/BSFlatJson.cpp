@@ -8,6 +8,20 @@ void FBSFlatJson::AddNumber(const FString& Key, float Value)
 	E.bIsNumber = true;
 }
 
+void FBSFlatJson::SetNumber(const FString& Key, float Value)
+{
+	for (FEntry& E : Entries)
+	{
+		if (E.Key == Key)
+		{
+			E.Number = Value;
+			E.bIsNumber = true;
+			return;
+		}
+	}
+	AddNumber(Key, Value);
+}
+
 void FBSFlatJson::AddText(const FString& Key, const FString& Value)
 {
 	FEntry& E = Entries.AddDefaulted_GetRef();

@@ -13,6 +13,7 @@
 #ifdef BS_CLOUD_TESTS
 #include "BSNetJsonFixture.h"
 #else
+#include "Data/BSDataTuning.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Misc/Paths.h"
 #endif
@@ -36,6 +37,11 @@ namespace BSNetTestKit
 #else
 		TArray<FString> Errors;
 		if (FString(File) == TEXT("coop.json")) { return BSFlatJsonLoader::LoadFile(FPaths::Combine(FPaths::ProjectDir(), TEXT("Data/coop.json")), Out, Errors); }
+		if (FString(File) == TEXT("mutators.json")) // le banc d'épreuve est un réglage propre à Unreal
+		{
+			const BSDataTuning::FScopedOn Tuned;
+			return BSFlatJsonLoader::LoadDataFile(File, Out, Errors);
+		}
 		return BSFlatJsonLoader::LoadDataFile(File, Out, Errors);
 #endif
 	}

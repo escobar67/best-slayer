@@ -78,6 +78,7 @@ void ABSMatchPilot::BeginPlay()
 	Super::BeginPlay();
 	bKeepAlive = FParse::Param(FCommandLine::Get(), TEXT("BSAutoPlayKeepAlive"));
 	FParse::Value(FCommandLine::Get(), TEXT("BSAutoPlayTimeout="), TimeoutS);
+	FParse::Value(FCommandLine::Get(), TEXT("BSAutoPlayPower="), Power);
 	if (UBSMatchFeed* Feed = UBSMatchFeed::Of(this))
 	{
 		Feed->OnPhase.AddUObject(this, &ABSMatchPilot::HandlePhase);
@@ -122,7 +123,9 @@ void ABSMatchPilot::HandlePhase(EBSMatchPhase Phase, int32 Wave)
 	MomentClock = 0.f;
 	const auto Mark = [this](float AtS)
 	{
-		const FString Seconds = FString(AtS < 10.f ? TEXT("_0") : TEXT("_")) + FString::FromInt(FMath::RoundToInt(AtS)) + TEXT("s");
+		const FString Seconds = FMath::IsNearlyEqual(AtS, FMath::RoundToFloat(AtS))
+			? FString(AtS < 10.f ? TEXT("_0") : TEXT("_")) + FString::FromInt(FMath::RoundToInt(AtS)) + TEXT("s")
+			: FString::Printf(TEXT("_%04dms"), FMath::RoundToInt(AtS * 1000.f));
 		ShootLater(Moment + Seconds, AtS);
 	};
 	switch (Phase)
@@ -132,10 +135,9 @@ void ABSMatchPilot::HandlePhase(EBSMatchPhase Phase, int32 Wave)
 	case EBSMatchPhase::Boss: Mark(3.f); Mark(12.f); Mark(30.f); Mark(60.f); break;
 	case EBSMatchPhase::Victory:
 	case EBSMatchPhase::Defeat:
-		// Le dernier coup au ralenti, puis le bilan
-		Mark(1.f);
-		Mark(4.f);
-		EndAt = Clock + 6.f;
+		// Le dernier coup au ralenti, la chute du corps, puis le bilan
+		for (const float AtS : {0.4f, 1.f, 1.8f, 3.f, 4.f, 6.f}) { Mark(AtS); }
+		EndAt = Clock + 8.f;
 		break;
 	default: break;
 	}
@@ -365,6 +367,7 @@ void ABSMatchPilot::Drive(float Dt, ABSMatchDirector& D)
 		bReady = true;
 		PC->SetPiloted(true);
 		Brain.Configure(R->HeroId.ToString());
+		if (Power > 1.f) { R->AddModifier(TEXT("damage_mult"), EBSStatLayer::Mult, Power, MatchPilotHelp); }
 	}
 	KeepAlive(*R);
 
@@ -455,6 +458,13 @@ void ABSMatchPilot::Tick(float DeltaSeconds)
 	{
 		Drive(FMath::Min(DeltaSeconds, 0.1f), *D);
 	}
+	IdlePause = bRunning && !bOffer && !D->IsOver() && GetWorld()->IsPaused() ? IdlePause + Real : 0.f;
+	if (IdlePause > 2.f)
+	{
+		UE_LOG(LogBestSlayer, Warning, TEXT("Partie de contrôle : pause ouverte par une touche du clavier, refermée"));
+		IdlePause = 0.f;
+		if (ABSMatchPlayerController* PC = Controller()) { PC->ClosePause(); }
+	}
 	FlushShots();
 
 	if (D && !D->GetFailure().IsEmpty()) { WriteReport(FString(TEXT("partie non lancée : ")) + D->GetFailure()); }
@@ -473,6 +483,7 @@ void ABSMatchPilot::WriteReport(const FString& Outcome)
 	Root->SetNumberField(TEXT("duree_s"), Clock);
 	Root->SetNumberField(TEXT("remises_en_vie_aide_capture"), Revives);
 	Root->SetBoolField(TEXT("aide_degats_recus_divises_par_4"), bHelped);
+	Root->SetNumberField(TEXT("aide_degats_infliges"), Power);
 	Root->SetNumberField(TEXT("coups_au_boss_pendant_sa_charge"), HitsDuringCharge);
 	Root->SetNumberField(TEXT("images_a_portee_pendant_sa_charge"), ChargeFramesInReach);
 

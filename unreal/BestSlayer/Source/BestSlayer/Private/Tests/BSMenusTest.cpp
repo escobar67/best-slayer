@@ -27,11 +27,13 @@
 #include "UI/Menus/BSMenuTravel.h"
 
 #include "BSLangueProbe.h"
+#include "BSTestPaint.h"
 #if defined(BS_CLOUD_TESTS)
 #include "BSMenuFixture.h"
 #include <cstdio>
 #include <cstdlib>
 #else
+#include "Data/BSDataTuning.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "UI/Menus/BSMenuDataLoader.h"
@@ -68,7 +70,7 @@ namespace BSMenusTestUtil
 		virtual float Width() const override { return ScreenW; }
 		virtual float TextWidth(const FString& Text, const FBSMenuTextStyle& Style) const override
 		{
-#if defined(BS_CLOUD_TESTS)
+#if defined(BS_CLOUD_TESTS) && !defined(BS_COMME_PC)
 			const auto& Table = BSMenuFixture::Advances(static_cast<int>(Style.Font));
 			float Sum = 0.f;
 			const char* P = *Text;
@@ -86,7 +88,7 @@ namespace BSMenusTestUtil
 			}
 			return Sum * Style.Px / 1000.f;
 #else
-			return static_cast<float>(Text.Len()) * Style.Px * 0.45f;
+			return BSTestPaint::TextWidth(Text, Style);
 #endif
 		}
 		virtual FBSMenuPoint ImageSize(const FString& Path) const override
@@ -95,7 +97,7 @@ namespace BSMenusTestUtil
 			const auto It = BSMenuFixture::Images().find(*Path);
 			return It != BSMenuFixture::Images().end() ? FBSMenuPoint{static_cast<float>(It->second.W), static_cast<float>(It->second.H)} : FBSMenuPoint{};
 #else
-			return FBSMenuPoint{384.f, 384.f};
+			return BSTestPaint::ImageSize(Path);
 #endif
 		}
 		bool HasText(const FString& Part) const
@@ -233,7 +235,10 @@ namespace BSMenusTestUtil
 		F.Po = FString(BSMenuFixture::Po());
 		auto Fill = [](FBSFlatJson& Out, const std::string& Name)
 		{
-			const auto It = BSMenuFixture::Files().find(Name);
+			auto It = BSMenuFixture::Files().find(Name);
+#ifdef BS_COMME_PC
+			if (const auto Tuned = BSMenuFixture::Files().find("pc/" + Name); Tuned != BSMenuFixture::Files().end()) { It = Tuned; }
+#endif
 			if (It == BSMenuFixture::Files().end())
 			{
 				return;
@@ -276,6 +281,7 @@ namespace BSMenusTestUtil
 			F.Heroes.Add(J);
 		}
 #else
+		const BSDataTuning::FScopedOn On; // comme le jeu : cartes et mutateurs du Foyer viennent des réglages
 		TArray<FString> LoadErrors;
 		BSMenuDataLoader::LoadFiles(F, LoadErrors);
 #endif
@@ -981,7 +987,7 @@ BS_TEST(FBSMenusPassageTest, "BestSlayer.Menus.Passage")
 	{
 		const int32 No = BSMenuLoading::QuickTip(Full().Texts, Tuning.TipCount, Roll);
 #if defined(BS_CLOUD_TESTS)
-		std::printf("  astuce %d : %d signes\n", No, Full().Texts.Get(FString(TEXT("loading.tip.")) + FString::FromInt(No)).Len());
+		std::printf("  astuce %d : %d signes\n", No, BSMenuLoading::TipLine(Full().Texts, TEXT("tip"), No).Len());
 #endif
 		if (!Quick.Contains(No)) { Quick.Add(No); }
 	}
@@ -3265,7 +3271,8 @@ static void SaveHubScene(const FBSMenuHubDecor& D, const char* Name = "hub_scene
 		std::fprintf(F, "t %d %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f\n", static_cast<int>(T.Sheet), T.Foot.X, T.Foot.Y, T.Foot.Z, static_cast<double>(T.High), static_cast<double>(T.Wide),
 			static_cast<double>(T.Frame), static_cast<double>(T.Energy), static_cast<double>(T.Alpha), T.Tint.X, T.Tint.Y, T.Tint.Z);
 	}
-	std::fprintf(F, "stamp %d %u\n", D.Faces.Num(), BSMenuHubLayout::Stamp(D.Faces));
+	const FBSMenuHubTotals All = BSMenuHubLayout::Totals(D.Faces);
+	std::fprintf(F, "stamp %d %u %d %.3f %.3f %.3f\n", D.Faces.Num(), BSMenuHubLayout::Stamp(D.Faces), All.Mats, All.X, All.Y, All.Z);
 	for (const FBSMenuHubLight& L : D.Lights)
 	{
 		std::fprintf(F, "l %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %d\n", L.At.X, L.At.Y, L.At.Z, static_cast<double>(L.R), static_cast<double>(L.G),
@@ -3294,7 +3301,14 @@ BS_TEST(FBSMenusHubLayoutTest, "BestSlayer.Menus.Parvis")
 #endif
 	BS_TRUE("décor construit", D.Faces.Num() > 2000);
 	BS_EQ("hub_decor.glb à jour (sinon : unreal/tools/hub_decor.py)", D.Faces.Num(), BSMenuHubParts::Faces);
+	// L'empreinte exacte ne vaut que pour le compilateur qui l'a écrite : un arrondi du dernier bit la change. Les sommes, elles, tiennent partout.
+#ifdef BS_CLOUD_TESTS
 	BS_TRUE("hub_decor.glb : même empreinte", BSMenuHubLayout::Stamp(D.Faces) == BSMenuHubParts::Stamp);
+#endif
+	const FBSMenuHubTotals All = BSMenuHubLayout::Totals(D.Faces);
+	BS_EQ("hub_decor.glb : mêmes matières", All.Mats, BSMenuHubParts::Mats);
+	BS_TRUE("hub_decor.glb : mêmes sommets", FMath::Abs(All.X - BSMenuHubParts::SumX) < 0.5 && FMath::Abs(All.Y - BSMenuHubParts::SumY) < 0.5
+		&& FMath::Abs(All.Z - BSMenuHubParts::SumZ) < 0.5);
 	int32 Shadows = 0;
 	for (const FBSMenuHubLight& L : D.Lights) { Shadows += L.bShadow ? 1 : 0; }
 	BS_EQ("trois lampes portent des ombres", Shadows, 3);

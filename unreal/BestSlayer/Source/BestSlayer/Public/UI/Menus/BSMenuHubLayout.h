@@ -110,6 +110,15 @@ struct FBSMenuHubDecor
 	float PortalRadius = 0.f;
 };
 
+/** Sommes pondérées du décor : BSMenuHubLayout::Totals. */
+struct FBSMenuHubTotals
+{
+	int32 Mats = 0;
+	double X = 0.0;
+	double Y = 0.0;
+	double Z = 0.0;
+};
+
 namespace BSMenuHubLayout
 {
 	/** Demi-aire de jeu (m). */
@@ -151,6 +160,8 @@ namespace BSMenuHubLayout
 	inline constexpr const TCHAR* DummyModel = TEXT("hub_mannequin");
 	/** Empreinte des faces du décor, au millimètre : dit si le maillage importé (hub_decor.glb) est à jour. */
 	BESTSLAYER_API uint32 Stamp(const TArray<FBSMenuHubFace>& Faces);
+	/** Sommes pondérées des matières et des sommets (m) : comparables d'un compilateur à l'autre, à la différence de Stamp. */
+	BESTSLAYER_API FBSMenuHubTotals Totals(const TArray<FBSMenuHubFace>& Faces);
 	/** Mannequin d'entraînement, pied à l'origine, face au sud (+z) ; la cible est à part pour l'éclat au coup. */
 	BESTSLAYER_API void BuildDummy(TArray<FBSMenuHubFace>& Body, TArray<FBSMenuHubFace>& Target);
 }

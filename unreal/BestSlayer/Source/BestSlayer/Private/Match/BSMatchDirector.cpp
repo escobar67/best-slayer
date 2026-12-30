@@ -43,6 +43,8 @@
 #include "Match/BSMatchGameMode.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Match/BSMatchMarker.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Match/BSMatchPlay.h"
 #include "Presentation/BSBossStage.h"
@@ -204,6 +206,12 @@ bool ABSMatchDirector::TryStart()
 		&& BSFlatJsonLoader::LoadDataFile(TEXT("enemies.json"), Files.Enemies, Errors)
 		&& BSFlatJsonLoader::LoadDataFile(TEXT("events.json"), Files.Events, Errors)
 		&& BSFlatJsonLoader::LoadDataFile(TEXT("bosses.json"), Files.Bosses, Errors);
+	int32 FinalWave = 0;
+	if (FParse::Param(FCommandLine::Get(), TEXT("BSAutoPlay")) && FParse::Value(FCommandLine::Get(), TEXT("BSFinalWave="), FinalWave) && FinalWave > 0)
+	{
+		// Partie de contrôle seulement : le boss arrive tout de suite, pour filmer son combat et sa mort
+		Files.ArenaWaves.SetNumber(FString(TEXT("modes.")) + Mode + TEXT(".final_wave"), static_cast<float>(FinalWave));
+	}
 	FBSMatchChoice Choice;
 	Choice.Mode = Mode;
 	Choice.Map = Map;

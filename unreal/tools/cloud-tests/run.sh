@@ -4,6 +4,7 @@
 # Les tests qui ont besoin du moteur (lecture des JSON par Unreal, composants, acteurs) ne tournent que sur le PC
 # (build-and-test.ps1). Les fichiers compilés viennent de modules/*.txt (voir modules/README.md).
 # Usage : bash unreal/tools/cloud-tests/run.sh [module...]
+# BS_COMME_PC=1 : menus et interface mesurés comme les tests du PC (polices lues par BSTestPaint.h, tous les réglages d'Unreal).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 src="$here/../../BestSlayer/Source/BestSlayer"
@@ -60,7 +61,7 @@ export BS_OBJS="$objs" BS_SHIM="$here/shim"
 compile_one() {
 	local name; name="$(echo "${1#"$BS_SRC"/}" | tr '/' '_')"
 	local opt=""; [ -n "${BS_FAST:-}" ] && grep -qxF "${1#"$BS_SRC"/}" "$BS_FAST" && opt=-O2
-	g++ -std=c++20 $opt -Wall -Wextra -Wshadow -Werror -Wno-unused-parameter -DBS_CLOUD_TESTS \
+	g++ -std=c++20 $opt -Wall -Wextra -Wshadow -Werror -Wno-unused-parameter -DBS_CLOUD_TESTS ${BS_COMME_PC:+-DBS_COMME_PC} \
 		-I"$BS_SHIM" -I"$BS_SRC/Public" -I"$BS_SRC/Private/Tests" -I"$BS_OUT" -c "$1" -o "$BS_OBJS/$name.o"
 }
 export -f compile_one

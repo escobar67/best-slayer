@@ -425,10 +425,12 @@ def build_master(name, two_sided, pieces=False, dissolve=False, near=True, plain
         MEL.connect_material_property(add, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
 
     # Usage enregistré avec l'asset : en jeu, le moteur ne l'ajoute pas et montrerait le matériau par défaut.
-    try:
-        MEL.set_material_usage(mat, unreal.MaterialUsage.MATUSAGE_SKELETAL_MESH)
-    except Exception as error:  # noqa: BLE001
-        unreal.log_warning("Best Slayer : usage « maillage à squelette » non posé ({})".format(error))
+    # Nanite : l'import l'allume sur les accessoires fixes et les pièces de boss, qui portent les mêmes maîtres.
+    for usage in ("MATUSAGE_SKELETAL_MESH", "MATUSAGE_NANITE"):
+        try:
+            MEL.set_material_usage(mat, getattr(unreal.MaterialUsage, usage))
+        except Exception as error:  # noqa: BLE001
+            unreal.log_warning("Best Slayer : usage {} non posé ({})".format(usage, error))
     MEL.recompile_material(mat)
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
     return mat
@@ -446,7 +448,8 @@ def _statistics(mat):
 
 
 def checked_master(report, name, *args, **options):
-    """Maître avec la matière de près ; s'il ne compile pas, le même sans elle, et une erreur au rapport : jamais un corps gris."""
+    """Maître avec la matière de près ; s'il ne compile pas, le même sans elle, et une erreur au rapport : jamais un corps gris.
+    Un maître déjà chiffré prouve que l'éditeur donne ce relevé : un zéro après lui est un refus, pas un doute."""
     mat = build_master(name, *args, **options)
     cost = _statistics(mat)
     if cost and cost["instructions"] == 0:
@@ -456,10 +459,13 @@ def checked_master(report, name, *args, **options):
         if plain and plain["instructions"] > 0:
             report["errors"].append("{} : ne compile pas avec la matière de près, refait sans elle".format(name))
             cost = plain
+        elif any(master["cout"] for master in report["masters"]):
+            report["errors"].append("{} : ne compile pas, les corps qui le portent sortiraient blancs ; lire l'erreur de shader au journal".format(name))
+            cost = None
         else:
             mat = build_master(name, *args, **options)
             cost = None
-    if not cost:
+    if not cost and not any(name + " :" in line for line in report["errors"]):
         report["warnings"].append("{} : compilation non vérifiée, l'éditeur ne donne aucun coût ; ouvrir le matériau et lire sa barre d'erreurs".format(name))
         unreal.log_warning("Best Slayer : " + report["warnings"][-1])
     report["masters"].append({"path": mat.get_path_name(), "cout": cost, "compilation": "vérifiée" if cost else "non vérifiée"})
@@ -779,8 +785,9 @@ def make_instance(model_id, slot_name, source, master, look, folder, glb, textur
 
 def main():
     report = {"masters": [], "models": [], "warnings": [], "errors": []}
-    masters = {False: checked_master(report, MASTER, False), True: checked_master(report, MASTER_TWO_SIDED, True)}
+    # Les allégés d'abord : leur coût dit si l'éditeur donne ce relevé, donc comment lire un zéro des suivants
     plain_masters = {False: checked_master(report, MASTER_PLAIN, False, plain=True), True: checked_master(report, MASTER_PLAIN_TWO_SIDED, True, plain=True)}
+    masters = {False: checked_master(report, MASTER, False), True: checked_master(report, MASTER_TWO_SIDED, True)}
     plain_models = {k for k, v in matiere_regles.charger()["modeles"].items() if v.get("niveau") == "simple"}
     pieces_master = checked_master(report, MASTER_BUILD, True, pieces=True)
     config = json.load(open(os.path.join(TOOLS, "models.json"), encoding="utf-8"))

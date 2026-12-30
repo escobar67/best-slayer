@@ -6,6 +6,7 @@
 #if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
 
 #include "UI/BSCardArt.h"
+#include "BSTestPaint.h"
 #include "UI/BSComfort.h"
 #include "UI/Menus/BSKeyGlyph.h"
 #include "Enemies/BSBestiaryLines.h"
@@ -35,6 +36,7 @@
 #include <cstdio>
 #include <cstdlib>
 #else
+#include "Data/BSDataTuning.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "UI/Menus/BSMenuDataLoader.h"
 #endif
@@ -65,7 +67,7 @@ namespace BSRunHudTestUtil
 		virtual float Width() const override { return ScreenW; }
 		virtual float TextWidth(const FString& Text, const FBSMenuTextStyle& Style) const override
 		{
-#if defined(BS_CLOUD_TESTS)
+#if defined(BS_CLOUD_TESTS) && !defined(BS_COMME_PC)
 			const auto& Table = BSMenuFixture::Advances(static_cast<int>(Style.Font));
 			float Sum = 0.f;
 			const char* P = *Text;
@@ -83,7 +85,7 @@ namespace BSRunHudTestUtil
 			}
 			return Sum * Style.Px / 1000.f;
 #else
-			return static_cast<float>(Text.Len()) * Style.Px * 0.45f;
+			return BSTestPaint::TextWidth(Text, Style);
 #endif
 		}
 		virtual FBSMenuPoint ImageSize(const FString& Path) const override
@@ -92,7 +94,7 @@ namespace BSRunHudTestUtil
 			const auto It = BSMenuFixture::Images().find(*Path);
 			return It != BSMenuFixture::Images().end() ? FBSMenuPoint{static_cast<float>(It->second.W), static_cast<float>(It->second.H)} : FBSMenuPoint{};
 #else
-			return FBSMenuPoint{384.f, 384.f};
+			return BSTestPaint::ImageSize(Path);
 #endif
 		}
 		bool HasText(const FString& Part) const
@@ -302,7 +304,9 @@ namespace BSRunHudTestUtil
 		}
 		return Out;
 #else
-		return Json(File);
+		// « reglages/ » nomme la version réglée au cloud ; ici le lecteur du jeu la pose lui-même
+		const BSDataTuning::FScopedOn On;
+		return Json(File + (FString(File).StartsWith(TEXT("reglages/")) ? 9 : 0));
 #endif
 	}
 
@@ -312,6 +316,7 @@ namespace BSRunHudTestUtil
 #if defined(BS_CLOUD_TESTS)
 		for (const auto& E : BSRunHudFixture::CardArtUnreal) { Out.AddText(E.Key, E.Text); }
 #else
+		const BSDataTuning::FScopedOn On;
 		TArray<FString> LoadErrors;
 		BSFlatJsonLoader::LoadDataFile(TEXT("../ui/cards/card_art.json"), Out, LoadErrors);
 #endif

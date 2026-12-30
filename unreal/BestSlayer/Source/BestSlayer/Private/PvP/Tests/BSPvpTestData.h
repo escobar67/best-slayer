@@ -76,18 +76,21 @@ namespace BSPvpTestData
 
 #else
 
+#include "Data/BSDataTuning.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Misc/Paths.h"
 #include "PvP/BSPvpJsonNumbers.h"
 
 namespace BSPvpTestData
 {
-	inline const IBSPvpNumbers& File(const TCHAR* Name)
+	/** bTuned : avec Data/reglages, même sous -BSSansReglages ; sinon comme le reste de la passe. */
+	inline const IBSPvpNumbers& File(const TCHAR* Name, bool bTuned = false)
 	{
-		static TMap<FString, TSharedPtr<FBSPvpJsonNumbers>> Cache;
-		TSharedPtr<FBSPvpJsonNumbers>& Slot = Cache.FindOrAdd(Name);
+		static TMap<FString, TSharedPtr<FBSPvpJsonNumbers>> Cache[2];
+		TSharedPtr<FBSPvpJsonNumbers>& Slot = Cache[bTuned ? 1 : 0].FindOrAdd(Name);
 		if (!Slot.IsValid())
 		{
+			const TUniquePtr<BSDataTuning::FScopedOn> On = bTuned ? MakeUnique<BSDataTuning::FScopedOn>() : nullptr;
 			TArray<FString> Errors;
 			Slot = MakeShared<FBSPvpJsonNumbers>(FBSPvpJsonNumbers::FromFile(UBSGameDataSubsystem::ResolveDataDirectory() / Name, Errors));
 		}
@@ -107,11 +110,11 @@ namespace BSPvpTestData
 	inline const IBSPvpNumbers& Progression() { return File(TEXT("progression.json")); }
 	inline const IBSPvpNumbers& Items() { return File(TEXT("pvp_items.json")); }
 	inline const IBSPvpNumbers& Hero(const char* Id) { return File(*(FString(TEXT("heroes/")) + UTF8_TO_TCHAR(Id) + TEXT(".json"))); }
-	/** Avec Data/reglages, sauf sous -BSSansReglages. */
-	inline const IBSPvpNumbers& TunedHero(const char* Id) { return Hero(Id); }
-	inline const IBSPvpNumbers& TunedPvp() { return Pvp(); }
-	inline const IBSPvpNumbers& TunedItems() { return Items(); }
-	inline const IBSPvpNumbers& TunedHud() { return Hud(); }
+	/** Tels que le jeu Unreal les lit, Data/reglages compris. */
+	inline const IBSPvpNumbers& TunedHero(const char* Id) { return File(*(FString(TEXT("heroes/")) + UTF8_TO_TCHAR(Id) + TEXT(".json")), true); }
+	inline const IBSPvpNumbers& TunedPvp() { return File(TEXT("pvp.json"), true); }
+	inline const IBSPvpNumbers& TunedItems() { return File(TEXT("pvp_items.json"), true); }
+	inline const IBSPvpNumbers& TunedHud() { return File(TEXT("hud.json"), true); }
 }
 
 #endif

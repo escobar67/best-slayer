@@ -8,6 +8,15 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 
+namespace BSDataTuningDetail
+{
+	int32 ForcedOn = 0;
+}
+
+BSDataTuning::FScopedOn::FScopedOn() { ++BSDataTuningDetail::ForcedOn; }
+
+BSDataTuning::FScopedOn::~FScopedOn() { --BSDataTuningDetail::ForcedOn; }
+
 FString BSDataTuning::Directory()
 {
 	return BSGamePaths::Project(TEXT("Data/reglages"));
@@ -15,7 +24,7 @@ FString BSDataTuning::Directory()
 
 FString BSDataTuning::FileFor(const FString& DataPath)
 {
-	if (FParse::Param(FCommandLine::Get(), TEXT("BSSansReglages")))
+	if (BSDataTuningDetail::ForcedOn == 0 && FParse::Param(FCommandLine::Get(), TEXT("BSSansReglages")))
 	{
 		return FString();
 	}

@@ -13,7 +13,7 @@ class FJsonObject;
  *  - un objet posé sur une liste d'objets à « id » retouche chacun par son id : `"items": {"aimant_rouille": {"name": …}}`.
  *    Un id inconnu s'ajoute à la fin, `null` le retire.
  * Un comportement nouveau reste éteint tant que sa clé manque : sans réglages, le jeu est celui de Godot (tests comparés).
- * `-BSSansReglages` les coupe pour comparer en jeu.
+ * `-BSSansReglages` les coupe pour comparer en jeu ; FScopedOn les rend à un test qui les vérifie.
  */
 namespace BSDataTuning
 {
@@ -23,4 +23,13 @@ namespace BSDataTuning
 	BESTSLAYER_API FString FileFor(const FString& DataPath);
 	/** Pose Tuning sur Base (règles ci-dessus). */
 	BESTSLAYER_API void Merge(FJsonObject& Base, const FJsonObject& Tuning);
+
+	/** Tant qu'il vit, les réglages s'appliquent même sous `-BSSansReglages` (fil du jeu, tests seulement). */
+	struct BESTSLAYER_API FScopedOn
+	{
+		FScopedOn();
+		~FScopedOn();
+		FScopedOn(const FScopedOn&) = delete;
+		FScopedOn& operator=(const FScopedOn&) = delete;
+	};
 }
