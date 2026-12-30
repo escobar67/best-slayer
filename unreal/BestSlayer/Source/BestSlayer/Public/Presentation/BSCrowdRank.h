@@ -37,7 +37,7 @@ struct BESTSLAYER_API FBSCrowdWindow
 struct BESTSLAYER_API FBSCrowdVeil
 {
 	float HidesS = 0.f;
-	/** 0 : corps plein ; au plus FBSCrowdRank::VeilMax, ou VeilReady s'il attaque. */
+	/** 0 : corps plein ; au plus FBSCrowdRank::VeilMax, VeilNear sous la main du joueur, ou VeilReady s'il attaque. */
 	float Shown = 0.f;
 };
 
@@ -73,9 +73,11 @@ struct BESTSLAYER_API FBSCrowdRank
 	/** Plusieurs petits corps cachent le boss autant qu'un grand : quand leurs parts font VeilCrowd ensemble, chacun s'efface dès
 	 * VeilSmall, quelle que soit sa taille. 0 : jamais. */
 	float VeilSmall = 0.f, VeilCrowd = 0.3f;
-	/** Celui qui attaque, ou que le joueur a sous la main, laisse voir le boss à travers lui, sans attente et moins que les autres ;
-	 * liseré, lueurs et annonce restent entiers (setup_materials.py > RANG_KEEP). 0 : il reste plein. */
+	/** Celui qui attaque laisse voir le boss à travers lui, sans attente et moins que les autres : il ne doit passer ni pour mort ni
+	 * pour intouchable. Liseré, lueurs et annonce restent entiers (setup_materials.py > RANG_KEEP). 0 : il reste plein. */
 	float VeilReady = 0.f;
+	/** Celui qui attend sous la main du joueur : entre les deux (VeilReady sans la clé). */
+	float VeilNear = 0.f;
 	/** Hauteur (cm) dès laquelle un ennemi ordinaire s'efface aussi ; distance (cm) au héros où personne ne s'efface ; temps (s)
 	 * pendant lequel un coup reçu garde le corps plein. */
 	float VeilTallCm = 1.0e6f, VeilNearCm = 0.f, VeilStruckS = 0.f;

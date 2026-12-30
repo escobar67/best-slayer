@@ -279,7 +279,7 @@ BS_TEST(FBSCrowdVeilTest, "BestSlayer.Crowd.Elites.NeCachentPasLeBoss")
 	BS_NEAR("même s'il attaque", HiddenBy(334.f, true, true), 0.f, 0.f);
 	BS_TRUE("celui qui attaque devant le boss, ou qui est sous la main du joueur, laisse voir le boss lui aussi", HiddenBy(334.f, true, false) > Rank.VeilFrom && HiddenBy(334.f, false, false, true) > Rank.VeilFrom);
 	FBSCrowdRank Plain = Rank;
-	Plain.VeilReady = 0.f;
+	Plain.VeilReady = Plain.VeilNear = 0.f;
 	Foes[1].bReady = true;
 	Foes[1].At = FVector(150.0, 0.0, 190.0);
 	BS_NEAR("sans la clé force_attaque, il reste plein", Plain.Hides(Foes[1], Foes, CT::Eye, CT::Ahead), 0.f, 0.f);
@@ -309,6 +309,12 @@ BS_TEST(FBSCrowdVeilTest, "BestSlayer.Crowd.Elites.NeCachentPasLeBoss")
 	BS_NEAR("dès qu'il prépare un coup, il revient à moins d'effacement en un huitième de seconde", Run(0.14f, Hidden, true), Rank.VeilReady, 1.0e-4f);
 	BS_NEAR("et il garde tout l'éclat d'un attaquant", Rank.VeiledRank(-1.f, Veil, true), -1.f, 0.f);
 	BS_TRUE("un attaquant s'efface toujours moins que celui qui attend", Rank.VeilReady > 0.f && Rank.VeilReady <= Rank.VeilMax - 0.05f);
+	BS_TRUE("à l'attaque, il garde plus de la moitié de son corps", Rank.VeilReady < 0.5f);
+	Body.bNear = true;
+	BS_NEAR("sous la main du joueur, celui qui attend s'ouvre un peu plus que l'attaquant", Run(1.5f, Hidden, false), Rank.VeilNear, 1.0e-4f);
+	BS_TRUE("et moins que le fond de foule", Rank.VeilNear > Rank.VeilReady && Rank.VeilNear < Rank.VeilMax);
+	Body.bNear = false;
+	Run(0.5f, Hidden, true);
 	BS_NEAR("dès que le joueur le frappe, il redevient plein en un huitième de seconde", Run(0.14f, Hidden, true, true), 0.f, 0.f);
 	BS_NEAR("devant le boss, une attaque le découvre sans attendre", Run(Rank.VeilS + 0.02f, Hidden, true), Rank.VeilReady, 1.0e-4f);
 	BS_NEAR("s'il s'écarte, il redevient plein", Run(Rank.VeilS + 0.02f, 0.f, false), 0.f, 0.f);

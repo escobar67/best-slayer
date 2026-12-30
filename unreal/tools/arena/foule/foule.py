@@ -529,7 +529,7 @@ class Crowd:
         self.ranks = rang.still(stand, *sight, cfg)
         # une image fixe : tous ceux qui cachent le boss ont eu le temps de s'effacer ; un attaquant, moins, et son annonce reste entière
         veil, total = cfg["voile"], rang.covered(stand, *sight, cfg)
-        self.veil = {} if os.environ.get("BS_SANS_RANGS") else {f.mask: veil.get("force_attaque", 0) if f.ready or f.near else veil["force"] for f in stand if rang.hides(f, stand, *sight, cfg, total) >= veil["part"]}
+        self.veil = {} if os.environ.get("BS_SANS_RANGS") else {f.mask: rang.strength(f, veil) for f in stand if rang.hides(f, stand, *sight, cfg, total) >= veil["part"]}
         self.veiled, self.pierced = {f.mask for f in stand if f.mask in self.veil and not (f.ready or f.near)}, {f.mask for f in stand if f.mask in self.veil and (f.ready or f.near)}
         self.place = rang.window(stand, *sight) if self.veil else None
         for name, v in zip("XYWH", self.place or (0, 0, 1e-4, 1e-4)):

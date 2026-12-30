@@ -93,10 +93,16 @@ def covered(foes, eye, look, cfg):
     return sum(covers(f, foes, eye, look) for f in foes) if cfg["voile"].get("part_petite", 0) else 0.0
 
 
+def strength(body, veil):
+    """Combien ce corps s'efface au plus (FBSCrowdRank::StepVeil)."""
+    ready = veil.get("force_attaque", 0)
+    return ready if body.ready else veil.get("force_pres", ready) if body.near else veil["force"]
+
+
 def hides(body, foes, eye, look, cfg, total=0.0):
     """Ce qui décide de l'effacement, à comparer à voile > part (FBSCrowdRank::Hides) ; total : covered()."""
     veil = cfg["voile"]
-    if body.fought or (body.ready or body.near) and not veil.get("force_attaque", 0):
+    if body.fought or not strength(body, veil):
         return 0.0
     part, small = covers(body, foes, eye, look), veil.get("part_petite", 0)
     alone = part if body.elite or body.height >= veil["grand_m"] else 0.0

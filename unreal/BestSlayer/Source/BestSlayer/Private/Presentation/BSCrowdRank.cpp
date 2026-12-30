@@ -83,6 +83,7 @@ bool FBSCrowdRank::Load(const FBSFlatJson& Json)
 	VeilWaitS = Json.NumberOr(TEXT("rangs.voile.attente_s"), VeilWaitS);
 	VeilMax = FMath::Clamp(Json.NumberOr(TEXT("rangs.voile.force"), VeilMax), 0.f, 0.8f);
 	VeilReady = FMath::Clamp(Json.NumberOr(TEXT("rangs.voile.force_attaque"), VeilReady), 0.f, VeilMax);
+	VeilNear = FMath::Clamp(Json.NumberOr(TEXT("rangs.voile.force_pres"), VeilReady), 0.f, VeilMax);
 	VeilTallCm = 100.f * Json.NumberOr(TEXT("rangs.voile.grand_m"), 0.01f * VeilTallCm);
 	VeilNearCm = 100.f * Json.NumberOr(TEXT("rangs.voile.pres_m"), 0.f);
 	VeilStruckS = Json.NumberOr(TEXT("rangs.voile.frappe_s"), VeilStruckS);
@@ -196,7 +197,7 @@ float FBSCrowdRank::CoveredBy(const TArray<FBSCrowdFoe>& Foes, const FVector& Ey
 
 float FBSCrowdRank::Hides(const FBSCrowdFoe& Body, const TArray<FBSCrowdFoe>& Foes, const FVector& Eye, const FVector& Ahead, FBSCrowdWindow* OutWindow, float Covered) const
 {
-	if (((Body.bReady || Body.bNear) && VeilReady <= 0.f) || Body.bFought) { return 0.f; }
+	if ((Body.bReady && VeilReady <= 0.f) || (Body.bNear && !Body.bReady && VeilNear <= 0.f) || Body.bFought) { return 0.f; }
 	const float Part = Covers(Body, Foes, Eye, Ahead, OutWindow);
 	const float Alone = Body.bElite || Body.HeightCm >= VeilTallCm ? Part : 0.f;
 	// Ramené à VeilFrom, qui reste le seul seuil : atteint quand ce corps ET la foule entière dépassent chacun le leur
@@ -205,12 +206,11 @@ float FBSCrowdRank::Hides(const FBSCrowdFoe& Body, const TArray<FBSCrowdFoe>& Fo
 
 void FBSCrowdRank::StepVeil(FBSCrowdVeil& Veil, float Hidden, const FBSCrowdFoe& Body, float Dt) const
 {
-	const bool bLight = Body.bReady || Body.bNear;
 	// Il faut découvrir la moitié de ce qui a déclenché l'effacement pour en sortir : pas de va-et-vient au seuil
 	const bool bHides = !Body.bFought && Hidden >= (Veil.HidesS >= VeilWaitS ? 0.5f * VeilFrom : VeilFrom);
 	// Une attaque est plus courte que l'attente : devant le boss, celui qui frappe le découvre tout de suite
 	Veil.HidesS = !bHides ? 0.f : Body.bReady ? VeilWaitS : FMath::Min(Veil.HidesS + Dt, VeilWaitS);
-	const float Wanted = Veil.HidesS >= VeilWaitS ? (bLight ? VeilReady : VeilMax) : 0.f;
+	const float Wanted = Veil.HidesS >= VeilWaitS ? (Body.bReady ? VeilReady : Body.bNear ? VeilNear : VeilMax) : 0.f;
 	const float Span = Wanted > Veil.Shown ? VeilS : Body.bReady || Body.bFought ? VeilBackS : VeilS;
 	const float Step = Span <= 0.f ? 1.f : VeilMax * Dt / Span;
 	Veil.Shown = FMath::Clamp(Wanted, Veil.Shown - Step, Veil.Shown + Step);
