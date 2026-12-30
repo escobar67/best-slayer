@@ -58,6 +58,37 @@ func test_blade_calms_down_after_the_release() -> void:
 	assert_bool(made[0].is_processing()).is_false()
 
 
+## Ultime lancé lame froide : la charge monte puis la lame redevient froide (elle restait bloquée à pleine chaleur).
+func test_charge_from_a_cold_blade_rises_then_cools() -> void:
+	var made := _blade()
+	var heat: Node = made[0]
+	var mat: StandardMaterial3D = made[1]
+	heat.call("charge", 1.0, 0.2)
+	heat.call("_process", 1.0 / 60.0)
+	assert_bool(heat.is_processing()).is_true()
+	await get_tree().create_timer(0.24).timeout
+	assert_float(mat.emission_energy_multiplier).is_greater(3.0)
+	for i in 120:
+		heat.call("_process", 1.0 / 60.0)
+	assert_float(heat.get("heat")).is_equal(0.0)
+	assert_float(mat.emission_energy_multiplier).is_equal_approx(1.0, 0.001)
+
+
+## La lame ne blanchit qu'au dernier coup : turquoise franc avant.
+func test_blade_turns_white_only_at_full_heat() -> void:
+	var made := _blade()
+	var cfg := HEAT_CFG.duplicate()
+	cfg["cool_tint"] = "#40F0E0"
+	(made[1] as StandardMaterial3D).emission = Color.WHITE
+	made[0].call("setup", made[0].get("_blade"), made[1], null, 1.0, cfg)
+	made[0].call("strike", 1, false)
+	made[0].call("_process", 0.0)
+	assert_float((made[1] as StandardMaterial3D).emission.r).is_less(0.4)
+	made[0].call("strike", 2, true)
+	made[0].call("_process", 0.0)
+	assert_float((made[1] as StandardMaterial3D).emission.r).is_greater(0.95)
+
+
 func test_heat_and_energy_never_add_a_lamp() -> void:
 	var made := _blade()
 	made[0].call("strike", 2, true)
@@ -78,6 +109,14 @@ func test_scars_stay_dark_and_capped() -> void:
 	assert_bool("EMISSION" in code or "blend_add" in code or "unshaded" in code).is_false()
 
 
+## La trace part à côté de l'axe du coup, un côté puis l'autre : dans l'axe, le héros la cacherait à la caméra.
+func test_scars_open_beside_the_hero_on_alternate_sides() -> void:
+	var a := GroundScars.cut(_world, Vector3.ZERO, Vector3.FORWARD, "fantassin_finisher")
+	var b := GroundScars.cut(_world, Vector3.ZERO, Vector3.FORWARD, "fantassin_finisher")
+	assert_float(absf(a.global_position.x)).is_greater(0.5)
+	assert_float(a.global_position.x * b.global_position.x).is_less(0.0)
+
+
 func test_no_scar_in_the_air_or_without_direction() -> void:
 	assert_object(GroundScars.cut(_world, Vector3(0, 6, 0), Vector3.FORWARD, "fantassin_finisher")).is_null()
 	assert_object(GroundScars.cut(_world, Vector3.ZERO, Vector3.UP, "fantassin_finisher")).is_null()
@@ -94,6 +133,19 @@ func test_energy_ends_inside_the_weapon() -> void:
 		var d := EnergyDraw.path(Vector3.ZERO, to, filament, 1.7, i / 10.0).distance_to(to)
 		assert_float(d).is_less_equal(last + 0.02)
 		last = d
+
+
+## Un filet est une bande continue : un seul maillage, chaque morceau partage ses sommets avec le suivant.
+func test_energy_ribbons_have_no_seams() -> void:
+	var target := Node3D.new()
+	_world.add_child(target)
+	var draw := EnergyDraw.spawn(_world, target, Vector3.UP, Color.CYAN, 2.0) as MeshInstance3D
+	draw.call("_process", 0.8)
+	var arrays := draw.mesh.surface_get_arrays(0)
+	assert_int(draw.mesh.get_surface_count()).is_equal(1)
+	var strips := (draw.get("_seeds") as Array).size()
+	assert_int((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()).is_equal(strips * (EnergyDraw.SEGMENTS + 1) * 2)
+	assert_int((arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size()).is_equal(strips * EnergyDraw.SEGMENTS * 6)
 
 
 func test_energy_leaves_nothing_behind() -> void:

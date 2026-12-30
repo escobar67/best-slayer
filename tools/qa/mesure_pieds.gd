@@ -22,6 +22,8 @@ var _prev_w := {}
 var _clip := ""
 var _since := 99
 var _worst: Array = []
+var _shot := {}
+var _depth := {}
 var steps := 0
 
 
@@ -51,7 +53,15 @@ func _run() -> void:
 	var feet := _sk.get_node_or_null("HeroFeet")
 	if feet != null:
 		feet.connect("stepped", func(_s: int, _a: Vector3, _f: float) -> void: steps += 1)
-	_sk.skeleton_updated.connect(_measure)
+	# La pose affichée n'existe que pendant ce signal (le squelette revient ensuite au clip). Un coup lancé pendant un tick
+	# physique l'émet aussi, sans correction et sans rien afficher : on l'ignore.
+	_sk.skeleton_updated.connect(func() -> void:
+		if not Engine.is_in_physics_frame():
+			_shot = _snapshot())
+	process_frame.connect(func() -> void:
+		if not _shot.is_empty():
+			_measure(_shot)
+			_shot = {})
 	_phase = "course"
 	_move = Vector2(0, -1)
 	await _hold(1.6)
@@ -80,6 +90,10 @@ func _run() -> void:
 		for v: float in a:
 			sum += v
 		print("%-15s glissement moyen %.2f m/s, p90 %.2f (%d mesures)" % [p, sum / a.size(), a[int(a.size() * 0.9)], a.size()])
+	for p: String in _depth:
+		var under: Array = (_depth[p] as Array).filter(func(v: float) -> bool: return v < -0.04)
+		print("%-15s pied le plus bas %.1f cm sous le sol, %d images sur %d à plus de 4 cm" % [p, -100.0 * float((_depth[p] as Array).min()),
+			under.size(), (_depth[p] as Array).size()])
 	_jolt.sort()
 	var tot := 0.0
 	for v in _jolt:
@@ -97,14 +111,32 @@ func _hold(seconds: float, buttons := 0) -> void:
 		await physics_frame
 
 
-func _measure() -> void:
-	var dt := 1.0 / 60.0
+## Pieds et rotations affichés à cet instant.
+func _snapshot() -> Dictionary:
 	var now: Array = []
+	var low := INF
 	for side in ["Left", "Right"]:
 		var b := _sk.find_bone("mixamorig_%sToeBase" % side)
 		var p := (_sk.global_transform * _sk.get_bone_global_pose(b)).origin
 		var rest := (_sk.global_transform * _sk.get_bone_global_rest(b)).origin.y
 		now.append([p, p.y - rest, p - _hero.global_position])
+		var a := _sk.find_bone("mixamorig_%sFoot" % side)
+		low = minf(low, minf(p.y - rest, (_sk.global_transform * _sk.get_bone_global_pose(a)).origin.y
+			- (_sk.global_transform * _sk.get_bone_global_rest(a)).origin.y))
+	var rot := {}
+	for bone: String in BONES:
+		var b := _sk.find_bone("mixamorig_" + bone)
+		rot[bone] = _sk.get_bone_pose_rotation(b) if b >= 0 else Quaternion.IDENTITY
+	return {"feet": now, "rot": rot, "low": low}
+
+
+func _measure(shot: Dictionary) -> void:
+	var dt := 1.0 / 60.0
+	var now: Array = shot["feet"]
+	if _phase != "" and _hero.is_on_floor():
+		if not _depth.has(_phase):
+			_depth[_phase] = []
+		_depth[_phase].append(float(shot["low"]))
 	if _prev_feet.size() == 2 and _hero.is_on_floor():
 		for i in 2:
 			if now[i][1] < 0.03 and _prev_feet[i][1] < 0.03:
@@ -121,7 +153,7 @@ func _measure() -> void:
 		_since = 0
 	_since += 1
 	for bone: String in BONES:
-		var q := _sk.get_bone_pose_rotation(_sk.find_bone("mixamorig_" + bone)) if _sk.find_bone("mixamorig_" + bone) >= 0 else Quaternion.IDENTITY
+		var q: Quaternion = (shot["rot"] as Dictionary)[bone]
 		if _prev_rot.has(bone):
 			var dq: Quaternion = q * (_prev_rot[bone] as Quaternion).inverse()
 			if dq.w < 0.0:

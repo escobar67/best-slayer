@@ -850,8 +850,8 @@
 				"severe_envol_1.wav"
 			]
 		},
-		"pantin_chute_leger": {"_doc": "Carcasse qui touche le sol (enemy_ragdoll.gd). tools/audio/build_enemy_ragdoll_sfx.py.", "pitch_var": 0.12, "volume_db": -11.0, "bus": "Effets", "priority": 4, "files": ["pantin_chute_leger_1.wav", "pantin_chute_leger_2.wav", "pantin_chute_leger_3.wav"]},
-		"pantin_chute_lourd": {"pitch_var": 0.08, "volume_db": -7.0, "bus": "Effets", "priority": 4, "files": ["pantin_chute_lourd_1.wav", "pantin_chute_lourd_2.wav", "pantin_chute_lourd_3.wav"]},
+		"pantin_chute_leger": {"_doc": "Carcasse qui touche le sol (enemy_ragdoll.gd). tools/audio/build_enemy_ragdoll_sfx.py.", "pitch_var": 0.12, "volume_db": -7.0, "bus": "Effets", "priority": 4, "files": ["pantin_chute_leger_1.wav", "pantin_chute_leger_2.wav", "pantin_chute_leger_3.wav"]},
+		"pantin_chute_lourd": {"pitch_var": 0.08, "volume_db": -5.0, "bus": "Effets", "priority": 4, "files": ["pantin_chute_lourd_1.wav", "pantin_chute_lourd_2.wav", "pantin_chute_lourd_3.wav"]},
 		"pas_fantassin_pierre": {"_doc": "Pas des héros (hero_footsteps.gd). Priorité 4 : toujours sous les attaques. tools/audio/build_hero_footsteps_sfx.py.", "pitch_var": 0.06, "volume_db": -9.0, "bus": "Effets", "priority": 4, "files": ["pas_fantassin_pierre_1.wav", "pas_fantassin_pierre_2.wav", "pas_fantassin_pierre_3.wav", "pas_fantassin_pierre_4.wav", "pas_fantassin_pierre_5.wav"]},
 		"pas_fantassin_metal": {"pitch_var": 0.06, "volume_db": -9.0, "bus": "Effets", "priority": 4, "files": ["pas_fantassin_metal_1.wav", "pas_fantassin_metal_2.wav", "pas_fantassin_metal_3.wav", "pas_fantassin_metal_4.wav"]},
 		"pas_fantassin_reception": {"pitch_var": 0.06, "volume_db": -7.5, "bus": "Effets", "priority": 4, "files": ["pas_fantassin_reception_1.wav", "pas_fantassin_reception_2.wav", "pas_fantassin_reception_3.wav"]},

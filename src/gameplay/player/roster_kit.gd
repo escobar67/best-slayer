@@ -1295,7 +1295,7 @@ func _tick_volley(delta: float) -> void:
 			last_convergence_point = center
 			# Les deux remparts raclent la dalle avant de s'entrechoquer (traces de combat, 2026-12-30)
 			var run := center - _floor_point(player.global_position)
-			for gouge: float in [-0.42, 0.42]:
+			for gouge: float in [-0.75, 0.75]:
 				GroundScars.cut(player.get_parent(), center - run.normalized() * 1.2 + run.normalized().cross(Vector3.UP) * gouge,
 					run, "breche_finisher")
 			_start_wave(center, float(volley.impact.radius), 0.19, volley.impact, 0.30, volley.hits)

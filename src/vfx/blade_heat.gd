@@ -19,6 +19,7 @@ var _blade: MeshInstance3D
 var _mat: StandardMaterial3D
 var _auras: Array[ShaderMaterial] = []
 var _rest := 1.0
+var _tint := Color.WHITE   # couleur d'émission d'origine
 var _cfg := {}
 var _goal := 0.0
 var _hold := 0.0          # temps avant que la lame refroidisse (s)
@@ -32,11 +33,13 @@ var _ember_in := 0.0
 func setup(blade: MeshInstance3D, mat: StandardMaterial3D, aura: ShaderMaterial, rest: float, cfg: Dictionary) -> void:
 	_blade = blade
 	_mat = mat
+	_tint = mat.emission if mat != null else Color.WHITE
 	_rest = rest
 	_cfg = cfg
 	if aura != null:
 		_auras.append(aura)
 	set_process(false)
+	_apply()
 
 
 ## Ajoute un voile qui suit la même chaleur (rallonge d'énergie).
@@ -92,7 +95,8 @@ func _process(delta: float) -> void:
 			_ember_in = float(_cfg.get("release_ember_gap_s", 0.09))
 			_embers_left -= 1
 			_shed_embers()
-	if heat < 0.004 and _flash < 0.004 and _embers_left <= 0:
+	# `_hold` : une charge lancée à froid part de 0 et ne doit pas être prise pour une lame déjà refroidie
+	if _hold <= 0.0 and heat < 0.004 and _flash < 0.004 and _embers_left <= 0:
 		heat = 0.0
 		_flash = 0.0
 		set_process(false)
@@ -103,6 +107,8 @@ func _apply() -> void:
 	var k := heat + _flash
 	if _mat != null:
 		_mat.emission_energy_multiplier = _rest + float(_cfg.get("emission_add", 2.5)) * k
+		# Froide, la lame est turquoise franc ; le blanc n'arrive qu'avec le dernier coup
+		_mat.emission = Color(str(_cfg.get("cool_tint", "#FFFFFF"))).lerp(Color.WHITE, smoothstep(0.55, 1.0, heat)) * _tint
 	for aura in _auras:
 		var rest := float(aura.get_meta("rest", 1.0))
 		aura.set_shader_parameter("intensity", rest * (1.0 + float(_cfg.get("aura_add", 1.4)) * k))

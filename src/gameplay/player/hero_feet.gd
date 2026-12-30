@@ -4,7 +4,8 @@ extends SkeletonModifier3D
 ## 1. course : la foulée est allongée ou raccourcie d'avant en arrière (`stride`) pour couvrir la distance réellement
 ##    parcourue, ce que la seule cadence ne peut pas faire sans pédaler ;
 ## 2. appui : un pied qui touche le sol y reste, le corps passe au-dessus, puis il repart avec le clip ;
-## 3. coup avec élan (combo, sort) : quand le corps s'éloigne trop d'un pied posé, le pied fait un vrai petit pas.
+## 3. coup avec élan (combo, sort) : quand le corps s'éloigne trop d'un pied posé, le pied fait un vrai petit pas ;
+## 4. sol : aucune semelle ne passe sous la dalle (`lift_for`), et un pied que le clip traîne au ras du sol se lève.
 ## Les jambes suivent par cinématique inverse (hanche, genou, cheville), le genou garde son sens. Sur une pente, chaque
 ## pied se pose à la hauteur du sol sous lui.
 ##
@@ -31,6 +32,9 @@ class Foot:
 	var from := Vector3.ZERO
 	var out := Vector3.ZERO     # cheville affichée
 	var quiet := 0.0            # temps depuis le dernier appui annoncé (s)
+	var shown := Vector3.ZERO   # plante affichée à l'image précédente (monde), si `lift_seen`
+	var lift_seen := false
+	var lift := 0.0             # hauteur ajoutée au clip (m) : sol et pied traîné
 
 
 const SIDES := ["Left", "Right"]
@@ -48,6 +52,9 @@ var step_height_m := 0.09
 ## Au-delà, le pied suit le clip (téléportation, demi-tour) ; retour au clip après un appui (s, demi-vie).
 var max_drift_m := 0.6
 var release_half_s := 0.045
+## Garde au sol d'un pied qui voyage au ras de la dalle (m) : un pas, pas un glissement. Lissage de cette hauteur (s).
+var drag_clear_m := 0.07
+var lift_half_s := 0.022
 ## Vitesse du héros (m/s) à partir de laquelle un pas sonne à pleine force.
 var full_speed := 6.0
 
@@ -67,6 +74,7 @@ var _yaw_rate := 0.0
 var _stretch := 1.0      # foulée appliquée, lissée (la course démarre et s'arrête sans saut du pied)
 var _bound: Skeleton3D
 var _enabled := true
+var _air := 0.0          # temps depuis le dernier contact du corps avec le sol (s)
 
 
 ## Réglages et héros suivi.
@@ -74,7 +82,7 @@ func configure(cfg: Dictionary, p_hero: CharacterBody3D) -> void:
 	hero = p_hero
 	_enabled = bool(cfg.get("enabled", true))
 	for k: String in ["contact_m", "leave_m", "clip_step_mps", "run_slack_m", "step_trigger_m", "step_time_s",
-			"step_height_m", "max_drift_m", "release_half_s", "full_speed"]:
+			"step_height_m", "max_drift_m", "release_half_s", "full_speed", "drag_clear_m", "lift_half_s"]:
 		if cfg.has(k):
 			set(k, float(cfg[k]))
 
@@ -86,6 +94,13 @@ static func gait(speed: float, ground_mps: float, cadence_share: float, lo: floa
 	var ratio := clampf(speed / maxf(ground_mps, 0.1), 0.35, 1.9)
 	var stretch := clampf(pow(ratio, 1.0 - cadence_share), lo, hi)
 	return Vector2(ratio / stretch, stretch)
+
+
+## Hauteur à ajouter à un pied (m). `h` = hauteur de la semelle dans le clip par rapport au sol (négatif = dessous),
+## `speed` = sa vitesse au sol (m/s), `clear` = garde d'un pied qui voyage. Un pied posé (`planted`) reste au contact. Pure.
+##   HeroFeet.lift_for(-0.12, 0.0, true, 0.07)   # → 0.12
+static func lift_for(h: float, speed: float, planted: bool, clear: float) -> float:
+	return maxf((0.0 if planted else smoothstep(1.0, 4.0, speed) * clear) - h, 0.0)
 
 
 ## Pied `side` posé en ce moment (tests et diagnostic).
@@ -117,10 +132,11 @@ func _bind(sk: Skeleton3D) -> void:
 		_st.append(Foot.new())
 
 
-## Le héros est debout, au sol, sans ruée ni séquence : ses pieds peuvent être plantés.
+## Le héros est debout, au sol, sans ruée ni séquence : ses pieds peuvent être plantés. Le contact du corps saute un tick
+## sur deux pendant un coup : une perte de moins de 0,12 s ne compte pas, sauf s'il monte (saut).
 func _can_plant() -> bool:
-	return hero.is_on_floor() and hero.get("is_dashing") != true and hero.get("_dead") != true \
-		and hero.get("_plunging") != true and absf(_yaw_rate) < 14.0
+	return _air < 0.12 and hero.velocity.y < 0.5 and hero.get("is_dashing") != true and hero.get("_dead") != true \
+		and hero.get("_plunging") != true
 
 
 func _process_modification_with_delta(delta: float) -> void:
@@ -141,6 +157,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	# Le corps avance par ticks physiques : vitesse lissée, pour la direction de la foulée et l'anticipation du pas
 	_hero_vel = Vector3.ZERO if jumped else _hero_vel.lerp(Vector3(vel.x, 0.0, vel.z), 1.0 - exp(-18.0 * delta))
 	_stretch = lerpf(_stretch, stride if running else 1.0, 1.0 - exp(-12.0 * delta))
+	_air = 0.0 if hero.is_on_floor() else _air + delta
 	var able := _can_plant() and not jumped
 	_w = move_toward(_w, 1.0 if able else 0.0, delta * (9.0 if able else 14.0))
 	if _w <= 0.0:
@@ -184,7 +201,8 @@ func _foot(sk: Skeleton3D, xf: Transform3D, side: int, delta: float, pos: Vector
 	st.quiet = st.quiet + delta
 	var was_low := st.low
 	st.low = h < (leave_m if was_low else contact_m)
-	var hold: bool = st.low and (pushing if running else (clip_v < clip_step_mps or world_v < clip_step_mps))
+	# Demi-tour sec vers une cible : les pieds tournent avec le corps au lieu de rester vissés
+	var hold: bool = st.low and absf(_yaw_rate) < 14.0 and (pushing if running else (clip_v < clip_step_mps or world_v < clip_step_mps))
 	var before := st.off
 	if running:
 		st.step = -1.0   # la course reprend la jambe là où le pas réflexe l'a laissée
@@ -219,6 +237,14 @@ func _foot(sk: Skeleton3D, xf: Transform3D, side: int, delta: float, pos: Vector
 	if hold or st.step >= 0.0:
 		st.off_v = ((st.off - before) / delta).limit_length(9.0)
 	target += st.off
+	var glide := Vector2(target.x - st.shown.x, target.z - st.shown.z).length() / delta if st.lift_seen else 0.0
+	st.shown = target
+	st.lift_seen = true
+	var want := lift_for(h, glide, st.locked or st.step >= 0.0, drag_clear_m)
+	# Il monte vite (le pied part), redescend plus doucement (il se pose)
+	var half := lift_half_s * (0.3 if want > st.lift else 1.0)
+	st.lift = maxf(lerpf(want, st.lift, pow(0.5, delta / maxf(half, 0.001))), -h)
+	target.y += st.lift
 	target = ankle + (target - toe) * _w
 	st.out = target
 	if target.distance_squared_to(ankle) > 0.000004:

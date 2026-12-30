@@ -40,6 +40,10 @@ static func cut(parent: Node, start: Vector3, dir: Vector3, kind: String, length
 	if flat.length() < 0.01:
 		return null
 	flat = flat.normalized()
+	# Un côté puis l'autre : dans l'axe du coup, la trace resterait cachée par le héros, que la caméra suit de dos
+	var hand := 1.0 if _count % 2 == 0 else -1.0
+	start += flat.cross(Vector3.UP) * float(k.get("shift", 0.0)) * hand
+	flat = flat.rotated(Vector3.UP, -hand * deg_to_rad(float(k.get("turn", 0.0))))
 	var len_m := (length if length > 0.0 else float(k.get("length", 2.0))) * float(k.get("length_mult", 1.0))
 	var mid := start + flat * len_m * 0.5
 	var world := (parent as Node3D).get_world_3d() if parent is Node3D else null

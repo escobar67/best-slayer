@@ -19,6 +19,17 @@ func test_gait_gives_the_rest_to_cadence_when_stride_is_clamped() -> void:
 	assert_float(g.x * g.y * 5.0).is_equal_approx(9.0, 0.001)
 
 
+func test_a_sunken_foot_is_lifted_exactly_to_the_floor() -> void:
+	assert_float(HeroFeet.lift_for(-0.12, 0.0, true, 0.07)).is_equal_approx(0.12, 0.0001)
+	assert_float(HeroFeet.lift_for(0.3, 9.0, false, 0.07)).is_equal(0.0)
+
+
+func test_a_foot_dragged_along_the_floor_is_raised_into_a_step() -> void:
+	assert_float(HeroFeet.lift_for(0.0, 6.0, false, 0.07)).is_equal_approx(0.07, 0.0001)
+	assert_float(HeroFeet.lift_for(0.0, 6.0, true, 0.07)).is_equal(0.0)
+	assert_float(HeroFeet.lift_for(0.0, 0.5, false, 0.07)).is_equal(0.0)
+
+
 func test_soft_reach_is_exact_then_never_reaches_a_straight_leg() -> void:
 	assert_float(HeroFeet.soft_reach(0.9, 1.0)).is_equal(0.9)
 	assert_float(HeroFeet.soft_reach(3.0, 1.0)).is_less(1.0)

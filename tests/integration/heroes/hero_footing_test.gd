@@ -87,6 +87,60 @@ func test_feet_stay_still_once_stopped() -> void:
 		assert_float(Vector2(d.x, d.z).length()).is_less(0.03)
 
 
+## Point le plus bas des pieds affichés (m, 0 = semelle au contact) et glissement moyen des pieds au ras du sol (m/s)
+## pendant `frames` images de `move` et de coups répétés.
+func _footing(hero: CharacterBody3D, frames: int, move: Vector2, attack: bool) -> Dictionary:
+	var sk := hero.get_node("Body/Model").find_child("Skeleton3D", true, false) as Skeleton3D
+	var seen := {"low": INF, "slip": 0.0, "n": 0, "prev": []}
+	var watch := func() -> void:
+		if Engine.is_in_physics_frame():
+			return   # pose du clip, pas encore corrigée ni affichée
+		var now: Array = []
+		for side: String in ["Left", "Right"]:
+			for bone: String in ["Foot", "ToeBase"]:
+				var b := sk.find_bone("mixamorig_" + side + bone)
+				var at := sk.global_transform * sk.get_bone_global_pose(b).origin
+				var h := at.y - (sk.global_transform * sk.get_bone_global_rest(b).origin).y
+				seen["low"] = minf(seen["low"], h)
+				if bone == "ToeBase":
+					now.append([at, h, at - hero.global_position])
+		var prev: Array = seen["prev"]
+		for i in prev.size():
+			var forward: bool = (now[i][2] - prev[i][2]).dot(hero.velocity) > 0.0 and hero.velocity.length() > 2.0
+			if now[i][1] < 0.03 and prev[i][1] < 0.03 and not forward:
+				var d: Vector3 = now[i][0] - prev[i][0]
+				seen["slip"] += Vector2(d.x, d.z).length() * 60.0
+				seen["n"] += 1
+		seen["prev"] = now
+	sk.skeleton_updated.connect(watch)
+	for f in frames:
+		await _hold(hero, 1, move, InputFrame.ATTACK if attack and f % 6 == 0 else 0)
+	sk.skeleton_updated.disconnect(watch)
+	return {"low": seen["low"], "slip": seen["slip"] / maxf(seen["n"], 1.0)}
+
+
+## Les clips du combo descendent la botte du Fantassin jusqu'à 23 cm sous la dalle : elle doit rester dessus.
+func test_feet_never_sink_into_the_floor_during_a_combo() -> void:
+	for id: String in ["fantassin", "breche", "demain_9"]:
+		var hero := _spawn(id)
+		await _hold(hero, 150)
+		var seen := await _footing(hero, 90, Vector2.ZERO, true)
+		assert_float(seen["low"]).override_failure_message("%s : %.3f m" % [id, seen["low"]]).is_greater(-0.04)
+		hero.queue_free()
+		await get_tree().process_frame
+
+
+func test_feet_do_not_slide_while_running() -> void:
+	for id: String in ["fantassin", "breche", "demain_9"]:
+		var hero := _spawn(id)
+		await _hold(hero, 150)
+		await _hold(hero, 30, Vector2(0, -1))
+		var seen := await _footing(hero, 60, Vector2(0, -1), false)
+		assert_float(seen["slip"]).override_failure_message("%s : %.2f m/s" % [id, seen["slip"]]).is_less(1.2)
+		hero.queue_free()
+		await get_tree().process_frame
+
+
 ## Le premier geste part de la pose affichée : l'écart existe à la coupe puis s'éteint.
 func test_attack_starts_from_the_displayed_pose_then_settles() -> void:
 	var hero := _spawn("fantassin")

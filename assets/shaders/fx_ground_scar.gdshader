@@ -28,7 +28,8 @@ void fragment() {
 	float body = smoothstep(0.0, 0.1, t) * pow(max(1.0 - t, 0.0), 0.75) * 1.35;
 	body *= smoothstep(reach + 0.02, reach - 0.06, t);
 	// Bord cassé par éclats de pierre, pas ondulé
-	float chip = floor(noise(vec2(z * 7.0, seed)) * 4.0) / 4.0;
+	float chip = noise(vec2(z * 7.0, seed)) * 4.0;
+	chip = (floor(chip) + smoothstep(0.35, 0.65, fract(chip))) / 4.0;
 	float w = cut_w * body * (0.62 + 0.55 * chip);
 	float wander = (noise(vec2(z * 1.7, seed + 4.0)) - 0.5) * 0.05 * smoothstep(0.0, 0.3, t);
 	float side = x - wander;
@@ -39,7 +40,7 @@ void fragment() {
 	float lip_w = 0.075 * body * (0.4 + noise(vec2(z * 11.0, seed + 9.0)));
 	float lip = smoothstep(w + lip_w, w, d) * (1.0 - inside) * step(0.002, w);
 	// Éclats arrachés tout près de l'entaille
-	float fleck = step(0.86, hash(floor(vec2(x * 38.0, z * 30.0)) + seed)) * smoothstep(w + 0.16, w + 0.02, d) * body;
+	float fleck = smoothstep(0.72, 0.8, noise(vec2(x * 34.0, z * 27.0) + seed * 3.0)) * smoothstep(w + 0.18, w + 0.02, d) * body;
 	// Poussière sombre qui adoucit le contact avec la dalle
 	float soot = smoothstep(cut_w * 2.6 * max(body, 0.001), 0.0, d) * body * char_k * (0.55 + 0.45 * noise(vec2(x, z) * 6.0 + seed));
 
@@ -50,7 +51,10 @@ void fragment() {
 	a = max(a, lip * 0.75);
 	a = max(a, fleck * 0.5);
 	float depth = clamp(1.0 - d / max(w, 0.001), 0.0, 1.0);
-	col = mix(col, deep * mix(1.7, 0.5, depth), inside);
+	// Creux : fond noir, une paroi qui prend le jour, l'autre dans l'ombre ; sans elles, l'entaille lit comme un trou découpé
+	float strata = 0.6 + 0.4 * noise(vec2(z * 26.0, side * 60.0) + seed * 2.0);
+	float wall = pow(1.0 - depth, 1.4) * mix(0.62, 0.16, step(0.0, side)) * strata;
+	col = mix(col, mix(deep * mix(1.5, 0.5, depth), stone, wall), inside);
 	a = max(a, inside * 0.9);
 	ALBEDO = col;
 	// Parois : la normale penche vers le fond, la lumière rasante dessine le creux
