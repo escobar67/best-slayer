@@ -53,17 +53,56 @@ namespace BSMenuSeedDetail
 	}
 
 	/** Valeur d'un caractère Crockford (O = 0, I et L = 1), −1 sinon. */
-	int32 ValueOf(TCHAR C)
+	int32 ValueOf(uint32 C)
 	{
-		const TCHAR Fixed = C == 'O' ? '0' : ((C == 'I' || C == 'L') ? '1' : C);
+		const uint32 Fixed = C == 'O' ? '0' : ((C == 'I' || C == 'L') ? '1' : C);
 		for (int32 I = 0; I < 32; ++I)
 		{
-			if (Alphabet[I] == Fixed)
+			if (static_cast<uint32>(Alphabet[I]) == Fixed)
 			{
 				return I;
 			}
 		}
 		return -1;
+	}
+
+	/**
+	 * Le texte en points de code Unicode, comme les String de Godot : UTF-16 (paires de substitution) sous Unreal,
+	 * UTF-8 au cloud où un TCHAR est un octet. Sans cela, « été » ou un émoji donnerait une autre graine que Godot.
+	 */
+	TArray<uint32> CodePoints(const FString& Text)
+	{
+		TArray<uint32> Out;
+		const TCHAR* P = *Text;
+		const int32 N = Text.Len();
+		for (int32 I = 0; I < N; ++I)
+		{
+			uint32 C = static_cast<uint32>(P[I]);
+			if constexpr (sizeof(TCHAR) == 1)
+			{
+				C &= 0xffu;
+				const int32 More = C >= 0xf0u ? 3 : (C >= 0xe0u ? 2 : (C >= 0xc0u ? 1 : 0));
+				if (More > 0 && I + More < N)
+				{
+					C &= 0x3fu >> More;
+					for (int32 K = 0; K < More; ++K)
+					{
+						C = (C << 6) | (static_cast<uint32>(P[++I]) & 0x3fu);
+					}
+				}
+			}
+			else if (C >= 0xd800u && C < 0xdc00u && I + 1 < N)
+			{
+				const uint32 Low = static_cast<uint32>(P[I + 1]);
+				if (Low >= 0xdc00u && Low < 0xe000u)
+				{
+					C = 0x10000u + ((C - 0xd800u) << 10) + (Low - 0xdc00u);
+					++I;
+				}
+			}
+			Out.Add(C);
+		}
+		return Out;
 	}
 }
 
@@ -99,15 +138,15 @@ FString BSMenuSeed::Encode(int64 Master)
 
 FBSMenuSeedResult BSMenuSeed::Parse(const FString& Text)
 {
-	// Bords et casse ignorés
-	const TCHAR* P = *Text;
+	// Bords (tout caractère ≤ 32, comme strip_edges de Godot : espace, tabulation, retour à la ligne) et casse ignorés
+	const TArray<uint32> P = BSMenuSeedDetail::CodePoints(Text);
 	int32 A = 0;
-	int32 B = Text.Len();
-	while (A < B && (P[A] == ' ' || P[A] == '\t'))
+	int32 B = P.Num();
+	while (A < B && P[A] <= 32u)
 	{
 		++A;
 	}
-	while (B > A && (P[B - 1] == ' ' || P[B - 1] == '\t'))
+	while (B > A && P[B - 1] <= 32u)
 	{
 		--B;
 	}
@@ -115,12 +154,12 @@ FBSMenuSeedResult BSMenuSeed::Parse(const FString& Text)
 	{
 		return FBSMenuSeedResult();
 	}
-	TArray<TCHAR> Clean;
+	TArray<uint32> Clean;
 	for (int32 I = A; I < B; ++I)
 	{
 		if (P[I] != '-' && P[I] != ' ')
 		{
-			Clean.Add(P[I] >= 'a' && P[I] <= 'z' ? static_cast<TCHAR>(P[I] - 32) : P[I]);
+			Clean.Add(P[I] >= 'a' && P[I] <= 'z' ? P[I] - 32u : P[I]);
 		}
 	}
 	const bool bPrefix = Clean.Num() >= 2 && Clean[0] == 'B' && Clean[1] == 'S';
@@ -145,11 +184,11 @@ FBSMenuSeedResult BSMenuSeed::Parse(const FString& Text)
 		}
 		return FBSMenuSeedResult{false, 0};
 	}
-	// Mot libre : même hachage que String.hash() de Godot (djb2 sur 32 bits), donc même partie pour le même mot
+	// Mot libre : même hachage que String.hash() de Godot (djb2 sur 32 bits, par point de code), donc même partie
 	uint32 H = 5381u;
 	for (int32 I = A; I < B; ++I)
 	{
-		H = H * 33u + static_cast<uint32>(P[I]);
+		H = H * 33u + P[I];
 	}
 	return FBSMenuSeedResult{true, H == 0u ? int64(1) : static_cast<int64>(H)};
 }

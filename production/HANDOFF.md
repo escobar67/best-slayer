@@ -5492,3 +5492,17 @@ Même méthode que les PR 498, 542, 569 et 574 : le jeu Godot calcule, le C++ do
 **À l'intégration de la PR 567** : `interface_golden.txt` reprend les sources (hors tests) de pvp.txt, menus.txt et core.txt ; la PR 567 en ajoute (BSHearth, BSKeyGlyph, Hud/…) : refaire la liste avec la même commande (en tête du fichier), sinon l'édition des liens échoue.
 
 **Attend le PC** : `Automation RunTests BestSlayer.InterfaceGolden` (jamais compilé avec MSVC).
+
+## 2026-12-30 (nuit) — Unreal : codes de graine, champ de graine, clips d'animation des ennemis et des boss, chiffres de dégâts comparés à Godot (claude/nuit-1230-golden → claude/project-thread-4xk2a2-cloud) [Fait, Claude]
+
+Même méthode que les PR 498, 542, 569, 574 et 576 : le jeu Godot calcule, le C++ doit retrouver les mêmes résultats.
+
+**Fait**
+- `unreal/tools/cloud-tests/modules/lecture_golden.golden.gd` (+ `.tscn`, `.txt`) écrit `Private/Tests/Golden/BSLectureGolden.h` : 9 290 cas (7 785 fonctions, 1 505 pas). Régénérer : `godot --headless --path . unreal/tools/cloud-tests/modules/lecture_golden.tscn`.
+- `BSLectureGoldenTest.cpp`, 3 tests `BestSlayer.LectureGolden.*` : codes de graine (encodage, lecture, codes recopiés de travers : minuscules, espaces, O/I/L, fautes, longueur) et champ de graine du lancement (mots libres, accents, émojis, bords) ; clips des ennemis et des boss (tous les états, vitesses, clips présents ou non), coups permis, cadence de course ; plafond et regroupement des chiffres de dégâts (pas à pas).
+- **Écart réel corrigé (vu rouge, 26 cas)** : `BSMenuSeed::Parse` ne retirait aux bords que l'espace et la tabulation, et hachait le texte par unité de code. Un mot collé avec un retour à la ligne (« graine⏎ ») ou un mot accentué (« été », « Fantassin vs Sévère ») ouvrait donc une autre partie que sous Godot. Désormais : bords ≤ 32 retirés comme `strip_edges`, hachage par point de code Unicode (UTF-16 sous Unreal, UTF-8 au cloud).
+- **Petit écart aligné (vu rouge, 252 cas)** : `BSClipRules::BossClip` renvoyait « » au lieu de « idle » pour un boss immobile au choix ou au repositionnement dont le modèle n'a pas de clip `idle`. Aucun effet visible (les deux animateurs ne jouent rien si le clip manque) ; le test `BossClipFollowsState` a été ajusté au comportement de Godot.
+
+**Vérifié** : module 3/3 ; 9 familles de valeurs faussées → 9 écarts vus ; tous les modules cloud 985/985 ; check-engine 520 .cpp, 0 erreur ; tête de la PR 567 : lecture_golden, menus et animation 77/77.
+
+**Attend le PC** : `Automation RunTests BestSlayer.LectureGolden` (jamais compilé avec MSVC) ; dans le jeu, taper « été » dans le champ de graine des deux versions doit donner la même partie.

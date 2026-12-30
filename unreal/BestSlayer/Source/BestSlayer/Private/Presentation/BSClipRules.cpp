@@ -56,7 +56,8 @@ FString BSClipRules::BossClip(int32 State, const FString& Attack, float SpeedMS,
 		return FirstOf(Has, {FString(TEXT("intro")), Idle});
 	case BossChoose:
 	case BossReposition:
-		return SpeedMS > MoveThresholdMS ? FirstOf(Has, {FString(TEXT("move")), Idle}) : FirstOf(Has, {Idle});
+		// Lent : « idle » tel quel, comme boss_model.gd (l'appelant ne joue rien si le modèle ne l'a pas)
+		return SpeedMS > MoveThresholdMS ? FirstOf(Has, {FString(TEXT("move")), Idle}) : Idle;
 	case BossWindup:
 		return FirstOf(Has, {FString(TEXT("windup_")) + Attack, FString(TEXT("windup")), Idle});
 	case BossActive:
@@ -77,7 +78,7 @@ FString BSClipRules::BossClip(int32 State, const FString& Attack, float SpeedMS,
 	case BossDead:
 		return FirstOf(Has, {FString(TEXT("death")), Idle});
 	default:
-		return FirstOf(Has, {Idle});
+		return Idle;
 	}
 }
 
