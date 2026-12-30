@@ -55,6 +55,11 @@ namespace
 	constexpr float MatchBandTitleMaxPx = 80.f;
 	/** Le dernier coup se regarde, bandes noires et ralenti, avant le bilan. */
 	constexpr float MatchEndDelayS = 2.4f;
+	/** Boss à terre : le plan de fin se regarde encore, voile levé, avant le bilan (s). */
+	constexpr float MatchEndBeatS = 1.9f;
+	/** Voile du haut de l'écran : les textes se lisent aussi sur un ciel clair (hauteur en px à 1080p, opacité). */
+	constexpr float MatchTopVeilPx = 200.f;
+	constexpr float MatchTopVeil = 0.5f;
 	const FLinearColor MatchCurse = FLinearColor(FColor(190, 140, 255));
 
 	float MatchToastAlpha(double Age, double Life)
@@ -546,7 +551,7 @@ void UBSMatchHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTim
 	const FBSWaveFlow& Flow = D->GetRun().GetFlow();
 	Wave.Update(PhaseOf(*D), Flow.GetWave(), Flow.GetFinalWave(), static_cast<float>(Flow.GetCountdown()), GameDt);
 	EndAge = D->IsOver() ? EndAge + InDeltaTime : 0.f;
-	if (D->IsBossFalling()) { EndAge = FMath::Min(EndAge, MatchEndDelayS); } // bilan après la chute du boss
+	if (D->IsBossFalling()) { EndAge = FMath::Min(EndAge, MatchEndDelayS - MatchEndBeatS); } // la chute, le plan de fin, puis le bilan
 	if (!bOptionsPushed)
 	{
 		bOptionsPushed = true;
@@ -1261,12 +1266,19 @@ int32 UBSMatchHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Al
 	}
 	if (D->IsOver() && !bStagedEnd)
 	{
-		// Bandes noires pendant le dernier coup, puis le bilan
+		// Bandes noires pendant le dernier coup ; elles s'ouvrent quand le bilan arrive, sinon elles couperaient son titre
 		const FVector2f Screen(AllottedGeometry.GetLocalSize());
-		const float Bar = Screen.Y * 0.1f * BSHudMath::EaseOut(FMath::Clamp(EndAge / 0.5f, 0.f, 1.f));
+		const float Bar = Screen.Y * 0.1f * BSHudMath::EaseOut(FMath::Clamp(EndAge / 0.5f, 0.f, 1.f))
+			* (1.f - BSHudMath::EaseOut(FMath::Clamp((EndAge - MatchEndDelayS) / 0.7f, 0.f, 1.f)));
 		Box(OutDrawElements, Layer, AllottedGeometry, FVector2f(0.f, 0.f), FVector2f(Screen.X, Bar), Palette::Ink);
 		Box(OutDrawElements, Layer, AllottedGeometry, FVector2f(0.f, Screen.Y - Bar), FVector2f(Screen.X, Bar), Palette::Ink);
 		return PaintEnd(AllottedGeometry, OutDrawElements, Layer + 1, S, *D);
+	}
+	if (const float Veil = MatchTopVeil * HudAlpha(); Veil > 0.005f)
+	{
+		Gradient(OutDrawElements, Layer, AllottedGeometry, FVector2f(0.f, 0.f), FVector2f(static_cast<float>(AllottedGeometry.GetLocalSize().X), MatchTopVeilPx * S), false,
+			{{0.f, WithAlpha(Palette::Ink, Veil)}, {0.45f, WithAlpha(Palette::Ink, Veil * 0.6f)}, {1.f, WithAlpha(Palette::Ink, 0.f)}});
+		++Layer;
 	}
 	Layer = PaintEdges(AllottedGeometry, OutDrawElements, Layer);
 	const float Px = S * HudScale;

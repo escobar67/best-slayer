@@ -42,6 +42,9 @@ public:
 	/** Lacet ajouté au plan (degrés) pour contourner un boss ou un mur ; il s'installe avec le raccord. */
 	void SetSwing(float Deg) { SwingDeg = Deg; }
 	float GetSwing() const { return SwingDeg; }
+	/** Hauteur ajoutée au plan (degrés) : passer au-dessus d'une dépouille qui entoure le héros. */
+	void SetLift(float Deg) { LiftDeg = Deg; }
+	float GetLift() const { return LiftDeg; }
 	/** Part de la distance écrite (cadrage plus serré que Godot si < 1). */
 	void SetReach(float Share) { ReachShare = FMath::Clamp(Share, 0.2f, 2.f); }
 	/** Plan fixe : coupe franche vers la dernière clé, sans orbite ni dérive (option « Plans cinématiques : réduits »). */
@@ -52,6 +55,8 @@ public:
 	static float FreeShare(const FVector& Origin, const FVector& Goal, const FVector& BoxMin, const FVector& BoxMax);
 	/** Part du trajet Origin → Goal libre avant une boule (un os d'une dépouille) ; 1 si elle est à l'écart ou touche déjà Origin. */
 	static float FreePast(const FVector& Origin, const FVector& Goal, const FVector& Ball, float RadiusCm);
+	/** Épaisseur d'un os, bornée pour que le héros collé à la dépouille reste dehors : les plans qui la traversent comptent encore. */
+	static float BoneRadius(const FVector& Origin, const FVector& Bone, float RadiusCm);
 	/** Vrai si une caméra de cinéma est décrite (sinon la caméra de jeu reste). */
 	bool HasShot() const { return Keys.Num() > 0; }
 
@@ -70,6 +75,7 @@ private:
 	float Side = 1.f;
 	float RefYaw = 0.f;
 	float SwingDeg = 0.f;
+	float LiftDeg = 0.f;
 	float ReachShare = 1.f;
 	bool bStill = false;
 	FVector Anchor = FVector::ZeroVector;

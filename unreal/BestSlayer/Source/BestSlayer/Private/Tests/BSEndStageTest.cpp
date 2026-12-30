@@ -82,6 +82,13 @@ BS_TEST(FBSEndStageRoomTest, "BestSlayer.Presentation.EndStage.Room")
 	BS_NEAR("os de la dépouille sur le trajet", FBSEndShot::FreePast(FVector(0, 0, 100), FVector(400, 0, 100), FVector(200, 0, 100), 60.f), 0.35f, 0.001f);
 	BS_NEAR("os à l'écart", FBSEndShot::FreePast(FVector(0, 0, 100), FVector(400, 0, 100), FVector(200, 90, 100), 60.f), 1.f, 0.001f);
 	BS_NEAR("os contre le héros", FBSEndShot::FreePast(FVector(0, 0, 100), FVector(400, 0, 100), FVector(30, 0, 100), 60.f), 1.f, 0.001f);
+	// Dépouille épaisse contre le héros : le plan qui la traverse reste refusé, celui d'en face reste libre
+	const FVector Hero(0, 0, 100), Rib(100, 0, 100);
+	const float Thick = FBSEndShot::BoneRadius(Hero, Rib, 170.f);
+	BS_NEAR("os borné par la distance au héros", Thick, 85.f, 0.001f);
+	BS_NEAR("os lointain : épaisseur entière", FBSEndShot::BoneRadius(Hero, FVector(500, 0, 100), 170.f), 170.f, 0.001f);
+	BS_TRUE("plan à travers la dépouille refusé", FBSEndShot::FreePast(Hero, FVector(400, 0, 100), Rib, Thick) < 0.1f);
+	BS_NEAR("plan de l'autre côté libre", FBSEndShot::FreePast(Hero, FVector(-400, 0, 100), Rib, Thick), 1.f, 0.001f);
 	BS_NEAR("à côté : rien ne gêne", FBSEndShot::FreeShare(FVector(0, 0, 100), FVector(0, 400, 100), BoxMin, BoxMax), 1.f, 0.001f);
 	BS_NEAR("boss au-delà de l'œil : rien ne gêne", FBSEndShot::FreeShare(FVector(0, 0, 100), FVector(90, 0, 100), BoxMin, BoxMax), 1.f, 0.001f);
 
@@ -95,6 +102,11 @@ BS_TEST(FBSEndStageRoomTest, "BestSlayer.Presentation.EndStage.Room")
 	const float Last = Plain.GetLastKey();
 	BS_TRUE("et arrive ailleurs", (Turned.At(Last).Eye - Plain.At(Last).Eye).Size() > 150.0);
 	BS_NEAR("à la même hauteur", static_cast<float>(Turned.At(Last).Eye.Z), static_cast<float>(Plain.At(Last).Eye.Z), 1.f);
+
+	FBSEndShot Raised = From(Look, 0.f, Eye, Dir);
+	Raised.SetLift(28.f);
+	BS_TRUE("la hauteur garde le raccord", (Raised.At(0.f).Eye - Eye).Size() < 0.5);
+	BS_TRUE("et passe au-dessus", Raised.At(Last).Eye.Z > Plain.At(Last).Eye.Z + 100.0);
 
 	FBSEndShot Close = From(Look, 0.f, Eye, Dir);
 	Close.SetReach(0.5f);

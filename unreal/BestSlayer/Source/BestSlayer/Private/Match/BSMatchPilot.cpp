@@ -465,6 +465,14 @@ void ABSMatchPilot::Tick(float DeltaSeconds)
 		IdlePause = 0.f;
 		if (ABSMatchPlayerController* PC = Controller()) { PC->ClosePause(); }
 	}
+	if (D && D->IsBossFalling() && !ShotNames.Contains(TEXT("mort_0300ms")))
+	{
+		// Le coup de grâce au ralenti et la chute : la phase « victoire » ne s'annonce qu'une fois le corps à terre
+		ShootLater(TEXT("mort_0300ms"), 0.3f);
+		ShootLater(TEXT("mort_01s"), 1.f);
+		ShootLater(TEXT("mort_02s"), 2.f);
+		ShootLater(TEXT("mort_03s"), 3.f);
+	}
 	FlushShots();
 
 	if (D && !D->GetFailure().IsEmpty()) { WriteReport(FString(TEXT("partie non lancée : ")) + D->GetFailure()); }

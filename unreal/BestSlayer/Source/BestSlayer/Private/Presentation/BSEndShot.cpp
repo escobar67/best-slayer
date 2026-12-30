@@ -100,6 +100,7 @@ void FBSEndShot::Begin(const FBSVfxSheet& Look, const FVector& Feet, const FVect
 	MinHeightCm = Look.Json.NumberOr(TEXT("min_height_m"), 0.3f) * 100.f;
 	Anchor = Feet;
 	SwingDeg = 0.f;
+	LiftDeg = 0.f;
 
 	// Repère du plan : le dos du héros est à 0, son visage à 180. Godot prend le côté de la caméra de jeu, et montre le dos
 	// d'un héros qui lui faisait face ; ici le visage est toujours cadré.
@@ -141,7 +142,7 @@ FBSEndShot::FPose FBSEndShot::At(float T) const
 	const FVector Goal = Anchor + FVector(0, 0, V.AimUpM * 100.f) + Right * (V.AimSideM * 100.f);
 	FPose P;
 	P.Aim = From.Aim + (Goal - From.Aim) * W;
-	P.Eye = Orbit(P.Aim, RefYaw, FMath::Lerp(FromYaw, V.Yaw + SwingDeg, W), FMath::Lerp(FromElev, V.Elev, W), FMath::Lerp(FromDist, V.DistM * 100.f, W));
+	P.Eye = Orbit(P.Aim, RefYaw, FMath::Lerp(FromYaw, V.Yaw + SwingDeg, W), FMath::Lerp(FromElev, V.Elev + LiftDeg, W), FMath::Lerp(FromDist, V.DistM * 100.f, W));
 	P.Eye.Z = FMath::Max(P.Eye.Z, Anchor.Z + static_cast<double>(FMath::Min(MinHeightCm, static_cast<float>(From.Eye.Z - Anchor.Z))));
 	P.FovDeg = FMath::Lerp(From.FovDeg, V.Fov > 0.f ? V.Fov : From.FovDeg, W);
 	return P;
@@ -205,6 +206,11 @@ float FBSEndShot::FreePast(const FVector& Origin, const FVector& Goal, const FVe
 		return 1.f;
 	}
 	return static_cast<float>(FMath::Max(Along - Radius, 0.0) / Length);
+}
+
+float FBSEndShot::BoneRadius(const FVector& Origin, const FVector& Bone, float RadiusCm)
+{
+	return FMath::Min(RadiusCm, static_cast<float>((Bone - Origin).Size()) * 0.85f);
 }
 
 FVector FBSEndShot::LampAt(const FVector& OffsetM, const FVector& Eye) const

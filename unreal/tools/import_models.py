@@ -128,8 +128,9 @@ def clear_destination(destination):
     if not unreal.EditorAssetLibrary.does_directory_exist(destination):
         return
     try:
-        unreal.EditorAssetLibrary.delete_directory(destination)
-        return
+        if unreal.EditorAssetLibrary.delete_directory(destination):
+            return
+        unreal.log_warning("Best Slayer : {} n'a pas été vidé par l'éditeur, effacement disque".format(destination))
     except Exception as error:  # noqa: BLE001 — repli disque documenté ci-dessus
         unreal.log_warning("Best Slayer : suppression par l'éditeur impossible ({}), effacement disque".format(error))
     folder = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir()),

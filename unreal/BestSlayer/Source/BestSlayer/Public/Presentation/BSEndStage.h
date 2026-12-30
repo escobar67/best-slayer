@@ -101,7 +101,8 @@ private:
 	/** K : 0 image de jeu, 1 étalonnage complet. */
 	void GradeCamera(ACameraActor& View, float K, float FocusCm) const;
 	/** Part du plan libre entre la visée et l'œil : décor, puis corps des boss. */
-	float FreeView(const FVector& Aim, const FVector& Eye) const;
+	/** bFrank : la dépouille compte en entier (choix du plan) ; sinon elle ne rapproche pas l'œil sous une distance lisible. */
+	float FreeView(const FVector& Aim, const FVector& Eye, bool bFrank) const;
 	/** Contourne le boss vaincu ou une machine : premier lacet dégagé. */
 	void ChooseSide();
 	/** Pieds du héros, ramenés au sol s'il est en l'air. */

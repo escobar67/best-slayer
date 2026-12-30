@@ -43,12 +43,16 @@ namespace BSEndStageDetail
 	constexpr float EyeRadiusCm = 22.f;
 	/** Marge gardée autour du corps d'un boss (cm). */
 	constexpr double BulkMarginCm = 40.0;
-	/** Épaisseur prêtée à chaque os d'une dépouille (cm). */
-	constexpr float CorpseBoneCm = 60.f;
+	/** Épaisseur prêtée à chaque os d'une dépouille : part du plus petit côté du corps, entre deux bornes (cm). */
+	constexpr float CorpseBoneShare = 0.4f;
+	constexpr float CorpseBoneMinCm = 60.f;
+	constexpr float CorpseBoneMaxCm = 170.f;
 	/** Une dépouille ne rapproche jamais l'œil sous cette part du plan : plutôt frôler ses pièces que filmer une ceinture. */
 	constexpr float CorpseFloor = 0.6f;
 	/** Lacets essayés, du plus proche du plan écrit au plus éloigné. */
-	constexpr float Swings[] = {0.f, -35.f, 35.f, -65.f, 65.f, -95.f, 95.f, -125.f, 125.f};
+	constexpr float Swings[] = {0.f, -35.f, 35.f, -65.f, 65.f, -95.f, 95.f, -125.f, 125.f, 180.f};
+	/** Hauteurs essayées quand aucun lacet ne dégage le héros. */
+	constexpr float Lifts[] = {0.f, 14.f, 28.f};
 
 	float EndAspect(const APlayerController& PC)
 	{
@@ -333,7 +337,7 @@ FVector UBSEndStage::GroundedFeet() const
 	return bGround && !Ground.bStartPenetrating ? FVector(Feet.X, Feet.Y, Ground.ImpactPoint.Z) : Feet;
 }
 
-float UBSEndStage::FreeView(const FVector& Aim, const FVector& Eye) const
+float UBSEndStage::FreeView(const FVector& Aim, const FVector& Eye, bool bFrank) const
 {
 	using namespace BSEndStageDetail;
 	float Free = 1.f;
@@ -356,12 +360,14 @@ float UBSEndStage::FreeView(const FVector& Aim, const FVector& Eye) const
 		{
 			// Boss effondré : sa boîte englobe le héros venu l'achever et collait l'œil contre lui ; ses os disent où il est
 			const USkeletalMeshComponent* Mesh = Boss->GetMesh();
+			const float Bone0 = FMath::Clamp(static_cast<float>(Mesh->Bounds.BoxExtent.GetMin()) * CorpseBoneShare, CorpseBoneMinCm, CorpseBoneMaxCm);
 			float Past = 1.f;
 			for (int32 Bone = 1; Bone < Mesh->GetNumBones(); ++Bone)
 			{
-				Past = FMath::Min(Past, FBSEndShot::FreePast(Aim, Eye, Mesh->GetBoneLocation(Mesh->GetBoneName(Bone)), CorpseBoneCm));
+				const FVector At = Mesh->GetBoneLocation(Mesh->GetBoneName(Bone));
+				Past = FMath::Min(Past, FBSEndShot::FreePast(Aim, Eye, At, FBSEndShot::BoneRadius(Aim, At, Bone0)));
 			}
-			Free = FMath::Min(Free, FMath::Max(Past, CorpseFloor));
+			Free = FMath::Min(Free, bFrank ? Past : FMath::Max(Past, CorpseFloor));
 			continue;
 		}
 		const FBox Body = Boss->GetMesh()->Bounds.GetBox();
@@ -375,24 +381,34 @@ void UBSEndStage::ChooseSide()
 {
 	float Best = -1.f;
 	float Chosen = 0.f;
-	for (const float Swing : BSEndStageDetail::Swings)
+	float Raised = 0.f;
+	for (const float Lift : BSEndStageDetail::Lifts)
 	{
-		Shot.SetSwing(Swing);
-		// Milieu et fin du plan : le trajet compte autant que l'arrivée
-		const FBSEndShot::FPose Mid = Shot.At(Shot.GetLastKey() * 0.45f);
-		const FBSEndShot::FPose End = Shot.At(Shot.GetLastKey());
-		const float Score = FMath::Min(FreeView(Mid.Aim, Mid.Eye), FreeView(End.Aim, End.Eye));
-		if (Score > Best + 0.02f)
+		Shot.SetLift(Lift);
+		for (const float Swing : BSEndStageDetail::Swings)
 		{
-			Best = Score;
-			Chosen = Swing;
+			Shot.SetSwing(Swing);
+			// Milieu, fin et dérive du plan : le trajet compte autant que l'arrivée
+			float Score = 1.f;
+			for (const float T : {Shot.GetLastKey() * 0.45f, Shot.GetLastKey(), Shot.GetLastKey() + 4.f})
+			{
+				const FBSEndShot::FPose Pose = Shot.At(T);
+				Score = FMath::Min(Score, FreeView(Pose.Aim, Pose.Eye, true));
+			}
+			if (Score > Best + 0.02f)
+			{
+				Best = Score;
+				Chosen = Swing;
+				Raised = Lift;
+			}
 		}
-		if (Score >= 0.98f)
+		if (Best >= 0.98f)
 		{
 			break;
 		}
 	}
 	Shot.SetSwing(Chosen);
+	Shot.SetLift(Raised);
 }
 
 void UBSEndStage::PlaceLamps(AActor& Holder)
@@ -567,7 +583,7 @@ void UBSEndStage::TickCamera(float Dt)
 	}
 	Shot.Follow(GroundedFeet(), Dt);
 	const FBSEndShot::FPose Pose = Shot.At(Age);
-	const float Wanted = FMath::Clamp(FreeView(Pose.Aim, Pose.Eye), 0.15f, 1.f);
+	const float Wanted = FMath::Clamp(FreeView(Pose.Aim, Pose.Eye, false), 0.15f, 1.f);
 	Room = Dt > 0.f ? FBSEndShot::EaseRoom(Room, Wanted, Dt) : 1.f;
 	const FVector Eye = Pose.Aim + (Pose.Eye - Pose.Aim) * static_cast<double>(Room);
 	View->SetActorLocationAndRotation(Eye, (Pose.Aim - Eye).Rotation());
