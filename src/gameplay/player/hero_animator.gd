@@ -296,9 +296,9 @@ func _on_plunge_landed(_hits: int) -> void:
 
 
 ## Enchaîne vers `clip` : par l'élan du corps (`HeroInertia`), ou par un fondu de `blend` s sur l'ancien modèle.
-func _cut(clip: String, blend: float) -> void:
+func _cut(clip: String, blend: float, lead := 0.0) -> void:
 	if inertia != null:
-		inertia.call("cut", clip, blend)
+		inertia.call("cut", clip, blend, lead)
 	else:
 		player.play(clip, blend)
 
@@ -569,7 +569,7 @@ func kit_clip_length(key: String) -> float:
 
 ## Joue le clip dédié `key` à vitesse 1 depuis `from` (s). `hold` = durée tenue avant que la locomotion reprenne la
 ## main (INF = jusqu'au prochain geste) ; au-delà, la fin du clip s'efface si le héros se déplace.
-func _kit_play(key: String, hold: float, from := 0.0, blend := BLEND) -> bool:
+func _kit_play(key: String, hold: float, from := 0.0, blend := BLEND, lead := 0.0) -> bool:
 	if suspended:
 		return false
 	var clip := kit_clip(key)
@@ -577,7 +577,7 @@ func _kit_play(key: String, hold: float, from := 0.0, blend := BLEND) -> bool:
 		return false
 	_variant = ""
 	_current = clip
-	_cut(clip, blend)
+	_cut(clip, blend, lead)
 	player.seek(from, true)
 	player.speed_scale = KIT_SPEED
 	_lock_left = hold
@@ -602,7 +602,7 @@ func _kit_synced(key: String) -> void:
 	var total := float(int(phases[0]) + int(phases[1]) + int(phases[2])) / 60.0
 	var anim := player.get_animation(clip)
 	var impact := float(anim.get_meta("impact", 0.0))
-	_kit_play(key, total, clampf(impact - windup, 0.0, anim.length))
+	_kit_play(key, total, clampf(impact - windup, 0.0, anim.length), BLEND, windup)
 
 
 ## Coups spéciaux du Fantassin sur le modèle Tripo. Faux si `kind` n'a pas de clip dédié (l'ancien chemin s'en charge :

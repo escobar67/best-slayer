@@ -230,8 +230,8 @@ func attach_weapon_auras(visual: Node3D) -> void:
 ## Montée brève de l'éclat de l'épée sur un coup. Retenue (`feedback.json > hero_light`, 2026-12-08) : la lumière du
 ## coup vient de la traîne et de l'impact, pas de l'arme qui s'allumait à 3,7-5,8 à chaque coup.
 func pulse_sword(strength: float) -> void:
-	if blade_heat != null and float(blade_heat.get("heat")) > 0.0:
-		return   # la lame monte déjà avec le combo : pas de second éclat par-dessus
+	if blade_heat != null and _h._special_kind == "" and float(blade_heat.get("heat")) > 0.15:
+		return   # la lame monte déjà avec le combo : pas de second éclat par-dessus ; un coup spécial garde le sien
 	var aura_peak := HeroLight.aura_peak(_h._hero_light(), 0.6 + strength * 0.42)
 	WeaponAura.pulse(_h, _weapon_aura, aura_peak, 0.34)
 	if sword_extension != null and sword_extension.visible:
@@ -342,6 +342,14 @@ func draw_ultimate_energy(duration: float) -> void:
 		if blade_heat != null:
 			blade_heat.call("charge", 1.0, duration)
 		return
+	if _h.hero_id == "breche":   # ses deux armes : chaque rempart prend sa moitié
+		var walls := [visual.find_child("RempartL", true, false), visual.find_child("RempartR", true, false)]
+		if not null in walls:
+			for i in 2:
+				var mi := walls[i] as MeshInstance3D
+				EnergyDraw.spawn(_h.get_parent(), walls[i] as Node3D, mi.get_aabb().get_center() if mi != null else Vector3.ZERO,
+					Roster.COLORS[_h.hero_id], duration, 0.6, 1.9 * i)
+			return
 	var height: float = {"breche": 1.25, "severe": 1.7, "demain_9": 1.15}.get(_h.hero_id, 1.2)
 	EnergyDraw.spawn(_h.get_parent(), _h, Vector3(0.0, height, 0.0), Roster.COLORS[_h.hero_id], duration)
 

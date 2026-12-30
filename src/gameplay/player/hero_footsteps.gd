@@ -16,9 +16,11 @@ signal played(event_id: String, gain_db: float)
 var soft_db := -9.0
 var ally_db := -5.0
 var land_min_mps := 3.0
+var vary_db := 2.0
 var default_surface := "pierre"
 
 var _hero: CharacterBody3D
+var _index := 0
 var _fall := 0.0        # vitesse de chute au dernier tick en l'air (m/s)
 
 
@@ -27,6 +29,7 @@ func setup(hero: CharacterBody3D, feet: Node, cfg: Dictionary) -> void:
 	_hero = hero
 	soft_db = float(cfg.get("soft_db", soft_db))
 	ally_db = float(cfg.get("ally_db", ally_db))
+	vary_db = float(cfg.get("vary_db", vary_db))
 	land_min_mps = float(cfg.get("land_min_mps", land_min_mps))
 	default_surface = str(cfg.get("default_surface", default_surface))
 	feet.connect("stepped", _on_stepped)
@@ -59,8 +62,16 @@ func gain_for(strength: float) -> float:
 	return lerpf(soft_db, 0.0, clampf(strength, 0.0, 1.0)) + ally
 
 
-func _on_stepped(_side: int, at: Vector3, strength: float) -> void:
-	_play("pas_%s_%s" % [_hero.get("hero_id"), surface_at(at)], at, gain_for(strength))
+## Écart de force (dB) du pas numéro `index` posé par le pied `side` : un pied porte un peu plus que l'autre, et aucun pas
+## ne vaut le précédent. Toujours la même suite, donc testable. Pure.
+##   HeroFootsteps.lilt(0, 3, 2.0)   # → entre −2 et +2
+static func lilt(side: int, index: int, vary_db: float) -> float:
+	return vary_db * (0.35 * (1.0 if side == 0 else -1.0) + 0.65 * sin(float(index) * 2.4))
+
+
+func _on_stepped(side: int, at: Vector3, strength: float) -> void:
+	_index += 1
+	_play("pas_%s_%s" % [_hero.get("hero_id"), surface_at(at)], at, gain_for(strength) + lilt(side, _index, vary_db))
 
 
 func _on_landed() -> void:

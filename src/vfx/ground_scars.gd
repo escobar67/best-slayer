@@ -9,6 +9,9 @@ extends RefCounted
 const GameData := preload("res://src/core/game_data.gd")
 const SHADER := preload("res://assets/shaders/fx_ground_scar.gdshader")
 const HOLDER := "TracesDeCombat"
+## Écart entre deux sondes du sol, et trace trop courte pour valoir le coup (m).
+const PROBE_STEP := 0.3
+const MIN_LENGTH := 0.6
 
 static var _plane: PlaneMesh
 static var _count := 0
@@ -28,7 +31,8 @@ static func cap(c: Dictionary, quality: int) -> int:
 
 
 ## Creuse une trace de nature `kind` depuis `start` vers `dir`. `length` en mètres (0 = longueur des réglages). Le sol est
-## cherché sous le milieu de la trace ; en l'air ou au-dessus du vide, rien. Renvoie la trace, ou null.
+## cherché sous toute la trace, qui s'arrête au bord d'un îlot ou au pied d'un muret ; en l'air ou au-dessus du vide,
+## rien. Renvoie la trace, ou null.
 static func cut(parent: Node, start: Vector3, dir: Vector3, kind: String, length := 0.0) -> MeshInstance3D:
 	if parent == null or not parent.is_inside_tree():
 		return null
@@ -45,14 +49,14 @@ static func cut(parent: Node, start: Vector3, dir: Vector3, kind: String, length
 	start += flat.cross(Vector3.UP) * float(k.get("shift", 0.0)) * hand
 	flat = flat.rotated(Vector3.UP, -hand * deg_to_rad(float(k.get("turn", 0.0))))
 	var len_m := (length if length > 0.0 else float(k.get("length", 2.0))) * float(k.get("length_mult", 1.0))
-	var mid := start + flat * len_m * 0.5
 	var world := (parent as Node3D).get_world_3d() if parent is Node3D else null
 	if world == null:
 		return null
-	var query := PhysicsRayQueryParameters3D.create(mid + Vector3.UP * 0.8, mid + Vector3.DOWN * 0.9, 1)
-	var hit := world.direct_space_state.intersect_ray(query)
-	if hit.is_empty() or (hit["normal"] as Vector3).y < 0.8 or (hit["collider"] as Object) is CharacterBody3D:
+	var span := _ground_span(world.direct_space_state, start, flat, len_m)
+	if span.is_empty() or float(span["length"]) < minf(MIN_LENGTH, len_m * 0.9):
 		return null
+	len_m = float(span["length"])
+	var hit: Dictionary = span["hit"]
 	var fb := parent.get_node_or_null("/root/Feedback")
 	var quality := int(fb.call("fx_quality")) if fb != null and fb.has_method("fx_quality") else 2
 	var scar := _take(parent, cap(c, quality))
@@ -85,6 +89,39 @@ static func cut(parent: Node, start: Vector3, dir: Vector3, kind: String, length
 		float(c.get("fade_s", 3.0)))
 	tw.tween_callback(scar.hide)
 	return scar
+
+
+## Plus long morceau de dalle d'un seul tenant sous le trait `start` → `dir` × `len_m`, contenant son milieu ou, à défaut,
+## son départ : {length, hit} où `hit` est le sol au milieu de ce morceau. Vide s'il n'y a pas de sol.
+static func _ground_span(space: PhysicsDirectSpaceState3D, start: Vector3, dir: Vector3, len_m: float) -> Dictionary:
+	var parts := maxi(4, ceili(len_m / PROBE_STEP))
+	var hits: Array[Dictionary] = []
+	for i in parts + 1:
+		var at := start + dir * len_m * (float(i) / parts)
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.8, at + Vector3.DOWN * 0.9, 1))
+		var ok := not hit.is_empty() and (hit["normal"] as Vector3).y >= 0.8 and not (hit["collider"] as Object) is CharacterBody3D
+		hits.append(hit if ok else {})
+	var seed_i := parts / 2 if not hits[parts / 2].is_empty() else 0
+	if hits[seed_i].is_empty():
+		return {}
+	var base := hits[seed_i]
+	var n := base["normal"] as Vector3
+	var level := func(i: int) -> bool:   # même plan que le morceau de départ : ni marche, ni vide
+		return i >= 0 and i <= parts and not hits[i].is_empty() \
+			and absf(((hits[i]["position"] as Vector3) - (base["position"] as Vector3)).dot(n)) < 0.04
+	var a := seed_i
+	var b := seed_i
+	while level.call(a - 1):
+		a -= 1
+	while level.call(b + 1):
+		b += 1
+	if a == b:
+		return {}
+	# Le bord exact tombe entre deux sondes : la trace s'arrête à la dernière sonde sûre
+	var from := base["position"] as Vector3
+	var along := (dir - n * dir.dot(n)) / maxf(n.y, 0.1)
+	var mid := from + along * len_m * ((a + b) * 0.5 - seed_i) / parts
+	return {"length": len_m * float(b - a) / parts, "hit": {"position": mid, "normal": n}}
 
 
 ## Traces visibles sous `parent` (tests et diagnostic).

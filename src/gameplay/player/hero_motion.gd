@@ -56,7 +56,8 @@ static func install_feet(sk: Skeleton3D, hero: CharacterBody3D, after: Node = nu
 
 
 ## Vitesse de lecture de la course pour un héros qui va à `speed` m/s ; règle aussi la foulée de `feet`. Sans `feet` ou
-## sans `run_ground_mps`, l'ancienne règle vaut : vitesse / `stride_ref`.
+## sans `run_ground_mps`, l'ancienne règle vaut : vitesse / `stride_ref`. `run_cadence` (kit du héros) presse ou calme ses
+## pas (1,2 = un cinquième de pas en plus) ; la foulée se raccourcit d'autant, le pied ne glisse pas.
 static func run_pace(feet: Node, kit_cfg: Dictionary, speed: float, stride_ref: float) -> float:
 	var ground := float(kit_cfg.get("run_ground_mps", 0.0))
 	if feet == null or ground <= 0.0:
@@ -64,5 +65,6 @@ static func run_pace(feet: Node, kit_cfg: Dictionary, speed: float, stride_ref: 
 	var c := cfg("feet")
 	var g: Vector2 = HeroFeet.gait(speed, ground, float(c.get("cadence_share", 0.5)), float(c.get("stride_min", 0.8)),
 		float(c.get("stride_max", 1.25)))
-	feet.set("stride", g.y)
-	return g.x
+	var tempo := clampf(float(kit_cfg.get("run_cadence", 1.0)), 0.7, 1.4)
+	feet.set("stride", g.y / tempo)
+	return g.x * tempo

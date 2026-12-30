@@ -3,7 +3,8 @@ extends SceneTree
 ##   godot --headless --path . --fixed-fps 60 -s res://tools/qa/mesure_pieds.gd -- <héros> [ancien]
 ## `ancien` coupe `hero_motion` (rendu d'avant). Affiche : glissement moyen et 90e centile (m/s) des pieds au sol, en
 ## course puis en coup ; à-coups = variation de vitesse angulaire des os d'une image à l'autre (rad/s), 99e centile et
-## plus fort, sur les images qui suivent un changement de clip.
+## plus fort, sur les images qui suivent un changement de clip. En course : part des images où aucun pied n'est à moins de
+## 5 cm du sol (talon ou plante ; le héros ne doit pas flotter).
 
 const InputFrame := preload("res://src/gameplay/player/input_frame.gd")
 const BONES := ["Hips", "Spine2", "Head", "LeftArm", "LeftForeArm", "RightArm", "RightForeArm", "LeftUpLeg", "LeftLeg",
@@ -24,6 +25,7 @@ var _since := 99
 var _worst: Array = []
 var _shot := {}
 var _depth := {}
+var _float := [0, 0]
 var steps := 0
 
 
@@ -94,6 +96,7 @@ func _run() -> void:
 		var under: Array = (_depth[p] as Array).filter(func(v: float) -> bool: return v < -0.04)
 		print("%-15s pied le plus bas %.1f cm sous le sol, %d images sur %d à plus de 4 cm" % [p, -100.0 * float((_depth[p] as Array).min()),
 			under.size(), (_depth[p] as Array).size()])
+	print("course : aucun pied au sol sur %d images sur %d" % _float)
 	_jolt.sort()
 	var tot := 0.0
 	for v in _jolt:
@@ -137,6 +140,9 @@ func _measure(shot: Dictionary) -> void:
 		if not _depth.has(_phase):
 			_depth[_phase] = []
 		_depth[_phase].append(float(shot["low"]))
+		if _phase == "course":
+			_float[1] += 1
+			_float[0] += int(float(shot["low"]) > 0.05)
 	if _prev_feet.size() == 2 and _hero.is_on_floor():
 		for i in 2:
 			if now[i][1] < 0.03 and _prev_feet[i][1] < 0.03:

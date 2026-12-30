@@ -3,6 +3,8 @@ extends GdUnitTestSuite
 
 const HeroFeet := preload("res://src/gameplay/player/hero_feet.gd")
 const HeroInertia := preload("res://src/gameplay/player/hero_inertia.gd")
+const HeroMotion := preload("res://src/gameplay/player/hero_motion.gd")
+const HeroFootsteps := preload("res://src/gameplay/player/hero_footsteps.gd")
 const FloorInlay := preload("res://src/levels/arena/floor_inlay.gd")
 const GameData := preload("res://src/core/game_data.gd")
 
@@ -39,6 +41,30 @@ func test_soft_reach_is_exact_then_never_reaches_a_straight_leg() -> void:
 func test_inertia_decay_halves_smoothly() -> void:
 	assert_float(HeroInertia.decay(0.0, 0.05)).is_equal(1.0)
 	assert_float(HeroInertia.decay(0.5, 0.05)).is_less(0.001)
+
+
+func test_strike_settling_starts_at_body_speed_and_ends_at_rest() -> void:
+	assert_vector(HeroInertia.settle(0.0)).is_equal(Vector2(1.0, 0.0))
+	assert_float(HeroInertia.settle(0.001).y).is_equal_approx(0.001, 0.0001)
+	assert_float(HeroInertia.settle(0.8).x).is_between(0.03, 0.08)
+	assert_vector(HeroInertia.settle(1.0)).is_equal(Vector2.ZERO)
+
+
+## Presser le pas raccourcit la foulée : la distance couverte ne change pas, donc le pied ne glisse pas.
+func test_run_cadence_trades_stride_for_steps() -> void:
+	var feet: Node = auto_free(HeroFeet.new())
+	var plain := HeroMotion.run_pace(feet, {"run_ground_mps": 6.8}, 5.9, 7.0)
+	var stride := float(feet.get("stride"))
+	var quick := HeroMotion.run_pace(feet, {"run_ground_mps": 6.8, "run_cadence": 1.25}, 5.9, 7.0)
+	assert_float(quick).is_equal_approx(plain * 1.25, 0.001)
+	assert_float(quick * float(feet.get("stride"))).is_equal_approx(plain * stride, 0.001)
+
+
+func test_two_steps_in_a_row_never_sound_the_same() -> void:
+	for i in 20:
+		var a := HeroFootsteps.lilt(i % 2, i, 2.0)
+		assert_float(absf(a)).is_less_equal(2.0)
+		assert_float(absf(a - HeroFootsteps.lilt((i + 1) % 2, i + 1, 2.0))).is_greater(0.1)
 
 
 ## Le tirage GDScript doit rester la copie exacte de `cell_hash` du shader (valeurs calculées à part, entiers 32 bits).

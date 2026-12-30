@@ -392,9 +392,9 @@ func _on_health(current: float, _maximum: float) -> void:
 
 
 ## Enchaîne vers `clip` : par l'élan du corps (`HeroInertia`), ou par un fondu de `blend` s sur l'ancien modèle.
-func _cut(clip: String, blend: float) -> void:
+func _cut(clip: String, blend: float, lead := 0.0) -> void:
 	if inertia != null:
-		inertia.call("cut", clip, blend)
+		inertia.call("cut", clip, blend, lead)
 	else:
 		_playback.play(clip, blend)
 
@@ -568,11 +568,11 @@ func _install_flinch() -> void:
 
 ## Joue `clip` à vitesse 1 depuis `from` (s), tenu `hold` s avec la priorité `priority` ; au-delà, la fin du clip
 ## s'efface si le héros se déplace. Faux si une action plus prioritaire est en cours ou pendant une séquence.
-func _play_at_one(clip: String, hold: float, priority: int, from := 0.0, blend := BLEND) -> bool:
+func _play_at_one(clip: String, hold: float, priority: int, from := 0.0, blend := BLEND, lead := 0.0) -> bool:
 	if suspended or priority < _priority:
 		return false
 	_priority = priority
-	_cut(clip, blend)
+	_cut(clip, blend, lead)
 	_playback.seek(from, true)
 	_playback.speed_scale = KIT_SPEED
 	_lock_left = hold
@@ -599,7 +599,7 @@ func _kit_strike(key: String, hold: float, priority: int, lead := -1.0) -> bool:
 		lead = float(_kit_cfg.get("lead_s", 0.05))
 	var anim := _playback.get_animation(clip)
 	var impact := float(anim.get_meta("impact", 0.0))
-	_play_at_one(clip, hold, priority, clampf(impact - lead, 0.0, anim.length))
+	_play_at_one(clip, hold, priority, clampf(impact - lead, 0.0, anim.length), BLEND, lead)
 	return true
 
 

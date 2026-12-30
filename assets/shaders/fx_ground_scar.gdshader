@@ -34,7 +34,7 @@ void fragment() {
 	float wander = (noise(vec2(z * 1.7, seed + 4.0)) - 0.5) * 0.05 * smoothstep(0.0, 0.3, t);
 	float side = x - wander;
 	float d = abs(side);
-	float inside = smoothstep(w, w * 0.72, d) * step(0.002, w);
+	float inside = smoothstep(w * 1.12, w * 0.55, d) * step(0.002, w);
 	// Lèvre écaillée : la pierre fraîchement cassée est plus claire que la dalle, surtout d'un côté. C'est elle qui rend
 	// l'entaille lisible sur un sol déjà presque noir
 	float lip_w = 0.075 * body * (0.4 + noise(vec2(z * 11.0, seed + 9.0)));

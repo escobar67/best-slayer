@@ -11,6 +11,8 @@ const SHADER := preload("res://assets/shaders/fx_energy_draw.gdshader")
 const NOISE_TEX := preload("res://assets/vfx/textures/fx_noise.png")
 ## Segments d'un filet : assez pour que sa courbe soit lisse.
 const SEGMENTS := 20
+## Vitesse à laquelle le centre des filets rejoint l'arme (/s).
+const FOLLOW := 7.0
 
 static var _mat: ShaderMaterial
 
@@ -27,8 +29,9 @@ var _mesh := ArrayMesh.new()
 var _index := PackedInt32Array()
 
 
-## Lance l'aspiration vers `target` (point `offset` dans son repère), pendant `life` s. Null si coupée ou hors scène.
-static func spawn(parent: Node, target: Node3D, offset: Vector3, color: Color, life: float) -> Node3D:
+## Lance l'aspiration vers `target` (point `offset` dans son repère), pendant `life` s. `share` : part des filets, quand
+## l'énergie se partage entre deux armes ; `phase` (rad) décale leurs départs. Null si coupée ou hors scène.
+static func spawn(parent: Node, target: Node3D, offset: Vector3, color: Color, life: float, share := 1.0, phase := 0.0) -> Node3D:
 	if parent == null or not parent.is_inside_tree() or target == null or not target.is_inside_tree() or life <= 0.05:
 		return null
 	var c: Dictionary = GameData.get_domain("feedback").get("energy_draw", {}) if GameData.get_state() != GameData.State.NOT_LOADED else {}
@@ -36,9 +39,9 @@ static func spawn(parent: Node, target: Node3D, offset: Vector3, color: Color, l
 		return null
 	var fb := parent.get_node_or_null("/root/Feedback")
 	var quality := int(fb.call("fx_quality")) if fb != null and fb.has_method("fx_quality") else 2
-	var count := int((c.get("count", [6, 10, 14]) as Array)[clampi(quality, 0, 2)])
+	var count := maxi(1, roundi(float((c.get("count", [6, 10, 14]) as Array)[clampi(quality, 0, 2)]) * share))
 	var node: MeshInstance3D = (load("res://src/vfx/energy_draw.gd") as GDScript).new()
-	node.call("_setup", target, offset, color, life, count, c)
+	node.call("_setup", target, offset, color, life, count, c, phase)
 	parent.add_child(node)
 	return node
 
@@ -53,7 +56,7 @@ static func path(center: Vector3, to: Vector3, seed: PackedFloat32Array, swirl: 
 	return Vector3(base.x, lerpf(center.y + seed[1], to.y, e), base.z) + flat
 
 
-func _setup(target: Node3D, offset: Vector3, color: Color, life: float, count: int, c: Dictionary) -> void:
+func _setup(target: Node3D, offset: Vector3, color: Color, life: float, count: int, c: Dictionary, phase := 0.0) -> void:
 	name = "EnergieAspiree"
 	top_level = true
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -75,7 +78,7 @@ func _setup(target: Node3D, offset: Vector3, color: Color, life: float, count: i
 	var h1 := float(c.get("rise_max", 1.2))
 	for i in count:
 		# Nombre d'or : départs répartis sans motif régulier, donc sans étoile
-		_seeds.append(PackedFloat32Array([TAU * fmod(float(i) * 0.61803 + 0.13, 1.0), lerpf(h0, h1, fmod(float(i) * 0.7548 + 0.21, 1.0)),
+		_seeds.append(PackedFloat32Array([phase + TAU * fmod(float(i) * 0.61803 + 0.13, 1.0), lerpf(h0, h1, fmod(float(i) * 0.7548 + 0.21, 1.0)),
 			lerpf(r0, r1, fmod(float(i) * 0.5698 + 0.4, 1.0)), fmod(float(i) * 0.4142, 1.0),
 			lerpf(0.55, 1.45, fmod(float(i) * 0.3247, 1.0)) * float(c.get("width_m", 0.2))]))
 		for j in SEGMENTS:
@@ -96,6 +99,8 @@ func _process(delta: float) -> void:
 		queue_free()
 		return
 	var to := _target.global_transform * _offset
+	# Le héros se déplace ou s'élève pendant la préparation : les filets le suivent en douceur, sans se couder
+	_center = _center.lerp(to, 1.0 - exp(-FOLLOW * delta))
 	var cam := get_viewport().get_camera_3d()
 	var eye := cam.global_position if cam != null else to + Vector3(0, 3, 5)
 	var n := _seeds.size() * (SEGMENTS + 1) * 2

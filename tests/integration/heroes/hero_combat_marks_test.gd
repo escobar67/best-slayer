@@ -71,6 +71,31 @@ func test_blade_heat_follows_the_combo() -> void:
 	assert_float(float(heat.get("heat"))).is_equal(0.0)
 
 
+## Lame encore chaude après un combo : la sentence et le coup plongeant gardent leur propre éclat.
+func test_a_special_hit_still_flashes_on_a_warm_blade() -> void:
+	var hero := _spawn("fantassin")
+	for i in 60:
+		await _tick(hero)
+	var fx: Node = hero.get("_hit_fx")
+	fx.get("blade_heat").call("strike", 2, true)
+	fx.call("pulse_sword", 4.0)
+	assert_object(fx.get("_sword_pulse")).is_null()   # en plein combo, la montée suffit
+	hero.set("_special_kind", "plunge")
+	fx.call("pulse_sword", 4.0)
+	assert_object(fx.get("_sword_pulse")).is_not_null()
+	hero.set("_special_kind", "")
+
+
+## Les deux remparts de Brèche sont ses armes : l'énergie de l'ultime se partage entre eux.
+func test_breche_draws_energy_into_both_ramparts() -> void:
+	var hero := _spawn("breche")
+	for i in 60:
+		await _tick(hero)
+	hero.get("_hit_fx").call("draw_ultimate_energy", 0.5)
+	var draws := _world.get_children().filter(func(n: Node) -> bool: return n.get_script() == preload("res://src/vfx/energy_draw.gd"))
+	assert_int(draws.size()).is_equal(2)
+
+
 func test_ultimate_draws_energy_for_its_windup_only() -> void:
 	var hero := _spawn("fantassin")
 	for i in 60:

@@ -117,6 +117,26 @@ func test_scars_open_beside_the_hero_on_alternate_sides() -> void:
 	assert_float(a.global_position.x * b.global_position.x).is_less(0.0)
 
 
+## Une trace s'arrête au bord d'un îlot au lieu de flotter dans le vide.
+func test_a_scar_never_overhangs_a_ledge() -> void:
+	var ledge := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(6.0, 0.8, 2.4)
+	shape.shape = box
+	ledge.add_child(shape)
+	_world.add_child(ledge)
+	ledge.position = Vector3(30.0, 0.4, 0.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var scar := GroundScars.cut(_world, Vector3(30.0, 0.8, 0.9), Vector3.FORWARD, "breche_finisher", 3.2)
+	assert_object(scar).is_not_null()
+	for end: float in [-0.5, 0.5]:
+		var at := scar.global_transform * Vector3(0.0, 0.0, end)
+		assert_float(absf(at.z)).is_less_equal(1.21)
+		assert_float(at.y).is_between(0.8, 0.85)
+
+
 func test_no_scar_in_the_air_or_without_direction() -> void:
 	assert_object(GroundScars.cut(_world, Vector3(0, 6, 0), Vector3.FORWARD, "fantassin_finisher")).is_null()
 	assert_object(GroundScars.cut(_world, Vector3.ZERO, Vector3.UP, "fantassin_finisher")).is_null()

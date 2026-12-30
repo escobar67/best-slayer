@@ -91,19 +91,23 @@ func test_feet_stay_still_once_stopped() -> void:
 ## pendant `frames` images de `move` et de coups répétés.
 func _footing(hero: CharacterBody3D, frames: int, move: Vector2, attack: bool) -> Dictionary:
 	var sk := hero.get_node("Body/Model").find_child("Skeleton3D", true, false) as Skeleton3D
-	var seen := {"low": INF, "slip": 0.0, "n": 0, "prev": []}
+	var seen := {"low": INF, "slip": 0.0, "n": 0, "prev": [], "shown": 0, "floating": 0}
 	var watch := func() -> void:
 		if Engine.is_in_physics_frame():
 			return   # pose du clip, pas encore corrigée ni affichée
 		var now: Array = []
+		var sole := INF
 		for side: String in ["Left", "Right"]:
 			for bone: String in ["Foot", "ToeBase"]:
 				var b := sk.find_bone("mixamorig_" + side + bone)
 				var at := sk.global_transform * sk.get_bone_global_pose(b).origin
 				var h := at.y - (sk.global_transform * sk.get_bone_global_rest(b).origin).y
 				seen["low"] = minf(seen["low"], h)
+				sole = minf(sole, h)
 				if bone == "ToeBase":
 					now.append([at, h, at - hero.global_position])
+		seen["shown"] += 1
+		seen["floating"] += int(sole > 0.05)
 		var prev: Array = seen["prev"]
 		for i in prev.size():
 			var forward: bool = (now[i][2] - prev[i][2]).dot(hero.velocity) > 0.0 and hero.velocity.length() > 2.0
@@ -116,7 +120,8 @@ func _footing(hero: CharacterBody3D, frames: int, move: Vector2, attack: bool) -
 	for f in frames:
 		await _hold(hero, 1, move, InputFrame.ATTACK if attack and f % 6 == 0 else 0)
 	sk.skeleton_updated.disconnect(watch)
-	return {"low": seen["low"], "slip": seen["slip"] / maxf(seen["n"], 1.0)}
+	return {"low": seen["low"], "slip": seen["slip"] / maxf(seen["n"], 1.0),
+		"floating": float(seen["floating"]) / maxf(seen["shown"], 1.0)}
 
 
 ## Les clips du combo descendent la botte du Fantassin jusqu'à 23 cm sous la dalle : elle doit rester dessus.
@@ -136,7 +141,28 @@ func test_feet_do_not_slide_while_running() -> void:
 		await _hold(hero, 150)
 		await _hold(hero, 30, Vector2(0, -1))
 		var seen := await _footing(hero, 60, Vector2(0, -1), false)
-		assert_float(seen["slip"]).override_failure_message("%s : %.2f m/s" % [id, seen["slip"]]).is_less(1.2)
+		assert_float(seen["slip"]).override_failure_message("%s : %.2f m/s" % [id, seen["slip"]]).is_less(0.9)
+		# Une course a des envols, mais le héros touche le sol plus de la moitié du temps
+		assert_float(seen["floating"]).override_failure_message("%s en l'air %.2f" % [id, seen["floating"]]).is_less(0.5)
+		hero.queue_free()
+		await get_tree().process_frame
+
+
+## L'enchaînement par élan ne doit pas mettre le bras en retard : au premier tick actif, la pose est celle du coup.
+func test_the_pose_is_in_place_when_the_hit_lands() -> void:
+	for id: String in ["fantassin", "breche", "demain_9"]:
+		var hero := _spawn(id)
+		await _hold(hero, 150)
+		await _hold(hero, 30, Vector2(0, -1))   # pire cas : le coup part en pleine course
+		var inertia := hero.get_node("Body/Model").find_child("HeroInertia", true, false)
+		var started := [false]
+		hero.connect("attacked", func(_s: int) -> void: started[0] = true)
+		await _hold(hero, 1, Vector2.ZERO, InputFrame.ATTACK)
+		while not started[0]:
+			await _hold(hero, 1)
+		var windup := int((hero.get("_attack_runner").get("phases") as Array)[0])
+		await _hold(hero, windup + 1)
+		assert_float(float(inertia.call("residual"))).override_failure_message(id).is_less(0.2)
 		hero.queue_free()
 		await get_tree().process_frame
 
