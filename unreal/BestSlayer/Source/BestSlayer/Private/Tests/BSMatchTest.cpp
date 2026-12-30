@@ -2,6 +2,7 @@
 
 #include "BSMatchTestData.h"
 #include "BSTestMacros.h"
+#include "Core/BSLangue.h"
 
 #include "Match/BSMatchBlocks.h"
 #include "Match/BSMatchEvents.h"
@@ -533,7 +534,7 @@ BS_TEST(FBSMatchPactTest, "BestSlayer.Match.Events.Pact")
 	BS_TRUE("posé", T.Events.StartEvent(TEXT("autel_pacte"), 3, T.Heroes));
 	const double R = T.Events.PoiPos().Size();
 	BS_TRUE("dans l'anneau", R >= 5.0 && R <= 12.0);
-	BS_TRUE("invite", T.Events.Prompt(T.Heroes[0]).Contains(TEXT("10 %")));
+	BS_TRUE("invite", BSLangue::Show(T.Events.Prompt(T.Heroes[0])).Contains(TEXT("10 %")));
 	BS_TRUE("le pacte attend une touche", T.Events.PromptActs(T.Heroes[0]));
 	BS_TRUE("mort refusé", T.Events.Interact(MatchTestEventHero(1, 0.0, 0.0, false)) == TEXT("dead"));
 	BS_TRUE("pacte 1", T.Events.Interact(T.Heroes[0]).IsEmpty());

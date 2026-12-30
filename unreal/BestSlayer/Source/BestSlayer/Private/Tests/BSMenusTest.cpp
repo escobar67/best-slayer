@@ -1068,7 +1068,11 @@ namespace BSMenusTestUtil
 		S.Paint(R);
 		for (const FRecorder::FLine& L : R.Lines)
 		{
+#ifdef BS_CLOUD_TESTS
 			if (L.Text.Contains(Text)) { return true; }
+#else
+			if (L.Text.Contains(Text, ESearchCase::CaseSensitive)) { return true; } // « Ensemble » n'est pas « Rejouer ensemble »
+#endif
 		}
 		return false;
 	}
@@ -3307,8 +3311,8 @@ BS_TEST(FBSMenusHubLayoutTest, "BestSlayer.Menus.Parvis")
 #endif
 	const FBSMenuHubTotals All = BSMenuHubLayout::Totals(D.Faces);
 	BS_EQ("hub_decor.glb : mêmes matières", All.Mats, BSMenuHubParts::Mats);
-	BS_TRUE("hub_decor.glb : mêmes sommets", FMath::Abs(All.X - BSMenuHubParts::SumX) < 0.5 && FMath::Abs(All.Y - BSMenuHubParts::SumY) < 0.5
-		&& FMath::Abs(All.Z - BSMenuHubParts::SumZ) < 0.5);
+	const double Apart = FMath::Max(FMath::Abs(All.X - BSMenuHubParts::SumX), FMath::Max(FMath::Abs(All.Y - BSMenuHubParts::SumY), FMath::Abs(All.Z - BSMenuHubParts::SumZ)));
+	BS_NEAR("hub_decor.glb : mêmes sommets", Apart, 0.0, 80.0); // un dixième de millimètre par sommet en moyenne (196 160, poids 4)
 	int32 Shadows = 0;
 	for (const FBSMenuHubLight& L : D.Lights) { Shadows += L.bShadow ? 1 : 0; }
 	BS_EQ("trois lampes portent des ombres", Shadows, 3);

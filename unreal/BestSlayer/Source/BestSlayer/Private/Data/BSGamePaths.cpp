@@ -16,7 +16,9 @@ namespace BSGamePathsDetail
 		{
 			GConfig->GetString(TEXT("/Script/BestSlayer.BSGameDataSettings"), TEXT("DataDirectory"), Relative, GEngineIni);
 		}
-		FString Data = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir(), Relative);
+		// ProjectDir est souvent relatif au moteur (« ../../../Documents/… ») : absolu d'abord. Sinon le chemin rendu garde ses « ../ »,
+		// aucun fichier ne se reconnaît dans le dossier des données et Data/reglages n'est jamais posé (vu sur le PC, 30/12)
+		FString Data = FPaths::ConvertRelativePathToFull(FPaths::ConvertRelativePathToFull(FPaths::ProjectDir()), Relative);
 		FPaths::NormalizeDirectoryName(Data);
 		return FPaths::GetPath(Data);
 	}

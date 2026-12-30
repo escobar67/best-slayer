@@ -1,6 +1,7 @@
 // Tests de Progression/ (hasard, objets, offres, XP, portefeuille, butin, mutateurs, partie complète).
 // Cloud : bash unreal/tools/cloud-tests/run.sh progression. PC : BestSlayer.Progression.*
 #include "BSTestMacros.h"
+#include "Core/BSLangue.h"
 
 #if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
 
@@ -587,7 +588,7 @@ BS_TEST(FBSProgressionWalletTest, "BestSlayer.Progression.Wallet")
 	BSP_EQ(W.Amount(TEXT("ferrite")), 1);
 	FString Why;
 	BSP_FALSE(W.Spend({Res(TEXT("gold"), 64), Res(TEXT("ferrite"), 2)}, &Why));
-	BSP_TRUE(Why == TEXT("Il manque 24 or et 1 ferrite"));
+	BSP_TRUE(BSLangue::Show(Why) == TEXT("Il manque 24 or et 1 ferrite"));
 	BSP_EQ(W.Amount(TEXT("gold")), 40);      // tout ou rien
 	BSP_TRUE(W.Spend({Res(TEXT("gold"), 40)}, &Why));
 	BSP_EQ(W.Amount(TEXT("gold")), 0);

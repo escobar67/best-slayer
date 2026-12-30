@@ -11,6 +11,10 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-30, nuit (Claude, même fil, PR 582) : **sur le PC, aucun réglage propre à Unreal n'était lu.** `BSGamePaths::EditorAssets` rendait un chemin relatif
+  (« ../../../Documents/… »), que `BSDataTuning::FileFor` compare à un chemin absolu : `Data/reglages` était ignoré en silence, en jeu comme dans les tests. Tout ce que
+  la PR 567 règle par ces fichiers (combat, boss, objets, HUD, cartes) n'a donc jamais été vu en jeu. Corrigé, avec une ligne au journal au démarrage, une erreur si le dossier
+  manque, et le test `BestSlayer.Data.ReglagesPoses`. Les notes et les captures du PC d'avant ce commit jugent le jeu SANS ces réglages.
 - 2026-12-30, soir (Claude, même fil, PR 582) : **premier passage sur le PC, puis corrections.** Compile, se lance, aucun plantage en jeu, mais corps blancs.
   Cause : `Carte.Sample` dans la matière des pièces, interdit en lancer de rayons, le maître entier ne compilait plus (`matiere_noeuds.py`, garde ajoutée dans `check_matieres.py`).
   Aussi : clips absents recherchés sur le disque à chaque apparition (`BSModelPresenter::Clip`), test de musique qui plantait et coupait toute la série, tests qui

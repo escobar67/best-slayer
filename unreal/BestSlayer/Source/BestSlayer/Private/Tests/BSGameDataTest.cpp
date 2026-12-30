@@ -2,10 +2,14 @@
 // Lancer : UnrealEditor-Cmd.exe "<abs>/BestSlayer.uproject" -ExecCmds="Automation RunTests BestSlayer.; Quit" -unattended -nullrhi -stdout
 
 #include "Data/BSAssetPaths.h"
+#include "Data/BSDataTuning.h"
 #include "Data/BSGameDataLoader.h"
 #include "Data/BSGameDataSubsystem.h"
+#include "Data/BSGamePaths.h"
 #include "Dom/JsonObject.h"
+#include "HAL/FileManager.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/Paths.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -18,6 +22,31 @@ namespace BSDataTest
 	{
 		return static_cast<float>(Obj->GetArrayField(Key)[Index]->AsNumber());
 	}
+}
+
+/** Data/reglages doit se poser sur assets/data : un chemin mal reconnu rend sans bruit les valeurs de Godot. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBSDataTuningAppliesTest, "BestSlayer.Data.ReglagesPoses", BSDataTest::Flags)
+bool FBSDataTuningAppliesTest::RunTest(const FString& Parameters)
+{
+	const BSDataTuning::FScopedOn On;
+	const FString Dir = UBSGameDataSubsystem::ResolveDataDirectory();
+	TestFalse(TEXT("dossier des données absolu"), FPaths::IsRelative(Dir) || Dir.Contains(TEXT("..")));
+	TArray<FString> Files;
+	IFileManager::Get().FindFilesRecursive(Files, *BSDataTuning::Directory(), TEXT("*.json"), true, false);
+	TestTrue(TEXT("des fichiers de réglages"), Files.Num() > 10);
+	for (const FString& File : Files)
+	{
+		FString Relative = File;
+		FPaths::MakePathRelativeTo(Relative, *(BSDataTuning::Directory() + TEXT("/")));
+		const bool bUi = Relative.StartsWith(TEXT("ui/"));
+		const FString Base = bUi ? BSGamePaths::Asset(Relative) : Dir / Relative;
+		TestTrue(Relative + TEXT(" : reconnu"), FPaths::IsSamePath(BSDataTuning::FileFor(Base), File));
+	}
+	FBSGameData Data;
+	TArray<FString> Errors;
+	TestTrue(TEXT("les données réglées se lisent"), FBSGameDataLoader::LoadAll(Dir, Data, Errors));
+	for (const FString& Error : Errors) { AddError(Error); }
+	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBSDataLoadsSliceTest, "BestSlayer.Data.LoadsWholeSlice", BSDataTest::Flags)

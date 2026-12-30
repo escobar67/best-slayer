@@ -3,6 +3,7 @@
 // Cloud (logique pure, sans Unreal) : bash unreal/tools/cloud-tests/run.sh items
 
 #include "../../Tests/BSTestMacros.h"
+#include "Core/BSLangue.h"
 
 #if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
 
@@ -216,16 +217,16 @@ BS_TEST(FBSItemsTransfoFamilies, "BestSlayer.Items.Transformations.FamilyAndAwak
 	Inv.Configure(S.Data.StatMap, S.Data.Transformations, TEXT("fantassin"));
 	const float ArmorBefore = Stats.Get(TEXT("armor"));
 	BS_EQ("1er exemplaire", Inv.Add(Simple(TEXT("a"), TEXT("armure")), Stats).Gained.Num(), 0);
-	BS_TRUE("carte à 2/3", Inv.CardProgress(Simple(TEXT("a"), TEXT("armure"))).Text == TEXT("Armure 2/3 → Bastion"));
+	BS_TRUE("carte à 2/3", BSLangue::Show(Inv.CardProgress(Simple(TEXT("a"), TEXT("armure"))).Text) == TEXT("Armure 2/3 → Bastion"));
 	Inv.Add(Simple(TEXT("b"), TEXT("armure")), Stats);
 	const FBSTransformationProgress Last = Inv.CardProgress(Simple(TEXT("a"), TEXT("armure")));
-	BS_TRUE("carte qui déclenche", Last.Text == TEXT("Armure 3/3 → TRANSFORMATION : Bastion !") && Last.bCompletes);
+	BS_TRUE("carte qui déclenche", BSLangue::Show(Last.Text) == TEXT("Armure 3/3 → TRANSFORMATION : Bastion !") && Last.bCompletes);
 	const FBSItemPickup Third = Inv.Add(Simple(TEXT("a"), TEXT("armure")), Stats);
 	BS_EQ("gagnée au 3e", Third.Gained.Num(), 1);
 	BS_NEAR("ses stats sont posées", Stats.Get(TEXT("armor")) - ArmorBefore, 10.0, 1e-4);
 	BS_EQ("son effet est porté", Inv.Specials().Count(TEXT("bulwark_pulse")), 1);
 	BS_EQ("une seule fois par partie", Inv.Add(Simple(TEXT("a"), TEXT("armure")), Stats).Gained.Num(), 0);
-	BS_TRUE("carte déjà gagnée", Inv.CardProgress(Simple(TEXT("a"), TEXT("armure"))).Text == TEXT("Bastion ✓"));
+	BS_TRUE("carte déjà gagnée", BSLangue::Show(Inv.CardProgress(Simple(TEXT("a"), TEXT("armure"))).Text) == TEXT("Bastion ✓"));
 
 	// Éveil : trois augments différents de CE héros
 	const TCHAR* H = TEXT("fantassin");

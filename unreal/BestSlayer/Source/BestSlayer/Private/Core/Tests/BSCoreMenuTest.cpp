@@ -1,4 +1,5 @@
 #include "../../Tests/BSTestMacros.h"
+#include "Core/BSLangue.h"
 #include "BSCoreTestData.h"
 #include "Core/BSCoreMenuBridge.h"
 #include "Core/BSSettingsStore.h"
@@ -149,8 +150,8 @@ BS_TEST(FBSCoreMenuProfileTest, "BestSlayer.Core.Menus.Profil")
 	}
 	BS_TRUE("points de maîtrise", Menu.Pm > 0);
 	BS_EQ("cinq lignes au plus", Menu.Recent.Num(), 5);
-	BS_TRUE("la plus récente d'abord", Menu.Recent[0] == FString(TEXT("Abandon  ·  Fantassin  ·  12:04")));
-	BS_TRUE("puis la victoire", Menu.Recent[1] == FString(TEXT("Victoire  ·  Fantassin  ·  12:04")));
+	BS_TRUE("la plus récente d'abord", BSLangue::Show(Menu.Recent[0]) == FString(TEXT("Abandon  ·  Fantassin  ·  12:04")));
+	BS_TRUE("puis la victoire", BSLangue::Show(Menu.Recent[1]) == FString(TEXT("Victoire  ·  Fantassin  ·  12:04")));
 	BS_TRUE("rien à reprendre", Menu.Suspended.IsEmpty());
 	BS_EQ("une ligne rejouable par partie", Menu.RecentRuns.Num(), Menu.Recent.Num());
 	BS_TRUE("sans choix gardé, pas de graine", Menu.RecentRuns[0].SeedText.IsEmpty());
