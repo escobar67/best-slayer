@@ -15,12 +15,14 @@ de jeu a déjà ses os de cape (textures reprises à l'octet près).
 
 Usage : python3 tools/art/cape_fantassin_tripo.py      (demande numpy et scipy)
 """
+import io
 import os
 import subprocess
 import sys
 
 import numpy as np
 import scipy.sparse as sp
+from PIL import Image
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
@@ -49,7 +51,13 @@ ARM_LOW_Z = 0.072                   # bas de la copie : bord de son bandage, la 
 ARM_TOP_Z = 0.335
 PLATE_ARM_SHARE = (0.45, 0.9)       # part du mouvement du bras que suit l'épaulière : au sommet, au bord bas
 PLATE_Z = (0.300, 0.225)            # hauteurs de ces deux parts (le bord bas coiffe le bras, il part avec lui)
-PLATE_Y = (0.060, 0.120)            # du cou (fixe) à l'épaule (suit le bras)
+SMOOTH_NEIGHBOURS, SMOOTH_STEPS = 24, 40   # lissage des poids de l'épaule (doublure sans plis)
+SLEEVE_Z, SLEEVE_RGB = 0.222, (40.0, 36.0, 35.0)   # au-dessus du brassard gauche, manche de cuir sombre
+GREY_SPREAD = 24.0                 # écart entre canaux : au-dessous, gris (plaque, cuir) ; au-dessus, tissu bleu ou violet
+LINING = (0.06, 0.20, 0.31)         # doublure sous l'épaulière : y minimal, z minimal, z maximal
+LINING_DARK, LINING_AREA = 48.0, 2e-5   # triangle « noir » (moyenne RVB) et assez grand pour se voir
+DRAPE, DRAPE_RGB = (0.272, 0.045), (14.0, 36.0, 46.0)   # sous cette hauteur et en arrière de ce x : drap de cape
+PLATE_Y = (0.020, 0.150)            # du cou (fixe) à l'épaule (suit le bras)
 SLIM_Z, SLIM = (0.215, 0.255), 0.58 # deltoïde aminci sous l'épaulière (caché au repos, il la traversait bras écarté)
 
 
@@ -165,6 +173,141 @@ def left_arm(mesh, names, head):
     return {"pos": pos, "nor": nor, "uv": mesh["uv"][used], "joints": joints, "weights": weights, "tris": t}
 
 
+def smooth_shoulder(full, pos, body):
+    """Doublure et plaque de l'épaule gauche : poids lissés dans l'espace (la doublure, peinte par morceaux entre buste,
+    clavicule et bras, se froissait en facettes noires dès que le bras bougeait). Plein effet à l'épaule, nul au cou."""
+    near = np.flatnonzero(body & (pos[:, 1] > 0.0) & (pos[:, 2] > 0.14) & (pos[:, 2] < 0.40))
+    u, inv = _weld(pos[near])
+    w = np.zeros((len(u), full.shape[1]))
+    np.add.at(w, inv, full[near])
+    w /= np.bincount(inv)[:, None]
+    _, nb = cKDTree(u).query(u, SMOOTH_NEIGHBOURS)
+    start = w.copy()
+    for _ in range(SMOOTH_STEPS):
+        w = w[nb].mean(1)
+    k = np.clip((u[:, 1] - 0.03) / 0.04, 0, 1)[:, None]
+    full[near] = (start * (1 - k) + w * k)[inv]
+    return near
+
+
+def _albedo(gltf, views):
+    """Fonction uv -> couleur de la texture d'albédo."""
+    tex = gltf["materials"][0]["pbrMetallicRoughness"]["baseColorTexture"]["index"]
+    img = gltf["images"][gltf["textures"][tex]["source"]]
+    rgb = np.asarray(Image.open(io.BytesIO(bytes(views[img["bufferView"]]))).convert("RGB")).astype(float)
+    h, w = rgb.shape[:2]
+    return lambda uv: rgb[(uv[:, 1] % 1 * h).astype(int).clip(3, h - 4), (uv[:, 0] % 1 * w).astype(int).clip(3, w - 4)]
+
+
+def _cloth_patch(gltf, views):
+    """Carré de la texture (coin et taille en uv) qui ne contient que du tissu de cape sombre, sans veine lumineuse :
+    le plus grand trouvé, puis le plus proche de `DRAPE_RGB`."""
+    at = _albedo(gltf, views)
+    n = 512
+    g = (np.arange(n) + 0.5) / n
+    rgb = at(np.stack(np.meshgrid(g, g), -1).reshape(-1, 2)).reshape(n, n, 3)
+    gap = np.abs(rgb - DRAPE_RGB).max(2)
+    ok = (gap < 34) & (rgb[..., 2] > rgb[..., 0] + 6)
+    for side in (40, 32, 26, 20, 16, 12):
+        box = lambda a: np.lib.stride_tricks.sliding_window_view(a, (side, side)).mean((2, 3))
+        fill = box(ok.astype(float))
+        if fill.max() < 0.97:
+            continue
+        cost = np.where(fill >= 0.97, box(gap), np.inf)
+        y, x = np.unravel_index(np.argmin(cost), cost.shape)
+        print("tissu de la doublure : carré de %d/512 en (%.3f, %.3f)" % (side, x / n, y / n))
+        return np.array([x + 1, y + 1]) / n, (side - 2) / n
+    raise SystemExit("aucun carré de tissu de cape dans la texture")
+
+
+def clean_lining(mesh, tris, body, skin, gltf, views):
+    """Doublure sous l'épaulière gauche : quelques grands triangles y sont peints en noir (on y voyait un trou). Chacun
+    prend la texture de son voisin clair le plus grand, en miroir sur leur arête commune (raccord sans couture), puis
+    les normales sont adoucies. Renvoie les triangles ; les sommets des triangles repeints sont doublés."""
+    at = _albedo(gltf, views)
+    pos = mesh["pos"]
+    inside = lambda p: (p[:, 1] > LINING[0]) & (p[:, 2] > LINING[1]) & (p[:, 2] < LINING[2])
+    near = np.flatnonzero(body[tris].all(1) & inside(pos[tris].mean(1)))
+    cross = np.cross(pos[tris[near, 1]] - pos[tris[near, 0]], pos[tris[near, 2]] - pos[tris[near, 0]])
+    area = np.linalg.norm(cross, axis=1) / 2
+    bary = np.array([(1, 1, 1), (4, 1, 1), (1, 4, 1), (1, 1, 4)], float)
+    bary /= bary.sum(1, keepdims=True)
+    tint = np.mean([at((mesh["uv"][tris[near]] * b[:, None]).sum(1)) for b in bary], 0)
+    light, grey = tint.mean(1), np.ptp(tint, axis=1) < GREY_SPREAD
+    _, weld = _weld(pos)
+    origin = np.arange(len(pos))             # sommet d'origine de chaque sommet doublé
+    edges = {}
+    for i, t in enumerate(near):
+        for k in range(3):
+            edges.setdefault(frozenset(weld[tris[t, [k, (k + 1) % 3]]]), []).append(i)
+    dark = (light < LINING_DARK) & grey
+    done, todo = 0, [i for i in np.argsort(-area) if dark[i] and area[i] > LINING_AREA]
+    for _ in range(4):
+        for i in list(todo):
+            t, best = tris[near[i]], None
+            for k in range(3):
+                for j in edges[frozenset(weld[t[[k, (k + 1) % 3]]])]:
+                    if j != i and grey[j] and not dark[j] and area[j] > area[i] * 0.3 and (best is None or area[j] > area[best[0]]):
+                        best = (j, k)
+            if best is None:
+                continue
+            src = {weld[v]: mesh["uv"][v] for v in tris[near[best[0]]]}
+            a, b = weld[t[best[1]]], weld[t[(best[1] + 1) % 3]]
+            far = next(uv for v, uv in src.items() if v not in (a, b))
+            uv = [src.get(weld[v], far) if weld[v] in (a, b) else far for v in t]
+            n = len(mesh["pos"])
+            for key in ("pos", "nor", "uv", "joints", "weights"):
+                mesh[key] = np.concatenate([mesh[key], np.array(uv) if key == "uv" else mesh[key][t]])
+            weld, origin = np.r_[weld, weld[t]], np.r_[origin, origin[t]]
+            skin = np.r_[skin, skin[t]]
+            tris[near[i]] = [n, n + 1, n + 2]
+            dark[i] = False
+            todo.remove(i)
+            done += 1
+    # Lamelle basse, côtés et arrière : drap de cape sombre et mat (en métal, ses facettes brillaient comme des éclats) ;
+    # la cape paraît ainsi sortir de sous la plaque, comme sur l'illustration de référence
+    mid = mesh["pos"][tris].mean(1)
+    shade = np.mean([at((mesh["uv"][tris] * b[:, None]).sum(1)) for b in bary], 0)
+    low = np.flatnonzero((mid[:, 1] > 0.04) & (mid[:, 2] > 0.17) & (mid[:, 2] < DRAPE[0]) & (mid[:, 0] < DRAPE[1])
+                         & (np.ptp(shade, axis=1) < GREY_SPREAD))
+    used, new = np.unique(tris[low], return_inverse=True)
+    q = mesh["pos"][used]
+    flat = np.stack([q[:, 1] - q[:, 0], q[:, 2]], -1)     # déplié : du flanc vers le dos, puis la hauteur
+    flat = (flat - flat.min(0)) / np.ptp(flat, axis=0)
+    corner, size = _cloth_patch(gltf, views)
+    drape_uv = corner + flat * size
+    n = len(mesh["pos"])
+    for key in ("pos", "nor", "uv", "joints", "weights"):
+        mesh[key] = np.concatenate([mesh[key], drape_uv if key == "uv" else mesh[key][used]])
+    weld, origin = np.r_[weld, weld[used]], np.r_[origin, origin[used]]
+    tris[low] = new.reshape(-1, 3) + n
+    # Normales : moyenne des faces autour de chaque point, sans mélanger le dessus de la plaque et la doublure
+    face = cross / np.maximum(2 * area, 1e-12)[:, None]
+    under = face[:, 2] < 0.35
+    total = np.zeros((weld.max() + 1, 3))
+    for k in range(3):
+        np.add.at(total, weld[tris[near[under], k]], cross[under])
+    v = np.unique(tris[near[under]])
+    size = np.linalg.norm(total[weld[v]], axis=1, keepdims=True)
+    mesh["nor"][v] = np.where(size > 1e-9, total[weld[v]] / np.maximum(size, 1e-9), mesh["nor"][v])
+    print("doublure : %d triangles noirs repeints, %d restants" % (done, len(todo)))
+    return tris, origin
+
+
+def dark_sleeve(mesh, arm, gltf, views):
+    """Haut du bras recopié, au-dessus du brassard : manche sombre (un texel de cuir) au lieu d'un moignon de peau claire
+    entre le brassard et l'épaulière. Sommets doublés au bord pour ne pas étirer la texture."""
+    at = _albedo(gltf, views)
+    lining = np.flatnonzero((mesh["pos"][:, 1] > 0.06) & (mesh["pos"][:, 2] > 0.2) & (mesh["pos"][:, 2] < 0.3))
+    texel = mesh["uv"][lining[np.argmin(np.abs(at(mesh["uv"][lining]) - SLEEVE_RGB).sum(1))]]
+    t = arm["tris"]
+    top = arm["pos"][t][:, :, 2].mean(1) > SLEEVE_Z
+    used, new = np.unique(t[top], return_inverse=True)
+    t[top] = new.reshape(-1, 3) + len(arm["pos"])
+    for k in ("pos", "nor", "uv", "joints", "weights"):
+        arm[k] = np.concatenate([arm[k], np.tile(texel, (len(used), 1)) if k == "uv" else arm[k][used]])
+
+
 def build(gltf, views):
     prim, skin = gltf["meshes"][0]["primitives"][0], gltf["skins"][0]
     names = [gltf["nodes"][j]["name"].replace(P, "") for j in skin["joints"]]
@@ -182,12 +325,26 @@ def build(gltf, views):
 
     # 1. Bras gauche : la peau de l'avant-bras au-dessus du bandage laisse la place à la copie du bras droit
     arm = left_arm(mesh, names, head)
+    dark_sleeve(mesh, arm, gltf, views)
     old = share("LeftForeArm", "LeftHand", "LeftArm") > 0.9
     tris = mesh["tris"]
     skin_old = old[tris].all(1) & (mesh["pos"][tris][:, :, 2].min(1) > BANDAGE_Z)
     # 2. Tissu isolé : un triangle à cheval sur la cape et le corps passe entier à la cape (sommets doublés)
     cloth = cape_mask(mesh["pos"], tris, share("RightArm", "RightForeArm", "RightHand", "RightShoulder"))
     cloth &= ~old
+    # Lamelle basse de l'épaulière : grise, pas du tissu (restée au buste, elle se repliait quand le bras avançait)
+    rgb = _albedo(gltf, views)(mesh["uv"])
+    grey = (np.ptp(rgb, axis=1) < GREY_SPREAD) & (mesh["pos"][:, 2] > LINING[1])
+    u, w = _weld(mesh["pos"])
+    vote = np.bincount(w, grey) / np.bincount(w)
+    link = np.r_[tris[:, :2], tris[:, 1:], tris[:, [2, 0]]]
+    for _ in range(3):                       # vote des voisins : pas de sommet isolé, donc pas de déchirure
+        around = np.bincount(w[link[:, 0]], vote[w[link[:, 1]]], len(u)) + np.bincount(w[link[:, 1]], vote[w[link[:, 0]]], len(u))
+        count = np.bincount(w[link[:, 0]], minlength=len(u)) + np.bincount(w[link[:, 1]], minlength=len(u))
+        vote = 0.5 * vote + 0.5 * around / np.maximum(count, 1)
+    plate_low = cloth & (vote[w] > 0.5) & (mesh["pos"][:, 2] > LINING[1])
+    print("lamelle basse rendue à l'épaulière : %d sommets" % plate_low.sum())
+    cloth &= ~plate_low
     tris = tris[~(skin_old)]
     mixed = cloth[tris].any(1) & ~cloth[tris].all(1) & (mesh["pos"][tris][:, :, 2].max(1) < ROOT_LOW)
     twin_src = np.unique(tris[mixed][~cloth[tris[mixed]]])
@@ -201,12 +358,23 @@ def build(gltf, views):
         mesh[k] = np.concatenate([mesh[k], mesh[k][twin_src]])
     cloth = np.r_[cloth, np.ones(len(twin_src), bool)]
 
+    limb_skin = np.r_[old, np.zeros(len(twin_src), bool)] & (mesh["pos"][:, 2] < LINING[1])   # plus haut : reste de manche
+    tris, origin = clean_lining(mesh, tris, ~cloth & ~limb_skin, limb_skin, gltf, views)
+    cloth = cloth[origin]
+
     # 3. Poids : haut fixe (clavicule et buste, plus rien au bras), puis chaînes
     base = len(names)
     full = np.zeros((len(mesh["pos"]), base + len(ORDER) * BONES_PER_CHAIN))
     np.add.at(full, (np.arange(len(full))[:, None], mesh["joints"]), mesh["weights"])
+    share_old = limb_skin[origin]
+    # Doublure et lamelle basse : peintes par morceaux sur le buste, elles passent entières à l'épaule
+    q = mesh["pos"]
+    shell = np.flatnonzero(~cloth & ~share_old & (q[:, 1] > 0.05) & (q[:, 2] > LINING[1]) & (q[:, 2] < LINING[2]))
+    k = np.clip((q[shell, 1] - 0.05) / 0.04, 0, 1)[:, None]
+    moved = full[shell] * k
+    full[shell] -= moved
+    full[shell, idx["LeftShoulder"]] += moved.sum(1)
     # Épaulière : elle tient à la clavicule et accompagne le bras de plus en plus vers son bord bas (sinon il la traverse)
-    share_old = np.r_[old, np.zeros(len(twin_src), bool)]
     stay = np.flatnonzero(~cloth & (full[:, [idx["LeftArm"], idx["LeftShoulder"]]].sum(1) > 0))
     pz, py = mesh["pos"][stay, 2], mesh["pos"][stay, 1]
     follow = np.interp(-pz, [-PLATE_Z[0], -PLATE_Z[1]], PLATE_ARM_SHARE) * np.clip((py - PLATE_Y[0]) / (PLATE_Y[1] - PLATE_Y[0]), 0, 1)
@@ -215,6 +383,7 @@ def build(gltf, views):
     pair = np.where(share_old[stay], full[stay, idx["LeftArm"]], pair)
     full[stay, idx["LeftShoulder"]] = np.where(share_old[stay], full[stay, idx["LeftShoulder"]], pair * (1 - follow))
     full[stay, idx["LeftArm"]] = pair * follow
+    smoothed = smooth_shoulder(full, mesh["pos"], ~cloth & ~share_old)
     # Plaque de hanche droite peinte en partie sur les doigts droits : elle s'étirait en pointe noire à chaque coup
     hand = [i for i, n in enumerate(names) if n.startswith("RightHand")]
     grip = full[:, hand].sum(1)
@@ -234,7 +403,7 @@ def build(gltf, views):
     s = (s * s * (3 - 2 * s))[:, None]
     full[c] *= 1 - s
     full[c, base:] += s * cape_weights(mesh["pos"][c])
-    touched = np.unique(np.r_[c, stay, plate, glove])
+    touched = np.unique(np.r_[c, stay, smoothed, plate, glove])
     top = np.argsort(-full[touched], 1)[:, :4]
     best = np.take_along_axis(full[touched], top, 1)
     mesh["joints"][touched] = top

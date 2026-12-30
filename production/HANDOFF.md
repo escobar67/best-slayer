@@ -18,8 +18,11 @@
   de l'épaulière et supprime la pointe noire de la hanche droite. Squelette d'origine inchangé (clips cuits valides).
   `bras_sous_cape.gd` : borne 22° → 60°. Collisions bras et buste dans `fantassin.json > cape`. Tests
   `fantassin_tripo_cape_test.gd` ; captures `tools/qa/capture_cape_tripo.gd` et `capture_cape_jeu.gd` →
-  `production/qa/evidence/fantassin-cape-separee-2026-12-30/`. data_version 288. Reste : doublure froissée sous
-  l'épaulière (vue de près) ; version Unreal : réexporter le GLB et passer `ArmMaxDeg` de 22 à 60.
+  `production/qa/evidence/fantassin-cape-separee-2026-12-30/`. data_version 288. 2e passe le même jour : cape plus ample (`cape > flutter > spread`), qui bouge au repos (`idle_gust`,
+  `idle_back`) ; doublure lissée et drapée dans le tissu de la cape, manche sombre au-dessus du brassard. Coup 2 : la
+  lame reste à 20 cm de l'axe du bras (test). Relecteurs neufs : 7 à 7,8/10, dernier 7,6. Reste sous AAA : drap
+  sous la plaque sans plis modelés et pointes de cape étirées (limites du maillage Tripo). Version Unreal : réexporter
+  le GLB et passer `ArmMaxDeg` de 22 à 60.
 - 2026-12-20 (Claude, même fil, 2e retour) : **portes aussi à l'intérieur de l'arène** (« un peu partout », pas
   seulement au bord). 5 à 8 points de porte intérieurs par carte (Cour 8, Radôme 6, Fonderie 5), choisis par
   `tools/qa/probe_gate_points.gd` (sol libre, hors îlots, socles et départ du héros). Tirage (`WaveGates.pick`) : pas à

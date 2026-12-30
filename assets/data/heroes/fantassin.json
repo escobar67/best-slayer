@@ -204,7 +204,7 @@
 		"extension_width_ratio": 1.0
 	},
 	"cape": {
-		"_doc": "Cape vivante (cape_vivante.gd, présentation seule) : 3 chaînes d'os à ressort (stiffness, drag, gravity en m/s², radius en m), collisions, flutter (vent), teleport_m ; enabled false = cape figée.",
+		"_doc": "Cape vivante (cape_vivante.gd, présentation seule) : 3 chaînes d'os à ressort (stiffness, drag, gravity en m/s², radius en m), collisions, flutter (vent ; idle_back : souffle vers l'arrière au repos ; spread : écart latéral de chaque pan), teleport_m ; enabled false = cape figée.",
 		"enabled": true,
 		"bone_format": "cape_%s_%d",
 		"chains": ["d", "m", "g", "e", "f"],
@@ -230,7 +230,7 @@
 			"full_speed": 7.0,
 			"drag_per_speed": 0.6,
 			"gust_hz": 0.7,
-			"idle_gust": 0.4,
+			"idle_gust": 1.1, "idle_back": 1.1, "spread": {"d": -0.15, "m": 0.1, "g": 0.4, "e": 0.1, "f": 0.0},
 			"run_gust": 1.5,
 			"run_lift": 1.0
 		}

@@ -8,7 +8,7 @@ const GameData := preload("res://src/core/game_data.gd")
 const CHAINS := ["d", "m", "g", "e", "f"]
 const ARM := ["mixamorig_LeftArm", "mixamorig_LeftForeArm", "mixamorig_LeftHand"]
 const DT := 1.0 / 60.0
-## Mesures du 2026-12-24 : 17 311 sommets de tissu ; bras gauche recopié du droit, environ 2 000 sommets.
+## Mesures du 2026-12-24 : 17 108 sommets de tissu ; bras gauche recopié du droit, environ 2 000 sommets.
 const MIN_CLOTH := 15000
 const MIN_ARM := 1000
 const FOLLOWS := 0.01
@@ -113,3 +113,49 @@ func _back_offset(cape: Node, seconds: float, speed: float) -> float:
 	_sk.skeleton_updated.disconnect(read)
 	assert_bool(is_nan(seen[0])).is_false()
 	return seen[0]
+
+
+func test_combo_blade_never_touches_the_left_arm() -> void:
+	# Lame (axe de l'épée, demi-largeur 8 cm) et bras gauche (≈ 5 cm) dans la pose affichée, modificateurs compris.
+	var ap := _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	ap.add_animation_library("kit", load("res://assets/animations/fantassin_tripo_kit.res") as AnimationLibrary)
+	var sk := _sk
+	var sword := _model.find_child("Epee", true, false) as Node3D
+	var nearest := [INF]
+	sk.skeleton_updated.connect(func() -> void:
+		if not ap.is_playing():
+			return
+		var at := func(bone: String) -> Transform3D:
+			return sk.global_transform * sk.get_bone_global_pose(sk.find_bone("mixamorig_" + bone))
+		var blade: Transform3D = at.call("RightHand") * sword.transform
+		var elbow: Vector3 = at.call("LeftForeArm").origin
+		for other: String in ["LeftArm", "LeftHand"]:
+			var c := Geometry3D.get_closest_points_between_segments(blade * Vector3(0, 0.2, 0), blade * Vector3(0, 0.94, 0),
+				elbow, at.call(other).origin)
+			nearest[0] = minf(nearest[0], c[0].distance_to(c[1])))
+	ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	for clip: String in ["kit/combo_1", "kit/combo_2", "kit/combo_3"]:
+		nearest[0] = INF
+		ap.play(clip)
+		for k in int(ap.get_animation(clip).length * 30.0) - 1:
+			ap.advance(1.0 / 30.0)
+			await get_tree().process_frame
+		assert_float(nearest[0]).override_failure_message("%s : lame à %.3f m du bras gauche" % [clip, nearest[0]]) \
+			.is_between(0.13, 5.0)
+
+
+func test_cape_moves_with_the_wind_when_the_hero_stands_still() -> void:
+	# Arrange : héros immobile, phase de rafale fixée, une seconde pour laisser la cape se poser
+	var cape := CapeVivante.install(_model, GameData.get_domain("hero_fantassin").get("cape", {}))
+	cape.set_process(false)
+	cape.set("_phase", 0.0)
+	_sk.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	var low := await _back_offset(cape, 1.0, 0.0)
+	var high := low
+	# Act : 5 s d'attente, relevées tous les quarts de seconde
+	for k in 20:
+		var at := await _back_offset(cape, 0.25, 0.0)
+		low = minf(low, at)
+		high = maxf(high, at)
+	# Assert : la cape vit, sans jamais flotter comme en course
+	assert_float(high - low).override_failure_message("course du bas de cape au repos : %.3f m" % (high - low)).is_between(0.01, 0.4)

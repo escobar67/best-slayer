@@ -7,9 +7,10 @@ const MODEL := "res://assets/models/characters/chr_fantassin_tripo.tscn"
 const HeroAnimator := preload("res://src/gameplay/player/hero_animator.gd")
 const LIBS := {"quaternius": HeroAnimator.TRIPO_MOTION_PATH, "posture": HeroAnimator.TRIPO_POSTURE_PATH,
 	"ual": HeroAnimator.TRIPO_UAL_PATH, "kit": HeroAnimator.TRIPO_KIT_PATH}
+## Clips réellement joués en jeu (`hero_animator.gd > KIT_CLIPS`), pas les coups Mixamo d'origine.
 ## [clip, vitesse m/s, durée avant la première photo (s), nombre de photos, écart entre photos (s)]
-const MOMENTS := [["ual/Sword_Idle", 0.0, 1.0, 1, 0.0], ["run", 7.0, 1.0, 3, 0.19], ["dash", 14.0, 0.2, 1, 0.0],
-	["attack_1", 0.0, 0.3, 2, 0.25], ["attack_2", 0.0, 0.35, 1, 0.0], ["attack_3", 0.0, 0.45, 2, 0.3]]
+const MOMENTS := [["ual/Sword_Idle", 0.0, 1.0, 1, 0.0], ["run", 7.0, 1.0, 3, 0.19], ["kit/dash", 14.0, 0.2, 1, 0.0],
+	["kit/combo_1", 0.0, 0.15, 2, 0.2], ["kit/combo_2", 0.0, 0.15, 2, 0.2], ["kit/combo_3", 0.0, 0.35, 1, 0.0]]
 ## Position de la caméra et point visé, dans le repère du héros (regarde +Z, sa gauche est +X), champ
 const VIEWS := {"gauche": [Vector3(3.0, 1.2, 0.2), Vector3(0, 0.95, 0), 40.0],
 	"dos": [Vector3(1.7, 1.4, -2.5), Vector3(0, 0.95, 0), 40.0],

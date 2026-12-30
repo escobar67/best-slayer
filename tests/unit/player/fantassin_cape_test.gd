@@ -145,6 +145,11 @@ func test_disabled_or_missing_config_leaves_the_cape_at_rest() -> void:
 
 func test_cape_trails_when_running_then_falls_back_when_stopped() -> void:
 	_install()
+	# Sans le vent du repos (testé à part) : la retombée ne dépend pas du moment de la bouffée
+	var calm := _cfg().duplicate(true)
+	calm.flutter.idle_gust = 0.0
+	calm.flutter.idle_back = 0.0
+	_cape.set("_cfg", calm)
 	var rest := await _run_for(0.8, 0.0)
 	var run := await _run_for(1.0, 7.0)
 	var stop := await _run_for(1.5, 0.0)

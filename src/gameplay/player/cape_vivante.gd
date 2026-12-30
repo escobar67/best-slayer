@@ -180,7 +180,26 @@ func advance(delta: float) -> void:
 		+ 0.5 * sin(_time * float(fl.get("gust_hz", 0.7)) * 2.3 * TAU + _phase * 1.7)
 	force += side * gust * lerpf(float(fl.get("idle_gust", 0.0)), float(fl.get("run_gust", 0.0)), run)
 	force += Vector3.UP * float(fl.get("run_lift", 0.0)) * run
+	# Au repos, le vent gonfle la cape vers l'arrière par bouffées lentes : jamais plaquée au dos, jamais figée
+	var puff := 1.0 + 0.7 * sin(_time * float(fl.get("gust_hz", 0.7)) * 0.45 * TAU + _phase * 0.6)
+	force -= _model.global_basis.z.normalized() * float(fl.get("idle_back", 0.0)) * puff * (1.0 - run)
 	simulator.external_force = force
+	_spread_chains(fl.get("spread", {}))
+
+
+## Écarte les pans en éventail : la pesanteur de chaque chaîne penche vers la gauche (+) ou la droite (-) du héros.
+func _spread_chains(spread: Dictionary) -> void:
+	if spread.is_empty():
+		return
+	var left := _model.global_basis.x.normalized()
+	for i in simulator.setting_count:
+		var chain := simulator.get_root_bone_name(i).get_slice("_", 1)
+		var dir := (Vector3.DOWN + left * float(spread.get(chain, 0.0))).normalized()
+		if simulator.is_config_individual(i):
+			for j in simulator.get_joint_count(i):
+				simulator.set_joint_gravity_direction(i, j, dir)
+		else:
+			simulator.set_gravity_direction(i, dir)
 
 
 ## Position (monde) de chaque articulation simulée : tests et mesures.
