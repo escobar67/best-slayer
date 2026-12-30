@@ -74,10 +74,9 @@ def still(foes, eye, look, cfg):
     return out
 
 
-def hides(body, foes, eye, look, cfg):
-    """Part d'un boss que ce corps cache à l'écran ; 0 s'il ne doit pas s'effacer (FBSCrowdRank::Hides)."""
-    veil = cfg["voile"]
-    if body.boss or body.fought or (body.ready or body.near) and not veil.get("force_attaque", 0) or not (body.elite or body.height >= veil["grand_m"]):
+def covers(body, foes, eye, look):
+    """Part d'un boss que ce corps couvre à l'écran (FBSCrowdRank::Covers)."""
+    if body.boss:
         return 0.0
     mine, most = _seen(body, eye, look), 0.0
     common = lambda a, ha, b, hb: max(min(a + ha, b + hb) - max(a - ha, b - hb), 0.0)
@@ -87,6 +86,21 @@ def hides(body, foes, eye, look, cfg):
             wide = common(mine[0], mine[3] * body.wide, boss[0], boss[3] * f.wide)
             most = max(most, wide * common(mine[1], mine[3], boss[1], boss[3]) / (boss[3] ** 2 * 4 * f.wide))
     return min(most, 1.0)
+
+
+def covered(foes, eye, look, cfg):
+    """Somme de ces parts pour toute la foule (FBSCrowdRank::CoveredBy)."""
+    return sum(covers(f, foes, eye, look) for f in foes) if cfg["voile"].get("part_petite", 0) else 0.0
+
+
+def hides(body, foes, eye, look, cfg, total=0.0):
+    """Ce qui décide de l'effacement, à comparer à voile > part (FBSCrowdRank::Hides) ; total : covered()."""
+    veil = cfg["voile"]
+    if body.fought or (body.ready or body.near) and not veil.get("force_attaque", 0):
+        return 0.0
+    part, small = covers(body, foes, eye, look), veil.get("part_petite", 0)
+    alone = part if body.elite or body.height >= veil["grand_m"] else 0.0
+    return max(alone, min(veil["part"] * min(part / small, total / veil["part_foule"]), 1.0)) if small else alone
 
 
 def window(foes, eye, look):

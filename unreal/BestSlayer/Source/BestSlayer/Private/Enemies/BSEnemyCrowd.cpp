@@ -219,6 +219,7 @@ void UBSEnemyCrowd::ShowRanks(const FVector& Eye, const FVector& Ahead, float Fo
 	TArray<float> Wanted;
 	Rank.Aim(Foes, Eye, Ahead, FMath::Tan(FMath::DegreesToRadians(51.f)) / FMath::Tan(FMath::DegreesToRadians(FMath::Clamp(FovDeg, 5.f, 170.f) * 0.5f)), Wanted);
 	Lift = FMath::FInterpConstantTo(Lift, Rank.Force(Foes.Num()), DeltaTime, 1.f / FMath::Max(Rank.FallS, 0.01f));
+	const float Covered = Rank.CoveredBy(Foes, Eye, Ahead);
 	for (int32 I = 0; I < Owners.Num(); ++I)
 	{
 		FMember& Member = Members[Owners[I]];
@@ -237,7 +238,7 @@ void UBSEnemyCrowd::ShowRanks(const FVector& Eye, const FVector& Ahead, float Fo
 			Send(Enemy, FBSCrowdRank::LiftSlot, Lift);
 		}
 		FBSCrowdWindow Window = Member.Window;
-		Rank.StepVeil(Member.Veil, Rank.Hides(Foes[I], Foes, Eye, Ahead, &Window), Foes[I], DeltaTime);
+		Rank.StepVeil(Member.Veil, Rank.Hides(Foes[I], Foes, Eye, Ahead, &Window, Covered), Foes[I], DeltaTime);
 		if (Member.Veil.Shown > 0.f) { SendWindow(Member, Enemy, Window); }
 		if (Member.Veil.Shown != Member.SentVeil)
 		{
