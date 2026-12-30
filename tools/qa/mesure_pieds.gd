@@ -119,11 +119,15 @@ func _hold(seconds: float, buttons := 0) -> void:
 func _snapshot() -> Dictionary:
 	var now: Array = []
 	var low := INF
+	# Entre deux ticks physiques, le corps devrait déjà avoir avancé de cela : le tremblement commun à tout le corps sur un
+	# écran rapide n'est pas un glissement du pied
+	var ahead := _hero.velocity * Engine.get_physics_interpolation_fraction() / Engine.physics_ticks_per_second
+	ahead.y = 0.0
 	for side in ["Left", "Right"]:
 		var b := _sk.find_bone("mixamorig_%sToeBase" % side)
-		var p := (_sk.global_transform * _sk.get_bone_global_pose(b)).origin
+		var p := (_sk.global_transform * _sk.get_bone_global_pose(b)).origin + ahead
 		var rest := (_sk.global_transform * _sk.get_bone_global_rest(b)).origin.y
-		now.append([p, p.y - rest, p - _hero.global_position])
+		now.append([p, p.y - rest, p - ahead - _hero.global_position])
 		var a := _sk.find_bone("mixamorig_%sFoot" % side)
 		low = minf(low, minf(p.y - rest, (_sk.global_transform * _sk.get_bone_global_pose(a)).origin.y
 			- (_sk.global_transform * _sk.get_bone_global_rest(a)).origin.y))

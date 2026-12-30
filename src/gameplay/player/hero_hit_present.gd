@@ -230,8 +230,9 @@ func attach_weapon_auras(visual: Node3D) -> void:
 ## Montée brève de l'éclat de l'épée sur un coup. Retenue (`feedback.json > hero_light`, 2026-12-08) : la lumière du
 ## coup vient de la traîne et de l'impact, pas de l'arme qui s'allumait à 3,7-5,8 à chaque coup.
 func pulse_sword(strength: float) -> void:
-	if blade_heat != null and _h._special_kind == "" and float(blade_heat.get("heat")) > 0.15:
-		return   # la lame monte déjà avec le combo : pas de second éclat par-dessus ; un coup spécial garde le sien
+	if blade_heat != null and blade_heat.is_processing():
+		blade_heat.call("flash", 0.3)   # une seule main sur la matière de la lame : l'éclat passe par sa chaleur
+		return
 	var aura_peak := HeroLight.aura_peak(_h._hero_light(), 0.6 + strength * 0.42)
 	WeaponAura.pulse(_h, _weapon_aura, aura_peak, 0.34)
 	if sword_extension != null and sword_extension.visible:
@@ -298,7 +299,8 @@ func show_sword_arc() -> void:
 		if _sword_pulse:
 			_sword_pulse.kill()   # un éclat encore en train de retomber ne se dispute pas la lame
 		blade_heat.call("strike", _h._combo_step, release)
-	pulse_sword(5.8 if _h._return_cut else (4.8 if _h._is_finisher() else 3.7))
+	else:
+		pulse_sword(5.8 if _h._return_cut else (4.8 if _h._is_finisher() else 3.7))
 	# Souffle de la lame, au moment où l'entaille se trace (le son du coup qui touche est joué à l'impact)
 	var swing: String = _h._attack_sfx("thrust" if _h._special_kind == "charge" else ("spin" if _h._variant == "pause" else \
 		("finisher" if _h._is_finisher() and _h._special_kind != "dash" else "swing")))
@@ -350,7 +352,7 @@ func draw_ultimate_energy(duration: float) -> void:
 				EnergyDraw.spawn(_h.get_parent(), walls[i] as Node3D, _outer_face(mi) if mi != null else Vector3.ZERO,
 					Roster.COLORS[_h.hero_id], duration, 0.6, 1.9 * i)
 			return
-	var height: float = {"breche": 1.25, "severe": 2.35, "demain_9": 1.15}.get(_h.hero_id, 1.2)
+	var height: float = {"breche": 1.25, "severe": 2.35, "demain_9": 1.38}.get(_h.hero_id, 1.2)
 	# Repère du modèle, pas du héros : Demain-9 et Sévère s'élèvent pendant la préparation
 	var at := visual.global_transform.affine_inverse() * (visual.global_position + Vector3.UP * height)
 	EnergyDraw.spawn(_h.get_parent(), visual, at, Roster.COLORS[_h.hero_id], duration)

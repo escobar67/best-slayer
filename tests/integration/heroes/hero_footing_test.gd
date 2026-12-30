@@ -134,6 +134,9 @@ func _footing(hero: CharacterBody3D, frames: int, move: Vector2, attack: bool) -
 			return   # pose du clip, pas encore corrigée ni affichée
 		var now: Array = []
 		var sole := INF
+		# Le corps avance par ticks : son retard sur l'écran est commun à tout le héros, ce n'est pas un glissement
+		var ahead := hero.velocity * Engine.get_physics_interpolation_fraction() / Engine.physics_ticks_per_second
+		ahead.y = 0.0
 		for side: String in ["Left", "Right"]:
 			for bone: String in ["Foot", "ToeBase"]:
 				var b := sk.find_bone("mixamorig_" + side + bone)
@@ -142,7 +145,7 @@ func _footing(hero: CharacterBody3D, frames: int, move: Vector2, attack: bool) -
 				seen["low"] = minf(seen["low"], h)
 				sole = minf(sole, h)
 				if bone == "ToeBase":
-					now.append([at, h, at - hero.global_position])
+					now.append([at + ahead, h, at - hero.global_position])
 		seen["shown"] += 1
 		seen["floating"] += int(sole > 0.05)
 		var prev: Array = seen["prev"]
@@ -150,7 +153,7 @@ func _footing(hero: CharacterBody3D, frames: int, move: Vector2, attack: bool) -
 			var forward: bool = (now[i][2] - prev[i][2]).dot(hero.velocity) > 0.0 and hero.velocity.length() > 2.0
 			if now[i][1] < 0.03 and prev[i][1] < 0.03 and not forward:
 				var d: Vector3 = now[i][0] - prev[i][0]
-				seen["slip"] += Vector2(d.x, d.z).length() * 60.0
+				seen["slip"] += Vector2(d.x, d.z).length() / maxf(get_process_delta_time(), 0.001)
 				seen["n"] += 1
 		seen["prev"] = now
 	sk.skeleton_updated.connect(watch)
@@ -220,3 +223,33 @@ func test_attack_starts_from_the_displayed_pose_then_settles() -> void:
 		last = float(inertia.call("residual"))
 		await _hold(hero, 1)
 	assert_float(last).is_less(start * 0.35)
+
+
+## Sur un écran plus rapide que la physique, le corps attend le tick suivant : la jambe d'appui ne tremble pas pour autant
+## (le pied vissé au monde faisait sauter le genou de 12 cm un tick sur deux).
+func test_running_legs_do_not_shake_between_physics_ticks() -> void:
+	var fps := Engine.max_fps
+	Engine.max_fps = 144
+	var hero := _spawn("fantassin")
+	await _hold(hero, 150)
+	await _hold(hero, 40, Vector2(0, -1))
+	var sk := hero.get_node("Body/Model").find_child("Skeleton3D", true, false) as Skeleton3D
+	var seen := {"prev": null, "speed": -1.0, "worst": 0.0, "n": 0}
+	var watch := func() -> void:
+		var dt := get_process_delta_time()
+		if Engine.is_in_physics_frame() or dt <= 0.0:
+			return
+		var knee := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("mixamorig_LeftLeg")).origin - hero.global_position
+		if seen["prev"] != null:
+			var speed := (knee - (seen["prev"] as Vector3)).length() / dt
+			if seen["speed"] >= 0.0:
+				seen["worst"] = maxf(seen["worst"], absf(speed - float(seen["speed"])) * dt)
+				seen["n"] += 1
+			seen["speed"] = speed
+		seen["prev"] = knee
+	sk.skeleton_updated.connect(watch)
+	await _hold(hero, 45, Vector2(0, -1))
+	sk.skeleton_updated.disconnect(watch)
+	Engine.max_fps = fps
+	assert_int(seen["n"]).is_greater(20)
+	assert_float(seen["worst"]).override_failure_message("saut de %.3f m" % seen["worst"]).is_less(0.06)

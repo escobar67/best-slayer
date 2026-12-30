@@ -78,12 +78,29 @@ func test_a_special_hit_still_flashes_on_a_warm_blade() -> void:
 		await _tick(hero)
 	var fx: Node = hero.get("_hit_fx")
 	fx.get("blade_heat").call("strike", 2, true)
+	fx.get("blade_heat").set("_flash", 0.0)
 	fx.call("pulse_sword", 4.0)
-	assert_object(fx.get("_sword_pulse")).is_null()   # en plein combo, la montée suffit
-	hero.set("_special_kind", "plunge")
-	fx.call("pulse_sword", 4.0)
-	assert_object(fx.get("_sword_pulse")).is_not_null()
-	hero.set("_special_kind", "")
+	assert_float(float(fx.get("blade_heat").get("_flash"))).is_greater(0.2)
+	assert_object(fx.get("_sword_pulse")).is_null()   # une seule main sur la matière : pas d'animation concurrente
+
+
+## Entre deux coups d'un combo, la lame ne remonte jamais toute seule (deux animations se la disputaient).
+func test_blade_never_brightens_between_two_hits() -> void:
+	var hero := _spawn("fantassin")
+	for i in 60:
+		await _tick(hero)
+	var mat: StandardMaterial3D = hero.get("_hit_fx").get("_sword_energy")
+	var hits := [0]
+	hero.connect("attacked", func(_s: int) -> void: hits[0] += 1)
+	await _tick(hero, InputFrame.ATTACK)
+	for i in 8:
+		await _tick(hero)
+	var last := mat.emission_energy_multiplier
+	for i in 60:
+		await _tick(hero)
+		assert_float(mat.emission_energy_multiplier).is_less_equal(last + 0.02)
+		last = mat.emission_energy_multiplier
+	assert_int(hits[0]).is_equal(1)
 
 
 ## Les deux remparts de Brèche sont ses armes : l'énergie de l'ultime se partage entre eux.

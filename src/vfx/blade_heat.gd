@@ -68,6 +68,21 @@ func strike(step: int, release: bool) -> void:
 	else:
 		_hold = float(_cfg.get("hold_s", 0.7))
 		_half = float(_cfg.get("cool_half_s", 0.18))
+	_take_over()
+
+
+## Éclat bref par-dessus la chaleur en cours (coup spécial, compétence).
+func flash(amount: float) -> void:
+	_flash = maxf(_flash, amount)
+	_take_over()
+
+
+## La chaleur devient seule à écrire la matière : un éclat d'aura (`WeaponAura.pulse`) encore en cours s'arrête.
+func _take_over() -> void:
+	for aura in _auras:
+		var running: Tween = aura.get_meta("tween") if aura.has_meta("tween") else null
+		if running != null and running.is_valid():
+			running.kill()
 	set_process(true)
 
 
@@ -78,7 +93,7 @@ func charge(amount: float, seconds: float) -> void:
 	_half = float(_cfg.get("release_half_s", 0.24))
 	var tw := create_tween()
 	tw.tween_property(self, "heat", maxf(heat, amount), seconds).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-	set_process(true)
+	_take_over()
 
 
 func _process(delta: float) -> void:

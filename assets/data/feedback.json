@@ -553,7 +553,7 @@
 	},
 	"hero_motion": {
 		"_doc": "Mouvement des héros (hero_motion.gd, présentation seule) : inertia = élan gardé entre deux gestes ; feet = pieds plantés, cadence_share = part de l'écart de vitesse prise par la cadence.",
-		"inertia": {"enabled": true, "halflife_per_blend": 0.8, "halflife_min_s": 0.02, "halflife_max_s": 0.13, "max_carry_rad_s": 30, "lead_stretch": 1.55},
+		"inertia": {"enabled": true, "halflife_per_blend": 0.8, "halflife_min_s": 0.02, "halflife_max_s": 0.13, "max_carry_rad_s": 6, "lead_stretch": 1.55},
 		"feet": {"enabled": true, "contact_m": 0.035, "leave_m": 0.075, "clip_step_mps": 1.6, "run_slack_m": 0.2, "step_trigger_m": 0.2,
 			"step_time_s": 0.16, "step_height_m": 0.07, "max_drift_m": 0.6, "release_half_s": 0.05, "full_speed": 6.0, "run_contact_m": 0.06, "run_clear_m": 0.03, "run_sink_share": 0.9, "run_sink_max_m": 0.26, "heard_m": 0.05, "heard_still_m": 0.12, "sink_half_s": 0.03,
 			"cadence_share": 0.5, "stride_min": 0.8, "stride_max": 1.25},
@@ -568,7 +568,7 @@
 		"fantassin_plunge": {"length": 1.3, "cut_w": 0.16, "char": 0.45, "opacity": 0.75, "turn": 12},
 		"breche_finisher": {"length": 3.2, "cut_w": 0.085, "char": 0.45, "opacity": 0.75, "apart": 1.35, "converge_deg": 16},
 		"demain_finisher": {"length": 2.8, "cut_w": 0.065, "char": 0.6, "opacity": 0.72, "shift": 0.6, "turn": 18},
-		"severe_finisher": {"length": 3.6, "cut_w": 0.12, "char": 0.9, "opacity": 0.85, "shift": 0.5, "turn": 12}
+		"severe_finisher": {"length": 3.6, "cut_w": 0.15, "char": 0.9, "opacity": 0.85, "shift": 0.5, "turn": 25}
 	},
 	"energy_draw": {
 		"_doc": "Énergie aspirée avant l'ultime (energy_draw.gd) : count par qualité, radius et rise = départs (m).",
