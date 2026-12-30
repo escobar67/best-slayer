@@ -73,6 +73,7 @@ bool FBSCrowdRank::Load(const FBSFlatJson& Json)
 	Yield = FMath::Clamp(Json.NumberOr(TEXT("rangs.efface"), Yield), 0.f, 1.f);
 	EliteRank = -FMath::Clamp(Json.NumberOr(TEXT("rangs.elite"), 0.f), 0.f, 1.f);
 	BSCrowdRankDetail::ReadById(Json, TEXT("rangs.boss_gain."), 1.f, MaxBossGain, BossGains);
+	BSCrowdRankDetail::ReadById(Json, TEXT("rangs.trophee."), 0.2f, 1.f, Trophies);
 	BSCrowdRankDetail::ReadById(Json, TEXT("rangs.voile.largeur."), 0.1f, 4.f, Wides);
 	RiseS = Json.NumberOr(TEXT("rangs.monte_s"), RiseS);
 	FallS = Json.NumberOr(TEXT("rangs.baisse_s"), FallS);

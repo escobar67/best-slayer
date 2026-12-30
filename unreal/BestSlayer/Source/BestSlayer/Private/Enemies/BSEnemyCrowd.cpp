@@ -237,6 +237,7 @@ void UBSEnemyCrowd::ShowRanks(const FVector& Eye, const FVector& Ahead, float Fo
 			Member.SentLift = Lift;
 			Send(Enemy, FBSCrowdRank::LiftSlot, Lift);
 		}
+		if (Foes[I].bElite) { SendTrophy(Member, Enemy, Rank.TrophyLight(Enemy.EnemyId, Member.Rank, Lift)); }
 		FBSCrowdWindow Window = Member.Window;
 		Rank.StepVeil(Member.Veil, Rank.Hides(Foes[I], Foes, Eye, Ahead, &Window, Covered), Foes[I], DeltaTime);
 		if (Member.Veil.Shown > 0.f) { SendWindow(Member, Enemy, Window); }
@@ -257,6 +258,22 @@ void UBSEnemyCrowd::Send(ABSEnemyBase& Enemy, int32 Slot, float Value)
 	Enemy.ForEachComponent<UMeshComponent>(false, [Slot, Value](UMeshComponent* Part)
 	{
 		if (Part->ComponentHasTag(UBSEliteComponent::TrophyTag)) { Part->SetCustomPrimitiveDataFloat(Slot, Value); }
+	});
+}
+
+void UBSEnemyCrowd::SendTrophy(FMember& Member, ABSEnemyBase& Enemy, float Light)
+{
+	// Pendant l'effacement il porte une matière prêtée, déjà assombrie par le rang : on attend qu'elle soit rendue
+	if (Member.Worn.IsLent() || FMath::Abs(Light - Member.SentTrophy) < (Light >= 1.f ? 1.0e-4f : 0.02f)) { return; }
+	Enemy.ForEachComponent<UMeshComponent>(false, [&Member, Light](UMeshComponent* Part)
+	{
+		if (!Part->ComponentHasTag(UBSEliteComponent::TrophyTag)) { return; }
+		for (int32 Slot = 0; Slot < Part->GetNumMaterials(); ++Slot)
+		{
+			UMaterialInstanceDynamic* Skin = Part->GetMaterial(Slot) != nullptr ? Part->CreateDynamicMaterialInstance(Slot) : nullptr;
+			if (Skin != nullptr) { Skin->SetScalarParameterValue(TEXT("Brightness"), Light); }
+		}
+		Member.SentTrophy = Light;
 	});
 }
 

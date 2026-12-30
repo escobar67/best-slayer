@@ -277,6 +277,27 @@ def _window_group():
     return g
 
 
+def _hush(m, share):
+    """FBSCrowdRank::TrophyLight : le trophée d'un Élite qui attend, plus sourd ; entier dès qu'il attaque."""
+    new, link = m.node_tree.nodes.new, m.node_tree.links.new
+    info, split, wait, crowd, dim = new("ShaderNodeObjectInfo"), new("ShaderNodeSeparateColor"), new("ShaderNodeMapRange"), new("ShaderNodeMath"), new("ShaderNodeVectorMath")
+    link(info.outputs["Color"], split.inputs[0])
+    link(split.outputs[1], wait.inputs[0])
+    for k, v in enumerate((.5, 1.0, share - 1, 0.0), 1):
+        wait.inputs[k].default_value = v
+    crowd.operation, crowd.inputs[2].default_value = "MULTIPLY_ADD", 1.0
+    link(wait.outputs[0], crowd.inputs[0])
+    link(split.outputs[2], crowd.inputs[1])   # rien dans un duel
+    dim.operation = "SCALE"
+    base = m.node_tree.nodes["Principled BSDF"].inputs["Base Color"]
+    if base.is_linked:
+        link(base.links[0].from_socket, dim.inputs[0])
+    else:
+        dim.inputs[0].default_value = base.default_value[:3]
+    link(crowd.outputs[0], dim.inputs["Scale"])
+    link(dim.outputs[0], base)
+
+
 def _boss_rim(boss_id):
     """Liseré propre à un boss (reglages/bosses.json > model > lisere), sinon celui de tous les boss."""
     return dict(READ["bosses"], **_merged("bosses.json").get(boss_id, {}).get("model", {}).get("lisere", {}))
@@ -490,6 +511,9 @@ class Crowd:
         """Trophées dont les gouttières luisent de la couleur de l'affixe."""
         if (kind, color) not in self.grooves:
             self.grooves[kind, color] = _trophy(kind)
+            hush = SHARED["rangs"].get("trophee", {}).get(kind)
+            for m in {m for me in self.grooves[kind, color] for m in me.materials if hush}:
+                _hush(m, hush)
             for me in self.grooves[kind, color]:
                 for m in me.materials:
                     if "lueur" in m.name:

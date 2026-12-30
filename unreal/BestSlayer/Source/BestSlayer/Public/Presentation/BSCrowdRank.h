@@ -62,6 +62,8 @@ struct BESTSLAYER_API FBSCrowdRank
 	float EliteRank = 0.f;
 	/** Clarté de chaque boss dans une foule pleine (rangs.boss_gain), bornée pour qu'il garde ses teintes. */
 	TMap<FName, float> BossGains;
+	/** Clarté du trophée d'un Élite qui attend, par type (rangs.trophee) : la grande bannière du Glaneur prenait l'œil. */
+	TMap<FName, float> Trophies;
 	/** Largeur couverte, en part de la hauteur, des types bien plus larges qu'un corps debout (rangs.voile.largeur). */
 	TMap<FName, float> Wides;
 	/** Rang que prend celui qui touche à l'écran un ennemi prêt à frapper, un Élite ou le boss. */
@@ -98,6 +100,13 @@ struct BESTSLAYER_API FBSCrowdRank
 	/** 1, donc rien ne change, pour un boss sans réglage. */
 	float BossGainOf(FName BossId) const { const float* Gain = BossGains.Find(BossId); return Gain != nullptr ? *Gain : 1.f; }
 	float WideOf(FName EnemyId) const { const float* Share = Wides.Find(EnemyId); return Share != nullptr ? *Share : FBSCrowdFoe().Wide; }
+
+	/** Clarté du trophée d'un Élite de ce rang : entière dans un duel, sans réglage, et dès qu'il attaque. */
+	float TrophyLight(FName EnemyId, float Shown, float Spaced) const
+	{
+		const float* Share = Trophies.Find(EnemyId);
+		return Share == nullptr ? 1.f : FMath::Lerp(1.f, *Share, FMath::Clamp(2.f * (1.f + Shown), 0.f, 1.f) * Spaced);
+	}
 
 	/** Éclat de celui qui attaque : 0 dans un duel (ses annonces suffisent), entier dès que la foule est à demi rangée. */
 	float LeadOf(float Spaced) const { return FMath::Min(2.f * Spaced, 1.f); }

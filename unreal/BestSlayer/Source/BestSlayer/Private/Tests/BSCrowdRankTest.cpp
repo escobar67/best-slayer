@@ -126,6 +126,11 @@ BS_TEST(FBSCrowdRankOrderTest, "BestSlayer.Crowd.Rangs.QuiMenaceEstEnLumiere")
 	Wave[7].bReady = true;
 	BS_NEAR("à trente, celui qui attaque a déjà tout son éclat", CT::Aim(Rank, Wave)[7], -1.f, 0.f);
 	BS_NEAR("à soixante, la foule est tout à fait rangée", Rank.Force(60), 1.f, 0.f);
+	const FName Glaneur(TEXT("glaneur"));
+	BS_TRUE("la bannière du Glaneur Élite qui attend s'assourdit", Rank.TrophyLight(Glaneur, Rank.EliteRank, 1.f) < 0.7f);
+	BS_NEAR("elle revient entière quand il attaque", Rank.TrophyLight(Glaneur, -1.f, 1.f), 1.f, 0.f);
+	BS_NEAR("dans un duel aussi", Rank.TrophyLight(Glaneur, 0.f, 0.f), 1.f, 0.f);
+	BS_NEAR("les autres Élites gardent leurs armes telles quelles", Rank.TrophyLight(FName(TEXT("tank")), Rank.EliteRank, 1.f), 1.f, 0.f);
 	FBSCrowdRank Off;
 	BS_FALSE("sans bloc « rangs », rien", Off.Load(FBSFlatJson()) || Off.IsOn());
 	for (const float One : CT::Aim(Off, CT::Crowd(60))) { BS_NEAR("éteint : pleine lumière pour tous", One, 0.f, 0.f); }
