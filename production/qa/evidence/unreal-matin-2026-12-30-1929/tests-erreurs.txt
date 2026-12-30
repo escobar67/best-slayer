@@ -1,0 +1,45 @@
+﻿[2026.12.30-18.30.31:163][  0]LogAutomationTest: Error: Condition failed
+[2026.12.30-18.30.31:163][  0]LogAutomationTest: Error: Condition failed
+[2026.12.30-18.30.31:163][  0]LogAutomationTest: Error: Condition failed
+[2026.12.30-18.30.31:163][  0]LogAutomationTest: Error: Condition failed
+[2026.12.30-18.30.31:163][  0]LogAutomationTest: Error: Condition failed
+[2026.12.30-18.30.31:163][  0]LogAutomationTest: Error: Condition failed
+[2026.12.30-18.30.31:163][  0]LogAutomationTest: Error: Condition failed
+[2026.12.30-18.30.31:163][  0]LogAutomationTest: Error: Condition failed
+[2026.12.30-18.30.31:163][  0]LogAutomationTest: Error: Condition failed
+[2026.12.30-18.30.31:163][  0]LogAutomationTest: Error: Condition failed
+[2026.12.30-18.30.31:163][  0]LogAutomationTest: Error: Condition failed
+[2026.12.30-18.30.31:163][  0]LogAutomationTest: Error: Condition failed
+[2026.12.30-18.30.31:163][  0]LogAutomationTest: Error: Condition failed
+[2026.12.30-18.30.31:163][  0]LogAutomationTest: Error: Condition failed
+[2026.12.30-18.30.31:163][  0]LogAutomationTest: Error: Condition failed
+[2026.12.30-18.30.31:163][  0]LogAutomationTest: Error: Condition failed
+[2026.12.30-18.30.31:163][  0]LogAutomationTest: Error: Condition failed
+[2026.12.30-18.30.31:163][  0]LogAutomationTest: Error: Condition failed
+[2026.12.30-18.30.59:267][939]LogWindows: Error: appError called: Assertion failed: (Index >= 0) & (Index < ArrayNum) [File:C:\Users\escoj\Epic Games\UE_5.9\Engine\Source\Runtime\Core\Public\Containers\Array.h] [Line: 1311] 
+[2026.12.30-18.30.59:267][939]LogWindows: Windows GetLastError: L’opération a réussi. (0)
+[2026.12.30-18.31.04:211][939]LogWindows: Error: === Critical error: ===
+[2026.12.30-18.31.04:211][939]LogWindows: Error: 
+[2026.12.30-18.31.04:211][939]LogWindows: Error: Assertion failed: (Index >= 0) & (Index < ArrayNum) [File:C:\Users\escoj\Epic Games\UE_5.9\Engine\Source\Runtime\Core\Public\Containers\Array.h] [Line: 1311] 
+[2026.12.30-18.31.04:211][939]LogWindows: Error: Array index out of bounds: -1 into an array of size 3
+[2026.12.30-18.31.04:211][939]LogWindows: Error: 
+[2026.12.30-18.31.04:211][939]LogWindows: Error: 
+[2026.12.30-18.31.04:211][939]LogWindows: Error: [Callstack] 0x00007ffde1643118 UnrealEditor-Core.dll!UnknownFunction []
+[2026.12.30-18.31.04:211][939]LogWindows: Error: [Callstack] 0x00007ffda3c22185 UnrealEditor-BestSlayer.dll!FBSMusicMixer::Theme() [C:\Users\escoj\Documents\bs-unreal-lot1\unreal\BestSlayer\Source\BestSlayer\Public\Audio\BSMusicMixer.h:56]
+[2026.12.30-18.31.04:211][939]LogWindows: Error: [Callstack] 0x00007ffda45468ed UnrealEditor-BestSlayer.dll!BSMusicTestKit::Step() [C:\Users\escoj\Documents\bs-unreal-lot1\unreal\BestSlayer\Source\BestSlayer\Private\Tests\BSAudioTest.cpp:561]
+[2026.12.30-18.31.04:211][939]LogWindows: Error: [Callstack] 0x00007ffda45460ab UnrealEditor-BestSlayer.dll!`FBSMusicFinaleTest::RunTest'::`2'::<lambda_1>::operator()() [C:\Users\escoj\Documents\bs-unreal-lot1\unreal\BestSlayer\Source\BestSlayer\Private\Tests\BSAudioTest.cpp:766]
+[2026.12.30-18.31.04:211][939]LogWindows: Error: [Callstack] 0x00007ffda45400c4 UnrealEditor-BestSlayer.dll!FBSMusicFinaleTest::RunTest() [C:\Users\escoj\Documents\bs-unreal-lot1\unreal\BestSlayer\Source\BestSlayer\Private\Tests\BSAudioTest.cpp:772]
+[2026.12.30-18.31.04:211][939]LogWindows: Error: [Callstack] 0x00007ffde165f166 UnrealEditor-Core.dll!UnknownFunction []
+[2026.12.30-18.31.04:211][939]LogWindows: Error: [Callstack] 0x00007ffde167d657 UnrealEditor-Core.dll!UnknownFunction []
+[2026.12.30-18.31.04:211][939]LogWindows: Error: [Callstack] 0x000001c1ab00f87a UnrealEditor-AutomationWorker.dll!UnknownFunction []
+[2026.12.30-18.31.04:211][939]LogWindows: Error: [Callstack] 0x000001c1ab00e66d UnrealEditor-AutomationWorker.dll!UnknownFunction []
+[2026.12.30-18.31.04:211][939]LogWindows: Error: [Callstack] 0x000001c1ab012eca UnrealEditor-AutomationWorker.dll!UnknownFunction []
+[2026.12.30-18.31.04:211][939]LogWindows: Error: [Callstack] 0x000001c1ab001501 UnrealEditor-AutomationWorker.dll!UnknownFunction []
+[2026.12.30-18.31.04:211][939]LogWindows: Error: [Callstack] 0x00007ff798c571ed UnrealEditor-Cmd.exe!UnknownFunction []
+[2026.12.30-18.31.04:211][939]LogWindows: Error: [Callstack] 0x00007ff798c3ea6c UnrealEditor-Cmd.exe!UnknownFunction []
+[2026.12.30-18.31.04:211][939]LogWindows: Error: [Callstack] 0x00007ff798c3eb9a UnrealEditor-Cmd.exe!UnknownFunction []
+[2026.12.30-18.31.04:211][939]LogWindows: Error: [Callstack] 0x00007ff798c46716 UnrealEditor-Cmd.exe!UnknownFunction []
+[2026.12.30-18.31.04:211][939]LogWindows: Error: [Callstack] 0x00007ff798c59fa4 UnrealEditor-Cmd.exe!UnknownFunction []
+[2026.12.30-18.31.04:211][939]LogWindows: Error: [Callstack] 0x00007ff798c5c822 UnrealEditor-Cmd.exe!UnknownFunction []
+[2026.12.30-18.31.04:211][939]LogWindows: Error: [Callstack] 0x00007ffeee8ddda7 KERNEL32.DLL!UnknownFunction []
+[2026.12.30-18.31.04:211][939]LogWindows: Error: 
