@@ -1,0 +1,14 @@
+﻿	RayTracingMaterialHitShaders.dxil:7416:9: error: Opcode Sample not valid in shader model lib_6_6(closesthit).
+RayTracingMaterialHitShaders.dxil:9476: error: Entry function performs some operation that is incompatible with the shader stage or other entry properties.  See other errors for details.
+RayTracingMaterialHitShaders.dxil:9476: error: Function uses features incompatible with the shader stage (closesthit) of the entry function.
+	RayTracingMaterialHitShaders.dxil:7416:9: error: Opcode Sample not valid in shader model lib_6_6(closesthit).
+RayTracingMaterialHitShaders.dxil:9476: error: Entry function performs some operation that is incompatible with the shader stage or other entry properties.  See other errors for details.
+RayTracingMaterialHitShaders.dxil:9476: error: Function uses features incompatible with the shader stage (closesthit) of the entry function.
+	RayTracingMaterialHitShaders.dxil:7479:9: error: Opcode Sample not valid in shader model lib_6_6(closesthit).
+RayTracingMaterialHitShaders.dxil:9650: error: Entry function performs some operation that is incompatible with the shader stage or other entry properties.  See other errors for details.
+RayTracingMaterialHitShaders.dxil:9650: error: Function uses features incompatible with the shader stage (closesthit) of the entry function.
+	RayTracingMaterialHitShaders.dxil:7416:9: error: Opcode Sample not valid in shader model lib_6_6(closesthit).
+RayTracingMaterialHitShaders.dxil:9502: error: Entry function performs some operation that is incompatible with the shader stage or other entry properties.  See other errors for details.
+RayTracingMaterialHitShaders.dxil:9502: error: Function uses features incompatible with the shader stage (closesthit) of the entry function.
+[2026.12.30-19.14.36:555][ 73]LogBestSlayer: Warning: bosses.json : astrarique > attacks > echo > delay absent, repli sur 1
+[2026.12.30-19.14.36:555][ 73]LogBestSlayer: Warning: bosses.json : astrarique > attacks > echo > warn absent, repli sur 0.9
