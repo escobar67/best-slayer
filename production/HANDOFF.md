@@ -14,7 +14,8 @@
 - 2026-12-30, fin de soirée (Claude, même fil, PR 582) : **images du PC relues, puis corrigées.** 4 boss meurent en jeu, 0 test rouge sur 1 227. Bilan de fin
   directe affiché 1,9 s après la chute (il couvrait le plan de fin) et titre sorti des bandes noires (`BSMatchHud.cpp`) ; plan de fin qui contourne ou survole la dépouille
   (`BSEndStage::ChooseSide`, `FBSEndShot::BoneRadius` et `SetLift`) ; voile en haut du HUD pour les ciels clairs ; captures `mort_*` de la partie de contrôle ;
-  `import_models.py` vide le dossier sur le disque quand l'éditeur refuse. PR 583 (relief du sol) fusionnée dans cette branche. **Attend le PC** : même passage.
+  `import_models.py` vide le dossier sur le disque quand l'éditeur refuse. PR 583 (relief du sol) fusionnée dans cette branche.
+  Partie rapide : vie propre à chaque boss final (Q-105), Astrarique tombait en 13 s et le Recycleur tenait 7 minutes. **Attend le PC** : même passage.
 - 2026-12-30, nuit (Claude, même fil, PR 582) : **sur le PC, aucun réglage propre à Unreal n'était lu.** `BSGamePaths::EditorAssets` rendait un chemin relatif
   (« ../../../Documents/… »), que `BSDataTuning::FileFor` compare à un chemin absolu : `Data/reglages` était ignoré en silence, en jeu comme dans les tests. Tout ce que
   la PR 567 règle par ces fichiers (combat, boss, objets, HUD, cartes) n'a donc jamais été vu en jeu. Corrigé, avec une ligne au journal au démarrage, une erreur si le dossier

@@ -36,6 +36,8 @@
 		"type_max_share.glaneur",
 		"type_unlock_shuffle",
 		"modes.tranche.newcomer_waves",
+		"modes.tranche.final_boss_health",
+		"modes.tranche.final_boss_damage_mult",
 		"modes.complete.wave_minutes",
 		"modes.complete.rage_after_final",
 		"modes.complete.targets"
@@ -98,7 +100,17 @@
 			"newcomer_waves": [
 				3,
 				6
-			]
+			],
+			"_doc_final": "Vie de chaque boss final en partie rapide. Godot donne la vie de base : 850 pour Astrarique, 94 000 pour le Recycleur, soit 13 s et plus de 7 min mesurées sur le PC au niveau 12. Visé : 60 à 90 s d'un kit de niveau 12 (180 à 350 dégâts par seconde mesurés). Le Contremaître garde sa vie : son armure le tient déjà 74 à 99 s. Dégâts du Recycleur ramenés à l'échelle des trois autres, comme en partie complète.",
+			"final_boss_health": {
+				"contremaitre": 6000.0,
+				"mere_crachat": 12000.0,
+				"grand_recycleur": 24000.0,
+				"astrarique": 14000.0
+			},
+			"final_boss_damage_mult": {
+				"grand_recycleur": 0.65
+			}
 		},
 		"complete": {
 			"_doc": "Quatre boss finaux possibles, tirés de la graine de la partie. PV et dégâts du créneau final par boss ; l'Astrarique en a moins, sa garde fait le reste. Le Grand Recycleur ne vient jamais avant la fin.",

@@ -220,6 +220,13 @@ BS_TEST(FBSBossPartieDifficultyTest, "BestSlayer.BossPartie.LaDifficulteToucheLe
 		FGame Short;
 		Short.Begin(Seed, TEXT("normal"), FString(), TEXT("tranche"));
 		BS_TRUE("partie courte : Contremaître ou Mère-Crachat", Short.Run.GetFinalBoss() == TEXT("contremaitre") || Short.Run.GetFinalBoss() == TEXT("mere_crachat"));
+		// Un boss choisi au menu, même hors du tirage, a la vie de la partie rapide : ni 13 s, ni 7 minutes (Q-105)
+		const auto& Life = Short.Run.GetState().GetConfig().Mode.FinalBossHealth;
+		for (const TCHAR* Id : {TEXT("contremaitre"), TEXT("mere_crachat"), TEXT("grand_recycleur"), TEXT("astrarique")})
+		{
+			const float* Hp = Life.Find(FString(Id));
+			BS_TRUE("vie du boss final en partie rapide", Hp && *Hp >= 5000.f && *Hp <= 30000.f);
+		}
 	}
 	BS_PASS;
 }

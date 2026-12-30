@@ -75,6 +75,11 @@ bool FBSMatchConfig::Load(const FBSFlatJson& ArenaWaves, const FString& ModeId, 
 	{
 		if (!Everyone.Contains(Id)) { Everyone.Add(Id); }
 	}
+	// Un boss choisi au menu peut être hors du tirage du mode : ses valeurs à lui se lisent quand même
+	for (const FString& Id : ArenaWaves.Texts(TEXT("modes.complete.final_boss_pool")))
+	{
+		if (!Everyone.Contains(Id)) { Everyone.Add(Id); }
+	}
 	for (const FString& Id : Everyone)
 	{
 		const auto Own = [&](const TCHAR* Field, TMap<FString, float>& Into)
