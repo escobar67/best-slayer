@@ -11,6 +11,9 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-30 (Claude, fil « Corriger la sensibilité souris Unreal ») : **souris Unreal doublée** (S-33). `presentation.json > camera.mouse_rad_per_px`
+  passe de 0,0025 à 0,005, repli C++ aligné dans `BSPresentationData.h`, contrôle ajouté à `BestSlayer.Play.PresentationDataLoads`. Le curseur d'Options
+  (10 à 300 %) existait déjà. **Attend le PC** : compiler, puis juger la vitesse en jeu.
 - 2026-12-24 (Claude, fil « Porter les modèles 3D vers Unreal ») : **Rempart de Brèche en blocs de grès sculptés** (R83 à R85, seconde PR après la 566).
   `unreal/tools/blender/rempart_profile.py` relève le contour de la vitrine (creusé côté héros, recouvrement 0,86, silhouette validée par le contrôle AAA
   avant texture) dans `rempart_profile.json` ; `hero_weapons.py breche` bâtit voussoirs biseautés, noyau plein derrière les joints, bloc de gemme, bandeau,
