@@ -1,0 +1,3 @@
+# Module scène jouable / présentation (BestSlayer.Presentation.*).
+Private/Presentation/BSClipRules.cpp
+Private/Tests/BSClipRulesTest.cpp

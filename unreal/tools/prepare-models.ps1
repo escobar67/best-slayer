@@ -1,0 +1,50 @@
+﻿# Prépare les GLB de la mini-version pour Unreal (sorties : unreal\BestSlayer\SourceArt\, hors Git).
+# - Modèles « godot_export » (le Fantassin du jeu) : exportés depuis Godot par export_fantassin_glb.gd.
+# - Les autres : textures WebP du jeu Godot → PNG/JPEG embarqués (glb_webp_to_png.py).
+# - Tous : pose de liaison ramenée à la pose de repos (glb_rest_pose.py).
+# Usage : powershell -ExecutionPolicy Bypass -File unreal\tools\prepare-models.ps1 [-KeepGodotExport]
+# -KeepGodotExport : garde un GLB « godot_export » déjà présent dans SourceArt (copié d'un autre poste) au lieu de le refaire.
+param([switch]$KeepGodotExport)
+# Il faut un Python 3 avec Pillow (« py -m pip install pillow ») et Godot 4.7.2 ($env:GODOT, sinon C:\Program Files\Godot).
+$ErrorActionPreference = "Stop"
+$Root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+$Models = (Get-Content (Join-Path $PSScriptRoot "models.json") -Raw -Encoding UTF8 | ConvertFrom-Json).models
+$Python = if (Get-Command py -ErrorAction SilentlyContinue) { "py" } else { "python" }
+
+function Find-Godot {
+    if ($env:GODOT -and (Test-Path $env:GODOT)) { return $env:GODOT }
+    $dir = "C:\Program Files\Godot"
+    # La version « console » écrit dans le terminal ; sinon l'exécutable normal.
+    foreach ($pattern in @("Godot_v4.7.2-stable_win64_console.exe", "Godot_v4.7.2-stable_win64.exe", "Godot*console*.exe", "Godot*.exe")) {
+        $hit = Get-ChildItem -Path $dir -Filter $pattern -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($hit) { return $hit.FullName }
+    }
+    throw "Godot 4.7.2 introuvable : définir `$env:GODOT"
+}
+
+foreach ($m in $Models) {
+    $dst = Join-Path $Root ("unreal\BestSlayer\SourceArt\" + $m.path + ".glb")
+    New-Item -ItemType Directory -Force -Path (Split-Path $dst) | Out-Null
+    if ($m.source -eq "godot_export" -and $KeepGodotExport -and (Test-Path $dst)) {
+        Write-Host ("{0} : export Godot gardé ({1})" -f $m.id, $dst)
+    } elseif ($m.source -eq "godot_export") {
+        $godot = Find-Godot
+        # Premier passage sur ce clone : Godot doit importer le projet avant de pouvoir charger les scènes.
+        if (-not (Test-Path (Join-Path $Root ".godot\imported"))) {
+            Write-Host "Import du projet Godot (première fois sur ce dossier)…"
+            & $godot --headless --path $Root --import | Out-Null
+        }
+        Remove-Item $dst -ErrorAction SilentlyContinue
+        & $godot --headless --path $Root -s "unreal/tools/export_fantassin_glb.gd" "--" $dst
+        if (-not (Test-Path $dst)) { throw "Export Godot en échec : $($m.id)" }
+    } else {
+        $src = Join-Path $Root ("assets\models\" + $m.path + ".glb")
+        & $Python (Join-Path $PSScriptRoot "glb_webp_to_png.py") $src $dst
+        if ($LASTEXITCODE -ne 0) { throw "Conversion en échec : $src" }
+    }
+    # Pose de liaison = pose de repos : sinon Interchange pose le Fantassin enfoncé de 86 cm (sans effet sur les autres).
+    & $Python (Join-Path $PSScriptRoot "glb_rest_pose.py") $dst $dst
+    if ($LASTEXITCODE -ne 0) { throw "Correction de la pose en échec : $dst" }
+    Write-Host ("{0} prêt : {1}" -f $m.id, $dst)
+}
+Write-Host "Modèles prêts dans unreal\BestSlayer\SourceArt\"

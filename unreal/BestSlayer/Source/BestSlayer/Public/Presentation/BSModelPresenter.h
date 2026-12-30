@@ -1,0 +1,78 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "BSModelPresenter.generated.h"
+
+class ABSBossBase;
+class ABSEnemyBase;
+class ABSHeroCharacter;
+class UAnimSequence;
+class UBSClipAnimInstance;
+struct FBSCombatEventData;
+struct FBSModelEntry;
+
+/**
+ * Présentation d'un personnage de la scène jouable : pose le modèle importé (presentation.json > models > ModelId)
+ * dans le maillage du personnage — échelle de jeu, lacet d'import, pieds au bas de la capsule — et joue ses clips
+ * d'après l'état public de l'acteur (héros, ennemi ou boss), comme hero_animator.gd, enemy_animator.gd et
+ * boss_model.gd. Ne décide rien du gameplay. Un modèle absent (avant l'import) laisse la capsule seule, sans erreur
+ * bloquante (un avertissement au journal).
+ */
+UCLASS(ClassGroup = (BestSlayer), meta = (BlueprintSpawnableComponent))
+class BESTSLAYER_API UBSModelPresenter : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	UBSModelPresenter();
+
+	/** Id dans presentation.json > models (fantassin, faucheur, tireur, tank, petard, contremaitre). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Best Slayer|Présentation")
+	FName ModelId;
+
+	/** Vrai si le maillage du modèle a été trouvé et posé. */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Présentation")
+	bool HasModel() const { return bHasModel; }
+
+	/** Clip joué en ce moment (nom du jeu), vide sans modèle. */
+	UFUNCTION(BlueprintPure, Category = "Best Slayer|Présentation")
+	FString GetPlayingClip() const { return Playing; }
+
+	virtual void InitializeComponent() override;
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
+
+private:
+	/** Séquences chargées par nom du jeu (alias résolus) ; les absentes sont notées pour ne pas les rechercher. */
+	UPROPERTY(Transient)
+	TMap<FString, TObjectPtr<UAnimSequence>> Clips;
+	TSet<FString> MissingClips;
+	/** Clips présents (boss : choix « le premier qui existe »). */
+	TSet<FString> Available;
+	/** Méta « impact » des coups du héros (fichier exporté avec le GLB). */
+	TMap<FString, float> Impacts;
+
+	bool bHasModel = false;
+	FString Playing;
+	float LastHealth = -1.f;
+	/** Geste tenu (s) : la locomotion ou l'état ne reprend la main qu'après. */
+	float Lock = 0.f;
+	float HitCooldown = 0.f;
+	bool bWasFalling = false;
+	bool bDeathPlayed = false;
+	FDelegateHandle CombatHandle;
+
+	UBSClipAnimInstance* Anim() const;
+	UAnimSequence* Clip(const FString& Name);
+	/** Joue Name (nom du jeu) ; faux s'il manque. */
+	bool Play(const FString& Name, bool bLoop, float Rate = 1.f, float StartTime = 0.f, bool bRestart = false, float BlendS = -1.f);
+	float ClipLength(const FString& Name);
+	void ProbeClips(const FBSModelEntry& Model);
+
+	void TickHero(ABSHeroCharacter* Hero, float Dt);
+	void TickEnemy(ABSEnemyBase* Enemy, float Dt);
+	void TickBoss(ABSBossBase* Boss, float Dt);
+	void HandleCombatEvent(const FBSCombatEventData& Event);
+};

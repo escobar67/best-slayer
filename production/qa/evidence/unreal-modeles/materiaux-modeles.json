@@ -1,0 +1,234 @@
+{
+  "masters": [
+    "/Game/BestSlayer/Materials/M_BS_Personnage.M_BS_Personnage",
+    "/Game/BestSlayer/Materials/M_BS_Personnage_DoubleFace.M_BS_Personnage_DoubleFace"
+  ],
+  "models": [
+    {
+      "id": "fantassin",
+      "look": {
+        "saturation": 0.95,
+        "tint": "#FFF4E8",
+        "brightness": 1.2,
+        "glow": 1.7,
+        "rim": 0.0,
+        "rim_color": null,
+        "metallic_scale": 0.8,
+        "roughness_scale": 1.0
+      },
+      "slots": {
+        "EPEE_TRIPO": {
+          "textures": [
+            "BaseColor",
+            "Emissive",
+            "MetallicRoughness"
+          ],
+          "scalars": {
+            "Saturation": 0.95,
+            "Brightness": 1.2,
+            "GltfEmissiveStrength": 3.0,
+            "Glow": 1.7,
+            "Rim": 0.0,
+            "MetallicScale": 0.8,
+            "RoughnessScale": 1.0,
+            "MetallicFactor": 1.0,
+            "RoughnessFactor": 1.0
+          },
+          "tint": "#FFF4E8",
+          "double_face": false
+        },
+        "corps": {
+          "textures": [
+            "BaseColor",
+            "Emissive",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.95,
+            "Brightness": 1.2,
+            "GltfEmissiveStrength": 1.600000023841858,
+            "Glow": 1.7,
+            "Rim": 0.0,
+            "MetallicScale": 0.8,
+            "RoughnessScale": 1.0,
+            "MetallicFactor": 1.0,
+            "RoughnessFactor": 1.0
+          },
+          "tint": "#FFF4E8",
+          "double_face": false
+        }
+      }
+    },
+    {
+      "id": "faucheur",
+      "look": {
+        "saturation": 0.38,
+        "tint": "#D2D8E0",
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.1,
+        "rim_color": null,
+        "metallic": null,
+        "roughness": null
+      },
+      "slots": {
+        "faucheur_tripo": {
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.38,
+            "Brightness": 1.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.1,
+            "MetallicScale": 1.0,
+            "RoughnessScale": 1.0,
+            "MetallicFactor": 1.0,
+            "RoughnessFactor": 1.0
+          },
+          "tint": "#D2D8E0",
+          "double_face": false
+        }
+      }
+    },
+    {
+      "id": "tank",
+      "look": {
+        "saturation": 0.5,
+        "tint": "#D2D8E0",
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.1,
+        "rim_color": null,
+        "metallic": 0.2,
+        "roughness": 0.6
+      },
+      "slots": {
+        "tank_tripo": {
+          "textures": [
+            "BaseColor"
+          ],
+          "scalars": {
+            "Saturation": 0.5,
+            "Brightness": 1.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.1,
+            "MetallicScale": 1.0,
+            "RoughnessScale": 1.0,
+            "MetallicFactor": 0.2,
+            "RoughnessFactor": 0.6
+          },
+          "tint": "#D2D8E0",
+          "double_face": false
+        }
+      }
+    },
+    {
+      "id": "petard",
+      "look": {
+        "saturation": 0.5,
+        "tint": "#D2D8E0",
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.1,
+        "rim_color": null,
+        "metallic": null,
+        "roughness": null
+      },
+      "slots": {
+        "petard_tripo": {
+          "textures": [
+            "BaseColor"
+          ],
+          "scalars": {
+            "Saturation": 0.5,
+            "Brightness": 1.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.1,
+            "MetallicScale": 1.0,
+            "RoughnessScale": 1.0,
+            "MetallicFactor": 0.0,
+            "RoughnessFactor": 0.8999999761581421
+          },
+          "tint": "#D2D8E0",
+          "double_face": false
+        }
+      }
+    },
+    {
+      "id": "tireur",
+      "look": {
+        "saturation": 0.5,
+        "tint": "#D2D8E0",
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.1,
+        "rim_color": null,
+        "metallic": null,
+        "roughness": null
+      },
+      "slots": {
+        "tireur_tripo": {
+          "textures": [
+            "BaseColor"
+          ],
+          "scalars": {
+            "Saturation": 0.5,
+            "Brightness": 1.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.1,
+            "MetallicScale": 1.0,
+            "RoughnessScale": 1.0,
+            "MetallicFactor": 0.0,
+            "RoughnessFactor": 0.8999999761581421
+          },
+          "tint": "#D2D8E0",
+          "double_face": false
+        }
+      }
+    },
+    {
+      "id": "contremaitre",
+      "look": {
+        "saturation": 0.45,
+        "tint": "#E4E2DE",
+        "brightness": 1.0,
+        "glow": 0.6,
+        "rim": 0.0,
+        "rim_color": null,
+        "roughness_scale": 1.0,
+        "metallic": 0.35,
+        "roughness": 0.55
+      },
+      "slots": {
+        "corps": {
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.45,
+            "Brightness": 1.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 0.6,
+            "Rim": 0.0,
+            "MetallicScale": 1.0,
+            "RoughnessScale": 1.0,
+            "MetallicFactor": 0.35,
+            "RoughnessFactor": 0.55
+          },
+          "tint": "#E4E2DE",
+          "double_face": false
+        }
+      }
+    }
+  ]
+}

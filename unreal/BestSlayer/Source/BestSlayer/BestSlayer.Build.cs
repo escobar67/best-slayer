@@ -1,0 +1,20 @@
+using UnrealBuildTool;
+
+public class BestSlayer : ModuleRules
+{
+	public BestSlayer(ReadOnlyTargetRules Target) : base(Target)
+	{
+		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+
+		PublicDependencyModuleNames.AddRange(new string[]
+		{
+			"Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput",
+			"Json", "JsonUtilities",
+			// HUD de combat et écran des cartes (UI/, dessinés en C++ dans NativePaint)
+			"UMG", "Slate", "SlateCore"
+		});
+
+		// Arène (La Fonderie) : maillages procéduraux, navigation, IA de la scène de validation
+		PublicDependencyModuleNames.AddRange(new string[] { "ProceduralMeshComponent", "NavigationSystem", "AIModule" });
+	}
+}

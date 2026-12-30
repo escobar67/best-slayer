@@ -1,0 +1,4 @@
+# Module HUD (BestSlayer.Hud.*).
+Private/UI/BSHudModels.cpp
+Private/UI/BSOfferModels.cpp
+Private/Tests/BSHudTest.cpp

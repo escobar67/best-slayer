@@ -1,0 +1,42 @@
+#pragma once
+
+#include "CoreMinimal.h"
+
+/**
+ * Choix du clip joué par un modèle d'après l'état public de son acteur (logique pure, testée dans le cloud).
+ * Reprise de enemy_animator.gd > clip_for et boss_model.gd > clip_for : la présentation lit l'état, ne décide rien.
+ * Les états sont passés en entier, dans l'ordre de EBSEnemyPhase et EBSBossState (static_assert dans
+ * BSModelPresenter.cpp).
+ */
+namespace BSClipRules
+{
+	/** Ordre de EBSEnemyPhase. */
+	enum EEnemyPhase : int32 { EnemySpawn, EnemyMove, EnemyWindup, EnemyActive, EnemyRecover, EnemyStunned, EnemyDead };
+	/** Ordre de EBSBossState. */
+	enum EBossState : int32 { BossIntro, BossChoose, BossWindup, BossActive, BossRecover, BossTransition, BossStunned, BossReposition, BossDead };
+
+	/**
+	 * Clip d'un ennemi (enemy_animator.gd > clip_for). Playing : clip en cours s'il joue encore, vide sinon.
+	 * L'attaque va au bout pendant la récupération ; le coup reçu va au bout pendant l'étourdissement.
+	 */
+	BESTSLAYER_API FString EnemyClip(int32 Phase, float SpeedMS, float MoveThresholdMS, const FString& Playing);
+
+	/** Un coup reçu joue « hit » seulement hors préparation et coup (le télégraphe reste lisible). */
+	BESTSLAYER_API bool EnemyHitAllowed(int32 Phase);
+
+	/**
+	 * Clip d'un boss (boss_model.gd > clip_for). Has : clips du modèle (alias compris) ; vide si aucun clip ne
+	 * convient (pas même « idle ») : l'appelant ne change alors rien.
+	 */
+	BESTSLAYER_API FString BossClip(int32 State, const FString& Attack, float SpeedMS, float MoveThresholdMS,
+		const TSet<FString>& Has, const FString& Playing, bool bAttackDone);
+
+	/** Un coup reçu joue « hit » sur le boss seulement quand il ne prépare ni ne frappe, hors entrée et mort. */
+	BESTSLAYER_API bool BossHitAllowed(int32 State);
+
+	/** Vitesse de lecture du cycle de course (hero_animator.gd : RUN_SPEED_REF à vitesse 1, bornée 0,6 – 1,6). */
+	BESTSLAYER_API float RunRate(float SpeedMS, float RunSpeedRefMS);
+
+	/** Poids du clip entrant pendant un fondu de BlendS secondes, Elapsed après son départ (0 → 1). */
+	BESTSLAYER_API float BlendAlpha(float Elapsed, float BlendS);
+}

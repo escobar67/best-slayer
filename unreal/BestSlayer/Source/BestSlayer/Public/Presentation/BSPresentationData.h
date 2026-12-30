@@ -1,0 +1,80 @@
+#pragma once
+
+#include "CoreMinimal.h"
+
+class UCapsuleComponent;
+
+/** Un modèle de la scène jouable (`Data/presentation.json > models > <id>`). */
+struct BESTSLAYER_API FBSModelEntry
+{
+	/** Dossier sous /Game/BestSlayer/Models/ (ex. enemies/enm_faucheur_tripo_rig). */
+	FString Path;
+	/** Suffixe des assets importés : SK_<Tag>. */
+	FString Tag;
+	/** Échelle fixe, ou lue dans les JSON du jeu (ScaleFrom : hero_stature, boss_model). */
+	float Scale = 1.f;
+	FString ScaleFrom;
+	/** Corps de collision du jeu Godot (m) : rayon et hauteur totale de la capsule. */
+	float RadiusM = 0.4f;
+	float HeightM = 1.8f;
+	/** Fichier des clips exporté avec le GLB (relatif au dossier du projet) : méta « impact » des coups. */
+	FString ClipsSidecar;
+	/** Clips prêtés : nom voulu → clip existant. */
+	TMap<FString, FString> ClipAlias;
+
+	/** Chemin d'objet du maillage, et d'un clip. */
+	FString MeshObjectPath() const;
+	FString ClipObjectPath(const FString& Clip) const;
+};
+
+/** Clips du héros (`presentation.json > hero_clips`). */
+struct BESTSLAYER_API FBSHeroClips
+{
+	FString Idle, Run, Air, Jump, Land, Dash, DashAttack, Plunge, PlungeLand, Hit, Death;
+	TArray<FString> Combo;
+	float HoldDash = 0.22f;
+	float HoldHit = 0.3f;
+	float HoldLand = 0.18f;
+};
+
+/** Présentation de la scène jouable (`unreal/BestSlayer/Data/presentation.json`). */
+struct BESTSLAYER_API FBSPresentationData
+{
+	float MeshYawDeg = -90.f;
+	float BlendS = 0.1f;
+	float EnemyMoveThresholdMS = 0.35f;
+	float BossMoveThresholdMS = 0.4f;
+	float HeroMoveThresholdMS = 0.5f;
+	float BossHitCooldownS = 0.6f;
+	float RunSpeedRefMS = 7.f;
+	TMap<FName, FBSModelEntry> Models;
+	FBSHeroClips Hero;
+
+	float VerticalFovDeg = 70.f;
+	float MouseRadPerPx = 0.0025f;
+	float GamepadRadS = 2.6f;
+	float PitchMinDeg = -60.f;
+	float PitchMaxDeg = 35.f;
+
+	FString ZoneMaterial;
+	FString TelegraphOverlay;
+	float DecalDepthM = 3.f;
+
+	bool bLoaded = false;
+
+	/** Lu une fois (fichier du projet), puis gardé. */
+	static const FBSPresentationData& Get();
+	static bool Load(const FString& Path, FBSPresentationData& Out, TArray<FString>& OutErrors);
+	static FString DefaultPath();
+
+	const FBSModelEntry* FindModel(FName Id) const { return Models.Find(Id); }
+};
+
+namespace BSPresentation
+{
+	/** Capsule du corps de collision du jeu Godot pour ce modèle (à appeler dans le constructeur de l'acteur). */
+	BESTSLAYER_API void ApplyBody(UCapsuleComponent* Capsule, FName ModelId);
+
+	/** Méta « impact » (s) de chaque clip du fichier exporté avec le GLB ; vide s'il n'est pas là. */
+	BESTSLAYER_API TMap<FString, float> LoadClipImpacts(const FString& SidecarRelativePath);
+}

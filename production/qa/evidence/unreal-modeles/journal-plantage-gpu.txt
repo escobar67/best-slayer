@@ -1,0 +1,27 @@
+# Extrait : plantage GPU du 21/12/2026 18:38 (UnrealEditor.exe, capture_models.py, ray tracing actif)
+[2026.12.21-17.38.31:370][837]LogD3D12RHI: Compiled PathTracingMainRG for RTPSO in 17420.54 ms.
+[2026.12.21-17.38.32:056][916]LogD3D12RHI: Compiled PathTracingMainRG for RTPSO in 18106.90 ms.
+[2026.12.21-17.38.32:802][  2]LogD3D12RHI: Compiled PathTracingMainRG for RTPSO in 18852.11 ms.
+[2026.12.21-17.38.33:082][ 34]LogD3D12RHI: Compiled PathTracingMainRG for RTPSO in 19131.25 ms.
+[2026.12.21-17.38.36:735][467]LogD3D12RHI: Compiled PathTracingMainRG for RTPSO in 22785.74 ms.
+[2026.12.21-17.38.37:058][505]LogD3D12RHI: Compiled PathTracingMainRG for RTPSO in 23107.15 ms.
+[2026.12.21-17.38.41:294][940]LogAudio: Display: Audio device 1 is muted by the application volume, which is 0, usually because the window is unfocused. To keep audio while unfocused: in the editor enable bAllowBackgroundAudio (Level Editor Miscellaneous settings), in a game set [Audio] UnfocusedVolumeMultiplier, or set au.DisableAppVolume=1. For offline renders, use -NonRealtimeAudio or -DeterministicAudio. Logged once per process.
+[2026.12.21-17.38.43:908][948]LogD3D12RHI: Warning: Failed to create raytracing collection for PathTracingMainRG. Add '-d3ddebug' to the command line to get more info on compilation errors from the debug device.
+[2026.12.21-17.38.43:911][948]LogD3D12RHI: Error: hr failed 
+ at D:\build\++UE5\Sync\Engine\Source\Runtime\D3D12RHI\Private\D3D12RayTracing.cpp:774 
+ with error DXGI_ERROR_DEVICE_REMOVED with Reason: DXGI_ERROR_DRIVER_INTERNAL_ERROR
+
+[2026.12.21-17.38.43:911][948]LogD3D12RHI: Error: GPU crash detected:
+	- Device 0 Removed: DXGI_ERROR_DRIVER_INTERNAL_ERROR
+
+[2026.12.21-17.38.46:918][950]LogNvidiaAftermath: Warning: Timed out while waiting for Aftermath to start the GPU crash dump.
+[2026.12.21-17.38.46:919][950]LogD3D12RHI: Error: DRED: No breadcrumb head found.
+[2026.12.21-17.38.46:920][950]LogD3D12RHI: Error: DRED: No PageFault data.
+
+# Extrait : capture sans ray tracing du 21/12/2026 18:45 (-dpcvars), sans plantage
+[2026.12.21-17.45.10:601][  0]LogRendererCore: Ray tracing is disabled. Reason: disabled through project setting (r.RayTracing=0).
+[2026.12.21-17.46.13:507][548]LogPython: Warning: Best Slayer : capture alignement.png
+[2026.12.21-17.46.19:671][251]LogPython: Warning: Best Slayer : capture profil.png
+[2026.12.21-17.46.25:834][955]LogPython: Warning: Best Slayer : capture camera-jeu.png
+[2026.12.21-17.46.31:991][659]LogPython: Warning: Best Slayer : capture boss.png
+[2026.12.21-17.46.32:008][660]LogPython: Warning: Best Slayer : captures écrites dans <documents>\bs-unreal-modeles\unreal\BestSlayer\Saved\Captures\modeles

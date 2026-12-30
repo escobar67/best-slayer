@@ -1,0 +1,8 @@
+# Module combat (BestSlayer.Combat.*). Un chemin par ligne, relatif à Source/BestSlayer ; # pour un commentaire.
+Private/Combat/BSCombatMath.cpp
+Private/Combat/BSAttackRunner.cpp
+Private/Combat/BSDashModel.cpp
+Private/Combat/BSFeedbackModels.cpp
+Private/Combat/BSHitGeometry.cpp
+Private/Combat/BSHeroCombat.cpp
+Private/Tests/BSCombatTest.cpp
