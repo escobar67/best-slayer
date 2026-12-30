@@ -1,51 +1,13 @@
 extends GdUnitTestSuite
 ## Bras gauche du Fantassin Tripo sous la cape (2026-12-07, 2e retour de Juan David en jeu : « la cape est toujours
 ## collée au coude, elle n'est pas séparée ; problème avec l'articulation de la main gauche »).
-## 1. Le tissu ne suit presque plus le bras gauche (`patch_fantassin_tripo_glb.py > CAPE_ARM_SHARE`).
+## 1. Le tissu ne suit pas le bras gauche (`fantassin_tripo_cape_test.gd`, 2026-12-24).
 ## 2. `bras_sous_cape.gd` borne l'écart du bras et du poignet à leur repos, en gardant la torsion.
 
 const MODEL := preload("res://assets/models/characters/chr_fantassin_tripo.tscn")
 const BrasSousCape := preload("res://src/gameplay/player/bras_sous_cape.gd")
-## Mesures (2026-12-07) des sommets peints à plus de moitié sur le bras gauche : 2 405 avec la PR 260 (le tissu de cape
-## faisait manche), 63 après (la peau de l'épaule). Borne : peau + marge.
-const MAX_ON_ARM := 300
-const HALF := 0.5
 const MAX_DEG := 22.0
 const SWUNG_DEG := 70.0
-
-
-func test_cape_cloth_no_longer_rides_the_left_upper_arm() -> void:
-	# Arrange
-	var model := auto_free(MODEL.instantiate()) as Node3D
-	var mi: MeshInstance3D = null
-	for node: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		if node.skin != null:
-			mi = node
-	var sk := model.find_child("Skeleton3D", true, false) as Skeleton3D
-	var arm := -1
-	for b in mi.skin.get_bind_count():
-		var name := String(mi.skin.get_bind_name(b))
-		if name == "":
-			name = sk.get_bone_name(mi.skin.get_bind_bone(b))
-		if name == "mixamorig_LeftArm":
-			arm = b
-	# Act
-	var arrays := mi.mesh.surface_get_arrays(0)
-	var bones := arrays[Mesh.ARRAY_BONES] as PackedInt32Array
-	var weights := arrays[Mesh.ARRAY_WEIGHTS] as PackedFloat32Array
-	var count := (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
-	var per := bones.size() / count
-	var on_arm := 0
-	for v in count:
-		var w := 0.0
-		for k in per:
-			if bones[v * per + k] == arm:
-				w += weights[v * per + k]
-		if w > HALF:
-			on_arm += 1
-	# Assert
-	assert_int(arm).is_greater_equal(0)
-	assert_int(on_arm).is_less(MAX_ON_ARM)
 
 
 func test_fantassin_scene_carries_the_arm_modifier() -> void:

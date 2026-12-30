@@ -47,13 +47,17 @@ func _hold(seconds: float, buttons := 0) -> void:
 
 
 func _shot(name: String) -> void:
-	await _wait(1)
+	# Rendu coupé entre les vues (rendu logiciel très lent), quelques images avant la prise.
+	RenderingServer.render_loop_enabled = true
+	await _wait(3)
 	var img := root.get_viewport().get_texture().get_image()
 	img.save_jpg(_out.path_join("jeu-%02d-%s.jpg" % [_n, name]), 0.88)
 	_n += 1
+	RenderingServer.render_loop_enabled = false
 
 
 func _run() -> void:
+	RenderingServer.render_loop_enabled = false
 	root.get_node("MatchSettings").set("mutators", "off")
 	root.get_node("MatchSettings").set("hero", "fantassin")
 	change_scene_to_file("res://src/levels/arena/arena.tscn")

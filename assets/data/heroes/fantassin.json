@@ -207,7 +207,7 @@
 		"_doc": "Cape vivante (cape_vivante.gd, présentation seule) : 3 chaînes d'os à ressort (stiffness, drag, gravity en m/s², radius en m), collisions, flutter (vent), teleport_m ; enabled false = cape figée.",
 		"enabled": true,
 		"bone_format": "cape_%s_%d",
-		"chains": ["d", "m", "g"],
+		"chains": ["d", "m", "g", "e", "f"],
 		"bones_per_chain": 4,
 		"end_length": 0.1,
 		"radius": 0.06,
@@ -221,7 +221,10 @@
 			{"bone": "mixamorig_LeftUpLeg", "to": "mixamorig_LeftLeg", "radius": 0.095, "back": 0.0},
 			{"bone": "mixamorig_RightUpLeg", "to": "mixamorig_RightLeg", "radius": 0.095, "back": 0.0},
 			{"bone": "mixamorig_LeftLeg", "to": "mixamorig_LeftFoot", "radius": 0.075, "back": 0.0},
-			{"bone": "mixamorig_RightLeg", "to": "mixamorig_RightFoot", "radius": 0.075, "back": 0.0}
+			{"bone": "mixamorig_RightLeg", "to": "mixamorig_RightFoot", "radius": 0.075, "back": 0.0},
+			{"bone": "mixamorig_LeftArm", "to": "mixamorig_LeftForeArm", "radius": 0.03, "back": 0.0},
+			{"bone": "mixamorig_LeftForeArm", "to": "mixamorig_LeftHand", "radius": 0.03, "back": 0.0},
+			{"bone": "mixamorig_Spine", "to": "mixamorig_Spine2", "radius": 0.09, "back": 0.0}
 		],
 		"flutter": {
 			"full_speed": 7.0,

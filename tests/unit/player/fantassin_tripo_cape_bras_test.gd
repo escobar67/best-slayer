@@ -7,8 +7,10 @@ const MODEL := preload("res://assets/models/characters/chr_fantassin_tripo.tscn"
 const BONES := ["mixamorig_LeftForeArm", "mixamorig_LeftHand"]
 ## Mesures (2026-12-07) des sommets peints sur l'avant-bras gauche, la main et les doigts. Avant : 7 162 sommets dont
 ## 4 123 à moitié (cape tirée par l'avant-bras) ; après : 2 948 dont 13. Bornes : peau du bras + marge.
-const MAX_VERTS := 3300
-const MAX_PARTIAL := 100
+## 2026-12-24 : la peau de l'avant-bras vient du bras droit, avec un vrai pli de coude (226 sommets partagés avec le
+## bras, aucun avec la cape : `fantassin_tripo_cape_test.gd`), soit 3 513 sommets. Bornes relevées d'autant.
+const MAX_VERTS := 3800
+const MAX_PARTIAL := 300
 const FOLLOWS := 0.05
 const WHOLE := 0.9
 

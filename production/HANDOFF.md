@@ -11,6 +11,15 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-30 (Claude, fil « Séparer la cape du bras du Fantassin ») : **la cape n'est plus collée au bras** (3e retour
+  de Juan David). Cause : le modèle Tripo n'avait ni haut de bras gauche sous la cape (le tissu en tenait lieu), ni os
+  de cape (`cape_vivante.gd` dormait). `tools/art/cape_fantassin_tripo.py` (appelé par `patch_fantassin_tripo_glb.py`)
+  ajoute 5 chaînes de 4 os `cape_{f,e,g,m,d}_{1..4}`, recopie le bras droit en miroir, fait suivre le bras par le bord
+  de l'épaulière et supprime la pointe noire de la hanche droite. Squelette d'origine inchangé (clips cuits valides).
+  `bras_sous_cape.gd` : borne 22° → 60°. Collisions bras et buste dans `fantassin.json > cape`. Tests
+  `fantassin_tripo_cape_test.gd` ; captures `tools/qa/capture_cape_tripo.gd` et `capture_cape_jeu.gd` →
+  `production/qa/evidence/fantassin-cape-separee-2026-12-30/`. data_version 288. Reste : doublure froissée sous
+  l'épaulière (vue de près) ; version Unreal : réexporter le GLB et passer `ArmMaxDeg` de 22 à 60.
 - 2026-12-20 (Claude, même fil, 2e retour) : **portes aussi à l'intérieur de l'arène** (« un peu partout », pas
   seulement au bord). 5 à 8 points de porte intérieurs par carte (Cour 8, Radôme 6, Fonderie 5), choisis par
   `tools/qa/probe_gate_points.gd` (sol libre, hors îlots, socles et départ du héros). Tirage (`WaveGates.pick`) : pas à
