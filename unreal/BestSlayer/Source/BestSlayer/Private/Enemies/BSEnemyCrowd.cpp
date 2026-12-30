@@ -219,6 +219,7 @@ void UBSEnemyCrowd::ShowRanks(const FVector& Eye, const FVector& Ahead, float Fo
 	TArray<float> Wanted;
 	Rank.Aim(Foes, Eye, Ahead, FMath::Tan(FMath::DegreesToRadians(51.f)) / FMath::Tan(FMath::DegreesToRadians(FMath::Clamp(FovDeg, 5.f, 170.f) * 0.5f)), Wanted);
 	Lift = FMath::FInterpConstantTo(Lift, Rank.Force(Foes.Num()), DeltaTime, 1.f / FMath::Max(Rank.FallS, 0.01f));
+	const float Covered = Rank.CoveredBy(Foes, Eye, Ahead);
 	for (int32 I = 0; I < Owners.Num(); ++I)
 	{
 		FMember& Member = Members[Owners[I]];
@@ -236,8 +237,9 @@ void UBSEnemyCrowd::ShowRanks(const FVector& Eye, const FVector& Ahead, float Fo
 			Member.SentLift = Lift;
 			Send(Enemy, FBSCrowdRank::LiftSlot, Lift);
 		}
+		if (Foes[I].bElite) { SendTrophy(Member, Enemy, Rank.TrophyLight(Enemy.EnemyId, Member.Rank, Lift)); }
 		FBSCrowdWindow Window = Member.Window;
-		Rank.StepVeil(Member.Veil, Rank.Hides(Foes[I], Foes, Eye, Ahead, &Window), Foes[I], DeltaTime);
+		Rank.StepVeil(Member.Veil, Rank.Hides(Foes[I], Foes, Eye, Ahead, &Window, Covered), Foes[I], DeltaTime);
 		if (Member.Veil.Shown > 0.f) { SendWindow(Member, Enemy, Window); }
 		if (Member.Veil.Shown != Member.SentVeil)
 		{
@@ -256,6 +258,22 @@ void UBSEnemyCrowd::Send(ABSEnemyBase& Enemy, int32 Slot, float Value)
 	Enemy.ForEachComponent<UMeshComponent>(false, [Slot, Value](UMeshComponent* Part)
 	{
 		if (Part->ComponentHasTag(UBSEliteComponent::TrophyTag)) { Part->SetCustomPrimitiveDataFloat(Slot, Value); }
+	});
+}
+
+void UBSEnemyCrowd::SendTrophy(FMember& Member, ABSEnemyBase& Enemy, float Light)
+{
+	// Pendant l'effacement il porte une matière prêtée, déjà assombrie par le rang : on attend qu'elle soit rendue
+	if (Member.Worn.IsLent() || FMath::Abs(Light - Member.SentTrophy) < (Light >= 1.f ? 1.0e-4f : 0.02f)) { return; }
+	Enemy.ForEachComponent<UMeshComponent>(false, [&Member, Light](UMeshComponent* Part)
+	{
+		if (!Part->ComponentHasTag(UBSEliteComponent::TrophyTag)) { return; }
+		for (int32 Slot = 0; Slot < Part->GetNumMaterials(); ++Slot)
+		{
+			UMaterialInstanceDynamic* Skin = Part->GetMaterial(Slot) != nullptr ? Part->CreateDynamicMaterialInstance(Slot) : nullptr;
+			if (Skin != nullptr) { Skin->SetScalarParameterValue(TEXT("Brightness"), Light); }
+		}
+		Member.SentTrophy = Light;
 	});
 }
 

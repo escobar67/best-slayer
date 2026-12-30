@@ -46,6 +46,8 @@ private:
 		bool bSpaced = false;
 		/** Rang de lumière montré, et envoyé à la matière ; lumière tenue après un coup (s). */
 		float Rank = 0.f, SentRank = 0.f, ReadyLeftS = 0.f, SentLift = 0.f;
+		/** Clarté envoyée au trophée d'un Élite. */
+		float SentTrophy = 1.f;
 		FBSCrowdVeil Veil;
 		float SentVeil = 0.f;
 		/** Place du boss qu'il cache, envoyée à la matière. */
@@ -69,6 +71,8 @@ private:
 	void ShowRanks(const FVector& Eye, const FVector& Ahead, float FovDeg, float DeltaTime);
 	/** Pose sur le corps et ses trophées la donnée par primitive que lit la matière. */
 	static void Send(ABSEnemyBase& Enemy, int32 Slot, float Value);
+	/** Clarté du trophée d'un Élite, dans sa propre matière : les accessoires ne lisent pas le rang. */
+	static void SendTrophy(FMember& Member, ABSEnemyBase& Enemy, float Light);
 	/** Suit à l'écran le boss qu'un corps effacé laisse voir : seul l'endroit qui le couvre s'ouvre. */
 	static void SendWindow(FMember& Member, ABSEnemyBase& Enemy, const FBSCrowdWindow& Now);
 	/** L'effacement a besoin d'une matière découpée : le corps la porte seulement pendant ce temps. */

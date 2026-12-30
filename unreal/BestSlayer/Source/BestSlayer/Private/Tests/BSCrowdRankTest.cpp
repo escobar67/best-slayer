@@ -126,6 +126,11 @@ BS_TEST(FBSCrowdRankOrderTest, "BestSlayer.Crowd.Rangs.QuiMenaceEstEnLumiere")
 	Wave[7].bReady = true;
 	BS_NEAR("à trente, celui qui attaque a déjà tout son éclat", CT::Aim(Rank, Wave)[7], -1.f, 0.f);
 	BS_NEAR("à soixante, la foule est tout à fait rangée", Rank.Force(60), 1.f, 0.f);
+	const FName Glaneur(TEXT("glaneur"));
+	BS_TRUE("la bannière du Glaneur Élite qui attend s'assourdit", Rank.TrophyLight(Glaneur, Rank.EliteRank, 1.f) < 0.7f);
+	BS_NEAR("elle revient entière quand il attaque", Rank.TrophyLight(Glaneur, -1.f, 1.f), 1.f, 0.f);
+	BS_NEAR("dans un duel aussi", Rank.TrophyLight(Glaneur, 0.f, 0.f), 1.f, 0.f);
+	BS_NEAR("les autres Élites gardent leurs armes telles quelles", Rank.TrophyLight(FName(TEXT("tank")), Rank.EliteRank, 1.f), 1.f, 0.f);
 	FBSCrowdRank Off;
 	BS_FALSE("sans bloc « rangs », rien", Off.Load(FBSFlatJson()) || Off.IsOn());
 	for (const float One : CT::Aim(Off, CT::Crowd(60))) { BS_NEAR("éteint : pleine lumière pour tous", One, 0.f, 0.f); }
@@ -205,10 +210,11 @@ BS_TEST(FBSCrowdRankTwinTest, "BestSlayer.Crowd.Rangs.CommeLesApercus")
 		TArray<float> Got;
 		Rank.Aim(Foes, At(Case.Eye) * 100.0, At(Case.Look), 1.f, Got);
 		for (int32 K = 0; K < Got.Num(); ++K, ++Checked) { BS_NEAR("même rang que rang.py, qui dessine les aperçus", Got[K], Want[K], 0.002f); }
+		const float Covered = Rank.CoveredBy(Foes, At(Case.Eye) * 100.0, At(Case.Look));
 		for (int32 K = 0; K < Foes.Num(); ++K)
 		{
 			FBSCrowdWindow Window;
-			BS_NEAR("même part de boss cachée", Rank.Hides(Foes[K], Foes, At(Case.Eye) * 100.0, At(Case.Look), &Window), Hidden[K], 0.002f);
+			BS_NEAR("même part de boss cachée", Rank.Hides(Foes[K], Foes, At(Case.Eye) * 100.0, At(Case.Look), &Window, Covered), Hidden[K], 0.002f);
 			BS_NEAR("même fenêtre sur le boss, bord fondu compris", Hidden[K] > 0.f ? Window.OpenAt(Case.Spot[0], Case.Spot[1], Case.Spot[2]) : 0.f, Hidden[K] > 0.f ? Case.Spot[3] : 0.f, 0.003f);
 			Hiders += Hidden[K] > 0.05f ? 1 : 0;
 		}
@@ -256,13 +262,29 @@ BS_TEST(FBSCrowdVeilTest, "BestSlayer.Crowd.Elites.NeCachentPasLeBoss")
 	Wings.Wide = Rank.WideOf(FName(TEXT("volant")));
 	BS_TRUE("les ailes comptent", Wings.Wide > 1.f && Trunk < Rank.VeilFrom && Rank.Hides(Wings, Tall, CT::Eye, CT::Ahead) > Rank.VeilFrom);
 	BS_NEAR("les autres types gardent la largeur d'un corps debout", Rank.WideOf(FName(TEXT("tank"))), FBSCrowdFoe().Wide, 0.f);
-	BS_NEAR("un Pétard ou un Tireur jamais", HiddenBy(170.f, false, false), 0.f, 0.f);
-	BS_NEAR("un Tireur qui vise non plus", HiddenBy(170.f, true, false), 0.f, 0.f);
+	FBSCrowdFoe Barrel = CT::Foe(800.0, 0.0, 170.f);
+	Barrel.Wide = Rank.WideOf(FName(TEXT("tireur")));
+	BS_TRUE("un Tireur et son tonneau aussi", Barrel.Wide > 1.f && Rank.Hides(Barrel, Foes, CT::Eye, CT::Ahead) > Rank.VeilFrom);
+	Barrel.bReady = true;
+	BS_TRUE("même quand il vise", Rank.Hides(Barrel, Foes, CT::Eye, CT::Ahead) > Rank.VeilFrom);
+	BS_NEAR("un Pétard seul, jamais", HiddenBy(110.f, false, false), 0.f, 0.f);
+	// Quatre Pétards côte à côte devant le boss le cachent autant qu'un grand : ensemble, ils s'effacent
+	TArray<FBSCrowdFoe> Pack = {Foes[0]};
+	for (const double Y : {-90.0, -30.0, 30.0, 90.0}) { Pack.Add(CT::Foe(900.0, Y, 110.f)); Pack.Last().Wide = 1.4f; }
+	const float Sum = Rank.CoveredBy(Pack, CT::Eye, CT::Ahead), One = Rank.Covers(Pack[2], Pack, CT::Eye, CT::Ahead);
+	BS_TRUE("chacun cache peu, tous ensemble un tiers", One > Rank.VeilSmall && One < Rank.VeilFrom && Sum > Rank.VeilCrowd);
+	BS_TRUE("alors chacun s'efface", Rank.Hides(Pack[2], Pack, CT::Eye, CT::Ahead, nullptr, Sum) >= Rank.VeilFrom);
+	BS_TRUE("si la foule découvre le boss, plus aucun", Rank.Hides(Pack[2], Pack, CT::Eye, CT::Ahead, nullptr, 0.4f * Rank.VeilCrowd) < 0.5f * Rank.VeilFrom);
+	Pack[2].bFought = true;
+	BS_NEAR("celui que le joueur frappe reste plein, foule ou pas", Rank.Hides(Pack[2], Pack, CT::Eye, CT::Ahead, nullptr, Sum), 0.f, 0.f);
+	FBSCrowdRank Before = Rank;
+	Before.VeilSmall = 0.f;
+	BS_TRUE("sans la clé part_petite, rien de tout cela", Before.CoveredBy(Pack, CT::Eye, CT::Ahead) == 0.f && Before.Hides(Pack[1], Pack, CT::Eye, CT::Ahead, nullptr, Sum) == 0.f);
 	BS_NEAR("un corps que le joueur vient de frapper reste plein", HiddenBy(334.f, false, true), 0.f, 0.f);
 	BS_NEAR("même s'il attaque", HiddenBy(334.f, true, true), 0.f, 0.f);
 	BS_TRUE("celui qui attaque devant le boss, ou qui est sous la main du joueur, laisse voir le boss lui aussi", HiddenBy(334.f, true, false) > Rank.VeilFrom && HiddenBy(334.f, false, false, true) > Rank.VeilFrom);
 	FBSCrowdRank Plain = Rank;
-	Plain.VeilReady = 0.f;
+	Plain.VeilReady = Plain.VeilNear = 0.f;
 	Foes[1].bReady = true;
 	Foes[1].At = FVector(150.0, 0.0, 190.0);
 	BS_NEAR("sans la clé force_attaque, il reste plein", Plain.Hides(Foes[1], Foes, CT::Eye, CT::Ahead), 0.f, 0.f);
@@ -292,6 +314,12 @@ BS_TEST(FBSCrowdVeilTest, "BestSlayer.Crowd.Elites.NeCachentPasLeBoss")
 	BS_NEAR("dès qu'il prépare un coup, il revient à moins d'effacement en un huitième de seconde", Run(0.14f, Hidden, true), Rank.VeilReady, 1.0e-4f);
 	BS_NEAR("et il garde tout l'éclat d'un attaquant", Rank.VeiledRank(-1.f, Veil, true), -1.f, 0.f);
 	BS_TRUE("un attaquant s'efface toujours moins que celui qui attend", Rank.VeilReady > 0.f && Rank.VeilReady <= Rank.VeilMax - 0.05f);
+	BS_TRUE("à l'attaque, il garde plus de la moitié de son corps", Rank.VeilReady < 0.5f);
+	Body.bNear = true;
+	BS_NEAR("sous la main du joueur, celui qui attend s'ouvre un peu plus que l'attaquant", Run(1.5f, Hidden, false), Rank.VeilNear, 1.0e-4f);
+	BS_TRUE("et moins que le fond de foule", Rank.VeilNear > Rank.VeilReady && Rank.VeilNear < Rank.VeilMax);
+	Body.bNear = false;
+	Run(0.5f, Hidden, true);
 	BS_NEAR("dès que le joueur le frappe, il redevient plein en un huitième de seconde", Run(0.14f, Hidden, true, true), 0.f, 0.f);
 	BS_NEAR("devant le boss, une attaque le découvre sans attendre", Run(Rank.VeilS + 0.02f, Hidden, true), Rank.VeilReady, 1.0e-4f);
 	BS_NEAR("s'il s'écarte, il redevient plein", Run(Rank.VeilS + 0.02f, 0.f, false), 0.f, 0.f);
