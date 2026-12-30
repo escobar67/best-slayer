@@ -64,7 +64,7 @@ private:
 	struct FGrade
 	{
 		float Saturation = 1.f, Mix = 0.f, Vignette = 0.4f, VignetteBase = 0.4f, Fstop = 0.f, InS = 1.f;
-		FLinearColor Lift;
+		FLinearColor Lift = FLinearColor(0.f, 0.f, 0.f);
 	};
 	FGrade Grade;
 	/** Gardé en mémoire dès le début de la partie : la première mort ne charge rien. */

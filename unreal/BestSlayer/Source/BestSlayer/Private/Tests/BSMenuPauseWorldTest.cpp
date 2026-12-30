@@ -7,9 +7,12 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Combat/BSHeroCombatComponent.h"
+#include "Components/BoxComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Game/BSPlayableHero.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
 #include "Match/BSMatchHeroRig.h"
@@ -55,7 +58,16 @@ namespace BSMenuPauseWorldTest
 		APlayerController* PC = World.SpawnActor<APlayerController>();
 		if (Hero && PC)
 		{
+			// Un sol sous ses pieds : en l'air, aucune charge ne part
+			AActor* Ground = World.SpawnActor<AActor>();
+			UBoxComponent* Box = NewObject<UBoxComponent>(Ground);
+			Box->SetBoxExtent(FVector(2000.0, 2000.0, 50.0));
+			Box->SetCollisionProfileName(TEXT("BlockAll"));
+			Ground->SetRootComponent(Box);
+			Box->SetRelativeLocation(Hero->GetActorLocation() - FVector(0, 0, static_cast<double>(Hero->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()) + 52.0));
+			Box->RegisterComponent();
 			PC->Possess(Hero);
+			Hero->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
 		}
 		return Hero;
 	}

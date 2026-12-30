@@ -490,7 +490,8 @@ double FBSCourLayout::GroundHeight(const FVector2D& P) const
 double FBSCourLayout::WalkHeight(const FVector2D& P) const
 {
 	using namespace BSCourLayoutImpl;
-	double Y = GroundHeight(P);
+	const double Ground = GroundHeight(P);
+	double Y = 0.0;
 	for (const FBSCourFeature& F : Features)
 	{
 		if (F.Kind == EBSCourFeature::Dais)
@@ -504,7 +505,8 @@ double FBSCourLayout::WalkHeight(const FVector2D& P) const
 			Y = std::fmax(Y, CourRamp(std::fmax(In, End), F.Run, F.Height));
 		}
 	}
-	return Y;
+	// Hors d'une rampe, le sol nu : un dais ailleurs dans la cour ne comble pas le bassin
+	return Y > 0.0 ? Y : Ground;
 }
 
 bool FBSCourLayout::IsOpen(const FVector2D& P, double Radius) const

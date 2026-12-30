@@ -442,6 +442,9 @@ def tidy_names(model, destination):
             # Pièces d'un accessoire : SM_<nœud du GLB> (RempartL, Fragment…), le nom que le jeu Godot leur donne.
             # Interchange nomme le StaticMesh d'après le maillage glTF (geometry_0_004…) : on remonte au nœud.
             bare = re.sub(r"^(SM_)+", "", asset.get_name())
+            parts = model.get("parts") or []
+            if bare == file_name and len(parts) == 1:
+                bare = parts[0]  # pièce unique : Interchange 5.9 la nomme d'après le fichier
             new = "{}/SM_{}".format(destination, part_names.get(bare, bare))
         else:
             continue
@@ -495,9 +498,14 @@ def make_nanite(destination):
         for path in unreal.EditorAssetLibrary.list_assets(destination, recursive=True, include_folder=False):
             mesh = unreal.load_asset(str(path))
             if isinstance(mesh, unreal.StaticMesh):
-                settings = subsystem.get_nanite_settings(mesh)
-                settings.set_editor_property("enabled", True)
-                subsystem.set_nanite_settings(mesh, settings, True)
+                if subsystem:
+                    settings = subsystem.get_nanite_settings(mesh)
+                    settings.set_editor_property("enabled", True)
+                    subsystem.set_nanite_settings(mesh, settings, True)
+                else:  # sans fenêtre d'éditeur (commandlet, 5.9), ce sous-système n'existe pas
+                    settings = mesh.get_editor_property("nanite_settings")
+                    settings.set_editor_property("enabled", True)
+                    mesh.set_editor_property("nanite_settings", settings)
                 unreal.EditorAssetLibrary.save_loaded_asset(mesh)
                 done += 1
     except Exception as error:  # noqa: BLE001 — noté dans le rapport

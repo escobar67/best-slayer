@@ -2,7 +2,15 @@
 
 #include "../../Tests/BSTestMacros.h"
 #include "BSNetTestKit.h"
+// Table générée très longue : MSVC renonce à l'optimiser et le signale (C4883), sans effet sur les valeurs
+#ifdef _MSC_VER
+#pragma warning(push)
+#pragma warning(disable : 4883)
+#endif
 #include "BSNetGodotGolden.h"
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
 #include "Net/BSNetHeroPredictor.h"
 #include "Net/BSNetPvp.h"
 #include "Net/BSNetSpace.h"

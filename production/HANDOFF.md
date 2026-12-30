@@ -11,6 +11,16 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-30 (Claude, PC de Juan David, « dernière version jouable ») : **premier passage complet sous Unreal 5.9 réel** (bcb379c6, `claude/project-thread-z2gjur`).
+  Corrigé : boss tous en signature rouge (`BSVfxConfig.cpp`, `EndsWith("")` est faux dans Unreal), vecteurs non initialisés, `WalkHeight` qui ignorait les
+  bassins de la Cour, normales nulles de la Cour, `setup_materials.py` / `import_models.py` / `build_fonderie*.py` (fonctions absentes en 5.9).
+  Tests : 996 passent, 2 échouent, propres aux tests : `Menus.Parvis` (empreinte de hub_decor.glb, arrondis MSVC) et `Menus.Roster` (portraits factices).
+  Aussi : plan de victoire collé au héros par la boîte de la dépouille du boss final (`BSEndStage.cpp`), croix du Fantassin cachée pendant le lancer
+  (`BSBladePresenter.cpp`), texte jaune des ombres retiré de l'écran (`DefaultEngine.ini`). Contrôle AAA avant ces trois reprises : 5,5/10.
+  Prochaine étape : coût des ombres de la Cour (maillages sans Nanite), portails et débris trop lisses, ultime de Sévère brûlé, héros masqué dans le Radôme.
+- 2026-12-30 (Claude, fil « Corriger la sensibilité souris Unreal ») : **souris Unreal doublée** (S-33). `presentation.json > camera.mouse_rad_per_px`
+  passe de 0,0025 à 0,005, repli C++ aligné dans `BSPresentationData.h`, contrôle ajouté à `BestSlayer.Play.PresentationDataLoads`. Le curseur d'Options
+  (10 à 300 %) existait déjà. **Attend le PC** : compiler, puis juger la vitesse en jeu.
 - 2026-12-24 (Claude, fil « Porter les modèles 3D vers Unreal ») : **Rempart de Brèche en blocs de grès sculptés** (R83 à R85, seconde PR après la 566).
   `unreal/tools/blender/rempart_profile.py` relève le contour de la vitrine (creusé côté héros, recouvrement 0,86, silhouette validée par le contrôle AAA
   avant texture) dans `rempart_profile.json` ; `hero_weapons.py breche` bâtit voussoirs biseautés, noyau plein derrière les joints, bloc de gemme, bandeau,
@@ -5492,3 +5502,17 @@ Même méthode que les PR 498, 542, 569 et 574 : le jeu Godot calcule, le C++ do
 **À l'intégration de la PR 567** : `interface_golden.txt` reprend les sources (hors tests) de pvp.txt, menus.txt et core.txt ; la PR 567 en ajoute (BSHearth, BSKeyGlyph, Hud/…) : refaire la liste avec la même commande (en tête du fichier), sinon l'édition des liens échoue.
 
 **Attend le PC** : `Automation RunTests BestSlayer.InterfaceGolden` (jamais compilé avec MSVC).
+
+## 2026-12-30 (nuit) — Unreal : codes de graine, champ de graine, clips d'animation des ennemis et des boss, chiffres de dégâts comparés à Godot (claude/nuit-1230-golden → claude/project-thread-4xk2a2-cloud) [Fait, Claude]
+
+Même méthode que les PR 498, 542, 569, 574 et 576 : le jeu Godot calcule, le C++ doit retrouver les mêmes résultats.
+
+**Fait**
+- `unreal/tools/cloud-tests/modules/lecture_golden.golden.gd` (+ `.tscn`, `.txt`) écrit `Private/Tests/Golden/BSLectureGolden.h` : 9 290 cas (7 785 fonctions, 1 505 pas). Régénérer : `godot --headless --path . unreal/tools/cloud-tests/modules/lecture_golden.tscn`.
+- `BSLectureGoldenTest.cpp`, 3 tests `BestSlayer.LectureGolden.*` : codes de graine (encodage, lecture, codes recopiés de travers : minuscules, espaces, O/I/L, fautes, longueur) et champ de graine du lancement (mots libres, accents, émojis, bords) ; clips des ennemis et des boss (tous les états, vitesses, clips présents ou non), coups permis, cadence de course ; plafond et regroupement des chiffres de dégâts (pas à pas).
+- **Écart réel corrigé (vu rouge, 26 cas)** : `BSMenuSeed::Parse` ne retirait aux bords que l'espace et la tabulation, et hachait le texte par unité de code. Un mot collé avec un retour à la ligne (« graine⏎ ») ou un mot accentué (« été », « Fantassin vs Sévère ») ouvrait donc une autre partie que sous Godot. Désormais : bords ≤ 32 retirés comme `strip_edges`, hachage par point de code Unicode (UTF-16 sous Unreal, UTF-8 au cloud).
+- **Petit écart aligné (vu rouge, 252 cas)** : `BSClipRules::BossClip` renvoyait « » au lieu de « idle » pour un boss immobile au choix ou au repositionnement dont le modèle n'a pas de clip `idle`. Aucun effet visible (les deux animateurs ne jouent rien si le clip manque) ; le test `BossClipFollowsState` a été ajusté au comportement de Godot.
+
+**Vérifié** : module 3/3 ; 9 familles de valeurs faussées → 9 écarts vus ; tous les modules cloud 985/985 ; check-engine 520 .cpp, 0 erreur ; tête de la PR 567 : lecture_golden, menus et animation 77/77.
+
+**Attend le PC** : `Automation RunTests BestSlayer.LectureGolden` (jamais compilé avec MSVC) ; dans le jeu, taper « été » dans le champ de graine des deux versions doit donner la même partie.

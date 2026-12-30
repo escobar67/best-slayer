@@ -77,7 +77,7 @@ private:
 	FBSDissolveSkin Skin;
 	FBSDissolveBreath Breath;
 	FBSDissolveLook Look;
-	FLinearColor Edge;
+	FLinearColor Edge = FLinearColor(0.f, 0.f, 0.f);
 	int32 Veils = 0;
 
 	void Burst(ABSBossBase& Boss);

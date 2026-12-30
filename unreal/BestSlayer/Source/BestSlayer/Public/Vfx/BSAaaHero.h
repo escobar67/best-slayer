@@ -46,7 +46,7 @@ struct BESTSLAYER_API FBSAaaOcclusion
 struct BESTSLAYER_API FBSAaaGlowLight
 {
 	FString Node;
-	FLinearColor Color;
+	FLinearColor Color = FLinearColor(0.f, 0.f, 0.f);
 	float Energy = 0.5f, RangeCm = 200.f, Attenuation = 1.5f, Specular = 0.1f;
 	FVector OffsetCm = FVector::ZeroVector;
 };
@@ -56,7 +56,7 @@ struct BESTSLAYER_API FBSAaaHeroLights
 	bool bKey = false, bAccent = false;
 	float KeyEnergy = 0.6f, KeyDistanceCm = 400.f, KeyRangeCm = 800.f, KeyAngleDeg = 20.f, KeySideDeg = 50.f, KeyElevationDeg = 40.f, KeyTargetCm = 100.f, KeySpecular = 0.3f;
 	float AccentEnergy = 2.f, AccentRangeCm = 500.f, AccentBackCm = 250.f, AccentUpCm = 180.f, AccentSideCm = 0.f, AccentSpecular = 0.4f;
-	FLinearColor AccentColor;
+	FLinearColor AccentColor = FLinearColor(0.f, 0.f, 0.f);
 	TArray<FBSAaaGlowLight> Glows;
 
 	bool Load(const FBSFlatJson& Feedback, const FBSFlatJson& Hero, TArray<FString>& OutErrors);
@@ -68,7 +68,7 @@ struct BESTSLAYER_API FBSAaaHeroLights
 /** Aura d'une arme (vfx_aaa.json > aura) : elle monte à peine pendant un coup (feedback.json > hero_light). */
 struct BESTSLAYER_API FBSAaaAura
 {
-	FLinearColor Color, Core;
+	FLinearColor Color = FLinearColor(0.f, 0.f, 0.f), Core = FLinearColor(0.f, 0.f, 0.f);
 	float WidthCm = 1.2f, Intensity = 0.8f, Speed = 2.f, Density = 9.f, Swell = 0.2f, Energy = 1.6f;
 	float Glint = 0.f, GlintFromCm = 0.f, GlintToCm = 100.f, GlintSpeed = 0.5f, GlintWidthCm = 7.f, MaskFromCm = -1.f, MaskToCm = 0.f;
 	float PulseS = 0.3f, Mix = 0.25f, SwingPeak = 1.2f, FinisherPeak = 1.35f;

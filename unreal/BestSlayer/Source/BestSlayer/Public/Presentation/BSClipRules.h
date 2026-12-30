@@ -26,7 +26,8 @@ namespace BSClipRules
 
 	/**
 	 * Clip d'un boss (boss_model.gd > clip_for). Has : clips du modèle (alias compris) ; vide si aucun clip ne
-	 * convient (pas même « idle ») : l'appelant ne change alors rien.
+	 * convient (pas même « idle ») : l'appelant ne change alors rien. Comme Godot, un boss lent au choix ou au
+	 * repositionnement (et un état inconnu) demande « idle » tel quel : l'appelant ne joue rien s'il manque.
 	 */
 	BESTSLAYER_API FString BossClip(int32 State, const FString& Attack, float SpeedMS, float MoveThresholdMS,
 		const TSet<FString>& Has, const FString& Playing, bool bAttackDone);

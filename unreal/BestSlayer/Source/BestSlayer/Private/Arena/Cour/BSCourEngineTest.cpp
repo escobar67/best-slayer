@@ -88,7 +88,13 @@ bool FBSCourEngineCollisionTest::RunTest(const FString& Parameters)
 					FCollisionObjectQueryParams(ECC_WorldStatic), Query);
 				++Tested;
 				// rampes de collision lisses, marches visibles : 12 cm de tolérance
-				Wrong += bHit && FMath::Abs(Hit.ImpactPoint.Z - L.WalkHeight(P) * 100.0) < 12.0 ? 0 : 1;
+				const bool bGood = bHit && FMath::Abs(Hit.ImpactPoint.Z - L.WalkHeight(P) * 100.0) < 12.0;
+				if (!bGood && Wrong < 40)
+				{
+					AddInfo(FString::Printf(TEXT("%s : écart en (%.1f, %.1f), touché %d à %.1f cm au lieu de %.1f, %s"), *Label, X, Z, bHit ? 1 : 0,
+						Hit.ImpactPoint.Z, L.WalkHeight(P) * 100.0, *GetNameSafe(Hit.GetComponent())));
+				}
+				Wrong += bGood ? 0 : 1;
 			}
 		}
 		TestTrue(FString::Printf(TEXT("%s : sol à la hauteur du relief (%d écarts sur %d)"), *Label, Wrong, Tested), Tested > 200 && Wrong == 0);

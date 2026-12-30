@@ -48,7 +48,7 @@ public:
 
 private:
 	const UWorld* World;
-	FVector Origin;
+	FVector Origin = FVector(0.0, 0.0, 0.0);
 	const FBSWaveTables& Tables;
 };
 

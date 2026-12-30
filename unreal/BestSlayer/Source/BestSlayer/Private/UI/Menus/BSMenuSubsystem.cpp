@@ -1,5 +1,6 @@
-#include "Tutorial/BSTutorialModel.h"
 #include "UI/Menus/BSMenuSubsystem.h"
+
+#include "Tutorial/BSTutorialModel.h"
 
 #include "Core/BSCoreMenuBridge.h"
 #include "Core/BSInputBinder.h"

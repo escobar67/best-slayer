@@ -95,7 +95,7 @@ struct BESTSLAYER_API FBSPresentationData
 	FBSHeroClips Hero;
 
 	float VerticalFovDeg = 70.f;
-	float MouseRadPerPx = 0.0025f;
+	float MouseRadPerPx = 0.005f;
 	float GamepadRadS = 2.6f;
 	float PitchMinDeg = -60.f;
 	float PitchMaxDeg = 35.f;

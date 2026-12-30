@@ -11,9 +11,9 @@ struct BESTSLAYER_API FBSAaaHitConfig
 	float Strength = 2.f, CritStrength = 2.8f;
 	float Emission = 0.1f, CritEmission = 0.2f;
 	float Sharpness = 6.f, Tint = 0.35f;
-	FLinearColor Peak, Hit;
+	FLinearColor Peak = FLinearColor(0.f, 0.f, 0.f), Hit = FLinearColor(0.f, 0.f, 0.f);
 	/** Éclair du corps du héros : coup reçu (flash > hero_hurt), brûlure ; durée (flash > enemy_s). */
-	FLinearColor Hurt, Burn;
+	FLinearColor Hurt = FLinearColor(0.f, 0.f, 0.f), Burn = FLinearColor(0.f, 0.f, 0.f);
 	float HurtS = 0.15f;
 	/** Part de couleur sur tout le corps du héros, pas seulement au bord : il se lit de dos, à 5 m. */
 	static constexpr float HurtBody = 0.5f;
@@ -31,7 +31,7 @@ struct BESTSLAYER_API FBSAaaFlash
 	float Age = 1.0e6f;
 	float HoldS = 0.f, DecayS = 0.11f;
 	float Strength = 0.f, Emission = 0.f;
-	FLinearColor Peak, Tail;
+	FLinearColor Peak = FLinearColor(0.f, 0.f, 0.f), Tail = FLinearColor(0.f, 0.f, 0.f);
 
 	/** Mix : part accordée par la limite de flashs (1 sans mode photosensible) ; bPeak faux : pas de pic blanc. */
 	static FBSAaaFlash Hit(const FBSAaaHitConfig& Config, const FLinearColor& AttackColor, bool bCrit, float Mix, bool bPeak, bool bRimOnly);

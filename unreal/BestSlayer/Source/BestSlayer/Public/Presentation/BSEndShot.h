@@ -50,6 +50,8 @@ public:
 	float GetLastKey() const { return Keys.Num() > 0 ? Keys.Last() : 0.f; }
 	/** Part du trajet Origin → Goal libre avant la boîte ; 1 sans obstacle, ou si Origin est déjà dedans et Goal dehors. */
 	static float FreeShare(const FVector& Origin, const FVector& Goal, const FVector& BoxMin, const FVector& BoxMax);
+	/** Part du trajet Origin → Goal libre avant une boule (un os d'une dépouille) ; 1 si elle est à l'écart ou touche déjà Origin. */
+	static float FreePast(const FVector& Origin, const FVector& Goal, const FVector& Ball, float RadiusCm);
 	/** Vrai si une caméra de cinéma est décrite (sinon la caméra de jeu reste). */
 	bool HasShot() const { return Keys.Num() > 0; }
 
@@ -85,7 +87,7 @@ struct BESTSLAYER_API FBSEndMotes
 	float RadiusCm = 250.f, HeightCm = 100.f, RiseCm = 50.f;
 	float SpeedMin = 20.f, SpeedMax = 70.f;
 	float SizeCm = 2.5f, ScaleMin = 0.5f, ScaleMax = 1.f;
-	FLinearColor Tint;
+	FLinearColor Tint = FLinearColor(0.f, 0.f, 0.f);
 	bool bAsh = false;
 
 	/** Look : bloc victory_stage ou defeat_stage. */

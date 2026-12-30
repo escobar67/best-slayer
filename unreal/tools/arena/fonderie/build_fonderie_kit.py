@@ -744,6 +744,9 @@ def build_modules():
         dress(mesh, module, spec, sms)
         box = mesh.get_bounding_box()
         size = [box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z]
+        # dress agrandit exprès la boîte des escarbilles : la marge posée ne compte pas dans la taille du module
+        more, less = (mesh.get_editor_property(p) for p in ("positive_bounds_extension", "negative_bounds_extension"))
+        size = [s - e for s, e in zip(size, (more.x + less.x, more.y + less.y, more.z + less.z))]
         report["modules"][module] = [round(v, 1) for v in size]
         # repère attendu : X = x, Y = z, Z = y du module, en cm. Un import qui tourne ou change l'échelle se voit ici.
         lo, hi = spec["box"]

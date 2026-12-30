@@ -198,7 +198,7 @@ struct BESTSLAYER_API FBSVfxCrater
 /** Matière d'une onde ou d'un impact de boss (feedback.json > boss_impacts > signatures). */
 struct BESTSLAYER_API FBSVfxSignature
 {
-	FLinearColor Stone, Rim, Ember, DebrisColor, Dust, Flash, Light;
+	FLinearColor Stone = FLinearColor(0.f, 0.f, 0.f), Rim = FLinearColor(0.f, 0.f, 0.f), Ember = FLinearColor(0.f, 0.f, 0.f), DebrisColor = FLinearColor(0.f, 0.f, 0.f), Dust = FLinearColor(0.f, 0.f, 0.f), Flash = FLinearColor(0.f, 0.f, 0.f), Light = FLinearColor(0.f, 0.f, 0.f);
 	float EmberEnergy = 3.5f;
 	float LightEnergy = 3.f;
 	float HeightMult = 1.f;
@@ -263,7 +263,7 @@ struct BESTSLAYER_API FBSVfxZoneLayer
 	float Tall = 1.5f;
 	float Up = 0.f;
 	bool bOnBurst = false;
-	FLinearColor Hot, Edge;
+	FLinearColor Hot = FLinearColor(0.f, 0.f, 0.f), Edge = FLinearColor(0.f, 0.f, 0.f);
 
 	/** Nombre visé pour cette surface (m²), borné par Min et Max. */
 	int32 Amount(float AreaM2) const;
@@ -371,7 +371,7 @@ struct BESTSLAYER_API FBSVfxAnchor
 	int32 Id = 0;
 	FVector At = FVector::ZeroVector;
 	float Age = 0.f;
-	FLinearColor Color;
+	FLinearColor Color = FLinearColor(0.f, 0.f, 0.f);
 	/** Part du temps qui reste, 0 à 1 : les éclats s'éteignent un à un. */
 	float Left = 1.f;
 };
@@ -384,7 +384,7 @@ struct BESTSLAYER_API FBSVfxClock
 	float Age = 0.f;
 	/** Tenu par l'arrêt sur image. */
 	bool bStill = false;
-	FLinearColor Color;
+	FLinearColor Color = FLinearColor(0.f, 0.f, 0.f);
 };
 
 /** Plafonds et échelles (vfx.json > budget). */
@@ -554,7 +554,7 @@ private:
 		/** Shard : durée de l'élan avant l'arrêt net. */
 		float Dash = 0.f;
 		int32 Seed = 0;
-		FLinearColor Color;
+		FLinearColor Color = FLinearColor(0.f, 0.f, 0.f);
 		/** Ambiance d'une zone qui dure : première à céder sa place quand le plafond est atteint. */
 		bool bAmbient = false;
 		bool bStill = false;

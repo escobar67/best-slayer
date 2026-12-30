@@ -301,7 +301,7 @@ private:
 	struct FOrb { TWeakObjectPtr<ABSEnemyProjectile> Actor; int32 Key = 0; };
 	TArray<FOrb> Orbs;
 	int32 NextOrb = 1;
-	FLinearColor OrbColor, OrbReflected;
+	FLinearColor OrbColor = FLinearColor(0.f, 0.f, 0.f), OrbReflected = FLinearColor(0.f, 0.f, 0.f);
 	void StepOrbs(float Dt);
 
 	void WatchSpawn(AActor* Spawned);

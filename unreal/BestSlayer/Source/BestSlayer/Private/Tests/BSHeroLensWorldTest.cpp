@@ -18,6 +18,11 @@
 struct FBSHeroLensProbe
 {
 	static void Ask(UBSHeroLensComponent& Lens, EBSHeroPhase Phase) { Lens.Asked = Phase; }
+	static FString State(const UBSHeroLensComponent& Lens, const APlayerController& Player)
+	{
+		return FString::Printf(TEXT("chargé %d, joueur %d, œil %d, entrée %d, vue libre %d, plan %d, vue %s"), Lens.bLoaded ? 1 : 0, Lens.LocalPlayer() ? 1 : 0,
+			Lens.Eye.IsValid() ? 1 : 0, Lens.Entrance.IsValid() ? 1 : 0, Lens.MayTakeView(Player) ? 1 : 0, Lens.IsShotActive() ? 1 : 0, *GetNameSafe(Player.GetViewTarget()));
+	}
 	static void Hold(UBSBossStage& Stage, bool bOn) { Stage.bHolding = bOn; }
 };
 
@@ -40,6 +45,7 @@ bool FBSHeroLensBossTest::RunTest(const FString& Parameters)
 	UBSBossStage* Stage = World->GetSubsystem<UBSBossStage>();
 	if (Hero && Player)
 	{
+		Player->SetAsLocalPlayerController(); // 5.9 : sans ULocalPlayer, un contrôleur n'est plus tenu pour local
 		BSHeroControl::Seat(*Hero);
 		Player->Possess(Hero);
 	}
@@ -54,7 +60,7 @@ bool FBSHeroLensBossTest::RunTest(const FString& Parameters)
 		{
 			FBSHeroLensProbe::Ask(*Lens, Phase);
 			Lens->TickComponent(1.f / 60.f, LEVELTICK_All, nullptr);
-			TestTrue(TEXT("Le plan tient l'image"), Player->GetViewTarget() != Hero);
+			if (!TestTrue(TEXT("Le plan tient l'image"), Player->GetViewTarget() != Hero)) { AddInfo(FBSHeroLensProbe::State(*Lens, *Player)); }
 			FBSHeroLensProbe::Hold(*Stage, true);
 			Lens->TickComponent(1.f / 60.f, LEVELTICK_All, nullptr);
 			TestTrue(TEXT("Boss qui entre : vue rendue au héros en une image"), Player->GetViewTarget() == Hero);

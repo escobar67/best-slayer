@@ -363,7 +363,7 @@ void ABSVfxWorld::EndPlay(const EEndPlayReason::Type EndPlayReason)
 void ABSVfxWorld::BindHero()
 {
 	APlayerController* PC = bCompanion ? nullptr : GetWorld()->GetFirstPlayerController();
-	APawn* Pawn = bCompanion ? CompanionOf.Get() : PC ? PC->GetPawn() : nullptr;
+	APawn* Pawn = bCompanion ? CompanionOf.Get() : PC ? ToRawPtr(PC->GetPawn()) : nullptr;
 	if (!Pawn || HeroPawn.Get() == Pawn)
 	{
 		BindStaging();

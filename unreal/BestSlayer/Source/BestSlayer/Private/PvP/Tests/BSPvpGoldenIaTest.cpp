@@ -13,6 +13,7 @@
 #include "PvP/BSPvpBotBrain.h"
 #include "PvP/BSPvpMatchState.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
