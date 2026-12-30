@@ -5,7 +5,7 @@
     "tests":  "450 verts, 14 avec avertissement, 0 en echec",
     "materiaux":  "setup_play_materials.py : code 0 ; setup_materials.py : code 0 ; setup_vfx_materials.py : code 0",
     "partie":  "finie, code 0",
-    "sonde":  "pas lancee",
-    "secondes":  404,
+    "sonde":  "[2026.12.30-11.34.00:263][128]LogBestSlayer: Display: BS_ARENA_PROBE ECHEC : C:/Users/escoj/Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/ArenaProbe/fonderie-probe.json",
+    "secondes":  589,
     "effets":  "effets et animateurs actifs"
 }
