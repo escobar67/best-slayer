@@ -12,7 +12,6 @@
 #include "Enemies/BSEnemyBase.h"
 #include "Enemies/BSEnemyCues.h"
 #include "Enemies/BSEnemyProjectile.h"
-#include "Enemies/BSEnemyTypes.h"
 #include "Enemies/Elites/BSEliteComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -51,12 +50,6 @@ namespace BSAaaHitDetail
 		if (const ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(Target)) { return Enemy->EnemyId; }
 		if (const ABSBossBase* Boss = Cast<ABSBossBase>(Target)) { return Boss->BossId; }
 		return NAME_None;
-	}
-
-	EMatter MatterOf(const FName Id)
-	{
-		if (Id == TEXT("tank") || Id == TEXT("tireur") || Id == TEXT("contremaitre") || Id == TEXT("grand_recycleur")) { return EMatter::Metal; }
-		return Id == TEXT("astrarique") || Id == TEXT("fissureur") ? EMatter::Stone : EMatter::Flesh;
 	}
 
 	/** Point touché : sur le corps, du côté du héros, à hauteur de torse. */
@@ -180,10 +173,15 @@ void ABSAaaWorld::StepBodies(float Dt)
 			const float Level = bFlash ? Body.Flash.Now() : 0.f;
 			const float Idle = bElite ? HitConfig.EliteRim : 0.f;
 			const bool bHit = Level * Body.Flash.Strength > Idle;
-			Mid->SetVectorParameterValue(TEXT("Color"), bHit ? Body.Flash.Color() : BSAaaHitDetail::Silver);
+			Mid->SetVectorParameterValue(TEXT("Color"), bHit ? Body.Flash.Color() : bElite ? FMath::Lerp(BSAaaHitDetail::Silver, Elite->GetAffixColor(), 0.6f) : BSAaaHitDetail::Silver);
 			Mid->SetScalarParameterValue(TEXT("Strength"), FMath::Max(Level * Body.Flash.Strength, Idle));
 			Mid->SetScalarParameterValue(TEXT("Core"), bHit ? Level * Body.Flash.Emission : 0.f);
 			Mid->SetScalarParameterValue(TEXT("Sharpness"), bHit ? HitConfig.Sharpness : 3.2f);
+			// L'éclat reste autour du point touché ; le liseré permanent d'une Élite fait tout le corps
+			Mid->SetVectorParameterValue(TEXT("HitAt"), FLinearColor(Actor->GetActorTransform().TransformPosition(Body.HitLocal)));
+			Mid->SetVectorParameterValue(TEXT("HitDir"), FLinearColor(Actor->GetActorTransform().TransformVectorNoScale(Body.HitDirLocal)));
+			Mid->SetScalarParameterValue(TEXT("Reach"), bHit ? HitConfig.ReachOf(2.f * Actor->GetSimpleCollisionHalfHeight()) : 0.f);
+			Mid->SetScalarParameterValue(TEXT("Far"), HitConfig.FarOf(Level * Body.Flash.Strength, Idle));
 		}
 		else if (Body.bWearing)
 		{
@@ -224,7 +222,7 @@ void ABSAaaWorld::StepBodies(float Dt)
 	}
 }
 
-void ABSAaaWorld::Strike(AActor* Target, const FLinearColor& Color, bool bCrit, bool bHeavy)
+void ABSAaaWorld::Strike(AActor* Target, const FVector& At, const FLinearColor& Color, bool bCrit, bool bHeavy)
 {
 	FBody* Body = BodyOf(Target);
 	if (!Body)
@@ -242,6 +240,8 @@ void ABSAaaWorld::Strike(AActor* Target, const FLinearColor& Color, bool bCrit, 
 	if (Body->Show.Mix > 0.f)
 	{
 		Body->Flash = FBSAaaFlash::Hit(HitConfig, Color, bCrit, Body->Show.Mix, Body->Show.bPeak, Body->Show.bRimOnly);
+		Body->HitLocal = Target->GetActorTransform().InverseTransformPosition(At);
+		Body->HitDirLocal = Target->GetActorTransform().InverseTransformVectorNoScale((At - Target->GetActorLocation()).GetSafeNormal2D());
 	}
 	if (!Body->bRigid)
 	{
@@ -259,7 +259,8 @@ void ABSAaaWorld::EnemyHit(ABSEnemyBase* Enemy, const FVector&, float Applied, b
 		if (Body && W->Clock - Body->SoftAt < SoftEveryS) { return; }
 		if (Body) { Body->SoftAt = W->Clock; }
 		const UBSMatchHeroRig* Other = By && By != W->HeroPawn.Get() ? UBSMatchHeroRig::Of(By) : nullptr;
-		W->Strike(Enemy, Other ? BSAaaRecipes::HeroColor(W->Feedback, Other->HeroId.ToString(), W->HeroColor) : W->HeroColor, false, false);
+		const AActor* From = By ? By : W->HeroPawn.Get();
+		W->Strike(Enemy, BSAaaHitDetail::Contact(*Enemy, From ? From->GetActorLocation() : Enemy->GetActorLocation() + Enemy->GetActorForwardVector() * 200.0), Other ? BSAaaRecipes::HeroColor(W->Feedback, Other->HeroId.ToString(), W->HeroColor) : W->HeroColor, false, false);
 	}
 }
 
@@ -342,7 +343,7 @@ void ABSAaaWorld::WallSlam(const AActor* Enemy, const FVector& Point, const FVec
 	W->Vfx->Play(Struck, 0.7f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::WallSlam(Sim, Cfg, W->SlamSheet, Struck, Normal, TopCm > 0.f ? FloorZ - 100.f : FloorZ, SpeedMS); });
 	if (AActor* Body = const_cast<AActor*>(Enemy))
 	{
-		W->Strike(Body, FLinearColor(1.f, 0.95f, 0.85f), false, true);
+		W->Strike(Body, Struck, FLinearColor(1.f, 0.95f, 0.85f), false, true);
 	}
 }
 
@@ -366,19 +367,21 @@ void ABSAaaWorld::HandleEnemyDied(ABSEnemyBase* Enemy, bool)
 	const FVector At = Enemy->GetActorLocation();
 	const bool bElite = Enemy->IsElite();
 	const float Wide = bElite ? EliteDeath : 1.f;
+	const FString Id = Enemy->EnemyId.ToString();
+	const BSAaaRecipes::EMatter Matter = BSAaaRecipes::MatterOf(Id);
+	const FBSVfxRemains* const Of = Vfx.IsValid() ? Vfx->GetConfig().RemainsOf(Id) : nullptr;
 	if (Vfx.IsValid())
 	{
 		++HitSerial;
 		const int32 Serial = HitSerial;
-		const BSAaaHitDetail::EMatter Matter = BSAaaHitDetail::MatterOf(Enemy->EnemyId);
 		const FVector Push = HeroPawn.IsValid() ? (At - HeroPawn->GetActorLocation()).GetSafeNormal2D() : FVector::ZeroVector;
-		Vfx->Play(At, 0.8f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::Death(Sim, Cfg, Matter, At, SizeM, HeroColor, Serial, Push, Wide); }, 3);
+		Vfx->Play(At, 0.8f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::Death(Sim, Cfg, Matter, At, SizeM, HeroColor, Serial, Push, Wide, Of); }, 3);
 	}
 	const bool bMerged = !bElite && Clock - LastDeathS < BSAaaHitDetail::MergeDeathS && FVector::Dist(At, LastDeathAt) < BSAaaHitDetail::MergeDeathCm;
 	if (!bMerged)
 	{
 		// Une mort par grappe : les suivantes gardent leur dissolution, sans empiler les gerbes
-		PlayFlip(TEXT("death"), At, FVector(0, 0, 1), BSAaaRecipes::DeathTone(BSAaaHitDetail::MatterOf(Enemy->EnemyId), HeroColor), 1.f, FMath::Clamp(SizeM * 0.55f, 0.7f, 1.6f) * Wide);
+		PlayFlip(TEXT("death"), At, FVector(0, 0, 1), BSAaaRecipes::DeathTone(Matter, HeroColor, Of), 1.f, FMath::Clamp(SizeM * 0.55f, 0.7f, 1.6f) * Wide);
 		LastDeathS = Clock;
 		LastDeathAt = At;
 		DeathsMerged = 0;
@@ -389,7 +392,7 @@ void ABSAaaWorld::HandleEnemyDied(ABSEnemyBase* Enemy, bool)
 		LastDeathAt = (LastDeathAt + At) * 0.5;
 		if (DeathsMerged == 2)
 		{
-			PlayFlip(TEXT("death"), LastDeathAt, FVector(0, 0, 1), BSAaaRecipes::DeathTone(BSAaaHitDetail::MatterOf(Enemy->EnemyId), HeroColor), 1.f, FMath::Clamp(SizeM * 0.9f, 1.3f, 2.2f));
+			PlayFlip(TEXT("death"), LastDeathAt, FVector(0, 0, 1), BSAaaRecipes::DeathTone(Matter, HeroColor, Of), 1.f, FMath::Clamp(SizeM * 0.9f, 1.3f, 2.2f));
 		}
 	}
 }
@@ -433,16 +436,64 @@ float ABSAaaWorld::DangerNear(const UObject* Context)
 	float Near = 0.f;
 	for (const FZone& Zone : W->Zones)
 	{
-		Near = FMath::Max(Near, BSAaaZone::Presence(Zone.Mark.Gap(Hero)));
+		if (!Zone.Mark.bDormant) { Near = FMath::Max(Near, BSAaaZone::Presence(Zone.Mark.Gap(Hero))); }
 	}
-	for (TActorIterator<ABSTank> It(W->GetWorld()); It; ++It)
+	for (TActorIterator<ABSEnemyBase> It(W->GetWorld()); It; ++It)
 	{
-		if (It->IsConeShown())
-		{
-			Near = FMath::Max(Near, BSAaaZone::Presence(BSAaaZone::ConeGap(It->GetActorLocation(), It->GetActorForwardVector(), It->SlamReachCm(), It->GetSlamHalfAngleDeg(), Hero)));
-		}
+		Near = FMath::Max(Near, BSAaaZone::Presence(It->DangerGapCm(Hero)));
 	}
 	return Near;
+}
+
+TFunction<float(const FVector&)> ABSAaaWorld::DangerGap(const UObject* Context)
+{
+	const ABSAaaWorld* W = Find(Context);
+	if (!W)
+	{
+		return nullptr;
+	}
+	TArray<FBSAaaZoneMark> Marks;
+	TArray<FBSAttackZone> Omens;
+	for (const FZone& Zone : W->Zones)
+	{
+		if (!Zone.Mark.bDormant) { Marks.Add(Zone.Mark); }
+	}
+	for (TActorIterator<ABSEnemyBase> It(W->GetWorld()); It; ++It)
+	{
+		Omens.Append(It->DangerZones());
+	}
+	if (Marks.Num() == 0 && Omens.Num() == 0)
+	{
+		return nullptr;
+	}
+	return [Marks, Omens](const FVector& Point)
+	{
+		float Gap = FBSAttackZone::GapTo(Omens, Point);
+		for (const FBSAaaZoneMark& Mark : Marks) { Gap = FMath::Min(Gap, Mark.Gap(Point)); }
+		return Gap;
+	};
+}
+
+FBSVfxSight ABSAaaWorld::SightLines(const UObject* Context)
+{
+	FBSVfxSight Out;
+	const ABSAaaWorld* W = Find(Context);
+	const APlayerController* PC = W ? W->GetWorld()->GetFirstPlayerController() : nullptr;
+	if (!PC || !PC->PlayerCameraManager)
+	{
+		return Out;
+	}
+	Out.Eye = PC->PlayerCameraManager->GetCameraLocation();
+	for (TActorIterator<ABSEnemyBase> It(W->GetWorld()); It; ++It)
+	{
+		if (!It->IsDead()) { Out.Points.Add(It->GetActorLocation()); }
+		for (const FBSAttackZone& Omen : It->DangerZones()) { Out.Points.Add(Omen.Middle()); }
+	}
+	for (const FZone& Zone : W->Zones)
+	{
+		if (!Zone.Mark.bDormant) { Out.Points.Add(Zone.Mark.Center); }
+	}
+	return Out;
 }
 
 bool ABSAaaWorld::IsHitstop(const UObject* Context)
@@ -619,7 +670,7 @@ void ABSAaaWorld::HeroStruck(AActor* Target, bool bCrit, bool bArea, bool bFinis
 	const bool bBig = bCrit || bFinisher || bHeavy;
 	// Un objet frappe à la couleur du métal : la teinte du héros reste celle de ses propres gestes
 	const FLinearColor Tint = bItem ? BSAaaRecipes::ItemSteel() : HeroColor;
-	Strike(Target, Tint, bCrit, bBig);
+	Strike(Target, At, Tint, bCrit, bBig);
 	// Un balayage qui touche une foule : un éclat plein, les suivants plus petits (même règle que l'entaille de Struck)
 	const bool bCrowd = LastStruckS == Clock;
 	LastStruckS = Clock;
@@ -644,9 +695,10 @@ void ABSAaaWorld::HeroStruck(AActor* Target, bool bCrit, bool bArea, bool bFinis
 	}
 	const EWeight Weight = bFinisher ? EWeight::Finisher : bCrit ? EWeight::Crit : bHeavy ? EWeight::Heavy : EWeight::Light;
 	const IBSHittable* Hittable = Cast<IBSHittable>(Target);
-	const EMatter Matter = Hittable && Hittable->IsStone() ? EMatter::Stone : MatterOf(IdOf(Target));
+	const EMatter Matter = Hittable && Hittable->IsStone() ? EMatter::Stone : BSAaaRecipes::MatterOf(IdOf(Target).ToString());
+	const FString Id = IdOf(Target).ToString();
 	++HitSerial;
-	Vfx->PlayHit(At, bBig, bArea, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::Struck(Sim, Cfg, Matter, Weight, At, Along, Tint, HitSerial, bCrit); });
+	Vfx->PlayHit(At, bBig, bArea, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::Struck(Sim, Cfg, Matter, Weight, At, Along, Tint, HitSerial, bCrit, Cfg.RemainsOf(Id)); });
 }
 
 void ABSAaaWorld::OnRigHit(const FBSMatchHit& Hit)
@@ -679,6 +731,66 @@ void ABSAaaWorld::ReadDodge(const AActor* Hero)
 	const FVector Chest = Hero->GetActorLocation() + FVector(0, 0, 20);
 	const FVector Along = Hero->GetVelocity().IsNearlyZero() ? Hero->GetActorForwardVector() : Hero->GetVelocity().GetSafeNormal2D();
 	W->Vfx->Play(Chest, 0.4f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::ReadDodge(Sim, Cfg, Chest, Along); });
+}
+
+void ABSAaaWorld::Rebound(const AActor* Hero, float Heat, bool bTemper)
+{
+	ABSAaaWorld* W = Find(Hero);
+	if (!W || !W->Vfx.IsValid() || !Hero || Hero != W->HeroPawn.Get())
+	{
+		return;
+	}
+	const FVector Along = Hero->GetActorForwardVector();
+	const FVector Tip = W->HeroLook->WeaponAt(*W->HeroPawn) + Along * 45.0;
+	W->Vfx->Play(Tip, 0.3f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::Rebound(Sim, Cfg, Tip, Along, W->HeroColor, Heat, bTemper); }, bTemper ? 1 : 3);
+}
+
+void ABSAaaWorld::CoolWeapon(const AActor* Hero)
+{
+	ABSAaaWorld* W = Find(Hero);
+	if (!W || !W->Vfx.IsValid() || !Hero || Hero != W->HeroPawn.Get())
+	{
+		return;
+	}
+	const FVector At = W->HeroLook->WeaponAt(*W->HeroPawn);
+	W->Vfx->Play(At, 0.5f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::CoolWeapon(Sim, Cfg, At); }, 3);
+}
+
+void ABSAaaWorld::RushBreath(const AActor* Hero, bool bWhole)
+{
+	ABSAaaWorld* W = Find(Hero);
+	if (!W || !W->Vfx.IsValid() || !Hero || Hero != W->HeroPawn.Get())
+	{
+		return;
+	}
+	const FVector Along = Hero->GetVelocity().IsNearlyZero() ? Hero->GetActorForwardVector() : Hero->GetVelocity().GetSafeNormal2D();
+	const FVector At = bWhole ? W->HeroLook->WeaponAt(*W->HeroPawn) : Hero->GetActorLocation();
+	W->Vfx->Play(At, 0.5f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg)
+	{
+		if (bWhole) { BSAaaRecipes::RushReady(Sim, Cfg, At, Hero->GetActorForwardVector(), W->HeroColor); }
+		else { BSAaaRecipes::TiredRush(Sim, Cfg, At, Along); }
+	}, 1);
+}
+
+void ABSAaaWorld::SetWeaponHeat(const AActor* Hero, float Heat)
+{
+	ABSAaaWorld* W = Find(Hero);
+	if (W && Hero && Hero == W->HeroPawn.Get()) { W->WeaponHeat = Heat; }
+}
+
+void ABSAaaWorld::StepWeapon(float Dt)
+{
+	const APawn* Pawn = HeroPawn.Get();
+	if (!Pawn) { WeaponHeat = 0.f; }
+	HeroLook->SetWeaponHeat(WeaponHeat);
+	if (WeaponHeat < 1.f || IsFrozen() || Pawn->IsHidden()) { return; }
+	WeaponDripIn -= Dt;
+	if (WeaponDripIn > 0.f) { return; }
+	WeaponDripIn = BSAaaRecipes::HotWeaponEveryS;
+	const FVector At = HeroLook->WeaponAt(*Pawn) + Pawn->GetActorForwardVector() * 25.0;
+	const FVector Travel = Pawn->GetVelocity();
+	const int32 Serial = ++WeaponDrips;
+	Vfx->Play(At, 0.4f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::HotWeapon(Sim, Cfg, At, Travel, HeroColor, Serial); }, 3);
 }
 
 void ABSAaaWorld::SquashHero(float Wide, float Tall)

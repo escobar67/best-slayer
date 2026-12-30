@@ -297,6 +297,21 @@ void UBSAaaHeroLook::StepAura(const APawn& Pawn, float Dt)
 	AuraMaterial->SetScalarParameterValue(TEXT("Sweep"), FMath::Lerp(Aura.GlintFromCm, Aura.GlintToCm, Sweep));
 }
 
+FVector UBSAaaHeroLook::GlowAt(const APawn& Pawn, const FBSAaaGlowLight& Glow)
+{
+	const ACharacter* Character = Cast<ACharacter>(&Pawn);
+	const USkeletalMeshComponent* Body = Character ? Character->GetMesh() : nullptr;
+	// RempartL à la main gauche, le reste à la main droite
+	const FName Hand(Glow.Node.EndsWith(TEXT("L")) ? TEXT("mixamorig_LeftHand") : TEXT("mixamorig_RightHand"));
+	return Body && Body->GetBoneIndex(Hand) != INDEX_NONE ? Body->GetSocketTransform(Hand).TransformPosition(Glow.OffsetCm)
+		: Pawn.GetActorLocation() + FVector(0, 0, 105.0 - Pawn.GetSimpleCollisionHalfHeight());
+}
+
+FVector UBSAaaHeroLook::WeaponAt(const APawn& Pawn) const
+{
+	return GlowAt(Pawn, Lights.Glows.Num() > 0 ? Lights.Glows[0] : FBSAaaGlowLight());
+}
+
 void UBSAaaHeroLook::StepLamps(const APawn& Pawn, const FBSAaaView& View)
 {
 	const FVector Feet = Pawn.GetActorLocation() - FVector(0, 0, Pawn.GetSimpleCollisionHalfHeight());
@@ -311,15 +326,11 @@ void UBSAaaHeroLook::StepLamps(const APawn& Pawn, const FBSAaaView& View)
 			Lamps[I]->SetIntensity(Pawn.IsHidden() ? 0.f : Energy * BSAaaLookDetail::CandelaPerEnergy);
 		}
 	};
-	const ACharacter* Character = Cast<ACharacter>(&Pawn);
-	const USkeletalMeshComponent* Body = Character ? Character->GetMesh() : nullptr;
+	const float Warmth = Lights.WarmthOf(WeaponHeat, GetWorld()->GetTimeSeconds());
 	int32 Next = 0;
 	for (const FBSAaaGlowLight& Glow : Lights.Glows)
 	{
-		// RempartL à la main gauche, le reste à la main droite
-		const FName Hand(Glow.Node.EndsWith(TEXT("L")) ? TEXT("mixamorig_LeftHand") : TEXT("mixamorig_RightHand"));
-		const FVector At = Body && Body->GetBoneIndex(Hand) != INDEX_NONE ? Body->GetSocketTransform(Hand).TransformPosition(Glow.OffsetCm) : Feet + FVector(0, 0, 105);
-		Set(Next++, At, Glow.Color, Glow.Energy, Glow.RangeCm, Glow.Specular);
+		Set(Next++, GlowAt(Pawn, Glow), Glow.Color, Glow.Energy * Warmth, Glow.RangeCm, Glow.Specular);
 	}
 	if (Lights.bKey)
 	{

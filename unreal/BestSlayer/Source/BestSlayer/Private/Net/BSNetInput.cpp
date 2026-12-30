@@ -22,6 +22,8 @@ namespace BSNetInputCodec
 			return BSNetWire::RoundAway(FMath::Clamp(Part, -1.0, 1.0) * 32767.0);
 		}
 
+		bool HasStep(const FBSNetInputFrame& F) { return BSNetWire::Finite(F.StepRoomM) && F.StepRoomM >= 0.0; }
+
 		int32 Signed8(int32 V) { return V >= 128 ? V - 256 : V; }
 		int32 Signed16(int32 V) { return V >= 32768 ? V - 65536 : V; }
 	}
@@ -47,9 +49,14 @@ namespace BSNetInputCodec
 			W.U8(AxisQ(F.Move.Y));
 			W.U16(YawQ(F.Yaw));
 			W.U8(F.Buttons);
-			W.U8(F.Held);
+			W.U8((F.Held & FBSNetInputFrame::AllButtons) | (HasStep(F) ? StepBit : 0));
 			W.U16(YawQ(F.bHasAim ? F.AimYaw : F.Yaw));
 			W.U16(PitchQ(F.bHasAim ? F.AimPitch : 0.0));
+		}
+		for (int32 I = First; I < Frames.Num(); ++I)
+		{
+			// Arrondie vers le bas : jamais plus loin que ce que le joueur a mesuré
+			if (HasStep(Frames[I])) { W.U8(FMath::Clamp(FMath::FloorToInt(Frames[I].StepRoomM / StepUnitM + 1.0e-6), 0, StepMax)); }
 		}
 		return W.Bytes;
 	}
@@ -63,11 +70,12 @@ namespace BSNetInputCodec
 		}
 		FBSNetReader R(Bytes);
 		const int32 Count = R.U8();
-		if (Count < 1 || Count > MaxFrames || Bytes.Num() != HeaderBytes + Count * FrameBytes)
+		if (Count < 1 || Count > MaxFrames || Bytes.Num() < HeaderBytes + Count * FrameBytes)
 		{
 			return false;
 		}
 		const uint32 Tick = R.U32();
+		TArray<int32> Steps;
 		for (int32 I = 0; I < Count; ++I)
 		{
 			FBSNetInputFrame F;
@@ -79,12 +87,20 @@ namespace BSNetInputCodec
 			F.Move = FVector2D(X * Scale, Y * Scale);
 			F.Yaw = static_cast<double>(R.U16()) / 65536.0 * BSNetWire::TwoPi - BSNetWire::OnePi;
 			F.Buttons = R.U8() & FBSNetInputFrame::AllButtons;
-			F.Held = R.U8() & FBSNetInputFrame::AllButtons;
+			const int32 Held = R.U8();
+			F.Held = Held & FBSNetInputFrame::AllButtons;
+			if ((Held & StepBit) != 0) { Steps.Add(I); }
 			F.AimYaw = static_cast<double>(R.U16()) / 65536.0 * BSNetWire::TwoPi - BSNetWire::OnePi;
 			F.AimPitch = FMath::Max(static_cast<double>(Signed16(R.U16())) / 32767.0, -1.0) * BSNetWire::OnePi * 0.5;
 			F.bHasAim = true;
 			Out.Add(F);
 		}
+		if (Bytes.Num() != HeaderBytes + Count * FrameBytes + Steps.Num())
+		{
+			Out.Reset();
+			return false;
+		}
+		for (const int32 I : Steps) { Out[I].StepRoomM = static_cast<double>(R.U8()) * StepUnitM; }
 		return true;
 	}
 

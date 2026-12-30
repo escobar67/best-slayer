@@ -91,11 +91,12 @@ BS_TEST(FBSCoreMenuCommandsTest, "BestSlayer.Core.Menus.PageDesCommandes")
 {
 	FBSBindings Keys = BSSettingsModel::DefaultBindings();
 	TArray<BSCoreMenuBridge::FCommandLine> Page = BSCoreMenuBridge::Commands(Keys, FBSKeyLayout::Azerty());
-	BS_EQ("lignes", Page.Num(), 13);
-	BS_TRUE("étal", Page[11].Keys == FString(TEXT("1  2  3")) && Page[11].Pad == FString(TEXT("Croix ←  Croix ↑  Croix →")));
-	BS_TRUE("pause", Page[12].Keys == FString(TEXT("Échap, P")) && Page[12].Pad == FString(TEXT("Start")));
+	BS_EQ("lignes", Page.Num(), 14);
+	BS_TRUE("étal", Page[12].Keys == FString(TEXT("1  2  3")) && Page[12].Pad == FString(TEXT("Croix ←  Croix ↑  Croix →")));
+	BS_TRUE("pause", Page[13].Keys == FString(TEXT("Échap, P")) && Page[13].Pad == FString(TEXT("Start")));
 	BS_TRUE("bouton de souris des cartes", Page[8].Keys == FString(TEXT("C, Souris 4")) && Page[8].Id == "open_offer");
 	BS_TRUE("signal", Page[10].Keys == FString(TEXT("Clic molette, G")) && Page[10].Id == "team_signal");
+	BS_TRUE("cible", Page[11].Keys == FString(TEXT("A")) && Page[11].Pad == FString(TEXT("R3")) && Page[11].Id == "lock_target");
 	BS_TRUE("dash à deux boutons", Page[6].Pad == FString(TEXT("RB, B")));
 	BS_TRUE("déplacement", Page[0].Keys == FString(TEXT("Z Q S D")) && Page[0].Pad == FString(TEXT("Stick gauche")));
 	BS_TRUE("caméra", Page[1].Keys == FString(TEXT("Souris")) && Page[1].Pad == FString(TEXT("Stick droit")));
@@ -108,8 +109,8 @@ BS_TEST(FBSCoreMenuCommandsTest, "BestSlayer.Core.Menus.PageDesCommandes")
 	BSSettingsModel::Assign(Keys, "dash", "P");
 	BSSettingsModel::Assign(Keys, "skill", "Ampersand");
 	Page = BSCoreMenuBridge::Commands(Keys, FBSKeyLayout::Azerty());
-	BS_TRUE("P prise par le dash", Page[12].Keys == FString(TEXT("Échap")));
-	BS_TRUE("1 prise par la compétence", Page[11].Keys == FString(TEXT("Pavé 1  2  3")));
+	BS_TRUE("P prise par le dash", Page[13].Keys == FString(TEXT("Échap")));
+	BS_TRUE("1 prise par la compétence", Page[12].Keys == FString(TEXT("Pavé 1  2  3")));
 	BS_PASS;
 }
 
@@ -135,6 +136,17 @@ BS_TEST(FBSCoreMenuProfileTest, "BestSlayer.Core.Menus.Profil")
 	BS_EQ("abandons", Menu.Abandons, 1);
 	BS_EQ("éliminations", Menu.Kills, 60);
 	BS_NEAR("record", Menu.BestTime, 724.f, 0.01f);
+	{
+		FBSMemoryDisk Other;
+		FBSProfileStore Short(Other, SaveConfig());
+		Short.Load();
+		Short.BeginMatch(43, "arena_solo_tranche", "fantassin");
+		Short.RecordMatch(EBSMatchResult::Won, Measures("fantassin", 320.0));
+		const FBSMenuProfile Seen = BSCoreMenuBridge::ToMenu(Short, &NameOfHero);
+		BS_TRUE("partie courte : à sa place, joueur et héros", Seen.ShortTime == 320.f && Seen.BestTime == 0.f && Seen.Heroes[0].ShortTime == 320.f && Seen.Heroes[0].BestTime == 0.f);
+		const FBSMenuRunRecord Said = BSCoreMenuBridge::ToMenu(Short.GetLastReport()).Record;
+		BS_TRUE("l'écran de fin le reçoit", Said.bShort && Said.bNew && Said.Time == 320.f);
+	}
 	BS_TRUE("points de maîtrise", Menu.Pm > 0);
 	BS_EQ("cinq lignes au plus", Menu.Recent.Num(), 5);
 	BS_TRUE("la plus récente d'abord", Menu.Recent[0] == FString(TEXT("Abandon  ·  Fantassin  ·  12:04")));

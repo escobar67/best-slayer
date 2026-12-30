@@ -10,6 +10,7 @@
 #include "Items/BSHeroItemsComponent.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Net/BSNetConfig.h"
+#include "Net/BSNetHurtTale.h"
 #include "Net/BSNetSpace.h"
 #include "Presentation/BSModelPresenter.h"
 #include "PvP/BSPvpFighterEcho.h"
@@ -89,10 +90,9 @@ void BSNetMateFx::Landed(ACharacter& Hero, UBSMatchHeroRig& Rig, const FBSMatchH
 	if (UBSHeroItemsComponent* Items = Hit.bItem ? nullptr : Rig.GetItems()) { Items->HearHit(*Target, Hit.Tag.ToString(), Hit.Damage); }
 }
 
-void BSNetMateFx::Hurt(ACharacter& Ally, const UBSMatchHeroRig& Rig)
+void BSNetMateFx::Hurt(const UBSMatchHeroRig& Rig, int32 Lost)
 {
-	const UBSAudioSubsystem::FAside Low(&Ally, Rig.GetAsideDb());
-	UBSAudioSubsystem::Cue(&Ally, FString(TEXT("hero.hurt")), Ally.GetActorLocation(), Rig.HeroId.ToString());
+	Rig.SoundHurt(FBSNetHurtTeller::ShareOf(Lost, Rig.GetMaxHealth()));
 }
 
 void BSNetMateFx::HoldPose(ACharacter& Hero, float StopMs)

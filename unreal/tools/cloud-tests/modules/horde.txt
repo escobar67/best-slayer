@@ -1,0 +1,7 @@
+# Module horde (BestSlayer.Horde.*) : personnages détachés du décor (Data/contour_personnages.json), Élites reconnaissables à leurs
+# trophées (Data/trophees_elite.json). La fixture relit aussi les mesures
+# des aperçus de foule (tools/arena/foule/mesures.json) : trop de noir ou un ennemi fondu dans le sol fait échouer la suite.
+Private/Hero/Common/BSFlatJson.cpp
+Private/Enemies/Elites/BSEliteTrophy.cpp
+Private/Presentation/BSCharacterRim.cpp
+Private/Tests/BSCharacterRimTest.cpp

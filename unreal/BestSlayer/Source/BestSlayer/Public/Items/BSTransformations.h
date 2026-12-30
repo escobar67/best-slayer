@@ -36,6 +36,8 @@ struct BESTSLAYER_API FBSTransformationProgress
 {
 	/** Vide : l'objet ne mène à aucune transformation. */
 	FString Text;
+	/** Nom français de ce que la carte apporte : la fiche le montre seul. */
+	FString Gain;
 	FString Color;
 	/** Prendre cette carte déclenche la transformation. */
 	bool bCompletes = false;

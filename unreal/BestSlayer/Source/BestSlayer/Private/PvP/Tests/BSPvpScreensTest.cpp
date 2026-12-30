@@ -23,7 +23,7 @@ namespace BSPvpScreensUtil
 	inline TArray<FBSPvpEndPlayer> Players()
 	{
 		TArray<FBSPvpEndPlayer> P;
-		const TCHAR* Names[4] = {TEXT("Le Fantassin Consumé"), TEXT("Sévère"), TEXT("Demain-9"), TEXT("Brèche")};
+		const FString Names[4] = {BS_TR("Le Fantassin Consumé"), TEXT("Sévère"), TEXT("Demain-9"), TEXT("Brèche")};
 		const int32 Values[4][5] = {{12840, 6, 2, 418, 143}, {9120, 3, 4, 160, 98}, {4310, 1, 1, 0, 121}, {7755, 2, 3, 95, 134}};
 		for (int32 I = 0; I < 4; ++I)
 		{
@@ -73,10 +73,16 @@ namespace BSPvpScreensUtil
 	{
 		TArray<FBSPvpHeroCard> H;
 		const auto Uv = [](float X, float Y, float S, float W, float Hh) { return FBSMenuRect{X / W, Y / Hh, S / W, S / Hh}; };
-		H.Add({TEXT("fantassin"), TEXT("Le Fantassin Consumé"), TEXT("Combattant"), TEXT("roster/fantassin_splash.png"), Uv(415.f, 5.f, 250.f, 1024.f, 1536.f), true});
-		H.Add({TEXT("breche"), TEXT("Brèche"), TEXT("Rempart"), TEXT("roster/roster_eres_faille.png"), Uv(212.f, 150.f, 140.f, 1536.f, 1024.f), true});
-		H.Add({TEXT("severe"), TEXT("Sévère"), TEXT("Arcaniste"), TEXT("roster/roster_eres_faille.png"), Uv(660.f, 50.f, 140.f, 1536.f, 1024.f), true});
-		H.Add({TEXT("demain_9"), TEXT("Demain-9"), TEXT("Assassine"), TEXT("roster/roster_eres_faille.png"), Uv(1270.f, 115.f, 140.f, 1536.f, 1024.f), false});
+		H.Add({TEXT("fantassin"), BS_TR("Le Fantassin Consumé"), BS_TR("Combattant"), TEXT("roster/fantassin_splash.png"), Uv(415.f, 5.f, 250.f, 1024.f, 1536.f), true});
+		H.Add({TEXT("breche"), TEXT("Brèche"), BS_TR("Rempart"), TEXT("roster/roster_eres_faille.png"), Uv(212.f, 150.f, 140.f, 1536.f, 1024.f), true});
+		H.Add({TEXT("severe"), TEXT("Sévère"), BS_TR("Arcaniste"), TEXT("roster/roster_eres_faille.png"), Uv(660.f, 50.f, 140.f, 1536.f, 1024.f), true});
+		H.Add({TEXT("demain_9"), TEXT("Demain-9"), BS_TR("Assassine"), TEXT("roster/roster_eres_faille.png"), Uv(1270.f, 115.f, 140.f, 1536.f, 1024.f), false});
+		const float Ratios[] = {509.f / 620.f, 493.f / 527.f, 494.f / 573.f, 489.f / 516.f};
+		for (int32 I = 0; I < H.Num(); ++I)
+		{
+			H[I].Cut = FString(TEXT("../../unreal/BestSlayer/Data/heros/")) + H[I].Id + TEXT(".png");
+			H[I].CutRatio = Ratios[I];
+		}
 		return H;
 	}
 
@@ -90,6 +96,12 @@ namespace BSPvpScreensUtil
 			Screen.Draw(C);
 			if (W == 1920.f) { C.Save(Name); }
 			if (W == 1440.f) { C.Save((std::string(Name) + "_4_3").c_str()); }
+			const FString Grown = BSPvpRec::GrownFault(W, [&](IBSPvpCanvas& Out) { Screen.Draw(Out); }, Name);
+			if (!Grown.IsEmpty())
+			{
+				std::printf("        %s @%d, texte réglé : %s\n", Name, static_cast<int>(W), *Grown);
+				return false;
+			}
 			const FString Bad = C.bBadNumber ? FString("sommet hors limites") : (!C.Outside().IsEmpty() ? FString("hors cadre ") + C.Outside() : (!C.RawKey().IsEmpty() ? FString("clé ") + C.RawKey()
 				: (C.Missing.Num() > 0 ? FString("police ") + C.Missing[0] : C.Overlap())));
 			if (!Bad.IsEmpty())
@@ -157,7 +169,7 @@ BS_TEST(FBSPvpEndModelTest, "BestSlayer.PvP.FinBilan")
 BS_TEST(FBSPvpEndScreenTest, "BestSlayer.PvP.FinEcran")
 {
 	using namespace BSPvpScreensUtil;
-	const FBSPvpEndConfig Cfg = FBSPvpEndConfig::Load(BSPvpTestData::Hud());
+	const FBSPvpEndConfig Cfg = FBSPvpEndConfig::Load(BSPvpTestData::TunedHud());
 	FBSPvpEndScreen S(Cfg, BSPvpRec::Texts(), Data(EBSPvpEndResult::Won, TEXT("fanal")));
 	S.Update(1.f);
 	BSPvpRec::FCanvas Early;
@@ -398,7 +410,7 @@ BS_TEST(FBSPvpLobbyModelTest, "BestSlayer.PvP.SalonRegles")
 BS_TEST(FBSPvpLobbyScreenTest, "BestSlayer.PvP.SalonEcran")
 {
 	using namespace BSPvpScreensUtil;
-	const FBSPvpLobbyConfig Cfg = FBSPvpLobbyConfig::Load(BSPvpTestData::Hud());
+	const FBSPvpLobbyConfig Cfg = FBSPvpLobbyConfig::Load(BSPvpTestData::TunedHud());
 	FBSPvpLobby L(Cfg, BSPvpRec::Texts(), Heroes(), TEXT("fantassin"), 1234);
 	BS_EQ("ouvert sur « Lancer »", L.GetFocus(), static_cast<int32>(FBSPvpLobby::FocusLaunch));
 	BS_TRUE("bot caché", L.IsHidden(2) && !L.IsHidden(1));
@@ -456,7 +468,7 @@ BS_TEST(FBSPvpLobbyScreenTest, "BestSlayer.PvP.SalonEcran")
 /** Décor du salon : cadrage de Godot, lumières qui suivent le choix, plongée du lancement, adresse relue. */
 BS_TEST(FBSPvpLobbyShowTest, "BestSlayer.PvP.SalonDecor")
 {
-	const FBSPvpLobbyShowConfig Cfg = FBSPvpLobbyShowConfig::Load(BSPvpTestData::Hud());
+	const FBSPvpLobbyShowConfig Cfg = FBSPvpLobbyShowConfig::Load(BSPvpTestData::TunedHud());
 	FBSPvpLobbyShow Show(Cfg);
 	const FBSPvpLobbyShow::FView Home = Show.View();
 	BS_NEAR("caméra : avant d'Unreal = -z de Godot", Home.Eye.X, -80.0, 0.01);

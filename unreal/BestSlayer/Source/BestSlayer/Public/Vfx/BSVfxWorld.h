@@ -80,7 +80,7 @@ public:
 	FBSVfxFlashGate& GetFlashGate() { return FlashGate; }
 
 	// --- Boss : à appeler à côté des événements BP_* du même nom (positions et longueurs en cm) ---
-	static void BossImpact(const ABSBossBase* Boss, FName Feel, const FVector& Center, float RadiusCm);
+	static void BossImpact(const ABSBossBase* Boss, FName Feel, const FVector& Center, float RadiusCm, float InnerCm = 0.f);
 	/** Quartiers qui frappent ensemble (cadran de l'Astrarique), un par axe : rien hors d'eux, un seul son et une seule secousse. */
 	static void BossSectors(const ABSBossBase* Boss, FName Feel, const FVector& Center, const TArray<FVector>& Dirs, float RadiusCm, float WidthDeg);
 	/** Ressenti d'un choc de boss sans disque (`boss_impact_fx.gd > _feel`) : son, secousse et recul du héros. */
@@ -96,7 +96,7 @@ public:
 	 * « boss_victory » (gerbe dorée, là où le corps est tombé). Tout autre son est ignoré.
 	 */
 	static void BossCorpse(const UObject* Context, const FString& Sound, const FVector& At, float Power = 1.f);
-	static void PressSlam(const ABSBossBase* Boss, const FVector& From, const FVector& Direction, float LengthCm, float WidthCm);
+	static void PressSlam(const ABSBossBase* Boss, const FVector& From, const FVector& Direction, float LengthCm, float WidthCm, FName Feel = TEXT("press"));
 
 	// --- Ennemis ---
 	static void PetardExplode(const AActor* Petard, const FVector& At, float RadiusCm);
@@ -143,6 +143,8 @@ private:
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> GlowMesh;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> DustMesh;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> SolidMesh;
+	/** Dalles brisées des dangers (Vfx/BSBrokenGround). */
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> SlabMesh;
 	/** Marques d'Emprise : lues à travers les corps, comme dans Godot (`no_depth_test`). */
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> MarkMesh;
 	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Lamps;
@@ -168,12 +170,13 @@ private:
 	FBSVfxSim Sim;
 	FBSVfxReadability Readability;
 	FBSVfxFlashGate FlashGate;
-	FBSVfxMesh GlowBuffer, DustBuffer, SolidBuffer, MarkBuffer;
+	FBSVfxMesh GlowBuffer, DustBuffer, SolidBuffer, MarkBuffer, SlabBuffer;
+	FBSGroundCrowd GroundCrowd;
 	TArray<FOrb> Orbs;
 	TMap<FName, FOverlay> Overlays;
 	/** Id du cratère montré par chaque décalque (0 = libre). */
 	TArray<int32> CraterIds;
-	int32 GlowTier = 0, DustTier = 0, SolidTier = 0, MarkTier = 0;
+	FBSVfxTier GlowTier, DustTier, SolidTier, MarkTier, SlabTier;
 	int32 NextOrbKey = 100000;
 	int32 FurnaceLanes = 0;
 	/** Prochains instants (temps du jeu) des battements de charge, braises de lame et suintement d'Emprise. */
@@ -260,7 +263,7 @@ private:
 	/** Lames en vol, charge, marques d'Emprise et lames de l'ultime du Fantassin. */
 	void FeedFantassin(const UBSHeroCombatComponent& Combat, float NowS);
 	/** Share : part de l'opacité des sommets (effets en retrait d'un allié). */
-	void PushMesh(UProceduralMeshComponent* Mesh, FBSVfxMesh& Buffer, int32& Tier, float Share = 1.f) const;
+	void PushMesh(UProceduralMeshComponent* Mesh, FBSVfxMesh& Buffer, FBSVfxTier& Tier, float Dt, float Share = 1.f, bool bRoot = false) const;
 	void PushLights();
 	void PushCraters();
 	UMaterialInstanceDynamic* Dress(UProceduralMeshComponent* Mesh, const TCHAR* Path, const TCHAR* Fallback);

@@ -459,6 +459,96 @@ BS_TEST(FBSCoreRecordOnce, "BestSlayer.Core.Profil.PartieCompteeUneFois")
 	BS_PASS;
 }
 
+BS_TEST(FBSCorePaceMark, "BestSlayer.Core.Profil.RecordEnJeuRalentiMarque")
+{
+	using namespace BSCoreTestData;
+	FBSMemoryDisk Disk;
+	FBSProfileStore Store(Disk, SaveConfig());
+	Store.Load();
+	int64 Seed = 100;
+	const auto Win = [&Store, &Seed](double Seconds, double Pace)
+	{
+		FBSMatchMeasures M = Measures("fantassin", Seconds);
+		M.Seed = ++Seed;
+		M.Pace = Pace;
+		Store.BeginMatch(M.Seed, "arena_solo", M.Hero);
+		Store.RecordMatch(EBSMatchResult::Won, M);
+		return Store.Summary();
+	};
+	FBSProfileSummary Now = Win(400.0, 0.8);
+	BS_TRUE("premier record, ralenti : gardé avec sa marque", Now.BestTime == 400.0 && Now.BestPace == 0.8);
+	Now = Win(500.0, 1.0);
+	BS_TRUE("pleine vitesse : passe devant, sans marque", Now.BestTime == 500.0 && Now.BestPace == 1.0);
+	Now = Win(300.0, 0.8);
+	BS_TRUE("plus court mais ralenti : ne remplace pas", Now.BestTime == 500.0 && Now.BestPace == 1.0);
+	Now = Win(450.0, 1.0);
+	BS_TRUE("pleine vitesse, plus court : nouveau record", Now.BestTime == 450.0);
+	BS_TRUE("le héros suit la même règle", Store.Get()["hero_stats"]["fantassin"]["best_time"].AsDouble() == 450.0);
+	BS_PASS;
+}
+
+BS_TEST(FBSCoreRecordByLength, "BestSlayer.Core.Profil.UnRecordParLongueur")
+{
+	FBSMemoryDisk Disk;
+	{
+		FGame Game(Disk);
+		int64 Seed = 200;
+		const auto Play = [&Game, &Seed](const char* Mode, double Seconds, EBSMatchResult Result, double Pace = 1.0)
+		{
+			FBSMatchMeasures M = Measures("fantassin", Seconds);
+			M.Seed = ++Seed;
+			M.Pace = Pace;
+			Game.Store.BeginMatch(M.Seed, Mode, M.Hero);
+			Game.Store.RecordMatch(Result, M);
+			return Game.Store.GetLastReport().Record;
+		};
+		// Partie courte d'abord : la complète n'a toujours aucun record
+		FBSRunRecord Said = Play("arena_solo_tranche", 300.0, EBSMatchResult::Won);
+		BS_TRUE("record de la courte, dit comme tel", Said.bShort && Said.bNew && Said.Time == 300.0);
+		FBSProfileSummary Now = Game.Store.Summary();
+		BS_TRUE("la complète n'en a pas", Now.ShortTime == 300.0 && Now.BestTime == 0.0);
+		BS_TRUE("gains et statistiques gardés", Now.Played == 1 && Now.Won == 1 && Now.Kills > 0 && Now.TimePlayed == 300.0 && Now.Pm > 0 && Now.GoldEarned > 0);
+		Said = Play("arena_solo_complete", 900.0, EBSMatchResult::Won);
+		BS_TRUE("premier record de la complète, trois fois plus long", !Said.bShort && Said.bNew && Said.Time == 900.0);
+		Said = Play("arena_solo_tranche", 200.0, EBSMatchResult::Won);
+		Now = Game.Store.Summary();
+		BS_TRUE("une courte ne bat jamais la complète", Said.bNew && Now.ShortTime == 200.0 && Now.BestTime == 900.0);
+		Said = Play("arena_solo_tranche", 250.0, EBSMatchResult::Won);
+		BS_TRUE("courte plus lente : son record reste à battre", Said.bShort && !Said.bNew && Said.Time == 200.0);
+		Said = Play("arena_solo_complete", 100.0, EBSMatchResult::Lost);
+		BS_TRUE("défaite : le record de sa longueur, inchangé", !Said.bShort && !Said.bNew && Said.Time == 900.0);
+		(void)Play("arena_solo_tranche", 150.0, EBSMatchResult::Won, 0.8);
+		BS_TRUE("ralentie : même règle dans chaque longueur", Game.Store.Summary().ShortTime == 200.0 && Game.Store.Summary().ShortPace == 1.0);
+		const FBSSaveValue& Hero = Game.Store.Get()["hero_stats"]["fantassin"];
+		BS_TRUE("le héros tient les deux aussi", Hero["best_time"].AsDouble() == 900.0 && Hero["best_time_short"].AsDouble() == 200.0);
+		Game.Store.Close();
+	}
+	FGame Again(Disk);
+	BS_TRUE("relus au lancement suivant", Again.Store.Summary().BestTime == 900.0 && Again.Store.Summary().ShortTime == 200.0);
+	BS_PASS;
+}
+
+BS_TEST(FBSCoreRecordOldProfile, "BestSlayer.Core.Profil.AncienRecordALaPartieComplete")
+{
+	using namespace BSCoreTestData;
+	FBSMemoryDisk Disk;
+	Disk.Files["profile.json"] = BSCoreGodotGolden::ProfileFile;
+	FBSProfileStore Store(Disk, SaveConfig());
+	Store.Load();
+	const FBSProfileSummary Old = Store.Summary();
+	BS_TRUE("ancien record : à la partie complète, au centième près", Old.BestTime == 580.15 && Old.BestPace == 1.0 && Old.ShortTime == 0.0);
+	BS_TRUE("rien d'autre de perdu", Old.Played == 7 && Old.Won == 4 && Old.Kills == 900 && Old.Pm == 455);
+	BS_FALSE("aucune clé de plus tant qu'aucune courte n'est gagnée", Store.Get()["stats"].Has("best_time_short"));
+	FBSMatchMeasures M = Measures("severe", 200.0);
+	M.Seed = 77;
+	Store.BeginMatch(M.Seed, "arena_solo_tranche", M.Hero);
+	Store.RecordMatch(EBSMatchResult::Won, M);
+	const FBSProfileSummary Now = Store.Summary();
+	BS_TRUE("une courte s'ajoute, l'ancien record reste", Now.BestTime == 580.15 && Now.ShortTime == 200.0 && Now.Played == 8);
+	BS_TRUE("chaque héros garde le sien", Store.Get()["hero_stats"]["severe"]["best_time"].AsDouble() == 612.94 && Store.Get()["hero_stats"]["breche"]["best_time"].AsDouble() == 598.349999);
+	BS_PASS;
+}
+
 BS_TEST(FBSCoreHistory, "BestSlayer.Core.Profil.HistoriqueDeVingt")
 {
 	FBSMemoryDisk Disk;
@@ -1228,10 +1318,15 @@ BS_TEST(FBSCoreRunSave, "BestSlayer.Core.Suspension.PartieEntiere")
 	Offer.ItemId = TEXT("c");
 	Offer.Choices.Add(TEXT("d"));
 	Run.Forge.Offers.Add(Offer);
+	Run.Forge.Rerolls = 3;
+	Run.Forge.Debts = 1;
+	Run.Forge.Burned.Add(TEXT("cadence_commun"));
+	Run.Forge.Gifts.Add(TEXT("geste_braise_cadence"));
 	Run.Pacts.Add(FBSPactCount{1, 2});
 	Run.Rift.Opened = 1;
 	Run.Rift.Dry = 2;
 	Run.Rift.LastWave = 6;
+	Run.Traps = "2:28:65,0,3;-32,56,1|1:28:0,105,7";
 
 	// Aller-retour par un vrai fichier, puis réécriture identique : aucun champ perdu
 	FBSMemoryDisk Disk;
@@ -1246,8 +1341,14 @@ BS_TEST(FBSCoreRunSave, "BestSlayer.Core.Suspension.PartieEntiere")
 	BS_NEAR("PV", Back.Player.Health, 83.25, 0.0);
 	BS_NEAR("stat d'objet", Back.Player.Items[0].Stats[0].Value, 0.1, 0.0);
 	BS_EQ("portes", Back.Waves.NextGates[1], 2);
+	BS_TRUE("braises, dette et relances de la forge", Back.Forge.Rerolls == 3 && Back.Forge.Debts == 1 && Back.Forge.Burned.Num() == 1 && Back.Forge.Burned[0] == Run.Forge.Burned[0] && Back.Forge.Gifts.Num() == 1 && Back.Forge.Gifts[0] == Run.Forge.Gifts[0]);
 	BS_EQ("prochain groupe", Back.Waves.NextGroup, 41);
 	BS_EQ("horloge", Back.Ticks, static_cast<int64>(18123));
+	BS_TRUE("pièges, places et ordre", Back.Traps == Run.Traps);
+	FBSSaveValue Older = BSRunSave::Encode(Run);
+	Older.Remove("traps");
+	FBSRunSave Before;
+	BS_TRUE("partie gardée avant les pièges : relue, sans place imposée", BSRunSave::Decode(Older, Before) && Before.Traps.empty() && Before.Waves.Wave == Back.Waves.Wave);
 	BS_TRUE("offres en attente", Back.Offers.Num() == 2 && Back.Offers[0].Level == 9 && Back.Offers[1].MinRarity == TEXT("rare"));
 	BS_NEAR("esquives retenues", Back.Habits.Seats[0].Counts[1], 4.25, 0.0);
 	FBSSaveValue Holed = BSRunSave::Encode(Run);

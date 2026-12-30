@@ -1,5 +1,7 @@
 #include "UI/Hud/BSRunHudBoard.h"
+#include "Core/BSLangue.h"
 
+#include "UI/BSComfort.h"
 #include "UI/Hud/BSRunHudStats.h"
 #include "UI/Menus/BSMenuDraw.h"
 #include "UI/Menus/BSMenuPause.h"
@@ -15,14 +17,6 @@ namespace BSRunHudBoardDetail
 
 	float FeedTextW(float ScreenW) { return FMath::Clamp(ScreenW * 0.25f - 68.f, 260.f, 430.f); }
 
-	/** Barre d'un ennemi, dessinée au-dessus du point donné. */
-	FBSMenuRect FoeBar(const FBSRunHudFoe& F)
-	{
-		const float K = FMath::Clamp(F.Near, 0.45f, 1.f);
-		const float W = F.bElite ? 132.f * FMath::Max(K, 0.7f) : FMath::Max(96.f * K, 80.f);
-		const float H = F.bElite ? 9.f : FMath::Max(8.f * K, 7.f);
-		return FBSMenuRect{F.X - W * 0.5f, F.Y - H, W, H};
-	}
 	/** Vie au-dessus de 60 % : le vert de la fiche et de la pause. */
 	constexpr FBSMenuColor Fit60{0.62f, 0.86f, 0.58f, 1.f};
 
@@ -30,6 +24,12 @@ namespace BSRunHudBoardDetail
 	void Plate(IBSMenuCanvas& C, const FBSMenuRect& R, float A)
 	{
 		C.Gradient(R, true, {{0.f, Ink.WithA(0.72f * A)}, {0.7f, Ink.WithA(0.5f * A)}, {1.f, Ink.WithA(0.f)}});
+	}
+
+	/** La couleur d'une plaque : un filet sous elle, qui s'éteint avec son fond. */
+	void Underline(IBSMenuCanvas& C, const FBSMenuRect& R, const FBSMenuColor& Tint)
+	{
+		C.Gradient({R.X, R.Bottom() - 2.f, R.W, 2.f}, true, {{0.f, Tint}, {0.6f, Tint.WithA(0.6f * Tint.A)}, {1.f, Tint.WithA(0.f)}});
 	}
 
 	/** Image contenue dans R, proportions gardées. */
@@ -46,7 +46,7 @@ namespace BSRunHudBoardDetail
 	{
 		const FBSMenuColor Tint = BSMenuRarity::Color(Item.Rarity);
 		C.Box(R.Grow(2.f), Ink.WithA(0.8f));
-		Fit(C, Item.Emblem, R, 1.f);
+		Fit(C, Item.Emblem, R, Item.IsAsh() ? 0.3f : 1.f);
 		C.Frame(R, 1.f, Tint.WithA(0.45f));
 		C.Box({R.X, R.Bottom() - 3.f, R.W, 3.f}, Tint);
 	}
@@ -87,6 +87,7 @@ namespace BSRunHudBoardDetail
 void FBSRunHudBoard::Configure(const FBSRunHudTuning& InTuning, const FBSMenuTexts& InTexts)
 {
 	Tuning = InTuning;
+	Bars.Configure(Tuning.Foes);
 	Texts = InTexts;
 }
 
@@ -100,7 +101,7 @@ void FBSRunHudBoard::Restart()
 	Feed.Reset();
 	Counters.Reset();
 	ItemCounts.Reset();
-	Trails.Reset();
+	Bars.Restart();
 }
 
 void FBSRunHudBoard::Update(const FBSRunHudView& InView, float Dt)
@@ -142,6 +143,8 @@ void FBSRunHudBoard::Update(const FBSRunHudView& InView, float Dt)
 		Known.Add(K);
 	};
 	for (const FBSRunHudResource& R : InView.Resources) { Track(Counters, R.Id, R.Count, true); }
+	// Signée ou consommée, la dette bat : ce compte ne fait que monter
+	if (InView.Debts > 0) { Track(Counters, TEXT("dette"), 2 * InView.Debts - InView.DebtsLeft, true); }
 	for (const FBSRunHudItem& I : InView.Items) { Track(ItemCounts, I.Id, I.Count, true); }
 	// En combat, la rangée d'objets laisse la place ; un gain ou le calme la ramène
 	bool bGained = false;
@@ -156,48 +159,12 @@ void FBSRunHudBoard::Update(const FBSRunHudView& InView, float Dt)
 		if (Feed[I].Age >= Tuning.FeedLifeS) { Feed.RemoveAt(I); }
 	}
 
-	// Traînées des ennemis : la perte reste blanche un court instant, puis rejoint la vie
-	for (FTrail& T : Trails) { T.bSeen = false; }
-	for (const FBSRunHudFoe& F : InView.Foes)
+	TArray<FBSMenuRect> Shut = InView.Shut;
+	if (InView.Allies.Num() > 0)
 	{
-		FTrail* Mine = nullptr;
-		for (FTrail& T : Trails)
-		{
-			if (T.Key == F.Key) { Mine = &T; }
-		}
-		if (!Mine)
-		{
-			FTrail New;
-			New.Key = F.Key;
-			New.Shown = F.bElite ? F.Health : 1.f;
-			New.Last = New.Shown;
-			New.Hold = 0.12f;
-			Trails.Add(New);
-			Mine = &Trails.Last();
-		}
-		Mine->bSeen = true;
-		Mine->Since = F.Health < Mine->Last - 0.0005f ? 0.f : Mine->Since + Dt;
-		if (Mine->Since <= 0.f) { Mine->Hold = 0.12f; }
-		Mine->Last = F.Health;
-		Mine->Hold -= Dt;
-		if (Mine->Hold <= 0.f) { Mine->Shown -= FMath::Max((Mine->Shown - F.Health) * 9.f, 0.25f) * Dt; }
-		Mine->Shown = FMath::Max(Mine->Shown, F.Health);
-		// Une barre posée sur le héros s'efface presque : il se lit d'abord
-		FBSMenuRect Bar = BSRunHudBoardDetail::FoeBar(F);
-		if (F.bElite && !F.Title.IsEmpty())
-		{
-			// Ses affixes, écrits au-dessus, débordent souvent de la barre
-			const float Tw = FMath::Max(11.f * static_cast<float>(F.Title.Len()) + 20.f, Bar.W);
-			Bar = FBSMenuRect{F.X - Tw * 0.5f, Bar.Y - 27.f, Tw, Bar.H + 27.f};
-		}
-		const FBSMenuRect Me = InView.Hero.Grow(Tuning.HeroMarginPx);
-		const bool bOver = InView.Hero.W > 0.f && Bar.X < Me.Right() && Bar.Right() > Me.X && Bar.Y < Me.Bottom() && Bar.Bottom() > Me.Y;
-		Mine->Veil = bOver ? FMath::Max(Mine->Veil - Tuning.FoeFadePerS * Dt, Tuning.FoeFaded) : FMath::Min(Mine->Veil + Tuning.FoeFadePerS * Dt, 1.f);
+		Shut.Add(FBSMenuRect{(Tuning.Left - 6.f) * SeenZoom, 34.f * SeenZoom, 330.f * SeenZoom, (74.f * static_cast<float>(InView.Allies.Num()) - 10.f) * SeenZoom});
 	}
-	for (int32 I = Trails.Num() - 1; I >= 0; --I)
-	{
-		if (!Trails[I].bSeen) { Trails.RemoveAt(I); }
-	}
+	Bars.Update(InView.Foes, InView.Hero, InView.Reticle, Dt, Shut);
 	View = InView;
 	bStarted = true;
 }
@@ -224,15 +191,6 @@ void FBSRunHudBoard::PushOverflow(int32 Xp)
 	OverflowAge = 0.f;
 }
 
-float FBSRunHudBoard::FoeVeil(uint32 Key) const
-{
-	for (const FTrail& T : Trails)
-	{
-		if (T.Key == Key) { return T.Veil; }
-	}
-	return 1.f;
-}
-
 float FBSRunHudBoard::SinceCount(const FString& Id) const
 {
 	for (const FCounter& K : Counters)
@@ -242,12 +200,22 @@ float FBSRunHudBoard::SinceCount(const FString& Id) const
 	return 100.f;
 }
 
+float FBSRunHudBoard::ShownShare() const
+{
+	// Un niveau, une ressource ou un objet de plus se voit toujours, même au calme
+	float Since = FMath::Min(SinceLevel, OverflowAge);
+	for (const FCounter& K : Counters) { Since = FMath::Min(Since, K.Since); }
+	for (const FCounter& K : ItemCounts) { Since = FMath::Min(Since, K.Since); }
+	return FMath::Max(Calm, FMath::Clamp(Tuning.ItemsHoldS - Since, 0.f, 1.f)) * Still;
+}
+
 // --- Dessin ---------------------------------------------------------------------------------------------------------
 
 void FBSRunHudBoard::Paint(IBSMenuCanvas& C, float Alpha, float Zoom) const
 {
 	if (!bStarted || Alpha <= 0.005f) { return; }
 	const float K = FMath::Max(Zoom, 0.1f);
+	SeenZoom = K;
 	const FBSMenuLayer Fade(C, Alpha);
 	if (!View.bQuiet)
 	{
@@ -268,6 +236,7 @@ void FBSRunHudBoard::PaintProgress(IBSMenuCanvas& C) const
 	const float X = Tuning.Left;
 	const float Y = Tuning.BarTop + 33.f;
 	const float Flash = Fall(SinceLevel, View.bPhotosensitive ? 0.3f : 0.7f);
+	const FBSMenuLayer Quiet(C, ShownShare());
 	Plate(C, {X - 14.f, Y + 6.f, Tuning.BarW + 260.f, 40.f}, 1.f);
 	// XP : trait d'acier sous la vie, tranche claire au bout ; tout le trait s'allume au passage d'un niveau
 	const FBSMenuRect Bar{X, Y, Tuning.BarW, 6.f};
@@ -283,7 +252,7 @@ void FBSRunHudBoard::PaintProgress(IBSMenuCanvas& C) const
 	const float Base = Y + 34.f;
 	FBSMenuTextStyle Rank = BSMenuDraw::Strong(22.f, BSMenuTint::Ink);
 	Rank.Shadow = 2.f;
-	const FString Level = FString(TEXT("Niveau ")) + FString::FromInt(ShownLevel());
+	const FString Level = BS_SAY("Niveau %d", ShownLevel());
 	C.Text(X, Base, Level, Rank, View.bReduceMotion ? 1.f : 1.f + 0.25f * Flash);
 	float At = X + C.TextWidth(Level, Rank) + 30.f;
 	for (const FBSRunHudResource& R : View.Resources)
@@ -298,13 +267,27 @@ void FBSRunHudBoard::PaintProgress(IBSMenuCanvas& C) const
 		C.Text(At, Base, Text, Count);
 		At += C.TextWidth(Text, Count) + 20.f;
 	}
+	if (View.Debts > 0)
+	{
+		// Dette de la Faille : le nombre de coups mortels encore effacés ; soldée, le sceau s'éteint et reste à sa place
+		const float Pulse = Fall(SinceCount(TEXT("dette")), 0.8f);
+		const bool bLive = View.DebtsLeft > 0;
+		const float Side = IconSide * (View.bReduceMotion ? 1.15f : 1.15f + 0.5f * Pulse);
+		Fit(C, TEXT("../../unreal/BestSlayer/Data/forge/dette.png"), {At + (IconSide - Side) * 0.5f, Base - 7.f - Side * 0.5f, Side, Side}, bLive ? 1.f : FMath::Max(0.35f, Pulse));
+		At += IconSide + 9.f;
+		FBSMenuTextStyle Count = bLive ? BSMenuDraw::Number(20.f, Pulse > 0.01f ? BoardWhite : BSMenuTint::Ink) : BSMenuDraw::Body(18.f, BSMenuTint::Dim);
+		Count.Shadow = 2.f;
+		const FString Text = bLive ? FString::FromInt(View.DebtsLeft) : BS_TR("soldée");
+		C.Text(At, Base, Text, Count);
+		At += C.TextWidth(Text, Count) + 20.f;
+	}
 	if (OverflowAge < Tuning.OverflowS)
 	{
 		// À côté de ce qu'il change : l'XP et les ressources, jamais dans la pile des objets
 		const FBSMenuLayer L(C, InOut(OverflowAge, 0.15f, Tuning.OverflowS, 0.4f));
-		FBSMenuTextStyle Say = BSMenuDraw::Strong(19.f, BSMenuTint::Ink);
+		FBSMenuTextStyle Say = BSMenuDraw::Strong(20.f, BSMenuTint::Ink);
 		Say.Shadow = 2.f;
-		const FString Line = FString(TEXT("Plein : +")) + FString::FromInt(OverflowXp) + FString(TEXT(" XP"));
+		const FString Line = BS_SAY("Plein : +%d XP", OverflowXp);
 		C.Box({At, Base - 23.f, C.TextWidth(Line, Say) + 20.f, 33.f}, Ink.WithA(0.82f)); // lisible aussi sur un sol clair
 		C.Text(At + 10.f, Base, Line, Say);
 	}
@@ -313,14 +296,14 @@ void FBSRunHudBoard::PaintProgress(IBSMenuCanvas& C) const
 void FBSRunHudBoard::PaintItems(IBSMenuCanvas& C) const
 {
 	using namespace BSRunHudBoardDetail;
-	const float X0 = Tuning.Left + Tuning.BarW + 24.f;
+	const float X0 = Tuning.Left; // la place laissée par la vie, partie près du héros
 	const float Y = Tuning.BarTop + 13.f - ItemSide * 0.5f;
 	float X = X0;
 	// Le repère des offres reste à sa place, avec ou sans la rangée : l'œil sait où le trouver
 	PaintOffer(C, X0, Y - 24.f);
 	if (ItemsAlpha <= 0.005f) { return; }
-	const FBSMenuLayer Row(C, ItemsAlpha);
-	const int32 Places = FMath::Clamp(FMath::FloorToInt((C.Width() - Tuning.SlotsW - X0 + 8.f) / (ItemSide + 8.f)), 1, MaxItems);
+	const FBSMenuLayer Row(C, ItemsAlpha * ShownShare());
+	const int32 Places = FMath::Clamp(FMath::FloorToInt((C.Width() * 0.5f - Tuning.HeroHalfW - X0 + 8.f) / (ItemSide + 8.f)), 1, MaxItems);
 	const int32 Shown7 = View.Items.Num() > Places ? Places - 1 : View.Items.Num();
 	// Les plus rares d'abord (l'appelant trie) : ce sont eux qui décident de la façon de jouer
 	for (int32 I = 0; I < Shown7; ++I)
@@ -337,7 +320,7 @@ void FBSRunHudBoard::PaintItems(IBSMenuCanvas& C) const
 		if (Item.Count > 1)
 		{
 			const FString N = FString(TEXT("×")) + FString::FromInt(Item.Count);
-			const FBSMenuTextStyle S = BSMenuDraw::Number(18.f, BSMenuTint::Ink).Aligned(EBSMenuAlign::Right);
+			const FBSMenuTextStyle S = BSMenuDraw::Number(20.f, BSMenuTint::Ink).Aligned(EBSMenuAlign::Right);
 			const float W = C.TextWidth(N, S);
 			C.Box({R.Right() - W - 6.f, R.Y, W + 6.f, 20.f}, Ink.WithA(0.88f));
 			C.Text(R.Right() - 3.f, R.Y + 16.f, N, S);
@@ -357,18 +340,19 @@ void FBSRunHudBoard::PaintOffer(IBSMenuCanvas& C, float X, float Base) const
 {
 	using namespace BSRunHudBoardDetail;
 	if (View.Offers <= 0) { return; }
+	const FBSMenuLayer Aside(C, Still);
 	const bool bInsist = View.Offers >= Tuning.InsistFrom;
 	// Beaucoup d'offres oubliées : un rappel toutes les dix secondes ; sans battement en mode photosensible
 	const float Cycle = FMath::Fmod(Clock, FMath::Max(Tuning.InsistEveryS, 1.f));
 	const float Call = FMath::Max(Fall(SinceOffers, 0.8f), bInsist ? Fall(Cycle, 0.8f) : 0.f) * (View.bPhotosensitive ? 0.35f : 1.f);
-	const FString Label = FString(View.Offers > 1 ? TEXT("OFFRES ×") : TEXT("OFFRE ×")) + FString::FromInt(View.Offers);
+	const FString Label = BS_COUNT(View.Offers, "OFFRE ×%d", "OFFRES ×%d");
 	FBSMenuTextStyle Style = BSMenuDraw::Strong(bInsist ? 24.f : 21.f, BSMenuTint::GoldLight);
 	Style.Shadow = 2.f;
 	const float KeyW = View.OfferKey.IsEmpty() ? 0.f : BSMenuDraw::KeyWidth(C, View.OfferKey) + 14.f;
 	const float W = 26.f + C.TextWidth(Label, Style) + KeyW + 16.f;
 	const FBSMenuRect R{X - 10.f, Base - 27.f, W + 10.f, 38.f};
 	C.Box(R, Ink.WithA(0.82f));
-	C.Box({R.X, R.Y, 3.f, R.H}, BSMenuTint::Gold);
+	Underline(C, R, BSMenuTint::Gold);
 	if (Call > 0.01f)
 	{
 		C.Glow(R, 22.f, BSMenuTint::Gold.WithA(0.45f * Call));
@@ -389,15 +373,15 @@ void FBSRunHudBoard::PaintOffer(IBSMenuCanvas& C, float X, float Base) const
 		C.Box({X + 8.f, Base - 14.f, 11.f, 16.f}, BSMenuTint::GoldLight);
 	}
 	// Ce qu'il faut savoir avant de les ouvrir, sur une ligne au-dessus
-	FString More = View.BossOffers > 0 ? FString(TEXT("dont ")) + FString::FromInt(View.BossOffers) + FString(TEXT(" de boss")) : FString();
+	FString More = View.BossOffers > 0 ? BS_SAY("dont %d de boss", View.BossOffers) : FString();
 	if (View.Rerolls >= 0)
 	{
-		const FString Left = View.Rerolls == 0 ? FString(TEXT("aucune relance")) : FString::FromInt(View.Rerolls) + FString(View.Rerolls > 1 ? TEXT(" relances") : TEXT(" relance"));
+		const FString Left = View.Rerolls == 0 ? BS_TR("aucune relance") : BS_COUNT(View.Rerolls, "%d relance", "%d relances");
 		More = More.IsEmpty() ? Left : More + FString(TEXT("  ·  ")) + Left;
 	}
 	if (!More.IsEmpty())
 	{
-		FBSMenuTextStyle Small = BSMenuDraw::Strong(18.f, BSMenuTint::Ink);
+		FBSMenuTextStyle Small = BSMenuDraw::Strong(20.f, BSMenuTint::Ink);
 		Small.Shadow = 2.f;
 		C.Box({R.X, R.Y - 28.f, C.TextWidth(More, Small) + 24.f, 26.f}, Ink.WithA(0.72f));
 		C.Text(R.X + 12.f, R.Y - 9.f, More, Small);
@@ -414,21 +398,21 @@ FBSMenuRect FBSRunHudBoard::FeedBox(float ScreenW, float Zoom) const
 	const float K = FMath::Max(Zoom, 0.1f);
 	const float Low = IBSMenuCanvas::Height * (1.f - K);
 	const float Tall = FeedRow * static_cast<float>(Lines);
-	return FBSMenuRect{(Tuning.Left - 4.f) * K, Low + (Tuning.BarTop - 178.f - Tall) * K, (FeedTextW(ScreenW / K) + 90.f) * K, Tall * K};
+	return FBSMenuRect{(Tuning.Left - 4.f) * K, Low + (Tuning.BarTop - 224.f - Tall) * K, (FeedTextW(ScreenW / K) + 90.f) * K, Tall * K};
 }
 
 void FBSRunHudBoard::PaintFeed(IBSMenuCanvas& C) const
 {
 	using namespace BSRunHudBoardDetail;
 	// Au-dessus des messages de la partie : le plus récent en bas, les anciens montent
-	float Bottom = Tuning.BarTop - 178.f;
+	float Bottom = Tuning.BarTop - 224.f;
 	// Jamais jusqu'au héros : un quart de l'écran, un seul effet court ; la fiche dit tout
 	const float TextW = FeedTextW(C.Width());
 	// En plein combat, le dernier gain seul
 	for (int32 I = 0; I < Feed.Num() && (I < 1 || !View.bFight); ++I)
 	{
 		const FFeed& F = Feed[I];
-		const FString Effect = Brief(C, F.Item.Description, BSMenuDraw::Body(18.f), TextW);
+		const FString Effect = Brief(C, F.Item.Description, BSMenuDraw::Body(20.f), TextW);
 		const float RowH = FeedRow;
 		const float In = BSMenuDraw::Ease(F.Age, 0.f, 0.22f);
 		const FBSMenuLayer L(C, InOut(F.Age, 0.12f, Tuning.FeedLifeS, Tuning.FeedFadeS), View.bReduceMotion ? 0.f : -36.f * (1.f - In));
@@ -436,13 +420,13 @@ void FBSRunHudBoard::PaintFeed(IBSMenuCanvas& C) const
 		Bottom = Y;
 		const FBSMenuColor Tint = BSMenuRarity::Color(F.Item.Rarity);
 		Plate(C, {Tuning.Left - 4.f, Y, TextW + 90.f, RowH - 8.f}, 1.15f);
-		C.Box({Tuning.Left - 4.f, Y, 3.f, RowH - 8.f}, Tint);
+		Underline(C, {Tuning.Left - 4.f, Y, TextW + 90.f, RowH - 8.f}, Tint);
 		Emblem(C, F.Item, {Tuning.Left + 5.f, Y + 5.f, 48.f, 48.f});
 		const float X = Tuning.Left + 68.f;
 		FString Name = F.Item.Name;
 		if (F.Item.Count > 1) { Name = Name + FString(TEXT("  ×")) + FString::FromInt(F.Item.Count); }
 		C.TextFit(X, Y + (Effect.IsEmpty() ? 35.f : 23.f), TextW, Name, BSMenuDraw::Strong(20.f, Tint));
-		if (!Effect.IsEmpty()) { C.Text(X, Y + 47.f, Effect, BSMenuDraw::Body(18.f, BSMenuTint::Ink.WithA(0.9f))); }
+		if (!Effect.IsEmpty()) { C.Text(X, Y + 47.f, Effect, BSMenuDraw::Body(20.f, BSMenuTint::Ink.WithA(0.9f))); }
 	}
 }
 
@@ -453,7 +437,7 @@ void FBSRunHudBoard::PaintKeys(IBSMenuCanvas& C, float Y) const
 	if (A <= 0.005f || View.Keys.Num() == 0) { return; }
 	const FBSMenuLayer Fade(C, A);
 	constexpr float Row = 34.f;
-	const FBSMenuTextStyle Say = BSMenuDraw::Body(19.f, BSMenuTint::Ink);
+	const FBSMenuTextStyle Say = BSMenuDraw::Body(20.f, BSMenuTint::Ink);
 	const auto Wide = [&C](const FBSRunHudKeyRow& K)
 	{
 		float W = 0.f;
@@ -469,7 +453,6 @@ void FBSRunHudBoard::PaintKeys(IBSMenuCanvas& C, float Y) const
 	}
 	const FBSMenuRect R{Tuning.Left - 14.f, Y, KeysW + LabelW + 46.f, Row * static_cast<float>(View.Keys.Num()) + 20.f};
 	C.Box(R, Ink.WithA(0.72f));
-	C.Box({R.X, R.Y, 3.f, R.H}, BSMenuTint::Steel.WithA(0.7f));
 	for (int32 I = 0; I < View.Keys.Num(); ++I)
 	{
 		// Touches calées à droite, gestes à gauche d'une même colonne : l'œil descend tout droit
@@ -494,17 +477,16 @@ float FBSRunHudBoard::PaintAllies(IBSMenuCanvas& C) const
 		const bool bUp = A.State == EBSRunHudAlly::Up;
 		const float Dim = bUp ? 1.f : 0.5f;
 		const FBSMenuRect Face{X, Y, 52.f, 52.f};
-		Plate(C, {X - 6.f, Y - 6.f, 330.f, 64.f}, 1.f);
+		Plate(C, {X - 6.f, Y - 6.f, 390.f, 64.f}, 1.15f);
 		C.Box(Face, A.Ground);
 		C.Image(A.Art, Face, A.FaceUv, FBSMenuColor{Dim, Dim, Dim, 1.f});
-		C.Box({Face.X - 6.f, Face.Y, 4.f, Face.H}, A.Color);
-		C.Frame(Face, 1.f, A.Color.WithA(0.7f));
+		C.Frame(Face, 3.f, A.Color);
 		const float Tx = Face.Right() + 14.f;
-		C.TextFit(Tx, Y + 18.f, 170.f, A.Name.IsEmpty() ? BSRunHudFormat::Named(Texts.Get(TEXT("hud.ally.name")), {FString(TEXT("slot")), FString::FromInt(A.Slot), FString(TEXT("hero")), A.Hero}) : A.Name, BSMenuDraw::Strong(19.f, A.Color));
+		C.TextFit(Tx, Y + 18.f, 170.f, A.Name.IsEmpty() ? BSRunHudFormat::Named(Texts.Get(TEXT("hud.ally.name")), {FString(TEXT("slot")), FString::FromInt(A.Slot), FString(TEXT("hero")), A.Hero}) : A.Name, BSMenuDraw::Strong(20.f, A.Color));
 		const float Rx = Tx + 236.f;
 		if (A.State != EBSRunHudAlly::Away)
 		{
-			C.Text(Rx, Y + 18.f, BSRunHudFormat::Named(Texts.Get(TEXT("hud.ally.level")), {FString(TEXT("level")), FString::FromInt(A.Level)}), BSMenuDraw::Body(18.f, BSMenuTint::Soft).Aligned(EBSMenuAlign::Right));
+			C.Text(Rx, Y + 18.f, BSRunHudFormat::Named(Texts.Get(TEXT("hud.ally.level")), {FString(TEXT("level")), FString::FromInt(A.Level)}), BSMenuDraw::Strong(20.f, BSMenuTint::Ink).Aligned(EBSMenuAlign::Right));
 		}
 		const FBSMenuRect Bar{Tx, Y + 27.f, 236.f, 7.f};
 		if (bUp)
@@ -518,14 +500,14 @@ float FBSRunHudBoard::PaintAllies(IBSMenuCanvas& C) const
 				// Les deux cartes du repère « Offres »
 				C.Frame({Tx, Y + 41.f, 8.f, 12.f}, 1.f, BSMenuTint::Gold);
 				C.Box({Tx + 4.f, Y + 43.f, 8.f, 12.f}, BSMenuTint::GoldLight);
-				C.Text(Tx + 18.f, Y + 54.f, FString(TEXT("×")) + FString::FromInt(A.Offers), BSMenuDraw::Number(18.f, BSMenuTint::GoldLight));
+				C.Text(Tx + 18.f, Y + 54.f, FString(TEXT("×")) + FString::FromInt(A.Offers), BSMenuDraw::Number(20.f, BSMenuTint::GoldLight));
 			}
 		}
 		else if (A.State == EBSRunHudAlly::Reviving)
 		{
 			C.Box(Bar.Grow(1.5f), Ink.WithA(0.85f));
 			C.Box({Bar.X, Bar.Y, Bar.W * FMath::Clamp(A.Revive, 0.f, 1.f), Bar.H}, A.Color);
-			C.Text(Tx, Y + 53.f, BSRunHudFormat::Named(Texts.Get(TEXT("hud.ally.reviving")), {FString(TEXT("percent")), FString::FromInt(FMath::RoundToInt(A.Revive * 100.f))}), BSMenuDraw::Body(18.f, BSMenuTint::Ink));
+			C.Text(Tx, Y + 53.f, BSRunHudFormat::Named(Texts.Get(TEXT("hud.ally.reviving")), {FString(TEXT("percent")), FString::FromInt(FMath::RoundToInt(A.Revive * 100.f))}), BSMenuDraw::Body(20.f, BSMenuTint::Ink));
 		}
 		else
 		{
@@ -534,48 +516,9 @@ float FBSRunHudBoard::PaintAllies(IBSMenuCanvas& C) const
 			{
 				Line = A.Seconds > 0.f ? BSRunHudFormat::Named(Texts.Get(TEXT("hud.ally.down")), {FString(TEXT("seconds")), FString::FromInt(FMath::CeilToInt(A.Seconds))}) : Texts.Get(TEXT("hud.ally.revive_only"));
 			}
-			C.Text(Tx, Y + 45.f, Line, BSMenuDraw::Strong(19.f, A.State == EBSRunHudAlly::Down ? BSMenuTint::Red : BSMenuTint::Dim));
+			C.Text(Tx, Y + 45.f, Line, BSMenuDraw::Strong(20.f, A.State == EBSRunHudAlly::Down ? BSMenuTint::Red : BSMenuTint::Dim));
 		}
 		Y += 74.f;
 	}
 	return Y;
-}
-
-void FBSRunHudBoard::PaintFoes(IBSMenuCanvas& C, float Alpha) const
-{
-	using namespace BSRunHudBoardDetail;
-	if (Alpha <= 0.005f) { return; }
-	const FBSMenuLayer L(C, Alpha);
-	// Deux passes : les Élites restent au-dessus de la foule
-	for (int32 Pass = 0; Pass < 2; ++Pass)
-	{
-		for (const FBSRunHudFoe& F : View.Foes)
-		{
-			if (F.bElite != (Pass == 1)) { continue; }
-			const FTrail* Mine = nullptr;
-			for (const FTrail& T : Trails)
-			{
-				if (T.Key == F.Key) { Mine = &T; }
-			}
-			const FBSMenuRect R = FoeBar(F);
-			const FBSMenuLayer Clear(C, Mine ? Mine->Veil : 1.f); // presque effacée quand elle couvre le héros
-			C.Box(R.Grow(4.f), Ink.WithA(0.55f)); // détachée d'un décor orangé ou d'un sol clair
-			C.Box(R.Grow(2.f), Ink.WithA(0.92f));
-			if (!F.bElite) { C.Frame(R.Grow(2.f), 1.f, BoardWhite.WithA(0.24f)); } // la part perdue se voit aussi dans le noir
-			if (Mine && Mine->Shown > F.Health + 0.002f) { C.Box({R.X, R.Y, R.W * FMath::Clamp(Mine->Shown, 0.f, 1.f), R.H}, BoardWhite); }
-			const FBSMenuColor Fill = F.bElite ? F.Tint : BSMenuTint::Red;
-			C.Box({R.X, R.Y, R.W * FMath::Clamp(F.Health, 0.f, 1.f), R.H}, Fill);
-			C.Box({R.X, R.Y, R.W * FMath::Clamp(F.Health, 0.f, 1.f), FMath::Max(R.H * 0.3f, 1.5f)}, BoardWhite.WithA(0.28f));
-			if (Mine && Mine->Since < 0.12f) { C.Box(R, BoardWhite.WithA(View.bPhotosensitive ? 0.2f : 0.55f * (1.f - Mine->Since / 0.12f))); }
-			if (F.bElite)
-			{
-				C.Frame(R.Grow(3.f), 1.f, F.Tint.WithA(0.8f));
-				FBSMenuTextStyle Name = BSMenuDraw::Strong(18.f, F.Tint).Aligned(EBSMenuAlign::Center);
-				Name.Shadow = 2.f;
-				const float Tw = C.TextWidth(F.Title, Name) + 20.f;
-				C.Gradient({F.X - Tw * 0.5f, R.Y - 27.f, Tw, 23.f}, true, {{0.f, Ink.WithA(0.f)}, {0.15f, Ink.WithA(0.8f)}, {0.85f, Ink.WithA(0.8f)}, {1.f, Ink.WithA(0.f)}});
-				C.Text(F.X, R.Y - 9.f, F.Title, Name);
-			}
-		}
-	}
 }

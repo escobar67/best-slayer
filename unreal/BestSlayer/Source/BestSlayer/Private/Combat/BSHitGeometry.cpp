@@ -158,6 +158,25 @@ namespace BSHitGeometry
 		return Points;
 	}
 
+	float StepRoom(const FVector& Feet, const FVector& Dir, const TArray<FVector>& TargetFeet, const TArray<float>& TargetRadii,
+		float ConeDeg, float SeekM, float GapM)
+	{
+		constexpr double MaxClimb = 2.0;
+		float Room = -1.f;
+		for (int32 I = 0; I < TargetFeet.Num() && I < TargetRadii.Num(); ++I)
+		{
+			const FVector To = TargetFeet[I] - Feet;
+			const float Surface = Dist2D(Feet, TargetFeet[I]) - TargetRadii[I];
+			if (Surface > SeekM || FMath::Abs(To.Z) > MaxClimb) { continue; }
+			// Contre la cible, l'angle ne veut plus rien dire : la place est nulle, pas « sans cible »
+			const float Off = FMath::Abs(FMath::UnwindDegrees(YawFromDir(To) - YawFromDir(Dir)));
+			if (Off > ConeDeg && Surface > 0.f) { continue; }
+			const float Free = FMath::Max(Surface - GapM, 0.f);
+			Room = Room < 0.f ? Free : FMath::Min(Room, Free);
+		}
+		return Room;
+	}
+
 	float MeleeSnapYaw(const FVector& Origin, float AimYawDeg, const TArray<FVector>& Points, float ConeDeg, float MaxM)
 	{
 		float Best = AimYawDeg;

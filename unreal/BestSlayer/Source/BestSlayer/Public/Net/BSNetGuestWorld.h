@@ -1,6 +1,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Enemies/BSBestiaryMeet.h"
+#include "Enemies/BSSurvivorExit.h"
 #include "Engine/StaticMesh.h"
 #include "Hub/BSForgeRemote.h"
 #include "Hero/Common/BSHeroStats.h"
@@ -61,6 +63,8 @@ struct BESTSLAYER_API FBSNetMate
 	/** Retour automatique dans (s) ; −1 : aucun. */
 	float Seconds = -1.f;
 	float Revive = 0.f;
+	/** À terre : ce qui l'a mis au sol (« tireur »). */
+	FString Foe;
 };
 
 /** Bannière envoyée par l'hôte. */
@@ -73,6 +77,10 @@ struct BESTSLAYER_API FBSNetToast
 	float AgeS = 0.f;
 	/** Ligne discrète au-dessus de la vie (achat, coffre), sinon grande annonce au centre haut. */
 	bool bSmall = false;
+	/** Rang dans la file d'annonces. */
+	EBSAnnounce Kind = EBSAnnounce::Event;
+	/** Ordre d'arrivée, posé par AddToast : le HUD ne dit chaque annonce qu'une fois. */
+	int32 Serial = 0;
 };
 
 /** État de partie à afficher chez l'invité ; tenu par FBSNetGuestWorld, lu par UBSNetGuestHudWidget. */
@@ -172,6 +180,8 @@ public:
 	const FBSNetGuestBoard& GetBoard() const { return Board; }
 	/** Boss à l'écran, le plus ancien d'abord ; nul sans boss. */
 	ABSBossBase* GetBoss() const;
+	/** Tous les boss debout. */
+	TArray<const ABSBossBase*> GetBosses() const;
 	UBSMatchHeroRig* GetRig() const { return Local.GetRig(); }
 	/** Héros d'un joueur (le sien compris), pour l'affichage. */
 	ACharacter* GetHeroOf(int32 Slot) const;
@@ -204,6 +214,8 @@ public:
 	/** Partie de Débordement suivie ; nulle dans les autres modes. */
 	ABSNetPvpGuestDirector* GetDuel() const { return Duel.Get(); }
 	void TellOfferShown(bool bShown);
+	/** Grande annonce chez ce joueur seul. */
+	void TellPlayer(const FString& Title, const FString& Sub);
 	/** Offre que l'écran montre ou va montrer (0 : aucune) : une récompense de boss qui arrive se range derrière elle. */
 	void PinOffer(int32 Id) { PinnedOffer = Id; }
 	/** Offre dont le choix attend la réponse de l'hôte ; 0 : aucune. */
@@ -244,6 +256,7 @@ public:
 	virtual void TellForgeShown(bool bShown) override;
 	virtual bool AskForge(const FString& Request) override;
 	virtual void SayForge(const FString& Text) override;
+	virtual void WearForge(const TArray<FString>& Gifts) override;
 
 	// --- IBSNetReplicaView ---
 	virtual void ImageStarts() override { Zones.Reset(); }
@@ -251,6 +264,10 @@ public:
 	virtual void SpawnReplica(int32 Id, const FBSNetEvent& Create, bool bLive) override;
 	virtual void RemoveReplica(int32 Id, bool bDying) override;
 	virtual void KillReplica(int32 Id, int32 Killer, EBSNetKill How) override;
+	/** Un survivant cède l'arène au boss : sa sortie, jouée ici, sans mort. */
+	void ShowLeaver(ABSEnemyBase& Leaver, EBSExitStyle Style);
+	/** Départ des survivants devant ce boss (bosses.json > retreat, lu une fois). */
+	FBSExitTuning RetreatFor(const ABSBossBase& Boss);
 	virtual void PlaceReplica(int32 Id, const FVector& Pos, double Yaw, const FVector& Vel) override;
 	virtual void UpdateReplica(int32 Id, float HpRatio, int32 State) override;
 	virtual void MoveProp(const FBSNetPropState& State) override;
@@ -327,6 +344,7 @@ private:
 	/** Pose l'objet sur les stats affichées ; renvoie les transformations qu'il achève, posées elles aussi. */
 	TArray<FBSTransformationDef> NoteItem(const FBSItemDef& Item);
 	void AddToast(const FBSNetToast& Toast);
+	int32 LastToast = 0;
 	void PlayWhisper(const FString& Cue) const;
 	/** Son d'équipe envoyé par l'hôte, avec sa secousse. */
 	void PlayTeamSound(const FBSNetEvent& Event) const;
@@ -359,10 +377,14 @@ private:
 	TUniquePtr<FBSNetHeroPredictor> Predictor;
 	TArray<TUniquePtr<FPuppet>> Puppets;
 	TArray<FCopy> Copies;
+	/** `bosses.json` aplati, lu au premier survivant qui s'en va : une vague entière part dans la même seconde. */
+	TSharedPtr<FBSFlatJson> ExitRules;
 	/** Butin ramassé, qui finit de disparaître. */
 	TArray<TWeakObjectPtr<ABSGroundPickup>> Leaving;
 	FBSNetZoneBoard Zones;
 	FBSNetGuestBoard Board;
+	/** Ennemis à règle que ce joueur n'a jamais croisés. */
+	FBSBestiaryMeet Meet;
 	/** Maillages de l'autel et du marchand, chargés avec l'arène. */
 	TMap<int32, TStrongObjectPtr<UStaticMesh>> MarkModels;
 	/** Rareté → son de prise d'une carte (loot_items.json > pickup_fx). */

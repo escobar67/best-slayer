@@ -406,6 +406,53 @@ BS_TEST(FBSProgressionRewardFloorTest, "BestSlayer.Progression.RewardKeepsItsMin
 	BS_PASS;
 }
 
+BS_TEST(FBSProgressionPromiseTest, "BestSlayer.Progression.PromisedCardIsInTheFirstOffer")
+{
+	using namespace BSProgressionTestUtil;
+	const FString Due = TEXT("vampirisme_rouille");
+	const auto Has = [&Due](const FBSLootOffer* O) { return O && O->Cards.ContainsByPredicate([&Due](const FBSItemDef& C) { return C.Id == Due; }); };
+	int32 Before = 0, After = 0, SameNext = 0, Doubles = 0, Rift = 0;
+	for (uint64 Seed = 1; Seed <= 200; ++Seed)
+	{
+		FBSRunProgression Plain(Data()), Run(Data());
+		for (FBSRunProgression* One : {&Plain, &Run})
+		{
+			One->Begin(Seed, TEXT("complete"));
+			One->AddPlayer(1, TEXT("severe"));
+			One->AddPlayer(2, TEXT("breche"));
+		}
+		Run.Promise(2, Due); // un invité, à son emplacement
+		if (Seed % 2 == 0)
+		{
+			// Un coffre épique d'abord : elle n'y a pas sa place, elle attend l'offre suivante
+			Plain.OpenOffer(2, true);
+			Rift += Has(Run.Offers().Find(Run.OpenOffer(2, true))) ? 1 : 0;
+		}
+		const FBSLootOffer* Old = Plain.Offers().Find(Plain.OpenOffer(2, false, 2));
+		Before += Has(Old) ? 1 : 0;
+		const FBSLootOffer* First = Run.Offers().Find(Run.OpenOffer(2, false, 2));
+		After += Has(First) ? 1 : 0;
+		BSP_EQ(First->Cards.Num(), Old->Cards.Num());
+		for (int32 A = 0; A < First->Cards.Num(); ++A)
+		{
+			for (int32 B = A + 1; B < First->Cards.Num(); ++B) { Doubles += !First->Cards[A].Family.IsEmpty() && First->Cards[A].Family == First->Cards[B].Family ? 1 : 0; }
+		}
+		// Une seule fois, et le hasard n'a pas bougé : l'offre d'après est celle de la même graine sans promesse
+		const FBSLootOffer* PlainNext = Plain.Offers().Find(Plain.OpenOffer(2, false, 3));
+		const FBSLootOffer* Next = Run.Offers().Find(Run.OpenOffer(2, false, 3));
+		bool bSame = PlainNext->Cards.Num() == Next->Cards.Num();
+		for (int32 I = 0; bSame && I < Next->Cards.Num(); ++I) { bSame = Next->Cards[I].Id == PlainNext->Cards[I].Id; }
+		SameNext += bSame ? 1 : 0;
+		BSP_TRUE(Run.Player(1)->Promised.IsEmpty() && Run.Player(2)->Promised.IsEmpty());
+	}
+	BSP_TRUE(Before < 40);     // avant : ouverte, mais presque jamais là
+	BSP_EQ(After, 200);        // après : toujours
+	BSP_EQ(Rift, 0);
+	BSP_EQ(Doubles, 0);
+	BSP_TRUE(SameNext >= 195); // seule la protection contre la malchance peut différer
+	BS_PASS;
+}
+
 BS_TEST(FBSProgressionUniqueLimitTest, "BestSlayer.Progression.UniqueLimitPerMatch")
 {
 	using namespace BSProgressionTestUtil;

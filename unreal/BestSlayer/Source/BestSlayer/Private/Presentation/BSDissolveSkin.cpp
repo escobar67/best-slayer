@@ -2,7 +2,10 @@
 
 #include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
+#include "Components/LightComponent.h"
+#include "Components/MeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Data/BSGamePaths.h"
 #include "Engine/SkeletalMesh.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -22,7 +25,7 @@ namespace BSDissolveSkinDetail
 			TArray<FString> Errors;
 			FBSFlatJson Feedback, Scene;
 			BSFlatJsonLoader::LoadDataFile(TEXT("feedback.json"), Feedback, Errors);
-			BSFlatJsonLoader::LoadFile(FPaths::ProjectDir() / TEXT("Data/presentation.json"), Scene, Errors);
+			BSFlatJsonLoader::LoadFile(BSGamePaths::Project(TEXT("Data/presentation.json")), Scene, Errors);
 			for (const FString& Error : Errors)
 			{
 				UE_LOG(LogBestSlayer, Warning, TEXT("Dissolution : %s"), *Error);
@@ -56,6 +59,41 @@ FVector FBSDissolveSkin::FrontOf(const USkeletalMeshComponent& Mesh, float Progr
 	const FVector Feet = Mesh.GetComponentLocation();
 	const FVector Top = TopBone.IsNone() ? Feet + FVector(0, 0, 100.0 * FallbackHeightM) : Mesh.GetBoneLocation(TopBone);
 	return Feet + (Top - Feet) * static_cast<double>(SharedLook().FrontAt(Progress));
+}
+
+void FBSDissolveParts::Follow(const AActor& Owner, const USkeletalMeshComponent& Body, const FBSDissolveSkin& Skin, float Progress, float Size)
+{
+	if (!bKnown)
+	{
+		bKnown = true;
+		const FVector Feet = Body.GetComponentLocation();
+		const FVector Axis = Skin.FrontOf(Body, 0.f) - Feet;
+		const auto HeightOf = [&Feet, &Axis](const USceneComponent& Part)
+		{
+			return static_cast<float>(FVector::DotProduct(Part.GetComponentLocation() - Feet, Axis) / FMath::Max(Axis.SizeSquared(), 1.0));
+		};
+		Owner.ForEachComponent<USceneComponent>(false, [this, &Body, &HeightOf](USceneComponent* Part)
+		{
+			ULightComponent* Light = Cast<ULightComponent>(Part);
+			UMeshComponent* Piece = Cast<UMeshComponent>(Part); // ni capsule, ni étiquette
+			if (!Part->IsVisible() || Part == &Body) { return; }
+			if (Light) { Lights.Add({Light, Light->Intensity, HeightOf(*Part)}); }
+			else if (Piece) { Pieces.Add({Piece, Part->GetRelativeScale3D(), HeightOf(*Part)}); }
+		});
+	}
+	const FBSDissolveLook& Look = FBSDissolveSkin::SharedLook();
+	for (const FLit& One : Lights)
+	{
+		if (ULightComponent* Light = One.Light.Get()) { Light->SetIntensity(One.Power * Look.PartLeft(Progress, One.Height) * FMath::Clamp(Size, 0.f, 1.f)); }
+	}
+	for (const FWorn& One : Pieces)
+	{
+		UPrimitiveComponent* Piece = One.Piece.Get();
+		if (!Piece) { continue; }
+		const float Left = Look.PartLeft(Progress, One.Height);
+		Piece->SetVisibility(Left > 0.02f);
+		Piece->SetRelativeScale3D(One.Scale * static_cast<double>(FMath::Max(Left, 0.02f)));
+	}
 }
 
 void FBSDissolveBreath::Tick(AActor& Owner, const USkeletalMeshComponent& Body, const FBSDissolveLook& Look, const FLinearColor& Tint, float Progress, const FBSDissolveSkin* Skin)
@@ -104,12 +142,11 @@ void FBSDissolveSkin::Measure(const USkeletalMeshComponent& Mesh)
 
 bool FBSDissolveSkin::Wear(USkeletalMeshComponent& Mesh, const FBSDissolveLook& Look, const FLinearColor& Tint)
 {
-	const BSDissolveSkinDetail::FShared& Shared = BSDissolveSkinDetail::DissolveSettings();
 	if (IsWorn())
 	{
 		return true;
 	}
-	if (!Look.bEnabled || !Mesh.GetSkeletalMeshAsset() || Shared.Material.IsEmpty())
+	if (!Look.bEnabled || !Mesh.GetSkeletalMeshAsset() || BSDissolveSkinDetail::DissolveSettings().Material.IsEmpty())
 	{
 		return false;
 	}
@@ -123,11 +160,30 @@ bool FBSDissolveSkin::Wear(USkeletalMeshComponent& Mesh, const FBSDissolveLook& 
 		Measure(Mesh);
 	}
 	FallbackHeightM = Look.HeightM;
+	Cover(Mesh, *Master, Look, Tint);
+	// La surbrillance de préparation montrerait encore les morceaux partis
+	Mesh.SetOverlayMaterial(nullptr);
+	Set(Mesh, 0.f);
+	return IsWorn();
+}
+
+void FBSDissolveSkin::WearAlso(UMeshComponent& Rider, const FBSDissolveLook& Look, const FLinearColor& Tint)
+{
+	UMaterialInterface* Master = IsWorn() ? SharedMaterial() : nullptr;
+	if (Master)
+	{
+		Cover(Rider, *Master, Look, Tint);
+	}
+}
+
+void FBSDissolveSkin::Cover(UMeshComponent& Mesh, UMaterialInterface& Master, const FBSDissolveLook& Look, const FLinearColor& Tint)
+{
+	const BSDissolveSkinDetail::FShared& Shared = BSDissolveSkinDetail::DissolveSettings();
 	const float Seed = static_cast<float>(Mesh.GetUniqueID() % 997) * 0.731f;
 	for (int32 Slot = 0; Slot < Mesh.GetNumMaterials(); ++Slot)
 	{
 		UMaterialInterface* Worn = Mesh.GetMaterial(Slot);
-		UMaterialInstanceDynamic* Skin = UMaterialInstanceDynamic::Create(Master, &Mesh);
+		UMaterialInstanceDynamic* Skin = UMaterialInstanceDynamic::Create(&Master, &Mesh);
 		if (!Skin)
 		{
 			continue;
@@ -138,7 +194,7 @@ bool FBSDissolveSkin::Wear(USkeletalMeshComponent& Mesh, const FBSDissolveLook& 
 			Skin->K2_CopyMaterialInstanceParameters(Worn);
 		}
 		Skin->SetVectorParameterValue(TEXT("DissolveEdge"), Tint);
-		Skin->SetVectorParameterValue(TEXT("DissolveHot"), Look.Hot);
+		Skin->SetVectorParameterValue(TEXT("DissolveHot"), Look.HotOf(Tint));
 		Skin->SetVectorParameterValue(TEXT("DissolveChar"), Look.Char);
 		Skin->SetScalarParameterValue(TEXT("DissolveEnergy"), Look.EdgeEnergy * Shared.EdgeGain);
 		Skin->SetScalarParameterValue(TEXT("DissolveEdgeWidth"), Look.EdgeWidth);
@@ -151,10 +207,6 @@ bool FBSDissolveSkin::Wear(USkeletalMeshComponent& Mesh, const FBSDissolveLook& 
 		Mesh.SetMaterial(Slot, Skin);
 		Skins.Add(Skin);
 	}
-	// La surbrillance de préparation montrerait encore les morceaux partis
-	Mesh.SetOverlayMaterial(nullptr);
-	Set(Mesh, 0.f);
-	return IsWorn();
 }
 
 void FBSDissolveSkin::Set(const USkeletalMeshComponent& Mesh, float Progress)

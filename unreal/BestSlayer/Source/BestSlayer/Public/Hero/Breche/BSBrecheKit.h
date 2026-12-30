@@ -124,6 +124,8 @@ struct BESTSLAYER_API FBSBrecheTickInput
 	bool bOnWall = false;
 	FVector Position = FVector(0, 0, 0);
 	FVector Velocity = FVector(0, 0, 0);
+	/** Place libre jusqu'à la cible dans l'axe du coup (m) ; négative = pas de cible, aucun pas imposé. */
+	float StepRoomM = -1.f;
 };
 
 enum class EBSBrecheEvent : uint8
@@ -236,6 +238,8 @@ public:
 	/** Réglages, catalogue de stats (`stats.json` aplati) et monde. Remet tout à zéro. */
 	void Configure(const FBSBrecheConfig& InConfig, const FBSFlatJson& StatsJson, IBSBrecheWorld* InWorld);
 	const FBSBrecheConfig& GetConfig() const { return Config; }
+	/** Duel : préparation d'ultime d'au moins MinS secondes, pour qu'un adversaire ait le temps de la voir. */
+	void HoldUltWindup(float MinS) { Config.UltWindup = FMath::Max(Config.UltWindup, MinS); }
 	/**
 	 * Réapparition : PV pleins, garde, volées, ondes et Bastion effacés ; la jauge et les objets sont gardés. Les états
 	 * ouverts sont refermés par leurs événements de fin (au tick suivant). Demandée pendant un tick, elle attend sa fin.
@@ -302,6 +306,8 @@ public:
 	const FBSUltimateGauge& GetGauge() const { return Gauge; }
 	FBSUltimateGauge& GetGauge() { return Gauge; }
 	bool IsAttacking() const { return bAttacking; }
+	/** Un coup du combo peut partir à ce tick sans nouveau clic : la visée aimantée doit être à jour. */
+	bool WantsSwingAim() const { return bAttacking || bAttackBuffered || bCharging || Body.Reflex.IsHeld(EBSHeroAction::Attack); }
 	int32 ComboStep() const { return Step; }
 	int32 ComboWindowLeft() const { return Runner.ComboWindowLeft; }
 	const FBSAttackRunner& GetRunner() const { return Runner; }
@@ -326,6 +332,8 @@ public:
 	bool IsCastingUltimate() const { return UltWindupLeft >= 0; }
 	/** Fin de partie : coup, garde, bélier, charge et ultime s'arrêtent sans porter. */
 	void StandDown();
+	/** Une onde de duel ouvre sa garde et son bélier : le stock est perdu, rien ne part. */
+	void BreakGuard();
 	int32 BastionWalls() const { return Bastion.Num(); }
 	int32 ActiveVolleys() const { return Volleys.Num(); }
 	int32 ActiveWaves() const { return Waves.Num(); }
@@ -368,6 +376,9 @@ private:
 		bool bNoCrit = false;
 		/** Type « physique » (soumis à l'armure) au lieu de « faille ». */
 		bool bPhysical = false;
+		/** Numéro de la frappe qui l'a lancé (FBSKitHit::Blow : combo, course du bélier, 0 pour le reste), et sa Trempe : le rempart touche plus tard. */
+		int32 Swing = 0;
+		bool bTemper = false;
 	};
 	struct FRegistry
 	{
@@ -404,7 +415,7 @@ private:
 		FVector Center = FVector(0, 0, 0);
 		FVector Dir = FVector(1, 0, 0);
 	};
-	enum class EFeel : uint8 { Hit, Heavy, Ultimate };
+	enum class EFeel : uint8 { Hit, Heavy, Temper, Ultimate };
 
 	void ResetNow(bool bKeepTickEvents);
 	void TickInner(const FBSBrecheTickInput& In);
@@ -422,6 +433,9 @@ private:
 	void SyncStats();
 
 	// Combo et remparts
+	/** En garde depuis assez longtemps : le clic jette les remparts (FBSBrecheConfig::ClickThrowsS). */
+	bool ClickThrows() const;
+	EBSPressAnswer AttackAnswer(const FBSBrecheTickInput& In) const;
 	void RequestAttack(const FBSBrecheTickInput& In, FVector& V);
 	void StartSwing(const FBSBrecheTickInput& In);
 	void ProcessSwing(const FBSBrecheTickInput& In, FVector& V);
@@ -545,6 +559,8 @@ private:
 
 	// Mur d'acier
 	int32 HeldTicks = 0;
+	/** Coup coupé par la charge, à reprendre si elle est relâchée trop tôt (−1 = aucun). */
+	int32 ChargeLinkStep = -1;
 	bool bHoldEligible = false;
 	bool bCharging = false;
 	int32 ChargeTicks = 0;

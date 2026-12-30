@@ -104,6 +104,24 @@ const FBSBossPresence* FBSAudioConfig::FindPresence(const FString& BossId) const
 	return nullptr;
 }
 
+const FBSWalkerDef* FBSBodyRules::Find(const FString& Id) const
+{
+	for (const FBSWalkerDef& W : Walkers)
+	{
+		if (W.Id == Id) { return &W; }
+	}
+	return nullptr;
+}
+
+const TArray<FBSPlacePoint>* FBSPlaces::Find(const FString& MapId) const
+{
+	for (int32 I = 0; I < Maps.Num() && I < Points.Num(); ++I)
+	{
+		if (Maps[I] == MapId) { return &Points[I]; }
+	}
+	return nullptr;
+}
+
 const FBSSoundEventDef* FBSAudioConfig::FindEvent(const FString& Id) const
 {
 	if (Id.IsEmpty())
@@ -147,8 +165,34 @@ FString FBSAudioRules::TelegraphEvent(const FBSAudioConfig& Cfg, const FString& 
 	return Declared(Cfg, Cfg.EnemyTelegraphs, EnemyId, TEXT("telegraph"));
 }
 
-FString FBSAudioRules::BossTelegraphEvent(const FBSAudioConfig& Cfg, const FString& BossId)
+FString FBSAudioRules::StrikeEvent(const FBSAudioConfig& Cfg, const FString& EnemyId)
 {
+	return Cfg.EnemyStrikes.Get(Cfg.EnemyStrikes.Has(EnemyId) ? EnemyId : FString(TEXT("*")));
+}
+
+const TCHAR* FBSAudioRules::FuseCue(float Progress)
+{
+	return Progress < 0.45f ? TEXT("enemy.fuse_tick") : (Progress < 0.78f ? TEXT("enemy.fuse_tick_2") : TEXT("enemy.fuse_tick_3"));
+}
+
+const TCHAR* FBSAudioRules::HurtCue(const FBSAudioConfig& Cfg, float Share)
+{
+	if (!Cfg.Hurt.bOn || Share < 0.f) { return TEXT("hero.hurt"); }
+	return Share >= Cfg.Hurt.Heavy ? TEXT("hero.hurt_heavy") : (Share < Cfg.Hurt.Light ? TEXT("hero.hurt_light") : TEXT("hero.hurt"));
+}
+
+const TCHAR* FBSAudioRules::RarityCue(int32 Rank)
+{
+	return Rank >= 4 ? TEXT("ui.rarity_4") : (Rank == 3 ? TEXT("ui.rarity_3") : (Rank >= 1 ? TEXT("ui.rarity_2") : TEXT("ui.rarity_1")));
+}
+
+FString FBSAudioRules::BossTelegraphEvent(const FBSAudioConfig& Cfg, const FString& BossId, const FString& Attack)
+{
+	if (!Attack.IsEmpty() && Cfg.HasEvent(FString(TEXT("bos_")) + BossId + TEXT("_windup_") + Attack))
+	{
+		const FString Short = FString(TEXT("telegraph_court_")) + BossId;
+		if (Cfg.HasEvent(Short)) { return Short; }
+	}
 	return Declared(Cfg, Cfg.BossTelegraphs, BossId, TEXT("telegraph"));
 }
 
@@ -172,12 +216,12 @@ void FBSAudioRules::ImpactLayers(const FBSAudioConfig& Cfg, EBSImpactTarget Targ
 	bool bFromHero, int32 FinalDamage, TArray<FString>& Out)
 {
 	Out.Reset();
-	if (Target == EBSImpactTarget::Hero || bSoft || !bFromHero || FinalDamage <= 0)
+	if (bSoft || !bFromHero || FinalDamage <= 0)
 	{
 		return;
 	}
 	const TArray<FString>* List = Target == EBSImpactTarget::Boss ? Cfg.BossImpacts.Find(TargetId)
-		: Cfg.EnemyImpacts.Find(TargetId);
+		: (Target == EBSImpactTarget::Hero ? Cfg.HeroImpacts.Find(TargetId) : Cfg.EnemyImpacts.Find(TargetId));
 	if (List != nullptr)
 	{
 		for (const FString& Layer : *List)
@@ -313,7 +357,7 @@ namespace
 			break;
 		case EBSCueRule::Telegraph:
 		case EBSCueRule::TelegraphOnly:
-			AddDeclared(Cfg, Ctx.bBoss ? FBSAudioRules::BossTelegraphEvent(Cfg, Ctx.Who) : FBSAudioRules::TelegraphEvent(Cfg, Ctx.Who), Out);
+			AddDeclared(Cfg, Ctx.bBoss ? FBSAudioRules::BossTelegraphEvent(Cfg, Ctx.Who, Ctx.Attack) : FBSAudioRules::TelegraphEvent(Cfg, Ctx.Who), Out);
 			if (Term.Rule == EBSCueRule::Telegraph)
 			{
 				AddDeclared(Cfg, Ctx.bBoss ? FBSAudioRules::BossVocalEvent(Cfg, Ctx.Who) : FBSAudioRules::VocalEvent(Cfg, Ctx.Who), Out);
@@ -330,6 +374,15 @@ namespace
 			break;
 		case EBSCueRule::ReadDodge:
 			AddDeclared(Cfg, Ctx.ReadDodgeSound, Out);
+			break;
+		case EBSCueRule::Voice:
+			if (Cfg.HeroVoices.bOn) { AddDeclared(Cfg, FString(TEXT("voix_")) + Ctx.Who + TEXT("_") + Term.Arg, Out); }
+			break;
+		case EBSCueRule::Who:
+			AddDeclared(Cfg, Term.Arg + TEXT("_") + Ctx.Who, Out);
+			break;
+		case EBSCueRule::Strike:
+			AddDeclared(Cfg, FBSAudioRules::StrikeEvent(Cfg, Ctx.Who), Out);
 			break;
 		default:
 			AddDeclared(Cfg, Term.Arg, Out);

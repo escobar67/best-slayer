@@ -294,7 +294,7 @@ bool FBSEnemyAnimator::Tick(const FBSEnemyAnimInput& In, FBSClipCommand& Out)
 	}
 	if (WantAnim == EBSEnemyAnim::Move)
 	{
-		const float Rate = FMath::Clamp(In.GroundSpeedMS / FMath::Max(In.MoveSpeedMS, 0.1f), Config.MoveRateMin, Config.MoveRateMax);
+		const float Rate = FMath::Clamp(In.GroundSpeedMS / FMath::Max(In.MoveSpeedMS, 0.1f), Config.MoveRateMin, FMath::Max(Config.MoveRateMax, In.MoveRateRun));
 		Out = Make(EBSEnemyAnim::Move, Rate, false);
 		return true;
 	}

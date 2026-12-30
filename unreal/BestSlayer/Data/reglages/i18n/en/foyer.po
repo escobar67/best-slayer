@@ -1,0 +1,863 @@
+# Textes anglais propres à Unreal : Foyer, Parvis et paroles de la Veilleuse. Le français est la clé. Mode d'emploi : ../README.md
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "%d poinçon"
+msgstr "%d stamp"
+
+msgid "%d poinçons"
+msgstr "%d stamps"
+
+msgid "Payé. Il s'ouvre à la fin de ta prochaine partie."
+msgstr "Paid. It opens at the end of your next run."
+
+msgid "Carte"
+msgstr "Card"
+
+msgid "Mutateur"
+msgstr "Mutator"
+
+msgid "Lueur"
+msgstr "Glow"
+
+msgid "Voile de la Porte"
+msgstr "Gate Veil"
+
+msgid "Titre"
+msgstr "Title"
+
+msgid "Page"
+msgstr "Page"
+
+msgid "Elle sort maintenant dans tes choix de cartes."
+msgstr "It now shows up in your card offers."
+
+msgid "Il peut maintenant tomber sur une partie."
+msgstr "It can now show up in your runs."
+
+msgid "Elle t'attend à la Porte."
+msgstr "It's waiting for you at the Gate."
+
+msgid "Elle suit ton arme en partie. Elle ne change rien à tes coups."
+msgstr "It follows your weapon during runs. Purely cosmetic."
+
+msgid "Il teinte la Porte de l'Arène."
+msgstr "It tints the Arena Gate."
+
+msgid "Il se porte au tableau des Records."
+msgstr "Equip it at the Records board."
+
+msgid "Une braise d'avant a pris"
+msgstr "An old ember has caught"
+
+msgid "Trop court pour une braise"
+msgstr "Run too short for an ember"
+
+msgid "%d braise"
+msgstr "%d ember"
+
+msgid "%d braises"
+msgstr "%d embers"
+
+msgid "Graine déjà jouée : moitié moins."
+msgstr "Seed already played: half the embers."
+
+msgid "%s et %d autres"
+msgstr "%s and %d more"
+
+msgid "%s et %d autre"
+msgstr "%s and %d more"
+
+msgid "Toute la forge est rallumée."
+msgstr "The whole forge is alight."
+
+msgid "À la prochaine partie : %s"
+msgstr "Next run: %s"
+
+msgid "Bientôt : %s"
+msgstr "Soon: %s"
+
+msgid "Rien n'a pris"
+msgstr "Nothing caught"
+
+msgid "La prochaine fois, tiens %d vague."
+msgstr "Next time, survive %d wave."
+
+msgid "La prochaine fois, tiens %d vagues."
+msgstr "Next time, survive %d waves."
+
+msgid "Une nuit entière, veillée"
+msgstr "A whole night, kept"
+
+msgid "%d bougies de plus"
+msgstr "%d more candles"
+
+msgid "Une bougie de plus"
+msgstr "One more candle"
+
+msgid "La cire fond"
+msgstr "The wax is melting"
+
+msgid "Elle porte le nom de cette partie, à la Couronne."
+msgstr "It bears the name of this run, on the Crown."
+
+msgid "Encore un peu, et la Couronne gagne une bougie."
+msgstr "A little further, and the Crown gains a candle."
+
+msgid "%s, encore %d braise"
+msgstr "%s, %d ember to go"
+
+msgid "%s, encore %d braises"
+msgstr "%s, %d embers to go"
+
+msgid "payé"
+msgstr "paid"
+
+msgid "Bougie %d"
+msgstr "Candle %d"
+
+msgid "Mèche froide"
+msgstr "Cold wick"
+
+msgid "Encore %d braise. Elle gardera ton héros, ta vague et ce qui t'a eu."
+msgstr "%d ember to go. It will keep your hero, your wave and what got you."
+
+msgid "Encore %d braises. Elle gardera ton héros, ta vague et ce qui t'a eu."
+msgstr "%d embers to go. It will keep your hero, your wave and what got you."
+
+msgid "Les autres d'abord."
+msgstr "Light the others first."
+
+msgid "Vingt-quatre bougies, une par heure de nuit. Elles ne donnent rien. Elles éclairent."
+msgstr "Twenty-four candles, one for each hour of the night. They give no bonus. They give light."
+
+msgid "Ce qui met fin à ta partie chauffe un ouvrage. Plus tu vas loin, plus il y a de braises. Quitter n'en laisse aucune."
+msgstr "Whatever ends your run heats one of the works. The further you get, the more embers you earn. Quitting earns none."
+
+msgid "Prochain palier"
+msgstr "Next tier"
+
+msgid "Attisé : les braises du chemin, des boss et des records viennent ici."
+msgstr "Stoked: embers from progress, bosses and records come here."
+
+msgid "Le plus près d'ouvrir : les braises du chemin, des boss et des records y vont d'elles-mêmes."
+msgstr "Closest to its next tier: embers from progress, bosses and records go here on their own."
+
+msgid "Attise-le : les braises du chemin, des boss et des records viendront ici."
+msgstr "Stoke it: embers from progress, bosses and records will come here."
+
+msgid "Laisser faire"
+msgstr "Let it be"
+
+msgid "Attiser"
+msgstr "Stoke"
+
+msgid "Il ne lui manque plus rien. Il se débrouille."
+msgstr "It has everything it needs. It can take care of itself."
+
+msgid "À la Porte"
+msgstr "To the Gate"
+
+msgid "Le Banc d'épreuve"
+msgstr "The Proving Bench"
+
+msgid "À la Porte, choisis ce qui te rendra la partie plus dure. Gagne quand même, et la forge te frappe un poinçon ou deux par épreuve."
+msgstr "At the Gate, choose what makes your run harder. Win anyway, and the forge awards you a stamp or two per trial."
+
+msgid "Il s'ouvre avec ta première victoire."
+msgstr "It opens with your first victory."
+
+msgid "Le plus de poinçons en une partie : %d sur 12."
+msgstr "Most stamps in one run: %d of 12."
+
+msgid "Aucun poinçon pour l'instant."
+msgstr "No stamps yet."
+
+msgid "Socle vide"
+msgstr "Empty plinth"
+
+msgid "Fais-le tomber et sa pièce viendra se poser au Parvis."
+msgstr "Bring it down and its piece will take its place on the Forecourt."
+
+msgid "Encore froid"
+msgstr "Still cold"
+
+msgid "Retirer"
+msgstr "Remove"
+
+msgid "Porter"
+msgstr "Equip"
+
+msgid "Gagne une partie avec %d poinçon en jeu, ou plus."
+msgstr "Win a run with at least %d stamp in play."
+
+msgid "Gagne une partie avec %d poinçons en jeu, ou plus."
+msgstr "Win a run with at least %d stamps in play."
+
+msgid "En partie complète seulement."
+msgstr "Full runs only."
+
+msgid "Il manque %d braise."
+msgstr "%d more ember needed."
+
+msgid "Il manque %d braises."
+msgstr "%d more embers needed."
+
+msgid "Attiser l'ouvrage"
+msgstr "Stoke this work"
+
+msgid "%d paliers à rallumer avant lui."
+msgstr "%d tiers to relight before this one."
+
+msgid "Un palier à rallumer avant lui."
+msgstr "One tier to relight before this one."
+
+msgid "Pièce de boss"
+msgstr "Boss trophy"
+
+msgid "Voile"
+msgstr "Veil"
+
+msgid "%d bougie sur %d"
+msgstr "%d candle of %d"
+
+msgid "%d bougies sur %d"
+msgstr "%d candles of %d"
+
+msgid "%d nuit veillée"
+msgstr "%d night kept"
+
+msgid "%d nuits veillées"
+msgstr "%d nights kept"
+
+msgid "Le Foyer"
+msgstr "The Hearth"
+
+msgid "paliers rallumés"
+msgstr "tiers relit"
+
+msgid "Banc"
+msgstr "Bench"
+
+msgid "fermé"
+msgstr "closed"
+
+msgid "couve encore."
+msgstr "is still smoldering."
+
+msgid "%d sur %d. Il ne s'éteindra plus."
+msgstr "%d of %d. It won't go out again."
+
+msgid "%d sur %d. %s"
+msgstr "%d of %d. %s"
+
+msgid "Socle vide · %s n'a encore rien laissé ici."
+msgstr "Empty plinth · %s has left nothing here yet."
+
+msgid "Le Râtelier"
+msgstr "The Rack"
+
+msgid "Chauffe quand un corps à corps te tue."
+msgstr "Heats up when melee kills you."
+
+msgid "La Cour, de jour"
+msgstr "The Court, by day"
+
+msgid "L'inventaire du râtelier"
+msgstr "The rack's inventory"
+
+msgid "Limaille"
+msgstr "Filings"
+
+msgid "Mangeur de limaille"
+msgstr "Filings Eater"
+
+msgid "Voile de rouille"
+msgstr "Rust Veil"
+
+msgid "Le dernier pointage"
+msgstr "The last clock-in"
+
+msgid "Trait"
+msgstr "Bolt"
+
+msgid "La Cible"
+msgstr "The Target"
+
+msgid "Chauffe quand un tir ou un crachat te tue."
+msgstr "Heats up when a shot or a spit kills you."
+
+msgid "Consigne de tir"
+msgstr "Firing orders"
+
+msgid "Vert-de-gris"
+msgstr "Verdigris"
+
+msgid "Cible mouvante"
+msgstr "Moving Target"
+
+msgid "Phosphore"
+msgstr "Phosphorus"
+
+msgid "La citerne n° 3"
+msgstr "Tank no. 3"
+
+msgid "Passoire distinguée"
+msgstr "Distinguished Colander"
+
+msgid "Cendre"
+msgstr "Ash"
+
+msgid "Le Fourneau"
+msgstr "The Furnace"
+
+msgid "Chauffe quand une explosion ou la fonte te tue."
+msgstr "Heats up when an explosion or molten iron kills you."
+
+msgid "Braise couvée"
+msgstr "Banked ember"
+
+msgid "Note sur les pétards"
+msgstr "A note on Firecrackers"
+
+msgid "Mal éteint"
+msgstr "Not Quite Out"
+
+msgid "Le registre des lampes"
+msgstr "The lamp register"
+
+msgid "Suie"
+msgstr "Soot"
+
+msgid "Voile éteint"
+msgstr "Snuffed Veil"
+
+msgid "Bon de reprise"
+msgstr "Trade-in slip"
+
+msgid "La Bobine"
+msgstr "The Coil"
+
+msgid "Chauffe quand une onde de choc ou une décharge te tue."
+msgstr "Heats up when a shockwave or a discharge kills you."
+
+msgid "Le Radôme"
+msgstr "The Radome"
+
+msgid "Bulletin du Radôme"
+msgstr "Radome bulletin"
+
+msgid "Arc à nu"
+msgstr "Bare arc"
+
+msgid "Paratonnerre"
+msgstr "Lightning Rod"
+
+msgid "Tungstène"
+msgstr "Tungsten"
+
+msgid "Voile d'orage"
+msgstr "Storm Veil"
+
+msgid "Le compteur"
+msgstr "The meter"
+
+msgid "Court-circuit"
+msgstr "Short Circuit"
+
+msgid "Le Miroir noir"
+msgstr "The Black Mirror"
+
+msgid "Chauffe quand la Faille ou l'Astrarique te tue."
+msgstr "Heats up when the Rift or the Astrarique kills you."
+
+msgid "Encre"
+msgstr "Ink"
+
+msgid "Derrière le Miroir"
+msgstr "Behind the Mirror"
+
+msgid "Voile renversé"
+msgstr "Inverted Veil"
+
+msgid "En retard d'un monde"
+msgstr "One World Late"
+
+msgid "L'horloge sans heure"
+msgstr "The clock with no hour"
+
+msgid "La Couronne"
+msgstr "The Crown"
+
+msgid "Chauffe quand tu gagnes. Rien d'autre ne marche."
+msgstr "Heats up when you win. Nothing else works."
+
+msgid "Dorure"
+msgstr "Gilding"
+
+msgid "Encore debout"
+msgstr "Still Standing"
+
+msgid "Pourquoi une couronne"
+msgstr "Why a crown"
+
+msgid "Voile doré"
+msgstr "Gilded Veil"
+
+msgid "Ce que garde la Veilleuse"
+msgstr "What the Night Light keeps"
+
+msgid "Allumeur en titre"
+msgstr "Official Lamplighter"
+
+msgid "un Faucheur"
+msgstr "a Reaper"
+
+msgid "un Tireur"
+msgstr "a Shooter"
+
+msgid "un Tank"
+msgstr "a Tank"
+
+msgid "un Pétard"
+msgstr "a Firecracker"
+
+msgid "un Fissureur"
+msgstr "a Fissurer"
+
+msgid "un Soigneur"
+msgstr "a Healer"
+
+msgid "un Volant"
+msgstr "a Flyer"
+
+msgid "un Arpenteur"
+msgstr "a Surveyor"
+
+msgid "un Bourdon"
+msgstr "a Tollbell"
+
+msgid "un Glaneur"
+msgstr "a Gleaner"
+
+msgid "le Contremaître"
+msgstr "the Foreman"
+
+msgid "la Mère-Crachat"
+msgstr "the Spitmother"
+
+msgid "le Grand Recycleur"
+msgstr "the Great Recycler"
+
+msgid "l'Astrarique"
+msgstr "the Astrarique"
+
+msgid "le décor"
+msgstr "the scenery"
+
+msgid "Trente-deux crochets, trente et une lames. La dernière ligne du registre dit « prêtée ». L'emprunteur a signé d'une croix et promis de la rapporter avant la nuit. C'était le soir où la lumière est partie, alors on peut dire qu'il est en avance."
+msgstr "Thirty-two hooks, thirty-one blades. The last line of the register says “on loan”. The borrower signed with a cross and swore to bring it back before nightfall. That was the evening the light went out, so you could say he's early."
+
+msgid "Quand la Cour s'est éteinte, tout le monde est rentré. Lui a continué de sonner la reprise, chaque matin, devant un portail vide. Les machines ont fini par venir. Il les a embauchées."
+msgstr "When the Court went dark, everyone went home. He kept ringing the start of the shift, every morning, at an empty gate. In the end the machines came. He hired them."
+
+msgid "« Viser le mouvement. Ce qui ne bouge plus est du mobilier. » La consigne date de la garde de la Cour. Les Tireurs l'ont gardée mot pour mot, ils n'ont jamais eu la fin de la page, où l'on expliquait qui épargner."
+msgstr "“Aim for movement. Whatever has stopped moving is furniture.” The order dates back to the Court guard. The Shooters kept it word for word. They never got the rest of the page, the part about who to spare."
+
+msgid "On y versait ce que la forge ne voulait plus : huiles, bains d'acide, sorts ratés. Quelqu'un a vu une bulle remonter et a noté « à surveiller ». La note est encore collée sur la vanne. La vanne n'est plus sur la citerne."
+msgstr "They poured in whatever the forge no longer wanted: oils, acid baths, failed spells. Someone saw a bubble rise and wrote “keep an eye on it”. The note is still stuck to the valve. The valve is no longer on the tank."
+
+msgid "Un Pétard n'est pas en colère. C'est une lampe qu'on a oublié d'éteindre, et qui cherche quelqu'un à éclairer. La méthode laisse à désirer."
+msgstr "A Firecracker isn't angry. It's a lamp someone forgot to put out, looking for somebody to light up. The method leaves something to be desired."
+
+msgid "Reçu : une grue, deux wagons, la moitié d'une église. Rendu : néant. Le Grand Recycleur ne vole rien, il remplit un bon à chaque fois. Le tien est déjà prêt, il manque la date."
+msgstr "Received: one crane, two railcars, half a church. Returned: nothing. The Great Recycler steals nothing, he fills in a slip every time. Yours is ready, only the date is missing."
+
+msgid "Ciel : crépuscule. Demain : crépuscule. L'antenne écoute toujours, au cas où le soleil voudrait s'excuser."
+msgstr "Sky: dusk. Tomorrow: dusk. The antenna is still listening, in case the sun wants to apologize."
+
+msgid "Sous la Bobine, un compteur tourne encore. Il ne mesure pas ce que la forge dépense, il mesure ce qu'elle doit. Personne n'est venu relever le chiffre, et le chiffre a pris toute la largeur du cadran."
+msgstr "Under the Coil, a meter is still running. It doesn't measure what the forge spends, it measures what it owes. No one ever came to read the figure, and the figure has filled the whole dial."
+
+msgid "Les Failles ne s'ouvrent pas, elles se souviennent. Chacune montre un endroit où il faisait encore jour. Ce qui en sort a seulement pris la mauvaise porte, et t'en veut de tenir la bonne."
+msgstr "Rifts don't open, they remember. Each one shows a place where it was still daytime. Whatever comes out only took the wrong door, and resents you for holding the right one."
+
+msgid "On l'avait montée pour savoir quand la lumière reviendrait. Elle a répondu. La réponse n'a pas plu, on a retiré les aiguilles. Depuis, elle donne l'heure à coups d'anneau."
+msgstr "It was built to tell when the light would return. It answered. No one liked the answer, so they took off its hands. Since then it gives the time in swings of its rings."
+
+msgid "Il n'y a jamais eu de roi ici. Le premier allumeur a tordu une couronne de feu pour y suspendre des bougies : vingt-quatre, une par heure d'obscurité. La plaisanterie a tenu plus longtemps que lui."
+msgstr "There was never a king here. The first lamplighter bent a crown of fire to hang candles on: twenty-four, one for each hour of darkness. The joke outlived him."
+
+msgid "Elle n'a pas été allumée, elle a été oubliée. Tout le reste s'est éteint d'un coup, et cette flamme-là, au fond du foyer, était trop petite pour qu'on y pense. Elle le prend plutôt bien."
+msgstr "It wasn't lit, it was forgotten. Everything else went out at once, and that one flame, at the back of the hearth, was too small for anyone to think of. It's taking it rather well."
+
+msgid "Le banc d'épreuve"
+msgstr "The proving bench"
+
+msgid "Avant de laisser partir une lame, la forge lui infligeait pire que la guerre. Celles qui tenaient recevaient un poinçon, frappé à froid près de la garde. Les autres devenaient des charnières. Toi, tu n'es pas à vendre, mais le marteau est resté sur l'établi."
+msgstr "Before letting a blade go, the forge put it through worse than war. The ones that held got a stamp, struck cold near the guard. The others became hinges. You're not for sale, but the hammer is still on the workbench."
+
+msgid "Une ligne par lampe, une colonne par soir : allumée, allumée, allumée. La dernière page est pareille, sauf que la main a changé au milieu d'un mot. Celui qui a fini la ligne n'a pas écrit « éteinte ». Il a écrit « à revoir »."
+msgstr "One line per lamp, one column per evening: lit, lit, lit. The last page is the same, except the handwriting changes halfway through a word. Whoever finished the line didn't write “out”. They wrote “check again”."
+
+msgid "Poinçonné"
+msgstr "Stamped"
+
+msgid "Acier blanc"
+msgstr "White steel"
+
+msgid "Sans les gants"
+msgstr "No Gloves"
+
+msgid "Voile d'acier"
+msgstr "Steel Veil"
+
+msgid "Double foyer"
+msgstr "Double hearth"
+
+msgid "Hors tolérance"
+msgstr "Out of Tolerance"
+
+msgid "Douze poinçons"
+msgstr "Twelve Stamps"
+
+msgid "Une vanne tordue"
+msgstr "A twisted valve"
+
+msgid "Elle gouttait encore quand tu l'as posée. Le bac dessous n'est pas décoratif."
+msgstr "It was still dripping when you set it down. The pan underneath isn't decorative."
+
+msgid "Une dent de broyeur"
+msgstr "A crusher tooth"
+
+msgid "Il lui en restait quarante. Celle-ci a gardé un morceau de ta botte."
+msgstr "He had forty left. This one kept a piece of your boot."
+
+msgid "La cloche de reprise"
+msgstr "The shift bell"
+
+msgid "Elle ne sonne plus. Certains matins, la Porte vibre quand même à l'heure pile."
+msgstr "It no longer rings. Some mornings the Gate still trembles, right on the hour."
+
+msgid "Un anneau de cadran"
+msgstr "A dial ring"
+
+msgid "Il tourne toujours, sans rien autour. Personne n'a trouvé quelle heure il donne."
+msgstr "It keeps turning, with nothing around it. No one has worked out what time it tells."
+
+msgid "Tiens. Quelqu'un. Prends la Porte, au bout de l'allée, et reviens me dire ce qui t'a tué."
+msgstr "Well now. Somebody. Take the Gate, at the end of the walk, and come back to tell me what killed you."
+
+msgid "Première braise. Ce qui t'a tué chauffe la forge, c'est une vieille règle, je ne l'ai pas écrite."
+msgstr "First ember. Whatever killed you heats the forge. It's an old rule, I didn't write it."
+
+msgid "Cinq parties. Je commence à mettre un visage sur tes erreurs."
+msgstr "Five runs. I'm starting to put a face to your mistakes."
+
+msgid "Dix parties. Tu as ta place au chaud, et ton nom presque droit sur la stèle."
+msgstr "Ten runs. You have a warm spot here, and your name almost straight on the stele."
+
+msgid "Vingt-cinq. À ce rythme, le seul meuble qui s'use ici, c'est la Porte."
+msgstr "Twenty-five. At this rate, the only thing wearing out around here is the Gate."
+
+msgid "Cinquante parties. J'ai connu des bougies moins têtues."
+msgstr "Fifty runs. I've known less stubborn candles."
+
+msgid "Cent. Je n'ai rien prévu pour cent. Personne ne m'avait prévenue."
+msgstr "A hundred. I have nothing planned for a hundred. No one warned me."
+
+msgid "Tu as gagné. La Couronne prend feu pour de bon, et le Banc d'épreuve t'attend, au choix de l'arène."
+msgstr "You won. The Crown is burning for real, and the Proving Bench is waiting for you where you pick your arena."
+
+msgid "Gagné, et sur le Banc d'épreuve. J'entends encore le marteau du poinçon."
+msgstr "A win, and on the Proving Bench. I can still hear the stamping hammer."
+
+msgid "Tu t'es rendu la tâche pénible exprès, et ça a marché. Je ne sais pas si je dois féliciter ou m'inquiéter."
+msgstr "You made it miserable on purpose, and it worked. I don't know whether to applaud or worry."
+
+msgid "De l'or dans la vasque. Regarde-le bien, il est à toi."
+msgstr "Gold in the bowl. Take a good look, it's yours."
+
+msgid "Tu reviens debout. Ça change le bruit des pas."
+msgstr "You came back on your feet. The footsteps sound different."
+
+msgid "Victoire. J'ai gardé le silence une minute, puis j'ai trouvé ça long."
+msgstr "Victory. I kept a minute of silence, then it felt long."
+
+msgid "Encore gagné ? La Couronne va croire que c'est normal."
+msgstr "Won again? The Crown is going to think that's normal."
+
+msgid "Rien ne t'a tué. Je note, faute de mieux : or."
+msgstr "Nothing killed you. For want of better, I'll write down: gold."
+
+msgid "Bien joué. Les autres vasques sont un peu jalouses."
+msgstr "Well done. The other bowls are a little jealous."
+
+msgid "Tu as gagné et tu reviens quand même. C'est ça que j'aime bien."
+msgstr "You won and you came back anyway. That's what I like."
+
+msgid "Une pièce de plus sur l'allée : {boss}. Elle est encore tiède."
+msgstr "One more piece along the walk: {boss}. It's still warm."
+
+msgid "{boss}, tombé pour la première fois. Son socle est prêt, entre deux vasques."
+msgstr "{boss}, down for the first time. The plinth is ready, between two bowls."
+
+msgid "Un ouvrage entier rallumé. On y voit presque trop, tu vas remarquer la poussière."
+msgstr "A whole work relit. It's almost too bright, you'll start noticing the dust."
+
+msgid "Encore {tueur}. À ce stade, c'est une relation."
+msgstr "{tueur} again. At this point, it's a relationship."
+
+msgid "{Tueur}, deux fois de suite. Tu devrais au moins lui demander son nom."
+msgstr "{Tueur}, twice in a row. You could at least ask for a name."
+
+msgid "{Tueur}, toujours. La vasque est encore chaude de la dernière fois."
+msgstr "{Tueur}, as usual. The bowl is still warm from last time."
+
+msgid "Un Faucheur. Ils lèvent le bras avant de frapper, c'est leur seule politesse."
+msgstr "A Reaper. They raise an arm before they strike, it's their only courtesy."
+
+msgid "Fauché. Le mot est un peu facile, mais regarde-toi."
+msgstr "Reaped. Cheap joke, but look at you."
+
+msgid "Un Faucheur t'a eu de près. De loin, ils sont beaucoup moins convaincants."
+msgstr "A Reaper got you up close. From afar, they're far less convincing."
+
+msgid "Les Faucheurs viennent à deux : celui que tu regardes, et l'autre."
+msgstr "Reapers come in pairs: the one you're watching, and the other one."
+
+msgid "Un Tireur. La ligne au sol, c'était pour toi."
+msgstr "A Shooter. The line on the ground was meant for you."
+
+msgid "Touché de loin. Les colonnes de la Cour servent aussi à ça."
+msgstr "Hit from afar. The Court's columns are good for that too."
+
+msgid "Un Tireur t'a trouvé. Tu étais immobile, ou tu en avais l'air."
+msgstr "A Shooter found you. You were standing still, or you looked like it."
+
+msgid "Un Tank. Il annonce, il frappe, il attend les réclamations."
+msgstr "A Tank. It announces, it strikes, it waits for complaints."
+
+msgid "L'onde du Tank est passée. Toi, tu n'as pas sauté."
+msgstr "The Tank's shockwave went by. You didn't jump."
+
+msgid "Écrasé par un Tank. Techniquement, tu l'as arrêté."
+msgstr "Crushed by a Tank. Technically, you stopped it."
+
+msgid "Un Pétard. Il était content de te voir."
+msgstr "A Firecracker. It was happy to see you."
+
+msgid "Tu as vu la mèche ? Moi aussi, d'ici."
+msgstr "Did you see the fuse? So did I, from here."
+
+msgid "Les Pétards meurent très bien loin de toi. Essaie, une fois."
+msgstr "Firecrackers die just fine far away from you. Try it, just once."
+
+msgid "Un Fissureur a ouvert le sol sous toi. Le sol n'avait rien demandé."
+msgstr "A Fissurer opened the ground under you. The ground hadn't asked for anything."
+
+msgid "Fissuré. Regarde où tu poses les pieds, lui le fait."
+msgstr "Fissured. Watch where you step. It certainly does."
+
+msgid "Un Volant. Lève la tête, on oublie toujours qu'il y a un haut."
+msgstr "A Flyer. Look up, everyone forgets there's an up."
+
+msgid "Tué par quelque chose qui vole. Il y a pire, mais c'est vexant."
+msgstr "Killed by something that flies. There are worse ways to go, but it stings."
+
+msgid "Un Soigneur t'a tué. Je vais faire comme si je n'avais rien vu."
+msgstr "A Healer killed you. I'll pretend I saw nothing."
+
+msgid "Un Arpenteur a mesuré ton esquive. Tu l'as refaite pile au même endroit."
+msgstr "A Surveyor measured your dodge. Then you dodged to the exact same spot."
+
+msgid "Il note où tu passes. Passe donc à travers les autres, ça les occupera."
+msgstr "He notes where you go. So go through the others, it'll keep them busy."
+
+msgid "Cinq coups d'affilée sur un Bourdon. On t'a entendu d'ici."
+msgstr "Five hits in a row on a Tollbell. We heard you from here."
+
+msgid "Laisse-le se taire. Oui, toi aussi."
+msgstr "Let it go quiet. Yes, you too."
+
+msgid "Le Glaneur t'a jeté tes propres morts à la tête. Commence par lui."
+msgstr "The Gleaner threw your own dead at your head. Start with him."
+
+msgid "Sa hotte est dans son dos. Le tien aussi, remarque."
+msgstr "His basket is on his back. So is yours, come to think of it."
+
+msgid "Le Contremaître. Il t'a compté absent."
+msgstr "The Foreman. He marked you absent."
+
+msgid "Le Contremaître t'a raccroché. Son croc part toujours tout droit, toi aussi."
+msgstr "The Foreman hooked you again. His hook always flies straight, and so do you."
+
+msgid "Renvoyé par le Contremaître. Sans préavis, comme les autres."
+msgstr "Fired by the Foreman. No notice, like all the others."
+
+msgid "La Mère-Crachat. Essuie-toi avant d'approcher des bougies."
+msgstr "The Spitmother. Wipe yourself off before you get near the candles."
+
+msgid "La Mère-Crachat saute là où tu vas être. Va ailleurs."
+msgstr "The Spitmother jumps where you're about to be. Be somewhere else."
+
+msgid "Le Grand Recycleur t'a trié. Matériaux divers, il paraît."
+msgstr "The Great Recycler sorted you. Mixed materials, apparently."
+
+msgid "Le Grand Recycleur a rempli ton bon de reprise. Sans la date, je l'ai déchiré."
+msgstr "The Great Recycler filled in your trade-in slip. No date on it, so I tore it up."
+
+msgid "L'Astrarique savait à quelle seconde tu tomberais. Agace-la, change de seconde."
+msgstr "The Astrarique knew the very second you'd fall. Annoy it, change seconds."
+
+msgid "Les anneaux de l'Astrarique tournent toujours dans un sens. Puis dans l'autre, oui."
+msgstr "The Astrarique's rings always turn one way. Then the other, yes."
+
+msgid "Tué par le décor. Il ne faut pas lui en vouloir, il était là avant."
+msgstr "Killed by the scenery. Don't hold a grudge, it was here first."
+
+msgid "Personne ne t'a tué, techniquement. C'est encore plus gênant."
+msgstr "Nobody killed you, technically. That's even more embarrassing."
+
+msgid "C'était court. Garde ton manteau, tu repars."
+msgstr "That was short. Keep your coat on, you're going back."
+
+msgid "À peine le temps de tiédir. Recommence, je n'ai encore rien vu."
+msgstr "Barely time to get warm. Do it again, I haven't seen anything yet."
+
+msgid "Vague {vague}. On dira que tu repérais les lieux."
+msgstr "Wave {vague}. Let's say you were scouting."
+
+msgid "Vague {vague}, jamais tu n'étais allé si loin. J'ai rallongé une mèche pour l'occasion."
+msgstr "Wave {vague}. You've never made it that far. I lengthened a wick for the occasion."
+
+msgid "Un record. La stèle va le savoir, elle sait tout avant moi."
+msgstr "A record. The stele will know, it knows everything before I do."
+
+msgid "Vague {vague}. Ton toi d'hier est un peu vexé."
+msgstr "Wave {vague}. Yesterday's you is a little offended."
+
+msgid "Vague {vague}. On sentait presque l'or d'ici."
+msgstr "Wave {vague}. You could almost smell the gold from here."
+
+msgid "Tout près. Le boss a eu le temps de s'inquiéter, je crois."
+msgstr "So close. I think the boss had time to worry."
+
+msgid "Tu es tombé tard. Ça brûle plus longtemps."
+msgstr "You fell late. That burns longer."
+
+msgid "Tu en as fait tomber un gros avant de partir. La forge a senti passer la braise."
+msgstr "You brought down a big one before you went. The forge felt the ember come through."
+
+msgid "{boss} est au tapis, toi aussi. Appelons ça une discussion."
+msgstr "{boss} is on the ground, and so are you. Let's call it a discussion."
+
+msgid "Trois défaites de rang. La forge, elle, n'a jamais eu aussi chaud."
+msgstr "Three losses in a row. The forge, for its part, has never been this warm."
+
+msgid "Ça ne sourit pas en ce moment. Va frapper le mannequin, il ne rend pas les coups."
+msgstr "Luck isn't smiling right now. Go hit the dummy, it doesn't hit back."
+
+msgid "Mauvaise série. Change d'arme, ou de héros, ou de défaut."
+msgstr "Bad streak. Change your weapon, or your hero, or your flaw."
+
+msgid "Tu es sorti avant la fin. La forge n'a rien reçu, elle ne sait pas chauffer avec une moitié."
+msgstr "You left before the end. The forge got nothing, it can't heat with half a run."
+
+msgid "Parti sans finir. Je n'ai rien dit. Enfin, si, un peu."
+msgstr "Left without finishing. I said nothing. Well, yes, a little."
+
+msgid "Pas de braise pour un départ. Même une mauvaise fin fait l'affaire, tu sais."
+msgstr "No ember for walking out. Even a bad ending will do, you know."
+
+msgid "Quelque chose vient de se rallumer. Va voir le Foyer, c'est écrit dessus."
+msgstr "Something just lit up again. Go and see the Hearth, it's written on it."
+
+msgid "Une pièce de plus en service. Le Foyer te dira laquelle."
+msgstr "One more piece back in service. The Hearth will tell you which."
+
+msgid "La forge a pris ta braise. Elle ne dit jamais merci, alors je le fais."
+msgstr "The forge took your ember. It never says thank you, so I will."
+
+msgid "Tu peux t'asseoir. Il n'y a pas de siège, mais tu peux."
+msgstr "You can sit down. There's no seat, but you can."
+
+msgid "On respire mieux depuis que tu perds régulièrement."
+msgstr "It's easier to breathe now that you lose regularly."
+
+msgid "J'ai compté les bougies pendant ton absence. Il en manque, il en manque toujours."
+msgstr "I counted the candles while you were gone. Some are missing, some always are."
+
+msgid "Le Râtelier a grincé tout à l'heure. Je crois que c'était de l'impatience."
+msgstr "The Rack creaked a while ago. I think it was impatience."
+
+msgid "Quand tout sera rallumé, il faudra trouver autre chose à faire. On verra."
+msgstr "When everything's lit again, we'll need something else to do. We'll see."
+
+msgid "Si tu hésites entre deux cartes, prends celle que tu ne comprends pas encore."
+msgstr "If you're torn between two cards, take the one you don't understand yet."
+
+msgid "Tu peux attiser un ouvrage au Foyer. Moi, je fais ce que je peux avec le vent."
+msgstr "You can stoke a work at the Hearth. As for me, I do what I can with the wind."
+
+msgid "Il fait meilleur, non ? Ne réponds pas, je suis de parti pris."
+msgstr "It's nicer now, isn't it? Don't answer, I'm biased."
+
+msgid "La Porte n'a pas bougé. Je dis ça pour quand tu seras prêt."
+msgstr "The Gate hasn't moved. I'm only saying it for when you're ready."
+
+msgid "Tu laisses des traces de suie. Personne ne balaie, ne t'arrête pas pour ça."
+msgstr "You leave soot tracks. No one sweeps here, don't let that stop you."
+
+msgid "Le mannequin a demandé de tes nouvelles. À sa façon."
+msgstr "The dummy asked after you. In its own way."
+
+msgid "Avant, ici, on faisait des charnières. Il faut bien commencer quelque part."
+msgstr "They used to make hinges here. You have to start somewhere."
+
+msgid "Chaque chute éclaire un peu. Tu es en train de devenir très lumineux."
+msgstr "Every fall sheds a little light. You're becoming very bright."
+
+msgid "Trop court, la braise n'a pas pris. Je la garde au chaud, elle comptera la prochaine fois."
+msgstr "Too short, the ember didn't catch. I'm keeping it warm, it'll count next time."
+
+msgid "La forge a senti un courant d'air, pas plus. Tiens une vague ou deux de mieux."
+msgstr "The forge felt a draft, nothing more. Hold out a wave or two longer."
+
+msgid "Pas de braise. Le bois mouillé non plus ne prend pas du premier coup."
+msgstr "No ember. Damp wood doesn't catch on the first try either."
+
+msgid "Une bougie de plus sur la Couronne. Elle porte ton nom, et le nom de ce qui t'a eu."
+msgstr "One more candle on the Crown. It bears your name, and the name of what got you."
+
+msgid "La Couronne a pris une flamme. À vingt-quatre, il se passe quelque chose. Je crois."
+msgstr "The Crown has caught a flame. At twenty-four, something happens. I think."
+
+msgid "Vingt-quatre bougies, et dehors un trait gris sur les toits. Ça n'a pas duré. Mais je l'ai vu."
+msgstr "Twenty-four candles, and outside, a gray line over the rooftops. It didn't last. But I saw it."
+
+msgid "Une nuit entière, veillée jusqu'au bout. On souffle tout et on recommence, c'est comme ça qu'on fait venir le jour."
+msgstr "A whole night, kept to the end. We blow them all out and start over, that's how you make the day come."
+
+msgid "Dernier Souffle"
+msgstr "Last Breath"
+
+msgid "La Veilleuse"
+msgstr "The Night Light"
+
+msgid "La couronne"
+msgstr "The crown"
+
+msgid "À rebours"
+msgstr "Upstream"
+
+msgid "Passoire"
+msgstr "Colander"
+
+msgid "Élan"
+msgstr "Momentum"
+
+msgid "Parafoudre"
+msgstr "Lightning rod"

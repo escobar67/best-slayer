@@ -179,6 +179,29 @@ BS_TEST(FBSWaveFlowWholeMatchTest, "BestSlayer.WavesFull.FlowWholeMatch")
 	BS_PASS;
 }
 
+BS_TEST(FBSWaveFlowNewcomersTest, "BestSlayer.WavesFull.FlowSaysWhatComes")
+{
+	FWaveSim Sim(WaveSimTables());
+	const FBSWaveTables& T = Sim.Flow.GetTables();
+	BS_TRUE("rien pendant la préparation", Sim.Flow.GetNewcomers().IsEmpty());
+	int32 Told = 0;
+	for (int32 W = 1; W < T.Mode.FinalWave; ++W)
+	{
+		BS_TRUE("vague", Sim.RunTo(EBSWaveStage::Wave));
+		BS_TRUE("rien pendant la vague", Sim.Flow.GetNewcomers().IsEmpty());
+		BS_TRUE("pause", Sim.RunTo(EBSWaveStage::Break));
+		const FString New = FString(TEXT(",")) + Sim.Flow.GetNewcomers() + FString(TEXT(","));
+		for (const FBSWaveValue& V : T.TypeUnlock)
+		{
+			const bool bOpens = !Sim.Flow.IsBossNext() && static_cast<int32>(V.Value) == Sim.Flow.GetWave() + 1;
+			BS_TRUE("exactement ceux de la vague suivante", New.Contains(FString(TEXT(",")) + V.Id + FString(TEXT(","))) == bOpens);
+			Told += bOpens ? 1 : 0;
+		}
+	}
+	BS_TRUE("plusieurs annonces dans la partie", Told >= 3);
+	BS_PASS;
+}
+
 BS_TEST(FBSWaveFlowTimingTest, "BestSlayer.WavesFull.FlowTiming")
 {
 	FWaveSim Sim(WaveSimTables());

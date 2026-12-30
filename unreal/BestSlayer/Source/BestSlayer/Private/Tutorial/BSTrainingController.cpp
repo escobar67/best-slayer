@@ -3,6 +3,7 @@
 #include "Arena/BSArenaStage.h"
 #include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
+#include "Core/BSLangue.h"
 #include "Core/BSInputBinder.h"
 #include "Core/BSSettingsSubsystem.h"
 #include "Blueprint/UserWidget.h"
@@ -53,8 +54,9 @@ ABSTrainingController::ABSTrainingController()
 	bShouldPerformFullTickWhenPaused = true;
 }
 
-bool ABSTrainingController::Attach(ABSTrainingStage* InStage)
+bool ABSTrainingController::ReadCatalog()
 {
+	CatalogLangue = BSLangue::Revision();
 	FBSMenuFiles Files;
 	TArray<FString> Errors;
 	const bool bFiles = BSMenuDataLoader::LoadFiles(Files, Errors);
@@ -63,11 +65,17 @@ bool ABSTrainingController::Attach(ABSTrainingStage* InStage)
 	{
 		UE_LOG(LogBestSlayer, Error, TEXT("Entraînement : %s"), *Error);
 	}
-	if (!bOk)
+	return bOk;
+}
+
+bool ABSTrainingController::Attach(ABSTrainingStage* InStage)
+{
+	if (!ReadCatalog())
 	{
 		return false;
 	}
 	Textures = NewObject<UBSMenuTextures>(this);
+	Textures->LoadAhead(BSMenuDraw::MatterFiles());
 	ViewWidget = CreateWidget<UBSTrainingWidget>(this, UBSTrainingWidget::StaticClass());
 	ScreenWidget = CreateWidget<UBSMenuWidget>(this, UBSMenuWidget::StaticClass());
 	if (ViewWidget == nullptr || ScreenWidget == nullptr)
@@ -238,9 +246,10 @@ void ABSTrainingController::LockHero(bool bLocked) const
 	}
 }
 
-void ABSTrainingController::OpenPause()
+void ABSTrainingController::OpenPause(const FString& Away)
 {
 	FBSMenuRun Run;
+	Run.Away = Away;
 	Run.bTraining = true;
 	Run.bHub = false;
 	if (const UBSMatchHeroRig* R = UBSMatchHeroRig::Of(GetPawn()))
@@ -293,6 +302,7 @@ void ABSTrainingController::WatchOptions()
 	// Options refermées : elles ont rendu la souris au jeu, la pause la reprend avec les nouveaux réglages
 	bOptions = false;
 	ApplySettings();
+	if (CatalogLangue != BSLangue::Revision()) { ReadCatalog(); }
 	Screen->Env.bReduceMotion = Settings.bReduceMotion;
 	Screen->Env.bPhotosensitive = Settings.bPhotosensitive;
 	ScreenWidget->SetScreen(Screen);
@@ -417,13 +427,14 @@ void ABSTrainingController::PlaySound(EBSMenuSound Sound) const
 	{
 	case EBSMenuSound::Focus: break;
 	case EBSMenuSound::Accept: Name = TEXT("ui.card_pick"); break;
-	case EBSMenuSound::Back: Name = TEXT("skill_hover"); break;
+	case EBSMenuSound::Back: Name = TEXT("ui.back"); break;
 	case EBSMenuSound::Refuse: Name = TEXT("ui.refuse"); break;   // « non » distinct de la validation (audio_cues.json)
 	case EBSMenuSound::Open: Name = TEXT("ui.offer_open"); break;
 	case EBSMenuSound::HeroFocus: Name = TEXT("hero_hover"); break;
 	case EBSMenuSound::HeroLock: Name = TEXT("hero_lock"); break;
 	case EBSMenuSound::Mode: Name = TEXT("menu_mode_pick"); break;
 	case EBSMenuSound::Victory: Name = TEXT("victory"); break;
+	case EBSMenuSound::Kindle: Name = TEXT("foyer.palier"); break;
 	}
 	UBSAudioSubsystem::Cue(this, FString(Name), FVector::ZeroVector, FString(), false, false);
 }

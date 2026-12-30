@@ -29,20 +29,28 @@ for m in "${names[@]}"; do
 done
 cat > "$out/main.cpp" <<'CPP'
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include "BSTestMacros.h"
 int main()
 {
 	int Passed = 0;
+	std::vector<BSCloud::FCase*> Drawing; // tests qui ont dessiné : rejoués en anglais (BSLangueProbe.h)
+	const char* Only = std::getenv("BS_SEUL"); // BS_SEUL=Equilibre.Distances : les seuls tests dont le nom contient ce mot
 	for (auto& C : BSCloud::Cases())
 	{
+		if (Only && !std::strstr(C.Name, Only)) { ++Passed; continue; }
 		BSCloud::Current() = C.Name;
 		const int Before = BSCloud::Failures();
+		if (BSCloud::DrewHook()) { BSCloud::DrewHook()() = false; }
 		C.Body();
+		if (BSCloud::DrewHook() && BSCloud::DrewHook()()) { Drawing.push_back(&C); }
 		if (BSCloud::Failures() == Before) { ++Passed; std::printf("ok      %s\n", C.Name); }
 		else { std::printf("ÉCHEC   %s\n", C.Name); }
 	}
+	const int Tongue = Drawing.empty() ? 0 : BSCloud::ReplayHook()(Drawing);
 	std::printf("\n%d / %zu tests verts\n", Passed, BSCloud::Cases().size());
-	return BSCloud::Failures() == 0 ? 0 : 1;
+	return BSCloud::Failures() + Tongue == 0 ? 0 : 1;
 }
 CPP
 # Un objet par fichier, compilés en parallèle (un processus par cœur)
@@ -51,13 +59,17 @@ trap 'rm -rf "$objs"' EXIT
 export BS_OBJS="$objs" BS_SHIM="$here/shim"
 compile_one() {
 	local name; name="$(echo "${1#"$BS_SRC"/}" | tr '/' '_')"
-	g++ -std=c++20 -Wall -Wextra -Wshadow -Werror -Wno-unused-parameter -DBS_CLOUD_TESTS \
+	local opt=""; [ -n "${BS_FAST:-}" ] && grep -qxF "${1#"$BS_SRC"/}" "$BS_FAST" && opt=-O2
+	g++ -std=c++20 $opt -Wall -Wextra -Wshadow -Werror -Wno-unused-parameter -DBS_CLOUD_TESTS \
 		-I"$BS_SHIM" -I"$BS_SRC/Public" -I"$BS_SRC/Private/Tests" -I"$BS_OUT" -c "$1" -o "$BS_OBJS/$name.o"
 }
 export -f compile_one
+# Le banc d'équilibrage joue des milliers de combats : ses fichiers, et eux seuls, sont optimisés (dix fois plus vite)
+[ -n "${seen[Private/Items/Tests/BSBalanceSimTest.cpp]:-}" ] && export BS_FAST="$here/modules/equilibre.txt"
 printf '%s\0' "${files[@]}" "$out/main.cpp" | xargs -0 -n1 -P"$(nproc)" bash -c 'compile_one "$1"' _
 # Ordre des objets = ordre des fichiers : l'ordre d'enregistrement des tests ne change pas
 link=()
 for f in "${files[@]}" "$out/main.cpp"; do link+=("$objs/$(echo "${f#"$src"/}" | tr '/' '_').o"); done
 g++ "${link[@]}" -o "$objs/tests"
+if [ -n "${BS_GARDE:-}" ]; then cp "$objs/tests" "$BS_GARDE"; fi # garder le programme, pour le relancer sans compiler
 "$objs/tests"

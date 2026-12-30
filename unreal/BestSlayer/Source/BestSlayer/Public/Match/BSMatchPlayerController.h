@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Core/BSHoldLatch.h"
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
 #include "Hero/Control/BSHeroKeyWatch.h"
@@ -53,6 +54,12 @@ public:
 	/** Options du joueur : sensibilité de la souris et du stick, axe vertical inversé. */
 	void SetLookOptions(float Mouse, float Pad, bool bInvertY);
 
+	/**
+	 * Ce que la main du joueur a demandé au regard depuis la dernière lecture (degrés, sans signe : lacet, tangage). La
+	 * rotation du contrôleur ne le dit pas : l'aide de foule, le verrou et les mises en scène la changent aussi.
+	 */
+	FVector2D TakeLookAsked();
+
 	/** Le pilote de contrôle tient le héros et la caméra : les commandes du joueur ne les touchent plus. */
 	void SetPiloted(bool bOn) { bPiloted = bOn; }
 	bool IsPiloted() const { return bPiloted; }
@@ -102,6 +109,8 @@ private:
 	void OnLookStickStop(const FInputActionValue& Value);
 	void OnAttack(const FInputActionValue& Value);
 	void OnAttackStop(const FInputActionValue& Value);
+	/** Attaque tenue sans garder le bouton (option de confort). */
+	FBSHoldLatch Latch;
 	void OnJump(const FInputActionValue& Value);
 	void OnDash(const FInputActionValue& Value);
 	void OnSkill(const FInputActionValue& Value);
@@ -150,4 +159,7 @@ private:
 	TSharedPtr<FBSHeroKeyWatch> Keys;
 	FVector2D MoveValue = FVector2D::ZeroVector;
 	FVector2D StickLook = FVector2D::ZeroVector;
+	/** Course du regard demandée à la souris et au stick depuis la dernière lecture (degrés, sans signe). */
+	FVector2D LookAsked = FVector2D::ZeroVector;
+	void NoteLook(float YawDeg, float PitchDeg);
 };

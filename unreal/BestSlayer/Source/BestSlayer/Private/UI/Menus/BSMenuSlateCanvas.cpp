@@ -78,7 +78,7 @@ float FBSMenuSlateCanvas::TextWidth(const FString& Text, const FBSMenuTextStyle&
 
 FBSMenuPoint FBSMenuSlateCanvas::ImageSize(const FString& Path) const
 {
-	const FSlateBrush* Brush = Textures != nullptr ? Textures->Find(Path) : nullptr;
+	const FSlateBrush* Brush = Textures != nullptr ? Textures->Drawn(Path, 1e9f) : nullptr;
 	return Brush != nullptr ? FBSMenuPoint{static_cast<float>(Brush->ImageSize.X), static_cast<float>(Brush->ImageSize.Y)} : FBSMenuPoint{};
 }
 
@@ -113,20 +113,14 @@ void FBSMenuSlateCanvas::DrawGradient(const FBSMenuRect& R, bool bAlongX, const 
 
 void FBSMenuSlateCanvas::DrawImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint)
 {
-	const FSlateBrush* Brush = Textures != nullptr ? Textures->Find(Path) : nullptr;
+	// Image entière dessinée bien plus petite que sa source : on prend sa petite version, au grain propre
+	const float OnScreen = Uv.W >= 1.f ? FMath::Max(R.W, R.H) * S * Geo.GetAccumulatedLayoutTransform().GetScale() : 1e9f;
+	const FSlateBrush* Brush = Textures != nullptr ? Textures->Drawn(Path, OnScreen) : nullptr;
 	if (Brush == nullptr || !FSlateApplication::IsInitialized())
 	{
 		return;
 	}
-	// Image entière dessinée bien plus petite que sa source : on prend sa version réduite, au grain propre
-	const float OnScreen = FMath::Max(R.W, R.H) * S * Geo.GetAccumulatedLayoutTransform().GetScale();
-	const bool bSmall = Uv.W >= 1.f && OnScreen <= static_cast<float>(UBSMenuTextures::SmallPx) && static_cast<float>(Brush->ImageSize.X) > OnScreen * 2.5f;
-	if (bSmall)
-	{
-		Brush = Textures->FindSmall(Path);
-		if (Brush == nullptr) { return; }
-	}
-	Enter(bSmall ? Path + TEXT("@petit") : Path);
+	Enter(OnScreen <= static_cast<float>(UBSMenuTextures::SmallPx) ? Path + TEXT("@petit") : Path);
 	const FSlateResourceHandle Handle = FSlateApplication::Get().GetRenderer()->GetResourceHandle(*Brush);
 	FVector2f Start(0.f, 0.f);
 	FVector2f Span(1.f, 1.f);
@@ -228,4 +222,19 @@ void FBSMenuSlateCanvas::DrawStroke(const TArray<FBSMenuPoint>& Points, float T,
 	TArray<FVector2f> Line;
 	for (const FBSMenuPoint& P : Points) { Line.Add(Pos(P.X, P.Y)); }
 	BSHudPaint::Lines(Out, Layer, Geo, Line, FMath::Max(T * S, 1.f), BSMenuSlateDetail::Linear(C));
+}
+
+void FBSMenuSlateCanvas::DrawMesh(const FBSMenuMeshRef& M, const FBSMenuPlace& At, float Alpha)
+{
+	Enter(TEXT("forme"));
+	TArray<FVector2f> Verts;
+	TArray<FLinearColor> Colors;
+	Verts.Reserve(M->Points.Num());
+	Colors.Reserve(M->Points.Num());
+	for (int32 I = 0; I < M->Points.Num(); ++I)
+	{
+		Verts.Add(Pos(At.X + M->Points[I].X * At.K, At.Y + M->Points[I].Y * At.K));
+		Colors.Add(BSMenuSlateDetail::Linear(M->Colors[I].Fade(Alpha)));
+	}
+	BSHudPaint::Mesh(Out, Layer, Geo, Verts, Colors, M->Tris);
 }

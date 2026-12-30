@@ -23,6 +23,6 @@ namespace BSNetMateFx
 	BESTSLAYER_API void Landed(ACharacter& Hero, UBSMatchHeroRig& Rig, const FBSMatchHit& Hit, bool bHeavy = false);
 	/** Dernier coup d'une vague : la pose du héros tient StopMs. Le temps, commun à tous, ne s'arrête jamais. */
 	BESTSLAYER_API void HoldPose(ACharacter& Hero, float StopMs);
-	/** Invité : un allié vient d'être blessé par un coup franc. */
-	BESTSLAYER_API void Hurt(ACharacter& Ally, const UBSMatchHeroRig& Rig);
+	/** Invité : un allié vient de perdre Lost PV d'un coup franc. */
+	BESTSLAYER_API void Hurt(const UBSMatchHeroRig& Rig, int32 Lost);
 }

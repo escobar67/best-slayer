@@ -34,6 +34,7 @@ public:
 	bool IsClosedByInteract() const { return bClosedByInteract; }
 
 	bool IsOnItems() const { return bItems; }
+	bool IsOnMutations() const { return bMutations; }
 	const FBSForgeSheet& GetSheet() const { return Sheet; }
 	/** Ligne montrée dans la fiche ; nullptr sans ligne. */
 	const FBSForgeSheetRow* SelectedRow() const;
@@ -56,9 +57,11 @@ public:
 protected:
 	virtual void Rebuild() override;
 	virtual void OnTick(float Dt) override;
+	virtual void OnRelease() override;
 	virtual void OnAccept(const FBSMenuItem& Item) override;
 	virtual void OnBack() override { Sound(EBSMenuSound::Back); Emit(TEXT("close")); }
 	virtual bool OnInput(EBSMenuInput In) override;
+	virtual EBSMatter Stuff() const override;
 	virtual void OnPaint(IBSMenuCanvas& C) const override;
 
 private:
@@ -82,6 +85,8 @@ private:
 	FBSForgeSheet Sheet;
 	bool bClosedByInteract = false;
 	bool bItems = false;
+	/** Mutations propres au héros : troisième onglet, absent quand la forge n'en propose pas. */
+	bool bMutations = false;
 	int32 ItemIndex = -1;
 	int32 Selected = -1;
 	/** Ligne d'arme gardée quand on passe par l'autre onglet. */
@@ -97,20 +102,34 @@ private:
 	float UnlockAt = -10.f;
 	/** Changement de ligne, d'objet ou d'onglet : la fiche se repose. */
 	float ChangeAt = -10.f;
+	/** Brasier : objet dont on tient la touche, depuis combien de temps ; vide : aucun maintien. */
+	FString HoldAction;
+	float HoldS = 0.f;
+	bool bHoldByPointer = false;
 
 	const TArray<FBSForgeSheetRow>& Rows() const;
 	FLayout Layout() const;
 	void Choose(int32 Index, bool bSilent = false);
 	void StepRow(int32 Way);
 	void StepItem(int32 Way);
-	void SetTab(bool bToItems);
-	void Pay();
+	/** 0 arme, 1 mutations, 2 objets. */
+	void SetTab(int32 Tab);
+	void StepTab(int32 Way);
+	int32 TabIndex() const { return bItems ? 2 : (bMutations ? 1 : 0); }
+	FBSMenuRect RowRect(const FLayout& L, int32 Index) const;
+	/** Mot d'une ligne déjà prise. */
+	FString DoneWord(const FBSForgeSheetRow& Row) const;
+	/** bPointer : demandé par un clic sur le bouton ; le quitter arrête un maintien. */
+	void Pay(bool bPointer = false);
+	/** Brasier : le maintien avance, ou s'arrête si la ligne, le prix ou le pointeur ont bougé. */
+	void TickHold(float Dt);
 	FString Verb() const;
 	/** 1 à la frappe, 0 quand le métal est froid. */
 	float Heat() const;
 
 	void PaintHeader(IBSMenuCanvas& C, const FLayout& L) const;
 	void PaintRows(IBSMenuCanvas& C, const FLayout& L) const;
+	void PaintMutations(IBSMenuCanvas& C, const FLayout& L) const;
 	void PaintWeapon(IBSMenuCanvas& C, const FLayout& L) const;
 	void PaintItem(IBSMenuCanvas& C, const FLayout& L) const;
 	/** Gerbe du coup de marteau, éteinte à Reach px de X. */

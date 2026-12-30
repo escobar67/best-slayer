@@ -253,6 +253,7 @@ bool FBSNetPortOpener::Poll(double NowS)
 		{
 			Nat = Job->Result.Nat;
 			PublicAddress = Job->Result.PublicAddress;
+			PublicPort = Job->Result.Gateway.OuterPort;
 			RenewAtS = NowS + HalfLife;
 			bChanged = true;
 		}

@@ -4,6 +4,7 @@
 #include "Hero/Control/BSHeroEntranceComponent.h"
 #include "Hero/Control/BSHeroInputComponent.h"
 #include "Hero/Control/BSHeroLensComponent.h"
+#include "Hero/Control/BSHeroLockComponent.h"
 #include "Hero/Control/BSHeroViewComponent.h"
 
 namespace
@@ -27,6 +28,7 @@ void BSHeroControl::Seat(ACharacter& Hero)
 	UBSHeroEntranceComponent* Entrance = SeatHeroPart<UBSHeroEntranceComponent>(Hero);
 	UBSHeroViewComponent* View = SeatHeroPart<UBSHeroViewComponent>(Hero);
 	SeatHeroPart<UBSHeroLensComponent>(Hero);
+	SeatHeroPart<UBSHeroLockComponent>(Hero);
 	const bool bNewInput = !Hero.FindComponentByClass<UBSHeroInputComponent>();
 	UBSHeroInputComponent* Input = SeatHeroPart<UBSHeroInputComponent>(Hero);
 	if (bNewInput)

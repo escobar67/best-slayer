@@ -3,16 +3,23 @@
 #include "Combat/BSHeroCombatComponent.h"
 #include "GameFramework/Pawn.h"
 #include "Hero/Breche/BSBrecheComponent.h"
+#include "Hero/Common/BSHeroReflexLink.h"
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
 
 void UBSHubComboCue::Follow(const APawn* Hero)
 {
-	if (Hero == nullptr || Heard.Get() == Hero)
+	if (Hero == nullptr)
 	{
 		return;
 	}
+	if (Heard.Get() == Hero)
+	{
+		if (const FBSHeroReflex* Reflex = BSHeroReflexLink::Of(*Hero)) { Say(Coach.Watch(*Reflex)); }
+		return;
+	}
 	Heard = Hero;
+	BSHeroReflexLink::Listen(*Hero, this, [this](const FBSHeroReflexEvent& Event) { Say(Coach.Hear(Event)); });
 	Opening = FString();
 	if (UBSHeroCombatComponent* Fantassin = Hero->FindComponentByClass<UBSHeroCombatComponent>())
 	{
@@ -57,5 +64,6 @@ void UBSHubComboCue::HandleDemain9(const FBSDemain9EventInfo& Event)
 {
 	if (Event.Kind != EBSDemain9EventKind::Cue) { return; }
 	if (Event.Cue == EBSDemain9CueKind::DashFollowUp) { Say(TEXT("dash_followup")); }
+	else if (Event.Cue == EBSDemain9CueKind::EchoRipe) { Say(TEXT("echo_ripe")); }
 	else if (Event.Cue == EBSDemain9CueKind::ChargeFollowUp) { Say(TEXT("charge_followup")); }
 }

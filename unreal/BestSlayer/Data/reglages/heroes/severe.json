@@ -1,0 +1,61 @@
+{
+  "_nouveau": [
+    "attack.heat_bonus",
+    "attack.temper_bonus",
+    "dash_attack.invulnerable_ticks",
+    "attack.flight_haste_floor",
+    "attack.return_radius",
+    "attack.edge_bonus",
+    "attack.edge_from",
+    "attack.edge_to",
+    "dash_attack.tire_s",
+    "dash_attack.tire_mult",
+    "dash_attack.tire_cools",
+    "dash_attack.tire_recover_ticks"
+  ],
+  "attack": {
+    "combo_damage": [
+      18,
+      21,
+      47
+    ],
+    "heat_bonus": 0.12,
+    "temper_bonus": 0.42,
+    "flight_haste_floor": 0.4,
+    "shard_damage": 6.0,
+    "finisher_bonus_per_extra": 10,
+    "return_radius": 2.5,
+    "edge_bonus": 0.15,
+    "edge_from": 5.2,
+    "edge_to": 8.2,
+    "range": 7.0
+  },
+  "dash_attack": {
+    "invulnerable_ticks": 4,
+    "tire_s": 3.0,
+    "tire_mult": 0.15,
+    "tire_cools": true,
+    "tire_recover_ticks": 8
+  },
+  "skill": {
+    "ember_damage": 3,
+    "detonation_damage": 30,
+    "detonation_per_pulse": 11.0
+  },
+  "passive": {
+    "braise": {
+      "damage_per_stack": 5.0
+    }
+  },
+  "ultimate": {
+    "damage": 125.0
+  },
+  "combos": {
+    "sealed_crown": {
+      "detonation_mult": 1.9
+    }
+  },
+  "stats": {
+    "move_speed": 7.0
+  }
+}

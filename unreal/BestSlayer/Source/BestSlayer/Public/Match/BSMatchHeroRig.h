@@ -11,6 +11,7 @@
 #include "Vfx/BSVfxFeedback.h"
 #include "BSMatchHeroRig.generated.h"
 
+struct FBSHeroReflexEvent;
 class ACharacter;
 class UBSBrecheComponent;
 class UBSDemain9KitComponent;
@@ -44,6 +45,8 @@ struct BESTSLAYER_API FBSMatchVitals
 	/** Recharge restante de la compétence (s). */
 	float SkillCooldown = 0.f;
 	int32 BreathKillsLeft = 0;
+	/** Dettes de la Faille déjà consommées. */
+	int32 DebtsUsed = 0;
 	/** Brèche : armure gagnée en garde. */
 	float GuardArmor = 0.f;
 };
@@ -168,6 +171,7 @@ public:
 	void RumbleBy(float Trauma);
 	/** Plan de fin de partie : la caméra tourne lentement autour du héros, tournée d'abord vers Focus s'il existe. */
 	void StartEndShot(AActor* Focus);
+	bool IsEndShot() const { return bEndShot; }
 	/** Tangage de départ de la caméra (degrés). */
 	float GetStartPitchDeg() const { return CameraData.PitchDeg; }
 
@@ -187,8 +191,14 @@ public:
 	bool WasStruck() const;
 	/** Le dernier coup annoncé par OnHurt a étourdi le héros ; à lire pendant l'annonce. */
 	bool WasStaggered() const { return bLastStaggered; }
+	/** Type de l'ennemi ou du boss du dernier coup reçu ; vide : décor, zone au sol. */
+	const FString& GetStriker() const { return Striker; }
 	/** Coup encaissé sans étourdissement, dit par l'hôte : entendu et montré, sans interrompre le geste. bRumble : la manette le sent. */
 	void TellHurt(const FVector& From, bool bRumble = false);
+	/** Son d'un coup reçu, à la taille de la part de vie perdue ; négative : inconnue, taille moyenne. */
+	void SoundHurt(float Share) const;
+	/** Vrai pendant qu'un coup de l'hôte est rejoué ici avec un dégât de façade : le message du coup a déjà le son. */
+	bool bHurtSoundElsewhere = false;
 	/** Un coup a porté : compté, entendu, senti dans la manette, puis annoncé par OnHit. */
 	void Land(const FBSMatchHit& Hit);
 	/** Compte un coup : total de la partie, et étiquette pour l'écran de fin. */
@@ -210,6 +220,8 @@ public:
 	void TakeItem(const FBSItemDef& Item);
 	/** Un exemplaire d'un effet spécial, d'où qu'il vienne (objet, Unique, transformation). bKitKnows : le kit l'a déjà compté. */
 	void TakeSpecial(const FString& Special, const FString& SourceId, bool bKitKnows = false);
+	/** Effets que la forge a donnés (« -effet » : retiré) : seuls les nouveaux se posent. Sans risque à rappeler. */
+	void FollowForge(const TArray<FString>& Gifts);
 	/** Soin de la partie (Sang Chaud) : jamais au-delà des PV max, jamais sur un mort. */
 	void Heal(float Amount);
 	FBSMatchVitals GetVitals() const;
@@ -234,6 +246,8 @@ public:
 	UBSHeroItemsComponent* GetItems() const;
 	/** Déclenchements de sa Cape du Dernier Souffle. */
 	int32 GetBreaths() const;
+	/** Dettes de la Faille qui ont déjà effacé un coup mortel. */
+	int32 GetDebtsUsed() const;
 	float GetAsideDb() const { return AsideDb; }
 
 	// --- Duel entre héros (PvP) --------------------------------------------------------------------------------------
@@ -241,6 +255,14 @@ public:
 	bool DescribeDuel(const FVector& FromCm, FBSHeroDuelState& Out) const;
 	/** Règles du mode, à reposer à chaque pas : part de la jauge prise aux monstres, plancher de recharge du dash, part des soins. */
 	void SetDuelRules(float MonsterGaugeMult, float DashCooldownFloor, float HealShare);
+	/**
+	 * Kit tel que ce mode le veut face aux héros, à reposer à chaque pas : préparation d'ultime d'au moins TelegraphS (0 :
+	 * inchangée), Emprise de RustS sur un héros (0 : inchangée), Cape du Dernier Souffle permise et réarmée après BreathS (0 :
+	 * par les éliminations de monstres, comme en solo).
+	 */
+	void SetDuelKit(float TelegraphS, float RustS, bool bBreath, float BreathS);
+	/** Cape du Dernier Souffle prête tout de suite. */
+	void RearmBreath();
 	/** Protection en cours retirée (réapparition rompue par une attaque). */
 	void DropProtection();
 	/** Jauge d'ultime du kit, modifiable ; nullptr tant qu'il n'est pas prêt. */
@@ -281,6 +303,8 @@ private:
 	void HandleItemHit(const FBSItemHitInfo& Hit);
 	void HandleFantassinEvent(const FBSCombatEventData& Event);
 	void HandleFantassinKit(const FBSFantassinEventData& Event);
+	/** Frappe au rebond : son et étincelles du clic juste et de la Trempe. */
+	void HandleReflex(const FBSHeroReflexEvent& Event);
 	void NoteDodge();
 	void HandleFantassinHit(AActor* Struck, const FBSHitPacket& Packet, int32 FinalDamage);
 	UFUNCTION() void HandleRosterHit(const FBSRosterHitInfo& Hit);
@@ -301,6 +325,8 @@ private:
 	bool bHidden = false;
 	bool bInputLocked = false;
 	bool bLastStaggered = false;
+	FString Striker;
+	void NoteStriker(const AActor* Source, const FName& SourceId, const FName& Tag);
 	/** Direction voulue dans le monde et regard de la caméra, tels que reçus. */
 	FVector HeldMove = FVector::ZeroVector;
 	float LookYaw = 0.f;

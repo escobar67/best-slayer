@@ -3,6 +3,7 @@
 // Surface d'essai des écrans du tutoriel et de l'Entraînement : mesure avec les vraies polices (cloud), note chaque dessin
 // pour les aperçus (BS_MENU_DUMP, menu_previews.py) et relève les défauts. Même enregistreur que BSMenusTest.cpp.
 
+#include "BSLangueProbe.h"
 #include "UI/Menus/BSMenuCatalog.h"
 #include "UI/Menus/BSMenuPage.h"
 
@@ -25,6 +26,9 @@ namespace BSTutorialTestUtil
 	{
 	public:
 		explicit FRecorder(float InWidth = 1920.f) : ScreenW(InWidth) {}
+#if defined(BS_CLOUD_TESTS)
+		virtual ~FRecorder() override { BSLangueProbe::Judge(Lines, ScreenW); }
+#endif
 		struct FLine
 		{
 			FString Text;
@@ -86,11 +90,12 @@ namespace BSTutorialTestUtil
 		void Save(const FString& Name) const
 		{
 			const char* Dir = std::getenv("BS_MENU_DUMP");
-			if (Dir == nullptr)
+			const char* Tail = BSLangueProbe::DumpTail();
+			if (Dir == nullptr || Tail == nullptr)
 			{
 				return;
 			}
-			if (FILE* F = std::fopen((std::string(Dir) + "/" + *Name + ".jsonl").c_str(), "w"))
+			if (FILE* F = std::fopen((std::string(Dir) + "/" + *Name + Tail + ".jsonl").c_str(), "w"))
 			{
 				std::fprintf(F, "{\"w\":%.1f}\n%s", static_cast<double>(ScreenW), Dump.c_str());
 				std::fclose(F);
@@ -121,6 +126,18 @@ namespace BSTutorialTestUtil
 		void Put(const std::string& S) { Dump += "{" + S + "}\n"; ++Calls; }
 #else
 		void Put(const FString&) { ++Calls; }
+#endif
+		virtual void DrawPoly(const TArray<FBSMenuPoint>& Points, const FBSMenuColor& C) override { Shape("poly", Points, 0.f, C); }
+		virtual void DrawStroke(const TArray<FBSMenuPoint>& Points, float T, const FBSMenuColor& C) override { Shape("stroke", Points, T, C); }
+#if defined(BS_CLOUD_TESTS)
+		void Shape(const char* Kind, const TArray<FBSMenuPoint>& Points, float T, const FBSMenuColor& C)
+		{
+			std::string S;
+			for (const FBSMenuPoint& P : Points) { S += (S.empty() ? "[" : ",[") + N(P.X) + "," + N(P.Y) + "]"; }
+			Put(std::string("\"k\":\"") + Kind + "\",\"p\":[" + S + "],\"w\":" + N(T) + ",\"c\":" + C4(C));
+		}
+#else
+		void Shape(const char*, const TArray<FBSMenuPoint>&, float, const FBSMenuColor&) { Put(FString()); }
 #endif
 		virtual void DrawBox(const FBSMenuRect& R, const FBSMenuColor& C) override
 		{

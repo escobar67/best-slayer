@@ -26,6 +26,11 @@ Private/Net/BSNetBossFx.cpp
 Private/Net/BSNetForeseen.cpp
 Private/Net/Tests/BSNetBossFxTest.cpp
 Private/Net/BSNetPlay.cpp
+# Codes de salon, parties du réseau local
+Private/Net/BSNetCode.cpp
+Private/Net/BSNetLan.cpp
+Private/Net/BSNetSessions.cpp
+Private/Net/Tests/BSNetSessionsTest.cpp
 Private/Net/BSNetMenuView.cpp
 Private/Net/Tests/BSNetPlayTest.cpp
 Private/Net/BSNetUpnp.cpp

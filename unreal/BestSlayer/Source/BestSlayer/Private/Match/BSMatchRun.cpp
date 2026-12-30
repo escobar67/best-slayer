@@ -1,7 +1,9 @@
 // Partie complète en logique pure : enchaînement de match_server.gd et wave_manager.gd autour de FBSWaveFlow.
 
 #include "Match/BSMatchRun.h"
+#include "Core/BSLangue.h"
 
+#include "Waves/BSWaveCompose.h"
 #include "Core/BSRunSave.h"
 
 namespace
@@ -39,6 +41,7 @@ bool FBSMatchRun::Begin(const FBSMatchFiles& Files, const FBSMatchChoice& InChoi
 	Selection.Difficulty = MatchConfig.Difficulty;
 	Selection.Map = Choice.Map;
 	Selection.AvailableTypes = Choice.EnemyTypes;
+	Selection.Seed = Choice.Seed;
 	FBSWaveTables Tables;
 	FBSWaveTables::Build(Files.ArenaWaves, Files.Enemies, Files.ArenaMaps, Selection, Tables, OutErrors);
 	FBSEventsConfig EventsConfig;
@@ -70,6 +73,7 @@ bool FBSMatchRun::Begin(const FBSMatchFiles& Files, const FBSMatchChoice& InChoi
 	bFinalBossUp = false;
 	BossCount = 1;
 	BossHealthMult = 1.f;
+	Twist = FBSMatchTwist();
 	BossesUp = 0;
 	bFinished = false;
 	Input = FBSWaveInput();
@@ -119,10 +123,13 @@ void FBSMatchRun::FillSave(FBSRunSave& Out) const
 	Out.MaxStreak = Stats.MaxStreak;
 	Out.BossesKilled = Stats.BossesKilled;
 	Out.BestBossTime = Stats.BestBossTime;
+	Out.Pace = SlowestPace;
 	Out.UsedBosses.clear();
 	for (const FString& Id : UsedMidBosses) { Out.UsedBosses.push_back(BSSaveJson::ToUtf8(Id)); }
 	Out.Pacts = Events.Pacts();
 	Out.Rift = Rift.Counters();
+	Out.RelayCount = RelayCount;
+	Out.WordCount = WordCount;
 }
 
 void FBSMatchRun::Resume(const FBSRunSave& Save)
@@ -143,12 +150,15 @@ void FBSMatchRun::Resume(const FBSRunSave& Save)
 	Counters.BossesKilled = Save.BossesKilled;
 	Counters.BestBossTime = Save.BestBossTime;
 	State.Restore(Counters, SoloSlot);
+	NotePace(Save.Pace);
 	const FBSWaveTables Tables = Flow.GetTables(); // copie : Restore vide le déroulé avant de la relire
 	Flow.Restore(Tables, Save.Waves);
 	UsedMidBosses.Reset();
 	for (const std::string& Id : Save.UsedBosses) { UsedMidBosses.Add(BSSaveJson::FromUtf8(Id)); }
 	Rift.RestoreCounters(Save.Rift);
 	Events.RestorePacts(Save.Pacts);
+	RelayCount = FMath::Max(Save.RelayCount, 0);
+	WordCount = FMath::Max(Save.WordCount, 0);
 	// En dernier : rien de ce qui précède ne doit décaler un flux
 	Rng.Restore(Save.Rng);
 }
@@ -156,6 +166,7 @@ void FBSMatchRun::Resume(const FBSRunSave& Save)
 void FBSMatchRun::FillWaveInput(const FBSMatchWorldInput& World)
 {
 	Input.PaceSeconds = State.PaceClock();
+	Input.CrowdMinutes = ProgressMinutes();
 	Input.LivingHeroes.Reset();
 	Input.HeroFacings.Reset();
 	Input.HeroCount = 0;
@@ -209,6 +220,7 @@ void FBSMatchRun::Tick(const FBSMatchWorldInput& World)
 	const int32 From = WaveEvents.Num();
 	const bool bEventRunning = Events.IsActive();
 	Flow.Step(StepSeconds, Input, WaveEvents);
+	if (Flow.IsFinalBoss()) { State.NoteFinalBoss(); }
 	if (Flow.HoldsPaceClock())
 	{
 		State.NoteBreakBonusTick();
@@ -284,6 +296,22 @@ void FBSMatchRun::SetBossRules(int32 Count, float HealthMult)
 	BossHealthMult = BossCount > 1 && HealthMult > 0.f ? HealthMult : 1.f;
 }
 
+void FBSMatchRun::SetTwist(const FBSMatchTwist& InTwist)
+{
+	Twist = InTwist;
+	FBSWaveTables Tables = Flow.GetTables();
+	Twist.Apply(Tables);
+	Flow.Begin(Tables);
+	Rift.Tune(Twist.RiftChance, Twist.RiftMax);
+	if (Twist.bNoLives)
+	{
+		FBSMatchConfig Rules = State.GetConfig();
+		Rules.SoloRespawns = 0;
+		Rules.bCoopAutoRespawn = false; // en coop : seul un allié relève
+		State.Start(Rules, Choice.Team);
+	}
+}
+
 void FBSMatchRun::OrderBoss(bool bFinal, int32 MidIndex)
 {
 	FBSGameRng* BossRng = Rng.Stream(TEXT("boss"));
@@ -294,13 +322,21 @@ void FBSMatchRun::OrderBoss(bool bFinal, int32 MidIndex)
 	}
 	FBSMatchBossOrder Order;
 	Order.bFinal = bFinal;
+	const FBSMatchConfig& Rules = State.GetConfig();
 	if (bFinal)
 	{
 		Order.Id = FinalBoss;
+		const float* Health = Rules.Mode.FinalBossHealth.Find(FinalBoss);
+		const float* Damage = Rules.Mode.FinalBossDamageMult.Find(FinalBoss);
+		Order.Health = Health ? *Health : 0.f;
+		Order.DamageMult = Damage ? *Damage : 1.f;
 	}
 	else
 	{
-		const FBSMidBossPick Pick = BSMatchRules::MidBossSlot(MidIndex, State.GetConfig().Mode, UsedMidBosses, *BossRng);
+		// Le boss final de la partie ne se montre jamais avant sa vague
+		FBSMatchModeRules MidRules = Rules.Mode;
+		MidRules.MidBossPool.RemoveAll([this](const FString& Id) { return Id == FinalBoss; });
+		const FBSMidBossPick Pick = BSMatchRules::MidBossSlot(MidIndex, MidRules, UsedMidBosses, *BossRng);
 		UsedMidBosses.Add(Pick.Id);
 		Order.Id = Pick.Id;
 		Order.Health = Pick.Health;
@@ -316,7 +352,13 @@ void FBSMatchRun::OrderBoss(bool bFinal, int32 MidIndex)
 	const FString SeedKey = FString(TEXT("boss_ai")) + FString::FromInt(bFinal ? 99 : MidIndex);
 	const auto SeedOf = [this](const FString& Key) { return static_cast<int32>(FBSRngStreams::DeriveSeed(Choice.Seed, Key) & 0x7fffffffULL); };
 	Order.AISeed = SeedOf(SeedKey);
-	Order.HealthMult = BossHealthMult;
+	Order.HealthMult = BossHealthMult * Rules.BossHealthMult * static_cast<float>(Twist.BossHealth);
+	Order.DamageMult *= Rules.BossDamageMult;
+	Order.PatienceMult = Rules.BossPatienceMult;
+	Order.RiposteCooldownMult = Rules.BossRiposteCooldownMult;
+	Order.RecoverMult = Rules.BossRecoverMult;
+	Order.HitCapShare = Rules.BossHitCap;
+	Order.bChains = Rules.bBossChains;
 	bFinalBossUp = bFinal;
 	BossesUp = BossCount;
 	State.NoteBossSpawned();
@@ -417,6 +459,45 @@ void FBSMatchRun::AddBossAdd(const FString& TypeId, const FVector2D& Point)
 	}
 }
 
+void FBSMatchRun::Relay(const FString& TypeId, const FVector2D& Point)
+{
+	if (!Host || State.IsOver() || Twist.RelayEvery <= 0 || Flow.GetStage() != EBSWaveStage::Wave || ++RelayCount < Twist.RelayEvery)
+	{
+		return;
+	}
+	RelayCount = 0;
+	FBSWaveEntry Entry;
+	Entry.TypeId = TypeId;
+	Flow.AddExtra(Entry, Point, Input, WaveEvents);
+}
+
+bool FBSMatchRun::LastWord()
+{
+	if (State.IsOver() || Twist.LastWordEvery <= 0 || ++WordCount < Twist.LastWordEvery) { return false; }
+	WordCount = 0;
+	return true;
+}
+
+void FBSMatchRun::CallGuard(const FVector2D& BossAt, bool bPhase)
+{
+	FBSGameRng* Spawns = Rng.Stream(TEXT("spawns"));
+	const int32 Count = bPhase ? Twist.GuardPhase : Twist.GuardStart;
+	if (!Host || State.IsOver() || !Spawns || Count <= 0 || Flow.GetStage() != EBSWaveStage::Boss)
+	{
+		return;
+	}
+	const FBSWaveTables& Tables = Flow.GetTables();
+	const TArray<FString> Types = BSWaveCompose::UnlockedTypes(Flow.GetWave(), Tables);
+	for (int32 I = 0; I < Count && Types.Num() > 0; ++I)
+	{
+		FBSWaveEntry Entry;
+		Entry.bElite = true;
+		Entry.TypeId = Types[Spawns->PickIndex(Types.Num())];
+		if (Tables.Affixes.Num() > 0) { Entry.Affix = Tables.Affixes[Spawns->PickIndex(Tables.Affixes.Num())]; }
+		Flow.AddExtra(Entry, FVector2D(BossAt.X + (I % 2 == 0 ? Twist.GuardSide : -Twist.GuardSide), BossAt.Y), Input, WaveEvents);
+	}
+}
+
 // --- Interactions -----------------------------------------------------------------------------------------------------
 
 const FBSEventHero* FBSMatchRun::FindHero(int32 Slot) const
@@ -479,7 +560,7 @@ bool FBSMatchRun::IsInteractTaken(int32 Slot) const
 FString FBSMatchRun::BuyFromMerchant(int32 Slot, int32 Index)
 {
 	const FBSEventHero* Hero = FindHero(Slot);
-	return Hero && !State.IsOver() ? Events.Buy(*Hero, Index) : FString(TEXT("Acheteur absent de la partie"));
+	return Hero && !State.IsOver() ? Events.Buy(*Hero, Index) : FString(BS_N("Acheteur absent de la partie"));
 }
 
 FVector2D FBSMatchRun::SafePoint(int32 Slot, const TArray<FVector2D>& Enemies, const TArray<FVector2D>& Hazards, const IBSWaveGround* Ground) const
@@ -487,7 +568,7 @@ FVector2D FBSMatchRun::SafePoint(int32 Slot, const TArray<FVector2D>& Enemies, c
 	TArray<FVector2D> Candidates;
 	for (const FVector2D& P : BSMatchRules::RespawnCandidates(State.GetConfig()))
 	{
-		if (!Ground || Ground->IsFree(P))
+		if (!Ground || Ground->IsCalm(P))
 		{
 			Candidates.Add(P);
 		}
@@ -534,7 +615,7 @@ TArray<FBSEventNotice> FBSMatchRun::TakeNotices()
 
 bool FBSMatchRun::IsFree(const FVector2D& Pos) const
 {
-	return !Input.Ground || Input.Ground->IsFree(Pos);
+	return !Input.Ground || Input.Ground->IsCalm(Pos);
 }
 
 TArray<FBSAmbushEntry> FBSMatchRun::ComposeDanger(int32 Wave, float BudgetMult, FBSGameRng& InRng)

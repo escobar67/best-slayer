@@ -10,6 +10,7 @@
 #include "EngineUtils.h"
 #include "HAL/PlatformMisc.h"
 #include "InputCoreTypes.h"
+#include "Loading/BSRunPreload.h"
 #include "Match/BSMatchDirector.h"
 #include "Match/BSMatchGameMode.h"
 #include "Match/BSMatchHeroRig.h"
@@ -270,10 +271,10 @@ void ABSMatchPilot::See(FBSPilotView& Out, const ABSMatchDirector& D, const UBSM
 		{
 			FBSPilotZone Zone;
 			Zone.Shape = Z.Shape == EBSBossZoneShape::Disc ? FBSPilotZone::EShape::Disc
-				: (Z.Shape == EBSBossZoneShape::Corridor ? FBSPilotZone::EShape::Corridor : FBSPilotZone::EShape::Annulus);
+				: (Z.Shape == EBSBossZoneShape::Corridor || Z.Shape == EBSBossZoneShape::Sweep ? FBSPilotZone::EShape::Corridor : FBSPilotZone::EShape::Annulus);
 			Zone.Center = MatchPilotFlat(Z.Center);
 			Zone.Direction = FVector2D(Z.Direction.X, Z.Direction.Y).GetSafeNormal();
-			Zone.A = Z.SizeA / 100.f;
+			Zone.A = (Z.Shape == EBSBossZoneShape::Sweep ? Z.SizeA + 0.5f * Z.SizeB : Z.SizeA) / 100.f;
 			Zone.B = Z.SizeB / 100.f;
 			Zone.Progress = Z.Progress;
 			Out.Zones.Add(Zone);
@@ -541,6 +542,12 @@ void ABSMatchPilot::WriteReport(const FString& Outcome)
 		Root->SetNumberField(TEXT("ips_moyennes"), 1000.f / FMath::Max(MatchPilotMean(All), 0.01f));
 		Root->SetNumberField(TEXT("ms_99e_centile"), MatchPilotP99(All));
 		Root->SetNumberField(TEXT("images_au_dessus_16_6_ms"), All.FilterByPredicate([](float V) { return V > 16.7f; }).Num());
+	}
+	if (const UBSRunPreload* Preload = UBSRunPreload::Of(this))
+	{
+		Root->SetNumberField(TEXT("chargements_en_jeu"), Preload->GetStalls().Num());
+		Root->SetArrayField(TEXT("chargements_en_jeu_liste"), Names(Preload->GetStalls()));
+		Root->SetNumberField(TEXT("assets_precharges"), Preload->GetGate().Done);
 	}
 	Root->SetArrayField(TEXT("captures"), Names(Shots));
 

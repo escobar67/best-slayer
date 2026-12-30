@@ -37,6 +37,13 @@ namespace BSAudioTestData
 		BSAudioJsonFixture::Cues(C);
 		return C;
 	}
+	/** Vraie recharge de la compétence de chaque héros (s), `heroes/<id>.json > skill > cooldown`. */
+	inline FBSFloatTable SkillCooldowns()
+	{
+		FBSFloatTable T;
+		BSAudioJsonFixture::SkillCooldowns(T);
+		return T;
+	}
 	inline FString FonderieAmbience() { return BSAudioJsonFixture::FonderieAmbience(); }
 	inline FString ReadDodgeSound() { return BSAudioJsonFixture::ReadDodgeSound(); }
 }
@@ -45,6 +52,11 @@ namespace BSAudioTestData
 
 #include "Audio/BSAudioDataLoader.h"
 #include "Data/BSGameDataSubsystem.h"
+#include "Dom/JsonObject.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
 
 namespace BSAudioTestData
 {
@@ -74,6 +86,26 @@ namespace BSAudioTestData
 		TArray<FString> Errors;
 		FBSAudioDataLoader::LoadCues(FBSAudioDataLoader::DefaultCuesFile(), C, Errors);
 		return C;
+	}
+	inline FBSFloatTable SkillCooldowns()
+	{
+		FBSFloatTable T;
+		for (const TCHAR* Who : {TEXT("fantassin"), TEXT("severe"), TEXT("demain_9"), TEXT("breche")})
+		{
+			FString Text;
+			TSharedPtr<FJsonObject> Root;
+			const TSharedPtr<FJsonObject>* Skill = nullptr;
+			const FString File = FPaths::Combine(UBSGameDataSubsystem::ResolveDataDirectory(), TEXT("heroes"), FString(Who) + TEXT(".json"));
+			if (!FFileHelper::LoadFileToString(Text, *File))
+			{
+				continue;
+			}
+			if (FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Root) && Root.IsValid() && Root->TryGetObjectField(TEXT("skill"), Skill))
+			{
+				T.Set(Who, static_cast<float>((*Skill)->GetNumberField(TEXT("cooldown"))));
+			}
+		}
+		return T;
 	}
 	inline FString FonderieAmbience()
 	{

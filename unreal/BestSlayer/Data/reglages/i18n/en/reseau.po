@@ -1,0 +1,572 @@
+# Textes anglais propres à Unreal : Coop en ligne et Débordement. Le français est la clé. Mode d'emploi : ../README.md
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Tu en as déjà le maximum : choisis une autre carte"
+msgstr "You can't carry any more of these: pick another card"
+
+msgid "Plus de relance"
+msgstr "No rerolls left"
+
+msgid "Les cartes viennent de changer : choisis de nouveau"
+msgstr "The cards just changed: pick again"
+
+msgid "L'étal vient de changer"
+msgstr "The stall just changed"
+
+msgid "Réservé à l'hôte pour l'instant"
+msgstr "Host only for now"
+
+msgid "Ta réserve"
+msgstr "Your saved cards"
+
+msgid "%s, à relever · %d m"
+msgstr "%s needs a revive · %d m"
+
+msgid "%s rejoint le salon"
+msgstr "%s joined the lobby"
+
+msgid "%s est de retour"
+msgstr "%s is back"
+
+msgid "%s quitte la partie"
+msgstr "%s left the run"
+
+msgid "Connexion rétablie"
+msgstr "Reconnected"
+
+msgid "La partie commence dès que tout le monde a chargé."
+msgstr "The run starts as soon as everyone has loaded."
+
+msgid "tenu"
+msgstr "hold"
+
+msgid "Le Débordement n'a pas pu démarrer. Le reste du jeu n'est pas touché."
+msgstr "Overflow couldn't start. The rest of the game is unaffected."
+
+msgid "le mode"
+msgstr "the mode"
+
+msgid "la difficulté"
+msgstr "the difficulty"
+
+msgid "la carte"
+msgstr "the map"
+
+msgid "Pas de réponse. Réessaie."
+msgstr "No answer. Try again."
+
+msgid "Le presse-papiers ne contient pas d'adresse."
+msgstr "No address found in the clipboard."
+
+msgid "{name} est parti."
+msgstr "{name} left."
+
+msgid "L'hôte t'a retiré du salon."
+msgstr "The host kicked you from the lobby."
+
+msgid "Tous les invités sont partis : départ annulé."
+msgstr "All guests have left: launch cancelled."
+
+msgid "La liaison avec l'hôte est perdue. Tes gains de cette partie sont gardés."
+msgstr "Lost connection to the host. You keep everything you earned this run."
+
+msgid "Départ…"
+msgstr "Leaving…"
+
+msgid "Facultatif. Sans nom, tu es J1, J2, J3 ou J4."
+msgstr "Optional. Without a name, you'll show up as P1, P2, P3 or P4."
+
+msgid "Ouvrir un salon"
+msgstr "Open a lobby"
+
+msgid "Ouverture du salon…"
+msgstr "Opening the lobby…"
+
+msgid "Tu choisis la partie, tes amis te rejoignent."
+msgstr "You pick the run, your friends join you."
+
+msgid "Masquer"
+msgstr "Hide"
+
+msgid "Afficher"
+msgstr "Show"
+
+msgid "Connexion…"
+msgstr "Connecting…"
+
+msgid "Chiffres"
+msgstr "Digits"
+
+msgid "Lettres et crochets"
+msgstr "Letters and brackets"
+
+msgid "Lettres"
+msgstr "Letters"
+
+msgid "Coller"
+msgstr "Paste"
+
+msgid "Tout effacer"
+msgstr "Clear all"
+
+msgid "Effacer"
+msgstr "Delete"
+
+msgid "Valider"
+msgstr "Confirm"
+
+msgid "Choisir et se dire prêt"
+msgstr "Pick and ready up"
+
+msgid "L'hôte est prévenu…"
+msgstr "Waiting for the host…"
+
+msgid "Changer de héros"
+msgstr "Switch hero"
+
+msgid "Masquer l'adresse Internet"
+msgstr "Hide Internet address"
+
+msgid "Afficher l'adresse Internet"
+msgstr "Show Internet address"
+
+msgid "Lancement…"
+msgstr "Starting…"
+
+msgid "L'hôte a changé %s."
+msgstr "The host changed %s."
+
+msgid "Retirer %s ?"
+msgstr "Kick %s?"
+
+msgid "Sa place redevient libre. L'adresse du salon ne change pas : un retour reste possible."
+msgstr "Their slot opens up. The lobby address stays the same, so they can come back."
+
+msgid "Retirer du salon"
+msgstr "Kick from lobby"
+
+msgid "Quitter le salon ?"
+msgstr "Leave the lobby?"
+
+msgid "La partie se lance sans toi. Tu ne pourras pas la rejoindre en cours."
+msgstr "The run is starting without you. You won't be able to join it midway."
+
+msgid "Ta place redevient libre. Tu pourras revenir par la même adresse."
+msgstr "Your slot opens up. You can come back with the same address."
+
+msgid "Jusqu'à quatre joueurs contre les mêmes vagues. L'un ouvre le salon, les autres le rejoignent par son adresse."
+msgstr "Up to four players against the same waves. One player opens a lobby, the others join using its address."
+
+msgid "Ton nom"
+msgstr "Your name"
+
+msgid "Sans nom"
+msgstr "No name"
+
+msgid "Rejoindre un ami"
+msgstr "Join a friend"
+
+msgid "Connexion à l'hôte…"
+msgstr "Connecting to the host…"
+
+msgid "%d sur %d"
+msgstr "%d of %d"
+
+msgid "Ton salon"
+msgstr "Your lobby"
+
+msgid "Salon rejoint"
+msgstr "Joined lobby"
+
+msgid "joueurs : %s"
+msgstr "players: %s"
+
+msgid "L'adresse à donner à tes amis est à l'étape suivante."
+msgstr "You'll get the address to share with your friends in the next step."
+
+msgid "Partie finie. Change de héros si tu veux, puis relance."
+msgstr "Run over. Switch heroes if you like, then start again."
+
+msgid "Partie finie. Change de héros si tu veux, puis redis-toi prêt."
+msgstr "Run over. Switch heroes if you like, then ready up again."
+
+msgid "Place libre, tenue par un bot"
+msgstr "Open slot, filled by a bot"
+
+msgid "Place libre"
+msgstr "Open slot"
+
+msgid "PRÊT"
+msgstr "READY"
+
+msgid "Retrait…"
+msgstr "Kicking…"
+
+msgid "Héros inconnu"
+msgstr "Unknown hero"
+
+msgid "À donner à tes amis"
+msgstr "Give this to your friends"
+
+msgid "Même réseau"
+msgstr "Same network"
+
+msgid "Réseau privé"
+msgstr "Private network"
+
+msgid "Par Internet"
+msgstr "Over the Internet"
+
+msgid "Internet injoignable"
+msgstr "No Internet access"
+
+msgid "Copiée"
+msgstr "Copied"
+
+msgid "Copier l'adresse"
+msgstr "Copy address"
+
+msgid "Ouverture du port sur ta box…"
+msgstr "Opening a port on your router…"
+
+msgid "Port ouvert sur ta box : tes amis peuvent passer par Internet."
+msgstr "Port open on your router: your friends can join over the Internet."
+
+msgid "Ton opérateur bloque l'accès par Internet. Avec Tailscale ou ZeroTier chez chacun, donne l'adresse du réseau privé."
+msgstr "Your ISP blocks incoming connections. Install Tailscale or ZeroTier on every PC and share the private network address."
+
+msgid "Deux box se suivent : pas d'accès par Internet. Avec Tailscale ou ZeroTier chez chacun, donne l'adresse du réseau privé."
+msgstr "Your router is behind another router, so friends can't join over the Internet. Install Tailscale or ZeroTier on every PC and share the private network address."
+
+msgid "Par Internet, ouvre toi-même le port UDP sur ta box, ou passe par Tailscale ou ZeroTier."
+msgstr "To play over the Internet, open the UDP port on your router yourself, or use Tailscale or ZeroTier."
+
+msgid "Les deux camps"
+msgstr "Both sides"
+
+msgid "L'équipe"
+msgstr "The team"
+
+msgid "Partie finie, l'équipe est toujours là."
+msgstr "Run over. The team is still here."
+
+msgid "Liaison lente, %d ms"
+msgstr "High ping: %d ms"
+
+msgid "Liaison %d ms"
+msgstr "Ping: %d ms"
+
+msgid "Contre"
+msgstr "Versus"
+
+msgid "La partie"
+msgstr "The run"
+
+msgid "Tu es prêt"
+msgstr "You're ready"
+
+msgid "L'hôte lance la partie quand toute l'équipe a choisi."
+msgstr "The host starts the run once everyone is ready."
+
+msgid "Ctrl V"
+msgstr "Ctrl V"
+
+msgid "Quitter la partie"
+msgstr "Leave the run"
+
+msgid "Ta place est gardée encore %d s."
+msgstr "Your slot is reserved for %d more s."
+
+msgid "Le délai est passé : l'hôte peut libérer ta place."
+msgstr "Time's up: the host can now free your slot."
+
+msgid "Si tu quittes, tes gains de cette partie restent acquis."
+msgstr "If you leave, you keep everything you earned this run."
+
+msgid "Retour à l'accueil…"
+msgstr "Returning to main menu…"
+
+msgid "Le délai est passé, ta place est libérée. Tes gains sont gardés."
+msgstr "Time's up: your slot was freed. You keep everything you earned."
+
+msgid "Quitter la partie ?"
+msgstr "Leave the run?"
+
+msgid "Attendre"
+msgstr "Wait"
+
+msgid "Connexion perdue"
+msgstr "Connection lost"
+
+msgid "Reconnexion à l'hôte. Ta place est gardée encore %d s."
+msgstr "Reconnecting to the host. Your slot is reserved for %d more s."
+
+msgid "Reconnexion à l'hôte…"
+msgstr "Reconnecting to the host…"
+
+msgid "Reconnecté"
+msgstr "Reconnected"
+
+msgid "J%d"
+msgstr "P%d"
+
+msgid "Acier Braise Cuivre Dague Enclume Forge Garde Hache Javelot Kilo Marteau Nuit Piston Quai Rouille Scie Treuil Usine Vapeur Wagon Xylophone Yack Zinc"
+msgstr "Anvil Brass Copper Dagger Ember Forge Guard Hammer Javelin Kilo Mortar Night Piston Quarry Rust Smoke Tower Umbrella Vault Wagon X-ray Yard Zinc"
+
+msgid "Le presse-papiers ne contient ni code ni adresse."
+msgstr "No code or address found in the clipboard."
+
+msgid "Écris d'abord le code de ton ami."
+msgstr "Enter your friend's code first."
+
+msgid "Ce n'est ni un code de salon, ni une adresse lisible."
+msgstr "That's not a valid lobby code or address."
+
+msgid "Ce code a une erreur : un signe mal lu, ou deux inversés. Relis-le avec ton ami."
+msgstr "There's a mistake in this code: a wrong character, or two swapped. Check it with your friend."
+
+msgid "Un code n'utilise ni 0, ni 1, ni I, L ou O. Relis-le avec ton ami."
+msgstr "Codes never use 0, 1, I, L or O. Check it with your friend."
+
+msgid "Un code a huit signes, comme K7MP-4R2X."
+msgstr "A code has eight characters, like K7MP-4R2X."
+
+msgid "Personne ne répond à ce code. Ton ami a peut-être fermé son salon : son code change alors parfois. Par Internet, son écran doit dire « Port ouvert »."
+msgstr "No answer from this code. Your friend may have closed the lobby, which can change the code. Over the Internet, their screen must say “Port open”."
+
+msgid "Personne ne répond : nom de PC mal écrit, ou code mal recopié. Relis-le avec ton ami."
+msgstr "No answer: the PC name or the code may be mistyped. Check it with your friend."
+
+msgid "Le salon de {name} est complet."
+msgstr "{name}'s lobby is full."
+
+msgid "{name} a déjà lancé sa partie. Demande-lui de t'attendre à la prochaine."
+msgstr "{name} already started a run. Ask them to wait for you next time."
+
+msgid "Ton jeu est plus ancien que celui de {name}. Mets-le à jour pour le rejoindre."
+msgstr "Your game is older than {name}'s. Update it to join them."
+
+msgid "Le jeu de {name} est plus ancien que le tien. C'est à lui de le mettre à jour."
+msgstr "{name}'s game is older than yours. They need to update it."
+
+msgid "{name} a la même version que toi, mais pas les mêmes fichiers. Installe la même copie du jeu que lui."
+msgstr "{name} has the same version as you, but not the same files. Install the same copy of the game."
+
+msgid "Ton jeu est plus ancien que celui de l'hôte. Mets-le à jour, puis reviens avec le même code."
+msgstr "Your game is older than the host's. Update it, then come back with the same code."
+
+msgid "Le jeu de l'hôte est plus ancien que le tien. C'est à lui de le mettre à jour."
+msgstr "The host's game is older than yours. They need to update it."
+
+msgid "Reprendre ta partie, encore %d s"
+msgstr "Rejoin your run, %d s left"
+
+msgid "Écrire une adresse IP"
+msgstr "Enter an IP address"
+
+msgid "Écrire un code"
+msgstr "Enter a code"
+
+msgid "Masquer le code Internet"
+msgstr "Hide Internet code"
+
+msgid "Afficher le code Internet"
+msgstr "Show Internet code"
+
+msgid "Cet hôte"
+msgstr "This host"
+
+msgid "Sa place redevient libre. Le code du salon ne change pas : un retour reste possible."
+msgstr "Their slot opens up. The lobby code stays the same, so they can come back."
+
+msgid "Ta place redevient libre. Tu pourras revenir avec le même code."
+msgstr "Your slot opens up. You can come back with the same code."
+
+msgid "Ta place est gardée"
+msgstr "Your slot is reserved"
+
+msgid "Salons sur ton réseau"
+msgstr "Lobbies on your network"
+
+msgid "Aucun pour l'instant. Quand un ami en ouvre un chez toi, il apparaît ici tout seul."
+msgstr "None yet. When a friend opens one on your network, it shows up here on its own."
+
+msgid "La recherche n'a pas pu démarrer. Le code marche quand même."
+msgstr "Couldn't start the search. Codes still work."
+
+msgid "Complet"
+msgstr "Full"
+
+msgid "En partie"
+msgstr "In a run"
+
+msgid "Autre version"
+msgstr "Other version"
+
+msgid "Salon sans nom"
+msgstr "Unnamed lobby"
+
+msgid "Le code à donner à tes amis est à l'étape suivante."
+msgstr "You'll get the code to share with your friends in the next step."
+
+msgid "Copier le code"
+msgstr "Copy code"
+
+msgid "À dicter : %s."
+msgstr "Read it out: %s."
+
+msgid "Il contient l'adresse de ta box. Copie-le sans le montrer, ou affiche-le pour le dicter."
+msgstr "It contains your router's address. Copy it without showing it, or show it to read it out."
+
+msgid "Ouverture du port sur ta box… Sur ton réseau, tes amis te voient déjà."
+msgstr "Opening a port on your router… Friends on your network can already see you."
+
+msgid "Port ouvert sur ta box : ce code marche par Internet. Sur ton réseau, ton salon s'affiche sans code."
+msgstr "Port open on your router: this code works over the Internet. On your network, your lobby shows up without a code."
+
+msgid "Par Internet, impossible : ton opérateur partage ton adresse. Il faut Tailscale ou ZeroTier chez chacun."
+msgstr "No Internet play: your ISP shares your address with other customers. Every player needs Tailscale or ZeroTier."
+
+msgid "Par Internet, impossible : deux box se suivent. Il faut Tailscale ou ZeroTier chez chacun."
+msgstr "No Internet play: your router is behind another router. Every player needs Tailscale or ZeroTier."
+
+msgid "Sur ton réseau seulement. Par Internet, ouvre le port UDP sur ta box, ou passe par Tailscale ou ZeroTier, chez chacun."
+msgstr "Local network only. To play over the Internet, open the UDP port on your router, or have every player use Tailscale or ZeroTier."
+
+msgid "Son code, comme K7MP-4R2X, ou son adresse IP"
+msgstr "Their code, like K7MP-4R2X, or their IP address"
+
+msgid "net.lobby.wait_ready"
+msgstr "Waiting for players ({ready} of {count} ready)"
+
+msgid "net.lobby.share_none"
+msgstr "No network address found on this PC. Check your connection."
+
+msgid "net.status.accepted"
+msgstr "Connected (player {slot}). Pick your hero and ready up. The host starts the run."
+
+msgid "net.status.loading"
+msgstr "Loading the run…"
+
+msgid "net.status.host_failed"
+msgstr "Couldn't open the lobby: another program may already be using the port."
+
+msgid "net.fail.empty"
+msgstr "Enter the host's address."
+
+msgid "net.fail.bad_address"
+msgstr "That address isn't valid."
+
+msgid "net.fail.bad_port"
+msgstr "Invalid port (must be 1024 to 65535)."
+
+msgid "net.fail.connect_failed"
+msgstr "Couldn't connect. Check the host's address, port and firewall."
+
+msgid "net.notice.connect_failed"
+msgstr "Couldn't connect. Check the host's address, port and firewall."
+
+msgid "net.fail.rejoin_wait"
+msgstr "Your slot is still reserved, but the host hasn't noticed you disconnected yet (15 s at most). Try again in a few seconds."
+
+msgid "net.notice.rejoin_wait"
+msgstr "Your slot is still reserved, but the host hasn't noticed you disconnected yet (15 s at most). Try again in a few seconds."
+
+msgid "net.refuse.rejoin_busy"
+msgstr "Your slot is still reserved, but the host hasn't noticed you disconnected yet. Try again in a few seconds."
+
+msgid "net.fail.connect_timeout"
+msgstr "The host isn't responding. Check the address and port. Over the Internet, the host's port must be open (UPnP or by hand). Otherwise, use Tailscale or ZeroTier."
+
+msgid "net.notice.connect_timeout"
+msgstr "The host isn't responding. Check the address and port. Over the Internet, the host's port must be open (UPnP or by hand). Otherwise, use Tailscale or ZeroTier."
+
+msgid "net.fail.auth_failed"
+msgstr "The host didn't respond to the connection request."
+
+msgid "net.notice.auth_failed"
+msgstr "The host didn't respond to the connection request."
+
+msgid "net.fail.bind_failed"
+msgstr "This port is already in use on this PC."
+
+msgid "net.refuse.protocol"
+msgstr "Can't join: different network version (you {guest}, host {host}). Update the game."
+
+msgid "net.refuse.data_version"
+msgstr "Can't join: different game data (you v{guest}, host v{host}). Update the game."
+
+msgid "net.refuse.gen_version"
+msgstr "Can't join: different arena generator (you {guest}, host {host})."
+
+msgid "net.refuse.game_version"
+msgstr "Can't join: different game version (you {guest}, host {host})."
+
+msgid "net.refuse.malformed"
+msgstr "Can't join: the connection request was corrupted."
+
+msgid "net.refuse.full"
+msgstr "Can't join: the lobby is full ({host} players max)."
+
+msgid "net.refuse.in_progress"
+msgstr "Can't join: the run has already started."
+
+msgid "net.refuse.bad_rejoin"
+msgstr "Can't rejoin this run."
+
+msgid "net.notice.refused"
+msgstr "The host refused the connection."
+
+msgid "net.notice.host_left"
+msgstr "The host left the run."
+
+msgid "net.reconnect.lost"
+msgstr "Lost connection to the host. Reconnecting… ({seconds} s)"
+
+msgid "net.reconnect.quit"
+msgstr "Esc / B: leave the run (you keep what you earned)"
+
+msgid "net.notice.host_left_summary"
+msgstr "The host left the run. You reached wave {wave} with {kills} kills. Mastery earned: +{pm} MP."
+
+msgid "net.notice.ready_timeout"
+msgstr "Your PC took too long to load the run. Back to the main menu."
+
+msgid "net.notice.start_timeout"
+msgstr "The host didn't start the run in time."
+
+msgid "net.notice.bad_setup"
+msgstr "The host sent run settings this game can't read."
+
+msgid "net.nat.searching"
+msgstr "Opening a port on your router automatically (UPnP)…"
+
+msgid "net.nat.open"
+msgstr "Port open on your router (UPnP): your friends can also join over the Internet."
+
+msgid "net.nat.cgnat"
+msgstr "Can't play over the Internet directly: your ISP shares your address (CGNAT). Use Tailscale or ZeroTier and share the “private network” address."
+
+msgid "net.nat.double_nat"
+msgstr "Can't play over the Internet directly: your router is behind another router. Use Tailscale or ZeroTier and share the “private network” address."
+
+msgid "net.nat.failed"
+msgstr "Your router refused to open the port. Open the UDP port by hand, or use Tailscale or ZeroTier."
+
+msgid "net.status.back_in_lobby"
+msgstr "Run over. You're back in the lobby. Switch heroes if you like, then ready up: the host starts the next run."
+
+msgid "hôte parti|Partie terminée"
+msgstr "Run over"
+
+msgid "Jusqu'à quatre joueurs contre les mêmes vagues. L'un ouvre le salon et donne son code."
+msgstr "Up to four players against the same waves. One of you opens the lobby and shares its code."
+
+msgid "Code copié"
+msgstr "Code copied"
+
+msgid "Colle-le dans un message à tes amis : ils l'écrivent sous « Rejoindre un ami »."
+msgstr "Paste it in a message to your friends: they type it under “Join a friend”."

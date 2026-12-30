@@ -101,6 +101,22 @@ struct FBSGameSettings
 	double RenderScale = 1.0;
 	/** 3D à la taille de l'écran, sans plafond. */
 	bool bNativeResolution = false;
+	/** Sinon, hauteur au plus de la 3D (px), agrandie ensuite par TSR. */
+	int32 RenderLines = 1080;
+	/** Finesse baissée quand la cadence chute (FBSFrameGuard). */
+	bool bAdaptive = true;
+	/** Lumière et ombres par rayons matériels, si la carte en a. */
+	bool bHardwareRays = true;
+	/** 1 : la luminosité voulue par le jeu. */
+	double Brightness = 1.0;
+	/** Hauteur de la fenêtre ou du plein écran exclusif (px) ; 0 : choisie par le jeu. */
+	int32 WindowLines = 0;
+	/** EBSImageProfile : 0 selon le PC, 1 60 images/s, 2 belle image, 3 personnalisée. */
+	int32 Profile = 3;
+	/** Dernier passage du banc d'essai (négatif : jamais) et carte mesurée : une autre carte se remesure. */
+	double BenchGpu = -1.0;
+	double BenchCpu = -1.0;
+	int32 BenchCard = 0;
 	/** 0 basse … 3 très haute. */
 	int32 Quality = 3;
 	/** Lissage temporel (TSR). */
@@ -137,6 +153,12 @@ struct FBSGameSettings
 	int32 Cinematic = 0;
 	bool bAimCursor = true;
 	bool bAimAssist = true;
+	/** Verrouillage de cible : 0 appuyer pour prendre et lâcher, 1 tenir, 2 désactivé (jamais imposé). */
+	int32 LockMode = 0;
+	/** Cible verrouillée abattue : la suivante est prise toute seule. */
+	bool bLockNext = true;
+	/** La caméra recule et se relève pour garder un boss géant entier. */
+	bool bBossFraming = true;
 	/** Solo : les niveaux gagnés attendent la touche « ouvrir une offre » au lieu de couper le combat. */
 	bool bOfferReserve = true;
 	/** Essai : plafond de dégâts par seconde au lieu de la longue invulnérabilité. */
@@ -144,6 +166,20 @@ struct FBSGameSettings
 	double HudScale = 1.0;
 	double HudOpacity = 1.0;
 	double UiScale = 1.25;
+	/** 1 à 1,5 : tous les textes, menus et HUD (BSComfort). */
+	double TextScale = 1.0;
+	bool bHighContrast = false;
+	/** Dessin des boutons : 0 selon la manette, 1 Xbox, 2 PlayStation. */
+	int32 KeyArt = 0;
+	/** Un appui garde l'attaque ou la fiche tenue ; le suivant la relâche. */
+	bool bHoldToggle = false;
+	/** Les sons du monde arrivent pareils aux deux oreilles ; écarts entre fort et faible réduits. */
+	bool bMono = false;
+	bool bNight = false;
+	/** Sons importants écrits à l'écran, avec leur direction. */
+	bool bCaptions = false;
+	/** Solo : vitesse du jeu, 0,8 à 1. */
+	double GameSpeed = 1.0;
 	/** 0 aucun, 1 protanopie, 2 deutéranopie, 3 tritanopie. */
 	int32 Colorblind = 0;
 	/** 0 langue du système, 1 français, 2 anglais. */
@@ -169,6 +205,15 @@ namespace BSSettingsModel
 		V.Whole("video", "fps_cap", S.FpsCap, 0, 360);
 		V.Number("video", "scale_3d", S.RenderScale, 0.5, 1.0);
 		V.Flag("video", "native_resolution", S.bNativeResolution);
+		V.Whole("video", "render_lines", S.RenderLines, 720, 2160);
+		V.Flag("video", "adaptive_resolution", S.bAdaptive);
+		V.Flag("video", "hardware_rays", S.bHardwareRays);
+		V.Number("video", "brightness", S.Brightness, 0.7, 1.4);
+		V.Whole("video", "window_lines", S.WindowLines, 0, 4320);
+		V.Whole("video", "profile", S.Profile, 0, 3);
+		V.Number("video", "bench_gpu", S.BenchGpu, -1.0, 100000.0);
+		V.Number("video", "bench_cpu", S.BenchCpu, -1.0, 100000.0);
+		V.Whole("video", "bench_card", S.BenchCard, 0, 2147483647);
 		V.Whole("video", "quality", S.Quality, 0, 3);
 		V.Flag("video", "taa", S.bTemporalAA);
 		V.Number("video", "fov", S.Fov, 60.0, 110.0);
@@ -183,6 +228,8 @@ namespace BSSettingsModel
 		V.Number("audio", "ambience", S.Ambience, 0.0, 1.0);
 		V.Number("audio", "voices", S.Voices, 0.0, 1.0);
 		V.Number("audio", "ui", S.Interface, 0.0, 1.0);
+		V.Flag("audio", "mono", S.bMono);
+		V.Flag("audio", "night_mode", S.bNight);
 
 		V.Number("gameplay", "mouse_sensitivity", S.MouseSensitivity, 0.1, 3.0);
 		V.Number("gameplay", "gamepad_sensitivity", S.PadSensitivity, 0.1, 3.0);
@@ -196,12 +243,21 @@ namespace BSSettingsModel
 		V.Choice("gameplay", "cinematic_camera", S.Cinematic, {"full", "reduced", "off"});
 		V.Flag("gameplay", "aim_cursor", S.bAimCursor);
 		V.Flag("gameplay", "aim_assist", S.bAimAssist);
+		V.Choice("gameplay", "target_lock", S.LockMode, {"toggle", "hold", "off"});
+		V.Flag("gameplay", "target_lock_next", S.bLockNext);
+		V.Flag("gameplay", "boss_framing", S.bBossFraming);
 		V.Flag("gameplay", "offer_reserve", S.bOfferReserve);
 		V.Flag("gameplay", "damage_cap", S.bDamageCap);
 		// Bornes les plus larges entre hud.json et l'écran des options : aucune valeur proposée au joueur n'est refusée
 		V.Number("gameplay", "hud_scale", S.HudScale, 0.75, 1.3);
 		V.Number("gameplay", "hud_opacity", S.HudOpacity, 0.4, 1.0);
 		V.Number("gameplay", "ui_scale", S.UiScale, 0.9, 1.6);
+		V.Number("gameplay", "text_scale", S.TextScale, 1.0, 1.5);
+		V.Flag("gameplay", "high_contrast", S.bHighContrast);
+		V.Choice("gameplay", "key_art", S.KeyArt, {"auto", "xbox", "playstation", "switch"});
+		V.Flag("gameplay", "hold_toggle", S.bHoldToggle);
+		V.Flag("gameplay", "sound_captions", S.bCaptions);
+		V.Number("gameplay", "game_speed", S.GameSpeed, 0.8, 1.0);
 		V.Choice("gameplay", "colorblind_mode", S.Colorblind, {"none", "protanopia", "deuteranopia", "tritanopia"});
 		V.Choice("gameplay", "language", S.Language, {"auto", "fr", "en"});
 	}
@@ -214,8 +270,10 @@ namespace BSSettingsModel
 	BESTSLAYER_API bool Set(FBSGameSettings& S, const std::string& Key, const FBSSaveValue& Value);
 	BESTSLAYER_API FBSSaveValue Get(const FBSGameSettings& S, const std::string& Key);
 
-	/** Échelle 3D à appliquer : celle du joueur, réduite pour ne pas dépasser RenderHeight lignes (4K : 0,5). */
-	BESTSLAYER_API double EffectiveRenderScale(int32 WindowHeight, double Wanted, bool bNative);
+	/** Échelle 3D à appliquer : celle du joueur, réduite pour ne pas dépasser MaxLines lignes (4K en 1080 : 0,5). */
+	BESTSLAYER_API double EffectiveRenderScale(int32 WindowHeight, double Wanted, bool bNative, int32 MaxLines = RenderHeight);
+	/** Qualité du jeu (0 basse à 3 épique) → r.MaterialQualityLevel, qu'Unreal numérote 0 bas, 2 moyen, 1 haut, 3 épique. Règle le détail des corps. */
+	constexpr int32 MaterialQualityLevel(int32 Quality) { return Quality <= 0 ? 0 : (Quality == 1 ? 2 : (Quality == 2 ? 1 : 3)); }
 	/** « fr » ou « en », d'après le réglage et la langue du système (« fr_CA », « de-DE »). */
 	BESTSLAYER_API std::string LanguageOf(int32 Setting, const std::string& SystemLocale);
 

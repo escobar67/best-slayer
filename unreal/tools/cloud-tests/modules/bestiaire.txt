@@ -1,0 +1,14 @@
+# Module bestiaire (BestSlayer.Bestiary.*) : Arpenteur, Bourdon et Glaneur, leur arrivée dans les vagues et leur poids, sur les
+# données réglées pour Unreal. Fixture : bestiaire.fixture.sh.
+Private/Combat/BSCombatMath.cpp
+Private/Hero/Common/BSFlatJson.cpp
+Private/Progression/BSGameRng.cpp
+Private/Waves/BSWaveTables.cpp
+Private/Waves/BSWaveCompose.cpp
+Private/Enemies/BSEnemyRules.cpp
+Private/Enemies/BSEnemyBrains.cpp
+Private/Enemies/BSEnemySpecialBrains.cpp
+Private/Enemies/BSLateAttack.cpp
+Private/Enemies/BSBestiaryBrains.cpp
+Private/Enemies/Elites/BSEliteRules.cpp
+Private/Tests/BSBestiaryTest.cpp

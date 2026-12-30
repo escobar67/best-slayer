@@ -223,9 +223,14 @@ void FBSHeroAnimator::OnDash()
 	KitAction(EBSHeroAnim::Dash, Config.HoldDash);
 }
 
+bool FBSHeroAnimator::IsUltimateLanded() const
+{
+	return Config.UltimateLandedS > 0.f && Current == Config.Get(EBSHeroAnim::Ultimate).Clip && Lock <= Config.HoldUltimate - Config.UltimateLandedS;
+}
+
 void FBSHeroAnimator::OnJump()
 {
-	if (Lock <= 0.f)
+	if (Lock <= 0.f || IsUltimateLanded())
 	{
 		KitPlay(EBSHeroAnim::Jump, 0.f, 0.f, Config.JumpBlend);
 	}
@@ -292,7 +297,7 @@ void FBSHeroAnimator::OnSkill()
 void FBSHeroAnimator::OnRecall()
 {
 	const FBSAnimClip& Clip = Config.Get(EBSHeroAnim::Skill);
-	if (bSuspended || bDead || Lock > 0.f || !Clip.IsValid())
+	if (bSuspended || bDead || (Lock > 0.f && !IsUltimateLanded()) || !Clip.IsValid())
 	{
 		return;
 	}

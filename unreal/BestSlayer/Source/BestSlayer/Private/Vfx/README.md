@@ -6,6 +6,8 @@ Portée de `src/vfx/` et de `src/core/feedback/`. Rien ici ne change le jeu.
 |---|---|
 | `BSVfxSim` | Simulation sans moteur : particules, flammes, lames, ondes, zones, traînes, lumières |
 | `BSVfxRecipes` | Une fonction par effet (boss, ennemis, orbe, zones, quatre héros) |
+| `BSVfxRecipes::TrapArc` | Foudre des pylônes, tenue image par image (`Sustain`) au-dessus des têtes : trait fin à l'annonce, qui s'épaissit, puis brisé tant qu'il blesse. Rien au sol |
+| `BSVfxRecipes::FantassinStormRelease` | Ultime du Fantassin en deux temps : une grande lame suit l'épée (0,1 s), la pierre éclate au retour au sol (`StormLandS`). À changer avec le geste (`gestes.json`) |
 | `BSDemainFx` | Effets tenus de Demain-9 : traîne du dash, lance qui suit la ruée, charge, temps de l'ancre |
 | `BSVfxConfig` | Réglages lus dans `assets/data` et `unreal/BestSlayer/Data/vfx.json` |
 | `BSVfxFeedback` | Budget de lisibilité, limite de flashs, vibrations de manette |
@@ -50,13 +52,16 @@ branché nulle part : il attend l'entrée manette du joueur.
 | Fichier | Rôle |
 |---|---|
 | `BSAaaWorld*.cpp` | Acteur : héros et arrivées, coups et morts (`Hits`), boss (`Boss`) |
-| `BSAaaZone.*`, `BSAaaZoneDecal.*` | Zones de danger : limite exacte, battement, consumation |
+| `BSBrokenGround.*` | Zones de danger et onde de boss : dalles soulevées, taillées à la vraie limite (disque, cône, ligne, anneau, rectangle, couloir au bout rond `Lane` pour un corps qui balaie). `UseStone` : pierre du lieu ; `UseCalm` : effets réduits, posé à chaque image ; `FBSGroundCrowd` : budget de sommets, les zones proches du héros d'abord ; `SideCm` : taille des dalles, figée au début de l'annonce `FBSGroundShape::Seed` : contour propre à la zone, en longues arêtes inégales qui la contiennent toujours (débord ≤ 40 cm). Dents et débris au bord, plus hauts de loin. `FBSGroundCrowd::TurnOf` : zones qui se croisent, la première à tomber garde le terrain commun |
+| `BSVfxRecipes::TrapCatch` | Un piège achève un ennemi poussé : trait d'or debout, éclats en étoile, pierre os. Plus haut à partir de trois. Un par 0,3 s au plus (`FBSTrapCatch`) |
+| `BSAaaZone.*`, `BSAaaZoneDecal.*` | Vie d'une zone : montée, battement, dalles qui retombent, suie. `bDormant` : piège au repos, le bord seul, pas un danger ; `bBoil` : la flaque bout (veines, creux sombres, bulles, bord rongé, toujours dans la zone) ; `RimColor` : pierre du bord d'une autre couleur que la flaque |
 | `BSAaaFlip.*`, `BSAaaAir.*` | Planches animées ; déformation de l'air et coup de lentille |
-| `BSAaaLaser.*`, `BSAaaExtra.*` | Laser et bile ; recettes (matières, crochet, cœur ouvert, choc au mur) |
+| `BSAaaLaser.*`, `BSAaaExtra.*` | Laser et bile ; recettes (matières, coups et morts, crochet, cœur ouvert, choc au mur) |
 | `BSAaaHero*.cpp`, `BSAaaHit.*` | Silhouette, contour, auras ; flash et écrasement des corps |
 
 Réglages : `Data/vfx_aaa.json` (`flip.effects` ajoute ou remplace un effet de `feedback.json`). Matériaux : `tools/setup_aaa_materials.py`.
-Images hors moteur : `bash unreal/tools/aaa-preview/preview.sh <dossier> [filtre]`.
+Images hors moteur : `bash unreal/tools/aaa-preview/preview.sh <dossier> [filtre]` ; les planches `lieu_*` se jouent dans un vrai lieu (`BS_FOND`, `BS_LIEU`).
+Nouvel ennemi : ajouter ses morceaux à `Data/vfx.json > remains` ; sans eux, il jette les débris communs de sa matière.
 
 ## À ne pas doubler
 
@@ -67,6 +72,6 @@ Images hors moteur : `bash unreal/tools/aaa-preview/preview.sh <dossier> [filtre
 
 ## Vérifier
 
-- Règles et durée de vie de chaque effet : `bash unreal/tools/cloud-tests/run.sh vfx`
+- Règles et durée de vie de chaque effet : `bash unreal/tools/cloud-tests/run.sh vfx sol aaa`
 - Images depuis la caméra de jeu, sans Unreal : `bash unreal/tools/vfx-preview/preview.sh <dossier> [filtre]`
 - Règles de l'art bible tenues ici : la zone qui touche est montrée à sa taille exacte ; ni cercle plat ni fissure en racine au sol.

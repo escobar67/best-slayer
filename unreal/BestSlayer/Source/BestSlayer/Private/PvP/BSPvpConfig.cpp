@@ -177,6 +177,8 @@ FBSDebordementConfig BSPvpConfig::LoadDebordement(const IBSPvpNumbers& Pvp, cons
 	}
 	C.SendsSpread = D.Get(TEXT("sends.spread"), C.SendsSpread);
 	C.SendsFanalClearM = D.Get(TEXT("sends.fanal_clear_m"), C.SendsFanalClearM);
+	const float Delay = D.Get(TEXT("sends.arrive_delay_s"), 0.f);
+	C.SendsArriveDelayS = D.Get(TEXT("sends.arrive_delay_for_all"), 0.f) != 0.f ? Delay : 0.f; // Godot écrit ce délai sans s'en servir
 	C.SendsArriveEdge = D.Get(TEXT("sends.arrive_edge"), C.SendsArriveEdge);
 	C.TrollCooldownS = D.Get(TEXT("troll_cooldown_s"), C.TrollCooldownS);
 	C.bHasMinibossCooldown = D.Has(TEXT("miniboss_cooldown_s"), C.MinibossCooldownS);
@@ -255,6 +257,8 @@ FBSPvpCombatConfig BSPvpConfig::LoadCombat(const IBSPvpNumbers& Pvp)
 	const FPvpReader R{Pvp, TEXT("combat")};
 	C.ArmorK = R.Get(TEXT("armor_k"), C.ArmorK);
 	C.ArmorCap = R.Get(TEXT("armor_cap"), C.ArmorCap);
+	C.ArmorNonPhysicalRatio = R.Get(TEXT("armor_nonphysical_ratio"), C.ArmorNonPhysicalRatio);
+	C.ItemHealthSoftCapK = R.Get(TEXT("item_health_soft_cap_k"), C.ItemHealthSoftCapK);
 	C.DamageScale = R.Get(TEXT("damage_scale"), C.DamageScale);
 	C.HeroDamageDealt = R.Named(TEXT("hero_damage_dealt"));
 	C.HeroDamageTaken = R.Named(TEXT("hero_damage_taken"));
@@ -276,12 +280,15 @@ FBSPvpCombatConfig BSPvpConfig::LoadCombat(const IBSPvpNumbers& Pvp)
 	C.KnockbackMax = R.Get(TEXT("knockback_max"), C.KnockbackMax);
 	C.DashInvulnTicks = R.GetInt(TEXT("dash_invuln_ticks"), C.DashInvulnTicks);
 	C.UltInvulnWindupMaxS = R.Get(TEXT("ult_invuln_windup_max_s"), C.UltInvulnWindupMaxS);
+	C.UltTelegraphMinS = R.Get(TEXT("ult_telegraph_min_s"), C.UltTelegraphMinS);
 	C.UltInvulnTotalMaxS = R.Get(TEXT("ult_invuln_total_max_s"), C.UltInvulnTotalMaxS);
 	C.ReadDodgeDamageBonus = R.Get(TEXT("read_dodge_damage_bonus"), C.ReadDodgeDamageBonus);
 	C.ExecutionBonusMax = R.Get(TEXT("execution_bonus_max"), C.ExecutionBonusMax);
 	C.UltDamageMult = R.Get(TEXT("ult_damage_mult"), C.UltDamageMult);
 	C.CritChanceMax = R.Get(TEXT("crit_chance_max"), C.CritChanceMax);
 	C.HitInvulnTicks = R.GetInt(TEXT("i_frames_global"), C.HitInvulnTicks);
+	C.bMonsterIframesSeparate = R.Get(TEXT("monster_iframes_separate"), 1.f) != 0.f;
+	C.CappedEveryTicks = R.GetInt(TEXT("capped_feedback.every_ticks"), C.CappedEveryTicks);
 	C.bDashStrikeInvulnerable = R.Get(TEXT("dash_strike_invulnerable"), 0.f) != 0.f;
 	C.DashCooldownFloorMult = R.Get(TEXT("dash_cooldown_floor_mult"), C.DashCooldownFloorMult);
 	C.UltShareDealt = R.Get(TEXT("ult_gain_per_hp_share_dealt"), C.UltShareDealt);
@@ -290,6 +297,9 @@ FBSPvpCombatConfig BSPvpConfig::LoadCombat(const IBSPvpNumbers& Pvp)
 	C.UltKeepOnDeath = R.Get(TEXT("ult_keep_on_death"), C.UltKeepOnDeath);
 	C.HealWoundMult = R.Get(TEXT("heal_wound_mult"), C.HealWoundMult);
 	C.HealWoundTimeS = R.Get(TEXT("heal_wound_time_s"), C.HealWoundTimeS);
+	C.RustMarkHeroS = R.Get(TEXT("rust_mark_duration_on_hero_s"), C.RustMarkHeroS);
+	C.LastBreathPerLife = R.GetInt(TEXT("last_breath_per_life"), C.LastBreathPerLife);
+	C.LastBreathRechargeS = R.Get(TEXT("last_breath_recharge_s"), C.LastBreathRechargeS);
 	C.LastBreathInvulnS = R.Get(TEXT("last_breath_invuln_s"), C.LastBreathInvulnS);
 	C.SpawnInvulnS = R.Get(TEXT("spawn_invuln_s"), C.SpawnInvulnS);
 	C.bSpawnInvulnBreaks = R.Get(TEXT("spawn_invuln_breaks_on_attack"), 1.f) != 0.f;

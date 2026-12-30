@@ -57,6 +57,8 @@ struct BESTSLAYER_API FBSEnemyAnimInput
 	float GroundSpeedMS = 0.f;
 	/** Vitesse de base de l'ennemi (move à vitesse 1). */
 	float MoveSpeedMS = 3.f;
+	/** Il fuit : allure de la marche au plus, au lieu de MoveRateMax si elle est plus haute. */
+	float MoveRateRun = 0.f;
 	float Health = 0.f;
 	/** Dernier coup reçu : du frappeur vers l'ennemi, repère du modèle (−Z devant) ; nul = inconnu ; coup lourd. */
 	FVector LastHitPushLocal = FVector::ZeroVector;

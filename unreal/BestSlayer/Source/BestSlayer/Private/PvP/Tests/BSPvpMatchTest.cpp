@@ -3,6 +3,8 @@
 
 #include "../../Tests/BSTestMacros.h"
 
+#include <cstdio>
+
 #if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
 
 #include "BSPvpMatchUtil.h"
@@ -410,6 +412,57 @@ BS_TEST(FBSPvpPilotDuelTest, "BestSlayer.PvP.PiloteDuel")
 	BS_EQ("même suite à chaque partie", Again, Dashes);
 	Duel(false, Dashes, Pauses, Hits, Side);
 	BS_EQ("rien à esquiver, pas de dash", Dashes, 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSPvpPilotItemsTest, "BestSlayer.PvP.PiloteObjets")
+{
+	using namespace BSPvpMatchUtil;
+	const FBSPvpMatchSetup S = Setup();
+	const FBSDebordementLayout Arena = FBSDebordementLayout::Build(BSPvpTestData::Arena(), S.Debordement, 6);
+	struct FCount { int32 Hits = 0, Heavy = 0, Longest = 0; float Far = 0.f; };
+	// Deux minutes au contact d'un héros qui montre un objet ; le bot avance à 6 m/s, l'autre ne bouge pas
+	const auto Fight = [&](bool bBark, bool bShield, bool bBreaker)
+	{
+		FCount Out;
+		FBSPvpBotPilot Pilot;
+		FVector2D At(20.0, 0.0);
+		int32 Row = 0, Quiet = 1000;
+		for (int32 I = 0; I < 7200; ++I)
+		{
+			FBSPvpSensed World;
+			World.bBreachOpen = true;
+			World.BreachLeftS = 30.f;
+			World.Pressure[BSPvpTeams::Index(EBSPvpTeam::Bleu)] = 1.f;
+			FBSPvpSensedHero Me;
+			Me.Id = 102; Me.Slot = 2; Me.Team = EBSPvpTeam::Bleu; Me.At = At; Me.bBot = true;
+			FBSPvpSensedHero Foe;
+			Foe.Id = 101; Foe.Slot = 1; Foe.At = FVector2D(18.2, 0.0);
+			Foe.bBark = bBark; Foe.bShield = bShield; Foe.bBreaker = bBreaker;
+			World.Heroes = {Foe, Me};
+			const FBSPvpBotFrame F = Pilot.NextFrame(2, World, FBSPvpBotKit(), Arena.Paths, S.Debordement, S.Match.Bots);
+			const FVector2D Next = At + F.Move * (6.0 / 60.0);
+			if ((Next - Foe.At).Size() > 1.0) { At = Next; }
+			Out.Far = FMath::Max(Out.Far, static_cast<float>((At - Foe.At).Size()));
+			Out.Heavy += F.bSkill || F.bUltimate ? 1 : 0;
+			++Quiet;
+			if (!F.bAttack) { continue; }
+			Row = Quiet > 25 ? 1 : Row + 1;
+			Quiet = 0;
+			++Out.Hits;
+			Out.Longest = FMath::Max(Out.Longest, Row);
+		}
+		return Out;
+	};
+	const FCount Bare = Fight(false, false, false);
+	const FCount Bark = Fight(true, false, false);
+	const FCount Shield = Fight(false, true, false);
+	const FCount Breaker = Fight(false, false, true);
+	std::printf("        coups/lourds/série/recul : nu %d/%d/%d/%.1f m, écorce %d/%d, bouclier %d/%d, Garde brisée %d/%d/%d/%.1f m\n", Bare.Hits, Bare.Heavy, Bare.Longest, Bare.Far,
+		Bark.Hits, Bark.Heavy, Shield.Hits, Shield.Heavy, Breaker.Hits, Breaker.Heavy, Breaker.Longest, Breaker.Far);
+	BS_TRUE("sans objet, il sort ses gros coups", Bare.Heavy > 10 && Bare.Longest > 2);
+	BS_TRUE("écorce ou bouclier : l'attaque simple d'abord", Bark.Heavy == 0 && Shield.Heavy == 0 && Bark.Hits > 80 && Shield.Hits > 80);
+	BS_TRUE("Garde brisée : deux coups, puis hors de l'onde (3,5 m)", Breaker.Longest <= 2 && Breaker.Far > 3.5f && Breaker.Hits > 60);
 	BS_PASS;
 }
 

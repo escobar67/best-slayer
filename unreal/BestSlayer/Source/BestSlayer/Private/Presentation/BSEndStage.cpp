@@ -11,6 +11,7 @@
 #include "CollisionShape.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Data/BSGamePaths.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/HitResult.h"
@@ -137,7 +138,7 @@ bool UBSEndStage::Begin(bool bWon)
 	FBSFlatJson Feedback, Hud, Presentation;
 	BSFlatJsonLoader::LoadDataFile(TEXT("feedback.json"), Feedback, Errors);
 	BSFlatJsonLoader::LoadDataFile(TEXT("hud.json"), Hud, Errors);
-	BSFlatJsonLoader::LoadFile(FPaths::ProjectDir() / TEXT("Data/presentation.json"), Presentation, Errors);
+	BSFlatJsonLoader::LoadFile(BSGamePaths::Project(TEXT("Data/presentation.json")), Presentation, Errors);
 	for (const FString& Error : Errors)
 	{
 		UE_LOG(LogBestSlayer, Warning, TEXT("Fin de partie : %s"), *Error);

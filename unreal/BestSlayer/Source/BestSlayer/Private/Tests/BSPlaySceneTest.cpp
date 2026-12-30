@@ -55,8 +55,13 @@ bool FBSPlayPresentationDataTest::RunTest(const FString& Parameters)
 		TestNotNull(FString::Printf(TEXT("Modèle %s de la préparation"), *Id.ToString()), Data.FindModel(Id));
 	}
 	TestTrue(TEXT("Tangage borné"), Data.PitchMinDeg < 0.f && Data.PitchMaxDeg > 0.f);
-	TestEqual(TEXT("Cadrage rapproché : plein au contact du boss"), Data.BossCloseShare(Data.BossCloseNearM - 1.f), 1.f);
-	TestEqual(TEXT("Cadrage rapproché : nul de loin"), Data.BossCloseShare(Data.BossCloseFarM + 1.f), 0.f);
+	TestTrue(TEXT("Cadrage de boss : recul, relevé et vitesses bornées"), Data.BossFraming.ExtraArmM > 1.4f && Data.BossFraming.MaxTiltDeg > 24.f
+		&& Data.BossPace.MaxTiltDegS > 0.f && Data.BossPace.MaxTiltDegS <= 45.f);
+	for (const TCHAR* Boss : {TEXT("contremaitre"), TEXT("mere_crachat"), TEXT("grand_recycleur"), TEXT("astrarique")})
+	{
+		const TArray<FName>* Followed = Data.BossBones.Find(FName(Boss));
+		TestTrue(FString::Printf(TEXT("Mains et armes suivies : %s"), Boss), Followed && Followed->Num() >= 4);
+	}
 	TestTrue(TEXT("Contre-lumière des personnages réglée"), Data.CharacterFillLux > 0.f && Data.CharacterFillPitchDeg < 0.f);
 	return true;
 }

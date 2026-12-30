@@ -13,13 +13,18 @@ référence de comportement et n'est pas modifié.
 | `BestSlayer/Source/BestSlayer/Private/Data/` | Lecture des JSON d'équilibrage du jeu Godot (`assets/data/`) |
 | `BestSlayer/Source/BestSlayer/Private/Tests/` | Tests automatiques (`BestSlayer.*`) |
 | `BestSlayer/Content/` | Assets Unreal (`.uasset`, `.umap`, en Git LFS) |
-| `tools/build-and-test.ps1` | Compilation + tests sur le PC |
+| `BestSlayer/Data/reglages/` | Réglages propres à Unreal, posés sur ceux de Godot (`-BSSansReglages` les coupe) |
+| `tools/matin.ps1` | La commande du PC : `-Retour` fait tout |
+| `tools/build-and-test.ps1` | Compilation + tests seulement |
+| `tools/livrer.ps1` | Jeu empaqueté pour un testeur |
 | `.gdignore` | Godot ignore ce dossier |
 
 ## Règles
 
 - **Une seule source d'équilibrage** : les JSON de `assets/data/`. Unreal les lit au lancement
-  (`Config/DefaultEngine.ini > DataDirectory`). Changer une valeur dans un JSON la change dans les deux versions.
+  (`Config/DefaultEngine.ini > DataDirectory`). Changer une valeur dans un JSON la change dans les deux versions,
+  sauf si `Data/reglages/` la remplace.
+  Pour s'écarter de Godot sans le modifier : `BestSlayer/Data/reglages/` (voir son README).
 - Unités des JSON gardées telles quelles (mètres, secondes, ticks à 60 Hz) ; conversion à l'usage (`BSUnits`).
 - Chemins `res://assets/…` des JSON → `/Game/BestSlayer/<Dossier>/…` (`BSAssetPaths`) : les assets importés
   suivent la même arborescence que dans Godot.
@@ -31,13 +36,19 @@ référence de comportement et n'est pas modifié.
 Prérequis : Unreal Engine 5.9 (Epic Games Launcher), Visual Studio avec « Développement Desktop en C++ » et
 « Développement de jeux en C++ », Git LFS (`git lfs install`).
 
+Tout préparer et tout vérifier, tous programmes Unreal fermés (c’est long ; ne pas toucher au PC quand le jeu s’ouvre) :
+
 ```powershell
 cd C:\Users\escoj\Documents\best-slayer-neuf
 git fetch origin
-git checkout claude/project-thread-4xk2a2
+git checkout --detach origin/claude/project-thread-4xk2a2-cloud
 git lfs pull
-powershell -ExecutionPolicy Bypass -File unreal\tools\build-and-test.ps1
+powershell -ExecutionPolicy Bypass -File unreal\tools\matin.ps1 -Retour
 ```
+
+`matin.ps1 -Retour` compile, teste, importe modèles, matières, sons et décors, joue des parties, puis empaquette le jeu (`-SansLivrer` pour s'en passer).
+Arrêté en route : relancer la même commande. Le bilan s'affiche à la fin et part sur la branche des preuves ; la suite est dans
+`production/qa/a-juger-sur-pc.md`. Pour compiler et tester seulement : `unreal\tools\build-and-test.ps1`.
 
 Puis ouvrir `unreal\BestSlayer\BestSlayer.uproject`.
 
@@ -108,10 +119,24 @@ Règles :
   os les maillages seulement accrochés (épée dans la main, lames dans le dos) : sans cela Interchange 5.9 sortait
   les lames en StaticMesh à part, absentes du héros. Le contrôle `un_seul_maillage` échoue s'il reste un StaticMesh.
 - **Contrôles** (`Saved\import-modeles.json`) : échelle et pivot jugés sur la boîte du SkeletalMesh **Unreal**,
-  triangles et côté de texture contre l'art-bible § 8 (héros 25 k / 2048 px, ennemi 10 k / 1024 px, boss 50 k),
+  triangles et côté de texture contre l'art-bible § 8 (héros 25 k / 2048 px, boss 50 k ; ennemi 24 k / 2048 px, propre à Unreal),
   3 LOD générés par Unreal (`models.json > lods` : 1 pour les ennemis Tripo et les héros, que la réduction dégradait
   de près ; coût de 60 ennemis en maillage plein à mesurer sur PC). Un modèle en échec est nommé dans le rapport,
   l'import continue.
+- **Maillages denses** (`models.json > dense` : Tank, Pétard, Tireur, Faucheur, Fissureur) : 15 à 22 000 triangles au lieu de 6 000, tirés des
+  modèles d'origine par `tools/matieres/maillages_denses.py` (au cloud) dans `tools/dense/`, posés dans le GLB par `glb_dense_mesh.py`. Même
+  squelette, mêmes UV, mêmes clips ; le GLB du jeu Godot ne change pas. Niveaux réduits : `models.json > lod_triangles` (5 000 et 1 800),
+  relevés au rapport d'import (`checks > lod`, « a_verifier » si le moteur ne les suit pas).
+- **Matière de près** (`Data/matieres.json`) : chaque corps a une planche de détail par matière (métal, peinture, tissu, chair, cristal), répétée à
+  sa taille réelle et collée à la pose de repos, un masque (`tools/matieres/masques/`), des arêtes usées. Les boss ont en plus une carte de pièces
+  posées à la main (`tools/matieres/pieces.json` → `pieces.py`) : soudures, tôles rapportées, griffures, coulures, cadrans, de 30 à 200 cm, lisibles
+  depuis la caméra de jeu. Calcul : `tools/matieres/matiere.hlsl` ; nœuds : `tools/matiere_noeuds.py`. Trois niveaux : complet (boss, héros),
+  simple (`niveau: simple`, ennemis ordinaires ; tout le monde en qualité Moyenne), éteint (qualité Basse, ou corps lointain). Régler : éditer
+  `matieres.json` ou `pieces.json` (puis `pieces.py`), lancer `accorder.py <dossier des GLB préparés>` (au cloud, g++), puis `setup_materials.py`.
+  Voir sans Unreal : `tools/matieres/vue.py` (rapide, quadrillé en cm) et `tools/matieres/apercu.py` (`--annonce`, `--coup`, `--fonte`, `--lieu radome`).
+- **Finition commune** (`matieres.json > familles`) : bornes de rugosité, métal, luminance, saturation, les mêmes pour héros, ennemis, boss et
+  décors. `tools/check_matieres.py` (module cloud `modeles`) refuse une matière (jugée après usure,
+  crasse et poudre), une surface de décor hors de sa famille, ou une zone de corps qui a perdu sa couleur.
 - **Relief** (Tank, Pétard, Tireur : couleur seule dans le jeu) : normales et rugosité cuites une fois par
   `tools/bake_relief.py` (Blender/bpy, réglages `models.json > relief`) dans `tools/relief/`, ajoutées au GLB par
   `prepare-models.ps1` (`glb_add_relief.py`). Recuire après un changement de réglage ou de texture.
@@ -131,8 +156,15 @@ Règles :
   `models.json > look > roughness_min` (Contremaître, Grand Recycleur, Fissureur : carte cuite remappée
   lerp(min, 1, r), le facteur reste 1) et le liseré `presentation.json > readability` (remplace celui
   du jeu ; `albedo` = part de la teinte de la matière). Relancer `setup_materials.py` après un changement. Contrôle sans Unreal : `tools/check_materials.py` (module cloud `modeles`).
-- Non porté (à refaire côté Unreal) : chaîne vivante du Contremaître (`chaine_vivante.gd`, SpringBone),
-  bras sous la cape et réaction au coup du Fantassin (modificateurs d'os Godot), variété de foule
+- **Étoffes** (cape du Fantassin, robe de Sévère, voile de Demain-9) : une seule fiche, `BestSlayer/Data/etoffes.json`,
+  donne les chaînes d'os (`tools/glb_cloth.py`, lancé par `prepare-models.ps1`), leur simulation
+  (`Hero/Control/BSHeroCloth`) et le vent de chaque arène. Points, zones ou chaînes changés : refaire les étapes 1 à 3 ;
+  les autres valeurs se lisent au lancement. `check_models.py --etoffes <id> <glb>` échoue si une étoffe activée n'a pas
+  ses os, s'étire en rideau (plus de 3 fois et de 6 cm) ou laisse des miettes. Tout corps de héros est habillé par
+  `Hero/Control/BSHeroDress` (toi, tes alliés, le hub, le tutoriel). Aperçu sans Unreal, avec la vraie simulation :
+  `tools/cloth-preview/render.py` (corps vivant compris ; `pres` en dernier argument : le dos de près). Clips, os ou chaînes changés : relancer aussi `tools/cloth-preview/bake_clips.py`,
+  qui refait les vrais gestes joués par les tests `BestSlayer.HeroCloth`.
+- Non porté (à refaire côté Unreal) : chaîne vivante du Contremaître (`chaine_vivante.gd`, SpringBone), variété de foule
   (`feedback.json > crowd_variety`).
 
 ## Lancer le jeu

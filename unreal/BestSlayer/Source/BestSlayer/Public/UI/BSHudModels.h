@@ -6,7 +6,7 @@
  * HUD de combat (GDD HUD de combat F1, R6 ; HUD v3 « hud.json > forged_hud ») : logique pure, sans widget ni moteur,
  * testée dans le cloud. Portée de `src/ui/combat_hud_model.gd` et de la lecture des changements de `src/ui/hud.gd`.
  * Les textes ne sont PAS fabriqués ici : les modèles rendent des nombres et des genres de ligne, le widget les met en
- * mots (LOCTEXT, jeu en français). Réglages : `assets/data/hud.json` et `progression.json` (offer_lock_*).
+ * mots (BS_TR, voir BSLangue.h). Réglages : `assets/data/hud.json` et `progression.json` (offer_lock_*).
  */
 
 /** Réglages du HUD lus dans les JSON du jeu (valeurs par défaut = celles du jeu au 2026-12-21). */
@@ -49,7 +49,7 @@ struct BESTSLAYER_API FBSHudTuning
 	// hud.json > banner
 	float BannerTopPx = 106.f;
 	float BannerTitlePx = 40.f;
-	float BannerSubPx = 19.f;
+	float BannerSubPx = 20.f;
 	float BannerPadPx = 34.f;
 	// hud.json > announce > boss_top_px : haut de la bannière quand la barre du boss est là
 	float BannerBossTopPx = 150.f;
@@ -60,7 +60,7 @@ struct BESTSLAYER_API FBSHudTuning
 	// hud.json > boss_stagger : jauge de déséquilibre sous la barre du boss
 	float StaggerWidthPx = 520.f;
 	float StaggerHeightPx = 12.f;
-	float StaggerLabelPx = 14.f;
+	float StaggerLabelPx = 20.f;
 	// hud.json > ability_icon : secondes restantes sur l'emplacement au-dessus de seconds_min_s
 	float AbilitySecondsMin = 1.f;
 	float AbilitySecondsPx = 20.f;
@@ -185,6 +185,10 @@ public:
 	bool IsDead() const { return bInitialised && Cur <= 0.f; }
 	/** Compteur de coups nets (≥ HitMinShare) : le widget le compare d'une image à l'autre pour ses events et sons. */
 	int32 HitSerial() const { return HitCount; }
+	/** Dernier coup net : part tombée de la barre (de ShardFrom à ShardTo) et secondes écoulées depuis. */
+	float ShardFrom() const { return LostFrom; }
+	float ShardTo() const { return LostTo; }
+	float ShardAge() const { return SinceHit; }
 	/** PV perdus par le dernier coup net. */
 	float LastHitAmount() const { return LastHit; }
 
@@ -194,6 +198,8 @@ private:
 	bool bReduceMotion = false;
 	int32 HitCount = 0;
 	float LastHit = 0.f;
+	float LostFrom = 0.f;
+	float LostTo = 0.f;
 	/** Petites pertes additionnées depuis le dernier coup net (part du maximum) et temps sans perte. */
 	float SmallLoss = 0.f;
 	float SinceLoss = 1.0e9f;

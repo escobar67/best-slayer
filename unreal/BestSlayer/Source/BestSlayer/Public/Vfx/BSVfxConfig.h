@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Vfx/BSBrokenGround.h"
 #include "Vfx/BSVfxSim.h"
 
 /** Ressenti d'une attaque de boss (feedback.json > boss_impacts > attacks > <boss>.<feel>). */
@@ -14,6 +15,8 @@ struct BESTSLAYER_API FBSVfxBossAttack
 	/** Son propre ; bOwnSound faux = son de la signature ; vide = silence voulu. */
 	FString Sound;
 	bool bOwnSound = false;
+	/** Matière propre à cette attaque (boss_impacts > signatures) ; vide = celle du boss. */
+	FString Signature;
 };
 
 /** Secousse d'un gros impact ennemi (feedback.json > shake_near). */
@@ -43,6 +46,17 @@ struct BESTSLAYER_API FBSVfxBossTuning
 	float CraterAlpha = 0.75f;
 	int32 CraterMax = 6;
 	FLinearColor CraterColor;
+};
+
+/** Corps des coups forts d'un héros (vfx.json > heavy > <héros>) ; valeurs par défaut : rien de plus qu'avant. */
+struct BESTSLAYER_API FBSVfxHeavy
+{
+	/** Largeur des lances, langues et lames des coups forts. */
+	float Girth = 1.f;
+	/** Force du volume bref ajouté au coup fort ; 0 : aucun. */
+	float Body = 0.f;
+	/** Force de la pièce maîtresse de l'ultime ; 0 : aucune. */
+	float Ultimate = 0.f;
 };
 
 /** Dépouille d'un boss qui touche terre, puis récompense (feedback.json > boss_death). */
@@ -92,16 +106,23 @@ struct BESTSLAYER_API FBSVfxConfig
 	/** feedback.json > hero_readability > marks_max_height_px : hauteur des losanges d'Emprise pour 1080 px (0 = sans plafond). */
 	float MarksMaxPx = 0.f;
 	FBSVfxRamp FantassinRamp, SevereRamp, BrecheRamp, DemainRamp;
+	/** Reflets du tissu de Demain-9 (vfx.json > colors.demain_9.silk) ; vide : une seule teinte. */
+	TArray<FLinearColor> DemainSilk;
+	/** Sa teinte au reflet I : le cœur et le corps n'ont pas la même, comme son pan de tissu quand il tourne. */
+	FBSVfxRamp DemainAt(int32 I) const;
 	FLinearColor Soot, Gem, Stone, Metal;
 	FBSVfxBudget Budget;
 	float CandelaPerEnergy = 12.f;
 	float Gain = 8.f;
+	/** Force de la tranche incandescente des dalles brisées. */
+	float SlabGain = 5.5f;
 	float FarM = 45.f;
 
 	/** heroes/<id>.json > vfx, et vfx.json > petard, orb, tank_slam, ram_start, wall_crash, items. */
 	FBSVfxSheet Fantassin, Severe, Demain9, Breche, Petard, OrbSheet, TankSlam, RamStart, WallCrash, Items, SevereCharge, MatchRift;
 	/** vfx.json > breche_moves : appui du Bond du bélier, bord des remparts en charge. */
 	FBSVfxSheet BrecheMoves;
+	FBSVfxHeavy FantassinHeavy, SevereHeavy, BrecheHeavy, DemainHeavy;
 	/** vfx.json > demain_9 : effets tenus de Demain-9 (BSDemainFx). */
 	FBSVfxSheet DemainHeld;
 
@@ -112,10 +133,16 @@ struct BESTSLAYER_API FBSVfxConfig
 	bool Load(const FBSVfxSources& Src, TArray<FString>& OutErrors, const FBSDangerPalette* Palette = nullptr,
 		EBSColorblindMode Mode = EBSColorblindMode::None);
 
+	/** Pierre des dalles brisées d'un lieu : fonderie, cour_nuit, cour_jour ou radome (vfx.json > broken_ground). Lieu inconnu : la Fonderie. */
+	FBSGroundStone GroundStone(const FString& Place) const;
+	/** Morceaux d'un ennemi (vfx.json > remains) ; nul s'il n'en a pas : débris communs de sa matière. */
+	const FBSVfxRemains* RemainsOf(const FString& EnemyId) const;
 	/** Matière d'un boss ; « forge » si l'id est inconnu. */
 	const FBSVfxSignature& SignatureOf(const FString& BossId) const;
 	/** Matière d'une attaque : la fonte garde son orange de feu, tout le reste prend la matière du boss (`grand_recycleur.gd` : "fonte"). */
 	const FBSVfxSignature& SignatureFor(const FString& BossId, const FString& Feel) const;
+	/** Son du choc : celui de l'attaque (« sound »), sinon celui de sa propre matière, sinon celui du boss. */
+	FString SoundFor(const FString& BossId, const FString& Feel) const;
 	const FBSVfxSignature* SignatureNamed(const FString& Name) const;
 	/** Attaque « boss.feel » ; nul si le ressenti n'est pas dans la table (l'impact se joue sans secousse). */
 	const FBSVfxBossAttack* AttackOf(const FString& BossId, const FString& Feel) const;
@@ -124,6 +151,9 @@ struct BESTSLAYER_API FBSVfxConfig
 	static float FeltKick(float KickM, float RadiusM, float DistanceM);
 
 private:
+	struct FPlace { FString Name; FBSGroundStone Stone; };
+	TArray<FPlace> Places;
+	TArray<FBSVfxRemains> Remains;
 	struct FNamed { FString Name; FBSVfxSignature Look; };
 	struct FBossLook { FString Boss; FString Signature; };
 	TArray<FNamed> Signatures;

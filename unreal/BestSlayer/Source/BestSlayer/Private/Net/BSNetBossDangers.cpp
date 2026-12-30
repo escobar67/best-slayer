@@ -28,7 +28,7 @@ namespace BSNetBossDangersImpl
 	// Mêmes teintes que chez l'hôte (UBSMatchCrapaudFx, UBSAstrariqueVisuals)
 	const FLinearColor Bile(0.30f, 0.90f, 0.06f);
 	const FLinearColor DryBile(0.11f, 0.34f, 0.03f);
-	const FLinearColor Grinder(1.f, 0.24f, 0.03f);
+	const FLinearColor Grinder = FLinearColor::FromSRGBColor(FColor(255, 138, 31));
 	const FLinearColor Stone(0.13f, 0.11f, 0.17f);
 	/** Rayon visuel du poids du Pendule (cm) et hauteur du cœur d'un rayon au-dessus du sol. */
 	constexpr float WeightRadiusCm = 110.f;

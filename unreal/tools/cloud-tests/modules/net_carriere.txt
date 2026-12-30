@@ -3,6 +3,7 @@
 Private/Core/BSSaveJson.cpp
 Private/Core/BSSaveDisk.cpp
 Private/Core/BSMetaModel.cpp
+Private/Core/BSHearth.cpp
 Private/Core/BSProfileStore.cpp
 Private/Core/BSSaveNotice.cpp
 Private/Core/BSContentHash.cpp
@@ -29,6 +30,8 @@ Private/Net/BSNetHeroPredictor.cpp
 Private/Net/BSNetBossFx.cpp
 Private/Net/BSNetForeseen.cpp
 Private/Net/BSNetPlay.cpp
+Private/Net/BSNetCode.cpp
+Private/Net/BSNetLan.cpp
 Private/Net/BSNetMenuView.cpp
 Private/Net/BSNetUpnp.cpp
 Private/Hero/Common/BSHeroStats.cpp

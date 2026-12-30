@@ -1,5 +1,9 @@
 #include "Tutorial/BSTutorialModel.h"
+
+#include "UI/BSCardArt.h"
+#include "UI/Menus/BSKeyGlyph.h"
 #include "UI/Menus/BSMenuDraw.h"
+#include "Core/BSLangue.h"
 
 namespace BSTutorialModelDetail
 {
@@ -27,6 +31,7 @@ namespace BSTutorialModelDetail
 		{TEXT("ultimate"), TEXT("E"), TEXT("Y")},
 		{TEXT("interact"), TEXT("F"), TEXT("X")},
 		{TEXT("open_offer"), TEXT("C"), TEXT("LB")},
+		{TEXT("lock_target"), TEXT("A"), TEXT("R3")},
 	};
 
 	static FVector2D Point(const FBSFlatJson& Json, const FString& Key, const FVector2D& Fallback)
@@ -227,6 +232,11 @@ FString BSTutorial::KeyName(const FString& Action, bool bPad)
 	return FString();
 }
 
+FString BSTutorial::SpokenKey(const FString& Action, bool bPad)
+{
+	return BSKeyGlyph::Spoken(KeyName(Action, bPad), bPad ? BSKeyGlyph::EPad::Yes : BSKeyGlyph::EPad::No);
+}
+
 TArray<FString> BSTutorial::KeyNames(const TArray<FString>& Actions, bool bPad)
 {
 	TArray<FString> Out;
@@ -306,7 +316,7 @@ bool BSTutorial::IsUnset(const FString& KeyLabel) { return KeyLabel == FString(T
 FString BSTutorial::MissedPhrase(const FBSMenuTexts& Texts, bool bPad)
 {
 	const FString Dash = KeyName(TEXT("dash"), bPad);
-	return IsUnset(Dash) ? FString(TEXT("TOUCHÉ  ·  sors de la zone rouge avant l'impact")) : Texts.Format(TEXT("cue.telegraph_missed"), {Dash});
+	return IsUnset(Dash) ? BS_TR("Touché  ·  sors de la zone rouge avant l'impact") : Texts.Format(TEXT("cue.telegraph_missed"), {SpokenKey(TEXT("dash"), bPad)});
 }
 
 FString BSTutorial::Phrase(const FBSMenuTexts& Texts, const FString& Key)
@@ -317,15 +327,22 @@ FString BSTutorial::Phrase(const FBSMenuTexts& Texts, const FString& Key)
 		const TCHAR* Text;
 	};
 	static const FRow Rows[] = {
-		{TEXT("tuto.checklist_title"), TEXT("Tutoriel · %s   %d / %d")},
-		{TEXT("tuto.done"), TEXT("Tutoriel terminé !")},
-		{TEXT("tuto.rift.reward"), TEXT("Si tu survis, tu gagnes de l'or, de la poussière de Faille et une carte rare ou mieux.")},
-		{TEXT("practice.sheet.dps"), TEXT("dégâts/s · 5 s")}};
+		{TEXT("tuto.checklist_title"), BS_N("Tutoriel · %s   %d / %d")},
+		{TEXT("tuto.done"), BS_N("Tutoriel terminé !")},
+		{TEXT("tuto.rift.reward"), BS_N("Si tu survis, tu gagnes de l'or, de la poussière de Faille et une carte rare ou mieux.")},
+		{TEXT("practice.sheet.dps"), BS_N("dégâts/s · 5 s")}};
 	for (const FRow& Row : Rows)
 	{
-		if (Key == FString(Row.Key)) { return FString(Row.Text); }
+		if (Key == FString(Row.Key)) { return BSLangue::Tr(FString(Row.Text)); }
 	}
 	return Texts.Get(Key);
+}
+
+FString BSTutorial::ReservePhrase(bool bPad)
+{
+	const FString Open = KeyName(TEXT("open_offer"), bPad);
+	return IsUnset(Open) ? BS_N("Tes prochaines cartes t'attendront. Donne une touche à la réserve dans les options.")
+		: BS_PACK("Tes prochaines cartes t'attendront ici. [%s] les ouvre quand tu veux, même en plein combat.", SpokenKey(TEXT("open_offer"), bPad));
 }
 
 FString BSTutorial::CardPhrase(const FBSMenuTexts& Texts, const FString& Key, bool bReserve, bool bPad)
@@ -335,10 +352,10 @@ FString BSTutorial::CardPhrase(const FBSMenuTexts& Texts, const FString& Key, bo
 		const FString Open = KeyName(TEXT("open_offer"), bPad);
 		if (IsUnset(Open))
 		{
-			return FString(TEXT("Chaque niveau gagné met 3 cartes en réserve, mais aucune touche ne les ouvre. Le cadre et les losanges donnent la rareté."));
+			return BS_TR("Chaque niveau gagné met 3 cartes en réserve, mais aucune touche ne les ouvre. Le cadre et les segments donnent la rareté.");
 		}
-		return FBSMenuTexts::Fill(TEXT("Chaque niveau gagné met 3 cartes en réserve. Appuie sur [%s] quand tu veux : tu en gardes une. Le cadre et les losanges donnent la rareté."),
-			{Open});
+		return BS_SAY("Chaque niveau gagné met 3 cartes en réserve. Appuie sur [%s] quand tu veux : tu en gardes une. Le cadre et les segments donnent la rareté.",
+			SpokenKey(TEXT("open_offer"), bPad));
 	}
 	return Phrase(Texts, Key);
 }
@@ -358,7 +375,7 @@ FString BSTutorial::Emblem(const FBSFlatJson& Art, const FString& Id, const FStr
 	{
 		Key = Art.TextOr(TEXT("fallback"), TEXT("defaut"));
 	}
-	return FString(TEXT("cards/emblem_")) + Key + FString(TEXT(".png"));
+	return BSCardArt::File(Art, Key);
 }
 
 TArray<FBSMenuPicked> BSTutorial::SampleCards(const FBSFlatJson& Loot, const FBSFlatJson& Art, const FString& HeroId, const TArray<FString>& Rarities)
@@ -384,13 +401,30 @@ TArray<FBSMenuPicked> BSTutorial::SampleCards(const FBSFlatJson& Loot, const FBS
 			}
 			FBSMenuPicked P;
 			P.Id = Get(TEXT("id"));
-			P.Name = Get(TEXT("name"));
+			P.Name = BSLangue::Tr(Get(TEXT("name")));
 			P.Rarity = Rarity;
-			P.Description = Get(TEXT("description"));
+			P.Description = BSLangue::ShowLines(Get(TEXT("description")));
 			P.Special = Special;
 			P.Kit = Get(TEXT("kit"));
 			P.Emblem = Emblem(Art, P.Id, Get(TEXT("family")), Hero, P.Kit);
+			P.Ground = Art.TextOr(TEXT("ground"), FString());
 			P.bAugment = !P.Kit.IsEmpty();
+			const FString Stats = Row + FString(TEXT(".stats."));
+			const auto Split = [&P](const FString& Key)
+			{
+				FString Word;
+				for (int32 N = 0; N <= Key.Len(); ++N)
+				{
+					const FString Ch = N < Key.Len() ? Key.Mid(N, 1) : FString(TEXT("_"));
+					if (Ch != FString(TEXT("_"))) { Word += Ch; }
+					else if (!Word.IsEmpty()) { P.Tokens.Add(Word); Word = FString(); }
+				}
+			};
+			for (const FBSFlatJson::FEntry& Entry : Loot.Entries)
+			{
+				if (Entry.Key.StartsWith(Stats)) { Split(Entry.Key.Mid(Stats.Len(), Entry.Key.Len() - Stats.Len())); }
+			}
+			Split(P.Special);
 			Out.Add(P);
 			break;
 		}
@@ -400,7 +434,7 @@ TArray<FBSMenuPicked> BSTutorial::SampleCards(const FBSFlatJson& Loot, const FBS
 
 FString BSTutorial::ComboText(const FBSMenuTexts& Texts, const FString& Kind, bool bPad)
 {
-	return ComboTextFor(Texts, Kind, KeyName(TEXT("attack"), bPad));
+	return ComboTextFor(Texts, Kind, SpokenKey(TEXT("attack"), bPad));
 }
 
 FString BSTutorial::ComboTextFor(const FBSMenuTexts& Texts, const FString& Kind, const FString& Attack)
@@ -423,6 +457,14 @@ FString BSTutorial::ComboTextFor(const FBSMenuTexts& Texts, const FString& Kind,
 		{TEXT("charge_followup"), TEXT("cue.charge_followup"), TEXT("attack")},
 		{TEXT("perfect_guard"), TEXT("cue.perfect_guard"), TEXT("")},
 		{TEXT("esquive_lue"), TEXT("cue.read_dodge"), TEXT("")},
+		// Frappe au rebond, propre à Unreal : un texte absent des traductions est rendu tel quel (FBSMenuTexts::Get)
+		{TEXT("rebound_hint"), BS_N("FRAPPE AU REBOND  ·  un seul [%s], juste après l'impact : ton arme chauffe"), TEXT("attack")},
+		{TEXT("rebound"), BS_N("CLIC JUSTE  ·  ton arme chauffe"), TEXT("")},
+		{TEXT("rebound_full"), BS_N("ARME BRÛLANTE  ·  finis ton combo : c'est la Trempe"), TEXT("")},
+		{TEXT("rebound_temper"), BS_N("TREMPE  ·  toute la chaleur dans un seul coup"), TEXT("")},
+		{TEXT("rebound_lost"), BS_N("CHALEUR PERDUE  ·  un seul [%s], juste après l'impact"), TEXT("attack")},
+		{TEXT("rush_tired"), BS_N("DASH ESSOUFFLÉ  ·  alterne avec ton combo, il revient en 3 s"), TEXT("")},
+		{TEXT("echo_ripe"), BS_N("ÉCHO MÛR  ·  rappelle-la maintenant : il frappe bien plus fort"), TEXT("")},
 		{TEXT("second_wind"), TEXT("cue.second_wind"), TEXT("")},
 		{TEXT("second_wind_ready"), TEXT("cue.second_wind_ready"), TEXT("")}};
 	for (const FRow& Row : Rows)

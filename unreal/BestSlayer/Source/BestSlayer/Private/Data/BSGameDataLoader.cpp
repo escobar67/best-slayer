@@ -1,7 +1,9 @@
 #include "Data/BSGameDataLoader.h"
 
+#include "Data/BSDataTuning.h"
 #include "BestSlayer.h"
 #include "Data/BSAssetPaths.h"
+#include "Data/BSGamePaths.h"
 #include "Dom/JsonObject.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -259,26 +261,50 @@ const TArray<FName>& FBSGameDataLoader::SliceEnemies()
 	return Ids;
 }
 
+const TArray<FName>& FBSGameDataLoader::AddedEnemies()
+{
+	static const TArray<FName> Ids = {TEXT("arpenteur"), TEXT("bourdon"), TEXT("glaneur")};
+	return Ids;
+}
+
 const TArray<FName>& FBSGameDataLoader::SliceBosses()
 {
 	static const TArray<FName> Ids = {TEXT("contremaitre"), TEXT("grand_recycleur"), TEXT("mere_crachat"), TEXT("astrarique")};
 	return Ids;
 }
 
+namespace BSGameDataLoaderImpl
+{
+	TSharedPtr<FJsonObject> ReadOneFile(const FString& Path, TArray<FString>& OutErrors)
+	{
+		FString Text;
+		if (!FFileHelper::LoadFileToString(Text, *Path))
+		{
+			OutErrors.Add(FString::Printf(TEXT("Fichier introuvable : %s"), *Path));
+			return nullptr;
+		}
+		TSharedPtr<FJsonObject> Root;
+		const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Text);
+		if (!FJsonSerializer::Deserialize(Reader, Root) || !Root.IsValid())
+		{
+			OutErrors.Add(FString::Printf(TEXT("JSON illisible : %s (%s)"), *Path, *Reader->GetErrorMessage()));
+			return nullptr;
+		}
+		return Root;
+	}
+}
+
 TSharedPtr<FJsonObject> FBSGameDataLoader::ReadJsonFile(const FString& Path, TArray<FString>& OutErrors)
 {
-	FString Text;
-	if (!FFileHelper::LoadFileToString(Text, *Path))
+	const TSharedPtr<FJsonObject> Root = BSGameDataLoaderImpl::ReadOneFile(Path, OutErrors);
+	const FString Tuning = Root.IsValid() ? BSDataTuning::FileFor(Path) : FString();
+	if (!Tuning.IsEmpty() && FPaths::FileExists(Tuning))
 	{
-		OutErrors.Add(FString::Printf(TEXT("Fichier introuvable : %s"), *Path));
-		return nullptr;
-	}
-	TSharedPtr<FJsonObject> Root;
-	const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Text);
-	if (!FJsonSerializer::Deserialize(Reader, Root) || !Root.IsValid())
-	{
-		OutErrors.Add(FString::Printf(TEXT("JSON illisible : %s (%s)"), *Path, *Reader->GetErrorMessage()));
-		return nullptr;
+		// Réglages illisibles : le jeu garde les valeurs de Godot, l'erreur est nommée
+		if (const TSharedPtr<FJsonObject> Changes = BSGameDataLoaderImpl::ReadOneFile(Tuning, OutErrors))
+		{
+			BSDataTuning::Merge(*Root, *Changes);
+		}
 	}
 	return Root;
 }
@@ -378,7 +404,8 @@ bool FBSGameDataLoader::ParseEnemy(FName Id, const TSharedPtr<FJsonObject>& Json
 	ReadNumberMap(Json, Out.Numbers);
 	ReadFlatNumberArrays(Json, Out.Numbers);
 	// Réglages d'apparence du type (Volant, Fissureur) : « look.<clé> », « fissure_look.<clé> »
-	for (const TCHAR* Group : {TEXT("look"), TEXT("fissure_look")})
+	// Deuxième attaque et jauge de rupture : « late_attack.<clé> », « poise.<clé> » ; coups du bestiaire : « moves.<coup>.<clé> »
+	for (const TCHAR* Group : {TEXT("look"), TEXT("fissure_look"), TEXT("late_attack"), TEXT("poise"), TEXT("moves")})
 	{
 		const TSharedPtr<FJsonObject>* Look = nullptr;
 		if (!Json->TryGetObjectField(Group, Look) || !Look)
@@ -387,10 +414,13 @@ bool FBSGameDataLoader::ParseEnemy(FName Id, const TSharedPtr<FJsonObject>& Json
 		}
 		const FString Prefix = FString(Group) + TEXT(".");
 		ReadNumbersDeep(*Look, Prefix, Out.Numbers);
-		FString Rock;
-		if ((*Look)->TryGetStringField(TEXT("rock_tint"), Rock) && Rock.StartsWith(TEXT("#")))
+		for (const TCHAR* Key : {TEXT("rock_tint"), TEXT("color")})
 		{
-			Out.Colors.Add(FName(*(Prefix + TEXT("rock_tint"))), FLinearColor::FromSRGBColor(FColor::FromHex(Rock)));
+			FString Tint;
+			if ((*Look)->TryGetStringField(Key, Tint) && Tint.StartsWith(TEXT("#")))
+			{
+				Out.Colors.Add(FName(*(Prefix + Key)), FLinearColor::FromSRGBColor(FColor::FromHex(Tint)));
+			}
 		}
 	}
 	const TSharedPtr<FJsonObject>* Resist = nullptr;
@@ -465,6 +495,22 @@ bool FBSGameDataLoader::ParseEnemyAI(const TSharedPtr<FJsonObject>& EnemiesJson,
 		Out.SkirtMemoryTicks = FMath::RoundToInt(*Ticks);
 	}
 	Out.ArenaCenter = FVector2D(Lists.FindRef(TEXT("arena_center_0")), Lists.FindRef(TEXT("arena_center_1")));
+	for (const TCHAR* Group : {TEXT("hit_reaction"), TEXT("poise")})
+	{
+		const TSharedPtr<FJsonObject>* Reaction = nullptr;
+		if (AI->TryGetObjectField(Group, Reaction) && Reaction)
+		{
+			ReadNumbersDeep(*Reaction, FString(Group) + TEXT("."), Out.Reactions);
+			TArray<FString> Finals;
+			if ((*Reaction)->TryGetStringArrayField(TEXT("heavy_tags"), Finals))
+			{
+				for (const FString& Final : Finals)
+				{
+					Out.FinalHitTags.Add(FName(*Final));
+				}
+			}
+		}
+	}
 	const TSharedPtr<FJsonObject>* Slam = nullptr;
 	if (AI->TryGetObjectField(TEXT("wall_slam"), Slam) && Slam)
 	{
@@ -499,6 +545,11 @@ bool FBSGameDataLoader::ParseBossCommon(const TSharedPtr<FJsonObject>& BossesJso
 		}
 	}
 	ReadNumberMap(GetJsonObject(BossesJson, TEXT("phase_change"), Where, OutErrors), Out.PhaseChange);
+	const TSharedPtr<FJsonObject>* Contact = nullptr;
+	if (BossesJson.IsValid() && BossesJson->TryGetObjectField(TEXT("contact"), Contact) && Contact)
+	{
+		ReadNumberMap(*Contact, Out.Contact);
+	}
 	const TSharedPtr<FJsonObject> Coop = GetJsonObject(BossesJson, TEXT("coop"), Where, OutErrors);
 	ReadNumber(Coop, TEXT("health_per_extra_hero"), Out.CoopHealthPerHero, Where + TEXT(" > coop"), OutErrors);
 	ReadNumber(Coop, TEXT("stagger_per_extra_hero"), Out.CoopStaggerPerHero, Where + TEXT(" > coop"), OutErrors);
@@ -717,7 +768,7 @@ bool FBSGameDataLoader::ParseFeedback(const TSharedPtr<FJsonObject>& Json, FBSFe
 
 FString FBSGameDataLoader::DefaultSliceFile()
 {
-	return FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("Data/partie_courte.json"));
+	return BSGamePaths::Project(TEXT("Data/partie_courte.json"));
 }
 
 bool FBSGameDataLoader::LoadAll(const FString& DataDir, FBSGameData& OutData, TArray<FString>& OutErrors, const FString& SliceFile)
@@ -744,6 +795,15 @@ bool FBSGameDataLoader::LoadAll(const FString& DataDir, FBSGameData& OutData, TA
 			const TSharedPtr<FJsonObject> Type = GetJsonObject(Types, *EnemyId.ToString(), TEXT("enemies.json > types"), OutErrors);
 			FBSEnemyData Enemy;
 			if (Type.IsValid() && ParseEnemy(EnemyId, Type, Enemy, OutErrors))
+			{
+				OutData.Enemies.Add(EnemyId, Enemy);
+			}
+		}
+		for (const FName& EnemyId : AddedEnemies())
+		{
+			const TSharedPtr<FJsonObject>* Type = nullptr;
+			FBSEnemyData Enemy;
+			if (Types.IsValid() && Types->TryGetObjectField(EnemyId.ToString(), Type) && Type && ParseEnemy(EnemyId, *Type, Enemy, OutErrors))
 			{
 				OutData.Enemies.Add(EnemyId, Enemy);
 			}

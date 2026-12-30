@@ -6,6 +6,7 @@
 #include "Combat/BSDashModel.h"
 #include "Hero/Common/BSHeroHurtHooks.h"
 #include "Hero/Common/BSHeroDuelState.h"
+#include "Hero/Common/BSHeroReflex.h"
 
 /**
  * Combat du Fantassin en logique pure (GDD Combat F3 à F7, Contrôleur du héros règle 3 et F4, Héros & compétences),
@@ -58,6 +59,8 @@ struct BESTSLAYER_API FBSCombatTickInput
 	FVector Position = FVector(0, 0, 0);
 	/** Vitesse actuelle (m/s), celle que le mouvement du personnage a réellement gardée. */
 	FVector Velocity = FVector(0, 0, 0);
+	/** Place libre jusqu'à la cible dans l'axe du coup (m), murs et vide compris ; négative = pas de cible, aucun pas imposé. */
+	float StepRoomM = -1.f;
 };
 
 /** Ce que le corps doit faire à ce tick. */
@@ -158,6 +161,8 @@ struct BESTSLAYER_API FBSHitSpec
 	bool bArea = false;
 	/** L'estoc et l'onde de la plongée ne font jamais de critique (`hero_plunge.gd`). */
 	bool bCanCrit = true;
+	/** Numéro de la frappe (FBSKitHit::Blow). */
+	int32 Blow = 0;
 };
 
 /** Coup d'un ennemi sur le héros, en unités du simulateur (m, m/s). */
@@ -370,18 +375,27 @@ public:
 	/** Portée de la lame (attack.range × sword_reach_mult). */
 	float SwordReach() const { return Config.Range * Config.SwordReachMult; }
 
+	/** Mémoire d'appui, chaleur et pas imposé, communs aux quatre héros. */
+	FBSHeroReflex& GetReflex() { return Reflex; }
+	const FBSHeroReflex& GetReflex() const { return Reflex; }
+	/** Un clic gardé peut faire partir un coup à ce tick : la visée aimantée doit être à jour. */
+	bool WantsSwingAim() const { return bAttacking || bAttackBuffered || bCharging || Reflex.IsHeld(EBSHeroAction::Attack); }
+	/** Étourdi, en réception ou en ruée : l'appui gardé attend sans vieillir. */
+	bool IsActionLocked() const { return StaggerTicks > 0 || bPlunging || PlungeRecover > 0 || StrikeTicksLeft > 0 || StrikeRecover > 0; }
+
 	// --- Lecture (HUD, animation, tests) ---
 	bool IsAttacking() const { return bAttacking; }
 	bool IsDashing() const { return Dash.IsDashing(); }
 	bool IsLunging() const { return StrikeTicksLeft > 0; }
 	bool IsPlunging() const { return bPlunging; }
 	/**
-	 * Invulnérable : dash, percée (GDD Combat, « percée invulnérable »), début d'un Estoc chargé armé par le rappel,
+	 * Invulnérable : dash, début de la percée (toute la ruée après une esquive lue, ou sans réglage `invulnerable_ticks`), début d'un Estoc chargé armé par le rappel,
 	 * préparation de l'ultime, juste après un coup reçu, mort. L'Estoc chargé, lui, reste un engagement.
 	 */
 	bool IsInvulnerable() const
 	{
-		return Dash.IsDashing() || (StrikeTicksLeft > 0 && (Special == ESpecial::Dash || (LungeInvulnAbove >= 0 && StrikeTicksLeft > LungeInvulnAbove)))
+		return Dash.IsDashing() || (Special == ESpecial::Dash && Reflex.GuardsDashStrike(StrikeTicksLeft, Config.DashAttackStrikeTicks, bReadThisDash))
+			|| (StrikeTicksLeft > 0 && LungeInvulnAbove >= 0 && StrikeTicksLeft > LungeInvulnAbove)
 			|| bUltWindup || HurtTicks > 0 || bDead;
 	}
 	bool IsDead() const { return bDead; }
@@ -440,6 +454,8 @@ private:
 	void Emit(EBSCombatEvent Type);
 	FBSCombatEventData& EmitData(EBSCombatEvent Type);
 
+	void RunActions(const FBSCombatTickInput& In);
+	EBSPressAnswer AttackAnswer(const FBSCombatTickInput& In) const;
 	void RequestAttack(const FBSCombatTickInput& In);
 	void StartSwing(const FBSCombatTickInput& In);
 	void ProcessSwing(const FBSCombatTickInput& In);
@@ -474,6 +490,7 @@ private:
 	FBSCombatConfig Config;
 	FBSAttackRunner Runner;
 	FBSDashModel Dash;
+	FBSHeroReflex Reflex;
 
 	TArray<FBSCombatEventData> Events;
 	FBSCombatMoveOutput Move;
@@ -510,6 +527,8 @@ private:
 	bool bFacingSet = false;
 	int32 ChargeTicks = 0;
 	int32 HoldTicks = 0;
+	/** Coup du combo coupé par la charge, à reprendre si elle est relâchée trop tôt ; −1 = le combo repart du début. */
+	int32 ChargeLinkStep = -1;
 	bool bHoldEligible = false;
 	/** Le coup du combo en cours a touché (Lame montante enchaînée d'un finisher). */
 	bool bSwingLanded = false;

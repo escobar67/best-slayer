@@ -5,6 +5,7 @@
 #include "Styling/SlateBrush.h"
 #include "Combat/BSHeroCombatComponent.h"
 #include "UI/BSHudModels.h"
+#include "UI/Menus/BSTextFit.h"
 #include "BSCombatHudWidget.generated.h"
 
 class ABSBossBase;
@@ -109,6 +110,8 @@ private:
 	float SafeRefresh = 0.f;
 	/** Nom et épithète du boss (bosses.json), lus quand il apparaît. */
 	FText BossName;
+	mutable FBSTextFit::FMemory BossText;
+	int32 BossLangue = -1; // langue dans laquelle ces deux noms sont écrits
 	FText BossEpithet;
 
 	TWeakObjectPtr<ABSWaveDirector> Director;
@@ -146,8 +149,7 @@ private:
 	/** Touche du dash choisie par le joueur, sinon DashKeyLabel ou DashPadLabel. */
 	FText DashLabel() const;
 	int32 PaintWaveLine(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Base, float A) const;
-	int32 PaintBossBar(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Base, float A) const;
-	int32 PaintStagger(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Base, float A, float Top) const;
+	int32 PaintBossBar(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float Base, float A) const;
 	int32 PaintBanner(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Base, float A) const;
 	int32 PaintEdges(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer) const;
 	int32 PaintHurtDirection(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer) const;

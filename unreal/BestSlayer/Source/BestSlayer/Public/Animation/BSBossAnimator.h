@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Animation/BSAnimTypes.h"
+#include "Animation/BSBossGesture.h"
 
 /**
  * Animations d'un boss (portage de boss_model.gd > _process et _play) : clip choisi d'après l'état et l'attaque
@@ -19,6 +20,8 @@ struct BESTSLAYER_API FBSBossClipEntry
 {
 	FString Key;
 	FBSAnimClip Clip;
+	/** Geste propre par-dessus un morceau du clip (ripostes) ; invalide : aucun. */
+	FBSBossGesture Gesture;
 };
 
 struct BESTSLAYER_API FBSBossAnimConfig
@@ -31,11 +34,16 @@ struct BESTSLAYER_API FBSBossAnimConfig
 	float IntroTimeS = 2.f;
 	/** Pas de marche (s entre deux pas à vitesse 1) ; 0 = aucun. */
 	float StepIntervalS = 0.f;
+	/** Temps pour rendre les os d'un geste au clip suivant (s). */
+	float GestureReleaseS = 0.16f;
 
 	/** Clip sous ce nom de jeu (nul s'il manque). */
 	const FBSAnimClip* Find(const FString& Key) const;
 	/** Ajoute (ou remplace) un clip ; bLoop d'après les boucles du boss. */
 	void Set(const FString& Key, const FBSAnimClip& Clip);
+	/** Geste propre de ce nom de jeu, sur le clip Clip ; faux (et rien ne change) si le clip manque. */
+	bool SetGesture(const FString& Key, const FBSAnimClip& Clip, const FBSBossGesture& Gesture);
+	const FBSBossGesture* FindGesture(const FString& Key) const;
 };
 
 struct BESTSLAYER_API FBSBossAnimInput
@@ -86,6 +94,10 @@ public:
 	/** Nom de jeu du clip en cours. */
 	const FString& GetCurrent() const { return Current; }
 	float GetHitLock() const { return HitLock; }
+	/** Os tournés par le geste en cours, par-dessus le clip. */
+	const TArray<FBSBossTurn>& GetTurns() const { return Gestures.GetTurns(); }
+	float GetLiftM() const { return Gestures.GetLiftM(); }
+	const TArray<FString>& GetFreeFeet() const { return Gestures.GetFreeFeet(); }
 
 private:
 	FBSBossAnimConfig Config;
@@ -98,10 +110,11 @@ private:
 	float StepLeft = 0.f;
 	float Rate = 1.f;
 	bool bDead = false;
+	FBSBossGesturePlayer Gestures;
 	TArray<FBSClipCommand> Pending;
 	TArray<FBSBossAnimCue> Cues;
 
 	/** _play de boss_model.gd ; faux si le clip manque. */
-	bool Play(const FString& Key, float InRate, bool bRestart, FBSClipCommand& Out);
+	bool Play(const FString& Key, float InRate, bool bRestart, FBSClipCommand& Out, float RiseS = -1.f);
 	void Steps(float Dt);
 };

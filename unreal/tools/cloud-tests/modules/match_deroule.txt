@@ -13,6 +13,7 @@ Private/Progression/BSXpCurve.cpp
 Private/Progression/BSDropTables.cpp
 Private/Progression/BSMutators.cpp
 Private/Progression/BSRunProgression.cpp
+Private/Progression/BSPvpCards.cpp
 Private/Waves/BSWaveTables.cpp
 Private/Waves/BSWaveCompose.cpp
 Private/Waves/BSWaveFlow.cpp
@@ -22,7 +23,12 @@ Private/Waves/BSWaveSchedule.cpp
 Private/Match/BSMatchRules.cpp
 Private/Match/BSMatchState.cpp
 Private/Match/BSMatchEvents.cpp
+Private/Match/BSMatchTwist.cpp
 Private/Match/BSMatchRun.cpp
 Private/Tests/BSMatchRunTest.cpp
 Private/Core/BSSaveJson.cpp
 Private/Core/BSRunSave.cpp
+Private/Core/BSSaveDisk.cpp
+Private/Core/BSHearth.cpp
+Private/Core/BSMetaModel.cpp
+Private/Core/BSProfileStore.cpp

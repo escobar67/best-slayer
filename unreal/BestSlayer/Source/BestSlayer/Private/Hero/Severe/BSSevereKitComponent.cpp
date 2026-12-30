@@ -257,6 +257,7 @@ void UBSSevereKitComponent::GetCrescents(TArray<FBSSevereCrescentView>& OutViews
 		View.Phase = static_cast<EBSSevereCrescentPhase>(static_cast<uint8>(F.Phase));
 		View.Size = Index < SevereFirstCrescents ? Orbit.SizeFirst : Orbit.SizeExtra;
 		View.bBurning = F.bBurning;
+		View.Edge = F.Phase == FBSSevereCrescents::EPhase::Orbit ? Kit.GetEdgeLit() : 0.f;
 	}
 }
 

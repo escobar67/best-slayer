@@ -23,7 +23,8 @@ namespace BSAaaBossDetail
 	constexpr double SpitApexCm = 700.0;
 	/** Clés des traînes de crachat, hors des plages d'ABSVfxWorld. */
 	constexpr int32 SpitTrail = 300000;
-	const FLinearColor GrinderRed(0.9f, 0.1f, 0.05f);
+	/** Les broyeurs du bord brûlent (type « feu ») : l'orange du feu, chez l'hôte comme chez l'invité (BSNetBossDangers). */
+	const FLinearColor GrinderFire = FLinearColor::FromSRGBColor(FColor(255, 138, 31));
 	constexpr float DrumRadiusCm = 95.f;
 	constexpr float DrumDegPerS = 260.f;
 }
@@ -344,7 +345,7 @@ void ABSAaaWorld::StepRecycler(float Dt)
 	{
 		const float FloorZ = static_cast<float>(Boss->GetActorLocation().Z) - Boss->GetSimpleCollisionHalfHeight();
 		const FVector Center(Boss->ArenaCenter.X, Boss->ArenaCenter.Y, FloorZ);
-		BSAaaZone::GrinderBands(Center, Boss->GetGrinderInnerEdgeCm(), Boss->GetGrinderWidthCm(), GrinderRed, Bands);
+		BSAaaZone::GrinderBands(Center, Boss->GetGrinderInnerEdgeCm(), Boss->GetGrinderWidthCm(), GrinderFire, Bands);
 		for (int32 I = 0; I < Bands.Num(); ++I)
 		{
 			FeedZone(Boss, 900000 + I, Bands[I]);

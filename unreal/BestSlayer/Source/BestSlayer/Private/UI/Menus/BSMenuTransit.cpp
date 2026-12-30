@@ -6,6 +6,7 @@
 #include "Engine/World.h"
 #include "Framework/Application/SlateApplication.h"
 #include "HAL/PlatformTime.h"
+#include "Loading/BSRunPreload.h"
 #include "Misc/App.h"
 #include "MoviePlayer.h"
 #include "UI/Menus/BSMenuDataLoader.h"
@@ -130,6 +131,7 @@ void UBSMenuTransit::Begin(const FBSMenuLoadCard& Card, const FBSMenuTexts& Text
 	// Hasard d'affichage : ne touche pas au tirage de la partie
 	Shown.FirstTip = BSMenuLoading::QuickTip(Texts, State->Pass.Tuning.TipCount, static_cast<int32>(FPlatformTime::Cycles64() % 1000u));
 	State->Pass.Start(Shown, FPlatformTime::Seconds());
+	for (const FString& Face : State->Pass.Faces()) { Textures->Find(Face); }
 	ShowVeil();
 	if (!StepHandle.IsValid())
 	{
@@ -141,6 +143,7 @@ void UBSMenuTransit::Begin(const FBSMenuLoadCard& Card, const FBSMenuTexts& Text
 bool UBSMenuTransit::Step(float DeltaTime)
 {
 	const double Now = FPlatformTime::Seconds();
+	State->Pass.Hold(UBSRunPreload::IsHolding(GetGameInstance()), UBSRunPreload::Share(GetGameInstance()));
 	if (bLoaded)
 	{
 		bLoaded = false;

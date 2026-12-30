@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Presentation/BSArmEase.h"
 #include "Presentation/BSBossFraming.h"
 
 class UCapsuleComponent;
@@ -100,19 +101,18 @@ struct BESTSLAYER_API FBSPresentationData
 	float PitchMinDeg = -60.f;
 	float PitchMaxDeg = 35.f;
 
-	/** Boss au corps à corps : recul et relevé de caméra en plus (`boss_close`). */
-	float BossCloseExtraDistanceM = 0.f;
-	/** Boss entier dans le cadre, sous la barre de vie ; BossTiltK : vitesse du relevé (1/s). */
+	/** Boss entier dans le cadre, sous la barre de vie, mains et armes comprises (`boss_close`). */
 	FBSBossFraming BossFraming;
-	float BossTiltK = 3.f;
-	float BossCloseNearM = 4.5f;
-	float BossCloseFarM = 10.f;
-	/** Part 0 à 1 du cadrage rapproché selon la distance au boss (m). */
-	float BossCloseShare(float DistanceM) const
-	{
-		const float Span = FMath::Max(BossCloseFarM - BossCloseNearM, 0.01f);
-		return FMath::Clamp((BossCloseFarM - DistanceM) / Span, 0.f, 1.f);
-	}
+	FBSBossLens::FPace BossPace;
+	/** Os suivis en plus du corps, par boss, et épaisseur ajoutée autour (m). */
+	TMap<FName, TArray<FName>> BossBones;
+	float BossBonePadM = 0.f;
+	/** Bras de caméra contre les murs (`camera_arm`) ; section absente : celui d'Unreal. */
+	FBSArmEase::FConfig CameraArm;
+	/** Corps traversé par l'objectif : caché au joueur sous cette marge (m) ; 0 : jamais. */
+	float CameraBodyMarginM = 0.f;
+	/** Boss : épaisseur (m) de son corps autour de ses os ; 0 : sa capsule. */
+	float CameraBossFleshM = 0.f;
 
 	/** Distance caméra → pivot (m) sous laquelle le héros n'est plus dessiné pour son joueur ; 0 = jamais. */
 	float HeroHideDistanceM = 0.f;

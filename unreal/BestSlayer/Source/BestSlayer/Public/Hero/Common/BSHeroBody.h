@@ -49,10 +49,14 @@ struct BESTSLAYER_API FBSHeroBodyConfig
 	float ReadEmpoweredS = 0.f;
 	float ReadDamageBonus = 0.f;
 
+	/** Mémoire d'appui, Frappe au rebond, pas imposé (`Data/reglages/`). */
+	FBSHeroReflexConfig Reflex;
+
 	/** Mêmes réglages que ceux du Fantassin (FBSCombatConfig), pour la non-régression et un héros sans bloc propre. */
 	static FBSHeroBodyConfig FromCombatConfig(const FBSCombatConfig& C);
 	/** Dash propre au héros (`heroes/<id>.json > dash` : speed, ticks) ; garde la valeur commune si la clé manque. */
 	void ApplyHeroDash(const FBSFlatJson& HeroJson);
+	void ReadReflex(const FBSFlatJson& HeroJson, const FBSFlatJson& ControllerJson);
 
 	int32 InputBufferTicks() const { return FMath::RoundToInt(InputBufferSeconds * 60.f); }
 };
@@ -137,6 +141,14 @@ public:
 	FBSInputBuffer SkillBuffer;
 	/** Note les appuis du tick dans les mémoires. */
 	void PressInputs(bool bAttack, bool bDash, bool bJump, bool bSkill);
+	/** Dash et saut du tick : l'appui, ou celui que la mémoire unique garde. À rendre en fin de tick à SettleMoves. */
+	void OfferMoves(bool bDashPressed, bool bJumpPressed);
+	void SettleMoves(bool bDashPressed, bool bJumpPressed);
+
+	/** Réflexes partagés avec le Fantassin ; le kit y pose ses appuis, ses impacts et son pas. */
+	FBSHeroReflex Reflex;
+	/** Une esquive lue a eu lieu pendant ce dash ou la ruée qui le prolonge. */
+	bool ReadThisDash() const { return bReadThisDash; }
 
 	// --- Dash propre au héros ---
 	/** Démarre le dash vers Dir (à plat) si la recharge, le sol et l'étourdissement le permettent. */
@@ -161,6 +173,7 @@ public:
 	void RestoreSkillCooldown(float Left, float Total);
 	/** `HeroKit.cooldown_after_cut` : reste = max(reste − Cut, min(reste, Floor)) (secondes). */
 	void CutSkillCooldown(float CutSeconds, float FloorSeconds = 0.f);
+	int32 SkillTicks() const { return SkillTicksLeft; }
 	bool SkillReady() const { return SkillTicksLeft <= 0; }
 	float SkillCooldownLeft() const { return SkillTicksLeft * TickSeconds; }
 	float SkillCooldownRatio() const { return SkillTicksTotal > 0 ? static_cast<float>(SkillTicksLeft) / SkillTicksTotal : 0.f; }
@@ -244,6 +257,8 @@ private:
 	bool bReadThisDash = false;
 	int32 ReadTicks = 0;
 	bool bReadSpent = false;
+	bool bOfferedDash = false;
+	bool bOfferedJump = false;
 	int32 SkillTicksLeft = 0;
 	int32 SkillTicksTotal = 0;
 	int32 SinceFloor = 0;

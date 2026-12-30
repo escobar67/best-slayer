@@ -74,17 +74,24 @@ public:
 
 	/** Ajoute un exemplaire d'un effet (`loot_items.json > items.<id>.special`). */
 	void AddSpecial(const FString& Special);
+	void DropSpecial(const FString& Special) { Specials.Drop(Special); }
+	/** Effets de la forge déjà posés sur ce corps (UBSMatchHeroRig::FollowForge). */
+	int32 ForgeGiven = 0;
 	int32 CountOf(const FString& Special) const { return Specials.Count(Special); }
 	/** État des effets (HUD, suspension) ; nullptr avant Ensure. */
 	const FBSItemEffects* GetEffects() const { return Effects.Get(); }
-	/** Partie reprise : éliminations à faire avant que la Cape du Dernier Souffle se réarme. */
-	void RestoreBreath(int32 KillsLeft);
+	/** Partie reprise : éliminations avant que la Cape du Dernier Souffle se réarme, dettes de la Faille consommées. */
+	void RestoreBreath(int32 KillsLeft, int32 DebtsUsed = 0);
+	/** Duel : cape permise ou non ; RechargeS > 0 : réarmée par le temps, plus par les monstres. */
+	void SetDuelBreath(bool bAllowed, float RechargeS);
 	/** Héros dont l'hôte décide la vie et la mort : la cape attend son annonce (Breathe) au lieu de se déclencher. */
 	void FollowToldDeaths();
 	void Breathe();
 	/** Coup ou mort annoncés par l'hôte, que le kit de ce poste n'a pas vus : les effets « au coup » et « à l'élimination » partent. */
 	void HearHit(AActor& Struck, const FString& Tag, int32 Final) { NoteHit(&Struck, Tag, Final, false); }
 	void HearKill(AActor& Victim, bool bByItem);
+	/** Coup d'un objet sur un corps donné, dégâts déjà multipliés par ceux du héros ; rend les dégâts portés. */
+	int32 StrikeOne(AActor& Struck, float Damage, const FString& Tag, const FVector& FromFeetM);
 
 	/** Coups des effets : le volant les compte et les montre comme ceux du héros. */
 	FBSOnItemHit OnItemHit;
@@ -100,6 +107,8 @@ public:
 	virtual float HeroHealth() const override;
 	virtual float HeroMaxHealth() const override;
 	virtual float HeroArmor() const override;
+	virtual int32 ItemWave() const override;
+	virtual FString ItemHero() const override { return HeroId.ToString(); }
 	virtual float HealHero(float Amount) override;
 	virtual void SurviveAtOneHealth(float InvulnSeconds) override;
 	virtual void CutSkillCooldown(float Seconds) override;
@@ -164,7 +173,7 @@ private:
 	/** Marque les effets qui durent (bouclier, charges, riposte), à intervalle régulier. */
 	void ShowHeldEffects();
 	FVector HeroAttackDir() const;
-	void NoteHit(AActor* Struck, const FString& Tag, int32 Final, bool bKilled);
+	void NoteHit(AActor* Struck, const FString& Tag, int32 Final, bool bKilled, int32 Blow = 0);
 	/** Finisher de mêlée, ou des remparts : devant le héros. */
 	void NoteFinisherAhead(bool bAddToHits);
 	AActor* ActorOf(uint64 Id) const;
@@ -187,6 +196,8 @@ private:
 	TWeakObjectPtr<UBSHeroCombatComponent> Fantassin;
 
 	FName HeroId;
+	/** Partie de la vague lue par ItemWave, cherchée une fois. */
+	mutable TWeakObjectPtr<const class ABSMatchDirector> Match;
 	FBSItemsData Data;
 	FBSItemSpecials Specials;
 	TUniquePtr<FBSItemEffects> Effects;

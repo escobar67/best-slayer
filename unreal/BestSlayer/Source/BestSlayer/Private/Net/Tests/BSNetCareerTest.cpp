@@ -73,6 +73,59 @@ BS_TEST(FBSNetCareerOnce, "BestSlayer.NetCareer.CountedOnce")
 	BS_PASS;
 }
 
+BS_TEST(FBSNetCareerCause, "BestSlayer.NetCareer.CauseAndBossesTravel")
+{
+	// Ce que l'invité reçoit suffit à nourrir son Foyer : qui l'a tué, et les boss tombés
+	FBSNetRun Run;
+	Run.Wave = 6;
+	Run.Killer = FBSNetCareer::CodeOf(TEXT("tireur"));
+	Run.Bosses = FBSNetCareer::MaskOf({FString(TEXT("contremaitre")), FString(TEXT("astrarique"))});
+	FBSNetWriter W;
+	Run.Write(W);
+	FBSNetReader R(W.Bytes);
+	FBSNetRun Out;
+	Out.Read(R);
+	const FBSSaveValue Told = FBSNetCareer::RunOf(Out, TEXT("severe"));
+	BS_TRUE("tueur", Told["killer"].AsText() == "tireur");
+	BS_TRUE("boss", Told["bosses"].AsText() == "contremaitre,astrarique");
+	Out.Killer = FBSNetCareer::DuelMark;
+	BS_TRUE("un duel se dit duel", FBSNetCareer::RunOf(Out, TEXT("severe"))["killer"].AsText() == "duel");
+	Out.Killer = 250;
+	BS_TRUE("un numéro inconnu ne ment pas", FBSNetCareer::RunOf(Out, TEXT("severe"))["killer"].AsText().empty());
+	BS_PASS;
+}
+
+BS_TEST(FBSNetCareerStamps, "BestSlayer.NetCareer.PoinconsParProfil")
+{
+	using namespace BSNetCareerTests;
+	// Même partie, mêmes épreuves : chaque profil touche ses poinçons, et seulement s'il gagne
+	const auto StampsAfter = [](EBSMatchResult Result, int32 Taken)
+	{
+		FBSNetRun Run = Seen(20, 3);
+		Run.Stamps = Taken;
+		FBSNetWriter W;
+		Run.Write(W);
+		FBSNetReader R(W.Bytes);
+		FBSNetRun Told;
+		Told.Read(R);
+		FBSMemoryDisk Disk;
+		FBSSaveValue Hearth;
+		BSSaveJson::Parse(R"({"ouvrages":[{"id":"or","paliers":[{"type":"page","cible":"a","nom":"A","braises":99}]}],"banc":[{"type":"titre","cible":"titre_sans_gants","nom":"Sans les gants","poincons":4}],"banc_court":{"vague":12,"poincons":4}})", Hearth);
+		FBSProfileConfig Config = BSCoreTestData::SaveConfig();
+		Config.SetHearth(Hearth);
+		FBSProfileStore Store(Disk, Config);
+		Store.Load();
+		FBSNetCareer Career;
+		Career.Begin(Store, RunA, Hero);
+		Career.Finish(Store, Result, Told);
+		return static_cast<int32>(Store.Get()["foyer"]["banc"].AsInt());
+	};
+	BS_EQ("sans épreuve : rien", StampsAfter(EBSMatchResult::Won, 0), 0);
+	BS_EQ("gagnée avec cinq poinçons", StampsAfter(EBSMatchResult::Won, 5), 5);
+	BS_EQ("perdue : rien", StampsAfter(EBSMatchResult::Lost, 5), 0);
+	BS_PASS;
+}
+
 BS_TEST(FBSNetCareerCut, "BestSlayer.NetCareer.HostLostKeepsGains")
 {
 	using namespace BSNetCareerTests;

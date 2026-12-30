@@ -107,9 +107,11 @@ void BSItemCueFx::Play(FBSVfxSim& Sim, const FBSVfxConfig& Config, const FBSItem
 	const FVector From = Cue.From * CueCm;
 	const FVector To = Cue.To * CueCm;
 	const float RadiusCm = Cue.Radius * static_cast<float>(CueCm);
+	const float HoldS = static_cast<float>(Config.Items.Json.NumberOr(LookKey(Cue.Effect, TEXT("hold_s")), 0.8));
 	switch (Cue.Shape)
 	{
 	case EBSItemCue::Burst:
+		if (BSVfxRecipes::ItemZone(Sim, Config, Style, From, RadiusCm, Color, Density, HoldS)) { break; }
 		if (Style == TEXT("whirl")) { BSVfxRecipes::ItemWhirl(Sim, Config, From, RadiusCm, Color); }
 		else if (Style == TEXT("rampart")) { BSVfxRecipes::ItemRampart(Sim, Config, From, RadiusCm, Color); }
 		else if (Style == TEXT("star")) { BSVfxRecipes::ItemStar(Sim, Config, From, RadiusCm, Color, Density); }
@@ -124,6 +126,7 @@ void BSItemCueFx::Play(FBSVfxSim& Sim, const FBSVfxConfig& Config, const FBSItem
 		else { BSVfxRecipes::ItemBurst(Sim, Config, From, RadiusCm, Color, Density); }
 		break;
 	case EBSItemCue::Line:
+		if (BSVfxRecipes::ItemWay(Sim, Config, Style, From, To, RadiusCm, Color)) { break; }
 		if (Style == TEXT("dart")) { BSVfxRecipes::ItemDart(Sim, Config, From, To, RadiusCm, Color); }
 		else if (Style == TEXT("arc")) { BSVfxRecipes::ItemArc(Sim, Config, From, To, Color); }
 		else if (Style == TEXT("rail")) { BSVfxRecipes::ItemRail(Sim, Config, From, To, Color); }
@@ -131,7 +134,10 @@ void BSItemCueFx::Play(FBSVfxSim& Sim, const FBSVfxConfig& Config, const FBSItem
 		else { BSVfxRecipes::ItemSlash(Sim, Config, From, To, RadiusCm, Color); }
 		break;
 	case EBSItemCue::Pulse: BSVfxRecipes::ItemPulse(Sim, Config, From, Color); break;
-	case EBSItemCue::Ready: BSVfxRecipes::ItemReady(Sim, Config, From, Color); break;
+	case EBSItemCue::Ready:
+		// Un geste à retardement pose un objet, tenu jusqu'à ce qu'il parte ; sinon, l'aspiration commune
+		if (!BSVfxRecipes::ItemLaid(Sim, Config, Config.Items.Json.TextOr(LookKey(Cue.Effect, TEXT("laid")), FString()), From, RadiusCm, Color, HoldS)) { BSVfxRecipes::ItemReady(Sim, Config, From, Color); }
+		break;
 	case EBSItemCue::Broken: BSVfxRecipes::ItemBroken(Sim, Config, From, Color); break;
 	}
 }

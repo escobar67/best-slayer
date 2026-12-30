@@ -94,6 +94,7 @@ BS_TEST(FBSMatchPlayTeamTest, "BestSlayer.Match.PlayTeam")
 	BS_FALSE("un événement regarde toute l'équipe", BSMatchPlay::IsPersonalNotice(TEXT("started")));
 	BS_FALSE("la Faille aussi", BSMatchPlay::IsPersonalNotice(TEXT("rift_accepted")));
 
+	BS_TRUE("un boss debout n'affiche jamais 0 %", BSMatchPlay::LeftPercent(0.001f) == 1 && BSMatchPlay::LeftPercent(0.114f) == 12 && BSMatchPlay::LeftPercent(1.f) == 100);
 	BS_TRUE("solo : vies restantes", BSMatchPlay::DownText(2.4f, true, 2, 0, 0.f) == FString(TEXT("Retour dans 3 s  ·  Encore 2 vies")));
 	BS_TRUE("solo : une vie", BSMatchPlay::DownText(1.f, true, 1, 0, 0.f) == FString(TEXT("Retour dans 1 s  ·  Encore 1 vie")));
 	BS_TRUE("solo : dernière", BSMatchPlay::DownText(-1.f, true, 0, 0, 0.f) == FString(TEXT("Dernière vie")));
@@ -129,9 +130,6 @@ BS_TEST(FBSMatchPlayGuideTest, "BestSlayer.Match.PlayGuides")
 	BS_TRUE("dans le dos : flèche vers le bas", Way(-800.0, 0.0, 0.0).Y > 0.99);
 	BS_TRUE("dans le dos à droite", Way(-800.0, 800.0, 0.0).X > 0.5 && Way(-800.0, 800.0, 0.0).Y > 0.5);
 	BS_NEAR("sur la caméra : direction quand même", Way(0.0, 0.0, 0.0).Size(), 1.0, 1e-6);
-	BS_NEAR("rien à l'écran : annonce immédiate", BSMatchPlay::AnnounceAt(50.0, 10.0, 3.6), 50.0, 1e-9);
-	BS_NEAR("deux annonces ensemble : l'une après l'autre", BSMatchPlay::AnnounceAt(50.0, 50.0, 3.6), 53.6, 1e-9);
-	BS_NEAR("jamais plus de deux annonces d'attente", BSMatchPlay::AnnounceAt(50.0, 90.0, 3.6), 57.2, 1e-9);
 	BS_PASS;
 }
 
@@ -297,6 +295,12 @@ BS_TEST(FBSMatchPlayLaunchTest, "BestSlayer.Match.PlayLaunch")
 	Launch.Seed = 12;
 	BS_TRUE("tous les choix gardés à la relance", BSMatchPlay::LaunchOptions(Launch)
 		== FString(TEXT("game=/Script/BestSlayer.BSMatchGameMode?BSHero=severe?BSBoss=astrarique?BSMode=tranche?BSMap=radome?BSDifficulty=normal?BSSeed=12")));
+
+	BS_TRUE("l'auteur debout signe son coup", BSMatchPlay::StrikerOf(FName(TEXT("faucheur")), FName(TEXT("faucheur")), FName(TEXT("hazard"))) == FString(TEXT("faucheur")));
+	BS_TRUE("la zone d'un tireur mort reste la sienne, pas celle du décor", BSMatchPlay::StrikerOf(FName(), FName(TEXT("tireur")), FName(TEXT("hazard"))) == FString(TEXT("tireur")));
+	BS_TRUE("un tir de boss mort garde son nom", BSMatchPlay::StrikerOf(FName(), FName(TEXT("astrarique")), FName(TEXT("projectile"))) == FString(TEXT("astrarique")));
+	BS_TRUE("tir orphelin sans note : un Tireur", BSMatchPlay::StrikerOf(FName(), FName(), FName(TEXT("projectile"))) == FString(TEXT("tireur")));
+	BS_TRUE("un piège reste le décor", BSMatchPlay::StrikerOf(FName(), FName(), FName(TEXT("hazard"))).IsEmpty());
 
 	BS_TRUE("finisher", BSMatchPlay::HitTag(EBSHitTag::Finisher) == FString(TEXT("finisher")));
 	BS_TRUE("estoc plongeant et son onde sous la même étiquette",

@@ -1,5 +1,6 @@
 #include "Net/BSNetUpnp.h"
 
+#include "Net/BSNetCode.h"
 #include "Net/BSNetHandshake.h"
 
 namespace BSNetUpnpImpl
@@ -124,12 +125,25 @@ namespace BSNetUpnpImpl
 		return BSNetUpnp::ParseHttp(Wire.Exchange(G.Host, G.Port, Request), Code, Out) && Code == 200;
 	}
 
-	bool Map(IBSNetUpnpWire& Wire, const FBSNetGateway& G, int32 Port, const FBSNetConfig& Config)
+	int32 OuterOf(const FBSNetGateway& G, int32 Port) { return G.OuterPort > 0 ? G.OuterPort : Port; }
+
+	/** Vrai si la box mène déjà ce port à un autre PC : plusieurs box remplacent alors l'ouverture sans rien dire, et l'autre salon devient injoignable. */
+	bool IsTaken(IBSNetUpnpWire& Wire, const FBSNetGateway& G, int32 Port)
+	{
+		std::string Reply;
+		if (!Call(Wire, G, "GetSpecificPortMappingEntry", "<NewRemoteHost></NewRemoteHost><NewExternalPort>" + std::to_string(OuterOf(G, Port))
+			+ "</NewExternalPort><NewProtocol>UDP</NewProtocol>", Reply)) { return false; } // 714 : libre
+		const std::string Client = BSNetUpnp::TagText(Reply, "NewInternalClient");
+		return !Client.empty() && (Client != G.LocalAddress || BSNetUpnp::TagText(Reply, "NewInternalPort") != std::to_string(Port));
+	}
+
+	bool Map(IBSNetUpnpWire& Wire, const FBSNetGateway& G, int32 Port, const FBSNetConfig& Config, bool* OutConflict = nullptr)
 	{
 		const std::string P = std::to_string(Port);
+		const std::string Outer = std::to_string(OuterOf(G, Port));
 		const auto Ask = [&](int32 LeaseS, std::string& Reply)
 		{
-			return Call(Wire, G, "AddPortMapping", "<NewRemoteHost></NewRemoteHost><NewExternalPort>" + P + "</NewExternalPort><NewProtocol>UDP</NewProtocol>"
+			return Call(Wire, G, "AddPortMapping", "<NewRemoteHost></NewRemoteHost><NewExternalPort>" + Outer + "</NewExternalPort><NewProtocol>UDP</NewProtocol>"
 				"<NewInternalPort>" + P + "</NewInternalPort><NewInternalClient>" + G.LocalAddress + "</NewInternalClient><NewEnabled>1</NewEnabled>"
 				"<NewPortMappingDescription>" + Escape(Config.UpnpDescription) + "</NewPortMappingDescription><NewLeaseDuration>"
 				+ std::to_string(LeaseS) + "</NewLeaseDuration>", Reply);
@@ -137,7 +151,10 @@ namespace BSNetUpnpImpl
 		std::string Reply;
 		if (Ask(Config.UpnpLeaseS, Reply)) { return true; }
 		// 725 : cette box ne connaît que les ouvertures sans fin. Le jeu la referme en quittant
-		return Reply.find("<errorCode>725<") != std::string::npos && Ask(0, Reply);
+		if (Reply.find("<errorCode>725<") != std::string::npos && Ask(0, Reply)) { return true; }
+		// 718 : port pris
+		if (OutConflict) { *OutConflict = Reply.find("<errorCode>718<") != std::string::npos; }
+		return false;
 	}
 }
 
@@ -289,13 +306,26 @@ FBSNetUpnpResult BSNetUpnp::Open(IBSNetUpnpWire& Wire, int32 Port, const FBSNetC
 	default: Out.Nat = EBSNetNat::Failed; return Out;
 	}
 	// Box pas encore connectée à Internet
-	if (External == "0.0.0.0" || !BSNetUpnpImpl::Map(Wire, Out.Gateway, Port, Config))
+	Out.Nat = EBSNetNat::Failed;
+	if (External == "0.0.0.0") { return Out; }
+	std::vector<int32> Tries{Port};
+	for (int32 I = 0; I < BSNetCode::Ports; ++I)
 	{
-		Out.Nat = EBSNetNat::Failed;
-		return Out;
+		if (Config.Port + I != Port) { Tries.push_back(Config.Port + I); }
 	}
-	Out.Nat = EBSNetNat::Open;
-	Out.PublicAddress = Address;
+	for (const int32 Outer : Tries)
+	{
+		Out.Gateway.OuterPort = Outer;
+		if (BSNetUpnpImpl::IsTaken(Wire, Out.Gateway, Port)) { continue; }
+		bool bConflict = false;
+		if (BSNetUpnpImpl::Map(Wire, Out.Gateway, Port, Config, &bConflict))
+		{
+			Out.Nat = EBSNetNat::Open;
+			Out.PublicAddress = Address;
+			break;
+		}
+		if (!bConflict) { break; } // refus d'une autre sorte : les autres ports auraient le même
+	}
 	return Out;
 }
 
@@ -308,7 +338,7 @@ bool BSNetUpnp::Close(IBSNetUpnpWire& Wire, const FBSNetGateway& Gateway, int32 
 {
 	std::string Reply;
 	return Gateway.IsValid() && BSNetUpnpImpl::Call(Wire, Gateway, "DeletePortMapping", "<NewRemoteHost></NewRemoteHost><NewExternalPort>"
-		+ std::to_string(Port) + "</NewExternalPort><NewProtocol>UDP</NewProtocol>", Reply);
+		+ std::to_string(BSNetUpnpImpl::OuterOf(Gateway, Port)) + "</NewExternalPort><NewProtocol>UDP</NewProtocol>", Reply);
 }
 
 FString BSNetUpnp::TextKey(EBSNetNat Nat)

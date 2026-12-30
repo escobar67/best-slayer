@@ -5,8 +5,8 @@ set -euo pipefail
 python3 - "$BS_REPO/assets/data" "$BS_OUT/BSNetJsonFixture.h" "$BS_REPO/unreal/BestSlayer/Data" <<'PY'
 import json, os, sys
 root, dst = sys.argv[1], sys.argv[2]
-files = ["net.json", "arena_maps.json", "arena_waves.json", "hud.json", "coop.json"]
-own = {"coop.json": sys.argv[3]}  # réglages propres à Unreal
+files = ["net.json", "arena_maps.json", "arena_waves.json", "hud.json", "coop.json", "mutators.json"]
+own = {"coop.json": sys.argv[3], "mutators.json": os.path.join(sys.argv[3], "reglages")}  # réglages propres à Unreal
 def flat(prefix, v, out):
     if isinstance(v, dict):
         for k, x in v.items():

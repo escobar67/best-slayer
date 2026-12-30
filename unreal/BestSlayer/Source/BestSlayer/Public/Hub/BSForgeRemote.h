@@ -31,4 +31,6 @@ public:
 	virtual bool AskForge(const FString& Request) = 0;
 	/** Petite annonce pour ce joueur seul. */
 	virtual void SayForge(const FString& Text) = 0;
+	/** Mutations, braises et dettes de ce joueur, à poser sur son héros ici. */
+	virtual void WearForge(const TArray<FString>& Gifts) {}
 };

@@ -100,6 +100,17 @@ void FBSMatchAura::Add(const FLinearColor& Color)
 	}
 }
 
+void FBSMatchAura::Wear(const TArray<FLinearColor>& Tints)
+{
+	TArray<FLinearColor> Gained;
+	for (int32 i = Worn; i < Colors.Num(); ++i) { Gained.Add(Colors[i]); }
+	Colors.Reset();
+	Pool.Reset();
+	for (const FLinearColor& Tint : Tints) { Add(Tint); }
+	Worn = Tints.Num();
+	for (const FLinearColor& Tint : Gained) { Add(Tint); }
+}
+
 void FBSMatchAura::Birth(int32 Index, const FVector& Feet)
 {
 	FMote& M = Pool[Index];
@@ -151,7 +162,7 @@ void FBSMatchAura::Draw(FBSVfxMesh& Glow, const FVector& Eye, float EnergyRef) c
 		const FMote& M = Pool[i];
 		const FVector ToEye = Eye - M.At;
 		const double Reach = ToEye.Size();
-		if (!M.bLit || Reach < 40.0)
+		if (!M.bLit || Reach < 40.0 || (i / Motes < Worn && i % 2 == 1)) // lueur portée : une braise sur deux
 		{
 			continue;
 		}
@@ -198,6 +209,7 @@ float FBSMatchAura::LightEnergy() const
 	{
 		return 0.f;
 	}
-	const float Base = 0.9f + 0.2f * static_cast<float>(Colors.Num() - 1);
+	const int32 Forms = Colors.Num() - Worn;
+	const float Base = Forms > 0 ? 0.9f + 0.2f * static_cast<float>(Forms - 1) : 0.5f;
 	return Power * Base * (1.f + MatchAuraBreath * FMath::Sin(Clock * MatchAuraBreathSpeed));
 }

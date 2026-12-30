@@ -47,6 +47,8 @@ protected:
 	FVector HeroFeet() const;
 	/** Vie, recharges, viseur et réglages du joueur, vers l'affichage. */
 	void ReadHero(IBSTrainingOverlay& View) const;
+	/** Branche les sons écrits sur l'affichage, qui doit vivre autant que la scène. */
+	void WriteSounds(IBSTrainingOverlay& View);
 	/** La jauge d'ultime remonte seule en RefillS secondes : elle se voit, et le signal « prêt » tombe au bon moment. */
 	void RefillUltimate(float Dt) const;
 	/** Teinte de danger vue par ce joueur (ui.json > daltonisme). */

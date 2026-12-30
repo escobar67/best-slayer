@@ -1,4 +1,5 @@
 #include "Match/BSMatchPlay.h"
+#include "Core/BSLangue.h"
 
 namespace
 {
@@ -239,11 +240,6 @@ void FBSMatchCooldown::Update(float Ratio, float Dt)
 	Last = Ratio;
 }
 
-double BSMatchPlay::AnnounceAt(double Now, double LastAt, double LifeS)
-{
-	return FMath::Clamp(LastAt + LifeS, Now, Now + 2.0 * LifeS);
-}
-
 FString BSMatchPlay::ClockText(double Seconds)
 {
 	const int32 S = FMath::Max(static_cast<int32>(Seconds), 0);
@@ -253,13 +249,13 @@ FString BSMatchPlay::ClockText(double Seconds)
 
 FString BSMatchPlay::WaveLeftText(double Seconds)
 {
-	return Seconds < 0.0 ? FString() : FString(TEXT("reste ")) + ClockText(FMath::CeilToInt(static_cast<float>(Seconds)));
+	return Seconds < 0.0 ? FString() : BS_SAY("reste %s", ClockText(FMath::CeilToInt(static_cast<float>(Seconds))));
 }
 
 FString BSMatchPlay::WaveText(int32 Wave, int32 Total, const FString& Special)
 {
-	const FString Base = FString(TEXT("Vague ")) + FString::FromInt(Wave) + TEXT(" / ") + FString::FromInt(Total);
-	return Special.IsEmpty() ? Base : Base + TEXT("  ·  ") + Special;
+	const FString Base = BS_LIVE("Vague %d / %d", Wave, Total);
+	return Special.IsEmpty() ? Base : Base + TEXT("  ·  ") + BSLangue::ShowKept(Special);
 }
 
 FVector2D BSMatchPlay::GateEdge(double Ahead, double Right, float Aspect, FVector2D& OutWay)
@@ -303,11 +299,11 @@ FVector2D BSMatchPlay::ApartFrom(const FVector2D& At, double Radius, const TArra
 
 FString BSMatchPlay::ReasonText(const FString& Reason)
 {
-	if (Reason == TEXT("no_lives")) { return TEXT("Plus aucune vie"); }
-	if (Reason == TEXT("team_wiped")) { return TEXT("Toute l'équipe est tombée"); }
-	if (Reason == TEXT("time")) { return TEXT("Le temps est écoulé"); }
-	if (Reason == TEXT("abandoned")) { return TEXT("Partie abandonnée"); }
-	if (Reason == TEXT("boss_missing")) { return TEXT("Le boss n'est jamais venu"); }
+	if (Reason == TEXT("no_lives")) { return BS_TR("Plus aucune vie"); }
+	if (Reason == TEXT("team_wiped")) { return BS_TR("Toute l'équipe est tombée"); }
+	if (Reason == TEXT("time")) { return BS_TR("Le temps est écoulé"); }
+	if (Reason == TEXT("abandoned")) { return BS_TR("Partie abandonnée"); }
+	if (Reason == TEXT("boss_missing")) { return BS_TR("Le boss n'est jamais venu"); }
 	return Reason;
 }
 
@@ -343,13 +339,20 @@ FString BSMatchPlay::HitTag(EBSHitTag Tag)
 	return FString(BSHeroTags::Name(Tag));
 }
 
+FString BSMatchPlay::StrikerOf(FName Standing, FName Noted, FName Tag)
+{
+	if (!Standing.IsNone()) { return Standing.ToString(); }
+	if (!Noted.IsNone()) { return Noted.ToString(); }
+	return Tag == TEXT("projectile") ? FString(TEXT("tireur")) : FString();
+}
+
 FString BSMatchPlay::ArenaName(const FString& Id)
 {
-	if (Id == TEXT("fonderie")) { return TEXT("La Fonderie"); }
-	if (Id == TEXT("radome")) { return TEXT("Le Radôme 12"); }
-	if (Id == TEXT("cour")) { return TEXT("La Cour des Astres Morts"); }
-	if (Id == TEXT("cour_jour")) { return TEXT("La Cour des Astres Morts, de jour"); }
-	if (Id == TEXT("astres_morts")) { return TEXT("L'Observatoire des Astres Morts"); }
+	if (Id == TEXT("fonderie")) { return BS_TR("La Fonderie"); }
+	if (Id == TEXT("radome")) { return BS_TR("Le Radôme 12"); }
+	if (Id == TEXT("cour")) { return BS_TR("La Cour des Astres Morts"); }
+	if (Id == TEXT("cour_jour")) { return BS_TR("La Cour des Astres Morts, de jour"); }
+	if (Id == TEXT("astres_morts")) { return BS_TR("L'Observatoire des Astres Morts"); }
 	return Id;
 }
 
@@ -368,38 +371,38 @@ FString BSMatchPlay::Cycle(const TArray<FString>& List, const FString& Id, int32
 
 FString BSMatchPlay::HeroName(const FString& Id)
 {
-	if (Id == TEXT("severe")) { return TEXT("Sévère"); }
-	if (Id == TEXT("demain_9")) { return TEXT("Demain-9"); }
-	if (Id == TEXT("breche")) { return TEXT("Brèche"); }
-	if (Id == TEXT("fantassin")) { return TEXT("Le Fantassin"); }
+	if (Id == TEXT("severe")) { return BS_TR("Sévère"); }
+	if (Id == TEXT("demain_9")) { return BS_TR("Demain-9"); }
+	if (Id == TEXT("breche")) { return BS_TR("Brèche"); }
+	if (Id == TEXT("fantassin")) { return BS_TR("Le Fantassin"); }
 	return Id;
 }
 
 FString BSMatchPlay::BossLabel(const FString& Id)
 {
-	if (Id.IsEmpty()) { return TEXT("Boss du mode"); }
-	if (Id == TEXT("contremaitre")) { return TEXT("Le Contremaître"); }
-	if (Id == TEXT("mere_crachat")) { return TEXT("La Mère-Crachat"); }
-	if (Id == TEXT("grand_recycleur")) { return TEXT("Le Grand Recycleur"); }
-	if (Id == TEXT("astrarique")) { return TEXT("L'Astrarique"); }
+	if (Id.IsEmpty()) { return BS_TR("Boss du mode"); }
+	if (Id == TEXT("contremaitre")) { return BS_TR("Le Contremaître"); }
+	if (Id == TEXT("mere_crachat")) { return BS_TR("La Mère-Crachat"); }
+	if (Id == TEXT("grand_recycleur")) { return BS_TR("Le Grand Recycleur"); }
+	if (Id == TEXT("astrarique")) { return BS_TR("L'Astrarique"); }
 	return Id;
 }
 
 FString BSMatchPlay::EventLine(const FString& Label, float SecondsLeft)
 {
-	return Label + TEXT("  ·  ") + FString::FromInt(FMath::Max(FMath::CeilToInt(SecondsLeft), 0)) + TEXT(" s");
+	return BSLangue::ShowKept(Label) + TEXT("  ·  ") + BS_LIVE("%d s", FMath::Max(FMath::CeilToInt(SecondsLeft), 0));
 }
 
 FString BSMatchPlay::EventEndText(EBSMatchEventType Type, const FString& Why)
 {
-	if (Why == TEXT("closed")) { return TEXT("Refermée : les coffres restants sont perdus"); }
+	if (Why == TEXT("closed")) { return BS_N("Refermée : les coffres restants sont perdus"); }
 	if (Why != TEXT("expired")) { return FString(); }
 	switch (Type)
 	{
-	case EBSMatchEventType::Anomaly: return TEXT("Tout redevient normal");
-	case EBSMatchEventType::Merchant: return TEXT("Il est parti avec sa marchandise");
-	case EBSMatchEventType::Convoy: return TEXT("Il n'en reste rien");
-	default: return TEXT("Trop tard");
+	case EBSMatchEventType::Anomaly: return BS_N("Tout redevient normal");
+	case EBSMatchEventType::Merchant: return BS_N("Il est parti avec sa marchandise");
+	case EBSMatchEventType::Convoy: return BS_N("Il n'en reste rien");
+	default: return BS_N("Trop tard");
 	}
 }
 
@@ -408,17 +411,22 @@ bool BSMatchPlay::IsPersonalNotice(const FString& What)
 	return What == TEXT("bought") || What == TEXT("chest") || What == TEXT("pact") || What == TEXT("looted") || What == TEXT("escorted");
 }
 
+int32 BSMatchPlay::LeftPercent(float Share)
+{
+	return FMath::Clamp(FMath::CeilToInt(Share * 100.f), 1, 100);
+}
+
 FString BSMatchPlay::DownText(float WaitS, bool bSolo, int32 Lives, int32 Allies, float Revive)
 {
 	if (!bSolo && Revive > 0.f)
 	{
-		return FString(TEXT("Un allié te relève : ")) + FString::FromInt(FMath::FloorToInt(FMath::Min(Revive, 1.f) * 100.f)) + FString(TEXT(" %"));
+		return BS_SAY("Un allié te relève : %d %%", FMath::FloorToInt(FMath::Min(Revive, 1.f) * 100.f));
 	}
-	const FString Wait = WaitS >= 0.f ? FString(TEXT("Retour dans ")) + FString::FromInt(FMath::CeilToInt(WaitS)) + FString(TEXT(" s")) : FString();
+	const FString Wait = WaitS >= 0.f ? BS_SAY("Retour dans %d s", FMath::CeilToInt(WaitS)) : FString();
 	FString Rest;
-	if (!bSolo) { Rest = FString(Allies > 0 ? TEXT("Un allié peut te relever") : TEXT("")); }
-	else if (Lives <= 0) { Rest = FString(TEXT("Dernière vie")); }
-	else { Rest = FString(TEXT("Encore ")) + FString::FromInt(Lives) + FString(Lives == 1 ? TEXT(" vie") : TEXT(" vies")); }
+	if (!bSolo) { Rest = Allies > 0 ? BS_TR("Un allié peut te relever") : FString(); }
+	else if (Lives <= 0) { Rest = BS_TR("Dernière vie"); }
+	else { Rest = BS_COUNT(Lives, "Encore %d vie", "Encore %d vies"); }
 	return Wait.IsEmpty() ? Rest : Rest.IsEmpty() ? Wait : Wait + FString(TEXT("  ·  ")) + Rest;
 }
 
@@ -427,36 +435,33 @@ FString BSMatchPlay::SuspendText(EBSSuspendBar Bar)
 	switch (Bar)
 	{
 	case EBSSuspendBar::None: return FString();
-	case EBSSuspendBar::Wave: return TEXT("Disponible à la fin de la vague");
-	case EBSSuspendBar::Boss: return TEXT("Disponible une fois le boss vaincu");
-	case EBSSuspendBar::FinalBoss: return TEXT("Impossible pendant le boss final");
-	case EBSSuspendBar::HeroDown: return TEXT("Impossible pendant un K.O.");
-	case EBSSuspendBar::Offer: return TEXT("Choisis d'abord ta carte");
-	case EBSSuspendBar::Locked: return TEXT("Impossible : sauvegarde inaccessible");
+	case EBSSuspendBar::Wave: return BS_TR("Disponible à la fin de la vague");
+	case EBSSuspendBar::Boss: return BS_TR("Disponible une fois le boss vaincu");
+	case EBSSuspendBar::FinalBoss: return BS_TR("Impossible pendant le boss final");
+	case EBSSuspendBar::HeroDown: return BS_TR("Impossible pendant un K.O.");
+	case EBSSuspendBar::Offer: return BS_TR("Choisis d'abord ta carte");
+	case EBSSuspendBar::Locked: return BS_TR("Impossible : sauvegarde inaccessible");
 	case EBSSuspendBar::Never: break;
 	}
-	return TEXT("Indisponible");
+	return BS_TR("Indisponible");
 }
 
 FString BSMatchPlay::SuspendLoss(const FString& EventLabel, const FString& Rift)
 {
-	FString Lost;
-	for (const FString* Name : {&EventLabel, &Rift})
-	{
-		if (Name->IsEmpty()) { continue; }
-		Lost = Lost + (Lost.IsEmpty() ? TEXT("« ") : TEXT(" ni « ")) + *Name + TEXT(" »");
-	}
-	return Lost.IsEmpty() ? Lost : FString(TEXT("La reprise ne rendra pas ")) + Lost + TEXT(". Ta partie, elle, est gardée.");
+	const FString First = BSLangue::Show(EventLabel.IsEmpty() ? Rift : EventLabel);
+	if (First.IsEmpty()) { return First; }
+	return EventLabel.IsEmpty() || Rift.IsEmpty() ? BS_SAY("La reprise ne rendra pas « %s ». Ta partie, elle, est gardée.", First)
+		: BS_SAY("La reprise ne rendra pas « %s » ni « %s ». Ta partie, elle, est gardée.", First, BSLangue::Show(Rift));
 }
 
 FString BSMatchPlay::RefusalText(const FString& Code)
 {
-	if (Code == TEXT("already_open")) { return TEXT("Déjà ouverte"); }
-	if (Code == TEXT("floor")) { return TEXT("Pas assez de PV max pour ce pacte"); }
-	if (Code == TEXT("no_stats")) { return TEXT("Ce héros ne peut pas conclure de pacte"); }
-	if (Code == TEXT("no_event") || Code == TEXT("no_portal")) { return TEXT("Trop tard"); }
-	if (Code == TEXT("dead")) { return TEXT("Impossible pendant un K.O."); }
-	if (Code == TEXT("out_of_reach")) { return TEXT("Trop loin"); }
-	if (Code == TEXT("not_in_match") || Code == TEXT("not_authority")) { return TEXT("Indisponible"); }
-	return Code;
+	if (Code == TEXT("already_open")) { return BS_TR("Déjà ouverte"); }
+	if (Code == TEXT("floor")) { return BS_TR("Pas assez de PV max pour ce pacte"); }
+	if (Code == TEXT("no_stats")) { return BS_TR("Ce héros ne peut pas conclure de pacte"); }
+	if (Code == TEXT("no_event") || Code == TEXT("no_portal")) { return BS_TR("Trop tard"); }
+	if (Code == TEXT("dead")) { return BS_TR("Impossible pendant un K.O."); }
+	if (Code == TEXT("out_of_reach")) { return BS_TR("Trop loin"); }
+	if (Code == TEXT("not_in_match") || Code == TEXT("not_authority")) { return BS_TR("Indisponible"); }
+	return BSLangue::Show(Code);
 }

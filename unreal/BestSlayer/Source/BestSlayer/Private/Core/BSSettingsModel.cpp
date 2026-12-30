@@ -1,4 +1,5 @@
 #include "Core/BSSettingsModel.h"
+#include "Core/BSLangue.h"
 
 #include <algorithm>
 #include <cmath>
@@ -11,14 +12,14 @@ namespace BSSettingsModelDetail
 	}
 
 
-	const TCHAR* const Moving = TEXT("Déplacement");
-	const TCHAR* const Fight = TEXT("Combat");
-	const TCHAR* const Screen = TEXT("Interface");
-	const TCHAR* const Camera = TEXT("Caméra");
-	const TCHAR* const Offers = TEXT("Offres d'amélioration");
+	const TCHAR* const Moving = BS_N("Déplacement");
+	const TCHAR* const Fight = BS_N("Combat");
+	const TCHAR* const Screen = BS_N("Interface");
+	const TCHAR* const Camera = BS_N("Caméra");
+	const TCHAR* const Offers = BS_N("Offres d'amélioration");
 
-	/** Caméra au stick : suspendue pendant une offre. */
-	const std::vector<std::string> OfferSuspended = {"look_left", "look_right", "look_up", "look_down"};
+	/** Caméra au stick et changement de cible : suspendus pendant une offre. */
+	const std::vector<std::string> OfferSuspended = {"look_left", "look_right", "look_up", "look_down", "target_prev", "target_next"};
 	/** Pause et retour, plein écran, pause à la manette. */
 	const std::vector<std::string> Reserved = {"Escape", "F11", "Gamepad_Special_Right"};
 
@@ -30,15 +31,15 @@ namespace BSSettingsModelDetail
 
 	/** Touches connues hors lettres, chiffres et touches de fonction. */
 	const FKeyName Names[] = {
-		{"SpaceBar", TEXT("Espace")}, {"Tab", TEXT("Tab")}, {"Enter", TEXT("Entrée")}, {"BackSpace", TEXT("Retour arrière")},
-		{"CapsLock", TEXT("Verr. Maj")}, {"LeftShift", TEXT("Maj")}, {"LeftControl", TEXT("Ctrl")}, {"LeftAlt", TEXT("Alt")},
-		{"Escape", TEXT("Échap")}, {"Left", TEXT("←")}, {"Right", TEXT("→")}, {"Up", TEXT("↑")}, {"Down", TEXT("↓")},
-		{"Insert", TEXT("Inser")}, {"Delete", TEXT("Suppr")}, {"Home", TEXT("Début")}, {"End", TEXT("Fin")},
-		{"PageUp", TEXT("Page ↑")}, {"PageDown", TEXT("Page ↓")},
-		{"NumPadZero", TEXT("Pavé 0")}, {"NumPadOne", TEXT("Pavé 1")}, {"NumPadTwo", TEXT("Pavé 2")}, {"NumPadThree", TEXT("Pavé 3")},
-		{"NumPadFour", TEXT("Pavé 4")}, {"NumPadFive", TEXT("Pavé 5")}, {"NumPadSix", TEXT("Pavé 6")}, {"NumPadSeven", TEXT("Pavé 7")},
-		{"NumPadEight", TEXT("Pavé 8")}, {"NumPadNine", TEXT("Pavé 9")}, {"Multiply", TEXT("Pavé *")}, {"Add", TEXT("Pavé +")},
-		{"Subtract", TEXT("Pavé -")}, {"Decimal", TEXT("Pavé .")}, {"Divide", TEXT("Pavé /")},
+		{"SpaceBar", BS_N("Espace")}, {"Tab", TEXT("Tab")}, {"Enter", BS_N("Entrée")}, {"BackSpace", BS_N("Retour arrière")},
+		{"CapsLock", BS_N("Verr. Maj")}, {"LeftShift", BS_N("Maj")}, {"LeftControl", TEXT("Ctrl")}, {"LeftAlt", TEXT("Alt")},
+		{"Escape", BS_N("Échap")}, {"Left", TEXT("←")}, {"Right", TEXT("→")}, {"Up", TEXT("↑")}, {"Down", TEXT("↓")},
+		{"Insert", BS_N("Inser")}, {"Delete", BS_N("Suppr")}, {"Home", BS_N("Début")}, {"End", BS_N("Fin")},
+		{"PageUp", BS_N("Page ↑")}, {"PageDown", BS_N("Page ↓")},
+		{"NumPadZero", BS_N("Pavé 0")}, {"NumPadOne", BS_N("Pavé 1")}, {"NumPadTwo", BS_N("Pavé 2")}, {"NumPadThree", BS_N("Pavé 3")},
+		{"NumPadFour", BS_N("Pavé 4")}, {"NumPadFive", BS_N("Pavé 5")}, {"NumPadSix", BS_N("Pavé 6")}, {"NumPadSeven", BS_N("Pavé 7")},
+		{"NumPadEight", BS_N("Pavé 8")}, {"NumPadNine", BS_N("Pavé 9")}, {"Multiply", BS_N("Pavé *")}, {"Add", BS_N("Pavé +")},
+		{"Subtract", BS_N("Pavé -")}, {"Decimal", BS_N("Pavé .")}, {"Divide", BS_N("Pavé /")},
 		{"Zero", TEXT("0")}, {"One", TEXT("1")}, {"Two", TEXT("2")}, {"Three", TEXT("3")}, {"Four", TEXT("4")},
 		{"Five", TEXT("5")}, {"Six", TEXT("6")}, {"Seven", TEXT("7")}, {"Eight", TEXT("8")}, {"Nine", TEXT("9")},
 		{"Semicolon", TEXT(";")}, {"Equals", TEXT("=")}, {"Comma", TEXT(",")}, {"Hyphen", TEXT("-")}, {"Underscore", TEXT("_")},
@@ -47,19 +48,19 @@ namespace BSSettingsModelDetail
 		{"Caret", TEXT("^")}, {"Colon", TEXT(":")}, {"Dollar", TEXT("$")}, {"Exclamation", TEXT("!")}, {"LeftParantheses", TEXT("(")},
 		{"RightParantheses", TEXT(")")}, {"A_AccentGrave", TEXT("À")}, {"E_AccentGrave", TEXT("È")}, {"E_AccentAigu", TEXT("É")},
 		{"C_Cedille", TEXT("Ç")}, {"Section", TEXT("§")},
-		{"LeftMouseButton", TEXT("Clic gauche")}, {"RightMouseButton", TEXT("Clic droit")}, {"MiddleMouseButton", TEXT("Clic molette")},
-		{"ThumbMouseButton", TEXT("Souris 4")}, {"ThumbMouseButton2", TEXT("Souris 5")},
-		{"MouseScrollUp", TEXT("Molette ↑")}, {"MouseScrollDown", TEXT("Molette ↓")},
+		{"LeftMouseButton", BS_N("Clic gauche")}, {"RightMouseButton", BS_N("Clic droit")}, {"MiddleMouseButton", BS_N("Clic molette")},
+		{"ThumbMouseButton", BS_N("Souris 4")}, {"ThumbMouseButton2", BS_N("Souris 5")},
+		{"MouseScrollUp", BS_N("Molette ↑")}, {"MouseScrollDown", BS_N("Molette ↓")},
 		{"Gamepad_FaceButton_Bottom", TEXT("A")}, {"Gamepad_FaceButton_Right", TEXT("B")}, {"Gamepad_FaceButton_Left", TEXT("X")},
 		{"Gamepad_FaceButton_Top", TEXT("Y")}, {"Gamepad_LeftShoulder", TEXT("LB")}, {"Gamepad_RightShoulder", TEXT("RB")},
 		{"Gamepad_LeftTrigger", TEXT("LT")}, {"Gamepad_RightTrigger", TEXT("RT")}, {"Gamepad_LeftThumbstick", TEXT("L3")},
-		{"Gamepad_RightThumbstick", TEXT("R3")}, {"Gamepad_Special_Left", TEXT("Vue")}, {"Gamepad_Special_Right", TEXT("Start")},
-		{"Gamepad_DPad_Up", TEXT("Croix ↑")}, {"Gamepad_DPad_Down", TEXT("Croix ↓")}, {"Gamepad_DPad_Left", TEXT("Croix ←")},
-		{"Gamepad_DPad_Right", TEXT("Croix →")},
-		{"Gamepad_LeftStick_Up", TEXT("Stick G ↑")}, {"Gamepad_LeftStick_Down", TEXT("Stick G ↓")},
-		{"Gamepad_LeftStick_Left", TEXT("Stick G ←")}, {"Gamepad_LeftStick_Right", TEXT("Stick G →")},
-		{"Gamepad_RightStick_Up", TEXT("Stick D ↑")}, {"Gamepad_RightStick_Down", TEXT("Stick D ↓")},
-		{"Gamepad_RightStick_Left", TEXT("Stick D ←")}, {"Gamepad_RightStick_Right", TEXT("Stick D →")},
+		{"Gamepad_RightThumbstick", TEXT("R3")}, {"Gamepad_Special_Left", BS_N("Vue")}, {"Gamepad_Special_Right", TEXT("Start")},
+		{"Gamepad_DPad_Up", BS_N("Croix ↑")}, {"Gamepad_DPad_Down", BS_N("Croix ↓")}, {"Gamepad_DPad_Left", BS_N("Croix ←")},
+		{"Gamepad_DPad_Right", BS_N("Croix →")},
+		{"Gamepad_LeftStick_Up", BS_N("Stick G ↑")}, {"Gamepad_LeftStick_Down", BS_N("Stick G ↓")},
+		{"Gamepad_LeftStick_Left", BS_N("Stick G ←")}, {"Gamepad_LeftStick_Right", BS_N("Stick G →")},
+		{"Gamepad_RightStick_Up", BS_N("Stick D ↑")}, {"Gamepad_RightStick_Down", BS_N("Stick D ↓")},
+		{"Gamepad_RightStick_Left", BS_N("Stick D ←")}, {"Gamepad_RightStick_Right", BS_N("Stick D →")},
 	};
 
 	bool IsLetter(const std::string& Key) { return Key.size() == 1 && Key[0] >= 'A' && Key[0] <= 'Z'; }
@@ -286,17 +287,17 @@ FBSSaveValue BSSettingsModel::Get(const FBSGameSettings& S, const std::string& K
 	return Slash == std::string::npos ? FBSSaveValue() : Root[Key.substr(0, Slash)][Key.substr(Slash + 1)];
 }
 
-double BSSettingsModel::EffectiveRenderScale(int32 WindowHeight, double Wanted, bool bNative)
+double BSSettingsModel::EffectiveRenderScale(int32 WindowHeight, double Wanted, bool bNative, int32 MaxLines)
 {
 	if (bNative)
 	{
 		return 1.0;
 	}
-	if (WindowHeight <= RenderHeight)
+	if (WindowHeight <= MaxLines)
 	{
 		return Wanted;
 	}
-	return std::clamp(Wanted * RenderHeight / WindowHeight, 0.25, 1.0);
+	return std::clamp(Wanted * MaxLines / WindowHeight, 0.25, 1.0);
 }
 
 std::string BSSettingsModel::LanguageOf(int32 Setting, const std::string& SystemLocale)
@@ -317,28 +318,32 @@ const std::vector<FBSInputActionDef>& BSSettingsModel::Actions()
 	using namespace BSSettingsModelDetail;
 	// Dernier champ à false : pas encore porté (choix d'une carte sans quitter le combat)
 	static const std::vector<FBSInputActionDef> All = {
-		{"move_forward", TEXT("Avancer"), Moving, "W", "Gamepad_LeftStick_Up", {}, false},
-		{"move_back", TEXT("Reculer"), Moving, "S", "Gamepad_LeftStick_Down", {}, false},
-		{"move_left", TEXT("Gauche"), Moving, "A", "Gamepad_LeftStick_Left", {}, false},
-		{"move_right", TEXT("Droite"), Moving, "D", "Gamepad_LeftStick_Right", {}, false},
-		{"jump", TEXT("Saut"), Moving, "SpaceBar", "Gamepad_FaceButton_Bottom", {}, false},
+		{"move_forward", BS_N("Avancer"), Moving, "W", "Gamepad_LeftStick_Up", {}, false},
+		{"move_back", BS_N("Reculer"), Moving, "S", "Gamepad_LeftStick_Down", {}, false},
+		{"move_left", BS_N("Gauche"), Moving, "A", "Gamepad_LeftStick_Left", {}, false},
+		{"move_right", BS_N("Droite"), Moving, "D", "Gamepad_LeftStick_Right", {}, false},
+		{"jump", BS_N("Saut"), Moving, "SpaceBar", "Gamepad_FaceButton_Bottom", {}, false},
 		// B en plus de RB : le portage Unreal du dash répondait déjà aux deux
-		{"dash", TEXT("Dash"), Moving, "LeftShift", "Gamepad_RightShoulder", {"Gamepad_FaceButton_Right"}, false},
-		{"attack", TEXT("Attaque (combo)"), Fight, "LeftMouseButton", "Gamepad_RightTrigger", {}, false},
-		{"skill", TEXT("Compétence"), Fight, "RightMouseButton", "Gamepad_LeftTrigger", {}, false},
-		{"ultimate", TEXT("Ultime"), Fight, "E", "Gamepad_FaceButton_Top", {}, false},
-		{"sheet", TEXT("Fiche du héros (tenir)"), Screen, "Tab", "Gamepad_Special_Left", {}, false},
-		{"interact", TEXT("Interagir"), Screen, "F", "Gamepad_FaceButton_Left", {}, false},
-		{"team_signal", TEXT("Signal à l'équipe (coop)"), Screen, "MiddleMouseButton", "Gamepad_DPad_Down", {"G"}, false},
-		{"pvp_sends", TEXT("Envois de monstres (PvP)"), Screen, "B", "Gamepad_RightThumbstick", {}, false},
-		{"look_left", TEXT("Caméra gauche"), Camera, "", "Gamepad_RightStick_Left", {}, false},
-		{"look_right", TEXT("Caméra droite"), Camera, "", "Gamepad_RightStick_Right", {}, false},
-		{"look_up", TEXT("Caméra haut"), Camera, "", "Gamepad_RightStick_Up", {}, false},
-		{"look_down", TEXT("Caméra bas"), Camera, "", "Gamepad_RightStick_Down", {}, false},
-		{"open_offer", TEXT("Ouvrir les cartes en réserve"), Offers, "C", "Gamepad_LeftShoulder", {"ThumbMouseButton"}, false},
-		{"offer_prev", TEXT("Carte précédente"), Offers, "MouseScrollUp", "Gamepad_RightStick_Left", {"Left", "Gamepad_DPad_Left"}, true, false},
-		{"offer_next", TEXT("Carte suivante"), Offers, "MouseScrollDown", "Gamepad_RightStick_Right", {"Right", "Gamepad_DPad_Right"}, true, false},
-		{"offer_reroll", TEXT("Relancer (maintenir)"), Offers, "R", "Gamepad_DPad_Up", {}, true, false},
+		{"dash", BS_N("Dash"), Moving, "LeftShift", "Gamepad_RightShoulder", {"Gamepad_FaceButton_Right"}, false},
+		{"attack", BS_N("Attaque (combo)"), Fight, "LeftMouseButton", "Gamepad_RightTrigger", {}, false},
+		{"skill", BS_N("Compétence"), Fight, "RightMouseButton", "Gamepad_LeftTrigger", {}, false},
+		{"ultimate", BS_N("Ultime"), Fight, "E", "Gamepad_FaceButton_Top", {}, false},
+		{"lock_target", BS_N("Verrouiller une cible"), Fight, "Q", "Gamepad_RightThumbstick", {}, false},
+		// À la manette, un coup de stick droit change de cible : pas de touche à prendre
+		{"target_prev", BS_N("Cible à gauche"), Fight, "MouseScrollUp", "", {}, false},
+		{"target_next", BS_N("Cible à droite"), Fight, "MouseScrollDown", "", {}, false},
+		{"sheet", BS_N("Fiche du héros (tenir)"), Screen, "Tab", "Gamepad_Special_Left", {}, false},
+		{"interact", BS_N("Interagir"), Screen, "F", "Gamepad_FaceButton_Left", {}, false},
+		{"team_signal", BS_N("Signal à l'équipe (coop)"), Screen, "MiddleMouseButton", "Gamepad_DPad_Down", {"G"}, false},
+		{"pvp_sends", BS_N("Envois de monstres (PvP)"), Screen, "B", "Gamepad_LeftThumbstick", {}, false},
+		{"look_left", BS_N("Caméra gauche"), Camera, "", "Gamepad_RightStick_Left", {}, false},
+		{"look_right", BS_N("Caméra droite"), Camera, "", "Gamepad_RightStick_Right", {}, false},
+		{"look_up", BS_N("Caméra haut"), Camera, "", "Gamepad_RightStick_Up", {}, false},
+		{"look_down", BS_N("Caméra bas"), Camera, "", "Gamepad_RightStick_Down", {}, false},
+		{"open_offer", BS_N("Ouvrir les cartes en réserve"), Offers, "C", "Gamepad_LeftShoulder", {"ThumbMouseButton"}, false},
+		{"offer_prev", BS_N("Carte précédente"), Offers, "MouseScrollUp", "Gamepad_RightStick_Left", {"Left", "Gamepad_DPad_Left"}, true, false},
+		{"offer_next", BS_N("Carte suivante"), Offers, "MouseScrollDown", "Gamepad_RightStick_Right", {"Right", "Gamepad_DPad_Right"}, true, false},
+		{"offer_reroll", BS_N("Relancer (maintenir)"), Offers, "R", "Gamepad_DPad_Up", {}, true, false},
 	};
 	return All;
 }
@@ -559,6 +564,8 @@ FBSBindings BSSettingsModel::ReadBindings(const FBSSaveValue& Saved)
 		{
 			const FBSSaveValue& V = Saved[A.Id][Name];
 			const std::string Key = Canonical(V.AsText());
+			// Sauvegarde d'avant le verrouillage : R3 y était le défaut des envois, pas un choix ; il revient à la cible, partout
+			if (std::string("pvp_sends") == A.Id && Key == "Gamepad_RightThumbstick" && !Saved["lock_target"][Name].IsText()) { continue; }
 			// Un texte vide est un choix (touche cédée à une autre action) ; une touche absente reprend son défaut
 			if (V.IsText() && (Key.empty() || (IsBindable(Key) && CanServe(A.Id, Key) && SlotOf(Key) == Slot)))
 			{

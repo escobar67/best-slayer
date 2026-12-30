@@ -506,6 +506,14 @@ FBSRadomeCalibration FBSRadomeCalibration::Parse(const FBSFlatJson& Json)
 	C.ExposureEV = Json.NumberOr(TEXT("exposure_ev"), C.ExposureEV);
 	C.SunLuxPerEnergy = Json.NumberOr(TEXT("sun_lux_per_energy"), C.SunLuxPerEnergy);
 	C.RimLuxPerEnergy = Json.NumberOr(TEXT("rim_lux_per_energy"), C.RimLuxPerEnergy);
+	C.ColdFillLux = Json.NumberOr(TEXT("cold_fill_lux"), C.ColdFillLux);
+	C.ColdFillTint.R = Json.NumberOr(TEXT("cold_fill_tint.0"), C.ColdFillTint.R);
+	C.ColdFillTint.G = Json.NumberOr(TEXT("cold_fill_tint.1"), C.ColdFillTint.G);
+	C.ColdFillTint.B = Json.NumberOr(TEXT("cold_fill_tint.2"), C.ColdFillTint.B);
+	C.ColdFillElevationDeg = Json.NumberOr(TEXT("cold_fill_elevation_deg"), C.ColdFillElevationDeg);
+	C.SkyLightTint.R = Json.NumberOr(TEXT("sky_light_tint.0"), C.SkyLightTint.R);
+	C.SkyLightTint.G = Json.NumberOr(TEXT("sky_light_tint.1"), C.SkyLightTint.G);
+	C.SkyLightTint.B = Json.NumberOr(TEXT("sky_light_tint.2"), C.SkyLightTint.B);
 	C.AccentCdPerEnergy = Json.NumberOr(TEXT("accent_cd_per_energy"), C.AccentCdPerEnergy);
 	C.DomeCdPerEnergy = Json.NumberOr(TEXT("dome_cd_per_energy"), C.DomeCdPerEnergy);
 	C.LampCdPerEnergy = Json.NumberOr(TEXT("lamp_cd_per_energy"), C.LampCdPerEnergy);

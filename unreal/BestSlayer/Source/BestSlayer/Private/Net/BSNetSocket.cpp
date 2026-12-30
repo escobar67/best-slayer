@@ -301,7 +301,7 @@ void FBSNetUdpSocket::SendTo(const FString& Address, const TArray<uint8>& Bytes)
 	Delayed.Add(Late);
 }
 
-void FBSNetUdpSocket::DrainDelayed(FBSNetUdpLink& Link, int64 NowMs)
+void FBSNetUdpSocket::DrainDelayed(const FSink& Sink, int64 NowMs)
 {
 	TArray<FDelayed> Due;
 	for (int32 I = 0; I < Delayed.Num();)
@@ -317,11 +317,21 @@ void FBSNetUdpSocket::DrainDelayed(FBSNetUdpLink& Link, int64 NowMs)
 	for (const FDelayed& D : Due)
 	{
 		if (D.bOut) { SendNow(D.Address, D.Bytes); }
-		else { Link.Receive(D.Address, D.Bytes, NowMs); }
+		else { Sink(D.Address, D.Bytes); }
 	}
 }
 
-void FBSNetUdpSocket::Poll(FBSNetUdpLink& Link, int64 NowMs)
+bool FBSNetUdpSocket::AllowBroadcast()
+{
+	bool bDone = false;
+	for (const FFamily& F : Families)
+	{
+		if (F.Protocol == FName(FNetworkProtocolTypes::IPv4)) { bDone = F.Socket->SetBroadcast(true) || bDone; }
+	}
+	return bDone;
+}
+
+void FBSNetUdpSocket::Poll(const FSink& Sink, int64 NowMs)
 {
 	LastMs = NowMs;
 	TakeResolved();
@@ -362,7 +372,7 @@ void FBSNetUdpSocket::Poll(FBSNetUdpLink& Link, int64 NowMs)
 			Bytes.Append(Buffer.GetData(), Read);
 			if (!Fake.IsOn())
 			{
-				Link.Receive(Key, Bytes, NowMs);
+				Sink(Key, Bytes);
 			}
 			else if (static_cast<float>(Dice.Next() % 10000u) >= Fake.Loss * 10000.f)
 			{
@@ -374,7 +384,7 @@ void FBSNetUdpSocket::Poll(FBSNetUdpLink& Link, int64 NowMs)
 			}
 		}
 	}
-	DrainDelayed(Link, NowMs);
+	DrainDelayed(Sink, NowMs);
 }
 
 TArray<FString> FBSNetUdpSocket::LocalAddresses()

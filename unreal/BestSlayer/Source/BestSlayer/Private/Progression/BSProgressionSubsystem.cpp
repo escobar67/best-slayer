@@ -17,8 +17,10 @@
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "Misc/Paths.h"
 #include "Progression/BSGroundPickup.h"
 #include "Progression/BSProgressionNum.h"
+#include "PvP/BSPvpJsonNumbers.h"
 #include "UI/BSCombatHud.h"
 #include "UI/BSOfferScreenWidget.h"
 
@@ -140,6 +142,8 @@ bool UBSProgressionSubsystem::LoadData()
 	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("stats.json"), StatsJson, Errors);
 	bOk &= BSFlatJsonLoader::LoadDataFile(TEXT("arena_waves.json"), Waves, Errors);
 	bOk = bOk && Data.Load(Items, Progression, Currencies, MutatorsJson, StatsJson, Errors);
+	const FBSPvpJsonNumbers PvpItems = FBSPvpJsonNumbers::FromFile(FPaths::Combine(UBSGameDataSubsystem::ResolveDataDirectory(), TEXT("pvp_items.json")), Errors);
+	Data.LoadDuel(PvpItems, Errors); // illisible : le Débordement garde les cartes du solo
 	Data.CoopScalePerPlayer = BSProgressionNum::Exact(Waves.NumberOr(TEXT("coop_scale_per_player"), 0.6f));
 	for (const FString& E : Errors)
 	{
@@ -182,6 +186,7 @@ bool UBSProgressionSubsystem::BeginRun(int64 Seed, const FString& Mode)
 	PlayedS = 0.0;
 	LastPhase = EBSMatchPhase::Prep;
 	Run = MakeUnique<FBSRunProgression>(Data);
+	Run->SetLocked(LockedCards, LockedMutators);
 	Run->Begin(static_cast<uint64>(Seed), Mode);
 	BindRunEvents();
 	return true;
@@ -542,6 +547,17 @@ void UBSProgressionSubsystem::DropLoot(const FVector& Feet, int32 Slot, const TA
 void UBSProgressionSubsystem::DropXp(const FVector& Feet, int32 Xp)
 {
 	if (IsRunning()) { SpawnGem(Feet, Xp, true); }
+}
+
+void UBSProgressionSubsystem::DropForTwin(const FVector& Feet, int32 Xp, int32 Wave)
+{
+	if (!IsRunning()) { return; }
+	SpawnGem(Feet, Xp, true);
+	if (bXpOnly || !Data.Drops.Has(TEXT("twin"))) { return; }
+	for (const FHeroEntry& H : Heroes)
+	{
+		SpawnLoot(Feet, H.Slot, Run->RollDrops(H.Slot, TEXT("twin"), Wave), true);
+	}
 }
 
 void UBSProgressionSubsystem::DropForBoss(const FVector& Feet, int32 Xp, int32 Wave)

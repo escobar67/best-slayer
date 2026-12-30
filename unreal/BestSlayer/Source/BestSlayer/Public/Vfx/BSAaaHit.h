@@ -11,6 +11,12 @@ struct BESTSLAYER_API FBSAaaHitConfig
 	float Strength = 2.f, CritStrength = 2.8f;
 	float Emission = 0.1f, CritEmission = 0.2f;
 	float Sharpness = 6.f, Tint = 0.35f;
+	/** Portée de l'éclat autour du point touché (reglages/feedback.json > rim) : cm au moins, part de la hauteur du corps, et ce qui reste
+	 *  du liseré plus loin. Clés absentes : tout le corps s'éclaire, comme dans le jeu Godot. */
+	float ReachCm = 0.f, ReachPart = 0.f, Far = 1.f;
+	float ReachOf(float HeightCm) const { return ReachCm > 0.f ? FMath::Max(ReachCm, ReachPart * HeightCm) : 0.f; }
+	/** Part du liseré gardée hors de la zone : une Élite n'y perd jamais son liseré permanent (Idle). */
+	float FarOf(float Rim, float Idle) const { return FMath::Clamp(FMath::Max(Far, Idle / FMath::Max(Rim, 0.001f)), 0.f, 1.f); }
 	FLinearColor Peak, Hit;
 	/** Éclair du corps du héros : coup reçu (flash > hero_hurt), brûlure ; durée (flash > enemy_s). */
 	FLinearColor Hurt, Burn;

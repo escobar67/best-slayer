@@ -1,0 +1,365 @@
+{
+	"_doc": "Gestes des ripostes de boss : un morceau de clip existant (from → to, en part du clip ; à l'envers si from > to), puis des os tournés par-dessus. turns : vecteur de rotation en degrés [droite, avant, haut] dans le repère du corps (droite + : se penche en avant ; haut + : tourne à droite). La préparation atteint sa pose à l'instant du coup ; settle_s : temps pour prendre la pose suivante ; release_s : temps pour la rendre ; lift_m : corps soulevé (m) ; free_feet : pieds levés, les autres gardent leur appui ; shake : tremblement [degrés, fréquence]. Le son garde le nom de l'attaque.",
+	"release_s": 0.16,
+	"bosses": {
+		"contremaitre": {
+			"windup_purge": {
+				"clip": "windup_hook",
+				"from": 0.3,
+				"to": 0.85,
+				"turns": {
+					"Spine": [
+						-14,
+						0,
+						0
+					],
+					"Spine1": [
+						-18,
+						0,
+						0
+					],
+					"Head": [
+						-15,
+						0,
+						0
+					],
+					"LeftArm": [
+						35,
+						-30,
+						0
+					],
+					"RightArm": [
+						35,
+						30,
+						0
+					]
+				},
+				"_doc": "Torse cambré, bras rejetés, la grille du fourneau en avant."
+			},
+			"attack_purge": {
+				"clip": "spent",
+				"from": 0.1,
+				"to": 0.35,
+				"turns": {
+					"Spine": [
+						10,
+						0,
+						0
+					],
+					"Spine1": [
+						8,
+						0,
+						0
+					]
+				},
+				"settle_s": 0.07,
+				"shake": [
+					1.5,
+					17
+				],
+				"_doc": "Il se vide d'un coup, plié sur sa trappe."
+			},
+			"windup_exhaust": {"clip": "idle", "from": 0.0, "to": 0.25, "lift_m": -0.8, "turns": {"Spine": [32, 0, 0], "Spine1": [28, 0, 0], "Spine2": [20, 0, 0], "Head": [-40, 0, 0], "LeftArm": [-60, 0, 30], "RightArm": [-60, 0, -30]}, "shake": [1.2, 13], "_doc": "Accroupi, dos rond, bras serrés sur le ventre : les tuyères du dos sont à découvert."},
+			"attack_exhaust": {
+				"clip": "idle",
+				"from": 0.25,
+				"to": 0.45,
+				"turns": {
+					"Spine": [
+						-6,
+						0,
+						0
+					],
+					"Spine1": [
+						-6,
+						0,
+						0
+					],
+					"LeftArm": [
+						25,
+						-25,
+						0
+					],
+					"RightArm": [
+						25,
+						25,
+						0
+					]
+				},
+				"settle_s": 0.09,
+				"shake": [
+					2.5,
+					21
+				],
+				"_doc": "La vapeur part, elle le redresse par saccades."
+			}
+		},
+		"mere_crachat": {
+			"windup_mortar": {"clip": "windup_mortar", "from": 0.0, "to": 1.0, "lift_m": -0.95, "turns": {"pelvis": [-15, 0, 0], "spine": [-12, 0, 0], "head": [16, 0, 0], "canon": [12, 0, 0], "shell": [14, 0, 0]}, "_doc": "Elle s'aplatit au sol, pattes écartées, tuyaux dressés : une mise en batterie."},
+			"windup_jet": {"clip": "windup_jet", "from": 0.0, "to": 1.0, "free_feet": ["foot_F_L", "foot_F_R"], "turns": {"pelvis": [-14, 0, 0], "spine": [-24, 0, 0], "head": [-22, 0, 0], "throat": [18, 0, 0], "leg_F_L": [-30, 20, 0], "leg_F_R": [-30, -20, 0]}, "lift_m": 0.15, "shake": [1.0, 9], "_doc": "Elle se cabre, pattes avant décollées, tête rejetée : la gorge se remplit. Le jet part quand elle retombe."},
+			"windup_brood": {"clip": "windup_brood", "from": 0.0, "to": 1.0, "lift_m": 0.25, "turns": {"pelvis": [0, 22, 0], "spine": [0, 14, 0], "head": [20, -20, 0], "shell": [0, 16, 0]}, "_doc": "Elle roule sur le flanc et soulève l'autre côté pour pondre."},
+			"windup_gulp": {"clip": "windup_gulp", "from": 0.0, "to": 1.0, "lift_m": 0.7, "turns": {"pelvis": [10, 0, 0], "spine": [12, 0, 0], "head": [-34, 0, 0], "jaw": [62, 0, 0], "shell": [-6, 0, 0]}, "moves_m": {"head": [0, 1.25, 0.35], "throat": [0, 0.95, -0.15]}, "scales": {"head": 1.35, "jaw": 1.2, "throat": 1.5}, "_doc": "Haute sur pattes, le cou sort de la carapace et la gueule s'ouvre en grand devant elle : elle va avaler."},
+			"windup_pounce": {"clip": "windup_mortar", "from": 0.0, "to": 1.0, "lift_m": -0.7, "turns": {"pelvis": [14, 0, 0], "spine": [10, 0, 0], "head": [-26, 0, 0], "shell": [-8, 0, 0]}, "shake": [1.0, 14], "_doc": "Ramassée, croupe haute et museau levé vers sa proie : elle va sauter."},
+			"windup_pustules": {"clip": "windup_brood", "from": 0.0, "to": 0.6, "lift_m": 0.9, "turns": {"spine": [26, 0, 0], "head": [4, 0, 0], "shell": [8, 0, 0], "stack_1": [0, -18, 0], "stack_3": [0, 18, 0]}, "scales": {"shell": 1.08, "head": 0.85, "stack_1": 1.7, "stack_2": 1.7, "stack_3": 1.7}, "shake": [1.5, 15], "_doc": "Tête rentrée sous la carapace, les sacs gonflent et tremblent."},
+			"attack_pustules": {
+				"clip": "windup_brood",
+				"from": 0.6,
+				"to": 0.2,
+				"turns": {
+					"head": [
+						-10,
+						0,
+						0
+					],
+					"shell": [
+						8,
+						0,
+						0
+					]
+				},
+				"settle_s": 0.1,
+				"shake": [
+					2.5,
+					11
+				]
+			},
+			"windup_glands": {"clip": "windup_gulp", "from": 0.0, "to": 0.5, "lift_m": 0.85, "turns": {"pelvis": [9, 0, 0], "leg_B_L": [-9, 0, 0], "leg_B_R": [-9, 0, 0], "spine": [17, 0, 0], "leg_F_L": [-29, 26, 0], "leg_F_R": [-29, -26, 0], "head": [20, 0, 0], "shell": [8, 0, 0]}, "moves_m": {"shell": [0, 0, 0.08]}, "scales": {"stack_1": 1.95, "stack_2": 1.95, "stack_3": 1.95}, "shake": [1.5, 13], "_doc": "Nez au sol, croupe dressée : les sacs du dos doublent et poussent la carapace, qui ne s'ouvre pas."},
+			"attack_glands": {
+				"free_feet": ["foot_F_L", "foot_F_R"],
+				"clip": "idle",
+				"from": 0.25,
+				"to": 0.4,
+				"turns": {
+					"spine": [
+						-27,
+						0,
+						0
+					],
+					"head": [
+						-30,
+						0,
+						0
+					],
+					"jaw": [
+						24,
+						0,
+						0
+					],
+					"throat": [
+						-16,
+						0,
+						0
+					],
+					"shell": [
+						-10,
+						0,
+						0
+					]
+				},
+				"settle_s": 0.1,
+				"shake": [
+					3,
+					19
+				],
+				"_doc": "La croupe claque au sol, la gorge se dresse gueule ouverte : tout sort par derrière."
+			}
+		},
+		"grand_recycleur": {
+			"windup_magnet": {"clip": "windup_magnet", "from": 0.0, "to": 1.0, "lift_m": 0.35, "turns": {"crane": [-14, 0, 0], "shoulder_L": [0, -20, 0], "shoulder_R": [0, 20, 0]}, "_doc": "Il se dresse, bras ouverts, l'aimant en avant."},
+			"windup_cubes": {"clip": "windup_cubes", "from": 0.0, "to": 1.0, "lift_m": -0.5, "turns": {"chest": [-20, 0, 0], "crane": [-20, 0, 0], "shoulder_L": [0, -26, 0], "shoulder_R": [0, 26, 0]}, "_doc": "Il se cale en arrière sur ses pattes pliées, gueule vers le ciel : les cubes vont partir en cloche."},
+			"windup_scrap": {
+				"clip": "windup_meltdown",
+				"from": 0.0,
+				"to": 0.45,
+				"turns": {
+					"chest": [
+						24,
+						0,
+						0
+					],
+					"crane": [
+						18,
+						0,
+						0
+					]
+				},
+				"shake": [
+					1.6,
+					16
+				],
+				"_doc": "Il se penche sur sa gueule, les plaques claquent."
+			},
+			"attack_scrap": {
+				"clip": "attack_cubes",
+				"from": 0.0,
+				"to": 0.5,
+				"turns": {
+					"chest": [
+						-10,
+						0,
+						0
+					]
+				},
+				"settle_s": 0.08,
+				"shake": [
+					2,
+					14
+				]
+			},
+			"windup_rebuild": {"clip": "windup_magnet", "from": 0.2, "to": 1.0, "lift_m": -0.6, "turns": {"chest": [26, 0, 0], "crane": [14, 0, 0], "shoulder_L": [0, 0, -150], "shoulder_R": [0, 0, 150]}, "_doc": "Il ploie, ses deux bras passent derrière lui : les pinces se referment dans son dos."},
+			"attack_rebuild": {
+				"clip": "windup_magnet",
+				"from": 1.0,
+				"to": 0.7,
+				"turns": {
+					"shoulder_L": [
+						0,
+						0,
+						-118
+					],
+					"shoulder_R": [
+						0,
+						0,
+						118
+					],
+					"chest": [
+						-14,
+						0,
+						0
+					]
+				},
+				"settle_s": 0.07
+			}
+		},
+		"astrarique": {
+			"windup_orbits": {"clip": "windup_orbits", "from": 0.0, "to": 1.0, "lift_m": 0.35, "turns": {"arm_up_L": [0, -22, 14], "arm_up_R": [0, 22, -14], "arm_low_L": [0, -22, -10], "arm_low_R": [0, 22, 10]}, "scales": {"ring": 1.3}, "_doc": "L'anneau s'élargit et les quatre bras s'ouvrent : les lunes prennent leur orbite."},
+			"windup_pendulum": {"clip": "idle", "from": 0.0, "to": 0.25, "turns": {"hover": [0, -28, 0], "chain_1": [0, 62, 0], "arm_low_L": [0, 40, 0], "arm_low_R": [0, 40, 0]}, "_doc": "Elle penche, le poids tiré loin sur le côté : le balancier est armé."},
+			"windup_alignment": {"clip": "windup_alignment", "from": 0.0, "to": 1.0, "lift_m": 0.7, "turns": {"arm_up_L": [0, 56, 0], "arm_up_R": [0, -56, 0], "arm_low_L": [0, 38, 0], "arm_low_R": [0, -38, 0]}, "_doc": "Tout se range sur un seul axe : les quatre bras se rabattent en cloche contre la chaîne, une colonne haute et étroite."},
+			"windup_dial": {"clip": "windup_dial", "from": 0.0, "to": 1.0, "lift_m": 0.4, "turns": {"core": [74, 0, 0], "ring": [10, 0, 0], "arm_up_L": [0, -50, 0], "arm_low_R": [0, -44, 0], "root": [0, 0, -40]}, "_doc": "La fleur se couche face au joueur et devient un cadran ; deux bras s'écartent comme des aiguilles."},
+			"windup_perigee": {
+				"clip": "windup_orbits",
+				"from": 0.0,
+				"to": 1.0,
+				"turns": {
+					"root": [
+						0,
+						0,
+						-50
+					],
+					"hover": [
+						-14,
+						0,
+						0
+					],
+					"arm_low_L": [
+						0,
+						55,
+						0
+					],
+					"arm_low_R": [
+						0,
+						-55,
+						0
+					],
+					"arm_up_L": [
+						0,
+						60,
+						0
+					],
+					"arm_up_R": [
+						0,
+						-60,
+						0
+					]
+				},
+				"_doc": "Elle se referme et se dresse, plaques levées, ses lunes au plus haut."
+			},
+			"attack_perigee": {
+				"lift_m": 0.7,
+				"release_s": 0.45,
+				"clip": "idle",
+				"from": 0.0,
+				"to": 0.35,
+				"turns": {
+					"root": [
+						0,
+						0,
+						310
+					],
+					"crown": [
+						85,
+						0,
+						0
+					],
+					"hover": [
+						172,
+						0,
+						0
+					]
+				},
+				"settle_s": 0.45,
+				"_doc": "Elle bascule tête en bas et tourne : ses lunes rasent le sol une à une."
+			},
+			"windup_dark_side": {
+				"clip": "idle",
+				"from": 0.0,
+				"to": 0.25,
+				"turns": {
+					"core": [
+						-60,
+						0,
+						0
+					],
+					"ring": [
+						-80,
+						0,
+						0
+					],
+					"arm_up_L": [
+						0,
+						0,
+						-45
+					],
+					"arm_up_R": [
+						0,
+						0,
+						45
+					]
+				},
+				"_doc": "La fleur bascule en arrière : son œil regarde qui se cache dans son dos."
+			},
+			"attack_dark_side": {
+				"clip": "idle",
+				"from": 0.25,
+				"to": 0.4,
+				"turns": {
+					"core": [
+						-78,
+						0,
+						0
+					],
+					"ring": [
+						-100,
+						0,
+						0
+					],
+					"arm_up_L": [
+						0,
+						0,
+						-70
+					],
+					"arm_up_R": [
+						0,
+						0,
+						70
+					]
+				},
+				"settle_s": 0.06,
+				"shake": [
+					1.5,
+					18
+				]
+			}
+		}
+	}
+}
