@@ -492,8 +492,8 @@
 		"hero_lean": {"enabled": true, "accel_k": 0.007, "accel_smooth": 12.0, "run_pitch_deg": 6.5, "run_speed": 6.0, "max_pitch_deg": 11.0, "max_roll_deg": 9.0, "roll_mult": 1.0, "spring": 9.0, "attack_mult": 0.4}
 	},
 	"hero_motion": {
-		"_doc": "Mouvement des héros (hero_motion.gd, 2026-12-30, présentation seule). inertia : enchaînement des gestes par élan (demi-vie = fondu × halflife_per_blend, min halflife_min_s ; max_carry_rad_s = élan gardé par os). feet : pieds plantés (hauteurs de contact, écart toléré en course, pas réflexe hors course, cadence_share = part de l'écart de vitesse prise par la cadence, le reste par la foulée).",
-		"inertia": {"enabled": true, "halflife_per_blend": 0.8, "halflife_min_s": 0.02, "max_carry_rad_s": 30},
+		"_doc": "Mouvement des héros (hero_motion.gd, 2026-12-30, présentation seule). inertia : enchaînement des gestes par élan (demi-vie = fondu × halflife_per_blend, entre halflife_min_s et halflife_max_s ; max_carry_rad_s = élan gardé par os). feet : pieds plantés (hauteurs de contact, écart toléré en course, pas réflexe hors course, cadence_share = part de l'écart de vitesse prise par la cadence, le reste par la foulée).",
+		"inertia": {"enabled": true, "halflife_per_blend": 0.8, "halflife_min_s": 0.02, "halflife_max_s": 0.13, "max_carry_rad_s": 30},
 		"feet": {"enabled": true, "contact_m": 0.035, "leave_m": 0.075, "clip_step_mps": 1.6, "run_slack_m": 0.16, "step_trigger_m": 0.2,
 			"step_time_s": 0.16, "step_height_m": 0.07, "max_drift_m": 0.6, "release_half_s": 0.05, "full_speed": 6.0,
 			"cadence_share": 0.5, "stride_min": 0.8, "stride_max": 1.25},

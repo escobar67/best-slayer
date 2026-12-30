@@ -93,8 +93,13 @@ func test_attack_starts_from_the_displayed_pose_then_settles() -> void:
 	await _hold(hero, 150)
 	var inertia := hero.get_node("Body/Model").find_child("HeroInertia", true, false)
 	assert_float(float(inertia.call("residual"))).is_less(0.02)
-	await _hold(hero, 3, Vector2.ZERO, InputFrame.ATTACK)
-	assert_float(float(inertia.call("residual"))).is_greater(0.05)
+	var anim := hero.get_node("HeroAnimator").call("anim_player") as AnimationPlayer
+	await _hold(hero, 2, Vector2.ZERO, InputFrame.ATTACK)
+	var clip := anim.current_animation
 	var start := float(inertia.call("residual"))
-	await _hold(hero, 14)   # toujours dans le même coup
-	assert_float(float(inertia.call("residual"))).is_less(start * 0.35)
+	assert_float(start).is_greater(0.3)
+	var last := start
+	while anim.current_animation == clip:   # jusqu'à la fin du même coup
+		last = float(inertia.call("residual"))
+		await _hold(hero, 1)
+	assert_float(last).is_less(start * 0.35)

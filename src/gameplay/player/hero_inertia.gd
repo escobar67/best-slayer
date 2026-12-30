@@ -14,9 +14,10 @@ extends SkeletonModifier3D
 const PREFIX := "mixamorig_"
 const HIPS := &"mixamorig_Hips"
 
-## Demi-vie de l'écart (s) = fondu demandé × `halflife_per_blend`, bornée par `halflife_min_s`.
+## Demi-vie de l'écart (s) = fondu demandé × `halflife_per_blend`, bornée par `halflife_min_s` et `halflife_max_s`.
 var halflife_per_blend := 0.42
 var halflife_min_s := 0.02
+var halflife_max_s := 0.13
 ## Élan gardé d'un geste à l'autre (rad/s par os), borné pour qu'un moulinet ne fasse pas dépasser le bras.
 var max_carry := 9.0
 var enabled := true
@@ -46,6 +47,7 @@ func configure(cfg: Dictionary, player: AnimationPlayer) -> void:
 	enabled = bool(cfg.get("enabled", true))
 	halflife_per_blend = float(cfg.get("halflife_per_blend", halflife_per_blend))
 	halflife_min_s = maxf(float(cfg.get("halflife_min_s", halflife_min_s)), 0.001)
+	halflife_max_s = maxf(float(cfg.get("halflife_max_s", halflife_max_s)), halflife_min_s)
 	max_carry = maxf(float(cfg.get("max_carry_rad_s", max_carry)), 0.0)
 
 
@@ -57,7 +59,7 @@ func cut(clip: String, blend: float) -> void:
 		return
 	mixer.play(clip, 0.0)
 	mixer.advance(0.0)   # pose du nouveau clip dès cette image : l'écart se mesure contre elle, pas contre l'ancien clip
-	_pending = maxf(blend * halflife_per_blend, halflife_min_s)
+	_pending = clampf(blend * halflife_per_blend, halflife_min_s, halflife_max_s)
 
 
 ## Part de l'écart de départ encore visible après `t` s, pour une demi-vie `half` (ressort critique, départ arrêté). Pure.
