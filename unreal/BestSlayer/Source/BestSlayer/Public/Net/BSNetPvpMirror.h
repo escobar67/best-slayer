@@ -22,4 +22,6 @@ namespace BSNetPvpMirror
 	/** Évènement raconté (FBSPvpMatch::IsTold), en évènement du réseau. */
 	BESTSLAYER_API FBSNetEvent Fact(const FBSPvpEvent& Event);
 	BESTSLAYER_API bool ReadFact(const FBSNetEvent& Event, FBSPvpEvent& Out);
+	/** Objet déjà pris, ou état encore porté : une image du monde le redit à un joueur qui revient (ABSPvpDirector::RecallItems). */
+	BESTSLAYER_API bool IsRecall(const FBSPvpEvent& Event);
 }

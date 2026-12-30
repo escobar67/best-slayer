@@ -13,5 +13,6 @@ Private/Progression/BSDropTables.cpp
 Private/Progression/BSMutators.cpp
 Private/Progression/BSPickupMath.cpp
 Private/Progression/BSRunProgression.cpp
+Private/Progression/BSPvpCards.cpp
 Private/Tests/BSProgressionTest.cpp
 Private/Core/BSSaveJson.cpp

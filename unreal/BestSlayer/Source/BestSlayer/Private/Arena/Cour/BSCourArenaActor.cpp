@@ -13,6 +13,7 @@
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Data/BSGamePaths.h"
 #include "Engine/CollisionProfile.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
@@ -43,6 +44,9 @@ namespace BSCourActorImpl
 	const FBSRadomeRgb CourFillNight = {0.80f, 0.83f, 0.90f};
 	const FBSRadomeRgb CourFillDay = {1.f, 0.87f, 0.70f};
 	constexpr float CourGalleryRangeCm = 1000.f;
+	/** Dernière lampe du registre des astres : blanc de lune éteinte, ni feu ni foudre. */
+	const FBSRadomeRgb CourLastStarColor = {0.80f, 0.87f, 0.94f};
+	constexpr float CourLastStarRangeCm = 2200.f;
 
 	FLinearColor CourLinear(const FBSRadomeRgb& C)
 	{
@@ -91,7 +95,7 @@ FString ABSCourArenaActor::MaterialPath(const FString& Place, const FString& Nam
 
 FString ABSCourArenaActor::CalibrationPath()
 {
-	return FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("Data/arena_render_cour.json"));
+	return BSGamePaths::Project(TEXT("Data/arena_render_cour.json"));
 }
 
 ABSCourArenaActor::ABSCourArenaActor()
@@ -148,7 +152,8 @@ void ABSCourArenaActor::BeginPlay()
 	{
 		Rebuild();
 	}
-	BSAaaZoneDecal::SetDay(GetWorld(), bBuilt && Layout.Look.bDay);
+	const bool bSun = bBuilt && Layout.Look.bDay;
+	BSAaaZoneDecal::SetPlace(GetWorld(), bSun ? TEXT("cour_jour") : TEXT("cour_nuit"), bSun);
 	for (const FString& Error : BuildErrors)
 	{
 		UE_LOG(LogBestSlayer, Error, TEXT("Cour des Astres Morts : %s"), *Error);
@@ -531,6 +536,17 @@ void ABSCourArenaActor::BuildLighting(const FBSCourDecor& Source, bool bPaintedS
 			Cd = Calib.DoorSpillCd;
 			Range = CourForgeRangeCm;
 			Tint = CourForgeColor;
+			break;
+		case EBSCourLight::LastStar:
+			if (L.bDay)
+			{
+				continue;
+			}
+			Name = TEXT("DerniereLampe");
+			Cd = Calib.LastStarCd;
+			Range = CourLastStarRangeCm;
+			Tint = CourLastStarColor;
+			Specular = 0.f;
 			break;
 		case EBSCourLight::Gallery:
 			Name = TEXT("LueurGalerie");

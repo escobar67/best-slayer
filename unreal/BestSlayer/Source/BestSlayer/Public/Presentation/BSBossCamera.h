@@ -2,30 +2,40 @@
 
 #include "CoreMinimal.h"
 #include "Data/BSGameDataTypes.h"
+#include "Presentation/BSBossFraming.h"
+#include "UObject/WeakObjectPtr.h"
 
+class ABSBossBase;
+class ACharacter;
 class UCameraComponent;
-class UWorld;
+class USpringArmComponent;
 
 /**
  * Caméra du combat de boss, commune au Fantassin de la partie courte et aux quatre héros de la partie complète : recul et
- * champ de hero_camera.gd > update_boss_fight, plus le cadrage du boss entier (presentation.json > boss_close).
- * Vaut aussi pour l'entrée et la chute du boss.
+ * champ de hero_camera.gd > update_boss_fight, plus le cadrage du boss entier (presentation.json > boss_close, G12, V14).
+ * Présentation locale : chaque joueur a la sienne, la partie n'en sait rien.
  */
 struct BESTSLAYER_API FBSBossCamera
 {
-	/** À chaque image, avant de placer le bras. FeetM : hauteur des pieds du héros (Z, cm). */
-	void Update(const UWorld* World, const FVector& HeroLocation, float FeetZ, const UCameraComponent* Camera, float ControlPitchDeg,
-		float VerticalFovDeg, const FBSCameraData& Data, float DeltaSeconds);
+	/** À chaque image, avant de placer le bras ; donne aussi au bras du héros son pas de côté. VerticalFovDeg : champ vertical avant ce cadrage. */
+	void Update(const ACharacter& Hero, USpringArmComponent& Boom, float VerticalFovDeg, const FBSCameraData& Data, float DeltaSeconds);
 
 	/** Longueur du bras (cm), recul de boss compris. */
 	float ArmLengthCm(const FBSCameraData& Data) const;
+	/** Descente de l'objectif (cm), à poser en négatif dans SocketOffset.Z du bras. */
+	float DropCm() const { return Lens.Drop.Value * 100.f; }
 	/** Relevé de l'image (degrés). */
-	float GetTiltDeg() const { return Tilt; }
-	/** Part 0 à 1 du recul de boss (champ de vision). */
-	float GetFightShare() const { return FightShare; }
+	float GetTiltDeg() const { return Lens.Tilt.Value; }
+	/** Part de ce relevé que la visée ne suit pas (degrés) : voir UBSHeroViewComponent::NoteAimDrop. */
+	float GetAimDropDeg() const { return Lens.AimDropDeg(); }
+	/** Champ vertical en plus (degrés) : celui du combat de boss et celui du cadrage. */
+	float FovAddDeg(const FBSCameraData& Data) const { return Data.BossFightFovAddDeg * FightShare + Lens.Fov.Value; }
 
 private:
+	/** Boss à cadrer : le plus proche debout et déjà entré ; il le reste tant qu'un autre n'est pas nettement plus près. */
+	const ABSBossBase* Choose(const ACharacter& Hero, double RangeCm);
+
 	float FightShare = 0.f;
-	float CloseShare = 0.f;
-	float Tilt = 0.f;
+	FBSBossLens Lens;
+	TWeakObjectPtr<const ABSBossBase> Kept;
 };

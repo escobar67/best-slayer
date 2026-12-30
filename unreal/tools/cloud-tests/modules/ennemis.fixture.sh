@@ -3,7 +3,8 @@
 # Variables fournies par run.sh : BS_HERE (ce dossier cloud-tests), BS_SRC (Source/BestSlayer), BS_OUT (dossier de sortie,
 # déjà dans le chemin des includes), BS_REPO (racine du dépôt).
 set -euo pipefail
-data="$BS_REPO/assets/data/enemies.json"
+# BS_ENEMIES : un autre fichier (aperçus avec les réglages d'Unreal).
+data="${BS_ENEMIES:-$BS_REPO/assets/data/enemies.json}"
 # Valeurs de enemies.json pour les tests des ennemis, avec la règle du lecteur Unreal : nombres simples, et listes
 # de nombres aplaties en « <clé>_<index> » (FBSGameDataLoader > ReadFlatNumberArrays).
 python3 - "$data" "$BS_OUT/BSEnemyJsonFixture.h" <<'PY'
@@ -27,7 +28,7 @@ for t, fiche in d["types"].items():
             continue
         if num(v):
             types[f"{t}.{k}"] = float(v)
-        elif isinstance(v, dict) and k in ("resist", "look", "fissure_look"):   # « petard.resist.feu », « fissure_look.slab_size_0 »
+        elif isinstance(v, dict) and k in ("resist", "look", "fissure_look", "late_attack", "poise"):   # « petard.resist.feu », « fissure_look.slab_size_0 »
             types.update({f"{t}.{k}.{q}": float(x) for q, x in v.items() if num(x)})
             types.update({f"{t}.{k}.{q}_{i}": float(x) for q, l in v.items() if isinstance(l, list) for i, x in enumerate(l) if num(x)})
         elif isinstance(v, list):

@@ -44,6 +44,9 @@ FString BSMenuTravel::Options(const FBSMenuLaunch& Launch)
 	AddOption(Out, TEXT("BSMode"), Launch.Mode);
 	AddOption(Out, TEXT("BSMap"), Launch.Map);
 	AddOption(Out, TEXT("BSDifficulty"), Launch.Difficulty);
+	FString Trials;
+	for (const FString& Trial : Launch.Trials) { Trials = Trials.IsEmpty() ? Trial : Trials + FString(TEXT(",")) + Trial; }
+	AddOption(Out, TEXT("BSEpreuves"), Trials);
 	if (Launch.Seed != 0)
 	{
 		// La partie lit une graine sur 32 bits : la même graine tapée donne toujours la même partie
@@ -55,6 +58,7 @@ FString BSMenuTravel::Options(const FBSMenuLaunch& Launch)
 FString BSMenuTravel::ResumeOptions(const FBSMenuLaunch& Launch)
 {
 	FBSMenuLaunch Kept = Launch;
+	Kept.Trials.Reset(); // déjà dans la partie reprise, avec ses mutateurs
 	Kept.Seed = 0; // la graine de la partie est gardée telle quelle, elle ne repasse pas par la saisie
 	return Options(Kept) + FString(TEXT("?BSResume=1"));
 }

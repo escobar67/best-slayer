@@ -14,6 +14,7 @@ namespace BSPvpForgeSeatImpl
 FBSPvpForgeSeat::FBSPvpForgeSeat(int32 InSlot, bool bInAuto, FBSForgeSession& InSession, const FBSPvpForgeConfig& InCfg)
 	: Slot(InSlot), bAuto(bInAuto), Cfg(InCfg), Session(InSession)
 {
+	Session.SetBasic(true); // une manche est trop courte pour le Brasier, la dette et les mutations de héros
 	BotIn = Cfg.BotEveryS * (1.f + 0.25f * static_cast<float>(Slot)); // jamais tous au même pas
 }
 

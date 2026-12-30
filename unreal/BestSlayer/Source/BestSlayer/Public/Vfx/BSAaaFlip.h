@@ -32,7 +32,7 @@ struct BESTSLAYER_API FBSAaaQuads
 	void Reset();
 	void Pad(int32 Capacity);
 	/** Valeurs communes aux quatre coins d'un quadrilatère. */
-	struct FCorner { FLinearColor Color; FVector2D Frame, Look, Fade; };
+	struct FCorner { FLinearColor Color = FLinearColor(0.f, 0.f, 0.f); FVector2D Frame = FVector2D::ZeroVector, Look = FVector2D::ZeroVector, Fade = FVector2D::ZeroVector; };
 	/** Coins dans l'ordre : haut gauche, haut droit, bas droit, bas gauche. */
 	void Quad(const FVector& A, const FVector& B, const FVector& C, const FVector& D, const FCorner& Data);
 };
@@ -169,7 +169,7 @@ private:
 		bool bNoRamp = false;
 		bool bFree = false;
 	};
-	struct FOrbState { int32 Key = 0; FVector At = FVector::ZeroVector, Way = FVector::ZeroVector; float Clock = 0.f, Debt = 0.f, RadiusCm = 28.f; FLinearColor Color; bool bFed = false; };
+	struct FOrbState { int32 Key = 0; FVector At = FVector::ZeroVector, Way = FVector::ZeroVector; float Clock = 0.f, Debt = 0.f, RadiusCm = 28.f; FLinearColor Color = FLinearColor(0.f, 0.f, 0.f); bool bFed = false; };
 
 	TArray<FParticle> Particles;
 	TArray<FOrbState> Orbs;

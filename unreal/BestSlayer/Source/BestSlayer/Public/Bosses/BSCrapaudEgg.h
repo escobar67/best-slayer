@@ -36,6 +36,9 @@ public:
 	/** Fin de l'œuf (brisé ou éclos), pour la mère. */
 	FBSCrapaudEggEnded OnEggEnded;
 
+	/** Dernier héros qui l'a frappé (coop : deux œufs brisés à deux). */
+	AActor* GetLastHitter() const { return LastHitter.Get(); }
+
 	/** Retire l'œuf sans casse ni éclosion (mort de la mère) ; le Blueprint le fait fondre. */
 	void Vanish();
 
@@ -77,5 +80,6 @@ private:
 	float EggRadiusCm = 60.f;
 	float Age = 0.f;
 	bool bEnded = false;
+	TWeakObjectPtr<AActor> LastHitter;
 	FString PropModelPath;
 };

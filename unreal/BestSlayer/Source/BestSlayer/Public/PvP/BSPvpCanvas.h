@@ -59,7 +59,9 @@ public:
 	/** Image d'assets/ui étirée dans R. */
 	void Image(const FString& Path, const FBSMenuRect& R, float Alpha = 1.f) { ImageUv(Path, R, FBSMenuRect{0.f, 0.f, 1.f, 1.f}, Alpha); }
 	/** Partie Uv (fractions) d'une image. */
-	void ImageUv(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, float Alpha = 1.f);
+	void ImageUv(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, float Alpha = 1.f) { ImageTinted(Path, R, Uv, FBSMenuColor{1.f, 1.f, 1.f, Alpha}); }
+	/** La même, multipliée par une couleur : un étendard teint, une plaque dans l'ombre. */
+	void ImageTinted(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint);
 	/** Image à neuf parts : marges fixes MarginX, MarginY (px) aux coins, milieu étiré. Source : taille SrcW × SrcH. */
 	void NineSlice(const FString& Path, const FBSMenuRect& R, float MarginX, float MarginY, float SrcW, float SrcH, float Alpha = 1.f);
 
@@ -67,21 +69,38 @@ public:
 	static float Ascent(EBSMenuFont Font) { return Font == EBSMenuFont::Title ? 0.924f : 1.024f; }
 
 	/** Décalage vertical et opacité appliqués aux dessins suivants (entrées animées). */
-	void SetLayer(float InAlpha, float InShiftY) { Alpha01 = InAlpha * Master; ShiftY = InShiftY; }
+	void SetLayer(float InAlpha, float InShiftY) { Alpha01 = InAlpha * Master * Dim; ShiftY = InShiftY; }
 	/** Opacité d'un écran entier, par-dessus celle de ses couches ; vaut à partir du prochain SetLayer. */
 	void SetMaster(float InMaster) { Master = InMaster; SetLayer(1.f, 0.f); }
+	/** Opacité du HUD choisie par le joueur ; les menus ouverts et les questions la remettent à 1. */
+	void SetDim(float InDim) { Dim = InDim; SetLayer(1.f, 0.f); }
 	/** Espace ajouté entre les lettres des textes suivants, en px (titres gravés des menus) ; 0 : aucun. */
 	void SetLetterGap(float Px) { LetterGap = Px; }
 	/** Largeur dessinée, espace entre les lettres compris. */
 	float DrawnWidth(const FString& Text, EBSMenuFont Font, float Px) const;
+	/** Triangles déjà calculés (lame de vie, plaques), agrandis et posés en At, avec l'opacité et le décalage courants. */
+	void Mesh(const FBSMenuMesh& M, const FBSMenuPlace& At, float MeshAlpha);
+	/** Lueur autour d'un rectangle : pleine dedans, éteinte à Spread px. */
+	void Glow(const FBSMenuRect& R, float Spread, const FBSMenuColor& C);
 	/** Émet les formes en attente ; à appeler en fin de dessin. */
 	void Flush();
+
+	/** Dessins déjà prêts, sans décalage ni opacité (FBSPvpFitCanvas). */
+	void PutMesh(const FBSPvpMesh& Mesh) { EmitMesh(Mesh); }
+	void PutText(float X, float BaselineY, const FString& Text, EBSMenuFont Font, float Px, const FBSMenuColor& C, float Gap) { EmitText(X, BaselineY, Text, Font, Px, C, Gap); }
+	void PutImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint) { EmitImage(Path, R, Uv, Tint); }
+	/** Vrai : la lettre d'une touche dessinée garde sa taille quand les textes grandissent. */
+	bool bExactText = false;
 
 protected:
 	virtual void EmitMesh(const FBSPvpMesh& Mesh) = 0;
 	/** Texte aligné à gauche, ligne de base à BaselineY ; Gap : px entre deux lettres. */
 	virtual void EmitText(float X, float BaselineY, const FString& Text, EBSMenuFont Font, float Px, const FBSMenuColor& C, float Gap) = 0;
-	virtual void EmitImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, float Alpha) = 0;
+	virtual void EmitImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint) = 0;
+	/** Alignement demandé pour le texte en cours d'émission ; EmitText reçoit toujours son bord gauche. */
+	EBSMenuAlign Aligned = EBSMenuAlign::Left;
+	/** Vrai : cet alignement est voulu ; faux : un texte posé à la main, peut-être centré à l'œil. */
+	bool bAnchored = false;
 
 private:
 	uint32 Vertex(float X, float Y, const FBSMenuColor& C);
@@ -90,8 +109,46 @@ private:
 	FBSPvpMesh Batch;
 	float Alpha01 = 1.f;
 	float Master = 1.f;
+	float Dim = 1.f;
 	float ShiftY = 0.f;
 	float LetterGap = 0.f;
+};
+
+/**
+ * Taille de texte réglable et plancher de lecture (FBSTextFit) pour les écrans du PvP, mis en page au pixel : on dessine
+ * ici, puis Finish pose tout sur la vraie surface, chaque texte aussi grand que sa plaque et ses voisins le permettent.
+ */
+class BESTSLAYER_API FBSPvpFitCanvas final : public IBSPvpCanvas
+{
+public:
+	explicit FBSPvpFitCanvas(IBSPvpCanvas& InInner) : Inner(InInner) {}
+	virtual float Width() const override { return Inner.Width(); }
+	virtual float TextWidth(const FString& Text, EBSMenuFont Font, float Px) const override { return Inner.TextWidth(Text, Font, Px); }
+	void Finish();
+
+protected:
+	virtual void EmitMesh(const FBSPvpMesh& Mesh) override;
+	virtual void EmitText(float X, float BaselineY, const FString& Text, EBSMenuFont Font, float Px, const FBSMenuColor& C, float Gap) override;
+	virtual void EmitImage(const FString& Path, const FBSMenuRect& R, const FBSMenuRect& Uv, const FBSMenuColor& Tint) override;
+
+private:
+	struct FPart
+	{
+		/** 0 : maillage, 1 : texte, 2 : image. */
+		int32 Kind = 0;
+		FBSPvpMesh Mesh;
+		/** Une plaque par forme du maillage, pour que les textes restent dedans. */
+		TArray<FBSMenuRect> Plates;
+		TArray<float> Solid;
+		FString Text;
+		FBSMenuTextStyle Style;
+		FBSMenuRect R;
+		FBSMenuRect Uv;
+		bool bExact = false;
+		bool bAnchored = false;
+	};
+	IBSPvpCanvas& Inner;
+	TArray<FPart> Parts;
 };
 
 /** Textes à trous nommés de `fr.po` (« {send} ×{n} »). */
@@ -113,8 +170,6 @@ namespace BSPvpText
 	BESTSLAYER_API TArray<FString> Words(const FString& Text);
 	/** Ce qui précède le premier « : » (tout le texte s'il n'y en a pas). */
 	BESTSLAYER_API FString Head(const FString& Text);
-	/** Phrases propres à Unreal, absentes de fr.po, et trois fautes de fr.po ; une traduction déjà donnée est gardée. */
-	BESTSLAYER_API void Complete(FBSMenuTexts& Texts);
 }
 
 /** Palette du HUD PvP (`hud.json > pvp_hud`). */
@@ -151,6 +206,11 @@ namespace BSPvpDraw
 	/** Filet horizontal fondu aux deux bouts. */
 	BESTSLAYER_API void Rule(IBSPvpCanvas& C, float CenterX, float Y, float Half, const FBSMenuColor& Color, float W = 1.f);
 	/** Cabochon de touche ; Line : filet épais de cette couleur. Rend sa largeur. */
+	/** Pictogrammes d'une étiquette du jeu : « CLIC D » → « Clic droit », « MOLETTE, 1 2 3 » → deux dessins, « C TENU » → « C » (bHeld). */
+	/** Dessine avec le code des menus et du HUD solo sur la surface du PvP. */
+	BESTSLAYER_API void OnMenus(IBSPvpCanvas& C, TFunctionRef<void(IBSMenuCanvas&)> Paint);
+	BESTSLAYER_API TArray<FString> KeyNames(const FString& Label, bool& bHeld);
+	/** Touche dessinée (BSKeyGlyph), dans la hauteur KeycapHeight ; Line : soulignée de cette couleur. Rend la largeur. */
 	BESTSLAYER_API float Keycap(IBSPvpCanvas& C, float X, float Y, const FString& Label, float Px, const FBSPvpPalette& Pal, float Alpha = 1.f, const FBSMenuColor* Line = nullptr);
 	BESTSLAYER_API float KeycapWidth(const IBSPvpCanvas& C, const FString& Label, float Px);
 	inline float KeycapHeight(float Px) { return Px * 1.45f; }

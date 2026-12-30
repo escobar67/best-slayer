@@ -3,7 +3,7 @@ normales (espace tangent MikkTSpace, convention glTF/OpenGL) et carte rugosité/
 
 Lancé UNE FOIS (cloud ou PC) par Blender 5.x ou le module bpy :
     python3 unreal/tools/bake_relief.py            (tous les modèles de models.json marqués "relief")
-    python3 unreal/tools/bake_relief.py tank       (un seul)
+    python3 unreal/tools/bake_relief.py <id>       (un seul)
 Sortie : unreal/tools/relief/<id>_normal.png et <id>_rm.png (commités, 1024 px = norme ennemi de l'art-bible).
 glb_add_relief.py les ajoute ensuite au GLB préparé (prepare-models.ps1) : les GLB du jeu Godot ne changent pas.
 

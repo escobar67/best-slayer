@@ -1,7 +1,10 @@
 // ABSMatchDirector, deuxième partie : mutateurs, Double Boss, Uniques et transformations du héros.
 
 #include "BestSlayer.h"
+#include "Core/BSLangue.h"
 #include "Bosses/BSBossBase.h"
+#include "Core/BSHearth.h"
+#include "Core/BSProfileSubsystem.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
@@ -45,6 +48,14 @@ void ABSMatchDirector::StartMutators()
 		if (Mutators != TEXT("off")) { Mutators.ParseIntoArray(Ids, TEXT(","), true); }
 		P->SetMutators(Ids);
 	}
+	if (!Epreuves.IsEmpty() && !bResume)
+	{
+		// Une reprise les retrouve déjà parmi les mutateurs gardés
+		// En coop, « Dernière chance » retire le retour automatique ; en Cauchemar il n'y en a déjà pas
+		const FBSMatchConfig& Now = Run->GetState().GetConfig();
+		const bool bOneLife = bTeamPlay ? !Now.bCoopAutoRespawn : Now.SoloRespawns <= 0;
+		P->AddTrials(P->GetData().Mutators.Trials(Epreuves, bOneLife), static_cast<uint64>(Run->GetChoice().Seed), Mutators.IsEmpty() ? Run->GetChoice().Mode : FString());
+	}
 	const FBSMutatorSet& Set = P->Mutators();
 	if (Set.Active().Num() == 0)
 	{
@@ -61,11 +72,12 @@ void ABSMatchDirector::StartMutators()
 	{
 		Run->SetBossRules(FMath::RoundToInt(Set.Hook(TEXT("boss_count"), 1.0)), static_cast<float>(Set.Hook(TEXT("boss_health_mult"), 1.0)));
 	}
-	KillHealPct = static_cast<float>(Set.Hook(TEXT("on_kill_heal_pct"), 0.0));
+	Run->SetTwist(FBSMatchTwist::From(Set));
+	KillHealPct = static_cast<float>(Set.HookSum(TEXT("on_kill_heal_pct")));
 	FBSHeroStats Foe;
 	Foe.LoadCatalog(P->GetData().Stats);
 	Mutation = Set.EnemyEffect(Foe);
-	if (Mutation.AttackCooldownMult != 1.f)
+	if (Mutation.AttackCooldownMult != 1.f || Run->GetTwist().bEarlyLessons)
 	{
 		SpawnHandle = GetWorld()->AddOnActorSpawnedHandler(FOnActorSpawned::FDelegate::CreateUObject(this, &ABSMatchDirector::HandleActorSpawned));
 	}
@@ -73,6 +85,24 @@ void ABSMatchDirector::StartMutators()
 	BannerIn = P->GetData().Mutators.BannerDelay;
 	UE_LOG(LogBestSlayer, Log, TEXT("Mutateurs : %s"), *FString::Join(GetMutatorNames(), TEXT(", ")));
 }
+
+int32 ABSMatchDirector::GetBossLeft(FString& OutId) const
+{
+	int32 Out = 0;
+	OutId = FString();
+	for (const TWeakObjectPtr<ABSBossBase>& One : Bosses)
+	{
+		const ABSBossBase* B = One.Get();
+		if (!B || B->IsDead() || B->GetMaxHealth() <= 0.f) { continue; }
+		const int32 Left = BSMatchPlay::LeftPercent(B->GetHealth() / B->GetMaxHealth());
+		if (Out != 0 && Left >= Out) { continue; }
+		Out = Left;
+		OutId = B->BossId.ToString();
+	}
+	return Out;
+}
+
+FString ABSMatchDirector::GetStriker() const { return Rig.IsValid() ? Rig->GetStriker() : FString(); }
 
 TArray<FString> ABSMatchDirector::GetMutatorNames() const
 {
@@ -102,10 +132,23 @@ void ABSMatchDirector::TickMutators(float Dt)
 		return;
 	}
 	// banner_seconds couvre l'annonce entière, comme le bandeau de Godot : à plusieurs, chacun prend sa part
-	const double Share = static_cast<double>(P->GetData().Mutators.BannerSeconds) / static_cast<double>(FMath::Max(P->Mutators().Active().Num(), 1));
+	const int32 Stamps = P->Mutators().Stamps();
+	int32 Lines = Stamps > 0 ? 1 : 0;
+	FString Trials;
 	for (const FBSMutatorDef& M : P->Mutators().Active())
 	{
-		Say(FString(TEXT("Mutateur : ")) + M.Label, M.Description, MatchThreatColor(M.Threat), true, FMath::Max(Share, FBSMatchToast::BigLifeS));
+		Lines += M.Epreuve > 0 ? 0 : 1;
+		if (M.Epreuve > 0) { Trials = Trials.IsEmpty() ? M.Label : BS_PACK("%s, %s", Trials, M.Label); }
+	}
+	const double Share = static_cast<double>(P->GetData().Mutators.BannerSeconds) / static_cast<double>(FMath::Max(Lines, 1));
+	// Les épreuves, choisies par le joueur, tiennent en une seule annonce
+	if (Stamps > 0) { Say(Stamps > 1 ? BS_PACK("Banc d'épreuve  ·  %d poinçons", Stamps) : BS_PACK("Banc d'épreuve  ·  %d poinçon", Stamps), Trials, MatchThreatColor(2), true, EBSAnnounce::Event, FMath::Max(Share, FBSMatchToast::BigLifeS)); }
+	for (const FBSMutatorDef& M : P->Mutators().Active())
+	{
+		if (M.Epreuve > 0) { continue; }
+		const UBSProfileSubsystem* Kept = bTeamPlay ? nullptr : UBSProfileSubsystem::Get();
+		const bool bNew = Kept && BSHearth::IsNew("mutateur", BSSaveJson::ToUtf8(M.Id), Kept->GetStore().Get());
+		Say(bNew ? BS_PACK("Nouveau mutateur : %s", M.Label) : BS_PACK("Mutateur : %s", M.Label), M.Description, MatchThreatColor(M.Threat), true, EBSAnnounce::Event, FMath::Max(Share, FBSMatchToast::BigLifeS));
 	}
 	Chime(TEXT("transformation"));
 	if (bNightWaits)
@@ -118,7 +161,11 @@ void ABSMatchDirector::TickMutators(float Dt)
 void ABSMatchDirector::HandleActorSpawned(AActor* Spawned)
 {
 	// Apparition différée : l'ennemi n'a pas encore lu ses données
-	if (ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(Spawned)) { Enemy->AttackCooldownScale = Mutation.AttackCooldownMult; }
+	if (ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(Spawned)) 
+	{
+		Enemy->AttackCooldownScale = Mutation.AttackCooldownMult;
+		Enemy->bEarlyLesson = Run && Run->GetTwist().bEarlyLessons;
+	}
 }
 
 void ABSMatchDirector::HealOnKill(int32 Slot)
@@ -181,8 +228,7 @@ void ABSMatchDirector::TakeItem(const FBSItemDef& Item)
 		if (bReplaying) { continue; } // déjà fêtée avant la suspension
 		const FLinearColor Color = BSVfxMath::HexToLinear(T.Color, FLinearColor(0.7f, 0.8f, 0.9f));
 		if (Hero) { UBSMatchAuraComponent::Gain(*Hero, Color, T.Scale); }
-		const FString Kind = T.bAwakening ? FString(TEXT("ÉVEIL : ")) : FString(TEXT("TRANSFORMATION : "));
-		Say(Kind + T.Name.ToUpper(), T.Sub, Color, true);
+		Say(T.bAwakening ? BS_PACK("ÉVEIL : %S", T.Name) : BS_PACK("TRANSFORMATION : %S", T.Name), T.Sub, Color, true, EBSAnnounce::Gain);
 		if (Toasts.Num() > 0) { Toasts.Last().bPersonal = true; }
 		Chime(TEXT("transformation"));
 		if (UBSBossStage* Stage = GetWorld()->GetSubsystem<UBSBossStage>()) { Stage->AddShake(MatchGainShake); }

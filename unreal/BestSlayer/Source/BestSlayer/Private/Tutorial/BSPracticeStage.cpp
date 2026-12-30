@@ -1,5 +1,7 @@
 #include "Tutorial/BSPracticeStage.h"
 
+#include "UI/BSComfort.h"
+#include "Core/BSSettingsSubsystem.h"
 #include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
 #include "Bosses/BSBossBase.h"
@@ -9,6 +11,8 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SceneComponent.h"
 #include "Data/BSGameDataSubsystem.h"
+#include "Data/BSGamePaths.h"
+#include "Enemies/BSBestiaryLines.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Enemies/BSEnemyProjectile.h"
 #include "Engine/GameInstance.h"
@@ -25,6 +29,7 @@
 #include "Match/BSMatchHeroRig.h"
 #include "Match/BSMatchHud.h"
 #include "Match/BSMatchMarker.h"
+#include "Match/BSHudWords.h"
 #include "Match/BSMatchPlay.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -40,6 +45,7 @@
 #include "UI/Menus/BSMenuTravel.h"
 #include "Vfx/BSVfxWorld.h"
 #include "Waves/BSMatchFeed.h"
+#include "Core/BSLangue.h"
 
 namespace BSPracticeStageDetail
 {
@@ -139,6 +145,7 @@ bool ABSPracticeStage::Begin(ABSTrainingController& InPlayer)
 	BSPractice::KeepOnGround(Arena.PlayHalfM, HalfSizeM, BossEdgeM);
 	Overlay = MakeShared<FBSPracticeOverlay>(InPlayer.GetCatalog());
 	ReadHero(*Overlay);
+	WriteSounds(*Overlay);
 	FBSTrainingShowTuning& Show = Overlay->Danger.Show;
 	const auto Num = [&Feel](const TCHAR* Key, float& Value) { Value = Feel.NumberOr(FString(TEXT("boss_show.")) + Key, Value); };
 	Num(TEXT("card_seconds"), Show.CardS);
@@ -149,7 +156,7 @@ bool ABSPracticeStage::Begin(ABSTrainingController& InPlayer)
 	Num(TEXT("intro.flash_alpha"), Show.IntroFlash);
 	Num(TEXT("phase.flash_alpha"), Show.PhaseFlash);
 	Num(TEXT("death.flash_alpha"), Show.DeathFlash);
-	BSFlatJsonLoader::LoadFile(FPaths::Combine(UBSGameDataSubsystem::ResolveDataDirectory(), TEXT(".."), TEXT("ui"), TEXT("cards"), TEXT("card_art.json")), CardArt, Errors); // sans elle : emblème commun
+	BSFlatJsonLoader::LoadFile(BSGamePaths::Asset(TEXT("ui/cards/card_art.json")), CardArt, Errors); // sans elle : emblème commun
 	OnSettings();
 	InPlayer.SetOverlay(Overlay);
 	return true;
@@ -364,7 +371,7 @@ void ABSPracticeStage::EndSlow()
 	if (SlowUntil >= 0.0)
 	{
 		SlowUntil = -1.0;
-		UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
+		UGameplayStatics::SetGlobalTimeDilation(this, Pace);
 	}
 }
 
@@ -460,14 +467,29 @@ void ABSPracticeStage::HandleBossDied()
 	Hold(DeathBeat);
 	Overlay->Danger.NoteDeath();
 	Publish();
-	if (Panel.IsValid()) { Panel->SetNotice(BSMatchPlay::BossLabel(BossId) + TEXT(" : vaincu")); }
+	if (Panel.IsValid()) { Panel->SetNotice(BSHudWords::Beaten(BSMatchPlay::BossLabel(BossId))); }
 }
 
 void ABSPracticeStage::HandleBossPhase(int32 Phase)
 {
 	Hold(PhaseBeat);
 	Overlay->Danger.NotePhase();
-	if (Panel.IsValid()) { Panel->SetNotice(BSMatchPlay::BossLabel(BossId) + TEXT(" : phase ") + FString::FromInt(Phase)); }
+	if (Panel.IsValid()) { Panel->SetNotice(BSHudWords::Phase(BSMatchPlay::BossLabel(BossId), Phase)); }
+}
+
+void ABSPracticeStage::SummonFoe(const FString& TypeId)
+{
+	int32 Present = Adds.Num();
+	for (TActorIterator<ABSEnemyBase> It(GetWorld()); It; ++It) { Present += It->IsDead() ? 0 : 1; }
+	if (!BSPractice::FoeAllowed(Present))
+	{
+		if (Panel.IsValid()) { Panel->SetNotice(BSHudWords::FieldFull(BSPractice::MaxFoes)); }
+		return;
+	}
+	const FVector2D Me = BSWaveWorld::ToArena(HeroFeet(), GetActorLocation());
+	HandleAdds(nullptr, FName(*TypeId), {FreePoint(BSPracticeStageDetail::ReturnFarM, {Me}, 6.f)});
+	FString Title, Rule;
+	if (Panel.IsValid() && BSBestiaryLines::Line(TypeId, Title, Rule)) { Panel->SetNotice(BSLangue::Tr(Rule)); }
 }
 
 void ABSPracticeStage::HandleAdds(ABSBossBase* Caller, FName Type, const TArray<FVector>& Points)
@@ -534,7 +556,7 @@ void ABSPracticeStage::WatchArrival(float Dt)
 	RevealAt = -1.f;
 	const FBSBossData Sheet = Body->GetBossData();
 	const FColor Accent = FColor::FromHex(BossJson.TextOr(BossId + TEXT(".model.telegraph"), FString(TEXT("#E0331F"))));
-	Overlay->Danger.NoteReveal(BSMatchPlay::BossLabel(BossId), Sheet.Epithet, BSPracticeStageDetail::Tint(Accent));
+	Overlay->Danger.NoteReveal(BSMatchPlay::BossLabel(BossId), BSLangue::Tr(Sheet.Epithet), BSPracticeStageDetail::Tint(Accent));
 	Hold(RevealBeat, !bStaged); // une arrivée mise en scène a déjà ses propres secousses
 }
 
@@ -661,14 +683,14 @@ void ABSPracticeStage::FillPause(FBSMenuRun& Run) const
 		if (Stat == TEXT("damage_mult")) { DamageMult *= Mod.Value; }
 		else if (Stat == TEXT("skill_cooldown_mult")) { CooldownMult *= Mod.Value; }
 	}
-	const auto Head = [&Run](const TCHAR* Label, float Value, bool bLessIsBetter)
+	const auto Head = [&Run](const FString& Label, float Value, bool bLessIsBetter)
 	{
 		const int32 Way = FMath::IsNearlyEqual(Value, 1.f, 0.005f) ? 0 : ((Value > 1.f) != bLessIsBetter ? 1 : -1);
-		Run.Headline.Add(FBSMenuStat{FString(Label), BSRunHudFormat::Stat(FString(TEXT("mult")), Value), Way});
+		Run.Headline.Add(FBSMenuStat{Label, BSRunHudFormat::Stat(FString(TEXT("mult")), Value), Way});
 	};
-	Head(TEXT("Dégâts"), DamageMult, false);
-	Head(TEXT("Vitesse de déplacement"), SpeedMult, false);
-	Head(TEXT("Recharge de compétence"), CooldownMult, true);
+	Head(BS_TR("Dégâts"), DamageMult, false);
+	Head(BS_TR("Vitesse de déplacement"), SpeedMult, false);
+	Head(BS_TR("Recharge de compétence"), CooldownMult, true);
 	if (Mine == nullptr)
 	{
 		return;
@@ -683,9 +705,9 @@ void ABSPracticeStage::FillPause(FBSMenuRun& Run) const
 		FBSMenuPicked Card;
 		Card.Id = Item.Id;
 		Card.Emblem = BSTutorial::Emblem(CardArt, Item.Id, Item.Family, Item.Hero, Item.Kit);
-		Card.Name = Item.Name;
+		Card.Name = BSLangue::Tr(Item.Name);
 		Card.Rarity = Item.Rarity;
-		Card.Description = Item.Description;
+		Card.Description = BSLangue::ShowLines(Item.Description);
 		Card.Special = Item.Special;
 		Card.Kit = Item.Kit;
 		Card.bAugment = Item.IsKitItem();
@@ -810,10 +832,14 @@ void ABSPracticeStage::OnScreenEvent(const FBSMenuEvent& Event)
 	{
 		Summon(Event.Arg);
 	}
+	else if (Event.Id == TEXT("foe"))
+	{
+		SummonFoe(Event.Arg);
+	}
 	else if (Event.Id == TEXT("clear"))
 	{
 		Dismiss();
-		Panel->SetNotice(TEXT("Terrain vidé"));
+		Panel->SetNotice(BS_TR("Terrain vidé"));
 	}
 	else if (Event.Id == TEXT("cheats"))
 	{
@@ -914,6 +940,12 @@ void ABSPracticeStage::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	if (SlowUntil >= 0.0 && GetWorld()->GetRealTimeSeconds() >= SlowUntil) { EndSlow(); }
+	// Vitesse choisie dans les options : le tutoriel et l'entraînement se jouent toujours seul
+	if (const float Wanted = BSComfort::Pace(UBSSettingsSubsystem::Current().GameSpeed, true); SlowUntil < 0.0 && !FMath::IsNearlyEqual(Wanted, Pace))
+	{
+		Pace = Wanted;
+		UGameplayStatics::SetGlobalTimeDilation(this, Pace);
+	}
 	if (!Overlay.IsValid() || (!bStarted && !TryStart()))
 	{
 		return;

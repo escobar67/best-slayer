@@ -38,6 +38,9 @@ ABSPlayPetard::ABSPlayPetard() { Model = MakePresenter(this, TEXT("petard")); }
 ABSPlayFissureur::ABSPlayFissureur() { Model = MakePresenter(this, TEXT("fissureur")); }
 ABSPlaySoigneur::ABSPlaySoigneur() { Model = MakePresenter(this, TEXT("soigneur")); }
 ABSPlayVolant::ABSPlayVolant() { Model = MakePresenter(this, TEXT("volant")); }
+ABSPlayArpenteur::ABSPlayArpenteur() { Model = MakePresenter(this, TEXT("arpenteur")); }
+ABSPlayBourdon::ABSPlayBourdon() { Model = MakePresenter(this, TEXT("bourdon")); }
+ABSPlayGlaneur::ABSPlayGlaneur() { Model = MakePresenter(this, TEXT("glaneur")); }
 
 ABSPlayContremaitre::ABSPlayContremaitre()
 {

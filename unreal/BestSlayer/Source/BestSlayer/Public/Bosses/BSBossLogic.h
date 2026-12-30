@@ -26,6 +26,32 @@ namespace BSBossRules
 }
 
 /**
+ * Qui efface une zone au sol, sur toute liste de zones (Id, bOwnClock, bHeld, Progress) : la zone d'une suite de coups
+ * a son horloge ; une zone tenue suit un corps qui blesse encore et ne part qu'avec lui (Drop).
+ */
+namespace BSBossZoneRules
+{
+	template <typename TZone>
+	bool IsCommon(const TZone& Zone) { return !Zone.bOwnClock && !Zone.bHeld; }
+	/** Fin d'une attaque ; vrai si une zone est partie. */
+	template <typename TZone>
+	bool Clear(TArray<TZone>& Zones) { return Zones.RemoveAll([](const TZone& Zone) { return IsCommon(Zone); }) > 0; }
+	template <typename TZone>
+	void Fill(TArray<TZone>& Zones, float Progress)
+	{
+		for (TZone& Zone : Zones) { if (IsCommon(Zone)) { Zone.Progress = FMath::Clamp(Progress, 0.f, 1.f); } }
+	}
+	/** Le corps annoncé est parti : sa zone reste, pleine, jusqu'à Drop. */
+	template <typename TZone>
+	void Hold(TArray<TZone>& Zones, int32 Id)
+	{
+		for (TZone& Zone : Zones) { if (Zone.Id == Id) { Zone.bHeld = true; Zone.Progress = 1.f; } }
+	}
+	template <typename TZone>
+	bool Drop(TArray<TZone>& Zones, int32 Id) { return Zones.RemoveAll([Id](const TZone& Zone) { return Zone.Id == Id; }) > 0; }
+}
+
+/**
  * Phases par seuils de PV (R5). Pas de saut de phase : un coup s'arrête au prochain seuil.
  * Seuil atteint pendant l'Étourdi : changement différé (Pending) ; les dégâts passent alors jusqu'au seuil suivant,
  * ou s'arrêtent à 1 PV avant la dernière phase (le boss ne meurt pas sans avoir joué sa phase).
@@ -158,6 +184,9 @@ public:
 	bool AddAmount(float Amount);
 	/** Avance d'un tick ; vrai au tick où l'Étourdi se termine. */
 	bool Tick(bool bAllowDecay = true);
+
+	/** L'équipe change : seuil × Ratio, jauge à la même part. */
+	void Rescale(float Ratio) { Threshold *= Ratio; Value *= Ratio; }
 
 	float GetValue() const { return Value; }
 	float GetThreshold() const { return Threshold; }

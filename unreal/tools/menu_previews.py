@@ -16,7 +16,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 UI = ROOT / "assets/ui"
 FONTS = ["Cormorant-SemiBold", "SourceSans3-Body", "SourceSans3-SemiBold", "SourceSans3-Bold"]
 SS = 2  # suréchantillonnage : bords et filets fins
-OVER_GAME = ("pause", "victoire", "defaite", "hub", "options", "forge", "reconnexion", "hud_signaux", "avis")
+OVER_GAME = ("pause", "victoire", "defaite", "hub", "options", "forge", "reconnexion", "hud_", "avis")
 
 
 def font_path(name):
@@ -73,15 +73,19 @@ class Painter:
 		path = UI / d["p"]
 		if not path.exists():
 			return
-		if d["p"] not in self.images:
-			self.images[d["p"]] = Image.open(path).convert("RGBA")
-		im = self.images[d["p"]]
 		u, v, uw, vh = d["uv"]
+		small = path.parent / "petit" / path.name
+		if d["r"][2] / uw <= 112 and small.exists(): # comme UBSMenuTextures::Drawn
+			path = small
+		if path not in self.images:
+			self.images[path] = Image.open(path).convert("RGBA")
+		im = self.images[path]
 		x, y, w, h = self.px(d["r"])
 		im = im.resize((w, h), Image.LANCZOS, box=(u * im.width, v * im.height, min(im.width, (u + uw) * im.width), min(im.height, (v + vh) * im.height)))
 		t = d["c"]
 		if t != [1, 1, 1, 1]:
-			im = Image.merge("RGBA", [ch.point(lambda p, k=k: min(255, round(p * k))) for ch, k in zip(im.split(), t)])
+			im = Image.merge("RGBA", [ch.point(lambda p, k=min(k, 1): round(p * k)) # comme Linear de BSMenuSlateCanvas : une teinte s'arrête à 1
+				 for ch, k in zip(im.split(), t)])
 		self.over(im, x, y)
 
 	def font(self, f, px):

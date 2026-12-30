@@ -19,9 +19,11 @@
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Hero/BSHeroCharacter.h"
+#include "Hero/Control/BSHeroDress.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Presentation/BSBladePresenter.h"
+#include "Presentation/BSCharacterRimActor.h"
 #include "Presentation/BSClipAnimInstance.h"
 #include "Presentation/BSClipRules.h"
 #include "Presentation/BSPresentationData.h"
@@ -117,9 +119,13 @@ void UBSModelPresenter::InitializeComponent()
 	// Les zones de danger marquent le sol, jamais les personnages (la cape et l'ombre du héros viraient au rouge)
 	SkMesh->SetReceivesDecals(false);
 	// Canal 1 : contre-lumière réservée aux personnages (ABSGameMode, presentation.json > character_fill)
-	SkMesh->SetLightingChannels(true, true, false);
+	// Canal 2 : lumière de face en plus des corps sombres (ABSCharacterRim)
+	const ABSEnemyBase* Foe = Cast<ABSEnemyBase>(Character);
+	SkMesh->SetLightingChannels(true, true, Foe && ABSCharacterRim::IsDark(Foe->EnemyId.ToString()));
 	SkMesh->SetAnimationMode(EAnimationMode::AnimationBlueprint);
-	SkMesh->SetAnimInstanceClass(UBSClipAnimInstance::StaticClass());
+	// Tout corps de héros a sa cape ou sa robe vivante, joué ici ou reçu du réseau
+	if (Model->ScaleFrom == TEXT("hero_stature")) { BSHeroDress::Dress(*SkMesh, ModelId); }
+	else { SkMesh->SetAnimInstanceClass(UBSClipAnimInstance::StaticClass()); }
 	// Les ennemis loin de la caméra gardent leur pose sans rien calculer en trop
 	SkMesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
 	bHasModel = true;
@@ -262,6 +268,7 @@ bool UBSModelPresenter::Play(const FString& Name, bool bLoop, float Rate, float 
 		return false;
 	}
 	Instance->PlayClip(Sequence, bLoop, BlendS >= 0.f ? BlendS : FBSPresentationData::Get().BlendS, Rate, StartTime, bRestart);
+	Instance->Body().Named(Name);
 	Playing = Name;
 	return true;
 }
@@ -302,6 +309,7 @@ void UBSModelPresenter::BeginPlay()
 		SetComponentTickEnabled(false);
 		return;
 	}
+	SeatBody();
 	if (UBSRosterPresenter::Drives(GetOwner()))
 	{
 		Roster = NewObject<UBSRosterPresenter>(this);
@@ -397,6 +405,87 @@ void UBSModelPresenter::TintOverlay()
 	}
 }
 
+void UBSModelPresenter::SeatBody()
+{
+	UBSClipAnimInstance* Instance = Anim();
+	LivingSetup = FBSBodySetup::Find(ModelId, GetWorld());
+	if (!Instance || !LivingSetup.IsValid())
+	{
+		return;
+	}
+	const bool bFoe = Cast<ABSEnemyBase>(GetOwner()) || Cast<ABSBossBase>(GetOwner());
+	Instance->Body().Configure(LivingSetup, Clip(LivingSetup->Config.GaitClip), FTransform(MeshBaseRotation, MeshBaseLocation), !bFoe);
+}
+
+bool UBSModelPresenter::StrikeBody(const FVector& PushWorld, bool bHeavy)
+{
+	UBSClipAnimInstance* Instance = Anim();
+	if (!Instance || !Instance->Body().IsActive())
+	{
+		return false;
+	}
+	Instance->Body().Strike(PushWorld, bHeavy);
+	return true;
+}
+
+void UBSModelPresenter::LightLimb()
+{
+	const ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(GetOwner());
+	const ABSBossBase* Boss = Cast<ABSBossBase>(GetOwner());
+	// L'avancée vraie, pas la surbrillance : celle d'un boss est pleine dès le quart de la préparation. Un coup enchaîné
+	// (pilon après le grappin) s'annonce hors de la préparation et change de membre avec l'attaque en cours.
+	const float Climb = Enemy ? Enemy->GetTelegraphAmount() : Boss ? Boss->GetGlowProgress() : 0.f;
+	if (!LivingSetup.IsValid() || LivingSetup->Glow.Moves.Num() == 0 || Climb <= 0.f)
+	{
+		return; // rien d'annoncé : la surcouche est éteinte
+	}
+	const ACharacter* Character = Cast<ACharacter>(GetOwner());
+	const USkeletalMeshComponent* SkMesh = Character->GetMesh();
+	UMaterialInstanceDynamic* Worn = Cast<UMaterialInstanceDynamic>(SkMesh->GetOverlayMaterial());
+	if (!Worn || Worn->Parent.Get() != (Enemy ? Enemy->TelegraphOverlay : Boss->TelegraphOverlay).Get())
+	{
+		return; // le liseré d'un coup occupe la place
+	}
+	const FString Move = Boss ? Boss->GetGlowAttack().ToString() : Enemy->IsLateAttacking() ? FString(TEXT("late")) : FString();
+	const TArray<FBSStrikeLimb>* Limbs = LivingSetup->Glow.Find(Move);
+	if (!bGlowKnown || Move != GlowMove)
+	{
+		bGlowKnown = true;
+		GlowMove = Move;
+		GlowBones.Reset();
+		FBSPoseSkeleton Names; // même recherche que le corps vivant : avec ou sans « mixamorig_ »
+		for (int32 I = 0; I < SkMesh->GetNumBones(); ++I) { Names.Names.Add(SkMesh->GetBoneName(I).ToString()); }
+		for (int32 I = 0; Limbs && I < Limbs->Num(); ++I)
+		{
+			const int32 From = Names.Find((*Limbs)[I].From);
+			const int32 To = Names.Find((*Limbs)[I].To);
+			GlowBones.Add(From >= 0 && To >= 0 ? SkMesh->GetBoneName(From) : NAME_None);
+			GlowBones.Add(From >= 0 && To >= 0 ? SkMesh->GetBoneName(To) : NAME_None);
+		}
+	}
+	Worn->SetScalarParameterValue(TEXT("Climb"), Climb);
+	static const FName Starts[FBSStrikeGlow::MaxLimbs] = {TEXT("LimbA1"), TEXT("LimbA2")};
+	static const FName Ends[FBSStrikeGlow::MaxLimbs] = {TEXT("LimbB1"), TEXT("LimbB2")};
+	for (int32 I = 0; I < FBSStrikeGlow::MaxLimbs; ++I)
+	{
+		FLinearColor A(0.f, 0.f, 0.f, 0.f);
+		FLinearColor B(0.f, 0.f, 0.f, 0.f);
+		if (Limbs && I < Limbs->Num() && GlowBones.IsValidIndex(I * 2) && !GlowBones[I * 2].IsNone())
+		{
+			// Repère du modèle : c'est aussi celui du nœud « monde → local » du matériau
+			const FBSStrikeLimb& Limb = (*Limbs)[I];
+			const FTransform Root = SkMesh->GetSocketTransform(GlowBones[I * 2], RTS_Component);
+			const FTransform Tip = SkMesh->GetSocketTransform(GlowBones[I * 2 + 1], RTS_Component);
+			const FVector From = Root.GetLocation() + Root.TransformVectorNoScale(Limb.A);
+			const FVector To = Tip.GetLocation() + Tip.TransformVectorNoScale(Limb.B);
+			A = FLinearColor(From.X, From.Y, From.Z, Limb.RadiusCm);
+			B = FLinearColor(To.X, To.Y, To.Z, 0.f);
+		}
+		Worn->SetVectorParameterValue(Starts[I], A);
+		Worn->SetVectorParameterValue(Ends[I], B);
+	}
+}
+
 void UBSModelPresenter::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
@@ -405,6 +494,24 @@ void UBSModelPresenter::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	{
 		return;
 	}
+	if (const ABSEnemyBase* Foe = Cast<ABSEnemyBase>(GetOwner()))
+	{
+		Anim()->Body().SetLookTarget(Foe->GetLookTarget());
+		const EBSEnemyPhase Now = Foe->GetPhase();
+		FBSFoeMood Mood;
+		Mood.bFlinch = Foe->IsFlinching();
+		Mood.bBroken = Foe->IsPoiseBroken();
+		// Chez l'invité, la poussée est mêlée à la vitesse reçue : pendant un sursaut, il ne marche pas
+		Mood.bWalks = !Mood.bFlinch && Now != EBSEnemyPhase::Stunned && Now != EBSEnemyPhase::Dead;
+		Mood.LostPlates = Foe->GetLostPlates();
+		Mood.bLate = Foe->IsLateAttacking();
+		Mood.bWindup = Now == EBSEnemyPhase::Windup;
+		Mood.bActive = Now == EBSEnemyPhase::Active;
+		Mood.Telegraph = Foe->GetTelegraphAmount();
+		Anim()->Body().SetMood(Mood, Foe->GetWalkVelocity());
+	}
+	else if (const ABSBossBase* Chief = Cast<ABSBossBase>(GetOwner())) { Anim()->Body().SetLookTarget(Chief->GetLookTarget()); }
+	LightLimb();
 	if (Roster)
 	{
 		if (StagedKey.IsEmpty())
@@ -606,6 +713,24 @@ void UBSModelPresenter::TickCorpse(ABSEnemyBase* Enemy, float Dt)
 {
 	const int32 Phase = static_cast<int32>(Enemy->GetPhase());
 	USkeletalMeshComponent* Body = Enemy->GetMesh();
+	if (Enemy->HasLeft())
+	{
+		// Il cède l'arène, vivant : sa matière se défait en route, sans chute, ni souffle, ni cendre
+		const float K = Enemy->GetExit().Undone(Enemy->GetExitTime());
+		CorpseParts.Follow(*Enemy, *Body, CorpseSkin, K, Enemy->GetExit().Size(Enemy->GetExitTime())); // lanterne du Soigneur
+		if (K <= 0.f || CorpseEnd < -1.5f) { return; }
+		if (!CorpseSkin.IsWorn())
+		{
+			CorpseSkin.Measure(*Body);
+			if (!CorpseSkin.Wear(*Body, FBSDissolveSkin::SharedLook(), FBSDissolveSkin::SharedLook().TintOf(Enemy->EnemyId.ToString())))
+			{
+				CorpseEnd = -2.f; // matériau absent : il reste entier jusqu'au bout de sa sortie
+				return;
+			}
+		}
+		CorpseSkin.Set(*Body, K);
+		return;
+	}
 	if (Phase != BSClipRules::EnemyDead)
 	{
 		LastLivePhase = Phase;
@@ -644,11 +769,20 @@ void UBSModelPresenter::TickCorpse(ABSEnemyBase* Enemy, float Dt)
 			CorpseEnd = -1.f; // matériau absent : le corps reste entier jusqu'à son retrait
 			return;
 		}
+		for (USceneComponent* Child : Body->GetAttachChildren())
+		{
+			UMeshComponent* Carried = Cast<UMeshComponent>(Child);
+			if (Carried && Carried->ComponentHasTag(UBSEliteComponent::TrophyTag))
+			{
+				CorpseSkin.WearAlso(*Carried, Look, Tint);
+			}
+		}
 	}
 	const float K = (CorpseAge - CorpseStart) / FMath::Max(CorpseEnd - CorpseStart, 0.05f);
 	CorpseBreath.Tick(*Enemy, *Body, Look, Look.TintOf(Enemy->EnemyId.ToString()), K, &CorpseSkin);
 	SetBodyLift(-100.f * Look.SinkM * FMath::Clamp(K, 0.f, 1.f));
 	CorpseSkin.Set(*Body, K);
+	CorpseParts.Follow(*Enemy, *Body, CorpseSkin, K);
 }
 
 // --- Ennemis (enemy_animator.gd) -----------------------------------------------------------------------------------
@@ -692,7 +826,7 @@ void UBSModelPresenter::TickEnemy(ABSEnemyBase* Enemy, float Dt)
 	{
 		const UBSGameDataSubsystem* Data = PresenterGameData(this);
 		const FBSEnemyData* E = Data ? Data->FindEnemy(Enemy->EnemyId) : nullptr;
-		Rate = FMath::Clamp(Speed / FMath::Max(E ? E->Speed : 3.f, 0.1f), 0.6f, 1.6f);
+		Rate = FMath::Clamp(Speed / FMath::Max(E ? E->Speed : 3.f, 0.1f), 0.6f, FMath::Max(1.6f, Enemy->GetStrideMax()));
 	}
 	if (Want != Playing || (Instance && Instance->IsCurrentFinished() && bLoop))
 	{
@@ -914,11 +1048,22 @@ void UBSModelPresenter::ApplyClipCommand(const FBSClipCommand& Command)
 {
 	UBSClipAnimInstance* Instance = Anim();
 	UAnimSequence* Sequence = Clip(Command.Clip);
+	// Deuxième attaque : un clip de fond, le geste vient de la tenue (animation.json > postures)
+	const ABSEnemyBase* Foe = Cast<ABSEnemyBase>(GetOwner());
+	UAnimSequence* Under = nullptr;
+	if (Instance && Foe && Foe->IsLateAttacking() && LivingSetup.IsValid() && Instance->Body().IsActive())
+	{
+		const bool bWinding = Command.Clip == TEXT("attack_windup");
+		const FString& Late = bWinding ? LivingSetup->Config.LateWindupClip : LivingSetup->Config.LateStrikeClip;
+		Under = !Late.IsEmpty() && (bWinding || Command.Clip == TEXT("attack")) ? Clip(Late) : nullptr;
+	}
 	if (!Instance || !Sequence)
 	{
 		return;
 	}
-	Instance->PlayClip(Sequence, Command.bLoop, Command.Blend, Command.Rate, Command.Start, Command.bRestart);
+	if (Under) { Instance->PlayClip(Under, true, Command.Blend, 1.f, 0.f, false); }
+	else { Instance->PlayClip(Sequence, Command.bLoop, Command.Blend, Command.Rate, Command.Start, Command.bRestart); }
+	Instance->Body().Named(Command.Clip, Under != nullptr);
 	const FBSModelEntry* Entry = FBSPresentationData::Get().FindModel(ModelId);
 	Instance->SetMirrorArms(Entry && !Command.Clip.IsEmpty() && Command.Clip == Entry->Roster.MirrorArmsClip);
 	Playing = Command.Clip;
@@ -1069,6 +1214,7 @@ void UBSModelPresenter::HandleHeroHurt(const FBSHeroHurtInfo& HurtInfo)
 	// Recul ≥ heavy_knockback : garde brisée (hit_heavy).
 	const FVector PushWorld = HurtInfo.Source ? GetOwner()->GetActorLocation() - HurtInfo.Source->GetActorLocation() : FVector::ZeroVector;
 	HeroAnimator->OnHurt(PushWorld, HurtInfo.Knockback);
+	StrikeBody(PushWorld, HurtInfo.Knockback >= HeroAnimator->GetConfig().HeavyKnockback);
 	FlushHeroAnimator();
 }
 
@@ -1099,6 +1245,8 @@ void UBSModelPresenter::NotifyStruck(const FVector& PushWorld, bool bHeavy, bool
 {
 	StruckPushWorld = PushWorld;
 	bStruckHeavy = bHeavy; // enemy_base.gd > last_hit_heavy (la mort) : crit ou renforcé seulement
+	// Coup lourd ou final (fin d'enchaînement, plongeon, ultime) : la colonne part plus loin. Les boss encaissent aussi
+	StrikeBody(PushWorld, bHeavy || (LivingSetup.IsValid() && LivingSetup->HeavyTags.Contains(Tag)));
 	const ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(GetOwner());
 	if (!bBodyFx || !Enemy || Enemy->IsDead())
 	{
@@ -1211,7 +1359,8 @@ void UBSModelPresenter::TickHeroAnimator(ABSHeroCharacter* Hero, float Dt)
 	const USkeletalMeshComponent* SkMesh = Hero->GetMesh();
 	if (Instance && SkMesh)
 	{
-		const bool bLean = HeroAnimator->GetFlinch().AxisAngle(Hero->GetActorForwardVector(), FVector::UpVector, Config.FlinchDeg,
+		// Corps vivant : la même secousse passe par StrikeBody
+		const bool bLean = !Instance->Body().IsActive() && HeroAnimator->GetFlinch().AxisAngle(Hero->GetActorForwardVector(), FVector::UpVector, Config.FlinchDeg,
 			FMath::Max(Config.FlinchRiseS, 0.001f), FMath::Max(Config.FlinchDecayS, 0.001f), Config.SideShare, Axis, Angle);
 		Instance->SetFlinch(bLean ? SkMesh->GetComponentTransform().InverseTransformVectorNoScale(Axis) : FVector::ZeroVector, bLean ? Angle : 0.f);
 	}
@@ -1279,6 +1428,7 @@ void UBSModelPresenter::TickEnemyAnimator(ABSEnemyBase* Enemy, float Dt)
 	In.RecoverTime = E ? E->Recover : 0.6f;
 	In.GroundSpeedMS = HorizontalSpeedMS(Enemy);
 	In.MoveSpeedMS = E ? E->Speed : 3.f;
+	In.MoveRateRun = Enemy->GetStrideMax();
 	In.Health = Enemy->GetHealth();
 	// Sens du coup dans le repère Godot du modèle (+X droite, −Z devant)
 	In.LastHitPushLocal = FVector(FVector::DotProduct(StruckPushWorld, Enemy->GetActorRightVector()), 0.0,
@@ -1351,7 +1501,9 @@ void UBSModelPresenter::TickEnemyAnimator(ABSEnemyBase* Enemy, float Dt)
 	else if (bBodyFx && Phase != BSClipRules::EnemyDead)
 	{
 		HitBody.Tick(Dt);
-		const FVector2D Lean = HitBody.GetLean();
+		// Le corps vivant encaisse par la colonne, pieds au sol : il ne reste qu'une part de la bascule en bloc
+		const bool bSpine = Instance && Instance->Body().IsActive();
+		const FVector2D Lean = HitBody.GetLean() * (bSpine ? static_cast<double>(LivingSetup->Config.HitRigid) : 1.0);
 		Pitch += static_cast<float>(Lean.X);
 		Roll += static_cast<float>(Lean.Y);
 		// Recul en mètres du monde (Godot : global_basis.inverse()) : l'échelle de l'Élite ne doit pas le grandir
@@ -1361,6 +1513,50 @@ void UBSModelPresenter::TickEnemyAnimator(ABSEnemyBase* Enemy, float Dt)
 	const FVector Offset(-Off.Z * 100.0, Off.X * 100.0, Off.Y * 100.0);
 	const FQuat Rotation = Added.Quaternion() * MeshBaseRotation.Quaternion();
 	SkMesh->SetRelativeLocationAndRotation(MeshBaseLocation + CorpseOffsetCm + Offset, Rotation);
+}
+
+void UBSModelPresenter::PoseBossGesture(const ABSBossBase* Boss)
+{
+	UBSClipAnimInstance* Instance = Anim();
+	const TArray<FBSBossTurn>& Turns = BossAnimator->GetTurns();
+	const USkeletalMeshComponent* SkMesh = Boss->GetMesh();
+	if (!Instance || !SkMesh || (Turns.Num() == 0 && !bGesturePosed))
+	{
+		return;
+	}
+	bGesturePosed = Turns.Num() > 0;
+	const FTransform Placed = SkMesh->GetComponentTransform();
+	FBSBodyGesture Posed;
+	Posed.Lift = Placed.InverseTransformVector(FVector(0.0, 0.0, BossAnimator->GetLiftM() * 100.0));
+	for (const FBSBossTurn& Turn : Turns)
+	{
+		// Le nom de l'os, avec ou sans le préfixe du squelette humain (l'import remplace « : » par « _ »)
+		FName Bone = Turn.Bone;
+		for (const TCHAR* Prefix : {TEXT("mixamorig_"), TEXT("mixamorig:")})
+		{
+			if (SkMesh->GetBoneIndex(Bone) == INDEX_NONE) { Bone = FName(*(FString(Prefix) + Turn.Bone.ToString())); }
+		}
+		if (SkMesh->GetBoneIndex(Bone) == INDEX_NONE)
+		{
+			static TSet<FString> Told; // fil du jeu ; une fois par os et par boss
+			const FString Lost = Boss->GetClass()->GetName() + TEXT(" > ") + Turn.Bone.ToString();
+			if (!Told.Contains(Lost))
+			{
+				Told.Add(Lost);
+				UE_LOG(LogBestSlayer, Warning, TEXT("boss_gestures.json : os absent du modèle, %s"), *Lost);
+			}
+			continue;
+		}
+		// Axes du corps ramenés dans le repère du maillage ; la pose fait le reste, sans image de retard
+		const FVector World = Boss->GetActorRightVector() * Turn.Deg.X + Boss->GetActorForwardVector() * Turn.Deg.Y + Boss->GetActorUpVector() * Turn.Deg.Z;
+		Posed.Bones.Add(Bone);
+		Posed.Turns.Add(Placed.InverseTransformVectorNoScale(World) * FMath::DegreesToRadians(1.0));
+		const FVector Pulled = Boss->GetActorRightVector() * Turn.MoveM.X + Boss->GetActorForwardVector() * Turn.MoveM.Y + Boss->GetActorUpVector() * Turn.MoveM.Z;
+		Posed.Moves.Add(Placed.InverseTransformVector(Pulled * 100.0));
+		Posed.Grows.Add(Turn.Grow);
+	}
+	Instance->SetGesture(Posed);
+	Instance->Body().SetFreeFeet(BossAnimator->GetFreeFeet());
 }
 
 void UBSModelPresenter::TickBossAnimator(ABSBossBase* Boss, float Dt)
@@ -1407,7 +1603,7 @@ void UBSModelPresenter::TickBossAnimator(ABSBossBase* Boss, float Dt)
 		{
 			const float Length = ResolveClip(Cmd.Clip).Length;
 			bSoundClipLoop = Cmd.bLoop;
-			SoundClipLeftS = FMath::Max(Length - Cmd.Start, 0.f) / FMath::Max(Cmd.Rate, 0.01f);
+			SoundClipLeftS = FMath::Max(Cmd.Rate < 0.f ? Cmd.Start : Length - Cmd.Start, 0.f) / FMath::Max(FMath::Abs(Cmd.Rate), 0.01f);
 		}
 	};
 	for (const FBSClipCommand& Command : BossAnimator->ConsumeCommands())
@@ -1422,6 +1618,10 @@ void UBSModelPresenter::TickBossAnimator(ABSBossBase* Boss, float Dt)
 	for (const FBSClipCommand& Queued : BossAnimator->ConsumeCommands())
 	{
 		Apply(Queued);
+	}
+	if (!bBossSoundOnly)
+	{
+		PoseBossGesture(Boss);
 	}
 	// Signaux pour le son (bos_<id>_<clip>, pas ; `boss_model.gd > _play`, `_steps`), joués à la position du boss
 	for (const FBSBossAnimCue& Cue : BossAnimator->ConsumeCues())

@@ -230,6 +230,7 @@ bool FBSNetHostSession::SetOptions(const FBSNetOptions& Options)
 	{
 		Next.Map = Lobby.Options.IsPvp() || Lobby.Options.Map.IsEmpty() ? Catalog.DefaultMap : Lobby.Options.Map;
 	}
+	Next.Tidy(Catalog);
 	if (State != EBSNetState::Hosting || !Next.Valid(Catalog))
 	{
 		return false;
@@ -1013,11 +1014,15 @@ void FBSNetHostSession::OnPeerMessage(int32 Peer, EBSNetChannel Channel, const T
 	{
 		const FString HeroId = R.Text(32);
 		const bool bReady = R.Bool();
+		const int32 Seen = R.U8();
+		const int32 Due = R.U8();
 		FBSNetPlayer* Player = Lobby.Find(Slot);
 		if (R.Done() && State == EBSNetState::Hosting && Player != nullptr && Catalog.ValidHero(HeroId))
 		{
 			Player->HeroId = HeroId;
 			Player->bReady = bReady;
+			Player->SeenBosses = Seen;
+			Player->Promise = Due;
 			BroadcastLobby();
 		}
 		break;

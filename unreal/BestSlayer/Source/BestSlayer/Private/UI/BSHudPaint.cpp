@@ -1,5 +1,10 @@
 #include "BSHudPaint.h"
+#include "Core/BSLangue.h"
 
+#include "Data/BSGamePaths.h"
+#include "Menus/BSMenuSlateCanvas.h"
+#include "UI/Menus/BSKeyGlyph.h"
+#include "UI/Menus/BSMenuPause.h"
 #include "UI/Menus/BSMenuTexts.h"
 #include "UI/BSHudModels.h"
 
@@ -32,6 +37,55 @@ void BSHudPaint::Box(FSlateWindowElementList& Out, int32 Layer, const FGeometry&
 		return;
 	}
 	FSlateDrawElement::MakeBox(Out, Layer, Paint(Geo, Pos, Size), White(), ESlateDrawEffect::None, Color);
+}
+
+float BSHudPaint::KeyWidth(FSlateWindowElementList& Out, const FGeometry& Geo, const FString& Name, float H)
+{
+	const FBSMenuSlateCanvas Canvas(Out, 0, Geo, nullptr);
+	const float Px = Scale1080(Geo);
+	return Name.IsEmpty() ? 0.f : BSKeyGlyph::Width(Canvas, Name, H / Px) * Px;
+}
+
+int32 BSHudPaint::Key(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, float X, float MidY, const FString& Name, float H, float Alpha)
+{
+	if (Name.IsEmpty()) { return Layer; }
+	FBSMenuSlateCanvas Canvas(Out, Layer, Geo, nullptr);
+	const float Px = Scale1080(Geo);
+	BSKeyGlyph::Draw(Canvas, X / Px, MidY / Px, Name, H / Px, Alpha);
+	return Canvas.LastLayer();
+}
+
+int32 BSHudPaint::KeyLine(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, float Cx, float Y, const TArray<FKeyWord>& Row,
+	const FSlateFontInfo& Font, float S, float Alpha)
+{
+	const float High = Font.Size / 0.75f;
+	const float KeyH = High * 1.5f;
+	const float Near = 10.f * S;
+	const float Apart = 40.f * S;
+	float Wide = 0.f;
+	for (const FKeyWord& One : Row) { Wide += KeyWidth(Out, Geo, One.KeyName, KeyH) + Near + Measure(FText::FromString(One.Words), Font).X + (Wide > 0.f ? Apart : 0.f); }
+	float X = Cx - Wide * 0.5f;
+	int32 Last = Layer;
+	for (const FKeyWord& One : Row)
+	{
+		const FText Said = FText::FromString(One.Words);
+		const FVector2f Size = Measure(Said, Font);
+		Last = FMath::Max(Last, Key(Out, Layer, Geo, X, Y + KeyH * 0.5f, One.KeyName, KeyH, Alpha));
+		X += KeyWidth(Out, Geo, One.KeyName, KeyH) + Near;
+		Text(Out, Layer, Geo, FVector2f(X, Y + (KeyH - Size.Y) * 0.5f), Said, Font, WithAlpha(Palette::Ivory, Alpha));
+		X += Size.X + Apart;
+	}
+	return Last;
+}
+
+int32 BSHudPaint::Prompt(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, float Cx, float Y, const FString& KeyName, const FString& Words,
+	const FSlateFontInfo& Font, float S, float Alpha)
+{
+	const float KeyH = Font.Size / 0.75f * 1.5f;
+	const float Wide = KeyWidth(Out, Geo, KeyName, KeyH) + 10.f * S + Measure(FText::FromString(Words), Font).X;
+	Gradient(Out, Layer, Geo, FVector2f(Cx - Wide * 0.5f - 90.f * S, Y - 10.f * S), FVector2f(Wide + 180.f * S, KeyH + 20.f * S), true,
+		{{0.f, WithAlpha(Palette::Ink, 0.f)}, {0.25f, WithAlpha(Palette::Ink, 0.75f * Alpha)}, {0.75f, WithAlpha(Palette::Ink, 0.75f * Alpha)}, {1.f, WithAlpha(Palette::Ink, 0.f)}});
+	return KeyLine(Out, Layer + 1, Geo, Cx, Y, {FKeyWord{KeyName, Words}}, Font, S, Alpha);
 }
 
 void BSHudPaint::Frame(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, const FVector2f& Pos, const FVector2f& Size, float T, const FLinearColor& Color)
@@ -173,47 +227,6 @@ void BSHudPaint::ConvexFill(FSlateWindowElementList& Out, int32 Layer, const FGe
 	Mesh(Out, Layer, Geo, Points, Colors, I);
 }
 
-TArray<FVector2f> BSHudPaint::ClipX(const TArray<FVector2f>& Poly, float MinX, float MaxX)
-{
-	auto ClipSide = [](const TArray<FVector2f>& In, float X, bool bKeepGreater)
-	{
-		TArray<FVector2f> Res;
-		const int32 N = In.Num();
-		for (int32 K = 0; K < N; ++K)
-		{
-			const FVector2f& P = In[K];
-			const FVector2f& Q = In[(K + 1) % N];
-			const bool bPIn = bKeepGreater ? P.X >= X : P.X <= X;
-			const bool bQIn = bKeepGreater ? Q.X >= X : Q.X <= X;
-			if (bPIn)
-			{
-				Res.Add(P);
-			}
-			if (bPIn != bQIn && !FMath::IsNearlyEqual(P.X, Q.X))
-			{
-				const float U = (X - P.X) / (Q.X - P.X);
-				Res.Add(FVector2f(X, P.Y + (Q.Y - P.Y) * U));
-			}
-		}
-		return Res;
-	};
-	if (MaxX <= MinX)
-	{
-		return TArray<FVector2f>();
-	}
-	return ClipSide(ClipSide(Poly, MinX, true), MaxX, false);
-}
-
-TArray<FVector2f> BSHudPaint::BossShape(float X0, float Y0, float W, float H, float Inset)
-{
-	const float Cap = H * 0.5f;
-	const float T = Y0 + Inset;
-	const float B = Y0 + H - Inset;
-	const float M = Y0 + H * 0.5f;
-	return {FVector2f(X0 + Inset, M), FVector2f(X0 + Cap + Inset * 0.4f, T), FVector2f(X0 + W - Cap - Inset * 0.4f, T),
-		FVector2f(X0 + W - Inset, M), FVector2f(X0 + W - Cap - Inset * 0.4f, B), FVector2f(X0 + Cap + Inset * 0.4f, B)};
-}
-
 namespace BSHudPaintType
 {
 	/** Apostrophe typographique, comme dans les menus (BSMenuFormat::Curly). */
@@ -284,8 +297,7 @@ void BSHudPaint::TextCenteredScaled(FSlateWindowElementList& Out, int32 Layer, c
 
 TArray<FString> BSHudPaint::WrapLines(const FString& InText, const FSlateFontInfo& Font, float Width)
 {
-	TArray<FString> Words;
-	InText.ParseIntoArrayWS(Words);
+	const TArray<FString> Words = BSLangue::Chunks(InText);
 	TArray<FString> Lines;
 	FString Line;
 	for (const FString& W : Words)
@@ -330,7 +342,7 @@ float BSHudPaint::WrappedCentered(FSlateWindowElementList& Out, int32 Layer, con
 FSlateFontInfo BSHudPaint::GameFont(const TCHAR* File, float SizePx, FName EngineFallback)
 {
 	// Polices du jeu figées aux graisses de src/core/ui_fonts.gd (unreal/tools/make_hud_fonts.py, licences OFL à côté)
-	const FString Path = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("Fonts"), File));
+	const FString Path = BSGamePaths::Project(FString(TEXT("Fonts/")) + File);
 	if (FPaths::FileExists(Path))
 	{
 		// Police composite autonome (le constructeur FSlateFontInfo(chemin, taille) est obsolète en 5.9), une par
@@ -344,65 +356,6 @@ FSlateFontInfo BSHudPaint::GameFont(const TCHAR* File, float SizePx, FName Engin
 		return FSlateFontInfo(Font, static_cast<float>(FMath::RoundToInt(SizePx * 0.75f)));
 	}
 	return FCoreStyle::GetDefaultFontStyle(EngineFallback, FMath::RoundToInt(SizePx * 0.75f));
-}
-
-void BSHudPaint::BossGuard(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, float X0, float Y0, float W, float H, float Inset,
-	float S, const FBSBossBarModel& Bar, float HatchPx, float Alpha)
-{
-	const float Shut = Bar.Guard();
-	const float Open = Bar.OpenFlash();
-	const float Left = X0 + Inset;
-	const float Right = Left + (W - 2.f * Inset) * Bar.Shown();
-	if ((Shut <= 0.f && Open <= 0.f) || Right - Left < 0.5f)
-	{
-		return;
-	}
-	const TArray<FVector2f> Life = ClipX(BossShape(X0, Y0, W, H, Inset), Left, Right);
-	TArray<FLinearColor> Tint;
-	if (Shut > 0.f)
-	{
-		Tint.Init(WithAlpha(Palette::BossGuardVeil, 0.8f * Shut * Alpha), Life.Num());
-		ConvexFill(Out, Layer, Geo, Life, Tint);
-		// Hachures obliques : la protection se lit aussi sans distinguer les couleurs
-		const FLinearColor Hatch = WithAlpha(FMath::Lerp(Palette::BossGuard, FLinearColor::White, 0.35f), 0.55f * Shut * Alpha);
-		const float Lean = H - 2.f * Inset;
-		for (float X = Left + H * 0.5f; X < Right - 1.f; X += FMath::Max(HatchPx, 3.f) * S)
-		{
-			const float Run = FMath::Min(Lean, Right - 1.f - X);
-			const float Bottom = Y0 + H - Inset - 1.f;
-			Lines(Out, Layer + 1, Geo, {FVector2f(X, Bottom), FVector2f(X + Run, Bottom - (Lean - 2.f) * Run / Lean)}, FMath::Max(2.f * S, 1.f), Hatch);
-		}
-		TArray<FVector2f> Rim = BossShape(X0, Y0, W, H, 0.f);
-		const FVector2f First = Rim[0];
-		Rim.Add(First);
-		Lines(Out, Layer + 1, Geo, Rim, FMath::Max(2.5f * S, 1.f), WithAlpha(Palette::BossGuard, Shut * Alpha));
-	}
-	if (Open > 0.f)
-	{
-		Tint.Init(FLinearColor(1.f, 0.92f, 1.f, 0.45f * Open * Open * Alpha), Life.Num());
-		ConvexFill(Out, Layer + 1, Geo, Life, Tint);
-	}
-}
-
-void BSHudPaint::BossGuardLabel(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, float X0, float Y0, float W, float H,
-	float S, const FBSBossBarModel& Bar, const FSlateFontInfo& Font, float Alpha)
-{
-	const FString Said = Bar.GuardLabel();
-	if (Said.IsEmpty())
-	{
-		return;
-	}
-	const float Open = Bar.OpenFlash();
-	const FLinearColor Color = Open > 0.f ? FLinearColor(1.f, 0.94f, 1.f, FMath::Min(Open * 2.7f, 1.f) * Alpha)
-		: WithAlpha(FMath::Lerp(Palette::BossGuard, FLinearColor::White, 0.45f), Bar.Guard() * Alpha);
-	const FText Shown = FText::FromString(Said);
-	const FVector2f Size = Measure(Shown, Font);
-	// Pastille sombre : lisible par-dessus les hachures et la marque de phase du milieu
-	const FVector2f Pill(Size.X + 22.f * S, FMath::Max(H - 4.f * S, Size.Y));
-	const FVector2f At(X0 + (W - Pill.X) * 0.5f, Y0 + (H - Pill.Y) * 0.5f);
-	Box(Out, Layer, Geo, At, Pill, FLinearColor(0.04f, 0.02f, 0.07f, 0.95f * Color.A));
-	Frame(Out, Layer, Geo, At, Pill, FMath::Max(1.f, S), WithAlpha(Color, 0.6f));
-	TextCentered(Out, Layer + 1, Geo, X0 + W * 0.5f, Y0 + (H - Size.Y) * 0.5f, Shown, Font, Color, S);
 }
 
 FSlateFontInfo BSHudPaint::Sized(const FSlateFontInfo& Font, float SizePx)
@@ -425,3 +378,9 @@ FLinearColor BSHudPaint::AdaptDanger(const FLinearColor& C, const FBSDangerPalet
 	return Out;
 }
 
+FLinearColor BSHudPaint::RarityTone(const FString& Rarity)
+{
+	if (Rarity.IsEmpty() || Rarity == TEXT("commun")) { return Palette::Ivory; }
+	const FBSMenuColor C = BSMenuRarity::Color(Rarity);
+	return FLinearColor(FColor(static_cast<uint8>(FMath::RoundToInt(C.R * 255.f)), static_cast<uint8>(FMath::RoundToInt(C.G * 255.f)), static_cast<uint8>(FMath::RoundToInt(C.B * 255.f))));
+}

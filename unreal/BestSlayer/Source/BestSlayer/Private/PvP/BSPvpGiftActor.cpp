@@ -16,7 +16,7 @@ void ABSPvpGift::Lay(int32 InGiftId, const FLinearColor& Ribbon, float Scale)
 	GiftId = InGiftId;
 	Look.Ribbon = Ribbon;
 	Look.Scale = Scale;
-	SparkLamp = ABSPvpEffects::AddLamp(*this, FLinearColor(1.f, 0.5f, 0.12f), 2.4f);
+	SparkLamp = ABSPvpEffects::AddLamp(*this, FLinearColor::FromSRGBColor(FColor(255, 138, 31)), 2.4f);
 	TagLamp = ABSPvpEffects::AddLamp(*this, BSPvpFx::Burnt(Ribbon), 3.f);
 	TagLamp->SetRelativeLocation(FVector(0.f, 0.f, 140.f));
 	Effects = ABSPvpEffects::Ensure(*GetWorld());

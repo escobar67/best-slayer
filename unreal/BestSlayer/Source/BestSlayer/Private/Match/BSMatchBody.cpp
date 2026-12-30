@@ -231,7 +231,7 @@ void UBSMatchBody::DrawKit()
 				continue;
 			}
 			Next(static_cast<int32>(EForm::Sphere), C.Location, Dir.Rotation(), FVector(58.f, 7.f, 20.f) * C.Size,
-				C.bBurning ? MatchEmber : FLinearColor(1.f, 0.55f, 0.22f), C.bBurning ? 20.f : 8.f);
+				C.bBurning ? MatchEmber : FLinearColor::FromSRGBColor(FColor(255, 140, 56)), C.bBurning ? 20.f : 8.f);
 		}
 		TArray<FBSSevereBoltView> Bolts;
 		if (!bRealFire)
@@ -413,10 +413,7 @@ void UBSMatchCrapaudFx::Place(FMark& Mark, FBSAaaZoneMark Zone)
 		BSAaaZoneDecal::Apply(*Decal, Cast<UMaterialInstanceDynamic>(Decal->GetDecalMaterial()), Zone, FBSPresentationData::Get().DecalDepthM * 50.f,
 			GetWorld()->GetTimeSeconds());
 	}
-	if (Zone.Flash > 0.f)
-	{
-		ABSAaaWorld::FeedZone(GetOwner(), Mark.Key, Zone); // une flaque sèche sans rideau ni éclat
-	}
+	ABSAaaWorld::FeedZone(GetOwner(), Mark.Key, Zone); // la flaque aussi : ses dalles noyées sont la seule marque du danger
 }
 
 void UBSMatchCrapaudFx::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)

@@ -99,6 +99,8 @@ namespace BSMatchPlay
 	BESTSLAYER_API FString LaunchOptions(const FBSMatchLaunch& Launch);
 	/** Étiquette Godot d'un coup du Fantassin (hud.json > end_recap). */
 	BESTSLAYER_API FString HitTag(EBSHitTag Tag);
+	/** Qui a porté ce coup : l'auteur encore debout, sinon celui noté au départ du tir ou de la zone ; vide : le décor. */
+	BESTSLAYER_API FString StrikerOf(FName Standing, FName Noted, FName Tag);
 
 	/** Identifiant du jeu d'un héros (« Sévère », « demain9 », « DEMAIN-9 » → severe, demain_9) ; vide si inconnu. */
 	BESTSLAYER_API FString HeroIdOf(const FString& Text);
@@ -123,6 +125,8 @@ namespace BSMatchPlay
 	 * Sous « K.O. » : temps avant le retour (WaitS < 0 : pas de retour tout seul), puis ce qui peut le relever. Solo : vies
 	 * restantes. En équipe : relève en cours (Revive de 0 à 1), sinon l'aide possible s'il reste un allié connecté.
 	 */
+	/** Vie restante en %, arrondie au-dessus : un boss debout n'affiche jamais 0. */
+	BESTSLAYER_API int32 LeftPercent(float Share);
 	BESTSLAYER_API FString DownText(float WaitS, bool bSolo, int32 Lives, int32 Allies, float Revive);
 	/** Sous « Suspendre et quitter », quand c'est refusé ; vide si c'est possible. */
 	BESTSLAYER_API FString SuspendText(EBSSuspendBar Bar);
@@ -156,8 +160,6 @@ namespace BSMatchPlay
 	 * l'image qui compte comme visible (0 à 1).
 	 */
 	BESTSLAYER_API FVector2D EdgeWay(const FVector& Local, float TanHalfWidth, float Aspect, float Safe);
-	/** Heure d'une grande annonce : tout de suite, ou à la fin de la précédente (LastAt), sans attendre plus de deux annonces. */
-	BESTSLAYER_API double AnnounceAt(double Now, double LastAt, double LifeS);
 	/** Temps de partie : 754 → « 12:34 ». */
 	BESTSLAYER_API FString ClockText(double Seconds);
 	/** Temps restant d'une vague : « reste 0:42 », arrondi à la seconde du dessus ; vide si Seconds est négatif. */

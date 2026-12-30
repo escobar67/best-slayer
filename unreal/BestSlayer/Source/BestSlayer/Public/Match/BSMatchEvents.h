@@ -397,6 +397,13 @@ class BESTSLAYER_API FBSRiftDirector
 public:
 	void Setup(const FBSRiftConfig& InConfig, const FBSPoiPlacement& InPlacement, const FString& InMode, FBSRngStreams* InRng, IBSMatchEventPorts* InPorts);
 
+	/** Mutateur : chance d'ouverture et nombre par partie ; 0 garde ceux des données. */
+	void Tune(double Chance, int32 Most)
+	{
+		if (Chance > 0.0) { Config.OpenChance = Chance; }
+		if (Most > 0) { Config.MaxPerMatch = Most; }
+	}
+
 	/** Début de pause ; bBusy : un point d'intérêt d'événement est déjà posé. Vrai si un portail s'ouvre. */
 	bool OnBreakStarted(int32 Wave, bool bBossNext, bool bBusy, const TArray<FBSEventHero>& Heroes);
 	/** Un héros entre : motif d'un refus, vide si la Faille est acceptée. */

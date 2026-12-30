@@ -145,9 +145,9 @@ public:
 	int32 NumArcs() const { return Arcs.Num(); }
 
 private:
-	struct FSpark { FVector Pos; FVector Vel; float Age; float Life; FLinearColor Color; };
-	struct FFlash { FVector Pos; FVector Dir; float Age; float Life; float SizeCm; float Spin; bool bCut; FLinearColor Color; };
-	struct FArc { FVector Center; FVector Dir; float Radius; float HalfDeg; float Side; float TiltDeg; float Width; float Age; float Life; FLinearColor Color; };
+	struct FSpark { FVector Pos = FVector::ZeroVector; FVector Vel = FVector::ZeroVector; float Age = 0.f; float Life = 0.f; FLinearColor Color = FLinearColor(0.f, 0.f, 0.f); };
+	struct FFlash { FVector Pos = FVector::ZeroVector; FVector Dir = FVector::ZeroVector; float Age = 0.f; float Life = 0.f; float SizeCm = 0.f; float Spin = 0.f; bool bCut = false; FLinearColor Color = FLinearColor(0.f, 0.f, 0.f); };
+	struct FArc { FVector Center = FVector::ZeroVector; FVector Dir = FVector::ZeroVector; float Radius = 0.f; float HalfDeg = 0.f; float Side = 0.f; float TiltDeg = 0.f; float Width = 0.f; float Age = 0.f; float Life = 0.f; FLinearColor Color = FLinearColor(0.f, 0.f, 0.f); };
 
 	float Hash(int32 I, int32 K) const;
 

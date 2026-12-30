@@ -3,6 +3,7 @@ Private/Hero/Common/BSFlatJson.cpp
 Private/UI/BSHudModels.cpp
 Private/Vfx/BSVfxTypes.cpp
 Private/Vfx/BSVfxSim.cpp
+Private/Vfx/BSBrokenGround.cpp
 Private/Vfx/BSVfxConfig.cpp
 Private/Vfx/BSVfxRecipes.cpp
 Private/Vfx/BSVfxFeedback.cpp
@@ -14,6 +15,7 @@ Private/Vfx/BSAaaLaser.cpp
 Private/Vfx/BSAaaHit.cpp
 Private/Vfx/BSAaaExtra.cpp
 Private/Vfx/BSAaaHero.cpp
+Private/Vfx/BSVfxDanger.cpp
 Private/Vfx/BSAaaZone.cpp
 Private/Vfx/BSAaaRift.cpp
 Private/Presentation/BSArrivalFx.cpp

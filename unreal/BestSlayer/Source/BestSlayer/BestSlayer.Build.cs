@@ -15,7 +15,9 @@ public class BestSlayer : ModuleRules
 			// HUD de combat et écran des cartes (UI/, dessinés en C++ dans NativePaint)
 			"UMG", "Slate", "SlateCore",
 			// Emblèmes réduits au chargement (FImage::ResizeTo)
-			"ImageCore"
+			"ImageCore",
+			// Liste des assets importés, pour le préchargement d'une partie (Loading/)
+			"AssetRegistry"
 		});
 
 		// Réseau (Net/) : prise UDP et adresses
@@ -23,6 +25,9 @@ public class BestSlayer : ModuleRules
 
 		// Écran de chargement animé pendant l'ouverture d'une carte (UI/Menus/BSMenuTransit)
 		PrivateDependencyModuleNames.Add("MoviePlayer");
+
+		// Carte graphique du joueur : a-t-elle des rayons matériels ? (Core/BSSettingsSubsystem)
+		PrivateDependencyModuleNames.Add("RHI");
 
 		// Presse-papiers : adresse du salon à copier ou à coller (UI/Menus/BSMenuSubsystem, BSMenuWidget)
 		PrivateDependencyModuleNames.Add("ApplicationCore");

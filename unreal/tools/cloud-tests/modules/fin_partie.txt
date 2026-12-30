@@ -3,6 +3,7 @@ Private/Hero/Common/BSFlatJson.cpp
 Private/UI/BSHudModels.cpp
 Private/Vfx/BSVfxTypes.cpp
 Private/Vfx/BSVfxSim.cpp
+Private/Vfx/BSBrokenGround.cpp
 Private/Vfx/BSVfxConfig.cpp
 Private/Vfx/BSVfxRecipes.cpp
 Private/Vfx/BSVfxFeedback.cpp

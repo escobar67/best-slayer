@@ -1,0 +1,8 @@
+# Gestes propres des ripostes de boss (BestSlayer.BossGestes.*), sur boss_gestures.json et les vrais modèles.
+# Fixture : modules/boss_gestes.fixture.sh (clips et os lus dans les GLB des boss).
+Private/Presentation/BSClipRules.cpp
+Private/Animation/BSAnimTypes.cpp
+Private/Hero/Control/BSHeroPoseMath.cpp
+Private/Animation/BSBossGesture.cpp
+Private/Animation/BSBossAnimator.cpp
+Private/Tests/BSBossGestureTest.cpp

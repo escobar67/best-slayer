@@ -1,0 +1,56 @@
+{
+  "_doc": "Combo : lot héros (Frappe au rebond), coup final raboté de 6 % après mesure avec la Trempe (+27 % sur le kit d’origine). Lot économie, E9 : en échange, sa zone rétrécit et l’armure lui donne un peu moins de dégâts. Un rempart tient la ligne devant lui, il ne vide pas l'arène.",
+  "_nouveau": [
+    "attack.heat_bonus",
+    "attack.temper_bonus",
+    "attack.step_m",
+    "attack.finisher_step_m",
+    "skill.rupture_ticks",
+    "skill.rupture_heat",
+    "attack.shock_follows_range",
+    "passive.resonance_per_hit",
+    "passive.resonance_max",
+    "skill.click_throws_s",
+    "dash_attack.tire_s",
+    "dash_attack.tire_mult",
+    "dash_attack.tire_cools",
+    "dash_attack.tire_recover_ticks"
+  ],
+  "attack": {
+    "combo_damage": [
+      21,
+      24,
+      47
+    ],
+    "heat_bonus": 0.13,
+    "temper_bonus": 0.5,
+    "step_m": 0.6,
+    "finisher_step_m": 1.1,
+    "range": 4.8,
+    "half_angle_deg": 60.0,
+    "shock_radius": 3.2,
+    "shock_follows_range": true
+  },
+  "passive": {
+    "armor_damage_per_point": 0.0018,
+    "armor_damage_cap": 0.2,
+    "resonance_per_hit": 0.07,
+    "resonance_max": 5
+  },
+  "skill": {
+    "damage": 105.0,
+    "rupture_ticks": 30,
+    "rupture_heat": 3,
+    "cooldown": 4.2,
+    "click_throws_s": 0.25
+  },
+  "ultimate": {
+    "damage": 120.0
+  },
+  "dash_attack": {
+    "tire_s": 3.0,
+    "tire_mult": 0.2,
+    "tire_cools": true,
+    "tire_recover_ticks": 20
+  }
+}

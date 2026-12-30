@@ -1,60 +1,128 @@
 #include "Presentation/BSBossCamera.h"
 
 #include "Bosses/BSBossBase.h"
-#include "Camera/CameraComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Core/BSSettingsSubsystem.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/SpringArmComponent.h"
+#include "Hero/Control/BSHeroArmComponent.h"
+#include "Hero/Control/BSHeroLensComponent.h"
 #include "Presentation/BSPresentationData.h"
 
-void FBSBossCamera::Update(const UWorld* World, const FVector& HeroLocation, float FeetZ, const UCameraComponent* Camera,
-	float ControlPitchDeg, float VerticalFovDeg, const FBSCameraData& Data, float DeltaSeconds)
+namespace
 {
-	const FBSPresentationData& P = FBSPresentationData::Get();
-	float WantFight = 0.f;
-	float WantClose = 0.f;
-	float WantTilt = 0.f;
-	if (Data.bBossFight && World && Camera)
+	/** Un autre boss ne prend l'image que s'il est nettement plus près : deux boss à égale distance ne se la disputent pas. */
+	constexpr double BossCameraSwitch = 0.75;
+	/** Image relevée d'au moins cela (degrés) : un bras qui va et vient la ferait pomper, il reste donc court un moment. */
+	constexpr float BossCameraRaisedDeg = 1.f;
+}
+
+const ABSBossBase* FBSBossCamera::Choose(const ACharacter& Hero, double RangeCm)
+{
+	const ABSBossBase* Best = nullptr;
+	double Nearest = 0.0;
+	for (TActorIterator<ABSBossBase> It(Hero.GetWorld()); It; ++It)
 	{
-		// Le plus proche encore debout et déjà entré : avec deux boss, la caméra ne cadre jamais un corps
-		const ABSBossBase* Framed = nullptr;
-		double Nearest = static_cast<double>(Data.BossFightRangeM) * 100.0;
-		for (TActorIterator<ABSBossBase> It(World); It; ++It)
+		const double Away = FVector::Dist(It->GetActorLocation(), Hero.GetActorLocation());
+		if (It->IsDead() || It->GetBossState() == EBSBossState::Intro || Away > RangeCm) { continue; }
+		const double Weighed = Kept == *It ? Away * BossCameraSwitch : Away;
+		if (!Best || Weighed < Nearest)
 		{
-			const double Away = FVector::Dist(It->GetActorLocation(), HeroLocation);
-			if (!It->IsDead() && It->GetBossState() != EBSBossState::Intro && Away <= Nearest)
-			{
-				Framed = *It;
-				Nearest = Away;
-			}
-		}
-		if (Framed)
-		{
-			const FVector BossLocation = Framed->GetActorLocation();
-			WantFight = 1.f;
-			WantClose = P.BossCloseShare(FVector::Dist2D(BossLocation, HeroLocation) / 100.f);
-			if (const USkeletalMeshComponent* Mesh = Framed->GetMesh())
-			{
-				const FVector Eye = Camera->GetComponentLocation();
-				const FBoxSphereBounds Box = Mesh->Bounds;
-				FBSBossFraming::FView View;
-				View.CameraHeightM = static_cast<float>(Eye.Z - FeetZ) / 100.f;
-				View.PitchDeg = ControlPitchDeg;
-				View.VerticalFovDeg = VerticalFovDeg;
-				View.BossTopM = static_cast<float>(Box.Origin.Z + Box.BoxExtent.Z - FeetZ) / 100.f;
-				View.BossDistanceM = static_cast<float>(FVector::Dist2D(Eye, BossLocation)) / 100.f;
-				View.HeroDistanceM = static_cast<float>(FVector::Dist2D(Eye, HeroLocation)) / 100.f;
-				WantTilt = P.BossFraming.TiltDeg(View);
-			}
+			Best = *It;
+			Nearest = Weighed;
 		}
 	}
-	const float K = 1.f - FMath::Exp(-Data.BossFightK * DeltaSeconds);
-	FightShare = FMath::Lerp(FightShare, WantFight, K);
-	CloseShare = FMath::Lerp(CloseShare, WantClose, K);
-	Tilt = FMath::Lerp(Tilt, WantTilt, 1.f - FMath::Exp(-P.BossTiltK * DeltaSeconds));
+	return Best;
+}
+
+void FBSBossCamera::Update(const ACharacter& Hero, USpringArmComponent& Boom, float VerticalFovDeg, const FBSCameraData& Data, float DeltaSeconds)
+{
+	const FBSPresentationData& P = FBSPresentationData::Get();
+	const FBSGameSettings& Mine = UBSSettingsSubsystem::Current();
+	const UWorld* World = Hero.GetWorld();
+	const ABSBossBase* Framed = Data.bBossFight && World ? Choose(Hero, static_cast<double>(Data.BossFightRangeM) * 100.0) : nullptr;
+	if (Kept != Framed)
+	{
+		Lens.Forget();
+		Kept = Framed;
+	}
+	FightShare = FMath::Lerp(FightShare, Framed ? 1.f : 0.f, 1.f - FMath::Exp(-Data.BossFightK * DeltaSeconds));
+
+	FBSBossFraming Rules = P.BossFraming;
+	// Un champ qui respire donne le mal de mer à ceux qui ont demandé des mouvements réduits
+	if (Mine.bReduceMotion) { Rules.FovAddDeg = 0.f; }
+	UBSHeroArmComponent* Own = Cast<UBSHeroArmComponent>(&Boom);
+	const USkeletalMeshComponent* Mesh = Framed ? Framed->GetMesh() : nullptr;
+	if (!Mesh || !Mine.bBossFraming)
+	{
+		Lens.Step(Rules, P.BossPace, nullptr, DeltaSeconds);
+		if (Own) { Own->SetBossStance(Lens.Shoulder.Value * 100.f, 0.f); }
+		return;
+	}
+
+	const FVector At = Hero.GetActorLocation();
+	const FVector Feet = At - FVector(0.0, 0.0, static_cast<double>(Hero.GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
+	const FRotator Look = Hero.GetControlRotation().GetNormalized();
+	const FRotationMatrix Flat(FRotator(0.0, Look.Yaw, 0.0));
+	const FVector Ahead = Flat.GetUnitAxis(EAxis::X);
+	const FVector Right = Flat.GetUnitAxis(EAxis::Y);
+	const FVector Pivot = Boom.GetComponentLocation();
+
+	FBSBossFraming::FScene Scene;
+	Scene.PivotHeightM = static_cast<float>(Pivot.Z - Feet.Z) / 100.f;
+	Scene.PitchDeg = static_cast<float>(Look.Pitch);
+	Scene.VerticalFovDeg = VerticalFovDeg + Data.BossFightFovAddDeg * FightShare;
+	Scene.Aspect = UBSHeroLensComponent::ScreenAspect(Cast<APlayerController>(Hero.GetController()));
+	Scene.ShoulderM = static_cast<float>(Boom.SocketOffset.Y) / 100.f;
+	Scene.ArmM = Data.Distance + Data.BossFightExtraDistance * FightShare;
+	// Place libre derrière le joueur, mesurée sur le plus long bras possible : la réponse ne dépend pas de la caméra en cours
+	Scene.TallM = Framed->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() * 2.f / 100.f;
+	const float LongestM = Scene.ArmM + Rules.ExtraArmM;
+	FBSArmEase::FFan Fan;
+	if (Own)
+	{
+		Fan = Own->Feel(Pivot, Pivot - Look.Vector() * static_cast<double>(LongestM * 100.f) + Right * Boom.SocketOffset.Y);
+		Scene.FreeArmM = FBSArmEase::Along(P.CameraArm, LongestM, Scene.ShoulderM, Fan);
+	}
+	const auto Place = [&Feet, &Ahead, &Right](const FVector& Where, float PadM)
+	{
+		const FVector Off = (Where - Feet) / 100.0;
+		FBSBossFraming::FPoint Out;
+		Out.HeightM = static_cast<float>(Off.Z) + PadM;
+		// Vers la caméra aussi : un bras tendu au-dessus du héros monte plus haut dans l'image que son os
+		Out.AheadM = static_cast<float>(FVector::DotProduct(Off, Ahead)) - PadM;
+		Out.SideM = static_cast<float>(FVector::DotProduct(Off, Right));
+		Out.SideM += Out.SideM > 0.f ? PadM : -PadM;
+		return Out;
+	};
+	const FVector BossAt = Framed->GetActorLocation();
+	const FBoxSphereBounds Box = Mesh->Bounds;
+	Scene.Points.Add(Place(FVector(BossAt.X, BossAt.Y, Box.Origin.Z + Box.BoxExtent.Z), 0.f));
+	if (const TArray<FName>* Bones = P.BossBones.Find(Framed->BossId))
+	{
+		for (const FName Bone : *Bones)
+		{
+			if (Mesh->DoesSocketExist(Bone)) { Scene.Points.Add(Place(Mesh->GetSocketLocation(Bone), P.BossBonePadM)); }
+		}
+	}
+	const FBSBossFraming::FPoint Middle = Place(BossAt, 0.f);
+	Scene.AsideDeg = FMath::RadiansToDegrees(FMath::Atan2(FMath::Abs(Middle.SideM), Middle.AheadM));
+	if (Own)
+	{
+		// Le bras se pose selon sa longueur voulue : ce premier cadrage la donne, celui de Step part de la vraie place
+		const float WantM = Scene.ArmM + Rules.Solve(Scene).ExtraArmM;
+		const float RealM = FBSArmEase::Along(P.CameraArm, WantM, Scene.ShoulderM, Fan);
+		if (RealM < WantM - 0.01f) { Scene.FreeArmM = RealM; }
+	}
+	Lens.Step(Rules, P.BossPace, &Scene, DeltaSeconds);
+	if (Own) { Own->SetBossStance(Lens.Shoulder.Value * 100.f, Lens.Tilt.Value > BossCameraRaisedDeg ? P.BossPace.CornerHoldS : 0.f); }
 }
 
 float FBSBossCamera::ArmLengthCm(const FBSCameraData& Data) const
 {
-	return (Data.Distance + Data.BossFightExtraDistance * FightShare + FBSPresentationData::Get().BossCloseExtraDistanceM * CloseShare) * 100.f;
+	return (Data.Distance + Data.BossFightExtraDistance * FightShare + Lens.Arm.Value) * 100.f;
 }

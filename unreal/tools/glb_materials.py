@@ -6,6 +6,7 @@ Test : python3 -I unreal/tools/glb_materials.py assets/models/enemies/enm_tank_t
 """
 import fnmatch
 import json
+import os
 import re
 import struct
 import sys
@@ -14,6 +15,14 @@ import sys
 def asset_name(name):
     """Nom d'asset Unreal d'une image ou d'un matériau glTF."""
     return re.sub(r"[^A-Za-z0-9_]", "_", name or "")
+
+
+def repo_glb(model):
+    """GLB d'une entrée de models.json dans le dépôt : unreal/tools/props pour `source` = unreal_props, sinon assets/models."""
+    tools = os.path.dirname(os.path.abspath(__file__))
+    if model.get("source") == "unreal_props":
+        return os.path.join(tools, "props", model["path"].split("/")[-1] + ".glb")
+    return os.path.join(tools, "..", "..", "assets", "models", *model["path"].split("/")) + ".glb"
 
 
 def read_materials(path):

@@ -5,6 +5,7 @@
 
 #include "Bosses/BSRecycleur.h"
 
+#include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
 #include "Bosses/BSRecycleurProps.h"
 #include "Components/CapsuleComponent.h"
@@ -19,7 +20,7 @@ namespace
 {
 	const FName Claws(TEXT("claws"));
 	const FName ClawsFinal(TEXT("claws_final"));
-	const FName Press(TEXT("press"));
+	const FName PressMove(TEXT("press"));
 	const FName CubesAttack(TEXT("cubes"));
 	const FName SawsAttack(TEXT("saws"));
 	const FName Magnet(TEXT("magnet"));
@@ -28,14 +29,15 @@ namespace
 	const FName Vent(TEXT("vent"));
 	const FName FireType(TEXT("feu"));
 
-	/** Couleurs des télégraphes de grand_recycleur.gd (RED, ORANGE) : rouge = corps à corps, orange = projectiles et feu. */
-	const FLinearColor RedMark(1.f, 0.15f, 0.1f, 0.30f);
-	const FLinearColor RedMarkFinal(1.f, 0.15f, 0.1f, 0.55f);
-	const FLinearColor OrangeMark(1.f, 0.54f, 0.12f, 0.30f);
+	/** Couleurs des télégraphes de grand_recycleur.gd (RED, ORANGE) : rouge = corps à corps, orange = projectiles et feu. Ce sont
+	 *  des valeurs d'écran : servies telles quelles, le rouge virait au saumon et l'orange à l'or des récompenses. */
+	const FLinearColor RedMark = FLinearColor::FromSRGBColor(FColor(255, 38, 26)).CopyWithNewOpacity(0.30f);
+	const FLinearColor RedMarkFinal = RedMark.CopyWithNewOpacity(0.55f);
+	const FLinearColor OrangeMark = FLinearColor::FromSRGBColor(FColor(255, 138, 31)).CopyWithNewOpacity(0.30f);
 
 	/**
 	 * Valeurs codées en dur dans grand_recycleur.gd (pas dans bosses.json, écarts signalés dans la PR) :
-	 * cible des cubes sans héros (8 m devant), départ du télégraphe des scies (3,5 m) et de leur lancer (4 m), roulis des
+	 * cible des cubes sans héros (8 m devant), bout du télégraphe des scies (3,5 m + mark_length) et leur lancer (4 m), roulis des
 	 * scies (14 rad/s), pas des broyeurs (0,5 s), type et positions des renforts ((±8 ; 0 ; 4) m Godot), marge du
 	 * contact de l'Aimant (0,6 m), anneau du télégraphe de la Fonte (+1 m).
 	 */
@@ -162,7 +164,7 @@ void ABSGrandRecycleur::OnWindupStart(FName AttackId)
 			AddZone(EBSBossZoneShape::Disc, Spots[i], Fwd, RecM(N(TEXT("radius"), 3.5f)), 0.f, RedMark);
 		}
 	}
-	else if (AttackId == Press)
+	else if (AttackId == PressMove)
 	{
 		Spots.Add(Fwd);
 		AddZone(EBSBossZoneShape::Corridor, Here + Fwd * RecM(N(TEXT("start"), 2.5f)), Fwd, RecM(N(TEXT("length"), 9.f)),
@@ -191,22 +193,25 @@ void ABSGrandRecycleur::OnWindupStart(FName AttackId)
 	{
 		const float Angle = FMath::DegreesToRadians(N(TEXT("angle_deg"), 35.f));
 		Spots = BSRecycleurMath::SawDirs(Fwd, Angle, FMath::RoundToInt(N(TEXT("count"), 2.f)));
+		SawZones.Reset();
 		for (const FVector& Dir : Spots)
 		{
-			AddZone(EBSBossZoneShape::Corridor, Here + Dir * RecM(SawMarkStartM), Dir, RecM(N(TEXT("mark_length"), 5.f)),
-				RecM(N(TEXT("radius"), 1.2f)) * 2.f, OrangeMark);
+			// Tout ce que touche la scie, corps du héros compris, dès son lancer
+			SawZones.Add(AddSweep(Here + Dir * RecM(SawLaunchM), Dir, SawMarkCm(), RecM(N(TEXT("radius"), 1.2f)), OrangeMark));
 		}
 	}
 	else if (AttackId == Magnet)
 	{
-		for (const ABSRecycleurCube* Cube : ValidCubes())
+		MagnetZones.Reset();
+		for (ABSRecycleurCube* Cube : ValidCubes())
 		{
 			FVector Dir;
 			float Length = 0.f;
 			const FVector From = Ground(Cube->GetActorLocation());
 			BSRecycleurMath::MagnetLane(From, Here, Dir, Length);
-			// Largeur EXACTE des coups du cube traîné (width / 2 + 0,6 m de chaque côté), pas seulement celle du cube.
-			AddZone(EBSBossZoneShape::Corridor, From, Dir, Length, RecM(N(TEXT("width"), 2.2f)) + 2.f * RecM(MagnetReachM), OrangeMark);
+			// Tout ce que touche le cube traîné (width / 2 + 0,6 m autour de lui), jusqu'à son arrêt contre le boss.
+			const int32 Lane = AddSweep(From, Dir, FMath::Max(Length - RecM(N(TEXT("arrive"), 3.5f)), 0.f), RecM(N(TEXT("width"), 2.2f)) * 0.5f + RecM(MagnetReachM), OrangeMark);
+			MagnetZones.Add(Cube, Lane);
 		}
 	}
 	else if (AttackId == Meltdown)
@@ -220,7 +225,7 @@ void ABSGrandRecycleur::WindupTick(float T, float Dt, const FVector& ToTarget)
 {
 	// La Presse est verrouillée dès l'annonce : le rectangle ne suit pas le héros, on en sort sur le côté ; le corps
 	// s'aligne sur le rectangle (la mâchoire montre où elle tombe).
-	if (CurrentAttack == Press && Spots.Num() > 0)
+	if (CurrentAttack == PressMove && Spots.Num() > 0)
 	{
 		Face(Spots[0], Dt);
 	}
@@ -239,7 +244,7 @@ bool ABSGrandRecycleur::OnRelease(FName AttackId)
 		FinalClawZone = 0;
 		return true;
 	}
-	if (AttackId == Press)
+	if (AttackId == PressMove)
 	{
 		ClearZones();
 		PressSlam();
@@ -254,22 +259,25 @@ bool ABSGrandRecycleur::OnRelease(FName AttackId)
 	}
 	else if (AttackId == SawsAttack)
 	{
-		ClearZones();
-		for (const FVector& Dir : Spots)
+		for (int32 i = 0; i < Spots.Num(); ++i)
 		{
-			LaunchSaw(Dir);
+			LaunchSaw(Spots[i], SawZones.IsValidIndex(i) ? SawZones[i] : 0);
 		}
+		ClearZones();
 	}
 	else if (AttackId == Magnet)
 	{
-		ClearZones();
 		TArray<ABSRecycleurCube*> Called = ValidCubes();
 		for (ABSRecycleurCube* Cube : Called)
 		{
 			FPulledCube& P = Pulled.AddDefaulted_GetRef();
 			P.Cube = Cube;
+			P.ZoneId = MagnetZones.FindRef(Cube);
+			HoldZone(P.ZoneId); // elle reste tant que le cube blesse, même si le boss passe à autre chose
 			Cube->SetPulled(true);
 		}
+		MagnetZones.Reset();
+		ClearZones();
 		Cubes.Reset();
 		BP_OnMagnetPull(Called);
 	}
@@ -349,6 +357,28 @@ void ABSGrandRecycleur::BossTick(float Dt)
 	}
 	TickGrinders(Dt);
 	TickAdds(Dt);
+}
+
+float ABSGrandRecycleur::OnRiposteDone(FName AttackId)
+{
+	// Il a craché sa ferraille : la carcasse bée, le cœur est à nu le temps qu'il la rappelle.
+	const float Exposed = OptionalNumber(AttackId, TEXT("exposed"), 0.f);
+	if (Exposed <= 0.f)
+	{
+		return -1.f;
+	}
+	ExposedLeft = Exposed;
+	ForcedClip = Vent;
+	ForcedClipTime = Exposed;
+	BP_OnVent(Exposed);
+	return Exposed;
+}
+
+void ABSGrandRecycleur::OnPincer()
+{
+	// Tenaille (coop) : tiré de deux côtés à la fois, son assemblage se disloque
+	UBSAudioSubsystem::Cue(this, TEXT("grand_recycleur.pincer"), GetActorLocation(), BossId.ToString(), true);
+	AddStaggerAmount(Boss.GetNumber(TEXT("pincer.stagger"), 0.f));
 }
 
 void ABSGrandRecycleur::OnPhaseEntered(int32 NewPhase)
@@ -457,7 +487,7 @@ void ABSGrandRecycleur::PressSlam()
 	{
 		if (Under(*Hero))
 		{
-			HitHero(Hero, BossDamage(N(TEXT("damage"), 45.f)), N(TEXT("knockback"), 14.f), GetActorLocation(), true, Press);
+			HitHero(Hero, BossDamage(N(TEXT("damage"), 45.f)), N(TEXT("knockback"), 14.f), GetActorLocation(), true, PressMove);
 		}
 	}
 	// La plaque s'abat sur le rectangle EXACT qui frappe (audit des ondes 2026-12-13 P0-3).
@@ -530,13 +560,22 @@ void ABSGrandRecycleur::DropCube(const FVector& Spot)
 
 // --- Scies ----------------------------------------------------------------------------------------------------------
 
-void ABSGrandRecycleur::LaunchSaw(const FVector& Dir)
+float ABSGrandRecycleur::SawMarkCm() const
+{
+	return BSRecycleurMath::SawMarkLength(RecM(SawLaunchM), RecM(SawMarkStartM + AttackNumber(SawsAttack, TEXT("mark_length"), 5.f)),
+		RecM(AttackNumber(SawsAttack, TEXT("radius"), 1.2f)) + HeroRadius(GetTarget()));
+}
+
+void ABSGrandRecycleur::LaunchSaw(const FVector& Dir, int32 ZoneId)
 {
 	const float RadiusM = AttackNumber(SawsAttack, TEXT("radius"), 1.2f);
 	FSawRun& Run = Saws.AddDefaulted_GetRef();
 	Run.Pos = FeetLocation() + Dir * RecM(SawLaunchM) + FVector(0.f, 0.f, RecM(RadiusM));
 	Run.Dir = Dir;
 	Run.Life = AttackNumber(SawsAttack, TEXT("life"), 6.f);
+	Run.ZoneId = ZoneId;
+	Run.MarkLeft = SawMarkCm();
+	HoldZone(ZoneId);
 	UWorld* World = GetWorld();
 	if (World && SawClass)
 	{
@@ -572,6 +611,7 @@ void ABSGrandRecycleur::TickSaws(float Dt)
 		Run.Life -= Dt;
 		if (Run.Life <= 0.f)
 		{
+			DropZone(Run.ZoneId);
 			if (Run.Actor.IsValid())
 			{
 				Run.Actor->Retire();
@@ -606,6 +646,9 @@ void ABSGrandRecycleur::TickSaws(float Dt)
 				Cube->ApplyDamage(AttackNumber(SawsAttack, TEXT("cube_damage"), 200.f), Pos);
 			}
 		}
+		// Au bout du chemin annoncé, ou déviée : sa bande ne dit plus rien
+		Run.MarkLeft = Dir.Equals(Run.Dir, 1e-4f) ? Run.MarkLeft - Speed * Dt : 0.f;
+		if (Run.MarkLeft <= 0.f) { DropZone(Run.ZoneId); }
 		Run.Dir = Dir;
 		Run.Pos = Pos;
 		Run.Roll += SawRollRadPerS * Dt;
@@ -653,6 +696,7 @@ void ABSGrandRecycleur::TickPulled(float Dt)
 		ABSRecycleurCube* Cube = P.Cube.Get();
 		if (!Cube || Cube->IsBroken())
 		{
+			DropZone(P.ZoneId);
 			Pulled.RemoveAt(i);
 			continue;
 		}
@@ -665,6 +709,7 @@ void ABSGrandRecycleur::TickPulled(float Dt)
 			BP_OnImpact(Magnet, Ground(At), Arrive * 0.4f);
 			ABSVfxWorld::BossImpact(this, Magnet, Ground(At), Arrive * 0.4f);
 			Cube->Break(false);
+			DropZone(P.ZoneId);
 			Pulled.RemoveAt(i);
 			continue;
 		}
@@ -811,6 +856,7 @@ void ABSGrandRecycleur::ClearProps(bool bSilent)
 {
 	for (FSawRun& Run : Saws)
 	{
+		DropZone(Run.ZoneId);
 		if (Run.Actor.IsValid())
 		{
 			if (bSilent)
@@ -834,6 +880,7 @@ void ABSGrandRecycleur::ClearProps(bool bSilent)
 	}
 	for (const FPulledCube& P : Pulled)
 	{
+		DropZone(P.ZoneId);
 		if (P.Cube.IsValid())
 		{
 			Left.Add(P.Cube.Get());

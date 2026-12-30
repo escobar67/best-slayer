@@ -65,6 +65,8 @@ struct BESTSLAYER_API FBSMusicModel
 	static float StepVolume(const FBSMusicConfig& Cfg, float Current, float Target, float Dt, float FadeS = -1.f);
 	/** Couches d'un thème de boss : entrée, puis de `first` (phase 1) à `last` (dernière phase). */
 	static void BossLayers(const FBSMusicConfig& Cfg, bool bIntro, int32 Phase, int32 PhaseCount, bool bHeroDead, float Out[3]);
+	/** Mêlée forte autour du boss (`boss_melee`) : les trois couches montent vers le plein, sans attendre la dernière phase. */
+	static void BossMelee(const FBSMusicConfig& Cfg, float Intensity, float InOut[3]);
 	/** Phase d'un boss lue sur sa vie : X = phase courante (1..), Y = nombre de phases. */
 	static void BossPhaseOf(float HealthRatio, const TArray<float>& Thresholds, int32& OutPhase, int32& OutCount);
 	/** Tempo d'un thème (« local_<nom> » prend celui de <nom>) ; défaut bpm / beats_per_bar. */

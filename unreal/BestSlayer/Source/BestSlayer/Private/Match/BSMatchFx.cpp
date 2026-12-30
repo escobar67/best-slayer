@@ -26,9 +26,9 @@ namespace
 	/** Code couleur du jeu, en linéaire. */
 	FLinearColor MatchDamageColor(FName Type)
 	{
-		if (Type == TEXT("feu")) { return FLinearColor(1.f, 0.32f, 0.04f); }
-		if (Type == TEXT("faille")) { return FLinearColor(0.42f, 0.13f, 1.f); }
-		if (Type == TEXT("foudre")) { return FLinearColor(0.12f, 0.42f, 1.f); }
+		if (Type == TEXT("feu")) { return FLinearColor::FromSRGBColor(FColor(255, 138, 31)); }
+		if (Type == TEXT("faille")) { return FLinearColor::FromSRGBColor(FColor(155, 77, 255)); }
+		if (Type == TEXT("foudre")) { return FLinearColor::FromSRGBColor(FColor(63, 168, 255)); }
 		return FLinearColor(0.62f, 0.78f, 0.86f);
 	}
 

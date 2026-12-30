@@ -18,3 +18,42 @@ struct FBSRunOfferReserve
 	/** Le joueur appuie sur la touche, ou son héros tombe. */
 	bool OpensOnDemand(bool bBossFall) const { return !bBossFall; }
 };
+
+/**
+ * Premières cartes d'un joueur neuf (U12) : elles s'ouvrent seules, au calme entre deux vagues, puis la réserve lui est expliquée
+ * une fois. Un joueur qui trouve la touche avant avance tout aussi bien. Éteint tant que Openings vaut 0.
+ */
+struct FBSRunFirstOffers
+{
+	enum class EBeat : uint8 { None, Open, Explain };
+	/** Choix ouverts à sa place, et calme attendu avant de couvrir l'image (s). */
+	int32 Openings = 0;
+	float CalmS = 1.2f;
+
+	bool IsOver() const { return Openings <= 0 || bDone; }
+	/** Waiting : offres en réserve ; bShown : l'écran de cartes est ouvert ; bCalm : entre deux vagues, héros debout. */
+	EBeat Tick(float Dt, int32 Waiting, bool bShown, bool bCalm)
+	{
+		if (IsOver()) { return EBeat::None; }
+		if (bShown && !bWasShown) { Seen += Before > Waiting ? Before - Waiting : 1; }
+		bWasShown = bShown;
+		Before = Waiting;
+		Quiet = bCalm && !bShown ? Quiet + Dt : 0.f;
+		if (Quiet < CalmS) { return EBeat::None; }
+		if (Seen >= Openings)
+		{
+			bDone = true;
+			return EBeat::Explain;
+		}
+		if (Waiting <= 0) { return EBeat::None; }
+		Quiet = 0.f;
+		return EBeat::Open;
+	}
+
+private:
+	int32 Seen = 0;
+	int32 Before = 0;
+	float Quiet = 0.f;
+	bool bWasShown = false;
+	bool bDone = false;
+};

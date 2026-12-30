@@ -1,7 +1,9 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "UI/Menus/BSMenuBench.h"
 #include "UI/Menus/BSMenuCatalog.h"
+#include "UI/Menus/BSMenuHearth.h"
 #include "UI/Menus/BSMenuPage.h"
 
 /** Partie demandée au lancement. */
@@ -15,6 +17,8 @@ struct FBSMenuLaunch
 	FString SeedText;
 	/** Graine lue (0 : au hasard). */
 	int64 Seed = 0;
+	/** Épreuves du Banc d'épreuve choisies (mutateurs `epreuve`), en solo seulement. */
+	TArray<FString> Trials;
 };
 
 /** Ligne du tableau par héros (Records). */
@@ -23,9 +27,14 @@ struct FBSMenuHeroRecord
 	FString Name;
 	int32 Games = 0;
 	int32 Victories = 0;
-	/** Secondes ; 0 : aucune victoire. */
+	/** Partie complète, en secondes ; 0 : aucune victoire. */
 	float BestTime = 0.f;
+	/** Vitesse de jeu de ce record : sous 1, il porte sa marque. */
+	float BestPace = 1.f;
 	int32 BestLevel = 0;
+	/** Record de la partie courte, tenu à part. */
+	float ShortTime = 0.f;
+	float ShortPace = 1.f;
 };
 
 /** Ce que l'accueil sait du joueur (profil, dernière partie choisie). */
@@ -37,8 +46,13 @@ struct FBSMenuProfile
 	int32 Abandons = 0;
 	int32 Kills = 0;
 	int32 BestLevel = 0;
-	/** Secondes ; 0 : aucun record. */
+	/** Partie complète, en secondes ; 0 : aucun record. */
 	float BestTime = 0.f;
+	/** Vitesse de jeu de ce record : sous 1, il porte sa marque. */
+	float BestPace = 1.f;
+	/** Record de la partie courte, tenu à part. */
+	float ShortTime = 0.f;
+	float ShortPace = 1.f;
 	int32 Pm = 0;
 	int64 Damage = 0;
 	/** Temps de jeu (s). */
@@ -58,6 +72,10 @@ struct FBSMenuProfile
 	TArray<FString> RecentInfo;
 	/** Partie de chaque ligne de Recent, pour la rejouer à l'identique ; SeedText vide : graine inconnue (ancienne ligne). */
 	TArray<FBSMenuLaunch> RecentRuns;
+	/** Dernière partie, pour ce que Vulcain en dit au hub : « won », « lost » ou « abandoned », durée, éliminations. Vide : aucune. */
+	FString LastResult;
+	float LastSeconds = 0.f;
+	int32 LastKills = 0;
 	/** Partie suspendue à reprendre (vide : aucune). */
 	FString Suspended;
 	/** Son arène et sa difficulté, en identifiants. */
@@ -66,15 +84,21 @@ struct FBSMenuProfile
 	/** Pourquoi elle n'est plus jouable (jeu mis à jour, fichier abîmé) ; vide : jouable. */
 	FString SuspendedWhy;
 	bool CanResume() const { return !Suspended.IsEmpty() && SuspendedWhy.IsEmpty(); }
+	/** Aucune partie finie : l'accueil propose de sous-titrer les sons, sans attendre qu'on trouve l'option. */
+	bool bOfferCaptions = false;
+	bool bCaptions = false;
 	FBSMenuLaunch Last;
+	FBSMenuHearth Hearth;
+	/** Partie de groupe en préparation : tout le contenu est ouvert, le Banc d'épreuve attend une partie solo. */
+	bool bTeam = false;
 };
 
-enum class EBSMenuHomePhase : uint8 { Main, Hero, Setup };
+enum class EBSMenuHomePhase : uint8 { Main, Hero, Setup, Bench };
 
 /**
  * Accueil (main_menu.gd) : entrées principales, puis choix du héros en pied, puis réglages de la partie.
  * Événements : « launch » (lire GetLaunch), « resume », « versus » (salon du Débordement), « tutorial », « hub », « court », « credits », « practice »,
- * « options », « bug », « quit » ; au vestiaire du hub, « wear_hero » (Arg : le héros à porter).
+ * « options », « bug », « quit », « captions » (Arg « 1 » ou « 0 ») ; au vestiaire du hub, « wear_hero » (Arg : le héros à porter).
  */
 class BESTSLAYER_API FBSMenuHome : public FBSMenuScreen
 {
@@ -87,6 +111,16 @@ public:
 	void PresetSeed(const FString& Code) { Launch.SeedText = Code; }
 	/** Entrée qui reçoit le focus à l'ouverture : celle par où le joueur était parti. À appeler avant Resize ; inconnue, elle est ignorée. */
 	void StartOn(const FString& Id) { StartId = Id; }
+	/** Même profil, relu dans une autre langue : les choix en cours restent. */
+	void Reread(const FBSMenuProfile& Fresh)
+	{
+		const bool bTeam = Profile.bTeam;
+		Profile = Fresh;
+		Profile.bTeam = bTeam;
+	}
+
+	/** Sous-titres changés ailleurs (options) : la proposition suit. */
+	void SetCaptions(bool bOn);
 
 	EBSMenuHomePhase GetPhase() const { return Phase; }
 	const FBSMenuLaunch& GetLaunch() const { return Launch; }
@@ -136,6 +170,13 @@ private:
 	void PaintMain(IBSMenuCanvas& C) const;
 	void PaintHero(IBSMenuCanvas& C) const;
 	void PaintSetup(IBSMenuCanvas& C) const;
+	void PaintBench(IBSMenuCanvas& C) const;
+	FBSMenuBench Bench() const;
+	/** Une épreuve sans effet avec la difficulté choisie se décoche. */
+	void DropIdleTrials();
+	bool CanBench() const { return Profile.Hearth.bOn && Profile.Hearth.bWon && !Profile.bTeam && Catalog.Trials.Num() > 0; }
+	/** Pourquoi cette arène ne s'ouvre pas ; vide : elle s'ouvre. */
+	FString WhyClosed(const FBSMenuChoice& Map) const;
 	void PaintArt(IBSMenuCanvas& C) const;
 	void PaintHints(IBSMenuCanvas& C) const;
 	float EntryAlpha(int32 Index) const;

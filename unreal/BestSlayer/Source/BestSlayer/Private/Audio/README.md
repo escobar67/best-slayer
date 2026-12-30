@@ -57,13 +57,13 @@ Chaque ligne s'ajoute juste après l'appel Blueprint cité (le Blueprint reste a
 | `Private/Bosses/BSContremaitre.cpp` ~322, `SetHookStep` : si `Step == EBSHookStep::Anchored` | `UBSAudioSubsystem::Cue(this, TEXT("contremaitre.hook_planted"), HookPoint, TEXT("contremaitre"), true);` | contremaitre.gd:271 |
 | `Private/Bosses/BSContremaitre.cpp` ~605, après `BP_OnRamStart(RamDir)` | `UBSAudioSubsystem::Cue(this, TEXT("contremaitre.ram_start"), GetActorLocation(), TEXT("contremaitre"), true);` | contremaitre.gd:544 |
 | `Private/Bosses/BSContremaitre.cpp` ~732, après `BP_OnLeapWhistle(LeapTo)` | `UBSAudioSubsystem::Cue(this, TEXT("contremaitre.leap_whistle"), LeapTo + FVector(0, 0, 600), TEXT("contremaitre"), true);` | contremaitre.gd:653 |
-| `Private/UI/BSOfferScreenWidget.cpp` ~255, après `BP_OnOfferShown(...)` | `UBSAudioSubsystem::Cue(this, TEXT("ui.offer_open"), FVector::ZeroVector, FString(), false, false);` puis `ui.rarity_flash_high` si le rang ≥ 4, sinon `ui.rarity_flash` | levelup_ui.gd:815, 954 |
+| `Private/UI/BSOfferScreenWidget.cpp` ~255, après `BP_OnOfferShown(...)` | `UBSAudioSubsystem::Cue(this, TEXT("ui.offer_open"), FVector::ZeroVector, FString(), false, false);` (le son de chaque rareté vient de la carte elle-même) | levelup_ui.gd:815, 954 |
 | `Private/UI/BSOfferScreenWidget.cpp` ~202 et ~432, après `BP_OnSelectionMoved(...)` | `UBSAudioSubsystem::Cue(this, TEXT("ui.card_hover"), FVector::ZeroVector, FString(), false, false);` | levelup_ui.gd:579 |
 | `Private/UI/BSOfferScreenWidget.cpp` ~233, après `BP_OnCardChosen(...)` | `UBSAudioSubsystem::Cue(this, TEXT("ui.card_pick"), FVector::ZeroVector, FString(), false, false);` | levelup_ui.gd:1058 |
 
 Pas encore de système dans Unreal (lignes à poser quand il existera) : choc contre un mur (`enemy.wall_slam`,
 enemy_base.gd:978), gemme d'expérience (`pickup.gem`, xp_gem.gd:67), montée de niveau (`hero.level_up`),
-arrivée du Contremaître par la porte (`contremaitre.intro` / `contremaitre.step`, boss_door_arrival.gd).
+arrivée du Contremaître par la porte (BSBossArrival joue `bos_contremaitre_intro` et `bos_contremaitre_step` lui-même).
 `match.gate_announce` n'est joué qu'en PvP dans Godot.
 
 ## Écarts connus (non tranchés, signalés)
@@ -93,11 +93,11 @@ arrivée du Contremaître par la porte (`contremaitre.intro` / `contremaitre.ste
   musique 5) et `AudioMaxChannels=64` (Windows).
 - S09 : à la chute du boss final, le thème du boss s'éteint au lieu de relancer celui des vagues.
 - S10, S17 : sons manquants signalés une fois au journal (`ReportMissingSounds`), puis chaque nouveau manque.
-- S12 : compresseur (−12 dB, 3:1) et limiteur (−0,3 dB) sur la sortie, comme `default_bus_layout.tres`.
+- S12 : compresseur (−6 dB, 2:1 depuis le 2026-12-24) et limiteur (−0,3 dB) sur la sortie, comme `default_bus_layout.tres`.
 - S15 : refus du menu → `ui.refuse` (son propre depuis le contrôle n° 3, voir plus bas).
-- Non faits : S07 (kit du Fantassin pas encore en partie), S08 (fait le 2026-12-24 : `unreal/tools/derive_music_layers.py` sépare chaque thème CC0 en trois couches, `Audio/music/<thème>_{0,1,2}.ogg`).
+- Non faits : S07 (kit du Fantassin pas encore en partie). S08 : voir « Musique propre à Unreal ».
 - Faits le 2026-12-24 : S11 (`UBSAudioSubsystem::Hum`, boucle `portal_hum` collée au repère de la Faille, chez l'invité et au
-  tutoriel aussi), S14 (`ue_card_hover_*`, `ue_offer_open_1` ; choisir garde `card_pick_1.wav`), S16 (`low_health`, battement
+  tutoriel aussi), S14 (survol, `ue_offer_open_1` ; choisir garde `card_pick_1.wav`), S16 (`low_health`, battement
   propre à Unreal, rythme de `FBSAudioRules::LowHealthBeat`). À écouter sur le PC.
 
 ## Contrôle AAA n° 3 du 2026-12-23 (`/mnt/project-files/unreal/controle-aaa-tour2/17-sons.md`)
@@ -139,6 +139,92 @@ arrivée du Contremaître par la porte (`contremaitre.intro` / `contremaitre.ste
 - Renvoi : `reflect` remplacé par 3 prises (`ue_reflect_*`) avec variation de hauteur, pour les rafales de renvois.
 - S34 : voix et mort du Soigneur remontées dans le médium. S35 : relance demandée pendant le verrou des cartes → refus.
   S36 : plus aucun fichier écrêté. S37 : soin sous les annonces d'attaque.
+
+## Musique propre à Unreal (audit du 2026-12-24 : S3, S4, S18)
+
+- **Fichiers** : `unreal/BestSlayer/Audio/music/<thème>_{0,1,2}.ogg`, faits par `unreal/tools/music/construire.py` (instruments :
+  `banc.py` ; motif et formes courtes : `motif.py` ; boucles et couches : `couches.py`). Contrôle : `controle.py`, à relancer après
+  chaque rendu. Crédits : `unreal/BestSlayer/Audio/music/CREDITS.md`.
+- **Couches** : 0 = le morceau sans ses coups, aigu compris ; 1 = sa batterie, plus enclumes, tambours de frein, cliquets et archets
+  graves ; 2 = orgue à vapeur, cordes, cuivres, et le motif là où l'harmonie l'accepte. La couche 2 porte aussi la
+  relève : ce qui mène le pont d'un boss quand la mêlée monte. Les trois ensemble : -14 LUFS pour tous les thèmes, crête sous 0 dB.
+- **Boucles** : le fichier part sur un premier temps et dure un nombre entier de mesures ; toute la piste boucle (pas de point de
+  boucle à régler dans l'éditeur). La queue du morceau résonne par-dessus la reprise.
+- **Tours** : un thème à plusieurs tours change de scène (`couches.py > SCENES`) : forge sans batterie, pont, archets serrés,
+  et ses phrases changent d'ordre (`turn_orders`). Le pont suit le combat : en première phase il respire ; quand la mêlée monte
+  (`boss_melee`), la relève y joue sa propre forge et ses cuivres. Rien ne saute dans la lecture, le calage tient.
+- **Dernière phase** : le thème passe la main, sur la barre, à `boss_<id>_final` (`music_score > finale`, motif `mus_finale_<id>`) joué seul,
+  trois à six temps avant). Il ne revient
+  pas si le boss se soigne et sonne jusqu'à sa chute. Contremaître : cadence montée d'un ton, enclume doublée. Recycleur : son thème broyé
+  en croches, un demi-ton plus haut. Mère-Crachat : la bande ralentit, le cœur bat double. Astrarique : le ciel à l'envers, cloches à trois
+  contre quatre. Table absente ou fichier non importé : le thème continue, comme avant.
+- **Fin** : une piste sans boucle joue une fois ; elle ne repart que si un autre thème est passé entre-temps (`bDone`).
+- **Les baisses ne s'ajoutent pas** : filtre de vie basse fermé, une annonce ne creuse plus que `push_share`, et la
+  musique perd `music_db` pour laisser le grave au battement du cœur ; au calme, les couches
+  `prep` / `break` suffisent (`calm_music_db` ne vaut que pour une piste seule) ; en pause, un thème en couches ne prend pas de
+  passe-bas ; les motifs ne creusent rien. Mesure d'une minute de boss : `python3 unreal/tools/music/minute_boss.py`.
+- **Accords** : `chords_of` ôte les harmoniques puis choisit une triade par demi-mesure ; aucune voix ajoutée n'en frotte une autre d'un demi-ton.
+  Les notes écrites sont dans `partitions.json`, relues par le contrôle.
+- **Horloge** : `FBSMusicClock` lit le temps réel du monde ; l'arrêt sur image et le ralenti ne touchent pas la musique.
+- **Réglages** : `audio_cues.json > audio_overlay > music_score` (couches par moment, tempo, tonique, gains, durée des motifs).
+- **Moments** (`FBSMusicScenes`, sans moteur) : arrivée d'un boss = musique coupée, motif `mus_boss_<id>` seul, puis son thème sur
+  son premier temps ; nouvelle phase = batterie coupée sous `mus_phase_<id>`, retour sur la barre ; pause des cartes = la batterie
+  s'arrête et le morceau reste clair (plus de passe-bas) ; fin de partie = coupe nette, `bs_victoire`, `bs_defaite` ou `bs_egalite`.
+- **Ultime prêt** : `UBSAudioSubsystem::UltimateReady` joue `mus_ultime_<tonique>` dans le ton du thème, sur la croche suivante.
+- **Ajouter un thème** : la piste dans `assets/audio/music` ou `Audio/music`, une ligne dans `couches.py > THEMES`, puis tempo et
+  tonique dans `music_score`. Un nouveau boss : aussi `motif.py > BOSS`, `boss_hold_s` et ses événements ; sa dernière phase :
+  `couches.py > THEMES` (`<thème>_final`), `prepare`, `write_finale`, `motif.py > FINALES`, puis tempo, tonique, gain et `finale` dans `music_score`.
+
+## Audit du 2026-12-24 (`audits/exterieur-2026-12-24/4-son.md`) : le corps, le danger, les lieux
+
+- Règles pures : `BSWorldSoundRules` (tests `BestSlayer.Audio.Corps/Danger/Lieux/Mixage`). Branchement :
+  `UBSWorldSoundSubsystem`, qui observe et ne touche à rien ; l'invité en coop entend donc la même chose sans message réseau.
+- Corps (S2) : le pas tombe quand le pied se pose (os `LeftFoot` / `RightFoot`), sinon tous les `stride_m`. Son = sol de la
+  carte × poids du corps, plus la tenue du héros. Sévère flotte : pas de pas, sa robe seulement. Table : `bodies`.
+- Voix sans mots (S1) : `voix_<héros>_<moment>`, une seule bouche par héros (`mouth`) : la douleur coupe l'effort, jamais
+  l'inverse. `voices > on` : false les éteint toutes ; la mort s'entend quand même (`mort_corps_<héros>`, bus Effets). Un
+  seul acteur par héros : fiches dans `voices > casting`, tenues par `check_sounds.py`. Souffles : 10 à 15 par minute.
+- Compétence prête (S10) : un grain. Il ne se perd jamais : plus bas (`ready > soft_db`) si le joueur enchaîne (`quiet_s`) ou
+  s'il vient de sonner (`gap_s`). `min_s` reste sous la plus courte recharge de `assets/data/heroes/*.json` (test).
+- Blessure : trois tailles selon la vie vraiment perdue. En coop, l'hôte l'envoie : `UBSMatchHeroRig::SoundHurt` (moi) et
+  `BSNetMateFx::Hurt` (l'allié). Le coup rejoué chez l'invité ne sonne pas lui-même (`bHurtSoundElsewhere`).
+- Attaque de boss (S7) : `bos_<boss>_windup_<attaque>` + courte signature `telegraph_court_<boss>`. **Attaque sans geste
+  dédié : le jeu joue la longue annonce `telegraph_<boss>`** ; rien à déclarer. Un ennemi nouveau frappe avec `ennemi_frappe`
+  (`enemy_strikes > *`). `check_sounds.py` liste les attaques qui attendent leur son.
+- Raté de peu (S9) : `near_miss`. Frappe : l'ennemi est suivi tant qu'il frappe ; il faut qu'il soit passé à moins de
+  `reach_m` et que rien n'ait touché. Tir : il faut qu'il soit passé et vole encore (`CanReceiveHeroHit`), donc ni éclaté sur
+  moi, ni sur un mur, ni renvoyé. Un ennemi nouveau se déclare dans `reach_m`.
+- Lieux (S13) : `places > maps > <carte>`, repère des fiches d'arène. Sans `every_s` : boucle placée. Avec : événement rare.
+  Entre les vagues le fond monte (`calm_lift_db`) et la musique descend (`calm_music_db`).
+- Mixage (S14) : la musique s'écarte devant P1 et P2 par une enveloppe (`music_push`), pas par la chaîne latérale du
+  moteur : `FSubmixEffectDynamicsProcessorSettings` sait le faire, mais il faut un asset de submix pour la musique, qu'on
+  ne peut pas créer sans l'éditeur. Compresseur général calmé (`master`) : −6 dB, 2:1.
+  `budget_db_s` : une annonce seule a ses 6 dB, un combat de boss ne prend qu'environ 0,7 dB de moyenne (calcul). Les coups de
+  boss ne creusent plus rien : leur annonce l'a déjà fait. L'ancien `DuckDb` du modèle ne sert que si `music_push` est éteint.
+  Vie basse (S19) : `low_life_filter`.
+- Contrôle : `python3 unreal/tools/check_sounds.py --mesures`. Refaire les sons : `derive_world_sounds.py`.
+
+## Audit final du 2026-12-25 (`audits/final-2026-12-25/3-son.md`) : le danger se détache de la mêlée
+
+- Règles pures : `BSDangerMix` (tests `BestSlayer.Audio.Premier.*`), réglages `fx_push`, `danger`, `night`. Tout se déduit de la
+  place des sons et du héros local : hôte et invité ont chacun leur premier plan, sans message réseau.
+- Premier plan (I3) : une annonce dont la zone couvre le héros (`danger > reach_m`, Élite et attaque tardive comprises) n'est jamais
+  baissée, un boss non plus. Parmi celles qui ne peuvent pas le toucher, trois gardent leur force, le reste perd 3 dB. Nouvelle
+  attaque ou portée plus longue : monter `reach_m`, `check_melee_mix.py` échoue sinon.
+- Un registre par ennemi : Tireur 600 à 1600 Hz, mèche 1 à 2,7 kHz, Glaneur 0,8 à 1,3 kHz puis 1,9 kHz, Faucheur 1,3 à 3,5 kHz, Arpenteur 4 à 9 kHz, trois ou quatre raies
+  franches chacun ; le plus fréquent (Faucheur) reste sous 4 kHz : trop aigu, il fatigue ; deux prises de suite d'un même ennemi sont à une tierce. Un nouvel ennemi prend une place libre.
+- Retrait (B1) : une annonce qui couvre le héros écarte le reste, l'impact et le finisher du héros de 3 dB seulement. `punch_ms` : un
+  coup garde son claquement entier. `budget_s` : la mêlée ne peut pas le tenir en permanence ; un boss, si.
+- Foule : de `crowd_from` à `crowd_full` sons en cours, le secondaire (pas, morts, cris) naît plus bas, sauf les `crowd_near` sons les
+  plus proches du héros. Annonces et événements nommés dans `fx_push > events` gardent leur niveau.
+- Le joueur ne s'efface pas : tout son lancé par le héros de cet écran échappe à la foule et ne s'écarte pas de plus de `mine_db`.
+  Jugé à la source (`FBSVoiceScope`, ouvert par `FAside`), jamais par une liste de noms : un nouveau son de héros n'a rien à
+  déclarer. Un son lancé par un ennemi ou une matière touchée ouvre `FAside(..., false)`.
+- Une annonce nouvelle s'appelle `telegraph_*` ou `bos_<boss>_windup_*`, priorité 1, ou se déclare dans `danger > also` ; elle
+  s'ouvre à 6 dB au plus de son maximum dans ses 200 premières ms (`EDGE` dans `derive_world_sounds.py`, contrôlé).
+- Pas des ennemis (I4) : `bodies > foes_max` plus proches ; `seen_db` de moins devant la caméra que dans le dos.
+- Contrôles : `check_sounds.py` (fichiers), `check_melee_mix.py` (8, 15, 30 ennemis, mêlée serrée, boss : toute menace compte, cinq minutes ; `--rendu f.wav`
+  pour l'entendre, `--ancien` sans les règles). Sons de cette passe : `derive_mix_sounds.py`.
 
 ## Reste à faire (hors de ce dossier)
 

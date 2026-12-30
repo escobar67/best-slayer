@@ -1,0 +1,13 @@
+{
+  "_doc": "Bandeau de touches : la liste du jeu, plus « Fixer une cible », propre à Unreal (son libellé est écrit tel quel : les textes communs aux deux jeux ne le connaissent pas).",
+  "keys": [
+    {"label": "tuto.key.move", "actions": ["move_forward", "move_left", "move_back", "move_right"]},
+    {"label": "tuto.key.jump", "actions": ["jump"]},
+    {"label": "tuto.key.dash", "actions": ["dash"]},
+    {"label": "tuto.key.attack", "actions": ["attack"]},
+    {"label": "Fixer une cible", "actions": ["lock_target"]},
+    {"label": "tuto.key.skill", "actions": ["skill"]},
+    {"label": "tuto.key.ult", "actions": ["ultimate"]},
+    {"label": "tuto.key.interact", "actions": ["interact"]}
+  ]
+}

@@ -18,6 +18,10 @@ struct BESTSLAYER_API FBSPvpSensedHero
 	bool bBot = false;
 	/** Son coup vient de partir. */
 	bool bStriking = false;
+	/** Objets de duel visibles sur lui : écorce posée, bouclier levé, et Garde brisée prise (annoncée à tous). */
+	bool bBark = false;
+	bool bShield = false;
+	bool bBreaker = false;
 	/** Cible de ce bot ; −1 si aucune ou s'il s'agit d'un humain. */
 	int32 TargetId = -1;
 };

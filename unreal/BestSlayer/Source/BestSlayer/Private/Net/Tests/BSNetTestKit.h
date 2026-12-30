@@ -64,6 +64,8 @@ namespace BSNetTestKit
 		TArray<FString> Errors;
 		bOk = LoadJson(TEXT("arena_maps.json"), MapsJson) && LoadJson(TEXT("arena_waves.json"), Waves) && LoadJson(TEXT("hud.json"), Hud)
 			&& C.Load(MapsJson, Waves, Hud, Errors);
+		FBSFlatJson Mutators;
+		if (LoadJson(TEXT("mutators.json"), Mutators)) { C.LoadTrials(Mutators); }
 		return C;
 	}
 	inline const FBSNetCatalog& Catalog()
@@ -461,7 +463,9 @@ namespace BSNetTestKit
 			QuietSpawns += bLive ? 0 : 1;
 		}
 		virtual void RemoveReplica(int32 Id, bool bDying) override { Alive.RemoveAll([Id](int32 X) { return X == Id; }); }
-		virtual void KillReplica(int32 Id, int32 Killer, EBSNetKill How) override { ++Kills; }
+		virtual void KillReplica(int32 Id, int32 Killer, EBSNetKill How) override { ++Kills; HowSeen = How; KillerSeen = Killer; }
+		EBSNetKill HowSeen = EBSNetKill::Hit;
+		int32 KillerSeen = -1;
 		virtual void PlaceReplica(int32 Id, const FVector& Pos, double Yaw, const FVector& Vel) override {}
 		virtual void UpdateReplica(int32 Id, float HpRatio, int32 State) override {}
 		virtual void MoveProp(const FBSNetPropState& State) override {}
@@ -486,12 +490,18 @@ namespace BSNetTestKit
 		float BossWindup = 0.f;
 		/** Zones et ondes reçues avec une image du monde. */
 		int32 QuietFx = 0;
+		/** Pièges d'arène reçus avec une image du monde. */
+		FString QuietTraps;
+		/** Évènements du Débordement entendus, en direct ou dans une image. */
+		TArray<FBSNetEvent> Duel;
 		int32 Images = 0;
 		virtual void ImageStarts() override { ++Images; }
 		virtual void MatchEvent(const FBSNetEvent& Event, bool bLive) override
 		{
 			if (Event.Type == EBSNetEvent::Status) { FBSNetStatus::FromEvent(Event, Status); }
 			if (Event.Type == EBSNetEvent::Fx && !bLive) { ++QuietFx; }
+			if (Event.Type == EBSNetEvent::Match && !bLive && Event.TextAt(0) == FString(TEXT("mue"))) { QuietTraps = Event.TextAt(1); }
+			if (Event.Type == EBSNetEvent::PvpEvent) { Duel.Add(Event); }
 			if (Event.Type == EBSNetEvent::Boss)
 			{
 				BossAttack = Event.TextAt(2);
@@ -530,6 +540,10 @@ namespace BSNetTestKit
 		/** Faux : l'arène ne finit jamais de charger. */
 		bool bLoads = true;
 		int32 LoadTicks = 0;
+		/** Images passées derrière le voile après l'ouverture de l'arène ; bVeiledStart : la partie est partie sans attendre. */
+		int32 VeilTicks = 0;
+		bool bSaidReady = false;
+		bool bVeiledStart = false;
 		FGuestPost(FNet& Net, const TCHAR* Address, uint32 Seed, const FBSNetBuild& InBuild = Build())
 			: Port(Net, Address), Dice(Seed), Link(Port, Dice, Config()), Session(Link, Game, Config(), Catalog(), InBuild), World(Config(), Game, false)
 		{
@@ -539,14 +553,17 @@ namespace BSNetTestKit
 		{
 			Link.Tick(Now);
 			Session.Tick(Now, 1700000000 + Now / 1000);
-			if (Session.GetState() == EBSNetState::Loading && bLoads && ++LoadTicks == 20)
+			if (Session.GetState() == EBSNetState::Loading && bLoads && ++LoadTicks >= 20 && !bSaidReady && !Session.HoldsReady(LoadTicks < 20 + VeilTicks))
 			{
+				bSaidReady = true;
+				bVeiledStart = LoadTicks < 20 + VeilTicks;
 				World.Reset();
 				Session.ArenaReady(&World);
 			}
 			if (Session.GetState() != EBSNetState::Loading)
 			{
 				LoadTicks = 0;
+				bSaidReady = false;
 			}
 			if (Session.GetState() == EBSNetState::Running)
 			{

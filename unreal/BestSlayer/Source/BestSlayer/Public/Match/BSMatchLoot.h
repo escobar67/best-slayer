@@ -30,7 +30,7 @@ public:
 	const FBSHeroInventory& GetInventory() const { return Inventory; }
 
 	/** Objet absent de loot_items.json (Unique fabriqué) : un kit ne peut pas y relire ses stats. */
-	static bool IsForged(const FString& ItemId) { return ItemId.StartsWith(TEXT("unique:")); }
+	static bool IsForged(const FString& ItemId) { return ItemId.StartsWith(TEXT("unique:")) || ItemId.EndsWith(TEXT("_pvp")); }
 
 private:
 	FBSItemsData Data;

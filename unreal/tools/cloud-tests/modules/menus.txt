@@ -1,17 +1,31 @@
 # Module menus (BestSlayer.Menus.*) : accueil, choix du héros, réglages, pause, victoire, défaite, options, crédits, hub.
 # Fixture : menus.fixture.sh (JSON aplatis, fr.po, tailles des images d'assets/ui, largeurs des polices du jeu).
 # Aperçus : BS_MENU_DUMP=<dossier> bash unreal/tools/cloud-tests/run.sh menus, puis unreal/tools/menu_previews.py <dossier>.
+Private/Core/BSContentHash.cpp
+Private/Core/BSCoreMenuBridge.cpp
+Private/Core/BSHearth.cpp
+Private/Core/BSMetaModel.cpp
+Private/Core/BSProfileStore.cpp
 Private/Core/BSSaveDisk.cpp
 Private/Core/BSSaveJson.cpp
 Private/Core/BSSettingsModel.cpp
 Private/Core/BSSettingsStore.cpp
 Private/Hero/Common/BSFlatJson.cpp
 Private/UI/Menus/BSMenuAddress.cpp
+# Code du salon, partagé avec le réseau
+Private/Net/BSNetCode.cpp
+Private/Net/BSNetHandshake.cpp
+Private/Net/BSNetWire.cpp
+Private/UI/Menus/BSMenuBench.cpp
 Private/UI/Menus/BSMenuCanvas.cpp
 Private/UI/Menus/BSMenuCatalog.cpp
 Private/UI/Menus/BSMenuDraw.cpp
+Private/UI/BSComfort.cpp
+Private/UI/Menus/BSKeyGlyph.cpp
+Private/UI/Menus/BSTextFit.cpp
 Private/UI/Menus/BSMenuEnd.cpp
 Private/UI/Menus/BSMenuHeroStage.cpp
+Private/UI/Menus/BSMenuHearth.cpp
 Private/UI/Menus/BSMenuHome.cpp
 Private/UI/Menus/BSMenuHub.cpp
 Private/UI/Menus/BSMenuHubLayout.cpp

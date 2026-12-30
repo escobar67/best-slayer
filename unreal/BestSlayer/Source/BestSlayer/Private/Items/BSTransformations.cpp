@@ -1,4 +1,5 @@
 #include "Items/BSTransformations.h"
+#include "Core/BSLangue.h"
 
 #include "BSItemsJson.h"
 
@@ -62,7 +63,7 @@ int32 FBSTransformations::FamilyCount(const TArray<FBSItemDef>& Picked, const FS
 	int32 N = 0;
 	for (const FBSItemDef& Item : Picked)
 	{
-		N += !Family.IsEmpty() && Item.Family == Family && !Item.IsKitItem() ? 1 : 0;
+		N += Item.InFamily(Family) && !Item.IsKitItem() ? 1 : 0;
 	}
 	return N;
 }
@@ -120,6 +121,27 @@ FBSTransformationProgress FBSTransformations::CardProgress(const TArray<FBSItemD
 	const FBSItemDef& Item) const
 {
 	FBSTransformationProgress Out;
+	if (Item.IsBlend())
+	{
+		// Une carte croisée avance deux transformations : elle dit les deux, et d'abord celle qu'elle achève
+		FBSItemDef Half = Item;
+		Half.With = FString();
+		FBSItemDef Other = Half;
+		Other.Family = Item.With;
+		const FBSTransformationProgress A = CardProgress(Picked, HeroId, Half);
+		const FBSTransformationProgress B = CardProgress(Picked, HeroId, Other);
+		if (A.bCompletes || B.Text.IsEmpty()) { return A; }
+		if (B.bCompletes || A.Text.IsEmpty()) { return B; }
+		const auto Short = [&](const FString& Family)
+		{
+			const int32 Have = FamilyCount(Picked, Family);
+			const FString Label = FBSItemCatalog::TextOf(FamilyLabels, Family, Family);
+			return Have >= Threshold ? BS_PACK("%s ✓", Label) : BS_PACK("%s %d/%d", Label, Have + 1, Threshold);
+		};
+		Out.Text = BS_PACK("%s  +  %s", Short(Item.Family), Short(Item.With));
+		Out.Color = A.Color;
+		return Out;
+	}
 	const bool bKit = Item.IsKitItem() && Item.Hero == HeroId;
 	const FBSTransformationDef* Def = bKit ? AwakeningDef(HeroId) : FamilyDef(Item.Family);
 	if (Def == nullptr)
@@ -128,11 +150,11 @@ FBSTransformationProgress FBSTransformations::CardProgress(const TArray<FBSItemD
 	}
 	const int32 Have = bKit ? KitCount(Picked, HeroId) : FamilyCount(Picked, Item.Family);
 	const int32 Need = bKit ? AwakeningThreshold : Threshold;
-	const FString Label = bKit ? FString(TEXT("Éveil")) : FBSItemCatalog::TextOf(FamilyLabels, Item.Family, Item.Family);
+	const FString Label = bKit ? FString(BS_N("Éveil")) : FBSItemCatalog::TextOf(FamilyLabels, Item.Family, Item.Family);
 	Out.Color = Def->Color;
 	if (Have >= Need)
 	{
-		Out.Text = Def->Name + TEXT(" ✓");
+		Out.Text = BS_PACK("%s ✓", Def->Name);
 		return Out;
 	}
 	// Écart voulu avec Godot : un augment déjà possédé ne compte pas deux fois (R15), la carte ne le promet donc pas
@@ -142,8 +164,8 @@ FBSTransformationProgress FBSTransformations::CardProgress(const TArray<FBSItemD
 		bAlreadyCounted = bAlreadyCounted || (bKit && Owned.Id == Item.Id);
 	}
 	const int32 After = bAlreadyCounted ? Have : Have + 1;
-	const FString Count = Label + TEXT(" ") + FString::FromInt(After) + TEXT("/") + FString::FromInt(Need) + TEXT(" → ");
 	Out.bCompletes = After >= Need;
-	Out.Text = Out.bCompletes ? Count + TEXT("TRANSFORMATION : ") + Def->Name + TEXT(" !") : Count + Def->Name;
+	Out.Gain = Def->Name;
+	Out.Text = Out.bCompletes ? BS_PACK("%s %d/%d → TRANSFORMATION : %s !", Label, After, Need, Def->Name) : BS_PACK("%s %d/%d → %s", Label, After, Need, Def->Name);
 	return Out;
 }

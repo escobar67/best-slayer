@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Hero/Common/BSHeroReflexEvents.h"
 #include "Combat/BSEnemyHit.h"
 #include "Combat/BSFeedbackModels.h"
 #include "Combat/BSHeroCombatComponent.h"
@@ -33,6 +34,8 @@ struct BESTSLAYER_API FBSRosterHitInfo
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Roster") FName Tag;
 	/** Type de dégâts (« physique », « feu », « foudre », « faille ») : code couleur. */
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Roster") FName DamageType;
+	/** Numéro de la frappe (FBSKitHit::Blow) : le même pour tous les ennemis qu'elle touche. */
+	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Roster") int32 Blow = 0;
 	/** Pieds de la cible au moment du coup (cm) : la cible a pu mourir depuis. */
 	UPROPERTY(BlueprintReadOnly, Category = "Best Slayer|Roster") FVector Location = FVector::ZeroVector;
 	/** Direction du coup à plat (de l'origine vers la cible). */
@@ -160,6 +163,10 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Roster") FBSOnRosterHitBP OnRosterHitBP;
 	/** Ressenti d'un impact (gel, secousse, kick) : même structure que le Fantassin. */
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Roster") FBSOnHitFeedbackBP OnHitFeedbackBP;
+	/** Appui gardé rendu, clic juste, Trempe, chaleur perdue : son et étincelles (BSHeroReflex.h). */
+	FBSOnHeroReflex OnHeroReflex;
+	/** Crans de chaleur de la Frappe au rebond (0 à HeatMax). */
+	int32 GetReboundHeat() const { return KitBody().Reflex.GetHeat(); }
 	/** Coup reçu ou esquive lue : porte aussi les sons « hurt » et « esquive_lue », absents des événements du kit. */
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Roster") FBSOnHeroHurtBP OnHeroHurtBP;
 	UPROPERTY(BlueprintAssignable, Category = "Best Slayer|Roster") FBSOnHeroDiedBP OnHeroDiedBP;
@@ -304,6 +311,7 @@ private:
 		float HitstopReturnMaxM = 0.f;
 		float FreezeShakeM = 0.f;
 		float FreezeShakeHz = 0.f;
+		FBSImpactTuning Impact;
 		float MeleeSnapDeg = 0.f;
 		float MeleeSnapRangeM = 4.5f;
 		bool bSuperArmor = false;
@@ -333,6 +341,7 @@ private:
 		FVector ShakeDir = FVector::ZeroVector;
 		bool bShake = false;
 		bool bReleased = false;
+		double FrozenAt = 0.0;
 		FVector GapAtRelease = FVector::ZeroVector;
 		double ReleasedAt = 0.0;
 	};

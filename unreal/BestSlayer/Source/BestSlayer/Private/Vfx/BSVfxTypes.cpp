@@ -185,6 +185,20 @@ int32 FBSVfxMesh::Tier(int32 Count, int32 Floor)
 	return T;
 }
 
+bool FBSVfxTier::Fit(int32 Count, int32 Floor, float Dt)
+{
+	const int32 Needed = FBSVfxMesh::Tier(Count, Floor);
+	const bool bLess = Needed < Size;
+	Quiet = bLess ? Quiet + Dt : 0.f;
+	Peak = bLess ? FMath::Max(Peak, Needed) : 0;
+	if (Needed > Size) { Size = Needed; return true; }
+	if (Quiet < QuietS) { return false; }
+	Size = Peak;
+	Quiet = 0.f;
+	Peak = 0;
+	return true;
+}
+
 void FBSVfxSheet::Take(const FBSFlatJson& Source, const FString& Prefix, const FString& InName)
 {
 	Name = InName;

@@ -372,6 +372,7 @@ BS_TEST(FBSMatchCoopTest, "BestSlayer.Match.CoopRevive")
 	MatchTestTicks(S, Near, 119);
 	const TArray<FBSMatchEvent> Events = S.TakeEvents();
 	BS_EQ("relevé", MatchTestCount(Events, EBSMatchEventKind::HeroRevived), 1);
+	BS_TRUE("le bilan crédite le sauveteur, pas le sauvé", S.RevivesGivenBy(2) == 1 && S.RevivesGivenBy(1) == 0 && S.FallsOf(1) == 1 && S.FallsOf(2) == 0);
 	BS_NEAR("à 50 % des PV", Events.Last().HealthRatio, 0.5, 1e-5);
 	BS_EQ("par le joueur 2", Events.Last().Other, 2);
 	BS_NEAR("plus long la fois d'après", BSReviveRules::DurationSeconds(Cfg.Revive, 1), 4.5, 1e-5);

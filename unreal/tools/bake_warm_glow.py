@@ -8,7 +8,7 @@ saturation_min × valeur au-dessus de value_min, couleur × poids). glb_add_reli
 sur un atlas Tripo à petits îlots, 256 px bave d'un îlot à l'autre).
 
     python3 unreal/tools/bake_warm_glow.py          (tous les modèles de models.json qui ont un warm_glow)
-    python3 unreal/tools/bake_warm_glow.py tank
+    python3 unreal/tools/bake_warm_glow.py fissureur
 Sortie : unreal/tools/relief/<id>_warm.png (commitée). Python 3 + Pillow + numpy.
 """
 import json
@@ -78,7 +78,7 @@ def main(ids):
     mats = json.load(open(os.path.join(ROOT, "assets", "data", "enemies.json"), encoding="utf-8")).get("materials", {})
     for model in models:
         cfg = (mats.get(model["id"]) or {}).get("warm_glow")
-        if cfg and (not ids or model["id"] in ids):
+        if cfg and model.get("source") != "unreal_props" and (not ids or model["id"] in ids):   # refait pour Unreal : ses lueurs sont modelées
             bake(model, cfg)
 
 

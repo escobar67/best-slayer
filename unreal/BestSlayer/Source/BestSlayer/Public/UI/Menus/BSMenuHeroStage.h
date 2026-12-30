@@ -35,7 +35,7 @@ namespace BSMenuHeroStage
 	BESTSLAYER_API void PaintArt(IBSMenuCanvas& C, const FBSMenuHeroStage& Stage);
 	BESTSLAYER_API void PaintTile(IBSMenuCanvas& C, const FBSMenuItem& Item, const FBSMenuHero& Hero);
 	/** Fiche : nom, style, jauges, puis kit ou enchaînements. Swap : avancée du changement de héros. */
-	BESTSLAYER_API void PaintSheet(IBSMenuCanvas& C, const FBSMenuRect& R, const FBSMenuHero& Hero, float Swap, bool bCombos, const FBSMenuTexts& Texts);
+	BESTSLAYER_API void PaintSheet(IBSMenuCanvas& C, const FBSMenuRect& R, const FBSMenuHero& Hero, float Swap, bool bCombos, const FBSMenuTexts& Texts, const FBSMenuEnv& Env);
 	/** Nom et style posés sous le héros, une fois qu'il a glissé à gauche. */
 	BESTSLAYER_API void PaintName(IBSMenuCanvas& C, const FBSMenuHero& Hero);
 }

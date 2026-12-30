@@ -224,6 +224,24 @@ BS_TEST(FBSMatchEffetsAuraTest, "BestSlayer.MatchEffets.Aura")
 	Aura.Draw(Dark, Eye, 6.f);
 	BS_EQ("héros à terre : plus de braises", Dark.Vertices.Num(), 0);
 	BS_NEAR("ni de lueur", Aura.LightEnergy(), 0.f, 0.001f);
+	// Lueur du Foyer : plus discrète qu'une transformation, changée ou retirée sans toucher à celles de la partie
+	const auto Seen = [&Eye, &Feet](FBSMatchAura& A)
+	{
+		for (int32 i = 0; i < 180; ++i) { A.Tick(1.f / 60.f, Feet, true); }
+		FBSVfxMesh Out;
+		A.Draw(Out, Eye, 6.f);
+		return Out.Vertices.Num();
+	};
+	FBSMatchAura Form;
+	Form.Add(FLinearColor(1.f, 0.f, 0.f));
+	FBSMatchAura Glow1;
+	Glow1.Wear({FLinearColor(0.f, 1.f, 0.f)});
+	const int32 Quiet = Seen(Glow1);
+	BS_TRUE("la lueur portée se voit, moitié moins qu'une transformation", Quiet > 0 && Quiet * 10 <= Seen(Form) * 6 && Glow1.LightEnergy() < 0.6f);
+	Glow1.Add(FLinearColor(1.f, 0.f, 0.f));
+	Glow1.Wear({});
+	BS_EQ("retirée, la transformation reste", Glow1.Num(), 1);
+	BS_NEAR("à sa couleur", Glow1.LightColor().R, 1.f, 0.001f);
 	BS_PASS;
 }
 

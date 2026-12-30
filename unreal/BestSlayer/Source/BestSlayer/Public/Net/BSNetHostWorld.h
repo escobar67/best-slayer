@@ -151,6 +151,8 @@ private:
 		TArray<FString> Forms;
 		/** Objets dont les effets se voient, et facteurs de vitesse (0 : jamais envoyé) : la copie de ce héros chez les invités les porte. */
 		TArray<FString> ShownItems;
+		/** Mutations, braises et dettes déjà montrées aux autres postes. */
+		int32 ShownGifts = 0;
 		int32 Paces[FBSNetSlotState::MotionStats] = {};
 		/** Un objet vient d'entrer : sa liste part au prochain relevé, après la réponse à son choix. */
 		bool bItemsDue = false;
@@ -203,6 +205,8 @@ private:
 		EBSNetEvent Type = EBSNetEvent::None;
 		int64 BornTick = 0;
 		bool bReflected = false;
+		/** Orbe de garde : arrêtée, puis repartie ailleurs ; chaque changement est renvoyé. */
+		bool bHeld = false;
 	};
 	struct FTomb
 	{
@@ -282,11 +286,19 @@ private:
 	void PushHero(int32 Slot, EBSNetHeroAct Act, const FString& Text, int32 Number = 0);
 	/** Montre aux invités un objet pris par ce héros, s'il a un effet visible. */
 	void ShowItem(FSeat& Seat, const FBSItemDef& Item);
+	/** Ce que la forge a donné à ce héros : posé sur son corps, puis montré aux autres postes. */
+	void ShowGifts(FSeat& Seat);
 	/** Emplacement du héros que cet acteur incarne, lui ou son tir ; 0 si ce n'en est pas un. */
 	int32 SlotOf(const AActor* Actor) const;
 	/** Annonce destinée aux invités : à un seul (To.Slot), ou à tous. */
 	void Whisper(const FBSNetWhisper& To, const FString& Title, const FString& Sub, const FLinearColor& Color, float LifeS);
 	void PublishMatch(int64 Tick);
+	/** Envoie les pièges laissés par les boss : à chaque changement, puis de temps en temps pour l'horloge et les arrivants. */
+	void PublishShift(int64 Tick);
+	/** Les pièges de l'arène tels qu'ils sont ; faux s'il n'y en a pas. */
+	bool ShiftNow(FBSNetEvent& Out) const;
+	int32 ShiftSerial = 0;
+	int64 ShiftTick = 0;
 	/** Lieux à rejoindre et événement en cours, avec leur décompte : ce que l'écran de l'hôte montre. */
 	TArray<FBSNetPlace> ReadPlaces() const;
 	/** Vrai si ce coup attend l'esquive de l'invité (UBSMatchHeroRig::HoldHit). */
@@ -302,6 +314,8 @@ private:
 	bool Describe(const FThing& Thing, int64 Tick, FBSNetEvent& Out, bool& bLater) const;
 	void MoveProp(const FThing& Thing);
 	FVector SafeFeet(int32 Slot) const;
+	/** Bilan de l'équipe à cet instant, un par héros. */
+	TArray<FBSTeamMate> TeamNow() const;
 	void EndMatch(bool bWon, const FString& Reason);
 
 	IBSNetHostHooks& Hooks;
@@ -325,6 +339,14 @@ private:
 	FDelegateHandle GainHandle;
 	/** Fissures annoncées depuis le dernier relevé (BSEnemyCues) : axe et taille que leur acteur garde pour lui. */
 	TArray<TPair<TWeakObjectPtr<ABSEnemyBase>, FBSNetFissure>> Cracks;
+	/** Moments d'ennemis à envoyer au prochain relevé, quand leurs identifiants sont connus. */
+	struct FFoeMark
+	{
+		TWeakObjectPtr<ABSEnemyBase> Enemy;
+		TWeakObjectPtr<ABSEnemyBase> Other;
+		FBSNetFoeMark Mark;
+	};
+	TArray<FFoeMark> Marks;
 	FDelegateHandle CueHandle;
 	FDelegateHandle StrikeHandle;
 	FBSNetZoneFeed Zones;
@@ -346,5 +368,5 @@ private:
 	FDelegateHandle BossCueHandle;
 	/** Répliques des boss sur les habitudes d'esquive des invités. */
 	FDelegateHandle HabitHandle;
-	double SeenToastAt = -1.0;
+	int32 SeenToast = 0;
 };

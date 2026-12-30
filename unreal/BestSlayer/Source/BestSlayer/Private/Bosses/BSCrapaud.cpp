@@ -4,6 +4,8 @@
 
 #include "Bosses/BSCrapaud.h"
 
+#include "Match/BSArenaShiftStage.h"
+
 #include "Audio/BSAudioSubsystem.h"
 #include "Bosses/BSCrapaudEgg.h"
 #include "Components/CapsuleComponent.h"
@@ -23,6 +25,8 @@ namespace
 	const FName CrpBrood(TEXT("brood"));
 	const FName CrpGulp(TEXT("gulp"));
 	const FName CrpHop(TEXT("hop"));
+	const FName CrpPounce(TEXT("pounce"));
+	const FName CrpPustules(TEXT("pustules"));
 
 	/**
 	 * Valeurs de mere_crachat.gd et hazard.gd absentes de bosses.json (le jeu Godot les a en dur) : à déplacer dans les
@@ -134,6 +138,12 @@ void ABSCrapaud::OnWindupStart(FName AttackId)
 			AddZone(EBSBossZoneShape::Disc, Spot, Dir, EggR * 2.f, 0.f, TelegraphColor);
 		}
 	}
+	else if (AttackId == CrpPounce)
+	{
+		bHopReady = false; // elle vient d'elle-même au contact : pas de fuite juste après
+		PounceTo = PounceTarget();
+		PounceZone = AddZone(EBSBossZoneShape::Disc, PounceTo, Forward(), CrpM(N(TEXT("radius"), 4.f)), 0.f, TelegraphColor);
+	}
 	else if (AttackId == CrpGulp)
 	{
 		const float Reach = CrpM(N(TEXT("pull_radius"), 16.f));
@@ -146,6 +156,17 @@ void ABSCrapaud::WindupTick(float T, float Dt, const FVector& ToTarget)
 	if (CurrentAttack == CrpJet)
 	{
 		LockTick(T * WindupSeconds(), Dt);
+		return;
+	}
+	if (CurrentAttack == CrpPounce)
+	{
+		// L'ombre suit le héros, puis se fige : le reste de la préparation et le vol servent à en sortir.
+		if (T <= N(TEXT("follow_share"), 0.6f) && HasTarget())
+		{
+			PounceTo = PounceTarget();
+			MoveZone(PounceZone, PounceTo);
+		}
+		Face(PounceTo - GetActorLocation(), Dt);
 		return;
 	}
 	Face(ToTarget, Dt);
@@ -193,6 +214,13 @@ bool ABSCrapaud::OnRelease(FName AttackId)
 		Spots.Reset();
 		return false;
 	}
+	if (AttackId == CrpPounce)
+	{
+		SetZonesProgress(1.f);
+		bPouncing = true;
+		HopTowards(PounceTo, N(TEXT("air_time"), 0.5f));
+		return true;
+	}
 	if (AttackId == CrpGulp)
 	{
 		ClearZones();
@@ -218,6 +246,10 @@ FVector ABSCrapaud::ActiveTick(float Dt)
 	{
 		TickGulp(Dt);
 	}
+	else if (CurrentAttack == CrpPounce && HopLeft > 0.f)
+	{
+		return FVector::ZeroVector; // en vol : TickHop la pose et frappe
+	}
 	else
 	{
 		FinishActive();
@@ -227,8 +259,38 @@ FVector ABSCrapaud::ActiveTick(float Dt)
 
 void ABSCrapaud::BossTick(float Dt)
 {
+	EggClock += Dt;
 	TickAcid(Dt);
 	TickHop(Dt);
+}
+
+// --- Ripostes (réglages Unreal) -------------------------------------------------------------------------------------
+
+void ABSCrapaud::OnRiposteStart(FName AttackId)
+{
+	Spots.Reset();
+	// Ses pustules vidées, elle reste sur place : c'est la fenêtre de punition. Les glandes, elles, couvrent sa fuite.
+	bHopReady = AttackId != CrpPustules;
+}
+
+void ABSCrapaud::OnStrikeLanded(const FBSBossBarrage& Barrage, const FBSBossStrike& Strike, bool bLoud)
+{
+	const float Along = OptionalNumber(Barrage.Attack, TEXT("puddle_at"), -1.f);
+	if (Along < 0.f || Strike.bClean)
+	{
+		return;
+	}
+	const FVector At = GroundAt(Strike.Shape == FBSBossStrike::EShape::Corridor ? Strike.Center + Strike.Dir * (Strike.SizeA * Along) : Strike.Center);
+	ABSAaaWorld::Toad(this, EBSAaaToad::Splash, At, Strike.SizeA, false, 0.f);
+	DropPuddle(At);
+}
+
+FVector ABSCrapaud::PounceTarget() const
+{
+	const FVector At = HasTarget() ? GetTarget()->GetActorLocation() : GetActorLocation() + Forward() * CrpM(NoTargetAimM);
+	const float Limit = CrpM(ArenaHalfSizeM - AttackNumber(CrpPounce, TEXT("radius"), 4.f));
+	const FVector Spot(FMath::Clamp(At.X, ArenaCenter.X - Limit, ArenaCenter.X + Limit), FMath::Clamp(At.Y, ArenaCenter.Y - Limit, ArenaCenter.Y + Limit), 0.f);
+	return GroundAt(ABSArenaShift::LandingFor(GetWorld(), Spot, GetCapsuleComponent()->GetScaledCapsuleRadius()));
 }
 
 void ABSCrapaud::CleanupEffects()
@@ -256,6 +318,7 @@ void ABSCrapaud::CleanupEffects()
 		ABSVfxWorld::BossImpact(this, TEXT("hop"), GroundAt(HopTo), CrpM(3.f));
 	}
 	HopLeft = 0.f;
+	bPouncing = false;
 	if (ForcedClip == CrpHop)
 	{
 		ForcedClip = NAME_None;
@@ -329,13 +392,7 @@ void ABSCrapaud::TickAcid(float Dt)
 		{
 			continue;
 		}
-		TArray<int32> Evicted;
-		const int32 PuddleId = Acid.AddPuddle(Shot.At, Evicted);
-		for (const int32 Old : Evicted)
-		{
-			BP_OnPuddleRemoved(Old, true);
-		}
-		BP_OnPuddleAdded(PuddleId, Shot.At, PuddleR, Acid.Duration);
+		DropPuddle(Shot.At);
 	}
 	// Flaques : acide doux (PV seuls, sans réaction ni recul), un coup toutes les puddle_tick s.
 	const float TickDamage = BossDamage(AttackNumber(CrpMortar, TEXT("puddle_dps"), 10.f)) * Acid.TickInterval;
@@ -350,6 +407,17 @@ void ABSCrapaud::TickAcid(float Dt)
 	{
 		BP_OnPuddleRemoved(Id, false);
 	}
+}
+
+void ABSCrapaud::DropPuddle(const FVector& At)
+{
+	TArray<int32> Evicted;
+	const int32 PuddleId = Acid.AddPuddle(At, Evicted);
+	for (const int32 Old : Evicted)
+	{
+		BP_OnPuddleRemoved(Old, true);
+	}
+	BP_OnPuddleAdded(PuddleId, At, CrpM(AttackNumber(CrpMortar, TEXT("puddle_radius"), 1.7f)), Acid.Duration);
 }
 
 TArray<FBSCrapaudGroundMark> ABSCrapaud::GetMortarMarks() const
@@ -619,7 +687,13 @@ void ABSCrapaud::HandleEggEnded(ABSCrapaudEgg* Egg, bool bBroken)
 		// Brisé, il l'éclabousse : déséquilibre (Étourdi si la jauge se remplit).
 		BP_OnEggBroken(Spot);
 		ABSAaaWorld::Toad(this, EBSAaaToad::EggBroken, Spot);
-		AddStaggerAmount(AttackNumber(CrpBrood, TEXT("egg_stagger"), 20.f));
+		// Coop : deux œufs brisés coup sur coup par deux héros différents, l'acide lui revient deux fois plus fort
+		AActor* Breaker = Egg->GetLastHitter();
+		const float PairWindow = OptionalNumber(CrpBrood, TEXT("pair_window"), 0.f);
+		const bool bPair = PairWindow > 0.f && Breaker && LastBreaker.IsValid() && LastBreaker.Get() != Breaker && EggClock - LastBreakAt <= PairWindow;
+		LastBreaker = bPair ? nullptr : Breaker;
+		LastBreakAt = EggClock;
+		AddStaggerAmount(AttackNumber(CrpBrood, TEXT("egg_stagger"), 20.f) + (bPair ? AttackNumber(CrpBrood, TEXT("pair_stagger"), 0.f) : 0.f));
 		return;
 	}
 	if (!IsDead())
@@ -765,6 +839,14 @@ void ABSCrapaud::TickHop(float Dt)
 			// Atterrissage d'un crapaud géant : aucun dégât, la zone ne change pas.
 			BP_OnHopLanded(GroundAt(HopTo));
 			ABSAaaWorld::Toad(this, EBSAaaToad::HopLand, GroundAt(HopTo));
+			if (bPouncing)
+			{
+				bPouncing = false;
+				ClearZones();
+				GroundImpact(GroundAt(HopTo), CrpM(AttackNumber(CrpPounce, TEXT("radius"), 4.f)), BossDamage(AttackNumber(CrpPounce, TEXT("damage"), 28.f)),
+					AttackNumber(CrpPounce, TEXT("knockback"), 10.f), TEXT("hazard"), CrpHop);
+				return;
+			}
 			ABSVfxWorld::BossImpact(this, TEXT("hop"), GroundAt(HopTo), CrpM(3.f));   // `mere_crachat.gd` : disque, son de chair
 		}
 		return;
@@ -775,12 +857,17 @@ void ABSCrapaud::TickHop(float Dt)
 		return;
 	}
 	bHopReady = false;
-	HopFrom = GetActorLocation();
 	const float Start = FMath::DegreesToRadians(RootNumber(TEXT("hop_start_deg"), 90.f) + GodotToUnrealYawDeg);
 	const FVector Far = BSCrapaudMath::FarPoint(ArenaCenter, Start, FMath::RoundToInt(RootNumber(TEXT("hop_points"), 3.f)),
 		CrpM(RootNumber(TEXT("hop_radius"), 12.f)), GetTarget()->GetActorLocation(), true);
-	HopTo = FVector(Far.X, Far.Y, HopFrom.Z);
-	HopSpan = HopLeft = FMath::Max(RootNumber(TEXT("hop_time"), 0.8f), 0.05f);
+	HopTowards(ABSArenaShift::LandingFor(GetWorld(), Far, GetCapsuleComponent()->GetScaledCapsuleRadius()), RootNumber(TEXT("hop_time"), 0.8f));
+}
+
+void ABSCrapaud::HopTowards(const FVector& To, float Seconds)
+{
+	HopFrom = GetActorLocation();
+	HopTo = FVector(To.X, To.Y, HopFrom.Z);
+	HopSpan = HopLeft = FMath::Max(Seconds, 0.05f);
 	ForcedClip = CrpHop;
 	ForcedClipTime = HopSpan;
 	GetCharacterMovement()->SetMovementMode(MOVE_Flying);

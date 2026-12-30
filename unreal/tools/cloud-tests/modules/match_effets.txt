@@ -13,6 +13,7 @@ Private/Progression/BSXpCurve.cpp
 Private/Progression/BSDropTables.cpp
 Private/Progression/BSMutators.cpp
 Private/Progression/BSRunProgression.cpp
+Private/Progression/BSPvpCards.cpp
 Private/Items/BSItemStatMap.cpp
 Private/Items/BSItemBudget.cpp
 Private/Items/BSUniqueGenerator.cpp
@@ -21,6 +22,7 @@ Private/Items/BSEnchantments.cpp
 Private/Items/BSHeroInventory.cpp
 Private/Items/BSWeaponForge.cpp
 Private/Items/BSItemEffects.cpp
+Private/Items/BSItemGesture.cpp
 Private/Items/BSItemsData.cpp
 Private/Vfx/BSVfxTypes.cpp
 Private/Match/BSMatchLoot.cpp

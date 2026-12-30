@@ -1,0 +1,8 @@
+{
+	"_doc": "Phrases des événements au « tu », comme partout ailleurs. Les règles restent celles d'assets/data/events.json.",
+	"events": {
+		"autel_pacte": {"sub": "Sacrifie des PV max contre un objet épique"},
+		"convoi_ecrase": {"sub": "Pille-le vite, ou escorte-le pour mieux"},
+		"faille_instable": {"sub": "Ouvre-la : des coffres à rafler en 25 s, et ce qui en sort"}
+	}
+}

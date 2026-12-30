@@ -2,6 +2,8 @@
 
 Slate (Unreal) lit l'instance par défaut d'une police variable : Cormorant y est en Light 300 et Source Sans 3 en
 ExtraLight 200, trop maigres pour le HUD. Ce script produit des .ttf statiques dans unreal/BestSlayer/Fonts/.
+Slate n'active pas non plus les options d'une police : les chiffres de Cormorant, elzéviriens par défaut (le 7 de
+« Niveau 7 » descend sous la ligne), sont remplacés ici par ses chiffres alignés (option lnum).
 Usage : python3 unreal/tools/make_hud_fonts.py   (pip install fonttools)
 """
 from pathlib import Path
@@ -20,10 +22,32 @@ JOBS = [
     ("SourceSans3-Variable.ttf", 700, "SourceSans3-Bold.ttf"),     # chiffres (number)
 ]
 
+
+def line_up_digits(font):
+    """Les chiffres deviennent ceux de l'option lnum : à hauteur de capitale, posés sur la ligne."""
+    gsub = font["GSUB"].table
+    swap = {}
+    for record in gsub.FeatureList.FeatureRecord:
+        if record.FeatureTag != "lnum":
+            continue
+        for index in record.Feature.LookupListIndex:
+            for sub in gsub.LookupList.Lookup[index].SubTable:
+                swap.update(getattr(sub, "ExtSubTable", sub).mapping)
+    for table in font["cmap"].tables:
+        for code, glyph in list(table.cmap.items()):
+            if 0x30 <= code <= 0x39 and glyph in swap:
+                table.cmap[code] = swap[glyph]
+    ink = font["glyf"][font.getBestCmap()[ord("7")]]
+    ink.recalcBounds(font["glyf"])
+    assert ink.yMin >= -20, "le 7 descend encore sous la ligne"
+
+
 OUT.mkdir(parents=True, exist_ok=True)
 for src, weight, name in JOBS:
     font = TTFont(SRC / src)
     static = instancer.instantiateVariableFont(font, {"wght": weight}, updateFontNames=False)
+    if src.startswith("Cormorant"):
+        line_up_digits(static)
     static.save(OUT / name)
     print(f"{name} : {src} à {weight}")
 for lic in ("Cormorant-OFL.txt", "SourceSans3-OFL.txt"):

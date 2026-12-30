@@ -108,6 +108,10 @@ protected:
 	TObjectPtr<UDirectionalLightComponent> Sun;
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Radôme")
 	TObjectPtr<UDirectionalLightComponent> Rim;
+
+	/** Appoint froid à l'opposé du soleil : les ombres du crépuscule sont bleues, jamais noires. */
+	UPROPERTY(VisibleAnywhere, Category = "Radôme")
+	TObjectPtr<UDirectionalLightComponent> ColdFill;
 	/** Ciel de secours, visible seulement si la matière du ciel peint manque. */
 	UPROPERTY(VisibleAnywhere, Category = "Best Slayer|Radôme")
 	TObjectPtr<USkyAtmosphereComponent> SkyAtmosphere;

@@ -2,6 +2,8 @@
 # Contrôle au cloud de TOUT le code moteur (Source/BestSlayer) sans Unreal : syntaxe, types, includes manquants, masquages
 # (C4456 à C4459 de MSVC), règles d'UHT, noms en double entre .cpp (compilation unity).
 # Ce n'est PAS une compilation : les signatures d'Unreal viennent d'en-têtes factices (engine-shim/README.md).
+# Pendant le travail : BS_SINCE=<commit> bash …/check-engine.sh ne contrôle que les .cpp touchés depuis ce commit, directement ou
+# par un en-tête (sans la passe unity ; le contrôle complet reste obligatoire avant de livrer).
 # Usage : bash unreal/tools/cloud-tests/check-engine.sh [dossier Source/BestSlayer d'un autre clone]
 #         bash unreal/tools/cloud-tests/check-engine.sh --selftest   (vérifie que le filet attrape les fautes connues)
 # Sortie : ERREUR = à corriger avant le PC ; ALERTE = à regarder. Code de retour 1 s'il reste une ERREUR.
@@ -44,8 +46,11 @@ check() {
 	return 0
 }
 export -f check
-find "$src" -name '*.cpp' -print0 | xargs -0 -P "$(nproc)" -I{} bash -c 'check "$1"' _ {}
+if [ -n "${BS_SINCE:-}" ]; then python3 -I -X utf8 "$here/changed_units.py" "$src" "$BS_SINCE" > "$out/units.txt" || exit 2
+else find "$src" -name '*.cpp' > "$out/units.txt"; fi
+tr '\n' '\0' < "$out/units.txt" | xargs -0 -r -P "$(nproc)" -I{} bash -c 'check "$1"' _ {}
 check "$out/gen/uht_check.cpp"
+if [ -n "${BS_SINCE:-}" ]; then python3 -I -X utf8 "$here/check_engine_report.py" "$src" "$out"; exit; fi
 # Compilation unity : tous les .cpp dans une seule unité, tout nom en double entre fichiers sort (en ALERTE, voir README).
 find "$src" -name '*.cpp' | sort | sed 's/.*/#include "&"/' > "$out/unity.cpp"
 find "$src" -name '*.cpp' -printf '"-I%h"\n' | sort -u > "$out/dirs.rsp"

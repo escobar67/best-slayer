@@ -1,4 +1,5 @@
 #include "UI/Hud/BSRunOfferBoard.h"
+#include "Core/BSLangue.h"
 
 #include "UI/Menus/BSMenuDraw.h"
 #include "UI/Menus/BSMenuPause.h"
@@ -41,32 +42,36 @@ namespace BSRunOfferBoardDetail
 	{
 		switch (T)
 		{
-		case EBSCardTag::Fire: return FString(TEXT("FEU"));
-		case EBSCardTag::Lightning: return FString(TEXT("FOUDRE"));
-		case EBSCardTag::Rift: return FString(TEXT("FAILLE"));
+		case EBSCardTag::Fire: return BS_TR("FEU");
+		case EBSCardTag::Lightning: return BS_TR("FOUDRE");
+		case EBSCardTag::Rift: return BS_TR("FAILLE");
 		case EBSCardTag::Skill:
-		case EBSCardTag::KitSkill: return FString(TEXT("COMPÉTENCE"));
-		case EBSCardTag::Defense: return FString(TEXT("DÉFENSE"));
-		case EBSCardTag::Crit: return FString(TEXT("CRITIQUE"));
-		case EBSCardTag::Mobility: return FString(TEXT("MOBILITÉ"));
+		case EBSCardTag::KitSkill: return BS_TR("COMPÉTENCE");
+		case EBSCardTag::Defense: return BS_TR("DÉFENSE");
+		case EBSCardTag::Crit: return BS_TR("CRITIQUE");
+		case EBSCardTag::Mobility: return BS_TR("MOBILITÉ");
 		case EBSCardTag::Attack:
-		case EBSCardTag::KitAttack: return FString(TEXT("ATTAQUE"));
-		case EBSCardTag::Loot: return FString(TEXT("BUTIN"));
-		case EBSCardTag::KitUltimate: return FString(TEXT("ULTIME"));
-		default: return FString(TEXT("PASSIF"));
+		case EBSCardTag::KitAttack: return BS_TR("ATTAQUE");
+		case EBSCardTag::Loot: return BS_TR("BUTIN");
+		case EBSCardTag::KitUltimate: return BS_TR("ULTIME");
+		default: return BS_TR("PASSIF");
 		}
 	}
 
-	/** Fenêtre peinte en haut de la carte : l'emblème, et ses bords étirés pour couvrir toute la largeur. */
-	void Art(IBSMenuCanvas& C, const FBSMenuRect& R, const FString& Path, const FBSMenuColor& Rarity, float Shine)
+	/** Fenêtre peinte en haut de la carte : l'emblème sur son fond ; sans fond, ses bords étirés couvrent la largeur. */
+	void Art(IBSMenuCanvas& C, const FBSMenuRect& R, const FString& Path, const FString& Ground, const FBSMenuColor& Rarity, float Shine)
 	{
 		C.Box(R, Mix(Ink, Rarity, 0.10f));
+		if (!Ground.IsEmpty()) { C.Image(Ground, R, {0.f, 0.f, 1.f, 1.f}, Mix(OfferWhite, Rarity, 0.55f)); }
 		if (C.ImageSize(Path).X > 0.f)
 		{
 			const FBSMenuRect Mid{R.X + (R.W - R.H) * 0.5f, R.Y, R.H, R.H};
-			constexpr float Edge = 0.012f;
-			C.Image(Path, {R.X, R.Y, Mid.X - R.X + 0.5f, R.H}, {0.004f, 0.f, Edge, 1.f}, OfferWhite);
-			C.Image(Path, {Mid.Right() - 0.5f, R.Y, R.Right() - Mid.Right() + 0.5f, R.H}, {1.f - Edge - 0.004f, 0.f, Edge, 1.f}, OfferWhite);
+			if (Ground.IsEmpty())
+			{
+				constexpr float Edge = 0.012f;
+				C.Image(Path, {R.X, R.Y, Mid.X - R.X + 0.5f, R.H}, {0.004f, 0.f, Edge, 1.f}, OfferWhite);
+				C.Image(Path, {Mid.Right() - 0.5f, R.Y, R.Right() - Mid.Right() + 0.5f, R.H}, {1.f - Edge - 0.004f, 0.f, Edge, 1.f}, OfferWhite);
+			}
 			C.Image(Path, Mid, {0.f, 0.f, 1.f, 1.f}, OfferWhite);
 		}
 		C.Gradient({R.X, R.Y, R.W * 0.4f, R.H}, true, {{0.f, Ink.WithA(0.75f)}, {1.f, Ink.WithA(0.f)}});
@@ -133,7 +138,7 @@ namespace BSRunOfferBoardDetail
 		const FBSMenuTextStyle Name = BSMenuDraw::Body(18.f, BSMenuTint::Soft);
 		const FBSMenuTextStyle Old = BSMenuDraw::Body(bAiry ? 20.f : 18.f, BSMenuTint::Dim);
 		const FBSMenuTextStyle New = BSMenuDraw::Number(bAiry ? 34.f : 27.f, Tone);
-		const FString After = P.bSame ? P.After + FString(TEXT("  (plafond)")) : P.After;
+		const FString After = P.bSame ? BS_SAY("%s  (plafond)", P.After) : P.After;
 		const FString Before = P.bSame ? FString() : P.Before + FString(TEXT("  →  "));
 		const float Wa = C.TextWidth(After, New);
 		const float Wb = Before.IsEmpty() ? 0.f : C.TextWidth(Before, Old);
@@ -211,6 +216,45 @@ namespace BSRunOfferBoardDetail
 		return bOutDropped ? Out : Effects;
 	}
 
+	/** Rareté : couleur, mot et nombre de crans, pour ne jamais dépendre de la couleur seule. */
+	void RarityLine(IBSMenuCanvas& C, float Cx, float Top, EBSRarity R)
+	{
+		const FString Id = BSRunOfferBoard::RarityId(R);
+		const FBSMenuColor Tone = BSMenuRarity::Color(Id);
+		C.Text(Cx, Top + 22.f, BSMenuFormat::Upper(BSMenuRarity::Name(Id)), BSMenuDraw::Label(18.f, Tone).Aligned(EBSMenuAlign::Center));
+		const int32 Rank = BSOfferMath::RarityRank(R) + 1;
+		for (int32 I = 0; I < 6; ++I) { C.Box({Cx - 57.f + 20.f * static_cast<float>(I), Top + 32.f, 14.f, 3.f}, I < Rank ? Tone : OfferWhite.WithA(0.13f)); }
+	}
+
+	/** Bords d'une carte : métal, filet de rareté, visée, verrou, éclair du choix. */
+	void Rim(IBSMenuCanvas& C, const FBSRunOfferView& V, const FBSMenuRect& Shell, EBSRarity R, float Aim, bool bChosen)
+	{
+		const bool bOut = V.Exit >= 0.f;
+		const bool bUnique = R == EBSRarity::Unique;
+		const FBSMenuColor Rarity = BSMenuRarity::Color(BSRunOfferBoard::RarityId(R));
+		// Cadre : métal de la famille, qui s'éclaire sur la carte visée ; Unique : la lumière en fait le tour
+		C.Frame(Shell, 2.f, Mix(FrameOf(R), OfferWhite, 0.35f * Aim).WithA(0.72f + 0.28f * Aim));
+		if (!bUnique) { C.Box({Shell.X, Shell.Y, Shell.W, 4.f}, Rarity.WithA(0.9f)); }
+		if (Aim > 0.01f && !bUnique) { C.Box({Shell.X, Shell.Bottom() - 4.f, Shell.W, 4.f}, Rarity.WithA(Aim)); }
+		if (bUnique) { RunningLight(C, Shell.Grow(-1.5f), V.bReduceMotion ? 0.12f : V.Clock, 1.f); }
+		// Carte visée : le même filet ivoire pour toutes les raretés, et les autres cartes en retrait
+		if (Aim > 0.01f) { C.Frame(Shell.Grow(6.f), 2.f, BSMenuTint::Ink.WithA(Aim)); }
+		else if (!bOut && V.bUnlocked) { C.Box(Shell, FBSMenuColor{0.f, 0.f, 0.f, 0.12f}); }
+		if (!bOut && !V.bUnlocked) { C.Box(Shell, FBSMenuColor{0.f, 0.f, 0.f, 0.42f}); }
+		if (bChosen) { C.Box(Shell, OfferWhite.WithA((V.bPhotosensitive ? 0.12f : 0.5f) * FMath::Max(1.f - V.Exit * 2.f, 0.f))); }
+	}
+
+	/** Dos d'une carte : une dalle de la forge, marquée du poinçon du Banc. La rareté la chauffe par en dessous. */
+	void Back(IBSMenuCanvas& C, const FBSMenuRect& R, int32 Index, const FBSMenuColor& Rarity, float Aim)
+	{
+		const FBSMenuRect Slab = R.Grow(-2.f);
+		BSMenuDraw::Stone(C, Slab, 21 + Index * 5, FBSMenuColor{0.95f, 0.95f, 0.95f, 1.f}, Rarity.WithA(0.45f + 0.4f * Aim));
+		C.Gradient(Slab, false, {{0.f, Ink.WithA(0.5f)}, {0.4f, Ink.WithA(0.12f)}, {0.62f, Rarity.WithA(0.04f)}, {1.f, Rarity.WithA(0.2f + 0.14f * Aim)}});
+		// La pierre s'assombrit sous les mots : ils se lisent même posés sur une fissure
+		C.Gradient({Slab.X, R.Y + ArtH - 10.f, Slab.W, 124.f}, false, {{0.f, Ink.WithA(0.f)}, {0.22f, Ink.WithA(0.74f)}, {0.78f, Ink.WithA(0.74f)}, {1.f, Ink.WithA(0.f)}});
+		BSMenuDraw::Punch(C, {R.X + R.W * 0.5f, R.Y + ArtH * 0.54f}, 132.f, 0.f);
+	}
+
 	/** Dessine une carte ; renvoie vrai si tout n'a pas tenu dessus. */
 	bool Card(IBSMenuCanvas& C, const FBSRunOfferView& V, int32 Index)
 	{
@@ -248,23 +292,28 @@ namespace BSRunOfferBoardDetail
 		const FBSMenuRect Shell = R.Grow(Grow);
 		const FBSMenuColor Rarity = BSMenuRarity::Color(BSRunOfferBoard::RarityId(Item.Rarity));
 		const FBSMenuColor Metal = FrameOf(Item.Rarity);
-		const bool bUnique = Item.Rarity == EBSRarity::Unique;
 		C.Glow(Shell, 30.f, FBSMenuColor{0.f, 0.f, 0.f, 0.55f});
 		if (bChosen && !V.bPhotosensitive) { C.Glow(Shell, 46.f, Rarity.WithA(0.7f * (1.f - V.Exit))); }
 		C.Box(Shell, Ink.WithA(0.96f));
-		Art(C, {Shell.X + 2.f, Shell.Y + 2.f, Shell.W - 4.f, ArtH + Grow}, More.Emblem, Rarity, 0.4f + 0.6f * Aim);
-		C.Gradient({Shell.X, Shell.Y + ArtH, Shell.W, Shell.H - ArtH}, false, {{0.f, OfferWhite.WithA(0.f)}, {0.25f, OfferWhite.WithA(0.03f)}, {1.f, FBSMenuColor{0.f, 0.f, 0.f, 0.3f}}});
-
-		// Rareté : couleur, mot et nombre de crans, pour ne jamais dépendre de la couleur seule
-		const float Cx = R.X + R.W * 0.5f;
-		const FString RarityWord = BSMenuFormat::Upper(BSMenuRarity::Name(BSRunOfferBoard::RarityId(Item.Rarity)));
-		C.Text(Cx, R.Y + ArtH + 22.f, RarityWord, BSMenuDraw::Label(18.f, Rarity).Aligned(EBSMenuAlign::Center));
-		const int32 Rank = BSOfferMath::RarityRank(Item.Rarity) + 1;
-		for (int32 I = 0; I < 6; ++I)
+		// Prise, la carte se retourne : la sortie la montre
+		const bool bDown = More.bFaceDown && !V.bBoss && !bChosen;
+		if (bDown) { Back(C, Shell, Index, Rarity, Aim); }
+		else
 		{
-			C.Box({Cx - 57.f + 20.f * static_cast<float>(I), R.Y + ArtH + 32.f, 14.f, 3.f}, I < Rank ? Rarity : OfferWhite.WithA(0.13f));
+			Art(C, {Shell.X + 2.f, Shell.Y + 2.f, Shell.W - 4.f, ArtH + Grow}, More.Emblem, More.Ground, Rarity, 0.4f + 0.6f * Aim);
+			C.Gradient({Shell.X, Shell.Y + ArtH, Shell.W, Shell.H - ArtH}, false, {{0.f, OfferWhite.WithA(0.f)}, {0.25f, OfferWhite.WithA(0.03f)}, {1.f, FBSMenuColor{0.f, 0.f, 0.f, 0.3f}}});
 		}
 
+		const float Cx = R.X + R.W * 0.5f;
+		RarityLine(C, Cx, R.Y + ArtH, Item.Rarity);
+
+		if (bDown)
+		{
+			C.Paragraph(Cx, R.Y + ArtH + 84.f, R.W - 90.f, BS_TR("Tu la verras en la prenant."), BSMenuDraw::Body(22.f, BSMenuTint::Soft).Aligned(EBSMenuAlign::Center), 28.f, 3);
+			if (!V.bPad) { BSMenuDraw::Key(C, R.X + 16.f, R.Y + 38.f, FString::FromInt(Index + 1)); }
+			Rim(C, V, Shell, Item.Rarity, Aim, bChosen);
+			return false;
+		}
 		FBSMenuTextStyle Name = BSMenuDraw::Title(32.f, BSMenuTint::Ink).Aligned(EBSMenuAlign::Center);
 		TArray<FString> NameLines = C.Wrap(Item.Name, Name, R.W - 32.f);
 		if (NameLines.Num() > 1)
@@ -278,15 +327,17 @@ namespace BSRunOfferBoardDetail
 			C.Text(Cx, Y, I == 1 && NameLines.Num() > 2 ? NameLines[I] + FString(TEXT(" …")) : NameLines[I], Name);
 			Y += 30.f;
 		}
-		FString Tags;
+		// Une carte croisée dit d'abord ce qu'elle marie
+		FString Tags = BSMenuFormat::Upper(More.Families);
 		for (const EBSCardTag T : BSOfferMath::TagsFor(Item))
 		{
+			if (!More.Families.IsEmpty()) { break; }
 			const FString Next = Tags.IsEmpty() ? TagOf(T) : Tags + FString(TEXT("  ·  ")) + TagOf(T);
 			if (C.TextWidth(Next, BSMenuDraw::Label(18.f)) <= R.W - 36.f) { Tags = Next; }
 		}
 		if (!Tags.IsEmpty())
 		{
-			C.Text(Cx, Y, Tags, BSMenuDraw::Label(18.f, BSMenuTint::Steel).Aligned(EBSMenuAlign::Center));
+			C.Text(Cx, Y, Tags, BSMenuDraw::Label(18.f, More.Families.IsEmpty() ? BSMenuTint::Steel : BSMenuTint::Gold).Aligned(EBSMenuAlign::Center));
 			Y += 12.f;
 		}
 		else { Y -= 16.f; }
@@ -299,10 +350,13 @@ namespace BSRunOfferBoardDetail
 		const float W = R.W - 40.f;
 		float Floor = R.Bottom() - 26.f;
 		// Exemplaires déjà pris : dans le coin de l'image, hors du texte à lire
-		const FString Owned = Item.Owned <= 0 ? FString(TEXT("Nouveau"))
-			: FString(TEXT("×")) + FString::FromInt(Item.Owned) + FString(TEXT("  →  ×")) + FString::FromInt(Item.Owned + 1);
-		C.Gradient({R.Right() - 130.f, R.Y + 14.f, 128.f, 32.f}, true, {{0.f, Ink.WithA(0.f)}, {0.3f, Ink.WithA(0.72f)}, {1.f, Ink.WithA(0.82f)}});
-		C.Text(R.Right() - 16.f, R.Y + 36.f, Owned, BSMenuDraw::Strong(18.f, Item.Owned <= 0 ? BSMenuTint::Steel : BSMenuTint::Ink).Aligned(EBSMenuAlign::Right));
+		if (Item.Owned > 0)
+		{
+			const FString Owned = FString(TEXT("×")) + FString::FromInt(Item.Owned) + FString(TEXT("  →  ×")) + FString::FromInt(Item.Owned + 1);
+			C.Gradient({R.Right() - 130.f, R.Y + 14.f, 128.f, 32.f}, true, {{0.f, Ink.WithA(0.f)}, {0.3f, Ink.WithA(0.72f)}, {1.f, Ink.WithA(0.82f)}});
+			C.Text(R.Right() - 16.f, R.Y + 36.f, Owned, BSMenuDraw::Strong(18.f, BSMenuTint::Ink).Aligned(EBSMenuAlign::Right));
+		}
+		else if (More.bNew) { BSMenuDraw::NewTag(C, R.Right() - 12.f, R.Y + 38.f); }
 		if (!More.Progress.IsEmpty())
 		{
 			const FBSMenuRect Line{R.X + 12.f, Floor - 23.f, R.W - 24.f, 32.f};
@@ -349,7 +403,7 @@ namespace BSRunOfferBoardDetail
 			float Py = Y + 16.f;
 			C.Gradient({R.X + 2.f, Py - 8.f, R.W - 4.f, Tall + 14.f}, false, {{0.f, OfferWhite.WithA(0.045f)}, {1.f, OfferWhite.WithA(0.015f)}});
 			for (int32 I = 0; I < Kept; ++I) { Py += PreviewLine(C, X, Py, W, More.Previews[I], bAiry, true); }
-			if (bReduced) { C.Text(Cx, Py + 18.f, FString(TEXT("Rendements décroissants")), BSMenuDraw::Body(18.f, BSMenuTint::Dim).Aligned(EBSMenuAlign::Center)); }
+			if (bReduced) { C.Text(Cx, Py + 18.f, BS_TR("Rendements décroissants"), BSMenuDraw::Body(18.f, BSMenuTint::Dim).Aligned(EBSMenuAlign::Center)); }
 			Y += Tall + 20.f;
 		}
 		bool bCut = false;
@@ -362,7 +416,7 @@ namespace BSRunOfferBoardDetail
 			if (Used + Need > Floor - 4.f)
 			{
 				bCut = true;
-				C.Text(Cx, Used, FString(TEXT("+ ")) + FString::FromInt(Effects.Num() - E) + FString(Effects.Num() - E > 1 ? TEXT(" effets, voir dessous") : TEXT(" effet, voir dessous")), BSMenuDraw::Body(18.f, BSMenuTint::Steel).Aligned(EBSMenuAlign::Center));
+				C.Text(Cx, Used, BS_COUNT(Effects.Num() - E, "+ %d effet, voir dessous", "+ %d effets, voir dessous"), BSMenuDraw::Body(18.f, BSMenuTint::Steel).Aligned(EBSMenuAlign::Center));
 				break;
 			}
 			for (const FString& Line : Lines)
@@ -379,16 +433,7 @@ namespace BSRunOfferBoardDetail
 			const FString Digit = FString::FromInt(Index + 1);
 			BSMenuDraw::Key(C, R.X + 16.f, R.Y + 38.f, Digit);
 		}
-		// Cadre : métal de la famille, qui s'éclaire sur la carte visée ; Unique : la lumière en fait le tour
-		C.Frame(Shell, 2.f, Mix(Metal, OfferWhite, 0.35f * Aim).WithA(0.72f + 0.28f * Aim));
-		if (!bUnique) { C.Box({Shell.X, Shell.Y, Shell.W, 4.f}, Rarity.WithA(0.9f)); }
-		if (Aim > 0.01f && !bUnique) { C.Box({Shell.X, Shell.Bottom() - 4.f, Shell.W, 4.f}, Rarity.WithA(Aim)); }
-		if (bUnique) { RunningLight(C, Shell.Grow(-1.5f), V.bReduceMotion ? 0.12f : V.Clock, 1.f); }
-		// Carte visée : le même filet ivoire pour toutes les raretés, et les autres cartes en retrait
-		if (Aim > 0.01f) { C.Frame(Shell.Grow(6.f), 2.f, BSMenuTint::Ink.WithA(Aim)); }
-		else if (!bOut && V.bUnlocked) { C.Box(Shell, FBSMenuColor{0.f, 0.f, 0.f, 0.12f}); }
-		if (!bOut && !V.bUnlocked) { C.Box(Shell, FBSMenuColor{0.f, 0.f, 0.f, 0.42f}); }
-		if (bChosen) { C.Box(Shell, OfferWhite.WithA((V.bPhotosensitive ? 0.12f : 0.5f) * FMath::Max(1.f - V.Exit * 2.f, 0.f))); }
+		Rim(C, V, Shell, Item.Rarity, Aim, bChosen);
 		return bCut;
 	}
 
@@ -406,7 +451,7 @@ namespace BSRunOfferBoardDetail
 		if (V.Rerolls > 0) { C.Frame(R, 1.f, Tone.WithA(bCan ? 0.75f : 0.35f)); }
 		// Plus de relance : plus de touche non plus
 		const FString Key = V.Rerolls <= 0 ? FString() : (V.bPad ? FString(TEXT("Y")) : FString(TEXT("R")));
-		const FString Words = V.Rerolls <= 0 ? FString(TEXT("Plus de relance")) : FString(TEXT("Changer les cartes"));
+		const FString Words = V.Rerolls <= 0 ? BS_TR("Plus de relance") : BS_TR("Changer les cartes");
 		const FBSMenuTextStyle S = BSMenuDraw::Strong(20.f, (bCan ? BSMenuTint::Ink : BSMenuTint::Soft));
 		const float Kw = Key.IsEmpty() ? -12.f : BSMenuDraw::KeyWidth(C, Key);
 		constexpr float Pip = 16.f;
@@ -452,25 +497,78 @@ FBSMenuRect BSRunOfferBoard::RerollRect(float Width)
 	return FBSMenuRect{(Width - 340.f) * 0.5f, CardTop + CardH + 34.f, 340.f, 46.f};
 }
 
+namespace BSRunOfferBoardDetail
+{
+	/** Moment de la sortie où les autres cartes sont parties et où la carte prise est encore pleine. */
+	constexpr float HoldShare = 0.55f;
+	/** Fin de la sortie, une fois la carte lue (s). */
+	constexpr float LeaveS = BSRunOfferBoard::ExitS * (1.f - HoldShare);
+}
+
+float BSRunOfferBoard::ExitShare(float Age, bool bReveal)
+{
+	using namespace BSRunOfferBoardDetail;
+	if (!bReveal) { return FMath::Clamp(Age / ExitS, 0.f, 1.f); }
+	const float Late = Age - (RevealS - LeaveS);
+	return Late <= 0.f ? FMath::Clamp(Age / ExitS, 0.f, HoldShare) : FMath::Min(HoldShare + Late / ExitS, 1.f);
+}
+
+float BSRunOfferBoard::SkipReveal(float Age, bool bReveal)
+{
+	return bReveal && Age >= RevealSkipAfterS ? FMath::Max(Age, RevealS - BSRunOfferBoardDetail::LeaveS) : Age;
+}
+
+bool BSRunOfferBoard::IsReveal(const TArray<FBSRunOfferExtra>& Extras, int32 Chosen, bool bBoss)
+{
+	return !bBoss && Extras.IsValidIndex(Chosen) && Extras[Chosen].bFaceDown;
+}
+
+void BSRunOfferBoard::PaintBlank(IBSMenuCanvas& C, const FBSMenuRect& R, float ArtTall, EBSRarity Rarity, const FString& Emblem, float Aim, float Clock)
+{
+	using namespace BSRunOfferBoardDetail;
+	const FBSMenuColor Tone = BSMenuRarity::Color(RarityId(Rarity));
+	C.Glow(R, 30.f, FBSMenuColor{0.f, 0.f, 0.f, 0.6f});
+	C.Box(R, Ink.WithA(0.96f));
+	Art(C, {R.X + 2.f, R.Y + 2.f, R.W - 4.f, ArtTall}, Emblem, FString(), Tone, 0.4f + 0.6f * Aim);
+	C.Gradient({R.X, R.Y + ArtTall, R.W, R.H - ArtTall}, false, {{0.f, OfferWhite.WithA(0.f)}, {0.25f, OfferWhite.WithA(0.03f)}, {1.f, FBSMenuColor{0.f, 0.f, 0.f, 0.3f}}});
+	RarityLine(C, R.X + R.W * 0.5f, R.Y + ArtTall, Rarity);
+	const FBSRunOfferView Plain = [Clock]() { FBSRunOfferView V; V.Clock = Clock; return V; }();
+	Rim(C, Plain, R, Rarity, Aim, false);
+}
+
+bool BSRunOfferBoard::PaintCards(IBSMenuCanvas& C, const FBSRunOfferView& V)
+{
+	using namespace BSRunOfferBoardDetail;
+	const int32 Front = V.Exit >= 0.f ? V.Chosen : V.Selected;
+	for (int32 I = 0; I < V.Cards.Num(); ++I)
+	{
+		// La carte visée se dessine en dernier : sa lueur passe sur les voisines
+		if (I != Front) { (void)Card(C, V, I); }
+	}
+	return V.Cards.IsValidIndex(Front) && Card(C, V, Front);
+}
+
 void BSRunOfferBoard::Paint(IBSMenuCanvas& C, const FBSRunOfferView& V)
 {
 	using namespace BSRunOfferBoardDetail;
 	const float Wide = C.Width();
 	const float Mid = Wide * 0.5f;
 	const bool bOut = V.Exit >= 0.f;
-	const float Veil = V.Scrim * (bOut && V.Waiting == 0 ? 1.f - V.Exit : 1.f);
+	// Carte révélée : le voile et le titre tiennent pendant qu'on la lit, puis partent avec elle
+	const float Stay = !bOut ? 1.f : (V.bReveal ? FMath::Min((1.f - V.Exit) / (1.f - HoldShare), 1.f) : 1.f - V.Exit);
+	const float Veil = V.Scrim * (bOut && V.Waiting == 0 ? Stay : 1.f);
 	// Le jeu reste visible derrière : voile sombre et bords plus denses, jamais d'image plein écran
 	C.Box({0.f, 0.f, Wide, IBSMenuCanvas::Height}, Ink.WithA(0.6f * Veil));
 	C.Gradient({0.f, 0.f, Wide, IBSMenuCanvas::Height}, false, {{0.f, Ink.WithA(0.6f * Veil)}, {0.35f, Ink.WithA(0.f)}, {0.65f, Ink.WithA(0.f)}, {1.f, Ink.WithA(0.65f * Veil)}});
 
-	FString Title = V.bBoss ? FString(TEXT("RÉCOMPENSE DU BOSS !")) : FString(TEXT("NIVEAU ")) + FString::FromInt(V.Level) + FString(TEXT(" !"));
+	FString Title = V.bBoss ? BS_TR("Récompense du boss !") : BS_SAY("Niveau %d !", V.Level);
 	if (V.BatchTotal > 1)
 	{
 		Title = Title + FString(TEXT("  (")) + FString::FromInt(V.BatchIndex) + FString(TEXT("/")) + FString::FromInt(V.BatchTotal) + FString(TEXT(")"));
 	}
 	const float TitleIn = BSMenuDraw::Ease(V.SinceOpen, 0.f, 0.3f);
 	{
-		const FBSMenuLayer L(C, (bOut ? 1.f - V.Exit : TitleIn) * V.Scrim, 0.f, V.bReduceMotion ? 0.f : (1.f - TitleIn) * 12.f);
+		const FBSMenuLayer L(C, (bOut ? Stay : TitleIn) * V.Scrim, 0.f, V.bReduceMotion ? 0.f : (1.f - TitleIn) * 12.f);
 		const FBSMenuColor Tone = V.bBoss ? BSMenuTint::GoldLight : BSMenuTint::Ink;
 		const FBSMenuTextStyle S = BSMenuDraw::Title(66.f, Tone).Aligned(EBSMenuAlign::Center);
 		C.Text(Mid, CardTop - 78.f, Title, S);
@@ -480,13 +578,7 @@ void BSRunOfferBoard::Paint(IBSMenuCanvas& C, const FBSRunOfferView& V)
 	}
 	if (V.Cards.Num() == 0) { return; }
 
-	bool bCut = false;
-	for (int32 I = 0; I < V.Cards.Num(); ++I)
-	{
-		// La carte visée se dessine en dernier : sa lueur passe sur les voisines
-		if (I != (bOut ? V.Chosen : V.Selected)) { (void)Card(C, V, I); }
-	}
-	if (const int32 Front = bOut ? V.Chosen : V.Selected; V.Cards.IsValidIndex(Front)) { bCut = Card(C, V, Front); }
+	const bool bCut = PaintCards(C, V);
 	if (bOut) { return; }
 
 	const FBSMenuLayer Under(C, V.Scrim * BSMenuDraw::Ease(V.SinceCards, 0.f, AppearS));
@@ -498,8 +590,8 @@ void BSRunOfferBoard::Paint(IBSMenuCanvas& C, const FBSRunOfferView& V)
 	}
 	Reroll(C, V);
 	const bool bWarn = !V.bUnlocked && V.bPressedLocked;
-	FString Hint = V.Cards.Num() >= 3 ? FString(TEXT("Clic ou touches 1 / 2 / 3 pour choisir")) : (V.Cards.Num() == 2 ? FString(TEXT("Clic ou touches 1 / 2 pour choisir")) : FString(TEXT("Clic ou touche 1 pour choisir")));
-	if (bWarn) { Hint = TEXT("Arrête de cliquer pour choisir…"); }
+	FString Hint = V.Cards.Num() >= 3 ? BS_TR("Clic ou touches 1 / 2 / 3 pour choisir") : (V.Cards.Num() == 2 ? BS_TR("Clic ou touches 1 / 2 pour choisir") : BS_TR("Clic ou touche 1 pour choisir"));
+	if (bWarn) { Hint = BS_TR("Arrête de cliquer pour choisir…"); }
 	float Y = RerollRect(Wide).Bottom() + 34.f;
 	// Pendant le verrou, la jauge parle seule : une consigne qu'on ne peut pas suivre tromperait
 	if (V.bPad && !bWarn)
@@ -507,8 +599,8 @@ void BSRunOfferBoard::Paint(IBSMenuCanvas& C, const FBSRunOfferView& V)
 		if (V.bUnlocked)
 		{
 			const FBSMenuTextStyle S = BSMenuDraw::Strong(19.f, BSMenuTint::Soft);
-			const FString Move = TEXT("Gauche / droite, puis");
-			const FString Take = TEXT("pour choisir");
+			const FString Move = BS_TR("Gauche / droite, puis");
+			const FString Take = BS_TR("pour choisir");
 			const float KeyW = BSMenuDraw::KeyWidth(C, TEXT("A"));
 			float X = Mid - (C.TextWidth(Move, S) + KeyW + C.TextWidth(Take, S) + 20.f) * 0.5f;
 			C.Text(X, Y, Move, S);
@@ -521,7 +613,7 @@ void BSRunOfferBoard::Paint(IBSMenuCanvas& C, const FBSRunOfferView& V)
 	if (V.Waiting > 0)
 	{
 		Y += 28.f;
-		C.Text(Mid, Y, FString(TEXT("Offres en attente : ")) + FString::FromInt(V.Waiting), BSMenuDraw::Body(18.f, BSMenuTint::GoldLight).Aligned(EBSMenuAlign::Center));
+		C.Text(Mid, Y, BS_SAY("Offres en attente : %d", V.Waiting), BSMenuDraw::Body(18.f, BSMenuTint::GoldLight).Aligned(EBSMenuAlign::Center));
 	}
 	if (bCut && V.Cards.IsValidIndex(V.Selected))
 	{

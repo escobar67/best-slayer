@@ -29,10 +29,11 @@ Write-Host "== Compilation de BestSlayerEditor =="
 & $Build BestSlayerEditor Win64 Development "-Project=$Project" -WaitMutex
 if ($LASTEXITCODE -ne 0) { throw "Compilation en échec (code $LASTEXITCODE)" }
 
+# -BSSansReglages : ces tests comparent le jeu à Godot, sans Data/reglages (voir son README)
 Write-Host "== Tests BestSlayer.* =="
 $Log = Join-Path $PSScriptRoot "..\BestSlayer\Saved\tests-derniere-execution.log"
 $Report = Join-Path $PSScriptRoot "..\BestSlayer\Saved\RapportTests"
-& $Editor $Project "-ExecCmds=Automation RunTests BestSlayer.; Quit" -unattended -nullrhi -stdout -FullStdOutLogOutput "-abslog=$Log" "-ReportExportPath=$Report"
+& $Editor $Project "-ExecCmds=Automation RunTests BestSlayer.; Quit" -BSSansReglages -unattended -nullrhi -stdout -FullStdOutLogOutput "-abslog=$Log" "-ReportExportPath=$Report"
 $code = $LASTEXITCODE
 Select-String -Path $Log -Pattern "Test Completed|TEST COMPLETE|Error:" | ForEach-Object { $_.Line }
 if ($code -ne 0) { throw "Tests en échec (code $code), journal : $Log" }

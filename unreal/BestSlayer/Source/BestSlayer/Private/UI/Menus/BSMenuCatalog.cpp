@@ -1,4 +1,7 @@
 #include "UI/Menus/BSMenuCatalog.h"
+#include "Core/BSLangue.h"
+
+#include "UI/BSCardArt.h"
 
 namespace BSMenuCatalogDetail
 {
@@ -85,7 +88,8 @@ namespace BSMenuCatalogDetail
 		return List.Num() == 0 || List.Contains(Id);
 	}
 
-	const FString Soon = FString(TEXT("Bientôt disponible"));
+	/** Texte d'un JSON (écrit en français), dans la langue du joueur. */
+	FString Say(const FBSFlatJson& J, const FString& Key, const FString& Or = FString()) { return BSLangue::Tr(J.TextOr(Key, Or)); }
 
 	void BuildHeroes(const FBSMenuFiles& Files, const FBSMenuAvailability& Available, FBSMenuCatalog& Out, TArray<FString>& Errors)
 	{
@@ -109,8 +113,8 @@ namespace BSMenuCatalogDetail
 			const FBSFlatJson& J = Files.Heroes[I];
 			FBSMenuHero& H = Out.Heroes.AddDefaulted_GetRef();
 			H.Id = Ids[I];
-			H.Name = J.TextOr(TEXT("name"), Ids[I]);
-			H.Role = J.TextOr(TEXT("role"), FString());
+			H.Name = Say(J, TEXT("name"), Ids[I]);
+			H.Role = Say(J, TEXT("role"));
 			H.Style = Out.T(Path(TEXT("hero"), H.Id, TEXT("style")));
 			H.Difficulty = FMath::Clamp(J.IntOr(TEXT("selection.difficulty"), 1), 1, 3);
 			H.DifficultyText = Out.T(FString(TEXT("hero.difficulty.")) + FString::FromInt(H.Difficulty));
@@ -123,19 +127,20 @@ namespace BSMenuCatalogDetail
 			const TArray<FString> Pieces = {FString(TEXT("attack")), FString(TEXT("skill")), FString(TEXT("passive")), FString(TEXT("ultimate"))};
 			for (const FString& Piece : Pieces)
 			{
-				H.Kit.Add(FBSMenuKitPiece{Piece, Out.T(Path(TEXT("hero.kit"), Piece)), J.TextOr(Path(Piece, TEXT("name")), FString()),
-					Out.T(Path(TEXT("hero"), H.Id, Piece))});
+				H.Kit.Add(FBSMenuKitPiece{Piece, Out.T(Path(TEXT("hero.kit"), Piece)), Say(J, Path(Piece, TEXT("name"))),
+					Out.T(Path(TEXT("hero"), H.Id, Piece)), BSCardArt::File(Files.CardArt, H.Id + FString(TEXT("_")) + Piece)});
 			}
 			const int32 Combos = J.ArrayNum(TEXT("combo_help"));
 			for (int32 C = 0; C < Combos; ++C)
 			{
 				const FString Row = FBSFlatJson::Key(TEXT("combo_help"), C);
-				H.Combos.Add(FBSMenuCombo{J.TextOr(Path(Row, TEXT("name")), FString()), J.TextOr(Path(Row, TEXT("input")), FString()),
-					J.TextOr(Path(Row, TEXT("effect")), FString())});
+				H.Combos.Add(FBSMenuCombo{Say(J, Path(Row, TEXT("name"))), J.TextOr(Path(Row, TEXT("input")), FString()),
+					Say(J, Path(Row, TEXT("effect")))});
 			}
 			if (const FArt* A = FindArt(H.Id))
 			{
 				H.Art = A->Path;
+				H.Cut = FString(TEXT("../../unreal/BestSlayer/Data/heros/")) + H.Id + TEXT(".png");
 				H.ArtUv = ToUv(A->Body, *A);
 				for (const FBSMenuRect& Px : A->Hide) { H.HideUv.Add(ToUv(Px, *A)); }
 				H.FaceUv = ToUv(A->Face, *A);
@@ -143,7 +148,7 @@ namespace BSMenuCatalogDetail
 				H.Color = FBSMenuColor::Hex(A->Accent);
 			}
 			H.bLocked = !Allowed(Available.Heroes, H.Id);
-			H.LockText = H.bLocked ? Soon : FString();
+			H.LockText = H.bLocked ? BS_TR("Bientôt disponible") : FString();
 		}
 	}
 
@@ -183,7 +188,7 @@ namespace BSMenuCatalogDetail
 		}
 		Out.VersusMap.Id = TEXT("debordement");
 		Out.VersusMap.Label = Out.T(Files.Maps.TextOr(TEXT("maps.debordement.label_key"), TEXT("map.debordement")));
-		Out.VersusMap.Sub = TEXT("Deux moitiés, un mur bas, un Fanal par camp."); // la phrase de fr.po ne tient pas sur la ligne du salon
+		Out.VersusMap.Sub = BS_TR("Deux moitiés, un mur bas, un Fanal par camp."); // la phrase de fr.po ne tient pas sur la ligne du salon
 		// Même lieu à deux heures : l'heure entre dans le nom, partout où la carte se nomme
 		TArray<FString> Twins;
 		for (int32 I = 0; I < Out.Maps.Num(); ++I)
@@ -215,8 +220,9 @@ namespace BSMenuCatalogDetail
 			FLevel L;
 			L.Budget = Files.Waves.NumberOr(Path(Key, TEXT("budget_mult")), 1.f);
 			L.Choice.Id = Id;
-			L.Choice.Label = Files.Waves.TextOr(Path(Key, TEXT("label")), Id);
-			L.Choice.Sub = Files.Waves.TextOr(Path(Key, TEXT("sub")), FString());
+			L.Choice.Label = Say(Files.Waves, Path(Key, TEXT("label")), Id);
+			L.Choice.Sub = Say(Files.Waves, Path(Key, TEXT("sub")));
+			L.Choice.Lives = Files.Waves.IntOr(Path(Key, TEXT("respawns")), Files.Waves.IntOr(TEXT("solo_respawns"), 0));
 			Levels.Add(L);
 		}
 		Levels.Sort([](const FLevel& A, const FLevel& B) { return A.Budget < B.Budget; });
@@ -240,9 +246,9 @@ namespace BSMenuCatalogDetail
 		}
 		Out.Versus.Id = TEXT("debordement");
 		Out.Versus.Label = Out.T(TEXT("menu.debordement"));
-		Out.Versus.Sub = TEXT("2 contre 2. Un bot tient chaque place libre.");
-		Out.VersusLevel.Label = TEXT("La même pour tous");
-		Out.VersusLevel.Sub = TEXT("Les deux camps affrontent les mêmes vagues.");
+		Out.Versus.Sub = BS_TR("2 contre 2. Un bot tient chaque place libre.");
+		Out.VersusLevel.Label = BS_TR("La même pour tous");
+		Out.VersusLevel.Sub = BS_TR("Les deux camps affrontent les mêmes vagues.");
 		// Le mode PvP « debordement » a sa propre entrée : seuls les modes solo sont proposés ici (launch_model.gd > MODES)
 		const TArray<FString> SoloModes = {FString(TEXT("complete")), FString(TEXT("tranche"))};
 		for (const FString& Id : SoloModes)
@@ -257,8 +263,9 @@ namespace BSMenuCatalogDetail
 			const int32 Bosses = 1 + Files.Waves.ArrayNum(Path(Key, TEXT("mid_boss_after_waves")));
 			FBSMenuChoice C;
 			C.Id = Id;
-			C.Label = Files.Waves.TextOr(Path(Key, TEXT("label")), Id);
-			C.Sub = FString::FromInt(Waves) + FString(TEXT(" vagues, ")) + FString::FromInt(Bosses) + FString(TEXT(" boss"));
+			C.Label = Say(Files.Waves, Path(Key, TEXT("label")), Id);
+			C.Sub = BSLangue::Fill(BSLangue::Plural(Bosses, BS_TR("%d vagues, %d boss"), BS_TR("plusieurs|%d vagues, %d boss")), BSLangue::Words({Waves, Bosses}));
+			C.Waves = Waves;
 			C.bLocked = !Allowed(Available.Modes, Id);
 			Out.Modes.Add(C);
 		}
@@ -334,7 +341,7 @@ namespace BSMenuCatalogDetail
 			{
 				continue;
 			}
-			Out.Objectives.Add(FBSMenuObjective{Meta.TextOr(Path(Row, TEXT("id")), FString()), Meta.TextOr(Path(Row, TEXT("label")), FString()),
+			Out.Objectives.Add(FBSMenuObjective{Meta.TextOr(Path(Row, TEXT("id")), FString()), Say(Meta, Path(Row, TEXT("label"))),
 				Meta.IntOr(Path(Row, TEXT("pm")), 0)});
 		}
 	}
@@ -344,7 +351,7 @@ namespace BSMenuCatalogDetail
 	{
 		FBSMenuCreditEntry E;
 		E.Title = TEXT("Unreal® Engine");
-		E.Lines.Add(TEXT("Best Slayer uses the Unreal® Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere."));
+		E.Lines.Add(FString(TEXT("Best Slayer uses the Unreal® Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere.")));
 		E.Lines.Add(FString(TEXT("Unreal® Engine, Copyright 1998 – ")) + FString::FromInt(Year) + FString(TEXT(", Epic Games, Inc. All rights reserved.")));
 		return E;
 	}
@@ -381,25 +388,25 @@ namespace BSMenuCatalogDetail
 		{
 			const FString Section = FBSFlatJson::Key(TEXT("sections"), I);
 			FBSMenuCreditSection S;
-			S.Title = J.TextOr(Path(Section, TEXT("title")), FString());
+			S.Title = Say(J, Path(Section, TEXT("title")));
 			const FString List = Path(Section, TEXT("entries"));
 			const int32 M = J.ArrayNum(List);
 			for (int32 K = 0; K < M; ++K)
 			{
 				const FString Row = FBSFlatJson::Key(List, K);
 				FBSMenuCreditEntry E;
-				E.Title = J.TextOr(Path(Row, TEXT("name")), FString());
-				if (E.Title.StartsWith(TEXT("Godot")))
+				E.Title = BSLangue::TrName(J.TextOr(Path(Row, TEXT("name")), FString()));
+				if (E.Title.Contains(TEXT("Godot")))
 				{
 					// credits.json est commun aux deux versions du jeu : ici, le moteur est Unreal
 					S.Entries.Add(UnrealEntry(Year));
 					continue;
 				}
-				const FString Author = J.TextOr(Path(Row, TEXT("author")), FString());
-				const FString Role = J.TextOr(Path(Row, TEXT("role")), FString());
-				const FString License = J.TextOr(Path(Row, TEXT("license")), FString());
+				const FString Author = BSLangue::TrName(J.TextOr(Path(Row, TEXT("author")), FString()));
+				const FString Role = Say(J, Path(Row, TEXT("role")));
+				const FString License = BSLangue::TrName(J.TextOr(Path(Row, TEXT("license")), FString()));
 				const FString Url = J.TextOr(Path(Row, TEXT("url")), FString());
-				const FString Notice = J.TextOr(Path(Row, TEXT("notice")), FString());
+				const FString Notice = BSLangue::TrName(J.TextOr(Path(Row, TEXT("notice")), FString()));
 				if (!Author.IsEmpty())
 				{
 					E.Lines.Add(Author);
@@ -420,6 +427,29 @@ namespace BSMenuCatalogDetail
 				S.Entries.Add(E);
 			}
 			Out.Credits.Add(S);
+		}
+	}
+
+	/** Textes des cartes et des mutateurs, et épreuves du Banc d'épreuve dans l'ordre du fichier. */
+	void BuildHearth(const FBSMenuFiles& Files, FBSMenuCatalog& Out)
+	{
+		Out.CardFallback = BSCardArt::File(Files.CardArt, Files.CardArt.TextOr(TEXT("fallback"), TEXT("defaut")));
+		const int32 N = Files.Items.ArrayNum(TEXT("items"));
+		for (int32 I = 0; I < N; ++I)
+		{
+			const FString Row = FBSFlatJson::Key(TEXT("items"), I);
+			const FString Id = Files.Items.TextOr(Path(Row, TEXT("id")), FString());
+			const FString Emblem = Files.CardArt.TextOr(FString(TEXT("items.")) + Id, FString());
+			Out.HearthNotes.Add(FBSMenuHearthNote{FString(TEXT("carte:")) + Id, Say(Files.Items, Path(Row, TEXT("description"))),
+				Emblem.IsEmpty() ? FString() : BSCardArt::File(Files.CardArt, Emblem)});
+		}
+		for (const FString& Id : Children(Files.Mutators, TEXT("mutators")))
+		{
+			const FString Row = FString(TEXT("mutators.")) + Id;
+			const FString Text = Say(Files.Mutators, Path(Row, TEXT("desc")));
+			Out.HearthNotes.Add(FBSMenuHearthNote{FString(TEXT("mutateur:")) + Id, Text, BSCardArt::Mutator(Files.CardArt, Id)});
+			const int32 Stamps = Files.Mutators.IntOr(Path(Row, TEXT("epreuve")), 0);
+			if (Stamps > 0) { Out.Trials.Add(FBSMenuTrial{Id, Say(Files.Mutators, Path(Row, TEXT("label")), Id), Text, Stamps, Files.Mutators.NumberOr(Path(Row, TEXT("hooks.no_lives")), 0.f) > 0.f, Say(Files.Mutators, Path(Row, TEXT("desc_coop")), FString())}); }
 		}
 	}
 }
@@ -459,6 +489,47 @@ int32 FBSMenuCatalog::RankThreshold(int32 Rank) const
 	return Rank <= 0 ? 0 : FMath::RoundToInt(RankBase * FMath::Pow(static_cast<float>(Rank), RankExponent));
 }
 
+FString FBSMenuCatalog::HearthNote(const FString& Kind, const FString& Target) const
+{
+	if (Kind == FString(TEXT("arene")))
+	{
+		const FBSMenuChoice* Place = Map(Target);
+		return Place != nullptr ? Place->Sub : FString();
+	}
+	const FString Id = Kind + FString(TEXT(":")) + Target;
+	for (const FBSMenuHearthNote& Note : HearthNotes)
+	{
+		if (Note.Id == Id) { return Note.Text; }
+	}
+	return FString();
+}
+
+FString FBSMenuCatalog::HearthArt(const FString& Kind, const FString& Target) const
+{
+	if (Kind == FString(TEXT("arene")))
+	{
+		const FBSMenuChoice* Place = Map(Target);
+		return Place != nullptr ? Place->Art : FString();
+	}
+	const FString Id = Kind + FString(TEXT(":")) + Target;
+	for (const FBSMenuHearthNote& Note : HearthNotes)
+	{
+		if (Note.Id == Id) { return Note.Art; }
+	}
+	return FString();
+}
+
+TArray<FString> FBSMenuCatalog::TrialArt() const
+{
+	TArray<FString> Out;
+	for (const FBSMenuTrial& Trial : Trials)
+	{
+		const FString Art = HearthArt(TEXT("mutateur"), Trial.Id);
+		if (!Art.IsEmpty()) { if (!Out.Contains(Art)) { Out.Add(Art); } }
+	}
+	return Out;
+}
+
 int32 FBSMenuCatalog::RankFor(int32 Pm) const
 {
 	int32 Rank = 0;
@@ -495,8 +566,8 @@ FBSMenuAvailability BSMenuCatalog::ShortRun(int32 FinalWave)
 	A.Modes.Add(TEXT("mini"));
 	FBSMenuChoice Mini;
 	Mini.Id = TEXT("mini");
-	Mini.Label = TEXT("Partie courte");
-	Mini.Sub = FString::FromInt(FinalWave) + FString(TEXT(" vagues, 1 boss"));
+	Mini.Label = BS_TR("Partie courte");
+	Mini.Sub = BS_SAY("%d vagues, 1 boss", FinalWave);
 	A.ExtraModes.Add(Mini);
 	A.MaxWave = FinalWave;
 	// Partie courte de mesure : ni tutoriel, ni entraînement, ni parties en ligne
@@ -579,6 +650,7 @@ bool BSMenuCatalog::Build(const FBSMenuFiles& Files, const FBSMenuAvailability& 
 	BuildChoices(Files, Available, Out, Errors);
 	BuildEnd(Files.Hud, Out);
 	BuildMeta(Files.Meta, Available, Out);
+	BuildHearth(Files, Out);
 	BuildCredits(Files.Credits, Files.Year, Out);
 	BuildLicenses(Files, Out);
 	BuildVersion(Files, Out);

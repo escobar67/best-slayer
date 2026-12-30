@@ -46,6 +46,37 @@ namespace BSBossArrivalDetail
 
 namespace BSBossArrival
 {
+	FBSFlatJson Overlay(const FBSFlatJson& Json, const FString& Block, const FString& Over)
+	{
+		const FString Head = Over + TEXT("."), Into = Block + TEXT(".");
+		FBSFlatJson New;
+		TArray<FString> Gone; // listes remplacées : « arrival.hits. »
+		for (const FBSFlatJson::FEntry& E : Json.Entries)
+		{
+			if (!E.Key.StartsWith(Head)) { continue; }
+			FBSFlatJson::FEntry Copy = E;
+			Copy.Key = Into + E.Key.Mid(Head.Len(), E.Key.Len() - Head.Len());
+			const TCHAR* Chars = *Copy.Key;
+			for (int32 I = Into.Len(); I + 1 < Copy.Key.Len(); ++I)
+			{
+				if (Chars[I] == TEXT('.') && Chars[I + 1] >= TEXT('0') && Chars[I + 1] <= TEXT('9'))
+				{
+					Gone.Add(Copy.Key.Mid(0, I + 1));
+					break;
+				}
+			}
+			New.Entries.Add(Copy);
+		}
+		FBSFlatJson Out;
+		for (const FBSFlatJson::FEntry& E : Json.Entries)
+		{
+			const bool bReplaced = New.Has(E.Key) || Gone.ContainsByPredicate([&E](const FString& List) { return E.Key.StartsWith(List); });
+			if (!bReplaced) { Out.Entries.Add(E); }
+		}
+		for (const FBSFlatJson::FEntry& E : New.Entries) { Out.Entries.Add(E); }
+		return Out;
+	}
+
 	EBSArrivalStyle StyleOf(const FBSVfxSheet& Arrival, bool bHasDoor)
 	{
 		const FString Name = Arrival.Json.TextOr(TEXT("style"), FString());
@@ -266,7 +297,7 @@ float FBSBossArrival::WalkExtra() const
 	}
 	const FString Key = Place.bDoorBroken ? TEXT("broken.walk") : TEXT("walk");
 	const float From = Cfg.N(FBSFlatJson::Key(Key, 0), 3.2f), To = Cfg.N(FBSFlatJson::Key(Key, 1), 5.2f);
-	return FMath::Clamp((Place.WalkScale - 1.f) * (To - From), 0.f, FMath::Max(Intro - To - 1.4f, 0.f));
+	return FMath::Clamp((Place.WalkScale - 1.f) * (To - From), 0.f, FMath::Max(Intro - To - Cfg.Json.NumberOr(TEXT("after_walk_s"), 1.4f), 0.f));
 }
 
 int32 FBSBossArrival::WalkSteps() const

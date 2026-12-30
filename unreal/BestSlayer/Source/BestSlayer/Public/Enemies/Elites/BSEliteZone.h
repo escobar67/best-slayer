@@ -77,6 +77,7 @@ private:
 
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> ZoneInstance;
 	TWeakObjectPtr<AActor> SourceActor;
+	FName SourceId;
 	FBSEliteZoneClock Clock;
 	FLinearColor ZoneColor = FLinearColor::White;
 	float Accumulated = 0.f;

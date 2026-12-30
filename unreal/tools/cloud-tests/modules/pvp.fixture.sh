@@ -3,10 +3,12 @@
 # FBSPvpJsonNumbers côté moteur : clés à points (objets et listes indexées depuis 0), booléens 1/0, textes gardés,
 # clés « _ » ignorées, ordre du fichier gardé (Children). Variables fournies par run.sh : BS_HERE, BS_SRC, BS_OUT, BS_REPO.
 set -euo pipefail
-python3 - "$BS_REPO/assets/data" "$BS_OUT/BSPvpJsonFixture.h" <<'PY'
+python3 "$BS_HERE/tuned_data.py" "$BS_REPO" "$BS_OUT/reglages-pvp"
+python3 - "$BS_REPO/assets/data" "$BS_OUT/BSPvpJsonFixture.h" "$BS_OUT/reglages-pvp" <<'PY'
 import json, os, sys
-root, dst = sys.argv[1], sys.argv[2]
-files = ["pvp.json", "arena_debordement.json", "arena_waves.json", "enemies.json", "hud.json", "progression.json"]
+root, dst, tuned = sys.argv[1:4]
+files = ["pvp.json", "arena_debordement.json", "arena_waves.json", "enemies.json", "hud.json", "progression.json", "pvp_items.json"] + [f"heroes/{h}.json" for h in ("fantassin", "severe", "demain_9", "breche")]
+reglages = ["reglages/pvp.json", "reglages/pvp_items.json", "reglages/hud.json"] + [f"reglages/heroes/{h}.json" for h in ("fantassin", "severe", "demain_9", "breche")]  # tels que le jeu Unreal les lit
 def flat(prefix, v, out):
     if isinstance(v, dict):
         for k, x in v.items():
@@ -27,10 +29,11 @@ with open(dst, "w", encoding="utf-8") as f:
     f.write("// Généré par modules/pvp.fixture.sh depuis assets/data : ne pas modifier.\n#pragma once\n#include <map>\n#include <string>\n#include <vector>\n")
     f.write("namespace BSPvpJsonFixture {\nstruct FEntry { const char* Key; double Number; const char* Text; };\n")
     f.write("inline const std::map<std::string, std::vector<FEntry>>& Files() { static const std::map<std::string, std::vector<FEntry>> M = {\n")
-    for name in files + ["pvp_fin.json", "pvp_forge.json", "vfx_aaa.json"]:
+    for name in files + ["pvp_fin.json", "pvp_forge.json", "vfx_aaa.json"] + reglages:
         out = []
         base = root if name in files else os.path.join(root, "../../unreal/BestSlayer/Data")  # réglages propres à Unreal
-        flat("", json.load(open(os.path.join(base, name), encoding="utf-8")), out)
+        path = os.path.join(tuned, name[len("reglages/"):]) if name in reglages else os.path.join(base, name)
+        flat("", json.load(open(path, encoding="utf-8")), out)
         f.write(f"\t{{{c(name)}, {{\n")
         for k, n, t in out:
             f.write(f"\t\t{{{c(k)}, {n!r}, {c(t) if t is not None else 'nullptr'}}},\n")

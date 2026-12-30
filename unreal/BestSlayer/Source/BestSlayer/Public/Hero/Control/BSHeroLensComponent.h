@@ -6,12 +6,14 @@
 #include "BSHeroLensComponent.generated.h"
 
 class ACameraActor;
+class ACharacter;
 class APlayerCameraManager;
 class APlayerController;
 class UBSHeroEntranceComponent;
 class UBSHeroLensGuard;
 class UCameraComponent;
 class UPostProcessComponent;
+class UPrimitiveComponent;
 class USpringArmComponent;
 
 /** Option « Plans cinématiques » (Options > Jeu). */
@@ -70,6 +72,11 @@ private:
 	void SeatGuard(APlayerController& Player);
 	void RemoveGuard();
 	void ShowGrade();
+	/**
+	 * Corps (ennemi, allié, boss) traversés par l'objectif : retirés de la vue de ce joueur seulement, ombre gardée. Le corps et
+	 * ce qui y est accroché, jamais un effet : une zone de dégâts reste visible. Refait à chaque image.
+	 */
+	void ClearBodies(APlayerController* Player, const FVector& LensAt);
 	/** Nombre d'alliés dans la partie, et le plus proche encore debout. */
 	int32 FindAlly(FVector& OutAtM, bool& bOutFound) const;
 
@@ -84,6 +91,8 @@ private:
 	float ProbeRadiusM = 0.25f;
 	/** Fraction de la secousse permise par le décor ; se rouvre en douceur. */
 	float LensPart = 1.f;
+	/** Part des secousses gardée ; plus basse pendant un verrouillage de cible. */
+	float LensShake = 1.f;
 
 	TWeakObjectPtr<UBSHeroEntranceComponent> Entrance;
 	TWeakObjectPtr<USpringArmComponent> Arm;
@@ -96,6 +105,10 @@ private:
 	TWeakObjectPtr<APlayerController> Watcher;
 
 	TWeakObjectPtr<APlayerCameraManager> Guarded;
+	/** Corps retirés de la vue, et leurs morceaux dans la liste de ce joueur (APlayerController::HiddenPrimitiveComponents). */
+	TSet<TWeakObjectPtr<ACharacter>> HiddenBodies;
+	TArray<TWeakObjectPtr<UPrimitiveComponent>> HiddenParts;
+	TWeakObjectPtr<APlayerController> HiddenFor;
 
 	UPROPERTY(Transient) TObjectPtr<UBSHeroLensGuard> Guard;
 	UPROPERTY(Transient) TObjectPtr<ACameraActor> ShotCamera;

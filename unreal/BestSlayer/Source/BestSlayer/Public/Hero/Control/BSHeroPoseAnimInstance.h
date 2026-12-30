@@ -3,6 +3,7 @@
 #include "BonePose.h"
 #include "CoreMinimal.h"
 #include "Hero/Control/BSHeroCape.h"
+#include "Hero/Control/BSHeroCloth.h"
 #include "Hero/Control/BSHeroEntranceRules.h"
 #include "Presentation/BSClipAnimInstance.h"
 #include "Templates/SharedPointer.h"
@@ -13,6 +14,8 @@ struct FBSHeroPoseSetup
 {
 	FBSHeroEntranceConfig Entrance;
 	FBSHeroCapeConfig Cape;
+	/** Étoffe complète (Data/etoffes.json) ; sans ses os dans le modèle, Cape prend le relais. */
+	FBSHeroClothConfig Cloth;
 	/** Clips des mises en scène ; gardés en vie par UBSHeroPoseAnimInstance::EntranceClips. */
 	TMap<FString, const UAnimSequence*> Clips;
 	/** Bras gauche tenu sous la cape (Fantassin). */
@@ -69,6 +72,13 @@ private:
 	FBSPoseFrame HeroFrame;
 	FBSHeroSequencePose SequencePose;
 	FBSHeroCape Cape;
+	FBSHeroCloth Cloth;
+	/** Le geste en cours fait claquer l'étoffe (coup final, dash offensif, ultime). */
+	bool bWhip = false;
+	bool bGrounded = true;
+	FBSClothWind Wind;
+	/** Heure du monde à la dernière mise à jour (s) ; négative : jamais. */
+	double SeenAtS = -1.0;
 	FBSHeroCapeArm CapeArm;
 	int32 SeenSerial = 0;
 	/** Dernière pose de séquence montrée, et pose dont part le fondu de la suivante (vide : les clips du jeu). */
@@ -95,8 +105,12 @@ public:
 
 	const TSharedPtr<const FBSHeroPoseSetup>& GetSetup() const { return Setup; }
 	const FBSHeroPoseStage& GetStage() const { return Stage; }
+	/** Vent de l'arène, relu dès qu'elle est posée. */
+	const FBSClothWind& GetWind() const { return Wind; }
+	void ReadWind();
 
 protected:
+	virtual void NativeUpdateAnimation(float DeltaSeconds) override;
 	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;
 	virtual void DestroyAnimInstanceProxy(FAnimInstanceProxy* InProxy) override;
 
@@ -106,4 +120,6 @@ private:
 
 	TSharedPtr<const FBSHeroPoseSetup> Setup;
 	FBSHeroPoseStage Stage;
+	FBSClothWind Wind;
+	FBSWindWatch WindWatch;
 };

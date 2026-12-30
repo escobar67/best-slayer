@@ -1,4 +1,6 @@
 #include "Net/BSNetMessages.h"
+
+#include "Core/BSLangue.h"
 #include "Hero/Common/BSFlatJson.h"
 #include "Net/BSNetWire.h"
 
@@ -91,6 +93,63 @@ bool FBSNetCatalog::Load(const FBSFlatJson& MapsJson, const FBSFlatJson& Waves, 
 	return Errors.Num() == Before;
 }
 
+void FBSNetCatalog::LoadTrials(const FBSFlatJson& Mutators)
+{
+	Trials.Reset();
+	for (const FString& Id : BSNetMessagesImpl::RootKeys(Mutators, FString(TEXT("mutators."))))
+	{
+		if (Mutators.NumberOr(FString(TEXT("mutators.")) + Id + TEXT(".epreuve"), 0.f) > 0.f && Trials.Num() < 255) { Trials.Add(Id); }
+	}
+}
+
+void FBSNetOptions::Tidy(const FBSNetCatalog& Catalog)
+{
+	TArray<FString> Kept;
+	for (const FString& Id : Catalog.Trials)
+	{
+		if (!IsPvp() && Trials.Contains(Id)) { Kept.Add(Id); }
+	}
+	Trials = Kept;
+}
+
+FString FBSNetOptions::TrialText() const
+{
+	FString Out;
+	for (const FString& Id : Trials) { Out = Out.IsEmpty() ? Id : Out + FString(TEXT(",")) + Id; }
+	return Out;
+}
+
+void FBSNetOptions::SetTrialText(const FString& Text)
+{
+	Trials.Reset();
+	int32 From = 0;
+	for (int32 At = 0; At <= Text.Len(); ++At)
+	{
+		if (At < Text.Len() && Text.Mid(At, 1) != TEXT(",")) { continue; }
+		if (At > From) { Trials.Add(Text.Mid(From, At - From)); }
+		From = At + 1;
+	}
+}
+
+void FBSNetOptions::Write(FBSNetWriter& W) const
+{
+	W.Text(Mode);
+	W.Text(Difficulty);
+	W.Text(Map);
+	W.U8(Trials.Num());
+	for (const FString& Id : Trials) { W.Text(Id); }
+}
+
+void FBSNetOptions::Read(FBSNetReader& R)
+{
+	Mode = R.Text(BSNetMessagesImpl::NameMax);
+	Difficulty = R.Text(BSNetMessagesImpl::NameMax);
+	Map = R.Text(BSNetMessagesImpl::NameMax);
+	Trials.Reset();
+	const int32 Num = R.U8();
+	for (int32 I = 0; I < Num && R.Ok(); ++I) { Trials.Add(R.Text(BSNetMessagesImpl::NameMax)); }
+}
+
 bool FBSNetOptions::Valid(const FBSNetCatalog& Catalog) const
 {
 	return Catalog.Modes.Contains(Mode) && Catalog.Difficulties.Contains(Difficulty)
@@ -175,15 +234,13 @@ FString BSNetName::Clean(const FString& Typed)
 
 FString BSNetName::Shown(const FString& Name, int32 Slot)
 {
-	return Name.IsEmpty() ? FString(TEXT("J")) + FString::FromInt(Slot) : Name;
+	return Name.IsEmpty() ? BS_SAY("J%d", Slot) : Name;
 }
 
 void FBSNetLobby::Write(FBSNetWriter& W) const
 {
 	W.U8(MaxPlayers);
-	W.Text(Options.Mode);
-	W.Text(Options.Difficulty);
-	W.Text(Options.Map);
+	Options.Write(W);
 	W.U8(Players.Num());
 	for (const FBSNetPlayer& P : Players)
 	{
@@ -198,9 +255,7 @@ void FBSNetLobby::Read(FBSNetReader& R, const FBSNetCatalog& Catalog, int32 MaxA
 {
 	FBSNetLobby Next;
 	Next.MaxPlayers = FMath::Clamp(R.U8(), 1, MaxAllowed);
-	Next.Options.Mode = R.Text(BSNetMessagesImpl::NameMax);
-	Next.Options.Difficulty = R.Text(BSNetMessagesImpl::NameMax);
-	Next.Options.Map = R.Text(BSNetMessagesImpl::NameMax);
+	Next.Options.Read(R);
 	const int32 Num = R.U8();
 	for (int32 I = 0; I < Num && R.Ok(); ++I)
 	{
@@ -219,6 +274,7 @@ void FBSNetLobby::Read(FBSNetReader& R, const FBSNetCatalog& Catalog, int32 MaxA
 		R.Fail();
 		return;
 	}
+	Next.Options.Tidy(Catalog);
 	if (!Next.Options.Valid(Catalog))
 	{
 		Next.Options = Options;
@@ -251,9 +307,7 @@ void FBSNetSetup::Write(FBSNetWriter& W, int32 ForSlot) const
 {
 	W.I32(Seed);
 	W.I32(RunKey);
-	W.Text(Options.Mode);
-	W.Text(Options.Difficulty);
-	W.Text(Options.Map);
+	Options.Write(W);
 	W.U8(ForSlot);
 	W.U8(Players.Num());
 	for (const FBSNetPlayer& P : Players)
@@ -269,9 +323,8 @@ bool FBSNetSetup::Read(FBSNetReader& R, const FBSNetCatalog& Catalog, int32 Expe
 	*this = FBSNetSetup();
 	Seed = R.I32();
 	RunKey = R.I32();
-	Options.Mode = R.Text(BSNetMessagesImpl::NameMax);
-	Options.Difficulty = R.Text(BSNetMessagesImpl::NameMax);
-	Options.Map = R.Text(BSNetMessagesImpl::NameMax);
+	Options.Read(R);
+	Options.Tidy(Catalog);
 	MySlot = R.U8();
 	const int32 Num = R.U8();
 	bool bOk = Num <= MaxAllowed && MySlot == ExpectedSlot && Options.Valid(Catalog);
@@ -404,6 +457,9 @@ void FBSNetRun::Write(FBSNetWriter& W) const
 	W.I32(MaxStreak);
 	W.I32(BossesKilled);
 	W.F32(BestBossS);
+	W.U8(Killer);
+	W.U8(Bosses);
+	W.U8(Stamps);
 }
 
 void FBSNetRun::Read(FBSNetReader& R)
@@ -417,12 +473,16 @@ void FBSNetRun::Read(FBSNetReader& R)
 	MaxStreak = FMath::Max(R.I32(), 0);
 	BossesKilled = FMath::Max(R.I32(), 0);
 	BestBossS = BSNetMessagesImpl::Positive(R);
+	Killer = R.U8();
+	Bosses = R.U8();
+	Stamps = R.U8();
 }
 
 bool FBSNetRun::operator==(const FBSNetRun& O) const
 {
 	return Wave == O.Wave && Kills == O.Kills && Damage == O.Damage && Level == O.Level && RespawnsUsed == O.RespawnsUsed
-		&& DurationS == O.DurationS && MaxStreak == O.MaxStreak && BossesKilled == O.BossesKilled && BestBossS == O.BestBossS;
+		&& DurationS == O.DurationS && MaxStreak == O.MaxStreak && BossesKilled == O.BossesKilled && BestBossS == O.BestBossS
+		&& Killer == O.Killer && Bosses == O.Bosses && Stamps == O.Stamps;
 }
 
 void FBSNetHeroSave::Write(FBSNetWriter& W) const
@@ -525,6 +585,11 @@ namespace BSNetMessagesImpl
 			W.Text(O.ItemId);
 			WriteList(W, O.Choices, ForgeChoicesMax, Word);
 		});
+		W.U16(FMath::Min(F.Rerolls, 0xFFFF));
+		W.U8(FMath::Min(F.Debts, ForgeRankMax));
+		W.U8(FMath::Min(F.DebtsSpent, ForgeRankMax));
+		WriteList(W, F.Burned, ForgeListMax, Word);
+		WriteList(W, F.Gifts, ForgeListMax, Word);
 	}
 
 	void ReadForge(FBSNetReader& R, FBSForgeSnapshot& Out)
@@ -553,6 +618,11 @@ namespace BSNetMessagesImpl
 			for (int32 K = Count(R, ForgeChoicesMax); K > 0 && R.Ok(); --K) { O.Choices.Add(R.Text(NameMax)); }
 			Out.Offers.Add(O);
 		}
+		Out.Rerolls = R.U16();
+		Out.Debts = FMath::Min(R.U8(), ForgeRankMax);
+		Out.DebtsSpent = FMath::Min(R.U8(), ForgeRankMax);
+		for (int32 I = Count(R, ForgeListMax); I > 0 && R.Ok(); --I) { Out.Burned.Add(R.Text(NameMax)); }
+		for (int32 I = Count(R, ForgeListMax); I > 0 && R.Ok(); --I) { Out.Gifts.Add(R.Text(NameMax)); }
 	}
 
 	bool SameForge(const FBSForgeSnapshot& A, const FBSForgeSnapshot& B)
@@ -880,6 +950,19 @@ void FBSNetEnded::Write(FBSNetWriter& W) const
 	Run.Write(W);
 	W.U8(PvpWinner);
 	W.Text(PvpReason);
+	W.U8(Boss);
+	W.U8(BossLeft);
+	const int32 Mates = FMath::Min(Team.Num(), TeamMax);
+	W.U8(Mates);
+	for (int32 I = 0; I < Mates; ++I)
+	{
+		W.U8(Team[I].Slot);
+		W.Text(Team[I].HeroId);
+		W.I32(Team[I].Kills);
+		W.I32(Team[I].Damage);
+		W.U8(FMath::Min(Team[I].Revives, 255));
+		W.U8(FMath::Min(Team[I].Falls, 255));
+	}
 }
 
 bool FBSNetEnded::Read(FBSNetReader& R)
@@ -890,6 +973,21 @@ bool FBSNetEnded::Read(FBSNetReader& R)
 	Run.Read(R);
 	PvpWinner = R.U8();
 	PvpReason = R.Text(BSNetMessagesImpl::NameMax);
+	Boss = R.U8();
+	BossLeft = FMath::Min(R.U8(), 100);
+	const int32 Mates = R.U8();
+	if (Mates > TeamMax) { return false; }
+	for (int32 I = 0; I < Mates; ++I)
+	{
+		FBSTeamMate M;
+		M.Slot = R.U8();
+		M.HeroId = R.Text(BSNetMessagesImpl::NameMax);
+		M.Kills = FMath::Max(R.I32(), 0);
+		M.Damage = FMath::Max(R.I32(), 0);
+		M.Revives = R.U8();
+		M.Falls = R.U8();
+		Team.Add(M);
+	}
 	Result = static_cast<EResult>(FMath::Min(Raw, static_cast<int32>(EResult::Abandoned)));
 	return R.Done() && Raw <= static_cast<int32>(EResult::Abandoned) && PvpWinner <= 2;
 }

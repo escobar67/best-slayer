@@ -1,0 +1,5 @@
+{
+	"_doc": "Coop : un joueur à terre garde xp_downed_share des gemmes que ramassent ses alliés, où qu'il soit tombé ; à la relève il n'a pas décroché.",
+	"_nouveau": ["xp_downed_share"],
+	"xp_downed_share": 0.5
+}

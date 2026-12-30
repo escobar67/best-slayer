@@ -19,7 +19,7 @@ namespace BSNetBossStrikes
 		EBSNetStrike Kind = EBSNetStrike::Impact;
 		FName Feel;
 		FVector At = FVector::ZeroVector;
-		/** Selon le genre : rayon ; ou départ, longueur, largeur. Seconds : durée de la coulée. */
+		/** Selon le genre : rayon, rayon intérieur (couronne) ; ou départ, longueur, largeur. Seconds : durée de la coulée. */
 		float SizeA = 0.f;
 		float SizeB = 0.f;
 		float SizeC = 0.f;

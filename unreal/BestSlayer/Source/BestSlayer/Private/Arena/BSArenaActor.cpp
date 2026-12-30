@@ -15,6 +15,7 @@
 #include "Components/SkyLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Data/BSGameDataSubsystem.h"
+#include "Data/BSGamePaths.h"
 #include "Dom/JsonObject.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
@@ -36,7 +37,7 @@ using namespace BSArenaDecor;
 
 FString FBSArenaRenderCalibration::DefaultPath()
 {
-	return FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("Data/arena_render.json"));
+	return BSGamePaths::Project(TEXT("Data/arena_render.json"));
 }
 
 bool FBSArenaRenderCalibration::Load(const FString& Path, FBSArenaRenderCalibration& Out, TArray<FString>& OutErrors, bool bKitValues)
