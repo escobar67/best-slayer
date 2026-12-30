@@ -291,7 +291,7 @@
 		"color": "#FFE9C4"
 	},
 	"enemy_ragdoll": {
-		"_doc": "Pantins des petits ennemis (enemy_ragdoll.gd) : max par qualité (au-delà, mort animée) ; push, lift, topple (m/s), spin (rad/s) ; types : os, push_mult, topple_mult.",
+		"_doc": "Pantins des petits ennemis (enemy_ragdoll.gd) : max par qualité (au-delà, mort animée) ; push, lift, topple (m/s), spin (rad/s) ; types : os, push_mult, topple_mult, tumble_rps.",
 		"enabled": true, "max": [0, 6, 12], "fall_s": 2.6, "vary": 0.25, "spread_deg": 16.0, "carry": 0.5, "carry_max_mps": 3.0,
 		"light": {"push_mps": 2.6, "lift_mps": 1.2, "topple_mps": 2.8, "spin_rps": 1.5},
 		"heavy": {"push_mps": 6.0, "lift_mps": 3.2, "topple_mps": 3.5, "spin_rps": 4.0},
@@ -323,19 +323,19 @@
 				{"bone": "thigh_R", "tip": "shin_R", "radius": 0.15, "mass": 14, "swing": 45, "twist": 12},
 				{"bone": "shin_R", "length": 0.5, "radius": 0.14, "mass": 10, "joint": "hinge"}
 			]},
-			"tireur": {"push_mult": 0.9, "bones": [
+			"tireur": {"tumble_rps": 6.0, "push_mult": 0.9, "bones": [
 				{"bone": "body", "tip": "valve", "radius": 0.42, "cap": 0.0, "mass": 30, "joint": "none"},
 				{"bone": "leg_FL", "length": 0.5, "radius": 0.06, "mass": 2, "swing": 55, "twist": 15},
 				{"bone": "leg_FR", "length": 0.5, "radius": 0.06, "mass": 2, "swing": 55, "twist": 15},
 				{"bone": "leg_BL", "length": 0.5, "radius": 0.06, "mass": 2, "swing": 55, "twist": 15},
 				{"bone": "leg_BR", "length": 0.5, "radius": 0.06, "mass": 2, "swing": 55, "twist": 15}
 			]},
-			"petard": {"push_mult": 1.25, "bounce": 0.3, "bones": [
+			"petard": {"tumble_rps": 9.0, "push_mult": 1.25, "bounce": 0.3, "bones": [
 				{"bone": "body", "tip": "fuse", "radius": 0.3, "cap": 0.0, "mass": 12, "joint": "none"},
 				{"bone": "arm_L", "length": 0.25, "radius": 0.05, "mass": 1, "swing": 70, "twist": 30},
 				{"bone": "arm_R", "length": 0.25, "radius": 0.05, "mass": 1, "swing": 70, "twist": 30},
-				{"bone": "leg_L", "length": 0.25, "radius": 0.06, "mass": 1.5, "swing": 50, "twist": 15},
-				{"bone": "leg_R", "length": 0.25, "radius": 0.06, "mass": 1.5, "swing": 50, "twist": 15}
+				{"bone": "leg_L", "under": "body", "length": 0.25, "radius": 0.06, "mass": 1.5, "swing": 50, "twist": 15},
+				{"bone": "leg_R", "under": "body", "length": 0.25, "radius": 0.06, "mass": 1.5, "swing": 50, "twist": 15}
 			]},
 			"fissureur": {"push_mult": 0.85, "bones": [
 				{"bone": "body", "tip": "chest", "radius": 0.24, "mass": 20, "joint": "none"},

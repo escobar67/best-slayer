@@ -11,6 +11,19 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-30 (Claude, fil « Améliorer le ressenti du combat », PR 581) : **ressenti du combat, six idées tirées des
+  réels** de Juan David. **Pas** : `hero_footsteps.gd` (posés par le pied réel, pierre ou métal selon `floor_inlay.gd`,
+  réception de saut), 36 sons CC0. **Appuis** : `hero_motion.gd` = `hero_inertia.gd` (élan gardé entre deux gestes) +
+  `hero_feet.gd` (pied planté, cadence et foulée calées sur la vitesse) ; Brèche reçoit une vraie course. **Lame du
+  Fantassin** : `blade_heat.gd`, surface et voile de la lame seulement, aucune lampe, dégâts inchangés. **Traces** :
+  `ground_scars.gd` (mates, sombres, 6 s + 3 s). **Ultime** : `energy_draw.gd`, filets aspirés dans l'arme.
+  **Pantins** : `enemy_ragdoll.gd` (Faucheur, Tank, Tireur, Pétard, Fissureur ; Soigneur et Volant n'ont pas de
+  squelette et gardent leur mort animée), bruit de chute. Tout est présentation seule. Réglages : `feedback.json >
+  hero_motion, ground_scars, energy_draw, enemy_ragdoll`, `fantassin.json > vfx > blade_heat`. Mesures et captures :
+  `tools/qa/mesure_pieds.gd`, `mesure_pantins.gd`, `capture_ressenti.gd`, `capture_pantins.gd` →
+  `production/qa/evidence/ressenti-combat-2026-12-30/`. data_version 289. Plafond de 9 000 caractères de notes par JSON
+  presque atteint dans `feedback.json` et `audio.json`. Reste : glissement du pied de Demain-9 (3,1 m/s en course),
+  sons à écouter au casque, version Unreal des six idées.
 - 2026-12-30 (Claude, fil « Séparer la cape du bras du Fantassin ») : **la cape n'est plus collée au bras** (3e retour
   de Juan David). Cause : le modèle Tripo n'avait ni haut de bras gauche sous la cape (le tissu en tenait lieu), ni os
   de cape (`cape_vivante.gd` dormait). `tools/art/cape_fantassin_tripo.py` (appelé par `patch_fantassin_tripo_glb.py`)
@@ -4222,10 +4235,6 @@
 - 2026-12-17 (Claude, fil « Prototyper les portails d'apparition tournants ») : **PROTOTYPE portails tournants, carte cachée `proto_portails` seulement** — `src/gameplay/waves/rotating_gates.gd` (logique pure, flux `spawns` de la graine partagée) : 14 points sur l'anneau (20 en mode infini), 2 portails au début puis jusqu'à 7 en vague 20 (paliers `by_wave`) et jusqu'à 15 en mode infini (`endless_*`, aucun mode infini encore), filet de sécurité 6 s, lueur 1 s avant la sortie, ouverture à ≥ 7 m des héros, porte qui attend (héros à < 7 m → pas de sortie, relogée après 4 s), fermeture après 3 groupes ou 8,4-14 s, pas de point répété dans la vague ni à la suivante (règles levées seulement quand tout a servi). Branché par 5 petits crochets dans `wave_manager.gd`, actifs seulement si la carte déclare `rotating_gates.enabled` (`arena_maps.json > proto_portails`). Scène `src/levels/proto_portails/proto_portails_arena.tscn` (héritée de la Cour). Tests `tests/unit/waves/rotating_gates_test.gd`, captures `production/qa/evidence/portails-tournants-*-2026-12-17.png` (`tools/qa/capture_portails_tournants.gd`). Reste : coop en réseau (l'invité ne voit pas les portails : `gate_status` limité à 8 points), sauvegarde de partie suspendue, essai en jeu par Juan David, puis décision de l'étendre aux vraies arènes.
 
 ## En cours
-- 2026-12-30 (Claude, fil « Améliorer le ressenti du combat », branche `claude/project-thread-ef55oj`) : **[En cours]
-  ressenti du combat** (idées tirées de six réels, demandées par Juan David) : pas du héros sonores selon le sol, lame du
-  Fantassin qui monte en puissance, pieds plantés, traces de combat durables, aspiration avant l'ultime, petits ennemis en
-  pantin physique. Fichiers : `hero_*`, `roster_animator.gd`, `fantassin_fx.gd`, `enemy_animator.gd`, `feedback.json`, `audio.json`.
 - 2026-12-19 (Claude, tâche planifiée de nuit, branche `claude/nuit-1219-empilement-degats`) : **[Fait, PR 448 non fusionnée]
   empilement des dégâts** : dégâts × critique × compétence d'un coup de héros intacts jusqu'à ×4, puis rendement
   décroissant (`stats.json > damage_chain`, ×8 → ×5,7, plafond ×7 ; GDD Combat F1 étape 2 bis) ; couche mult de

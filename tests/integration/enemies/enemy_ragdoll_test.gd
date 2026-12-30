@@ -84,6 +84,38 @@ func test_every_type_falls_away_from_the_blow_and_lands() -> void:
 		assert_float(chest).override_failure_message("%s reste debout : buste à %.2f m" % [id, chest]).is_less(0.7)
 
 
+## Aucun membre ne se détache : chaque os garde sa distance à l'os qui le porte, du choc à la fin de la chute (les jambes
+## du Pétard partaient seules, 2026-12-30).
+func test_no_limb_comes_off_while_falling() -> void:
+	var x := 0.0
+	for id: String in SCENES:
+		_spawn(id, Vector3(x, 0, 0))
+		x += 6.0
+	await _physics(40)
+	for e in _world.get_children():
+		if e is CharacterBody3D:
+			Combat.hit(e, 100000.0, (e as Node3D).global_position + Vector3(0, 0, 2.0), 4.0, {})
+	await _physics(4)
+	assert_int(_pantins().size()).is_equal(SCENES.size())
+	for step in 10:
+		await _physics(8)
+		for sim: PhysicalBoneSimulator3D in _pantins():
+			var skel := sim.get_parent() as Skeleton3D
+			var bodies := sim.find_children("*", "PhysicalBone3D", false, false)
+			var held := bodies.map(func(b: PhysicalBone3D) -> int: return skel.find_bone(b.bone_name))
+			for b: PhysicalBone3D in bodies.slice(1):
+				var bone := skel.find_bone(b.bone_name)
+				var parent := skel.get_bone_parent(bone)
+				var holder := parent
+				while holder >= 0 and holder not in held:
+					holder = skel.get_bone_parent(holder)
+				assert_int(holder).override_failure_message("%s : %s n'est relié à rien" % [skel.owner, b.bone_name]).is_greater_equal(0)
+				var rest := skel.get_bone_rest(bone).origin.length()
+				var now := (skel.get_bone_global_pose(bone).origin - skel.get_bone_global_pose(parent).origin).length()
+				var gap := absf(now - rest) * skel.global_basis.get_scale().x
+				assert_float(gap).override_failure_message("%s : %s s'écarte de %.2f m" % [skel.owner, b.bone_name, gap]).is_less(0.12)
+
+
 func test_heavy_blow_throws_further_than_a_light_one() -> void:
 	var cfg: Dictionary = GameData.get_domain("feedback")["enemy_ragdoll"]
 	var light := EnemyRagdoll.impulse(cfg, "faucheur", Vector3.FORWARD, false, Vector3.ZERO, 0.0)

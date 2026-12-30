@@ -37,7 +37,9 @@ static func impulse(cfg: Dictionary, id: String, away: Vector3, heavy: bool, car
 		"push": (flat * float(kind.get("push_mps", 2.5)) * vary + Vector3.UP * float(kind.get("lift_mps", 1.0))) * weight \
 				+ moving * float(cfg.get("carry", 0.5)),
 		"topple": flat * float(kind.get("topple_mps", 2.5)) * float(type.get("topple_mult", weight)),
-		"spin": Vector3.UP * roll * float(kind.get("spin_rps", 2.0)) * weight,
+		# un corps d'un seul bloc (Tireur, Pétard) n'a pas de buste à basculer : tumble_rps le fait rouler dans le sens du coup
+		"spin": Vector3.UP * roll * float(kind.get("spin_rps", 2.0)) * weight \
+				+ Vector3.UP.cross(flat) * float(type.get("tumble_rps", 0.0)) * (1.0 if heavy else 0.6),
 	}
 
 
@@ -55,9 +57,12 @@ static func drop(body: Node3D, id: String, cfg: Dictionary, away: Vector3, heavy
 	if found.is_empty():
 		return null
 	_even_out(found[0] as Node3D, body)
+	var skel := found[0] as Skeleton3D
+	for part: Dictionary in type.get("bones", []):
+		_attach(skel, str(part["bone"]), str(part.get("under", "")))
 	var build := cfg.duplicate()
 	build.merge(type, true)
-	var sim := BossRagdoll.build(found[0] as Skeleton3D, build)
+	var sim := BossRagdoll.build(skel, build)
 	if sim == null:
 		return null
 	sim.add_to_group(GROUP)
@@ -73,6 +78,20 @@ static func drop(body: Node3D, id: String, cfg: Dictionary, away: Vector3, heavy
 		watch.cfg = landing
 		sim.add_child(watch)
 	return sim
+
+
+## Rattache l'os `bone` à `under` sans le déplacer : une articulation relie toujours un os à son parent dans le squelette, et
+## les jambes du Pétard pendent à la racine, hors du pantin. Sans ce lien, elles partaient seules.
+static func _attach(skel: Skeleton3D, bone: String, under: String) -> void:
+	var child := skel.find_bone(bone)
+	var parent := skel.find_bone(under) if under != "" else -1
+	if child < 0 or parent < 0 or skel.get_bone_parent(child) == parent:
+		return
+	var rest := skel.get_bone_global_rest(parent).affine_inverse() * skel.get_bone_global_rest(child)
+	var pose := skel.get_bone_global_pose(parent).affine_inverse() * skel.get_bone_global_pose(child)
+	skel.set_bone_parent(child, parent)
+	skel.set_bone_rest(child, rest)
+	skel.set_bone_pose(child, pose)
 
 
 ## Jolt refuse un corps étiré : la silhouette propre à l'ennemi (enemy_variety.gd, quelques %) et l'écrasement du coup
