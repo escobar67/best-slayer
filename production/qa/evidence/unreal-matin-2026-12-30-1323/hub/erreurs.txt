@@ -1,0 +1,1 @@
+﻿[2026.12.30-13.22.42:721][  0]LogBestSlayer: Warning: Accessoire /Game/BestSlayer/Models/characters/chr_fantassin_lames/SM_Lames.SM_Lames non importé (unreal/tools/import_models.py)
