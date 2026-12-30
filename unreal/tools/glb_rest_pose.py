@@ -171,9 +171,78 @@ def skin_attached(glb):
             else:
                 nodes[holder]["children"].append(i)
             n["skin"] = s
+            # La pose de l'accessoire est désormais cuite dans ses sommets. Les pistes
+            # de fixation de l'épée exportées par Godot lui appliqueraient un second décalage.
+            for anim in g.get("animations", []):
+                anim["channels"] = [c for c in anim["channels"] if c["target"].get("node") != i]
             changes.append("{} : skinné sur l'os {}".format(n.get("name", i), nodes[joints[joint]].get("name")))
             parent = {c: k for k, nd in enumerate(nodes) for c in nd.get("children", [])}
     return changes
+
+
+def rotate_quaternion(a, b):
+    x, y, z, w = a
+    i, j, k, r = b
+    return [w*i + x*r + y*k - z*j, w*j + y*r + z*i - x*k,
+            w*k + z*r + x*j - y*i, w*r - x*i - y*j - z*k]
+
+
+def bake_mesh_space(glb, skin, users, mesh_world):
+    """Interchange lit les poses animées en espace monde glTF. Y placer aussi les sommets
+    et les matrices de liaison, sans la double rotation des parents Node et Armature."""
+    g = glb.gltf
+    # Les parents fixes du bassin et des maillages portent les mêmes rotations.
+    # Reporter celles-ci sur la pose de référence ET toutes les clés du bassin.
+    nodes = g["nodes"]
+    parents = {child: i for i, node in enumerate(nodes) for child in node.get("children", [])}
+    hips = skin["joints"][0]
+    if parents[hips] != parents[users[0]]:
+        raise ValueError("Fantassin : le corps et le bassin doivent partager le même repère")
+    rotation = [0, 0, 0, 1]
+    current = hips
+    while current in parents:
+        current = parents[current]
+        ancestor = nodes[current]
+        if any(key in ancestor for key in ("translation", "scale", "matrix")):
+            raise ValueError("Fantassin : transformation inattendue sur " + ancestor["name"])
+        rotation = rotate_quaternion(ancestor.pop("rotation", [0, 0, 0, 1]), rotation)
+
+    def convert(key, value):
+        if key == "translation":
+            return transform(mesh_world, value, 1.0)
+        return rotate_quaternion(rotation, value)
+
+    for key in ("translation", "rotation"):
+        nodes[hips][key] = convert(key, nodes[hips][key])
+    for anim in g["animations"]:
+        for channel in anim["channels"]:
+            target = channel["target"]
+            if target["node"] == hips and target["path"] in ("translation", "rotation"):
+                sampler = anim["samplers"][channel["sampler"]]
+                values = [convert(target["path"], v) for v in glb.read(sampler["output"])]
+                sampler["output"] = glb.add(values, "VEC3" if target["path"] == "translation" else "VEC4")
+
+    roots = g["scenes"][g.get("scene", 0)]["nodes"]
+    for i in users:
+        node = g["nodes"][i]
+        for parent in g["nodes"]:
+            if i in parent.get("children", []):
+                parent["children"].remove(i)
+        if i not in roots:
+            roots.append(i)
+        for key in ("matrix", "translation", "rotation", "scale"):
+            node.pop(key, None)
+        for prim in g["meshes"][node["mesh"]]["primitives"]:
+            attrs = prim["attributes"]
+            for key in ("POSITION", "NORMAL", "TANGENT"):
+                if key not in attrs:
+                    continue
+                points = [transform(mesh_world, v[:3], float(key == "POSITION")) + v[3:]
+                          for v in glb.read(attrs[key])]
+                attrs[key] = glb.add(points, "VEC4" if key == "TANGENT" else "VEC3", with_bounds=key == "POSITION")
+    inverse = mat_inverse_affine(mesh_world)
+    matrices = glb.read(skin["inverseBindMatrices"])
+    skin["inverseBindMatrices"] = glb.add([mat_mul(m, inverse) for m in matrices], "MAT4")
 
 
 def fix(src, dst):
@@ -240,6 +309,12 @@ def fix(src, dst):
         skin["inverseBindMatrices"] = glb.add([mat_mul(mat_inverse_affine(r), mesh_world) for r in rest], "MAT4")
         changes.append("skin {} : pose de liaison remplacée par la pose de repos (écart {:.3f}, maillages {})".format(s, drift, meshes))
     changes += skin_attached(glb)
+    if nodes[0].get("name") == "Fantassin_Tripo":
+        for s, skin in enumerate(g["skins"]):
+            users = [i for i, n in enumerate(nodes) if n.get("skin") == s and "mesh" in n]
+            if users and users[0] in parent:
+                bake_mesh_space(glb, skin, users, world(users[0]))
+                changes.append("Fantassin : maillages et liaisons en espace monde")
     glb.write(dst)
     return changes
 

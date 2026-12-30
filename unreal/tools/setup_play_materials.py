@@ -141,6 +141,8 @@ def glow_surface(name, default_color, default_intensity, gain, core):
     """Surface additive non éclairée : Color × Intensity × Gain, renforcée sur les contours (Fresnel). Le gameplay
     pose Intensity (0 → 1 pour un télégraphe) ; Gain règle la force à l'écran."""
     mat = fresh_material(name)
+    if name == "M_TelegraphOverlay":
+        mat.set_editor_property("used_with_skeletal_mesh", True)
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     color = vector(mat, "Color", default_color, -900, 0)

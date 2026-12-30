@@ -77,6 +77,7 @@ def build_master(name, two_sided):
         unreal.EditorAssetLibrary.delete_asset(path)
     mat = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
     mat.set_editor_property("two_sided", two_sided)
+    mat.set_editor_property("used_with_skeletal_mesh", True)
 
     color = unreal.MaterialSamplerType.SAMPLERTYPE_COLOR
     masks = unreal.MaterialSamplerType.SAMPLERTYPE_MASKS
@@ -272,13 +273,14 @@ def main():
             if not isinstance(mesh, unreal.SkeletalMesh):
                 continue
             slots = mesh.get_editor_property("materials")
-            for slot in slots:
+            for index, slot in enumerate(slots):
                 source = slot.get_editor_property("material_interface")
                 slot_name = str(slot.get_editor_property("material_slot_name"))
                 two_sided = bool(source and source.get_base_material().get_editor_property("two_sided"))
                 mi, info = make_instance(model["id"], slot_name, source, masters[two_sided], look, root + "/Materiaux")
                 info["double_face"] = two_sided
                 slot.set_editor_property("material_interface", mi)
+                slots[index] = slot
                 entry["slots"][slot_name] = info
             mesh.set_editor_property("materials", slots)
             unreal.EditorAssetLibrary.save_loaded_asset(mesh)

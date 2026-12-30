@@ -356,7 +356,12 @@ def vec4_param(mat, name, values, x, y):
     e = expr(mat, unreal.MaterialExpressionVectorParameter, x, y)
     e.set_editor_property("parameter_name", name)
     e.set_editor_property("default_value", unreal.LinearColor(*values))
-    return e
+    # La sortie par défaut du paramètre est RGB. Les calculs HLSL lisent aussi .w.
+    rgba = expr(mat, unreal.MaterialExpressionAppendVector, x + 220, y)
+    if not (mel.connect_material_expressions(e, "", rgba, "A") and
+            mel.connect_material_expressions(e, "A", rgba, "B")):
+        raise RuntimeError("Sortie RGBA manquante pour " + name)
+    return rgba
 
 
 def build_floor_master(tex, macro):
@@ -387,6 +392,7 @@ def build_floor_master(tex, macro):
     crev = vector_rgb(mat, "TeinteJoints", unreal.LinearColor(0.55, 0.5, 0.45, 1), -1300, 500)
     inputs = [("Pos", pos, ""), ("VN", vn, ""), ("Tint", tint, ""), ("CrevTint", crev, "")]
     inputs += [(k, e, "") for k, e in t.items()]
+    inputs.append(("StoneM", scalar(mat, "StoneM", 6.0, -1300, 600), ""))
     inputs += [(k, e, "") for k, e in v.items()]
     col = custom(mat, "SolCouleur", FLOOR_PROLOGUE + "return col;", inputs, F3, -700, -300)
     nrm = custom(mat, "SolNormale", FLOOR_PROLOGUE + "return normalize(VN + tilt);", inputs, F3, -700, 0)
@@ -575,7 +581,7 @@ def build_instances(arena, render, pbr, emissive, floor_mat, molten, noise):
     # suie au pied des murs, humidité et flaques en bordure seulement (centre mat)
     f = floor
     L = unreal.LinearColor
-    instance("MI_Fonderie_Sol", floor_mat, {},
+    instance("MI_Fonderie_Sol", floor_mat, {"StoneM": f["stone_m"]},
              {"Teinte": srgb_to_linear(f["tint"]), "TeinteJoints": srgb_to_linear(f["crevice_tint"]),
               "Contraste": L(f["center_contrast"], f["edge_contrast"], f["contrast_inner"], f["contrast_outer"]),
               "Ton": L(f["saturation"], f["value"], f["macro_variation"], f["stone_normal_strength"]),
@@ -672,13 +678,25 @@ def build_door(tri):
         return
     for path in eal.list_assets(DOOR_ROOT, recursive=True, include_folder=False) if eal.does_directory_exist(DOOR_ROOT) else []:
         eal.delete_asset(path.split(".")[0])
-    task = unreal.AssetImportTask()
-    task.set_editor_property("filename", DOOR_GLB)
-    task.set_editor_property("destination_path", DOOR_ROOT + "/Import")
-    task.set_editor_property("automated", True)
-    task.set_editor_property("replace_existing", True)
-    task.set_editor_property("save", False)
-    tools.import_asset_tasks([task])
+    # Les deux battants ont un pivot décalé. Interchange les convertit parfois en
+    # SkeletalMesh, alors que le jeu anime lui-même les cinq pièces rigides.
+    pipeline = unreal.load_asset("/Interchange/Pipelines/DefaultGLTFAssetsPipeline")
+    props = pipeline.get_editor_property("common_meshes_properties")
+    previous = props.get_editor_property("force_all_mesh_as_type")
+    try:
+        props.set_editor_property("force_all_mesh_as_type", unreal.InterchangeForceMeshType.IFMT_STATIC_MESH)
+        params = unreal.ImportAssetParameters()
+        params.set_editor_property("is_automated", True)
+        pipelines = []
+        for name in ("DefaultGLTFAssetsPipeline", "DefaultGLTFPipeline"):
+            path = unreal.SoftObjectPath()
+            path.import_text("/Interchange/Pipelines/{0}.{0}".format(name))
+            pipelines.append(path)
+        params.set_editor_property("override_pipelines", pipelines)
+        manager = unreal.InterchangeManager.get_interchange_manager_scripted()
+        manager.import_asset(DOOR_ROOT + "/Import", unreal.InterchangeManager.create_source_data(DOOR_GLB), params)
+    finally:
+        props.set_editor_property("force_all_mesh_as_type", previous)
     meshes = {}
     for path in eal.list_assets(DOOR_ROOT + "/Import", recursive=True, include_folder=False):
         a = unreal.load_asset(path.split(".")[0])
