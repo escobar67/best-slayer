@@ -12,7 +12,23 @@
 		"coop.leave_delay_s",
 		"contact",
 		"contremaitre.coop_hint",
+		"contremaitre.chaine_vivante.friction",
+		"contremaitre.chaine_vivante.sparks_ms",
+		"contremaitre.grappin_chaine.reel_s",
+		"contremaitre.grappin_chaine.grip_s",
+		"contremaitre.grappin_chaine.plant_s",
+		"contremaitre.grappin_chaine.wave_m",
+		"contremaitre.grappin_chaine.slack_fly",
+		"contremaitre.grappin_chaine.slack_taut",
+		"contremaitre.grappin_chaine.slack_held",
+		"contremaitre.grappin_chaine.hot_edge",
+		"contremaitre.grappin_chaine.last_link",
 		"contremaitre.model.shatter.vanish.hot_tint",
+		"contremaitre.model.ragdoll.more",
+		"contremaitre.model.ragdoll.blocks",
+		"contremaitre.model.ragdoll.knees",
+		"contremaitre.model.ragdoll.arms",
+		"contremaitre.model.ragdoll.limb_gain",
 		"contremaitre.model.shatter.vanish.edge_energy",
 		"contremaitre.model.clip_alias.windup_purge",
 		"contremaitre.model.clip_alias.attack_purge",
@@ -32,6 +48,8 @@
 		"contremaitre.attacks.exhaust",
 		"contremaitre.attacks.gutters",
 		"mere_crachat.coop_hint",
+		"mere_crachat.model.ragdoll.blocks",
+		"mere_crachat.model.ragdoll.tips",
 		"mere_crachat.model.shatter.vanish.hot_tint",
 		"mere_crachat.model.shatter.vanish.edge_energy",
 		"mere_crachat.model.clip_alias",
@@ -46,6 +64,8 @@
 		"mere_crachat.attacks.glands",
 		"mere_crachat.attacks.pounce",
 		"grand_recycleur.coop_hint",
+		"grand_recycleur.model.ragdoll.blocks",
+		"grand_recycleur.model.ragdoll.tips",
 		"grand_recycleur.model.shatter.vanish.hot_tint",
 		"grand_recycleur.model.shatter.vanish.edge_energy",
 		"grand_recycleur.pincer",
@@ -89,6 +109,15 @@
 		"leave_delay_s": 4.0
 	},
 	"contremaitre": {
+		"chaine_vivante": {
+			"_doc": "Chaîne pendue (BSChainSim). gravity : plus lourde que dans Godot (6), où elle flottait à cette échelle ; elle touche le sol, d'où friction (frein au sol) et sparks_ms (vitesse du crochet, m/s, à partir de laquelle il fait des étincelles).",
+			"gravity": 14.0, "friction": 0.35, "sparks_ms": 2.5
+		},
+		"grappin_chaine": {
+			"_doc": "Chaîne lancée (BSChainSim) : le crochet quitte le poing en grip_s, tombe au sol en plant_s s'il rate, revient en reel_s. wave_m : onde du lancer. slack_* : flèche de la chaîne, en part de sa portée (vol, traction, repos). hot_edge : arête du crochet qui rougeoie, points en m dans le repère de l'os crochet au repos (axes d'Unreal : x, y, z), de la pointe vers l'anneau.",
+			"last_link": 0.177, "reel_s": 0.32, "grip_s": 0.08, "plant_s": 0.12, "wave_m": 0.28, "slack_fly": 0.05, "slack_taut": 0.01, "slack_held": 0.07,
+			"hot_edge": [[-0.305, 0.155, -0.10], [-0.305, 0.156, -0.19], [-0.277, 0.138, -0.28], [-0.219, 0.109, -0.375], [-0.12, 0.06, -0.45], [0.0, -0.01, -0.47], [0.11, -0.04, -0.41], [0.15, -0.07, -0.28]]
+		},
 		"retreat": {
 			"_doc": "Survivants de la vague à l'arrivée du boss : style flee (ils courent jusqu'au bord le plus proche et sautent par-dessus), blast (soufflés par la chute), magnet (arrachés par l'aimant), rift (aspirés par la Faille). start_s premier départ, spread_s retard du plus éloigné, move_s durée de chacun, speed_ms, lift_m, sprint_ms (pointe de celui qui part du milieu), pace (au plus tant de fois sa vitesse de marche : sa foulée suit ; trop lent pour le bord, il saute et se défait en pleine course). Avant leur départ ils reculent (back_ms) en tremblant (shiver_deg). short : arrivée courte. Leur XP reste, sans butin.",
 			"style": "flee", "start_s": 0.5, "spread_s": 0.6, "move_s": 3.9, "speed_ms": 6.0, "sprint_ms": 13.0, "pace": 2.2, "back_ms": 1.0, "shiver_deg": 4.0,
@@ -105,6 +134,18 @@
 			"text": "Son grappin tient un allié ? Frappe la machine : le treuil lâche."
 		},
 		"model": {
+			"ragdoll": {
+				"_blocks_doc": "Pantin d'Unreal (BSBodyFall), sur les os de Godot : blocks = morceaux rigides (bas, gauche, droite, haut, puis le reste), knees = plient vers l'avant, arms = restent hors du torse, limb_gain = débattement en plus (à 50° les hanches le gardaient plié en deux), more = points en plus (sans les pieds, leur pointe traverse le sol).",
+				"blocks": [["Hips", "LeftUpLeg", "RightUpLeg", "Spine1"], ["Spine1", "LeftArm", "RightArm", "Neck", "Head"]],
+				"knees": ["LeftLeg", "RightLeg"],
+				"topple_mps": 6.5, "drop_mps": 0.0,
+				"limb_gain": {"LeftUpLeg": 1.9, "RightUpLeg": 1.9},
+				"arms": ["LeftArm", "LeftForeArm", "RightArm", "RightForeArm"],
+				"more": [
+					{"bone": "LeftFoot", "tip": "LeftToe_End", "radius": 0.06, "mass": 4, "swing": 30},
+					{"bone": "RightFoot", "tip": "RightToe_End", "radius": 0.06, "mass": 4, "swing": 30}
+				]
+			},
 			"clip_alias": {
 				"windup_purge": "windup_furnace",
 				"attack_purge": "attack_furnace",
@@ -284,6 +325,11 @@
 			"text": "Deux œufs brisés coup sur coup, par deux héros : l'acide la secoue deux fois plus."
 		},
 		"model": {
+			"ragdoll": {
+				"_blocks_doc": "Pantin d'Unreal (BSBodyFall), voir contremaitre. tips : bouts sans os, dans la pose de repos du modèle (m, repère d'Unreal).",
+				"blocks": [["pelvis", "leg_B_L", "leg_B_R", "head", "spine", "leg_F_L", "leg_F_R"]],
+				"tips": {"head+": [0.0, 0.727, 1.714], "foot_F_L+": [0.918, 1.416, 0.004], "foot_F_R+": [-0.918, 1.416, 0.004], "foot_B_L+": [1.202, -1.583, -0.086], "foot_B_R+": [-1.202, -1.583, -0.086]}
+			},
 			"saturation": 0.6,
 			"tint": "#A6CAC0",
 			"brightness": 1.13,
@@ -493,6 +539,11 @@
 			"stagger": 25.0
 		},
 		"model": {
+			"ragdoll": {
+				"_blocks_doc": "Pantin d'Unreal (BSBodyFall), voir contremaitre et mere_crachat. Ses bras sont déjà arrachés quand il tombe.",
+				"blocks": [["hips", "thigh_L", "thigh_R", "chest", "chest+"]],
+				"tips": {"chest+": [0.0, -0.066, 2.344], "foot_L+": [0.664, 0.351, 0.082], "foot_R+": [-0.664, 0.351, 0.082]}
+			},
 			"clip_alias": {
 				"windup_scrap": "windup_meltdown",
 				"attack_scrap": "attack_cubes",

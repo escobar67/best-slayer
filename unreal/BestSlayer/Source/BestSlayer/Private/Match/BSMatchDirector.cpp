@@ -546,8 +546,9 @@ void ABSMatchDirector::TickBossDeath(float Dt)
 		return;
 	}
 	DeathAge += Dt;
-	while (CorpseHits.Num() > 0 && DeathAge >= CorpseHits[0].At)
+	while (CorpseHits.Num() > 0 && UBSBossStage::CorpseLanded(FallingBoss.Get(), CorpseHitsDone, DeathAge, CorpseHits[0].At))
 	{
+		++CorpseHitsDone;
 		const FCorpseHit Hit = CorpseHits[0];
 		CorpseHits.RemoveAt(0);
 		TeamSound(TEXT("boss_corpse_fall"), true, CorpseAt, true, CorpseShake * Hit.Power);
@@ -1334,6 +1335,8 @@ void ABSMatchDirector::HandleBossDied()
 		bBossUp = Bosses.Num() > 0;
 		bQuietDeath = bBossUp;
 		CorpseHits.Reset();
+		CorpseHitsDone = 0;
+		FallingBoss = Boss;
 		ChimeAt = -1.f;
 		DeathAge = 0.f;
 		CorpseAt = Boss->GetActorLocation() - FVector(0.f, 0.f, Boss->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());

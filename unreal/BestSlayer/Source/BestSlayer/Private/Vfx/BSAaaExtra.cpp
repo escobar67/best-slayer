@@ -331,12 +331,27 @@ void BSAaaRecipes::Chain(FBSVfxMesh& Solid, const FVector& From, const FVector& 
 void BSAaaRecipes::ChainHeat(FBSVfxMesh& Glow, const FBSAaaView& View, const FVector& From, const FVector& To, float SagCm, float TimeS, float Heat, float EnergyRef, bool bCalm)
 {
 	using namespace BSAaaExtraDetail;
+	const int32 Steps = FMath::Clamp(FMath::RoundToInt(static_cast<float>((To - From).Size()) / 40.f), 2, 60);
+	TArray<FVector> Path;
+	for (int32 I = 0; I <= Steps; ++I)
+	{
+		const float T = static_cast<float>(I) / static_cast<float>(Steps);
+		Path.Add(From + (To - From) * T - Up * (SagCm * 4.f * T * (1.f - T)));
+	}
+	PathHeat(Glow, View, Path, TimeS, Heat, EnergyRef, bCalm);
+}
+
+void BSAaaRecipes::PathHeat(FBSVfxMesh& Glow, const FBSAaaView& View, const TArray<FVector>& Path, float TimeS, float Heat, float EnergyRef, bool bCalm)
+{
 	// Rouge du corps à corps, plus vif vers la tête : le bout qui frappe est le plus clair, sans virer à l'orange du feu
 	const FLinearColor Red(1.f, 0.16f, 0.05f), White(1.f, 0.26f, 0.13f);
 	const FVector2D Sharp(0.0, -1.0);
-	const float Len = static_cast<float>((To - From).Size());
-	const int32 Steps = FMath::Clamp(FMath::RoundToInt(Len / 40.f), 2, 60);
-	const auto At = [&](float T) { return From + (To - From) * T - Up * (SagCm * 4.f * T * (1.f - T)); };
+	if (Path.Num() < 2)
+	{
+		return;
+	}
+	const float Len = static_cast<float>((Path.Last() - Path[0]).Size());
+	const int32 Steps = Path.Num() - 1;
 	const auto Lit = [&](float T)
 	{
 		const float Run = bCalm ? 0.72f : 0.45f + 0.55f * BSVfxMath::Hash(FMath::FloorToInt(T * Len / 55.f - TimeS * 9.f), 4);
@@ -345,10 +360,34 @@ void BSAaaRecipes::ChainHeat(FBSVfxMesh& Glow, const FBSAaaView& View, const FVe
 	for (int32 I = 0; I < Steps; ++I)
 	{
 		const float T0 = static_cast<float>(I) / static_cast<float>(Steps), T1 = static_cast<float>(I + 1) / static_cast<float>(Steps);
-		const FVector A = At(T0), B = At(T1);
+		const FVector A = Path[I], B = Path[I + 1];
 		const FVector Side = FVector::CrossProduct((B - A).GetSafeNormal(), View.Fwd).GetSafeNormal();
 		const FVector S0 = Side * static_cast<double>(FMath::Lerp(7.f, 22.f, T0)), S1 = Side * static_cast<double>(FMath::Lerp(7.f, 22.f, T1));
 		Glow.Quad(A - S0, A + S0, B + S1, B - S1, Lit(T0), Lit(T0), Lit(T1), Lit(T1), Sharp, Sharp, Sharp, Sharp);
+	}
+}
+
+void BSAaaRecipes::EdgeHeat(FBSVfxMesh& Glow, const FBSAaaView& View, const TArray<FVector>& Edge, float WideCm, float Heat, float EnergyRef)
+{
+	const FLinearColor Red(1.f, 0.10f, 0.03f), Tip(1.f, 0.24f, 0.10f);
+	const FVector2D Sharp(0.0, -1.0);
+	const float Last = static_cast<float>(FMath::Max(Edge.Num() - 1, 1));
+	const auto Side = [&](int32 I)
+	{
+		const FVector Way = Edge[FMath::Min(I + 1, Edge.Num() - 1)] - Edge[FMath::Max(I - 1, 0)];
+		return FVector::CrossProduct(Way.GetSafeNormal(), View.Fwd).GetSafeNormal();
+	};
+	for (int32 Layer = 0; Heat > 0.f && Layer < 2; ++Layer)
+	{
+		// Un trait large et sombre dessous, un fil clair dessus, tous deux affinés vers la pointe
+		const auto Lit = [&](float K) { return BSVfxMath::WithAlpha(Layer == 0 ? Red : Tip, FMath::Clamp(Heat * (1.f - K) * (Layer == 0 ? 1.1f : 2.6f) / EnergyRef, 0.f, 1.f)); };
+		const auto Half = [&](float K) { return static_cast<double>(WideCm * (Layer == 0 ? 1.f : 0.3f) * FMath::Lerp(0.35f, 1.f, FMath::Min(K * 2.5f, 1.f))); };
+		for (int32 I = 0; I + 1 < Edge.Num(); ++I)
+		{
+			const float K0 = static_cast<float>(I) / Last, K1 = static_cast<float>(I + 1) / Last;
+			const FVector S0 = Side(I) * Half(K0), S1 = Side(I + 1) * Half(K1);
+			Glow.Quad(Edge[I] - S0, Edge[I] + S0, Edge[I + 1] + S1, Edge[I + 1] - S1, Lit(K0), Lit(K0), Lit(K1), Lit(K1), Sharp, Sharp, Sharp, Sharp);
+		}
 	}
 }
 

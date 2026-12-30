@@ -66,6 +66,7 @@ private:
 		float Power = 1.f;
 	};
 	TArray<FFall> Falls;
+	int32 FallsDone = 0;
 	float FallShake = 0.6f;
 	float ChimeDelayS = 0.8f;
 	float DeathAge = -1.f;

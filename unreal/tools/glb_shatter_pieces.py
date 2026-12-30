@@ -7,6 +7,9 @@ Une pièce = un os de `bosses.json > <boss> > model > shatter > pieces` et ses d
 que glb_piece_boxes.py). Un triangle va à la pièce dont les os le portent le plus. Chaque pièce est un nœud à son nom, en
 pose de repos, l'articulation à l'origine. Ni os, ni texture : BSBossRemains lui donne le matériau du boss.
 
+Même découpe pour le maillon que la chaîne du Contremaître recopie quand il lance son crochet (models.json > chain_of,
+BSBossChain) : le seul os `bosses.json > <boss> > grappin_chaine > link_bone`, sans la suite de la chaîne.
+
   python glb_shatter_pieces.py <id dans models.json> <sortie.glb>
 """
 import json
@@ -22,8 +25,8 @@ import glb_rest_pose as rest  # noqa: E402 — module voisin (lecture et écritu
 UINT = 5125
 
 
-def pieces_glb(source, pieces):
-    """GLB des pièces de `source` ; renvoie (glb, {pièce: triangles})."""
+def pieces_glb(source, pieces, keep=None):
+    """GLB des pièces de `source` (seulement celles de keep, si donné) ; renvoie (glb, {pièce: triangles})."""
     handle, posed = tempfile.mkstemp(suffix=".glb")
     os.close(handle)
     try:
@@ -85,7 +88,7 @@ def pieces_glb(source, pieces):
                 if best is not None:
                     corners[best] += [(tuple(points[v]), tuple(normals[v]), tuple(uvs[v])) for v in index[t:t + 3]]
     counts = {}
-    for name in pieces:
+    for name in keep or pieces:
         if not corners[name]:
             raise ValueError("pièce sans triangle : {}".format(name))
         joint = world(names.index(name))[12:15]
@@ -110,15 +113,25 @@ def add_indices(glb, index):
     return len(glb.gltf["accessors"]) - 1
 
 
+def cut_of(model, models, bosses):
+    """Découpe demandée par models.json : (GLB du boss, os qui se partagent les triangles, pièces gardées)."""
+    boss = model.get("chain_of") or model["shatter_of"]
+    source = os.path.join(ROOT, "assets", "models", *models[boss]["path"].split("/")) + ".glb"
+    if "chain_of" in model:
+        chain = bosses[boss]["grappin_chaine"]
+        pieces, keep = chain["bones"], [chain["link_bone"]]
+    else:
+        pieces = keep = bosses[boss]["model"]["shatter"]["pieces"]
+    if model["parts"] != keep:
+        raise ValueError("models.json > {} > parts ne suit plus bosses.json > {}".format(model["id"], boss))
+    return source, pieces, keep
+
+
 def main(model_id, path):
     with open(os.path.join(TOOLS, "models.json"), encoding="utf-8") as f:
         models = {m["id"]: m for m in json.load(f)["models"]}
-    boss = models[model_id]["shatter_of"]
     with open(os.path.join(ROOT, "assets", "data", "bosses.json"), encoding="utf-8") as f:
-        pieces = json.load(f)[boss]["model"]["shatter"]["pieces"]
-    if models[model_id]["parts"] != pieces:
-        raise ValueError("models.json > {} > parts ne suit plus bosses.json > {} > shatter > pieces".format(model_id, boss))
-    glb, counts = pieces_glb(os.path.join(ROOT, "assets", "models", *models[boss]["path"].split("/")) + ".glb", pieces)
+        glb, counts = pieces_glb(*cut_of(models[model_id], models, json.load(f)))
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     glb.write(path)
     print("{} : {} pièces, {} triangles".format(path, len(counts), sum(counts.values())))

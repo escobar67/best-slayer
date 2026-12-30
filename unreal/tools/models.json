@@ -716,6 +716,28 @@
 			"tag": "Astrarique"
 		},
 		{
+			"id": "contremaitre_maillon",
+			"path": "bosses/bos_contremaitre_maillon",
+			"kind": "static",
+			"chain_of": "contremaitre",
+			"_doc": "Deux anneaux de la chaîne du Contremaître, tirés de son GLB par glb_shatter_pieces.py (bosses.json > contremaitre > grappin_chaine > link_bone). BSBossChain les recopie jusqu'au crochet quand il lance sa chaîne. Géométrie seule : le jeu leur donne le matériau du boss.",
+			"parts": [
+				"chaine_3"
+			],
+			"owner": "contremaitre",
+			"game_scale": {
+				"file": "bosses.json",
+				"key": "contremaitre.model.scale",
+				"value_at_export": 3.15
+			},
+			"required_clips": [],
+			"look": {
+				"file": "aucun",
+				"key": "matériau du boss, posé par BSBossChain"
+			},
+			"tag": "ContremaitreMaillon"
+		},
+		{
 			"id": "astrarique_pieces",
 			"path": "bosses/bos_astrarique_pieces",
 			"kind": "static",

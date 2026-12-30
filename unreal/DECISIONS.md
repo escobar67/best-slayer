@@ -807,3 +807,10 @@ Rien ici n'a été vu en jeu : mesures, calculs et aperçus du cloud seulement. 
 - **Q-96. Les petits corps comptent ensemble devant le boss.** Seuls, ils ne le cachent pas ; à trois, si. Ils s'ouvrent alors tous. Un attaquant garde toujours 60 % de son corps. Un ennemi qui attend n'en garde que 30 %, ou 45 % à moins de 4 m du héros. `BSCrowdRank.cpp`.
 - **Q-97. La bannière du Glaneur Élite s'assourdit tant qu'il attend.** Elle attirait l'œil avant les vraies menaces. Elle reprend toute sa force dès qu'il attaque.
 - **Q-98. Le contrôle `horde` reste rouge, aucun seuil baissé.** 38 dépassements sur 56 vues. Le juge en voit peu à l'œil, mais la mesure reste stricte jusqu'au PC. À reprendre : boss à 52 % dans un coin de la Cour, foule peu détachée au Radôme, Tank vitreux en Fonderie ouest.
+
+### Parité avec Godot (30/12)
+
+- **Q-99. Un boss mort tombe de son poids, par un calcul à nous.** Le moteur physique d'Unreal demanderait des réglages faits à la main dans l'éditeur, et la chute changerait d'un PC à l'autre. `BSBodyFall` est pur et sans hasard : la même mort donne la même chute partout, et le cloud la teste. Réglages : ceux de Godot, plus des blocs rigides.
+- **Q-100. Le fracas suit le corps, pas l'horloge.** Poussière, secousse, cratère et flaque attendent que le corps touche vraiment le sol. Une chute qui n'en finit pas ne retient jamais la fin de partie plus de 4 s.
+- **Q-101. Le grappin lance la vraie chaîne.** Ses maillons s'allongent avec des copies du même modèle, et la pointe du crochet se tourne vers le sol pour mordre. Au moulinet, elle va devant.
+- **Q-102. Le Contremaître bascule plus fort que dans Godot** (6,5 m/s au lieu de 3,5). Sinon il s'effondre plié sur ses genoux ; là, il s'étale face contre terre avec deux chocs nets.

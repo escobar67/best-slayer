@@ -56,6 +56,10 @@ namespace BSAaaRecipes
 	/** Arête chaude le long de la chaîne lancée : elle se lit de loin sur un sol gris. Heat 0..1. */
 	BESTSLAYER_API void ChainHeat(FBSVfxMesh& Glow, const FBSAaaView& View, const FVector& From, const FVector& To, float SagCm, float TimeS, float Heat, float EnergyRef, bool bCalm = false);
 	/** Tête de la chaîne : fer chauffé à blanc sur ses arêtes, halo rouge. Dir nul : masse à pointes, sinon crochet. */
+	/** La même arête le long d'une chaîne déjà posée (celle du modèle). */
+	BESTSLAYER_API void PathHeat(FBSVfxMesh& Glow, const FBSAaaView& View, const TArray<FVector>& Path, float TimeS, float Heat, float EnergyRef, bool bCalm = false);
+	/** Arête chaude d'un crochet : une ligne brisée, la plus vive à son premier point (la pointe). */
+	BESTSLAYER_API void EdgeHeat(FBSVfxMesh& Glow, const FBSAaaView& View, const TArray<FVector>& Edge, float WideCm, float Heat, float EnergyRef);
 	BESTSLAYER_API void HeadHeat(FBSVfxMesh& Glow, const FBSAaaView& View, const FVector& At, const FVector& Dir, float SizeCm, float SpinDeg, float Heat, float EnergyRef);
 	/** Couleur des coups d'objet : acier gris, à peine vert, loin des quatre héros et de la foudre. */
 	inline FLinearColor ItemSteel() { return FLinearColor(0.55f, 0.62f, 0.60f); }

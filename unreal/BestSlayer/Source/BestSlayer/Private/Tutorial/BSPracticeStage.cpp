@@ -450,6 +450,7 @@ void ABSPracticeStage::HandleBossDied()
 	}
 	FallAt = Body->GetActorLocation() - FVector(0.0, 0.0, Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
 	Falls.Reset();
+	FallsDone = 0;
 	const FString Impacts = BossId + TEXT(".model.death_impacts");
 	for (int32 I = 0; I < BossJson.ArrayNum(Impacts); ++I)
 	{
@@ -567,8 +568,9 @@ void ABSPracticeStage::WatchFall(float Dt)
 		return;
 	}
 	DeathAge += Dt;
-	while (Falls.Num() > 0 && DeathAge >= Falls[0].At)
+	while (Falls.Num() > 0 && UBSBossStage::CorpseLanded(Corpse.Get(), FallsDone, DeathAge, Falls[0].At))
 	{
+		++FallsDone;
 		const float Power = Falls[0].Power;
 		Falls.RemoveAt(0);
 		PlayAt(TEXT("boss_corpse_fall"), FallAt);

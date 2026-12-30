@@ -226,6 +226,9 @@ private:
 	/** Chaîne du Contremaître de cette image (arête chaude, DrawGlow). */
 	FVector ChainFrom = FVector::ZeroVector, ChainTo = FVector::ZeroVector;
 	float ChainSag = 0.f, ChainK = 0.f, ChainDustIn = 0.f;
+	/** Le Contremaître lance la chaîne de son propre modèle (UBSBossStage::ChainOf) : ligne affichée et arête du crochet. */
+	TArray<FVector> OwnPath, OwnEdge;
+	bool bOwnChain = false;
 	/** Tête au bout de la chaîne : direction du crochet (nulle pour la masse), taille, rotation. */
 	FVector HeadDir = FVector::ZeroVector;
 	float HeadCm = 84.f, HeadSpin = 0.f;

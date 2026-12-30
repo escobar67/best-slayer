@@ -37,8 +37,8 @@ foreach ($m in $Models) {
     try {
         $dst = Join-Path $Root ("unreal\BestSlayer\SourceArt\" + $m.path + ".glb")
         New-Item -ItemType Directory -Force -Path (Split-Path $dst) | Out-Null
-        # Pièces d'un boss qui se brise : tirées de son GLB, sans texture ni os ; rien d'autre à préparer.
-        if ($m.shatter_of) {
+        # Pièces d'un boss qui se brise, maillon de sa chaîne : tirées de son GLB, sans texture ni os ; rien d'autre à préparer.
+        if ($m.shatter_of -or $m.chain_of) {
             & $Python (Join-Path $PSScriptRoot "glb_shatter_pieces.py") $m.id $dst
             if ($LASTEXITCODE -ne 0) { throw "Découpe des pièces en échec : $dst" }
             Write-Host ("{0} prêt : {1}" -f $m.id, $dst)

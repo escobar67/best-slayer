@@ -36,6 +36,7 @@ void FBSClipAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSecon
 		Spins = Player->GetSpins();
 		Gesture = Player->GetGesture();
 		Rope = Player->GetRope();
+		Lay = Player->GetLay();
 		if (ArmPairs.Num() != Player->GetArmPairs().Num())
 		{
 			ArmPairs = Player->GetArmPairs();
@@ -202,11 +203,55 @@ namespace
 			const FQuat Turn = Old.IsNearlyZero() || New.IsNearlyZero() ? FQuat::Identity : FQuat::FindBetweenNormals(Old, New);
 			Laid.Add(FTransform((Turn * Now[I].GetRotation()).GetNormalized(), Points[I], Now[I].GetScale3D()));
 		}
+		if (Rope.ProngShare > 0.0)
+		{
+			// Le crochet roule sur la chaîne pour mordre du bon côté
+			FTransform& Hook = Laid.Last();
+			const FVector Axis = (Points.Last() - Points[Points.Num() - 2]).GetSafeNormal();
+			const auto Across = [&Axis](const FVector& V) { return (V - Axis * FVector::DotProduct(V, Axis)).GetSafeNormal(); };
+			const FVector Has = Across(Hook.GetRotation().RotateVector(Rope.Prong));
+			const FVector Wants = Across(Rope.ProngTo);
+			if (!Has.IsNearlyZero() && !Wants.IsNearlyZero())
+			{
+				const double Angle = FMath::Atan2(FVector::DotProduct(FVector::CrossProduct(Has, Wants), Axis), FVector::DotProduct(Has, Wants));
+				Hook.SetRotation((FQuat(Axis, Angle * Rope.ProngShare) * Hook.GetRotation()).GetNormalized());
+			}
+		}
 		for (int32 I = 0; I < Links.Num(); ++I)
 		{
 			const FCompactPoseBoneIndex Parent = Bones.GetParentBoneIndex(Links[I]);
 			const FTransform Holder = I > 0 && Parent == Links[I - 1] ? Laid[I - 1] : Space.GetComponentSpaceTransform(Parent);
 			Pose[Links[I]] = Laid[I].GetRelativeTransform(Holder);
+		}
+	}
+}
+
+namespace
+{
+	/** Pose chaque os de la chute à sa place dans le maillage ; ceux qu'elle ne tient pas gardent leur angle sur leur parent. */
+	void LayBody(FCompactPose& Pose, const FBSBoneLay& Lay)
+	{
+		const FBoneContainer& Bones = Pose.GetBoneContainer();
+		TMap<int32, int32> Held;
+		for (int32 I = 0; I < Lay.Bones.Num() && I < Lay.Places.Num(); ++I)
+		{
+			const int32 PoseIndex = Bones.GetPoseBoneIndexForBoneName(Lay.Bones[I]);
+			const FCompactPoseBoneIndex Bone = PoseIndex == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE) : Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(PoseIndex));
+			if (Bone.IsValid()) { Held.Add(Bone.GetInt(), I); }
+		}
+		TArray<FTransform> Placed; // les parents passent toujours avant leurs enfants
+		for (const FCompactPoseBoneIndex Bone : Pose.ForEachBoneIndex())
+		{
+			const FTransform Holder = Bone.IsRootBone() ? FTransform::Identity : Placed[Bones.GetParentBoneIndex(Bone).GetInt()];
+			if (const int32* At = Held.Find(Bone.GetInt()))
+			{
+				Placed.Add(Lay.Places[*At]);
+				Pose[Bone] = Lay.Places[*At].GetRelativeTransform(Holder);
+			}
+			else
+			{
+				Placed.Add(Pose[Bone] * Holder);
+			}
 		}
 	}
 }
@@ -234,7 +279,14 @@ namespace
 bool FBSClipAnimProxy::Evaluate(FPoseContext& Output)
 {
 	EvaluateClips(Output);
-	Living.Plant(Output);
+	if (Lay.Bones.Num() > 0)
+	{
+		LayBody(Output.Pose, Lay);
+	}
+	else
+	{
+		Living.Plant(Output);
+	}
 	EvaluateRope(Output);
 	return true;
 }

@@ -47,6 +47,17 @@ struct FBSBoneRope
 {
 	TArray<FName> Bones;
 	TArray<FVector> Points;
+	/** Pointe du crochet dans le repère de son os, où elle doit regarder (repère du maillage), et part de ce tour ; 0 : libre. */
+	FVector Prong = FVector::ZeroVector;
+	FVector ProngTo = FVector::ZeroVector;
+	double ProngShare = 0.0;
+};
+
+/** Corps qui tombe de son poids (BSBossRemains) : place entière de certains os dans le repère du maillage, les autres suivent. */
+struct FBSBoneLay
+{
+	TArray<FName> Bones;
+	TArray<FTransform> Places;
 };
 
 /** Côté évaluation (fils de travail) : copie de l'état du jeu à chaque image, pile de clips et leurs poids. */
@@ -65,6 +76,7 @@ struct FBSClipAnimProxy : public FAnimInstanceProxy
 	FBSBodyGesture Gesture;
 	TArray<FBSBoneSpin> Spins;
 	FBSBoneRope Rope;
+	FBSBoneLay Lay;
 	/** Os de bras → os d'en face, parents d'abord. */
 	TArray<TPair<FName, FName>> ArmPairs;
 	/** Corps vivant : jambes, pieds, regard, choc, souffle (BSBodyPose). Éteint ou non relié : fondu enchaîné d'origine. */
@@ -132,6 +144,9 @@ public:
 	/** Chaîne couchée par la physique, à la place du clip ; vide : aucune. */
 	void SetRope(const FBSBoneRope& InRope) { Rope = InRope; }
 	const FBSBoneRope& GetRope() const { return Rope; }
+	/** Corps posé par sa chute, à la place du clip et des pieds tenus ; vide : aucun. La chaîne se pose par-dessus. */
+	void SetLay(const FBSBoneLay& InLay) { Lay = InLay; }
+	const FBSBoneLay& GetLay() const { return Lay; }
 
 	/** État lu par le proxy (fil du jeu). */
 	const TArray<FBSClipPlayback>& GetClips() const { return Clips; }
@@ -155,6 +170,7 @@ private:
 	TArray<FBSBoneSpin> Spins;
 	FBSBodyGesture Gesture;
 	FBSBoneRope Rope;
+	FBSBoneLay Lay;
 	TArray<TPair<FName, FName>> ArmPairs;
 	FBSBodyDriver Living;
 

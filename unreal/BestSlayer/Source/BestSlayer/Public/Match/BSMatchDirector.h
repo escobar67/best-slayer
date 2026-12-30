@@ -378,6 +378,9 @@ private:
 	};
 	/** Chocs de la dépouille au sol qui restent à jouer, dans l'ordre. */
 	TArray<FCorpseHit> CorpseHits;
+	/** Celui qui tombe, et ses chocs déjà joués. */
+	TWeakObjectPtr<ABSBossBase> FallingBoss;
+	int32 CorpseHitsDone = 0;
 	FVector CorpseAt = FVector::ZeroVector;
 	/** Temps de jeu depuis la mort du boss ; négatif : rien à jouer. */
 	float DeathAge = -1.f;

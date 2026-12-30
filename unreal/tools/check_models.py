@@ -333,6 +333,22 @@ def check_pieces(mid, model, models, errors):
                 break
 
 
+def check_link(mid, model, models, errors):
+    """Maillon recopié par BSBossChain : deux anneaux entiers, aussi longs que le pas de la chaîne (sinon des trous se
+    voient entre les copies), et rangés là où le jeu les cherche."""
+    import glb_shatter_pieces
+    if model["path"] != "bosses/bos_{}_maillon".format(model["chain_of"]):
+        errors.append("{} : path ne suit plus BSBossChain (bos_<boss>_maillon)".format(mid))
+    try:
+        glb, _ = glb_shatter_pieces.pieces_glb(*glb_shatter_pieces.cut_of(model, models, load(os.path.join(DATA, "bosses.json"))))
+    except ValueError as wrong:
+        errors.append("{} : {}".format(mid, wrong))
+        return
+    bounds = glb.gltf["accessors"][glb.gltf["meshes"][0]["primitives"][0]["attributes"]["POSITION"]]
+    if len(glb.gltf["nodes"]) != 1 or bounds["max"][1] - bounds["min"][1] < 0.273:
+        errors.append("{} : maillon plus court que le pas de la chaîne (0,273 m)".format(mid))
+
+
 def main():
     errors = []
     models = {m["id"]: m for m in load(os.path.join(TOOLS, "models.json"))["models"]}
@@ -409,6 +425,9 @@ def main():
     godot = find_godot()
     exported = tempfile.mkdtemp(prefix="bs-check-models-") if godot else None
     for mid, model in models.items():
+        if model.get("chain_of"):
+            check_link(mid, model, models, errors)
+            continue
         if model.get("shatter_of"):
             check_pieces(mid, model, models, errors)
             continue

@@ -39,18 +39,6 @@ namespace BSBossRemainsDetail
 		return FVector2D(static_cast<double>(Sheet.Json.NumberOr(FBSFlatJson::Key(List, 0), static_cast<float>(Low))), static_cast<double>(Sheet.Json.NumberOr(FBSFlatJson::Key(List, 1), static_cast<float>(High))));
 	}
 
-	/** Pose de repos dans le repère du maillage. */
-	TArray<FTransform> RestPose(const FReferenceSkeleton& Bones)
-	{
-		TArray<FTransform> Pose;
-		for (int32 I = 0; I < Bones.GetNum(); ++I)
-		{
-			const int32 Parent = Bones.GetParentIndex(I);
-			Pose.Add(Parent >= 0 ? Bones.GetRefBonePose()[I] * Pose[Parent] : Bones.GetRefBonePose()[I]);
-		}
-		return Pose;
-	}
-
 	void Ring(ABSBossBase& Boss, const FString& Sound, const FVector& At)
 	{
 		UBSAudioSubsystem* Audio = Boss.GetWorld()->GetSubsystem<UBSAudioSubsystem>();
@@ -59,6 +47,17 @@ namespace BSBossRemainsDetail
 			Audio->PlayEvent(Sound, At);
 		}
 	}
+}
+
+TArray<FTransform> FBSBossRemains::RestPose(const FReferenceSkeleton& Bones)
+{
+	TArray<FTransform> Pose;
+	for (int32 I = 0; I < Bones.GetNum(); ++I)
+	{
+		const int32 Parent = Bones.GetParentIndex(I);
+		Pose.Add(Parent >= 0 ? Bones.GetRefBonePose()[I] * Pose[Parent] : Bones.GetRefBonePose()[I]);
+	}
+	return Pose;
 }
 
 FName FBSBossRemains::BoneNamed(const ABSBossBase& Boss, const FString& Name)
@@ -112,6 +111,7 @@ void FBSBossRemains::Begin(ABSBossBase& Boss, const FBSFlatJson& BossJson, const
 			PieceBoxes.Add(Box);
 		}
 	}
+	SetupFall(Boss, BossJson);
 	bPieces = PieceBones.Num() > 0;
 	FBSRemainBox Trunk;
 	if (bPieces && !bKeepBody && Trunk.Load(Boxes, Id, TEXT("corps")))
@@ -122,6 +122,108 @@ void FBSBossRemains::Begin(ABSBossBase& Boss, const FBSFlatJson& BossJson, const
 		// Milieu du corps par rapport à son os : placé pour de bon à l'éclatement
 		Body.Center = (Trunk.Center - Trunk.Joint) * Scale;
 	}
+}
+
+void FBSBossRemains::SetupFall(const ABSBossBase& Boss, const FBSFlatJson& BossJson)
+{
+	const USkeletalMeshComponent* Mesh = Boss.GetMesh();
+	const FString Row = Id + TEXT(".model.ragdoll");
+	if (!bKeepBody || !BossJson.BoolOr(Row + TEXT(".enabled"), true) || !Cast<UBSClipAnimInstance>(Mesh->GetAnimInstance()) ||
+		!Fall.Setup(BossJson, Row, Mesh->GetComponentScale().Z * static_cast<double>(BSBossRemainsDetail::MetreCm)))
+	{
+		return;
+	}
+	const FReferenceSkeleton& Bones = Mesh->GetSkeletalMeshAsset()->GetRefSkeleton();
+	const TArray<FTransform> Rest = RestPose(Bones);
+	const FString Prefix = BossJson.TextOr(Row + TEXT(".prefix"), FString());
+	for (const FString& Joint : Fall.GetJoints())
+	{
+		const bool bTip = Joint.EndsWith(TEXT("+"));
+		const FName Bone = BoneNamed(Boss, Prefix + (bTip ? Joint.LeftChop(1) : Joint));
+		const TArray<float> At = BossJson.Numbers(Row + TEXT(".tips.") + Joint);
+		if (Bone.IsNone() || (bTip && At.Num() != 3))
+		{
+			UE_LOG(LogBestSlayer, Warning, TEXT("Chute de %s : %s manque dans le modèle, il garde son clip de mort"), *Id, *Joint);
+			return;
+		}
+		FallBones.Add(Bone);
+		FallTips.Add(bTip ? Rest[Mesh->GetBoneIndex(Bone)].InverseTransformPosition(FVector(static_cast<double>(At[0]), static_cast<double>(At[1]), static_cast<double>(At[2])) * static_cast<double>(BSBossRemainsDetail::MetreCm)) : FVector::ZeroVector);
+	}
+	FallAtS = BossJson.NumberOr(Row + TEXT(".at_s"), 0.9f);
+	MaxLandings = FMath::Max(BossJson.ArrayNum(Row + TEXT(".landing_powers")), 1);
+	bFalls = true;
+}
+
+void FBSBossRemains::StartFall(ABSBossBase& Boss, const TArray<FVector>& Now)
+{
+	USkeletalMeshComponent* Mesh = Boss.GetMesh();
+	for (int32 I = 0; I < Fall.NumParts(); ++I)
+	{
+		const FName Bone = FallBones[Fall.GetJoints().Find(Fall.PartBone(I))];
+		LaidBones.Add(Bone);
+		LaidFrom.Add(Mesh->GetBoneTransform(Mesh->GetBoneIndex(Bone)));
+	}
+	// Les murs proches arrêtent sa chute
+	TArray<FBSFallWall> Walls;
+	const FVector From(Boss.GetActorLocation().X, Boss.GetActorLocation().Y, static_cast<double>(FloorZ) + 140.0);
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(BSBossFallWall), false, &Boss);
+	for (int32 I = 0; I < 16; ++I)
+	{
+		const double Turn = static_cast<double>(I) * PI / 8.0;
+		FHitResult Hit;
+		if (Boss.GetWorld()->LineTraceSingleByObjectType(Hit, From, From + FVector(FMath::Cos(Turn), FMath::Sin(Turn), 0.0) * 900.0, FCollisionObjectQueryParams(ECC_WorldStatic), Params) &&
+			!Hit.bStartPenetrating && FMath::Abs(Hit.ImpactNormal.Z) < 0.6)
+		{
+			FBSFallWall Wall;
+			Wall.At = Hit.ImpactPoint;
+			Wall.Out = FVector(Hit.ImpactNormal.X, Hit.ImpactNormal.Y, 0.0).GetSafeNormal();
+			Wall.ReachCm = 170.0;
+			Walls.Add(Wall);
+		}
+	}
+	const FVector Ahead = Boss.GetActorForwardVector();
+	Fall.Start(Now, FallWas, static_cast<double>(FallPaceS), FVector(Ahead.X, Ahead.Y, 0.0), static_cast<double>(FloorZ), Walls);
+}
+
+void FBSBossRemains::TickFall(ABSBossBase& Boss, float Dt)
+{
+	USkeletalMeshComponent* Mesh = Boss.GetMesh();
+	UBSClipAnimInstance* Anim = Mesh ? Cast<UBSClipAnimInstance>(Mesh->GetAnimInstance()) : nullptr;
+	if (!Anim)
+	{
+		bFalls = false;
+		return;
+	}
+	if (!Fall.IsStarted())
+	{
+		TArray<FVector> Now;
+		for (int32 I = 0; I < FallBones.Num(); ++I) { Now.Add(Mesh->GetBoneTransform(Mesh->GetBoneIndex(FallBones[I])).TransformPosition(FallTips[I])); }
+		if (Age < FallAtS || FallWas.Num() == 0)
+		{
+			FallWas = Now;
+			FallPaceS = Dt;
+			return;
+		}
+		StartFall(Boss, Now);
+	}
+	if (Fall.Step(Dt) > 0.f)
+	{
+		++Landings;
+	}
+	if (Fall.IsAtRest())
+	{
+		Landings = FMath::Max(Landings, MaxLandings);
+	}
+	Anim->SetRate(0.f); // les os que la chute ne tient pas (doigts, mâchoire) restent où la mort les a pris
+	const FTransform Space = Mesh->GetComponentTransform();
+	FBSBoneLay Lay;
+	Lay.Bones = LaidBones;
+	for (int32 I = 0; I < LaidBones.Num(); ++I)
+	{
+		const FQuat Turn = BSBossRemainsDetail::ToQuat(Fall.PartTurn(I)) * LaidFrom[I].GetRotation();
+		Lay.Places.Add(FTransform(Turn.GetNormalized(), Fall.PartAt(I), LaidFrom[I].GetScale3D()).GetRelativeTransform(Space));
+	}
+	Anim->SetLay(Lay);
 }
 
 void FBSBossRemains::LoadNextPiece()
@@ -527,7 +629,8 @@ void FBSBossRemains::HitGround(ABSBossBase& Boss)
 		bGround = true;
 		return;
 	}
-	if (Age < Cfg.N(Block + TEXT(".at_s"), 1.5f))
+	// Un corps qui tombe de son poids creuse le sol quand il le touche pour de bon
+	if (bFalls ? Landings < MaxLandings : Age < Cfg.N(Block + TEXT(".at_s"), 1.5f))
 	{
 		return;
 	}
@@ -612,6 +715,10 @@ bool FBSBossRemains::Tick(ABSBossBase& Boss, float Dt)
 	if (bBurst)
 	{
 		TickParts(Boss, Dt);
+	}
+	if (bFalls)
+	{
+		TickFall(Boss, Dt);
 	}
 	TickSmoke(Boss, Dt);
 	if (!bDark && Cfg.Json.Has(TEXT("lights_off.at_s")))

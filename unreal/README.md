@@ -164,8 +164,10 @@ Règles :
   `Hero/Control/BSHeroDress` (toi, tes alliés, le hub, le tutoriel). Aperçu sans Unreal, avec la vraie simulation :
   `tools/cloth-preview/render.py` (corps vivant compris ; `pres` en dernier argument : le dos de près). Clips, os ou chaînes changés : relancer aussi `tools/cloth-preview/bake_clips.py`,
   qui refait les vrais gestes joués par les tests `BestSlayer.HeroCloth`.
-- Non porté (à refaire côté Unreal) : chaîne vivante du Contremaître (`chaine_vivante.gd`, SpringBone), variété de foule
-  (`feedback.json > crowd_variety`).
+- **Chaîne et chute des boss** : la chaîne du Contremaître (`Presentation/BSChainSim`, posée par `BSBossChain`) pend, traîne
+  et se lance avec ses propres maillons ; `bos_contremaitre_maillon` (préparé par `prepare-models.ps1`) lui donne ses
+  maillons en plus, sinon l'ancienne chaîne dessinée revient. À leur mort, Contremaître, Mère-Crachat et Recycleur tombent
+  de leur poids (`Presentation/BSBodyFall`, `bosses.json > model > ragdoll` et ses blocs dans `Data/reglages/`).
 
 ## Lancer le jeu
 

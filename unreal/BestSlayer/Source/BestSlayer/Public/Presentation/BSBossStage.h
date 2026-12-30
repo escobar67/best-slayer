@@ -5,6 +5,7 @@
 #include "Hero/Common/BSFlatJson.h"
 #include "Presentation/BSArrivalFx.h"
 #include "Presentation/BSBossArrival.h"
+#include "Presentation/BSBossChain.h"
 #include "Presentation/BSForgeDoorModel.h"
 #include "Presentation/BSBossRemains.h"
 #include "Presentation/BSRecyclerShow.h"
@@ -55,6 +56,10 @@ public:
 	static float RevealOf(const ABSBossBase* InBoss, float Fallback);
 	/** Le corps de ce boss mort est tenu par sa mise en scène (morceaux projetés) : ne pas le cacher. */
 	static bool HoldsBody(const ABSBossBase* InBoss);
+	/** Chaîne de son propre modèle, si ce boss en a une et qu'elle montre ses lancers ; nul sinon. */
+	static const FBSBossChain* ChainOf(const ABSBossBase* InBoss);
+	/** Vrai quand la dépouille a touché le sol pour la Index-ième fois : sa vraie chute quand elle en a une, sinon l'heure prévue. */
+	static bool CorpseLanded(const ABSBossBase* InBoss, int32 Index, float Age, float PlannedS);
 	/** Une entrée de boss tient la caméra du joueur local. */
 	static bool HoldsView(const UWorld* World);
 	/** Drapeau du profil « ce boss est déjà entré devant moi » : son arrivée suivante est courte (bosses.json > arrival_short). */
@@ -91,6 +96,9 @@ private:
 		bool bNoted = false;
 		/** Grand Recycleur seulement : corps en pièces, scies, morceaux. */
 		TSharedPtr<FBSRecyclerShow> Recycler;
+		/** Contremaître : sa chaîne pend, se lance et revient. */
+		TSharedPtr<FBSBossChain> Chain;
+		bool bChainTried = false;
 		/** Mort : morceaux projetés, fumées, dépouille qui se défait. */
 		TSharedPtr<FBSBossRemains> Remains;
 		FVector LastAt = FVector::ZeroVector;

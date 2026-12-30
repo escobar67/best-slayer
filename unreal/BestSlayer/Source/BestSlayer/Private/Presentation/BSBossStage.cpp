@@ -130,6 +130,27 @@ bool UBSBossStage::HoldsBody(const ABSBossBase* InBoss)
 	return Show && Show->Remains.IsValid() && Show->Remains->ThrowsPieces();
 }
 
+bool UBSBossStage::CorpseLanded(const ABSBossBase* InBoss, int32 Index, float Age, float PlannedS)
+{
+	const UWorld* W = InBoss ? InBoss->GetWorld() : nullptr;
+	const UBSBossStage* Stage = W ? W->GetSubsystem<UBSBossStage>() : nullptr;
+	const FShow* Show = Stage ? Stage->Shows.FindByPredicate([InBoss](const FShow& One) { return One.Actor.Get() == InBoss; }) : nullptr;
+	if (!Show || !Show->Remains.IsValid() || !Show->Remains->FallsFreely())
+	{
+		return Age >= PlannedS;
+	}
+	constexpr float LongestS = 4.f; // une chute qui n'en finit pas ne retient pas la fin de la partie
+	return Show->Remains->NumLandings() > Index || Age >= PlannedS + LongestS;
+}
+
+const FBSBossChain* UBSBossStage::ChainOf(const ABSBossBase* InBoss)
+{
+	const UWorld* W = InBoss ? InBoss->GetWorld() : nullptr;
+	const UBSBossStage* Stage = W ? W->GetSubsystem<UBSBossStage>() : nullptr;
+	const FShow* Show = Stage ? Stage->Shows.FindByPredicate([InBoss](const FShow& One) { return One.Actor.Get() == InBoss; }) : nullptr;
+	return Show && Show->Chain.IsValid() && Show->Chain->ShowsThrow() ? Show->Chain.Get() : nullptr;
+}
+
 bool UBSBossStage::HoldsView(const UWorld* World)
 {
 	const UBSBossStage* Stage = World ? World->GetSubsystem<UBSBossStage>() : nullptr;
@@ -412,6 +433,24 @@ void UBSBossStage::TickShow(FShow& Show, ABSBossBase& Actor, float Dt)
 		if (Recycleur->IsDead())
 		{
 			Show.Recycler->TickDeath(Show.LastAt, Dt);
+		}
+	}
+	if (!Show.bChainTried && Actor.GetMesh() && Actor.GetMesh()->GetSkeletalMeshAsset())
+	{
+		Show.bChainTried = true;
+		const TSharedPtr<FBSBossChain> Chain = MakeShared<FBSBossChain>();
+		if (Chain->Begin(Actor, BossJson)) { Show.Chain = Chain; }
+	}
+	if (Show.Chain.IsValid())
+	{
+		if (Show.Remains.IsValid() && Show.Remains->HoldsRope())
+		{
+			Show.Chain->End();
+			Show.Chain.Reset();
+		}
+		else
+		{
+			Show.Chain->Tick(Actor, Dt); // mort en plein lancer : elle revient au poing avant de tomber
 		}
 	}
 	if (Actor.IsDead())
