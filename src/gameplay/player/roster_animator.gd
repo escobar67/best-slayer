@@ -112,6 +112,7 @@ var inertia: Node
 var feet: Node
 ## Fin du clip en cours au-delà de la durée tenue : effacée dès que le héros se déplace (`tail_cancel`).
 var _tail_left := 0.0
+var _kick_clip := ""   # clip du dernier coup : sa jambe de frappe vaut tant qu'il joue
 var _running := false
 var _min_vy := 0.0
 var _hit_pending := false
@@ -600,6 +601,9 @@ func _kit_strike(key: String, hold: float, priority: int, lead := -1.0) -> bool:
 	var anim := _playback.get_animation(clip)
 	var impact := float(anim.get_meta("impact", 0.0))
 	_play_at_one(clip, hold, priority, clampf(impact - lead, 0.0, anim.length), BLEND, lead)
+	if feet != null:
+		feet.set("kicking", ["left", "right"].find(str((_kit_cfg.get("kick_leg", {}) as Dictionary).get(key, ""))))
+		_kick_clip = clip
 	return true
 
 
@@ -721,6 +725,9 @@ func _kit_locomotion(delta: float, speed: float, guard: bool) -> void:
 		_min_vy = minf(_min_vy, player.velocity.y)
 	if feet != null:
 		feet.set("running", _lock_left <= 0.0 and _playback.assigned_animation == kit_clip("run_start"))
+		if _playback.assigned_animation != _kick_clip:
+			feet.set("kicking", -1)
+		feet.set("braking", kit_clip("run_stop") != "" and _playback.assigned_animation == kit_clip("run_stop"))
 	if _lock_left > 0.0 or suspended:
 		return
 	_priority = 0

@@ -438,7 +438,7 @@ func _top_at(pos: Vector2) -> Variant:
 	var at := global_transform * Vector3(pos.x, 0.0, pos.y)
 	var hit := get_world_3d().direct_space_state.intersect_ray(
 			PhysicsRayQueryParameters3D.create(at + Vector3.UP * float(cfg.get("decor_probe_m", 40.0)), at + Vector3.DOWN * 4.0,
-				0x7FFFFFFF & ~BossRagdoll.RAGDOLL_LAYER))   # une dépouille en pantin n'est pas du décor
+				0x7FFFFFFF & ~(BossRagdoll.RAGDOLL_LAYER | BossRagdoll.CROWD_LAYER)))   # une dépouille en pantin n'est pas du décor
 	if hit.is_empty() or (hit["normal"] as Vector3).y < 0.85:
 		return null
 	return hit["position"]

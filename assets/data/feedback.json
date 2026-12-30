@@ -291,12 +291,14 @@
 		"color": "#FFE9C4"
 	},
 	"enemy_ragdoll": {
-		"_doc": "Pantins des petits ennemis (enemy_ragdoll.gd) : max par qualité (au-delà, mort animée) ; push, lift, topple (m/s), spin (rad/s) ; types : os, push_mult, topple_mult, tumble_rps.",
+		"_doc": "Pantins des petits ennemis (enemy_ragdoll.gd) : max par qualité (au-delà, mort animée) ; push, lift, topple (m/s), spin (rad/s) ; types : os ou parts, push_mult, topple_mult, tumble_rps.",
 		"enabled": true, "max": [0, 6, 12], "fall_s": 4.6, "vary": 0.25, "spread_deg": 16.0, "carry": 0.5, "carry_max_mps": 3.0,
 		"light": {"push_mps": 2.2, "lift_mps": 1.0, "topple_mps": 4.4, "spin_rps": 1.5},
 		"heavy": {"push_mps": 4.6, "lift_mps": 2.0, "topple_mps": 8.0, "spin_rps": 4.0},
 		"friction": 0.8, "bounce": 0.1, "linear_damp": 0.1, "angular_damp": 1.5,
 		"landing": {"_doc": "fall_mps = chute minimale ; gap_s = écart mini entre deux sons.", "fall_mps": 1.2, "sound": "pantin_chute_leger", "dust": 3, "dust_size": 0.8, "dust_color": "#6A625A", "gap_s": 0.06},
+		"block": {"slide_m": 0.4, "fall_min_s": 0.45, "void_m": 8.0, "bounce": 0.06, "rest_s": 0.25},
+		"dim": {"time_s": 0.7, "glass": 0.85},
 		"types": {
 			"faucheur": {"prefix": "mixamorig_", "topple_mult": 1.0, "bones": [
 				{"bone": "Hips", "tip": "Spine1", "radius": 0.13, "mass": 12, "joint": "none"},
@@ -347,6 +349,19 @@
 				{"bone": "tail_1", "tip": "tail_2", "radius": 0.1, "mass": 3, "swing": 40, "twist": 15},
 				{"bone": "thigh_L", "tip": "shin_L", "radius": 0.09, "mass": 4, "swing": 50, "twist": 15},
 				{"bone": "thigh_R", "tip": "shin_R", "radius": 0.09, "mass": 4, "swing": 50, "twist": 15}
+			]},
+			"soigneur": {"push_mult": 0.9, "topple_mult": 0.75, "height_m": 1.9, "topple_deg": 84, "lie_m": 0.2, "parts": [
+				{"part": "", "mass": 14},
+				{"part": "tete", "mass": 3, "anchor": [0, 1.5, 0], "swing": 40, "twist": 30},
+				{"part": "bras_g", "mass": 1.5, "anchor": [-0.27, 1.42, 0], "swing": 75, "twist": 30},
+				{"part": "bras_d", "mass": 1.5, "anchor": [0.27, 1.42, 0], "swing": 75, "twist": 30},
+				{"part": "baton", "mass": 2, "free": true, "angular_damp": 0.6}
+			]},
+			"volant": {"push_mult": 1.0, "topple_mult": 0.4, "tumble_rps": 4.0, "sound": "pantin_chute_lourd", "height_m": 0.9, "topple_deg": 24, "lie_m": 0.05, "parts": [
+				{"part": "", "mass": 14, "slump_nm_kg": 10},
+				{"part": "aile_g", "mass": 1.5, "swing": 110, "twist": 40, "linear_damp": 0.15, "angular_damp": 0.4, "twitch_mps": 2.6},
+				{"part": "aile_d", "mass": 1.5, "swing": 110, "twist": 40, "linear_damp": 0.15, "angular_damp": 0.4, "twitch_mps": 2.6},
+				{"part": "queue", "mass": 1.5, "swing": 45, "twist": 20}
 			]}
 		}
 	},
@@ -554,7 +569,7 @@
 	"hero_motion": {
 		"_doc": "Mouvement des héros (hero_motion.gd, présentation seule) : inertia = élan gardé entre deux gestes ; feet = pieds plantés, cadence_share = part de l'écart de vitesse prise par la cadence.",
 		"inertia": {"enabled": true, "halflife_per_blend": 0.8, "halflife_min_s": 0.02, "halflife_max_s": 0.13, "max_carry_rad_s": 6, "lead_stretch": 1.55},
-		"feet": {"enabled": true, "contact_m": 0.035, "leave_m": 0.075, "clip_step_mps": 1.6, "run_slack_m": 0.2, "step_trigger_m": 0.2,
+		"feet": {"enabled": true, "contact_m": 0.035, "leave_m": 0.075, "clip_step_mps": 1.6, "brake_step_mps": 2.4, "brake_clear_m": 0.1, "brake_glide_mult": 2.0, "run_slack_m": 0.2, "step_trigger_m": 0.2,
 			"step_time_s": 0.16, "step_height_m": 0.07, "max_drift_m": 0.6, "release_half_s": 0.05, "full_speed": 6.0, "run_contact_m": 0.06, "run_clear_m": 0.03, "run_sink_share": 0.9, "run_sink_max_m": 0.26, "heard_m": 0.05, "heard_still_m": 0.12, "sink_half_s": 0.03,
 			"cadence_share": 0.5, "stride_min": 0.8, "stride_max": 1.25},
 		"footsteps": {"_doc": "Bruit des pas (hero_footsteps.gd) : soft_db = pas le plus faible, ally_db = allié.",

@@ -95,11 +95,13 @@ static func make_material(src: BaseMaterial3D, cfg: Dictionary, tint: Color, pat
 
 
 ## Remplace le matériau de chaque surface des maillages sous `root` par un matériau de dissolution (aspect identique
-## à avancement 0 : aucun saut visible au changement). Renvoie les matériaux créés, à piloter par `set_progress`.
+## à avancement 0 : aucun saut visible au changement). Renvoie les matériaux créés, à piloter par `set_progress`. Les
+## surfaces qui partageaient une matière partagent sa version dissoute (un Volant : 45 maillages, moins de 10 matières).
 static func apply(root: Node, cfg: Dictionary, tint: Color, pattern_seed: float) -> Array[ShaderMaterial]:
 	var out: Array[ShaderMaterial] = []
 	if root == null:
 		return out
+	var made := {}
 	var meshes: Array[Node] = root.find_children("*", "MeshInstance3D", true, false)
 	if root is MeshInstance3D:
 		meshes.push_front(root)
@@ -111,9 +113,10 @@ static func apply(root: Node, cfg: Dictionary, tint: Color, pattern_seed: float)
 			var src: Material = mi.get_surface_override_material(i)
 			if src == null:
 				src = mi.mesh.surface_get_material(i)
-			var mat := make_material(src as BaseMaterial3D, cfg, tint, pattern_seed)
-			mi.set_surface_override_material(i, mat)
-			out.append(mat)
+			if not made.has(src):
+				made[src] = make_material(src as BaseMaterial3D, cfg, tint, pattern_seed)
+				out.append(made[src])
+			mi.set_surface_override_material(i, made[src])
 	return out
 
 

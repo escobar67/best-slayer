@@ -671,6 +671,7 @@ func _on_hurt(origin: Vector3, knockback: float) -> void:
 func _kit_process(delta: float) -> void:
 	if feet != null:
 		feet.set("running", _lock_left <= 0.0 and _current in ["run", kit_clip("run_start")])
+		feet.set("braking", _current != "" and _current == kit_clip("run_stop"))
 	if _hit_pending:
 		_hit_pending = false
 		_kit_action("hit")

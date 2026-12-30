@@ -84,6 +84,7 @@ func _setup() -> void:
 		_lantern_mat.emission_enabled = true
 		_lantern_mat.emission = heal_color
 		_lantern_mat.emission_energy_multiplier = 1.2
+		_lantern_mat.set_meta(&"corpse_light", true)   # s'éteint avec la dépouille (parts_corpse.gd > LIGHT)
 		_lantern.material_override = _lantern_mat
 		# Vraie lumière nacrée (présentation) : le point lumineux qui le signale au-dessus de la mêlée
 		_light = OmniLight3D.new()
@@ -431,7 +432,8 @@ func _update_fx(k: float) -> void:
 
 func _process(delta: float) -> void:
 	_fx_t += delta
-	if _lantern != null and is_instance_valid(_lantern):
+	# Mort, la lanterne appartient à la dépouille (parts_corpse.gd), qui l'éteint
+	if not is_dead and _lantern != null and is_instance_valid(_lantern):
 		_lantern.position.y = _lantern_y0 + sin(float(Time.get_ticks_msec()) * 0.0025) * 0.04
 	var glow := 1.2
 	match ai_phase:
@@ -446,6 +448,8 @@ func _process(delta: float) -> void:
 		_update_fx(kf)
 		if _fade <= 0.0:
 			_clear_fx()
+	if is_dead:
+		return
 	if _lantern_mat != null:
 		_lantern_mat.emission_energy_multiplier = glow
 	if _light != null:

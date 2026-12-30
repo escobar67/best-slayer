@@ -78,6 +78,15 @@ var full_speed := 6.0
 ## Foulée voulue par l'animateur (1 = celle du clip) ; ne vaut que si `running`.
 var stride := 1.0
 var running := false
+## Le clip d'arrêt de course joue (posé par l'animateur) : le pied qui avance encore fait un vrai pas, levé, au lieu de
+## traîner sur la dalle, et se pose dès qu'il ralentit sous `brake_step_mps`.
+var braking := false
+var brake_step_mps := 2.4
+var brake_clear_m := 0.1
+var brake_glide_mult := 2.0
+## Côté de la jambe qui frappe (0 gauche, 1 droite, −1 aucune), posé par l'animateur : le clip lève déjà ce pied, la garde
+## d'un pied traîné (`drag_clear_m`) le ferait sursauter au départ du coup.
+var kicking := -1
 var hero: CharacterBody3D
 
 var _bones: Array = []       # par côté : [cuisse, mollet, cheville, orteils]
@@ -105,7 +114,7 @@ func configure(cfg: Dictionary, p_hero: CharacterBody3D) -> void:
 	_enabled = bool(cfg.get("enabled", true))
 	for k: String in ["contact_m", "leave_m", "clip_step_mps", "run_slack_m", "step_trigger_m", "step_time_s",
 			"step_height_m", "max_drift_m", "release_half_s", "full_speed", "drag_clear_m", "lift_half_s", "run_contact_m", "run_clear_m",
-			"run_sink_share", "run_sink_max_m", "sink_half_s", "heard_m", "heard_still_m"]:
+			"brake_step_mps", "brake_clear_m", "brake_glide_mult", "run_sink_share", "run_sink_max_m", "sink_half_s", "heard_m", "heard_still_m"]:
 		if cfg.has(k):
 			set(k, float(cfg[k]))
 
@@ -129,6 +138,11 @@ static func lift_for(h: float, speed: float, planted: bool, clear: float) -> flo
 ## Pied `side` posé en ce moment (tests et diagnostic).
 func planted(side: int) -> bool:
 	return not _st.is_empty() and (_st[side] as Foot).locked and _w > 0.5
+
+
+## Le pied `side` fait un pas réflexe : il se déplace en l'air, exprès (tests et diagnostic).
+func stepping(side: int) -> bool:
+	return not _st.is_empty() and (_st[side] as Foot).step >= 0.0
 
 
 ## Position monde affichée de la cheville `side` à la dernière image (tests).
@@ -188,7 +202,12 @@ func _process_modification_with_delta(delta: float) -> void:
 	_hero_prev = pos
 	# Le corps avance par ticks physiques : vitesse lissée, pour la direction de la foulée et l'anticipation du pas
 	_hero_vel = Vector3.ZERO if jumped else _hero_vel.lerp(Vector3(vel.x, 0.0, vel.z), 1.0 - exp(-18.0 * delta))
-	_ahead = Vector3(_hero_vel.x, 0.0, _hero_vel.z) * Engine.get_physics_interpolation_fraction() * tick
+	# Corps qui freine : la vitesse lissée avance encore quand il est arrêté, et le pied posé tremblait de 3 cm par tick.
+	# Un allié en réseau se déplace sans `velocity` : sa vitesse mesurée fait foi tant qu'il bouge.
+	var pace := Vector2(hero.velocity.x, hero.velocity.z).length()
+	if pace < 0.05 and _still < tick * 1.2:
+		pace = Vector2(_tick_vel.x, _tick_vel.z).length()
+	_ahead = Vector3(_hero_vel.x, 0.0, _hero_vel.z).limit_length(pace) * Engine.get_physics_interpolation_fraction() * tick
 	_stretch = lerpf(_stretch, stride if running else 1.0, 1.0 - exp(-12.0 * delta))
 	_air = 0.0 if hero.is_on_floor() else _air + delta
 	var able := _can_plant() and not jumped
@@ -255,7 +274,7 @@ func _foot(sk: Skeleton3D, xf: Transform3D, side: int, delta: float, pos: Vector
 	st.quiet = st.quiet + delta
 	st.low = h < (leave_m if st.low else (run_contact_m if running else contact_m))
 	# Demi-tour sec vers une cible : les pieds tournent avec le corps au lieu de rester vissés
-	var hold: bool = st.low and absf(_yaw_rate) < 14.0 and (pushing if running else (clip_v < clip_step_mps or world_v < clip_step_mps))
+	var hold: bool = st.low and absf(_yaw_rate) < 14.0 and (pushing if running else minf(clip_v, world_v) < (brake_step_mps if braking else clip_step_mps))
 	var before := st.off
 	if running:
 		st.step = -1.0   # la course reprend la jambe là où le pas réflexe l'a laissée
@@ -294,7 +313,9 @@ func _foot(sk: Skeleton3D, xf: Transform3D, side: int, delta: float, pos: Vector
 	st.shown = carried
 	st.lift_seen = true
 	# En course, la jambe qui passe se lève à peine : une vraie garde ferait flotter le héros
-	var want := lift_for(h, glide, st.locked or st.step >= 0.0, run_clear_m if running else drag_clear_m)
+	var want := lift_for(h, glide, st.locked or st.step >= 0.0, run_clear_m if running else (0.0 if side == kicking else drag_clear_m))
+	if braking and not running:   # pas d'arrêt : levé tant qu'il avance, même lentement (pleine garde dès 2 m/s)
+		want = lift_for(h, glide * brake_glide_mult, st.locked or st.step >= 0.0, brake_clear_m)
 	if running and st.locked and h > 0.0:
 		want = -h   # la semelle d'appui touche vraiment la dalle
 	# Il monte vite (le pied part), redescend plus doucement (il se pose) ; un pied d'appui relâché n'est pas arraché du sol
