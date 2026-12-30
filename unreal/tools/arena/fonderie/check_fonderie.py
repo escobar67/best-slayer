@@ -86,7 +86,9 @@ class StaticMesh(Obj):
 
     def get_bounding_box(self):
         v = lambda a: types.SimpleNamespace(x=a[0], y=a[1], z=a[2])
-        return types.SimpleNamespace(min=v(self.lo), max=v(self.hi))
+        less, more = (self.get_editor_property(p) for p in ("negative_bounds_extension", "positive_bounds_extension"))
+        return types.SimpleNamespace(min=v([a - b for a, b in zip(self.lo, (less.x, less.y, less.z))]),
+                                     max=v([a + b for a, b in zip(self.hi, (more.x, more.y, more.z))]))
 
 
 class Tools(Obj):
