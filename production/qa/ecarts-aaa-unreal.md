@@ -131,7 +131,7 @@ Un bloc jamais vu dans le moteur ne peut pas dépasser 7/10 : **aucun bloc ne pe
 | Tête finale, `3a4e0538` | **7** (musique 6,5) | S48, S49, S51, R81, R82 tenus ; S50 à écouter ; R80, T05, U23 restent ouverts |
 | Tête assemblée, `45dfd5d3` | **6 à 7** | U98 tenu, R05 à prouver sur PC, S08 fait mais mal réglé : S48 à S51 ; R81, R82 mineurs |
 | Armes portées, `afb8ca84` (PR 566) | **7** Sévère, **5** Brèche | Tête af7588ba, Sévère seul : fusion conseillée. Rempart retiré, à reprendre : R83, R84, R85 |
-| Rempart de Brèche, `aa745cad` (PR 568) | **6,5** | R83, R84, R85 tenus ; à fusionner une fois allégé (R86) ; R87, R88 mineurs |
+| Rempart de Brèche, `aa745cad` (PR 568) | **6,5** | R83, R84, R85 tenus ; allégé à 5 Mo sans perte visible et fusionné (7c465d78, R86 tenu) ; R87, R88 mineurs |
 | Fonderie, `287945f9` (PR 544) | **7** | R48, R49, R50, R52, R53 tenus, fusion conseillée |
 
 **Tour 15, 2026-12-24** (`unreal-aaa-2026-12-24-tour15/`) :
@@ -403,7 +403,6 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [R45](unreal-aaa-2026-12-23-tour11/3-fonderie.md) | Coût du matériau du sol jamais mesuré | Fonderie | probable |  | ouvert |
 | [R60](unreal-aaa-2026-12-24-tour15/2-cour.md) | Cour de nuit : ennemis presque de la valeur du sol | Cour des Astres | probable |  | partiel : contre-lumière branchée, contraste à juger en jeu (6446d110) |
 | [R65](unreal-aaa-2026-12-24-tour15/2-cour.md) | Cour : coût de rendu jamais mesuré, huit braseros avec ombres | Cour des Astres | probable |  | partiel : braseros sans ombre, coût à mesurer sur le PC (6446d110) |
-| [R86](unreal-aaa-2026-12-24-tour16/35-rempart-pr568.md) | Le fichier du Rempart pèse 21 Mo | Modèles | certain |  | ouvert |
 | [S50](unreal-aaa-2026-12-24-tour16/33-tete-assemblee-45dfd5d3.md) | Le fond seul sonne comme la piste étouffée | Intégration | probable |  | partiel : part de brillance rendue au calme, à écouter (P61) (3a4e0538) |
 | [T05](unreal-aaa-2026-12-23-tour7/2-tutoriel.md) | Images de cartes inégales | Interface | certain |  | ouvert |
 | [U18](unreal-aaa-2026-12-22/8-interface.md) | Matières unies | Hub et forge | certain |  | matières branchées et distinctes, à confirmer par une capture Unreal (0e6366ef) |
@@ -559,6 +558,7 @@ Colonne « Vérifié » : `oui` = chemin du code relu une seconde fois par ce fi
 | [R78](unreal-aaa-2026-12-24-tour16/30-hub-forge-pr560.md) | Foyer de la forge pauvre à 2 m | Hub et forge | certain |  | revérifié dans le code, à voir en jeu (d5127905) |
 | [R83](unreal-aaa-2026-12-24-tour16/34-armes-portees-pr566.md) | Le nouveau Rempart perd le volume et la silhouette de la vitrine | Modèles | certain |  | revérifié dans le code, à voir en jeu (aa745cad) |
 | [R84](unreal-aaa-2026-12-24-tour16/34-armes-portees-pr566.md) | La doublure ressemble à du carrelage bleu | Modèles | certain |  | revérifié dans le code, à voir en jeu (aa745cad) |
+| [R86](unreal-aaa-2026-12-24-tour16/35-rempart-pr568.md) | Le fichier du Rempart pèse 21 Mo | Modèles | certain |  | revérifié dans le code, à voir en jeu (7c465d78) |
 | [S04](unreal-aaa-2026-12-22/7-sons.md) | Pas de couche élémentaire | Son | certain |  | revérifié dans le code, à voir en jeu (c41ffce8) |
 | [S05](unreal-aaa-2026-12-22/7-sons.md) | La Sévère renvoie une orbe en silence | Son | certain |  | revérifié dans le code, à voir en jeu (33417912) |
 | [S06](unreal-aaa-2026-12-22/7-sons.md) | Scie du Recycleur importée sans boucle | Son | certain |  | revérifié dans le code, à voir en jeu (c41ffce8) |
