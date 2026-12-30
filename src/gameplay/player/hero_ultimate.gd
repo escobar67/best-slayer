@@ -101,6 +101,8 @@ func begin(windup_ticks: int, hop: bool) -> void:
 	# 2026-12-08 : coupé par défaut (`hero_light > body_flash_on_ultimate`) : c'est l'effet de l'ultime qui éclaire, pas le corps
 	if bool(_h._hero_light().get("body_flash_on_ultimate", true)):
 		_h._flash(BrecheFx.GEM.lerp(BrecheFx.LIGHT, 0.4).darkened(0.55) if _h.hero_id == "breche" and BrecheFx.enabled(_h) and BrecheFx.aaa() else Roster.COLORS[_h.hero_id])
+	# L'énergie autour du héros est aspirée dans son arme juste avant le coup (2026-12-30, energy_draw.gd)
+	_h._hit_fx.draw_ultimate_energy(_h._ult_windup_left)
 	# Montée en charge : les fissures turquoise s'embrasent, colonne d'énergie autour du héros
 	if _h.hero_id == "severe" and SevereFx.enabled(_h):
 		SevereFx.crown_windup(_h.get_parent(), _h.global_position, float(u.get("windup", 0.3)),

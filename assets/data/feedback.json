@@ -500,6 +500,20 @@
 		"footsteps": {"_doc": "Bruit des pas (hero_footsteps.gd) : soft_db = pas le plus faible par rapport à la pleine course, ally_db = héros d'un allié, land_min_mps = chute minimale d'une réception, default_surface = sol sans matière déclarée.",
 			"enabled": true, "soft_db": -9.0, "ally_db": -5.0, "land_min_mps": 3.0, "default_surface": "pierre"}
 	},
+	"ground_scars": {
+		"_doc": "Traces de combat (ground_scars.gd, 2026-12-30) : entailles sombres et mates, max par scène (max_low en qualité basse), hold_s + fade_s ; par coup : length (m, 0 = longueur du coup), length_mult, cut_w (demi-largeur, m), char (terre noircie), opacity, open_s.",
+		"enabled": true, "max": 12, "max_low": 4, "hold_s": 6.0, "fade_s": 3.0,
+		"fantassin_finisher": {"length": 3.2, "cut_w": 0.085, "char": 0.3},
+		"fantassin_thrust": {"length": 4.0, "length_mult": 0.8, "cut_w": 0.05, "char": 0.2, "open_s": 0.12},
+		"fantassin_plunge": {"length": 0.95, "cut_w": 0.11, "char": 0.4},
+		"breche_finisher": {"length": 1.7, "cut_w": 0.1, "char": 0.35},
+		"demain_finisher": {"length": 1.5, "cut_w": 0.04, "char": 0.5, "opacity": 0.7},
+		"severe_finisher": {"length": 2.0, "cut_w": 0.09, "char": 0.9, "opacity": 0.75}
+	},
+	"energy_draw": {
+		"_doc": "Énergie aspirée dans l'arme avant l'ultime (energy_draw.gd, 2026-12-30) : count = filets en qualité basse, moyenne, haute ; rayons de départ (m), swirl_rad = enroulement, length_s = longueur d'un filet (s de trajet), width_m, energy.",
+		"enabled": true, "count": [8, 14, 20], "radius_min": 1.5, "radius_max": 3.0, "swirl_rad": 1.7, "length_s": 0.13, "width_m": 0.17, "energy": 1.3
+	},
 	"boss_focus": {
 		"_doc": "Verrou sur le boss qui apparaît (boss_focus.gd) : turn_k /s, aim_up_m × échelle, pitch_bias_deg, max_extra_s ; entrée mise en scène : le sujet fait frame_share de l'écran (min_fov_deg, zoom_k).",
 		"enabled": true,

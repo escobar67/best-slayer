@@ -285,6 +285,7 @@
 	"vfx": {
 		"_doc": "Effets du Fantassin (fantassin_fx.gd) : slash.<nature> (width en m, life_s, sweep_part, sparks), gash, dust, rust, ultimate.",
 		"style": "aaa",
+		"blade_heat": { "_doc": "Lame qui monte en puissance (blade_heat.gd, 2026-12-30) : chaleur par coup (levels), éclat bref (strike_flash, release_flash au 3e coup), tenue hold_s, refroidissements *_half_s, emission_add / aura_add / aura_width_add (épaisseur du voile) à chaleur 1, build_up = force de l'entaille par coup, swing_pitch = hauteur du souffle par coup. Dégâts inchangés.", "enabled": true, "levels": [0.12, 0.45, 1.0], "emission_add": 4.0, "aura_add": 2.6, "aura_width_add": 2.2, "strike_flash": 0.1, "release_flash": 0.9, "flash_half_s": 0.05, "hold_s": 0.7, "cool_half_s": 0.18, "release_hold_s": 0.08, "release_half_s": 0.24, "release_embers": 4, "release_ember_gap_s": 0.09, "build_up": [0.8, 1.0, 1.25], "swing_pitch": [0.94, 1.03, 1.0] },
 		"slash_aaa": {
 			"reach_growth": 0.7,
 			"reach_growth_max": 1.8,

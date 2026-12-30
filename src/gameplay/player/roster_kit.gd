@@ -8,6 +8,7 @@ const SevereFx := preload("res://src/vfx/severe_fx.gd")
 const BrecheFx := preload("res://src/vfx/breche_fx.gd")
 const DemainFx := preload("res://src/vfx/demain_fx.gd")
 const Fx := preload("res://src/core/fx.gd")
+const GroundScars := preload("res://src/vfx/ground_scars.gd")
 const FAULT_SHADER := preload("res://assets/shaders/breche_fault_wave.gdshader")
 const OUTBOUND := 0.16
 const VOLLEY_TIME := 0.44
@@ -1292,6 +1293,11 @@ func _tick_volley(delta: float) -> void:
 			var center := _floor_point(volley.center)
 			last_convergence_at = _clock
 			last_convergence_point = center
+			# Les deux remparts raclent la dalle avant de s'entrechoquer (traces de combat, 2026-12-30)
+			var run := center - _floor_point(player.global_position)
+			for gouge: float in [-0.42, 0.42]:
+				GroundScars.cut(player.get_parent(), center - run.normalized() * 1.2 + run.normalized().cross(Vector3.UP) * gouge,
+					run, "breche_finisher")
 			_start_wave(center, float(volley.impact.radius), 0.19, volley.impact, 0.30, volley.hits)
 			# Le son de la convergence est dans `sfx > finisher` (joué au lancer, l'entrechoc arrive 0,16 s après)
 			player.add_shake(0.48)
