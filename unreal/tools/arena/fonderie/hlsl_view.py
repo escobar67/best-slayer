@@ -1,8 +1,8 @@
 """Exécute sur le processeur les nœuds HLSL écrits par check_fonderie.py, pour les voir sans Unreal :
 
-  python3 check_fonderie.py /tmp/hlsl && python3 hlsl_view.py /tmp/hlsl <dossier>
+  python3 check_fonderie.py /tmp/hlsl && python3 hlsl_view.py /tmp/hlsl <dossier> [sol]     # sol : les deux vues de la caméra seulement
 
-Images : ciel (équirectangulaire), sol vu de dessus (48 × 48 m), pan de mur (8 × 8 m), flamme, vapeur, gueule du four.
+Images : ciel (équirectangulaire), sol vu de dessus (48 × 48 m), sol vu par la caméra de jeu avec et sans parallaxe, pan de mur (8 × 8 m), flamme, vapeur, gueule du four.
 """
 import math
 import os
@@ -18,6 +18,8 @@ import fonderie_look as look   # noqa: E402
 
 REPO = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
 SRC, OUT = sys.argv[1], sys.argv[2]
+with open(os.path.join(SRC, "M_vue.frag.hlsl"), "w", encoding="utf-8") as vue:   # direction de la caméra, pixel par pixel
+    vue.write("float3 Custom(float3 V)\n{\nreturn V;\n}\nfloat4 main(float4 v0 : TEXCOORD0) : SV_Target { return float4(Custom(v0.xyz), 1.0); }\n")
 dev = spy.create_device(type=spy.DeviceType.cpu)
 
 
@@ -77,20 +79,56 @@ def save(name, img, gain=1.0):
     print(name, "moyenne", img.mean((0, 1)).round(3))
 
 
+def floor_camera(args, maps, normal, w=1280, h=720, gain=9.0):
+    """Sol vu à l'épaule (hero_controller.json > camera : 3,9 m, pivot 1,6 m, −10°, puis tête baissée à −35°), éclairé par une
+    lune rasante : `plat` coupe la parallaxe, `relief` la garde. Sert à juger le creux, pas les couleurs du jeu."""
+    normal = normal.copy()
+    normal[..., 1] = 1.0 - normal[..., 1]   # flip_green_channel à l'import
+    for name, pitch, height, fov in (("jeu", 10.0, 2.3, 75.0), ("bas", 35.0, 2.3, 60.0)):
+        t, a = math.tan(math.radians(fov / 2)), math.radians(pitch)
+        up = (np.arange(h) + 0.5) / h
+        ray = "float3({ca} + (0.5 - uv.y) * {ty} * {sa}, (uv.x - 0.5) * {tx}, -{sa} + (0.5 - uv.y) * {ty} * {ca})".format(
+            ca=math.cos(a), sa=math.sin(a), tx=2 * t, ty=2 * t * h / w)
+        hit = "({r} * ({h} / max(-({r}).z, 1e-3)) + float3(3.0, 4.0, 0.0))".format(r=ray, h=height)
+        shot = dict(args, CamVec="-normalize({})".format(ray), Pos="float3({}.xy * 100.0, 0.0)".format(hit), Uv0="({}).yx".format(hit),
+                    Uv2="float2(1.0, frac(sin(dot(floor(({}).xy / 2.4), float2(12.9, 78.2))) * 43758.5))".format(hit))
+        horizon = (math.sin(a) - (0.5 - up) * 2 * t * h / w * math.cos(a)) > 0.06
+        for mode, cam in (("plat", "float3(0.0, 0.0, 1.0)"), ("relief", shot["CamVec"])):
+            view = dict(shot, CamVec=cam)
+            col = run("M_FonderieKit_Dalle_couleur", view, maps, w, h)
+            nrm = run("M_FonderieKit_Dalle_normale", view, dict(maps, Normale=normal), w, h)
+            rough = run("M_FonderieKit_Dalle_rugosite", view, maps, w, h)[..., :1]
+            n = np.stack((nrm[..., 1], nrm[..., 0], nrm[..., 2]), -1)   # tangente = Y, bitangente = X
+            sun = np.array((0.62, -0.55, 0.56)); sun /= np.linalg.norm(sun)
+            v = run("M_vue", {"V": shot["CamVec"]}, {}, w, h)
+            half = v + sun
+            half /= np.linalg.norm(half, axis=-1, keepdims=True)
+            power = 2.0 / np.maximum(rough ** 4, 1e-3)
+            light = col * (0.35 + 1.6 * np.maximum((n * sun).sum(-1, keepdims=True), 0)) + 0.012 * np.maximum((n * half).sum(-1, keepdims=True), 0) ** power
+            save("hlsl_sol_{}_{}".format(name, mode), light * horizon[:, None, None], gain)
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     pi = math.pi
+    only_floor = sys.argv[3:] == ["sol"]
     cam = "-float3(cos((0.5 - uv.y) * {0}) * cos((uv.x - 0.5) * {1}), cos((0.5 - uv.y) * {0}) * sin((uv.x - 0.5) * {1}), sin((0.5 - uv.y) * {0}))".format(pi, 2 * pi)
-    sky = run("M_FonderieKit_Ciel_lumiere", {"CamVec": cam, "TimeS": "0.0"}, {}, 1024, 512)
-    save("hlsl_ciel", sky)
-    np.save(os.path.join(OUT, "ciel.npy"), sky)
+    if not only_floor:
+        sky = run("M_FonderieKit_Ciel_lumiere", {"CamVec": cam, "TimeS": "0.0"}, {}, 1024, 512)
+        save("hlsl_ciel", sky)
+        np.save(os.path.join(OUT, "ciel.npy"), sky)
     pbr = lambda n, k: load(os.path.join(REPO, "assets", "textures", "pbr", n, k + ".jpg"), k == "albedo")
     f = look.FLOOR["tex"]
     fa = {"Uv0": "uv * 48.0", "Uv1": "float2(1.0, 1.0)", "Pos": "float3((0.5 - uv.y) * 4800.0, (uv.x - 0.5) * 4800.0, 0.0)", "Joint": "0.0",
           "Uv2": "float2(1.0, frac(sin(dot(floor(uv * 20.0), float2(12.9, 78.2))) * 43758.5))"}
     maps = {"Bruit": NOISE, "Albedo": pbr(f, "albedo"), "Rugosite": pbr(f, "rough")}
+    fa.update(CamVec="float3(0.0, 0.0, 1.0)", VN="float3(0.0, 0.0, 1.0)")
+    maps["Hauteur"] = pbr(f, "height")
     save("hlsl_sol", run("M_FonderieKit_Dalle_couleur", fa, maps, 960, 960), 6.0)
     save("hlsl_sol_rugosite", np.repeat(run("M_FonderieKit_Dalle_rugosite", fa, maps, 960, 960)[..., :1], 3, -1) ** 2.2)
+    floor_camera(fa, maps, pbr(f, "normal"))
+    if only_floor:
+        return
     for slot in ("Pierre", "PierreAppareil", "PierreLointaine", "Rouille", "Acier", "Cuivre"):
         s = look.SURFACES[slot]
         v = lambda t, a: "float4({}, {}, {}, {})".format(*t, a)

@@ -304,6 +304,32 @@ def surface_instance(slot, spec, parent):
         {"Albedo": t["albedo"], "Normale": t["normal"], "Rugosite": t["rough"]})
 
 
+# Parallaxe du sol (pbr_floor.gdshader > étape 2, réglage look.FLOOR["relief"]) : le grain de la pierre se creuse sous le regard.
+# `slope` : mètres parcourus à plat par mètre de profondeur, le long du regard, dans le repère de l'arène. Deux corrections de la
+# sécante, trois lectures. Seulement sur le dessus des dalles : les joints et les chants sont déjà creusés dans le maillage.
+RELIEF = """
+float2 slope = CamVec.xy / max(CamVec.z, {steep});
+float hollow = 0.0;   // creux du grain : la lumière y entre moins
+float deep = Joint > 0.5 ? 0.0 : {depth} * saturate(VN.z * 10.0 - 9.0);
+{{
+    #define FN_BAS(q) (1.0 - Texture2DSample(Hauteur, HauteurSampler, uv - (q).yx * {tile}).r)
+    float b0 = FN_BAS(slope * 0.0);
+    float b1 = FN_BAS(slope * deep * b0);
+    float b2 = FN_BAS(slope * deep * 0.5 * (b0 + b1));
+    float2 slide = slope * deep * 0.5 * (b1 + b2);
+    p -= slide;
+    uv -= slide.yx * {tile};   // u suit Y, v suit X
+    hollow = deep > 0.0 ? smoothstep({hollow_from}, {hollow_to}, 0.5 * (b1 + b2)) * {hollow_dark} : 0.0;
+}}
+"""
+
+
+def relief_args(f):
+    """Réglages de RELIEF et de l'entaille des fissures, pour floor_code."""
+    return dict(relief=RELIEF.format(depth=num(f["relief"]), steep=num(f["relief_steep"]), tile=num(f["tile"]), hollow_from=num(f["hollow"][0]),
+                                     hollow_to=num(f["hollow"][1]), hollow_dark=num(f["hollow"][2])), crack_deep=num(f["crack_deep"]))
+
+
 CRACKS = """
 struct FFonderieFissure
 {
@@ -417,6 +443,7 @@ def floor_code(arena, f=look.FLOOR, mould=False):
     return NOISE + CRACKS + MASKS + """
 float2 p = Pos.xy * 0.01;
 float2 uv = Uv0 * {tile};
+{relief}
 float edge = max(abs(p.x), abs(p.y));
 float3 d = Texture2DSample(Albedo, AlbedoSampler, uv).rgb / {mean};
 float grey = dot(d, float3(0.2126, 0.7152, 0.0722));
@@ -435,9 +462,20 @@ if (tone > {crack_from})
     // largeur irrégulière, tracé interrompu, arêtes ébréchées plus claires
     float share = smoothstep({crack_from}, {crack_from} + 0.05, tone) * smoothstep(0.36, 0.50, FN_N1(p * 0.8 + 3.3));
     float width = 0.0012 + 0.0075 * smoothstep(0.35, 0.68, FN_N3(p * 1.1 + 8.3));
+    // la fissure est une entaille aux parois raides : le regard y descend jusqu'à la paroi qu'il rencontre (sans relire la pierre)
+    float across = dot(slope, e.yz) * {crack_scale} * {crack_deep} * share * saturate(VN.z * 10.0 - 9.0);
+    float sunk = 0.0;
+    for (int s = 0; s < 8; s++)
+    {{
+        float left = saturate((1.5 - abs(e.x + across * sunk) / width) / 0.6) - sunk;
+        sunk += max(left, 0.0) / (1.0 + abs(across) / (0.6 * width));   // pas sûr : ne traverse jamais la paroi
+    }}
+    e.x += across * sunk;
+    float side = e.x < 0.0 ? -1.0 : 1.0;
+    e.x = abs(e.x);
     chip = (1.0 - smoothstep(0.0, 1.0, (e.x - width) / (0.004 + 0.020 * smoothstep(0.42, 0.62, FN_N1(p * 4.3 + 5.0))))) * share;
-    crack = (1.0 - smoothstep(0.35, 1.25, e.x / width)) * share;
-    lip = float2(e.z, e.y) * (chip * 0.35 + crack * 0.25);   // l'arête plonge vers la fissure (repère des uv : u suit Y, v suit X)
+    crack = max(1.0 - smoothstep(0.35, 1.25, e.x / width), smoothstep(0.02, 0.20, sunk)) * share;
+    lip = float2(e.z, e.y) * side * (chip * 0.35 + crack * 0.25);   // l'arête plonge vers la fissure (repère des uv : u suit Y, v suit X)
 }}
 col = lerp(col, {wear} * grey, worn * smoothstep(0.35, 0.6, spot) * {edge_wear});
 col = lerp(col, {wear} * grey, chip * {chip_gain});
@@ -455,7 +493,7 @@ if (Joint > 0.5)
 float ring = smoothstep({puddle_from}, {puddle_to}, edge);
 float wet = smoothstep(0.38, 0.60, FN_N1(p * 0.21 + 4.3)) * {wet_amount} * lerp({wet_centre}, 1.0, ring);
 float pud = smoothstep(0.600, 0.612, FN_N3((p + float2(17.0, 5.0)) * 0.30) * (0.75 + 0.25 * ring) + (spot - 0.5) * 0.03) * smoothstep(0.35, 0.45, ring);
-col *= (1.0 - wet * (1.0 - pud) * (1.0 - {wet_dark})) * (0.35 + 0.65 * ao);
+col *= (1.0 - wet * (1.0 - pud) * (1.0 - {wet_dark})) * (0.35 + 0.65 * ao) * (1.0 - hollow * (1.0 - pud));
 float rough = lerp({r0}, {r1}, Texture2DSample(Rugosite, RugositeSampler, uv).r);
 // dévers et poli propres à la dalle : les reflets se cassent d'une dalle à l'autre
 float3 own = frac(tone * float3(37.31, 71.93, 113.17));
@@ -471,7 +509,7 @@ rough = saturate(lerp(rough, {puddle_rough}, pud) + (crack + chip) * 0.25 + worn
            wear=f3(f["wear"]), moss=f3(f["moss"]), soot=soot, soot_color=f3(f["soot"]), joint=f3(f["joint"]),
            wet_centre=num(f["wet_centre"]), wear_rough=num(f["wear_rough"]), wet_amount=num(f["wet_amount"]), puddle_from=num(f["puddle_from"]), puddle_to=num(f["puddle_to"]), wet_dark=num(f["wet_dark"]),
            r0=num(f["rough"][0]), r1=num(f["rough"][1]), rough_wet=num(f["rough_wet"]), puddle_rough=num(f["puddle_rough"]),
-           **{k: num(f[k]) for k in ("moss_from", "moss_to", "joint_moss_from", "joint_moss_to")})
+           **{k: num(f[k]) for k in ("moss_from", "moss_to", "joint_moss_from", "joint_moss_to")}, **relief_args(f))
 
 
 def build_floor(arena, noise):
@@ -480,10 +518,13 @@ def build_floor(arena, noise):
     with open(COURT, encoding="utf-8") as f:
         court = json.load(f)
     wide = floor_code(court, look.court_floor(court))
+    t["height"] = texture(os.path.join(PBR, look.FLOOR["tex"], "height.jpg"), "{}/{}".format(TEX_ROOT, look.FLOOR["tex"]), "height", False,
+                          unreal.TextureCompressionSettings.TC_GRAYSCALE)
     for slot, joint, code_ in (("Dalle", 0.0, code), ("Joint", 1.0, code), ("DalleCour", 0.0, wide), ("JointCour", 1.0, wide)):
         m = Mat("M_FonderieKit_" + slot)
         m.uv("Uv0").uv("Uv1", 1).uv("Uv2", 2).arena_position().tex("Bruit", noise, LINEAR)
         m.tex("Albedo", t["albedo"], COLOR).tex("Normale", t["normal"], NORMAL).tex("Rugosite", t["rough"], GREY).scalar("Joint", joint)
+        m.tex("Hauteur", t["height"], GREY).add("CamVec", m.node(unreal.MaterialExpressionCameraVectorWS)).add("VN", m.node(unreal.MaterialExpressionVertexNormalWS))
         m.out(m.custom("couleur", code_ + "return max(col, 0.0);", F3), MP.MP_BASE_COLOR, decor=True)
         m.out(m.custom("normale", code_ + "float2 n = (Texture2DSample(Normale, NormaleSampler, uv).xy * 2.0 - 1.0) * {} * (1.0 - pud);\n"
                        "n += (lip + (own.xy - 0.5) * 2.0 * {}) * (1.0 - pud);\n"
@@ -500,7 +541,9 @@ def torn_slab(slot, code, t, noise):
     m = Mat("M_FonderieKit_" + slot)
     m.arena_position().add("VN", m.node(unreal.MaterialExpressionVertexNormalWS)).tex("Bruit", noise, LINEAR)
     m.tex("Albedo", t["albedo"], COLOR).tex("Rugosite", t["rough"], GREY).scalar("Joint", 0.0)
+    m.tex("Hauteur", t["height"], GREY)
     torn = """float3 M = Pos * 0.01;
+float3 CamVec = float3(0.0, 0.0, 1.0);   // éclat : creux ombrés, sans parallaxe (ses UV ne suivent pas les axes de l'arène)
 float2 Uv0 = abs(VN.z) > 0.5 ? M.xy : (abs(VN.x) > abs(VN.y) ? M.yz : M.xz);
 float2 Uv1 = float2(1.0, 1.0);
 float2 Uv2 = float2(1.0, 0.5);

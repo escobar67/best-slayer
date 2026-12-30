@@ -11,6 +11,10 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-30, fin de soirée (Claude, même fil, PR 582) : **images du PC relues, puis corrigées.** 4 boss meurent en jeu, 0 test rouge sur 1 227. Bilan de fin
+  directe affiché 1,9 s après la chute (il couvrait le plan de fin) et titre sorti des bandes noires (`BSMatchHud.cpp`) ; plan de fin qui contourne ou survole la dépouille
+  (`BSEndStage::ChooseSide`, `FBSEndShot::BoneRadius` et `SetLift`) ; voile en haut du HUD pour les ciels clairs ; captures `mort_*` de la partie de contrôle ;
+  `import_models.py` vide le dossier sur le disque quand l'éditeur refuse. PR 583 (relief du sol) fusionnée dans cette branche. **Attend le PC** : même passage.
 - 2026-12-30, nuit (Claude, même fil, PR 582) : **sur le PC, aucun réglage propre à Unreal n'était lu.** `BSGamePaths::EditorAssets` rendait un chemin relatif
   (« ../../../Documents/… »), que `BSDataTuning::FileFor` compare à un chemin absolu : `Data/reglages` était ignoré en silence, en jeu comme dans les tests. Tout ce que
   la PR 567 règle par ces fichiers (combat, boss, objets, HUD, cartes) n'a donc jamais été vu en jeu. Corrigé, avec une ligne au journal au démarrage, une erreur si le dossier
@@ -69,6 +73,14 @@
   `check_matieres.py`, `check_models.py` et `check_embarque.py`, tous dans `unreal/tools/`.
 - 2026-12-25 (Claude, fil « Pousser le jeu plus loin, sans PC ») : **« Ton tueur » retiré de la version Unreal**, à la demande de Juan David (idée jugée peu
   claire et peu amusante). PR 570, 571 et 572 annulées ; ne pas la reproposer. Gardé : la réparation des modules de test `economie` et `equilibre`.
+- 2026-12-30 (Claude, fil « Améliorer le ressenti du combat ») : **relief du sol de la Fonderie sous Unreal** (idée tirée
+  d'un réel de Juan David, déjà en place sous Godot). `build_fonderie_kit.py > RELIEF` : parallaxe du grain (carte de
+  hauteur `pierre_grain/height.jpg`, trois lectures) sur le dessus des dalles, creux ombrés, et fissures devenues de vraies
+  entailles (calcul direct, sans relire la texture). Même chose pour la grande cour du PvP. Les éclats arrachés par le
+  Fissureur gardent des creux ombrés, sans parallaxe. Réglages : `fonderie_look.py > FLOOR > relief, crack_deep, relief_steep, hollow`.
+  `hlsl_view.py … sol` montre le vrai HLSL vu par la caméra de jeu, avec et sans relief → `production/qa/evidence/
+  unreal-sol-relief-2026-12-30/`. `check_fonderie.py` : 41 nœuds HLSL compilés, 0 erreur. Rien vu dans Unreal : relancer
+  `build_fonderie.py` sur le PC pour reconstruire les matières, puis P100.
 - 2026-12-24 (Claude, fil « Porter les modèles 3D vers Unreal ») : **Rempart de Brèche en blocs de grès sculptés** (R83 à R85, seconde PR après la 566).
   `unreal/tools/blender/rempart_profile.py` relève le contour de la vitrine (creusé côté héros, recouvrement 0,86, silhouette validée par le contrôle AAA
   avant texture) dans `rempart_profile.json` ; `hero_weapons.py breche` bâtit voussoirs biseautés, noyau plein derrière les joints, bloc de gemme, bandeau,
