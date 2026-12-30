@@ -1,0 +1,4295 @@
+{
+  "masters": [
+    {
+      "path": "/Game/BestSlayer/Materials/M_BS_Personnage.M_BS_Personnage",
+      "cout": null,
+      "compilation": "non vérifiée"
+    },
+    {
+      "path": "/Game/BestSlayer/Materials/M_BS_Personnage_DoubleFace.M_BS_Personnage_DoubleFace",
+      "cout": null,
+      "compilation": "non vérifiée"
+    },
+    {
+      "path": "/Game/BestSlayer/Materials/M_BS_Personnage_Ordinaire.M_BS_Personnage_Ordinaire",
+      "cout": {
+        "instructions": 742,
+        "samplers": 11,
+        "lectures": 6
+      },
+      "compilation": "vérifiée"
+    },
+    {
+      "path": "/Game/BestSlayer/Materials/M_BS_Personnage_Ordinaire_DoubleFace.M_BS_Personnage_Ordinaire_DoubleFace",
+      "cout": {
+        "instructions": 748,
+        "samplers": 11,
+        "lectures": 6
+      },
+      "compilation": "vérifiée"
+    },
+    {
+      "path": "/Game/BestSlayer/Materials/M_BS_Personnage_Pieces.M_BS_Personnage_Pieces",
+      "cout": null,
+      "compilation": "non vérifiée"
+    },
+    {
+      "path": "/Game/BestSlayer/Materials/M_BS_Personnage_Dissolution.M_BS_Personnage_Dissolution",
+      "cout": null,
+      "compilation": "non vérifiée"
+    }
+  ],
+  "models": [
+    {
+      "id": "fantassin",
+      "look": {
+        "saturation": 0.95,
+        "tint": "#FFF4E8",
+        "brightness": 1.2,
+        "glow": 1.7,
+        "rim": 0.1,
+        "rim_color": "#C4D4EA",
+        "metallic_scale": 0.8,
+        "roughness_scale": 1.0,
+        "specular": 0.5,
+        "materials": {},
+        "rim_power": 4.0,
+        "rim_albedo": 1.0
+      },
+      "slots": {
+        "corps": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "Emissive",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.95,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 1.600000023841858,
+            "Glow": 1.7,
+            "Rim": 0.1,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 0.8,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": "#FFF4E8",
+          "brightness": 1.2,
+          "double_face": true
+        },
+        "EPEE_TRIPO": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "Emissive",
+            "MetallicRoughness"
+          ],
+          "scalars": {
+            "Saturation": 0.95,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 3.0,
+            "Glow": 1.7,
+            "Rim": 0.1,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 0.8,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": "#FFF4E8",
+          "brightness": 1.2,
+          "double_face": false
+        },
+        "M20F_ARMES": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "Emissive",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.95,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 6.0,
+            "Glow": 1.7,
+            "Rim": 0.1,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 0.8,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": "#FFF4E8",
+          "brightness": 1.2,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "faucheur",
+      "look": {
+        "saturation": 0.5,
+        "tint": "#C6D5EA",
+        "brightness": 1.12,
+        "red_keep": 1.0,
+        "rest": 1.0,
+        "glow": 1.0,
+        "rim": 0.08,
+        "rim_color": "#B9CCE8",
+        "materials": {},
+        "rim_power": 4.0,
+        "rim_albedo": 1.0
+      },
+      "slots": {
+        "faucheur_tripo": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.5,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.08,
+            "RimPower": 4.0,
+            "RedKeep": 1.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": "#C6D5EA",
+          "brightness": 1.12,
+          "double_face": false
+        }
+      }
+    },
+    {
+      "id": "tank",
+      "look": {
+        "saturation": 0.62,
+        "tint": "#BEC6D2",
+        "brightness": 0.95,
+        "red_keep": -0.9,
+        "rest": 1.0,
+        "glow": 1.0,
+        "rim": 0.08,
+        "rim_color": "#B9CCE8",
+        "materials": {
+          "metallic": 0.2,
+          "roughness": 0.6,
+          "specular": 0.5,
+          "wear": {
+            "size": 256,
+            "seed": 44,
+            "roughness_frequency": 0.08,
+            "roughness_min": 0.6,
+            "grime": 0.15,
+            "grime_frequency": 0.025,
+            "grime_scale": 1.5
+          },
+          "warm_glow": null
+        },
+        "rim_power": 4.0,
+        "rim_albedo": 1.0
+      },
+      "slots": {
+        "tank_peint": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.62,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.08,
+            "RimPower": 4.0,
+            "RedKeep": -0.9,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": "#BEC6D2",
+          "brightness": 0.95,
+          "double_face": true
+        },
+        "tank_lueur": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "Emissive"
+          ],
+          "scalars": {
+            "Saturation": 0.62,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 3.0,
+            "Glow": 1.0,
+            "Rim": 0.08,
+            "RimPower": 4.0,
+            "RedKeep": -0.9,
+            "RoughnessScale": 1.0,
+            "MetallicScale": 1.0,
+            "Specular": 0.5,
+            "Grime": 0.15,
+            "WearRoughnessMin": 0.6,
+            "WearScale": 0.015,
+            "RoughnessFactor": 0.6,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 0.2,
+            "MetallicMin": 0.0
+          },
+          "tint": "#BEC6D2",
+          "brightness": 0.95,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "petard",
+      "look": {
+        "saturation": 0.85,
+        "tint": "#E6E6E8",
+        "brightness": 1.04,
+        "red_keep": 0.0,
+        "rest": 1.0,
+        "glow": 1.0,
+        "rim": 0.08,
+        "rim_color": "#B9CCE8",
+        "materials": {},
+        "rim_power": 4.0,
+        "rim_albedo": 1.0
+      },
+      "slots": {
+        "petard_peint": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.85,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.08,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": "#E6E6E8",
+          "brightness": 1.04,
+          "double_face": true
+        },
+        "petard_lueur": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "Emissive"
+          ],
+          "scalars": {
+            "Saturation": 0.85,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 3.0,
+            "Glow": 1.0,
+            "Rim": 0.08,
+            "RimPower": 4.0,
+            "RoughnessScale": 1.0,
+            "MetallicScale": 1.0,
+            "Specular": 0.18,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015,
+            "RoughnessFactor": 0.75,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 0.0,
+            "MetallicMin": 0.0
+          },
+          "tint": "#E6E6E8",
+          "brightness": 1.04,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "tireur",
+      "look": {
+        "saturation": 0.72,
+        "tint": "#D2CB9E",
+        "brightness": 1.0,
+        "red_keep": 0.0,
+        "rest": 1.0,
+        "glow": 1.0,
+        "rim": 0.08,
+        "rim_color": "#B9CCE8",
+        "materials": {},
+        "rim_power": 4.0,
+        "rim_albedo": 1.0
+      },
+      "slots": {
+        "tireur_peint": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.72,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.08,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": "#D2CB9E",
+          "brightness": 1.0,
+          "double_face": true
+        },
+        "tireur_lueur": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "Emissive"
+          ],
+          "scalars": {
+            "Saturation": 0.72,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 3.0,
+            "Glow": 1.0,
+            "Rim": 0.08,
+            "RimPower": 4.0,
+            "RoughnessScale": 1.0,
+            "MetallicScale": 1.0,
+            "Specular": 0.18,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015,
+            "RoughnessFactor": 0.75,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 0.0,
+            "MetallicMin": 0.0
+          },
+          "tint": "#D2CB9E",
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "fissureur",
+      "look": {
+        "saturation": 0.95,
+        "tint": "#E6E2DE",
+        "brightness": 0.88,
+        "red_keep": 0.0,
+        "rest": 1.0,
+        "glow": 1.0,
+        "rim": 0.08,
+        "rim_color": "#B9CCE8",
+        "materials": {
+          "_doc": "Roche mate (aucun métal) ; les veines de lave peintes dans la texture (orange, teinte 0 à 0,1) deviennent lumineuses (warm_glow) : seul l'orange du feu brille.",
+          "metallic": 0.0,
+          "roughness": 0.85,
+          "specular": 0.35,
+          "warm_glow": {
+            "color": "#FF6A14",
+            "energy": 2.2,
+            "hue_min": 0.0,
+            "hue_max": 0.1,
+            "hue_soft": 0.02,
+            "saturation_min": 0.5,
+            "value_min": 0.35
+          }
+        },
+        "roughness_min": 0.46,
+        "rim_power": 4.0,
+        "rim_albedo": 1.0
+      },
+      "slots": {
+        "fissureur_tripo": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "Emissive",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.95,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 2.2,
+            "Glow": 1.0,
+            "Rim": 0.08,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.46,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.24499999999999997,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": "#E6E2DE",
+          "brightness": 0.88,
+          "double_face": false
+        }
+      }
+    },
+    {
+      "id": "soigneur",
+      "look": {
+        "saturation": 0.7,
+        "tint": "#D2D8E0",
+        "brightness": 1.0,
+        "red_keep": 0.0,
+        "rest": 1.0,
+        "glow": 1.0,
+        "rim": 0.08,
+        "rim_color": "#B9CCE8",
+        "materials": {},
+        "rim_power": 4.0,
+        "rim_albedo": 1.0
+      },
+      "slots": {
+        "M_soigneur": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "Emissive",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.7,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 2.200000047683716,
+            "Glow": 1.0,
+            "Rim": 0.08,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": "#D2D8E0",
+          "brightness": 1.0,
+          "double_face": false
+        }
+      }
+    },
+    {
+      "id": "volant",
+      "look": {
+        "saturation": 0.85,
+        "tint": "#DCD4A4",
+        "brightness": 1.36,
+        "red_keep": 0.0,
+        "rest": 0.95,
+        "glow": 1.0,
+        "rim": 0.08,
+        "rim_color": "#B9CCE8",
+        "materials": {},
+        "rim_power": 4.0,
+        "rim_albedo": 1.0
+      },
+      "slots": {
+        "M_volant": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "Emissive",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.85,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 2.200000047683716,
+            "Glow": 1.0,
+            "Rim": 0.08,
+            "RimPower": 4.0,
+            "Rest": 0.95,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": "#DCD4A4",
+          "brightness": 1.36,
+          "double_face": false
+        }
+      }
+    },
+    {
+      "id": "arpenteur",
+      "look": {
+        "saturation": 0.8,
+        "tint": "#C2D6F2",
+        "brightness": 0.93,
+        "red_keep": 0.0,
+        "rest": 1.0,
+        "glow": 1.0,
+        "rim": 0.08,
+        "rim_color": "#B9CCE8",
+        "materials": {},
+        "rim_power": 4.0,
+        "rim_albedo": 1.0
+      },
+      "slots": {
+        "arpenteur_peint": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.8,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.08,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": "#C2D6F2",
+          "brightness": 0.93,
+          "double_face": true
+        },
+        "arpenteur_lueur": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "Emissive"
+          ],
+          "scalars": {
+            "Saturation": 0.8,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 3.0,
+            "Glow": 1.0,
+            "Rim": 0.08,
+            "RimPower": 4.0,
+            "RoughnessScale": 1.0,
+            "MetallicScale": 1.0,
+            "Specular": 0.18,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015,
+            "RoughnessFactor": 0.75,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 0.0,
+            "MetallicMin": 0.0
+          },
+          "tint": "#C2D6F2",
+          "brightness": 0.93,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "bourdon",
+      "look": {
+        "saturation": 0.85,
+        "tint": "#F0D2B4",
+        "brightness": 0.86,
+        "red_keep": -0.8,
+        "rest": 1.0,
+        "glow": 1.0,
+        "rim": 0.08,
+        "rim_color": "#B9CCE8",
+        "materials": {},
+        "rim_power": 4.0,
+        "rim_albedo": 1.0
+      },
+      "slots": {
+        "bourdon_peint": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.85,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.08,
+            "RimPower": 4.0,
+            "RedKeep": -0.8,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": "#F0D2B4",
+          "brightness": 0.86,
+          "double_face": true
+        },
+        "bourdon_lueur": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "Emissive"
+          ],
+          "scalars": {
+            "Saturation": 0.85,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 3.0,
+            "Glow": 1.0,
+            "Rim": 0.08,
+            "RimPower": 4.0,
+            "RedKeep": -0.8,
+            "RoughnessScale": 1.0,
+            "MetallicScale": 1.0,
+            "Specular": 0.18,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015,
+            "RoughnessFactor": 0.75,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 0.0,
+            "MetallicMin": 0.0
+          },
+          "tint": "#F0D2B4",
+          "brightness": 0.86,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "glaneur",
+      "look": {
+        "saturation": 0.85,
+        "tint": "#DDBE94",
+        "brightness": 0.82,
+        "red_keep": -0.85,
+        "rest": 1.0,
+        "glow": 1.0,
+        "rim": 0.08,
+        "rim_color": "#B9CCE8",
+        "materials": {},
+        "rim_power": 4.0,
+        "rim_albedo": 1.0
+      },
+      "slots": {
+        "glaneur_peint": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.85,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.08,
+            "RimPower": 4.0,
+            "RedKeep": -0.85,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": "#DDBE94",
+          "brightness": 0.82,
+          "double_face": true
+        },
+        "glaneur_lueur": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "Emissive"
+          ],
+          "scalars": {
+            "Saturation": 0.85,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 3.0,
+            "Glow": 1.0,
+            "Rim": 0.08,
+            "RimPower": 4.0,
+            "RedKeep": -0.85,
+            "RoughnessScale": 1.0,
+            "MetallicScale": 1.0,
+            "Specular": 0.18,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015,
+            "RoughnessFactor": 0.75,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 0.0,
+            "MetallicMin": 0.0
+          },
+          "tint": "#DDBE94",
+          "brightness": 0.82,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "contremaitre",
+      "look": {
+        "saturation": 0.45,
+        "tint": "#E4E2DE",
+        "brightness": 1.0,
+        "glow": 0.6,
+        "rim": 0.06,
+        "rim_color": "#B9CCE8",
+        "own_rim": null,
+        "roughness_scale": 1.0,
+        "specular": 0.3,
+        "materials": {
+          "_doc": "Matières du modèle (painted_look.gd > material_settings), mêmes clés que enemies.json > materials.",
+          "surfaces": {
+            "contremaitre_peint": {
+              "metallic": 0.35,
+              "roughness": 0.55,
+              "specular": 0.45,
+              "wear": {
+                "size": 256,
+                "seed": 45,
+                "roughness_frequency": 0.08,
+                "roughness_min": 0.6,
+                "grime": 0.3,
+                "grime_frequency": 0.025,
+                "grime_scale": 0.8
+              }
+            }
+          }
+        },
+        "roughness_min": 0.3,
+        "rim_power": 4.0,
+        "rim_albedo": 1.0
+      },
+      "slots": {
+        "corps": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.45,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 0.6,
+            "Rim": 0.06,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.3,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.18,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": "#E4E2DE",
+          "brightness": 1.0,
+          "double_face": false
+        }
+      }
+    },
+    {
+      "id": "severe",
+      "look": {
+        "saturation": 0.75,
+        "tint": "#FFF4E8",
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.1,
+        "rim_color": "#C4D4EA",
+        "metallic_scale": 1.0,
+        "roughness_scale": 1.0,
+        "specular": 0.5,
+        "materials": {},
+        "rim_power": 4.0,
+        "rim_albedo": 1.0
+      },
+      "slots": {
+        "corps": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "Emissive",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.75,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 0.8999999761581421,
+            "Glow": 1.0,
+            "Rim": 0.1,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": "#FFF4E8",
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "demain_9",
+      "look": {
+        "saturation": 0.6,
+        "tint": "#FFF4E8",
+        "brightness": 0.95,
+        "glow": 1.0,
+        "rim": 0.1,
+        "rim_color": "#C4D4EA",
+        "metallic_scale": 1.0,
+        "roughness_scale": 1.0,
+        "specular": 0.5,
+        "materials": {},
+        "rim_power": 4.0,
+        "rim_albedo": 1.0
+      },
+      "slots": {
+        "corps": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.6,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.1,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": "#FFF4E8",
+          "brightness": 0.95,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "breche",
+      "look": {
+        "saturation": 0.9,
+        "tint": "#FFF4E8",
+        "brightness": 0.88,
+        "glow": 1.0,
+        "rim": 0.1,
+        "rim_color": "#C4D4EA",
+        "metallic_scale": 1.0,
+        "roughness_scale": 1.0,
+        "specular": 0.5,
+        "materials": {},
+        "rim_power": 4.0,
+        "rim_albedo": 1.0
+      },
+      "slots": {
+        "corps": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.9,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.1,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": "#FFF4E8",
+          "brightness": 0.88,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "severe_eclats",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "obsidienne_0": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "Emissive",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 4.8474225997924805,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": false
+        },
+        "obsidienne_1": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "Emissive",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 4.607700347900391,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": false
+        }
+      }
+    },
+    {
+      "id": "fantassin_lames",
+      "look": {
+        "saturation": 0.95,
+        "tint": "#FFF4E8",
+        "brightness": 1.2,
+        "glow": 1.7,
+        "rim": 0.0,
+        "rim_color": null,
+        "metallic_scale": 0.8,
+        "roughness_scale": 1.0,
+        "specular": 0.5,
+        "materials": {}
+      },
+      "slots": {
+        "Lames": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "Emissive"
+          ],
+          "scalars": {
+            "Saturation": 0.95,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.6,
+            "Glow": 1.7,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessScale": 1.0,
+            "MetallicScale": 1.0,
+            "Specular": 0.18,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015,
+            "RoughnessFactor": 0.75,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 0.15,
+            "MetallicMin": 0.0
+          },
+          "tint": "#FFF4E8",
+          "brightness": 1.2,
+          "double_face": false
+        }
+      }
+    },
+    {
+      "id": "breche_arme",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "rempart_l": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "Emissive",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 2.599234104156494,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": false
+        },
+        "rempart_r": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "Emissive",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 2.5991005897521973,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": false
+        }
+      }
+    },
+    {
+      "id": "mere_crachat",
+      "look": {
+        "saturation": 0.6,
+        "tint": "#A6CAC0",
+        "brightness": 1.13,
+        "glow": 0.7,
+        "rim": 0.14,
+        "rim_color": "#A9CFE0",
+        "own_rim": {
+          "rim": 0.14,
+          "power": 3.5,
+          "color": "#A9CFE0",
+          "albedo": 0.2
+        },
+        "roughness_scale": 1.0,
+        "specular": 0.5,
+        "materials": {},
+        "rim_power": 3.5,
+        "rim_albedo": 0.2
+      },
+      "slots": {
+        "corps": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.6,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.2,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 0.7,
+            "Rim": 0.14,
+            "RimPower": 3.5,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": "#A6CAC0",
+          "brightness": 1.13,
+          "double_face": false
+        }
+      }
+    },
+    {
+      "id": "grand_recycleur",
+      "look": {
+        "saturation": 0.5,
+        "tint": "#D8DCE2",
+        "brightness": 0.95,
+        "glow": 1.2,
+        "rim": 0.06,
+        "rim_color": "#B9CCE8",
+        "own_rim": null,
+        "roughness_scale": 1.0,
+        "specular": 0.5,
+        "materials": {
+          "_doc": "Retour de Juan David (2026-12-10) : trop clair pour la Fonderie. Fer mat et sali ; la lueur (glow_tint blanc) n'allume que la carte du four peinte dans le GLB.",
+          "roughness": 0.85,
+          "specular": 0.3,
+          "wear": {
+            "roughness_min": 0.75,
+            "grime": 0.3,
+            "grime_frequency": 0.06,
+            "grime_scale": 1.5
+          }
+        },
+        "roughness_min": 0.3,
+        "rim_power": 4.0,
+        "rim_albedo": 1.0
+      },
+      "slots": {
+        "piece0_p00": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "Emissive",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.5,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.2,
+            "Rim": 0.06,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.3,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.18,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": "#D8DCE2",
+          "brightness": 0.95,
+          "double_face": false
+        },
+        "piece0_p01": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "Emissive",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.5,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.2,
+            "Rim": 0.06,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.3,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.18,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": "#D8DCE2",
+          "brightness": 0.95,
+          "double_face": false
+        },
+        "piece0_p02": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "Emissive",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.5,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.2,
+            "Rim": 0.06,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.3,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.18,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": "#D8DCE2",
+          "brightness": 0.95,
+          "double_face": false
+        },
+        "piece0_p03": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "Emissive",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.5,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.2,
+            "Rim": 0.06,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.3,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.18,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": "#D8DCE2",
+          "brightness": 0.95,
+          "double_face": false
+        },
+        "piece0_p04": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "Emissive",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.5,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.2,
+            "Rim": 0.06,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.3,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.18,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": "#D8DCE2",
+          "brightness": 0.95,
+          "double_face": false
+        },
+        "piece0_p05": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "Emissive",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.5,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.2,
+            "Rim": 0.06,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.3,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.18,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": "#D8DCE2",
+          "brightness": 0.95,
+          "double_face": false
+        },
+        "piece0_p06": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "Emissive",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.5,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.2,
+            "Rim": 0.06,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.3,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.18,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": "#D8DCE2",
+          "brightness": 0.95,
+          "double_face": false
+        },
+        "piece0_p07": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "Emissive",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.5,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.2,
+            "Rim": 0.06,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.3,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.18,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": "#D8DCE2",
+          "brightness": 0.95,
+          "double_face": false
+        },
+        "piece0_p08": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "Emissive",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.5,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.2,
+            "Rim": 0.06,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.3,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.18,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": "#D8DCE2",
+          "brightness": 0.95,
+          "double_face": false
+        },
+        "piece0_p09": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "Emissive",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.5,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.2,
+            "Rim": 0.06,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.3,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.18,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": "#D8DCE2",
+          "brightness": 0.95,
+          "double_face": false
+        },
+        "piece0_p10": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "Emissive",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.5,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.2,
+            "Rim": 0.06,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.3,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.18,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": "#D8DCE2",
+          "brightness": 0.95,
+          "double_face": false
+        },
+        "piece0_p11": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "Emissive",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.5,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.2,
+            "Rim": 0.06,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.3,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.18,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": "#D8DCE2",
+          "brightness": 0.95,
+          "double_face": false
+        },
+        "piece0_p12": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "Emissive",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.5,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.2,
+            "Rim": 0.06,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.3,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.18,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": "#D8DCE2",
+          "brightness": 0.95,
+          "double_face": false
+        },
+        "piece0_p13": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "Emissive",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.5,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.2,
+            "Rim": 0.06,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.3,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.18,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": "#D8DCE2",
+          "brightness": 0.95,
+          "double_face": false
+        },
+        "piece0_p14": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "Emissive",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.5,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.2,
+            "Rim": 0.06,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.3,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.18,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": "#D8DCE2",
+          "brightness": 0.95,
+          "double_face": false
+        },
+        "piece0_p15": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "Emissive",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.5,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.2,
+            "Rim": 0.06,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.3,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.18,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": "#D8DCE2",
+          "brightness": 0.95,
+          "double_face": false
+        }
+      }
+    },
+    {
+      "id": "astrarique",
+      "look": {
+        "saturation": 0.65,
+        "tint": "#DCDCE4",
+        "brightness": 1.0,
+        "glow": 0.7,
+        "rim": 0.06,
+        "rim_color": "#B9CCE8",
+        "own_rim": null,
+        "roughness_scale": 1.0,
+        "specular": 0.5,
+        "materials": {},
+        "rim_power": 4.0,
+        "rim_albedo": 1.0
+      },
+      "slots": {
+        "corps": {
+          "matiere_de_pres": true,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 0.65,
+            "Brightness": 1.0,
+            "RimAlbedo": 1.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 0.7,
+            "Rim": 0.06,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": "#DCDCE4",
+          "brightness": 1.0,
+          "double_face": false
+        }
+      }
+    },
+    {
+      "id": "prop_weight",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "weight_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        },
+        "weight_lueur": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "Emissive"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 0.5,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 0.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "prop_egg",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "egg_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        },
+        "egg_lueur": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "Emissive"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 0.5,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 0.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "prop_cube",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "cube_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "prop_saw",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "saw_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        },
+        "saw_lueur": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "Emissive"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 0.5,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 0.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "prop_scrap_jaw",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "scrap_jaw_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "prop_scrap_roller",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "scrap_roller_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "prop_scrap_four",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "scrap_four_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        },
+        "scrap_four_lueur": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "Emissive"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 0.5,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 0.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "prop_scrap_claw",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "scrap_claw_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "prop_hook",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "hook_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "convoi_epave",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "convoi_epave_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "trophees_elite",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "trophees_elite_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        },
+        "trophees_elite_lueur": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "Emissive"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 0.6,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 0.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "banniere_glaneur",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "banniere_glaneur_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        },
+        "banniere_glaneur_lueur": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "Emissive"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 0.6,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 0.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "autel_pacte",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "autel_pacte_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "marchand_louche",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "marchand_louche_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "coffre_faille",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "coffre_faille_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "mue_marteau_socle",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "mue_marteau_socle_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "mue_marteau_bras",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "mue_marteau_bras_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "mue_fosse",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "mue_fosse_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        },
+        "mue_fosse_lueur": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "Emissive"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.1369063546792617,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 0.5,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 0.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "mue_pylone",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "mue_pylone_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        },
+        "mue_pylone_lueur": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "Emissive"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 2.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 0.5,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 0.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "hub_enclume",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "enclume_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        },
+        "enclume_lueur": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "Emissive"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 0.9,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 0.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "hub_etabli",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "etabli_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "hub_ratelier",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "ratelier_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "hub_mannequin",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "mannequin_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "hub_quintaine",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "quintaine_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "hub_cible",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "cible_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "hub_armure",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "armure_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "hub_bouclier",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "bouclier_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "hub_stele",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "stele_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        },
+        "stele_lueur": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "Emissive"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 0.9,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 0.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "hub_candelabre",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "candelabre_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "hub_bougie",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "bougie_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "hub_lanterne",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "lanterne_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "hub_lanterne_pied",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "lanterne_pied_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "hub_trempe",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "trempe_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "hub_charbon",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "charbon_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "hub_vasque",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "vasque_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        },
+        "vasque_lueur": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "Emissive",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 0.88,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 0.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": false
+        }
+      }
+    },
+    {
+      "id": "hub_foyer",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "foyer_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        },
+        "foyer_lueur": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "Emissive",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 0.88,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 0.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": false
+        }
+      }
+    },
+    {
+      "id": "hub_lances",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "lances_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "hub_armoire",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "armoire_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "hub_lutrin",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "lutrin_peint": {
+          "matiere_de_pres": false,
+          "textures": [
+            "BaseColor",
+            "MetallicRoughness",
+            "Normal"
+          ],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 1.0,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 1.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    },
+    {
+      "id": "hub_decor",
+      "look": {
+        "saturation": 1.0,
+        "tint": null,
+        "brightness": 1.0,
+        "glow": 1.0,
+        "rim": 0.0,
+        "rim_color": null,
+        "raw": true
+      },
+      "slots": {
+        "HubMat_01": {
+          "matiere_de_pres": false,
+          "textures": [],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 0.5,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 0.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        },
+        "HubMat_02": {
+          "matiere_de_pres": false,
+          "textures": [],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 0.5,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 0.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        },
+        "HubMat_03": {
+          "matiere_de_pres": false,
+          "textures": [],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 0.5,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 0.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        },
+        "HubMat_04": {
+          "matiere_de_pres": false,
+          "textures": [],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 0.5,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 0.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        },
+        "HubMat_05": {
+          "matiere_de_pres": false,
+          "textures": [],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 0.5,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 0.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        },
+        "HubMat_06": {
+          "matiere_de_pres": false,
+          "textures": [],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 0.5,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 0.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        },
+        "HubMat_00": {
+          "matiere_de_pres": false,
+          "textures": [],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 0.5,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 0.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        },
+        "HubMat_12": {
+          "matiere_de_pres": false,
+          "textures": [],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 0.5,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 0.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        },
+        "HubMat_07": {
+          "matiere_de_pres": false,
+          "textures": [],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 0.5,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 0.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        },
+        "HubMat_11": {
+          "matiere_de_pres": false,
+          "textures": [],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 0.5,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 0.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        },
+        "HubMat_14": {
+          "matiere_de_pres": false,
+          "textures": [],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 0.5,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 0.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        },
+        "HubMat_08": {
+          "matiere_de_pres": false,
+          "textures": [],
+          "scalars": {
+            "Saturation": 1.0,
+            "Brightness": 1.0,
+            "RimAlbedo": 0.0,
+            "GltfEmissiveStrength": 1.0,
+            "Glow": 1.0,
+            "Rim": 0.0,
+            "RimPower": 4.0,
+            "RoughnessFactor": 0.5,
+            "RoughnessScale": 1.0,
+            "RoughnessMin": 0.0,
+            "MetallicFactor": 0.0,
+            "MetallicScale": 1.0,
+            "MetallicMin": 0.0,
+            "Specular": 0.5,
+            "Grime": 0.0,
+            "WearRoughnessMin": 1.0,
+            "WearScale": 0.015
+          },
+          "tint": null,
+          "brightness": 1.0,
+          "double_face": true
+        }
+      }
+    }
+  ],
+  "warnings": [
+    "M_BS_Personnage : compilation non vérifiée, l'éditeur ne donne aucun coût ; ouvrir le matériau et lire sa barre d'erreurs",
+    "M_BS_Personnage_DoubleFace : compilation non vérifiée, l'éditeur ne donne aucun coût ; ouvrir le matériau et lire sa barre d'erreurs",
+    "M_BS_Personnage_Pieces : compilation non vérifiée, l'éditeur ne donne aucun coût ; ouvrir le matériau et lire sa barre d'erreurs",
+    "M_BS_Personnage_Dissolution : compilation non vérifiée, l'éditeur ne donne aucun coût ; ouvrir le matériau et lire sa barre d'erreurs"
+  ],
+  "errors": [],
+  "images": {
+    "importees": 35,
+    "inchangees": 0
+  }
+}

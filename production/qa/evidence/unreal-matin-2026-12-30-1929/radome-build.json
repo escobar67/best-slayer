@@ -1,0 +1,320 @@
+{
+  "textures": [
+    "/Game/BestSlayer/Textures/radome/asphalt_albedo.asphalt_albedo",
+    "/Game/BestSlayer/Textures/radome/asphalt_normal.asphalt_normal",
+    "/Game/BestSlayer/Textures/radome/asphalt_rough.asphalt_rough",
+    "/Game/BestSlayer/Textures/radome/concrete_albedo.concrete_albedo",
+    "/Game/BestSlayer/Textures/radome/concrete_normal.concrete_normal",
+    "/Game/BestSlayer/Textures/radome/concrete_rough.concrete_rough",
+    "/Game/BestSlayer/Textures/radome/panel_albedo.panel_albedo",
+    "/Game/BestSlayer/Textures/radome/panel_normal.panel_normal",
+    "/Game/BestSlayer/Textures/radome/panel_rough.panel_rough",
+    "/Game/BestSlayer/Textures/radome/rock_albedo.rock_albedo",
+    "/Game/BestSlayer/Textures/radome/rock_normal.rock_normal",
+    "/Game/BestSlayer/Textures/radome/rock_rough.rock_rough",
+    "/Game/BestSlayer/Textures/radome/rust_albedo.rust_albedo",
+    "/Game/BestSlayer/Textures/radome/rust_normal.rust_normal",
+    "/Game/BestSlayer/Textures/radome/rust_rough.rust_rough",
+    "/Game/BestSlayer/Textures/radome/tundra_albedo.tundra_albedo",
+    "/Game/BestSlayer/Textures/radome/tundra_normal.tundra_normal",
+    "/Game/BestSlayer/Textures/radome/tundra_rough.tundra_rough"
+  ],
+  "materials": [
+    "/Game/BestSlayer/Arena/Radome/M_Radome_Piste.M_Radome_Piste",
+    "/Game/BestSlayer/Arena/Radome/MI_Radome_Piste.MI_Radome_Piste",
+    "/Game/BestSlayer/Arena/Radome/M_Radome_Toundra.M_Radome_Toundra",
+    "/Game/BestSlayer/Arena/Radome/MI_Radome_Toundra.MI_Radome_Toundra",
+    "/Game/BestSlayer/Arena/Radome/M_Radome_Beton.M_Radome_Beton",
+    "/Game/BestSlayer/Arena/Radome/MI_Radome_Beton.MI_Radome_Beton",
+    "/Game/BestSlayer/Arena/Radome/M_Radome_Panneau.M_Radome_Panneau",
+    "/Game/BestSlayer/Arena/Radome/MI_Radome_Panneau.MI_Radome_Panneau",
+    "/Game/BestSlayer/Arena/Radome/M_Radome_Roche.M_Radome_Roche",
+    "/Game/BestSlayer/Arena/Radome/MI_Radome_Roche.MI_Radome_Roche",
+    "/Game/BestSlayer/Arena/Radome/MI_Radome_Montagne.MI_Radome_Montagne",
+    "/Game/BestSlayer/Arena/Radome/M_Radome_Rouille.M_Radome_Rouille",
+    "/Game/BestSlayer/Arena/Radome/MI_Radome_Rouille.MI_Radome_Rouille",
+    "/Game/BestSlayer/Arena/Radome/M_Radome_Danger.M_Radome_Danger",
+    "/Game/BestSlayer/Arena/Radome/MI_Radome_Danger.MI_Radome_Danger",
+    "/Game/BestSlayer/Arena/Radome/M_Radome_Neige.M_Radome_Neige",
+    "/Game/BestSlayer/Arena/Radome/MI_Radome_Neige.MI_Radome_Neige",
+    "/Game/BestSlayer/Arena/Radome/M_Radome_Herbe.M_Radome_Herbe",
+    "/Game/BestSlayer/Arena/Radome/MI_Radome_Herbe.MI_Radome_Herbe",
+    "/Game/BestSlayer/Arena/Radome/M_Radome_Lac.M_Radome_Lac",
+    "/Game/BestSlayer/Arena/Radome/MI_Radome_Lac.MI_Radome_Lac",
+    "/Game/BestSlayer/Arena/Radome/M_Radome_Uni.M_Radome_Uni",
+    "/Game/BestSlayer/Arena/Radome/MI_Radome_Caniveau.MI_Radome_Caniveau",
+    "/Game/BestSlayer/Arena/Radome/MI_Radome_Acier.MI_Radome_Acier",
+    "/Game/BestSlayer/Arena/Radome/MI_Radome_Metal.MI_Radome_Metal",
+    "/Game/BestSlayer/Arena/Radome/MI_Radome_GardeCorps.MI_Radome_GardeCorps",
+    "/Game/BestSlayer/Arena/Radome/MI_Radome_Sombre.MI_Radome_Sombre",
+    "/Game/BestSlayer/Arena/Radome/MI_Radome_Bache.MI_Radome_Bache",
+    "/Game/BestSlayer/Arena/Radome/MI_Radome_Fut.MI_Radome_Fut",
+    "/Game/BestSlayer/Arena/Radome/MI_Radome_Parabole.MI_Radome_Parabole",
+    "/Game/BestSlayer/Arena/Radome/MI_Radome_Peinture.MI_Radome_Peinture",
+    "/Game/BestSlayer/Arena/Radome/MI_Radome_Dalle.MI_Radome_Dalle",
+    "/Game/BestSlayer/Arena/Radome/MI_Radome_Bronze.MI_Radome_Bronze",
+    "/Game/BestSlayer/Arena/Radome/M_Radome_Lampe.M_Radome_Lampe",
+    "/Game/BestSlayer/Arena/Radome/MI_Radome_Lampe.MI_Radome_Lampe",
+    "/Game/BestSlayer/Arena/Radome/M_Radome_Ciel.M_Radome_Ciel",
+    "/Game/BestSlayer/Arena/Radome/MI_Radome_Ciel.MI_Radome_Ciel",
+    "/Game/BestSlayer/Arena/Radome/M_Radome_Poussiere.M_Radome_Poussiere",
+    "/Game/BestSlayer/Arena/Radome/MI_Radome_Poussiere.MI_Radome_Poussiere",
+    "/Game/BestSlayer/Arena/Radome/M_Radome_Etalonnage.M_Radome_Etalonnage",
+    "/Game/BestSlayer/Arena/Radome/MI_Radome_Etalonnage.MI_Radome_Etalonnage"
+  ],
+  "modules": {
+    "SM_socle_a_socle_acier": [
+      602.0,
+      66.0,
+      670.0
+    ],
+    "SM_socle_a_socle_beton": [
+      602.0,
+      525.0,
+      720.0
+    ],
+    "SM_socle_a_socle_garde_corps": [
+      600.0,
+      7.0,
+      108.5
+    ],
+    "SM_socle_a_socle_lampe": [
+      50.0,
+      12.0,
+      8.0
+    ],
+    "SM_socle_a_socle_signal": [
+      182.0,
+      8.0,
+      262.0
+    ],
+    "SM_socle_a_socle_sombre": [
+      160.0,
+      10.0,
+      250.0
+    ],
+    "SM_socle_b_socle_acier": [
+      602.0,
+      66.0,
+      670.0
+    ],
+    "SM_socle_b_socle_beton": [
+      602.0,
+      525.0,
+      720.0
+    ],
+    "SM_socle_b_socle_garde_corps": [
+      600.0,
+      7.0,
+      108.5
+    ],
+    "SM_socle_b_socle_signal": [
+      60.0,
+      2.0,
+      8.0
+    ],
+    "SM_socle_b_socle_sombre": [
+      370.0,
+      8.0,
+      100.0
+    ],
+    "SM_annexe_gauche_annexe_acier": [
+      1514.0,
+      902.6,
+      2300.0
+    ],
+    "SM_annexe_gauche_annexe_beton": [
+      1441.0,
+      1110.5,
+      790.0
+    ],
+    "SM_annexe_gauche_annexe_garde_corps": [
+      1532.5,
+      863.5,
+      838.5
+    ],
+    "SM_annexe_gauche_annexe_lampe": [
+      45.0,
+      12.0,
+      7.0
+    ],
+    "SM_annexe_gauche_annexe_parabole": [
+      507.5,
+      278.0,
+      1146.9
+    ],
+    "SM_annexe_gauche_annexe_signal": [
+      396.0,
+      10.0,
+      356.0
+    ],
+    "SM_annexe_gauche_annexe_sombre": [
+      1245.0,
+      760.5,
+      739.5
+    ],
+    "SM_annexe_droite_annexe_acier": [
+      1420.0,
+      940.0,
+      680.0
+    ],
+    "SM_annexe_droite_annexe_beton": [
+      1241.0,
+      1110.5,
+      690.0
+    ],
+    "SM_annexe_droite_annexe_fut": [
+      765.2,
+      806.0,
+      230.0
+    ],
+    "SM_annexe_droite_annexe_garde_corps": [
+      1230.0,
+      67.0,
+      763.5
+    ],
+    "SM_annexe_droite_annexe_lampe": [
+      45.0,
+      12.0,
+      7.0
+    ],
+    "SM_annexe_droite_annexe_sombre": [
+      625.0,
+      745.5,
+      531.5
+    ],
+    "SM_breche_breche_acier": [
+      4844.4,
+      3155.5,
+      2214.1
+    ],
+    "SM_breche_breche_beton": [
+      700.0,
+      700.0,
+      600.0
+    ],
+    "SM_breche_breche_garde_corps": [
+      4837.0,
+      1504.1,
+      1514.2
+    ],
+    "SM_breche_breche_parabole": [
+      1800.0,
+      903.1,
+      1632.4
+    ],
+    "SM_montagnes_montagnes": [
+      230000.0,
+      230000.0,
+      30552.2
+    ],
+    "SM_neige_1_neige_1": [
+      283.2,
+      276.7,
+      5.6
+    ],
+    "SM_neige_2_neige_2": [
+      325.9,
+      169.0,
+      5.6
+    ],
+    "SM_neige_3_neige_3": [
+      373.5,
+      300.1,
+      5.6
+    ],
+    "SM_rocher_1_rocher_1": [
+      337.1,
+      289.9,
+      138.8
+    ],
+    "SM_rocher_2_rocher_2": [
+      288.9,
+      274.6,
+      110.0
+    ],
+    "SM_rocher_3_rocher_3": [
+      290.0,
+      346.7,
+      117.3
+    ],
+    "SM_rocher_4_rocher_4": [
+      274.8,
+      291.6,
+      159.6
+    ],
+    "SM_rocher_5_rocher_5": [
+      257.4,
+      275.9,
+      116.7
+    ],
+    "SM_rocher_6_rocher_6": [
+      420.9,
+      207.2,
+      153.3
+    ],
+    "SM_rocher_7_rocher_7": [
+      351.1,
+      305.3,
+      135.8
+    ],
+    "SM_rocher_8_rocher_8": [
+      283.7,
+      309.0,
+      128.6
+    ],
+    "SM_touffe_1_touffe_1": [
+      55.0,
+      60.1,
+      53.2
+    ],
+    "SM_touffe_2_touffe_2": [
+      43.4,
+      54.5,
+      53.5
+    ],
+    "SM_touffe_3_touffe_3": [
+      68.5,
+      42.8,
+      53.4
+    ],
+    "SM_caisses_caisses_acier": [
+      228.5,
+      243.4,
+      109.3
+    ],
+    "SM_caisses_caisses_metal": [
+      234.9,
+      236.7,
+      96.0
+    ],
+    "SM_caisses_caisses_rouille": [
+      240.1,
+      242.6,
+      101.1
+    ],
+    "SM_poutrelles_poutrelles_acier": [
+      388.0,
+      124.4,
+      51.5
+    ],
+    "SM_poutrelles_poutrelles_metal": [
+      380.0,
+      122.6,
+      55.2
+    ],
+    "SM_poutrelles_poutrelles_rouille": [
+      383.8,
+      129.1,
+      57.3
+    ],
+    "SM_poutrelles_poutrelles_scorie": [
+      256.0,
+      40.0,
+      4.0
+    ]
+  },
+  "warnings": [],
+  "errors": [],
+  "map": "/Game/BestSlayer/Maps/L_Radome"
+}
