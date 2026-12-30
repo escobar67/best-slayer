@@ -52,6 +52,9 @@ const EnemyVariety := preload("res://src/vfx/enemy_variety.gd")
 ## Scènes des modèles gardées en mémoire (audit du 2026-11-13) : sans référence, Godot libère le GLB dès qu'il est
 ## instancié et le relit à chaque apparition (2 à 11 ms par ennemi, une vague en fait apparaître plusieurs à la fois).
 static var _scenes := {}
+## Cuir des ailes du Volant : au creux de la membrane et le long des baleines.
+const WING_DARK := Color(0.075, 0.05, 0.055)
+const WING_EDGE := Color(0.16, 0.085, 0.07)
 
 
 ## Scène du modèle de `id` (chargée une fois) : le modèle riggé s'il existe, sinon le statique, sinon null.
@@ -335,6 +338,7 @@ static func _volant(body: Node3D, mat: Material, accent: Material) -> void:
 	eye_mat.emission_enabled = true
 	eye_mat.emission = Color("#E0331F")
 	eye_mat.emission_energy_multiplier = 1.0
+	eye_mat.set_meta(PartsCorpse.LIGHT, true)
 	# Carapace : plaques de fer sur le dos, quille ventrale, col
 	_part(frame, _box(Vector3(0.42, 0.1, 0.62)), accent, Vector3(0, c + 0.2, 0.02), Vector3(-6, 0, 0))
 	_part(frame, _box(Vector3(0.3, 0.08, 0.36)), accent, Vector3(0, c + 0.17, 0.38), Vector3(10, 0, 0))
@@ -390,6 +394,7 @@ static func _volant(body: Node3D, mat: Material, accent: Material) -> void:
 	# Ailes : baleines de cuivre et membrane de cuir en éventail (veines rouges allumées pendant la préparation)
 	var membrane := StandardMaterial3D.new()
 	membrane.vertex_color_use_as_albedo = true
+	membrane.set_meta(PartsCorpse.MEAN, WING_DARK.lerp(WING_EDGE, 0.5))
 	membrane.albedo_color = Color(1, 1, 1)
 	membrane.cull_mode = BaseMaterial3D.CULL_DISABLED
 	membrane.roughness = 0.85
@@ -458,8 +463,8 @@ static func _membrane_mesh(side: float, pts: Array) -> ArrayMesh:
 	var center := Vector3(0.86 * side, 0.02, 0.16)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var dark := Color(0.075, 0.05, 0.055)
-	var edge := Color(0.16, 0.085, 0.07)
+	var dark := WING_DARK
+	var edge := WING_EDGE
 	for i in ring.size():
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]

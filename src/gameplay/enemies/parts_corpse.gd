@@ -9,7 +9,8 @@ extends Node
 ## `feedback.json > enemy_ragdoll > types > <id> > parts` : `part` (étiquette), `mass` (kg), `swing` / `twist`
 ## (degrés), `anchor` (m, repère du corps ; absent = origine du nœud étiqueté), `free` (pièce lâchée, sans lien).
 ##
-## Au-delà du plafond, en effets bas ou sans écran : la dépouille tombe d'un bloc, sans physique. Présentation seule
+## Au-delà du plafond, en effets bas ou sans écran : la dépouille tombe d'un bloc, sans physique (réglages `block`,
+## extinction des lumières : `dim`). Présentation seule
 ## (ADR-0005) : aucune collision de jeu, rien dans la simulation ne la lit.
 ##   var corpse := PartsCorpse.new(); enemy.add_child(corpse); corpse.setup(enemy)
 
@@ -20,6 +21,11 @@ const EnemyDissolve := preload("res://src/vfx/enemy_dissolve.gd")
 const CrowdVariety := preload("res://src/vfx/crowd_variety.gd")
 const FxBursts := preload("res://src/vfx/aaa/fx_bursts.gd")
 const TAG := &"corpse_part"
+## Méta d'une matière qui éclaire (lanterne, yeux) : elle devient un verre éteint ; celle du corps garde sa couleur.
+const LIGHT := &"corpse_light"
+## Méta d'une matière colorée par ses sommets : teinte moyenne, reprise par la dissolution qui les ignore.
+const MEAN := &"corpse_albedo"
+const P4_AMBIENT := 4
 
 var enemy: Node3D
 var _id := ""
@@ -94,17 +100,22 @@ func _fall() -> void:
 	var go := EnemyRagdoll.impulse(cfg, _id, away, bool(enemy.get("last_hit_heavy")),
 		velocity if velocity is Vector3 else Vector3.ZERO, CrowdVariety.signed(vid, 131))
 	var tint_src: Variant = enemy.get("_base_color")
-	var tall := float(type.get("height_m", 1.6)) * body.global_basis.get_scale().y
+	var size := body.global_basis.get_scale().y   # Élite : corps agrandi
+	var tall := float(type.get("height_m", 1.6)) * size
 	var pieces := split(body)
 	var bodies: Array[RigidBody3D] = []
 	var pivot: Node3D
+	var settle := 0.0   # durée de la chute d'un bloc (s)
 	if EnemyRagdoll.has_room(corpse, cfg):
 		bodies = _loosen(corpse, body, pieces, type, go)
 	else:
-		pivot = _topple(corpse, pieces, away, type)
-	_dim(corpse)
+		pivot = Node3D.new()
+		settle = _topple(corpse, pivot, pieces, away, type, cfg, size)
+	_dim(corpse, cfg.get("dim", {}))
 	var fade := EnemyDissolve.config(GameData.get_domain("feedback"))
-	var plan := EnemyDissolve.timeline(fade, float(cfg.get("fall_s", 4.6)) if pivot == null else 1.6)
+	var plan := EnemyDissolve.timeline(fade, float(cfg.get("fall_s", 4.6)))
+	if pivot != null:   # au sol d'abord, la braise ensuite
+		plan["start"] = settle + float((cfg.get("block", {}) as Dictionary).get("rest_s", 0.25))
 	var tint := EnemyDissolve.edge_tint(tint_src if tint_src is Color else Color.WHITE, fade)
 	var tween := corpse.create_tween()
 	tween.tween_interval(float(plan["start"]))
@@ -206,59 +217,89 @@ static func _tie(sim: Node3D, trunk: RigidBody3D, limb: RigidBody3D, anchor: Vec
 	joint.node_b = joint.get_path_to(limb)
 
 
-## Sans physique : la dépouille bascule d'un bloc dans le sens du coup et rejoint le sol, avec un léger rebond.
-static func _topple(corpse: Node3D, pieces: Dictionary, away: Vector3, type: Dictionary) -> Node3D:
-	var pivot := Node3D.new()
+## Sans physique : la dépouille bascule d'un bloc dans le sens du coup, touche le sol (bruit, poussière), rebondit à peine.
+## Au-dessus du vide elle tombe hors de vue. `size` = échelle du corps. Renvoie la durée de la chute (s).
+static func _topple(corpse: Node3D, pivot: Node3D, pieces: Dictionary, away: Vector3, type: Dictionary, cfg: Dictionary,
+		size: float) -> float:
+	var block: Dictionary = cfg.get("block", {})
 	pivot.name = "Bloc"
 	corpse.add_child(pivot)
 	for tag: String in pieces:
 		for mi: MeshInstance3D in pieces[tag]:
 			mi.reparent(pivot)
 	var at := corpse.global_position
+	var reach := float(block.get("void_m", 8.0))
 	var hit := corpse.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
-		at + Vector3.UP * 0.5, at + Vector3.DOWN * 8.0, BossRagdoll.WORLD_LAYER))
-	var drop := maxf(at.y - (hit["position"] as Vector3).y, 0.0) if not hit.is_empty() else 0.0
+		at + Vector3.UP * 0.5, at + Vector3.DOWN * reach, BossRagdoll.WORLD_LAYER))
+	var drop := maxf(at.y - (hit["position"] as Vector3).y, 0.0) if not hit.is_empty() else reach
 	var flat := Vector3(away.x, 0.0, away.z).normalized() if Vector2(away.x, away.z).length() > 0.01 else Vector3.BACK
 	var axis := Vector3.UP.cross(flat)
 	var angle := deg_to_rad(float(type.get("topple_deg", 84.0)))
-	var lie := float(type.get("lie_m", 0.2))   # demi-épaisseur du corps couché : il se pose sur la dalle, pas dedans
-	var time := maxf(sqrt(2.0 * drop / 9.8), 0.45)
+	var lie := float(type.get("lie_m", 0.2)) * size   # demi-épaisseur du corps couché : il se pose sur la dalle, pas dedans
+	var slide := float(block.get("slide_m", 0.4)) * size
+	var time := maxf(sqrt(2.0 * drop / 9.8), float(block.get("fall_min_s", 0.45)))
 	var turn := func(k: float) -> void:
 		pivot.basis = Basis(axis, angle * k)
-		pivot.position = flat * 0.4 * k + Vector3.UP * (lie * k)
+		pivot.position = flat * slide * k + Vector3.UP * (lie * k)
 	var tween := corpse.create_tween().set_parallel(true)
 	tween.tween_property(corpse, "position:y", corpse.position.y - drop, time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tween.tween_method(turn, 0.0, 1.0, time * 1.5).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-	return pivot
+	var landing: Dictionary = (cfg.get("landing", {}) as Dictionary).duplicate()
+	if not hit.is_empty() and not landing.is_empty():
+		landing["sound"] = type.get("sound", landing.get("sound", ""))
+		var floor_at := Vector3(at.x, at.y - drop + 0.2, at.z) + flat * slide
+		tween.tween_callback(EnemyRagdoll.Landing.touch.bind(corpse.get_parent(), floor_at, landing)).set_delay(time)
+	return time * 1.5
 
 
 ## Lanterne, yeux et veines s'éteignent en vacillant : la vie quitte la dépouille.
-static func _dim(corpse: Node3D) -> void:
+static func _dim(corpse: Node3D, cfg: Dictionary) -> void:
+	var out_s := float(cfg.get("time_s", 0.7))
 	var tween := corpse.create_tween().set_parallel(true)
 	var done := {}
 	for mi: MeshInstance3D in corpse.find_children("*", "MeshInstance3D", true, false):
 		var m := mi.material_override as BaseMaterial3D
-		if m != null and m.emission_enabled and not done.has(m):
-			done[m] = true
-			tween.tween_property(m, "emission_energy_multiplier", 0.0, 0.7).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_IN)
-			# Le verre clair renvoie la lumière du jour : sans ceci, une lanterne éteinte paraît encore allumée
-			if m.emission_texture == null and m.emission.get_luminance() * m.emission_energy_multiplier > 0.15:
-				tween.tween_property(m, "albedo_color", m.albedo_color.darkened(0.85), 0.3).set_delay(0.5)
+		if m == null or not m.emission_enabled or done.has(m):
+			continue
+		done[m] = true
+		tween.tween_property(m, "emission_energy_multiplier", 0.0, out_s).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_IN)
+		if m.has_meta(LIGHT):   # le verre clair renvoie la lumière du jour : une lanterne éteinte paraîtrait encore allumée
+			tween.tween_property(m, "albedo_color", m.albedo_color.darkened(float(cfg.get("glass", 0.85))), out_s * 0.4) \
+				.set_delay(out_s * 0.7)
 	for light: Light3D in corpse.find_children("*", "Light3D", true, false):
-		tween.tween_property(light, "light_energy", 0.0, 0.7).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_IN)
+		tween.tween_property(light, "light_energy", 0.0, out_s).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_IN)
 	if done.is_empty():
 		tween.kill()
+
+
+## Braises et suie de la dissolution, dans le budget d'effets commun (rien en effets bas), comme les autres ennemis.
+static func _ash(corpse: Node3D, at: Vector3, cfg: Dictionary, tint: Color, duration: float) -> void:
+	var fb := corpse.get_node_or_null("/root/Feedback")
+	var budget := 1.0
+	if fb != null:
+		if int(fb.call("fx_quality")) <= 0:
+			return
+		budget = float(fb.call("register_effect", P4_AMBIENT, duration))
+	if budget <= 0.0:
+		return
+	FxBursts.emit(corpse.get_parent(), FxBursts.EMBERS, at, Vector3.UP, tint, roundi(float(cfg.get("embers", 10)) * budget), 1.0,
+		float(cfg.get("ember_size", 0.9)), duration)
+	var soot := Color(str(cfg.get("smoke_color", "#2B2523")))
+	soot.a = float(cfg.get("smoke_alpha", 0.55))
+	FxBursts.emit(corpse.get_parent(), FxBursts.SMOKE, at, Vector3.UP, soot, roundi(float(cfg.get("smoke", 4)) * budget), 0.6, 0.6, duration)
 
 
 ## Dissolution commune aux ennemis ; chaque pièce libre brûle depuis son propre bout.
 static func _dissolve(corpse: Node3D, bodies: Array[RigidBody3D], pivot: Node3D, cfg: Dictionary, tint: Color,
 		pattern: float, tall: float, duration: float) -> void:
+	if not bool(cfg.get("enabled", true)):   # réglage coupé : la dépouille s'efface d'un coup, comme avant 2026-12-02
+		corpse.queue_free()
+		return
 	for mi: MeshInstance3D in corpse.find_children("*", "MeshInstance3D", true, false):
 		if mi.material_override != null and mi.mesh != null:   # la dissolution remplace les matières de surface
-			var src := mi.material_override as BaseMaterial3D
-			if src != null and src.vertex_color_use_as_albedo:
-				src = src.duplicate() as BaseMaterial3D
-				src.albedo_color = Color(0.115, 0.068, 0.063)   # teinte moyenne du cuir (enemy_shapes.gd > _membrane_mesh)
+			var src := mi.material_override
+			if src.has_meta(MEAN):
+				(src as BaseMaterial3D).albedo_color = src.get_meta(MEAN)   # matière propre à cet ennemi : aucun voisin touché
 			for i in mi.mesh.get_surface_count():
 				mi.set_surface_override_material(i, src)
 			mi.material_override = null
@@ -279,9 +320,7 @@ static func _dissolve(corpse: Node3D, bodies: Array[RigidBody3D], pivot: Node3D,
 			EnemyDissolve.set_origin(g[1], n.global_position if n == pivot else n.global_position - up * 0.5)
 	step.call(0.0)
 	if trunk != null:
-		var at := trunk.global_position
-		FxBursts.emit(corpse.get_parent(), FxBursts.EMBERS, at, Vector3.UP, tint, int(cfg.get("embers", 10)), 1.0,
-			float(cfg.get("ember_size", 0.9)), duration)
+		_ash(corpse, trunk.global_position, cfg, tint, duration)
 	var tween := corpse.create_tween()
 	tween.tween_method(step, 0.0, 1.0, duration)
 	tween.tween_callback(corpse.queue_free)

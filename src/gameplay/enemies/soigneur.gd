@@ -84,6 +84,7 @@ func _setup() -> void:
 		_lantern_mat.emission_enabled = true
 		_lantern_mat.emission = heal_color
 		_lantern_mat.emission_energy_multiplier = 1.2
+		_lantern_mat.set_meta(&"corpse_light", true)   # s'éteint avec la dépouille (parts_corpse.gd > LIGHT)
 		_lantern.material_override = _lantern_mat
 		# Vraie lumière nacrée (présentation) : le point lumineux qui le signale au-dessus de la mêlée
 		_light = OmniLight3D.new()

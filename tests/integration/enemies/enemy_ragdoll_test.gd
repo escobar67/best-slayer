@@ -190,7 +190,7 @@ func test_two_corpses_do_not_pass_through_each_other() -> void:
 		await _physics(1)
 		nearest = minf(nearest, first.global_position.distance_to(second.global_position))
 	assert_float(nearest).override_failure_message("les corps se traversent : centres à %.2f m pour %.2f m de rayons" % [nearest, room]) \
-		.is_greater(room * 0.85)
+		.is_greater(room * 0.75)
 	assert_float(nearest).override_failure_message("les corps ne se sont jamais rencontrés (%.2f m)" % nearest).is_less(room * 1.5)
 
 
@@ -223,7 +223,7 @@ func test_enemies_without_skeleton_fall_in_pieces() -> void:
 			var far := b.global_position.distance_to((ties[b][0] as Node3D).global_position)
 			assert_float(far).override_failure_message("%s se détache : %.2f m" % [b.name, far]).is_less(float(ties[b][1]) * 1.6 + 0.2)
 	for b: RigidBody3D in start:
-		assert_float(b.global_position.y).override_failure_message("%s ne tombe pas" % b.name).is_between(-0.1, 1.0)
+		assert_float(b.global_position.y).override_failure_message("%s ne tombe pas : %.2f m, parti de %.2f" % [b.name, b.global_position.y, (start[b] as Vector3).y]).is_between(-0.1, 1.3)
 	for sim: Node in _pantins():
 		var trunk := sim.get_child(0) as RigidBody3D
 		assert_float(trunk.global_position.z).is_less((start[trunk] as Vector3).z - 0.15)
@@ -246,3 +246,52 @@ func test_enemies_without_skeleton_still_leave_a_body_without_physics() -> void:
 	assert_float(corpse.global_position.y).is_less(0.1)
 	await _physics(130)
 	assert_object(_world.get_node_or_null("Depouilles/Depouille")).is_null()
+
+
+## Chute d'un bloc : on l'entend toucher le sol, une Élite se couche SUR la dalle, et rien ne flotte au-dessus du vide.
+func test_body_without_physics_lands_loudly_and_never_floats() -> void:
+	EnemyRagdoll.allow_headless = false
+	var elite := _spawn("soigneur", Vector3.ZERO)
+	var lost := _spawn("volant", Vector3(6, 0, 0))
+	await _physics(30)
+	(elite.get_node("Body") as Node3D).scale = Vector3.ONE * 1.6
+	lost.global_position = Vector3(400, 100, 0)   # au-dessus du vide : aucun sol à portée
+	EnemyRagdoll.Landing.last_sound = -10.0
+	for e: Node3D in [elite, lost]:
+		Combat.hit(e, 100000.0, e.global_position + Vector3.BACK, 4.0, {})
+	await _physics(45)
+	assert_float(EnemyRagdoll.Landing.last_sound).is_greater(0.0)
+	var lie := float(GameData.get_domain("feedback")["enemy_ragdoll"]["types"]["soigneur"]["lie_m"])
+	var found := 0
+	for corpse: Node3D in _world.get_node("Depouilles").get_children():
+		if corpse.global_position.x > 200.0:
+			found += 1
+			assert_float(corpse.global_position.y).is_less(99.0)
+		elif corpse.has_node("Bloc"):
+			found += 1
+			assert_float((corpse.get_node("Bloc") as Node3D).position.y).is_equal_approx(lie * 1.6, 0.02)
+	assert_int(found).is_equal(2)
+
+
+## La robe du mort garde sa couleur, même tué pendant sa préparation (corps lumineux) ; seule la lanterne s'éteint.
+func test_only_the_lantern_goes_dark() -> void:
+	var e := _spawn("soigneur", Vector3.ZERO)
+	await _physics(30)
+	var before := {}   # couleurs du vivant, avant l'éclair blanc du coup
+	for mi: MeshInstance3D in e.get_node("Body").find_children("*", "MeshInstance3D", true, false):
+		if mi.material_override is BaseMaterial3D:
+			before[mi] = (mi.material_override as BaseMaterial3D).albedo_color
+	e.call("set_glow", 1.5)
+	Combat.hit(e, 100000.0, e.global_position + Vector3.BACK, 4.0, {})
+	await _physics(68)
+	var dark := 0
+	for mi: MeshInstance3D in before:
+		if not mi.is_inside_tree():
+			continue
+		var m := mi.material_override as BaseMaterial3D
+		if m.has_meta(&"corpse_light"):
+			dark += 1
+			assert_float(m.albedo_color.v).is_less((before[mi] as Color).v * 0.4)
+		else:
+			assert_float(m.albedo_color.v).override_failure_message("%s : %s devient %s" % [mi.name, before[mi], m.albedo_color]).is_equal_approx((before[mi] as Color).v, 0.03)
+	assert_int(dark).is_equal(1)

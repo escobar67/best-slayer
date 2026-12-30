@@ -26,6 +26,8 @@ func _shot(name: String) -> void:
 	if _tag.ends_with("profil"):   # étincelles figées entre deux vues : elles cacheraient le corps
 		for n: Node3D in root.find_children("*", "GPUParticles3D", true, false):
 			n.visible = false
+		for ui: CanvasLayer in root.find_children("*", "CanvasLayer", true, false):
+			ui.visible = false
 	RenderingServer.render_loop_enabled = true
 	await process_frame
 	await process_frame

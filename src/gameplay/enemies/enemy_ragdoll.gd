@@ -164,16 +164,19 @@ class Landing extends Node:
 			_land()
 
 	func _land() -> void:
-		var at := _root.global_position
+		touch(_host(), _root.global_position, cfg)
+		queue_free()
+
+	## Bruit et poussière d'un corps qui touche le sol en `at` ; la poussière est posée sous `host`.
+	static func touch(host: Node, at: Vector3, cfg: Dictionary) -> void:
 		var now := Time.get_ticks_msec() / 1000.0
 		var event := str(cfg.get("sound", ""))
 		if event != "" and now - last_sound >= float(cfg.get("gap_s", 0.06)):
 			last_sound = now
 			Audio.play(event, at)
 		var tint := Color(str(cfg.get("dust_color", "#6A625A")), 0.5)
-		FxBursts.emit(_host(), FxBursts.SMOKE, at - Vector3.UP * 0.2, Vector3.UP, tint,
+		FxBursts.emit(host, FxBursts.SMOKE, at - Vector3.UP * 0.2, Vector3.UP, tint,
 			int(cfg.get("dust", 3)), 0.8, float(cfg.get("dust_size", 0.8)), 0.6)
-		queue_free()
 
 	## Nœud des dépouilles : la poussière survit au corps.
 	func _host() -> Node:
