@@ -783,7 +783,7 @@ def build_map(arena_data):
     start.set_actor_label("DepartHeros")
     # le repère de départ ne doit pas percer la navigation (sonde rouge : 13 trajets vers le centre refusés)
     for shape in start.get_components_by_class(unreal.PrimitiveComponent):
-        shape.set_can_ever_affect_navigation(False)
+        shape.set_editor_property("can_ever_affect_navigation", False)
     # Volume de navigation : sans lui, le mode « génération autour des invocateurs » ne crée aucune donnée de
     # navigation (validation en jeu : nav_present = false). Il borne la cour + 10 m ; l'invocateur de
     # ABSArenaActor décide toujours où les tuiles sont construites.

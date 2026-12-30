@@ -140,7 +140,7 @@ FBSPilotOrder FBSMatchPilotBrain::Think(const FBSPilotView& View)
 	const double Gap = Foe ? MatchPilotGap(*Foe, View.Me) : 1e6;
 	const bool bToGoal = View.bGoal && (Gap > MatchPilotCalmM || GoalWait > MatchPilotGoalWaitS);
 
-	FVector2D Heading;
+	FVector2D Heading = FVector2D(0.0, 0.0);
 	if (Foe)
 	{
 		const FVector2D To = Foe->At - View.Me;

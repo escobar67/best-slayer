@@ -160,7 +160,8 @@ namespace BSVfxConfigDetail
 	/** Nom du premier segment d'une clé sous Head (« Head.nom.reste ») ; vide si la clé n'est pas dessous. */
 	FString Segment(const FString& Key, const FString& Head, const FString& Tail)
 	{
-		if (!Key.StartsWith(Head) || !Key.EndsWith(Tail) || Key.Len() <= Head.Len() + Tail.Len())
+		// Tail vide : EndsWith("") est faux dans Unreal
+		if (!Key.StartsWith(Head) || (!Tail.IsEmpty() && !Key.EndsWith(Tail)) || Key.Len() <= Head.Len() + Tail.Len())
 		{
 			return FString();
 		}

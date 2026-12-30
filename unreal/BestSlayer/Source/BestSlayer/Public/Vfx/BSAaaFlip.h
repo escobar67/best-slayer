@@ -74,7 +74,7 @@ struct BESTSLAYER_API FBSAaaLayer
 	bool bRot = true;
 	bool bFlash = false;
 	bool bOwnColor = false;
-	FLinearColor Color;
+	FLinearColor Color = FLinearColor(0.f, 0.f, 0.f);
 };
 
 /** Anneau d'une planche écartée (règle « ni cercle ni anneau au sol ») : à jouer en onde d'air. */
@@ -99,7 +99,7 @@ struct BESTSLAYER_API FBSAaaFlipConfig
 	float CoverFade = 1.f, CoverRadius = 100.f, CoverChest = 90.f;
 	float ExplosionRef = 300.f, ZoneRef = 150.f, ZoneRefreshS = 0.6f, OrbRef = 28.f;
 	int32 OrbMax = 24;
-	FLinearColor ExplosionColor, Underglow;
+	FLinearColor ExplosionColor = FLinearColor(0.f, 0.f, 0.f), Underglow = FLinearColor(0.f, 0.f, 0.f);
 	FBSAaaLayer OrbCore, OrbTrail;
 	float Gain = 1.5f, MixGlow = 0.12f;
 	/** Type de dégâts → effet ; nature de zone → effet. */
@@ -162,7 +162,7 @@ private:
 		float Energy = 1.f, Alpha = 1.f, Erode0 = 0.f, Erode1 = 0.85f, Cold = 0.35f, CoreWhite = 0.6f, UnderEnergy = 0.f, UnderUntil = 0.4f;
 		/** Étirement le long de Vel, à l'écran (1 : rond). */
 		float Stretch = 1.f;
-		FLinearColor Color;
+		FLinearColor Color = FLinearColor(0.f, 0.f, 0.f);
 		bool bCover = false;
 		/** Planche d'un coup du héros : elle cède la place à un coup ennemi. */
 		bool bYields = false;

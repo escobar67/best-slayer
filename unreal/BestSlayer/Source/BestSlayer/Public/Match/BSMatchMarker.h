@@ -95,7 +95,7 @@ private:
 	/** Couleur et force de départ de chaque partie lumineuse, dans l'ordre de Glowing. */
 	struct FShade
 	{
-		FLinearColor Color;
+		FLinearColor Color = FLinearColor(0.f, 0.f, 0.f);
 		float Glow;
 	};
 	TArray<FShade> Shades;

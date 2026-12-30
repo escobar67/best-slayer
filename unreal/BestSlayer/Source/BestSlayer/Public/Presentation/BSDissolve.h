@@ -12,7 +12,7 @@ struct BESTSLAYER_API FBSDissolveLook
 	float EdgeWidth = 0.015f, CharWidth = 0.14f, CharStrength = 0.7f, EdgeEnergy = 0.8f;
 	float NoiseScale = 1.6f, HeightBias = 0.75f, HeightM = 2.f, InsideDim = 0.3f;
 	float BodyMix = 0.85f;
-	FLinearColor Edge, Hot, Char, SmokeColor;
+	FLinearColor Edge = FLinearColor(0.f, 0.f, 0.f), Hot = FLinearColor(0.f, 0.f, 0.f), Char = FLinearColor(0.f, 0.f, 0.f), SmokeColor = FLinearColor(0.f, 0.f, 0.f);
 	int32 Embers = 6, Smoke = 4;
 	float EmberSize = 0.9f, SmokeAlpha = 0.35f;
 	/** Le corps s'enfonce de cette hauteur pendant qu'il part (m). */

@@ -42,13 +42,13 @@ struct BESTSLAYER_API FBSVfxBossTuning
 	float CraterLife = 8.f;
 	float CraterAlpha = 0.75f;
 	int32 CraterMax = 6;
-	FLinearColor CraterColor;
+	FLinearColor CraterColor = FLinearColor(0.f, 0.f, 0.f);
 };
 
 /** Dépouille d'un boss qui touche terre, puis récompense (feedback.json > boss_death). */
 struct BESTSLAYER_API FBSVfxCorpseLook
 {
-	FLinearColor Dust, Reward;
+	FLinearColor Dust = FLinearColor(0.f, 0.f, 0.f), Reward = FLinearColor(0.f, 0.f, 0.f);
 	/** Portée de la vague de poussière, en mètres par unité d'échelle du boss, et sa durée. */
 	float WaveM = 4.5f;
 	float WaveS = 0.7f;
@@ -92,7 +92,7 @@ struct BESTSLAYER_API FBSVfxConfig
 	/** feedback.json > hero_readability > marks_max_height_px : hauteur des losanges d'Emprise pour 1080 px (0 = sans plafond). */
 	float MarksMaxPx = 0.f;
 	FBSVfxRamp FantassinRamp, SevereRamp, BrecheRamp, DemainRamp;
-	FLinearColor Soot, Gem, Stone, Metal;
+	FLinearColor Soot = FLinearColor(0.f, 0.f, 0.f), Gem = FLinearColor(0.f, 0.f, 0.f), Stone = FLinearColor(0.f, 0.f, 0.f), Metal = FLinearColor(0.f, 0.f, 0.f);
 	FBSVfxBudget Budget;
 	float CandelaPerEnergy = 12.f;
 	float Gain = 8.f;

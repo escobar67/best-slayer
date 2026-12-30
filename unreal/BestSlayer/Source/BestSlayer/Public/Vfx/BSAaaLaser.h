@@ -8,7 +8,7 @@
 struct BESTSLAYER_API FBSAaaBeamLayer
 {
 	float Radius = 1.f;
-	FLinearColor Tint;
+	FLinearColor Tint = FLinearColor(0.f, 0.f, 0.f);
 	float Energy = 1.f, EdgePower = 1.f, Streaks = 0.f, Rings = 0.f, Erosion = 0.f, WispStretch = 9.f, WispSpeed = 18.f, Wobble = 0.1f;
 };
 
@@ -17,7 +17,7 @@ struct BESTSLAYER_API FBSAaaLaserConfig
 {
 	/** Largeur qui frappe (jet.width) : la gaine extérieure la remplit exactement. */
 	float WidthCm = 450.f;
-	FLinearColor Color, Core, Halo, Lock;
+	FLinearColor Color = FLinearColor(0.f, 0.f, 0.f), Core = FLinearColor(0.f, 0.f, 0.f), Halo = FLinearColor(0.f, 0.f, 0.f), Lock = FLinearColor(0.f, 0.f, 0.f);
 	float OpenBurst = 0.7f, OpenTime = 0.2f;
 	float SightCm = 35.f, MuzzleFlare = 1.3f, ImpactFlare = 4.5f, ChargeRadiusCm = 350.f, ChargeLight = 6.f;
 	float LightEnergy = 5.f, LightRangeCm = 800.f, GroundLight = 4.f, GroundRangeCm = 600.f;

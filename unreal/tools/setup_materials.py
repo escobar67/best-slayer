@@ -483,6 +483,10 @@ def make_instance(model_id, slot_name, source, master, look, folder, glb, textur
     from_glb = _glb_values(glb, textures)
     for kind in ("textures", "scalars", "vectors"):
         src[kind].update(from_glb[kind])
+    if glb and not glb["textures"] and any(glb["vectors"].get("emissivefactor", [])[:3]):
+        # Lueur unie (accessoires de boss) : glTF ne donne que des facteurs ; sans image, le maître les multiplie par du noir
+        for target in ("BaseColor", "Emissive"):
+            src["textures"].setdefault(target, unreal.load_asset(WHITE))
     name = "MI_{}_{}".format(model_id, slot_name)[:60]
     path = "{}/{}".format(folder, name)
     mi = unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else None
@@ -593,7 +597,8 @@ def main():
                 entry["slots"][slot_name] = info
             mesh.modify()
             mesh.set_editor_property(slot_property, fresh)
-            if slot_property == "static_materials":
+            if slot_property == "static_materials" and hasattr(mesh, "post_edit_change"):
+                # Absent en 5.9 pour un StaticMesh : set_editor_property prévient déjà l'éditeur
                 mesh.post_edit_change()  # sinon l'éditeur garde l'ancien rendu jusqu'au rechargement
             if not unreal.EditorAssetLibrary.save_loaded_asset(mesh, only_if_is_dirty=False):
                 report["errors"].append("{} : {} non sauvegardé".format(model["id"], mesh.get_path_name()))

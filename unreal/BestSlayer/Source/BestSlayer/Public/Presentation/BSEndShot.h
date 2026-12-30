@@ -85,7 +85,7 @@ struct BESTSLAYER_API FBSEndMotes
 	float RadiusCm = 250.f, HeightCm = 100.f, RiseCm = 50.f;
 	float SpeedMin = 20.f, SpeedMax = 70.f;
 	float SizeCm = 2.5f, ScaleMin = 0.5f, ScaleMax = 1.f;
-	FLinearColor Tint;
+	FLinearColor Tint = FLinearColor(0.f, 0.f, 0.f);
 	bool bAsh = false;
 
 	/** Look : bloc victory_stage ou defeat_stage. */

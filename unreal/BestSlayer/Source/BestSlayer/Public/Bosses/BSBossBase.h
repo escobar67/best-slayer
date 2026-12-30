@@ -311,7 +311,7 @@ protected:
 private:
 	struct FShockwave
 	{
-		FVector Center;
+		FVector Center = FVector(0.0, 0.0, 0.0);
 		float T = 0.f;
 		float R0 = 0.f, R1 = 0.f, Dur = 0.f, Width = 0.f, Damage = 0.f, Jump = 0.f;
 		FName Feel;
