@@ -272,11 +272,7 @@ func apply_team_colors() -> void:
 ## vagues (`sender` vide) : remplissage neutre ; envoi : couleur relative de l'équipe qui l'envoie (cuivre = l'adversaire).
 ## Exemple : `enemy_bar_colors("")` → {fill: #A89F92, trail: #EDE4D3, empty: #15131A}.
 func enemy_bar_colors(sender: String) -> Dictionary:
-	var c: Dictionary = deb.get("enemy_bar", {})
-	var fill := Color(str(c.get("fill", "#A89F92")))
-	if sender != "" and bool(c.get("sent_team_color", true)):
-		fill = Color(team_color(sender))
-	return {"fill": fill, "trail": Color(str(c.get("trail", "#EDE4D3"))), "empty": Color(str(c.get("empty", "#15131A")))}
+	return Rules.enemy_bar_colors(deb, team_color(sender) if sender != "" else "")
 
 
 ## Lueur d'arrivée d'un envoi : couleur relative de l'équipe qui l'envoie.
@@ -917,6 +913,11 @@ func curse_active(team: String, kind: String) -> bool:
 	return (curses.get(team, {}) as Dictionary).has(kind)
 
 
+## Vrai pendant l'annonce d'une Brèche (avant son ouverture) : lu par le HUD, ici comme chez l'invité (miroir).
+func breach_warn() -> bool:
+	return bool(_breach.get("warn", false))
+
+
 ## Secondes restantes de la malédiction `kind` sur `team` (0 si aucune).
 func curse_seconds_left(team: String, kind: String) -> float:
 	var c: Dictionary = (curses.get(team, {}) as Dictionary).get(kind, {})
@@ -952,27 +953,33 @@ func _update_curses(t: float) -> void:
 
 ## Chair lourde : saut et dash ×`move_mult` (la distance baisse d'autant ; la recharge ne change pas).
 func _set_heavy(hero: Node, on: bool) -> void:
-	var block: Variant = hero.get("stat_block")
-	if block == null:
-		return
-	var has := bool(hero.get_meta(HEAVY_SOURCE, false))
-	if on == has:
+	set_heavy(hero, on, deb, Color(send_color(Rules.other(team_of(hero)))), true)
+
+
+## Chair lourde sur `hero` (ou levée) : modificateurs de saut et de dash si `with_stats` (héros simulé ici : chez l'hôte,
+## et chez l'invité son héros prédit, sinon la prédiction le corrige sans cesse) et chaînes lestées à la couleur
+## `tint` de l'équipe qui maudit (présentation, partout). Sans effet si l'état est déjà celui demandé.
+static func set_heavy(hero: Node, on: bool, deb_cfg: Dictionary, tint: Color, with_stats: bool) -> void:
+	if hero == null or not is_instance_valid(hero) or bool(hero.get_meta(HEAVY_SOURCE, false)) == on:
 		return
 	hero.set_meta(HEAVY_SOURCE, on)
-	if on:
-		var mult := float(((deb.get("curses", {}) as Dictionary).get("curse_heavy", {}) as Dictionary).get("move_mult", 0.8))
-		block.call("add_modifier", &"jump_velocity_mult", "mult", mult, HEAVY_SOURCE)
-		block.call("add_modifier", &"dash_speed_mult", "mult", mult, HEAVY_SOURCE)
-	else:
-		block.call("remove_source", HEAVY_SOURCE)
+	var curse: Dictionary = (deb_cfg.get("curses", {}) as Dictionary).get("curse_heavy", {})
+	var block: Variant = hero.get("stat_block") if with_stats else null
+	if block != null:
+		if on:
+			var mult := float(curse.get("move_mult", 0.8))
+			block.call("add_modifier", &"jump_velocity_mult", "mult", mult, HEAVY_SOURCE)
+			block.call("add_modifier", &"dash_speed_mult", "mult", mult, HEAVY_SOURCE)
+		else:
+			block.call("remove_source", HEAVY_SOURCE)
 	# sur le corps (qui tourne avec le héros) : les chaînes traînent derrière lui
 	var holder: Node = hero.get_node_or_null("Body") if hero.has_node("Body") else hero
 	var fx: Node = holder.get_node_or_null("HeavyCurseFx")
 	if on and fx == null and holder is Node3D:
 		fx = HeavyCurseFx.new()
 		fx.name = "HeavyCurseFx"
-		fx.set("tint", Color(send_color(Rules.other(team_of(hero)))))
-		fx.set("cfg", ((deb.get("curses", {}) as Dictionary).get("curse_heavy", {}) as Dictionary).get("look", {}))
+		fx.set("tint", tint)
+		fx.set("cfg", curse.get("look", {}))
 		holder.add_child(fx)
 	elif not on and fx != null:
 		fx.queue_free()

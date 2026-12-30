@@ -125,3 +125,31 @@ func test_hit_targets_cover_every_network_id_and_hero_slots() -> void:
 	# Assert
 	assert_array(got).is_equal([40000, 65535, 1, -1, -4])
 	assert_int(int(EventBatch.unpack_hits(out)[3]["flags"]) & EventBatch.HIT_TARGET_HERO).is_equal(0)
+
+
+func test_debordement_enemy_tag_and_events_are_valid_only_in_bounds() -> void:
+	var base := [EventBatch.E_ENEMY, 4, 1, Vector3.ZERO, 40.0, true, "", "", 1.0]
+	var flags := EventBatch.ENEMY_PVP | EventBatch.ENEMY_PVP_BY_BLEU | EventBatch.ENEMY_PVP_MINIBOSS
+	assert_bool(EventBatch.valid(base + [flags, 1.3])).is_true()
+	assert_bool(EventBatch.valid(base + [flags])).is_false()
+	assert_bool(EventBatch.valid(base + [flags, 0.0])).is_false()
+	assert_bool(EventBatch.valid(base + [flags, EventBatch.ENEMY_SCALE_MAX + 1.0])).is_false()
+	assert_bool(EventBatch.valid(base + [16, 1.0])).is_false()
+	assert_str(EventBatch.enemy_pvp_sender(flags)).is_equal("bleu")
+	assert_str(EventBatch.enemy_pvp_sender(EventBatch.ENEMY_PVP)).is_equal("")
+	assert_bool(EventBatch.valid([EventBatch.E_PVP_EVT, "send_pending", ["bleu", "pack", "", 2, 34.0, 300.0, 305.0]])).is_true()
+	assert_bool(EventBatch.valid([EventBatch.E_PVP_EVT, "send_affix", ["bleu", "champion", "blinde"]])).is_true()
+	assert_bool(EventBatch.valid([EventBatch.E_PVP_EVT, "miniboss_incoming", ["rouge", "bleu", 4.0, -20.0, 2.5]])).is_true()
+	assert_bool(EventBatch.valid([EventBatch.E_PVP_EVT, "miniboss_incoming", ["rouge", "bleu", 4.0, -20.0]])).is_false()
+
+
+func test_enemy_pvp_flags_read_the_spawn_metas() -> void:
+	var n := Node.new()
+	assert_int(EventBatch.enemy_pvp_flags(n)).is_equal(0)
+	n.set_meta("pvp_zone", "rouge")
+	assert_int(EventBatch.enemy_pvp_flags(n)).is_equal(EventBatch.ENEMY_PVP)
+	n.set_meta("pvp_sent_by", "rouge")
+	n.set_meta("pvp_miniboss", true)
+	assert_int(EventBatch.enemy_pvp_flags(n)).is_equal(EventBatch.ENEMY_PVP | EventBatch.ENEMY_PVP_BY_ROUGE
+		| EventBatch.ENEMY_PVP_MINIBOSS)
+	n.free()

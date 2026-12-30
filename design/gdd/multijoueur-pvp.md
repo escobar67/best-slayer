@@ -695,6 +695,8 @@ T_pvp = min(6 + 0,6 L + 0,3 t ; 30) s       × 1,5 en mort subite (Débordement,
 | Héros en garde (Brèche) frappé par deux adversaires | La garde réduit chaque coup ; P-Ténacité compte quand même les contrôles. |
 | Égalité des PV de Fanal à 25 min, au point près | Match nul. |
 | Le tireur d'un projectile meurt avant l'impact | Le projectile garde son équipe et son crédit (comme en PVE). |
+| En ligne, l'allié qui doit confirmer un gros envoi est un invité | L'hôte annonce la demande à tous (`send_pending`) ; l'invité la voit dans son HUD et confirme par la même touche ; l'hôte juge l'accord pour l'équipe et l'emplacement de **sa connexion** (le demandeur ne se confirme pas lui-même). Sans nouvelle de l'hôte, la demande disparaît 1 s après sa fenêtre. |
+| En ligne, Chair lourde sur l'équipe d'un invité | Son héros prédit prend aussi saut et dash ×0,8 dès l'annonce (sinon l'hôte le recale à chaque saut) ; les chaînes se voient sur tous les héros maudits, chez tous. |
 
 ## Dependencies
 

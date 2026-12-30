@@ -169,7 +169,7 @@ func _process(delta: float) -> void:
 	_hud_t += delta
 	var roster := _roster(mine)
 	top.set("state", {"clock": t, "sudden": bool(director.get("sudden")), "breach_open": bool(director.call("breach_open")),
-		"breach_warn": bool((director.get("_breach") as Dictionary).get("warn", false)),
+		"breach_warn": bool(director.call("breach_warn")),
 		"breach_left": float(director.call("breach_seconds_left")), "boss_next": int(director.call("next_breach_has_boss")),
 		"boss_on": boss_on, "boss_share": Model.boss_share(float(dmg.get(mine, 0.0)), float(dmg.get(theirs, 0.0))),
 		"boss_touched": float(dmg.get(mine, 0.0)) + float(dmg.get(theirs, 0.0)) > 0.0,
