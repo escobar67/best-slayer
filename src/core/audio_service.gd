@@ -357,7 +357,9 @@ func play_voice(key: String, at: Variant = null, who := "") -> void:
 
 ## Joue un événement. `at` = position 3D (ignorée pour les sons d'interface ou si null).
 ## Un même son déclenché deux fois pour le même coup (appel direct + écouteur) n'est joué qu'une fois (`dedup_ms`).
-func play(event_id: String, at: Variant = null) -> void:
+## `gain_db` : force de cette occurrence, ajoutée au volume de l'événement (un pas de marche est moins fort qu'un
+## pas de course) ; `pitch` : hauteur de cette occurrence, multipliée à celle de l'événement (combo qui monte).
+func play(event_id: String, at: Variant = null, gain_db := 0.0, pitch := 1.0) -> void:
 	if DisplayServer.get_name() == "headless" or not _streams.has(event_id):
 		return
 	var ev: Dictionary = cfg["events"][event_id]
@@ -380,6 +382,10 @@ func play(event_id: String, at: Variant = null) -> void:
 	var player := _make_player(ev, stream, at)
 	if int(ev.get("priority", 3)) >= 4:
 		player.set("volume_db", float(player.get("volume_db")) + duck_db())
+	if pitch != 1.0:
+		player.set("pitch_scale", float(player.get("pitch_scale")) * maxf(pitch, 0.05))
+	if gain_db != 0.0:
+		player.set("volume_db", float(player.get("volume_db")) + gain_db)
 	var id := int(decision["id"])
 	_players[id] = player
 	player.connect("finished", _on_finished.bind(id))

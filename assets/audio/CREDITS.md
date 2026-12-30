@@ -182,3 +182,9 @@ Salon PvP « Veillée d'armes » (2026-12-18, `design/ux/salon-pvp.md`), tout en
 [Epic Endgame Cinematic](https://opengameart.org/content/epic-endgame-cinematic) (ChoirChordsBassMaster) ;
 `sfx/pvp_lobby_horn_1.ogg` : StumpyStrust, [Their Coming](https://opengameart.org/content/their-coming-generic-horn-sound) (fondu de fin) ;
 `sfx/pvp_lobby_fuse_1.ogg` : themightyglider, [Simple Fuse Sound](https://opengameart.org/content/simple-fuse-sound).
+
+Pas des héros et chute des petits ennemis (2026-12-30) : `sfx/pas_{fantassin,breche,demain_9}_{pierre,metal,reception}_*.wav`
+montés par `tools/audio/build_hero_footsteps_sfx.py`, `sfx/pantin_chute_{leger,lourd}_*.wav` par
+`tools/audio/build_enemy_ragdoll_sfx.py`. OpenGameArt, tout en CC0 : Fantozzi, « Fantozzi's Footsteps (Grass/Sand & Stone) » ;
+thimras, « Metal footsteps on concrete » ; rubberduck,
+[100 CC0 metal and wood SFX](https://opengameart.org/content/100-cc0-metal-and-wood-sfx).

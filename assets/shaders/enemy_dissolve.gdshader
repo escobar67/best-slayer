@@ -32,6 +32,9 @@ uniform float height_bias = 0.35;
 uniform float height_m = 2.0;
 // Axe « pieds → tête » du corps (unitaire, monde), suivi pendant la chute : un corps couché part quand même de la tête
 uniform vec3 up_dir = vec3(0.0, 1.0, 0.0);
+// Corps projeté (enemy_ragdoll.gd) : la hauteur se mesure depuis ses pieds, pas depuis l'endroit de sa mort
+uniform bool use_origin = false;
+uniform vec3 origin_world = vec3(0.0);
 uniform float seed = 0.0;
 // Faces intérieures montrées par les trous : assombries
 uniform float inside_dim = 0.3;
@@ -62,7 +65,7 @@ float noise3(vec3 p) {
 void vertex() {
 	// Position relative à l'origine de la dépouille, dans le monde : le motif ne dépend ni de l'échelle (Élite) ni de
 	// l'orientation du modèle, et reste collé au corps pendant la chute
-	rel_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - NODE_POSITION_WORLD;
+	rel_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - (use_origin ? origin_world : NODE_POSITION_WORLD);
 }
 
 void fragment() {

@@ -17,6 +17,8 @@ const FxMeshes := preload("res://src/vfx/aaa/fx_meshes.gd")
 const METAL_DIR := "res://assets/textures/pbr/metal_plaques_rouille/"
 ## Groupe des corps d'îlots (tests, outils)
 const GROUP := &"fonderie_island"
+## Îlots où l'on marche sur du métal (bruit de pas, métadonnée `surface` du corps) ; les autres sonnent la pierre.
+const METAL_KINDS := ["lingots", "creuset", "poutrelles", "futs", "parabole"]
 
 
 ## Îlots lus dans `data.islands.items` (logique pure). Une entrée sans `pos` ou sans `size` est ignorée.
@@ -59,6 +61,8 @@ static func build(parent: Node3D, islands: Array[Dictionary], mats: Dictionary, 
 		var body := StaticBody3D.new()
 		body.name = "Ilot%d" % i
 		body.add_to_group(GROUP)
+		if str(isl["kind"]) in METAL_KINDS:
+			body.set_meta(&"surface", "metal")
 		parent.add_child(body)
 		body.position = Vector3((isl["pos"] as Vector2).x, 0.0, (isl["pos"] as Vector2).y)
 		body.rotation.y = float(isl["rot"])

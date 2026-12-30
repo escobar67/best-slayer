@@ -436,7 +436,7 @@
 			"files": ["boss_impact_contremaitre_1.ogg", "boss_impact_contremaitre_2.ogg", "boss_impact_contremaitre_3.ogg"]
 		},
 		"boss_impact_grand_recycleur": {
-			"_doc": "Impact au sol propre au boss (audit des ondes de choc 2026-12-13, P0-6) : 3 couches (matière, grave, queue) montées à partir des prises réelles du jeu, tools/audio/build_boss_impact_sfx.py.",
+			"_doc": "Impact au sol propre au boss : même montage que le premier boss_impact_*, tools/audio/build_boss_impact_sfx.py.",
 			"volume_db": -9.0,
 			"pitch_var": 0.08,
 			"bus": "Effets",
@@ -445,7 +445,7 @@
 			"files": ["boss_impact_grand_recycleur_1.ogg", "boss_impact_grand_recycleur_2.ogg", "boss_impact_grand_recycleur_3.ogg"]
 		},
 		"boss_impact_astrarique": {
-			"_doc": "Impact au sol propre au boss (audit des ondes de choc 2026-12-13, P0-6) : 3 couches (matière, grave, queue) montées à partir des prises réelles du jeu, tools/audio/build_boss_impact_sfx.py.",
+			"_doc": "Impact au sol propre au boss : même montage que le premier boss_impact_*, tools/audio/build_boss_impact_sfx.py.",
 			"volume_db": -9.0,
 			"pitch_var": 0.08,
 			"bus": "Effets",
@@ -454,7 +454,7 @@
 			"files": ["boss_impact_astrarique_1.ogg", "boss_impact_astrarique_2.ogg", "boss_impact_astrarique_3.ogg"]
 		},
 		"boss_impact_mere_crachat": {
-			"_doc": "Impact au sol propre au boss (audit des ondes de choc 2026-12-13, P0-6) : 3 couches (matière, grave, queue) montées à partir des prises réelles du jeu, tools/audio/build_boss_impact_sfx.py.",
+			"_doc": "Impact au sol propre au boss : même montage que le premier boss_impact_*, tools/audio/build_boss_impact_sfx.py.",
 			"volume_db": -9.0,
 			"pitch_var": 0.08,
 			"bus": "Effets",
@@ -850,6 +850,17 @@
 				"severe_envol_1.wav"
 			]
 		},
+		"pantin_chute_leger": {"_doc": "Carcasse qui touche le sol (enemy_ragdoll.gd). tools/audio/build_enemy_ragdoll_sfx.py.", "pitch_var": 0.12, "volume_db": -7.0, "bus": "Effets", "priority": 4, "files": ["pantin_chute_leger_1.wav", "pantin_chute_leger_2.wav", "pantin_chute_leger_3.wav"]},
+		"pantin_chute_lourd": {"pitch_var": 0.08, "volume_db": -5.0, "bus": "Effets", "priority": 4, "files": ["pantin_chute_lourd_1.wav", "pantin_chute_lourd_2.wav", "pantin_chute_lourd_3.wav"]},
+		"pas_fantassin_pierre": {"_doc": "Pas des héros (hero_footsteps.gd). Priorité 4 : toujours sous les attaques. tools/audio/build_hero_footsteps_sfx.py.", "pitch_var": 0.06, "volume_db": -9.0, "bus": "Effets", "priority": 4, "files": ["pas_fantassin_pierre_1.wav", "pas_fantassin_pierre_2.wav", "pas_fantassin_pierre_3.wav", "pas_fantassin_pierre_4.wav", "pas_fantassin_pierre_5.wav"]},
+		"pas_fantassin_metal": {"pitch_var": 0.06, "volume_db": -9.0, "bus": "Effets", "priority": 4, "files": ["pas_fantassin_metal_1.wav", "pas_fantassin_metal_2.wav", "pas_fantassin_metal_3.wav", "pas_fantassin_metal_4.wav"]},
+		"pas_fantassin_reception": {"pitch_var": 0.06, "volume_db": -7.5, "bus": "Effets", "priority": 4, "files": ["pas_fantassin_reception_1.wav", "pas_fantassin_reception_2.wav", "pas_fantassin_reception_3.wav"]},
+		"pas_breche_pierre": {"pitch_var": 0.06, "volume_db": -7.5, "bus": "Effets", "priority": 4, "files": ["pas_breche_pierre_1.wav", "pas_breche_pierre_2.wav", "pas_breche_pierre_3.wav", "pas_breche_pierre_4.wav", "pas_breche_pierre_5.wav"]},
+		"pas_breche_metal": {"pitch_var": 0.06, "volume_db": -7.5, "bus": "Effets", "priority": 4, "files": ["pas_breche_metal_1.wav", "pas_breche_metal_2.wav", "pas_breche_metal_3.wav", "pas_breche_metal_4.wav"]},
+		"pas_breche_reception": {"pitch_var": 0.06, "volume_db": -6.0, "bus": "Effets", "priority": 4, "files": ["pas_breche_reception_1.wav", "pas_breche_reception_2.wav", "pas_breche_reception_3.wav"]},
+		"pas_demain_9_pierre": {"pitch_var": 0.06, "volume_db": -11.0, "bus": "Effets", "priority": 4, "files": ["pas_demain_9_pierre_1.wav", "pas_demain_9_pierre_2.wav", "pas_demain_9_pierre_3.wav", "pas_demain_9_pierre_4.wav", "pas_demain_9_pierre_5.wav"]},
+		"pas_demain_9_metal": {"pitch_var": 0.06, "volume_db": -11.0, "bus": "Effets", "priority": 4, "files": ["pas_demain_9_metal_1.wav", "pas_demain_9_metal_2.wav", "pas_demain_9_metal_3.wav", "pas_demain_9_metal_4.wav"]},
+		"pas_demain_9_reception": {"pitch_var": 0.06, "volume_db": -9.5, "bus": "Effets", "priority": 4, "files": ["pas_demain_9_reception_1.wav", "pas_demain_9_reception_2.wav", "pas_demain_9_reception_3.wav"]},
 		"severe_pose": {
 			"pitch_var": 0.09,
 			"volume_db": -12.0,

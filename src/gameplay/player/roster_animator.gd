@@ -32,6 +32,7 @@ const PROFILES := {
 }
 const BLEND := 0.09
 const HeroFlinch := preload("res://src/gameplay/player/hero_flinch.gd")
+const HeroMotion := preload("res://src/gameplay/player/hero_motion.gd")
 ## Bibliothèque des clips dédiés du kit, par héros (`tools/art/fabriquer_kit_heros.gd`, audit AAA 2026-12-09,
 ## constat 9). Crédits : `assets/animations/CREDITS-fantassin-posture.md`.
 const KIT := "kit"
@@ -106,6 +107,9 @@ var kit_ready := false
 var _kit_cfg := {}
 ## Réaction au coup par-dessus le clip (enfant du squelette).
 var flinch: Node
+## Enchaînement par élan et pieds plantés (modèle Tripo, 2026-12-30) : posés sur le squelette par `HeroMotion`.
+var inertia: Node
+var feet: Node
 ## Fin du clip en cours au-delà de la durée tenue : effacée dès que le héros se déplace (`tail_cancel`).
 var _tail_left := 0.0
 var _running := false
@@ -155,6 +159,9 @@ func setup(owner: CharacterBody3D, visual: Node3D, owner_kit: RefCounted) -> voi
 	_profile = apply_bank(_profile, player.get("hero").get("animation_bank", {}), _playback)
 	_kit_cfg = ((player.get("hero") as Dictionary).get("poses", {}) as Dictionary).get("kit", {})
 	kit_ready = install_kit(_playback, kit.id)
+	if _playback.has_animation("kit/run"):
+		_profile = _profile.duplicate()
+		_profile["run"] = "kit/run"   # Brèche court (fabriquer_course_breche.gd) ; `Walk_Loop` glissait de 4 m/s
 	if kit.id == "demain_9":
 		_install_demain_cast()
 	if kit_ready:
@@ -280,7 +287,7 @@ func _on_special(kind: String) -> void:
 			_priority = 2
 			_lock_left = 30.0
 			_playback.speed_scale = 1.0
-			_playback.play(str(_profile.get("charge_hold", CHARGE_CLIPS[kit.id])), BLEND)
+			_cut(str(_profile.get("charge_hold", CHARGE_CLIPS[kit.id])), BLEND)
 			return
 		"charge_cancel":
 			_lock_left = 0.0
@@ -384,6 +391,14 @@ func _on_health(current: float, _maximum: float) -> void:
 	_last_health = current
 
 
+## Enchaîne vers `clip` : par l'élan du corps (`HeroInertia`), ou par un fondu de `blend` s sur l'ancien modèle.
+func _cut(clip: String, blend: float, lead := 0.0) -> void:
+	if inertia != null:
+		inertia.call("cut", clip, blend, lead)
+	else:
+		_playback.play(clip, blend)
+
+
 func _action(clip: String, duration: float, priority: int) -> void:
 	if suspended:
 		return
@@ -392,7 +407,7 @@ func _action(clip: String, duration: float, priority: int) -> void:
 	_priority = priority
 	_lock_left = INF if priority == 4 else duration
 	_playback.speed_scale = _playback.get_animation(clip).length / maxf(duration, 0.01)
-	_playback.play(clip, BLEND)
+	_cut(clip, BLEND)
 	_playback.seek(0.0)
 
 
@@ -415,7 +430,7 @@ func _process(delta: float) -> void:
 			clip = "Walk_Carry_Loop" if moving else "Idle_Shield_Loop"
 		_playback.speed_scale = clampf(speed / float(_profile.stride), 0.55, 1.65) if moving else 1.0
 		if _playback.assigned_animation != clip or not _playback.is_playing():
-			_playback.play(clip, BLEND)
+			_cut(clip, BLEND)
 	if kit.id == "demain_9":
 		_update_demain_hover(delta)
 	if not _hover.is_empty():
@@ -531,6 +546,11 @@ func kit_clip_length(key: String) -> float:
 	return _playback.get_animation(clip).length if clip != "" else 0.0
 
 
+## Course en garde de Brèche : `kit/guard_run` (jambes de la vraie course) si elle existe, sinon l'ancienne marche.
+func _guard_run_clip() -> String:
+	return "kit/guard_run" if _playback.has_animation("kit/guard_run") else "Walk_Carry_Loop"
+
+
 ## Pose la réaction au coup sur le squelette, avant les autres modificateurs.
 func _install_flinch() -> void:
 	var sk := _visual.find_child("Skeleton3D", true, false) as Skeleton3D
@@ -541,15 +561,18 @@ func _install_flinch() -> void:
 	sk.add_child(flinch)
 	sk.move_child(flinch, 0)
 	flinch.call("configure", _kit_cfg, _playback)
+	inertia = HeroMotion.install_inertia(sk, _playback)
+	if _hover.is_empty():   # Sévère lévite : ses pieds ne touchent jamais le sol
+		feet = HeroMotion.install_feet(sk, player, flinch)
 
 
 ## Joue `clip` à vitesse 1 depuis `from` (s), tenu `hold` s avec la priorité `priority` ; au-delà, la fin du clip
 ## s'efface si le héros se déplace. Faux si une action plus prioritaire est en cours ou pendant une séquence.
-func _play_at_one(clip: String, hold: float, priority: int, from := 0.0, blend := BLEND) -> bool:
+func _play_at_one(clip: String, hold: float, priority: int, from := 0.0, blend := BLEND, lead := 0.0) -> bool:
 	if suspended or priority < _priority:
 		return false
 	_priority = priority
-	_playback.play(clip, blend)
+	_cut(clip, blend, lead)
 	_playback.seek(from, true)
 	_playback.speed_scale = KIT_SPEED
 	_lock_left = hold
@@ -576,7 +599,7 @@ func _kit_strike(key: String, hold: float, priority: int, lead := -1.0) -> bool:
 		lead = float(_kit_cfg.get("lead_s", 0.05))
 	var anim := _playback.get_animation(clip)
 	var impact := float(anim.get_meta("impact", 0.0))
-	_play_at_one(clip, hold, priority, clampf(impact - lead, 0.0, anim.length))
+	_play_at_one(clip, hold, priority, clampf(impact - lead, 0.0, anim.length), BLEND, lead)
 	return true
 
 
@@ -696,6 +719,8 @@ func _kit_locomotion(delta: float, speed: float, guard: bool) -> void:
 	var on_floor := player.is_on_floor()
 	if not on_floor:
 		_min_vy = minf(_min_vy, player.velocity.y)
+	if feet != null:
+		feet.set("running", _lock_left <= 0.0 and _playback.assigned_animation == kit_clip("run_start"))
 	if _lock_left > 0.0 or suspended:
 		return
 	_priority = 0
@@ -712,7 +737,7 @@ func _kit_locomotion(delta: float, speed: float, guard: bool) -> void:
 			return
 		clip = _profile.get("air", "Jump_Loop")
 	elif guard:
-		clip = "Walk_Carry_Loop" if moving else "Idle_Shield_Loop"
+		clip = _guard_run_clip() if moving else "Idle_Shield_Loop"
 	elif moving and not _running:
 		_running = true
 		var current := _playback.assigned_animation
@@ -727,8 +752,10 @@ func _kit_locomotion(delta: float, speed: float, guard: bool) -> void:
 	if moving and _playback.assigned_animation == kit_clip("run_start"):
 		# La course reprend au même instant de son cycle que la fin du démarrage (fabriqué ainsi)
 		var at := _playback.current_animation_position
-		_playback.play(clip, 0.08)
+		_cut(clip, 0.08)
 		_playback.seek(fmod(at, _playback.get_animation(clip).length), true)
-	_playback.speed_scale = clampf(speed / float(_profile.stride), 0.55, 1.65) if moving else KIT_SPEED
+	_playback.speed_scale = HeroMotion.run_pace(feet, _kit_cfg, speed, float(_profile.stride)) if moving else KIT_SPEED
+	if feet != null:
+		feet.set("running", moving and clip in [_profile.run, _guard_run_clip()])
 	if _playback.assigned_animation != clip or not _playback.is_playing():
-		_playback.play(clip, BLEND)
+		_cut(clip, BLEND)

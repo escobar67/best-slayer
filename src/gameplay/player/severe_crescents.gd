@@ -10,6 +10,7 @@ const HitQuery := preload("res://src/gameplay/combat/hit_query.gd")
 const AimRules := preload("res://src/gameplay/player/aim_rules.gd")
 const HitRegistry := preload("res://src/gameplay/combat/hit_registry.gd")
 const Fx := preload("res://src/core/fx.gd")
+const GroundScars := preload("res://src/vfx/ground_scars.gd")
 const SevereFx := preload("res://src/vfx/severe_fx.gd")
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const ULTIMATE_HIT := 3
@@ -413,6 +414,8 @@ func _start_split() -> void:
 		center += start / float(_fragments.size())
 		var lateral := fragment.direction.cross(Vector3.UP) * fragment.side
 		var finish := start + lateral * float(_attack["split_width"]) + fragment.direction * 0.8
+		# Chaque croissant qui s'écarte brûle un trait dans la dalle, sous lui (traces de combat, 2026-12-30)
+		GroundScars.cut(_player.get_parent(), Vector3(start.x, _player.global_position.y, start.z), finish - start, "severe_finisher")
 		_trajectory(fragment, Phase.SPLIT, start, start + fragment.direction * 1.25 + lateral * 0.65, finish)
 		if SevereFx.enabled(_player):
 			SevereFx.split_burst(_player.get_parent(), start, lateral)

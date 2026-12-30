@@ -17,6 +17,7 @@ const HitImpact := preload("res://src/vfx/hit_impact.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const Fx := preload("res://src/core/fx.gd")
 const FxMeshes := preload("res://src/vfx/aaa/fx_meshes.gd")
+const GroundScars := preload("res://src/vfx/ground_scars.gd")
 const FxBursts := preload("res://src/vfx/aaa/fx_bursts.gd")
 const VOLUME_SHADER := preload("res://assets/shaders/fx_energy_volume.gdshader")
 const TRAIL_SHADER := preload("res://assets/shaders/fx_energy_trail.gdshader")
@@ -68,11 +69,11 @@ static func cfg() -> Dictionary:
 ## Entaille qui se trace pendant le coup. `side` : sens du balayage (+1 / −1) ; `tilt_deg` : inclinaison du plan du coup
 ## (le finisher tombe presque à la verticale). Deux couches : l'entaille vive et sa traîne, plus des éclats d'acier.
 static func slash(parent: Node, origin: Vector3, dir: Vector3, radius: float, half_deg: float, side: float,
-		tilt_deg: float, kind := COMBO, reach_mult := 1.0) -> void:
+		tilt_deg: float, kind := COMBO, reach_mult := 1.0, power := 1.0) -> void:
 	if parent == null or not parent.is_inside_tree():
 		return
 	if str(cfg().get("style", "aaa")) == "aaa":
-		slash_aaa(parent, origin, dir, radius, half_deg, side, tilt_deg, kind, reach_mult)
+		slash_aaa(parent, origin, dir, radius, half_deg, side, tilt_deg, kind, reach_mult, power)
 	else:
 		_slash_painted(parent, origin, dir, radius, half_deg, side, tilt_deg, kind)
 
@@ -82,11 +83,13 @@ static func slash(parent: Node, origin: Vector3, dir: Vector3, radius: float, ha
 ## arrachées le long du geste, braises qui restent, lumière brève sur la tête. Réglages :
 ## `assets/data/heroes/fantassin.json > vfx > slash_aaa`.
 ## `reach_mult` = portée actuelle / portée de base du héros (augments de portée) : l'entaille grossit avec elle.
+## `power` = place dans le combo (`vfx > blade_heat > build_up`) : énergie, largeur, étincelles et braises montent avec lui.
 static func slash_aaa(parent: Node, origin: Vector3, dir: Vector3, radius: float, half_deg: float, side: float,
-		tilt_deg: float, kind := COMBO, reach_mult := 1.0) -> void:
+		tilt_deg: float, kind := COMBO, reach_mult := 1.0, power := 1.0) -> void:
 	var all: Dictionary = cfg().get("slash_aaa", {})
 	var k: Dictionary = all.get(["combo", "finisher", "dash", "spin"][kind], {})
 	var grow := slash_growth(reach_mult, float(all.get("reach_growth", 0.7)), float(all.get("reach_growth_max", 1.8)))
+	grow *= lerpf(1.0, power, 0.5)
 	var life := float(k.get("life_s", 0.3))
 	var sweep := float(k.get("sweep_part", 0.3))
 	var quality := _quality(parent)
@@ -111,8 +114,8 @@ static func slash_aaa(parent: Node, origin: Vector3, dir: Vector3, radius: float
 	vm.set_shader_parameter("deep_color", DEEP)
 	vm.set_shader_parameter("body_color", ENERGY)
 	vm.set_shader_parameter("core_color", STEEL)
-	vm.set_shader_parameter("energy", float(k.get("energy", 1.8)))
-	vm.set_shader_parameter("core_energy", float(k.get("core_energy", 4.0)))
+	vm.set_shader_parameter("energy", float(k.get("energy", 1.8)) * power)
+	vm.set_shader_parameter("core_energy", float(k.get("core_energy", 4.0)) * lerpf(1.0, power, 0.6))
 	vm.set_shader_parameter("sweep_part", sweep)
 	vm.set_shader_parameter("seed", seed)
 	vol.material_override = vm
@@ -129,7 +132,7 @@ static func slash_aaa(parent: Node, origin: Vector3, dir: Vector3, radius: float
 		tm.set_shader_parameter("noise_tex", NOISE_TEX)
 		tm.set_shader_parameter("mode", mode)
 		tm.set_shader_parameter("color", ENERGY)
-		tm.set_shader_parameter("energy", float(k.get("trail_energy", 1.6)))
+		tm.set_shader_parameter("energy", float(k.get("trail_energy", 1.6)) * power)
 		tm.set_shader_parameter("opacity", float(k.get("trail_opacity", 0.55)))
 		tm.set_shader_parameter("distortion", float(k.get("distortion", 0.02)))
 		tm.set_shader_parameter("sweep_part", sweep)
@@ -144,8 +147,8 @@ static func slash_aaa(parent: Node, origin: Vector3, dir: Vector3, radius: float
 			m.set_shader_parameter("life", v), 0.0, 1.0, life)
 	tw.tween_callback(pivot.queue_free)
 	# 4. Étincelles d'acier arrachées le long du geste, puis braises qui restent sur l'arc
-	var sparks := int(k.get("sparks", 10))
-	var embers := int(k.get("embers", 8)) if quality >= 1 else 0
+	var sparks := roundi(float(k.get("sparks", 10)) * power * power)
+	var embers := roundi(float(k.get("embers", 8)) * power * power) if quality >= 1 else 0
 	var sweep_s := life * sweep
 	var xf := pivot.global_transform
 	for j in 3:
@@ -435,6 +438,7 @@ static func finisher_impact(parent: Node, feet: Vector3, dir: Vector3, reach: fl
 	var f: Dictionary = cfg().get("finisher", {})
 	ground_gash(parent, feet + dir * 0.3, dir, reach * float(f.get("gash_reach", 1.5)), float(f.get("gash_width", 1.4)),
 		float(f.get("gash_life_s", 0.9)))
+	GroundScars.cut(parent, feet + dir * 0.7, dir, "fantassin_finisher", reach * float(f.get("gash_reach", 1.5)) * 0.85)
 	var hit := feet + dir * reach * 0.75
 	# Fente transversale au point d'impact : depuis la caméra (derrière le héros), une fente dans l'axe du coup est
 	# masquée par le héros et écrasée par la perspective ; celle-ci s'ouvre de part et d'autre, bien visible
@@ -466,6 +470,7 @@ static func thrust(parent: Node, feet: Vector3, dir: Vector3, length: float, rat
 		Fx.streak(parent, a, b, Color(ENERGY, 0.9), 0.22 + 0.12 * ratio, 0.3)
 		Fx.streak(parent, a, b, Color(STEEL, 1.0), 0.06 + 0.03 * ratio, 0.22)
 	ground_gash(parent, feet + flat * 0.4, flat, length + 0.8, 1.0, 0.8)
+	GroundScars.cut(parent, feet + flat * 0.7, flat, "fantassin_thrust", length)
 	dust(parent, feet, 3, 0.4, 0.7, 0.5, 0.4)
 	_spark(parent, b, flat, STEEL, 10, 9.0, 0.3, 1.0)
 	HitImpact.flash_light(parent, feet + flat * length * 0.5 + Vector3.UP, ENERGY, 2.5, length, 0.2)
@@ -722,6 +727,9 @@ static func plunge_impact(parent: Node, center: Vector3, radius: float, tip := V
 	# `tip` = point où la lame s'est plantée (estoc plongeant, 2026-11-24) : fissures, geyser d'énergie et éclats
 	# partent de là ; sans `tip`, tout part de `center`.
 	var at := center if tip == Vector3.INF else tip
+	var into := Vector3(at.x - center.x, 0.0, at.z - center.z)
+	into = into.normalized() if into.length() > 0.05 else Vector3.FORWARD
+	GroundScars.cut(parent, at - into * 0.4, into, "fantassin_plunge")   # la lame plantée laisse une seule fente courte
 	ground_gash(parent, at, Vector3.FORWARD, radius * 0.9, 1.0, 0.8, 5)
 	dust(parent, at, 6, radius * 0.6, 0.9, 0.7, 0.5)
 	debris(parent, at, 8, 6.0, 0.11)

@@ -23,6 +23,9 @@ const FantassinFx := preload("res://src/vfx/fantassin_fx.gd")
 const SevereFx := preload("res://src/vfx/severe_fx.gd")
 const BrecheFx := preload("res://src/vfx/breche_fx.gd")
 const DemainFx := preload("res://src/vfx/demain_fx.gd")
+const BladeHeat := preload("res://src/vfx/blade_heat.gd")
+const EnergyDraw := preload("res://src/vfx/energy_draw.gd")
+const GroundScars := preload("res://src/vfx/ground_scars.gd")
 const WeaponAura := preload("res://src/vfx/weapon_aura.gd")
 const SWORD_MODEL := preload("res://assets/models/weapons/wpn_epee_fantassin.glb")
 const ENERGY_BLADE_SHADER := preload("res://assets/shaders/energy_blade.gdshader")
@@ -46,6 +49,8 @@ var _extension_width := 0.0
 var _extension_base_x := 0.0
 ## Sens de l'entaille du coup en cours (1 ou −1, alterné à chaque coup du combo).
 var _slash_side := 1.0
+## Montée en puissance de la lame au fil du combo (Fantassin) ; null si coupée ou pour un autre héros.
+var blade_heat: Node
 
 
 func _init(host: CharacterBody3D = null) -> void:
@@ -87,7 +92,15 @@ func fit_sword(model: Node) -> void:
 		# la lame quand l'épée passait devant lui (« on voit à travers l'épée »).
 		_h._model_mats.append(_sword_energy)
 	source.free()
+	var heat_cfg: Dictionary = FantassinFx.cfg().get("blade_heat", {})
+	if sword_mesh != null and _sword_energy != null and bool(heat_cfg.get("enabled", false)):
+		blade_heat = BladeHeat.new()
+		blade_heat.name = "BladeHeat"
+		add_child(blade_heat)
+		blade_heat.call("setup", sword_mesh, _sword_energy, _weapon_aura, _sword_glow_rest, heat_cfg)
 	update_sword_extension()
+	if blade_heat != null:
+		blade_heat.call("add_aura", _extension_aura)
 
 
 ## Rallonge d'énergie : lame de lumière fine qui prolonge la lame d'acier, d'autant plus longue que la portée du
@@ -217,6 +230,9 @@ func attach_weapon_auras(visual: Node3D) -> void:
 ## Montée brève de l'éclat de l'épée sur un coup. Retenue (`feedback.json > hero_light`, 2026-12-08) : la lumière du
 ## coup vient de la traîne et de l'impact, pas de l'arme qui s'allumait à 3,7-5,8 à chaque coup.
 func pulse_sword(strength: float) -> void:
+	if blade_heat != null and blade_heat.is_processing():
+		blade_heat.call("flash", 0.3)   # une seule main sur la matière de la lame : l'éclat passe par sa chaleur
+		return
 	var aura_peak := HeroLight.aura_peak(_h._hero_light(), 0.6 + strength * 0.42)
 	WeaponAura.pulse(_h, _weapon_aura, aura_peak, 0.34)
 	if sword_extension != null and sword_extension.visible:
@@ -264,6 +280,8 @@ func show_sword_arc() -> void:
 					Fx.beam(_h.get_parent(), origin, origin + _h._attack_dir * (2.6 if _h._is_finisher() else 1.8), Color(accent, 0.9), 0.2, 0.25)
 					Fx.ground_hit(_h.get_parent(), _h.global_position + _h._attack_dir * 1.8, 1.3 if _h._is_finisher() else 0.7, Color(1.0, 0.25, 0.06, 0.9))
 			"demain_9":
+				if _h._is_finisher():
+					GroundScars.cut(_h.get_parent(), _h.global_position + _h._attack_dir * 0.4, _h._attack_dir, "demain_finisher")
 				if DemainFx.enabled(_h):
 					DemainFx.kick(_h.get_parent(), _h, origin, _h._attack_dir, _slash_side, _h._combo_step, _h._is_finisher(),
 						_h._special_kind)
@@ -276,12 +294,18 @@ func show_sword_arc() -> void:
 					Fx.beam(_h.get_parent(), origin - Vector3.UP * 0.58 + side * 0.22,
 						origin + _h._attack_dir * 1.65 - Vector3.UP * 0.25, Color(shoe_light, 0.82), 0.13, 0.15)
 		return
-	pulse_sword(5.8 if _h._return_cut else (4.8 if _h._is_finisher() else 3.7))
+	var release: bool = _h._is_finisher() and _h._special_kind != "dash"
+	if blade_heat != null and _h._special_kind == "":
+		if _sword_pulse:
+			_sword_pulse.kill()   # un éclat encore en train de retomber ne se dispute pas la lame
+		blade_heat.call("strike", _h._combo_step, release)
+	else:
+		pulse_sword(5.8 if _h._return_cut else (4.8 if _h._is_finisher() else 3.7))
 	# Souffle de la lame, au moment où l'entaille se trace (le son du coup qui touche est joué à l'impact)
 	var swing: String = _h._attack_sfx("thrust" if _h._special_kind == "charge" else ("spin" if _h._variant == "pause" else \
 		("finisher" if _h._is_finisher() and _h._special_kind != "dash" else "swing")))
 	if swing != "":
-		Audio.play(swing, _h.global_position)
+		Audio.play(swing, _h.global_position, 0.0, _build_up("swing_pitch"))
 	if FantassinFx.enabled(_h):
 		_fantassin_slash_fx(origin)
 		return
@@ -297,6 +321,53 @@ func show_sword_arc() -> void:
 	else:
 		SwordArc.spawn(_h.get_parent(), origin, _h._attack_dir, _h.melee_reach(), _h.attack_half_angle_deg, _slash_side,
 				24.0 * _slash_side, 1.14 if _h._return_cut else 0.9, 0.32 if _h._return_cut else 0.27, SWORD_ENERGY)
+
+
+## Valeur du coup en cours dans une liste de `vfx > blade_heat` (« build_up », « swing_pitch ») : 1 hors combo simple.
+func _build_up(key: String) -> float:
+	var list: Array = (FantassinFx.cfg().get("blade_heat", {}) as Dictionary).get(key, [])
+	if blade_heat == null or list.is_empty() or _h._special_kind != "" or _h._combo_step < 0:
+		return 1.0
+	return float(list[mini(_h._combo_step, list.size() - 1)])
+
+
+## Énergie aspirée dans l'arme pendant la préparation de l'ultime (`energy_draw.gd`) : l'épée du Fantassin, les remparts
+## de Brèche, le point où les lames de Sévère se rassemblent au-dessus d'elle, la poitrine de Demain-9. La durée est celle de la préparation, inchangée.
+func draw_ultimate_energy(duration: float) -> void:
+	var visual := _h.get_node_or_null("Body/Model") as Node3D
+	if visual == null:
+		return
+	if _h.hero_id == "fantassin" and sword_mesh != null and is_instance_valid(sword_mesh):
+		var box := sword_mesh.mesh.get_aabb()
+		EnergyDraw.spawn(_h.get_parent(), sword_mesh, Vector3(box.get_center().x, lerpf(box.position.y, box.end.y, 0.6), 0.0),
+			FantassinFx.ENERGY, duration)
+		if blade_heat != null:
+			blade_heat.call("charge", 1.0, duration)
+		return
+	if _h.hero_id == "breche":   # ses deux armes : chaque rempart prend sa moitié
+		var walls := [visual.find_child("RempartL", true, false), visual.find_child("RempartR", true, false)]
+		if not null in walls:
+			for i in 2:
+				var mi := walls[i] as MeshInstance3D
+				EnergyDraw.spawn(_h.get_parent(), walls[i] as Node3D, _outer_face(mi) if mi != null else Vector3.ZERO,
+					Roster.COLORS[_h.hero_id], duration, 0.6, 1.9 * i)
+			return
+	var height: float = {"breche": 1.25, "severe": 2.35, "demain_9": 1.38}.get(_h.hero_id, 1.2)
+	# Repère du modèle, pas du héros : Demain-9 et Sévère s'élèvent pendant la préparation
+	var at := visual.global_transform.affine_inverse() * (visual.global_position + Vector3.UP * height)
+	EnergyDraw.spawn(_h.get_parent(), visual, at, Roster.COLORS[_h.hero_id], duration)
+
+
+## Milieu de la face extérieure d'un rempart, dans son repère : là où brille sa gemme. Le centre de sa boîte serait dans
+## le creux, entre la coque et le dos de Brèche.
+func _outer_face(wall: MeshInstance3D) -> Vector3:
+	var box := wall.get_aabb()
+	var out := wall.global_transform * box.get_center() - _h.global_position
+	out.y = 0.0
+	if out.length() < 0.05:
+		return box.get_center()
+	var local := (wall.global_basis.inverse() * out).normalized()
+	return box.get_center() + local * box.size.dot(local.abs()) * 0.42
 
 
 ## Effets du Fantassin refaits le 2026-11-22 (`src/vfx/fantassin_fx.gd`) : entaille qui se trace, finisher qui fend
@@ -315,8 +386,8 @@ func _fantassin_slash_fx(origin: Vector3) -> void:
 		var fin: Dictionary = FantassinFx.cfg().get("finisher", {})
 		FantassinFx.slash(_h.get_parent(), origin + Vector3(0.0, 0.25, 0.0), _h._attack_dir,
 			_h.melee_reach() + float(fin.get("slash_radius_add", 0.5)), float(fin.get("slash_half_deg", 80.0)), 1.0,
-			float(tilts[2]), FantassinFx.FINISHER, _h.stat("sword_reach_mult"))
+			float(tilts[2]), FantassinFx.FINISHER, _h.stat("sword_reach_mult"), _build_up("build_up"))
 		FantassinFx.finisher_impact(_h.get_parent(), _h.global_position, _h._attack_dir, _h.melee_reach())
 	else:
 		FantassinFx.slash(_h.get_parent(), origin, _h._attack_dir, _h.melee_reach(), _h.attack_half_angle_deg, _slash_side,
-			float(tilts[_h._combo_step % 2]) * _slash_side, FantassinFx.COMBO, _h.stat("sword_reach_mult"))
+			float(tilts[_h._combo_step % 2]) * _slash_side, FantassinFx.COMBO, _h.stat("sword_reach_mult"), _build_up("build_up"))

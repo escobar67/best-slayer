@@ -98,7 +98,7 @@
   },
   "poses": {
     "kit": {
-      "_doc": "Clips dédiés du modèle, présentation seule : lead_s et *_hold_s (s), heavy_knockback (m/s), flinch_deg / flinch_rise_s / flinch_decay_s, side_share, land_min_fall_speed (m/s), land_lock_moving_s (s), tail_cancel.",
+      "_doc": "Clips dédiés du modèle, présentation seule : lead_s et *_hold_s (s), heavy_knockback (m/s), flinch_deg / flinch_rise_s / flinch_decay_s, side_share, land_min_fall_speed (m/s), land_lock_moving_s (s), tail_cancel, run_ground_mps = mètres par seconde du clip de course, modèle à sa taille.",
       "lead_s": 0.05,
       "skill_hold_s": 0.38,
       "ultimate_hold_s": 0.72,
@@ -110,7 +110,7 @@
       "flinch_decay_s": 0.3,
       "side_share": 0.8,
       "land_min_fall_speed": 4.0,
-      "land_lock_moving_s": 0.12,
+      "run_ground_mps": 8.4, "land_lock_moving_s": 0.12,
       "tail_cancel": true
     }
   },

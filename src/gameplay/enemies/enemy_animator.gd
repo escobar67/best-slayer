@@ -13,6 +13,7 @@ const Phase := preload("res://src/gameplay/enemies/enemy_phases.gd").Phase
 const AttackWeight := preload("res://src/gameplay/enemies/attack_weight_model.gd")
 const Combat := preload("res://src/gameplay/combat/combat.gd")
 const GameData := preload("res://src/core/game_data.gd")
+const EnemyRagdoll := preload("res://src/gameplay/enemies/enemy_ragdoll.gd")
 const EnemyDissolve := preload("res://src/vfx/enemy_dissolve.gd")
 const FxBursts := preload("res://src/vfx/aaa/fx_bursts.gd")
 const CrowdVariety := preload("res://src/vfx/crowd_variety.gd")
@@ -44,6 +45,8 @@ var _lock_left := 0.0
 var _last_health := -1.0
 var _last_live_phase := -1
 var _dead := false
+## Pantin de la dépouille (enemy_ragdoll.gd) ; null = mort animée.
+var _pantin: PhysicalBoneSimulator3D
 ## Poids des attaques (2026-11-26) : réglages du type (vide = aucun), pose courante, arrêt de frame restant (s).
 var _weight := {}
 var _lean := 0.0
@@ -306,12 +309,14 @@ func _make_corpse(xf: Transform3D) -> void:
 	var tween := corpse.create_tween()
 	for m: BaseMaterial3D in mats:
 		tween.parallel().tween_property(m, "emission_energy_multiplier", 0.0, 0.15)
-	var death_rate := CrowdVariety.rate_mult(_variety, _vid, "death")
-	player.speed_scale = death_rate
-	player.play("death", 0.05)
-	current = "death"
-	var length := (player.get_animation("death").length if player.has_animation("death") else 0.5) / death_rate
-	length += _stage_death(corpse, xf, death_rate)
+	var length := _fall_as_ragdoll(xf)
+	if _pantin == null:
+		var death_rate := CrowdVariety.rate_mult(_variety, _vid, "death")
+		player.speed_scale = death_rate
+		player.play("death", 0.05)
+		current = "death"
+		length = (player.get_animation("death").length if player.has_animation("death") else 0.5) / death_rate
+		length += _stage_death(corpse, xf, death_rate)
 	var cfg := EnemyDissolve.config(GameData.get_domain("feedback"))
 	if not bool(cfg.get("enabled", true)):
 		# Ancien comportement (réglage enabled = false) : le corps reste au sol puis s'enfonce d'un bloc
@@ -329,6 +334,28 @@ func _make_corpse(xf: Transform3D) -> void:
 	var dissolve := corpse.create_tween()
 	dissolve.tween_interval(float(plan["start"]))
 	dissolve.tween_callback(_start_dissolve.bind(corpse, cfg, tint, pattern_seed, size, float(plan["duration"])))
+
+
+## Pantin articulé (2026-12-30, enemy_ragdoll.gd) : le corps quitte son clip et tombe de son poids, dans le sens du
+## coup. Renvoie le temps (s) laissé à la chute pour le calendrier de la dissolution ; `_pantin` reste null si la mort
+## animée doit prendre le relais.
+func _fall_as_ragdoll(xf: Transform3D) -> float:
+	var cfg: Dictionary = GameData.get_domain("feedback").get("enemy_ragdoll", {})
+	if cfg.is_empty() or not is_instance_valid(enemy):
+		return 0.0
+	var origin: Vector3 = enemy.get("last_hit_origin")
+	var killer: Variant = enemy.get("killer")
+	if origin == Vector3.ZERO and killer is Node3D and is_instance_valid(killer):
+		origin = (killer as Node3D).global_position
+	var away := xf.origin - origin if origin != Vector3.ZERO else xf.basis.z   # l'avant est −Z : il part en arrière
+	var carried: Variant = enemy.get("velocity")
+	_pantin = EnemyRagdoll.drop(self, enemy_id, cfg, away, bool(enemy.get("last_hit_heavy")),
+		carried if carried is Vector3 else Vector3.ZERO, CrowdVariety.signed(_vid, 131))
+	if _pantin == null:
+		return 0.0
+	player.pause()
+	current = "death"
+	return float(cfg.get("fall_s", 2.2))
 
 
 ## Mise en scène propre à chaque mort (2026-12-08, crowd_variety.gd > death_plan) : la dépouille fait face au coup
@@ -401,6 +428,9 @@ func _start_dissolve(corpse: Node3D, cfg: Dictionary, tint: Color, pattern_seed:
 		return
 	var mats := EnemyDissolve.apply(self, cfg, tint, pattern_seed)
 	_ash(corpse, cfg, tint, size, duration)
+	if _pantin != null and is_instance_valid(_pantin):
+		_dissolve_ragdoll(corpse, mats, duration)
+		return
 	var tween := corpse.create_tween()
 	var found := find_children("*", "Skeleton3D", true, false)
 	var skeleton: Skeleton3D = found[0] as Skeleton3D if not found.is_empty() else null
@@ -412,6 +442,22 @@ func _start_dissolve(corpse: Node3D, cfg: Dictionary, tint: Color, pattern_seed:
 	tween.tween_method(step, 0.0, 1.0, duration)
 	tween.parallel().tween_property(corpse, "position:y", corpse.position.y - float(cfg.get("sink_m", 0.12)) * size,
 		duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.tween_callback(corpse.queue_free)
+
+
+## Dissolution d'un pantin : elle suit le corps là où il est tombé, de la tête vers les pieds, sans enfoncement.
+func _dissolve_ragdoll(corpse: Node3D, mats: Array[ShaderMaterial], duration: float) -> void:
+	var skeleton := _pantin.get_parent() as Skeleton3D
+	var step := func(v: float) -> void:
+		EnemyDissolve.set_progress(mats, v)
+		if is_instance_valid(_pantin) and is_instance_valid(corpse):
+			var head := corpse.global_position + EnemyDissolve.body_axis(skeleton, corpse.global_position)
+			var line := EnemyRagdoll.body_line(_pantin, head)
+			EnemyDissolve.set_axis(mats, line["axis"])
+			EnemyDissolve.set_origin(mats, line["feet"])
+	step.call(0.0)
+	var tween := corpse.create_tween()
+	tween.tween_method(step, 0.0, 1.0, duration)
 	tween.tween_callback(corpse.queue_free)
 
 
@@ -429,6 +475,8 @@ func _ash(corpse: Node3D, cfg: Dictionary, tint: Color, size: float, duration: f
 		return
 	var world := corpse.get_parent()
 	var at := corpse.global_position + Vector3.UP * 0.7 * size
+	if _pantin != null and is_instance_valid(_pantin):
+		at = EnemyRagdoll.body_line(_pantin, corpse.global_position)["hips"]
 	FxBursts.emit(world, FxBursts.EMBERS, at, Vector3.UP, tint, roundi(float(cfg.get("embers", 10)) * budget),
 		1.0, float(cfg.get("ember_size", 0.9)) * size, duration)
 	var soot := Color(str(cfg.get("smoke_color", "#2B2523")))
