@@ -50,6 +50,7 @@ const RUN_SPEED_REF := 7.0
 ## Durée tenue (s) des actions sans impact sur le modèle Tripo : le reste du clip s'efface si le héros bouge.
 const KIT_HOLD := {"skill": 0.45, "ultimate": 0.56, "dash": 0.22, "hit": 0.3, "hit_heavy": 0.5}
 const HeroFlinch := preload("res://src/gameplay/player/hero_flinch.gd")
+const HeroMotion := preload("res://src/gameplay/player/hero_motion.gd")
 const Rng := preload("res://src/core/rng.gd")
 ## Durée visée à l'écran pour chaque action ponctuelle (s) : les clips Mixamo sont accélérés pour tenir dedans.
 const ACTION_TIME := {"attack_1": 0.42, "attack_2": 0.42, "attack_3": 0.65, "throw": 0.45, "dash": 0.22, "hit": 0.3, "quaternius/ultimate": 0.56}
@@ -85,6 +86,9 @@ var kit := false
 var _kit_cfg := {}
 ## Réaction au coup par-dessus le clip (enfant du squelette).
 var flinch: Node
+## Enchaînement par élan et pieds plantés (modèle Tripo, 2026-12-30) : posés sur le squelette par `HeroMotion`.
+var inertia: Node
+var feet: Node
 ## Fin du clip en cours au-delà de la durée du coup : effacée dès que le héros se déplace (`tail_cancel`).
 var _tail_left := 0.0
 var _running := false
@@ -235,13 +239,13 @@ func _on_special(kind: String) -> void:
 		# Estoc plongeant (2026-11-24) : lame pointée vers le sol, tenue à deux mains, jambes repliées
 		_lock_left = INF
 		_current = PROC + "/plunge_dive"
-		player.play(_current, float(_pose_cfg().get("dive_blend_s", 0.07)))
+		_cut(_current, float(_pose_cfg().get("dive_blend_s", 0.07)))
 		player.speed_scale = 1.0
 	elif kind == "plunge" and player != null and player.has_animation("attack_3"):
 		var length := player.get_animation("attack_3").length
 		_lock_left = INF
 		_current = "attack_3"
-		player.play("attack_3", BLEND)
+		_cut("attack_3", BLEND)
 		player.seek(length * 0.42, true)
 		player.speed_scale = 0.35
 
@@ -254,7 +258,7 @@ func _hold_pose(clip: String, at: float) -> void:
 		return
 	_lock_left = INF
 	_current = clip
-	player.play(clip, BLEND)
+	_cut(clip, BLEND)
 	player.seek(player.get_animation(clip).length * at, true)
 	player.speed_scale = 0.0
 
@@ -279,7 +283,7 @@ func _on_plunge_landed(_hits: int) -> void:
 	if player != null and _current == PROC + "/plunge_dive":
 		# La lame se plante : un genou à terre, les deux mains sur la poignée, le temps de la récupération
 		_current = PROC + "/plunge_plant"
-		player.play(_current, float(_pose_cfg().get("plant_blend_s", 0.05)))
+		_cut(_current, float(_pose_cfg().get("plant_blend_s", 0.05)))
 		player.speed_scale = 1.0
 		_lock_left = float(_pose_cfg().get("plant_hold_s", 0.36))
 		return
@@ -289,6 +293,14 @@ func _on_plunge_landed(_hits: int) -> void:
 	player.seek(length * float(IMPACT["attack_3"]), true)
 	player.speed_scale = 2.4
 	_lock_left = 0.35
+
+
+## Enchaîne vers `clip` : par l'élan du corps (`HeroInertia`), ou par un fondu de `blend` s sur l'ancien modèle.
+func _cut(clip: String, blend: float) -> void:
+	if inertia != null:
+		inertia.call("cut", clip, blend)
+	else:
+		player.play(clip, blend)
 
 
 func _play_synced(clip: String, visual_time := -1.0) -> void:
@@ -305,7 +317,7 @@ func _play_synced(clip: String, visual_time := -1.0) -> void:
 	var start := maxf(0.0, float(IMPACT.get(clip, 0.5)) * length - windup * speed)
 	_lock_left = maxf(total, (length - start) / speed * 0.85)
 	_current = clip
-	player.play(clip, BLEND)
+	_cut(clip, BLEND)
 	player.seek(start, true)
 	player.speed_scale = speed
 
@@ -334,7 +346,7 @@ func _play(clip: String, speed: float, blend := BLEND) -> void:
 		player.speed_scale = speed
 		return
 	_current = clip
-	player.play(clip, blend)
+	_cut(clip, blend)
 	player.speed_scale = speed
 
 
@@ -428,7 +440,7 @@ func play_rest_variant(clip: String) -> bool:
 	_variant = full
 	_last_variant = full
 	_current = full
-	player.play(full, float(_rest_cfg.get("blend_in_s", 0.25)))
+	_cut(full, float(_rest_cfg.get("blend_in_s", 0.25)))
 	player.speed_scale = 1.0
 	return true
 
@@ -458,7 +470,7 @@ func _start_variant() -> void:
 	_variant = pick
 	_last_variant = pick
 	_current = pick
-	player.play(pick, float(_rest_cfg.get("blend_in_s", 0.25)))
+	_cut(pick, float(_rest_cfg.get("blend_in_s", 0.25)))
 	player.speed_scale = 1.0
 
 
@@ -539,6 +551,8 @@ func _install_flinch() -> void:
 	sk.add_child(flinch)
 	sk.move_child(flinch, 0)
 	flinch.call("configure", _kit_cfg, player)
+	inertia = HeroMotion.install_inertia(sk, player)
+	feet = HeroMotion.install_feet(sk, hero, flinch)
 
 
 ## Clip dédié de la pièce `key` (`KIT_CLIPS`), vide s'il manque sur le modèle.
@@ -563,7 +577,7 @@ func _kit_play(key: String, hold: float, from := 0.0, blend := BLEND) -> bool:
 		return false
 	_variant = ""
 	_current = clip
-	player.play(clip, blend)
+	_cut(clip, blend)
 	player.seek(from, true)
 	player.speed_scale = KIT_SPEED
 	_lock_left = hold
@@ -655,6 +669,8 @@ func _on_hurt(origin: Vector3, knockback: float) -> void:
 
 
 func _kit_process(delta: float) -> void:
+	if feet != null:
+		feet.set("running", _lock_left <= 0.0 and _current in ["run", kit_clip("run_start")])
 	if _hit_pending:
 		_hit_pending = false
 		_kit_action("hit")
@@ -679,7 +695,7 @@ func _kit_process(delta: float) -> void:
 		var air := kit_clip("air")
 		if air != "" and _current != air:
 			_current = air
-			player.play(air, 0.15)
+			_cut(air, 0.15)
 			player.speed_scale = KIT_SPEED
 		return
 	if v > 0.6:
@@ -688,13 +704,14 @@ func _kit_process(delta: float) -> void:
 			if (_current == idle_clip or _current.begins_with(POSTURE + "/") or _current == kit_clip("run_stop")) \
 					and _kit_play("run_start", kit_clip_length("run_start") * 0.9, 0.0, 0.08):
 				return
-		var run_speed := clampf(v / RUN_SPEED_REF, 0.6, 1.6)   # cadence des pieds = vitesse au sol
+		var run_speed := HeroMotion.run_pace(feet, _kit_cfg, v, RUN_SPEED_REF)   # cadence et foulée = vitesse au sol
 		if _current != "" and _current == kit_clip("run_start"):
 			# La course reprend au même instant de son cycle que la fin du démarrage (fabriqué ainsi)
 			var at := player.current_animation_position
 			_current = "run"
-			player.play("run", 0.08)
-			player.seek(fmod(at, player.get_animation("run").length), true)
+			_cut("run", 0.08)
+			var run_clip := player.get_animation("run")
+			player.seek(fposmod(at - float(run_clip.get_meta("trim_s", 0.0)), run_clip.length), true)
 		_play("run", run_speed)
 		return
 	if _running:

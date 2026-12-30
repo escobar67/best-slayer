@@ -238,14 +238,14 @@
 	"poses": {
 		"_doc": "Poses fabriquées par pose_builder.gd (plunge : dive et plant) : distances en m, angles en radians ; hips_*, grip_*, blade_forward, back_leg / front_leg.",
 		"kit": {
-			"_doc": "Clips dédiés du modèle, présentation seule : lead_s et *_hold_s (s), heavy_knockback (m/s), flinch_deg / flinch_rise_s / flinch_decay_s, side_share, land_min_fall_speed (m/s), land_lock_moving_s (s), tail_cancel.",
+			"_doc": "Clips dédiés du modèle, présentation seule : lead_s et *_hold_s (s), heavy_knockback (m/s), flinch_deg / flinch_rise_s / flinch_decay_s, side_share, land_min_fall_speed (m/s), land_lock_moving_s (s), tail_cancel, run_ground_mps = distance couverte par seconde par le clip de course, modèle à sa taille.",
 			"heavy_knockback": 12.0,
 			"flinch_deg": 16.0,
 			"flinch_rise_s": 0.05,
 			"flinch_decay_s": 0.3,
 			"side_share": 0.8,
 			"land_min_fall_speed": 4.0,
-			"land_lock_moving_s": 0.12,
+			"run_ground_mps": 5.6, "land_lock_moving_s": 0.12,
 			"tail_cancel": true
 		},
 		"victory_variant": "idle_moulinet",

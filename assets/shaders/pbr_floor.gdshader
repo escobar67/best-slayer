@@ -123,8 +123,13 @@ float stone_h(vec2 p, float wb) {
 	return max(ha * (1.0 - wb), hb * wb) / max(1.0 - wb, wb);
 }
 
-float hash2(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+// Tirage d'une case, en entiers : même résultat sur toutes les cartes graphiques et dans `floor_inlay.gd`, qui dit
+// au bruit de pas s'il marche sur la plaque (un `sin` ne tombait pas pareil partout).
+float cell_hash(vec2 c) {
+	uint h = uint(int(c.x) + 4096) * 374761393u + uint(int(c.y) + 4096) * 668265263u;
+	h = (h ^ (h >> 13u)) * 1274126177u;
+	h ^= h >> 16u;
+	return float(h & 0xFFFFu) / 65535.0;
 }
 
 void vertex() {
@@ -181,7 +186,7 @@ void fragment() {
 	vec2 cc = (cell + 0.5) * inlay_cell;
 	vec2 d = abs(p - cc);
 	float half_in = inlay_size * 0.5;
-	bool has_inlay = inlay_chance > 0.0 && hash2(cell) < inlay_chance && max(abs(cc.x), abs(cc.y)) > inlay_clear_half;
+	bool has_inlay = inlay_chance > 0.0 && cell_hash(cell) < inlay_chance && max(abs(cc.x), abs(cc.y)) > inlay_clear_half;
 	if (has_inlay && max(d.x, d.y) < half_in + inlay_rim) {
 		if (max(d.x, d.y) < half_in) {
 			// cadre de plaque rouillée, puis grille de passerelle au-dessus d'une fosse sombre

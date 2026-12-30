@@ -16,6 +16,7 @@ const FLOOR_SHADER := preload("res://assets/shaders/fonderie_floor.gdshader")
 const StoneRelief := preload("res://src/levels/arena/stone_relief.gd")
 const PbrFloor := preload("res://src/levels/arena/pbr_floor.gd")
 const FonderieIslands := preload("res://src/levels/fonderie/fonderie_islands.gd")
+const FloorInlay := preload("res://src/levels/arena/floor_inlay.gd")
 
 ## Face intérieure des murs de collision de l'arène héritée (`arena.tscn` : WallN/S/E/W à 30,5 m, 1 m d'épaisseur).
 const INHERITED_WALL_FACE := 30.0
@@ -133,6 +134,8 @@ func _hide_inherited_bounds() -> void:
 func _build_floor(geo: Node3D) -> void:
 	var body := StaticBody3D.new()
 	body.name = "Floor"
+	body.add_to_group(FloorInlay.GROUP)   # plaques de métal du sol : bruit de pas du héros
+	body.set_meta(FloorInlay.META, _floor_cfg)
 	geo.add_child(body)
 	body.position = Vector3(0, -0.5, 0)
 	var shape := CollisionShape3D.new()

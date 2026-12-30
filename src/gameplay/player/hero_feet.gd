@@ -1,0 +1,300 @@
+extends SkeletonModifier3D
+## Pieds plantés au sol (2026-12-30, demande de Juan David : « les pieds ne glissent plus »). Trois corrections, posées
+## par-dessus le clip en cours :
+## 1. course : la foulée est allongée ou raccourcie d'avant en arrière (`stride`) pour couvrir la distance réellement
+##    parcourue, ce que la seule cadence ne peut pas faire sans pédaler ;
+## 2. appui : un pied qui touche le sol y reste, le corps passe au-dessus, puis il repart avec le clip ;
+## 3. coup avec élan (combo, sort) : quand le corps s'éloigne trop d'un pied posé, le pied fait un vrai petit pas.
+## Les jambes suivent par cinématique inverse (hanche, genou, cheville), le genou garde son sens. Sur une pente, chaque
+## pied se pose à la hauteur du sol sous lui.
+##
+## Le nœud annonce aussi chaque appui (`stepped`) : `hero_footsteps.gd` en fait le bruit de pas, calé sur l'image.
+## Rien en l'air, en ruée, en lévitation, à terre ou pendant une séquence. Présentation seulement (ADR-0005) : lit l'état
+## du héros, ne l'écrit jamais. Réglages : `feedback.json > hero_motion > feet`.
+##   var feet := HeroFeet.new(); skeleton.add_child(feet); feet.configure(cfg, hero)
+##   feet.stride = 1.12     # posé par l'animateur à chaque image de course (1 = foulée du clip)
+
+## Un pied vient de se poser : côté (0 gauche, 1 droit), point du sol (monde), force 0..1 (1 = pleine course).
+signal stepped(side: int, at: Vector3, strength: float)
+
+## État d'un pied entre deux images.
+class Foot:
+	var low := false            # au ras du sol dans le clip
+	var locked := false         # posé : `lock` est son point d'appui (monde)
+	var lock := Vector3.ZERO
+	var off := Vector3.ZERO     # écart appliqué au clip
+	var off_v := Vector3.ZERO   # sa vitesse : le pied quitte son appui sans à-coup
+	var seen := false           # `last` et `body` sont valables
+	var last := Vector3.ZERO    # plante du pied voulue par le clip (monde), image précédente
+	var body := Vector3.ZERO    # la même, par rapport au héros
+	var step := -1.0            # avancée du pas réflexe (−1 = aucun)
+	var from := Vector3.ZERO
+	var out := Vector3.ZERO     # cheville affichée
+	var quiet := 0.0            # temps depuis le dernier appui annoncé (s)
+
+
+const SIDES := ["Left", "Right"]
+
+## Pied considéré au sol sous cette hauteur au-dessus de son repos (m) ; il décolle au-dessus de `leave_m`.
+var contact_m := 0.035
+var leave_m := 0.075
+## Un pied posé qui bouge plus vite que cela dans le clip (m/s) fait un pas voulu par l'animation : on le laisse aller.
+var clip_step_mps := 1.6
+## Écart toléré avec le clip pendant un appui en course (m), et distance qui déclenche un pas hors course (m).
+var run_slack_m := 0.16
+var step_trigger_m := 0.2
+var step_time_s := 0.13
+var step_height_m := 0.09
+## Au-delà, le pied suit le clip (téléportation, demi-tour) ; retour au clip après un appui (s, demi-vie).
+var max_drift_m := 0.6
+var release_half_s := 0.045
+## Vitesse du héros (m/s) à partir de laquelle un pas sonne à pleine force.
+var full_speed := 6.0
+
+## Foulée voulue par l'animateur (1 = celle du clip) ; ne vaut que si `running`.
+var stride := 1.0
+var running := false
+var hero: CharacterBody3D
+
+var _bones: Array = []       # par côté : [cuisse, mollet, cheville, orteils]
+var _rest_h: Array = []      # par côté : hauteur de repos [cheville, orteils] (m, monde, modèle à l'échelle)
+var _st: Array = []          # par côté : état (voir `_new_state`)
+var _w := 0.0
+var _hero_prev := Vector3.ZERO
+var _hero_vel := Vector3.ZERO
+var _yaw_prev := 0.0
+var _yaw_rate := 0.0
+var _stretch := 1.0      # foulée appliquée, lissée (la course démarre et s'arrête sans saut du pied)
+var _bound: Skeleton3D
+var _enabled := true
+
+
+## Réglages et héros suivi.
+func configure(cfg: Dictionary, p_hero: CharacterBody3D) -> void:
+	hero = p_hero
+	_enabled = bool(cfg.get("enabled", true))
+	for k: String in ["contact_m", "leave_m", "clip_step_mps", "run_slack_m", "step_trigger_m", "step_time_s",
+			"step_height_m", "max_drift_m", "release_half_s", "full_speed"]:
+		if cfg.has(k):
+			set(k, float(cfg[k]))
+
+
+## Cadence et foulée d'une course : le clip couvre `ground_mps` à vitesse 1, le héros va à `speed`. La cadence prend la
+## part `cadence_share` de l'écart (en puissance), la foulée le reste, borné à [`lo`, `hi`]. Renvoie (cadence, foulée). Pure.
+##   HeroFeet.gait(7.0, 5.6, 0.5, 0.8, 1.25)   # → (1.118, 1.118)
+static func gait(speed: float, ground_mps: float, cadence_share: float, lo: float, hi: float) -> Vector2:
+	var ratio := clampf(speed / maxf(ground_mps, 0.1), 0.35, 1.9)
+	var stretch := clampf(pow(ratio, 1.0 - cadence_share), lo, hi)
+	return Vector2(ratio / stretch, stretch)
+
+
+## Pied `side` posé en ce moment (tests et diagnostic).
+func planted(side: int) -> bool:
+	return not _st.is_empty() and (_st[side] as Foot).locked and _w > 0.5
+
+
+## Position monde affichée de la cheville `side` à la dernière image (tests).
+func foot_position(side: int) -> Vector3:
+	return (_st[side] as Foot).out if not _st.is_empty() else Vector3.ZERO
+
+
+func _bind(sk: Skeleton3D) -> void:
+	_bound = sk
+	_bones.clear()
+	_rest_h.clear()
+	_st.clear()
+	var s := sk.global_basis.get_scale().y
+	var up := (sk.global_basis.orthonormalized().inverse() * Vector3.UP).normalized()
+	for side: String in SIDES:
+		var ids := PackedInt32Array()
+		for b: String in ["UpLeg", "Leg", "Foot", "ToeBase"]:
+			ids.append(sk.find_bone("mixamorig_" + side + b))
+		if -1 in ids:
+			_enabled = false
+			return
+		_bones.append(ids)
+		_rest_h.append([sk.get_bone_global_rest(ids[2]).origin.dot(up) * s, sk.get_bone_global_rest(ids[3]).origin.dot(up) * s])
+		_st.append(Foot.new())
+
+
+## Le héros est debout, au sol, sans ruée ni séquence : ses pieds peuvent être plantés.
+func _can_plant() -> bool:
+	return hero.is_on_floor() and hero.get("is_dashing") != true and hero.get("_dead") != true \
+		and hero.get("_plunging") != true and absf(_yaw_rate) < 14.0
+
+
+func _process_modification_with_delta(delta: float) -> void:
+	var sk := get_skeleton()
+	if not _enabled or sk == null or hero == null or not is_instance_valid(hero) or delta <= 0.0:
+		return
+	if sk != _bound:
+		_bind(sk)
+		if not _enabled:
+			return
+	var pos := hero.global_position
+	var vel := (pos - _hero_prev) / delta
+	var yaw := sk.global_rotation.y
+	_yaw_rate = lerpf(_yaw_rate, angle_difference(_yaw_prev, yaw) / delta, 0.5)
+	_yaw_prev = yaw
+	var jumped := vel.length() > 60.0
+	_hero_prev = pos
+	# Le corps avance par ticks physiques : vitesse lissée, pour la direction de la foulée et l'anticipation du pas
+	_hero_vel = Vector3.ZERO if jumped else _hero_vel.lerp(Vector3(vel.x, 0.0, vel.z), 1.0 - exp(-18.0 * delta))
+	_stretch = lerpf(_stretch, stride if running else 1.0, 1.0 - exp(-12.0 * delta))
+	var able := _can_plant() and not jumped
+	_w = move_toward(_w, 1.0 if able else 0.0, delta * (9.0 if able else 14.0))
+	if _w <= 0.0:
+		for s in 2:
+			_st[s] = Foot.new()
+		return
+	var xf := sk.global_transform
+	var n := hero.get_floor_normal() if hero.is_on_floor() else Vector3.UP
+	for side in 2:
+		_foot(sk, xf, side, delta, pos, n)
+
+
+func _foot(sk: Skeleton3D, xf: Transform3D, side: int, delta: float, pos: Vector3, n: Vector3) -> void:
+	var ids: PackedInt32Array = _bones[side]
+	var st: Foot = _st[side]
+	var other: Foot = _st[1 - side]
+	var hip := xf * sk.get_bone_global_pose(ids[0]).origin
+	var knee := xf * sk.get_bone_global_pose(ids[1]).origin
+	var ankle := xf * sk.get_bone_global_pose(ids[2]).origin
+	var toe := xf * sk.get_bone_global_pose(ids[3]).origin
+	# Point d'appui : la plante du pied. Le talon peut se lever, la plante ne glisse pas ; l'écart vaut pour tout le pied.
+	var target := toe
+	# 1. Foulée : l'écart avant-arrière entre le pied et la hanche est étiré dans le sens de la marche
+	var speed := _hero_vel.length()
+	var dir := _hero_vel / speed if speed > 0.5 else Vector3.ZERO
+	target += dir * (toe - hip).dot(dir) * (_stretch - 1.0)
+	# Pente : hauteur du sol sous ce pied par rapport au sol sous le héros
+	var rise := 0.0
+	if n.y > 0.5 and n.y < 0.9995:
+		rise = clampf(-(n.x * (target.x - pos.x) + n.z * (target.z - pos.z)) / n.y, -0.3, 0.3)
+	target.y += rise
+	var h := minf(ankle.y - pos.y - float(_rest_h[side][0]), toe.y - pos.y - float(_rest_h[side][1]))
+	var body := toe - pos   # position du pied par rapport au corps : ce que fait le clip lui-même
+	var clip_v := Vector2(body.x - st.body.x, body.z - st.body.z).length() / delta if st.seen else 0.0
+	var world_v := Vector2(target.x - st.last.x, target.z - st.last.z).length() / delta if st.seen else 0.0
+	# En course, seul un pied qui recule sous le corps est en appui (un pied qui passe au ras du sol vers l'avant ne l'est pas)
+	var pushing := st.seen and (body - st.body).dot(dir) / delta < -0.3 * speed
+	st.body = body
+	st.last = target
+	st.seen = true
+	st.quiet = st.quiet + delta
+	var was_low := st.low
+	st.low = h < (leave_m if was_low else contact_m)
+	var hold: bool = st.low and (pushing if running else (clip_v < clip_step_mps or world_v < clip_step_mps))
+	var before := st.off
+	if running:
+		st.step = -1.0   # la course reprend la jambe là où le pas réflexe l'a laissée
+	if st.step >= 0.0:
+		_advance_step(st, target, delta, side)
+	elif hold:
+		if not st.locked:
+			st.locked = true
+			st.lock = target + st.off
+			if not was_low or running:
+				_announce(st, side, target, clampf(speed / full_speed, 0.25, 1.0))
+		var drift := Vector3(st.lock.x - target.x, 0.0, st.lock.z - target.z)
+		if drift.length() > max_drift_m:
+			st.lock = target
+			drift = Vector3.ZERO
+		elif running:
+			if drift.length() > run_slack_m:
+				st.lock = target + drift.limit_length(run_slack_m)
+				drift = drift.limit_length(run_slack_m)
+		elif drift.length() > step_trigger_m and other.step < 0.0:
+			st.step = 0.0
+			st.from = target + drift
+		st.off = drift
+	else:
+		st.locked = false
+		# Ressort amorti qui part de la vitesse du pied : il quitte le sol en accélérant, pas d'un coup
+		var y := 2.0 * log(2.0) / maxf(release_half_s, 0.001)
+		var j := st.off_v + st.off * y
+		var e := exp(-y * delta)
+		st.off = (st.off + j * delta) * e
+		st.off_v = (st.off_v - j * y * delta) * e
+	if hold or st.step >= 0.0:
+		st.off_v = ((st.off - before) / delta).limit_length(9.0)
+	target += st.off
+	target = ankle + (target - toe) * _w
+	st.out = target
+	if target.distance_squared_to(ankle) > 0.000004:
+		_solve(sk, xf, ids, hip, knee, ankle, target)
+
+
+## Pas réflexe hors course : le pied quitte son appui et rejoint le clip en arc, un peu devant le corps qui avance.
+func _advance_step(st: Foot, target: Vector3, delta: float, side: int) -> void:
+	st.step = st.step + delta / maxf(step_time_s, 0.02)
+	var k := minf(st.step, 1.0)
+	var goal := target + (_hero_vel * step_time_s * 0.5).limit_length(step_trigger_m * 0.8)
+	var at := st.from.lerp(goal, smoothstep(0.0, 1.0, k))
+	at.y = target.y + pow(sin(PI * k), 2.0) * step_height_m
+	st.off = at - target
+	if k >= 1.0:
+		st.step = -1.0
+		st.locked = true
+		st.lock = Vector3(at.x, target.y, at.z)
+		st.off = Vector3(at.x - target.x, 0.0, at.z - target.z)
+		_announce(st, side, st.lock, 0.45)
+
+
+func _announce(st: Foot, side: int, at: Vector3, strength: float) -> void:
+	if st.quiet < 0.14 or _w < 0.4:
+		return
+	st.quiet = 0.0
+	stepped.emit(side, at, strength)
+
+
+## Allonge de la jambe : exacte jusqu'à 96 % de sa longueur, puis ralentie pour ne jamais se tendre d'un coup (un genou
+## presque droit pivote de plusieurs degrés pour un millimètre). Pure.
+##   HeroFeet.soft_reach(0.5, 1.0)   # → 0.5
+static func soft_reach(dist: float, leg: float) -> float:
+	var knee := leg * 0.96
+	var room := leg * 0.999 - knee
+	return dist if dist <= knee else knee + room * (1.0 - exp(-(dist - knee) / room))
+
+
+## Cinématique inverse à deux os : la cheville rejoint `goal`, le genou plie dans son plan d'origine, le pied garde
+## l'orientation du clip.
+func _solve(sk: Skeleton3D, xf: Transform3D, ids: PackedInt32Array, hip: Vector3, knee: Vector3, ankle: Vector3, goal: Vector3) -> void:
+	var a := hip.distance_to(knee)
+	var b := knee.distance_to(ankle)
+	var to := goal - hip
+	var dist := maxf(soft_reach(to.length(), a + b), absf(a - b) + 0.01)
+	if to.length() < 0.01:
+		return
+	var axis := to.normalized()
+	# Sens du genou : celui du clip, tourné avec la jambe ; une jambe presque droite plie vers l'avant du pied
+	var clip_axis := (ankle - hip).normalized()
+	var bend := knee - hip
+	bend -= clip_axis * bend.dot(clip_axis)
+	var toe_dir := xf.basis * (sk.get_bone_global_pose(ids[3]).origin - sk.get_bone_global_pose(ids[2]).origin)
+	toe_dir -= clip_axis * toe_dir.dot(clip_axis)
+	bend = Quaternion(clip_axis, axis) * (bend + toe_dir.normalized() * 0.03)
+	bend -= axis * bend.dot(axis)
+	bend = bend.normalized()
+	var c := (a * a + dist * dist - b * b) / (2.0 * a * dist)
+	var new_knee := hip + axis * a * c + bend * a * sqrt(maxf(1.0 - c * c, 0.0))
+	var new_ankle := hip + axis * dist
+	var inv := xf.basis.orthonormalized().inverse()
+	var foot_rot := sk.get_bone_global_pose(ids[2]).basis.get_rotation_quaternion()
+	_aim(sk, ids[0], inv * (knee - hip), inv * (new_knee - hip))
+	var knee_now := xf * sk.get_bone_global_pose(ids[1]).origin
+	var ankle_now := xf * sk.get_bone_global_pose(ids[2]).origin
+	_aim(sk, ids[1], inv * (ankle_now - knee_now), inv * (new_ankle - knee_now))
+	var shin := sk.get_bone_global_pose(ids[1]).basis.get_rotation_quaternion()
+	sk.set_bone_pose_rotation(ids[2], (shin.inverse() * foot_rot).normalized())
+
+
+## Tourne l'os `bone` pour amener la direction `from` sur `to` (repère du squelette).
+static func _aim(sk: Skeleton3D, bone: int, from: Vector3, to: Vector3) -> void:
+	if from.length() < 0.0001 or to.length() < 0.0001:
+		return
+	var parent := sk.get_bone_parent(bone)
+	var pg := sk.get_bone_global_pose(parent).basis.get_rotation_quaternion() if parent >= 0 else Quaternion.IDENTITY
+	var turn := Quaternion(from.normalized(), to.normalized())
+	var g := turn * sk.get_bone_global_pose(bone).basis.get_rotation_quaternion()
+	sk.set_bone_pose_rotation(bone, (pg.inverse() * g).normalized())

@@ -850,6 +850,15 @@
 				"severe_envol_1.wav"
 			]
 		},
+		"pas_fantassin_pierre": {"_doc": "Pas des héros (hero_footsteps.gd, 2026-12-30) : pas_<héros>_<pierre|metal>, pas_<héros>_reception (saut). Priorité 4 : toujours sous les attaques. Montage : tools/audio/build_hero_footsteps_sfx.py.", "pitch_var": 0.06, "volume_db": -9.0, "bus": "Effets", "priority": 4, "files": ["pas_fantassin_pierre_1.wav", "pas_fantassin_pierre_2.wav", "pas_fantassin_pierre_3.wav", "pas_fantassin_pierre_4.wav", "pas_fantassin_pierre_5.wav"]},
+		"pas_fantassin_metal": {"pitch_var": 0.06, "volume_db": -9.0, "bus": "Effets", "priority": 4, "files": ["pas_fantassin_metal_1.wav", "pas_fantassin_metal_2.wav", "pas_fantassin_metal_3.wav", "pas_fantassin_metal_4.wav"]},
+		"pas_fantassin_reception": {"pitch_var": 0.06, "volume_db": -7.5, "bus": "Effets", "priority": 4, "files": ["pas_fantassin_reception_1.wav", "pas_fantassin_reception_2.wav", "pas_fantassin_reception_3.wav"]},
+		"pas_breche_pierre": {"pitch_var": 0.06, "volume_db": -7.5, "bus": "Effets", "priority": 4, "files": ["pas_breche_pierre_1.wav", "pas_breche_pierre_2.wav", "pas_breche_pierre_3.wav", "pas_breche_pierre_4.wav", "pas_breche_pierre_5.wav"]},
+		"pas_breche_metal": {"pitch_var": 0.06, "volume_db": -7.5, "bus": "Effets", "priority": 4, "files": ["pas_breche_metal_1.wav", "pas_breche_metal_2.wav", "pas_breche_metal_3.wav", "pas_breche_metal_4.wav"]},
+		"pas_breche_reception": {"pitch_var": 0.06, "volume_db": -6.0, "bus": "Effets", "priority": 4, "files": ["pas_breche_reception_1.wav", "pas_breche_reception_2.wav", "pas_breche_reception_3.wav"]},
+		"pas_demain_9_pierre": {"pitch_var": 0.06, "volume_db": -11.0, "bus": "Effets", "priority": 4, "files": ["pas_demain_9_pierre_1.wav", "pas_demain_9_pierre_2.wav", "pas_demain_9_pierre_3.wav", "pas_demain_9_pierre_4.wav", "pas_demain_9_pierre_5.wav"]},
+		"pas_demain_9_metal": {"pitch_var": 0.06, "volume_db": -11.0, "bus": "Effets", "priority": 4, "files": ["pas_demain_9_metal_1.wav", "pas_demain_9_metal_2.wav", "pas_demain_9_metal_3.wav", "pas_demain_9_metal_4.wav"]},
+		"pas_demain_9_reception": {"pitch_var": 0.06, "volume_db": -9.5, "bus": "Effets", "priority": 4, "files": ["pas_demain_9_reception_1.wav", "pas_demain_9_reception_2.wav", "pas_demain_9_reception_3.wav"]},
 		"severe_pose": {
 			"pitch_var": 0.09,
 			"volume_db": -12.0,
