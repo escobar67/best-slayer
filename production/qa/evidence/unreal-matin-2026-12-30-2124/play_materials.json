@@ -1,0 +1,9 @@
+{
+  "materials": [
+    "/Game/BestSlayer/Materials/Play/M_DangerZone.M_DangerZone",
+    "/Game/BestSlayer/Materials/Play/M_CombatFx.M_CombatFx",
+    "/Game/BestSlayer/Materials/Play/M_TelegraphOverlay.M_TelegraphOverlay",
+    "/Game/BestSlayer/Materials/Play/M_Orb.M_Orb"
+  ],
+  "errors": []
+}

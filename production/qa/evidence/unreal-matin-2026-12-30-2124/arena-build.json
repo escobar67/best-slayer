@@ -1,0 +1,585 @@
+{
+  "engine": "5.9.0-61469031+++UE5+Release-5.9",
+  "textures": [
+    "/Game/BestSlayer/Textures/pbr/sol_dalles_chateau/albedo.albedo",
+    "/Game/BestSlayer/Textures/pbr/sol_dalles_chateau/normal.normal",
+    "/Game/BestSlayer/Textures/pbr/sol_dalles_chateau/rough.rough",
+    "/Game/BestSlayer/Textures/pbr/sol_dalles_chateau/ao.ao",
+    "/Game/BestSlayer/Textures/pbr/sol_dalles_chateau/height.height",
+    "/Game/BestSlayer/Textures/pbr/bruits/macro.macro",
+    "/Game/BestSlayer/Textures/pbr/bruits/fx_noise.fx_noise",
+    "/Game/BestSlayer/Textures/pbr/mur_grand_appareil/albedo.albedo",
+    "/Game/BestSlayer/Textures/pbr/mur_grand_appareil/normal.normal",
+    "/Game/BestSlayer/Textures/pbr/mur_grand_appareil/rough.rough",
+    "/Game/BestSlayer/Textures/pbr/mur_grand_appareil/ao.ao",
+    "/Game/BestSlayer/Textures/pbr/mur_grand_appareil/height.height",
+    "/Game/BestSlayer/Textures/pbr/mur_chateau/albedo.albedo",
+    "/Game/BestSlayer/Textures/pbr/mur_chateau/normal.normal",
+    "/Game/BestSlayer/Textures/pbr/mur_chateau/rough.rough",
+    "/Game/BestSlayer/Textures/pbr/mur_chateau/ao.ao",
+    "/Game/BestSlayer/Textures/pbr/mur_chateau/height.height",
+    "/Game/BestSlayer/Textures/pbr/metal_plaques_rouille/albedo.albedo",
+    "/Game/BestSlayer/Textures/pbr/metal_plaques_rouille/normal.normal",
+    "/Game/BestSlayer/Textures/pbr/metal_plaques_rouille/rough.rough",
+    "/Game/BestSlayer/Textures/pbr/metal_plaques_rouille/metal.metal",
+    "/Game/BestSlayer/Textures/pbr/porte_fer_forge/albedo.albedo",
+    "/Game/BestSlayer/Textures/pbr/porte_fer_forge/normal.normal",
+    "/Game/BestSlayer/Textures/pbr/porte_fer_forge/rough.rough",
+    "/Game/BestSlayer/Textures/pbr/porte_fer_forge/metal.metal",
+    "/Game/BestSlayer/Textures/pbr/porte_fer_forge/albedo.albedo",
+    "/Game/BestSlayer/Textures/pbr/porte_fer_forge/normal.normal",
+    "/Game/BestSlayer/Textures/pbr/porte_fer_forge/rough.rough",
+    "/Game/BestSlayer/Textures/pbr/porte_fer_forge/metal.metal",
+    "/Game/BestSlayer/Textures/pbr/metal_plaques_rouille/albedo.albedo",
+    "/Game/BestSlayer/Textures/pbr/metal_plaques_rouille/normal.normal",
+    "/Game/BestSlayer/Textures/pbr/metal_plaques_rouille/rough.rough",
+    "/Game/BestSlayer/Textures/pbr/metal_plaques_rouille/metal.metal",
+    "/Game/BestSlayer/Textures/pbr/porte_fer_forge/albedo.albedo",
+    "/Game/BestSlayer/Textures/pbr/porte_fer_forge/normal.normal",
+    "/Game/BestSlayer/Textures/pbr/porte_fer_forge/rough.rough",
+    "/Game/BestSlayer/Textures/pbr/porte_fer_forge/metal.metal",
+    "/Game/BestSlayer/Textures/pbr/porte_fer_rouille/albedo.albedo",
+    "/Game/BestSlayer/Textures/pbr/porte_fer_rouille/normal.normal",
+    "/Game/BestSlayer/Textures/pbr/porte_fer_rouille/rough.rough",
+    "/Game/BestSlayer/Textures/pbr/porte_fer_rouille/ao.ao"
+  ],
+  "materials": [
+    "/Game/BestSlayer/Arena/Materials/M_ArenaPBR.M_ArenaPBR",
+    "/Game/BestSlayer/Arena/Materials/M_ArenaEmissive.M_ArenaEmissive",
+    "/Game/BestSlayer/Arena/Materials/M_ArenaFloor.M_ArenaFloor",
+    "/Game/BestSlayer/Arena/Materials/M_ArenaMolten.M_ArenaMolten",
+    "/Game/BestSlayer/Arena/Fonderie/MI_Fonderie_Sol.MI_Fonderie_Sol",
+    "/Game/BestSlayer/Arena/Fonderie/MI_Fonderie_Pierre.MI_Fonderie_Pierre",
+    "/Game/BestSlayer/Arena/Fonderie/MI_Fonderie_PierreSombre.MI_Fonderie_PierreSombre",
+    "/Game/BestSlayer/Arena/Fonderie/MI_Fonderie_Rouille.MI_Fonderie_Rouille",
+    "/Game/BestSlayer/Arena/Fonderie/MI_Fonderie_Acier.MI_Fonderie_Acier",
+    "/Game/BestSlayer/Arena/Fonderie/MI_Fonderie_Braise.MI_Fonderie_Braise",
+    "/Game/BestSlayer/Arena/Fonderie/MI_Fonderie_Gueule.MI_Fonderie_Gueule",
+    "/Game/BestSlayer/Arena/Fonderie/MI_Fonderie_Coulee.MI_Fonderie_Coulee",
+    "/Game/BestSlayer/Arena/Materials/M_ArenaTriplanar.M_ArenaTriplanar",
+    "/Game/BestSlayer/Arena/Fonderie/MI_Porte_Tole.MI_Porte_Tole",
+    "/Game/BestSlayer/Arena/Fonderie/MI_Porte_Cadre.MI_Porte_Cadre",
+    "/Game/BestSlayer/Arena/Fonderie/MI_Porte_Ferrures.MI_Porte_Ferrures"
+  ],
+  "errors": [],
+  "door": {
+    "imported": [
+      "porte_cadre (MaterialInstanceConstant)",
+      "porte_fer (MaterialInstanceConstant)",
+      "porte_ferrures (MaterialInstanceConstant)",
+      "BattantD (SkeletalMesh)",
+      "BattantD_PhysicsAsset (PhysicsAsset)",
+      "BattantD_Skeleton (Skeleton)",
+      "BattantG (SkeletalMesh)",
+      "BattantG_PhysicsAsset (PhysicsAsset)",
+      "BattantG_Skeleton (Skeleton)",
+      "env_porte_forgeBattantD (AnimSequence)",
+      "env_porte_forgeBattantG (AnimSequence)",
+      "BarreD (StaticMesh)",
+      "BarreG (StaticMesh)",
+      "Cadre (StaticMesh)"
+    ],
+    "Cadre": {
+      "asset": "/Game/BestSlayer/Arena/Fonderie/Porte/SM_Porte_Cadre",
+      "slots": [
+        "porte_ferrures",
+        "porte_cadre"
+      ],
+      "min_cm": [
+        -375.0,
+        -35.0,
+        0.0
+      ],
+      "max_cm": [
+        375.0,
+        75.0,
+        1238.0
+      ]
+    },
+    "BattantG": {
+      "asset": "/Game/BestSlayer/Arena/Fonderie/Porte/SK_Porte_BattantG",
+      "slots": [
+        "porte_fer",
+        "porte_ferrures"
+      ],
+      "min_cm": [
+        -322.0,
+        -21.0,
+        2.0
+      ],
+      "max_cm": [
+        -1.8,
+        62.6,
+        1082.1
+      ]
+    },
+    "BattantD": {
+      "asset": "/Game/BestSlayer/Arena/Fonderie/Porte/SK_Porte_BattantD",
+      "slots": [
+        "porte_fer",
+        "porte_ferrures"
+      ],
+      "min_cm": [
+        1.8,
+        -21.0,
+        2.0
+      ],
+      "max_cm": [
+        322.0,
+        62.6,
+        1082.1
+      ]
+    },
+    "BarreG": {
+      "asset": "/Game/BestSlayer/Arena/Fonderie/Porte/SM_Porte_BarreG",
+      "slots": [
+        "porte_ferrures"
+      ],
+      "min_cm": [
+        -240.0,
+        27.0,
+        315.0
+      ],
+      "max_cm": [
+        7.0,
+        56.0,
+        345.0
+      ]
+    },
+    "BarreD": {
+      "asset": "/Game/BestSlayer/Arena/Fonderie/Porte/SM_Porte_BarreD",
+      "slots": [
+        "porte_ferrures"
+      ],
+      "min_cm": [
+        -7.0,
+        27.0,
+        315.0
+      ],
+      "max_cm": [
+        240.0,
+        56.0,
+        345.0
+      ]
+    }
+  },
+  "kit": {
+    "textures": [
+      "/Game/BestSlayer/Arena/Fonderie/Kit/T_FonderieKit_Bruit",
+      "/Game/BestSlayer/Textures/pbr/pierre_grain/albedo",
+      "/Game/BestSlayer/Textures/pbr/pierre_grain/normal",
+      "/Game/BestSlayer/Textures/pbr/pierre_grain/rough",
+      "/Game/BestSlayer/Textures/pbr/metal_plaques_rouille/albedo",
+      "/Game/BestSlayer/Textures/pbr/metal_plaques_rouille/normal",
+      "/Game/BestSlayer/Textures/pbr/metal_plaques_rouille/rough",
+      "/Game/BestSlayer/Textures/pbr/porte_fer_forge/albedo",
+      "/Game/BestSlayer/Textures/pbr/porte_fer_forge/normal",
+      "/Game/BestSlayer/Textures/pbr/porte_fer_forge/rough",
+      "/Game/BestSlayer/Textures/pbr/cuivre_patine/albedo",
+      "/Game/BestSlayer/Textures/pbr/cuivre_patine/normal",
+      "/Game/BestSlayer/Textures/pbr/cuivre_patine/rough",
+      "/Game/BestSlayer/Textures/pbr/debris_briques/albedo",
+      "/Game/BestSlayer/Textures/pbr/debris_briques/normal",
+      "/Game/BestSlayer/Textures/pbr/debris_briques/rough",
+      "/Game/BestSlayer/Textures/pbr/ardoise_toit/albedo",
+      "/Game/BestSlayer/Textures/pbr/ardoise_toit/normal",
+      "/Game/BestSlayer/Textures/pbr/ardoise_toit/rough"
+    ],
+    "materials": [
+      "/Game/BestSlayer/Arena/Fonderie/Kit/M_FonderieKit.M_FonderieKit",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_Pierre.MI_FonderieKit_Pierre",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_PierreTaille.MI_FonderieKit_PierreTaille",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_PierreSombre.MI_FonderieKit_PierreSombre",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_PierreBreche.MI_FonderieKit_PierreBreche",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_PierreAppareil.MI_FonderieKit_PierreAppareil",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_PierreLointaine.MI_FonderieKit_PierreLointaine",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_TailleLointaine.MI_FonderieKit_TailleLointaine",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_PierreSale.MI_FonderieKit_PierreSale",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_Toile.MI_FonderieKit_Toile",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_Rouille.MI_FonderieKit_Rouille",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_Acier.MI_FonderieKit_Acier",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_Fonte.MI_FonderieKit_Fonte",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_Tole.MI_FonderieKit_Tole",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_Cuivre.MI_FonderieKit_Cuivre",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_Verdi.MI_FonderieKit_Verdi",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_Charbon.MI_FonderieKit_Charbon",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_Brique.MI_FonderieKit_Brique",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_Ardoise.MI_FonderieKit_Ardoise",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_Cadran.MI_FonderieKit_Cadran",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_TubeMort.MI_FonderieKit_TubeMort",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_Bronze.MI_FonderieKit_Bronze",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_Vide.MI_FonderieKit_Vide",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/M_FonderieKit_Dalle.M_FonderieKit_Dalle",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_Dalle.MI_FonderieKit_Dalle",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/M_FonderieKit_Joint.M_FonderieKit_Joint",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_Joint.MI_FonderieKit_Joint",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/M_FonderieKit_DalleCour.M_FonderieKit_DalleCour",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_DalleCour.MI_FonderieKit_DalleCour",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/M_FonderieKit_JointCour.M_FonderieKit_JointCour",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_JointCour.MI_FonderieKit_JointCour",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/M_FonderieKit_DalleLevee.M_FonderieKit_DalleLevee",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_DalleLevee.MI_FonderieKit_DalleLevee",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/M_FonderieKit_DalleLeveeCour.M_FonderieKit_DalleLeveeCour",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_DalleLeveeCour.MI_FonderieKit_DalleLeveeCour",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/M_FonderieKit_Tube.M_FonderieKit_Tube",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_Tube.MI_FonderieKit_Tube",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/M_FonderieKit_Fenetre.M_FonderieKit_Fenetre",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_Fenetre.MI_FonderieKit_Fenetre",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/M_FonderieKit_Vitre.M_FonderieKit_Vitre",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_Vitre.MI_FonderieKit_Vitre",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/M_FonderieKit_VitreMi.M_FonderieKit_VitreMi",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_VitreMi.MI_FonderieKit_VitreMi",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/M_FonderieKit_VitreSale.M_FonderieKit_VitreSale",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_VitreSale.MI_FonderieKit_VitreSale",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/M_FonderieKit_TubeCalme.M_FonderieKit_TubeCalme",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_TubeCalme.MI_FonderieKit_TubeCalme",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/M_FonderieKit_Gueule.M_FonderieKit_Gueule",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_Gueule.MI_FonderieKit_Gueule",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/M_FonderieKit_Braise.M_FonderieKit_Braise",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_Braise.MI_FonderieKit_Braise",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/M_FonderieKit_Lueur.M_FonderieKit_Lueur",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_Lueur.MI_FonderieKit_Lueur",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/M_FonderieKit_Coulee.M_FonderieKit_Coulee",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_Coulee.MI_FonderieKit_Coulee",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/M_FonderieKit_Flamme.M_FonderieKit_Flamme",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_Flamme.MI_FonderieKit_Flamme",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/M_FonderieKit_Vapeur.M_FonderieKit_Vapeur",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_Vapeur.MI_FonderieKit_Vapeur",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/M_FonderieKit_Cendres.M_FonderieKit_Cendres",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_Cendres.MI_FonderieKit_Cendres",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/M_FonderieKit_Escarbilles.M_FonderieKit_Escarbilles",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_Escarbilles.MI_FonderieKit_Escarbilles",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/M_FonderieKit_Ciel.M_FonderieKit_Ciel",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_Ciel.MI_FonderieKit_Ciel",
+      "/Game/BestSlayer/Arena/Fonderie/Kit/MI_FonderieKit_Etalonnage.MI_FonderieKit_Etalonnage"
+    ],
+    "modules": {
+      "travee_a": [
+        802.4,
+        240.9,
+        818.0
+      ],
+      "travee_b": [
+        802.3,
+        241.0,
+        818.0
+      ],
+      "garde_corps": [
+        799.5,
+        72.9,
+        127.5
+      ],
+      "pilier": [
+        200.0,
+        237.4,
+        1579.0
+      ],
+      "tour_angle": [
+        773.0,
+        773.0,
+        1606.6
+      ],
+      "fond_a": [
+        814.0,
+        600.0,
+        1250.0
+      ],
+      "fond_b": [
+        814.0,
+        600.0,
+        1250.0
+      ],
+      "lampe_droite": [
+        210.0,
+        359.0,
+        171.0
+      ],
+      "lampe_eteinte": [
+        210.0,
+        359.0,
+        171.0
+      ],
+      "lampe_pendante": [
+        108.1,
+        359.0,
+        252.6
+      ],
+      "presse": [
+        544.5,
+        271.0,
+        1070.4
+      ],
+      "chaudiere": [
+        492.9,
+        376.4,
+        1055.5
+      ],
+      "cuves": [
+        525.6,
+        316.8,
+        877.7
+      ],
+      "machine_volant": [
+        549.7,
+        319.5,
+        776.3
+      ],
+      "haut_fourneau": [
+        672.8,
+        509.1,
+        1210.0
+      ],
+      "gueule": [
+        276.0,
+        30.0,
+        237.6
+      ],
+      "coulee": [
+        73.0,
+        100.0,
+        13.0
+      ],
+      "forge": [
+        178.0,
+        157.8,
+        187.1
+      ],
+      "flamme": [
+        110.0,
+        95.3,
+        170.0
+      ],
+      "vapeur": [
+        240.0,
+        80.0,
+        420.0
+      ],
+      "conduite": [
+        260.7,
+        369.7,
+        1167.2
+      ],
+      "socle": [
+        529.1,
+        529.1,
+        63.1
+      ],
+      "ilot_lingots": [
+        324.9,
+        225.4,
+        83.0
+      ],
+      "ilot_creuset": [
+        287.9,
+        244.8,
+        105.6
+      ],
+      "ilot_caisses": [
+        267.3,
+        266.5,
+        115.8
+      ],
+      "ilot_poutrelles": [
+        423.7,
+        186.8,
+        60.8
+      ],
+      "sol": [
+        6400.0,
+        6400.0,
+        18.7
+      ],
+      "sol_debordement": [
+        9600.0,
+        9600.0,
+        18.7
+      ],
+      "chateau_donjon": [
+        2432.9,
+        1751.0,
+        5085.0
+      ],
+      "chateau_ruine": [
+        3184.5,
+        703.7,
+        3194.9
+      ],
+      "chateau_tours": [
+        2711.8,
+        975.2,
+        5285.0
+      ],
+      "cheminee": [
+        720.0,
+        720.0,
+        4060.0
+      ],
+      "banniere": [
+        204.0,
+        57.0,
+        460.2
+      ],
+      "seuil": [
+        610.0,
+        32.0,
+        8.0
+      ],
+      "engrenages": [
+        578.0,
+        281.0,
+        856.0
+      ],
+      "effondrement": [
+        614.6,
+        370.3,
+        987.7
+      ],
+      "herse": [
+        630.1,
+        23.5,
+        775.5
+      ],
+      "vantail_g": [
+        307.5,
+        51.5,
+        975.0
+      ],
+      "vantail_d": [
+        307.5,
+        51.5,
+        975.0
+      ],
+      "portail": [
+        970.0,
+        183.0,
+        1550.0
+      ],
+      "verriere": [
+        669.5,
+        147.5,
+        1119.9
+      ],
+      "breche_g": [
+        372.7,
+        242.9,
+        904.4
+      ],
+      "breche_d": [
+        373.9,
+        242.7,
+        906.2
+      ],
+      "pilier_brise": [
+        292.1,
+        230.0,
+        771.7
+      ],
+      "fond_brise": [
+        850.0,
+        611.7,
+        657.6
+      ],
+      "grue": [
+        1493.0,
+        188.0,
+        663.9
+      ],
+      "poche": [
+        538.4,
+        713.3,
+        818.6
+      ],
+      "grande_roue": [
+        1100.4,
+        421.0,
+        1092.2
+      ],
+      "dalle_porte": [
+        320.2,
+        160.4,
+        10.8
+      ],
+      "eboulis": [
+        356.2,
+        91.6,
+        21.5
+      ],
+      "cendres": [
+        5191.7,
+        5145.8,
+        1195.3
+      ],
+      "escarbilles": [
+        57.6,
+        63.1,
+        0.1
+      ],
+      "ciel": [
+        199.9,
+        199.9,
+        134.3
+      ]
+    },
+    "warnings": [
+      "travee_a : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "travee_b : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "garde_corps : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "pilier : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "tour_angle : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "fond_a : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "fond_b : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "lampe_droite : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "lampe_eteinte : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "lampe_pendante : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "presse : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "chaudiere : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "cuves : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "machine_volant : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "haut_fourneau : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "gueule : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "coulee : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "forge : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "flamme : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "vapeur : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "conduite : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "socle : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "ilot_lingots : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "ilot_creuset : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "ilot_caisses : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "ilot_poutrelles : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "sol : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "sol_debordement : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "chateau_donjon : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "chateau_ruine : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "chateau_tours : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "cheminee : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "banniere : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "seuil : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "engrenages : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "effondrement : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "herse : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "vantail_g : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "vantail_d : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "portail : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "verriere : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "breche_g : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "breche_d : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "pilier_brise : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "fond_brise : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "grue : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "poche : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "grande_roue : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "dalle_porte : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "eboulis : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "cendres : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "escarbilles : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')",
+      "ciel : réglages de construction non posés ('NoneType' object has no attribute 'get_lod_build_settings')"
+    ]
+  },
+  "nav_bounds_cm": [
+    3400.0,
+    3400.0,
+    1000.0
+  ],
+  "map": "/Game/BestSlayer/Maps/L_Fonderie"
+}
