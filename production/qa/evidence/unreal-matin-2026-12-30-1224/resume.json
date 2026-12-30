@@ -2,9 +2,9 @@
     "commit":  "657336bf",
     "debut":  "2026-12-30-1224",
     "compilation":  "verte",
-    "tests":  "pas lances",
+    "tests":  "450 verts, 14 avec avertissement, 0 en echec",
     "materiaux":  "pas lances",
     "partie":  "pas lancee",
     "sonde":  "pas lancee",
-    "secondes":  6
+    "secondes":  62
 }
