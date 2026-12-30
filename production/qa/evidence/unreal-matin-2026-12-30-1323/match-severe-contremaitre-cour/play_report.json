@@ -1,0 +1,157 @@
+{
+	"issue": "temps écoulé",
+	"duree_s": 300.0025634765625,
+	"remises_en_vie_aide_capture": 2,
+	"aide_degats_recus_divises_par_4": true,
+	"coups_au_boss_pendant_sa_charge": 0,
+	"images_a_portee_pendant_sa_charge": 0,
+	"heros": "severe",
+	"arene": "cour",
+	"boss_rencontres": [],
+	"mode": "tranche",
+	"graine": 12,
+	"vague": 8,
+	"temps_de_partie_s": 268.66666666666669,
+	"eliminations": 120,
+	"degats_infliges": 14246,
+	"niveau": 11,
+	"or": 574,
+	"ko": 0,
+	"offres_de_cartes": 11,
+	"achats": 0,
+	"interactions": 4,
+	"evenements": 2,
+	"competences": 131,
+	"ultimes": 4,
+	"moments":
+	{
+		"preparation":
+		{
+			"images": 181,
+			"ms_moyenne": 17.510538101196289,
+			"ips_moyennes": 57.108467102050781,
+			"ms_99e_centile": 75.257492065429688,
+			"ms_pire": 611.51025390625,
+			"ennemis_en_vie_max": 0
+		},
+		"vague_1":
+		{
+			"images": 1062,
+			"ms_moyenne": 12.785371780395508,
+			"ips_moyennes": 78.214385986328125,
+			"ms_99e_centile": 15.592899322509766,
+			"ms_pire": 195.57769775390625,
+			"ennemis_en_vie_max": 6
+		},
+		"pause":
+		{
+			"images": 5653,
+			"ms_moyenne": 12.92839241027832,
+			"ips_moyennes": 77.349136352539062,
+			"ms_99e_centile": 15.604201316833496,
+			"ms_pire": 268.0546875,
+			"ennemis_en_vie_max": 4
+		},
+		"vague_2":
+		{
+			"images": 1182,
+			"ms_moyenne": 13.62873363494873,
+			"ips_moyennes": 73.3743896484375,
+			"ms_99e_centile": 18.394596099853516,
+			"ms_pire": 270.93109130859375,
+			"ennemis_en_vie_max": 6
+		},
+		"vague_3":
+		{
+			"images": 1863,
+			"ms_moyenne": 14.002936363220215,
+			"ips_moyennes": 71.413589477539062,
+			"ms_99e_centile": 16.980398178100586,
+			"ms_pire": 272.877685546875,
+			"ennemis_en_vie_max": 7
+		},
+		"vague_4":
+		{
+			"images": 1489,
+			"ms_moyenne": 13.396130561828613,
+			"ips_moyennes": 74.648422241210938,
+			"ms_99e_centile": 15.199802398681641,
+			"ms_pire": 262.02789306640625,
+			"ennemis_en_vie_max": 8
+		},
+		"vague_5":
+		{
+			"images": 1736,
+			"ms_moyenne": 12.94020938873291,
+			"ips_moyennes": 77.27850341796875,
+			"ms_99e_centile": 14.719001770019531,
+			"ms_pire": 267.71539306640625,
+			"ennemis_en_vie_max": 8
+		},
+		"vague_6":
+		{
+			"images": 1909,
+			"ms_moyenne": 13.239293098449707,
+			"ips_moyennes": 75.532730102539062,
+			"ms_99e_centile": 14.72499942779541,
+			"ms_pire": 276.74319458007812,
+			"ennemis_en_vie_max": 9
+		},
+		"vague_7":
+		{
+			"images": 1478,
+			"ms_moyenne": 13.460607528686523,
+			"ips_moyennes": 74.290855407714844,
+			"ms_99e_centile": 15.589702606201172,
+			"ms_pire": 259.4608154296875,
+			"ennemis_en_vie_max": 9
+		},
+		"vague_8":
+		{
+			"images": 6007,
+			"ms_moyenne": 13.052602767944336,
+			"ips_moyennes": 76.613075256347656,
+			"ms_99e_centile": 14.837100982666016,
+			"ms_pire": 265.62057495117188,
+			"ennemis_en_vie_max": 10
+		}
+	},
+	"ips_moyennes": 75.700942993164062,
+	"ms_99e_centile": 15.854198455810547,
+	"images_au_dessus_16_6_ms": 131,
+	"captures": [
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/preparation_03s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/offre_1.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/vague_1_10s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/offre_2.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/offre_3.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/vague_1_25s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/offre_4.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/vague_2_10s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/offre_5.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/vague_2_25s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/vague_3_10s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/vague_3_25s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/offre_6.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/evenement_1.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/offre_7.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/ultime_1.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/vague_4_10s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/offre_8.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/vague_4_25s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/vague_5_10s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/offre_9.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/vague_5_25s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/vague_6_10s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/vague_6_25s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/evenement_2.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/ultime_2.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/ultime_3.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/offre_10.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/vague_7_10s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/vague_7_25s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/vague_8_10s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/vague_8_25s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/offre_11.png"
+	]
+}
