@@ -351,6 +351,8 @@ class Pack:
                 for bone in (M + side + "Foot", M + side + "ToeBase"):
                     k = names.index(bone)
                     q = p[main == k]
+                    if not len(q):             # os sans peau à lui (orteils de Sévère) : le pied suffit
+                        continue
                     q = (SWAP @ ibm[k] @ q.T).T[:, :3] * 100
                     world = self.ref[bone][:3] + turn(np.repeat(self.ref[bone][None, 3:], len(q), 0), q)
                     self._soles[bone] = q[world[:, 2] < world[:, 2].min() + 2.5][::3]
@@ -359,7 +361,7 @@ class Pack:
     def sole_height(self, dst, side):
         """Hauteur du point le plus bas de la chaussure (cm), image par image."""
         low = []
-        for bone in (M + side + "Foot", M + side + "ToeBase"):
+        for bone in (b for b in (M + side + "Foot", M + side + "ToeBase") if b in self.soles()):
             q = self.soles()[bone]
             up = matrix(dst[bone][:, 3:])[:, 2, :]
             low.append(dst[bone][:, 2] + (up @ q.T).min(1))
@@ -588,7 +590,7 @@ class Pack:
         return data["cible"]["duree_s"], out
 
     def baked(self, name):
-        data = load(os.path.join(self.folder, "film" if name.startswith("suite") else "cuit", name + ".json"))
+        data = load(os.path.join(self.folder, "film" if name.startswith(("suite", "charge_vue")) else "cuit", name + ".json"))
         local = {b: np.array(k) for b, k in data["os_locaux"].items()}
         for bone, pose in self.ref.items():    # os de tissu, laissés au jeu : pose de repos, pour l'aperçu
             up = self.parent.get(bone)

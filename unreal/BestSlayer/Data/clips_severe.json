@@ -1,0 +1,109 @@
+{
+ "_doc": "Gestes de Sévère repris de Gideon (tools/heros/gestes_severe.py) : boucles et instants d'impact (s), les mêmes que ceux du modèle. Les clips restent sur le PC (licence).",
+ "clips": {
+  "banque__Spell_Simple_Idle_Loop": {
+   "meta": {},
+   "loop": true
+  },
+  "Float": {
+   "meta": {},
+   "loop": true
+  },
+  "kit__combo_1": {
+   "meta": {
+    "impact": 0.102
+   },
+   "loop": false
+  },
+  "kit__combo_2": {
+   "meta": {
+    "impact": 0.102
+   },
+   "loop": false
+  },
+  "kit__combo_3": {
+   "meta": {
+    "impact": 0.333
+   },
+   "loop": false
+  },
+  "banque__Incantation": {
+   "meta": {},
+   "loop": true
+  },
+  "kit__charge_release": {
+   "meta": {
+    "impact": 0.301
+   },
+   "loop": false
+  },
+  "kit__skill": {
+   "meta": {
+    "impact": 0.135
+   },
+   "loop": false
+  },
+  "kit__dash_attack": {
+   "meta": {
+    "impact": 0.164
+   },
+   "loop": false
+  },
+  "kit__ember_rise": {
+   "meta": {
+    "impact": 0.2
+   },
+   "loop": false
+  },
+  "kit__ult_windup": {
+   "meta": {},
+   "loop": false
+  },
+  "kit__ultimate": {
+   "meta": {},
+   "loop": false
+  },
+  "kit__plunge": {
+   "meta": {
+    "impact": 0.301
+   },
+   "loop": false
+  },
+  "kit__dash": {
+   "meta": {},
+   "loop": false
+  },
+  "kit__run_start": {
+   "meta": {},
+   "loop": false
+  },
+  "kit__run_stop": {
+   "meta": {},
+   "loop": false
+  },
+  "kit__jump_start": {
+   "meta": {},
+   "loop": false
+  },
+  "Hover": {
+   "meta": {},
+   "loop": true
+  },
+  "kit__land": {
+   "meta": {},
+   "loop": false
+  },
+  "kit__hit_front": {
+   "meta": {},
+   "loop": false
+  },
+  "kit__hit_heavy": {
+   "meta": {},
+   "loop": false
+  },
+  "banque__Death01": {
+   "meta": {},
+   "loop": false
+  }
+ }
+}

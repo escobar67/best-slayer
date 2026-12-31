@@ -204,6 +204,12 @@ GESTES = {
         PrimaryAttack_B_Slow_Recovery PrimaryAttack_C_Slow PrimaryAttack_C_Slow_Recovery PrimaryAttack_D_Slow PrimaryAttack_Air
         Ability_RMB Ability_R_Intro Ability_R Ability_Q_Throw Ability_Q_Catch Bound Knockback_Bwd Knockback_Fwd Hitreact_Fwd
         Hitreact_Bwd Hitreact_Left Hitreact_Right Death_Bwd LevelStart""".split(),
+    "gideon": """Idle Idle_Relaxed TravelMode_Hover_Idle TravelMode_Hover_Fwd TravelMode_Sprint Travel_Mode_Start Travel_Mode_Fwd_Pivot180 Travel_Mode_Jump_Start
+        Travel_Mode_Jump_Apex Travel_Mode_Jump_Fall_Loop Travel_Mode_Jump_Land Travel_Mode_Jump_Recover Travel_Mode_Land Jump_In_Place_Start Jump_In_Place_Apex Jump_In_Place_Recover
+        Primary_Attack_A_Medium Primary_Attack_B_Medium Primary_Attack_C_Medium Burden Burden_Start Burden_Loop Burden_Fast Cast RMB_Intro RMB_Cast CosmicRift
+        CosmicRift_Start CosmicRift_Execute Cosmic_Rift Cosmic_Rift_Intro Cosmic_Rift_Targeting Torn_Space Torn_Space_intro Torn_Space_v2 Torn_Space_Outro PortalBlast
+        PortalBlast_Start PortalBlast_Loop portal_blast_fast BlackHole_Loop Blackhole_Start Bound HitReact_Front HitReact_Back HitReact_Left HitReact_Right Knock_Fwd Stun_Start
+        Death_Back Death_Fwd LevelStart Emote_Master_Levitate_T3 Emote_Taunt_PraiseMe_T1 Recall UnderTow_Recall""".split(),
 }
 ESSAIS = "/Game/BestSlayer/AnimationsParagon/essais" + SUFFIX
 GARDE = "posture__idle_moulinet"      # geste du Fantassin dont on garde le poing droit fermé sur la fusée

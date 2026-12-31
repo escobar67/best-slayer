@@ -100,6 +100,7 @@
 				"height": 1.8
 			},
 			"clips_sidecar": "SourceArt/characters/chr_severe_tripo_jeu.clips.json",
+			"clip_pack": { "_doc": "Gestes repris de Gideon, pack sous licence (tools/heros/gestes_severe.py), jamais dans le dépôt : un clip du même nom passe devant celui du modèle, sinon le modèle garde le sien. bs.Anim.Pack 0 les coupe.", "path": "AnimationsParagon/severe", "sidecar": "Data/clips_severe.json" },
 			"hero_clips": {
 				"idle": "banque__Spell_Simple_Idle_Loop",
 				"run": "Float",
