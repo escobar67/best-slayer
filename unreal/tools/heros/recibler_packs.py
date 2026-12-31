@@ -298,21 +298,24 @@ def cuire():
             data = json.load(handle)
         name, info, tracks = entry[:-5], data["info"], data["os_locaux"]
         path = CUITS + "/" + name
-        # La cadence de compression ne se règle pas en Python : on part d'un geste d'essai qui a déjà la bonne. À 30 images/s, la frappe
-        # perdrait une image sur deux, et un nombre impair d'images fait planter la compression.
+        # Toujours un clip vierge : un double d'un clip importé garde sa fiche FBX (module UnrealEd), et le jeu plante en la chargeant
+        # hors de l'éditeur. La cadence de compression ne se règle pas en Python sur le clip : il naît avec celle des réglages.
+        # À 30 images/s, la frappe perdrait une image sur deux, et un nombre impair d'images fait planter la compression.
         rate = unreal.FrameRate(info["images_par_s"], 1)
-        sequence = unreal.load_asset(path) if LIB.does_asset_exist(path) else None
-        if sequence and sequence.get_editor_property("platform_target_frame_rate").get_editor_property("default").get_editor_property("numerator") != rate.get_editor_property("numerator"):
-            sequence = None
+        unreal.get_default_object(unreal.AnimationSettings).set_editor_property("default_frame_rate", rate)
+        if LIB.does_asset_exist(path):
             LIB.delete_asset(path)
-        if not sequence:
-            sequence = LIB.duplicate_asset("{}/greystone/{}".format(ESSAIS, "Attack_A_Med" if info["images_par_s"] == 60 else "Idle"), path)
+        factory = unreal.AnimSequenceFactory()
+        factory.set_editor_property("target_skeleton", hero.get_editor_property("skeleton"))
+        factory.set_editor_property("preview_skeletal_mesh", hero)
+        sequence = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, CUITS, unreal.AnimSequence, factory)
         control = sequence.get_editor_property("controller")
         count = len(next(iter(tracks.values())))
         control.open_bracket("Best Slayer : geste du jeu", False)
         control.set_frame_rate(rate, False)
         control.set_number_of_frames(unreal.FrameNumber(count - 1), False)
         for bone, keys in tracks.items():
+            control.add_bone_curve(bone, False)
             if not control.set_bone_track_keys(bone, [unreal.Vector(*k[:3]) for k in keys], [unreal.Quat(*k[3:]) for k in keys], [unreal.Vector(1, 1, 1)] * len(keys), False):
                 unreal.log_error("BS piste refusée : {} {}".format(name, bone))
         control.close_bracket(False)
