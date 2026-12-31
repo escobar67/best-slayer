@@ -296,7 +296,7 @@ class Pack:
         fault("saut_entre_deux_images", jumps)
         root = src["root"][:, :3]
         hips = at("Hips")
-        return {"duree_s": length, "images": n, "impact_s": round(float((np.argmax(speed) + 0.5) * dt), 3), "pointe_max_m_s": round(float(speed.max()) / 100, 1),
+        return {"duree_s": length, "images": n, "impact_s": round(float((np.argmax(speed) + 0.5) * dt), 3), "rythme": rhythm(unit(tip - guard), speed, dt), "pointe_max_m_s": round(float(speed.max()) / 100, 1),
                 "lame_ecart_deg": round(float(off.max()), 2), "poignet_deg": [round(float(bend.max()), 0), round(float(packs.max()), 0)],
                 "racine_m": [round(float(v) / 100, 2) for v in (root[-1] - root[0])], "bassin_m": [round(float(v) / 100, 2) for v in (hips[-1] - hips[0])],
                 "defauts": faults}
@@ -326,6 +326,25 @@ class Pack:
                 yield {"sword": mesh["name"] == "Epee", "p": np.c_[p, np.ones(len(p))], "joints": self.accessor(at["JOINTS_0"]).astype(int), "weights": self.accessor(at["WEIGHTS_0"]).astype(float),
                        "uv": self.accessor(at["TEXCOORD_0"]).astype(float), "faces": self.accessor(part["indices"]).reshape(-1, 3).astype(int),
                        "image": np.asarray(image).astype(float) / 255, "names": names, "ibm": ibm}
+
+
+def rhythm(way, speed, dt):
+    """Rythme du coup : début de l'accélération (dernier passage sous 20 % de la vitesse maximale de la pointe avant le
+    maximum), instant du maximum, retour sous 20 %, et angle balayé par la lame (degrés) entre ces instants."""
+    if len(speed) < 2 or speed.max() < 1:
+        return None
+    peak = int(np.argmax(speed))
+    slow = speed < 0.2 * speed.max()
+    before, after = np.flatnonzero(slow[:peak]), np.flatnonzero(slow[peak:])
+    start = int(before[-1]) + 1 if len(before) else 0
+    end = peak + int(after[0]) if len(after) else len(speed)
+    swept = np.degrees(np.arccos(np.clip((way[1:] * way[:-1]).sum(1), -1, 1)))
+    steps = lambda seconds: round(float(seconds) * 60, 1)
+    return {"acceleration_s": round(start * dt, 3), "vitesse_max_s": round((peak + 0.5) * dt, 3), "fin_frappe_s": round(end * dt, 3),
+            "angle_avant_acceleration_deg": round(float(swept[:start].sum()), 0), "angle_acceleration_a_impact_deg": round(float(swept[start:peak + 1].sum()), 0),
+            "angle_apres_impact_deg": round(float(swept[peak + 1:end].sum()), 0),
+            "pas_60": {"elan_avant_acceleration": steps(start * dt), "acceleration_a_impact": steps((peak + 0.5 - start) * dt),
+                       "impact_a_fin_frappe": steps((end - peak - 0.5) * dt), "retour": steps((len(speed) - end) * dt)}}
 
 
 def depth(a, b, capsules, skip):
@@ -438,7 +457,7 @@ def preview(pack, path, names, poses=8, size=(230, 260)):
     sheet.save(path, quality=84)
 
 
-def side_by_side(pack, path, numbers, name, poses=6, size=(300, 300)):
+def side_by_side(pack, path, numbers, name, poses=6, size=(340, 300)):
     """Une ligne par prise : trois quarts, aux mêmes instants, puis gros plan de la main à l'impact."""
     from PIL import Image, ImageDraw, ImageFont
     parts, font, out = list(pack.meshes()), ImageFont.truetype("arial.ttf", 18), {}
@@ -448,14 +467,17 @@ def side_by_side(pack, path, numbers, name, poses=6, size=(300, 300)):
     for r, (grip, row, sword, data, dst) in enumerate(pack.compare(name)):
         out[grip] = row
         n, dt = data["cible"]["images"], data["cible"]["duree_s"] / max(data["cible"]["images"] - 1, 1)
-        hit = min(int(round(pack.measure(name)["impact_s"] / dt)), n - 1)
-        frames = sorted(set(np.linspace(0, n - 1, poses - 1).round().astype(int)) | {hit})[:poses]
+        if r == 0:      # mêmes instants pour les quatre lignes : ceux de la lame exacte
+            found = pack.measure(name)
+        hit, beat = min(int(round(found["impact_s"] / dt)), n - 1), found["rythme"]
+        marks = [0, beat["acceleration_s"], (beat["acceleration_s"] + found["impact_s"]) / 2, None, beat["fin_frappe_s"], (n - 1) * dt] if beat else [0]
+        frames = [hit if m is None else min(int(round(m / dt)), n - 1) for m in marks][:poses]
         top = r * (size[1] + 28)
         pen.text((8, top + 4), "{}   flexion {:.0f}° (pack {:.0f}°)   écart de lame {:.0f}°".format(titles[grip], row["poignet_flexion_deg_max_moy"][0], row["flexion_pack_deg_max_moy"][0], row["lame_ecart_deg_max_moy"][0]), fill=(235, 235, 235), font=font)
         shots = [(f, None) for f in frames] + [(0, "main"), (hit, "main")]
         for c, (f, close) in enumerate(shots):
             hips = dst[M + "Hips"][f, :3] * np.array([1, 1, 0])
-            eye, look, fov = hips + np.array([-190, 260, 150.0]), hips + np.array([0, 0, 88.0]), 48
+            eye, look, fov = hips + np.array([-215, 300, 150.0]), hips + np.array([0, 0, 85.0]), 42
             if close:
                 look = dst[HAND][f, :3]
                 eye, fov = look + np.array([-70, 60, 35.0]), 38
@@ -464,8 +486,7 @@ def side_by_side(pack, path, numbers, name, poses=6, size=(300, 300)):
             pen.text((c * size[0] + 6, top + 32), "{:.2f}{}".format(f * dt, " main" if close else ""), fill=(255, 210, 90) if f == hit else (190, 190, 190), font=font)
     sheet.save(path, quality=86)
     with open(numbers, "w", encoding="utf-8", newline="\n") as handle:
-        json.dump({"geste": name, "prises": out}, handle, ensure_ascii=False, indent=1)
-    print(json.dumps(out, ensure_ascii=False, indent=1))
+        json.dump({"geste": name, "lame_exacte_prise_a": found, "prises": out}, handle, ensure_ascii=False, indent=1)
 
 
 def main():

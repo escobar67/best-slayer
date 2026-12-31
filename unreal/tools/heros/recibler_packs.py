@@ -81,11 +81,16 @@ RIGS = "/Game/BestSlayer/AnimationsParagon/rigs"
 SOURCE, TARGET = unreal.RetargetSourceOrTarget.SOURCE, unreal.RetargetSourceOrTarget.TARGET
 
 
+OURS = ("IK_fantassin", "IK_greystone", "IK_kwang", "RTG_greystone", "RTG_kwang")
+
+
 def fresh(name, factory, kind):
     """Asset de réglage, créé ou vidé : en ligne de commande, Unreal refuse d'effacer puis de recréer au même nom."""
     path = "{}/{}".format(RIGS, name)
     if not LIB.does_asset_exist(path):
         return unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, RIGS, kind, factory())
+    if name not in OURS:
+        raise RuntimeError("{} n'est pas un réglage de ce script : pas de remise à zéro".format(path))
     asset = unreal.load_asset(path)
     if isinstance(asset, unreal.IKRigDefinition):
         control = unreal.IKRigController.get_controller(asset)
@@ -163,6 +168,9 @@ def rigs():
         control.remove_all_ops()
         control.add_default_ops()
         control.add_retarget_op("/Script/IKRig.IKRetargetIKChainsOp")      # pieds posés où le pack les pose
+        for i in range(control.get_num_retarget_ops()):    # le bassin du Fantassin est sa racine : cette opération le collerait au sol
+            if str(control.get_op_name(i)) == "Root Motion":
+                control.set_retarget_op_enabled(i, False)
         control.assign_ik_rig_to_all_ops(SOURCE, rig)
         control.assign_ik_rig_to_all_ops(TARGET, hero_rig)
         control.auto_map_chains(unreal.AutoMapChainType.EXACT, True)

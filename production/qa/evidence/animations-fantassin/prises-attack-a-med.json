@@ -1,0 +1,177 @@
+{
+ "geste": "greystone__Attack_A_Med",
+ "lame_exacte_prise_a": {
+  "duree_s": 0.8,
+  "images": 49,
+  "impact_s": 0.275,
+  "rythme": {
+   "acceleration_s": 0.167,
+   "vitesse_max_s": 0.275,
+   "fin_frappe_s": 0.35,
+   "angle_avant_acceleration_deg": 160.0,
+   "angle_acceleration_a_impact_deg": 268.0,
+   "angle_apres_impact_deg": 110.0,
+   "pas_60": {
+    "elan_avant_acceleration": 10.0,
+    "acceleration_a_impact": 6.5,
+    "impact_a_fin_frappe": 4.5,
+    "retour": 27.0
+   }
+  },
+  "pointe_max_m_s": 105.1,
+  "lame_ecart_deg": 0.0,
+  "poignet_deg": [
+   77.0,
+   79.0
+  ],
+  "racine_m": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "bassin_m": [
+   -0.01,
+   0.16,
+   -0.23
+  ],
+  "defauts": {
+   "poignet_droit_casse": {
+    "images": 2,
+    "part": 0.04,
+    "pire": 77.4
+   },
+   "pied_sous_le_sol": {
+    "images": 30,
+    "part": 0.61,
+    "pire": 2.7
+   },
+   "pied_glisse_a_l_appui": {
+    "images": 1,
+    "part": 0.02,
+    "pire": 27.3
+   }
+  }
+ },
+ "prises": {
+  "a": {
+   "poignet_flexion_deg_max_moy": [
+    77.4,
+    25.6
+   ],
+   "flexion_pack_deg_max_moy": [
+    79.2,
+    38.2
+   ],
+   "flexion_en_plus_deg_max_moy": [
+    37.7,
+    -12.6
+   ],
+   "poignet_torsion_deg_max_moy": [
+    75.7,
+    17.8
+   ],
+   "lame_ecart_deg_max_moy": [
+    0.0,
+    0.0
+   ],
+   "epee_tournee_deg": 0.0,
+   "jeu_doigts_fusee_cm": {
+    "Thumb": 1.0,
+    "Index": 0.4,
+    "Middle": 0.7,
+    "Ring": 0.3,
+    "Pinky": 0.3
+   }
+  },
+  "b": {
+   "poignet_flexion_deg_max_moy": [
+    76.3,
+    35.7
+   ],
+   "flexion_pack_deg_max_moy": [
+    79.2,
+    38.2
+   ],
+   "flexion_en_plus_deg_max_moy": [
+    0.3,
+    -2.5
+   ],
+   "poignet_torsion_deg_max_moy": [
+    76.8,
+    18.1
+   ],
+   "lame_ecart_deg_max_moy": [
+    38.2,
+    38.2
+   ],
+   "epee_tournee_deg": 0.0,
+   "jeu_doigts_fusee_cm": {
+    "Thumb": 1.0,
+    "Index": 0.4,
+    "Middle": 0.7,
+    "Ring": 0.3,
+    "Pinky": 0.3
+   }
+  },
+  "c": {
+   "poignet_flexion_deg_max_moy": [
+    76.3,
+    35.7
+   ],
+   "flexion_pack_deg_max_moy": [
+    79.2,
+    38.2
+   ],
+   "flexion_en_plus_deg_max_moy": [
+    0.3,
+    -2.5
+   ],
+   "poignet_torsion_deg_max_moy": [
+    76.8,
+    18.1
+   ],
+   "lame_ecart_deg_max_moy": [
+    0.0,
+    0.0
+   ],
+   "epee_tournee_deg": 38.2,
+   "jeu_doigts_fusee_cm": {
+    "Thumb": -0.3,
+    "Index": 3.7,
+    "Middle": 2.5,
+    "Ring": 0.8,
+    "Pinky": -0.3
+   }
+  },
+  "d": {
+   "poignet_flexion_deg_max_moy": [
+    59.4,
+    27.2
+   ],
+   "flexion_pack_deg_max_moy": [
+    79.2,
+    38.2
+   ],
+   "flexion_en_plus_deg_max_moy": [
+    19.6,
+    -11.0
+   ],
+   "poignet_torsion_deg_max_moy": [
+    76.2,
+    18.0
+   ],
+   "lame_ecart_deg_max_moy": [
+    0.0,
+    0.0
+   ],
+   "epee_tournee_deg": 18.2,
+   "jeu_doigts_fusee_cm": {
+    "Thumb": 0.3,
+    "Index": 2.1,
+    "Middle": 1.6,
+    "Ring": 0.6,
+    "Pinky": 0.1
+   }
+  }
+ }
+}
