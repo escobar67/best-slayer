@@ -447,6 +447,7 @@ void ABSVfxWorld::UnbindHero()
 	}
 	// Ce qui dure appartenait à l'ancien héros
 	StormBlades = 0;
+	DrawS = 0.f;
 	bChargeFull = false;
 	FVector Unused = FVector::ZeroVector;
 	Sim.StopZone(BSVfxActor::SealZone);
@@ -1017,15 +1018,18 @@ void ABSVfxWorld::OnFantassinKit(const FBSFantassinEventData& Event)
 		StormAt = static_cast<float>(GetWorld()->GetTimeSeconds());
 		StormS = Event.Radius; // durée de la préparation (s)
 		StormBlades = Event.Count;
+		StartDraw(Event.Radius);
 		break;
 	case EBSFantassinEvent::BladeFizzle:
 		BSVfxRecipes::FantassinBladeEmbers(Sim, Config, At);
 		break;
 	case EBSFantassinEvent::UltCancel:
 		StormBlades = 0;
+		DropDraw();
 		break;
 	case EBSFantassinEvent::UltRelease:
 		StormBlades = 0;
+		DrawS = 0.f;
 		{
 			// Lignes de vue : au départ d'un ultime seulement, jamais à chaque image
 			const TGuardValue<FBSVfxSight> Seen(Sim.Sight, ABSAaaWorld::SightLines(this));
@@ -1224,8 +1228,12 @@ void ABSVfxWorld::OnSevere(const FBSSevereEventInfo& Event)
 	case EBSSevereEventKind::SealPulse:
 		BSVfxRecipes::SevereSealPulse(Sim, Config, BSVfxActor::SealZone, Ground, Event.RadiusCm);
 		break;
-	case EBSSevereEventKind::SealCleared:
 	case EBSSevereEventKind::Died:
+		DrawS = 0.f;
+		Sim.EndOmen(BSVfxRecipes::SevereCrownMark);
+		Sim.StopZone(BSVfxActor::SealZone);
+		break;
+	case EBSSevereEventKind::SealCleared:
 		Sim.StopZone(BSVfxActor::SealZone);
 		break;
 	case EBSSevereEventKind::BoltHit:
@@ -1248,6 +1256,7 @@ void ABSVfxWorld::OnSevere(const FBSSevereEventInfo& Event)
 		break;
 	case EBSSevereEventKind::UltimateWindup:
 		BSVfxRecipes::SevereCrown(Sim, Config, HeroFeet(), Event.Direction, Event.Seconds);
+		StartDraw(Event.Seconds);
 		break;
 	case EBSSevereEventKind::Fizzle:
 		BSVfxRecipes::SevereChargeCancel(Sim, Config, At);
@@ -1258,8 +1267,10 @@ void ABSVfxWorld::OnSevere(const FBSSevereEventInfo& Event)
 		break;
 	case EBSSevereEventKind::UltimateCancel:
 		Sim.EndOmen(BSVfxRecipes::SevereCrownMark);
+		DropDraw();
 		break;
 	case EBSSevereEventKind::UltimateWave:
+		DrawS = 0.f;
 		{
 			const TGuardValue<FBSVfxSight> Seen(Sim.Sight, ABSAaaWorld::SightLines(this));
 			BSVfxRecipes::SevereWave(Sim, Config, Ground, Event.Direction, Event.RadiusCm, Event.HalfAngleDeg, C.UltTravelTime, Event.Name == TEXT("echo"));
@@ -1410,8 +1421,13 @@ void ABSVfxWorld::OnDemain(const FBSDemain9EventInfo& Event)
 		break;
 	case EBSDemain9EventKind::UltimateWindup:
 		BSVfxRecipes::DemainCharge(Sim, Config, Feet, true);
+		StartDraw(static_cast<float>(Event.Ticks) * FBSDemain9Kit::TickSeconds);
+		break;
+	case EBSDemain9EventKind::UltimateCancel:
+		DropDraw();
 		break;
 	case EBSDemain9EventKind::UltimateRelease:
+		DrawS = 0.f;
 		{
 			const TGuardValue<FBSVfxSight> Seen(Sim.Sight, ABSAaaWorld::SightLines(this));
 			BSVfxRecipes::DemainUltimate(Sim, Config, Feet, 0.f);
@@ -1517,10 +1533,17 @@ void ABSVfxWorld::OnBreche(const FBSBrecheEventInfo& Event)
 		break;
 	case EBSBrecheEventKind::UltWindup:
 		BSVfxRecipes::BrecheCitadelRise(Sim, Config, Feet, Dir, Event.DurationS);
+		StartDraw(Event.DurationS);
 		break;
 	case EBSBrecheEventKind::CitadelPull:
 		// L'onde de la Citadelle passe par Wave (« citadelle »), au moment où elle frappe : rien sur UltRelease
 		BSVfxRecipes::BrechePull(Sim, Config, Ground, Event.RadiusCm, Event.DurationS);
+		break;
+	case EBSBrecheEventKind::UltRelease:
+		DrawS = 0.f;
+		break;
+	case EBSBrecheEventKind::UltCancel:
+		DropDraw();
 		break;
 	case EBSBrecheEventKind::BastionRaise:
 		BSVfxRecipes::BrecheLine(Sim, Config, Ground - BSVfxMath::Yaw(Dir, 90.f) * (Event.RadiusCm * 0.5f), BSVfxMath::Yaw(Dir, 90.f), Event.RadiusCm, Event.WidthCm);
@@ -1569,9 +1592,126 @@ void ABSVfxWorld::FeedOrbs(float Dt)
 	}
 }
 
+void ABSVfxWorld::StartDraw(float Seconds)
+{
+	DrawAt = static_cast<float>(GetWorld()->GetTimeSeconds());
+	DrawS = FMath::Max(Seconds, 0.f);
+	DrawBefore = 0.f;
+	DrawPower = 1.f;
+	bDrawDropped = false;
+	DrawShare = Sim.Density;
+	DrawRestZ = BodyZ();
+	FVector Weapon[2];
+	FVector Half;
+	const int32 Weapons = DrawPoints(Weapon, Half);
+	for (int32 I = 0; I < Weapons; ++I) { DrawCenter[I] = Weapon[I]; }
+}
+
+void ABSVfxWorld::DropDraw()
+{
+	bDrawDropped = DrawS > 0.f;
+}
+
+float ABSVfxWorld::BodyZ() const
+{
+	const ACharacter* Body = Cast<ACharacter>(HeroPawn.Get());
+	return Body && Body->GetMesh() ? static_cast<float>(Body->GetMesh()->GetRelativeLocation().Z) : 0.f;
+}
+
+int32 ABSVfxWorld::DrawPoints(FVector (&Out)[2], FVector& Half) const
+{
+	constexpr float CrownFlameCm = 20.f; // milieu de ses flammes, au-dessus de leur pied
+	Half = FVector(0, 0, 30);
+	if (const UBSHeroCombatComponent* Combat = Fantassin.Get(); Combat && Combat->HasKit())
+	{
+		FVector Guard;
+		FVector Tip;
+		SwordLine(Guard, Tip);
+		Out[0] = Guard + (Tip - Guard) * 0.55; // le fort de la lame
+		Half = (Tip - Guard) * 0.45;
+		return Combat->IsDead() ? 0 : 1;
+	}
+	if (const UBSSevereKitComponent* Kit = Severe.Get())
+	{
+		// Là où sa couronne se rassemble, au-dessus d'elle : elle s'élève, le point monte avec elle
+		Out[0] = HeroFeet() + FVector(0, 0, Kit->GetHoverHeightCm() + Config.Severe.N(TEXT("aaa.crown.height")) * 100.f + CrownFlameCm);
+		return 1;
+	}
+	if (Demain.IsValid())
+	{
+		// Le cœur : ses armes sont ses jambes, le corps entier se charge, et il s'élève
+		Out[0] = HeroFeet() + FVector(0, 0, 138.f + BodyZ() - DrawRestZ);
+		return 1;
+	}
+	if (const UBSBrecheComponent* Kit = Breche.Get())
+	{
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			float SpinDeg = 0.f;
+			bool bInFlight = false;
+			Out[Side] = Kit->GetRempartPose(Side, SpinDeg, bInFlight);
+			if (bInFlight)
+			{
+				// Rempart encore en vol : l'énergie l'attend au poing où il revient
+				Out[Side] = HeroFeet() + BSVfxMath::Yaw(HeroFacing(), Side == 0 ? -90.f : 90.f) * 55.0 + FVector(0, 0, 110);
+			}
+		}
+		return 2;
+	}
+	return 0;
+}
+
+void ABSVfxWorld::FeedDraw(float Dt, float NowS)
+{
+	constexpr float FollowPerS = 7.f;
+	constexpr float PairShare = 0.6f;
+	constexpr float PairPhase = 1.9f;
+	if (DrawS <= 0.f)
+	{
+		return;
+	}
+	FVector Weapon[2];
+	FVector Half;
+	const int32 Weapons = DrawPoints(Weapon, Half);
+	constexpr float DropS = 0.12f;
+	if (bDrawDropped)
+	{
+		// Annulé : les filets se figent et retombent en un instant
+		DrawPower -= Dt / DropS;
+		DrawAt += Dt;
+	}
+	const float K = (NowS - DrawAt) / DrawS;
+	const FBSVfxRamp Ramp = Fantassin.IsValid() ? Config.FantassinRamp : Severe.IsValid() ? BSVfxRecipes::SevereDrawRamp(Config) : Demain.IsValid() ? Config.DemainRamp
+		: BSVfxRecipes::BrecheDrawRamp(Config);
+	const FBSVfxDrawLook& Look = Config.Draws[Fantassin.IsValid() ? 0 : Severe.IsValid() ? 1 : Demain.IsValid() ? 2 : 3];
+	if (Weapons == 0 || K > 1.2f || DrawPower <= 0.f)
+	{
+		DrawS = 0.f; // préparation coupée ou finie : tout s'éteint avec elle
+		return;
+	}
+	for (int32 I = 0; I < Weapons; ++I)
+	{
+		// Le héros bouge ou s'élève pendant la préparation : l'air le suit en douceur, sans couder les filets
+		DrawCenter[I] = DrawCenter[I] + (Weapon[I] - DrawCenter[I]) * static_cast<double>(1.f - FMath::Exp(-FollowPerS * Dt));
+		BSVfxRecipes::FDraw D;
+		D.Center = DrawCenter[I];
+		D.To = Weapon[I];
+		D.Half = Half;
+		D.K = FMath::Min(K, 1.f);
+		D.Before = DrawBefore;
+		D.LifeS = DrawS;
+		D.Share = DrawShare * (Weapons > 1 ? PairShare : 1.f);
+		D.Power = DrawPower;
+		D.Phase = PairPhase * static_cast<float>(I);
+		BSVfxRecipes::UltimateDraw(Sim, Config, Look, Ramp, D);
+	}
+	DrawBefore = K; // au bout, la lueur tient jusqu'au coup : il part un tick après le décompte
+}
+
 void ABSVfxWorld::FeedHero(float Dt)
 {
 	const float NowS = static_cast<float>(GetWorld()->GetTimeSeconds());
+	FeedDraw(Dt, NowS);
 	if (const UBSHeroCombatComponent* Combat = Fantassin.Get(); Combat && Combat->HasKit())
 	{
 		FeedFantassin(*Combat, NowS);

@@ -1831,6 +1831,135 @@ namespace BSVfxRecipes
 		Sim.Hold(P);
 	}
 
+	namespace
+	{
+		/** Parts de la préparation : première et dernière arrivées, course la plus longue, puis temps que met l'arme à avaler la queue. */
+		constexpr float DrawFirst = 0.3f, DrawLast = 0.91f, DrawSpan = 0.55f, DrawSwallow = 0.09f;
+		/** Suite régulière sans motif (nombre d'or et cousins) : jamais une étoile. */
+		float DrawSpread(int32 I, float Step, float Start)
+		{
+			const float X = static_cast<float>(I) * Step + Start;
+			return X - static_cast<float>(FMath::FloorToInt(X));
+		}
+		/** Rang de l'arrivée, 0 à 1 : de plus en plus serrées vers le coup. */
+		float DrawOrder(int32 I) { return FMath::Pow(DrawSpread(I, 0.4142f, 0.f), 0.65f); }
+	}
+
+	float DrawArrival(int32 I)
+	{
+		return FMath::Lerp(DrawFirst, DrawLast, DrawOrder(I));
+	}
+
+	FVector DrawPath(const FBSVfxDrawLook& Look, const FDraw& D, int32 I, float K)
+	{
+		float At = FMath::Clamp(K, 0.f, 1.f);
+		if (Look.Pulse > 0)
+		{
+			// Mécanique : il avance par crans
+			const float Step = At * static_cast<float>(Look.Pulse), Whole = static_cast<float>(FMath::FloorToInt(Step));
+			At = (Whole + SmoothStep(0.25f, 1.f, Step - Whole)) / static_cast<float>(Look.Pulse);
+		}
+		const float E = FMath::Pow(At, 2.4f);
+		const float A = D.Phase + 2.f * PI * DrawSpread(I, 0.61803f, 0.13f) + Look.SwirlRad * E;
+		const float R = FMath::Lerp(Look.Radius0, Look.Radius1, DrawSpread(I, 0.5698f, 0.4f)) * (1.f - E);
+		const float Rise = FMath::Lerp(Look.Rise0, Look.Rise1, DrawSpread(I, 0.7548f, 0.21f)) * (1.f - E);
+		return D.Center + (D.To - D.Center) * static_cast<double>(E) + FVector(FMath::Cos(A) * R, FMath::Sin(A) * R, Rise);
+	}
+
+	FBSVfxRamp SevereDrawRamp(const FBSVfxConfig& Cfg)
+	{
+		FBSVfxRamp R = Cfg.SevereRamp;
+		R.Body = Mix(R.Body, FLinearColor(1.f, 0.9f, 0.72f), 0.55f);
+		R.Core = Mix(R.Core, FLinearColor(1.f, 1.f, 1.f), 0.7f);
+		return R;
+	}
+
+	FBSVfxRamp BrecheDrawRamp(const FBSVfxConfig& Cfg)
+	{
+		FBSVfxRamp R = RampartEdge(Cfg);
+		R.Core = Mix(Cfg.Gem, FLinearColor(1.f, 1.f, 1.f), 0.45f);
+		return R;
+	}
+
+	void UltimateDraw(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxDrawLook& Look, const FBSVfxRamp& Ramp, const FDraw& D)
+	{
+		if (Look.Count <= 0 || D.LifeS <= 0.05f)
+		{
+			return;
+		}
+		constexpr int32 Points = 20;
+		const int32 Count = FMath::Max(FMath::RoundToInt(static_cast<float>(Look.Count) * D.Share), 1);
+		float Charge = 0.f;
+		for (int32 I = 0; I < Count; ++I)
+		{
+			const float End = DrawArrival(I);
+			const float Span = FMath::Min(DrawSpan, End);
+			const float Head = (D.K - End + Span) / Span;
+			const float Length = FMath::Clamp(Look.LengthS / (Span * D.LifeS), 0.05f, 0.5f);
+			const float Order = DrawOrder(I);
+			// Entré, le filet est avalé par l'arme : sa queue raccourcit et finit avant le coup
+			const float Tail = Length * (1.f - FMath::Clamp((D.K - End) / DrawSwallow, 0.f, 1.f));
+			Charge += SmoothStep(End - 0.03f, End + DrawSwallow, D.K) / static_cast<float>(Count);
+			if (Look.Sparks > 0 && D.Power >= 1.f && D.Before < End && D.K >= End)
+			{
+				// Le filet entre dans l'arme : elle crache deux grains, du côté d'où il vient
+				Sim.Burst(Cfg.Bursts.Sparks, Emit(static_cast<float>(Look.Sparks), 0.45f, 0.7f, 0.6f), D.To,
+					(DrawPath(Look, D, I, 0.8f) - D.To).GetSafeNormal(), Mix(Ramp.Body, Ramp.Core, 0.5f));
+			}
+			if (Head <= 0.f || Tail < 0.01f)
+			{
+				continue;
+			}
+			FBSVfxTrail T;
+			T.Key = I * 7 + 3;
+			T.Ramp = Ramp;
+			T.Life = 1.f;
+			T.HeadTaper = 0.45f;
+			T.NearCm = Look.NearCm;
+			T.Energy = Look.Energy * SmoothStep(0.f, 0.5f, Head) * FMath::Lerp(0.8f, 1.35f, Order) * D.Power; // les derniers, les plus forts
+			// Large au départ, fin à l'arrivée ; tout juste né il est court, donc mince, sinon c'est une tache
+			T.RadiusCm = 0.5f * Look.WidthCm * FMath::Lerp(0.8f, 1.3f, Order) * FMath::Lerp(0.55f, 1.45f, DrawSpread(I, 0.3247f, 0.f)) * FMath::Lerp(1.25f, 0.55f, FMath::Clamp(Head, 0.f, 1.f))
+				* FMath::Clamp(Head / Length, 0.15f, 1.f);
+			for (int32 J = 0; J < Points; ++J)
+			{
+				const float U = static_cast<float>(J) / static_cast<float>(Points - 1);
+				FBSVfxTrail::FPoint At;
+				At.At = DrawPath(Look, D, I, FMath::Min(Head, 1.f) - Tail * (1.f - U));
+				At.Age = 0.7f * (1.f - U);
+				T.Points.Add(At);
+			}
+			Sim.Hold(T);
+		}
+		if (Charge > 0.01f && Look.Glow > 0.f)
+		{
+			// Ce qui est entré se voit : une lueur s'étire le long de l'arme, puis se contracte juste avant le coup
+			constexpr float PinchS = 0.06f;
+			const float Pinch = SmoothStep(0.f, 1.f, FMath::Clamp(1.f - (1.f - D.K) * D.LifeS / PinchS, 0.f, 1.f));
+			FBSVfxTrail Aura;
+			Aura.Key = 5;
+			Aura.Ramp = Ramp;
+			Aura.Life = 1.f;
+			Aura.HeadTaper = 0.5f;
+			Aura.NearCm = Look.NearCm;
+			Aura.Energy = D.Power * Look.Energy * Look.Glow * FMath::Lerp(0.35f, 1.f, Charge) * FMath::Lerp(1.f, 1.5f, Pinch);
+			Aura.RadiusCm = FMath::Lerp(8.f, 30.f, Charge) * FMath::Lerp(1.f, 0.6f, Pinch);
+			const double Reach = static_cast<double>(FMath::Lerp(0.45f, 1.f, Charge) * FMath::Lerp(1.f, 0.75f, Pinch));
+			for (int32 J = 0; J < 9; ++J)
+			{
+				FBSVfxTrail::FPoint At;
+				At.At = D.To + D.Half * (Reach * (static_cast<double>(J) / 4.0 - 1.0));
+				Aura.Points.Add(At);
+			}
+			Sim.Hold(Aura);
+			FBSVfxLight Lamp;
+			Lamp.At = D.To;
+			Lamp.Color = Ramp.Body;
+			Lamp.Energy = 2.6f * D.Power * Look.Glow * Charge * D.Share;
+			Lamp.RangeCm = 420.f;
+			Sim.Hold(Lamp);
+		}
+	}
+
 	void FantassinStormGather(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, int32 Count, float K)
 	{
 		const float Radius = Cfg.Fantassin.N(TEXT("ultimate.windup_radius")) * CmPerM;

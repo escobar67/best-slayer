@@ -266,6 +266,31 @@ bool FBSVfxConfig::Load(const FBSVfxSources& Src, TArray<FString>& OutErrors, co
 	SevereHeavy = Heavy(TEXT("severe"));
 	BrecheHeavy = Heavy(TEXT("breche"));
 	DemainHeavy = Heavy(TEXT("demain_9"));
+	const FString D = TEXT("ultimate_draw.");
+	FBSVfxDrawLook Draw;
+	Draw.Count = FMath::Clamp(FMath::RoundToInt(V.Num(D + TEXT("count"))), 0, 32);
+	Draw.Radius0 = V.Num(D + TEXT("radius_min")) * BSVfxMath::CmPerM;
+	Draw.Radius1 = V.Num(D + TEXT("radius_max")) * BSVfxMath::CmPerM;
+	Draw.SwirlRad = V.Num(D + TEXT("swirl_rad"));
+	Draw.LengthS = V.Num(D + TEXT("length_s"));
+	Draw.WidthCm = V.Num(D + TEXT("width_m")) * BSVfxMath::CmPerM;
+	Draw.Energy = V.Num(D + TEXT("energy"));
+	Draw.Sparks = FMath::RoundToInt(V.Num(D + TEXT("sparks")));
+	Draw.NearCm = V.Num(D + TEXT("near_m")) * BSVfxMath::CmPerM;
+	Draw.Glow = V.Num(D + TEXT("glow"));
+	const TCHAR* const Drawn[] = {TEXT("fantassin"), TEXT("severe"), TEXT("demain_9"), TEXT("breche")};
+	for (int32 I = 0; I < 4; ++I)
+	{
+		const FString H = D + TEXT("heroes.") + Drawn[I] + TEXT(".");
+		FBSVfxDrawLook& Own = Draws[I];
+		Own = Draw;
+		Own.Count = FMath::Clamp(FMath::RoundToInt(static_cast<float>(Draw.Count) * V.Num(H + TEXT("count"))), 0, 32);
+		Own.SwirlRad *= V.Num(H + TEXT("swirl"));
+		Own.WidthCm *= V.Num(H + TEXT("width"));
+		Own.Rise0 = V.Num(H + TEXT("rise_min")) * BSVfxMath::CmPerM;
+		Own.Rise1 = V.Num(H + TEXT("rise_max")) * BSVfxMath::CmPerM;
+		Own.Pulse = FMath::RoundToInt(V.Num(H + TEXT("pulse")));
+	}
 	CandelaPerEnergy = V.Num(TEXT("budget.candela_per_energy"));
 	Gain = V.Num(TEXT("budget.gain"));
 	FarM = V.Num(TEXT("budget.far_m"));

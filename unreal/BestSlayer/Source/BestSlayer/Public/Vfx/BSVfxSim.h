@@ -531,6 +531,8 @@ public:
 	/** Flamme tenue une seule image, à l'âge donné : elle suit la main qui la porte au lieu de rester sur place. */
 	void Hold(const FBSVfxTongue& T);
 	void Hold(const FBSVfxPips& P);
+	/** Traîne tenue une seule image : ses points sont donnés tels quels (filets aspirés avant l'ultime). */
+	void Hold(const FBSVfxTrail& T);
 	/** Lance tenue une seule image (ruée de Demain-9) : Age et Seed donnés sont gardés. */
 	void Hold(const FBSVfxSpear& S);
 	/** Lueur tenue une seule image : une lampe continue, hors du compte des flashs. */
@@ -543,6 +545,7 @@ public:
 		HeldSpears.Reset();
 		HeldLights.Reset();
 		HeldTongues.Reset();
+		HeldTrails.Reset();
 		Pips.Reset();
 	}
 	/**
@@ -599,6 +602,7 @@ public:
 	const TArray<FBSVfxSpear>& GetHeldSpears() const { return HeldSpears; }
 	const TArray<FBSVfxSpike>& GetSpikes() const { return Spikes; }
 	const TArray<FBSVfxTrail>& GetTrails() const { return Trails; }
+	const TArray<FBSVfxTrail>& GetHeldTrails() const { return HeldTrails; }
 	const TArray<FBSVfxAnchor>& GetAnchors() const { return Anchors; }
 	const TArray<FBSVfxWisp>& GetWisps() const { return Wisps; }
 	const TArray<FBSVfxPips>& GetPips() const { return Pips; }
@@ -699,6 +703,7 @@ private:
 	TArray<FBSVfxWave> Waves;
 	TArray<FBSVfxZone> Zones;
 	TArray<FBSVfxTrail> Trails;
+	TArray<FBSVfxTrail> HeldTrails;
 	TArray<FBSVfxAnchor> Anchors;
 	TArray<FBSVfxClock> Clocks;
 	TArray<FBSVfxWisp> Wisps;

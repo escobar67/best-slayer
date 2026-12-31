@@ -119,6 +119,33 @@ namespace BSVfxRecipes
 	BESTSLAYER_API void FantassinEmpriseSeep(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& TargetFeet, float BodyRadiusCm, float BodyHeightCm, int32 Marks);
 	/** Marques au-dessus de la tête, une image ; HalfScreenPerCm = demi-hauteur d'écran vue à 1 cm (tan du demi-champ vertical). */
 	BESTSLAYER_API void FantassinMarks(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& HeadTop, const FVector& Camera, int32 Marks, int32 MaxMarks, int32 BurstAt, float HalfScreenPerCm);
+	/** Énergie aspirée dans l'arme avant l'ultime, une image (FBSVfxDrawLook). */
+	struct FDraw
+	{
+		/** Milieu de l'air aspiré (suit le héros avec un léger retard) et point de l'arme où tout entre. */
+		FVector Center = FVector::ZeroVector, To = FVector::ZeroVector;
+		/** Demi-longueur de l'arme (cm, avec son sens) : la lueur s'étire dessus. */
+		FVector Half = FVector(0, 0, 30);
+		/** Part de la préparation, à cette image et à la précédente. */
+		float K = 0.f, Before = 0.f;
+		/** Durée de la préparation (s) : la même que dans les règles. */
+		float LifeS = 0.4f;
+		/** Part des filets, quand deux armes se partagent l'énergie. */
+		float Share = 1.f;
+		/** Décalage des départs (rad), pour que deux armes ne tirent pas les mêmes filets. */
+		float Phase = 0.f;
+		/** Force ; elle tombe quand l'ultime est annulé. */
+		float Power = 1.f;
+	};
+	/** Place d'un filet à l'avancée K (0 = départ, 1 = dans l'arme) : il se referme en accélérant et s'enroule. */
+	BESTSLAYER_API FVector DrawPath(const FBSVfxDrawLook& Look, const FDraw& D, int32 I, float K);
+	/** Instant (part de la préparation) où la tête du filet I entre dans l'arme : assez tôt pour que sa queue soit avalée avant la fin. */
+	BESTSLAYER_API float DrawArrival(int32 I);
+	/** Énergie de Sévère : plus claire que les flammes de sa couronne, sinon elle s'y noie. */
+	BESTSLAYER_API FBSVfxRamp SevereDrawRamp(const FBSVfxConfig& Cfg);
+	/** Énergie de Brèche : l'améthyste de ses remparts (la Faille), pas l'ivoire de leur pierre, qui se lirait comme l'or d'une récompense. */
+	BESTSLAYER_API FBSVfxRamp BrecheDrawRamp(const FBSVfxConfig& Cfg);
+	BESTSLAYER_API void UltimateDraw(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FBSVfxDrawLook& Look, const FBSVfxRamp& Ramp, const FDraw& D);
 	/** Tempête dévorante : lames qui se lèvent autour du héros (une image, K = part de la préparation), puis départ : une grande lame dans le sens de l'épée, et la pierre qui éclate quand il retombe. */
 	BESTSLAYER_API void FantassinStormGather(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, int32 Count, float K);
 	BESTSLAYER_API void FantassinStormRelease(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Floor, const FVector& Facing, int32 Count);

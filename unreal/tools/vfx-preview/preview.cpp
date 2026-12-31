@@ -268,6 +268,20 @@ namespace
 	}
 }
 
+/** Une image de l'énergie aspirée avant l'ultime. */
+static void DrawIn(FBSVfxSim& S, const FBSVfxConfig& C, int32 Hero, const FBSVfxRamp& Ramp, const FVector& To, float T, float LifeS, float Share = 1.f, float Phase = 0.f)
+{
+	BSVfxRecipes::FDraw D;
+	D.Center = D.To = To;
+	if (Hero == 0) { D.Half = FVector(38, 30, 22); }
+	D.K = T / LifeS;
+	D.Before = (T - 1.f / 60.f) / LifeS;
+	D.LifeS = LifeS;
+	D.Share = Share;
+	D.Phase = Phase;
+	if (D.K <= 1.f) { BSVfxRecipes::UltimateDraw(S, C, C.Draws[Hero], Ramp, D); }
+}
+
 int main(int Argc, char** Argv)
 {
 	const std::string Out = Argc > 1 ? Argv[1] : ".";
@@ -610,6 +624,13 @@ int main(int Argc, char** Argv)
 			if (T < .3f) { FantassinStormGather(S, C, Z0, 8, T / .3f); }
 			else if (T < .317f) { FantassinStormRelease(S, C, FVector(0, 0, 50), Z0, F, 8); }
 			if (T >= .3f) { for (int I = 0; I < 8; ++I) { const FVector D = BSVfxMath::Yaw(F, 45.f * I); FantassinBladeCross(S, C, FVector(0, 0, 110) + D * (80 + (T - .3f) * 1500), FantassinBladeAxis(C, D), FantassinBladeSpin(I, T), 1.f, .4f); } } }},
+		// Énergie aspirée avant l'ultime, avec le geste qui l'accompagne : durée de la préparation de chaque héros
+		{"fantassin_aspire", {.1f, .17f, .23f, .29f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
+			if (T < .3f) { FantassinStormGather(S, C, Z0, 8, T / .3f); DrawIn(S, C, 0, C.FantassinRamp, FVector(62, 52, 150), T, .3f); } }},
+		{"severe_aspire", {.2f, .4f, .55f, .68f}, [&](FBSVfxSim& S) { SevereCrown(S, C, Z0, F, .7f); }, [&](FBSVfxSim& S, float T) { DrawIn(S, C, 1, SevereDrawRamp(C), FVector(0, 0, 230), T, .7f); }},
+		{"demain_aspire", {.17f, .33f, .47f, .58f}, [&](FBSVfxSim& S) { DemainCharge(S, C, Z0, true); }, [&](FBSVfxSim& S, float T) { DrawIn(S, C, 2, C.DemainRamp, FVector(0, 0, 138 + 48 * T / .6f), T, .6f); }},
+		{"breche_aspire", {.14f, .27f, .38f, .46f}, [&](FBSVfxSim& S) { BrecheCitadelRise(S, C, Z0, F, .48f); }, [&](FBSVfxSim& S, float T) {
+			for (int I = 0; I < 2; ++I) { DrawIn(S, C, 3, BrecheDrawRamp(C), FVector(20, I ? 55 : -55, 110), T, .48f, .6f, 1.9f * I); } }},
 		{"fantassin_moulinet_lame", {.04f, .1f, .16f, .24f}, [&](FBSVfxSim& S) { FantassinSpinThrow(S, C, FVector(0, 0, 90), F, 8, 500.f); }, [&](FBSVfxSim& S, float T) {
 			for (int I = 0; I < 8; ++I) { const FVector D = BSVfxMath::Yaw(F, 45.f * I); FantassinBladeCross(S, C, FVector(0, 0, 110) + D * (80 + T * 1500), FantassinBladeAxis(C, D), FantassinBladeSpin(I, T), 1.f, .4f); } }},
 		{"fantassin_tempete_fin", {.05f, .1f, .16f, .25f}, [&](FBSVfxSim& S) { FantassinStormCaught(S, C, FVector(0, 0, 110)); }, {}},

@@ -1784,3 +1784,64 @@ BS_TEST(FBSVfxDialBurstTest, "BestSlayer.Vfx.Boss.DialLeavesSafeQuarters")
 	}
 	BS_PASS;
 }
+
+BS_TEST(FBSVfxUltimateDrawTest, "BestSlayer.Vfx.Hero.UltimateDraw")
+{
+	// Énergie aspirée avant l'ultime : tout entre dans l'arme avant le coup, et rien ne reste après
+	FBSVfxConfig C;
+	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
+	BSVfxRecipes::FDraw D;
+	D.Center = FVector(0, 0, 120);
+	D.To = FVector(60, 50, 150);
+	const float Lives[4] = {0.3f, 0.7f, 0.6f, 0.48f}; // Fantassin, Sévère, Demain-9, Brèche
+	const double Heights[4] = {120.0, 230.0, 138.0, 110.0};
+	for (int32 Hero = 0; Hero < 4; ++Hero)
+	{
+		const float LifeS = Lives[Hero];
+		D.Center.Z = Heights[Hero];
+		const FBSVfxDrawLook& Look = C.Draws[Hero];
+		BS_TRUE("Allumé", Look.Count > 0);
+		D.LifeS = LifeS;
+		D.Before = 0.f;
+		FBSVfxSim S = BSVfxTestKit::Sim(C);
+		int32 Most = 0;
+		int32 Grains = 0;
+		const int32 Last = FMath::CeilToInt(LifeS * 60.f - 0.001f); // le dernier tick va jusqu'au coup, même entre deux images
+		for (int32 Tick = 1; Tick <= Last; ++Tick)
+		{
+			D.K = FMath::Min(static_cast<float>(Tick) / 60.f / LifeS, 1.f);
+			S.BeginFrame();
+			const int32 Had = S.Count(EBSVfxPart::Spark);
+			BSVfxRecipes::UltimateDraw(S, C, Look, C.FantassinRamp, D);
+			Grains += S.Count(EBSVfxPart::Spark) - Had;
+			D.Before = D.K;
+			Most = FMath::Max(Most, S.GetHeldTrails().Num());
+			for (const FBSVfxTrail& T : S.GetHeldTrails())
+			{
+				for (const FBSVfxTrail::FPoint& At : T.Points) { BS_TRUE("Jamais au ras du sol", At.At.Z > 20.0); }
+			}
+			S.Step(1.f / 60.f);
+		}
+		BS_TRUE("Plusieurs filets à la fois", Most >= Look.Count / 2);
+		BS_EQ("Chaque filet crache ses grains une seule fois", Grains, Look.Count * Look.Sparks);
+		BS_EQ("Au coup, seule la lueur de l'arme reste : aucun filet coupé", S.GetHeldTrails().Num(), 1);
+		S.BeginFrame();
+		BS_EQ("Plus un filet après le coup", S.GetHeldTrails().Num(), 0);
+	}
+	const FBSVfxDrawLook& Own = C.Draws[0];
+	for (int32 I = 0; I < Own.Count; ++I)
+	{
+		BS_TRUE("Arrivé avant le coup", BSVfxRecipes::DrawArrival(I) < 0.92f);
+		BS_TRUE("Finit dans l'arme", (BSVfxRecipes::DrawPath(Own, D, I, 1.f) - D.To).Size() < 0.01);
+		// Il accélère : le dernier quart de sa course est plus long que le premier
+		const auto At = [&](float K) { return BSVfxRecipes::DrawPath(Own, D, I, K); };
+		BS_TRUE("Accélère vers l'arme", (At(1.f) - At(0.75f)).Size() > (At(0.25f) - At(0.f)).Size() * 2.0);
+	}
+	// Éteint par le réglage
+	C.Draws[0].Count = 0;
+	FBSVfxSim Off = BSVfxTestKit::Sim(C);
+	D.K = 0.5f;
+	BSVfxRecipes::UltimateDraw(Off, C, C.Draws[0], C.FantassinRamp, D);
+	BS_TRUE("Coupé par vfx.json", Off.IsEmpty());
+	BS_PASS;
+}

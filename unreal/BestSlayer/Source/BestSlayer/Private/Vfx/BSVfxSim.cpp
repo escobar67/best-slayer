@@ -5,6 +5,9 @@
 
 namespace BSVfxSimDetail
 {
+	/** Points d'une traîne, au plus. */
+	constexpr int32 TrailPointsMax = 24;
+
 	using namespace BSVfxMath;
 
 	/** À plus de tant de fois sa taille, une pierre naît sans sa cassure à mi-hauteur : elle ne se verrait pas. */
@@ -935,7 +938,7 @@ void FBSVfxSim::FeedTrail(int32 Key, const FVector& At, float RadiusCm, float Li
 		Found->Points[Have - 1].Age = BornS;
 		return;
 	}
-	if (Found->Points.Num() >= 24)
+	if (Found->Points.Num() >= BSVfxSimDetail::TrailPointsMax)
 	{
 		Found->Points.RemoveAt(0);
 	}
@@ -967,6 +970,17 @@ void FBSVfxSim::AimWisps(const FVector& To)
 	for (FBSVfxWisp& W : Wisps)
 	{
 		if (!W.bFree) { W.To = To; }
+	}
+}
+
+void FBSVfxSim::Hold(const FBSVfxTrail& T)
+{
+	constexpr int32 HeldTrailsMax = 48;
+	if (T.Points.Num() >= 2 && T.Points.Num() <= BSVfxSimDetail::TrailPointsMax && HeldTrails.Num() < HeldTrailsMax)
+	{
+		FBSVfxTrail N = T;
+		N.Tier = Rank(T.Tier, false);
+		HeldTrails.Add(N);
 	}
 }
 
@@ -1521,6 +1535,7 @@ void FBSVfxSim::Clear()
 	Waves.Reset();
 	Zones.Reset();
 	Trails.Reset();
+	HeldTrails.Reset();
 	Anchors.Reset();
 	Clocks.Reset();
 	Wisps.Reset();
@@ -1532,7 +1547,7 @@ void FBSVfxSim::Clear()
 bool FBSVfxSim::IsEmpty() const
 {
 	return Particles.Num() == 0 && Tongues.Num() == 0 && Blades.Num() == 0 && Held.Num() == 0 && HeldSpears.Num() == 0 && HeldTongues.Num() == 0 && Spears.Num() == 0 && Spikes.Num() == 0
-		&& Waves.Num() == 0 && Trails.Num() == 0 && Anchors.Num() == 0 && Clocks.Num() == 0 && Wisps.Num() == 0;
+		&& Waves.Num() == 0 && Trails.Num() == 0 && HeldTrails.Num() == 0 && Anchors.Num() == 0 && Clocks.Num() == 0 && Wisps.Num() == 0;
 }
 
 int32 FBSVfxSim::Count(EBSVfxPart Kind) const
@@ -1570,6 +1585,7 @@ void FBSVfxSim::Build(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust,
 	for (const FBSVfxSpear& S : HeldSpears) { BuildSpear(Calmed(S, S.From + S.Dir * static_cast<double>(S.LengthCm * 0.5f)), Camera, Glow); }
 	for (const FBSVfxSpike& S : Spikes) { BuildSpike(Calmed(S, S.Base), Glow, Solid); }
 	for (const FBSVfxWave& W : Waves) { BuildWave(W, Glow); }
+	for (const FBSVfxTrail& T : HeldTrails) { BuildTrail(Calmed(T, T.Points.Last().At), Camera, Glow); }
 	for (const FBSVfxTrail& T : Trails) { BuildTrail(Calmed(T, T.Points.Num() > 0 ? T.Points.Last().At : FVector::ZeroVector), Camera, Glow); }
 	for (const FBSVfxZone& Z : Zones) { BuildMelt(Z, Glow, Solid); }
 	for (const FBSVfxWisp& W : Wisps) { BuildWisp(Calmed(W, W.From), Camera, Glow); }
@@ -2124,8 +2140,8 @@ void FBSVfxSim::BuildTrail(const FBSVfxTrail& T, const FVector& Camera, FBSVfxMe
 	{
 		return;
 	}
-	FVector Wide[24];
-	FLinearColor Core[24];
+	FVector Wide[TrailPointsMax];
+	FLinearColor Core[TrailPointsMax];
 	for (int32 I = 0; I < N; ++I)
 	{
 		const FVector A = T.Points[FMath::Max(I - 1, 0)].At;
