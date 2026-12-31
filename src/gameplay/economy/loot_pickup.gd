@@ -31,6 +31,8 @@ var _collected := false
 var _age := 0.0
 var _size := 0.13
 var _lit := false
+var _ground := 0.0     # hauteur de l'estrade sous le lot (m)
+var _grown := false   # taille atteinte : plus rien à recalculer
 static var _meshes := {}      # formes partagées : pièces par nombre, lingot, prisme rare
 static var _materials := {}   # une matière par ressource et par état (au sol, attirée)
 
@@ -130,11 +132,13 @@ static func _mergeable(parent: Node, id: String, player_slot: int, origin: Vecto
 func _ready() -> void:
 	add_to_group(GROUP)
 	_player = _owner_hero()
+	rotation.y = fposmod(position.x * 5.3 + position.z * 2.9, TAU)   # chaque lot posé de travers à sa façon
 	_time = fposmod(position.x * 3.1 + position.z * 1.3, TAU)
 	_mesh = MeshInstance3D.new()
 	_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_mesh.material_override = _material(false)
 	add_child(_mesh)
+	_ground = XpGem.ground_offset(self)
 	_shape()
 	if server != null and server.has_signal("phase_changed"):
 		server.connect("phase_changed", _on_phase_changed)
@@ -165,6 +169,7 @@ func is_rare() -> bool:
 ## fémur, la poussière de Faille un prisme debout. Mêmes facettes sombres et arêtes claires que les éclats d'XP (fx_xp_gem.gdshader).
 func _shape() -> void:
 	_size = display_size()
+	_grown = false
 	if resource == "gold":
 		var coins := clampi(2 + value / 6, 2, 7)
 		_mesh.mesh = _shared("or%d" % coins, _coins.bind(coins))
@@ -178,7 +183,7 @@ func _shape() -> void:
 			"sap": _mesh.mesh = _shared("goutte", _drop)
 			_: _mesh.mesh = _shared("lingot", _ingot)
 	var height := float((GameData.get_domain("currencies").get("pickup", {}) as Dictionary).get("height", 0.5))
-	_mesh.position.y = float(_look().get("rest_y_m", -0.3)) if is_rare() else 0.02 - height   # au sol
+	_mesh.position.y = _ground + (float(_look().get("rest_y_m", -0.3)) if is_rare() else 0.02 - height)   # au sol
 	_show(0.0)
 
 
@@ -189,12 +194,16 @@ static func _look() -> Dictionary:
 ## Le lot pousse une fois le corps tombé, ou aussitôt s'il est attiré ; attiré, il s'embrase et tourne plus vite.
 func _show(delta: float) -> void:
 	_age += delta
-	var look := _look()
-	var grow := 1.0 if magnetized else XpGem.reveal(_age, float(look.get("reveal_delay_s", 0.9)), float(look.get("reveal_s", 0.35)))
-	_mesh.scale = Vector3.ONE * maxf(_size * grow, 0.001)
 	if magnetized and not _lit:
 		_lit = true
+		_grown = false
 		_mesh.material_override = _material(true)
+	if _grown:
+		return
+	var look := _look()
+	_grown = magnetized or _age > float(look.get("reveal_delay_s", 0.9)) + float(look.get("reveal_s", 0.35))
+	var grow := 1.0 if magnetized else XpGem.reveal(_age, float(look.get("reveal_delay_s", 0.9)), float(look.get("reveal_s", 0.35)))
+	_mesh.scale = Vector3.ONE * maxf(_size * grow, 0.001)
 
 
 func _material(lit: bool) -> ShaderMaterial:
@@ -204,6 +213,7 @@ func _material(lit: bool) -> ShaderMaterial:
 		m.shader = XpGem.SHADER
 		m.set_shader_parameter("tint", Color(str(_info().get("color", "#ffffff"))))
 		m.set_shader_parameter("lit", 1.0 if lit else 0.0)
+		m.set_shader_parameter("gloss", float({"ash": 0.1, "bones": 0.25}.get(resource, 1.0)))
 		_materials[key] = m
 	return _materials[key]
 
@@ -318,7 +328,7 @@ func _on_phase_changed(new_phase: int) -> void:
 
 func _physics_process(delta: float) -> void:
 	_time += delta
-	rotation.y += (7.0 if magnetized else 0.9) * delta
+	rotation.y += (7.0 if magnetized else (0.9 if is_rare() else 0.0)) * delta
 	_show(delta)
 	if not is_instance_valid(_player):
 		_player = _owner_hero()
@@ -330,6 +340,7 @@ func _physics_process(delta: float) -> void:
 	if not magnetized and global_position.distance_to(target) < float(_player.call("get_pickup_radius")):
 		magnetized = true
 	if magnetized:
+		_mesh.position.y = lerpf(_mesh.position.y, 0.0, 1.0 - exp(-12.0 * delta))
 		_speed = minf(_speed + float(tuning.get("magnet_accel", 45.0)) * delta, float(tuning.get("max_speed", 32.0)))
 		global_position = global_position.move_toward(target, _speed * delta)
 		if global_position.distance_to(target) < float(tuning.get("collect_distance", 0.6)):
@@ -337,7 +348,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		# Le tas d'or et le lingot reposent au sol ; seul un matériau rare flotte
 		if is_rare():
-			_mesh.position.y = float(_look().get("rest_y_m", -0.3)) + sin(_time * 2.2) * float(_look().get("bob_m", 0.05))
+			_mesh.position.y = _ground + float(_look().get("rest_y_m", -0.3)) + sin(_time * 2.2) * float(_look().get("bob_m", 0.05))
 
 
 ## Ramassage : crédite le propriétaire via le serveur (une seule fois), joue le son, puis disparaît.

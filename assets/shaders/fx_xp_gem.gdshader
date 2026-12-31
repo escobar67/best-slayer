@@ -5,6 +5,7 @@ render_mode unshaded, shadows_disabled;
 
 uniform vec3 tint : source_color = vec3(0.3, 0.9, 1.0);
 uniform float lit = 0.0;
+uniform float gloss = 1.0;   // 1 = verre ou métal poli, 0 = cendre, os
 varying flat vec3 facet;
 varying float height;
 
@@ -20,5 +21,8 @@ void fragment() {
 	float up = clamp(n.y * 0.5 + 0.5, 0.0, 1.0);
 	vec3 deep = tint * mix(0.22, 0.6, up);
 	deep *= mix(0.55, 1.15, smoothstep(-1.0, 0.9, height));   // le pied dans l'ombre : la pièce pose au sol
-	ALBEDO = mix(deep + tint * edge * 0.65 + vec3(glint * 0.9), tint * 1.25 + vec3(0.3) * edge, lit);
+	vec3 rest = deep + tint * edge * (0.35 + 0.3 * gloss) + vec3(glint * 0.9 * gloss);
+	// Allumé, il garde ses facettes : clair en haut, couleur franche au pied, arêtes blanches
+	vec3 fire = tint * mix(0.65, 1.2, up) + mix(tint, vec3(1.0), 0.45) * 0.55 * edge * edge + vec3(glint * 0.6);
+	ALBEDO = mix(rest, fire, lit);
 }

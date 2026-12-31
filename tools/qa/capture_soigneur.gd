@@ -106,7 +106,11 @@ func _run() -> void:
 	await create_timer(0.8).timeout
 	print("FILAMENTS ", (s.get("_filaments") as Array).size())
 	await _shot("2-preparation")
+	RenderingServer.render_loop_enabled = true   # la vapeur n'avance que sur des images rendues
 	s.call("set_phase", P.ACTIVE)
-	await create_timer(0.12).timeout
+	await _wait(3)
 	await _shot("3-impulsion")
+	RenderingServer.render_loop_enabled = true
+	await _wait(12)
+	await _shot("3b-vapeur")
 	quit()

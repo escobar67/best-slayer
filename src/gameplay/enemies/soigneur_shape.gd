@@ -12,7 +12,7 @@ extends RefCounted
 const PaintedLook := preload("res://src/core/painted_look.gd")
 const PartsCorpse := preload("res://src/gameplay/enemies/parts_corpse.gd")
 
-const IRON := Color(0.33, 0.34, 0.37)
+const IRON := Color(0.42, 0.43, 0.465)
 const IRON_DARK := Color(0.045, 0.045, 0.055)
 const IRON_WORN := Color(0.7, 0.7, 0.71)
 const COPPER := Color(0.66, 0.36, 0.2)
@@ -25,8 +25,12 @@ const GLOW_EDGE := Color(0.6, 0.72, 0.74)
 ## Usure du métal (PaintedLook.apply_wear) : sans elle, le fer tourné paraît en plastique.
 const WEAR := {"size": 256, "seed": 71, "roughness_frequency": 0.05, "roughness_min": 0.5, "grime": 0.55, "grime_frequency": 0.03, "grime_scale": 1.7}
 ## Tuyaux : [x (m), rayon, hauteur du sommet]. Le grand à gauche, la lanterne à droite : la silhouette s'équilibre.
-const PIPES := [[-0.27, 0.05, 2.18], [-0.18, 0.062, 2.52], [-0.085, 0.056, 2.36], [0.0, 0.05, 2.12],
-		[0.08, 0.045, 2.24], [0.155, 0.04, 1.98], [0.225, 0.035, 1.84]]
+const PIPES := [[-0.36, 0.05, 2.16], [-0.24, 0.064, 2.56], [-0.115, 0.056, 2.38], [0.0, 0.05, 2.14],
+		[0.105, 0.046, 2.26], [0.205, 0.041, 2.0], [0.295, 0.036, 1.84]]
+## Éventail : les tuyaux s'écartent vers le haut (rad par mètre de décalage), du jour passe entre eux.
+const FAN := 0.62
+## Taille de la lanterne : elle doit se lire à 12 m.
+const LAMP_SCALE := 1.4
 ## Méta du nœud « Tuyaux » : bouches (repère du nœud) d'où sort la vapeur.
 const TOPS := &"pipe_tops"
 ## Point du crochet d'où pend la lanterne (repère du corps).
@@ -44,7 +48,7 @@ static func build(body: Node3D, opts: Dictionary, glow: Color) -> Array:
 	slit.albedo_color = Color.BLACK
 	slit.emission_enabled = true
 	slit.emission = GLOW_EDGE.lerp(glow, 0.45)
-	slit.emission_energy_multiplier = 0.55
+	slit.emission_energy_multiplier = 1.1
 	slit.set_meta(PartsCorpse.LIGHT, true)
 	var mats := {"iron": iron, "copper": copper, "glow": slit}
 	for id: String in ["Robe", "Soufflet", "Epaules", "Tuyaux", "Tete", "BrasG", "BrasD", "Crosse"]:
@@ -59,13 +63,14 @@ static func build(body: Node3D, opts: Dictionary, glow: Color) -> Array:
 		body.get_node(tag[0]).set_meta(PartsCorpse.TAG, tag[1])
 	var tops := PackedVector3Array()
 	for p: Array in PIPES:
-		tops.append(Vector3(p[0], p[2], _pipe_z(p[0])))
+		tops.append(_pipe_at(p) * Vector3(0, p[2], 0))
 	body.get_node("Tuyaux").set_meta(TOPS, tops)
 	# Lanterne : verre nacré en amande dans une cage de fer, pendue au crochet ; le nœud pivote sur son anneau
 	var lamp := MeshInstance3D.new()
 	lamp.name = "Lantern"
 	lamp.mesh = _mesh("Verre")
 	lamp.position = HOOK
+	lamp.scale = Vector3.ONE * LAMP_SCALE
 	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	lamp.set_meta(PartsCorpse.TAG, "baton")
 	body.add_child(lamp)
@@ -119,6 +124,13 @@ static func glass(glow: Color) -> StandardMaterial3D:
 
 static func _pipe_z(x: float) -> float:
 	return 0.3 - x * x * 1.3   # en arc derrière les épaules
+
+
+## Repère du tuyau `p` : écarté en éventail autour de son pied (y = 1,1 m).
+static func _pipe_at(p: Array) -> Transform3D:
+	var x := float(p[0])
+	var foot := Vector3(x * 0.72, 1.1, _pipe_z(x))
+	return Transform3D(Basis(Vector3.BACK, -x * FAN), foot) * Transform3D(Basis.IDENTITY, Vector3(0, -1.1, 0))
 
 
 ## Maillage partagé de la pièce `id` (construit une fois).
@@ -189,14 +201,15 @@ static func _pipes(b: Builder) -> void:
 		var r := float(p[1])
 		var top := float(p[2])
 		var foot := 1.02 + absf(x) * 0.5
-		var at := Transform3D(Basis.IDENTITY, Vector3(x, 0.0, _pipe_z(x)))
+		var at := _pipe_at(p)
 		b.lathe("copper", [[0.012, foot], [r, foot + 0.16], [r, top - 0.05], [r * 1.22, top - 0.02], [r * 1.28, top], [r * 0.95, top], [r * 0.9, top - 0.14], [0.0, top - 0.14]],
 				12, COPPER, COPPER_WORN, 0, 0.0, 0.0, false, at)
-		b.box("copper", Vector3(r * 1.1, 0.07, 0.03), Transform3D(Basis(Vector3.RIGHT, 0.4), Vector3(x, foot + 0.24, _pipe_z(x) + r * 0.9)), COPPER_DARK)
+		b.ring("copper", at * Vector3(0, top - 0.01, 0), r * 1.24, 0.014, COPPER_WORN, Color(1.0, 0.86, 0.66))   # lèvre polie
+		b.box("copper", Vector3(r * 1.1, 0.07, 0.03), at * Transform3D(Basis(Vector3.RIGHT, 0.4), Vector3(0.0, foot + 0.24, r * 0.9)), COPPER_DARK)
 	for y: float in [1.44, 1.72]:
 		for i in PIPES.size() - 1:
-			var a := Vector3(PIPES[i][0], y - i * 0.018, _pipe_z(PIPES[i][0]) + 0.03)
-			var c := Vector3(PIPES[i + 1][0], y - (i + 1) * 0.018, _pipe_z(PIPES[i + 1][0]) + 0.03)
+			var a := _pipe_at(PIPES[i]) * Vector3(0, y - i * 0.018, 0.03)
+			var c := _pipe_at(PIPES[i + 1]) * Vector3(0, y - (i + 1) * 0.018, 0.03)
 			b.tube("iron", [a, c], [0.024, 0.024], 6, IRON, IRON_WORN)
 	b.tube("iron", [Vector3(-0.1, 1.42, 0.12), Vector3(-0.1, 1.44, 0.32)], [0.03, 0.03], 6, IRON, IRON_WORN)
 	b.tube("iron", [Vector3(0.1, 1.42, 0.12), Vector3(0.1, 1.4, 0.32)], [0.03, 0.03], 6, IRON, IRON_WORN)
@@ -375,16 +388,16 @@ class Builder:
 	## Anneau couché (jonc) de rayon `r`.
 	func ring(mat: String, at: Vector3, r: float, thick: float, base: Color, worn: Color) -> void:
 		var profile: Array = []
-		for i in 7:
-			var a := TAU * i / 6.0 + PI
-			profile.append([r + cos(a) * thick, -sin(a) * thick])
+		for i in 6:
+			var a := TAU * i / 5.0 + PI
+			profile.append([r + cos(a) * thick, sin(a) * thick])
 		var rows: Array = []
 		var tones: Array = []
 		for p: Array in profile:
 			var row: Array = []
 			var tone: Array = []
-			for j in 16:
-				var t := TAU * j / 16.0
+			for j in 12:
+				var t := TAU * j / 12.0
 				row.append(at + Vector3(cos(t) * p[0], p[1], sin(t) * p[0]))
 				tone.append(base.lerp(worn, clampf((float(p[0]) - r) / thick, 0.0, 1.0)))
 			rows.append(row)

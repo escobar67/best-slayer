@@ -29,6 +29,9 @@ var _mesh: MeshInstance3D
 var _look := {}
 var _size := 0.13
 var _age := 0.0
+var _lit := false
+var _ground := 0.0    # hauteur de l'estrade sous la gemme (m), 0 sur la dalle
+var _grown := false   # taille atteinte : plus rien à recalculer
 static var _shard_mesh: ArrayMesh
 static var _materials := {}
 ## Attraction (m/s² et m/s), lues une fois dans progression.json.
@@ -49,7 +52,8 @@ func _ready() -> void:
 	_mesh.material_override = _material(value >= RARE_FROM, false)
 	_size = minf(float(_look.get("size_m", 0.13)) + float(_look.get("size_per_value_m", 0.012)) * value, float(_look.get("size_max_m", 0.24)))
 	_mesh.scale = Vector3.ONE * 0.001
-	_mesh.position.y = float(_look.get("rest_y_m", -0.3))
+	_ground = ground_offset(self)
+	_mesh.position.y = _ground + float(_look.get("rest_y_m", -0.3))
 	_mesh.rotation.z = 0.3
 	_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_mesh)
@@ -67,8 +71,8 @@ func _physics_process(delta: float) -> void:
 	var target := _player.global_position + Vector3(0.0, 0.9, 0.0)
 	if not magnetized and global_position.distance_to(target) < float(_player.call("get_pickup_radius")):
 		magnetized = true
-		_mesh.material_override = _material(value >= RARE_FROM, true)
 	if magnetized:
+		_mesh.position.y = lerpf(_mesh.position.y, 0.0, 1.0 - exp(-12.0 * delta))
 		_speed = minf(_speed + _magnet_accel * delta, _magnet_max_speed)
 		global_position = global_position.move_toward(target, _speed * delta)
 		if global_position.distance_to(target) < 0.6:
@@ -77,14 +81,33 @@ func _physics_process(delta: float) -> void:
 			_distribute(_player)
 			queue_free()
 	else:
-		_mesh.position.y = float(_look.get("rest_y_m", -0.3)) + sin(_time * 2.2) * float(_look.get("bob_m", 0.05))
+		_mesh.position.y = _ground + float(_look.get("rest_y_m", -0.3)) + sin(_time * 2.2) * float(_look.get("bob_m", 0.05))
 
 
 ## Taille affichée : l'éclat pousse après `reveal_delay_s` (le corps vient de tomber là), ou aussitôt s'il est attiré.
 ## Présentation seule : le ramassage ne dépend pas de l'âge.
 func _show_shard() -> void:
+	# `magnetized` est aussi posé de l'extérieur : en fin de vague, toute l'XP restante part vers les héros
+	if magnetized and not _lit:
+		_lit = true
+		_grown = false
+		_mesh.material_override = _material(value >= RARE_FROM, true)
+	if _grown:
+		return
+	_grown = magnetized or _age > float(_look.get("reveal_delay_s", 0.9)) + float(_look.get("reveal_s", 0.35))
 	var grow := 1.0 if magnetized else reveal(_age, float(_look.get("reveal_delay_s", 0.9)), float(_look.get("reveal_s", 0.35)))
 	_mesh.scale = Vector3.ONE * maxf(_size * grow, 0.001)
+
+
+## Hauteur du décor fixe sous `node` (m) : les butins naissent à une hauteur absolue et s'enterraient dans les estrades.
+## Affichage seul : la position de jeu, transmise en réseau, ne change pas.
+static func ground_offset(node: Node3D) -> float:
+	var at := node.global_position
+	var query := PhysicsRayQueryParameters3D.create(Vector3(at.x, 1.6, at.z), Vector3(at.x, 0.0, at.z), 1)
+	var hit := node.get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty() or not hit["collider"] is StaticBody3D or (hit["normal"] as Vector3).y < 0.7:
+		return 0.0
+	return clampf((hit["position"] as Vector3).y, 0.0, 1.5)
 
 
 ## Part de sa taille à l'âge `age` : 0 jusqu'à `delay`, léger dépassement puis 1 après `time` s de plus. Pure.
@@ -123,7 +146,7 @@ static func _material(rare: bool, lit: bool) -> ShaderMaterial:
 	if not _materials.has(key):
 		var m := ShaderMaterial.new()
 		m.shader = SHADER
-		m.set_shader_parameter("tint", Color(1.0, 0.45, 0.9) if rare else Color(0.3, 0.9, 1.0))
+		m.set_shader_parameter("tint", Color(1.0, 0.45, 0.9) if rare else Color(0.5, 0.78, 1.0))
 		m.set_shader_parameter("lit", 1.0 if lit else 0.0)
 		_materials[key] = m
 	return _materials[key]

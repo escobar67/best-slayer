@@ -11,6 +11,17 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-31 (Claude, fil « Avancer et compléter les manques du jeu », PR 585) : **lot 2, défauts les plus visibles** (Godot seulement).
+  **Soigneur** : le cône gris devient un orgue à vapeur (`soigneur_shape.gd`, procédural, ~9 800 triangles, maillages partagés) : robe de tôle,
+  soufflet, sept tuyaux de cuivre en éventail, crosse à lanterne qui se balance. Filaments de soin (`fx_heal_thread.gdshader`) : ils pendent
+  puis se tendent, des gouttes coulent vers le blessé ; seuls les corps vraiment soignés s'éclairent. **Butin** : éclats d'XP petits et taillés, visibles
+  0,9 s après la mort, allumés quand ils sont attirés (`feedback.json > xp_gem`, `fx_xp_gem.gdshader`) ; une forme par ressource (pièces,
+  lingot, scories, goutte, fémur, prisme), posée sur les estrades. **Dissolution** : les corps peints au sommet gardent leurs couleurs (ils
+  blanchissaient). **Demain-9** : la jambe qui frappe abandonne son pas réflexe ; en course, 38 et 32 rad/s disparaissent, il reste une
+  secousse de 57 rad/s quand le coup part pendant la poussée de cette jambe. Outils : `capture_modele_soigneur.gd`, `capture_cristaux.gd`
+  → `production/qa/evidence/soigneur-2026-12-31/`. data_version 291. Relecteurs neufs : 5,5 puis 6/10, défauts de code corrigés ensuite.
+  Reste : tuyaux qui se confondent avec la brique orange de la Fonderie, Sève proche du turquoise du Fantassin, butin sans ombre de
+  contact, main gauche inerte, Unreal à porter.
 - 2026-12-30 (Claude, fil « lancer des fils pour avancer », branche `claude/project-thread-ggc43y`, PR 584) : **points restés sous AAA
   après les réels**. **Dépouilles** : les morts se heurtent et s'empilent (couche `BossRagdoll.CROWD_LAYER`, ignorée du jeu).
   **Soigneur et Volant**, sans squelette, disparaissaient en 0,2 s : `parts_corpse.gd` rend leurs pièces à la physique
@@ -4247,9 +4258,6 @@
 - 2026-12-17 (Claude, fil « Prototyper les portails d'apparition tournants ») : **PROTOTYPE portails tournants, carte cachée `proto_portails` seulement** — `src/gameplay/waves/rotating_gates.gd` (logique pure, flux `spawns` de la graine partagée) : 14 points sur l'anneau (20 en mode infini), 2 portails au début puis jusqu'à 7 en vague 20 (paliers `by_wave`) et jusqu'à 15 en mode infini (`endless_*`, aucun mode infini encore), filet de sécurité 6 s, lueur 1 s avant la sortie, ouverture à ≥ 7 m des héros, porte qui attend (héros à < 7 m → pas de sortie, relogée après 4 s), fermeture après 3 groupes ou 8,4-14 s, pas de point répété dans la vague ni à la suivante (règles levées seulement quand tout a servi). Branché par 5 petits crochets dans `wave_manager.gd`, actifs seulement si la carte déclare `rotating_gates.enabled` (`arena_maps.json > proto_portails`). Scène `src/levels/proto_portails/proto_portails_arena.tscn` (héritée de la Cour). Tests `tests/unit/waves/rotating_gates_test.gd`, captures `production/qa/evidence/portails-tournants-*-2026-12-17.png` (`tools/qa/capture_portails_tournants.gd`). Reste : coop en réseau (l'invité ne voit pas les portails : `gate_status` limité à 8 points), sauvegarde de partie suspendue, essai en jeu par Juan David, puis décision de l'étendre aux vraies arènes.
 
 ## En cours
-- 2026-12-31 (Claude, fil « Avancer et compléter les manques du jeu », branche `claude/project-thread-ggc43y`) : lot 2,
-  défauts les plus visibles : modèle du **Soigneur** (cône gris), **cristaux d'XP** qui cachent les corps, coup de
-  **Demain-9** lancé en pleine course. Godot seulement.
 - 2026-12-19 (Claude, tâche planifiée de nuit, branche `claude/nuit-1219-empilement-degats`) : **[Fait, PR 448 non fusionnée]
   empilement des dégâts** : dégâts × critique × compétence d'un coup de héros intacts jusqu'à ×4, puis rendement
   décroissant (`stats.json > damage_chain`, ×8 → ×5,7, plafond ×7 ; GDD Combat F1 étape 2 bis) ; couche mult de
