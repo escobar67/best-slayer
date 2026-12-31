@@ -25,16 +25,19 @@ SCENE = [
     ("combo", 2.3, [(0.1 + 0.1 * i, "attaque") for i in range(8)]),
     ("charge", 3.2, [(0.1, "attaque"), (0.1, "tient"), (1.7, "lâche")]),
     ("coup montant", 2.2, [(0.1, "attaque"), (0.42, "saute")]),
+    ("vrille", 2.4, [(0.1, "attaque"), (0.25, "attaque"), (0.3, "guette")]),      # le moulinet : deux coups, une pause, un coup
     ("lancer", 2.0, [(0.1, "lance")]),
     ("attaque après dash", 1.8, [(0, "avance"), (0.05, "dash"), (0.15, "attaque"), (0.4, "halte")]),
     ("saut", 1.8, [(0.1, "saute")]),
     ("plongée", 2.2, [(0.1, "saute"), (0.42, "attaque")]),
     ("combat", 12.0, [(0, "chasse")]),
     ("ultime", 2.4, [(0, "halte"), (0.1, "ultime")]),
+    ("ultime dégagé", 2.4, [(0, "halte"), (0, "entoure"), (0.1, "ultime")]),        # trois ennemis seulement : le geste se lit
     ("touché léger", 1.4, [(0, "halte"), (0.1, "touche")]),
     ("touché lourd", 1.8, [(0.1, "frappe_fort")]),
     ("mort", 3.0, [(0.1, "tue")]),
 ]
+FEW, PAUSE = 3, int(os.environ.get("BS_FILM_PAUSE", "23"))
 ONLY = [m.strip() for m in os.environ.get("BS_FILM_MOMENTS", "").split(",") if m.strip()]     # vide : toute la scène
 SCENE = [row for row in SCENE if not ONLY or row[0] in ONLY]
 
@@ -49,6 +52,7 @@ class Film:
         self.combat = self.world = None
         self.wait, self.clock, self.index = 0, 0, 0
         self.done, self.log, self.move, self.hunt, self.press, self.notes = set(), [], False, False, 0, []
+        self.watch, self.chosen = 0, []
         self.handle = unreal.register_slate_pre_tick_callback(self.tick)
 
     # --- actions ---
@@ -79,13 +83,27 @@ class Film:
         self.notes.append("jauge d'ultime au moment de l'appui : %.2f" % self.rig.get_ultimate())
         self.combat.press_ultimate()
 
+    def guette(self): self.watch = 1
+
+    def entoure(self):
+        """Les ennemis les plus proches, posés en éventail devant le héros ; les autres restent cachés."""
+        self.combat.reset_combat(1.0, 0.0)          # sans invulnérabilité : le corps clignoterait
+        foes = sorted((e for e in LIB.get_all_actors_of_class(self.world, unreal.BSEnemyBase) if not e.is_dead()), key=lambda e: e.get_distance_to(self.hero))
+        self.chosen = foes[:FEW]
+        for foe, turn in zip(self.chosen, (-50, 10, 70)):
+            way = unreal.Rotator(roll=0, pitch=0, yaw=self.yaw + turn).get_forward_vector()
+            here, ground = self.hero.get_actor_location(), foe.get_actor_location()
+            foe.set_actor_location(unreal.Vector(here.x + way.x * 330, here.y + way.y * 330, ground.z), False, True)
+
     def hurt(self, amount):
         foe = self.nearest()
         LIB.apply_damage(self.hero, float(amount), None, foe, unreal.DamageType)
 
-    def hold_foes(self, hold):
+    def hold_foes(self, hold, free=()):
         """Hors combat, les ennemis attendent cachés : ils arrivent au hasard et couperaient les gestes à juger."""
+        wish = hold
         for foe in LIB.get_all_actors_of_class(self.world, unreal.BSEnemyBase):
+            hold = wish and foe not in free
             if foe.get_editor_property("hidden") != hold:
                 foe.set_actor_hidden_in_game(hold)
                 foe.set_actor_enable_collision(not hold)
@@ -123,9 +141,10 @@ class Film:
             self.wait = 1
             return
         self.wait += 1
-        self.hold_foes(not (self.index < len(SCENE) and SCENE[self.index][0] in ("combat", "ultime")))
+        moment = SCENE[self.index][0] if self.index < len(SCENE) else ""
+        self.hold_foes(moment not in ("combat", "ultime"), self.chosen if moment == "ultime dégagé" else ())
         if self.wait < 5 * FPS:               # voile de chargement et arrivée du héros
-            if self.wait > 2 * FPS and "ultime" in [row[0] for row in SCENE] and self.rig.get_ultimate() < 1.0:
+            if self.wait > 2 * FPS and any(row[0].startswith("ultime") for row in SCENE) and self.rig.get_ultimate() < 1.0:
                 self.hurt(20)                 # la jauge se charge aux dégâts subis et survit à la remise à zéro
                 self.combat.reset_combat(1.0, 0.0)
             return
@@ -160,6 +179,11 @@ class Film:
             if now >= at and (self.index, i) not in self.done:
                 self.done.add((self.index, i))
                 getattr(self, act)()
+        if self.watch > 1 or self.watch and "combo_2" in str(self.show.get_playing_clip()):
+            self.watch += 1                   # le jeu veut 25 à 40 pas de 1/60 s entre la fin du deuxième coup et l'appui
+            if self.watch > PAUSE:
+                self.watch = 0
+                self.attaque()
         self.log.append({"moment": name, "t": round(now, 3), "geste": self.show.get_playing_clip()})
         SYS.execute_console_command(self.world, "shot")
         self.clock += 1

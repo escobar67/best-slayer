@@ -1,6 +1,7 @@
 """Planches tirées des deux prises de filmer_heros.ps1 : en haut les gestes des packs, en bas ceux du modèle, même instant.
 
 python unreal/tools/heros/planches_jeu.py <dossier des prises> <dossier de sortie>
+python unreal/tools/heros/planches_jeu.py <dossier des prises> <dossier de sortie> <prise> <préfixe>     une seule prise, images consécutives
 """
 import json
 import os
@@ -49,4 +50,42 @@ def main(source, target):
         print(path, os.path.getsize(path) // 1000, "Ko, qualité", quality)
 
 
-main(*sys.argv[1:3])
+# planche d'une seule prise : [(moment, premier instant, nombre d'images, pas)], cadre
+WIDE = (60, 0, 1220, 720)
+SINGLE = [("course-arret", [("course", 0.6, 8, 2), ("arrêt", 0.0, 16, 1)], BOX), ("combo", [("combo", 0.13, 32, 1)], BOX), ("coup-montant", [("coup montant", 0.4, 16, 1)], BOX),
+          ("charge", [("charge", 1.67, 24, 1)], BOX), ("dash-attaque", [("attaque après dash", 0.03, 24, 1)], BOX), ("vrille", [("vrille", 0.9, 32, 1)], WIDE),
+          ("plongee", [("plongée", 0.4, 24, 1)], WIDE), ("ultime", [("ultime dégagé", 0.1, 32, 1)], WIDE),
+          ("touche-mort", [("touché lourd", 0.07, 16, 1), ("mort", 0.07, 24, 2)], LATE_BOX)]
+
+
+def single(source, target, take, prefix):
+    font = ImageFont.truetype("arial.ttf", 15)
+    with open(os.path.join(source, take, "journal.json"), encoding="utf-8") as handle:
+        log = json.load(handle)["images"]
+    for name, parts, box in SINGLE:
+        picks = []          # une planche dont un moment manque dans la prise n'est pas refaite
+        if not all(any(row["moment"] == part[0] for row in log) for part in parts):
+            continue
+        for moment, start, count, step in parts:
+            here = [i for i, row in enumerate(log) if row["moment"] == moment and row["t"] >= start - 0.01]
+            picks += [here[min(k * step, len(here) - 1)] for k in range(count)] if here else []
+        if not picks:
+            continue
+        high = W * (box[3] - box[1]) // (box[2] - box[0])
+        sheet = Image.new("RGB", (COLS * W, -(-len(picks) // COLS) * high))
+        for n, i in enumerate(picks):
+            with Image.open(os.path.join(source, take, "images", "%05d.png" % i)) as shot:
+                cell = shot.convert("RGB").crop(box).resize((W, high), Image.LANCZOS)
+            draw = ImageDraw.Draw(cell)
+            draw.rectangle((0, 0, W, 18), fill=(20, 60, 50))
+            draw.text((4, 1), "%s  %.2f s  %s" % (log[i]["moment"], log[i]["t"], log[i]["geste"].split("__")[-1]), font=font, fill="white")
+            sheet.paste(cell, (n % COLS * W, n // COLS * high))
+        path = os.path.join(target, "%s-%s.jpg" % (prefix, name))
+        for quality in range(88, 30, -6):
+            sheet.save(path, quality=quality)
+            if os.path.getsize(path) < 590000:
+                break
+        print(path, os.path.getsize(path) // 1000, "Ko, qualité", quality)
+
+
+single(*sys.argv[1:5]) if len(sys.argv) > 3 else main(*sys.argv[1:3])
