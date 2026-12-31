@@ -89,6 +89,7 @@ void FBSBossCamera::Update(const ACharacter& Hero, USpringArmComponent& Boom, fl
 	Scene.VerticalFovDeg = VerticalFovDeg + Data.BossFightFovAddDeg * FightShare;
 	Scene.Aspect = UBSHeroLensComponent::ScreenAspect(Cast<APlayerController>(Hero.GetController()));
 	Scene.ShoulderM = static_cast<float>(Boom.SocketOffset.Y) / 100.f;
+	Scene.LensFloorM = P.CameraLensFloorM > 0.f ? P.CameraLensFloorM : Scene.LensFloorM;
 	Scene.ArmM = Data.Distance + Data.BossFightExtraDistance * FightShare;
 	// Place libre derrière le joueur, mesurée sur le plus long bras possible : la réponse ne dépend pas de la caméra en cours
 	Scene.TallM = Framed->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() * 2.f / 100.f;

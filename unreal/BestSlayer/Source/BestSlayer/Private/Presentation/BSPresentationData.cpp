@@ -225,6 +225,8 @@ bool FBSPresentationData::Load(const FString& Path, FBSPresentationData& Out, TA
 		Num(B, TEXT("side_screen"), R.SideScreen);
 		Num(B, TEXT("hero_screen"), R.HeroScreen);
 		Num(B, TEXT("hero_keep_m"), R.HeroKeepM);
+		Num(B, TEXT("head_screen"), R.HeadScreen);
+		Num(B, TEXT("peak_share"), R.PeakShare);
 		Num(B, TEXT("hero_last_keep_m"), R.HeroLastKeepM);
 		Num(B, TEXT("max_tilt_deg"), R.MaxTiltDeg);
 		if (const TSharedPtr<FJsonObject> Corner = Child(B, TEXT("corner")))
@@ -275,8 +277,19 @@ bool FBSPresentationData::Load(const FString& Path, FBSPresentationData& Out, TA
 		Num(A, TEXT("extend_k"), Out.CameraArm.ExtendK);
 		Num(A, TEXT("extend_m_s"), Out.CameraArm.ExtendMS);
 		Num(A, TEXT("hold_s"), Out.CameraArm.HoldS);
+		if (const TSharedPtr<FJsonObject> Air = Child(A, TEXT("room")))
+		{
+			Num(Air, TEXT("side_m"), Out.CameraRoom.SideM);
+			Num(Air, TEXT("max_shift_m"), Out.CameraRoom.MaxShiftM);
+			Num(Air, TEXT("ahead_m"), Out.CameraRoom.AheadM);
+			Num(Air, TEXT("short_m"), Out.CameraRoom.ShortM);
+			Num(Air, TEXT("rise_m"), Out.CameraRoom.RiseM);
+			Num(Air, TEXT("k"), Out.CameraRoom.K);
+			Num(Air, TEXT("max_m_s"), Out.CameraRoom.MaxMS);
+		}
 		Num(A, TEXT("body_margin_m"), Out.CameraBodyMarginM);
 		Num(A, TEXT("boss_flesh_m"), Out.CameraBossFleshM);
+		Num(A, TEXT("lens_floor_m"), Out.CameraLensFloorM);
 	}
 	if (const TSharedPtr<FJsonObject> F = Child(Root, TEXT("character_fill")))
 	{

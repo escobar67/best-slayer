@@ -27,7 +27,7 @@ namespace
 		const float Down = Shot.DropM * Left;
 		const float P = FMath::DegreesToRadians(Scene.PitchDeg);
 		OutBackM = Arm * FMath::Cos(P) - Down * FMath::Sin(P);
-		OutHeightM = Scene.PivotHeightM - Arm * FMath::Sin(P) - Down * FMath::Cos(P);
+		OutHeightM = FMath::Max(Scene.PivotHeightM - Arm * FMath::Sin(P) - Down * FMath::Cos(P), Scene.LensFloorM);
 	}
 
 	/** Part de A à B parcourue par V, bornée. */
@@ -94,6 +94,10 @@ bool FBSBossFraming::Try(const FScene& Scene, float Effort, FShot& Out) const
 	{
 		Lowest = FMath::Max(Lowest, FramingElevationDeg(P.HeightM - Height, P.AheadM + Back) - FramingEdgeDeg(TopScreen, Fov));
 	}
+	if (HeadScreen > -1.f && Scene.TallM > 0.f && Scene.Points.Num() > 0)
+	{
+		Lowest = FMath::Min(Lowest, FramingElevationDeg(Scene.TallM - Height, Scene.Points[0].AheadM + Back) - FramingEdgeDeg(HeadScreen, Fov));
+	}
 	const float Highest = FramingElevationDeg(HeroKeepM - Height, Back) + FramingEdgeDeg(HeroScreen, Fov);
 	bool bFits = Lowest <= Highest;
 	float Look = FMath::Max(Lowest, Scene.PitchDeg);
@@ -129,6 +133,14 @@ FBSBossFraming::FShot FBSBossFraming::Solve(const FScene& Scene) const
 {
 	FShot Out;
 	if (Scene.Points.Num() == 0) { return Out; }
+	if (PeakShare > 0.f && Scene.TallM > 0.f)
+	{
+		FScene Capped = Scene;
+		for (FPoint& P : Capped.Points) { P.HeightM = FMath::Min(P.HeightM, Scene.TallM * PeakShare); }
+		FBSBossFraming Free = *this;
+		Free.PeakShare = 0.f;
+		return Free.Solve(Capped);
+	}
 	const FBSBossFraming Room = Cornered(Scene);
 	if (!Room.Try(Scene, 0.f, Out))
 	{

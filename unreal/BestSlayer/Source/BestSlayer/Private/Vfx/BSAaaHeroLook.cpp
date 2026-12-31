@@ -4,6 +4,7 @@
 #include "Components/PointLightComponent.h"
 #include "Components/PostProcessComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Bosses/BSBossBase.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -11,6 +12,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Hero/Control/BSHeroEntranceComponent.h"
+#include "Materials/Material.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Presentation/BSEndStage.h"
@@ -258,7 +260,7 @@ void UBSAaaHeroLook::Step(APawn* Pawn, FName HeroId, const FBSAaaView& View, flo
 		const UBSHeroEntranceComponent* Show = Pawn->FindComponentByClass<UBSHeroEntranceComponent>();
 		// Fin mise en scène : pas de silhouette à travers le corps du boss
 		const UBSEndStage* End = GetWorld()->GetSubsystem<UBSEndStage>();
-		Lens->bEnabled = !Pawn->IsHidden() && !(Show && Show->ShouldHideXRay()) && !(End && End->IsActive());
+		Lens->bEnabled = !Pawn->IsHidden() && !(Show && Show->ShouldHideXRay()) && !(End && End->IsFilming());
 	}
 	StepAura(*Pawn, Dt);
 	StepLamps(*Pawn, View);
@@ -351,38 +353,79 @@ void UBSAaaHeroLook::StepLamps(const APawn& Pawn, const FBSAaaView& View)
 
 void UBSAaaHeroLook::Wear(FVeil& Veil) const
 {
-	USkeletalMeshComponent* Body = Veil.Enemy.IsValid() ? Veil.Enemy->GetMesh() : nullptr;
-	if (!Body)
+	const ACharacter* Foe = Veil.Foe.Get();
+	USkeletalMeshComponent* Body = Foe ? Foe->GetMesh() : nullptr;
+	if (!Body || !Body->GetMaterial(0))
 	{
 		return;
 	}
-	for (int32 Slot = 0; Slot < Body->GetNumMaterials(); ++Slot)
+	// Ses plaques et ses pièces portées s'effacent avec lui ; ses effets, d'une autre matière, restent
+	const UMaterial* Family = Body->GetMaterial(0)->GetMaterial();
+	Foe->ForEachComponent<UMeshComponent>(false, [this, &Veil, Body, Family](UMeshComponent* Mesh)
 	{
-		UMaterialInterface* Original = Body->GetMaterial(Slot);
-		UMaterialInstanceDynamic* Skin = UMaterialInstanceDynamic::Create(FadeMaster, Body);
-		if (Original)
+		for (int32 Slot = 0; Slot < Mesh->GetNumMaterials(); ++Slot)
 		{
-			Skin->K2_CopyMaterialInstanceParameters(Original); // mêmes noms de réglages : seul le voile change
+			UMaterialInterface* Original = Mesh->GetMaterial(Slot);
+			if (Mesh != Body && (!Original || Original->GetMaterial() != Family)) { continue; }
+			UMaterialInstanceDynamic* Skin = UMaterialInstanceDynamic::Create(FadeMaster, Mesh);
+			if (Original)
+			{
+				Skin->K2_CopyMaterialInstanceParameters(Original); // mêmes noms de réglages : seul le voile change
+			}
+			Mesh->SetMaterial(Slot, Skin);
+			FVeil::FSlot& One = Veil.Slots.AddDefaulted_GetRef();
+			One.Mesh = Mesh;
+			One.Index = Slot;
+			One.Original.Reset(Original);
+			One.Skin = Skin;
 		}
-		Body->SetMaterial(Slot, Skin);
-		Veil.Originals.Emplace(Original);
-		Veil.Skins.Add(Skin);
-	}
+	});
 }
 
 void UBSAaaHeroLook::Restore(FVeil& Veil)
 {
-	USkeletalMeshComponent* Body = Veil.Enemy.IsValid() ? Veil.Enemy->GetMesh() : nullptr;
-	for (int32 Slot = 0; Body && Slot < Veil.Skins.Num(); ++Slot)
+	for (FVeil::FSlot& One : Veil.Slots)
 	{
+		UMeshComponent* Mesh = One.Mesh.Get();
 		// Un autre effet (dissolution) a pu poser le sien entre-temps : on ne le reprend pas
-		if (Veil.Skins[Slot].IsValid() && Body->GetMaterial(Slot) == Veil.Skins[Slot].Get())
+		if (Mesh && One.Skin.IsValid() && Mesh->GetMaterial(One.Index) == One.Skin.Get())
 		{
-			Body->SetMaterial(Slot, Veil.Originals[Slot].Get());
+			Mesh->SetMaterial(One.Index, One.Original.Get());
 		}
 	}
-	Veil.Skins.Reset();
-	Veil.Originals.Reset();
+	Veil.Slots.Reset();
+}
+
+void UBSAaaHeroLook::StepVeil(ACharacter& Foe, float Want, bool bDead, float Dt)
+{
+	FVeil* Mine = Veils.FindByPredicate([&Foe](const FVeil& V) { return V.Foe.Get() == &Foe; });
+	if (!Mine)
+	{
+		if (Want <= BSAaaLookDetail::Opaque || Veils.Num() >= BSAaaLookDetail::MaxVeils)
+		{
+			return;
+		}
+		Mine = &Veils.AddDefaulted_GetRef();
+		Mine->Foe = &Foe;
+		Wear(*Mine);
+	}
+	if (bDead)
+	{
+		Mine->Now = 0.f; // sa dissolution doit repartir de ses vrais matériaux
+		return;
+	}
+	Mine->Now = Occlusion.Approach(Mine->Now, Want, Dt);
+	for (const FVeil::FSlot& One : Mine->Slots)
+	{
+		if (One.Skin.IsValid())
+		{
+			One.Skin->SetScalarParameterValue(TEXT("Veil"), Mine->Now);
+		}
+	}
+	if (Want > 0.f)
+	{
+		Mine->Now = FMath::Max(Mine->Now, BSAaaLookDetail::Opaque);
+	}
 }
 
 void UBSAaaHeroLook::StepVeils(const APawn& Pawn, const FBSAaaView& View, float TanHalf, float Dt)
@@ -395,50 +438,37 @@ void UBSAaaHeroLook::StepVeils(const APawn& Pawn, const FBSAaaView& View, float 
 	const float HeroDepth = View.Depth(Pawn.GetActorLocation());
 	FBSAaaScreenBox Hero;
 	const bool bHero = FBSAaaScreenBox::Of(View, Feet, Occlusion.HeroHeightCm, Occlusion.HeroWidthCm, TanHalf, Hero);
+	// Un plan de cinéma cadre les corps lui-même
+	const UBSEndStage* End = GetWorld()->GetSubsystem<UBSEndStage>();
+	const bool bPlay = !(End && End->IsFilming());
+	// Le modèle déborde de la capsule : pattes, épaules, plaques
+	constexpr float Wider = 1.25f;
 	for (TActorIterator<ABSEnemyBase> It(GetWorld()); It; ++It)
 	{
 		ABSEnemyBase* Enemy = *It;
-		FVeil* Mine = Veils.FindByPredicate([Enemy](const FVeil& V) { return V.Enemy.Get() == Enemy; });
 		float Want = 0.f;
 		if (bHero && !Enemy->IsDead() && Enemy->GetPhase() != EBSEnemyPhase::Spawn)
 		{
 			const FVector At = Enemy->GetActorLocation();
-			const float Half = Enemy->GetSimpleCollisionHalfHeight();
+			const float Half = Enemy->GetSimpleCollisionHalfHeight(), Radius = Enemy->GetSimpleCollisionRadius();
 			FBSAaaScreenBox Box;
-			const bool bSeen = FBSAaaScreenBox::Of(View, At - FVector(0, 0, Half), Half * 2.f, Enemy->GetSimpleCollisionRadius() * 2.f, TanHalf, Box);
+			const bool bSeen = FBSAaaScreenBox::Of(View, At - FVector(0, 0, Half), Half * 2.f, Radius * 2.f, TanHalf, Box);
 			Want = bSeen ? Occlusion.EnemyTarget(View.Depth(At), HeroDepth, Hero.CoveredBy(Box), Enemy->IsWindingUp()) : 0.f;
+			if (bPlay && Occlusion.Blocks(View.At, Feet, At - FVector(0, 0, Half), Half * 2.f, Radius * Wider)) { Want = FMath::Max(Want, FBSAaaOcclusion::BlockTarget(Enemy->IsWindingUp())); }
 		}
-		if (!Mine)
-		{
-			if (Want <= BSAaaLookDetail::Opaque || Veils.Num() >= BSAaaLookDetail::MaxVeils)
-			{
-				continue;
-			}
-			Mine = &Veils.AddDefaulted_GetRef();
-			Mine->Enemy = Enemy;
-			Wear(*Mine);
-		}
-		if (Enemy->IsDead())
-		{
-			Mine->Now = 0.f; // sa dissolution doit repartir de ses vrais matériaux
-			continue;
-		}
-		Mine->Now = Occlusion.Approach(Mine->Now, Want, Dt);
-		for (const TWeakObjectPtr<UMaterialInstanceDynamic>& Skin : Mine->Skins)
-		{
-			if (Skin.IsValid())
-			{
-				Skin->SetScalarParameterValue(TEXT("Veil"), Mine->Now);
-			}
-		}
-		if (Want > 0.f)
-		{
-			Mine->Now = FMath::Max(Mine->Now, BSAaaLookDetail::Opaque);
-		}
+		StepVeil(*Enemy, Want, Enemy->IsDead(), Dt);
+	}
+	// Un boss ne s'efface que s'il bouche vraiment la vue : sinon il garde toute sa masse
+	for (TActorIterator<ABSBossBase> It(GetWorld()); It; ++It)
+	{
+		ABSBossBase* Boss = *It;
+		const float Half = Boss->GetSimpleCollisionHalfHeight();
+		const bool bBlocks = bHero && bPlay && !Boss->IsDead() && Occlusion.Blocks(View.At, Feet, Boss->GetActorLocation() - FVector(0, 0, Half), Half * 2.f, Boss->GetSimpleCollisionRadius() * Wider);
+		StepVeil(*Boss, bBlocks ? FBSAaaOcclusion::BlockTarget(false) : 0.f, Boss->IsDead(), Dt);
 	}
 	for (int32 I = Veils.Num() - 1; I >= 0; --I)
 	{
-		if (!Veils[I].Enemy.IsValid() || Veils[I].Now < BSAaaLookDetail::Opaque)
+		if (!Veils[I].Foe.IsValid() || Veils[I].Now < BSAaaLookDetail::Opaque)
 		{
 			Restore(Veils[I]);
 			Veils.RemoveAt(I);

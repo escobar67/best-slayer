@@ -15,6 +15,7 @@
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/PackageName.h"
+#include "Presentation/BSEndShot.h"
 #include "Presentation/BSClipAnimInstance.h"
 #include "Presentation/BSModelPresenter.h"
 #include "Vfx/BSVfxWorld.h"
@@ -418,6 +419,24 @@ void FBSBossRemains::Burst(ABSBossBase& Boss)
 			}
 		});
 	}
+}
+
+bool FBSBossRemains::ClearSight(const FVector& Hero, const FVector& Eye)
+{
+	bool bAny = false;
+	for (FPart& Part : Parts)
+	{
+		UMeshComponent* Mesh = Part.Mesh.Get();
+		if (!Mesh || !Mesh->IsVisible()) { continue; }
+		const FVector& Half = Part.Move.Half;
+		const float Radius = static_cast<float>(FMath::Max(FMath::Max(Half.X, Half.Y), Half.Z)) * 0.8f;
+		const bool bOnHero = FVector::Dist2D(Part.Move.Center, Hero) < static_cast<double>(Radius) + 40.0;
+		const bool bAcross = FBSEndShot::FreePast(Hero, Eye, Part.Move.Center, Radius + 25.f) < 1.f;
+		if (!bOnHero && !bAcross) { continue; }
+		Mesh->SetVisibility(false, true);
+		bAny = true;
+	}
+	return bAny;
 }
 
 void FBSBossRemains::TickParts(ABSBossBase& Boss, float Dt)

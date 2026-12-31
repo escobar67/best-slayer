@@ -16,10 +16,10 @@ trap 'rm -rf "${BS_OUT:?}"' EXIT
 mkdir "$BS_OUT/raw" "$BS_OUT/sheets"
 bash "$BS_HERE/modules/vfx.fixture.sh"
 python3 "$HERE/extract.py" "$BS_OUT/formulas.h"
-python3 - "$BS_REPO/assets/vfx/flipbooks" "$BS_OUT/sheets" <<'PY'
+python3 - "$BS_REPO/assets/vfx/flipbooks" "$BS_OUT/sheets" "$BS_SRC/../../Data/matieres_effets" <<'PY'
 import glob, os, sys
 from PIL import Image
-for path in glob.glob(os.path.join(sys.argv[1], "*.png")):
+for path in glob.glob(os.path.join(sys.argv[1], "*.png")) + glob.glob(os.path.join(sys.argv[3], "*.png")):
     with open(os.path.join(sys.argv[2], os.path.basename(path)[:-4] + ".rgba"), "wb") as f:
         f.write(Image.open(path).convert("RGBA").tobytes())
 PY

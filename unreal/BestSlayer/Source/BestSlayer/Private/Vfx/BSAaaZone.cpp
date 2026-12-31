@@ -4,7 +4,7 @@
 
 bool FBSAaaZoneMark::Covers(const FVector& Point) const
 {
-	if (Shape == 3) { return Gap(Point) <= 0.f; }
+	if (Shape >= 3) { return Gap(Point) <= 0.f; }
 	const FVector Rel(Point.X - Center.X, Point.Y - Center.Y, 0.0);
 	if (Shape == 1)
 	{
@@ -17,7 +17,7 @@ bool FBSAaaZoneMark::Covers(const FVector& Point) const
 
 float FBSAaaZoneMark::Gap(const FVector& Point) const
 {
-	if (Shape == 3) { return BSAaaZone::GroundShape(*this).Gap(Point); }
+	if (Shape >= 3) { return BSAaaZone::GroundShape(*this).Gap(Point); }
 	const FVector Rel(Point.X - Center.X, Point.Y - Center.Y, 0.0);
 	if (Shape == 1)
 	{
@@ -71,6 +71,7 @@ float BSAaaZone::Pulse(float Progress, float TimeS, bool bCalm)
 FBSGroundShape BSAaaZone::GroundShape(const FBSAaaZoneMark& Mark)
 {
 	FBSGroundShape S;
+	if (Mark.Shape == 4) { S.HalfDeg = Mark.HalfDeg; }
 	S.Kind = Mark.Shape == 1 ? FBSGroundShape::EKind::Rect : Mark.Shape == 3 ? FBSGroundShape::EKind::Lane : FBSGroundShape::EKind::Sector;
 	S.Center = Mark.Center;
 	S.Dir = Mark.Dir;
@@ -134,30 +135,63 @@ void BSAaaZone::GrinderBands(const FVector& SafeCenter, float InnerEdgeCm, float
 
 void BSAaaZone::GrinderDrum(float LengthCm, float RadiusCm, FBSVfxMesh& Solid)
 {
-	const FLinearColor Steel(0.10f, 0.10f, 0.11f), Edge(0.30f, 0.27f, 0.24f), Worn(0.17f, 0.05f, 0.03f);
-	const FVector2D None(0.0, 0.0);
-	constexpr int32 Sides = 12;
-	const FVector X0(-LengthCm * 0.5f, 0, 0), X1(LengthCm * 0.5f, 0, 0);
+	// Acier noirci, rouille éteinte, arêtes polies par ce qu'elles broient : aucune couleur vive, le rouge reste au danger
+	const FLinearColor Steel(0.052f, 0.053f, 0.056f), Rust(0.085f, 0.050f, 0.034f), Bare(0.27f, 0.26f, 0.245f);
+	const auto Hash = [](int32 A, int32 B) { return BSVfxMath::Hash(A, B); };
+	const auto Blend = [](const FLinearColor& A, const FLinearColor& B, float K, float Light) { return FLinearColor((A.R + (B.R - A.R) * K) * Light, (A.G + (B.G - A.G) * K) * Light, (A.B + (B.B - A.B) * K) * Light, 1.f); };
 	const auto Rim = [RadiusCm](float K, float Deg) { const float A = FMath::DegreesToRadians(Deg); return FVector(0, FMath::Cos(A), FMath::Sin(A)) * (RadiusCm * K); };
-	for (int32 S = 0; S < Sides; ++S)
+	// Texture en mètres ; V sous -2 : M_VfxSolid y pose le grain et le relief de la matière
+	const auto Uv = [RadiusCm](double AlongCm, float K, float Deg) { return FVector2D(AlongCm * 0.01, -4.0 - 0.01 * RadiusCm * K * FMath::DegreesToRadians(Deg)); };
+	constexpr int32 Sides = 14;
+	// Tambours boulonnés bout à bout, de diamètres inégaux, une frette épaisse à chaque joint
+	const int32 Drums = FMath::Clamp(FMath::RoundToInt(LengthCm / 95.f), 1, 48);
+	const float Step = LengthCm / static_cast<float>(Drums);
+	const auto Ring = [&](double X0, double X1, float K0, float K1, float TurnDeg, int32 Id, float Rusty)
 	{
-		const float A0 = 360.f * static_cast<float>(S) / Sides, A1 = 360.f * static_cast<float>(S + 1) / Sides;
-		const FLinearColor& C = S % 2 == 0 ? Steel : Worn;
-		Solid.Quad(X0 + Rim(0.72f, A0), X1 + Rim(0.72f, A0), X1 + Rim(0.72f, A1), X0 + Rim(0.72f, A1), C, C, C, C, None, None, None, None);
+		for (int32 S = 0; S < Sides; ++S)
+		{
+			const float A0 = TurnDeg + 360.f * static_cast<float>(S) / Sides, A1 = TurnDeg + 360.f * static_cast<float>(S + 1) / Sides;
+			const FLinearColor C = Blend(Steel, Rust, FMath::Clamp(Rusty + 0.6f * (Hash(Id, S + 40) - 0.5f), 0.f, 1.f), 0.75f + 0.5f * Hash(Id, S + 70));
+			Solid.Quad(FVector(X0, 0, 0) + Rim(K0, A0), FVector(X1, 0, 0) + Rim(K1, A0), FVector(X1, 0, 0) + Rim(K1, A1), FVector(X0, 0, 0) + Rim(K0, A1), C, C, C, C,
+				Uv(X0, K0, A0), Uv(X1, K1, A0), Uv(X1, K1, A1), Uv(X0, K0, A1));
+		}
+	};
+	for (int32 D = 0; D < Drums; ++D)
+	{
+		const double X0 = -LengthCm * 0.5 + Step * D, X1 = X0 + Step;
+		const float K = FMath::Lerp(0.66f, 0.76f, Hash(D, 1)), Turn = 360.f * Hash(D, 2);
+		Ring(X0 + 7.0, X1 - 7.0, K, K, Turn, D * 3, Hash(D, 3));
+		// Frette : deux chanfreins et un plat, plus claire là où elle frotte
+		Ring(X1 - 9.0, X1 - 5.0, K, 0.85f, Turn, D * 3 + 1, 0.2f);
+		Ring(X1 - 5.0, X1 + 5.0, 0.85f, 0.85f, Turn, D * 3 + 2, 0.1f);
+		Ring(X1 + 5.0, X1 + 9.0, 0.85f, 0.64f, Turn, D * 3 + 2, 0.2f);
 	}
-	// Dents en hélice : elles mordent l'une après l'autre quand le rouleau tourne
-	const int32 Teeth = FMath::Clamp(FMath::RoundToInt(LengthCm / 26.f), 4, 220);
+	// Dents larges au bout usé, en hélice : elles mordent l'une après l'autre quand le rouleau tourne
+	const int32 Teeth = FMath::Clamp(FMath::RoundToInt(LengthCm / 24.f), 4, 220);
 	for (int32 T = 0; T < Teeth; ++T)
 	{
-		const float At = -LengthCm * 0.5f + LengthCm * (static_cast<float>(T) + 0.5f) / static_cast<float>(Teeth);
-		const float Deg = 137.5f * static_cast<float>(T);
-		const FVector C(At, 0, 0);
-		const FVector Tip = C + Rim(1.12f, Deg + 16.f);
-		const FVector B0 = C + Rim(0.68f, Deg - 15.f) - FVector(13, 0, 0), B1 = C + Rim(0.68f, Deg - 15.f) + FVector(13, 0, 0);
-		const FVector B2 = C + Rim(0.68f, Deg + 15.f) + FVector(13, 0, 0), B3 = C + Rim(0.68f, Deg + 15.f) - FVector(13, 0, 0);
-		Solid.Tri(B0, B1, Tip, Steel, Steel, Edge, None, None, None);
-		Solid.Tri(B1, B2, Tip, Steel, Steel, Edge, None, None, None);
-		Solid.Tri(B2, B3, Tip, Steel, Steel, Edge, None, None, None);
-		Solid.Tri(B3, B0, Tip, Steel, Steel, Edge, None, None, None);
+		const float Worn = Hash(T, 11);
+		const double At = -LengthCm * 0.5 + LengthCm * (T + 0.5) / Teeth;
+		const float Deg = 137.5f * static_cast<float>(T) + 14.f * (Hash(T, 12) - 0.5f);
+		const float Wide = FMath::Lerp(12.f, 19.f, Hash(T, 13)), Top = FMath::Lerp(1.12f, 0.98f, Worn * Worn);
+		const float Crown = Wide * FMath::Lerp(0.3f, 0.62f, Worn);
+		// Base en quatre coins, sommet plat plus petit, couché dans le sens du mors
+		const float BaseA[4] = {-15.f, -15.f, 14.f, 14.f}, TopA[4] = {4.f, 4.f, 13.f, 13.f};
+		const float Way[4] = {-1.f, 1.f, 1.f, -1.f};
+		FVector B[4], P[4];
+		for (int32 I = 0; I < 4; ++I)
+		{
+			B[I] = FVector(At + Way[I] * Wide, 0, 0) + Rim(0.62f, Deg + BaseA[I]);
+			P[I] = FVector(At + Way[I] * Crown, 0, 0) + Rim(Top * (I < 2 ? 1.f : 0.96f), Deg + TopA[I]);
+		}
+		const FLinearColor Low = Blend(Steel, Rust, Hash(T, 14), 0.8f), High = Blend(Steel, Bare, 0.35f + 0.45f * Hash(T, 15), 1.f);
+		for (int32 I = 0; I < 4; ++I)
+		{
+			const int32 J = (I + 1) % 4;
+			const double U = 0.31 * T + 0.2 * I;
+			Solid.Quad(B[I], P[I], P[J], B[J], Low, High, High, Low, FVector2D(U, -4.0), FVector2D(U + 0.04, -4.4), FVector2D(U + 0.2, -4.4), FVector2D(U + 0.26, -4.0));
+		}
+		const FLinearColor Shine = Blend(High, Bare, 0.5f, 1.f);
+		Solid.Quad(P[0], P[1], P[2], P[3], Shine, Shine, Shine, Shine, FVector2D(0.31 * T, -5.0), FVector2D(0.31 * T + 0.2, -5.0), FVector2D(0.31 * T + 0.2, -5.15), FVector2D(0.31 * T, -5.15));
 	}
 }

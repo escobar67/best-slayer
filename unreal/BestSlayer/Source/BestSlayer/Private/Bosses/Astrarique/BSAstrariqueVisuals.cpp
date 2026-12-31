@@ -8,10 +8,15 @@
 #include "Bosses/Astrarique/BSAstrarique.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
+#include "Vfx/BSAaaWorld.h"
+#include "Vfx/BSAaaZone.h"
 #include "Vfx/BSVfxDanger.h"
 #include "Vfx/BSVfxRecipes.h"
 #include "Vfx/BSVfxWorld.h"
@@ -24,7 +29,6 @@ namespace
 	constexpr float AstraShapeCm = 100.f;
 	/** Part de blanc du cœur des lueurs et du bord des quartiers. */
 	constexpr float AstraPaleShare = 0.55f;
-	constexpr float AstraRimShare = 0.2f;
 	/** Coque : la surbrillance multiplie déjà par 4 (Gain de M_TelegraphOverlay) ; ramenée au dosage du jeu Godot. */
 	constexpr float AstraShellGain = 1.f;
 	/** Coque : part de l'éclat (ouverture, coup encaissé) dans la lumière. */
@@ -46,11 +50,6 @@ namespace
 	constexpr float AstraMoonHalo = 1.14f;
 	constexpr float AstraMoonTailLength = 1.5f;
 	constexpr int32 AstraMoonTailSteps = 6;
-	/** Bandes au sol : retrait maximal de leur bord cassé (cm), hauteur de leurs éclats. */
-	constexpr float AstraBandInsetCm = 10.f;
-	constexpr float AstraBandSpikeCm = 38.f;
-	/** Part du liseré laissée vide : des plaques séparées, jamais un cercle net. */
-	constexpr float AstraBandRimGap = 0.42f;
 	/** Lueur des lunes et du poids en course : le cœur reste de la pierre sombre. */
 	constexpr float AstraMoonGlow = 1.5f;
 	constexpr float AstraWeightGlowLow = 0.4f;
@@ -67,25 +66,18 @@ namespace
 
 	/** Alignement : colonnes des marques, fil de visée et hauteur du laser (cm), ouverture et fermeture (s). */
 	constexpr float AstraPillarCm = 900.f;
-	constexpr float AstraPillarRadiusCm = 16.f;
+	constexpr float AstraPillarRadiusCm = 9.f;
+	/** Lunes, colonnes et rayon s'effacent contre l'objectif : tout à fait à moins de AstraLensNearCm, pleins AstraLensFadeCm plus loin. */
+	constexpr float AstraLensNearCm = 90.f;
+	constexpr float AstraLensFadeCm = 180.f;
 	constexpr float AstraPillarGrowS = 0.12f;
 	constexpr float AstraThreadRadiusCm = 5.f;
 	constexpr float AstraBeamHeightCm = 110.f;
 	constexpr float AstraBeamOpenS = 0.06f;
 	constexpr float AstraBeamCloseS = 0.2f;
 
-	/** Cadran : plaques du bord, retrait maximal, éclats dressés, extinction après la détonation. */
-	constexpr float AstraDialPlateRad = 0.07f;
-	constexpr float AstraDialInset = 0.03f;
-	constexpr float AstraDialBandCm = 22.f;
-	constexpr float AstraDialSpikeCm = 85.f;
-	/** Éclats des arêtes, rentrés dans le quartier menacé ; éclats semés dans le quartier. */
-	constexpr float AstraDialEdgeInsetCm = 45.f;
-	constexpr int32 AstraDialSown = 34;
-	constexpr float AstraDialFadeS = 0.15f;
-	constexpr float AstraDialLiftCm = 8.f;
-	constexpr float AstraDialBlastS = 0.4f;
-	constexpr float AstraDialBlastRise = 4.f;
+	/** Zones du Cadran (ABSAaaWorld::FeedZone) : loin des numéros que le boss donne aux siennes. */
+	constexpr int32 AstraDialZone = 910000;
 
 	/** Débris : places (pierres, braises). */
 	constexpr int32 AstraRubblePlaces = 150;
@@ -135,43 +127,6 @@ namespace
 		{
 			Triangle(A, B, C, FVector::UpVector, true);
 			Triangle(A, C, D, FVector::UpVector, true);
-		}
-
-		/** Gerbe de cristaux semée entre A et B : trois aiguilles étroites à facettes, inégales, écartées. Jamais une plaque dressée. */
-		void Spike(const FVector& A, const FVector& B, float HeightCm, float Lean)
-		{
-			const FVector Along = B - A;
-			const FVector Way = Along.GetSafeNormal();
-			const FVector Across(-Way.Y, Way.X, 0.f);
-			const float Half = FMath::Clamp(static_cast<float>(Along.Size()) * 0.09f, 2.f, 6.f);
-			for (int32 i = 0; i < 3; ++i)
-			{
-				const float Luck = FMath::Frac(Lean * 7.31f + 0.37f * static_cast<float>(i));
-				const float Size = i == 1 ? 1.f : 0.35f + 0.4f * Luck;
-				const FVector Foot = A + Along * (0.2f + 0.3f * static_cast<float>(i) + 0.12f * (Luck - 0.5f)) + Across * (Half * 3.f * (Luck - 0.5f));
-				const FVector Tip = Foot + (Way * (Lean - 0.5f) + Across * (Luck - 0.5f)) * (HeightCm * Size * 0.55f) + FVector(0.f, 0.f, HeightCm * Size);
-				const FVector P[3] = {Foot + Way * (Half * Size), Foot + (Across * 0.87f - Way * 0.5f) * (Half * Size), Foot - (Across * 0.87f + Way * 0.5f) * (Half * Size)};
-				for (int32 k = 0; k < 3; ++k)
-				{
-					const FVector Middle = (P[k] + P[(k + 1) % 3]) * 0.5f - Foot;
-					Triangle(P[k], P[(k + 1) % 3], Tip, Middle.GetSafeNormal(), true);
-				}
-			}
-		}
-
-		/** Voile d'un quartier en plaques disjointes, plus serrées vers le bord : le sol reste visible entre elles. */
-		void Cracked(const FVector& A, const FVector& B, float RadiusCm, int32 Seed)
-		{
-			constexpr int32 Rows = 10;
-			for (int32 i = 1; i < Rows; ++i)
-			{
-				const float K = static_cast<float>(i) / static_cast<float>(Rows);
-				if (BSAstrariqueMath::VisualHash(Seed * 13 + i) > 0.35f + 0.6f * K) { continue; }
-				const float R0 = RadiusCm * (K + 0.02f * BSAstrariqueMath::VisualHash(Seed * 17 + i));
-				const float R1 = RadiusCm * (K + 1.f / static_cast<float>(Rows) - 0.03f * BSAstrariqueMath::VisualHash(Seed * 19 + i));
-				const float S0 = 0.04f + 0.16f * BSAstrariqueMath::VisualHash(Seed * 23 + i), S1 = 0.96f - 0.16f * BSAstrariqueMath::VisualHash(Seed * 29 + i);
-				Quad(FMath::Lerp(A, B, S0) * R0, FMath::Lerp(A, B, S0 * 0.4f) * R1, FMath::Lerp(A, B, S1) * R1, FMath::Lerp(A, B, S1 * 0.92f) * R0);
-			}
 		}
 
 		/** Tétraèdre à facettes. */
@@ -280,6 +235,19 @@ void UBSAstrariqueVisuals::PlaceShape(UStaticMeshComponent* Shape, const FVector
 	}
 }
 
+float UBSAstrariqueVisuals::LensRoom(const FVector& From, const FVector& To, float RadiusCm) const
+{
+	const UWorld* World = GetWorld();
+	const APlayerController* Seer = World ? World->GetFirstPlayerController() : nullptr;
+	if (!Seer || !Seer->PlayerCameraManager) { return 1.f; }
+	const FVector Eye = Seer->PlayerCameraManager->GetCameraLocation();
+	const FVector Way = To - From;
+	const double Length = FMath::Max(Way.Size(), 0.01);
+	const double Along = FMath::Clamp(FVector::DotProduct(Eye - From, Way) / Length, 0.0, Length);
+	const float Away = static_cast<float>(FVector::Dist(Eye, From + Way * (Along / Length))) - RadiusCm;
+	return FMath::SmoothStep(0.f, 1.f, FMath::Clamp((Away - AstraLensNearCm) / AstraLensFadeCm, 0.f, 1.f));
+}
+
 void UBSAstrariqueVisuals::PlaceRod(UStaticMeshComponent* Rod, const FVector& From, const FVector& To, float RadiusCm) const
 {
 	const FVector Along = To - From;
@@ -337,9 +305,6 @@ void UBSAstrariqueVisuals::Begin(ABSAstrarique& InBoss)
 	// Lunes : créées à la demande (17 au plus en phase 2), matériaux partagés
 	MoonHaloMaterial = MakeGlow(RimParent, Violet, AstraHaloGain);
 	MoonTailMaterial = MakeGlow(GlowParent, Violet);
-	BandVeilMaterial = MakeGlow(GlowParent, Violet);
-	BandRimMaterial = MakeGlow(GlowParent, Violet);
-	OrbitBands = MakeSculpt();
 
 	// Poids : modèle du jeu (props > weight), sinon une sphère de pierre
 	UStaticMesh* WeightMesh = nullptr;
@@ -373,15 +338,6 @@ void UBSAstrariqueVisuals::Begin(ABSAstrarique& InBoss)
 	for (int32 i = 0; i < 2; ++i)
 	{
 		BeamEnds.Add(MakeShape(SphereMesh, BeamCoreMaterial));
-	}
-
-	// Quartiers du Cadran : deux étapes
-	for (int32 Stage = 0; Stage < 2; ++Stage)
-	{
-		DialVeils.Add(MakeGlow(GlowParent, Violet));
-		DialRims.Add(MakeGlow(GlowParent, FMath::Lerp(Violet, FLinearColor::White, AstraRimShare)));
-		DialBodies.Add(MakeSculpt());
-		DialFronts.Add(MakeSculpt());
 	}
 
 	// Débris
@@ -425,7 +381,7 @@ void UBSAstrariqueVisuals::TickComponent(float DeltaTime, ELevelTick TickType, F
 	TickMoons(DeltaTime);
 	TickWeight(DeltaTime);
 	TickAlignment(DeltaTime);
-	TickDial(DeltaTime);
+	TickDial();
 	TickDebris(DeltaTime);
 	TickLight(DeltaTime);
 }
@@ -445,15 +401,13 @@ void UBSAstrariqueVisuals::TintOmens()
 			Mid->SetVectorParameterValue(TEXT("Color"), FMath::Lerp(Violet, FLinearColor::White, White));
 		}
 	};
-	for (UMaterialInstanceDynamic* Mid : {MoonHaloMaterial.Get(), MoonTailMaterial.Get(), BandVeilMaterial.Get(), BandRimMaterial.Get(), WeightGlow.Get(),
+	for (UMaterialInstanceDynamic* Mid : {MoonHaloMaterial.Get(), MoonTailMaterial.Get(), WeightGlow.Get(),
 		PillarMaterial.Get(), BeamSheathMaterial.Get()})
 	{
 		Paint(Mid, 0.f);
 	}
 	Paint(BeamCoreMaterial, AstraPaleShare);
 	Paint(EmberMaterial, AstraPaleShare);
-	for (UMaterialInstanceDynamic* Mid : DialVeils) { Paint(Mid, 0.f); }
-	for (UMaterialInstanceDynamic* Mid : DialRims) { Paint(Mid, AstraRimShare); }
 	StrikeLight->SetLightColor(Violet);
 }
 
@@ -502,11 +456,6 @@ void UBSAstrariqueVisuals::TickShell(float Dt)
 	ShellLattice->SetWorldTransform(FTransform(FRotator(0.f, ShellYaw, 0.f), At, Size * 0.5f));
 }
 
-bool UBSAstrariqueVisuals::DrawsOrbitBands() const
-{
-	return bShowEffects && BandVeilMaterial && BandRimMaterial;
-}
-
 // --- Orbites --------------------------------------------------------------------------------------------------------
 
 void UBSAstrariqueVisuals::BuildShellLattice()
@@ -544,14 +493,11 @@ void UBSAstrariqueVisuals::BuildShellLattice()
 	Lattice.Send(ShellLattice, 0, LatticeMaterial);
 }
 
-void UBSAstrariqueVisuals::BuildOrbitBands()
+void UBSAstrariqueVisuals::BuildMoonTails()
 {
 	const FBSAstrariqueOrbits& Orbits = Boss->GetOrbits();
 	const float OrbCm = BSUnits::Meters(Boss->GetAttackValue(TEXT("orbits"), TEXT("orb_radius"), 0.7f));
-	const float ReachCm = OrbCm + BSUnits::Meters(Boss->GetAttackValue(TEXT("orbits"), TEXT("hero_radius"), 0.5f));
 	const float OrbZ = BSUnits::Meters(Boss->GetAttackValue(TEXT("orbits"), TEXT("orb_height"), 1.f));
-	FAstraMesh Veil;
-	FAstraMesh Rim;
 	while (MoonTails.Num() < Orbits.Rings.Num())
 	{
 		MoonTails.Add(MakeSculpt());
@@ -561,42 +507,6 @@ void UBSAstrariqueVisuals::BuildOrbitBands()
 	{
 		const FBSAstrariqueRing& Ring = Orbits.Rings[r];
 		TailSpeeds.Add(Ring.SpeedDeg);
-		// Bande = ce que l'orbe touche vraiment (son rayon et celui du héros) : entre deux bandes, on est à l'abri.
-		const int32 Plates = FMath::Max(FMath::CeilToInt(UE_TWO_PI * Ring.Radius / 75.f), 12);
-		for (int32 i = 0; i < Plates; ++i)
-		{
-			const int32 Plate = r * 401 + i;
-			const FVector A = BSAstrariqueMath::DirFromAngle(UE_TWO_PI * static_cast<float>(i) / static_cast<float>(Plates));
-			const FVector B = BSAstrariqueMath::DirFromAngle(UE_TWO_PI * static_cast<float>(i + 1) / static_cast<float>(Plates));
-			const float In = FMath::Max(Ring.Radius - ReachCm, 0.f) + AstraBandInsetCm * BSAstrariqueMath::VisualHash(Plate);
-			const float Out = Ring.Radius + ReachCm - AstraBandInsetCm * BSAstrariqueMath::VisualHash(Plate + 17);
-			// Dalles disjointes : le sol reste visible entre elles, jamais un aplat
-			constexpr int32 Rows = 3;
-			for (int32 Row = 0; Row < Rows; ++Row)
-			{
-				const int32 Slab = Plate * 7 + Row;
-				if (BSAstrariqueMath::VisualHash(Slab) < 0.3f) { continue; }
-				const float R0 = FMath::Lerp(In, Out, (static_cast<float>(Row) + 0.05f + 0.1f * BSAstrariqueMath::VisualHash(Slab + 3)) / static_cast<float>(Rows));
-				const float R1 = FMath::Lerp(In, Out, (static_cast<float>(Row) + 0.95f - 0.1f * BSAstrariqueMath::VisualHash(Slab + 11)) / static_cast<float>(Rows));
-				const float S0 = 0.04f + 0.12f * BSAstrariqueMath::VisualHash(Slab + 19), S1 = 0.96f - 0.12f * BSAstrariqueMath::VisualHash(Slab + 23);
-				Veil.Quad(FMath::Lerp(A, B, S0) * R0, FMath::Lerp(A, B, S0 * 0.5f) * R1, FMath::Lerp(A, B, S1) * R1, FMath::Lerp(A, B, S1 * 0.95f) * R0);
-			}
-			const float Band = 7.f + 9.f * BSAstrariqueMath::VisualHash(Plate + 29);
-			if (BSAstrariqueMath::VisualHash(Plate + 67) > AstraBandRimGap)
-			{
-				Rim.Quad(A * In, A * (In + Band), B * (In + Band * 0.4f), B * In);
-			}
-			if (BSAstrariqueMath::VisualHash(Plate + 79) > AstraBandRimGap)
-			{
-				Rim.Quad(A * (Out - Band * 0.4f), A * Out, B * Out, B * (Out - Band));
-			}
-			if (i % 2 == 0)
-			{
-				const float Lean = BSAstrariqueMath::VisualHash(Plate + 41);
-				Rim.Spike(A * (In + 14.f), B * (In + 14.f), AstraBandSpikeCm * (0.3f + Lean), Lean);
-				Rim.Spike(A * (Out - 14.f), B * (Out - 14.f), AstraBandSpikeCm * (0.3f + BSAstrariqueMath::VisualHash(Plate + 53)), Lean);
-			}
-		}
 		// Traînées courbées sur l'anneau, derrière chaque lune ; la sculpture tourne avec lui.
 		FAstraMesh Tail;
 		const float Back = Ring.SpeedDeg >= 0.f ? -1.f : 1.f;
@@ -625,12 +535,6 @@ void UBSAstrariqueVisuals::BuildOrbitBands()
 		}
 		MoonTails[r]->SetWorldLocation(Orbits.Center + FVector(0.f, 0.f, OrbZ));
 	}
-	if (BandVeilMaterial && BandRimMaterial)
-	{
-		Veil.Send(OrbitBands, 0, BandVeilMaterial);
-		Rim.Send(OrbitBands, 1, BandRimMaterial);
-	}
-	OrbitBands->SetWorldLocation(Orbits.Center + FVector(0.f, 0.f, AstraDialLiftCm));
 }
 
 void UBSAstrariqueVisuals::TickMoons(float Dt)
@@ -646,7 +550,7 @@ void UBSAstrariqueVisuals::TickMoons(float Dt)
 		{
 			Moons.SetNum(Count);
 			MoonRiseS = FMath::Max(-Clock, 0.1f);
-			BuildOrbitBands();
+			BuildMoonTails();
 		}
 		MoonRise = AstraEase(1.f + FMath::Min(Clock, 0.f) / MoonRiseS);
 		MoonGrow = MoonRise;
@@ -672,12 +576,6 @@ void UBSAstrariqueVisuals::TickMoons(float Dt)
 			Body->SetCastShadow(true); // son ombre dit où elle passe
 		}
 	}
-	// Bandes au sol : montent avec la préparation, s'effacent quand les lunes partent (elles disent alors le danger).
-	BandGrow = Count > 0 && !bTurning ? 1.f : BSAstrariqueMath::Approach(BandGrow, 0.f, Dt, AstraMoonFadeS);
-	AstraLit(BandVeilMaterial, (0.05f + 0.08f * MoonRise) * BandGrow);
-	AstraLit(BandRimMaterial, (0.6f + 0.9f * MoonRise) * BandGrow);
-	OrbitBands->SetVisibility(BandGrow > 0.f && BandVeilMaterial != nullptr);
-
 	AstraLit(MoonHaloMaterial, AstraMoonGlow * FMath::Clamp(MoonGrow, 0.f, 1.f));
 	// Traînées : pleines en rotation, elles s'effacent avec les lunes au lieu de disparaître d'un coup.
 	if (bTurning)
@@ -700,8 +598,10 @@ void UBSAstrariqueVisuals::TickMoons(float Dt)
 		const bool bShown = i < Moons.Num();
 		const float Size = bShown ? RadiusCm * 2.f * FMath::Clamp(MoonGrow, 0.f, 1.f) : 0.f;
 		const FVector At = bShown ? Moons[i] - FVector(0.f, 0.f, (1.f - MoonRise) * RadiusCm * 2.f) : FVector::ZeroVector;
-		PlaceShape(MoonBodies[i], At, FRotator::ZeroRotator, FVector(Size));
-		PlaceShape(MoonHalos[i], At, FRotator::ZeroRotator, FVector(Size * AstraMoonHalo));
+		// Collée à l'objectif, la lune se retire : elle bouchait le bas de l'écran, barre de vie comprise
+		const float Room = LensRoom(At, At, RadiusCm);
+		PlaceShape(MoonBodies[i], At, FRotator::ZeroRotator, FVector(Size * Room));
+		PlaceShape(MoonHalos[i], At, FRotator::ZeroRotator, FVector(Size * AstraMoonHalo * Room));
 	}
 }
 
@@ -756,14 +656,14 @@ void UBSAstrariqueVisuals::TickAlignment(float Dt)
 		Links.Add(MakeShape(RodMesh, PillarMaterial));
 		PillarGrow.Add(0.f);
 	}
-	AstraLit(PillarMaterial, 5.f);
+	AstraLit(PillarMaterial, 3.f);
 	const FVector Up(0.f, 0.f, 1.f);
 	for (int32 i = 0; i < Pillars.Num(); ++i)
 	{
 		PillarGrow[i] = BSAstrariqueMath::Approach(PillarGrow[i], i < Lit ? 1.f : 0.f, Dt, AstraPillarGrowS);
 		const FVector Foot = Boss->GetMarkLocation(i);
 		// La lumière tombe du ciel : la colonne descend jusqu'à la marque.
-		PlaceRod(Pillars[i], Foot + Up * (AstraPillarCm * (1.f - AstraEase(PillarGrow[i]))), Foot + Up * AstraPillarCm, AstraPillarRadiusCm * PillarGrow[i]);
+		PlaceRod(Pillars[i], Foot + Up * (AstraPillarCm * (1.f - AstraEase(PillarGrow[i]))), Foot + Up * AstraPillarCm, AstraPillarRadiusCm * PillarGrow[i] * LensRoom(Foot, Foot + Up * AstraPillarCm, AstraPillarRadiusCm));
 		const FVector Crown = FVector(Boss->GetActorLocation().X, Boss->GetActorLocation().Y, Boss->GetGroundZ() + ShellSizeCm.Z * 0.95f);
 		const FVector Star = Foot + Up * AstraPillarCm;
 		PlaceRod(Links[i], Crown, Crown + (Star - Crown) * AstraEase(PillarGrow[i]), AstraThreadRadiusCm * 0.7f * PillarGrow[i]);
@@ -790,10 +690,11 @@ void UBSAstrariqueVisuals::TickAlignment(float Dt)
 	const float Kick = 1.f + 0.8f * FMath::Clamp(1.f - (BeamAge - AstraBeamOpenS) / 0.12f, 0.f, 1.f);
 	const float Shiver = 1.f + 0.05f * FMath::Sin(BeamAge * 70.f);
 	const float Width = HalfWidthCm * Open * AstraEase(BeamFade);
+	const float Seen = LensRoom(Start, Start + Dir * LengthCm, HalfWidthCm); // il garde sa largeur au loin, et s'ouvre devant l'objectif
 	AstraLit(BeamCoreMaterial, 16.f * BeamFade);
 	AstraLit(BeamSheathMaterial, 2.2f * BeamFade);
-	PlaceRod(BeamCore, Start, Start + Dir * LengthCm, Width * 0.42f * Shiver * Kick);
-	PlaceRod(BeamSheath, Start, Start + Dir * LengthCm, Width);
+	PlaceRod(BeamCore, Start, Start + Dir * LengthCm, Width * 0.3f * Shiver * Kick * Seen);
+	PlaceRod(BeamSheath, Start, Start + Dir * LengthCm, Width * Seen);
 	BeamTearIn -= Dt;
 	if (bBeam && BeamTearIn <= 0.f)
 	{
@@ -807,91 +708,28 @@ void UBSAstrariqueVisuals::TickAlignment(float Dt)
 	// Un astre à chaque bout : le rayon va de l'un à l'autre, jamais de section nette dans le vide.
 	for (int32 i = 0; i < BeamEnds.Num(); ++i)
 	{
-		PlaceShape(BeamEnds[i], Start + Dir * (LengthCm * static_cast<float>(i)), FRotator::ZeroRotator, FVector(Width * 2.1f * Shiver));
+		PlaceShape(BeamEnds[i], Start + Dir * (LengthCm * static_cast<float>(i)), FRotator::ZeroRotator, FVector(Width * 1.5f * Shiver * LensRoom(Start + Dir * (LengthCm * static_cast<float>(i)), Start + Dir * (LengthCm * static_cast<float>(i)), Width)));
 	}
 }
 
 // --- Cadran ---------------------------------------------------------------------------------------------------------
 
-void UBSAstrariqueVisuals::BuildDialStage(int32 Stage, float RadiusCm)
+void UBSAstrariqueVisuals::FeedDial(const UObject* Host, int32 FirstId, const FVector& Center, float StartRad, int32 Sectors, int32 Stage, float RadiusCm, const FLinearColor& Color, float Progress)
 {
-	FAstraMesh Veil;
-	FAstraMesh Rim;
-	FAstraMesh Front;
-	const int32 Sectors = Boss->GetDialSectors();
 	const float Width = UE_TWO_PI / static_cast<float>(FMath::Max(Sectors, 1));
-	const int32 Steps = FMath::Max(FMath::CeilToInt(Width / AstraDialPlateRad), 4);
 	for (int32 s = 0; s < Sectors; ++s)
 	{
-		if (!BSAstrariqueMath::InDialStage(s, Stage))
-		{
-			continue;
-		}
-		const float From = Boss->GetDialStartAngle() + Width * static_cast<float>(s);
-		for (int32 i = 0; i < Steps; ++i)
-		{
-			const int32 Plate = s * 97 + i;
-			const FVector A = BSAstrariqueMath::DirFromAngle(From + Width * static_cast<float>(i) / static_cast<float>(Steps));
-			const FVector B = BSAstrariqueMath::DirFromAngle(From + Width * static_cast<float>(i + 1) / static_cast<float>(Steps));
-			// Bord en plaques cassées : chacune s'arrête à son propre rayon, jamais plus loin que la zone qui frappe.
-			const float Edge = RadiusCm * BSAstrariqueMath::BrokenEdge(Plate, AstraDialInset);
-			const float Band = AstraDialBandCm * (0.6f + BSAstrariqueMath::VisualHash(Plate + 31));
-			Veil.Cracked(A, B, Edge, Plate);
-			Rim.Quad(A * (Edge - Band), A * Edge, B * Edge, B * (Edge - Band));
-			Rim.Spike(A * Edge, B * Edge, AstraDialSpikeCm * (0.25f + BSAstrariqueMath::VisualHash(Plate + 7)), BSAstrariqueMath::VisualHash(Plate + 13));
-			// Front du télégraphe, dessiné au rayon plein puis réduit par l'échelle : un trait brisé, pas un arc net.
-			const float Inner = Edge - Band * 1.6f;
-			Front.Quad(A * Inner, A * (Edge - Band * 0.3f), B * Edge, B * (Inner + Band * 0.5f));
-		}
-		// Éclats semés dans le quartier : on voit de loin quel côté est dangereux.
-		for (int32 i = 0; i < AstraDialSown; ++i)
-		{
-			const int32 Plate = s * 307 + i * 5;
-			const float Angle = From + Width * (0.08f + 0.84f * BSAstrariqueMath::VisualHash(Plate));
-			const float Ray = RadiusCm * (0.16f + 0.78f * FMath::Sqrt(BSAstrariqueMath::VisualHash(Plate + 1)));
-			const FVector Spot = BSAstrariqueMath::DirFromAngle(Angle) * Ray;
-			const FVector Along = BSAstrariqueMath::DirFromAngle(UE_TWO_PI * BSAstrariqueMath::VisualHash(Plate + 2)) * (22.f + 34.f * BSAstrariqueMath::VisualHash(Plate + 3));
-			const FVector Across = FVector(-Along.Y, Along.X, 0.f) * 0.16f;
-			Rim.Quad(Spot - Along, Spot - Across, Spot + Along, Spot + Across);
-			Rim.Spike(Spot - Along * 0.5f, Spot + Along * 0.5f, AstraDialSpikeCm * (0.2f + 0.4f * BSAstrariqueMath::VisualHash(Plate + 4)), 0.5f);
-		}
-		// Les deux arêtes, rentrées dans le quartier menacé : le côté hérissé est celui qui frappe.
-		for (int32 Side = 0; Side < 2; ++Side)
-		{
-			const FVector Out = BSAstrariqueMath::DirFromAngle(From + (Side == 0 ? 0.f : Width));
-			const FVector In = FVector(-Out.Y, Out.X, 0.f) * (Side == 0 ? 1.f : -1.f);
-			const int32 Shards = FMath::Max(FMath::CeilToInt(RadiusCm / 90.f), 2);
-			for (int32 i = 2; i < Shards; ++i)
-			{
-				const int32 Plate = s * 211 + Side * 53 + i;
-				const FVector P0 = Out * (RadiusCm * static_cast<float>(i) / static_cast<float>(Shards));
-				const FVector P1 = Out * (RadiusCm * (static_cast<float>(i) + 0.88f) / static_cast<float>(Shards));
-				const FVector Shift = In * (AstraDialEdgeInsetCm * (0.7f + 0.6f * BSAstrariqueMath::VisualHash(Plate + 19)));
-				const float Band = AstraDialBandCm * (0.5f + BSAstrariqueMath::VisualHash(Plate));
-				Rim.Quad(P0, P1, P1 + In * Band * 0.4f, P0 + In * Band);
-				Rim.Spike(P0 + Shift, P1 + Shift, AstraDialSpikeCm * (0.2f + BSAstrariqueMath::VisualHash(Plate + 5)), BSAstrariqueMath::VisualHash(Plate + 11));
-			}
-		}
-	}
-	Veil.Send(DialBodies[Stage], 0, DialVeils[Stage]);
-	Rim.Send(DialBodies[Stage], 1, DialRims[Stage]);
-	Front.Send(DialFronts[Stage], 0, DialRims[Stage]);
-	const FVector At = Boss->GetAttackCenter() + FVector(0.f, 0.f, AstraDialLiftCm);
-	DialBodies[Stage]->SetWorldLocation(At);
-	DialFronts[Stage]->SetWorldLocation(At);
-}
-
-void UBSAstrariqueVisuals::BuildDial()
-{
-	const float RadiusCm = BSUnits::Meters(Boss->GetAttackValue(TEXT("dial"), TEXT("radius"), 14.f));
-	for (int32 Stage = 0; Stage < 2; ++Stage)
-	{
-		DialBlastLeft[Stage] = 0.f;
-		DialLevel[Stage] = 0.f;
-		if (DialVeils[Stage] && DialRims[Stage])
-		{
-			BuildDialStage(Stage, RadiusCm);
-		}
+		if (!BSAstrariqueMath::InDialStage(s, Stage)) { continue; }
+		FBSAaaZoneMark Mark;
+		Mark.Shape = 4;
+		Mark.Center = Center;
+		Mark.Dir = BSAstrariqueMath::DirFromAngle(StartRad + Width * (static_cast<float>(s) + 0.5f));
+		Mark.HalfAlong = Mark.HalfAcross = RadiusCm;
+		Mark.HalfDeg = FMath::RadiansToDegrees(Width) * 0.5f;
+		Mark.Color = Color;
+		Mark.Progress = Progress;
+		Mark.Seed = 700 + 13 * s + Stage;
+		ABSAaaWorld::FeedZone(Host, FirstId + s, Mark);
 	}
 }
 
@@ -901,7 +739,6 @@ void UBSAstrariqueVisuals::DialBlast(int32 Stage)
 	{
 		return;
 	}
-	DialBlastLeft[Stage] = 1.f;
 	Strobe(Boss->GetAttackCenter() + FVector(0.f, 0.f, 250.f), AstraStrobeCd * 1.4f);
 	// Gerbes dans les seuls quartiers qui frappent.
 	const float RadiusCm = BSUnits::Meters(Boss->GetAttackValue(TEXT("dial"), TEXT("radius"), 14.f));
@@ -924,51 +761,14 @@ void UBSAstrariqueVisuals::DialBlast(int32 Stage)
 	}
 }
 
-void UBSAstrariqueVisuals::TickDial(float Dt)
+void UBSAstrariqueVisuals::TickDial()
 {
+	// Les quartiers sont faits des mêmes dalles brisées que tous les dangers du jeu : elles se lèvent, puis éclatent au coup
 	const int32 Stage = Boss->GetDialStage();
-	if (Stage == 0 && (DialShown != 0 || !FMath::IsNearlyEqual(DialBuiltAngle, Boss->GetDialStartAngle())))
+	if (Stage >= 0)
 	{
-		DialBuiltAngle = Boss->GetDialStartAngle();
-		BuildDial();
-	}
-	DialShown = Stage;
-	for (int32 s = 0; s < 2; ++s)
-	{
-		const bool bAnnounced = Stage == s;
-		const float Blast = DialBlastLeft[s];
-		DialBlastLeft[s] = FMath::Max(Blast - Dt / AstraDialBlastS, 0.f);
-		DialLevel[s] = bAnnounced ? 1.f : BSAstrariqueMath::Approach(DialLevel[s], 0.f, Dt, AstraDialFadeS);
-		const bool bShown = (DialLevel[s] > 0.f || Blast > 0.f) && DialVeils[s] && DialRims[s];
-		DialBodies[s]->SetVisibility(bShown);
-		const float Progress = Boss->GetDialProgress();
-		DialFronts[s]->SetVisibility(bShown && bAnnounced && Progress > 0.02f);
-		if (!bShown)
-		{
-			continue;
-		}
-		if (Blast > 0.f)
-		{
-			// Détonation : les éclats jaillissent, le voile flambe un instant puis tout s'éteint (jamais une flaque qui reste).
-			const float Fade = Blast * Blast;
-			AstraLit(DialVeils[s], 0.9f * Fade * Fade);
-			AstraLit(DialRims[s], 6.f * Fade);
-			DialBodies[s]->SetWorldScale3D(FVector(1.f, 1.f, 1.f + AstraDialBlastRise * (1.f - Fade)));
-			continue;
-		}
-		// Annonce : voile qui dit le côté dangereux sans cacher le sol ni les ennemis, bord franc, qui monte vers le coup.
-		// Interrompue (Étourdi, phase), elle s'éteint en un souffle à sa taille du moment.
-		if (!bAnnounced)
-		{
-			AstraLit(DialVeils[s], 0.2f * DialLevel[s]);
-			AstraLit(DialRims[s], 3.f * DialLevel[s]);
-			continue;
-		}
-		const float Pulse = 0.85f + 0.15f * FMath::Sin(Progress * Progress * 40.f);
-		AstraLit(DialVeils[s], 0.08f + 0.12f * Progress);
-		AstraLit(DialRims[s], (0.8f + 1.2f * Progress) * Pulse);
-		DialBodies[s]->SetWorldScale3D(FVector(1.f, 1.f, 0.35f + 0.65f * AstraEase(Progress)));
-		DialFronts[s]->SetWorldScale3D(FVector(FMath::Max(Progress, 0.02f), FMath::Max(Progress, 0.02f), 1.f));
+		FeedDial(Boss.Get(), AstraDialZone + Stage * 64, Boss->GetAttackCenter(), Boss->GetDialStartAngle(), Boss->GetDialSectors(), Stage,
+			BSUnits::Meters(Boss->GetAttackValue(TEXT("dial"), TEXT("radius"), 14.f)), Boss->GetAstralColor(), Boss->GetDialProgress());
 	}
 }
 

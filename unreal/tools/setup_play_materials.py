@@ -12,7 +12,8 @@ Crée sous /Game/BestSlayer/Materials/Play/ (chemins lus par Data/presentation.j
   - M_TelegraphOverlay : surbrillance par-dessus le modèle pendant les préparations des ennemis et du boss
     (ABSEnemyBase / ABSBossBase > TelegraphOverlay ; paramètres Color, Intensity), plus forte sur les contours.
   - M_CombatFx : effets de coup (ABSCombatFx ; paramètre Gain, couleur et opacité par sommet).
-  - M_Orb : orbe du Tireur (ABSPlayOrb ; paramètres Color, Intensity), énergie additive au cœur clair.
+  - M_OrbAcid : orbe du Tireur (ABSPlayOrb ; Color, Intensity), acide qui bout : veines claires, masse sombre, bord irrégulier.
+  - M_Orb : énergie additive unie des repères et des facettes (Color, Intensity).
 Rapport : unreal/BestSlayer/Saved/play_materials.json.
 """
 import json
@@ -231,6 +232,33 @@ def glow_surface(name, default_color, default_intensity, gain, core):
     finish(mat)
 
 
+ACID_BOIL = """float3 p = N * 3.2 - float3(0.0, 0.0, T * 1.7);
+p += 0.65 * sin(p.yzx * 1.9 + T * 2.3);
+float boil = 0.5 + 0.5 * sin(p.x * 1.8 + sin(p.y * 2.4) + sin(p.z * 2.0));
+"""
+
+
+def acid_orb():
+    """Orbe du Tireur. Une boule unie brûlait en disque blanc : le liquide bout, seules ses veines et son bord brillent."""
+    mat = fresh_material("M_OrbAcid")
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    color = vector(mat, "Color", unreal.LinearColor(0.06, 0.87, 0.02, 1.0), -900, 0)
+    intensity = scalar(mat, "Intensity", 1.5, -900, 200)
+    normal = expr(mat, unreal.MaterialExpressionVertexNormalWS, -900, 300)
+    view = expr(mat, unreal.MaterialExpressionCameraVectorWS, -900, 380)
+    time = expr(mat, unreal.MaterialExpressionTime, -900, 460)
+    em = custom(mat, "M_OrbAcid : lumière", ACID_BOIL + """float rim = 1.0 - saturate(dot(N, V));
+float vein = smoothstep(0.60, 0.96, boil);
+return Color.rgb * Intensity * (0.22 + 1.1 * rim * rim + 2.2 * vein * (0.45 + 0.55 * rim));""",
+                [("Color", color, ""), ("Intensity", intensity, ""), ("N", normal, ""), ("V", view, ""), ("T", time, "")], F3, -500, 100)
+    mel.connect_material_property(em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    push = custom(mat, "M_OrbAcid : relief", ACID_BOIL + "return N * (boil - 0.45) * 9.0;",
+                  [("N", normal, ""), ("T", time, "")], F3, -500, 400)
+    mel.connect_material_property(push, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+    finish(mat)
+
+
 def combat_fx():
     """Effets de coup (ABSCombatFx) : additif non éclairé, couleur et opacité portées par les sommets."""
     mat = fresh_material("M_CombatFx")
@@ -250,6 +278,7 @@ def main():
         eal.make_directory(ROOT)
     for step in (danger_zone,
                  combat_fx,
+                 acid_orb,
                  lambda: glow_surface("M_TelegraphOverlay", unreal.LinearColor(1.0, 0.1, 0.05, 1.0), 0.0, 4.0, False),
                  lambda: glow_surface("M_Orb", unreal.LinearColor(0.06, 0.87, 0.02, 1.0), 8.0, 1.0, True)):
         try:
