@@ -1,5 +1,5 @@
 {
-	"_doc": "Où se trouve chaque matière sur chaque corps (cuire_masques.py). A, B, C : trois emplacements de planche de Data/matieres.json. `teintes` : couleurs relevées sur la carte du modèle, la plus proche gagne (L compte pour 0,45). `lueur` : zones laissées sans détail (braise, œil, peau du visage). `os` limite une matière à des os, `rugosite_min` / `rugosite_max` à une plage de la carte. `impose` : une boîte en cm du jeu (x, y, z de vue.py) mise d'office dans un emplacement. `genres` (Tank, Tireur, Pétard) : genres de pièces de blender/enemy_trio.py, qui écrit genres/<id>.png avec sa cuisson ; rien à deviner. Le résultat passe ensuite un vote de voisinage en 3D : pas de confetti ni de couture d'UV.",
+	"_doc": "Où se trouve chaque matière sur chaque corps (cuire_masques.py). A, B, C : trois emplacements de planche de Data/matieres.json. `teintes` : couleurs relevées sur la carte du modèle, la plus proche gagne (L compte pour 0,45). `lueur` : zones laissées sans détail (braise, œil, peau du visage). `os` limite une matière à des os, `rugosite_min` / `rugosite_max` à une plage de la carte. `impose` : une boîte en cm du jeu (x, y, z de vue.py) mise d'office dans un emplacement. `genres` (Tank, Tireur, Pétard, Soigneur) : genres de pièces de blender/enemy_trio.py et enemy_healer.py, qui écrivent genres/<id>.png avec sa cuisson ; rien à deviner. Le résultat passe ensuite un vote de voisinage en 3D : pas de confetti ni de couture d'UV.",
 	"contremaitre": {
 		"A": {"teintes": ["#36261f", "#1c110d", "#5e483f", "#9d7d6e", "#2a2523"]},
 		"B": {"teintes": ["#773c3e", "#4b211e", "#8f3f3a", "#a67a3c"], "rugosite_max": 0.52},
@@ -43,9 +43,7 @@
 		"lueur": {"teintes": ["#b43513", "#f09118", "#5c291f"]}
 	},
 	"soigneur": {
-		"A": {"teintes": ["#6a4731", "#5a4030"]},
-		"C": {"teintes": ["#1c1e22", "#2b2d32", "#121113", "#1f1613", "#33241c"]},
-		"lueur": {"teintes": ["#c0e0e1", "#748384"]}
+		"genres": {"A": ["h_cuivre"], "B": ["h_laiton", "h_fer", "h_fonte", "needle"], "C": ["h_toile", "h_cuir"], "lueur": ["glow", "suie", "soot", "h_nacre", "h_creuset"]}
 	},
 	"volant": {
 		"A": {"teintes": ["#5b3c2a", "#3c2b20"]},

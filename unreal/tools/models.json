@@ -185,12 +185,11 @@
 			"id": "soigneur",
 			"path": "enemies/enm_soigneur_jeu",
 			"lods": 3,
-			"source": "godot_export",
-			"godot_scene": "res://src/gameplay/enemies/soigneur.tscn",
-			"godot_script": "unreal/tools/export_enemy_shapes_glb.gd",
-			"godot_args": [
-				"soigneur"
+			"lod_triangles": [
+				5000,
+				1800
 			],
+			"source": "unreal_props",
 			"native_height_m": 2.86,
 			"game_scale": {
 				"file": "enemies.json",
@@ -208,7 +207,7 @@
 			],
 			"look": {
 				"file": "enemies.json",
-				"key": "look > default + types > soigneur"
+				"key": "look > default + types > soigneur ; modèle, clips et cartes : blender/enemy_healer.py"
 			},
 			"tag": "Soigneur"
 		},
