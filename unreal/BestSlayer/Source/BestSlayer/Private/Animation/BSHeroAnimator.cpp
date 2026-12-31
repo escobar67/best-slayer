@@ -346,10 +346,10 @@ void FBSHeroAnimator::OnHurt(const FVector& PushWorld, float Knockback)
 	bHitPending = false;
 	if (Knockback >= Config.HeavyKnockback && Config.Get(EBSHeroAnim::HitHeavy).IsValid())
 	{
-		KitPlay(EBSHeroAnim::HitHeavy, Config.HoldHitHeavy, 0.f, Config.HitBlend);
+		KitPlay(EBSHeroAnim::HitHeavy, Config.HoldHitHeavy, Config.HitFromS, Config.HitBlend);
 		return;
 	}
-	KitPlay(EBSHeroAnim::Hit, Config.HoldHit, 0.f, Config.HitBlend);
+	KitPlay(EBSHeroAnim::Hit, Config.HoldHit, Config.HitFromS, Config.HitBlend);
 	Flinch.Push(PushWorld, 1.f);
 }
 
@@ -445,7 +445,7 @@ bool FBSHeroAnimator::Tick(const FBSHeroAnimInput& In, FBSClipCommand& Out)
 	{
 		// Vie perdue sans direction (dégâts doux, réseau) : coup de face, réaction atténuée
 		bHitPending = false;
-		KitPlay(EBSHeroAnim::Hit, Config.HoldHit, 0.f, Config.HitBlend);
+		KitPlay(EBSHeroAnim::Hit, Config.HoldHit, Config.HitFromS, Config.HitBlend);
 		Flinch.Push(FVector::ZeroVector, Config.SoftFlinchStrength);
 	}
 	if (!In.bOnFloor)
