@@ -1,0 +1,424 @@
+# Prises utilisées par les bruitages Unreal
+
+Noms seulement : aucun son de ces banques n'est dans le dépôt.
+
+## Sonniss GDC (licence GDC Game Audio Bundle : jeu commercial oui, revente ou diffusion des sons seuls non, entraînement d'IA non)
+
+- 0007 / 344_Audio_-_Dinosaurs_Vol._2 / ANMLRept_Large_Herbivore_Roar_01_344_Audio_Dinosaurs_Vol_2
+- 0012 / 344_Audio_-_Elemental_Palette_Designed_Vol._1 / METLMisc_Metal_Slow_Whoosh_Rattle_Pass_By_x4_01_344_Audio_Elemental_Palette_Designed_Vol_1
+- 0024 / 344_Audio_-_Historical_Weapons_Vol._2 / WEAPSwrd_Sword_Slide_Cuts_Metallic_Impact_CM4_2_344_Audio_Medieval_Weapons_Vol_2
+- 0081 / 344_Audio_-_Cinematic_Fight_Vol._1 / FGHTImpt_4_x_Punch_Body_02_344_Audio_Cinematic_Fight_Vol_1
+- 0083 / Epic_Stock_Media_-_HD_Lock_And_Mechanism_Sound_Design_Kit / MECHLtch_Click_Deep_Mechanism_Latch_Button_Nearfield_Thunk_02_ESM_HDLM
+- 0118 / Epic_Stock_Media_-_Tower_Defense_Game / ROBTMvmt_Tower_Deploy_Hitech_Robot_Motor_Dark_Thump_Servo_Whine_04_ESM_TDG
+- 0130 / Alexander_Kopeikin_-_Emotion_and_Magic / magic_action_gesture_evil_presence_onslaught-004
+- 0132 / Alexander_Kopeikin_-_Emotion_and_Magic / magic_energy_flow_astonishment-001
+- 0136 / CB_Sounddesign_-_Applicable_Sounds_-_Organic_UI_and_Building_Games_SFX / UIMisc_Kalimba_3_Up_CB_Sounddesign_APPlicable_Sounds
+- 0149 / Cinematic_Sound_Design_-_Colossal_Impacts / Woosh_Debris
+- 0154 / Cinematic_Sound_Design_-_Interface_Infographics / Interface_Percussion_Snap
+- 0163 / Cinematic_Sound_Design_-_System_UI_Feedback_Elements / Interface_Deny_Low_Fat_Dark
+- 0167 / Cinematic_Sound_Design_-_UI_Interaction_Elements / Ting_Coins
+- 0168 / Cinematic_Sound_Design_-_Ultra_Transitions_Impacts / Impact_Hit_Rapid_Chord_Reverb
+- 0171 / Cinematic_Sound_Design_-_User_Interface / Button_Arp_Twinkle
+- 0174 / David_Dumais_Audio_-_Melee_Weapons_Sound_Effects_Pack_2 / METLFric_SWING_SCRAPE_Swift_Melee_Weapon_Swing_With_A_Long_Blade_14_DDUMAIS_MWP2
+- 0175 / David_Dumais_Audio_-_Melee_Weapons_Sound_Effects_Pack_2 / METLImpt_METAL_SWING_HIT_Weapon_Swing_To_Metallic_Body_Impact_And_Resonant_Tail_01_DDUM
+- 0188 / Epic_Stock_Media_-_Anime_Game / EXPLDsgn_Explosion_Small_Blast_Enemy_Death_Crunchy_Boom_Cartoon_Noisy_Crash_Impact_Delay_03_ESM_AG
+- 0193 / Epic_Stock_Media_-_Board_Game_-_Sound_Set_Kit_for_Tabletop_and_Digital_Games / UIClick_UI_Button_Analog_Vintage_Double_Click_Neutral_Dry_Press_11
+- 0194 / Epic_Stock_Media_-_Elemental_Mutation_Whooshes_and_Impacts / ELECMisc_Impact_Electric_Tonal_Deep_Movement_Motion_Hiss_Glitch_01_ESM_EMWI
+- 0197 / Epic_Stock_Media_-_Elemental_Mutation_Whooshes_and_Impacts / WATRImpt_Impact_Water_Deep_Submerge_Bubble_Drown_Ship_Hit_05_ESM_EMWI
+- 0202 / Epic_Stock_Media_-_Fantasy_Game_2_-_Sound_Kit_for_Enchanted_Realms / MAGAngl_Magic_Light_Spell_Enchantment_Potion_Effect_Tonal_Bright_03_ESM_FG2
+- 0206 / Epic_Stock_Media_-_Halloween_Game_-_Haunted_House_and_Horror_Audio_Scare_Kit / GORESplt_Gore_Designed_Transient_Heavy_Impact_Smash_01_ESM_HALG
+- 0328 / SoundBits_-_Vox_Bestiae_-_Source_Elements / CREAAqua_Aquatic_Creature_Gurgling_2_SNDBTS_VB-SE
+- 0330 / SoundBits_-_Vox_Bestiae_-_Source_Elements / CREAHmn_Violent_Humanoid_Creature_Exhale_Short_4_SNDBTS_VB-SE
+- 0331 / SoundBits_-_Vox_Bestiae_-_Source_Elements / CREAInsc_Insectoid_Creature_Tremble_Attack_Long_1_SNDBTS_VB-SE
+- 0401 / BluezoneCorp_-_Alien_Tripod / Bluezone_BC0292_alien_tripod_pneumatic_chemical_weapon_black_smoke_001
+- 0402 / BluezoneCorp_-_Alien_Tripod / Bluezone_BC0292_alien_tripod_texture_organic_liquid_005
+- 0403 / BluezoneCorp_-_Designed_Water / Bluezone_BC0298_designed_water_impact_006
+- 0405 / BluezoneCorp_-_Designed_Water / Bluezone_BC0298_designed_water_transition_impact_017
+- 0428 / BluezoneCorp_-_Steampunk_Machines / Bluezone_BC0305_steampunk_machine_mechanical_sequence_start_stop_025
+- 0431 / BluezoneCorp_-_Steampunk_Machines / Bluezone_BC0305_steampunk_machine_mechanical_texture_heavy_impact_011
+- 0432 / BluezoneCorp_-_Steampunk_Weapon_And_Textures / Bluezone_BC0296_steampunk_weapon_cannon_shot_013_02
+- 0433 / BluezoneCorp_-_Steampunk_Weapon_And_Textures / Bluezone_BC0296_steampunk_weapon_flare_shot_explosion_003
+- 0437 / BluezoneCorp_-_Stone_Impact / Bluezone_BC0297_stone_impact_041
+- 0439 / BluezoneCorp_-_Stone_Impact / Bluezone_BC0297_stone_impact_steel_bar_01_010
+- 0464 / CB_Sounddesign_-_Activation_2 / UIClick_UI_Click_33_CB_Sounddesign_ACTIVATION2
+- 0481 / Chupapsound_-_Essential_Scifi / GRWL_ROAR_ANGRY
+- 0483 / Chupapsound_-_Essential_Scifi / WHOOSH_PASS_SF_LOW
+- 0492 / DavidDumais_-_Explosion_SFX_Pack / EXPLReal_Medium_Realistic_Explosion_15_DDUMAIS_NONE
+- 0496 / DavidDumais_-_Robotic_Creatures_Sound_FX / CREAMisc_Heavy_Mechanical_Footsteps_03_DDUMAIS_MCSFX
+- 0500 / Doex_Studio_-_90s_Anime_SFX_Pack / Noise_Punch_006
+- 0504 / Doex_Studio_-_Qantum_UI / UI_Select_Plastic_05
+- 0588 / Justsoundeffects_-_Gore_Mini_Pack / GOREBone_Bone_Breaks_Celery_01_JSE_GMP
+- 0591 / Justsoundeffects_-_Melee_Weapons / WEAPArmr_Metal_Shield_Block_Hits_JSE_MW
+- 0592 / Justsoundeffects_-_Melee_Weapons / WEAPAxe_Long_Two-Handed_Axe_Flesh_Hit_JSE_MW
+- 0594 / Justsoundeffects_-_Melee_Weapons / WEAPSwrd_Weapon_03_Slow_Scrapes_JSE_MW
+- 0599 / Justsoundeffects_-_Steampunk_Gadgets / AIRBrst_Steam_Release_Short_03_JSE_SG_Mono
+- 0601 / Justsoundeffects_-_Steampunk_Gadgets / MECHGear_Tiny_Rotation_01_JSE_SG_Stereo
+- 0627 / Mechanical_Wave_-_Sound_Effects_Collection / BELLHand_Metallic_Bell / 22_MWSFX_SEC
+- 0632 / Mechanical_Wave_-_Torturing_Metal / METLImpt_Metal_Impact-03_MWSFX_TM
+- 0643 / Orbital_Emitter_-_Cinematic_Transitions_for_Editors_Volume_2 / 80_TheGong
+- 0649 / InMotionAudio_-_Submerge / WATRImpt_Impact20_InMotionAudio_Submerge
+- 0769 / Rescopic_Sound_-_Parallax / SCIMisc_Zap_Short_14_RSCPC_PX
+- 0775 / Rescopic_Sound_-_User_Interaction / UIClick_Select_Middle_29_RSCPC_USIN
+- 0814 / Pole_Position_-_The_Metal_Hit_Sweeteners_Library / Iron_-_Thick_-_HIT_-_Hammer
+- 0815 / Pole_Position_-_The_Metal_Hit_Sweeteners_Library / Oil_Barrel_-_HIT_-_Hammer_-_Take_2
+- 0848 / Rescopic_Sound_-_Distinct_Whooshes / WHSH_Pure_SciFi-Whoosh_Fast_03_RSCPC_DW
+- 0873 / The_Soundcatcher_-_Seismic_Activities / Staircase_Metal_Rumble_Rattling_Vibrate_Debris_D100_Seismic_Activities_03
+- 0956 / 344_Audio_-_Cymbals_From_Hell_Vol._3 / BELLMisc_Chimes_Atmos_Dark_Magic_Unsetting_Magical_01_344_Audio_Cymbals_From_Hell_Vol_3
+- 1061 / 344_Audio_-_Cymbals_From_Hell / Time_Bending_Risers_21
+- 1071 / InspectorJ_-_Essentials_01_Thunder / THUN_InsJ_Thunder_Extremely-Close_03
+- 1139 / BluezoneCorp_-_Annihilation_-_Mech / Bluezone_BC0287_annihilation_debris_falling_rock_001
+- 1140 / BluezoneCorp_-_Annihilation_-_Mech / Bluezone_BC0287_annihilation_mech_mechanical_texture_sequence_035
+- 1141 / BluezoneCorp_-_Annihilation_-_Mech / Bluezone_BC0287_annihilation_mech_mechanical_texture_sequence_modulation_002
+- 1149 / BluezoneCorp_-_Biohazard_-_Organic_Textures_and_Ambiences / Bluezone_BC0280_biohazard_creature_organic_texture_041
+- 1150 / BluezoneCorp_-_Biohazard_-_Organic_Textures_and_Ambiences / Bluezone_BC0280_biohazard_creature_organic_texture_analog_002_02
+- 1155 / BluezoneCorp_-_Building_Collapse / Bluezone_BC0275_building_collapse_debris_falling_rock_rubble_008
+- 1157 / BluezoneCorp_-_Building_Collapse / Bluezone_BC0275_building_collapse_debris_impact_glass_short_009
+- 1161 / BluezoneCorp_-_Combat_Drone / Bluezone_BC0288_combat_drone_weapon_explosion_004
+- 1163 / BluezoneCorp_-_Demolisher_-_Robot / Bluezone_BC0290_demolisher_metal_impact_002
+- 1165 / BluezoneCorp_-_Demolisher_-_Robot / Bluezone_BC0290_demolisher_robot_mechanical_footsteps_rusty_creak_005
+- 1167 / BluezoneCorp_-_Detonation_-_Explosion / Bluezone_BC0277_explosion_mortar_002_01
+- 1168 / BluezoneCorp_-_Detonation_-_Explosion / Bluezone_BC0277_explosion_urban_004_02
+- 1184 / BluezoneCorp_-_Invader_-_Alien_Creature / Bluezone_BC0286_invader_debris_impact_011
+- 1186 / BluezoneCorp_-_Soundwave_-_Robot / Bluezone_BC0284_soundwave_robot_footsteps_001
+- 1188 / BluezoneCorp_-_Soundwave_-_Robot / Bluezone_BC0284_soundwave_robot_transformation_texture_036
+- 1190 / BluezoneCorp_-_Steampunk_Mechanical_Sounds / Bluezone_BC0282_steampunk_mechanical_gear_chain_element_start_stop_014
+- 1191 / BluezoneCorp_-_Steampunk_Mechanical_Sounds / Bluezone_BC0282_steampunk_mechanical_mechanism_metal_008
+- 1192 / BluezoneCorp_-_Steampunk_Mechanical_Sounds / Bluezone_BC0282_steampunk_mechanical_mechanism_metal_039_03
+- 1226 / David_Dumais_Audio_-_Magic_Sound_FX_Pack_2 / MagicPack2_Air_Soundscapes_Broken002
+- 1229 / David_Dumais_Audio_-_Magic_Sound_FX_Pack_2 / MagicPack2_WaterExplosions_Explosion2-004
+- 1230 / David_Dumais_Audio_-_Melee_Weapons_Sound_Effects_Pack_1 / METLFric_Designed_Metal_Sword_Sheath_04_DDUMAIS_NONE
+- 1232 / David_Dumais_Audio_-_Melee_Weapons_Sound_Effects_Pack_1 / SWSH_Sword_Slash_Impact_V2_Assorted_18_DDUMAIS_NONE
+- 1235 / David_Dumais_Audio_-_Monster_Sound_FX_Pack_2 / MonsterPack2_Monster06_Attack13
+- 1236 / David_Dumais_Audio_-_Monster_Sound_FX_Pack_2 / MonsterPack2_Monster09_Death02
+- 1243 / David_Dumais_Audio_-_Steampunk_Mech_SFX / EQUIPTech_Steampunk_High_Tech_Gadget_03_DDUMAIS_NONE
+- 1244 / David_Dumais_Audio_-_Steampunk_Mech_SFX / MACHInd_Steampunk_Large_Factory_Machine_09_DDUMAIS_NONE
+- 1373 / Justsoundeffects_-_Industrial_Robot / MECHHydr_Hydraulic_Pressure_Releasing_JSE_IR_01_Stereo
+- 1390 / Justsoundeffects_-_Transition_Whooshes_Vol._1 / WHSH_Whoosh_Low_07_JSE_TW1
+- 1391 / Justsoundeffects_-_Transition_Whooshes_Vol._1 / WHSH_Whoosh_Short_06_JSE_TW1
+- 1631 / Rogue_Waves_-_Druid_Magic / MAGElem_Water_Spell_Splash_Attack_Medium_2_RogueWaves_DruidMagic
+- 1632 / Rogue_Waves_-_Druid_Magic / MAGEvil_Dark_Spell_Dark_Energy_Attack_RogueWaves_DruidMagic
+- 1660 / Shapeforms_Audio_-_Future_UI / FUI_Navigation_Swipe-2
+- 1817 / Alex_Lane_-_Resonant_Rusty_Door / ResonantRustyDoor_impact_hard_11
+- 1818 / Alex_Lane_-_Resonant_Rusty_Door / ResonantRustyDoor_impact_soft_01
+- 1895 / 344_Audio_-_Medieval_Battle / Sword_Scrapes_Multiple_Battle_Metal_Slash_Draw
+- 1938 / Blond_Panda_-_Decaying_Factory / Impact_Thin_3
+- 1943 / Bluezone_-_Black_Project_-_Mysterious_Cinematic_Samples / Bluezone_BC0262_black_project_cinematic_impact_013
+- 1944 / Bluezone_-_Cave_Creature_Sound_Effects / Bluezone_BC0272_creature_attack_whoosh_impact_003
+- 1945 / Bluezone_-_Cave_Creature_Sound_Effects / Bluezone_BC0272_creature_footstep_damp_015
+- 1946 / Bluezone_-_Cave_Creature_Sound_Effects / Bluezone_BC0272_creature_texture_mud_006
+- 1948 / Bluezone_-_Cinematic_Metal_Impacts / Bluezone_BC0258_cinematic_metal_anvil_impact_005
+- 1949 / Bluezone_-_Cinematic_Metal_Impacts / Bluezone_BC0258_cinematic_metal_impact_050
+- 1950 / Bluezone_-_Cinematic_Metal_Impacts / Bluezone_BC0258_cinematic_metal_impact_052
+- 1951 / Bluezone_-_Cinematic_Metal_Impacts / Bluezone_BC0258_cinematic_metal_impact_069
+- 1953 / Bluezone_-_Crab_-_Creature / Bluezone_BC0263_creature_crab_organic_texture_attack_impact_009
+- 1954 / Bluezone_-_Crab_-_Creature / Bluezone_BC0263_creature_crab_organic_texture_carapace_crack_squishy_003
+- 1957 / Bluezone_-_Destiny_-_Cinematic_Ambiences_And_Sound_Effects / Bluezone_BC0267_cinematic_impact_011
+- 1976 / Bluezone_-_Mountain_Dweller_-_Orc_Sound_Effects / Bluezone_BC0261_mountain_dweller_creature_orc_footstep_mud_texture_003
+- 1977 / Bluezone_-_Mountain_Dweller_-_Orc_Sound_Effects / Bluezone_BC0261_mountain_dweller_creature_orc_grunt_003
+- 1978 / Bluezone_-_Mountain_Dweller_-_Orc_Sound_Effects / Bluezone_BC0261_mountain_dweller_texture_fire_whoosh_003
+- 1979 / Bluezone_-_Mountain_Dweller_-_Orc_Sound_Effects / Bluezone_BC0261_mountain_dweller_tool_axe_whoosh_impact_003
+- 1992 / Bluezone_-_Switch_And_Button_Sound_Effects / Bluezone_BC0268_switch_button_click_high_tech_interface_001
+- 1993 / Bluezone_-_Switch_And_Button_Sound_Effects / Bluezone_BC0268_switch_button_click_high_tech_mechanical_007_01
+- 1994 / Bluezone_-_Switch_And_Button_Sound_Effects / Bluezone_BC0268_switch_button_click_ignition_002_03
+- 1995 / Bluezone_-_Switch_And_Button_Sound_Effects / Bluezone_BC0268_switch_button_click_small_005
+- 1997 / Bluezone_-_Tank_-_Explosion_Sound_Effects / Bluezone_BC0271_explosion_outdoors_large_005
+- 2029 / Coll_Anderson_-_AMBISONICS_A_-_Metal_Sound_Design_Elements / AMBISONIC_A_SD_INT_Metal_Impact_Resonant_Ring_High_Pitch_03_B
+- 2055 / Audio_Summoners_-_Future_Melee_Weapons / FMW_Weapon_Layer_Interface_40
+- 2075 / David_Dumais_Audio_-_Magic_Sound_FX_Pack_1 / Magic_Transformation03
+- 2076 / David_Dumais_Audio_-_Monster_Sound_FX_Pack_1 / Monster11_Mouth2
+- 2077 / David_Dumais_Audio_-_Monster_Sound_FX_Pack_1 / Monster1_Breathing3
+- 2078 / David_Dumais_Audio_-_Monster_Sound_FX_Pack_1 / Monster4_Call2
+- 2079 / David_Dumais_Audio_-_Monster_Sound_FX_Pack_1 / Monster9_Death10
+- 2090 / David_Dumais_Audio_-_Spells_Magic_1 / Magic_Spells_CastShort_Push14
+- 2091 / David_Dumais_Audio_-_Spells_Magic_1 / Magic_Spells_Impact_Creation20
+- 2097 / David_Dumais_Audio_-_Water_Magic_1 / Magic_Spells_CastLong_Water_General05
+- 2098 / David_Dumais_Audio_-_Water_Magic_1 / Magic_Spells_CastShort_Water_General07
+- 2099 / David_Dumais_Audio_-_Water_Magic_1 / Magic_Spells_Impact_Water_Low23
+- 2100 / David_Dumais_Audio_-_Weapon_Sounds_-_Weapon_Swings / MeleeSwingsPack_96khz_Mono_DesignedSwings12
+- 2101 / David_Dumais_Audio_-_Weapon_Sounds_-_Weapon_Swings / MeleeSwingsPack_96khz_Stereo_HighSwings15
+- 2102 / David_Dumais_Audio_-_Weapon_Sounds_-_Weapon_Swings / MeleeSwingsPack_96khz_Stereo_LowSwings31
+- 2103 / David_Dumais_Audio_-_Weapon_Sounds_-_Weapon_Swings / MeleeSwingsPack_96khz_Stereo_NormalSwings39
+- 2119 / Eiravaein_Works_-_48Kilos / PotGong_strike_medium_destructive_longfade_C#_inside_flex
+- 2150 / Federico_Soler_Fernandez_-_Effective_Trailer_Risers / Riser_078
+- 2151 / Federico_Soler_Fernandez_-_Effective_Trailer_Risers / Riser_088
+- 2181 / Coll_Anderson_-_Metal_Movement / EFX_INT_Metal_Drag_Slide_Fast_In_Smash_02_A
+- 2184 / Coll_Anderson_-_Metal_Movement / EFX_INT_Metal_Impact_Ring_Aluminium_04_A
+- 2186 / Conor_Bradley_-_Metal_Chains / Heavy_Chain-Foley_On_Wood
+- 2194 / David_Dumais_Audio_-_Air_Magic_1 / Magic_Spells_CastShort_Air_Whistling04
+- 2211 / David_Dumais_Audio_-_Ice_Frost_Magic_1 / Magic_Spells_Impact_Ice13
+- 2255 / Fox_Audio_Post-Production_-_Ghost_Whoosh / _Male_Female / SFX_Ghost_Whoosh_Female_05
+- 2256 / Fox_Audio_Post-Production_-_Ghost_Whoosh / _Male_Female / SFX_Ghost_Whoosh_Female_13
+- 2257 / Fox_Audio_Post-Production_-_Ghost_Whoosh / _Male_Female / SFX_Ghost_Whoosh_Male_03
+- 2260 / Fox_Audio_Post-Production_-_Mechanimal / _Vocalization / Mechanimal_022
+- 2320 / Olivier_Girardot_-_Hand_Guns_Sound_Effects_Pack / Bullet_rock_Impact_4
+- 2325 / Olivier_Girardot_-_Monster_Sounds_Atmospheres / Screeching_Monster_2-1
+- 2351 / Phase_4_Libraries_-_Monster_Roars / MR_-_Insect_Creature_Attack_VO_02
+- 2353 / Phase_4_Libraries_-_Monster_Roars / MR_-_Swamp_Fish_Creature_Damage_VO_08
+- 2360 / PMSFX_-_Bullet_Bys_Impacts / PM_BBI_Bullet_Impact_Dirt_3
+- 2362 / PMSFX_-_Bullet_Bys_Impacts / PM_BBI_Bullet_Impact_Hit_Body_Flesh_25
+- 2373 / PMSFX_-_Lethal_Blow / PM_LB_DESIGNED_PUNCH_SIMPLE_CLEAN_DEEP_48
+- 2375 / PMSFX_-_Lethal_Blow / PM_LB_SOURCE_PUNCH_SMACK_LETTUCE_WITHCONTACTMIC_ENHANCED_MKH8040_16
+- 2392 / PMSFX_-_Rocky_Impacts / PM_RI_Designed_19_Rocks_Impact_Hit_Big_LFE_Heavy_Designed
+- 2393 / PMSFX_-_Rocky_Impacts / PM_RI_Designed_7_Rocks_Impact_Hit_Big_LFE_Heavy_Designed
+- 2395 / PMSFX_-_Rocky_Impacts / PM_RI_Source_92_Rocks_Impact_Hit_Single_Stone
+- 2400 / PMSFX_-_Shattering_Bricks / PM_SB_DESIGNED_IMPACT_116_Impact_brick_rock_dirt_gravel_designed_multi_LFE
+- 2401 / PMSFX_-_Shattering_Bricks / PM_SB_DESIGNED_IMPACT_48_Impact_brick_rock_dirt_gravel_designed_multi_LFE
+- 2402 / PMSFX_-_Shattering_Bricks / PM_SB_SOURCE_16_Impact_brick_rock_dirt_gravel_single_hit
+- 2403 / PMSFX_-_Shattering_Bricks / PM_SB_SOURCE_61_Impact_brick_rock_dirt_gravel_single_hit
+- 2455 / Matias_Vidal_Saavedra_-Filmmaker_Ultimate_Sounds / Riser_16
+- 2756 / Shapeforms_-_Hit_Punch / PUNCH_DESIGNED_LIGHT_78
+- 2757 / Shapeforms_-_Hit_Punch / PUNCH_PERCUSSIVE_HEAVY_06
+- 2771 / SmartSoundFX_-_Impacts_Hits_Whooshes / IMPACT_METAL_Scratchy_Short_Punch_03
+- 2772 / SmartSoundFX_-_Impacts_Hits_Whooshes / IMPACT_METAL_Short_Slam_03
+- 2782 / SmartSoundFX / _Medieval / ARMOR_Body_Drop_Chain_Leather_Short_02
+- 2784 / SmartSoundFX / _Medieval / SWORD_Hit_Metal_02
+- 2847 / SmartSoundFX_-_Monsters / BEAST_01_Attack_08
+- 2940 / Submerged_Tapes_-_Polystyrene_Destruction / PD39_Polystyrene_Snap_Bone_Break_Gore_Quick_Fast_Sharp
+- 2970 / Sound_Spark_LLC_-_Electric_Arcs_and_Energy / Electric_Arc_Reverberant_Shock_Long_05
+- 2972 / Sound_Spark_LLC_-_Electric_Arcs_and_Energy / Electric_Energy_Bit_Erosion_Blast_Powerup_01
+- 3028 / SoundFxwizard_-_PARTICLES_An_Organic_Granular_Journey / PARTICLES_WHOOSH_Arrow_01
+- 3130 / Tatak_Audio_-_Rocks_and_Debris / Tatak_ROCKS_Single_Rock_Impact_on_Stones
+- 3225 / Wav_Junction_Sound_Effects_-_Rocks / 0119_Rock_Quick_Drag_On_Rock_029
+- 3312 / BlueZone_-_Heavy_Metal_Impact_Sound_Effects / Bluezone_BC0251_heavy_metal_impact_factory_door_vibrating_02_03
+- 3313 / BlueZone_-_Heavy_Metal_Impact_Sound_Effects / Bluezone_BC0251_heavy_metal_impact_large_tank_01_03
+- 3325 / BlueZone_-_Dark_Cinematic_Soundscapes_and_Sound_Effects / Bluezone_BC0248_098_whoosh_hit
+- 3331 / BlueZone_-_Cinematic_Dark_Sound_Effects / Bluezone_BC0250_impact_metal_01
+- 3345 / Baxter_Audio_-_IMPACT / 10_Hit_Deep_Thud
+- 3361 / Articulated_Sounds_-_Magic_Elements_vol.1 / MAGIC_GENERIC_Haunted_Old_Grimoire_Open_Flip_Through_Close_01
+- 3362 / Articulated_Sounds_-_Magic_Elements_vol.1 / MAGIC_ICE_Whoosh_Ice_Bloc_Debris_01
+- 3419 / Airborne_Sound_-_Tools / Saw_Circular_Porter-Cable_315_7_1_4_inch_blade_16_tooth_On_Cut_Plywood_Off
+- 3429 / Airborne_Sound_-_Organic_Whooshes / Whoosh_Organic_Fabric_Glove_Airy_Breathy_Punchy
+- 3430 / Airborne_Sound_-_Organic_Whooshes / Whoosh_Organic_Fabric_Strap_Zip_High_Stagger_Pushy
+- 3450 / Airborne_Sound_-_Electric-Magnetic / Accent_Sound_Design_Electric_Arc_Buzz_Resonant_Fizzle_Surges_Long
+- 3454 / Airborne_Sound_-_Eclectic_Whooshes_3 / Whoosh_Sound_Design_Watery_Strong_Fast_Abrupt
+- 3455 / Airborne_Sound_-_Eclectic_Whooshes_2 / Whoosh_Sound_Design_Airy_Hollow_Thick_Waver_Medium
+- 3458 / Airborne_Sound_-_Crisis_Accents / Impact_Sound_Design_Hit_Chime_Resonant_Hit_Chime_Accent_Tinkle_Fast
+- 3467 / Airborne_Sound_-_Airy_Whooshes / Whoosh_Sound_Design_Airy_Full_Forceful_Soft
+- 3469 / Airborne_Sound_-_Airy_Whooshes / Whoosh_Sound_Design_Airy_Full_Soft_Buffet_Medium
+- 3488 / 3maze_-_UI_FX / future_swipe_002
+- 3621 / L.A._Sounds_-_Transitions_003 / Reverse_Flutter_Riser_01
+- 3624 / L.A._Sounds_-_Transition_Movement_Pack_002 / Power_Whoosh_Large_05
+- 3625 / L.A._Sounds_-_Transition_Movement_Pack_002 / Sword_Ring_Scrape_Gleam_02
+- 3657 / InspectorJ_-_UI_-_Mechanical / UI_Mechanical_Turning-On_03_Raw
+- 3670 / InspectorJ_-_Hidden_Voices-_Bodyboard / BB_CreatureVoiceC_Dry_088
+- 3671 / InspectorJ_-_Hidden_Voices-_Bodyboard / BB_CreatureVoiceG_Dry_281
+- 3689 / Impact_Soundworks_-_Super_FX_8_and_16-bit_Video_Game_SFX / Misc_Glass_Crystal_Shatter
+- 3720 / Gage_Freeman_-_Alien_Voices / Alien_Beast_Small_-_Short_7
+- 3726 / Federico_Soler_Fern_ndez_-_Effective_Trailer_Whooshes / Justice_B
+- 3738 / Federico_Soler_Fern_ndez_-_Effective_Trailer_Booms / Boom_036
+- 3739 / Federico_Soler_Fern_ndez_-_Effective_Trailer_Booms / Boom_091
+- 4016 / Sound_Spark_LLC / _Metal_Hits_Scrapes_and_Squeaks / Metal_Sheets_Sledgehammer_Hit_02
+- 4018 / Sound_Spark_LLC / _Metal_Hits_Scrapes_and_Squeaks / Metal_Large_Sheet_Oscillating_19
+- 4021 / Sound_Spark_LLC / _Magic_Spells_Buffs_and_Attacks / Ice_Spell_Ice_Spell_Buff_Positive_02
+- 4023 / Sound_Spark_LLC / _Magic_Spells_Buffs_and_Attacks / Fire_Spell_Dragon_Trap_03
+- 4028 / Sound_Spark_LLC / _Gore / Attack_Gore_Flesh_Rip_01
+- 4029 / Sound_Spark_LLC / _Gore / Melee_Deep_Wound_05
+- 4030 / Sound_Spark_LLC / _Gore / Smash_Gore_Juicy_Smash_07
+- 4031 / Sound_Spark_LLC / _Gore / Melee_Sword_Attack_04
+- 4080 / Shapeforms_-_The_Mint / _Coins_and_Money / Coins_Bottlecaps_Drop
+- 4086 / Rock_The_Speakerbox_-_Sorcery / SORCERY_-_CK_-_SIZZLE_Water_On_Pan_Medium_02
+- 4091 / Rock_The_Speakerbox_-_Melee / MELEE_-_CK_-_FLOG_Leather_Hit_Smack_01
+- 4095 / Rock_The_Speakerbox_-_Hero / HERO_-_DESIGNED_-_SWORD_Unsheathe
+- 4096 / Rock_The_Speakerbox_-_Hero / HERO_-_DESIGNED_-_TOMB_Slide_Open
+- 4099 / Rock_The_Speakerbox_-_Broken / BROKEN_-_DESIGNED_-_MINE_SHAFT_Wood_Metal_Stress_Very_Long_06
+- 4101 / Red_Libraries_-_Bodyfall / RL_bodyfall_Concrete_Generic_Feet_Mid_Mono_Med_Impact_02
+- 4102 / Red_Libraries_-_Bodyfall / RL_bodyfall_Metal_Grid_M3_Close_Stereo_Hard_Impact_07
+- 4104 / Red_Libraries_-_Bodyfall / RL_bodyfall_Dirt_M4_Close_Stereo_Hard_Impact_10
+- 4266 / SoundMorph_-_Robotic_Lifeforms_2 / Robotic_Lifeforms_2_-_Power_-_Autobot_Disengage_08
+- 4268 / SoundMorph_-_Robotic_Lifeforms_2 / Robotic_Lifeforms_2_-_Impacts_Source_-_Metal_Tool_Drawer_Punch_03
+- 4276 / Soundholder_-_Swipes_And_Whooshes / swipes_and_whooshes_metal_grille_slow_and_long_swings_stereo_ORTF_8040
+- 4277 / Soundholder_-_Swipes_And_Whooshes / swipes_and_whooshes_tshirt_fast_and_short_swings_stereo_ORTF_8040
+- 4278 / Soundholder_-_Swipes_And_Whooshes / swipes_and_whooshes_broom_long_stick_slow_and_long_swings_stereo_ORTF_8040
+- 4341 / 2496SoundEffects_-_Super_Heroes_Sound_Design / The_Captain_s_Shield_Metal_Hit_5
+- 4487 / Ancora_Audio_-_VEGECIDE / _Squishes_Orange_3
+- 4496 / Articulated_Sounds_-_Bones_Blood_-_Gore_Elements / GORE_Impact_stab_dagger_in_bodyparts_flesh
+- 4497 / Articulated_Sounds_-_Bones_Blood_-_Gore_Elements / GORE_Squeeze_flesh_with_squealing_air_pressure
+- 4524 / Articulated_Sounds_-_Yeti_Monster / MONSTER_Yeti_groan_21
+- 4525 / Articulated_Sounds_-_Yeti_Monster / MONSTER_Yeti_grumble_02
+- 4571 / Bluezone_Corporation_-_Metal_Debris / Bluezone_BC0236_metal_debris_055
+- 4572 / Bluezone_Corporation_-_Metal_Debris / Bluezone_BC0236_metal_debris_097
+- 4575 / Bluezone_Corporation_-_Metal_Sound_Effects / Bluezone_BC0231_metal_cinematic_impact_016
+- 4612 / Charlie_Atanasyan_-_Geyser_sound_library_by_Faunethic / GEY_Steam_release_hot_with_medium_pressure_and_light_muddy_bubbles
+- 4618 / Christophe_Davaille / _The_Gym_-_Sounds_Of_Bodybuilding / TG_Designed_Grave_Opening
+- 4620 / Christophe_Davaille / _The_Gym_-_Sounds_Of_Bodybuilding / TG_Weight_Metal_Plate_10kg_Dropped_01
+- 4671 / Effectsworks_-_COINAGE / Coins_Hand_Jingle_Movement_Takes_6
+- 4717 / Fox_Audio_Post-Production_-_Dino_-_Roars_Growls / DRY_Pterodactyl_roar_01
+- 4758 / G4F_SFX_-_SFX11_-_ExoInterface / G4F_SFX11_-_ExoInterface_-_Cursor_Click_25
+- 4779 / Gamemaster_Audio_-_Footstep_and_Foley_Sounds / foley_soldier_gear_equipment_metal_cloth_heavy_movement_light_08
+- 4787 / Gamemaster_Audio_-_Magic_and_Spell_Sounds / casting_charge_matter_grow_04
+- 4789 / Gamemaster_Audio_-_Magic_and_Spell_Sounds / electric_surge_blast_04
+- 4790 / Gamemaster_Audio_-_Magic_and_Spell_Sounds / water_blast_projectile_spell_03
+- 4792 / Gamemaster_Audio_-_Punch_and_Combat_Sounds / punch_grit_wet_impact_05
+- 4794 / Gamemaster_Audio_-_Punch_and_Combat_Sounds / whoosh_weapon_knife_swing_04
+- 4823 / Glitchedtones_-_Impact / Impact_-_Abstract_05
+- 4824 / Glitchedtones_-_Impact / Impact_-_Dark_Bass_05
+- 4843 / Gregor_Quendel_-_Designed_Mecha / Designed_Mecha_-_Elements_-_Mechanics_2
+- 4856 / Gregor_Quendel / _Designed_Fire / Designed_Fire_-_Swooshes_-_Burst_evolving_34
+- 4857 / Gregor_Quendel / _Designed_Fire / Designed_Fire_-_Textures_-_Rumbling_glitch
+- 4858 / Gregor_Quendel / _Designed_Fire / Designed_Fire_-_Winds_-_Binaural_swoosh_waves_02
+- 4902 / Jeffrey_Mengyan / _Vegetable_Carnage / Vegetable_Carnage_Orange_Squish_Medium_Length_Medium_Strength_3_variations
+- 4909 / L.A._Sounds / _Transitions_001 / Long_Rising_Whoosh
+- 4910 / L.A._Sounds / _Transitions_001 / Quick_Modulating_Flutter
+- 4911 / L.A._Sounds / _Transitions_001 / Sword_Slide_Swish
+- 4955 / Olivier_Girardot_-_Monsters / Monster_Bite_3
+- 4957 / Olivier_Girardot_-_Monsters / Monster_Tail_Hit_on_Chainmail
+- 4971 / Phil_Michalski_-_PARANOIA / PM_PARANOIA_IMPACT_11
+- 5093 / RZ_Post_-_The_Creepy_Door / Creepy_Door_Metal_Door_Medium_Impact_01
+- 5131 / SoundBits_-_Tiny_Transitions / Whoosh_Source_MetalSqueak_01
+- 5132 / SoundBits_-_Tiny_Transitions / Whoosh_Source_Rope_03
+- 5150 / SoundMorph_-_FUTURE_WEAPONS_3 / Future_Weapons_3_-_Crossbow_-Arrow_Hit_2
+- 5153 / SoundMorph_-_Gore / GORE_-_Blood_Splatter_Concrete_Small_4
+- 5154 / SoundMorph_-_Gore / GORE_-_Head_Explode_6
+- 5155 / SoundMorph_-_Gore / GORE_-_WEAP_-_Disembowel_Gore_5
+- 5156 / SoundMorph_-_Gore / GORE_-_WEAP_-_Shovel_Whoosh_Impact_Gore_1
+- 5158 / SoundMorph_-_Monster_Within / Monster_Within_-_Hunter_-_Fley_Attack02
+- 5159 / SoundMorph_-_Monster_Within / Monster_Within_-_Large_Beast_-_Taunt2Stun03
+- 5162 / SoundMorph_-_STEAMPUNK_WEAPONS / Steampunk_Weapons_-_Firestorm_Flamer_-_set_1
+- 5178 / Soundrangers_-_Foley_Elements_Rocks_Dirt_And_Stone / brick_impact_debris_02
+- 5179 / Soundrangers_-_Foley_Elements_Rocks_Dirt_And_Stone / dirt_collapse_05
+- 5180 / Soundrangers_-_Foley_Elements_Rocks_Dirt_And_Stone / rockslide_02
+- 5183 / Soundrangers_-_Hydrology_Bubbles_and_Splashes / mud_splat_heavy_03
+- 5202 / Soundrangers_-_Whooshes_And_Transitions / texture_whoosh_02_fast_02
+- 5203 / Soundrangers_-_Whooshes_And_Transitions / torch_whoosh_20
+- 5209 / Soundrangers / _Thunder / thunder_clap_04
+- 5210 / Soundrangers / _Thunder / thunder_mountainous_big_crack_02
+- 5212 / Soundrangers / _Thunder / thunder_strike_03
+- 5231 / The_Chris_Alan_-_Hand-to-Hand_Combat_-_Body_Hits_Vocal_Excursions / Hand-to-Hand_Combat_-_Body_Hits_-_Body_Slam_Floor_08
+- 5232 / The_Chris_Alan_-_Hand-to-Hand_Combat_-_Body_Hits_Vocal_Excursions / Hand-to-Hand_Combat_-_Body_Hits_-_Deep_Punch_02
+- 5340 / Wakerone_-_Electric_Deluxe / 30-Electric-Ground-Woosh-Flow
+- 5342 / Wakerone_-_Electric_Deluxe / 70-Welding-Electric-Micro1
+- 5343 / Wakerone_-_Trailer_Pack / 12_Hit_Broken_Circuit-_Dry
+- 5346 / Wakerone_-_Trailer_Pack / 6_Big_Metal_Hit_
+- 5426 / Bluezone_Corporation_-_Cinematic_Trailer_Sound_Effects / Bluezone-BC0226-sound-effect-009
+- 5439 / Bluezone_Corporation_-_Synthetic_Liquid_Textures / Bluezone-BC0227-synthetic-liquid-short-texture-057
+- 5441 / Bluezone_Corporation_-_Titanium_-_Cinematic_Trailer_Samples / Bluezone-BC0224-impact-003
+- 5442 / Bluezone_Corporation_-_Titanium_-_Cinematic_Trailer_Samples / Bluezone-BC0224-impact-016
+- 5575 / Double_Trouble_Audio_-_Medieval_Armor_and_Impacts / Chainmail_Impact_Hard_03
+- 5576 / Double_Trouble_Audio_-_Medieval_Armor_and_Impacts / LeatherArmor_Rustle_03
+- 5577 / Double_Trouble_Audio_-_Medieval_Armor_and_Impacts / Plate_Impact_Hard_02
+- 5578 / Double_Trouble_Audio_-_Medieval_Armor_and_Impacts / Weapon_Impact_Parry_01
+- 5631 / Eiravaein_Sound_-_Latchlocker / Latchlocker_aluminum_link_jostle_slide_click_out_over
+- 5667 / Gamemaster_Audio_-_Bullet_Impact_Sounds / bullet_impact_concrete_brick_01
+- 5668 / Gamemaster_Audio_-_Bullet_Impact_Sounds / bullet_impact_metal_heavy_08
+- 5670 / Gamemaster_Audio_-_Explosion_Sound_Pack / explosion_large_08
+- 5671 / Gamemaster_Audio_-_Explosion_Sound_Pack / explosion_large_no_tail_03
+- 5672 / Gamemaster_Audio_-_Explosion_Sound_Pack / explosion_med_long_tail_01
+- 5689 / Gamemaster_Audio_-_Punch_Sound_Pack / punch_blocked_02
+- 5690 / Gamemaster_Audio_-_Punch_Sound_Pack / punch_general_body_impact_03
+- 5692 / Gamemaster_Audio_-_Punch_Sound_Pack / punch_heavy_huge_distorted_01
+- 5693 / Gamemaster_Audio_-_Troll_Monster_Vocalizations / troll_monster_death_01
+- 5695 / Gamemaster_Audio_-_Troll_Monster_Vocalizations / troll_monster_hurt_pain_01
+- 5696 / Gamemaster_Audio_-_Troll_Monster_Vocalizations / troll_monster_taunt_03
+- 5721 / Glitchedtones_-_Whooshes_Transitions / Whoosh_Transition_049
+- 5749 / Hzandbits_-_Money / Money_Bills_Hand_Count_Single_relaxed
+- 5795 / MatiasMacSD_-_CREATURES_ZONE / Creature_Alien_Death_01
+- 5797 / MatiasMacSD_-_CREATURES_ZONE / Creature_Monster_Attack_09
+- 5798 / MatiasMacSD_-_CREATURES_ZONE / Creature_Monster_Pain_01
+- 5819 / MatiasMacSD_-_THE_MACHINES_2_ROBOTIC_SOUNDS / Robot_Footstep_Single_v2_01
+- 5836 / Mechanical_Wave_-_Rock_Brick_and_Dirt_-_Part_02 / Hit_Rock_into_Gravel_RBDII_06
+- 5849 / Mononeshot_-_MEDIEVAL_Smithy / MEDIEVAL_Smithy_-_08_-_Anvil_hits_-_Tree_hits
+- 6012 / SoundBits_-_Just_Impacts_-_Extension_II / Metal_Hit_Crash_090
+- 6013 / SoundBits_-_Just_Impacts_-_Extension_II / Metal_Hit_Crash_199
+- 6014 / SoundBits_-_Just_Impacts_-_Extension_II / Metal_Jolt_Rattle_Scrape_52
+- 6021 / SoundBits_-_The_Blacksmith / Metal_Plate_Hit_02_06
+- 6035 / SoundBits_-_Whooshes_Impacts_2 / Whooshes_135
+- 6090 / SoundMorph_-_MECHANISM / Mechanism_-_Designed_Mega_Steam_Lever-001
+- 6091 / SoundMorph_-_MECHANISM / Mechanism_-_AssaultRifle_PickUp_004
+- 6097 / SoundMorph_-_Portals / Door_-_Stone_Long_02
+- 6105 / Soundopolis_-_Halloween_101 / SH101_Sword_Attack_Hollywood_Fienup_004
+- 6106 / Soundopolis_-_Heavy_Metal / _Chain_Movement_On_Metal_Variety_Fienup_001
+- 6107 / Soundopolis_-_Heavy_Metal / _Metal_Bang_Collins_Axe_Chains_MK4_Fienup_002
+- 6127 / The_Sound_Keeper_-_Dark_Sci-Fi_UI_Sounds / dark-ui_power_on_off_dark_02
+- 6155 / Tovusound_-_Edward / _Foleyart_Collection_Add-On_Extended_Footsteps / 289_Foley_Footsteps_Rocks_Sneaker_Jump_Land_On_Two_Feet_Close
+- 6178 / Alexander_Kopeikin_-_Rocks / rock_impact_medium_26
+- 6179 / Alexander_Kopeikin_-_Rocks / rock_tumble_down_debris_long_06
+- 6181 / Alexander_Kopeikin_-_Rocks / soil_and_dirt_debris_heavy_13
+- 6226 / Bottle_Rocket_Fx_-_Cyborg_Collection / Mechanical_Metal_Morph_Agressive_Sharp_01
+- 6227 / Bottle_Rocket_Fx_-_Cyborg_Collection / Robot_Footstep_Metallic_Large_03
+- 6320 / Alexander_Kopeikin_-_Black_Metal / dry_hard_metal_impact_with_rust_debris_20
+- 6321 / Alexander_Kopeikin_-_Black_Metal / dry_rusty_metal_impact_with_collapse_08
+- 6390 / Game_Audio_Factory_-_GAFSFX01_-_Dark_Materials / GAF_SFX01_-_HORROR_-_DESIGNED_-_stab_medium_10
+- 6467 / MatiasMacSD_-_INFECTED_ZONE / BiteCreakBloodJuicy_002
+- 6473 / MatiasMacSD_-_MENTAL_STRAIN / Whoosh_002
+- 6480 / MatiasMacSD_-_THE_MACHINES_-_ROBOTIC_SOUNDS / Robot_Big_Footstep_Servo_003
+- 6484 / Mattia_Cellotto_-_Rocks_Momentum / Collapsed_Stone_House_-_Rock_Single_Large_Impacts_-_1_Meter._Rock_Large_Impact_Single_Land_Various_04
+- 6485 / Mattia_Cellotto_-_Rocks_Momentum / Eradicated_Tree_-_Stones_Large_Impacts_Debris_-_1_Meter._Debris_Stones_Soil_Impact_Rock_Impact_Fall_Various_04
+- 6710 / SoundBits_-_Just_Whoosh_3 / _Whoosh_Essentials / Swoosh_Rope_Whip_075
+- 6711 / SoundBits_-_Just_Whoosh_3 / _Whoosh_Essentials / Whoosh_Cloth_Leather_Fight_174
+- 6712 / SoundBits_-_Just_Whoosh_3 / _Whoosh_Essentials / Whoosh_Rod_Pole_022
+- 6723 / SoundBits_-_Screams_Shouts_2_-_Monsters / Monster_Roar_Growl_009
+- 6725 / SoundBits_-_Screams_Shouts_2_-_Monsters / Monster_Struggle_Grunt_240
+- 6763 / The_AudioVille_-_Wooden_Staffs_and_Sword_Fight / WOODEN_SWORD_HIT-11.M
+- 6803 / SoundMorph_-_RUPTURE / Rupture_-_Bulb_Impact_03
+- 6805 / SoundMorph_-_RUPTURE / Rupture_-_Concrete_Impact_B02
+- 6806 / SoundMorph_-_RUPTURE / Rupture_-_Marble_Impacts_06
+
+## Banque du projet (`tools/audio/SFX`, sur le PC : BOOM Library, Flame Sound, 99Sounds, SS Braaams)
+
+- 99SxFS_Cinematic_Sounds / 99SxFS_Cinematic_Sounds / SOUNDS / SFX / Riser_Short_02
+- VD_Sounds / fire_fireball_01
+- VD_Sounds / fire_ignite_01
+- VD_Sounds / heal_revive_01
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Darkness_-_Construction_Kit / DSGNStngr_IMPACT_LOW-Punch_Stomp_B00M_CDCK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Elements_-_Fire / _Water_Construction_Kit / CREASrce_Lava_Spluttery_Long_B00M_CECK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Elements_-_Fire / _Water_Construction_Kit / FIREMisc_SWEETENER-Fire_Burst_Distortion_B00M_CECK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Elements_-_Fire / _Water_Construction_Kit / FIRESizz_Grease_Sizzle_Burst_Small_Long_B00M_CECK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Elements_-_Fire / _Water_Construction_Kit / LIQBubl_Lava_Bubble_Burst_Single_Large_B00M_CECK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Elements_-_Fire / _Water_Designed / FIREBrst_FIRE-Impact_2_Medium_B00M_CEDS
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Elements_-_Fire / _Water_Designed / WATRImpt_MAGMA-Impact_Medium_B00M_CEDS
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Expressions_-_Designed / DSGNBram_BRAAM_AGGRESSIVE-Call_For_War_B00M_CXDS_G
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Expressions_-_Designed / WHSH_WHOOSH_LIGHT-Spherical_Flute_B00M_CXDS_G
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Hits_-_Construction_Kit / CHAINImpt_HIT-Metal_Crash_Medium_Chain_Smash_B00M_CHCK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Hits_-_Construction_Kit / FIREBrst_SWEETENER-Element_Fire_01_B00M_CHCK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Hits_-_Construction_Kit / METLCrsh_HIT-Metal_Crash_Large_Boxes_B00M_CHCK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Hits_-_Construction_Kit / METLImpt_HIT-Metal_Hit_Large_Damper_B00M_CHCK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Hits_-_Construction_Kit / METLTonl_HIT-Metal_Massive_Gas_Bottle_Low_B00M_CHCK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Hits_-_Designed / DSGNStngr_HIT-Massive_01_B00M_CHDS
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Hits_-_Designed / DSGNStngr_HIT-Metal_Crash_17_B00M_CHDS
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Hits_-_Designed / DSGNStngr_HIT-Slam_10_B00M_CHDS
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Hits_-_Designed / DSGNTonl_HIT-SciFi_08_B00M_CHDS
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Horror_-_Designed / DSGNRise_REVERSED-Rumble_Rise_B00M_HRDS
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Impacts_-_Designed / DSGNImpt_HIT_AGGRESSIVE-Slap_My_Crunch_Up_B00M_CIDS
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Impacts_-_Designed / DSGNImpt_HIT_SOFT-Iridium_B00M_CIDS
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Metal_-_Construction_Kit / BELLMisc_Impact_Brass_Bell_P0_B00M_CMCK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Metal_-_Construction_Kit / DOORSlid_Impact_Slidedoor_Open_P1_B00M_CMCK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Metal_-_Construction_Kit / METLImpt_Impact_Bicycle_P1_B00M_CMCK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Metal_-_Construction_Kit / METLImpt_Impact_Container_Door_P0_B00M_CMCK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Metal_-_Construction_Kit / METLImpt_Impact_Container_Hollow_P2_B00M_CMCK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Metal_-_Construction_Kit / METLImpt_Impact_Distorted_Poles_P0_B00M_CMCK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Metal_-_Construction_Kit / METLImpt_Impact_Hammer_Rattle_P2_B00M_CMCK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Metal_-_Construction_Kit / METLImpt_Impact_Small_Iron_Hammer_P0_B00M_CMCK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Metal_-_Construction_Kit / VEHMech_Impact_Car_Hood_Outside_P0_B00M_CMCK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Metal_-_Designed / DSGNBoom_Impact_Low_Cavern_Hit_B00M_CMDS
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Metal_-_Designed / DSGNStngr_Impact_Massive_Anvil_B00M_CMDS
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Metal_-_Designed / DSGNStngr_Impact_Mid_Flame_Breath_B00M_CMDS
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Metal_Titan_-_Construction_Kit / METLFric_SCREECH-Brick_Trowel_Metal_Wall_Scrape_Slow_B00M_CTCK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Metal_Titan_-_Construction_Kit / METLMvmt_VIBRATION-Sheet_Metal_Rattles_Random_Groan_Rattles_B00M_CTCK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Metal_Titan_-_Designed / DSGNBoom_CINEMATIC_HIT-BOOM_Train_Wreck_B00M_CTDS
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Metal_Titan_-_Designed / DSGNBram_AGGRESSIVE-Titans_Grip_B00M_CTDS
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Metal_Titan_-_Designed / DSGNMisc_SCREECH-AGGRESSIVE_Piercing_Shock_B00M_CTDS
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Metal_Titan_-_Designed / DSGNStngr_CINEMATIC_HIT-AGGRESSIVE_Martyr_B00M_CTDS
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Motion_-_Construction_Kit / WHSH_ZAP-High_Whining_In_Metal_Drone_Out_B00M_CMCK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Motion_-_Designed / DSGNMisc_ZAP-Warp_B00M_CMDS
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Strikes_-_Construction_Kit / MUSCPerc_SWEETENER-Metal_Pan_Flam_Far_B00M_CSCK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Strikes_-_Designed / DSGNBoom_BASS_DIVE-Precipice_B00M_CSDS
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Strikes_-_Designed / DSGNMisc_WHOOSH_HIT-Aggressive_Liftoff_B00M_CSDS
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Strikes_-_Designed / DSGNMisc_WHOOSH_HIT-Clean_Almost_There_B00M_CSDS
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Strikes_-_Designed / DSGNStngr_HIT-Aggressive_Gut_Punch_B00M_CSDS
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Strikes_-_Designed / DSGNStngr_PUNCH-Stubby_B00M_CSDS
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Trailers_-_Construction_Kit / FIREWhsh_WHOOSH-Fire_Torch_Med_Flange_RL_B00M_CTRCK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Trailers_-_Construction_Kit / WHSH_WHOOSH-Synth_Big_Flame_B00M_CTRCK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Trailers_-_Designed_2 / DSGNStngr_HIT-Drum_Soft_Flutes_B00M_CTDS2
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Trailers_-_Designed / WHSH_WHOOSH-Firesworn_B00M_CTRDS
+- processed_impacts_534mb / DSGNDist_TRANSITION-Lightning_Strike_01_B00M_PI
+- processed_impacts_534mb / DSGNDist_TRANSITION-Lightning_Strike_02_B00M_PI
+- processed_impacts_534mb / DSGNDist_TRANSITION-Lightning_Strike_03_B00M_PI
+- processed_impacts_534mb / DSGNMisc_IMPACT-Bubbles_B00M_PI
+- processed_impacts_534mb / DSGNMisc_IMPACT-Bubbling_Filter_Modulation_01_B00M_PI
+- processed_impacts_534mb / DSGNMisc_IMPACT-Bubbly_Chatter_B00M_PI
+- processed_impacts_534mb / DSGNMisc_IMPACT-Rock_B00M_PI
+- processed_impacts_534mb / DSGNMisc_IMPACT-Rubber_Snap_On_Vase_02_B00M_PI
+- processed_impacts_534mb / DSGNMisc_IMPACT-Slap_Vegetable_Tail_B00M_PI
+- processed_impacts_534mb / DSGNMisc_TRANSITION-Zap_Tent_Movement_01_B00M_PI
+- processed_impacts_534mb / DSGNMisc_TRANSITION-Zap_Tent_Movement_02_B00M_PI
+- processed_impacts_534mb / DSGNWhsh_TRANSITION-Tonal_Noise_Arrow_Fast_02_B00M_PI

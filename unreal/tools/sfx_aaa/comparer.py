@@ -28,7 +28,7 @@ def mesures(x):
 
 def lire(ev, nom, neuf):
     if neuf:
-        return [D.read(chemin("ue_aaa_{}_{}.ogg".format(nom, i + 1))) for i in range(RECETTES[nom][1])]
+        return [D.read(chemin("ue_pro_{}_{}.ogg".format(nom, i + 1))) for i in range(RECETTES[nom]["prises"])]
     return [D.read(chemin(f)) for f in ev[nom]["files"]]
 
 
@@ -37,7 +37,7 @@ def main():
     mode = args.pop(0) if args and args[0].startswith("--") else ""
     sortie = args.pop(0) if mode else None
     ev = anciens()
-    noms = [k for k in RECETTES if (not args or any(a in k for a in args)) and chemin("ue_aaa_{}_1.ogg".format(k))]
+    noms = [k for k in RECETTES if (not args or any(a in k for a in args)) and chemin("ue_pro_{}_1.ogg".format(k))]
     if not mode:
         print("{:32} {:>3} {:>5} {:>5} {:>5}  {:24} {:>6} {:>6} {:>5}".format("", "pr.", "durée", "pic", "t40", "bandes sub grav méd prés air", "K", "K>200", "crête"))
         for k in noms:

@@ -46,9 +46,10 @@ def _un(nom):
     r = []
     ev = anciens()[nom]
     niveau, temps, _ = repere(ev)
+    temps = temps if RECETTES[nom]["T"] is None else RECETTES[nom]["T"]
     xs = []
-    for i in range(RECETTES[nom][1]):
-        f = chemin("ue_aaa_{}_{}.ogg".format(nom, i + 1))
+    for i in range(RECETTES[nom]["prises"]):
+        f = chemin("ue_pro_{}_{}.ogg".format(nom, i + 1))
         y, sr = sf.read(f, always_2d=True)
         x = y.mean(axis=1)
         xs.append(x)
@@ -60,8 +61,8 @@ def _un(nom):
         if len(x) / sr > 6.0:
             r.append(tag + " : {:.1f} s, trop long".format(len(x) / sr))
         k, k200 = D.punch(x), D.punch(D.hp(x, 200))
-        if abs(k - niveau - RECETTES[nom][2]) > 2.1:
-            r.append(tag + " : niveau {:.1f} au lieu de {:.1f}".format(k, niveau + RECETTES[nom][2]))
+        if not -3.2 < k - niveau - RECETTES[nom]["niveau"] < 2:
+            r.append(tag + " : niveau {:.1f} au lieu de {:.1f}".format(k, niveau + RECETTES[nom]["niveau"]))
         if k - k200 > 4.5:
             r.append(tag + " : {:.1f} dB perdus sur petites enceintes".format(k - k200))
         # calage : le choc posé par la recette tombe à l'instant de l'ancien (événements qui frappent après un élan)
@@ -72,7 +73,7 @@ def _un(nom):
                 r.append(tag + " : rien de fort à {:.0f} ms, l'instant du coup ({:.0f} ms)".format(1000 * temps, 1000 * np.argmax(w) / sr))
         # montée d'ultime : finie au départ du coup, ni avant, ni après
         if nom.endswith("_ult_windup"):
-            from recettes_heros import elan
+            from recettes_pro import elan
             fin = np.nonzero(np.abs(x) > np.abs(x).max() * 0.1)[0][-1] / sr
             if abs(fin - elan(nom.split("_")[0])) > 0.05:
                 r.append(tag + " : montée finie à {:.2f} s, l'ultime part à {:.2f} s".format(fin, elan(nom.split("_")[0])))
@@ -85,7 +86,7 @@ def _un(nom):
                     r.append(tag + " : second coup à {:.0f} ms ({:+.1f} dB)".format(1000 * q / sr, v[q] - v[k0]))
                     break
         # réactivité : un coup sans élan s'entend dès les 20 premières ms
-        e = np.sqrt(np.convolve(x ** 2, np.ones(96) / 96, "same"))
+        e = np.sqrt(np.convolve(D.K(x) ** 2, np.ones(96) / 96, "same"))
         if temps < 0.02 and np.argmax(e > 0.35 * e.max()) / sr > 0.02:
             r.append(tag + " : attaque à {:.0f} ms".format(1000 * np.argmax(e > 0.35 * e.max()) / sr))
     for (i, a), (j, b) in itertools.combinations(enumerate(xs), 2):

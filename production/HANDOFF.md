@@ -11,9 +11,9 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
-- 2026-12-31 (Claude, fil « Refaire les bruitages en qualité AAA », PR en brouillon posée sur la 582) : **223 événements sonores refaits pour Unreal, 864 fichiers.** Direction « La forge et la Faille »,
-  recettes et contrôles dans `unreal/tools/sfx_aaa/` (README), table `Data/audio_refonte.json` lue après `audio_cues.json` (une ligne dans `BSAudioSubsystem.cpp`, à rebaser si la 582 change ce fichier).
-  Retour arrière : vider `audio_overlay > events`. Contrôles des sons et de la mêlée verts, jamais écoutés en jeu. **Attend le PC** : compiler, `import_audio.py`, écouter. Reste : `embarquer.py` (compter ces sons).
+- 2026-12-31 (Claude, fil « Refaire les bruitages en qualité AAA », PR 594 en brouillon posée sur la 582) : **223 événements sonores remontés pour Unreal avec de vraies banques pro (Sonniss GDC, BOOM Library), 864 fichiers.**
+  La première version (CC0 et synthèse), refusée par Juan David (« très IA »), est retirée. Recettes, contrôles et juge dans `unreal/tools/sfx_aaa/` (README). **Les sons ne sont pas dans Git (dépôt public, licences)** :
+  pack `bruitages-ue-pro.zip` à décompresser dans `unreal/BestSlayer/`, puis `import_audio.py`. Sans lui, anciens sons. Juge à l'aveugle 7,4/10, jamais écoutés en jeu. **Attend l'écoute de Juan David.** Reste : `embarquer.py`.
 - 2026-12-31, fin de nuit (Claude, même fil, PR 582) : **3e relecture (6/10 sur `63f1910b`), défauts d'image corrigés sans le PC.** Passage PC : 1 229 tests, 0 rouge, 8 parties filmées
   sur 8 gagnées, coupé avant les 3 dernières. Héros brûlés en blanc = lampes d'effets en carré inverse, sans limite de près : nouvelle chute douce (`Vfx/BSSoftLamp.h`, à prendre pour
   toute lampe d'effet proche d'un corps) ; montants de porte cachés contre la caméra (`ABSMatchMarker::ClearView`) ; caméra qui suit la chute du boss sans viser le ciel (`BSBossCamera`) ;

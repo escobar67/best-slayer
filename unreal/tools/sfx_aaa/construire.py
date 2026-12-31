@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fabrique les bruitages de la refonte (ue_aaa_<événement>_<n>.ogg) et leur table (Data/audio_refonte.json).
+"""Fabrique les bruitages de la refonte (ue_pro_<événement>_<n>.ogg) et leur table (Data/audio_refonte.json).
 
   python3 unreal/tools/sfx_aaa/construire.py              tout
   python3 unreal/tools/sfx_aaa/construire.py impact pas_  seulement les événements dont le nom contient un de ces mots
@@ -18,16 +18,12 @@ import numpy as np
 import soundfile as sf
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-import banc  # noqa: E402
-import profils  # noqa: E402
-from atelier import RECETTES  # noqa: E402
-import recettes_heros  # noqa: E402,F401
-for _m in ("recettes_ennemis", "recettes_boss", "recettes_monde"):
-    if os.path.exists(os.path.join(HERE, _m + ".py")):
-        __import__(_m)
+sys.path[:0] = [HERE, os.path.dirname(HERE)]
+import pro  # noqa: E402
+from recettes_pro import son as _son  # noqa: E402,F401  (déclare les recettes)
 
-D = banc.D
+RECETTES = pro.RECETTES
+D = pro.D
 UE = os.path.join(D.ROOT, "unreal", "BestSlayer")
 DIRS = (os.path.join(D.ROOT, "assets", "audio", "sfx"), os.path.join(UE, "Audio", "sfx"))
 TABLE = os.path.join(UE, "Data", "audio_refonte.json")
@@ -59,50 +55,36 @@ def repere(ev):
     return float(np.mean(lv)), float(min(tp) if max(tp) - min(tp) > 0.06 and len(tp) == 2 else np.median(tp)), float(np.median(du))
 
 
-def elargit(x, graine):
-    """Version stéréo d'un son d'interface : le centre reste identique, la salle seule s'ouvre sur les côtés."""
-    w = banc.hp(banc.signal.fftconvolve(x, banc.nef(0.9, graine, 0.2))[:len(x)], 250)
-    w *= 0.35 * np.sqrt((x ** 2).mean() / ((w ** 2).mean() + 1e-12))
-    y = np.stack([x + w, x - w], 1)
-    pk = np.abs(y).max(axis=1)
-    k = D.n(0.003)
-    fen = np.hanning(k + 2)[1:-1]
-    gain = np.convolve(np.minimum(1, 0.86 / np.maximum(D.maxf(pk, k), 1e-9)), fen / fen.sum(), "same")
-    y = np.clip(y * gain[:, None], -0.88, 0.88)
-    y[-D.n(0.006):] *= np.linspace(1, 0, D.n(0.006))[:, None]
-    return y
+def devant(nom):
+    """(marge en dB du choc sur la suite, un seul choc par prise) selon la famille."""
+    if re.search(r"^imp_|^impact_|_impact$|_coup$|^hit$|^crit$|^hurt|rebond_|^enemy_tireur_shot|^bos_\w+_hit$|_claque$|_masse$|_frappe$|^forge_frappe$", nom):
+        return 4, True
+    if re.search(r"_attack_|_strike_|^boss_impact|finisher$|plunge$|_step$|^reception|_death$|_phase$|_dash$|_swing$|charge_depart|wall_slam|^card_|^gem$|foyer|coop|^menu_|^item_|^lock_|^trempe$|^wave_start$|^posture|^rarete|^rebond|_release$|_slam$|_parade$|^pas_", nom):
+        return 2, False
+    return None, False
+
+
+def part_grave(nom):
+    """Part d'énergie permise sous 120 Hz : le poids est réservé aux coups lourds et aux boss, les lames et les éclairs restent clairs."""
+    for motif, p in ((r"^(card|menu|offer|hero|lock|gem|item_gain|level_up|rarete_[123]|pvp|foyer|blade_catch|fantassin_blade)", 0.05),
+                     (r"_swing$|dash$|_thrust$|_glisse$|_frappe$|blade_throw$|_dash$|parade|garde|reflect|esquive", 0.12),
+                     (r"^(hit|crit|hurt|hurt_light)$|_claque$|^imp_heros|^(fantassin|severe|demain|breche)_impact$|^demain_|^impact_f|_shot$", 0.16),
+                     (r"explosion$", 0.25),
+                     (r"^severe_|_masse$|_hit$|^enemy_|^breche_|^fantassin_|^pas_|_step$", 0.32)):
+        if re.search(motif, nom) and not re.search("ult_|finisher|plunge", nom):
+            return p
+    return 0.45
 
 
 def fabrique(nom):
-    f, prises, ecart, stereo = RECETTES[nom]
-    ev = anciens()[nom]
-    niveau, temps, duree = repere(ev)
-    vieux = [D.read(chemin(k)) for k in ev["files"]]
+    r = RECETTES[nom]
+    niveau, temps, duree = repere(anciens()[nom])
+    T = temps if r["T"] is None else r["T"]
     faits = []
-    for i in range(prises):
-        banc.COIN[0] = i + 1
-        x = f(banc.Geste(nom, i, temps, duree, vieux))
-        c = profils.cible(nom)
-        x = x if c is None else banc.equilibre(x, c, 7.0 if '_attack_' in nom or '_strike_' in nom else 9.0 if nom == 'demain_saut' else 9.0 if nom.startswith(('bos_', 'enemy_')) else 16.0)
-        for motif, marge in profils.DEVANT:
-            if re.search(motif, nom):
-                x = banc.devant(x, max(temps, 0.006), marge)
-                break
-        x = banc.dense(x, niveau + ecart)
-        tete = max(int(np.argmax(np.abs(x) > np.abs(x).max() * D.db(-45))) - 48, 0)
-        x = D.master(x, niveau + ecart, -2.0)
-        if temps > 0.02:         # master coupe le silence de tête ; on le rend, sinon le coup part avant l'animation
-            x = np.concatenate([np.zeros(tete), x])
-        for motif, marge in profils.DEVANT:      # le limiteur a pu remonter la suite : on repasse après lui
-            if re.search(motif, nom):
-                x = banc.devant(x, max(temps, 0.006), marge)
-                manque = min(niveau + ecart - D.punch(x), -1.4 - 20 * np.log10(np.abs(x).max()))
-                x = x * D.db(max(manque, 0))
-                break
-        if stereo:
-            x = elargit(x, i + 3)
-        out = os.path.join(UE, "Audio", "sfx", "ue_aaa_{}_{}.ogg".format(nom, i + 1))
-        with sf.SoundFile(out, "w", D.SR, 2 if stereo else 1, format="OGG", subtype="VORBIS", compression_level=0.3) as h:
+    for i in range(r["prises"]):
+        x = pro.monte(nom, i, r["couches"], T, niveau + r["niveau"], r["long"], r["stereo"], *devant(nom), part_grave(nom))
+        out = os.path.join(UE, "Audio", "sfx", "ue_pro_{}_{}.ogg".format(nom, i + 1))
+        with sf.SoundFile(out, "w", D.SR, 2 if r["stereo"] else 1, format="OGG", subtype="VORBIS", compression_level=0.2) as h:
             for k in range(0, len(x), 48000):
                 h.write(x[k:k + 48000])
         faits.append(os.path.basename(out))
@@ -112,7 +94,7 @@ def fabrique(nom):
 def table():
     ev, out = anciens(), {}
     for nom in sorted(RECETTES):
-        files = ["ue_aaa_{}_{}.ogg".format(nom, i + 1) for i in range(RECETTES[nom][1])]
+        files = ["ue_pro_{}_{}.ogg".format(nom, i + 1) for i in range(RECETTES[nom]["prises"])]
         if all(chemin(f) for f in files):
             out[nom] = {**ev[nom], "files": files}
     doc = ("Refonte des bruitages. Écrit par unreal/tools/sfx_aaa/construire.py, ne pas modifier à la main : mêmes événements que audio.json et "

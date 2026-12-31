@@ -1,50 +1,57 @@
-# Refonte des bruitages : « La forge et la Faille »
+# Bruitages Unreal, montés avec de vraies banques pro
 
-223 événements du jeu Unreal, 864 fichiers. Rien de Godot n'est modifié : `Data/audio_refonte.json` passe après `audio_cues.json` et ne change que les fichiers joués.
-Volume, bus, priorité, délai et calage restent ceux d'avant. Retour arrière : vider `audio_overlay > events` dans `audio_refonte.json`.
+223 événements, 864 fichiers. Rien de Godot n'est modifié : `Data/audio_refonte.json` passe après `audio_cues.json` et ne change que les fichiers joués.
+Volume, bus, priorité, délai et calage restent ceux d'avant.
 
-## Direction sonore
+## Les sons ne sont pas dans le dépôt
 
-Tout se passe dans une forteresse qui forge des armes contre une déchirure du monde. Chaque coup fort est donc bâti pareil :
+Le dépôt est public, et les licences (Sonniss GDC, BOOM Library, Flame Sound, 99Sounds) autorisent le jeu mais pas la diffusion des sons seuls, même retouchés.
+Git garde les recettes et les outils. Les sons finis voyagent dans un pack : `bruitages-ue-pro.zip`, à décompresser dans `unreal/BestSlayer/`, puis `import_audio.py`.
+Sans le pack, le jeu joue les anciens sons, sans erreur. Retour arrière : supprimer `Data/audio_refonte.json`.
 
-| Couche | Rôle | Matière |
-|---|---|---|
-| Clac (0 à 12 ms) | précis, tranche la musique | épée, marteau sur enclume, arc, roche |
-| Corps (5 à 200 ms) | on touche quelque chose | fer, cuve, poing, saturés |
-| Coup de bélier | le poids, dans le ventre | grave qui tombe de 130 à 45 Hz, saturé pour s'entendre sur un portable |
-| Matière du héros ou du boss | qui frappe | voir plus bas |
-| Queue | où l'on est | la « nef de fonte », même halle métallique derrière tous les sons |
+## La règle
 
-- **Fantassin** : acier fêlé, chaque partiel a un jumeau désaccordé qui bat, verre grave.
-- **Sévère** : feu qui prend, braises qui craquent, obsidienne.
-- **Demain-9** : arcs hachés, verre aigu, sons à l'envers : le coup arrive avant lui-même.
-- **Brèche** : fonte, roche qui casse, gravats.
-- **Contremaître** : enclume, chaînes, vapeur. **Grand Recycleur** : tôles broyées, scies. **Mère-Crachat** : chair, glu, gorge. **Astrarique** : gong, verre, déchirure.
-- **Interface** : un objet de forge qu'on touche ; les récompenses ajoutent des notes ré, la, mi, celles des anciens sons de rareté. La salle s'ouvre en stéréo, le centre reste mono.
+Une prise pro mène et reste presque intacte ; une ou deux autres lui donnent du corps ou du détail. Aucune synthèse, aucune halle ajoutée, aucune balance forcée.
+On coupe, on aligne sur le choc, on varie un peu la hauteur, on fait céder le grave pour les petites enceintes, on pose une chute naturelle, on limite.
+La première version (prises CC0 et synthèse) a été refusée : « ça fait vraiment très IA ».
 
-`profils.py` fixe la balance visée de chaque famille (cinq bandes). Une annonce de danger n'est jamais touchée : sa lisibilité était déjà réglée.
+- **Fantassin** acier ; **Sévère** feu ; **Demain-9** tonnerre et arcs ; **Brèche** pierre et fer.
+- **Contremaître** enclume, chaînes ; **Grand Recycleur** tôle, presse ; **Mère-Crachat** chair, gorge ; **Astrarique** gong, verre, vide.
+- **Récompenses** : métal précieux et cloches. `CREDITS.md` liste les prises.
 
 ## Refaire les sons
 
 ```
-python3 unreal/tools/sfx_aaa/construire.py [mot…]                  rend les sons et la table (40 s, numpy scipy soundfile)
-python3 unreal/tools/sfx_aaa/comparer.py [mot…]                    ancien contre nouveau, en chiffres
-python3 unreal/tools/sfx_aaa/comparer.py --montage x.ogg mot…      ancien puis nouveau, à écouter
-python3 unreal/tools/sfx_aaa/controle.py --prises                  crêtes, clics, attaques, faux seconds coups, montées d'ultime, prises jumelles, petites enceintes
-python3 unreal/tools/sfx_aaa/controle.py check_sounds.py           contrôle du projet avec la refonte
-python3 unreal/tools/sfx_aaa/controle.py check_melee_mix.py        danger audible dans la mêlée (2 min)
+export BS_BANQUE=/chemin/banque      sn/ (Sonniss, noms « 0042__… »), pc/ (banque du projet), index.json (coups trouvés dans chaque prise)
+python3 unreal/tools/sfx_aaa/indexer.py $BS_BANQUE               une fois : range la banque
+python3 unreal/tools/sfx_aaa/construire.py [mot…]               rend les sons et la table (25 s)
+python3 unreal/tools/sfx_aaa/comparer.py --montage x.ogg mot…   ancien puis nouveaux, à écouter
+python3 unreal/tools/sfx_aaa/controle.py --prises               clics, attaques, seconds coups, jumeaux, petites enceintes
+python3 unreal/tools/sfx_aaa/controle.py check_sounds.py        contrôle du projet avec les nouveaux sons
+python3 unreal/tools/sfx_aaa/controle.py check_melee_mix.py     danger audible dans la mêlée (2 min)
 ```
 
-Hasard à graine fixe : relancer redonne les mêmes ondes. Sur le PC, `import_audio.py` importe les nouveaux fichiers.
+Changer un son : sa ligne dans `recettes_pro.py`. `L("592 1232", -4, d=0.3)` = ces prises à tour de rôle, 4 dB dessous, 0,3 s gardées après le choc.
 
-Changer un son : sa recette (`recettes_*.py`), trois à dix lignes de `g.pose(couche, instant, dB)`. `g.p("fer_", 0.9)` = une prise de fer, un peu plus grave ; `g.belier` = le grave ; `salle(x, -15, 1.0)` = la nef.
+## Le juge
 
-## Sources
+Demandé par Juan David : « il faut un juge pour les sfx, qui va juger la qualité pour un jeu AAA ». Aucun de ces avis n'est une oreille humaine.
 
-Prises CC0 d'OpenGameArt seulement, auteurs et pages dans `BestSlayer/Audio/sources/cc0/CREDITS_AAA.md`. `recuperer.py` les télécharge en vérifiant la licence,
-`prises.json` dit quel morceau est gardé, `retenir.py` le range dans le dépôt. Pas besoin de les relancer : les prises gardées sont versionnées.
-La page `27-metal-audio-samples-sfx` et les archives .7z se décompressent à la main.
+1. `juge.py DOSSIER --cle AILLEURS.json` : un réseau d'écoute (YAMNet, Google) entend tous les sons ; anciens, refusés, nouveaux et vraies prises pro sont mélangés sous des lettres.
+2. Un relecteur neuf reçoit le dossier, jamais la clé, et note chaque lot sur 10 : 5 petit jeu, 7 bon indépendant, 8 pro, 9 AAA. Critères : matière reconnue tout de suite,
+   impact, richesse, fin naturelle, variété des prises, pas de goût synthétique. Sous 8 : corriger, puis rejuger avec un autre relecteur.
+3. `oreille.py` : un classeur calé sur le refus de Juan David dit combien de sons tombent du côté des prises pro.
+
+| 31/12/2026 | Anciens | Version refusée | Version actuelle |
+|---|---|---|---|
+| Relecteur à l'aveugle, 1er passage | 5,8 | 7,1 | 5,8 |
+| 2e passage | 6,0 | 6,9 | 7,1 |
+| 3e passage | 5,7 | 6,9 | **7,4** |
+| Côté pro (`oreille.py`, juste à 91 %) | 44 % | 4 % | 39 % |
+
+**Limite connue** : le relecteur voit des images et des mesures. Il a donné 7 à la version refusée et 5 aux prises pro brutes (plus longues qu'un son de jeu).
+Sa note sert à trouver des défauts, pas à dire que c'est AAA. Point faible des deux juges : chocs très courts et pas de géant (21 à 25 % côté pro).
 
 ## Laissés tels quels
 
-Annonces de danger, voix, musique, ambiances, pas ordinaires et tenues (volontairement mats), cloches du Bourdon, portes cinématiques.
+Annonces de danger, voix, musique, ambiances, pas ordinaires et tenues, cloches du Bourdon, portes cinématiques.

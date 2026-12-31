@@ -23,6 +23,7 @@
 #include "Match/BSMatchGameMode.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Misc/PackageName.h"
+#include "Misc/Paths.h"
 #include "Sound/ReverbEffect.h"
 #include "Tutorial/BSTutorialStage.h"
 #include "UI/Menus/BSMenuHubActor.h"
@@ -79,7 +80,10 @@ void UBSAudioSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	FBSAudioDataLoader::Load(DataDir, Config, Errors);
 	FBSAudioDataLoader::LoadCues(FBSAudioDataLoader::DefaultCuesFile(), Cues, Errors);
 	FBSAudioDataLoader::LoadOverlay(FBSAudioDataLoader::DefaultCuesFile(), Config, Errors);   // sons propres à Unreal
-	FBSAudioDataLoader::LoadOverlay(BSGamePaths::Project(TEXT("Data/audio_refonte.json")), Config, Errors);   // refonte des bruitages (tools/sfx_aaa)
+	if (const FString Pack = BSGamePaths::Project(TEXT("Data/audio_refonte.json")); FPaths::FileExists(Pack))   // pack de bruitages (tools/sfx_aaa), absent du dépôt public
+	{
+		FBSAudioDataLoader::LoadOverlay(Pack, Config, Errors);
+	}
 	FBSAudioDataLoader::LoadHeroSfx(DataDir, HeroId, HeroSfx, Errors);
 	ReadDodgeSound = FBSAudioDataLoader::LoadReadDodgeSound(DataDir);
 	for (const FString& E : Errors)
