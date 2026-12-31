@@ -350,6 +350,7 @@ def floor(joint):
     else:
         c = cmix(c, cscale(f["wear"], f["fresh"] * (0.55 + 0.45 * grey)), chip * f["chip"])
         c = cscale(c, 1.0 - crack * (1.0 - f["crack_dark"]))
+        c = cmix(c, cscale(f["wear"], f["fresh"] * (0.55 + 0.45 * grey)), step(0.12, 0.45, S.math("SQRT", sx * sx + sy * sy)) * (1.0 - crack) * (1.0 - 0.6 * chip) * 0.6)
         _, flake, stain = planche("taches", cscale(vec(py, -1.0 * px), 0.155))
         where = noise(vec(px + 20.0, py + 20.0), 0.12, 4.0)
         grease = step(0.50, 0.74, stain) * step(0.44, 0.60, where)

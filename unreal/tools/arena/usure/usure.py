@@ -31,6 +31,8 @@ struct FUsure
         float eclat = smoothstep(1.15 - zone, 1.30 - zone, saturate(2.0 * s.b - 1.0));   // la pierre fend avant de sauter
         return float4(fissure, eclat, (s.rg * 2.0 - 1.0) * smoothstep(0.0, 0.45, zone));
     }
+    // arête ébréchée le long d'une fissure ou d'un éclat : la pierre y est à nu, plus claire
+    float bord(float4 u) { return smoothstep(0.12, 0.45, length(u.zw)) * (1.0 - u.x) * (1.0 - 0.6 * u.y); }
     // nappes lentes sans texture, 0 à 1 : où le décor a souffert
     float lent(float3 p) { return 0.5 + 0.25 * sin(p.x * 1.7 + 1.3 * sin(p.y * 1.1 + p.z * 0.9)) + 0.25 * sin(p.z * 1.9 + 1.4 * sin(p.x * 1.3 - p.y * 0.7) + 2.1); }
 };
@@ -57,13 +59,15 @@ if (UsureOn > 0.5)
     float4 us = usure.lire(US_RELIEF(us_q * {par_m} + {graine}), saturate({zone}));
     float3 us_t = US_TACHES(us_sol ? us_q * 0.14 : us_q * float2(0.24, 0.17));
     float us_plage = usure.lent(G * 0.23 + 4.0);
+    if (!us_sol) us_t.r = max(us_t.r * smoothstep(0.35, 0.70, us_plage), 0.85 * US_TACHES(us_q * float2(0.085, 0.060) + 0.37).r);   // grandes coulures, lues de loin
     // au sol : plaques grasses, plus sombres et plus lisses ; plages poudreuses, plus claires et mates
     float us_gras = us_sol ? smoothstep(0.50, 0.75, us_t.b) * smoothstep(0.45, 0.65, us_plage) : 0.0;
     float us_sec = us_sol ? smoothstep(0.44, 0.20, us_t.b) * smoothstep(0.55, 0.35, us_plage) : 0.0;
     tex_r = saturate(tex_r - 0.14 * us_gras + 0.10 * us_sec);
     col *= us_sol ? (1.0 - {taches} * us_gras) * (1.0 + 0.8 * {taches} * us_sec).xxx
-        : lerp(float3(1.0, 1.0, 1.0), {ton}, us_t.r * smoothstep(0.35, 0.70, us_plage) * {coulures});
+        : lerp(float3(1.0, 1.0, 1.0), {ton}, saturate(us_t.r * {coulures}));
     col = lerp(col, (0.5 * us_gris + 0.5 * col) * {frais}, us.y);
+    col = lerp(col, (0.5 * us_gris + 0.5 * col) * 1.45, 0.75 * usure.bord(us));
     col *= 1.0 - {creux} * us.x;
     us_fente = max(us.x, us.y);
     tex_r = lerp(tex_r, 0.93, us_fente);

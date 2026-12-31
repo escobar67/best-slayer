@@ -15,6 +15,8 @@
   (`SourceAssets/Usure`, photos CC0, `tools/arena/usure/cuire_usure.py`) et une couche HLSL commune (`tools/arena/usure/usure.py`) : fissures creusées, éclats, coulures, taches, rouille.
   Posée dans `build_fonderie_kit.py`, `build_fonderie.py` (M_ArenaPBR, M_ArenaFloor, donc le hub), `build_cour.py`, `build_radome.py` ; force par matière : `Abime`. Aucun C++ touché, aucune matière nouvelle.
   Contrôles : `check_fonderie.py`, `check_cour.py`, `check_radome.py`, nouveau `usure/check_usure.py`. Avant / après au cloud : `BS_SANS_USURE=1` (`hub_preview.py`), `--sans-usure=1` (`cour/preview_hlsl.py`).
+  Trois relectures à froid sur images du cloud : 5,5 puis 6,5 puis 6,5/10 ; une dernière passe (bords ébréchés, grandes coulures, sol de la Cour plus calme au centre) n'a pas été notée. Images : `production/qa/evidence/imperfections-2026-12-31/`.
+  Restent : sol du Radôme encore plat, façade nord de la Fonderie discrète de loin, usure pas encore liée aux arêtes au hub, lisibilité en pleine foule non vérifiée.
   **Attend le PC** : refaire les matières, juger en mouvement et mesurer le coût (P120).
 - 2026-12-31, 18 h (Claude, même fil, PR 582) : **6e relecture (6/10 sur `6c3c7e3f`), mort des boss, ultimes et fin de partie corrigés.** Passage PC : 1 233 tests, 0 rouge, 10 parties gagnées sur 11, 0 plantage.
   Mort d'un boss : le plan s'élargit quand un mur bloque la caméra (`FBSFallShot::Widened`, `Framed`, `end_stage.fall.fov_max_deg`) et le héros sort de la dépouille (`FBSEndShot::StepOut`, seul le décor l'arrête).

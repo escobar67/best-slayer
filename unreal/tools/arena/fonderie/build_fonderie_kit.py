@@ -458,6 +458,7 @@ if (UsureOn > 0.5 && Joint < 0.5)
     float side = crack * (1.0 - under);
     col = lerp(col, {wear} * {fresh} * (0.55 + 0.45 * grey), saturate(chip * {chip_gain} + side * 0.35));
     col *= 1.0 - (crack - 0.6 * side) * {crack_dark};
+    col = lerp(col, {wear} * {fresh} * (0.55 + 0.45 * grey), 0.6 * usure.bord(us));
     // graisse tombée des machines, et sels blanchis là où l'eau a séché
     float3 tache = US_TACHES(p * 0.155);
     float where = FN_N1(p * 0.12 + 2.6);

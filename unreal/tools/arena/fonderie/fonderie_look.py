@@ -54,9 +54,9 @@ SURFACES = {
 # Couche d'usure des murs et des machines (usure/usure.py) : seuils des zones abîmées, pierre fraîche (rapportée à `wear`), noirceur
 # des fissures, force du relief, teinte des coulures (multipliée) et de la rouille (rapportée
 # à la valeur de la matière : sombre, l'orange reste au feu qui blesse)
-USURE = {"wall_calm": 0.40, "wall_torn": 0.62, "wall_fresh": 0.68, "wall_crack": 0.74, "wall_bump": 1.0, "run": (0.34, 0.30, 0.27), "rust": (0.68, 0.41, 0.27)}
-_STONE, _IRON, _NONE = (1.0, 0.0, 0.9, 0.40), (0.0, 1.0, 0.7, 0.40), (0.0, 0.0, 0.0, 0.40)
-DAMAGE = {"PierreLointaine": (0.9, 0.0, 1.0, 0.16), "TailleLointaine": (0.7, 0.0, 0.8, 0.20), "PierreTaille": (1.0, 0.0, 0.9, 0.55), "PierreSale": (1.0, 0.0, 0.5, 0.60),
+USURE = {"wall_calm": 0.30, "wall_torn": 0.56, "wall_fresh": 0.80, "wall_crack": 0.74, "wall_bump": 1.0, "run": (0.34, 0.30, 0.27), "rust": (0.68, 0.41, 0.27)}
+_STONE, _IRON, _NONE = (1.0, 0.0, 1.0, 0.24), (0.0, 1.0, 0.7, 0.40), (0.0, 0.0, 0.0, 0.40)
+DAMAGE = {"PierreLointaine": (0.9, 0.0, 1.0, 0.16), "TailleLointaine": (0.7, 0.0, 0.8, 0.20), "PierreTaille": (1.0, 0.0, 1.0, 0.30), "PierreSale": (1.0, 0.0, 0.7, 0.32),
           "Rouille": (0.0, 0.8, 0.6, 0.4), "Cuivre": (0.0, 0.0, 0.7, 0.4), "Verdi": (0.0, 0.0, 0.7, 0.4), "Bronze": _NONE, "Cadran": (0.25, 0.0, 0.6, 0.5),
           "Toile": (0.0, 0.0, 0.6, 0.4), "Charbon": _NONE, "Vide": _NONE, "TubeMort": _NONE, "Ardoise": (0.5, 0.0, 0.5, 0.5)}
 
