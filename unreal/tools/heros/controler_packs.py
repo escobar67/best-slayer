@@ -1297,6 +1297,25 @@ def check(pack):
         print(f[:-5], "écart au plus {:.2f} cm, {:.2f} degrés".format(max(gap.values()), max(spin.values())))
 
 
+def blades(folder, path):
+    """Direction de la lame (garde vers pointe) image par image autour de l'impact, pour orienter les traînées d'épée du jeu."""
+    pack, out = Pack(folder), {}
+    for name in ("kit__combo_1", "kit__combo_2", "kit__combo_3", "kit__charge_release", "kit__dash_attack", "kit__rising", "kit__spin"):
+        info, dst = pack.baked(name)
+        guard, tip = pack.blade(dst)
+        rate, hit = info["images_par_s"], info["impact_s"]
+        frame = lambda v: [round(float(k), 3) for k in (v[1], -v[0], v[2])]
+        rows = []
+        for i in range(max(int(np.ceil((hit - 0.1) * rate - 1e-6)), 0), min(int((hit + 0.15) * rate + 1e-6), len(tip) - 1) + 1):
+            pace = np.gradient(tip, 1 / rate, axis=0)[i] / 100
+            rows.append({"t": round(i / rate, 4), "depuis_impact": round(i / rate - hit, 4), "lame": frame(unit((tip - guard)[i][None])[0]),
+                         "garde_cm": frame(guard[i]), "pointe_cm": frame(tip[i]), "vitesse_pointe_m_s": frame(pace)})
+        out[name] = {"impact_s": hit, "images": rows}
+    with open(path, "w", encoding="utf-8", newline="\n") as handle:
+        json.dump({"_doc": "Repère du héros, modèle à l'échelle 1 : [avant, droite, haut], origine au sol sous le héros. lame : vecteur unitaire de la garde vers la pointe. "
+                           "Le geste ne commence pas avant t = 0. Vrille : le tour que le jeu ajoute au modèle (animation.json > spin) n'est pas compris.", "gestes": out}, handle, ensure_ascii=False, indent=1)
+
+
 def main():
     folder, action, rest = sys.argv[1], sys.argv[2], sys.argv[3:]
     pack = Pack(folder)
@@ -1309,6 +1328,8 @@ def main():
         batch(folder, rest[0], rest[1], rest[2:])
     elif action == "cuire":
         bake(folder, rest[0], rest[1])
+    elif action == "lames":
+        blades(folder, rest[0])
     elif action == "verifier_cuits":
         pack = Pack(folder)
         for entry in sorted(os.listdir(os.path.join(folder, "cuit"))):
