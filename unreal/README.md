@@ -88,7 +88,7 @@ Lancer : `UnrealEditor.exe <uproject> "/Game/BestSlayer/Maps/L_Fonderie?game=/Sc
 
 Les modèles de la tranche (`tools/models.json`) : le **Fantassin** (corps Tripo, épée, lames et 53 clips,
 préparé par `tools/heros/fantassin_sans_cape.py`, cape posée par `tools/heros/fantassin_cape.py` dans `tools/props/` ; Godot n'y sert plus ; aperçu sans Unreal :
-`tools/heros/apercu.py` ; `models.json > budget` : 56 000 triangles cape comprise et cartes 4K, au-dessus de la norme, voulu), Faucheur, Tank, Pétard, Tireur et Contremaître (GLB Tripo du jeu).
+`tools/heros/apercu.py` ; `models.json > budget` : 71 000 triangles au plus (corps et armes 53 000, cape 17 000) et cartes 4K, au-dessus de la norme, voulu), Faucheur, Tank, Pétard, Tireur et Contremaître (GLB Tripo du jeu).
 
 Ajoutés pour la partie complète (Match) : **Sévère, Demain-9, Brèche** tels qu'en jeu (scènes `chr_<id>_tripo.tscn`
 exportées par `tools/export_roster_glb.gd <id>` : banque reciblée, kit, incantation de Demain-9 ; clips et accessoires

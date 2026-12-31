@@ -39,15 +39,17 @@ GRAIN_M = 0.0205                    # maille
 THICK_M = 0.0016
 EMISSIVE = 2.2                      # comme le corps
 # Contours (s, t), une pointe puis un creux : l'ourlet descend en biais de la colonne vers le bras
-MAIN = ((-0.05, 0.0), (-0.035, 0.16), (-0.055, 0.31), (-0.05, 0.43), (-0.015, 0.55), (0.03, 0.48), (0.075, 0.63), (0.105, 0.55), (0.15, 0.71), (0.19, 0.60), (0.235, 0.78),
-        (0.265, 0.69), (0.30, 0.82), (0.335, 0.66), (0.385, 0.87), (0.425, 0.78), (0.465, 0.94), (0.50, 0.82), (0.53, 0.91), (0.565, 0.73), (0.615, 0.97), (0.65, 0.87),
-        (0.705, 1.03), (0.735, 0.89), (0.77, 0.95), (0.80, 0.79), (0.86, 1.07), (0.90, 0.87), (0.935, 0.94), (0.965, 0.75), (1.00, 0.81), (1.02, 0.66), (1.06, 0.69),
+MAIN = ((-0.05, 0.0), (-0.035, 0.16), (-0.055, 0.31), (-0.05, 0.36), (-0.015, 0.46), (0.03, 0.37), (0.075, 0.54), (0.105, 0.44), (0.15, 0.64), (0.18, 0.46), (0.235, 0.78),
+        (0.265, 0.69), (0.30, 0.82), (0.325, 0.50), (0.385, 0.87), (0.425, 0.78), (0.465, 0.94), (0.50, 0.82), (0.53, 0.91), (0.56, 0.64), (0.615, 0.97), (0.65, 0.87),
+        (0.705, 1.03), (0.735, 0.92), (0.765, 0.97), (0.79, 0.76), (0.86, 1.07), (0.90, 0.87), (0.935, 0.94), (0.965, 0.74), (1.00, 0.86), (1.02, 0.70), (1.06, 0.69),
         (1.025, 0.55), (1.065, 0.52), (1.03, 0.40), (1.055, 0.33), (1.035, 0.18), (1.04, 0.0))
+OVER = ((0.02, 0.04), (0.03, 0.30), (0.075, 0.44), (0.12, 0.31), (0.17, 0.50), (0.235, 0.36), (0.30, 0.58), (0.37, 0.38), (0.44, 0.63), (0.49, 0.47), (0.53, 0.56), (0.60, 0.36), (0.68, 0.70),
+        (0.74, 0.48), (0.79, 0.60), (0.84, 0.36), (1.03, 0.68), (1.045, 0.45), (1.07, 0.40), (1.03, 0.22), (1.04, 0.04))
 UNDER = ((-0.05, 0.28), (-0.045, 0.60), (-0.02, 0.76), (0.02, 0.67), (0.06, 0.85), (0.10, 0.75), (0.15, 0.92), (0.20, 0.79), (0.25, 0.88), (0.30, 0.77), (0.35, 0.82), (0.40, 0.62), (0.40, 0.28))
 FRONT = ((0.0, 0.0), (0.05, 0.30), (-0.02, 0.46), (0.10, 0.62), (0.16, 0.54), (0.27, 0.80), (0.36, 0.66), (0.48, 0.93), (0.58, 0.76), (0.70, 1.0), (0.80, 0.80), (0.92, 0.88), (0.96, 0.55), (1.03, 0.45), (1.0, 0.0))
 FRONT_UNDER = ((0.22, 0.25), (0.20, 0.80), (0.32, 1.10), (0.40, 0.98), (0.52, 1.26), (0.62, 1.08), (0.74, 1.20), (0.84, 0.95), (0.95, 1.0), (0.95, 0.25))
 HOLES = ((0.27, 0.56, 0.010, 0.022, 0.3), (0.47, 0.70, 0.013, 0.026, -0.4), (0.69, 0.72, 0.010, 0.020, 0.2), (0.88, 0.62, 0.014, 0.026, -0.2), (0.96, 0.42, 0.008, 0.016, 0.1))
-BOLTS = ((0.565, 0.735, 0.1, 0.27, 17), (0.80, 0.80, -0.1, 0.17, 16), (0.805, 0.79, 3.0, 0.20, 12), (1.03, 0.41, -1.2, 0.13, 13))    # (s, t, sens, longueur, largeur en px)
+BOLTS = ((0.70, 1.0, -0.05, 0.29, 13), (0.465, 0.90, 0.1, 0.20, 11), (1.02, 0.62, -0.25, 0.20, 12), (0.40, 0.56, -0.3, 0.13, 8))    # (s, t, sens, longueur, largeur en px)
 THREADS = 70
 # Pan de devant : colonnes de haut en bas (gauche, derrière, haut), du sternum vers le bras
 FRONT_CUT = (((0.095, -0.122, 1.32), (0.085, -0.142, 1.18), (0.095, -0.150, 1.04), (0.110, -0.152, 0.90)),
@@ -71,7 +73,7 @@ def outline(rng, shape):
         size = np.hypot((b[0] - a[0]) * 0.5, b[1] - a[1])
         if not depth or size < 0.012:
             return [a]
-        mid = (a + b) / 2 + rng.normal(0, 0.08, 2) * size * [2, 1]
+        mid = (a + b) / 2 + rng.normal(0, 0.065, 2) * size * [2, 1]
         return broken(a, mid, depth - 1) + broken(mid, b, depth - 1)
     corners = [np.array(p, float) for p in shape]
     line = []
@@ -175,10 +177,10 @@ def fold(p):
     """Hauteur d'un pli (-1 à 1) : plis droits en éventail depuis l'attache, inégaux, de moins en moins nombreux vers le bas."""
     s, t = p[:, 0], p[:, 1]
     lean = 0.05 * np.sin(2.3 * t + 0.7) + 0.14 * np.sin(5 * s + 1.3) + 0.07 * np.sin(13 * s)
-    big = pleat(2 * np.pi * (5.4 * s + lean))
+    big = pleat(2 * np.pi * (4.1 * s + lean))
     thin = pleat(2 * np.pi * (11.3 * s + 0.4 * t + 2 * lean) + 1.1) * np.clip(1.05 - 0.9 * t, 0.15, 1)
     slack = pleat(2 * np.pi * (2.2 * t + 1.6 * s) + 1.5 * np.sin(6 * s)) * np.clip((t - 0.3) / 0.5, 0, 1)     # cassures en travers
-    return (big * (0.75 + 0.25 * np.sin(8.5 * s + 3.4 * t)) + 0.42 * thin + 0.22 * slack) / 1.35
+    return (big * (0.75 + 0.25 * np.sin(8.5 * s + 3.4 * t)) + 0.26 * thin + 0.30 * slack) / 1.3
 
 
 def volume(p, at, deep=1.0):
@@ -190,7 +192,7 @@ def volume(p, at, deep=1.0):
     out /= np.linalg.norm(out, axis=1)[:, None]
     out[(out * base)[:, 1] < 0] *= -1                                    # vers l'extérieur : derrière pour la cape, devant pour le pan court
     t = p[:, 1]
-    high = 0.006 + 0.011 * np.clip(t / 0.9, 0, 1)
+    high = 0.005 + 0.007 * np.clip(t / 0.9, 0, 1)
     return base + out * (deep * high * fold(p))[:, None], out
 
 
@@ -241,7 +243,7 @@ def skin_of(p, tri, rim, spot, way, over):
     edge = np.zeros(len(p), bool)
     edge[rim.ravel()] = True
     half = np.where(edge, 0.0005, THICK_M / 2)[:, None]
-    spot = spot + way * over
+    spot = spot + way * np.reshape(over, (-1, 1))
     points = np.concatenate([spot + way * half, spot - way * half])
     count = len(p)
     faces = np.concatenate([tri, tri[:, ::-1] + count])
@@ -285,7 +287,7 @@ def lightning(size, rng):
             s2, t2 = s + np.sin(turn) * step * 1.7, t - np.cos(turn) * step
             pen.line([((s - S0) / (S1 - S0) * wide, t / T1 * high), ((s2 - S0) / (S1 - S0) * wide, t2 / T1 * high)], fill=255, width=max(1, int(round(width))))
             s, t, length = s2, t2, length - step
-            if depth and rng.random() < 0.16:
+            if depth and rng.random() < 0.10:
                 run(s, t, way + rng.choice([-1, 1]) * (0.7 + 0.5 * rng.random()), 0.03 + 0.05 * rng.random(), width * 0.5, depth - 1)
             width *= 0.945
     for s, t, way, length, width in BOLTS:
@@ -327,12 +329,13 @@ def paint(line, gaps, under, rng):
     speck = np.clip(field(shape, 1.9, 10) - 2.6, 0, 1)                    # éclats de rouille, comme sur ses plaques
     for lining in (False, True):
         inside_top = np.where(t < 0.05, 0.05, inside_wine if lining else inside)
-        ramp = np.clip((t + 0.05 * big + 0.03 * mid + 0.03 * streak + 0.02 * dry + 0.05 * height - 0.30) / 0.46, 0, 1)
+        ramp = np.clip((t + 0.05 * big + 0.03 * mid + 0.03 * streak + 0.02 * dry + 0.05 * height - 0.26) / 0.44, 0, 1)
         ramp = ramp * ramp * (3 - 2 * ramp)
         if lining:
-            colour = np.array([46, 20, 36.0]) * (1 - ramp[..., None]) + np.array([92, 34, 62.0]) * ramp[..., None]
+            ramp = ramp * np.clip((0.68 - s) / 0.2, 0.06, 1)                # prune vif près des jambes seulement
+            colour = np.array([46, 20, 36.0]) * (1 - ramp[..., None]) + np.array([76, 30, 50.0]) * ramp[..., None]
         else:
-            soot, deep, sea = np.array([50, 43, 52.0]), np.array([22, 58, 69.0]), np.array([26, 92, 102.0])
+            soot, deep, sea = np.array([50, 43, 52.0]), np.array([19, 66, 79.0]), np.array([22, 108, 120.0])
             low = np.clip(ramp * 2, 0, 1)[..., None]
             top = np.clip(ramp * 2 - 1, 0, 1)[..., None]
             colour = (soot * (1 - low) + deep * low) * (1 - top) + sea * top
@@ -359,7 +362,7 @@ def paint(line, gaps, under, rng):
         rise = np.clip((t - 0.18) / 0.3, 0.25, 1)
         ember = np.exp(-inside_top / 0.0045) * np.clip(mid - 0.25, 0, 1) * (t > 0.6) * 0.5      # le bord des déchirures couve
         glow = np.clip(ember + core * (0.8 + 0.25 * mid) + halo, 0, 1) * rise
-        colour = colour * (1 - core[..., None] * 0.8) + np.array([120, 232, 238.0]) * core[..., None] * 0.8
+        colour = colour * (1 - core[..., None] * 0.8) + np.array([46, 200, 214.0]) * core[..., None] * 0.8
         relief = 9.0 * crumple + 1.2 * dry + 0.55 * weave + 0.7 * pile + 0.5 * fine - 5.0 * np.exp(-(far / 0.0022) ** 2) - 3.5 * burnt
         rough = 0.84 + 0.05 * mid + 0.05 * burnt + 0.10 * mud - 0.08 * np.clip(lift, 0, 1)
         metal = np.zeros(shape)
@@ -368,7 +371,7 @@ def paint(line, gaps, under, rng):
         gy = np.gradient(gaussian_filter(relief, 0.6), axis=0) * 0.34
         n = np.stack([-gx, gy, np.ones(shape)], -1)
         n /= np.linalg.norm(n, axis=-1)[..., None]
-        sides.append((colour, n * 127.5 + 127.5, np.stack([shade, rough, metal], -1) * 255, np.array([92, 236, 246.0]) * glow[..., None]))
+        sides.append((colour, n * 127.5 + 127.5, np.stack([shade, rough, metal], -1) * 255, np.array([44, 222, 240.0]) * glow[..., None]))
     # Hors du tissu : la couleur du bord le plus proche, pas de noir qui bave de loin
     near_by = [distance_transform_edt(~mask, return_distances=False, return_indices=True) for mask in (cloth, wine)]
     out = [np.clip(np.concatenate([one[tuple(near_by[0])], two[tuple(near_by[1])]], 1), 0, 255).astype(np.uint8) for one, two in zip(*sides)]
@@ -424,10 +427,11 @@ def main(source=GLB, target=None):
     at, before = cut(sheet), cut({"chains": [{"points": c} for c in FRONT_CUT]})
     plum = lambda q: q  # noqa: E731
     pale = lambda q: np.stack([0.36 + 0.34 * q[:, 0], 0.30 + 0.50 * q[:, 1]], 1)     # pan court : pris au milieu de la carte  # noqa: E731
+    tier = lambda q: np.stack([q[:, 0], 0.66 * (1 - np.clip(1 - q[:, 1] / 0.72, 0, 1) ** 1.5)], 1)      # étage du haut : ses pointes virent déjà au turquoise  # noqa: E731
     pieces = []
     torn = holes(rng)
     for shape, gaps, form, card, over, deep, faces_out in (
-            (MAIN, torn, at, plum, 0.0, 1.0, True), (UNDER, [], at, plum, -0.011, 0.9, False),
+            (MAIN, torn, at, plum, 0.0, 1.0, True), (OVER, [], at, tier, 0.007, 1.0, True), (UNDER, [], at, plum, -0.011, 0.9, False),
             (FRONT, [], before, pale, 0.0, 0.6, True), (FRONT_UNDER, [], before, pale, -0.009, 0.5, False)):
         scaled = np.array(shape, float) * [1, 1 / 1.3] if form is before else shape               # le pan court dépasse sa coupe d'un tiers
         p, tri, rim, line, _ = pattern(rng, scaled, gaps)
@@ -449,6 +453,8 @@ def main(source=GLB, target=None):
 
     for p, tri, rim, line, form, card, over, deep, faces_out in pieces:
         spot, way = volume(p, form, deep)
+        if card is tier:                                                      # le grand lambeau de gauche se détache de la toile
+            over = over + 0.045 * np.clip((p[:, 0] - 0.75) / 0.25, 0, 1) * np.clip(p[:, 1] / 0.65, 0, 1) ** 2
         spot, turned_n, more = skin_of(p, tri, rim, spot, way, over)
         both = np.concatenate([p, p])
         side = np.r_[np.full(len(p), 0 if faces_out else 1), np.ones(len(p))]
@@ -460,7 +466,7 @@ def main(source=GLB, target=None):
         thin = thin[:, ::-1]
     put(spot, normals(spot, thin), root, np.zeros(len(root)), thin, weights(loose, sheet, index))
     points, n, uv, faces, joints, held = (np.concatenate(v) for v in (points, n, uv, faces, joints, held))
-    gaps, under = torn, pieces[1][3]
+    gaps, under = torn, pieces[2][3]
 
     to_raw = lambda a: np.stack([a[:, 0], a[:, 2], -a[:, 1]], 1).tolist()  # noqa: E731
     inverse = glb_cloth.mat_inverse_affine(cloth.world(body))

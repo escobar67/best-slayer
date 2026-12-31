@@ -6,7 +6,7 @@
 			"lods": 1,
 			"path": "characters/chr_fantassin_tripo_jeu",
 			"source": "unreal_props",
-			"budget": {"triangles": 58000, "texture_px": 4096},
+			"budget": {"triangles": 71000, "texture_px": 4096},
 			"native_height_m": 1.71,
 			"game_scale": {
 				"file": "heroes/fantassin.json",
