@@ -69,7 +69,8 @@ int32 FBSCombatScars::Cut(const FString& Kind, const FVector& Start, const FVect
 	}
 	// Sur place, deux combos de suite ne repassent jamais dans la même fente
 	const float Hand = Count % 2 == 0 ? 1.f : -1.f;
-	const float Off = K->ShiftCm * (0.75f + 0.8f * BSVfxMath::Hash(Count, 1)), Turn = K->TurnDeg * (0.6f + 0.8f * BSVfxMath::Hash(Count, 2));
+	const bool bWide = Count / 2 % 2 == 1; // la deuxième paire s'ouvre à côté de la première, presque droite : ni fourche, ni étoile
+	const float Off = K->ShiftCm * ((bWide ? 1.9f : 0.8f) + 0.25f * BSVfxMath::Hash(Count, 1)), Turn = K->TurnDeg * ((bWide ? 0.9f : 0.75f) + 0.3f * BSVfxMath::Hash(Count, 2));
 	const FVector From = Start + Right * static_cast<double>(Off * Hand) + Along * static_cast<double>(40.f * BSVfxMath::Hash(Count, 3));
 	return Lay(*K, From, BSVfxMath::Yaw(Along, Hand * Turn), Long, Cap, Floor) ? 1 : 0;
 }

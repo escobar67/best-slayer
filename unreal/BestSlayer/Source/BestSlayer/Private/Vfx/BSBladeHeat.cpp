@@ -8,6 +8,8 @@ namespace BSBladeHeatDetail
 {
 	/** En dessous, la lame est froide. */
 	constexpr float Cold = 0.004f;
+	/** Mode photosensible : juste sous le point où la lame blanchit. */
+	constexpr float GentleMost = 0.55f;
 
 	float Ramp(float From, float To, float X)
 	{
@@ -66,12 +68,14 @@ float FBSBladeHeatLook::Power(int32 Step) const
 
 void FBSBladeHeat::Strike(int32 Step, bool bRelease)
 {
+	using namespace BSBladeHeatDetail;
 	if (!Look.bEnabled)
 	{
 		return;
 	}
-	Heat = FMath::Max(Heat, FBSBladeHeatLook::At(Look.Levels, Step, 0.f));
-	Flash = bRelease ? Look.ReleaseFlash : Look.StrikeFlash;
+	const float Level = FBSBladeHeatLook::At(Look.Levels, Step, 0.f);
+	Heat = FMath::Max(Heat, bGentle ? FMath::Min(Level, GentleMost) : Level);
+	Flash = bGentle ? 0.f : bRelease ? Look.ReleaseFlash : Look.StrikeFlash;
 	Hold = bRelease ? Look.ReleaseHoldS : Look.HoldS;
 	Half = bRelease ? Look.ReleaseHalfS : Look.CoolHalfS;
 	EmbersLeft = bRelease ? Look.Embers : 0;
@@ -99,8 +103,10 @@ void FBSBladeHeat::Tick(float Dt, float Rebound, float Calm)
 void FBSBladeHeat::Reset()
 {
 	const FBSBladeHeatLook Kept = Look;
+	const bool bKept = bGentle;
 	*this = FBSBladeHeat();
 	Look = Kept;
+	bGentle = bKept;
 }
 
 bool FBSBladeHeat::TakeEmber()

@@ -460,6 +460,8 @@ void ABSAaaWorld::Tick(float DeltaSeconds)
 	PushLamps(Held);
 	PushPunch(DeltaSeconds);
 	StepWeapon(DeltaSeconds);
+	HeroLook->SetFrozen(IsFrozen());
+	HeroLook->Blade.bGentle = Gate.bPhotosensitive;
 	HeroLook->Step(HeroPawn.Get(), HeroId, View, TanHalf, DeltaSeconds);
 }
 

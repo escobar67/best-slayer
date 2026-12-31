@@ -268,7 +268,7 @@ void UBSAaaHeroLook::Step(APawn* Pawn, FName HeroId, const FBSAaaView& View, flo
 void UBSAaaHeroLook::StepAura(const APawn& Pawn, float Dt)
 {
 	const bool bSword = ShownId == FName(TEXT("fantassin"));
-	Blade.Tick(Dt, WeaponHeat, BladeCalm);
+	Blade.Tick(bBladeFrozen ? 0.f : Dt, WeaponHeat, BladeCalm);
 	BladeCm = 0.f;
 	if (!AuraMaterial)
 	{

@@ -22,8 +22,10 @@ namespace
 	constexpr double BodyStepShare = 0.62;
 	/** Écart (en seuils de pas) où la jambe ne peut plus attendre son tour. */
 	constexpr double BodyStepForced = 3.2, BodyStepForcedMoving = 1.8;
-	/** Part de la foulée en l'air où le pied rejoint la vitesse du sol avant de se poser, et la quitte après s'être levé. */
-	constexpr double BodyLandFrom = 0.86, BodyLandTo = 0.94, BodyLeaveTo = 0.07;
+	/** Élan du pied au lever et à la pose, en vitesse du sol : 1 le pose sans aucune glisse, mais l'envoie plus loin devant. */
+	constexpr double BodySwingEase = 0.85;
+	/** Appuis très courts (course) : au-delà, le pied irait chercher le sol trop loin. */
+	constexpr double BodySwingMost = 2.2;
 	/** En course, écart (part de la jambe) où un pied posé refait son appui, et où il est tiré : allure libre, puis sous un coup. */
 	constexpr double BodyRunStep = 0.5, BodyRunDrag = 0.85, BodyRunHold = 0.4;
 
@@ -673,13 +675,12 @@ void FBSBodyPose::AimFeet(const FBSBodyInput& In, double Dt, const FBSBodyGaitTa
 		else
 		{
 			Along = FMath::Clamp(FVector::DotProduct(Raw - Leave, Frame.Forward) / FMath::Max(Span, 1e-3), -0.35, 1.3) - 0.5;
-			// Au ras du sol, le pied va déjà à la vitesse du sol : il arrive un peu devant puis se pose sans raser, et part sans traîner
-			const double Slide = (1.0 - Stride.Duty) / FMath::Max(static_cast<double>(Stride.Duty), 0.05);
-			const double Ahead = 0.5 + (1.0 - Now.T) * Slide, Behind = -0.5 - Now.T * Slide;
+			// Au ras du sol, le pied va déjà à la vitesse du sol : une seule courbe douce du lever à la pose, jamais de bond
+			const double Slide = FMath::Min((1.0 - Stride.Duty) / FMath::Max(static_cast<double>(Stride.Duty), 0.05), BodySwingMost) * BodySwingEase;
+			const double T = Now.T, Swing = T * T * (3.0 - 2.0 * T) - 0.5 - Slide * T * (2.0 * T * T - 3.0 * T + 1.0);
 			// Allure installée seulement : pendant le fondu, un pied tendu plus loin ferait plonger le bassin sous le geste
 			const double Settled = BSBodyMath::Smooth01((LegWeight - 0.6) / 0.3);
-			Along = FMath::Lerp(Along, Ahead, Settled * BSBodyMath::Smooth01((Now.T - BodyLandFrom) / (BodyLandTo - BodyLandFrom)));
-			Along = FMath::Lerp(Along, Behind, Settled * (1.0 - BSBodyMath::Smooth01(Now.T / BodyLeaveTo)));
+			Along = FMath::Lerp(Along, Swing, Settled);
 			const double Floor = FVector::DotProduct(Leave + (Land - Leave) * Now.T, Frame.Up);
 			const double Arc = std::sqrt(std::sin(BodyPi * Now.T)); // le pied quitte le sol franchement et s'y pose franchement
 			Rise = FMath::Max(FMath::Max(FVector::DotProduct(Raw, Frame.Up) - Floor, 0.0) * G.LiftMult, Arc * G.LiftMinLegs * Leg.Length);

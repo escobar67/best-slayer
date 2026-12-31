@@ -45,6 +45,8 @@ struct BESTSLAYER_API FBSBladeFill
 struct BESTSLAYER_API FBSBladeHeat
 {
 	FBSBladeHeatLook Look;
+	/** Mode photosensible : ni éclat ni blanc soudain au dernier coup, la lame reste turquoise. */
+	bool bGentle = false;
 
 	/** Un coup simple du combo part ; bRelease : le dernier, la lame éclate puis retombe. */
 	void Strike(int32 Step, bool bRelease);

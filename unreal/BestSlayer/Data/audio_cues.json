@@ -644,7 +644,7 @@
 			"bourdon": "enemy_bourdon_death",
 			"glaneur": "enemy_glaneur_death"
 		},
-		"hero_swing_pitch": [0.94, 1.03, 1.0],
+		"hero_swing_pitch": [0.91, 1.05, 1.0],
 		"hero_impacts": {
 			"_doc": "I4 : ma lame sur un autre joueur dit sur quoi elle tombe.",
 			"fantassin": ["imp_heros_fantassin"],

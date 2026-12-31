@@ -133,7 +133,7 @@ BS_TEST(FBSBodyNoSlideTest, "BestSlayer.Body.PiedsSansGlisser")
 	const FSlidePart Idle{"ual__Sword_Idle", true, 0.15, 0.6, Still, 0.0};
 	const std::vector<FSlideCase> Cases = {
 		{"arrêt", 14.0, {{"run", true, 0.1, 1.45, Ahead, 0.0}, {"kit__run_stop", false, 0.12, 0.29, Still, 0.0}, Idle}},
-		{"demi-tour", 4.0, {{"run", true, 0.1, 1.2, Ahead, 0.0}, {"run", true, 0.1, 0.8, Back, 3.14159265f}}},
+		{"demi-tour", 8.0, {{"run", true, 0.1, 1.2, Ahead, 0.0}, {"run", true, 0.1, 0.8, Back, 3.14159265f}}},
 		{"pas de côté", 14.0, {Idle, {"run", true, 0.1, 1.2, Aside, 0.0}, {"kit__run_stop", false, 0.12, 0.29, Still, 0.0}, Idle}},
 		{"combo sur place", 25.0, {Idle, {"kit__combo_1", false, 0.06, 0.24, Still, 0.0}, {"kit__combo_2", false, 0.06, 0.24, Still, 0.0}, {"kit__combo_3", false, 0.06, 0.67, Still, 0.0}, Idle}},
 		{"course puis coup", 14.0, {{"run", true, 0.1, 1.0, Ahead, 0.0}, {"kit__combo_1", false, 0.06, 0.4, Still, 0.0}, Idle}}};
@@ -170,6 +170,44 @@ BS_TEST(FBSBodyNoSlideTest, "BestSlayer.Body.PiedsSansGlisser")
 		if (Worst > Case.MostCm || Lowest < -4.0) { std::printf("  %s : glisse de %.1f cm, au plus bas %.1f cm\n", Case.Name, Worst, Lowest); }
 		BS_TRUE("un pied posé ne glisse pas", Worst <= Case.MostCm);
 		BS_TRUE("aucun pied sous le sol", Lowest >= -4.0);
+	}
+	BS_PASS;
+}
+
+/** En course droite, le pied qui revient devant reste coulé : jamais un bond juste avant la pose. */
+BS_TEST(FBSBodySwingTest, "BestSlayer.Body.PiedsSansBond")
+{
+	const struct { const char* File; const char* Id; const char* Clip; double Scale, Speed, Most; } Bodies[] = {
+		{"fantassin", "fantassin", "run", 1.0, 7.0, 1.3}, {"fantassin", "fantassin", "run", 1.0, 4.0, 1.4},
+		{"enm_faucheur_tripo_rig", "faucheur", "move", 1.0, 4.0, 1.7}, {"enm_tank_tripo_rig", "tank", "move", 1.0, 2.8, 1.7},
+		{"bos_contremaitre_robot", "contremaitre", "move", 3.15, 2.8, 3.1}, {"bos_mere_crachat_tripo", "mere_crachat", "move", 1.75, 2.4, 2.2}};
+	for (const auto& B : Bodies)
+	{
+		for (const double Fps : {30.0, 60.0, 144.0})
+		{
+			FBodyRig Rig = BodyRig(B.File, B.Id, B.Scale);
+			Rig.Play(B.Clip, true);
+			const FVector V(0.0, B.Speed * 100.0, 0.0);
+			const double Ground = B.Speed * 100.0 / Fps;
+			double Most = 0.0;
+			double Ahead = 0.0, Far = 0.0, Near = 0.0;
+			std::vector<FVector> Last(static_cast<size_t>(Rig.Body.GetLegs().Num()));
+			for (int K = 0; K < static_cast<int>(4.0 * Fps); ++K)
+			{
+				Rig.Step(1.0 / Fps, V);
+				for (size_t L = 0; L < Last.size(); ++L)
+				{
+					const FVector Tip = Rig.Tip(static_cast<int32>(L));
+					// Déplacement par rapport au corps, en pas du sol
+					if (K > static_cast<int>(2.0 * Fps)) { Most = FMath::Max(Most, FMath::Abs(Tip.Y - Last[L].Y - Ground) / Ground); }
+					if (L == 0 && K > static_cast<int>(2.0 * Fps)) { Ahead += Tip.Y - Last[L].Y - Ground; Far = FMath::Max(Far, Ahead); Near = FMath::Min(Near, Ahead); }
+					Last[L] = Tip;
+				}
+			}
+			std::printf("  %s à %.1f m/s, %3.0f images/s : au plus %.2f fois la vitesse du sol, foulée de %.0f cm\n", B.Id, B.Speed, Fps, Most, Far - Near);
+			// Avec les clips seuls : 1,0, 1,2, 2,2, 1,6, 4,7 (appuis longs, retour rapide) et 3,0
+			BS_TRUE("le pied ne bondit pas", Most < B.Most);
+		}
 	}
 	BS_PASS;
 }

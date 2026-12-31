@@ -542,6 +542,18 @@ BS_TEST(FBSAaaBladeHeatTest, "BestSlayer.Aaa.Heros.LameQuiMonte")
 	B.Tick(0.f, 0.f, 1.f);
 	BS_TRUE("Un danger annoncé tout près la calme", B.Glow() < Free * 0.5f);
 	B.Reset();
+	B.bGentle = true;
+	B.Strike(2, true);
+	B.Tick(0.f, 0.f, 0.f);
+	BS_TRUE("Mode photosensible : ni éclat ni blanc", B.Glow() == B.GetHeat() && B.Warm(Aura.Color).R < 0.3f);
+	B.Reset();
+	B.bGentle = false;
+	B.Strike(2, true);
+	B.Tick(0.f, 0.f, 0.f);
+	const float Struck = B.Glow();
+	for (int32 I = 0; I < 6; ++I) { B.Tick(0.f, 0.f, 0.f); }
+	BS_TRUE("L'éclat attend pendant l'arrêt sur image", B.Glow() == Struck);
+	B.Reset();
 	BS_TRUE("Remise à zéro, réglages gardés", B.Glow() == 0.f && B.Look.bEnabled);
 	FBSVfxSim Weak, Strong, Plain;
 	for (FBSVfxSim* S : {&Weak, &Strong, &Plain}) { S->Budget = D.Vfx.Budget; }
@@ -572,6 +584,8 @@ BS_TEST(FBSCombatScarsTest, "BestSlayer.Aaa.TracesDeCombat")
 	const FBSScar Next = Set.Get()[1];
 	BS_TRUE("Un côté puis l'autre, jamais l'une sur l'autre", First.Start.Y * Next.Start.Y < 0.0 && First.Along.Y * Next.Along.Y < 0.0);
 	BS_TRUE("Loin d'une étoile : moins de 45° entre elles", FVector::DotProduct(First.Along, Next.Along) > 0.7);
+	Set.Cut(Finisher, Feet, Ahead, 300.f, C.Max, Flat);
+	BS_TRUE("La troisième ne repasse pas dans la première", FMath::Abs(Set.Get()[2].Start.Y - First.Start.Y) > 35.0);
 	for (const FBSScarKind& K : C.Kinds)
 	{
 		FBSCombatScars One;
