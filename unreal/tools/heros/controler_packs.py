@@ -870,14 +870,67 @@ def aim(pack, tracks, bone, child, goal, w, limit=180):
     dst = pack.world(tracks, tracks)
     now = np.subtract(*pack.blade(dst)[::-1]) if child == "lame" else dst[child][:, :3] - dst[bone][:, :3]
     now = now / np.linalg.norm(now, axis=1, keepdims=True)
-    goal = np.asarray(goal, float) / np.linalg.norm(goal)
-    axis = np.cross(now, goal[None])
+    goal = np.broadcast_to(unit(np.atleast_2d(np.asarray(goal, float))), now.shape)
+    axis = np.cross(now, goal)
     size = np.linalg.norm(axis, axis=1, keepdims=True)
-    half = (np.minimum(np.arctan2(size[:, 0], now @ goal), np.radians(limit)) * w / 2)[:, None]
+    half = (np.minimum(np.arctan2(size[:, 0], (now * goal).sum(1)), np.radians(limit)) * w / 2)[:, None]
     spin = np.concatenate([axis / np.maximum(size, 1e-6) * np.sin(half), np.cos(half)], 1)
     keys = tracks[bone].copy()
-    keys[:, 3:] = mul(inv(dst[pack.parent[bone]][:, 3:]), mul(spin, dst[bone][:, 3:]))
+    keys[:, 3:] = mul(spin, dst[bone][:, 3:])
+    if pack.parent[bone] in dst:
+        keys[:, 3:] = mul(inv(dst[pack.parent[bone]][:, 3:]), keys[:, 3:])
     return {**tracks, bone: keys}
+
+
+def carry(pack, tracks, side, goal, elbow, w):
+    """Amène la main à `goal` (repère du héros, fixe ou par image) ; le coude plie du côté `elbow`."""
+    dst = pack.world(tracks, tracks)
+    arm, fore, hand = (M + side + b for b in ("Arm", "ForeArm", "Hand"))
+    top = dst[arm][:, :3]
+    a, b = (np.linalg.norm(dst[k][:, :3] - dst[j][:, :3], axis=1) for j, k in ((arm, fore), (fore, hand)))
+    way = np.broadcast_to(np.atleast_2d(np.asarray(goal, float)), top.shape) - top
+    far = np.clip(np.linalg.norm(way, axis=1), np.abs(a - b) + 0.5, a + b - 0.5)
+    way = unit(way)
+    out = np.asarray(elbow, float)[None] - way * (way @ np.asarray(elbow, float))[:, None]
+    along = (a * a + far * far - b * b) / (2 * far)
+    bent = way * along[:, None] + unit(out) * np.sqrt(np.maximum(a * a - along * along, 0))[:, None]
+    tracks = aim(pack, tracks, arm, fore, bent, w)
+    return aim(pack, tracks, fore, hand, way * far[:, None] - bent, w)
+
+
+def roll(pack, tracks, bone, axis, degrees):
+    """Tourne un os autour d'un axe du repère du héros, donné par image."""
+    dst = pack.world(tracks, tracks)
+    half = np.radians(np.broadcast_to(np.asarray(degrees, float), (len(axis),)))[:, None] / 2
+    turned = mul(np.concatenate([unit(axis) * np.sin(half), np.cos(half)], 1), dst[bone][:, 3:])
+    keys = tracks[bone].copy()
+    keys[:, 3:] = mul(inv(dst[pack.parent[bone]][:, 3:]), turned) if pack.parent[bone] in dst else turned
+    return {**tracks, bone: keys}
+
+
+def grip(pack, tracks, calm_pose, w, frame=-1):
+    """La lame garde sa direction : la main tourne autour d'elle et l'avant-bras autour de lui-même, vers le poignet le plus naturel."""
+    fore, one = M + "RightForeArm", {b: k[frame:][:1] for b, k in tracks.items()}
+
+    def turned(t, a, b, w):
+        if np.any(b):
+            dst = pack.world(t, t)
+            hand = dst[HAND][:, 3:]
+            t = roll(pack, t, fore, dst[HAND][:, :3] - dst[fore][:, :3], b * w)
+            keys = t[HAND].copy()
+            keys[:, 3:] = mul(inv(pack.world(t, t)[fore][:, 3:]), hand)
+            t = {**t, HAND: keys}
+        guard, tip = pack.blade(pack.world(t, t))
+        return roll(pack, t, HAND, tip - guard, a * w)
+
+    def cost(t):
+        gap = lambda bone: 2 * np.degrees(np.arccos(min(abs(float((t[bone][0, 3:] * calm_pose[bone][0, 3:]).sum())), 1.0)))
+        dst = pack.world(t, t)
+        bend = float(np.degrees(np.arccos(np.clip((unit(dst[HAND][:, :3] - dst[fore][:, :3]) * unit(dst[HAND + "Middle1"][:, :3] - dst[HAND][:, :3])).sum(), -1, 1))))
+        return gap(HAND) + 0.5 * gap(fore) + 2 * bend
+
+    best = min((cost(turned(one, a, b, 1.0)), abs(a) + abs(b), a, b) for a in range(-180, 180, 15) for b in range(-90, 91, 15))
+    return turned(tracks, best[2], best[3], w)
 
 
 def ramp(n, *stops):
@@ -973,17 +1026,23 @@ def bake(folder, out_json, notes):
     keep("run", "Greystone TravelMode_Fwd", sample(run, phase - meet + loop_t, True), loop=True,
          vitesse_sol_m_s=pack.measure("greystone__TravelMode_Fwd")["boucle"]["vitesse_au_sol_m_s"], origine_decalee_s=round(float((phase - meet) % run[0]), 4))
     keep("kit__run_start", "Greystone TravelMode_Fwd_Start, 0 à 0,52 s", {b: between(first[b], other[b], mix) for b in first})
-    t = np.arange(int(round(0.8 * FPS)) + 1) / FPS
-    body, calmly = sample(take("TravelMode_Fwd_Stop"), 0.2 + t * 1.25), sample(idle, t - 0.8, True)
-    keep("kit__run_stop", "Greystone TravelMode_Fwd_Stop, 0,2 à 1,2 s", {b: between(body[b], calmly[b], ease(np.clip((t - 0.55) / 0.25, 0, 1))) for b in body})
+    t = np.arange(int(round(0.5 * FPS)) + 1) / FPS
+    body, calmly = sample(take("TravelMode_Fwd_Stop"), 0.2 + t * 1.4), sample(idle, t - 0.5, True)
+    halt = {b: between(body[b], calmly[b], ease(np.clip((t - 0.16) / 0.24, 0, 1))) for b in body}
+    dst = pack.world(halt, halt)
+    halt[M + "Hips"][:, 2] += ramp(len(t), (0, 0), (0.10, 6), (0.22, 6), (0.40, 0))                 # bassin moins bas, pieds inchangés
+    halt = pack.reach(halt, {side: dst[M + side + "Foot"][:, :3] for side in ("Left", "Right")})
+    keep("kit__run_stop", "Greystone TravelMode_Fwd_Stop, 0,2 à 0,8 s, garde dès 0,40 s", halt)
     joins["départ (90 %) vers course"] = gaps(at("kit__run_start", meet)[1], 0, at("run", meet)[1], 0)
-    joins["arrêt (fin) vers attente"] = gaps(at("kit__run_stop", 0.8)[1], 0, at("ual__Sword_Idle", 0)[1], 0)
+    joins["arrêt (fin) vers attente"] = gaps(at("kit__run_stop", 0.5)[1], 0, at("ual__Sword_Idle", 0)[1], 0)
 
     # --- combo : la fin de chaque coup prépare l'élan du suivant ---
     one, two, heavy = take("Attack_A_Med"), take("Attack_B_Med"), take("Ability_R")
     raised = 0.165                             # B_Med : l'épée est remontée au-dessus de l'épaule
-    keep("kit__combo_1", "Greystone Attack_A_Med, puis élan de B_Med", join([
-        (part(one, [(0, 0), (5 / FPS, 13 / FPS), (14 / FPS, 22 / FPS)]), 0), (part(two, [(0, 0), (5 / FPS, raised)]), 5 / FPS), (home(0.55), 0.5)]), impact=8 / FPS)
+    first = part(one, [(0, 6 / FPS), (5 / FPS, 11 / FPS), (8 / FPS, 16 / FPS), (14 / FPS, 22 / FPS)])      # le jeu entre à 0,05 s de l'impact : la lame est encore derrière
+    first = lean(pack, first, M + "Spine", (0, 0, 1), ramp(len(first[HAND]), (0, 25), (5 / FPS, 25), (8 / FPS, 0)))
+    keep("kit__combo_1", "Greystone Attack_A_Med, buste armé de 25° de plus, puis élan de B_Med", join([
+        (first, 0), (part(two, [(0, 0), (5 / FPS, raised)]), 5 / FPS), (home(0.55), 0.5)]), impact=8 / FPS)
     keep("kit__combo_2", "Greystone Attack_B_Med, élan resserré", part(two, [(0, 0), (raised, raised), (raised + 0.05, 0.264), (raised + 0.05 + two[0] - 0.264, two[0])]), impact=raised + 0.05)
     after = at("kit__combo_2", hit("kit__combo_2") + 0.18)[0]
     clock, src = windup(0.26, 0.70, 0.4)
@@ -1011,7 +1070,9 @@ def bake(folder, out_json, notes):
         held = lean(pack, held, bone, axis, size)
     keep("kit__charge_hold", "Greystone Attack_PrimaryC à 0,50 s, entrée 0,25 s puis tenue 2 s", join([(still, 0), (part(wide, [(0, 0.35), (0.25, 0.5)]), 0.22), (held, 0.0)]), tenue_s=[0.25, 2.25])
     joins["charge : début et fin de la tenue"] = gaps(at("kit__charge_hold", 0.25)[1], 0, at("kit__charge_hold", 2.25)[1], 0)
-    keep("kit__charge_release", "Greystone Attack_PrimaryC dès 0,50 s", part(wide, [(0, 0.5), (wide[0] - 0.5, wide[0])]), impact=0.108)
+    loose = part(wide, [(0, 0.5), (0.20, 0.70), (0.25, 0.73)])
+    loose = lean(pack, loose, M + "Spine", (0, 0, 1), ramp(len(loose[HAND]), (0.15, 0), (0.25, 30)))         # le buste reste vers la cible
+    keep("kit__charge_release", "Greystone Attack_PrimaryC, 0,50 à 0,73 s, buste retenu de 30°, puis garde", join([(loose, 0), (home(0.42), 0.40)]), impact=0.108)
     joins["charge (fin) vers relâché"] = gaps(at("kit__charge_hold", 2.25)[1], 0, at("kit__charge_release", 0)[1], 0)
     turnip = take("Ability_E")
     keep("kit__spin", "Greystone Ability_E, bras tendu tenu", join([(still, 0), (part(turnip, [(0, 0.44), (0.12, 0.535), (0.42, 0.55), (0.58, 0.65), (0.70, 0.72)]), 0.10), (home(0.4), 0.36)]), impact=0.12, how="fixe", tenue_s=[0.12, 0.42])
@@ -1027,21 +1088,36 @@ def bake(folder, out_json, notes):
     w = ramp(n, (0.06, 0), (0.15, 1))
     toss = aim(pack, toss, M + "RightArm", M + "RightForeArm", (-0.12, 1, -0.02), w)          # bras tendu vers la cible, à hauteur d'épaule
     toss = aim(pack, toss, M + "RightForeArm", HAND, (-0.02, 1, 0.0), w)
-    grip = {b: np.repeat(k, n, 0) for b, k in sample(take("Ability_E"), [0.54]).items()}      # poignet du pack quand la lame prolonge le bras
-    toss[HAND] = between(toss[HAND], grip[HAND], w)
+    straight = {b: np.repeat(k, n, 0) for b, k in sample(take("Ability_E"), [0.54]).items()}      # poignet du pack quand la lame prolonge le bras
+    toss[HAND] = between(toss[HAND], straight[HAND], w)
     toss = aim(pack, toss, HAND, "lame", (-0.05, 1, 0.05), w, 35)
     keep("kit__skill_throw", "Greystone Attack_D_Med, bras tendu vers la cible", join([(toss, 0), (home(0.45), 0.4)]), impact=0.15, how="fixe", tenue_s=[0.15, 0.35])
     sky = take("Ability_Ultimate")
     keep("quaternius__ultimate_greystone", "Greystone Ability_Ultimate : épée au ciel puis plantée", join([
         (still, 0), (part(sky, [(0, 0.35), (0.16, 0.85), (0.24, 0.95)]), 0.12), (part(sky, [(0, 3.36), (0.06, 3.42), (0.68, 3.68), (1.30, 4.36)]), 0.06)]), impact=0.30, how="fixe", tenue_s=[0.30, 0.92])
     whirl = take("Ability_R", "kwang")
-    keep("quaternius__ultimate", "Kwang Ability_R, élan resserré", join([
-        (still, 0), (part(whirl, [(0, 0.08), (0.16, 0.34), (0.30, 0.525), (0.38, 0.60), (0.92, 1.0)]), 0.10), (home(0.5), 0.45)]), impact=0.30, how="fixe", tenue_s=[0.42, 0.92])
+    vault = join([(still, 0), (part(whirl, [(0, 0.08), (0.16, 0.34), (0.30, 0.525), (0.38, 0.60), (0.92, 1.0)]), 0.10), (home(0.5), 0.45)])
+    vault[M + "Hips"][:, 2] += 35 * ramp(len(vault[HAND]), (0.03, 0), (0.17, 1), (0.20, 1), (0.29, 0))       # bassin au sommet : 1,3 fois plus haut
+    keep("quaternius__ultimate", "Kwang Ability_R, élan resserré, saut rehaussé de 35 cm", vault, impact=0.30, how="fixe", tenue_s=[0.42, 0.92])
     dive = part(sky, [(0, 1.60), (0.5, 1.95)])
     dive[M + "Hips"][:, 2] = 100.0 + 2.0 * np.sin(np.linspace(0, np.pi, len(dive[HAND])))
-    keep("proc__plunge_dive", "Greystone Ability_Ultimate, 1,60 à 1,95 s, hauteur ramenée", dive)
-    plant = join([({b: k[-1:] for b, k in dive.items()}, 0), (part(sky, [(0, 3.38), (0.10, 3.44), (0.45, 3.62)]), 0.07), (home(0.5), 0.45)])
-    keep("proc__plunge_plant", "Greystone Ability_Ultimate, 3,38 à 3,62 s puis garde", plant, impact=0.07, how="fixe")
+
+    def stake(tracks, hand, w, elbow=0.1, frame=-1):
+        """L'épée tenue comme un pieu devant le héros, lame dans l'axe de la chute."""
+        tracks = carry(pack, tracks, "Right", hand, (-1.0, -0.3, elbow), w)
+        return grip(pack, aim(pack, tracks, HAND, "lame", (0.0, 0.10, -1.0), w), still, w, frame)
+
+    n = len(dive[HAND])
+    for bone, size in ((M + "Spine", -18), (M + "Spine2", -14), (M + "Head", -16)):                         # ramassé, regard au sol
+        dive = lean(pack, dive, bone, (1, 0, 0), np.full(n, float(size)))
+    dst = pack.world(dive, dive)
+    dive = pack.reach(dive, {side: dst[M + side + "Foot"][:, :3] + [0, up / 3, up] for side, up in (("Left", 22), ("Right", 12))})
+    dive = stake(dive, (-6, 40, 88), np.ones(n))
+    keep("proc__plunge_dive", "Greystone Ability_Ultimate, 1,60 à 1,95 s, corps ramassé, épée en pieu devant", dive)
+    ram = part(sky, [(0, 3.38), (0.10, 3.44), (0.45, 3.62)])
+    ram = stake(ram, (-10, 40, 72), np.ones(len(ram[HAND])), 0.9, 5)
+    plant = join([({b: k[-1:] for b, k in dive.items()}, 0), (ram, 0.07), (home(0.5), 0.45)])
+    keep("proc__plunge_plant", "Greystone Ability_Ultimate, 3,38 à 3,62 s, épée plantée devant, puis garde", plant, impact=0.07, how="fixe")
     dash = join([(still, 0), (part(take("Sprint_Fwd_Start", "kwang"), [(0, 0.30), (0.22, 0.55)]), 0.08)])
     n = len(dash[HAND])
     w = ease(np.clip(np.arange(n) / FPS / 0.07, 0, 1))
@@ -1068,8 +1144,8 @@ def bake(folder, out_json, notes):
 
     # --- touches, saut, mort ---
     flinch = take("HitReact_Front")
-    keep("kit__hit_front", "Greystone HitReact_Front", part(flinch, [(0, 0), (flinch[0], flinch[0])]))
-    slow = part(flinch, [(0, 0), (0.16, 0.12), (0.5, 0.33), (1.1, flinch[0])])
+    keep("kit__hit_front", "Greystone HitReact_Front, choc en 0,08 s", part(flinch, [(0, 0), (0.08, 0.19), (0.20, 0.30), (0.5, flinch[0])]))
+    slow = part(flinch, [(0, 0), (0.10, 0.18), (0.34, 0.33), (0.8, flinch[0])])
     base = {b: np.repeat(k, len(slow[HAND]), 0) for b, k in sample(flinch, [0.0]).items()}
     strong = {}
     for bone, keys in slow.items():
@@ -1083,8 +1159,8 @@ def bake(folder, out_json, notes):
     goals = {side: before[M + side + "Foot"][:, :3].copy() for side in ("Left", "Right")}
     back = min(goals, key=lambda side: goals[side][0, 1])      # le pied arrière recule d'un pas pour encaisser
     n = len(slow[HAND])
-    step = ramp(n, (0.08, 0), (0.24, 1), (0.62, 1), (0.92, 0))
-    goals[back] += np.stack([0 * step, -25 * step, 9 * (ramp(n, (0.08, 0), (0.16, 1), (0.24, 0)) + ramp(n, (0.62, 0), (0.77, 1), (0.92, 0)))], 1)
+    step = ramp(n, (0.04, 0), (0.16, 1), (0.42, 1), (0.66, 0))
+    goals[back] += np.stack([0 * step, -25 * step, 9 * (ramp(n, (0.04, 0), (0.10, 1), (0.16, 0)) + ramp(n, (0.42, 0), (0.54, 1), (0.66, 0)))], 1)
     strong[M + "Hips"][:, 1] -= 11 * step
     strong = pack.reach(strong, goals, 3 * step)
     for bone in slow:                          # le poing reste fermé
@@ -1097,13 +1173,24 @@ def bake(folder, out_json, notes):
     keep("kit__land", "Greystone Jump_Recovery", join([(sample(fall, [0.0]), 0), (part(land, [(0, 0.03), (land[0] - 0.03, land[0])]), 0.07)]))
     joins["chute vers réception"] = gaps(at("ual__Jump_Loop", 0)[1], 0, at("kit__land", 0)[1], 0)
     keep("death_greystone", "Greystone Death", part(take("Death"), [(0, 0), (take("Death")[0], take("Death")[0])]), feet=False)
-    fallen = part(take("Death_Bwd", "kwang"), [(0, 0), (1.7, 1.7)])
-    t = np.arange(len(fallen[HAND])) / FPS
-    a, b = int(0.55 * FPS), int(1.05 * FPS)
-    for bone in (M + "RightShoulder", M + "RightArm", M + "RightForeArm", HAND):                # le bras saute le passage où la lame traverse le sol
-        w = ease(np.clip((t - 0.55) / 0.5, 0, 1))
-        keys = between(np.repeat(fallen[bone][a:a + 1], len(t), 0), np.repeat(fallen[bone][b:b + 1], len(t), 0), w)
-        fallen[bone][a:b] = keys[a:b]
+    fallen = part(take("Death_Bwd", "kwang"), [(0, 0), (0.62, 0.62), (0.80, 0.70), (1.7, 0.72)])           # arrêté sur le dos, avant la roulade
+    n = len(fallen[HAND])
+    hips = fallen[M + "Hips"]
+    hips[:, 1] = hips[0, 1] + (hips[:, 1] - hips[0, 1]) * 55 / abs(hips[-1, 1] - hips[0, 1])                # recul ramené à 55 cm
+    laid = ramp(n, (0.50, 0), (0.80, 1))
+    hips[:, 2] += (17 - hips[-1, 2]) * laid
+    fallen = aim(pack, fallen, M + "Hips", M + "Spine2", (0.05, -1, 0.04), laid)                             # dos à plat
+    fallen = aim(pack, fallen, M + "Spine2", M + "Head", (0.05, -1, 0.05), laid)
+    for bone, a, b in ((M + "Hips", "LeftUpLeg", "RightUpLeg"), (M + "Spine2", "LeftArm", "RightArm")):      # ni sur le flanc : bassin puis épaules à l'horizontale
+        dst = pack.world(fallen, fallen)
+        side = dst[M + a][-1, :3] - dst[M + b][-1, :3]
+        fallen = lean(pack, fallen, bone, (0, 1, 0), np.degrees(np.arctan2(side[2], side[0])) * laid)
+    for side, x, late in (("Left", 0.16, 0.0), ("Right", -0.20, 0.07)):                                    # les jambes retombent l'une après l'autre
+        drop = ramp(n, (0.52 + late, 0), (0.84 + late, 1))
+        fallen = aim(pack, fallen, M + side + "UpLeg", M + side + "Leg", (x, 1, -0.02), drop)
+        fallen = aim(pack, fallen, M + side + "Leg", M + side + "Foot", (x * 0.6, 1, -0.08), drop)
+    fallen = carry(pack, fallen, "Right", (-62, float(hips[-1, 1]) - 30, 12), (-0.3, -1, 0), laid)          # bras d'épée ouvert, lame au sol
+    fallen = grip(pack, aim(pack, fallen, HAND, "lame", (-0.75, 0.65, -0.03), laid), still, laid)
     for _ in range(6):                          # ce qui reste sous le sol : avant-bras et poignet se partagent le relevé
         dst = pack.world(fallen, fallen)
         guard, tip = pack.blade(dst)
@@ -1123,7 +1210,7 @@ def bake(folder, out_json, notes):
     dst = pack.world(fallen, fallen)
     fore, palm = dst[HAND][:, :3] - dst[M + "RightForeArm"][:, :3], dst[HAND + "Middle1"][:, :3] - dst[HAND][:, :3]
     bend = np.degrees(np.arccos(np.clip((fore * palm).sum(1) / np.linalg.norm(fore, axis=1) / np.linalg.norm(palm, axis=1), -1, 1)))
-    keep("death", "Kwang Death_Bwd, bras et lame gardés au-dessus du sol", fallen, feet=False, poignet_max_deg=round(float(bend.max()), 1), recul_cm=round(float(-dst[M + "Hips"][-1, 1]), 0))
+    keep("death", "Kwang Death_Bwd jusqu'à 0,72 s, recul de 55 cm, fini à plat sur le dos", fallen, feet=False, poignet_max_deg=round(float(bend.max()), 1), recul_cm=round(float(-dst[M + "Hips"][-1, 1]), 0))
     for n in ("kit__charge_release", "kit__spin", "kit__rising", "kit__dash_attack", "kit__skill_throw", "quaternius__ultimate", "quaternius__ultimate_greystone", "proc__plunge_plant", "kit__dash",
               "kit__hit_front", "kit__hit_heavy", "kit__land"):
         joins[n + " (fin) vers attente"] = gaps(at(n, report[n]["duree_s"])[1], 0, at("ual__Sword_Idle", 0)[1], 0)
