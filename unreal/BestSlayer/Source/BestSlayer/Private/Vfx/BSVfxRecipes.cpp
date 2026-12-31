@@ -1309,7 +1309,7 @@ namespace BSVfxRecipes
 			{
 				const float Far = I < 2 ? 0.3f : (Presence < 1.f ? 1.15f : 0.85f); // deux croix sur la course, la seconde plus grande
 				FBSVfxBlade B = Sabre(R, A + F * (LengthCm * Far), (F + UpZ * 0.25).GetSafeNormal(), PI * (0.25f + 0.5f * static_cast<float>(I % 2)),
-					110.f * (0.4f + 0.6f * Charge) * (Presence < 1.f ? 0.95f : 0.6f + Far), 28.f, 10.f, 2.4f);
+					110.f * (0.4f + 0.6f * Charge) * (Presence < 1.f ? 0.65f : 0.6f + Far), 28.f, 10.f, 2.4f);
 				B.Energy *= Presence;
 				B.NearCm = NearCm;
 				B.DelayS = 0.09f * Far + (Presence < 1.f ? 0.04f : 0.f);

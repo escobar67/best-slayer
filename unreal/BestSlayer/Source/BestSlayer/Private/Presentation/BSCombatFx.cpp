@@ -290,8 +290,8 @@ void ABSCombatFx::WatchActor(AActor* Actor)
 	}
 }
 
-/** Distance de la pointe de l'épée du Fantassin au milieu du corps, bras tendu (lames-impact.json, à l'échelle du jeu), marge comprise. */
-static constexpr float PackTipCm = 250.f;
+/** Avec les gestes d'un pack, l'arc passe à la pointe de la lame (lames-impact.json) et non au bout de la zone touchée ; il grandit toujours avec la portée. */
+static constexpr float PackTipPart = 0.82f;
 
 void ABSCombatFx::HandleCombatEvent(const FBSCombatEventData& Event)
 {
@@ -326,7 +326,7 @@ void ABSCombatFx::HandleCombatEvent(const FBSCombatEventData& Event)
 			float Tilt = 8.f;
 			// Avec le pack, l'arc passe à la pointe de la lame et s'éteint avec le tour
 			const bool bPackCut = Body && Body->PackSlash(TEXT("spin"), Side, Tilt);
-			Sword(Event.Dir, bPackCut ? FMath::Min(Reach, PackTipCm) : Reach, 180.f, Side, Tilt, false, Config.SlashSpin, bPackCut ? 0.75f : 1.f);
+			Sword(Event.Dir, bPackCut ? Reach * PackTipPart : Reach, 180.f, Side, Tilt, false, Config.SlashSpin, bPackCut ? 0.75f : 1.f);
 		}
 		else if (!Event.bDisc) // le disque collé au corps double le secteur du même coup
 		{
@@ -334,13 +334,13 @@ void ABSCombatFx::HandleCombatEvent(const FBSCombatEventData& Event)
 			float Side = Event.bFinisher || bEven ? 1.f : -1.f;
 			const FBSSlashLook& Look = Event.bFinisher ? Config.SlashFinisher : Config.SlashCombo;
 			float Tilt = Event.bFinisher ? Config.TiltDeg[2] : Config.TiltDeg[bEven ? 0 : 1] * Side;
-			if (Body) { Body->PackSlash(Event.bFinisher ? TEXT("combo_3") : (bEven ? TEXT("combo_1") : TEXT("combo_2")), Side, Tilt); }
+			const bool bPackCut = Body && Body->PackSlash(Event.bFinisher ? TEXT("combo_3") : (bEven ? TEXT("combo_1") : TEXT("combo_2")), Side, Tilt);
 			// Tranche de retour : entaille plus large et plus longue (`hero_hit_present.gd` : 1,14 contre 0,9 et 0,32 s contre 0,27)
 			const bool bReturnCut = H->Combat && H->Combat->GetCombat().IsReturnCutActive();
 			FBSSlashLook Cut = Look;
 			Cut.WidthM *= bReturnCut ? 1.27f : 1.f;
 			Cut.LifeS *= bReturnCut ? 1.19f : 1.f;
-			Sword(Axis, Reach, FMath::Max(HalfDeg, Event.bFinisher ? 80.f : 45.f), Side, Tilt, Event.bFinisher, Cut, bReturnCut ? 1.23f : 1.f);
+			Sword(Axis, bPackCut ? Reach * PackTipPart : Reach, FMath::Max(HalfDeg, Event.bFinisher ? 80.f : 45.f), Side, Tilt, Event.bFinisher, Cut, (bReturnCut ? 1.23f : 1.f) * (bPackCut ? 0.75f : 1.f));
 		}
 	}
 	else if (Event.Type == EBSCombatEvent::LungeStart)
