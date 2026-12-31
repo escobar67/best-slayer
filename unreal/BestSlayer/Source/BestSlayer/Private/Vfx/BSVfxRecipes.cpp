@@ -3470,7 +3470,7 @@ namespace BSVfxRecipes
 		Sim.FloorZ = static_cast<float>(Feet.Z);
 		const FBSVfxKeepIn Keep(Sim, Feet, FVector(1, 0, 0), R, 180.f);
 		// Premier temps : une seule aiguille immense tombe du ciel, l'heure exacte
-		Spear(Sim, Ramp, Feet + UpZ * 760.0, UpZ * -1.0, 745.f, 0.62f, 0.26f, Full * 1.6f, 0.22f);
+		Spear(Sim, Ramp, Feet + UpZ * 760.0, UpZ * -1.0, 745.f, 0.44f, 0.26f, Full * 1.6f, 0.22f, 0.f, 560.f);
 		if (Cfg.DemainHeavy.Ultimate > 0.f)
 		{
 			// Trois secondes d'avance : deux autres aiguilles, une par seconde, plantées de travers autour de la première
@@ -3479,7 +3479,7 @@ namespace BSVfxRecipes
 				const FVector Side = Yaw(FVector(1, 0, 0), 40.f * Hash(FMath::RoundToInt(static_cast<float>(Feet.X + Feet.Y)), 7) + 70.f + 160.f * static_cast<float>(I));
 				const FVector Foot = Feet + Side * static_cast<double>(R * 0.55f);
 				const FVector Lean = (UpZ + Side * 0.24).GetSafeNormal();
-				Spear(Sim, Cfg.DemainAt(I + 1), Foot + Lean * 820.0, Lean * -1.0, 810.f, 0.95f * Cfg.DemainHeavy.Ultimate, 0.34f, Full, 0.2f, 0.08f * static_cast<float>(I + 1), 420.f);
+				Spear(Sim, Cfg.DemainAt(I + 1), Foot + Lean * 820.0, Lean * -1.0, 810.f, 0.95f * Cfg.DemainHeavy.Ultimate, 0.34f, Full, 0.2f, 0.08f * static_cast<float>(I + 1), 700.f);
 				Light(Sim, Foot + UpZ * 130.0, Ramp.Body, 2.4f, R * 1.6f, 0.16f, 0.02f, 0.08f * static_cast<float>(I + 1));
 			}
 		}

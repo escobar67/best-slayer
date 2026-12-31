@@ -80,11 +80,12 @@ namespace
 	/** Lumière d'une porte : fermée, une lueur froide ; ouverte, sa teinte. Au-dessus, elle virait au blanc pur (captures du PC, 30/12). */
 	constexpr float MatchGateGlow = 2.2f;
 	/** Une pièce de porte plus près de l'œil que cela (cm) s'efface ; elle revient un peu plus loin, sans clignoter. */
-	constexpr float MatchGateHideCm = 330.f;
-	constexpr float MatchGateShowCm = 400.f;
-	/** Porte entre l'œil et le combat : sa lumière monte de presque rien à pleine entre ces distances (cm). */
-	constexpr float MatchGateDimCm = 300.f;
-	constexpr float MatchGateFullCm = 1100.f;
+	constexpr float MatchGateHideCm = 190.f;
+	constexpr float MatchGateShowCm = 250.f;
+	/** Porte entre l'œil et le combat (cm) : ses traits de lumière naissent à la première distance et sont entiers à la seconde. Plus près, il ne reste que la pierre :
+	 *  un trait plein vu de près n'est plus de la lumière, c'est une barre peinte (captures du PC, 31/12). */
+	constexpr float MatchGateDimCm = 650.f;
+	constexpr float MatchGateFullCm = 1300.f;
 	/** Pièces de la cassure de la Faille Instable, posées avant son trait vers le ciel. */
 	constexpr int32 MatchBreachSlit = 3;
 	/** Corps simples et trait de la Faille, posés en premier et remplacés par la déchirure dessinée. */
@@ -253,8 +254,8 @@ void ABSMatchMarker::SpreadCurtain()
 		const float Sway = FMath::Sin(Age * (1.3f + 0.21f * i) + 1.9f * i);
 		const float High = FMath::Lerp(150.f + 14.f * Sway, 190.f + 90.f * FMath::Abs(Way) + 12.f * Sway, K);
 		Curtain[i]->SetRelativeLocation(FVector(0.f, Y + 3.f * Sway * K, High * 0.5f + 6.f));
-		// Au loin la lame garde son trait ; de près, un filet : large de 9 cm, elle barrait l'écran au sortir de la porte
-		BSMatchShapes::Resize(Curtain[i], FVector(3.f, FMath::Lerp(4.f, 9.f, K), High) * FVector(FMath::Lerp(0.3f, 1.f, Away), FMath::Lerp(0.3f, 1.f, Away), 1.f));
+		// Au loin la lame garde son trait ; de près elle s'affine jusqu'à disparaître
+		BSMatchShapes::Resize(Curtain[i], FVector(3.f, FMath::Lerp(4.f, 9.f, K), High) * FVector(FMath::Max(Away, 0.02f), FMath::Max(Away, 0.02f), 1.f));
 	}
 }
 
@@ -626,7 +627,7 @@ void ABSMatchMarker::Tick(float DeltaSeconds)
 	case EBSMatchMark::Gate:
 		Opening = FMath::FInterpTo(Opening, bOpen ? 1.f : 0.f, DeltaSeconds, 5.f);
 		SetActorScale3D(FVector(1.f, 1.f, FMath::Max(Rise * Fade, 0.01f)));
-		Shine((0.35f + 0.5f * Pulse + 2.3f * Opening) * Fade * FMath::Lerp(0.22f, 1.f, GateAway()));
+		Shine((0.35f + 0.5f * Pulse + 2.3f * Opening) * Fade);
 		SpreadCurtain();
 		ClearView();
 		Candela = (4.f + 24.f * Opening) * Fade;
@@ -696,6 +697,10 @@ void ABSMatchMarker::ClearView()
 		if (Gap < MatchGateHideCm) { Piece->SetVisibility(false); }
 		else if (Gap > MatchGateShowCm) { Piece->SetVisibility(true); }
 	});
+	if (GateAway() <= 0.f)
+	{
+		for (int32 i = 0; i < Glowing.Num(); ++i) { if (Shades[i].Glow > 0.f) { Glowing[i]->SetVisibility(false); } }
+	}
 }
 
 void ABSMatchMarker::BreakGround()
