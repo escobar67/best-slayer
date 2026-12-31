@@ -66,6 +66,8 @@ private:
 	float Clock = 0.f;
 	float MomentClock = 0.f;
 	float EndAt = -1.f;
+	/** Ouverture de l'écran de fin du joueur ; négatif : aucune. */
+	float BilanAt = -1.f;
 	float TimeoutS = 900.f;
 	bool bKeepAlive = false;
 	/** Dégâts du héros multipliés (-BSAutoPlayPower=) : voir la mort d'un boss sans attendre dix vagues. */

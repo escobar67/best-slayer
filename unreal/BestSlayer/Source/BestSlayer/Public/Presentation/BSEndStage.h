@@ -3,10 +3,12 @@
 #include "CoreMinimal.h"
 #include "Presentation/BSDissolveSkin.h"
 #include "Presentation/BSEndShot.h"
+#include "Presentation/BSFallShot.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "Waves/BSWaveDirector.h"
 #include "BSEndStage.generated.h"
 
+class ABSBossBase;
 class ABSEnemyBase;
 class ACameraActor;
 class APawn;
@@ -38,6 +40,8 @@ public:
 	/** Rend la caméra de jeu, lumières et braises éteintes (essai par la console, retour au hub). */
 	void Stop();
 	bool IsActive() const { return bActive; }
+	/** Une caméra de cinéma tient l'image : chute du boss final, puis plan de fin. */
+	bool IsFilming() const { return bActive || FallCamera.IsValid(); }
 	/** Attente avant l'écran de fin (s, temps réel) : le moment se regarde d'abord. Négatif : pas de mise en scène. */
 	float GetBeatS() const { return bActive ? BeatS : -1.f; }
 	/** Vrai si le joueur peut déjà passer la scène (réglage end_stage > skip_after_s). */
@@ -116,4 +120,23 @@ private:
 	void TickHero();
 	/** Le directeur fige les ennemis : ceux qui tombaient déjà finissent de disparaître. */
 	void ThawCorpses() const;
+
+	// --- Chute du boss final ---
+	FBSFallShot::FRules FallRules;
+	FBSFallShot::FScene FallScene;
+	FBSFallShot::FPlace FallPlace;
+	TWeakObjectPtr<ACameraActor> FallCamera;
+	bool bFallRead = false;
+	/** Ce plan a déjà été tenté pour cette chute. */
+	bool bFallTried = false;
+	bool bFallStill = false;
+	float FallAge = 0.f;
+
+	/** Boss final abattu par cette partie, tant qu'il tombe ; nul sinon. */
+	const ABSBossBase* FallingBoss() const;
+	void TickFall(float Dt);
+	bool PlaceFall(APlayerController& PC, const ABSBossBase& Boss);
+	/** Part de vue libre d'une pose : murs entre le boss et l'œil, puis héros et pieds du boss visibles. */
+	float FallView(const FBSEndShot::FPose& Pose, FVector& OutEye) const;
+	void EndFall(bool bGiveBack);
 };

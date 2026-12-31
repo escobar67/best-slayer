@@ -44,5 +44,7 @@ private:
 	double RoomHalf = 0.0;
 	bool bRoomKnown = false;
 	float RoomLookS = 0.f;
+	/** Objectif jamais au ras du sol (presentation.json > camera_arm > lens_floor_m). */
+	FVector Lift(const FVector& Lens) const;
 	FVector KeepIn(const FVector& Origin, const FVector& Lens, float DeltaTime);
 };

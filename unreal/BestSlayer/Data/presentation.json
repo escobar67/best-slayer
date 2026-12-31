@@ -452,7 +452,9 @@
 		"hold_s": 0.2,
 		"room": { "side_m": 1.5, "max_shift_m": 0.9, "ahead_m": 1.4, "short_m": 2.4, "rise_m": 1.8, "k": 7.0, "max_m_s": 5.0 },
 		"body_margin_m": 0.35,
-		"boss_flesh_m": 1.0
+		"boss_flesh_m": 1.0,
+		"_lens_floor_m": "Regard levé vers un géant : sans ce plancher (m au-dessus des pieds du héros), l'objectif passait à 25 cm du sol et les dalles remplissaient la moitié basse de l'image (relecture AAA du 2026-12-31).",
+		"lens_floor_m": 0.85
 	},
 	"character_fill": {
 		"_doc": "Contre-lumière de nuit pour les personnages seulement (canal d'éclairage 1) : fixe, sans ombre, opposée à la lune ; elle ne suit ni la caméra ni le héros et n'éclaire pas le décor. Sans elle, héros et boss vus à contre-jour sont des silhouettes noires (captures du 2026-12-21). lux 0 = coupée.",
@@ -543,6 +545,16 @@
 		"ember_energy": 3.0,
 		"ash_alpha": 0.85,
 		"focus_fstop": 2.0,
+		"fall": {
+			"_doc": "Chute du boss final (BSFallShot) : delay_s après le coup de grâce, la caméra coupe vers un plan large qui montre le géant tomber en entier, le héros devant lui ; -1 : jamais. fov_deg champ vertical, air place autour du boss debout, aim_up et aim_down hauteur visée (part de sa taille) debout puis à terre après drop_s, push_in avancée lente vers lui.",
+			"delay_s": 0.45,
+			"fov_deg": 42.0,
+			"air": 1.35,
+			"aim_up": 0.46,
+			"aim_down": 0.22,
+			"drop_s": 2.2,
+			"push_in": 0.14
+		},
 		"_doc_plan": "Durée du plan avant l'écran de fin (s), instant où le joueur peut le passer, distance du plan quand le héros est à terre (part de celle de Godot), geste de victoire des héros qui n'en ont pas dans heroes/*.json (poses.victory_variant).",
 		"victory_beat_s": 4.4,
 		"defeat_beat_s": 4.2,

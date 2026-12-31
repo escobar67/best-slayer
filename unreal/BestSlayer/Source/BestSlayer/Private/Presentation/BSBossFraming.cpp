@@ -27,7 +27,7 @@ namespace
 		const float Down = Shot.DropM * Left;
 		const float P = FMath::DegreesToRadians(Scene.PitchDeg);
 		OutBackM = Arm * FMath::Cos(P) - Down * FMath::Sin(P);
-		OutHeightM = Scene.PivotHeightM - Arm * FMath::Sin(P) - Down * FMath::Cos(P);
+		OutHeightM = FMath::Max(Scene.PivotHeightM - Arm * FMath::Sin(P) - Down * FMath::Cos(P), Scene.LensFloorM);
 	}
 
 	/** Part de A à B parcourue par V, bornée. */

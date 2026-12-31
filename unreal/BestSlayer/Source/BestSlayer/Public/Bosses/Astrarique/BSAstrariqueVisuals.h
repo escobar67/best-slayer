@@ -45,8 +45,8 @@ public:
 	void LineBlast(const FVector& From, const FVector& Dir, float LengthCm, float Power);
 	/** Changement de phase : la coque éclate et le sol s'éclaire. */
 	void PhasePulse();
-	/** Vrai si les bandes des Orbites sont dessinées ici ; sinon le boss les annonce par ses zones communes. */
-	bool DrawsOrbitBands() const;
+	/** Quartiers d'une étape du Cadran, en dalles brisées, exactement là où il frappe. À rappeler à chaque image, pour le boss et pour son double chez un invité. */
+	static void FeedDial(const UObject* Host, int32 FirstId, const FVector& Center, float StartRad, int32 Sectors, int32 Stage, float RadiusCm, const FLinearColor& Color, float Progress);
 	/** Mort : elle vole en éclats. */
 	void Shatter();
 
@@ -71,15 +71,13 @@ private:
 	void TickMoons(float Dt);
 	void TickWeight(float Dt);
 	void TickAlignment(float Dt);
-	void TickDial(float Dt);
+	void TickDial();
 	void TickLight(float Dt);
 	void TickDebris(float Dt);
 	void BuildShellLattice();
-	void BuildOrbitBands();
+	void BuildMoonTails();
 	void DrawDebris(int32 Section, const FBSAstrariqueDebris& Source, UMaterialInterface* Material);
 	void ThrowDebris(const FVector& At, float Power, int32 Seed);
-	void BuildDial();
-	void BuildDialStage(int32 Stage, float RadiusCm);
 
 	TWeakObjectPtr<ABSAstrarique> Boss;
 
@@ -109,7 +107,6 @@ private:
 	// Orbites : deux formes par lune (corps, halo) ; une sculpture de traînées par anneau, qui tourne avec lui
 	TArray<FVector> Moons;
 	TArray<float> TailSpeeds;
-	float BandGrow = 0.f;
 	float TailGrow = 0.f;
 	float TailClock = 0.f;
 	float MoonGrow = 0.f;
@@ -118,9 +115,6 @@ private:
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> MoonBodies;
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> MoonHalos;
 	UPROPERTY(Transient) TArray<TObjectPtr<UProceduralMeshComponent>> MoonTails;
-	UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> OrbitBands;
-	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> BandVeilMaterial;
-	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> BandRimMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> MoonHaloMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> MoonTailMaterial;
 
@@ -155,17 +149,6 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> PillarMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> BeamCoreMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> BeamSheathMaterial;
-
-	// Cadran : par étape, corps des quartiers (voile, éclats du bord) et front du télégraphe
-	int32 DialShown = -1;
-	float DialBuiltAngle = -1.f;
-	float DialBlastLeft[2] = {0.f, 0.f};
-	/** Présence d'une étape annoncée : interrompue, elle s'éteint en douceur. */
-	float DialLevel[2] = {0.f, 0.f};
-	UPROPERTY(Transient) TArray<TObjectPtr<UProceduralMeshComponent>> DialBodies;
-	UPROPERTY(Transient) TArray<TObjectPtr<UProceduralMeshComponent>> DialFronts;
-	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> DialVeils;
-	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> DialRims;
 
 	// Débris
 	FBSAstrariqueDebris Rubble;

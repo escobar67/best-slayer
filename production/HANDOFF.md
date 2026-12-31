@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-31, soir (Claude, même fil, PR 582) : **5e relecture (5,5/10 sur `3a4dec1f`), caméra et dangers corrigés.** Passage PC : 1 230 tests, 0 rouge, 11 parties gagnées sur 11.
+  Chute du boss final : plan large qui montre le géant en entier et le héros devant lui (`Presentation/BSFallShot`, `presentation.json > end_stage > fall`, option « Plans cinématiques » respectée) ;
+  l'objectif ne descend plus sous 85 cm (`camera_arm.lens_floor_m`) ; un ennemi ou un boss qui bouche la vue du héros devient transparent, l'objectif dans son corps compris
+  (`FBSAaaOcclusion::Blocks`, `UBSAaaHeroLook::StepVeils`, plaques portées comprises). Cadran et bandes des Orbites de l'Astrarique en dalles brisées communes (`FBSAaaZoneMark::Shape` 4 = quartier,
+  `UBSAstrariqueVisuals::FeedDial`, aussi chez un invité) ; rouleaux du Recycleur en métal usé avec grain (`GrinderDrum`) ; flammes du héros moins blanches, déchirées, pâles devant lui
+  (`FBSVfxSim::FlamePack`, `BeforeHero`). Le pilote ouvre maintenant le vrai écran de bilan : les anciennes captures `victoire_06s` ne montraient que le repli du HUD.
+  **Attend le PC, puis note.** Restent : bannières empilées, trois repères de porte identiques, matières inégales (Contremaître, peau de Sévère), à-coups de 220 à 295 ms à chaque vague.
 - 2026-12-31, après-midi (Claude, même fil, PR 582) : **4e relecture (5,7/10 sur `89870032`), image refaite pour Unreal, sans copier Godot** (cadre fixé par Juan David à 11 h 21 UTC :
   seul le gameplay se porte, le rendu vise l'AAA). Caméra : elle s'écarte des murs et passe par-dessus les obstacles bas (`presentation.json > camera_arm.room`), ne filme plus le ciel face à un
   boss (`boss_close.head_screen`, `peak_share`). Robot de Sévère remis à portée (le Contremaître ne mourait pas) ; le pilote garde le boss à l'image et photographie enfin la frappe des ultimes

@@ -7,7 +7,6 @@
 
 struct FBSBossZone;
 class ABSBossBase;
-class UProceduralMeshComponent;
 class UStaticMeshComponent;
 
 /**
@@ -42,7 +41,6 @@ private:
 		int32 Id = 0;
 		TWeakObjectPtr<UStaticMeshComponent> Outer;
 		TWeakObjectPtr<UStaticMeshComponent> Inner;
-		TWeakObjectPtr<UProceduralMeshComponent> Fan;
 		FVector At = FVector::ZeroVector;
 		float FlightFrom = -1.f;
 		int32 Sectors = 0;

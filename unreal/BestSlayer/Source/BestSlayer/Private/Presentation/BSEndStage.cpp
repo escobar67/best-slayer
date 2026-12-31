@@ -1,5 +1,6 @@
 #include "Presentation/BSEndStage.h"
 
+#include "Arena/BSArenaStage.h"
 #include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
 #include "Bosses/BSBossBase.h"
@@ -9,6 +10,7 @@
 #include "Combat/BSEnemyHit.h"
 #include "CollisionQueryParams.h"
 #include "CollisionShape.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Data/BSGamePaths.h"
@@ -23,8 +25,11 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
+#include "Match/BSMatchDirector.h"
+#include "Match/BSMatchGameMode.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/Paths.h"
+#include "Presentation/BSArmEase.h"
 #include "Presentation/BSBossStage.h"
 #include "Presentation/BSModelPresenter.h"
 #include "Stats/Stats.h"
@@ -288,6 +293,13 @@ bool UBSEndStage::PlaceCamera(APlayerController& PC, const APawn& Hero)
 	View->GetCameraComponent()->SetFieldOfView(Lens.GetFOVAngle());
 	View->GetCameraComponent()->bConstrainAspectRatio = false;
 	ChooseSide();
+	// La chute était déjà filmée de loin : le plan de fin est une coupe sur le visage du héros, pas un grand tour
+	if (FallCamera.IsValid())
+	{
+		Shot.SetCut(true);
+		EndFall(false);
+		PC.PlayerCameraManager->SetGameCameraCutThisFrame();
+	}
 	GradeCamera(*View, 0.f, static_cast<float>(FVector::Dist(Eye, Shot.At(0.f).Aim)));
 	PlaceLamps(*View);
 	PC.SetViewTargetWithBlend(View, 0.f);
@@ -547,6 +559,9 @@ void UBSEndStage::Tick(float DeltaTime)
 	}
 	if (!bActive)
 	{
+		const double FallNow = W->GetRealTimeSeconds();
+		TickFall(FMath::Clamp(static_cast<float>(FallNow - LastRealS), 0.f, 0.25f));
+		LastRealS = FallNow;
 		ClearCorpse(BSEndStageDetail::CorpseShoveCmS * DeltaTime);
 		return;
 	}
@@ -565,6 +580,154 @@ void UBSEndStage::Tick(float DeltaTime)
 	TickHero();
 	TickCamera(Dt);
 	TickLight();
+}
+
+const ABSBossBase* UBSEndStage::FallingBoss() const
+{
+	const ABSMatchGameMode* Match = GetWorld()->GetAuthGameMode<ABSMatchGameMode>();
+	if (!Match || !Match->GetDirector() || !Match->GetDirector()->IsBossFalling()) { return nullptr; }
+	for (TActorIterator<ABSBossBase> It(GetWorld()); It; ++It)
+	{
+		if (It->IsDead() && It->bFinalBoss && !It->IsHidden()) { return *It; }
+	}
+	return nullptr;
+}
+
+void UBSEndStage::TickFall(float Dt)
+{
+	const ABSBossBase* Boss = FallingBoss();
+	if (!Boss)
+	{
+		// Le corps parti, l'annonce de la victoire suit : la vue n'est rendue que si rien ne la prend
+		const ABSMatchGameMode* Match = GetWorld()->GetAuthGameMode<ABSMatchGameMode>();
+		const bool bStillFalling = Match && Match->GetDirector() && Match->GetDirector()->IsBossFalling();
+		if (!bStillFalling)
+		{
+			EndFall(true);
+			bFallTried = false;
+			FallAge = 0.f;
+			return;
+		}
+	}
+	FallAge += Dt;
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (!PC || !PC->IsLocalController() || !PC->GetPawn() || !PC->PlayerCameraManager) { return; }
+	if (!bFallRead)
+	{
+		bFallRead = true;
+		TArray<FString> Errors;
+		FBSFlatJson Json;
+		BSFlatJsonLoader::LoadFile(BSGamePaths::Project(TEXT("Data/presentation.json")), Json, Errors);
+		const auto Read = [&Json](const TCHAR* Key, float& Out) { Out = Json.NumberOr(FString(TEXT("end_stage.fall.")) + Key, Out); };
+		Read(TEXT("delay_s"), FallRules.DelayS);
+		Read(TEXT("fov_deg"), FallRules.FovDeg);
+		Read(TEXT("air"), FallRules.Air);
+		Read(TEXT("aim_up"), FallRules.AimUp);
+		Read(TEXT("aim_down"), FallRules.AimDown);
+		Read(TEXT("drop_s"), FallRules.DropS);
+		Read(TEXT("push_in"), FallRules.PushIn);
+	}
+	if (!bFallTried && Boss && FallRules.DelayS >= 0.f && FallAge >= FallRules.DelayS)
+	{
+		bFallTried = true;
+		// Une autre mise en scène tient déjà l'image (mort du héros au même instant) : elle la garde
+		if (BSEndStageDetail::CVarEndStaging.GetValueOnGameThread() > 0 && PC->GetViewTarget() == PC->GetPawn()) { PlaceFall(*PC, *Boss); }
+	}
+	ACameraActor* View = FallCamera.Get();
+	if (!View) { return; }
+	const float T = FallAge - FallRules.DelayS;
+	const FBSEndShot::FPose Pose = FBSFallShot::At(FallRules, FallScene, FallPlace, T, bFallStill);
+	FVector Eye = Pose.Eye;
+	FallView(Pose, Eye);
+	const FRotator Turned = (Pose.Aim - Eye).Rotation();
+	// Le choc du corps contre le sol se sent aussi dans ce plan
+	const UBSBossStage* Bosses = GetWorld()->GetSubsystem<UBSBossStage>();
+	const FVector Felt = Bosses ? Bosses->FeltShake() : FVector::ZeroVector;
+	const FRotationMatrix Frame(Turned);
+	Eye += Frame.GetUnitAxis(EAxis::Y) * Felt.X + Frame.GetUnitAxis(EAxis::Z) * Felt.Y;
+	View->SetActorLocationAndRotation(Eye, Turned + FRotator(0.0, 0.0, Felt.Z));
+	View->GetCameraComponent()->SetFieldOfView(BSEndStageDetail::ToHorizontal(Pose.FovDeg, BSEndStageDetail::EndAspect(*PC)));
+}
+
+bool UBSEndStage::PlaceFall(APlayerController& PC, const ABSBossBase& Boss)
+{
+	const int32 Cinematic = BSMenuOptions::CinematicOf(BSMenuDataLoader::LoadSettings());
+	const USkeletalMeshComponent* Mesh = Boss.GetMesh();
+	if (Cinematic >= 2 || !Mesh) { return false; }
+	bFallStill = Cinematic == 1;
+	const FVector Hero = BSEndStageDetail::FeetOfPawn(*PC.GetPawn());
+	const float Half = Boss.GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	FallScene.Hero = Hero;
+	FallScene.Boss = Boss.GetActorLocation();
+	FallScene.GroundZ = static_cast<float>(FMath::Min(Hero.Z, FallScene.Boss.Z - static_cast<double>(Half)));
+	// Bras et chaînes levés comptent, un morceau déjà projeté non
+	const double Top = FMath::Min(Mesh->Bounds.Origin.Z + Mesh->Bounds.BoxExtent.Z, FallScene.Boss.Z + static_cast<double>(Half) * 1.3);
+	FallScene.TallCm = static_cast<float>(Top) - FallScene.GroundZ;
+
+	float Best = -1.f;
+	for (const FBSFallShot::FPlace& Place : FBSFallShot::Places())
+	{
+		FVector Eye;
+		const float Score = FallView(FBSFallShot::At(FallRules, FallScene, Place, 0.f, bFallStill), Eye) * FBSFallShot::Taste(Place);
+		if (Score > Best + 0.01f)
+		{
+			Best = Score;
+			FallPlace = Place;
+		}
+	}
+	// Aucun recul nulle part : la caméra de jeu montre mieux
+	constexpr float Least = 0.4f;
+	if (Best < Least) { return false; }
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACameraActor* View = GetWorld()->SpawnActor<ACameraActor>(ACameraActor::StaticClass(), FTransform(PC.PlayerCameraManager->GetCameraRotation(), PC.PlayerCameraManager->GetCameraLocation()), Params);
+	if (!View) { return false; }
+	View->GetCameraComponent()->bConstrainAspectRatio = false;
+	FallCamera = View;
+	PC.SetViewTargetWithBlend(View, 0.f);
+	PC.PlayerCameraManager->SetGameCameraCutThisFrame();
+	return true;
+}
+
+float UBSEndStage::FallView(const FBSEndShot::FPose& Pose, FVector& OutEye) const
+{
+	using namespace BSEndStageDetail;
+	FCollisionQueryParams Query(SCENE_QUERY_STAT(BSEndStageFall), false, FallCamera.Get());
+	FVector Goal = Pose.Eye;
+	FBSArenaStage Arena;
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		if (!BSArenaStage::Describe(*It, Arena)) { continue; }
+		// Derrière les balustrades de la Cour, l'image se prend dans le vide
+		if (Arena.ViewHalfM > 0.f) { Goal = FBSArmEase::Within(Pose.Aim, Goal, Arena.Center, static_cast<double>(Arena.ViewHalfM * 100.f)); }
+		break;
+	}
+	const auto Seen = [&](const FVector& From, const FVector& To, float RadiusCm)
+	{
+		FHitResult Hit;
+		const bool bHit = GetWorld()->SweepSingleByObjectType(Hit, From, To, FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeSphere(RadiusCm), Query);
+		return bHit && !Hit.bStartPenetrating ? Hit.Time : 1.f;
+	};
+	OutEye = Pose.Aim + (Goal - Pose.Aim) * static_cast<double>(FMath::Max(Seen(Pose.Aim, Goal, EyeRadiusCm), 0.1f));
+	const double Full = (Pose.Eye - Pose.Aim).Size();
+	float Free = static_cast<float>((OutEye - Pose.Aim).Size() / FMath::Max(Full, 1.0));
+	if (Seen(OutEye, FallScene.Hero + FVector(0, 0, 120.0), 8.f) < 0.95f) { Free *= 0.7f; }
+	if (Seen(OutEye, FVector(FallScene.Boss.X, FallScene.Boss.Y, static_cast<double>(FallScene.GroundZ) + 90.0), 8.f) < 0.9f) { Free *= 0.8f; }
+	return Free;
+}
+
+void UBSEndStage::EndFall(bool bGiveBack)
+{
+	ACameraActor* View = FallCamera.Get();
+	FallCamera.Reset();
+	if (!View) { return; }
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (bGiveBack && PC && PC->GetViewTarget() == View)
+	{
+		PC->SetViewTargetWithBlend(PC->GetPawn(), 0.f);
+		if (PC->PlayerCameraManager) { PC->PlayerCameraManager->SetGameCameraCutThisFrame(); }
+	}
+	View->Destroy();
 }
 
 void UBSEndStage::TickDissolve()

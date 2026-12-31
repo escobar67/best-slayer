@@ -1684,6 +1684,8 @@ void ABSVfxWorld::Tick(float DeltaSeconds)
 	Sim.OpenFlash(GetWorld()->GetTimeSeconds());
 	FeedOrbs(DeltaSeconds);
 	FeedHero(DeltaSeconds);
+	if (HeroPawn.IsValid()) { Sim.SetHeroAt(HeroFeet()); }
+	else { Sim.ForgetHero(); }
 	Sim.SetFrozen(ABSAaaWorld::IsHitstop(this));
 	Sim.SetBladeCalm(FMath::FInterpTo(Sim.GetBladeCalm(), ABSAaaWorld::DangerNear(this), DeltaSeconds, 12.f));
 	Sim.SetDangers(ABSAaaWorld::DangerGap(this));

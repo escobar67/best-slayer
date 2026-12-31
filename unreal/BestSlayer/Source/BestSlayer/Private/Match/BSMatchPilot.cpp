@@ -26,6 +26,7 @@
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
 #include "UI/BSOfferScreenWidget.h"
+#include "UI/Menus/BSMenuSubsystem.h"
 #include "UnrealClient.h"
 #include "Waves/BSMatchFeed.h"
 #include "Waves/BSWaveWorld.h"
@@ -138,8 +139,11 @@ void ABSMatchPilot::HandlePhase(EBSMatchPhase Phase, int32 Wave)
 	case EBSMatchPhase::Victory:
 	case EBSMatchPhase::Defeat:
 		// Le dernier coup au ralenti, la chute du corps, puis le bilan
-		for (const float AtS : {0.4f, 1.f, 1.8f, 3.f, 4.f, 6.f}) { Mark(AtS); }
-		EndAt = Clock + 8.f;
+		for (const float AtS : {0.4f, 1.f, 1.8f, 3.f, 4.f}) { Mark(AtS); }
+		// Puis l'écran de fin que voit vraiment le joueur : le bilan du HUD ne sert qu'aux parties sans menus
+		BilanAt = Clock + 5.f;
+		ShootLater(TEXT("bilan"), 7.5f);
+		EndAt = Clock + 9.f;
 		break;
 	default: break;
 	}
@@ -489,6 +493,11 @@ void ABSMatchPilot::Tick(float DeltaSeconds)
 		ShootLater(TEXT("mort_01s"), 1.f);
 		ShootLater(TEXT("mort_02s"), 2.f);
 		ShootLater(TEXT("mort_03s"), 3.f);
+	}
+	if (BilanAt > 0.f && Clock >= BilanAt)
+	{
+		BilanAt = -1.f;
+		if (UBSMenuSubsystem* Menus = GetWorld()->GetSubsystem<UBSMenuSubsystem>(); Menus && D) { Menus->OpenEnd(D->IsVictory()); }
 	}
 	FlushShots();
 

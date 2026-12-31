@@ -5,6 +5,7 @@
 #include "BSVfxTestData.h"
 #include "Presentation/BSDissolve.h"
 #include "Presentation/BSEndShot.h"
+#include "Presentation/BSFallShot.h"
 
 namespace BSEndStageTestKit
 {
@@ -258,5 +259,51 @@ BS_TEST(FBSEndStageDissolveTest, "BestSlayer.Presentation.EndStage.Dissolve")
 	const FLinearColor Steel = Toned.HotOf(Toned.TintOf(TEXT("tank"))), Rust = Toned.HotOf(Toned.TintOf(TEXT("faucheur")));
 	BS_TRUE("le Tank part en bleu acier, le Faucheur en rouille", Steel.B > 1.5f * Steel.R && Rust.R > 2.f * Rust.B);
 	BS_TRUE("jamais crème", Steel.R < 0.4f * Toned.Hot.R && Rust.B < 0.4f * Toned.Hot.B);
+	BS_PASS;
+}
+
+BS_TEST(FBSEndStageFallTest, "BestSlayer.Presentation.EndStage.ChuteDuBoss")
+{
+	FBSFallShot::FRules Rules;
+	for (const float Tall : {260.f, 480.f, 800.f})
+	{
+		for (const float Gap : {0.f, 180.f, 600.f, 1500.f})
+		{
+			FBSFallShot::FScene Scene;
+			Scene.Boss = FVector(400, -900, 120);
+			Scene.Hero = Scene.Boss + FVector(Gap * 0.6, Gap * 0.8, 0);
+			Scene.GroundZ = 120.f;
+			Scene.TallCm = Tall;
+			for (const FBSFallShot::FPlace& Place : FBSFallShot::Places())
+			{
+				const float Taste = FBSFallShot::Taste(Place);
+				BS_TRUE("préférence entre 0,5 et 1", Taste > 0.5f && Taste <= 1.f);
+				const FBSEndShot::FPose Start = FBSFallShot::At(Rules, Scene, Place, 0.f, false);
+				const FVector Way = (Start.Aim - Start.Eye).GetSafeNormal();
+				const float Half = Rules.FovDeg * 0.5f;
+				const auto Off = [&](const FVector& P)
+				{
+					const FVector D = (P - Start.Eye).GetSafeNormal();
+					return FMath::RadiansToDegrees(FMath::Abs(FMath::Asin(FMath::Clamp(static_cast<float>(D.Z), -1.f, 1.f)) - FMath::Asin(FMath::Clamp(static_cast<float>(Way.Z), -1.f, 1.f))));
+				};
+				if (Place.LiftDeg < 0.f)
+				{
+					BS_TRUE("tête du boss dans l'image", Off(Scene.Boss + FVector(0, 0, Tall)) < Half + 1.f);
+					BS_TRUE("pieds du boss dans l'image", Off(Scene.Boss) < Half + 1.f);
+				}
+				FVector Last = Start.Eye;
+				for (int32 I = 0; I <= 300; ++I)
+				{
+					const FBSEndShot::FPose P = FBSFallShot::At(Rules, Scene, Place, static_cast<float>(I) / 60.f, false);
+					BS_TRUE("jamais sous le sol", P.Eye.Z >= Scene.GroundZ + Rules.FloorCm - 0.1);
+					BS_TRUE("aucun saut", (P.Eye - Last).Size() < 12.0);
+					BS_TRUE("le héros ne touche pas l'objectif", FVector(P.Eye.X - Scene.Hero.X, P.Eye.Y - Scene.Hero.Y, 0).Size() > 150.0);
+					Last = P.Eye;
+				}
+				const FBSEndShot::FPose A = FBSFallShot::At(Rules, Scene, Place, 0.f, true), B = FBSFallShot::At(Rules, Scene, Place, 3.f, true);
+				BS_TRUE("plans réduits : image fixe", (A.Eye - B.Eye).Size() < 0.01 && (A.Aim - B.Aim).Size() < 0.01);
+			}
+		}
+	}
 	BS_PASS;
 }

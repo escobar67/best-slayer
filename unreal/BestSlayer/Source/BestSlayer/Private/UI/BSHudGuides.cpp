@@ -29,6 +29,8 @@ namespace BSHudGuidesImpl
 	/** Le nom flotte au-dessus du lieu (cm), jamais sur la ligne de vague (px). */
 	constexpr float NameUpCm = 250.f;
 	constexpr float NameTopPx = 285.f;
+	/** Air entre une annonce et le nom d'un lieu (px de référence). */
+	constexpr float NameAirPx = 64.f;
 	/** Série : montrée à partir de ce compte. */
 	constexpr int32 StreakShown = 5;
 
@@ -196,7 +198,8 @@ int32 BSHudGuides::Paint(const FGeometry& Geo, FSlateWindowElementList& Out, int
 				bool bUnder = false;
 				for (const FVector4f& R : Look.Shut)
 				{
-					bUnder |= At.X + Size.X * 0.5f > R.X && At.X - Size.X * 0.5f < R.X + R.Z && At.Y + Size.Y > R.Y && At.Y < R.Y + R.W;
+					// Juste sous une annonce, les deux textes se lisaient comme une seule phrase
+					bUnder |= At.X + Size.X * 0.5f > R.X && At.X - Size.X * 0.5f < R.X + R.Z && At.Y + Size.Y > R.Y && At.Y < R.Y + R.W + NameAirPx * S;
 				}
 				if (!bUnder) { TextCentered(Out, Layer + 1, Geo, At.X, At.Y, Name, TitleF, WithAlpha(G.Color, A), 2.f * S); }
 			}

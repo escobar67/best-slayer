@@ -958,6 +958,12 @@ FVector UBSBossStage::ShakeNow(const APawn* Pawn) const
 	return FVector((S.X + K.X) * BSBossStageDetail::StageCm, (S.Y + K.Y) * BSBossStageDetail::StageCm, S.Z);
 }
 
+FVector UBSBossStage::FeltShake() const
+{
+	const APlayerController* PC = LocalPlayer();
+	return ShakeNow(PC ? PC->GetPawn() : nullptr);
+}
+
 void UBSBossStage::TickCamera(float Dt)
 {
 	// Temps réel : l'arrêt sur image d'un coup ne fige pas la secousse

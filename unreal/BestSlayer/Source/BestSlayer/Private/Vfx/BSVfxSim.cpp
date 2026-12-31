@@ -1744,6 +1744,33 @@ void FBSVfxSim::BuildParticles(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMe
 	}
 }
 
+float FBSVfxSim::FlamePack(const FBSVfxTongue& T) const
+{
+	float Near = 0.f;
+	for (const FBSVfxTongue& Other : Tongues)
+	{
+		if (Other.bFoe || Other.Age < 0.f || Other.Age >= Other.Life || &Other == &T) { continue; }
+		const double Gap = FVector(Other.Base.X - T.Base.X, Other.Base.Y - T.Base.Y, 0.0).Size();
+		Near += FMath::Clamp(1.f - static_cast<float>(Gap) / 150.f, 0.f, 1.f);
+	}
+	// Elle-même (l'appel reçoit une copie) compte pour une
+	return FMath::Clamp((Near - 1.5f) / 4.f, 0.f, 1.f);
+}
+
+float FBSVfxSim::BeforeHero(const FVector& At, float RadiusCm, const FVector& Camera) const
+{
+	if (!bHeroAt) { return 1.f; }
+	const FVector Way(HeroAt.X - Camera.X, HeroAt.Y - Camera.Y, 0.0);
+	const double Length = Way.Size();
+	if (Length < 1.0) { return 1.f; }
+	const FVector Rel(At.X - Camera.X, At.Y - Camera.Y, 0.0);
+	const double Along = FVector::DotProduct(Rel, Way) / Length;
+	const float Aside = static_cast<float>(FMath::Abs(Rel.X * Way.Y - Rel.Y * Way.X) / Length);
+	if (Along <= 0.0 || Along >= Length) { return 1.f; }
+	const float Hides = 1.f - BSVfxMath::SmoothStep(40.f, 95.f, Aside - RadiusCm * 0.5f);
+	return 1.f - 0.72f * Hides * BSVfxMath::SmoothStep(0.f, 30.f, static_cast<float>(Length - Along));
+}
+
 void FBSVfxSim::BuildTongue(const FBSVfxTongue& T, const FVector& Camera, FBSVfxMesh& Glow) const
 {
 	using namespace BSVfxSimDetail;
@@ -1761,12 +1788,15 @@ void FBSVfxSim::BuildTongue(const FBSVfxTongue& T, const FVector& Camera, FBSVfx
 	const float Room = T.bFoe ? 1.f : (1.f - 0.35f * BladeCalm) * FBSVfxFoeBlow::Left(FoeBlows, T.Base);
 	// Dix cœurs clairs superposés font du blanc : serrés, ils gardent la couleur du feu
 	const float Dye = 1.f - Room;
-	const FLinearColor Heart = Mix(T.Ramp.Core, Mix(T.Ramp.Body, T.Ramp.Deep, 0.25f), FMath::Min(Dye * 1.6f, 1.f));
+	// Même raison pour des flammes nées côte à côte : chacune rend un peu de sa lumière à ses voisines
+	const float Pack = T.bFoe ? 0.f : FlamePack(T);
+	const FLinearColor Heart = Mix(T.Ramp.Core, Mix(T.Ramp.Body, T.Ramp.Deep, 0.25f), FMath::Min(Dye * 1.6f + (T.bFoe ? 0.f : 0.42f) + 0.6f * Pack, 1.f));
 	const FLinearColor Flesh = Mix(T.Ramp.Body, T.Ramp.Deep, 0.45f * Dye);
-	const float Fade = (1.f - SmoothStep(0.55f, 1.f, L)) * Room * FarFrom(T.Base + FVector(0, 0, T.HeightCm * 0.4f), Camera, T.bFoe ? 0.f : EyeGlowCm);
+	const float Fade = (1.f - SmoothStep(0.55f, 1.f, L)) * Room * FarFrom(T.Base + FVector(0, 0, T.HeightCm * 0.4f), Camera, T.bFoe ? 0.f : EyeGlowCm)
+		* (T.bFoe ? 1.f : BeforeHero(T.Base, T.RadiusCm, Camera)) * (1.f - 0.45f * Pack);
 	constexpr int32 Rows = 8;
 	FVector Mid[Rows + 1];
-	FVector Half[Rows + 1];
+	FVector Half[2][Rows + 1];
 	FLinearColor Core[Rows + 1];
 	FLinearColor Edge[Rows + 1];
 	for (int32 R = 0; R <= Rows; ++R)
@@ -1776,11 +1806,17 @@ void FBSVfxSim::BuildTongue(const FBSVfxTongue& T, const FVector& Camera, FBSVfx
 		const float Sway = (FMath::Sin(T.Age * 11.f - V * 5.f + static_cast<float>(T.Seed)) + 0.5f * FMath::Sin(T.Age * 19.f - V * 9.f + 1.7f * static_cast<float>(T.Seed))) * V * V;
 		Mid[R] = T.Base + FVector(0, 0, H * V) + T.Lean * (H * V * V) + Right * (Sway * T.RadiusCm * 0.55f);
 		const float W = T.RadiusCm * (V < 0.22f ? FMath::Lerp(0.55f, 1.f, V / 0.22f) : FMath::Pow(1.f - (V - 0.22f) / 0.78f, 0.8f));
-		Half[R] = Right * W;
+		// Les deux bords se creusent chacun à leur rythme : une flamme qui lèche, pas une goutte lisse
+		for (int32 B = 0; B < 2; ++B)
+		{
+			const float Beat = static_cast<float>(T.Seed) * 2.3f + 2.6f * static_cast<float>(B);
+			const float Bite = 0.5f + 0.5f * FMath::Sin(V * 12.f - T.Age * 17.f + Beat);
+			Half[B][R] = Right * (W * (1.f - 0.62f * SmoothStep(0.12f, 0.6f, V) * Bite));
+		}
 		const float Detach = SmoothStep((L - 0.45f) * 1.4f - 0.25f, (L - 0.45f) * 1.4f + 0.05f, V);
-		const float A = Fade * Detach * (1.f - V * V * 0.55f);
+		const float A = Fade * Detach * (1.f - V * V * 0.55f) * FMath::Lerp(0.12f, 1.f, SmoothStep(0.f, 0.32f, V)); // le pied se fond dans le sol
 		Core[R] = BSVfxMath::WithAlpha(V < 0.45f ? Mix(Heart, Flesh, V / 0.45f) : Mix(Flesh, T.Ramp.Deep, (V - 0.45f) / 0.55f),
-			Alpha(T.Energy * FMath::Lerp(1.5f, 0.8f, V), A));
+			Alpha(T.Energy * (T.bFoe ? FMath::Lerp(1.5f, 0.8f, V) : FMath::Lerp(0.78f, 0.75f, V)), A));
 		Edge[R] = BSVfxMath::WithAlpha(T.Ramp.Deep, Alpha(T.Energy * 0.35f, A));
 	}
 	for (int32 R = 0; R < Rows; ++R)
@@ -1790,7 +1826,7 @@ void FBSVfxSim::BuildTongue(const FBSVfxTongue& T, const FVector& Camera, FBSVfx
 		for (int32 S = -1; S <= 1; S += 2)
 		{
 			const float Sf = static_cast<float>(S);
-			Glow.Quad(Mid[R], Mid[R] + Half[R] * Sf, Mid[R + 1] + Half[R + 1] * Sf, Mid[R + 1], Core[R], Edge[R], Edge[R + 1], Core[R + 1],
+			Glow.Quad(Mid[R], Mid[R] + Half[(S + 1) / 2][R] * Sf, Mid[R + 1] + Half[(S + 1) / 2][R + 1] * Sf, Mid[R + 1], Core[R], Edge[R], Edge[R + 1], Core[R + 1],
 				Tag(0.f, V0, T.Seed), Tag(Sf, V0, T.Seed), Tag(Sf, V1, T.Seed), Tag(0.f, V1, T.Seed));
 		}
 	}
