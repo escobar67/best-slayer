@@ -105,6 +105,10 @@ private:
 	UPROPERTY(Transient)
 	TMap<FString, TObjectPtr<UAnimSequence>> Clips;
 	TSet<FString> MissingClips;
+	/** Clips pris dans le pack : leur geste est entier, rien n'est écrit par-dessus. */
+	TSet<FString> PackClips;
+	TMap<FString, float> PackImpacts;
+	TSet<FString> PackLoops;
 	/** Clips présents (boss : choix « le premier qui existe »). */
 	TSet<FString> Available;
 	/** Méta « impact » des coups du héros (fichier exporté avec le GLB). */

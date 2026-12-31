@@ -244,7 +244,7 @@ void UBSHeroPoseAnimInstance::TakeOver(const UBSClipAnimInstance& Other)
 	}
 	const FBSBodyDriver& Was = Other.Body();
 	Body().Configure(Was.Setup, Was.Gait, Was.Base, Was.bHero);
-	Body().Named(Was.GetClipName());
+	Body().Named(Was.GetClipName(), !Was.OwnsClip());
 	SetFlinchBones(Other.GetFlinchBones());
 	SetSpins(Other.GetSpins());
 }

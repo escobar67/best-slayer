@@ -146,6 +146,8 @@ void UBSModelPresenter::InitializeComponent()
 
 	Impacts = BSPresentation::LoadClipImpacts(Model->ClipsSidecar);
 	Loops = BSPresentation::LoadClipLoops(Model->ClipsSidecar);
+	PackImpacts = BSPresentation::LoadClipImpacts(Model->PackSidecar);
+	PackLoops = BSPresentation::LoadClipLoops(Model->PackSidecar);
 	ProbeClips(*Model);
 }
 
@@ -193,11 +195,18 @@ UAnimSequence* UBSModelPresenter::Clip(const FString& Name)
 		return nullptr;
 	}
 	const FString* Alias = Model->ClipAlias.Find(Name);
-	const FString Path = Model->ClipObjectPath(Alias ? *Alias : Name);
+	const FString& Real = Alias ? *Alias : Name;
 	// Les règles demandent des clips que beaucoup de modèles n'ont pas : les chercher au disque fige l'image à chaque apparition
-	const UObject* const InMemory = FindObject<UAnimSequence>(nullptr, *Path);
-	UAnimSequence* Sequence = InMemory || FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(Path))
-		? LoadObject<UAnimSequence>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet) : nullptr;
+	const auto Fetch = [](const FString& Path) -> UAnimSequence*
+	{
+		if (Path.IsEmpty()) { return nullptr; }
+		const UObject* const InMemory = FindObject<UAnimSequence>(nullptr, *Path);
+		return InMemory || FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(Path))
+			? LoadObject<UAnimSequence>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet) : nullptr;
+	};
+	UAnimSequence* Sequence = Fetch(Model->PackObjectPath(Real));
+	if (Sequence) { PackClips.Add(Name); }
+	else { Sequence = Fetch(Model->ClipObjectPath(Real)); }
 	if (!Sequence)
 	{
 		MissingClips.Add(Name);
@@ -214,8 +223,9 @@ FBSAnimClip UBSModelPresenter::ResolveClip(const FString& Asset)
 	{
 		Found.Clip = Asset;
 		Found.Length = Sequence->GetPlayLength();
-		Found.Impact = Impacts.FindRef(Asset);
-		Found.bLoop = Loops.Contains(Asset);
+		const bool bPack = PackClips.Contains(Asset);
+		Found.Impact = (bPack ? PackImpacts : Impacts).FindRef(Asset);
+		Found.bLoop = (bPack ? PackLoops : Loops).Contains(Asset);
 	}
 	return Found;
 }
@@ -273,7 +283,7 @@ bool UBSModelPresenter::Play(const FString& Name, bool bLoop, float Rate, float 
 		return false;
 	}
 	Instance->PlayClip(Sequence, bLoop, BlendS >= 0.f ? BlendS : FBSPresentationData::Get().BlendS, Rate, StartTime, bRestart);
-	Instance->Body().Named(Name);
+	Instance->Body().Named(Name, PackClips.Contains(Name));
 	Playing = Name;
 	return true;
 }
@@ -606,7 +616,7 @@ void UBSModelPresenter::HandleCombatEvent(const FBSCombatEventData& Event)
 		const float Windup = Phases.Num() >= 1 ? Phases[0] / 60.f : 0.05f;
 		const float Total = Phases.Num() >= 3 ? (Phases[0] + Phases[1] + Phases[2]) / 60.f : 0.4f;
 		const FString& Name = C.Combo[Step];
-		const float Impact = Impacts.FindRef(Name);
+		const float Impact = (PackClips.Contains(Name) ? PackImpacts : Impacts).FindRef(Name);
 		if (Play(Name, false, 1.f, FMath::Max(Impact - Windup, 0.f), true))
 		{
 			Lock = Total;
@@ -1068,7 +1078,7 @@ void UBSModelPresenter::ApplyClipCommand(const FBSClipCommand& Command)
 	}
 	if (Under) { Instance->PlayClip(Under, true, Command.Blend, 1.f, 0.f, false); }
 	else { Instance->PlayClip(Sequence, Command.bLoop, Command.Blend, Command.Rate, Command.Start, Command.bRestart); }
-	Instance->Body().Named(Command.Clip, Under != nullptr);
+	Instance->Body().Named(Command.Clip, Under != nullptr || PackClips.Contains(Command.Clip));
 	const FBSModelEntry* Entry = FBSPresentationData::Get().FindModel(ModelId);
 	Instance->SetMirrorArms(Entry && !Command.Clip.IsEmpty() && Command.Clip == Entry->Roster.MirrorArmsClip);
 	Playing = Command.Clip;

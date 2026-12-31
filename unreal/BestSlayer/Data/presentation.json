@@ -16,6 +16,7 @@
 			"scale_from": "hero_stature",
 			"body": { "radius": 0.38, "height": 1.8 },
 			"clips_sidecar": "SourceArt/characters/chr_fantassin_tripo_jeu.clips.json",
+			"clip_pack": { "_doc": "Gestes repris de packs sous licence (tools/heros/recibler_packs.py), jamais dans le dépôt : un clip du même nom passe devant celui du modèle, sinon le modèle garde le sien. bs.Anim.Pack 0 les coupe.", "path": "AnimationsParagon/fantassin", "sidecar": "Data/clips_fantassin.json" },
 			"props": { "lames": "fantassin_lames" },
 			"weapon": { "_doc": "Épée dans l'os de la main (tools/heros/fantassin_sans_cape.py > SWORD_SHIFT), garde et pointe en m, axes d'Unreal.", "bone": "RightHand", "guard_m": [0.084, 0.061, 0.178], "tip_m": [0.736, 0.212, 0.88] }
 		},
