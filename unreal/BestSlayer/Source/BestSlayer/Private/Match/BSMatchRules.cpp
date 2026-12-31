@@ -90,6 +90,8 @@ bool FBSMatchConfig::Load(const FBSFlatJson& ArenaWaves, const FString& ModeId, 
 		Own(TEXT("final_boss_health"), Mode.FinalBossHealth);
 		Own(TEXT("final_boss_damage_mult"), Mode.FinalBossDamageMult);
 		Own(TEXT("mid_boss_health_share"), Mode.MidBossHealthShare);
+		const float Cap = R.Opt(FBSFlatJson::Key(DiffKey + TEXT(".boss_stagger_cap"), Id), 0.f);
+		if (Cap > 0.f) { BossStaggerCap.Add(Id, Cap); }
 	}
 	Mode.EnrageStart = R.Opt(M(TEXT("enrage_start")), 0.f);
 	// Un mode qui a une rage doit en donner la pente et le plafond

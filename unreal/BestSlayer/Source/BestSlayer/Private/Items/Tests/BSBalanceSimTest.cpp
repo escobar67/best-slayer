@@ -38,8 +38,11 @@ namespace BSBalanceSim
 	constexpr double UseSlow = 0.20;
 	/** PV de chaque ennemi de la poursuite : vingt secondes environ pour nettoyer la meute. */
 	constexpr double ChaseHealth = 1200.0;
-	/** Part utile sur un boss (boss_ttk_test.gd). */
-	constexpr double UseBoss = 0.60;
+	/**
+	 * Part utile sur un boss : 0,60 (boss_ttk_test.gd), et 8 % de mieux depuis l'exécution, qui rapporte plus que les étourdissements
+	 * perdus (moyenne des 4 boss et des 4 héros en partie complète, BestSlayer.BossExecution.AvantApres). Leurs PV montent d'autant.
+	 */
+	constexpr double UseBoss = 0.645;
 	/** Chemin pour aller à l'ennemi et ramasser (m par vague) : un héros lent met plus longtemps. */
 	constexpr double WalkM = 28.0;
 

@@ -54,6 +54,14 @@ float FBSBossFraming::TiltDeg(const FView& View) const
 	return FMath::Clamp(FMath::Min(Wanted, Allowed), 0.f, MaxTiltDeg);
 }
 
+float FBSBossFraming::HeroTiltDeg(const FScene& Scene, const FShot& Shot, float KeepM, float Screen)
+{
+	float Back = 0.f;
+	float Height = 0.f;
+	FramingLens(Scene, Shot, Back, Height);
+	return FramingElevationDeg(KeepM - Height, Back) + FramingEdgeDeg(Screen, Scene.VerticalFovDeg + Shot.FovAddDeg) - Scene.PitchDeg;
+}
+
 bool FBSBossFraming::Project(const FScene& Scene, const FShot& Shot, const FPoint& Point, FVector2D& OutScreen)
 {
 	float Back = 0.f;

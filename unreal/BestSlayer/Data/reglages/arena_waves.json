@@ -17,6 +17,7 @@
 		"difficulties.cauchemar.boss_health_mult",
 		"difficulties.cauchemar.boss_damage_mult",
 		"difficulties.cauchemar.boss_patience_mult",
+		"difficulties.cauchemar.boss_stagger_cap",
 		"difficulties.cauchemar.boss_riposte_cooldown_mult",
 		"difficulties.cauchemar.boss_recover_mult",
 		"difficulties.cauchemar.boss_hit_cap",
@@ -89,6 +90,10 @@
 			"boss_health_mult": 1.15,
 			"boss_damage_mult": 1.4,
 			"boss_patience_mult": 0.35,
+			"_boss_stagger_cap": "Plafond du seuil d'étourdissement de ce boss (fois le premier), au lieu de bosses.json > stagger.rare_cap : l'Astrarique, gardée presque sans pause quand elle enchaîne, durerait 270 s sinon (220 s au plus).",
+			"boss_stagger_cap": {
+				"astrarique": 1.1
+			},
 			"boss_riposte_cooldown_mult": 0.4,
 			"boss_recover_mult": 0.5,
 			"boss_hit_cap": 0.7,
@@ -101,12 +106,12 @@
 				3,
 				6
 			],
-			"_doc_final": "Vie de chaque boss final en partie rapide. Godot donne la vie de base : 850 pour Astrarique, 94 000 pour le Recycleur, soit 13 s et plus de 7 min mesurées sur le PC au niveau 12. Visé : 60 à 90 s d'un kit de niveau 12 (180 à 350 dégâts par seconde mesurés). Le Contremaître garde sa vie : son armure le tient déjà 74 à 99 s. Dégâts du Recycleur ramenés à l'échelle des trois autres, comme en partie complète.",
+			"_doc_final": "Vie de chaque boss final en partie rapide. Godot donne la vie de base : 850 pour Astrarique, 94 000 pour le Recycleur, soit 13 s et plus de 7 min mesurées sur le PC au niveau 12. Visé : 60 à 90 s d'un kit de niveau 12 (180 à 350 dégâts par seconde mesurés), avec 2 à 3 étourdissements et leurs exécutions (banc BossExecution). Le Contremaître garde sa vie : son armure le tient déjà 74 à 99 s. Dégâts du Recycleur ramenés à l'échelle des trois autres, comme en partie complète.",
 			"final_boss_health": {
 				"contremaitre": 6000.0,
-				"mere_crachat": 17000.0,
-				"grand_recycleur": 13000.0,
-				"astrarique": 15000.0
+				"mere_crachat": 16500.0,
+				"grand_recycleur": 14000.0,
+				"astrarique": 14000.0
 			},
 			"final_boss_damage_mult": {
 				"grand_recycleur": 0.65
@@ -124,10 +129,10 @@
 				"astrarique"
 			],
 			"final_boss_health": {
-				"contremaitre": 149000.0,
-				"mere_crachat": 119000.0,
-				"grand_recycleur": 138000.0,
-				"astrarique": 95000.0
+				"contremaitre": 160000.0,
+				"mere_crachat": 126000.0,
+				"grand_recycleur": 147000.0,
+				"astrarique": 104000.0
 			},
 			"final_boss_damage_mult": {
 				"contremaitre": 1.6,
