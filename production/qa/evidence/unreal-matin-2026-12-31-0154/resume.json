@@ -3,8 +3,16 @@
     "debut":  "2026-12-31-0154",
     "compilation":  "pas lancee",
     "tests":  "ORANGE, 1199 verts, 30 avec avertissement, 0 en echec",
-    "materiaux":  "pas lances",
+    "materiaux":  "prepare-models.ps1 : code 0 ; import_models.py : code 0 ; setup_play_materials.py : code 0 ; setup_materials.py : code 0 ; setup_vfx_materials.py : code 0 ; setup_aaa_materials.py : code 0 ; import_audio.py : code 0 ; arena\\build_fonderie.py : code 0 ; arena\\hub\\build_hub.py : code 0 ; arena\\radome\\build_radome.py : code 0 ; arena\\cour\\build_cour.py : code 0",
     "partie":  "pas lancee",
     "sonde":  "pas lancee",
-    "secondes":  73
+    "secondes":  1146,
+    "modeles":  "tous prepares",
+    "anciens sons":  "aucun a deplacer",
+    "sons":  "1225 importes",
+    "hub":  "5 matieres pretes",
+    "decor fonderie":  "construit sans erreur",
+    "decor radome":  "construit sans erreur",
+    "decor cour":  "construit sans erreur",
+    "etoffes":  "ORANGE, avertissement dans tests-etoffes.json"
 }

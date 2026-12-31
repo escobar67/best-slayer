@@ -1,0 +1,10 @@
+{
+ "materials": [
+  "/Game/BestSlayer/Arena/Hub/MI_Hub_Drap.MI_Hub_Drap",
+  "/Game/BestSlayer/Arena/Hub/MI_Hub_Bronze.MI_Hub_Bronze",
+  "/Game/BestSlayer/Arena/Hub/MI_Hub_Bois.MI_Hub_Bois",
+  "/Game/BestSlayer/Arena/Hub/MI_Hub_Paille.MI_Hub_Paille",
+  "/Game/BestSlayer/Arena/Hub/MI_Hub_Ardoise.MI_Hub_Ardoise"
+ ],
+ "errors": []
+}
