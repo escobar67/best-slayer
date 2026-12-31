@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-31 (Claude, fil « Avancer et compléter les manques du jeu », branche `claude/unreal-energie-ultime`) : **l'énergie est aspirée avant chaque ultime,
+  dans Unreal** (idée 5 des réels). Des filets de lumière partent autour du héros, s'enroulent et entrent en accélérant : dans la lame du Fantassin, la couronne de
+  Sévère, la poitrine de Demain-9, les deux remparts de Brèche. L'arme luit un peu plus à chaque arrivée, puis se contracte
+  juste avant le coup ; rien ne reste après. Chaque héros a sa façon d'aspirer (`heroes`) :
+  spirale montante pour Sévère, aiguilles saccadées pour Demain-9, éclats lourds venus du bas pour Brèche. Ultime annulé : ils retombent en 0,12 s.
+  Dégâts, portée et durées inchangés. Code : `BSVfxRecipes::UltimateDraw`, `ABSVfxWorld::FeedDraw` ; réglages : `vfx.json > ultimate_draw` (count 0 : éteint).
+  Aperçu hors moteur : `production/qa/evidence/unreal-energie-ultime-2026-12-31/`. Décision Q-107. **Attend le PC** : P102.
 - 2026-12-31, nuit (Claude, même fil, PR 582) : **2e relecture sur le PC (5,5/10, plus sévère que la 1re), défauts de combat corrigés.** Passage PC sur `573219ee` : 1 228 tests, 0 rouge,
   10 parties gagnées sur 11. Écran noir au Radôme = un éclat de pierre des effets, énorme près de la lentille : taille bornée selon la distance à l'œil (`BSVfxSim.cpp`, `StoneSpan`) ;
   mort d'un boss cadrée 4 s et héros écarté de la dépouille (`BossCameraFallS`, `FBSEndShot::StepOut`, `UBSEndStage::ClearCorpse`) ; vêtements blancs moins brûlés (`PALE_KNEE`,

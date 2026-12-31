@@ -184,6 +184,16 @@ private:
 	/** Préparation de l'ultime du Fantassin : début, durée (s) et lames. */
 	float StormAt = 0.f, StormS = 0.f;
 	int32 StormBlades = 0;
+	/** Énergie aspirée avant l'ultime : début, durée (s ; 0 = rien), part déjà jouée et milieu, par arme. */
+	float DrawAt = 0.f, DrawS = 0.f, DrawBefore = 0.f;
+	FVector DrawCenter[2] = {FVector::ZeroVector, FVector::ZeroVector};
+	/** Part des filets quand l'écran est chargé, prise au départ ; hauteur du corps au repos (Demain-9 s'élève). */
+	float DrawShare = 1.f, DrawRestZ = 0.f;
+	/** Ultime annulé : force qui reste, le temps de retomber. */
+	float DrawPower = 1.f;
+	bool bDrawDropped = false;
+	void DropDraw();
+	float BodyZ() const;
 	/** L'Estoc chargé vient de se remplir : à montrer au prochain battement. */
 	bool bChargeFull = false;
 	bool bReady = false;
@@ -260,6 +270,10 @@ private:
 
 	void FeedOrbs(float Dt);
 	void FeedHero(float Dt);
+	void StartDraw(float Seconds);
+	void FeedDraw(float Dt, float NowS);
+	/** Points de l'arme où l'énergie entre (deux pour Brèche) et sa demi-longueur ; 0 si le héros est mort ou inconnu. */
+	int32 DrawPoints(FVector (&Out)[2], FVector& Half) const;
 	/** Lames en vol, charge, marques d'Emprise et lames de l'ultime du Fantassin. */
 	void FeedFantassin(const UBSHeroCombatComponent& Combat, float NowS);
 	/** Share : part de l'opacité des sommets (effets en retrait d'un allié). */

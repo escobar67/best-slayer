@@ -74,6 +74,29 @@ struct BESTSLAYER_API FBSVfxBursts
 	FBSVfxBurst Sparks, Embers, Smoke, Flare, Debris, Rock, Scrap;
 };
 
+/** Énergie aspirée avant l'ultime (vfx.json > ultimate_draw). */
+struct BESTSLAYER_API FBSVfxDrawLook
+{
+	/** Filets ; 0 = éteint. */
+	int32 Count = 0;
+	/** Départs autour du héros (cm) : rayon, puis hauteur par rapport au centre. */
+	float Radius0 = 130.f, Radius1 = 280.f;
+	float Rise0 = -35.f, Rise1 = 130.f;
+	float SwirlRad = 2.3f;
+	/** Longueur d'un filet, en temps de course (s). */
+	float LengthS = 0.13f;
+	float WidthCm = 15.f;
+	float Energy = 2.f;
+	/** Étincelles à l'entrée de chaque filet dans l'arme. */
+	int32 Sparks = 0;
+	/** Plus près de l'œil que ceci (cm), un filet s'efface. */
+	float NearCm = 0.f;
+	/** Lueur sur l'arme, qui grossit à chaque arrivée. */
+	float Glow = 1.f;
+	/** À-coups de la course ; 0 : d'un trait. */
+	int32 Pulse = 0;
+};
+
 /** Couleurs de l'orbe du Tireur (feedback.json > enemy_orb). */
 struct BESTSLAYER_API FBSVfxOrbLook
 {
@@ -102,6 +125,8 @@ struct BESTSLAYER_API FBSVfxConfig
 	TArray<FBSVfxBossAttack> Attacks;
 	FBSVfxNearShake PetardShake, TankShake;
 	FBSVfxOrbLook Orb;
+	/** Un par héros : Fantassin, Sévère, Demain-9, Brèche. */
+	FBSVfxDrawLook Draws[4];
 	FBSVfxZoneKind Fire, Lightning, Acid;
 	/** feedback.json > hero_readability > marks_max_height_px : hauteur des losanges d'Emprise pour 1080 px (0 = sans plafond). */
 	float MarksMaxPx = 0.f;

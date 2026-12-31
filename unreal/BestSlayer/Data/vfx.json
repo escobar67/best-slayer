@@ -186,6 +186,17 @@
 		"breche": {"body": 1.0, "ultimate": 1.0},
 		"demain_9": {"girth": 1.8, "body": 1.0, "ultimate": 1.0}
 	},
+	"ultimate_draw": {
+		"_doc": "Énergie aspirée dans l'arme pendant la préparation de l'ultime (réels, idée 5 ; feedback.json > energy_draw sous Godot). count = filets ; radius = d'où ils partent autour du héros (m) ; swirl_rad = enroulement ; length_s = longueur, en temps de course ; width_m = largeur ; energy = lumière ; sparks = étincelles quand un filet entre dans l'arme ; near_m = plus près de l'œil, il s'efface ; glow = lueur qui grossit sur l'arme à chaque arrivée. heroes = façon de chacun : multiplicateurs, hauteur de départ (rise, m autour de l'arme) et à-coups (pulse). Sévère : spirale qui monte ; Demain-9 : aiguilles droites et saccadées ; Brèche : éclats lourds venus du bas. count 0 : éteint.",
+		"count": 14, "radius_min": 1.3, "radius_max": 2.8,
+		"swirl_rad": 2.3, "length_s": 0.13, "width_m": 0.15, "energy": 2.0, "sparks": 2, "near_m": 2.2, "glow": 1.0,
+		"heroes": {
+			"fantassin": {"count": 0.75, "swirl": 1.0, "width": 1.35, "rise_min": -0.9, "rise_max": 1.3, "pulse": 0},
+			"severe": {"count": 0.8, "swirl": -1.9, "width": 1.4, "rise_min": -1.5, "rise_max": -0.2, "pulse": 0},
+			"demain_9": {"count": 1.2, "swirl": 0.12, "width": 1.25, "rise_min": -0.8, "rise_max": 0.9, "pulse": 3},
+			"breche": {"count": 0.8, "swirl": 0.55, "width": 1.7, "rise_min": -0.75, "rise_max": -0.1, "pulse": 0}
+		}
+	},
 	"broken_ground": {
 		"_doc": "Pierre des dalles que les dangers soulèvent (BSBrokenGround), accordée au sol de chaque lieu. day : part de plein soleil, 0 à 1 ; la dalle levée prend alors la teinte du danger, le reste du sol ne change pas. early : chaleur de plus au tout début de la montée, là où le sol sombre la noyait. gain : force de la tranche incandescente.",
 		"gain": 5.5,
