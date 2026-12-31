@@ -155,6 +155,8 @@ struct BESTSLAYER_API FBSAudioRules
 	/** Clé du souffle de la lame (`hero_hit_present.gd > show_sword_arc`) : thrust (percée), spin (moulinet), finisher, swing. */
 	static EBSHeroSwingKind SwingKind(bool bThrust, bool bMoulinet, bool bFinisher, bool bDashAttack);
 	static const TCHAR* SwingKey(EBSHeroSwingKind Kind);
+	/** Hauteur du souffle du coup Step (0, 1, 2) ; la dernière au-delà, 1 sans réglage. */
+	static float SwingPitch(const FBSAudioConfig& Cfg, int32 Step);
 
 	/**
 	 * Volume final d'un son (dB) : volume de l'événement + compensation du bus + variation + atténuation (planchée)

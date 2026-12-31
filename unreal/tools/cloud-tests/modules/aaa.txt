@@ -1,9 +1,17 @@
 # Module aaa (BestSlayer.Aaa.*) : planches animées, air, laser, coups, zones et héros (Vfx/BSAaa*), sur les vraies données.
+Private/Combat/BSCombatMath.cpp
+Private/Combat/BSAttackRunner.cpp
+Private/Combat/BSDashModel.cpp
+Private/Combat/BSFeedbackModels.cpp
+Private/Combat/BSHitGeometry.cpp
+Private/Combat/BSHeroCombat.cpp
 Private/Hero/Common/BSFlatJson.cpp
 Private/UI/BSHudModels.cpp
 Private/Vfx/BSVfxTypes.cpp
 Private/Vfx/BSVfxSim.cpp
 Private/Vfx/BSBrokenGround.cpp
+Private/Vfx/BSBladeHeat.cpp
+Private/Vfx/BSCombatScars.cpp
 Private/Vfx/BSVfxConfig.cpp
 Private/Vfx/BSVfxRecipes.cpp
 Private/Vfx/BSVfxFeedback.cpp

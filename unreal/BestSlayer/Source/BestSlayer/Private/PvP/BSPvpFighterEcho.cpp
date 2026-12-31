@@ -12,6 +12,7 @@
 #include "GameFramework/Character.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Match/BSMatchHeroRig.h"
+#include "Vfx/BSAaaWorld.h"
 #include "Vfx/BSAaaExtra.h"
 #include "Vfx/BSDemainFx.h"
 #include "Vfx/BSVfxWorld.h"
@@ -78,20 +79,20 @@ ABSVfxWorld* UBSPvpFighterEcho::Stage() const
 	return AsideDb() < 0.f && GetOwner() ? ABSVfxWorld::FindFor(*GetOwner()) : ABSVfxWorld::Find(this);
 }
 
-void UBSPvpFighterEcho::Say(const FString& CueName, const FVector& At) const
+void UBSPvpFighterEcho::Say(const FString& CueName, const FVector& At, float Pitch) const
 {
-	const UBSAudioSubsystem::FAside Low(this, AsideDb());
+	const UBSAudioSubsystem::FAside Low(this, AsideDb(), true, Pitch);
 	if (!CueName.IsEmpty()) { UBSAudioSubsystem::Cue(this, CueName, At, BSPvpFighterEchoImpl::Fantassin); }
 }
 
-void UBSPvpFighterEcho::Slash(const FVector& Dir, float ReachCm, float HalfDeg, float Side, float TiltDeg, bool bFinisher, float LifeS, float Weight)
+void UBSPvpFighterEcho::Slash(const FVector& Dir, float ReachCm, float HalfDeg, float Side, float TiltDeg, bool bFinisher, float LifeS, float Weight, int32 Step)
 {
 	if (ABSVfxWorld* Vfx = Stage())
 	{
 		const FVector Chest = GetOwner()->GetActorLocation() + FVector(0, 0, 25);
 		Vfx->Play(Chest, LifeS, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg)
 		{
-			BSAaaRecipes::SwordArc(Sim, Cfg, Chest, Dir, ReachCm, HalfDeg, Side, TiltDeg, bFinisher, HeroColor, Weight);
+			BSAaaRecipes::SwordArc(Sim, Cfg, Chest, Dir, ReachCm, HalfDeg, Side, TiltDeg, bFinisher, HeroColor, Weight, Step < 0 ? 1.f : Cfg.BladeHeat.Power(Step, ABSAaaWorld::IsPhotosensitive(this)));
 		}, BSPvpFighterEchoImpl::Rank);
 	}
 }
@@ -99,7 +100,7 @@ void UBSPvpFighterEcho::Slash(const FVector& Dir, float ReachCm, float HalfDeg, 
 void UBSPvpFighterEcho::HandleCombat(const FBSCombatEventInfo& Event)
 {
 	// Son de la réception au point d'impact, le reste sur le héros
-	Say(UBSAudioSubsystem::CombatCue(Event), Event.Kind == EBSCombatEventKind::PlungeLand ? Event.To : GetOwner()->GetActorLocation());
+	Say(UBSAudioSubsystem::CombatCue(Event), Event.Kind == EBSCombatEventKind::PlungeLand ? Event.To : GetOwner()->GetActorLocation(), UBSAudioSubsystem::SwingPitch(this, Event));
 	// Mêmes lames que celles du joueur (ABSCombatFx::HandleCombatEvent)
 	if (Event.Kind == EBSCombatEventKind::LungeStart)
 	{
@@ -122,7 +123,7 @@ void UBSPvpFighterEcho::HandleCombat(const FBSCombatEventInfo& Event)
 		const float Tilt = Event.bFinisher ? Config.TiltDeg[2] : Config.TiltDeg[bEven ? 0 : 1] * Side;
 		const float Life = (Event.bFinisher ? Config.SlashFinisher : Config.SlashCombo).LifeS;
 		Slash(Rules.AttackDir(), Event.ReachCm, FMath::Max(Rules.GetConfig().HalfAngleDeg, Event.bFinisher ? 80.f : 45.f), Side, Tilt, Event.bFinisher, Life,
-			Rules.IsReturnCutActive() ? 1.23f : 1.f);
+			Rules.IsReturnCutActive() ? 1.23f : 1.f, Rules.IsReturnCutActive() ? INDEX_NONE : Event.Step);
 	}
 }
 

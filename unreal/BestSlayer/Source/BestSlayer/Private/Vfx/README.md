@@ -58,6 +58,8 @@ branché nulle part : il attend l'entrée manette du joueur.
 | `BSAaaFlip.*`, `BSAaaAir.*` | Planches animées ; déformation de l'air et coup de lentille |
 | `BSAaaLaser.*`, `BSAaaExtra.*` | Laser et bile ; recettes (matières, coups et morts, crochet, cœur ouvert, choc au mur) |
 | `BSAaaHero*.cpp`, `BSAaaHit.*` | Silhouette, contour, auras ; flash et écrasement des corps |
+| `BSBladeHeat.*` | Chaleur de la lame du Fantassin au fil du combo (pur) ; `BSAaaHeroLook` l'affiche, `vfx.json > blade_heat` |
+| `BSCombatScars.*`, `BSScarDecals.*` | Fentes mates laissées au sol par les gros coups (règles pures, puis décalques) ; `vfx.json > ground_scars`, matière `M_AaaScar` |
 
 Réglages : `Data/vfx_aaa.json` (`flip.effects` ajoute ou remplace un effet de `feedback.json`). Matériaux : `tools/setup_aaa_materials.py`.
 Images hors moteur : `bash unreal/tools/aaa-preview/preview.sh <dossier> [filtre]` ; les planches `lieu_*` se jouent dans un vrai lieu (`BS_FOND`, `BS_LIEU`).

@@ -34,6 +34,7 @@
 #include "ProceduralMeshComponent.h"
 #include "Vfx/BSAaaWorld.h"
 #include "Vfx/BSAaaZoneDecal.h"
+#include "Vfx/BSScarDecals.h"
 #include "Vfx/BSVfxDanger.h"
 #include "Vfx/BSVfxRecipes.h"
 
@@ -317,6 +318,7 @@ void ABSVfxWorld::BeginPlay()
 		BindHero();
 		return;
 	}
+	UBSScarDecals::Ready(*this); // prêtes avant le premier gros coup : aucun à-coup en plein combat
 	SpawnHandle = GetWorld()->AddOnActorSpawnedHandler(FOnActorSpawned::FDelegate::CreateUObject(this, &ABSVfxWorld::WatchSpawn));
 	for (TActorIterator<ABSEnemyProjectile> It(GetWorld()); It; ++It)
 	{
@@ -916,9 +918,11 @@ void ABSVfxWorld::OnFantassin(const FBSCombatEventData& Event)
 			BSVfxRecipes::FantassinReturnSlash(Sim, Config, Feet + FVector(0, 0, 115), Event.Dir, 240.f, 60.f, 1.f, -8.f);
 		}
 		if (!Event.bCharge && Combat->GetCombat().GetReflex().IsRushWeak()) { break; } // essoufflée : sa traînée terne (ABSAaaWorld::RushBreath)
-		BSVfxRecipes::FantassinThrust(Sim, Config, Feet, Event.Dir,
-			Event.bCharge ? Event.Reach * MeterCm : C.DashAttackStrikeSpeed * static_cast<float>(C.DashAttackStrikeTicks) * PerTick * MeterCm,
-			Event.bCharge ? Event.Ratio : 0.f);
+	{
+		const float Long = Event.bCharge ? Event.Reach * MeterCm : C.DashAttackStrikeSpeed * static_cast<float>(C.DashAttackStrikeTicks) * PerTick * MeterCm;
+		BSVfxRecipes::FantassinThrust(Sim, Config, Feet, Event.Dir, Long, Event.bCharge ? Event.Ratio : 0.f);
+		UBSScarDecals::Cut(this, TEXT("fantassin_thrust"), Feet + Event.Dir * 70.0, Event.Dir, Long);
+	}
 		break;
 	case EBSCombatEvent::SwingActive:
 		if (Event.IsFirstActive() && Event.bMoulinet)
@@ -927,7 +931,9 @@ void ABSVfxWorld::OnFantassin(const FBSCombatEventData& Event)
 		}
 		else if (Event.IsFirstActive() && Event.bFinisher && !Event.bDisc)
 		{
-			BSVfxRecipes::FantassinFinisher(Sim, Config, Feet, Combat->GetCombat().AttackDir(), Event.Reach * MeterCm);
+			const FVector Axis = Combat->GetCombat().AttackDir();
+			BSVfxRecipes::FantassinFinisher(Sim, Config, Feet, Axis, Event.Reach * MeterCm);
+			UBSScarDecals::Cut(this, TEXT("fantassin_finisher"), Feet + Axis * 70.0, Axis, Event.Reach * MeterCm);
 		}
 		if (Event.IsFirstActive() && Event.bMoulinet && Combat->GetCombat().IsReturnCutActive())
 		{
@@ -969,6 +975,7 @@ void ABSVfxWorld::OnFantassin(const FBSCombatEventData& Event)
 		break;
 	case EBSCombatEvent::PlungeLand:
 		BSVfxRecipes::FantassinPlungeLand(Sim, Config, Ground, Event.To * BSVfxActor::CmPerMeter, Event.Reach * MeterCm);
+		UBSScarDecals::Cut(this, TEXT("fantassin_plunge"), Event.To * BSVfxActor::CmPerMeter - HeroFacing() * 40.0, HeroFacing());
 		break;
 	default:
 		break;
@@ -1186,6 +1193,7 @@ void ABSVfxWorld::OnSevere(const FBSSevereEventInfo& Event)
 	{
 	case EBSSevereEventKind::CrescentThrown:
 		BSVfxRecipes::SevereCast(Sim, Config, HeroFeet(), Event.Direction, Event.Step >= 2);
+		if (Event.Step >= 2) { UBSScarDecals::Cut(this, TEXT("severe_finisher"), HeroFeet() + Event.Direction * 90.0, Event.Direction); }
 		break;
 	case EBSSevereEventKind::CrescentSplit:
 		BSVfxRecipes::SevereSplit(Sim, Config, At, Event.Direction);
@@ -1316,6 +1324,7 @@ void ABSVfxWorld::OnDemain(const FBSDemain9EventInfo& Event)
 			// L'axe du coup : Direction n'est que la première tranche balayée
 			const FVector Axis = Demain.IsValid() ? Demain->GetKit().AttackDir() : Event.Direction;
 			BSVfxRecipes::DemainKick(Sim, Config, Feet, Axis, Event.Step, Event.bFinisher);
+			if (Event.bFinisher) { UBSScarDecals::Cut(this, TEXT("demain_finisher"), Feet + Axis * 40.0, Axis); }
 		}
 		break;
 	case EBSDemain9EventKind::DashStart:
@@ -1459,6 +1468,12 @@ void ABSVfxWorld::OnBreche(const FBSBrecheEventInfo& Event)
 				(Event.Name == TEXT("citadelle") ? 1.f : FMath::Clamp(Event.RadiusCm / 500.f, 0.3f, 0.9f))
 					// Bélier essoufflé : son onde est terne elle aussi
 					* (Event.Name == TEXT("dash_attack") && Breche.IsValid() && Breche->GetKit().GetBody().Reflex.IsRushWeak() ? 0.35f : 1.f));
+			if (Event.Name == TEXT("finisher"))
+			{
+				// Les deux remparts raclent la dalle avant de s'entrechoquer
+				const FVector Run = BSVfxMath::Flat(Feet - HeroFeet(), HeroFacing());
+				UBSScarDecals::Cut(this, TEXT("breche_finisher"), Feet - Run * 190.0, Run);
+			}
 			if (Event.Name == TEXT("citadelle"))
 			{
 				BSVfxRecipes::BrecheCitadelWalls(Sim, Config, Ground, HeroFacing(), Event.RadiusCm, Event.DurationS);

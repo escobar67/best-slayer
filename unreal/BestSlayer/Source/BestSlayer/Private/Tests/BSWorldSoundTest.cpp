@@ -226,6 +226,54 @@ BS_TEST(FBSWorldSoundFloorTest, "BestSlayer.Audio.Corps.SolEtPoidsDeclares")
 
 // --- S1 : voix -------------------------------------------------------------------------------------------------------
 
+BS_TEST(FBSWorldSoundPlatesTest, "BestSlayer.Audio.Corps.PierreOuFerSousLePied")
+{
+	const FBSAudioConfig& Cfg = BSAudioTestData::Config();
+	const FBSWalkerDef& Me = *Cfg.Bodies.Find(TEXT("fantassin"));
+	const auto Step = [&](const TCHAR* Map, float X, float Y, float Z) { return FBSWorldSoundRules::StepEvent(Cfg.Bodies, Map, Me, FVector(X, Y, Z)); };
+	BS_TRUE("Le torse du moule sonne", Step(TEXT("fonderie"), 11.6f, 0.f, 0.f) == TEXT("pas_metal_moyen"));
+	BS_TRUE("Sa jambe reflétée aussi", Step(TEXT("fonderie"), -12.9f, 4.1f, 0.f) == TEXT("pas_metal_moyen")
+		&& Step(TEXT("fonderie"), -12.9f, -4.1f, 0.f) == TEXT("pas_metal_moyen"));
+	BS_TRUE("La pierre entre les jambes, non", Step(TEXT("fonderie"), -12.9f, 1.f, 0.f) == TEXT("pas_pierre_moyen"));
+	BS_TRUE("Le bord de la cour non plus", Step(TEXT("fonderie"), 5.f, 18.f, 0.f) == TEXT("pas_pierre_moyen"));
+	// Grille en x 0, z -16 des fiches : devant, à 16 m sur l'axe X d'Unreal
+	BS_TRUE("Une grille sonne à sa place", Step(TEXT("fonderie"), 16.f, 2.2f, 0.f) == TEXT("pas_metal_moyen")
+		&& Step(TEXT("debordement"), -9.f, 35.5f, 0.f) == TEXT("pas_metal_moyen"));
+	BS_TRUE("Au milieu de la grande cour : pierre", Step(TEXT("debordement"), 0.f, 0.f, 0.f) == TEXT("pas_pierre_moyen"));
+	BS_TRUE("Debout sur un îlot : fer", Step(TEXT("fonderie"), 5.f, 18.f, 0.8f) == TEXT("pas_metal_moyen"));
+	BS_TRUE("Une carte sans plaque ne change pas", Step(TEXT("radome"), 11.6f, 0.f, 0.f) == TEXT("pas_dalle_moyen"));
+	int32 Iron = 0, All = 0;
+	for (float X = -22.f; X <= 22.f; X += 0.5f)
+	{
+		for (float Y = -22.f; Y <= 22.f; Y += 0.5f) { ++All; Iron += Step(TEXT("fonderie"), X, Y, 0.f) == TEXT("pas_metal_moyen") ? 1 : 0; }
+	}
+	BS_TRUE("Le fer reste un événement : de 8 à 25 % de la cour", Iron > All * 0.08 && Iron < All * 0.25);
+	for (const FBSWalkerDef& W : Cfg.Bodies.Walkers)
+	{
+		for (const TCHAR* Map : {TEXT("fonderie"), TEXT("debordement")})
+		{
+			for (const FVector& P : {FVector(16.0, 0.0, 0.0), FVector(0.0, 0.0, 0.0), FVector(36.0, 8.5, 0.0)})
+			{
+				const FString Id = FBSWorldSoundRules::StepEvent(Cfg.Bodies, Map, W, P);
+				BS_TRUE("Chaque pas a son son", Id.IsEmpty() || Cfg.HasEvent(Id));
+			}
+		}
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSSwingPitchTest, "BestSlayer.Audio.SouffleQuiMonte")
+{
+	const FBSAudioConfig& Cfg = BSAudioTestData::Config();
+	BS_TRUE("Le deuxième coup monte", FBSAudioRules::SwingPitch(Cfg, 0) < 1.f && FBSAudioRules::SwingPitch(Cfg, 1) > 1.f);
+	BS_NEAR("Le dernier a son propre son : hauteur d'origine", FBSAudioRules::SwingPitch(Cfg, 2), 1.f, 0.0001f);
+	BS_NEAR("Au-delà, le dernier", FBSAudioRules::SwingPitch(Cfg, 9), 1.f, 0.0001f);
+	BS_NEAR("Sans réglage, rien", FBSAudioRules::SwingPitch(FBSAudioConfig(), 1), 1.f, 0.0001f);
+	BS_PASS;
+}
+
+
+
 BS_TEST(FBSWorldSoundVoiceTest, "BestSlayer.Audio.Corps.VoixDesQuatreHeros")
 {
 	using namespace BSWorldSoundTestImpl;

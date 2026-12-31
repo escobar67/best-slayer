@@ -112,6 +112,207 @@ BS_TEST(FBSBodyFeetHoldTest, "BestSlayer.Body.PiedsTenus")
 	BS_PASS;
 }
 
+/** Le corps réel du Fantassin, joué comme en partie : un pied posé reste posé. Avant la correction : 24,8, 53,7, 22,5, 77,4 et 83,9 cm. */
+BS_TEST(FBSBodyNoSlideTest, "BestSlayer.Body.PiedsSansGlisser")
+{
+	struct FSlidePart
+	{
+		const char* Clip;
+		bool bLoop;
+		double Blend, Seconds;
+		FVector Vel;
+		double Yaw;
+	};
+	struct FSlideCase
+	{
+		const char* Name;
+		double MostCm;
+		std::vector<FSlidePart> Parts;
+	};
+	const FVector Still(0, 0, 0), Ahead(0, 700, 0), Back(0, -700, 0), Aside(700, 0, 0);
+	const FSlidePart Idle{"ual__Sword_Idle", true, 0.15, 0.6, Still, 0.0};
+	const std::vector<FSlideCase> Cases = {
+		{"arrêt", 14.0, {{"run", true, 0.1, 1.45, Ahead, 0.0}, {"kit__run_stop", false, 0.12, 0.29, Still, 0.0}, Idle}},
+		{"demi-tour", 8.0, {{"run", true, 0.1, 1.2, Ahead, 0.0}, {"run", true, 0.1, 0.8, Back, 3.14159265f}}},
+		{"pas de côté", 14.0, {Idle, {"run", true, 0.1, 1.2, Aside, 0.0}, {"kit__run_stop", false, 0.12, 0.29, Still, 0.0}, Idle}},
+		{"combo sur place", 25.0, {Idle, {"kit__combo_1", false, 0.06, 0.24, Still, 0.0}, {"kit__combo_2", false, 0.06, 0.24, Still, 0.0}, {"kit__combo_3", false, 0.06, 0.67, Still, 0.0}, Idle}},
+		{"course puis coup", 14.0, {{"run", true, 0.1, 1.0, Ahead, 0.0}, {"kit__combo_1", false, 0.06, 0.4, Still, 0.0}, Idle}}};
+	for (const FSlideCase& Case : Cases)
+	{
+		FBodyRig Rig = BodyRig("fantassin", "fantassin", 1.0);
+		FVector Vel = Still;
+		FVector Last[2];
+		bool bDown[2] = {false, false};
+		double Slid[2] = {0.0, 0.0};
+		double Worst = 0.0, Lowest = 100.0, Time = 0.0;
+		for (const FSlidePart& Part : Case.Parts)
+		{
+			Rig.Play(Part.Clip, Part.bLoop, 1.0, Part.Blend);
+			for (int K = 0; K < static_cast<int>(Part.Seconds * 60.0 + 0.5); ++K)
+			{
+				const FVector Gap = Part.Vel - Vel;
+				Vel = Gap.Size() <= 100.0 ? Part.Vel : Vel + Gap * (100.0 / Gap.Size());
+				Rig.Yaw += (Part.Yaw - Rig.Yaw) * (1.0 - std::exp(-14.0 / 60.0));
+				Rig.Step(1.0 / 60.0, Vel);
+				Time += 1.0 / 60.0;
+				for (int Leg = 0; Leg < 2; ++Leg)
+				{
+					const FVector Tip = Rig.Tip(Leg);
+					const bool bNow = Tip.Z < 3.0;
+					Slid[Leg] = bNow && bDown[Leg] && Time > 0.6 ? Slid[Leg] + FVector2D(Tip.X - Last[Leg].X, Tip.Y - Last[Leg].Y).Size() : 0.0;
+					Worst = FMath::Max(Worst, Slid[Leg]);
+					Lowest = FMath::Min(Lowest, Tip.Z);
+					bDown[Leg] = bNow;
+					Last[Leg] = Tip;
+				}
+			}
+		}
+		if (Worst > Case.MostCm || Lowest < -4.0) { std::printf("  %s : glisse de %.1f cm, au plus bas %.1f cm\n", Case.Name, Worst, Lowest); }
+		BS_TRUE("un pied posé ne glisse pas", Worst <= Case.MostCm);
+		BS_TRUE("aucun pied sous le sol", Lowest >= -4.0);
+	}
+	BS_PASS;
+}
+
+/** En course droite, le pied qui revient devant reste coulé : jamais un bond juste avant la pose. */
+BS_TEST(FBSBodySwingTest, "BestSlayer.Body.PiedsSansBond")
+{
+	const struct { const char* File; const char* Id; const char* Clip; double Scale, Speed, Most; } Bodies[] = {
+		{"fantassin", "fantassin", "run", 1.0, 7.0, 1.3}, {"fantassin", "fantassin", "run", 1.0, 4.0, 1.4},
+		{"enm_faucheur_tripo_rig", "faucheur", "move", 1.0, 4.0, 1.7}, {"enm_tank_tripo_rig", "tank", "move", 1.0, 2.8, 1.7},
+		{"bos_contremaitre_robot", "contremaitre", "move", 3.15, 2.8, 3.1}, {"bos_mere_crachat_tripo", "mere_crachat", "move", 1.75, 2.4, 2.2}};
+	for (const auto& B : Bodies)
+	{
+		for (const double Fps : {30.0, 60.0, 144.0})
+		{
+			FBodyRig Rig = BodyRig(B.File, B.Id, B.Scale);
+			Rig.Play(B.Clip, true);
+			const FVector V(0.0, B.Speed * 100.0, 0.0);
+			const double Ground = B.Speed * 100.0 / Fps;
+			double Most = 0.0;
+			double Ahead = 0.0, Far = 0.0, Near = 0.0;
+			std::vector<FVector> Last(static_cast<size_t>(Rig.Body.GetLegs().Num()));
+			for (int K = 0; K < static_cast<int>(4.0 * Fps); ++K)
+			{
+				Rig.Step(1.0 / Fps, V);
+				for (size_t L = 0; L < Last.size(); ++L)
+				{
+					const FVector Tip = Rig.Tip(static_cast<int32>(L));
+					// Déplacement par rapport au corps, en pas du sol
+					if (K > static_cast<int>(2.0 * Fps)) { Most = FMath::Max(Most, FMath::Abs(Tip.Y - Last[L].Y - Ground) / Ground); }
+					if (L == 0 && K > static_cast<int>(2.0 * Fps)) { Ahead += Tip.Y - Last[L].Y - Ground; Far = FMath::Max(Far, Ahead); Near = FMath::Min(Near, Ahead); }
+					Last[L] = Tip;
+				}
+			}
+			std::printf("  %s à %.1f m/s, %3.0f images/s : au plus %.2f fois la vitesse du sol, foulée de %.0f cm\n", B.Id, B.Speed, Fps, Most, Far - Near);
+			// Avec les clips seuls : 1,0, 1,2, 2,2, 1,6, 4,7 (appuis longs, retour rapide) et 3,0
+			BS_TRUE("le pied ne bondit pas", Most < B.Most);
+		}
+	}
+	BS_PASS;
+}
+
+/** Virages, arrêts et zigzags, à toutes les phases de la foulée : ni pied traîné, ni pied qui claque au sol en une image. */
+BS_TEST(FBSBodyTurnTest, "BestSlayer.Body.PiedsEnVirage")
+{
+	const struct { const char* File; const char* Id; const char* Clip; double Scale, Speed, Turn, Every, SlipCm, FallCm[3]; } Cases[] = {
+		{"fantassin", "fantassin", "run", 1.0, 7.0, 3.14159265, 1.2, 14, {16.5, 9.5, 5.5}}, {"fantassin", "fantassin", "run", 1.0, 7.0, 1.5708, 0.5, 8, {16.5, 8.5, 4.0}},
+		{"enm_faucheur_tripo_rig", "faucheur", "move", 1.0, 4.0, 3.14159265, 1.5, 19, {16.5, 9.5, 5.5}}, {"enm_tank_tripo_rig", "tank", "move", 1.0, 2.8, 3.14159265, 1.5, 7, {12.5, 9.0, 6.0}},
+		{"bos_contremaitre_robot", "contremaitre", "move", 3.15, 2.8, 3.14159265, 2.0, 22, {38.0, 23.0, 12.5}}};
+	for (const auto& C : Cases)
+	{
+		for (const double Fps : {30.0, 60.0, 144.0})
+		{
+			double Slip = 0.0, Fall = 0.0, Mean = 0.0;
+			for (int Try = 0; Try < 8; ++Try)
+			{
+				FBodyRig Rig = BodyRig(C.File, C.Id, C.Scale);
+				Rig.Play(C.Clip, true);
+				FVector Vel(0.0, C.Speed * 100.0, 0.0), Last[2];
+				double Slid[2] = {0.0, 0.0}, Goal = 0.0, Worst = 0.0;
+				bool bDown[2] = {false, false};
+				const double First = 1.0 + 0.09 * Try;
+				double Next = First;
+				for (double Time = 0.0; Time < First + C.Every * 3.0; Time += 1.0 / Fps)
+				{
+					if (Time >= Next) { Goal = Goal > 0.1 ? 0.0 : C.Turn; Next += C.Every; }
+					const FVector Want(-std::sin(Goal) * C.Speed * 100.0, std::cos(Goal) * C.Speed * 100.0, 0.0);
+					const FVector Gap = Want - Vel;
+					const double Step = 6000.0 / Fps;
+					Vel = Gap.Size() <= Step ? Want : Vel + Gap * (Step / Gap.Size());
+					Rig.Yaw += (Goal - Rig.Yaw) * (1.0 - std::exp(-14.0 / Fps));
+					Rig.Step(1.0 / Fps, Vel);
+					for (int L = 0; L < 2; ++L)
+					{
+						const FVector Tip = Rig.Tip(L);
+						const bool bNow = Tip.Z < 3.0 * C.Scale;
+						if (Time > 0.7)
+						{
+							Fall = FMath::Max(Fall, Last[L].Z - Tip.Z);
+							Slid[L] = bNow && bDown[L] ? Slid[L] + FVector2D(Tip.X - Last[L].X, Tip.Y - Last[L].Y).Size() : 0.0;
+							Worst = FMath::Max(Worst, Slid[L]);
+						}
+						bDown[L] = bNow;
+						Last[L] = Tip;
+					}
+				}
+				Slip = FMath::Max(Slip, Worst);
+				Mean += Worst / 8.0;
+			}
+			std::printf("  VIRAGE %s %.0f° à %3.0f images/s : glisse %.0f cm au pire, %.0f en moyenne ; chute de %.1f cm en une image\n", C.Id, C.Turn * 57.3, Fps, Slip, Mean, Fall);
+			// Avant ce travail : 101, 38, 100, 86 et 355 cm au pire
+			BS_TRUE("virage : aucun pied traîné", Slip <= C.SlipCm);
+			BS_TRUE("virage : aucun pied qui claque au sol", Fall <= C.FallCm[Fps < 45.0 ? 0 : Fps < 100.0 ? 1 : 2]);
+		}
+	}
+	BS_PASS;
+}
+
+/** Course droite des héros : le pied qui porte touche la dalle, à l'heure (le son de pas part de sa hauteur). */
+BS_TEST(FBSBodyHeroStanceTest, "BestSlayer.Body.HerosAuSol")
+{
+	const struct { const char* File; const char* Id; const char* Clip; double Speed; } Runs[] = {
+		{"fantassin", "fantassin", "run", 7.0}, {"fantassin", "fantassin", "run", 4.0}, {"enm_faucheur_tripo_rig", "faucheur", "move", 4.0}};
+	for (const auto& R : Runs)
+	{
+		for (const double Fps : {30.0, 60.0, 144.0})
+		{
+			FBodyRig Rig = BodyRig(R.File, R.Id, 1.0);
+			Rig.Play(R.Clip, true);
+			double At = 0.0, Late = 0.0;
+			int Stance = 0, High = 0, Steps = 0, Sounds = 0;
+			bool bHeld[2] = {false, false}, bNear[2] = {true, true};
+			double Since[2] = {-1.0, -1.0};
+			for (int K = 0; K < static_cast<int>(5.0 * Fps); ++K)
+			{
+				Rig.Step(1.0 / Fps, FVector(0.0, R.Speed * 100.0, 0.0));
+				for (int L = 0; L < 2; ++L)
+				{
+					const bool bNow = Rig.Body.IsStance(L);
+					const double Z = Rig.Tip(L).Z;
+					if (Since[L] >= 0.0) { Since[L] += 1.0 / Fps; }
+					if (K > static_cast<int>(1.5 * Fps))
+					{
+						Stance += bNow ? 1 : 0;
+						High += bNow && Z > 2.0 ? 1 : 0;
+						if (bNow && !bHeld[L]) { ++Steps; At = FMath::Max(At, Z); Since[L] = 0.0; }
+						if (Z < 2.0 && !bNear[L]) { ++Sounds; if (Since[L] > 0.0) { Late = FMath::Max(Late, Since[L]); } }
+					}
+					if (Z < 2.0) { Since[L] = -1.0; }
+					bHeld[L] = bNow;
+					bNear[L] = Z < 2.0;
+				}
+			}
+			std::printf("  SOL %s à %.0f m/s, %3.0f images/s : %.1f cm à la pose, %.0f %% de l'appui au-dessus de 2 cm, posé %.0f ms après, %d contacts pour %d appuis\n", R.Id, R.Speed, Fps, At, 100.0 * High / FMath::Max(Stance, 1), Late * 1000.0, Sounds, Steps);
+			// Relever chaque foulée pour qu'elle ne rase pas la dalle posait le pied 6,7 cm trop haut, et 60 % de l'appui en l'air
+			BS_TRUE("le pied touche la dalle quand il porte", At < 0.5 && High * 100 < 20 * Stance);
+			BS_TRUE("le son de pas tombe à l'heure", Late < 0.03);
+			BS_TRUE("un seul contact par appui", Sounds <= Steps);
+		}
+	}
+	BS_PASS;
+}
+
 BS_TEST(FBSBodyRebindTest, "BestSlayer.Body.LiaisonRefaite")
 {
 	// Boss qui change de niveau de détail, dépouille dont on cache des os : relié en pleine marche, avec les mêmes os puis moins

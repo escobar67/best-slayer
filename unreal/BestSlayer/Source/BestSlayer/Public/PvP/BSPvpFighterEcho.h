@@ -35,8 +35,8 @@ private:
 	UFUNCTION() void HandleLanded(const FBSHitLandedInfo& Hit);
 	UFUNCTION() void HandleHurt(const FBSHeroHurtInfo& Hurt);
 	UFUNCTION() void HandleReflected(int32 Count, FName SoundEvent);
-	void Slash(const FVector& Dir, float ReachCm, float HalfDeg, float Side, float TiltDeg, bool bFinisher, float LifeS, float Weight);
-	void Say(const FString& CueName, const FVector& At) const;
+	void Slash(const FVector& Dir, float ReachCm, float HalfDeg, float Side, float TiltDeg, bool bFinisher, float LifeS, float Weight, int32 Step = INDEX_NONE);
+	void Say(const FString& CueName, const FVector& At, float Pitch = 1.f) const;
 	/** Recul des sons d'un allié (dB) ; 0 pour un adversaire. */
 	float AsideDb() const;
 	/** Où dessiner : le monde d'effets, ou le compagnon d'un allié, dont les effets sont en retrait. */

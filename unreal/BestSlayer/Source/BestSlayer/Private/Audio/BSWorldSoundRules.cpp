@@ -256,6 +256,35 @@ FString FBSWorldSoundRules::StepEvent(const FBSBodyRules& Rules, const FString& 
 	return Floor.IsEmpty() || Walker.Weight.IsEmpty() ? FString() : FString(TEXT("pas_")) + Floor + TEXT("_") + Walker.Weight;
 }
 
+bool FBSFloorPlates::Covers(const FVector& P) const
+{
+	if (AboveM > 0.f && P.Z > AboveM) { return true; }
+	const float X = static_cast<float>(P.X), Y = static_cast<float>(FMath::Abs(P.Y));
+	for (const FPart& M : Mould)
+	{
+		// Même forme que le motif du sol (fonderie_look.py > floor_code) : rectangle arrondi, évasé vers l'avant
+		const float A = FMath::DegreesToRadians(M.AngleDeg), C = FMath::Cos(A), S = FMath::Sin(A);
+		const float Dx = X - M.X, Dy = Y - M.Y;
+		const float Lx = C * Dx + S * Dy, Ly = C * Dy - S * Dx;
+		const float Wide = M.HalfY * (1.f + M.Flare * FMath::Clamp(Lx / M.HalfX, -1.f, 1.f));
+		const float Ax = FMath::Abs(Lx) - M.HalfX + M.Round, Ay = FMath::Abs(Ly) - Wide + M.Round;
+		if (FMath::Sqrt(FMath::Square(FMath::Max(Ax, 0.f)) + FMath::Square(FMath::Max(Ay, 0.f))) + FMath::Min(FMath::Max(Ax, Ay), 0.f) < M.Round) { return true; }
+	}
+	const float Gx = static_cast<float>(P.Y), Gz = static_cast<float>(-P.X);
+	for (const FGrate& G : Grates)
+	{
+		if (FMath::Abs(Gx - G.X) < 0.5f * G.SizeX && FMath::Abs(Gz - G.Z) < 0.5f * G.SizeZ) { return true; }
+	}
+	return false;
+}
+
+FString FBSWorldSoundRules::StepEvent(const FBSBodyRules& Rules, const FString& MapId, const FBSWalkerDef& Walker, const FVector& P)
+{
+	const FBSFloorPlates* Iron = Rules.Plates.FindByPredicate([&MapId](const FBSFloorPlates& One) { return One.Map == MapId; });
+	return Iron == nullptr || Walker.Weight.IsEmpty() || !Iron->Covers(P) ? StepEvent(Rules, MapId, Walker)
+		: FString(TEXT("pas_")) + Iron->Floor + TEXT("_") + Walker.Weight;
+}
+
 float FBSWorldSoundRules::RareDelay(const FBSPlacePoint& Point, int32 Index, int32 N)
 {
 	const float Share = BSWorldSoundImpl::Draw(static_cast<double>(Index), static_cast<double>(N));

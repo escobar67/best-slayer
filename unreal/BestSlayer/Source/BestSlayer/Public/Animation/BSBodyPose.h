@@ -237,9 +237,10 @@ private:
 		double YawErr = 0.0;
 		/** Pas de replacement : avancée 0..1, négatif = aucun. */
 		double Step = -1.0;
-		FVector StepFrom = FVector::ZeroVector;
-		double StepYaw = 0.0;
+		double StepCm = 0.0;
 		double Lift = 0.0;
+		/** Place connue à l'image d'avant : faux après une liaison ou une téléportation. */
+		bool bSeen = false;
 		double Ground = 0.0;
 		/** Appui gardé pendant un geste de riposte, son poids, et part du pied tenue au sol (0 : jambe levée par le geste). */
 		FVector StandAt = FVector::ZeroVector, StandKnee = FVector::ZeroVector;
@@ -310,6 +311,8 @@ private:
 	bool bStarted = false;
 	FVector2D Vel = FVector2D(0.0, 0.0); // droite, avant (m/s)
 	FVector2D Accel = FVector2D(0.0, 0.0);
+	/** 0 = allure établie, 1 = le corps vient de freiner ou de changer de sens. */
+	double Swerve = 0.0;
 	double LegWeight = 0.0;
 	double MovingS = 0.0;
 	double Phase = 0.0;

@@ -125,7 +125,7 @@ def kind_of(src, out):
     return "float4" if cls == "SceneTexture" else "float3"
 
 
-for script in ("setup_play_materials.py", "setup_aaa_materials.py"):
+for script in ("setup_play_materials.py", "setup_vfx_materials.py", "setup_aaa_materials.py"):
     run(script)
 
 try:
@@ -164,6 +164,7 @@ for n in nodes:
 WHERE = {"BSAaaZoneDecal.cpp": {"Material": "M_DangerZone"},
          "BSAaaHeroLook.cpp": {"LensMaterial": "M_AaaHeroOutline", "AuraMaterial": "M_AaaAura", "Skin": "M_AaaFade"},
          "../PvP/BSPvpTeamOutline.cpp": {"LensMaterial": "M_AaaTeamOutline"},
+         "BSScarDecals.cpp": {"ScarMaterial": ("M_AaaScar", "M_VfxCrater")},
          "BSAaaWorldHits.cpp": {"Mid": "M_AaaHitRim"},
          "BSAaaWorld.cpp": {"PunchMaterial": "M_AaaPunch", "BeamMaterials[I]": "M_AaaBeam", "Mid": ("M_AaaFlipAdd", "M_AaaFlipMix", "M_AaaBeam")}}
 checked = 0

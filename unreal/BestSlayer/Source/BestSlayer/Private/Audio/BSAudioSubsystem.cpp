@@ -342,10 +342,18 @@ FString UBSAudioSubsystem::CombatCue(const FBSCombatEventInfo& Info)
 	}
 }
 
+float UBSAudioSubsystem::SwingPitch(const UObject* Context, const FBSCombatEventInfo& Info)
+{
+	const UWorld* World = Context ? Context->GetWorld() : nullptr;
+	const UBSAudioSubsystem* Audio = World ? World->GetSubsystem<UBSAudioSubsystem>() : nullptr;
+	const bool bPlain = Info.Kind == EBSCombatEventKind::SwingActive && !Info.bMoulinet && !Info.bDisc;
+	return Audio && bPlain ? FBSAudioRules::SwingPitch(Audio->Config, Info.Step) : 1.f;
+}
+
 void UBSAudioSubsystem::HandleCombatEvent(const FBSCombatEventInfo& Info)
 {
 	const FString Cue = CombatCue(Info);
-	const FAside Mine(this, 0.f);
+	const FAside Mine(this, 0.f, true, SwingPitch(this, Info));
 	if (!Cue.IsEmpty()) { PlayCueInternal(Cue, true, HeroLocation(), HeroId, false); }
 }
 
@@ -682,7 +690,7 @@ FString UBSAudioSubsystem::AttackOf(const FString& Who, const FVector& At) const
 	return Near == nullptr || Near->GetCurrentAttack().IsNone() ? FString() : Near->GetCurrentAttack().ToString();
 }
 
-UBSAudioSubsystem::FAside::FAside(const UObject* Context, float Db, bool bHero)
+UBSAudioSubsystem::FAside::FAside(const UObject* Context, float Db, bool bHero, float Pitch)
 {
 	const UWorld* World = Context ? Context->GetWorld() : nullptr;
 	Audio = World ? World->GetSubsystem<UBSAudioSubsystem>() : nullptr;
@@ -690,6 +698,7 @@ UBSAudioSubsystem::FAside::FAside(const UObject* Context, float Db, bool bHero)
 	{
 		Before = Mine->Scope;
 		Mine->Scope = Before.Open(Db, bHero);
+		Mine->Scope.Pitch = Pitch;
 	}
 }
 
@@ -806,7 +815,7 @@ void UBSAudioSubsystem::PlayResolved(const FString& EventId, bool bHasPos, const
 			Config.SpatialP1FloorDb);
 		if (Ev->Bus == TEXT("Ambiance")) { DistanceDb = FMath::Max(DistanceDb, Config.Places.FloorDb); }
 	}
-	const float Pitch = FBSAudioRules::FinalPitch(*Ev, FBSVoiceModel::VariationPitch(CosmeticU(), FBSAudioRules::PitchVarOf(Config, *Ev)));
+	const float Pitch = FBSAudioRules::FinalPitch(*Ev, FBSVoiceModel::VariationPitch(CosmeticU(), FBSAudioRules::PitchVarOf(Config, *Ev))) * Scope.Pitch;
 	const float VariationDb = FBSVoiceModel::VariationVolumeDb(CosmeticU(), Config.VolumeVariationDb);
 	const float Db = FBSAudioRules::FinalVolumeDb(Config, *Ev, VariationDb, DistanceDb, Voices.DuckDb(Now, Config.DuckDb)) + Scope.Db
 		+ (Ev->Bus == TEXT("Ambiance") ? AmbienceLiftDb() : 0.f);

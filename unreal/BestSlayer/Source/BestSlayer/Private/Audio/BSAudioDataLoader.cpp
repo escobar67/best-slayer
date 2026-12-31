@@ -13,6 +13,25 @@ namespace
 		return Obj.IsValid() && Obj->TryGetNumberField(Key, V) ? static_cast<float>(V) : Default;
 	}
 
+	/** Liste de nombres, dans l'ordre ; un rang est une liste dans la liste. */
+	void Numbers(const TSharedPtr<FJsonObject>& Obj, const TCHAR* Key, TArray<float>& Out)
+	{
+		Out.Reset();
+		const TArray<TSharedPtr<FJsonValue>>* List = nullptr;
+		if (!Obj.IsValid() || !Obj->TryGetArrayField(Key, List) || List == nullptr) { return; }
+		for (const TSharedPtr<FJsonValue>& Value : *List)
+		{
+			const TArray<TSharedPtr<FJsonValue>>* Row = nullptr;
+			double V = 0.0;
+			if (!Value.IsValid()) { continue; }
+			if (Value->TryGetArray(Row) && Row != nullptr)
+			{
+				for (const TSharedPtr<FJsonValue>& Cell : *Row) { if (Cell.IsValid() && Cell->TryGetNumber(V)) { Out.Add(static_cast<float>(V)); } }
+			}
+			else if (Value->TryGetNumber(V)) { Out.Add(static_cast<float>(V)); }
+		}
+	}
+
 	bool BoolOr(const TSharedPtr<FJsonObject>& Obj, const TCHAR* Key, bool Default)
 	{
 		bool V = false;
@@ -246,6 +265,23 @@ namespace
 			Out.Bodies.FoesMax = FMath::RoundToInt(NumOr(B, TEXT("foes_max"), 0.f));
 			Out.Bodies.SeenDb = NumOr(B, TEXT("seen_db"), 0.f);
 			StringTable(ObjOf(B, TEXT("floors")), Out.Bodies.Floors);
+			if (const TSharedPtr<FJsonObject> Maps = ObjOf(B, TEXT("plates")))
+			{
+				for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Maps->Values)
+				{
+					const TSharedPtr<FJsonObject>* One = nullptr;
+					if (!Pair.Value.IsValid() || !Pair.Value->TryGetObject(One) || One == nullptr) { continue; }
+					FBSFloorPlates& Iron = Out.Bodies.Plates.AddDefaulted_GetRef();
+					Iron.Map = Pair.Key;
+					Iron.Floor = StrOr(*One, TEXT("floor"), TEXT("metal"));
+					Iron.AboveM = NumOr(*One, TEXT("above_m"), 0.f);
+					TArray<float> Row;
+					Numbers(*One, TEXT("mould"), Row);
+					for (int32 I = 0; I + 6 < Row.Num(); I += 7) { Iron.Mould.Add({Row[I], Row[I + 1], FMath::Max(Row[I + 2], 0.01f), Row[I + 3], Row[I + 4], Row[I + 5], Row[I + 6]}); }
+					Numbers(*One, TEXT("grates"), Row);
+					for (int32 I = 0; I + 3 < Row.Num(); I += 4) { Iron.Grates.Add({Row[I], Row[I + 1], Row[I + 2], Row[I + 3]}); }
+				}
+			}
 			if (const TSharedPtr<FJsonObject> All = ObjOf(B, TEXT("walkers")))
 			{
 				for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : All->Values)
@@ -594,6 +630,7 @@ void FBSAudioDataLoader::ApplyOverlay(const TSharedPtr<FJsonObject>& Overlay, FB
 	StringTable(ObjOf(Overlay, TEXT("enemy_deaths")), Out.EnemyDeaths);
 	ListTable(ObjOf(Overlay, TEXT("enemy_impacts")), Out.EnemyImpacts);
 	ListTable(ObjOf(Overlay, TEXT("hero_impacts")), Out.HeroImpacts);
+	Numbers(Overlay, TEXT("hero_swing_pitch"), Out.SwingPitch);
 	StringTable(ObjOf(Overlay, TEXT("damage_types")), Out.DamageTypes);
 	StringTable(ObjOf(Overlay, TEXT("enemy_strikes")), Out.EnemyStrikes);
 	ParseWorldSound(Overlay, Out);

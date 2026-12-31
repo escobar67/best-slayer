@@ -1,5 +1,8 @@
 // Effets AAA (BestSlayer.Aaa.*) : planches animées, air, laser, coups, zones, héros, en logique pure sur les vraies données.
+#include <cstdio>
+
 #include "BSTestMacros.h"
+#include "BSCombatTestUtil.h"
 #include "BSVfxTestData.h"
 #include "Bosses/BSCrapaudLogic.h"
 #include "Bosses/BSRecycleurLogic.h"
@@ -501,6 +504,179 @@ BS_TEST(FBSAaaHeroLightTest, "BestSlayer.Aaa.Heros.LumieresEtAura")
 		A.Step(1.f);
 		BS_NEAR("Retour au repos", A.Now(), Rest, 0.0001f);
 	}
+	BS_PASS;
+}
+
+BS_TEST(FBSAaaBladeHeatTest, "BestSlayer.Aaa.Heros.LameQuiMonte")
+{
+	FAll D;
+	TArray<FString> E;
+	FBSAaaAura Aura;
+	BS_TRUE("Aura", Aura.Load(D.Aaa, D.Feedback, TEXT("fantassin"), E));
+	FBSBladeHeat B;
+	B.Look = D.Vfx.BladeHeat;
+	BS_TRUE("Réglages lus", B.Look.bEnabled && B.Look.Levels.Num() == 3 && B.Look.BuildUp.Num() == 3);
+	const float Dt = 1.f / 60.f;
+	const auto Wait = [&](float S, float Rebound = 0.f, float Calm = 0.f) { for (int32 I = 0; I < FMath::RoundToInt(S / Dt); ++I) { B.Tick(Dt, Rebound, Calm); } };
+	Wait(0.1f);
+	BS_TRUE("Au repos, la lame est celle d'avant", B.Glow() == 0.f && B.AuraMult() == 1.f && B.WidthMult() == 1.f);
+	BS_NEAR("Teinte", B.Warm(Aura.Color).R, Aura.Color.R, 0.0001f);
+	BS_NEAR("Perle qui court", B.Fill(50.f, Aura).AtCm, 50.f, 0.001f);
+	BS_NEAR("Largeur de la perle", B.Fill(50.f, Aura).WidthCm, Aura.GlintWidthCm, 0.001f);
+	float Seen[3] = {};
+	for (int32 Step = 0; Step < 3; ++Step)
+	{
+		B.Strike(Step, Step == 2);
+		Wait(0.1f);
+		Seen[Step] = B.GetHeat();
+		if (Step < 2) { Wait(0.3f); BS_TRUE("La chaleur tient jusqu'au coup suivant", B.GetHeat() == Seen[Step]); }
+	}
+	BS_TRUE("Chaque coup se lit plus fort que l'autre", Seen[1] > Seen[0] * 2.f && Seen[2] > Seen[1] * 2.f);
+	BS_TRUE("Le dernier blanchit la lame entière", B.Warm(Aura.Color).R > 0.7f && B.Fill(50.f, Aura).WidthCm > 40.f);
+	int32 Embers = 0;
+	for (int32 I = 0; I < 120; ++I) { B.Tick(Dt, 0.f, 0.f); Embers += B.TakeEmber() ? 1 : 0; }
+	BS_EQ("Ses braises, une fois", Embers, B.Look.Embers);
+	BS_TRUE("Puis elle retombe", B.GetHeat() < 0.05f);
+	Wait(1.f, 1.f);
+	BS_NEAR("Rebond plein : tiède, jamais le blanc du dernier coup", B.GetHeat(), B.Look.ReboundFloor, 0.0001f);
+	B.Strike(2, true);
+	B.Tick(Dt, 0.f, 0.f);
+	const float Free = B.Glow();
+	B.Tick(0.f, 0.f, 1.f);
+	BS_TRUE("Un danger annoncé tout près la calme", B.Glow() < Free * 0.5f);
+	B.Reset();
+	B.bGentle = true;
+	B.Strike(2, true);
+	B.Tick(0.f, 0.f, 0.f);
+	BS_TRUE("Mode photosensible : ni éclat ni blanc", B.Glow() == B.GetHeat() && B.Warm(Aura.Color).R < 0.3f);
+	B.Reset();
+	B.bGentle = false;
+	B.Strike(2, true);
+	B.Tick(0.f, 0.f, 0.f);
+	const float Struck = B.Glow();
+	for (int32 I = 0; I < 6; ++I) { B.Tick(0.f, 0.f, 0.f); }
+	BS_TRUE("L'éclat attend pendant l'arrêt sur image", B.Glow() == Struck);
+	B.Reset();
+	BS_TRUE("Remise à zéro, réglages gardés", B.Glow() == 0.f && B.Look.bEnabled);
+	FBSVfxSim Weak, Strong, Plain;
+	for (FBSVfxSim* S : {&Weak, &Strong, &Plain}) { S->Budget = D.Vfx.Budget; }
+	const auto Cut = [&](FBSVfxSim& S, float Power) { BSAaaRecipes::SwordArc(S, D.Vfx, FVector(0, 0, 110), FVector(1, 0, 0), 320.f, 60.f, 1.f, 20.f, false, Aura.Color, 1.f, Power); };
+	Cut(Weak, B.Look.Power(0));
+	Cut(Strong, B.Look.Power(2));
+	BSAaaRecipes::SwordArc(Plain, D.Vfx, FVector(0, 0, 110), FVector(1, 0, 0), 320.f, 60.f, 1.f, 20.f, false, Aura.Color);
+	const auto Edge = [](const FBSVfxSim& S) { return S.GetBlades()[0].Energy * S.GetBlades()[0].WidthCm; };
+	BS_TRUE("L'entaille suit", Edge(Weak) < Edge(Plain) && Edge(Plain) < Edge(Strong));
+	BS_NEAR("Photosensible : pas d'entaille plus vive", B.Look.Power(2, true), 1.f, 0.0001f);
+	BS_NEAR("Hors combo : comme avant", FBSBladeHeatLook().Power(1), 1.f, 0.0001f);
+	BS_PASS;
+}
+
+/** La lame branchée sur le vrai combat : combos enchaînés, clic après clic. */
+BS_TEST(FBSAaaBladeFightTest, "BestSlayer.Aaa.Heros.LameEnCombat")
+{
+	FAll D;
+	FBSBladeHeat Blade;
+	Blade.Look = D.Vfx.BladeHeat;
+	BSCombatTestUtil::FBody B;
+	size_t Read = 0;
+	TArray<int32> Steps;
+	TArray<float> Seen;
+	int32 Since = 1000;
+	for (int32 T = 0; T < 60 * 5; ++T)
+	{
+		if (B.Combat.IsAttacking()) { B.Step(); } else { B.Attack(); }
+		for (; Read < static_cast<size_t>(B.Log.Num()); ++Read)
+		{
+			const FBSCombatEventData& E = B.Log[static_cast<int32>(Read)];
+			Blade.Hear(E);
+			if (E.Type == EBSCombatEvent::SwingActive && E.IsFirstActive() && !E.bDisc && !E.bMoulinet) { Steps.Add(E.Step); Since = 0; }
+		}
+		Blade.Tick(1.f / 60.f, 0.f, 0.f);
+		if (++Since == 9) { Seen.Add(Blade.GetHeat()); }
+	}
+	BS_TRUE("Plusieurs combos joués", Steps.Num() >= 8 && Seen.Num() >= 8);
+	float Hot[3] = {0.f, 0.f, 0.f}, Cold[3] = {9.f, 9.f, 9.f};
+	for (int32 I = 0; I < Seen.Num(); ++I)
+	{
+		Hot[Steps[I]] = FMath::Max(Hot[Steps[I]], Seen[I]);
+		Cold[Steps[I]] = FMath::Min(Cold[Steps[I]], Seen[I]);
+	}
+	std::printf("  chaleur vue par coup : %.2f-%.2f, %.2f-%.2f, %.2f-%.2f\n", Cold[0], Hot[0], Cold[1], Hot[1], Cold[2], Hot[2]);
+	BS_TRUE("Chaque combo repart froid, remonte, puis blanchit", Cold[0] > 0.05f && Hot[0] < 0.3f && Cold[1] > 0.3f && Hot[1] < 0.5f && Cold[2] > 0.9f);
+	// Clic, clic, pause, clic : le moulinet remplace le dernier coup, la lame blanchit et sème ses braises
+	FBSBladeHeat Spin;
+	Spin.Look = D.Vfx.BladeHeat;
+	FBSCombatEventData E;
+	E.Type = EBSCombatEvent::SwingActive;
+	E.ActiveIndex = 1;
+	E.bMoulinet = true;
+	Spin.Hear(E);
+	int32 Embers = 0;
+	float White = 0.f;
+	for (int32 T = 0; T < 60; ++T) { Spin.Tick(1.f / 60.f, 0.f, 0.f); White = FMath::Max(White, Spin.GetHeat()); Embers += Spin.TakeEmber() ? 1 : 0; }
+	BS_TRUE("Moulinet : lame blanche et braises", White > 0.9f && Embers == Spin.Look.Embers);
+	BS_PASS;
+}
+
+BS_TEST(FBSCombatScarsTest, "BestSlayer.Aaa.TracesDeCombat")
+{
+	FAll D;
+	FBSCombatScars Set;
+	Set.Config = D.Vfx.Scars;
+	const FBSScarConfig& C = Set.Config;
+	BS_TRUE("Réglages lus", C.bEnabled && C.Kinds.Num() == 6 && C.Max == 12 && C.MaxLow == 4);
+	const auto Flat = [](const FVector& At, FVector& P, FVector& N) { P = FVector(At.X, At.Y, 0); N = FVector(0, 0, 1); return true; };
+	const FString Finisher = TEXT("fantassin_finisher");
+	const FVector Ahead(1, 0, 0), Feet(0, 0, 90);
+	BS_EQ("Une entaille", Set.Cut(Finisher, Feet, Ahead, 300.f, C.Max, Flat), 1);
+	const FBSScar First = Set.Get()[0];
+	BS_TRUE("Posée au sol, longue comme le coup", First.Start.Z == 0.0 && First.LengthCm > 380.f && First.LengthCm < 430.f);
+	Set.Cut(Finisher, Feet, Ahead, 300.f, C.Max, Flat);
+	const FBSScar Next = Set.Get()[1];
+	BS_TRUE("Un côté puis l'autre, jamais l'une sur l'autre", First.Start.Y * Next.Start.Y < 0.0 && First.Along.Y * Next.Along.Y < 0.0);
+	BS_TRUE("Loin d'une étoile : moins de 45° entre elles", FVector::DotProduct(First.Along, Next.Along) > 0.7);
+	Set.Cut(Finisher, Feet, Ahead, 300.f, C.Max, Flat);
+	BS_TRUE("La troisième ne repasse pas dans la première", FMath::Abs(Set.Get()[2].Start.Y - First.Start.Y) > 35.0);
+	for (const FBSScarKind& K : C.Kinds)
+	{
+		FBSCombatScars One;
+		One.Config = C;
+		One.Cut(K.Id, Feet, Ahead, 0.f, C.Max, Flat);
+		BS_EQ("Une par coup, deux pour les remparts", One.Get().Num(), K.ApartCm > 0.f ? 2 : 1);
+		for (int32 I = 0; I < 60 * 6; ++I) { One.Step(1.f / 60.f); }
+		BS_TRUE("Encore là six secondes après", One.Get().Num() > 0 && One.Get()[0].Now() > K.Opacity * 0.9f && One.Get()[0].Reach() > 1.f);
+		for (int32 I = 0; I < 60 * 4; ++I) { One.Step(1.f / 60.f); }
+		BS_EQ("Puis effacée", One.Get().Num(), 0);
+	}
+	FBSCombatScars Pair;
+	Pair.Config = C;
+	Pair.Cut(TEXT("breche_finisher"), Feet, Ahead, 0.f, C.Max, Flat);
+	const FBSScar& L = Pair.Get()[0];
+	const FBSScar& R = Pair.Get()[1];
+	const double Open = FMath::Abs(L.Start.Y - R.Start.Y), Shut = FMath::Abs((L.Start + L.Along * L.LengthCm).Y - (R.Start + R.Along * R.LengthCm).Y);
+	BS_TRUE("Les deux remparts se rejoignent sans se croiser", Open > 250.0 && Shut < Open * 0.5 && L.Start.Y + L.Along.Y * L.LengthCm < R.Start.Y + R.Along.Y * R.LengthCm);
+	for (int32 I = 0; I < 40; ++I) { Set.Cut(Finisher, Feet, Ahead, 300.f, C.Max, Flat); }
+	const auto Kept = [&Set]() { int32 N = 0; for (const FBSScar& S : Set.Get()) { N += S.bLeaving ? 0 : 1; } return N; };
+	BS_EQ("Jamais plus que le plafond", Kept(), C.Max);
+	BS_TRUE("Ni plus que les places prévues", Set.Get().Num() <= C.Max + FBSCombatScars::Leaving);
+	for (int32 I = 0; I < 60; ++I) { Set.Step(1.f / 60.f); }
+	Set.Cut(Finisher, Feet, Ahead, 300.f, C.Max, Flat);
+	const FBSScar Out = Set.Get()[0];
+	BS_TRUE("La plus vieille part sans disparaître d'un coup", Out.bLeaving && Out.Now() > Out.Opacity * 0.99f && Out.Reach() > 1.f);
+	for (int32 I = 0; I < 12; ++I) { Set.Step(1.f / 60.f); }
+	BS_TRUE("Elle s'efface en vitesse", Set.Get()[0].Id == Out.Id && Set.Get()[0].Now() < Out.Opacity * 0.6f);
+	for (int32 I = 0; I < 20; ++I) { Set.Step(1.f / 60.f); }
+	BS_TRUE("Puis laisse sa place", Set.Get()[0].Id != Out.Id);
+	Set.Cut(Finisher, Feet, Ahead, 300.f, C.MaxLow, Flat);
+	BS_EQ("Effets bas", Kept(), C.MaxLow);
+	Set.Reset();
+	const auto Edge = [](const FVector& At, FVector& P, FVector& N) { P = FVector(At.X, At.Y, At.X > 250.0 ? -90.0 : 0.0); N = FVector(0, 0, 1); return true; };
+	BS_EQ("Au bord d'un îlot, elle s'arrête", Set.Cut(Finisher, Feet, Ahead, 300.f, C.Max, Edge), 1);
+	BS_TRUE("Avant le vide", (Set.Get()[0].Start + Set.Get()[0].Along * Set.Get()[0].LengthCm).X <= 250.0);
+	const auto Void = [](const FVector&, FVector&, FVector&) { return false; };
+	BS_EQ("En l'air, rien", Set.Cut(Finisher, Feet, Ahead, 300.f, C.Max, Void), 0);
+	BS_EQ("Coup inconnu, rien", Set.Cut(TEXT("inconnu"), Feet, Ahead, 300.f, C.Max, Flat), 0);
+	BS_EQ("Coup vertical, rien", Set.Cut(Finisher, Feet, FVector(0, 0, 1), 300.f, C.Max, Flat), 0);
 	BS_PASS;
 }
 

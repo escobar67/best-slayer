@@ -5,6 +5,7 @@
 #include "Materials/MaterialInterface.h"
 #include "UObject/StrongObjectPtr.h"
 #include "Vfx/BSAaaHero.h"
+#include "Vfx/BSBladeHeat.h"
 #include "Vfx/BSVfxTypes.h"
 #include "BSAaaHeroLook.generated.h"
 
@@ -41,6 +42,13 @@ public:
 	FVector WeaponAt(const APawn& Pawn) const;
 	/** Frappe au rebond : la lueur de l'arme monte avec la chaleur (0 à 1) et bat quand elle est pleine. */
 	void SetWeaponHeat(float Heat) { WeaponHeat = Heat; }
+	/** Lame du Fantassin qui chauffe au fil du combo (vfx.json > blade_heat). Calm : danger annoncé tout près, 0 à 1. */
+	FBSBladeHeat Blade;
+	void SetCalm(float K) { BladeCalm = K; }
+	/** Arrêt sur image : la chaleur attend avec le reste, l'éclat du coup n'est pas perdu. */
+	void SetFrozen(bool bOn) { bBladeFrozen = bOn; }
+	/** Point de la lame du Fantassin, de la garde (0) à la pointe (1) ; sans elle, l'arme. */
+	FVector BladeAt(const APawn& Pawn, float Along) const;
 
 protected:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -75,6 +83,11 @@ private:
 	int32 Stencil = 201;
 	int32 WornMeshes = 0;
 	float WeaponHeat = 0.f;
+	float BladeCalm = 0.f;
+	bool bBladeFrozen = false;
+	/** Lame à la dernière image (cm, monde) ; longueur nulle : pas de lame. */
+	FVector BladeGuard = FVector::ZeroVector, BladeAxis = FVector::ZeroVector;
+	float BladeCm = 0.f;
 	bool bAura = false;
 	float RescanIn = 0.f;
 

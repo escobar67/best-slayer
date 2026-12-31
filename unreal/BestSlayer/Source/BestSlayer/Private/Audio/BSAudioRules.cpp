@@ -297,6 +297,11 @@ EBSHeroSwingKind FBSAudioRules::SwingKind(bool bThrust, bool bMoulinet, bool bFi
 	return bFinisher && !bDashAttack ? EBSHeroSwingKind::Finisher : EBSHeroSwingKind::Swing;
 }
 
+float FBSAudioRules::SwingPitch(const FBSAudioConfig& Cfg, int32 Step)
+{
+	return Cfg.SwingPitch.Num() == 0 ? 1.f : Cfg.SwingPitch[FMath::Clamp(Step, 0, Cfg.SwingPitch.Num() - 1)];
+}
+
 const TCHAR* FBSAudioRules::SwingKey(EBSHeroSwingKind Kind)
 {
 	switch (Kind)
