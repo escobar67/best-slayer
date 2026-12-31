@@ -1,0 +1,88 @@
+{
+	"issue": "victoire",
+	"duree_s": 176.03213500976562,
+	"remises_en_vie_aide_capture": 15,
+	"coups_au_boss_pendant_sa_charge": 0,
+	"images_a_portee_pendant_sa_charge": 0,
+	"moments":
+	{
+		"preparation":
+		{
+			"images": 145,
+			"ms_moyenne": 20.676340103149414,
+			"ips_moyennes": 48.364459991455078,
+			"ms_99e_centile": 21.36970329284668,
+			"ms_pire": 400,
+			"ennemis_en_vie_max": 0
+		},
+		"vague_1":
+		{
+			"images": 619,
+			"ms_moyenne": 18.773193359375,
+			"ips_moyennes": 53.267440795898438,
+			"ms_99e_centile": 20.576200485229492,
+			"ms_pire": 290.0303955078125,
+			"ennemis_en_vie_max": 6
+		},
+		"pause":
+		{
+			"images": 1401,
+			"ms_moyenne": 17.344161987304688,
+			"ips_moyennes": 57.656288146972656,
+			"ms_99e_centile": 18.689901351928711,
+			"ms_pire": 284.44390869140625,
+			"ennemis_en_vie_max": 0
+		},
+		"vague_2":
+		{
+			"images": 925,
+			"ms_moyenne": 18.514072418212891,
+			"ips_moyennes": 54.012966156005859,
+			"ms_99e_centile": 20.7041015625,
+			"ms_pire": 287.6566162109375,
+			"ennemis_en_vie_max": 7
+		},
+		"vague_3":
+		{
+			"images": 1368,
+			"ms_moyenne": 18.297735214233398,
+			"ips_moyennes": 54.651573181152344,
+			"ms_99e_centile": 20.223102569580078,
+			"ms_pire": 285.60769653320312,
+			"ennemis_en_vie_max": 7
+		},
+		"boss":
+		{
+			"images": 5253,
+			"ms_moyenne": 16.933250427246094,
+			"ips_moyennes": 59.055408477783203,
+			"ms_99e_centile": 19.471000671386719,
+			"ms_pire": 283.13851928710938,
+			"ennemis_en_vie_max": 2
+		},
+		"victoire":
+		{
+			"images": 191,
+			"ms_moyenne": 21.049306869506836,
+			"ips_moyennes": 47.507503509521484,
+			"ms_99e_centile": 109.10160064697266,
+			"ms_pire": 274.79058837890625,
+			"ennemis_en_vie_max": 0
+		}
+	},
+	"ips_moyennes": 56.893115997314453,
+	"ms_99e_centile": 20.345300674438477,
+	"images_au_dessus_16_6_ms": 6683,
+	"captures": [
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/preparation_03s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/vague_1_10s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/vague_2_10s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/vague_3_10s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/vague_3_25s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/boss_03s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/boss_12s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/boss_30s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/boss_60s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/victoire_02s.png"
+	]
+}
