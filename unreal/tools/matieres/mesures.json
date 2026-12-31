@@ -565,15 +565,15 @@
 	"fantassin": {
 		"avant": {
 			"A": {
-				"part": 0.114,
-				"luminance": 0.177,
-				"saturation": 0.112,
+				"part": 0.113,
+				"luminance": 0.175,
+				"saturation": 0.109,
 				"rugosite": 0.467,
 				"ecart_rugosite": 0.079,
 				"metal": 0.07
 			},
 			"C": {
-				"part": 0.886,
+				"part": 0.887,
 				"luminance": 0.026,
 				"saturation": 0.041,
 				"rugosite": 0.547,
@@ -583,14 +583,14 @@
 		},
 		"apres": {
 			"A": {
-				"luminance": 0.177,
-				"saturation": 0.112,
-				"rugosite": 0.478,
+				"luminance": 0.175,
+				"saturation": 0.109,
+				"rugosite": 0.479,
 				"metal": 0.75,
 				"nu": 0.004,
 				"coulures": 0.0,
 				"teinte": 1.0,
-				"ecart": 0.014
+				"ecart": 0.011
 			},
 			"C": {
 				"luminance": 0.026,
@@ -603,7 +603,7 @@
 				"ecart": 0.062
 			}
 		},
-		"empreinte": "5940901a4f88508f"
+		"empreinte": "91b081624a60b294"
 	},
 	"severe": {
 		"avant": {

@@ -52,6 +52,8 @@ HANDLE_RADIUS, FINGER_RADIUS = 0.019, 0.0075
 BLADES_GAP = 0.004                               # m entre les lames du dos et le dos nu
 BLADES_TILT = np.radians(-8)                     # haut des lames écarté des cheveux, bas ramené vers les reins
 ARM_SHADE = 0.66                                 # bras de cristal presque blanc : il prenait l'œil avant l'épée ; veines gardées
+SHEEN = np.array([0.76, 0.63, 0.54])              # reflets blancs peints sur la peau du bras gauche, ramenés au ton de la peau
+DEATH_DROP = (0.042, 0.62, 0.72)                 # mort : le corps finissait 6 cm au-dessus du sol (m, début et fin en part du geste)
 # Os en plus, cuits dans chaque geste : (nom, parent, os dont il part, part du chemin vers l'os suivant)
 EXTRA = (("bs_epauliere", "LeftShoulder", "LeftArm", None, 0.0), ("bs_pan_g", "LeftUpLeg", "LeftUpLeg", "LeftLeg", 0.42))
 
@@ -494,7 +496,10 @@ def build(raw_path, old_path, clips_path):
     rm = np.asarray(Image.open(io.BytesIO(raw.image(pbr["metallicRoughnessTexture"]))).convert("RGB"), np.float32) / 255
     on_arm = (jw[1] * np.isin(jw[0], [rig.at["RightArm"], rig.at["RightForeArm"]])).sum(1)[tri].mean(1) > 0.5
     pale = coverage(skin["uv"] % 1.0, tri[on_arm], base.shape[0]) * ramp(0.35, 0.6, base.max(-1)) * (1 - ramp(0.08, 0.2, np.minimum(base[..., 1], base[..., 2]) - base[..., 0]))
-    base = bleed(base * (1 - (1 - ARM_SHADE) * pale)[..., None], mask)
+    base = base * (1 - (1 - ARM_SHADE) * pale)[..., None]
+    on_skin = (jw[1] * np.isin(jw[0], [rig.at["LeftArm"], rig.at["LeftForeArm"]])).sum(1)[tri].mean(1) > 0.5
+    white = coverage(skin["uv"] % 1.0, tri[on_skin], base.shape[0]) * ramp(0.45, 0.75, base.max(-1)) * (1 - ramp(0.15, 0.4, np.ptp(base, axis=-1)))
+    base = bleed(base * (1 - white[..., None] * (1 - SHEEN)), mask)
     materials = [{"name": MATERIAL, "doubleSided": True, "normalTexture": out.image("fantassin_normal", raw.image(source["normalTexture"])),
                   "pbrMetallicRoughness": {"baseColorTexture": out.image("fantassin_basecolor", jpeg(base, 90)),
                                            "metallicRoughnessTexture": out.image("fantassin_rm", jpeg(bleed(rm, mask), 90, 2048))},
@@ -555,6 +560,8 @@ def build(raw_path, old_path, clips_path):
             if turns:
                 qs *= np.where((qs * turns[-1]).sum(1, keepdims=True) < 0, -1, 1)
             turns.append(qs)
+            if name == "death":
+                ts[0] = ts[0] - np.linalg.inv(old.top)[:3, 1] * DEATH_DROP[0] * ramp(DEATH_DROP[1], DEATH_DROP[2], moment / length)
             moves.append(ts[0])
             miss = max(miss, gap)
         worst[name] = miss
