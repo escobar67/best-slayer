@@ -41,7 +41,7 @@ FAILS = []
 BOSSES = ("contremaitre", "grand_recycleur", "mere_crachat", "astrarique")
 # Plafonds d'un maître : (instructions SPIR-V de calcul, lectures écrites). La première version coûtait 616 calculs à tout le monde.
 # Lectures faites par pixel : 4 cartes, + masque, bruit, pièces et 2 planches (complet) ou masque, bruit et 1 planche (simple).
-COMPLET, SIMPLE, LOIN, BASSE = (410, 13), (310, 9), (120, 5), (66, 4)
+COMPLET, SIMPLE, LOIN, BASSE = (410, 13), (310, 9), (120, 5), (67, 4)   # basse : 66 + 1 pour les clairs retenus des héros (PALE_KNEE)
 FONTE = 278           # (260 avant que le faux moteur sache lire la vue) calculs de la dissolution elle-même et de l'effacement d'un Élite
 RANG = 53             # (38 avant le 30/12 : les couleurs par type en demandent 10 à 15 de plus, relevé corrigé)
 # rang de lumière dans la foule et rouge franc : ce qui remplace des lumières et des dessins de plus, pour les seuls ennemis

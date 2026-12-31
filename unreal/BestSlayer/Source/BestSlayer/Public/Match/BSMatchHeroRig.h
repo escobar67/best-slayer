@@ -322,6 +322,9 @@ private:
 	FBSCameraData CameraData;
 	/** Recul du combat de boss et boss entier dans le cadre. */
 	FBSBossCamera BossCamera;
+	/** Ultime de Sévère : recul de la caméra (cm) et temps qui reste à le tenir après le lâcher (s). */
+	float CrownArmCm = 0.f;
+	float CrownHoldS = 0.f;
 	bool bHidden = false;
 	bool bInputLocked = false;
 	bool bLastStaggered = false;

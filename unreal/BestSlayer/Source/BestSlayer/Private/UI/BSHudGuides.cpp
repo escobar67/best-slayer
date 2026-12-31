@@ -271,6 +271,16 @@ float BSHudGuides::PaintEvent(const FGeometry& Geo, FSlateWindowElementList& Out
 	return 32.f * Look.S;
 }
 
+void BSHudGuides::PaintTopShade(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Alpha)
+{
+	const auto Ink = [Alpha](float A) { return BSHudPaint::WithAlpha(BSHudPaint::Palette::Ink, A * Alpha); };
+	const FVector2f Screen(Geo.GetLocalSize());
+	BSHudPaint::Gradient(Out, Layer, Geo, FVector2f(0.f, 0.f), FVector2f(Screen.X, 200.f * S), false, {{0.f, Ink(0.62f)}, {0.5f, Ink(0.42f)}, {1.f, Ink(0.f)}});
+	// Plus dense derrière la ligne de vague, fondu sur les côtés
+	const float Wide = 760.f * S;
+	BSHudPaint::Gradient(Out, Layer, Geo, FVector2f(Screen.X * 0.5f - Wide * 0.5f, 0.f), FVector2f(Wide, 100.f * S), true, {{0.f, Ink(0.f)}, {0.3f, Ink(0.3f)}, {0.7f, Ink(0.3f)}, {1.f, Ink(0.f)}});
+}
+
 void BSHudGuides::PaintStreak(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, int32 Streak, float Left, const FStyle& Look)
 {
 	using namespace BSHudPaint;
@@ -295,6 +305,6 @@ void BSHudGuides::PaintStreak(const FGeometry& Geo, FSlateWindowElementList& Out
 	{
 		const FText More = Label(BS_LIVE("+%d %% de dégâts", Bonus));
 		const FSlateFontInfo MoreF = Readable(Look.Body, 18.f, S, Look.BasePx);
-		Text(Out, Layer, Geo, FVector2f(Right - Measure(More, MoreF).X, 108.f * S), More, MoreF, WithAlpha(Palette::Steel, A));
+		Text(Out, Layer, Geo, FVector2f(Right - Measure(More, MoreF).X, 108.f * S), More, MoreF, WithAlpha(Palette::Ivory, A));
 	}
 }

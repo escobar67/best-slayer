@@ -36,6 +36,8 @@ private:
 	const ABSBossBase* Choose(const ACharacter& Hero, double RangeCm);
 
 	float FightShare = 0.f;
+	/** Temps écoulé depuis que le boss cadré est à terre. */
+	float FallenS = 0.f;
 	FBSBossLens Lens;
 	TWeakObjectPtr<const ABSBossBase> Kept;
 };

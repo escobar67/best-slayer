@@ -19,6 +19,29 @@ namespace BSVfxSimDetail
 	/** Tout éclat ou débris entre l'œil et le héros s'efface avant de cacher le combat ; à la distance du héros il est entier. */
 	constexpr float EyeGlowCm = 330.f;
 	constexpr float EyeSolidCm = 260.f;
+	/** Plus grande part de la distance à l'œil qu'une pierre du héros occupe, en hauteur : un quart d'image, jamais un mur. */
+	constexpr float StoneSpan = 0.24f;
+	/** De même pour la demi-taille d'un débris et pour un éclat de lumière. */
+	constexpr float ChunkSpan = 0.042f;
+	constexpr float ShardSpan = 0.03f;
+
+	/** Taille tenue sous Span fois la distance à l'œil. */
+	float Capped(float SizeCm, const FVector& At, const FVector& Eye, float Span)
+	{
+		return FMath::Min(SizeCm, static_cast<float>((At - Eye).Size()) * Span);
+	}
+
+	/** Part de sa taille que garde une pierre vue d'ici : nulle contre l'œil (de n'importe quel bout), tenue à StoneSpan plus loin.
+	 *  Une pierre d'ennemi garde sa taille, qui dit où il frappe ; elle ne s'efface que collée à l'œil. */
+	float StoneShare(const FBSVfxSpike& S, const FVector& Eye)
+	{
+		const FVector Way = S.Dir.GetSafeNormal() * static_cast<double>(S.HeightCm);
+		const double Along = FMath::Clamp(FVector::DotProduct(Eye - S.Base, Way) / FMath::Max(Way.SizeSquared(), 1.0), 0.0, 1.0);
+		const float Gap = FMath::Max(static_cast<float>((S.Base + Way * Along - Eye).Size()) - S.WidthCm * 0.5f, 0.f);
+		const bool bTells = S.bFoe || S.Omen != 0;
+		const float Clear = SmoothStep(EyeSolidCm * 0.4f, EyeSolidCm, bTells ? Gap * 2.f : Gap);
+		return bTells ? Clear : Clear * Capped(S.HeightCm, S.Base + Way * 0.5, Eye, StoneSpan) / FMath::Max(S.HeightCm, 1.f);
+	}
 
 	/** Part de vie écoulée, ou −1 tant que le retard n'est pas passé (Age < 0). */
 	float Phase(float Age, float Life)
@@ -1625,7 +1648,7 @@ void FBSVfxSim::BuildParticles(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMe
 		if (P.Kind == EBSVfxPart::Chunk)
 		{
 			// Débris : bloc 1 × 0,55 × 0,8 qui culbute et rentre dans le sol en fin de vie
-			const float S = Size * FMath::Clamp((1.f - T) / 0.2f, 0.f, 1.f) * 0.5f * FarFrom(P.Pos, Camera, EyeSolidCm);
+			const float S = Capped(Size * FMath::Clamp((1.f - T) / 0.2f, 0.f, 1.f) * 0.5f, P.Pos, Camera, ChunkSpan) * FarFrom(P.Pos, Camera, EyeSolidCm);
 			if (S < 0.05f) { continue; }
 			const FVector Axis = FVector(Hash(P.Seed, 40) - 0.5f, Hash(P.Seed, 41) - 0.5f, Hash(P.Seed, 42) - 0.5f).GetSafeNormal();
 			FVector U, V;
@@ -1668,7 +1691,7 @@ void FBSVfxSim::BuildParticles(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMe
 		}
 		if (P.Kind == EBSVfxPart::Shard)
 		{
-			const float S = Size * FMath::Clamp((P.Life - P.Age) / 0.12f, 0.f, 1.f);
+			const float S = Capped(Size, P.Pos, Camera, ShardSpan) * FMath::Clamp((P.Life - P.Age) / 0.12f, 0.f, 1.f);
 			const FVector D = FVector(FMath::Cos(P.Spin), FMath::Sin(P.Spin), Hash(P.Seed, 45) * 2.f - 1.f).GetSafeNormal();
 			const FVector Side = FVector::CrossProduct(D, View).GetSafeNormal();
 			// L'arrêt net se lit : éclat vif pendant l'élan, puis tenu plus bas
@@ -1908,19 +1931,24 @@ void FBSVfxSim::BuildSpike(const FBSVfxSpike& S, FBSVfxMesh& Glow, FBSVfxMesh& S
 	}
 	const float Up = 1.f - FMath::Pow(1.f - FMath::Clamp(S.Age / FMath::Max(S.Rise, 0.01f), 0.f, 1.f), 3.f);
 	const float Down = FMath::Clamp((S.Age - S.Rise - S.Hold) / FMath::Max(S.Fall, 0.01f), 0.f, 1.f);
-	const float K = Up * (1.f - Down * Down);
+	const float Share = S.bSolid && bLastEye ? StoneShare(S, LastEye) : 1.f;
+	if (Share < 0.03f)
+	{
+		return;
+	}
+	const float K = Up * (1.f - Down * Down) * Share;
 	const FVector D = S.Dir.GetSafeNormal();
 	FVector U, V;
 	Basis(D, U, V);
 	const float Turn = 2.f * PI * Hash(S.Seed, 70);
-	const FVector X = (U * FMath::Cos(Turn) + V * FMath::Sin(Turn)) * (S.WidthCm * 0.5f);
-	const FVector Y = (V * FMath::Cos(Turn) - U * FMath::Sin(Turn)) * (S.WidthCm * 0.32f);
+	const FVector X = (U * FMath::Cos(Turn) + V * FMath::Sin(Turn)) * (S.WidthCm * 0.5f * Share);
+	const FVector Y = (V * FMath::Cos(Turn) - U * FMath::Sin(Turn)) * (S.WidthCm * 0.32f * Share);
 	const FVector Tip = D * (S.HeightCm * K);
 	if (S.bSolid && !S.Face.IsNearlyZero())
 	{
 		const FVector Wide = FVector::CrossProduct(D, S.Face).GetSafeNormal();
 		const FVector Deep = FVector::CrossProduct(Wide, D).GetSafeNormal();
-		const FVector Du = Wide * static_cast<double>(S.WidthCm * 0.5f), Dv = Deep * static_cast<double>(S.ThickCm * 0.5f);
+		const FVector Du = Wide * static_cast<double>(S.WidthCm * 0.5f * Share), Dv = Deep * static_cast<double>(S.ThickCm * 0.5f * Share);
 		const FVector Ring[4] = {-Du - Dv, Du - Dv, Du + Dv, -Du + Dv};
 		const auto Tone = [&S](float Shade) { return FLinearColor(S.Color.R * Shade, S.Color.G * Shade, S.Color.B * Shade, 1.f); };
 		for (int32 I = 0; I < 4; ++I)
@@ -1947,7 +1975,7 @@ void FBSVfxSim::BuildSpike(const FBSVfxSpike& S, FBSVfxMesh& Glow, FBSVfxMesh& S
 		// Fût cassé : un pied large, une épaule brisée de travers, une pointe décalée
 		const float Snap = FMath::Lerp(0.42f, 0.66f, Hash(S.Seed, 71));
 		const FVector Slip = X * (0.5 * (Hash(S.Seed, 72) - 0.5f)) + Y * (0.7 * (Hash(S.Seed, 73) - 0.5f));
-		const FVector Foot = S.Base - D * static_cast<double>(FMath::Clamp(S.HeightCm * 0.16f, 6.f, 22.f)), Shoulder = Tip * static_cast<double>(Snap) + Slip;
+		const FVector Foot = S.Base - D * static_cast<double>(FMath::Clamp(S.HeightCm * Share * 0.16f, 6.f, 22.f)), Shoulder = Tip * static_cast<double>(Snap) + Slip;
 		const FLinearColor Raw(S.Color.R * 0.5f, S.Color.G * 0.5f, S.Color.B * 0.5f, 1.f), Fresh = Mix(S.Color, FLinearColor(1.f, 1.f, 1.f), 0.12f);
 		const int32 Cut = FMath::FloorToInt(Hash(S.Seed, 75) * 4.f);
 		if (Cut == 1)

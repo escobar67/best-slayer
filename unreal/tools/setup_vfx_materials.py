@@ -311,8 +311,8 @@ def slab():
 
 def crater():
     mat = fresh_material("M_VfxCrater")
-    mat.set_editor_property("material_domain", unreal.MaterialDomain.MD_DEFERRED_DECAL)
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property("material_domain", unreal.MaterialDomain.MD_DEFERRED_DECAL)
     uv = expr(mat, unreal.MaterialExpressionTextureCoordinate, -1100, -150)
     color = vector(mat, "Color", unreal.LinearColor(0.02, 0.02, 0.02, 1.0), -1100, 0)
     opacity = scalar(mat, "Opacity", 0.75, -1100, 200)

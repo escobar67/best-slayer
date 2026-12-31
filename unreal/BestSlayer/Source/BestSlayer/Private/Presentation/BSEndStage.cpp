@@ -49,6 +49,11 @@ namespace BSEndStageDetail
 	constexpr float CorpseBoneMaxCm = 170.f;
 	/** Une dépouille ne rapproche jamais l'œil sous cette part du plan : plutôt frôler ses pièces que filmer une ceinture. */
 	constexpr float CorpseFloor = 0.6f;
+	/** Écart tenu entre le héros et les os d'un boss abattu : part du plus petit côté du corps, entre deux bornes (cm), et vitesse de poussée. */
+	constexpr float CorpseShoveShare = 0.75f;
+	constexpr float CorpseShoveMinCm = 90.f;
+	constexpr float CorpseShoveMaxCm = 240.f;
+	constexpr float CorpseShoveCmS = 420.f;
 	/** Lacets essayés, du plus proche du plan écrit au plus éloigné. */
 	constexpr float Swings[] = {0.f, -35.f, 35.f, -65.f, 65.f, -95.f, 95.f, -125.f, 125.f, 180.f};
 	/** Hauteurs essayées quand aucun lacet ne dégage le héros. */
@@ -177,6 +182,7 @@ bool UBSEndStage::Begin(bool bWon)
 		ShotLook = FBSVfxSheet();
 		ShotLook.Take(Feedback, FString(TEXT("defeat_stage")), FString(TEXT("defeat_stage")));
 	}
+	if (bWon) { ClearCorpse(1200.f); } // reste du chemin d'un coup : le plan de fin commence par une coupe
 	HeroPawn = Hero;
 	Watcher = PC;
 	Age = 0.f;
@@ -411,6 +417,28 @@ void UBSEndStage::ChooseSide()
 	Shot.SetLift(Raised);
 }
 
+void UBSEndStage::ClearCorpse(float PushCm) const
+{
+	using namespace BSEndStageDetail;
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	APawn* Hero = PC && PC->IsLocalController() ? PC->GetPawn() : nullptr;
+	if (!Hero || GetWorld()->GetNetMode() == NM_Client) { return; } // un invité est placé par l'hôte
+	for (TActorIterator<ABSBossBase> It(GetWorld()); It; ++It)
+	{
+		const USkeletalMeshComponent* Mesh = It->GetMesh();
+		if (!It->IsDead() || It->IsHidden() || !Mesh || Mesh->GetNumBones() < 2) { continue; }
+		const float Thick = FMath::Clamp(static_cast<float>(Mesh->Bounds.BoxExtent.GetMin()) * CorpseShoveShare, CorpseShoveMinCm, CorpseShoveMaxCm);
+		TArray<FVector> Points;
+		for (int32 Bone = 1; Bone < Mesh->GetNumBones(); ++Bone) { Points.Add(Mesh->GetBoneLocation(Mesh->GetBoneName(Bone))); }
+		const FVector Way = FBSEndShot::StepOut(FeetOfPawn(*Hero), Points, Thick);
+		if (!Way.IsNearlyZero())
+		{
+			Hero->AddActorWorldOffset(Way.GetSafeNormal() * FMath::Min(Way.Size(), static_cast<double>(PushCm)), true);
+			return;
+		}
+	}
+}
+
 void UBSEndStage::PlaceLamps(AActor& Holder)
 {
 	for (const TCHAR* Name : BSEndStageDetail::LampBlocks)
@@ -489,6 +517,7 @@ void UBSEndStage::Tick(float DeltaTime)
 	}
 	if (!bActive)
 	{
+		ClearCorpse(BSEndStageDetail::CorpseShoveCmS * DeltaTime);
 		return;
 	}
 	if (!Camera.IsValid() || !HeroPawn.IsValid())

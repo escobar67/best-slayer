@@ -894,7 +894,7 @@ int32 UBSNetGuestHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementLi
 	OutBottom = Under;
 	if (L.Kind == EBSWaveLineKind::Wave)
 	{
-		TextCentered(Out, Layer, Geo, Cx, Under, Say(BSHudWords::Foes(Now.Alive, Remain)), Readable(BodyFont, 18.f, S, BasePx), WithAlpha(Palette::TextDim, A));
+		TextCentered(Out, Layer, Geo, Cx, Under, Say(BSHudWords::Foes(Now.Alive, Remain)), Readable(BodyFont, 20.f, S, BasePx), WithAlpha(Palette::Ivory, 0.92f * A), 2.f * S);
 		OutBottom = Under + Row(28.f) * S;
 	}
 	if (L.Kind == EBSWaveLineKind::BreakNext) { OutBottom += BSHudGuides::PaintComing(Geo, Out, Layer, OutBottom, Now.Special, A, GuideStyle(S)); }
@@ -1088,6 +1088,7 @@ int32 UBSNetGuestHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry&
 	const float Px = BasePx * HudScale;
 	const ABSMatchPlayerController* Hand = Cast<ABSMatchPlayerController>(GetOwningPlayer());
 	BSKeyGlyph::SetPadShown(Hand && Hand->IsOnGamepad());
+	BSHudGuides::PaintTopShade(AllottedGeometry, OutDrawElements, Layer++, BasePx, HudAlpha());
 	Layer = PaintEdges(AllottedGeometry, OutDrawElements, Layer);
 	Layer = PaintEntry(AllottedGeometry, OutDrawElements, Layer, BasePx);
 	Layer = PaintSight(AllottedGeometry, OutDrawElements, Layer, Px);
