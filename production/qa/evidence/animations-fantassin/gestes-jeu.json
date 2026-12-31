@@ -11,7 +11,7 @@
    "raccord_boucle_cm": 0.0
   },
   "run": {
-   "source": "Greystone TravelMode_Fwd",
+   "source": "Greystone TravelMode_Fwd, lame ouverte de 20°",
    "images_par_s": 60,
    "duree_s": 1.0667,
    "boucle": true,
@@ -23,7 +23,7 @@
    "raccord_boucle_cm": 0.1
   },
   "kit__run_start": {
-   "source": "Greystone TravelMode_Fwd_Start, 0 à 0,52 s",
+   "source": "Greystone TravelMode_Fwd_Start, 0 à 0,52 s, lame ouverte de 20°",
    "images_par_s": 60,
    "duree_s": 0.4667,
    "boucle": false,
@@ -38,7 +38,7 @@
    "boucle": false,
    "pied_le_plus_bas_cm": -0.0,
    "lame_sous_le_sol_cm": 0.0,
-   "secousse_main_cm": 6.8
+   "secousse_main_cm": 6.9
   },
   "kit__combo_1": {
    "source": "Greystone Attack_A_Med, buste armé de 25° de plus, puis élan de B_Med",
@@ -106,9 +106,9 @@
    "pointe_max_m_s": 58.3
   },
   "kit__spin": {
-   "source": "Greystone Ability_E : armement 0,30 s, bras tendu pendant le tour",
+   "source": "Greystone Ability_E : armement 0,30 s, bras tendu pendant le tour, puis l'élan emporte le buste",
    "images_par_s": 60,
-   "duree_s": 1.0667,
+   "duree_s": 1.2,
    "boucle": false,
    "pied_le_plus_bas_cm": -0.0,
    "lame_sous_le_sol_cm": 0.0,
@@ -125,11 +125,11 @@
   "kit__rising": {
    "source": "Kwang Ability_Q_Throw : coup de bas en haut",
    "images_par_s": 60,
-   "duree_s": 0.7,
+   "duree_s": 0.6333,
    "boucle": false,
-   "pied_le_plus_bas_cm": -0.0,
+   "pied_le_plus_bas_cm": -0.19,
    "lame_sous_le_sol_cm": 0.0,
-   "secousse_main_cm": 18.8,
+   "secousse_main_cm": 18.6,
    "impact_s": 0.05,
    "impact_vitesse_max_s": 0.05,
    "coup": "donné",
@@ -187,15 +187,15 @@
    "pointe_max_m_s": 93.6
   },
   "quaternius__ultimate": {
-   "source": "Kwang Ability_R, élan resserré, saut rehaussé de 35 cm",
+   "source": "Kwang Ability_R, élan resserré, saut rehaussé de 35 cm, genoux écrasés puis redressement",
    "images_par_s": 60,
-   "duree_s": 1.4333,
+   "duree_s": 1.5,
    "boucle": false,
    "pied_le_plus_bas_cm": -0.0,
    "lame_sous_le_sol_cm": 0.0,
    "tenue_s": [
     0.42,
-    0.92
+    0.8
    ],
    "secousse_main_cm": 47.1,
    "impact_s": 0.3,
@@ -209,7 +209,7 @@
    "duree_s": 0.5,
    "boucle": false,
    "pied_le_plus_bas_cm": 22.89,
-   "lame_sous_le_sol_cm": 27.4,
+   "lame_sous_le_sol_cm": 19.3,
    "secousse_main_cm": 0.5
   },
   "proc__plunge_plant": {
@@ -218,12 +218,12 @@
    "duree_s": 0.9667,
    "boucle": false,
    "pied_le_plus_bas_cm": 0.0,
-   "lame_sous_le_sol_cm": 43.2,
-   "secousse_main_cm": 12.6,
+   "lame_sous_le_sol_cm": 33.0,
+   "secousse_main_cm": 12.9,
    "impact_s": 0.07,
    "impact_vitesse_max_s": 0.0,
    "coup": "donné",
-   "pointe_max_m_s": 16.4
+   "pointe_max_m_s": 13.3
   },
   "kit__dash": {
    "source": "Kwang Sprint_Fwd_Start, 0,30 à 0,55 s, bassin -12 cm, buste +20°",
@@ -357,8 +357,8 @@
    "RightHand": 0.0
   },
   "kit__spin (fin) vers attente": {
-   "LeftFoot": 0.2,
-   "RightFoot": 0.1,
+   "LeftFoot": 0.1,
+   "RightFoot": 0.0,
    "LeftHand": 0.0,
    "RightHand": 0.0
   },
