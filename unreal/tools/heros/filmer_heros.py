@@ -217,6 +217,8 @@ class Film:
                 self.move = False
         pitch = self.pc.get_control_rotation().pitch
         self.pc.set_control_rotation(unreal.Rotator(roll=0, pitch=pitch, yaw=self.yaw))
+        if not name.startswith(("ultime", "mort")) and self.pc.get_view_target() != self.hero:
+            self.pc.set_view_target_with_blend(self.hero)          # une arrivée du décor prend la caméra : elle revient derrière le héros
         self.combat.set_aim_yaw(self.yaw)
         self.combat.set_move_input(unreal.Rotator(roll=0, pitch=0, yaw=self.yaw).get_forward_vector() if self.move else unreal.Vector())
         for i, (at, act) in enumerate(acts):
