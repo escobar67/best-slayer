@@ -6,7 +6,7 @@
     "materiaux":  "prepare-models.ps1 : code 0 ; import_models.py : ORANGE, code 1 ; setup_play_materials.py : code 0 ; setup_materials.py : code 0 ; setup_vfx_materials.py : code 0 ; setup_aaa_materials.py : code 0 ; import_audio.py : code 0 ; arena\\build_fonderie.py : code 0 ; arena\\hub\\build_hub.py : code 0 ; arena\\radome\\build_radome.py : code 0 ; arena\\cour\\build_cour.py : code 0",
     "partie":  "finie, code 0",
     "sonde":  "pas lancee",
-    "secondes":  4803,
+    "secondes":  5000,
     "modeles":  "tous prepares",
     "anciens sons":  "aucun a deplacer",
     "sons":  "2180 importes",
@@ -16,5 +16,6 @@
     "decor cour":  "construit sans erreur",
     "etoffes":  "ORANGE, avertissement dans tests-etoffes.json",
     "effets":  "effets et animateurs actifs",
-    "parties completes":  "match-severe-contremaitre-fonderie-direct : code 0 ; match-demain_9-crapaud-fonderie-direct : code 0 ; match-breche-grand_recycleur-radome-direct : code 0 ; match-fantassin-astrarique-cour-direct : code 0 ; match-severe-contremaitre-fonderie : code 0 ; match-demain_9-crapaud-fonderie : code 0 ; match-breche-grand_recycleur-radome : code 0 ; match-fantassin-astrarique-radome : code 0 ; match-fantassin-crapaud-fonderie : code 0 ; match-severe-contremaitre-cour : code 0 ; match-demain_9-crapaud-cour_jour : code 0"
+    "parties completes":  "match-severe-contremaitre-fonderie-direct : code 0 ; match-demain_9-crapaud-fonderie-direct : code 0 ; match-breche-grand_recycleur-radome-direct : code 0 ; match-fantassin-astrarique-cour-direct : code 0 ; match-severe-contremaitre-fonderie : code 0 ; match-demain_9-crapaud-fonderie : code 0 ; match-breche-grand_recycleur-radome : code 0 ; match-fantassin-astrarique-radome : code 0 ; match-fantassin-crapaud-fonderie : code 0 ; match-severe-contremaitre-cour : code 0 ; match-demain_9-crapaud-cour_jour : code 0",
+    "tour du hub":  "12 captures ; depart 14.6 ms, forge 15.1 ms, foyer2m 14.6 ms, enclume2m 15.3 ms, mannequin 15.1 ms, mannequin_coup 15.1 ms, armurerie 15.1 ms, armure2m 15.7 ms, vasque2m 15.3 ms, stele 14.7 ms, lutrin2m 14.2 ms, depart_sans_ombres 14.4 ms ; en 1920x1080"
 }
