@@ -37,7 +37,7 @@ namespace BSHudGuidesImpl
 	FText Label(const FString& Words) { return FText::FromString(Words); }
 
 	/** Porte hors de l'image (hud_gates.gd) : pastille à l'arche et chevron vers elle, une autre forme que les flèches de danger. */
-	void PaintGate(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, const APlayerController& PC, const FBSMatchGuide& G, const BSHudGuides::FStyle& Look, TArray<FVector2D>& Placed)
+	void PaintGate(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, const APlayerController& PC, const FBSMatchGuide& G, const BSHudGuides::FStyle& Look, bool bFirst, TArray<FVector2D>& Placed)
 	{
 		using namespace BSHudPaint;
 		const FVector2f Screen(Geo.GetLocalSize());
@@ -49,7 +49,8 @@ namespace BSHudGuidesImpl
 		const FVector2f Side(-Dir.Y, Dir.X);
 		// 1,5 battement par seconde pendant l'annonce, fixe une fois ouverte
 		const float Pulse = G.bAnnounced && !Look.bReduceMotion ? 0.5f + 0.5f * FMath::Sin(Look.Clock * 2.f * PI * 1.5f) : 0.f;
-		const float U = Look.S * 1.5f;
+		// La plus proche domine, les autres restent en retrait : trois repères égaux n'en montraient aucun
+		const float U = Look.S * (bFirst ? 1.5f : 1.05f);
 		const float R = 28.f * U * (1.f + 0.08f * Pulse);
 		// Rayon le plus large du battement et sa pointe : le repère ne tremble pas au bord du fil
 		const FVector2D Rest(Share.X * Screen.X, Share.Y * Screen.Y);
@@ -57,7 +58,7 @@ namespace BSHudGuidesImpl
 		const FVector2D Spot = BSMatchPlay::ApartFrom(Rest + (Clear - Rest) * static_cast<double>(Look.FeedK), 34.0 * U, Placed, 60.0 * U);
 		Placed.Add(Spot);
 		const FVector2f At(static_cast<float>(Spot.X), static_cast<float>(Spot.Y));
-		const FLinearColor Tone = WithAlpha(G.Color, (G.bAnnounced ? 0.75f + 0.25f * Pulse : 0.7f) * Look.Alpha);
+		const FLinearColor Tone = WithAlpha(G.Color, (G.bAnnounced ? 0.75f + 0.25f * Pulse : 0.7f) * (bFirst ? 1.f : 0.7f) * Look.Alpha);
 		TArray<FVector2f> Disc;
 		TArray<FVector2f> Ring;
 		TArray<FVector2f> Rim;
@@ -177,12 +178,17 @@ int32 BSHudGuides::Paint(const FGeometry& Geo, FSlateWindowElementList& Out, int
 	const FSlateFontInfo F = Readable(Look.Number, 18.f, S, Look.BasePx);
 	const FSlateFontInfo TitleF = Readable(Look.Title, 26.f, S, Look.BasePx);
 	TArray<FVector2D> Gates; // portes derrière le héros : l'une au-dessus de l'autre, jamais empilées
+	const FBSMatchGuide* First = nullptr;
+	for (const FBSMatchGuide& G : Guides)
+	{
+		if (G.bGate && (!First || FVector::Dist2D(From, G.At) < FVector::Dist2D(From, First->At))) { First = &G; }
+	}
 	for (const FBSMatchGuide& G : Guides)
 	{
 		FVector2D Way;
 		if (G.bGate)
 		{
-			if (AimAt(PC, G.At, Aspect, 1.f, Way)) { PaintGate(Geo, Out, Layer, *PC, G, Look, Gates); }
+			if (AimAt(PC, G.At, Aspect, 1.f, Way)) { PaintGate(Geo, Out, Layer, *PC, G, Look, &G == First, Gates); }
 			continue;
 		}
 		if (!AimAt(PC, G.At, Aspect, Safe, Way))

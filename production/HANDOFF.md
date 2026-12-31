@@ -17,7 +17,8 @@
   (`FBSAaaOcclusion::Blocks`, `UBSAaaHeroLook::StepVeils`, plaques portées comprises). Cadran et bandes des Orbites de l'Astrarique en dalles brisées communes (`FBSAaaZoneMark::Shape` 4 = quartier,
   `UBSAstrariqueVisuals::FeedDial`, aussi chez un invité) ; rouleaux du Recycleur en métal usé avec grain (`GrinderDrum`) ; flammes du héros moins blanches, déchirées, pâles devant lui
   (`FBSVfxSim::FlamePack`, `BeforeHero`). Le pilote ouvre maintenant le vrai écran de bilan : les anciennes captures `victoire_06s` ne montraient que le repli du HUD.
-  **Attend le PC, puis note.** Restent : bannières empilées, trois repères de porte identiques, matières inégales (Contremaître, peau de Sévère), à-coups de 220 à 295 ms à chaque vague.
+  À-coups de 220 à 295 ms à chaque vague : c’était l’écriture des captures du pilote, pas le jeu (0 chargement bloquant en partie) ; le rapport les met à part (`a_coups_hors_captures`).
+  HUD : nom du boss jamais écrit deux fois à son arrivée, lignes de vague effacées sous une annonce, porte la plus proche mise en avant. **Attend le PC, puis note.** Restent : matières inégales (Contremaître, peau de Sévère).
 - 2026-12-31, après-midi (Claude, même fil, PR 582) : **4e relecture (5,7/10 sur `89870032`), image refaite pour Unreal, sans copier Godot** (cadre fixé par Juan David à 11 h 21 UTC :
   seul le gameplay se porte, le rendu vise l'AAA). Caméra : elle s'écarte des murs et passe par-dessus les obstacles bas (`presentation.json > camera_arm.room`), ne filme plus le ciel face à un
   boss (`boss_close.head_screen`, `peak_share`). Robot de Sévère remis à portée (le Contremaître ne mourait pas) ; le pilote garde le boss à l'image et photographie enfin la frappe des ultimes
