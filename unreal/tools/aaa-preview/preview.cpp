@@ -463,7 +463,7 @@ namespace
 		S.Laser.Build(View, 4.f, Glow);
 		if (S.Extra) { S.Extra(Glow, Solid); }
 		BSBrokenGround::UseCrowd(nullptr);
-		if (std::getenv("BS_COMPTE")) { std::printf("  dalles : %d sommets\n", Slabs.Vertices.Num()); }
+		if (std::getenv("BS_COMPTE")) { std::printf("  dalles : %d sommets ; lumière %d, poussière %d, matière %d\n", Slabs.Vertices.Num(), Glow.Vertices.Num(), Dust.Vertices.Num(), Solid.Vertices.Num()); }
 		DrawMesh(Solid, 0);
 		DrawMesh(Slabs, 3);
 		// Onde d'air : elle relit l'image derrière elle
@@ -597,8 +597,8 @@ int main(int Argc, char** Argv)
 	FBSAaaHitConfig HitCfg;
 	FBSAaaLaserConfig BeamCfg;
 	FBSAaaAir AirCfg;
-	if (!BSVfxTestData::Load(TEXT("vfx_aaa.json"), Aaa) || !BSVfxTestData::Load(TEXT("feedback.json"), Feedback) || !BSVfxTestData::Load(TEXT("bosses.json"), Bosses)
-		|| !BSVfxTestData::Load(TEXT("enemies.json"), Enemies) || !BSVfxTestData::LoadAll(Src) || !C.Load(Src, E) || !FlipCfg.Load(Feedback, Aaa, E)
+	if (!BSVfxTestData::Load(TEXT("vfx_aaa.json"), Aaa) || !BSVfxTestData::Load(TEXT("feedback_regle.json"), Feedback) || !BSVfxTestData::Load(TEXT("bosses_regle.json"), Bosses)
+		|| !BSVfxTestData::Load(TEXT("enemies.json"), Enemies) || !BSVfxTestData::LoadAll(Src) || (Src.Feedback = FBSFlatJson(), !BSVfxTestData::Load(TEXT("feedback_regle.json"), Src.Feedback)) || !C.Load(Src, E) || !FlipCfg.Load(Feedback, Aaa, E)
 		|| !HitCfg.Load(Feedback, Enemies, E) || !BeamCfg.Load(Bosses, E) || !AirCfg.Load(Aaa, E))
 	{
 		std::printf("données illisibles\n");
@@ -1235,6 +1235,7 @@ int main(int Argc, char** Argv)
 		const std::string File = Out + "/" + (Index < 10 ? "0" : "") + std::to_string(Index) + "_" + Sh.Name + "_";
 		FScene S;
 		S.Sim.Budget = C.Budget;
+		if (const char* Few = std::getenv("BS_DENSITE")) { S.Sim.Density = static_cast<float>(std::atof(Few)); }
 		S.Flip.Config = FlipCfg;
 		S.Laser.Config = BeamCfg;
 		S.Air = AirCfg;

@@ -275,7 +275,7 @@ int main(int Argc, char** Argv)
 	FBSVfxSources Src;
 	FBSVfxConfig C;
 	TArray<FString> E;
-	if (!BSVfxTestData::LoadAll(Src) || !C.Load(Src, E))
+	if (!BSVfxTestData::LoadAll(Src) || (Src.Feedback = FBSFlatJson(), !BSVfxTestData::Load(TEXT("feedback_regle.json"), Src.Feedback)) || !C.Load(Src, E))
 	{
 		std::printf("données illisibles\n");
 		return 1;
@@ -297,13 +297,13 @@ int main(int Argc, char** Argv)
 		FVector From = FVector(0, 0, 0), To = FVector(0, 0, 0);
 	};
 	FBSFlatJson Bosses;
-	BSVfxTestData::Load(TEXT("bosses.json"), Bosses);
+	BSVfxTestData::Load(TEXT("bosses_regle.json"), Bosses);
 	FBSVfxSheet ToadCfg, ScrapCfg;
 	ToadCfg.Take(Bosses, TEXT("mere_crachat.model.shatter"), TEXT("ventre"));
 	ScrapCfg.Take(Bosses, TEXT("grand_recycleur.model.shatter"), TEXT("ferraille"));
 	FBSVfxSheet RiftCfg, LeapCfg, DoorCfg, RisenCfg;
 	FBSFlatJson Feel;
-	BSVfxTestData::Load(TEXT("feedback.json"), Feel);
+	BSVfxTestData::Load(TEXT("feedback_regle.json"), Feel);
 	RisenCfg.Take(Feel, TEXT("boss_arrival"), TEXT("sortie"));
 	RiftCfg.Take(Bosses, TEXT("astrarique.arrival"), TEXT("faille"));
 	LeapCfg.Take(Bosses, TEXT("mere_crachat.arrival"), TEXT("saut"));
@@ -326,7 +326,7 @@ int main(int Argc, char** Argv)
 	const auto EndBegin = [&](const TCHAR* Block)
 	{
 		FBSFlatJson Feedback;
-		BSVfxTestData::Load(TEXT("feedback.json"), Feedback);
+		BSVfxTestData::Load(TEXT("feedback_regle.json"), Feedback);
 		EndCfg = FBSVfxSheet();
 		EndCfg.Take(Feedback, FString(Block), FString(Block));
 		EndAir = FBSEndMotes();
@@ -610,6 +610,10 @@ int main(int Argc, char** Argv)
 			if (T < .3f) { FantassinStormGather(S, C, Z0, 8, T / .3f); }
 			else if (T < .317f) { FantassinStormRelease(S, C, FVector(0, 0, 50), Z0, F, 8); }
 			if (T >= .3f) { for (int I = 0; I < 8; ++I) { const FVector D = BSVfxMath::Yaw(F, 45.f * I); FantassinBladeCross(S, C, FVector(0, 0, 110) + D * (80 + (T - .3f) * 1500), FantassinBladeAxis(C, D), FantassinBladeSpin(I, T), 1.f, .4f); } } }},
+		{"fantassin_tempete_suite", {.4f, .46f, .52f, .8f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
+			if (T < .3f) { FantassinStormGather(S, C, Z0, 8, T / .3f); }
+			else if (T < .317f) { FantassinStormRelease(S, C, FVector(0, 0, 50), Z0, F, 8); }
+			if (T >= .3f) { for (int I = 0; I < 8; ++I) { const FVector D = BSVfxMath::Yaw(F, 45.f * I); FantassinBladeCross(S, C, FVector(0, 0, 110) + D * (80 + (T - .3f) * 1500), FantassinBladeAxis(C, D), FantassinBladeSpin(I, T), 1.f, .4f); } } }},
 		{"fantassin_moulinet_lame", {.04f, .1f, .16f, .24f}, [&](FBSVfxSim& S) { FantassinSpinThrow(S, C, FVector(0, 0, 90), F, 8, 500.f); }, [&](FBSVfxSim& S, float T) {
 			for (int I = 0; I < 8; ++I) { const FVector D = BSVfxMath::Yaw(F, 45.f * I); FantassinBladeCross(S, C, FVector(0, 0, 110) + D * (80 + T * 1500), FantassinBladeAxis(C, D), FantassinBladeSpin(I, T), 1.f, .4f); } }},
 		{"fantassin_tempete_fin", {.05f, .1f, .16f, .25f}, [&](FBSVfxSim& S) { FantassinStormCaught(S, C, FVector(0, 0, 110)); }, {}},
@@ -773,6 +777,7 @@ int main(int Argc, char** Argv)
 		const std::string File = Out + "/" + (Index < 10 ? "0" : "") + std::to_string(Index) + "_" + Sh.Name + "_";
 		FBSVfxSim S;
 		S.Budget = C.Budget;
+		if (const char* Few = std::getenv("BS_DENSITE")) { S.Density = static_cast<float>(std::atof(Few)); } // qualité basse : moins de particules
 		Fov = 80.f;
 		Cam = Sh.bFar ? Sh.From : FVector(-560, 60, 330);
 		Look(Sh.bFar ? Sh.To : FVector(250, 0, 90));
