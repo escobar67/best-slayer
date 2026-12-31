@@ -157,6 +157,8 @@ class Film:
             self.end("scène complète")
             return
         name, span, acts = SCENE[self.index]
+        if self.clock == 0:                   # l'entrée du héros remet le clignotement : il est recoupé à chaque moment
+            self.combat.set_editor_property("blink_on_hurt", False)
         now = self.clock / FPS
         if self.hunt:
             foe = self.nearest()

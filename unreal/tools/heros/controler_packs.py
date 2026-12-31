@@ -1075,7 +1075,16 @@ def bake(folder, out_json, notes):
     keep("kit__charge_release", "Greystone Attack_PrimaryC, 0,50 à 0,73 s, buste retenu de 30°, puis garde", join([(loose, 0), (home(0.42), 0.40)]), impact=0.108)
     joins["charge (fin) vers relâché"] = gaps(at("kit__charge_hold", 2.25)[1], 0, at("kit__charge_release", 0)[1], 0)
     turnip = take("Ability_E")
-    keep("kit__spin", "Greystone Ability_E, bras tendu tenu", join([(still, 0), (part(turnip, [(0, 0.44), (0.12, 0.535), (0.42, 0.55), (0.58, 0.65), (0.70, 0.72)]), 0.10), (home(0.4), 0.36)]), impact=0.12, how="fixe", tenue_s=[0.12, 0.42])
+    # armement jusqu'à 0,30 s (buste enroulé à gauche, bassin qui descend), coup de fouet vers la droite, bras tendu pendant le tour du jeu (0,30 à 0,60 s)
+    coil = part(turnip, [(0, 0.10), (0.16, 0.245), (0.30, 0.285)])
+    n = len(coil[HAND])
+    coil = lean(pack, coil, M + "Spine", (0, 0, 1), ramp(n, (0.05, 0), (0.30, -22)))
+    coil = lean(pack, coil, M + "Spine2", (1, 0, 0), ramp(n, (0.05, 0), (0.30, -8)))
+    dst = pack.world(coil, coil)
+    coil[M + "Hips"][:, 2] -= ramp(n, (0.05, 0), (0.30, 13))
+    coil = pack.reach(coil, {side: dst[M + side + "Foot"][:, :3] for side in ("Left", "Right")})
+    keep("kit__spin", "Greystone Ability_E : armement 0,30 s, bras tendu pendant le tour", join([
+        (still, 0), (coil, 0.10), (part(turnip, [(0, 0.535), (0.32, 0.55)]), 0.07), (home(0.45), 0.42)]), impact=0.37, how="fixe", tenue_s=[0.37, 0.60])
     rise = take("Ability_Q_Throw", "kwang")
     keep("kit__rising", "Kwang Ability_Q_Throw : coup de bas en haut", join([
         (part(rise, [(0, 0.255), (0.05, 0.325), (0.15, 0.43), (0.25, 0.47)]), 0), (home(0.45), 0.4)]), impact=0.05, how="fixe")

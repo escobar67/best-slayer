@@ -106,21 +106,21 @@
    "pointe_max_m_s": 58.3
   },
   "kit__spin": {
-   "source": "Greystone Ability_E, bras tendu tenu",
+   "source": "Greystone Ability_E : armement 0,30 s, bras tendu pendant le tour",
    "images_par_s": 60,
-   "duree_s": 1.1,
+   "duree_s": 1.0667,
    "boucle": false,
    "pied_le_plus_bas_cm": -0.0,
    "lame_sous_le_sol_cm": 0.0,
    "tenue_s": [
-    0.12,
-    0.42
+    0.37,
+    0.6
    ],
-   "secousse_main_cm": 15.2,
-   "impact_s": 0.12,
-   "impact_vitesse_max_s": 0.033,
+   "secousse_main_cm": 25.3,
+   "impact_s": 0.37,
+   "impact_vitesse_max_s": 0.333,
    "coup": "donné",
-   "pointe_max_m_s": 46.3
+   "pointe_max_m_s": 86.3
   },
   "kit__rising": {
    "source": "Kwang Ability_Q_Throw : coup de bas en haut",
@@ -439,7 +439,7 @@
     "RightHand": 0.0,
     "Hips": 0.0,
     "LeftFoot": 0.3,
-    "RightFoot": 1.3
+    "RightFoot": 0.0
    },
    "kit__rising": {
     "RightHand": 41.3,
