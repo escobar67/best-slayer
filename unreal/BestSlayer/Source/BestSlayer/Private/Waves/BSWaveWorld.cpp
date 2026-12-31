@@ -351,6 +351,7 @@ ABSEnemyBase* BSWaveWorld::SpawnOrder(UWorld* World, const FBSWaveOrder& Order, 
 	Info->bAmbush = Order.bAmbush;
 	Info->bBossAdd = Order.bBossAdd;
 	Info->XpScale = static_cast<float>(Order.XpScale);
+	Info->Share = static_cast<float>(Order.Share);
 	Info->bElite = Elite != nullptr;
 	Info->Affix = Order.Entry.Affix;
 	Info->Affix2 = Order.Entry.Affix2;

@@ -569,7 +569,7 @@ bool FBSRunProgression::Spend(int32 Slot, const TArray<FBSResourceAmount>& Costs
 	return bOk;
 }
 
-TArray<FBSResourceAmount> FBSRunProgression::RollDrops(int32 Slot, const FString& Source, int32 Wave, const FString& Affix)
+TArray<FBSResourceAmount> FBSRunProgression::RollDrops(int32 Slot, const FString& Source, int32 Wave, const FString& Affix, double Share)
 {
 	const FBSPlayerProgress* P = Player(Slot);
 	FBSGameRng* Stream = Rng.Stream(TEXT("drops"), Slot);
@@ -581,6 +581,6 @@ TArray<FBSResourceAmount> FBSRunProgression::RollDrops(int32 Slot, const FString
 	C.Wave = Wave;
 	C.Affix = Affix;
 	C.Luck = P->Stats ? BSProgressionNum::Exact(P->Stats->Get(TEXT("luck"))) : 0.0;
-	C.Divisor = Data->Drops.Divisor(Source, LootHeroes(), Data->CoopScalePerPlayer);
+	C.Divisor = Data->Drops.Divisor(Source, LootHeroes(), Data->CoopScalePerPlayer) / FMath::Clamp(Share, 0.01, 1.0);
 	return Data->Drops.Roll(Source, C, Stream);
 }
