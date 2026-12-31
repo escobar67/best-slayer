@@ -239,6 +239,8 @@ private:
 		double Step = -1.0;
 		double StepCm = 0.0;
 		double Lift = 0.0;
+		/** Place connue à l'image d'avant : faux après une liaison ou une téléportation. */
+		bool bSeen = false;
 		double Ground = 0.0;
 		/** Appui gardé pendant un geste de riposte, son poids, et part du pied tenue au sol (0 : jambe levée par le geste). */
 		FVector StandAt = FVector::ZeroVector, StandKnee = FVector::ZeroVector;

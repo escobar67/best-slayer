@@ -32,6 +32,19 @@ UBSScarDecals::UBSScarDecals()
 	PrimaryComponentTick.TickGroup = TG_PostPhysics;
 }
 
+UBSScarDecals* UBSScarDecals::Ready(ABSVfxWorld& Host)
+{
+	UBSScarDecals* Mine = Host.FindComponentByClass<UBSScarDecals>();
+	if (!Mine)
+	{
+		Mine = NewObject<UBSScarDecals>(&Host);
+		Mine->RegisterComponent();
+		Mine->Scars.Config = Host.GetConfig().Scars;
+		Mine->Open();
+	}
+	return Mine;
+}
+
 void UBSScarDecals::Cut(const UObject* Context, const FString& Kind, const FVector& Start, const FVector& Dir, float LengthCm)
 {
 	ABSVfxWorld* Host = ABSVfxWorld::Find(Context);
@@ -39,14 +52,7 @@ void UBSScarDecals::Cut(const UObject* Context, const FString& Kind, const FVect
 	{
 		return;
 	}
-	UBSScarDecals* Mine = Host->FindComponentByClass<UBSScarDecals>();
-	if (!Mine)
-	{
-		Mine = NewObject<UBSScarDecals>(Host);
-		Mine->RegisterComponent();
-		Mine->Scars.Config = Host->GetConfig().Scars;
-		Mine->Open();
-	}
+	UBSScarDecals* Mine = Ready(*Host);
 	if (Mine->Decals.Num() == 0)
 	{
 		return;
@@ -54,7 +60,7 @@ void UBSScarDecals::Cut(const UObject* Context, const FString& Kind, const FVect
 	const FBSGameSettings& S = UBSSettingsSubsystem::Current();
 	const bool bLow = S.Effects == 0 || (S.Effects < 0 && S.Quality == 0);
 	const FBSScarConfig& C = Mine->Scars.Config;
-	Mine->Scars.Cut(Kind, Start, Dir, LengthCm, FMath::Min(bLow ? C.MaxLow : C.Max, Mine->Decals.Num()),
+	Mine->Scars.Cut(Kind, Start, Dir, LengthCm, bLow ? C.MaxLow : C.Max,
 		[Mine](const FVector& At, FVector& Point, FVector& Normal) { return Mine->Floor(At, Point, Normal); });
 }
 
@@ -65,7 +71,7 @@ void UBSScarDecals::Open()
 	bFallback = Material == nullptr;
 	if (bFallback) { Material = LoadObject<UMaterialInterface>(nullptr, FallbackPath); }
 	AActor* Host = GetOwner();
-	for (int32 I = 0; Material && Scars.Config.bEnabled && I < Scars.Config.Max; ++I)
+	for (int32 I = 0; Material && Scars.Config.bEnabled && I < Scars.Config.Max + FBSCombatScars::Leaving; ++I)
 	{
 		UMaterialInstanceDynamic* ScarMaterial = UMaterialInstanceDynamic::Create(Material, this);
 		UDecalComponent* Decal = NewObject<UDecalComponent>(Host);

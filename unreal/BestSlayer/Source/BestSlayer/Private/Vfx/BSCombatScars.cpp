@@ -11,6 +11,8 @@ namespace BSCombatScarsDetail
 	/** Même dalle : ni marche, ni pente raide. */
 	constexpr double LevelCm = 4.0;
 	constexpr double FlatZ = 0.8;
+	/** Effacement d'une trace poussée dehors par une plus récente (s). */
+	constexpr float LeaveS = 0.45f;
 }
 
 void FBSScarConfig::Load(const FBSFlatJson& Json, const FString& Prefix)
@@ -106,7 +108,7 @@ bool FBSCombatScars::Lay(const FBSScarKind& K, const FVector& Start, const FVect
 	}
 	Scar.Up = Base.Normal;
 	Scar.Along = (Probes[To].At - Probes[From].At).GetSafeNormal();
-	Scar.CutCm = K.CutCm;
+	Scar.CutCm = K.CutCm * (0.82f + 0.36f * BSVfxMath::Hash(Count, 4)); // jamais deux fois la même entaille
 	Scar.Char = K.Char;
 	Scar.Opacity = K.Opacity;
 	Scar.OpenS = K.OpenS;
@@ -114,7 +116,22 @@ bool FBSCombatScars::Lay(const FBSScarKind& K, const FVector& Start, const FVect
 	Scar.FadeS = Config.FadeS;
 	Scar.Id = ++Count;
 	Scar.Seed = static_cast<float>(Count % 97) * 1.73f;
-	while (Scars.Num() >= Cap) { Scars.RemoveAt(0); } // la plus vieille est la première
+	// La plus vieille est la première : elle s'efface vite, sans jamais disparaître d'un coup
+	int32 Kept = 0;
+	for (const FBSScar& S : Scars) { Kept += S.bLeaving ? 0 : 1; }
+	for (int32 I = 0; I < Scars.Num() && Kept >= Cap; ++I)
+	{
+		FBSScar& S = Scars[I];
+		if (S.bLeaving) { continue; }
+		S.Opacity = S.Now();
+		S.HoldS = 0.f;
+		S.FadeS = LeaveS;
+		S.Age = FMath::Max(S.Age, S.OpenS);
+		S.OpenS = S.Age;
+		S.bLeaving = true;
+		--Kept;
+	}
+	while (Scars.Num() >= Cap + Leaving) { Scars.RemoveAt(0); }
 	Scars.Add(Scar);
 	return true;
 }

@@ -1,5 +1,6 @@
 // Effets AAA (BestSlayer.Aaa.*) : planches animées, air, laser, coups, zones, héros, en logique pure sur les vraies données.
 #include "BSTestMacros.h"
+#include "BSCombatTestUtil.h"
 #include "BSVfxTestData.h"
 #include "Bosses/BSCrapaudLogic.h"
 #include "Bosses/BSRecycleurLogic.h"
@@ -567,6 +568,41 @@ BS_TEST(FBSAaaBladeHeatTest, "BestSlayer.Aaa.Heros.LameQuiMonte")
 	BS_PASS;
 }
 
+/** La lame branchée sur le vrai combat : combos enchaînés, clic après clic. */
+BS_TEST(FBSAaaBladeFightTest, "BestSlayer.Aaa.Heros.LameEnCombat")
+{
+	FAll D;
+	FBSBladeHeat Blade;
+	Blade.Look = D.Vfx.BladeHeat;
+	BSCombatTestUtil::FBody B;
+	size_t Read = 0;
+	TArray<int32> Steps;
+	TArray<float> Seen;
+	int32 Since = 1000;
+	for (int32 T = 0; T < 60 * 5; ++T)
+	{
+		if (B.Combat.IsAttacking()) { B.Step(); } else { B.Attack(); }
+		for (; Read < static_cast<size_t>(B.Log.Num()); ++Read)
+		{
+			const FBSCombatEventData& E = B.Log[static_cast<int32>(Read)];
+			Blade.Hear(E);
+			if (E.Type == EBSCombatEvent::SwingActive && E.IsFirstActive() && !E.bDisc && !E.bMoulinet) { Steps.Add(E.Step); Since = 0; }
+		}
+		Blade.Tick(1.f / 60.f, 0.f, 0.f);
+		if (++Since == 9) { Seen.Add(Blade.GetHeat()); }
+	}
+	BS_TRUE("Plusieurs combos joués", Steps.Num() >= 8 && Seen.Num() >= 8);
+	float Hot[3] = {0.f, 0.f, 0.f}, Cold[3] = {9.f, 9.f, 9.f};
+	for (int32 I = 0; I < Seen.Num(); ++I)
+	{
+		Hot[Steps[I]] = FMath::Max(Hot[Steps[I]], Seen[I]);
+		Cold[Steps[I]] = FMath::Min(Cold[Steps[I]], Seen[I]);
+	}
+	std::printf("  chaleur vue par coup : %.2f-%.2f, %.2f-%.2f, %.2f-%.2f\n", Cold[0], Hot[0], Cold[1], Hot[1], Cold[2], Hot[2]);
+	BS_TRUE("Chaque combo repart froid, remonte, puis blanchit", Cold[0] > 0.05f && Hot[0] < 0.3f && Cold[1] > 0.3f && Hot[1] < 0.5f && Cold[2] > 0.9f);
+	BS_PASS;
+}
+
 BS_TEST(FBSCombatScarsTest, "BestSlayer.Aaa.TracesDeCombat")
 {
 	FAll D;
@@ -605,9 +641,19 @@ BS_TEST(FBSCombatScarsTest, "BestSlayer.Aaa.TracesDeCombat")
 	const double Open = FMath::Abs(L.Start.Y - R.Start.Y), Shut = FMath::Abs((L.Start + L.Along * L.LengthCm).Y - (R.Start + R.Along * R.LengthCm).Y);
 	BS_TRUE("Les deux remparts se rejoignent sans se croiser", Open > 250.0 && Shut < Open * 0.5 && L.Start.Y + L.Along.Y * L.LengthCm < R.Start.Y + R.Along.Y * R.LengthCm);
 	for (int32 I = 0; I < 40; ++I) { Set.Cut(Finisher, Feet, Ahead, 300.f, C.Max, Flat); }
-	BS_EQ("Jamais plus que le plafond", Set.Get().Num(), C.Max);
+	const auto Kept = [&Set]() { int32 N = 0; for (const FBSScar& S : Set.Get()) { N += S.bLeaving ? 0 : 1; } return N; };
+	BS_EQ("Jamais plus que le plafond", Kept(), C.Max);
+	BS_TRUE("Ni plus que les places prévues", Set.Get().Num() <= C.Max + FBSCombatScars::Leaving);
+	for (int32 I = 0; I < 60; ++I) { Set.Step(1.f / 60.f); }
+	Set.Cut(Finisher, Feet, Ahead, 300.f, C.Max, Flat);
+	const FBSScar Out = Set.Get()[0];
+	BS_TRUE("La plus vieille part sans disparaître d'un coup", Out.bLeaving && Out.Now() > Out.Opacity * 0.99f && Out.Reach() > 1.f);
+	for (int32 I = 0; I < 12; ++I) { Set.Step(1.f / 60.f); }
+	BS_TRUE("Elle s'efface en vitesse", Set.Get()[0].Id == Out.Id && Set.Get()[0].Now() < Out.Opacity * 0.6f);
+	for (int32 I = 0; I < 20; ++I) { Set.Step(1.f / 60.f); }
+	BS_TRUE("Puis laisse sa place", Set.Get()[0].Id != Out.Id);
 	Set.Cut(Finisher, Feet, Ahead, 300.f, C.MaxLow, Flat);
-	BS_EQ("Effets bas", Set.Get().Num(), C.MaxLow);
+	BS_EQ("Effets bas", Kept(), C.MaxLow);
 	Set.Reset();
 	const auto Edge = [](const FVector& At, FVector& P, FVector& N) { P = FVector(At.X, At.Y, At.X > 250.0 ? -90.0 : 0.0); N = FVector(0, 0, 1); return true; };
 	BS_EQ("Au bord d'un îlot, elle s'arrête", Set.Cut(Finisher, Feet, Ahead, 300.f, C.Max, Edge), 1);

@@ -1,5 +1,6 @@
 #include "Vfx/BSBladeHeat.h"
 
+#include "Combat/BSHeroCombat.h"
 #include "Hero/Common/BSFlatJson.h"
 #include "Vfx/BSAaaHero.h"
 #include "Vfx/BSVfxTypes.h"
@@ -10,6 +11,8 @@ namespace BSBladeHeatDetail
 	constexpr float Cold = 0.004f;
 	/** Mode photosensible : juste sous le point où la lame blanchit. */
 	constexpr float GentleMost = 0.55f;
+	/** Demi-vie du blanc qui reste quand un nouveau combo part. */
+	constexpr float RestartHalfS = 0.05f;
 
 	float Ramp(float From, float To, float X)
 	{
@@ -66,6 +69,12 @@ float FBSBladeHeatLook::Power(int32 Step) const
 	return bEnabled ? At(BuildUp, Step, 1.f) : 1.f;
 }
 
+void FBSBladeHeat::Hear(const FBSCombatEventData& Event)
+{
+	// Disque de la cible collée et moulinet : le coup simple a déjà parlé, ou ce n'en est pas un
+	if (Event.Type == EBSCombatEvent::SwingActive && Event.IsFirstActive() && !Event.bMoulinet && !Event.bDisc) { Strike(Event.Step, Event.bFinisher); }
+}
+
 void FBSBladeHeat::Strike(int32 Step, bool bRelease)
 {
 	using namespace BSBladeHeatDetail;
@@ -74,7 +83,8 @@ void FBSBladeHeat::Strike(int32 Step, bool bRelease)
 		return;
 	}
 	const float Level = FBSBladeHeatLook::At(Look.Levels, Step, 0.f);
-	Heat = FMath::Max(Heat, bGentle ? FMath::Min(Level, GentleMost) : Level);
+	Goal = bGentle ? FMath::Min(Level, GentleMost) : Level;
+	Heat = FMath::Max(Heat, Goal);
 	Flash = bGentle ? 0.f : bRelease ? Look.ReleaseFlash : Look.StrikeFlash;
 	Hold = bRelease ? Look.ReleaseHoldS : Look.HoldS;
 	Half = bRelease ? Look.ReleaseHalfS : Look.CoolHalfS;
@@ -86,6 +96,7 @@ void FBSBladeHeat::Tick(float Dt, float Rebound, float Calm)
 {
 	// L'éclat meurt même pendant que la chaleur tient ; elle ne tombe qu'une fois le temps passé
 	Flash = BSBladeHeatDetail::Halve(Flash, Dt, Look.FlashHalfS);
+	if (Heat > Goal) { Heat = Goal + BSBladeHeatDetail::Halve(Heat - Goal, Dt, BSBladeHeatDetail::RestartHalfS); }
 	const float Late = FMath::Min(Dt, Dt - Hold);
 	Hold = FMath::Max(Hold - Dt, 0.f);
 	if (Late > 0.f) { Heat = BSBladeHeatDetail::Halve(Heat, Late, Half); }

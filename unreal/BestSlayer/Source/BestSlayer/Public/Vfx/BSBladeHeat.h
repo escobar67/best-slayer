@@ -41,6 +41,8 @@ struct BESTSLAYER_API FBSBladeFill
 	float AtCm = 0.f, WidthCm = 7.f, Force = 0.f;
 };
 
+struct FBSCombatEventData;
+
 /** Chaleur de la lame à cet instant. Logique pure : UBSAaaHeroLook la donne à l'aura, ABSAaaWorld lâche les braises. */
 struct BESTSLAYER_API FBSBladeHeat
 {
@@ -48,6 +50,8 @@ struct BESTSLAYER_API FBSBladeHeat
 	/** Mode photosensible : ni éclat ni blanc soudain au dernier coup, la lame reste turquoise. */
 	bool bGentle = false;
 
+	/** Événement du combat : un coup simple du combo qui commence à frapper chauffe la lame, le reste ne fait rien. */
+	void Hear(const FBSCombatEventData& Event);
 	/** Un coup simple du combo part ; bRelease : le dernier, la lame éclate puis retombe. */
 	void Strike(int32 Step, bool bRelease);
 	/** Rebound et Calm, 0 à 1 : chaleur du rebond, danger annoncé tout près. */
@@ -71,6 +75,8 @@ struct BESTSLAYER_API FBSBladeHeat
 
 private:
 	float Heat = 0.f, Shown = 0.f, Flash = 0.f, Soft = 1.f;
+	/** Chaleur du coup en cours : une lame encore blanche y redescend vite quand un combo repart. */
+	float Goal = 0.f;
 	float Hold = 0.f, Half = 0.2f;
 	float EmberIn = 0.f;
 	int32 EmbersLeft = 0;

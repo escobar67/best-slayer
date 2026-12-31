@@ -318,6 +318,7 @@ void ABSVfxWorld::BeginPlay()
 		BindHero();
 		return;
 	}
+	UBSScarDecals::Ready(*this); // prêtes avant le premier gros coup : aucun à-coup en plein combat
 	SpawnHandle = GetWorld()->AddOnActorSpawnedHandler(FOnActorSpawned::FDelegate::CreateUObject(this, &ABSVfxWorld::WatchSpawn));
 	for (TActorIterator<ABSEnemyProjectile> It(GetWorld()); It; ++It)
 	{

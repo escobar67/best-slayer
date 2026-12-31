@@ -39,6 +39,8 @@ struct BESTSLAYER_API FBSScar
 	float Age = 0.f, HoldS = 0.f, FadeS = 0.f;
 	/** Numéro de pose, jamais réutilisé ; 0 : place libre. */
 	int32 Id = 0;
+	/** Poussée dehors par une plus récente : elle finit de s'effacer en vitesse et ne compte plus. */
+	bool bLeaving = false;
 
 	/** Part déjà ouverte, 0 à 1,05 : la pierre se fend à la vitesse du coup. */
 	float Reach() const { return 1.05f * FMath::Clamp(Age / FMath::Max(OpenS, 0.01f), 0.f, 1.f); }
@@ -61,6 +63,8 @@ public:
 	 * s'arrête au bord d'un îlot ; au-dessus du vide, rien. Cap : plafond de traces, la plus vieille laisse sa place. Rend le nombre posé.
 	 */
 	int32 Cut(const FString& Kind, const FVector& Start, const FVector& Dir, float LengthCm, int32 Cap, const FFloor& Floor);
+	/** Places à prévoir en plus du plafond pour celles qui s'effacent encore. */
+	static constexpr int32 Leaving = 4;
 	void Step(float Dt);
 	void Reset() { Scars.Reset(); }
 	const TArray<FBSScar>& Get() const { return Scars; }

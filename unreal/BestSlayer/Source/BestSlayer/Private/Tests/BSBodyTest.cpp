@@ -212,6 +212,62 @@ BS_TEST(FBSBodySwingTest, "BestSlayer.Body.PiedsSansBond")
 	BS_PASS;
 }
 
+/** Virages, arrêts et zigzags, à toutes les phases de la foulée : ni pied traîné, ni pied qui claque au sol en une image. */
+BS_TEST(FBSBodyTurnTest, "BestSlayer.Body.PiedsEnVirage")
+{
+	const struct { const char* File; const char* Id; const char* Clip; double Scale, Speed, Turn, Every, SlipCm, FallCm[3]; } Cases[] = {
+		{"fantassin", "fantassin", "run", 1.0, 7.0, 3.14159265, 1.2, 14, {16.5, 9.5, 5.5}}, {"fantassin", "fantassin", "run", 1.0, 7.0, 1.5708, 0.5, 8, {16.5, 8.5, 4.0}},
+		{"enm_faucheur_tripo_rig", "faucheur", "move", 1.0, 4.0, 3.14159265, 1.5, 19, {16.5, 9.5, 5.5}}, {"enm_tank_tripo_rig", "tank", "move", 1.0, 2.8, 3.14159265, 1.5, 7, {12.5, 9.0, 6.0}},
+		{"bos_contremaitre_robot", "contremaitre", "move", 3.15, 2.8, 3.14159265, 2.0, 22, {38.0, 23.0, 12.5}}};
+	for (const auto& C : Cases)
+	{
+		for (const double Fps : {30.0, 60.0, 144.0})
+		{
+			double Slip = 0.0, Fall = 0.0, Mean = 0.0;
+			for (int Try = 0; Try < 8; ++Try)
+			{
+				FBodyRig Rig = BodyRig(C.File, C.Id, C.Scale);
+				Rig.Play(C.Clip, true);
+				FVector Vel(0.0, C.Speed * 100.0, 0.0), Last[2];
+				double Slid[2] = {0.0, 0.0}, Goal = 0.0, Worst = 0.0;
+				bool bDown[2] = {false, false};
+				const double First = 1.0 + 0.09 * Try;
+				double Next = First;
+				for (double Time = 0.0; Time < First + C.Every * 3.0; Time += 1.0 / Fps)
+				{
+					if (Time >= Next) { Goal = Goal > 0.1 ? 0.0 : C.Turn; Next += C.Every; }
+					const FVector Want(-std::sin(Goal) * C.Speed * 100.0, std::cos(Goal) * C.Speed * 100.0, 0.0);
+					const FVector Gap = Want - Vel;
+					const double Step = 6000.0 / Fps;
+					Vel = Gap.Size() <= Step ? Want : Vel + Gap * (Step / Gap.Size());
+					Rig.Yaw += (Goal - Rig.Yaw) * (1.0 - std::exp(-14.0 / Fps));
+					Rig.Step(1.0 / Fps, Vel);
+					for (int L = 0; L < 2; ++L)
+					{
+						const FVector Tip = Rig.Tip(L);
+						const bool bNow = Tip.Z < 3.0 * C.Scale;
+						if (Time > 0.7)
+						{
+							Fall = FMath::Max(Fall, Last[L].Z - Tip.Z);
+							Slid[L] = bNow && bDown[L] ? Slid[L] + FVector2D(Tip.X - Last[L].X, Tip.Y - Last[L].Y).Size() : 0.0;
+							Worst = FMath::Max(Worst, Slid[L]);
+						}
+						bDown[L] = bNow;
+						Last[L] = Tip;
+					}
+				}
+				Slip = FMath::Max(Slip, Worst);
+				Mean += Worst / 8.0;
+			}
+			std::printf("  VIRAGE %s %.0f° à %3.0f images/s : glisse %.0f cm au pire, %.0f en moyenne ; chute de %.1f cm en une image\n", C.Id, C.Turn * 57.3, Fps, Slip, Mean, Fall);
+			// Avant ce travail : 101, 38, 100, 86 et 355 cm au pire
+			BS_TRUE("virage : aucun pied traîné", Slip <= C.SlipCm);
+			BS_TRUE("virage : aucun pied qui claque au sol", Fall <= C.FallCm[Fps < 45.0 ? 0 : Fps < 100.0 ? 1 : 2]);
+		}
+	}
+	BS_PASS;
+}
+
 BS_TEST(FBSBodyRebindTest, "BestSlayer.Body.LiaisonRefaite")
 {
 	// Boss qui change de niveau de détail, dépouille dont on cache des os : relié en pleine marche, avec les mêmes os puis moins
