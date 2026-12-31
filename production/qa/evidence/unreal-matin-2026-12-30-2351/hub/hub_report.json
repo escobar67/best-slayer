@@ -1,0 +1,96 @@
+{
+	"vues":
+	{
+		"depart":
+		{
+			"images": 212,
+			"ms_moyenne": 14.117460250854492,
+			"ms_99e_centile": 15.249900817871094,
+			"ms_pire": 15.339098930358887
+		},
+		"forge":
+		{
+			"images": 207,
+			"ms_moyenne": 14.51890754699707,
+			"ms_99e_centile": 15.188000679016113,
+			"ms_pire": 15.37039852142334
+		},
+		"foyer2m":
+		{
+			"images": 213,
+			"ms_moyenne": 14.113457679748535,
+			"ms_99e_centile": 15.220198631286621,
+			"ms_pire": 15.356298446655273
+		},
+		"enclume2m":
+		{
+			"images": 204,
+			"ms_moyenne": 14.690603256225586,
+			"ms_99e_centile": 15.80949878692627,
+			"ms_pire": 16.114398956298828
+		},
+		"mannequin":
+		{
+			"images": 206,
+			"ms_moyenne": 14.600911140441895,
+			"ms_99e_centile": 15.663299560546875,
+			"ms_pire": 15.904400825500488
+		},
+		"mannequin_coup":
+		{
+			"images": 206,
+			"ms_moyenne": 14.611495018005371,
+			"ms_99e_centile": 15.66810131072998,
+			"ms_pire": 15.989400863647461
+		},
+		"armurerie":
+		{
+			"images": 202,
+			"ms_moyenne": 14.811762809753418,
+			"ms_99e_centile": 15.976898193359375,
+			"ms_pire": 16.436300277709961
+		},
+		"armure2m":
+		{
+			"images": 199,
+			"ms_moyenne": 15.107395172119141,
+			"ms_99e_centile": 16.293701171875,
+			"ms_pire": 16.516998291015625
+		},
+		"vasque2m":
+		{
+			"images": 205,
+			"ms_moyenne": 14.65785026550293,
+			"ms_99e_centile": 15.783101081848145,
+			"ms_pire": 16.298196792602539
+		},
+		"stele":
+		{
+			"images": 210,
+			"ms_moyenne": 14.264749526977539,
+			"ms_99e_centile": 15.352700233459473,
+			"ms_pire": 15.561301231384277
+		},
+		"lutrin2m":
+		{
+			"images": 220,
+			"ms_moyenne": 13.630341529846191,
+			"ms_99e_centile": 14.687299728393555,
+			"ms_pire": 14.848400115966797
+		},
+		"depart_sans_ombres":
+		{
+			"images": 216,
+			"ms_moyenne": 13.945881843566895,
+			"ms_99e_centile": 15.160400390625,
+			"ms_pire": 15.280801773071289
+		}
+	},
+	"shaders_en_retard": false,
+	"largeur": 1920,
+	"hauteur": 1080,
+	"sg.GlobalIlluminationQuality": 3,
+	"sg.ShadowQuality": 3,
+	"sg.ReflectionQuality": 3,
+	"r.ScreenPercentage": 100
+}
