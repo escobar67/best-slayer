@@ -135,6 +135,20 @@ BS_TEST(FBSMachineTargetTest, "BestSlayer.Livrable.Machine.Target")
 	BS_PASS;
 }
 
+BS_TEST(FBSFrameRateTest, "BestSlayer.Livrable.Machine.Compteur")
+{
+	FBSFrameRate Rate;
+	for (int32 I = 0; I < 10; ++I) { Rate.Add(1.f / 60.f); }
+	BS_EQ("rien avant une demi-seconde", Rate.GetFps(), 0);
+	for (int32 I = 0; I < 60; ++I) { Rate.Add(1.f / 60.f); }
+	BS_EQ("60 images par seconde", Rate.GetFps(), 60);
+	Rate.Add(4.f);
+	BS_EQ("un chargement ne fait pas tomber le chiffre", Rate.GetFps(), 60);
+	for (int32 I = 0; I < 20; ++I) { Rate.Add(1.f / 30.f); }
+	BS_EQ("puis suit la vraie cadence", Rate.GetFps(), 30);
+	BS_PASS;
+}
+
 BS_TEST(FBSFrameGuardTest, "BestSlayer.Livrable.Machine.Guard")
 {
 	using namespace BSMachineTestKit;

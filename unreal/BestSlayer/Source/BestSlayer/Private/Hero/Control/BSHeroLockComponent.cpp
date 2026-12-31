@@ -82,7 +82,9 @@ void UBSHeroLockComponent::Release()
 bool UBSHeroLockComponent::TakeLook(float YawDeg, float PitchDeg)
 {
 	if (!Lock.IsTurning()) { return false; }
-	Mouse += FVector2D(static_cast<double>(YawDeg), static_cast<double>(PitchDeg));
+	// Cible tenue, le geste ne tourne plus la caméra : il désigne un côté, même quand l'axe horizontal est inversé
+	const float Side = UBSSettingsSubsystem::Current().bInvertX ? -YawDeg : YawDeg;
+	Mouse += FVector2D(static_cast<double>(Side), static_cast<double>(PitchDeg));
 	return Lock.IsOn();
 }
 
@@ -127,7 +129,7 @@ void UBSHeroLockComponent::Gather(const FVector& Eye, bool bAll)
 	}
 }
 
-void UBSHeroLockComponent::Drive(APlayerController& Player, const FVector2D& Stick, float UpSign, bool bCanAct, float Dt)
+void UBSHeroLockComponent::Drive(APlayerController& Player, const FVector2D& Stick, const FBSLookScale& Scale, bool bCanAct, float Dt)
 {
 	const ACharacter* Hero = Cast<ACharacter>(GetOwner());
 	const USpringArmComponent* Boom = Arm.Get();
@@ -153,9 +155,9 @@ void UBSHeroLockComponent::Drive(APlayerController& Player, const FVector2D& Sti
 	{
 		Hands.bPressed = UBSInputBinder::WasJustPressed(Player, TEXT("lock_target"));
 		Hands.Step = (UBSInputBinder::WasJustPressed(Player, TEXT("target_next")) ? 1 : 0) - (UBSInputBinder::WasJustPressed(Player, TEXT("target_prev")) ? 1 : 0);
-		const float DegS = FMath::RadiansToDegrees(FBSPresentationData::Get().GamepadRadS) * static_cast<float>(Mine.PadSensitivity);
+		const float DegS = FMath::RadiansToDegrees(FBSPresentationData::Get().GamepadRadS);
 		Hands.Stick = Stick;
-		Hands.Mouse = Mouse + FVector2D(0.0, Stick.Y * static_cast<double>(UpSign * DegS * Dt));
+		Hands.Mouse = Mouse + FVector2D(0.0, Stick.Y * static_cast<double>(Scale.PadY * DegS * Dt));
 	}
 	Mouse = FVector2D::ZeroVector;
 	if (!Lock.IsTurning() && !Lock.IsWaiting() && !Hands.bPressed) { return; }

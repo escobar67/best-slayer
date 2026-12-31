@@ -2,6 +2,7 @@
 
 #include "Components/ActorComponent.h"
 #include "CoreMinimal.h"
+#include "Core/BSSettingsModel.h"
 #include "Hero/Control/BSHeroKitPort.h"
 #include "Hero/Control/BSHeroLock.h"
 #include "BSHeroLockComponent.generated.h"
@@ -16,7 +17,7 @@ class USpringArmComponent;
  *
  * Dans le contrôleur, avant de résoudre la visée :
  *   if (!Lock->TakeLook(YawDeg, PitchDeg)) { AddLook(YawDeg, PitchDeg); }   // souris
- *   Lock->Drive(*this, StickLook, LookUpSign, bCanAct, DeltaTime);
+ *   Lock->Drive(*this, StickLook, LookScale, bCanAct, DeltaTime);
  */
 UCLASS(ClassGroup = (BestSlayer), meta = (BlueprintSpawnableComponent))
 class BESTSLAYER_API UBSHeroLockComponent : public UActorComponent
@@ -30,8 +31,8 @@ public:
 	const AActor* GetTarget() const { return Lock.IsOn() ? Held.Get() : nullptr; }
 	/** Geste de souris (degrés de l'image) ; vrai s'il est pris par le verrouillage. */
 	bool TakeLook(float YawDeg, float PitchDeg);
-	/** À chaque image, après les entrées et avant SolveAim. bCanAct : ni menu, ni cartes, ni pause ; UpSign : axe vertical choisi. */
-	void Drive(APlayerController& Player, const FVector2D& Stick, float UpSign, bool bCanAct, float Dt);
+	/** À chaque image, après les entrées et avant SolveAim. bCanAct : ni menu, ni cartes, ni pause ; Scale : sensibilité et sens choisis. */
+	void Drive(APlayerController& Player, const FVector2D& Stick, const FBSLookScale& Scale, bool bCanAct, float Dt);
 	void Release();
 
 	/** Point visé par les coups quand la cible est près du centre de l'image ; faux contre un joueur ou sans l'aide à la visée. */

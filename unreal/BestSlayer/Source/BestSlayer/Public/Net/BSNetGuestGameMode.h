@@ -105,7 +105,5 @@ private:
 	bool bArrivalDue = true;
 	FVector2D GuestWalk = FVector2D(0.0, 0.0);
 	FVector2D GuestTurn = FVector2D(0.0, 0.0);
-	float MouseSpeed = 1.f;
-	float StickSpeed = 1.f;
-	float UpSign = 1.f;
+	FBSLookScale LookScale;
 };

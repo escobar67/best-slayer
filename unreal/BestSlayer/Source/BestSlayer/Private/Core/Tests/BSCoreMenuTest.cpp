@@ -54,6 +54,44 @@ BS_TEST(FBSCoreMenuSettingsTest, "BestSlayer.Core.Menus.Reglages")
 	BS_PASS;
 }
 
+BS_TEST(FBSCoreMenuAaaRowsTest, "BestSlayer.Core.Menus.ReglagesAAA")
+{
+	FBSMemoryDisk Disk;
+	{
+		FBSSettingsStore Store(Disk);
+		Store.Load();
+		FBSMenuSettings M = BSCoreMenuBridge::ToMenu(Store.Get());
+		BS_TRUE("mêmes valeurs de départ des deux côtés", BSCoreMenuBridge::ToMenu(FBSGameSettings()).StickDeadZone == FBSMenuSettings().StickDeadZone
+			&& M.VerticalLook == FBSMenuSettings().VerticalLook && M.Sharpness == FBSMenuSettings().Sharpness && M.Textures == FBSMenuSettings().Textures);
+		M.Textures = 0; M.ViewDistance = 1; M.Reflections = 2; M.GlobalLight = 0;
+		M.Sharpness = 0.6f; M.bMotionBlur = true; M.bShowFps = true; M.bBackgroundSound = true;
+		M.VerticalLook = 0.7f; M.bInvertX = true; M.StickDeadZone = 0.3f;
+		Store.Change(BSCoreMenuBridge::FromMenu(M, Store.Get()));
+	}
+	FBSSettingsStore Again(Disk);
+	Again.Load();
+	const FBSGameSettings& S = Again.Get();
+	BS_TRUE("paliers relus du disque", S.Textures == 0 && S.ViewDistance == 1 && S.Reflections == 2 && S.GlobalLight == 0);
+	BS_TRUE("interrupteurs relus", S.bMotionBlur && S.bShowFps && S.bBackgroundSound && S.bInvertX);
+	BS_NEAR("netteté", S.Sharpness, 0.6, 1e-6);
+	BS_NEAR("zone morte", S.StickDeadZone, 0.3, 1e-6);
+
+	FBSGameSettings L;
+	L.MouseSensitivity = 2.0;
+	L.PadSensitivity = 0.5;
+	L.VerticalLook = 0.5;
+	FBSLookScale Look = BSSettingsModel::LookOf(L);
+	BS_NEAR("souris à plat", Look.MouseX, 2.f, 1e-5);
+	BS_NEAR("souris en hauteur : moitié", FMath::Abs(Look.MouseY), 1.f, 1e-5);
+	BS_NEAR("stick en hauteur : moitié", FMath::Abs(Look.PadY), 0.25f, 1e-5);
+	const FBSLookScale Straight = Look;
+	L.bInvertX = true;
+	L.bInvertY = true;
+	Look = BSSettingsModel::LookOf(L);
+	BS_TRUE("axes inversés, à la souris comme au stick", Look.MouseX == -Straight.MouseX && Look.PadX == -Straight.PadX && Look.MouseY == -Straight.MouseY && Look.PadY == -Straight.PadY);
+	BS_PASS;
+}
+
 BS_TEST(FBSCoreMenuMasteryTest, "BestSlayer.Core.Menus.MaitriseDeFin")
 {
 	BS_FALSE("rien de compté, rien à montrer", BSCoreMenuBridge::ToMenu(FBSMetaReport()).bKnown);

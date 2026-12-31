@@ -282,6 +282,10 @@ Base : `src/core` de Godot. Le fichier `profile.json` garde le même format et l
 - **S-31. Suspendre avec un événement ou un portail ouvert demande confirmation** et nomme ce qui aura disparu (S-22). Godot ne disait rien.
 - **S-32. La forge entre dans la partie suspendue par `UBSProfileSubsystem::OnRunSuspending` et `OnRunResuming`** : le directeur ne dépend pas du dossier Hub/. À brancher par la PR 492.
 - **S-33. Souris deux fois plus rapide que Godot à 100 %** : 0,005 rad par point au lieu de 0,0025 (`presentation.json > camera.mouse_rad_per_px`). Juan David l'a jugée beaucoup trop lente sur PC le 2026-12-30. Valeur choisie sur ce ressenti, pas mesurée, à juger en jeu. Options > Sensibilité souris va de 10 à 300 % (0,0005 à 0,015) ; un réglage déjà enregistré garde son pourcentage, donc double aussi. Godot ne change pas.
+- **S-34. Les réglages d'image agissent aussi dans le Play de l'éditeur**, où Juan David joue. Avant, luminosité, qualité, finesse et limite d'images n'y changeaient rien. L'éditeur retrouve son image à l'arrêt du Play. La fenêtre reste la sienne : ces lignes y sont grisées et le disent. La mesure du PC n'y part que sur demande.
+- **S-35. Dans le Play, Échap ouvre le menu et Maj+Échap arrête le Play** (`Config/DefaultEditorKeyBindings.ini`). Unreal coupait la partie sur Échap. Un raccourci déjà choisi dans l'éditeur passe devant.
+- **S-36. Six onglets d'options : Jeu, Écran, Graphismes, Audio, Confort, Commandes.** Souris et luminosité sont sur les deux premiers. La luminosité se règle sur les silhouettes de quatre ennemis, tirées de leurs modèles : la deuxième se devine, la première reste invisible. Elle n'agit que sur la 3D. En partie, la plaque se range à gauche et le voile s'allège sur Écran et Graphismes pour juger le jeu à côté. « Valeurs par défaut » ne touche que l'onglet ouvert, jamais la langue.
+- **S-37. Flou de mouvement et netteté : coupés au départ**, au choix du joueur. « Moins d'animation » coupe toujours le flou. Le son se tait en arrière-plan sauf choix contraire.
 
 ### Décor de la Fonderie (visuel, aucune règle de jeu changée)
 

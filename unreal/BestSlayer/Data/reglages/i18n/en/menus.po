@@ -733,9 +733,6 @@ msgstr "Ambience"
 msgid "Très haute"
 msgstr "Very high"
 
-msgid "Selon la qualité"
-msgstr "Match quality"
-
 msgid "Ce PC"
 msgstr "This PC"
 
@@ -760,17 +757,17 @@ msgstr "Auto"
 msgid "Luminosité"
 msgstr "Brightness"
 
-msgid "Finesse adaptative"
+msgid "Résolution dynamique"
 msgstr "Dynamic resolution"
 
 msgid "Tout l'écran"
 msgstr "Native"
 
-msgid "3D calculée en"
-msgstr "Render resolution"
+msgid "Résolution 3D max"
+msgstr "Max 3D resolution"
 
-msgid "Finesse de la 3D"
-msgstr "Render scale"
+msgid "Résolution 3D"
+msgstr "3D resolution"
 
 msgid "Lumière et détail"
 msgstr "Lighting and detail"
@@ -796,7 +793,7 @@ msgstr "Never"
 msgid "Verrouillage de cible"
 msgstr "Lock-on"
 
-msgid "Cible suivante automatique"
+msgid "Cible suivante auto"
 msgstr "Auto-switch target"
 
 msgid "Lire"
@@ -870,12 +867,6 @@ msgstr "Reset key bindings?"
 
 msgid "Clavier, souris et manette reprennent toutes leurs touches d'origine."
 msgstr "All keyboard, mouse and controller bindings will be reset."
-
-msgid "Rétablir les réglages ?"
-msgstr "Reset settings?"
-
-msgid "Son, vidéo, jeu et confort reviennent à leurs valeurs par défaut."
-msgstr "Sound, video, game and comfort settings will be reset to defaults."
 
 msgid "Vider ce bouton ?"
 msgstr "Clear this button?"
@@ -1425,3 +1416,129 @@ msgstr "Fantassin's guide"
 
 msgid "hub.guide_de_combat"
 msgstr "Combat guide"
+
+msgid "Graphismes"
+msgstr "Graphics"
+
+msgid "Affichage"
+msgstr "Display"
+
+msgid "Celui de l'éditeur"
+msgstr "Set by the editor"
+
+msgid "Afficher les images/s"
+msgstr "Show FPS"
+
+msgid "Finesse de l'image"
+msgstr "Image quality"
+
+msgid "Netteté"
+msgstr "Sharpness"
+
+msgid "Détail"
+msgstr "Detail"
+
+msgid "Textures"
+msgstr "Textures"
+
+msgid "Décor lointain"
+msgstr "View distance"
+
+msgid "Lumière"
+msgstr "Lighting"
+
+msgid "Éclairage"
+msgstr "Global illumination"
+
+msgid "Reflets"
+msgstr "Reflections"
+
+msgid "Mouvement"
+msgstr "Motion"
+
+msgid "Flou de mouvement"
+msgstr "Motion blur"
+
+msgid "Souris et caméra"
+msgstr "Mouse and camera"
+
+msgid "Vitesse verticale"
+msgstr "Vertical speed"
+
+msgid "Inverser l'axe horizontal"
+msgstr "Invert horizontal axis"
+
+msgid "Zone morte des sticks"
+msgstr "Stick dead zone"
+
+msgid "Impacts"
+msgstr "Impacts"
+
+msgid "Combat"
+msgstr "Combat"
+
+msgid "Son en arrière-plan"
+msgstr "Sound in background"
+
+msgid "%d images/s"
+msgstr "%d FPS"
+
+msgid "La deuxième forme se devine à peine. La première reste invisible."
+msgstr "The second shape is barely visible. The first stays hidden."
+
+msgid "Finesse des matières. Joue surtout sur la mémoire de la carte graphique."
+msgstr "Surface detail. Mostly affects graphics card memory."
+
+msgid "Jusqu'où le décor garde tous ses détails. Soulage aussi le processeur."
+msgstr "How far scenery keeps full detail. Lowering it also helps the CPU."
+
+msgid "Reflets sur le métal, l'eau et les sols polis."
+msgstr "Reflections on metal, water and polished floors."
+
+msgid "Lumière qui rebondit d'un mur à l'autre. Pèse lourd sur la carte graphique."
+msgstr "Light bouncing from wall to wall. Heavy on the graphics card."
+
+msgid "Accentue les contours. Utile quand la 3D est calculée plus petite que l'écran."
+msgstr "Sharpens edges. Useful when 3D is rendered below screen resolution."
+
+msgid "Traînée quand la caméra tourne. Coupé, les ennemis restent nets."
+msgstr "Trails when the camera turns. Off keeps enemies crisp."
+
+msgid "Petit compteur en haut de l'écran, en partie comme dans les menus."
+msgstr "Small counter at the top of the screen, in game and in menus."
+
+msgid "Le jeu s'entend encore quand tu passes sur une autre fenêtre."
+msgstr "Keep hearing the game when another window is in front."
+
+msgid "Vitesse de haut en bas, par rapport à celle de gauche à droite. Souris et stick."
+msgstr "Up and down speed relative to left and right. Mouse and stick."
+
+msgid "Pousser à droite fait regarder à gauche."
+msgstr "Pushing right looks left."
+
+msgid "Monte-la si la caméra ou le héros bouge tout seul, baisse-la pour des sticks plus vifs."
+msgstr "Raise it if the camera or hero drifts, lower it for snappier sticks."
+
+msgid "Aide à la visée"
+msgstr "Aim assist"
+
+msgid "Cartes en réserve"
+msgstr "Hold cards"
+
+msgid "Image"
+msgstr "Picture"
+
+msgid "Vibrations"
+msgstr "Vibration"
+
+msgid "Ombres de contact"
+msgstr "Contact shadows"
+
+msgid "Rétablir cette page ?"
+msgstr "Reset this page?"
+
+msgid "Elle reprend ses valeurs par défaut. Les autres onglets ne changent pas."
+msgstr "It returns to its default values. Other tabs stay as they are."
+
+msgid "Auto (%s)"
+msgstr "Auto (%s)"
