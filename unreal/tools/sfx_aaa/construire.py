@@ -26,6 +26,9 @@ RECETTES = pro.RECETTES
 D = pro.D
 UE = os.path.join(D.ROOT, "unreal", "BestSlayer")
 DIRS = (os.path.join(D.ROOT, "assets", "audio", "sfx"), os.path.join(UE, "Audio", "sfx"))
+# Ce qui part quand on frappe, plusieurs fois par seconde : aucune note tenue (le « ding » que Juan David ne supporte pas, 31/12).
+SANS_DING = re.compile(r"^imp_|_impact$|^hit$|^crit$|_finisher$|_plunge$|^rebond_|^trempe$|^gem$|^card_pick$|^percee_|^forge_prete$|^pret_|blade_catch$|^esquive_lue$|^shield_block$|"
+                       r"^bulwark_pulse$|^breche_(garde|parade)$|^reflect$|^foyer_palier$|^bos_\w+_hit$|^boss_impact_|^enemy_\w+_death$|^enemy_die$|^item_gain$|^arpenteur_point$")
 TABLE = os.path.join(UE, "Data", "audio_refonte.json")
 
 
@@ -86,7 +89,10 @@ def fabrique(nom):
             x = pro.monte(nom, i, r["couches"], T, niveau + r["niveau"], r["long"], r["stereo"], *devant(nom), part_grave(nom))
         else:
             x = pro.entier(nom, i, r["couches"], T, r["long"], r["stereo"], r["part"] or 0.35, r["choc"] or isinstance(r["coup"], (int, float)), chute=r["chute"], eclats=r["eclats"])
-        xs.append(pro.comble(x, creux=99 if nom.endswith(("_press", "_ram", "_saws", "_furnace", "_rebuild", "_magnet", "_meltdown")) else 10) if "_windup_" in nom else x)
+        if SANS_DING.search(nom):
+            x = pro.mate(x if x.ndim > 1 else x[:, None], T)
+            x = x if r["stereo"] else x[:, 0]
+        xs.append(pro.comble(x) if "_windup_" in nom else x)
     for i, x in enumerate(xs if r["coup"] is None else pro.egales(xs)):
         out = os.path.join(UE, "Audio", "sfx", "ue_pro_{}_{}.ogg".format(nom, i + 1))
         with sf.SoundFile(out, "w", D.SR, 2 if r["stereo"] else 1, format="OGG", subtype="VORBIS", compression_level=0.35) as h:

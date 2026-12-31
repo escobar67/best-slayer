@@ -11,6 +11,9 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-31, 21 h 50 (Claude, fil « Refaire les bruitages en qualité AAA », PR 594) : **5e version des bruitages, « ding » retiré.** Juan David ne supporte pas un ding quand il frappe : note pure de la frappe au rebond (`rebond_1` à `_3`) et du coup critique, remplacée par un souffle de feu et un choc sourd.
+  Aussi mats : fer des ennemis et des boss, gemmes, ultime prêt. Contrôle `tinte` dans `controle.py --prises`. Annonces, attaques et voix de boss refaites. Relecteur neuf : 7,5 sur les coups, 7 sur attaques et annonces, 6,5 sur les voix ; pas AAA (8).
+  260 événements, 969 fichiers, pack à réinstaller. **Jamais entendu en jeu.** Reste : annonces des ennemis ordinaires (le Faucheur tinte encore un peu en s'armant), pas, voix, `embarquer.py`.
 - 2026-12-31, nuit (Claude, même fil, PR 594) : **coups et annonces de boss repris après « c'est mieux mais pas encore AAA »** : largeur stéréo (dans les sons et dans `BSAudioSubsystem`), claque détachée du corps, infra-grave, queue, note du métal selon la cible.
   Relecteurs neufs : 6,5 à 7 sur les coups, 5 sur les annonces, donc **pas encore AAA selon eux** ; seule l'oreille de Juan David tranche. Pack remplacé (22,7 Mo), jamais entendu en jeu.
 - 2026-12-31, soir (Claude, même fil, PR 594) : **coups portés refaits sur les 10 monstres et les 4 boss, 28 annonces d'attaque des boss refaites** (« pas que contre les boss, mais aussi quand on tape les monstres »).

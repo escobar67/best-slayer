@@ -186,30 +186,22 @@ son("petard_explosion", 5, L("5671 1167 1161 0432#1 1957"), L("1157 4823", 3, hp
 son("explosion", 5, L("1168 0492 1161 1997 1167"), L("5671 5670 5672", -4), L("1157 4823", 3, hp=1800, d=0.18), L("5178 1184 1157", -6, hp=1800, d=0.7), long=1.7)
 
 # Ce que l'on frappe s'entend. claque : la matière, nue, sans coup de poing dessous (le héros l'apporte déjà). masse : le volume qui résonne après.
-# Ce qui dit « fer » : la note du métal frappé, sous la claque, amortie. Des prises où l'on n'entend que du fer, sans verre ni détonation.
-TINTE = "Impact_Distorted_Poles#1 4341 METLImpt_LOW-Clang#2 Impact_Distorted_Poles#6 6013"
-FER = {"faucheur": 0, "arpenteur": 3, "bourdon": -4, "glaneur": 2, "tank": -7, "petard": -2, "contremaitre": -2, "grand_recycleur": -1}      # demi-tons : la taille de ce que l'on frappe
-
-MOUILLE = "IMPACT-Bubbles#5 2099 IMPACT-Slap_Vegetable 5183"      # la claque humide, sans éclat de verre
-
-
-def tinte(cible, g):
-    return [L(TINTE, g, st=FER[cible], t=0.012, hp=260, d=0.6, jeu=2.5)] if cible in FER else []
+GICLE = "WATRBubl_Vase_Submersion_Bubbles#3 WATRSplsh_Bucket_Emptying_Splash_UW#1 WATRBubl_Vase_Submersion_Bubbles#4 TRANSITION-Lightning_Strike_03#4"      # ce qui gicle
 
 
 for _e, _c, _m in (
-        ("faucheur", "6013 1948 0632 Impact_Distorted_Poles#1 4341 591#1", "1948 2772 1163"),                                  # une lame dans du fer
-        ("tireur", "4030 1149 IMPACT-Bubbles#5 2099 1858 590#3", "IMPACT-Bubbling_Filter_Modulation_01 0197 5183 IMPACT-Bubbling_Filter_Modulation_03"),   # une outre
-        ("tank", "Impact_Container_Door#1 3314 Impact_Car_Hood 6185 4016 0815", "Impact_Container_Door#2 Impact_Container_Door#3 Metal_Hit_Large_Damper"),   # une cuve
-        ("petard", "0815#4 3314 1953 0814 6021 0815#1", "4620 6021 Impact_Hammer_Rattle"),                  # un baril
-        ("fissureur", "2402 1381#3 5837 2403#1 1381#4 5836", "2393 6484 2392 2395"),                       # un rocher
+        ("faucheur", "4341#1 4097#4 4031#1 4097#3 Impact_Distorted_Poles#1 591#1", "4031#1 4341#1 6021 2772"),                                  # une lame dans du fer
+        ("tireur", "WATRBubl_Vase_Submersion_Bubbles#3 IMPACT-Bubbling_Filter_Modulation_02#1 2099 WATRSplsh_Bucket_Emptying_Splash_UW#1 WATRBubl_Vase_Submersion_Bubbles#4 IMPACT-Bubbles#5", "IMPACT-Bubbling_Filter_Modulation_02#1 IMPACT-Bubbling_Filter_Modulation_01#5 TRANSITION-Lightning_Strike_03#4 WATRBubl_Vase_Submersion_Bubbles#2 IMPACT-Bubbles#5"),   # une outre
+        ("tank", "1950 Impact_Massive_Anvil Door_Container_Slide_Kick_Rattle#3 3314 Impact_Container_Door#1 4097#3", "3313 3314 0815#4 1163#1 Metal_Hit_Large_Damper"),   # une cuve
+        ("petard", "4097#3 0815#4 3313 1950 4097#4 Impact_Container_Door#1", "Metal_Hit_Large_Damper 1950 4268 1163#1"),                  # un baril
+        ("fissureur", "6485#2 3130#2 2392#1 6485#4 3224#1 5837#4", "5836 2392#1 5837#1 1381#3 2402"),                       # un rocher
         ("soigneur", "3689 6803 4823 IMPACT-Glass", "Metal_Pan_Flam 1818 6021 4620#3"),                     # du laiton, des fioles
-        ("volant", "4487 2940 206 6467 1945 0588#4", "4030 4028 2375"),                                    # os et peau
-        ("arpenteur", "Impact_Small_Iron_Hammer Impact_Distorted_Poles 0439", "Impact_Bicycle Impact_Distorted_Poles"),   # une patte de fer
-        ("bourdon", "0632 Metal_Massive_Gas_Bottle 6013 METLImpt_LOW-Clang#2 4341", "Metal_Massive_Gas_Bottle 3331 6021"),   # une cloche
-        ("glaneur", "4268 2771 6014 1191 2182 6015", "Impact_Hammer_Rattle Impact_Slidedoor 6014")):       # de la ferraille
+        ("volant", "0206#1 6467#1 0588#2 4487#1 0588#1 6467#2", "TRANSITION-Vegetable_Crumble#6 1945 0588#4 2940#2 1953"),                                    # os et peau
+        ("arpenteur", "4097#3 4341#1 4097#4 Impact_Container_Door#1 1950 3314", "6021 4341#1 Metal_Hit_Large_Damper 6013#1"),   # une patte de fer
+        ("bourdon", "1950 3313 0632 4097#3 Metal_Massive_Gas_Bottle 3314", "Impact_Massive_Anvil Metal_Hit_Large_Damper 1950 6021"),   # une cloche
+        ("glaneur", "4097#4 1950 4097#3 6015 3313 Impact_Container_Door#1", "3313 4268 6021 Impact_Hammer_Rattle")):       # de la ferraille
     # Le héros claque et s'efface ; la matière prend la suite et dit ce que l'on a touché.
-    son("imp_{}_claque".format(_e), 6, L(_c), *tinte(_e, 1), long=0.6, T=0.012, coup=-19.0, chute=(24, 38), stereo=True, eclats=(_c, -7))
+    son("imp_{}_claque".format(_e), 6, L(_c), *([L(GICLE, 3, hp=350, t=0.008, d=0.35)] if _e == "tireur" else []), long=0.6, T=0.012, coup=-19.0, chute=(24, 38), stereo=True, eclats=(_c, -7))
     son("imp_{}_masse".format(_e), 6, L(_m), long=0.55, T=0.016, coup=-24.5, part=0.4, stereo=True, chute=(28, 60))
 
 # === BOSS =============================================================================================================
@@ -223,31 +215,32 @@ son("boss_projectile_impact", 5, L("1161 1957 1167 5667 0432#1"), L("5692 PUNCH-
 
 BOSS = {
     "contremaitre": dict(
-        frappe="1948 6013 Impact_Container_Door#1 0632 METLImpt_LOW-Clang#2 4341",
-        masse="Impact_Container_Door#2 Metal_Hit_Large_Damper Impact_Container_Door#3 6107",
-        choc="Impact_Massive_Anvil Impact_Container_Hollow 1950 CHAINImpt_HIT-Metal_Crash 1163", corps="HIT-Slam_10 1951 HIT_AGGRESSIVE-Slap_My_Crunch_Up", debris="6107 2186 6320",
-        touche="Impact_Small_Iron_Hammer 0632 0815 CHAINImpt_HIT-Metal_Crash 5849 591", pas="0496 6480 6227", voix="AGGRESSIVE-Titans_Grip 0494 5159",
+        frappe="4097#3 1950 3313 5160#1",
+        masse="3314 4097#3 6013#1 Metal_Hit_Large_Damper",
+        choc="4341#1 Impact_Small_Iron_Hammer#7 CHAINImpt_HIT-Metal_Crash Impact_Massive_Anvil 6013#1", corps="Impact_Container_Door_P0#1 1163#1 Metal_Hit_Large_Damper", debris="6107 4268 1163#1",
+        touche="3313 4097#3 0815 CHAINImpt_HIT-Metal_Crash 1950 591", pas="0496 6480 6227", voix="AGGRESSIVE-Titans_Grip 0494 5159",
         vapeur="0599 6090 4447"),
     "grand_recycleur": dict(
-        frappe="2772 Impact_Container_Door#1 4268 2771 4016 6015",
-        masse="Impact_Car_Hood Impact_Container_Door#3 Impact_Slidedoor Impact_Hammer_Rattle",
-        choc="Metal_Crash_Large_Boxes Impact_Container_Door 6321 HIT-Metal_Crash_17 Impact_Slidedoor", corps="1949 3313 HIT-Slam_10", debris="4571 4572 6014",
+        frappe="3313 5160#1 4097#3 2771 1950",
+        masse="3314 4097#2 6107 Metal_Hit_Large_Damper",
+        choc="6321 2403#1 4097#3 Metal_Crash_Large_Boxes 1163#1", corps="1949 3313 HIT-Slam_10", debris="4268 2771 6015",
         touche="Impact_Car_Hood Impact_Hammer_Rattle 4268 2771 Impact_Distorted_Poles 4016", pas="1165 5819 1186 6227", voix="SCREECH-AGGRESSIVE_Piercing 2259 1239",
         vapeur="1373#3 4447 6090"),
     "mere_crachat": dict(
-        frappe="5154 4030 5156 2353 206 1149",
+        frappe="1976#1 TRANSITION-Lightning_Strike_03#4 0649#1 WATRBubl_Vase_Submersion_Bubbles#4 1955#1",
         masse="IMPACT-Bubbling_Filter_Modulation_03 0197 5183 IMPACT-Bubbling_Filter_Modulation_01#3",
-        choc="0197 5183 4030 0403 1229", corps="5692 1945 HIT-Aggressive_Gut_Punch", debris="1946 1149 4902",
+        choc="1955#1 0197 0500#1 5183 0403", corps="5692 1945 HIT-Aggressive_Gut_Punch", debris="1946 1149 4902",
         touche="4030 5183 2099 IMPACT-Slap_Vegetable 1149 4487", pas="1945 1976 5183", voix="5696 0481 4912", vapeur="LIQBubl_Lava 0402 4612"),
     "astrarique": dict(
         frappe="3689 6803 0632 4823 IMPACT-Glass",
         masse="Metal_Massive_Gas_Bottle 6021 4341 3331",
-        choc="0643 HIT-SciFi_08 Metal_Massive_Gas_Bottle 4971 5441", corps="1950 BASS_DIVE-Precipice 3739", debris="6803 3689 4823",
-        touche="Metal_Massive_Gas_Bottle 3331 4823 2184 2029 3458", pas="", voix="2119", vapeur="4788 0130"),
+        choc="3504#1 0643 1895#4 0632#1 2401#1", corps="1950 BASS_DIVE-Precipice 3739", debris="6803 3689 4823",
+        touche="4823 3689 6803 3458 2403#1", pas="", voix="2119", vapeur="4788 0130"),
 }
 for _b, _p in BOSS.items():
-    son("boss_impact_" + _b, 5, L(_p["choc"], d=1.1), L(_p["corps"], -1), L(GRAVE, 0, lp=90, d=0.37), L(SALLE, -10, t=0.04, d=1.8, hp=150), long=2.2, coup="ancien", part=0.6, stereo=True, eclats=(_p["debris"], -7))
-    son("imp_" + _b, 8, L(_p["frappe"]), L(_p["masse"], -2, jeu=2.0), *tinte(_b, 6), *([L(MOUILLE, 5, hp=350, t=0.01, d=0.35)] if _b == "mere_crachat" else []), L("5692 2053 4089#1 4090", -4), L(GRAVE, -4, lp=100, d=0.22, jeu=2.0), L(SALLE, -13, t=0.03, d=1.1, hp=150), long=1.2, T=0.012, coup=-16.5, part=0.5, chute=(30, 40), stereo=True, eclats=(_p["debris"], -7))
+    _fer = _b in ("contremaitre", "grand_recycleur")          # une salle qui gronde derrière du fer s'entend comme une détonation
+    son("boss_impact_" + _b, 5, L(_p["choc"], d=1.1), L(_p["corps"], -6), L(GRAVE, -3, lp=90, d=0.37), L(SALLE, -10, t=0.04, d=1.8, hp=150), long=2.2, coup="ancien", part=0.6, stereo=True, eclats=(_p["debris"], -7))
+    son("imp_" + _b, 8, L(_p["frappe"]), L(_p["masse"], -2, jeu=2.0), *([L(GICLE, 6, hp=300, t=0.01, d=0.35)] if _b == "mere_crachat" else []), L("5692 2053 4089#1 4090", -14 if _fer else -4), L(GRAVE, -10 if _fer else -4, lp=100, d=0.22, jeu=2.0), *([L("4096#1 6226#1 5160#1 1239 5159", -7, t=0.05, d=0.6, hp=180)] if _fer else []), L(SALLE, -22 if _fer else -13, t=0.03, d=1.1, hp=150), long=1.2, T=0.012, coup=-16.5, part=0.5, chute=(30, 40), stereo=True, eclats=(_p["debris"], -7))
     son("bos_{}_hit".format(_b), 6, L(_p["touche"], d=0.45), long=0.7, T=0.012, coup=-21.5, chute=(24, 40), stereo=True)
     if _p["pas"]:
         son("bos_{}_step".format(_b), 5, L(_p["pas"], d=0.9), L("3738 5692 1951", -3), long=0.6 if _b == "mere_crachat" else 1.3)
@@ -256,38 +249,38 @@ for _b, _p in BOSS.items():
 # chez un même boss (check_sounds.py > BOSS_APART_MIN). monte : enfle jusqu'au coup ; lache : part fort et file ; deux : départ, puis second temps.
 ANNONCES = {
     "contremaitre": dict(
-        pilon=(0.55, "monte", "5575", "2181", None),
-        ram=(1.0, "deux", "6227#4", "0431", "5159"),
-        chain=(0.8, "monte", "6107#2", "3367", None, "2187#2 2186#3"),
-        hook=(0.7, "lache", "5578", "5132", None),
-        leap=(0.9, "lache", "6480", "0149", "2260"),
-        exhaust=(0.7, "lache", "0599#2", "1373#3", None),
-        furnace=(0.9, "monte", "1817", "4856", None, "CREASrce_Lava_Spluttery", -11),
-        purge=(0.7, "monte", "1192", "0401", None)),
+        pilon=(0.55, "monte", "Impact_Container_Door_P0#1", "0848#1", None),
+        ram=(1.0, "monte", "6227#4", "5798#1", None, "5159", -10),
+        chain=(0.8, "monte", "6013#1", "3367", None, "2186#3", -10),
+        hook=(0.7, "lache", "4031#1", "2256#1", None),
+        leap=(0.9, "monte", "0496#1", "4913#1", None),
+        exhaust=(0.7, "monte", "1633#2", "0599#5", None, "0401#1", -4),
+        furnace=(0.9, "monte", "WHOOSH-Synth_Big_Flame#3", "5179#1", None, "1760#1", -10),
+        purge=(0.7, "monte", "Metal_Hit_Large_Damper", "2986#1", None)),
     "grand_recycleur": dict(
-        press=(0.9, "deux", "Impact_Slidedoor", "5093#2", None, "3312"),
-        saws=(0.7, "monte", "6092#2", "SCREECH-Brick_Trowel", None, "3419", -11),
-        claws=(0.8, "lache", "2181", "6226#2", None),
-        cubes=(0.9, "monte", "4571", "4268", None, "1244"),
-        magnet=(0.8, "monte", "5442", "4018", None, "Sheet_Metal_Rattles", -11),
-        meltdown=(1.0, "monte", "WATRImpt_MAGMA", "4856", None, "LIQBubl_Lava"),
-        rebuild=(0.8, "deux", "1192", "4267", None, "6483"),
-        scrap=(0.7, "lache", "2259", "1244", None)),
+        press=(0.9, "lache", "Impact_Slidedoor", "1163#1", None, "3312", -4),
+        saws=(0.7, "lache", "6483#1", "4911#1", None, "3419", -7),
+        claws=(0.8, "monte", "6226#2", "5160#1", None, "6226#1", -10),
+        cubes=(0.9, "monte", "4572", "4268", None, "4572", -10),
+        magnet=(0.8, "monte", "ORGANIC-Roll_Suitcase_Metal_Bar_Slow#3", "4018", None, "5442", -10),
+        meltdown=(1.0, "monte", "1071#1", "WATRBubl_Vase_Submersion#1", None, "LIQBubl_Lava", -4),
+        rebuild=(0.8, "monte", "1192", "2186#2", None, "6483", -7),
+        scrap=(0.7, "lache", "4572", "2187#2", None)),
     "mere_crachat": dict(
-        mortar=(0.9, "monte", "5183", "4612", "2077"),
-        jet=(3.0, "monte", "1149", "0401", "4912", "0402"),
-        brood=(0.7, "deux", "1149", "0007#1", None, "4524"),
-        gulp=(1.4, "lache", "4955", "0481", None),
-        glands=(0.75, "deux", "IMPACT-Bubbles#1", "0328", None, "5439"),
-        pounce=(0.8, "lache", "1236", "0149", None),
-        pustules=(0.6, "monte", "2353", "1953", None, "TRANSITION-Hydrophone_Cracks_Fast_02")),
+        mortar=(0.9, "monte", "1149", "0007#2", None, "2077", -10),
+        jet=(3.0, "lache", "0590#2", "0401", None, "WATRBubl_Vase_Submersion#1", -10),
+        brood=(0.7, "monte", "1149", "4915#1", None, "5439", -10),
+        gulp=(1.4, "lache", "4955", "5693#1", None, "4612", -7),
+        glands=(0.75, "lache", "1955#1", "0649#1", None, "WATRBubl_Vase_Submersion#3", -10),
+        pounce=(0.8, "lache", "4913#1", "0330#1", None),
+        pustules=(0.6, "lache", "5342#2", "6467#2", None)),
     "astrarique": dict(
-        orbits=(0.8, "monte", "4823", "3455", None),
-        pendulum=(0.7, "lache", "0643", "3469", None),
-        alignment=(1.2, "monte", "Metal_Massive_Gas_Bottle#3", "4977", None, "2184#1"),
-        dial=(1.0, "deux", "0428", "1190", None, "Tension_Clock_02"),
-        dark_side=(0.84, "monte", "1632", "1061", None, "REVERSED-Rumble#4"),
-        perigee=(0.8, "lache", "ZAP-Warp", "2091", None)),
+        orbits=(0.8, "monte", "0848#1", "2256#1", None, "3455", -10),
+        pendulum=(0.7, "lache", "0643", "2256#1", None),
+        alignment=(1.2, "deux", "2184#1", "SWELL-Waterphone_Bowing_High_Screech#1", None, "2184#1", -4),
+        dial=(1.0, "lache", "0428", "2184#1", None, "Tension_Clock_02", -10),
+        dark_side=(0.84, "monte", "WHOOSH-Synth_Big_Flame#5", "3454#1", None, "REVERSED-Rumble#4", -7),
+        perigee=(0.8, "lache", "6035#2", "WHOOSH-Synth_Big_Flame#5", None)),
 }
 
 
@@ -313,55 +306,55 @@ son("boss_spawn", 1, L("CINEMATIC_HIT-BOOM_Train_Wreck#4"), L("AGGRESSIVE-Titans
 son("bos_mere_crachat_attack_jet", 2, L("0401", hp=200, avant=0.05, d=2.6), L("5833 0402#2", -2, avant=0.05, d=2.6), T=0.03, long=2.7, coup="ancien")
 
 # --- Contremaître : le chef de la forge
-son("bos_contremaitre_attack_pilon", 3, L("Impact_Massive_Anvil 1948 Metal_Hit_Large_Damper"), L("HIT-Slam_10 1950", -1), L("6107", -9, t=0.12), long=1.4)
-son("bos_contremaitre_attack_ram", 3, L("0496#1 6480 6227#2"), L("1165 0118 4843", -5, d=1.1), long=1.4)
-son("bos_contremaitre_attack_chain", 3, L("CHAINImpt_HIT-Metal_Crash"), L("2186#2 2186#3 6106", -4, d=1.0), long=1.4)
-son("bos_contremaitre_attack_hook", 3, L("6107 5575"), L("0012 5132 6712", -3, cale="pic"), L("2186#1", -7, d=0.8), long=1.1)
-son("bos_contremaitre_attack_leap", 3, L("3624 2102 0149", cale="pic"), L("AGGRESSIVE-Titans_Grip 2260 5797", -4, d=0.9), long=1.3)
-son("bos_contremaitre_attack_exhaust", 3, L("6090 0599#1 0599#2", d=1.4, avant=0.02), L("5577 5575 4016", 4, d=0.15), L("1140 1141", -16, d=1.3, avant=0.02), long=1.7)
-son("bos_contremaitre_attack_furnace", 3, L("4856 WHSH_WHOOSH-Synth_Big_Flame 5162", cale="pic", d=1.6), L("Metal_Hit_Large_Damper 1817", -3), long=2.2)
-son("bos_contremaitre_attack_purge", 3, L("0599#2 6090 1373#3", d=1.3), L("FIREMisc_SWEETENER-Fire_Burst 1978", -3, d=1.3), long=1.7)
-son("bos_contremaitre_intro", 1, L("Impact_Massive_Anvil"), L("CINEMATIC_HIT-BOOM_Train_Wreck", -1), L("AGGRESSIVE-Titans_Grip#1", -5), L("2186#3", -12, t=0.3, d=2.0), long=3.2)
-son("bos_contremaitre_phase", 1, L("CINEMATIC_HIT-AGGRESSIVE_Martyr"), L("Impact_Container_Hollow", -4), L("AGGRESSIVE-Titans_Grip#2", -4, d=2.4, cale="pic", t=0.9), long=3.6)
-son("bos_contremaitre_stunned", 2, L("6107 6320"), L("1373#2 0599#4", -7, d=0.8), long=1.3)
+son("bos_contremaitre_attack_pilon", 3, L("4341#1 Impact_Massive_Anvil 6013#1"), L("HIT-Slam_10 1950", -1), L("6107", -9, t=0.12), long=1.4)
+son("bos_contremaitre_attack_ram", 3, L("4913#1 5798#1 2076#1"), L("1080#1 4843 1165", -5, d=1.1), long=1.4)
+son("bos_contremaitre_attack_chain", 3, L("4341#1 6013#1 4031#1"), L("2186#2 2186#3 4826#1", -4, d=1.0), long=1.4)
+son("bos_contremaitre_attack_hook", 3, L("0848#1 6107 1391#1"), L("5132 6712", -3, cale="pic"), L("2186#1", -7, d=0.8), long=1.1)
+son("bos_contremaitre_attack_leap", 3, L("4915#1 6035#2 4913#1", cale="pic"), L("AGGRESSIVE-Titans_Grip 2076#1", -4, d=0.9), long=1.3)
+son("bos_contremaitre_attack_exhaust", 3, L("0599#2 0599#5 0599#1", -3, d=0.2, avant=0.02), L("0401#1", -12, d=1.3, avant=0.02), L("4016 Impact_Container_Hollow_P2#1", 9, d=0.12), L("1140 1141", -16, d=1.3, avant=0.02), T=0.05, long=1.7)
+son("bos_contremaitre_attack_furnace", 3, L("0848#1 1391#1 6035#2", cale="pic", d=1.6), L("1149#1 Metal_Hit_Large_Damper Impact_Sheet_Dark_P1#11", -3), long=2.2)
+son("bos_contremaitre_attack_purge", 3, L("FIRE-Impact_2_Medium#4 0401#1 0599#2", d=1.3), L("FIREMisc_SWEETENER-Fire_Burst 5212#1 1149#1", -3, d=1.3), long=1.7)
+son("bos_contremaitre_intro", 1, L("Impact_Massive_Anvil"), L("CINEMATIC_HIT-BOOM_Train_Wreck", -1), L("4913#1", -1, st=-3), L("AGGRESSIVE-Titans_Grip#1", -8), L("2186#3", -12, t=0.3, d=2.0), long=3.2)
+son("bos_contremaitre_phase", 1, L("Impact_Massive_Anvil"), L("CINEMATIC_HIT-BOOM_Train_Wreck#4", -3), L("4913#1", 3, st=-5, t=0.35, d=2.4), L("AGGRESSIVE-Titans_Grip#2", -12, d=2.4, cale="pic", t=0.9), long=3.6)
+son("bos_contremaitre_stunned", 2, L("6107 1163#1"), L("4913#1 2076#1", 1, st=-3), L("1373#2 0599#4", -7, d=0.8), long=1.3)
 # --- Grand Recycleur : la casse
-son("bos_grand_recycleur_attack_press", 3, L("Metal_Crash_Large_Boxes Impact_Slidedoor 5093#1"), L("1949 6090 3312", -2), long=1.6)
-son("bos_grand_recycleur_attack_saws", 3, L("3419", d=2.2, avant=0.05, jeu=1.5), L("SCREECH-Brick_Trowel", -7, d=1.6), long=2.8)
-son("bos_grand_recycleur_attack_claws", 3, L("2181 0174 6226#2", cale="pic"), L("6480 1244", -5, cale="pic", d=0.8), approche("6226#1", 0.84), long=1.9)
-son("bos_grand_recycleur_attack_cubes", 3, L("4571 6014 Metal_Crash_Large_Boxes#2"), L("0118 1188 4843", -5, d=1.4), approche("4572 1188", 0.42), long=1.9)
-son("bos_grand_recycleur_attack_magnet", 3, L("Sheet_Metal_Rattles 4018 0873", d=2.0), L("5442 3657 4266#2", -2, d=1.4), long=2.3)
-son("bos_grand_recycleur_attack_meltdown", 3, L("WATRImpt_MAGMA 5162 WHSH_WHOOSH-Synth_Big_Flame", cale="pic"), L("6321 6320", -4), long=2.2)
+son("bos_grand_recycleur_attack_press", 3, L("1163#1 4097#3 4097#2"), L("1949 6090 3312", -2), long=1.6)
+son("bos_grand_recycleur_attack_saws", 3, L("HIGH-Noise_Airy_Analog#1 6483#1 3419", d=2.2, avant=0.05, jeu=1.5), L("DSGNDist_BLAST-Heavy_Harsh#2 4911#1", -7, d=1.6), long=2.8)
+son("bos_grand_recycleur_attack_claws", 3, L("2940#2 0439#1 6467#2", cale="pic"), L("6480 3130#2", -5, cale="pic", d=0.8), approche("6226#1", 0.84), long=1.9)
+son("bos_grand_recycleur_attack_cubes", 3, L("TRANSITION-Texture_Crackling_Scrape_B00M#1 1381#2 3130#2"), L("3224#1 0118 4843", -5, d=1.4), approche("4572 1188", 0.42), long=1.9)
+son("bos_grand_recycleur_attack_magnet", 3, L("ORGANIC-Roll_Suitcase_Metal_Bar_Slow#2 WHOOSH-Synth_Big_Flame#1 ORGANIC-Roll_Suitcase_Metal_Bar_Slow#3", d=2.0), L("5442", -2, d=1.4), long=2.3)
+son("bos_grand_recycleur_attack_meltdown", 3, L("5342#2 1149#1 1071#1", cale="pic"), L("6321 TRANSITION-Hydrophone_Rub_Fast#6 WATRImpt_MAGMA", -4), long=2.2)
 son("bos_grand_recycleur_attack_rebuild", 3, L("1188 6226#1 4266#2", d=0.9), L("0431 4268 1192", -3), long=1.0)
-son("bos_grand_recycleur_attack_scrap", 3, L("6320 6321 4571"), L("4572 6014 1243", -5), long=2.3)
-son("bos_grand_recycleur_intro", 1, L("SCREECH-AGGRESSIVE_Piercing#3", cale="pic", d=1.4), L("Metal_Crash_Large_Boxes#1", -1), L("CINEMATIC_HIT-BOOM_Train_Wreck#2", -1), approche("3312", 1.55), long=3.4)
-son("bos_grand_recycleur_phase", 1, L("HIT-Metal_Crash_17"), L("6321", -3), L("SCREECH-AGGRESSIVE_Piercing#1", -5, d=2.0), long=3.2)
-son("bos_grand_recycleur_stunned", 2, L("6014 3657", cale="pic"), L("5343 6127#2", -5), approche("1244", 0.32, -8), long=1.3)
+son("bos_grand_recycleur_attack_scrap", 3, L("4341#1 6321 6320"), L("4572 Granular_Filter_Movement_High_01#4 1954#1", -5), long=2.3)
+son("bos_grand_recycleur_intro", 1, L("SCREECH-AGGRESSIVE_Piercing#3", cale="pic", d=1.4), L("IMPACT-Bubbly_Chatter#6", 0), L("Metal_Crash_Large_Boxes#1", -4), L("CINEMATIC_HIT-BOOM_Train_Wreck#2", -4), approche("3312", 1.55), long=3.4)
+son("bos_grand_recycleur_phase", 1, L("6321", -3), L("IMPACT-Bubbly_Chatter#6", 6, st=-2, t=0.1, d=2.2), L("4097#2", -3), L("SCREECH-AGGRESSIVE_Piercing#1", -5, d=2.0), long=3.2)
+son("bos_grand_recycleur_stunned", 2, L("4341#1 1948#1", cale="pic", st=-4), L("3657 6127#2", -4), approche("1244", 0.32, -8), long=1.3)
 # --- Mère-Crachat : la gorge
-son("bos_mere_crachat_attack_brood", 3, L("6723 4524 0007#1", cale="pic", d=1.2), L("4902#1 4612 1149", -4, d=1.2), long=1.7)
-son("bos_mere_crachat_attack_glands", 3, L("LIQBubl_Lava 5439 0328", d=0.8), L("4497 1150", -6, d=0.7), long=1.1)
-son("bos_mere_crachat_attack_gulp", 3, L("4955 2847 0481"), L("5183 1946", -3), long=1.2)
-son("bos_mere_crachat_attack_mortar", 3, L("4790 2097 0405", cale="pic"), L("PUNCH-Stubby 1945", -2), L("2077 0330", -8), long=1.2)
+son("bos_mere_crachat_attack_brood", 3, L("6723 2076#1 4915#1", cale="pic", d=1.2), L("4525#1 0330#1 4612", -4, d=1.2), long=1.7)
+son("bos_mere_crachat_attack_glands", 3, L("0649#1 0402#2 5439", d=0.8), L("4497", -6, d=0.7), long=1.1)
+son("bos_mere_crachat_attack_gulp", 3, L("2078#1 5693#1 LEAD_IN-Ventilation_Hose_Mangled#5"), L("5183 1946 4525#1", -3), long=1.2)
+son("bos_mere_crachat_attack_mortar", 3, L("0007#2 4525#1 2076#1", cale="pic"), L("PUNCH-Stubby 1945", -2), L("2077 0330", -8), long=1.2)
 son("bos_mere_crachat_attack_pounce", 3, L("5695 1236 2079", d=1.1), L("3624 0149", -3, cale="pic"), long=1.4)
-son("bos_mere_crachat_attack_pustules", 3, L("IMPACT-Bubbles 4030 IMPACT-Bubbling_Filter_Modulation_01"), L("4902#3 5439", -6), long=0.9)
-son("bos_mere_crachat_intro", 1, L("6723", d=2.0), L("5183", -3), L("HIT-Aggressive_Gut_Punch", -3), approche("0402", 0.36), long=2.6)
+son("bos_mere_crachat_attack_pustules", 3, L("0402#2 0649#1 IMPACT-Bubbles"), L("4902#3 1955#1", -6), long=0.9)
+son("bos_mere_crachat_intro", 1, L("6723", d=2.0), L("5183", -3), L("5798#1", 1, t=0.05, d=2.0, st=-3), L("HIT-Aggressive_Gut_Punch", -3), approche("0402", 0.36), long=2.6)
 son("bos_mere_crachat_phase", 1, L("5696"), L("0403", -3), L("CINEMATIC_HIT-BOOM_Train_Wreck#3", -3), long=3.0)
 son("bos_mere_crachat_stunned", 2, L("5695 4525"), L("1149 0402#2", -5, d=0.9), long=1.3)
 # --- Astrarique : le ciel mécanique
 son("bos_astrarique_attack_alignment", 3, L("4971 0168 HIT-SciFi_08", d=2.0), L("Metal_Massive_Gas_Bottle", -3), long=2.3)
-son("bos_astrarique_attack_dark_side", 3, L("5442 ZAP-Warp BASS_DIVE-Precipice"), L("4021 1632", -4), long=1.1)
+son("bos_astrarique_attack_dark_side", 3, L("5442 5210#1 BASS_DIVE-Precipice"), L("4021 1632", -4), long=1.1)
 son("bos_astrarique_attack_dial", 3, L("Metal_Massive_Gas_Bottle#1 Metal_Massive_Gas_Bottle#2 0643"), L("1190 0428 1244", -6, d=1.6), long=2.0)
-son("bos_astrarique_attack_orbits", 3, L("WHOOSH_LIGHT-Spherical 3455 2256", cale="pic", d=1.2), L("3458 4823", -5), long=1.8)
-son("bos_astrarique_attack_pendulum", 3, L("2102 3469 0483", cale="pic"), L("0643 Metal_Massive_Gas_Bottle#4", -2), long=1.4)
-son("bos_astrarique_attack_perigee", 3, L("2090 2091 5442"), L("4021 2211", -6), long=1.0)
+son("bos_astrarique_attack_orbits", 3, L("2256 0848#1 6035#2", cale="pic", d=1.2), L("3458 4823", -5), long=1.8)
+son("bos_astrarique_attack_pendulum", 3, L("2102 4276#9 0483", cale="pic"), L("0643 4341#1 6013#1", -2), long=1.4)
+son("bos_astrarique_attack_perigee", 3, L("WHOOSH-Synth_Big_Flame#5 5442 0848#1"), L("4021 2211", -6), long=1.0)
 son("bos_astrarique_strike_dark_side", 4, L("HIT-SciFi_08 5442 5441"), L("1951 HIT-Slam_10", -1), L("6803", -10), long=1.1)
 son("bos_astrarique_strike_perigee", 4, L("0643 Metal_Massive_Gas_Bottle"), L("1951 PUNCH-Stubby", -2), long=1.0)
-son("bos_astrarique_intro", 1, L("0643"), L("BASS_DIVE-Precipice#1", -2), L("5426", -8, d=1.6), L("Riser_Short_02", -8, t=-0.05, cale="pic", d=0.05), long=3.4)
-son("bos_astrarique_phase", 1, L("HIT-SciFi_08#1", d=2.6), L("CINEMATIC_HIT-AGGRESSIVE_Martyr#2", -2), L("1061", -6, t=-0.05, cale="pic", d=0.05), L("6803", -8), long=4.2)
-son("bos_astrarique_stunned", 2, L("2119 2184#2", d=1.4, avant=0.02), L("5343 1226", -9, d=0.8), long=1.7)
+son("bos_astrarique_intro", 1, L("0643"), L("BASS_DIVE-Precipice#1", -2), L("0848#1", 0, d=1.6), L("Riser_Short_02", -8, t=-0.05, cale="pic", d=0.05), long=3.4)
+son("bos_astrarique_phase", 1, L("HIT_SOFT-Iridium#1", d=2.6), L("CINEMATIC_HIT-BOOM_Train_Wreck#2", -2), L("0643", -5, t=0.05), L("1061", -6, t=-0.05, cale="pic", d=0.05), L("6803", -8), long=4.2)
+son("bos_astrarique_stunned", 2, L("2119 2184#2", d=1.4, avant=0.02), L("6035#2 0848#1", 1, d=1.0), L("5343 1226", -9, d=0.8), long=1.7)
 
 # --- Morts de boss : l'agonie, puis le corps touche le sol quand l'animation le pose
 for _b, _p, _q in (("contremaitre", "Impact_Container_Hollow#2", "5159"), ("grand_recycleur", "Metal_Crash_Large_Boxes#1", "SCREECH-AGGRESSIVE_Piercing#2"),
-                   ("mere_crachat", "0403", "5693"), ("astrarique", "0643", "0130")):
+                   ("mere_crachat", "4915#1", "5693"), ("astrarique", "0643", "0130")):
     _t = chute(_b)
     son("bos_{}_death".format(_b), 1, L("CINEMATIC_HIT-BOOM_Train_Wreck#4"), L({"mere_crachat": "1229", "astrarique": "HIT-SciFi_08#1"}.get(_b, "6321"), -3),
         L({"mere_crachat": "5179", "astrarique": "3689"}.get(_b, "6179"), -9, t=0.1), L(_p, -5, t=0.03 - _t), L(_q, -4, t=0.12 - _t, d=_t), T=_t, long=_t + 2.6)
@@ -375,16 +368,23 @@ son("gate_open", 3, L("4096#1 4096#3 6097", cale="pic", d=1.4), L("1817 5093#2 3
 son("wave_start", 3, L("BRAAM_AGGRESSIVE-Call_For_War#1 BRAAM_AGGRESSIVE-Call_For_War#3 3726"), L("Impact_Low_Cavern HIT-Drum_Soft 3345", -2), long=2.8, stereo=True)
 son("transformation", 2, L("2075 6226#1", cale="pic"), L("HIT_SOFT-Iridium 5442", -2), long=1.7)
 son("coop_revive", 2, L("heal_revive 0202", avant=0.05), L("4824", -6), long=1.2)
+# Prêt : un souffle de la matière du héros, jamais une note.
+son("percee_entiere", 3, L("FIREMisc_SWEETENER-Fire_Burst FIRESizz_Grease#4 Impact_Mid_Flame", d=0.3), long=0.45, T=0.03)
+son("forge_prete", 3, L("Impact_Mid_Flame FIRE-Impact_2_Medium"), L("Metal_Hit_Large_Damper 1950", -4), long=0.66, T=0.03)
+son("pret_ultime_fantassin", 2, L("4911#1 3419#1", d=0.7, avant=0.06), L("HIT-Sub_Effect_02 4090#1", -3), L("Metal_Hit_Large_Damper", -5), long=1.0, T=0.08)
+son("pret_ultime_severe", 2, L("WHOOSH-Synth_Big_Flame#3 Impact_Mid_Flame", d=0.8, avant=0.06), L("HIT-Sub_Effect_02 4090#1", -3), long=1.0, T=0.08)
+son("pret_ultime_demain_9", 2, L("ZAP-Warp", d=0.7, avant=0.06), L("HIT-Sub_Effect_02 4090#1", -3), long=1.0, T=0.08)
+son("pret_ultime_breche", 2, L("1950 Impact_Container_Door#1", d=0.7), L("HIT-Sub_Effect_02 4090#1", -2), L("2392#1", -7), long=1.0, T=0.05)
 son("trempe", 3, L("4086 FIRESizz_Grease", avant=0.01, d=0.9), L("Impact_Small_Iron_Hammer 0197", -4), long=1.1)
 son("forge_frappe", 6, L("5849 Impact_Small_Iron_Hammer Impact_Massive_Anvil"), L("0815 5690", -5), long=0.5)
-son("foyer_palier", 2, L("Impact_Mid_Flame FIRE-Impact_2_Medium"), L("Impact_Brass_Bell 0627", -5), long=2.0, stereo=True)
+son("foyer_palier", 2, L("Impact_Mid_Flame FIRE-Impact_2_Medium"), L("4824", -5), long=2.0, stereo=True)
 son("lock_take", 3, L("1993 6091 0083"), long=0.2)
 son("lock_switch", 3, L("1995 0464 0193"), long=0.12)
 for _n, _k in ((1, 0), (2, -2), (3, -4)):
-    son("rebond_%d" % _n, 3, L("5578 591#3 2784" if _n < 3 else "5578 4341 591#1"), L("PUNCH-Stubby 5692", -8 + 3 * _n), L("0632 3331", -7, st=_k), long=(0.3, 0.38, 0.7)[_n - 1])
+    son("rebond_%d" % _n, 3, L("FIRE-Impact_2_Medium Impact_Mid_Flame FIREMisc_SWEETENER-Fire_Burst", -3 + 2 * _n, d=(0.16, 0.22, 0.4)[_n - 1]), L("PUNCH-Stubby 5692 2053", -4 + 2 * _n), long=(0.3, 0.38, 0.7)[_n - 1])
 
 son("card_hover", 5, L("0504 1995 4758 5749 0193", d=0.1), long=0.13, stereo=True)
-son("card_pick", 4, L("4758 1993 0136 1994"), L("0627 2029#2 0171", -6), L("4824", -6, d=0.3), long=0.55, stereo=True)
+son("card_pick", 4, L("4758 1993 0136 1994"), L("4824", -4, d=0.3), long=0.55, stereo=True)
 son("menu_back", 3, L("0775 1992 0163", d=0.2), long=0.22, stereo=True)
 son("menu_mode_pick", 3, L("1993 1994 0154"), long=0.25, stereo=True)
 son("offer_open", 2, L("3361 5721", cale="pic", d=0.6), L("4021 0202", -5, d=0.8), long=1.1, stereo=True)
@@ -392,7 +392,7 @@ son("hero_hover", 5, L("5202 3488 1660 3467 1391", cale="pic"), L("1192 1995 609
 son("pvp_lobby_swap", 5, L("3467 1391 5202 3488 1660", cale="pic"), L("1993 0464 1994", -7, d=0.15), long=0.45, niveau=-3.0, stereo=True)
 son("hero_lock", 2, L("HIT-Metal_Crash_17 HIT-Massive_01"), L("BRAAM_AGGRESSIVE-Call_For_War#2 3726", -3), L("Riser_Short_02 REVERSED-Rumble#1", -5, t=-0.04, cale="pic", d=0.05), long=3.0, stereo=True)
 son("level_up", 3, L("Impact_Brass_Bell 0171 0601#4"), L("0627 2029#2", -4), L("HIT_SOFT-Iridium HIT-Drum_Soft", -5), long=2.2, stereo=True)
-son("gem", 6, L("0167 4671#6 0136 0627 2029#2 0632", d=0.24, hp=400), long=0.28)
+son("gem", 6, L("0167 4671#6 0136 0154", d=0.2, hp=300), L("4824", -9, d=0.12), long=0.28)      # une braise ramassée, pas une clochette
 son("item_gain", 5, L("0627 0167 2029#2 4080 4671#6", hp=200), L("0154 5577", -7, d=0.2), long=0.5, stereo=True)
 son("item_gain_high", 2, L("Impact_Brass_Bell 0171"), L("0627 2184", -4), L("Impact_Massive_Anvil 0643", -6), long=2.2, stereo=True)
 son("rarete_1", 2, L("0627 2029#2", d=0.5), long=0.6, stereo=True)

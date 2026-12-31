@@ -375,6 +375,19 @@ Noms seulement : aucun son de ces banques n'est dans le dépôt.
 - 6803 / SoundMorph_-_RUPTURE / Rupture_-_Bulb_Impact_03
 - 6805 / SoundMorph_-_RUPTURE / Rupture_-_Concrete_Impact_B02
 - 6806 / SoundMorph_-_RUPTURE / Rupture_-_Marble_Impacts_06
+- 1080 / InspectorJ_-_Essentials_04_Chains / CHAINImpt_InsJ_Chains_Metal_Dropping_Close_01-03
+- 1239 / David_Dumais_Audio_-_Sci-Fi_Weapons_Pack_1 / GUNMech_Heavy_Mech_Cock_03_DDUMAIS_NONE
+- 1633 / Rogue_Waves_-_Druid_Magic / SWSH_Dry_Bamboo_Leaf_Swishes_1_RogueWaves_DruidMagic
+- 1760 / Stefano_Cremona_-_Pure_Nature_Ambiences / Campfire
+- 1955 / Bluezone_-_Crab_-_Creature / Bluezone_BC0263_creature_crab_texture_underwater_003
+- 2986 / Sound_Spark_LLC_-_Whooshes_Impacts_and_Transitions / Scary_Breath_Whoosh_05
+- 3224 / Wav_Junction_Sound_Effects_-_Rocks / 0093_Rock_Quick_Drag_On_Rock_003
+- 3504 / 3maze_-_IMPACTUS / mixed_impact_013
+- 4097 / Rock_The_Speakerbox_-_Broken / BROKEN_-_CK_-_BEAM_Wood_Ceiling_Drop_On_Concrete
+- 4826 / Glitchedtones_-_Impact / Impact_-_Tech_Debris_12
+- 4913 / Lukas_Tvrdon_-_6Monsters / 6Monsters_BlackBoss_Scream_04
+- 4915 / Lukas_Tvrdon_-_6Monsters / 6Monsters_TwinHead_Death_03
+- 5160 / SoundMorph_-_Monster_Within / Monster_Within_-_Small_Creature_-_Spawn_Up600_02
 
 ## Banque du projet (`tools/audio/SFX`, sur le PC : BOOM Library, Flame Sound, 99Sounds, SS Braaams)
 
@@ -454,3 +467,17 @@ Noms seulement : aucun son de ces banques n'est dans le dépôt.
 - processed_impacts_534mb / DSGNMisc_TRANSITION-Zap_Tent_Movement_02_B00M_PI
 - processed_impacts_534mb / DSGNWhsh_TRANSITION-Hydrophone_Cracks_Fast_02_B00M_PI
 - processed_impacts_534mb / DSGNWhsh_TRANSITION-Tonal_Noise_Arrow_Fast_02_B00M_PI
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Darkness_-_Construction_Kit / DSGNDist_BLAST-Heavy_Harsh_B00M_CDCK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Darkness_-_Construction_Kit / DSGNDron_HIGH-Noise_Airy_Analog_B00M_CDCK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Elements_-_Fire / _Water_Construction_Kit / WATRBubl_Vase_Submersion_Bubbles_UW_B00M_CECK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Elements_-_Fire / _Water_Construction_Kit / WATRSplsh_Bucket_Emptying_Splash_UW_B00M_CECK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Impacts_-_Construction_Kit / DSGNMisc_LEAD_IN-Ventilation_Hose_Mangled_B00M_CICK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Metal_-_Construction_Kit / METLImpt_Impact_Sheet_Dark_P1_B00M_CMCK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Metal_Titan_-_Construction_Kit / DOORMetl_IMPACT-Door_Container_Slide_Kick_Rattle_B00M_CTCK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Metal_Titan_-_Construction_Kit / METLTonl_SWELL-Waterphone_Bowing_High_Screech_B00M_CTCK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Motion_-_Construction_Kit / METLMvmt_ORGANIC-Roll_Suitcase_Metal_Bar_Slow_B00M_CMCK
+- processed_impacts_534mb / DSGNDist_TRANSITION-Texture_Crackling_Scrape_B00M_PI
+- processed_impacts_534mb / DSGNMisc_IMPACT-Bubbling_Filter_Modulation_02_B00M_PI
+- processed_impacts_534mb / DSGNMisc_TRANSITION-Granular_Filter_Movement_High_01_B00M_PI
+- processed_impacts_534mb / DSGNMisc_TRANSITION-Vegetable_Crumble_B00M_PI
+- processed_impacts_534mb / DSGNWhsh_TRANSITION-Hydrophone_Rub_Fast_B00M_PI

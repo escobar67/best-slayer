@@ -1,6 +1,6 @@
 # Bruitages Unreal, montés avec de vraies banques pro
 
-254 événements, 955 fichiers. Rien de Godot n'est modifié : `Data/audio_refonte.json` passe après `audio_cues.json` et ne change que les fichiers joués.
+260 événements, 969 fichiers. Rien de Godot n'est modifié : `Data/audio_refonte.json` passe après `audio_cues.json` et ne change que les fichiers joués.
 Bus, priorité, délai et calage restent ceux d'avant ; le volume est recalculé pour que le niveau en jeu soit celui voulu.
 
 ## Les sons ne sont pas dans le dépôt
@@ -21,9 +21,13 @@ seconde (grave, aigu) : sans elle, le rebond d'une tôle s'entend comme un secon
 
 **Une annonce de boss** part net, ne se tait jamais (`tend` : une matière tenue qui monte) et ne ressemble à aucune autre du même boss (`check_sounds.py`).
 
+**Aucun « ding » quand on frappe.** Juan David, 31/12 : « quand tu frappes un ennemi, il y a un ding qui est très insupportable ». C'était `rebond_1` à `rebond_3` (frappe au
+rebond, une note pure par clic, 70 dB au-dessus de ses voisines) et `crit` (74 dB). `mate` étouffe toute raie qui survit au choc dans les événements de `SANS_DING`
+(`construire.py`), `controle.py --prises` refuse plus de 22 dB (`tinte`). Ne jamais remettre de cloche, de verre ni de note tenue sur un son qui part à chaque coup.
+
 - **Fantassin** acier ; **Sévère** feu ; **Demain-9** tonnerre et arcs ; **Brèche** pierre et fer.
 - **Contremaître** enclume, chaînes ; **Grand Recycleur** tôle, presse ; **Mère-Crachat** chair, gorge ; **Astrarique** gong, verre, vide.
-- **Récompenses** : métal précieux et cloches. `CREDITS.md` liste les prises.
+- **Récompenses** : métal précieux et cloches, dans les menus seulement. `CREDITS.md` liste les prises.
 
 ## Refaire les sons
 
@@ -56,28 +60,30 @@ Demandé par Juan David : « il faut un juge pour les sfx, qui va juger la quali
 | 3e passage | 5,7 | 6,9 | **7,4** |
 | Côté pro (`oreille.py`, juste à 91 %) | 44 % | 4 % | 39 % |
 
-Coups complets (`juge.py --coups`), le 31/12 au soir. Trois relecteurs neufs, à ± 1 point ; « avant » = ce que Juan David a entendu à 18 h 32 (« c'est mieux mais pas encore AAA ») :
+Coups complets (`juge.py --coups`) et boss, le 31/12 au soir. Deux relecteurs neufs l'un après l'autre, à ± 1 point ; « avant » = la 4e version (19 h 20 UTC) :
 
-| Dernier relecteur | Anciens | Avant | Maintenant |
+| Second relecteur | Anciens | Avant | 5e version |
 |---|---|---|---|
-| Monstre de fer | 5 | 6,5 | **7** |
-| Monstre de chair, d'os, de roche, de verre | 5 | 7 | 6,5 |
-| Boss de métal | 5 | 6,5 | **7** |
-| Boss de chair ou de verre | 4,5 | 7 | 6,5 |
-| Annonces d'attaque des boss (trous comblés ensuite) | 4 | - | **5** |
+| Monstre de fer | 6,5 | 6, tinte | **7,5** |
+| Monstre de chair, d'os, de roche, de verre | 6,5 | 7,5 | **7,5** |
+| Boss de métal | 6 | 6, tinte | **7,5** |
+| Boss de chair ou de verre | 5,5 | 7 | **7,5** |
+| Impacts de boss | 5 | - | **7,5** |
+| Attaques de boss | 4,5 | - | **7** |
+| Voix et phases de boss | 3,5 | - | **6,5** |
+| Annonces d'attaque des boss | 4 | 5 (autre relecteur) | **7** |
 
-Aucun ne voit de l'AAA, et l'écart avec la version d'avant tient dans leur marge d'erreur. Ce qui a changé est mesuré :
+Pas encore 8. Il reste, selon eux : un fer mat mieux reconnu (on entend parfois une porte), chair et os trop proches, l'élan de l'arme qui couvre l'impact sur la chair,
+des cris de boss sans sommet net, trop peu de prises pour les annonces.
 
-- **Largeur** : les coups étaient en mono. Grave au centre, reste ouvert (`large`), éclats différents à gauche et à droite (`eclats`) : -11 dB, comme les prises pro (-5 à -13). Dans Unreal, `StereoSpread` les garde ouverts.
-- **Claque détachée** (`detache`) : +3 dB, puis un creux à 45 ms, puis le corps. **Infra-grave bref** (`GRAVE`) et **queue du lieu** (`SALLE`).
-- **Matière** (`TINTE`, `FER`, `MOUILLE`) : la note du métal frappé, accordée à la taille de la cible. Le réseau entend du fer sur le Faucheur, un choc sourd sur la cuve, de l'os sur le Volant ; il n'entend plus « coup de feu » sur les boss de métal.
-- **Annonces** (`comble`) : la matière déjà là remonte entre les deux temps, sauf où deux attaques se confondraient (contrôle `check_sounds.py`).
-
-Reste sous 8 : chair, os et roche proches les uns des autres, annonces, attaques de boss tenues, vapeur du Contremaître dont le sommet tombe 0,16 s après le coup.
+- **Prises choisies par la mesure** : chaque prise de la banque a été essayée dans la vraie recette, et gardée si le réseau y entend le geste voulu (grognement, enclume, vapeur, scie).
+- **Largeur** : grave au centre, reste ouvert (`large`), éclats différents à gauche et à droite (`eclats`). Dans Unreal, `StereoSpread` les garde ouverts.
+- **Claque détachée** (`detache`), **infra-grave bref** (`GRAVE`), **queue du lieu** (`SALLE`, presque muette sur le fer : derrière du métal amorti elle s'entend comme une détonation).
+- **Annonces** (`comble`) : la matière déjà là remonte entre les deux temps ; deux attaques d'un même boss restent à 0,28 d'écart au moins (`check_sounds.py`).
 
 **Limite connue** : le relecteur voit des images et des mesures. Il a donné 7 à la version refusée et 5 aux prises pro brutes (plus longues qu'un son de jeu).
 Sa note sert à trouver des défauts, pas à dire que c'est AAA. Point faible des deux juges : chocs très courts et pas de géant (21 à 25 % côté pro).
 
 ## Laissés tels quels
 
-253 événements environ : annonces des ennemis ordinaires, voix, musique, ambiances, pas ordinaires et tenues, cloches du Bourdon, portes cinématiques.
+247 événements environ : annonces des ennemis ordinaires, voix, musique, ambiances, pas ordinaires et tenues, cloches du Bourdon, portes cinématiques.

@@ -304,6 +304,36 @@ def comble(y, plus=14.0, creux=10.0):
     return z * min(1, 0.85 / np.abs(z).max())
 
 
+def mate(y, t, garde=11.0, plus=30.0):
+    """Étouffe tout ce qui tinte : après le choc (t secondes), une raie qui dépasse ses voisines de plus de garde dB redescend à leur hauteur.
+    Le fer garde son claquement et son souffle ; la note (« ding »), que l'on entend à chaque coup dans un combat, disparaît."""
+    if len(y) < 2048:
+        return y
+    f, tt, z = signal.stft(y.T, SR, nperseg=2048, noverlap=1792)
+    d = 20 * np.log10(np.abs(z).max(0) + 1e-7)
+    from scipy.ndimage import median_filter, minimum_filter1d
+    trop = np.clip(d - median_filter(d, size=(41, 1)) - garde, 0, plus)
+    trop = -minimum_filter1d(-trop, 5, axis=0)                    # la raie et ses flancs
+    trop *= np.clip((f - 240) / 120, 0, 1)[:, None] * np.clip((tt - t - 0.02) / 0.05, 0, 1)[None]
+    _, x = signal.istft(z * D.db(-trop), SR, nperseg=2048, noverlap=1792)
+    x = x.T[:len(y)]
+    return np.pad(x, ((0, len(y) - len(x)), (0, 0)))
+
+
+def tinte(x):
+    """La note qui reste après le choc : de combien de dB la raie la plus forte (500 Hz à 9 kHz) dépasse ses voisines, de 60 à 350 ms après la crête."""
+    from scipy.ndimage import median_filter
+    m = mono(x) if x.ndim > 1 else x
+    i = int(np.abs(m).argmax())
+    a = m[i + D.n(0.06):i + D.n(0.35)]
+    if len(a) < 4096 or np.sqrt((a ** 2).mean()) < np.abs(m).max() * D.db(-45):
+        return 0.0
+    f, p = signal.welch(a, SR, nperseg=4096)
+    d = 10 * np.log10(p + 1e-14)
+    e = (d - median_filter(d, 61))[(f > 500) & (f < 9000) & (d > d.max() - 30)]
+    return float(e.max()) if len(e) else 0.0
+
+
 def detache(y, t, plus=3.0, creux=6.0):
     """La claque se détache du corps : +plus dB pendant 12 ms, un creux de 30 à 65 ms, puis le corps revient. C'est ce contraste qui frappe."""
     u = np.arange(len(y)) / SR - t

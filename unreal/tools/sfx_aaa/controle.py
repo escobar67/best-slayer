@@ -20,6 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.dirname(HERE)
 sys.path[:0] = [TOOLS, HERE]
 _load = json.load
+DING_MAX = 22          # dB ; l'ancien coup critique : 74, l'ancienne frappe au rebond : 70
 
 
 def charge(handle, **kw):
@@ -42,7 +43,8 @@ def prises():
 def _un(nom):
     from scipy import signal
     import soundfile as sf
-    from construire import D, RECETTES, anciens, chemin, repere
+    from construire import D, RECETTES, SANS_DING, anciens, chemin, repere
+    from pro import tinte
     r = []
     ev = anciens()[nom]
     niveau, temps, _ = repere(ev)
@@ -87,6 +89,9 @@ def _un(nom):
                 if v[q] > v[k0] - 3 and v[q] - v[k0:q].min() > 6:
                     r.append(tag + " : second coup à {:.0f} ms ({:+.1f} dB)".format(1000 * q / sr, v[q] - v[k0]))
                     break
+        # aucun « ding » : une note qui reste après le coup, répétée à chaque frappe, est insupportable
+        if SANS_DING.search(nom) and tinte(x) > DING_MAX:
+            r.append(tag + " : tinte, une note dépasse de {:.0f} dB après le choc".format(tinte(x)))
         # réactivité : un coup sans élan s'entend dès les 20 premières ms
         e = np.sqrt(np.convolve(D.K(x) ** 2, np.ones(96) / 96, "same"))
         if temps < 0.02 and np.argmax(e > 0.35 * e.max()) / sr > 0.02:
