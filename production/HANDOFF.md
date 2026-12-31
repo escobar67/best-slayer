@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-31, nuit (Claude, tâche de nuit, branche `claude/nuit-1231-golden` → `claude/project-thread-nyxdc1`) : **cartes, salon et écran de fin du Débordement
+  comparés au jeu Godot, 0 écart.** Module cloud `cartes_golden` (tests `BestSlayer.CartesGolden.*`), références `Private/PvP/Tests/BSCartesGolden.h`, régénérées par
+  `godot --headless --path . unreal/tools/cloud-tests/modules/cartes_golden.tscn`. Couvre : 54 suites de 30 offres de niveau (`pvp_items.gd > roll_level_offer` :
+  attaque, défense, augment de kit, spéciale, malchance, repli quand tous les objets sont au maximum, prises rognées aux plafonds), Sceau de l'ultime, Poche profonde
+  et Coup de grâce, bots « aléatoire » du salon tirés par graine (`pvp_lobby_model.gd > resolve`, graines négatives et 64 bits comprises), défilement des choix,
+  pourcentages des Fanaux, raison, titre, résultat et meilleures valeurs de l'écran de fin. Données : `pvp_items.json` tel quel (sans `Data/reglages`).
+  Chaque famille vue rouge sur une valeur faussée. Pas d'autre fichier du jeu touché. **Attend le PC** : `Automation RunTests BestSlayer.CartesGolden`.
 - 2026-12-31, fin de nuit (Claude, même fil, PR 582) : **3e relecture (6/10 sur `63f1910b`), défauts d'image corrigés sans le PC.** Passage PC : 1 229 tests, 0 rouge, 8 parties filmées
   sur 8 gagnées, coupé avant les 3 dernières. Héros brûlés en blanc = lampes d'effets en carré inverse, sans limite de près : nouvelle chute douce (`Vfx/BSSoftLamp.h`, à prendre pour
   toute lampe d'effet proche d'un corps) ; montants de porte cachés contre la caméra (`ABSMatchMarker::ClearView`) ; caméra qui suit la chute du boss sans viser le ciel (`BSBossCamera`) ;
