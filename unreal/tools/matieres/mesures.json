@@ -479,7 +479,7 @@
 	"soigneur": {
 		"avant": {
 			"A": {
-				"part": 0.147,
+				"part": 0.143,
 				"luminance": 0.092,
 				"saturation": 0.209,
 				"rugosite": 0.575,
@@ -487,20 +487,20 @@
 				"metal": 0.634
 			},
 			"B": {
-				"part": 0.36,
-				"luminance": 0.052,
-				"saturation": 0.243,
+				"part": 0.351,
+				"luminance": 0.056,
+				"saturation": 0.224,
 				"rugosite": 0.576,
 				"ecart_rugosite": 0.125,
-				"metal": 0.715
+				"metal": 0.716
 			},
 			"C": {
-				"part": 0.494,
-				"luminance": 0.117,
-				"saturation": 0.112,
+				"part": 0.506,
+				"luminance": 0.09,
+				"saturation": 0.137,
 				"rugosite": 0.89,
 				"ecart_rugosite": 0.121,
-				"metal": 0.012
+				"metal": 0.011
 			}
 		},
 		"apres": {
@@ -509,33 +509,33 @@
 				"saturation": 0.206,
 				"rugosite": 0.673,
 				"metal": 0.35,
-				"nu": 0.002,
+				"nu": 0.003,
 				"coulures": 0.0,
-				"teinte": 0.999,
-				"ecart": 0.069
+				"teinte": 0.998,
+				"ecart": 0.08
 			},
 			"B": {
-				"luminance": 0.052,
-				"saturation": 0.241,
-				"rugosite": 0.556,
+				"luminance": 0.056,
+				"saturation": 0.223,
+				"rugosite": 0.555,
 				"metal": 0.55,
 				"nu": 0.0,
 				"coulures": 0.0,
 				"teinte": 1.0,
-				"ecart": 0.026
+				"ecart": 0.019
 			},
 			"C": {
-				"luminance": 0.117,
-				"saturation": 0.115,
-				"rugosite": 0.878,
+				"luminance": 0.09,
+				"saturation": 0.139,
+				"rugosite": 0.882,
 				"metal": 0.0,
 				"nu": 0.0,
 				"coulures": 0.0,
 				"teinte": 1.0,
-				"ecart": 0.041
+				"ecart": 0.037
 			}
 		},
-		"empreinte": "2c7ec596500f1f1d"
+		"empreinte": "ebdfcf032cc3c96c"
 	},
 	"volant": {
 		"avant": {

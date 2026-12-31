@@ -847,7 +847,7 @@ def grounded(add_clips):
     return add
 
 
-def light_up(path):
+def light_up(path, paint=None):
     """Le maître d'Unreal multiplie la lueur par une texture (noire par défaut) : la matière « lueur » reçoit une image
     blanche, sa couleur reste dans les facteurs."""
     import json
@@ -860,6 +860,8 @@ def light_up(path):
     with tempfile.TemporaryDirectory() as folder:
         white.filepath_raw, white.file_format = os.path.join(folder, "blanc.png"), "PNG"
         white.save()
+        if paint:   # une lueur peinte (dégradé, veines) plutôt qu'un aplat
+            paint(white.filepath_raw)
         binary, index = add_image(gltf, binary, white.filepath_raw, "blanc")
     for mat in gltf["materials"]:
         if mat["name"].endswith("_lueur"):

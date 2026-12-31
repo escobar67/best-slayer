@@ -35,11 +35,11 @@ LOOK_H = {
     "h_cuivre": dict(base=(.350, .520, .465), base2=(.400, .430, .345), rough=.50, metal=.62, dessous=((.80, .62, .40), .30, 1.0), eclat=.05, rouille=0, arete=1.25, coule=((.52, .76, .66), .80), grain="martele", relief=.0034),
     "h_laiton": dict(base=(.560, .455, .255), base2=(.400, .335, .195), rough=.40, metal=.85, dessous=((.84, .72, .44), .26, 1.0), eclat=.02, rouille=0, arete=1.15, coule=((.27, .40, .33), .60), grain="martele", relief=.0024),
     "h_fer": dict(base=(.245, .255, .275), base2=(.165, .172, .190), rough=.50, metal=.70, dessous=((.66, .69, .73), .32, 1.0), eclat=.03, rouille=.16, arete=1.25, coule=((.08, .075, .075), .3), grain="martele", relief=.0030),
-    "h_fonte": dict(base=(.300, .300, .315), base2=(.205, .205, .220), rough=.62, metal=.50, dessous=((.62, .64, .67), .36, 1.0), eclat=.06, rouille=.30, arete=1.2, coule=((.13, .10, .09), .35), grain="coule_fonte", relief=.0046),
-    "h_toile": dict(base=(.830, .815, .755), base2=(.680, .662, .605), rough=.94, metal=0, dessous=((.80, .78, .72), .96, 0), eclat=.08, rouille=0, arete=.45, coule=((.36, .33, .29), .45), grain="toile", relief=.0028),
+    "h_fonte": dict(base=(.400, .400, .415), base2=(.285, .285, .300), rough=.62, metal=.50, dessous=((.62, .64, .67), .36, 1.0), eclat=.06, rouille=.30, arete=1.2, coule=((.13, .10, .09), .35), grain="coule_fonte", relief=.0046),
+    "h_toile": dict(base=(.730, .715, .655), base2=(.585, .568, .515), rough=.94, metal=0, dessous=((.80, .78, .72), .96, 0), eclat=.08, rouille=0, arete=.45, coule=((.36, .33, .29), .45), grain="toile", relief=.0028),
     "h_cuir": dict(base=(.430, .365, .295), base2=(.290, .240, .195), rough=.66, metal=0, dessous=((.66, .56, .44), .84, 0), eclat=.07, rouille=0, arete=1.0, coule=((.13, .10, .08), .45), grain="cuir", relief=.0026),
     "h_creuset": dict(base=(.200, .205, .215), base2=(.120, .122, .130), rough=.72, metal=.25, dessous=((.44, .46, .46), .55, .4), eclat=.10, rouille=0, arete=.9, coule=((.60, .80, .72), .60), grain="coule_fonte", relief=.0050),
-    "h_nacre": dict(base=(.520, .700, .630), base2=(.720, .740, .690), rough=.20, metal=0, dessous=((.42, .58, .52), .4, 0), eclat=.04, rouille=0, arete=.2, coule=((.92, .98, .92), .5), grain="emaille", relief=.0030),
+    "h_nacre": dict(base=(.480, .740, .640), base2=(.690, .820, .740), rough=.20, metal=0, dessous=((.42, .58, .52), .4, 0), eclat=.04, rouille=0, arete=.2, coule=((.92, .98, .92), .5), grain="emaille", relief=.0030),
 }
 LOOK.update(LOOK_H)
 for _k, _v in LOOK_H.items():
@@ -191,8 +191,8 @@ def head(B):
 
     def cape(u, v):   # bavolet sur la nuque et les épaules
         a = math.radians(-32 + 244 * u)
-        r = .125 + .110 * v + .012 * math.sin(6 * a + 2)
-        return (math.cos(a) * r * 1.08, -.235 + math.sin(a) * r * .86 + .02 * v, 1.765 - .175 * v - .02 * math.sin(a))
+        r = .125 + .105 * math.sin(1.45 * v) + (.004 + .016 * v) * math.sin(7 * a + 2)
+        return (math.cos(a) * r * 1.08, -.235 + math.sin(a) * r * .86 + .02 * v, 1.765 - .070 * v - .125 * v ** 2.4 - .02 * math.sin(a))
     cloth(B, cape, "head", "h_toile", nu=26, nv=8, tear=.22, seed=12, thick=.012)
 
     def visor(u, v, out=0.0):
@@ -205,7 +205,7 @@ def head(B):
         plaque(B, lambda u, v, a=a, b=b: visor(a + (b - a) * u, v), 12, 14, .014, "h_cuivre", "head", rolls="bh" + ("g" if a == 0 else "d"), roll=.0085, roll_kind="h_laiton", inner=tuple(H), studs=[(.16 if a == 0 else .84, q) for q in (.14, .5, .86)], stud=.012, stud_kind="h_laiton")
     for q in (.02, .98):   # haut et bas de la fente refermés par une bride
         plaque(B, lambda u, v, q=q: visor(.43 + .14 * u, min(1, max(0, q - .06 + .12 * v)), .010), 4, 2, .012, "h_laiton", "head", inner=tuple(H))
-    loft(B, [visor(.5, v, -.030) for v in (.10, .3, .5, .7, .90)], [(.017, .010), (.021, .010), (.022, .010), (.021, .010), (.015, .010)], "glow", "Slit", sides=8, res=2)
+    loft(B, [visor(.5, v, -.030) for v in (.03, .3, .5, .7, .97)], [(.024, .010), (.026, .010), (.027, .010), (.026, .010), (.024, .010)], "glow", "Slit", sides=8, res=2)
     shell(B, lambda u, v: visor(.30 + .40 * u, .06 + .88 * v, -.052), 8, 6, .006, "suie", "head")
     for s in (-1, 1):
         cyl(B, .034, .030, (.146 * s, H.y + .012, H.z + .035), "h_laiton", "head", rot=(0, 90, 0), sides=14, bevel=.005)
@@ -218,9 +218,9 @@ def arms(B):
     for arm, fore, sho, elb, hand in (("arm_l", "forearm_l", SHO_L, ELB_L, GRIP), ("arm_r", "forearm_r", SHO_R, ELB_R, GRIP2)):
         g = random.Random(len(arm) + int(sho.x * 100))
         n = 9
-        loft(B, [sho.lerp(elb, k / n) for k in range(n + 1)], [(.080 - .020 * k / n) * (1.07 if k % 2 else .96) * g.uniform(.93, 1.07) for k in range(n + 1)], "h_toile", arm, sides=14, res=2)
+        loft(B, [sho.lerp(elb, k / n) for k in range(n + 1)], [(.080 - .020 * k / n) * (1.03 if k % 2 else .98) * g.uniform(.96, 1.04) for k in range(n + 1)], "h_toile", arm, sides=14, res=2)
         strap(B, round_about(sho.lerp(elb, .55), .078, .078, 12, rot=(18, -30 if sho.x > 0 else 0, 0)), .032, arm, kind="h_cuir", buckle=3, res=1, up=(0, 0, 1))
-        sphere(B, .058, tuple(elb), "h_fer", fore, u=16, v=10)
+        sphere(B, .060, tuple(elb), "h_toile", fore, u=16, v=10)
         ax = (hand - elb).normalized()
         wrist = hand - ax * .075
         up = (0, 0, 1)
@@ -243,6 +243,8 @@ def skirts(B):
     cloth(B, pan(.115, .52, -.068, 1.205, 4, 1.4, -1, x0=-.050), "robe_front", "h_toile", nu=16, nv=14, tear=.24, seed=8, thick=.007)
     cloth(B, pan(.185, .62, .188, 1.225, 4, .8, 1, x0=.098), "robe_back", "h_toile", nu=18, nv=16, tear=.20, seed=15, thick=.007)
     cloth(B, pan(.170, .47, .184, 1.225, 4, 2.1, 1, x0=-.098), "robe_back", "h_toile", nu=16, nv=14, tear=.22, seed=21, thick=.007)
+    # ceinture : elle coiffe l'attache des pans
+    strap(B, [(math.cos(math.radians(a)) * .176, .053 + math.sin(math.radians(a)) * .152, 1.222 + .012 * math.sin(math.radians(3 * a))) for a in range(-90, 271, 15)], .066, "hips", kind="h_cuir", buckle=2, res=1, up=(0, -1, 0))
     # ce qu'il porte pour soigner : rouleaux de toile, une louche de coulée
     for x, z in ((.205, 1.135), (.232, 1.060)):
         cyl(B, .043, .120, (x, -.040, z), "h_toile", "hips", rot=(90, 0, 12), sides=16, bevel=.006)
@@ -315,11 +317,6 @@ def crucible(B):
     # la perle : une vraie sphère, plus grosse que le bord, qu'un bain de nacre retient par le bas
     rows = [(.035 + .208 * math.sin(math.radians(e)), max(.208 * math.cos(math.radians(e)), 0)) for e in range(-90, 91, 12)]
     turned(rows, 28, "glow", "Pearl", B, at=tuple(c))
-    for k in range(6):   # veines de nacre : la perle a une peau, et on la voit tourner
-        a0, g = 2 * math.pi * k / 6 + .4, random.Random(40 + k)
-        lift, bend = g.uniform(-15, 5), g.uniform(.7, 1.3)
-        loft(B, [c + Vector((0, 0, .035)) + Vector((math.cos(a0 + bend * q) * math.cos(e), math.sin(a0 + bend * q) * math.cos(e), math.sin(e))) * .2085
-                 for q in (j / 9 for j in range(10)) for e in (math.radians(lift + 86 * q),)], [.0095 * (1 - .75 * j / 9) for j in range(10)], "h_nacre", "Pearl", sides=5)
     # coquille : la nacre a figé en écailles autour de la perle, qui les soulève ; la lumière sort par les fentes
     def skin(a, z, out=0.0):
         h = min(max((z - .035) / .208, -1), 1)
@@ -477,7 +474,26 @@ class Pose:
 
     def rope_point(self, limb):
         p, q = self.world("Rope")
-        return p + q @ (HANDS[limb] - REST["Rope"])
+        along = HANDS[limb] - REST["Rope"]
+        return p + q @ (along + along.normalized() * getattr(self, "slide", 0.0))
+
+    def held(self, limb):
+        """Où le poing est vraiment (un bras trop court n'atteint pas toujours sa cible)."""
+        o, q = self.world(LINK[limb][1])
+        return o + q @ (HANDS[limb] - REST[LINK[limb][1]])
+
+    def grasp(self, poles, turns=10):
+        """La chaîne vient aux poings quand ils ne peuvent aller à elle : elle s'incline, et file un peu entre les doigts."""
+        for _ in range(turns):
+            for limb in "lr":
+                self.reach(limb, self.rope_point(limb), poles[limb])
+            if max((self.held(limb) - self.rope_point(limb)).length for limb in "lr") < .004:
+                break
+            o, q = self.world("Rope")
+            want = (self.held("l") + self.held("r")) / 2 - o
+            have = (self.rope_point("l") + self.rope_point("r")) / 2 - o
+            self.q["Rope"] = self.world(PARENT["Rope"])[1].inverted() @ have.rotation_difference(want) @ q
+            self.slide = max(-.45, min(.12, getattr(self, "slide", 0.0) + want.length - have.length))
 
     def keys(self):
         out = {}
@@ -511,6 +527,7 @@ def curve(keys, t):
 
 
 REST_TILT = 11.0     # au repos le creuset pend bas : il économise ses bras
+REST_PEARL = .58     # la perle couve : la lumière doit annoncer le soin, pas briller tout le temps
 FEET = {"L": (.0, .02, 0, 0), "R": (.0, -.03, 0, 0)}
 
 
@@ -518,7 +535,7 @@ def solve(c):
     """Pose complète à partir de commandes lisibles : bassin, buste, tête, fléau, balancements, pieds, mains."""
     p = Pose({"hips": c.get("hips", (0, 0, 0)), "chest": c.get("chest", (0, 0, 0)), "head": c.get("head", (0, 0, 0)), "Staff": (0, c.get("yaw", 0), c["tilt"]),
               "robe_front": c.get("front", (0, 0, 0)), "robe_back": c.get("back", (0, 0, 0))}, {"hips": c.get("loc", (0, 0, 0))})
-    pearl, slit = c.get("pearl", .80), c.get("slit", 1.0)   # la perle dit seule où il en est : repos, préparation, soin, mort
+    pearl, slit = c.get("pearl", REST_PEARL), c.get("slit", 1.0)   # la perle dit seule où il en est : repos, préparation, soin, mort
     p.light = {"Pearl@scale": pearl, "Pearl@loc": (0, 0, -.16 * max(0, 1 - pearl / .7)), "Slit@scale": slit, "Slit@loc": (0, -.05 * (1 - slit), 0)}
     p.upright("Hook", c.get("pot", (0, 0, 0)))
     p.q["Lantern"] = be.local_quat(*c.get("spill", (0, 0, 0)))
@@ -528,6 +545,9 @@ def solve(c):
         x, fwd, up, pitch = c.get("foot" + limb, FEET[limb])
         p.reach(limb, ANKLES[limb] + Vector((x, up, fwd)), Vector(c.get("knee" + limb, ((.22 if limb == "L" else -.22), 0, 1))))
         p.upright("foot_" + limb, (pitch, 0, -4 if limb == "L" else 4))
+    poles = {limb: Vector(c.get("elbow" + limb, ((.75, -.55, -.10) if limb == "l" else (-.75, -.60, .05)))) for limb in "lr"}
+    if c.get("holdl", 1.0) == c.get("holdr", 1.0) == 1.0:
+        p.grasp(poles)
     for limb in "lr":
         hold = c.get("hold" + limb, 1.0)
         goal = p.rope_point(limb)
@@ -536,7 +556,7 @@ def solve(c):
             free = q + r @ (Vector(c["free" + limb]) - Vector((0, 0, 0)))
             free.y = max(free.y, .085)   # une main tombée repose sur le sol
             goal = free.lerp(goal, hold)
-        p.reach(limb, goal, Vector(c.get("elbow" + limb, ((.75, -.55, -.10) if limb == "l" else (-.75, -.60, .05)))))
+        p.reach(limb, goal, poles[limb])
     return p
 
 
@@ -586,7 +606,7 @@ def clips():
 
     def idle(t):
         w = wave(t)
-        return dict(pearl=.80 + .025 * wave(t, 2), tilt=REST_TILT + 3.0 * w, loc=(-.012 + .012 * wave(t, 1, .1), .0, -.045 + .012 * wave(t, 2)), hips=(2, 0, -1.5 * w), chest=(5 + 1.2 * wave(t, 2, .1), 2 * w, 2.5 * w),
+        return dict(pearl=REST_PEARL + .025 * wave(t, 2), tilt=REST_TILT + 3.0 * w, loc=(-.012 + .012 * wave(t, 1, .1), .0, -.045 + .012 * wave(t, 2)), hips=(2, 0, -1.5 * w), chest=(5 + 1.2 * wave(t, 2, .1), 2 * w, 2.5 * w),
                     head=(4 - 2 * wave(t, 2), 14 * wave(t, 1, .2), -2 * w), pot=(2.5 * wave(t, 1, .25), 0, 5 * wave(t, 1, -.12)), mass=(-2 * w, 8 * w, -4 * wave(t, 1, -.1)),
                     front=(1.5 * wave(t, 2), 0, 0), back=(-1.5 * wave(t, 2), 0, 1.5 * w))
 
@@ -603,8 +623,8 @@ def clips():
         lf, lu, lp = step(t)
         rf, ru, rp = step(t + .5)
         w, b = wave(t, 1, .12), wave(t, 2, .02)
-        return dict(tilt=6 + 6.5 * wave(t, 1, .02), loc=(.022 * w, .02, -.075 + .024 * b), hips=(6, 7 * wave(t, 1, .25), -3 * w), chest=(13 + 2 * b, -8 * wave(t, 1, .25), 4 * w),
-                    head=(-10 - 2 * b, 4 * wave(t, 1, .25), -2 * w), pot=(13 + 7 * wave(t, 2, .2), 0, 9 * wave(t, 1, -.15)), mass=(11 + 5 * wave(t, 2, .3), 10 * w, -7 * wave(t, 1, -.1)),
+        return dict(tilt=6 + 9 * wave(t, 1, -.06), loc=(.044 * w, .02, -.095 + .040 * b), hips=(6, 10 * wave(t, 1, .25), -6.5 * w), chest=(15 + 4 * wave(t, 2, -.08), -13 * wave(t, 1, .25), 9 * w),
+                    head=(-12 - 4 * wave(t, 2, -.08), 6 * wave(t, 1, .25), -4 * w), pot=(15 + 10 * wave(t, 2, .12), 0, 9 * wave(t, 1, -.15)), mass=(13 + 8 * wave(t, 2, .2), 10 * w, -7 * wave(t, 1, -.1)),
                     front=(-15 + 9 * wave(t, 2, .1), 0, 0), back=(-24 + 9 * wave(t, 2, .35), 0, 3 * w), footL=(-.02, lf, lu, lp), footR=(.02, rf, ru, rp))
 
     def windup(t):
@@ -612,9 +632,9 @@ def clips():
         # il va chercher la chaîne, puis s'y pend de tout son poids ; petit cran de retenue à mi-course
         pull = curve([(0, 0), (.16, -.10), (.46, .62), (.56, .60), (.86, 1.0), (.9, 1.0)], s)
         shake = .9 * math.sin(s * 70) * max(0, s - .60) / .3
-        return dict(pearl=.80 + .34 * ease(s / .85) + .02 * math.sin(s * 70) * max(0, s - .55), rope=(-13 * max(0, pull), 0, 0), elbowl=(1.0, -.15, .10), elbowr=(-1.0, -.25, .10), tilt=REST_TILT - 50 * pull + shake, loc=(-.02 + .05 * pull, -.03 * pull, -.045 - .13 * max(0, pull)), hips=(2 - 4 * pull, 0, 0), chest=(5 - 3 * pull, 10 * pull, -5 * pull),
-                    head=(4 - 30 * pull, 26 * pull, 0), pot=(0, 0, -10 * wave(s, 1.6) * (1 - .6 * s)), mass=(0, 12 * pull, 6 * wave(s, 1.5)),
-                    front=(4 * pull, 0, 0), back=(-6 * pull, 0, 0), footL=(.03 * max(0, pull), .02 + .10 * max(0, pull), 0, 0), footR=(-.05 * max(0, pull), -.03 - .06 * max(0, pull), 0, 0))
+        return dict(pearl=REST_PEARL + .58 * ease(s / .85) + .02 * math.sin(s * 70) * max(0, s - .55), rope=(-13 * max(0, pull), 0, 13 * max(0, pull)), elbowl=(1.0, -.15, .10), elbowr=(-1.0, -.25, .10), tilt=REST_TILT - 50 * pull + shake, loc=(-.02 + .05 * pull, -.03 * pull, -.045 - .29 * max(0, pull)), hips=(2 + 5 * pull, 0, 3 * pull), chest=(5 + 15 * pull, 13 * pull, -9 * pull),
+                    head=(4 - 44 * pull, 18 * pull, 0), pot=(0, 0, -10 * wave(s, 1.6) * (1 - .6 * s)), mass=(0, 12 * pull, 6 * wave(s, 1.5)),
+                    front=(4 * pull, 0, 0), back=(-6 * pull, 0, 0), footL=(.10 * max(0, pull), .02 + .14 * max(0, pull), 0, 0), footR=(-.12 * max(0, pull), -.03 - .10 * max(0, pull), 0, 0))
 
     end = windup(1.0)
 
@@ -622,12 +642,12 @@ def clips():
         s = t * 1.0
         rest = idle(0.0)
         # il lâche : le creuset tombe, rebondit au bout de sa course ; la chaîne lui arrache les bras vers le haut
-        tilt = curve([(0, end["tilt"]), (.10, 41, "chute"), (.20, 26), (.32, 37), (.44, 31), (.66, 32), (1.0, rest["tilt"])], s)
+        tilt = curve([(0, end["tilt"]), (.10, 35, "chute"), (.20, 19), (.32, 29), (.44, 23), (.66, 24), (1.0, rest["tilt"])], s)
         got = curve([(0, 0), (.10, 1, "chute"), (.62, .90), (1.0, 0)], s)
         mix = lambda k, a: tuple(e + (q - e) * got + (r - e) * (0 if s < .10 else ease((s - .10) / .9)) * (1 - got) for e, q, r in zip(end.get(k, (0, 0, 0)), a, rest.get(k, (0, 0, 0))))  # noqa: E731
-        return dict(pearl=curve([(0, 1.14), (.10, 1.18), (.62, .52), (1.0, .80)], s), tilt=tilt, loc=mix("loc", (.0, .05, .0)), hips=mix("hips", (7, 0, 0)), chest=mix("chest", (15, -12, 7)), head=mix("head", (-6, -20, 0)),
-                    pot=(0, 0, 26 * math.exp(-3.0 * s) * wave(s, 2.1)), spill=(curve([(0, 0), (.08, 0), (.17, 46, "sec"), (.62, 38), (1.0, 0)], s), 0, 0), mass=(0, 12 * (1 - s), 20 * math.exp(-3 * s) * wave(s, 2.3, .5)),
-                    rope=(-13 * math.exp(-4 * s) * math.cos(2 * math.pi * 2.6 * s), 0, 0), front=(-16 * got, 0, 0), back=(-20 * got, 0, 0),
+        return dict(pearl=curve([(0, REST_PEARL + .58), (.10, 1.24), (.62, .34), (1.0, REST_PEARL)], s), tilt=tilt, loc=mix("loc", (.0, .05, .012)), hips=mix("hips", (-3, 0, 0)), chest=mix("chest", (-6, -12, 6)), head=mix("head", (6, -26, 0)),
+                    pot=(0, 0, 26 * math.exp(-3.0 * s) * wave(s, 2.1)), spill=(curve([(0, 0), (.08, 0), (.17, 68, "sec"), (.62, 60), (1.0, 0)], s), 0, 0), mass=(0, 12 * (1 - s), 20 * math.exp(-3 * s) * wave(s, 2.3, .5)),
+                    rope=(-13 * math.exp(-4 * s) * math.cos(2 * math.pi * 2.6 * s), 0, 13 * math.exp(-5 * s)), front=(-16 * got, 0, 0), back=(-20 * got, 0, 0),
                     footL=tuple(a + (b - a) * ease((s - .55) / .4) for a, b in zip(end["footL"], FEET["L"])), footR=tuple(a + (b - a) * ease((s - .40) / .4) for a, b in zip(end["footR"], FEET["R"])))
 
     def hit(t):
@@ -644,11 +664,12 @@ def clips():
         fall = curve([(0, 0), (.16, 0), (.52, 1, "chute"), (1.3, 1)], s)
         fold = curve([(0, 0), (.46, 0), (.86, 1, "chute"), (.94, .955), (1.02, 1), (1.3, 1)], s)
         let = curve([(0, 1), (.30, 1), (.44, 0), (1.3, 0)], s)
-        return dict(pearl=curve([(0, .80), (.12, 1.05, "sec"), (.50, .80), (.86, .55), (1.12, .03)], s), slit=curve([(0, 1), (.70, 1), (.95, .02)], s), tilt=r["tilt"] - 26 * jerk + 7 * fold, loc=(-.012 - .03 * fold, -.05 * jerk + .10 * fall + .07 * fold, -.045 - .545 * fall - .105 * fold), hips=(2 - 6 * jerk + 12 * fall + 42 * fold, 4 * fold, -5 * fold),
-                    chest=(5 - 12 * jerk + 8 * fall + 23 * fold, 8 * jerk - 6 * fold, -4 * fold), head=(4 - 14 * jerk + 16 * fall - 12 * fold, 12 * jerk - 26 * fold, 10 * fold),
+        lean = curve([(0, 0), (.14, -7, "sec"), (.46, 17, "chute"), (.60, 12), (.86, -4), (1.3, -4)], s)
+        return dict(pearl=curve([(0, REST_PEARL), (.12, 1.0, "sec"), (.50, .70), (.86, .45), (1.12, .03)], s), slit=curve([(0, 1), (.70, 1), (.95, .02)], s), tilt=curve([(0, r["tilt"]), (.14, -15, "sec"), (.44, 30, "chute"), (.58, 14), (.72, 26), (.95, 47), (1.3, 47)], s), loc=(-.012 - .03 * fold, -.05 * jerk + .10 * fall + .07 * fold, -.045 - .545 * fall - .105 * fold), hips=(2 - 6 * jerk + 12 * fall + 42 * fold, 4 * fold, -5 * fold),
+                    chest=(5 - 12 * jerk + 16 * fall + 15 * fold, 8 * jerk - 6 * fold, lean), head=(4 - 14 * jerk + 16 * fall - 12 * fold, 12 * jerk - 26 * fold, 10 * fold),
                     pot=(24 * wave(s, .8) * (1 - fold), 0, 14 * jerk), spill=(58 * fold, 0, -26 * fold), mass=(-20 * jerk * (1 - fold), 0, -12 * jerk), rope=(20 * jerk * (1 - fold), 0, 0),
                     front=(-8 * fall - 26 * fold, 0, 0), back=(6 * fall - 30 * fold, 0, 0), footL=(.05 * fall, .02 - .42 * fall, .150 * fall, 74 * fall), footR=(-.05 * fall, -.03 - .44 * fall, .150 * fall, 74 * fall),
-                    holdl=let, holdr=let, freel=(.42, .10 - .05 * fold, .42 + .10 * fold), freer=(-.44, .02 - .02 * fold, .40 + .12 * fold))
+                    holdl=let, holdr=let, freel=(.42, .10 - .05 * fold, .42 + .10 * fold), freer=(-.36, .02 - .02 * fold, .40 + .12 * fold))
 
     for name, length, fn in (("idle", 2.6, idle), ("move", .80, move), ("attack_windup", .9, windup), ("attack", 1.0, attack), ("hit", .32, hit), ("death", 1.3, death)):
         n = max(2, round(length * be.FPS))
@@ -677,6 +698,45 @@ def add_clips(rig, B):
         print("SOL %-14s %+.1f cm (%s à %.2f)" % (name, low[0] * 100, low[1], low[2]))
         done[name] = (length, [(t, p.keys()) for t, p in keys])
     be.add_clips(rig, done, {n: {"*": "LINEAR"} for n in done})
+
+
+def molten(path, wide=256, high=128):
+    """Peau de la perle : cœur blanc, filets menthe plus sourds, dessous dans l'ombre du bain ; à droite, la fente du masque."""
+    import numpy as np
+    x, y = np.meshgrid(np.arange(wide) / wide, (np.arange(high) + .5) / high)
+    a = 2 * np.pi * x / .875
+    swirl = np.sin(3 * a + 9 * y + 1.3 * np.sin(2 * a - 7 * y)) + .6 * np.sin(5 * a - 13 * y + 1.7 * np.sin(a + 5 * y))
+    k = np.clip(.62 + .26 * swirl, 0, 1) * np.clip((y - .18) / .45, 0, 1) ** .8
+    slit = np.clip(np.minimum(y, 1 - y) / .28, .12, 1)
+    k = np.where(x >= .90, slit, k)
+    low, high_ = np.array((.020, .150, .105)), np.array((1.0, 1.0, 1.0))
+    rgb = low + (high_ - low) * k[..., None] ** 1.5
+    img = bpy.data.images.new("lueur", wide, high, alpha=False)
+    out = np.ones((high, wide, 4), np.float32)
+    out[..., :3] = np.where(rgb <= .0031308, rgb * 12.92, 1.055 * rgb ** (1 / 2.4) - .055)
+    img.pixels.foreach_set(out.ravel())
+    img.filepath_raw, img.file_format = path, "PNG"
+    img.save()
+
+
+def wrap_light(body):
+    """Dépliage de la lueur : longitude et hauteur sur la perle, bande de droite pour la fente."""
+    me = body.data
+    uv = me.uv_layers.active.data
+    slit = body.vertex_groups["Slit"].index
+    zs = [v.co.z for v in me.vertices if v.groups and v.groups[0].group == slit]
+    c = POT + Vector((0, 0, .035))
+    for f in me.polygons:
+        if not me.materials[f.material_index].name.endswith("_lueur"):
+            continue
+        far = [math.atan2(me.vertices[i].co.y - c.y, me.vertices[i].co.x - c.x) / (2 * math.pi) % 1 for i in f.vertices]
+        seam = max(far) - min(far) > .5
+        for i, vi, a in zip(f.loop_indices, f.vertices, far):
+            v = me.vertices[vi]
+            if v.groups[0].group == slit:
+                uv[i].uv = (.95, (v.co.z - min(zs)) / (max(zs) - min(zs)))
+            else:
+                uv[i].uv = (.875 * (a + 1 if seam and a < .5 else a) if not seam else .875 * min(1, a if a > .5 else 1), min(max((v.co.z - c.z) / .416 + .5, .01), .99))
 
 
 def export(rig, path):
@@ -715,8 +775,9 @@ def main():
     else:
         path = os.path.join(os.environ.get("BS_SORTIE", eb.OUT), NAME + ".glb")
         et.finish(B, rig, path)
+        wrap_light(next(o for o in bpy.data.objects if o.type == "MESH" and o.parent == rig))
         export(rig, path)
-        eb.light_up(path)
+        eb.light_up(path, molten)
     print("ÉCRIT", path, os.path.getsize(path) // 1024, "Ko")
 
 
