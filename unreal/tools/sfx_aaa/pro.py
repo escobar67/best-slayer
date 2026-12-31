@@ -279,7 +279,39 @@ def monte(nom, i, couches, T, niveau, long, stereo, marge=None, seul=False, part
     return y if stereo else y[:, 0]
 
 
-def entier(nom, i, couches, T, long, stereo=False, part=0.35, un_choc=False, serre=2.0, chute=(14, 32)):
+def large(y, but=-7.0):
+    """Le grave au centre (sous 180 Hz), le reste ouvert : l'écart entre les deux côtés vise but dB sous le centre, comme les prises pro."""
+    m, c = y.mean(1), (y[:, 0] - y[:, 1]) / 2
+    c = signal.sosfiltfilt(signal.butter(2, 180, "hp", fs=SR, output="sos"), c)
+    e = np.sqrt((c ** 2).mean()) / (np.sqrt((D.hp(m, 180) ** 2).mean()) + 1e-9)
+    if e > 1e-3:
+        c = c * np.clip(D.db(but) / e, 0.25, 3)
+    return np.stack([m + c, m - c], 1)
+
+
+def comble(y, plus=14.0, creux=10.0):
+    """Une annonce d'attaque monte d'un trait : entre ses deux temps forts, ce qui tombe à plus de creux dB remonte (de plus dB au maximum), comme un fader.
+    Rien n'est ajouté : c'est la matière déjà là qui s'entend."""
+    m, pas = D.K(mono(y)), 240
+    v = 20 * np.log10(np.sqrt(np.convolve(m ** 2, np.ones(1440) / 1440, "same"))[::pas] + 1e-6)
+    g = np.zeros(len(v))
+    for i in range(1, len(v) - 1):
+        bord = min(v[:i].max(), v[i + 1:].max())          # le plus faible des deux sommets qui l'entourent
+        g[i] = np.clip(bord - creux - v[i], 0, plus)
+    f = np.hanning(15)[1:-1]
+    g = np.convolve(g, f / f.sum(), "same")
+    z = y * D.db(np.interp(np.arange(len(y)), np.arange(len(g)) * pas, g))[:, None]
+    return z * min(1, 0.85 / np.abs(z).max())
+
+
+def detache(y, t, plus=3.0, creux=6.0):
+    """La claque se détache du corps : +plus dB pendant 12 ms, un creux de 30 à 65 ms, puis le corps revient. C'est ce contraste qui frappe."""
+    u = np.arange(len(y)) / SR - t
+    g = plus * np.clip(1 - np.maximum(u - 0.012, 0) / 0.012, 0, 1) * (u > -0.02) - creux * np.exp(-((u - 0.045) / 0.017) ** 2)
+    return y * D.db(g)[:, None]
+
+
+def entier(nom, i, couches, T, long, stereo=False, part=0.35, un_choc=False, serre=2.0, chute=(14, 32), eclats=None):
     """Un coup laissé entier : prises alignées et mélangées, leur queue vit. un_choc : une remontée qui passerait pour un second coup est
     tenue sous le choc, puis descend d'au moins « chute » dB par seconde (sous 1,2 kHz, au-dessus). Rendu à pleine échelle : c'est le volume de l'événement (construire.py) qui fait son niveau dans le jeu."""
     rng = np.random.default_rng([zlib.crc32(nom.encode()), i])
@@ -294,17 +326,29 @@ def entier(nom, i, couches, T, long, stereo=False, part=0.35, un_choc=False, ser
             a = 0
         bouts.append((x * D.db(c.g), a))
         fin = max(fin, a + len(x))
+    if eclats:
+        # une prise différente à gauche et à droite, plus fine et un peu en retard : la matière s'ouvre autour du choc
+        for cote in (0, 1):
+            x, k = L(eclats[0], hp=700, jeu=1.5).rend(i, rng, 1 + cote)
+            x = np.stack([mono(x), mono(x)], 1) * D.db(eclats[1]) * ((1, 0.2) if cote == 0 else (0.2, 1))
+            a = D.n(T + 0.012 + 0.016 * cote) - k
+            x, a = (x[-a:], 0) if a < 0 else (x, a)
+            bouts.append((x, a))
+            fin = max(fin, a + len(x))
     y = np.zeros((fin, 2))
     for x, a in bouts:
         y[a:a + len(x)] += x
     if not stereo:
         y = np.repeat(mono(y)[:, None], 2, 1)
+    else:
+        y = large(y)
     y = allege(filtre(y, 30, "hp"), part)[:D.n(long)]
     y *= meurt(len(y), D.n(T + 0.45 * (long - T)), 36)[:, None]
     if un_choc:
         # l'aigu à part : un rebond net dans la prise (tôle, éclat) s'entend comme un second coup même sous un grave plus fort
         haut = signal.sosfiltfilt(signal.butter(2, 1200, "hp", fs=SR, output="sos"), y, axis=0)
         y = devant(y - haut, T, 4, chute[0]) + devant(haut, T, 6, chute[1])
+        y = detache(y, T)
     # quelques dB de densité sur la pointe, comme une console poussée : le corps ne bouge pas
     y = arrondi(y * 0.84 * D.db(serre) / np.abs(y).max(), 0.84)
     e = np.abs(y).max(1)
@@ -327,8 +371,9 @@ def egales(prises):
     return out
 
 
-def son(nom, prises, *couches, niveau=0.0, long=None, stereo=False, T=None, marge=None, seul=False, coup=None, part=None, chute=(14, 32)):
+def son(nom, prises, *couches, niveau=0.0, long=None, stereo=False, T=None, marge=None, seul=False, coup=None, part=None, chute=(14, 32), eclats=None):
     """Déclare le son d'un événement. T : instant du temps fort, si l'ancien son ne fait pas foi.
-    coup : le son reste entier (voir entier) et sonne à ce niveau dans le jeu, en dB ; « ancien » = au niveau de l'ancien. chute : voir entier."""
+    coup : le son reste entier (voir entier) et sonne à ce niveau dans le jeu, en dB ; « ancien » = au niveau de l'ancien. chute : voir entier.
+    eclats : (prises, dB) ouvertes à gauche et à droite du choc."""
     assert nom not in RECETTES, nom
-    RECETTES[nom] = dict(prises=prises, couches=couches, niveau=niveau, long=long, stereo=stereo, T=T, marge=marge, seul=seul, coup=coup, part=part, chute=chute)
+    RECETTES[nom] = dict(prises=prises, couches=couches, niveau=niveau, long=long, stereo=stereo, T=T, marge=marge, seul=seul, coup=coup, part=part, chute=chute, eclats=eclats, choc=False)

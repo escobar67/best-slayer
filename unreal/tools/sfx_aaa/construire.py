@@ -85,11 +85,11 @@ def fabrique(nom):
         if r["coup"] is None:
             x = pro.monte(nom, i, r["couches"], T, niveau + r["niveau"], r["long"], r["stereo"], *devant(nom), part_grave(nom))
         else:
-            x = pro.entier(nom, i, r["couches"], T, r["long"], r["stereo"], r["part"] or 0.35, isinstance(r["coup"], (int, float)), chute=r["chute"])
-        xs.append(x)
+            x = pro.entier(nom, i, r["couches"], T, r["long"], r["stereo"], r["part"] or 0.35, r["choc"] or isinstance(r["coup"], (int, float)), chute=r["chute"], eclats=r["eclats"])
+        xs.append(pro.comble(x, creux=99 if nom.endswith(("_press", "_ram", "_saws", "_furnace", "_rebuild", "_magnet", "_meltdown")) else 10) if "_windup_" in nom else x)
     for i, x in enumerate(xs if r["coup"] is None else pro.egales(xs)):
         out = os.path.join(UE, "Audio", "sfx", "ue_pro_{}_{}.ogg".format(nom, i + 1))
-        with sf.SoundFile(out, "w", D.SR, 2 if r["stereo"] else 1, format="OGG", subtype="VORBIS", compression_level=0.2) as h:
+        with sf.SoundFile(out, "w", D.SR, 2 if r["stereo"] else 1, format="OGG", subtype="VORBIS", compression_level=0.35) as h:
             for k in range(0, len(x), 48000):
                 h.write(x[k:k + 48000])
         faits.append(os.path.basename(out))

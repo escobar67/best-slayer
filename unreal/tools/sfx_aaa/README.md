@@ -56,17 +56,24 @@ Demandé par Juan David : « il faut un juge pour les sfx, qui va juger la quali
 | 3e passage | 5,7 | 6,9 | **7,4** |
 | Côté pro (`oreille.py`, juste à 91 %) | 44 % | 4 % | 39 % |
 
-Coups complets (`juge.py --coups`), le 31/12 au soir, après son retour « pas que contre les boss, mais aussi quand on tape les monstres » :
+Coups complets (`juge.py --coups`), le 31/12 au soir. Trois relecteurs neufs, à ± 1 point ; « avant » = ce que Juan David a entendu à 18 h 32 (« c'est mieux mais pas encore AAA ») :
 
-| Relecteur neuf | Anciens | 2e version (13 h 38) | Version actuelle |
+| Dernier relecteur | Anciens | Avant | Maintenant |
 |---|---|---|---|
-| Monstre de fer | 6,5 | 6,8 | **7,1** |
-| Monstre de chair, d'os, de roche, de verre | 6,6 | 7,0 | **7,3** |
-| Boss de métal | 5,8 | 7,0 | **7,5** |
-| Boss de chair ou de verre | 5,7 | 7,2 | **7,4** |
-| Annonces d'attaque des boss (retouchées ensuite) | 5,8 | anciennes | **6,7** |
+| Monstre de fer | 5 | 6,5 | **7** |
+| Monstre de chair, d'os, de roche, de verre | 5 | 7 | 6,5 |
+| Boss de métal | 5 | 6,5 | **7** |
+| Boss de chair ou de verre | 4,5 | 7 | 6,5 |
+| Annonces d'attaque des boss (trous comblés ensuite) | 4 | - | **5** |
 
-Reste sous 8 : le fer n'est pas reconnu en premier, chair et roche se ressemblent trop, annonces encore proches d'un impact.
+Aucun ne voit de l'AAA, et l'écart avec la version d'avant tient dans leur marge d'erreur. Ce qui a changé est mesuré :
+
+- **Largeur** : les coups étaient en mono. Grave au centre, reste ouvert (`large`), éclats différents à gauche et à droite (`eclats`) : -11 dB, comme les prises pro (-5 à -13). Dans Unreal, `StereoSpread` les garde ouverts.
+- **Claque détachée** (`detache`) : +3 dB, puis un creux à 45 ms, puis le corps. **Infra-grave bref** (`GRAVE`) et **queue du lieu** (`SALLE`).
+- **Matière** (`TINTE`, `FER`, `MOUILLE`) : la note du métal frappé, accordée à la taille de la cible. Le réseau entend du fer sur le Faucheur, un choc sourd sur la cuve, de l'os sur le Volant ; il n'entend plus « coup de feu » sur les boss de métal.
+- **Annonces** (`comble`) : la matière déjà là remonte entre les deux temps, sauf où deux attaques se confondraient (contrôle `check_sounds.py`).
+
+Reste sous 8 : chair, os et roche proches les uns des autres, annonces, attaques de boss tenues, vapeur du Contremaître dont le sommet tombe 0,16 s après le coup.
 
 **Limite connue** : le relecteur voit des images et des mesures. Il a donné 7 à la version refusée et 5 aux prises pro brutes (plus longues qu'un son de jeu).
 Sa note sert à trouver des défauts, pas à dire que c'est AAA. Point faible des deux juges : chocs très courts et pas de géant (21 à 25 % côté pro).

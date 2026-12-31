@@ -56,6 +56,9 @@ namespace
 	constexpr float ArenaReverbFadeS = 1.f;
 	/** Envoi de réverbération des sons du jeu (0..1, réglage manuel de l'atténuation PanOnly). */
 	constexpr float PanOnlyReverbSend = 0.5f;
+	/** Écart entre les deux côtés d'un son stéréo posé dans l'arène (cm). 200 par défaut : presque mono à la distance de la caméra ;
+	 * ici un coup proche s'ouvre sur toute l'image et un coup lointain se resserre. Sans effet sur un son mono. */
+	constexpr float StereoSpreadCm = 1200.f;
 
 	EBSMusicPhase MusicPhaseOf(EBSMatchPhase Phase)
 	{
@@ -97,6 +100,7 @@ void UBSAudioSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	PanOnly = NewObject<USoundAttenuation>(this);
 	PanOnly->Attenuation.bAttenuate = false;
 	PanOnly->Attenuation.bSpatialize = true;
+	PanOnly->Attenuation.StereoSpread = StereoSpreadCm;
 	// Envoi de réverbération fixe (pas la courbe par distance du moteur, trop mouillée au loin) : avec Gain 0,32 de
 	// UReverbEffect et le volume de la carte, l'écho reste vers −20 dB comme le wet 0,08 à 0,16 de Godot.
 	PanOnly->Attenuation.bEnableReverbSend = true;

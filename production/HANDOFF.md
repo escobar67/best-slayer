@@ -11,6 +11,8 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-31, nuit (Claude, même fil, PR 594) : **coups et annonces de boss repris après « c'est mieux mais pas encore AAA »** : largeur stéréo (dans les sons et dans `BSAudioSubsystem`), claque détachée du corps, infra-grave, queue, note du métal selon la cible.
+  Relecteurs neufs : 6,5 à 7 sur les coups, 5 sur les annonces, donc **pas encore AAA selon eux** ; seule l'oreille de Juan David tranche. Pack remplacé (22,7 Mo), jamais entendu en jeu.
 - 2026-12-31, soir (Claude, même fil, PR 594) : **coups portés refaits sur les 10 monstres et les 4 boss, 28 annonces d'attaque des boss refaites** (« pas que contre les boss, mais aussi quand on tape les monstres »).
   Jugés comme le jeu les joue, arme et matière mélangées (`coup.py`, `juge.py --coups`) : 7,1 à 7,5 par un relecteur neuf, anciens 5,7 à 6,6. 254 événements, 955 fichiers. Danger audible : tout passe.
   Pack à jour, **pas encore installé sur le PC, donc jamais entendu en jeu**. Reste : fer pas assez reconnu, annonces des ennemis ordinaires, pas, voix (environ 253 événements d'origine).

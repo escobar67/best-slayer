@@ -393,6 +393,9 @@ Noms seulement : aucun son de ces banques n'est dans le dépôt.
 - free_sounds_-_cinematic_series_1791mb / Cinematic_Expressions_-_Designed / DSGNBram_BRAAM_AGGRESSIVE-Call_For_War_B00M_CXDS_G
 - free_sounds_-_cinematic_series_1791mb / Cinematic_Expressions_-_Designed / WHSH_WHOOSH_LIGHT-Spherical_Flute_B00M_CXDS_G
 - free_sounds_-_cinematic_series_1791mb / Cinematic_Hits_-_Construction_Kit / CHAINImpt_HIT-Metal_Crash_Medium_Chain_Smash_B00M_CHCK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Hits_-_Construction_Kit / DSGNBass_HIT-Sub_Effect_02_B00M_CHCK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Hits_-_Construction_Kit / DSGNBoom_HIT-Boom_14_B00M_CHCK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Hits_-_Construction_Kit / DSGNMisc_TAIL-Reverb_Metal_01_B00M_CHCK
 - free_sounds_-_cinematic_series_1791mb / Cinematic_Hits_-_Construction_Kit / FIREBrst_SWEETENER-Element_Fire_01_B00M_CHCK
 - free_sounds_-_cinematic_series_1791mb / Cinematic_Hits_-_Construction_Kit / METLCrsh_HIT-Metal_Crash_Large_Boxes_B00M_CHCK
 - free_sounds_-_cinematic_series_1791mb / Cinematic_Hits_-_Construction_Kit / METLImpt_HIT-Metal_Hit_Large_Damper_B00M_CHCK
@@ -403,6 +406,7 @@ Noms seulement : aucun son de ces banques n'est dans le dépôt.
 - free_sounds_-_cinematic_series_1791mb / Cinematic_Hits_-_Designed / DSGNTonl_HIT-SciFi_08_B00M_CHDS
 - free_sounds_-_cinematic_series_1791mb / Cinematic_Horror_-_Construction_Kit / METLImpt_LOW-Clang_B00M_HRCK
 - free_sounds_-_cinematic_series_1791mb / Cinematic_Horror_-_Designed / DSGNRise_REVERSED-Rumble_Rise_B00M_HRDS
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Impacts_-_Construction_Kit / DSGNMisc_TAIL-Washed_Out_Slam_B00M_CICK
 - free_sounds_-_cinematic_series_1791mb / Cinematic_Impacts_-_Designed / DSGNImpt_HIT_AGGRESSIVE-Slap_My_Crunch_Up_B00M_CIDS
 - free_sounds_-_cinematic_series_1791mb / Cinematic_Impacts_-_Designed / DSGNImpt_HIT_SOFT-Iridium_B00M_CIDS
 - free_sounds_-_cinematic_series_1791mb / Cinematic_Metal_-_Construction_Kit / BELLMisc_Impact_Brass_Bell_P0_B00M_CMCK

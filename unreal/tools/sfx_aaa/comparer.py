@@ -46,17 +46,19 @@ def main():
                 m = np.median([mesures(x) for x in xs], 0)
                 print("{:32} {:3} {:5.2f} {:5.0f} {:5.2f}  {:24} {:6.1f} {:6.1f} {:5.1f}".format(k if not neuf else "   nouveau", len(xs), *m[:3], " ".join("{:3.0f}".format(v) for v in m[3:8]), *m[8:]))
     elif mode == "--montage":
-        vide = np.zeros(D.n(0.45))
+        vide = np.zeros((D.n(0.45), 2))
         out = []
         for k in noms:
             vol = D.db(ev[k].get("volume_db", 0) + 5)
             for neuf in (False, True):
-                for x in lire(ev, k, neuf)[:3 if neuf else 2]:
+                for f in ["ue_pro_{}_{}.ogg".format(k, i + 1) for i in range(min(RECETTES[k]["prises"], 3))] if neuf else ev[k]["files"][:2]:
+                    x = sf.read(chemin(f), always_2d=True)[0]
+                    x = np.repeat(x, 2, 1) if x.shape[1] == 1 else x      # tel qu'il est livré, largeur comprise
                     out += [x * min(vol, 1), vide[:D.n(0.25)]]
                 out.append(vide)
             out.append(vide)
         y = np.concatenate(out)
-        with sf.SoundFile(sortie, "w", D.SR, 1, format="OGG", subtype="VORBIS") as h:
+        with sf.SoundFile(sortie, "w", D.SR, 2, format="OGG", subtype="VORBIS") as h:
             for i in range(0, len(y), 48000):
                 h.write(y[i:i + 48000])
         print(sortie, "{:.0f} s".format(len(y) / D.SR), len(noms), "événements")

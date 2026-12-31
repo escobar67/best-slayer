@@ -33,9 +33,10 @@ def evenements(neuf):
 
 
 def joue(piste, ev, nom, t, k):
-    """Ajoute l'événement à la piste (mono), sa prise k, à son volume."""
+    """Ajoute l'événement à la piste (gauche, droite), sa prise k, à son volume."""
     e = ev[nom]
-    x = D.read(C.chemin(e["files"][k % len(e["files"])])) * D.db(e.get("volume_db", 0))
+    x, _ = sf.read(C.chemin(e["files"][k % len(e["files"])]), always_2d=True)
+    x = x * D.db(e.get("volume_db", 0))
     a = D.n(t)
     piste[a:a + len(x)] += x[:max(len(piste) - a, 0)]
 
@@ -53,15 +54,15 @@ def coup(piste, ev, h, cible, t, k, arme="swing", touche="impact", crit=False):
 def console(x):
     """Le compresseur général du jeu, en gros : au-dessus de -6 dB, 2 pour 1."""
     from scipy.ndimage import maximum_filter1d
-    e = np.maximum(maximum_filter1d(np.abs(x), D.n(0.008)), 1e-9)
+    e = np.maximum(maximum_filter1d(np.abs(x).max(1), D.n(0.008)), 1e-9)
     g = np.minimum(1, (e / 0.5) ** -0.5)
     w = np.hanning(D.n(0.01))
-    return np.clip(x * np.convolve(g, w / w.sum(), "same"), -0.99, 0.99)
+    return np.clip(x * np.convolve(g, w / w.sum(), "same")[:, None], -0.99, 0.99)
 
 
 def combat(ev, h, cible):
     """Trois coups, un critique, le final ; un ennemi en meurt, un boss annonce et répond."""
-    p = np.zeros(D.n(6.2 if cible in BOSS else 3.6))
+    p = np.zeros((D.n(6.2 if cible in BOSS else 3.6), 2))
     for i, (t, crit) in enumerate(((0.05, 0), (0.45, 0), (0.85, 1))):
         coup(p, ev, h, cible, t, i, crit=crit)
     joue(p, ev, HEROS[h] + "_finisher", 1.45, 0)
@@ -78,33 +79,39 @@ def combat(ev, h, cible):
     return console(p)
 
 
+def precedent():
+    """Un ancien pack décompressé (BS_PRECEDENT), au même format que evenements()."""
+    dossier = os.path.join(os.environ["BS_PRECEDENT"], "Audio", "sfx")
+    C.DIRS = (dossier,) + C.DIRS
+    with open(os.path.join(os.environ["BS_PRECEDENT"], "Data", "audio_refonte.json"), encoding="utf-8") as h:
+        vieux = {k: {**e, "files": [os.path.join(dossier, f) for f in e["files"]]} for k, e in json.load(h)["audio_overlay"]["events"].items()}
+    C.DIRS = C.DIRS[1:]
+    return {**C.anciens(), **vieux}
+
+
 def main():
     if "--combat" in sys.argv:
         k = sys.argv.index("--combat")
         out, mots = sys.argv[k + 1], sys.argv[k + 2:]
-        vieux, neuf, bouts = evenements(False), evenements(True), []
+        vieux, neuf, bouts = precedent() if os.environ.get("BS_PRECEDENT") else evenements(False), evenements(True), []
         for i, cible in enumerate(c for c in ENNEMIS + BOSS if not mots or c in mots):
             h = list(HEROS)[i % 4]
-            bouts += [combat(vieux, h, cible), np.zeros(D.n(0.4)), combat(neuf, h, cible), np.zeros(D.n(0.9))]
+            bouts += [combat(vieux, h, cible), np.zeros((D.n(0.4), 2)), combat(neuf, h, cible), np.zeros((D.n(0.9), 2))]
             print("{:7.1f} s  {} contre {}".format(sum(map(len, bouts[:-4])) / D.SR, h, cible))
         x = np.concatenate(bouts)
-        with sf.SoundFile(out, "w", D.SR, 1, format="OGG", subtype="VORBIS") as f:
+        with sf.SoundFile(out, "w", D.SR, 2, format="OGG", subtype="VORBIS") as f:
             for a in range(0, len(x), 48000):
                 f.write(x[a:a + 48000])
         return
     os.makedirs(sys.argv[1], exist_ok=True)
     versions = [("a", evenements(False)), ("n", evenements(True))]
     if os.environ.get("BS_PRECEDENT"):                            # un ancien pack décompressé : p_
-        C.DIRS = (os.path.join(os.environ["BS_PRECEDENT"], "Audio", "sfx"),) + C.DIRS
-        with open(os.path.join(os.environ["BS_PRECEDENT"], "Data", "audio_refonte.json"), encoding="utf-8") as h:
-            vieux = {k: {**e, "files": [os.path.join(C.DIRS[0], f) for f in e["files"]]} for k, e in json.load(h)["audio_overlay"]["events"].items()}
-        C.DIRS = C.DIRS[1:]
-        versions.append(("p", {**C.anciens(), **vieux}))
+        versions.append(("p", precedent()))
     for lettre, ev in versions:
         for h in HEROS:
             for cible in ENNEMIS + BOSS:
                 for k in range(2):
-                    p = np.zeros(D.n(1.5))
+                    p = np.zeros((D.n(1.5), 2))
                     coup(p, ev, h, cible, 0.0, k)
                     sf.write(os.path.join(sys.argv[1], "{}_{}_{}_{}.wav".format(lettre, h, cible, k)), console(p), D.SR)
 
