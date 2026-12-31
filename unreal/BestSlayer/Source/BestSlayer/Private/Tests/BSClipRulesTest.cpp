@@ -57,7 +57,9 @@ BS_TEST(FBSClipRulesBossTest, "BestSlayer.Presentation.BossClipFollowsState")
 	BS_TRUE("Changement de phase", BossClip(BossTransition, FString(), 0.f, ClipTestBossThreshold, Has, FString(), false) == FString("phase"));
 	BS_TRUE("Étourdi", BossClip(BossStunned, FString(), 0.f, ClipTestBossThreshold, Has, FString(), false) == FString("stunned"));
 	BS_TRUE("Mort", BossClip(BossDead, FString(), 0.f, ClipTestBossThreshold, Has, FString(), false) == FString("death"));
-	BS_TRUE("Aucun clip : rien ne change", BossClip(BossChoose, FString(), 0.f, ClipTestBossThreshold, TSet<FString>(), FString(), false).IsEmpty());
+	BS_TRUE("Aucun clip : rien ne change", BossClip(BossActive, FString(), 0.f, ClipTestBossThreshold, TSet<FString>(), FString(), false).IsEmpty());
+	// Comme boss_model.gd : immobile au choix, « idle » est demandé tel quel ; l'animateur ne joue rien s'il manque
+	BS_TRUE("Choix immobile sans clip : idle demandé", BossClip(BossChoose, FString(), 0.f, ClipTestBossThreshold, TSet<FString>(), FString(), false) == FString("idle"));
 	BS_FALSE("Pas de « hit » sur le boss pendant une préparation", BossHitAllowed(BossWindup));
 	BS_TRUE("« hit » sur le boss quand il choisit", BossHitAllowed(BossChoose));
 	BS_PASS;
