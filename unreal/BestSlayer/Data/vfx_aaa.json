@@ -98,9 +98,9 @@
 	},
 	"ult_stage": {
 		"_doc": "Ultime du héros local (BSAaaUltStage) : dark = part de lumière retirée aux ombres et aux tons moyens, grey = part de couleur retirée, vignette ; les hautes lumières gardent leur éclat. hold_s = nuit tenue après le dernier coup, fade_s = retour. image_* = silhouettes laissées par Demain-9 : durée, liseré, cœur.",
-		"dark": 0.6,
-		"grey": 0.5,
-		"vignette": 0.75,
+		"dark": 0.4,
+		"grey": 0.35,
+		"vignette": 0.5,
 		"hold_s": 0.55,
 		"fade_s": 0.6,
 		"image_s": 0.95,
