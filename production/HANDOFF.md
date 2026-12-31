@@ -11,6 +11,11 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-31 (Claude, fil « Refaire le modèle du Soigneur en Unreal », par-dessus la PR 582) : **le Soigneur n'est plus un cône gris.** Peseur de fonderie, une balance qui
+  marche (Q-106) : `enm_soigneur_jeu.glb` fabriqué par `unreal/tools/blender/enemy_healer.py` (modèle, squelette, 6 clips ; Godot n'est plus utilisé pour lui). Matière à trois
+  emplacements, plaques, trophée d'Élite et portrait refaits. Règles de soin inchangées. Planche : `production/qa/evidence/unreal-soigneur-2026-12-31/`.
+  Refaire : `python3 unreal/tools/blender/enemy_healer.py`, puis `matieres/cuire_masques.py`, `matieres/accorder.py`, `arena/foule/plaques.py`, `render_portraits.py` (tous avec `soigneur`).
+  Pas vu dans Unreal. **Attend le PC** : `prepare-models.ps1`, import, `setup_materials.py`, puis le regarder soigner au milieu d'une horde.
 - 2026-12-31, nuit (Claude, même fil, PR 582) : **2e relecture sur le PC (5,5/10, plus sévère que la 1re), défauts de combat corrigés.** Passage PC sur `573219ee` : 1 228 tests, 0 rouge,
   10 parties gagnées sur 11. Écran noir au Radôme = un éclat de pierre des effets, énorme près de la lentille : taille bornée selon la distance à l'œil (`BSVfxSim.cpp`, `StoneSpan`) ;
   mort d'un boss cadrée 4 s et héros écarté de la dépouille (`BossCameraFallS`, `FBSEndShot::StepOut`, `UBSEndStage::ClearCorpse`) ; vêtements blancs moins brûlés (`PALE_KNEE`,

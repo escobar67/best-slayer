@@ -22,7 +22,7 @@ DOC = ("Plaques d'armure de la jauge de rupture (ABSEnemyBase::DrawPlates), écr
        "quand un modèle change. types > at : quatre plaques du torse puis quatre du dos, chacune [droite, dos, haut, puis la même "
        "normale] en mètres du jeu au repos, portée par `bone` ; size : demi-largeur (m).")
 # Hauteur du rang de plaques, en part de la taille du modèle
-CHEST = {"faucheur": .69, "tank": .67, "petard": .55, "tireur": .66, "fissureur": .6, "soigneur": .52, "volant": .55, "arpenteur": .72, "bourdon": .66, "glaneur": .5}
+CHEST = {"faucheur": .69, "tank": .67, "petard": .55, "tireur": .66, "fissureur": .6, "soigneur": .53, "volant": .55, "arpenteur": .72, "bourdon": .66, "glaneur": .5}
 ANGLES = (-48, -16, 16, 48)
 # Le Tank tient son bouclier à gauche : ses plaques glissent du côté découvert
 TURN = {"tank": -20}

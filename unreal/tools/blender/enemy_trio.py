@@ -1207,7 +1207,8 @@ def light_copy(B, body, budget):
                 row.append(index[v])
             polys.append(row)
         lost += hidden(bm, BVHTree.FromPolygons(verts, polys), faces)
-    bmesh.ops.delete(bm, geom=lost, context="FACES")
+    whole = {i for i, m in enumerate(low.data.materials) if m.name[2:].split(".")[0] in getattr(B, "whole", ())}   # genres gardés entiers
+    bmesh.ops.delete(bm, geom=[f for f in lost if f.material_index not in whole], context="FACES")
     bm.to_mesh(low.data)
     bm.free()
     glow = {i for i, m in enumerate(low.data.materials) if m.name.startswith("k_glow")}

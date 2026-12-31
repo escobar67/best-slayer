@@ -8,7 +8,7 @@
 		"petard": {"bone": "body", "at_m": [0, 0.2, 0.65], "lean_deg": 0, "size": 0.75},
 		"tireur": {"bone": "body", "at_m": [0, 0.3, 1.15], "lean_deg": 0, "size": 0.95},
 		"fissureur": {"bone": "chest", "at_m": [0, 0.2, 0.9], "lean_deg": 10, "size": 0.9},
-		"soigneur": {"bone": "chest", "at_m": [0, 0.32, 1.4], "lean_deg": 5, "size": 1.0},
+		"soigneur": {"bone": "chest", "at_m": [0, 0.32, 1.4], "lean_deg": 5, "size": 0.85},
 		"volant": {"bone": "Frame", "at_m": [0, 0.1, 0.95], "lean_deg": 35, "size": 0.95},
 		"arpenteur": {"bone": "hips", "at_m": [0, 0.2, 2.15], "lean_deg": 12, "size": 1.15},
 		"bourdon": {"bone": "torso", "at_m": [0, 0.25, 1.95], "lean_deg": 8, "size": 1.15},

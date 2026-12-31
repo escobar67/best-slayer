@@ -20,6 +20,7 @@ import random
 import sys
 
 import bpy
+import bmesh  # noqa: E402  (fourni par bpy)
 from mathutils import Matrix, Quaternion, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -309,7 +310,7 @@ def crucible(B):
     band(B, (x, y, c.z - .232), .222, .222, .040, "h_laiton", "Lantern", sides=28)
     for a in range(0, 360, 45):
         d = Vector((math.cos(math.radians(a)), math.sin(math.radians(a)), 0))
-        dome(B, c + d * .238 + Vector((0, 0, -.232)), d, .013, "h_fer", "Lantern")
+        dome(B, c + d * .214 + Vector((0, 0, -.232)), d, .013, "h_fer", "Lantern")
     # la perle : une vraie sphère, plus grosse que le bord, qu'un bain de nacre retient par le bas
     rows = [(.035 + .208 * math.sin(math.radians(e)), max(.208 * math.cos(math.radians(e)), 0)) for e in range(-90, 91, 12)]
     turned(rows, 28, "glow", "Lantern", B, at=tuple(c))
@@ -321,12 +322,24 @@ def crucible(B):
     g = random.Random(4)
     tall = (.196, .090, .150, .058, .172, .112, .070)
     for i, z1 in enumerate(tall):
-        a0, w0, lean = 2 * math.pi * (i + g.uniform(-.12, .12)) / len(tall), g.uniform(.34, .43), g.uniform(-.28, .28)
+        a0, w0, lean = 2 * math.pi * (i + .3 + g.uniform(-.12, .12)) / len(tall), g.uniform(.34, .43), g.uniform(-.28, .28)
         z0 = -.070
-        shell(B, lambda u, v: skin(a0 + lean * v * v + w0 * (2 * u - 1) * (1 - v ** 2.4) ** .8, z0 + (z1 - z0) * v, .010 + .016 * v * v + .007 * math.cos(math.pi * (u - .5))), 8, 9, .011, "h_nacre", "Lantern")
+        shell(B, lambda u, v: skin(a0 + lean * v * v + w0 * (2 * u - 1) * max(1 - v ** 2.4, .02) ** .8, z0 + (z1 - z0) * v, .010 + .016 * v * v + .007 * math.cos(math.pi * (u - .5))), 8, 9, .011, "h_nacre", "Lantern")
+        outward(B.parts[-1].data)
     # nacre figée : débords et larmes, du côté du bec
     drips(B, [pot(u, 1.0, 1.0) + Vector((0, 0, .004)) for u in (.61, .67, .735, .20, .93)], .014, "h_nacre", "Lantern", seed=7, out=(0, -1, 0))
     loft(B, [pot(u, .985, 1.02) + Vector((0, 0, .014)) for u in (k / 30 for k in range(31))], [.013 * (1.35 if k % 3 else .8) for k in range(31)], "h_nacre", "Lantern", sides=6)
+
+
+def outward(me):
+    """Faces d'une pièce fermée tournées vers le dehors : le calcul automatique se trompe sur une tôle fine et courbée."""
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    if bm.calc_volume(signed=True) < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+        bm.to_mesh(me)
+        print("RETOURNÉE", me.name)
+    bm.free()
 
 
 def counterweight(B):
@@ -378,6 +391,7 @@ def build(form="A"):
     B = Foe("soigneur", NACRE)
     B.max_tris = 19500
     B.glow_strength = 4.0
+    B.whole = ("glow", "h_nacre")   # perle et écailles se touchent presque : le tri des faces cachées y trouait la lumière
     legs(B)
     torso(B)
     head(B)
