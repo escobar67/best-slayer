@@ -1089,13 +1089,17 @@ def bake(folder, out_json, notes):
     loose = lean(pack, loose, M + "Spine", (0, 0, 1), ramp(len(loose[HAND]), (0.15, 0), (0.25, 30)))         # le buste reste vers la cible
     loose = join([(loose, 0), (home(0.42), 0.40)])
     n = len(loose[HAND])
-    late = ramp(n, (0.17, 0), (0.34, 1), (0.58, 0))                                                          # l'élan continue après la frappe, le bassin s'assoit
-    for bone, size in ((M + "Spine", -14), (M + "Spine2", -10), (M + "Head", 14)):
+    late = ramp(n, (0.15, 0), (0.40, 1), (0.64, 0))                                                          # après la frappe, hanches et épaules continuent de tourner
+    dst = pack.world(loose, loose)
+    feet = {side: dst[M + side + "Foot"][:, :3].copy() for side in ("Left", "Right")}
+    for bone, size in ((M + "Hips", -16), (M + "Spine", -12), (M + "Spine2", -10), (M + "Head", 24)):
         loose = lean(pack, loose, bone, (0, 0, 1), size * late)
     loose = lean(pack, loose, M + "Spine", (1, 0, 0), -8 * late)
-    dst = pack.world(loose, loose)
-    loose[M + "Hips"][:, 2] -= 5 * late
-    loose = pack.reach(loose, {side: dst[M + side + "Foot"][:, :3] for side in ("Left", "Right")})
+    over = ramp(n, (0.12, 0), (0.34, 1), (0.60, 0))[:, None]                                                 # le poids passe sur la jambe gauche, le pied droit suit
+    ahead = feet["Left"] - loose[M + "Hips"][:, :3]
+    loose[M + "Hips"][:, :3] += over * (ahead * [0.45, 0.45, 0] + [0, 0, -4])
+    feet["Right"] += over * [9, 14, 0] + ramp(n, (0.16, 0), (0.25, 1), (0.34, 0))[:, None] * [0, 0, 5]
+    loose = pack.reach(loose, feet)
     keep("kit__charge_release", "Greystone Attack_PrimaryC, 0,50 à 0,73 s, buste retenu de 30°, élan qui continue, puis garde", loose, impact=0.108)
     joins["charge (fin) vers relâché"] = gaps(at("kit__charge_hold", 2.25)[1], 0, at("kit__charge_release", 0)[1], 0)
     turnip = take("Ability_E")
@@ -1138,11 +1142,11 @@ def bake(folder, out_json, notes):
     keep("quaternius__ultimate_greystone", "Greystone Ability_Ultimate : épée au ciel puis plantée", join([
         (still, 0), (part(sky, [(0, 0.35), (0.16, 0.85), (0.24, 0.95)]), 0.12), (part(sky, [(0, 3.36), (0.06, 3.42), (0.68, 3.68), (1.30, 4.36)]), 0.06)]), impact=0.30, how="fixe", tenue_s=[0.30, 0.92])
     whirl = take("Ability_R", "kwang")
-    vault = join([(still, 0), (part(whirl, [(0, 0.08), (0.16, 0.34), (0.30, 0.525), (0.38, 0.60), (0.80, 1.0)]), 0.10), (home(0.68), 0.62)])
+    vault = join([(still, 0), (part(whirl, [(0, 0.08), (0.16, 0.34), (0.30, 0.525), (0.36, 0.575)]), 0.10), (home(0.95), 0.44)])
     vault[M + "Hips"][:, 2] += 35 * ramp(len(vault[HAND]), (0.03, 0), (0.17, 1), (0.20, 1), (0.29, 0))       # bassin au sommet : 1,3 fois plus haut
     # après l'impact : les genoux s'écrasent, le souffle soulève le buste, puis le corps se redresse
     n = len(vault[HAND])
-    sink = ramp(n, (0.31, 0), (0.43, 1), (0.50, 1), (0.85, 0))
+    sink = ramp(n, (0.30, 0), (0.36, 1), (0.39, 1), (0.58, 0))                                              # tenue brève : le jeu ralentit après l'impact
     breath = ramp(n, (0.45, 0), (0.60, 1), (1.05, 1), (1.30, 0)) * np.sin((np.arange(n) / FPS - 0.45) * 2 * np.pi / 0.55)
     vault = lean(pack, vault, M + "Spine", (1, 0, 0), -12 * sink + 3.5 * breath)
     vault = lean(pack, vault, M + "Spine2", (1, 0, 0), -5 * sink + 3 * breath)
@@ -1151,7 +1155,8 @@ def bake(folder, out_json, notes):
     vault[M + "Hips"][:, 2] -= 10 * sink
     vault = pack.reach(vault, {side: dst[M + side + "Foot"][:, :3] for side in ("Left", "Right")})
     vault = aim(pack, vault, HAND, "lame", (0.87, 0.30, -0.33), sink)                       # la pointe reste au-dessus du sol
-    keep("quaternius__ultimate", "Kwang Ability_R, élan resserré, saut rehaussé de 35 cm, genoux écrasés puis redressement", vault, impact=0.30, how="fixe", tenue_s=[0.42, 0.80])
+    vault = aim(pack, vault, HAND, "lame", (0.25, 0.60, 0.76), ramp(n, (0.39, 0), (0.54, 1), (0.60, 1), (0.80, 0)))   # la lame se relève devant lui avant la garde
+    keep("quaternius__ultimate", "Kwang Ability_R, élan resserré, saut rehaussé de 35 cm, genoux écrasés puis redressement", vault, impact=0.30, how="fixe", tenue_s=[0.30, 0.39])
     dive = part(sky, [(0, 1.60), (0.5, 1.95)])
     dive[M + "Hips"][:, 2] = 100.0 + 2.0 * np.sin(np.linspace(0, np.pi, len(dive[HAND])))
 
@@ -1169,13 +1174,13 @@ def bake(folder, out_json, notes):
     keep("proc__plunge_dive", "Greystone Ability_Ultimate, 1,60 à 1,95 s, corps ramassé, épée en pieu devant", dive)
     ram = part(sky, [(0, 3.38), (0.10, 3.44), (0.20, 3.50)])
     ram = stake(ram, (-10, 40, 72), np.ones(len(ram[HAND])), 0.9, 5)
-    plant = join([({b: k[-1:] for b, k in dive.items()}, 0), (ram, 0.07), (home(0.55), 0.45)])
+    plant = join([({b: k[-1:] for b, k in dive.items()}, 0), (ram, 0.07), (home(0.55), 0.38)])
     n = len(plant[HAND])                       # la lame sort du sol coude près du corps, avant que le jeu ne reprenne l'attente (0,37 s)
     path = lambda *stops: np.stack([ramp(n, *[(t, p[i]) for t, p in stops]) for i in range(3)], 1)
     w = ramp(n, (0.19, 0), (0.24, 1), (0.50, 1), (0.64, 0))
-    plant = carry(pack, plant, "Right", path((0.20, (-10, 40, 72)), (0.35, (-34, 6, 92)), (0.52, (-34.3, -23, 92.2))), path((0.19, (-1.0, -0.3, 0.9)), (0.33, (-0.35, -1.0, -0.2))), w)
-    plant = aim(pack, plant, HAND, "lame", path((0.20, (-0.42, 0.09, -0.90)), (0.35, (-0.50, 0.62, -0.60)), (0.52, (-0.38, 0.85, -0.36))), w)
-    plant = grip(pack, plant, still, ramp(n, (0.21, 0), (0.30, 1), (0.40, 1), (0.56, 0)), 19)
+    plant = carry(pack, plant, "Right", path((0.20, (-10, 40, 72)), (0.30, (-30, 12, 76)), (0.38, (-34, -2, 80)), (0.52, (-34.3, -23, 92.2))), path((0.19, (-1.0, -0.3, 0.9)), (0.32, (-0.4, -0.7, -1.0))), w)
+    plant = aim(pack, plant, HAND, "lame", path((0.20, (-0.42, 0.09, -0.90)), (0.32, (-0.50, 0.68, -0.52)), (0.52, (-0.38, 0.85, -0.36))), w)
+    plant = grip(pack, plant, still, ramp(n, (0.20, 0), (0.24, 1), (0.42, 1), (0.56, 0)), 16)
     keep("proc__plunge_plant", "Greystone Ability_Ultimate, 3,38 à 3,50 s, épée plantée devant, retirée dès 0,20 s, puis garde", plant, impact=0.07, how="fixe")
     dash = join([(still, 0), (part(take("Sprint_Fwd_Start", "kwang"), [(0, 0.30), (0.22, 0.55)]), 0.08)])
     n = len(dash[HAND])

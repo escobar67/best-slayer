@@ -99,7 +99,7 @@
    "boucle": false,
    "pied_le_plus_bas_cm": -0.0,
    "lame_sous_le_sol_cm": 0.0,
-   "secousse_main_cm": 12.4,
+   "secousse_main_cm": 12.3,
    "impact_s": 0.153,
    "impact_vitesse_max_s": 0.117,
    "coup": "de côté",
@@ -189,13 +189,13 @@
   "quaternius__ultimate": {
    "source": "Kwang Ability_R, élan resserré, saut rehaussé de 35 cm, genoux écrasés puis redressement",
    "images_par_s": 60,
-   "duree_s": 1.5,
+   "duree_s": 1.3333,
    "boucle": false,
    "pied_le_plus_bas_cm": -0.0,
    "lame_sous_le_sol_cm": 0.0,
    "tenue_s": [
-    0.42,
-    0.8
+    0.3,
+    0.39
    ],
    "secousse_main_cm": 47.1,
    "impact_s": 0.3,
@@ -218,7 +218,7 @@
    "duree_s": 0.7667,
    "boucle": false,
    "pied_le_plus_bas_cm": -0.0,
-   "lame_sous_le_sol_cm": 32.4,
+   "lame_sous_le_sol_cm": 32.5,
    "secousse_main_cm": 12.9,
    "impact_s": 0.07,
    "impact_vitesse_max_s": 0.0,
