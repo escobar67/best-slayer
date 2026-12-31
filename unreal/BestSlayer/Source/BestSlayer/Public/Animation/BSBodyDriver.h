@@ -45,11 +45,12 @@ public:
 	bool IsConfigured() const { return Setup.IsValid(); }
 
 	void ClipChanged(const FString& Name, float BlendS);
-	/** Nom demandé par l'animateur, quand une préparation emprunte le clip d'un autre geste : c'est lui qui dit le rôle. bBorrowed : ce n'est pas son clip à l'écran, son geste écrit ne se joue pas. */
+	/** Nom demandé par l'animateur, quand une préparation emprunte le clip d'un autre geste : c'est lui qui dit le rôle. bBorrowed : ce n'est pas son clip à l'écran (emprunt, ou geste d'un pack), son geste écrit ne se joue pas. */
 	void Named(const FString& Name, bool bBorrowed = false);
 	/** Coup reçu : sens (monde) et force, 1 = léger. */
 	void Strike(const FVector& PushWorld, bool bHeavy);
 	const FString& GetClipName() const { return Clip; }
+	bool OwnsClip() const { return bOwnClip; }
 	/** Un geste de riposte est posé, parfois sur le clip d'attente : les appuis sont gardés, le regard et le souffle s'effacent comme pour une attaque. */
 	void SetGesturing(bool bIn) { Input.bStance = bIn; }
 	/** Pieds que ce geste lève (noms d'os). */

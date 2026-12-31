@@ -37,6 +37,9 @@ namespace
 		}
 		for (const FString& One : Wanted)
 		{
+			const FString Pack = Model.PackObjectPath(One);
+			UAnimSequence* const Better = Pack.IsEmpty() ? nullptr : LoadObject<UAnimSequence>(nullptr, *Pack, nullptr, LOAD_NoWarn | LOAD_Quiet);
+			if (Better) { return Better; }
 			if (UAnimSequence* Found = LoadObject<UAnimSequence>(nullptr, *Model.ClipObjectPath(One), nullptr, LOAD_NoWarn | LOAD_Quiet))
 			{
 				return Found;

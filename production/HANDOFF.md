@@ -11,6 +11,9 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-31, soir (Claude, PR 595) : **le jeu Unreal accepte des gestes de packs sous licence** (demande de Juan David : refaire toutes les animations du Fantassin). Un clip placé dans
+  `Content/BestSlayer/AnimationsParagon/fantassin/` sous le nom du geste du jeu passe devant celui du modèle (`presentation.json > clip_pack`, impacts dans `Data/clips_fantassin.json`),
+  sans geste écrit par-dessus ; `bs.Anim.Pack 0` pour comparer. Ces fichiers restent sur le PC, jamais dans le dépôt (public). Sans eux, rien ne change. **Gestes eux-mêmes : en cours sur le PC.**
 - 2026-12-31 (Claude, PR posée sur la 582) : **nouveau Fantassin sans cape dans Unreal** (modèle fourni par Juan David, Q-120). Préparé par `unreal/tools/heros/fantassin_sans_cape.py`
   (os remis au repère du jeu, 53 gestes recalés, poing fermé sur l'épée, lames contre le dos, lueur des fissures), masque de matières recuit, `etoffes.json > fantassin > waiting` : ni os
   ni simulation de cape, bras gauche libre. Preuves : `production/qa/evidence/unreal-fantassin-sans-cape-2026-12-31/`. **Jamais compilé MSVC ni vu en jeu : P120.**
