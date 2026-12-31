@@ -379,6 +379,7 @@ Noms seulement : aucun son de ces banques n'est dans le dépôt.
 ## Banque du projet (`tools/audio/SFX`, sur le PC : BOOM Library, Flame Sound, 99Sounds, SS Braaams)
 
 - 99SxFS_Cinematic_Sounds / 99SxFS_Cinematic_Sounds / SOUNDS / SFX / Riser_Short_02
+- 99SxFS_Cinematic_Sounds / 99SxFS_Cinematic_Sounds / SOUNDS / SFX / Tension_Clock_02_120_BPM
 - VD_Sounds / fire_fireball_01
 - VD_Sounds / fire_ignite_01
 - VD_Sounds / heal_revive_01
@@ -400,6 +401,7 @@ Noms seulement : aucun son de ces banques n'est dans le dépôt.
 - free_sounds_-_cinematic_series_1791mb / Cinematic_Hits_-_Designed / DSGNStngr_HIT-Metal_Crash_17_B00M_CHDS
 - free_sounds_-_cinematic_series_1791mb / Cinematic_Hits_-_Designed / DSGNStngr_HIT-Slam_10_B00M_CHDS
 - free_sounds_-_cinematic_series_1791mb / Cinematic_Hits_-_Designed / DSGNTonl_HIT-SciFi_08_B00M_CHDS
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Horror_-_Construction_Kit / METLImpt_LOW-Clang_B00M_HRCK
 - free_sounds_-_cinematic_series_1791mb / Cinematic_Horror_-_Designed / DSGNRise_REVERSED-Rumble_Rise_B00M_HRDS
 - free_sounds_-_cinematic_series_1791mb / Cinematic_Impacts_-_Designed / DSGNImpt_HIT_AGGRESSIVE-Slap_My_Crunch_Up_B00M_CIDS
 - free_sounds_-_cinematic_series_1791mb / Cinematic_Impacts_-_Designed / DSGNImpt_HIT_SOFT-Iridium_B00M_CIDS
@@ -430,18 +432,21 @@ Noms seulement : aucun son de ces banques n'est dans le dépôt.
 - free_sounds_-_cinematic_series_1791mb / Cinematic_Strikes_-_Designed / DSGNStngr_HIT-Aggressive_Gut_Punch_B00M_CSDS
 - free_sounds_-_cinematic_series_1791mb / Cinematic_Strikes_-_Designed / DSGNStngr_PUNCH-Stubby_B00M_CSDS
 - free_sounds_-_cinematic_series_1791mb / Cinematic_Trailers_-_Construction_Kit / FIREWhsh_WHOOSH-Fire_Torch_Med_Flange_RL_B00M_CTRCK
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Trailers_-_Construction_Kit / GLASCrsh_IMPACT-Glass_Debris_B00M_CTRCK
 - free_sounds_-_cinematic_series_1791mb / Cinematic_Trailers_-_Construction_Kit / WHSH_WHOOSH-Synth_Big_Flame_B00M_CTRCK
-- free_sounds_-_cinematic_series_1791mb / Cinematic_Trailers_-_Designed_2 / DSGNStngr_HIT-Drum_Soft_Flutes_B00M_CTDS2
 - free_sounds_-_cinematic_series_1791mb / Cinematic_Trailers_-_Designed / WHSH_WHOOSH-Firesworn_B00M_CTRDS
+- free_sounds_-_cinematic_series_1791mb / Cinematic_Trailers_-_Designed_2 / DSGNStngr_HIT-Drum_Soft_Flutes_B00M_CTDS2
 - processed_impacts_534mb / DSGNDist_TRANSITION-Lightning_Strike_01_B00M_PI
 - processed_impacts_534mb / DSGNDist_TRANSITION-Lightning_Strike_02_B00M_PI
 - processed_impacts_534mb / DSGNDist_TRANSITION-Lightning_Strike_03_B00M_PI
 - processed_impacts_534mb / DSGNMisc_IMPACT-Bubbles_B00M_PI
 - processed_impacts_534mb / DSGNMisc_IMPACT-Bubbling_Filter_Modulation_01_B00M_PI
+- processed_impacts_534mb / DSGNMisc_IMPACT-Bubbling_Filter_Modulation_03_B00M_PI
 - processed_impacts_534mb / DSGNMisc_IMPACT-Bubbly_Chatter_B00M_PI
 - processed_impacts_534mb / DSGNMisc_IMPACT-Rock_B00M_PI
 - processed_impacts_534mb / DSGNMisc_IMPACT-Rubber_Snap_On_Vase_02_B00M_PI
 - processed_impacts_534mb / DSGNMisc_IMPACT-Slap_Vegetable_Tail_B00M_PI
 - processed_impacts_534mb / DSGNMisc_TRANSITION-Zap_Tent_Movement_01_B00M_PI
 - processed_impacts_534mb / DSGNMisc_TRANSITION-Zap_Tent_Movement_02_B00M_PI
+- processed_impacts_534mb / DSGNWhsh_TRANSITION-Hydrophone_Cracks_Fast_02_B00M_PI
 - processed_impacts_534mb / DSGNWhsh_TRANSITION-Tonal_Noise_Arrow_Fast_02_B00M_PI
