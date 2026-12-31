@@ -1,0 +1,40 @@
+{
+  "materials": [
+    "/Game/BestSlayer/Materials/Vfx/M_AaaFlipAdd.M_AaaFlipAdd",
+    "/Game/BestSlayer/Materials/Vfx/M_AaaFlipFire.M_AaaFlipFire",
+    "/Game/BestSlayer/Materials/Vfx/M_AaaFlipMix.M_AaaFlipMix",
+    "/Game/BestSlayer/Materials/Vfx/M_AaaBeam.M_AaaBeam",
+    "/Game/BestSlayer/Materials/Vfx/M_AaaAir.M_AaaAir",
+    "/Game/BestSlayer/Materials/Vfx/M_AaaPunch.M_AaaPunch",
+    "/Game/BestSlayer/Materials/Vfx/M_AaaHitRim.M_AaaHitRim",
+    "/Game/BestSlayer/Materials/Vfx/M_AaaAura.M_AaaAura",
+    "/Game/BestSlayer/Materials/Vfx/M_AaaHeroOutline.M_AaaHeroOutline",
+    "/Game/BestSlayer/Materials/Vfx/M_AaaTeamOutline.M_AaaTeamOutline",
+    "/Game/BestSlayer/Materials/Vfx/M_AaaFade.M_AaaFade"
+  ],
+  "textures": [
+    "/Game/BestSlayer/Vfx/Flipbooks/T_Flip_arc_web.T_Flip_arc_web",
+    "/Game/BestSlayer/Vfx/Flipbooks/T_Flip_death_burst.T_Flip_death_burst",
+    "/Game/BestSlayer/Vfx/Flipbooks/T_Flip_dust_burst.T_Flip_dust_burst",
+    "/Game/BestSlayer/Vfx/Flipbooks/T_Flip_dust_kick.T_Flip_dust_kick",
+    "/Game/BestSlayer/Vfx/Flipbooks/T_Flip_ember_cluster.T_Flip_ember_cluster",
+    "/Game/BestSlayer/Vfx/Flipbooks/T_Flip_energy_orb.T_Flip_energy_orb",
+    "/Game/BestSlayer/Vfx/Flipbooks/T_Flip_energy_wisp.T_Flip_energy_wisp",
+    "/Game/BestSlayer/Vfx/Flipbooks/T_Flip_fire_burst.T_Flip_fire_burst",
+    "/Game/BestSlayer/Vfx/Flipbooks/T_Flip_flame_lick.T_Flip_flame_lick",
+    "/Game/BestSlayer/Vfx/Flipbooks/T_Flip_flame_tongue.T_Flip_flame_tongue",
+    "/Game/BestSlayer/Vfx/Flipbooks/T_Flip_impact_slash.T_Flip_impact_slash",
+    "/Game/BestSlayer/Vfx/Flipbooks/T_Flip_impact_star.T_Flip_impact_star",
+    "/Game/BestSlayer/Vfx/Flipbooks/T_Flip_lightning_bolt.T_Flip_lightning_bolt",
+    "/Game/BestSlayer/Vfx/Flipbooks/T_Flip_lightning_ring.T_Flip_lightning_ring",
+    "/Game/BestSlayer/Vfx/Flipbooks/T_Flip_rift_swirl.T_Flip_rift_swirl",
+    "/Game/BestSlayer/Vfx/Flipbooks/T_Flip_shockwave.T_Flip_shockwave",
+    "/Game/BestSlayer/Vfx/Flipbooks/T_Flip_smoke_puff.T_Flip_smoke_puff",
+    "/Game/BestSlayer/Vfx/Flipbooks/T_Flip_smoke_trail.T_Flip_smoke_trail",
+    "/Game/BestSlayer/Vfx/Flipbooks/T_Flip_spark_burst.T_Flip_spark_burst",
+    "/Game/BestSlayer/Vfx/Flipbooks/T_Flip_hub_candle.T_Flip_hub_candle",
+    "/Game/BestSlayer/Vfx/Flipbooks/T_Flip_hub_ember.T_Flip_hub_ember",
+    "/Game/BestSlayer/Vfx/Flipbooks/T_Flip_hub_fire.T_Flip_hub_fire"
+  ],
+  "errors": []
+}
