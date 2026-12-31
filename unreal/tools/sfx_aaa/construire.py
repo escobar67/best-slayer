@@ -80,9 +80,14 @@ def fabrique(nom):
     r = RECETTES[nom]
     niveau, temps, duree = repere(anciens()[nom])
     T = temps if r["T"] is None else r["T"]
-    faits = []
+    faits, xs = [], []
     for i in range(r["prises"]):
-        x = pro.monte(nom, i, r["couches"], T, niveau + r["niveau"], r["long"], r["stereo"], *devant(nom), part_grave(nom))
+        if r["coup"] is None:
+            x = pro.monte(nom, i, r["couches"], T, niveau + r["niveau"], r["long"], r["stereo"], *devant(nom), part_grave(nom))
+        else:
+            x = pro.entier(nom, i, r["couches"], T, r["long"], r["stereo"], r["part"] or 0.35, isinstance(r["coup"], (int, float)), chute=r["chute"])
+        xs.append(x)
+    for i, x in enumerate(xs if r["coup"] is None else pro.egales(xs)):
         out = os.path.join(UE, "Audio", "sfx", "ue_pro_{}_{}.ogg".format(nom, i + 1))
         with sf.SoundFile(out, "w", D.SR, 2 if r["stereo"] else 1, format="OGG", subtype="VORBIS", compression_level=0.2) as h:
             for k in range(0, len(x), 48000):
@@ -91,14 +96,25 @@ def fabrique(nom):
     return nom, faits
 
 
+def volume(nom):
+    """Volume de l'événement, pour que le nouveau son s'entende dans le jeu au niveau voulu : celui de l'ancien, ou celui de sa recette (coup)."""
+    r, ev = RECETTES[nom], anciens()[nom]
+    neuf = np.mean([D.punch(D.read(chemin("ue_pro_{}_{}.ogg".format(nom, i + 1)))) for i in range(r["prises"])])
+    vise = r["coup"] if isinstance(r["coup"], (int, float)) else ev.get("volume_db", 0) + repere(ev)[0] + r["niveau"]
+    return nom, round(float(vise - neuf), 1)
+
+
 def table():
     ev, out = anciens(), {}
     for nom in sorted(RECETTES):
         files = ["ue_pro_{}_{}.ogg".format(nom, i + 1) for i in range(RECETTES[nom]["prises"])]
         if all(chemin(f) for f in files):
             out[nom] = {**ev[nom], "files": files}
+    with ProcessPoolExecutor() as pool:
+        for nom, v in pool.map(volume, out, chunksize=8):
+            out[nom]["volume_db"] = v
     doc = ("Refonte des bruitages. Écrit par unreal/tools/sfx_aaa/construire.py, ne pas modifier à la main : mêmes événements que audio.json et "
-           "audio_cues.json (volume, bus, priorité inchangés), seuls les fichiers changent. Lu après audio_cues.json ; vider « events » rend les anciens sons.")
+           "audio_cues.json (bus, priorité, délais inchangés), seuls les fichiers et leur volume changent. Lu après audio_cues.json ; vider « events » rend les anciens sons.")
     with open(TABLE, "w", encoding="utf-8") as h:
         json.dump({"_doc": doc, "audio_overlay": {"events": out}}, h, indent=1, ensure_ascii=False)
         h.write("\n")

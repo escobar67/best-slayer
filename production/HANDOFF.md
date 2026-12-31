@@ -11,6 +11,9 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-31, soir (Claude, même fil, PR 594) : **coups portés refaits sur les 10 monstres et les 4 boss, 28 annonces d'attaque des boss refaites** (« pas que contre les boss, mais aussi quand on tape les monstres »).
+  Jugés comme le jeu les joue, arme et matière mélangées (`coup.py`, `juge.py --coups`) : 7,1 à 7,5 par un relecteur neuf, anciens 5,7 à 6,6. 254 événements, 955 fichiers. Danger audible : tout passe.
+  Pack à jour, **pas encore installé sur le PC, donc jamais entendu en jeu**. Reste : fer pas assez reconnu, annonces des ennemis ordinaires, pas, voix (environ 253 événements d'origine).
 - 2026-12-31 (Claude, fil « Refaire les bruitages en qualité AAA », PR 594 en brouillon posée sur la 582) : **223 événements sonores remontés pour Unreal avec de vraies banques pro (Sonniss GDC, BOOM Library), 864 fichiers.**
   La première version (CC0 et synthèse), refusée par Juan David (« très IA »), est retirée. Recettes, contrôles et juge dans `unreal/tools/sfx_aaa/` (README). **Les sons ne sont pas dans Git (dépôt public, licences)** :
   pack `bruitages-ue-pro.zip` à décompresser dans `unreal/BestSlayer/`, puis `import_audio.py`. Sans lui, anciens sons. Juge à l'aveugle 7,4/10, jamais écoutés en jeu. **Attend l'écoute de Juan David.** Reste : `embarquer.py`.

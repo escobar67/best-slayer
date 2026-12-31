@@ -47,7 +47,7 @@ def _un(nom):
     ev = anciens()[nom]
     niveau, temps, _ = repere(ev)
     temps = temps if RECETTES[nom]["T"] is None else RECETTES[nom]["T"]
-    xs = []
+    xs, niveaux = [], []
     for i in range(RECETTES[nom]["prises"]):
         f = chemin("ue_pro_{}_{}.ogg".format(nom, i + 1))
         y, sr = sf.read(f, always_2d=True)
@@ -61,7 +61,9 @@ def _un(nom):
         if len(x) / sr > 6.0:
             r.append(tag + " : {:.1f} s, trop long".format(len(x) / sr))
         k, k200 = D.punch(x), D.punch(D.hp(x, 200))
-        if not -3.2 < k - niveau - RECETTES[nom]["niveau"] < 2:
+        if RECETTES[nom]["coup"] is not None:            # coup entier : c'est le volume de l'événement qui fait son niveau
+            niveaux.append(k)
+        elif not -3.2 < k - niveau - RECETTES[nom]["niveau"] < 2:
             r.append(tag + " : niveau {:.1f} au lieu de {:.1f}".format(k, niveau + RECETTES[nom]["niveau"]))
         if k - k200 > 4.5:
             r.append(tag + " : {:.1f} dB perdus sur petites enceintes".format(k - k200))
@@ -89,6 +91,8 @@ def _un(nom):
         e = np.sqrt(np.convolve(D.K(x) ** 2, np.ones(96) / 96, "same"))
         if temps < 0.02 and np.argmax(e > 0.35 * e.max()) / sr > 0.02:
             r.append(tag + " : attaque à {:.0f} ms".format(1000 * np.argmax(e > 0.35 * e.max()) / sr))
+    if niveaux and max(niveaux) - min(niveaux) > 3:
+        r.append("{} : {:.1f} dB d'écart entre ses prises".format(nom, max(niveaux) - min(niveaux)))
     for (i, a), (j, b) in itertools.combinations(enumerate(xs), 2):
         c = signal.fftconvolve(a, b[::-1])
         c = np.abs(c).max() / np.sqrt((a ** 2).sum() * (b ** 2).sum())

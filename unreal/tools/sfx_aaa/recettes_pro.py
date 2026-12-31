@@ -62,18 +62,13 @@ MECA = "0431 1192 1245 1191 4268"
 # Fantassin : l'acier. Sévère : le feu. Demain-9 : l'arc électrique. Brèche : la pierre et le fer.
 
 # --- Coups portés, communs
-son("hit", 8, L(TRANCHE), L(POING, -4), long=0.5)
-son("crit", 6, L("4031 6390 1232 592 2784 5668"), L("PUNCH-Stubby 5692 81", -2), L(ACIER, -9, d=0.3), long=0.6)
-son("finisher", 4, L("HIT_AGGRESSIVE-Slap_My_Crunch_Up HIT-Aggressive_Gut_Punch HIT-Slam_10 1979"), L("592 5156 4030 206", -3), long=1.5)
 son("dash", 5, L("0848 1391#5 6711 2103 6035#2"), long=0.5)
 son("blade_throw", 4, L("4794 3028 2101 4911"), long=0.55)
 son("blade_catch", 4, L("5578 2784 591#3 1230"), long=0.4)
-son("reflect", 4, L("5578 4341 591#1 175"), L("ZAP-Warp 1938", -8, d=0.3), long=0.6)
 son("esquive_lue", 4, L("3430 3429 2101 6710"), L("2029#2 4021", -10, d=0.4), long=0.45)
 son("ultimate", 3, L("1997 0492 1168"), L("HIT-Massive_01 CINEMATIC_HIT-AGGRESSIVE_Martyr WHOOSH_HIT-Aggressive_Liftoff", -3), L("3325 4575 1943", -6), long=3.2)
 son("shield_block", 4, L("591#1 591#3 4341 5577"), L("5692 81#1", -5), long=0.8)
 son("bulwark_pulse", 4, L("ZAP-Warp HIT_SOFT-Iridium"), L("4341 591#2", -7), long=0.9)
-son("posture_brisee", 4, L("HIT-Metal_Crash_17 1163 Impact_Massive_Anvil 6012#1"), L("0588#3 2940 6803", -5), long=1.0)
 son("wall_slam", 5, L("6805 6484#2 2393 2392 6178#1"), L("5231 81#2 4102", -2), long=0.6)
 son("hurt", 5, L("81 5690 5232 4102"), L("5576 2782", -10), long=0.4)
 son("hurt_light", 5, L("2375 81 5689 4091 4792"), long=0.3)
@@ -87,11 +82,18 @@ son("severe_swing", 6, L("FIREWhsh_WHOOSH-Fire_Torch 5203"), L(AIR, -4), long=0.
 son("demain_swing", 6, L("WHSH_ZAP-High_Whining TRANSITION-Tonal_Noise_Arrow_Fast_02", d=0.3), L(AIR, -2), long=0.38)
 son("breche_swing", 6, L("2102 4278 6712 1390", cale="pic"), L("4276 5131", -9, cale="pic"), long=0.55)
 
-# --- L'arme touche
-son("fantassin_impact", 6, L("592 2784 6105 1232 5668 24#5"), L("5690 4792 81", -3), long=0.4)
-son("severe_impact", 6, L("FIREBrst_SWEETENER fire_fireball fire_ignite 5667"), L(POING, -2), long=0.45)
-son("demain_impact", 6, L("4789 5210 5340#3 1071 5340#2 Lightning_Strike_01", d=0.35), L("4792 PUNCH-Stubby 81", -2), L(GRESILLE, -5, hp=2200, d=0.22), long=0.45)
-son("breche_impact", 6, L("6484 2395 2403 IMPACT-Rock_B00M"), L("591 5692 5577", -3), long=0.55)
+# --- L'arme touche. Le jeu joue l'arme, la matière et le volume ensemble : ici, seulement l'arme et le corps qui encaisse, queue entière.
+CORPS = "4090#1 2053 4089#1 4090#4 2373 4089#4 2362"                 # os, viande, choc sourd : un corps qui encaisse
+son("hit", 8, L("6390 1232 592 6105 5156 206"), L(CORPS, -2), long=0.6, T=0.012, coup=-16.6, chute=(45, 80))
+son("crit", 6, L("4031 5668 6013 592#4"), L("5154 6467 4090 2940", -2), L("5692 PUNCH-Stubby 2053", -1), long=0.6, T=0.012, coup=-17.0, part=0.4, chute=(45, 80))
+son("finisher", 4, L("HIT_AGGRESSIVE-Slap_My_Crunch_Up PUNCH-Stubby HIT-Slam_10 1979"), L("592 5156 5154 206", -2), long=1.5, T=0.012, coup=-13.2, part=0.45)
+son("fantassin_impact", 8, L("6390 1232 592#1 6105 592#4 5156 3510 206"), L(CORPS, -2), L("5668 4496#2 1895#3 0632", -7), long=0.6, T=0.012, coup=-17.0, chute=(45, 80))
+son("severe_impact", 6, L("fire_fireball Impact_Mid_Flame FIREBrst_SWEETENER FIRE-Impact_2_Medium 1978", d=0.7), L(CORPS, 0), L("FIRESizz_Grease 0401", -10, hp=1800, d=0.6), long=0.65, T=0.012, coup=-16.6, chute=(45, 80))
+son("demain_impact", 6, L("0189 5210 Lightning_Strike_02 1071 5340#2 Lightning_Strike_03", d=0.7), L("PUNCH-Stubby 2053 4089#1 4090", 0), L(GRESILLE, -6, hp=2200, d=0.45), long=0.62, T=0.012, coup=-16.6, chute=(45, 80))
+son("breche_impact", 6, L("5836 2402 5837 2403#1 6178#1 2392"), L("2053 5692 4089#4 4090#4", 0), L("591#1 2772 4341 591#4", -5), long=0.7, T=0.012, coup=-16.2, part=0.42, chute=(45, 80))
+son("posture_brisee", 4, L("6012#1 2772 3509 6015"), L("2940 6803 5154 3689", -3), L("PUNCH-Stubby HIT-Slam_10 5692", -1), long=1.4, T=0.012, coup=-14.0, part=0.42)
+son("breche_parade", 4, L("4341 591#1 591#4 5578"), L("5692 2053 2373", -3), L("Metal_Massive_Gas_Bottle 6021", -6), long=1.0, T=0.012, coup=-14.0)
+son("reflect", 4, L("4341 5668 5578 175"), L("5692 2053", -5), L("ZAP-Warp 1938", -8, d=0.4), long=0.9, T=0.012, coup=-14.5)
 for _h, _a, _b in (("fantassin", "2784 24#2 24#3 5849 1895#1", "4496"), ("severe", "FIREBrst_SWEETENER", "4091"),
                    ("demain_9", "5340#2 5340#3 5210", "2375"), ("breche", "439 2320 1184 5836", "2757 5690")):
     son("imp_heros_" + _h, 5, L(_a, d=0.18), L(_b, -4, d=0.15), long=0.24)
@@ -131,7 +133,6 @@ son("breche_charge", 3, L("6097 4096#2 4096#4", cale="pic", d=0.25), L("4779 557
 son("breche_coup", 5, L("2395 439 2403 1184 2402"), L("5692 591#1 5577", -2), long=0.4)
 son("breche_garde", 3, L("591#2 591#4 4341"), L("4779 2782", -8, t=-0.1), long=0.75)
 son("breche_lance", 4, L("1390 3624 6712 2102", cale="pic"), L("174", -8, cale="pic"), long=0.75)
-son("breche_parade", 4, L("Metal_Massive_Gas_Bottle 5578"), L("591 5577", -4), long=0.55)
 son("breche_shockwave", 4, L("2392 6805 2393 5210"), L("1951 5692", -2), long=0.4)
 son("breche_skill_layer", 3, L("4096#1 6097 3225", cale="pic", hp=90), long=0.65)
 son("breche_ult_release", 3, L("6805 2392 1997"), L("Impact_Low_Cavern CINEMATIC_HIT-AGGRESSIVE_Martyr 1949", -1), L("6181 5180 1155", -8), long=2.6)
@@ -161,17 +162,17 @@ for _h, _s, _u in (("fantassin", "4911 4095#1 594#1", "4909 2455 3621"), ("sever
     son(_h + "_ult_windup", 3, L(_s, 0, cale="pic", d=0.04), L(_u, -2, cale="pic", d=0.04), T=_e - 0.035, long=_e + 0.02)
 
 # === ENNEMIS ==========================================================================================================
-son("enemy_die", 5, L("4104 4101 2782 5231 4102"), L("5155 4030 5154 206 5153#1", -2), long=1.1)
-son("enemy_faucheur_death", 4, L("6012#1 5575 2771 6013"), L("5797 2325 6725 2078", -4, d=0.6), long=0.8)
-son("enemy_tireur_death", 4, L("0403 5183 4030 2099"), L("2353 0330 5798 2076", -4, d=0.45), long=0.7)
-son("enemy_tank_death", 4, L("6320 Impact_Container_Door 5093#1 6321", cale="pic"), L("5693 0481 2079 1977", -4, d=1.2), long=1.6)
-son("enemy_petard_death", 4, L("0188 0433 1957 0500"), L("3720 2325 3671", -6, d=0.3), long=0.6)
-son("enemy_fissureur_death", 4, L("1155 1139 6484#2 6181"), L("2847 5798 1236 5695", -5, d=1.0), long=2.1)
-son("enemy_soigneur_death", 4, L("3689 6803 5178 1157"), L("2257 1236 2255 1235", -5, d=0.9), long=1.2)
-son("enemy_volant_death", 4, L("0588#5 2940 1954 1953"), L("4717 3670 5795 0331", -3, d=0.5), long=0.6)
-son("enemy_arpenteur_death", 4, L("0588#1 0588#4 1953 5667", cale="pic"), L("2351 5795 0331 2260", -3, d=0.7), long=1.0)
-son("enemy_bourdon_death", 4, L("1163 6107 3331 0815#2"), L("6227 1817 175", -3, d=1.1), long=1.4)
-son("enemy_glaneur_death", 4, L("4571 6014 4268 4572", cale="pic"), L("2325 5158 3720", -6, d=0.5), long=1.0)
+son("enemy_die", 5, L("4104 4101 2782 5231 4102"), L("5155 4030 5154 206 5153#1", -2), long=1.1, T=0.012, coup=-22.5)
+son("enemy_faucheur_death", 4, L("6012#1 5575 2771 6013"), L("5797 2325 6725 2078", -4, d=0.6), long=0.8, coup="ancien")
+son("enemy_tireur_death", 4, L("0403 5183 4030 2099"), L("2353 0330 5798 2076", -4, d=0.45), long=0.7, coup="ancien")
+son("enemy_tank_death", 4, L("6320 Impact_Container_Door 5093#1 6321", cale="pic"), L("5693 0481 2079 1977", -4, d=1.2), long=1.6, coup="ancien")
+son("enemy_petard_death", 4, L("0188 0433 1957 0500"), L("3720 2325 3671", -6, d=0.3), long=0.6, coup="ancien")
+son("enemy_fissureur_death", 4, L("1155 1139 6484#2 6181"), L("2847 5798 1236 5695", -5, d=1.0), long=2.1, coup="ancien")
+son("enemy_soigneur_death", 4, L("3689 6803 5178 1157"), L("2257 1236 2255 1235", -5, d=0.9), long=1.2, coup="ancien")
+son("enemy_volant_death", 4, L("0588#5 2940 1954 1953"), L("4717 3670 5795 0331", -3, d=0.5), long=0.6, coup="ancien")
+son("enemy_arpenteur_death", 4, L("0588#1 0588#4 1953 5667", cale="pic"), L("2351 5795 0331 2260", -3, d=0.7), long=1.0, coup="ancien")
+son("enemy_bourdon_death", 4, L("1163 6107 3331 0815#2"), L("6227 1817 175", -3, d=1.1), long=1.4, coup="ancien")
+son("enemy_glaneur_death", 4, L("4571 6014 4268 4572", cale="pic"), L("2325 5158 3720", -6, d=0.5), long=1.0, coup="ancien")
 son("enemy_tireur_shot", 6, L("4790 2098 1631 0649 2099", d=0.45), long=0.55)
 son("ennemi_frappe", 5, L("4794 6710 2103 4277 1391", cale="pic"), L("4792 2375 5690", -4, t=0.02), long=0.45)
 son("faucheur_frappe", 5, L("4911 174 24#1 4794 1895#1"), L(AIR, -4), long=0.4)
@@ -181,20 +182,21 @@ son("volant_impact", 4, L("5231 4104 4101 2375"), L("0588#3 2940", -6), long=0.5
 son("petard_explosion", 5, L("5671 1167 1161 0432#1 1957"), L("1157 4823", 3, hp=1800, d=0.18), long=1.1)
 son("explosion", 5, L("1168 0492 1161 1997 1167"), L("5671 5670 5672", -4), L("1157 4823", 3, hp=1800, d=0.18), L("5178 1184 1157", -6, hp=1800, d=0.7), long=1.7)
 
-# Ce que l'on frappe s'entend : une surface (claque), un volume (masse)
+# Ce que l'on frappe s'entend. claque : la matière, nue, sans coup de poing dessous (le héros l'apporte déjà). masse : le volume qui résonne après.
 for _e, _c, _m in (
-        ("faucheur", "5668 2784 24#5 0632 5849", "5577 2772 1163 591"),                    # une lame dans du fer
-        ("tireur", "4030 2099 IMPACT-Bubbles 1149 2353", "0197 5183 0403 IMPACT-Bubbly_Chatter"),       # une outre
-        ("tank", "Impact_Car_Hood 0815", "Impact_Container_Door Metal_Hit_Large_Damper"),            # une cuve
-        ("petard", "1953 6763 0815#4 0814 2756", "4620 0815 IMPACT-Rubber_Snap_On_Vase_02"),      # un baril
-        ("fissureur", "2403 2402 6178#1 2395 6806", "6484 IMPACT-Rock_B00M 3130#1"),           # un rocher
-        ("soigneur", "6803 3689 4823 5849", "Metal_Pan_Flam 1818 4620#3"),                    # une balance de laiton, des fioles
-        ("volant", "0588#5 2940 4487 1954", "2375 4277 4091 5576"),                       # os et peau
-        ("arpenteur", "Impact_Small_Iron_Hammer 0439", "Impact_Bicycle Impact_Distorted_Poles"),       # une patte de fer
-        ("bourdon", "Metal_Massive_Gas_Bottle", "4016 Metal_Massive_Gas_Bottle#3 3331 6021"),             # une cloche
-        ("glaneur", "4268 2771 6014 1191", "Impact_Hammer_Rattle Impact_Slidedoor 6014")):             # de la ferraille
-    son("imp_{}_claque".format(_e), 5, L(_c, d=0.3), L("4792 5690", -7, d=0.12), long=0.36)
-    son("imp_{}_masse".format(_e), 5, L(_m, d=0.35), L("81 5232", -5, d=0.2), long=0.45)
+        ("faucheur", "6013 5668 0632 6012#1 4341 591#1", "1948 2772 1163"),                                  # une lame dans du fer
+        ("tireur", "4030 1149 IMPACT-Bubbles#5 2099 1858 590#3", "IMPACT-Bubbling_Filter_Modulation_01 0197 5183 IMPACT-Bubbling_Filter_Modulation_03"),   # une outre
+        ("tank", "Impact_Container_Door#1 3314 Impact_Car_Hood 6185 4016 0815", "Impact_Container_Door#2 Impact_Container_Door#3 Metal_Hit_Large_Damper"),   # une cuve
+        ("petard", "0815#4 3314 1953 0814 6021 0815#1", "4620 6021 Impact_Hammer_Rattle"),                  # un baril
+        ("fissureur", "2402 1381#3 5837 2403#1 1381#4 5836", "2393 6484 2392 2395"),                       # un rocher
+        ("soigneur", "3689 6803 4823 IMPACT-Glass", "Metal_Pan_Flam 1818 6021 4620#3"),                     # du laiton, des fioles
+        ("volant", "4487 2940 206 6467 1945 0588#4", "4030 4028 2375"),                                    # os et peau
+        ("arpenteur", "Impact_Small_Iron_Hammer Impact_Distorted_Poles 0439", "Impact_Bicycle Impact_Distorted_Poles"),   # une patte de fer
+        ("bourdon", "0632 Metal_Massive_Gas_Bottle 6013 METLImpt_LOW-Clang#2 5668", "Metal_Massive_Gas_Bottle 3331 6021"),   # une cloche
+        ("glaneur", "4268 2771 6014 1191 2182 6015", "Impact_Hammer_Rattle Impact_Slidedoor 6014")):       # de la ferraille
+    # Le héros claque et s'efface ; la matière prend la suite et dit ce que l'on a touché.
+    son("imp_{}_claque".format(_e), 6, L(_c), long=0.6, T=0.012, coup=-19.0, chute=(24, 38))
+    son("imp_{}_masse".format(_e), 6, L(_m), long=0.55, T=0.016, coup=-24.5, part=0.45, chute=(28, 60))
 
 # === BOSS =============================================================================================================
 # Contremaître : l'enclume et les chaînes. Grand Recycleur : la presse et la tôle. Mère-Crachat : la chair et la gorge. Astrarique : le gong et le vide.
@@ -207,26 +209,89 @@ son("boss_projectile_impact", 5, L("1161 1957 1167 5667 0432#1"), L("5692 PUNCH-
 
 BOSS = {
     "contremaitre": dict(
+        frappe="1948 6013 5668 0632 6012#1 4341",
+        masse="Impact_Container_Door#2 Metal_Hit_Large_Damper Impact_Container_Door#3 6107",
         choc="Impact_Massive_Anvil Impact_Container_Hollow 1950 CHAINImpt_HIT-Metal_Crash 1163", corps="HIT-Slam_10 1951 HIT_AGGRESSIVE-Slap_My_Crunch_Up", debris="6107 2186 6320",
         touche="Impact_Small_Iron_Hammer 0632 0815 CHAINImpt_HIT-Metal_Crash 5849 591", pas="0496 6480 6227", voix="AGGRESSIVE-Titans_Grip 0494 5159",
         vapeur="0599 6090 4447"),
     "grand_recycleur": dict(
+        frappe="2772 3510 4268 2771 4016 6015",
+        masse="Impact_Car_Hood Impact_Container_Door#3 Impact_Slidedoor Impact_Hammer_Rattle",
         choc="Metal_Crash_Large_Boxes Impact_Container_Door 6321 HIT-Metal_Crash_17 Impact_Slidedoor", corps="1949 3313 HIT-Slam_10", debris="4571 4572 6014",
         touche="Impact_Car_Hood Impact_Hammer_Rattle 4268 2771 Impact_Distorted_Poles 4016", pas="1165 5819 1186 6227", voix="SCREECH-AGGRESSIVE_Piercing 2259 1239",
         vapeur="1373#3 4447 6090"),
     "mere_crachat": dict(
+        frappe="5154 4030 5156 2353 206 1149",
+        masse="IMPACT-Bubbling_Filter_Modulation_03 0197 5183 IMPACT-Bubbling_Filter_Modulation_01#3",
         choc="0197 5183 4030 0403 1229", corps="5692 1945 HIT-Aggressive_Gut_Punch", debris="1946 1149 4902",
         touche="4030 5183 2099 IMPACT-Slap_Vegetable 1149 4487", pas="1945 1976 5183", voix="5696 0481 4912", vapeur="LIQBubl_Lava 0402 4612"),
     "astrarique": dict(
+        frappe="3689 6803 0632 4823 IMPACT-Glass",
+        masse="Metal_Massive_Gas_Bottle 6021 4341 3331",
         choc="0643 HIT-SciFi_08 Metal_Massive_Gas_Bottle 4971 5441", corps="1950 BASS_DIVE-Precipice 3739", debris="6803 3689 4823",
         touche="Metal_Massive_Gas_Bottle 3331 4823 2184 2029 3458", pas="", voix="2119", vapeur="4788 0130"),
 }
 for _b, _p in BOSS.items():
-    son("boss_impact_" + _b, 5, L(_p["choc"], d=1.1), L(_p["corps"], -1), long=1.4)
-    son("imp_" + _b, 6, L(_p["choc"], d=0.8), L("5692 PUNCH-Stubby 81", -4), long=1.2 if _b == "astrarique" else 0.9, T=0.02)
-    son("bos_{}_hit".format(_b), 6, L(_p["touche"], d=0.35), L("5690 5232", -6, d=0.15), long=0.5)
+    son("boss_impact_" + _b, 5, L(_p["choc"], d=1.1), L(_p["corps"], -1), long=1.9, coup="ancien", part=0.5)
+    son("imp_" + _b, 8, L(_p["frappe"]), L(_p["masse"], -1), L("5692 2053 4089#1 4090", -2), long=1.2, T=0.012, coup=-16.5, part=0.42, chute=(20, 36))
+    son("bos_{}_hit".format(_b), 6, L(_p["touche"], d=0.45), long=0.7, T=0.012, coup=-21.5, chute=(24, 40))
     if _p["pas"]:
         son("bos_{}_step".format(_b), 5, L(_p["pas"], d=0.9), L("3738 5692 1951", -3), long=0.6 if _b == "mere_crachat" else 1.3)
+
+# --- Annonces d'attaque : la bête s'arme. Un départ net (le joueur réagit), puis le geste propre à cette attaque ; jamais deux gestes semblables
+# chez un même boss (check_sounds.py > BOSS_APART_MIN). monte : enfle jusqu'au coup ; lache : part fort et file ; deux : départ, puis second temps.
+ANNONCES = {
+    "contremaitre": dict(
+        pilon=(0.55, "monte", "5575", "2181", None),
+        ram=(1.0, "deux", "6227#4", "0431", "5159"),
+        chain=(0.8, "monte", "6107#2", "3367", None, "2187#2 2186#3"),
+        hook=(0.7, "lache", "5578", "5132", None),
+        leap=(0.9, "lache", "6480", "0149", "2260"),
+        exhaust=(0.7, "lache", "0599#2", "1373#3", None),
+        furnace=(0.9, "monte", "1817", "4856", None, "CREASrce_Lava_Spluttery"),
+        purge=(0.7, "monte", "1192", "0401", None)),
+    "grand_recycleur": dict(
+        press=(0.9, "deux", "Impact_Slidedoor", "5093#2", None, "3312"),
+        saws=(0.7, "monte", "6092#2", "SCREECH-Brick_Trowel", None, "3419"),
+        claws=(0.8, "lache", "2181", "6226#2", None),
+        cubes=(0.9, "monte", "4571", "4268", None, "1244"),
+        magnet=(0.8, "monte", "5442", "4018", None, "Sheet_Metal_Rattles"),
+        meltdown=(1.0, "monte", "WATRImpt_MAGMA", "4856", None, "LIQBubl_Lava"),
+        rebuild=(0.8, "deux", "1192", "4267", None, "6483"),
+        scrap=(0.7, "lache", "2259", "1244", None)),
+    "mere_crachat": dict(
+        mortar=(0.9, "monte", "5183", "4612", "2077"),
+        jet=(3.0, "monte", "1149", "0401", "4912", "0402"),
+        brood=(0.7, "deux", "1149", "0007#1", None, "4524"),
+        gulp=(1.4, "lache", "4955", "0481", None),
+        glands=(0.75, "deux", "IMPACT-Bubbles#1", "0328", None, "5439"),
+        pounce=(0.8, "lache", "1236", "0149", None),
+        pustules=(0.6, "monte", "2353", "1953", None, "TRANSITION-Hydrophone_Cracks_Fast_02")),
+    "astrarique": dict(
+        orbits=(0.8, "monte", "4823", "3455", None),
+        pendulum=(0.7, "lache", "0643", "3469", None),
+        alignment=(1.2, "monte", "Metal_Massive_Gas_Bottle#3", "4977", None, "2184#1"),
+        dial=(1.0, "deux", "0428", "1190", None, "Tension_Clock_02"),
+        dark_side=(0.84, "monte", "1632", "1061", None, "REVERSED-Rumble#4"),
+        perigee=(0.8, "lache", "ZAP-Warp", "2091", None)),
+}
+
+
+def annonce(w, rythme, depart, geste, voix, fond=None):
+    """Couches d'une préparation de w secondes. fond : la matière qui se tend du départ jusqu'au coup, pour qu'aucun silence ne la coupe en deux."""
+    ou = {"monte": dict(g=0, t=0.82 * w, avant=0.8 * w, d=0.18 * w + 0.06), "lache": dict(g=-1, t=0.3 * w, avant=0.28 * w, d=0.7 * w),
+          "deux": dict(g=0, t=0.6 * w, avant=0.2 * w, d=0.4 * w)}[rythme]
+    c = [L(depart, 1 if rythme != "monte" else -1, d=0.22 if rythme != "lache" else 0.5 * w, jeu=0.8, avant=0.01), L(geste, cale="pic", jeu=0.8, **ou)]
+    if fond:
+        c.append(L(fond, -10, t=0.03, tend=(0.94 * w, -5), jeu=0.8))
+    return c + ([L(voix, -3, cale="pic", t=0.4 * w, avant=0.38 * w, d=0.6 * w, jeu=0.8)] if voix else [])
+
+
+for _b, _g in ANNONCES.items():
+    for _a, _p in _g.items():
+        son("bos_{}_windup_{}".format(_b, _a), 2, *annonce(*_p), T=0.012, long=_p[0] + 0.25, coup="ancien", part=0.3)
+son("boss_spawn", 1, L("CINEMATIC_HIT-BOOM_Train_Wreck#4"), L("AGGRESSIVE-Titans_Grip#1", -4, t=0.5, cale="pic", avant=0.45), long=3.0, coup="ancien", part=0.5)
+son("bos_mere_crachat_attack_jet", 2, L("0401", hp=200, avant=0.05, d=2.6), L("5833 0402#2", -2, avant=0.05, d=2.6), T=0.03, long=2.7, coup="ancien")
 
 # --- Contremaître : le chef de la forge
 son("bos_contremaitre_attack_pilon", 3, L("Impact_Massive_Anvil 1948 Metal_Hit_Large_Damper"), L("HIT-Slam_10 1950", -1), L("6107", -9, t=0.12), long=1.4)

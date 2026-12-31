@@ -71,13 +71,34 @@ def sommet(m):
     return int(np.argmax(np.convolve(D.K(m) ** 2, np.ones(480) / 480, "same")))
 
 
+def tenue(x, duree, depart, rng):
+    """Une matière continue tirée d'une vraie prise : de longs morceaux (0,3 s) pris là où elle vit, fondus les uns dans les autres, qui montent."""
+    m = mono(x)
+    v = np.sqrt(np.convolve(m ** 2, np.ones(D.n(0.05)) / D.n(0.05), "same"))
+    ok = np.nonzero(v > v.max() * D.db(-14))[0]
+    g = min(D.n(0.3), len(x))
+    lo, hi = min(ok[0], len(x) - g), max(min(ok[-1], len(x) - g), 0)
+    n, y = D.n(duree), np.zeros((D.n(duree) + 2 * g, 2))
+    w = np.sqrt(np.hanning(g))[:, None]
+    for a in range(0, n + g, g // 3):
+        b = rng.integers(min(lo, hi), max(lo, hi) + 1)
+        z = x[b:b + g]
+        y[a:a + g] += z / (np.sqrt((z ** 2).mean()) + 1e-9) * w
+    y = y[g // 2:g // 2 + n] * D.db(np.linspace(depart, 0, n))[:, None]
+    q = min(D.n(0.05), n // 3)
+    y[:q] *= np.linspace(0, 1, q)[:, None]
+    y[-q:] *= np.linspace(1, 0, q)[:, None]
+    return y * D.db(-D.punch(mono(y)))
+
+
 class L:
     """Une couche. src : clés de prises (chaque prise du jeu prend la suivante) ; g dB ; st demi-tons ; t s après le temps fort ;
-    hp/lp Hz ; d : longueur gardée après le coup ; cale « coup » (attaque) ou « pic » (sommet, pour un passage d'air) ; env : à l'envers."""
+    hp/lp Hz ; d : longueur gardée après le coup ; cale « coup » (attaque) ou « pic » (sommet, pour un passage d'air) ; env : à l'envers.
+    tend : (durée, dB au départ) : la matière de la prise, tenue sans trou pendant cette durée et qui monte jusqu'à 0 dB."""
 
-    def __init__(self, src, g=0.0, st=0.0, t=0.0, hp=None, lp=None, d=None, cale="coup", jeu=0.6, env=False, avant=None):
+    def __init__(self, src, g=0.0, st=0.0, t=0.0, hp=None, lp=None, d=None, cale="coup", jeu=0.6, env=False, avant=None, tend=None):
         self.src = src.split() if isinstance(src, str) else src
-        self.g, self.st, self.t, self.hp, self.lp, self.d, self.cale, self.jeu, self.env, self.avant = g, st, t, hp, lp, d, cale, jeu, env, avant
+        self.g, self.st, self.t, self.hp, self.lp, self.d, self.cale, self.jeu, self.env, self.avant, self.tend = g, st, t, hp, lp, d, cale, jeu, env, avant, tend
 
     def rend(self, i, rng, decal, seul=False):
         """(onde stéréo au niveau entendu 0 dB, échantillon du temps fort)"""
@@ -99,6 +120,8 @@ class L:
             x = filtre(x, self.hp, "hp")
         if self.lp:
             x = filtre(x, self.lp, "lp")
+        if self.tend:
+            return tenue(x, *self.tend, rng), 0
         m = mono(x)
         k = ouverture(m) if self.cale == "coup" else sommet(m)
         if self.d:
@@ -256,7 +279,56 @@ def monte(nom, i, couches, T, niveau, long, stereo, marge=None, seul=False, part
     return y if stereo else y[:, 0]
 
 
-def son(nom, prises, *couches, niveau=0.0, long=None, stereo=False, T=None, marge=None, seul=False):
-    """Déclare le son d'un événement. T : instant du temps fort, si l'ancien son ne fait pas foi."""
+def entier(nom, i, couches, T, long, stereo=False, part=0.35, un_choc=False, serre=2.0, chute=(14, 32)):
+    """Un coup laissé entier : prises alignées et mélangées, leur queue vit. un_choc : une remontée qui passerait pour un second coup est
+    tenue sous le choc, puis descend d'au moins « chute » dB par seconde (sous 1,2 kHz, au-dessus). Rendu à pleine échelle : c'est le volume de l'événement (construire.py) qui fait son niveau dans le jeu."""
+    rng = np.random.default_rng([zlib.crc32(nom.encode()), i])
+    bouts, fin = [], 0
+    for c in couches:
+        x, k = c.rend(i, rng, 0)
+        a = D.n(T + c.t) - k
+        if a < 0:
+            x = x[-a:].copy()
+            q = min(144, len(x))
+            x[:q] *= np.linspace(0, 1, q)[:, None]
+            a = 0
+        bouts.append((x * D.db(c.g), a))
+        fin = max(fin, a + len(x))
+    y = np.zeros((fin, 2))
+    for x, a in bouts:
+        y[a:a + len(x)] += x
+    if not stereo:
+        y = np.repeat(mono(y)[:, None], 2, 1)
+    y = allege(filtre(y, 30, "hp"), part)[:D.n(long)]
+    y *= meurt(len(y), D.n(T + 0.45 * (long - T)), 36)[:, None]
+    if un_choc:
+        # l'aigu à part : un rebond net dans la prise (tôle, éclat) s'entend comme un second coup même sous un grave plus fort
+        haut = signal.sosfiltfilt(signal.butter(2, 1200, "hp", fs=SR, output="sos"), y, axis=0)
+        y = devant(y - haut, T, 4, chute[0]) + devant(haut, T, 6, chute[1])
+    # quelques dB de densité sur la pointe, comme une console poussée : le corps ne bouge pas
+    y = arrondi(y * 0.84 * D.db(serre) / np.abs(y).max(), 0.84)
+    e = np.abs(y).max(1)
+    y = y[:min(np.nonzero(e > e.max() * D.db(-55))[0][-1] + D.n(0.02), len(y))]
+    q = min(D.n(0.012), len(y))
+    y[-q:] *= np.linspace(1, 0, q)[:, None]
+    y[:48] *= np.linspace(0, 1, 48)[:, None]
+    return y if stereo else y[:, 0]
+
+
+def egales(prises):
+    """Les prises d'un même coup s'entendent aussi fort : les faibles gagnent en densité (6 dB au plus), les fortes baissent."""
+    but = min(np.median([D.punch(mono(x) if x.ndim == 2 else x) for x in prises]), -9.5)
+    out = []
+    for x in prises:
+        for _ in range(4):
+            x = x * D.db(np.clip(but - D.punch(mono(x) if x.ndim == 2 else x), -20, 6))
+            x = arrondi(x, 0.84) if np.abs(x).max() > 0.84 else x
+        out.append(x)
+    return out
+
+
+def son(nom, prises, *couches, niveau=0.0, long=None, stereo=False, T=None, marge=None, seul=False, coup=None, part=None, chute=(14, 32)):
+    """Déclare le son d'un événement. T : instant du temps fort, si l'ancien son ne fait pas foi.
+    coup : le son reste entier (voir entier) et sonne à ce niveau dans le jeu, en dB ; « ancien » = au niveau de l'ancien. chute : voir entier."""
     assert nom not in RECETTES, nom
-    RECETTES[nom] = dict(prises=prises, couches=couches, niveau=niveau, long=long, stereo=stereo, T=T, marge=marge, seul=seul)
+    RECETTES[nom] = dict(prises=prises, couches=couches, niveau=niveau, long=long, stereo=stereo, T=T, marge=marge, seul=seul, coup=coup, part=part, chute=chute)

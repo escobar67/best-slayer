@@ -22,6 +22,7 @@ Noms seulement : aucun son de ces banques n'est dans le dépôt.
 - 0174 / David_Dumais_Audio_-_Melee_Weapons_Sound_Effects_Pack_2 / METLFric_SWING_SCRAPE_Swift_Melee_Weapon_Swing_With_A_Long_Blade_14_DDUMAIS_MWP2
 - 0175 / David_Dumais_Audio_-_Melee_Weapons_Sound_Effects_Pack_2 / METLImpt_METAL_SWING_HIT_Weapon_Swing_To_Metallic_Body_Impact_And_Resonant_Tail_01_DDUM
 - 0188 / Epic_Stock_Media_-_Anime_Game / EXPLDsgn_Explosion_Small_Blast_Enemy_Death_Crunchy_Boom_Cartoon_Noisy_Crash_Impact_Delay_03_ESM_AG
+- 0189 / Epic_Stock_Media_-_Anime_Game / FGHTImpt_Combat_Punch_Impact_Light_Hit_Delay_Crunchy_Vintage_Quick_Smack_05_ESM_AG
 - 0193 / Epic_Stock_Media_-_Board_Game_-_Sound_Set_Kit_for_Tabletop_and_Digital_Games / UIClick_UI_Button_Analog_Vintage_Double_Click_Neutral_Dry_Press_11
 - 0194 / Epic_Stock_Media_-_Elemental_Mutation_Whooshes_and_Impacts / ELECMisc_Impact_Electric_Tonal_Deep_Movement_Motion_Hiss_Glitch_01_ESM_EMWI
 - 0197 / Epic_Stock_Media_-_Elemental_Mutation_Whooshes_and_Impacts / WATRImpt_Impact_Water_Deep_Submerge_Bubble_Drown_Ship_Hit_05_ESM_EMWI
@@ -48,6 +49,7 @@ Noms seulement : aucun son de ces banques n'est dans le dépôt.
 - 0500 / Doex_Studio_-_90s_Anime_SFX_Pack / Noise_Punch_006
 - 0504 / Doex_Studio_-_Qantum_UI / UI_Select_Plastic_05
 - 0588 / Justsoundeffects_-_Gore_Mini_Pack / GOREBone_Bone_Breaks_Celery_01_JSE_GMP
+- 0590 / Justsoundeffects_-_Gore_Mini_Pack / GORESplt_Gore_Splatter_01_JSE_GMP
 - 0591 / Justsoundeffects_-_Melee_Weapons / WEAPArmr_Metal_Shield_Block_Hits_JSE_MW
 - 0592 / Justsoundeffects_-_Melee_Weapons / WEAPAxe_Long_Two-Handed_Axe_Flesh_Hit_JSE_MW
 - 0594 / Justsoundeffects_-_Melee_Weapons / WEAPSwrd_Weapon_03_Slow_Scrapes_JSE_MW
@@ -93,6 +95,7 @@ Noms seulement : aucun son de ces banques n'est dans le dépôt.
 - 1243 / David_Dumais_Audio_-_Steampunk_Mech_SFX / EQUIPTech_Steampunk_High_Tech_Gadget_03_DDUMAIS_NONE
 - 1244 / David_Dumais_Audio_-_Steampunk_Mech_SFX / MACHInd_Steampunk_Large_Factory_Machine_09_DDUMAIS_NONE
 - 1373 / Justsoundeffects_-_Industrial_Robot / MECHHydr_Hydraulic_Pressure_Releasing_JSE_IR_01_Stereo
+- 1381 / Justsoundeffects_-_Stones_and_Debris / CERMCrsh_Debris_Falling_On_Ceramic_Roof_Tile_With_Metal_Trash_JSE_SD
 - 1390 / Justsoundeffects_-_Transition_Whooshes_Vol._1 / WHSH_Whoosh_Low_07_JSE_TW1
 - 1391 / Justsoundeffects_-_Transition_Whooshes_Vol._1 / WHSH_Whoosh_Short_06_JSE_TW1
 - 1631 / Rogue_Waves_-_Druid_Magic / MAGElem_Water_Spell_Splash_Attack_Medium_2_RogueWaves_DruidMagic
@@ -100,6 +103,7 @@ Noms seulement : aucun son de ces banques n'est dans le dépôt.
 - 1660 / Shapeforms_Audio_-_Future_UI / FUI_Navigation_Swipe-2
 - 1817 / Alex_Lane_-_Resonant_Rusty_Door / ResonantRustyDoor_impact_hard_11
 - 1818 / Alex_Lane_-_Resonant_Rusty_Door / ResonantRustyDoor_impact_soft_01
+- 1858 / Articulated_Sounds_-_Magic_Elements_vol.2 / LIQUID_HIT_Lake_Branch_Splash_Lake_Seaweed_in_Water_Small_CU_04
 - 1895 / 344_Audio_-_Medieval_Battle / Sword_Scrapes_Multiple_Battle_Metal_Slash_Draw
 - 1938 / Blond_Panda_-_Decaying_Factory / Impact_Thin_3
 - 1943 / Bluezone_-_Black_Project_-_Mysterious_Cinematic_Samples / Bluezone_BC0262_black_project_cinematic_impact_013
@@ -123,6 +127,7 @@ Noms seulement : aucun son de ces banques n'est dans le dépôt.
 - 1995 / Bluezone_-_Switch_And_Button_Sound_Effects / Bluezone_BC0268_switch_button_click_small_005
 - 1997 / Bluezone_-_Tank_-_Explosion_Sound_Effects / Bluezone_BC0271_explosion_outdoors_large_005
 - 2029 / Coll_Anderson_-_AMBISONICS_A_-_Metal_Sound_Design_Elements / AMBISONIC_A_SD_INT_Metal_Impact_Resonant_Ring_High_Pitch_03_B
+- 2053 / Audio_Summoners_-_Future_Melee_Weapons / FMW_Weapon_Hit10C
 - 2055 / Audio_Summoners_-_Future_Melee_Weapons / FMW_Weapon_Layer_Interface_40
 - 2075 / David_Dumais_Audio_-_Magic_Sound_FX_Pack_1 / Magic_Transformation03
 - 2076 / David_Dumais_Audio_-_Monster_Sound_FX_Pack_1 / Monster11_Mouth2
@@ -142,13 +147,16 @@ Noms seulement : aucun son de ces banques n'est dans le dépôt.
 - 2150 / Federico_Soler_Fernandez_-_Effective_Trailer_Risers / Riser_078
 - 2151 / Federico_Soler_Fernandez_-_Effective_Trailer_Risers / Riser_088
 - 2181 / Coll_Anderson_-_Metal_Movement / EFX_INT_Metal_Drag_Slide_Fast_In_Smash_02_A
+- 2182 / Coll_Anderson_-_Metal_Movement / EFX_INT_Metal_Impact_Hubcap_Rolling_Ring_Out_03_C
 - 2184 / Coll_Anderson_-_Metal_Movement / EFX_INT_Metal_Impact_Ring_Aluminium_04_A
 - 2186 / Conor_Bradley_-_Metal_Chains / Heavy_Chain-Foley_On_Wood
+- 2187 / Conor_Bradley_-_Metal_Chains / Jingle_Chain-Sustained_Foley
 - 2194 / David_Dumais_Audio_-_Air_Magic_1 / Magic_Spells_CastShort_Air_Whistling04
 - 2211 / David_Dumais_Audio_-_Ice_Frost_Magic_1 / Magic_Spells_Impact_Ice13
 - 2255 / Fox_Audio_Post-Production_-_Ghost_Whoosh / _Male_Female / SFX_Ghost_Whoosh_Female_05
 - 2256 / Fox_Audio_Post-Production_-_Ghost_Whoosh / _Male_Female / SFX_Ghost_Whoosh_Female_13
 - 2257 / Fox_Audio_Post-Production_-_Ghost_Whoosh / _Male_Female / SFX_Ghost_Whoosh_Male_03
+- 2259 / Fox_Audio_Post-Production_-_Mechanimal / _Vocalization__Mechanimal_017
 - 2260 / Fox_Audio_Post-Production_-_Mechanimal / _Vocalization / Mechanimal_022
 - 2320 / Olivier_Girardot_-_Hand_Guns_Sound_Effects_Pack / Bullet_rock_Impact_4
 - 2325 / Olivier_Girardot_-_Monster_Sounds_Atmospheres / Screeching_Monster_2-1
@@ -181,11 +189,13 @@ Noms seulement : aucun son de ces banques n'est dans le dépôt.
 - 3225 / Wav_Junction_Sound_Effects_-_Rocks / 0119_Rock_Quick_Drag_On_Rock_029
 - 3312 / BlueZone_-_Heavy_Metal_Impact_Sound_Effects / Bluezone_BC0251_heavy_metal_impact_factory_door_vibrating_02_03
 - 3313 / BlueZone_-_Heavy_Metal_Impact_Sound_Effects / Bluezone_BC0251_heavy_metal_impact_large_tank_01_03
+- 3314 / BlueZone_-_Heavy_Metal_Impact_Sound_Effects / Bluezone_BC0251_heavy_metal_impact_steel_barrel_01
 - 3325 / BlueZone_-_Dark_Cinematic_Soundscapes_and_Sound_Effects / Bluezone_BC0248_098_whoosh_hit
 - 3331 / BlueZone_-_Cinematic_Dark_Sound_Effects / Bluezone_BC0250_impact_metal_01
 - 3345 / Baxter_Audio_-_IMPACT / 10_Hit_Deep_Thud
 - 3361 / Articulated_Sounds_-_Magic_Elements_vol.1 / MAGIC_GENERIC_Haunted_Old_Grimoire_Open_Flip_Through_Close_01
 - 3362 / Articulated_Sounds_-_Magic_Elements_vol.1 / MAGIC_ICE_Whoosh_Ice_Bloc_Debris_01
+- 3367 / Articulated_Sounds_-_Ghosts_Return / METAL_CHAIN_Old_Barn_Manipulation_Clinking_04
 - 3419 / Airborne_Sound_-_Tools / Saw_Circular_Porter-Cable_315_7_1_4_inch_blade_16_tooth_On_Cut_Plywood_Off
 - 3429 / Airborne_Sound_-_Organic_Whooshes / Whoosh_Organic_Fabric_Glove_Airy_Breathy_Punchy
 - 3430 / Airborne_Sound_-_Organic_Whooshes / Whoosh_Organic_Fabric_Strap_Zip_High_Stagger_Pushy
@@ -196,6 +206,8 @@ Noms seulement : aucun son de ces banques n'est dans le dépôt.
 - 3467 / Airborne_Sound_-_Airy_Whooshes / Whoosh_Sound_Design_Airy_Full_Forceful_Soft
 - 3469 / Airborne_Sound_-_Airy_Whooshes / Whoosh_Sound_Design_Airy_Full_Soft_Buffet_Medium
 - 3488 / 3maze_-_UI_FX / future_swipe_002
+- 3509 / 3maze_-_FINAL_IMPACT / layered_material_hit_035
+- 3510 / 3maze_-_FINAL_IMPACT / metal_hit_004
 - 3621 / L.A._Sounds_-_Transitions_003 / Reverse_Flutter_Riser_01
 - 3624 / L.A._Sounds_-_Transition_Movement_Pack_002 / Power_Whoosh_Large_05
 - 3625 / L.A._Sounds_-_Transition_Movement_Pack_002 / Sword_Ring_Scrape_Gleam_02
@@ -217,6 +229,8 @@ Noms seulement : aucun son de ces banques n'est dans le dépôt.
 - 4031 / Sound_Spark_LLC / _Gore / Melee_Sword_Attack_04
 - 4080 / Shapeforms_-_The_Mint / _Coins_and_Money / Coins_Bottlecaps_Drop
 - 4086 / Rock_The_Speakerbox_-_Sorcery / SORCERY_-_CK_-_SIZZLE_Water_On_Pan_Medium_02
+- 4089 / Rock_The_Speakerbox_-_Melee / MELEE_-_DESIGNED_-_BASEBALL_BAT_Aluminum_Hit_Head
+- 4090 / Rock_The_Speakerbox_-_Melee / MELEE_-_DESIGNED_-_HEADBUTT_Crack
 - 4091 / Rock_The_Speakerbox_-_Melee / MELEE_-_CK_-_FLOG_Leather_Hit_Smack_01
 - 4095 / Rock_The_Speakerbox_-_Hero / HERO_-_DESIGNED_-_SWORD_Unsheathe
 - 4096 / Rock_The_Speakerbox_-_Hero / HERO_-_DESIGNED_-_TOMB_Slide_Open
@@ -225,6 +239,7 @@ Noms seulement : aucun son de ces banques n'est dans le dépôt.
 - 4102 / Red_Libraries_-_Bodyfall / RL_bodyfall_Metal_Grid_M3_Close_Stereo_Hard_Impact_07
 - 4104 / Red_Libraries_-_Bodyfall / RL_bodyfall_Dirt_M4_Close_Stereo_Hard_Impact_10
 - 4266 / SoundMorph_-_Robotic_Lifeforms_2 / Robotic_Lifeforms_2_-_Power_-_Autobot_Disengage_08
+- 4267 / SoundMorph_-_Robotic_Lifeforms_2 / Robotic_Lifeforms_2_-_Servos_-_Variable_Nano_Machine_12
 - 4268 / SoundMorph_-_Robotic_Lifeforms_2 / Robotic_Lifeforms_2_-_Impacts_Source_-_Metal_Tool_Drawer_Punch_03
 - 4276 / Soundholder_-_Swipes_And_Whooshes / swipes_and_whooshes_metal_grille_slow_and_long_swings_stereo_ORTF_8040
 - 4277 / Soundholder_-_Swipes_And_Whooshes / swipes_and_whooshes_tshirt_fast_and_short_swings_stereo_ORTF_8040
@@ -260,9 +275,11 @@ Noms seulement : aucun son de ces banques n'est dans le dépôt.
 - 4909 / L.A._Sounds / _Transitions_001 / Long_Rising_Whoosh
 - 4910 / L.A._Sounds / _Transitions_001 / Quick_Modulating_Flutter
 - 4911 / L.A._Sounds / _Transitions_001 / Sword_Slide_Swish
+- 4912 / Lukas_Tvrdon_-_6Monsters / 6Monsters_Behemoth_Talk_04
 - 4955 / Olivier_Girardot_-_Monsters / Monster_Bite_3
 - 4957 / Olivier_Girardot_-_Monsters / Monster_Tail_Hit_on_Chainmail
 - 4971 / Phil_Michalski_-_PARANOIA / PM_PARANOIA_IMPACT_11
+- 4977 / Phil_Michalski_-_SCI-FI_Mechanics / PM_SFE_WARPED_15
 - 5093 / RZ_Post_-_The_Creepy_Door / Creepy_Door_Metal_Door_Medium_Impact_01
 - 5131 / SoundBits_-_Tiny_Transitions / Whoosh_Source_MetalSqueak_01
 - 5132 / SoundBits_-_Tiny_Transitions / Whoosh_Source_Rope_03
@@ -315,15 +332,19 @@ Noms seulement : aucun son de ces banques n'est dans le dépôt.
 - 5797 / MatiasMacSD_-_CREATURES_ZONE / Creature_Monster_Attack_09
 - 5798 / MatiasMacSD_-_CREATURES_ZONE / Creature_Monster_Pain_01
 - 5819 / MatiasMacSD_-_THE_MACHINES_2_ROBOTIC_SOUNDS / Robot_Footstep_Single_v2_01
+- 5833 / Mattia_Cellotto_-_Water_Volumes / Sci-fi_Water_Hit_Punch_Impact_Bubbles_Granular_Set-B_16
 - 5836 / Mechanical_Wave_-_Rock_Brick_and_Dirt_-_Part_02 / Hit_Rock_into_Gravel_RBDII_06
+- 5837 / Mechanical_Wave_-_Rock_Brick_and_Dirt_-_Part_02 / Multiple_Rock_Hit_Dirt_RBDII_07
 - 5849 / Mononeshot_-_MEDIEVAL_Smithy / MEDIEVAL_Smithy_-_08_-_Anvil_hits_-_Tree_hits
 - 6012 / SoundBits_-_Just_Impacts_-_Extension_II / Metal_Hit_Crash_090
 - 6013 / SoundBits_-_Just_Impacts_-_Extension_II / Metal_Hit_Crash_199
 - 6014 / SoundBits_-_Just_Impacts_-_Extension_II / Metal_Jolt_Rattle_Scrape_52
+- 6015 / SoundBits_-_Just_Impacts_-_Extension_II / Misc_Hits_118
 - 6021 / SoundBits_-_The_Blacksmith / Metal_Plate_Hit_02_06
 - 6035 / SoundBits_-_Whooshes_Impacts_2 / Whooshes_135
 - 6090 / SoundMorph_-_MECHANISM / Mechanism_-_Designed_Mega_Steam_Lever-001
 - 6091 / SoundMorph_-_MECHANISM / Mechanism_-_AssaultRifle_PickUp_004
+- 6092 / SoundMorph_-_MECHANISM / Mechanism_-_Source_-_Metallic_Auto_Gun
 - 6097 / SoundMorph_-_Portals / Door_-_Stone_Long_02
 - 6105 / Soundopolis_-_Halloween_101 / SH101_Sword_Attack_Hollywood_Fienup_004
 - 6106 / Soundopolis_-_Heavy_Metal / _Chain_Movement_On_Metal_Variety_Fienup_001
@@ -333,6 +354,7 @@ Noms seulement : aucun son de ces banques n'est dans le dépôt.
 - 6178 / Alexander_Kopeikin_-_Rocks / rock_impact_medium_26
 - 6179 / Alexander_Kopeikin_-_Rocks / rock_tumble_down_debris_long_06
 - 6181 / Alexander_Kopeikin_-_Rocks / soil_and_dirt_debris_heavy_13
+- 6185 / Alexander_Kopeikin_-_Sci-Fi_Metal_Elements_HD / sci-fi_metal_impact_steel_bulkhead_hit_low_01
 - 6226 / Bottle_Rocket_Fx_-_Cyborg_Collection / Mechanical_Metal_Morph_Agressive_Sharp_01
 - 6227 / Bottle_Rocket_Fx_-_Cyborg_Collection / Robot_Footstep_Metallic_Large_03
 - 6320 / Alexander_Kopeikin_-_Black_Metal / dry_hard_metal_impact_with_rust_debris_20
@@ -341,6 +363,7 @@ Noms seulement : aucun son de ces banques n'est dans le dépôt.
 - 6467 / MatiasMacSD_-_INFECTED_ZONE / BiteCreakBloodJuicy_002
 - 6473 / MatiasMacSD_-_MENTAL_STRAIN / Whoosh_002
 - 6480 / MatiasMacSD_-_THE_MACHINES_-_ROBOTIC_SOUNDS / Robot_Big_Footstep_Servo_003
+- 6483 / MatiasMacSD_-_THE_MACHINES_-_ROBOTIC_SOUNDS / Robot_Servo_006
 - 6484 / Mattia_Cellotto_-_Rocks_Momentum / Collapsed_Stone_House_-_Rock_Single_Large_Impacts_-_1_Meter._Rock_Large_Impact_Single_Land_Various_04
 - 6485 / Mattia_Cellotto_-_Rocks_Momentum / Eradicated_Tree_-_Stones_Large_Impacts_Debris_-_1_Meter._Debris_Stones_Soil_Impact_Rock_Impact_Fall_Various_04
 - 6710 / SoundBits_-_Just_Whoosh_3 / _Whoosh_Essentials / Swoosh_Rope_Whip_075

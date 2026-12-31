@@ -1,7 +1,7 @@
 # Bruitages Unreal, montés avec de vraies banques pro
 
-223 événements, 864 fichiers. Rien de Godot n'est modifié : `Data/audio_refonte.json` passe après `audio_cues.json` et ne change que les fichiers joués.
-Volume, bus, priorité, délai et calage restent ceux d'avant.
+254 événements, 955 fichiers. Rien de Godot n'est modifié : `Data/audio_refonte.json` passe après `audio_cues.json` et ne change que les fichiers joués.
+Bus, priorité, délai et calage restent ceux d'avant ; le volume est recalculé pour que le niveau en jeu soit celui voulu.
 
 ## Les sons ne sont pas dans le dépôt
 
@@ -15,6 +15,12 @@ Une prise pro mène et reste presque intacte ; une ou deux autres lui donnent du
 On coupe, on aligne sur le choc, on varie un peu la hauteur, on fait céder le grave pour les petites enceintes, on pose une chute naturelle, on limite.
 La première version (prises CC0 et synthèse) a été refusée : « ça fait vraiment très IA ».
 
+**Un coup se juge entier.** Le jeu joue ensemble l'arme qui passe, l'arme qui touche et la matière de la cible (`claque`, `masse`, ou `imp_<boss>`).
+L'arme claque et s'efface vite, puis la matière prend la suite et dit ce que l'on a touché. `coup` = niveau en jeu, `chute` = descente minimale en dB par
+seconde (grave, aigu) : sans elle, le rebond d'une tôle s'entend comme un second coup. `coup.py` rend ce mélange.
+
+**Une annonce de boss** part net, ne se tait jamais (`tend` : une matière tenue qui monte) et ne ressemble à aucune autre du même boss (`check_sounds.py`).
+
 - **Fantassin** acier ; **Sévère** feu ; **Demain-9** tonnerre et arcs ; **Brèche** pierre et fer.
 - **Contremaître** enclume, chaînes ; **Grand Recycleur** tôle, presse ; **Mère-Crachat** chair, gorge ; **Astrarique** gong, verre, vide.
 - **Récompenses** : métal précieux et cloches. `CREDITS.md` liste les prises.
@@ -24,8 +30,9 @@ La première version (prises CC0 et synthèse) a été refusée : « ça fait vr
 ```
 export BS_BANQUE=/chemin/banque      sn/ (Sonniss, noms « 0042__… »), pc/ (banque du projet), index.json (coups trouvés dans chaque prise)
 python3 unreal/tools/sfx_aaa/indexer.py $BS_BANQUE               une fois : range la banque
-python3 unreal/tools/sfx_aaa/construire.py [mot…]               rend les sons et la table (25 s)
+python3 unreal/tools/sfx_aaa/construire.py [mot…]               rend les sons et la table (50 s)
 python3 unreal/tools/sfx_aaa/comparer.py --montage x.ogg mot…   ancien puis nouveaux, à écouter
+python3 unreal/tools/sfx_aaa/coup.py --combat x.ogg faucheur    vrais enchaînements sur une cible, anciens puis nouveaux
 python3 unreal/tools/sfx_aaa/controle.py --prises               clics, attaques, seconds coups, jumeaux, petites enceintes
 python3 unreal/tools/sfx_aaa/controle.py check_sounds.py        contrôle du projet avec les nouveaux sons
 python3 unreal/tools/sfx_aaa/controle.py check_melee_mix.py     danger audible dans la mêlée (2 min)
@@ -49,9 +56,21 @@ Demandé par Juan David : « il faut un juge pour les sfx, qui va juger la quali
 | 3e passage | 5,7 | 6,9 | **7,4** |
 | Côté pro (`oreille.py`, juste à 91 %) | 44 % | 4 % | 39 % |
 
+Coups complets (`juge.py --coups`), le 31/12 au soir, après son retour « pas que contre les boss, mais aussi quand on tape les monstres » :
+
+| Relecteur neuf | Anciens | 2e version (13 h 38) | Version actuelle |
+|---|---|---|---|
+| Monstre de fer | 6,5 | 6,8 | **7,1** |
+| Monstre de chair, d'os, de roche, de verre | 6,6 | 7,0 | **7,3** |
+| Boss de métal | 5,8 | 7,0 | **7,5** |
+| Boss de chair ou de verre | 5,7 | 7,2 | **7,4** |
+| Annonces d'attaque des boss (retouchées ensuite) | 5,8 | anciennes | **6,7** |
+
+Reste sous 8 : le fer n'est pas reconnu en premier, chair et roche se ressemblent trop, annonces encore proches d'un impact.
+
 **Limite connue** : le relecteur voit des images et des mesures. Il a donné 7 à la version refusée et 5 aux prises pro brutes (plus longues qu'un son de jeu).
 Sa note sert à trouver des défauts, pas à dire que c'est AAA. Point faible des deux juges : chocs très courts et pas de géant (21 à 25 % côté pro).
 
 ## Laissés tels quels
 
-Annonces de danger, voix, musique, ambiances, pas ordinaires et tenues, cloches du Bourdon, portes cinématiques.
+253 événements environ : annonces des ennemis ordinaires, voix, musique, ambiances, pas ordinaires et tenues, cloches du Bourdon, portes cinématiques.

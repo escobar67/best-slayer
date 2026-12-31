@@ -2,6 +2,7 @@
 """Le juge des bruitages, première moitié : il écoute à l'aveugle et range les preuves.
 
   python juge.py DOSSIER [--cle CLE.json]
+  python juge.py DOSSIER --coups MELANGES [--cle CLE.json]     les coups complets de coup.py (arme, impact, matière ensemble), pas les fichiers un par un
 
 Par famille, les sons sont mélangés sous des lettres : ancien jeu, versions de la refonte, et de vrais sons de banque pro que nos recettes
 n'utilisent pas (la barre à atteindre). Pour chaque lettre : ce que reconnaît YAMNet (réseau d'écoute de Google, 521 classes de sons),
@@ -39,6 +40,14 @@ FAMILLES = {
     "ultimes": (r"_ult_|^ultimate$", "Explosion|Boom|Thunder|Whoosh|Roar|Rumble|Electric|Clang", r"CINEMATIC|Riser|BLAST|BRAAM|Impact_"),
     "pas de geant": (r"^pas_", "Thump|Boom|Footsteps|Slam|Bang|Thunk|Knock|Walk|Smash", r"[Ff]ootstep|Stomp|IMPACT_LOW|Impact_Low|HIT_SOFT"),
     "recompenses et menus": (r"^(card|menu|offer|hero|lock|level|gem|item|rarete|pvp|foyer)", "Ding|Bell|Chime|Click|Clang|Coin|Tubular|Tick|Thump|Boom|Clink|Whoosh|Glockenspiel|Tap", r"UI|Click|click|BELL|Chime|Coin|MAGShim|tonal|Tonal"),
+}
+CHOC = "Slap|Smash|Clang|Whack|Thump|Knock|Chop|Breaking|Crack|Splash|Squish|Hammer|Metal|Slam|Bang|Crunch|Boom|Thunk|Crush|Shatter"
+MELEE = r"SWSH|WEAP|FGHT|GORE|METLImpt|Melee|MELEE|Sword|SWORD|PUNCH|punch"
+COUPS = {
+    "coup complet sur un monstre de fer": (r"_(faucheur|tank|petard|bourdon|glaneur|arpenteur)_", CHOC, MELEE),
+    "coup complet sur un monstre de chair, d'os, de roche ou de verre": (r"_(tireur|volant|fissureur|soigneur)_", CHOC, MELEE),
+    "coup complet sur un boss de metal": (r"_(contremaitre|grand_recycleur)_", CHOC, MELEE + "|IMPACT-|Impact_(Mid|Massive|Container)"),
+    "coup complet sur un boss de chair ou de verre": (r"_(mere_crachat|astrarique)_", CHOC, MELEE + "|IMPACT-"),
 }
 _M = {}
 
@@ -118,11 +127,15 @@ def main():
     pris = {f for r in C.RECETTES.values() for c in r["couches"] for k in c.src for f, _ in pro.trouve(k)}
     ev, sfx = C.anciens(), os.path.join(C.UE, "Audio", "sfx")
     lots, rng = {}, random.Random(int.from_bytes(os.urandom(4), "big"))
-    for fam, (motif, _, ref) in FAMILLES.items():
+    melanges = sys.argv[sys.argv.index("--coups") + 1] if "--coups" in sys.argv else None
+    familles = COUPS if melanges else {**FAMILLES, "annonces d'attaque de boss": (r"^bos_.*_windup_", FAMILLES["attaques de boss"][1] + "|Mechanisms|Chain|Water|Gong|Metal|Hammer", FAMILLES["attaques de boss"][2])}
+    for fam, (motif, _, ref) in familles.items():
         noms = [n for n in C.RECETTES if re.search(motif, n)]
         v = {"ancien": [(C.chemin(f), 0, 0) for n in noms for f in ev[n]["files"]]}
         for tag, pre in (("v1", "ue_aaa_"), ("v2", "ue_pro_")):
             v[tag] = [(f, 0, 0) for n in noms for f in sorted(glob.glob(os.path.join(os.environ.get("BS_REJETES", sfx) if tag == "v1" else sfx, pre + n + "_[0-9].ogg")))]
+        if melanges:
+            v = {t: [(f, 0, 0) for f in sorted(glob.glob(os.path.join(melanges, t[0] + "_*.wav"))) if re.search(motif, os.path.basename(f)[1:])] for t in ("ancien", "precedent", "neuf")}
         libres = [f for f in pro.index() if f not in pris and re.search(ref, f) and pro.index()[f]]
         libres = random.Random(7).sample(libres, min(len(libres), 40))
         v["pro"] = [(next(q for q in (os.path.join(pro.BANQUE, d, f) for d in ("sn", "pc")) if os.path.exists(q)), *pro.index()[f][0][:2]) for f in libres]
@@ -132,7 +145,7 @@ def main():
         lu = dict(zip(jobs, pool.map(ecoute, jobs, chunksize=16)))
     secret, preuves = {}, {}
     for i, (fam, v) in enumerate(lots.items()):
-        cibles = [k for k, n in enumerate(classes) if re.search(r"\b(" + FAMILLES[fam][1] + ")", n)]
+        cibles = [k for k, n in enumerate(classes) if re.search(r"\b(" + familles[fam][1] + ")", n)]
         tags = list(v)
         rng.shuffle(tags)
         secret[fam] = {"ABCDE"[k]: t for k, t in enumerate(tags)}
