@@ -1,0 +1,57 @@
+﻿{
+	"devices": [
+		{
+			"deviceName": "DESKTOP-81KA6IV",
+			"instance": "119B79AF41986403871422A79182A55A",
+			"instanceName": "DESKTOP-81KA6IV-44568",
+			"platform": "WindowsEditor",
+			"oSVersion": "Windows 11 (26H2) [10.0.26300.10253] ",
+			"model": "Default",
+			"gPU": "NVIDIA GeForce RTX 4060",
+			"cPUModel": "12th Gen Intel(R) Core(TM) i9-12900KF",
+			"rAMInGB": 32,
+			"renderMode": "SM6",
+			"rHI": "",
+			"appInstanceLog": ""
+		}
+	],
+	"reportCreatedOn": "2026.12.31-11.44.28",
+	"succeeded": 0,
+	"succeededWithWarnings": 1,
+	"failed": 0,
+	"notRun": 0,
+	"inProcess": 0,
+	"totalDuration": 1.7938027381896973,
+	"comparisonExported": false,
+	"comparisonExportDirectory": "",
+	"tests": [
+		{
+			"testDisplayName": "TousLesCorps",
+			"fullTestPath": "BestSlayer.HeroCloth.World.TousLesCorps",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"119B79AF41986403871422A79182A55A"
+			],
+			"duration": 1.7938027381896973,
+			"dateTime": "2026.12.31-11.44.26",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogWorld: UWorld::CleanupWorld called on a world that has begun play, missing call to EndPlay (BSHeroDressWorldTest)",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.12.31-11.44.28"
+				}
+			],
+			"warnings": 1,
+			"errors": 0,
+			"artifacts": []
+		}
+	]
+}
