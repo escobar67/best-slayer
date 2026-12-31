@@ -1,0 +1,134 @@
+{
+	"issue": "victoire",
+	"duree_s": 88.558364868164062,
+	"remises_en_vie_aide_capture": 0,
+	"aide_degats_recus_divises_par_4": true,
+	"aide_degats_infliges": 4,
+	"coups_au_boss_pendant_sa_charge": 5,
+	"images_a_portee_pendant_sa_charge": 4,
+	"heros": "severe",
+	"arene": "fonderie",
+	"boss_rencontres": [
+		"contremaitre"
+	],
+	"mode": "tranche",
+	"graine": 12,
+	"vague": 1,
+	"temps_de_partie_s": 63.716666666666669,
+	"eliminations": 21,
+	"degats_infliges": 6358,
+	"niveau": 4,
+	"or": 0,
+	"ko": 0,
+	"offres_de_cartes": 3,
+	"achats": 0,
+	"interactions": 0,
+	"evenements": 0,
+	"competences": 13,
+	"ultimes": 0,
+	"moments":
+	{
+		"sans_partie":
+		{
+			"images": 95,
+			"ms_moyenne": 19.742691040039062,
+			"ips_moyennes": 50.651657104492188,
+			"ms_99e_centile": 75.176795959472656,
+			"ms_pire": 75.176795959472656,
+			"ennemis_en_vie_max": 0
+		},
+		"preparation":
+		{
+			"images": 270,
+			"ms_moyenne": 19.693561553955078,
+			"ips_moyennes": 50.77801513671875,
+			"ms_99e_centile": 29.564798355102539,
+			"ms_pire": 583.67254638671875,
+			"ennemis_en_vie_max": 0
+		},
+		"vague_1":
+		{
+			"images": 709,
+			"ms_moyenne": 18.768301010131836,
+			"ips_moyennes": 53.281326293945312,
+			"ms_99e_centile": 20.951498031616211,
+			"ms_pire": 238.7095947265625,
+			"ennemis_en_vie_max": 9
+		},
+		"pause":
+		{
+			"images": 716,
+			"ms_moyenne": 19.029340744018555,
+			"ips_moyennes": 52.550426483154297,
+			"ms_99e_centile": 21.27800178527832,
+			"ms_pire": 272.1934814453125,
+			"ennemis_en_vie_max": 0
+		},
+		"boss":
+		{
+			"images": 2570,
+			"ms_moyenne": 17.289566040039062,
+			"ips_moyennes": 57.838352203369141,
+			"ms_99e_centile": 18.700700759887695,
+			"ms_pire": 275.33010864257812,
+			"ennemis_en_vie_max": 2
+		},
+		"victoire":
+		{
+			"images": 412,
+			"ms_moyenne": 19.420551300048828,
+			"ips_moyennes": 51.491844177246094,
+			"ms_99e_centile": 171.67919921875,
+			"ms_pire": 256.94931030273438,
+			"ennemis_en_vie_max": 0
+		}
+	},
+	"ips_moyennes": 55.129425048828125,
+	"ms_99e_centile": 20.951498031616211,
+	"images_au_dessus_16_6_ms": 3314,
+	"chargements_en_jeu": 0,
+	"chargements_en_jeu_liste": [],
+	"assets_precharges": 1997,
+	"captures": [
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/preparation_03s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/vague_1_10s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/offre_1.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/offre_2.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/offre_3.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/vague_1_25s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/boss_03s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/boss_12s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/boss_30s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/mort_0300ms.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/mort_01s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/mort_02s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/mort_03s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/victoire_0400ms.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/victoire_01s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/victoire_1800ms.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/victoire_03s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/victoire_04s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/victoire_06s.png"
+	],
+	"vues": [
+		"preparation_03s : héros V(X=-900.00, Z=92.00), objectif V(X=-1284.08, Y=110.00, Z=229.72), regard P=-10.000000 Y=0.000000 R=-0.000000, visée P=-10.000000 Y=0.000000 R=0.000000",
+		"vague_1_10s : héros V(X=-631.15, Y=-686.57, Z=92.15), objectif V(X=-963.43, Y=-908.39, Z=229.87), regard P=-10.000000 Y=49.707196 R=0.000000, visée P=-10.000000 Y=49.707196 R=0.000000",
+		"offre_1 : héros V(X=-631.15, Y=-686.57, Z=92.15), objectif V(X=-963.43, Y=-908.39, Z=229.87), regard P=-10.000000 Y=49.707196 R=0.000000, visée P=-10.000000 Y=49.707196 R=0.000000",
+		"offre_2 : héros V(X=-884.35, Y=-322.11, Z=92.15), objectif V(X=-1282.52, Y=-289.41, Z=229.87), regard P=-10.000000 Y=11.286721 R=0.000000, visée P=-10.000000 Y=11.286721 R=0.000000",
+		"offre_3 : héros V(X=-884.35, Y=-322.11, Z=92.15), objectif V(X=-1280.00, Y=-266.69, Z=229.87), regard P=-10.000000 Y=8.007314 R=0.000000, visée P=-10.000000 Y=8.007314 R=0.000000",
+		"vague_1_25s : héros V(X=-884.35, Y=-322.11, Z=92.15), objectif V(X=-1277.72, Y=-252.34, Z=229.87), regard P=-10.000000 Y=5.923354 R=0.000000, visée P=-10.000000 Y=5.923354 R=0.000000",
+		"boss_03s : héros V(X=835.59, Y=55.94, Z=92.15), objectif V(X=355.75, Y=63.25, Z=129.74), regard P=6.828601 Y=12.378278 R=0.000000, visée P=3.968794 Y=12.378278 R=0.000000",
+		"boss_12s : héros V(X=660.05, Y=458.45, Z=92.15), objectif V(X=871.26, Y=1081.32, Z=117.16), regard P=11.046844 Y=-99.103600 R=0.000000, visée P=3.968794 Y=-100.499332 R=0.000000",
+		"boss_30s : héros V(X=-1692.65, Y=-407.68, Z=92.15), objectif V(X=-1438.06, Y=-1014.40, Z=114.06), regard P=11.314466 Y=122.637525 R=1.200352, visée P=3.968794 Y=123.408345 R=0.000000",
+		"mort_0300ms : héros V(X=-1615.21, Y=-1095.47, Z=92.15), objectif V(X=-1813.79, Y=-1727.26, Z=165.68), regard P=5.055229 Y=82.096544 R=-0.039999, visée P=-0.213342 Y=82.096544 R=0.000000",
+		"mort_01s : héros V(X=-1647.72, Y=-1097.05, Z=92.15), objectif V(X=-2030.26, Y=-1675.21, Z=247.18), regard P=-3.330974 Y=65.638949 R=0.000000, visée P=-7.081137 Y=65.638949 R=0.000000",
+		"mort_02s : héros V(X=-1826.15, Y=-1134.20, Z=92.15), objectif V(X=-2336.60, Y=-1761.09, Z=326.16), regard P=-8.241209 Y=57.136024 R=0.000000, visée P=-11.535802 Y=57.136024 R=0.000000",
+		"mort_03s : héros V(X=-1826.15, Y=-1134.20, Z=92.15), objectif V(X=-2287.61, Y=-1909.79, Z=372.78), regard P=-11.386431 Y=61.483007 R=-0.000000, visée P=-13.146745 Y=61.483007 R=0.000000",
+		"victoire_0400ms : héros V(X=-1826.15, Y=-1134.20, Z=92.15), objectif V(X=-1499.57, Y=-512.36, Z=243.86), regard P=-11.183463 Y=-117.707322 R=0.000000, visée P=-13.787654 Y=67.190953 R=0.000000",
+		"victoire_01s : héros V(X=-1826.15, Y=-1134.20, Z=92.15), objectif V(X=-1653.68, Y=-580.37, Z=187.15), regard P=-8.060424 Y=-107.297171 R=0.000000, visée P=-13.877606 Y=69.435885 R=0.000000",
+		"victoire_1800ms : héros V(X=-1826.15, Y=-1134.20, Z=92.15), objectif V(X=-1751.32, Y=-660.47, Z=151.31), regard P=-5.515690 Y=-98.976184 R=0.000000, visée P=-13.944315 Y=72.656786 R=0.000000",
+		"victoire_03s : héros V(X=-1826.15, Y=-1134.20, Z=92.15), objectif V(X=-1818.45, Y=-750.76, Z=124.47), regard P=-2.906928 Y=-91.149880 R=-0.000000, visée P=-13.984640 Y=77.941065 R=0.000000",
+		"victoire_04s : héros V(X=-1826.15, Y=-1134.20, Z=92.15), objectif V(X=-1835.17, Y=-783.32, Z=117.46), regard P=-2.032594 Y=-88.526883 R=0.000000, visée P=-13.995068 Y=82.599310 R=0.000000",
+		"victoire_06s : héros V(X=-1826.15, Y=-1134.20, Z=92.15), objectif V(X=-1857.22, Y=-785.80, Z=117.21), regard P=-2.000000 Y=-84.903700 R=-0.000000, visée P=-13.999527 Y=92.236257 R=0.000000"
+	]
+}
