@@ -1,0 +1,279 @@
+"""Passe les gestes des packs Paragon (Greystone, Kwang) sur le Fantassin, dans un projet Unreal à part (BS_Packs).
+
+Lancer, sans fenêtre (relançable : chaque étape refait ses propres assets) :
+  UnrealEditor-Cmd.exe "<abs>/BS_Packs.uproject" -run=pythonscript -script="<abs>/unreal/tools/heros/recibler_packs.py" -unattended -stdout
+Étape(s) par la variable d'environnement BS_ETAPE, séparées par des virgules :
+  import   importe le Fantassin sans cape (unreal/tools/props/chr_fantassin_tripo_jeu.glb) au chemin /Game du jeu ;
+  rigs     IK Rig des trois squelettes et IK Retargeter de chaque pack (chaînes déclarées une par une, relues dans rigs.json) ;
+  recibler gestes de GESTES (BS_GESTES=nom,nom pour en choisir) vers /Game/BestSlayer/AnimationsParagon/essais/<pack>, puis relevé des poses ;
+  appliquer  écrit dans ces gestes la main, l'avant-bras et le poing corrigés par controler_packs.py (Python ordinaire) ;
+  releve   écrit les os et les poses de repos des trois squelettes (Saved/reciblage/releve.json).
+Licence : les packs sont réservés aux produits Unreal. Aucun .uasset, .fbx ou .glb qui en sort n'entre dans le dépôt
+(public) ; seuls ce script, les chiffres et les planches d'images y vont. Les fichiers des packs ne sont jamais modifiés.
+"""
+import json
+import os
+import sys
+
+import unreal
+
+TOOLS = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+GLB = os.path.join(TOOLS, "props", "chr_fantassin_tripo_jeu.glb")
+HERO = "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu"
+OUT = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()), "reciblage")
+PACKS = {
+    "greystone": {"root": "/Game/ParagonGreystone/Characters/Heroes/Greystone", "mesh": "Meshes/Greystone"},
+    "kwang": {"root": "/Game/ParagonKwang/Characters/Heroes/Kwang", "mesh": "Meshes/Kwang_GDC"},
+}
+LIB = unreal.EditorAssetLibrary
+
+
+def write(name, data):
+    os.makedirs(OUT, exist_ok=True)
+    with open(os.path.join(OUT, name), "w", encoding="utf-8") as handle:
+        json.dump(data, handle, ensure_ascii=False, indent=1)
+
+
+def importer():
+    """Import du jeu (import_models.py : mêmes pipelines, mêmes noms), sans son main()."""
+    path = os.path.join(TOOLS, "import_models.py")
+    with open(path, encoding="utf-8") as handle:
+        source = handle.read()
+    head, _, tail = source.rpartition("\nmain()")
+    if tail.strip():
+        raise RuntimeError("import_models.py ne finit plus par main()")
+    space = {"__file__": path, "__name__": "import_models"}
+    exec(compile(head, path, "exec"), space)
+    model = {"id": "fantassin", "path": "characters/chr_fantassin_tripo_jeu"}
+    space["import_glb"](GLB, HERO, model)
+    unreal.log("BS renommages : {}".format(space["tidy_names"](model, HERO)))
+
+
+def bones(mesh):
+    """Os, parents et pose de repos (repère du composant, cm)."""
+    pose = unreal.AnimPose()
+    pose = unreal.AnimPoseExtensions.get_reference_pose(mesh.get_editor_property("skeleton"))
+    names = [str(n) for n in unreal.AnimPoseExtensions.get_bone_names(pose)]
+    out = {}
+    for name in names:
+        t = unreal.AnimPoseExtensions.get_ref_bone_pose(pose, name, unreal.AnimPoseSpaces.WORLD)
+        p, q = t.translation, t.rotation
+        out[name] = [round(v, 3) for v in (p.x, p.y, p.z)] + [round(v, 4) for v in (q.x, q.y, q.z, q.w)]
+    return out
+
+
+def releve():
+    data = {}
+    for name, mesh in [("fantassin", HERO + "/SK_Fantassin")] + [(k, "{}/{}".format(p["root"], p["mesh"])) for k, p in PACKS.items()]:
+        asset = unreal.load_asset(mesh)
+        b = asset.get_bounds()
+        data[name] = {"mesh": mesh, "haut_cm": round(b.box_extent.z * 2, 1),
+                      "materiaux": [str(m.get_editor_property("material_slot_name")) for m in asset.get_editor_property("materials")],
+                      "os": bones(asset)}
+        lib = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem)
+        data[name]["sockets"] = [str(asset.get_socket_by_index(i).get_editor_property("socket_name")) + ">" + str(asset.get_socket_by_index(i).get_editor_property("bone_name")) for i in range(asset.num_sockets())]
+        data[name]["arme"] = {str(o.get_editor_property("socket_name")): [str(o.get_editor_property("bone_name")), [round(v, 3) for v in o.get_editor_property("relative_location").to_tuple()]]
+                              for o in (asset.get_socket_by_index(i) for i in range(asset.num_sockets())) if "weapon" in str(o.get_editor_property("socket_name")).lower() or "sword" in str(o.get_editor_property("socket_name")).lower()}
+    write("releve.json", data)
+
+
+RIGS = "/Game/BestSlayer/AnimationsParagon/rigs"
+SOURCE, TARGET = unreal.RetargetSourceOrTarget.SOURCE, unreal.RetargetSourceOrTarget.TARGET
+
+
+def fresh(name, factory, kind):
+    """Asset de réglage, créé ou vidé : en ligne de commande, Unreal refuse d'effacer puis de recréer au même nom."""
+    path = "{}/{}".format(RIGS, name)
+    if not LIB.does_asset_exist(path):
+        return unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, RIGS, kind, factory())
+    asset = unreal.load_asset(path)
+    if isinstance(asset, unreal.IKRigDefinition):
+        control = unreal.IKRigController.get_controller(asset)
+        for chain in [str(c.get_editor_property("chain_name")) for c in control.get_retarget_chains()]:
+            control.remove_retarget_chain(chain)
+        while control.get_num_solvers():
+            control.remove_solver(0)
+        for goal in [str(g.get_editor_property("goal_name")) for g in control.get_all_goals()]:
+            control.remove_goal(goal)
+    else:
+        control = unreal.IKRetargeterController.get_controller(asset)
+        for side in (SOURCE, TARGET):
+            control.reset_retarget_pose(control.get_current_retarget_pose_name(side), [], side)
+    return asset
+
+
+def chain_table(hero):
+    """Chaînes : (nom, premier os, dernier os, but IK). La définition automatique d'Unreal ne reconnaît pas les os
+    « mixamorig_ » du Fantassin ; les mêmes noms des deux côtés suffisent à les apparier."""
+    m = "mixamorig_"
+    rows = [("Spine", m + "Spine", m + "Spine2", "") if hero else ("Spine", "spine_01", "spine_03", ""),
+            ("Neck", m + "Neck", m + "Neck", "") if hero else ("Neck", "neck_01", "neck_02", ""),
+            ("Head", m + "Head", m + "Head", "") if hero else ("Head", "head", "head", "")]
+    for side, s in (("Left", "l"), ("Right", "r")):
+        h = m + side
+        rows += [(side + "Clavicle", h + "Shoulder", h + "Shoulder", ""), (side + "Arm", h + "Arm", h + "Hand", side + "HandIK"),
+                 (side + "Leg", h + "UpLeg", h + "Foot", side + "FootIK"), (side + "Toe", h + "ToeBase", h + "ToeBase", "")] if hero else [
+                (side + "Clavicle", "clavicle_" + s, "clavicle_" + s, ""), (side + "Arm", "upperarm_" + s, "hand_" + s, side + "HandIK"),
+                (side + "Leg", "thigh_" + s, "foot_" + s, side + "FootIK"), (side + "Toe", "ball_" + s, "ball_" + s, "")]
+        for finger in ("Thumb", "Index", "Middle", "Ring", "Pinky"):
+            rows.append((side + finger, "{}Hand{}1".format(h, finger), "{}Hand{}3".format(h, finger), "") if hero else
+                        (side + finger, "{}_01_{}".format(finger.lower(), s), "{}_03_{}".format(finger.lower(), s), ""))
+    return rows
+
+
+def make_rig(name, mesh):
+    hero = name == "fantassin"
+    rig = fresh("IK_" + name, unreal.IKRigDefinitionFactory, unreal.IKRigDefinition)
+    control = unreal.IKRigController.get_controller(rig)
+    control.set_skeletal_mesh(mesh)
+    control.set_retarget_root("mixamorig_Hips" if hero else "pelvis")
+    made = []
+    for chain, start, end, goal in chain_table(hero):
+        if goal:
+            control.add_new_goal(goal, end)
+        got = str(control.add_retarget_chain(chain, start, end, goal or "None"))
+        made.append([got, str(control.get_retarget_chain_start_bone(got)), str(control.get_retarget_chain_end_bone(got)), str(control.get_retarget_chain_goal(got))])
+        if made[-1][:3] != [chain, start, end]:
+            raise RuntimeError("chaîne {} refusée : {}".format(chain, made[-1]))
+    types = [str(t) for t in control.get_solver_types()]
+    if hero:   # jambes seules : les bras gardent les angles du pack (la lame en dépend)
+        limb = next(t for t in types if "Limb" in t)
+        for side in ("Left", "Right"):
+            index = control.add_solver(limb)
+            control.set_start_bone("mixamorig_{}UpLeg".format(side), index)
+            control.connect_goal_to_solver(side + "FootIK", index)
+    LIB.save_loaded_asset(rig)
+    return rig, {"racine": str(control.get_retarget_root()), "chaines": made, "types_solveurs": types,
+                 "solveurs": [str(control.get_solver_name(i)) for i in range(control.get_num_solvers())]}
+
+
+def rigs():
+    report = {}
+    hero = unreal.load_asset(HERO + "/SK_Fantassin")
+    hero_rig, report["fantassin"] = make_rig("fantassin", hero)
+    for name, pack in PACKS.items():
+        mesh = unreal.load_asset("{}/{}".format(pack["root"], pack["mesh"]))
+        rig, report[name] = make_rig(name, mesh)
+        asset = fresh("RTG_" + name, unreal.IKRetargetFactory, unreal.IKRetargeter)
+        control = unreal.IKRetargeterController.get_controller(asset)
+        control.set_ik_rig(SOURCE, rig)
+        control.set_ik_rig(TARGET, hero_rig)
+        control.set_preview_mesh(SOURCE, mesh)
+        control.set_preview_mesh(TARGET, hero)
+        control.remove_all_ops()
+        control.add_default_ops()
+        control.add_retarget_op("/Script/IKRig.IKRetargetIKChainsOp")      # pieds posés où le pack les pose
+        control.assign_ik_rig_to_all_ops(SOURCE, rig)
+        control.assign_ik_rig_to_all_ops(TARGET, hero_rig)
+        control.auto_map_chains(unreal.AutoMapChainType.EXACT, True)
+        report[name]["paires"] = {str(k): str(v) for k, v in control.get_chain_map().items()}
+        report[name]["ops"] = [[str(control.get_op_name(i)), control.get_retarget_op_enabled(i)] for i in range(control.get_num_retarget_ops())]
+        report[name]["types_ops"] = [str(t.get_editor_property("type_name")) if hasattr(t, "type_name") else str(t) for t in control.get_retarget_op_types()]
+        write("rigs.json", report)
+        control.auto_align_all_bones(TARGET, unreal.RetargetAutoAlignMethod.CHAIN_TO_CHAIN)
+        LIB.save_loaded_asset(asset)
+    write("rigs.json", report)
+
+
+GESTES = {
+    "greystone": """Idle Jog_Fwd Jog_Fwd_Start Jog_Fwd_Stop TravelMode_Fwd TravelMode_Fwd_Start TravelMode_Fwd_Stop
+        Attack_A_Fast Attack_A_Med Attack_A_Slow Attack_A_Slow_Recovery Attack_B_Fast Attack_B_Med Attack_B_Slow Attack_B_Slow_Recovery
+        Attack_C_Fast Attack_C_Med Attack_C_Slow Attack_C_Slow_Recovery Attack_D_Fast Attack_D_Med Attack_D_Slow Attack_D_Slow_Recovery
+        Attack_PrimaryA Attack_PrimaryB Attack_PrimaryC Attack_RMB RMB_Targeting Ability_E Ability_Q Ability_R Ability_Ultimate
+        Ultimate_Entry Ultimate_Part1 Ultimate_Part2 Jump_Start Jump_Apex Jump_Fall Jump_Land Jump_Recovery Jump_Melee Bound Cast
+        HitReact_Front HitReact_Back HitReact_Left HitReact_Right Death Stun_Start Stun_Idle Deflect_InPlace Emote_Master_SwordPlay_T3
+        LevelStart""".split(),
+    "kwang": """Idle Sprint_Fwd Sprint_Fwd_Start Sprint_Fwd_Stop PrimaryAttack_A_Slow PrimaryAttack_A_Slow_Recovery PrimaryAttack_B_Slow
+        PrimaryAttack_B_Slow_Recovery PrimaryAttack_C_Slow PrimaryAttack_C_Slow_Recovery PrimaryAttack_D_Slow PrimaryAttack_Air
+        Ability_RMB Ability_R_Intro Ability_R Ability_Q_Throw Ability_Q_Catch Bound Knockback_Bwd Knockback_Fwd Hitreact_Fwd
+        Hitreact_Bwd Hitreact_Left Hitreact_Right Death_Bwd LevelStart""".split(),
+}
+ESSAIS = "/Game/BestSlayer/AnimationsParagon/essais"
+GARDE = "posture__idle_moulinet"      # geste du Fantassin dont on garde le poing droit fermé sur la fusée
+
+
+def wanted(pack):
+    only = [g for g in os.environ.get("BS_GESTES", "").split(",") if g]
+    return [g for g in GESTES[pack] if not only or g in only]
+
+
+def row(t):
+    p, q = t.translation, t.rotation
+    return [round(v, 3) for v in (p.x, p.y, p.z)] + [round(v, 6) for v in (q.x, q.y, q.z, q.w)]
+
+
+def dump(sequence, mesh, names, space=None):
+    """Poses image par image (repère du composant), os demandés."""
+    options = unreal.AnimPoseEvaluationOptions()
+    options.set_editor_property("optional_skeletal_mesh", mesh)
+    keys = unreal.AnimationLibrary.get_num_keys(sequence)
+    library, space = unreal.AnimPoseExtensions, space or unreal.AnimPoseSpaces.WORLD
+    tracks = {n: [] for n in names}
+    for frame in range(keys):
+        pose = library.get_anim_pose_at_frame(sequence, frame, options)
+        for n in names:
+            tracks[n].append(row(library.get_bone_pose(pose, n, space)))
+    return {"duree_s": round(sequence.get_play_length(), 4), "images": keys, "os": tracks}
+
+
+SOURCE_BONES = ["root", "pelvis", "spine_01", "spine_03", "head", "neck_01"] + [b + s for s in ("_l", "_r") for b in (
+    "upperarm", "lowerarm", "hand", "index_01", "middle_01", "pinky_01", "thigh", "calf", "foot", "ball")]
+
+
+def recibler():
+    """Reciblage par lot, puis relevé des poses (pack et Fantassin) dans Saved/reciblage/poses/<pack>__<geste>.json."""
+    hero = unreal.load_asset(HERO + "/SK_Fantassin")
+    hero_bones = [str(n) for n in unreal.AnimPoseExtensions.get_bone_names(unreal.AnimPoseExtensions.get_reference_pose(hero.get_editor_property("skeleton")))]
+    grip = unreal.load_asset("{}/Animations/{}".format(HERO, GARDE))
+    os.makedirs(os.path.join(OUT, "poses"), exist_ok=True)
+    write("garde.json", dump(grip, hero, [b for b in hero_bones if "RightHand" in b], unreal.AnimPoseSpaces.LOCAL))
+    for pack, info in PACKS.items():
+        names = wanted(pack)
+        if not names:
+            continue
+        mesh = unreal.load_asset("{}/{}".format(info["root"], info["mesh"]))
+        inputs = unreal.IKRetargetBatchOperationInputs()
+        inputs.set_editor_property("assets_to_retarget", [LIB.find_asset_data("{}/Animations/{}".format(info["root"], n)) for n in names])
+        inputs.set_editor_property("source_mesh", mesh)
+        inputs.set_editor_property("target_mesh", hero)
+        inputs.set_editor_property("ik_retarget_asset", unreal.load_asset("{}/RTG_{}".format(RIGS, pack)))
+        inputs.set_editor_property("target_path", "{}/{}".format(ESSAIS, pack))
+        inputs.set_editor_property("include_referenced_assets", False)
+        inputs.set_editor_property("overwrite_existing_files", True)
+        for result in unreal.IKRetargetBatchOperation.run_batch_retarget_with_results(inputs):
+            if result.get_editor_property("reason"):
+                unreal.log_warning("BS {} : {}".format(result.get_editor_property("source_asset").asset_name, result.get_editor_property("reason")))
+        LIB.save_directory("{}/{}".format(ESSAIS, pack), only_if_is_dirty=False, recursive=True)
+        weapon = ["sword_bottom", "sword_top"] if pack == "greystone" else ["weapon_r"]
+        for n in names:
+            source, target = unreal.load_asset("{}/Animations/{}".format(info["root"], n)), unreal.load_asset("{}/{}/{}".format(ESSAIS, pack, n))
+            if not target:
+                unreal.log_error("BS geste absent : {} {}".format(pack, n))
+                continue
+            write("poses/{}__{}.json".format(pack, n), {"pack": pack, "geste": n, "source": dump(source, mesh, SOURCE_BONES + weapon),
+                                                        "cible": dump(target, hero, hero_bones)})
+
+
+def appliquer():
+    """Écrit dans les gestes d'essai les os corrigés hors d'Unreal (Saved/reciblage/corrige/*.json)."""
+    folder = os.path.join(OUT, "corrige")
+    for name in sorted(os.listdir(folder)):
+        with open(os.path.join(folder, name), encoding="utf-8") as handle:
+            data = json.load(handle)
+        sequence = unreal.load_asset("{}/{}/{}".format(ESSAIS, data["pack"], data["geste"]))
+        control = sequence.get_editor_property("controller")
+        control.open_bracket("Best Slayer : main et lame", False)
+        for bone, keys in data["os_locaux"].items():
+            control.add_bone_curve(bone, False)
+            done = control.set_bone_track_keys(bone, [unreal.Vector(*k[:3]) for k in keys], [unreal.Quat(*k[3:]) for k in keys], [unreal.Vector(1, 1, 1)] * len(keys), False)
+            if not done:
+                unreal.log_error("BS piste refusée : {} {}".format(name, bone))
+        control.close_bracket(False)
+        LIB.save_loaded_asset(sequence)
+
+
+STEPS = {"import": importer, "releve": releve, "rigs": rigs, "recibler": recibler, "appliquer": appliquer}
+for step in os.environ.get("BS_ETAPE", "import,releve,rigs,recibler").split(","):
+    unreal.log("BS étape {}".format(step))
+    STEPS[step.strip()]()
+    unreal.log("BS étape {} finie".format(step))
