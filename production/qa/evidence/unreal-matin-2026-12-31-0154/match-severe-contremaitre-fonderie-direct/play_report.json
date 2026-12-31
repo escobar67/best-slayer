@@ -1,0 +1,114 @@
+{
+	"issue": "victoire",
+	"duree_s": 102.02932739257812,
+	"remises_en_vie_aide_capture": 0,
+	"aide_degats_recus_divises_par_4": true,
+	"aide_degats_infliges": 4,
+	"coups_au_boss_pendant_sa_charge": 9,
+	"images_a_portee_pendant_sa_charge": 32,
+	"heros": "severe",
+	"arene": "fonderie",
+	"boss_rencontres": [
+		"contremaitre"
+	],
+	"mode": "tranche",
+	"graine": 12,
+	"vague": 1,
+	"temps_de_partie_s": 76.316666666666663,
+	"eliminations": 21,
+	"degats_infliges": 6316,
+	"niveau": 4,
+	"or": 0,
+	"ko": 0,
+	"offres_de_cartes": 3,
+	"achats": 0,
+	"interactions": 0,
+	"evenements": 0,
+	"competences": 17,
+	"ultimes": 0,
+	"moments":
+	{
+		"sans_partie":
+		{
+			"images": 123,
+			"ms_moyenne": 21.872760772705078,
+			"ips_moyennes": 45.718967437744141,
+			"ms_99e_centile": 149.50799560546875,
+			"ms_pire": 180.79660034179688,
+			"ennemis_en_vie_max": 0
+		},
+		"preparation":
+		{
+			"images": 250,
+			"ms_moyenne": 21.17718505859375,
+			"ips_moyennes": 47.220630645751953,
+			"ms_99e_centile": 167.89579772949219,
+			"ms_pire": 577.30517578125,
+			"ennemis_en_vie_max": 0
+		},
+		"vague_1":
+		{
+			"images": 918,
+			"ms_moyenne": 19.107568740844727,
+			"ips_moyennes": 52.335281372070312,
+			"ms_99e_centile": 20.806901931762695,
+			"ms_pire": 291.48098754882812,
+			"ennemis_en_vie_max": 9
+		},
+		"pause":
+		{
+			"images": 718,
+			"ms_moyenne": 19.030977249145508,
+			"ips_moyennes": 52.545909881591797,
+			"ms_99e_centile": 21.211397171020508,
+			"ms_pire": 280.52810668945312,
+			"ennemis_en_vie_max": 0
+		},
+		"boss":
+		{
+			"images": 3035,
+			"ms_moyenne": 17.407539367675781,
+			"ips_moyennes": 57.446372985839844,
+			"ms_99e_centile": 19.469301223754883,
+			"ms_pire": 279.34140014648438,
+			"ennemis_en_vie_max": 2
+		},
+		"victoire":
+		{
+			"images": 388,
+			"ms_moyenne": 20.660402297973633,
+			"ips_moyennes": 48.401767730712891,
+			"ms_99e_centile": 221.94760131835938,
+			"ms_pire": 250.9346923828125,
+			"ennemis_en_vie_max": 0
+		}
+	},
+	"ips_moyennes": 54.299465179443359,
+	"ms_99e_centile": 21.977998733520508,
+	"images_au_dessus_16_6_ms": 4081,
+	"chargements_en_jeu": 0,
+	"chargements_en_jeu_liste": [],
+	"assets_precharges": 1995,
+	"captures": [
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/preparation_03s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/vague_1_10s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/offre_1.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/offre_2.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/offre_3.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/vague_1_25s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/boss_03s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/boss_12s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/boss_30s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/mort_0300ms.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/mort_01s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/mort_02s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/mort_03s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/victoire_0400ms.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/victoire_01s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/victoire_1800ms.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/victoire_03s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/victoire_04s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/victoire_06s.png",
+		"../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/boss_60s.png"
+	]
+}
