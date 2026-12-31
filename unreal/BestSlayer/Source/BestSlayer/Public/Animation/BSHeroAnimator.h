@@ -52,6 +52,8 @@ struct BESTSLAYER_API FBSHeroAnimConfig
 	float LandBlend = 0.05f;
 	float RunBlend = 0.08f;
 	float ChargeBlend = 0.15f;
+	/** Coup reçu : presque sans fondu, le corps recule dès la première image. */
+	float HitBlend = 0.03f;
 
 	/** KIT_HOLD : durée tenue (s) des gestes sans impact ; la fin du clip s'efface si le héros se déplace. */
 	float HoldSkill = 0.45f;

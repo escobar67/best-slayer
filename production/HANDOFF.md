@@ -11,6 +11,9 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-31, nuit (Claude, PR 595) : **gestes du Fantassin refaits en entier** avec deux packs gratuits d'Epic (Greystone, Kwang), sur le PC seulement (`Content/BestSlayer/AnimationsParagon/`, ignoré par git : dépôt public).
+  Traînées calées sur la lame (`presentation.json > clip_pack > slashes`, mesures `lames-impact.json`), vrille en phase avec la frappe (`spin.lead_s`), coup reçu presque sans fondu (`blend_s.hit`). Outils : `unreal/tools/heros/recibler_packs.py`, `controler_packs.py`, `filmer_heros.ps1`.
+  PC : 161 tests ciblés, 0 rouge. Relectures AAA sur images du jeu : 6,5, 6 puis 6,9/10. Reste : ultime trop figé après l'impact, croix de charge à l'écart de la lame, arc de vrille un peu haut. `bs.Anim.Pack 0/1` compare avec les anciens gestes.
 - 2026-12-31, soir (Claude, PR 595) : **le jeu Unreal accepte des gestes de packs sous licence** (demande de Juan David : refaire toutes les animations du Fantassin). Un clip placé dans
   `Content/BestSlayer/AnimationsParagon/fantassin/` sous le nom du geste du jeu passe devant celui du modèle (`presentation.json > clip_pack`, impacts dans `Data/clips_fantassin.json`),
   sans geste écrit par-dessus ; `bs.Anim.Pack 0` pour comparer. Ces fichiers restent sur le PC, jamais dans le dépôt (public). Sans eux, rien ne change. **Gestes eux-mêmes : en cours sur le PC.**

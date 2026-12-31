@@ -339,6 +339,7 @@ bool BSAnimationData::LoadHero(const FString& AnimPath, const FString& DataDir, 
 		AnimJsonNum(Blend, TEXT("land"), Out.LandBlend);
 		AnimJsonNum(Blend, TEXT("run"), Out.RunBlend);
 		AnimJsonNum(Blend, TEXT("charge"), Out.ChargeBlend);
+		AnimJsonNum(Blend, TEXT("hit"), Out.HitBlend);
 	}
 	AnimJsonNum(H, TEXT("move_threshold_ms"), Out.MoveThresholdMS);
 	AnimJsonNum(H, TEXT("run_speed_ref_ms"), Out.RunSpeedRefMS);
