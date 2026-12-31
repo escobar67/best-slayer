@@ -406,7 +406,7 @@ col = lerp(col, crack * 0.5, open_crack * CRACKS);
 float r = length(G.xz);
 float metal = 0.0;
 // bitume éclaté : fissures et nids-de-poule scannés, à la suite des grandes fissures
-""" + usure.pierre("0.25 * broken + lerp(0.62, 1.0, smoothstep(5.0, 14.0, r)) * smoothstep(0.24, 0.58, usure.lent(G * 0.38 + 3.0))", 0.25, 1.50, 0.80, 1.0, 0.0, 0.40, "0.61") + """
+""" + usure.pierre("0.25 * broken + lerp(0.62, 1.0, smoothstep(5.0, 14.0, r)) * (0.35 + smoothstep(0.28, 0.58, usure.lent(G * 0.38 + 3.0)))", 0.18, 1.45, 0.82, 1.3, 0.0, 0.40, "0.61") + """
 float wear = smoothstep(0.35, 0.6, rd.fbm(p * 1.4));
 float ring = 1.0 - smoothstep(LINE_W * 0.5, LINE_W * 0.5 + 0.02, abs(r - LINE_R));
 ring += (1.0 - smoothstep(INNER_W * 0.5, INNER_W * 0.5 + 0.02, abs(r - INNER_R))) * 0.8;
@@ -572,7 +572,7 @@ else
 {
     col = lerp(col, DIRT, smoothstep(0.45, 0.75, rd.fbm(G * 0.5)) * 0.5);
 }
-""" + usure.pierre("smoothstep(0.30, 0.58, usure.lent(G * 0.62)) + 0.25 * smoothstep(1.4, 0.0, G.y)", 0.42, 1.30, 0.82, 1.1, 0.95, 0.40, "float2(frac(shade * 37.31), frac(shade * 71.93))", "float3(0.44, 0.33, 0.25)") + """
+""" + usure.pierre("0.50 + 0.50 * smoothstep(0.32, 0.60, usure.lent(G * 0.62)) + 0.25 * smoothstep(1.4, 0.0, G.y)", 0.17, 1.35, 0.80, 1.1, 0.95, 0.40, "float2(frac(shade * 37.31), frac(shade * 71.93))", "float3(0.44, 0.33, 0.25)") + """
 float spec = 0.4;
 """).replace("DIRT", f3((0.24, 0.24, 0.22))).replace("MOSS", f3((0.30, 0.33, 0.22)))
 

@@ -25,7 +25,9 @@ struct FUsure
     // x : fissure, y : éclat, zw : pente à ajouter à la normale (repère des uv, comme une carte de relief importée)
     float4 lire(float3 s, float zone)
     {
-        float fissure = smoothstep(1.0 - zone, 1.35 - zone, saturate(1.0 - 2.0 * s.b));
+        float creux = saturate(1.0 - 2.0 * s.b);
+        float bord = max(1.0 - zone, 0.3);   // sous 0,3 : la crasse déposée autour, qui assombrit sans fendre
+        float fissure = max(smoothstep(bord, bord + 0.30, creux), min(creux, 0.3) * 1.1 * smoothstep(0.0, 0.5, zone));
         float eclat = smoothstep(1.15 - zone, 1.30 - zone, saturate(2.0 * s.b - 1.0));   // la pierre fend avant de sauter
         return float4(fissure, eclat, (s.rg * 2.0 - 1.0) * smoothstep(0.0, 0.45, zone));
     }
@@ -75,7 +77,7 @@ if (UsureOn > 0.5)
     float us_r = smoothstep(1.0 - us_z, 1.25 - us_z, US_TACHES(us_q * 0.62 + {graine}).g);
     float us_c = us_sol ? 0.0 : US_TACHES(us_q * float2(0.45, 0.30) + 0.3).r * smoothstep(0.35, 0.70, usure.lent(G * 0.31 + 2.0)) * {coulures};
     col *= lerp(float3(1.0, 1.0, 1.0), float3(0.50, 0.36, 0.28), us_c);
-    col = lerp(col, float3(0.80, 0.42, 0.235) * (0.35 * us_gris + 0.035) * {valeur}, us_r);
+    col = lerp(col, float3(0.68, 0.41, 0.27) * (0.35 * us_gris + 0.035) * {valeur}, us_r);
     tex_r = lerp(tex_r, 0.95, us_r);
     metal *= 1.0 - us_r;
 }}
@@ -100,7 +102,7 @@ float metal = Met;
 float3 tilt = float3(0.0, 0.0, 0.0);
 if (Abime.x > 0.0)
 {
-""" + en_uv(pierre("Abime.x * (0.42 + smoothstep(0.22, 0.52, usure.lent(G * 0.75)))", 0.30, 1.70, 0.90, 1.4, 1.0, 0.6)) + """
+""" + en_uv(pierre("Abime.x * (0.45 + smoothstep(0.30, 0.60, usure.lent(G * 0.75)))", 0.19, 1.55, 0.82, 1.4, 1.1, 0.6)) + """
 }
 if (Abime.y > 0.0)
 {
@@ -116,7 +118,7 @@ ARENA_SOL = """
     float tex_r = rough;
     float3 dalle = tilt;
     tilt = float3(0.0, 0.0, 0.0);
-""" + pierre("0.22 + smoothstep(0.22, 0.52, usure.lent(G * 0.50 + 1.7))", 0.22, 1.70, 0.90, 1.4, 0.0, 0.65) + """
+""" + pierre("0.42 + smoothstep(0.28, 0.56, usure.lent(G * 0.50 + 1.7))", 0.17, 1.60, 0.86, 1.4, 0.0, 0.65) + """
     rough = tex_r;
     tilt = dalle + float3(-tilt.z, tilt.x, tilt.y);
 }

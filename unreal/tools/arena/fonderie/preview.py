@@ -185,7 +185,9 @@ def usure_lire(uv, zone):
     """usure.HLSL > lire : fissure, éclat, pente (x, y vers le haut de l'image)."""
     r, g, b = planche("relief", uv)
     k = step(0.0, 0.45, zone)
-    return (step(1.0 - zone, 1.35 - zone, (1.0 - 2.0 * b).sat()), step(1.15 - zone, 1.30 - zone, (2.0 * b - 1.0).sat()), (r * 2.0 - 1.0) * k, (1.0 - g * 2.0) * k)
+    deep, edge = (1.0 - 2.0 * b).sat(), S.math("MAXIMUM", 1.0 - zone, 0.3)
+    crack = S.math("MAXIMUM", step(edge, edge + 0.30, deep), S.math("MINIMUM", deep, 0.3) * 1.1 * step(0.0, 0.5, zone))
+    return (crack, step(1.15 - zone, 1.30 - zone, (2.0 * b - 1.0).sat()), (r * 2.0 - 1.0) * k, (1.0 - g * 2.0) * k)
 
 
 def penche(name, uv, force, keep, px, py):

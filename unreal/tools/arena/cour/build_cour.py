@@ -378,7 +378,7 @@ col = lerp(col, col * 1.35 + 0.02, smoothstep(0.6, 0.95, N.y) * Dust * 4.0 * m_m
 col *= lerp(0.82, 1.0, open_sky);
 // obstacles bas de la cour : dessus et arêtes plus clairs, on les lit à temps en se battant
 float inside = 1.0 - smoothstep(Inside, Inside + 1.0, max(abs(G.x), abs(G.z)));
-""" + usure.pierre("Abime * lerp(0.92, 0.66, Plain) * (smoothstep(0.40, 0.62, usure.lent(G * 0.55)) + 0.35 * smoothstep(1.6, 0.0, foot))", 0.42, 1.40, 0.85, 1.1, "(0.85 * Weather)", 0.30,
+""" + usure.pierre("Abime * lerp(0.95, 0.80, Plain) * (0.50 + 0.50 * smoothstep(0.35, 0.60, usure.lent(G * 0.55)) + 0.35 * smoothstep(1.6, 0.0, foot))", 0.19, 1.40, 0.80, 1.4, "(1.1 * Weather)", 0.35,
                           "float2(frac(shade * 37.31), frac(shade * 71.93))") + """
 float bevel = smoothstep(0.15, 0.4, N.y) * (1.0 - smoothstep(0.93, 0.99, N.y));
 col *= 1.0 + Edge * (smoothstep(0.35, 0.85, N.y) + bevel) * smoothstep(0.005, 0.06, G.y) * (1.0 - smoothstep(1.5, 2.2, G.y)) * inside;
@@ -424,7 +424,7 @@ col = lerp(col, DUST_C * Tint * (0.75 + 0.5 * m_mid), Vary * 0.5 * smoothstep(0.
 col *= 1.0 + 0.32 * Vary * smoothstep(9.0, 17.0, r);   // de jour, la pierre du pourtour a pâli au soleil ; le centre reste sombre et mat
 // fissures et éclats scannés : larges au pourtour, plus rares au centre où l'on se bat
 float3 tilt = float3(0.0, 0.0, 0.0);
-""" + usure.pierre("Abime * lerp(0.72, 1.0, smoothstep(4.0, 12.0, r)) * smoothstep(0.26, 0.60, usure.lent(G * 0.42 + 9.0))", 0.26, 1.45, 0.88, 1.0, 0.0, 0.45, "0.17") + """
+""" + usure.pierre("Abime * lerp(0.72, 1.0, smoothstep(4.0, 12.0, r)) * (0.35 + smoothstep(0.28, 0.58, usure.lent(G * 0.42 + 9.0)))", 0.19, 1.45, 0.82, 1.4, 0.0, 0.45, "0.17") + """
 // le sol raconte : la méridienne de l'observatoire, son huit gravé jour après jour (l'analemme), arrêté le soir où l'étoile est morte.
 // Laiton terni, jamais lumineux ; effacé au centre, où les zones de danger restent seules.
 float calm = lerp(0.4, 1.0, smoothstep(4.0, 11.0, r));
