@@ -19,7 +19,7 @@
   },
   "kit__combo_1": {
    "meta": {
-    "impact": 0.267
+    "impact": 0.134
    },
    "loop": false
   },
@@ -59,13 +59,13 @@
   },
   "kit__rising": {
    "meta": {
-    "impact": 0.135
+    "impact": 0.074
    },
    "loop": false
   },
   "kit__dash_attack": {
    "meta": {
-    "impact": 0.268
+    "impact": 0.271
    },
    "loop": false
   },

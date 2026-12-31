@@ -960,12 +960,13 @@ def bake(folder, out_json, notes):
     one, two, heavy = take("Attack_A_Med"), take("Attack_B_Med"), take("Ability_R")
     raised = 0.165                             # B_Med : l'épée est remontée au-dessus de l'épaule
     keep("kit__combo_1", "Greystone Attack_A_Med, puis élan de B_Med", join([
-        (part(one, [(0, 0), (22 / FPS, 22 / FPS)]), 0), (part(two, [(0, 0), (5 / FPS, raised)]), 5 / FPS), (home(0.55), 0.5)]), impact=0.267)
+        (part(one, [(0, 0), (5 / FPS, 13 / FPS), (14 / FPS, 22 / FPS)]), 0), (part(two, [(0, 0), (5 / FPS, raised)]), 5 / FPS), (home(0.55), 0.5)]), impact=8 / FPS)
     keep("kit__combo_2", "Greystone Attack_B_Med, élan resserré", part(two, [(0, 0), (raised, raised), (raised + 0.05, 0.264), (raised + 0.05 + two[0] - 0.264, two[0])]), impact=raised + 0.05)
     after = at("kit__combo_2", hit("kit__combo_2") + 0.18)[0]
     clock, src = windup(0.26, 0.70, 0.4)
-    when = np.arange(int((0.26 + heavy[0] - 0.80) * FPS / 2) * 2 + 1) / FPS
-    slam = sample(heavy, np.where(when < 0.26, 0.10 + np.interp(when, clock, src), 0.80 + when - 0.26))
+    when = np.arange(int(1.2 * FPS) + 1) / FPS
+    # la pose au sol du pack dure 0,5 s : on la traverse plus vite, puis retour en garde à la vitesse d'origine
+    slam = sample(heavy, np.where(when < 0.26, 0.10 + np.interp(when, clock, src), np.interp(when - 0.26, [0, 0.20, 0.40, 1.0], [0.80, 1.00, 1.35, heavy[0]])))
     dst = pack.world(slam, slam)
     low = np.maximum(np.minimum(*soles(dst).values()), 0)
     slam[M + "Hips"] = slam[M + "Hips"] - np.pad((low * 0.4)[:, None], ((0, 0), (2, 4)))         # saut à 60 % de sa hauteur
@@ -992,12 +993,20 @@ def bake(folder, out_json, notes):
     keep("kit__charge_release", "Greystone Attack_PrimaryC dès 0,50 s", part(wide, [(0, 0.5), (wide[0] - 0.5, wide[0])]), impact=0.108)
     joins["charge (fin) vers relâché"] = gaps(at("kit__charge_hold", 2.25)[1], 0, at("kit__charge_release", 0)[1], 0)
     turnip = take("Ability_E")
-    keep("kit__spin", "Greystone Ability_E, bras tendu tenu", join([(still, 0), (part(turnip, [(0, 0.44), (0.12, 0.535), (0.42, 0.55), (0.52, 0.65), (0.62, 0.72)]), 0.10), (home(0.4), 0.36)]), impact=0.12, how="fixe", tenue_s=[0.12, 0.42])
+    keep("kit__spin", "Greystone Ability_E, bras tendu tenu", join([(still, 0), (part(turnip, [(0, 0.44), (0.12, 0.535), (0.42, 0.55), (0.58, 0.65), (0.70, 0.72)]), 0.10), (home(0.4), 0.36)]), impact=0.12, how="fixe", tenue_s=[0.12, 0.42])
     rise = take("Ultimate_Part1")
-    keep("kit__rising", "Greystone Ultimate_Part1, 0,95 à 1,30 s", join([(part(rise, [(0, 0.95), (0.35, 1.30), (0.45, 1.36)]), 0), (home(0.45), 0.4)]), impact=0.133)
+    up = part(rise, [(0, 0.95), (0.05, 1.03), (0.15, 1.25), (0.32, 1.34)])
+    n = len(up[HAND])
+    dst = pack.world(up, up)                   # le corps se déplie avec la lame : +24 cm au bassin, pieds en place
+    up = pack.reach(up, {side: dst[M + side + "Foot"][:, :3] for side in ("Left", "Right")}, -24 * ease(np.clip((np.arange(n) / FPS - 0.03) / 0.17, 0, 1)))
+    keep("kit__rising", "Greystone Ultimate_Part1, 0,95 à 1,34 s, deux fois plus vif, jambes dépliées", join([(up, 0), (home(0.45), 0.4)]), impact=0.09)
     lunge = part(take("Jump_Melee"), [(0, 0), (0.62, 0.62)])
     low = np.minimum(*soles(pack.world(lunge, lunge)).values())
-    lunge[M + "Hips"] = lunge[M + "Hips"] - np.pad((low * 0.75)[:, None], ((0, 0), (2, 4)))      # le héros est au sol en jeu : bond ramené au quart
+    dst = pack.world(lunge, lunge)
+    low = low * 0.75
+    under = np.maximum(low + 2 - pack.blade(dst)[1][:, 2], 0)       # la lame rase le sol sans y entrer
+    low = low - np.maximum(soften(under, False, np.max, 3), under)
+    lunge[M + "Hips"] = lunge[M + "Hips"] - np.pad((low * 1.0)[:, None], ((0, 0), (2, 4)))      # le héros est au sol en jeu : bond ramené au quart
     keep("kit__dash_attack", "Greystone Jump_Melee, bond ramené au quart", join([(lunge, 0), (home(0.45), 0.4)]), impact=0.258)
 
     # --- lancer, ultime, plongée, dash ---
@@ -1008,7 +1017,7 @@ def bake(folder, out_json, notes):
         (still, 0), (part(sky, [(0, 0.35), (0.16, 0.85), (0.24, 0.95)]), 0.12), (part(sky, [(0, 3.36), (0.06, 3.42), (0.68, 3.68), (1.30, 4.36)]), 0.06)]), impact=0.30, how="fixe", tenue_s=[0.30, 0.92])
     whirl = take("Ability_R", "kwang")
     keep("quaternius__ultimate_kwang", "Kwang Ability_R, élan resserré", join([
-        (still, 0), (part(whirl, [(0, 0.08), (0.30, 0.46), (0.42, 0.58), (0.92, 1.0)]), 0.10), (home(0.5), 0.45)]), impact=0.30, how="fixe", tenue_s=[0.42, 0.92])
+        (still, 0), (part(whirl, [(0, 0.08), (0.16, 0.34), (0.30, 0.525), (0.38, 0.60), (0.92, 1.0)]), 0.10), (home(0.5), 0.45)]), impact=0.30, how="fixe", tenue_s=[0.42, 0.92])
     dive = part(sky, [(0, 1.60), (0.5, 1.95)])
     dive[M + "Hips"][:, 2] = 100.0 + 2.0 * np.sin(np.linspace(0, np.pi, len(dive[HAND])))
     keep("proc__plunge_dive", "Greystone Ability_Ultimate, 1,60 à 1,95 s, hauteur ramenée", dive)
@@ -1020,6 +1029,22 @@ def bake(folder, out_json, notes):
     dash = lean(pack, dash, M + "Spine", (1, 0, 0), -20 * w)
     dst = pack.world(dash, dash)
     dash = pack.reach(dash, {side: dst[M + side + "Foot"][:, :3] for side in ("Left", "Right")}, 12 * w)
+    # l'épée sort du sol par le plus petit mouvement du bras et du poignet (poignet : 20 degrés au plus)
+    best = None
+    for axis in ((1, 0, 0), (0, 1, 0), (0.7, 0.7, 0), (0.7, -0.7, 0)):
+        for arm in range(-40, 41, 10):
+            for fore in range(-40, 41, 10):
+                for wrist in (-20, -10, 0, 10, 20):
+                    cost = abs(arm) + abs(fore) + abs(wrist)
+                    if best and cost >= best[0]:
+                        continue
+                    trial = dash
+                    for bone, size in ((M + "RightArm", arm), (M + "RightForeArm", fore), (HAND, wrist)):
+                        trial = lean(pack, trial, bone, axis, size * w)
+                    if pack.blade(pack.world(trial, trial))[1][:, 2].min() > 2:
+                        best = (cost, trial, axis, arm, fore, wrist)
+    print("dash, réglage du bras :", best and best[2:])
+    dash = best[1] if best else dash
     keep("kit__dash", "Kwang Sprint_Fwd_Start, 0,30 à 0,55 s, bassin -12 cm, buste +20°", join([(dash, 0), (home(0.35), 0.32)]))
 
     # --- touches, saut, mort ---
@@ -1051,14 +1076,19 @@ def bake(folder, out_json, notes):
               "kit__hit_front", "kit__hit_heavy", "kit__land"):
         joins[n + " (fin) vers attente"] = gaps(at(n, report[n]["duree_s"])[1], 0, at("ual__Sword_Idle", 0)[1], 0)
 
+    joins["entrée depuis l'attente"] = {n: gaps(at("ual__Sword_Idle", 0)[1], 0, at(n, 0)[1], 0, trio) for n in (
+        "kit__combo_1", "kit__charge_hold", "kit__spin", "kit__rising", "kit__dash_attack", "kit__skill_throw", "quaternius__ultimate", "kit__dash", "kit__hit_front", "kit__jump_start", "death")}
+
     # --- les trois coups au rythme du jeu : 0,05 s d'élan, 0,18 s après l'impact, fondu de 0,05 s ---
     def cut(name, a, b):
         n = int(round((b - a) * FPS))
         return sample((report[name]["duree_s"], ready[name]), a + np.arange(n + 1) / FPS)
 
-    chain = join([(still, 0), (cut("kit__combo_1", hit("kit__combo_1") - 0.05, hit("kit__combo_1") + 0.18), 0.05),
-                  (cut("kit__combo_2", hit("kit__combo_2") - 0.05, hit("kit__combo_2") + 0.18), 0.05), (cut("kit__combo_3", 0, 0.94), 0.05)])
-    save("film", "suite_combo", {"source": "attente, coups 1, 2, 3 au rythme du jeu", "duree_s": (len(chain[HAND]) - 1) / FPS}, chain)
+    for file, begin, text in (("suite_combo", hit("kit__combo_1") - 0.05, "attente, coups 1, 2, 3 au rythme actuel du jeu"),
+                              ("suite_combo_elan", 0, "variante : coup 1 joué depuis son début")):
+        chain = join([(still, 0), (cut("kit__combo_1", begin, hit("kit__combo_1") + 0.18), 0.05),
+                      (cut("kit__combo_2", hit("kit__combo_2") - 0.05, hit("kit__combo_2") + 0.18), 0.05), (cut("kit__combo_3", 0, 0.94), 0.05)])
+        save("film", file, {"source": text, "duree_s": (len(chain[HAND]) - 1) / FPS}, chain)
 
     with open(notes, "w", encoding="utf-8", newline="\n") as handle:
         json.dump({"gestes": report, "raccords_cm": joins}, handle, ensure_ascii=False, indent=1)
@@ -1234,7 +1264,7 @@ def main():
             worst = max(np.linalg.norm(want[b][:, :3] - got[b][:, :3], axis=1).max() for b in got)
             print("{:20} écart au plus {:.3f} cm, {} images".format(entry[:-5], worst, len(got[HAND])))
     elif action in ("film", "film_cuit"):
-        if rest[1] == "suite_combo":
+        if rest[1].startswith("suite"):
             film(folder, rest[0], rest[1:], True, count=42, step=1 / 30)
         else:
             film(folder, rest[0], rest[1:], action == "film_cuit")
