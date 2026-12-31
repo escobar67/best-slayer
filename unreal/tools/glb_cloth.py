@@ -807,6 +807,75 @@ def resew(spec, hero, glb):
     return done
 
 
+def write_skin(glb, prim, v, kind, values):
+    """Remplace les quatre os (JOINTS_0) ou les quatre poids (WEIGHTS_0) du point v, dans le format du fichier."""
+    acc = glb.gltf["accessors"][prim["attributes"][kind]]
+    view = glb.gltf["bufferViews"][acc["bufferView"]]
+    code, top = {5121: ("B", 255), 5123: ("H", 65535), 5126: ("f", 0)}[acc["componentType"]]
+    at = view.get("byteOffset", 0) + acc.get("byteOffset", 0) + v * view.get("byteStride", 4 * struct.calcsize(code))
+    if kind == "WEIGHTS_0" and top:
+        whole = [round(x * top) for x in values]
+        whole[0] += top - sum(whole)
+        values = whole
+    struct.pack_into("<4" + code, glb.bin, at, *values)
+
+
+def soften(spec, hero, glb, reach):
+    """Modèle livré avec ses propres os d'étoffe : adoucit le passage d'un pan à l'autre. La part d'étoffe de chaque point
+    est partagée comme la moyenne de ses voisins à moins de `reach` mètres au repos, même de l'autre côté d'une fente : deux
+    bords voisins partent ensemble. La part du corps ne change pas. Renvoie le nombre de points adoucis."""
+    mark = glb.gltf["asset"].setdefault("extras", {})
+    if reach <= 0.0 or mark.get("cloth_soften") == reach:
+        return 0
+    cloth = Cloth(glb, hero_sheets(spec, hero), None, None, bounds(spec, hero))
+    first = len(cloth.skin["joints"]) - len(expected_bones(spec, hero))
+    done = 0
+    for node in [n for n in cloth.nodes if n.get("skin") == 0 and "mesh" in n]:
+        world = cloth.world(cloth.nodes.index(node))
+        for prim in glb.gltf["meshes"][node["mesh"]]["primitives"]:
+            points = [from_gltf(transform(world, v, 1.0)) for v in glb.read(prim["attributes"]["POSITION"])]
+            skin = [[(int(j), w) for j, w in zip(js, ws) if w > 0.0] for js, ws in zip(
+                read_any(glb, prim["attributes"]["JOINTS_0"]), read_any(glb, prim["attributes"]["WEIGHTS_0"]))]
+            step = reach / 2.0
+            cells = {}
+            for v, held in enumerate(skin):
+                own = [(j, w) for j, w in held if j >= first]
+                if own:
+                    cell = cells.setdefault(tuple(math.floor(c / step) for c in points[v]), [0, [0.0] * 3, {}])
+                    cell[0] += 1
+                    cell[1] = [a + b for a, b in zip(cell[1], points[v])]
+                    for j, w in own:
+                        cell[2][j] = cell[2].get(j, 0.0) + w
+            # Un petit cube = un voisin, quel que soit son nombre de points : un ourlet dense ne tire pas tout à lui
+            spots = {}
+            for key, (count, total, held) in cells.items():
+                whole = sum(held.values())
+                spots[key] = ([c / count for c in total], {j: w / whole for j, w in held.items()})
+            for v, held in enumerate(skin):
+                share = sum(w for j, w in held if j >= first)
+                if share <= 0.0:
+                    continue
+                key = tuple(math.floor(c / step) for c in points[v])
+                mean = {}
+                for n in ((key[0] + a, key[1] + b, key[2] + c) for a in range(-2, 3) for b in range(-2, 3) for c in range(-2, 3)):
+                    if n in spots:
+                        near = 1.0 - dist(points[v], spots[n][0]) / reach
+                        for j, w in spots[n][1].items() if near > 0.0 else ():
+                            mean[j] = mean.get(j, 0.0) + w * near
+                whole = sum(mean.values())
+                if whole <= 0.0:
+                    continue
+                mixed = [(j, w) for j, w in held if j < first] + [(j, w / whole * share) for j, w in mean.items()]
+                mixed = sorted(mixed, key=lambda x: (-x[1], x[0]))[:4]
+                kept = sum(w for _, w in mixed)
+                mixed = [(j, w / kept) for j, w in mixed] + [(0, 0.0)] * (4 - len(mixed))
+                write_skin(glb, prim, v, "JOINTS_0", [j for j, _ in mixed])
+                write_skin(glb, prim, v, "WEIGHTS_0", [w for _, w in mixed])
+                done += 1
+    mark["cloth_soften"] = reach
+    return done
+
+
 def main(hero, path):
     with open(SPEC, encoding="utf-8") as f:
         spec = json.load(f)
@@ -817,13 +886,14 @@ def main(hero, path):
     names = {n.get("name") for n in glb.gltf["nodes"]}
     if set(expected_bones(spec, hero)) <= names:
         glb.bin = bytearray(glb.bin)
+        soft = soften(spec, hero, glb, float(spec["heroes"][hero].get("soften", 0.0)))
         sewn = resew(spec, hero, glb)
-        if sewn:
+        if soft or sewn:
             glb.write(path)
         wrong = problems(spec, hero, path)
         if wrong:
             raise ValueError(" ; ".join(wrong))
-        return "os d'étoffe déjà présents, {} points recousus".format(sewn)
+        return "os d'étoffe déjà présents, {} points adoucis, {} recousus".format(soft, sewn)
     if len(glb.gltf.get("skins", [])) != 1:
         raise ValueError("un seul squelette attendu")
     before = Glb(copy.deepcopy(glb.gltf), glb.bin)

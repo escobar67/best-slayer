@@ -13,7 +13,7 @@
 ## Fait
 - 2026-12-31 (Claude, fil « Capes du Fantassin et de Sévère », branche `claude/project-thread-o4one9` posée sur la PR 582) : **capes refaites.** Fantassin : modèle de la
   PR 577 pris dans `main` (cinq pans de cape, vrai bras gauche), chaînes et réglages dans `etoffes.json`, bras libre jusqu'à 60°. Sévère : traîne plus souple. `BSHeroCloth` : une étoffe
-  qui repart de zéro prend tout de suite la garde du héros et se pose en 2 s simulées. `glb_cloth.py` accepte un modèle livré avec ses os et recoud ses points oubliés. Neuf :
+  qui repart de zéro prend tout de suite la garde du héros et se pose en 2 s simulées. `glb_cloth.py` accepte un modèle livré avec ses os, recoud ses points oubliés et adoucit ses poids (`soften`) ; `top_share` retient le haut des pans. Neuf :
   `cloth-preview/vue_jeu.py` (étoffes vues par la caméra du jeu, sans PC). Q-106. Preuves : `production/qa/evidence/unreal-capes-2026-12-31/` (aperçus hors moteur). **Attend le PC** :
   `prepare-models.ps1` et `import_models.py` pour le Fantassin et Sévère, compiler, puis juger en jeu.
 - 2026-12-31, nuit (Claude, même fil, PR 582) : **2e relecture sur le PC (5,5/10, plus sévère que la 1re), défauts de combat corrigés.** Passage PC sur `573219ee` : 1 228 tests, 0 rouge,

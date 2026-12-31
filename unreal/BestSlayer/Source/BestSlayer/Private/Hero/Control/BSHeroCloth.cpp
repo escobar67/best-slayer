@@ -141,6 +141,7 @@ void FBSHeroClothConfig::Load(const FBSFlatJson& File, const FString& HeroId)
 	ThicknessM = Num(TEXT("thickness"), ThicknessM);
 	MaxSwingDeg = Num(TEXT("max_swing_deg"), MaxSwingDeg);
 	MaxSideDeg = Num(TEXT("max_side_deg"), MaxSideDeg);
+	TopShare = FMath::Clamp(Num(TEXT("top_share"), TopShare), 0.1f, 1.f);
 	SideDamping = Num(TEXT("side_damping"), SideDamping);
 	Follow = FMath::Clamp(Num(TEXT("follow"), Follow), 0.f, 1.f);
 	TurnShare = FMath::Clamp(Num(TEXT("turn_share"), TurnShare), 0.f, 1.f);
@@ -448,10 +449,12 @@ FVector FBSHeroCloth::Bound(const FChain& Chain, int32 J, const FVector& Dir) co
 {
 	const double Low = static_cast<double>(J + 1) / static_cast<double>(Chain.Joints.Num());
 	const FVector Rest = Heading.Rotate(Chain.Joints[J].Hang);
+	const double High = Chain.Joints.Num() > 1 ? static_cast<double>(J) / static_cast<double>(Chain.Joints.Num() - 1) : 1.0;
+	const double Share = FMath::Lerp(static_cast<double>(Config.TopShare), 1.0, High);
 	const double Breath = 1.0 - ClothBreath * Low * (0.5 + 0.5 * std::sin(ClothTwoPi * (WaveTurns - Low * 0.8)));
-	FVector Out = ClothCone(Rest, Dir, FMath::DegreesToRadians(static_cast<double>(Config.MaxSwingDeg)) * Breath + Chain.Tilt);
+	FVector Out = ClothCone(Rest, Dir, FMath::DegreesToRadians(static_cast<double>(Config.MaxSwingDeg)) * Share * Breath + Chain.Tilt);
 	// De côté, la borne est plus courte : la laine d'un coureur traîne derrière lui, elle ne lui fouette pas les flancs
-	const double Most = std::sin(FMath::Min(FMath::DegreesToRadians(static_cast<double>(Config.MaxSideDeg)) + Chain.Tilt, 1.57));
+	const double Most = std::sin(FMath::Min(FMath::DegreesToRadians(static_cast<double>(Config.MaxSideDeg)) * Share + Chain.Tilt, 1.57));
 	const double Was = FVector::DotProduct(Out, Side);
 	const double Mid = FVector::DotProduct(Rest, Side);
 	const double Now = FMath::Clamp(Was, FMath::Max(Mid - Most, -1.0), FMath::Min(Mid + Most, 1.0));

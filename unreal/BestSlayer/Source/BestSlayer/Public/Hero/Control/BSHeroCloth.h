@@ -86,6 +86,8 @@ struct BESTSLAYER_API FBSHeroClothConfig
 	/** Écart le plus grand de chaque os à la verticale de sa coupe, toute la chaîne comprise (degrés), et part de côté. */
 	float MaxSwingDeg = 100.f;
 	float MaxSideDeg = 90.f;
+	/** Part de ces bornes laissée au premier os, sous l'attache ; l'ourlet a tout. Moins de 1 : le haut ne se tord pas, le bas s'envole. */
+	float TopShare = 1.f;
 	/** Freinage du va-et-vient de gauche à droite (1/s). */
 	float SideDamping = 0.f;
 	/** Part du roulis du buste que la coupe suit : 1, l'étoffe est cousue au buste ; 0, elle pend du héros. */
