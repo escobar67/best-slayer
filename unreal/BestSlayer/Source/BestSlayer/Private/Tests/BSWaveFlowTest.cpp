@@ -625,6 +625,19 @@ BS_TEST(FBSWaveFlowHardCapTest, "BestSlayer.WavesFull.FlowHardCap")
 	Sim.Flow.AddExtra(Many[0], At[0], Sim.In, Sim.Log);
 	Sim.Run(3.0);
 	BS_EQ("une embuscade ne dépasse pas la limite du jeu", Sim.In.AliveTotal, Sim.Flow.GetTables().MaxAliveCap);
+	// Avant un boss, sa place est gardée : la vague coupée au chrono et le boss tiennent ensemble sous la limite
+	FBSWaveTables Tide = WaveRhythmTables();
+	Tide.MaxAliveStart = Tide.MaxAliveEnd = 200.0;
+	Tide.BudgetBase = 400.0;
+	const int32 BossWave = Tide.Mode.MidBossAfterWaves[0];
+	FWaveSim Last(Tide);
+	Last.Lifetime = 0.5;
+	BS_TRUE("vague d'avant boss", Last.RunTo(EBSWaveStage::Wave, BossWave));
+	Last.Lifetime = 1000.0;
+	Last.MaxAliveSeen = 0;
+	BS_TRUE("le boss arrive", Last.RunTo(EBSWaveStage::Boss));
+	Last.Run(1.0);
+	BS_EQ("foule et boss", Last.MaxAliveSeen, Tide.MaxAliveCap - 1);
 	BS_PASS;
 }
 

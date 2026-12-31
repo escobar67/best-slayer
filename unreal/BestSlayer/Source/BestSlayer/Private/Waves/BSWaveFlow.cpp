@@ -11,6 +11,8 @@ namespace
 	constexpr double WaveTicksPerSecond = 60.0;
 	/** Marge des comparaisons d'horloge : un cumul de 1/60 s tombe juste sous la valeur attendue. */
 	constexpr double WaveClockEps = 1.0e-6;
+	/** Boss d'un combat au plus (mutateur Double Boss). */
+	constexpr int32 WaveBossRoom = 2;
 
 	bool WaveInputReady(const FBSWaveInput& In)
 	{
@@ -563,7 +565,12 @@ void FBSWaveFlow::StepSpawning(double Dt, const FBSWaveInput& In, TArray<FBSWave
 	}
 	const FBSWaveSpecial* Sp = Tables.FindSpecial(Special);
 	const int32 Cap = BSWaveSchedule::MaxAlive(In.CrowdMinutes >= 0.0 ? In.CrowdMinutes : In.PaceSeconds / 60.0, In.HeroCount, Sp ? Sp->AliveMult : 1.0, Tables);
-	const int32 Room = BSWaveSchedule::FreeRoom(Cap, In.AliveTotal + ArrivedThisStep, GetAnnouncedCount());
+	int32 Room = BSWaveSchedule::FreeRoom(Cap, In.AliveTotal + ArrivedThisStep, GetAnnouncedCount());
+	if (IsBossNext())
+	{
+		// Ce que la vague laisse debout accueille le boss : sa place reste libre sous la limite
+		Room = FMath::Min(Room, HardRoom(In) - WaveBossRoom);
+	}
 	if (Room <= 0)
 	{
 		return;
