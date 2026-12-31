@@ -803,12 +803,15 @@ def calm(tracks, bones, reach=2):
         tracks[bone] = np.concatenate([keys[:, :3], unit(sum(k * pad[i:i + len(q)] for i, k in enumerate(w / w.sum())))], 1)
 
 
-def front(pack, dst, fps, near):
+def front(pack, dst, fps, near, floor=False):
     """Instant où la lame passe devant le héros : la pointe croise son plan médian (coup de côté) ou la hauteur du ventre (coup tombant)."""
     _, tip = pack.blade(dst)
     way = tip - dst[M + "Hips"][:, :3] * [1, 1, 0]
     c = int(round(near * fps))
     a, b = max(c - 7, 0), min(c + 7, len(tip) - 1)
+    if floor:                                  # coup plongeant : la pointe touche le sol
+        low = np.where(tip[c:c + 8, 2] < 25)[0]
+        return ((c + low[0]) / fps if len(low) else None), "tombant, au sol"
     move = np.abs(np.diff(way[max(c - 2, 0):c + 3], axis=0)).sum(0)
     value = way[:, 2] - 100 if move[2] > move[0] else way[:, 0]
     found = [i + value[i] / (value[i] - value[i + 1]) for i in range(a, b) if value[i] * value[i + 1] <= 0 and way[i, 1] > 0 and value[i] != value[i + 1]]
@@ -822,7 +825,7 @@ def bake(folder, out_json, notes):
     take = lambda n: pack.locals("greystone__" + n)
     ready, poses, report, table = {}, {}, {}, {}
 
-    def keep(name, source, tracks, fps, loop=False, impact=None, **more):
+    def keep(name, source, tracks, fps, loop=False, impact=None, floor=False, **more):
         n = len(tracks[HAND])
         poses[name] = dst = pack.world(tracks, tracks)
         # aucun pied sous le sol après les mélanges : on remonte le bassin du manque
@@ -843,7 +846,7 @@ def bake(folder, out_json, notes):
             speed = np.linalg.norm(np.gradient(tip, 1 / fps, axis=0), axis=1) / 100
             a = max(int((impact - 0.1) * fps), 0)
             fast = (a + int(np.argmax(speed[a:int((impact + 0.1) * fps)]))) / fps
-            cross, kind = front(pack, dst, fps, fast)
+            cross, kind = front(pack, dst, fps, fast, floor)
             info.update(impact_s=round(cross if cross is not None else fast, 3), impact_vitesse_max_s=round(fast, 3), coup=kind, pointe_max_m_s=round(float(speed.max()), 1))
         report[name] = info
         table[name] = {"meta": {"impact": info["impact_s"]} if impact is not None else {}, "loop": loop}
@@ -895,7 +898,7 @@ def bake(folder, out_json, notes):
         clip = take(source)
         keep(name, "Greystone " + source, clip[1], FPS, impact=pack.measure("greystone__" + source)["impact_s"])
 
-    def last(name, source, begin, strike, wind, dip, jump=1.0):
+    def last(name, source, begin, strike, wind, dip, jump=1.0, floor=False):
         """Coup final : élan retendu sur `wind` secondes, frappe et retour à la vitesse d'origine."""
         clip = take(source)
         if source == "Attack_C_Med":
@@ -910,14 +913,20 @@ def bake(folder, out_json, notes):
             low = np.maximum(np.minimum(pack.sole_height(dst, "Left"), pack.sole_height(dst, "Right")), 0)
             tracks[M + "Hips"] = tracks[M + "Hips"] - np.pad((low * (1 - jump))[:, None], ((0, 0), (2, 4)))
         hit = pack.measure("greystone__" + source)["impact_s"]
-        keep(name, "Greystone " + source, tracks, FPS, impact=wind + hit - strike, elan_source_s=[begin, strike], elan_jeu_s=wind)
+        keep(name, "Greystone " + source, tracks, FPS, impact=wind + hit - strike, floor=floor, elan_source_s=[begin, strike], elan_jeu_s=wind)
 
     last("kit__combo_3", "Attack_C_Med", 0.0, 0.18, 0.272, 0.55)
-    last("kit__combo_3_lourd", "Ability_R", 0.10, 0.80, 0.30, 0.5, 0.6)
+    last("kit__combo_3_lourd", "Ability_R", 0.10, 0.80, 0.26, 0.4, 0.6, True)
+    # variantes à élan visible : à jouer depuis l'image 0, impact vers 0,13 s ; l'armé est serré au lieu d'être coupé
+    last("kit__combo_1_elan", "Attack_A_Med", 0.0, 0.20, 0.067, 0.0)
+    last("kit__combo_2_elan", "Attack_B_Med", 0.0, 0.20, 0.067, 0.0)
 
     trio = [HAND, M + "Hips", M + "LeftFoot", M + "RightFoot"]
     hit = lambda n: report[n]["impact_s"]
     joins["combo_1 (+0,18) vers combo_2 (-0,05)"] = gaps(pose("kit__combo_1", hit("kit__combo_1") + 0.18), 0, pose("kit__combo_2", hit("kit__combo_2") - 0.05), 0, trio)
+    joins["attente vers combo_1 (-0,05)"] = gaps(pose("ual__Sword_Idle", 0), 0, pose("kit__combo_1", hit("kit__combo_1") - 0.05), 0, trio)
+    joins["attente vers combo_1_elan (debut)"] = gaps(pose("ual__Sword_Idle", 0), 0, pose("kit__combo_1_elan", 0), 0, trio)
+    joins["combo_1_elan (+0,18) vers combo_2_elan (debut)"] = gaps(pose("kit__combo_1_elan", hit("kit__combo_1_elan") + 0.18), 0, pose("kit__combo_2_elan", 0), 0, trio)
     for n in ("kit__combo_3", "kit__combo_3_lourd"):
         joins["combo_2 (+0,18) vers {} (debut)".format(n[5:])] = gaps(pose("kit__combo_2", hit("kit__combo_2") + 0.18), 0, pose(n, 0), 0, trio)
     entries = {}
