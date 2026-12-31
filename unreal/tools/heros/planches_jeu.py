@@ -59,7 +59,7 @@ SINGLE = [("course-arret", [("course", 0.4, 16, 2), ("arrêt", 0.0, 16, 1)], BOX
 
 
 # gros plan : planche -> (moment, premier instant, nombre d'images, cadre), cases de 450 x 300
-CLOSE = {"vrille": ("vrille", 1.07, 30, (230, 170, 830, 570)), "ultime": ("ultime dégagé", 0.1, 42, (190, 110, 850, 550))}
+CLOSE = {"plongee": ("plongée", 0.4, 30, (200, 170, 830, 590)), "vrille": ("vrille", 1.07, 30, (230, 170, 830, 570)), "ultime": ("ultime dégagé", 0.1, 42, (190, 110, 850, 550))}
 
 
 def single(source, target, take, prefix):
@@ -91,7 +91,7 @@ def single(source, target, take, prefix):
         path = os.path.join(target, "%s-%s.jpg" % (prefix, name))
         for quality in range(88, 30, -6):
             sheet.save(path, quality=quality)
-            if os.path.getsize(path) < 590000:
+            if os.path.getsize(path) < (950000 if name in CLOSE else 590000):
                 break
         print(path, os.path.getsize(path) // 1000, "Ko, qualité", quality)
 
