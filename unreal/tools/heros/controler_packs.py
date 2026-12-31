@@ -28,7 +28,8 @@ GLB = os.path.join(HERE, "..", "props", "chr_fantassin_tripo_jeu.glb")
 # arme : lit garde et pointe dans presentation.json ; sinon la « lame » des mesures va du poignet `main` au bout de ses doigts.
 # vole : jamais de pied posé (le jeu ajoute la hauteur de vol, cm). GLB : BS_HEROS_GLB pour les héros dont le modèle reste sur le PC.
 HEROES = {"fantassin": {"glb": GLB, "corps": "Fantassin", "arme": True, "vole": 0.0, "taille": 1.088},
-          "severe": {"glb": os.environ.get("BS_HEROS_GLB", ""), "corps": None, "arme": False, "main": "Right", "vole": 22.0, "taille": 1.0}}
+          "severe": {"glb": os.environ.get("BS_HEROS_GLB", ""), "corps": None, "arme": False, "main": "Right", "vole": 22.0, "taille": 1.0},
+          "breche": {"glb": os.environ.get("BS_HEROS_GLB", ""), "corps": None, "arme": False, "main": "Right", "vole": 0.0, "taille": 1.075}}
 CLOTH = ("robe_", "traine_")        # os de tissu, laissés au jeu (Data/etoffes.json)
 PRESENTATION = os.path.join(HERE, "..", "..", "BestSlayer", "Data", "presentation.json")
 M = "mixamorig_"
@@ -606,6 +607,54 @@ class Pack:
         kind = {5126: "f4", 5123: "u2", 5121: "u1", 5125: "u4"}[a["componentType"]]
         start = view.get("byteOffset", 0) + a.get("byteOffset", 0)
         return np.frombuffer(self.bin, kind, width * a["count"], start).reshape(-1, width)
+
+    def model_clip(self, name, fps=30):
+        """Geste déjà dans le GLB du héros, en repère local d'Unreal : (durée, {os: images x 7})."""
+        g, joints = self.gltf, [self.gltf["nodes"][q]["name"] for q in self.gltf["skins"][0]["joints"]]
+        up = {c: i for i, n in enumerate(g["nodes"]) for c in n.get("children", [])}
+        clip = next(a for a in g["animations"] if a["name"] == name)
+        keys = {(c["target"]["node"], c["target"]["path"]): [self.accessor(clip["samplers"][c["sampler"]][k]).astype(float) for k in ("input", "output")] for c in clip["channels"]}
+        length = max(k[0][-1, 0] for k in keys.values())
+        n = int(round(length * fps)) + 1
+        t = np.linspace(0, length, n)
+
+        def world(i, moving, done):
+            if i not in done:
+                node, got = g["nodes"][i], {}
+                for path, rest in (("translation", [0, 0, 0]), ("rotation", [0, 0, 0, 1]), ("scale", [1, 1, 1])):
+                    if moving and (i, path) in keys:
+                        at, v = keys[i, path]
+                        v = smooth_signs(v) if path == "rotation" else v
+                        got[path] = np.stack([np.interp(t, at[:, 0], c) for c in v.T], 1)
+                    else:
+                        got[path] = np.repeat(np.array(node.get(path, rest), float)[None], n, 0)
+                m = np.repeat(np.eye(4)[None], n, 0)
+                m[:, :3, :3] = np.stack([matrix(q) for q in unit(got["rotation"])]) * got["scale"][:, None]
+                m[:, :3, 3] = got["translation"]
+                done[i] = world(up[i], moving, done) @ m if i in up else m
+            return done[i]
+
+        def square(pose):
+            m = np.eye(4)
+            m[:3, :3], m[:3, 3] = matrix(pose[3:]), pose[:3] / 100
+            return m
+
+        ibm = self.accessor(g["skins"][0]["inverseBindMatrices"]).reshape(-1, 4, 4).transpose(0, 2, 1).astype(float)
+        hips = joints.index(M + "Hips")
+        axes = square(self.ref[M + "Hips"]) @ SWAP @ ibm[hips]
+        done, dst = {}, {}
+        for i, bone in zip(g["skins"][0]["joints"], joints):
+            if bone in self.ref:
+                m = axes @ world(i, True, done) @ np.linalg.inv(SWAP)
+                spin = m[:, :3, :3] / np.linalg.norm(m[:, :3, :3], axis=1, keepdims=True)
+                dst[bone] = np.concatenate([m[:, :3, 3] * 100, smooth_signs(np.stack([quat(q) for q in spin]))], 1)
+        out = {}
+        for bone in self.ref:
+            if bone in dst:
+                over = self.parent.get(bone)
+                out[bone] = dst[bone] if over not in dst else np.concatenate(
+                    [turn(inv(dst[over][:, 3:]), dst[bone][:, :3] - dst[over][:, :3]), mul(inv(dst[over][:, 3:]), dst[bone][:, 3:])], 1)
+        return float(length), out
 
     def meshes(self):
         from PIL import Image

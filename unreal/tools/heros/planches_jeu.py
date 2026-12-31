@@ -2,6 +2,7 @@
 
 python unreal/tools/heros/planches_jeu.py <dossier des prises> <dossier de sortie>
 python unreal/tools/heros/planches_jeu.py <dossier des prises> <dossier de sortie> <prise> <préfixe>     une seule prise, images consécutives
+python unreal/tools/heros/planches_jeu.py <dossier des prises> <dossier de sortie> <prise> <préfixe> courte     prise courte d'un autre héros, serrée sur lui
 """
 import json
 import os
@@ -96,4 +97,42 @@ def single(source, target, take, prefix):
         print(path, os.path.getsize(path) // 1000, "Ko, qualité", quality)
 
 
-single(*sys.argv[1:5]) if len(sys.argv) > 3 else main(*sys.argv[1:3])
+# prise courte (filmer_heros.py > COURTE) : une ligne de 8 images par suite, partie du geste nommé quand il y en a un
+TIGHT = (290, 190, 750, 604)
+SHORT = [("attente-vol", [("attente", None, 0, 8, 7), ("course", None, 0.1, 16, 3), ("arrêt", None, 0.1, 8, 3)]), ("combo", [("combo", "kit__combo_1", 0, 32, 1)]),
+         ("charge", [("charge", None, 0.37, 8, 5), ("charge", "kit__charge_release", -0.1, 24, 1)]),
+         ("competence-dash", [("compétence", None, 0.1, 16, 1), ("dash", None, 0.07, 16, 2), ("attaque après dash", None, 0.07, 24, 1)]),
+         ("saut-plongee", [("saut", None, 0.1, 16, 3), ("plongée", None, 0.4, 24, 1)]), ("ultime", [("ultime dégagé", None, 0.1, 40, 1)]),
+         ("touche-mort", [("touché léger", None, 0.07, 16, 1), ("touché lourd", None, 0.07, 16, 1), ("mort", None, 0.03, 16, 4)])]
+
+
+def short(source, target, take, prefix):
+    font = ImageFont.truetype("arial.ttf", 13)
+    with open(os.path.join(source, take, "journal.json"), encoding="utf-8") as handle:
+        log = json.load(handle)["images"]
+    wide, high = 230, 207
+    for name, rows in SHORT:
+        picks = []
+        for moment, clip, start, count, step in rows:
+            here = [i for i, row in enumerate(log) if row["moment"] == moment]
+            if not here:
+                continue
+            first = next((i for i in here if clip and log[i]["geste"] == clip), here[0])
+            first = max(min(first + int(round(start * 30)), here[-1]), here[0])
+            picks += [min(first + k * step, here[-1]) for k in range(count)]
+        if not picks:
+            continue
+        sheet = Image.new("RGB", (COLS * wide, -(-len(picks) // COLS) * high))
+        for n, i in enumerate(picks):
+            with Image.open(os.path.join(source, take, "images", "%05d.png" % i)) as shot:
+                cell = shot.convert("RGB").crop(TIGHT).resize((wide, high), Image.LANCZOS)
+            draw = ImageDraw.Draw(cell)
+            draw.rectangle((0, 0, wide, 15), fill=(20, 60, 50))
+            draw.text((3, 0), "%s %.2f  %s" % (log[i]["moment"], log[i]["t"], log[i]["geste"].split("__")[-1]), font=font, fill="white")
+            sheet.paste(cell, (n % COLS * wide, n // COLS * high))
+        path = os.path.join(target, "%s-%s.jpg" % (prefix, name))
+        sheet.save(path, quality=85)
+        print(path, os.path.getsize(path) // 1000, "Ko")
+
+
+short(*sys.argv[1:5]) if len(sys.argv) > 5 else single(*sys.argv[1:5]) if len(sys.argv) > 3 else main(*sys.argv[1:3])

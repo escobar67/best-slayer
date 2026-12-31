@@ -29,8 +29,9 @@ ALL_PACKS = {
     "greystone": {"root": "/Game/ParagonGreystone/Characters/Heroes/Greystone", "mesh": "Meshes/Greystone"},
     "kwang": {"root": "/Game/ParagonKwang/Characters/Heroes/Kwang", "mesh": "Meshes/Kwang_GDC"},
     "gideon": {"root": "/Game/ParagonGideon/Characters/Heroes/Gideon", "mesh": "Meshes/Gideon"},
+    "steel": {"root": "/Game/ParagonSteel/Characters/Heroes/Steel", "mesh": "Meshes/Steel"},
 }
-PACKS = {k: ALL_PACKS[k] for k in {"severe": ("gideon",)}.get(WHO, ("greystone", "kwang"))}      # packs dont le héros prend ses gestes
+PACKS = {k: ALL_PACKS[k] for k in {"severe": ("gideon",), "breche": ("steel",)}.get(WHO, ("greystone", "kwang"))}      # packs dont le héros prend ses gestes
 LIB = unreal.EditorAssetLibrary
 
 
@@ -88,7 +89,7 @@ SOURCE, TARGET = unreal.RetargetSourceOrTarget.SOURCE, unreal.RetargetSourceOrTa
 
 
 SUFFIX = "_" + WHO if OTHER else ""
-OURS = ("IK_" + WHO,) + tuple("RTG_" + k + SUFFIX for k in PACKS) + (() if OTHER else ("IK_greystone", "IK_kwang"))
+OURS = ("IK_" + WHO,) + tuple("RTG_" + k + SUFFIX for k in PACKS) + (("IK_steel",) if WHO == "breche" else () if OTHER else ("IK_greystone", "IK_kwang"))
 
 
 def fresh(name, factory, kind):
@@ -139,8 +140,13 @@ def make_rig(name, mesh):
     control = unreal.IKRigController.get_controller(rig)
     control.set_skeletal_mesh(mesh)
     control.set_retarget_root("mixamorig_Hips" if hero else "pelvis")
-    made = []
+    made, known = [], bones(mesh)
     for chain, start, end, goal in chain_table(hero):
+        if start not in known:                 # doigt absent du pack (Steel) : le héros garde le sien au repos
+            continue
+        while end not in known and end[-2:] > "01" or end not in known and end.rsplit("_", 1)[-1] in "lr":      # cou d'un seul os, doigt de deux
+            stem = end.rsplit("_", 1) if end[-1] in "lr" else [end, ""]
+            end = "{}{:02d}{}".format(stem[0][:-2], int(stem[0][-2:]) - 1, "_" + stem[1] if stem[1] else "")
         if goal:
             control.add_new_goal(goal, end)
         got = str(control.add_retarget_chain(chain, start, end, goal or "None"))
@@ -166,7 +172,7 @@ def rigs():
     for name, pack in PACKS.items():
         mesh = unreal.load_asset("{}/{}".format(pack["root"], pack["mesh"]))
         # Réglage du pack : fait une fois, puis repris tel quel par les autres héros
-        ready = OTHER and LIB.does_asset_exist("{}/IK_{}".format(RIGS, name))
+        ready = OTHER and "IK_" + name not in OURS and LIB.does_asset_exist("{}/IK_{}".format(RIGS, name))
         rig, report[name] = (unreal.load_asset("{}/IK_{}".format(RIGS, name)), {}) if ready else make_rig(name, mesh)
         asset = fresh("RTG_" + name + SUFFIX, unreal.IKRetargetFactory, unreal.IKRetargeter)
         control = unreal.IKRetargeterController.get_controller(asset)
@@ -210,6 +216,16 @@ GESTES = {
         CosmicRift_Start CosmicRift_Execute Cosmic_Rift Cosmic_Rift_Intro Cosmic_Rift_Targeting Torn_Space Torn_Space_intro Torn_Space_v2 Torn_Space_Outro PortalBlast
         PortalBlast_Start PortalBlast_Loop portal_blast_fast BlackHole_Loop Blackhole_Start Bound HitReact_Front HitReact_Back HitReact_Left HitReact_Right Knock_Fwd Stun_Start
         Death_Back Death_Fwd LevelStart Emote_Master_Levitate_T3 Emote_Taunt_PraiseMe_T1 Recall UnderTow_Recall""".split(),
+    "steel": """Steel_Idle Steel_Idle_Combat Steel_Jog_Fwd Steel_Jog_Fwd_Combat Steel_Run_Fwd Steel_Run_Fwd_Combat Steel_Sprint_Fwd Steel_Sprint_TravelMode Steel_Walk_Fwd_Combat
+        Steel_Attack_Melee_A Steel_Attack_Melee_A_Fast Steel_Attack_Melee_A_Slow Steel_Attack_Melee_A_Normal_V1 Steel_Attack_Melee_A_Normal_V1_Recovery
+        Steel_Attack_Melee_B Steel_Attack_Melee_B_Fast Steel_Attack_Melee_B_Slow Steel_Attack_Melee_B_Normal_V1 Steel_Attack_Melee_B_Normal_V1_Recovery
+        Steel_Attack_Melee_C Steel_Attack_Melee_C_Fast Steel_Attack_Melee_C_Slow Steel_Attack_Melee_C_Normal_V1 Steel_Attack_Melee_C_Normal_V1_Recovery
+        Steel_Attack_Melee_D_V1 Steel_Attack_Melee_D_Fast_V1 Steel_Attack_Melee_D_V1_Recovery Steel_Attack_Melee_Charge_A Steel_Attack_Melee_Charge_C Steel_Attack_GuardBreak_A
+        Steel_Attack_Air_Light Steel_Attack_Air_Light_Slow Steel_Ability_Bash Steel_Ability_GroundSmah_Start Steel_Ability_GroundSmash_Loop Steel_Ability_GroundSmash_End
+        Steel_Ability_CowCatcher_Start Steel_Ability_CowCatcher_Charge Steel_Ability_CowCatcher_End Steel_Ability_ShieldDive Steel_Ability_ShieldDive_Recover Steel_Ability_Block_Idle
+        Steel_Ability_Shield_Throw Steel_Ability_Shield_Walk_Fwd Steel_Ability_Shield_Idle Steel_Ability_Ultimate_Intro Steel_Jump_Start Steel_Jump_Mid Steel_Jump_Fall Steel_Jump_Fall_Extended Steel_Jump_InPlace_Loop
+        Steel_Jump_End Steel_HitReact_Front Steel_HitReact_Back Steel_HitReact_Cringe Steel_HitReact_Cringe_B Steel_HitReact_Left Steel_HitReact_Right Steel_KnockBack Steel_KnockBack_Bwd Steel_Knockdown_Enter Steel_Knockdown_Counter
+        Steel_Death_A Steel_Death_B Bound Cast LevelStart Emote_Master_ShieldBang_T3""".split(),
 }
 ESSAIS = "/Game/BestSlayer/AnimationsParagon/essais" + SUFFIX
 GARDE = "posture__idle_moulinet"      # geste du Fantassin dont on garde le poing droit fermé sur la fusée

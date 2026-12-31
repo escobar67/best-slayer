@@ -430,7 +430,15 @@ void UBSModelPresenter::SeatBody()
 		return;
 	}
 	const bool bFoe = Cast<ABSEnemyBase>(GetOwner()) || Cast<ABSBossBase>(GetOwner());
-	Instance->Body().Configure(LivingSetup, Clip(LivingSetup->Config.GaitClip), FTransform(MeshBaseRotation, MeshBaseLocation), !bFoe);
+	UAnimSequence* const Gait = Clip(LivingSetup->Config.GaitClip);
+	if (PackClips.Contains(LivingSetup->Config.GaitClip) && LivingSetup->GaitFile.Rows.Num() > 0)
+	{
+		// La course du pack mène l'allure ; celle de Data/gaits ne sert qu'à défaut
+		const TSharedRef<FBSBodySetup> Own = MakeShared<FBSBodySetup>(*LivingSetup);
+		Own->GaitFile = FBSBodyGaitFile();
+		LivingSetup = Own;
+	}
+	Instance->Body().Configure(LivingSetup, Gait, FTransform(MeshBaseRotation, MeshBaseLocation), !bFoe);
 }
 
 bool UBSModelPresenter::StrikeBody(const FVector& PushWorld, bool bHeavy)

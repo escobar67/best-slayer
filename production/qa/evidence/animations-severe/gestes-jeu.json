@@ -77,15 +77,15 @@
    "images_par_s": 60,
    "duree_s": 0.8,
    "boucle": false,
-   "pied_le_plus_bas_cm": 7.05,
-   "secousse_main_cm": 29.5,
+   "pied_le_plus_bas_cm": 7.77,
+   "secousse_main_cm": 26.8,
    "impact_s": 0.333,
    "mains_ecart_cm": [
-    71.6,
-    50.8
+    59.9,
+    61.2
    ],
    "bassin_course_cm": [
-    10.6,
+    3.7,
     10.7,
     17.8
    ]
@@ -202,14 +202,14 @@
    "images_par_s": 60,
    "duree_s": 0.8,
    "boucle": false,
-   "pied_le_plus_bas_cm": 9.21,
-   "secousse_main_cm": 41.0,
+   "pied_le_plus_bas_cm": 9.83,
+   "secousse_main_cm": 31.7,
    "mains_ecart_cm": [
-    76.0,
-    60.7
+    69.8,
+    69.6
    ],
    "bassin_course_cm": [
-    4.1,
+    1.5,
     14.7,
     34.4
    ]
@@ -340,11 +340,11 @@
    "images_par_s": 60,
    "duree_s": 0.3333,
    "boucle": false,
-   "pied_le_plus_bas_cm": 9.12,
-   "secousse_main_cm": 11.5,
+   "pied_le_plus_bas_cm": 9.38,
+   "secousse_main_cm": 12.6,
    "mains_ecart_cm": [
-    51.9,
-    58.5
+    67.1,
+    60.1
    ],
    "bassin_course_cm": [
     2.6,

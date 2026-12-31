@@ -54,7 +54,7 @@ COURTE = [          # les autres héros : une prise de moins d'une minute, sans 
     ("touché lourd", 1.4, [(0.1, "frappe_fort")]),
     ("_jauge", 3.5, [(0, "halte"), (0, "charge_jauge")]),
     ("ultime dégagé", 3.2, [(0, "halte"), (0, "entoure"), (0.1, "ultime")]),
-    ("mort", 3.2, [(0.1, "tue")]),
+    ("mort", 3.6, [(0.1 + 0.2 * i, "tue") for i in range(8)])      # répété : un coup juste avant laisse un temps d'invulnérabilité,
 ]
 SCENE = SCENE if HEROS == "fantassin" else COURTE
 FEW, PAUSE = 3, int(os.environ.get("BS_FILM_PAUSE", "23"))
@@ -105,6 +105,12 @@ class Film:
     def frappe_fort(self):
         self.reset(0.0)
         self.hurt(20)
+        if HEROS in ("severe", "demain_9", "breche"):      # apply_damage ne porte pas de recul : le coup lourd est annoncé au corps, comme le fait le kit
+            breche = HEROS == "breche"
+            info = unreal.BSBrecheHurtInfo() if breche else unreal.BSHeroHurtInfo()
+            way = self.hero.get_actor_location() + self.hero.get_actor_forward_vector() * 200
+            info.import_text("(bLanded=True,KnockbackCm=1600.0,From=(X=%f,Y=%f,Z=%f))" % (way.x, way.y, way.z) if breche else "(bLanded=True,Knockback=16.0)")
+            self.combat.on_hero_hurt_bp.broadcast(info)
 
     def charge_jauge(self):
         for _ in range(40):

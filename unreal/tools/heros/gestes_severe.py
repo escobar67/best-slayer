@@ -98,6 +98,14 @@ def bake(folder, out_json, notes):
             tracks = bend(tracks, bone, SIDE, -deg * w)
         return bend(tracks, "Neck", SIDE, -12 * w)
 
+    def calm_hips(tracks, w, away=0.35):
+        """Bassin moins tourné et moins déporté : le tissu du jeu suit le bassin, un tour brusque jette la robe de côté."""
+        calm = sample(rest, clock(tracks), True)
+        tracks = {b: v.copy() for b, v in tracks.items()}
+        whole = between(tracks[HIPS], calm[HIPS], w)
+        tracks[HIPS] = np.concatenate([tracks[HIPS][:, :3] * [away, 1, 1], whole[:, 3:]], 1)
+        return tracks
+
     # --- combos : droite, gauche, puis les deux bras ---
     one = cut("Primary_Attack_C_Medium", [(0, 0.055), (0.05, 0.105), (0.102, 0.165), (0.20, 0.23), (0.42, 0.36), (0.68, 0.70)])
     n = count(one)
@@ -123,6 +131,7 @@ def bake(folder, out_json, notes):
 
     three = cut("Cosmic_Rift", [(0, 0.34), (0.12, 0.44), (0.24, 0.575), (0.333, 0.69), (0.46, 0.78), (0.80, 1.15)], legs=0.45)
     n = count(three)
+    three = calm_hips(three, 0.6)
     three = bend(three, "Hips", SIDE, ramp(n, (0, 0), (0.18, -10), (0.333, 2), (0.55, 0), (0.8, 0)))
     three = upright(three, ramp(n, (0.22, 0), (0.333, 1), (0.52, 1), (0.74, 0)))
     three = hands(three, left=(64, 26, -12), right=(64, 26, -12), w=ramp(n, (0.28, 0), (0.35, 1), (0.52, 1), (0.74, 0)))
@@ -178,8 +187,9 @@ def bake(folder, out_json, notes):
     n = count(fall)
     top = {b: v[-1:] for b, v in gather.items()}
     fall = {b: between(np.repeat(top[b], n, 0), v, ramp(n, (0, 0), (0.09, 1))) for b, v in fall.items()}
-    fall = upright(fall, ramp(n, (0, 0), (0.09, 1), (0.40, 1), (0.70, 0)))
-    fall = hands(fall, left=(66, 18, -6), right=(66, 18, -6), w=ramp(n, (0.02, 0), (0.09, 1), (0.42, 1), (0.72, 0)))
+    fall = calm_hips(fall, ramp(n, (0, 0), (0.12, 0.7)))
+    fall = upright(fall, ramp(n, (0, 0), (0.09, 1.35), (0.40, 1.35), (0.70, 0)))
+    fall = hands(fall, left=(68, 12, 16), right=(68, 12, 16), w=ramp(n, (0.02, 0), (0.09, 1), (0.42, 1), (0.72, 0)))
     k.keep("kit__ultimate", "Gideon Cosmic_Rift, bras abattus de chaque côté", settle(fall, 0.42), feet=False)
     joins["élan de l'ultime vers ultime"] = gaps(k.at("kit__ult_windup", 0.80)[1], 0, k.at("kit__ultimate", 0)[1], 0)
 
@@ -242,7 +252,10 @@ def bake(folder, out_json, notes):
     n = count(hit)
     hit = bend(hit, "Hips", SIDE, -ramp(n, (0, 4), (0.05, 11), (0.09, 11), (0.21, -13), (0.33, 0)))
     hit = bend(hit, "Spine1", SIDE, -ramp(n, (0, 4), (0.05, 10), (0.10, 9), (0.23, -15), (0.33, 0)))
-    hit = hands(hit, left=(58, 26, 2), right=(58, 30, 10), w=ramp(n, (0, 0.3), (0.05, 1), (0.10, 1), (0.24, 0)))
+    hit = bend(hit, "Spine1", SPIN, ramp(n, (0, 6), (0.05, 24), (0.10, 22), (0.23, -8), (0.33, 0)))
+    hit = bend(hit, "Hips", ROLL, ramp(n, (0, 3), (0.05, 9), (0.10, 8), (0.23, -3), (0.33, 0)))
+    hit = bend(hit, "Neck", SIDE, -ramp(n, (0, 4), (0.05, 16), (0.10, 12), (0.23, -8), (0.33, 0)))
+    hit = hands(hit, left=(62, 14, 14), right=(62, 22, 22), w=ramp(n, (0, 0.3), (0.05, 1), (0.10, 1), (0.24, 0)))
     hit[HIPS][:, 1] -= ramp(n, (0, 3), (0.05, 13), (0.09, 13), (0.21, -5), (0.33, 0))
     k.keep("kit__hit_front", "Gideon HitReact_Front, recul dès 0,05 s, puis petit dépassement vers l'avant", settle(hit, 0.09), feet=False)
     big = cut("Stun_Start", [(0, 0.08), (0.05, 0.22), (0.18, 0.34), (0.42, 0.46)], legs=0.2)
