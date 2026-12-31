@@ -1,0 +1,330 @@
+{
+ "_doc": "controler_packs.py > lot, prise e. impact_s : vitesse maximale de la pointe ; poignet_deg : pire flexion du Fantassin, du pack ; bassin_rotation_deg : positif vers la gauche.",
+ "poing": {
+  "Index": {
+   "plis_deg": [
+    32,
+    44,
+    57
+   ],
+   "jeu_bout_cm": 0.5,
+   "jeu_phalanges_cm": [
+    0.4,
+    -0.1,
+    0.2,
+    0.0
+   ]
+  },
+  "Middle": {
+   "plis_deg": [
+    48,
+    52,
+    57
+   ],
+   "jeu_bout_cm": 0.4,
+   "jeu_phalanges_cm": [
+    0.6,
+    -0.0,
+    0.2,
+    -0.1
+   ]
+  },
+  "Ring": {
+   "plis_deg": [
+    76,
+    36,
+    45
+   ],
+   "jeu_bout_cm": 0.3,
+   "jeu_phalanges_cm": [
+    0.6,
+    -0.0,
+    0.2,
+    -0.0
+   ]
+  },
+  "Pinky": {
+   "plis_deg": [
+    92,
+    20,
+    15
+   ],
+   "jeu_bout_cm": 0.4,
+   "jeu_phalanges_cm": [
+    0.6,
+    0.1,
+    -0.0,
+    -0.0
+   ]
+  }
+ },
+ "gestes": {
+  "kwang__Ability_Q_Targeting": {
+   "boucle": {
+    "cycle_s": 3.5333,
+    "vitesse_au_sol_m_s": 0.0,
+    "saut_debut_fin_cm": 0.57
+   },
+   "pieds": {
+    "gauche": {
+     "plus_bas_cm": -0.0,
+     "images_pose": 107,
+     "derive_pose_cm": 0.0
+    },
+    "droit": {
+     "plus_bas_cm": -0.0,
+     "images_pose": 107,
+     "derive_pose_cm": 0.0
+    }
+   },
+   "bassin_rotation_deg": {
+    "nette": 0.0,
+    "etendue": 1.0
+   },
+   "bassin_etendue_m": [
+    0.01,
+    0.0,
+    0.0
+   ],
+   "lame_ecart_moyen_deg": 0.0,
+   "lame_ecart_impact_deg": 0.0,
+   "lame_secousse_deg": 0.0,
+   "flexion_en_plus_deg": 15.2,
+   "duree_s": 3.5333,
+   "images": 107,
+   "impact_s": 0.45,
+   "rythme": {
+    "acceleration_s": 0.333,
+    "vitesse_max_s": 0.45,
+    "fin_frappe_s": 1.0,
+    "angle_avant_acceleration_deg": 1.0,
+    "angle_acceleration_a_impact_deg": 0.0,
+    "angle_apres_impact_deg": 1.0,
+    "pas_60": {
+     "elan_avant_acceleration": 20.0,
+     "acceleration_a_impact": 7.0,
+     "impact_a_fin_frappe": 33.0,
+     "retour": 152.0
+    }
+   },
+   "pointe_max_m_s": 0.1,
+   "lame_ecart_deg": 0.0,
+   "poignet_deg": [
+    42.0,
+    28.0
+   ],
+   "racine_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bassin_m": [
+    -0.0,
+    0.0,
+    0.0
+   ],
+   "defauts": {}
+  },
+  "kwang__Ability_Q_Throw": {
+   "arme_du_pack_tenue": 0.97,
+   "pieds": {
+    "gauche": {
+     "plus_bas_cm": -0.0,
+     "images_pose": 56,
+     "derive_pose_cm": 0.0
+    },
+    "droit": {
+     "plus_bas_cm": -0.0,
+     "images_pose": 21,
+     "derive_pose_cm": 0.0
+    }
+   },
+   "bassin_rotation_deg": {
+    "nette": -91.0,
+    "etendue": 123.0
+   },
+   "bassin_etendue_m": [
+    0.15,
+    0.27,
+    0.34
+   ],
+   "lame_ecart_moyen_deg": 9.8,
+   "lame_ecart_impact_deg": 94.9,
+   "lame_secousse_deg": 30.7,
+   "flexion_en_plus_deg": 15.2,
+   "duree_s": 2.5,
+   "images": 76,
+   "impact_s": 0.383,
+   "rythme": {
+    "acceleration_s": 0.233,
+    "vitesse_max_s": 0.383,
+    "fin_frappe_s": 0.433,
+    "angle_avant_acceleration_deg": 47.0,
+    "angle_acceleration_a_impact_deg": 202.0,
+    "angle_apres_impact_deg": 59.0,
+    "pas_60": {
+     "elan_avant_acceleration": 14.0,
+     "acceleration_a_impact": 9.0,
+     "impact_a_fin_frappe": 3.0,
+     "retour": 124.0
+    }
+   },
+   "pointe_max_m_s": 48.1,
+   "lame_ecart_deg": 126.73,
+   "poignet_deg": [
+    63.0,
+    62.0
+   ],
+   "racine_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bassin_m": [
+    0.06,
+    0.02,
+    -0.06
+   ],
+   "defauts": {
+    "main_gauche_devant_le_visage": {
+     "images": 1,
+     "part": 0.01
+    }
+   }
+  },
+  "kwang__Ability_Q_Catch": {
+   "arme_du_pack_tenue": 0.72,
+   "pieds": {
+    "gauche": {
+     "plus_bas_cm": -0.0,
+     "images_pose": 26,
+     "derive_pose_cm": 0.0
+    },
+    "droit": {
+     "plus_bas_cm": -0.0,
+     "images_pose": 21,
+     "derive_pose_cm": 0.0
+    }
+   },
+   "bassin_rotation_deg": {
+    "nette": 19.0,
+    "etendue": 115.0
+   },
+   "bassin_etendue_m": [
+    0.08,
+    0.15,
+    0.07
+   ],
+   "lame_ecart_moyen_deg": 14.7,
+   "lame_ecart_impact_deg": 30.1,
+   "lame_secousse_deg": 12.6,
+   "flexion_en_plus_deg": 21.8,
+   "duree_s": 1.1667,
+   "images": 36,
+   "impact_s": 0.017,
+   "rythme": {
+    "acceleration_s": 0.0,
+    "vitesse_max_s": 0.017,
+    "fin_frappe_s": 0.167,
+    "angle_avant_acceleration_deg": 0.0,
+    "angle_acceleration_a_impact_deg": 30.0,
+    "angle_apres_impact_deg": 73.0,
+    "pas_60": {
+     "elan_avant_acceleration": 0.0,
+     "acceleration_a_impact": 1.0,
+     "impact_a_fin_frappe": 9.0,
+     "retour": 60.0
+    }
+   },
+   "pointe_max_m_s": 18.1,
+   "lame_ecart_deg": 30.11,
+   "poignet_deg": [
+    35.0,
+    34.0
+   ],
+   "racine_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bassin_m": [
+    0.07,
+    0.02,
+    -0.04
+   ],
+   "defauts": {}
+  },
+  "greystone__Ability_Ultimate": {
+   "pieds": {
+    "gauche": {
+     "plus_bas_cm": -0.0,
+     "images_pose": 65,
+     "derive_pose_cm": 0.0
+    },
+    "droit": {
+     "plus_bas_cm": -0.0,
+     "images_pose": 13,
+     "derive_pose_cm": 0.0
+    }
+   },
+   "bassin_rotation_deg": {
+    "nette": 360.0,
+    "etendue": 416.0
+   },
+   "bassin_etendue_m": [
+    0.13,
+    0.52,
+    36.59
+   ],
+   "lame_ecart_moyen_deg": 2.0,
+   "lame_ecart_impact_deg": 0.0,
+   "lame_secousse_deg": 8.1,
+   "flexion_en_plus_deg": 19.8,
+   "duree_s": 4.3667,
+   "images": 132,
+   "impact_s": 1.55,
+   "rythme": {
+    "acceleration_s": 1.533,
+    "vitesse_max_s": 1.55,
+    "fin_frappe_s": 1.567,
+    "angle_avant_acceleration_deg": 205.0,
+    "angle_acceleration_a_impact_deg": 168.0,
+    "angle_apres_impact_deg": 0.0,
+    "pas_60": {
+     "elan_avant_acceleration": 92.0,
+     "acceleration_a_impact": 1.0,
+     "impact_a_fin_frappe": 1.0,
+     "retour": 168.0
+    }
+   },
+   "pointe_max_m_s": 941.6,
+   "lame_ecart_deg": 18.0,
+   "poignet_deg": [
+    68.0,
+    83.0
+   ],
+   "racine_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "bassin_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "defauts": {
+    "lame_sous_le_sol": {
+     "images": 18,
+     "part": 0.14,
+     "pire": 69.8
+    },
+    "lame_dans_le_corps": {
+     "images": 1,
+     "part": 0.01,
+     "pire": 2.2
+    }
+   }
+  }
+ }
+}

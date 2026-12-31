@@ -199,7 +199,7 @@ class Pack:
     def fix(self, name, grip="e"):
         """Main droite. Départ : la main du pack, doigts sur doigts et paume sur paume (poignet naturel). L'écart qui reste
         entre les deux lames est pris par le poignet (a), laissé (b), pris par l'épée dans le poing (c) ou partagé (d).
-        La moitié de la torsion du poignet passe dans l'avant-bras ; poing fermé sur la fusée (doigts de GARDE)."""
+        La moitié de la torsion du poignet passe dans l'avant-bras ; poing fermé sur la fusée (fist)."""
         data, src, dst = self.clip(name, corrected=False)
         base, top = self.source_blade(data["pack"], src)
         point = lambda b: src[b][:, :3]
@@ -228,12 +228,68 @@ class Pack:
         up = dst[M + "RightArm"]
         local = {FOREARM: np.concatenate([turn(inv(up[:, 3:]), dst[FOREARM][:, :3] - up[:, :3]), smooth_signs(mul(inv(up[:, 3:]), new_fore))], 1),
                  HAND: np.concatenate([turn(inv(new_fore), dst[HAND][:, :3] - dst[FOREARM][:, :3]), smooth_signs(mul(inv(new_fore), hand))], 1)}
-        for bone, keys in load(os.path.join(self.folder, "garde.json"))["os"].items():
-            if bone != HAND:
-                local[bone] = np.repeat(np.array(keys[0])[None], len(hand), 0)
+        for bone, pose in self.fist().items():
+            local[bone] = np.repeat(pose[None], len(hand), 0)
         local.update(self.feet(data, src, dst))
         return {"pack": data["pack"], "geste": data["geste"], "prise": grip, "epee": sword, "pivot_cm": self.pivot.round(3).tolist(),
                 "os_locaux": {k: np.round(v, 6).tolist() for k, v in local.items()}}
+
+    def fist(self):
+        """Poing droit fermé sur la fusée : pour chaque doigt, les trois plis (et un léger écart) qui posent phalanges et bout sur
+        la fusée sans y entrer. Même doigté pour tous les gestes ; le pouce garde celui de GARDE."""
+        cache = os.path.join(self.folder, "poing.json")       # calcul de quelques secondes : à effacer si le modèle change
+        if not hasattr(self, "_fist") and os.path.exists(cache):
+            saved = load(cache)
+            self._fist, self.fist_report = {b: np.array(v) for b, v in saved["os"].items()}, saved["rapport"]
+        if hasattr(self, "_fist"):
+            return self._fist
+        out = {b: np.array(k[0]) for b, k in load(os.path.join(self.folder, "garde.json"))["os"].items() if b != HAND}
+        way = unit(self.tip - self.guard)
+        home = inv(self.ref[HAND][3:])
+        place = {b: turn(home, self.ref[b][:3] - self.ref[HAND][:3]) for b in self.ref if b.startswith(HAND)}
+        spin = {b: mul(home, self.ref[b][3:]) for b in place}
+        row = unit(place[HAND + "Pinky1"] - place[HAND + "Index1"])
+        about = lambda axis, deg: np.append(axis * np.sin(np.radians(deg) / 2), np.cos(np.radians(deg) / 2))
+        away = lambda x: np.linalg.norm((x - self.pivot) - ((x - self.pivot) @ way)[..., None] * way, axis=-1)
+        touch = HANDLE_RADIUS + FINGER_RADIUS
+        first = place[HAND + "Middle2"] - place[HAND + "Middle1"]
+        sign = 1 if away(place[HAND + "Middle1"] + turn(about(row, 60), first)) < away(place[HAND + "Middle1"] + turn(about(row, -60), first)) else -1
+        self.fist_report = {}
+        for finger in ("Index", "Middle", "Ring", "Pinky"):
+            b = [HAND + finger + str(k) for k in (1, 2, 3, 4)]
+            bones = [place[b[k + 1]] - place[b[k]] for k in range(3)]
+            normal = unit(np.cross(row, unit(bones[0])))
+            best = None
+            for splay in (-12, -6, 0, 6, 12):
+                side = about(normal, splay)
+                for one in range(20, 96, 4):
+                    q1 = mul(side, about(row, sign * one))
+                    x1 = place[b[0]] + turn(q1, bones[0])
+                    for two in range(20, 112, 4):
+                        q2 = mul(q1, about(row, sign * two))
+                        x2 = x1 + turn(q2, bones[1])
+                        for three in range(15, 84, 6):
+                            q3 = mul(q2, about(row, sign * three))
+                            x3 = x2 + turn(q3, bones[2])
+                            points = np.stack([(place[b[0]] + x1) / 2, x1, (x1 + x2) / 2, x2, (x2 + x3) / 2, x3])
+                            gap = away(points) - touch
+                            cost = (np.where(gap < 0, 4 * gap, gap)[1:] ** 2).sum() + 4 * max(-gap[0], 0) ** 2 + ((three - 0.6 * two) / 60) ** 2 + (splay / 25) ** 2
+                            if best is None or cost < best[0]:
+                                best = (cost, q1, q2, q3, gap, (one, two, three, splay))
+            _, q1, q2, q3, gap, angles = best
+            turns = [mul(q1, spin[b[0]]), mul(q2, spin[b[1]]), mul(q3, spin[b[2]]), mul(q3, spin[b[3]])]
+            spots = [place[b[0]], place[b[0]] + turn(q1, bones[0])]
+            spots += [spots[1] + turn(q2, bones[1])]
+            spots += [spots[2] + turn(q3, bones[2])]
+            base, seat = np.array([0, 0, 0, 1.0]), np.zeros(3)
+            for k in range(4):
+                out[b[k]] = np.concatenate([turn(inv(base), spots[k] - seat), mul(inv(base), turns[k])])
+                base, seat = turns[k], spots[k]
+            self.fist_report[finger] = {"plis_deg": list(angles[:3]), "jeu_bout_cm": round(float(gap[5]), 1), "jeu_phalanges_cm": [round(float(g), 1) for g in gap[1:5]]}
+        self._fist = out
+        with open(cache, "w", encoding="utf-8") as handle:
+            json.dump({"rapport": self.fist_report, "os": {b: np.asarray(v).tolist() for b, v in out.items()}}, handle)
+        return out
 
     def soft_share(self, step, loop, src, dst, natural, axis, angle):
         """Part de l'écart prise par le poignet : la plus grande qui respecte les limites de flexion, lissée sans les dépasser."""
@@ -491,6 +547,21 @@ class Pack:
                 "defauts": faults}
 
     # --- aperçu ------------------------------------------------------------------------------------------------
+    def locals(self, name):
+        """Tous les os d'un geste corrigé, en repère local : (durée, {os: images x 7})."""
+        data, _, dst = self.clip(name)
+        out = {}
+        for bone, pose in dst.items():
+            up = self.parent.get(bone)
+            out[bone] = pose if up not in dst else np.concatenate(
+                [turn(inv(dst[up][:, 3:]), pose[:, :3] - dst[up][:, :3]), mul(inv(dst[up][:, 3:]), pose[:, 3:])], 1)
+        return data["cible"]["duree_s"], out
+
+    def baked(self, name):
+        data = load(os.path.join(self.folder, "cuit", name + ".json"))
+        local = {b: np.array(k) for b, k in data["os_locaux"].items()}
+        return data["info"], self.world(local, local)
+
     def accessor(self, i):
         a = self.gltf["accessors"][i]
         view = self.gltf["bufferViews"][a["bufferView"]]
@@ -562,7 +633,7 @@ def hinge(a, b, c):
 SWAP = np.array([[1, 0, 0, 0], [0, 0, 1, 0], [0, 1, 0, 0], [0, 0, 0, 1.0]])
 
 
-def draw(parts, dst, frame, eye, look, fov, size, sword=None, pivot=None):
+def draw(parts, dst, frame, eye, look, fov, size, sword=None, pivot=None, near=5):
     """Aperçu par points serrés et tampon de profondeur (numpy seul) : lit la pose, pas les matières."""
     w, h = size
     grip = np.eye(4)
@@ -597,7 +668,9 @@ def draw(parts, dst, frame, eye, look, fov, size, sword=None, pivot=None):
         z = rel @ forward
         px = np.stack([(rel @ right) / z * focal + w / 2, -(rel @ up) / z * focal + h / 2], -1)
         area = np.abs(np.cross(np.c_[px[:, 1] - px[:, 0], np.zeros(len(px))], np.c_[px[:, 2] - px[:, 0], np.zeros(len(px))])[:, 2]) / 2
-        count = np.clip(np.ceil(area * 4) + 1, 1, 400).astype(int)
+        shown = (z.min(1) > near) & (px[:, :, 0].max(1) > 0) & (px[:, :, 0].min(1) < w) & (px[:, :, 1].max(1) > 0) & (px[:, :, 1].min(1) < h)
+        tri, normal, z, px, faces = tri[shown], normal[shown], z[shown], px[shown], part["faces"][shown]
+        count = np.clip(np.ceil(area[shown] * 3) + 1, 1, 3000).astype(int)
         ids = np.repeat(np.arange(len(tri)), count)
         rng = np.random.default_rng(1)
         a, b = rng.random(len(ids)), rng.random(len(ids))
@@ -606,7 +679,7 @@ def draw(parts, dst, frame, eye, look, fov, size, sword=None, pivot=None):
         c = 1 - a - b
         bary = np.stack([c, a, b], 1)
         p2, pz = (px[ids] * bary[:, :, None]).sum(1), (z[ids] * bary).sum(1)
-        uv = (part["uv"][part["faces"]][ids] * bary[:, :, None]).sum(1) % 1
+        uv = (part["uv"][faces][ids] * bary[:, :, None]).sum(1) % 1
         tex = part["image"][(uv[:, 1] * 1023).astype(int), (uv[:, 0] * 1023).astype(int)]
         facing = np.abs(normal[ids] @ light)
         shade = tex * (0.45 + 0.9 * facing)[:, None]
@@ -678,6 +751,241 @@ def side_by_side(pack, path, numbers, name, poses=6, size=(340, 300)):
         json.dump({"geste": name, "lame_exacte_prise_a": found, "prises": out}, handle, ensure_ascii=False, indent=1)
 
 
+def sample(clip, times, loop=False):
+    """Poses locales d'un geste à des instants quelconques."""
+    length, tracks = clip
+    out = {}
+    for bone, keys in tracks.items():
+        n = len(keys)
+        at = np.asarray(times, float) / length * (n - 1)
+        at = np.mod(at, n - 1) if loop else np.clip(at, 0, n - 1)
+        i = np.minimum(at.astype(int), n - 2)
+        out[bone] = between(keys[i], keys[i + 1], at - i)
+    return out
+
+
+def between(a, b, w):
+    w = np.broadcast_to(np.asarray(w, float), (len(a),))[:, None]
+    sign = np.where((a[:, 3:] * b[:, 3:]).sum(1, keepdims=True) < 0, -1.0, 1.0)
+    return np.concatenate([a[:, :3] * (1 - w) + b[:, :3] * w, unit(a[:, 3:] * (1 - w) + sign * b[:, 3:] * w)], 1)
+
+
+ENDS = [M + b for b in ("LeftFoot", "RightFoot", "LeftHand", "RightHand")]
+FPS = 60
+
+
+def gaps(a, i, b, j, bones=ENDS):
+    return {k[len(M):]: round(float(np.linalg.norm(a[k][i, :3] - b[k][j, :3])), 1) for k in bones}
+
+
+def windup(span, before, dip, at=0.65):
+    """Instants source d'un élan : `before` secondes de geste étalées (ou serrées) sur `span`, ralenti `dip` au sommet, vitesse 1 à la fin."""
+    t = np.linspace(0, span, 400)
+    u = t / span
+    end = 1 / (1 + np.exp(-(u - 0.9) / 0.03))
+    rate = (1 - dip * np.exp(-((u - at) / 0.2) ** 2))
+    low, high = 0.0, 40.0
+    for _ in range(50):                        # vitesse de base qui consomme exactement `before`
+        mid = (low + high) / 2
+        speed = mid * rate * (1 - end) + end
+        total = np.sum((speed[1:] + speed[:-1]) / 2 * np.diff(t))
+        low, high = (mid, high) if total < before else (low, mid)
+    return t, np.concatenate([[0], np.cumsum((speed[1:] + speed[:-1]) / 2 * np.diff(t))])
+
+
+def calm(tracks, bones, reach=2):
+    """Lisse un petit saut d'image du bras d'épée."""
+    for bone in bones:
+        keys = tracks[bone].copy()
+        q = smooth_signs(keys[:, 3:])
+        pad = np.pad(q, ((reach, reach), (0, 0)), mode="edge")
+        w = np.exp(-0.5 * (np.arange(-reach, reach + 1) / 0.9) ** 2)
+        tracks[bone] = np.concatenate([keys[:, :3], unit(sum(k * pad[i:i + len(q)] for i, k in enumerate(w / w.sum())))], 1)
+
+
+def front(pack, dst, fps, near):
+    """Instant où la lame passe devant le héros : la pointe croise son plan médian (coup de côté) ou la hauteur du ventre (coup tombant)."""
+    _, tip = pack.blade(dst)
+    way = tip - dst[M + "Hips"][:, :3] * [1, 1, 0]
+    c = int(round(near * fps))
+    a, b = max(c - 7, 0), min(c + 7, len(tip) - 1)
+    move = np.abs(np.diff(way[max(c - 2, 0):c + 3], axis=0)).sum(0)
+    value = way[:, 2] - 100 if move[2] > move[0] else way[:, 0]
+    found = [i + value[i] / (value[i] - value[i + 1]) for i in range(a, b) if value[i] * value[i + 1] <= 0 and way[i, 1] > 0 and value[i] != value[i + 1]]
+    return (min(found, key=lambda i: abs(i - c)) / fps if found else None), ("tombant" if move[2] > move[0] else "de côté")
+
+
+def bake(folder, out_json, notes):
+    """Gestes du jeu : extraits, boucles, élans retendus. Écrit Saved/reciblage/cuit/*.json, les chiffres du jeu et la note de mesures."""
+    pack = Pack(folder)
+    os.makedirs(os.path.join(folder, "cuit"), exist_ok=True)
+    take = lambda n: pack.locals("greystone__" + n)
+    ready, poses, report, table = {}, {}, {}, {}
+
+    def keep(name, source, tracks, fps, loop=False, impact=None, **more):
+        n = len(tracks[HAND])
+        poses[name] = dst = pack.world(tracks, tracks)
+        # aucun pied sous le sol après les mélanges : on remonte le bassin du manque
+        low = np.minimum(pack.sole_height(dst, "Left"), pack.sole_height(dst, "Right"))
+        lift = np.maximum(-low, 0)
+        if lift.max() > 0.3:
+            around = np.concatenate([lift[-5:-1], lift, lift[1:5]]) if loop else np.pad(lift, 4)
+            wide = np.array([around[i:i + 5].max() for i in range(n + 4)])
+            wide = np.convolve(wide, np.ones(5) / 5, "valid")
+            if not loop:                       # les bouts gardent leur pose : le raccord avec le geste voisin reste juste
+                wide = wide * ease(np.minimum(np.arange(n), np.arange(n)[::-1]) / 4)
+            tracks[M + "Hips"] = tracks[M + "Hips"] + np.pad(wide[:, None], ((0, 0), (2, 4)))
+            poses[name] = dst = pack.world(tracks, tracks)
+        low = np.minimum(pack.sole_height(dst, "Left"), pack.sole_height(dst, "Right"))
+        info = dict(source=source, images_par_s=fps, duree_s=round((n - 1) / fps, 4), boucle=loop, pied_le_plus_bas_cm=round(float(low.min()), 2), bassin_remonte_cm=round(float(lift.max()), 2), **more)
+        if impact is not None:
+            _, tip = pack.blade(dst)
+            speed = np.linalg.norm(np.gradient(tip, 1 / fps, axis=0), axis=1) / 100
+            a = max(int((impact - 0.1) * fps), 0)
+            fast = (a + int(np.argmax(speed[a:int((impact + 0.1) * fps)]))) / fps
+            cross, kind = front(pack, dst, fps, fast)
+            info.update(impact_s=round(cross if cross is not None else fast, 3), impact_vitesse_max_s=round(fast, 3), coup=kind, pointe_max_m_s=round(float(speed.max()), 1))
+        report[name] = info
+        table[name] = {"meta": {"impact": info["impact_s"]} if impact is not None else {}, "loop": loop}
+        ready[name] = tracks
+        with open(os.path.join(folder, "cuit", name + ".json"), "w", encoding="utf-8") as handle:
+            json.dump({"info": info, "os_locaux": {b: np.round(k, 5).tolist() for b, k in tracks.items()}}, handle)
+
+    idle, run, start, stop = take("Idle"), take("TravelMode_Fwd"), take("TravelMode_Fwd_Start"), take("TravelMode_Fwd_Stop")
+    keep("ual__Sword_Idle", "Greystone Idle", idle[1], 30, True)
+
+    # départ : 0,45 s tirées des 0,52 premières secondes ; la fin se fond dans la course, dont l'origine est décalée pour tomber juste à 90 %
+    span = 28 / FPS                            # nombre pair d'images : exigé par la compression d'Unreal
+    meet, rate = 0.9 * span, 1.12
+    t = np.arange(int(round(span * FPS)) + 1) / FPS
+    first = sample(start, t * rate)
+    world = pack.world(first, first)
+    best = None
+    for phase in np.linspace(0, run[0], 65)[:-1]:
+        other = sample(run, phase + t - meet, True)
+        far = pack.world(other, other)
+        cost = sum(np.linalg.norm(world[b][9:25, :3] - far[b][9:25, :3], axis=1).mean() for b in ENDS)
+        if best is None or cost < best[0]:
+            best = (cost, phase, other)
+    _, phase, other = best
+    mix = ease(np.clip((t - 0.12) / (meet - 0.12), 0, 1))
+    mixed = {b: between(first[b], other[b], mix) for b in first}
+    loop_t = np.arange(int(round(run[0] * FPS)) + 1) / FPS
+    shifted = sample(run, phase - meet + loop_t, True)
+    ground = pack.measure("greystone__TravelMode_Fwd")
+    keep("run", "Greystone TravelMode_Fwd", shifted, FPS, True, vitesse_sol_m_s=ground["boucle"]["vitesse_au_sol_m_s"], origine_decalee_s=round(float((phase - meet) % run[0]), 4))
+    keep("kit__run_start", "Greystone TravelMode_Fwd_Start, 0 à 0,52 s", mixed, FPS)
+    at = lambda name, second: (poses[name], second)
+
+    def pose(name, second):
+        info = report[name]
+        got = sample((info["duree_s"], ready[name]), [second])
+        return pack.world(got, got)
+
+    joins = {"course a 90 % du depart": gaps(pose("kit__run_start", meet), 0, pose("run", meet), 0)}
+
+    # arrêt : du dernier appui de course (0,2 s) au retour en garde (1,2 s), en 0,8 s ; le dernier quart rejoint l'attente
+    t = np.arange(int(round(0.8 * FPS)) + 1) / FPS
+    body = sample(stop, 0.2 + t * 1.25)
+    calmly = sample(idle, t - 0.8, True)
+    keep("kit__run_stop", "Greystone TravelMode_Fwd_Stop, 0,2 à 1,2 s", {b: between(body[b], calmly[b], ease(np.clip((t - 0.55) / 0.25, 0, 1))) for b in body}, FPS)
+    joins["fin de l'arret vers attente"] = gaps(pose("kit__run_stop", 0.8), 0, pose("ual__Sword_Idle", 0), 0)
+
+    for name, source in (("kit__combo_1", "Attack_A_Med"), ("kit__combo_2", "Attack_B_Med")):
+        clip = take(source)
+        keep(name, "Greystone " + source, clip[1], FPS, impact=pack.measure("greystone__" + source)["impact_s"])
+
+    def last(name, source, begin, strike, wind, dip, jump=1.0):
+        """Coup final : élan retendu sur `wind` secondes, frappe et retour à la vitesse d'origine."""
+        clip = take(source)
+        if source == "Attack_C_Med":
+            calm(clip[1], [M + "RightArm", M + "RightForeArm", HAND])
+        t, src = windup(wind, strike - begin, dip)
+        total = wind + clip[0] - strike
+        when = np.arange(int(total * FPS / 2) * 2 + 1) / FPS
+        times = np.where(when < wind, begin + np.interp(when, t, src), strike + when - wind)
+        tracks = sample(clip, times)
+        if jump < 1:                           # saut moins haut : le pied le plus bas garde `jump` de sa hauteur
+            dst = pack.world(tracks, tracks)
+            low = np.maximum(np.minimum(pack.sole_height(dst, "Left"), pack.sole_height(dst, "Right")), 0)
+            tracks[M + "Hips"] = tracks[M + "Hips"] - np.pad((low * (1 - jump))[:, None], ((0, 0), (2, 4)))
+        hit = pack.measure("greystone__" + source)["impact_s"]
+        keep(name, "Greystone " + source, tracks, FPS, impact=wind + hit - strike, elan_source_s=[begin, strike], elan_jeu_s=wind)
+
+    last("kit__combo_3", "Attack_C_Med", 0.0, 0.18, 0.272, 0.55)
+    last("kit__combo_3_lourd", "Ability_R", 0.10, 0.80, 0.30, 0.5, 0.6)
+
+    trio = [HAND, M + "Hips", M + "LeftFoot", M + "RightFoot"]
+    hit = lambda n: report[n]["impact_s"]
+    joins["combo_1 (+0,18) vers combo_2 (-0,05)"] = gaps(pose("kit__combo_1", hit("kit__combo_1") + 0.18), 0, pose("kit__combo_2", hit("kit__combo_2") - 0.05), 0, trio)
+    for n in ("kit__combo_3", "kit__combo_3_lourd"):
+        joins["combo_2 (+0,18) vers {} (debut)".format(n[5:])] = gaps(pose("kit__combo_2", hit("kit__combo_2") + 0.18), 0, pose(n, 0), 0, trio)
+    entries = {}
+    for back in (0.05, 0.10, 0.15, 0.20, 0.25):
+        entries["{:.2f} s avant l'impact".format(back)] = gaps(pose("kit__combo_1", hit("kit__combo_1") + 0.18), 0, pose("kit__combo_2", hit("kit__combo_2") - back), 0, trio)
+    joins["entrees possibles dans combo_2"] = entries
+    with open(notes, "w", encoding="utf-8") as handle:
+        json.dump({"gestes": report, "raccords_cm": joins}, handle, ensure_ascii=False, indent=1)
+    if out_json != "-":
+        data = load(out_json)
+        data["clips"].update(table)
+        with open(out_json, "w", encoding="utf-8", newline="\n") as handle:
+            json.dump(data, handle, ensure_ascii=False, indent=1)
+            handle.write("\n")
+    print(json.dumps({"gestes": report, "raccords": joins}, ensure_ascii=False, indent=0))
+
+
+CAMERA = os.path.join(HERE, "..", "..", "..", "assets", "data", "hero_controller.json")
+SCALE = 1.088                          # taille du Fantassin en jeu
+
+
+def film_tile(job):
+    """Une image de film, vue de la caméra du jeu (hero_controller.json > camera)."""
+    global _PACK
+    folder, name, f, baked, size = job
+    if _PACK is None:
+        _PACK = Pack(folder)
+        _PACK.parts = list(_PACK.meshes())
+    dst = _PACK.baked(name)[1] if baked else _PACK.clip(name)[2]
+    cam = load(CAMERA)["camera"]
+    pitch, far = np.radians(-float(cam["pitch_deg"])), float(cam["distance"]) * 100 / SCALE
+    pivot = np.array([-float(cam["shoulder_offset"]) * 100, 0, float(cam["pivot_height"]) * 100]) / SCALE
+    eye = pivot + np.array([0, -np.cos(pitch) * far, np.sin(pitch) * far])
+    return draw(_PACK.parts, dst, f, eye, pivot + np.array([0, 100, -np.tan(pitch) * 100]), 75, (2 * size[0], 2 * size[1]))
+
+
+def film(folder, path, names, baked, size=(300, 170), count=12):
+    """12 images par geste, à intervalles égaux, l'impact en jaune."""
+    from concurrent.futures import ProcessPoolExecutor
+    from PIL import Image, ImageDraw, ImageFont
+    pack, font, high = Pack(folder), ImageFont.truetype("arial.ttf", 16), 2 * size[1] + 26
+    sheet = Image.new("RGB", (size[0] * count // 2, high * len(names)), (18, 18, 20))
+    pen, jobs, marks = ImageDraw.Draw(sheet), [], []
+    for r, name in enumerate(names):
+        if baked:
+            info, dst = pack.baked(name)
+            n, length, hit, label = len(dst[HAND]), info["duree_s"], info.get("impact_s"), "{}   ({})".format(name, info["source"])
+        else:
+            data, found = pack.clip(name)[0], pack.measure(name)
+            n, length, hit, label = data["cible"]["images"], data["cible"]["duree_s"], found["impact_s"], name.replace("__", " : ")
+        end = min(length, (hit or 0) + 0.6) if hit else length      # un coup : on montre surtout l'élan et la frappe
+        times = np.linspace(0, end, count)
+        if hit:
+            times[int(np.argmin(np.abs(times - hit)))] = hit
+        pen.text((8, r * high + 4), "{}   {:.2f} s{}".format(label, length, "   impact {:.2f} s".format(hit) if hit else ""), fill=(235, 235, 235), font=font)
+        for c, t in enumerate(times):
+            jobs.append((folder, name, min(int(round(t * (n - 1) / length)), n - 1), baked, size))
+            marks.append(((c % 6) * size[0], r * high + 26 + (c // 6) * size[1], t, hit is not None and abs(t - hit) < 1e-6))
+    with ProcessPoolExecutor(6) as pool:
+        for (x, y, t, strong), image in zip(marks, pool.map(film_tile, jobs, chunksize=4)):
+            sheet.paste(Image.fromarray(image).resize(size, Image.LANCZOS), (x, y))
+            pen.text((x + 5, y + 3), "{:.2f}".format(t), fill=(255, 210, 90) if strong else (190, 190, 190), font=font)
+    for quality in (86, 80, 72, 62, 50):
+        sheet.save(path, quality=quality, optimize=True)
+        if os.path.getsize(path) < 590_000:
+            break
+
+
 _PACK = None
 
 
@@ -705,15 +1013,15 @@ def row_of(job):
     tiles = []
     for f in frames + [hit or 0]:
         hips = dst[M + "Hips"][f, :3] * np.array([1, 1, 0])
-        eye, look, fov = hips + np.array([-150, -330, 205.0]), hips + np.array([0, 40, 88.0]), 43
+        rise = np.array([0, 0, max(0.0, dst[M + "Hips"][f, 2] - 110)])      # la caméra suit un saut
+        eye, look, fov = hips + rise + np.array([-150, -330, 205.0]), hips + rise + np.array([0, 40, 88.0]), 43
         if len(tiles) == 6:
             look = dst[HAND][f, :3]
-            guard, tip = pack.blade(dst)
-            blade, chest = (tip - guard)[f], look - dst[M + "Spine2"][f, :3]
-            away = np.cross(blade, [0, 0, 1.0]) if abs(unit(blade[None])[0][2]) < 0.9 else chest * [1, 1, 0]     # de côté, lame en travers de l'image
-            away = away if away @ chest >= 0 else -away
-            eye, fov = look + unit(away[None])[0] * 85 + np.array([0, 0, 35.0]), 40
-        image = draw(pack.parts, dst, f, eye, look, fov, (2 * size[0], 2 * size[1]))
+            # côté paume : on voit les doigts fermés sur la fusée
+            q = dst[HAND][f:f + 1, 3:]
+            look = look + turn(q, pack.pivot + unit(pack.tip - pack.guard) * 4)[0]
+            eye, fov = look + turn(q, np.array([0, 58.0, 0]))[0], 42
+        image = draw(pack.parts, dst, f, eye, look, fov, (2 * size[0], 2 * size[1]), near=5 if len(tiles) < 6 else 40)
         tiles.append((f * dt, f == hit, image))
     return name, found, tiles
 
@@ -724,7 +1032,10 @@ def batch(folder, path, numbers, names, size=(290, 270)):
     font, high = ImageFont.truetype("arial.ttf", 17), size[1] + 28
     sheet = Image.new("RGB", (size[0] * 7, high * len(names)), (18, 18, 20))
     pen, out = ImageDraw.Draw(sheet), {}
-    with ProcessPoolExecutor(min(10, len(names))) as pool:
+    pack = Pack(folder)
+    pack.fist()
+    report = pack.fist_report
+    with ProcessPoolExecutor(min(6, len(names))) as pool:
         for r, (name, found, tiles) in enumerate(pool.map(row_of, [(folder, n, size) for n in names])):
             out[name], beat, loop = found, found["rythme"], found.get("boucle")
             text = "{}   {:.2f} s".format(name.replace("__", " : "), found["duree_s"])
@@ -744,7 +1055,7 @@ def batch(folder, path, numbers, names, size=(290, 270)):
             break
     with open(numbers, "w", encoding="utf-8", newline="\n") as handle:
         json.dump({"_doc": "controler_packs.py > lot, prise e. impact_s : vitesse maximale de la pointe ; poignet_deg : pire flexion du Fantassin, du pack ; bassin_rotation_deg : positif vers la gauche.",
-                   "gestes": out}, handle, ensure_ascii=False, indent=1)
+                   "poing": report, "gestes": out}, handle, ensure_ascii=False, indent=1)
     for name, m in out.items():
         print(name, m["duree_s"], "imp", m["impact_s"], "poi", m["poignet_deg"], "+", m["flexion_en_plus_deg"], "lame", m["lame_ecart_deg"], "/", m["lame_ecart_impact_deg"], "sec", m["lame_secousse_deg"], "bas", m["bassin_rotation_deg"]["nette"],
               m.get("boucle", ""), {k: (v["images"], v.get("pire")) for k, v in m["defauts"].items()})
@@ -771,6 +1082,16 @@ def main():
                 json.dump(pack.fix(name, os.environ.get("BS_PRISE", "e")), handle)
     elif action == "lot":
         batch(folder, rest[0], rest[1], rest[2:])
+    elif action == "cuire":
+        bake(folder, rest[0], rest[1])
+    elif action == "verifier_cuits":
+        pack = Pack(folder)
+        for entry in sorted(os.listdir(os.path.join(folder, "cuit"))):
+            want, got = pack.baked(entry[:-5])[1], {b: np.array(k) for b, k in load(os.path.join(folder, "relu_cuit", entry))["os"].items()}
+            worst = max(np.linalg.norm(want[b][:, :3] - got[b][:, :3], axis=1).max() for b in got)
+            print("{:20} écart au plus {:.3f} cm, {} images".format(entry[:-5], worst, len(got[HAND])))
+    elif action in ("film", "film_cuit"):
+        film(folder, rest[0], rest[1:], action == "film_cuit")
     elif action == "verifier":
         check(pack)
     elif action == "comparer":

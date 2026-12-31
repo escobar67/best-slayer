@@ -285,7 +285,43 @@ def appliquer():
         write("relu/" + name, dump(sequence, hero, ["mixamorig_" + b for b in ("RightHand", "RightHandMiddle2", "RightForeArm", "LeftFoot", "RightFoot", "LeftToeBase", "Head")]))
 
 
-STEPS = {"import": importer, "releve": releve, "rigs": rigs, "recibler": recibler, "appliquer": appliquer}
+CUITS = "/Game/BestSlayer/AnimationsParagon/fantassin"
+
+
+def cuire():
+    """Crée (ou réécrit) les gestes du jeu à partir de Saved/reciblage/cuit/*.json (controler_packs.py > cuire)."""
+    folder = os.path.join(OUT, "cuit")
+    hero = unreal.load_asset(HERO + "/SK_Fantassin")
+    os.makedirs(os.path.join(OUT, "relu_cuit"), exist_ok=True)
+    for entry in sorted(os.listdir(folder)):
+        with open(os.path.join(folder, entry), encoding="utf-8") as handle:
+            data = json.load(handle)
+        name, info, tracks = entry[:-5], data["info"], data["os_locaux"]
+        path = CUITS + "/" + name
+        # La cadence de compression ne se règle pas en Python : on part d'un geste d'essai qui a déjà la bonne. À 30 images/s, la frappe
+        # perdrait une image sur deux, et un nombre impair d'images fait planter la compression.
+        rate = unreal.FrameRate(info["images_par_s"], 1)
+        sequence = unreal.load_asset(path) if LIB.does_asset_exist(path) else None
+        if sequence and sequence.get_editor_property("platform_target_frame_rate").get_editor_property("default").get_editor_property("numerator") != rate.get_editor_property("numerator"):
+            sequence = None
+            LIB.delete_asset(path)
+        if not sequence:
+            sequence = LIB.duplicate_asset("{}/greystone/{}".format(ESSAIS, "Attack_A_Med" if info["images_par_s"] == 60 else "Idle"), path)
+        control = sequence.get_editor_property("controller")
+        count = len(next(iter(tracks.values())))
+        control.open_bracket("Best Slayer : geste du jeu", False)
+        control.set_frame_rate(rate, False)
+        control.set_number_of_frames(unreal.FrameNumber(count - 1), False)
+        for bone, keys in tracks.items():
+            if not control.set_bone_track_keys(bone, [unreal.Vector(*k[:3]) for k in keys], [unreal.Quat(*k[3:]) for k in keys], [unreal.Vector(1, 1, 1)] * len(keys), False):
+                unreal.log_error("BS piste refusée : {} {}".format(name, bone))
+        control.close_bracket(False)
+        LIB.save_loaded_asset(sequence)
+        write("relu_cuit/" + entry, dump(sequence, hero, ["mixamorig_" + b for b in ("Hips", "RightHand", "LeftHand", "RightHandMiddle2", "LeftFoot", "RightFoot", "Head")]))
+        unreal.log("BS geste {} : {} images, {:.3f} s".format(name, count, sequence.get_play_length()))
+
+
+STEPS = {"cuire": cuire, "import": importer, "releve": releve, "rigs": rigs, "recibler": recibler, "appliquer": appliquer}
 for step in os.environ.get("BS_ETAPE", "import,releve,rigs,recibler").split(","):
     unreal.log("BS étape {}".format(step))
     STEPS[step.strip()]()

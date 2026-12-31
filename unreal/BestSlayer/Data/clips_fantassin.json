@@ -1,4 +1,45 @@
 {
  "_doc": "Impacts (s) et boucles des gestes de pack du Fantassin, écrits par tools/heros/recibler_packs.py. Des chiffres seulement : les gestes restent sur le PC.",
- "clips": {}
+ "clips": {
+  "ual__Sword_Idle": {
+   "meta": {},
+   "loop": true
+  },
+  "run": {
+   "meta": {},
+   "loop": true
+  },
+  "kit__run_start": {
+   "meta": {},
+   "loop": false
+  },
+  "kit__run_stop": {
+   "meta": {},
+   "loop": false
+  },
+  "kit__combo_1": {
+   "meta": {
+    "impact": 0.267
+   },
+   "loop": false
+  },
+  "kit__combo_2": {
+   "meta": {
+    "impact": 0.264
+   },
+   "loop": false
+  },
+  "kit__combo_3": {
+   "meta": {
+    "impact": 0.382
+   },
+   "loop": false
+  },
+  "kit__combo_3_lourd": {
+   "meta": {
+    "impact": 0.406
+   },
+   "loop": false
+  }
+ }
 }

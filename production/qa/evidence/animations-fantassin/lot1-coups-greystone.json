@@ -1,5 +1,63 @@
 {
  "_doc": "controler_packs.py > lot, prise e. impact_s : vitesse maximale de la pointe ; poignet_deg : pire flexion du Fantassin, du pack ; bassin_rotation_deg : positif vers la gauche.",
+ "poing": {
+  "Index": {
+   "plis_deg": [
+    32,
+    44,
+    57
+   ],
+   "jeu_bout_cm": 0.5,
+   "jeu_phalanges_cm": [
+    0.4,
+    -0.1,
+    0.2,
+    0.0
+   ]
+  },
+  "Middle": {
+   "plis_deg": [
+    48,
+    52,
+    57
+   ],
+   "jeu_bout_cm": 0.4,
+   "jeu_phalanges_cm": [
+    0.6,
+    -0.0,
+    0.2,
+    -0.1
+   ]
+  },
+  "Ring": {
+   "plis_deg": [
+    76,
+    36,
+    45
+   ],
+   "jeu_bout_cm": 0.3,
+   "jeu_phalanges_cm": [
+    0.6,
+    -0.0,
+    0.2,
+    -0.0
+   ]
+  },
+  "Pinky": {
+   "plis_deg": [
+    92,
+    20,
+    15
+   ],
+   "jeu_bout_cm": 0.4,
+   "jeu_phalanges_cm": [
+    0.6,
+    0.1,
+    -0.0,
+    -0.0
+   ]
+  }
+ },
  "gestes": {
   "greystone__Attack_A_Med": {
    "pieds": {
