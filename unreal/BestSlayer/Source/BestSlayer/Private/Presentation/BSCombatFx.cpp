@@ -290,6 +290,9 @@ void ABSCombatFx::WatchActor(AActor* Actor)
 	}
 }
 
+/** Distance de la pointe de l'épée du Fantassin au milieu du corps, bras tendu (lames-impact.json, à l'échelle du jeu), marge comprise. */
+static constexpr float PackTipCm = 250.f;
+
 void ABSCombatFx::HandleCombatEvent(const FBSCombatEventData& Event)
 {
 	const ABSHeroCharacter* H = Hero.Get();
@@ -319,7 +322,11 @@ void ABSCombatFx::HandleCombatEvent(const FBSCombatEventData& Event)
 		const float Reach = Event.Reach * 100.f;
 		if (Event.bMoulinet)
 		{
-			Sword(Event.Dir, Reach, 180.f, 1.f, 8.f, false, Config.SlashSpin);
+			float Side = 1.f;
+			float Tilt = 8.f;
+			// Avec le pack, l'arc passe à la pointe de la lame et s'éteint avec le tour
+			const bool bPackCut = Body && Body->PackSlash(TEXT("spin"), Side, Tilt);
+			Sword(Event.Dir, bPackCut ? FMath::Min(Reach, PackTipCm) : Reach, 180.f, Side, Tilt, false, Config.SlashSpin, bPackCut ? 0.75f : 1.f);
 		}
 		else if (!Event.bDisc) // le disque collé au corps double le secteur du même coup
 		{
@@ -342,13 +349,15 @@ void ABSCombatFx::HandleCombatEvent(const FBSCombatEventData& Event)
 		float Tilt = -8.f;
 		float CarryCm = 0.f;
 		float CarryS = 0.2f;
+		float ReachCm = 240.f;
 		if (Body && H->Combat && Body->PackSlash(Event.bCharge ? TEXT("charge") : TEXT("dash"), Side, Tilt))
 		{
 			const FBSCombatConfig& C = H->Combat->GetCombat().GetConfig();
+			ReachCm = 200.f;
 			CarryCm = Event.Reach * 100.f; // toute la course de la percée
 			CarryS = Event.Reach / FMath::Max(Event.bCharge ? C.ChargeStrikeSpeed : C.DashAttackStrikeSpeed, 1.f);
 		}
-		Sword(Event.Dir, 240.f, 60.f, Side, Tilt, false, Config.SlashDash, 1.f, CarryCm, CarryS);
+		Sword(Event.Dir, ReachCm, 60.f, Side, Tilt, false, Config.SlashDash, 1.f, CarryCm, CarryS);
 	}
 	else if (Event.Type == EBSCombatEvent::PlungeLand)
 	{

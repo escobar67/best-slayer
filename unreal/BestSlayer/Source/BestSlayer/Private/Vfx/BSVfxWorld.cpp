@@ -932,11 +932,17 @@ void ABSVfxWorld::OnFantassin(const FBSCombatEventData& Event)
 	case EBSCombatEvent::SwingActive:
 		if (Event.IsFirstActive() && Event.bMoulinet)
 		{
-			BSVfxRecipes::FantassinMoulinet(Sim, Config, Feet, Event.Reach * MeterCm);
+			float Side = 1.f;
+			float Tilt = 0.f;
+			const bool bPackCut = Body && Body->PackSlash(TEXT("spin"), Side, Tilt);
+			BSVfxRecipes::FantassinMoulinet(Sim, Config, Feet, Event.Reach * MeterCm, bPackCut);
 		}
 		else if (Event.IsFirstActive() && Event.bFinisher && !Event.bDisc)
 		{
-			BSVfxRecipes::FantassinFinisher(Sim, Config, Feet, Combat->GetCombat().AttackDir(), Event.Reach * MeterCm);
+			float Side = 1.f;
+			float Tilt = 0.f;
+			const bool bSlam = Body && Body->PackSlash(TEXT("combo_3"), Side, Tilt);
+			BSVfxRecipes::FantassinFinisher(Sim, Config, Feet, Combat->GetCombat().AttackDir(), Event.Reach * MeterCm, bSlam);
 		}
 		if (Event.IsFirstActive() && Event.bMoulinet && Combat->GetCombat().IsReturnCutActive())
 		{

@@ -577,11 +577,16 @@ void BSAaaRecipes::SwordArc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVect
 	B.Ramp.Body = Color;
 	B.Ramp.Deep = BSVfxMath::Mix(Color, Black, 0.6f);
 	B.Sweep = 0.38f;
+	float LateS = 0.f;
 	if (CarryCm > 0.f)
 	{
 		// Coup donné en fonçant : l'entaille part avec le héros ; restée sur place, elle barrerait l'image devant la caméra
-		B.TravelCm = CarryCm;
-		B.TravelS = CarryS;
+		// Elle naît quand la lame arrive devant, là où le héros se trouve déjà, à hauteur de lame
+		const float Late = FMath::Min(0.04f, CarryS * 0.5f);
+		LateS = Late;
+		B.Center = Chest + Dir * static_cast<double>(CarryCm * Late / FMath::Max(CarryS, 0.01f)) - FVector(0, 0, 12);
+		B.TravelCm = CarryCm * (1.f - Late / FMath::Max(CarryS, 0.01f));
+		B.TravelS = CarryS - Late;
 		B.NearCm = 280.f;
 	}
 	// Le tranchant d'abord ; puis des filets de plus en plus maigres et tardifs : la queue se déchire au lieu de pâlir d'un bloc
@@ -596,7 +601,7 @@ void BSAaaRecipes::SwordArc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVect
 		B.WidthCm = FMath::Lerp(bFinisher ? 44.f : 30.f, 7.f, FMath::Sqrt(K)) * Weight;
 		B.ThickCm = FMath::Lerp(9.f, 3.f, K);
 		B.Life = ((bFinisher ? 0.34f : 0.25f) + 0.05f * K) * Weight;
-		B.DelayS = 0.016f * static_cast<float>(I);
+		B.DelayS = LateS + 0.016f * static_cast<float>(I);
 		B.Energy = FMath::Lerp(bFinisher ? 3.2f : 2.6f, 0.9f, K);
 		B.HalfDeg = Wide * (bTurn ? (I == 0 ? 1.f : 0.34f - 0.1f * K) : 1.f - 0.18f * K);
 		if (bTurn && I > 0)

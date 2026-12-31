@@ -310,7 +310,7 @@ namespace BSVfxRecipesDetail
 	}
 
 	/** Fantassin, fin de combo : une tôle de lumière large et épaisse, et la ferraille qu'elle arrache dans son sillage. */
-	void FantassinBody(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& F, float ReachCm)
+	void FantassinBody(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& F, float ReachCm, bool bSheet)
 	{
 		const float Power = Cfg.FantassinHeavy.Body;
 		FBSVfxBlade B;
@@ -325,7 +325,7 @@ namespace BSVfxRecipesDetail
 		B.Life = 0.24f;
 		B.Sweep = 0.28f;
 		B.Energy = 0.9f * Power;
-		Sim.Add(B);
+		if (bSheet) { Sim.Add(B); } // balayage de côté : faux quand la lame tombe à la verticale
 		// Rognures de tôle sombre, minces et nombreuses : grosses et claires, elles cachaient les zones de danger
 		for (int32 I = 0; I < 14; ++I)
 		{
@@ -1307,29 +1307,30 @@ namespace BSVfxRecipes
 			// Les deux lames de la charge partent avec la pointe et s'ouvrent en croix, face à la course
 			for (int32 I = Presence < 1.f ? 2 : 0; I < 4; ++I)
 			{
-				const float Far = I < 2 ? 0.3f : 0.85f; // deux croix sur la course, la seconde plus grande
+				const float Far = I < 2 ? 0.3f : (Presence < 1.f ? 1.15f : 0.85f); // deux croix sur la course, la seconde plus grande
 				FBSVfxBlade B = Sabre(R, A + F * (LengthCm * Far), (F + UpZ * 0.25).GetSafeNormal(), PI * (0.25f + 0.5f * static_cast<float>(I % 2)),
-					110.f * (0.4f + 0.6f * Charge) * (0.6f + Far), 28.f, 10.f, 2.4f);
+					110.f * (0.4f + 0.6f * Charge) * (Presence < 1.f ? 0.95f : 0.6f + Far), 28.f, 10.f, 2.4f);
 				B.Energy *= Presence;
 				B.NearCm = NearCm;
-				B.DelayS = 0.09f * Far;
+				B.DelayS = 0.09f * Far + (Presence < 1.f ? 0.04f : 0.f);
 				B.Life = 0.26f;
 				B.Sweep = 0.3f;
 				B.Side = I % 2 == 0 ? 1.f : -1.f;
 				Sim.Add(B);
 			}
 			// Le sol se soulève derrière lui : un coup chargé part d'un appui, pas d'une glissade
-			Flare(Sim, Cfg, A + F * 60.0, R.Core, 1.f + Charge);
+			if (Presence >= 1.f) { Flare(Sim, Cfg, A + F * 60.0, R.Core, 1.f + Charge); } // sinon l'étoile couvrirait son buste
 			Sim.Burst(Cfg.Bursts.Debris, Emit(4.f + 6.f * Charge, 0.8f), Feet + UpZ * 10.0, UpZ - F * 0.8, Cfg.Stone);
 		}
 	}
 
-	void FantassinFinisher(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float ReachCm)
+	void FantassinFinisher(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float ReachCm, bool bSlam)
 	{
 		const FBSVfxSheet& S = Cfg.Fantassin;
 		const FBSVfxRamp& R = Cfg.FantassinRamp;
 		const FVector F = Flat(Dir);
-		const FVector Hit = Feet + F * (ReachCm * 0.75f);
+		// bSlam : la lame s'abat au sol devant lui ; l'éventail naît à sa pointe, bas, et laisse voir sa tête
+		const FVector Hit = Feet + F * (ReachCm * (bSlam ? 0.9f : 0.75f));
 		Sim.FloorZ = static_cast<float>(Feet.Z);
 		Sim.Burst(Cfg.Bursts.Smoke, Emit(S.N(TEXT("finisher.dust")), 1.f, S.N(TEXT("finisher.dust_size")) * 0.8f, 0.9f, 1.f, 70.f), Hit + UpZ * 15.0, UpZ + F * 0.3, S.Color(TEXT("dust.tint")));
 		Sim.Burst(Cfg.Bursts.Debris, Emit(S.N(TEXT("finisher.debris"))), Hit + UpZ * 10.0, UpZ + F * 0.6, Cfg.Stone);
@@ -1342,17 +1343,18 @@ namespace BSVfxRecipes
 		{
 			const float K = static_cast<float>(I) - 2.f;
 			const FVector D = Yaw(F, 38.f * K);
-			Spear(Sim, R, Cut + D * 20.0 + UpZ * 15.0, (D + UpZ * (1.1 - 0.2 * FMath::Abs(K))).GetSafeNormal(), 230.f - 22.f * FMath::Abs(K), 0.17f * Cfg.FantassinHeavy.Girth, 0.32f, 2.2f, 0.25f, 0.012f * FMath::Abs(K));
+			Spear(Sim, R, Cut + D * 20.0 + UpZ * 15.0, (D + UpZ * ((bSlam ? 0.55 : 1.1) - 0.2 * FMath::Abs(K))).GetSafeNormal(), (bSlam ? 170.f : 230.f) - 22.f * FMath::Abs(K), 0.17f * Cfg.FantassinHeavy.Girth, 0.32f, 2.2f, 0.25f, 0.012f * FMath::Abs(K));
 		}
 		Light(Sim, Hit + UpZ * 40.0, R.Body, S.N(TEXT("finisher.light_energy")), 500.f, 0.18f);
-		if (Cfg.FantassinHeavy.Body > 0.f) { FantassinBody(Sim, Cfg, Feet, F, ReachCm); }
+		if (Cfg.FantassinHeavy.Body > 0.f) { FantassinBody(Sim, Cfg, Feet, F, ReachCm, !bSlam); }
 	}
 
-	void FantassinMoulinet(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float RadiusCm)
+	void FantassinMoulinet(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float RadiusCm, bool bOneTurn)
 	{
 		const FBSVfxSheet& S = Cfg.Fantassin;
 		Sim.FloorZ = static_cast<float>(Feet.Z);
 		Sim.Burst(Cfg.Bursts.Smoke, Emit(S.N(TEXT("moulinet.dust")), 1.f, 0.6f, 0.8f, 0.9f, RadiusCm * 0.6f), Feet + UpZ * 15.0, UpZ, S.Color(TEXT("dust.tint")));
+		if (bOneTurn) { return; } // le corps ne fait qu'un tour : une seconde lame tournerait sans lui
 		// Second tour, en retard et en sens inverse, au-dessus du premier (celui d'ABSCombatFx)
 		FBSVfxBlade B = BladeFrom(S, TEXT("slash_aaa.spin"), Cfg.FantassinRamp, Feet + UpZ * (S.N(TEXT("moulinet.second_height")) * CmPerM), FVector(1, 0, 0), RadiusCm * 0.92f / CmPerM, 112.f); // ouvert côté œil : jamais un anneau
 		B.Side = -1.f;
