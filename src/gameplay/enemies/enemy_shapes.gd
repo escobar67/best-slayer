@@ -7,8 +7,7 @@ extends RefCounted
 ##   Tank (tank) : carré, épaulières, casque, bouclier riveté.
 ##   Pétard (kamikaze) : petit, rond, cerclé, pattes courtes.
 ##   Fissureur (zone, feu) : bête de roche à quatre pattes, basse et large, veines de lave (modèle Tripo seulement).
-##   Soigneur (soutien, 2026-12-16) : grand et fin, robe longue et capuche pointue, bâton plus haut que lui surmonté
-##   d'une lanterne nacrée en cage (« Lantern », allumée par soigneur.gd). Procédural seulement (pas de GLB).
+##   Soigneur (soutien) : grand et fin, orgue à vapeur ambulant, crosse et lanterne nacrée (soigneur_shape.gd).
 ##   Volant (piqueur ailé, 2026-12-17) : corps compact couché, bec et cornes en arrière, très grandes ailes de cuir
 ##   sombre tendues sur des baleines de cuivre noirci (« WingL » / « WingR », battues par volant.gd), queue à
 ##   dard, serres pendantes. Procédural seulement (pas de GLB).
@@ -46,6 +45,7 @@ const MODELS := {
 }
 const Motion := preload("res://src/gameplay/enemies/enemy_motion.gd")
 const PartsCorpse := preload("res://src/gameplay/enemies/parts_corpse.gd")
+const SoigneurShape := preload("res://src/gameplay/enemies/soigneur_shape.gd")
 const Animator := preload("res://src/gameplay/enemies/enemy_animator.gd")
 const CrowdVariety := preload("res://src/vfx/crowd_variety.gd")
 const EnemyVariety := preload("res://src/vfx/enemy_variety.gd")
@@ -116,8 +116,11 @@ static func decorate(enemy: Node3D, body_mat: BaseMaterial3D) -> Array:
 		"petard":
 			_petard(body, body_mat, accent)
 		"soigneur":
-			_soigneur(body, body_mat, accent)
+			(body.get_node("Mesh") as Node3D).visible = false
+			var look := look_options(GameData.get_domain("enemies").get("look", {}) as Dictionary, "soigneur")
+			var mats := SoigneurShape.build(body, look, Color(str((enemy.get("data") as Dictionary).get("heal_color", "#E8FFF6"))))
 			_fall_in_parts(enemy)
+			return mats
 		"volant":
 			_volant(body, body_mat, accent)
 			_fall_in_parts(enemy)
@@ -283,38 +286,6 @@ static func _petard(body: Node3D, mat: Material, accent: Material) -> void:
 		_part(body, _box(Vector3(0.12, 0.22, 0.16)), accent, Vector3(0.2 * side, 0.08, 0.0))
 
 
-## Soigneur : la silhouette la plus haute et la plus fine (≈ 2,7 m avec le bâton), lisible de loin par la verticale
-## du bâton et le point lumineux de la lanterne, au-dessus de la mêlée.
-static func _soigneur(body: Node3D, mat: Material, accent: Material) -> void:
-	var head := SphereMesh.new()
-	head.radius = 0.17
-	head.height = 0.34
-	_tag(_part(body, head, mat, Vector3(0, 1.66, 0)), "tete")
-	_tag(_part(body, _cone(0.23, 0.42), accent, Vector3(0, 1.86, 0.03), Vector3(-8, 0, 0)), "tete")   # capuche pointue
-	_part(body, _box(Vector3(0.62, 0.08, 0.26)), accent, Vector3(0, 1.43, 0))           # mantelet
-	for side in [-1.0, 1.0]:
-		_tag(_part(body, _box(Vector3(0.09, 0.62, 0.09)), mat, Vector3(0.27 * side, 1.12, -0.04), Vector3(-10, 0, 6 * side)),
-				"bras_g" if side < 0.0 else "bras_d")
-	var staff := CylinderMesh.new()
-	staff.top_radius = 0.03
-	staff.bottom_radius = 0.04
-	staff.height = 2.4
-	staff.radial_segments = 6
-	_tag(_part(body, staff, accent, Vector3(0.46, 1.2, -0.18)), "baton")
-	_tag(_part(body, _box(Vector3(0.26, 0.05, 0.05)), accent, Vector3(0.46, 2.38, -0.18)), "baton")     # traverse du porte-lanterne
-	var lamp := SphereMesh.new()
-	lamp.radius = 0.13
-	lamp.height = 0.26
-	var lantern := _part(body, lamp, mat, Vector3(0.46, 2.58, -0.18))
-	lantern.name = "Lantern"
-	_tag(lantern, "baton")
-	lantern.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for i in 4:
-		var a := TAU * i / 4.0 + PI / 4.0
-		_tag(_part(body, _box(Vector3(0.025, 0.34, 0.025)), accent, Vector3(0.46 + cos(a) * 0.15, 2.58, -0.18 + sin(a) * 0.15)), "baton")
-	_tag(_part(body, _cone(0.1, 0.12), accent, Vector3(0.46, 2.8, -0.18)), "baton")                   # chapeau de la cage
-
-
 ## Volant : la seule silhouette horizontale et large (≈ 3,3 m d'envergure pour un corps de 0,8 m), lisible de loin par
 ## ses ailes en éventail ; matières sombres (fer, cuir, cuivre noirci), seuls les yeux et les veines des ailes
 ## rougeoient (rouge = corps à corps : il attaque en piqué). Les pièces vivent sous « Frame » (cabrage et piqué).
@@ -394,7 +365,6 @@ static func _volant(body: Node3D, mat: Material, accent: Material) -> void:
 	# Ailes : baleines de cuivre et membrane de cuir en éventail (veines rouges allumées pendant la préparation)
 	var membrane := StandardMaterial3D.new()
 	membrane.vertex_color_use_as_albedo = true
-	membrane.set_meta(PartsCorpse.MEAN, WING_DARK.lerp(WING_EDGE, 0.5))
 	membrane.albedo_color = Color(1, 1, 1)
 	membrane.cull_mode = BaseMaterial3D.CULL_DISABLED
 	membrane.roughness = 0.85

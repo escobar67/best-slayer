@@ -74,7 +74,10 @@ static func make_material(src: BaseMaterial3D, cfg: Dictionary, tint: Color, pat
 	m.shader = SHADER
 	if src != null:
 		m.set_shader_parameter("albedo_tex", src.albedo_texture)
-		m.set_shader_parameter("use_tex", src.albedo_texture != null)
+		# Une texture projetée (triplanaire) n'a pas d'UV à relire ; un corps peint au sommet garde ses couleurs
+		m.set_shader_parameter("use_tex", src.albedo_texture != null and not src.uv1_triplanar)
+		m.set_shader_parameter("use_vertex_color", src.vertex_color_use_as_albedo)
+		m.set_shader_parameter("vertex_color_srgb", src.vertex_color_is_srgb)
 		m.set_shader_parameter("albedo_color", src.albedo_color)
 		m.set_shader_parameter("roughness", src.roughness)
 		m.set_shader_parameter("metallic", src.metallic)

@@ -19,6 +19,13 @@ extends "res://src/gameplay/enemies/enemy_base.gd"
 ## Toutes les valeurs viennent de `enemies.json > types > soigneur`.
 
 const FxBursts := preload("res://src/vfx/aaa/fx_bursts.gd")
+const SoigneurShape := preload("res://src/gameplay/enemies/soigneur_shape.gd")
+## Centre du verre sous l'anneau de la lanterne (m) ; éclat du verre au repos.
+const LAMP_CENTER := Vector3(0.0, -0.17, 0.0)
+## Filaments : flèche au milieu, en part de la longueur, quand ils apparaissent (ils se tendent ensuite).
+const THREAD_SAG := 0.16
+const THREAD_SHADER := preload("res://assets/shaders/fx_heal_thread.gdshader")
+const LANTERN_REST := 1.2
 
 var heal_interval := 4.0
 var windup_base := 0.9
@@ -47,7 +54,13 @@ var _fx_t := 0.0
 var _fade := 0.0
 var _lantern: MeshInstance3D
 var _lantern_mat: StandardMaterial3D
-var _lantern_y0 := 0.0
+## Orgue à vapeur (soigneur_shape.gd) : soufflet qui respire, tuyaux qui crachent la vapeur à l'impulsion.
+var _bellows: Node3D
+var _pipes: Node3D
+## Balancement de la lanterne au bout de sa crosse : angle (rad) et vitesse, entraînés par le déplacement du corps.
+var _swing := Vector2.ZERO
+var _swing_v := Vector2.ZERO
+var _last_v := Vector3.ZERO
 var _light: OmniLight3D
 
 
@@ -78,13 +91,8 @@ func _setup() -> void:
 	heal_color = Color(str(data.get("heal_color", "#E8FFF6")))
 	_lantern = body.find_child("Lantern", true, false) as MeshInstance3D if is_instance_valid(body) else null
 	if _lantern != null:
-		_lantern_y0 = _lantern.position.y
-		_lantern_mat = StandardMaterial3D.new()
-		_lantern_mat.albedo_color = heal_color
-		_lantern_mat.emission_enabled = true
-		_lantern_mat.emission = heal_color
-		_lantern_mat.emission_energy_multiplier = 1.2
-		_lantern_mat.set_meta(&"corpse_light", true)   # s'éteint avec la dépouille (parts_corpse.gd > LIGHT)
+		_lantern_mat = SoigneurShape.glass(heal_color)
+		_lantern_mat.emission_energy_multiplier = LANTERN_REST
 		_lantern.material_override = _lantern_mat
 		# Vraie lumière nacrée (présentation) : le point lumineux qui le signale au-dessus de la mêlée
 		_light = OmniLight3D.new()
@@ -92,7 +100,10 @@ func _setup() -> void:
 		_light.omni_range = 4.0
 		_light.light_energy = 0.5
 		_light.shadow_enabled = false
+		_light.position = LAMP_CENTER
 		_lantern.add_child(_light)
+		_bellows = body.get_node_or_null("Soufflet") as Node3D
+		_pipes = body.get_node_or_null("Tuyaux") as Node3D
 	if not Rng.is_authority():
 		return   # invité réseau : aucune décision, aucun tirage
 	var first: Array = data.get("first_heal_delay", [1.5, 2.5])
@@ -332,17 +343,17 @@ func _on_phase_entered(p: int) -> void:
 
 func _lantern_pos() -> Vector3:
 	if _lantern != null and is_instance_valid(_lantern):
-		return _lantern.global_position
+		return _lantern.to_global(LAMP_CENTER)
 	return global_position + Vector3(0.0, 2.4 * _visual_scale, 0.0)
 
 
-func _beam_mat(alpha: float) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.albedo_color = Color(heal_color.r, heal_color.g, heal_color.b, alpha)
+## Matière des filaments (`column` = 0) ou de la colonne (1) : voir fx_heal_thread.gdshader.
+func _beam_mat(column: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = THREAD_SHADER
+	m.set_shader_parameter("tint", Vector3(heal_color.r, heal_color.g, heal_color.b))
+	m.set_shader_parameter("column", column)
+	m.set_shader_parameter("sag_m", 0.0)
 	return m
 
 
@@ -360,7 +371,7 @@ func _open_fx() -> void:
 	col.cap_bottom = false
 	_column = MeshInstance3D.new()
 	_column.mesh = col
-	_column.material_override = _beam_mat(0.0)
+	_column.material_override = _beam_mat(1.0)
 	_column.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_column.add_to_group(&"fx")
 	get_parent().add_child(_column)
@@ -370,7 +381,8 @@ func _open_fx() -> void:
 		cyl.top_radius = 0.06
 		cyl.bottom_radius = 0.06
 		cyl.height = 1.0
-		cyl.radial_segments = 6
+		cyl.radial_segments = 8
+		cyl.rings = 40
 		cyl.cap_top = false
 		cyl.cap_bottom = false
 		f.mesh = cyl
@@ -395,6 +407,7 @@ func _pulse_fx() -> void:
 			var at := (t as Node3D).global_position + Vector3(0.0, 0.9, 0.0)
 			FxBursts.emit(get_parent(), FxBursts.EMBERS, at, Vector3.UP, heal_color, 16, 1.2, 1.3, 1.2, 30.0)
 			FxBursts.emit(get_parent(), FxBursts.FLARE, at, Vector3.UP, heal_color, 1, 1.0, 1.2, 2.0)
+	_steam()
 	Audio.play("soigneur_soin", global_position)
 
 
@@ -403,7 +416,7 @@ func _update_fx(k: float) -> void:
 	var top := _lantern_pos()
 	if _column != null and is_instance_valid(_column):
 		_column.global_position = top + Vector3(0.0, 1.3 + 0.1, 0.0)
-		(_column.material_override as StandardMaterial3D).albedo_color.a = 0.08 + 0.45 * k
+		(_column.material_override as ShaderMaterial).set_shader_parameter("power", k)
 	for f: Dictionary in _filaments:
 		var m := f["mesh"] as MeshInstance3D
 		if not is_instance_valid(m):
@@ -425,17 +438,19 @@ func _update_fx(k: float) -> void:
 			x = Vector3.RIGHT
 		x = x.normalized()
 		var z := x.cross(y).normalized()
-		var w := 0.6 + 0.6 * k
-		m.global_transform = Transform3D(Basis(x * w, y * length, z * w), top + seg * 0.5)
-		(m.material_override as StandardMaterial3D).albedo_color.a = 0.3 + 0.7 * k
+		m.global_transform = Transform3D(Basis(x, y * length, z), top + seg * 0.5)
+		var mat := m.material_override as ShaderMaterial
+		mat.set_shader_parameter("power", k)
+		mat.set_shader_parameter("span_m", length)
+		mat.set_shader_parameter("sag_m", length * THREAD_SAG * (1.0 - 0.75 * k))
 
 
 func _process(delta: float) -> void:
 	_fx_t += delta
 	# Mort, la lanterne appartient à la dépouille (parts_corpse.gd), qui l'éteint
 	if not is_dead and _lantern != null and is_instance_valid(_lantern):
-		_lantern.position.y = _lantern_y0 + sin(float(Time.get_ticks_msec()) * 0.0025) * 0.04
-	var glow := 1.2
+		_animate_organ(delta)
+	var glow := LANTERN_REST
 	match ai_phase:
 		Phase.WINDUP:
 			var k := clampf(_fx_t / maxf(windup_time, 0.01), 0.0, 1.0)
@@ -454,6 +469,40 @@ func _process(delta: float) -> void:
 		_lantern_mat.emission_energy_multiplier = glow
 	if _light != null:
 		_light.light_energy = 0.25 + 0.4 * (glow - 1.2)
+
+
+## Le soufflet respire au repos, se gonfle pendant la préparation et se vide à l'impulsion ; la lanterne se balance
+## au bout de la crosse, en retard sur le corps ; les tuyaux vibrent quand la pression monte.
+func _animate_organ(delta: float) -> void:
+	var full := 0.0
+	if ai_phase == Phase.WINDUP:
+		full = clampf(_fx_t / maxf(windup_time, 0.01), 0.0, 1.0)
+	elif _fade > 0.0:
+		full = -0.5 * clampf(_fade / (active_time + 0.35), 0.0, 1.0)
+	if _bellows != null and is_instance_valid(_bellows):
+		var puff := 1.0 + 0.045 * sin(_fx_t * 2.4) + 0.3 * full
+		_bellows.scale = _bellows.scale.lerp(Vector3(puff, 1.0, puff), 1.0 - exp(-14.0 * delta))
+	if _pipes != null and is_instance_valid(_pipes):
+		_pipes.position.x = 0.006 * maxf(full, 0.0) * sin(_fx_t * 95.0)
+	var v := velocity
+	var push := (v - _last_v).limit_length(6.0)
+	_last_v = v
+	push = _lantern.get_parent_node_3d().global_basis.orthonormalized().inverse() * push
+	var step := minf(delta, 0.05)
+	_swing_v += Vector2(push.z, -push.x) * 0.55
+	_swing_v += (-_swing * 26.0 - _swing_v * 2.2) * step
+	_swing = (_swing + _swing_v * step).limit_length(0.7)
+	var idle := Vector2(sin(_fx_t * 1.7) * 0.05, sin(_fx_t * 1.1 + 1.0) * 0.035)
+	_lantern.rotation = Vector3(_swing.x + idle.x, 0.0, _swing.y + idle.y)
+
+
+## Vapeur aux bouches des trois plus grands tuyaux.
+func _steam() -> void:
+	if _pipes == null or not is_instance_valid(_pipes):
+		return
+	var tops: PackedVector3Array = _pipes.get_meta(SoigneurShape.TOPS, PackedVector3Array())
+	for i in mini(tops.size(), 3):
+		FxBursts.emit(get_parent(), FxBursts.SMOKE, _pipes.to_global(tops[i]), Vector3.UP, Color(0.75, 0.8, 0.8), 4, 1.3, 0.42, 0.8, 14.0)
 
 
 func _clear_fx() -> void:

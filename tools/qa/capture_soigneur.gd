@@ -4,14 +4,14 @@ extends SceneTree
 ##   2. préparation : lanterne allumée, colonne de lumière, filaments vers les alliés blessés ;
 ##   3. impulsion : filaments au plus fort, lueurs nacrées qui montent sur les corps soignés.
 ## L'IA est figée (les phases sont posées à la main) : rien ne bouge hors de la mise en scène. ~10 min en OpenGL logiciel.
-##   xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-driver opengl3 --resolution 1600x900 \
+##   xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-driver opengl3 --resolution 1600x900 --fixed-fps 60 \
 ##     --audio-driver Dummy -s res://tools/qa/capture_soigneur.gd -- <suffixe>
-## Fichiers : production/qa/evidence/soigneur-2026-12-16/<plan>-<suffixe>.jpg
+## Fichiers : production/qa/evidence/soigneur-2026-12-31/<plan>-<suffixe>.jpg
 
 const MapCatalog := preload("res://src/core/map_catalog.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const P := preload("res://src/gameplay/enemies/enemy_phases.gd").Phase
-const OUT := "res://production/qa/evidence/soigneur-2026-12-16/"
+const OUT := "res://production/qa/evidence/soigneur-2026-12-31/"
 const HEALER := "res://src/gameplay/enemies/soigneur.tscn"
 ## Foule : scène, distance devant le héros (m), décalage latéral (m).
 const CROWD := [
@@ -37,11 +37,13 @@ func _wait(n: int) -> void:
 
 
 func _shot(name: String) -> void:
+	RenderingServer.render_loop_enabled = true   # rendu seulement aux vues : à garder avec --fixed-fps 60
 	await _wait(3)
 	var img := root.get_viewport().get_texture().get_image()
 	img.convert(Image.FORMAT_RGB8)
 	var file := "%s-%s.jpg" % [name, _suffix]
 	print("SHOT ", file, " ", img.save_jpg(ProjectSettings.globalize_path(OUT + file), 0.88))
+	RenderingServer.render_loop_enabled = false
 
 
 func _spawn(arena: Node, path: String, at: Vector3, face_to: Vector3) -> Node3D:
@@ -57,6 +59,7 @@ func _spawn(arena: Node, path: String, at: Vector3, face_to: Vector3) -> Node3D:
 
 
 func _run() -> void:
+	RenderingServer.render_loop_enabled = false
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 	var prefs := root.get_node_or_null("Settings")
 	if prefs != null:

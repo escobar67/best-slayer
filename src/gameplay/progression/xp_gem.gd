@@ -8,6 +8,9 @@ const Rng := preload("res://src/core/rng.gd")
 const GameData := preload("res://src/core/game_data.gd")
 const XpMath := preload("res://src/gameplay/progression/xp_math.gd")
 
+const SHADER := preload("res://assets/shaders/fx_xp_gem.gdshader")
+const RARE_FROM := 5   # valeur à partir de laquelle l'éclat est rose (Élites, gros ennemis)
+
 var value := 1
 var magnetized := false
 
@@ -22,6 +25,12 @@ var _player: Node3D
 var _speed := 0.0
 var _time := 0.0
 var _mesh: MeshInstance3D
+## Aspect (feedback.json > xp_gem) : petit éclat au ras du sol, qui n'apparaît qu'une fois le corps tombé.
+var _look := {}
+var _size := 0.13
+var _age := 0.0
+static var _shard_mesh: ArrayMesh
+static var _materials := {}
 ## Attraction (m/s² et m/s), lues une fois dans progression.json.
 var _magnet_accel := 45.0
 var _magnet_max_speed := 32.0
@@ -34,24 +43,23 @@ func _ready() -> void:
 	_magnet_accel = float(prog.get("gem_magnet_accel", _magnet_accel))
 	_magnet_max_speed = float(prog.get("gem_magnet_max_speed", _magnet_max_speed))
 	_time = Rng.cosmetic().randf() * TAU
+	_look = GameData.get_domain("feedback").get("xp_gem", {})
 	_mesh = MeshInstance3D.new()
-	var gem := SphereMesh.new()
-	gem.radial_segments = 4
-	gem.rings = 2
-	gem.radius = 0.16 + 0.03 * mini(value, 8)
-	gem.height = gem.radius * 2.6
-	_mesh.mesh = gem
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(1.0, 0.45, 0.9) if value >= 5 else Color(0.3, 0.9, 1.0)
-	_mesh.material_override = mat
+	_mesh.mesh = _shard()
+	_mesh.material_override = _material(value >= RARE_FROM, false)
+	_size = minf(float(_look.get("size_m", 0.13)) + float(_look.get("size_per_value_m", 0.012)) * value, float(_look.get("size_max_m", 0.24)))
+	_mesh.scale = Vector3.ONE * 0.001
+	_mesh.position.y = float(_look.get("rest_y_m", -0.3))
+	_mesh.rotation.z = 0.3
 	_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_mesh)
 
 
 func _physics_process(delta: float) -> void:
 	_time += delta
-	_mesh.rotation.y += 3.0 * delta
+	_age += delta
+	_mesh.rotation.y += (9.0 if magnetized else 1.6) * delta
+	_show_shard()
 	if not magnetized or not is_instance_valid(_player) or (_is_dead(_player) and _any_alive()):
 		_player = _nearest_hero()   # cible recalculée tant que la gemme n'est pas attirée (ou si son héros est tombé)
 	if not is_instance_valid(_player):
@@ -59,6 +67,7 @@ func _physics_process(delta: float) -> void:
 	var target := _player.global_position + Vector3(0.0, 0.9, 0.0)
 	if not magnetized and global_position.distance_to(target) < float(_player.call("get_pickup_radius")):
 		magnetized = true
+		_mesh.material_override = _material(value >= RARE_FROM, true)
 	if magnetized:
 		_speed = minf(_speed + _magnet_accel * delta, _magnet_max_speed)
 		global_position = global_position.move_toward(target, _speed * delta)
@@ -68,7 +77,56 @@ func _physics_process(delta: float) -> void:
 			_distribute(_player)
 			queue_free()
 	else:
-		_mesh.position.y = sin(_time * 3.0) * 0.15
+		_mesh.position.y = float(_look.get("rest_y_m", -0.3)) + sin(_time * 2.2) * float(_look.get("bob_m", 0.05))
+
+
+## Taille affichée : l'éclat pousse après `reveal_delay_s` (le corps vient de tomber là), ou aussitôt s'il est attiré.
+## Présentation seule : le ramassage ne dépend pas de l'âge.
+func _show_shard() -> void:
+	var grow := 1.0 if magnetized else reveal(_age, float(_look.get("reveal_delay_s", 0.9)), float(_look.get("reveal_s", 0.35)))
+	_mesh.scale = Vector3.ONE * maxf(_size * grow, 0.001)
+
+
+## Part de sa taille à l'âge `age` : 0 jusqu'à `delay`, léger dépassement puis 1 après `time` s de plus. Pure.
+##   reveal(0.5, 0.9, 0.35) == 0.0 ; reveal(2.0, 0.9, 0.35) == 1.0
+static func reveal(age: float, delay: float, time: float) -> float:
+	var k := clampf((age - delay) / maxf(time, 0.001), 0.0, 1.0)
+	return k * k * (3.0 - 2.0 * k) + sin(k * PI) * 0.18 * k
+
+
+## Éclat taillé, partagé par toutes les gemmes : bipyramide à six pans, ceinture haute, longue de 2,6 pour un rayon de 1.
+static func _shard() -> ArrayMesh:
+	if _shard_mesh != null:
+		return _shard_mesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	var ring := func(j: int, y: float) -> Vector3:
+		var a := TAU * j / 6.0
+		var r := 0.62 if j % 2 == 0 else 0.5
+		return Vector3(cos(a) * r, y, sin(a) * r)
+	for j in 6:
+		var lo: Vector3 = ring.call(j, -0.1)
+		var lo2: Vector3 = ring.call(j + 1, -0.1)
+		var hi: Vector3 = ring.call(j, 0.45)
+		var hi2: Vector3 = ring.call(j + 1, 0.45)
+		for v: Vector3 in [Vector3(0, -1.5, 0), lo2, lo, lo, lo2, hi2, lo, hi2, hi, hi, hi2, Vector3(0, 1.1, 0)]:
+			st.add_vertex(v)
+	st.generate_normals()
+	_shard_mesh = st.commit()
+	return _shard_mesh
+
+
+## Matière partagée : ordinaire ou rare, au repos ou attirée (quatre au plus pour toutes les gemmes).
+static func _material(rare: bool, lit: bool) -> ShaderMaterial:
+	var key := int(rare) * 2 + int(lit)
+	if not _materials.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = SHADER
+		m.set_shader_parameter("tint", Color(1.0, 0.45, 0.9) if rare else Color(0.3, 0.9, 1.0))
+		m.set_shader_parameter("lit", 1.0 if lit else 0.0)
+		_materials[key] = m
+	return _materials[key]
 
 
 ## Héros vivant le plus proche de la gemme (distance au sol) ; sans héros vivant, le plus proche tout court (le solo

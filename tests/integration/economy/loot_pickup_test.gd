@@ -139,3 +139,16 @@ func test_boss_reward_is_dropped_already_attracted() -> void:
 	for p: Node in _pickups():
 		assert_bool(p.get("magnetized")).is_true()
 	assert_int(server.wallet(1).amount("rift_dust")).is_equal(0)
+
+
+## Chaque ressource a sa forme : on la reconnaît au sol sans lire sa couleur (daltonisme).
+func test_each_resource_has_its_own_shape_on_the_ground() -> void:
+	var shapes := {}
+	for id: String in ["gold", "ferrite", "ash", "sap", "bones", "rift_dust"]:
+		var pickup := auto_free(LootPickup.new()) as Node3D
+		pickup.set("resource", id)
+		add_child(pickup)
+		var mesh := (pickup.get("_mesh") as MeshInstance3D).mesh
+		assert_int(mesh.get_faces().size() / 3).override_failure_message(id).is_between(8, 400)
+		shapes[mesh] = id
+	assert_int(shapes.size()).is_equal(6)
