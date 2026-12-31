@@ -24,6 +24,12 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GLB = os.path.join(HERE, "..", "props", "chr_fantassin_tripo_jeu.glb")
+# Réglages par héros. Le dossier de travail dit lequel : Saved/reciblage (Fantassin) ou Saved/reciblage/<héros>.
+# arme : lit garde et pointe dans presentation.json ; sinon la « lame » des mesures va du poignet `main` au bout de ses doigts.
+# vole : jamais de pied posé (le jeu ajoute la hauteur de vol, cm). GLB : BS_HEROS_GLB pour les héros dont le modèle reste sur le PC.
+HEROES = {"fantassin": {"glb": GLB, "corps": "Fantassin", "arme": True, "vole": 0.0, "taille": 1.088},
+          "severe": {"glb": os.environ.get("BS_HEROS_GLB", ""), "corps": None, "arme": False, "main": "Right", "vole": 22.0, "taille": 1.0}}
+CLOTH = ("robe_", "traine_")        # os de tissu, laissés au jeu (Data/etoffes.json)
 PRESENTATION = os.path.join(HERE, "..", "..", "BestSlayer", "Data", "presentation.json")
 M = "mixamorig_"
 HAND, FOREARM = M + "RightHand", M + "RightForeArm"
@@ -131,13 +137,21 @@ class Pack:
     def __init__(self, folder):
         self.folder = folder
         self.survey = load(os.path.join(folder, "releve.json"))
-        weapon = load(PRESENTATION)["models"]["fantassin"]["weapon"]
-        self.guard, self.tip = np.array(weapon["guard_m"]) * 100, np.array(weapon["tip_m"]) * 100
-        ref = self.survey["fantassin"]["os"]
-        self.ref = {k: np.array(v) for k, v in ref.items()}
+        who = os.path.basename(os.path.normpath(folder))
+        self.who = who if who in HEROES else "fantassin"
+        self.setup = HEROES[self.who]
+        self.armed = self.setup["arme"]
+        self.ref = {k: np.array(v) for k, v in self.survey[self.who]["os"].items()}
+        self.striker = HAND if self.armed else M + self.setup["main"] + "Hand"
+        if self.armed:
+            weapon = load(PRESENTATION)["models"][self.who]["weapon"]
+            self.guard, self.tip = np.array(weapon["guard_m"]) * 100, np.array(weapon["tip_m"]) * 100
+        else:                                  # du poignet au bout du majeur
+            self.guard = np.zeros(3)
+            self.tip = turn(inv(self.ref[self.striker][3:]), self.ref[self.striker + "Middle3"][:3] - self.ref[self.striker][:3]) * 1.15
         self.pivot = self.guard - unit(self.tip - self.guard) * HANDLE_BACK
         self.finger = turn(inv(self.ref[HAND][3:]), self.ref[HAND + "Middle1"][:3] - self.ref[HAND][:3])
-        with open(GLB, "rb") as handle:
+        with open(self.setup["glb"], "rb") as handle:
             data = handle.read()
         size = struct.unpack("<I", data[12:16])[0]
         self.gltf, self.bin = json.loads(data[20:20 + size]), data[28 + size:]
@@ -186,7 +200,7 @@ class Pack:
 
     def blade(self, dst, sword=None):
         """Garde et pointe ; sword : rotation de l'épée dans le poing (prises c et d), autour du milieu de la fusée."""
-        h = dst[HAND]
+        h = dst[self.striker]
         points = np.stack([self.guard, self.tip])
         if sword is not None:
             points = turn(np.repeat(np.array(sword)[None], 2, 0), points - self.pivot) + self.pivot
@@ -201,6 +215,9 @@ class Pack:
         entre les deux lames est pris par le poignet (a), laissé (b), pris par l'épée dans le poing (c) ou partagé (d).
         La moitié de la torsion du poignet passe dans l'avant-bras ; poing fermé sur la fusée (fist)."""
         data, src, dst = self.clip(name, corrected=False)
+        if not self.armed:                     # mains nues : on garde les bras et les doigts du pack
+            local = {} if self.setup["vole"] else self.feet(data, src, dst)
+            return {"pack": data["pack"], "geste": data["geste"], "prise": "", "epee": None, "os_locaux": {k: np.round(v, 6).tolist() for k, v in local.items()}}
         base, top = self.source_blade(data["pack"], src)
         point = lambda b: src[b][:, :3]
         across = turn(inv(self.ref[HAND][3:]), self.ref[HAND + "Pinky1"][:3] - self.ref[HAND + "Index1"][:3])
@@ -325,7 +342,7 @@ class Pack:
             skin = self.gltf["skins"][0]
             names = [self.gltf["nodes"][q]["name"] for q in skin["joints"]]
             ibm = self.accessor(skin["inverseBindMatrices"]).reshape(-1, 4, 4).transpose(0, 2, 1).astype(float)
-            at = next(m for m in self.gltf["meshes"] if m["name"] == "Fantassin")["primitives"][0]["attributes"]
+            at = next(m for m in self.gltf["meshes"] if self.setup["corps"] in (None, m["name"]))["primitives"][0]["attributes"]
             p = self.accessor(at["POSITION"]).astype(float)
             p = np.c_[p, np.ones(len(p))]
             main = self.accessor(at["JOINTS_0"]).astype(int)[np.arange(len(p)), self.accessor(at["WEIGHTS_0"]).argmax(1)]
@@ -573,6 +590,11 @@ class Pack:
     def baked(self, name):
         data = load(os.path.join(self.folder, "film" if name.startswith("suite") else "cuit", name + ".json"))
         local = {b: np.array(k) for b, k in data["os_locaux"].items()}
+        for bone, pose in self.ref.items():    # os de tissu, laissés au jeu : pose de repos, pour l'aperçu
+            up = self.parent.get(bone)
+            if bone.startswith(CLOTH) and bone not in local and up in self.ref:
+                rel = np.concatenate([turn(inv(self.ref[up][3:]), pose[:3] - self.ref[up][:3]), mul(inv(self.ref[up][3:]), pose[3:])])
+                local[bone] = np.repeat(rel[None], len(local[M + "Hips"]), 0)
         return data["info"], self.world(local, local)
 
     def accessor(self, i):
@@ -942,46 +964,46 @@ def ramp(n, *stops):
     return out
 
 
-def bake(folder, out_json, notes):
-    """Gestes du jeu : extraits, boucles, élans retendus, enchaînements. Écrit Saved/reciblage/cuit/*.json, les chiffres du jeu et la note."""
-    pack = Pack(folder)
-    for name in ("cuit", "film"):
-        os.makedirs(os.path.join(folder, name), exist_ok=True)
-    cache = {}
+class Kitchen:
+    """Outils de cuisson communs aux héros : gestes du pack en cache, contrôles, écriture de Saved/reciblage/.../cuit/*.json."""
+    def __init__(self, folder, hero="greystone"):
+        self.pack, self.folder, self.hero = Pack(folder), folder, hero
+        for name in ("cuit", "film"):
+            os.makedirs(os.path.join(folder, name), exist_ok=True)
+        self.cache, self.ready, self.poses, self.report, self.table = {}, {}, {}, {}, {}
 
-    def take(name, hero="greystone"):
-        if (hero, name) not in cache:
-            cache[hero, name] = pack.locals(hero + "__" + name)
-        return cache[hero, name]
+    def take(self, name, hero=None):
+        hero = hero or self.hero
+        if (hero, name) not in self.cache:
+            self.cache[hero, name] = self.pack.locals(hero + "__" + name)
+        return self.cache[hero, name]
 
-    ready, poses, report, table = {}, {}, {}, {}
+    def save(self, where, name, info, tracks):
+        with open(os.path.join(self.folder, where, name + ".json"), "w", encoding="utf-8") as handle:
+            json.dump({"info": info, "os_locaux": {b: np.round(k, 5).tolist() for b, k in tracks.items() if not b.startswith(CLOTH)}}, handle)
 
-    def save(where, name, info, tracks):
-        with open(os.path.join(folder, where, name + ".json"), "w", encoding="utf-8") as handle:
-            json.dump({"info": info, "os_locaux": {b: np.round(k, 5).tolist() for b, k in tracks.items()}}, handle)
+    def soles(self, dst):
+        return {side: self.pack.sole_height(dst, side) for side in ("Left", "Right")}
 
-    def soles(dst):
-        return {side: pack.sole_height(dst, side) for side in ("Left", "Right")}
-
-    def keep(name, source, tracks, fps=FPS, loop=False, impact=None, how="", feet=True, **more):
+    def keep(self, name, source, tracks, fps=FPS, loop=False, impact=None, how="", feet=True, **more):
         n = len(tracks[HAND])
         if fps == FPS and n % 2 == 0:          # nombre pair d'intervalles : exigé par la compression d'Unreal
             tracks = {b: np.concatenate([k, k[-1:]]) for b, k in tracks.items()}
             n += 1
-        dst, low = pack.world(tracks, tracks), None
+        dst, low = self.pack.world(tracks, tracks), None
         if feet:                               # aucun pied sous le sol : la jambe se plie de ce qu'il faut
-            low = soles(dst)
+            low = self.soles(dst)
             goals = {}
             for side, z in low.items():
                 need = soften(np.maximum(-z, 0), loop, np.max, 3)
                 goals[side] = dst[M + side + "Foot"][:, :3] + np.stack([0 * need, 0 * need, np.maximum(need, -z)], 1)
             if min(z.min() for z in low.values()) < -0.3:
-                tracks = pack.reach(tracks, goals)
-                dst = pack.world(tracks, tracks)
-        poses[name] = dst
-        guard, tip = pack.blade(dst)
+                tracks = self.pack.reach(tracks, goals)
+                dst = self.pack.world(tracks, tracks)
+        self.poses[name] = dst
+        guard, tip = self.pack.blade(dst)
         info = dict(source=source, images_par_s=fps, duree_s=round((n - 1) / fps, 4), boucle=loop,
-                    pied_le_plus_bas_cm=round(float(min(z.min() for z in soles(dst).values())), 2),
+                    pied_le_plus_bas_cm=round(float(min(z.min() for z in self.soles(dst).values())), 2),
                     lame_sous_le_sol_cm=round(float(max(-min(tip[:, 2].min(), guard[:, 2].min()), 0)), 1), **more)
         jumps = np.linalg.norm(np.diff(dst[HAND][:, :3], 2, axis=0), axis=1) if n > 3 else np.zeros(1)
         info["secousse_main_cm"] = round(float(jumps.max()), 1)
@@ -991,15 +1013,22 @@ def bake(folder, out_json, notes):
             speed = np.linalg.norm(np.gradient(tip, 1 / fps, axis=0), axis=1) / 100
             a, b = max(int((impact - 0.08) * fps), 0), int((impact + 0.08) * fps) + 1
             fast = (a + int(np.argmax(speed[a:b]))) / fps
-            cross, kind = (impact, "donné") if how == "fixe" else front(pack, dst, fps, fast, how == "sol")
+            cross, kind = (impact, "donné") if how == "fixe" else front(self.pack, dst, fps, fast, how == "sol")
             info.update(impact_s=round(float(cross if cross is not None else fast), 3), impact_vitesse_max_s=round(fast, 3), coup=kind, pointe_max_m_s=round(float(speed.max()), 1))
-        report[name], ready[name] = info, tracks
-        table[name] = {"meta": {"impact": info["impact_s"]} if impact is not None else {}, "loop": loop}
-        save("cuit", name, info, tracks)
+        self.report[name], self.ready[name] = info, tracks
+        self.table[name] = {"meta": {"impact": info["impact_s"]} if impact is not None else {}, "loop": loop}
+        self.save("cuit", name, info, tracks)
 
-    def at(name, second):
-        got = sample((report[name]["duree_s"], ready[name]), [second])
-        return got, pack.world(got, got)
+    def at(self, name, second):
+        got = sample((self.report[name]["duree_s"], self.ready[name]), [second])
+        return got, self.pack.world(got, got)
+
+
+def bake(folder, out_json, notes):
+    """Gestes du jeu : extraits, boucles, élans retendus, enchaînements. Écrit Saved/reciblage/cuit/*.json, les chiffres du jeu et la note."""
+    kitchen = Kitchen(folder)
+    pack, ready, poses, report, table = kitchen.pack, kitchen.ready, kitchen.poses, kitchen.report, kitchen.table
+    take, save, soles, keep, at = kitchen.take, kitchen.save, kitchen.soles, kitchen.keep, kitchen.at
 
     hit = lambda n: report[n]["impact_s"]
     trio = [HAND, M + "Hips", M + "LeftFoot", M + "RightFoot"]
@@ -1329,7 +1358,6 @@ def bake(folder, out_json, notes):
 
 
 CAMERA = os.path.join(HERE, "..", "..", "..", "assets", "data", "hero_controller.json")
-SCALE = 1.088                          # taille du Fantassin en jeu
 
 
 def film_tile(job):
@@ -1341,8 +1369,10 @@ def film_tile(job):
         _PACK.parts = list(_PACK.meshes())
     dst = _PACK.baked(name)[1] if baked else _PACK.clip(name)[2]
     cam = load(CAMERA)["camera"]
-    pitch, far = np.radians(-float(cam["pitch_deg"])), float(cam["distance"]) * 100 / SCALE
-    pivot = np.array([-float(cam["shoulder_offset"]) * 100, 0, float(cam["pivot_height"]) * 100]) / SCALE
+    scale, fly = _PACK.setup["taille"], np.array([0, 0, _PACK.setup["vole"]])
+    dst = {b: k + np.r_[fly, 0, 0, 0, 0] for b, k in dst.items()} if fly.any() else dst
+    pitch, far = np.radians(-float(cam["pitch_deg"])), float(cam["distance"]) * 100 / scale
+    pivot = np.array([-float(cam["shoulder_offset"]) * 100, 0, float(cam["pivot_height"]) * 100]) / scale
     eye = pivot + np.array([0, -np.cos(pitch) * far, np.sin(pitch) * far])
     look = np.array([dst[M + "Hips"][f, 0], dst[M + "Hips"][f, 1], 112.0])        # même place que la caméra du jeu, cadrée sur le héros
     return draw(_PACK.parts, dst, f, eye, look, 46, (2 * size[0], 2 * size[1]))

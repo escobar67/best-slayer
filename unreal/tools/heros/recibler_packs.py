@@ -25,10 +25,12 @@ OTHER = WHO != "fantassin"
 GLB = os.environ["BS_HEROS_GLB"] if OTHER else os.path.join(TOOLS, "props", "chr_fantassin_tripo_jeu.glb")
 HERO = "/Game/BestSlayer/Models/characters/chr_{}_tripo_jeu".format(WHO)
 OUT = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()), "reciblage", *([WHO] if OTHER else []))
-PACKS = {
+ALL_PACKS = {
     "greystone": {"root": "/Game/ParagonGreystone/Characters/Heroes/Greystone", "mesh": "Meshes/Greystone"},
     "kwang": {"root": "/Game/ParagonKwang/Characters/Heroes/Kwang", "mesh": "Meshes/Kwang_GDC"},
+    "gideon": {"root": "/Game/ParagonGideon/Characters/Heroes/Gideon", "mesh": "Meshes/Gideon"},
 }
+PACKS = {k: ALL_PACKS[k] for k in {"severe": ("gideon",)}.get(WHO, ("greystone", "kwang"))}      # packs dont le héros prend ses gestes
 LIB = unreal.EditorAssetLibrary
 
 
@@ -86,7 +88,7 @@ SOURCE, TARGET = unreal.RetargetSourceOrTarget.SOURCE, unreal.RetargetSourceOrTa
 
 
 SUFFIX = "_" + WHO if OTHER else ""
-OURS = ("IK_" + WHO, "RTG_greystone" + SUFFIX, "RTG_kwang" + SUFFIX) + (() if OTHER else ("IK_greystone", "IK_kwang"))
+OURS = ("IK_" + WHO,) + tuple("RTG_" + k + SUFFIX for k in PACKS) + (() if OTHER else ("IK_greystone", "IK_kwang"))
 
 
 def fresh(name, factory, kind):
@@ -163,8 +165,9 @@ def rigs():
     hero_rig, report[WHO] = make_rig(WHO, hero)
     for name, pack in PACKS.items():
         mesh = unreal.load_asset("{}/{}".format(pack["root"], pack["mesh"]))
-        # Réglage du pack : celui du Fantassin, tel quel, pour les autres héros
-        rig, report[name] = (unreal.load_asset("{}/IK_{}".format(RIGS, name)), {}) if OTHER else make_rig(name, mesh)
+        # Réglage du pack : fait une fois, puis repris tel quel par les autres héros
+        ready = OTHER and LIB.does_asset_exist("{}/IK_{}".format(RIGS, name))
+        rig, report[name] = (unreal.load_asset("{}/IK_{}".format(RIGS, name)), {}) if ready else make_rig(name, mesh)
         asset = fresh("RTG_" + name + SUFFIX, unreal.IKRetargetFactory, unreal.IKRetargeter)
         control = unreal.IKRetargeterController.get_controller(asset)
         control.set_ik_rig(SOURCE, rig)
@@ -259,7 +262,7 @@ def recibler():
             if result.get_editor_property("reason"):
                 unreal.log_warning("BS {} : {}".format(result.get_editor_property("source_asset").asset_name, result.get_editor_property("reason")))
         LIB.save_directory("{}/{}".format(ESSAIS, pack), only_if_is_dirty=False, recursive=True)
-        weapon = ["sword_bottom", "sword_top"] if pack == "greystone" else ["weapon_r"]
+        weapon = {"greystone": ["sword_bottom", "sword_top"], "kwang": ["weapon_r"]}.get(pack, [])
         for n in names:
             source, target = unreal.load_asset("{}/Animations/{}".format(info["root"], n)), unreal.load_asset("{}/{}/{}".format(ESSAIS, pack, n))
             if not target:
