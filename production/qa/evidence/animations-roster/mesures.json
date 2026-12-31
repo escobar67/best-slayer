@@ -1,0 +1,2745 @@
+{
+ "severe": {
+  "os_total": 130,
+  "os_mixamorig": 65,
+  "os_de_tissu": [
+   "robe_d_a",
+   "robe_d_b",
+   "robe_d_c",
+   "robe_d_d",
+   "robe_g_a",
+   "robe_g_b",
+   "robe_g_c",
+   "robe_g_d",
+   "traine_a",
+   "traine_b",
+   "traine_c",
+   "traine_d",
+   "traine_e"
+  ],
+  "stature_cm": 183.8,
+  "gestes": [
+   {
+    "moment": "idle",
+    "geste": "banque__Spell_Simple_Idle_Loop",
+    "duree_s": 2.083,
+    "tenu_s": null,
+    "boucle": true,
+    "impact_s": null,
+    "fige_max_s": 2.08,
+    "vitesse_main_max_ms": 0.1,
+    "secousse_max_cm": 0.0,
+    "secousse_os": "LeftForeArm",
+    "poignet_max_deg": {
+     "Left": 27,
+     "Right": 25
+    },
+    "coude_max_deg": {
+     "Left": 35,
+     "Right": 38
+    },
+    "genou_max_deg": {
+     "Left": 22,
+     "Right": 30
+    },
+    "orteil_bas_cm": 3.0,
+    "orteil_haut_min_cm": 3.2,
+    "glisse_pieds_cm": [
+     0,
+     0
+    ],
+    "bassin_course_cm": [
+     0,
+     0,
+     0
+    ],
+    "boucle_ecart_cm": 0.0,
+    "fin_vers_attente_cm": 0.0
+   },
+   {
+    "moment": "run",
+    "geste": "Float",
+    "duree_s": 1.458,
+    "tenu_s": null,
+    "boucle": true,
+    "impact_s": null,
+    "fige_max_s": 1.47,
+    "vitesse_main_max_ms": 0.1,
+    "secousse_max_cm": 0.0,
+    "secousse_os": "RightHand",
+    "poignet_max_deg": {
+     "Left": 6,
+     "Right": 6
+    },
+    "coude_max_deg": {
+     "Left": 13,
+     "Right": 85
+    },
+    "genou_max_deg": {
+     "Left": 22,
+     "Right": 30
+    },
+    "orteil_bas_cm": 1.5,
+    "orteil_haut_min_cm": 1.5,
+    "glisse_pieds_cm": [
+     0,
+     0
+    ],
+    "bassin_course_cm": [
+     0,
+     0,
+     0
+    ],
+    "boucle_ecart_cm": 0.0,
+    "fin_vers_attente_cm": 92.0
+   },
+   {
+    "moment": "air",
+    "geste": "Hover",
+    "duree_s": 1.875,
+    "tenu_s": null,
+    "boucle": true,
+    "impact_s": null,
+    "fige_max_s": 1.87,
+    "vitesse_main_max_ms": 0.1,
+    "secousse_max_cm": 0.0,
+    "secousse_os": "LeftHand",
+    "poignet_max_deg": {
+     "Left": 6,
+     "Right": 6
+    },
+    "coude_max_deg": {
+     "Left": 21,
+     "Right": 83
+    },
+    "genou_max_deg": {
+     "Left": 22,
+     "Right": 30
+    },
+    "orteil_bas_cm": 1.5,
+    "orteil_haut_min_cm": 1.5,
+    "glisse_pieds_cm": [
+     0,
+     0
+    ],
+    "bassin_course_cm": [
+     0,
+     0,
+     0
+    ],
+    "boucle_ecart_cm": 0.0,
+    "fin_vers_attente_cm": 83.0
+   },
+   {
+    "moment": "jump",
+    "geste": "kit__jump_start",
+    "duree_s": 0.54,
+    "tenu_s": 0.45,
+    "boucle": false,
+    "impact_s": null,
+    "fige_max_s": 0.03,
+    "vitesse_main_max_ms": 3.4,
+    "secousse_max_cm": 1.6,
+    "secousse_os": "RightHand",
+    "poignet_max_deg": {
+     "Left": 6,
+     "Right": 6
+    },
+    "coude_max_deg": {
+     "Left": 28,
+     "Right": 79
+    },
+    "genou_max_deg": {
+     "Left": 22,
+     "Right": 30
+    },
+    "orteil_bas_cm": 1.5,
+    "orteil_haut_min_cm": 1.5,
+    "glisse_pieds_cm": [
+     0,
+     0
+    ],
+    "bassin_course_cm": [
+     0,
+     0,
+     0
+    ],
+    "boucle_ecart_cm": 34.3,
+    "fin_vers_attente_cm": 83.0
+   },
+   {
+    "moment": "land",
+    "geste": "kit__land",
+    "duree_s": 0.54,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": null,
+    "fige_max_s": 0.03,
+    "vitesse_main_max_ms": 1.7,
+    "secousse_max_cm": 0.5,
+    "secousse_os": "LeftHand",
+    "poignet_max_deg": {
+     "Left": 6,
+     "Right": 6
+    },
+    "coude_max_deg": {
+     "Left": 27,
+     "Right": 83
+    },
+    "genou_max_deg": {
+     "Left": 22,
+     "Right": 30
+    },
+    "orteil_bas_cm": 1.5,
+    "orteil_haut_min_cm": 1.5,
+    "glisse_pieds_cm": [
+     0,
+     0
+    ],
+    "bassin_course_cm": [
+     0,
+     0,
+     0
+    ],
+    "boucle_ecart_cm": 44.2,
+    "fin_vers_attente_cm": 86.0
+   },
+   {
+    "moment": "combo 1",
+    "geste": "kit__combo_1",
+    "duree_s": 0.68,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": 0.102,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 6.8,
+    "secousse_max_cm": 9.0,
+    "secousse_os": "LeftHand",
+    "poignet_max_deg": {
+     "Left": 21,
+     "Right": 20
+    },
+    "coude_max_deg": {
+     "Left": 128,
+     "Right": 117
+    },
+    "genou_max_deg": {
+     "Left": 22,
+     "Right": 30
+    },
+    "orteil_bas_cm": 4.8,
+    "orteil_haut_min_cm": 6.4,
+    "glisse_pieds_cm": [
+     0,
+     0
+    ],
+    "bassin_course_cm": [
+     0,
+     1,
+     0
+    ],
+    "boucle_ecart_cm": 21.1,
+    "fin_vers_attente_cm": 72.0
+   },
+   {
+    "moment": "combo 2",
+    "geste": "kit__combo_2",
+    "duree_s": 0.68,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": 0.102,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 6.9,
+    "secousse_max_cm": 9.1,
+    "secousse_os": "RightHand",
+    "poignet_max_deg": {
+     "Left": 20,
+     "Right": 21
+    },
+    "coude_max_deg": {
+     "Left": 117,
+     "Right": 128
+    },
+    "genou_max_deg": {
+     "Left": 22,
+     "Right": 30
+    },
+    "orteil_bas_cm": 4.1,
+    "orteil_haut_min_cm": 5.5,
+    "glisse_pieds_cm": [
+     0,
+     0
+    ],
+    "bassin_course_cm": [
+     0,
+     1,
+     0
+    ],
+    "boucle_ecart_cm": 21.6,
+    "fin_vers_attente_cm": 65.0
+   },
+   {
+    "moment": "combo 3",
+    "geste": "kit__combo_3",
+    "duree_s": 0.8,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": 0.333,
+    "fige_max_s": 0.23,
+    "vitesse_main_max_ms": 7.6,
+    "secousse_max_cm": 11.5,
+    "secousse_os": "LeftHand",
+    "poignet_max_deg": {
+     "Left": 28,
+     "Right": 28
+    },
+    "coude_max_deg": {
+     "Left": 104,
+     "Right": 104
+    },
+    "genou_max_deg": {
+     "Left": 22,
+     "Right": 30
+    },
+    "orteil_bas_cm": 3.1,
+    "orteil_haut_min_cm": 4.5,
+    "glisse_pieds_cm": [
+     0,
+     0
+    ],
+    "bassin_course_cm": [
+     0,
+     2,
+     0
+    ],
+    "boucle_ecart_cm": 63.2,
+    "fin_vers_attente_cm": 59.0
+   },
+   {
+    "moment": "dash",
+    "geste": "kit__dash",
+    "duree_s": 0.38,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": null,
+    "fige_max_s": 0.03,
+    "vitesse_main_max_ms": 7.8,
+    "secousse_max_cm": 6.1,
+    "secousse_os": "RightHand",
+    "poignet_max_deg": {
+     "Left": 6,
+     "Right": 6
+    },
+    "coude_max_deg": {
+     "Left": 14,
+     "Right": 84
+    },
+    "genou_max_deg": {
+     "Left": 22,
+     "Right": 30
+    },
+    "orteil_bas_cm": 1.1,
+    "orteil_haut_min_cm": 1.5,
+    "glisse_pieds_cm": [
+     36,
+     0
+    ],
+    "bassin_course_cm": [
+     0,
+     0,
+     0
+    ],
+    "boucle_ecart_cm": 51.5,
+    "fin_vers_attente_cm": 87.0
+   },
+   {
+    "moment": "dash_attack",
+    "geste": "kit__dash_attack",
+    "duree_s": 0.46,
+    "tenu_s": 0.42,
+    "boucle": false,
+    "impact_s": 0.164,
+    "fige_max_s": 0.03,
+    "vitesse_main_max_ms": 9.1,
+    "secousse_max_cm": 7.0,
+    "secousse_os": "RightHand",
+    "poignet_max_deg": {
+     "Left": 6,
+     "Right": 6
+    },
+    "coude_max_deg": {
+     "Left": 25,
+     "Right": 84
+    },
+    "genou_max_deg": {
+     "Left": 22,
+     "Right": 30
+    },
+    "orteil_bas_cm": 1.5,
+    "orteil_haut_min_cm": 1.5,
+    "glisse_pieds_cm": [
+     12,
+     0
+    ],
+    "bassin_course_cm": [
+     0,
+     0,
+     0
+    ],
+    "boucle_ecart_cm": 67.4,
+    "fin_vers_attente_cm": 86.0
+   },
+   {
+    "moment": "plunge",
+    "geste": "kit__plunge",
+    "duree_s": 0.67,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": 0.301,
+    "fige_max_s": 0.03,
+    "vitesse_main_max_ms": 12.6,
+    "secousse_max_cm": 15.2,
+    "secousse_os": "RightHand",
+    "poignet_max_deg": {
+     "Left": 6,
+     "Right": 6
+    },
+    "coude_max_deg": {
+     "Left": 23,
+     "Right": 80
+    },
+    "genou_max_deg": {
+     "Left": 22,
+     "Right": 30
+    },
+    "orteil_bas_cm": 1.5,
+    "orteil_haut_min_cm": 2.1,
+    "glisse_pieds_cm": [
+     0,
+     0
+    ],
+    "bassin_course_cm": [
+     0,
+     0,
+     0
+    ],
+    "boucle_ecart_cm": 0.2,
+    "fin_vers_attente_cm": 83.0
+   },
+   {
+    "moment": "hit",
+    "geste": "kit__hit_front",
+    "duree_s": 0.33,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": null,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 1.2,
+    "secousse_max_cm": 1.1,
+    "secousse_os": "LeftHand",
+    "poignet_max_deg": {
+     "Left": 19,
+     "Right": 21
+    },
+    "coude_max_deg": {
+     "Left": 39,
+     "Right": 51
+    },
+    "genou_max_deg": {
+     "Left": 22,
+     "Right": 30
+    },
+    "orteil_bas_cm": 3.2,
+    "orteil_haut_min_cm": 4.4,
+    "glisse_pieds_cm": [
+     0,
+     0
+    ],
+    "bassin_course_cm": [
+     0,
+     1,
+     0
+    ],
+    "boucle_ecart_cm": 16.6,
+    "fin_vers_attente_cm": 86.0
+   },
+   {
+    "moment": "hit_heavy",
+    "geste": "kit__hit_heavy",
+    "duree_s": 0.42,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": null,
+    "fige_max_s": 0.02,
+    "vitesse_main_max_ms": 0.6,
+    "secousse_max_cm": 0.5,
+    "secousse_os": "RightHand",
+    "poignet_max_deg": {
+     "Left": 19,
+     "Right": 21
+    },
+    "coude_max_deg": {
+     "Left": 32,
+     "Right": 43
+    },
+    "genou_max_deg": {
+     "Left": 22,
+     "Right": 30
+    },
+    "orteil_bas_cm": 3.2,
+    "orteil_haut_min_cm": 3.2,
+    "glisse_pieds_cm": [
+     0,
+     0
+    ],
+    "bassin_course_cm": [
+     0,
+     0,
+     0
+    ],
+    "boucle_ecart_cm": 7.4,
+    "fin_vers_attente_cm": 86.0
+   },
+   {
+    "moment": "death",
+    "geste": "banque__Death01",
+    "duree_s": 2.375,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": null,
+    "fige_max_s": 0.75,
+    "vitesse_main_max_ms": 6.7,
+    "secousse_max_cm": 5.7,
+    "secousse_os": "RightFoot",
+    "poignet_max_deg": {
+     "Left": 81,
+     "Right": 81
+    },
+    "coude_max_deg": {
+     "Left": 112,
+     "Right": 87
+    },
+    "genou_max_deg": {
+     "Left": 80,
+     "Right": 115
+    },
+    "orteil_bas_cm": -0.9,
+    "orteil_haut_min_cm": 62.3,
+    "glisse_pieds_cm": [
+     7,
+     10
+    ],
+    "bassin_course_cm": [
+     5,
+     76,
+     56
+    ],
+    "boucle_ecart_cm": 176.7,
+    "fin_vers_attente_cm": 246.0
+   },
+   {
+    "moment": "run_start",
+    "geste": "kit__run_start",
+    "duree_s": 0.3,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": null,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 6.2,
+    "secousse_max_cm": 3.7,
+    "secousse_os": "LeftHand",
+    "poignet_max_deg": {
+     "Left": 25,
+     "Right": 25
+    },
+    "coude_max_deg": {
+     "Left": 20,
+     "Right": 83
+    },
+    "genou_max_deg": {
+     "Left": 22,
+     "Right": 30
+    },
+    "orteil_bas_cm": 0.6,
+    "orteil_haut_min_cm": 3.2,
+    "glisse_pieds_cm": [
+     32,
+     0
+    ],
+    "bassin_course_cm": [
+     0,
+     0,
+     0
+    ],
+    "boucle_ecart_cm": 92.0,
+    "fin_vers_attente_cm": 92.0
+   },
+   {
+    "moment": "run_stop",
+    "geste": "kit__run_stop",
+    "duree_s": 0.36,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": null,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 6.1,
+    "secousse_max_cm": 2.4,
+    "secousse_os": "LeftHand",
+    "poignet_max_deg": {
+     "Left": 26,
+     "Right": 25
+    },
+    "coude_max_deg": {
+     "Left": 17,
+     "Right": 82
+    },
+    "genou_max_deg": {
+     "Left": 22,
+     "Right": 30
+    },
+    "orteil_bas_cm": 1.5,
+    "orteil_haut_min_cm": 3.2,
+    "glisse_pieds_cm": [
+     9,
+     18
+    ],
+    "bassin_course_cm": [
+     0,
+     0,
+     0
+    ],
+    "boucle_ecart_cm": 91.5,
+    "fin_vers_attente_cm": 2.0
+   },
+   {
+    "moment": "charge",
+    "geste": "banque__Incantation",
+    "duree_s": 2.0,
+    "tenu_s": null,
+    "boucle": true,
+    "impact_s": null,
+    "fige_max_s": 2.0,
+    "vitesse_main_max_ms": 0.0,
+    "secousse_max_cm": 0.1,
+    "secousse_os": "LeftForeArm",
+    "poignet_max_deg": {
+     "Left": 25,
+     "Right": 28
+    },
+    "coude_max_deg": {
+     "Left": 33,
+     "Right": 13
+    },
+    "genou_max_deg": {
+     "Left": 22,
+     "Right": 30
+    },
+    "orteil_bas_cm": 3.0,
+    "orteil_haut_min_cm": 3.2,
+    "glisse_pieds_cm": [
+     0,
+     0
+    ],
+    "bassin_course_cm": [
+     0,
+     0,
+     0
+    ],
+    "boucle_ecart_cm": 0.0,
+    "fin_vers_attente_cm": 107.0
+   },
+   {
+    "moment": "charge_release",
+    "geste": "kit__charge_release",
+    "duree_s": 0.67,
+    "tenu_s": 0.4,
+    "boucle": false,
+    "impact_s": 0.301,
+    "fige_max_s": 0.03,
+    "vitesse_main_max_ms": 9.3,
+    "secousse_max_cm": 8.4,
+    "secousse_os": "LeftHand",
+    "poignet_max_deg": {
+     "Left": 6,
+     "Right": 6
+    },
+    "coude_max_deg": {
+     "Left": 49,
+     "Right": 83
+    },
+    "genou_max_deg": {
+     "Left": 22,
+     "Right": 30
+    },
+    "orteil_bas_cm": 1.5,
+    "orteil_haut_min_cm": 1.5,
+    "glisse_pieds_cm": [
+     0,
+     0
+    ],
+    "bassin_course_cm": [
+     0,
+     0,
+     0
+    ],
+    "boucle_ecart_cm": 47.8,
+    "fin_vers_attente_cm": 86.0
+   },
+   {
+    "moment": "skill",
+    "geste": "kit__skill",
+    "duree_s": 0.54,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": 0.135,
+    "fige_max_s": 0.03,
+    "vitesse_main_max_ms": 12.1,
+    "secousse_max_cm": 14.4,
+    "secousse_os": "LeftHand",
+    "poignet_max_deg": {
+     "Left": 6,
+     "Right": 6
+    },
+    "coude_max_deg": {
+     "Left": 32,
+     "Right": 84
+    },
+    "genou_max_deg": {
+     "Left": 22,
+     "Right": 30
+    },
+    "orteil_bas_cm": 1.5,
+    "orteil_haut_min_cm": 1.5,
+    "glisse_pieds_cm": [
+     0,
+     0
+    ],
+    "bassin_course_cm": [
+     0,
+     0,
+     0
+    ],
+    "boucle_ecart_cm": 2.9,
+    "fin_vers_attente_cm": 85.0
+   },
+   {
+    "moment": "jump_cancel",
+    "geste": "kit__ember_rise",
+    "duree_s": 0.7,
+    "tenu_s": 0.45,
+    "boucle": false,
+    "impact_s": 0.2,
+    "fige_max_s": 0.03,
+    "vitesse_main_max_ms": 8.2,
+    "secousse_max_cm": 13.0,
+    "secousse_os": "RightHand",
+    "poignet_max_deg": {
+     "Left": 21,
+     "Right": 21
+    },
+    "coude_max_deg": {
+     "Left": 128,
+     "Right": 128
+    },
+    "genou_max_deg": {
+     "Left": 22,
+     "Right": 30
+    },
+    "orteil_bas_cm": 3.7,
+    "orteil_haut_min_cm": 4.8,
+    "glisse_pieds_cm": [
+     0,
+     0
+    ],
+    "bassin_course_cm": [
+     0,
+     1,
+     0
+    ],
+    "boucle_ecart_cm": 32.6,
+    "fin_vers_attente_cm": 75.0
+   },
+   {
+    "moment": "ult_windup",
+    "geste": "kit__ult_windup",
+    "duree_s": 0.8,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": null,
+    "fige_max_s": 0.03,
+    "vitesse_main_max_ms": 2.2,
+    "secousse_max_cm": 1.0,
+    "secousse_os": "RightHand",
+    "poignet_max_deg": {
+     "Left": 6,
+     "Right": 6
+    },
+    "coude_max_deg": {
+     "Left": 34,
+     "Right": 84
+    },
+    "genou_max_deg": {
+     "Left": 22,
+     "Right": 30
+    },
+    "orteil_bas_cm": 1.5,
+    "orteil_haut_min_cm": 4.1,
+    "glisse_pieds_cm": [
+     0,
+     0
+    ],
+    "bassin_course_cm": [
+     0,
+     2,
+     0
+    ],
+    "boucle_ecart_cm": 97.1,
+    "fin_vers_attente_cm": 106.0
+   },
+   {
+    "moment": "ultimate",
+    "geste": "kit__ultimate",
+    "duree_s": 0.79,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": null,
+    "fige_max_s": 0.03,
+    "vitesse_main_max_ms": 7.3,
+    "secousse_max_cm": 4.6,
+    "secousse_os": "RightHand",
+    "poignet_max_deg": {
+     "Left": 6,
+     "Right": 6
+    },
+    "coude_max_deg": {
+     "Left": 33,
+     "Right": 83
+    },
+    "genou_max_deg": {
+     "Left": 22,
+     "Right": 30
+    },
+    "orteil_bas_cm": 1.5,
+    "orteil_haut_min_cm": 5.5,
+    "glisse_pieds_cm": [
+     7,
+     0
+    ],
+    "bassin_course_cm": [
+     0,
+     3,
+     5
+    ],
+    "boucle_ecart_cm": 106.9,
+    "fin_vers_attente_cm": 86.0
+   }
+  ]
+ },
+ "demain_9": {
+  "os_total": 77,
+  "os_mixamorig": 65,
+  "os_de_tissu": [
+   "voile_ar",
+   "voile_av",
+   "voile_c"
+  ],
+  "stature_cm": 195.0,
+  "gestes": [
+   {
+    "moment": "idle",
+    "geste": "Idle_Loop",
+    "duree_s": 2.5,
+    "tenu_s": null,
+    "boucle": true,
+    "impact_s": null,
+    "fige_max_s": 2.5,
+    "vitesse_main_max_ms": 0.1,
+    "secousse_max_cm": 0.1,
+    "secousse_os": "LeftHand",
+    "poignet_max_deg": {
+     "Left": 7,
+     "Right": 7
+    },
+    "coude_max_deg": {
+     "Left": 33,
+     "Right": 43
+    },
+    "genou_max_deg": {
+     "Left": 27,
+     "Right": 22
+    },
+    "orteil_bas_cm": 0.0,
+    "orteil_haut_min_cm": 0.0,
+    "glisse_pieds_cm": [
+     2,
+     2
+    ],
+    "bassin_course_cm": [
+     0,
+     1,
+     0
+    ],
+    "boucle_ecart_cm": 0.0,
+    "fin_vers_attente_cm": 0.0
+   },
+   {
+    "moment": "run",
+    "geste": "Sprint_Loop",
+    "duree_s": 0.667,
+    "tenu_s": null,
+    "boucle": true,
+    "impact_s": null,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 4.6,
+    "secousse_max_cm": 10.3,
+    "secousse_os": "LeftFoot",
+    "poignet_max_deg": {
+     "Left": 7,
+     "Right": 7
+    },
+    "coude_max_deg": {
+     "Left": 93,
+     "Right": 93
+    },
+    "genou_max_deg": {
+     "Left": 126,
+     "Right": 111
+    },
+    "orteil_bas_cm": -0.7,
+    "orteil_haut_min_cm": 12.1,
+    "glisse_pieds_cm": [
+     47,
+     34
+    ],
+    "bassin_course_cm": [
+     0,
+     21,
+     0
+    ],
+    "boucle_ecart_cm": 0.0,
+    "fin_vers_attente_cm": 52.0
+   },
+   {
+    "moment": "air",
+    "geste": "Jump_Loop",
+    "duree_s": 2.5,
+    "tenu_s": null,
+    "boucle": true,
+    "impact_s": null,
+    "fige_max_s": 0.3,
+    "vitesse_main_max_ms": 0.2,
+    "secousse_max_cm": 0.0,
+    "secousse_os": "LeftFoot",
+    "poignet_max_deg": {
+     "Left": 7,
+     "Right": 7
+    },
+    "coude_max_deg": {
+     "Left": 32,
+     "Right": 40
+    },
+    "genou_max_deg": {
+     "Left": 112,
+     "Right": 50
+    },
+    "orteil_bas_cm": 4.8,
+    "orteil_haut_min_cm": 4.8,
+    "glisse_pieds_cm": [
+     0,
+     0
+    ],
+    "bassin_course_cm": [
+     0,
+     6,
+     0
+    ],
+    "boucle_ecart_cm": 0.0,
+    "fin_vers_attente_cm": 68.0
+   },
+   {
+    "moment": "jump",
+    "geste": "kit__jump_start",
+    "duree_s": 0.5,
+    "tenu_s": 0.35,
+    "boucle": false,
+    "impact_s": null,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 4.1,
+    "secousse_max_cm": 5.0,
+    "secousse_os": "LeftFoot",
+    "poignet_max_deg": {
+     "Left": 7,
+     "Right": 7
+    },
+    "coude_max_deg": {
+     "Left": 54,
+     "Right": 4
+    },
+    "genou_max_deg": {
+     "Left": 157,
+     "Right": 156
+    },
+    "orteil_bas_cm": 7.2,
+    "orteil_haut_min_cm": 74.3,
+    "glisse_pieds_cm": [
+     0,
+     0
+    ],
+    "bassin_course_cm": [
+     0,
+     1,
+     0
+    ],
+    "boucle_ecart_cm": 61.3,
+    "fin_vers_attente_cm": 76.0
+   },
+   {
+    "moment": "land",
+    "geste": "kit__land",
+    "duree_s": 0.63,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": null,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 3.3,
+    "secousse_max_cm": 2.0,
+    "secousse_os": "LeftHand",
+    "poignet_max_deg": {
+     "Left": 17,
+     "Right": 20
+    },
+    "coude_max_deg": {
+     "Left": 50,
+     "Right": 43
+    },
+    "genou_max_deg": {
+     "Left": 119,
+     "Right": 128
+    },
+    "orteil_bas_cm": 1.0,
+    "orteil_haut_min_cm": 2.5,
+    "glisse_pieds_cm": [
+     0,
+     1
+    ],
+    "bassin_course_cm": [
+     0,
+     53,
+     6
+    ],
+    "boucle_ecart_cm": 47.1,
+    "fin_vers_attente_cm": 17.0
+   },
+   {
+    "moment": "combo 1",
+    "geste": "kit__combo_1",
+    "duree_s": 0.46,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": 0.179,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 10.1,
+    "secousse_max_cm": 10.9,
+    "secousse_os": "RightFoot",
+    "poignet_max_deg": {
+     "Left": 41,
+     "Right": 43
+    },
+    "coude_max_deg": {
+     "Left": 65,
+     "Right": 104
+    },
+    "genou_max_deg": {
+     "Left": 61,
+     "Right": 115
+    },
+    "orteil_bas_cm": 1.8,
+    "orteil_haut_min_cm": 10.7,
+    "glisse_pieds_cm": [
+     13,
+     0
+    ],
+    "bassin_course_cm": [
+     0,
+     10,
+     0
+    ],
+    "boucle_ecart_cm": 25.6,
+    "fin_vers_attente_cm": 86.0
+   },
+   {
+    "moment": "combo 2",
+    "geste": "kit__combo_2",
+    "duree_s": 0.46,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": 0.179,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 5.5,
+    "secousse_max_cm": 8.4,
+    "secousse_os": "RightFoot",
+    "poignet_max_deg": {
+     "Left": 45,
+     "Right": 39
+    },
+    "coude_max_deg": {
+     "Left": 94,
+     "Right": 95
+    },
+    "genou_max_deg": {
+     "Left": 54,
+     "Right": 134
+    },
+    "orteil_bas_cm": 2.1,
+    "orteil_haut_min_cm": 5.0,
+    "glisse_pieds_cm": [
+     27,
+     0
+    ],
+    "bassin_course_cm": [
+     0,
+     2,
+     0
+    ],
+    "boucle_ecart_cm": 59.9,
+    "fin_vers_attente_cm": 74.0
+   },
+   {
+    "moment": "combo 3",
+    "geste": "kit__combo_3",
+    "duree_s": 0.46,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": 0.179,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 7.4,
+    "secousse_max_cm": 7.4,
+    "secousse_os": "LeftFoot",
+    "poignet_max_deg": {
+     "Left": 43,
+     "Right": 27
+    },
+    "coude_max_deg": {
+     "Left": 51,
+     "Right": 96
+    },
+    "genou_max_deg": {
+     "Left": 88,
+     "Right": 73
+    },
+    "orteil_bas_cm": 0.8,
+    "orteil_haut_min_cm": 10.2,
+    "glisse_pieds_cm": [
+     0,
+     26
+    ],
+    "bassin_course_cm": [
+     0,
+     6,
+     0
+    ],
+    "boucle_ecart_cm": 47.7,
+    "fin_vers_attente_cm": 84.0
+   },
+   {
+    "moment": "dash",
+    "geste": "kit__dash",
+    "duree_s": 0.5,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": null,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 7.5,
+    "secousse_max_cm": 6.4,
+    "secousse_os": "RightFoot",
+    "poignet_max_deg": {
+     "Left": 7,
+     "Right": 7
+    },
+    "coude_max_deg": {
+     "Left": 110,
+     "Right": 93
+    },
+    "genou_max_deg": {
+     "Left": 146,
+     "Right": 102
+    },
+    "orteil_bas_cm": -0.7,
+    "orteil_haut_min_cm": 12.8,
+    "glisse_pieds_cm": [
+     0,
+     69
+    ],
+    "bassin_course_cm": [
+     0,
+     79,
+     0
+    ],
+    "boucle_ecart_cm": 177.6,
+    "fin_vers_attente_cm": 119.0
+   },
+   {
+    "moment": "dash_attack",
+    "geste": "kit__dash_attack",
+    "duree_s": 0.46,
+    "tenu_s": 0.26,
+    "boucle": false,
+    "impact_s": 0.179,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 9.2,
+    "secousse_max_cm": 6.4,
+    "secousse_os": "RightFoot",
+    "poignet_max_deg": {
+     "Left": 68,
+     "Right": 76
+    },
+    "coude_max_deg": {
+     "Left": 45,
+     "Right": 92
+    },
+    "genou_max_deg": {
+     "Left": 106,
+     "Right": 84
+    },
+    "orteil_bas_cm": 7.6,
+    "orteil_haut_min_cm": 12.5,
+    "glisse_pieds_cm": [
+     0,
+     0
+    ],
+    "bassin_course_cm": [
+     0,
+     18,
+     0
+    ],
+    "boucle_ecart_cm": 138.0,
+    "fin_vers_attente_cm": 71.0
+   },
+   {
+    "moment": "hit",
+    "geste": "kit__hit_front",
+    "duree_s": 0.33,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": null,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 1.2,
+    "secousse_max_cm": 1.3,
+    "secousse_os": "LeftHand",
+    "poignet_max_deg": {
+     "Left": 7,
+     "Right": 7
+    },
+    "coude_max_deg": {
+     "Left": 39,
+     "Right": 50
+    },
+    "genou_max_deg": {
+     "Left": 29,
+     "Right": 22
+    },
+    "orteil_bas_cm": 3.0,
+    "orteil_haut_min_cm": 3.0,
+    "glisse_pieds_cm": [
+     1,
+     0
+    ],
+    "bassin_course_cm": [
+     0,
+     1,
+     0
+    ],
+    "boucle_ecart_cm": 20.1,
+    "fin_vers_attente_cm": 9.0
+   },
+   {
+    "moment": "hit_heavy",
+    "geste": "kit__hit_heavy",
+    "duree_s": 0.7,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": null,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 10.1,
+    "secousse_max_cm": 8.8,
+    "secousse_os": "LeftHand",
+    "poignet_max_deg": {
+     "Left": 17,
+     "Right": 41
+    },
+    "coude_max_deg": {
+     "Left": 74,
+     "Right": 64
+    },
+    "genou_max_deg": {
+     "Left": 28,
+     "Right": 46
+    },
+    "orteil_bas_cm": -0.0,
+    "orteil_haut_min_cm": 2.8,
+    "glisse_pieds_cm": [
+     7,
+     7
+    ],
+    "bassin_course_cm": [
+     1,
+     6,
+     15
+    ],
+    "boucle_ecart_cm": 30.7,
+    "fin_vers_attente_cm": 51.0
+   },
+   {
+    "moment": "death",
+    "geste": "Death01",
+    "duree_s": 2.4,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": null,
+    "fige_max_s": 0.78,
+    "vitesse_main_max_ms": 6.5,
+    "secousse_max_cm": 6.8,
+    "secousse_os": "LeftFoot",
+    "poignet_max_deg": {
+     "Left": 7,
+     "Right": 7
+    },
+    "coude_max_deg": {
+     "Left": 113,
+     "Right": 87
+    },
+    "genou_max_deg": {
+     "Left": 80,
+     "Right": 124
+    },
+    "orteil_bas_cm": 0.2,
+    "orteil_haut_min_cm": 68.0,
+    "glisse_pieds_cm": [
+     37,
+     38
+    ],
+    "bassin_course_cm": [
+     0,
+     83,
+     0
+    ],
+    "boucle_ecart_cm": 119.6,
+    "fin_vers_attente_cm": 121.0
+   },
+   {
+    "moment": "run_start",
+    "geste": "kit__run_start",
+    "duree_s": 0.24,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": null,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 4.5,
+    "secousse_max_cm": 6.9,
+    "secousse_os": "LeftFoot",
+    "poignet_max_deg": {
+     "Left": 7,
+     "Right": 7
+    },
+    "coude_max_deg": {
+     "Left": 90,
+     "Right": 86
+    },
+    "genou_max_deg": {
+     "Left": 48,
+     "Right": 77
+    },
+    "orteil_bas_cm": 2.4,
+    "orteil_haut_min_cm": 14.3,
+    "glisse_pieds_cm": [
+     0,
+     0
+    ],
+    "bassin_course_cm": [
+     0,
+     20,
+     0
+    ],
+    "boucle_ecart_cm": 98.9,
+    "fin_vers_attente_cm": 102.0
+   },
+   {
+    "moment": "run_stop",
+    "geste": "kit__run_stop",
+    "duree_s": 0.33,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": null,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 4.1,
+    "secousse_max_cm": 7.1,
+    "secousse_os": "LeftFoot",
+    "poignet_max_deg": {
+     "Left": 7,
+     "Right": 7
+    },
+    "coude_max_deg": {
+     "Left": 79,
+     "Right": 93
+    },
+    "genou_max_deg": {
+     "Left": 50,
+     "Right": 76
+    },
+    "orteil_bas_cm": -0.1,
+    "orteil_haut_min_cm": 4.0,
+    "glisse_pieds_cm": [
+     20,
+     28
+    ],
+    "bassin_course_cm": [
+     0,
+     14,
+     0
+    ],
+    "boucle_ecart_cm": 49.9,
+    "fin_vers_attente_cm": 9.0
+   },
+   {
+    "moment": "charge",
+    "geste": "Crouch_Idle_Loop",
+    "duree_s": 2.933,
+    "tenu_s": null,
+    "boucle": true,
+    "impact_s": null,
+    "fige_max_s": 2.93,
+    "vitesse_main_max_ms": 0.1,
+    "secousse_max_cm": 0.0,
+    "secousse_os": "RightHand",
+    "poignet_max_deg": {
+     "Left": 7,
+     "Right": 7
+    },
+    "coude_max_deg": {
+     "Left": 47,
+     "Right": 74
+    },
+    "genou_max_deg": {
+     "Left": 94,
+     "Right": 133
+    },
+    "orteil_bas_cm": 5.1,
+    "orteil_haut_min_cm": 5.6,
+    "glisse_pieds_cm": [
+     0,
+     0
+    ],
+    "bassin_course_cm": [
+     0,
+     0,
+     0
+    ],
+    "boucle_ecart_cm": 0.0,
+    "fin_vers_attente_cm": 71.0
+   },
+   {
+    "moment": "charge_release",
+    "geste": "kit__charge_release",
+    "duree_s": 0.55,
+    "tenu_s": 0.32,
+    "boucle": false,
+    "impact_s": 0.065,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 13.1,
+    "secousse_max_cm": 11.8,
+    "secousse_os": "RightHand",
+    "poignet_max_deg": {
+     "Left": 6,
+     "Right": 20
+    },
+    "coude_max_deg": {
+     "Left": 115,
+     "Right": 46
+    },
+    "genou_max_deg": {
+     "Left": 106,
+     "Right": 65
+    },
+    "orteil_bas_cm": 0.0,
+    "orteil_haut_min_cm": 2.5,
+    "glisse_pieds_cm": [
+     91,
+     13
+    ],
+    "bassin_course_cm": [
+     2,
+     29,
+     45
+    ],
+    "boucle_ecart_cm": 56.4,
+    "fin_vers_attente_cm": 52.0
+   },
+   {
+    "moment": "skill",
+    "geste": "kit__skill_out",
+    "duree_s": 0.55,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": null,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 18.2,
+    "secousse_max_cm": 17.6,
+    "secousse_os": "RightHand",
+    "poignet_max_deg": {
+     "Left": 86,
+     "Right": 33
+    },
+    "coude_max_deg": {
+     "Left": 138,
+     "Right": 87
+    },
+    "genou_max_deg": {
+     "Left": 107,
+     "Right": 117
+    },
+    "orteil_bas_cm": -1.0,
+    "orteil_haut_min_cm": 125.2,
+    "glisse_pieds_cm": [
+     59,
+     18
+    ],
+    "bassin_course_cm": [
+     0,
+     79,
+     34
+    ],
+    "boucle_ecart_cm": 105.0,
+    "fin_vers_attente_cm": 141.0
+   },
+   {
+    "moment": "skill_alt",
+    "geste": "kit__skill_return",
+    "duree_s": 0.55,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": null,
+    "fige_max_s": 0.03,
+    "vitesse_main_max_ms": 7.0,
+    "secousse_max_cm": 5.7,
+    "secousse_os": "RightFoot",
+    "poignet_max_deg": {
+     "Left": 52,
+     "Right": 28
+    },
+    "coude_max_deg": {
+     "Left": 101,
+     "Right": 93
+    },
+    "genou_max_deg": {
+     "Left": 154,
+     "Right": 127
+    },
+    "orteil_bas_cm": 0.0,
+    "orteil_haut_min_cm": 20.2,
+    "glisse_pieds_cm": [
+     0,
+     140
+    ],
+    "bassin_course_cm": [
+     2,
+     85,
+     26
+    ],
+    "boucle_ecart_cm": 203.5,
+    "fin_vers_attente_cm": 79.0
+   },
+   {
+    "moment": "ult_windup",
+    "geste": "temps__incantation",
+    "duree_s": 0.6,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": null,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 2.3,
+    "secousse_max_cm": 1.5,
+    "secousse_os": "LeftHand",
+    "poignet_max_deg": {
+     "Left": 8,
+     "Right": 8
+    },
+    "coude_max_deg": {
+     "Left": 47,
+     "Right": 47
+    },
+    "genou_max_deg": {
+     "Left": 1,
+     "Right": 0
+    },
+    "orteil_bas_cm": -0.0,
+    "orteil_haut_min_cm": -0.0,
+    "glisse_pieds_cm": [
+     0,
+     0
+    ],
+    "bassin_course_cm": [
+     0,
+     0,
+     0
+    ],
+    "boucle_ecart_cm": 98.9,
+    "fin_vers_attente_cm": 100.0
+   },
+   {
+    "moment": "ult_step",
+    "geste": "kit__ult_step",
+    "duree_s": 0.4,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": 0.067,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 11.6,
+    "secousse_max_cm": 12.0,
+    "secousse_os": "RightFoot",
+    "poignet_max_deg": {
+     "Left": 17,
+     "Right": 28
+    },
+    "coude_max_deg": {
+     "Left": 45,
+     "Right": 43
+    },
+    "genou_max_deg": {
+     "Left": 157,
+     "Right": 154
+    },
+    "orteil_bas_cm": 1.0,
+    "orteil_haut_min_cm": 69.6,
+    "glisse_pieds_cm": [
+     0,
+     1
+    ],
+    "bassin_course_cm": [
+     6,
+     53,
+     17
+    ],
+    "boucle_ecart_cm": 105.6,
+    "fin_vers_attente_cm": 58.0
+   },
+   {
+    "moment": "pause_finisher",
+    "geste": "kit__heel_echo",
+    "duree_s": 0.46,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": 0.179,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 9.8,
+    "secousse_max_cm": 9.5,
+    "secousse_os": "RightFoot",
+    "poignet_max_deg": {
+     "Left": 50,
+     "Right": 41
+    },
+    "coude_max_deg": {
+     "Left": 100,
+     "Right": 89
+    },
+    "genou_max_deg": {
+     "Left": 61,
+     "Right": 96
+    },
+    "orteil_bas_cm": 0.9,
+    "orteil_haut_min_cm": 6.3,
+    "glisse_pieds_cm": [
+     46,
+     0
+    ],
+    "bassin_course_cm": [
+     0,
+     9,
+     0
+    ],
+    "boucle_ecart_cm": 131.9,
+    "fin_vers_attente_cm": 98.0
+   },
+   {
+    "moment": "dive",
+    "geste": "kit__dive",
+    "duree_s": 0.5,
+    "tenu_s": 0.5,
+    "boucle": true,
+    "impact_s": null,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 0.1,
+    "secousse_max_cm": 1.5,
+    "secousse_os": "LeftFoot",
+    "poignet_max_deg": {
+     "Left": 41,
+     "Right": 25
+    },
+    "coude_max_deg": {
+     "Left": 6,
+     "Right": 71
+    },
+    "genou_max_deg": {
+     "Left": 70,
+     "Right": 50
+    },
+    "orteil_bas_cm": 2.2,
+    "orteil_haut_min_cm": 2.8,
+    "glisse_pieds_cm": [
+     0,
+     3
+    ],
+    "bassin_course_cm": [
+     0,
+     1,
+     0
+    ],
+    "boucle_ecart_cm": 0.0,
+    "fin_vers_attente_cm": 140.0
+   },
+   {
+    "moment": "dive_bounce",
+    "geste": "kit__dive_bounce",
+    "duree_s": 0.55,
+    "tenu_s": 0.4,
+    "boucle": false,
+    "impact_s": null,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 11.8,
+    "secousse_max_cm": 10.8,
+    "secousse_os": "LeftFoot",
+    "poignet_max_deg": {
+     "Left": 40,
+     "Right": 36
+    },
+    "coude_max_deg": {
+     "Left": 102,
+     "Right": 74
+    },
+    "genou_max_deg": {
+     "Left": 101,
+     "Right": 120
+    },
+    "orteil_bas_cm": 2.4,
+    "orteil_haut_min_cm": 251.6,
+    "glisse_pieds_cm": [
+     0,
+     0
+    ],
+    "bassin_course_cm": [
+     0,
+     66,
+     0
+    ],
+    "boucle_ecart_cm": 222.5,
+    "fin_vers_attente_cm": 248.0
+   },
+   {
+    "moment": "dive_land",
+    "geste": "kit__dive_land",
+    "duree_s": 0.62,
+    "tenu_s": 0.2,
+    "boucle": false,
+    "impact_s": null,
+    "fige_max_s": 0.1,
+    "vitesse_main_max_ms": 1.8,
+    "secousse_max_cm": 1.3,
+    "secousse_os": "LeftFoot",
+    "poignet_max_deg": {
+     "Left": 43,
+     "Right": 25
+    },
+    "coude_max_deg": {
+     "Left": 50,
+     "Right": 96
+    },
+    "genou_max_deg": {
+     "Left": 85,
+     "Right": 52
+    },
+    "orteil_bas_cm": 0.8,
+    "orteil_haut_min_cm": 3.6,
+    "glisse_pieds_cm": [
+     0,
+     21
+    ],
+    "bassin_course_cm": [
+     0,
+     4,
+     0
+    ],
+    "boucle_ecart_cm": 101.0,
+    "fin_vers_attente_cm": 84.0
+   }
+  ]
+ },
+ "breche": {
+  "os_total": 65,
+  "os_mixamorig": 65,
+  "os_de_tissu": [],
+  "stature_cm": 196.5,
+  "gestes": [
+   {
+    "moment": "idle",
+    "geste": "Idle_Shield_Loop",
+    "duree_s": 2.5,
+    "tenu_s": null,
+    "boucle": true,
+    "impact_s": null,
+    "fige_max_s": 2.5,
+    "vitesse_main_max_ms": 0.1,
+    "secousse_max_cm": 0.1,
+    "secousse_os": "LeftHand",
+    "poignet_max_deg": {
+     "Left": 14,
+     "Right": 16
+    },
+    "coude_max_deg": {
+     "Left": 77,
+     "Right": 50
+    },
+    "genou_max_deg": {
+     "Left": 23,
+     "Right": 22
+    },
+    "orteil_bas_cm": 1.1,
+    "orteil_haut_min_cm": 1.1,
+    "glisse_pieds_cm": [
+     1,
+     1
+    ],
+    "bassin_course_cm": [
+     0,
+     1,
+     0
+    ],
+    "boucle_ecart_cm": 0.0,
+    "fin_vers_attente_cm": 0.0
+   },
+   {
+    "moment": "run",
+    "geste": "Walk_Loop",
+    "duree_s": 1.333,
+    "tenu_s": null,
+    "boucle": true,
+    "impact_s": null,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 1.0,
+    "secousse_max_cm": 1.5,
+    "secousse_os": "RightFoot",
+    "poignet_max_deg": {
+     "Left": 27,
+     "Right": 26
+    },
+    "coude_max_deg": {
+     "Left": 48,
+     "Right": 48
+    },
+    "genou_max_deg": {
+     "Left": 82,
+     "Right": 82
+    },
+    "orteil_bas_cm": -0.0,
+    "orteil_haut_min_cm": 5.7,
+    "glisse_pieds_cm": [
+     41,
+     54
+    ],
+    "bassin_course_cm": [
+     0,
+     6,
+     0
+    ],
+    "boucle_ecart_cm": 0.0,
+    "fin_vers_attente_cm": 63.0
+   },
+   {
+    "moment": "air",
+    "geste": "Jump_Loop",
+    "duree_s": 2.5,
+    "tenu_s": null,
+    "boucle": true,
+    "impact_s": null,
+    "fige_max_s": 0.6,
+    "vitesse_main_max_ms": 0.2,
+    "secousse_max_cm": 0.0,
+    "secousse_os": "RightHand",
+    "poignet_max_deg": {
+     "Left": 9,
+     "Right": 17
+    },
+    "coude_max_deg": {
+     "Left": 39,
+     "Right": 47
+    },
+    "genou_max_deg": {
+     "Left": 109,
+     "Right": 49
+    },
+    "orteil_bas_cm": 6.0,
+    "orteil_haut_min_cm": 6.0,
+    "glisse_pieds_cm": [
+     0,
+     0
+    ],
+    "bassin_course_cm": [
+     0,
+     5,
+     0
+    ],
+    "boucle_ecart_cm": 0.0,
+    "fin_vers_attente_cm": 81.0
+   },
+   {
+    "moment": "jump",
+    "geste": "kit__jump_start",
+    "duree_s": 0.43,
+    "tenu_s": 0.35,
+    "boucle": false,
+    "impact_s": null,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 2.8,
+    "secousse_max_cm": 3.8,
+    "secousse_os": "LeftFoot",
+    "poignet_max_deg": {
+     "Left": 14,
+     "Right": 17
+    },
+    "coude_max_deg": {
+     "Left": 58,
+     "Right": 79
+    },
+    "genou_max_deg": {
+     "Left": 130,
+     "Right": 116
+    },
+    "orteil_bas_cm": 4.6,
+    "orteil_haut_min_cm": 39.4,
+    "glisse_pieds_cm": [
+     0,
+     0
+    ],
+    "bassin_course_cm": [
+     0,
+     16,
+     0
+    ],
+    "boucle_ecart_cm": 47.5,
+    "fin_vers_attente_cm": 83.0
+   },
+   {
+    "moment": "land",
+    "geste": "kit__land",
+    "duree_s": 0.63,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": null,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 3.1,
+    "secousse_max_cm": 1.9,
+    "secousse_os": "LeftHand",
+    "poignet_max_deg": {
+     "Left": 25,
+     "Right": 15
+    },
+    "coude_max_deg": {
+     "Left": 50,
+     "Right": 43
+    },
+    "genou_max_deg": {
+     "Left": 119,
+     "Right": 128
+    },
+    "orteil_bas_cm": -0.0,
+    "orteil_haut_min_cm": 0.8,
+    "glisse_pieds_cm": [
+     1,
+     0
+    ],
+    "bassin_course_cm": [
+     1,
+     49,
+     5
+    ],
+    "boucle_ecart_cm": 43.7,
+    "fin_vers_attente_cm": 46.0
+   },
+   {
+    "moment": "combo 1",
+    "geste": "kit__combo_1",
+    "duree_s": 0.8,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": 0.2,
+    "fige_max_s": 0.03,
+    "vitesse_main_max_ms": 9.6,
+    "secousse_max_cm": 15.3,
+    "secousse_os": "RightHand",
+    "poignet_max_deg": {
+     "Left": 16,
+     "Right": 16
+    },
+    "coude_max_deg": {
+     "Left": 127,
+     "Right": 137
+    },
+    "genou_max_deg": {
+     "Left": 39,
+     "Right": 41
+    },
+    "orteil_bas_cm": 1.0,
+    "orteil_haut_min_cm": 3.2,
+    "glisse_pieds_cm": [
+     6,
+     3
+    ],
+    "bassin_course_cm": [
+     0,
+     4,
+     0
+    ],
+    "boucle_ecart_cm": 21.8,
+    "fin_vers_attente_cm": 53.0
+   },
+   {
+    "moment": "combo 2",
+    "geste": "kit__combo_2",
+    "duree_s": 0.7,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": 0.167,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 9.0,
+    "secousse_max_cm": 10.8,
+    "secousse_os": "LeftHand",
+    "poignet_max_deg": {
+     "Left": 16,
+     "Right": 17
+    },
+    "coude_max_deg": {
+     "Left": 133,
+     "Right": 133
+    },
+    "genou_max_deg": {
+     "Left": 40,
+     "Right": 30
+    },
+    "orteil_bas_cm": 1.0,
+    "orteil_haut_min_cm": 1.1,
+    "glisse_pieds_cm": [
+     14,
+     7
+    ],
+    "bassin_course_cm": [
+     0,
+     0,
+     0
+    ],
+    "boucle_ecart_cm": 4.5,
+    "fin_vers_attente_cm": 39.0
+   },
+   {
+    "moment": "combo 3",
+    "geste": "kit__combo_3",
+    "duree_s": 0.83,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": 0.1,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 7.4,
+    "secousse_max_cm": 5.6,
+    "secousse_os": "LeftHand",
+    "poignet_max_deg": {
+     "Left": 14,
+     "Right": 16
+    },
+    "coude_max_deg": {
+     "Left": 75,
+     "Right": 61
+    },
+    "genou_max_deg": {
+     "Left": 34,
+     "Right": 40
+    },
+    "orteil_bas_cm": 1.5,
+    "orteil_haut_min_cm": 2.0,
+    "glisse_pieds_cm": [
+     7,
+     13
+    ],
+    "bassin_course_cm": [
+     0,
+     4,
+     0
+    ],
+    "boucle_ecart_cm": 0.2,
+    "fin_vers_attente_cm": 59.0
+   },
+   {
+    "moment": "dash",
+    "geste": "kit__dash",
+    "duree_s": 0.6,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": null,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 8.4,
+    "secousse_max_cm": 6.1,
+    "secousse_os": "RightHand",
+    "poignet_max_deg": {
+     "Left": 5,
+     "Right": 17
+    },
+    "coude_max_deg": {
+     "Left": 125,
+     "Right": 54
+    },
+    "genou_max_deg": {
+     "Left": 105,
+     "Right": 70
+    },
+    "orteil_bas_cm": 8.0,
+    "orteil_haut_min_cm": 18.0,
+    "glisse_pieds_cm": [
+     0,
+     0
+    ],
+    "bassin_course_cm": [
+     0,
+     26,
+     0
+    ],
+    "boucle_ecart_cm": 51.1,
+    "fin_vers_attente_cm": 41.0
+   },
+   {
+    "moment": "dash_attack",
+    "geste": "kit__dash_attack",
+    "duree_s": 0.7,
+    "tenu_s": 0.42,
+    "boucle": false,
+    "impact_s": 0.267,
+    "fige_max_s": 0.23,
+    "vitesse_main_max_ms": 46.0,
+    "secousse_max_cm": 73.7,
+    "secousse_os": "RightHand",
+    "poignet_max_deg": {
+     "Left": 41,
+     "Right": 39
+    },
+    "coude_max_deg": {
+     "Left": 117,
+     "Right": 124
+    },
+    "genou_max_deg": {
+     "Left": 113,
+     "Right": 78
+    },
+    "orteil_bas_cm": -0.6,
+    "orteil_haut_min_cm": 1.7,
+    "glisse_pieds_cm": [
+     48,
+     15
+    ],
+    "bassin_course_cm": [
+     6,
+     39,
+     38
+    ],
+    "boucle_ecart_cm": 91.0,
+    "fin_vers_attente_cm": 131.0
+   },
+   {
+    "moment": "plunge",
+    "geste": "kit__plunge",
+    "duree_s": 0.5,
+    "tenu_s": 0.42,
+    "boucle": true,
+    "impact_s": null,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 0.5,
+    "secousse_max_cm": 1.4,
+    "secousse_os": "RightHand",
+    "poignet_max_deg": {
+     "Left": 22,
+     "Right": 9
+    },
+    "coude_max_deg": {
+     "Left": 26,
+     "Right": 30
+    },
+    "genou_max_deg": {
+     "Left": 51,
+     "Right": 56
+    },
+    "orteil_bas_cm": 0.3,
+    "orteil_haut_min_cm": 0.3,
+    "glisse_pieds_cm": [
+     0,
+     0
+    ],
+    "bassin_course_cm": [
+     1,
+     0,
+     0
+    ],
+    "boucle_ecart_cm": 0.0,
+    "fin_vers_attente_cm": 82.0
+   },
+   {
+    "moment": "plunge_land",
+    "geste": "kit__plunge_land",
+    "duree_s": 0.88,
+    "tenu_s": 0.28,
+    "boucle": false,
+    "impact_s": 0.102,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 24.2,
+    "secousse_max_cm": 20.8,
+    "secousse_os": "RightHand",
+    "poignet_max_deg": {
+     "Left": 22,
+     "Right": 70
+    },
+    "coude_max_deg": {
+     "Left": 72,
+     "Right": 59
+    },
+    "genou_max_deg": {
+     "Left": 96,
+     "Right": 103
+    },
+    "orteil_bas_cm": -0.8,
+    "orteil_haut_min_cm": 1.3,
+    "glisse_pieds_cm": [
+     95,
+     106
+    ],
+    "bassin_course_cm": [
+     11,
+     31,
+     5
+    ],
+    "boucle_ecart_cm": 68.5,
+    "fin_vers_attente_cm": 57.0
+   },
+   {
+    "moment": "hit",
+    "geste": "kit__hit_front",
+    "duree_s": 0.33,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": null,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 1.0,
+    "secousse_max_cm": 1.1,
+    "secousse_os": "LeftHand",
+    "poignet_max_deg": {
+     "Left": 14,
+     "Right": 16
+    },
+    "coude_max_deg": {
+     "Left": 47,
+     "Right": 56
+    },
+    "genou_max_deg": {
+     "Left": 25,
+     "Right": 21
+    },
+    "orteil_bas_cm": 1.1,
+    "orteil_haut_min_cm": 2.0,
+    "glisse_pieds_cm": [
+     2,
+     2
+    ],
+    "bassin_course_cm": [
+     0,
+     2,
+     0
+    ],
+    "boucle_ecart_cm": 11.3,
+    "fin_vers_attente_cm": 59.0
+   },
+   {
+    "moment": "hit_heavy",
+    "geste": "kit__hit_heavy",
+    "duree_s": 0.7,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": null,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 10.4,
+    "secousse_max_cm": 9.1,
+    "secousse_os": "LeftForeArm",
+    "poignet_max_deg": {
+     "Left": 25,
+     "Right": 35
+    },
+    "coude_max_deg": {
+     "Left": 74,
+     "Right": 64
+    },
+    "genou_max_deg": {
+     "Left": 28,
+     "Right": 46
+    },
+    "orteil_bas_cm": -0.1,
+    "orteil_haut_min_cm": 0.3,
+    "glisse_pieds_cm": [
+     4,
+     5
+    ],
+    "bassin_course_cm": [
+     0,
+     3,
+     14
+    ],
+    "boucle_ecart_cm": 29.2,
+    "fin_vers_attente_cm": 32.0
+   },
+   {
+    "moment": "death",
+    "geste": "Death01",
+    "duree_s": 2.4,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": null,
+    "fige_max_s": 0.73,
+    "vitesse_main_max_ms": 5.6,
+    "secousse_max_cm": 7.9,
+    "secousse_os": "LeftFoot",
+    "poignet_max_deg": {
+     "Left": 19,
+     "Right": 18
+    },
+    "coude_max_deg": {
+     "Left": 124,
+     "Right": 93
+    },
+    "genou_max_deg": {
+     "Left": 76,
+     "Right": 122
+    },
+    "orteil_bas_cm": 1.2,
+    "orteil_haut_min_cm": 63.1,
+    "glisse_pieds_cm": [
+     8,
+     20
+    ],
+    "bassin_course_cm": [
+     0,
+     89,
+     0
+    ],
+    "boucle_ecart_cm": 151.8,
+    "fin_vers_attente_cm": 157.0
+   },
+   {
+    "moment": "run_start",
+    "geste": "kit__run_start",
+    "duree_s": 0.3,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": null,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 3.9,
+    "secousse_max_cm": 2.5,
+    "secousse_os": "LeftHand",
+    "poignet_max_deg": {
+     "Left": 14,
+     "Right": 26
+    },
+    "coude_max_deg": {
+     "Left": 77,
+     "Right": 50
+    },
+    "genou_max_deg": {
+     "Left": 25,
+     "Right": 77
+    },
+    "orteil_bas_cm": 0.4,
+    "orteil_haut_min_cm": 1.7,
+    "glisse_pieds_cm": [
+     35,
+     0
+    ],
+    "bassin_course_cm": [
+     0,
+     6,
+     0
+    ],
+    "boucle_ecart_cm": 57.8,
+    "fin_vers_attente_cm": 58.0
+   },
+   {
+    "moment": "run_stop",
+    "geste": "kit__run_stop",
+    "duree_s": 0.36,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": null,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 4.4,
+    "secousse_max_cm": 1.7,
+    "secousse_os": "LeftHand",
+    "poignet_max_deg": {
+     "Left": 14,
+     "Right": 20
+    },
+    "coude_max_deg": {
+     "Left": 77,
+     "Right": 50
+    },
+    "genou_max_deg": {
+     "Left": 23,
+     "Right": 23
+    },
+    "orteil_bas_cm": 0.2,
+    "orteil_haut_min_cm": 2.9,
+    "glisse_pieds_cm": [
+     2,
+     35
+    ],
+    "bassin_course_cm": [
+     0,
+     6,
+     0
+    ],
+    "boucle_ecart_cm": 63.8,
+    "fin_vers_attente_cm": 3.0
+   },
+   {
+    "moment": "charge",
+    "geste": "kit__charge_hold",
+    "duree_s": 1.0,
+    "tenu_s": null,
+    "boucle": true,
+    "impact_s": null,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 0.4,
+    "secousse_max_cm": 1.4,
+    "secousse_os": "LeftHand",
+    "poignet_max_deg": {
+     "Left": 25,
+     "Right": 3
+    },
+    "coude_max_deg": {
+     "Left": 42,
+     "Right": 56
+    },
+    "genou_max_deg": {
+     "Left": 76,
+     "Right": 86
+    },
+    "orteil_bas_cm": 0.1,
+    "orteil_haut_min_cm": 0.1,
+    "glisse_pieds_cm": [
+     0,
+     0
+    ],
+    "bassin_course_cm": [
+     0,
+     4,
+     1
+    ],
+    "boucle_ecart_cm": 0.0,
+    "fin_vers_attente_cm": 93.0
+   },
+   {
+    "moment": "charge_release",
+    "geste": "kit__charge_release",
+    "duree_s": 0.7,
+    "tenu_s": 0.4,
+    "boucle": false,
+    "impact_s": 0.1,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 0.0,
+    "secousse_max_cm": 0.1,
+    "secousse_os": "Head",
+    "poignet_max_deg": {
+     "Left": 80,
+     "Right": 81
+    },
+    "coude_max_deg": {
+     "Left": 0,
+     "Right": 0
+    },
+    "genou_max_deg": {
+     "Left": 94,
+     "Right": 77
+    },
+    "orteil_bas_cm": 2.3,
+    "orteil_haut_min_cm": 2.7,
+    "glisse_pieds_cm": [
+     21,
+     0
+    ],
+    "bassin_course_cm": [
+     3,
+     5,
+     0
+    ],
+    "boucle_ecart_cm": 25.6,
+    "fin_vers_attente_cm": 82.0
+   },
+   {
+    "moment": "skill",
+    "geste": "kit__guard_up",
+    "duree_s": 0.5,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": null,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 14.0,
+    "secousse_max_cm": 26.7,
+    "secousse_os": "LeftHand",
+    "poignet_max_deg": {
+     "Left": 25,
+     "Right": 14
+    },
+    "coude_max_deg": {
+     "Left": 70,
+     "Right": 89
+    },
+    "genou_max_deg": {
+     "Left": 77,
+     "Right": 87
+    },
+    "orteil_bas_cm": -0.3,
+    "orteil_haut_min_cm": 0.3,
+    "glisse_pieds_cm": [
+     2,
+     2
+    ],
+    "bassin_course_cm": [
+     4,
+     24,
+     11
+    ],
+    "boucle_ecart_cm": 60.0,
+    "fin_vers_attente_cm": 93.0
+   },
+   {
+    "moment": "skill_alt",
+    "geste": "kit__skill_throw",
+    "duree_s": 1.0,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": 0.4,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 15.7,
+    "secousse_max_cm": 17.9,
+    "secousse_os": "RightHand",
+    "poignet_max_deg": {
+     "Left": 14,
+     "Right": 38
+    },
+    "coude_max_deg": {
+     "Left": 54,
+     "Right": 78
+    },
+    "genou_max_deg": {
+     "Left": 92,
+     "Right": 66
+    },
+    "orteil_bas_cm": -0.4,
+    "orteil_haut_min_cm": 2.6,
+    "glisse_pieds_cm": [
+     76,
+     15
+    ],
+    "bassin_course_cm": [
+     0,
+     26,
+     0
+    ],
+    "boucle_ecart_cm": 36.9,
+    "fin_vers_attente_cm": 81.0
+   },
+   {
+    "moment": "jump_cancel",
+    "geste": "kit__leap",
+    "duree_s": 0.6,
+    "tenu_s": 0.35,
+    "boucle": false,
+    "impact_s": null,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 11.8,
+    "secousse_max_cm": 18.1,
+    "secousse_os": "Spine2",
+    "poignet_max_deg": {
+     "Left": 25,
+     "Right": 15
+    },
+    "coude_max_deg": {
+     "Left": 54,
+     "Right": 43
+    },
+    "genou_max_deg": {
+     "Left": 155,
+     "Right": 154
+    },
+    "orteil_bas_cm": -7.3,
+    "orteil_haut_min_cm": 63.5,
+    "glisse_pieds_cm": [
+     16,
+     8
+    ],
+    "bassin_course_cm": [
+     3,
+     44,
+     16
+    ],
+    "boucle_ecart_cm": 90.1,
+    "fin_vers_attente_cm": 88.0
+   },
+   {
+    "moment": "ult_windup",
+    "geste": "kit__ult_windup",
+    "duree_s": 0.53,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": null,
+    "fige_max_s": 0.07,
+    "vitesse_main_max_ms": 3.1,
+    "secousse_max_cm": 1.4,
+    "secousse_os": "LeftHand",
+    "poignet_max_deg": {
+     "Left": 30,
+     "Right": 17
+    },
+    "coude_max_deg": {
+     "Left": 28,
+     "Right": 48
+    },
+    "genou_max_deg": {
+     "Left": 23,
+     "Right": 20
+    },
+    "orteil_bas_cm": 0.2,
+    "orteil_haut_min_cm": 0.3,
+    "glisse_pieds_cm": [
+     2,
+     3
+    ],
+    "bassin_course_cm": [
+     2,
+     0,
+     0
+    ],
+    "boucle_ecart_cm": 86.4,
+    "fin_vers_attente_cm": 51.0
+   },
+   {
+    "moment": "ultimate",
+    "geste": "kit__ultimate",
+    "duree_s": 0.8,
+    "tenu_s": null,
+    "boucle": false,
+    "impact_s": 0.3,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 31.0,
+    "secousse_max_cm": 35.2,
+    "secousse_os": "RightHand",
+    "poignet_max_deg": {
+     "Left": 34,
+     "Right": 37
+    },
+    "coude_max_deg": {
+     "Left": 77,
+     "Right": 58
+    },
+    "genou_max_deg": {
+     "Left": 112,
+     "Right": 54
+    },
+    "orteil_bas_cm": 0.1,
+    "orteil_haut_min_cm": 11.6,
+    "glisse_pieds_cm": [
+     37,
+     0
+    ],
+    "bassin_course_cm": [
+     10,
+     37,
+     16
+    ],
+    "boucle_ecart_cm": 94.9,
+    "fin_vers_attente_cm": 79.0
+   },
+   {
+    "moment": "guard_idle",
+    "geste": "Idle_Shield_Loop",
+    "duree_s": 2.5,
+    "tenu_s": null,
+    "boucle": true,
+    "impact_s": null,
+    "fige_max_s": 2.5,
+    "vitesse_main_max_ms": 0.1,
+    "secousse_max_cm": 0.1,
+    "secousse_os": "LeftHand",
+    "poignet_max_deg": {
+     "Left": 14,
+     "Right": 16
+    },
+    "coude_max_deg": {
+     "Left": 77,
+     "Right": 50
+    },
+    "genou_max_deg": {
+     "Left": 23,
+     "Right": 22
+    },
+    "orteil_bas_cm": 1.1,
+    "orteil_haut_min_cm": 1.1,
+    "glisse_pieds_cm": [
+     1,
+     1
+    ],
+    "bassin_course_cm": [
+     0,
+     1,
+     0
+    ],
+    "boucle_ecart_cm": 0.0,
+    "fin_vers_attente_cm": 0.0
+   },
+   {
+    "moment": "guard_run",
+    "geste": "Walk_Carry_Loop",
+    "duree_s": 2.0,
+    "tenu_s": null,
+    "boucle": true,
+    "impact_s": null,
+    "fige_max_s": 0.0,
+    "vitesse_main_max_ms": 0.5,
+    "secousse_max_cm": 1.5,
+    "secousse_os": "RightFoot",
+    "poignet_max_deg": {
+     "Left": 10,
+     "Right": 11
+    },
+    "coude_max_deg": {
+     "Left": 62,
+     "Right": 63
+    },
+    "genou_max_deg": {
+     "Left": 75,
+     "Right": 76
+    },
+    "orteil_bas_cm": -0.0,
+    "orteil_haut_min_cm": 4.5,
+    "glisse_pieds_cm": [
+     44,
+     57
+    ],
+    "bassin_course_cm": [
+     0,
+     10,
+     0
+    ],
+    "boucle_ecart_cm": 0.0,
+    "fin_vers_attente_cm": 51.0
+   }
+  ]
+ }
+}

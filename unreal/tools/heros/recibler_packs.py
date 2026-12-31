@@ -18,9 +18,13 @@ import sys
 import unreal
 
 TOOLS = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-GLB = os.path.join(TOOLS, "props", "chr_fantassin_tripo_jeu.glb")
-HERO = "/Game/BestSlayer/Models/characters/chr_fantassin_tripo_jeu"
-OUT = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()), "reciblage")
+# Héros visé. BS_HEROS=severe|demain_9|breche : essais à part (dossiers et réglages au nom du héros), GLB du jeu dans BS_HEROS_GLB
+WHO = os.environ.get("BS_HEROS") or "fantassin"
+MESH = {"fantassin": "SK_Fantassin", "severe": "SK_Severe", "demain_9": "SK_Demain9", "breche": "SK_Breche"}[WHO]
+OTHER = WHO != "fantassin"
+GLB = os.environ["BS_HEROS_GLB"] if OTHER else os.path.join(TOOLS, "props", "chr_fantassin_tripo_jeu.glb")
+HERO = "/Game/BestSlayer/Models/characters/chr_{}_tripo_jeu".format(WHO)
+OUT = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()), "reciblage", *([WHO] if OTHER else []))
 PACKS = {
     "greystone": {"root": "/Game/ParagonGreystone/Characters/Heroes/Greystone", "mesh": "Meshes/Greystone"},
     "kwang": {"root": "/Game/ParagonKwang/Characters/Heroes/Kwang", "mesh": "Meshes/Kwang_GDC"},
@@ -44,7 +48,7 @@ def importer():
         raise RuntimeError("import_models.py ne finit plus par main()")
     space = {"__file__": path, "__name__": "import_models"}
     exec(compile(head, path, "exec"), space)
-    model = {"id": "fantassin", "path": "characters/chr_fantassin_tripo_jeu"}
+    model = {"id": WHO, "tag": MESH[3:], "path": "characters/chr_{}_tripo_jeu".format(WHO)}
     space["import_glb"](GLB, HERO, model)
     unreal.log("BS renommages : {}".format(space["tidy_names"](model, HERO)))
 
@@ -64,7 +68,7 @@ def bones(mesh):
 
 def releve():
     data = {}
-    for name, mesh in [("fantassin", HERO + "/SK_Fantassin")] + [(k, "{}/{}".format(p["root"], p["mesh"])) for k, p in PACKS.items()]:
+    for name, mesh in [(WHO, HERO + "/" + MESH)] + [(k, "{}/{}".format(p["root"], p["mesh"])) for k, p in PACKS.items()]:
         asset = unreal.load_asset(mesh)
         b = asset.get_bounds()
         data[name] = {"mesh": mesh, "haut_cm": round(b.box_extent.z * 2, 1),
@@ -81,7 +85,8 @@ RIGS = "/Game/BestSlayer/AnimationsParagon/rigs"
 SOURCE, TARGET = unreal.RetargetSourceOrTarget.SOURCE, unreal.RetargetSourceOrTarget.TARGET
 
 
-OURS = ("IK_fantassin", "IK_greystone", "IK_kwang", "RTG_greystone", "RTG_kwang")
+SUFFIX = "_" + WHO if OTHER else ""
+OURS = ("IK_" + WHO, "RTG_greystone" + SUFFIX, "RTG_kwang" + SUFFIX) + (() if OTHER else ("IK_greystone", "IK_kwang"))
 
 
 def fresh(name, factory, kind):
@@ -127,7 +132,7 @@ def chain_table(hero):
 
 
 def make_rig(name, mesh):
-    hero = name == "fantassin"
+    hero = name == WHO
     rig = fresh("IK_" + name, unreal.IKRigDefinitionFactory, unreal.IKRigDefinition)
     control = unreal.IKRigController.get_controller(rig)
     control.set_skeletal_mesh(mesh)
@@ -154,12 +159,13 @@ def make_rig(name, mesh):
 
 def rigs():
     report = {}
-    hero = unreal.load_asset(HERO + "/SK_Fantassin")
-    hero_rig, report["fantassin"] = make_rig("fantassin", hero)
+    hero = unreal.load_asset(HERO + "/" + MESH)
+    hero_rig, report[WHO] = make_rig(WHO, hero)
     for name, pack in PACKS.items():
         mesh = unreal.load_asset("{}/{}".format(pack["root"], pack["mesh"]))
-        rig, report[name] = make_rig(name, mesh)
-        asset = fresh("RTG_" + name, unreal.IKRetargetFactory, unreal.IKRetargeter)
+        # Réglage du pack : celui du Fantassin, tel quel, pour les autres héros
+        rig, report[name] = (unreal.load_asset("{}/IK_{}".format(RIGS, name)), {}) if OTHER else make_rig(name, mesh)
+        asset = fresh("RTG_" + name + SUFFIX, unreal.IKRetargetFactory, unreal.IKRetargeter)
         control = unreal.IKRetargeterController.get_controller(asset)
         control.set_ik_rig(SOURCE, rig)
         control.set_ik_rig(TARGET, hero_rig)
@@ -196,7 +202,7 @@ GESTES = {
         Ability_RMB Ability_R_Intro Ability_R Ability_Q_Throw Ability_Q_Catch Bound Knockback_Bwd Knockback_Fwd Hitreact_Fwd
         Hitreact_Bwd Hitreact_Left Hitreact_Right Death_Bwd LevelStart""".split(),
 }
-ESSAIS = "/Game/BestSlayer/AnimationsParagon/essais"
+ESSAIS = "/Game/BestSlayer/AnimationsParagon/essais" + SUFFIX
 GARDE = "posture__idle_moulinet"      # geste du Fantassin dont on garde le poing droit fermé sur la fusée
 
 
@@ -230,11 +236,12 @@ SOURCE_BONES = ["root", "pelvis", "spine_01", "spine_03", "head", "neck_01"] + [
 
 def recibler():
     """Reciblage par lot, puis relevé des poses (pack et Fantassin) dans Saved/reciblage/poses/<pack>__<geste>.json."""
-    hero = unreal.load_asset(HERO + "/SK_Fantassin")
+    hero = unreal.load_asset(HERO + "/" + MESH)
     hero_bones = [str(n) for n in unreal.AnimPoseExtensions.get_bone_names(unreal.AnimPoseExtensions.get_reference_pose(hero.get_editor_property("skeleton")))]
-    grip = unreal.load_asset("{}/Animations/{}".format(HERO, GARDE))
     os.makedirs(os.path.join(OUT, "poses"), exist_ok=True)
-    write("garde.json", dump(grip, hero, [b for b in hero_bones if "RightHand" in b], unreal.AnimPoseSpaces.LOCAL))
+    if not OTHER:
+        grip = unreal.load_asset("{}/Animations/{}".format(HERO, GARDE))
+        write("garde.json", dump(grip, hero, [b for b in hero_bones if "RightHand" in b], unreal.AnimPoseSpaces.LOCAL))
     for pack, info in PACKS.items():
         names = wanted(pack)
         if not names:
@@ -244,7 +251,7 @@ def recibler():
         inputs.set_editor_property("assets_to_retarget", [LIB.find_asset_data("{}/Animations/{}".format(info["root"], n)) for n in names])
         inputs.set_editor_property("source_mesh", mesh)
         inputs.set_editor_property("target_mesh", hero)
-        inputs.set_editor_property("ik_retarget_asset", unreal.load_asset("{}/RTG_{}".format(RIGS, pack)))
+        inputs.set_editor_property("ik_retarget_asset", unreal.load_asset("{}/RTG_{}".format(RIGS, pack + SUFFIX)))
         inputs.set_editor_property("target_path", "{}/{}".format(ESSAIS, pack))
         inputs.set_editor_property("include_referenced_assets", False)
         inputs.set_editor_property("overwrite_existing_files", True)
@@ -266,7 +273,7 @@ def appliquer():
     """Écrit dans les gestes d'essai les os corrigés hors d'Unreal (Saved/reciblage/corrige/*.json)."""
     folder = os.path.join(OUT, "corrige")
     only = [g for g in os.environ.get("BS_GESTES", "").split(",") if g]
-    hero = unreal.load_asset(HERO + "/SK_Fantassin")
+    hero = unreal.load_asset(HERO + "/" + MESH)
     os.makedirs(os.path.join(OUT, "relu"), exist_ok=True)
     for name in sorted(os.listdir(folder)):
         if only and name[:-5].split("__")[1] not in only:
@@ -285,13 +292,13 @@ def appliquer():
         write("relu/" + name, dump(sequence, hero, ["mixamorig_" + b for b in ("RightHand", "RightHandMiddle2", "RightForeArm", "LeftFoot", "RightFoot", "LeftToeBase", "Head")]))
 
 
-CUITS = "/Game/BestSlayer/AnimationsParagon/fantassin"
+CUITS = "/Game/BestSlayer/AnimationsParagon/" + WHO
 
 
 def cuire():
     """Crée (ou réécrit) les gestes du jeu à partir de Saved/reciblage/cuit/*.json (controler_packs.py > cuire)."""
     folder = os.path.join(OUT, "cuit")
-    hero = unreal.load_asset(HERO + "/SK_Fantassin")
+    hero = unreal.load_asset(HERO + "/" + MESH)
     os.makedirs(os.path.join(OUT, "relu_cuit"), exist_ok=True)
     for entry in sorted(os.listdir(folder)):
         with open(os.path.join(folder, entry), encoding="utf-8") as handle:
