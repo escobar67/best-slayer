@@ -533,6 +533,11 @@ BS_TEST(FBSAaaOcclusionTest, "BestSlayer.Aaa.Heros.Occultation")
 	BS_TRUE("Boss derrière le héros : entier", !O.Blocks(Lens, HeroFeet, FVector(320, 0, 0), 500.f, 220.f));
 	BS_TRUE("Boss à côté : entier", !O.Blocks(Lens, HeroFeet, FVector(-200, 420, 0), 500.f, 220.f));
 	BS_TRUE("Petit corps au ras du sol : entier", !O.Blocks(Lens, HeroFeet, FVector(-150, 0, 0), 60.f, 60.f));
+	// Bloc du Recycleur (2 m de côté) : voilé contre l'objectif, entier dès qu'il laisse de l'air
+	const FVector Block(0, 0, 100);
+	BS_TRUE("Bloc contre l'objectif : voilé", FBSAaaOcclusion::BlockNear(FVector(-250, 0, 160), Block, 100.f) > 0.7f);
+	BS_TRUE("Bloc à mi-chemin : voilé en partie", FBSAaaOcclusion::BlockNear(FVector(-420, 0, 160), Block, 100.f) > 0.1f && FBSAaaOcclusion::BlockNear(FVector(-420, 0, 160), Block, 100.f) < 0.65f);
+	BS_TRUE("Bloc au loin : entier", FBSAaaOcclusion::BlockNear(FVector(-600, 0, 160), Block, 100.f) <= 0.001f);
 	float F = 0.f;
 	for (int32 I = 0; I < 12; ++I) { F = O.Approach(F, 0.65f, 1.f / 60.f); }
 	BS_TRUE("Efface vite", F > 0.6f);

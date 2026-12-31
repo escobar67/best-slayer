@@ -36,6 +36,8 @@ struct BESTSLAYER_API FBSAaaOcclusion
 	float EnemyTarget(float EnemyDepthCm, float HeroDepthCm, float Coverage, bool bWindingUp) const;
 	/** Un corps debout (pieds, taille, rayon) coupe-t-il la vue de l'objectif vers la poitrine du héros ? Vrai aussi quand l'objectif est dedans : sa boîte à l'écran n'existe plus alors. */
 	bool Blocks(const FVector& Lens, const FVector& HeroFeet, const FVector& Feet, float HeightCm, float RadiusCm) const;
+	/** Transparence d'un gros bloc selon sa distance à l'objectif (de sa face la plus proche) : 0 au loin. Posé contre la caméra, il remplissait l'écran sans même cacher le héros. */
+	static float BlockNear(const FVector& Lens, const FVector& Center, float HalfCm);
 	/** Transparence d'un corps qui bouche la vue : boss ou ennemi, un peu moins s'il prépare un coup. */
 	static float BlockTarget(bool bWindingUp) { return bWindingUp ? 0.62f : 0.8f; }
 	/** Un décor cache le héros si sa face avant est devant lui et que son centre ne passe pas derrière. */

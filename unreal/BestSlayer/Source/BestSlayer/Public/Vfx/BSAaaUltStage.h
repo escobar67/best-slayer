@@ -10,7 +10,7 @@ class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UPoseableMeshComponent;
 class UPostProcessComponent;
-struct FBSFlatJson;
+class FBSFlatJson;
 
 /** Ultime du héros local, porté par ABSAaaWorld : pénombre, et images de Demain-9 laissées debout là où elle a frappé. Présentation seule. */
 UCLASS()

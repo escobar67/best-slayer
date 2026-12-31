@@ -5,6 +5,7 @@
 #include "Components/PostProcessComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Bosses/BSBossBase.h"
+#include "Bosses/BSRecycleurProps.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -353,8 +354,9 @@ void UBSAaaHeroLook::StepLamps(const APawn& Pawn, const FBSAaaView& View)
 
 void UBSAaaHeroLook::Wear(FVeil& Veil) const
 {
-	const ACharacter* Foe = Veil.Foe.Get();
-	USkeletalMeshComponent* Body = Foe ? Foe->GetMesh() : nullptr;
+	const AActor* Foe = Veil.Foe.Get();
+	const ACharacter* Walker = Cast<ACharacter>(Foe);
+	UMeshComponent* Body = Walker ? static_cast<UMeshComponent*>(Walker->GetMesh()) : Foe ? Foe->FindComponentByClass<UMeshComponent>() : nullptr;
 	if (!Body || !Body->GetMaterial(0))
 	{
 		return;
@@ -396,7 +398,7 @@ void UBSAaaHeroLook::Restore(FVeil& Veil)
 	Veil.Slots.Reset();
 }
 
-void UBSAaaHeroLook::StepVeil(ACharacter& Foe, float Want, bool bDead, float Dt)
+void UBSAaaHeroLook::StepVeil(AActor& Foe, float Want, bool bDead, float Dt)
 {
 	FVeil* Mine = Veils.FindByPredicate([&Foe](const FVeil& V) { return V.Foe.Get() == &Foe; });
 	if (!Mine)
@@ -466,6 +468,20 @@ void UBSAaaHeroLook::StepVeils(const APawn& Pawn, const FBSAaaView& View, float 
 		const bool bBlocks = bHero && bPlay && !Boss->IsDead() && Occlusion.Blocks(View.At, Feet, Boss->GetActorLocation() - FVector(0, 0, Half), Half * 2.f, Boss->GetSimpleCollisionRadius() * Wider);
 		// Moins effacé qu'un ennemi : à 0,8 le géant disparaissait, et son coup avec lui
 		StepVeil(*Boss, bBlocks ? FBSAaaOcclusion::BlockTarget(true) : 0.f, Boss->IsDead(), Dt);
+	}
+	// Blocs du Recycleur : hauts comme le héros, ils restent solides mais laissent voir le combat
+	for (TActorIterator<ABSRecycleurCube> It(GetWorld()); It; ++It)
+	{
+		ABSRecycleurCube* Cube = *It;
+		const FVector At = Cube->GetActorLocation();
+		const float Half = Cube->GetHalfSizeCm();
+		float Want = 0.f;
+		if (bPlay && !Cube->IsBroken())
+		{
+			Want = FBSAaaOcclusion::BlockNear(View.At, At, Half);
+			if (bHero && Occlusion.Blocks(View.At, Feet, At - FVector(0, 0, Half), Half * 2.f, Half * Wider)) { Want = FMath::Max(Want, FBSAaaOcclusion::BlockTarget(true)); }
+		}
+		StepVeil(*Cube, Want, Cube->IsBroken(), Dt);
 	}
 	for (int32 I = Veils.Num() - 1; I >= 0; --I)
 	{

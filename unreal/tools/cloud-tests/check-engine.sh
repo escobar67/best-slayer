@@ -32,7 +32,7 @@ inc() { printf '"-I%s"\n' "$out/gen" "$src/Public" "$src/Private" "$src"; printf
 { inc; printf '%s\n' -std=c++20 -fsyntax-only -ferror-limit=0 -fno-caret-diagnostics -fno-color-diagnostics -Wno-everything \
 	-Wshadow -Wshadow-field-in-constructor -Wshadow-uncaptured-local -Wreturn-type -Wunused-result -Wdeprecated-declarations \
 	-Winconsistent-missing-override -Woverloaded-virtual -Wdelete-incomplete -Wuninitialized -Wformat -Wunused-variable -Wswitch \
-	-Wc++11-narrowing -Waddress-of-temporary -Wvla; } > "$out/clang.rsp"
+	-Wc++11-narrowing -Waddress-of-temporary -Wvla -Wmismatched-tags; } > "$out/clang.rsp"
 { inc; printf '%s\n' -std=c++20 -fsyntax-only -Wshadow -fno-diagnostics-show-caret -fdiagnostics-color=never; } > "$out/gcc.rsp"
 export BS_OUT="$out" BS_SRC="$src"
 # Trois passes : avec le PCH partagé du moteur (comme le PC) ; sans (ce qui ne tient que grâce à lui = include à ajouter) ;
