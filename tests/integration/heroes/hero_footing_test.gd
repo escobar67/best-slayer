@@ -253,3 +253,25 @@ func test_running_legs_do_not_shake_between_physics_ticks() -> void:
 	Engine.max_fps = fps
 	assert_int(seen["n"]).is_greater(20)
 	assert_float(seen["worst"]).override_failure_message("saut de %.3f m" % seen["worst"]).is_less(0.06)
+
+
+## Combo de Demain-9 : la jambe qui frappe ne finit pas le petit pas réflexe commencé avant le coup.
+## Sinon ce pas tire le pied vers le sol pendant que le coup le lève (deux secousses d'un quart de tour par image).
+func test_the_kicking_leg_drops_its_reflex_step() -> void:
+	var hero := _spawn("demain_9")
+	await _hold(hero, 150)
+	var feet := hero.get_node("Body/Model").find_child("HeroFeet", true, false)
+	var sk := feet.get_parent() as Skeleton3D
+	var kicks := [0, 0]   # images de coup vues, images où la jambe qui frappe fait encore un pas
+	var watch := func() -> void:
+		var side: int = feet.get("kicking")
+		var high: bool = side >= 0 and (feet.call("foot_position", side) as Vector3).y - hero.global_position.y > 0.4
+		if high:
+			kicks[0] += 1
+			kicks[1] += int(feet.call("stepping", side))
+	sk.skeleton_updated.connect(watch)
+	((feet.get("_st") as Array)[1] as RefCounted).set("step", 0.0)   # pied droit en plein pas quand le coup part
+	await _hold(hero, 20, Vector2.ZERO, InputFrame.ATTACK)
+	sk.skeleton_updated.disconnect(watch)
+	assert_int(kicks[0]).is_greater(3)
+	assert_int(kicks[1]).is_equal(0)

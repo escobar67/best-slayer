@@ -11,6 +11,17 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-31 (Claude, fil « Avancer et compléter les manques du jeu », PR 585) : **lot 2, défauts les plus visibles** (Godot seulement).
+  **Soigneur** : le cône gris devient un orgue à vapeur (`soigneur_shape.gd`, procédural, ~9 800 triangles, maillages partagés) : robe de tôle,
+  soufflet, sept tuyaux de cuivre en éventail, crosse à lanterne qui se balance. Filaments de soin (`fx_heal_thread.gdshader`) : ils pendent
+  puis se tendent, des gouttes coulent vers le blessé ; seuls les corps vraiment soignés s'éclairent. **Butin** : éclats d'XP petits et taillés, visibles
+  0,9 s après la mort, allumés quand ils sont attirés (`feedback.json > xp_gem`, `fx_xp_gem.gdshader`) ; une forme par ressource (pièces,
+  lingot, scories, goutte, fémur, prisme), posée sur les estrades. **Dissolution** : les corps peints au sommet gardent leurs couleurs (ils
+  blanchissaient). **Demain-9** : la jambe qui frappe abandonne son pas réflexe ; en course, 38 et 32 rad/s disparaissent, il reste une
+  secousse de 57 rad/s quand le coup part pendant la poussée de cette jambe. Outils : `capture_modele_soigneur.gd`, `capture_cristaux.gd`
+  → `production/qa/evidence/soigneur-2026-12-31/`. data_version 291. Relecteurs neufs : 5,5 puis 6/10, défauts de code corrigés ensuite.
+  Reste : tuyaux qui se confondent avec la brique orange de la Fonderie, Sève proche du turquoise du Fantassin, butin sans ombre de
+  contact, main gauche inerte, Unreal à porter.
 - 2026-12-30 (Claude, fil « lancer des fils pour avancer », branche `claude/project-thread-ggc43y`, PR 584) : **points restés sous AAA
   après les réels**. **Dépouilles** : les morts se heurtent et s'empilent (couche `BossRagdoll.CROWD_LAYER`, ignorée du jeu).
   **Soigneur et Volant**, sans squelette, disparaissaient en 0,2 s : `parts_corpse.gd` rend leurs pièces à la physique

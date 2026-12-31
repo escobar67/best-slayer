@@ -9,6 +9,9 @@ render_mode diffuse_lambert_wrap, specular_schlick_ggx, cull_disabled, depth_dra
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform bool use_tex = true;
+// Couleurs peintes au sommet (Soigneur, membranes du Volant), en sRGB ou linéaires comme dans leur matière d'origine
+uniform bool use_vertex_color = false;
+uniform bool vertex_color_srgb = false;
 uniform vec4 albedo_color : source_color = vec4(1.0);
 uniform float roughness = 0.8;
 uniform float metallic = 0.0;
@@ -85,6 +88,9 @@ void fragment() {
 	vec4 base = albedo_color;
 	if (use_tex) {
 		base *= texture(albedo_tex, UV);
+	}
+	if (use_vertex_color) {
+		base.rgb *= vertex_color_srgb ? pow(COLOR.rgb, vec3(2.2)) : COLOR.rgb;
 	}
 	float edge = 1.0 - smoothstep(c, c + edge_width, v);
 	float charred = 1.0 - smoothstep(c + edge_width, c + edge_width + char_width, v);

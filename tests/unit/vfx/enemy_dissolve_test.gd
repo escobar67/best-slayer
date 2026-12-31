@@ -156,3 +156,16 @@ func test_dying_enemy_corpse_dissolves_then_is_freed() -> void:
 	assert_int(dissolving).override_failure_message("aucune surface en dissolution").is_greater(0)
 	await get_tree().create_timer(float(plan["duration"]) + 0.3).timeout
 	assert_object(world.get_node_or_null("Depouilles/Depouille")).override_failure_message("dépouille non libérée").is_null()
+
+
+## Un corps peint au sommet (Soigneur, ailes du Volant) garde ses couleurs quand il se dissout : sans cela il blanchissait
+## d'un coup, une image après être tombé.
+func test_vertex_painted_bodies_keep_their_colours() -> void:
+	var src := StandardMaterial3D.new()
+	src.vertex_color_use_as_albedo = true
+	src.vertex_color_is_srgb = true
+	var m := EnemyDissolve.make_material(src, EnemyDissolve.config({}), Color.WHITE, 1.0)
+	assert_bool(m.get_shader_parameter("use_vertex_color")).is_true()
+	assert_bool(m.get_shader_parameter("vertex_color_srgb")).is_true()
+	assert_bool(EnemyDissolve.make_material(StandardMaterial3D.new(), EnemyDissolve.config({}), Color.WHITE, 1.0)
+		.get_shader_parameter("use_vertex_color")).is_false()

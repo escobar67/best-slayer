@@ -276,8 +276,10 @@ func _foot(sk: Skeleton3D, xf: Transform3D, side: int, delta: float, pos: Vector
 	# Demi-tour sec vers une cible : les pieds tournent avec le corps au lieu de rester vissés
 	var hold: bool = st.low and absf(_yaw_rate) < 14.0 and (pushing if running else minf(clip_v, world_v) < (brake_step_mps if braking else clip_step_mps))
 	var before := st.off
-	if running:
-		st.step = -1.0   # la course reprend la jambe là où le pas réflexe l'a laissée
+	# La course, ou un coup de cette jambe, la reprend là où le pas réflexe l'a laissée : poursuivi pendant le coup, le
+	# pas tirait le pied vers le sol au moment où il monte (à-coup de 57 rad/s au 2e enchaînement en course)
+	if running or side == kicking and h > contact_m:
+		st.step = -1.0
 	if st.step >= 0.0:
 		_advance_step(st, smooth, delta, side)
 	elif hold:

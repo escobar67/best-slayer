@@ -139,3 +139,35 @@ func test_boss_reward_is_dropped_already_attracted() -> void:
 	for p: Node in _pickups():
 		assert_bool(p.get("magnetized")).is_true()
 	assert_int(server.wallet(1).amount("rift_dust")).is_equal(0)
+
+
+## Chaque ressource a sa forme : on la reconnaît au sol sans lire sa couleur (daltonisme).
+func test_each_resource_has_its_own_shape_on_the_ground() -> void:
+	var shapes := {}
+	for id: String in ["gold", "ferrite", "ash", "sap", "bones", "rift_dust"]:
+		var pickup := auto_free(LootPickup.new()) as Node3D
+		pickup.set("resource", id)
+		add_child(pickup)
+		var mesh := (pickup.get("_mesh") as MeshInstance3D).mesh
+		assert_int(mesh.get_faces().size() / 3).override_failure_message(id).is_between(8, 400)
+		shapes[mesh] = id
+	assert_int(shapes.size()).is_equal(6)
+
+
+## Un ennemi tué sur une estrade : son butin se voit posé dessus, pas enterré dedans.
+func test_loot_on_a_platform_is_shown_on_top_of_it() -> void:
+	var slab := auto_free(StaticBody3D.new()) as StaticBody3D
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(2.0, 0.6, 2.0)
+	cs.shape = box
+	slab.add_child(cs)
+	slab.position = Vector3(300, 0.3, 300)
+	add_child(slab)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	for script: GDScript in [LootPickup, preload("res://src/gameplay/progression/xp_gem.gd")]:
+		var item := auto_free(script.new()) as Node3D
+		item.position = Vector3(300, 0.5, 300)
+		add_child(item)
+		assert_float((item.get("_mesh") as MeshInstance3D).global_position.y).is_greater(0.6)

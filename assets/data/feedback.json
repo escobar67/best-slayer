@@ -290,6 +290,7 @@
 		"elite_mult": 1.6,
 		"color": "#FFE9C4"
 	},
+	"xp_gem": {"size_m": 0.13, "size_per_value_m": 0.012, "size_max_m": 0.24, "rest_y_m": -0.3, "bob_m": 0.05, "reveal_delay_s": 0.9, "reveal_s": 0.35},
 	"enemy_ragdoll": {
 		"_doc": "Pantins des petits ennemis (enemy_ragdoll.gd) : max par qualité (au-delà, mort animée) ; push, lift, topple (m/s), spin (rad/s) ; types : os ou parts, push_mult, topple_mult, tumble_rps.",
 		"enabled": true, "max": [0, 6, 12], "fall_s": 4.6, "vary": 0.25, "spread_deg": 16.0, "carry": 0.5, "carry_max_mps": 3.0,

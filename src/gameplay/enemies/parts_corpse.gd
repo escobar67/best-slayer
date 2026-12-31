@@ -24,8 +24,6 @@ const FxBursts := preload("res://src/vfx/aaa/fx_bursts.gd")
 const TAG := &"corpse_part"
 ## Méta d'une matière qui éclaire (lanterne, yeux) : elle devient un verre éteint ; celle du corps garde sa couleur.
 const LIGHT := &"corpse_light"
-## Méta d'une matière colorée par ses sommets : teinte moyenne, reprise par la dissolution qui les ignore.
-const MEAN := &"corpse_albedo"
 const P4_AMBIENT := 4
 
 var enemy: Node3D
@@ -325,8 +323,6 @@ static func _dissolve(corpse: Node3D, bodies: Array[RigidBody3D], pivot: Node3D,
 	for mi: MeshInstance3D in corpse.find_children("*", "MeshInstance3D", true, false):
 		if mi.material_override != null and mi.mesh != null:   # la dissolution remplace les matières de surface
 			var src := mi.material_override
-			if src.has_meta(MEAN):
-				(src as BaseMaterial3D).albedo_color = src.get_meta(MEAN)   # matière propre à cet ennemi : aucun voisin touché
 			for i in mi.mesh.get_surface_count():
 				mi.set_surface_override_material(i, src)
 			mi.material_override = null
