@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-31, nuit (Claude, tâche de nuit, branche `claude/nuit-1231-golden` → `claude/project-thread-nyxdc1`) : **cartes, salon et écran de fin du Débordement
+  comparés au jeu Godot, 0 écart.** Module cloud `cartes_golden` (tests `BestSlayer.CartesGolden.*`), références `Private/PvP/Tests/BSCartesGolden.h`, régénérées par
+  `godot --headless --path . unreal/tools/cloud-tests/modules/cartes_golden.tscn`. Couvre : 54 suites de 30 offres de niveau (`pvp_items.gd > roll_level_offer` :
+  attaque, défense, augment de kit, spéciale, malchance, repli quand tous les objets sont au maximum, prises rognées aux plafonds), Sceau de l'ultime, Poche profonde
+  et Coup de grâce, bots « aléatoire » du salon tirés par graine (`pvp_lobby_model.gd > resolve`, graines négatives et 64 bits comprises), défilement des choix,
+  pourcentages des Fanaux, raison, titre, résultat et meilleures valeurs de l'écran de fin. Données : `pvp_items.json` tel quel (sans `Data/reglages`).
+  Chaque famille vue rouge sur une valeur faussée. Pas d'autre fichier du jeu touché. **Attend le PC** : `Automation RunTests BestSlayer.CartesGolden`.
 - 2026-12-31, nuit (Claude, même fil, PR 582) : **2e relecture sur le PC (5,5/10, plus sévère que la 1re), défauts de combat corrigés.** Passage PC sur `573219ee` : 1 228 tests, 0 rouge,
   10 parties gagnées sur 11. Écran noir au Radôme = un éclat de pierre des effets, énorme près de la lentille : taille bornée selon la distance à l'œil (`BSVfxSim.cpp`, `StoneSpan`) ;
   mort d'un boss cadrée 4 s et héros écarté de la dépouille (`BossCameraFallS`, `FBSEndShot::StepOut`, `UBSEndStage::ClearCorpse`) ; vêtements blancs moins brûlés (`PALE_KNEE`,
