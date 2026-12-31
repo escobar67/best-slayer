@@ -177,6 +177,9 @@ ROUGE_FRANC = r"""
 float red = saturate((Raw.r / (max(Raw.g, Raw.b) + 0.002) - 1.35) * 1.6);
 return lerp(Sat, Raw.r * (Amount < 0.0 ? float3(0.34, 0.2, 0.11) : float3(0.8, 0.02, 0.014)), red * abs(Amount));
 """
+# Une matière très claire garde du relief sous les lampes : au-delà de 0,28 de clarté elle est retenue, le reste ne bouge pas.
+# Knee : presentation.json > readability > heroes > pale_knee (0 = aucun effet).
+PALE_KNEE = "return Base * saturate(1.0 + Knee * (0.28 - Base.g));"
 # Rang de lumière d'un corps dans la foule (FBSCrowdRank ; contour_personnages.json > rangs > image). Rank > 0 : recul ;
 # Rank < 0 : il prépare un coup (-1), ou c'est un Élite. Les héros n'en reçoivent pas ; un boss s'éclaire par son réglage Brightness.
 # clair_menage, fond_clair : une matière déjà claire monte moins, et recule davantage ; ni crème devant, ni phare au fond.
@@ -341,6 +344,9 @@ def build_master(name, two_sided, pieces=False, dissolve=False, near=True, plain
     MEL.connect_material_expressions(_expr(mat, unreal.MaterialExpressionConstant, -500, 1150, r=1.0), "", grime, "B")
     MEL.connect_material_expressions(noise, "", grime, "Alpha")
     final_color = _mul(mat, _mul(mat, tinted, brightness, -400, -300), grime, -250, -300)
+    if not (plain or dissolve or pieces):   # les héros seuls : la foule a ses propres réglages de clarté (RANG)
+        final_color = _custom(mat, "Clair retenu", PALE_KNEE, [("Base", final_color), ("Knee", _scalar(mat, "PaleKnee", 0.0, -400, -450))],
+                              unreal.CustomMaterialOutputType.CMOT_FLOAT3, -150, -400)
 
     # Rugosité (vert) et métal (bleu) de la carte glTF, × facteurs glTF × échelles du look.
     rm = _tex(mat, "MetallicRoughness", white_masks(), masks, -1400, 150)
@@ -619,6 +625,8 @@ def _look_from_data(model_id, ref):
         return dict(NEUTRAL_LOOK)
     if source.startswith("heroes/"):
         look = _hero_look(os.path.splitext(os.path.basename(source))[0])
+        with open(os.path.join(PROJECT, "Data", "presentation.json"), encoding="utf-8") as f:
+            look["pale_knee"] = json.load(f).get("readability", {}).get("heroes", {}).get("pale_knee", 0.0)
         # Couleur d'albédo imposée par le jeu à un accessoire (ivoire des remparts de Brèche, hero_hit_present.gd)
         if ref.get("albedo"):
             # Le jeu REMPLACE la couleur après PaintedLook (hero_hit_present.gd) : teinte et luminosité du look perdues
@@ -766,6 +774,8 @@ def make_instance(model_id, slot_name, source, master, look, folder, glb, textur
         "Saturation": look.get("saturation", 1.0), "Brightness": 1.0, "RimAlbedo": look.get("rim_albedo", 0.0),
         "GltfEmissiveStrength": float(strength), "Glow": float(look.get("glow", 1.0)), "Rim": look.get("rim", 0.0), "RimPower": look.get("rim_power", 4.0),
     }
+    if look.get("pale_knee"):
+        scalars["PaleKnee"] = look["pale_knee"]
     if look.get("red_keep"):
         scalars["RedKeep"] = look["red_keep"]
     if look.get("rest", 1.0) != 1.0:

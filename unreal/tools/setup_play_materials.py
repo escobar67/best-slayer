@@ -148,8 +148,8 @@ def danger_zone():
     """Décalque des zones de danger (fx_telegraph_decal.gdshader). Tailles en mètres, posées par BSAaaZoneDecal ; les
     formules sont relues telles quelles par l'aperçu cloud (unreal/tools/aaa-preview)."""
     mat = fresh_material("M_DangerZone")
-    mat.set_editor_property("material_domain", unreal.MaterialDomain.MD_DEFERRED_DECAL)
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property("material_domain", unreal.MaterialDomain.MD_DEFERRED_DECAL)
     uv = expr(mat, unreal.MaterialExpressionTextureCoordinate, -1200, 0)
     color = vector(mat, "Color", unreal.LinearColor(1.0, 0.12, 0.08, 1.0), -1200, 150)
     size = vector(mat, "Size", unreal.LinearColor(2.0, 2.0, 0.0, 0.0), -1200, 250)

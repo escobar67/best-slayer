@@ -57,6 +57,11 @@ public:
 	static float FreePast(const FVector& Origin, const FVector& Goal, const FVector& Ball, float RadiusCm);
 	/** Épaisseur d'un os, bornée pour que le héros collé à la dépouille reste dehors : les plans qui la traversent comptent encore. */
 	static float BoneRadius(const FVector& Origin, const FVector& Bone, float RadiusCm);
+	/**
+	 * Pas à faire (cm, à plat) pour sortir d'une dépouille : le plus court des seize directions qui met Feet à RadiusCm de tous
+	 * les points à hauteur d'homme. Nul s'il est déjà dehors, ou si aucune issue n'est à moins de 12 m.
+	 */
+	static FVector StepOut(const FVector& Feet, const TArray<FVector>& Points, float RadiusCm);
 	/** Vrai si une caméra de cinéma est décrite (sinon la caméra de jeu reste). */
 	bool HasShot() const { return Keys.Num() > 0; }
 

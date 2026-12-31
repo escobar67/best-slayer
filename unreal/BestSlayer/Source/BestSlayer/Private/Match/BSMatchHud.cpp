@@ -57,9 +57,6 @@ namespace
 	constexpr float MatchEndDelayS = 2.4f;
 	/** Boss à terre : le plan de fin se regarde encore, voile levé, avant le bilan (s). */
 	constexpr float MatchEndBeatS = 1.9f;
-	/** Voile du haut de l'écran : les textes se lisent aussi sur un ciel clair (hauteur en px à 1080p, opacité). */
-	constexpr float MatchTopVeilPx = 200.f;
-	constexpr float MatchTopVeil = 0.5f;
 	const FLinearColor MatchCurse = FLinearColor(FColor(190, 140, 255));
 
 	float MatchToastAlpha(double Age, double Life)
@@ -885,7 +882,7 @@ int32 UBSMatchHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementList&
 	if (L.Kind == EBSWaveLineKind::Wave)
 	{
 		const FText Left = MatchText(BSHudWords::Foes(D.GetAliveEnemies(), Remain));
-		TextCentered(Out, Layer, Geo, Cx, Under, Left, Readable(BodyFont, 18.f, S, BasePx), WithAlpha(Palette::TextDim, A));
+		TextCentered(Out, Layer, Geo, Cx, Under, Left, Readable(BodyFont, 20.f, S, BasePx), WithAlpha(Palette::Ivory, 0.92f * A), 2.f * S);
 		Under += Row(28.f) * S;
 	}
 	if (L.Kind == EBSWaveLineKind::BreakNext) { Under += BSHudGuides::PaintComing(Geo, Out, Layer, Under, D.GetRun().GetFlow().GetNewcomers(), A, GuideStyle(S)); }
@@ -1276,12 +1273,7 @@ int32 UBSMatchHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Al
 		Box(OutDrawElements, Layer, AllottedGeometry, FVector2f(0.f, Screen.Y - Bar), FVector2f(Screen.X, Bar), Palette::Ink);
 		return PaintEnd(AllottedGeometry, OutDrawElements, Layer + 1, S, *D);
 	}
-	if (const float Veil = MatchTopVeil * HudAlpha(); Veil > 0.005f)
-	{
-		Gradient(OutDrawElements, Layer, AllottedGeometry, FVector2f(0.f, 0.f), FVector2f(static_cast<float>(AllottedGeometry.GetLocalSize().X), MatchTopVeilPx * S), false,
-			{{0.f, WithAlpha(Palette::Ink, Veil)}, {0.45f, WithAlpha(Palette::Ink, Veil * 0.6f)}, {1.f, WithAlpha(Palette::Ink, 0.f)}});
-		++Layer;
-	}
+	BSHudGuides::PaintTopShade(AllottedGeometry, OutDrawElements, Layer++, S, HudAlpha());
 	Layer = PaintEdges(AllottedGeometry, OutDrawElements, Layer);
 	const float Px = S * HudScale;
 	Layer = PaintBossShow(AllottedGeometry, OutDrawElements, Layer, S);

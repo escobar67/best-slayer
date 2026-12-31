@@ -119,6 +119,24 @@ BS_TEST(FBSEndStageRoomTest, "BestSlayer.Presentation.EndStage.Room")
 	BS_PASS;
 }
 
+BS_TEST(FBSEndStageCorpseTest, "BestSlayer.Presentation.EndStage.SortirDeLaDepouille")
+{
+	// Une carcasse de 6 m sur 3, le héros sous son ventre, plus près du flanc
+	TArray<FVector> Body;
+	for (int32 I = 0; I <= 6; ++I)
+	{
+		for (int32 K = 0; K <= 3; ++K) { Body.Add(FVector(I * 100.0, K * 100.0, 120.0)); }
+	}
+	const FVector Feet(300.0, 80.0, 0.0);
+	const FVector Way = FBSEndShot::StepOut(Feet, Body, 150.f);
+	BS_TRUE("il sort", Way.Size() > 1.0);
+	BS_TRUE("par le flanc le plus proche", Way.Y < 0.0 && Way.Size() < 320.0);
+	BS_TRUE("dehors, plus rien ne le pousse", FBSEndShot::StepOut(Feet + Way, Body, 150.f).Size() < 0.01);
+	for (FVector& P : Body) { P.Z = 600.0; }
+	BS_TRUE("un corps loin au-dessus de lui ne le pousse pas", FBSEndShot::StepOut(Feet, Body, 150.f).Size() < 0.01);
+	BS_PASS;
+}
+
 BS_TEST(FBSEndStageFollowTest, "BestSlayer.Presentation.EndStage.Follow")
 {
 	using namespace BSEndStageTestKit;
