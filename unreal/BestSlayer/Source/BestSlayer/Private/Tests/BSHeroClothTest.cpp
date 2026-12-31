@@ -290,7 +290,7 @@ namespace
 
 BS_TEST(FBSHeroClothBonesTest, "BestSlayer.HeroCloth.OsDuModele")
 {
-	const int32 Wanted[3] = {20, 65, 12};
+	const int32 Wanted[3] = {29, 65, 12};
 	for (int32 I = 0; I < 3; ++I)
 	{
 		FClothRun Run(ClothHeroes[I]);
@@ -552,6 +552,108 @@ BS_TEST(FBSHeroClothRightSideOutTest, "BestSlayer.HeroCloth.JamaisRetournee")
 		Play.Go(TEXT("repos"), 0.5, Rate, 0.0, 0.0, Look);
 		BS_TRUE("la toile ne passe jamais devant le héros", Least > -0.26);
 	}
+	BS_PASS;
+}
+
+BS_TEST(FBSHeroClothArmTest, "BestSlayer.HeroCloth.CapeDerriereLeBras")
+{
+	// Vu de dos, la cape du Fantassin recouvre son bras gauche : aucun point ne passe devant lui, sinon le bras la traverse et
+	// elle reste de l'autre côté jusqu'au geste suivant. « Devant » se lit sur le buste, près du bras (6 cm de part et d'autre).
+	const TCHAR* const Limb[3] = {TEXT("mixamorig_LeftArm"), TEXT("mixamorig_LeftForeArm"), TEXT("mixamorig_LeftHand")};
+	for (const double Rate : {30.0, 60.0, 144.0})
+	{
+		FClothPlay Play(TEXT("fantassin"));
+		const int32 Chest = Play.Skeleton.Find(TEXT("mixamorig_Spine2"));
+		const FBSPoseQuat Upright = Play.Skeleton.Global(Play.Skeleton.Rest, Chest).Rot.Inverse();
+		const int32 Row = Play.Config.Sheets[0].Chains[0].Bones.Num() + 1;
+		const int32 CapePoints = Play.Config.Sheets[0].Chains.Num() * Row;
+		int32 Frames = 0, Through = 0;
+		const auto Look = [&]
+		{
+			const auto At = [&Play](int32 Bone) { return Play.World.Child(Play.Skeleton.Global(Play.Pose, Bone)); };
+			const FVector Ahead = (At(Chest).Rot * Upright).Rotate(FVector(0.0, 1.0, 0.0));
+			const TArray<FVector> P = Play.Cloth.Points();
+			bool bThrough = false;
+			for (int32 L = 0; L < 2; ++L)
+			{
+				const FVector A = At(Play.Skeleton.Find(Limb[L])).Pos;
+				const FVector Axis = At(Play.Skeleton.Find(Limb[L + 1])).Pos - A;
+				const FVector Flat = Axis - Ahead * FVector::DotProduct(Axis, Ahead);
+				for (int32 I = 0; I < CapePoints; ++I)
+				{
+					if (I % Row == 0) { continue; } // l'attache, cousue sous l'épaulière
+					const FVector D = P[I] - A;
+					const FVector Spot = D - Ahead * FVector::DotProduct(D, Ahead);
+					const double T = FMath::Clamp(FVector::DotProduct(Spot, Flat) / FMath::Max(Flat.SizeSquared(), 1e-9), 0.0, 1.0);
+					const double Before = FVector::DotProduct(D - Axis * T, Ahead);
+					bThrough = bThrough || ((Spot - Flat * T).Size() < 0.06 && Before > 0.0 && Before < 0.4);
+				}
+			}
+			++Frames;
+			Through += bThrough ? 1 : 0;
+		};
+		Play.Go(TEXT("repos"), 0.6, Rate, 0.0);
+		Play.Go(TEXT("course"), 1.0, Rate, 7.0, 0.0, Look);
+		Play.Go(TEXT("dash"), 0.2, Rate, 20.0, 0.0, Look);
+		Play.Go(TEXT("repos"), 0.5, Rate, 0.0, 0.0, Look);
+		Play.Go(TEXT("revers"), 0.42, Rate, 1.5, 0.0, Look);
+		Play.Go(TEXT("coup"), 0.75, Rate, 2.5, 0.0, Look);
+		Play.Go(TEXT("repos"), 0.5, Rate, 0.0, 0.0, Look);
+		Play.Go(TEXT("montee"), 0.75, Rate, 4.0, 0.0, Look);
+		Play.Go(TEXT("repos"), 0.5, Rate, 0.0, 0.0, Look);
+		BS_TRUE("le bras ne traverse pas la cape (3 % des images au plus)", Through * 100 <= Frames * 3);
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSHeroClothFrontTest, "BestSlayer.HeroCloth.PanDeDevantVivant")
+{
+	// Le pan court du Fantassin est une toile, pas une plaque collée au torse : à la course il bouge, vu du buste
+	FClothPlay Play(TEXT("fantassin"));
+	const int32 Chest = Play.Skeleton.Find(TEXT("mixamorig_Spine2"));
+	Play.Go(TEXT("course"), 1.0, 60.0, 7.0);
+	FVector Low(9.0, 9.0, 9.0), High(-9.0, -9.0, -9.0);
+	Play.Go(TEXT("course"), 1.0, 60.0, 7.0, 0.0, [&]
+	{
+		const FBSPoseBone At = Play.World.Child(Play.Skeleton.Global(Play.Pose, Chest));
+		const FVector D = At.Rot.Inverse().Rotate(Play.Cloth.Points().Last() - At.Pos);
+		Low = FVector(FMath::Min(Low.X, D.X), FMath::Min(Low.Y, D.Y), FMath::Min(Low.Z, D.Z));
+		High = FVector(FMath::Max(High.X, D.X), FMath::Max(High.Y, D.Y), FMath::Max(High.Z, D.Z));
+	});
+	BS_TRUE("le bas du pan bouge d'au moins 3 cm", (High - Low).Size() > 0.03);
+	BS_PASS;
+}
+
+BS_TEST(FBSHeroClothFaceTest, "BestSlayer.HeroCloth.FaceDeLaToile")
+{
+	// Chaque os de la cape présente la même face que la toile autour de lui : de travers, la doublure perce et fait des trous noirs
+	FClothPlay Play(TEXT("fantassin"));
+	const TArray<FBSClothChain>& Cape = Play.Config.Sheets[0].Chains;
+	const int32 Row = Cape[0].Bones.Num() + 1;
+	int32 Seen = 0, Wrong = 0;
+	const auto Look = [&]
+	{
+		const TArray<FVector> P = Play.Cloth.Points();
+		for (int32 C = 1; C + 1 < Cape.Num(); ++C)
+		{
+			for (int32 J = 1; J + 1 < Row; ++J)
+			{
+				const auto Tip = [&](int32 Chain) { return Play.Skeleton.Global(Play.Skeleton.Rest, Play.Skeleton.Find(Cape[Chain].Bones[J])).Pos; };
+				const int32 Bone = Play.Skeleton.Find(Cape[C].Bones[J]);
+				const FBSPoseBone Stand = Play.Skeleton.Global(Play.Skeleton.Rest, Bone);
+				const FVector Down = Stand.Pos - Play.Skeleton.Global(Play.Skeleton.Rest, Play.Skeleton.Find(Cape[C].Bones[J - 1])).Pos;
+				const FVector Face = Stand.Rot.Inverse().Rotate(FVector::CrossProduct(Down, Tip(C + 1) - Tip(C - 1)).GetSafeNormal());
+				const int32 I = C * Row + J;
+				const FVector Cloth = FVector::CrossProduct(P[I + 1] - P[I], P[I + Row + 1] - P[I - Row + 1]).GetSafeNormal();
+				const FVector Shown = Play.World.Child(Play.Skeleton.Global(Play.Pose, Bone)).Rot.Rotate(Face);
+				++Seen;
+				Wrong += FVector::DotProduct(Cloth, Shown) < 0.5 ? 1 : 0; // plus de 60 degrés d'écart
+			}
+		}
+	};
+	Play.Go(TEXT("course"), 0.8, 60.0, 7.0);
+	for (const TCHAR* Clip : {TEXT("course"), TEXT("repos"), TEXT("revers"), TEXT("coup"), TEXT("montee"), TEXT("repos")}) { Play.Go(Clip, 0.6, 60.0, 1.5, 0.0, Look); }
+	BS_TRUE("les os suivent la face de la toile (3 % de travers au plus)", Wrong * 100 <= Seen * 3);
 	BS_PASS;
 }
 

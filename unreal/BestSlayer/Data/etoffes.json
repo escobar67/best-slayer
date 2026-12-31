@@ -5,7 +5,8 @@
 		"chains : points = attaches des os de haut en bas, le dernier est l'ourlet. Deux chaînes qui se suivent sont voisines (tissu tendu entre elles).",
 		"Tissu reconnu par colours (une règle = conditions [r, v, b, min] toutes vraies) dans zones et hors de holes, ou whole_pieces : pièces entières comprises dans zones.",
 		"attach : fondu du corps vers l'étoffe, en os depuis l'attache. reach : distance aux chaînes où le tissu redevient corps (m). bridge : écart de poids à partir duquel un pont soudé au corps est retiré, à l'attache ; bridge_low : plus bas. mend : ces triangles sont rendus au tissu par bandes au lieu d'être retirés. weight_smooth : passes de lissage des poids d'une chaîne à l'autre, plus il y en a, plus les plis bougent en bloc. seam : deux morceaux à moins de cette distance (m) bougent ensemble, même non soudés. crumb_gap : une petite pièce à plus de cette distance (m) de tout le reste est une miette, retirée.",
-		"Simulation : gravity m/s² ; stiffness = rappel vers la coupe d'origine, par os (1/s²) ; damping, drag (air), lift (air pris de face) en 1/s ; ripple = vagues ; inertia = part du mouvement du héros ressentie ; billow = gonflement en montée et en chute ; whip = fouet à l'arrêt du geste sur les clips whip_clips ; echo_s = retard du voile ; hem_weight = poids de l'ourlet ; max_swing_deg = penché le plus grand de toute la chaîne, max_side_deg = part de côté ; top_share = part de ces deux bornes laissée au haut du pan (1 = partout pareil) ; side_damping = freinage du va-et-vient de gauche à droite (1/s) ; follow = part du roulis du buste suivie ; turn_share = part d'un virage faite avec le héros, le reste ouvre l'étoffe ; spread = écart toléré entre chaînes voisines ; hold = tenue de la nappe : 1, elle garde la largeur et les plis de sa coupe, face au dos du héros ; fan = largeur en plus vers le bas, en part de la coupe ; tip_ms = allure la plus forte d'un bout vu du héros (m/s, 14 par défaut : 23 cm par image à 60 images/s).",
+		"Simulation : gravity m/s² ; stiffness = rappel vers la coupe d'origine, par os (1/s²) ; damping, drag (air), lift (air pris de face) en 1/s ; ripple = vagues ; inertia = part du mouvement du héros ressentie ; billow = gonflement en montée et en chute ; whip = fouet à l'arrêt du geste sur les clips whip_clips ; echo_s = retard du voile ; hem_weight = poids de l'ourlet ; max_swing_deg = penché le plus grand de toute la chaîne, max_side_deg = part de côté ; top_share = part de ces deux bornes laissée au haut du pan (1 = partout pareil) ; side_damping = freinage du va-et-vient de gauche à droite (1/s) ; follow = part du roulis du buste suivie ; turn_share = part d'un virage faite avec le héros, le reste ouvre l'étoffe ; spread = écart toléré entre chaînes voisines ; hold = tenue de la nappe : 1, elle garde la largeur et les plis de sa coupe, face au dos du héros ; fan = largeur en plus vers le bas, en part de la coupe ; face = part de la torsion de la toile suivie par ses os : 1 pour une cape fine, 0 pour une robe épaisse ; tip_ms = allure la plus forte d'un bout vu du héros (m/s, 14 par défaut : 23 cm par image à 60 images/s).",
+		"colliders : membre (bone vers to, radius en m) qui repousse la toile au plus court. only = une seule nappe ; behind ou ahead = cette nappe reste derrière ou devant ce membre, vue du buste ; tent = largeur de toile soulevée de chaque côté (m) ; deep = au-delà de cette distance du mauvais côté, la toile n'est pas ramenée (m, 0,45 par défaut).",
 		"sleeve : manche refaite en miroir du bras droit, là où le modèle est vide sous la cape (os from vers os to, until = part de l'avant-bras couverte, grow = épaisseur, uv = couleur prise dans la texture).",
 		"Changer points, zones ou chaînes demande de relancer prepare-models.ps1 puis import_models.py ; le reste se lit au lancement."
 	],
@@ -60,7 +61,7 @@
 			"free_arm": true,
 			"enabled": true,
 			"gravity": 9.8,
-			"damping": 13,
+			"damping": 8.5,
 			"drag": 4.0,
 			"lift": 0.25,
 			"ripple": 0.55,
@@ -69,7 +70,7 @@
 			"whip": 0.7,
 			"thickness": 0.022,
 			"hem_weight": 1.8,
-			"max_swing_deg": 50,
+			"max_swing_deg": 47,
 			"max_side_deg": 8,
 			"side_damping": 70,
 			"follow": 0.2,
@@ -78,6 +79,7 @@
 			"spin_rads": 40,
 			"hold": 1.0,
 			"fan": 1.0,
+			"face": 1.0,
 			"whip_clips": [
 				"kit__combo_3",
 				"kit__spin",
@@ -87,15 +89,18 @@
 			],
 			"colliders": [
 				{ "bone": "mixamorig_RightUpLeg", "to": "mixamorig_LeftUpLeg", "radius": 0.115 },
-				{ "bone": "mixamorig_LeftUpLeg", "to": "mixamorig_LeftLeg", "radius": 0.11 },
-				{ "bone": "mixamorig_RightUpLeg", "to": "mixamorig_RightLeg", "radius": 0.11 },
+				{ "bone": "mixamorig_LeftUpLeg", "to": "mixamorig_LeftLeg", "radius": 0.11, "only": "cape" },
+				{ "bone": "mixamorig_RightUpLeg", "to": "mixamorig_RightLeg", "radius": 0.11, "only": "cape" },
 				{ "bone": "mixamorig_LeftLeg", "to": "mixamorig_LeftFoot", "radius": 0.09 },
 				{ "bone": "mixamorig_RightLeg", "to": "mixamorig_RightFoot", "radius": 0.09 },
 				{ "bone": "mixamorig_Hips", "to": "mixamorig_Spine1", "radius": 0.125 },
 				{ "bone": "mixamorig_Spine1", "to": "mixamorig_Spine2", "radius": 0.115 },
-				{ "bone": "mixamorig_LeftArm", "to": "mixamorig_LeftForeArm", "radius": 0.06 },
-				{ "bone": "mixamorig_LeftForeArm", "to": "mixamorig_LeftHand", "radius": 0.06 },
-				{ "bone": "mixamorig_LeftHand", "to": "mixamorig_LeftHandMiddle1", "radius": 0.04 },
+				{ "bone": "mixamorig_LeftArm", "to": "mixamorig_LeftForeArm", "radius": 0.08, "behind": "cape", "tent": 0.3 },
+				{ "bone": "mixamorig_LeftForeArm", "to": "mixamorig_LeftHand", "radius": 0.07, "behind": "cape", "tent": 0.3 },
+				{ "bone": "mixamorig_LeftHand", "to": "mixamorig_LeftHandMiddle1", "radius": 0.08, "behind": "cape", "tent": 0.3 },
+				{ "bone": "mixamorig_RightArm", "to": "mixamorig_RightForeArm", "radius": 0.07, "behind": "pan" },
+				{ "bone": "mixamorig_RightForeArm", "to": "mixamorig_RightHand", "radius": 0.07, "behind": "pan" },
+				{ "bone": "mixamorig_RightHand", "to": "mixamorig_RightHandMiddle1", "radius": 0.07, "behind": "pan" },
 				{ "bone": "mixamorig_LeftFoot", "to": "mixamorig_LeftToeBase", "radius": 0.08 },
 				{ "bone": "bs_lame_haut", "to": "bs_lame_bas", "radius": 0.045 }
 			],
@@ -111,6 +116,17 @@
 						{ "name": "cape_m", "points": [[0.2, 0.128, 1.34], [0.24, 0.225, 1.1], [0.26, 0.24, 0.87], [0.275, 0.245, 0.66], [0.285, 0.245, 0.44]] },
 						{ "name": "cape_g", "points": [[0.25, 0.11, 1.33], [0.32, 0.195, 1.1], [0.36, 0.205, 0.87], [0.39, 0.21, 0.67], [0.41, 0.21, 0.47]] },
 						{ "name": "cape_e", "points": [[0.3, 0.08, 1.31], [0.385, 0.13, 1.09], [0.44, 0.125, 0.88], [0.48, 0.12, 0.67], [0.51, 0.12, 0.48]] }
+					]
+				},
+				{
+					"name": "pan",
+					"parent": "mixamorig_Spine2",
+					"stiffness": [200, 110, 70],
+					"spread": [0.8, 1.3],
+					"chains": [
+						{ "name": "pan_a", "points": [[0.08, -0.122, 1.32], [0.075, -0.142, 1.2], [0.08, -0.15, 1.09], [0.09, -0.152, 0.98]] },
+						{ "name": "pan_b", "points": [[0.125, -0.118, 1.32], [0.125, -0.136, 1.2], [0.13, -0.145, 1.09], [0.135, -0.146, 0.98]] },
+						{ "name": "pan_c", "points": [[0.17, -0.092, 1.32], [0.175, -0.096, 1.2], [0.18, -0.104, 1.09], [0.185, -0.108, 0.98]] }
 					]
 				}
 			]
@@ -148,7 +164,9 @@
 				{ "bone": "mixamorig_RightUpLeg", "to": "mixamorig_RightLeg", "radius": 0.1 },
 				{ "bone": "mixamorig_LeftLeg", "to": "mixamorig_LeftFoot", "radius": 0.105 },
 				{ "bone": "mixamorig_RightLeg", "to": "mixamorig_RightFoot", "radius": 0.105 },
-				{ "bone": "mixamorig_Hips", "to": "mixamorig_Spine1", "radius": 0.185 }
+				{ "bone": "mixamorig_Hips", "to": "mixamorig_Spine1", "radius": 0.185 },
+				{ "bone": "mixamorig_RightForeArm", "to": "mixamorig_RightHand", "radius": 0.04, "ahead": "robe_d", "deep": 0.08 },
+				{ "bone": "mixamorig_RightHand", "to": "mixamorig_RightHandMiddle1", "radius": 0.06, "ahead": "robe_d", "deep": 0.08 }
 			],
 			"sheets": [
 				{

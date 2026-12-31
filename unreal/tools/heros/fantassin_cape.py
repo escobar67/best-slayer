@@ -3,7 +3,7 @@
 D'après le splash art (design/art/concepts/fantassin_refs_2026-11-25/ : splash_art_final, corps_4_vues_cape_lames) : une toile fine, usée,
 qui sort de sous l'épaulière gauche et descend en biais, courte près de la colonne, longue derrière le bras gauche. Noir prune en haut,
 turquoise vers les pointes déchirées, trois éclairs. Deux pièces la complètent : la doublure prune, qui dépasse dessous près des
-jambes, et le pan de devant, court, entre le torse et le bras. Le côté droit reste nu : les lames et le bras de cristal se lisent.
+jambes, et le pan de devant, court, entre le torse et le bras, en vraie toile lui aussi. Le côté droit reste nu : les lames et le bras de cristal se lisent.
 
 La cape est une pièce séparée du corps (matière FANTASSIN_CAPE, deux faces cousues bord à bord) : rien n'est soudé au bras ni au
 dos, aucun triangle ne peut se tendre entre les deux. Ses os sont les chaînes d'etoffes.json (points = coupe au repos) ; les poids
@@ -48,11 +48,6 @@ FRONT_UNDER = ((0.22, 0.25), (0.20, 0.80), (0.32, 1.10), (0.40, 0.98), (0.52, 1.
 HOLES = ((0.47, 0.70, 0.011, 0.022, -0.4), (0.88, 0.62, 0.012, 0.024, -0.2))
 BOLTS = ((0.68, 1.03, -0.05, 0.30, 7), (0.46, 0.94, 0.1, 0.20, 6), (1.04, 0.64, -0.3, 0.22, 7), (0.90, 1.06, 0.1, 0.18, 6))    # (s, t, sens, longueur, largeur en px)
 THREADS = 14
-# Pan de devant : colonnes de haut en bas (gauche, derrière, haut), du sternum vers le bras
-FRONT_CUT = (((0.095, -0.122, 1.32), (0.085, -0.142, 1.18), (0.095, -0.150, 1.04), (0.110, -0.152, 0.90)),
-             ((0.150, -0.118, 1.32), (0.150, -0.136, 1.18), (0.160, -0.145, 1.04), (0.170, -0.146, 0.90)),
-             ((0.205, -0.092, 1.31), (0.215, -0.096, 1.18), (0.220, -0.104, 1.04), (0.225, -0.108, 0.90)))
-FRONT_BONES = ("bs_epauliere", "mixamorig_Spine1", "mixamorig_Spine", "mixamorig_Hips")
 # Pointe basse de la lame de gauche : repères rigides, pour que la toile passe dessus (etoffes.json > colliders)
 BLADES = {"bs_lame_haut": (0.080, 0.135, 1.10), "bs_lame_bas": (0.115, 0.105, 0.93)}
 
@@ -224,17 +219,6 @@ def normals(points, tri):
     return out / (np.linalg.norm(out, axis=1)[:, None] + 1e-12)
 
 
-def front_weights(p, index):
-    """Le pan court suit l'épaulière en haut, le torse puis le bassin en bas."""
-    u = np.clip(p[:, 1] * 1.15, 0, 1) * (len(FRONT_BONES) - 1)
-    k = np.minimum(u.astype(int), len(FRONT_BONES) - 2)
-    f = u - k
-    f = f * f * (3 - 2 * f)
-    bones = np.array([index[b] for b in FRONT_BONES])
-    none = np.zeros(len(p))
-    return np.stack([bones[k], bones[k + 1], 0 * k, 0 * k], 1), np.stack([1 - f, f, none, none], 1)
-
-
 def skin_of(p, tri, rim, spot, way, over):
     """Deux faces cousues bord à bord. over : décalage vers l'extérieur (m)."""
     edge = np.zeros(len(p), bool)
@@ -401,7 +385,7 @@ def strip(glb):
 
 def main(source=GLB, target=None):
     spec = json.load(open(glb_cloth.SPEC, encoding="utf-8"))
-    sheet = glb_cloth.hero_sheets(spec, "fantassin")[0]
+    sheet, short = glb_cloth.hero_sheets(spec, "fantassin")
     glb = Glb(*read_glb(source))
     glb.bin = bytearray(glb.bin)
     strip(glb)
@@ -410,7 +394,7 @@ def main(source=GLB, target=None):
     was.update(joints=len(skin["joints"]), binds=skin["inverseBindMatrices"], bin=len(glb.bin))
     glb.gltf["asset"].setdefault("extras", {})[MARK] = was
 
-    cloth = glb_cloth.Cloth(glb, [sheet], None)
+    cloth = glb_cloth.Cloth(glb, [sheet, short], None)
     body = next(i for i, n in enumerate(cloth.nodes) if n.get("name") == "Fantassin")
     marks = [{"parent": "mixamorig_Spine2", "chains": [{"name": name, "points": [at, at]} for name, at in BLADES.items()]}]
     sheets, cloth.sheets = cloth.sheets, marks
@@ -421,14 +405,14 @@ def main(source=GLB, target=None):
     index = cloth.add_bones(cloth.world(body))
     rng = np.random.default_rng(31)
     index.update({cloth.nodes[n].get("name"): k for k, n in enumerate(skin["joints"])})
-    at, before = cut(sheet), cut({"chains": [{"points": c} for c in FRONT_CUT]})
+    at, before = cut(sheet), cut(short)
     plum = lambda q: q  # noqa: E731
     pale = lambda q: np.stack([0.36 + 0.34 * q[:, 0], 0.30 + 0.50 * q[:, 1]], 1)     # pan court : pris au milieu de la carte  # noqa: E731
     tier = lambda q: np.stack([q[:, 0], 0.66 * (1 - np.clip(1 - q[:, 1] / 0.72, 0, 1) ** 1.5)], 1)      # étage du haut : ses pointes virent déjà au turquoise  # noqa: E731
     pieces = []
     torn = holes(rng)
     for shape, gaps, form, card, over, deep, faces_out in (
-            (MAIN, torn, at, plum, 0.0, 1.0, True), (OVER, [], at, tier, 0.007, 1.0, True), (UNDER, [], at, plum, -0.011, 0.9, False),
+            (MAIN, torn, at, plum, 0.0, 1.0, True), (OVER, [], at, tier, 0.012, 1.0, True), (UNDER, [], at, plum, -0.011, 0.9, False),
             (FRONT, [], before, pale, 0.0, 0.6, True), (FRONT_UNDER, [], before, pale, -0.009, 0.5, False)):
         scaled = np.array(shape, float) * [1, 1 / 1.3] if form is before else shape               # le pan court dépasse sa coupe d'un tiers
         p, tri, rim, line, _ = pattern(rng, scaled, gaps)
@@ -455,7 +439,7 @@ def main(source=GLB, target=None):
         spot, turned_n, more = skin_of(p, tri, rim, spot, way, over)
         both = np.concatenate([p, p])
         side = np.r_[np.full(len(p), 0 if faces_out else 1), np.ones(len(p))]
-        put(spot, turned_n, np.concatenate([card(p), card(p)]), side, more, weights(both, sheet, index) if form is at else front_weights(both, index))
+        put(spot, turned_n, np.concatenate([card(p), card(p)]), side, more, weights(both, sheet if form is at else short, index))
     p, _, rim, line = pieces[0][:4]
     loose, root, thin = threads(p, rim, rng)                                  # fils : sans relief, couleur de leur bord
     spot, way = volume(loose, at)
@@ -500,7 +484,7 @@ def main(source=GLB, target=None):
     else:
         glb.gltf["scenes"][0]["nodes"].append(new)
     glb.write(target or source)
-    return "{} os, {} points, {} triangles".format(sum(len(glb_cloth.bone_names(c)) for c in sheet["chains"]), len(points), len(faces))
+    return "{} os, {} points, {} triangles".format(sum(len(glb_cloth.bone_names(c)) for one in (sheet, short) for c in one["chains"]), len(points), len(faces))
 
 
 if __name__ == "__main__":
