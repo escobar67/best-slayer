@@ -14,6 +14,12 @@
 - 2026-12-31 (Claude, fil « Refaire les bruitages en qualité AAA », PR en brouillon posée sur la 582) : **223 événements sonores refaits pour Unreal, 864 fichiers.** Direction « La forge et la Faille »,
   recettes et contrôles dans `unreal/tools/sfx_aaa/` (README), table `Data/audio_refonte.json` lue après `audio_cues.json` (une ligne dans `BSAudioSubsystem.cpp`, à rebaser si la 582 change ce fichier).
   Retour arrière : vider `audio_overlay > events`. Contrôles des sons et de la mêlée verts, jamais écoutés en jeu. **Attend le PC** : compiler, `import_audio.py`, écouter. Reste : `embarquer.py` (compter ces sons).
+- 2026-12-31, fin de nuit (Claude, même fil, PR 582) : **3e relecture (6/10 sur `63f1910b`), défauts d'image corrigés sans le PC.** Passage PC : 1 229 tests, 0 rouge, 8 parties filmées
+  sur 8 gagnées, coupé avant les 3 dernières. Héros brûlés en blanc = lampes d'effets en carré inverse, sans limite de près : nouvelle chute douce (`Vfx/BSSoftLamp.h`, à prendre pour
+  toute lampe d'effet proche d'un corps) ; montants de porte cachés contre la caméra (`ABSMatchMarker::ClearView`) ; caméra qui suit la chute du boss sans viser le ciel (`BSBossCamera`) ;
+  plan de victoire qui fuit une dépouille au premier plan (`FBSEndShot::Foreground`) ; plus de chiffres sur un boss mort ; bandes des Orbites de l'Astrarique en dalles disjointes ;
+  colonne sombre derrière le bilan ; consigne du convoi lisible, effacée sous une annonce ; vie des boss (Q-105). **Rien de cela n'a été vu en jeu : attend le PC.**
+  Restent : antenne du Radôme en bas d'écran, héros mêlé aux ennemis au corps à corps, ultime de Demain-9 à juger à son sommet, éclats de pierre encore bruts.
 - 2026-12-31, nuit (Claude, même fil, PR 582) : **2e relecture sur le PC (5,5/10, plus sévère que la 1re), défauts de combat corrigés.** Passage PC sur `573219ee` : 1 228 tests, 0 rouge,
   10 parties gagnées sur 11. Écran noir au Radôme = un éclat de pierre des effets, énorme près de la lentille : taille bornée selon la distance à l'œil (`BSVfxSim.cpp`, `StoneSpan`) ;
   mort d'un boss cadrée 4 s et héros écarté de la dépouille (`BossCameraFallS`, `FBSEndShot::StepOut`, `UBSEndStage::ClearCorpse`) ; vêtements blancs moins brûlés (`PALE_KNEE`,

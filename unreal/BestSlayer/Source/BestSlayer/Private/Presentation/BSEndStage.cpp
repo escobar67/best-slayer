@@ -385,6 +385,19 @@ float UBSEndStage::FreeView(const FVector& Aim, const FVector& Eye, bool bFrank)
 
 void UBSEndStage::ChooseSide()
 {
+	// Dépouilles : leurs os et leur épaisseur, relevés une fois pour les trente plans essayés
+	TArray<TArray<FVector>> Fallen;
+	TArray<float> Thick;
+	for (const TWeakObjectPtr<AActor>& One : Bulky)
+	{
+		const ABSBossBase* Boss = Cast<ABSBossBase>(One.Get());
+		const USkeletalMeshComponent* Mesh = Boss && Boss->IsDead() && !Boss->IsHidden() ? Boss->GetMesh() : nullptr;
+		if (!Mesh) { continue; }
+		TArray<FVector> Bones;
+		for (int32 Bone = 1; Bone < Mesh->GetNumBones(); ++Bone) { Bones.Add(Mesh->GetBoneLocation(Mesh->GetBoneName(Bone))); }
+		Fallen.Add(Bones);
+		Thick.Add(FMath::Clamp(static_cast<float>(Mesh->Bounds.BoxExtent.GetMin()) * BSEndStageDetail::CorpseBoneShare, BSEndStageDetail::CorpseBoneMinCm, BSEndStageDetail::CorpseBoneMaxCm));
+	}
 	float Best = -1.f;
 	float Chosen = 0.f;
 	float Raised = 0.f;
@@ -399,7 +412,9 @@ void UBSEndStage::ChooseSide()
 			for (const float T : {Shot.GetLastKey() * 0.45f, Shot.GetLastKey(), Shot.GetLastKey() + 4.f})
 			{
 				const FBSEndShot::FPose Pose = Shot.At(T);
-				Score = FMath::Min(Score, FreeView(Pose.Aim, Pose.Eye, true));
+				float View = FreeView(Pose.Aim, Pose.Eye, true);
+				for (int32 I = 0; I < Fallen.Num(); ++I) { View *= 1.f - 0.6f * FBSEndShot::Foreground(Pose, Fallen[I], Thick[I]); }
+				Score = FMath::Min(Score, View);
 			}
 			if (Score > Best + 0.02f)
 			{

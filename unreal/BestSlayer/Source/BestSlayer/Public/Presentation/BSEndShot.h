@@ -58,6 +58,11 @@ public:
 	/** Épaisseur d'un os, bornée pour que le héros collé à la dépouille reste dehors : les plans qui la traversent comptent encore. */
 	static float BoneRadius(const FVector& Origin, const FVector& Bone, float RadiusCm);
 	/**
+	 * Part de l'image (0 à 1) mangée par une dépouille au premier plan : ses os devant le héros, projetés sur dix colonnes.
+	 * Un corps à côté du trajet ne coupe pas la vue du héros, mais il remplit la moitié de l'écran.
+	 */
+	static float Foreground(const FPose& Pose, const TArray<FVector>& Bones, float RadiusCm);
+	/**
 	 * Pas à faire (cm, à plat) pour sortir d'une dépouille : le plus court des seize directions qui met Feet à RadiusCm de tous
 	 * les points à hauteur d'homme. Nul s'il est déjà dehors, ou si aucune issue n'est à moins de 12 m.
 	 */

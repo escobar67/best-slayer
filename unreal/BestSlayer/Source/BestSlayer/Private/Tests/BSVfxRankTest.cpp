@@ -2,6 +2,7 @@
 
 #include "BSTestMacros.h"
 #include "BSVfxTestData.h"
+#include "Vfx/BSSoftLamp.h"
 #include "Vfx/BSVfxRecipes.h"
 #include "Vfx/BSVfxSim.h"
 
@@ -322,5 +323,21 @@ BS_TEST(FBSVfxRankStormTest, "BestSlayer.Vfx.Etages.TempeteLaisseVoirEnnemisEtHe
 	{
 		BS_TRUE("Fin de combo : rognures de moins de 25 cm de large", !Scrap.bSolid || Scrap.WidthCm < 25.f);
 	}
+	BS_PASS;
+}
+
+BS_TEST(FBSSoftLampTest, "BestSlayer.Vfx.Etages.LampeSansBrulure")
+{
+	const FVector Feet(0, 0, 0);
+	const auto Lux = [&Feet](float Intensity, const FVector& At, float RangeCm)
+	{
+		const FVector Near(0, 0, FMath::Clamp(At.Z, 0.0, static_cast<double>(BSSoftLamp::BodyCm)));
+		return BSSoftLamp::Spare(Intensity, At, RangeCm, Feet) * BSSoftLamp::Share(static_cast<float>((At - Near).Size()), RangeCm);
+	};
+	BS_TRUE("Dans sa main ou à ses pieds, le héros reste lisible", Lux(120.f, FVector(20, 0, 100), 500.f) <= BSSoftLamp::HeroLux * 1.01f && Lux(120.f, Feet, 500.f) <= BSSoftLamp::HeroLux * 1.01f);
+	BS_NEAR("Une petite lampe garde son intensité", BSSoftLamp::Spare(5.f, FVector(20, 0, 100), 200.f, Feet), 5.f, 0.001f);
+	BS_NEAR("Un danger loin de lui aussi", BSSoftLamp::Spare(120.f, FVector(900, 0, 50), 500.f, Feet), 120.f, 0.001f);
+	BS_NEAR("Pleine lumière au contact", BSSoftLamp::Share(0.f, 400.f), 1.f, 0.001f);
+	BS_NEAR("Rien au bord de la portée", BSSoftLamp::Share(400.f, 400.f), 0.f, 0.001f);
 	BS_PASS;
 }
