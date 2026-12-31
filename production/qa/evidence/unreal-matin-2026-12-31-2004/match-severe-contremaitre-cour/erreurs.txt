@@ -1,0 +1,5 @@
+﻿[2026.12.31-20.13.08:450][350]LogBestSlayer: Error: Partie de contrôle : écran des cartes bloqué, offre abandonnée
+[2026.12.31-20.13.55:337][130]LogBestSlayer: Error: Partie de contrôle : écran des cartes bloqué, offre abandonnée
+[2026.12.31-20.14.44:774][ 11]LogBestSlayer: Error: Partie de contrôle : écran des cartes bloqué, offre abandonnée
+[2026.12.31-20.15.51:562][530]LogBestSlayer: Error: Partie de contrôle : écran des cartes bloqué, offre abandonnée
+[2026.12.31-20.16.10:627][309]LogBestSlayer: Error: Partie de contrôle : écran des cartes bloqué, offre abandonnée
