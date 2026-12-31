@@ -56,9 +56,28 @@ UMaterialInterface* FBSDissolveSkin::SharedMaterial()
 
 FVector FBSDissolveSkin::FrontOf(const USkeletalMeshComponent& Mesh, float Progress) const
 {
-	const FVector Feet = Mesh.GetComponentLocation();
-	const FVector Top = TopBone.IsNone() ? Feet + FVector(0, 0, 100.0 * FallbackHeightM) : Mesh.GetBoneLocation(TopBone);
-	return Feet + (Top - Feet) * static_cast<double>(SharedLook().FrontAt(Progress));
+	const FVector Feet = FeetOf(Mesh);
+	return Feet + (HeadOf(Mesh) - Feet) * static_cast<double>(SharedLook().FrontAt(Progress));
+}
+
+void FBSDissolveSkin::Lie(const FVector& InFeet, const FVector& InHead)
+{
+	// Le corps dépasse un peu ses articulations : le front les passe toutes deux
+	constexpr double OverCm = 15.0;
+	const FVector Along = (InHead - InFeet).GetSafeNormal();
+	bLies = true;
+	LieFeet = InFeet - Along * OverCm;
+	LieHead = InHead + Along * OverCm;
+}
+
+FVector FBSDissolveSkin::FeetOf(const USkeletalMeshComponent& Mesh) const
+{
+	return bLies ? LieFeet : Mesh.GetComponentLocation();
+}
+
+FVector FBSDissolveSkin::HeadOf(const USkeletalMeshComponent& Mesh) const
+{
+	return bLies ? LieHead : TopBone.IsNone() ? FeetOf(Mesh) + FVector(0, 0, 100.0 * FallbackHeightM) : Mesh.GetBoneLocation(TopBone);
 }
 
 void FBSDissolveParts::Follow(const AActor& Owner, const USkeletalMeshComponent& Body, const FBSDissolveSkin& Skin, float Progress, float Size)
@@ -66,7 +85,7 @@ void FBSDissolveParts::Follow(const AActor& Owner, const USkeletalMeshComponent&
 	if (!bKnown)
 	{
 		bKnown = true;
-		const FVector Feet = Body.GetComponentLocation();
+		const FVector Feet = Skin.FeetOf(Body);
 		const FVector Axis = Skin.FrontOf(Body, 0.f) - Feet;
 		const auto HeightOf = [&Feet, &Axis](const USceneComponent& Part)
 		{
@@ -111,7 +130,8 @@ void FBSDissolveBreath::Tick(AActor& Owner, const USkeletalMeshComponent& Body, 
 	++Sent;
 	if (ABSVfxWorld* Vfx = ABSVfxWorld::Find(&Owner))
 	{
-		const float SizeCm = static_cast<float>(Body.Bounds.BoxExtent.X + Body.Bounds.BoxExtent.Y) * 0.4f;
+		// La boîte d'un pantin est élargie pour rester à l'écran : elle ne dit plus sa taille
+		const float SizeCm = Skin && Skin->IsLying() ? static_cast<float>((Skin->FrontOf(Body, 0.f) - Skin->FeetOf(Body)).Size()) * 0.25f : static_cast<float>(Body.Bounds.BoxExtent.X + Body.Bounds.BoxExtent.Y) * 0.4f;
 		Vfx->Play(At, Look.DurationS, [&](FBSVfxSim& Sim, const FBSVfxConfig& Fx) { BSDissolve::Ash(Sim, Fx, Look, At, SizeCm, Tint, 2.f / static_cast<float>(Puffs)); });
 	}
 }
@@ -211,8 +231,8 @@ void FBSDissolveSkin::Cover(UMeshComponent& Mesh, UMaterialInterface& Master, co
 
 void FBSDissolveSkin::Set(const USkeletalMeshComponent& Mesh, float Progress)
 {
-	const FVector Feet = Mesh.GetComponentLocation();
-	FVector Axis = TopBone.IsNone() ? FVector::ZeroVector : Mesh.GetBoneLocation(TopBone) - Feet;
+	const FVector Feet = FeetOf(Mesh);
+	FVector Axis = TopBone.IsNone() && !bLies ? FVector::ZeroVector : HeadOf(Mesh) - Feet;
 	const double Reach = Axis.Size();
 	const float HeightM = Reach > 5.0 ? static_cast<float>(Reach / 100.0) : FallbackHeightM;
 	Axis = Reach > 5.0 ? Axis / Reach : FVector(0, 0, 1);

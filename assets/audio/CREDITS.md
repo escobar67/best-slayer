@@ -184,6 +184,10 @@ Salon PvP « Veillée d'armes » (2026-12-18, `design/ux/salon-pvp.md`), tout en
 `sfx/pvp_lobby_horn_1.ogg` : StumpyStrust, [Their Coming](https://opengameart.org/content/their-coming-generic-horn-sound) (fondu de fin) ;
 `sfx/pvp_lobby_fuse_1.ogg` : themightyglider, [Simple Fuse Sound](https://opengameart.org/content/simple-fuse-sound).
 
+Chute des petits ennemis (2026-12-30) : `sfx/pantin_chute_{leger,lourd}_*.wav` montés par
+`tools/audio/build_enemy_ragdoll_sfx.py` (sur `main`). OpenGameArt, tout en CC0 : rubberduck,
+[100 CC0 metal and wood SFX](https://opengameart.org/content/100-cc0-metal-and-wood-sfx).
+
 ## Sons propres à la version Unreal (2026-12-24)
 
 `unreal/BestSlayer/Audio/sfx/ue_*` : corps des héros, annonces, frappes, boss, raretés, lieux. Montages de prises CC0

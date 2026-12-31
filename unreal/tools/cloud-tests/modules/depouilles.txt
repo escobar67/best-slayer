@@ -14,3 +14,4 @@ Private/Presentation/BSRemains.cpp
 Private/Tests/BSChainSimTest.cpp
 Private/Tests/BSBodyFallTest.cpp
 Private/Tests/BSRemainsTest.cpp
+Private/Tests/BSEnemyFallTest.cpp

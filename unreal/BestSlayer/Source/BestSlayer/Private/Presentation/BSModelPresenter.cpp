@@ -29,6 +29,7 @@
 #include "Presentation/BSClipRules.h"
 #include "Presentation/BSPresentationData.h"
 #include "Presentation/BSRosterPresenter.h"
+#include "Vfx/BSAaaWorld.h"
 #include "Vfx/BSVfxDanger.h"
 #include "Vfx/BSVfxWorld.h"
 
@@ -370,6 +371,7 @@ void UBSModelPresenter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		Enemy->OnPhaseChanged.RemoveDynamic(this, &UBSModelPresenter::HandleEnemyPhase);
 	}
+	BodyFall.End();
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -749,11 +751,12 @@ void UBSModelPresenter::TickCorpse(ABSEnemyBase* Enemy, float Dt)
 		{
 			return;
 		}
+		const bool bPantin = BodyFall.IsOn();
 		// Chute réelle : allure propre du clip et geste ralenti de l'agonie (enemy_animator.gd > _die)
 		const float Fall = bCorpseStaged ? ClipLength(TEXT("death")) / FMath::Max(DeathRate, 0.05f) + CorpseStage.ExtraFallS() : ClipLength(TEXT("death"));
 		CorpseSkin.Measure(*Body);
-		CorpseStart = Look.StartAt(Fall);
-		CorpseEnd = Look.EndAt(Fall);
+		CorpseStart = bPantin ? FBSEnemyFall::LatestDissolveS() : Look.StartAt(Fall);
+		CorpseEnd = bPantin ? CorpseStart + Look.EndAt(Fall) - Look.StartAt(Fall) : Look.EndAt(Fall);
 		// Le jeu l'a déjà retiré des règles et des collisions : seul le corps reste, le temps de se défaire
 		Enemy->SetLifeSpan(CorpseEnd + 0.05f);
 	}
@@ -761,7 +764,20 @@ void UBSModelPresenter::TickCorpse(ABSEnemyBase* Enemy, float Dt)
 	{
 		return;
 	}
+	if (BodyFall.IsOn() && ABSAaaWorld::IsHitstop(Enemy))
+	{
+		// L'arrêt sur image tient sa chute : il ne se défait pas pendant ce temps
+		Enemy->SetLifeSpan(CorpseEnd - CorpseAge + 0.05f);
+		return;
+	}
 	CorpseAge += Dt;
+	if (CorpseAge < CorpseStart && BodyFall.IsOn() && BodyFall.MayDissolve(CorpseAge))
+	{
+		// Le pantin gît déjà : on l'a vu couché, il se défait sans attendre
+		CorpseEnd -= CorpseStart - CorpseAge;
+		CorpseStart = CorpseAge;
+		Enemy->SetLifeSpan(CorpseEnd - CorpseAge + 0.05f);
+	}
 	if (CorpseAge < CorpseStart)
 	{
 		return;
@@ -784,8 +800,15 @@ void UBSModelPresenter::TickCorpse(ABSEnemyBase* Enemy, float Dt)
 		}
 	}
 	const float K = (CorpseAge - CorpseStart) / FMath::Max(CorpseEnd - CorpseStart, 0.05f);
+	if (BodyFall.IsOn())
+	{
+		FVector Feet, Head;
+		BodyFall.Line(Feet, Head);
+		CorpseSkin.Lie(Feet, Head);
+		if (K > 0.5f) { BodyFall.LetGo(); } // à moitié défait, il ne porte plus personne
+	}
 	CorpseBreath.Tick(*Enemy, *Body, Look, Look.TintOf(Enemy->EnemyId.ToString()), K, &CorpseSkin);
-	SetBodyLift(-100.f * Look.SinkM * FMath::Clamp(K, 0.f, 1.f));
+	if (!BodyFall.IsOn()) { SetBodyLift(-100.f * Look.SinkM * FMath::Clamp(K, 0.f, 1.f)); }
 	CorpseSkin.Set(*Body, K);
 	CorpseParts.Follow(*Enemy, *Body, CorpseSkin, K);
 }
@@ -987,6 +1010,7 @@ bool UBSModelPresenter::CreateAnimators()
 			EnemyAnimator = MakeUnique<FBSEnemyAnimator>(Config, static_cast<int64>(Enemy->GetUniqueID()), Enemy->GetHealth());
 			EnemyAnimator->OnSpawn();
 			BodyCfg = Config.Body;
+			FBSEnemyFall::Preload(Enemy->EnemyId.ToString());
 			bBodyFx = true;
 			BodyId = Enemy->LookId != 0 ? static_cast<int64>(Enemy->LookId) : static_cast<int64>(Enemy->GetUniqueID());
 			DeathRate = BSCrowdVariety::RateMult(Config.Variety, BodyId, FString("death"));
@@ -1251,6 +1275,8 @@ void UBSModelPresenter::NotifyStruck(const FVector& PushWorld, bool bHeavy, bool
 	StruckPushWorld = PushWorld;
 	bStruckHeavy = bHeavy; // enemy_base.gd > last_hit_heavy (la mort) : crit ou renforcé seulement
 	// Coup lourd ou final (fin d'enchaînement, plongeon, ultime) : la colonne part plus loin. Les boss encaissent aussi
+	bStruckHard = bHeavy || BodyCfg.Hit.IsHeavy(bHeavy, Tag) || (LivingSetup.IsValid() && LivingSetup->HeavyTags.Contains(Tag));
+	StruckAt = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
 	StrikeBody(PushWorld, bHeavy || (LivingSetup.IsValid() && LivingSetup->HeavyTags.Contains(Tag)));
 	const ABSEnemyBase* Enemy = Cast<ABSEnemyBase>(GetOwner());
 	if (!bBodyFx || !Enemy || Enemy->IsDead())
@@ -1261,6 +1287,15 @@ void UBSModelPresenter::NotifyStruck(const FVector& PushWorld, bool bHeavy, bool
 	const FVector Local(FVector::DotProduct(PushWorld, Enemy->GetActorRightVector()), 0.0,
 		-FVector::DotProduct(PushWorld, Enemy->GetActorForwardVector()));
 	HitBody.Kick(BodyCfg.Hit, Local, BodyCfg.Hit.IsHeavy(bHeavy, Tag), bArea, bEliteBody || Enemy->IsElite());
+}
+
+bool UBSModelPresenter::StartBodyFall(ABSEnemyBase& Enemy)
+{
+	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0, Fresh = static_cast<double>(FBSEnemyFall::FreshBlowS());
+	const bool bStruck = StruckAt >= 0.0 && Now - StruckAt <= Fresh;
+	// Le coup qui l'a tué, d'où qu'il vienne : objet, piège, explosion d'un voisin. Chez l'invité, celui que l'hôte annonce
+	const FVector Blow = Enemy.GetLastBlow(Now - Fresh);
+	return BodyFall.Begin(Enemy, !Blow.IsNearlyZero() ? Blow : bStruck ? StruckPushWorld : FVector::ZeroVector, bStruck && bStruckHard, LiveVelocity, BodyId);
 }
 
 void UBSModelPresenter::ApplyLook(ABSEnemyBase* Enemy)
@@ -1421,6 +1456,26 @@ void UBSModelPresenter::TickEnemyAnimator(ABSEnemyBase* Enemy, float Dt)
 	}
 	PhaseQueue.Reset();
 	AnimPhaseClock += Dt;
+	if (Phase != BSClipRules::EnemyDead)
+	{
+		LiveVelocity = Enemy->GetWalkVelocity();
+	}
+	else if (BodyFall.IsOn())
+	{
+		BodyFall.Tick(*Enemy, Dt);
+		return;
+	}
+	else if (!bFallTried)
+	{
+		// Une seule chance, à l'image de la mort : après, le clip a déjà pris le corps
+		bFallTried = true;
+		if (FBSEnemyAnimator::LeavesCorpse(Enemy->EnemyId.ToString(), EnemyAnimator->GetLastLivePhase()) && !Enemy->HasLeft() &&
+			StartBodyFall(*Enemy))
+		{
+			EnemyAnimator->ConsumeCommands(); // le clip de mort ne se joue pas
+			return;
+		}
+	}
 
 	const UBSGameDataSubsystem* Data = PresenterGameData(this);
 	const FBSEnemyData* E = Data ? Data->FindEnemy(Enemy->EnemyId) : nullptr;

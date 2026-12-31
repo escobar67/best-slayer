@@ -11,6 +11,15 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-31 (Claude, fil « Avancer et compléter les manques du jeu », branche `claude/unreal-pantins`) : **les petits ennemis tués tombent en pantin, dans Unreal**
+  (idée 6 des réels). Faucheur, Tank, Tireur, Pétard et Fissureur : le coup fatal emporte le corps (léger : couché sur place ; lourd : projeté de 3 à 8 m), un mur l'arrête
+  (choc au mur, puis choc au sol avec un peu de poussière), il suit les rampes et les marches, se pose sur les morts d'avant lui, puis se défait de la tête aux pieds une fois immobile
+  (entre 1,35 et 2,2 s après la mort) ; ceux qu'il portait retombent. Le sens et la force viennent du vrai dernier coup, objets, pièges et explosions compris. Aucun effet sur les règles.
+  Au plus 12 à la fois (6 en effets moyens, 0 en effets bas ; hors de l'écran, la moitié au plus) : au-delà, et pour les autres ennemis, le clip de mort d'avant.
+  Code : `BSEnemyFall` (moteur), `BSBodyFall` (calcul, partagé avec les boss, dont la chute ne change pas), `FBSDissolveSkin::Lie` ; réglages : `reglages/feedback.json > enemy_ragdoll` ;
+  `bs.Anim.Pantins 0` rend l'ancienne mort. Os et poses : `unreal/tools/enemy_fall_pose.py`. Sons `pantin_chute_*` repris de `main` : **relancer `import_audio.py`**.
+  Aperçu hors moteur : `production/qa/evidence/unreal-pantins-2026-12-31/`. Décision Q-108. **Attend le PC** : P103.
+  Limites connues : un seul plan de sol par corps (au bord d'une marche, un membre peut la traverser) ; murs relevés à 30 cm du sol au moment de la mort ; chez l'invité en coop, une mort par piège ou explosion tombe à la renverse (le sens du coup n'est pas envoyé).
 - 2026-12-31, nuit (Claude, même fil, PR 582) : **2e relecture sur le PC (5,5/10, plus sévère que la 1re), défauts de combat corrigés.** Passage PC sur `573219ee` : 1 228 tests, 0 rouge,
   10 parties gagnées sur 11. Écran noir au Radôme = un éclat de pierre des effets, énorme près de la lentille : taille bornée selon la distance à l'œil (`BSVfxSim.cpp`, `StoneSpan`) ;
   mort d'un boss cadrée 4 s et héros écarté de la dépouille (`BossCameraFallS`, `FBSEndShot::StepOut`, `UBSEndStage::ClearCorpse`) ; vêtements blancs moins brûlés (`PALE_KNEE`,
