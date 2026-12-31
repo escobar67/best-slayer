@@ -92,7 +92,7 @@ struct FBSMenuDecisive
 	FString Rarity;
 	FString Reason;
 	FString Emblem;
-	/** Part des dégâts ; négative : sans mesure. */
+	/** Part des dégâts faits par l'effet de l'objet lui-même ; négative : elle ne se mesure pas (il renforce un coup du héros). */
 	float Share = -1.f;
 	int32 Count = 1;
 	int32 Pick = 0;

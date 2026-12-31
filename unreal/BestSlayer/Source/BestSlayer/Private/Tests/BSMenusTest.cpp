@@ -3903,6 +3903,53 @@ BS_TEST(FBSMenusSharesTest, "BestSlayer.Menus.Fin.PartsCent")
 	BS_PASS;
 }
 
+BS_TEST(FBSMenusItemShareTest, "BestSlayer.Menus.Fin.PartDesObjets")
+{
+	// Trois augments de la même compétence affichaient chacun sa part entière (24 %, 24 %, 24 %)
+	using namespace BSMenusTestUtil;
+	FBSMenuEndRun Run = End(true);
+	Run.Picked.Reset();
+	for (const TCHAR* Id : {TEXT("a"), TEXT("b"), TEXT("c")})
+	{
+		FBSMenuPicked P = Pick(Id, Id, TEXT("rare"), BS_SAMPLE("Portée +10 %", "Range +10%"), TEXT(""), true);
+		P.Kit = TEXT("attack");
+		Run.Picked.Add(P);
+	}
+	for (const FBSMenuDecisive& D : BSMenuEndModel::Decisive(Slice(), Run))
+	{
+		BS_TRUE("un renfort de compétence ne montre pas de part", D.Share < 0.f);
+		BS_TRUE("il dit ce qu'il fait", D.Reason == FString(BS_SAMPLE("Portée +10 %", "Range +10%")));
+	}
+	// Un effet qui frappe seul garde sa mesure ; deux objets au même effet se la partagent
+	Run.Picked.Reset();
+	Run.ByTag = {{TEXT("attack_1"), 8000}, {TEXT("chain"), 2000}};
+	Run.Picked.Add(Pick(TEXT("arc"), TEXT("Arc"), TEXT("rare"), TEXT("x"), TEXT(""), false, TEXT("overcharge_chain")));
+	const float Alone = BSMenuEndModel::Decisive(Slice(), Run)[0].Share;
+	BS_NEAR("part de l'effet", Alone, 0.2f, 0.0005f);
+	Run.Picked.Add(Pick(TEXT("gant"), TEXT("Gant"), TEXT("rare"), TEXT("x"), TEXT(""), false, TEXT("overcharge_chain")));
+	float Sum = 0.f;
+	for (const FBSMenuDecisive& D : BSMenuEndModel::Decisive(Slice(), Run)) { Sum += D.Share; }
+	BS_NEAR("à deux, la même somme", Sum, Alone, 0.0005f);
+	// Le geste d'une transformation est mesuré à part, sous le nom de la transformation
+	Run.ByTag = {{TEXT("attack_1"), 8000}, {TEXT("geste_aube"), 2000}};
+	bool bNamed = false;
+	for (const FBSMenuSource& S : BSMenuEndModel::Sources(Slice(), Run)) { bNamed = bNamed || (S.Damage == 2000 && S.Label == BSLangue::Tr(FString(TEXT("Lame de l'Aube")))); }
+	BS_TRUE("la Lame de l'Aube a sa ligne", bNamed);
+	// À l'écran : trois renforts de la même compétence, sans part inventée
+	Run.Picked.Reset();
+	const FString Emblem = TEXT("../../unreal/BestSlayer/Data/cards/emblem_tempete_elargie.png");
+	Run.Picked.Add(Pick(TEXT("arc"), BS_SAMPLE("Arc de foudre", "Lightning Arc"), TEXT("legendaire"), BS_SAMPLE("Le finisher frappe trois ennemis proches", "The finisher hits three nearby enemies"), TEXT("../../unreal/BestSlayer/Data/cards/emblem_gant_surcharge.png"), false, TEXT("overcharge_chain")));
+	Run.Picked.Add(Pick(TEXT("a"), BS_SAMPLE("Moulinet élargi", "Wider Whirl"), TEXT("epique"), BS_SAMPLE("Le Moulinet touche 25 % plus loin.", "Whirl reaches 25% farther."), *Emblem, true));
+	Run.Picked.Add(Pick(TEXT("b"), BS_SAMPLE("Rappel vif", "Swift Recall"), TEXT("rare"), BS_SAMPLE("La lame revient plus vite.", "The blade returns faster."), *Emblem, true));
+	Run.Picked[1].Kit = Run.Picked[2].Kit = TEXT("skill");
+	Run.ByTag = {{TEXT("attack_1"), 14000}, {TEXT("finisher"), 9800}, {TEXT("blade"), 13000}, {TEXT("chain"), 4100}, {TEXT("geste_aube"), 5200}};
+	FBSMenuEnd Screen(Slice(), Run);
+	Screen.Resize(1920.f);
+	Wait(Screen, 5.f);
+	BS_TRUE("bilan lisible", PaintFlaws(Screen, "bilan_builds", 1920.f).IsEmpty());
+	BS_PASS;
+}
+
 BS_TEST(FBSMenusBenchTest, "BestSlayer.Menus.Foyer.BancEtArenes")
 {
 	using namespace BSMenusTestUtil;

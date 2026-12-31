@@ -649,6 +649,20 @@ bool BSMenuCatalog::Build(const FBSMenuFiles& Files, const FBSMenuAvailability& 
 	BuildHeroes(Files, Available, Out, Errors);
 	BuildChoices(Files, Available, Out, Errors);
 	BuildEnd(Files.Hud, Out);
+	// Chaque geste compte à son nom, au lieu de se perdre dans « Autres »
+	for (const FString& Id : Children(Files.Items, TEXT("gestes")))
+	{
+		if (!Id.StartsWith(TEXT("_"))) { Out.TagRules.Add(FBSMenuTagRule{Id, FString(TEXT("item:")) + Id}); }
+	}
+	for (const TCHAR* Kind : {TEXT("transformations.families"), TEXT("transformations.awakenings")})
+	{
+		for (const FString& Id : Children(Files.Items, Kind))
+		{
+			const FString Special = Files.Items.TextOr(Path(Path(Kind, Id), TEXT("special")), FString());
+			const FString Name = Files.Items.TextOr(Path(Path(Kind, Id), TEXT("name")), FString());
+			if (!Special.IsEmpty() && !Name.IsEmpty()) { Out.FormNames.Add(FBSMenuTagRule{Special, Name}); }
+		}
+	}
 	BuildMeta(Files.Meta, Available, Out);
 	BuildHearth(Files, Out);
 	BuildCredits(Files.Credits, Files.Year, Out);
