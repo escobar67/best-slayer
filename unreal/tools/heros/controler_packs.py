@@ -891,7 +891,8 @@ def carry(pack, tracks, side, goal, elbow, w):
     way = np.broadcast_to(np.atleast_2d(np.asarray(goal, float)), top.shape) - top
     far = np.clip(np.linalg.norm(way, axis=1), np.abs(a - b) + 0.5, a + b - 0.5)
     way = unit(way)
-    out = np.asarray(elbow, float)[None] - way * (way @ np.asarray(elbow, float))[:, None]
+    side_way = np.broadcast_to(np.atleast_2d(np.asarray(elbow, float)), top.shape)
+    out = side_way - way * (way * side_way).sum(1, keepdims=True)
     along = (a * a + far * far - b * b) / (2 * far)
     bent = way * along[:, None] + unit(out) * np.sqrt(np.maximum(a * a - along * along, 0))[:, None]
     tracks = aim(pack, tracks, arm, fore, bent, w)
@@ -1020,7 +1021,15 @@ def bake(folder, out_json, notes):
         cost = sum(np.linalg.norm(world[b][9:25, :3] - far[b][9:25, :3], axis=1).mean() for b in ENDS)
         if best is None or cost < best[0]:
             best = (cost, phase, other)
-    _, phase, other = best
+    _, phase, _ = best
+    dst = pack.world(run[1], run[1])
+    way = dst[HAND][:, 1] - dst[M + "Hips"][:, 1]
+    way = (way - (way.max() + way.min()) / 2) / ((way.max() - way.min()) / 2)                               # 1 : main d'épée devant, -1 : derrière
+    swung = lean(pack, run[1], M + "RightArm", (1, 0, 0), 20 * way)                                         # balancement plus ample, opposé aux jambes ; la lame garde son assiette
+    swung = lean(pack, swung, M + "RightForeArm", (1, 0, 0), 8 * way)
+    swung = lean(pack, swung, HAND, (1, 0, 0), -20 * way)
+    run = (run[0], lean(pack, swung, M + "LeftArm", (1, 0, 0), -10 * way))
+    other = sample(run, phase + t - meet, True)
     mix = ease(np.clip((t - 0.12) / (meet - 0.12), 0, 1))
     loop_t = np.arange(int(round(run[0] * FPS)) + 1) / FPS
 
@@ -1078,7 +1087,16 @@ def bake(folder, out_json, notes):
     joins["charge : début et fin de la tenue"] = gaps(at("kit__charge_hold", 0.25)[1], 0, at("kit__charge_hold", 2.25)[1], 0)
     loose = part(wide, [(0, 0.5), (0.20, 0.70), (0.25, 0.73)])
     loose = lean(pack, loose, M + "Spine", (0, 0, 1), ramp(len(loose[HAND]), (0.15, 0), (0.25, 30)))         # le buste reste vers la cible
-    keep("kit__charge_release", "Greystone Attack_PrimaryC, 0,50 à 0,73 s, buste retenu de 30°, puis garde", join([(loose, 0), (home(0.42), 0.40)]), impact=0.108)
+    loose = join([(loose, 0), (home(0.42), 0.40)])
+    n = len(loose[HAND])
+    late = ramp(n, (0.17, 0), (0.34, 1), (0.58, 0))                                                          # l'élan continue après la frappe, le bassin s'assoit
+    for bone, size in ((M + "Spine", -14), (M + "Spine2", -10), (M + "Head", 14)):
+        loose = lean(pack, loose, bone, (0, 0, 1), size * late)
+    loose = lean(pack, loose, M + "Spine", (1, 0, 0), -8 * late)
+    dst = pack.world(loose, loose)
+    loose[M + "Hips"][:, 2] -= 5 * late
+    loose = pack.reach(loose, {side: dst[M + side + "Foot"][:, :3] for side in ("Left", "Right")})
+    keep("kit__charge_release", "Greystone Attack_PrimaryC, 0,50 à 0,73 s, buste retenu de 30°, élan qui continue, puis garde", loose, impact=0.108)
     joins["charge (fin) vers relâché"] = gaps(at("kit__charge_hold", 2.25)[1], 0, at("kit__charge_release", 0)[1], 0)
     turnip = take("Ability_E")
     # armement jusqu'à 0,30 s (buste enroulé à gauche, bassin qui descend), coup de fouet vers la droite, bras tendu pendant le tour du jeu (0,30 à 0,60 s)
@@ -1089,18 +1107,17 @@ def bake(folder, out_json, notes):
     dst = pack.world(coil, coil)
     coil[M + "Hips"][:, 2] -= ramp(n, (0.05, 0), (0.30, 13))
     coil = pack.reach(coil, {side: dst[M + side + "Foot"][:, :3] for side in ("Left", "Right")})
-    # après le tour (0,60 s) : l'élan emporte encore le buste et l'épaule, les genoux encaissent, puis la garde revient
-    sweep = part(turnip, [(0, 0.535), (0.43, 0.555)])
-    n = len(sweep[HAND])
-    late = ramp(n, (0.30, 0), (0.43, 1))
-    for bone, size in ((M + "Spine", 14), (M + "Spine2", 10), (M + "RightArm", 12), (M + "Head", -14)):
-        sweep = lean(pack, sweep, bone, (0, 0, 1), size * late)
-    sweep = lean(pack, sweep, M + "Spine", (1, 0, 0), -7 * late)
-    dst = pack.world(sweep, sweep)
-    sweep[M + "Hips"][:, 2] -= 5 * late
-    sweep = pack.reach(sweep, {side: dst[M + side + "Foot"][:, :3] for side in ("Left", "Right")})
-    keep("kit__spin", "Greystone Ability_E : armement 0,30 s, bras tendu pendant le tour, puis l'élan emporte le buste", join([
-        (still, 0), (coil, 0.10), (sweep, 0.07), (home(0.45), 0.42)]), impact=0.37, how="fixe", tenue_s=[0.37, 0.60])
+    # fin du tour (0,53 s) : le coude plie et la garde revient vers 0,75 s ; l'élan emporte encore le buste, les genoux encaissent
+    whirled = join([(still, 0), (coil, 0.10), (part(turnip, [(0, 0.535), (0.21, 0.545)]), 0.07), (home(0.48), 0.27)])
+    n = len(whirled[HAND])
+    late = ramp(n, (0.44, 0), (0.62, 1), (0.92, 0))
+    for bone, size in ((M + "Spine", 14), (M + "Spine2", 8), (M + "Head", -14)):
+        whirled = lean(pack, whirled, bone, (0, 0, 1), size * late)
+    whirled = lean(pack, whirled, M + "Spine", (1, 0, 0), -7 * late)
+    dst = pack.world(whirled, whirled)
+    whirled[M + "Hips"][:, 2] -= 6 * late
+    whirled = pack.reach(whirled, {side: dst[M + side + "Foot"][:, :3] for side in ("Left", "Right")})
+    keep("kit__spin", "Greystone Ability_E : armement 0,30 s, bras tendu pendant le tour, coude plié dès 0,53 s", whirled, impact=0.37, how="fixe", tenue_s=[0.37, 0.53])
     rise = take("Ability_Q_Throw", "kwang")
     keep("kit__rising", "Kwang Ability_Q_Throw : coup de bas en haut", join([
         (part(rise, [(0, 0.255), (0.05, 0.325), (0.15, 0.43), (0.17, 0.44)]), 0), (home(0.45), 0.38)]), impact=0.05, how="fixe")
@@ -1153,6 +1170,12 @@ def bake(folder, out_json, notes):
     ram = part(sky, [(0, 3.38), (0.10, 3.44), (0.45, 3.62)])
     ram = stake(ram, (-10, 40, 72), np.ones(len(ram[HAND])), 0.9, 5)
     plant = join([({b: k[-1:] for b, k in dive.items()}, 0), (ram, 0.07), (home(0.5), 0.45)])
+    n = len(plant[HAND])                       # la lame sort du sol coude près du corps
+    path = lambda *stops: np.stack([ramp(n, *[(t, p[i]) for t, p in stops]) for i in range(3)], 1)
+    w = ramp(n, (0.44, 0), (0.50, 1), (0.74, 1), (0.88, 0))
+    plant = carry(pack, plant, "Right", path((0.45, (-10, 40, 72)), (0.62, (-34, 14, 92)), (0.78, (-34.3, -23, 92.2))), path((0.44, (-1.0, -0.3, 0.9)), (0.60, (-0.35, -1.0, -0.2))), w)
+    plant = aim(pack, plant, HAND, "lame", path((0.45, (-0.42, 0.09, -0.90)), (0.62, (-0.50, 0.62, -0.60)), (0.78, (-0.38, 0.85, -0.36))), w)
+    plant = grip(pack, plant, still, ramp(n, (0.46, 0), (0.56, 1), (0.64, 1), (0.80, 0)), 35)
     keep("proc__plunge_plant", "Greystone Ability_Ultimate, 3,38 à 3,62 s, épée plantée devant, puis garde", plant, impact=0.07, how="fixe")
     dash = join([(still, 0), (part(take("Sprint_Fwd_Start", "kwang"), [(0, 0.30), (0.22, 0.55)]), 0.08)])
     n = len(dash[HAND])
@@ -1180,7 +1203,13 @@ def bake(folder, out_json, notes):
 
     # --- touches, saut, mort ---
     flinch = take("HitReact_Front")
-    keep("kit__hit_front", "Greystone HitReact_Front, choc en 0,08 s", part(flinch, [(0, 0), (0.08, 0.19), (0.20, 0.30), (0.5, flinch[0])]))
+    jolt = part(flinch, [(0, 0.11), (0.05, 0.19), (0.18, 0.29), (0.5, flinch[0])])                          # déjà en recul à la première image
+    n = len(jolt[HAND])
+    jolt = lean(pack, jolt, M + "Head", (1, 0, 0), ramp(n, (0, 6), (0.05, 14), (0.22, 0)))
+    w = ramp(n, (0, 1), (0.20, 1), (0.34, 0))
+    jolt = carry(pack, jolt, "Right", (-34, -62, 72), (-0.4, -1.0, 0.1), 0.8 * w)                            # épaule d'épée tirée en arrière, main basse
+    jolt = aim(pack, jolt, HAND, "lame", (-0.70, 0.45, -0.52), w)                                            # l'épée ne monte pas
+    keep("kit__hit_front", "Greystone HitReact_Front, choc dès la première image, épée basse", jolt)
     slow = part(flinch, [(0, 0), (0.10, 0.18), (0.34, 0.33), (0.8, flinch[0])])
     base = {b: np.repeat(k, len(slow[HAND]), 0) for b, k in sample(flinch, [0.0]).items()}
     strong = {}
@@ -1204,8 +1233,22 @@ def bake(folder, out_json, notes):
             strong[bone] = slow[bone]
     keep("kit__hit_heavy", "Greystone HitReact_Front, 1,3 fois plus ample, ralenti, un pied recule de 25 cm", strong)
     leap, fall, land = take("Jump_Start"), take("Jump_Fall"), take("Jump_Recovery")
-    keep("kit__jump_start", "Greystone Jump_Start", part(leap, [(0, 0), (leap[0], leap[0])]))
-    keep("ual__Jump_Loop", "Greystone Jump_Fall", part(fall, [(0, 0), (fall[0], fall[0])]), loop=True, feet=False)
+    airy = part(fall, [(0, 0), (fall[0], fall[0])])                                                          # lame basse, bras souple : l'épée ne reste pas en l'air
+    n = len(airy[HAND])
+    beat = np.arange(n) / (n - 1) * 2 * np.pi
+    airy = lean(pack, airy, M + "Spine", (1, 0, 0), 2.5 * np.sin(beat))
+    airy = lean(pack, airy, M + "Spine2", (0, 0, 1), 3.0 * np.sin(beat + 0.8))
+    airy = carry(pack, airy, "Right", np.stack([-50 - 3 * np.sin(beat + 0.5), -14 + 4 * np.sin(beat), 108 + 5 * np.sin(beat - 0.6)], 1), (-0.5, -1.0, 0.1), np.ones(n))
+    airy = aim(pack, airy, HAND, "lame", np.stack([-0.52 - 0.04 * np.sin(beat), 0 * beat + 0.72, -0.42 + 0.07 * np.sin(beat - 1.0)], 1), np.ones(n))
+    airy = grip(pack, airy, still, np.ones(n), 0)
+    fall = (fall[0], airy)
+    spring = part(leap, [(0, 0), (leap[0], leap[0])])
+    first = sample(fall, [0.0])
+    w = ramp(len(spring[HAND]), (0.20, 0), (leap[0], 0.8))                                                   # le bras d'épée commence à redescendre en haut du saut
+    for bone in (M + "RightArm", M + "RightForeArm", HAND):
+        spring[bone] = between(spring[bone], np.repeat(first[bone], len(w), 0), w)
+    keep("kit__jump_start", "Greystone Jump_Start, bras d'épée qui redescend au sommet", spring)
+    keep("ual__Jump_Loop", "Greystone Jump_Fall, lame basse, bras souple", airy, loop=True, feet=False)
     keep("kit__land", "Greystone Jump_Recovery", join([(sample(fall, [0.0]), 0), (part(land, [(0, 0.03), (land[0] - 0.03, land[0])]), 0.07)]))
     joins["chute vers réception"] = gaps(at("ual__Jump_Loop", 0)[1], 0, at("kit__land", 0)[1], 0)
     keep("death_greystone", "Greystone Death", part(take("Death"), [(0, 0), (take("Death")[0], take("Death")[0])]), feet=False)

@@ -30,16 +30,17 @@ SCENE = [
     ("attaque après dash", 1.8, [(0, "avance"), (0.05, "dash"), (0.15, "attaque"), (0.4, "halte")]),
     ("saut", 1.8, [(0.1, "saute")]),
     ("plongée", 2.2, [(0.1, "saute"), (0.42, "attaque")]),
-    ("combat", 12.0, [(0, "chasse")]),
-    ("ultime", 2.4, [(0, "halte"), (0.1, "ultime")]),
-    ("ultime dégagé", 2.4, [(0, "halte"), (0, "entoure"), (0.1, "ultime")]),        # trois ennemis seulement : le geste se lit
     ("touché léger", 1.4, [(0, "halte"), (0.1, "touche")]),
     ("touché lourd", 1.8, [(0.1, "frappe_fort")]),
+    ("combat", 12.0, [(0, "chasse")]),
+    ("_jauge", 1.2, [(0, "halte"), (0, "charge_jauge")]),                             # hors film : la jauge se charge aux dégâts subis
+    ("ultime", 2.4, [(0, "halte"), (0.1, "ultime")]),
+    ("ultime dégagé", 2.4, [(0, "halte"), (0, "entoure"), (0.1, "ultime")]),        # trois ennemis seulement : le geste se lit
     ("mort", 3.0, [(0.1, "tue")]),
 ]
 FEW, PAUSE = 3, int(os.environ.get("BS_FILM_PAUSE", "23"))
 ONLY = [m.strip() for m in os.environ.get("BS_FILM_MOMENTS", "").split(",") if m.strip()]     # vide : toute la scène
-SCENE = [row for row in SCENE if not ONLY or row[0] in ONLY]
+SCENE = [row for row in SCENE if not ONLY or row[0] in ONLY or row[0] == "_jauge" and any(m.startswith("ultime") for m in ONLY)]
 
 
 def alive(kind):
@@ -77,6 +78,13 @@ class Film:
         self.combat.reset_combat(1.0, 0.0)
         self.hurt(20)
 
+    def charge_jauge(self):
+        for _ in range(40):
+            if self.rig.get_ultimate() >= 1.0:
+                break
+            self.hurt(20)
+            self.combat.reset_combat(1.0, 0.0)
+
     def tue(self): self.hurt(99999)
 
     def ultime(self):
@@ -96,6 +104,8 @@ class Film:
             foe.set_actor_location(unreal.Vector(here.x + way.x * 330, here.y + way.y * 330, ground.z), False, True)
 
     def hurt(self, amount):
+        if amount < 99999 and self.index < len(SCENE) and not SCENE[self.index][0].startswith("_"):
+            self.notes.append("%s : PV avant le coup %.0f" % (SCENE[self.index][0], self.rig.get_health()))
         foe = self.nearest()
         LIB.apply_damage(self.hero, float(amount), None, foe, unreal.DamageType)
 
@@ -144,9 +154,6 @@ class Film:
         moment = SCENE[self.index][0] if self.index < len(SCENE) else ""
         self.hold_foes(moment not in ("combat", "ultime"), self.chosen if moment == "ultime dégagé" else ())
         if self.wait < 5 * FPS:               # voile de chargement et arrivée du héros
-            if self.wait > 2 * FPS and any(row[0].startswith("ultime") for row in SCENE) and self.rig.get_ultimate() < 1.0:
-                self.hurt(20)                 # la jauge se charge aux dégâts subis et survit à la remise à zéro
-                self.combat.reset_combat(1.0, 0.0)
             return
         if self.wait == 5 * FPS:
             self.pc.set_actor_tick_enabled(False)
@@ -186,8 +193,9 @@ class Film:
             if self.watch > PAUSE:
                 self.watch = 0
                 self.attaque()
-        self.log.append({"moment": name, "t": round(now, 3), "geste": self.show.get_playing_clip()})
-        SYS.execute_console_command(self.world, "shot")
+        if not name.startswith("_"):
+            self.log.append({"moment": name, "t": round(now, 3), "geste": self.show.get_playing_clip()})
+            SYS.execute_console_command(self.world, "shot")
         self.clock += 1
         if self.clock >= span * FPS:
             self.clock, self.index = 0, self.index + 1

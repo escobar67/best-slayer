@@ -52,10 +52,10 @@ def main(source, target):
 
 # planche d'une seule prise : [(moment, premier instant, nombre d'images, pas)], cadre
 WIDE = (60, 0, 1220, 720)
-SINGLE = [("course-arret", [("course", 0.4, 16, 2), ("arrêt", 0.0, 16, 1)], BOX), ("combo", [("combo", 0.13, 32, 1)], BOX), ("coup-montant", [("coup montant", 0.4, 16, 1)], BOX),
+SINGLE = [("course-arret", [("course", 0.4, 16, 2), ("arrêt", 0.0, 16, 1)], BOX), ("combo", [("combo", 0.13, 32, 1)], BOX), ("coup-montant", [("coup montant", 0.4, 32, 1)], BOX),
           ("charge", [("charge", 1.67, 24, 1)], BOX), ("dash-attaque", [("attaque après dash", 0.03, 24, 1)], BOX), ("vrille", [("vrille", 0.9, 32, 1)], WIDE),
           ("plongee", [("plongée", 0.4, 24, 1)], WIDE), ("ultime", [("ultime dégagé", 0.1, 32, 1)], WIDE),
-          ("touche-mort", [("touché lourd", 0.07, 16, 1), ("mort", 0.07, 24, 2)], LATE_BOX)]
+          ("touche-mort", [("touché lourd", 0.07, 16, 1), ("mort", 0.07, 24, 2)], LATE_BOX), ("touche", [("touché léger", 0.07, 16, 1)], BOX)]
 
 
 # gros plan : planche -> (moment, premier instant, nombre d'images, cadre), cases de 450 x 300
