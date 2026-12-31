@@ -70,7 +70,55 @@ FVector UBSHeroArmComponent::BlendLocations(const FVector& DesiredArmLocation, c
 	Fan.FreeM = static_cast<float>(bHitSomething ? FVector::Dist(Origin, TraceHitLocation) : Full) / 100.f;
 	const float Long = Ease.Step(Rules, static_cast<float>(Full) / 100.f, Fan, DeltaTime);
 	const FVector Lens = Long * 100.f >= static_cast<float>(Full) - 0.01f ? DesiredArmLocation : Origin + Way * (static_cast<double>(Long) * 100.0 / Full);
-	return KeepIn(Origin, StepAside(Origin, Lens, DeltaTime), DeltaTime);
+	return KeepIn(Origin, GiveRoom(Origin, DesiredArmLocation, StepAside(Origin, Lens, DeltaTime), DeltaTime), DeltaTime);
+}
+
+float UBSHeroArmComponent::RiseWanted(const FVector& Origin, const FVector& Wanted, float ArmM) const
+{
+	const FBSArmRoom::FConfig& C = FBSPresentationData::Get().CameraRoom;
+	if (C.RiseM <= 0.f || ArmM >= C.ShortM) { return 0.f; }
+	const float FullM = static_cast<float>(FVector::Dist(Origin, Wanted)) / 100.f;
+	TArray<float> Free;
+	for (int32 I = 0; I < FBSArmRoom::Steps; ++I)
+	{
+		const FVector Up(0.0, 0.0, static_cast<double>(FBSArmRoom::RiseAt(C, I) * 100.f));
+		// Sous un plafond, l'attache elle-même ne monte pas
+		Free.Add(Reach(Origin, Origin + Up) >= 1.f ? FullM * Reach(Origin + Up, Wanted + Up) : 0.f);
+	}
+	return FBSArmRoom::Rise(C, ArmM, Free);
+}
+
+FVector UBSHeroArmComponent::GiveRoom(const FVector& Origin, const FVector& Wanted, const FVector& Lens, float DeltaTime)
+{
+	const FBSArmRoom::FConfig& C = FBSPresentationData::Get().CameraRoom;
+	// Bras sans monter, mesuré au même endroit d'une image à l'autre : la réponse ne court pas après elle-même
+	const float BaseM = static_cast<float>(FVector::Dist(Origin, Lens)) / 100.f;
+	Room.Up.Step(RiseWanted(Origin, Wanted, BaseM), C.K, C.MaxMS, DeltaTime);
+	FVector To = Lens;
+	if (Room.Up.Value > 0.01f)
+	{
+		const FVector Up(0.0, 0.0, static_cast<double>(Room.Up.Value * 100.f));
+		const float FullM = static_cast<float>(FVector::Dist(Origin, Wanted)) / 100.f;
+		const float OpenM = Reach(Origin, Origin + Up) >= 1.f ? FullM * Reach(Origin + Up, Wanted + Up) : 0.f;
+		// L'obstacle passé, le bras se rallonge à sa vitesse : l'objectif ne saute pas en arrière
+		HighM = FMath::Min(FMath::Max(HighM, BaseM) + C.MaxMS * DeltaTime, OpenM);
+		if (HighM > BaseM) { To = Origin + Up + (Wanted - Origin) * static_cast<double>(HighM / FMath::Max(FullM, 0.01f)); }
+	}
+	else { HighM = BaseM; }
+	if (C.SideM > 0.f)
+	{
+		const FRotationMatrix Flat(FRotator(0.0, GetTargetRotation().Yaw, 0.0));
+		const FVector Right = Flat.GetUnitAxis(EAxis::Y) * static_cast<double>(C.SideM * 100.f);
+		const FVector Ahead = Flat.GetUnitAxis(EAxis::X) * static_cast<double>(C.AheadM * 100.f);
+		const auto Air = [this, &To, &Ahead, &C](const FVector& Way)
+		{
+			return C.SideM * FMath::Min(Reach(To, To + Way), Reach(To, To + Way + Ahead));
+		};
+		Room.Side.Step(FBSArmRoom::Shift(C, Air(-Right), Air(Right)), C.K, C.MaxMS, DeltaTime);
+		const FVector Moved = To + Right * static_cast<double>(Room.Side.Value / C.SideM);
+		To += (Moved - To) * static_cast<double>(Reach(To, Moved));
+	}
+	return To;
 }
 
 FVector UBSHeroArmComponent::KeepIn(const FVector& Origin, const FVector& Lens, float DeltaTime)

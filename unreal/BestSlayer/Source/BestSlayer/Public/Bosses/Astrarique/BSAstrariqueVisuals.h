@@ -59,6 +59,8 @@ private:
 	UMaterialInstanceDynamic* MakeGlow(UMaterialInterface* Parent, const FLinearColor& Color, float Gain = 0.f) const;
 	void PlaceShape(UStaticMeshComponent* Shape, const FVector& At, const FRotator& Rotation, const FVector& SizeCm) const;
 	/** Cylindre entre deux points, de rayon RadiusCm (caché si le rayon est nul). */
+	/** Part de sa taille que garde une forme (de From à To) selon sa distance à l'objectif : 0 contre lui, 1 au loin. */
+	float LensRoom(const FVector& From, const FVector& To, float RadiusCm) const;
 	void PlaceRod(UStaticMeshComponent* Rod, const FVector& From, const FVector& To, float RadiusCm) const;
 	void Strobe(const FVector& At, float Candelas);
 

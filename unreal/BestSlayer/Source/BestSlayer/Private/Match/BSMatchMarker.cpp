@@ -17,6 +17,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Vfx/BSVfxDanger.h"
 #include "Vfx/BSAaaRift.h"
+#include "Vfx/BSVfxRecipes.h"
 #include "Vfx/BSVfxWorld.h"
 
 namespace
@@ -85,6 +86,8 @@ namespace
 	constexpr int32 MatchBreachSlit = 3;
 	/** Corps simples et trait de la Faille, posés en premier et remplacés par la déchirure dessinée. */
 	constexpr int32 MatchRiftBodies = 4;
+	/** Éclats simples d'une arrivée, posés en premier : montrés seulement sans l'acteur des effets. */
+	constexpr int32 MatchSpawnBodies = 3;
 	/** Signe d'équipe au-dessus d'un envoi : hauteur (cm), plus haut que l'éclat et qu'un héros, et force. */
 	constexpr float MatchCrestZ = 240.f;
 	constexpr float MatchCrestGlow = 2.6f; // sous le blanc : la teinte de l'équipe reste franche
@@ -591,6 +594,7 @@ void ABSMatchMarker::Tick(float DeltaSeconds)
 	{
 		// Montée continue jusqu'à la sortie, puis ils se dissipent en grandissant
 		const float K = Life > 0.f ? FMath::Clamp(Age / Life, 0.f, 1.f) : 1.f;
+		BreakGround();
 		SetActorScale3D(FVector(FMath::Lerp(1.35f, 1.f, Fade), FMath::Lerp(1.35f, 1.f, Fade), FMath::Max((0.12f + 0.88f * K) * Fade, 0.01f)) * SizeK);
 		Shine((0.45f + 1.8f * K * K) * Fade);
 		// Le signe d'équipe est lisible dès la première image : il ne monte pas avec les éclats, il s'efface avec eux
@@ -679,6 +683,23 @@ void ABSMatchMarker::ClearView()
 		if (Gap < MatchGateHideCm) { Piece->SetVisibility(false); }
 		else if (Gap > MatchGateShowCm) { Piece->SetVisibility(true); }
 	});
+}
+
+void ABSMatchMarker::BreakGround()
+{
+	// Une seule fois, au premier pas : la couleur de l'annonce est alors connue
+	ABSVfxWorld* Vfx = bGroundBroken ? nullptr : ABSVfxWorld::Find(this);
+	bGroundBroken = true;
+	if (!Vfx)
+	{
+		return;
+	}
+	for (int32 i = 0; i < FMath::Min(MatchSpawnBodies, Glowing.Num()); ++i) { Glowing[i]->SetVisibility(false); }
+	const FVector Feet = GetActorLocation();
+	const float Left = Life > 0.f ? Life : FMath::Max(FadeLeft, 0.5f);
+	const FLinearColor Lit = Shades.Num() > 0 ? Shades[0].Color : Color;
+	const int32 Seed = FMath::RoundToInt(static_cast<float>(FMath::Abs(Feet.X * 0.13 + Feet.Y * 0.07))) % 997;
+	Vfx->Play(Feet, Left, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSVfxRecipes::GroundBreak(Sim, Cfg, Feet, Lit, Left, SizeK, Seed); });
 }
 
 void ABSMatchMarker::TearOpen(float DeltaSeconds, float Fade)

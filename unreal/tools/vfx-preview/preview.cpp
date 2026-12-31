@@ -673,6 +673,7 @@ int main(int Argc, char** Argv)
 		{"demain_elan_echo", {.034f, .1f, .167f, .22f}, [&](FBSVfxSim& S) { D9Foe(FVector(560, 0, 0), true); D9.Reset(); HeroAt = FVector(467, 0, 0); D9Eye(); D9.Echo(S, C, Z0, HeroAt, 120.f); FBSDemainTarget Foe; Foe.Feet = D9FoeAt; Foe.RadiusCm = 32.f; FBSDemainFx::EchoHit(S, C, F, Foe, Cam); }, {}},
 		{"demain_echo", {.04f, .1f, .2f, .35f}, [&](FBSVfxSim& S) { DemainEcho(S, C, FVector(350, 0, 0), F, 250.f); DemainMark(S, C, FVector(350, 0, 210)); }, {}},
 		{"demain_dive", {.05f, .12f, .25f, .35f}, [&](FBSVfxSim& S) { DemainDive(S, C, FVector(250, 0, 0), 300.f, true); }, {}},
+		{"demain_prepa", {.15f, .35f, .55f, .75f}, [&](FBSVfxSim& S) { DemainWindup(S, C, FVector(300, 0, 0), .6f); }, {}},
 		{"demain_ult", {.05f, .12f, .25f, .4f}, [&](FBSVfxSim& S) { DemainUltimate(S, C, FVector(300, 0, 0), 500.f); }, {}},
 		{"demain_step", {.04f, .1f, .16f, .3f}, [&](FBSVfxSim& S) { DemainStep(S, C, FVector(0, -250, 0), FVector(100, 200, 0)); }, {}},
 		// Demain-9, effets tenus : la vraie vitesse du dash (30 m/s, 10 images), de la percée (34 m/s) et la charge entière

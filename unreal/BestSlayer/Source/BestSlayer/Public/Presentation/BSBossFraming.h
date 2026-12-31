@@ -15,6 +15,10 @@ struct BESTSLAYER_API FBSBossFraming
 	/** Limite basse du héros à l'écran (0 = centre, 1 = bord bas), pour un point à HeroKeepM au-dessus de ses pieds. */
 	float HeroScreen = 0.88f;
 	float HeroKeepM = 0.6f;
+	/** Le haut du corps du boss ne descend jamais sous cette hauteur d'écran, si haute que soit son arme : l'image filmerait le ciel. −1 : sans limite. */
+	float HeadScreen = -1.f;
+	/** Une arme au-dessus de cette part de sa taille sort du cadre plutôt que de l'emporter. Nul : sans limite. */
+	float PeakShare = 0.f;
 	/** Relevé maximal (degrés). */
 	float MaxTiltDeg = 24.f;
 	/** Bord de côté à ne pas dépasser (0 = centre, 1 = bord) : l'arme tendue reste dans l'image. */

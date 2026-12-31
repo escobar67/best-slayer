@@ -49,6 +49,9 @@ public:
 	void SetReach(float Share) { ReachShare = FMath::Clamp(Share, 0.2f, 2.f); }
 	/** Plan fixe : coupe franche vers la dernière clé, sans orbite ni dérive (option « Plans cinématiques : réduits »). */
 	void SetStill(bool bOn) { bStill = bOn; }
+	/** Le plan commence par une coupe au lieu d'un raccord : le trajet traverserait une dépouille. Les clés jouent quand même. */
+	void SetCut(bool bOn) { bCut = bOn; }
+	bool IsCut() const { return bCut || bStill; }
 	/** Instant de la dernière clé (s). */
 	float GetLastKey() const { return Keys.Num() > 0 ? Keys.Last() : 0.f; }
 	/** Part du trajet Origin → Goal libre avant la boîte ; 1 sans obstacle, ou si Origin est déjà dedans et Goal dehors. */
@@ -88,6 +91,7 @@ private:
 	float LiftDeg = 0.f;
 	float ReachShare = 1.f;
 	bool bStill = false;
+	bool bCut = false;
 	FVector Anchor = FVector::ZeroVector;
 	FPose From;
 	float FromYaw = 0.f, FromElev = 0.f, FromDist = 400.f;

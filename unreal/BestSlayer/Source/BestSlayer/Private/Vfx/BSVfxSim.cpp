@@ -545,22 +545,26 @@ void FBSVfxSim::BuildPiece(const FParticle& P, float SizeCm, const FVector& X, c
 		break;
 	case EBSVfxPiece::Cloth:
 	{
-		// Lambeau qui ondule : quatre lés, bas déchiré
-		constexpr int32 Lengths = 4;
+		// Lambeau étroit qui se tord : plis doux, bas effiloché. Large et plié net, il passait pour du carton
+		constexpr int32 Lengths = 6;
 		FVector L[Lengths + 1], R[Lengths + 1];
 		for (int32 I = 0; I <= Lengths; ++I)
 		{
 			const double T = static_cast<double>(I) / Lengths;
-			const double Wide = S * FMath::Lerp(0.62, 0.34, T) * (0.8 + 0.4 * Hash(P.Seed, 46 + I));
-			const FVector Mid = At + Axis * (S * (2.2 * T - 1.1)) + Y * (S * 0.34 * FMath::Sin(static_cast<float>(T) * 5.f + P.Age * 11.f + static_cast<float>(P.Seed % 7)));
-			L[I] = Mid - X * Wide + Axis * (I == Lengths ? S * 0.35 * Hash(P.Seed, 52) : 0.0);
-			R[I] = Mid + X * Wide - Axis * (I == Lengths ? S * 0.3 * Hash(P.Seed, 53) : 0.0);
+			const double Wide = S * FMath::Lerp(0.34, 0.1, T) * (0.65 + 0.7 * Hash(P.Seed, 46 + I));
+			const double Twist = 1.5 * T * (Hash(P.Seed, 55) - 0.5f) + 0.25 * FMath::Sin(P.Age * 7.f);
+			const FVector Lie = X * FMath::Cos(Twist) + Y * FMath::Sin(Twist);
+			const FVector Mid = At + Axis * (S * (2.0 * T - 1.0)) + Y * (S * 0.34 * FMath::Sin(static_cast<float>(T) * 5.f + P.Age * 11.f + static_cast<float>(P.Seed % 7)));
+			L[I] = Mid - Lie * Wide + Axis * (I == Lengths ? S * 0.35 * Hash(P.Seed, 52) : 0.0);
+			R[I] = Mid + Lie * Wide - Axis * (I == Lengths ? S * 0.3 * Hash(P.Seed, 53) : 0.0);
 		}
 		for (int32 I = 0; I < Lengths; ++I)
 		{
-			const FLinearColor& A = I % 2 == 0 ? Color : Dark;
-			const FLinearColor& B = I % 2 == 0 ? Dark : Color;
-			Solid.Quad(L[I], R[I], R[I + 1], L[I + 1], A, A, B, B, Sharp, Sharp, Sharp, Sharp);
+			const auto Fold = [&](int32 K) { return Mix(Dark, Color, 0.5f + 0.5f * FMath::Sin(static_cast<float>(K) * 1.7f + static_cast<float>(P.Seed % 5))); };
+			const FLinearColor A = Fold(I), B = Fold(I + 1);
+			// En mètres, V sous −2,5 : la matière y pose son grain (M_VfxSolid)
+			const auto Lay = [&](double Side, int32 K) { return FVector2D(S * 0.01 * Side + P.Seed % 5 * 0.37, -2.5 - S * 0.02 * K / Lengths); };
+			Solid.Quad(L[I], R[I], R[I + 1], L[I + 1], A, Mix(A, Dark, 0.4f), Mix(B, Dark, 0.4f), B, Lay(0.0, I), Lay(0.6, I), Lay(0.6, I + 1), Lay(0.0, I + 1));
 		}
 		break;
 	}
@@ -569,8 +573,9 @@ void FBSVfxSim::BuildPiece(const FParticle& P, float SizeCm, const FVector& X, c
 		// Tôle pliée en deux pans, bord clair où le métal est à nu
 		const FVector Fold = Y * (S * 0.42);
 		const FVector A = At - X * S - Axis * (S * 0.6), B = At - X * (S * 0.8) + Axis * (S * 0.7), C = At + Fold - Axis * (S * 0.75), D = At + Fold + Axis * (S * 0.55), E = At + X * (S * 0.95) - Axis * (S * 0.4), G = At + X * (S * 0.7) + Axis * (S * 0.75);
-		Solid.Quad(A, C, D, B, Dark, Color, Color, Pale, Sharp, Sharp, Sharp, Sharp);
-		Solid.Quad(C, E, G, D, Color, Pale, Color, Color, Sharp, Sharp, Sharp, Sharp);
+		const auto Lay = [&](double Side, double Along) { return FVector2D(S * 0.01 * Side + P.Seed % 5 * 0.37, -2.5 - S * 0.01 * Along); };
+		Solid.Quad(A, C, D, B, Dark, Color, Color, Pale, Lay(0.0, 0.0), Lay(1.0, 0.0), Lay(1.0, 1.3), Lay(0.0, 1.3));
+		Solid.Quad(C, E, G, D, Color, Pale, Color, Color, Lay(1.0, 0.0), Lay(2.0, 0.0), Lay(2.0, 1.2), Lay(1.0, 1.3));
 		if (!P.bFar)
 		{
 			const FVector Edge = Y * (S * -0.11);

@@ -21,6 +21,11 @@ namespace BSVfxRecipes
 	 * fourches allumées. K : 0 à 1, il s'épaissit pendant l'annonce ; bLive : il blesse. Beat : change la cassure du trait ; fixe, il ne bouge pas.
 	 */
 	/**
+	 * Sol crevé là où un ennemi va sortir : des pierres poussées de dessous, l'une après l'autre, et la lueur de son genre d'attaque
+	 * qui monte entre elles. LifeS : temps qui reste avant la sortie ; Scale : gabarit (Élite, boss). Rien n'y blesse : aucun bord de zone.
+	 */
+	BESTSLAYER_API void GroundBreak(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FLinearColor& Color, float LifeS, float Scale, int32 Seed);
+	/**
 	 * Prise : un piège achève un ennemi qu'un héros y a poussé. Un trait d'or monte droit du corps, une couronne d'éclats d'os
 	 * s'ouvre : ni la gerbe d'un coup, ni celle d'une mort. Count : ennemis tombés ensemble, un seul éclat à peine plus grand.
 	 */
@@ -205,6 +210,11 @@ namespace BSVfxRecipes
 	BESTSLAYER_API void DemainEchoRipe(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet);
 	BESTSLAYER_API void DemainEcho(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Dir, float RadiusCm);
 	BESTSLAYER_API void DemainDive(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, float RadiusCm, bool bOnGround);
+	/**
+	 * Préparation de son ultime : sept aiguilles immenses se plantent une à une dans l'air autour de lui, pointe en bas, et les pierres du
+	 * sol se soulèvent : l'heure est suspendue. LifeS : durée de la préparation ; tout tombe avec DemainUltimate.
+	 */
+	BESTSLAYER_API void DemainWindup(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float LifeS);
 	BESTSLAYER_API void DemainCharge(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, bool bFull);
 	BESTSLAYER_API void DemainMark(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Head);
 	/** Onde de la Citadelle : des pans de rempart jaillissent devant Brèche jusqu'à la portée, tiennent, puis tombent vers l'ennemi. Un pan qui cacherait un ennemi ou un danger reste bas (FBSVfxSim::Sight). */

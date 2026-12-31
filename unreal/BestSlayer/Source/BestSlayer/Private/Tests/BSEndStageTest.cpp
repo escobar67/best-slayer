@@ -108,6 +108,10 @@ BS_TEST(FBSEndStageRoomTest, "BestSlayer.Presentation.EndStage.Room")
 	Turned.SetSwing(65.f);
 	BS_TRUE("le contournement garde le raccord", (Turned.At(0.f).Eye - Eye).Size() < 0.5);
 	const float Last = Plain.GetLastKey();
+	FBSEndShot Cut = From(Look, 0.f, Eye, Dir);
+	Cut.SetCut(true);
+	BS_TRUE("coupe : le plan ne part pas de la caméra de jeu", (Cut.At(0.f).Eye - Eye).Size() > 100.0);
+	BS_TRUE("coupe : il finit au même endroit", (Cut.At(Last).Eye - Plain.At(Last).Eye).Size() < 1.0);
 	BS_TRUE("et arrive ailleurs", (Turned.At(Last).Eye - Plain.At(Last).Eye).Size() > 150.0);
 	BS_NEAR("à la même hauteur", static_cast<float>(Turned.At(Last).Eye.Z), static_cast<float>(Plain.At(Last).Eye.Z), 1.f);
 

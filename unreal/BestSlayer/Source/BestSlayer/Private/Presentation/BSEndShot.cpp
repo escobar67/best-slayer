@@ -139,7 +139,7 @@ FBSEndShot::FValues FBSEndShot::Sample(float T) const
 FBSEndShot::FPose FBSEndShot::At(float T) const
 {
 	const FValues V = Sample(bStill ? GetLastKey() : T);
-	const float W = bStill ? 1.f : BSEndShotDetail::Curve(3, T / BlendS);
+	const float W = bStill || bCut ? 1.f : BSEndShotDetail::Curve(3, T / BlendS);
 	const FVector Right(-FMath::Sin(RefYaw), FMath::Cos(RefYaw), 0.0);
 	const FVector Goal = Anchor + FVector(0, 0, V.AimUpM * 100.f) + Right * (V.AimSideM * 100.f);
 	FPose P;

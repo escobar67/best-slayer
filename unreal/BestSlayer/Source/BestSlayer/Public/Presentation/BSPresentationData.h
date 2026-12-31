@@ -109,6 +109,8 @@ struct BESTSLAYER_API FBSPresentationData
 	float BossBonePadM = 0.f;
 	/** Bras de caméra contre les murs (`camera_arm`) ; section absente : celui d'Unreal. */
 	FBSArmEase::FConfig CameraArm;
+	/** Place autour de l'objectif : à côté d'un mur, au-dessus d'un obstacle bas. */
+	FBSArmRoom::FConfig CameraRoom;
 	/** Corps traversé par l'objectif : caché au joueur sous cette marge (m) ; 0 : jamais. */
 	float CameraBodyMarginM = 0.f;
 	/** Boss : épaisseur (m) de son corps autour de ses os ; 0 : sa capsule. */
