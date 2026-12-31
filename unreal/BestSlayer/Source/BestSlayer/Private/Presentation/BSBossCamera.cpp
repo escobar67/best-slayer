@@ -21,6 +21,9 @@ namespace
 	constexpr float BossCameraRaisedDeg = 1.f;
 	/** Un boss abattu garde l'image ce temps-là (s) : sa chute se voit entière, tête comprise, jusqu'au plan de fin. */
 	constexpr float BossCameraFallS = 4.f;
+	/** Sa hauteur suit sa chute : au bout de ce temps (s), l'image ne vise plus que cette part de sa taille. */
+	constexpr float BossCameraDropS = 1.8f;
+	constexpr float BossCameraDownShare = 0.3f;
 }
 
 const ABSBossBase* FBSBossCamera::Choose(const ACharacter& Hero, double RangeCm)
@@ -109,8 +112,16 @@ void FBSBossCamera::Update(const ACharacter& Hero, USpringArmComponent& Boom, fl
 	};
 	const FVector BossAt = Framed->GetActorLocation();
 	const FBoxSphereBounds Box = Mesh->Bounds;
-	Scene.Points.Add(Place(FVector(BossAt.X, BossAt.Y, Box.Origin.Z + Box.BoxExtent.Z), 0.f));
-	if (const TArray<FName>* Bones = P.BossBones.Find(Framed->BossId))
+	const bool bFallen = Framed->IsDead();
+	double Top = Box.Origin.Z + Box.BoxExtent.Z;
+	if (bFallen)
+	{
+		// Ni ses morceaux projetés ni ses os en chute libre ne lèvent l'image vers le ciel : le héros resterait hors du cadre
+		const float Down = FMath::SmoothStep(0.f, 1.f, FMath::Clamp(FallenS / BossCameraDropS, 0.f, 1.f));
+		Top = FMath::Min(Top, Feet.Z + static_cast<double>(Scene.TallM * 100.f * FMath::Lerp(1.f, BossCameraDownShare, Down)));
+	}
+	Scene.Points.Add(Place(FVector(BossAt.X, BossAt.Y, Top), 0.f));
+	if (const TArray<FName>* Bones = bFallen ? nullptr : P.BossBones.Find(Framed->BossId))
 	{
 		for (const FName Bone : *Bones)
 		{

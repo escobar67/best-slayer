@@ -231,6 +231,8 @@ public:
 	/** Enregistre un coup ; renvoie le total affiché, 0 si le chiffre n'apparaît pas (plafond). */
 	int32 Add(int32 TargetId, float NowS, float Amount, bool bCrit, const FVector& At, const FLinearColor& Color = FLinearColor(1.f, 1.f, 1.f));
 	void Prune(float NowS);
+	/** Le dernier boss tombe : plus un chiffre par-dessus sa mort, que le ralenti garderait à l'écran. */
+	void Clear() { Items.Reset(); }
 	/** Pose les nouveaux chiffres et voile ceux qui passent sur le héros. Views : un par chiffre, même ordre. */
 	void Arrange(float NowS, float Dt, float Scale, const TArray<FBSNumberView>& Views, const FBSScreenBox& Hero);
 	/** Écran surchargé : les coups se regroupent plus longtemps. */

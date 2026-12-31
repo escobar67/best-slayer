@@ -919,7 +919,7 @@ float UBSNetGuestHudWidget::PaintEscort(const FGeometry& Geo, FSlateWindowElemen
 	Box(Out, Layer, Geo, FVector2f(Cx - Wide * 0.5f - 2.f * S, Top - 2.f * S), FVector2f(Wide + 4.f * S, 10.f * S), WithAlpha(Palette::Ink, 0.78f * A));
 	Box(Out, Layer + 1, Geo, FVector2f(Cx - Wide * 0.5f, Top), FVector2f(Wide * static_cast<float>(Now.Escort) / 100.f, 6.f * S), WithAlpha(Tone, A));
 	const FString Words = BSHudWords::Escort(Now.bEscorted, Now.Escort);
-	TextCentered(Out, Layer + 1, Geo, Cx, Top + 12.f * S, Say(Words), Readable(BodyFont, 18.f, S, BasePx), WithAlpha(Now.bEscorted ? Palette::Ivory : Palette::TextDim, A), 2.f * S);
+	TextCentered(Out, Layer + 1, Geo, Cx, Top + 12.f * S, Say(Words), Readable(BodyFont, 20.f, S, BasePx), WithAlpha(Palette::Ivory, A), 2.f * S);
 	return Top + 12.f * S + Row(30.f) * S;
 }
 

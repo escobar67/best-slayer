@@ -34,6 +34,7 @@
 #include "ProceduralMeshComponent.h"
 #include "Vfx/BSAaaWorld.h"
 #include "Vfx/BSAaaZoneDecal.h"
+#include "Vfx/BSSoftLamp.h"
 #include "Vfx/BSVfxDanger.h"
 #include "Vfx/BSVfxRecipes.h"
 
@@ -288,6 +289,7 @@ void ABSVfxWorld::BeginPlay()
 		Lamp->SetIntensity(0.f);
 		Lamp->SetCastShadows(false);
 		Lamp->SetLightingChannels(true, true, false);
+		BSSoftLamp::Dress(*Lamp, 400.f);
 		Lamp->SetVisibility(false);
 		Lamp->RegisterComponent();
 		Lamps.Add(Lamp);
@@ -1771,6 +1773,7 @@ void ABSVfxWorld::PushLights()
 		}
 	}
 	Sim.ZoneLights(Wanted);
+	const FVector Feet = HeroPawn.IsValid() ? HeroFeet() : FVector(0, 0, -1.0e6);
 	FBSVfxSim::RankLights(Wanted); // une lampe de danger n'est jamais prise par un coup plus vif
 	for (int32 I = 0; I < Lamps.Num(); ++I)
 	{
@@ -1781,8 +1784,8 @@ void ABSVfxWorld::PushLights()
 		{
 			Lamp->SetWorldLocation(Wanted[I].At);
 			Lamp->SetLightColor(Wanted[I].Color);
-			Lamp->SetAttenuationRadius(Wanted[I].RangeCm);
-			Lamp->SetIntensity(Wanted[I].Now() * Config.CandelaPerEnergy * CompanionShare);
+			BSSoftLamp::Reach(*Lamp, Wanted[I].RangeCm);
+			Lamp->SetIntensity(BSSoftLamp::Spare(Wanted[I].Now() * Config.CandelaPerEnergy * CompanionShare, Wanted[I].At, Wanted[I].RangeCm, Feet));
 		}
 	}
 }
