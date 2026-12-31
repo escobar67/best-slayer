@@ -107,7 +107,7 @@ def main():
         lamp("AREA", (-5, 5, 3), 260, (1, .62, .36), 2.5)
         for rig, _ in rigs:   # lampe du jeu, au creuset
             if rig and "Lantern" in rig.pose.bones:
-                lamp("POINT", rig.matrix_world @ rig.pose.bones["Lantern"].head + Vector((0, -.32, .10)), 28, (.72, 1, .86))
+                lamp("POINT", rig.matrix_world @ rig.pose.bones["Lantern"].head + Vector((0, -.32, .10)), 36 * (rig.pose.bones["Pearl"].scale.x ** 2 if "Pearl" in rig.pose.bones else 1), (.72, 1, .86))
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
     s.collection.objects.link(cam)
     s.camera = cam

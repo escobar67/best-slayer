@@ -1143,9 +1143,9 @@
 						"gain": 1.0,
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
-						"rugosite_decalage": 0.108,
-						"compense": 1.004,
-						"metal": 0.351
+						"rugosite_decalage": 0.109,
+						"compense": 1.005,
+						"metal": 0.352
 					}
 				},
 				"B": {
@@ -1167,9 +1167,9 @@
 					"accord": {
 						"gain": 1.0,
 						"saturation": 1.0,
-						"rugosite_echelle": 0.954,
+						"rugosite_echelle": 0.961,
 						"rugosite_decalage": 0.0,
-						"compense": 0.984,
+						"compense": 0.988,
 						"metal": 0.557
 					}
 				},
@@ -1192,9 +1192,9 @@
 					"accord": {
 						"gain": 1.0,
 						"saturation": 1.0,
-						"rugosite_echelle": 1.0,
+						"rugosite_echelle": 0.989,
 						"rugosite_decalage": 0.0,
-						"compense": 1.033,
+						"compense": 1.036,
 						"metal": 0
 					}
 				}

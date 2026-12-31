@@ -30,9 +30,9 @@ from enemy_trio import around, be, chain, cloth, cyl, dome, drips, eb, fist, Foe
 from boss_forge import band, gear  # noqa: E402
 
 NAME = "enm_soigneur_jeu"
-NACRE = (.620, 1.0, .810)
+NACRE = (.720, 1.0, .900)
 LOOK_H = {
-    "h_cuivre": dict(base=(.345, .555, .480), base2=(.400, .440, .335), rough=.50, metal=.62, dessous=((.80, .62, .40), .30, 1.0), eclat=.05, rouille=0, arete=1.25, coule=((.52, .76, .66), .80), grain="martele", relief=.0034),
+    "h_cuivre": dict(base=(.350, .520, .465), base2=(.400, .430, .345), rough=.50, metal=.62, dessous=((.80, .62, .40), .30, 1.0), eclat=.05, rouille=0, arete=1.25, coule=((.52, .76, .66), .80), grain="martele", relief=.0034),
     "h_laiton": dict(base=(.560, .455, .255), base2=(.400, .335, .195), rough=.40, metal=.85, dessous=((.84, .72, .44), .26, 1.0), eclat=.02, rouille=0, arete=1.15, coule=((.27, .40, .33), .60), grain="martele", relief=.0024),
     "h_fer": dict(base=(.245, .255, .275), base2=(.165, .172, .190), rough=.50, metal=.70, dessous=((.66, .69, .73), .32, 1.0), eclat=.03, rouille=.16, arete=1.25, coule=((.08, .075, .075), .3), grain="martele", relief=.0030),
     "h_fonte": dict(base=(.300, .300, .315), base2=(.205, .205, .220), rough=.62, metal=.50, dessous=((.62, .64, .67), .36, 1.0), eclat=.06, rouille=.30, arete=1.2, coule=((.13, .10, .09), .35), grain="coule_fonte", relief=.0046),
@@ -57,16 +57,16 @@ GRIP = Vector((.235, -.37, 1.36))       # main haute (gauche) sur la chaîne
 GRIP2 = GRIP + (GRIP - ROPE).normalized() * .20   # main basse (droite)
 SHO_L, ELB_L = Vector((.255, -.06, 1.60)), Vector((.440, -.20, 1.33))
 SHO_R, ELB_R = Vector((-.255, -.06, 1.60)), Vector((-.235, -.30, 1.225))
-HIP, KNEE, ANKLE = Vector((.125, .05, 1.10)), Vector((.170, -.075, .60)), Vector((.185, .055, .085))
+HIP, KNEE, ANKLE = Vector((.125, .05, 1.10)), Vector((.180, -.075, .60)), Vector((.208, .055, .085))
 
 
 def side(v, s):
     return Vector((v.x * s, v.y, v.z))
 
 
-BONES = [("root", (0, 0, 0), None), ("hips", (0, .05, 1.12), "root"), ("chest", (0, .06, 1.24), "hips"), ("head", (0, -.17, 1.70), "chest"),
+BONES = [("root", (0, 0, 0), None), ("hips", (0, .05, 1.12), "root"), ("chest", (0, .06, 1.24), "hips"), ("head", (0, -.17, 1.70), "chest"), ("Slit", (0, -.43, 1.77), "head"),
          ("arm_l", SHO_L, "chest"), ("forearm_l", ELB_L, "arm_l"), ("arm_r", SHO_R, "chest"), ("forearm_r", ELB_R, "arm_r"),
-         ("Staff", PIVOT, "chest"), ("Hook", HOOK, "Staff"), ("Lantern", POT, "Hook"), ("Weight", WEIGHT, "Staff"), ("Rope", ROPE, "Staff"),
+         ("Staff", PIVOT, "chest"), ("Hook", HOOK, "Staff"), ("Lantern", POT, "Hook"), ("Pearl", (POT.x, POT.y, POT.z + .035), "Lantern"), ("Weight", WEIGHT, "Staff"), ("Rope", ROPE, "Staff"),
          ("robe_front", (0, -.10, 1.10), "hips"), ("robe_back", (0, .19, 1.12), "hips"),
          ("thigh_L", HIP, "hips"), ("shin_L", KNEE, "thigh_L"), ("foot_L", ANKLE, "shin_L"),
          ("thigh_R", side(HIP, -1), "hips"), ("shin_R", side(KNEE, -1), "thigh_R"), ("foot_R", side(ANKLE, -1), "shin_R")]
@@ -81,9 +81,10 @@ def legs(B):
         ft = "foot_L" if s > 0 else "foot_R"
         hip, knee, ank = side(HIP, s), side(KNEE, s), side(ANKLE, s)
         g, n = random.Random(5 + int(s)), 15   # cuissarde piquée, comme la veste : des boudins, jamais un tube
-        rolls = [(.092 - .034 * (k / n) ** 1.4) * (1.09 if k % 2 else .95) * g.uniform(.98, 1.03) for k in range(n + 1)]
+        rolls = [(.092 - .034 * (k / n) ** 1.4) * (1.06 if k % 2 else .97) * g.uniform(.93, 1.06) for k in range(n + 1)]
         loft(B, [hip.lerp(knee, k / n * .93) + Vector((0, 0, .05 * (1 - k / n))) for k in range(n + 1)], [(r, r * 1.07) for r in rolls], "h_toile", th, sides=22, res=2)
         strap(B, round_about(hip.lerp(knee, .40), .094, .100, 14, rot=(14, 0, 0)), .040, th, kind="h_cuir", buckle=9, res=1, up=(0, 0, 1))
+        eb.wraps(B, hip.lerp(knee, .56), hip.lerp(knee, .80), .092, .080, 3, th, seed=31 + int(s), kind="h_cuir", flat=1.08)
         # attelle : deux lames de fer le long de la cuisse
         for e in (-1, 1):
             o = Vector((.084 * e, 0, 0))
@@ -107,8 +108,8 @@ def legs(B):
             rbox(B, (.082, .112, .024), (q.x, q.y + .014, q.z), "h_fer", sn, power=5, sides=12)
         # patin : une semelle de fonte courbe, talon court, trois griffes d'appui
         cyl(B, .040, .125, tuple(ank + Vector((0, 0, .012))), "h_fer", ft, rot=(0, 90, 0), sides=14, bevel=.006)
-        loft(B, [(ank.x, .175, .050), (ank.x, .105, .030), (ank.x, -.02, .026), (ank.x, -.150, .030), (ank.x, -.235, .052)], [(.052, .018), (.078, .025), (.088, .027), (.080, .025), (.046, .014)], "h_fonte", ft, sides=16, power=3.2, res=3, up=(0, 0, 1))
-        loft(B, [(ank.x, .12, .060), (ank.x, .04, .085), (ank.x, -.07, .072), (ank.x, -.17, .052)], [(.030, .018), (.046, .036), (.044, .026), (.028, .012)], "h_fer", ft, sides=12, power=2.8, res=3, up=(0, 0, 1))
+        loft(B, [(ank.x, .175, .050), (ank.x, .105, .030), (ank.x, -.02, .026), (ank.x, -.150, .030), (ank.x, -.235, .052)], [(.064, .018), (.092, .026), (.108, .028), (.100, .026), (.060, .015)], "h_fonte", ft, sides=16, power=3.2, res=3, up=(0, 0, 1))
+        loft(B, [(ank.x, .12, .060), (ank.x, .04, .085), (ank.x, -.07, .072), (ank.x, -.17, .052)], [(.036, .018), (.056, .038), (.054, .028), (.034, .012)], "h_fer", ft, sides=12, power=2.8, res=3, up=(0, 0, 1))
         for e in (-1, 1):
             dome(B, (ank.x + .052 * e, -.105, .060), (0, 0, 1), .014, "h_laiton", ft)
             dome(B, (ank.x + .052 * e, .070, .058), (0, 0, 1), .014, "h_laiton", ft)
@@ -204,7 +205,7 @@ def head(B):
         plaque(B, lambda u, v, a=a, b=b: visor(a + (b - a) * u, v), 12, 14, .014, "h_cuivre", "head", rolls="bh" + ("g" if a == 0 else "d"), roll=.0085, roll_kind="h_laiton", inner=tuple(H), studs=[(.16 if a == 0 else .84, q) for q in (.14, .5, .86)], stud=.012, stud_kind="h_laiton")
     for q in (.02, .98):   # haut et bas de la fente refermés par une bride
         plaque(B, lambda u, v, q=q: visor(.43 + .14 * u, min(1, max(0, q - .06 + .12 * v)), .010), 4, 2, .012, "h_laiton", "head", inner=tuple(H))
-    loft(B, [visor(.5, v, -.030) for v in (.10, .3, .5, .7, .90)], [(.017, .010), (.021, .010), (.022, .010), (.021, .010), (.015, .010)], "glow", "head", sides=8, res=2)
+    loft(B, [visor(.5, v, -.030) for v in (.10, .3, .5, .7, .90)], [(.017, .010), (.021, .010), (.022, .010), (.021, .010), (.015, .010)], "glow", "Slit", sides=8, res=2)
     shell(B, lambda u, v: visor(.30 + .40 * u, .06 + .88 * v, -.052), 8, 6, .006, "suie", "head")
     for s in (-1, 1):
         cyl(B, .034, .030, (.146 * s, H.y + .012, H.z + .035), "h_laiton", "head", rot=(0, 90, 0), sides=14, bevel=.005)
@@ -217,7 +218,7 @@ def arms(B):
     for arm, fore, sho, elb, hand in (("arm_l", "forearm_l", SHO_L, ELB_L, GRIP), ("arm_r", "forearm_r", SHO_R, ELB_R, GRIP2)):
         g = random.Random(len(arm) + int(sho.x * 100))
         n = 9
-        loft(B, [sho.lerp(elb, k / n) for k in range(n + 1)], [(.080 - .020 * k / n) * (1.10 if k % 2 else .94) * g.uniform(.97, 1.04) for k in range(n + 1)], "h_toile", arm, sides=14, res=2)
+        loft(B, [sho.lerp(elb, k / n) for k in range(n + 1)], [(.080 - .020 * k / n) * (1.07 if k % 2 else .96) * g.uniform(.93, 1.07) for k in range(n + 1)], "h_toile", arm, sides=14, res=2)
         strap(B, round_about(sho.lerp(elb, .55), .078, .078, 12, rot=(18, -30 if sho.x > 0 else 0, 0)), .032, arm, kind="h_cuir", buckle=3, res=1, up=(0, 0, 1))
         sphere(B, .058, tuple(elb), "h_fer", fore, u=16, v=10)
         ax = (hand - elb).normalized()
@@ -235,13 +236,13 @@ def skirts(B):
     def pan(wide, long, y, z0, waves, phase, sgn, x0=0.0, flare=.10):
         def fn(u, v):
             x = (u - .5) * wide * (1 + flare * v)
-            fold = math.sin(u * math.pi * waves + phase) * (.006 + .026 * v)
+            fold = math.sin(u * math.pi * waves + phase + 1.6 * v) * (.006 + .040 * v) + .030 * v * math.sin(5.2 * v + phase)
             return (x0 * (1 + .25 * v) + x, y + sgn * (.035 * v + .05 * v * v) + fold - sgn * .10 * ((u - .5) * wide / .2) ** 2 * .35, z0 - long * v)
         return fn
     cloth(B, pan(.215, .37, -.086, 1.215, 5, .3, -1), "robe_front", "h_cuir", nu=24, nv=14, tear=.10, seed=3, thick=.014)
-    cloth(B, pan(.115, .52, -.068, 1.205, 4, 1.4, -1, x0=-.050), "robe_front", "h_toile", nu=16, nv=14, tear=.24, seed=8)
-    cloth(B, pan(.150, .66, .188, 1.225, 4, .8, 1, x0=.098), "robe_back", "h_toile", nu=18, nv=16, tear=.26, seed=15)
-    cloth(B, pan(.135, .47, .184, 1.225, 4, 2.1, 1, x0=-.098), "robe_back", "h_toile", nu=16, nv=14, tear=.28, seed=21)
+    cloth(B, pan(.115, .52, -.068, 1.205, 4, 1.4, -1, x0=-.050), "robe_front", "h_toile", nu=16, nv=14, tear=.24, seed=8, thick=.007)
+    cloth(B, pan(.185, .62, .188, 1.225, 4, .8, 1, x0=.098), "robe_back", "h_toile", nu=18, nv=16, tear=.20, seed=15, thick=.007)
+    cloth(B, pan(.170, .47, .184, 1.225, 4, 2.1, 1, x0=-.098), "robe_back", "h_toile", nu=16, nv=14, tear=.22, seed=21, thick=.007)
     # ce qu'il porte pour soigner : rouleaux de toile, une louche de coulée
     for x, z in ((.205, 1.135), (.232, 1.060)):
         cyl(B, .043, .120, (x, -.040, z), "h_toile", "hips", rot=(90, 0, 12), sides=16, bevel=.006)
@@ -313,7 +314,12 @@ def crucible(B):
         dome(B, c + d * .214 + Vector((0, 0, -.232)), d, .013, "h_fer", "Lantern")
     # la perle : une vraie sphère, plus grosse que le bord, qu'un bain de nacre retient par le bas
     rows = [(.035 + .208 * math.sin(math.radians(e)), max(.208 * math.cos(math.radians(e)), 0)) for e in range(-90, 91, 12)]
-    turned(rows, 28, "glow", "Lantern", B, at=tuple(c))
+    turned(rows, 28, "glow", "Pearl", B, at=tuple(c))
+    for k in range(6):   # veines de nacre : la perle a une peau, et on la voit tourner
+        a0, g = 2 * math.pi * k / 6 + .4, random.Random(40 + k)
+        lift, bend = g.uniform(-15, 5), g.uniform(.7, 1.3)
+        loft(B, [c + Vector((0, 0, .035)) + Vector((math.cos(a0 + bend * q) * math.cos(e), math.sin(a0 + bend * q) * math.cos(e), math.sin(e))) * .2085
+                 for q in (j / 9 for j in range(10)) for e in (math.radians(lift + 86 * q),)], [.0095 * (1 - .75 * j / 9) for j in range(10)], "h_nacre", "Pearl", sides=5)
     # coquille : la nacre a figé en écailles autour de la perle, qui les soulève ; la lumière sort par les fentes
     def skin(a, z, out=0.0):
         h = min(max((z - .035) / .208, -1), 1)
@@ -351,9 +357,9 @@ def counterweight(B):
     for k, (dz, r, h, kind) in enumerate(((-.215, .118, .060, "h_laiton"), (-.290, .160, .070, "h_fonte"), (-.372, .182, .074, "h_fonte"), (-.452, .150, .062, "h_cuivre"))):
         turned([(-h / 2, .0), (-h / 2, r * .80), (-h / 2 + .010, r * .97), (0, r), (h / 2 - .010, r * .97), (h / 2, r * .80), (h / 2 - .008, r * .70), (h / 2 - .008, .0)], 26, kind, "Weight", B, at=(x + .006 * (-1) ** k, y, z + dz))
     dome(B, (x, y, z - .50), (0, 0, -1), .040, "h_laiton", "Weight")
-    # éclat de faux, roue dentée, coque de Pétard fendue
-    loft(B, [(x + .10, y - .05, z - .26), (x + .200, y - .07, z - .40), (x + .235, y - .06, z - .58), (x + .185, y - .04, z - .76)], [(.040, .011), (.054, .012), (.040, .010), (.004, .004)], "h_fer", "Weight", sides=8, power=1.4, res=5, up=(0, -1, 0))
-    chain(B, [(x + .06, y - .10, z - .27), (x + .13, y - .10, z - .30)], "h_fer", "Weight", link=.034, wire=.007, sides=(6, 4))
+    # poids de peson en poire, roue dentée, coque de Pétard fendue : que du lest, rien qui coupe
+    chain(B, [(x + .12, y - .06, z - .40), (x + .12, y - .06, z - .54)], "h_fer", "Weight", link=.036, wire=.008, sides=(6, 4))
+    turned([(-.170, .0), (-.166, .034), (-.130, .066), (-.085, .074), (-.040, .052), (-.012, .024), (.006, .026), (.012, .0)], 20, "h_fonte", "Weight", B, at=(x + .12, y - .06, z - .54))
     gear(B, .100, 11, .036, (x - .105, y - .110, z - .600), "h_cuivre", "Weight", rot=(82, 0, 14), depth=.2, hole=.034)
     chain(B, [(x - .06, y - .09, z - .47), (x - .105, y - .110, z - .55)], "h_fer", "Weight", link=.034, wire=.007, sides=(6, 4))
     chain(B, [(x + .02, y + .02, z - .52), (x + .02, y + .02, z - .63)], "h_fer", "Weight", link=.036, wire=.008, sides=(6, 4))
@@ -389,7 +395,7 @@ def crane(B):
 
 def build(form="A"):
     B = Foe("soigneur", NACRE)
-    B.max_tris = 19500
+    B.max_tris = 20300
     B.glow_strength = 4.0
     B.whole = ("glow", "h_nacre")   # perle et écailles se touchent presque : le tri des faces cachées y trouait la lumière
     legs(B)
@@ -430,6 +436,7 @@ class Pose:
     def __init__(self, turn=None, shift=None):
         self.q = {n: Quaternion() for n in REST}
         self.loc = {n: Vector() for n in REST}
+        self.light = {}
         for n, r in (turn or {}).items():
             self.q[n] = be.local_quat(*r)
         for n, v in (shift or {}).items():
@@ -480,6 +487,7 @@ class Pose:
                 out[n] = tuple(math.degrees(v) for v in e)
         o = REST["Hook"] - REST["Lantern"] - Vector((0, .125, 0))   # le creuset bascule autour de son étrier, pas de son cœur
         d = o - self.q["Lantern"] @ o
+        out.update(self.light)
         out["Lantern@loc"] = (d.x, d.z, d.y)
         out["hips@loc"] = (self.loc["hips"].x, self.loc["hips"].z, self.loc["hips"].y)
         return out
@@ -510,6 +518,8 @@ def solve(c):
     """Pose complète à partir de commandes lisibles : bassin, buste, tête, fléau, balancements, pieds, mains."""
     p = Pose({"hips": c.get("hips", (0, 0, 0)), "chest": c.get("chest", (0, 0, 0)), "head": c.get("head", (0, 0, 0)), "Staff": (0, c.get("yaw", 0), c["tilt"]),
               "robe_front": c.get("front", (0, 0, 0)), "robe_back": c.get("back", (0, 0, 0))}, {"hips": c.get("loc", (0, 0, 0))})
+    pearl, slit = c.get("pearl", .80), c.get("slit", 1.0)   # la perle dit seule où il en est : repos, préparation, soin, mort
+    p.light = {"Pearl@scale": pearl, "Pearl@loc": (0, 0, -.16 * max(0, 1 - pearl / .7)), "Slit@scale": slit, "Slit@loc": (0, -.05 * (1 - slit), 0)}
     p.upright("Hook", c.get("pot", (0, 0, 0)))
     p.q["Lantern"] = be.local_quat(*c.get("spill", (0, 0, 0)))
     p.upright("Weight", c.get("mass", (0, 0, 0)))
@@ -576,7 +586,7 @@ def clips():
 
     def idle(t):
         w = wave(t)
-        return dict(tilt=REST_TILT + 3.0 * w, loc=(-.012 + .012 * wave(t, 1, .1), .0, -.045 + .012 * wave(t, 2)), hips=(2, 0, -1.5 * w), chest=(5 + 1.2 * wave(t, 2, .1), 2 * w, 2.5 * w),
+        return dict(pearl=.80 + .025 * wave(t, 2), tilt=REST_TILT + 3.0 * w, loc=(-.012 + .012 * wave(t, 1, .1), .0, -.045 + .012 * wave(t, 2)), hips=(2, 0, -1.5 * w), chest=(5 + 1.2 * wave(t, 2, .1), 2 * w, 2.5 * w),
                     head=(4 - 2 * wave(t, 2), 14 * wave(t, 1, .2), -2 * w), pot=(2.5 * wave(t, 1, .25), 0, 5 * wave(t, 1, -.12)), mass=(-2 * w, 8 * w, -4 * wave(t, 1, -.1)),
                     front=(1.5 * wave(t, 2), 0, 0), back=(-1.5 * wave(t, 2), 0, 1.5 * w))
 
@@ -602,8 +612,8 @@ def clips():
         # il va chercher la chaîne, puis s'y pend de tout son poids ; petit cran de retenue à mi-course
         pull = curve([(0, 0), (.16, -.10), (.46, .62), (.56, .60), (.86, 1.0), (.9, 1.0)], s)
         shake = .9 * math.sin(s * 70) * max(0, s - .60) / .3
-        return dict(tilt=REST_TILT - 50 * pull + shake, loc=(-.02 + .05 * pull, -.03 * pull, -.045 - .13 * max(0, pull)), hips=(2 - 4 * pull, 0, 0), chest=(5 - 3 * pull, 10 * pull, -5 * pull),
-                    head=(4 - 30 * pull, 26 * pull, 0), pot=(0, 0, -10 * wave(s, 1.6) * (1 - .6 * s)), mass=(0, 12 * pull, 6 * wave(s, 1.5)), rope=(0, 0, 0),
+        return dict(pearl=.80 + .34 * ease(s / .85) + .02 * math.sin(s * 70) * max(0, s - .55), rope=(-13 * max(0, pull), 0, 0), elbowl=(1.0, -.15, .10), elbowr=(-1.0, -.25, .10), tilt=REST_TILT - 50 * pull + shake, loc=(-.02 + .05 * pull, -.03 * pull, -.045 - .13 * max(0, pull)), hips=(2 - 4 * pull, 0, 0), chest=(5 - 3 * pull, 10 * pull, -5 * pull),
+                    head=(4 - 30 * pull, 26 * pull, 0), pot=(0, 0, -10 * wave(s, 1.6) * (1 - .6 * s)), mass=(0, 12 * pull, 6 * wave(s, 1.5)),
                     front=(4 * pull, 0, 0), back=(-6 * pull, 0, 0), footL=(.03 * max(0, pull), .02 + .10 * max(0, pull), 0, 0), footR=(-.05 * max(0, pull), -.03 - .06 * max(0, pull), 0, 0))
 
     end = windup(1.0)
@@ -612,12 +622,12 @@ def clips():
         s = t * 1.0
         rest = idle(0.0)
         # il lâche : le creuset tombe, rebondit au bout de sa course ; la chaîne lui arrache les bras vers le haut
-        tilt = curve([(0, end["tilt"]), (.10, 33, "chute"), (.20, 22), (.32, 29), (.50, 20), (1.0, rest["tilt"])], s)
-        got = curve([(0, 0), (.10, 1, "chute"), (.42, .85), (1.0, 0)], s)
+        tilt = curve([(0, end["tilt"]), (.10, 41, "chute"), (.20, 26), (.32, 37), (.44, 31), (.66, 32), (1.0, rest["tilt"])], s)
+        got = curve([(0, 0), (.10, 1, "chute"), (.62, .90), (1.0, 0)], s)
         mix = lambda k, a: tuple(e + (q - e) * got + (r - e) * (0 if s < .10 else ease((s - .10) / .9)) * (1 - got) for e, q, r in zip(end.get(k, (0, 0, 0)), a, rest.get(k, (0, 0, 0))))  # noqa: E731
-        return dict(tilt=tilt, loc=mix("loc", (.0, .05, .0)), hips=mix("hips", (7, 0, 0)), chest=mix("chest", (15, -12, 7)), head=mix("head", (-6, -20, 0)),
-                    pot=(0, 0, 26 * math.exp(-3.0 * s) * wave(s, 2.1)), spill=(curve([(0, 0), (.08, 0), (.17, 34, "sec"), (.45, 26), (1.0, 0)], s), 0, 0), mass=(0, 12 * (1 - s), 20 * math.exp(-3 * s) * wave(s, 2.3, .5)),
-                    rope=(-14 * math.exp(-4 * s) * wave(s, 2.6), 0, 0), front=(-16 * got, 0, 0), back=(-20 * got, 0, 0),
+        return dict(pearl=curve([(0, 1.14), (.10, 1.18), (.62, .52), (1.0, .80)], s), tilt=tilt, loc=mix("loc", (.0, .05, .0)), hips=mix("hips", (7, 0, 0)), chest=mix("chest", (15, -12, 7)), head=mix("head", (-6, -20, 0)),
+                    pot=(0, 0, 26 * math.exp(-3.0 * s) * wave(s, 2.1)), spill=(curve([(0, 0), (.08, 0), (.17, 46, "sec"), (.62, 38), (1.0, 0)], s), 0, 0), mass=(0, 12 * (1 - s), 20 * math.exp(-3 * s) * wave(s, 2.3, .5)),
+                    rope=(-13 * math.exp(-4 * s) * math.cos(2 * math.pi * 2.6 * s), 0, 0), front=(-16 * got, 0, 0), back=(-20 * got, 0, 0),
                     footL=tuple(a + (b - a) * ease((s - .55) / .4) for a, b in zip(end["footL"], FEET["L"])), footR=tuple(a + (b - a) * ease((s - .40) / .4) for a, b in zip(end["footR"], FEET["R"])))
 
     def hit(t):
@@ -634,7 +644,7 @@ def clips():
         fall = curve([(0, 0), (.16, 0), (.52, 1, "chute"), (1.3, 1)], s)
         fold = curve([(0, 0), (.46, 0), (.86, 1, "chute"), (.94, .955), (1.02, 1), (1.3, 1)], s)
         let = curve([(0, 1), (.30, 1), (.44, 0), (1.3, 0)], s)
-        return dict(tilt=r["tilt"] - 26 * jerk + 7 * fold, loc=(-.012 - .03 * fold, -.05 * jerk + .10 * fall + .07 * fold, -.045 - .545 * fall - .105 * fold), hips=(2 - 6 * jerk + 12 * fall + 42 * fold, 4 * fold, -5 * fold),
+        return dict(pearl=curve([(0, .80), (.12, 1.05, "sec"), (.50, .80), (.86, .55), (1.12, .03)], s), slit=curve([(0, 1), (.70, 1), (.95, .02)], s), tilt=r["tilt"] - 26 * jerk + 7 * fold, loc=(-.012 - .03 * fold, -.05 * jerk + .10 * fall + .07 * fold, -.045 - .545 * fall - .105 * fold), hips=(2 - 6 * jerk + 12 * fall + 42 * fold, 4 * fold, -5 * fold),
                     chest=(5 - 12 * jerk + 8 * fall + 23 * fold, 8 * jerk - 6 * fold, -4 * fold), head=(4 - 14 * jerk + 16 * fall - 12 * fold, 12 * jerk - 26 * fold, 10 * fold),
                     pot=(24 * wave(s, .8) * (1 - fold), 0, 14 * jerk), spill=(58 * fold, 0, -26 * fold), mass=(-20 * jerk * (1 - fold), 0, -12 * jerk), rope=(20 * jerk * (1 - fold), 0, 0),
                     front=(-8 * fall - 26 * fold, 0, 0), back=(6 * fall - 30 * fold, 0, 0), footL=(.05 * fall, .02 - .42 * fall, .150 * fall, 74 * fall), footR=(-.05 * fall, -.03 - .44 * fall, .150 * fall, 74 * fall),
