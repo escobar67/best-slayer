@@ -45,6 +45,8 @@ struct BESTSLAYER_API FBSModelEntry
 	 */
 	FString PackPath;
 	FString PackSidecar;
+	/** Traînée de lumière de chaque coup du pack (`slashes`) : sens (1 = vers la droite, -1 = vers la gauche) et pente en degrés. */
+	TMap<FString, FVector2D> PackSlashes;
 	/** Héros du roster seulement (vide pour le Fantassin, qui a `hero_clips` à la racine). */
 	FBSRosterClipTable Roster;
 	/** Arme tenue : fin du nom de l'os de la main, garde et pointe dans son repère (m, axes d'Unreal). Vide : pas d'arme. */

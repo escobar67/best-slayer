@@ -906,6 +906,8 @@ void ABSVfxWorld::OnFantassin(const FBSCombatEventData& Event)
 	const float PerTick = 1.f / 60.f;
 	const FVector Ground = FloorUnder(Feet);
 	Begin(Feet, static_cast<float>(Ground.Z), 1, 0.4f);
+	const APawn* const Pawn = HeroPawn.Get();
+	const UBSModelPresenter* const Body = Pawn ? Pawn->FindComponentByClass<UBSModelPresenter>() : nullptr;
 	switch (Event.Type)
 	{
 	case EBSCombatEvent::DashStart:
@@ -915,7 +917,10 @@ void ABSVfxWorld::OnFantassin(const FBSCombatEventData& Event)
 		bChargeFull = false;
 		if (Combat->GetCombat().IsReturnCutActive())
 		{
-			BSVfxRecipes::FantassinReturnSlash(Sim, Config, Feet + FVector(0, 0, 115), Event.Dir, 240.f, 60.f, 1.f, -8.f);
+			float Side = 1.f;
+			float Tilt = -8.f;
+			if (Body) { Body->PackSlash(Event.bCharge ? TEXT("charge") : TEXT("dash"), Side, Tilt); }
+			BSVfxRecipes::FantassinReturnSlash(Sim, Config, Feet + FVector(0, 0, 115), Event.Dir, 240.f, 60.f, Side, Tilt);
 		}
 		if (!Event.bCharge && Combat->GetCombat().GetReflex().IsRushWeak()) { break; } // essoufflée : sa traînée terne (ABSAaaWorld::RushBreath)
 		BSVfxRecipes::FantassinThrust(Sim, Config, Feet, Event.Dir,
@@ -938,9 +943,12 @@ void ABSVfxWorld::OnFantassin(const FBSCombatEventData& Event)
 		if (Event.IsFirstActive() && !Event.bMoulinet && !Event.bDisc && Combat->GetCombat().IsReturnCutActive())
 		{
 			// Même côté que l'entaille d'ABSCombatFx
-			const float Side = Event.bFinisher || Event.Step % 2 == 0 ? 1.f : -1.f;
+			const bool bEven = Event.Step % 2 == 0;
+			float Side = Event.bFinisher || bEven ? 1.f : -1.f;
+			float Tilt = Event.bFinisher ? 30.f : 20.f * Side;
+			if (Body) { Body->PackSlash(Event.bFinisher ? TEXT("combo_3") : (bEven ? TEXT("combo_1") : TEXT("combo_2")), Side, Tilt); }
 			BSVfxRecipes::FantassinReturnSlash(Sim, Config, Feet + FVector(0, 0, 115), Combat->GetCombat().AttackDir(), Event.Reach * MeterCm,
-				FMath::Max(C.HalfAngleDeg, 45.f), Side, Event.bFinisher ? 30.f : 20.f * Side);
+				FMath::Max(C.HalfAngleDeg, 45.f), Side, Tilt);
 		}
 		break;
 	case EBSCombatEvent::DashCatch:

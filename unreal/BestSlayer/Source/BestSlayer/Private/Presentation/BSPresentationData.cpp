@@ -185,6 +185,17 @@ bool FBSPresentationData::Load(const FString& Path, FBSPresentationData& Out, TA
 			{
 				Str(Pack, TEXT("path"), E.PackPath);
 				Str(Pack, TEXT("sidecar"), E.PackSidecar);
+				if (const TSharedPtr<FJsonObject> Slashes = Child(Pack, TEXT("slashes")))
+				{
+					for (const auto& Cut : Slashes->Values)
+					{
+						const TArray<TSharedPtr<FJsonValue>>* Swing = nullptr;
+						if (Cut.Value.IsValid() && Cut.Value->TryGetArray(Swing) && Swing->Num() == 2)
+						{
+							E.PackSlashes.Add(FString(Cut.Key), FVector2D((*Swing)[0]->AsNumber(), (*Swing)[1]->AsNumber()));
+						}
+					}
+				}
 			}
 			if (const TSharedPtr<FJsonObject> Body = Child(*Obj, TEXT("body")))
 			{

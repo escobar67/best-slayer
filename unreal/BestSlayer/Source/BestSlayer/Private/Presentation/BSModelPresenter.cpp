@@ -148,6 +148,7 @@ void UBSModelPresenter::InitializeComponent()
 	Loops = BSPresentation::LoadClipLoops(Model->ClipsSidecar);
 	PackImpacts = BSPresentation::LoadClipImpacts(Model->PackSidecar);
 	PackLoops = BSPresentation::LoadClipLoops(Model->PackSidecar);
+	PackSlashes = Model->PackSlashes;
 	ProbeClips(*Model);
 }
 
@@ -1186,6 +1187,15 @@ void UBSModelPresenter::HandleCombatEventAnimator(const FBSCombatEventData& Even
 		break;
 	}
 	FlushHeroAnimator();
+}
+
+bool UBSModelPresenter::PackSlash(const FString& Key, float& OutSide, float& OutTiltDeg) const
+{
+	const FVector2D* const Cut = PackClips.IsEmpty() ? nullptr : PackSlashes.Find(Key);
+	if (!Cut) { return false; }
+	OutSide = static_cast<float>(Cut->X);
+	OutTiltDeg = static_cast<float>(Cut->Y);
+	return true;
 }
 
 void UBSModelPresenter::FlushHeroAnimator()
