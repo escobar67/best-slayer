@@ -1,0 +1,262 @@
+{
+	"map": "fonderie",
+	"hero_speed_cm_s": 700,
+	"enemy_speed_cm_s": 400,
+	"build_errors": [],
+	"nav_muted_components": 0,
+	"nav_wait_s": 3.5116901397705078,
+	"nav_present": true,
+	"nav_paths_ready": 17,
+	"nav_paths_total": 17,
+	"hero_moves": [
+		{
+			"name": "muret_nord",
+			"ok": true,
+			"note": "arrêt à 38.1 cm de la face du muret (attendu : contact, rayon 38 cm)",
+			"end_cm": [
+				2362,
+				0,
+				92
+			]
+		},
+		{
+			"name": "muret_est",
+			"ok": true,
+			"note": "arrêt à 38.1 cm de la face du muret (attendu : contact, rayon 38 cm)",
+			"end_cm": [
+				0,
+				2362,
+				92
+			]
+		},
+		{
+			"name": "socle_sans_saut",
+			"ok": true,
+			"note": "pied à 2.0 cm du sol, 38.1 cm du bord du socle",
+			"end_cm": [
+				-503,
+				-900,
+				92
+			]
+		},
+		{
+			"name": "socle_saut",
+			"ok": true,
+			"note": "pied à 62.2 cm (dessus du socle : 60 cm)",
+			"end_cm": [
+				-122,
+				-900,
+				152
+			]
+		},
+		{
+			"name": "ilot_glisse",
+			"ok": true,
+			"note": "parcouru 1054 cm, distance à l'obstacle 398.5 cm (rayon 38)",
+			"end_cm": [
+				-423,
+				1765,
+				92
+			]
+		}
+	],
+	"enemy_paths": [
+		{
+			"name": "porte (0.0, -22.5) → (0.0, 9.0)",
+			"ok": true,
+			"path_request_ok": true,
+			"reached_s": 7.3056259155273438,
+			"travelled_cm": 2893,
+			"nav_path_cm": 3150,
+			"grid_path_cm": 3150,
+			"max_stuck_s": 0,
+			"end_clearance_cm": 739
+		},
+		{
+			"name": "porte (16.0, -16.0) → (0.0, 9.0)",
+			"ok": true,
+			"path_request_ok": true,
+			"reached_s": 6.8971929550170898,
+			"travelled_cm": 2717,
+			"nav_path_cm": 2968,
+			"grid_path_cm": 3163,
+			"max_stuck_s": 0,
+			"end_clearance_cm": 601
+		},
+		{
+			"name": "porte (22.5, 0.0) → (0.0, 9.0)",
+			"ok": true,
+			"path_request_ok": true,
+			"reached_s": 5.4897761344909668,
+			"travelled_cm": 2167,
+			"nav_path_cm": 2426,
+			"grid_path_cm": 2623,
+			"max_stuck_s": 0,
+			"end_clearance_cm": 476
+		},
+		{
+			"name": "porte (16.0, 16.0) → (0.0, 9.0)",
+			"ok": true,
+			"path_request_ok": true,
+			"reached_s": 3.8917186260223389,
+			"travelled_cm": 1527,
+			"nav_path_cm": 1786,
+			"grid_path_cm": 1890,
+			"max_stuck_s": 0,
+			"end_clearance_cm": 498
+		},
+		{
+			"name": "porte (0.0, 22.5) → (0.0, 9.0)",
+			"ok": true,
+			"path_request_ok": true,
+			"reached_s": 2.7997019290924072,
+			"travelled_cm": 1091,
+			"nav_path_cm": 1350,
+			"grid_path_cm": 1350,
+			"max_stuck_s": 0,
+			"end_clearance_cm": 577
+		},
+		{
+			"name": "porte (-16.0, 16.0) → (0.0, 9.0)",
+			"ok": true,
+			"path_request_ok": true,
+			"reached_s": 3.7968525886535645,
+			"travelled_cm": 1489,
+			"nav_path_cm": 1746,
+			"grid_path_cm": 1890,
+			"max_stuck_s": 0,
+			"end_clearance_cm": 666
+		},
+		{
+			"name": "porte (-22.5, 0.0) → (0.0, 9.0)",
+			"ok": true,
+			"path_request_ok": true,
+			"reached_s": 5.4897761344909668,
+			"travelled_cm": 2167,
+			"nav_path_cm": 2423,
+			"grid_path_cm": 2623,
+			"max_stuck_s": 0,
+			"end_clearance_cm": 744
+		},
+		{
+			"name": "porte (-16.0, -16.0) → (0.0, 9.0)",
+			"ok": true,
+			"path_request_ok": true,
+			"reached_s": 7.2956352233886719,
+			"travelled_cm": 2747,
+			"nav_path_cm": 2981,
+			"grid_path_cm": 3163,
+			"max_stuck_s": 0,
+			"end_clearance_cm": 668
+		},
+		{
+			"name": "porte (2.8, -11.7) → (0.0, 9.0)",
+			"ok": true,
+			"path_request_ok": true,
+			"reached_s": 4.6422233581542969,
+			"travelled_cm": 1828,
+			"nav_path_cm": 2086,
+			"grid_path_cm": 2176,
+			"max_stuck_s": 0,
+			"end_clearance_cm": 702
+		},
+		{
+			"name": "porte (11.3, -4.0) → (0.0, 9.0)",
+			"ok": true,
+			"path_request_ok": true,
+			"reached_s": 3.7400555610656738,
+			"travelled_cm": 1467,
+			"nav_path_cm": 1724,
+			"grid_path_cm": 1772,
+			"max_stuck_s": 0,
+			"end_clearance_cm": 624
+		},
+		{
+			"name": "porte (6.9, 6.5) → (0.0, 9.0)",
+			"ok": true,
+			"path_request_ok": true,
+			"reached_s": 1.2550797462463379,
+			"travelled_cm": 473,
+			"nav_path_cm": 732,
+			"grid_path_cm": 789,
+			"max_stuck_s": 0,
+			"end_clearance_cm": 536
+		},
+		{
+			"name": "porte (-6.3, 10.2) → (0.0, 9.0)",
+			"ok": true,
+			"path_request_ok": true,
+			"reached_s": 1.0260133743286133,
+			"travelled_cm": 381,
+			"nav_path_cm": 639,
+			"grid_path_cm": 674,
+			"max_stuck_s": 0,
+			"end_clearance_cm": 714
+		},
+		{
+			"name": "porte (-13.3, -2.5) → (0.0, 9.0)",
+			"ok": true,
+			"path_request_ok": true,
+			"reached_s": 6.592076301574707,
+			"travelled_cm": 1648,
+			"nav_path_cm": 1753,
+			"grid_path_cm": 1933,
+			"max_stuck_s": 0,
+			"end_clearance_cm": 692
+		},
+		{
+			"name": "traversée (0.0, -22.5) → (0.0, 22.5)",
+			"ok": true,
+			"path_request_ok": true,
+			"reached_s": 10.680517196655273,
+			"travelled_cm": 4243,
+			"nav_path_cm": 4500,
+			"grid_path_cm": 4500,
+			"max_stuck_s": 0,
+			"end_clearance_cm": 198
+		},
+		{
+			"name": "traversée (22.5, 0.0) → (-22.5, 0.0)",
+			"ok": true,
+			"path_request_ok": true,
+			"reached_s": 11.031530380249023,
+			"travelled_cm": 4278,
+			"nav_path_cm": 4500,
+			"grid_path_cm": 4591,
+			"max_stuck_s": 0,
+			"end_clearance_cm": 200
+		},
+		{
+			"name": "traversée (16.0, 16.0) → (-16.0, -16.0)",
+			"ok": true,
+			"path_request_ok": true,
+			"reached_s": 10.728354454040527,
+			"travelled_cm": 4262,
+			"nav_path_cm": 4518,
+			"grid_path_cm": 4511,
+			"max_stuck_s": 0,
+			"end_clearance_cm": 678
+		},
+		{
+			"name": "traversée (-16.0, 16.0) → (16.0, -16.0)",
+			"ok": true,
+			"path_request_ok": true,
+			"reached_s": 13.492345809936523,
+			"travelled_cm": 4407,
+			"nav_path_cm": 4518,
+			"grid_path_cm": 4711,
+			"max_stuck_s": 0.09431341290473938,
+			"end_clearance_cm": 421
+		}
+	],
+	"screenshots": [
+		"C:/Users/escoj/Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/ArenaProbe/fonderie-camera-centre-nord.png",
+		"C:/Users/escoj/Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/ArenaProbe/fonderie-camera-centre-est.png",
+		"C:/Users/escoj/Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/ArenaProbe/fonderie-camera-socle.png",
+		"C:/Users/escoj/Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/ArenaProbe/fonderie-camera-ilot.png",
+		"C:/Users/escoj/Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/ArenaProbe/fonderie-camera-porte-boss.png",
+		"C:/Users/escoj/Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/ArenaProbe/fonderie-camera-diagonale.png",
+		"C:/Users/escoj/Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/ArenaProbe/fonderie-vue-large.png"
+	],
+	"all_ok": true
+}
