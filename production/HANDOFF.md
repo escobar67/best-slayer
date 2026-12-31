@@ -11,6 +11,10 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-31 (Claude, PR posée sur la 582) : **nouveau Fantassin sans cape dans Unreal** (modèle fourni par Juan David, Q-120). Préparé par `unreal/tools/heros/fantassin_sans_cape.py`
+  (os remis au repère du jeu, 53 gestes recalés, poing fermé sur l'épée, lames contre le dos, lueur des fissures), masque de matières recuit, `etoffes.json > fantassin > waiting` : ni os
+  ni simulation de cape, bras gauche libre. Preuves : `production/qa/evidence/unreal-fantassin-sans-cape-2026-12-31/`. **Jamais compilé MSVC ni vu en jeu : P120.**
+  Reste : modeler la cape sur ce corps (mode d'emploi : `unreal/README.md`) ; la part Fantassin de la PR 588 (ancienne cape) devient caduque ; portraits et splash montrent encore la cape.
 - 2026-12-31, fin de nuit (Claude, même fil, PR 582) : **3e relecture (6/10 sur `63f1910b`), défauts d'image corrigés sans le PC.** Passage PC : 1 229 tests, 0 rouge, 8 parties filmées
   sur 8 gagnées, coupé avant les 3 dernières. Héros brûlés en blanc = lampes d'effets en carré inverse, sans limite de près : nouvelle chute douce (`Vfx/BSSoftLamp.h`, à prendre pour
   toute lampe d'effet proche d'un corps) ; montants de porte cachés contre la caméra (`ABSMatchMarker::ClearView`) ; caméra qui suit la chute du boss sans viser le ciel (`BSBossCamera`) ;

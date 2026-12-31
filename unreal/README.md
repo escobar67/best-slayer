@@ -86,9 +86,9 @@ Lancer : `UnrealEditor.exe <uproject> "/Game/BestSlayer/Maps/L_Fonderie?game=/Sc
 
 ## Modèles 3D (étape 2)
 
-Les modèles de la tranche (`tools/models.json`) : le **Fantassin du jeu** (modèle Tripo, épée, lames et 53 clips,
-exporté depuis la scène Godot `chr_fantassin_tripo.tscn` par `tools/export_fantassin_glb.gd` ; l'ancien
-`chr_fantassin_anim.glb` n'est qu'un repli de dépannage), Faucheur, Tank, Pétard, Tireur et Contremaître (GLB Tripo du jeu).
+Les modèles de la tranche (`tools/models.json`) : le **Fantassin** (corps Tripo **sans cape**, épée, lames et 53 clips,
+préparé par `tools/heros/fantassin_sans_cape.py` dans `tools/props/` ; Godot n'y sert plus ; aperçu sans Unreal :
+`tools/heros/apercu.py` ; `models.json > budget` : 42 000 triangles et cartes 4K, au-dessus de la norme, voulu), Faucheur, Tank, Pétard, Tireur et Contremaître (GLB Tripo du jeu).
 
 Ajoutés pour la partie complète (Match) : **Sévère, Demain-9, Brèche** tels qu'en jeu (scènes `chr_<id>_tripo.tscn`
 exportées par `tools/export_roster_glb.gd <id>` : banque reciblée, kit, incantation de Demain-9 ; clips et accessoires
@@ -113,8 +113,7 @@ Règles :
 - **Échelle** : assets à l'échelle 1 du GLB (1 m glTF = 100 cm). L'échelle du jeu (`models.json > game_scale` :
   `stature.scale` du héros, `contremaitre.model.scale` = 3,15) est appliquée par le code au composant, jamais
   dans l'asset : une seule source, les JSON.
-- **Pivot** aux pieds (bas du maillage à z = 0), contrôlé à ±2 cm ; **hauteur** contrôlée à ±5 %. Le GLB du Fantassin
-  exporté par Godot a une pose de liaison différente de la pose de repos : `glb_rest_pose.py` (lancé par
+- **Pivot** aux pieds (bas du maillage à z = 0), contrôlé à ±2 cm ; **hauteur** contrôlée à ±5 %. Un GLB exporté par Godot a une pose de liaison différente de la pose de repos : `glb_rest_pose.py` (lancé par
   `prepare-models.ps1`) les fait coïncider, sinon Unreal le pose enfoncé de 86 cm. Il skinne aussi à 100 % sur leur
   os les maillages seulement accrochés (épée dans la main, lames dans le dos) : sans cela Interchange 5.9 sortait
   les lames en StaticMesh à part, absentes du héros. Le contrôle `un_seul_maillage` échoue s'il reste un StaticMesh.
@@ -156,6 +155,10 @@ Règles :
   `models.json > look > roughness_min` (Contremaître, Grand Recycleur, Fissureur : carte cuite remappée
   lerp(min, 1, r), le facteur reste 1) et le liseré `presentation.json > readability` (remplace celui
   du jeu ; `albedo` = part de la teinte de la matière). Relancer `setup_materials.py` après un changement. Contrôle sans Unreal : `tools/check_materials.py` (module cloud `modeles`).
+- **Cape du Fantassin en attente** (`etoffes.json > heroes > fantassin > waiting`) : son corps n'en a pas encore. Rien n'est posé ni
+  simulé, le bras gauche est libre. Pour la poser : modeler la cape sur `chr_fantassin_tripo_jeu.glb`, refaire `points`, zones et couleurs,
+  retirer `waiting`, `cloth-preview/bake_clips.py`, `prepare-models.ps1`.
+  Deux os cuits dans les gestes : `bs_epauliere` (l'épaulière suit l'épaule sans entrer dans le cou : y accrocher la cape) et `bs_pan_g` (ourlet turquoise).
 - **Étoffes** (cape du Fantassin, robe de Sévère, voile de Demain-9) : une seule fiche, `BestSlayer/Data/etoffes.json`,
   donne les chaînes d'os (`tools/glb_cloth.py`, lancé par `prepare-models.ps1`), leur simulation
   (`Hero/Control/BSHeroCloth`) et le vent de chaque arène. Points, zones ou chaînes changés : refaire les étapes 1 à 3 ;

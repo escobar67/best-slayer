@@ -1,0 +1,366 @@
+{
+	"_doc": "Clips du Fantassin exportés par unreal/tools/export_fantassin_glb.gd : nom dans le GLB → clip Godot, durée, boucle, méta (impact = s de la pointe d'épée la plus rapide). Correspondance pièce du kit → clip : hero_animator.gd > KIT_CLIPS / TRIPO_CLIPS (séparateur « / » remplacé par « __ »).",
+	"alias_clips": {
+		"hit": "ual__Hit_Chest",
+		"idle": "ual__Sword_Idle",
+		"jump": "ual__Jump_Loop"
+	},
+	"clips": {
+		"attack_1": {
+			"godot": "attack_1",
+			"length_s": 1.0833,
+			"loop": false,
+			"meta": {}
+		},
+		"attack_2": {
+			"godot": "attack_2",
+			"length_s": 1.5,
+			"loop": false,
+			"meta": {}
+		},
+		"attack_3": {
+			"godot": "attack_3",
+			"length_s": 1.7917,
+			"loop": false,
+			"meta": {}
+		},
+		"dash": {
+			"godot": "dash",
+			"length_s": 0.7083,
+			"loop": false,
+			"meta": {}
+		},
+		"death": {
+			"godot": "death",
+			"length_s": 1.875,
+			"loop": false,
+			"meta": {}
+		},
+		"hit": {
+			"godot": "hit",
+			"length_s": 0.9583,
+			"loop": false,
+			"meta": {}
+		},
+		"idle": {
+			"godot": "idle",
+			"length_s": 2.625,
+			"loop": false,
+			"meta": {}
+		},
+		"jump": {
+			"godot": "jump",
+			"length_s": 0.625,
+			"loop": false,
+			"meta": {}
+		},
+		"kit__charge_hold": {
+			"godot": "kit/charge_hold",
+			"length_s": 1.0,
+			"loop": true,
+			"meta": {}
+		},
+		"kit__charge_release": {
+			"godot": "kit/charge_release",
+			"length_s": 0.66,
+			"loop": false,
+			"meta": {
+				"impact": 0.033
+			}
+		},
+		"kit__combo_1": {
+			"godot": "kit/combo_1",
+			"length_s": 0.43,
+			"loop": false,
+			"meta": {
+				"impact": 0.231538461538462
+			}
+		},
+		"kit__combo_2": {
+			"godot": "kit/combo_2",
+			"length_s": 0.53,
+			"loop": false,
+			"meta": {
+				"impact": 0.265
+			}
+		},
+		"kit__combo_3": {
+			"godot": "kit/combo_3",
+			"length_s": 0.95,
+			"loop": false,
+			"meta": {
+				"impact": 0.425862068965517
+			}
+		},
+		"kit__dash": {
+			"godot": "kit/dash",
+			"length_s": 0.4,
+			"loop": false,
+			"meta": {}
+		},
+		"kit__dash_attack": {
+			"godot": "kit/dash_attack",
+			"length_s": 0.55,
+			"loop": false,
+			"meta": {
+				"impact": 0.323529411764706
+			}
+		},
+		"kit__hit_front": {
+			"godot": "kit/hit_front",
+			"length_s": 0.33,
+			"loop": false,
+			"meta": {}
+		},
+		"kit__hit_heavy": {
+			"godot": "kit/hit_heavy",
+			"length_s": 0.7,
+			"loop": false,
+			"meta": {}
+		},
+		"kit__jump_start": {
+			"godot": "kit/jump_start",
+			"length_s": 0.43,
+			"loop": false,
+			"meta": {}
+		},
+		"kit__land": {
+			"godot": "kit/land",
+			"length_s": 0.63,
+			"loop": false,
+			"meta": {}
+		},
+		"kit__rising": {
+			"godot": "kit/rising",
+			"length_s": 0.53,
+			"loop": false,
+			"meta": {
+				"impact": 0.430625
+			}
+		},
+		"kit__run_start": {
+			"godot": "kit/run_start",
+			"length_s": 0.27,
+			"loop": false,
+			"meta": {}
+		},
+		"kit__run_stop": {
+			"godot": "kit/run_stop",
+			"length_s": 0.36,
+			"loop": false,
+			"meta": {}
+		},
+		"kit__skill_throw": {
+			"godot": "kit/skill_throw",
+			"length_s": 0.77,
+			"loop": false,
+			"meta": {
+				"impact": 0.200869565217391
+			}
+		},
+		"kit__spin": {
+			"godot": "kit/spin",
+			"length_s": 0.47,
+			"loop": false,
+			"meta": {
+				"impact": 0.268571428571429
+			}
+		},
+		"posture__idle": {
+			"godot": "posture/idle",
+			"length_s": 3.2,
+			"loop": true,
+			"meta": {}
+		},
+		"posture__idle_canne": {
+			"godot": "posture/idle_canne",
+			"length_s": 5.0,
+			"loop": false,
+			"meta": {}
+		},
+		"posture__idle_danse": {
+			"godot": "posture/idle_danse",
+			"length_s": 2.8,
+			"loop": false,
+			"meta": {}
+		},
+		"posture__idle_epaule": {
+			"godot": "posture/idle_epaule",
+			"length_s": 4.6,
+			"loop": false,
+			"meta": {}
+		},
+		"posture__idle_lancer": {
+			"godot": "posture/idle_lancer",
+			"length_s": 3.4,
+			"loop": false,
+			"meta": {}
+		},
+		"posture__idle_moulinet": {
+			"godot": "posture/idle_moulinet",
+			"length_s": 3.0,
+			"loop": false,
+			"meta": {}
+		},
+		"posture__idle_nuque": {
+			"godot": "posture/idle_nuque",
+			"length_s": 3.4,
+			"loop": false,
+			"meta": {}
+		},
+		"posture__idle_poignet": {
+			"godot": "posture/idle_poignet",
+			"length_s": 3.0,
+			"loop": false,
+			"meta": {}
+		},
+		"posture__idle_pointe": {
+			"godot": "posture/idle_pointe",
+			"length_s": 4.6,
+			"loop": false,
+			"meta": {}
+		},
+		"proc__plunge_dive": {
+			"godot": "proc/plunge_dive",
+			"length_s": 0.5,
+			"loop": false,
+			"meta": {}
+		},
+		"proc__plunge_plant": {
+			"godot": "proc/plunge_plant",
+			"length_s": 0.5,
+			"loop": false,
+			"meta": {}
+		},
+		"quaternius__ultimate": {
+			"godot": "quaternius/ultimate",
+			"length_s": 0.5,
+			"loop": false,
+			"meta": {}
+		},
+		"run": {
+			"godot": "run",
+			"length_s": 0.5417,
+			"loop": false,
+			"meta": {}
+		},
+		"throw": {
+			"godot": "throw",
+			"length_s": 2.7917,
+			"loop": false,
+			"meta": {}
+		},
+		"ual__Death01": {
+			"godot": "ual/Death01",
+			"length_s": 2.375,
+			"loop": false,
+			"meta": {}
+		},
+		"ual__Hit_Chest": {
+			"godot": "ual/Hit_Chest",
+			"length_s": 0.3333,
+			"loop": false,
+			"meta": {}
+		},
+		"ual__Hit_Head": {
+			"godot": "ual/Hit_Head",
+			"length_s": 0.4167,
+			"loop": false,
+			"meta": {}
+		},
+		"ual__Idle_Loop": {
+			"godot": "ual/Idle_Loop",
+			"length_s": 2.5,
+			"loop": true,
+			"meta": {}
+		},
+		"ual__Jog_Fwd_Loop": {
+			"godot": "ual/Jog_Fwd_Loop",
+			"length_s": 0.9167,
+			"loop": true,
+			"meta": {}
+		},
+		"ual__Jump_Land": {
+			"godot": "ual/Jump_Land",
+			"length_s": 1.25,
+			"loop": false,
+			"meta": {}
+		},
+		"ual__Jump_Loop": {
+			"godot": "ual/Jump_Loop",
+			"length_s": 2.5,
+			"loop": true,
+			"meta": {}
+		},
+		"ual__Jump_Start": {
+			"godot": "ual/Jump_Start",
+			"length_s": 1.3333,
+			"loop": false,
+			"meta": {}
+		},
+		"ual__Punch_Jab": {
+			"godot": "ual/Punch_Jab",
+			"length_s": 0.8333,
+			"loop": false,
+			"meta": {}
+		},
+		"ual__Roll": {
+			"godot": "ual/Roll",
+			"length_s": 1.4583,
+			"loop": false,
+			"meta": {}
+		},
+		"ual__Spell_Simple_Shoot": {
+			"godot": "ual/Spell_Simple_Shoot",
+			"length_s": 0.5,
+			"loop": false,
+			"meta": {}
+		},
+		"ual__Sprint_Loop": {
+			"godot": "ual/Sprint_Loop",
+			"length_s": 0.6667,
+			"loop": true,
+			"meta": {}
+		},
+		"ual__Sword_Attack": {
+			"godot": "ual/Sword_Attack",
+			"length_s": 1.5,
+			"loop": false,
+			"meta": {}
+		},
+		"ual__Sword_Idle": {
+			"godot": "ual/Sword_Idle",
+			"length_s": 1.6667,
+			"loop": false,
+			"meta": {}
+		},
+		"ual__Walk_Loop": {
+			"godot": "ual/Walk_Loop",
+			"length_s": 1.3333,
+			"loop": true,
+			"meta": {}
+		}
+	},
+	"kit_clips": {
+		"air": "ual__Jump_Loop",
+		"attack_1": "kit__combo_1",
+		"attack_2": "kit__combo_2",
+		"attack_3": "kit__combo_3",
+		"charge": "kit__charge_hold",
+		"charge_release": "kit__charge_release",
+		"dash": "kit__dash",
+		"dash_attack": "kit__dash_attack",
+		"hit": "kit__hit_front",
+		"hit_heavy": "kit__hit_heavy",
+		"jump": "kit__jump_start",
+		"land": "kit__land",
+		"plunge": "proc__plunge_dive",
+		"plunge_land": "proc__plunge_plant",
+		"rising": "kit__rising",
+		"run_start": "kit__run_start",
+		"run_stop": "kit__run_stop",
+		"skill": "kit__skill_throw",
+		"spin": "kit__spin",
+		"ultimate": "quaternius__ultimate"
+	}
+}

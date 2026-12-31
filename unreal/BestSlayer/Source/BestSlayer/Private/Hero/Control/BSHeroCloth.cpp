@@ -128,6 +128,7 @@ void FBSHeroClothConfig::Load(const FBSFlatJson& File, const FString& HeroId)
 	}
 	const auto Num = [&File, &Root](const TCHAR* Name, float Default) { return File.NumberOr(Root + TEXT(".") + Name, Default); };
 	bEnabled = File.BoolOr(Root + TEXT(".enabled"), false);
+	bWaiting = File.BoolOr(Root + TEXT(".waiting"), false);
 	Gravity = Num(TEXT("gravity"), Gravity);
 	Damping = Num(TEXT("damping"), Damping);
 	Drag = Num(TEXT("drag"), Drag);

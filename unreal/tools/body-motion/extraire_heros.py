@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Garde au dépôt ce qu'il faut des héros pour rejouer leurs coups au cloud : os du corps et clips joués, sans maillage.
 
-    extraire_heros.py <dossier des GLB du jeu et de leurs .clips.json> <heros_poses/>
+    extraire_heros.py <dossier des GLB du jeu et de leurs .clips.json> <heros_poses/> [héros…]
 À relancer après un nouvel export (unreal/tools/export_models). Les clips viennent du jeu : mêmes sources et mêmes crédits.
 """
 import gzip
@@ -20,8 +20,11 @@ def main():
     src, dest = sys.argv[1:3]
     pres = json.load(open(DATA + "/presentation.json", encoding="utf-8"))["models"]
     anim = json.load(open(DATA + "/animation.json", encoding="utf-8"))
+    only = sys.argv[3:]
     out = {"_doc": "Instant d'impact et durée (s) des clips de héros, lus dans les .clips.json de leur export."}
-    for who in ("fantassin", "severe", "demain_9", "breche"):
+    if only:      # les autres héros gardent leurs relevés
+        out = json.load(open(dest + "/impacts.json", encoding="utf-8"))
+    for who in only or ("fantassin", "severe", "demain_9", "breche"):
         table = anim["heroes"][who]["clips"] if who == "fantassin" else pres[who]["hero_clips"]
         names = set()
         for key, v in table.items():

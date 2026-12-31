@@ -95,7 +95,7 @@ def check_script(data, space, engine):
         posed.clear()
         check(space["set_near"](None, mid, images) and posed["Matiere"].name.endswith("T_Masque_" + mid)
               and posed["Bruit"].name.endswith("T_BS_Bruit") and ("Pieces" in posed) == bool(data["modeles"][mid].get("pieces")), "script : {} habillé, {} paramètres".format(mid, len(posed)))
-    check(space["set_near"](None, "fantassin", images, "d2fcd5e9_corps") and not space["set_near"](None, "fantassin", images, "EPEE_TRIPO"),
+    check(space["set_near"](None, "fantassin", images, "FANTASSIN_CORPS") and not space["set_near"](None, "fantassin", images, "EPEE_TRIPO"),
           "script : l'épée du Fantassin garde sa matière, son corps prend la sienne")
     posed.clear()
     check(not space["set_near"](None, "contremaitre", {}) and not space["set_near"](None, "epee_inconnue", images) and not posed,
@@ -177,6 +177,8 @@ def check_images(data):
                  "nu": (px[inside][:, 3] > 40).mean()}
         check(px.shape == (4096, 4096, 4) and share["relief"] > 0.025 and 0.15 < share["nuance"] < 0.75 and share["nu"] < 0.08,
               "{} : pièces posées, {}".format(mid, ", ".join("{} {:.0%}".format(k, v) for k, v in share.items())))
+    with open(os.path.join(TOOLS, "matieres", "masques.json"), encoding="utf-8") as f:
+        bake = json.load(f)
     for mid, own in data["modeles"].items():
         path = matiere_regles.masque(mid)
         if not os.path.exists(path):
@@ -186,7 +188,7 @@ def check_images(data):
         full = {s: float((px[..., i] > 240).mean()) for i, s in enumerate(matiere_regles.SLOTS)}
         missing = [s for s in full if full[s] > 0.02 and s not in own["emplacements"]]
         empty = [s for s in own["emplacements"] if full[s] < 0.002]
-        check(px.shape == (1024, 1024, 4) and sum(full.values()) > 0.7 and not missing and not empty,
+        check(px.shape == (1024, 1024, 4) and sum(full.values()) > bake.get(mid, {}).get("plein_min", 0.7) and not missing and not empty,
               "{} : masque plein à {:.0%} ({})".format(mid, sum(full.values()), ", ".join("{} {:.0%}".format(k, v) for k, v in full.items())))
 
 

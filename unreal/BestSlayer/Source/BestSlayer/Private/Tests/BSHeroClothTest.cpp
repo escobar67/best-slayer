@@ -307,6 +307,16 @@ BS_TEST(FBSHeroClothBonesTest, "BestSlayer.HeroCloth.OsDuModele")
 	FBSHeroClothConfig Breche;
 	Breche.Load(ClothFile(), TEXT("breche"));
 	BS_FALSE("Brèche n'a pas d'étoffe", Breche.bEnabled);
+	// Corps sans cape (waiting) : la fiche reste lisible, BSHeroDress n'anime rien et libère le bras gauche
+	FBSFlatJson Bald;
+	Bald.AddNumber(TEXT("heroes.fantassin.enabled"), 1.f);
+	Bald.AddNumber(TEXT("heroes.fantassin.waiting"), 1.f);
+	FBSHeroClothConfig Waiting;
+	Waiting.Load(Bald, TEXT("fantassin"));
+	BS_TRUE("en attente de sa cape", Waiting.bWaiting && Waiting.bEnabled);
+	FBSHeroClothConfig Severe;
+	Severe.Load(ClothFile(), TEXT("severe"));
+	BS_FALSE("Sévère a sa robe", Severe.bWaiting);
 	FBSHeroClothConfig Nothing;
 	Nothing.Load(FBSFlatJson(), TEXT("fantassin"));
 	BS_FALSE("sans la fiche, rien ne change", Nothing.bEnabled);
