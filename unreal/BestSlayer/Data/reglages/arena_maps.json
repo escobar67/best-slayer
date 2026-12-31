@@ -1,0 +1,17 @@
+{
+	"_nouveau": [
+		"maps.debordement.arena_overrides.health_growth_per_wave",
+		"maps.debordement.arena_overrides.health_growth_late",
+		"maps.debordement.arena_overrides.damage_growth_per_wave"
+	],
+	"_doc": "Montée des vagues du Débordement, figée aux valeurs d'avant la courbe solo : les deux équipes, les envois et le boss du centre sont réglés avec elles. La partie solo et la coop suivent arena_waves.json.",
+	"maps": {
+		"debordement": {
+			"arena_overrides": {
+				"health_growth_per_wave": 0.62,
+				"health_growth_late": 0.017,
+				"damage_growth_per_wave": 0.09
+			}
+		}
+	}
+}

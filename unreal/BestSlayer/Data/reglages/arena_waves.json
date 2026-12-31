@@ -42,7 +42,7 @@
 		"modes.complete.rage_after_final",
 		"modes.complete.targets"
 	],
-	"_doc": "Boss de la partie et de la difficulté, réglages propres à Unreal. E2 : une partie rapide franchit les vagues avant que l’horloge n’avance. La foule et l’XP suivent donc l’horloge OU les vagues, la plus avancée des deux (wave_minutes : ce que vaut au moins une vague) ; la rage part de l’entrée du boss final (rage_after_final, en secondes), plus de 30:00. health_growth_per_wave : 0,62 (Godot 0,58), mesuré au banc BestSlayer.Equilibre.Rapport en gardant les ennemis restants d'une vague à l'autre. La durée d'une vague reste celle de Godot (65 s) : à 46 s, un joueur lent n'en finissait qu'une sur quatre et l'arène se remplissait jusqu'au plafond.",
+	"_doc": "Boss de la partie et de la difficulté, réglages propres à Unreal. E2 : une partie rapide franchit les vagues avant que l’horloge n’avance. La foule et l’XP suivent donc l’horloge OU les vagues, la plus avancée des deux (wave_minutes : ce que vaut au moins une vague) ; la rage part de l’entrée du boss final (rage_after_final, en secondes), plus de 30:00. health_growth_per_wave 0,46 (Godot 0,58), health_growth_late 0,07 (0,017), damage_growth_per_wave 0,12 (0,09) : mesurés au banc BestSlayer.CourbeVagues.Rapport. Avant, la première vague était la plus dangereuse et le dernier acte le plus facile. Deux plafonds, tenus par des tests en normal : au-delà de 0,12 de dégâts, un Pétard de Faille tue d'un coup le héros le plus fragile ; au-delà de 0,07 de PV, une Élite de fin de partie demande plus de 18 s de coups. Le Débordement garde les anciennes valeurs (arena_maps.json). La durée d'une vague reste celle de Godot (65 s) : à 46 s, un joueur lent n'en finissait qu'une sur quatre et l'arène se remplissait jusqu'au plafond.",
 	"_doc_bestiaire": "Arpenteur, Bourdon et Glaneur arrivent aux vagues 3, 10 et 15, seules vagues sans leçon neuve. type_unlock_shuffle : la graine de la partie échange ces trois vagues entre eux. modes.tranche.newcomer_waves : la partie courte s'arrête à la vague 8, deux des trois y viennent, aux vagues 3 et 6.",
 	"type_weights": {
 		"arpenteur": 1.0,
@@ -154,5 +154,7 @@
 		}
 	},
 	"break_time": 8.0,
-	"health_growth_per_wave": 0.62
+	"health_growth_per_wave": 0.46,
+	"health_growth_late": 0.07,
+	"damage_growth_per_wave": 0.12
 }
