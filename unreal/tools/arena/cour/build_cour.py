@@ -20,8 +20,9 @@ import sys
 import unreal
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(TOOLS))
+sys.path[:0] = [os.path.dirname(TOOLS), os.path.join(os.path.dirname(TOOLS), "usure")]
 import decor_saturation  # noqa: E402 — module voisin
+import usure  # noqa: E402 — fissures, éclats, rouille et coulures communs aux arènes
 
 REPO = os.path.normpath(os.path.join(TOOLS, "..", "..", "..", ".."))
 PROJECT = os.path.join(REPO, "unreal", "BestSlayer")
@@ -258,7 +259,7 @@ struct FRd
 FRd rd;
 """
 
-FRAME = NOISE + """
+FRAME = NOISE + usure.HLSL + """
 float3 G = float3(Pos.y, Pos.z, -Pos.x) * 0.01;
 float3 N = normalize(float3(VN.y, VN.z, -VN.x));
 float shade = VC.r;
@@ -300,6 +301,8 @@ def surface(name, body, scalars=None, vectors=None, maps=None, uv1=False, time=F
     if time:
         inputs.append(("TimeS", clock, ""))
     inputs += parameters(mat, dict({"Sat": 1.0}, **(scalars or {})), vectors, maps)
+    if "UsureOn" in body:
+        inputs += usure.noeuds(unreal, mat, report)
     code = FRAME + body
 
     def node(kind, y):
@@ -375,6 +378,8 @@ col = lerp(col, col * 1.35 + 0.02, smoothstep(0.6, 0.95, N.y) * Dust * 4.0 * m_m
 col *= lerp(0.82, 1.0, open_sky);
 // obstacles bas de la cour : dessus et arêtes plus clairs, on les lit à temps en se battant
 float inside = 1.0 - smoothstep(Inside, Inside + 1.0, max(abs(G.x), abs(G.z)));
+""" + usure.pierre("Abime * lerp(0.92, 0.66, Plain) * (smoothstep(0.40, 0.62, usure.lent(G * 0.55)) + 0.35 * smoothstep(1.6, 0.0, foot))", 0.42, 1.40, 0.85, 1.1, "(0.85 * Weather)", 0.30,
+                          "float2(frac(shade * 37.31), frac(shade * 71.93))") + """
 float bevel = smoothstep(0.15, 0.4, N.y) * (1.0 - smoothstep(0.93, 0.99, N.y));
 col *= 1.0 + Edge * (smoothstep(0.35, 0.85, N.y) + bevel) * smoothstep(0.005, 0.06, G.y) * (1.0 - smoothstep(1.5, 2.2, G.y)) * inside;
 float metal = 0.0;
@@ -417,6 +422,9 @@ float3 aged = lerp(float3(0.78, 0.89, 0.90), float3(1.24, 1.09, 0.86), plage);
 col *= lerp(float3(1.0, 1.0, 1.0), aged * lerp(0.90, 1.05, smoothstep(0.38, 0.56, drain + 0.25 * chip)), Vary);
 col = lerp(col, DUST_C * Tint * (0.75 + 0.5 * m_mid), Vary * 0.5 * smoothstep(0.5, 1.0, plage) * smoothstep(0.35, 0.75, sweep_b + chip) * (1.0 - 0.5 * joint));
 col *= 1.0 + 0.32 * Vary * smoothstep(9.0, 17.0, r);   // de jour, la pierre du pourtour a pâli au soleil ; le centre reste sombre et mat
+// fissures et éclats scannés : larges au pourtour, plus rares au centre où l'on se bat
+float3 tilt = float3(0.0, 0.0, 0.0);
+""" + usure.pierre("Abime * lerp(0.72, 1.0, smoothstep(4.0, 12.0, r)) * smoothstep(0.26, 0.60, usure.lent(G * 0.42 + 9.0))", 0.26, 1.45, 0.88, 1.0, 0.0, 0.45, "0.17") + """
 // le sol raconte : la méridienne de l'observatoire, son huit gravé jour après jour (l'analemme), arrêté le soir où l'étoile est morte.
 // Laiton terni, jamais lumineux ; effacé au centre, où les zones de danger restent seules.
 float calm = lerp(0.4, 1.0, smoothstep(4.0, 11.0, r));
@@ -479,7 +487,7 @@ tex_r = lerp(lerp(tex_r, min(tex_r, 0.45), bank), 0.14, water);
 tn *= lerp(1.0, 0.3, film) * (1.0 - 0.85 * pool) * (1.0 - 0.6 * brass);
 col *= lerp(CenterDark, 1.0, smoothstep(CenterRadius * 0.5, CenterRadius, r));
 col *= lerp(0.8, 1.0, open_sky);
-float3 tilt = float3(tn.x, 0.0, tn.y) * Relief * smoothstep(0.5, 0.9, N.y);
+tilt = tilt * (1.0 - 0.6 * film) * (1.0 - pool) + float3(tn.x, 0.0, tn.y) * Relief * smoothstep(0.5, 0.9, N.y);
 float2 lap = float2(rd.noise(G * 3.1), rd.noise(G * 3.1 + 7.0)) - 0.5;
 tilt = lerp(tilt, float3(lap.x * 0.05, 1.0, lap.y * 0.05) - N, water);   // l'eau est plate, pas la cuve
 ao = lerp(hollow, 1.0, water);
@@ -498,6 +506,7 @@ col = lerp(col, Patina * (0.75 + 0.5 * b), patina * 0.75);
 float metal = Metal * (1.0 - 0.7 * patina);
 float tex_r = lerp(Rough + (b - 0.5) * 0.35, 0.85, patina * 0.8);
 float3 tilt = float3(rd.noise(G * 34.0) - 0.5, rd.noise(G * 34.0 + 5.0) - 0.5, rd.noise(G * 34.0 + 9.0) - 0.5) * 0.18;
+""" + usure.fer("Abime * (0.30 + 0.75 * smoothstep(0.35, 0.65, a))") + """
 col *= lerp(0.8, 1.0, open_sky);
 emit = Glow * GlowGain * (0.7 + 0.6 * b);
 float spec = 0.5;
@@ -969,16 +978,16 @@ def build_materials(arena, waves, grade, render):
     import_textures()
 
     stone_maps = {"A": "PierreA", "Nm": "PierreN", "R": "PierreR", "Mac": "Bruit"}
-    stone = surface("M_Cour_Pierre", BODY_STONE, {"Tile": 6.0, "Relief": 0.7, "Base": 0.0, "Moss": 0.12, "Dust": 0.15, "Weather": 1.0, "Plain": 0.0, "Edge": 0.0, "Inside": 29.5, "Bleach": 0.0},
+    stone = surface("M_Cour_Pierre", BODY_STONE, {"Tile": 6.0, "Relief": 0.7, "Base": 0.0, "Moss": 0.12, "Dust": 0.15, "Weather": 1.0, "Plain": 0.0, "Edge": 0.0, "Inside": 29.5, "Bleach": 0.0, "Abime": 1.0},
                     {"Tint": (0.55, 0.54, 0.55)}, stone_maps)
     st, wet = arena["floor_stone"], arena["floor_wet_mask"]
     floor = surface("M_Cour_Sol", BODY_FLOOR,
                     {"Tile": st["tile_m"], "Value": st["stone_value"], "AoStrength": st["ao_strength"], "JointLevel": st["joint_level"], "JointDark": st["joint_dark"],
                      "JointRough": st["joint_rough"], "WearLevel": st["wear_level"], "WearPolish": st["wear_polish"], "Relief": st["normal_strength"],
                      "Wet": 0.55, "WetRough": 0.22, "WetCenter": wet["center"], "WetInner": wet["inner"], "WetOuter": wet["outer"],
-                     "CenterDark": 0.82, "CenterRadius": 16.0, "DustEdge": 22.0, "Patch": 0.25, "Vary": 0.0},
+                     "CenterDark": 0.82, "CenterRadius": 16.0, "DustEdge": 22.0, "Patch": 0.25, "Vary": 0.0, "Abime": 1.0},
                     {"Tint": (0.82, 0.83, 0.85)}, {"A": "SolA", "Nm": "SolN", "R": "SolR", "O": "SolO", "Hm": "SolH", "Mac": "Bruit"})
-    metal = surface("M_Cour_Metal", BODY_METAL, {"Rough": 0.5, "Metal": 0.75, "Wear": 0.5, "GlowGain": 0.0},
+    metal = surface("M_Cour_Metal", BODY_METAL, {"Rough": 0.5, "Metal": 0.75, "Wear": 0.5, "GlowGain": 0.0, "Abime": 0.0},
                     {"Tint": (0.32, 0.25, 0.17), "Patina": (0.24, 0.29, 0.27), "Glow": (1.0, 0.65, 0.35)}, glow=True)
     cloth = surface("M_Cour_Etoffe", BODY_CLOTH, vectors={"Tint": "#2E2522", "Thread": (0.46, 0.43, 0.37)}, uv1=True, two_sided=True, sway=True)
     far = surface("M_Cour_Lointain", BODY_FAR, {"MistGain": 0.5}, {"Tint": (0.12, 0.122, 0.13), "Mist": "#30333D"}, glow=True)
@@ -1021,7 +1030,7 @@ def build_materials(arena, waves, grade, render):
         make("Incrustation", metal, {"Rough": 0.55, "Metal": 0.6, "Wear": 0.35}, {"Tint": (0.25, 0.25, 0.24)})
         make("Bronze", metal)
         make("BronzeMobile", metal, {"Wear": 0.4, "Rough": 0.42})
-        make("Fer", metal, {"Rough": 0.6, "Metal": 0.6, "Wear": 0.45}, {"Tint": (0.09, 0.09, 0.1), "Patina": (0.17, 0.12, 0.09)})
+        make("Fer", metal, {"Rough": 0.6, "Metal": 0.6, "Wear": 0.45, "Abime": 1.0}, {"Tint": (0.09, 0.09, 0.1), "Patina": (0.17, 0.12, 0.09)})
         make("Cire", metal, {"Rough": 0.55, "Metal": 0.0, "Wear": 0.1, "GlowGain": 0.25 if lit else 0.08}, {"Tint": (0.75, 0.70, 0.6), "Patina": (0.6, 0.54, 0.44)})
         make("Drap", cloth)
         make("Lointain", far, {"MistGain": 0.18 if lit else 0.48}, {"Tint": look["far"], "Mist": look["fog"]})

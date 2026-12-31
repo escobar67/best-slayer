@@ -84,6 +84,7 @@ def build(name, spec, master):
     for key, value in scalars.items():
         mel.set_material_instance_scalar_parameter_value(mi, key, float(value))
     mel.set_material_instance_vector_parameter_value(mi, "Teinte", linear(spec["teinte"]))
+    mel.set_material_instance_vector_parameter_value(mi, "Abime", unreal.LinearColor(*spec.get("abime", (0.0, 0.0)), 0.0, 0.0))
     mel.update_material_instance(mi)
     eal.save_loaded_asset(mi)
     report["materials"].append(mi.get_path_name())

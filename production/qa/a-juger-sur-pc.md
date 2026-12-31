@@ -137,6 +137,7 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 | P60 | Première attaque du boss et premier ultime de Sévère, cache de shaders vidé | aucune grille grise, aucun à-coup, aucun point visible au centre de l'écran | R05, R81, R82 |
 | P61 | Musique : cinq premières vagues, une pause, une vague pleine, un boss ; relancer `import_audio.py` avant | la batterie porte la vague ; le calme ne sonne pas étouffé ; pas d'entrées et sorties répétées ; reprise de boucle inaudible | S08, S48 à S51 |
 | P100 | Sol de la Fonderie, caméra basse, en marchant et en tournant autour d'une fissure ; relancer `build_fonderie.py` avant | les fissures se creusent et montrent leur paroi ; le grain ne « nage » pas sous les pieds ; ni scintillement au loin, ni perte d'images par seconde | — |
+| P120 | Les quatre lieux en marchant, puis avec soixante ennemis ; relancer avant `build_fonderie.py`, `build_hub.py`, `build_radome.py`, `build_cour.py` (dans cet ordre). `stat gpu` en qualité haute, puis basse | fissures, éclats, coulures et rouille se voient depuis la caméra de jeu ; aucune répétition ni scintillement au loin ; les annonces au sol restent plus nettes que les fissures ; perte tenable en haute, nulle en basse | Q-120, Q-121 |
 
 ## Ensuite
 

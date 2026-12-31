@@ -11,6 +11,11 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-31, nuit (Claude, fil « imperfections », branche `claude/project-thread-9njtn1`, posée sur la PR 582) : **sols, murs et métaux abîmés dans les quatre lieux.** Deux planches communes
+  (`SourceAssets/Usure`, photos CC0, `tools/arena/usure/cuire_usure.py`) et une couche HLSL commune (`tools/arena/usure/usure.py`) : fissures creusées, éclats, coulures, taches, rouille.
+  Posée dans `build_fonderie_kit.py`, `build_fonderie.py` (M_ArenaPBR, M_ArenaFloor, donc le hub), `build_cour.py`, `build_radome.py` ; force par matière : `Abime`. Aucun C++ touché, aucune matière nouvelle.
+  Contrôles : `check_fonderie.py`, `check_cour.py`, `check_radome.py`, nouveau `usure/check_usure.py`. Avant / après au cloud : `BS_SANS_USURE=1` (`hub_preview.py`), `--sans-usure=1` (`cour/preview_hlsl.py`).
+  **Attend le PC** : refaire les matières, juger en mouvement et mesurer le coût (P120).
 - 2026-12-31, 18 h (Claude, même fil, PR 582) : **6e relecture (6/10 sur `6c3c7e3f`), mort des boss, ultimes et fin de partie corrigés.** Passage PC : 1 233 tests, 0 rouge, 10 parties gagnées sur 11, 0 plantage.
   Mort d'un boss : le plan s'élargit quand un mur bloque la caméra (`FBSFallShot::Widened`, `Framed`, `end_stage.fall.fov_max_deg`) et le héros sort de la dépouille (`FBSEndShot::StepOut`, seul le décor l'arrête).
   Ultimes : la salle s'assombrit avant la frappe, pour les 4 héros (`Vfx/BSAaaUltHush`, `BSAaaUltStage`, `vfx_aaa.json > ult_stage`) ; images rémanentes de Demain-9, couronne de Sévère plus haute,

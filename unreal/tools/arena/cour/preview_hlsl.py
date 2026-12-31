@@ -3,6 +3,8 @@
 Usage : python3 preview_hlsl.py <decor.bin> <nuit|jour|obs|radome> <dossier> [vue ...] [--px=1280] [--spp=48] [--ss=2] [--t=0] [--pos=x,y,z --to=x,y,z --fov=]
 Besoins : pip install bpy slangpy OpenEXR ; apt install mesa-vulkan-drivers (Vulkan logiciel).
 
+--sans-usure=1 montre le décor sans la couche d'usure (usure/usure.py), comme en qualité basse.
+
 Le Radôme passe par le même outil (radome/preview_export.sh, HLSL de build_radome.py, valeurs d'arena_render_radome.json).
 
 Trois temps : Cycles donne, par pixel, le point, la normale et les couleurs du sommet ; chaque nœud HLSL est exécuté dessus ;
@@ -74,7 +76,8 @@ def load_textures():
     rows, place, at = [], {}, 0
     table = {n + "_" + k: ("radome/{}_{}.png".format(n, k), kind) for n in ("asphalt", "concrete", "panel", "rock", "rust", "tundra")
              for k, kind in (("albedo", "color"), ("normal", "normal"), ("rough", "grey"))} if RADOME else built.script["TEXTURES"]
-    for key, (path, kind) in table.items():
+    usure = built.script["usure"]
+    for key, (path, kind) in {**table, **{k: (os.path.join(usure.SOURCES, v + ".png"), "linear") for k, v in usure.PLANCHES.items()}}.items():
         a = np.asarray(Image.open(os.path.join(REPO, "assets/textures", path)).convert("RGB"), dtype="f") / 255
         if kind == "color":
             a = np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4)
@@ -125,7 +128,7 @@ def instance_values(name):
     parent = built.parents[mi]
     out = {}
     for (cls, mat), e in built.parameters:
-        if mat == parent and "Texture" not in cls:
+        if mat == parent and "default_value" in e.props:
             out[e.props["parameter_name"]] = e.props["default_value"]
     for owner, _, key, value in built.overrides:
         if owner == mi:
@@ -138,7 +141,7 @@ def run(name, data, only=None):
     n = len(data)
     if name not in kernels:
         parent, values = instance_values(name)
-        nodes = [e for e in built.customs if e.owner == parent and (only is None or e.props["description"].rsplit("_", 1)[-1] in only)]
+        nodes = [e for e in built.customs if e.owner == parent and e.props["description"] != "Saturation du décor" and (only is None or e.props["description"].rsplit("_", 1)[-1] in only)]
         body, calls = "", ""
         for k, e in enumerate(nodes):
             params, call, consts = [], [], ""
@@ -146,9 +149,11 @@ def run(name, data, only=None):
                 key = pin.props["input_name"]
                 src = e.links[key]
                 if src.cls == "MaterialExpressionTextureObjectParameter":
-                    at, size = tex_place[src.props["texture"].name.split("/")[-1] if RADOME else src.props["parameter_name"]]
-                    tile = 13.0 if src.props["parameter_name"] == "Bruit" else float(values["Tile"])
+                    at, size = tex_place[key if key.startswith("Usure") else src.props["texture"].name.split("/")[-1] if RADOME else src.props["parameter_name"]]
+                    tile = {"UsureRelief": 2.4, "UsureTaches": 5.0}[key] if key.startswith("Usure") else 13.0 if src.props["parameter_name"] == "Bruit" else float(values["Tile"])
                     consts += "Tx {} = {{ {}, {}, {} }};\n".format(key, at, size, tile)
+                elif src.cls == "MaterialExpressionQualitySwitch":
+                    consts += "const float {} = {};\n".format(key, 0.0 if "sans-usure" in opts else 1.0)
                 elif src.cls == "MaterialExpressionScalarParameter":
                     consts += "float {} = {};\n".format(key, float(values[key]))
                 elif src.cls == "MaterialExpressionVectorParameter":
@@ -671,11 +676,12 @@ for view in VIEWS or (list(foule.MAIN) if HORDE else ["jeu", "nord", "est"]):
     empty = np.nonzero(~solid)[0]
     if len(empty):
         rgb[empty] = sky(ray[empty])
-        thin = empty[worn[empty]]   # Blender a mis derrière lui son ciel d'ambiance : on le remplace par le vrai
-        r = ray[thin]
-        at = ((np.arcsin(np.clip(r[:, 2], -1, 1)) / np.pi + .5) * 512).astype(int).clip(0, 511) * 1024 + ((.5 - np.arctan2(r[:, 1], r[:, 0]) / 2 / np.pi) * 1024).astype(int).clip(0, 1023)
-        clear = crowd.clear.ravel()[thin, None]
-        rgb[thin] = np.maximum(body[thin] - panorama[at] * clear, 0) + rgb[thin] * clear
+        if HORDE:
+            thin = empty[worn[empty]]   # Blender a mis derrière lui son ciel d'ambiance : on le remplace par le vrai
+            r = ray[thin]
+            at = ((np.arcsin(np.clip(r[:, 2], -1, 1)) / np.pi + .5) * 512).astype(int).clip(0, 511) * 1024 + ((.5 - np.arctan2(r[:, 1], r[:, 0]) / 2 / np.pi) * 1024).astype(int).clip(0, 1023)
+            clear = crowd.clear.ravel()[thin, None]
+            rgb[thin] = np.maximum(body[thin] - panorama[at] * clear, 0) + rgb[thin] * clear
     depth = np.where(solid, (position - eye) @ front, 1e9).reshape(H, W)
     for level, layer in sorted(mist):   # de la plus basse à la plus haute, vue du dessus
         t = (level * .01 - eye[2]) / np.where(np.abs(ray[:, 2]) < 1e-5, 1e-5, ray[:, 2])

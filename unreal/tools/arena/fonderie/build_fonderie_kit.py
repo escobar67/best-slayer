@@ -20,9 +20,10 @@ import unreal
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
-sys.path.append(os.path.dirname(HERE))
+sys.path += [os.path.dirname(HERE), os.path.join(os.path.dirname(HERE), "usure")]
 import decor_saturation   # noqa: E402
 import fonderie_look as look   # noqa: E402
+import usure   # noqa: E402
 
 REPO = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
 COURT = os.path.join(REPO, "assets", "data", "arena_debordement.json")   # grande cour du PvP : même décor, autre sol
@@ -236,7 +237,8 @@ float moss = 1.0 - Uv2.x;
 float tone = Uv2.y;
 """
 
-SURFACE = NOISE + MASKS + """
+# Abime (fonderie_look.py > damage) : x fissures et éclats, y rouille qui perce, z coulures, w répétitions du scan par mètre
+SURFACE = NOISE + usure.HLSL + MASKS + """
 float2 uv = Uv0 * Reglages.x;
 float3 P = Pos * 0.01;
 // projections du bruit : deux murs et le dessus, fondues
@@ -261,14 +263,38 @@ if (Matiere.w > 0.0)
     float seam = (1.0 - smoothstep(0.012, 0.045, gap)) * (1.0 - abs(VN.z));
     col *= (0.72 + 0.56 * frac(sin(row * 78.233 + column * 37.719) * 43758.5453)) * (1.0 - seam * 0.72);
 }
-// coulures : bruit très étiré en hauteur
-float run = lerp(FN_N3(float2(P.x * 1.6, P.z * 0.10)), FN_N3(float2(P.y * 1.6, P.z * 0.10) + 3.1), side);
-col *= 1.0 - smoothstep(0.50, 0.72, run) * (1.0 - abs(VN.z)) * Reglages.z * 0.55;
+// usure : zones lentes, plus fortes sur les arêtes et vers le sol ; chaque pièce lit un autre endroit du scan
+float fissure = 0.0;
+float eclat = 0.0;
+float rouille = 0.0;
+float2 pente = 0.0;
+if (UsureOn > 0.5)
+{
+    float2 la = float2(frac(tone * 37.31), frac(tone * 71.93));
+    float zone = saturate((smoothstep(""" + num(look.USURE["wall_calm"]) + """, """ + num(look.USURE["wall_torn"]) + """, FN_TRI(FN_N1, 0.23)) + 0.35 * worn + 0.45 * smoothstep(0.62, 0.95, la.y)) * Abime.x);
+    float4 us = usure.lire(US_RELIEF(Uv0 * Abime.w + la), zone);
+    fissure = us.x;
+    eclat = us.y;
+    pente = us.zw;
+    // coulures : l'eau part du haut et traverse les pièces, d'où la position dans l'arène
+    float3 tache = US_TACHES(float2(lerp(P.x, P.y, side) * 0.24, -P.z * 0.19));
+    float coule = tache.r * (1.0 - abs(VN.z)) * smoothstep(0.30, 0.62, FN_TRI(FN_N1, 0.13)) * Abime.z;
+    col *= lerp(float3(1.0, 1.0, 1.0), """ + f3(look.USURE["run"]) + """, saturate(coule));
+    // rouille : le métal perce sa peinture par écailles, et mange d'abord les arêtes
+    float mange = saturate((smoothstep(0.36, 0.64, FN_TRI(FN_N1, 0.41)) + 0.5 * worn) * Abime.y);
+    rouille = smoothstep(1.0 - mange, 1.25 - mange, US_TACHES(Uv0 * 0.62 + la).g);
+}
 float grime = smoothstep(0.25, 0.75, moss * 1.1 + (spot - 0.5) * 0.9 * smoothstep(0.0, 0.2, moss));
 col = lerp(col, Salete.rgb * (0.4 + 0.9 * grey), grime * Salete.a);
 col = lerp(col, Usure.rgb * grey, worn * smoothstep(0.30, 0.62, spot) * Usure.a);
+col = lerp(col, """ + f3(look.USURE["rust"]) + """ * dot(Teinte.rgb, float3(0.333, 0.333, 0.333)) * (0.55 + 0.9 * grey) * (0.6 + 0.8 * spot), rouille);
+// éclat : pierre fraîche, plus claire et mate ; fissure : creux sans lumière
+col = lerp(col, Usure.rgb * """ + num(look.USURE["wall_fresh"]) + """ * (0.55 + 0.45 * grey), eclat);
+col *= 1.0 - fissure * """ + num(look.USURE["wall_crack"]) + """;
 col *= 0.35 + 0.65 * ao;
 float rough = saturate(lerp(Matiere.x, Matiere.y, Texture2DSample(Rugosite, RugositeSampler, uv).r) + 0.12 * (1.0 - ao));
+rough = lerp(rough, 0.95, max(rouille, max(eclat, fissure)));
+float metal = Matiere.z * (1.0 - rouille);
 // brume de profondeur : le château se détache des remparts, et du ciel
 float haze = smoothstep({near}, {far}, max(abs(P.x), abs(P.y))) * lerp(1.0, {top}, smoothstep({low}, {high}, P.z));
 """.replace("{near}", num(look.HAZE["near"])).replace("{far}", num(look.HAZE["far"])).replace("{top}", num(look.HAZE["top"])).replace(
@@ -281,14 +307,17 @@ def surface_master(noise, render):
     m.uv("Uv0").uv("Uv1", 1).uv("Uv2", 2).arena_position().add("VN", m.node(unreal.MaterialExpressionVertexNormalWS))
     m.tex("Bruit", noise, LINEAR)
     m.tex("Albedo", first["albedo"], COLOR).tex("Normale", first["normal"], NORMAL).tex("Rugosite", first["rough"], GREY)
+    m.inputs += usure.noeuds(unreal, m.m, report)
+    m.vector("Abime", (0.0, 0.0, 0.0, 0.4))
     m.scalar("Nuit", 1.0)   # part de jour de la brume lumineuse (mutateur Nuit Néon, BSMatchNight.cpp)
     m.vector("Moyenne", (0.16, 0.12, 0.08, 0)).vector("Teinte", (0.15, 0.15, 0.15, 0)).vector("Usure", (0.3, 0.3, 0.3, 0.5))
     m.vector("Salete", (0.05, 0.06, 0.03, 0.8)).vector("Reglages", (0.5, 0.25, 0.5, 1.0)).vector("Matiere", (0.7, 0.98, 0.0, 0.0))
     m.out(m.custom("couleur", SURFACE + "return max(col * (1.0 - haze), 0.0);", F3), MP.MP_BASE_COLOR, decor=True)
     m.out(m.custom("brume", SURFACE + "return {} * haze * {} * Nuit;".format(f3(render["fog_color"]), num(look.HAZE["gain"])), F3), MP.MP_EMISSIVE_COLOR)
-    m.out(m.custom("normale", "float2 n = (Texture2DSample(Normale, NormaleSampler, Uv0 * Reglages.x).xy * 2.0 - 1.0) * Reglages.w;\n"
+    m.out(m.custom("normale", SURFACE + "float2 n = (Texture2DSample(Normale, NormaleSampler, Uv0 * Reglages.x).xy * 2.0 - 1.0) * Reglages.w;\n"
+                   "n = n * (1.0 - 0.6 * eclat) + pente * " + num(look.USURE["wall_bump"]) + ";\n"
                    "return normalize(float3(n, 1.0));", F3), MP.MP_NORMAL)
-    misc = m.custom("matiere", SURFACE + "return float3(rough, Matiere.z * (1.0 - haze), 0.5);", F3)
+    misc = m.custom("matiere", SURFACE + "return float3(rough, metal * (1.0 - haze), 0.5);", F3)
     m.out(m.pick(misc, "r"), MP.MP_ROUGHNESS)
     m.out(m.pick(misc, "g"), MP.MP_METALLIC)
     return m.done()
@@ -300,7 +329,7 @@ def surface_instance(slot, spec, parent):
     return instance(slot, parent, {
         "Moyenne": mean + (0.0,), "Teinte": spec["albedo"] + (0.0,), "Usure": tuple(spec["wear"][0]) + (spec["wear"][1],),
         "Salete": tuple(spec["dirt"][0]) + (spec["dirt"][1],), "Reglages": (spec["tile"], spec["sat"], spec["streak"], spec["normal"]),
-        "Matiere": spec["rough"] + (spec["metal"], spec["course"])},
+        "Abime": look.damage(slot), "Matiere": spec["rough"] + (spec["metal"], spec["course"])},
         {"Albedo": t["albedo"], "Normale": t["normal"], "Rugosite": t["rough"]})
 
 
@@ -325,54 +354,9 @@ float deep = Joint > 0.5 ? 0.0 : {depth} * saturate(VN.z * 10.0 - 9.0);
 
 
 def relief_args(f):
-    """Réglages de RELIEF et de l'entaille des fissures, pour floor_code."""
+    """Réglages de RELIEF et de la profondeur des fissures, pour floor_code."""
     return dict(relief=RELIEF.format(depth=num(f["relief"]), steep=num(f["relief_steep"]), tile=num(f["tile"]), hollow_from=num(f["hollow"][0]),
                                      hollow_to=num(f["hollow"][1]), hollow_dark=num(f["hollow"][2])), crack_deep=num(f["crack_deep"]))
-
-
-CRACKS = """
-struct FFonderieFissure
-{
-    float2 hash(float2 p)
-    {
-        p = float2(dot(p, float2(127.1, 311.7)), dot(p, float2(269.5, 183.3)));
-        return frac(sin(p) * 43758.5453);
-    }
-    // x : distance (en cellules) à la plus proche frontière de Voronoï ; yz : direction vers elle
-    float3 edge(float2 x)
-    {
-        float2 n = floor(x);
-        float2 f = frac(x);
-        float2 mg = 0.0;
-        float2 mr = 0.0;
-        float md = 8.0;
-        for (int j = -1; j <= 1; j++)
-        {
-            for (int i = -1; i <= 1; i++)
-            {
-                float2 g = float2(i, j);
-                float2 r = g + hash(n + g) - f;
-                float d2 = dot(r, r);
-                if (d2 < md) { md = d2; mr = r; mg = g; }
-            }
-        }
-        md = 8.0;
-        float2 way = 0.0;
-        for (int l = -2; l <= 2; l++)
-        {
-            for (int k = -2; k <= 2; k++)
-            {
-                float2 g = mg + float2(k, l);
-                float2 r = g + hash(n + g) - f;
-                float2 q = r - mr;
-                if (dot(q, q) > 1e-5) { float e = dot(0.5 * (mr + r), normalize(q)); if (e < md) { md = e; way = normalize(q); } }
-            }
-        }
-        return float3(md, way);
-    }
-};
-FFonderieFissure fissure;
-"""
 
 
 def mould_code(m=look.MOULD):
@@ -440,7 +424,7 @@ def floor_code(arena, f=look.FLOOR, mould=False):
     soot = "\n".join("soot = max(soot, 1.0 - smoothstep({}, {}, length(p - float2({}, {})) + (macro - 0.5) * 2.0));".format(
         num(r * 0.7), num(r + 2.0), num(-z), num(x))
         for (x, z), r in ((i["pos"], max(i["size"][0], i["size"][2]) * 0.5) for i in arena["islands"]["items"]))
-    return NOISE + CRACKS + MASKS + """
+    return NOISE + usure.HLSL + MASKS + """
 float2 p = Pos.xy * 0.01;
 float2 uv = Uv0 * {tile};
 {relief}
@@ -451,35 +435,38 @@ d = lerp(grey.xxx, d, {sat});
 float macro = FN_N1(p * 0.16);
 float spot = FN_N2(p * 3.1);
 float3 col = d * {albedo} * (1.0 - {tone} + 2.0 * {tone} * tone) * (0.55 + 0.9 * macro) * (1.0 + {drift} * 2.0 * (FN_N1(p * 0.047 + 9.4) - 0.5));
-// fissures : sur une partie des dalles seulement
+// usure : certaines dalles sont brisées, d'autres seulement ébréchées ; chacune lit un autre endroit du scan, les fissures
+// s'arrêtent donc aux joints
 float crack = 0.0;
 float chip = 0.0;
 float2 lip = 0.0;
-if (tone > {crack_from})
+float grease = 0.0;
+float pale = 0.0;
+float flake = 0.0;
+if (UsureOn > 0.5 && Joint < 0.5)
 {{
-    float warp = FN_N1(p * 1.3 + 2.7) - 0.5;
-    float3 e = fissure.edge((p + warp * float2(0.9, 0.7)) * {crack_scale});
-    // largeur irrégulière, tracé interrompu, arêtes ébréchées plus claires
-    float share = smoothstep({crack_from}, {crack_from} + 0.05, tone) * smoothstep(0.36, 0.50, FN_N1(p * 0.8 + 3.3));
-    float width = 0.0012 + 0.0075 * smoothstep(0.35, 0.68, FN_N3(p * 1.1 + 8.3));
-    // la fissure est une entaille aux parois raides : le regard y descend jusqu'à la paroi qu'il rencontre (sans relire la pierre)
-    float across = dot(slope, e.yz) * {crack_scale} * {crack_deep} * share * saturate(VN.z * 10.0 - 9.0);
-    float sunk = 0.0;
-    for (int s = 0; s < 8; s++)
-    {{
-        float left = saturate((1.5 - abs(e.x + across * sunk) / width) / 0.6) - sunk;
-        sunk += max(left, 0.0) / (1.0 + abs(across) / (0.6 * width));   // pas sûr : ne traverse jamais la paroi
-    }}
-    e.x += across * sunk;
-    float side = e.x < 0.0 ? -1.0 : 1.0;
-    e.x = abs(e.x);
-    chip = (1.0 - smoothstep(0.0, 1.0, (e.x - width) / (0.004 + 0.020 * smoothstep(0.42, 0.62, FN_N1(p * 4.3 + 5.0))))) * share;
-    crack = max(1.0 - smoothstep(0.35, 1.25, e.x / width), smoothstep(0.02, 0.20, sunk)) * share;
-    lip = float2(e.z, e.y) * side * (chip * 0.35 + crack * 0.25);   // l'arête plonge vers la fissure (repère des uv : u suit Y, v suit X)
+    float2 at = float2(frac(tone * 37.31), frac(tone * 71.93));
+    float zone = lerp({calm}, {torn}, smoothstep({torn_from}, {torn_from} + 0.35, frac(tone * 23.57)));
+    zone = saturate(zone * (0.60 + 0.80 * FN_N1(p * 0.31 + 6.2)) + 0.30 * worn);
+    float2 q = Uv0 * {crack_tile} + at;
+    float4 us = usure.lire(US_RELIEF(q), zone);
+    crack = us.x;
+    chip = us.y;
+    lip = us.zw;
+    // profondeur : le regard descend dans la fissure et rencontre sa paroi, plus claire que le fond
+    float under = usure.lire(US_RELIEF(q - slope.yx * {crack_deep} * {crack_tile} * saturate(VN.z * 10.0 - 9.0)), zone).x;
+    float side = crack * (1.0 - under);
+    col = lerp(col, {wear} * {fresh} * (0.55 + 0.45 * grey), saturate(chip * {chip_gain} + side * 0.35));
+    col *= 1.0 - (crack - 0.6 * side) * {crack_dark};
+    // graisse tombée des machines, et sels blanchis là où l'eau a séché
+    float3 tache = US_TACHES(p * 0.155);
+    float where = FN_N1(p * 0.12 + 2.6);
+    grease = smoothstep(0.50, 0.74, tache.b) * smoothstep(0.44, 0.60, where);
+    pale = smoothstep(0.44, 0.20, tache.b) * smoothstep(0.54, 0.40, where);
+    col *= (1.0 - {grease} * grease) * (1.0 + {pale} * pale);
+    flake = tache.g;
 }}
 col = lerp(col, {wear} * grey, worn * smoothstep(0.35, 0.6, spot) * {edge_wear});
-col = lerp(col, {wear} * grey, chip * {chip_gain});
-col *= 1.0 - crack * {crack_dark};
 col = lerp(col, {moss}, smoothstep(0.52, 0.7, spot * 0.5 + FN_N3(p * 0.45 + 1.9) * 0.6) * smoothstep({moss_from}, {moss_to}, edge) * 0.8);
 {mould}
 // suie au pied des îlots
@@ -499,13 +486,14 @@ float rough = lerp({r0}, {r1}, Texture2DSample(Rugosite, RugositeSampler, uv).r)
 float3 own = frac(tone * float3(37.31, 71.93, 113.17));
 rough *= 1.0 - {gloss} + 1.5 * {gloss} * own.z;
 rough = lerp(rough, {rough_wet}, wet);
-rough = saturate(lerp(rough, {puddle_rough}, pud) + (crack + chip) * 0.25 + worn * {wear_rough});
+rough = saturate(lerp(rough, {puddle_rough}, pud) + (crack + chip) * {harm_rough} + 0.12 * pale - 0.05 * grease + worn * {wear_rough});
 {mould_rough}
-""".format(mould=mould_code() + "col = lerp(col, {} * (0.7 + 0.6 * macro) * (0.75 + 0.5 * spot), plate);\ncol = lerp(col, {}, rim);\ncol *= 1.0 - groove * {};".format(
-               f3(look.MOULD["iron"]), f3(look.MOULD["lip"]), num(look.MOULD["groove"])) if mould else "",
+""".format(mould=mould_code() + "col = lerp(col, {} * (0.7 + 0.6 * macro) * (0.75 + 0.5 * spot), plate);\ncol = lerp(col, {} * (0.6 + 0.8 * spot), plate * smoothstep(0.35, 0.75, flake * smoothstep(0.42, 0.62, FN_N1(p * 0.22 + 7.7))) * 0.85);\nlip *= 1.0 - plate;\ncol = lerp(col, {}, rim);\ncol *= 1.0 - groove * {};".format(
+               f3(look.MOULD["iron"]), f3(look.MOULD["rust"]), f3(look.MOULD["lip"]), num(look.MOULD["groove"])) if mould else "",
            mould_rough="rough = lerp(lerp(lerp(rough, {} + 0.16 * spot, plate * (1.0 - pud)), {}, rim * (1.0 - pud)), 0.9, groove * (1.0 - pud));".format(num(look.MOULD["rough"]), num(look.MOULD["lip_rough"])) if mould else "",
            tile=num(f["tile"]), mean=f3(mean), sat=num(f["sat"]), albedo=f3(f["albedo"]), tone=num(f["tone"]), drift=num(f["drift"]),
-           crack_from=num(1.0 - f["crack_share"]), crack_scale=num(f["crack_scale"]), crack_dark=num(1.0 - f["crack_dark"]), chip_gain=num(f["chip"]), edge_wear=num(f["edge_wear"]), gloss=num(f["slab_gloss"]),
+           torn_from=num(1.0 - f["crack_share"]), crack_tile=num(f["crack_tile"]), crack_dark=num(1.0 - f["crack_dark"]), chip_gain=num(f["chip"]), calm=num(f["harm"][0]), torn=num(f["harm"][1]),
+           fresh=num(f["fresh"]), grease=num(f["grease"]), pale=num(f["pale"]), harm_rough=num(f["harm_rough"]), edge_wear=num(f["edge_wear"]), gloss=num(f["slab_gloss"]),
            wear=f3(f["wear"]), moss=f3(f["moss"]), soot=soot, soot_color=f3(f["soot"]), joint=f3(f["joint"]),
            wet_centre=num(f["wet_centre"]), wear_rough=num(f["wear_rough"]), wet_amount=num(f["wet_amount"]), puddle_from=num(f["puddle_from"]), puddle_to=num(f["puddle_to"]), wet_dark=num(f["wet_dark"]),
            r0=num(f["rough"][0]), r1=num(f["rough"][1]), rough_wet=num(f["rough_wet"]), puddle_rough=num(f["puddle_rough"]),
@@ -524,11 +512,13 @@ def build_floor(arena, noise):
         m = Mat("M_FonderieKit_" + slot)
         m.uv("Uv0").uv("Uv1", 1).uv("Uv2", 2).arena_position().tex("Bruit", noise, LINEAR)
         m.tex("Albedo", t["albedo"], COLOR).tex("Normale", t["normal"], NORMAL).tex("Rugosite", t["rough"], GREY).scalar("Joint", joint)
-        m.tex("Hauteur", t["height"], GREY).add("CamVec", m.node(unreal.MaterialExpressionCameraVectorWS)).add("VN", m.node(unreal.MaterialExpressionVertexNormalWS))
+        m.tex("Hauteur", t["height"], GREY)
+        m.inputs += usure.noeuds(unreal, m.m, report)
+        m.add("CamVec", m.node(unreal.MaterialExpressionCameraVectorWS)).add("VN", m.node(unreal.MaterialExpressionVertexNormalWS))
         m.out(m.custom("couleur", code_ + "return max(col, 0.0);", F3), MP.MP_BASE_COLOR, decor=True)
         m.out(m.custom("normale", code_ + "float2 n = (Texture2DSample(Normale, NormaleSampler, uv).xy * 2.0 - 1.0) * {} * (1.0 - pud);\n"
-                       "n += (lip + (own.xy - 0.5) * 2.0 * {}) * (1.0 - pud);\n"
-                       "return normalize(float3(n, 1.0));".format(num(look.FLOOR["normal"]), num(look.FLOOR["slab_tilt"])), F3), MP.MP_NORMAL)
+                       "n += (lip * {} + (own.xy - 0.5) * 2.0 * {}) * (1.0 - pud);\n"
+                       "return normalize(float3(n, 1.0));".format(num(look.FLOOR["normal"]), num(look.FLOOR["lip"]), num(look.FLOOR["slab_tilt"])), F3), MP.MP_NORMAL)
         m.out(m.custom("rugosite", code_ + "return rough;", F1), MP.MP_ROUGHNESS)
         instance(slot, m.done())
     # dalles arrachées par le Fissureur (BSEnemySpecials.cpp > DressSlabs) : même pierre, projetée depuis la position dans
@@ -542,6 +532,7 @@ def torn_slab(slot, code, t, noise):
     m.arena_position().add("VN", m.node(unreal.MaterialExpressionVertexNormalWS)).tex("Bruit", noise, LINEAR)
     m.tex("Albedo", t["albedo"], COLOR).tex("Rugosite", t["rough"], GREY).scalar("Joint", 0.0)
     m.tex("Hauteur", t["height"], GREY)
+    m.inputs += usure.noeuds(unreal, m.m, report)
     torn = """float3 M = Pos * 0.01;
 float3 CamVec = float3(0.0, 0.0, 1.0);   // éclat : creux ombrés, sans parallaxe (ses UV ne suivent pas les axes de l'arène)
 float2 Uv0 = abs(VN.z) > 0.5 ? M.xy : (abs(VN.x) > abs(VN.y) ? M.yz : M.xz);

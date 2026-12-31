@@ -817,3 +817,8 @@ Rien ici n'a été vu en jeu : mesures, calculs et aperçus du cloud seulement. 
 - **Q-103. Le décor perd ses couleurs dans toutes les arènes.** Godot ne le fait qu'à la Cour. Ici la Fonderie, le Radôme, la Cour et le Débordement suivent la même rampe (1 à 0,72 en 25 minutes), pour que les coups ressortent dans les longues parties. Héros, ennemis, effets et interface gardent leurs couleurs. Le hub n'est pas touché.
 - **Q-104. Retenu par un mur, un boss mort ne frappe qu'une fois.** Le second fracas prévu devient un affaissement à 35 % de sa force.
 - **Q-105. En partie rapide, les quatre boss finaux durent à peu près autant.** Godot leur laisse leur vie de base : Astrarique tombait en 13 s et le Grand Recycleur tenait plus de 7 minutes. Visé : 60 à 90 s. Vies posées dans `reglages/arena_waves.json` (17 000 Mère-Crachat, 13 000 Recycleur, 15 000 Astrarique, après trois mesures sur le PC ; la troisième, avec 16 000 et 17 500, à 51-87 s, 64 s et 104 s ; Contremaître inchangé). La partie complète ne bouge pas.
+
+### Imperfections des décors (31/12)
+
+- **Q-120. Tout le décor s'use avec les deux mêmes planches** (fissures et éclats, coulures, rouille et taches), lues en mètres dans le monde. Fonderie, hub, Cour et Radôme vieillissent donc pareil, et une fissure traverse deux dalles au lieu de s'arrêter au joint. `tools/arena/usure/usure.py`.
+- **Q-121. L'usure va par zones, jamais partout.** Une surface également fendue redevient un motif. La rouille reste brune et sombre : l'orange reste au feu qui blesse. En qualité basse, la couche est retirée du calcul.

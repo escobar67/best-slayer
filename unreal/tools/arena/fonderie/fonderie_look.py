@@ -51,6 +51,21 @@ SURFACES = {
     "Vide":         _m("pierre_grain", 1.0, (0.004, 0.004, 0.005), 0.0, (0.95, 1.0), 0.0, 0.0, ((0, 0, 0), 0.0), ((0, 0, 0), 0.0)),
 }
 
+# Couche d'usure des murs et des machines (usure/usure.py) : seuils des zones abîmées, pierre fraîche (rapportée à `wear`), noirceur
+# des fissures, force du relief, teinte des coulures (multipliée) et de la rouille (rapportée
+# à la valeur de la matière : sombre, l'orange reste au feu qui blesse)
+USURE = {"wall_calm": 0.40, "wall_torn": 0.62, "wall_fresh": 0.95, "wall_crack": 0.82, "wall_bump": 1.0, "run": (0.34, 0.30, 0.27), "rust": (0.80, 0.42, 0.235)}
+_STONE, _IRON, _NONE = (1.0, 0.0, 0.9, 0.40), (0.0, 1.0, 0.7, 0.40), (0.0, 0.0, 0.0, 0.40)
+DAMAGE = {"PierreLointaine": (0.9, 0.0, 1.0, 0.16), "TailleLointaine": (0.7, 0.0, 0.8, 0.20), "PierreTaille": (1.0, 0.0, 0.9, 0.55), "PierreSale": (1.0, 0.0, 0.5, 0.60),
+          "Rouille": (0.0, 0.8, 0.6, 0.4), "Cuivre": (0.0, 0.0, 0.7, 0.4), "Verdi": (0.0, 0.0, 0.7, 0.4), "Bronze": _NONE, "Cadran": (0.25, 0.0, 0.6, 0.5),
+          "Toile": (0.0, 0.0, 0.6, 0.4), "Charbon": _NONE, "Vide": _NONE, "TubeMort": _NONE, "Ardoise": (0.5, 0.0, 0.5, 0.5)}
+
+
+def damage(slot):
+    """Part de l'usure pour une matière : (fissures et éclats, rouille, coulures, scans par mètre)."""
+    return DAMAGE.get(slot, _IRON if SURFACES[slot]["metal"] >= 0.3 else _STONE)
+
+
 # Sol (choix de Juan David du 2026-12-21, image de référence) : grandes dalles sombres, usées, fissurées, un peu humides, brillant
 # satiné ; flaques rares, vers les bords. Les reflets restent plus faibles que les télégraphes : rugosité ≥ rough_wet au centre.
 # Le sol raconte la Fonderie : le moule du Contremaître, couché sur toute la cour, tête vers la porte de forge. Fonte froide,
@@ -65,7 +80,7 @@ MOULD = {
     "slots": ((11.7, 0.0, 2.0, 0.13, 0), (11.7, 0.85, 1.9, 0.13, 0), (11.7, 1.7, 1.6, 0.13, 0), (-3.4, 11.2, 0.8, 0.07, -4), (-3.4, 12.1, 0.8, 0.07, -4), (-12.6, 4.1, 3.6, 0.1, 5),
               (14.0, 5.5, 0.1, 2.1, 24), (3.2, 10.9, 0.1, 1.0, -8), (18.5, 0.45, 0.1, 0.35, 0)),
     # fonte plus sombre et plus lisse que la pierre, arête polie par les pas, rainure où la suie s'est tassée (demi-largeurs en m)
-    "iron": (0.0245, 0.0193, 0.016), "lip": (0.074, 0.068, 0.060), "groove": 0.86, "rough": 0.25, "lip_rough": 0.2,
+    "iron": (0.0245, 0.0193, 0.016), "lip": (0.074, 0.068, 0.060), "groove": 0.86, "rough": 0.25, "lip_rough": 0.2, "rust": (0.030, 0.0155, 0.0095),
     "lip_half": 0.0175, "groove_at": 0.046, "groove_half": 0.025, "bump": 0.55,
     # boulons le long du bord (pas, retrait, rayon) et ergots qui verrouillent chaque pièce dans la pierre (pas, demi-largeur, saillie)
     "bolt": (0.8, 0.2, 0.052), "lug": (2.4, 0.10, 0.12),
@@ -76,7 +91,9 @@ FLOOR = {
     "tex": "pierre_grain", "tile": 0.33, "albedo": (0.0296, 0.0317, 0.0354), "sat": 0.15, "tone": 0.42, "drift": 0.0, "normal": 0.68, "edge_wear": 0.9,
     "rough": (0.36, 0.68), "rough_wet": 0.27, "wet_dark": 0.72, "wet_amount": 0.92, "wet_centre": 1.0, "wear_rough": 0.25,
     "puddle_rough": 0.09, "puddle_from": 17.5, "puddle_to": 22.5,
-    "crack_scale": 0.42, "crack_share": 0.62, "crack_dark": 0.22, "chip": 0.8,   # chip : arêtes ébréchées le long des fissures
+    # usure (usure/usure.py) : harm = part abîmée d'une dalle saine, d'une dalle brisée ; crack_share = part de dalles brisées ; crack_tile = scans par mètre
+    # fresh : pierre fraîche des éclats, rapportée à wear ; grease / pale : taches grasses, sels blanchis
+    "harm": (0.35, 1.05), "crack_share": 0.62, "crack_tile": 0.42, "crack_dark": 0.06, "chip": 0.85, "fresh": 0.95, "lip": 1.5, "grease": 0.45, "pale": 0.55, "harm_rough": 0.38,
     # parallaxe : creux du grain et des fissures (m) ; relief_steep : plancher de l'angle du regard, contre l'étirement au loin ;
     # hollow : creux du grain (début, fin, part d'ombre)
     "relief": 0.08, "crack_deep": 0.035, "relief_steep": 0.30, "hollow": (0.42, 0.66, 0.4),
