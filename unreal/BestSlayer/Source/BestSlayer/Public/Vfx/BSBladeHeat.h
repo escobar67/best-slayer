@@ -29,8 +29,8 @@ struct BESTSLAYER_API FBSBladeHeatLook
 	float CalmShare = 0.f;
 
 	void Load(const FBSFlatJson& Json, const FString& Prefix);
-	/** Force de l'entaille du coup Step ; 1 sans réglage. */
-	float Power(int32 Step) const;
+	/** Force de l'entaille du coup Step ; 1 sans réglage, jamais plus en mode photosensible. */
+	float Power(int32 Step, bool bGentle = false) const;
 	/** Valeur du rang Step, la dernière au-delà ; Default si la liste est vide. */
 	static float At(const TArray<float>& List, int32 Step, float Default);
 };

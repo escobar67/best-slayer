@@ -12,6 +12,7 @@
 #include "GameFramework/Character.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Match/BSMatchHeroRig.h"
+#include "Vfx/BSAaaWorld.h"
 #include "Vfx/BSAaaExtra.h"
 #include "Vfx/BSDemainFx.h"
 #include "Vfx/BSVfxWorld.h"
@@ -91,7 +92,7 @@ void UBSPvpFighterEcho::Slash(const FVector& Dir, float ReachCm, float HalfDeg, 
 		const FVector Chest = GetOwner()->GetActorLocation() + FVector(0, 0, 25);
 		Vfx->Play(Chest, LifeS, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg)
 		{
-			BSAaaRecipes::SwordArc(Sim, Cfg, Chest, Dir, ReachCm, HalfDeg, Side, TiltDeg, bFinisher, HeroColor, Weight, Step < 0 ? 1.f : Cfg.BladeHeat.Power(Step));
+			BSAaaRecipes::SwordArc(Sim, Cfg, Chest, Dir, ReachCm, HalfDeg, Side, TiltDeg, bFinisher, HeroColor, Weight, Step < 0 ? 1.f : Cfg.BladeHeat.Power(Step, ABSAaaWorld::IsPhotosensitive(this)));
 		}, BSPvpFighterEchoImpl::Rank);
 	}
 }

@@ -311,6 +311,8 @@ private:
 	bool bStarted = false;
 	FVector2D Vel = FVector2D(0.0, 0.0); // droite, avant (m/s)
 	FVector2D Accel = FVector2D(0.0, 0.0);
+	/** 0 = allure établie, 1 = le corps vient de freiner ou de changer de sens. */
+	double Swerve = 0.0;
 	double LegWeight = 0.0;
 	double MovingS = 0.0;
 	double Phase = 0.0;

@@ -34,6 +34,13 @@ namespace
 	constexpr double BodyAirClear = 0.06;
 	/** Pied en l'air qui file au ras du sol (jambes/s dans le monde) : il se lève jusqu'à BodySkimLift pas, au lieu de glisser. */
 	constexpr double BodySkimFrom = 2.0, BodySkimSpan = 3.0, BodySkimLift = 1.5;
+	/**
+	 * Écart (m/s) entre la vitesse voulue et celle du corps : au-delà, il freine ou change de sens. En course établie il est nul
+	 * et la foulée du clip se pose d'elle-même : la relever ferait courir au-dessus du sol.
+	 */
+	constexpr double BodySwerveFrom = 0.15, BodySwerveSpan = 0.6;
+	/** Il lui faut encore ce temps pour retrouver sa foulée. */
+	constexpr double BodySwerveS = 0.6;
 
 	bool BodyBones(const FBSPoseSkeleton& Skeleton, const FBSBodyShares& Shares, TArray<int32>& Out)
 	{
@@ -410,6 +417,8 @@ void FBSBodyPose::Move(const FBSBodyInput& In, double Dt, const FBSBodyGaitTable
 	const FVector Local = In.Flat.Rot.Inverse().Rotate(In.Velocity) * 0.01;
 	const FVector2D Now(FVector::DotProduct(Local, Frame.Right), FVector::DotProduct(Local, Frame.Forward));
 	const FVector2D Before = Vel;
+	// Lu avant le lissage : le pied doit se lever dès l'image où le corps freine ou change de sens
+	Swerve = FMath::Max(BSBodyMath::Smooth01(((Now - Vel).Size() - BodySwerveFrom) / BodySwerveSpan), Swerve - Dt / BodySwerveS);
 	Vel = Vel + (Now - Vel) * BSBodyMath::Follow(22.0, Dt);
 	if (Dt > 1e-6)
 	{
@@ -1099,6 +1108,11 @@ void FBSBodyPose::HoldFeet(const FBSBodyInput& In, double Dt)
 				Foot.bLocked = true;
 				Foot.Lock = Wanted + Foot.Err;
 				Foot.LockYaw = Yaw + Foot.YawErr;
+				// Le corps pivote à l'image même où le pied touche : il se pose là où il était, sans être emporté par la rotation
+				if (Foot.bSeen && FeetWorld[I].Z - Wanted.Z < BodyAirClear * LegCm)
+				{
+					Foot.Lock = Foot.Lock + FVector(FeetWorld[I].X - Foot.Lock.X, FeetWorld[I].Y - Foot.Lock.Y, 0.0) * Swerve;
+				}
 			}
 			Foot.Err = Foot.Lock - Wanted;
 			Foot.Err.Z = 0.0;
@@ -1142,7 +1156,7 @@ void FBSBodyPose::HoldFeet(const FBSBodyInput& In, double Dt)
 			// Foulée qui se retourne au ras du sol : il se lève au lieu de raser la dalle
 			const FVector Moved = Wanted + Foot.Err - FeetWorld[I];
 			const double Rush = Foot.bSeen && Dt > 1e-4 ? FVector2D(Moved.X, Moved.Y).Size() / (Dt * LegCm) : 0.0;
-			Lift = BSBodyMath::Smooth01((Rush - BodySkimFrom) / BodySkimSpan) * BodySkimLift * Config.StepLiftLegs * LegCm - FMath::Max(FVector::DotProduct(Foot.Want, Frame.Up) * UnitCm, 0.0);
+			Lift = BSBodyMath::Smooth01((Rush - BodySkimFrom) / BodySkimSpan) * Swerve * BodySkimLift * Config.StepLiftLegs * LegCm - FMath::Max(FVector::DotProduct(Foot.Want, Frame.Up) * UnitCm, 0.0);
 			Lift = FMath::Max(Lift, 0.0);
 			Lift = FMath::Min(Lift, Foot.Lift + BodyLiftRise * LegCm * Dt);
 		}

@@ -301,7 +301,7 @@ void ABSCombatFx::HandleCombatEvent(const FBSCombatEventData& Event)
 	{
 		if (Vfx)
 		{
-			Vfx->Play(Chest, Look.LifeS, [&](FBSVfxSim& Air, const FBSVfxConfig& Cfg) { BSAaaRecipes::SwordArc(Air, Cfg, Chest, Dir, ReachCm, HalfDeg, Side, Tilt, bFinisher, Config.HeroColor, Weight, Step < 0 ? 1.f : Cfg.BladeHeat.Power(Step)); });
+			Vfx->Play(Chest, Look.LifeS, [&](FBSVfxSim& Air, const FBSVfxConfig& Cfg) { BSAaaRecipes::SwordArc(Air, Cfg, Chest, Dir, ReachCm, HalfDeg, Side, Tilt, bFinisher, Config.HeroColor, Weight, Step < 0 ? 1.f : Cfg.BladeHeat.Power(Step, ABSAaaWorld::IsPhotosensitive(this))); });
 			return;
 		}
 		Sim.AddArc(Chest, Dir, ReachCm, HalfDeg, Side, Tilt, Look.WidthM * 100.f, Look.LifeS, Config.HeroColor);

@@ -64,15 +64,21 @@ float FBSBladeHeatLook::At(const TArray<float>& List, int32 Step, float Default)
 	return List.Num() == 0 ? Default : List[FMath::Clamp(Step, 0, List.Num() - 1)];
 }
 
-float FBSBladeHeatLook::Power(int32 Step) const
+float FBSBladeHeatLook::Power(int32 Step, bool bGentle) const
 {
-	return bEnabled ? At(BuildUp, Step, 1.f) : 1.f;
+	const float K = bEnabled ? At(BuildUp, Step, 1.f) : 1.f;
+	return bGentle ? FMath::Min(K, 1.f) : K;
 }
 
 void FBSBladeHeat::Hear(const FBSCombatEventData& Event)
 {
-	// Disque de la cible collée et moulinet : le coup simple a déjà parlé, ou ce n'en est pas un
-	if (Event.Type == EBSCombatEvent::SwingActive && Event.IsFirstActive() && !Event.bMoulinet && !Event.bDisc) { Strike(Event.Step, Event.bFinisher); }
+	// Disque de la cible collée : le coup lui-même a déjà parlé
+	if (Event.Type != EBSCombatEvent::SwingActive || !Event.IsFirstActive() || Event.bDisc)
+	{
+		return;
+	}
+	// Le moulinet remplace le dernier coup : même blanc, mêmes braises
+	Strike(Event.bMoulinet ? FMath::Max(Look.Levels.Num() - 1, 0) : Event.Step, Event.bFinisher || Event.bMoulinet);
 }
 
 void FBSBladeHeat::Strike(int32 Step, bool bRelease)

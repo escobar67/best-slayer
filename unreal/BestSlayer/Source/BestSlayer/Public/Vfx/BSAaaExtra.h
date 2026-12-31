@@ -117,9 +117,9 @@ namespace BSAaaRecipes
 	 * Frappe au rebond : le métal chauffe au bout de la lame. Heat (0 à 1) = chaleur de l'arme ; bTemper = la Trempe, qui
 	 * vide tout d'un coup. Étincelles à la couleur du héros, blanches au cœur : ni l'or des esquives, ni l'orange du feu.
 	 */
+	BESTSLAYER_API void Rebound(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Along, const FLinearColor& Color, float Heat, bool bTemper);
 	/** Braises d'une lame qui refroidit après le dernier coup. */
 	BESTSLAYER_API void BladeEmbers(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At);
-	BESTSLAYER_API void Rebound(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Along, const FLinearColor& Color, float Heat, bool bTemper);
 	/** Arme à chaleur pleine, une bouffée à la fois (toutes les HotWeaponEveryS) : le métal sème ses gouttes, la Trempe est prête. */
 	constexpr float HotWeaponEveryS = 0.07f;
 	BESTSLAYER_API void HotWeapon(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Travel, const FLinearColor& Color, int32 Serial);

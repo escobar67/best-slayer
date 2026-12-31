@@ -268,6 +268,51 @@ BS_TEST(FBSBodyTurnTest, "BestSlayer.Body.PiedsEnVirage")
 	BS_PASS;
 }
 
+/** Course droite des héros : le pied qui porte touche la dalle, à l'heure (le son de pas part de sa hauteur). */
+BS_TEST(FBSBodyHeroStanceTest, "BestSlayer.Body.HerosAuSol")
+{
+	const struct { const char* File; const char* Id; const char* Clip; double Speed; } Runs[] = {
+		{"fantassin", "fantassin", "run", 7.0}, {"fantassin", "fantassin", "run", 4.0}, {"enm_faucheur_tripo_rig", "faucheur", "move", 4.0}};
+	for (const auto& R : Runs)
+	{
+		for (const double Fps : {30.0, 60.0, 144.0})
+		{
+			FBodyRig Rig = BodyRig(R.File, R.Id, 1.0);
+			Rig.Play(R.Clip, true);
+			double At = 0.0, Late = 0.0;
+			int Stance = 0, High = 0, Steps = 0, Sounds = 0;
+			bool bHeld[2] = {false, false}, bNear[2] = {true, true};
+			double Since[2] = {-1.0, -1.0};
+			for (int K = 0; K < static_cast<int>(5.0 * Fps); ++K)
+			{
+				Rig.Step(1.0 / Fps, FVector(0.0, R.Speed * 100.0, 0.0));
+				for (int L = 0; L < 2; ++L)
+				{
+					const bool bNow = Rig.Body.IsStance(L);
+					const double Z = Rig.Tip(L).Z;
+					if (Since[L] >= 0.0) { Since[L] += 1.0 / Fps; }
+					if (K > static_cast<int>(1.5 * Fps))
+					{
+						Stance += bNow ? 1 : 0;
+						High += bNow && Z > 2.0 ? 1 : 0;
+						if (bNow && !bHeld[L]) { ++Steps; At = FMath::Max(At, Z); Since[L] = 0.0; }
+						if (Z < 2.0 && !bNear[L]) { ++Sounds; if (Since[L] > 0.0) { Late = FMath::Max(Late, Since[L]); } }
+					}
+					if (Z < 2.0) { Since[L] = -1.0; }
+					bHeld[L] = bNow;
+					bNear[L] = Z < 2.0;
+				}
+			}
+			std::printf("  SOL %s à %.0f m/s, %3.0f images/s : %.1f cm à la pose, %.0f %% de l'appui au-dessus de 2 cm, posé %.0f ms après, %d contacts pour %d appuis\n", R.Id, R.Speed, Fps, At, 100.0 * High / FMath::Max(Stance, 1), Late * 1000.0, Sounds, Steps);
+			// Relever chaque foulée pour qu'elle ne rase pas la dalle posait le pied 6,7 cm trop haut, et 60 % de l'appui en l'air
+			BS_TRUE("le pied touche la dalle quand il porte", At < 0.5 && High * 100 < 20 * Stance);
+			BS_TRUE("le son de pas tombe à l'heure", Late < 0.03);
+			BS_TRUE("un seul contact par appui", Sounds <= Steps);
+		}
+	}
+	BS_PASS;
+}
+
 BS_TEST(FBSBodyRebindTest, "BestSlayer.Body.LiaisonRefaite")
 {
 	// Boss qui change de niveau de détail, dépouille dont on cache des os : relié en pleine marche, avec les mêmes os puis moins

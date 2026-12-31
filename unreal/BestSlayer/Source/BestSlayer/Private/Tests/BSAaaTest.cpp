@@ -566,6 +566,7 @@ BS_TEST(FBSAaaBladeHeatTest, "BestSlayer.Aaa.Heros.LameQuiMonte")
 	BSAaaRecipes::SwordArc(Plain, D.Vfx, FVector(0, 0, 110), FVector(1, 0, 0), 320.f, 60.f, 1.f, 20.f, false, Aura.Color);
 	const auto Edge = [](const FBSVfxSim& S) { return S.GetBlades()[0].Energy * S.GetBlades()[0].WidthCm; };
 	BS_TRUE("L'entaille suit", Edge(Weak) < Edge(Plain) && Edge(Plain) < Edge(Strong));
+	BS_NEAR("Photosensible : pas d'entaille plus vive", B.Look.Power(2, true), 1.f, 0.0001f);
 	BS_NEAR("Hors combo : comme avant", FBSBladeHeatLook().Power(1), 1.f, 0.0001f);
 	BS_PASS;
 }
@@ -602,6 +603,18 @@ BS_TEST(FBSAaaBladeFightTest, "BestSlayer.Aaa.Heros.LameEnCombat")
 	}
 	std::printf("  chaleur vue par coup : %.2f-%.2f, %.2f-%.2f, %.2f-%.2f\n", Cold[0], Hot[0], Cold[1], Hot[1], Cold[2], Hot[2]);
 	BS_TRUE("Chaque combo repart froid, remonte, puis blanchit", Cold[0] > 0.05f && Hot[0] < 0.3f && Cold[1] > 0.3f && Hot[1] < 0.5f && Cold[2] > 0.9f);
+	// Clic, clic, pause, clic : le moulinet remplace le dernier coup, la lame blanchit et sème ses braises
+	FBSBladeHeat Spin;
+	Spin.Look = D.Vfx.BladeHeat;
+	FBSCombatEventData E;
+	E.Type = EBSCombatEvent::SwingActive;
+	E.ActiveIndex = 1;
+	E.bMoulinet = true;
+	Spin.Hear(E);
+	int32 Embers = 0;
+	float White = 0.f;
+	for (int32 T = 0; T < 60; ++T) { Spin.Tick(1.f / 60.f, 0.f, 0.f); White = FMath::Max(White, Spin.GetHeat()); Embers += Spin.TakeEmber() ? 1 : 0; }
+	BS_TRUE("Moulinet : lame blanche et braises", White > 0.9f && Embers == Spin.Look.Embers);
 	BS_PASS;
 }
 

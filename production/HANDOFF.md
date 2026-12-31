@@ -15,6 +15,7 @@
   Lame du Fantassin qui chauffe au fil du combo (`Vfx/BSBladeHeat`, son qui monte : `hero_swing_pitch`) ; pas pierre ou fer selon la dalle sous le pied (`FBSFloorPlates`,
   `tools/check_floor_plates.py`) ; fentes mates au sol après un gros coup (`Vfx/BSCombatScars`, `BSScarDecals`, matière neuve `M_AaaScar`) ; pieds posés qui ne glissent plus
   (`BSBodyPose`). Décisions Q-106 à Q-109. Images hors moteur : `production/qa/evidence/unreal-ressenti-reels-2026-12-31/`.
+  Trois relectures AAA neuves (6,5, 5 puis 6,5/10), tous leurs défauts graves corrigés ensuite ; dernier état non renoté. Reste : lame de l'allié non chauffée en coop, et tout est à juger sur PC (P101 à P104).
   **Attend le PC** : relancer `setup_aaa_materials.py`, puis P101 à P104 de `a-juger-sur-pc.md`.
 - 2026-12-31, nuit (Claude, même fil, PR 582) : **2e relecture sur le PC (5,5/10, plus sévère que la 1re), défauts de combat corrigés.** Passage PC sur `573219ee` : 1 228 tests, 0 rouge,
   10 parties gagnées sur 11. Écran noir au Radôme = un éclat de pierre des effets, énorme près de la lentille : taille bornée selon la distance à l'œil (`BSVfxSim.cpp`, `StoneSpan`) ;
