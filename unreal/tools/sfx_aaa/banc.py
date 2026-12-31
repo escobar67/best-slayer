@@ -243,7 +243,8 @@ def devant(x, t, marge):
     v = np.sqrt(np.maximum(signal.fftconvolve(x ** 2, np.hanning(n(0.012)) / np.hanning(n(0.012)).sum(), "same"), 1e-14))
     ref = v[max(n(t - 0.012), 0):n(t + 0.05)].max() * db(-marge)
     u = np.arange(len(x)) / SR - t
-    besoin = np.where(u > 0.07, np.minimum(1, ref / v), 1.0)
+    crete = np.abs(x)[max(n(t - 0.012), 0):n(t + 0.05)].max() * db(-0.7 * marge)       # un éclat très bref passe sous la moyenne
+    besoin = np.where(u > 0.06, np.minimum(np.minimum(1, ref / v), crete / np.maximum(D.maxf(np.abs(x), n(0.002)), 1e-9)), 1.0)
     k = n(0.012)
     besoin = -D.maxf(-besoin, k) if besoin.min() < 1 else besoin
     w = np.hanning(k + 2)[1:-1]

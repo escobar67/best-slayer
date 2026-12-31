@@ -179,7 +179,7 @@ for _b, _l in ATTAQUES.items():
         @son("bos_{}_attack_{}".format(_b, _a), 3, 0.5)
         def _(g, b=_b, a=_a):
             p = INSTRUMENT[b]
-            vieux = g.ancien()
+            vieux = g.ancien(cale=True)
             k = np.arange(len(vieux)) / D.SR - g.T      # hors du choc, l'ancienne prise s'efface devant la masse neuve
             g.pose(vieux * np.where(np.abs(k - 0.03) > 0.08, D.db(-18 if a in SERREES else -4), 1.0), 0, 0 if a in LOURDES else -2, frappe=False)
             t = max(g.T, 0.008)

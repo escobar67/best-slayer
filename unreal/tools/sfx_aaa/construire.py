@@ -96,6 +96,8 @@ def fabrique(nom):
         for motif, marge in profils.DEVANT:      # le limiteur a pu remonter la suite : on repasse après lui
             if re.search(motif, nom):
                 x = banc.devant(x, max(temps, 0.006), marge)
+                manque = min(niveau + ecart - D.punch(x), -1.4 - 20 * np.log10(np.abs(x).max()))
+                x = x * D.db(max(manque, 0))
                 break
         if stereo:
             x = elargit(x, i + 3)

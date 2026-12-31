@@ -137,7 +137,7 @@ def _(g):
     return salle(g.mix(5), -20, 0.6)
 
 
-@son("tank_masse", 4, -0.6)
+@son("tank_masse", 4, -1.0)
 def _(g):
     masse(g, g.T, [("cuve_", 0.6, 0), ("plaque_", 0.65, -2)], 2.0, 0, "roc_", 0.2)
     return salle(mord(ecrase(g.mix(7), -18, 3), g.T, 6, 0.14), -20, 1.2, 0.5)

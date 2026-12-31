@@ -95,8 +95,8 @@ def _(g):
 def _(g):
     """Ramassé cent fois par partie : bref, doux, un éclat de verre chaud. Hauteur légèrement différente à chaque prise."""
     f = N[3] * (1.0, 1.189, 0.891, 1.335, 1.059, 1.498)[g.i]
-    g.pose(g.note([f], 0.2, 0.2, (0, -12, -22, -40), 0.003), 0.003, 0, frappe=False)
-    g.pose(dec(hp(g.p("verre_", 1.0), 2000), 0.07), 0.003, -9)
+    g.pose(g.note([f], 0.2, 0.2, (0, -8, -16, -30), 0.003), 0.003, -4, frappe=False)
+    g.pose(dec(hp(g.p("verre_", 1.0), 2000), 0.09), 0.003, -3)
     g.pose(dec(bp(g.b("fiole_", 1.1), 600, 5000), 0.09), 0.004, -5)
     return salle(g.mix(3), -24, 0.4, 0.1)
 
@@ -157,7 +157,7 @@ def _(g):
 @son("gate_open", 3, 0.5)
 def _(g):
     """Une porte de la Faille s'ouvre : la tôle cède, la fonte grince, quelque chose souffle derrière."""
-    g.pose(g.ancien(), 0, -4, frappe=False)
+    g.pose(g.ancien(cale=True), 0, -4, frappe=False)
     masse(g, 0.02, [("plaque_", 0.55, 0), ("cuve_", 0.6, 0)], 2.0, -2, "fer_", 0.6)
     g.pose(g.b("grince_", 0.7)[:D.n(1.2)], 0.12, -8, frappe=False)
     g.pose(dec(g.p("dechire_", 0.7, 0.2), 1.4), 0.1, -5, frappe=False)

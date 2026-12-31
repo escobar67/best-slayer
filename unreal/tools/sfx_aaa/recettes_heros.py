@@ -128,7 +128,7 @@ for _h in HEROS:
         choc(g, h, 0.004, 1)
         return salle(ecrase(g.mix(6)), -19, 0.55)
 
-    @son(_h + "_finisher", 4, 1.0)
+    @son(_h + "_finisher", 4, {"demain": 2.6, "severe": 2.2, "breche": 1.5}.get(_h, 1.0))
     def _(g, h=_h):
         t = g.T
         if t > 0.045:

@@ -65,7 +65,7 @@ def _un(nom):
         if k - k200 > 4.5:
             r.append(tag + " : {:.1f} dB perdus sur petites enceintes".format(k - k200))
         # calage : le choc posé par la recette tombe à l'instant de l'ancien (événements qui frappent après un élan)
-        if temps > 0.03 and re.search(r"_(thrust|echo|retour|saut|lance|garde|finisher)$|grappin|tank_masse|bos_.*_attack_", nom):
+        if (temps > 0.03 or "_attack_" in nom) and re.search(r"_(thrust|echo|retour|saut|lance|garde|finisher)$|grappin|tank_masse|bos_.*_attack_", nom):
             w = np.convolve(D.K(x) ** 2, np.ones(480) / 480, "same")
             zone = w[max(D.n(temps - 0.03), 0):D.n(temps + 0.05)].max()
             if 10 * np.log10(zone / w.max()) < -5:
