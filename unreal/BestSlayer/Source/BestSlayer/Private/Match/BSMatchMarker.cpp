@@ -78,6 +78,9 @@ namespace
 	constexpr float MatchGlowK = 0.42f;
 	/** Lumière d'une porte : fermée, une lueur froide ; ouverte, sa teinte. Au-dessus, elle virait au blanc pur (captures du PC, 30/12). */
 	constexpr float MatchGateGlow = 2.2f;
+	/** Une pièce de porte plus près de l'œil que cela (cm) s'efface ; elle revient un peu plus loin, sans clignoter. */
+	constexpr float MatchGateHideCm = 190.f;
+	constexpr float MatchGateShowCm = 250.f;
 	/** Pièces de la cassure de la Faille Instable, posées avant son trait vers le ciel. */
 	constexpr int32 MatchBreachSlit = 3;
 	/** Corps simples et trait de la Faille, posés en premier et remplacés par la déchirure dessinée. */
@@ -608,6 +611,7 @@ void ABSMatchMarker::Tick(float DeltaSeconds)
 		SetActorScale3D(FVector(1.f, 1.f, FMath::Max(Rise * Fade, 0.01f)));
 		Shine((0.35f + 0.5f * Pulse + 2.3f * Opening) * Fade);
 		SpreadCurtain();
+		ClearView();
 		Candela = (4.f + 24.f * Opening) * Fade;
 		break;
 	case EBSMatchMark::Finale:
@@ -661,6 +665,20 @@ void ABSMatchMarker::Tick(float DeltaSeconds)
 		break;
 	}
 	Light->SetIntensity(Candela);
+}
+
+void ABSMatchMarker::ClearView()
+{
+	const APlayerController* Viewer = GetWorld()->GetFirstPlayerController();
+	if (!Viewer || !Viewer->PlayerCameraManager) { return; }
+	const FVector Eye = Viewer->PlayerCameraManager->GetCameraLocation();
+	ForEachComponent<UStaticMeshComponent>(false, [&Eye](UStaticMeshComponent* Piece)
+	{
+		// Une lame de lumière contre l'objectif barrait toute l'image et cachait le héros
+		const float Gap = FMath::Sqrt(static_cast<float>(Piece->Bounds.GetBox().ComputeSquaredDistanceToPoint(Eye)));
+		if (Gap < MatchGateHideCm) { Piece->SetVisibility(false); }
+		else if (Gap > MatchGateShowCm) { Piece->SetVisibility(true); }
+	});
 }
 
 void ABSMatchMarker::TearOpen(float DeltaSeconds, float Fade)

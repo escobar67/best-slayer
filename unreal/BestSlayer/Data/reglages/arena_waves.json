@@ -104,9 +104,9 @@
 			"_doc_final": "Vie de chaque boss final en partie rapide. Godot donne la vie de base : 850 pour Astrarique, 94 000 pour le Recycleur, soit 13 s et plus de 7 min mesurées sur le PC au niveau 12. Visé : 60 à 90 s d'un kit de niveau 12 (180 à 350 dégâts par seconde mesurés). Le Contremaître garde sa vie : son armure le tient déjà 74 à 99 s. Dégâts du Recycleur ramenés à l'échelle des trois autres, comme en partie complète.",
 			"final_boss_health": {
 				"contremaitre": 6000.0,
-				"mere_crachat": 14000.0,
-				"grand_recycleur": 19000.0,
-				"astrarique": 15500.0
+				"mere_crachat": 16000.0,
+				"grand_recycleur": 13000.0,
+				"astrarique": 17500.0
 			},
 			"final_boss_damage_mult": {
 				"grand_recycleur": 0.65
