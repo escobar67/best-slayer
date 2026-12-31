@@ -22,6 +22,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Net/BSNetForeseen.h"
+#include "Presentation/BSModelPresenter.h"
 #include "Presentation/BSPresentationData.h"
 #include "Presentation/BSShaderWarmup.h"
 #include "ProceduralMeshComponent.h"
@@ -308,6 +309,8 @@ void ABSCombatFx::HandleCombatEvent(const FBSCombatEventData& Event)
 		}
 		Sim.AddArc(Chest, Dir, ReachCm, HalfDeg, Side, Tilt, Look.WidthM * 100.f, Look.LifeS, Config.HeroColor);
 	};
+	// Gestes d'un pack : la traînée suit le trajet de leur lame, pas celui des anciens gestes
+	const UBSModelPresenter* const Body = H->FindComponentByClass<UBSModelPresenter>();
 	if (Event.Type == EBSCombatEvent::SwingActive && Event.IsFirstActive())
 	{
 		// L'axe et l'ouverture du coup entier : l'événement ne porte que la première tranche balayée
@@ -321,9 +324,10 @@ void ABSCombatFx::HandleCombatEvent(const FBSCombatEventData& Event)
 		else if (!Event.bDisc) // le disque collé au corps double le secteur du même coup
 		{
 			const bool bEven = Event.Step % 2 == 0;
-			const float Side = Event.bFinisher || bEven ? 1.f : -1.f;
+			float Side = Event.bFinisher || bEven ? 1.f : -1.f;
 			const FBSSlashLook& Look = Event.bFinisher ? Config.SlashFinisher : Config.SlashCombo;
-			const float Tilt = Event.bFinisher ? Config.TiltDeg[2] : Config.TiltDeg[bEven ? 0 : 1] * Side;
+			float Tilt = Event.bFinisher ? Config.TiltDeg[2] : Config.TiltDeg[bEven ? 0 : 1] * Side;
+			if (Body) { Body->PackSlash(Event.bFinisher ? TEXT("combo_3") : (bEven ? TEXT("combo_1") : TEXT("combo_2")), Side, Tilt); }
 			// Tranche de retour : entaille plus large et plus longue (`hero_hit_present.gd` : 1,14 contre 0,9 et 0,32 s contre 0,27)
 			const bool bReturnCut = H->Combat && H->Combat->GetCombat().IsReturnCutActive();
 			FBSSlashLook Cut = Look;
@@ -334,7 +338,10 @@ void ABSCombatFx::HandleCombatEvent(const FBSCombatEventData& Event)
 	}
 	else if (Event.Type == EBSCombatEvent::LungeStart)
 	{
-		Sword(Event.Dir, 240.f, 60.f, 1.f, -8.f, false, Config.SlashDash);
+		float Side = 1.f;
+		float Tilt = -8.f;
+		if (Body) { Body->PackSlash(Event.bCharge ? TEXT("charge") : TEXT("dash"), Side, Tilt); }
+		Sword(Event.Dir, 240.f, 60.f, Side, Tilt, false, Config.SlashDash);
 	}
 	else if (Event.Type == EBSCombatEvent::PlungeLand)
 	{

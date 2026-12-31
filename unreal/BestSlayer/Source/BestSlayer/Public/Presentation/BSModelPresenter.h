@@ -70,6 +70,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Présentation")
 	FString GetPlayingClip() const { return Playing; }
 
+	/** Traînée du coup Key (`clip_pack > slashes`) quand le héros joue les gestes du pack : OutSide et OutTiltDeg suivent sa lame. Faux sinon. */
+	bool PackSlash(const FString& Key, float& OutSide, float& OutTiltDeg) const;
+
 	/** Le coup de cet ennemi a touché le héros : son geste se fige un instant (enemy_weight > hit_hold_s). */
 	void NotifyDealtHit();
 	/**
@@ -109,6 +112,7 @@ private:
 	TSet<FString> PackClips;
 	TMap<FString, float> PackImpacts;
 	TSet<FString> PackLoops;
+	TMap<FString, FVector2D> PackSlashes;
 	/** Clips présents (boss : choix « le premier qui existe »). */
 	TSet<FString> Available;
 	/** Méta « impact » des coups du héros (fichier exporté avec le GLB). */
