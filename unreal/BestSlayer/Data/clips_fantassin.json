@@ -25,32 +25,104 @@
   },
   "kit__combo_2": {
    "meta": {
-    "impact": 0.264
+    "impact": 0.216
    },
    "loop": false
   },
   "kit__combo_3": {
    "meta": {
-    "impact": 0.382
-   },
-   "loop": false
-  },
-  "kit__combo_3_lourd": {
-   "meta": {
     "impact": 0.383
    },
    "loop": false
   },
-  "kit__combo_1_elan": {
+  "kit__combo_3_c_med": {
    "meta": {
-    "impact": 0.134
+    "impact": 0.382
    },
    "loop": false
   },
-  "kit__combo_2_elan": {
+  "kit__charge_hold": {
+   "meta": {},
+   "loop": false
+  },
+  "kit__charge_release": {
    "meta": {
-    "impact": 0.131
+    "impact": 0.153
    },
+   "loop": false
+  },
+  "kit__spin": {
+   "meta": {
+    "impact": 0.12
+   },
+   "loop": false
+  },
+  "kit__rising": {
+   "meta": {
+    "impact": 0.135
+   },
+   "loop": false
+  },
+  "kit__dash_attack": {
+   "meta": {
+    "impact": 0.268
+   },
+   "loop": false
+  },
+  "kit__skill_throw": {
+   "meta": {
+    "impact": 0.196
+   },
+   "loop": false
+  },
+  "quaternius__ultimate": {
+   "meta": {
+    "impact": 0.3
+   },
+   "loop": false
+  },
+  "quaternius__ultimate_kwang": {
+   "meta": {
+    "impact": 0.3
+   },
+   "loop": false
+  },
+  "proc__plunge_dive": {
+   "meta": {},
+   "loop": false
+  },
+  "proc__plunge_plant": {
+   "meta": {
+    "impact": 0.07
+   },
+   "loop": false
+  },
+  "kit__dash": {
+   "meta": {},
+   "loop": false
+  },
+  "kit__hit_front": {
+   "meta": {},
+   "loop": false
+  },
+  "kit__hit_heavy": {
+   "meta": {},
+   "loop": false
+  },
+  "kit__jump_start": {
+   "meta": {},
+   "loop": false
+  },
+  "ual__Jump_Loop": {
+   "meta": {},
+   "loop": true
+  },
+  "kit__land": {
+   "meta": {},
+   "loop": false
+  },
+  "death": {
+   "meta": {},
    "loop": false
   }
  }

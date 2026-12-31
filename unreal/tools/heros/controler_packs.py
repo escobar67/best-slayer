@@ -365,7 +365,7 @@ class Pack:
 
     def feet(self, data, src, dst):
         """Cinématique inverse à deux os : semelle au sol, pied posé immobile, entrée et sortie douces ; le pied garde son orientation."""
-        out, loop = {}, data["geste"] in LOOPS
+        loop = data["geste"] in LOOPS
         frames = len(dst[HAND])
         gap = max(2, int(round(EASE / 60 * (frames - 1) / data["cible"]["duree_s"]))) if frames > 1 else 1
         plans, drop = {}, np.zeros(frames)
@@ -400,7 +400,11 @@ class Pack:
             need = np.where(np.abs(move).max(1) > 0.01, (h[:, 2] - goal[:, 2]) - most, 0)     # jambe trop courte : le bassin descend
             drop = np.maximum(drop, np.clip(need, 0, 8))
             plans[side] = (up, knee, foot, h, k0, a0, goal, l1, l2)
-        drop = soften(drop, loop, np.max, gap)
+        return self.bend(dst, plans, soften(drop, loop, np.max, gap))
+
+    def bend(self, dst, plans, drop):
+        """Plie les jambes pour amener chaque cheville à son but ; `drop` abaisse le bassin (cm par image)."""
+        out = {}
         shift = np.stack([0 * drop, 0 * drop, -drop], 1)
         pelvis = dst[M + "Hips"].copy()
         pelvis[:, :3] += shift
@@ -547,6 +551,15 @@ class Pack:
                 "defauts": faults}
 
     # --- aperçu ------------------------------------------------------------------------------------------------
+    def reach(self, tracks, goals, drop=None):
+        """Renvoie les pistes avec les chevilles amenées à `goals` ({"Left"/"Right": images x 3}), pieds gardant leur orientation."""
+        dst, plans = self.world(tracks, tracks), {}
+        for side, goal in goals.items():
+            up, knee, foot = (M + side + b for b in ("UpLeg", "Leg", "Foot"))
+            h, k0, a0 = dst[up][:, :3], dst[knee][:, :3], dst[foot][:, :3]
+            plans[side] = (up, knee, foot, h, k0, a0, goal, np.linalg.norm(k0 - h, axis=1), np.linalg.norm(a0 - k0, axis=1))
+        return {**tracks, **self.bend(dst, plans, np.zeros(len(dst[HAND])) if drop is None else drop)}
+
     def locals(self, name):
         """Tous les os d'un geste corrigé, en repère local : (durée, {os: images x 7})."""
         data, _, dst = self.clip(name)
@@ -558,7 +571,7 @@ class Pack:
         return data["cible"]["duree_s"], out
 
     def baked(self, name):
-        data = load(os.path.join(self.folder, "cuit", name + ".json"))
+        data = load(os.path.join(self.folder, "film" if name.startswith("suite") else "cuit", name + ".json"))
         local = {b: np.array(k) for b, k in data["os_locaux"].items()}
         return data["info"], self.world(local, local)
 
@@ -818,52 +831,113 @@ def front(pack, dst, fps, near, floor=False):
     return (min(found, key=lambda i: abs(i - c)) / fps if found else None), ("tombant" if move[2] > move[0] else "de côté")
 
 
+def join(parts):
+    """Enchaîne des morceaux [(pistes, fondu en s)] : l'écart de pose à la couture s'efface en douceur, sans saut ni image double."""
+    out = {b: k.copy() for b, k in parts[0][0].items()}
+    for tracks, fade in parts[1:]:
+        for bone, keys in tracks.items():
+            last, q = out[bone][-1:], keys[:, 3:]
+            w = 1 - ease(np.clip(np.arange(len(keys)) / max(fade * FPS, 1e-6), 0, 1))
+            gap = mul(last[:, 3:], inv(q[:1]))
+            gap = np.repeat(gap * (1 if gap[0, 3] >= 0 else -1), len(keys), 0)
+            none = np.repeat(np.array([[0, 0, 0, 1.0]]), len(keys), 0)
+            turned = mul(unit(none * (1 - w)[:, None] + gap * w[:, None]), q)
+            moved = keys[:, :3] + (last[:, :3] - keys[:1, :3]) * w[:, None]
+            out[bone] = np.concatenate([out[bone], np.concatenate([moved, turned], 1)[1:]])
+    return out
+
+
+def part(clip, stops):
+    """Morceau d'un geste : stops = [(instant joué, instant source), …], vitesse constante entre deux."""
+    n = int(round(stops[-1][0] * FPS))
+    t = np.arange(n + 1) / FPS
+    return sample(clip, np.interp(t, [a for a, _ in stops], [b for _, b in stops]))
+
+
+def lean(pack, tracks, bone, axis, degrees):
+    """Tourne un os (repère du héros : x gauche, y avant, z haut), enfants compris."""
+    dst = pack.world(tracks, tracks)
+    up = dst[pack.parent[bone]][:, 3:]
+    half = np.radians(np.broadcast_to(np.asarray(degrees, float), (len(up),))) / 2
+    spin = np.concatenate([np.asarray(axis, float)[None] * np.sin(half)[:, None], np.cos(half)[:, None]], 1)
+    keys = tracks[bone].copy()
+    keys[:, 3:] = mul(inv(up), mul(spin, dst[bone][:, 3:]))
+    return {**tracks, bone: keys}
+
+
 def bake(folder, out_json, notes):
-    """Gestes du jeu : extraits, boucles, élans retendus. Écrit Saved/reciblage/cuit/*.json, les chiffres du jeu et la note de mesures."""
+    """Gestes du jeu : extraits, boucles, élans retendus, enchaînements. Écrit Saved/reciblage/cuit/*.json, les chiffres du jeu et la note."""
     pack = Pack(folder)
-    os.makedirs(os.path.join(folder, "cuit"), exist_ok=True)
-    take = lambda n: pack.locals("greystone__" + n)
+    for name in ("cuit", "film"):
+        os.makedirs(os.path.join(folder, name), exist_ok=True)
+    cache = {}
+
+    def take(name, hero="greystone"):
+        if (hero, name) not in cache:
+            cache[hero, name] = pack.locals(hero + "__" + name)
+        return cache[hero, name]
+
     ready, poses, report, table = {}, {}, {}, {}
 
-    def keep(name, source, tracks, fps, loop=False, impact=None, floor=False, **more):
-        n = len(tracks[HAND])
-        poses[name] = dst = pack.world(tracks, tracks)
-        # aucun pied sous le sol après les mélanges : on remonte le bassin du manque
-        low = np.minimum(pack.sole_height(dst, "Left"), pack.sole_height(dst, "Right"))
-        lift = np.maximum(-low, 0)
-        if lift.max() > 0.3:
-            around = np.concatenate([lift[-5:-1], lift, lift[1:5]]) if loop else np.pad(lift, 4)
-            wide = np.array([around[i:i + 5].max() for i in range(n + 4)])
-            wide = np.convolve(wide, np.ones(5) / 5, "valid")
-            if not loop:                       # les bouts gardent leur pose : le raccord avec le geste voisin reste juste
-                wide = wide * ease(np.minimum(np.arange(n), np.arange(n)[::-1]) / 4)
-            tracks[M + "Hips"] = tracks[M + "Hips"] + np.pad(wide[:, None], ((0, 0), (2, 4)))
-            poses[name] = dst = pack.world(tracks, tracks)
-        low = np.minimum(pack.sole_height(dst, "Left"), pack.sole_height(dst, "Right"))
-        info = dict(source=source, images_par_s=fps, duree_s=round((n - 1) / fps, 4), boucle=loop, pied_le_plus_bas_cm=round(float(low.min()), 2), bassin_remonte_cm=round(float(lift.max()), 2), **more)
-        if impact is not None:
-            _, tip = pack.blade(dst)
-            speed = np.linalg.norm(np.gradient(tip, 1 / fps, axis=0), axis=1) / 100
-            a = max(int((impact - 0.1) * fps), 0)
-            fast = (a + int(np.argmax(speed[a:int((impact + 0.1) * fps)]))) / fps
-            cross, kind = front(pack, dst, fps, fast, floor)
-            info.update(impact_s=round(cross if cross is not None else fast, 3), impact_vitesse_max_s=round(fast, 3), coup=kind, pointe_max_m_s=round(float(speed.max()), 1))
-        report[name] = info
-        table[name] = {"meta": {"impact": info["impact_s"]} if impact is not None else {}, "loop": loop}
-        ready[name] = tracks
-        with open(os.path.join(folder, "cuit", name + ".json"), "w", encoding="utf-8") as handle:
+    def save(where, name, info, tracks):
+        with open(os.path.join(folder, where, name + ".json"), "w", encoding="utf-8") as handle:
             json.dump({"info": info, "os_locaux": {b: np.round(k, 5).tolist() for b, k in tracks.items()}}, handle)
 
-    idle, run, start, stop = take("Idle"), take("TravelMode_Fwd"), take("TravelMode_Fwd_Start"), take("TravelMode_Fwd_Stop")
+    def soles(dst):
+        return {side: pack.sole_height(dst, side) for side in ("Left", "Right")}
+
+    def keep(name, source, tracks, fps=FPS, loop=False, impact=None, how="", feet=True, **more):
+        n = len(tracks[HAND])
+        if fps == FPS and n % 2 == 0:          # nombre pair d'intervalles : exigé par la compression d'Unreal
+            tracks = {b: np.concatenate([k, k[-1:]]) for b, k in tracks.items()}
+            n += 1
+        dst, low = pack.world(tracks, tracks), None
+        if feet:                               # aucun pied sous le sol : la jambe se plie de ce qu'il faut
+            low = soles(dst)
+            goals = {}
+            for side, z in low.items():
+                need = soften(np.maximum(-z, 0), loop, np.max, 3)
+                goals[side] = dst[M + side + "Foot"][:, :3] + np.stack([0 * need, 0 * need, np.maximum(need, -z)], 1)
+            if min(z.min() for z in low.values()) < -0.3:
+                tracks = pack.reach(tracks, goals)
+                dst = pack.world(tracks, tracks)
+        poses[name] = dst
+        guard, tip = pack.blade(dst)
+        info = dict(source=source, images_par_s=fps, duree_s=round((n - 1) / fps, 4), boucle=loop,
+                    pied_le_plus_bas_cm=round(float(min(z.min() for z in soles(dst).values())), 2),
+                    lame_sous_le_sol_cm=round(float(max(-min(tip[:, 2].min(), guard[:, 2].min()), 0)), 1), **more)
+        jumps = np.linalg.norm(np.diff(dst[HAND][:, :3], 2, axis=0), axis=1) if n > 3 else np.zeros(1)
+        info["secousse_main_cm"] = round(float(jumps.max()), 1)
+        if loop:
+            info["raccord_boucle_cm"] = max(gaps(dst, 0, dst, n - 1).values())
+        if impact is not None:
+            speed = np.linalg.norm(np.gradient(tip, 1 / fps, axis=0), axis=1) / 100
+            a, b = max(int((impact - 0.08) * fps), 0), int((impact + 0.08) * fps) + 1
+            fast = (a + int(np.argmax(speed[a:b]))) / fps
+            cross, kind = (impact, "donné") if how == "fixe" else front(pack, dst, fps, fast, how == "sol")
+            info.update(impact_s=round(float(cross if cross is not None else fast), 3), impact_vitesse_max_s=round(fast, 3), coup=kind, pointe_max_m_s=round(float(speed.max()), 1))
+        report[name], ready[name] = info, tracks
+        table[name] = {"meta": {"impact": info["impact_s"]} if impact is not None else {}, "loop": loop}
+        save("cuit", name, info, tracks)
+
+    def at(name, second):
+        got = sample((report[name]["duree_s"], ready[name]), [second])
+        return got, pack.world(got, got)
+
+    hit = lambda n: report[n]["impact_s"]
+    trio = [HAND, M + "Hips", M + "LeftFoot", M + "RightFoot"]
+    joins = {}
+    idle, run = take("Idle"), take("TravelMode_Fwd")
+    still = sample(idle, [0.0])
+    home = lambda span: sample(idle, np.arange(int(round(span * FPS)) + 1) / FPS - span, True)      # retour : finit sur l'image 0 de l'attente
     keep("ual__Sword_Idle", "Greystone Idle", idle[1], 30, True)
 
-    # départ : 0,45 s tirées des 0,52 premières secondes ; la fin se fond dans la course, dont l'origine est décalée pour tomber juste à 90 %
-    span = 28 / FPS                            # nombre pair d'images : exigé par la compression d'Unreal
+    # --- course ---
+    span = 28 / FPS
     meet, rate = 0.9 * span, 1.12
     t = np.arange(int(round(span * FPS)) + 1) / FPS
-    first = sample(start, t * rate)
-    world = pack.world(first, first)
-    best = None
+    first = sample(take("TravelMode_Fwd_Start"), t * rate)
+    world, best = pack.world(first, first), None
     for phase in np.linspace(0, run[0], 65)[:-1]:
         other = sample(run, phase + t - meet, True)
         far = pack.world(other, other)
@@ -872,76 +946,133 @@ def bake(folder, out_json, notes):
             best = (cost, phase, other)
     _, phase, other = best
     mix = ease(np.clip((t - 0.12) / (meet - 0.12), 0, 1))
-    mixed = {b: between(first[b], other[b], mix) for b in first}
     loop_t = np.arange(int(round(run[0] * FPS)) + 1) / FPS
-    shifted = sample(run, phase - meet + loop_t, True)
-    ground = pack.measure("greystone__TravelMode_Fwd")
-    keep("run", "Greystone TravelMode_Fwd", shifted, FPS, True, vitesse_sol_m_s=ground["boucle"]["vitesse_au_sol_m_s"], origine_decalee_s=round(float((phase - meet) % run[0]), 4))
-    keep("kit__run_start", "Greystone TravelMode_Fwd_Start, 0 à 0,52 s", mixed, FPS)
-    at = lambda name, second: (poses[name], second)
-
-    def pose(name, second):
-        info = report[name]
-        got = sample((info["duree_s"], ready[name]), [second])
-        return pack.world(got, got)
-
-    joins = {"course a 90 % du depart": gaps(pose("kit__run_start", meet), 0, pose("run", meet), 0)}
-
-    # arrêt : du dernier appui de course (0,2 s) au retour en garde (1,2 s), en 0,8 s ; le dernier quart rejoint l'attente
+    keep("run", "Greystone TravelMode_Fwd", sample(run, phase - meet + loop_t, True), loop=True,
+         vitesse_sol_m_s=pack.measure("greystone__TravelMode_Fwd")["boucle"]["vitesse_au_sol_m_s"], origine_decalee_s=round(float((phase - meet) % run[0]), 4))
+    keep("kit__run_start", "Greystone TravelMode_Fwd_Start, 0 à 0,52 s", {b: between(first[b], other[b], mix) for b in first})
     t = np.arange(int(round(0.8 * FPS)) + 1) / FPS
-    body = sample(stop, 0.2 + t * 1.25)
-    calmly = sample(idle, t - 0.8, True)
-    keep("kit__run_stop", "Greystone TravelMode_Fwd_Stop, 0,2 à 1,2 s", {b: between(body[b], calmly[b], ease(np.clip((t - 0.55) / 0.25, 0, 1))) for b in body}, FPS)
-    joins["fin de l'arret vers attente"] = gaps(pose("kit__run_stop", 0.8), 0, pose("ual__Sword_Idle", 0), 0)
+    body, calmly = sample(take("TravelMode_Fwd_Stop"), 0.2 + t * 1.25), sample(idle, t - 0.8, True)
+    keep("kit__run_stop", "Greystone TravelMode_Fwd_Stop, 0,2 à 1,2 s", {b: between(body[b], calmly[b], ease(np.clip((t - 0.55) / 0.25, 0, 1))) for b in body})
+    joins["départ (90 %) vers course"] = gaps(at("kit__run_start", meet)[1], 0, at("run", meet)[1], 0)
+    joins["arrêt (fin) vers attente"] = gaps(at("kit__run_stop", 0.8)[1], 0, at("ual__Sword_Idle", 0)[1], 0)
 
-    for name, source in (("kit__combo_1", "Attack_A_Med"), ("kit__combo_2", "Attack_B_Med")):
-        clip = take(source)
-        keep(name, "Greystone " + source, clip[1], FPS, impact=pack.measure("greystone__" + source)["impact_s"])
+    # --- combo : la fin de chaque coup prépare l'élan du suivant ---
+    one, two, heavy = take("Attack_A_Med"), take("Attack_B_Med"), take("Ability_R")
+    raised = 0.165                             # B_Med : l'épée est remontée au-dessus de l'épaule
+    keep("kit__combo_1", "Greystone Attack_A_Med, puis élan de B_Med", join([
+        (part(one, [(0, 0), (22 / FPS, 22 / FPS)]), 0), (part(two, [(0, 0), (5 / FPS, raised)]), 5 / FPS), (home(0.55), 0.5)]), impact=0.267)
+    keep("kit__combo_2", "Greystone Attack_B_Med, élan resserré", part(two, [(0, 0), (raised, raised), (raised + 0.05, 0.264), (raised + 0.05 + two[0] - 0.264, two[0])]), impact=raised + 0.05)
+    after = at("kit__combo_2", hit("kit__combo_2") + 0.18)[0]
+    clock, src = windup(0.26, 0.70, 0.4)
+    when = np.arange(int((0.26 + heavy[0] - 0.80) * FPS / 2) * 2 + 1) / FPS
+    slam = sample(heavy, np.where(when < 0.26, 0.10 + np.interp(when, clock, src), 0.80 + when - 0.26))
+    dst = pack.world(slam, slam)
+    low = np.maximum(np.minimum(*soles(dst).values()), 0)
+    slam[M + "Hips"] = slam[M + "Hips"] - np.pad((low * 0.4)[:, None], ((0, 0), (2, 4)))         # saut à 60 % de sa hauteur
+    keep("kit__combo_3", "Greystone Ability_R, élan serré, saut à 60 %", join([(after, 0), (slam, 0.12)]), impact=0.35, how="sol")
+    light = take("Attack_C_Med")
+    calm(light[1], [M + "RightArm", M + "RightForeArm", HAND])
+    clock, src = windup(0.272, 0.18, 0.55)
+    when = np.arange(int((0.272 + light[0] - 0.18) * FPS / 2) * 2 + 1) / FPS
+    keep("kit__combo_3_c_med", "Greystone Attack_C_Med (libre)", sample(light, np.where(when < 0.272, np.interp(when, clock, src), 0.18 + when - 0.272)), impact=0.367)
+    joins["coup 1 (+0,18) vers coup 2 (-0,05)"] = gaps(at("kit__combo_1", hit("kit__combo_1") + 0.18)[1], 0, at("kit__combo_2", hit("kit__combo_2") - 0.05)[1], 0, trio)
+    joins["coup 2 (+0,18) vers coup 3 (début)"] = gaps(pack.world(after, after), 0, at("kit__combo_3", 0)[1], 0, trio)
+    joins["attente vers coup 1 (-0,05)"] = gaps(at("ual__Sword_Idle", 0)[1], 0, at("kit__combo_1", hit("kit__combo_1") - 0.05)[1], 0, trio)
 
-    def last(name, source, begin, strike, wind, dip, jump=1.0, floor=False):
-        """Coup final : élan retendu sur `wind` secondes, frappe et retour à la vitesse d'origine."""
-        clip = take(source)
-        if source == "Attack_C_Med":
-            calm(clip[1], [M + "RightArm", M + "RightForeArm", HAND])
-        t, src = windup(wind, strike - begin, dip)
-        total = wind + clip[0] - strike
-        when = np.arange(int(total * FPS / 2) * 2 + 1) / FPS
-        times = np.where(when < wind, begin + np.interp(when, t, src), strike + when - wind)
-        tracks = sample(clip, times)
-        if jump < 1:                           # saut moins haut : le pied le plus bas garde `jump` de sa hauteur
-            dst = pack.world(tracks, tracks)
-            low = np.maximum(np.minimum(pack.sole_height(dst, "Left"), pack.sole_height(dst, "Right")), 0)
-            tracks[M + "Hips"] = tracks[M + "Hips"] - np.pad((low * (1 - jump))[:, None], ((0, 0), (2, 4)))
-        hit = pack.measure("greystone__" + source)["impact_s"]
-        keep(name, "Greystone " + source, tracks, FPS, impact=wind + hit - strike, floor=floor, elan_source_s=[begin, strike], elan_jeu_s=wind)
+    # --- charge, vrille, montant, après dash ---
+    wide = take("Attack_PrimaryC")
+    n = int(round(2.0 * FPS))
+    held = {b: np.repeat(k, n + 1, 0) for b, k in sample(wide, [0.5]).items()}
+    beat = np.arange(n + 1) / n * 2 * np.pi
+    for bone, axis, size in ((M + "Spine", (1, 0, 0), 1.6 * np.sin(beat)), (M + "Spine2", (1, 0, 0), 1.2 * np.sin(beat - 0.6) + 1.2 * np.sin(0.6)),
+                             (M + "RightArm", (0, 0, 1), 1.4 * np.sin(2 * beat) + 0.25 * np.sin(14 * beat)), (M + "Head", (1, 0, 0), -1.5 * np.sin(beat))):
+        held = lean(pack, held, bone, axis, size)
+    keep("kit__charge_hold", "Greystone Attack_PrimaryC à 0,50 s, entrée 0,25 s puis tenue 2 s", join([(still, 0), (part(wide, [(0, 0.35), (0.25, 0.5)]), 0.22), (held, 0.0)]), tenue_s=[0.25, 2.25])
+    joins["charge : début et fin de la tenue"] = gaps(at("kit__charge_hold", 0.25)[1], 0, at("kit__charge_hold", 2.25)[1], 0)
+    keep("kit__charge_release", "Greystone Attack_PrimaryC dès 0,50 s", part(wide, [(0, 0.5), (wide[0] - 0.5, wide[0])]), impact=0.108)
+    joins["charge (fin) vers relâché"] = gaps(at("kit__charge_hold", 2.25)[1], 0, at("kit__charge_release", 0)[1], 0)
+    turnip = take("Ability_E")
+    keep("kit__spin", "Greystone Ability_E, bras tendu tenu", join([(still, 0), (part(turnip, [(0, 0.44), (0.12, 0.535), (0.42, 0.55), (0.52, 0.65), (0.62, 0.72)]), 0.10), (home(0.4), 0.36)]), impact=0.12, how="fixe", tenue_s=[0.12, 0.42])
+    rise = take("Ultimate_Part1")
+    keep("kit__rising", "Greystone Ultimate_Part1, 0,95 à 1,30 s", join([(part(rise, [(0, 0.95), (0.35, 1.30), (0.45, 1.36)]), 0), (home(0.45), 0.4)]), impact=0.133)
+    lunge = part(take("Jump_Melee"), [(0, 0), (0.62, 0.62)])
+    low = np.minimum(*soles(pack.world(lunge, lunge)).values())
+    lunge[M + "Hips"] = lunge[M + "Hips"] - np.pad((low * 0.75)[:, None], ((0, 0), (2, 4)))      # le héros est au sol en jeu : bond ramené au quart
+    keep("kit__dash_attack", "Greystone Jump_Melee, bond ramené au quart", join([(lunge, 0), (home(0.45), 0.4)]), impact=0.258)
 
-    last("kit__combo_3", "Attack_C_Med", 0.0, 0.18, 0.272, 0.55)
-    last("kit__combo_3_lourd", "Ability_R", 0.10, 0.80, 0.26, 0.4, 0.6, True)
-    # variantes à élan visible : à jouer depuis l'image 0, impact vers 0,13 s ; l'armé est serré au lieu d'être coupé
-    last("kit__combo_1_elan", "Attack_A_Med", 0.0, 0.20, 0.067, 0.0)
-    last("kit__combo_2_elan", "Attack_B_Med", 0.0, 0.20, 0.067, 0.0)
+    # --- lancer, ultime, plongée, dash ---
+    toss = take("Ability_Q_Throw", "kwang")
+    keep("kit__skill_throw", "Kwang Ability_Q_Throw, 0,20 à 0,62 s", join([(part(toss, [(0, 0.20), (0.42, 0.62)]), 0), (home(0.45), 0.4)]), impact=0.18)
+    sky = take("Ability_Ultimate")
+    keep("quaternius__ultimate", "Greystone Ability_Ultimate : épée au ciel puis plantée", join([
+        (still, 0), (part(sky, [(0, 0.35), (0.16, 0.85), (0.24, 0.95)]), 0.12), (part(sky, [(0, 3.36), (0.06, 3.42), (0.68, 3.68), (1.30, 4.36)]), 0.06)]), impact=0.30, how="fixe", tenue_s=[0.30, 0.92])
+    whirl = take("Ability_R", "kwang")
+    keep("quaternius__ultimate_kwang", "Kwang Ability_R, élan resserré", join([
+        (still, 0), (part(whirl, [(0, 0.08), (0.30, 0.46), (0.42, 0.58), (0.92, 1.0)]), 0.10), (home(0.5), 0.45)]), impact=0.30, how="fixe", tenue_s=[0.42, 0.92])
+    dive = part(sky, [(0, 1.60), (0.5, 1.95)])
+    dive[M + "Hips"][:, 2] = 100.0 + 2.0 * np.sin(np.linspace(0, np.pi, len(dive[HAND])))
+    keep("proc__plunge_dive", "Greystone Ability_Ultimate, 1,60 à 1,95 s, hauteur ramenée", dive)
+    plant = join([({b: k[-1:] for b, k in dive.items()}, 0), (part(sky, [(0, 3.38), (0.10, 3.44), (0.95, 4.36)]), 0.07)])
+    keep("proc__plunge_plant", "Greystone Ability_Ultimate, 3,38 à 4,36 s", plant, impact=0.07, how="fixe")
+    dash = join([(still, 0), (part(take("Sprint_Fwd_Start", "kwang"), [(0, 0.30), (0.22, 0.55)]), 0.08)])
+    n = len(dash[HAND])
+    w = ease(np.clip(np.arange(n) / FPS / 0.07, 0, 1))
+    dash = lean(pack, dash, M + "Spine", (1, 0, 0), -20 * w)
+    dst = pack.world(dash, dash)
+    dash = pack.reach(dash, {side: dst[M + side + "Foot"][:, :3] for side in ("Left", "Right")}, 12 * w)
+    keep("kit__dash", "Kwang Sprint_Fwd_Start, 0,30 à 0,55 s, bassin -12 cm, buste +20°", join([(dash, 0), (home(0.35), 0.32)]))
 
-    trio = [HAND, M + "Hips", M + "LeftFoot", M + "RightFoot"]
-    hit = lambda n: report[n]["impact_s"]
-    joins["combo_1 (+0,18) vers combo_2 (-0,05)"] = gaps(pose("kit__combo_1", hit("kit__combo_1") + 0.18), 0, pose("kit__combo_2", hit("kit__combo_2") - 0.05), 0, trio)
-    joins["attente vers combo_1 (-0,05)"] = gaps(pose("ual__Sword_Idle", 0), 0, pose("kit__combo_1", hit("kit__combo_1") - 0.05), 0, trio)
-    joins["attente vers combo_1_elan (debut)"] = gaps(pose("ual__Sword_Idle", 0), 0, pose("kit__combo_1_elan", 0), 0, trio)
-    joins["combo_1_elan (+0,18) vers combo_2_elan (debut)"] = gaps(pose("kit__combo_1_elan", hit("kit__combo_1_elan") + 0.18), 0, pose("kit__combo_2_elan", 0), 0, trio)
-    for n in ("kit__combo_3", "kit__combo_3_lourd"):
-        joins["combo_2 (+0,18) vers {} (debut)".format(n[5:])] = gaps(pose("kit__combo_2", hit("kit__combo_2") + 0.18), 0, pose(n, 0), 0, trio)
-    entries = {}
-    for back in (0.05, 0.10, 0.15, 0.20, 0.25):
-        entries["{:.2f} s avant l'impact".format(back)] = gaps(pose("kit__combo_1", hit("kit__combo_1") + 0.18), 0, pose("kit__combo_2", hit("kit__combo_2") - back), 0, trio)
-    joins["entrees possibles dans combo_2"] = entries
-    with open(notes, "w", encoding="utf-8") as handle:
+    # --- touches, saut, mort ---
+    flinch = take("HitReact_Front")
+    keep("kit__hit_front", "Greystone HitReact_Front", part(flinch, [(0, 0), (flinch[0], flinch[0])]))
+    slow = part(flinch, [(0, 0), (0.16, 0.12), (0.5, 0.33), (1.1, flinch[0])])
+    base = {b: np.repeat(k, len(slow[HAND]), 0) for b, k in sample(flinch, [0.0]).items()}
+    strong = {}
+    for bone, keys in slow.items():
+        q = mul(inv(base[bone][:, 3:]), keys[:, 3:])
+        q = q * np.where(q[:, 3:] < 0, -1, 1)
+        half = np.arccos(np.clip(q[:, 3:], -1, 1))
+        big = 1.3 * half
+        axis = q[:, :3] / np.maximum(np.sin(half), 1e-6)
+        strong[bone] = np.concatenate([base[bone][:, :3] + 1.3 * (keys[:, :3] - base[bone][:, :3]), mul(base[bone][:, 3:], np.concatenate([axis * np.sin(big), np.cos(big)], 1))], 1)
+    before = pack.world(slow, slow)
+    strong = pack.reach(strong, {side: before[M + side + "Foot"][:, :3] for side in ("Left", "Right")})
+    for bone in slow:                          # le poing reste fermé
+        if bone.startswith(HAND) and bone != HAND:
+            strong[bone] = slow[bone]
+    keep("kit__hit_heavy", "Greystone HitReact_Front, 1,3 fois plus ample, ralenti", strong)
+    leap, fall, land = take("Jump_Start"), take("Jump_Fall"), take("Jump_Recovery")
+    keep("kit__jump_start", "Greystone Jump_Start", part(leap, [(0, 0), (leap[0], leap[0])]))
+    keep("ual__Jump_Loop", "Greystone Jump_Fall", part(fall, [(0, 0), (fall[0], fall[0])]), loop=True, feet=False)
+    keep("kit__land", "Greystone Jump_Recovery", join([(sample(fall, [0.0]), 0), (part(land, [(0, 0.03), (land[0] - 0.03, land[0])]), 0.07)]))
+    joins["chute vers réception"] = gaps(at("ual__Jump_Loop", 0)[1], 0, at("kit__land", 0)[1], 0)
+    keep("death", "Greystone Death", part(take("Death"), [(0, 0), (take("Death")[0], take("Death")[0])]), feet=False)
+    for n in ("kit__charge_release", "kit__spin", "kit__rising", "kit__dash_attack", "kit__skill_throw", "quaternius__ultimate", "quaternius__ultimate_kwang", "proc__plunge_plant", "kit__dash",
+              "kit__hit_front", "kit__hit_heavy", "kit__land"):
+        joins[n + " (fin) vers attente"] = gaps(at(n, report[n]["duree_s"])[1], 0, at("ual__Sword_Idle", 0)[1], 0)
+
+    # --- les trois coups au rythme du jeu : 0,05 s d'élan, 0,18 s après l'impact, fondu de 0,05 s ---
+    def cut(name, a, b):
+        n = int(round((b - a) * FPS))
+        return sample((report[name]["duree_s"], ready[name]), a + np.arange(n + 1) / FPS)
+
+    chain = join([(still, 0), (cut("kit__combo_1", hit("kit__combo_1") - 0.05, hit("kit__combo_1") + 0.18), 0.05),
+                  (cut("kit__combo_2", hit("kit__combo_2") - 0.05, hit("kit__combo_2") + 0.18), 0.05), (cut("kit__combo_3", 0, 0.94), 0.05)])
+    save("film", "suite_combo", {"source": "attente, coups 1, 2, 3 au rythme du jeu", "duree_s": (len(chain[HAND]) - 1) / FPS}, chain)
+
+    with open(notes, "w", encoding="utf-8", newline="\n") as handle:
         json.dump({"gestes": report, "raccords_cm": joins}, handle, ensure_ascii=False, indent=1)
     if out_json != "-":
         data = load(out_json)
+        data["clips"] = {k: v for k, v in data["clips"].items() if k not in ("kit__combo_3_lourd", "kit__combo_1_elan", "kit__combo_2_elan")}
         data["clips"].update(table)
         with open(out_json, "w", encoding="utf-8", newline="\n") as handle:
             json.dump(data, handle, ensure_ascii=False, indent=1)
             handle.write("\n")
-    print(json.dumps({"gestes": report, "raccords": joins}, ensure_ascii=False, indent=0))
+    for k, v in report.items():
+        print("{:28} {:6.3f} s  impact {}  pied {}  lame sous sol {}  secousse {}  boucle {}".format(k, v["duree_s"], v.get("impact_s", "-"), v["pied_le_plus_bas_cm"], v["lame_sous_le_sol_cm"], v["secousse_main_cm"], v.get("raccord_boucle_cm", "-")))
+    for k, v in joins.items():
+        print(k, v)
 
 
 CAMERA = os.path.join(HERE, "..", "..", "..", "assets", "data", "hero_controller.json")
@@ -960,15 +1091,16 @@ def film_tile(job):
     pitch, far = np.radians(-float(cam["pitch_deg"])), float(cam["distance"]) * 100 / SCALE
     pivot = np.array([-float(cam["shoulder_offset"]) * 100, 0, float(cam["pivot_height"]) * 100]) / SCALE
     eye = pivot + np.array([0, -np.cos(pitch) * far, np.sin(pitch) * far])
-    return draw(_PACK.parts, dst, f, eye, pivot + np.array([0, 100, -np.tan(pitch) * 100]), 75, (2 * size[0], 2 * size[1]))
+    look = np.array([dst[M + "Hips"][f, 0], dst[M + "Hips"][f, 1], 112.0])        # même place que la caméra du jeu, cadrée sur le héros
+    return draw(_PACK.parts, dst, f, eye, look, 46, (2 * size[0], 2 * size[1]))
 
 
-def film(folder, path, names, baked, size=(300, 170), count=12):
+def film(folder, path, names, baked, size=(240, 230), count=12, step=None):
     """12 images par geste, à intervalles égaux, l'impact en jaune."""
     from concurrent.futures import ProcessPoolExecutor
     from PIL import Image, ImageDraw, ImageFont
-    pack, font, high = Pack(folder), ImageFont.truetype("arial.ttf", 16), 2 * size[1] + 26
-    sheet = Image.new("RGB", (size[0] * count // 2, high * len(names)), (18, 18, 20))
+    pack, font, high = Pack(folder), ImageFont.truetype("arial.ttf", 16), int(np.ceil(count / 6)) * size[1] + 26
+    sheet = Image.new("RGB", (size[0] * 6, high * len(names)), (18, 18, 20))
     pen, jobs, marks = ImageDraw.Draw(sheet), [], []
     for r, name in enumerate(names):
         if baked:
@@ -979,6 +1111,8 @@ def film(folder, path, names, baked, size=(300, 170), count=12):
             n, length, hit, label = data["cible"]["images"], data["cible"]["duree_s"], found["impact_s"], name.replace("__", " : ")
         end = min(length, (hit or 0) + 0.6) if hit else length      # un coup : on montre surtout l'élan et la frappe
         times = np.linspace(0, end, count)
+        if step:
+            times, hit = np.arange(count) * step, None
         if hit:
             times[int(np.argmin(np.abs(times - hit)))] = hit
         pen.text((8, r * high + 4), "{}   {:.2f} s{}".format(label, length, "   impact {:.2f} s".format(hit) if hit else ""), fill=(235, 235, 235), font=font)
@@ -1100,7 +1234,10 @@ def main():
             worst = max(np.linalg.norm(want[b][:, :3] - got[b][:, :3], axis=1).max() for b in got)
             print("{:20} écart au plus {:.3f} cm, {} images".format(entry[:-5], worst, len(got[HAND])))
     elif action in ("film", "film_cuit"):
-        film(folder, rest[0], rest[1:], action == "film_cuit")
+        if rest[1] == "suite_combo":
+            film(folder, rest[0], rest[1:], True, count=42, step=1 / 30)
+        else:
+            film(folder, rest[0], rest[1:], action == "film_cuit")
     elif action == "verifier":
         check(pack)
     elif action == "comparer":

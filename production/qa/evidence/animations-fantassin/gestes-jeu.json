@@ -6,7 +6,9 @@
    "duree_s": 29.9667,
    "boucle": true,
    "pied_le_plus_bas_cm": -0.0,
-   "bassin_remonte_cm": 0.0
+   "lame_sous_le_sol_cm": 0.0,
+   "secousse_main_cm": 0.1,
+   "raccord_boucle_cm": 0.0
   },
   "run": {
    "source": "Greystone TravelMode_Fwd",
@@ -14,9 +16,11 @@
    "duree_s": 1.0667,
    "boucle": true,
    "pied_le_plus_bas_cm": -0.0,
-   "bassin_remonte_cm": 1.17,
+   "lame_sous_le_sol_cm": 0.0,
    "vitesse_sol_m_s": 6.63,
-   "origine_decalee_s": 0.18
+   "origine_decalee_s": 0.18,
+   "secousse_main_cm": 2.6,
+   "raccord_boucle_cm": 0.1
   },
   "kit__run_start": {
    "source": "Greystone TravelMode_Fwd_Start, 0 à 0,52 s",
@@ -24,189 +28,393 @@
    "duree_s": 0.4667,
    "boucle": false,
    "pied_le_plus_bas_cm": -0.0,
-   "bassin_remonte_cm": 1.95
+   "lame_sous_le_sol_cm": 0.0,
+   "secousse_main_cm": 2.5
   },
   "kit__run_stop": {
    "source": "Greystone TravelMode_Fwd_Stop, 0,2 à 1,2 s",
    "images_par_s": 60,
    "duree_s": 0.8,
    "boucle": false,
-   "pied_le_plus_bas_cm": -0.11,
-   "bassin_remonte_cm": 5.92
+   "pied_le_plus_bas_cm": -0.0,
+   "lame_sous_le_sol_cm": 0.0,
+   "secousse_main_cm": 5.1
   },
   "kit__combo_1": {
-   "source": "Greystone Attack_A_Med",
+   "source": "Greystone Attack_A_Med, puis élan de B_Med",
    "images_par_s": 60,
-   "duree_s": 0.8,
+   "duree_s": 1.0,
    "boucle": false,
    "pied_le_plus_bas_cm": -0.0,
-   "bassin_remonte_cm": 0.0,
+   "lame_sous_le_sol_cm": 0.0,
+   "secousse_main_cm": 32.1,
    "impact_s": 0.267,
    "impact_vitesse_max_s": 0.267,
    "coup": "de côté",
    "pointe_max_m_s": 82.0
   },
   "kit__combo_2": {
-   "source": "Greystone Attack_B_Med",
+   "source": "Greystone Attack_B_Med, élan resserré",
    "images_par_s": 60,
-   "duree_s": 1.3333,
+   "duree_s": 1.3,
    "boucle": false,
-   "pied_le_plus_bas_cm": -0.0,
-   "bassin_remonte_cm": 0.0,
-   "impact_s": 0.264,
-   "impact_vitesse_max_s": 0.267,
+   "pied_le_plus_bas_cm": -0.01,
+   "lame_sous_le_sol_cm": 0.0,
+   "secousse_main_cm": 47.9,
+   "impact_s": 0.216,
+   "impact_vitesse_max_s": 0.2,
    "coup": "tombant",
-   "pointe_max_m_s": 71.7
+   "pointe_max_m_s": 86.4
   },
   "kit__combo_3": {
-   "source": "Greystone Attack_C_Med",
+   "source": "Greystone Ability_R, élan serré, saut à 60 %",
+   "images_par_s": 60,
+   "duree_s": 1.3,
+   "boucle": false,
+   "pied_le_plus_bas_cm": -0.0,
+   "lame_sous_le_sol_cm": 4.8,
+   "secousse_main_cm": 62.4,
+   "impact_s": 0.383,
+   "impact_vitesse_max_s": 0.35,
+   "coup": "tombant, au sol",
+   "pointe_max_m_s": 70.7
+  },
+  "kit__combo_3_c_med": {
+   "source": "Greystone Attack_C_Med (libre)",
    "images_par_s": 60,
    "duree_s": 1.9333,
    "boucle": false,
    "pied_le_plus_bas_cm": -0.11,
-   "bassin_remonte_cm": 0.11,
-   "elan_source_s": [
-    0.0,
-    0.18
-   ],
-   "elan_jeu_s": 0.272,
+   "lame_sous_le_sol_cm": 0.0,
+   "secousse_main_cm": 15.3,
    "impact_s": 0.382,
    "impact_vitesse_max_s": 0.367,
    "coup": "de côté",
    "pointe_max_m_s": 65.7
   },
-  "kit__combo_3_lourd": {
-   "source": "Greystone Ability_R",
+  "kit__charge_hold": {
+   "source": "Greystone Attack_PrimaryC à 0,50 s, entrée 0,25 s puis tenue 2 s",
    "images_par_s": 60,
-   "duree_s": 1.3,
+   "duree_s": 2.2667,
    "boucle": false,
-   "pied_le_plus_bas_cm": -0.67,
-   "bassin_remonte_cm": 0.8,
-   "elan_source_s": [
-    0.1,
-    0.8
+   "pied_le_plus_bas_cm": 0.0,
+   "lame_sous_le_sol_cm": 0.0,
+   "tenue_s": [
+    0.25,
+    2.25
    ],
-   "elan_jeu_s": 0.26,
-   "impact_s": 0.383,
-   "impact_vitesse_max_s": 0.35,
-   "coup": "tombant, au sol",
-   "pointe_max_m_s": 87.2
+   "secousse_main_cm": 5.3
   },
-  "kit__combo_1_elan": {
-   "source": "Greystone Attack_A_Med",
+  "kit__charge_release": {
+   "source": "Greystone Attack_PrimaryC dès 0,50 s",
    "images_par_s": 60,
-   "duree_s": 0.6667,
+   "duree_s": 1.3667,
    "boucle": false,
-   "pied_le_plus_bas_cm": -0.01,
-   "bassin_remonte_cm": 0.01,
-   "elan_source_s": [
-    0.0,
-    0.2
-   ],
-   "elan_jeu_s": 0.067,
-   "impact_s": 0.134,
-   "impact_vitesse_max_s": 0.133,
+   "pied_le_plus_bas_cm": -0.0,
+   "lame_sous_le_sol_cm": 0.0,
+   "secousse_main_cm": 12.6,
+   "impact_s": 0.153,
+   "impact_vitesse_max_s": 0.117,
    "coup": "de côté",
-   "pointe_max_m_s": 97.5
+   "pointe_max_m_s": 58.3
   },
-  "kit__combo_2_elan": {
-   "source": "Greystone Attack_B_Med",
+  "kit__spin": {
+   "source": "Greystone Ability_E, bras tendu tenu",
+   "images_par_s": 60,
+   "duree_s": 1.0333,
+   "boucle": false,
+   "pied_le_plus_bas_cm": -0.0,
+   "lame_sous_le_sol_cm": 0.0,
+   "tenue_s": [
+    0.12,
+    0.42
+   ],
+   "secousse_main_cm": 24.9,
+   "impact_s": 0.12,
+   "impact_vitesse_max_s": 0.033,
+   "coup": "donné",
+   "pointe_max_m_s": 64.2
+  },
+  "kit__rising": {
+   "source": "Greystone Ultimate_Part1, 0,95 à 1,30 s",
+   "images_par_s": 60,
+   "duree_s": 0.9,
+   "boucle": false,
+   "pied_le_plus_bas_cm": -0.0,
+   "lame_sous_le_sol_cm": 7.5,
+   "secousse_main_cm": 1.7,
+   "impact_s": 0.135,
+   "impact_vitesse_max_s": 0.133,
+   "coup": "tombant",
+   "pointe_max_m_s": 18.6
+  },
+  "kit__dash_attack": {
+   "source": "Greystone Jump_Melee, bond ramené au quart",
+   "images_par_s": 60,
+   "duree_s": 1.0667,
+   "boucle": false,
+   "pied_le_plus_bas_cm": -0.0,
+   "lame_sous_le_sol_cm": 16.1,
+   "secousse_main_cm": 20.9,
+   "impact_s": 0.268,
+   "impact_vitesse_max_s": 0.25,
+   "coup": "tombant",
+   "pointe_max_m_s": 72.7
+  },
+  "kit__skill_throw": {
+   "source": "Kwang Ability_Q_Throw, 0,20 à 0,62 s",
+   "images_par_s": 60,
+   "duree_s": 0.8667,
+   "boucle": false,
+   "pied_le_plus_bas_cm": -0.0,
+   "lame_sous_le_sol_cm": 0.0,
+   "secousse_main_cm": 20.5,
+   "impact_s": 0.196,
+   "impact_vitesse_max_s": 0.183,
+   "coup": "de côté",
+   "pointe_max_m_s": 48.1
+  },
+  "quaternius__ultimate": {
+   "source": "Greystone Ability_Ultimate : épée au ciel puis plantée",
+   "images_par_s": 60,
+   "duree_s": 1.5333,
+   "boucle": false,
+   "pied_le_plus_bas_cm": -0.0,
+   "lame_sous_le_sol_cm": 69.7,
+   "tenue_s": [
+    0.3,
+    0.92
+   ],
+   "secousse_main_cm": 57.6,
+   "impact_s": 0.3,
+   "impact_vitesse_max_s": 0.267,
+   "coup": "donné",
+   "pointe_max_m_s": 93.6
+  },
+  "quaternius__ultimate_kwang": {
+   "source": "Kwang Ability_R, élan resserré",
+   "images_par_s": 60,
+   "duree_s": 1.4333,
+   "boucle": false,
+   "pied_le_plus_bas_cm": -0.0,
+   "lame_sous_le_sol_cm": 0.0,
+   "tenue_s": [
+    0.42,
+    0.92
+   ],
+   "secousse_main_cm": 23.2,
+   "impact_s": 0.3,
+   "impact_vitesse_max_s": 0.3,
+   "coup": "donné",
+   "pointe_max_m_s": 73.9
+  },
+  "proc__plunge_dive": {
+   "source": "Greystone Ability_Ultimate, 1,60 à 1,95 s, hauteur ramenée",
+   "images_par_s": 60,
+   "duree_s": 0.5,
+   "boucle": false,
+   "pied_le_plus_bas_cm": 0.89,
+   "lame_sous_le_sol_cm": 0.0,
+   "secousse_main_cm": 0.5
+  },
+  "proc__plunge_plant": {
+   "source": "Greystone Ability_Ultimate, 3,38 à 4,36 s",
+   "images_par_s": 60,
+   "duree_s": 0.9667,
+   "boucle": false,
+   "pied_le_plus_bas_cm": -0.0,
+   "lame_sous_le_sol_cm": 69.7,
+   "secousse_main_cm": 22.0,
+   "impact_s": 0.07,
+   "impact_vitesse_max_s": 0.033,
+   "coup": "donné",
+   "pointe_max_m_s": 24.4
+  },
+  "kit__dash": {
+   "source": "Kwang Sprint_Fwd_Start, 0,30 à 0,55 s, bassin -12 cm, buste +20°",
+   "images_par_s": 60,
+   "duree_s": 0.5667,
+   "boucle": false,
+   "pied_le_plus_bas_cm": -0.0,
+   "lame_sous_le_sol_cm": 19.7,
+   "secousse_main_cm": 14.9
+  },
+  "kit__hit_front": {
+   "source": "Greystone HitReact_Front",
+   "images_par_s": 60,
+   "duree_s": 0.8,
+   "boucle": false,
+   "pied_le_plus_bas_cm": -0.0,
+   "lame_sous_le_sol_cm": 0.0,
+   "secousse_main_cm": 15.2
+  },
+  "kit__hit_heavy": {
+   "source": "Greystone HitReact_Front, 1,3 fois plus ample, ralenti",
+   "images_par_s": 60,
+   "duree_s": 1.1,
+   "boucle": false,
+   "pied_le_plus_bas_cm": -0.0,
+   "lame_sous_le_sol_cm": 1.5,
+   "secousse_main_cm": 10.0
+  },
+  "kit__jump_start": {
+   "source": "Greystone Jump_Start",
+   "images_par_s": 60,
+   "duree_s": 0.3667,
+   "boucle": false,
+   "pied_le_plus_bas_cm": -0.03,
+   "lame_sous_le_sol_cm": 0.0,
+   "secousse_main_cm": 14.6
+  },
+  "ual__Jump_Loop": {
+   "source": "Greystone Jump_Fall",
+   "images_par_s": 60,
+   "duree_s": 1.2,
+   "boucle": true,
+   "pied_le_plus_bas_cm": 3.83,
+   "lame_sous_le_sol_cm": 0.0,
+   "secousse_main_cm": 0.2,
+   "raccord_boucle_cm": 0.0
+  },
+  "kit__land": {
+   "source": "Greystone Jump_Recovery",
+   "images_par_s": 60,
+   "duree_s": 0.7,
+   "boucle": false,
+   "pied_le_plus_bas_cm": -0.16,
+   "lame_sous_le_sol_cm": 2.4,
+   "secousse_main_cm": 11.5
+  },
+  "death": {
+   "source": "Greystone Death",
    "images_par_s": 60,
    "duree_s": 1.2,
    "boucle": false,
-   "pied_le_plus_bas_cm": -0.04,
-   "bassin_remonte_cm": 0.04,
-   "elan_source_s": [
-    0.0,
-    0.2
-   ],
-   "elan_jeu_s": 0.067,
-   "impact_s": 0.131,
-   "impact_vitesse_max_s": 0.133,
-   "coup": "tombant",
-   "pointe_max_m_s": 71.6
+   "pied_le_plus_bas_cm": -0.0,
+   "lame_sous_le_sol_cm": 0.0,
+   "secousse_main_cm": 3.8
   }
  },
  "raccords_cm": {
-  "course a 90 % du depart": {
-   "LeftFoot": 0.0,
+  "départ (90 %) vers course": {
+   "LeftFoot": 0.2,
    "RightFoot": 0.0,
    "LeftHand": 0.0,
    "RightHand": 0.0
   },
-  "fin de l'arret vers attente": {
-   "LeftFoot": 0.0,
-   "RightFoot": 0.0,
+  "arrêt (fin) vers attente": {
+   "LeftFoot": 0.9,
+   "RightFoot": 2.0,
    "LeftHand": 0.0,
    "RightHand": 0.0
   },
-  "combo_1 (+0,18) vers combo_2 (-0,05)": {
-   "RightHand": 96.1,
-   "Hips": 29.4,
-   "LeftFoot": 5.8,
-   "RightFoot": 3.8
+  "coup 1 (+0,18) vers coup 2 (-0,05)": {
+   "RightHand": 4.9,
+   "Hips": 1.4,
+   "LeftFoot": 0.1,
+   "RightFoot": 0.6
   },
-  "attente vers combo_1 (-0,05)": {
+  "coup 2 (+0,18) vers coup 3 (début)": {
+   "RightHand": 0.0,
+   "Hips": 0.0,
+   "LeftFoot": 0.2,
+   "RightFoot": 10.0
+  },
+  "attente vers coup 1 (-0,05)": {
    "RightHand": 77.7,
    "Hips": 18.2,
    "LeftFoot": 3.9,
    "RightFoot": 4.6
   },
-  "attente vers combo_1_elan (debut)": {
-   "RightHand": 20.6,
-   "Hips": 3.1,
-   "LeftFoot": 3.0,
-   "RightFoot": 1.1
+  "charge : début et fin de la tenue": {
+   "LeftFoot": 1.0,
+   "RightFoot": 0.5,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
   },
-  "combo_1_elan (+0,18) vers combo_2_elan (debut)": {
-   "RightHand": 22.8,
-   "Hips": 6.3,
-   "LeftFoot": 2.7,
-   "RightFoot": 6.9
+  "charge (fin) vers relâché": {
+   "LeftFoot": 0.0,
+   "RightFoot": 0.0,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
   },
-  "combo_2 (+0,18) vers combo_3 (debut)": {
-   "RightHand": 22.6,
-   "Hips": 6.0,
-   "LeftFoot": 1.6,
-   "RightFoot": 0.8
+  "chute vers réception": {
+   "LeftFoot": 0.0,
+   "RightFoot": 0.0,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
   },
-  "combo_2 (+0,18) vers combo_3_lourd (debut)": {
-   "RightHand": 21.0,
-   "Hips": 28.3,
-   "LeftFoot": 2.3,
-   "RightFoot": 30.5
+  "kit__charge_release (fin) vers attente": {
+   "LeftFoot": 0.5,
+   "RightFoot": 0.1,
+   "LeftHand": 0.0,
+   "RightHand": 0.1
   },
-  "entrees possibles dans combo_2": {
-   "0.05 s avant l'impact": {
-    "RightHand": 96.1,
-    "Hips": 29.4,
-    "LeftFoot": 5.8,
-    "RightFoot": 3.8
-   },
-   "0.10 s avant l'impact": {
-    "RightHand": 87.4,
-    "Hips": 30.8,
-    "LeftFoot": 5.8,
-    "RightFoot": 7.0
-   },
-   "0.15 s avant l'impact": {
-    "RightHand": 73.8,
-    "Hips": 20.1,
-    "LeftFoot": 5.6,
-    "RightFoot": 8.8
-   },
-   "0.20 s avant l'impact": {
-    "RightHand": 56.2,
-    "Hips": 9.2,
-    "LeftFoot": 4.5,
-    "RightFoot": 8.1
-   },
-   "0.25 s avant l'impact": {
-    "RightHand": 29.8,
-    "Hips": 6.0,
-    "LeftFoot": 3.0,
-    "RightFoot": 7.1
-   }
+  "kit__spin (fin) vers attente": {
+   "LeftFoot": 0.1,
+   "RightFoot": 0.0,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  },
+  "kit__rising (fin) vers attente": {
+   "LeftFoot": 0.1,
+   "RightFoot": 0.1,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  },
+  "kit__dash_attack (fin) vers attente": {
+   "LeftFoot": 0.0,
+   "RightFoot": 0.0,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  },
+  "kit__skill_throw (fin) vers attente": {
+   "LeftFoot": 0.0,
+   "RightFoot": 0.0,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  },
+  "quaternius__ultimate (fin) vers attente": {
+   "LeftFoot": 0.8,
+   "RightFoot": 0.1,
+   "LeftHand": 0.8,
+   "RightHand": 0.2
+  },
+  "quaternius__ultimate_kwang (fin) vers attente": {
+   "LeftFoot": 0.0,
+   "RightFoot": 0.0,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  },
+  "proc__plunge_plant (fin) vers attente": {
+   "LeftFoot": 0.8,
+   "RightFoot": 0.1,
+   "LeftHand": 0.8,
+   "RightHand": 0.2
+  },
+  "kit__dash (fin) vers attente": {
+   "LeftFoot": 0.6,
+   "RightFoot": 0.2,
+   "LeftHand": 0.0,
+   "RightHand": 0.0
+  },
+  "kit__hit_front (fin) vers attente": {
+   "LeftFoot": 0.4,
+   "RightFoot": 0.5,
+   "LeftHand": 0.6,
+   "RightHand": 0.4
+  },
+  "kit__hit_heavy (fin) vers attente": {
+   "LeftFoot": 0.4,
+   "RightFoot": 0.5,
+   "LeftHand": 0.6,
+   "RightHand": 0.4
+  },
+  "kit__land (fin) vers attente": {
+   "LeftFoot": 0.9,
+   "RightFoot": 0.5,
+   "LeftHand": 0.4,
+   "RightHand": 0.1
   }
  }
 }
