@@ -91,6 +91,9 @@ private:
 	TMap<FString, FMoment> Moments;
 	TArray<TPair<FString, float>> Waiting;
 	TArray<FString> Shots;
+	/** Images de plus de 50 ms, hors captures : quand, dans quelle phase. */
+	TArray<FString> Hitches;
+	int32 ShotFrames = 0;
 	/** Place du héros, de l'objectif et regard à chaque capture. */
 	TArray<FString> Views;
 	TArray<FString> ShotNames;

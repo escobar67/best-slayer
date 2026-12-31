@@ -177,6 +177,7 @@ void ABSMatchPilot::FlushShots()
 		Waiting.RemoveAt(i);
 		FScreenshotRequest::RequestScreenshot(Path, true, false);
 		Shots.Add(Path);
+		ShotFrames = 3;
 		// Où étaient le héros et l'objectif : une image prise dans un mur se comprend sans rejouer la partie
 		const APlayerController* Seer = GetWorld()->GetFirstPlayerController();
 		const APawn* Seen = Seer ? Seer->GetPawn() : nullptr;
@@ -468,9 +469,18 @@ void ABSMatchPilot::Tick(float DeltaSeconds)
 	const bool bRunning = D && D->IsRunning();
 
 	FMoment& M = Moments.FindOrAdd(Moment);
-	if (Clock > 2.f && Real > 0.f)
+	if (ShotFrames > 0)
 	{
-		M.FrameMs.Add(Real * 1000.f); // les premières images chargent encore
+		--ShotFrames; // écrire la capture fige l'image environ 280 ms : c'est le prix du contrôle, pas du jeu
+	}
+	else if (Clock > 2.f && Real > 0.f) // les premières images chargent encore
+	{
+		M.FrameMs.Add(Real * 1000.f);
+		if (Real > 0.05f)
+		{
+			Hitches.Add(FString::Printf(TEXT("%.1f s, %s : %.0f ms, %d ennemis"), Clock, *Moment, Real * 1000.f, bRunning ? D->GetAliveEnemies() : 0));
+			UE_LOG(LogBestSlayer, Log, TEXT("À-coup : %s"), *Hitches.Last());
+		}
 	}
 	if (bRunning) { M.MaxAlive = FMath::Max(M.MaxAlive, D->GetAliveEnemies()); }
 
@@ -594,6 +604,7 @@ void ABSMatchPilot::WriteReport(const FString& Outcome)
 		Root->SetArrayField(TEXT("chargements_en_jeu_liste"), Names(Preload->GetStalls()));
 		Root->SetNumberField(TEXT("assets_precharges"), Preload->GetGate().Done);
 	}
+	Root->SetArrayField(TEXT("a_coups_hors_captures"), Names(Hitches));
 	Root->SetArrayField(TEXT("captures"), Names(Shots));
 	Root->SetArrayField(TEXT("vues"), Names(Views));
 
