@@ -541,7 +541,7 @@ BS_TEST(FBSHeroCapeArmTest, "BestSlayer.HeroSequence.BrasSousLaCape")
 	Pose[Left].Rot = Swing;
 	Pose[Right].Rot = Swing;
 	Arm.Apply(S, Pose);
-	BS_NEAR("bras gauche tenu", FBSPoseQuat::Angle(Pose[Left].Rot, FBSPoseQuat()) / Rad, 22.0, 0.01);
+	BS_NEAR("bras gauche tenu", FBSPoseQuat::Angle(Pose[Left].Rot, FBSPoseQuat()) / Rad, static_cast<double>(Arm.ArmMaxDeg), 0.01);
 	BS_NEAR("bras droit libre", FBSPoseQuat::Angle(Pose[Right].Rot, FBSPoseQuat()) / Rad, 70.0, 0.01);
 	BS_PASS;
 }

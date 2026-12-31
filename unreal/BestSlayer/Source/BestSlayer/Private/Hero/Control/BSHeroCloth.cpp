@@ -31,10 +31,10 @@ namespace
 	constexpr double ClothMaxBend = 0.6;
 	/** Essais pour sortir un os du corps en gardant sa longueur. */
 	constexpr int32 ClothSettles = 10;
-	/** Pas joués à vide avant la première image montrée : l'étoffe est déjà tombée. */
-	constexpr int32 ClothWarmSteps = 120;
-	/** Freinage pendant ces pas, le même pour toutes les étoffes (1/s) : proche de l'amorti critique, elles tombent sans osciller. */
-	constexpr double ClothWarmDamping = 8.0;
+	/** Pas joués à vide avant la première image montrée : l'étoffe est déjà tombée (2 s : une cape souple met plus d'une seconde à se poser). */
+	constexpr int32 ClothWarmSteps = 240;
+	/** Freinage pendant ces pas, le même pour toutes les étoffes (1/s) : au-dessus de l'amorti critique, elles tombent sans osciller. */
+	constexpr double ClothWarmDamping = 12.0;
 	/** Au-delà, un demi-tour en une image emmène toute l'étoffe (radians). */
 	constexpr double ClothSnapTurn = 1.2;
 	/** Penché du buste sans effet sur les bornes de l'étoffe ; au-delà (héros couché), elles s'ouvrent d'autant (radians). */
@@ -689,10 +689,13 @@ void FBSHeroCloth::Tick(float Dt, const FBSPoseBone& World, const FBSClothWind& 
 	FrameVel = bWalked || !bFresh ? Moved * (1.0 / FMath::Max(bFresh ? WaitS : FrameS, 1e-6)) : FVector::ZeroVector;
 
 	Place(World, Locals);
+	const bool bWasStarted = bStarted;
+	// Repartie de zéro, l'étoffe prend tout de suite la garde du héros : sinon une cape large se met en place sous les yeux du joueur
+	bStarted = bStarted && !bFresh;
 	const double Turned = Face(World, bFresh ? 1.0 : FrameS);
 	LastPos = World.Pos;
 	// Le repère suit le héros ; en l'air, le sol reste où il était
-	FloorZ = bGrounded || !bStarted ? 0.0 : FMath::Min(FloorZ - Moved.Z, 0.0);
+	FloorZ = bGrounded || !bWasStarted ? 0.0 : FMath::Min(FloorZ - Moved.Z, 0.0);
 	if (bFresh)
 	{
 		Start(Locals, Wind);

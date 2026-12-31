@@ -11,6 +11,11 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-31 (Claude, fil « Capes du Fantassin et de Sévère », branche `claude/project-thread-o4one9` posée sur la PR 582) : **capes refaites.** Fantassin : modèle de la
+  PR 577 pris dans `main` (cinq pans de cape, vrai bras gauche), chaînes et réglages dans `etoffes.json`, bras libre jusqu'à 60°. Sévère : traîne plus souple. `BSHeroCloth` : une étoffe
+  qui repart de zéro prend tout de suite la garde du héros et se pose en 2 s simulées. `glb_cloth.py` accepte un modèle livré avec ses os et recoud ses points oubliés. Neuf :
+  `cloth-preview/vue_jeu.py` (étoffes vues par la caméra du jeu, sans PC). Q-106. Preuves : `production/qa/evidence/unreal-capes-2026-12-31/` (aperçus hors moteur). **Attend le PC** :
+  `prepare-models.ps1` et `import_models.py` pour le Fantassin et Sévère, compiler, puis juger en jeu.
 - 2026-12-30, 23 h (Claude, même fil, PR 582) : **défauts de la relecture (6,5/10) corrigés, avant le dernier passage PC.**
   Porte des vagues en vrai modèle (`prp_porte_vague.glb`, `arena_traps.py > build_porte`) ; portail du parvis en tourbillon (`Vfx/BSHubPortal`) et lune sur l'arrivée ;
   l'objectif ne sort plus de la Cour (`FBSArmEase::Within`, `FBSArenaStage::ViewHalfM`, cause du passage à travers le mur non trouvée, positions écrites au journal

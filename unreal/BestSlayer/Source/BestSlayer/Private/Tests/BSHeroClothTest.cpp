@@ -290,7 +290,7 @@ namespace
 
 BS_TEST(FBSHeroClothBonesTest, "BestSlayer.HeroCloth.OsDuModele")
 {
-	const int32 Wanted[3] = {17, 40, 12};
+	const int32 Wanted[3] = {20, 40, 12};
 	for (int32 I = 0; I < 3; ++I)
 	{
 		FClothRun Run(ClothHeroes[I]);
@@ -506,7 +506,7 @@ BS_TEST(FBSHeroClothWideTest, "BestSlayer.HeroCloth.LargeurDeLaCape")
 		for (const FVector& Tip : Play.Tips()) { Left = FMath::Max(Left, Tip.X); Right = FMath::Min(Right, Tip.X); }
 		Narrowest = FMath::Min(Narrowest, Left - Right);
 	}
-	// Les bouts d'os sont en retrait des bords : 27 cm entre eux font plus de 33 cm de tissu (mesuré sur le modèle, cloth-preview)
+	// Les bouts d'os sont en retrait des bords du tissu ; coupe au repos : 27 cm d'un bout à l'autre, `fan` l'ouvre à la course
 	BS_TRUE("27 cm au moins entre les bouts des deux bords", Narrowest > 0.27);
 	BS_PASS;
 }
@@ -591,6 +591,7 @@ BS_TEST(FBSHeroClothFirstFrameTest, "BestSlayer.HeroCloth.DejaEnPlace")
 		for (int32 Life = 0; Life < 2; ++Life)
 		{
 			Play.World.Pos = Play.World.Pos + FVector(12.0, 0.0, 0.0);
+			Play.From.Reset(); // il réapparaît debout, sans fondu depuis sa dernière pose : seule l'étoffe est jugée
 			Play.Go(TEXT("repos"), 1.0 / 60.0, 60.0, 0.0);
 			const TArray<FVector> First = Play.Tips();
 			Play.Go(TEXT("repos"), 0.25, 60.0, 0.0);
@@ -611,8 +612,9 @@ BS_TEST(FBSHeroClothJumpFloorTest, "BestSlayer.HeroCloth.SolAuSommetDuSaut")
 	Run.Go(0.3, 60.0, FVector(0.0, 0.0, 5.0));
 	FClothRun Told = Run;
 	Told.bGrounded = true;
-	Run.Go(0.4, 60.0, ClothStill);
-	Told.Go(0.4, 60.0, ClothStill);
+	// Le temps que la robe, plus souple, finisse de battre
+	Run.Go(1.6, 60.0, ClothStill);
+	Told.Go(1.6, 60.0, ClothStill);
 	double Lowest = 1.0;
 	for (const FVector& P : Run.Cloth.Points()) { Lowest = FMath::Min(Lowest, P.Z - Run.World.Pos.Z); }
 	double Held = 1.0;

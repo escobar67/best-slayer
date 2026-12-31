@@ -223,7 +223,7 @@ def build():
     source = os.path.join(UNREAL, "BestSlayer", "Source", "BestSlayer")
     files = [os.path.join(HERE, "sim.cpp")] + [os.path.join(source, "Private", *p) for p in (
         ("Hero", "Control", "BSHeroCloth.cpp"), ("Hero", "Control", "BSHeroCape.cpp"), ("Hero", "Control", "BSHeroPoseMath.cpp"), ("Hero", "Common", "BSFlatJson.cpp"),
-        ("Animation", "BSBodyPose.cpp"), ("Animation", "BSBodyGait.cpp"), ("Animation", "BSBodyMood.cpp"))]
+        ("Animation", "BSBodyPose.cpp"), ("Animation", "BSBodyGait.cpp"), ("Animation", "BSBodyMood.cpp"), ("Animation", "BSGestureTrack.cpp"))]
     out = os.path.join(tempfile.gettempdir(), "bs-cloth-sim-{:08x}".format(zlib.crc32(HERE.encode())))   # un par copie du dépôt
     headers = [os.path.join(source, "Public", *p) for p in (("Hero", "Control", "BSHeroCloth.h"), ("Animation", "BSBodyPose.h"), ("Animation", "BSBodyGait.h"))]
     if not os.path.exists(out) or os.path.getmtime(out) < max(os.path.getmtime(f) for f in files + headers):

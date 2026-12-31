@@ -56,25 +56,25 @@
 	},
 	"heroes": {
 		"fantassin": {
-			"_doc": "Pan de laine lourde pendu à la seule épaule cuirassée : il garde sa largeur et ses grands plis, bouge en bloc et s'ouvre du côté de l'épaulière, sans couvrir les lames ni la ceinture. cape_d, _m, _g dans le dos ; cape_v et _w devant l'épaule.",
+			"_doc": "Pan de laine lourde pendu à la seule épaule cuirassée (modèle à cinq chaînes : cape_f devant, e sur l'épaule, g, m et d dans le dos). Il garde ses grands plis, se soulève par vagues à la course et claque à la fin des coups, sans couvrir les lames ni la ceinture. Les os et leurs poids viennent du modèle : glb_cloth.py ne fait que les contrôler.",
 			"enabled": true,
 			"gravity": 9.8,
-			"damping": 13,
-			"drag": 3.0,
+			"damping": 8,
+			"drag": 3.2,
 			"lift": 0.5,
-			"ripple": 0.7,
+			"ripple": 1.2,
 			"inertia": 0.6,
 			"billow": 0.8,
-			"whip": 1.1,
+			"whip": 1.5,
 			"thickness": 0.022,
 			"hem_weight": 1.7,
-			"max_swing_deg": 50,
-			"max_side_deg": 30,
-			"side_damping": 12.0,
+			"max_swing_deg": 54,
+			"max_side_deg": 20,
+			"side_damping": 16,
 			"follow": 0.2,
 			"turn_share": 0.8,
 			"hold": 1.0,
-			"fan": 0.3,
+			"fan": 2.1,
 			"whip_clips": [
 				"kit__combo_3",
 				"kit__spin",
@@ -91,113 +91,60 @@
 				{ "bone": "mixamorig_Hips", "to": "mixamorig_Spine1", "radius": 0.125 },
 				{ "bone": "mixamorig_Spine1", "to": "mixamorig_Spine2", "radius": 0.115 }
 			],
-			"sleeve": {
-				"from": [
-					"mixamorig_RightArm",
-					"mixamorig_RightForeArm",
-					"mixamorig_RightHand"
-				],
-				"to": [
-					"mixamorig_LeftArm",
-					"mixamorig_LeftForeArm",
-					"mixamorig_LeftHand"
-				],
-				"until": 0.22,
-				"grow": 1.06,
-				"uv": [0.3288, 0.5658]
-			},
 			"sheets": [
 				{
 					"name": "cape",
-					"colours": [
-						[
-							[-1, 0.5, 0.5, 0.035],
-							[-1, -1, -1, -2.94]
-						],
-						[
-							[1, -1, 0, 0.05],
-							[0, -1, 1, 0.01],
-							[-1, 0, 0, -0.6]
-						]
-					],
-					"zones": [
-						[
-							[-0.03, -0.21, 0.25],
-							[0.42, 0.28, 1.3]
-						]
-					],
-					"holes": [
-						[
-							[-0.3, -0.3, 0.4],
-							[0.19, 0.095, 0.945]
-						],
-						[
-							[-0.3, 0.05, 0.4],
-							[0.045, 0.125, 0.9]
-						]
-					],
-					"attach": [0.05, 0.7],
-					"reach": [0.12, 0.2],
-					"mask_smooth": 6,
-					"mask_fade": [0.25, 0.5],
-					"bridge": 0.5,
-					"mend": true,
-					"weight_smooth": 24,
-					"seam": 0.012,
-					"crumb_gap": 0.005,
 					"stiffness": [140, 80, 35, 18],
 					"spread": [1.0, 1.8],
 					"chains": [
 						{
-							"name": "cape_d",
-							"parent": "mixamorig_Hips",
+							"name": "cape_f",
 							"points": [
-								[0.045, 0.115, 1.25],
-								[0.035, 0.13, 1.08],
-								[0.06, 0.165, 0.92],
-								[0.085, 0.175, 0.76],
-								[0.1, 0.185, 0.56]
+								[0.146, -0.12, 1.224],
+								[0.168, -0.14, 1.138],
+								[0.185, -0.151, 1.053],
+								[0.192, -0.154, 0.976],
+								[0.197, -0.154, 0.89]
 							]
 						},
 						{
-							"name": "cape_m",
-							"parent": "mixamorig_Hips",
+							"name": "cape_e",
 							"points": [
-								[0.14, 0.125, 1.26],
-								[0.15, 0.145, 1.08],
-								[0.17, 0.17, 0.92],
-								[0.19, 0.16, 0.76],
-								[0.215, 0.15, 0.47]
+								[0.236, -0.009, 1.224],
+								[0.274, -0.014, 1.138],
+								[0.294, -0.017, 1.053],
+								[0.308, -0.014, 0.959],
+								[0.322, -0.009, 0.856]
 							]
 						},
 						{
 							"name": "cape_g",
-							"parent": "mixamorig_Hips",
 							"points": [
-								[0.235, 0.08, 1.26],
-								[0.27, 0.09, 1.08],
-								[0.3, 0.05, 0.92],
-								[0.3, 0.04, 0.76],
-								[0.3, 0.04, 0.52]
+								[0.205, 0.103, 1.224],
+								[0.243, 0.123, 1.044],
+								[0.27, 0.103, 0.856],
+								[0.274, 0.103, 0.668],
+								[0.271, 0.111, 0.462]
 							]
 						},
 						{
-							"name": "cape_v",
-							"parent": "mixamorig_Hips",
+							"name": "cape_m",
 							"points": [
-								[0.235, -0.04, 1.25],
-								[0.285, -0.04, 1.08],
-								[0.3, -0.06, 0.94],
-								[0.31, -0.05, 0.82]
+								[0.128, 0.12, 1.224],
+								[0.151, 0.154, 1.044],
+								[0.154, 0.168, 0.856],
+								[0.158, 0.171, 0.668],
+								[0.163, 0.163, 0.462]
 							]
 						},
 						{
-							"name": "cape_w",
-							"parent": "mixamorig_Hips",
+							"name": "cape_d",
 							"points": [
-								[0.13, -0.125, 1.25],
-								[0.16, -0.135, 1.1],
-								[0.21, -0.12, 0.96]
+								[0.043, 0.099, 1.224],
+								[0.055, 0.134, 1.044],
+								[0.062, 0.151, 0.856],
+								[0.068, 0.151, 0.668],
+								[0.077, 0.146, 0.462]
 							]
 						}
 					]
@@ -205,21 +152,21 @@
 			]
 		},
 		"severe": {
-			"_doc": "Soie lourde bordée d'or : gonfle quand il monte, se referme en retard quand il redescend ; l'ourlet pèse et traîne au sol.",
+			"_doc": "Soie lourde bordée d'or : elle part en longue traîne ondulante à la course, les deux pans jamais ensemble, gonfle quand il monte et se referme en retard quand il redescend.",
 			"enabled": true,
 			"gravity": 8.2,
-			"damping": 8,
-			"drag": 1.2,
+			"damping": 5,
+			"drag": 1.8,
 			"lift": 0.4,
-			"ripple": 0.7,
+			"ripple": 1.7,
 			"inertia": 0.5,
 			"billow": 1.5,
-			"whip": 0.9,
+			"whip": 1.7,
 			"thickness": 0.02,
-			"hem_weight": 1.6,
-			"max_swing_deg": 54,
+			"hem_weight": 1.35,
+			"max_swing_deg": 66,
 			"max_side_deg": 24,
-			"side_damping": 5.0,
+			"side_damping": 2.5,
 			"follow": 0.5,
 			"turn_share": 0.85,
 			"tip_ms": 7.5,

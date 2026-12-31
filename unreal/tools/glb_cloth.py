@@ -699,9 +699,10 @@ def draped(face, weights, first, share=0.3):
     return any(sum(w for j, w in weights[v] if j >= first) > share for v in face)
 
 
-def loose_ends(spec, hero, glb, old=None):
+def loose_ends(spec, hero, glb, old=None, found=None):
     """Rideaux et miettes d'un modèle préparé (glb_cloth_fit.py). old : le même avant l'étoffe ; ce que son squelette étirait
-    déjà n'est pas compté. Sans lui, seule l'étoffe bouge, sur un corps au repos."""
+    déjà n'est pas compté. Sans lui, seule l'étoffe bouge, sur un corps au repos. found : liste où ranger les triangles étirés
+    (primitive, coins, poids des points, premier os d'étoffe)."""
     cloth = Cloth(glb, hero_sheets(spec, hero), None, None, bounds(spec, hero))
     users = [n for n in cloth.nodes if n.get("skin") == 0 and "mesh" in n]
     body = max(users, key=lambda n: glb.gltf["accessors"][glb.gltf["meshes"][n["mesh"]]["primitives"][0]["attributes"]["POSITION"]]["count"])
@@ -725,6 +726,8 @@ def loose_ends(spec, hero, glb, old=None):
         was = [[(int(j), w) for j, w in zip(js, ws) if w > 0.0] for js, ws in zip(read_any(old, attrs["JOINTS_0"]), read_any(old, attrs["WEIGHTS_0"]))]
         ranks = [n for n in sorted(bad) if all(v < len(was) for v in faces[n]) and not draped(faces[n], weights, first)]
         bad -= {ranks[n] for n in fit.stretched([faces[n] for n in ranks], raw, points, was, poses, fit.RATIO * 0.9, fit.LONG_M * 0.9)}
+    if found is not None:
+        found += [(prim, faces[n], weights, first) for n in sorted(bad)]
     if bad:
         out.append("{} triangles d'étoffe étirés de plus de {:.0f} fois et {:.0f} cm dans les poses du jeu".format(len(bad), fit.RATIO, fit.LONG_M * 100))
     lone = cloth.crumbs(triangles, of, points)
@@ -778,6 +781,32 @@ def problems(spec, hero, path, before=None):
     return out
 
 
+def resew(spec, hero, glb):
+    """Modèle livré avec ses propres os d'étoffe : un point resté au corps entre deux points de cape tire un fil au premier
+    geste. Il prend les poids du point de cape de son triangle. Renvoie le nombre de points recousus."""
+    done = 0
+    for _ in range(4):
+        found = []
+        loose_ends(spec, hero, glb, None, found)
+        moved = {}
+        for prim, face, weights, first in found:
+            held = {v: sum(w for j, w in weights[v] if j >= first) for v in face}
+            best = max(face, key=held.get)
+            if held[best] > 0.5:
+                moved.update({v: (prim, best) for v in face if held[v] < 0.5})
+        if not moved:
+            break
+        for v, (prim, best) in moved.items():
+            for kind in ("JOINTS_0", "WEIGHTS_0"):
+                acc = glb.gltf["accessors"][prim["attributes"][kind]]
+                view = glb.gltf["bufferViews"][acc["bufferView"]]
+                size = 4 * {5121: 1, 5123: 2, 5126: 4}[acc["componentType"]]
+                start, stride = view.get("byteOffset", 0) + acc.get("byteOffset", 0), view.get("byteStride", size)
+                glb.bin[start + v * stride:start + v * stride + size] = glb.bin[start + best * stride:start + best * stride + size]
+        done += len(moved)
+    return done
+
+
 def main(hero, path):
     with open(SPEC, encoding="utf-8") as f:
         spec = json.load(f)
@@ -787,7 +816,14 @@ def main(hero, path):
     glb = Glb(*read_glb(path))
     names = {n.get("name") for n in glb.gltf["nodes"]}
     if set(expected_bones(spec, hero)) <= names:
-        return "os d'étoffe déjà présents"
+        glb.bin = bytearray(glb.bin)
+        sewn = resew(spec, hero, glb)
+        if sewn:
+            glb.write(path)
+        wrong = problems(spec, hero, path)
+        if wrong:
+            raise ValueError(" ; ".join(wrong))
+        return "os d'étoffe déjà présents, {} points recousus".format(sewn)
     if len(glb.gltf.get("skins", [])) != 1:
         raise ValueError("un seul squelette attendu")
     before = Glb(copy.deepcopy(glb.gltf), glb.bin)
