@@ -85,6 +85,8 @@ private:
 	/** Porte : écarte les lames de lumière du rideau selon Opening. */
 	void PutCurtain();
 	void SpreadCurtain();
+	/** Porte : ses pièces collées à la caméra s'effacent, le combat reste visible à travers. */
+	void ClearView();
 	UStaticMeshComponent* Put(int32 Form, const FVector& At, const FVector& Size, const FRotator& Turn, const FLinearColor& Color, float Glow);
 	/** Règle l'éclat de pièces lumineuses, chacune gardant sa couleur et sa force propres ; Count < 0 : jusqu'à la dernière. */
 	void Shine(float K, int32 First = 0, int32 Count = -1);

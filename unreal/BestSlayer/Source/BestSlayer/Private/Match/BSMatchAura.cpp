@@ -6,6 +6,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "Match/BSMatchHeroRig.h"
+#include "Vfx/BSSoftLamp.h"
 #include "Vfx/BSVfxRecipes.h"
 #include "Vfx/BSVfxWorld.h"
 
@@ -41,6 +42,7 @@ UBSMatchAuraComponent& UBSMatchAuraComponent::Ensure(ACharacter& Hero)
 		Self->Lamp->SetIntensity(0.f);
 		Self->Lamp->SetAttenuationRadius(FBSMatchAura::LightRangeCm);
 		Self->Lamp->SetCastShadows(false);
+		BSSoftLamp::Dress(*Self->Lamp, FBSMatchAura::LightRangeCm);
 		Self->Lamp->RegisterComponent();
 	}
 	if (Vfx)

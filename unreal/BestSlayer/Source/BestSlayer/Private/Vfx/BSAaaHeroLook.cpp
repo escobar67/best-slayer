@@ -15,6 +15,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Presentation/BSEndStage.h"
 #include "Progression/BSProgressionSubsystem.h"
+#include "Vfx/BSSoftLamp.h"
 #include "Vfx/BSVfxTypes.h"
 
 namespace BSAaaLookDetail
@@ -148,6 +149,7 @@ void UBSAaaHeroLook::Dress(APawn& Pawn, FName HeroId)
 		Lamp->SetIntensityUnits(ELightUnits::Candelas);
 		Lamp->SetCastShadows(false);
 		Lamp->SetLightingChannels(true, true, false);
+		BSSoftLamp::Dress(*Lamp, 200.f);
 		Lamp->RegisterComponent();
 		Lamps.Add(Lamp);
 	}
@@ -324,7 +326,7 @@ void UBSAaaHeroLook::StepLamps(const APawn& Pawn, const FBSAaaView& View)
 		{
 			Lamps[I]->SetWorldLocation(At);
 			Lamps[I]->SetLightColor(Color);
-			Lamps[I]->SetAttenuationRadius(RangeCm);
+			BSSoftLamp::Reach(*Lamps[I], RangeCm);
 			Lamps[I]->SetSpecularScale(Specular);
 			Lamps[I]->SetIntensity(Pawn.IsHidden() ? 0.f : Energy * BSAaaLookDetail::CandelaPerEnergy);
 		}

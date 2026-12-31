@@ -886,7 +886,11 @@ int32 UBSMatchHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementList&
 		Under += Row(28.f) * S;
 	}
 	if (L.Kind == EBSWaveLineKind::BreakNext) { Under += BSHudGuides::PaintComing(Geo, Out, Layer, Under, D.GetRun().GetFlow().GetNewcomers(), A, GuideStyle(S)); }
-	if (!Event.IsEmpty()) { Under += BSHudGuides::PaintEvent(Geo, Out, Layer, Under, Event, bUrgent, GuideStyle(S)); }
+	// L'annonce affichée juste dessous dit déjà le nom et la consigne : ces lignes lui laissent la parole, sauf l'urgence
+	const float Yield = Reading.News.IsShowing() ? 1.f - Reading.News.Alpha() : 1.f;
+	BSHudGuides::FStyle EventStyle = GuideStyle(S);
+	if (!bUrgent) { EventStyle.Alpha *= Yield; }
+	if (!Event.IsEmpty()) { Under += BSHudGuides::PaintEvent(Geo, Out, Layer, Under, Event, bUrgent, EventStyle); }
 	OutBottom = Under;
 	if (bEscort)
 	{
@@ -897,7 +901,7 @@ int32 UBSMatchHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementList&
 		Box(Out, Layer + 1, Geo, FVector2f(Cx - Wide * 0.5f, Under), FVector2f(Wide * Share, 6.f * S), WithAlpha(Tone, A));
 		OutBottom = Under + 12.f * S + Row(30.f) * S;
 		const FString Words = BSHudWords::Escort(bNear, FMath::FloorToInt(Share * 100.f));
-		TextCentered(Out, Layer + 1, Geo, Cx, Under + 12.f * S, MatchText(Words), Readable(BodyFont, 18.f, S, BasePx), WithAlpha(bNear ? Palette::Ivory : Palette::TextDim, A), 2.f * S);
+		TextCentered(Out, Layer + 1, Geo, Cx, Under + 12.f * S, MatchText(Words), Readable(BodyFont, 20.f, S, BasePx), WithAlpha(Palette::Ivory, A * Yield), 2.f * S);
 	}
 	return Layer + 2;
 }
@@ -1065,6 +1069,10 @@ int32 UBSMatchHudWidget::PaintEnd(const FGeometry& Geo, FSlateWindowElementList&
 	const bool bWon = D.IsVictory();
 	const FLinearColor Tone = bWon ? Palette::Gold : Danger(Palette::HpLow);
 	Gradient(Out, Layer, Geo, FVector2f(0.f, 0.f), Screen, false, {{0.f, WithAlpha(Palette::Ink, 0.55f * A)}, {0.5f, WithAlpha(Palette::Ink, 0.9f * A)}, {1.f, WithAlpha(Palette::Ink, 0.65f * A)}});
+	// Colonne sombre derrière le bilan : il se lit même quand le héros passe derrière
+	const float Column = 1100.f * S;
+	const FLinearColor Clear = WithAlpha(Palette::Ink, 0.f), Dark = WithAlpha(Palette::Ink, 0.86f * A);
+	Gradient(Out, Layer, Geo, FVector2f(Cx - Column * 0.5f, 0.f), FVector2f(Column, Screen.Y), true, {{0.f, Clear}, {0.22f, Dark}, {0.78f, Dark}, {1.f, Clear}});
 	float Y = Screen.Y * 0.07f;
 	const FText Word = MatchText(bWon ? BS_TR("VICTOIRE") : BS_TR("DÉFAITE"));
 	const FSlateFontInfo WordF = Readable(TitleFont, 96.f, S, BasePx);
@@ -1096,7 +1104,7 @@ int32 UBSMatchHudWidget::PaintEnd(const FGeometry& Geo, FSlateWindowElementList&
 		// Les lignes arrivent l'une après l'autre
 		const float In = BSHudMath::EaseOut(FMath::Clamp((EndAge - MatchEndDelayS - 0.35f - 0.12f * i) / 0.35f, 0.f, 1.f));
 		const FText Value = MatchText(Rows[i].Value);
-		Text(Out, Layer + 1, Geo, FVector2f(Cx - HalfW - (bReduceMotion ? 0.f : 18.f * S * (1.f - In)), Y), MatchText(Rows[i].Name), NameF, WithAlpha(Palette::TextDim, In));
+		Text(Out, Layer + 1, Geo, FVector2f(Cx - HalfW - (bReduceMotion ? 0.f : 18.f * S * (1.f - In)), Y), MatchText(Rows[i].Name), NameF, WithAlpha(Palette::Ivory, 0.8f * In));
 		Text(Out, Layer + 1, Geo, FVector2f(Cx + HalfW - Measure(Value, ValueF).X, Y), Value, ValueF, WithAlpha(Palette::Ivory, In));
 		Y += Row(46.f) * S;
 	}

@@ -90,6 +90,14 @@ BS_TEST(FBSEndStageRoomTest, "BestSlayer.Presentation.EndStage.Room")
 	BS_TRUE("plan à travers la dépouille refusé", FBSEndShot::FreePast(Hero, FVector(400, 0, 100), Rib, Thick) < 0.1f);
 	BS_NEAR("plan de l'autre côté libre", FBSEndShot::FreePast(Hero, FVector(-400, 0, 100), Rib, Thick), 1.f, 0.001f);
 	BS_NEAR("à côté : rien ne gêne", FBSEndShot::FreeShare(FVector(0, 0, 100), FVector(0, 400, 100), BoxMin, BoxMax), 1.f, 0.001f);
+	FBSEndShot::FPose Shoulder;
+	Shoulder.Eye = FVector(400, 0, 120);
+	Shoulder.Aim = FVector(0, 0, 120);
+	Shoulder.FovDeg = 40.f;
+	BS_NEAR("rien devant : image libre", FBSEndShot::Foreground(Shoulder, {FVector(-200, 0, 100)}, 60.f), 0.f, 0.001f);
+	BS_TRUE("épaule au premier plan, à côté du trajet : elle mange l'image", FBSEndShot::Foreground(Shoulder, {FVector(270, 75, 120)}, 60.f) >= 0.4f);
+	BS_TRUE("mais pas toute", FBSEndShot::Foreground(Shoulder, {FVector(270, 75, 120)}, 60.f) <= 0.6f);
+	BS_NEAR("bien à l'écart : rien", FBSEndShot::Foreground(Shoulder, {FVector(200, 400, 120)}, 60.f), 0.f, 0.001f);
 	BS_NEAR("boss au-delà de l'œil : rien ne gêne", FBSEndShot::FreeShare(FVector(0, 0, 100), FVector(90, 0, 100), BoxMin, BoxMax), 1.f, 0.001f);
 
 	FBSVfxSheet Look;
