@@ -126,10 +126,10 @@ private:
 	TArray<int32> GroupOf;
 	bool bTongues = false;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> VeilGlow;
-	/** Tourbillon de la Porte, dessiné par l'acteur des effets ; sans lui, le voile uni reste. */
+	/** Déchirure électrique de la Porte, dessiné par l'acteur des effets ; sans lui, le voile uni reste. */
 	BSHubPortal::FPortal Vortex;
 	bool bVortex = false;
-	/** Confie le tourbillon à l'acteur des effets, dès qu'il est prêt ; le voile uni s'efface alors. */
+	/** Confie la déchirure à l'acteur des effets, dès qu'il est prêt ; le voile uni s'efface alors. */
 	void RaiseVortex();
 	UPROPERTY(Transient) TObjectPtr<ABSMenuHubDummy> Dummy;
 	TArray<FFlame> Flames;

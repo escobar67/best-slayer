@@ -19,6 +19,7 @@ Private/Vfx/BSAaaHero.cpp
 Private/Vfx/BSVfxDanger.cpp
 Private/Vfx/BSAaaZone.cpp
 Private/Vfx/BSAaaRift.cpp
+Private/Vfx/BSAaaTear.cpp
 Private/Vfx/BSHubPortal.cpp
 Private/Presentation/BSArrivalFx.cpp
 Private/Tests/BSAaaTest.cpp

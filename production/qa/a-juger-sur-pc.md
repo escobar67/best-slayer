@@ -137,6 +137,7 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 | P60 | Première attaque du boss et premier ultime de Sévère, cache de shaders vidé | aucune grille grise, aucun à-coup, aucun point visible au centre de l'écran | R05, R81, R82 |
 | P61 | Musique : cinq premières vagues, une pause, une vague pleine, un boss ; relancer `import_audio.py` avant | la batterie porte la vague ; le calme ne sonne pas étouffé ; pas d'entrées et sorties répétées ; reprise de boucle inaudible | S08, S48 à S51 |
 | P100 | Sol de la Fonderie, caméra basse, en marchant et en tournant autour d'une fissure ; relancer `build_fonderie.py` avant | les fissures se creusent et montrent leur paroi ; le grain ne « nage » pas sous les pieds ; ni scintillement au loin, ni perte d'images par seconde | — |
+| P105 | Portes des vagues, courte scène d'une vague dans chaque arène, Faille acceptée, puis hub devant la Porte de l'Arène | l'éclair rouge tombe 1 s avant, l'air s'ouvre, un souffle à chaque sortie ; on repère la porte du fond de l'arène ; elle s'efface de près ; aucun bloc de pierre, aucune spirale ; le son d'ouverture va avec l'image | FX-119 à FX-123 |
 
 ## Ensuite
 

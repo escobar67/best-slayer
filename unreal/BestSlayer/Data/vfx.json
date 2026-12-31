@@ -63,10 +63,16 @@
 		"leap_stones": 6, "leap_dust": 6, "leap_dust_size": 0.6,
 		"edge_radius": 1.0, "edge_half_deg": 34, "edge_out": 0.32, "edge_back": 0.14, "edge_width": 0.1, "edge_thickness": 0.06, "edge_energy": [0.8, 2.0], "edge_pop": 1.6, "edge_full_width": 1.7, "edge_pop_width": 2.4, "edge_pop_s": 0.2, "ready_motes": 3
 	},
+	"gate_tear": {
+		"_doc": "Porte des vagues : une déchirure électrique (Vfx/BSAaaTear). Tailles en m, durées en s. crack_s : descente de l'éclair à l'annonce ; open_s : les lèvres claquent à l'ouverture ; surge_* : souffle quand un groupe sort ; near_* : l'effet s'efface entre ces deux distances de l'œil. Rouge de arena_waves.json > gates.color ; une vague de Faille la rend violette.",
+		"color": "#D8141C", "rift_color": "#A45CFF", "height_m": 4.7, "half_width_m": 1.15, "lift_m": 0.12, "zigzag_m": 0.3, "crack_s": 0.22, "open_s": 0.35, "breath": 0.07, "surge_s": 0.45, "surge_wide": 0.2, "turn_speed": 2.2,
+		"core_white": 0.35, "edge_energy": 2.4, "fringe_m": 0.5, "storm": 0.3, "smoke": 0.35, "arcs": 9, "arc_energy": 4.0, "arc_width_cm": 1.7, "shards": 18, "embers": 22, "near_hide_m": 2.0, "near_full_m": 5.5,
+		"spawn_radius_m": 4.0
+	},
 	"match_rift": {
-		"_doc": "Faille de partie (événement de carte) : la déchirure des arrivées de boss, dessinée en grand puis ramenée à draw_scale. Tailles en m avant réduction ; hauteur en jeu = portal.length × draw_scale.",
-		"color": "#A45CFF", "draw_scale": 0.42, "open_s": 0.7, "breath": 0.06, "turn_speed": 2.2, "beam_height": 15.0, "beam_width": 0.42, "beam_core": 0.09, "beam_energy": 0.35, "beam_core_energy": 1.4,
-		"portal": {"length": 9.6, "half_width": 2.2, "lift": 0.5, "glow": 2.1, "suction_count": 34, "suction_radius": 4.5, "embers_count": 18, "embers_rise": 2.0}
+		"_doc": "Faille de partie (événement de carte) : même déchirure que les portes, plus large, sous un trait qui monte au ciel. tear : clés de gate_tear.",
+		"color": "#A45CFF", "turn_speed": 2.2, "beam_height": 15.0, "beam_width": 0.42, "beam_core": 0.09, "beam_energy": 0.35, "beam_core_energy": 1.4,
+		"tear": {"height_m": 4.4, "half_width_m": 0.95, "lift_m": 0.2, "zigzag_m": 0.34, "crack_s": 0.25, "open_s": 0.5, "breath": 0.09, "surge_s": 0.45, "surge_wide": 0.2, "core_white": 0.35, "edge_energy": 1.6, "fringe_m": 0.4, "storm": 0.55, "smoke": 0.35, "arcs": 9, "arc_energy": 3.6, "arc_width_cm": 1.7, "shards": 22, "embers": 26, "near_hide_m": 2.0, "near_full_m": 5.5}
 	},
 	"ram_start": {"_doc": "Bélier : jets de vapeur et poussière arrachée au départ.", "smoke": 7, "rock": 8, "sparks": 14},
 	"wall_crash": {"_doc": "Choc contre un mur (fx_boss_impact.gd > wall).", "chunk_color": "#6B625A", "chunks": 12, "smoke": 4, "sparks": 24, "light_radius": 4.0},

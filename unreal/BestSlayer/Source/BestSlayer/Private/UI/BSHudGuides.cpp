@@ -36,7 +36,7 @@ namespace BSHudGuidesImpl
 
 	FText Label(const FString& Words) { return FText::FromString(Words); }
 
-	/** Porte hors de l'image (hud_gates.gd) : pastille à l'arche et chevron vers elle, une autre forme que les flèches de danger. */
+	/** Porte hors de l'image (hud_gates.gd) : pastille à l'éclair et chevron vers elle, une autre forme que les flèches de danger. */
 	void PaintGate(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, const APlayerController& PC, const FBSMatchGuide& G, const BSHudGuides::FStyle& Look, bool bFirst, TArray<FVector2D>& Placed)
 	{
 		using namespace BSHudPaint;
@@ -78,16 +78,9 @@ namespace BSHudGuidesImpl
 		Lines(Out, Layer + 1, Geo, Ring, 2.f * U, Tone);
 		const float W = 28.f * U * 0.42f;
 		const float H = 28.f * U * 0.5f;
-		const FVector2f Base = At + FVector2f(0.f, H * 0.85f);
-		TArray<FVector2f> Arch = {Base + FVector2f(-W, 0.f), Base + FVector2f(-W, -H)};
-		for (int32 I = 1; I < 12; ++I)
-		{
-			const float T = PI + PI * static_cast<float>(I) / 12.f;
-			Arch.Add(Base + FVector2f(FMath::Cos(T) * W, FMath::Sin(T) * W - H));
-		}
-		Arch.Add(Base + FVector2f(W, -H));
-		Arch.Add(Base + FVector2f(W, 0.f));
-		Lines(Out, Layer + 1, Geo, Arch, 3.f * U, Tone);
+		// Un éclair, comme la déchirure elle-même
+		const TArray<FVector2f> Bolt = {At + FVector2f(0.5f * W, -1.15f * H), At + FVector2f(-0.6f * W, 0.1f * H), At + FVector2f(0.55f * W, -0.1f * H), At + FVector2f(-0.45f * W, 1.15f * H)};
+		Lines(Out, Layer + 1, Geo, Bolt, 3.f * U, Tone);
 		const FVector2f Tip = At + Dir * 44.f * U;
 		const TArray<FVector2f> Head = {Tip - Dir * 11.5f * U + Side * 9.5f * U, Tip, Tip - Dir * 11.5f * U - Side * 9.5f * U};
 		Lines(Out, Layer, Geo, Head, 8.f * U, WithAlpha(Palette::Ink, 0.62f * Look.Alpha));

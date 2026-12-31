@@ -774,9 +774,10 @@ void ABSMenuHubActor::RaiseVortex()
 	Veil->SetVisibility(false);
 	Vortex.EnergyRef = Fx->GetEnergyRef();
 	// Retiré dans EndPlay : le dessin ne survit jamais au parvis
-	Fx->SetOverlay(GetFName(), [this](const FVector& Eye, FBSVfxMesh& Glow, FBSVfxMesh& Dust)
+	Fx->SetOverlay(GetFName(), [this, Fx](const FVector& Eye, FBSVfxMesh& Glow, FBSVfxMesh& Dust)
 	{
 		Vortex.TimeS = Clock;
+		Vortex.bCalm = Fx->GetFlashGate().bPhotosensitive;
 		BSHubPortal::Draw(Glow, Dust, Vortex, Eye);
 	});
 }

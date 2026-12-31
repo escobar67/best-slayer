@@ -364,11 +364,13 @@ bool FBSVfxConfig::Load(const FBSVfxSources& Src, TArray<FString>& OutErrors, co
 	RamStart.Take(Src.Vfx, TEXT("ram_start"), TEXT("vfx.json > ram_start"));
 	WallCrash.Take(Src.Vfx, TEXT("wall_crash"), TEXT("vfx.json > wall_crash"));
 	MatchRift.Take(Src.Vfx, TEXT("match_rift"), TEXT("vfx.json > match_rift"));
+	GateTear.Take(Src.Vfx, TEXT("gate_tear"), TEXT("vfx.json > gate_tear"));
+	RiftTear.Take(Src.Vfx, TEXT("match_rift.tear"), TEXT("vfx.json > match_rift.tear"));
 	SevereCharge.Take(Src.Vfx, TEXT("severe_charge"), TEXT("vfx.json > severe_charge"));
 	BrecheMoves.Take(Src.Vfx, TEXT("breche_moves"), TEXT("vfx.json > breche_moves"));
 	Items.Take(Src.Vfx, TEXT("items"), TEXT("vfx.json > items"));
 	DemainHeld.Take(Src.Vfx, TEXT("demain_9"), TEXT("vfx.json > demain_9"));
-	for (const FBSVfxSheet* S : {&Fantassin, &Severe, &Demain9, &Breche, &Petard, &OrbSheet, &TankSlam, &RamStart, &WallCrash, &Items, &DemainHeld, &SevereCharge, &MatchRift, &BrecheMoves})
+	for (const FBSVfxSheet* S : {&Fantassin, &Severe, &Demain9, &Breche, &Petard, &OrbSheet, &TankSlam, &RamStart, &WallCrash, &Items, &DemainHeld, &SevereCharge, &MatchRift, &GateTear, &RiftTear, &BrecheMoves})
 	{
 		if (S->Json.Entries.Num() == 0)
 		{

@@ -3,9 +3,9 @@
 #include "Vfx/BSVfxTypes.h"
 
 /**
- * Faille de partie : la déchirure violette d'un événement de carte, sans dépendance au moteur. Même matière que la très
- * grande Faille des boss (fx_portal.gd > entonnoir, bord déchiré, filaments, air aspiré), à taille de héros.
- * Réglages : Data/vfx.json > match_rift.
+ * Faille de partie : la déchirure violette d'un événement de carte, sans dépendance au moteur. C'est la déchirure des portes
+ * des vagues (BSAaaTear), plus large, sous un trait qui monte au ciel. Réglages : Data/vfx.json > match_rift (Cfg : couleur,
+ * trait, rotation) et match_rift > tear (Rip : la déchirure).
  */
 namespace BSAaaRift
 {
@@ -19,12 +19,14 @@ namespace BSAaaRift
 		float Fade = 1.f;
 		float SizeK = 1.f;
 		float EnergyRef = 4.f;
+		/** Option photosensible. */
+		bool bCalm = false;
 	};
-	/** Ouverture (0 à 1) : la fente monte d'abord, puis s'écarte et respire ; Fade la referme. */
-	BESTSLAYER_API float Opening(const FBSVfxSheet& Cfg, float AgeS, float Fade);
+	/** Ouverture (0 à 1) : l'éclair tombe d'abord, puis les lèvres s'écartent et respirent ; Fade la referme. */
+	BESTSLAYER_API float Opening(const FBSVfxSheet& Rip, float AgeS, float Fade);
 	/** Hauteur finale de la déchirure (cm). */
-	BESTSLAYER_API float HeightCm(const FBSVfxSheet& Cfg, float SizeK);
+	BESTSLAYER_API float HeightCm(const FBSVfxSheet& Rip, float SizeK);
 	/** Cap suivant (degrés) : la face tourne sans à-coup vers le joueur, par le plus court chemin. */
 	BESTSLAYER_API float Turn(const FBSVfxSheet& Cfg, float YawDeg, float WantedDeg, float Dt);
-	BESTSLAYER_API void Draw(FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FBSVfxSheet& Cfg, const FTear& Tear, const FVector& Camera);
+	BESTSLAYER_API void Draw(FBSVfxMesh& Glow, FBSVfxMesh& Dust, const FBSVfxSheet& Cfg, const FBSVfxSheet& Rip, const FTear& Tear, const FVector& Camera);
 }

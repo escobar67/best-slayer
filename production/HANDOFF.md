@@ -11,6 +11,9 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-31, nuit (Claude, fil « Refondre les portails et vortex », posé sur la PR 582) : **portes des vagues, Faille de partie et Porte de l'Arène refaites en déchirures électriques ; plus d'arche de pierre, plus de spirale.**
+  Dessin commun `Vfx/BSAaaTear` (réglages `Data/vfx.json > gate_tear` et `match_rift > tear`), pose dans `ABSMatchMarker::GateOpen`, Porte dans `Vfx/BSHubPortal`. Décisions FX-119 à FX-123.
+  Voir sans PC, sur de vraies captures : `bash unreal/tools/portail-preview/preview.sh <sortie> <captures>`, puis `planche.py`. **Jamais vu dans Unreal : compiler (MSVC), puis filmer une courte scène de vague et le hub (P105).** Son d'ouverture non écouté.
 - 2026-12-31, 18 h (Claude, même fil, PR 582) : **6e relecture (6/10 sur `6c3c7e3f`), mort des boss, ultimes et fin de partie corrigés.** Passage PC : 1 233 tests, 0 rouge, 10 parties gagnées sur 11, 0 plantage.
   Mort d'un boss : le plan s'élargit quand un mur bloque la caméra (`FBSFallShot::Widened`, `Framed`, `end_stage.fall.fov_max_deg`) et le héros sort de la dépouille (`FBSEndShot::StepOut`, seul le décor l'arrête).
   Ultimes : la salle s'assombrit avant la frappe, pour les 4 héros (`Vfx/BSAaaUltHush`, `BSAaaUltStage`, `vfx_aaa.json > ult_stage`) ; images rémanentes de Demain-9, couronne de Sévère plus haute,

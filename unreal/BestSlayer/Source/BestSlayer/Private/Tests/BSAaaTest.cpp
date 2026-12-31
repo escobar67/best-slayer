@@ -10,6 +10,7 @@
 #include "Vfx/BSAaaHit.h"
 #include "Vfx/BSAaaLaser.h"
 #include "Vfx/BSAaaRift.h"
+#include "Vfx/BSAaaTear.h"
 #include "Vfx/BSHubPortal.h"
 #include "Vfx/BSAaaZone.h"
 
@@ -779,17 +780,18 @@ BS_TEST(FBSAaaMatchRiftTest, "BestSlayer.Aaa.Faille.Partie")
 	FAll D;
 	BS_TRUE("Données", D.bOk);
 	const FBSVfxSheet& Cfg = D.Vfx.MatchRift;
-	BS_TRUE("Fermée à la naissance", BSAaaRift::Opening(Cfg, 0.f, 1.f) < 0.001f);
-	BS_TRUE("Grande ouverte ensuite", BSAaaRift::Opening(Cfg, 2.f, 1.f) > 0.9f);
-	BS_TRUE("Elle se referme", BSAaaRift::Opening(Cfg, 2.f, 0.f) < 0.001f);
-	const float High = BSAaaRift::HeightCm(Cfg, 1.f);
+	const FBSVfxSheet& Rip = D.Vfx.RiftTear;
+	BS_TRUE("Fermée à la naissance", BSAaaRift::Opening(Rip, 0.f, 1.f) < 0.001f);
+	BS_TRUE("Grande ouverte ensuite", BSAaaRift::Opening(Rip, 2.f, 1.f) > 0.9f);
+	BS_TRUE("Elle se referme", BSAaaRift::Opening(Rip, 2.f, 0.f) < 0.001f);
+	const float High = BSAaaRift::HeightCm(Rip, 1.f);
 	BS_TRUE("Plus haute qu'un héros, plus basse que celle d'un boss", High > 300.f && High < 600.f);
 	BS_TRUE("Elle tourne par le plus court chemin", BSAaaRift::Turn(Cfg, 170.f, -170.f, 0.1f) > 170.f);
 	BSAaaRift::FTear Tear;
 	Tear.Foot = FVector(300, 200, 50);
 	Tear.AgeS = 2.f;
 	FBSVfxMesh Glow, Dust;
-	BSAaaRift::Draw(Glow, Dust, Cfg, Tear, FVector(1200, 200, 300));
+	BSAaaRift::Draw(Glow, Dust, Cfg, Rip, Tear, FVector(1200, 200, 300));
 	BS_TRUE("Déchirure et gouffre dessinés", Glow.Vertices.Num() > 1000 && Dust.Vertices.Num() > 100);
 	BS_TRUE("Maillages sains", Sane(Glow) && Sane(Dust));
 	// Rien à plat : aucun triangle couché au ras du sol (ni cercle, ni anneau)
@@ -802,8 +804,96 @@ BS_TEST(FBSAaaMatchRiftTest, "BestSlayer.Aaa.Faille.Partie")
 	BS_TRUE("Aucun disque au sol", !bFlat);
 	const int32 Drawn = Glow.Vertices.Num();
 	Tear.Fade = 0.f;
-	BSAaaRift::Draw(Glow, Dust, Cfg, Tear, FVector(1200, 200, 300));
+	BSAaaRift::Draw(Glow, Dust, Cfg, Rip, Tear, FVector(1200, 200, 300));
 	BS_EQ("Refermée : rien", Glow.Vertices.Num(), Drawn);
+	BS_EQ("Aucun réglage manquant", Cfg.Missing.Num() + Rip.Missing.Num(), 0);
+	BS_PASS;
+}
+
+BS_TEST(FBSAaaGateTearTest, "BestSlayer.Aaa.Porte.Dechirure")
+{
+	FAll D;
+	BS_TRUE("Données", D.bOk);
+	const FBSVfxSheet& Cfg = D.Vfx.GateTear;
+	// L'éclair tombe, puis les lèvres claquent en dépassant un peu, puis tiennent
+	BS_TRUE("Rien avant l'annonce", BSAaaTear::CrackAt(Cfg, 0.f) < 0.001f && BSAaaTear::OpenAt(Cfg, -1.f) < 0.001f);
+	BS_TRUE("La fêlure est posée avant l'ouverture (1 s)", BSAaaTear::CrackAt(Cfg, 0.5f) > 0.999f);
+	float Most = 0.f;
+	for (int32 I = 0; I < 60; ++I) { Most = FMath::Max(Most, BSAaaTear::OpenAt(Cfg, static_cast<float>(I) / 60.f)); }
+	BS_TRUE("L'ouverture dépasse sans s'emballer", Most > 1.f && Most < 1.25f);
+	BS_TRUE("Ouverte en moins d'une demi-seconde", BSAaaTear::OpenAt(Cfg, 0.45f) > 0.85f);
+	BS_TRUE("Un souffle bref", BSAaaTear::Surge(Cfg, 0.f) > 0.99f && BSAaaTear::Surge(Cfg, 0.6f) < 0.001f && BSAaaTear::Surge(Cfg, -1.f) < 0.001f);
+	const float High = BSAaaTear::HeightCm(Cfg, 1.f);
+	BS_TRUE("Plus haute qu'un Tank, plus basse qu'une arcade", High > 350.f && High < 600.f);
+
+	BSAaaTear::FTear Tear;
+	Tear.Foot = FVector(300, 200, 50);
+	Tear.TimeS = 2.4f;
+	Tear.Seed = 7;
+	const FVector Eye(1900, 200, 310);
+	const auto Count = [&Cfg](const BSAaaTear::FTear& T, const FVector& From, FBSVfxMesh& Glow, FBSVfxMesh& Dust) { BSAaaTear::Draw(Glow, Dust, Cfg, T, From); return Glow.Vertices.Num() + Dust.Vertices.Num(); };
+	const auto Reach = [&Tear](const FBSVfxMesh& Dust) // demi-largeur du noir au milieu
+	{
+		double Out = 0.0;
+		for (const FVector& V : Dust.Vertices) { Out = FMath::Max(Out, FMath::Abs(V.Y - Tear.Foot.Y)); }
+		return Out;
+	};
+	FBSVfxMesh OpenGlow, OpenDust, ShutGlow, ShutDust, RushGlow, RushDust;
+	Tear.Open = 0.f;
+	BS_TRUE("Fêlure dessinée", Count(Tear, Eye, ShutGlow, ShutDust) > 300);
+	Tear.Open = 1.f;
+	BS_TRUE("Déchirure et noir dessinés", Count(Tear, Eye, OpenGlow, OpenDust) > 1500 && OpenDust.Vertices.Num() > 100);
+	BS_TRUE("Ouverte, elle s'écarte", Reach(OpenDust) > Reach(ShutDust) + 60.0);
+	Tear.SurgeS = 0.05f;
+	Count(Tear, Eye, RushGlow, RushDust);
+	BS_TRUE("Un monstre qui sort la fait souffler", RushGlow.Vertices.Num() > OpenGlow.Vertices.Num());
+	BS_TRUE("Maillages sains", Sane(OpenGlow) && Sane(OpenDust) && Sane(ShutGlow) && Sane(RushGlow) && Sane(RushDust));
+	// Quatre portes au pire : le dessin est refait chaque image
+	BS_TRUE("Budget de quatre portes", 4 * (RushGlow.Vertices.Num() + RushDust.Vertices.Num()) < 32000);
+	// Ni cercle, ni tache, ni racine d'éclair couchée au sol, ni rien dessous
+	bool bFlat = false, bUnder = false;
+	for (const FBSVfxMesh* M : {&OpenGlow, &OpenDust, &RushGlow, &RushDust})
+	{
+		for (int32 I = 0; I + 2 < M->Triangles.Num(); I += 3)
+		{
+			const FVector& A = M->Vertices[M->Triangles[I]];
+			const FVector& B = M->Vertices[M->Triangles[I + 1]];
+			const FVector& C = M->Vertices[M->Triangles[I + 2]];
+			bFlat = bFlat || (A.Z < 54.0 && B.Z < 54.0 && C.Z < 54.0 && FVector::CrossProduct(B - A, C - A).Size() > 400.0);
+			if (M == &OpenGlow || M == &RushGlow) { bUnder = bUnder || A.Z < 30.0; }
+		}
+	}
+	BS_TRUE("Rien à plat au sol", !bFlat);
+	BS_TRUE("Rien de lumineux sous le sol", !bUnder);
+	// De près elle s'efface : rien de lumineux ni de plein contre l'objectif
+	FBSVfxMesh NearGlow, NearDust;
+	BS_EQ("Rien contre l'objectif", Count(Tear, FVector(500, 200, 250), NearGlow, NearDust), 0);
+	BS_TRUE("Elle revient par degrés", BSAaaTear::Near(Cfg, 375.f) > 0.2f && BSAaaTear::Near(Cfg, 375.f) < 0.8f && BSAaaTear::Near(Cfg, 600.f) > 0.999f);
+	Tear.Fade = 0.f;
+	BS_EQ("Refermée : rien", Count(Tear, Eye, NearGlow, NearDust), 0);
+	// Option photosensible : d'une image à l'autre, la lumière totale ne saute pas
+	const auto Swing = [&](bool bCalm)
+	{
+		BSAaaTear::FTear T;
+		T.Foot = Tear.Foot;
+		T.bCalm = bCalm;
+		double Last = -1.0, Worst = 0.0;
+		for (int32 I = 0; I < 90; ++I)
+		{
+			T.TimeS = 2.f + static_cast<float>(I) / 30.f;
+			FBSVfxMesh G, Du;
+			Count(T, Eye, G, Du);
+			double Sum = 0.0;
+			for (const FLinearColor& C : G.Colors) { Sum += static_cast<double>(C.A); }
+			if (Last > 0.0) { Worst = FMath::Max(Worst, FMath::Abs(Sum - Last) / Last); }
+			Last = Sum;
+		}
+		return Worst;
+	};
+	BS_TRUE("Photosensible : aucun claquement", Swing(true) < 0.12);
+	BS_TRUE("Le rouge et le violet restent francs", Cfg.Color(TEXT("color")).R > 8.f * Cfg.Color(TEXT("color")).G && Cfg.Color(TEXT("rift_color")).B > Cfg.Color(TEXT("rift_color")).R);
+	Cfg.N(TEXT("spawn_radius_m"), 0.f);
+	Cfg.N(TEXT("turn_speed"), 0.f);
 	BS_EQ("Aucun réglage manquant", Cfg.Missing.Num(), 0);
 	BS_PASS;
 }
@@ -820,7 +910,7 @@ BS_TEST(FBSAaaHubPortalTest, "BestSlayer.Aaa.Porte.Parvis")
 		FBSVfxMesh Glow, Dust;
 		Portal.TimeS = 3.7f;
 		BSHubPortal::Draw(Glow, Dust, Portal, Eye);
-		BS_TRUE("Tourbillon et gouffre dessinés", Glow.Vertices.Num() > 800 && Dust.Vertices.Num() > 100);
+		BS_TRUE("Déchirure et orage dessinés", Glow.Vertices.Num() > 800 && Dust.Vertices.Num() > 100);
 		BS_TRUE("Maillages sains", Sane(Glow) && Sane(Dust));
 		bool bInside = true;
 		for (const FVector& V : Glow.Vertices)

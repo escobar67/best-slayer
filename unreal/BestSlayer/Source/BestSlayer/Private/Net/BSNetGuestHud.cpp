@@ -838,7 +838,7 @@ int32 UBSNetGuestHudWidget::PaintGuides(const FGeometry& Geo, FSlateWindowElemen
 		if (It->GetKind() != EBSMatchMark::Gate) { continue; }
 		bool bRift = false;
 		FBSMatchGuide Guide;
-		Guide.At = It->GetActorLocation() + FVector(0.0, 0.0, 200.0); // milieu de l'arche
+		Guide.At = It->GetActorLocation() + FVector(0.0, 0.0, 200.0); // milieu de la déchirure
 		Guide.bGate = true;
 		Guide.bAnnounced = !It->IsOpen(bRift);
 		Guide.Color = bRift ? ABSMatchDirector::GuideColor(EBSMatchEventType::Breach) : ABSMatchDirector::GuideColor(EBSMatchEventType::Altar);

@@ -416,7 +416,7 @@ Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants
 - **FX-36. Près d'un danger ennemi, la lame du héros baisse d'éclat.** Le rouge et le vert gardent la priorité à l'œil.
 - **FX-37. Orbe du Tireur grossie de loin (jusqu'à 1,5 fois), à l'image seulement, et toujours plus grande à l'écran en approchant.** Le rayon qui touche ne change pas.
 - **FX-38. Écrasement du corps au saut, au piqué et à l'ultime ; les remparts de Brèche gardent la taille au repos.**
-- **FX-39. Faille de partie : la déchirure des boss à taille de héros (environ 4 m), tournée lentement vers le joueur.** Violette, sans rien à plat au sol. Les deux corps simples ne servent que si le dessin des effets est absent.
+- **FX-39.** ~~Faille de partie : la déchirure des boss à taille de héros (environ 4 m), tournée lentement vers le joueur. Violette, sans rien à plat au sol. Les deux corps simples ne servent que si le dessin des effets est absent.~~ Remplacée par FX-120.
 - **FX-40. Onde de choc des boss : le rang de pierres du front est complet, aucun trou de plus de 80 cm.** Tout l'anneau blesse, l'image ne promet pas de passage. Test `BestSlayer.Vfx.Wave.NoFalseGap`.
 - **FX-41. Un balayage dans une foule : un éclat plein, les suivants réduits de moitié.** On garde les ennemis et le sol lisibles.
 - **FX-42. Limite des zones de danger : une braise cassée qui ne s'éteint jamais**, et les creux se referment à l'approche du coup.
@@ -496,6 +496,11 @@ Tranché du 2026-12-22 au 2026-12-23 par le fil « Finir les effets AAA restants
 - **FX-116. Plusieurs niveaux gagnés à la même image font un seul effet** (V95), plus haut et plus long, pas plus blanc.
 - **FX-117. Le niveau d'un allié se voit, plus bas et plus doux** (V96) : `ABSAaaWorld::LevelUp(acteur, niveaux)`, à appeler par le réseau chez l'invité.
 - **FX-118. Sous un danger annoncé, le cœur des lames et des entailles du héros blanchit moins** (V69). Leur force et leur couleur ne changent pas.
+- **FX-119. Les portes des vagues sont des déchirures électriques rouges, sans pierre** (demande de Juan David, 31/12 : arches de pierre « absolument horribles », il préférait « l'espèce de portail rouge un peu éclair »). `Vfx/BSAaaTear`, `vfx.json > gate_tear` : un éclair tombe à l'annonce, les lèvres claquent à l'ouverture, un souffle à chaque monstre qui sort, puis elles se rejoignent. Rouge du corps à corps, violette pour une vague de Faille. Rien à plat au sol ; elle s'efface entre 5,5 et 2 m de l'œil. `prp_porte_vague` n'est plus chargé.
+- **FX-120. La Faille de partie est la même déchirure, en violet, plus large, sous son trait vers le ciel** (`match_rift > tear`). L'ancienne dessinait des bras de tourbillon et devenait un trait blanc vue de biais. Les très grandes Failles des boss ne changent pas.
+- **FX-121. La Porte de l'Arène tient une déchirure dans son anneau, plus de spirale** : ciel d'orage presque noir, arcs qui sautent des claveaux aux lèvres. Elle garde la teinte froide du parvis (ou celle du foyer choisi) : le rouge reste aux monstres.
+- **FX-122. Le repère du HUD d'une porte porte un éclair au lieu d'une arche, et garde l'acier** : en rouge, il se confondrait avec les flèches de danger.
+- **FX-123. Le souffle de sortie se déduit de l'ennemi né à moins de 4 m depuis moins d'une demi-seconde** : même règle chez l'invité, rien de plus sur le réseau. L'ouverture prend le son `rift_open`, la fermeture `rift_close`, au lieu de la herse de métal.
 
 ## 8. PvP Débordement
 

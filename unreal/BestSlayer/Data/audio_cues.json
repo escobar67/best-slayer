@@ -113,6 +113,8 @@
 		"match.stage_start": "stage_start",
 		"match.group_spawn": "spawn_group",
 		"match.gate_announce": "gate_announce",
+		"match.gate_open": "rift_open",
+		"match.gate_close": "rift_close",
 		"ui.offer_open": "offer_open",
 		"ui.refuse": "ui_refuse",
 		"foyer.palier": "foyer_palier",

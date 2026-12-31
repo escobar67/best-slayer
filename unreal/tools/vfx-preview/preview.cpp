@@ -498,7 +498,7 @@ int main(int Argc, char** Argv)
 	const auto WholeRift = [&](FBSVfxMesh& G, FBSVfxMesh& D, float K)
 	{
 		BSAaaRift::FTear R; R.Foot = WholeRiftAt; R.Toward = FVector(-1, 0, 0); R.AgeS = TimeS; R.SizeK = K; R.EnergyRef = C.Budget.EnergyRef;
-		BSAaaRift::Draw(G, D, C.MatchRift, R, Cam);
+		BSAaaRift::Draw(G, D, C.MatchRift, C.RiftTear, R, Cam);
 	};
 	const auto HubPortal = [&](FBSVfxMesh& G, FBSVfxMesh& D)
 	{
@@ -702,9 +702,9 @@ int main(int Argc, char** Argv)
 				BSArrivalFx::DrawRift(G, D, RiftCfg, R, Cam); }, true, FVector(-620, 90, 260), FVector(1500, 0, 620)},
 		// Faille de partie (E19) : à la distance du combat, puis de loin
 		{"faille_partie", {.18f, .45f, 1.6f, 3.2f}, [](FBSVfxSim&) {}, [](FBSVfxSim&, float) {}, [&](FBSVfxMesh& G, FBSVfxMesh& D) {
-			BSAaaRift::FTear R; R.Foot = FVector(500, 0, 0); R.Toward = FVector(-1, 0, 0); R.AgeS = TimeS; R.EnergyRef = C.Budget.EnergyRef; BSAaaRift::Draw(G, D, C.MatchRift, R, Cam); }, true, FVector(-420, 60, 260), FVector(500, 0, 190)},
+			BSAaaRift::FTear R; R.Foot = FVector(500, 0, 0); R.Toward = FVector(-1, 0, 0); R.AgeS = TimeS; R.EnergyRef = C.Budget.EnergyRef; BSAaaRift::Draw(G, D, C.MatchRift, C.RiftTear, R, Cam); }, true, FVector(-420, 60, 260), FVector(500, 0, 190)},
 		{"faille_partie_loin", {.45f, 1.6f, 3.2f, 3.4f}, [](FBSVfxSim&) {}, [](FBSVfxSim&, float) {}, [&](FBSVfxMesh& G, FBSVfxMesh& D) {
-			BSAaaRift::FTear R; R.Foot = FVector(2600, 200, 0); R.Toward = FVector(-1, 0, 0); R.AgeS = TimeS; R.EnergyRef = C.Budget.EnergyRef; R.Fade = TimeS > 3.3f ? .5f : 1.f; BSAaaRift::Draw(G, D, C.MatchRift, R, Cam); }, true, FVector(-420, 60, 260), FVector(900, 0, 120)},
+			BSAaaRift::FTear R; R.Foot = FVector(2600, 200, 0); R.Toward = FVector(-1, 0, 0); R.AgeS = TimeS; R.EnergyRef = C.Budget.EnergyRef; R.Fade = TimeS > 3.3f ? .5f : 1.f; BSAaaRift::Draw(G, D, C.MatchRift, C.RiftTear, R, Cam); }, true, FVector(-420, 60, 260), FVector(900, 0, 120)},
 		// La Faille telle que la partie la montre (pierres, rayon de repérage, lumière), à sa taille puis à 0,6 (tutoriel)
 		{"portail_hub", {.5f, 1.5f, 2.5f, 3.4f}, [&](FBSVfxSim& S) { S.FloorZ = 0.f; }, [](FBSVfxSim&, float) {}, [&](FBSVfxMesh& G, FBSVfxMesh& D) { HubPortal(G, D); }, true, FVector(500, 0, 300), FVector(1500, 0, 440)},
 		{"portail_biais", {.5f, 1.5f, 2.5f, 3.4f}, [&](FBSVfxSim& S) { S.FloorZ = 0.f; }, [](FBSVfxSim&, float) {}, [&](FBSVfxMesh& G, FBSVfxMesh& D) { HubPortal(G, D); }, true, FVector(700, 700, 200), FVector(1500, 0, 440)},

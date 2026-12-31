@@ -120,6 +120,8 @@ struct BESTSLAYER_API FBSVfxConfig
 
 	/** heroes/<id>.json > vfx, et vfx.json > petard, orb, tank_slam, ram_start, wall_crash, items. */
 	FBSVfxSheet Fantassin, Severe, Demain9, Breche, Petard, OrbSheet, TankSlam, RamStart, WallCrash, Items, SevereCharge, MatchRift;
+	/** vfx.json > gate_tear : portes des vagues ; match_rift > tear : la Faille de partie, mêmes clés (BSAaaTear). */
+	FBSVfxSheet GateTear, RiftTear;
 	/** vfx.json > breche_moves : appui du Bond du bélier, bord des remparts en charge. */
 	FBSVfxSheet BrecheMoves;
 	FBSVfxHeavy FantassinHeavy, SevereHeavy, BrecheHeavy, DemainHeavy;

@@ -4,6 +4,5 @@
 		"autel_pacte": "res://assets/models/props/prp_autel_pacte.glb",
 		"marchand_louche": "res://assets/models/props/prp_marchand_louche.glb"
 	},
-	"breach_chest": "res://assets/models/props/prp_coffre_faille.glb",
-	"gate": "res://assets/models/props/prp_porte_vague.glb"
+	"breach_chest": "res://assets/models/props/prp_coffre_faille.glb"
 }
