@@ -30,13 +30,13 @@ from enemy_trio import around, be, chain, cloth, cyl, dome, drips, eb, fist, Foe
 from boss_forge import band, gear  # noqa: E402
 
 NAME = "enm_soigneur_jeu"
-NACRE = (.720, 1.0, .900)
+NACRE = (.860, 1.0, .960)     # blanc de perle : plus vert, il passait pour un Tireur dans la horde
 LOOK_H = {
     "h_cuivre": dict(base=(.350, .520, .465), base2=(.400, .430, .345), rough=.50, metal=.62, dessous=((.80, .62, .40), .30, 1.0), eclat=.05, rouille=0, arete=1.25, coule=((.52, .76, .66), .80), grain="martele", relief=.0034),
     "h_laiton": dict(base=(.560, .455, .255), base2=(.400, .335, .195), rough=.40, metal=.85, dessous=((.84, .72, .44), .26, 1.0), eclat=.02, rouille=0, arete=1.15, coule=((.27, .40, .33), .60), grain="martele", relief=.0024),
     "h_fer": dict(base=(.245, .255, .275), base2=(.165, .172, .190), rough=.50, metal=.70, dessous=((.66, .69, .73), .32, 1.0), eclat=.03, rouille=.16, arete=1.25, coule=((.08, .075, .075), .3), grain="martele", relief=.0030),
     "h_fonte": dict(base=(.400, .400, .415), base2=(.285, .285, .300), rough=.62, metal=.50, dessous=((.62, .64, .67), .36, 1.0), eclat=.06, rouille=.30, arete=1.2, coule=((.13, .10, .09), .35), grain="coule_fonte", relief=.0046),
-    "h_toile": dict(base=(.730, .715, .655), base2=(.585, .568, .515), rough=.94, metal=0, dessous=((.80, .78, .72), .96, 0), eclat=.08, rouille=0, arete=.45, coule=((.36, .33, .29), .45), grain="toile", relief=.0028),
+    "h_toile": dict(base=(.560, .545, .492), base2=(.430, .415, .370), rough=.94, metal=0, dessous=((.80, .78, .72), .96, 0), eclat=.08, rouille=0, arete=.45, coule=((.36, .33, .29), .45), grain="toile", relief=.0028),
     "h_cuir": dict(base=(.430, .365, .295), base2=(.290, .240, .195), rough=.66, metal=0, dessous=((.66, .56, .44), .84, 0), eclat=.07, rouille=0, arete=1.0, coule=((.13, .10, .08), .45), grain="cuir", relief=.0026),
     "h_creuset": dict(base=(.200, .205, .215), base2=(.120, .122, .130), rough=.72, metal=.25, dessous=((.44, .46, .46), .55, .4), eclat=.10, rouille=0, arete=.9, coule=((.60, .80, .72), .60), grain="coule_fonte", relief=.0050),
     "h_nacre": dict(base=(.480, .740, .640), base2=(.690, .820, .740), rough=.20, metal=0, dessous=((.42, .58, .52), .4, 0), eclat=.04, rouille=0, arete=.2, coule=((.92, .98, .92), .5), grain="emaille", relief=.0030),
@@ -662,7 +662,7 @@ def clips():
         # le contrepoids l'emporte : le creuset saute, les genoux cassent, puis le mât s'abat devant lui et le couche
         jerk = curve([(0, 0), (.14, 1, "sec"), (.45, .5), (1.3, 0)], s)
         fall = curve([(0, 0), (.16, 0), (.52, 1, "chute"), (1.3, 1)], s)
-        fold = curve([(0, 0), (.46, 0), (.86, 1, "chute"), (.94, .955), (1.02, 1), (1.3, 1)], s)
+        fold = curve([(0, 0), (.32, 0), (.74, 1, "chute"), (.83, .94), (.93, 1), (1.3, 1)], s)
         let = curve([(0, 1), (.30, 1), (.44, 0), (1.3, 0)], s)
         lean = curve([(0, 0), (.14, -7, "sec"), (.46, 17, "chute"), (.60, 12), (.86, -4), (1.3, -4)], s)
         return dict(pearl=curve([(0, REST_PEARL), (.12, 1.0, "sec"), (.50, .70), (.86, .45), (1.12, .03)], s), slit=curve([(0, 1), (.70, 1), (.95, .02)], s), tilt=curve([(0, r["tilt"]), (.14, -15, "sec"), (.44, 30, "chute"), (.58, 14), (.72, 26), (.95, 47), (1.3, 47)], s), loc=(-.012 - .03 * fold, -.05 * jerk + .10 * fall + .07 * fold, -.045 - .545 * fall - .105 * fold), hips=(2 - 6 * jerk + 12 * fall + 42 * fold, 4 * fold, -5 * fold),
@@ -709,7 +709,7 @@ def molten(path, wide=256, high=128):
     k = np.clip(.62 + .26 * swirl, 0, 1) * np.clip((y - .18) / .45, 0, 1) ** .8
     slit = np.clip(np.minimum(y, 1 - y) / .28, .12, 1)
     k = np.where(x >= .90, slit, k)
-    low, high_ = np.array((.020, .150, .105)), np.array((1.0, 1.0, 1.0))
+    low, high_ = np.array((.085, .155, .140)), np.array((1.0, 1.0, 1.0))
     rgb = low + (high_ - low) * k[..., None] ** 1.5
     img = bpy.data.images.new("lueur", wide, high, alpha=False)
     out = np.ones((high, wide, 4), np.float32)
