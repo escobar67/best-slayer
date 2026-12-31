@@ -46,6 +46,8 @@ void UBSEnemyBody::TickComponent(float DeltaTime, ELevelTick TickType, FActorCom
 	{
 		return;
 	}
+	UBSModelPresenter* Shown = Enemy->FindComponentByClass<UBSModelPresenter>();
+	if (Shown && Shown->HoldsBodyFall()) { return; } // le pantin place ses os dans le monde : le maillage ne bouge plus sous lui
 	// Réécrite à chaque image : un arrêt sur image rend au maillage la hauteur du moment du coup, il ne doit pas y rester
 	const double Lift = Enemy->StepBodyLift(Mesh->bPauseAnims ? 0.f : DeltaTime);
 	FVector At = Mesh->GetRelativeLocation();
@@ -56,7 +58,7 @@ void UBSEnemyBody::TickComponent(float DeltaTime, ELevelTick TickType, FActorCom
 		Mesh->SetRelativeLocation(At);
 	}
 
-	UBSModelPresenter* Presenter = Enemy->IsDead() ? nullptr : Enemy->FindComponentByClass<UBSModelPresenter>();
+	UBSModelPresenter* Presenter = Enemy->IsDead() ? nullptr : Shown;
 	const UBSClipAnimInstance* Clips = Presenter ? Presenter->Anim() : nullptr;
 	if (!Clips)
 	{

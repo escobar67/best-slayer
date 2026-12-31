@@ -190,6 +190,9 @@
 			"theme_gain_db": { "arena": 0.0, "arena_cour_b": 0.0, "arena_fonderie_a": 0.0, "arena_fonderie_b": 0.0, "arena_radome_a": 0.0, "arena_radome_b": 0.0, "boss_astrarique": 1.0, "boss_contremaitre": 1.0, "boss_grand_recycleur": 1.0, "boss_mere_crachat": 1.0, "boss_contremaitre_final": 1.5, "boss_grand_recycleur_final": 1.5, "boss_mere_crachat_final": 1.5, "boss_astrarique_final": 1.5, "bs_victoire": 1.0, "bs_defaite": 1.0, "bs_egalite": 1.0 }
 		},
 		"events": {
+			"_doc_pantin": "Carcasse d'un petit ennemi qui touche le sol (BSEnemyFall, feedback.json > enemy_ragdoll > landing.gap_s). Prises montées pour le jeu Godot (build_enemy_ragdoll_sfx.py, sur main).",
+			"pantin_chute_leger": { "volume_db": -7.0, "bus": "Effets", "priority": 4, "pitch_var": 0.12, "files": ["pantin_chute_leger_1.wav", "pantin_chute_leger_2.wav", "pantin_chute_leger_3.wav"] },
+			"pantin_chute_lourd": { "volume_db": -5.0, "bus": "Effets", "priority": 4, "pitch_var": 0.08, "files": ["pantin_chute_lourd_1.wav", "pantin_chute_lourd_2.wav", "pantin_chute_lourd_3.wav"] },
 			"_doc_mue": "Pièges laissés par les boss (Data/arena_mue.json) : sortie du sol, puis chaque coup. Prises déjà dans le jeu, plus basses que les attaques d'ennemis et sans jamais faire baisser la musique : elles reviennent toute la partie.",
 			"mue_sort": { "volume_db": -9.0, "bus": "Effets", "priority": 2, "pitch_var": 0.08, "files": ["ue_lieu_pierre_travaille_1.ogg", "ue_lieu_pierre_travaille_2.ogg", "ue_lieu_pierre_travaille_3.ogg"] },
 			"mue_pose": { "volume_db": -9.0, "bus": "Effets", "priority": 2, "pitch_var": 0.1, "files": ["porte_chute_1.wav"] },

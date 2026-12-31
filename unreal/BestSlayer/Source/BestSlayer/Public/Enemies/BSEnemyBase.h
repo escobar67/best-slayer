@@ -212,6 +212,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") FVector2D GetMoveAxes() const;
 	/** La même marche en vitesse réelle (cm/s, monde), non bornée : les pieds suivent aussi une ruée. */
 	FVector GetWalkVelocity() const { return GetVelocity() - KnockbackVelocity; }
+	/** Sens du dernier coup reçu (à plat), d'où qu'il vienne ; nul s'il date d'avant Since (heure du monde). */
+	FVector GetLastBlow(double Since) const { return LastBlowAt >= Since ? LastBlow : FVector::ZeroVector; }
 
 	/** Prépare, porte ou finit sa deuxième attaque (BSLateAttack.h). */
 	UFUNCTION(BlueprintPure, Category = "Best Slayer|Ennemi") bool IsLateAttacking() const { return bLateNow; }
@@ -579,6 +581,8 @@ private:
 	/** Vitesse voulue au dernier pas (cm/s) et recul en cours (cm/s), réappliqués à chaque image. */
 	FVector DesiredVelocity = FVector::ZeroVector;
 	FVector KnockbackVelocity = FVector::ZeroVector;
+	FVector LastBlow = FVector::ZeroVector;
+	double LastBlowAt = -1.0e9;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> OverlayInstance;

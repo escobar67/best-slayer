@@ -137,6 +137,7 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 | P60 | Première attaque du boss et premier ultime de Sévère, cache de shaders vidé | aucune grille grise, aucun à-coup, aucun point visible au centre de l'écran | R05, R81, R82 |
 | P61 | Musique : cinq premières vagues, une pause, une vague pleine, un boss ; relancer `import_audio.py` avant | la batterie porte la vague ; le calme ne sonne pas étouffé ; pas d'entrées et sorties répétées ; reprise de boucle inaudible | S08, S48 à S51 |
 | P100 | Sol de la Fonderie, caméra basse, en marchant et en tournant autour d'une fissure ; relancer `build_fonderie.py` avant | les fissures se creusent et montrent leur paroi ; le grain ne « nage » pas sous les pieds ; ni scintillement au loin, ni perte d'images par seconde | — |
+| P103 | Tuer chaque petit ennemi d'un coup léger puis d'un critique, contre un mur, sur une rampe, en haut d'une marche, avec un objet, le Fissureur pendant qu'il s'enfouit, puis douze d'un coup sur la même image (mesurer) et vingt d'un coup ; comparer avec `bs.Anim.Pantins 0` ; relancer `import_audio.py` avant | le corps part dans le sens du coup, sans saut à l'instant de la mort ; il s'arrête au mur (choc au mur puis au sol), s'empile, épouse la rampe, ne traverse pas le sol, ne se relève pas ; le bouclier du Tank retombe à plat ; il se défait de la tête aux pieds ; le choc s'entend sans couvrir le combat ; pas de perte d'images par seconde | Q-108 |
 
 ## Ensuite
 

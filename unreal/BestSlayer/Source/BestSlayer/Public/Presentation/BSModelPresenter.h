@@ -9,6 +9,7 @@
 #include "Combat/BSHeroCombatComponent.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Presentation/BSDissolveSkin.h"
+#include "Presentation/BSEnemyFall.h"
 #include "Templates/UniquePtr.h"
 #include "BSModelPresenter.generated.h"
 
@@ -90,6 +91,8 @@ public:
 	UBSClipAnimInstance* Anim() const;
 	/** Hauteur du corps au-dessus du sol (cm) : lévitation, sauts de l'ultime. */
 	void SetBodyLift(float LiftCm);
+	/** Mort en pantin (FBSEnemyFall) : personne d'autre ne déplace son maillage. */
+	bool HoldsBodyFall() const { return BodyFall.IsOn(); }
 	/** Vrai si les accessoires du kit (remparts, éclats, lames) sont montrés par leurs vrais modèles. */
 	bool ShowsKitProps() const;
 	/** Garde et pointe de l'arme tenue, dans le monde (presentation.json > weapon) ; faux et sorties intactes sans arme. */
@@ -227,7 +230,17 @@ private:
 	/** Plan de la mort au premier Tick de la dépouille : face au coup, glissade, une des quatre façons de mourir. */
 	void StageCorpse(ABSEnemyBase* Enemy);
 
+	/** Mort en pantin (feedback.json > enemy_ragdoll) ; éteint : le clip de mort et sa mise en scène. */
+	FBSEnemyFall BodyFall;
+	bool bFallTried = false;
+	/** Vitesse de sa marche à la dernière image en vie : la mort arrête l'acteur, le corps garde son élan. */
+	FVector LiveVelocity = FVector::ZeroVector;
+
 	/** Sens et force du dernier coup reçu par l'ennemi, lus au prochain Tick. */
 	FVector StruckPushWorld = FVector::ZeroVector;
 	bool bStruckHeavy = false;
+	/** Lourd aussi par son geste (fin d'enchaînement, plongeon, ultime) : le pantin part plus loin. Heure du coup, -1 : aucun. */
+	bool bStruckHard = false;
+	double StruckAt = -1.0;
+	bool StartBodyFall(ABSEnemyBase& Enemy);
 };

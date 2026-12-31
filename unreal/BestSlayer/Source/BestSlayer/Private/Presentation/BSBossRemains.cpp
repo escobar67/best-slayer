@@ -64,7 +64,11 @@ TArray<FTransform> FBSBossRemains::RestPose(const FReferenceSkeleton& Bones)
 
 FName FBSBossRemains::BoneNamed(const ABSBossBase& Boss, const FString& Name)
 {
-	const USkeletalMeshComponent* Mesh = Boss.GetMesh();
+	return BoneNamed(Boss.GetMesh(), Name);
+}
+
+FName FBSBossRemains::BoneNamed(const USkeletalMeshComponent* Mesh, const FString& Name)
+{
 	if (!Mesh || Name.IsEmpty())
 	{
 		return NAME_None;

@@ -853,6 +853,8 @@ float ABSEnemyBase::ApplyResolvedHit(float Damage, float KnockbackMS, const FVec
 
 	const float KR = Data.KnockbackResist;
 	const FVector Away = EnemyBaseFlat(GetActorLocation() - From).GetSafeNormal();
+	LastBlow = Away;
+	LastBlowAt = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
 	const FVector Push = Away * BSUnits::Meters(KnockbackMS * (1.f - KR));
 	const bool bPushed = BSEnemyRules::PushWins(KnockbackVelocity, Push, Reaction.bStrongestPush);
 	if (bPushed)

@@ -27,6 +27,11 @@ public:
 	/** Avancement de 0 (intact) à 1 (disparu). */
 	void Set(const USkeletalMeshComponent& Mesh, float Progress);
 	bool IsWorn() const { return Skins.Num() > 0; }
+	/** Corps couché loin de son point d'attache (pantin) : la ligne que suit le front, des pieds à la tête (cm, monde). */
+	void Lie(const FVector& InFeet, const FVector& InHead);
+	bool IsLying() const { return bLies; }
+	/** D'où part la mesure du front : les pieds. */
+	FVector FeetOf(const USkeletalMeshComponent& Mesh) const;
 
 	/** Réglages lus une fois pour tout le jeu. */
 	static const FBSDissolveLook& SharedLook();
@@ -41,6 +46,10 @@ private:
 	TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> Skins;
 	FName TopBone;
 	float FallbackHeightM = 2.f;
+	bool bLies = false;
+	FVector LieFeet = FVector::ZeroVector, LieHead = FVector::ZeroVector;
+
+	FVector HeadOf(const USkeletalMeshComponent& Mesh) const;
 };
 
 /** Tout ce que le corps porte en plus de son maillage : lumières et pièces attachées s'éteignent quand le front les atteint. */

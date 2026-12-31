@@ -13,6 +13,7 @@ class UMaterialInstanceDynamic;
 class UPointLightComponent;
 class UMeshComponent;
 class UPoseableMeshComponent;
+class USkeletalMeshComponent;
 struct FReferenceSkeleton;
 
 /**
@@ -32,6 +33,7 @@ public:
 	bool ThrowsPieces() const { return bPieces; }
 	/** Os par nom, tel quel ou avec « : » après « mixamorig » ; None s'il manque. */
 	static FName BoneNamed(const ABSBossBase& Boss, const FString& Name);
+	static FName BoneNamed(const USkeletalMeshComponent* Mesh, const FString& Name);
 	/** Pose de repos dans le repère du maillage. */
 	static TArray<FTransform> RestPose(const FReferenceSkeleton& Bones);
 	/** La corde de la mort tient la chaîne (`chain_ground > at_s`). */
