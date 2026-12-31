@@ -317,9 +317,12 @@ BS_TEST(FBSHeroClothBonesTest, "BestSlayer.HeroCloth.OsDuModele")
 	FBSHeroClothConfig Severe;
 	Severe.Load(ClothFile(), TEXT("severe"));
 	BS_FALSE("Sévère a sa robe", Severe.bWaiting);
+	FBSHeroClothConfig Fighter;
+	Fighter.Load(ClothFile(), TEXT("fantassin"));
+	BS_TRUE("le Fantassin a sa cape, derrière un bras libre", Fighter.bEnabled && !Fighter.bWaiting && Fighter.bFreeArm);
 	FBSHeroClothConfig Nothing;
 	Nothing.Load(FBSFlatJson(), TEXT("fantassin"));
-	BS_FALSE("sans la fiche, rien ne change", Nothing.bEnabled);
+	BS_FALSE("sans la fiche, rien ne change", Nothing.bEnabled || Nothing.bFreeArm);
 	BS_PASS;
 }
 

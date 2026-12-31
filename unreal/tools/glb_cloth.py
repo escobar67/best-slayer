@@ -704,15 +704,24 @@ def loose_ends(spec, hero, glb, old=None, found=None):
     déjà n'est pas compté. Sans lui, seule l'étoffe bouge, sur un corps au repos. found : liste où ranger les triangles étirés
     (primitive, coins, poids des points, premier os d'étoffe)."""
     cloth = Cloth(glb, hero_sheets(spec, hero), None, None, bounds(spec, hero))
-    users = [n for n in cloth.nodes if n.get("skin") == 0 and "mesh" in n]
-    body = max(users, key=lambda n: glb.gltf["accessors"][glb.gltf["meshes"][n["mesh"]]["primitives"][0]["attributes"]["POSITION"]]["count"])
-    prim = glb.gltf["meshes"][body["mesh"]]["primitives"][0]
-    raw = glb.read(prim["attributes"]["POSITION"])
-    world = cloth.world(cloth.nodes.index(body))
-    points = [from_gltf(transform(world, v, 1.0)) for v in raw]
-    weights = [[(int(j), w) for j, w in zip(js, ws) if w > 0.0] for js, ws in zip(
-        read_any(glb, prim["attributes"]["JOINTS_0"]), read_any(glb, prim["attributes"]["WEIGHTS_0"]))]
     first = len(cloth.skin["joints"]) - len(expected_bones(spec, hero))
+    out = []
+    # Toute pièce qui porte de l'étoffe : le corps, ou une cape modelée à part (fantassin_cape.py)
+    for node in [n for n in cloth.nodes if n.get("skin") == 0 and "mesh" in n]:
+        for rank, prim in enumerate(glb.gltf["meshes"][node["mesh"]]["primitives"]):
+            joints = read_any(glb, prim["attributes"]["JOINTS_0"])
+            weights = [[(int(j), w) for j, w in zip(js, ws) if w > 0.0] for js, ws in zip(joints, read_any(glb, prim["attributes"]["WEIGHTS_0"]))]
+            if any(j >= first for held in weights for j, _ in held):
+                out += loose_in(cloth, node, rank, weights, first, old, found)
+    return out
+
+
+def loose_in(cloth, node, rank, weights, first, old, found):
+    glb = cloth.glb
+    prim = glb.gltf["meshes"][node["mesh"]]["primitives"][rank]
+    raw = glb.read(prim["attributes"]["POSITION"])
+    world = cloth.world(cloth.nodes.index(node))
+    points = [from_gltf(transform(world, v, 1.0)) for v in raw]
     triangles = [int(v[0]) for v in read_any(glb, prim["indices"])]
     weld = {}
     of = [weld.setdefault(tuple(round(c, 5) for c in p), i) for i, p in enumerate(points)]
@@ -722,7 +731,7 @@ def loose_ends(spec, hero, glb, old=None, found=None):
     poses = cloth.rig().poses(still=old is None)
     bad = fit.stretched(faces, raw, points, weights, poses)
     if old and bad:
-        attrs = old.gltf["meshes"][body["mesh"]]["primitives"][0]["attributes"]
+        attrs = old.gltf["meshes"][node["mesh"]]["primitives"][rank]["attributes"]
         was = [[(int(j), w) for j, w in zip(js, ws) if w > 0.0] for js, ws in zip(read_any(old, attrs["JOINTS_0"]), read_any(old, attrs["WEIGHTS_0"]))]
         ranks = [n for n in sorted(bad) if all(v < len(was) for v in faces[n]) and not draped(faces[n], weights, first)]
         bad -= {ranks[n] for n in fit.stretched([faces[n] for n in ranks], raw, points, was, poses, fit.RATIO * 0.9, fit.LONG_M * 0.9)}

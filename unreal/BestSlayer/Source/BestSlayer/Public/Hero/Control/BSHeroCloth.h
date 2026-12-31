@@ -70,6 +70,8 @@ struct BESTSLAYER_API FBSHeroClothConfig
 	bool bEnabled = false;
 	/** Le corps en place n'a pas encore sa cape (waiting) : ni os ni simulation, bras gauche libre. La fiche est gardée pour elle. */
 	bool bWaiting = false;
+	/** L'étoffe pend derrière le bras gauche (free_arm) : il garde ses gestes entiers. Faux : bridé sous le tissu (ArmMaxDeg). */
+	bool bFreeArm = false;
 	TArray<FBSClothSheet> Sheets;
 	TArray<FBSClothCollider> Colliders;
 	/** Clips dont la fin du geste fait claquer l'étoffe. */

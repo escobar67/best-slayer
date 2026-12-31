@@ -57,6 +57,7 @@ TSharedPtr<FBSHeroPoseSetup> BSHeroDress::Build(const FString& Hero, const USkel
 			Out->Cape.bEnabled = false;
 			Out->bCapeArm = false;
 		}
+		Out->bCapeArm = Out->bCapeArm && !Out->Cloth.bFreeArm;
 	}
 	HeroDressErrors(Errors);
 	int32 Lost = 0;

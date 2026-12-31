@@ -1264,7 +1264,8 @@
 			"_signature": "Acier de service, affûté chaque soir : stries fines, tabard brûlé aux bords.",
 			"sauf": [
 				"EPEE_TRIPO",
-				"M20F_ARMES"
+				"M20F_ARMES",
+				"FANTASSIN_CAPE"
 			],
 			"emplacements": {
 				"A": {
