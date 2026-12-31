@@ -213,12 +213,12 @@
    "secousse_main_cm": 0.5
   },
   "proc__plunge_plant": {
-   "source": "Greystone Ability_Ultimate, 3,38 à 3,62 s, épée plantée devant, puis garde",
+   "source": "Greystone Ability_Ultimate, 3,38 à 3,50 s, épée plantée devant, retirée dès 0,20 s, puis garde",
    "images_par_s": 60,
-   "duree_s": 0.9667,
+   "duree_s": 0.7667,
    "boucle": false,
-   "pied_le_plus_bas_cm": 0.0,
-   "lame_sous_le_sol_cm": 33.0,
+   "pied_le_plus_bas_cm": -0.0,
+   "lame_sous_le_sol_cm": 32.4,
    "secousse_main_cm": 12.9,
    "impact_s": 0.07,
    "impact_vitesse_max_s": 0.0,
