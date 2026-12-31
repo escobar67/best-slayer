@@ -27,6 +27,7 @@
 #include "ProceduralMeshComponent.h"
 #include "Vfx/BSAaaExtra.h"
 #include "Vfx/BSAaaWorld.h"
+#include "Vfx/BSSoftLamp.h"
 #include "Vfx/BSVfxWorld.h"
 
 namespace BSCombatFxActor
@@ -177,6 +178,7 @@ void ABSCombatFx::BeginPlay()
 		Light->SetAttenuationRadius(FMath::Min(Config.LightRangeM * 100.f, ABSAaaWorld::HitLightRangeCm));
 		Light->SetCastShadows(false);
 		Light->SetLightingChannels(true, true, false);
+		BSSoftLamp::Dress(*Light, Light->AttenuationRadius);
 		Light->SetVisibility(false);
 		Light->RegisterComponent();
 		Lights.Add(Light);
@@ -397,7 +399,8 @@ float ABSCombatFx::KeptShare(const AActor& Target, FName Type, float BlockedWith
 void ABSCombatFx::ShowNumber(const AActor& Target, int32 Damage, bool bCrit, FName Type, float BlockedWithinS)
 {
 	const ABSHeroCharacter* H = Hero.Get();
-	if (!H)
+	const ABSBossBase* Boss = Cast<ABSBossBase>(&Target);
+	if (!H || (Boss && Boss->IsDead())) // un boss qui tombe ne se couvre plus de chiffres
 	{
 		return;
 	}
@@ -468,6 +471,7 @@ void ABSCombatFx::HandleBossDied()
 		}
 		Bosses.RemoveAt(I);
 	}
+	if (Bosses.Num() == 0) { Numbers.Clear(); }
 }
 
 void ABSCombatFx::Flash(const FVector& At, float Energy, const FLinearColor& Color)

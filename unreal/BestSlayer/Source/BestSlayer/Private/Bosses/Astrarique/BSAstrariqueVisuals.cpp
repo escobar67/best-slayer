@@ -570,7 +570,17 @@ void UBSAstrariqueVisuals::BuildOrbitBands()
 			const FVector B = BSAstrariqueMath::DirFromAngle(UE_TWO_PI * static_cast<float>(i + 1) / static_cast<float>(Plates));
 			const float In = FMath::Max(Ring.Radius - ReachCm, 0.f) + AstraBandInsetCm * BSAstrariqueMath::VisualHash(Plate);
 			const float Out = Ring.Radius + ReachCm - AstraBandInsetCm * BSAstrariqueMath::VisualHash(Plate + 17);
-			Veil.Quad(A * In, A * Out, B * Out, B * In);
+			// Dalles disjointes : le sol reste visible entre elles, jamais un aplat
+			constexpr int32 Rows = 3;
+			for (int32 Row = 0; Row < Rows; ++Row)
+			{
+				const int32 Slab = Plate * 7 + Row;
+				if (BSAstrariqueMath::VisualHash(Slab) < 0.3f) { continue; }
+				const float R0 = FMath::Lerp(In, Out, (static_cast<float>(Row) + 0.05f + 0.1f * BSAstrariqueMath::VisualHash(Slab + 3)) / static_cast<float>(Rows));
+				const float R1 = FMath::Lerp(In, Out, (static_cast<float>(Row) + 0.95f - 0.1f * BSAstrariqueMath::VisualHash(Slab + 11)) / static_cast<float>(Rows));
+				const float S0 = 0.04f + 0.12f * BSAstrariqueMath::VisualHash(Slab + 19), S1 = 0.96f - 0.12f * BSAstrariqueMath::VisualHash(Slab + 23);
+				Veil.Quad(FMath::Lerp(A, B, S0) * R0, FMath::Lerp(A, B, S0 * 0.5f) * R1, FMath::Lerp(A, B, S1) * R1, FMath::Lerp(A, B, S1 * 0.95f) * R0);
+			}
 			const float Band = 7.f + 9.f * BSAstrariqueMath::VisualHash(Plate + 29);
 			if (BSAstrariqueMath::VisualHash(Plate + 67) > AstraBandRimGap)
 			{
@@ -664,8 +674,8 @@ void UBSAstrariqueVisuals::TickMoons(float Dt)
 	}
 	// Bandes au sol : montent avec la préparation, s'effacent quand les lunes partent (elles disent alors le danger).
 	BandGrow = Count > 0 && !bTurning ? 1.f : BSAstrariqueMath::Approach(BandGrow, 0.f, Dt, AstraMoonFadeS);
-	AstraLit(BandVeilMaterial, (0.12f + 0.2f * MoonRise) * BandGrow);
-	AstraLit(BandRimMaterial, (1.1f + 1.8f * MoonRise) * BandGrow);
+	AstraLit(BandVeilMaterial, (0.05f + 0.08f * MoonRise) * BandGrow);
+	AstraLit(BandRimMaterial, (0.6f + 0.9f * MoonRise) * BandGrow);
 	OrbitBands->SetVisibility(BandGrow > 0.f && BandVeilMaterial != nullptr);
 
 	AstraLit(MoonHaloMaterial, AstraMoonGlow * FMath::Clamp(MoonGrow, 0.f, 1.f));
@@ -955,8 +965,8 @@ void UBSAstrariqueVisuals::TickDial(float Dt)
 			continue;
 		}
 		const float Pulse = 0.85f + 0.15f * FMath::Sin(Progress * Progress * 40.f);
-		AstraLit(DialVeils[s], 0.15f + 0.2f * Progress);
-		AstraLit(DialRims[s], (1.2f + 1.8f * Progress) * Pulse);
+		AstraLit(DialVeils[s], 0.08f + 0.12f * Progress);
+		AstraLit(DialRims[s], (0.8f + 1.2f * Progress) * Pulse);
 		DialBodies[s]->SetWorldScale3D(FVector(1.f, 1.f, 0.35f + 0.65f * AstraEase(Progress)));
 		DialFronts[s]->SetWorldScale3D(FVector(FMath::Max(Progress, 0.02f), FMath::Max(Progress, 0.02f), 1.f));
 	}

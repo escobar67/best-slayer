@@ -1,5 +1,7 @@
 #include "Presentation/BSEndShot.h"
 
+#include <cmath>
+
 namespace BSEndShotDetail
 {
 	constexpr float ElevMaxDeg = 84.f;
@@ -211,6 +213,37 @@ float FBSEndShot::FreePast(const FVector& Origin, const FVector& Goal, const FVe
 float FBSEndShot::BoneRadius(const FVector& Origin, const FVector& Bone, float RadiusCm)
 {
 	return FMath::Min(RadiusCm, static_cast<float>((Bone - Origin).Size()) * 0.85f);
+}
+
+float FBSEndShot::Foreground(const FPose& Pose, const TArray<FVector>& Bones, float RadiusCm)
+{
+	constexpr int32 Columns = 10;
+	constexpr double Wide = 16.0 / 9.0;
+	const FVector Look = Pose.Aim - Pose.Eye;
+	const double Reach = Look.Size();
+	const FVector Ahead = Look.GetSafeNormal();
+	const FVector Right = FVector::CrossProduct(FVector(0, 0, 1), Ahead).GetSafeNormal();
+	const FVector Up = FVector::CrossProduct(Ahead, Right);
+	const double Half = std::tan(static_cast<double>(FMath::DegreesToRadians(FMath::Clamp(Pose.FovDeg, 5.f, 150.f))) * 0.5);
+	bool Hit[Columns] = {};
+	for (const FVector& Bone : Bones)
+	{
+		const FVector To = Bone - Pose.Eye;
+		const double Depth = FVector::DotProduct(To, Ahead);
+		if (Depth < -static_cast<double>(RadiusCm) || Depth > Reach - 30.0) { continue; } // derrière l'œil ou derrière le héros
+		const double Near = FMath::Max(Depth, 40.0);
+		const double Size = static_cast<double>(RadiusCm) / (Near * Half);
+		if (std::fabs(FVector::DotProduct(To, Up) / (Near * Half)) - Size > 1.0) { continue; } // hors cadre, en haut ou en bas
+		const double Mid = FVector::DotProduct(To, Right) / (Near * Half * Wide);
+		for (int32 Column = 0; Column < Columns; ++Column)
+		{
+			const double At = (static_cast<double>(Column) + 0.5) / static_cast<double>(Columns) * 2.0 - 1.0;
+			Hit[Column] = Hit[Column] || std::fabs(At - Mid) < Size / Wide;
+		}
+	}
+	int32 Eaten = 0;
+	for (const bool bHit : Hit) { Eaten += bHit ? 1 : 0; }
+	return static_cast<float>(Eaten) / static_cast<float>(Columns);
 }
 
 FVector FBSEndShot::StepOut(const FVector& Feet, const TArray<FVector>& Points, float RadiusCm)

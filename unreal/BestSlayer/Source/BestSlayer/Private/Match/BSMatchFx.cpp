@@ -19,6 +19,7 @@
 #include "Vfx/BSAaaExtra.h"
 #include "Vfx/BSAaaWorld.h"
 #include "Vfx/BSDemainFx.h"
+#include "Vfx/BSSoftLamp.h"
 #include "Vfx/BSVfxWorld.h"
 
 namespace
@@ -77,6 +78,7 @@ void ABSMatchFx::BeginPlay()
 		Light->SetAttenuationRadius(FMath::Min(Config.LightRangeM * 100.f, ABSAaaWorld::HitLightRangeCm));
 		Light->SetCastShadows(false);
 		Light->SetLightingChannels(true, true, false);
+		BSSoftLamp::Dress(*Light, Light->AttenuationRadius);
 		Light->SetVisibility(false);
 		Light->RegisterComponent();
 		Lights.Add(Light);
