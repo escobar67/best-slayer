@@ -158,7 +158,7 @@ namespace BSVfxRecipesDetail
 		Tongue(Sim, Hot, At, SizeCm / CmPerM * FMath::Lerp(0.55f, 1.25f, H * H), SizeCm / CmPerM * FMath::Lerp(0.42f, 0.62f, Hash(Seed, 112)), FMath::Lerp(0.2f, 0.34f, Hash(Seed, 113)), 2.6f, Out * 0.5, 0.03f * Hash(Seed, 114));
 	}
 
-	/** Le tranchant des remparts de Brèche : améthyste, cœur ivoire ; la matière du coup est la pierre, pas une nappe. */
+	/** Le tranchant des remparts de Brèche : ivoire allumé, cœur clair ; la matière du coup est la pierre, pas une nappe. */
 	FBSVfxRamp RampartEdge(const FBSVfxConfig& Cfg)
 	{
 		FBSVfxRamp R = Cfg.BrecheRamp;
@@ -216,7 +216,7 @@ namespace BSVfxRecipesDetail
 			P.Color = RampartStone(Cfg, Pick);
 			P.Seed = Pick;
 			Sim.Add(P);
-			if (I % 2 == 0) { RampartGlint(Sim, B.Ramp, P, Out); } // l'améthyste vit sur la tranche, une dalle sur deux
+			if (I % 2 == 0) { RampartGlint(Sim, B.Ramp, P, Out); } // l'ivoire vit sur la tranche, une dalle sur deux
 		}
 	}
 
@@ -536,7 +536,7 @@ namespace BSVfxRecipes
 			W.Ramp = R;
 			Sim.Add(W);
 		}
-		// Le sol sous le rayon se soulève par endroits, et la braise violette monte
+		// Le sol sous le rayon se soulève par endroits, et la braise vert-de-gris monte
 		const FVector Foot = From + Dir * static_cast<double>(LengthCm * Hash(Serial, 157)) + U * static_cast<double>(HalfWidthCm * (2.f * Hash(Serial, 158) - 1.f));
 		Sim.Burst(Cfg.Bursts.Embers, Emit(4.f, 1.3f, 1.f, 1.f, 1.f, HalfWidthCm * 0.6f), Foot, UpZ + Dir * 0.6, Look.Ember);
 		Sim.Burst(Bits(Cfg, Look), Emit(2.f, 1.1f, 1.1f), FVector(Foot.X, Foot.Y, Sim.FloorZ + 8.0), UpZ, Look.DebrisColor);
@@ -1700,7 +1700,9 @@ namespace BSVfxRecipes
 		// Même envergure que la croix de lames du dos (1,2 m)
 		for (int32 I = 0; I < 2; ++I)
 		{
-			FBSVfxBlade B = Sabre(Cfg.FantassinRamp, At, Axis, SpinRad + 0.5f * PI * static_cast<float>(I), 62.f * Scale, 17.f * Scale, 9.f * Scale, Cfg.Fantassin.N(TEXT("boomerang.energy")) * Power);
+			FBSVfxRamp Edge = Cfg.FantassinRamp;
+			Edge.Core = Mix(Edge.Core, Edge.Body, 0.6f); // une lame turquoise qui tourne, pas une étoile blanche
+			FBSVfxBlade B = Sabre(Edge, At, Axis, SpinRad + 0.5f * PI * static_cast<float>(I), 62.f * Scale, 17.f * Scale, 9.f * Scale, Cfg.Fantassin.N(TEXT("boomerang.energy")) * Power);
 			B.Seed = I;
 			B.NearCm = 760.f; // lames parties vers la caméra : elles s'effacent avant de barrer l'image
 			Sim.Hold(B);
@@ -1897,6 +1899,24 @@ namespace BSVfxRecipes
 			FantassinBladeCross(Sim, Cfg, Feet + UpZ * 110.0 + D * FMath::Lerp(Radius, 80.f, Fall), Axis, PI * 0.25f + 5.f * T * T,
 				FMath::Lerp(0.72f, 1.f, Fall) * Size, 0.28f + 0.12f * T);
 		}
+		// L'air se tend : deux croissants bas tournent avec les lames et se resserrent ; le vide se fait juste avant le coup
+		const float Pull = SmoothStep(0.15f, 0.85f, T) * (1.f - SmoothStep(0.92f, 1.f, T));
+		for (int32 I = 0; I < 2 && Pull > 0.02f; ++I)
+		{
+			FBSVfxBlade Draft;
+			Draft.Ramp = Cfg.FantassinRamp;
+			Draft.Ramp.Core = Draft.Ramp.Body;
+			Draft.Ramp.Deep = Mix(Draft.Ramp.Body, FLinearColor(0.f, 0.f, 0.f), 0.5f);
+			Draft.Center = Feet + UpZ * static_cast<double>(45.f + 70.f * static_cast<float>(I));
+			Draft.Dir = Yaw(FVector(1, 0, 0), 180.f * static_cast<float>(I) + 1.6f * Turn);
+			Draft.R0 = Draft.R1 = FMath::Lerp(Radius * 1.9f, Radius * 1.05f, T);
+			Draft.HalfDeg = 58.f;
+			Draft.WidthCm = 30.f;
+			Draft.ThickCm = 6.f;
+			Draft.Energy = 0.55f * Pull;
+			Draft.Seed = 70 + I;
+			Sim.Hold(Draft);
+		}
 	}
 
 	void FantassinStormRelease(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Floor, const FVector& Facing, int32 Count)
@@ -1923,6 +1943,49 @@ namespace BSVfxRecipes
 		Great.Energy = 1.f;
 		Great.NearCm = 330.f;
 		Sim.Add(Great);
+		// La Tempête elle-même : cinq grandes lames d'air empilées en entonnoir, chacune croisée avec la précédente. C'est la forme
+		// de cet ultime, visible de partout ; elle s'ouvre au-dessus des têtes : ni le héros ni un ennemi n'est caché
+		constexpr int32 Tiers = 5;
+		for (int32 I = 0; I < Tiers; ++I)
+		{
+			const float K = static_cast<float>(I) / static_cast<float>(Tiers - 1);
+			FBSVfxBlade Gale;
+			Gale.Ramp = R;
+			Gale.Ramp.Core = Mix(R.Core, R.Body, 0.35f); // empilées, des tranches blanches feraient un aplat
+			Gale.Center = Floor + UpZ * static_cast<double>(FMath::Lerp(255.f, 460.f, K));
+			Gale.Dir = Yaw(Facing, (I % 2 == 0 ? 1.f : -1.f) * FMath::Lerp(24.f, 5.f, K));
+			Gale.R0 = FMath::Lerp(330.f, 600.f, K) * 0.74f;
+			Gale.R1 = FMath::Lerp(330.f, 600.f, K);
+			Gale.HalfDeg = FMath::Lerp(78.f, 92.f, K);
+			Gale.WidthCm = FMath::Lerp(70.f, 125.f, K);
+			Gale.ThickCm = 26.f;
+			Gale.Side = -1.f;
+			Gale.TiltDeg = I % 2 == 0 ? 5.f : -5.f; // croisées : elles tressent le vent
+			Gale.Life = 0.44f + 0.05f * static_cast<float>(I);
+			Gale.Sweep = 0.42f;
+			Gale.Energy = FMath::Lerp(1.15f, 0.85f, K);
+			Gale.DelayS = 0.045f + 0.03f * static_cast<float>(I);
+			Gale.NearCm = 480.f;
+			Gale.bStays = true;
+			Sim.Add(Gale);
+		}
+		// Retombée : l'air chargé finit sa course autour de lui, en filets qui montent
+		for (int32 I = 0; I < 7; ++I)
+		{
+			const FVector D = Yaw(FVector(1, 0, 0), 51.4f * static_cast<float>(I) + 30.f * Hash(I, 88));
+			FBSVfxWisp W;
+			W.From = Floor + D * static_cast<double>(FMath::Lerp(230.f, 380.f, Hash(I, 89))) + UpZ * 40.0;
+			W.To = Floor + Yaw(D, -105.f) * static_cast<double>(FMath::Lerp(170.f, 300.f, Hash(I, 90))) + UpZ * static_cast<double>(FMath::Lerp(260.f, 470.f, Hash(I, 91)));
+			W.Lift = Yaw(D, -50.f) * 190.0;
+			W.Life = FMath::Lerp(0.6f, 0.95f, Hash(I, 92));
+			W.DelayS = StormLandS + 0.1f + 0.05f * static_cast<float>(I % 4);
+			W.Tail = 0.5f;
+			W.RadiusCm = FMath::Lerp(5.f, 11.f, Hash(I, 93));
+			W.Energy = 0.9f;
+			W.bFree = true;
+			W.Ramp = R;
+			Sim.Add(W);
+		}
 		// Second temps, à l'instant où il retombe : la pierre éclate. Esquilles basses près de lui, dalles arrachées plus loin
 		for (int32 I = 0; I < 32; ++I)
 		{
@@ -1943,7 +2006,7 @@ namespace BSVfxRecipes
 			Sim.Fit(P);
 			Sim.Add(P);
 		}
-		Sim.Burst(Cfg.Bursts.Smoke, Emit(S.N(TEXT("ultimate.dust")) * 0.6f, 1.3f, 0.9f, 0.9f, 0.9f, S.N(TEXT("ultimate.dust_radius")) * CmPerM, StormLandS), Floor + UpZ * 15.0, UpZ, S.Color(TEXT("dust.tint")));
+		Sim.Burst(Cfg.Bursts.Smoke, Emit(S.N(TEXT("ultimate.dust")) * 0.6f, 1.3f, 0.9f, 0.9f, 0.9f, S.N(TEXT("ultimate.dust_radius")) * CmPerM, StormLandS), Floor + UpZ * 15.0, UpZ, Mix(S.Color(TEXT("dust.tint")), R.Body, 0.1f)); // poussière éclairée par les lames
 		Sim.Burst(Cfg.Bursts.Debris, Emit(S.N(TEXT("ultimate.debris")) * 2.2f, 1.35f, 0.6f, 1.f, 1.f, Star, StormLandS), Floor + UpZ * 10.0, UpZ, Cfg.Stone);
 		// Les étincelles partent avec les lames, vers le dehors : en gerbe serrée, elles blanchissaient la tête du héros
 		for (int32 I = 0; I < 6; ++I)
@@ -1952,7 +2015,8 @@ namespace BSVfxRecipes
 			Sim.Burst(Cfg.Bursts.Sparks, Emit(S.N(TEXT("ultimate.sparks")) / 8.f, 1.3f, 0.6f), Chest + D * 150.0, (D + UpZ * 0.35).GetSafeNormal(), Mix(R.Core, R.Body, 0.75f));
 			Sim.Burst(Cfg.Bursts.Embers, Emit(3.f, 1.6f, 0.7f, 1.f, 1.f, 40.f), Chest + D * 190.0 - UpZ * 40.0, D, R.Body);
 		}
-		Light(Sim, Feet + UpZ * 150.0, R.Body, S.N(TEXT("ultimate.light_energy")), 900.f, 0.35f);
+		Light(Sim, Feet + UpZ * 150.0, R.Body, S.N(TEXT("ultimate.light_energy")), 1100.f, 0.35f);
+		Light(Sim, Floor + UpZ * 260.0, R.Body, S.N(TEXT("ultimate.light_energy")) * 0.7f, 1200.f, 0.45f, 0.03f, StormLandS); // le sol et les ennemis restent éclairés au second temps
 		if (Cfg.FantassinHeavy.Ultimate > 0.f) { FantassinJaws(Sim, Cfg, Floor, Count); }
 	}
 
@@ -2591,7 +2655,7 @@ namespace BSVfxRecipes
 			{
 				continue;
 			}
-			// Un pan de rempart balayé : des dalles se dressent l'une après l'autre, un fil d'améthyste sur leur tranche
+			// Un pan de rempart balayé : des dalles se dressent l'une après l'autre, un fil d'ivoire allumé sur leur tranche
 			const float Side = static_cast<float>(K);
 			FBSVfxBlade B = BladeFrom(S, TEXT("aaa.arc"), RampartEdge(Cfg), Feet + UpZ * (S.N(TEXT("aaa.arc.height")) * CmPerM), Yaw(F, Side * S.N(TEXT("aaa.arc.yaw_deg"))),
 				S.N(TEXT("aaa.arc.radius")) * (bBoth ? 1.15f : 1.f), S.N(TEXT("aaa.arc.half_deg")));
@@ -2702,11 +2766,11 @@ namespace BSVfxRecipes
 				Sim.Fit(Wall);
 				Sim.Add(Wall);
 				if (Soft < 1.f || I % 2 != 0) { continue; }
-				// L'arête d'améthyste monte le long de la dalle et la dépasse d'une pointe
+				// L'arête d'ivoire monte le long de la dalle et la dépasse d'une pointe
 				RampartGlint(Sim, RampartEdge(Cfg), Wall, D);
 			}
 		}
-		// Éclats de pierre et d'améthyste qui se lèvent au passage du front, plus hauts vers le bord
+		// Éclats de pierre et d'ivoire qui se lèvent au passage du front, plus hauts vers le bord
 		const float R1M = RadiusCm / CmPerM;
 		const int32 Spikes = FMath::Clamp(FMath::RoundToInt(R1M * (Soft < 1.f ? 1.8f : 3.6f)), 5, 20); // côté caméra, deux fois moins
 		const int32 Seed = FMath::RoundToInt(static_cast<float>(Center.X + Center.Y * 3.0));
@@ -2718,12 +2782,12 @@ namespace BSVfxRecipes
 			K1.Base = Center + D * (RadiusCm * K * 0.95f);
 			K1.Dir = (UpZ + D * 0.45).GetSafeNormal();
 			K1.HeightCm = S.N(TEXT("wave.spike_height")) * CmPerM * FMath::Lerp(0.35f, 0.75f, K) * FMath::Lerp(0.7f, 1.2f, Hash(Seed + I, 2)) * FMath::Lerp(0.7f, 1.1f, P);
-			K1.WidthCm = K1.HeightCm * (I % 4 != 0 ? 0.62f : 0.36f); // dalles larges, cristaux fins
+			K1.WidthCm = K1.HeightCm * (I % 4 != 0 ? 0.62f : 0.2f); // dalles larges, aiguilles fines
 			K1.Rise = 0.06f;
 			K1.Hold = S.N(TEXT("wave.hold_s")) * 0.6f;
 			K1.Fall = 0.2f;
 			K1.DelayS = DurS * (1.f - FMath::Pow(1.f - K, 1.f / 3.f));
-			K1.bSolid = I % 4 != 0; // une pointe sur quatre en améthyste, la marque de Brèche
+			K1.bSolid = I % 4 != 0; // une pointe sur quatre en ivoire, la marque de Brèche
 			K1.Color = K1.bSolid ? R.Dust : Cfg.Gem;
 			K1.Energy = 2.2f;
 			Sim.Add(K1);
@@ -2817,7 +2881,7 @@ namespace BSVfxRecipes
 		const FBSVfxRamp Edge = RampartEdge(Cfg);
 		Sim.FloorZ = static_cast<float>(Center.Z);
 		const FBSVfxKeepIn Keep(Sim, Center, F, RadiusCm, 180.f);
-		// Une porte de citadelle encadre le combat : deux donjons sur les côtés, une ogive de pierre et d'améthyste au-dessus des
+		// Une porte de citadelle encadre le combat : deux donjons sur les côtés, une ogive de pierre et d'ivoire au-dessus des
 		// têtes, puis les murailles qui descendent vers les flancs. Rien derrière elle, rien devant les ennemis
 		const auto Raise = [&](float Deg, int32 Way, float SlackDeg, float Tall, float WideCm, float DelayS, float HoldS, int32 Seed)
 		{
@@ -2875,6 +2939,7 @@ namespace BSVfxRecipes
 			L.Energy = Energy;
 			L.DelayS = DelayS;
 			L.Ramp = Edge;
+			L.bStays = true;
 			L.NearCm = 260.f;
 			Sim.Add(L);
 		};
@@ -2887,7 +2952,7 @@ namespace BSVfxRecipes
 			const FBSVfxSpike Keep0 = Raise(33.f, Way, 14.f, 540.f, 160.f, Start, Stay, 360 + Side);
 			const FVector In = (Center - Keep0.Base).GetSafeNormal();
 			Spring[Side] = Keep0.Base + In * 60.0 + UpZ * static_cast<double>(270.f * Power);
-			// L'améthyste coule sur l'arête tournée vers le combat, même si la pierre a dû se baisser
+			// L'ivoire coule sur l'arête tournée vers le combat, même si la pierre a dû se baisser
 			Vein(Keep0.Base + In * static_cast<double>(Keep0.WidthCm * 0.45f), Keep0.Base + In * static_cast<double>(Keep0.WidthCm * 0.3f) + UpZ * static_cast<double>(620.f * Power), 40.f, 2.2f, Start, 0.1f + Stay + 0.18f);
 			Light(Sim, Keep0.Base + In * 150.0 + UpZ * 240.0, Edge.Body, 3.2f, 900.f, 0.6f, 0.04f, Start);
 			Sim.Burst(Cfg.Bursts.Smoke, Emit(3.f, 1.4f, 1.1f, 1.f, 0.55f, 80.f, Start), Keep0.Base + UpZ * 20.0, UpZ * 0.6 - In, Cfg.BrecheRamp.Dust);
@@ -2943,7 +3008,7 @@ namespace BSVfxRecipes
 		const int32 N = 14;
 		for (int32 I = 0; I < N; ++I)
 		{
-			// Lances d'améthyste qui filent du bord vers le centre : tout est attiré, rien n'a encore frappé
+			// Lances d'ivoire qui filent du bord vers le centre : tout est attiré, rien n'a encore frappé
 			const FVector D = Yaw(FVector(1, 0, 0), 137.5f * static_cast<float>(I));
 			FBSVfxRamp R = Cfg.BrecheRamp;
 			R.Body = Cfg.Gem;
@@ -2984,7 +3049,7 @@ namespace BSVfxRecipes
 				P.Color = RampartStone(Cfg, Seed);
 				P.Seed = Seed;
 				Sim.Add(P);
-				if (I >= 1) { RampartGlint(Sim, RampartEdge(Cfg), P, Out); } // l'améthyste vit sur la tranche des dalles
+				if (I >= 1) { RampartGlint(Sim, RampartEdge(Cfg), P, Out); } // l'ivoire vit sur la tranche des dalles
 			}
 			Sim.Burst(Cfg.Bursts.Smoke, Emit(1.f, 0.7f, 0.7f, 0.8f, 0.6f, 30.f, RamS * 0.75f * K), Feet + F * static_cast<double>(330.f * K) + UpZ * 14.0, UpZ * 0.3 - F, Cfg.BrecheRamp.Dust);
 		}
@@ -3035,7 +3100,7 @@ namespace BSVfxRecipes
 		const bool bFull = Ratio >= 1.f;
 		FBSVfxBlade B;
 		B.Ramp = Cfg.BrecheRamp;
-		B.Ramp.Core = Mix(Cfg.BrecheRamp.Core, Cfg.Gem, bFull ? 0.25f : 0.6f); // améthyste, puis blanc à pleine charge
+		B.Ramp.Core = Mix(Cfg.BrecheRamp.Core, Cfg.Gem, bFull ? 0.25f : 0.6f); // ivoire, puis blanc à pleine charge
 		B.Ramp.Body = Mix(Cfg.BrecheRamp.Body, Cfg.Gem, 0.8f);
 		B.Ramp.Deep = Cfg.Gem;
 		B.R0 = B.R1 = S.N(TEXT("edge_radius")) * CmPerM;
@@ -3125,12 +3190,12 @@ namespace BSVfxRecipes
 			P.Base = Start + F * (LengthCm * K) + Side * (WidthCm * 0.5f * Edge * FMath::Lerp(0.6f, 0.95f, Hash(I, 3)));
 			P.Dir = (UpZ + F * 0.35 + Side * (0.25f * Edge)).GetSafeNormal();
 			P.HeightCm = S.N(TEXT("wave.spike_height")) * CmPerM * FMath::Lerp(0.6f, 1.25f, Hash(I, 4));
-			P.WidthCm = P.HeightCm * 0.55f;
 			P.Rise = 0.06f;
 			P.Hold = S.N(TEXT("wave.hold_s"));
 			P.Fall = 0.22f;
 			P.DelayS = Dur * K;
 			P.bSolid = I % 3 != 1;
+			P.WidthCm = P.HeightCm * (P.bSolid ? 0.5f : 0.2f); // la lumière est une aiguille, la pierre a du corps
 			P.Color = P.bSolid ? R.Dust : Cfg.Gem;
 			Sim.Add(P);
 		}
@@ -3198,7 +3263,7 @@ namespace BSVfxRecipes
 		const FBSVfxSheet& S = Cfg.Breche;
 		const FVector F = Flat(Dir);
 		const float Total = Seconds + S.N(TEXT("aaa.citadel.orbit_linger_s"));
-		// Deux pans de rempart qui se resserrent en tournant, en relais : dalles et tranchant d'améthyste, jamais un tour fermé
+		// Deux pans de rempart qui se resserrent en tournant, en relais : dalles et tranchant d'ivoire, jamais un tour fermé
 		const int32 Beats = 4;
 		for (int32 I = 0; I < Beats; ++I)
 		{
@@ -3431,6 +3496,7 @@ namespace BSVfxRecipes
 			Hand.Life = (Span - Born) * 1.3f + 0.1f; // encore franche quand la frappe part
 			Hand.Sweep = 0.12f;
 			Hand.Energy = 1.7f;
+			Hand.bStays = true;
 			Hand.DelayS = Born;
 			Hand.Ramp = Cfg.DemainAt(I % 3);
 			Sim.Add(Hand);
@@ -3479,12 +3545,35 @@ namespace BSVfxRecipes
 				const FVector Side = Yaw(FVector(1, 0, 0), 40.f * Hash(FMath::RoundToInt(static_cast<float>(Feet.X + Feet.Y)), 7) + 70.f + 160.f * static_cast<float>(I));
 				const FVector Foot = Feet + Side * static_cast<double>(R * 0.55f);
 				const FVector Lean = (UpZ + Side * 0.24).GetSafeNormal();
-				Spear(Sim, Cfg.DemainAt(I + 1), Foot + Lean * 820.0, Lean * -1.0, 810.f, 0.95f * Cfg.DemainHeavy.Ultimate, 0.34f, Full, 0.2f, 0.08f * static_cast<float>(I + 1), 700.f);
+				Spear(Sim, Cfg.DemainAt(I + 1), Foot + Lean * 820.0, Lean * -1.0, 810.f, 0.62f * Cfg.DemainHeavy.Ultimate, 0.34f, Full * 0.75f, 0.2f, 0.08f * static_cast<float>(I + 1), 700.f);
 				Light(Sim, Foot + UpZ * 130.0, Ramp.Body, 2.4f, R * 1.6f, 0.16f, 0.02f, 0.08f * static_cast<float>(I + 1));
 			}
 		}
+		// Le cadran : douze heures dressées juste en dedans du bord du coup, qui s'allument l'une après l'autre dans le sens de l'horloge.
+		// Quatre grandes (midi, trois, six, neuf) et huit courtes : on lit une horloge, jamais un cercle au sol
+		constexpr int32 HoursN = 12;
+		for (int32 I = 0; I < HoursN; ++I)
+		{
+			const FVector D = Yaw(FVector(1, 0, 0), 30.f * static_cast<float>(I));
+			const bool bQuarter = I % 3 == 0;
+			FBSVfxSpear Hour;
+			Hour.Ramp = Cfg.DemainAt(I % 3 == 0 ? 0 : 1);
+			Hour.From = Feet + D * static_cast<double>(R * 0.94f) + UpZ * 12.0;
+			Hour.Dir = (UpZ + D * 0.1).GetSafeNormal();
+			Hour.LengthCm = bQuarter ? 360.f : 170.f;
+			Hour.WidthCm = bQuarter ? 30.f : 15.f;
+			Hour.Life = 0.62f - 0.022f * static_cast<float>(I);
+			Hour.Sweep = 0.14f;
+			Hour.Energy = Full * (bQuarter ? 0.8f : 0.55f);
+			Hour.DelayS = 0.05f + 0.022f * static_cast<float>(I);
+			Hour.NearCm = 520.f;
+			Hour.bStays = true;
+			Unveil(Sim, Hour);
+			Sim.Add(Hour);
+		}
 		Flare(Sim, Cfg, Feet + UpZ * 60.0, Ramp.Body, 1.5f);
 		Light(Sim, Feet + UpZ * 130.0, Ramp.Body, 4.f, R * 2.f, 0.16f);
+		Light(Sim, Feet + UpZ * 240.0, Ramp.Body, 2.6f, R * 2.4f, 0.4f, 0.04f, 0.12f);
 		// Deuxième temps : l'instant casse. Le sol se soulève en rayons jusqu'au bord exact, de plus en plus haut
 		constexpr float Beat = 0.13f;
 		const float Turn = 40.f * Hash(FMath::RoundToInt(static_cast<float>(Feet.X + Feet.Y)), 7);
@@ -3499,13 +3588,13 @@ namespace BSVfxRecipes
 				Slate.Base = Feet + Yaw(D, 9.f * (Hash(Pick, 8) - 0.5f)) * static_cast<double>(R * Far);
 				Slate.Dir = (UpZ + D * static_cast<double>(0.35f + 0.5f * Far)).GetSafeNormal();
 				Slate.HeightCm = FMath::Min(R * 0.3f, 130.f) * (0.35f + 0.75f * Far) * FMath::Lerp(0.75f, 1.2f, Hash(Pick, 9));
-				Slate.WidthCm = Slate.HeightCm * 0.55f;
+				Slate.WidthCm = Slate.HeightCm * 0.42f;
 				Slate.Rise = 0.05f;
 				Slate.Hold = 0.22f + 0.12f * Hash(Pick, 10);
 				Slate.Fall = 0.3f;
 				Slate.DelayS = Beat + 0.025f * static_cast<float>(K);
 				Slate.bSolid = true;
-				Slate.Color = Mix(Cfg.Stone, Ramp.Body, 0.06f + 0.14f * Hash(Pick, 11));
+				Slate.Color = Mix(Cfg.Stone, Ramp.Dust, 0.25f + 0.35f * Hash(Pick, 11)); // de la pierre soulevée : seule la lumière lui donne la teinte
 				Slate.Seed = Pick;
 				Sim.Fit(Slate);
 				Sim.Add(Slate);
@@ -3525,6 +3614,7 @@ namespace BSVfxRecipes
 			Left.Life = 0.36f + 0.24f * H;
 			Left.Sweep = 0.08f;
 			Left.Energy = Full * 0.8f;
+			Left.bStays = true;
 			Left.DelayS = Beat + 0.05f;
 			Left.Ramp = Ramp;
 			Sim.Add(Left);

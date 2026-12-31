@@ -375,6 +375,16 @@ BS_TEST(FBSAaaHeroGestureTest, "BestSlayer.Aaa.Heros.CouleurEsquiveGel")
 		}
 		Seen.Add(Own);
 	}
+	// Brèche et Demain-9 frappent en « faille » : c'est leur propre type, il ne ramène pas le violet. Le Fantassin n'en a pas
+	FBSFlatJson Tuned;
+	BS_TRUE("Réglages du jeu", BSVfxTestData::LoadTuned(TEXT("feedback"), Tuned));
+	for (const TCHAR* Id : {TEXT("breche"), TEXT("demain_9")})
+	{
+		const FLinearColor Mine = BSAaaRecipes::HeroColor(Tuned, FString(Id), None);
+		BS_TRUE("Type propre lu", BSAaaRecipes::OwnType(Tuned, FString(Id)) == TEXT("faille"));
+		BS_TRUE("Jamais violet", Mine.G > Mine.B && Mine.R > 0.5f);
+	}
+	BS_TRUE("Une Faille d'objet reste violette pour les autres", BSAaaRecipes::OwnType(Tuned, FString(TEXT("fantassin"))).IsEmpty());
 	FBSVfxSim Sim;
 	const FVector Chest(0, 0, 110);
 	BSAaaRecipes::ReadDodge(Sim, D.Vfx, Chest, FVector(1, 0, 0));
@@ -686,13 +696,13 @@ BS_TEST(FBSAaaRemainsTest, "BestSlayer.Aaa.RestesPropresACorps")
 	BS_TRUE("le coup léger jette un ou deux morceaux par corps", First >= 25 && First <= 75);
 	for (int32 I = 0; I < 10; ++I) { BSAaaRecipes::Death(Crowd, D.Vfx, BSAaaRecipes::MatterOf(Ids[I]), FVector(100.0 * I, 0, 95), 1.9f, Hero, 200 + I, X, 1.f, D.Vfx.RemainsOf(Ids[I])); }
 	BS_TRUE("jamais plus que le plafond", Crowd.CountPieces() <= FBSVfxSim::PiecesMax);
-	// Demain-9 : trois reflets, aucun turquoise ni violet de la Faille
+	// Demain-9 : trois reflets du même citron, aucun turquoise ni violet de la Faille
 	BS_TRUE("reflets lus", D.Vfx.DemainSilk.Num() >= 3);
 	for (int32 I = 0; I < D.Vfx.DemainSilk.Num(); ++I)
 	{
 		const FLinearColor C = D.Vfx.DemainAt(I).Body;
-		BS_TRUE("nacre : le rouge et le bleu portent, jamais le turquoise", C.R > C.G && C.R > 0.4f);
-		BS_FALSE("ni gris ni blanc", C.R - C.G < 0.15f);
+		BS_TRUE("citron : le rouge et le vert portent, jamais le turquoise ni le violet", C.R > 0.4f && C.G > 0.4f && C.B < C.R && C.B < C.G);
+		BS_FALSE("ni gris ni blanc", FMath::Max(C.R, C.G) - C.B < 0.15f);
 	}
 	BS_PASS;
 }

@@ -668,7 +668,7 @@ void BSAaaRecipes::Struck(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matte
 		// La lame ripe : limaille brûlante qui revient vers le héros en éventail serré, et des copeaux sur un gros coup
 		const FVector Back = (Up * 0.8 - F).GetSafeNormal();
 		// Cuivre brûlé et non jaune pâle : sur une tôle claire ou de l'os, la limaille pâle disparaissait
-		Sim.Burst(Cfg.Bursts.Sparks, Some(FMath::Max(FMath::RoundToInt((bBig ? 26.f : 12.f) * Share), 4), Push * 1.1f, bBig ? 0.95f : 0.8f, 1.f, 0.f, 0.42f), At, Back, BSVfxMath::Mix(Cfg.Fire.Hot, FLinearColor(0.62f, 0.09f, 0.01f), 0.9f));
+		Sim.Burst(Cfg.Bursts.Sparks, Some(FMath::Max(FMath::RoundToInt((bBig ? 15.f : 8.f) * Share), 4), Push * 1.1f, bBig ? 0.95f : 0.8f, 1.f, 0.f, 0.42f), At, Back, BSVfxMath::Mix(Cfg.Fire.Hot, FLinearColor(0.62f, 0.09f, 0.01f), 0.9f));
 		// Et quelques copeaux sombres, qui se détachent sur le clair là où une lumière ne peut pas
 		if (!bBig && Share > 0.5f) { Sim.Burst(Cfg.Bursts.Scrap, Some(3, 0.6f, 0.9f, 0.8f), At, Back, FLinearColor(0.035f, 0.03f, 0.028f)); }
 		if (bBig && !Of) { Sim.Burst(Cfg.Bursts.Scrap, Some(3 + W, 0.7f, 0.5f, 0.7f), At, Spray, Cfg.Metal); }
@@ -714,7 +714,8 @@ void BSAaaRecipes::Struck(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matte
 			}
 			Sim.Add(Drop);
 		}
-		if (bBig) { Sim.Burst(Cfg.Bursts.Embers, Some(8 + 3 * W, 1.6f, 0.8f, 0.7f), At, Spray, R.Body); }
+		// La lumière du coup file dans son sens, en traits : posée en grains sur le corps, elle le couvrait de losanges
+		if (bBig) { Sim.Burst(Cfg.Bursts.Sparks, Some(5 + 2 * W, 1.25f, 0.7f, 0.75f), At, Spray, R.Body); }
 		break;
 	}
 	if (Weight == EWeight::Finisher)
@@ -735,7 +736,7 @@ void BSAaaRecipes::Struck(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matte
 			Sim.Add(S);
 		}
 		Sim.Burst(Cfg.Bursts.Flare, Some(1, 1.f, 1.5f * Loud), At, F, R.Core);
-		Sim.Burst(Cfg.Bursts.Embers, Some(14, 1.7f, 1.f, 0.8f), At, Spray, Color);
+		Sim.Burst(Cfg.Bursts.Sparks, Some(8, 1.7f, 0.9f, 0.9f), At, Spray, Color);
 		Sim.Burst(Cfg.Bursts.Smoke, Some(3, 1.2f, 0.7f, 0.8f, 20.f, 0.35f), At, F + Up * 0.2, Cfg.Soot);
 	}
 }
@@ -855,12 +856,12 @@ void BSAaaRecipes::Death(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, EMatter Matter
 		{
 			Sim.Burst(Cfg.Bursts.Smoke, Far(Some(1, 2.6f, 0.6f * K, 0.5f, Tall * 0.2f, 1.1f)), At + Up * static_cast<double>(Tall * (0.5f * static_cast<float>(I) - 0.4f)), (BSVfxMath::Yaw(Thrown, 34.f * static_cast<float>(I - 1)) + Up * 0.2).GetSafeNormal(), Of->Spill);
 		}
-		if (Matter == EMatter::Metal) { Sim.Burst(Cfg.Bursts.Sparks, Far(Some(N(8.f), 0.9f, 0.7f, 0.8f, Tall * 0.3f)), At, Up, Cfg.Fire.Hot); }
+		if (Matter == EMatter::Metal) { Sim.Burst(Cfg.Bursts.Sparks, Far(Some(N(4.f), 0.9f, 0.7f, 0.8f, Tall * 0.3f)), At, Up, Cfg.Fire.Hot); }
 	}
 	else if (Matter == EMatter::Metal)
 	{
 		Sim.Burst(Cfg.Bursts.Scrap, Far(Some(N(11.f), 0.8f, 0.9f, 1.f, Tall * 0.4f)), At, Up, Cfg.Metal);
-		Sim.Burst(Cfg.Bursts.Sparks, Far(Some(N(16.f), 0.9f, 0.7f, 1.f, Tall * 0.3f)), At, Up, Cfg.Fire.Hot);
+		Sim.Burst(Cfg.Bursts.Sparks, Far(Some(N(8.f), 0.9f, 0.7f, 1.f, Tall * 0.3f)), At, Up, Cfg.Fire.Hot);
 	}
 	else if (Matter == EMatter::Stone)
 	{
@@ -1168,6 +1169,11 @@ bool FBSAaaLevelUpLook::Load(const FBSFlatJson& Aaa, TArray<FString>& OutErrors)
 FString BSAaaRecipes::HeroColorKey(const FString& HeroId)
 {
 	return FString(TEXT("impact.hero_colors.")) + HeroId;
+}
+
+FString BSAaaRecipes::OwnType(const FBSFlatJson& Feedback, const FString& HeroId)
+{
+	return Feedback.TextOr(FString(TEXT("impact.hero_own_type.")) + HeroId, FString());
 }
 
 FLinearColor BSAaaRecipes::HeroColor(const FBSFlatJson& Feedback, const FString& HeroId, const FLinearColor& Fallback)

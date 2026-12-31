@@ -16,14 +16,15 @@ namespace BSVfxSimDetail
 		return NearCm > 0.f ? BSVfxMath::SmoothStep(NearCm * 0.4f, NearCm, static_cast<float>((At - Camera).Size())) : 1.f;
 	}
 
-	/** Tout éclat ou débris entre l'œil et le héros s'efface avant de cacher le combat ; à la distance du héros il est entier. */
-	constexpr float EyeGlowCm = 330.f;
+	/** Une pierre ou un débris entre l'œil et le héros s'efface avant de cacher le combat ; la lumière suit Budget.EyeCm. */
 	constexpr float EyeSolidCm = 260.f;
 	/** Plus grande part de la distance à l'œil qu'une pierre du héros occupe, en hauteur : un quart d'image, jamais un mur. */
 	constexpr float StoneSpan = 0.24f;
 	/** De même pour la demi-taille d'un débris et pour un éclat de lumière. */
 	constexpr float ChunkSpan = 0.042f;
 	constexpr float ShardSpan = 0.03f;
+	/** Et pour une braise : un grain, à toute distance. */
+	constexpr float GrainSpan = 0.007f;
 
 	/** Taille tenue sous Span fois la distance à l'œil. */
 	float Capped(float SizeCm, const FVector& At, const FVector& Eye, float Span)
@@ -661,6 +662,7 @@ void FBSVfxSim::Add(const FBSVfxBlade& B)
 {
 	FBSVfxBlade N = B;
 	N.bFoe = B.bFoe || bFoeStones || bSignal;
+	if (!N.bFoe) { N.Life = FMath::Min(N.Life, N.bStays ? Budget.DriftMaxS : Budget.SwingMaxS); }
 	N.Tier = Rank(B.Tier, false);
 	N.Age = -B.DelayS;
 	N.Seed = ++Serial;
@@ -671,6 +673,7 @@ void FBSVfxSim::Add(const FBSVfxSpear& S)
 {
 	FBSVfxSpear N = S;
 	N.bFoe = S.bFoe || bFoeStones || bSignal;
+	if (!N.bFoe) { N.Life = FMath::Min(N.Life, N.bStays ? Budget.DriftMaxS : Budget.SwingMaxS); }
 	N.Tier = Rank(S.Tier, false);
 	N.Age = -S.DelayS;
 	N.Seed = ++Serial;
@@ -961,6 +964,7 @@ FVector FBSVfxWisp::Path(float T) const
 void FBSVfxSim::Add(const FBSVfxWisp& W)
 {
 	FBSVfxWisp N = W;
+	N.Life = FMath::Min(N.Life, Budget.DriftMaxS);
 	N.Tier = Rank(W.Tier, false);
 	N.Age = -W.DelayS;
 	N.Seed = ++Serial;
@@ -1628,6 +1632,11 @@ void FBSVfxSim::Build(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust,
 	}
 }
 
+float FBSVfxSim::EyeFade(const FVector& At, const FVector& Camera, float OwnCm, bool bFoe) const
+{
+	return BSVfxSimDetail::FarFrom(At, Camera, bFoe ? Budget.FoeEyeCm : FMath::Max(OwnCm, Budget.EyeCm));
+}
+
 void FBSVfxSim::BuildParticles(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust, FBSVfxMesh& Solid) const
 {
 	using namespace BSVfxSimDetail;
@@ -1675,25 +1684,28 @@ void FBSVfxSim::BuildParticles(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMe
 			Block(Solid, P.Pos - Axis * (S * 0.8f), X * S, Y * (S * 0.55f), Axis * (S * FMath::Lerp(1.2f, 2.3f, Hash(P.Seed, 45))), FMath::Lerp(0.55f, 0.95f, Hash(P.Seed, 44)), Col, Col, P.Seed, P.bFar);
 			continue;
 		}
-		const float Clear = FarFrom(P.Pos, Camera, EyeGlowCm);
+		const float Clear = EyeFade(P.Pos, Camera, 0.f, P.bLoud);
 		if (Clear <= 0.f) { continue; }
 		const float Left = (P.bLoud ? 1.f : FBSVfxFoeBlow::Left(FoeBlows, P.Pos) * Quiet(P.Tier, P.Pos)) * Clear;
 		if (P.Kind == EBSVfxPart::Flare)
 		{
-			// Éclat en étoile irrégulière : jamais un disque
+			// Éclair de contact : un cœur vif et quatre rais en aiguille, dont deux dominent. Tout s'éteint vers le bord : ni disque, ni papier découpé
 			const FVector Right = FVector::CrossProduct(FVector(0, 0, 1), View).GetSafeNormal();
 			const FVector Up = FVector::CrossProduct(View, Right);
 			const float A = Alpha(Budget.EnergyRef * P.Alpha * (P.bLoud ? 1.f : Calm) * Left, FMath::Square(1.f - T));
 			const FLinearColor Core = BSVfxMath::WithAlpha(Mix(P.Color, FLinearColor(1.f, 1.f, 1.f), 0.3f * Left), A);
 			const FLinearColor Edge = BSVfxMath::WithAlpha(P.Color, 0.f);
-			for (int32 R = 0; R < 9; ++R)
+			constexpr int32 Rim = 8;
+			FVector Star[Rim];
+			for (int32 R = 0; R < Rim; ++R)
 			{
-				const float Angle = P.Spin + 2.f * PI * (static_cast<float>(R) + 0.5f * Hash(P.Seed, 50 + R)) / 9.f;
-				const float Long = Size * 0.5f * FMath::Lerp(0.35f, 1.f, Hash(P.Seed, 60 + R));
-				const FVector D = Right * FMath::Cos(Angle) + Up * FMath::Sin(Angle);
-				const FVector Side = Up * FMath::Cos(Angle) - Right * FMath::Sin(Angle);
-				const float Half = Size * 0.055f * (1.f - T * 0.7f);
-				Glow.Tri(P.Pos - Side * Half, P.Pos + Side * Half, P.Pos + D * Long, Core, Core, Edge, Sharp, Sharp, Sharp);
+				const float Angle = P.Spin + 2.f * PI * (static_cast<float>(R) + 0.35f * (Hash(P.Seed, 50 + R) - 0.5f)) / static_cast<float>(Rim);
+				const float Long = R % 4 == 0 ? FMath::Lerp(0.85f, 1.1f, Hash(P.Seed, 60 + R)) : R % 2 == 0 ? FMath::Lerp(0.3f, 0.6f, Hash(P.Seed, 60 + R)) : 0.13f * (1.f - 0.6f * T);
+				Star[R] = P.Pos + (Right * FMath::Cos(Angle) + Up * FMath::Sin(Angle)) * static_cast<double>(Size * 0.5f * Long);
+			}
+			for (int32 R = 0; R < Rim; ++R)
+			{
+				Glow.Tri(P.Pos, Star[R], Star[(R + 1) % Rim], Core, Edge, Edge, Sharp, Sharp, Sharp);
 			}
 			continue;
 		}
@@ -1705,8 +1717,10 @@ void FBSVfxSim::BuildParticles(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMe
 			// L'arrêt net se lit : éclat vif pendant l'élan, puis tenu plus bas
 			const FLinearColor Bright = BSVfxMath::WithAlpha(Mix(P.Color, FLinearColor(1.f, 1.f, 1.f), 0.35f), Alpha((P.Age < P.Dash ? 3.4f : 2.f) * Left, 1.f));
 			const FLinearColor Dim = BSVfxMath::WithAlpha(P.Color, Alpha(1.6f * Clear, 1.f));
-			Glow.Tri(P.Pos - D * (S * 0.9f), P.Pos + Side * (S * 0.3f), P.Pos + D * (S * 0.9f), Dim, Bright, Dim, Sharp, Sharp, Sharp);
-			Glow.Tri(P.Pos - D * (S * 0.9f), P.Pos + D * (S * 0.9f), P.Pos - Side * (S * 0.3f), Dim, Dim, Dim, Sharp, Sharp, Sharp);
+			// Écharde de verre : une arête vive d'une pointe à l'autre, deux flancs qui se perdent
+			const FLinearColor Lost = BSVfxMath::WithAlpha(P.Color, 0.f);
+			Glow.Tri(P.Pos - D * (S * 1.4f), P.Pos + Side * (S * 0.1f), P.Pos + D * (S * 1.4f), Dim, Lost, Bright, Sharp, Sharp, Sharp);
+			Glow.Tri(P.Pos - D * (S * 1.4f), P.Pos + D * (S * 1.4f), P.Pos - Side * (S * 0.16f), Dim, Bright, Lost, Sharp, Sharp, Sharp);
 			continue;
 		}
 		// Étincelle (trait) ou braise (losange court qui scintille)
@@ -1717,13 +1731,22 @@ void FBSVfxSim::BuildParticles(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMe
 		if (P.Kind == EBSVfxPart::Spark)
 		{
 			const FLinearColor Head = BSVfxMath::WithAlpha(Mix(P.Color, FLinearColor(1.f, 1.f, 1.f), FMath::Clamp(0.5f * FMath::Min(P.Alpha, 1.f) * Left - T, 0.f, 1.f)), Alpha(Budget.EnergyRef * P.Alpha * Left, Fade));
-			Glow.Tri(P.Pos - Side, P.Pos + Side, P.Pos - Along * FMath::Clamp(Speed * 0.05f, 10.f, 80.f), Head, Head, BSVfxMath::WithAlpha(P.Color, 0.f), Sharp, Sharp, Sharp);
+			// Trait de métal en fusion : pointe devant, ventre mince, longue queue. L'arête centrale brille, les bords n'ont pas de contour
+			const FLinearColor Lost = BSVfxMath::WithAlpha(P.Color, 0.f);
+			const float Trace = FMath::Min(FMath::Clamp(Speed * 0.075f, 12.f, 120.f) * FMath::Lerp(1.f, 0.55f, T), 12.f + 1.4f * Speed * P.Age); // jamais derrière le point de contact
+			const FVector Tip = P.Pos + Along * static_cast<double>(FMath::Min(Trace * 0.22f, 14.f)), Tail = P.Pos - Along * static_cast<double>(Trace);
+			Glow.Tri(Tip, P.Pos - Side * 0.8, Tail, Head, Lost, Lost, Sharp, Sharp, Sharp);
+			Glow.Tri(Tip, Tail, P.Pos + Side * 0.8, Head, Lost, Lost, Sharp, Sharp, Sharp);
 			continue;
 		}
 		const float Twinkle = 0.75f + 0.25f * FMath::Sin(P.Age * 23.f + P.Spin);
 		const FLinearColor C = BSVfxMath::WithAlpha(P.Color, Alpha(3.f * P.Alpha * Left, Fade * Twinkle));
-		const FVector Long = Along * FMath::Clamp(Size * 1.2f + Speed * 0.012f, 2.f, 26.f);
-		Glow.Quad(P.Pos - Long, P.Pos + Side * 0.6, P.Pos + Long, P.Pos - Side * 0.6, BSVfxMath::WithAlpha(P.Color, 0.f), C, C, C, Sharp, Sharp, Sharp, Sharp);
+		const float Grain = Capped(Size, P.Pos, Camera, GrainSpan);
+		const FVector Long = Along * FMath::Clamp(Grain * 1.2f + Speed * 0.012f, 1.5f, 26.f);
+		const FVector Flank = Side * static_cast<double>(0.45f * Grain / FMath::Max(Size, 0.01f));
+		// Braise : un grain vif et sa traîne ; les flancs se perdent, on ne voit pas de losange
+		const FLinearColor Lost = BSVfxMath::WithAlpha(P.Color, 0.f);
+		Glow.Quad(P.Pos - Long * 1.3, P.Pos + Flank, P.Pos + Long, P.Pos - Flank, Lost, BSVfxMath::WithAlpha(P.Color, C.A * 0.25f), C, BSVfxMath::WithAlpha(P.Color, C.A * 0.25f), Sharp, Sharp, Sharp, Sharp);
 	}
 	Puffs.Sort([](const FPuff& A, const FPuff& B) { return A.Dist > B.Dist; });
 	for (const FPuff& Puff : Puffs)
@@ -1739,7 +1762,7 @@ void FBSVfxSim::BuildParticles(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMe
 		const FVector Right = (Right0 * C + Up0 * S) * Size;
 		const FVector Up = (Up0 * C - Right0 * S) * Size;
 		// Une bouffée collée à la caméra s'efface : jamais un écran bouché
-		const float Near = SmoothStep(80.f, 260.f, FMath::Sqrt(static_cast<float>(Puff.Dist)));
+		const float Near = EyeFade(P.Pos, Camera, P.Size * P.Grow1, P.bLoud);
 		const FLinearColor Col = BSVfxMath::WithAlpha(P.Color, P.Alpha * FMath::Clamp(T / 0.12f, 0.f, 1.f) * (1.f - T) * Near * (P.bLoud ? 1.f : Calm * Quiet(P.Tier, P.Pos)));
 		const float V = 10.f * static_cast<float>(1 + P.Seed % 8);
 		Dust.Quad(P.Pos - Right - Up, P.Pos + Right - Up, P.Pos + Right + Up, P.Pos - Right + Up, Col, Col, Col, Col,
@@ -1795,7 +1818,7 @@ void FBSVfxSim::BuildTongue(const FBSVfxTongue& T, const FVector& Camera, FBSVfx
 	const float Pack = T.bFoe ? 0.f : FlamePack(T);
 	const FLinearColor Heart = Mix(T.Ramp.Core, Mix(T.Ramp.Body, T.Ramp.Deep, 0.25f), FMath::Min(Dye * 1.6f + (T.bFoe ? 0.f : 0.42f) + 0.6f * Pack, 1.f));
 	const FLinearColor Flesh = Mix(T.Ramp.Body, T.Ramp.Deep, 0.45f * Dye);
-	const float Fade = (1.f - SmoothStep(0.55f, 1.f, L)) * Room * FarFrom(T.Base + FVector(0, 0, T.HeightCm * 0.4f), Camera, T.bFoe ? 0.f : EyeGlowCm)
+	const float Fade = (1.f - SmoothStep(0.55f, 1.f, L)) * Room * EyeFade(T.Base + FVector(0, 0, T.HeightCm * 0.4f), Camera, 0.f, T.bFoe)
 		* (T.bFoe ? 1.f : BeforeHero(T.Base, T.RadiusCm, Camera)) * (1.f - 0.45f * Pack);
 	constexpr int32 Rows = 8;
 	FVector Mid[Rows + 1];
@@ -1817,7 +1840,8 @@ void FBSVfxSim::BuildTongue(const FBSVfxTongue& T, const FVector& Camera, FBSVfx
 			Half[B][R] = Right * (W * (1.f - 0.62f * SmoothStep(0.12f, 0.6f, V) * Bite));
 		}
 		const float Detach = SmoothStep((L - 0.45f) * 1.4f - 0.25f, (L - 0.45f) * 1.4f + 0.05f, V);
-		const float A = Fade * Detach * (1.f - V * V * 0.55f) * FMath::Lerp(0.12f, 1.f, SmoothStep(0.f, 0.32f, V)); // le pied se fond dans le sol
+		const float A = Fade * Detach * (1.f - V * V * 0.55f) * FMath::Lerp(0.12f, 1.f, SmoothStep(0.f, 0.32f, V)) // le pied se fond dans le sol
+			* EyeFade(Mid[R], Camera, 0.f, T.bFoe);
 		Core[R] = BSVfxMath::WithAlpha(V < 0.45f ? Mix(Heart, Flesh, V / 0.45f) : Mix(Flesh, T.Ramp.Deep, (V - 0.45f) / 0.55f),
 			Alpha(T.Energy * (T.bFoe ? FMath::Lerp(1.5f, 0.8f, V) : FMath::Lerp(0.78f, 0.75f, V)), A));
 		Edge[R] = BSVfxMath::WithAlpha(T.Ramp.Deep, Alpha(T.Energy * 0.35f, A));
@@ -1891,7 +1915,7 @@ void FBSVfxSim::BuildBlade(const FBSVfxBlade& B, bool bHeld, const FVector& Came
 			}
 		}
 		const float Left = B.bFoe ? 1.f : FBSVfxFoeBlow::Left(FoeBlows, P[I][1]);
-		Show *= FarFrom(P[I][1], Camera, B.NearCm) * (1.f - 0.5f * Yield) * Left;
+		Show *= EyeFade(P[I][1], Camera, B.NearCm, B.bFoe) * (1.f - 0.5f * Yield) * Left;
 		C[I][0] = BSVfxMath::WithAlpha(Mix(B.Ramp.Body, B.Ramp.Core, Left), Alpha(B.Energy * 1.6f, Show));
 		C[I][1] = BSVfxMath::WithAlpha(B.Ramp.Body, Alpha(B.Energy, Show));
 		C[I][2] = BSVfxMath::WithAlpha(B.Ramp.Deep, Alpha(B.Energy * 0.35f, Show));
@@ -1945,7 +1969,7 @@ void FBSVfxSim::BuildSpear(const FBSVfxSpear& S, const FVector& Camera, FBSVfxMe
 			// Fuseau : les deux bouts finissent en pointe, jamais coupés droit
 			const float W = T < 0.62f ? FMath::Lerp(0.02f, 1.f, SmoothStep(0.f, 0.62f, T)) : FMath::Lerp(1.f, 0.f, (T - 0.62f) / 0.38f);
 			const float Slim = S.TipCm > 0.f ? FMath::Lerp(S.TipThin, 1.f, SmoothStep(S.TipCm, S.TipCm * 1.6f, S.LengthCm * Head * (1.f - T))) : 1.f;
-			const float Far = FarFrom(Mid[I], Camera, S.NearCm) * Slim;
+			const float Far = EyeFade(Mid[I], Camera, S.NearCm, S.bFoe) * Slim;
 			const float Left = S.bFoe ? 1.f : FBSVfxFoeBlow::Left(FoeBlows, Mid[I]);
 			Half[I] = Wide * (W * Far);
 			const float Tear = SmoothStep(L * 1.3f - 0.4f, L * 1.3f - 0.05f, T);
@@ -2045,14 +2069,16 @@ void FBSVfxSim::BuildSpike(const FBSVfxSpike& S, FBSVfxMesh& Glow, FBSVfxMesh& S
 		Block(Solid, Foot + Shoulder, X * 0.56 + Y * 0.12, Y * 0.6 - X * 0.1, Tip - Shoulder + Slip, FMath::Lerp(0.12f, 0.34f, Hash(S.Seed, 74)), Fresh, Raw, S.Seed * 2 + 1, bFar, bShowBacks ? nullptr : &LastEye);
 		return;
 	}
-	const FVector P[4] = {S.Base - X, S.Base - Y, S.Base + X, S.Base + Y};
-	const FLinearColor Low = BSVfxMath::WithAlpha(S.Color, Alpha(S.Energy * 0.25f, K));
-	const FLinearColor Lit = BSVfxMath::WithAlpha(Mix(S.Color, FLinearColor(1.f, 1.f, 1.f), 0.5f), Alpha(S.Energy, K));
-	const FLinearColor Dim = BSVfxMath::WithAlpha(S.Color, Alpha(S.Energy * 0.6f, K));
+	const float Seen = bLastEye ? EyeFade(S.Base + Tip * 0.5, LastEye, 0.f, S.bFoe || S.Omen != 0) : 1.f;
+	if (Seen <= 0.f) { return; }
+	const FVector P[4] = {S.Base - X * 0.55, S.Base - Y * 0.55, S.Base + X * 0.55, S.Base + Y * 0.55}; // élancé : large, il redevenait un triangle
+	const FLinearColor Low = BSVfxMath::WithAlpha(S.Color, Alpha(S.Energy * 0.25f, K * Seen));
+	const FLinearColor Lit = BSVfxMath::WithAlpha(Mix(S.Color, FLinearColor(1.f, 1.f, 1.f), 0.5f), Alpha(S.Energy, K * Seen));
+	const FLinearColor Dim = BSVfxMath::WithAlpha(S.Color, Alpha(S.Energy * 0.3f, K * Seen));
 	for (int32 I = 0; I < 4; ++I)
 	{
-		// Deux faces claires, deux sombres : un cristal, pas un aplat
-		Glow.Tri(P[I], P[(I + 1) % 4], S.Base + Tip, Low, Low, I % 2 == 0 ? Lit : Dim, Sharp, Sharp, Sharp);
+		// Une arête sur deux porte la lumière, l'autre se perd ; la pointe s'effile dans le noir : un cristal traversé, pas un aplat
+		Glow.Tri(P[I], P[(I + 1) % 4], S.Base + Tip, I % 2 == 0 ? Low : Lit, I % 2 == 0 ? Lit : Low, Dim, Sharp, Sharp, Sharp);
 	}
 }
 
@@ -2175,7 +2201,7 @@ void FBSVfxSim::BuildTrail(const FBSVfxTrail& T, const FVector& Camera, FBSVfxMe
 		const FVector A = T.Points[FMath::Max(I - 1, 0)].At;
 		const FVector B = T.Points[FMath::Min(I + 1, N - 1)].At;
 		const FVector View = (T.Points[I].At - Camera).GetSafeNormal();
-		const float Far = FarFrom(T.Points[I].At, Camera, T.NearCm);
+		const float Far = EyeFade(T.Points[I].At, Camera, T.NearCm, false);
 		const float Left = FMath::Clamp(1.f - T.Points[I].Age / T.Life, 0.f, 1.f);
 		Wide[I] = FVector::CrossProduct((B - A).GetSafeNormal(), View).GetSafeNormal() * (T.RadiusCm * FMath::Lerp(0.2f, 1.f, Left) * Far);
 		// La tête s'effile toujours un peu : une traînée collée au corps ne finit pas en barre coupée

@@ -153,7 +153,8 @@ void ABSMatchFx::ShowHit(const FBSMatchHit& Hit)
 		: (Hit.bCrit ? Config.Crit : (bFinisher ? Config.Finisher : (bHeavy ? Config.Heavy : Config.Light)));
 	// Un coup physique garde la couleur de son héros
 	const bool bPhysical = Hit.DamageType.IsNone() || Hit.DamageType == TEXT("physique");
-	const FLinearColor Color = !bPhysical ? MatchDamageColor(Hit.DamageType) : Hit.bItem ? BSAaaRecipes::ItemSteel() : ABSAaaWorld::HeroTint(this, MatchDamageColor(Hit.DamageType)); // un objet frappe en acier, éclat et lumière
+	const FLinearColor* Own = Hit.bItem ? nullptr : ABSAaaWorld::OwnTint(this, Hit.DamageType); // Brèche et Demain-9 : leur propre type garde leur couleur
+	const FLinearColor Color = Own ? *Own : !bPhysical ? MatchDamageColor(Hit.DamageType) : Hit.bItem ? BSAaaRecipes::ItemSteel() : ABSAaaWorld::HeroTint(this, MatchDamageColor(Hit.DamageType)); // un objet frappe en acier, éclat et lumière
 	Sim.bFlares = !ABSAaaWorld::ReplacesFlares(this);
 	// Percée et Élan de Demain-9 : ABSVfxWorld pose déjà l'étoile et sa lumière sur la cible, une seule par touche
 	const ABSVfxWorld* Vfx = FBSDemainFx::OwnsImpact(Hit.Tag.ToString()) ? ABSVfxWorld::Find(this) : nullptr;
@@ -163,10 +164,10 @@ void ABSMatchFx::ShowHit(const FBSMatchHit& Hit)
 		// Écran chargé : la lumière d'un petit coup baisse la première, jamais celle d'un gros coup
 		Flash(At + ToHero * 15.f, Tier.LightEnergy * ABSVfxWorld::Count(this, bHeavy ? 2 : 4, 0.f), Color);
 	}
-	if (!FBSNetForeseen::IsGuessing()) { ShowNumber(*Target, Hit.Damage, Hit.bCrit, Hit.DamageType); } // coup deviné par l'invité : l'hôte donnera le chiffre
+	if (!FBSNetForeseen::IsGuessing()) { ShowNumber(*Target, Hit.Damage, Hit.bCrit, Hit.DamageType, 0.f, Hit.bItem); } // coup deviné par l'invité : l'hôte donnera le chiffre
 }
 
-void ABSMatchFx::ShowNumber(const AActor& Target, int32 Damage, bool bCrit, FName Type, float BlockedWithinS)
+void ABSMatchFx::ShowNumber(const AActor& Target, int32 Damage, bool bCrit, FName Type, float BlockedWithinS, bool bItem)
 {
 	const AActor* Hero = Rig.IsValid() ? Rig->GetOwner() : nullptr;
 	if (!Hero)
@@ -192,7 +193,7 @@ void ABSMatchFx::ShowNumber(const AActor& Target, int32 Damage, bool bCrit, FNam
 	Numbers.bBusy = ABSVfxWorld::IsCrowded(this);
 	const int32 Before = Numbers.GetBorn();
 	Numbers.Add(static_cast<int32>(Target.GetUniqueID()), static_cast<float>(GetWorld()->GetTimeSeconds()), static_cast<float>(Damage), bCrit, Label,
-		Numbers.Cfg.ColorOf(Type, ABSCombatFx::KeptShare(Target, Type, BlockedWithinS)));
+		Numbers.Cfg.ColorOf(Type, ABSCombatFx::KeptShare(Target, Type, BlockedWithinS), bItem ? nullptr : ABSAaaWorld::OwnTint(this, Type)));
 	if (Numbers.GetBorn() != Before) { ABSVfxWorld::Count(this, 3, bCrit ? Numbers.Cfg.CritLifeS : Numbers.Cfg.LifeS); } // un chiffre de plus à l'écran, comme Godot
 }
 
@@ -273,6 +274,7 @@ void ABSMatchFx::PushMesh()
 	{
 		Player->GetPlayerViewPoint(Eye, EyeTurn);
 	}
+	if (const ABSVfxWorld* World = ABSVfxWorld::Find(this)) { Sim.EyeCm = World->GetConfig().Budget.EyeCm; }
 	Sim.Build(Eye, Buffer);
 	Buffer.Pad(FBSCombatFxSim::MaxVertices, Rig.IsValid() ? Rig->GetOwner()->GetActorLocation() : GetActorLocation());
 	TArray<FColor> Colors;

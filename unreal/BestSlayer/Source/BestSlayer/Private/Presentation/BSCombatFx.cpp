@@ -419,7 +419,7 @@ void ABSCombatFx::ShowNumber(const AActor& Target, int32 Damage, bool bCrit, FNa
 	Numbers.bBusy = ABSVfxWorld::IsCrowded(this);
 	const int32 Before = Numbers.GetBorn();
 	Numbers.Add(static_cast<int32>(Target.GetUniqueID()), static_cast<float>(GetWorld()->GetTimeSeconds()), static_cast<float>(Damage), bCrit, Label,
-		Numbers.Cfg.ColorOf(Type, KeptShare(Target, Type, BlockedWithinS)));
+		Numbers.Cfg.ColorOf(Type, KeptShare(Target, Type, BlockedWithinS), ABSAaaWorld::OwnTint(this, Type)));
 	if (Numbers.GetBorn() != Before) { ABSVfxWorld::Count(this, 3, bCrit ? Numbers.Cfg.CritLifeS : Numbers.Cfg.LifeS); } // un chiffre de plus à l'écran, comme Godot
 }
 
@@ -554,6 +554,7 @@ void ABSCombatFx::PushMesh()
 		FRotator EyeRot;
 		PC->GetPlayerViewPoint(Eye, EyeRot);
 	}
+	if (const ABSVfxWorld* World = ABSVfxWorld::Find(this)) { Sim.EyeCm = World->GetConfig().Budget.EyeCm; }
 	Sim.Build(Eye, Buffer);
 	const ABSHeroCharacter* H = Hero.Get();
 	Buffer.Pad(FBSCombatFxSim::MaxVertices, H ? H->GetActorLocation() : GetActorLocation());

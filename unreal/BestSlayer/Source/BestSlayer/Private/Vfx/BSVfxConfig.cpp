@@ -251,6 +251,10 @@ bool FBSVfxConfig::Load(const FBSVfxSources& Src, TArray<FString>& OutErrors, co
 	Budget.Spikes = FMath::RoundToInt(V.Num(TEXT("budget.spikes")));
 	Budget.Lights = FMath::RoundToInt(V.Num(TEXT("budget.lights")));
 	Budget.EnergyRef = V.Num(TEXT("budget.energy_ref"));
+	Budget.EyeCm = V.J.NumberOr(TEXT("clear_view.eye_cm"), Budget.EyeCm);
+	Budget.FoeEyeCm = V.J.NumberOr(TEXT("clear_view.foe_eye_cm"), Budget.FoeEyeCm);
+	Budget.SwingMaxS = V.J.NumberOr(TEXT("clear_view.swing_max_s"), Budget.SwingMaxS);
+	Budget.DriftMaxS = V.J.NumberOr(TEXT("clear_view.drift_max_s"), Budget.DriftMaxS);
 	Budget.QuietShare = FMath::Clamp(V.J.NumberOr(TEXT("hierarchy.quiet_share"), 1.f), 0.f, 1.f); // clé absente : règle éteinte
 	Budget.QuietCm = V.J.NumberOr(TEXT("hierarchy.quiet_m"), 4.f) * BSVfxMath::CmPerM;
 	const auto Heavy = [&V](const TCHAR* Who)

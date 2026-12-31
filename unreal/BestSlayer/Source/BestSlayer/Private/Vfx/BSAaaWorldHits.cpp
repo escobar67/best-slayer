@@ -570,6 +570,7 @@ void ABSAaaWorld::WatchHero(APawn* Pawn)
 		LevelHandle = Run->OnLeveledUp.AddUObject(this, &ABSAaaWorld::OnLevel);
 	}
 	HeroColor = BSAaaRecipes::HeroColor(Feedback, HeroId.ToString(), FLinearColor(0.9f, 0.9f, 0.95f));
+	HeroOwnType = FName(*BSAaaRecipes::OwnType(Feedback, HeroId.ToString()));
 	if (Feedback.TextOr(BSAaaRecipes::HeroColorKey(HeroId.ToString()), FString()).IsEmpty())
 	{
 		UE_LOG(LogBestSlayer, Warning, TEXT("Effets : couleur absente pour le héros %s (feedback.json > impact.hero_colors)"), *HeroId.ToString());
@@ -677,7 +678,9 @@ void ABSAaaWorld::HeroStruck(AActor* Target, bool bCrit, bool bArea, bool bFinis
 	const bool bCrowd = LastStruckS == Clock;
 	LastStruckS = Clock;
 	PlayFlip(FBSAaaFlipConfig::HitEffect(bArea, bCrit, bFinisher, bHeavy), At, Along, Tint, 1.f, bCrowd ? 0.55f : 1.f);
-	const FString Element = Flip.Config.Elements.Json.TextOr(DamageType.ToString(), FString());
+	// Le type propre du héros (Brèche, Demain-9) est déjà dans son coup : ni tourbillon ni cristaux de Faille par-dessus
+	const bool bOwnType = !bItem && !HeroOwnType.IsNone() && DamageType == HeroOwnType;
+	const FString Element = bOwnType ? FString() : Flip.Config.Elements.Json.TextOr(DamageType.ToString(), FString());
 	if (!Element.IsEmpty() && Clock - LastElementS > ElementEveryS)
 	{
 		LastElementS = Clock;

@@ -191,7 +191,7 @@ namespace BSVfxRecipes
 	 * restant (0..1), déjà passé par le quota de flashs.
 	 */
 	BESTSLAYER_API void BrecheChargeEdge(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Wall, const FVector& Facing, int32 Side, float SpinDeg, float Ratio, float PopK);
-	/** La charge vient d'être prête : quelques éclats d'améthyste au bord d'un rempart. */
+	/** La charge vient d'être prête : quelques éclats d'ivoire au bord d'un rempart. */
 	BESTSLAYER_API void BrecheChargeReady(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Wall);
 	BESTSLAYER_API void BrecheCharge(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float Ratio, bool bFull);
 	BESTSLAYER_API void BrechePush(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float ReachCm, float HalfAngleDeg);
@@ -273,7 +273,7 @@ namespace BSVfxRecipes
 	BESTSLAYER_API void ItemHeldCracked(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FLinearColor& Color);
 
 	/** Temps fort d'une arrivée, d'une mort ou d'une relève (slam, embers, rift, echo, rise, fall, dust) ; bFull faux : allié, version allégée. */
-	/** Traînée du balancier et du laser de l'Astrarique : dalles brisées de part et d'autre de la ligne, braises violettes entre elles, jamais un trait continu. */
+	/** Traînée du balancier et du laser de l'Astrarique : dalles brisées de part et d'autre de la ligne, braises vert-de-gris entre elles, jamais un trait continu. */
 	/** Matière du laser de l'Astrarique pendant qu'il brûle, à relancer toutes les 0,07 s : la Faille se déchire autour du rayon. */
 	BESTSLAYER_API void AstralBeam(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& Dir, float LengthCm, float HalfWidthCm, int32 Serial);
 	BESTSLAYER_API void AstralLine(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& Dir, float LengthCm, float Power);

@@ -38,6 +38,12 @@
 			"color": "#cc9eff"
 		}
 	},
+	"transformations": {
+		"awakenings": {
+			"breche": {"color": "#edcf9e"},
+			"demain_9": {"color": "#edf58a"}
+		}
+	},
 	"pickup_fx": {
 		"commun": {
 			"sound": "rarete_1"

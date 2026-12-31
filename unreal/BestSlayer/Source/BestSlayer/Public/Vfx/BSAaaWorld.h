@@ -129,6 +129,8 @@ public:
 	static bool IsPhotosensitive(const UObject* Context);
 	/** Couleur du héros local (feedback.json > impact.hero_colors), sinon Fallback. */
 	static FLinearColor HeroTint(const UObject* Context, const FLinearColor& Fallback);
+	/** Couleur du héros local si Type est son propre type de dégâts (impact.hero_own_type), sinon nul : le violet reste à la Faille. */
+	static const FLinearColor* OwnTint(const UObject* Context, FName Type);
 	/** Portée de la lumière d'un coup : elle éclaire la cible, pas le sol de l'arène. */
 	static constexpr float HitLightRangeCm = 210.f;
 	/** Vrai si le laser en volume est prêt : sinon la forme simple de Match/ reste affichée. */
@@ -299,6 +301,8 @@ private:
 	TWeakObjectPtr<UBSBrecheComponent> Breche;
 	FDelegateHandle SpawnHandle, HitHandle, FantassinHandle, FantassinHitHandle, FantassinKitHandle, BrecheHandle, ItemHandle, LevelHandle;
 	FLinearColor HeroColor = FLinearColor::White;
+	/** Type de dégâts propre au héros local ; NAME_None s'il n'en a pas. */
+	FName HeroOwnType;
 	float WeaponHeat = 0.f;
 	float WeaponDripIn = 0.f;
 	int32 WeaponDrips = 0;

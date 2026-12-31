@@ -109,6 +109,8 @@ namespace BSAaaRecipes
 	// --- Héros ---
 	/** Clé de feedback.json et couleur propre à chaque héros. */
 	BESTSLAYER_API FString HeroColorKey(const FString& HeroId);
+	/** Type de dégâts propre à un héros (feedback.json > impact.hero_own_type), vide s'il n'en a pas. */
+	BESTSLAYER_API FString OwnType(const FBSFlatJson& Feedback, const FString& HeroId);
 	BESTSLAYER_API FLinearColor HeroColor(const FBSFlatJson& Feedback, const FString& HeroId, const FLinearColor& Fallback);
 	/** Esquive au dernier moment : deux gerbes dorées en travers de la course, jamais un cercle au sol. */
 	BESTSLAYER_API void ReadDodge(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Chest, const FVector& Along);

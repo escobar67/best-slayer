@@ -306,7 +306,15 @@ BS_TEST(FBSVfxRankStormTest, "BestSlayer.Vfx.Etages.TempeteLaisseVoirEnnemisEtHe
 	}
 	BS_TRUE("Plusieurs lames s'effacent devant la foule", Before >= 2);
 	// Le temps fort : une seule grande lame, dans le sens de l'épée (droite vers gauche), puis la pierre quand il retombe
-	BS_EQ("Une grande lame, pas une gerbe", Crowd.GetBlades().Num(), 1);
+	int32 Low = 0;
+	for (const FBSVfxBlade& B : Crowd.GetBlades())
+	{
+		// Les autres sont la Tempête : elle s'ouvre au-dessus des têtes, jusque sur ses bords penchés
+		const double Lowest = B.Center.Z - B.R1 * FMath::Sin(FMath::DegreesToRadians(FMath::Abs(B.TiltDeg))) - B.ThickCm;
+		if (Lowest < 195.0) { ++Low; }
+	}
+	BS_EQ("À hauteur d'homme, une grande lame, pas une gerbe", Low, 1);
+	BS_TRUE("Au-dessus, une forme qui domine l'image", Crowd.GetBlades().Num() >= 5);
 	const FBSVfxBlade& Great = Crowd.GetBlades()[0];
 	BS_TRUE("De sa droite à sa gauche", Great.Side < 0.f && FVector::DotProduct(Great.Dir, Ahead) > 0.95);
 	BS_TRUE("Passée quand l'épée a fini sa fauche (0,1 s)", Great.DelayS + Great.Life * Great.Sweep < 0.12f);

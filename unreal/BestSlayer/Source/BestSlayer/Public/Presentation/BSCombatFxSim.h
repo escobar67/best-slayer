@@ -62,7 +62,8 @@ struct BESTSLAYER_API FBSDamageNumberConfig
 	float ReducedRatio = 0.5f;
 
 	/** Kept : part des dégâts que l'armure, la résistance et le bouclier laissent passer. */
-	FLinearColor ColorOf(FName Type, float Kept) const;
+	/** Own : couleur du héros quand Type est son propre type de dégâts (Brèche, Demain-9) ; le violet reste à la Faille. */
+	FLinearColor ColorOf(FName Type, float Kept, const FLinearColor* Own = nullptr) const;
 	/** Part laissée par une résistance, une armure (coup physique seulement) et un bouclier (`combat_math.gd`, F1). */
 	static float KeptShare(FName Type, float Resistance, float Armor, float ShieldReduction);
 };
@@ -126,12 +127,14 @@ public:
 	static constexpr int32 ArcSegments = 24;
 	static constexpr int32 ArcRows = 5;
 	/** Sommets au plus dans une image. */
-	static constexpr int32 MaxVertices = 3 * (MaxSparks + MaxFlashes * 8 + MaxArcs * ArcSegments * ((ArcRows - 1) * 2 + 2));
+	static constexpr int32 MaxVertices = 3 * (MaxSparks * 2 + MaxFlashes * 16 + MaxArcs * ArcSegments * ((ArcRows - 1) * 2 + 2));
 
 	/** Impact : éclat, entaille (si Tier.Cut > 0) et gerbe dans le sens du coup. At en cm, Dir unitaire. */
 	void AddImpact(const FBSCombatFxConfig& Cfg, const FBSImpactTier& Tier, bool bHeavy, const FVector& At, const FVector& Dir, const FLinearColor& Color);
 	/** Faux quand les planches animées (ABSAaaWorld) dessinent l'éclat et l'entaille : il ne reste que la gerbe. */
 	bool bFlares = true;
+	/** Sous cette distance à la caméra, un effet s'efface (vfx.json > clear_view > eye_cm) : nul à 0,4 fois cette distance. */
+	float EyeCm = 330.f;
 	/** Gerbe seule. SpreadDeg 180 = dans toutes les directions. */
 	void AddSparks(const FVector& At, const FVector& Dir, float SpreadDeg, int32 Count, float SpeedCmS, float LifeS, const FLinearColor& Color);
 	/** Croissant de lame : Side +1 / −1 = sens du balayage, HalfAngleDeg 180 = tour complet. */
