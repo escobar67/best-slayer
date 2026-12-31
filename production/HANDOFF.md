@@ -11,6 +11,11 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-31 (Claude, fil « Ajouter les idées des réels à Unreal ») : **quatre idées de ressenti des réels portées dans Unreal** (PR 581 et 584 côté Godot), présentation seule.
+  Lame du Fantassin qui chauffe au fil du combo (`Vfx/BSBladeHeat`, son qui monte : `hero_swing_pitch`) ; pas pierre ou fer selon la dalle sous le pied (`FBSFloorPlates`,
+  `tools/check_floor_plates.py`) ; fentes mates au sol après un gros coup (`Vfx/BSCombatScars`, `BSScarDecals`, matière neuve `M_AaaScar`) ; pieds posés qui ne glissent plus
+  (`BSBodyPose`). Décisions Q-106 à Q-109. Images hors moteur : `production/qa/evidence/unreal-ressenti-reels-2026-12-31/`.
+  **Attend le PC** : relancer `setup_aaa_materials.py`, puis P101 à P104 de `a-juger-sur-pc.md`.
 - 2026-12-30, 23 h (Claude, même fil, PR 582) : **défauts de la relecture (6,5/10) corrigés, avant le dernier passage PC.**
   Porte des vagues en vrai modèle (`prp_porte_vague.glb`, `arena_traps.py > build_porte`) ; portail du parvis en tourbillon (`Vfx/BSHubPortal`) et lune sur l'arrivée ;
   l'objectif ne sort plus de la Cour (`FBSArmEase::Within`, `FBSArenaStage::ViewHalfM`, cause du passage à travers le mur non trouvée, positions écrites au journal

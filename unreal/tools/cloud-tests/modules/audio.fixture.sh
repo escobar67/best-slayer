@@ -171,6 +171,7 @@ if isinstance(ov.get("night"), dict):
     v = ov["night"]
     L.append(f"\tC.Night.CompThresholdDb = {f(num(v,'threshold_db',-18))}; C.Night.CompRatio = {f(num(v,'ratio',4))}; C.Night.CompGainDb = {f(num(v,'gain_db',4))};")
 table(ov.get("hero_impacts"), "HeroImpacts", "list")
+for x in ov.get("hero_swing_pitch", []): L.append(f"\tC.SwingPitch.Add({f(x)});")
 if isinstance(ov.get("master"), dict):
     for k, name in [("threshold_db","CompThresholdDb"),("ratio","CompRatio"),("attack_ms","CompAttackMs"),("release_ms","CompReleaseMs")]:
         if k in ov["master"]: L.append(f"\tC.Master.{name} = {f(ov['master'][k])};")
@@ -178,6 +179,12 @@ if isinstance(ov.get("bodies"), dict):
     v = ov["bodies"]
     L.append(f"\tC.Bodies.bOn = true; C.Bodies.HardLandMs = {f(num(v,'hard_land_ms',11))}; C.Bodies.DashMs = {f(num(v,'dash_ms',13))}; C.Bodies.FoesMax = {round(num(v,'foes_max',0))}; C.Bodies.SeenDb = {f(num(v,'seen_db',0))};")
     table(v.get("floors"), "Bodies.Floors")
+    for mid, m in (v.get("plates") or {}).items():
+        if mid.startswith("_"): continue
+        L.append(f"\t{{ FBSFloorPlates& P = C.Bodies.Plates.AddDefaulted_GetRef(); P.Map = {s(mid)}; P.Floor = {s(m.get('floor','metal'))}; P.AboveM = {f(num(m,'above_m',0))};")
+        for key, name in [("mould","Mould"),("grates","Grates")]:
+            for row in m.get(key, []): L.append(f"\t\tP.{name}.Add({{{', '.join(f(x) for x in row)}}});")
+        L.append("\t}")
     for who, w in (v.get("walkers") or {}).items():
         L.append(f"\t{{ FBSWalkerDef& W = C.Bodies.Walkers.AddDefaulted_GetRef(); W.Id = {s(who)}; W.StrideM = {f(max(num(w,'stride_m',1.9),0.3))};")
         for k, name in [("weight","Weight"),("gear","Gear"),("rustle","Rustle"),("jump","Jump"),("land","Land"),("land_hard","LandHard")]: L.append(f"\t\tW.{name} = {s(w.get(k,''))};")

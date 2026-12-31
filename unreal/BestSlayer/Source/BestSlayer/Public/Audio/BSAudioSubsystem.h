@@ -147,12 +147,12 @@ public:
 	/**
 	 * Tant qu'il vit, les sons lancés ici sortent plus bas (Db, négatif) et cèdent leur voix avant ceux du joueur : les coups
 	 * d'un allié s'entendent sans couvrir les annonces. 0 : ce sont ceux du joueur, que la foule ne baisse jamais (FBSVoiceScope) ;
-	 * bHero faux : ce n'est pas un héros qui les lance.
+	 * bHero faux : ce n'est pas un héros qui les lance. Pitch : hauteur de plus (souffle de la lame).
 	 */
 	class BESTSLAYER_API FAside
 	{
 	public:
-		FAside(const UObject* Context, float Db, bool bHero = true);
+		FAside(const UObject* Context, float Db, bool bHero = true, float Pitch = 1.f);
 		~FAside();
 		FAside(const FAside&) = delete;
 		FAside& operator=(const FAside&) = delete;
@@ -169,6 +169,8 @@ public:
 	void FollowHero(AActor* Local);
 	/** Déclencheur d'un moment du combat du Fantassin ; vide : aucun son. */
 	static FString CombatCue(const FBSCombatEventInfo& Info);
+	/** Hauteur du souffle d'un coup simple, selon sa place dans le combo (audio_cues.json > hero_swing_pitch) ; 1 pour tout le reste. */
+	static float SwingPitch(const UObject* Context, const FBSCombatEventInfo& Info);
 	static FString FantassinCue(const FBSFantassinEventData& Event);
 	/** Coup porté du Fantassin : sa lame à From, la matière de la cible sur elle. */
 	void PlayHit(const FBSHitLandedInfo& Hit, const FVector& From);

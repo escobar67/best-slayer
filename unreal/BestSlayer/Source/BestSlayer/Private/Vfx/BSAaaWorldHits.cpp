@@ -783,6 +783,13 @@ void ABSAaaWorld::StepWeapon(float Dt)
 	const APawn* Pawn = HeroPawn.Get();
 	if (!Pawn) { WeaponHeat = 0.f; }
 	HeroLook->SetWeaponHeat(WeaponHeat);
+	HeroLook->SetCalm(Vfx.IsValid() ? Vfx->GetSim().GetBladeCalm() : 0.f);
+	if (Pawn && HeroLook->Blade.TakeEmber() && Vfx.IsValid() && !Pawn->IsHidden())
+	{
+		// Le dernier coup est parti : la lame lâche ses braises, de la pointe vers la garde
+		const FVector Spot = HeroLook->BladeAt(*Pawn, 0.9f - 0.13f * static_cast<float>(++WeaponDrips % 4));
+		Vfx->Play(Spot, 0.4f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSAaaRecipes::BladeEmbers(Sim, Cfg, Spot); }, 3);
+	}
 	if (WeaponHeat < 1.f || IsFrozen() || Pawn->IsHidden()) { return; }
 	WeaponDripIn -= Dt;
 	if (WeaponDripIn > 0.f) { return; }
@@ -851,6 +858,7 @@ void ABSAaaWorld::OnFantassin(const FBSCombatEventData& Event)
 		HeroLook->Swing(Event.bFinisher || Event.bMoulinet);
 		break;
 	case EBSCombatEvent::SwingActive:
+		if (Event.ActiveIndex == 0 && !Event.bMoulinet && !Event.bDisc) { HeroLook->Blade.Strike(Event.Step, Event.bFinisher); }
 		if (Event.ActiveIndex == 0 && Event.bMoulinet)
 		{
 			Air.Play(TEXT("fantassin_moulinet"), Feet, Event.Reach * M, DustUnder(), 0.1f);

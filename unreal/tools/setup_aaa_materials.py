@@ -15,6 +15,7 @@
    - M_AaaAura : aura de l'arme (surcouche).
    - M_AaaHeroOutline : contour du héros et silhouette à travers ce qui le cache (post-traitement).
    - M_AaaTeamOutline : contour d'équipe des autres héros du Débordement (allié fin, adversaire épais), jamais à travers un mur.
+   - M_AaaScar : entaille de combat dans la dalle (décalque), sombre et mate, jamais lumineuse.
    - M_AaaFade : copie de M_BS_Personnage qui s'efface en trame, pour l'ennemi passé devant le héros.
 Les formules (constantes HLSL en majuscules) sont compilées telles quelles par l'aperçu cloud (unreal/tools/aaa-preview) :
 jamais de sélection à plusieurs lettres (.xy, .rgb), seulement .x .y .z .w et les constructeurs.
@@ -207,6 +208,46 @@ float g = (along - Sweep) / max(GlintWidth, 0.5);
 float band = BladeRadius > 0.5 ? Glint * exp(-g * g) * mask : 0.0;
 float a = (0.04 + 0.96 * rim) * (0.1 + wisps) * Intensity * mask + band * (0.35 + 0.65 * rim);
 return lerp(Color, Core, saturate(wisps * rim * 1.4 + band)) * (Energy * a);
+"""
+
+# Entaille de combat (fx_ground_scar.gdshader) : P et From en cm relatifs à la caméra ; x en travers, z le long, en mètres.
+# Aucune lumière, aucune ramification : un seul trait dans le sens du coup.
+SCAR = NOISE + r"""
+float3 rel = (P - From) * 0.01;
+float3 across = cross(Up, Axis);
+float x = dot(rel, across);
+float z = dot(rel, Axis);
+float t = saturate(z / max(Long, 0.01));
+// Le sol seul : ni les bords d'un îlot, ni ce qui dépasse de la dalle
+float level = 1.0 - smoothstep(0.03, 0.06, abs(dot(rel, Up)));
+// Profil d'un coup de lame : entrée franche, ventre au premier tiers, sortie très fine
+float body = smoothstep(0.0, 0.1, t) * pow(max(1.0 - t, 0.0), 0.75) * 1.35;
+body = body * (1.0 - smoothstep(Reach - 0.06, Reach + 0.02, t));
+// Bord cassé par éclats de pierre, pas ondulé
+float chip = N.Value(float2(z * 7.0, Seed)) * 4.0;
+chip = (floor(chip) + smoothstep(0.35, 0.65, frac(chip))) / 4.0;
+float w = max(CutW * body * (0.62 + 0.55 * chip), 0.0001);
+float has = step(0.002, w);
+float side = x - (N.Value(float2(z * 1.7, Seed + 4.0)) - 0.5) * 0.05 * smoothstep(0.0, 0.3, t);
+float d = abs(side);
+float inside = (1.0 - smoothstep(w * 0.55, w * 1.12, d)) * has;
+// Lèvre écaillée : la pierre fraîchement cassée est plus claire que la dalle, surtout d'un côté
+float lip = (1.0 - smoothstep(w, w + 0.075 * body * (0.4 + N.Value(float2(z * 11.0, Seed + 9.0))) + 0.0001, d)) * (1.0 - inside) * has;
+float fleck = smoothstep(0.72, 0.8, N.Value(float2(x * 34.0 + Seed * 3.0, z * 27.0 + Seed * 3.0))) * (1.0 - smoothstep(w + 0.02, w + 0.18, d)) * body;
+float soot = (1.0 - smoothstep(0.0, CutW * 2.6 * max(body, 0.001), d)) * body * Soot * (0.55 + 0.45 * N.Value(float2(x * 6.0 + Seed, z * 6.0 + Seed)));
+"""
+SCAR_COLOR = SCAR + r"""
+float worn = 0.55 + 0.45 * N.Value(float2(x * 40.0 + Seed, z * 34.0 + Seed));
+float lit = step(0.0, side);
+float3 color = lerp(Deep, Fresh * (worn * (0.6 + 0.4 * lit)), max(lip, fleck));
+// Creux : fond noir, une paroi qui prend le jour, l'autre dans l'ombre
+float depth = saturate(1.0 - d / w);
+float strata = 0.6 + 0.4 * N.Value(float2(z * 26.0 + Seed * 2.0, side * 60.0 + Seed * 2.0));
+float wall = pow(1.0 - depth, 1.4) * lerp(0.62, 0.16, lit) * strata;
+return lerp(color, lerp(Deep * lerp(1.5, 0.5, depth), Fresh, wall), inside);
+"""
+SCAR_COVER = SCAR + r"""
+return saturate(max(max(soot * 0.8, lip * 0.75), max(fleck * 0.5, inside * 0.9))) * Fade * level;
 """
 
 # Contour et rayons X : étiquettes et profondeurs des voisins, à 1,5 px et 4 px
@@ -673,11 +714,29 @@ def fade():
     finish(mat)
 
 
+def scar():
+    mat = fresh_material("M_AaaScar")
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property("material_domain", unreal.MaterialDomain.MD_DEFERRED_DECAL)
+    ins = [("P", pixel_position(mat, -1200, -250), ""), ("From", camera_relative(mat, "ScarFrom", -1400, 0), ""),
+           ("Axis", vector(mat, "ScarAxis", (1, 0, 0, 0), -1200, 150), ""), ("Up", vector(mat, "ScarUp", (0, 0, 1, 0), -1200, 300), "")]
+    ins += scalars(mat, [("Long", 3.0), ("CutW", 0.08), ("Reach", 1.05), ("Seed", 0.0), ("Soot", 0.4)], -1200, 600)
+    base = custom(mat, "Entaille : pierre", SCAR_COLOR, ins + [("Fresh", vector(mat, "Fresh", (0.11, 0.11, 0.11, 0), -1200, 1100), ""),
+                                                              ("Deep", vector(mat, "Deep", (0.008, 0.008, 0.009, 0), -1200, 1250), "")], F3, -500, 0)
+    cover = custom(mat, "Entaille : opacité", SCAR_COVER, ins + scalars(mat, [("Fade", 0.75)], -1200, 1400), F1, -500, 300)
+    rough = expr(mat, unreal.MaterialExpressionConstant, -500, 500)
+    rough.set_editor_property("r", 0.95)
+    link(base, "", MP.MP_BASE_COLOR, "M_AaaScar > couleur")
+    link(cover, "", MP.MP_OPACITY, "M_AaaScar > opacité")
+    link(rough, "", MP.MP_ROUGHNESS, "M_AaaScar > rugosité")
+    finish(mat)
+
+
 def main():
     for folder in (ROOT, SHEETS):
         if not eal.does_directory_exist(folder):
             eal.make_directory(folder)
-    for step in (import_sheets, flip_add, flip_fire, flip_mix, beam, air, punch, hit_rim, aura, hero_outline, team_outline, fade):
+    for step in (import_sheets, flip_add, flip_fire, flip_mix, beam, air, punch, hit_rim, aura, hero_outline, team_outline, scar, fade):
         try:
             step()
         except Exception as exc:  # noqa: BLE001 — le rapport garde l'erreur, les autres se font quand même

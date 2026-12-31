@@ -237,8 +237,7 @@ private:
 		double YawErr = 0.0;
 		/** Pas de replacement : avancée 0..1, négatif = aucun. */
 		double Step = -1.0;
-		FVector StepFrom = FVector::ZeroVector;
-		double StepYaw = 0.0;
+		double StepCm = 0.0;
 		double Lift = 0.0;
 		double Ground = 0.0;
 		/** Appui gardé pendant un geste de riposte, son poids, et part du pied tenue au sol (0 : jambe levée par le geste). */

@@ -262,6 +262,8 @@ bool FBSVfxConfig::Load(const FBSVfxSources& Src, TArray<FString>& OutErrors, co
 		H.Ultimate = V.J.NumberOr(Head + TEXT(".ultimate"), H.Ultimate);
 		return H;
 	};
+	BladeHeat.Load(V.J, TEXT("blade_heat."));
+	Scars.Load(V.J, TEXT("ground_scars."));
 	FantassinHeavy = Heavy(TEXT("fantassin"));
 	SevereHeavy = Heavy(TEXT("severe"));
 	BrecheHeavy = Heavy(TEXT("breche"));

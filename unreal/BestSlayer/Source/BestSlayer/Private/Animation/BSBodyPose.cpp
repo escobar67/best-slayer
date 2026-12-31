@@ -12,6 +12,20 @@ namespace
 	constexpr double BodyMaxStepS = 0.1;
 	/** Saut de position (cm) pris pour une téléportation : les pieds repartent de zéro. */
 	constexpr double BodyTeleportCm = 200.0;
+	/** Épaisseur de semelle laissée sous le sol (part de la jambe) : la pose de repos des modèles y est déjà. */
+	constexpr double BodySoleLegs = 0.012;
+	/** Pas de replacement : le pied se lève avant d'avancer et se pose après être arrivé (parts du pas). */
+	constexpr double BodyStepUp = 0.14, BodyStepDown = 0.86;
+	/** Hauteur d'un pas selon sa longueur : un grand pas rasant se lisait comme une glissade. */
+	constexpr double BodyStepRise = 0.2;
+	/** L'autre pied attend que celui-ci soit presque posé : jamais les deux en l'air pour un simple coup. */
+	constexpr double BodyStepShare = 0.62;
+	/** Écart (en seuils de pas) où la jambe ne peut plus attendre son tour. */
+	constexpr double BodyStepForced = 3.2, BodyStepForcedMoving = 1.8;
+	/** Part de la foulée en l'air où le pied rejoint la vitesse du sol avant de se poser, et la quitte après s'être levé. */
+	constexpr double BodyLandFrom = 0.86, BodyLandTo = 0.94, BodyLeaveTo = 0.07;
+	/** En course, écart (part de la jambe) où un pied posé refait son appui, et où il est tiré : allure libre, puis sous un coup. */
+	constexpr double BodyRunStep = 0.5, BodyRunDrag = 0.85, BodyRunHold = 0.4;
 
 	bool BodyBones(const FBSPoseSkeleton& Skeleton, const FBSBodyShares& Shares, TArray<int32>& Out)
 	{
@@ -610,7 +624,9 @@ void FBSBodyPose::AimFeet(const FBSBodyInput& In, double Dt, const FBSBodyGaitTa
 		const FBSPoseBone Shin = Skeleton.Global(Locals, Leg.Shin);
 		const FBSPoseBone End = Leg.Foot >= 0 ? Skeleton.Global(Locals, Leg.Foot) : Shin;
 		const FVector EndPos = Leg.Foot >= 0 ? End.Pos : Tip;
-		Foot.Want = Tip;
+		// Un clip qui enfonce le pied dans la dalle (un coup d'épée allait à 13 cm dessous) : la pointe s'arrête au sol
+		const double Sunk = In.bGround && In.Kind != EBSBodyClip::Full && !Config.Gait.bHover ? -FVector::DotProduct(Tip, Frame.Up) - BodySoleLegs * Leg.Length : 0.0;
+		Foot.Want = Tip + Frame.Up * FMath::Max(Sunk, 0.0);
 		Foot.Rot = End.Rot;
 		Foot.Knee = Shin.Pos - (Skeleton.Global(Locals, Leg.Thigh).Pos + EndPos) * 0.5;
 		const double High = FVector::DotProduct(Tip, Frame.Up);
@@ -657,6 +673,13 @@ void FBSBodyPose::AimFeet(const FBSBodyInput& In, double Dt, const FBSBodyGaitTa
 		else
 		{
 			Along = FMath::Clamp(FVector::DotProduct(Raw - Leave, Frame.Forward) / FMath::Max(Span, 1e-3), -0.35, 1.3) - 0.5;
+			// Au ras du sol, le pied va déjà à la vitesse du sol : il arrive un peu devant puis se pose sans raser, et part sans traîner
+			const double Slide = (1.0 - Stride.Duty) / FMath::Max(static_cast<double>(Stride.Duty), 0.05);
+			const double Ahead = 0.5 + (1.0 - Now.T) * Slide, Behind = -0.5 - Now.T * Slide;
+			// Allure installée seulement : pendant le fondu, un pied tendu plus loin ferait plonger le bassin sous le geste
+			const double Settled = BSBodyMath::Smooth01((LegWeight - 0.6) / 0.3);
+			Along = FMath::Lerp(Along, Ahead, Settled * BSBodyMath::Smooth01((Now.T - BodyLandFrom) / (BodyLandTo - BodyLandFrom)));
+			Along = FMath::Lerp(Along, Behind, Settled * (1.0 - BSBodyMath::Smooth01(Now.T / BodyLeaveTo)));
 			const double Floor = FVector::DotProduct(Leave + (Land - Leave) * Now.T, Frame.Up);
 			const double Arc = std::sqrt(std::sin(BodyPi * Now.T)); // le pied quitte le sol franchement et s'y pose franchement
 			Rise = FMath::Max(FMath::Max(FVector::DotProduct(Raw, Frame.Up) - Floor, 0.0) * G.LiftMult, Arc * G.LiftMinLegs * Leg.Length);
@@ -1023,8 +1046,10 @@ void FBSBodyPose::HoldFeet(const FBSBodyInput& In, double Dt)
 	const double Yaw = YawOf(In.Flat);
 	const double Speed = Vel.Size();
 	const double UnitCm = In.Flat.Scale;
+	// Corps qui part : chaque pied suit dès qu'il traîne, sinon le bassin plonge vers celui qui attend
+	const double Forced = FMath::Lerp(BodyStepForced, BodyStepForcedMoving, BSBodyMath::Smooth01(Speed));
 	bool bStepping = false;
-	for (const FFoot& Foot : Feet) { bStepping = bStepping || Foot.Step >= 0.0; }
+	for (const FFoot& Foot : Feet) { bStepping = bStepping || (Foot.Step >= 0.0 && Foot.Step < BodyStepShare); }
 	for (int32 I = 0; I < Legs.Num(); ++I)
 	{
 		FFoot& Foot = Feet[I];
@@ -1039,10 +1064,21 @@ void FBSBodyPose::HoldFeet(const FBSBodyInput& In, double Dt)
 		{
 			// Le pas se presse si le corps s'en va
 			Foot.Step += Dt / FMath::Max(Config.StepS / (1.0 + 0.25 * Speed), 0.05);
-			const double T = BSBodyMath::Smooth01(Foot.Step);
-			Foot.Err = Foot.StepFrom * (1.0 - T);
-			Foot.YawErr = Foot.StepYaw * (1.0 - T);
-			Foot.Lift = std::sin(BodyPi * FMath::Clamp(Foot.Step, 0.0, 1.0)) * Config.StepLiftLegs * LegCm;
+			const double T = BSBodyMath::Smooth01((Foot.Step - BodyStepUp) / (BodyStepDown - BodyStepUp));
+			// Du point d'appui quitté vers la place voulue : le clip peut sauter sous lui, le pied ne saute pas
+			if (T >= 1.0 && Foot.bLocked && In.Kind == EBSBodyClip::Loco)
+			{
+				// Arrivé : il descend sur place, même si le clip se fond encore dessous. Sous un coup, il suit le geste jusqu'à la pose
+				Foot.bLocked = false;
+				Foot.Lock = Wanted;
+				Foot.LockYaw = Yaw;
+			}
+			const double Left = Foot.bLocked ? 1.0 - T : 1.0;
+			Foot.Err = (Foot.Lock - Wanted) * Left;
+			Foot.Err.Z = 0.0;
+			Foot.YawErr = BSBodyMath::WrapPi(Foot.LockYaw - Yaw) * Left;
+			const double High = FMath::Clamp(Foot.StepCm * BodyStepRise, Config.StepLiftLegs * LegCm, Config.StepLiftLegs * LegCm * 2.0);
+			Foot.Lift = std::sqrt(std::sin(BodyPi * FMath::Clamp(Foot.Step, 0.0, 1.0))) * High; // franc au lever comme à la pose
 			if (Foot.Step >= 1.0 || !Foot.bContact)
 			{
 				Foot.Step = -1.0;
@@ -1066,19 +1102,26 @@ void FBSBodyPose::HoldFeet(const FBSBodyInput& In, double Dt)
 			if (LegWeight > 0.5)
 			{
 				// En course, un pied posé tient jusqu'à la fin de l'appui ; il ne cède qu'à un écart impossible
-				const double Hold = LegCm * 0.4;
-				if (Drift > Hold)
+				// Sous un coup ou pendant le fondu, un pied laissé plus loin ferait plonger le bassin : il est tiré, comme avant
+				const bool bFree = LegWeight > 0.9 && In.Kind == EBSBodyClip::Loco;
+				const double Drag = LegCm * (bFree ? BodyRunDrag : BodyRunHold);
+				if (Drift > Drag)
 				{
-					Foot.Err = Foot.Err * (Hold / Drift);
+					Foot.Err = Foot.Err * (Drag / Drift);
 					Foot.Lock = Wanted + Foot.Err;
 				}
+				// Demi-tour, virage serré : il se relève et refait son appui au lieu de se laisser traîner
+				if (bFree && Drift > LegCm * BodyRunStep)
+				{
+					Foot.Step = 0.0;
+					Foot.StepCm = Drift;
+				}
 			}
-			else if ((Drift > Limit || Twist > 1.0) && (!bStepping || Drift > Limit * 1.8 || Twist > 1.8))
+			else if ((Drift > Limit || Twist > 1.0) && (!bStepping || Drift > Limit * Forced || Twist > Forced))
 			{
 				bStepping = true;
 				Foot.Step = 0.0;
-				Foot.StepFrom = Foot.Err;
-				Foot.StepYaw = Foot.YawErr;
+				Foot.StepCm = Drift;
 			}
 		}
 		else

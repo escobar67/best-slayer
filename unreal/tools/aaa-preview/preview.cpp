@@ -346,6 +346,7 @@ namespace
 		float Day = 0.f; // arène au soleil : zones au profil du jour
 		float FogK = 1.f; // contour sous la Brume
 		FBSGroundCrowd Crowd;
+		FBSCombatScars Scars;
 		FLinearColor HeroColor;
 	};
 
@@ -410,6 +411,20 @@ namespace
 				if (Real) { Base = Px{Real[0], Real[1], Real[2]}; }
 				if (S.Day > 0.f) { Base = S.bPale ? Px{Tone * 1.9f, Tone * 2.5f, Tone * 3.5f} : Px{Tone * SunFloor, Tone * SunFloor, Tone * SunFloor * 1.03f}; }
 				Px Em{};
+				// Entailles de combat : sous les zones, comme leur ordre de tri dans Unreal
+				for (const FBSScar& K : S.Scars.Get())
+				{
+					const FBSScarConfig& C = S.Scars.Config;
+					const FVector D = P - K.Start;
+					const double Along = FVector::DotProduct(D, K.Along);
+					if (Along < 0 || Along > K.LengthCm || (D - K.Along * Along).Size() > K.CutCm + 25.0) { continue; }
+					const FLinearColor Q = StoneOf(S).Stone;
+					const Hlsl::float3 Pp = F3(P - View.At), From = F3(K.Start - View.At), Axis = F3(K.Along), Upw = F3(K.Up);
+					const float Op = Hlsl::SCAR_COVER(Pp, From, Axis, Upw, K.LengthCm * .01f, K.CutCm * .01f, K.Reach(), K.Seed, K.Char, K.Now());
+					Px Tint = Of(Hlsl::SCAR_COLOR(Pp, From, Axis, Upw, K.LengthCm * .01f, K.CutCm * .01f, K.Reach(), K.Seed, K.Char, F3(Q * C.Fresh), F3(Q * C.Deep)));
+					if (Real) { Tint = Px{Tint.R * SlabTint.R, Tint.G * SlabTint.G, Tint.B * SlabTint.B} * SlabSun; }
+					Base = Mix(Base, Tint, Op);
+				}
 				for (const FBSAaaZoneMark& Z : S.bSoot ? S.Zones : std::vector<FBSAaaZoneMark>())
 				{
 					const FVector D = P - Z.Center, Side(-Z.Dir.Y, Z.Dir.X, 0);
@@ -637,6 +652,38 @@ int main(int Argc, char** Argv)
 		Z.Shape = Shape; Z.Center = At; Z.HalfAlong = Along; Z.HalfAcross = Across; Z.InnerCm = Inner; Z.Color = Color; Z.Progress = Progress; Z.Release = Release; Z.Seed = Seed;
 		return Z;
 	};
+	const auto Slab = [&](const FVector& At, FVector& P, FVector& N) { P = FVector(At.X, At.Y, bBack ? FloorAt(At) : 0.f); N = FVector(0, 0, 1); return true; };
+	/** Trois coups à 0,1, 0,5 et 0,95 s, lame tenue devant le héros. */
+	FBSAaaAura Aura;
+	FBSBladeHeat Blade;
+	const auto BladeShot = [&](FScene& S, float T, float Calm)
+	{
+		S.HeroColor = Teal;
+		if (T <= Dt * 1.01f) { Aura.Load(Aaa, Feedback, TEXT("fantassin"), E); Blade = FBSBladeHeat(); Blade.Look = C.BladeHeat; }
+		const float Beats[] = {.1f, .5f, .95f};
+		for (int I = 0; I < 3; ++I) { if (std::fabs(T - Beats[I]) < Dt * .5f) { Blade.Strike(I, I == 2); } }
+		Aura.Step(Dt);
+		Blade.Tick(Dt, 0.f, Calm);
+		const FVector Guard(20, 34, 105), Axis = FVector(.5, .35, .8).GetSafeNormal();
+		if (Blade.TakeEmber()) { BSAaaRecipes::BladeEmbers(S.Sim, C, Guard + Axis * 95.0); }
+		S.Actors = [&, T, Guard, Axis] {
+			const float Go = T * Aura.GlintSpeed;
+			const FBSBladeFill Fill = Blade.Fill(Aura.GlintFromCm + (Aura.GlintToCm - Aura.GlintFromCm) * (Go - std::floor(Go)), Aura);
+			const FLinearColor Warm = Blade.Warm(Aura.Color);
+			const float Grow = Aura.WidthCm * Blade.WidthMult();
+			const auto Look = [&, Fill, Warm, Guard, Axis, T](const FVector& P, float Facing) {
+				return Of(Hlsl::AURA_LOOK(F3(P - View.At), F3(Guard - View.At), F3(Axis), F3(Warm), F3(Blade.Core(Aura.Core)), T, Facing, Aura.Speed, Aura.Density, Aura.Energy, Fill.Force, Fill.WidthCm,
+					Aura.Now() * Blade.AuraMult(), 16.f, 120.f, std::max(Aura.MaskFromCm, 0.f), std::max(Aura.MaskToCm, 1.f), Fill.AtCm)); };
+			Body(Guard, {{0, 0}, {3.5f + Grow, 1}, {4.5f + Grow, 60}, {3 + Grow, 105}, {0, 120}}, FLinearColor(.25f, .27f, .3f), Look, nullptr, Axis); };
+	};
+	/** Trois derniers coups de combo en 2 s, une percée, puis une annonce posée par-dessus. */
+	const auto ScarShot = [&](FScene& S, float T, const FVector& Hero, const FVector& Way)
+	{
+		const float Cuts[] = {.1f, 1.f, 1.9f};
+		for (float At : Cuts) { if (std::fabs(T - At) < Dt * .5f) { S.Scars.Cut(TEXT("fantassin_finisher"), Hero + Way * 70.0, Way, 320.f, 12, Slab); } }
+		if (std::fabs(T - 2.6f) < Dt * .5f) { S.Scars.Cut(TEXT("fantassin_thrust"), Hero + Way * 70.0, BSVfxMath::Yaw(Way, -40.f), 420.f, 12, Slab); }
+		if (T > 6.4f) { S.Zones.clear(); S.Zones.push_back(Zone(0, Hero + Way * 320.0, 240, 240, 0, Red, std::min((T - 6.4f) / 1.f, 1.f), 0, 37)); }
+	};
 	// Mêlée dans la vraie arène : l'œil du fond, et ce qu'un ultime doit laisser voir
 	const auto Watch = [&](FScene& S)
 	{
@@ -740,7 +787,6 @@ int main(int Argc, char** Argv)
 	const FVector Toad(1050, 0, 0), Mouth(900, 0, 190), JetDir = FVector(-1, -.12, -.14).GetSafeNormal();
 	float Debt = 0.f;
 	int32 Serial = 0;
-	FBSAaaAura Aura;
 	const auto Turns = [&](FScene& S, float T, double Out, double Size)
 	{
 		const FVector Mid = Back.At(6) + Back.At(9) * Out, Side(-Back.At(9).Y, Back.At(9).X, 0);
@@ -965,6 +1011,16 @@ int main(int Argc, char** Argv)
 				Body(Guard, {{0, 0}, {3.5f, 1}, {4.5f, 60}, {3, 105}, {0, 120}}, FLinearColor(.25f, .27f, .3f), [&](const FVector& P, float Facing) {
 					const float Go = T * Aura.GlintSpeed; return Of(Hlsl::AURA_LOOK(F3(P - View.At), F3(Guard - View.At), F3(Axis), F3(Aura.Color), F3(Aura.Core), T, Facing, Aura.Speed, Aura.Density, Aura.Energy, Aura.Glint, Aura.GlintWidthCm,
 						Aura.Now(), 16.f, 120.f, std::max(Aura.MaskFromCm, 0.f), std::max(Aura.MaskToCm, 1.f), Aura.GlintFromCm + (Aura.GlintToCm - Aura.GlintFromCm) * (Go - std::floor(Go)))); }, &Own, Axis); }; }, FVector(-380, 70, 230), FVector(60, 0, 110)},
+		// La lame du Fantassin au repos, puis aux trois coups du combo ; « _danger » : une annonce tout près la calme
+		{"heros_lame_monte", {.08f, .2f, .6f, 1.02f}, [&](FScene& S, float T) { BladeShot(S, T, 0.f); }, FVector(-330, 150, 210), FVector(60, 20, 110)},
+		{"heros_lame_monte_danger", {.08f, .2f, .6f, 1.02f}, [&](FScene& S, float T) { BladeShot(S, T, 1.f); }, FVector(-330, 150, 210), FVector(60, 20, 110)},
+		{"heros_lame_refroidit", {1.02f, 1.2f, 1.5f, 1.9f}, [&](FScene& S, float T) { BladeShot(S, T, 0.f); }, FVector(-330, 150, 210), FVector(60, 20, 110)},
+		// Traces dans la dalle, caméra du jeu : un coup, trois combos et une percée, le reste six secondes après, puis sous une annonce
+		{"traces_combat", {.16f, 3.2f, 6.2f, 7.2f}, [&](FScene& S, float T) { ScarShot(S, T, O, Fw); }, FVector(-560, 60, 330), FVector(250, 0, 90), 51.f},
+		{"traces_natures", {.4f, .8f, 1.2f, 1.6f}, [&](FScene& S, float T) {
+			const TCHAR* Kinds[] = {TEXT("fantassin_plunge"), TEXT("severe_finisher"), TEXT("demain_finisher"), TEXT("breche_finisher")};
+			for (int I = 0; I < 4; ++I) { if (std::fabs(T - .15f - .4f * I) < Dt * .5f) { S.Scars.Reset(); S.Scars.Cut(Kinds[I], O + Fw * (I == 3 ? 200. : 60.), Fw, 0.f, 12, Slab); } } }, FVector(-420, 120, 360), FVector(230, 0, 0)},
+		{"lieu_traces", {.16f, 3.2f, 6.2f, 7.2f}, [&](FScene& S, float T) { if (bBack) { Watch(S); ScarShot(S, T, Back.At(6), Back.At(9)); } }},
 		// Tout à la fois, dans la vraie arène (BS_FOND) : 30 ennemis, 3 Élites, la zone qui va frapper et l'ultime du Fantassin
 		{"melee_ultime", {.36f, .42f, .48f, .6f}, [&](FScene& S, float T) {
 			if (!bBack) { return; }
@@ -1212,6 +1268,7 @@ int main(int Argc, char** Argv)
 		S.Flip.Config = FlipCfg;
 		S.Laser.Config = BeamCfg;
 		S.Air = AirCfg;
+		S.Scars.Config = C.Scars;
 		View = FBSAaaView::LookAt(Sh.Eye, Sh.Aim);
 		Focal = (W * 0.5f) / std::tan((Sh.Name.compare(0, 5, "lieu_") == 0 ? 51.f : Sh.HalfFov) * Pi / 180.f);
 		size_t Next = 0;
@@ -1223,6 +1280,7 @@ int main(int Argc, char** Argv)
 			S.Sim.Step(Dt);
 			S.Flip.Step(Dt);
 			S.Air.Step(Dt);
+			S.Scars.Step(Dt);
 			Follow(S);
 			if (TimeS + 0.001f >= Sh.Times[Next]) { Render(S, (File + std::to_string(Next) + ".raw").c_str()); ++Next; }
 		}

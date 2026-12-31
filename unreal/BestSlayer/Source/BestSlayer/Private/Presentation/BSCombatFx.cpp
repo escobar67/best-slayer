@@ -297,11 +297,11 @@ void ABSCombatFx::HandleCombatEvent(const FBSCombatEventData& Event)
 	const FVector Chest = H->GetActorLocation() + FVector(0, 0, 25);
 	// Lame de lumière des effets AAA ; l'arc plein ne sert plus que de repli, sans le monde des effets
 	ABSVfxWorld* Vfx = ABSVfxWorld::Find(this);
-	const auto Sword = [&](const FVector& Dir, float ReachCm, float HalfDeg, float Side, float Tilt, bool bFinisher, const FBSSlashLook& Look, float Weight = 1.f)
+	const auto Sword = [&](const FVector& Dir, float ReachCm, float HalfDeg, float Side, float Tilt, bool bFinisher, const FBSSlashLook& Look, float Weight = 1.f, int32 Step = INDEX_NONE)
 	{
 		if (Vfx)
 		{
-			Vfx->Play(Chest, Look.LifeS, [&](FBSVfxSim& Air, const FBSVfxConfig& Cfg) { BSAaaRecipes::SwordArc(Air, Cfg, Chest, Dir, ReachCm, HalfDeg, Side, Tilt, bFinisher, Config.HeroColor, Weight); });
+			Vfx->Play(Chest, Look.LifeS, [&](FBSVfxSim& Air, const FBSVfxConfig& Cfg) { BSAaaRecipes::SwordArc(Air, Cfg, Chest, Dir, ReachCm, HalfDeg, Side, Tilt, bFinisher, Config.HeroColor, Weight, Step < 0 ? 1.f : Cfg.BladeHeat.Power(Step)); });
 			return;
 		}
 		Sim.AddArc(Chest, Dir, ReachCm, HalfDeg, Side, Tilt, Look.WidthM * 100.f, Look.LifeS, Config.HeroColor);
@@ -327,7 +327,7 @@ void ABSCombatFx::HandleCombatEvent(const FBSCombatEventData& Event)
 			FBSSlashLook Cut = Look;
 			Cut.WidthM *= bReturnCut ? 1.27f : 1.f;
 			Cut.LifeS *= bReturnCut ? 1.19f : 1.f;
-			Sword(Axis, Reach, FMath::Max(HalfDeg, Event.bFinisher ? 80.f : 45.f), Side, Tilt, Event.bFinisher, Cut, bReturnCut ? 1.23f : 1.f);
+			Sword(Axis, Reach, FMath::Max(HalfDeg, Event.bFinisher ? 80.f : 45.f), Side, Tilt, Event.bFinisher, Cut, bReturnCut ? 1.23f : 1.f, bReturnCut ? INDEX_NONE : Event.Step);
 		}
 	}
 	else if (Event.Type == EBSCombatEvent::LungeStart)

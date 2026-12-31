@@ -4,6 +4,8 @@ Private/UI/BSHudModels.cpp
 Private/Vfx/BSVfxTypes.cpp
 Private/Vfx/BSVfxSim.cpp
 Private/Vfx/BSBrokenGround.cpp
+Private/Vfx/BSBladeHeat.cpp
+Private/Vfx/BSCombatScars.cpp
 Private/Vfx/BSVfxConfig.cpp
 Private/Vfx/BSVfxRecipes.cpp
 Private/Vfx/BSVfxFeedback.cpp

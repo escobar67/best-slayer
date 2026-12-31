@@ -249,6 +249,7 @@ void ABSAaaWorld::BeginPlay()
 	Gate.Load(Feedback, LoadErrors);
 	SlamSheet.Take(Feedback, TEXT("wall_slam"), TEXT("wall_slam"));
 	HeroLook->Load(Feedback, Aaa, LoadErrors);
+	HeroLook->Blade.Look = Host->GetConfig().BladeHeat;
 	for (const FString& Error : LoadErrors)
 	{
 		UE_LOG(LogBestSlayer, Warning, TEXT("Effets AAA : %s"), *Error);

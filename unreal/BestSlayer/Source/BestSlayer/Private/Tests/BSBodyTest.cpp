@@ -112,6 +112,68 @@ BS_TEST(FBSBodyFeetHoldTest, "BestSlayer.Body.PiedsTenus")
 	BS_PASS;
 }
 
+/** Le corps réel du Fantassin, joué comme en partie : un pied posé reste posé. Avant la correction : 24,8, 53,7, 22,5, 77,4 et 83,9 cm. */
+BS_TEST(FBSBodyNoSlideTest, "BestSlayer.Body.PiedsSansGlisser")
+{
+	struct FSlidePart
+	{
+		const char* Clip;
+		bool bLoop;
+		double Blend, Seconds;
+		FVector Vel;
+		double Yaw;
+	};
+	struct FSlideCase
+	{
+		const char* Name;
+		double MostCm;
+		std::vector<FSlidePart> Parts;
+	};
+	const FVector Still(0, 0, 0), Ahead(0, 700, 0), Back(0, -700, 0), Aside(700, 0, 0);
+	const FSlidePart Idle{"ual__Sword_Idle", true, 0.15, 0.6, Still, 0.0};
+	const std::vector<FSlideCase> Cases = {
+		{"arrêt", 14.0, {{"run", true, 0.1, 1.45, Ahead, 0.0}, {"kit__run_stop", false, 0.12, 0.29, Still, 0.0}, Idle}},
+		{"demi-tour", 4.0, {{"run", true, 0.1, 1.2, Ahead, 0.0}, {"run", true, 0.1, 0.8, Back, 3.14159265f}}},
+		{"pas de côté", 14.0, {Idle, {"run", true, 0.1, 1.2, Aside, 0.0}, {"kit__run_stop", false, 0.12, 0.29, Still, 0.0}, Idle}},
+		{"combo sur place", 25.0, {Idle, {"kit__combo_1", false, 0.06, 0.24, Still, 0.0}, {"kit__combo_2", false, 0.06, 0.24, Still, 0.0}, {"kit__combo_3", false, 0.06, 0.67, Still, 0.0}, Idle}},
+		{"course puis coup", 14.0, {{"run", true, 0.1, 1.0, Ahead, 0.0}, {"kit__combo_1", false, 0.06, 0.4, Still, 0.0}, Idle}}};
+	for (const FSlideCase& Case : Cases)
+	{
+		FBodyRig Rig = BodyRig("fantassin", "fantassin", 1.0);
+		FVector Vel = Still;
+		FVector Last[2];
+		bool bDown[2] = {false, false};
+		double Slid[2] = {0.0, 0.0};
+		double Worst = 0.0, Lowest = 100.0, Time = 0.0;
+		for (const FSlidePart& Part : Case.Parts)
+		{
+			Rig.Play(Part.Clip, Part.bLoop, 1.0, Part.Blend);
+			for (int K = 0; K < static_cast<int>(Part.Seconds * 60.0 + 0.5); ++K)
+			{
+				const FVector Gap = Part.Vel - Vel;
+				Vel = Gap.Size() <= 100.0 ? Part.Vel : Vel + Gap * (100.0 / Gap.Size());
+				Rig.Yaw += (Part.Yaw - Rig.Yaw) * (1.0 - std::exp(-14.0 / 60.0));
+				Rig.Step(1.0 / 60.0, Vel);
+				Time += 1.0 / 60.0;
+				for (int Leg = 0; Leg < 2; ++Leg)
+				{
+					const FVector Tip = Rig.Tip(Leg);
+					const bool bNow = Tip.Z < 3.0;
+					Slid[Leg] = bNow && bDown[Leg] && Time > 0.6 ? Slid[Leg] + FVector2D(Tip.X - Last[Leg].X, Tip.Y - Last[Leg].Y).Size() : 0.0;
+					Worst = FMath::Max(Worst, Slid[Leg]);
+					Lowest = FMath::Min(Lowest, Tip.Z);
+					bDown[Leg] = bNow;
+					Last[Leg] = Tip;
+				}
+			}
+		}
+		if (Worst > Case.MostCm || Lowest < -4.0) { std::printf("  %s : glisse de %.1f cm, au plus bas %.1f cm\n", Case.Name, Worst, Lowest); }
+		BS_TRUE("un pied posé ne glisse pas", Worst <= Case.MostCm);
+		BS_TRUE("aucun pied sous le sol", Lowest >= -4.0);
+	}
+	BS_PASS;
+}
+
 BS_TEST(FBSBodyRebindTest, "BestSlayer.Body.LiaisonRefaite")
 {
 	// Boss qui change de niveau de détail, dépouille dont on cache des os : relié en pleine marche, avec les mêmes os puis moins

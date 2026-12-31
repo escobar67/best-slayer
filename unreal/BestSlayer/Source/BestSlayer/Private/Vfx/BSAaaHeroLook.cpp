@@ -183,6 +183,8 @@ void UBSAaaHeroLook::Undress()
 	Lamps.Reset();
 	AuraMaterial = nullptr;
 	bAura = false;
+	Blade.Reset();
+	BladeCm = 0.f;
 	if (Lens)
 	{
 		Lens->bEnabled = false;
@@ -262,16 +264,19 @@ void UBSAaaHeroLook::Step(APawn* Pawn, FName HeroId, const FBSAaaView& View, flo
 
 void UBSAaaHeroLook::StepAura(const APawn& Pawn, float Dt)
 {
+	const bool bSword = ShownId == FName(TEXT("fantassin"));
+	Blade.Tick(Dt, WeaponHeat, BladeCalm);
+	BladeCm = 0.f;
 	if (!AuraMaterial)
 	{
 		return;
 	}
 	Aura.Step(Dt);
-	AuraMaterial->SetScalarParameterValue(TEXT("Intensity"), Aura.Now());
+	AuraMaterial->SetScalarParameterValue(TEXT("Intensity"), Aura.Now() * (bSword ? Blade.AuraMult() : 1.f));
 	const ACharacter* Character = Cast<ACharacter>(&Pawn);
 	const USkeletalMeshComponent* Body = Character ? Character->GetMesh() : nullptr;
 	const FName Hand(*Fx.TextOr(TEXT("aura.blade.bone"), FString()));
-	if (ShownId != FName(TEXT("fantassin")) || !Body || Body->GetBoneIndex(Hand) == INDEX_NONE)
+	if (!bSword || !Body || Body->GetBoneIndex(Hand) == INDEX_NONE)
 	{
 		// Arme entière : pas de masque ; l'éclat remonte le maillage de bas en haut
 		AuraMaterial->SetScalarParameterValue(TEXT("BladeRadius"), 0.f);
@@ -293,8 +298,17 @@ void UBSAaaHeroLook::StepAura(const APawn& Pawn, float Dt)
 	AuraMaterial->SetScalarParameterValue(TEXT("BladeLength"), Reach);
 	AuraMaterial->SetScalarParameterValue(TEXT("MaskFrom"), FMath::Max(Aura.MaskFromCm, 0.f));
 	AuraMaterial->SetScalarParameterValue(TEXT("MaskTo"), FMath::Max(Aura.MaskToCm, 1.f));
+	BladeGuard = Guard;
+	BladeAxis = Along;
+	BladeCm = Reach;
 	const float Sweep = FMath::Fmod(GetWorld()->GetTimeSeconds() * Aura.GlintSpeed, 1.f);
-	AuraMaterial->SetScalarParameterValue(TEXT("Sweep"), FMath::Lerp(Aura.GlintFromCm, Aura.GlintToCm, Sweep));
+	const FBSBladeFill Fill = Blade.Fill(FMath::Lerp(Aura.GlintFromCm, Aura.GlintToCm, Sweep), Aura);
+	AuraMaterial->SetScalarParameterValue(TEXT("Sweep"), Fill.AtCm);
+	AuraMaterial->SetScalarParameterValue(TEXT("Glint"), Fill.Force);
+	AuraMaterial->SetScalarParameterValue(TEXT("GlintWidth"), Fill.WidthCm);
+	AuraMaterial->SetScalarParameterValue(TEXT("Width"), Aura.WidthCm * Blade.WidthMult());
+	AuraMaterial->SetVectorParameterValue(TEXT("Color"), Blade.Warm(Aura.Color));
+	AuraMaterial->SetVectorParameterValue(TEXT("Core"), Blade.Core(Aura.Core));
 }
 
 FVector UBSAaaHeroLook::GlowAt(const APawn& Pawn, const FBSAaaGlowLight& Glow)
@@ -305,6 +319,11 @@ FVector UBSAaaHeroLook::GlowAt(const APawn& Pawn, const FBSAaaGlowLight& Glow)
 	const FName Hand(Glow.Node.EndsWith(TEXT("L")) ? TEXT("mixamorig_LeftHand") : TEXT("mixamorig_RightHand"));
 	return Body && Body->GetBoneIndex(Hand) != INDEX_NONE ? Body->GetSocketTransform(Hand).TransformPosition(Glow.OffsetCm)
 		: Pawn.GetActorLocation() + FVector(0, 0, 105.0 - Pawn.GetSimpleCollisionHalfHeight());
+}
+
+FVector UBSAaaHeroLook::BladeAt(const APawn& Pawn, float Along) const
+{
+	return BladeCm > 0.f ? BladeGuard + BladeAxis * static_cast<double>(BladeCm * Along) : WeaponAt(Pawn);
 }
 
 FVector UBSAaaHeroLook::WeaponAt(const APawn& Pawn) const

@@ -562,7 +562,7 @@ void BSAaaRecipes::OpenCore(FBSVfxMesh& Glow, const FBSVfxConfig& Cfg, const FBS
 	}
 }
 
-void BSAaaRecipes::SwordArc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Chest, const FVector& Dir, float ReachCm, float HalfDeg, float Side, float TiltDeg, bool bFinisher, const FLinearColor& Color, float Weight)
+void BSAaaRecipes::SwordArc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Chest, const FVector& Dir, float ReachCm, float HalfDeg, float Side, float TiltDeg, bool bFinisher, const FLinearColor& Color, float Weight, float Power)
 {
 	using namespace BSAaaExtraDetail;
 	const FLinearColor White(1.f, 1.f, 1.f), Black(0.f, 0.f, 0.f);
@@ -586,11 +586,11 @@ void BSAaaRecipes::SwordArc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVect
 	{
 		const float K = static_cast<float>(I) / static_cast<float>(Strands - 1);
 		B.R0 = B.R1 = ReachCm * (1.f - 0.27f * K);
-		B.WidthCm = FMath::Lerp(bFinisher ? 44.f : 30.f, 7.f, FMath::Sqrt(K)) * Weight;
+		B.WidthCm = FMath::Lerp(bFinisher ? 44.f : 30.f, 7.f, FMath::Sqrt(K)) * Weight * FMath::Lerp(1.f, Power, 0.6f);
 		B.ThickCm = FMath::Lerp(9.f, 3.f, K);
 		B.Life = ((bFinisher ? 0.34f : 0.25f) + 0.05f * K) * Weight;
 		B.DelayS = 0.016f * static_cast<float>(I);
-		B.Energy = FMath::Lerp(bFinisher ? 3.2f : 2.6f, 0.9f, K);
+		B.Energy = FMath::Lerp(bFinisher ? 3.2f : 2.6f, 0.9f, K) * Power;
 		B.HalfDeg = Wide * (bTurn ? (I == 0 ? 1.f : 0.34f - 0.1f * K) : 1.f - 0.18f * K);
 		if (bTurn && I > 0)
 		{
@@ -601,7 +601,7 @@ void BSAaaRecipes::SwordArc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVect
 		Sim.Add(B);
 	}
 	const FVector Exit = BSVfxMath::Yaw(Dir, HalfDeg * 0.8f * Side);
-	FBSVfxEmit Bits = Some(bFinisher ? 9 : 4, 0.6f, 0.7f, 0.7f);
+	FBSVfxEmit Bits = Some(FMath::RoundToInt((bFinisher ? 9.f : 4.f) * Power * Power), 0.6f, 0.7f, 0.7f);
 	Bits.DelayS = (bFinisher ? 0.34f : 0.25f) * B.Sweep * 0.9f; // à l'arrivée du tranchant, pas avant
 	Sim.Burst(Cfg.Bursts.Sparks, Bits, Chest + Exit * (ReachCm * 0.92f), BSVfxMath::Yaw(Exit, 80.f * Side), BSVfxMath::Mix(Color, White, 0.3f));
 }
@@ -1185,6 +1185,12 @@ void BSAaaRecipes::Rebound(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVecto
 	Sim.Burst(Cfg.Bursts.Sparks, bTemper ? Some(26, 1.7f, 1.4f, 1.2f) : Some(5 + FMath::RoundToInt(9.f * Hot), 0.8f + 0.4f * Hot, 1.f, 0.8f),
 		At, (F * (bTemper ? 1.0 : 0.25) + Up * (bTemper ? 0.35 : 1.0)).GetSafeNormal(), Metal);
 	Flash(Sim, At, Metal, bTemper ? 2.2f : 0.5f + 0.6f * Hot, bTemper ? 320.f : 150.f, bTemper ? 0.18f : 0.1f);
+}
+
+void BSAaaRecipes::BladeEmbers(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At)
+{
+	using namespace BSAaaExtraDetail;
+	Sim.Burst(Cfg.Bursts.Embers, Some(3, 0.7f, 0.8f, 0.8f), At, Up, Cfg.BladeHeat.Tint);
 }
 
 void BSAaaRecipes::HotWeapon(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Travel, const FLinearColor& Color, int32 Serial)

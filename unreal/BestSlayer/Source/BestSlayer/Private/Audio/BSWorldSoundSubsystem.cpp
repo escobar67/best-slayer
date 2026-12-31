@@ -190,7 +190,14 @@ void UBSWorldSoundSubsystem::TickBody(UBSAudioSubsystem& Audio, FHeardBody& Body
 	const UBSAudioSubsystem::FAside Low(&Audio, AsideDb, Enemy == nullptr);
 	if (Heard.bStep && (Enemy == nullptr || FBSWorldSoundRules::FoeHeard(Cfg.Bodies, CloserFoes(At))))
 	{
-		const FString Step = FBSWorldSoundRules::StepEvent(Cfg.Bodies, Audio.GetSoundMap(), Walker);
+		// Le pied qui vient de se poser, le plus bas des deux : une plaque de fer peut n'en porter qu'un
+		FVector Sole = Ground;
+		if (In.bFeet)
+		{
+			const FVector Toe = Mesh->GetSocketLocation(Body.Foot[In.FootM[0] <= In.FootM[1] ? 0 : 1]);
+			Sole = FVector(Toe.X, Toe.Y, Ground.Z);
+		}
+		const FString Step = FBSWorldSoundRules::StepEvent(Cfg.Bodies, Audio.GetSoundMap(), Walker, (Sole - Audio.GetStageCenter()) / CmPerMeter);
 		if (!Step.IsEmpty()) { Audio.PlayEvent(Step, Ground); }
 		if (!Walker.Gear.IsEmpty()) { Audio.PlayEvent(Walker.Gear, At); }
 	}

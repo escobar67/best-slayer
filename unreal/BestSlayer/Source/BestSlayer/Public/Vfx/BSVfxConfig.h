@@ -1,7 +1,9 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Vfx/BSBladeHeat.h"
 #include "Vfx/BSBrokenGround.h"
+#include "Vfx/BSCombatScars.h"
 #include "Vfx/BSVfxSim.h"
 
 /** Ressenti d'une attaque de boss (feedback.json > boss_impacts > attacks > <boss>.<feel>). */
@@ -122,6 +124,10 @@ struct BESTSLAYER_API FBSVfxConfig
 	FBSVfxSheet Fantassin, Severe, Demain9, Breche, Petard, OrbSheet, TankSlam, RamStart, WallCrash, Items, SevereCharge, MatchRift;
 	/** vfx.json > breche_moves : appui du Bond du bélier, bord des remparts en charge. */
 	FBSVfxSheet BrecheMoves;
+	/** vfx.json > blade_heat : la lame du Fantassin chauffe au fil du combo. */
+	FBSBladeHeatLook BladeHeat;
+	/** vfx.json > ground_scars : entailles laissées dans la dalle. */
+	FBSScarConfig Scars;
 	FBSVfxHeavy FantassinHeavy, SevereHeavy, BrecheHeavy, DemainHeavy;
 	/** vfx.json > demain_9 : effets tenus de Demain-9 (BSDemainFx). */
 	FBSVfxSheet DemainHeld;

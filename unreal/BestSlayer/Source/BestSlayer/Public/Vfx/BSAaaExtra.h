@@ -82,7 +82,7 @@ namespace BSAaaRecipes
 
 	// --- Lame du héros ---
 	/** Coup d'épée : lame de lumière à tête nette et queue déchirée, au rayon exact qui touche. Side +1 / -1 : sens du coup ; Weight : ampleur (largeur et durée). */
-	BESTSLAYER_API void SwordArc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Chest, const FVector& Dir, float ReachCm, float HalfDeg, float Side, float TiltDeg, bool bFinisher, const FLinearColor& Color, float Weight = 1.f);
+	BESTSLAYER_API void SwordArc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Chest, const FVector& Dir, float ReachCm, float HalfDeg, float Side, float TiltDeg, bool bFinisher, const FLinearColor& Color, float Weight = 1.f, float Power = 1.f);
 
 	// --- Ennemis ---
 	/** Ce dont un corps est fait : sa réponse au coup change de forme, pas seulement de couleur. */
@@ -117,6 +117,8 @@ namespace BSAaaRecipes
 	 * Frappe au rebond : le métal chauffe au bout de la lame. Heat (0 à 1) = chaleur de l'arme ; bTemper = la Trempe, qui
 	 * vide tout d'un coup. Étincelles à la couleur du héros, blanches au cœur : ni l'or des esquives, ni l'orange du feu.
 	 */
+	/** Braises d'une lame qui refroidit après le dernier coup. */
+	BESTSLAYER_API void BladeEmbers(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At);
 	BESTSLAYER_API void Rebound(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& At, const FVector& Along, const FLinearColor& Color, float Heat, bool bTemper);
 	/** Arme à chaleur pleine, une bouffée à la fois (toutes les HotWeaponEveryS) : le métal sème ses gouttes, la Trempe est prête. */
 	constexpr float HotWeaponEveryS = 0.07f;

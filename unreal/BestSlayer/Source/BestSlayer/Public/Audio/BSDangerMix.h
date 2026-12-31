@@ -54,6 +54,8 @@ struct BESTSLAYER_API FBSVoiceScope
 {
 	float Db = 0.f;
 	bool bMine = false;
+	/** Hauteur de plus, multipliée : la lame qui monte au fil du combo. */
+	float Pitch = 1.f;
 
 	/** Un corps lance ses sons avec InDb de recul ; bHero faux : ce n'est pas un héros (pas d'un ennemi, matière touchée). */
 	FBSVoiceScope Open(float InDb, bool bHero) const;

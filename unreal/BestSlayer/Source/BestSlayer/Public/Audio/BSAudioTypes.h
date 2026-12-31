@@ -376,6 +376,24 @@ struct BESTSLAYER_API FBSWalkerDef
 	FString LandHard;
 };
 
+/** Fer pris dans le dallage d'une carte (`bodies > plates > <carte>`) : le pas change de matière là où l'œil la voit changer. */
+struct BESTSLAYER_API FBSFloorPlates
+{
+	FString Map;
+	/** Matière de ces plaques, et de ce qui dépasse du sol de plus de AboveM mètres (0 : rien). */
+	FString Floor;
+	float AboveM = 0.f;
+	/** Une pièce du moule : centre, demi-longueur, demi-largeur (m, repère du sol d'Unreal), angle (°), évasement ; reflétée en y. */
+	struct FPart { float X = 0.f, Y = 0.f, HalfX = 0.f, HalfY = 0.f, AngleDeg = 0.f, Round = 0.f, Flare = 0.f; };
+	TArray<FPart> Mould;
+	/** Grille de caniveau : centre et côtés (m), repère des fiches d'arène (x, z). */
+	struct FGrate { float X = 0.f, Z = 0.f, SizeX = 0.f, SizeZ = 0.f; };
+	TArray<FGrate> Grates;
+
+	/** P : mètres depuis le centre de l'arène, axes d'Unreal (hauteur au-dessus du sol en Z). */
+	bool Covers(const FVector& P) const;
+};
+
 /** Corps qui s'entendent (`bodies`). */
 struct BESTSLAYER_API FBSBodyRules
 {
@@ -388,6 +406,8 @@ struct BESTSLAYER_API FBSBodyRules
 	float SeenDb = 0.f;
 	/** Carte → matière du sol. */
 	FBSStringTable Floors;
+	/** Fer posé dans la pierre de certaines cartes. */
+	TArray<FBSFloorPlates> Plates;
 	TArray<FBSWalkerDef> Walkers;
 
 	/** Marcheur Id ; nullptr s'il ne s'entend pas. */
@@ -473,6 +493,8 @@ struct BESTSLAYER_API FBSAudioConfig
 	FBSNightRules Night;
 	/** Matière d'un héros sous les coups d'un autre (`hero_impacts`). */
 	FBSStringListTable HeroImpacts;
+	/** Hauteur du souffle de la lame, coup par coup du combo (`hero_swing_pitch`). */
+	TArray<float> SwingPitch;
 	FBSBodyRules Bodies;
 	FBSPlaces Places;
 
