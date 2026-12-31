@@ -15,7 +15,6 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
-#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/Paths.h"
 #include "Progression/BSGroundPickup.h"
@@ -31,17 +30,13 @@ namespace BSProgressionSubsystemDetail
 		TEXT("1 : la partie en cours reçoit l'expérience, les cartes, l'or et les matériaux portés de Godot (Progression/). 0 : pas démarré (n'arrête pas une partie en cours)."),
 		ECVF_Default);
 
-	const TCHAR* BodyPath = TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial");
-	const TCHAR* GlowPath = TEXT("/Game/BestSlayer/Materials/Play/M_Orb.M_Orb");
-	/** Force des facettes lumineuses (M_Orb > Intensity) : au-delà de 3, toutes les couleurs tendent vers le blanc. */
-	constexpr float FacetGlow = 2.5f;
-	/** Hauteur d'apparition d'une gemme au-dessus du sol, et du point visé sur le héros (cm). */
-	constexpr double GemHeightCm = 60.0;
+	/** Hauteur du point visé sur le héros (cm). */
 	constexpr double ChestCm = 90.0;
 	/** Une image très longue ne fait pas traverser l'arène au butin. */
+	/** Traînées de butin dessinées à la fois, et temps entre deux éclats de ramassage. */
+	constexpr int32 TrailsMax = 12;
+	constexpr float FlashEveryS = 0.07f;
 	constexpr float MaxStepS = 0.1f;
-	/** Grosse gemme (xp_gem.gd) : cyan plus pâle. Le rose de Godot se confondait avec le magenta des objets épiques. */
-	constexpr int32 BigGem = 5;
 
 	FVector Feet(const AActor& Who)
 	{
@@ -98,12 +93,15 @@ void UBSProgressionSubsystem::Tick(float DeltaTime)
 	if (!IsRunning())
 	{
 		// Partie finie : le butin s'efface au lieu de rester figé en l'air derrière l'écran de fin
-		for (int32 i = Pickups.Num() - 1; i >= 0; --i)
+		for (TArray<TObjectPtr<ABSGroundPickup>>* List : {&Pickups, &Ghosts})
 		{
-			ABSGroundPickup* P = Pickups[i];
-			if (IsValid(P) && !P->Vanish(DeltaTime)) { continue; }
-			if (IsValid(P)) { P->Destroy(); }
-			Pickups.RemoveAtSwap(i);
+			for (int32 i = List->Num() - 1; i >= 0; --i)
+			{
+				ABSGroundPickup* P = (*List)[i];
+				if (IsValid(P) && !P->Vanish(DeltaTime)) { continue; }
+				if (IsValid(P)) { P->Destroy(); }
+				List->RemoveAtSwap(i);
+			}
 		}
 		TryConsoleStart();
 		return;
@@ -160,11 +158,15 @@ bool UBSProgressionSubsystem::LoadData()
 
 void UBSProgressionSubsystem::ClearPickups()
 {
-	for (ABSGroundPickup* P : Pickups)
+	for (const TArray<TObjectPtr<ABSGroundPickup>>* List : {&Pickups, &Ghosts})
 	{
-		if (IsValid(P)) { P->Destroy(); }
+		for (ABSGroundPickup* P : *List)
+		{
+			if (IsValid(P)) { P->Destroy(); }
+		}
 	}
 	Pickups.Reset();
+	Ghosts.Reset();
 }
 
 bool UBSProgressionSubsystem::BeginRun(int64 Seed, const FString& Mode)
@@ -326,6 +328,14 @@ void UBSProgressionSubsystem::UnregisterHero(int32 Slot)
 		{
 			Pickups[i]->Destroy();
 			Pickups.RemoveAt(i);
+		}
+	}
+	for (int32 i = Ghosts.Num() - 1; i >= 0; --i)
+	{
+		if (IsValid(Ghosts[i]) && Ghosts[i]->PulledBy == Slot)
+		{
+			Ghosts[i]->Destroy();
+			Ghosts.RemoveAt(i);
 		}
 	}
 	if (Slot == LocalSlot)
@@ -552,6 +562,7 @@ void UBSProgressionSubsystem::DropXp(const FVector& Feet, int32 Xp)
 void UBSProgressionSubsystem::DropForTwin(const FVector& Feet, int32 Xp, int32 Wave)
 {
 	if (!IsRunning()) { return; }
+	TGuardValue<bool> Boss(bBossDrop, true);
 	SpawnGem(Feet, Xp, true);
 	if (bXpOnly || !Data.Drops.Has(TEXT("twin"))) { return; }
 	for (const FHeroEntry& H : Heroes)
@@ -566,6 +577,7 @@ void UBSProgressionSubsystem::DropForBoss(const FVector& Feet, int32 Xp, int32 W
 	{
 		return;
 	}
+	TGuardValue<bool> Boss(bBossDrop, true);
 	SpawnGem(Feet, Xp, true);
 	if (bXpOnly) { return; }
 	for (const FHeroEntry& H : Heroes)
@@ -580,13 +592,17 @@ ABSGroundPickup* UBSProgressionSubsystem::SpawnPickup(const FVector& At)
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	Params.ObjectFlags |= RF_Transient;
 	ABSGroundPickup* P = GetWorld()->SpawnActor<ABSGroundPickup>(ABSGroundPickup::StaticClass(), FTransform(At), Params);
-	if (P) { Pickups.Add(P); }
+	if (P)
+	{
+		P->bBossDrop = bBossDrop;
+		Pickups.Add(P);
+	}
 	return P;
 }
 
 void UBSProgressionSubsystem::SpawnGem(const FVector& Feet, int32 Xp, bool bPull)
 {
-	ABSGroundPickup* P = Xp > 0 ? SpawnPickup(Feet + FVector(0.0, 0.0, BSProgressionSubsystemDetail::GemHeightCm)) : nullptr;
+	ABSGroundPickup* P = Xp > 0 ? SpawnPickup(Feet + FVector(0.0, 0.0, static_cast<double>(BSPickupLook::GemBirthCm))) : nullptr;
 	if (!P)
 	{
 		return;
@@ -595,8 +611,8 @@ void UBSProgressionSubsystem::SpawnGem(const FVector& Feet, int32 Xp, bool bPull
 	P->Magnet.AccelCm = Data.Xp.GemMagnetAccel * 100.f;
 	P->Magnet.MaxSpeedCm = Data.Xp.GemMagnetMaxSpeed * 100.f;
 	P->Magnet.bPulled = bPull;
-	const FLinearColor Color = FLinearColor::FromSRGBColor(Xp >= BSProgressionSubsystemDetail::BigGem ? FColor(165, 244, 255) : FColor(77, 230, 255));
-	P->Build(EBSPickupShape::Gem, 16.f + 3.f * static_cast<float>(FMath::Min(Xp, 8)), Paint(Color, false), Paint(Color, true));
+	const FBSPickupModel Model = FBSPickupModel::ForXp(Xp, Data.Wallet.Pickup);
+	P->Build(Model, Data.Wallet.Pickup, Paint(Model, false), Paint(Model, true));
 }
 
 void UBSProgressionSubsystem::SpawnLoot(const FVector& Feet, int32 Slot, const TArray<FBSResourceAmount>& Gains, bool bPull)
@@ -628,7 +644,7 @@ void UBSProgressionSubsystem::SpawnLoot(const FVector& Feet, int32 Slot, const T
 			if (Into >= 0)
 			{
 				ABSGroundPickup* Lot = Owners[Into];
-				Lot->Grow(Amount, Tuning.DisplaySize(Def.Id, Def.bRare, Lot->Value + Amount) * 100.f);
+				Lot->Grow(Amount, FBSPickupModel::ForLoot(Def, Lot->Value + Amount, Tuning));
 				continue;
 			}
 		}
@@ -650,26 +666,19 @@ void UBSProgressionSubsystem::SpawnLoot(const FVector& Feet, int32 Slot, const T
 		P->Magnet.MaxSpeedCm = Tuning.MaxSpeed * 100.f;
 		P->Magnet.CollectCm = Tuning.CollectDistance * 100.f;
 		P->Magnet.bPulled = bPull;
-		const FLinearColor Color = FLinearColor::FromSRGBColor(FColor::FromHex(Def.Color));
-		P->Build(Def.Id == TEXT("gold") ? EBSPickupShape::Coin : EBSPickupShape::Shard,
-			Tuning.DisplaySize(Def.Id, Def.bRare, Amount) * 100.f, Paint(Color, false), Paint(Color, true));
+		const FBSPickupModel Model = FBSPickupModel::ForLoot(Def, Amount, Tuning);
+		P->Build(Model, Tuning, Paint(Model, false), Paint(Model, true));
 	}
 }
 
-UMaterialInstanceDynamic* UBSProgressionSubsystem::Paint(const FLinearColor& Color, bool bGlow)
+UMaterialInterface* UBSProgressionSubsystem::Paint(const FBSPickupModel& Model, bool bLit)
 {
-	const FString Key = Color.ToFColorSRGB().ToHex() + (bGlow ? TEXT("+") : TEXT("-"));
-	if (const TObjectPtr<UMaterialInstanceDynamic>* Known = Paints.Find(Key))
+	const FString Key = Model.PaintKey(bLit);
+	if (const TObjectPtr<UMaterialInterface>* Known = Paints.Find(Key))
 	{
 		return *Known;
 	}
-	UMaterialInstanceDynamic* Made = nullptr;
-	if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, bGlow ? BSProgressionSubsystemDetail::GlowPath : BSProgressionSubsystemDetail::BodyPath))
-	{
-		Made = UMaterialInstanceDynamic::Create(Base, this);
-		Made->SetVectorParameterValue(TEXT("Color"), Color);
-		Made->SetScalarParameterValue(TEXT("Intensity"), BSProgressionSubsystemDetail::FacetGlow);
-	}
+	UMaterialInterface* Made = ABSGroundPickup::MakePaint(this, Model, Data.Wallet.Pickup.Lit, bLit);
 	Paints.Add(Key, Made);
 	return Made;
 }
@@ -694,6 +703,7 @@ void UBSProgressionSubsystem::TickPickups(float Dt)
 		Radii.Add(Run->PickupRadiusM(H.Slot) * 100.f);
 	}
 	TArray<ABSGroundPickup*> Taken;
+	int32 Trails = BSProgressionSubsystemDetail::TrailsMax;
 	for (int32 i = Pickups.Num() - 1; i >= 0; --i)
 	{
 		ABSGroundPickup* P = Pickups[i];
@@ -718,27 +728,68 @@ void UBSProgressionSubsystem::TickPickups(float Dt)
 			{
 				P->PulledBy = Slots[Who];
 				P->SetActorLocation(At);
+				P->Aim(Chests[Who]);
 			}
 			if (bTaken)
 			{
 				Taken.Add(P);
 				Pickups.RemoveAtSwap(i);
-				continue;
 			}
 		}
-		P->Animate(Dt);
+		// Crédité ou non : l'image ne suit jamais le saut de l'objet
+		P->Animate(Dt, Trails > 0);
+		if (P->IsFlying()) { --Trails; }
 	}
+	TickGhosts(Dt, Trails);
 	// Après la boucle : un gain peut faire monter de niveau, ouvrir l'écran ou finir la partie
 	for (ABSGroundPickup* P : Taken)
 	{
+		P->bTaken = true;
+		Ghosts.Add(P);
 		Collect(P);
-		P->Destroy();
 	}
+}
+
+void UBSProgressionSubsystem::TickGhosts(float Dt, int32& Trails)
+{
+	FlashIn -= Dt;
+	for (int32 i = Ghosts.Num() - 1; i >= 0; --i)
+	{
+		ABSGroundPickup* P = Ghosts[i];
+		const FHeroEntry* H = IsValid(P) ? FindHero(P->PulledBy) : nullptr;
+		const AActor* Hero = H ? H->Actor.Get() : nullptr;
+		if (!IsValid(P) || !Hero)
+		{
+			if (IsValid(P)) { P->Destroy(); }
+			Ghosts.RemoveAtSwap(i);
+			continue;
+		}
+		P->Aim(ChestOf(Hero));
+		P->Animate(Dt, Trails > 0);
+		if (P->IsFlying()) { --Trails; }
+		if (!P->HasLanded()) { continue; }
+		if (P->PulledBy == LocalSlot) { PlayCollectSound(*P); }
+		if (FlashIn <= 0.f && !P->IsHidden())
+		{
+			P->Flash();
+			FlashIn = BSProgressionSubsystemDetail::FlashEveryS;
+		}
+		P->Finish();
+		Ghosts.RemoveAtSwap(i);
+	}
+	SendQueued(); // cartes retenues le temps de voir arriver la gemme
+}
+
+bool UBSProgressionSubsystem::AwaitsGem() const
+{
+	return Ghosts.ContainsByPredicate([this](const ABSGroundPickup* P)
+	{
+		return IsValid(P) && P->Resource.IsEmpty() && P->PulledBy == LocalSlot && !P->bBossDrop;
+	});
 }
 
 void UBSProgressionSubsystem::Collect(ABSGroundPickup* Pickup)
 {
-	if (Pickup->PulledBy == LocalSlot && !bQuiet) { PlayCollectSound(*Pickup); }
 	if (!Pickup->Resource.IsEmpty())
 	{
 		Run->Grant(Pickup->OwnerSlot, {{Pickup->Resource, Pickup->Value}});
@@ -893,7 +944,9 @@ void UBSProgressionSubsystem::SendQueued()
 	// L'écran répond pendant l'appel (HandleCardsNeeded retire l'offre de la liste) : on repart du début à chaque fois
 	while (S)
 	{
-		FQueuedOffer* Next = Queued.FindByPredicate([](const FQueuedOffer& O) { return !O.bSent && !O.bHeld; });
+		// L'écran des cartes fige la partie en solo : la gemme finit d'abord son vol. Récompense de boss : aucun retard
+		const bool bWait = AwaitsGem();
+		FQueuedOffer* Next = Queued.FindByPredicate([bWait](const FQueuedOffer& O) { return !O.bSent && !O.bHeld && !(bWait && O.Kind == EBSOfferKind::Level); });
 		if (!Next)
 		{
 			return;

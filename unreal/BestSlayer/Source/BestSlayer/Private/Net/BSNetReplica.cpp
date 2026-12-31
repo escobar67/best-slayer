@@ -344,7 +344,7 @@ void FBSNetReplica::Apply(const FBSNetEvent& E, uint32 Tick, bool bLive)
 					return;
 				}
 				ShowLate(0.0, E.IntAt(0));
-				const bool bDying = Entities[I].bDead;
+				const bool bDying = Entities[I].bDead || E.FlagAt(1); // butin ramassé : son vol se joue
 				Entities.RemoveAt(I);
 				View.RemoveReplica(E.IntAt(0), bDying);
 				return;

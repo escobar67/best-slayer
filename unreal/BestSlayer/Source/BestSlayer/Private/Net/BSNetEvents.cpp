@@ -305,11 +305,11 @@ namespace BSNetEvents
 		switch (Type)
 		{
 		case EBSNetEvent::Enemy: return TEXT("nkvfbttfi");
-		case EBSNetEvent::Gone: return TEXT("n");
+		case EBSNetEvent::Gone: return TEXT("nb");
 		case EBSNetEvent::Kill: return TEXT("iik");
 		case EBSNetEvent::Shot: return TEXT("nvvfftfb");
-		case EBSNetEvent::Gem: return TEXT("nvi");
-		case EBSNetEvent::Loot: return TEXT("nvtii");
+		case EBSNetEvent::Gem: return TEXT("nvib");
+		case EBSNetEvent::Loot: return TEXT("nvtiib");
 		case EBSNetEvent::Hero: return TEXT("kkp");
 		case EBSNetEvent::Boss: return TEXT("nktf");
 		case EBSNetEvent::Status: return TEXT("iiiiiiiiiiiit");

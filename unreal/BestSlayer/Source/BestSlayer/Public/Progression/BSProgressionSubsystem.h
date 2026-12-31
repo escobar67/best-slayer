@@ -11,7 +11,8 @@
 class ABSEnemyBase;
 class ABSGroundPickup;
 class UBSOfferScreenWidget;
-class UMaterialInstanceDynamic;
+class UMaterialInterface;
+struct FBSPickupModel;
 
 DECLARE_MULTICAST_DELEGATE_TwoParams(FBSOnHeroLeveledUp, int32 /*Slot*/, int32 /*Level*/);
 DECLARE_MULTICAST_DELEGATE_OneParam(FBSOnProgressChanged, int32 /*Slot*/);
@@ -203,8 +204,12 @@ private:
 	void Collect(ABSGroundPickup* Pickup);
 	void PlayCollectSound(const ABSGroundPickup& Pickup) const;
 	/** Matériau partagé par couleur : facettes lumineuses, ou corps opaque. */
-	UMaterialInstanceDynamic* Paint(const FLinearColor& Color, bool bGlow);
+	UMaterialInterface* Paint(const FBSPickupModel& Model, bool bLit);
 	void ClearPickups();
+	/** Avance l'image du butin crédité jusqu'au héros : son et éclat à l'arrivée. */
+	void TickGhosts(float Dt, int32& Trails);
+	/** Une gemme du joueur, déjà comptée, vole encore vers lui. */
+	bool AwaitsGem() const;
 
 	void QueueOffer(int32 Slot, EBSOfferKind Kind, int32 Level, const FString& MinRarity = FString());
 	void FindScreen();
@@ -229,7 +234,13 @@ private:
 	double PlayedS = 0.0;
 
 	UPROPERTY(Transient) TArray<TObjectPtr<ABSGroundPickup>> Pickups;
-	UPROPERTY(Transient) TMap<FString, TObjectPtr<UMaterialInstanceDynamic>> Paints;
+	/** Butin déjà crédité dont l'image finit son vol : ne compte plus pour les règles. */
+	UPROPERTY(Transient) TArray<TObjectPtr<ABSGroundPickup>> Ghosts;
+	/** Le butin posé en ce moment vient d'un boss. */
+	bool bBossDrop = false;
+	/** Temps restant avant qu'un nouvel éclat de ramassage soit permis. */
+	float FlashIn = 0.f;
+	UPROPERTY(Transient) TMap<FString, TObjectPtr<UMaterialInterface>> Paints;
 
 	TWeakObjectPtr<UBSOfferScreenWidget> Screen;
 	FDelegateHandle CardsNeededHandle;

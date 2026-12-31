@@ -11,6 +11,16 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-31 (Claude, fil « Avancer et compléter les manques du jeu », branche `claude/unreal-butin-au-sol`) : **butin au sol refait dans Unreal.**
+  Une forme par ressource (`BSPickupLook` : tas de pièces, lingot, scories, goutte, fémur, prisme) et petits éclats d'XP bleu glacé. Rien ne s'affiche
+  avant 0,9 s, le temps que le corps tombe. Attiré plus tôt (corps à corps, boss), le butin jaillit à côté du corps, tient un instant, puis vole en arc jusqu'au
+  héros (`FBSPickupFlight`) : traînée, son et éclat à l'arrivée. L'objet est crédité au même moment qu'avant, seule l'image prend son temps (`Ghosts`).
+  Le lourd repose au sol selon la pente, avec son ombre ; XP et poussière de Faille flottent ; une braise signale les raretés.
+  En solo, les cartes de niveau attendent la fin du vol de la gemme. En fin de vague, les départs s'égrènent, le plus proche d'abord.
+  En ligne (**protocole 118**), le tas d'or grossit chez l'invité, un lot va à son héros et le butin effacé en fin de partie ne vole plus.
+  Le sol réel est cherché dessous (estrades, ennemis volants) ; la position de jeu ne change pas. Matière `M_Butin`. Réglages :
+  `reglages/currencies.json > pickup`. Décision Q-106. Aperçu hors moteur : `production/qa/evidence/unreal-butin-2026-12-31/`.
+  **Attend le PC** : relancer `setup_play_materials.py` (crée `M_Butin`), puis P101. Jamais compilé par MSVC ni vu en jeu.
 - 2026-12-31, nuit (Claude, même fil, PR 582) : **2e relecture sur le PC (5,5/10, plus sévère que la 1re), défauts de combat corrigés.** Passage PC sur `573219ee` : 1 228 tests, 0 rouge,
   10 parties gagnées sur 11. Écran noir au Radôme = un éclat de pierre des effets, énorme près de la lentille : taille bornée selon la distance à l'œil (`BSVfxSim.cpp`, `StoneSpan`) ;
   mort d'un boss cadrée 4 s et héros écarté de la dépouille (`BossCameraFallS`, `FBSEndShot::StepOut`, `UBSEndStage::ClearCorpse`) ; vêtements blancs moins brûlés (`PALE_KNEE`,

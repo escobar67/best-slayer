@@ -482,6 +482,7 @@
 		"surfaces": [
 			"/Game/BestSlayer/Materials/Play/M_CombatFx.M_CombatFx",
 			"/Game/BestSlayer/Materials/Play/M_Orb.M_Orb",
+			"/Game/BestSlayer/Materials/Play/M_Butin.M_Butin",
 			"/Game/BestSlayer/Materials/Vfx/M_VfxGlow.M_VfxGlow",
 			"/Game/BestSlayer/Materials/Vfx/M_VfxMark.M_VfxMark",
 			"/Game/BestSlayer/Materials/Vfx/M_VfxDust.M_VfxDust",

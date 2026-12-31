@@ -792,7 +792,7 @@ BS_TEST(FBSNetWorldTest, "BestSlayer.Net.Resync")
 	FBSNetBatch Lie;
 	Lie.Tick = static_cast<uint32>(T.Tick);
 	FBSNetEvent Gone(EBSNetEvent::Gone);
-	Gone.Int(T.Host.Game.Enemies[2]);
+	Gone.Int(T.Host.Game.Enemies[2]).Flag(false);
 	Lie.Events.Add(Gone);
 	T.A.World.OnBatch(BSNetEvents::EncodeBatch(Lie, Cfg.BoundsMin, Cfg.BoundsMax));
 	BS_EQ("une entité de moins", T.A.World.Count(), 4);
@@ -817,7 +817,7 @@ BS_TEST(FBSNetTwiceLostTest, "BestSlayer.Net.ResyncTwice")
 		FBSNetBatch Lie;
 		Lie.Tick = static_cast<uint32>(T.Tick);
 		FBSNetEvent Gone(EBSNetEvent::Gone);
-		Gone.Int(T.Host.Game.Enemies[Which]);
+		Gone.Int(T.Host.Game.Enemies[Which]).Flag(false);
 		Lie.Events.Add(Gone);
 		T.A.World.OnBatch(BSNetEvents::EncodeBatch(Lie, Cfg.BoundsMin, Cfg.BoundsMax));
 	};

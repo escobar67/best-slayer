@@ -5,9 +5,31 @@
 		"sources.elite.by_affix.remanent",
 		"sources.elite.by_affix.parasite",
 		"sources.elite.by_affix.galvanisant",
-		"sources.twin"
+		"sources.twin",
+		"pickup.xp_size",
+		"pickup.xp_size_per_value",
+		"pickup.xp_size_max",
+		"pickup.reveal_delay_s",
+		"pickup.reveal_s",
+		"pickup.early_delay_s",
+		"pickup.boss_delay_s",
+		"pickup.hover",
+		"pickup.bob",
+		"pickup.lit"
 	],
 	"resources": {
+		"sap": {
+			"_doc": "Jade laiteux : le turquoise de Godot est la couleur du Fantassin.",
+			"color": "#9CCFAE"
+		},
+		"ferrite": {
+			"_doc": "Acier chaud : le bleu-gris de Godot se confondait avec les cristaux d'XP.",
+			"color": "#A7A39B"
+		},
+		"bones": {
+			"_doc": "Os roussi, moins orange : l'orange est au feu.",
+			"color": "#A9866A"
+		},
 		"ash": {
 			"usage": "Brasier de la forge : brûle un objet, rend sa braise."
 		},
@@ -45,6 +67,19 @@
 				}
 			}
 		}
+	},
+	"pickup": {
+		"_doc": "Butin au sol, en mètres et secondes : taille des éclats d'XP, attente que le corps soit tombé (early : tué au contact, le butin jaillit à côté de lui ; boss : gerbe après sa chute), garde au sol des objets qui flottent, lueur une fois attiré.",
+		"xp_size": 0.13,
+		"xp_size_per_value": 0.012,
+		"xp_size_max": 0.24,
+		"reveal_delay_s": 0.9,
+		"reveal_s": 0.35,
+		"early_delay_s": 0.3,
+		"boss_delay_s": 1.0,
+		"hover": 0.1,
+		"bob": 0.04,
+		"lit": 2.2
 	},
 	"feedback": {
 		"sound_rare": "rarete_2"

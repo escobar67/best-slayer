@@ -382,6 +382,8 @@ private:
 	TSharedPtr<FBSFlatJson> ExitRules;
 	/** Butin ramassé, qui finit de disparaître. */
 	TArray<TWeakObjectPtr<ABSGroundPickup>> Leaving;
+	TMap<FString, TWeakObjectPtr<UMaterialInterface>> PickupPaints;
+	float PickupFlashIn = 0.f;
 	FBSNetZoneBoard Zones;
 	FBSNetGuestBoard Board;
 	/** Le décor qui perd ses couleurs avec le temps de la partie, comme chez l'hôte. */

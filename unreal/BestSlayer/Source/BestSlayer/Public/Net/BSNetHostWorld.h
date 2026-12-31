@@ -207,6 +207,8 @@ private:
 		bool bReflected = false;
 		/** Orbe de garde : arrêtée, puis repartie ailleurs ; chaque changement est renvoyé. */
 		bool bHeld = false;
+		/** Quantité annoncée d'un lot : un tas qui grossit se renvoie. */
+		int32 Worth = 0;
 	};
 	struct FTomb
 	{
