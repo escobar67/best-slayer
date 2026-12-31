@@ -378,7 +378,7 @@ col = lerp(col, col * 1.35 + 0.02, smoothstep(0.6, 0.95, N.y) * Dust * 4.0 * m_m
 col *= lerp(0.82, 1.0, open_sky);
 // obstacles bas de la cour : dessus et arêtes plus clairs, on les lit à temps en se battant
 float inside = 1.0 - smoothstep(Inside, Inside + 1.0, max(abs(G.x), abs(G.z)));
-""" + usure.pierre("Abime * lerp(0.95, 0.80, Plain) * (0.50 + 0.50 * smoothstep(0.35, 0.60, usure.lent(G * 0.55)) + 0.35 * smoothstep(1.6, 0.0, foot))", 0.19, 1.40, 0.80, 1.4, "(1.1 * Weather)", 0.35,
+""" + usure.pierre("Abime * lerp(0.95, 0.62, Plain) * (0.50 + 0.50 * smoothstep(0.35, 0.60, usure.lent(G * 0.55)) + 0.60 * smoothstep(1.6, 0.0, foot))", 0.19, 1.40, 0.80, 1.4, "(1.1 * Weather)", 0.35,
                           "float2(frac(shade * 37.31), frac(shade * 71.93))") + """
 float bevel = smoothstep(0.15, 0.4, N.y) * (1.0 - smoothstep(0.93, 0.99, N.y));
 col *= 1.0 + Edge * (smoothstep(0.35, 0.85, N.y) + bevel) * smoothstep(0.005, 0.06, G.y) * (1.0 - smoothstep(1.5, 2.2, G.y)) * inside;

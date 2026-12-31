@@ -150,7 +150,9 @@ def usure(mat, name, spec, uv, color, rough, normal):
         plage = slow(0.23, 4.0)
         t = read("taches", mul(u, 0.14), mul(v, 0.14))
         s = 0.65 if floor else 0.6
-        ground = mul(sub(1.0, mul(s, mul(step(0.50, 0.75, t[2]), step(0.45, 0.65, plage)))), add(1.0, mul(0.8 * s, mul(sub(1.0, step(0.20, 0.44, t[2])), sub(1.0, step(0.35, 0.55, plage))))))
+        grease, dry = mul(step(0.50, 0.75, t[2]), step(0.45, 0.65, plage)), mul(sub(1.0, step(0.20, 0.44, t[2])), sub(1.0, step(0.35, 0.55, plage)))
+        ground = mul(sub(1.0, mul(s, grease)), add(1.0, mul(0.8 * s, dry)))
+        rough = add(rough, mul(flat, sub(mul(0.10, dry), mul(0.14, grease))))
         run = mul(mul(read("taches", mul(u, 0.24), mul(v, 0.17))[0], step(0.35, 0.70, plage)), 0.0 if floor else 1.1)
         color = mix(flat, mix(run, color, mix(1.0, color, (0.36, 0.33, 0.30), "MULTIPLY")), scale(color, ground))
         half = mix(0.5, color, lum.outputs[0])

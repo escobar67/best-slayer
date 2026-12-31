@@ -57,7 +57,11 @@ if (UsureOn > 0.5)
     float4 us = usure.lire(US_RELIEF(us_q * {par_m} + {graine}), saturate({zone}));
     float3 us_t = US_TACHES(us_sol ? us_q * 0.14 : us_q * float2(0.24, 0.17));
     float us_plage = usure.lent(G * 0.23 + 4.0);
-    col *= us_sol ? (1.0 - {taches} * smoothstep(0.50, 0.75, us_t.b) * smoothstep(0.45, 0.65, us_plage)) * (1.0 + 0.8 * {taches} * smoothstep(0.44, 0.20, us_t.b) * smoothstep(0.55, 0.35, us_plage)).xxx
+    // au sol : plaques grasses, plus sombres et plus lisses ; plages poudreuses, plus claires et mates
+    float us_gras = us_sol ? smoothstep(0.50, 0.75, us_t.b) * smoothstep(0.45, 0.65, us_plage) : 0.0;
+    float us_sec = us_sol ? smoothstep(0.44, 0.20, us_t.b) * smoothstep(0.55, 0.35, us_plage) : 0.0;
+    tex_r = saturate(tex_r - 0.14 * us_gras + 0.10 * us_sec);
+    col *= us_sol ? (1.0 - {taches} * us_gras) * (1.0 + 0.8 * {taches} * us_sec).xxx
         : lerp(float3(1.0, 1.0, 1.0), {ton}, us_t.r * smoothstep(0.35, 0.70, us_plage) * {coulures});
     col = lerp(col, (0.5 * us_gris + 0.5 * col) * {frais}, us.y);
     col *= 1.0 - {creux} * us.x;

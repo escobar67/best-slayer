@@ -406,7 +406,7 @@ col = lerp(col, crack * 0.5, open_crack * CRACKS);
 float r = length(G.xz);
 float metal = 0.0;
 // bitume éclaté : fissures et nids-de-poule scannés, à la suite des grandes fissures
-""" + usure.pierre("0.25 * broken + lerp(0.62, 1.0, smoothstep(5.0, 14.0, r)) * (0.35 + smoothstep(0.28, 0.58, usure.lent(G * 0.38 + 3.0)))", 0.18, 1.45, 0.82, 1.3, 0.0, 0.40, "0.61") + """
+""" + usure.pierre("0.25 * broken + lerp(0.62, 1.0, smoothstep(5.0, 14.0, r)) * (0.35 + smoothstep(0.28, 0.58, usure.lent(G * 0.38 + 3.0)))", 0.15, 1.20, 0.94, 0.55, 0.0, 0.40, "0.61") + """
 float wear = smoothstep(0.35, 0.6, rd.fbm(p * 1.4));
 float ring = 1.0 - smoothstep(LINE_W * 0.5, LINE_W * 0.5 + 0.02, abs(r - LINE_R));
 ring += (1.0 - smoothstep(INNER_W * 0.5, INNER_W * 0.5 + 0.02, abs(r - INNER_R))) * 0.8;
