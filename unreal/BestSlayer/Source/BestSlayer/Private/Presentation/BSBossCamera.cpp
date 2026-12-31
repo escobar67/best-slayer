@@ -19,6 +19,8 @@ namespace
 	constexpr double BossCameraSwitch = 0.75;
 	/** Image relevée d'au moins cela (degrés) : un bras qui va et vient la ferait pomper, il reste donc court un moment. */
 	constexpr float BossCameraRaisedDeg = 1.f;
+	/** Un boss abattu garde l'image ce temps-là (s) : sa chute se voit entière, tête comprise, jusqu'au plan de fin. */
+	constexpr float BossCameraFallS = 4.f;
 }
 
 const ABSBossBase* FBSBossCamera::Choose(const ACharacter& Hero, double RangeCm)
@@ -45,6 +47,12 @@ void FBSBossCamera::Update(const ACharacter& Hero, USpringArmComponent& Boom, fl
 	const FBSGameSettings& Mine = UBSSettingsSubsystem::Current();
 	const UWorld* World = Hero.GetWorld();
 	const ABSBossBase* Framed = Data.bBossFight && World ? Choose(Hero, static_cast<double>(Data.BossFightRangeM) * 100.0) : nullptr;
+	const ABSBossBase* Fallen = Kept.Get();
+	FallenS = Fallen && Fallen->IsDead() ? FallenS + DeltaSeconds : 0.f;
+	if (!Framed && Data.bBossFight && Fallen && Fallen->IsDead() && !Fallen->IsHidden() && FallenS < BossCameraFallS)
+	{
+		Framed = Fallen;
+	}
 	if (Kept != Framed)
 	{
 		Lens.Forget();

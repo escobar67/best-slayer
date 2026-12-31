@@ -45,6 +45,8 @@ namespace BSHudGuides
 	float PaintComing(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float Top, const FString& NewIds, float Alpha, const FStyle& Look);
 	/** Événement et temps restant, sous la ligne de vague ; bUrgent : les dernières secondes, en blanc qui bat. Renvoie la hauteur prise. */
 	float PaintEvent(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float Top, const FString& Line, bool bUrgent, const FStyle& Look);
+	/** Voile d'encre du haut de l'écran : vague, horloge et série se lisent devant un ciel clair ou une verrière. */
+	void PaintTopShade(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, float S, float Alpha);
 	/** Série : compte, temps qui reste pour la prolonger (Left, 0 à 1) et bonus de dégâts, en haut à droite. */
 	void PaintStreak(const FGeometry& Geo, FSlateWindowElementList& Out, int32 Layer, int32 Streak, float Left, const FStyle& Look);
 }

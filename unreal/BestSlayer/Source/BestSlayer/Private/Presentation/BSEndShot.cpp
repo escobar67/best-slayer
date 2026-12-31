@@ -213,6 +213,37 @@ float FBSEndShot::BoneRadius(const FVector& Origin, const FVector& Bone, float R
 	return FMath::Min(RadiusCm, static_cast<float>((Bone - Origin).Size()) * 0.85f);
 }
 
+FVector FBSEndShot::StepOut(const FVector& Feet, const TArray<FVector>& Points, float RadiusCm)
+{
+	constexpr double StepCm = 40.0;
+	constexpr int32 Steps = 30;
+	constexpr int32 Ways = 16;
+	constexpr double ManCm = 200.0;
+	const double Radius = static_cast<double>(RadiusCm);
+	const auto Clear = [&](const FVector& At)
+	{
+		for (const FVector& P : Points)
+		{
+			// Une pièce qui passe bien au-dessus de sa tête ne le gêne pas
+			if (P.Z - Radius > Feet.Z + ManCm) { continue; }
+			const double X = P.X - At.X, Y = P.Y - At.Y;
+			if (X * X + Y * Y < Radius * Radius) { return false; }
+		}
+		return true;
+	};
+	if (Clear(Feet)) { return FVector::ZeroVector; }
+	for (int32 S = 1; S <= Steps; ++S)
+	{
+		for (int32 W = 0; W < Ways; ++W)
+		{
+			const double A = 2.0 * PI * static_cast<double>(W) / Ways;
+			const FVector Go(FMath::Cos(A) * StepCm * S, FMath::Sin(A) * StepCm * S, 0.0);
+			if (Clear(Feet + Go)) { return Go; }
+		}
+	}
+	return FVector::ZeroVector;
+}
+
 FVector FBSEndShot::LampAt(const FVector& OffsetM, const FVector& Eye) const
 {
 	FVector ToEye(Eye.X - Anchor.X, Eye.Y - Anchor.Y, 0.0);

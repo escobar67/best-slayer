@@ -107,6 +107,8 @@ private:
 	void ChooseSide();
 	/** Pieds du héros, ramenés au sol s'il est en l'air. */
 	FVector GroundedFeet() const;
+	/** Un boss abattu tombe sur le héros : il l'écarte de sa dépouille, sans traverser un mur. PushCm : chemin permis à cette image. */
+	void ClearCorpse(float PushCm) const;
 	void Dissolve(const FVector& Feet);
 	void TickDissolve();
 	void TickCamera(float Dt);
