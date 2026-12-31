@@ -53,6 +53,20 @@ struct BESTSLAYER_API FBSPickupTuning
 	float GoldSizeMax = 0.3f;
 	float MaterialSize = 0.2f;
 	float RareSize = 0.27f;
+	/** Éclat d'XP : taille de base, ajout par point, plafond (m). */
+	float XpSize = 0.13f;
+	float XpSizePerValue = 0.012f;
+	float XpSizeMax = 0.24f;
+	/** Le butin apparaît une fois le corps tombé (s). Attiré avant, il jaillit à côté du corps après EarlyDelay ; celui d'un boss, après BossDelay. */
+	float RevealDelay = 0.9f;
+	float EarlyDelay = 0.3f;
+	float BossDelay = 1.f;
+	float RevealTime = 0.35f;
+	/** Garde au sol des objets qui flottent, et amplitude de leur flottement (m). */
+	float Hover = 0.1f;
+	float Bob = 0.04f;
+	/** Force de la lueur d'un objet attiré. */
+	float Lit = 2.2f;
 	FString SoundGold;
 	FString SoundMaterial;
 	FString SoundRare;

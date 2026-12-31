@@ -137,6 +137,7 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 | P60 | Première attaque du boss et premier ultime de Sévère, cache de shaders vidé | aucune grille grise, aucun à-coup, aucun point visible au centre de l'écran | R05, R81, R82 |
 | P61 | Musique : cinq premières vagues, une pause, une vague pleine, un boss ; relancer `import_audio.py` avant | la batterie porte la vague ; le calme ne sonne pas étouffé ; pas d'entrées et sorties répétées ; reprise de boucle inaudible | S08, S48 à S51 |
 | P100 | Sol de la Fonderie, caméra basse, en marchant et en tournant autour d'une fissure ; relancer `build_fonderie.py` avant | les fissures se creusent et montrent leur paroi ; le grain ne « nage » pas sous les pieds ; ni scintillement au loin, ni perte d'images par seconde | — |
+| P101 | Tuer dix ennemis groupés au corps à corps, puis dix de loin sans ramasser ; tuer un boss ; tuer sur une estrade et un Volant en l'air ; relancer `setup_play_materials.py` avant | on voit les corps tomber avant le butin ; de près, il jaillit à côté du corps puis vole au héros ; la gerbe du boss se lit après sa chute ; or, ferrite, cendre, sève, os et prisme se reconnaissent à 8 m ; rien n'est enfoncé ni suspendu ; les objets attirés s'allument sans blanchir ; 60 images/s avec 60 lots | Q-106 |
 
 ## Ensuite
 

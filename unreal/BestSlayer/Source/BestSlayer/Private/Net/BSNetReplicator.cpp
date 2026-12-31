@@ -184,14 +184,14 @@ void FBSNetReplicator::Reannounce(int32 Id, FBSNetEvent Create)
 	}
 }
 
-void FBSNetReplicator::Remove(int32 Id)
+void FBSNetReplicator::Remove(int32 Id, bool bTaken)
 {
 	for (int32 I = 0; I < Entries.Num(); ++I)
 	{
 		if (Entries[I].Id == Id)
 		{
 			Entries.RemoveAt(I);
-			Pending.Add(FBSNetEvent(EBSNetEvent::Gone).Int(Id));
+			Pending.Add(FBSNetEvent(EBSNetEvent::Gone).Int(Id).Flag(bTaken));
 			Ids.Release(Id);
 			return;
 		}

@@ -19,9 +19,9 @@ enum class EBSNetEvent : uint8
 	Kill = 3,
 	/** id, position, direction, vitesse, taille, type de dégâts, durée, renvoyé. */
 	Shot = 4,
-	/** id, position, valeur. */
+	/** id, position, valeur, tombée d'un boss. */
 	Gem = 5,
-	/** id, position, ressource, valeur, emplacement. */
+	/** id, position, ressource, valeur, emplacement, tombé d'un boss. */
 	Loot = 6,
 	/** emplacement, action (EBSNetHeroAct), argument libre. */
 	Hero = 7,

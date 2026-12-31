@@ -107,6 +107,16 @@ bool FBSWalletConfig::Load(const FBSFlatJson& Currencies, TArray<FString>& OutEr
 	P.GoldSizeMax = Currencies.NumberOr(TEXT("pickup.gold_size_max"), P.GoldSizeMax);
 	P.MaterialSize = Currencies.NumberOr(TEXT("pickup.material_size"), P.MaterialSize);
 	P.RareSize = Currencies.NumberOr(TEXT("pickup.rare_size"), P.RareSize);
+	P.XpSize = Currencies.NumberOr(TEXT("pickup.xp_size"), P.XpSize);
+	P.XpSizePerValue = Currencies.NumberOr(TEXT("pickup.xp_size_per_value"), P.XpSizePerValue);
+	P.XpSizeMax = Currencies.NumberOr(TEXT("pickup.xp_size_max"), P.XpSizeMax);
+	P.RevealDelay = Currencies.NumberOr(TEXT("pickup.reveal_delay_s"), P.RevealDelay);
+	P.EarlyDelay = Currencies.NumberOr(TEXT("pickup.early_delay_s"), P.EarlyDelay);
+	P.BossDelay = Currencies.NumberOr(TEXT("pickup.boss_delay_s"), P.BossDelay);
+	P.RevealTime = Currencies.NumberOr(TEXT("pickup.reveal_s"), P.RevealTime);
+	P.Hover = Currencies.NumberOr(TEXT("pickup.hover"), P.Hover);
+	P.Bob = Currencies.NumberOr(TEXT("pickup.bob"), P.Bob);
+	P.Lit = Currencies.NumberOr(TEXT("pickup.lit"), P.Lit);
 	P.SoundGold = Currencies.TextOr(TEXT("feedback.sound_gold"), FString());
 	P.SoundMaterial = Currencies.TextOr(TEXT("feedback.sound_material"), FString());
 	P.SoundRare = Currencies.TextOr(TEXT("feedback.sound_rare"), FString());

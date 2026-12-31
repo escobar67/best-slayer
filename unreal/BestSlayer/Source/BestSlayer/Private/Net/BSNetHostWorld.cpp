@@ -1133,8 +1133,8 @@ bool FBSNetHostWorld::Describe(const FThing& Thing, int64 Tick, FBSNetEvent& Out
 	if (const ABSGroundPickup* Pickup = Cast<ABSGroundPickup>(Actor))
 	{
 		Out.Vec(At);
-		if (Thing.Type == EBSNetEvent::Loot) { Out.Text(Pickup->Resource).Int(Pickup->Value).Int(Pickup->OwnerSlot); }
-		else { Out.Int(Pickup->Value); }
+		if (Thing.Type == EBSNetEvent::Loot) { Out.Text(Pickup->Resource).Int(Pickup->Value).Int(Pickup->OwnerSlot).Flag(Pickup->bBossDrop); }
+		else { Out.Int(Pickup->Value).Flag(Pickup->bBossDrop); }
 		return true;
 	}
 	if (const ABSEliteZone* Zone = Cast<ABSEliteZone>(Actor))
@@ -1218,12 +1218,13 @@ void FBSNetHostWorld::ScanThings(int64 Tick)
 		const ABSEliteZone* Zone = Cast<ABSEliteZone>(Actor);
 		const ABSEnemyProjectile* Orb = Cast<ABSEnemyProjectile>(Actor);
 		const ABSMatchMarker* Mark = Cast<ABSMatchMarker>(Actor);
-		// Œuf cassé, zone éteinte, orbe éclatée, repère qui s'efface : la fin compte tout de suite, pas quand l'acteur disparaît
+		const ABSGroundPickup* Pickup = Cast<ABSGroundPickup>(Actor);
+		// Œuf cassé, zone éteinte, orbe éclatée, repère qui s'efface, butin crédité : la fin compte tout de suite, pas quand l'acteur disparaît
 		const bool bSpent = (Egg && !Egg->CanReceiveHeroHit()) || (Zone && !Zone->IsDangerous())
-			|| (Orb && !Orb->CanReceiveHeroHit() && !Orb->IsReflected()) || (Mark && Mark->IsLeaving());
+			|| (Orb && !Orb->CanReceiveHeroHit() && !Orb->IsReflected()) || (Mark && Mark->IsLeaving()) || (Pickup && Pickup->bTaken);
 		if (!Actor || Actor->IsActorBeingDestroyed() || bSpent)
 		{
-			if (T.Id > 0) { R.Remove(T.Id); }
+			if (T.Id > 0) { R.Remove(T.Id, Pickup && Pickup->bTaken); }
 			Things.RemoveAt(I);
 			continue;
 		}
@@ -1236,6 +1237,7 @@ void FBSNetHostWorld::ScanThings(int64 Tick)
 				T.Id = R.Announce(Create);
 				T.bReflected = Orb && Orb->IsReflected();
 				T.bHeld = Orb && Orb->GetSpeed() <= 0.f;
+				T.Worth = Pickup ? Pickup->Value : 0;
 			}
 			if (T.Id == 0 && !bLater)
 			{
@@ -1247,6 +1249,11 @@ void FBSNetHostWorld::ScanThings(int64 Tick)
 		{
 			T.bReflected = Orb->IsReflected();
 			T.bHeld = Orb->GetSpeed() <= 0.f;
+			if (Describe(T, Tick, Create, bLater)) { R.Reannounce(T.Id, Create); }
+		}
+		else if (Pickup && Pickup->Value != T.Worth)
+		{
+			T.Worth = Pickup->Value;
 			if (Describe(T, Tick, Create, bLater)) { R.Reannounce(T.Id, Create); }
 		}
 		else if ((Tick + T.Id) % BSNetHostWorldImpl::RefreshEvery == 0 && Describe(T, Tick, Create, bLater))

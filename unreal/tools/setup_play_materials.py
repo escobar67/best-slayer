@@ -12,6 +12,7 @@ Crée sous /Game/BestSlayer/Materials/Play/ (chemins lus par Data/presentation.j
   - M_TelegraphOverlay : surbrillance par-dessus le modèle pendant les préparations des ennemis et du boss
     (ABSEnemyBase / ABSBossBase > TelegraphOverlay ; paramètres Color, Intensity), plus forte sur les contours.
   - M_CombatFx : effets de coup (ABSCombatFx ; paramètre Gain, couleur et opacité par sommet).
+  - M_Butin : butin au sol (ABSGroundPickup ; paramètres Color, Metal, Rough, Glow), facettes par sommet.
   - M_Orb : orbe du Tireur (ABSPlayOrb ; paramètres Color, Intensity), énergie additive au cœur clair.
 Rapport : unreal/BestSlayer/Saved/play_materials.json.
 """
@@ -245,11 +246,33 @@ def combat_fx():
     finish(mat)
 
 
+def loot():
+    """Butin au sol (BSPickupLook) : opaque éclairé. Sommets : rouge = clarté de la facette, vert = hauteur (le pied
+    s'assombrit, l'objet tient au sol). Glow : faible au repos, fort quand un héros l'attire ; la teinte reste pure."""
+    mat = fresh_material("M_Butin")
+    color = vector(mat, "Color", unreal.LinearColor(0.5, 0.5, 0.5, 1.0), -900, 0)
+    vc = expr(mat, unreal.MaterialExpressionVertexColor, -900, 200)
+    glow = scalar(mat, "Glow", 0.05, -900, 400)
+    fresnel = expr(mat, unreal.MaterialExpressionFresnel, -900, 500)
+    fresnel.set_editor_property("exponent", 3.0)
+    base = custom(mat, "M_Butin : teinte", "return Color.rgb * Facet * lerp(0.35, 1.0, saturate(Height * 1.6));",
+                  [("Color", color, ""), ("Facet", vc, "R"), ("Height", vc, "G")], F3, -500, 0)
+    # Le bord s'allume plus que la face : la forme se lit même embrasée
+    light = custom(mat, "M_Butin : lueur", "return Color.rgb * Glow * Facet * (0.45 + 1.1 * Rim);",
+                   [("Color", color, ""), ("Glow", glow, ""), ("Facet", vc, "R"), ("Rim", fresnel, "")], F3, -500, 300)
+    mel.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(light, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.connect_material_property(scalar(mat, "Metal", 0.0, -500, 500), "", unreal.MaterialProperty.MP_METALLIC)
+    mel.connect_material_property(scalar(mat, "Rough", 0.5, -500, 600), "", unreal.MaterialProperty.MP_ROUGHNESS)
+    finish(mat)
+
+
 def main():
     if not eal.does_directory_exist(ROOT):
         eal.make_directory(ROOT)
     for step in (danger_zone,
                  combat_fx,
+                 loot,
                  lambda: glow_surface("M_TelegraphOverlay", unreal.LinearColor(1.0, 0.1, 0.05, 1.0), 0.0, 4.0, False),
                  lambda: glow_surface("M_Orb", unreal.LinearColor(0.06, 0.87, 0.02, 1.0), 8.0, 1.0, True)):
         try:

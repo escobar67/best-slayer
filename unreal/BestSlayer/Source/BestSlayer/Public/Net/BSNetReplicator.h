@@ -63,7 +63,8 @@ public:
 	/** Remplace la description gardée pour la reprise d'un invité, sans rien envoyer (position, âge, PV). */
 	void Refresh(int32 Id, FBSNetEvent Create);
 	/** L'entité quitte la partie. */
-	void Remove(int32 Id);
+	/** bTaken : butin ramassé, à montrer comme tel ; sinon il s'efface. */
+	void Remove(int32 Id, bool bTaken = false);
 	/** Mort d'un ennemi, annoncée une seule fois. Killer : référence (−emplacement d'un héros, 0 personne). */
 	void Kill(int32 Id, int32 Killer, EBSNetKill How);
 	/** État d'attaque d'un boss, envoyé seulement s'il change ou si la durée de préparation vient d'être mesurée. */

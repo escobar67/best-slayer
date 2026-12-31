@@ -31,7 +31,6 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Hub/BSForgeSubsystem.h"
-#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Match/BSMatchAura.h"
 #include "Match/BSMatchDirector.h"
@@ -80,7 +79,6 @@ namespace BSNetGuestWorldImpl
 	constexpr float FormShake = 0.5f;
 	constexpr float FormToastS = 3.f;
 	constexpr float MeetToastS = 4.5f;
-	constexpr int32 GemBig = 5;
 	/** Écart d'horloge toléré avec l'hôte : la seconde entamée et le trajet. */
 	constexpr float ClockSlackS = 1.75f;
 
@@ -112,21 +110,6 @@ namespace BSNetGuestWorldImpl
 
 	double HalfHeight(const ACharacter& Body) { return Body.GetCapsuleComponent()->GetScaledCapsuleHalfHeight(); }
 
-	UMaterialInterface* Facet(UObject* Owner, const FLinearColor& Color, bool bGlow)
-	{
-		constexpr float FacetPower = 2.5f;
-		UMaterialInterface* Parent = LoadObject<UMaterialInterface>(nullptr, bGlow ? TEXT("/Game/BestSlayer/Materials/Play/M_Orb.M_Orb")
-			: TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
-		if (!Parent)
-		{
-			return nullptr;
-		}
-		UMaterialInstanceDynamic* Made = UMaterialInstanceDynamic::Create(Parent, Owner);
-		Made->SetVectorParameterValue(TEXT("Color"), Color);
-		Made->SetScalarParameterValue(TEXT("Intensity"), FacetPower);
-		return Made;
-	}
-
 	UStaticMesh* RecyclerMesh(const UWorld& InWorld, const TCHAR* Key)
 	{
 		const UGameInstance* Game = InWorld.GetGameInstance();
@@ -146,6 +129,8 @@ namespace BSNetGuestWorldImpl
 	}
 
 	/** Un butin commun parti d'aussi loin (cm) n'est pas allé au héros de ce poste. */
+	/** Temps entre deux éclats de ramassage. */
+	constexpr float PickupFlashEveryS = 0.07f;
 	constexpr double PickupHeardCm = 800.0;
 
 	/** Un repère de vague porte son genre dans sa taille ; un genre inconnu (autre version) ne montre rien. */
@@ -511,22 +496,39 @@ void FBSNetGuestWorld::Present(double Alpha, float DeltaSeconds, int64 NowMs)
 			Pickup->Animate(DeltaSeconds);
 		}
 	}
+	PickupFlashIn -= DeltaSeconds;
 	for (int32 I = Leaving.Num() - 1; I >= 0; --I)
 	{
 		ABSGroundPickup* Pickup = Leaving[I].Get();
 		if (!Pickup) { Leaving.RemoveAt(I); continue; }
 		// Happé par le héros le plus proche, comme sous l'aimant de l'hôte
 		FVector Toward = Pickup->GetActorLocation();
-		double Best = 600.0 * 600.0;
+		double Best = 1.0e12;
+		bool bCaught = false;
 		for (const FBSNetMate& M : Board.Mates)
 		{
+			// Un lot n'est qu'à son héros ; effacé par l'hôte (fin de partie), il ne va à personne
+			if (!Pickup->bTaken || (Pickup->OwnerSlot > 0 && M.Slot != Pickup->OwnerSlot)) { continue; }
 			const ACharacter* Hero = GetHeroOf(M.Slot);
 			const double Far = Hero && !M.bDown ? FVector::DistSquared(Hero->GetActorLocation(), Pickup->GetActorLocation()) : Best;
-			if (Far < Best) { Best = Far; Toward = Hero->GetActorLocation(); }
+			if (Far < Best) { Best = Far; Toward = Hero->GetActorLocation(); bCaught = true; }
 		}
-		Pickup->SetActorLocation(FMath::VInterpTo(Pickup->GetActorLocation(), Toward, DeltaSeconds, 14.f));
-		if (Pickup->Vanish(DeltaSeconds))
+		if (bCaught)
 		{
+			Pickup->Aim(Toward + FVector(0.0, 0.0, 10.0));
+			Pickup->Animate(DeltaSeconds, I < 12);
+		}
+		if (bCaught ? Pickup->HasLanded() : Pickup->Vanish(DeltaSeconds))
+		{
+			if (bCaught)
+			{
+				PlayPickup(*Pickup);
+				if (PickupFlashIn <= 0.f)
+				{
+					Pickup->Flash();
+					PickupFlashIn = BSNetGuestWorldImpl::PickupFlashEveryS;
+				}
+			}
 			Pickup->Destroy();
 			Leaving.RemoveAt(I);
 		}
@@ -1297,21 +1299,27 @@ AActor* FBSNetGuestWorld::MakePickup(UWorld& InWorld, const FBSNetEvent& E)
 		return nullptr;
 	}
 	Pickup->OwnerSlot = OwnerSlot;
+	Pickup->bBossDrop = E.FlagAt(bGem ? 3 : 5);
 	if (bGem)
 	{
 		const int32 Xp = FMath::Max(E.IntAt(2), 1);
-		const FLinearColor Tint = FLinearColor::FromSRGBColor(Xp >= BSNetGuestWorldImpl::GemBig ? FColor(165, 244, 255) : FColor(77, 230, 255));
 		Pickup->Value = Xp;
-		Pickup->Build(EBSPickupShape::Gem, 16.f + 3.f * static_cast<float>(FMath::Min(Xp, 8)), BSNetGuestWorldImpl::Facet(Pickup, Tint, false),
-			BSNetGuestWorldImpl::Facet(Pickup, Tint, true));
-		return Pickup;
 	}
-	const FLinearColor Tint = FLinearColor::FromSRGBColor(FColor::FromHex(Def->Color));
-	Pickup->Resource = Def->Id;
-	Pickup->Value = FMath::Max(E.IntAt(3), 1);
-	Pickup->Build(Def->Id == TEXT("gold") ? EBSPickupShape::Coin : EBSPickupShape::Shard,
-		Data->Wallet.Pickup.DisplaySize(Def->Id, Def->bRare, Pickup->Value) * 100.f, BSNetGuestWorldImpl::Facet(Pickup, Tint, false),
-		BSNetGuestWorldImpl::Facet(Pickup, Tint, true));
+	else
+	{
+		Pickup->Resource = Def->Id;
+		Pickup->Value = FMath::Max(E.IntAt(3), 1);
+	}
+	const FBSPickupTuning Tuning = Data ? Data->Wallet.Pickup : FBSPickupTuning();
+	const FBSPickupModel Model = bGem ? FBSPickupModel::ForXp(Pickup->Value, Tuning) : FBSPickupModel::ForLoot(*Def, Pickup->Value, Tuning);
+	// Une matière par teinte, partagée tant qu'un objet la porte
+	const auto PaintOf = [this, &InWorld, &Model, &Tuning](bool bLit)
+	{
+		TWeakObjectPtr<UMaterialInterface>& Known = PickupPaints.FindOrAdd(Model.PaintKey(bLit));
+		if (!Known.IsValid()) { Known = ABSGroundPickup::MakePaint(&InWorld, Model, Tuning.Lit, bLit); }
+		return Known.Get();
+	};
+	Pickup->Build(Model, Tuning, PaintOf(false), PaintOf(true));
 	return Pickup;
 }
 
@@ -1455,6 +1463,16 @@ void FBSNetGuestWorld::SpawnReplica(int32 Id, const FBSNetEvent& Create, bool bL
 		Known->Actor = MakeCopy(*W, Id, Create);
 		return;
 	}
+	if (Known && Create.Type == EBSNetEvent::Loot)
+	{
+		// Tas regroupé chez l'hôte : même objet, plus fourni
+		ABSGroundPickup* Pile = Cast<ABSGroundPickup>(Known->Actor.Get());
+		const FBSProgressionData* Rules = Pile ? GetProgression() : nullptr;
+		const FBSResourceDef* Def = Rules ? Rules->Wallet.Find(Pile->Resource) : nullptr;
+		const int32 Now = Create.IntAt(3);
+		if (Def && Now > Pile->Value) { Pile->Grow(Now - Pile->Value, FBSPickupModel::ForLoot(*Def, Now, Rules->Wallet.Pickup)); }
+		return;
+	}
 	if (!Known)
 	{
 		FCopy Fresh;
@@ -1497,7 +1515,8 @@ void FBSNetGuestWorld::RemoveReplica(int32 Id, bool bDying)
 		}
 		else if (ABSGroundPickup* Pickup = Cast<ABSGroundPickup>(Actor))
 		{
-			PlayPickup(*Pickup);
+			// Ramassé, il décolle comme chez l'hôte ; son et éclat à l'arrivée
+			Pickup->bTaken = Pickup->Magnet.bPulled = bDying;
 			Leaving.Add(Pickup);
 		}
 		else if (ABSEliteZone* Zone = Cast<ABSEliteZone>(Actor)) { Zone->Extinguish(); }

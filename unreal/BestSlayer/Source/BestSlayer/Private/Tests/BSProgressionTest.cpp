@@ -6,6 +6,7 @@
 #if defined(BS_CLOUD_TESTS) || WITH_DEV_AUTOMATION_TESTS
 
 #include "BSProgressionGolden.h"
+#include "Progression/BSPickupLook.h"
 #include "Progression/BSPickupMath.h"
 #include "Progression/BSProgressionNum.h"
 #include "Progression/BSRunProgression.h"
@@ -921,6 +922,115 @@ BS_TEST(FBSProgressionPickupTest, "BestSlayer.Progression.PickupMotion")
 	BSP_EQ(BSPickupMath::MergeTarget(FVector::ZeroVector, Lots, 700.f, 60), 2);
 	BSP_EQ(BSPickupMath::MergeTarget(FVector::ZeroVector, Lots, 250.f, 3), 2);     // sol saturé : le plus proche
 	BSP_NEAR((BSPickupMath::Scatter(FVector(10, 20, 5), 1, 90.f) - FVector(10, 20, 5)).Size(), 90.0, 0.01);
+	BS_PASS;
+}
+
+BS_TEST(FBSProgressionPickupLookTest, "BestSlayer.Progression.PickupLook")
+{
+	// Rien tant que le corps tombe, puis l'éclat pousse et se stabilise à sa taille
+	BSP_NEAR(BSPickupLook::Reveal(0.5f, 0.9f, 0.35f), 0.0, 1e-6);
+	BSP_TRUE(BSPickupLook::Reveal(1.15f, 0.9f, 0.35f) > 0.8f);
+	BSP_NEAR(BSPickupLook::Reveal(2.f, 0.9f, 0.35f), 1.0, 1e-5);
+
+	const FBSPickupTuning Tuning;
+	TArray<EBSPickupShape> Met;
+	const TCHAR* const Ids[] = {TEXT("gold"), TEXT("ferrite"), TEXT("ash"), TEXT("sap"), TEXT("bones"), TEXT("rift_dust")};
+	for (const TCHAR* Id : Ids)
+	{
+		FBSResourceDef Def;
+		Def.Id = Id;
+		Def.Color = TEXT("#808080");
+		Def.bRare = Def.Id == TEXT("bones") || Def.Id == TEXT("rift_dust");
+		const bool bFloats = Def.Id == TEXT("rift_dust");                // l'os est couché : il repose au sol
+		const FBSPickupModel M = FBSPickupModel::ForLoot(Def, 1, Tuning);
+		BSP_FALSE(Met.Contains(M.Shape));                                // une forme par ressource
+		Met.Add(M.Shape);
+		BSP_EQ(M.bHover, bFloats);
+		BSP_EQ(M.bRare, Def.bRare);
+		const FBSPickupFacets F = FBSPickupFacets::Make(M.Shape, M.Pieces);
+		BSP_TRUE(F.Points.Num() > 0 && F.Points.Num() / 3 <= 300);
+		BSP_EQ(F.Shades.Num(), F.Points.Num());
+		BSP_EQ(F.Normals.Num(), F.Points.Num());
+		// Posé, jamais enfoncé : le point le plus bas touche le sol, ou plane au-dessus
+		const float Rest = BSPickupLook::RestCm(M, F.Bottom, 10.f);
+		BSP_NEAR(Rest + F.Bottom * M.SizeCm, bFloats ? 10.0 : 0.0, 1e-3);
+		BSP_FALSE(M.PaintKey(false) == M.PaintKey(true));
+	}
+	// L'éclat d'XP reste petit, même gros : il ne cache plus le corps
+	BSP_TRUE(FBSPickupModel::ForXp(100, Tuning).SizeCm <= 24.01f);
+	BSP_TRUE(FBSPickupModel::ForXp(1, Tuning).SizeCm < 15.f);
+	// Un lot d'or qui vaut plus montre plus de pièces
+	FBSResourceDef Gold;
+	Gold.Id = TEXT("gold");
+	Gold.Color = TEXT("#ffc94d");
+	BSP_TRUE(FBSPickupModel::ForLoot(Gold, 30, Tuning).Pieces > FBSPickupModel::ForLoot(Gold, 2, Tuning).Pieces);
+	const FBSPickupFacets Pile = FBSPickupFacets::Make(EBSPickupShape::Coins, 7);
+	BSP_TRUE(Pile.Points.Num() > FBSPickupFacets::Make(EBSPickupShape::Coins, 2).Points.Num() * 3);
+	BSP_TRUE(Pile.Points.Num() / 3 <= 1000);
+	// Éclat convexe : chaque facette regarde dehors et ses trois sommets tournent dans le sens d'Unreal
+	const FBSPickupFacets Gem = FBSPickupFacets::Make(EBSPickupShape::Gem);
+	for (int32 i = 0; i < Gem.Indices.Num(); i += 3)
+	{
+		const FVector& A = Gem.Points[Gem.Indices[i]];
+		const FVector& B = Gem.Points[Gem.Indices[i + 1]];
+		const FVector& C = Gem.Points[Gem.Indices[i + 2]];
+		const FVector& N = Gem.Normals[Gem.Indices[i]];
+		BSP_TRUE(FVector::DotProduct(N, A + B + C) > 0.0);
+		BSP_TRUE(FVector::DotProduct(FVector::CrossProduct(B - A, C - A), N) < 0.0);
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSProgressionPickupFlightTest, "BestSlayer.Progression.PickupFlight")
+{
+	const FVector From(300, 0, 45), Side(300, 75, 70), Chest(0, 0, 90);
+	const float Dt = 1.f / 60.f;
+	// Attiré au sol : pas de saut au départ, et il arrive à la poitrine
+	FBSPickupFlight Lying;
+	Lying.Leave(From);
+	BSP_NEAR((Lying.At - From).Size(), 0.0, 1e-6);
+	bool bThere = Lying.Step(Dt, Chest);
+	BSP_FALSE(bThere);
+	BSP_TRUE((Lying.At - From).Size() < 15.0);
+	int32 Ticks = 1;
+	while (!bThere && Ticks < 300) { bThere = Lying.Step(Dt, Chest); ++Ticks; }
+	BSP_NEAR((Lying.At - Chest).Size(), 0.0, 1e-3);
+	BSP_NEAR(static_cast<float>(Ticks) * Dt, FBSPickupFlight::FlyS, 0.03);
+	// Attiré avant d'être vu : invisible pendant l'attente, plein une fois à côté du corps, puis le vol, sans saut
+	FBSPickupFlight Early;
+	Early.Burst(From, Side, 0.3f);
+	for (int32 i = 0; i < 17; ++i) { Early.Step(Dt, Chest); }
+	BSP_NEAR(Early.Show, 0.0, 1e-6);
+	bThere = false;
+	bool bSeen = false;
+	double Jump = 0.0;
+	Ticks = 17;
+	while (!bThere && Ticks < 300)
+	{
+		const FVector Was = Early.At;
+		const bool bWasFlying = Early.bFlying;
+		bThere = Early.Step(Dt, Chest);
+		if (!Early.bFlying) { bSeen = bSeen || (Early.Show > 0.95f && (Early.At - Side).Size() < 12.0); }
+		if (Early.bFlying && !bWasFlying) { Jump = (Early.At - Was).Size(); }
+		++Ticks;
+	}
+	BSP_TRUE(bSeen);
+	BSP_TRUE(bThere);
+	BSP_TRUE(Jump < 15.0);
+	BSP_NEAR(static_cast<float>(Ticks) * Dt, 0.3f + FBSPickupFlight::PopS + FBSPickupFlight::HangS + FBSPickupFlight::FlyS, 0.05);
+	// Départ retenu : il attend au sol, entier
+	FBSPickupFlight Later;
+	Later.Leave(From, 0.2f);
+	for (int32 i = 0; i < 10; ++i) { Later.Step(Dt, Chest); }
+	BSP_NEAR((Later.At - From).Size(), 0.0, 1e-6);
+	BSP_NEAR(Later.Show, 1.0, 1e-6);
+	BSP_FALSE(Later.bFlying);
+	// Tout le sol part en fin de vague : de loin le vol dure plus, sans traîner
+	FBSPickupFlight Far;
+	Far.Leave(FVector(5000, 0, 0));
+	Ticks = 0;
+	while (!Far.Step(Dt, Chest) && Ticks < 300) { ++Ticks; }
+	BSP_NEAR(static_cast<float>(Ticks) * Dt, FBSPickupFlight::FlyMaxS, 0.04);
 	BS_PASS;
 }
 
