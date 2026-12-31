@@ -1215,7 +1215,7 @@ def bake(folder, out_json, notes):
     jolt = carry(pack, jolt, "Right", (-34, -62, 72), (-0.4, -1.0, 0.1), 0.8 * w)                            # épaule d'épée tirée en arrière, main basse
     jolt = aim(pack, jolt, HAND, "lame", (-0.70, 0.45, -0.52), w)                                            # l'épée ne monte pas
     keep("kit__hit_front", "Greystone HitReact_Front, choc dès la première image, épée basse", jolt)
-    slow = part(flinch, [(0, 0), (0.10, 0.18), (0.34, 0.33), (0.8, flinch[0])])
+    slow = part(flinch, [(0, 0.07), (0.05, 0.18), (0.30, 0.33), (0.8, flinch[0])])        # le jeu le prend à 0,05 s : le recul y est déjà net
     base = {b: np.repeat(k, len(slow[HAND]), 0) for b, k in sample(flinch, [0.0]).items()}
     strong = {}
     for bone, keys in slow.items():
@@ -1229,8 +1229,8 @@ def bake(folder, out_json, notes):
     goals = {side: before[M + side + "Foot"][:, :3].copy() for side in ("Left", "Right")}
     back = min(goals, key=lambda side: goals[side][0, 1])      # le pied arrière recule d'un pas pour encaisser
     n = len(slow[HAND])
-    step = ramp(n, (0.04, 0), (0.16, 1), (0.42, 1), (0.66, 0))
-    goals[back] += np.stack([0 * step, -25 * step, 9 * (ramp(n, (0.04, 0), (0.10, 1), (0.16, 0)) + ramp(n, (0.42, 0), (0.54, 1), (0.66, 0)))], 1)
+    step = ramp(n, (0.02, 0), (0.13, 1), (0.42, 1), (0.66, 0))
+    goals[back] += np.stack([0 * step, -25 * step, 9 * (ramp(n, (0.02, 0), (0.07, 1), (0.13, 0)) + ramp(n, (0.42, 0), (0.54, 1), (0.66, 0)))], 1)
     strong[M + "Hips"][:, 1] -= 11 * step
     strong = pack.reach(strong, goals, 3 * step)
     for bone in slow:                          # le poing reste fermé
