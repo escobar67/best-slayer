@@ -191,7 +191,7 @@ GESTES = {
         Ultimate_Entry Ultimate_Part1 Ultimate_Part2 Jump_Start Jump_Apex Jump_Fall Jump_Land Jump_Recovery Jump_Melee Bound Cast
         HitReact_Front HitReact_Back HitReact_Left HitReact_Right Death Stun_Start Stun_Idle Deflect_InPlace Emote_Master_SwordPlay_T3
         LevelStart""".split(),
-    "kwang": """Idle Sprint_Fwd Sprint_Fwd_Start Sprint_Fwd_Stop PrimaryAttack_A_Slow PrimaryAttack_A_Slow_Recovery PrimaryAttack_B_Slow
+    "kwang": """Idle Idle_TravelMode Ability_Q_Targeting Jump_Start Jump_Apex Jump_Land Sprint_Fwd Sprint_Fwd_Start Sprint_Fwd_Stop PrimaryAttack_A_Slow PrimaryAttack_A_Slow_Recovery PrimaryAttack_B_Slow
         PrimaryAttack_B_Slow_Recovery PrimaryAttack_C_Slow PrimaryAttack_C_Slow_Recovery PrimaryAttack_D_Slow PrimaryAttack_Air
         Ability_RMB Ability_R_Intro Ability_R Ability_Q_Throw Ability_Q_Catch Bound Knockback_Bwd Knockback_Fwd Hitreact_Fwd
         Hitreact_Bwd Hitreact_Left Hitreact_Right Death_Bwd LevelStart""".split(),
@@ -265,19 +265,24 @@ def recibler():
 def appliquer():
     """Écrit dans les gestes d'essai les os corrigés hors d'Unreal (Saved/reciblage/corrige/*.json)."""
     folder = os.path.join(OUT, "corrige")
+    only = [g for g in os.environ.get("BS_GESTES", "").split(",") if g]
+    hero = unreal.load_asset(HERO + "/SK_Fantassin")
+    os.makedirs(os.path.join(OUT, "relu"), exist_ok=True)
     for name in sorted(os.listdir(folder)):
+        if only and name[:-5].split("__")[1] not in only:
+            continue
         with open(os.path.join(folder, name), encoding="utf-8") as handle:
             data = json.load(handle)
         sequence = unreal.load_asset("{}/{}/{}".format(ESSAIS, data["pack"], data["geste"]))
         control = sequence.get_editor_property("controller")
         control.open_bracket("Best Slayer : main et lame", False)
         for bone, keys in data["os_locaux"].items():
-            control.add_bone_curve(bone, False)
             done = control.set_bone_track_keys(bone, [unreal.Vector(*k[:3]) for k in keys], [unreal.Quat(*k[3:]) for k in keys], [unreal.Vector(1, 1, 1)] * len(keys), False)
             if not done:
                 unreal.log_error("BS piste refusée : {} {}".format(name, bone))
         control.close_bracket(False)
         LIB.save_loaded_asset(sequence)
+        write("relu/" + name, dump(sequence, hero, ["mixamorig_" + b for b in ("RightHand", "RightHandMiddle2", "RightForeArm", "LeftFoot", "RightFoot", "LeftToeBase", "Head")]))
 
 
 STEPS = {"import": importer, "releve": releve, "rigs": rigs, "recibler": recibler, "appliquer": appliquer}
