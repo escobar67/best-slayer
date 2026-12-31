@@ -35,12 +35,6 @@
    },
    "loop": false
   },
-  "kit__combo_3_c_med": {
-   "meta": {
-    "impact": 0.382
-   },
-   "loop": false
-  },
   "kit__charge_hold": {
    "meta": {},
    "loop": false
@@ -59,29 +53,23 @@
   },
   "kit__rising": {
    "meta": {
-    "impact": 0.074
+    "impact": 0.05
    },
    "loop": false
   },
   "kit__dash_attack": {
    "meta": {
-    "impact": 0.271
+    "impact": 0.136
    },
    "loop": false
   },
   "kit__skill_throw": {
    "meta": {
-    "impact": 0.196
+    "impact": 0.15
    },
    "loop": false
   },
   "quaternius__ultimate": {
-   "meta": {
-    "impact": 0.3
-   },
-   "loop": false
-  },
-  "quaternius__ultimate_kwang": {
    "meta": {
     "impact": 0.3
    },
@@ -122,6 +110,16 @@
    "loop": false
   },
   "death": {
+   "meta": {},
+   "loop": false
+  },
+  "quaternius__ultimate_greystone": {
+   "meta": {
+    "impact": 0.3
+   },
+   "loop": false
+  },
+  "death_greystone": {
    "meta": {},
    "loop": false
   }
