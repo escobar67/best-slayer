@@ -22,6 +22,9 @@ assets/audio/music/_local/
 # Banques de sons brutes (licences : jamais dans le dépôt)
 design/audio/sources/
 /tools/audio/SFX/
+# Bruitages Unreal montés avec ces banques : livrés en pack, pas dans le dépôt public (unreal/tools/sfx_aaa/README.md)
+unreal/BestSlayer/Audio/sfx/ue_pro_*
+unreal/BestSlayer/Data/audio_refonte.json
 
 # Caches Python des outils
 __pycache__/

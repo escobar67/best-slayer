@@ -40,6 +40,7 @@ EXTENSIONS = (".wav", ".ogg", ".mp3")
 ARENA_MAPS_JSON = os.path.join(REPO, "assets", "data", "arena_maps.json")
 UNREAL_AUDIO = os.path.join(PROJECT, "Audio")   # sons et couches de musique propres à Unreal
 CUES_JSON = os.path.join(PROJECT, "Data", "audio_cues.json")
+REFONTE_JSON = os.path.join(PROJECT, "Data", "audio_refonte.json")   # refonte des bruitages (tools/sfx_aaa), lue après
 
 
 def destination(folder):
@@ -79,6 +80,9 @@ def referenced_files():
     with open(CUES_JSON, encoding="utf-8") as handle:
         overlay = json.load(handle).get("audio_overlay", {})
     events.update(overlay.get("events", {}))   # même règle que le jeu : l'overlay remplace
+    if os.path.exists(REFONTE_JSON):
+        with open(REFONTE_JSON, encoding="utf-8") as handle:
+            events.update(json.load(handle).get("audio_overlay", {}).get("events", {}))
     names, looping, priority, presence_files = set(), set(), {}, set()
     for event_id, event in events.items():
         if event_id.startswith("_") or not isinstance(event, dict):

@@ -11,6 +11,7 @@
 #include "Components/AudioComponent.h"
 #include "Data/BSAssetPaths.h"
 #include "Data/BSGameDataSubsystem.h"
+#include "Data/BSGamePaths.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Enemies/BSEnemyProjectile.h"
 #include "Engine/Engine.h"
@@ -22,6 +23,7 @@
 #include "Match/BSMatchGameMode.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Misc/PackageName.h"
+#include "Misc/Paths.h"
 #include "Sound/ReverbEffect.h"
 #include "Tutorial/BSTutorialStage.h"
 #include "UI/Menus/BSMenuHubActor.h"
@@ -54,6 +56,9 @@ namespace
 	constexpr float ArenaReverbFadeS = 1.f;
 	/** Envoi de réverbération des sons du jeu (0..1, réglage manuel de l'atténuation PanOnly). */
 	constexpr float PanOnlyReverbSend = 0.5f;
+	/** Écart entre les deux côtés d'un son stéréo posé dans l'arène (cm). 200 par défaut : presque mono à la distance de la caméra ;
+	 * ici un coup proche s'ouvre sur toute l'image et un coup lointain se resserre. Sans effet sur un son mono. */
+	constexpr float StereoSpreadCm = 1200.f;
 
 	EBSMusicPhase MusicPhaseOf(EBSMatchPhase Phase)
 	{
@@ -78,6 +83,10 @@ void UBSAudioSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	FBSAudioDataLoader::Load(DataDir, Config, Errors);
 	FBSAudioDataLoader::LoadCues(FBSAudioDataLoader::DefaultCuesFile(), Cues, Errors);
 	FBSAudioDataLoader::LoadOverlay(FBSAudioDataLoader::DefaultCuesFile(), Config, Errors);   // sons propres à Unreal
+	if (const FString Pack = BSGamePaths::Project(TEXT("Data/audio_refonte.json")); FPaths::FileExists(Pack))   // pack de bruitages (tools/sfx_aaa), absent du dépôt public
+	{
+		FBSAudioDataLoader::LoadOverlay(Pack, Config, Errors);
+	}
 	FBSAudioDataLoader::LoadHeroSfx(DataDir, HeroId, HeroSfx, Errors);
 	ReadDodgeSound = FBSAudioDataLoader::LoadReadDodgeSound(DataDir);
 	for (const FString& E : Errors)
@@ -91,6 +100,7 @@ void UBSAudioSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	PanOnly = NewObject<USoundAttenuation>(this);
 	PanOnly->Attenuation.bAttenuate = false;
 	PanOnly->Attenuation.bSpatialize = true;
+	PanOnly->Attenuation.StereoSpread = StereoSpreadCm;
 	// Envoi de réverbération fixe (pas la courbe par distance du moteur, trop mouillée au loin) : avec Gain 0,32 de
 	// UReverbEffect et le volume de la carte, l'écho reste vers −20 dB comme le wet 0,08 à 0,16 de Godot.
 	PanOnly->Attenuation.bEnableReverbSend = true;

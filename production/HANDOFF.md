@@ -11,6 +11,17 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-31, 21 h 50 (Claude, fil « Refaire les bruitages en qualité AAA », PR 594) : **5e version des bruitages, « ding » retiré.** Juan David ne supporte pas un ding quand il frappe : note pure de la frappe au rebond (`rebond_1` à `_3`) et du coup critique, remplacée par un souffle de feu et un choc sourd.
+  Aussi mats : fer des ennemis et des boss, gemmes, ultime prêt. Contrôle `tinte` dans `controle.py --prises`. Annonces, attaques et voix de boss refaites. Relecteur neuf : 7,5 sur les coups, 7 sur attaques et annonces, 6,5 sur les voix ; pas AAA (8).
+  260 événements, 969 fichiers, pack à réinstaller. **Jamais entendu en jeu.** Reste : annonces des ennemis ordinaires (le Faucheur tinte encore un peu en s'armant), pas, voix, `embarquer.py`.
+- 2026-12-31, nuit (Claude, même fil, PR 594) : **coups et annonces de boss repris après « c'est mieux mais pas encore AAA »** : largeur stéréo (dans les sons et dans `BSAudioSubsystem`), claque détachée du corps, infra-grave, queue, note du métal selon la cible.
+  Relecteurs neufs : 6,5 à 7 sur les coups, 5 sur les annonces, donc **pas encore AAA selon eux** ; seule l'oreille de Juan David tranche. Pack remplacé (22,7 Mo), jamais entendu en jeu.
+- 2026-12-31, soir (Claude, même fil, PR 594) : **coups portés refaits sur les 10 monstres et les 4 boss, 28 annonces d'attaque des boss refaites** (« pas que contre les boss, mais aussi quand on tape les monstres »).
+  Jugés comme le jeu les joue, arme et matière mélangées (`coup.py`, `juge.py --coups`) : 7,1 à 7,5 par un relecteur neuf, anciens 5,7 à 6,6. 254 événements, 955 fichiers. Danger audible : tout passe.
+  Pack à jour, **pas encore installé sur le PC, donc jamais entendu en jeu**. Reste : fer pas assez reconnu, annonces des ennemis ordinaires, pas, voix (environ 253 événements d'origine).
+- 2026-12-31 (Claude, fil « Refaire les bruitages en qualité AAA », PR 594 en brouillon posée sur la 582) : **223 événements sonores remontés pour Unreal avec de vraies banques pro (Sonniss GDC, BOOM Library), 864 fichiers.**
+  La première version (CC0 et synthèse), refusée par Juan David (« très IA »), est retirée. Recettes, contrôles et juge dans `unreal/tools/sfx_aaa/` (README). **Les sons ne sont pas dans Git (dépôt public, licences)** :
+  pack `bruitages-ue-pro.zip` à décompresser dans `unreal/BestSlayer/`, puis `import_audio.py`. Sans lui, anciens sons. Juge à l'aveugle 7,4/10, jamais écoutés en jeu. **Attend l'écoute de Juan David.** Reste : `embarquer.py`.
 - 2026-12-31, 18 h (Claude, même fil, PR 582) : **6e relecture (6/10 sur `6c3c7e3f`), mort des boss, ultimes et fin de partie corrigés.** Passage PC : 1 233 tests, 0 rouge, 10 parties gagnées sur 11, 0 plantage.
   Mort d'un boss : le plan s'élargit quand un mur bloque la caméra (`FBSFallShot::Widened`, `Framed`, `end_stage.fall.fov_max_deg`) et le héros sort de la dépouille (`FBSEndShot::StepOut`, seul le décor l'arrête).
   Ultimes : la salle s'assombrit avant la frappe, pour les 4 héros (`Vfx/BSAaaUltHush`, `BSAaaUltStage`, `vfx_aaa.json > ult_stage`) ; images rémanentes de Demain-9, couronne de Sévère plus haute,
