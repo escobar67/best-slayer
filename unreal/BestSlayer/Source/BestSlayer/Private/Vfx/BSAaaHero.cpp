@@ -130,6 +130,15 @@ bool FBSAaaOcclusion::Blocks(const FVector& Lens, const FVector& HeroFeet, const
 	return true;
 }
 
+float FBSAaaOcclusion::BlockNear(const FVector& Lens, const FVector& Center, float HalfCm)
+{
+	constexpr float FullCm = 180.f, NoneCm = 460.f, Most = 0.72f;
+	const FVector Off = Lens - Center;
+	const double Half = HalfCm;
+	const FVector Out(FMath::Max(FMath::Abs(Off.X) - Half, 0.0), FMath::Max(FMath::Abs(Off.Y) - Half, 0.0), FMath::Max(FMath::Abs(Off.Z) - Half, 0.0));
+	return Most * (1.f - BSVfxMath::SmoothStep(FullCm, NoneCm, static_cast<float>(Out.Size())));
+}
+
 bool FBSAaaOcclusion::IsOccluder(float FrontCm, float CenterCm, float HeroCm) const
 {
 	return FrontCm > 0.f && CenterCm <= HeroCm + CenterBehindCm && FrontCm < HeroCm - DepthMarginCm;

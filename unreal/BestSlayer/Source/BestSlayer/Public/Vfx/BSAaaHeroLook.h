@@ -63,8 +63,8 @@ private:
 			TStrongObjectPtr<UMaterialInterface> Original; // retenue : une matière dynamique n'a plus d'autre porteur sous le voile
 			TWeakObjectPtr<UMaterialInstanceDynamic> Skin;
 		};
-		/** Ennemi ou boss. */
-		TWeakObjectPtr<ACharacter> Foe;
+		/** Ennemi, boss ou bloc de ferraille. */
+		TWeakObjectPtr<AActor> Foe;
 		TArray<FSlot> Slots;
 		float Now = 0.f;
 	};
@@ -94,7 +94,7 @@ private:
 	static FVector GlowAt(const APawn& Pawn, const FBSAaaGlowLight& Glow);
 	void StepVeils(const APawn& Pawn, const FBSAaaView& View, float TanHalf, float Dt);
 	/** Voile d'un corps : Want, sa transparence visée (0 : opaque). */
-	void StepVeil(ACharacter& Foe, float Want, bool bDead, float Dt);
+	void StepVeil(AActor& Foe, float Want, bool bDead, float Dt);
 	void Wear(FVeil& Veil) const;
 	static void Restore(FVeil& Veil);
 	int32 PlayerSlot() const;

@@ -88,6 +88,8 @@ private:
 	/** Porte : écarte les lames de lumière du rideau selon Opening. */
 	void PutCurtain();
 	void SpreadCurtain();
+	/** Recul de l'œil par rapport à la porte : 0 dedans, 1 à pleine distance. */
+	float GateAway() const;
 	/** Porte : ses pièces collées à la caméra s'effacent, le combat reste visible à travers. */
 	void ClearView();
 	UStaticMeshComponent* Put(int32 Form, const FVector& At, const FVector& Size, const FRotator& Turn, const FLinearColor& Color, float Glow);
