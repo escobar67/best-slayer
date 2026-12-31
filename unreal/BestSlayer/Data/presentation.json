@@ -213,6 +213,10 @@
 				"height": 1.8
 			},
 			"clips_sidecar": "SourceArt/characters/chr_breche_tripo_jeu.clips.json",
+			"clip_pack": {
+				"_doc": "Gestes repris de Steel (Paragon, licence Unreal) : tools/heros/gestes_breche.py. Absents du dépôt ; sans eux, les gestes du modèle jouent et la course vient de Data/gaits.",
+				"path": "AnimationsParagon/breche", "sidecar": "Data/clips_breche.json"
+			},
 			"hero_clips": {
 				"idle": "Idle_Shield_Loop",
 				"run": "Walk_Loop",
