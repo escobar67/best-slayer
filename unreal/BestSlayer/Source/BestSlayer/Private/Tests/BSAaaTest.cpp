@@ -1,4 +1,6 @@
 // Effets AAA (BestSlayer.Aaa.*) : planches animées, air, laser, coups, zones, héros, en logique pure sur les vraies données.
+#include <cstdio>
+
 #include "BSTestMacros.h"
 #include "BSCombatTestUtil.h"
 #include "BSVfxTestData.h"
