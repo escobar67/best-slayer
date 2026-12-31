@@ -1954,6 +1954,17 @@ void FBSVfxSim::BuildSpear(const FBSVfxSpear& S, const FVector& Camera, FBSVfxMe
 	}
 	const FVector Other = FVector::CrossProduct(D, Side);
 	const float Head = FMath::Clamp(L / FMath::Max(S.Sweep, 0.001f), 0.05f, 1.f);
+	float Aside = 1.f;
+	if (S.bRing)
+	{
+		const FVector Out = FVector(S.From.X - S.RingAt.X, S.From.Y - S.RingAt.Y, 0.0).GetSafeNormal();
+		const FVector ToEye = FVector(Camera.X - S.RingAt.X, Camera.Y - S.RingAt.Y, 0.0).GetSafeNormal();
+		Aside = 1.f - SmoothStep(0.8f, 0.94f, static_cast<float>(FVector::DotProduct(Out, ToEye)));
+		if (Aside <= 0.f)
+		{
+			return;
+		}
+	}
 	constexpr int32 N = 8;
 	for (int32 Plane = 0; Plane < 2; ++Plane)
 	{
@@ -1969,7 +1980,7 @@ void FBSVfxSim::BuildSpear(const FBSVfxSpear& S, const FVector& Camera, FBSVfxMe
 			// Fuseau : les deux bouts finissent en pointe, jamais coupés droit
 			const float W = T < 0.62f ? FMath::Lerp(0.02f, 1.f, SmoothStep(0.f, 0.62f, T)) : FMath::Lerp(1.f, 0.f, (T - 0.62f) / 0.38f);
 			const float Slim = S.TipCm > 0.f ? FMath::Lerp(S.TipThin, 1.f, SmoothStep(S.TipCm, S.TipCm * 1.6f, S.LengthCm * Head * (1.f - T))) : 1.f;
-			const float Far = EyeFade(Mid[I], Camera, S.NearCm, S.bFoe) * Slim;
+			const float Far = EyeFade(Mid[I], Camera, S.NearCm, S.bFoe) * Slim * Aside;
 			const float Left = S.bFoe ? 1.f : FBSVfxFoeBlow::Left(FoeBlows, Mid[I]);
 			Half[I] = Wide * (W * Far);
 			const float Tear = SmoothStep(L * 1.3f - 0.4f, L * 1.3f - 0.05f, T);

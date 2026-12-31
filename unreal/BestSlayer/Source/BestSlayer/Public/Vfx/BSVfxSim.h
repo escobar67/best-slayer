@@ -137,10 +137,13 @@ struct BESTSLAYER_API FBSVfxSpear
 	float LengthCm = 200.f;
 	float WidthCm = 30.f;
 	float Life = 0.3f;
-	/** Coup ennemi : il ne cède jamais la place à un autre. Posé par FBSVfxFoeStones. */
 	/** Pièce maîtresse d'un ultime ou geste armé : bornée par DriftMaxS au lieu de SwingMaxS. */
 	bool bStays = false;
+	/** Coup ennemi : il ne cède jamais la place à un autre. Posé par FBSVfxFoeStones. */
 	bool bFoe = false;
+	/** Lance d'un cadran dressé autour de RingAt : celle qui se dresse entre ce point et l'œil s'efface, le héros n'est jamais barré. */
+	bool bRing = false;
+	FVector RingAt = FVector::ZeroVector;
 	float Sweep = 0.25f;
 	float Energy = 2.f;
 	float DelayS = 0.f;

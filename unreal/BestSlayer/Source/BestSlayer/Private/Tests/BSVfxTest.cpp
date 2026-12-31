@@ -1932,5 +1932,21 @@ BS_TEST(FBSVfxUltimateShapeTest, "BestSlayer.Vfx.Ultimes.FormeSansDensite")
 	int32 Hours = 0;
 	for (const FBSVfxSpear& L : Dial.GetSpears()) { Hours += L.bStays && FMath::Abs(FVector(L.From.X, L.From.Y, 0).Size() - 376.0) < 1.0 ? 1 : 0; }
 	BS_EQ("Douze heures", Hours, 12);
+	// Celle qui se dresse entre la caméra et elle s'efface, les autres restent
+	const auto Drawn = [&](double Turn)
+	{
+		FBSVfxSim One = BSVfxTestKit::Sim(C);
+		for (const FBSVfxSpear& L : Dial.GetSpears())
+		{
+			const FVector Out = FVector(L.From.X, L.From.Y, 0).GetSafeNormal();
+			if (L.bRing && FVector::DotProduct(Out, FVector(Turn, 0, 0)) > 0.99) { One.Add(L); }
+		}
+		for (int32 I = 0; I < 18; ++I) { One.Step(1.f / 60.f); };
+		FBSVfxMesh Glow, Dust, Solid;
+		One.Build(FVector(-1400, 0, 300), Glow, Dust, Solid);
+		return Glow.Vertices.Num();
+	};
+	BS_EQ("Rien entre la caméra et elle", Drawn(-1.0), 0);
+	BS_TRUE("Au fond, l'heure reste", Drawn(1.0) > 0);
 	BS_PASS;
 }

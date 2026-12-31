@@ -3568,6 +3568,8 @@ namespace BSVfxRecipes
 			Hour.DelayS = 0.05f + 0.022f * static_cast<float>(I);
 			Hour.NearCm = 520.f;
 			Hour.bStays = true;
+			Hour.bRing = true;
+			Hour.RingAt = Feet;
 			Unveil(Sim, Hour);
 			Sim.Add(Hour);
 		}
