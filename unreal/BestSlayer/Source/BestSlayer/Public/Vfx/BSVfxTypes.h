@@ -82,6 +82,8 @@ struct BESTSLAYER_API FBSVfxMesh
 	 * A = part incandescente ; UV en mètres, propres à chaque dalle.
 	 */
 	FBSVfxMesh* Stone = nullptr;
+	/** Matière opaque et éclairée dessinée avec cette couche (Vfx/BSBuildForms.h), posée par ABSVfxWorld sur Glow ; nul : absente. */
+	FBSVfxMesh* Metal = nullptr;
 
 	void Reset();
 	void Tri(const FVector& A, const FVector& B, const FVector& C, const FLinearColor& Ca, const FLinearColor& Cb, const FLinearColor& Cc,

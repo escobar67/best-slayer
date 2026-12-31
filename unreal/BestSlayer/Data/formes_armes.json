@@ -1,0 +1,94 @@
+{
+	"_doc": "Formes des transformations (Vfx/BSBuildForms.h) : l'arme change de silhouette, le coup change de forme. Une entrée par transformation (loot_items.json > transformations > id). Longueurs en cm, angles en degrés, durées en s. anchor : weapon (l'épée du Fantassin), crown (derrière les épaules de Sévère), walls (remparts de Brèche), heels (talons de Demain-9), shoulder (épaule, tous les héros). hero_tint : couleur du héros lue dans vfx.json > colors, sinon celle de la transformation. steel, tint : clarté de la matière et part de la couleur. Pièce : at = départ (le long, à plat, vers l'œil), angle à plat, bend = courbure de la pointe, blunt = bout carré, root = largeur du pied, tip = où commence la pointe d'une lame droite (0 : flamme), mirror = des deux côtés, count + fan + step + grow = exemplaires, delay = tour de sortie pendant la forge, edge = force du tranchant, light = lumière sans matière, drift = flottement. stroke : forme du coup (aube, ailes, muraille, aiguilles, prismes) ; replaces : remplace l'arc d'origine. gesture + flight : geste de la transformation (reglages/loot_items.json > gestes) et image qui le montre.",
+	"forms": [
+		{
+			"id": "lame_de_l_aube", "anchor": "weapon", "steel": 0.055, "tint": 0.05, "open_s": 0.85,
+			"_parti_pris": "L'épée se fend en deux longues lames parallèles autour d'une fente de lumière ; à la garde, un demi-soleil de rayons.",
+			"pieces": [
+				{"at": [8, 10, 0], "angle": 1, "length": 186, "width": 17, "thick": 8, "bend": 5, "root": 0.9, "tip": 0.8, "mirror": true, "delay": 0.0, "edge": 1.7},
+				{"at": [14, 0, 0], "length": 134, "width": 9, "root": 0.6, "tip": 0.5, "light": true, "delay": 0.25, "edge": 1.5},
+				{"at": [4, 6, 0], "angle": 30, "length": 66, "width": 10, "thick": 6, "root": 0.8, "tip": 0.3, "mirror": true, "count": 3, "fan": 28, "grow": 0.78, "delay": 0.4, "edge": 1.5}
+			],
+			"stroke": "aube", "replaces": true, "stroke_s": 0.3,
+			"gesture": "geste_aube", "flight": "soleil", "flight_s": 0.5
+		},
+		{
+			"id": "reine_des_braises",
+			"anchor": "crown",
+			"steel": 0.035,
+			"tint": 0.03,
+			"open_s": 0.9,
+			"_parti_pris": "Une couronne de sept épées de braise flotte derrière elle, la plus haute au-dessus de la tête.",
+			"pieces": [
+				{"at": [44, 0, 0], "length": 84, "width": 11, "thick": 6, "root": 0.55, "tip": 0.66, "delay": 0.0, "edge": 2.0, "drift": 3},
+				{"at": [38, 18, 0], "angle": 22, "length": 70, "width": 10, "thick": 6, "root": 0.55, "tip": 0.66, "mirror": true, "delay": 0.15, "edge": 1.9, "drift": 3},
+				{"at": [26, 33, 0], "angle": 44, "length": 62, "width": 9, "thick": 5, "root": 0.55, "tip": 0.66, "mirror": true, "delay": 0.3, "edge": 1.8, "drift": 3},
+				{"at": [8, 42, 0], "angle": 66, "length": 52, "width": 8, "thick": 5, "root": 0.55, "tip": 0.66, "mirror": true, "delay": 0.45, "edge": 1.7, "drift": 3}
+			],
+			"stroke": "ailes",
+			"stroke_s": 0.38,
+			"gesture": "geste_couronne",
+			"flight": "retour",
+			"flight_s": 0.46
+		},
+		{
+			"id": "citadelle_vivante",
+			"anchor": "walls",
+			"steel": 0.07,
+			"tint": 0.16,
+			"open_s": 0.9,
+			"_parti_pris": "Chaque rempart se range derrière une tour carrée : trois créneaux au sommet, deux piliers droits, un seuil au pied.",
+			"pieces": [
+				{"at": [-62, 30, -4], "length": 112, "width": 15, "thick": 22, "blunt": 1.0, "root": 1.0, "mirror": true, "delay": 0.0, "edge": 1.6},
+				{"at": [50, 0, -4], "length": 17, "width": 78, "thick": 26, "blunt": 1.0, "root": 1.0, "delay": 0.25, "edge": 1.6},
+				{"at": [67, 0, -4], "length": 24, "width": 18, "thick": 26, "blunt": 1.0, "root": 1.0, "delay": 0.45, "edge": 1.8},
+				{"at": [67, 30, -4], "length": 24, "width": 18, "thick": 26, "blunt": 1.0, "root": 1.0, "mirror": true, "delay": 0.5, "edge": 1.8},
+				{"at": [-72, 0, -4], "length": 14, "width": 84, "thick": 30, "blunt": 0.92, "root": 1.0, "delay": 0.1, "edge": 1.2}
+			],
+			"stroke": "muraille",
+			"stroke_s": 0.42,
+			"gesture": "geste_muraille",
+			"flight": "muraille",
+			"flight_s": 0.6
+		},
+		{
+			"id": "spectre_de_demain",
+			"anchor": "heels",
+			"steel": 0.05,
+			"tint": 0.1,
+			"open_s": 0.75,
+			"_parti_pris": "Deux aiguilles d'horloge naissent de chaque talon, une longue et une courte, ouvertes vers l'extérieur.",
+			"pieces": [
+				{"at": [4, 2, 0], "angle": 16, "length": 98, "width": 13, "thick": 7, "root": 0.4, "tip": 0.7, "delay": 0.0, "edge": 2.4},
+				{"at": [4, -2, 0], "angle": -26, "length": 56, "width": 17, "thick": 7, "root": 0.4, "tip": 0.6, "delay": 0.25, "edge": 2.2},
+				{"at": [-4, 0, 0], "angle": 176, "length": 20, "width": 12, "thick": 7, "root": 0.6, "delay": 0.4, "edge": 1.6}
+			],
+			"stroke": "aiguilles",
+			"stroke_s": 0.4,
+			"gesture": "geste_lendemain",
+			"flight": "horloge",
+			"flight_s": 0.42
+		},
+		{
+			"id": "arcaniste",
+			"anchor": "shoulder",
+			"hero_tint": false,
+			"color": "#35e0c8",
+			"steel": 0.06,
+			"tint": 0.2,
+			"open_s": 0.8,
+			"_parti_pris": "Trois grands cristaux taillés en éventail au-dessus de l'épaule droite ; la compétence les tire, ils repoussent.",
+			"pieces": [
+				{"at": [26, 2, 0], "angle": 4, "length": 104, "width": 25, "thick": 22, "root": 0.15, "delay": 0.0, "edge": 2.4, "drift": 4},
+				{"at": [20, 18, 0], "angle": 31, "length": 88, "width": 22, "thick": 20, "root": 0.15, "delay": 0.2, "edge": 2.3, "drift": 4},
+				{"at": [4, 28, 0], "angle": 58, "length": 72, "width": 19, "thick": 18, "root": 0.15, "delay": 0.4, "edge": 2.2, "drift": 4}
+			],
+			"stroke": "prismes",
+			"stroke_s": 0.28,
+			"gesture": "geste_lances",
+			"flight": "lances",
+			"flight_s": 0.36,
+			"replaces": true
+		}
+	]
+}

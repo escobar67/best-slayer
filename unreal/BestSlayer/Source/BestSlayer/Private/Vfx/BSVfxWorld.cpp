@@ -270,7 +270,7 @@ void ABSVfxWorld::BeginPlay()
 
 	bFireShown = Dress(GlowMesh, BSVfxActor::GlowPath, BSVfxActor::GlowFallback) != nullptr;
 	Dress(DustMesh, BSVfxActor::DustPath, nullptr);
-	Dress(SolidMesh, BSVfxActor::SolidPath, nullptr);
+	if (Dress(SolidMesh, BSVfxActor::SolidPath, nullptr)) { GlowBuffer.Metal = &SolidBuffer; }
 	if (UMaterialInstanceDynamic* Slab = Dress(SlabMesh, BSVfxActor::SlabPath, nullptr))
 	{
 		Slab->SetScalarParameterValue(TEXT("Gain"), Config.SlabGain);
