@@ -12,15 +12,17 @@ namespace
 		/** Moyenne géométrique des quatre héros. */
 		BSWaveCurve::FCurve All;
 		BSWaveCurve::FCurve Of[4];
-		double Minutes = 0.0, Final = 0.0, Level = 0.0;
+		double Minutes = 0.0, Final = 0.0, Level = 0.0, Gold = 0.0;
 	};
 
 	int32 CurveRuns() { const char* Asked = std::getenv("BS_COURBE"); return Asked ? FMath::Max(std::atoi(Asked), 1) : 0; }
 
 	/** Case, comme dans Equilibre.Rapport : 0 données de Godot ; 1 sans rythme ; 2 lent ; 3 vif, en rythme. */
-	FMeasured MeasureCurve(const TCHAR* Level, int32 Case, int32 Runs)
+	FMeasured MeasureCurve(const TCHAR* Level, int32 Case, int32 Runs, bool bDense = false)
 	{
 		Difficulty() = Level;
+		BSWaveRhythm::S() = BSWaveRhythm::FState();
+		BSWaveRhythm::S().bOn = CurveRuns() > 0 || bDense;
 		FMeasured Out;
 		for (int32 I = 1; I <= BSWaveCurve::Waves; ++I) { Out.All.At[I] = {1.0, 1.0, 1.0, 1.0, 1}; }
 		for (int32 H = 0; H < 4; ++H)
@@ -30,6 +32,7 @@ namespace
 			Out.Minutes += M.Of(M.Sum.Minutes) / 4.0;
 			Out.Final += M.Of(M.Sum.BossS[2]) / 4.0;
 			Out.Level += M.Of(M.Sum.Level) / 4.0;
+			Out.Gold += M.Of(M.Sum.Gold) / 4.0;
 			for (int32 I = 1; I <= BSWaveCurve::Waves; ++I)
 			{
 				BSWaveCurve::FPoint P = BSWaveCurve::Notes().At[I], &To = Out.All.At[I];
@@ -40,7 +43,9 @@ namespace
 		}
 		if (CurveRuns() > 0)
 		{
-			std::printf("%s, joueur %d : %.1f min, boss final %.0f s, niveau %.1f\n", *FString(Level), Case, Out.Minutes, Out.Final, Out.Level);
+			std::printf("%s, joueur %d : %.1f min, boss final %.0f s, niveau %.1f, or restant %.0f\n", *FString(Level), Case, Out.Minutes, Out.Final, Out.Level, Out.Gold);
+			BSWaveRhythm::Print("complete", BSWaveRhythm::S().Full, 20);
+			BSWaveRhythm::Print("tranche", BSWaveRhythm::S().Short, 8);
 			for (const auto& Row : {std::pair<const char*, double BSWaveCurve::FPoint::*>{"durée", &BSWaveCurve::FPoint::Seconds}, {"menace", &BSWaveCurve::FPoint::Threat}, {"debout", &BSWaveCurve::FPoint::Alive}, {"coups", &BSWaveCurve::FPoint::Hits}})
 			{
 				std::printf("  %-7s", Row.first);
@@ -144,6 +149,27 @@ BS_TEST(FBSWaveCurveLevels, "BestSlayer.CourbeVagues.Difficultes")
 	BS_PASS;
 }
 
+/** L'arène est pleine dès les premières secondes, dans les deux modes, sans dépasser 60 ennemis ; les pauses restent courtes. */
+BS_TEST(FBSWaveCurveCrowd, "BestSlayer.CourbeVagues.Densite")
+{
+	for (const auto& Level : {std::pair<const TCHAR*, double>{TEXT("normal"), 10.0}, {TEXT("cauchemar"), 14.0}})
+	{
+		MeasureCurve(Level.first, 3, 3, true);
+		for (const auto& Mode : {std::pair<const BSWaveRhythm::FTotal*, int32>{&BSWaveRhythm::S().Full, 20}, {&BSWaveRhythm::S().Short, 8}})
+		{
+			const BSWaveRhythm::FTotal& T = *Mode.first;
+			for (int32 I = 1; I <= Mode.second; ++I)
+			{
+				BS_TRUE("cinq secondes après le départ d'une vague, l'arène est déjà pleine", T.At[I].Alive[0] / FMath::Max(T.At[I].N, 1) >= Level.second);
+			}
+			BS_TRUE("trois ennemis ou moins : moins de deux cinquièmes du temps", T.FewS < 0.4 * T.Open);
+			BS_TRUE("pauses : moins de 15 % de la partie", T.Rest < 0.15 * T.Run);
+			BS_TRUE("jamais plus de 60 ennemis", T.Most <= 60);
+		}
+	}
+	BS_PASS;
+}
+
 /** Le Débordement garde la montée d'avant (reglages/arena_maps.json) : ses envois et son boss du centre sont réglés avec elle. */
 BS_TEST(FBSWaveCurvePvp, "BestSlayer.CourbeVagues.Debordement")
 {
@@ -164,6 +190,15 @@ BS_TEST(FBSWaveCurvePvp, "BestSlayer.CourbeVagues.Debordement")
 	BS_NEAR("PV par vague", Duel.HealthGrowth, 0.62, 1.e-4);
 	BS_NEAR("PV, fin de partie", Duel.HealthGrowthLate, 0.017, 1.e-4);
 	BS_NEAR("dégâts par vague", Duel.DamageGrowth, 0.09, 1.e-4);
+	// modes.<id>.rhythm n'existe que pour les deux parties solo et coop : budget (donc prix), foule et pauses du duel ne bougent pas
+	BS_NEAR("budget du duel", Duel.BudgetBase, 12.0, 1.e-6);
+	BS_NEAR("budget du duel, par vague", Duel.BudgetGrowth, 1.3, 1.e-6);
+	BS_NEAR("budget du duel, fin", Duel.BudgetGrowthLate, 0.05, 1.e-6);
+	BS_NEAR("foule du duel, début", Duel.MaxAliveStart, 6.0, 1.e-6);
+	BS_NEAR("foule du duel, fin", Duel.MaxAliveEnd, 30.0, 1.e-6);
+	BS_NEAR("pause du duel", Duel.BreakTime, 8.0, 1.e-6);
+	BS_TRUE("aucun rythme propre au duel", Duel.Rhythm.RefillBelow == 0.0 && Duel.Rhythm.TailCount == 0 && BSWaveCompose::CrowdShare(20, Duel) == 1.0);
+	BS_TRUE("la partie solo a le sien", Solo.BudgetBase > 2.0 * Duel.BudgetBase && Solo.BreakTime < 0.5 * Duel.BreakTime);
 	BS_TRUE("la partie solo suit sa propre courbe", Solo.DamageGrowth > Duel.DamageGrowth + 0.01 && Solo.HealthGrowth < Duel.HealthGrowth - 0.01);
 	BS_PASS;
 }

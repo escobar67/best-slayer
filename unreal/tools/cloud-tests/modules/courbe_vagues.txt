@@ -44,6 +44,9 @@ Private/Progression/BSPickupMath.cpp
 Private/Waves/BSWaveTables.cpp
 Private/Waves/BSWaveCompose.cpp
 Private/Waves/BSWaveSchedule.cpp
+Private/Waves/BSWaveFlow.cpp
+Private/Waves/BSWavePlacer.cpp
+Private/Waves/BSWavePortals.cpp
 Private/Enemies/Elites/BSEliteRules.cpp
 Private/Enemies/BSLateAttack.cpp
 Private/Enemies/BSEnemyRules.cpp

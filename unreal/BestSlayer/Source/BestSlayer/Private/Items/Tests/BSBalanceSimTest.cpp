@@ -55,8 +55,10 @@ namespace BSBalanceSim
 	{
 		FBSFlatJson Out;
 		const std::string Name = (bTuned ? "reglages/" : "") + File;
+		static const bool bPlain = std::getenv("BS_SANS_RYTHME") != nullptr; // mesurer l'avant : les vagues sans modes.<id>.rhythm
 		for (const BSBalanceFixture::FEntry& E : BSBalanceFixture::Entries)
 		{
+			if (bPlain && std::strstr(E.Key, ".rhythm.")) { continue; }
 			if (Name == E.File) { if (E.Text) { Out.AddText(E.Key, E.Text); } else { Out.AddNumber(E.Key, bTuned ? Tried(E.Key, E.Number) : E.Number); } }
 		}
 		return Out;
@@ -568,16 +570,19 @@ namespace BSBalanceSim
 			for (const FBSWaveEntry& E : Queue)
 			{
 				const FString Type = FString(TEXT("types.")) + E.TypeId;
-				const double Mult = BSWaveCompose::HealthMultiplier(Wave, W.Tables);
+				// Une vague plus peuplée : PV, XP et butin de chaque ennemi ordinaire en proportion (FBSWaveRhythm)
+				const double Mult = BSWaveCompose::HealthMultiplier(Wave, W.Tables) * (E.bElite ? W.Tables.Rhythm.EliteHealth : BSWaveCompose::CrowdHealth(Wave, W.Tables));
+				const double Worthy = E.bElite ? 1.0 : BSWaveCompose::CrowdShare(Wave, W.Tables);
 				Lives.push_back(W.Enemies.NumberOr(Type + TEXT(".health"), 20.f) * Mult * (E.bElite ? W.Enemies.NumberOr(TEXT("elite.health_mult"), 5.f) : 1.f));
 				Gems.push_back(FMath::Max(1, FMath::RoundToInt(W.Enemies.NumberOr(Type + TEXT(".xp"), 1.f) * static_cast<float>(BSWaveSchedule::XpScale(Tier, 1, W.Tables)))) * (E.bElite ? W.Enemies.NumberOr(TEXT("elite.xp_mult"), 8.f) : 1.f));
 				Health += Lives.back();
 				Soft += Lives.back() * (E.bElite ? TrapsOf(bTuned ? Pair : -1, Boss, Hero).Elite : 1.0);
+				Gems.back() *= Worthy;
 				Xp += Gems.back();
 			}
 			// La foule limite aussi l'aire d'effet : à 6 vivants, un coup de zone ne touche pas 30 ennemis
 			const double Dense = std::pow(FMath::Min(static_cast<double>(Cap), Count) / 9.0, 0.35);
-			const double Spawn = static_cast<double>(Queue.Num()) / 4.0 * 0.7;
+			const double Spawn = static_cast<double>(Queue.Num()) / 4.0 * (W.Tables.Rhythm.RefillBelow > 0.0 ? W.Tables.Rhythm.RefillInterval : 0.7);
 			const FTraps& Laid = TrapsOf(bTuned ? Pair : -1, Boss, Hero);
 			const double Rate = Now().Wave * Use * Dense * (1.0 - Laid.Busy) + Laid.Foe * Soft * FMath::Min(static_cast<double>(Cap) / FMath::Max(Count, 1.0), 1.0), Walk = WalkM / static_cast<double>(R.Stats.GetOr(TEXT("move_speed"), 7.f));
 			const double Whole = FMath::Max(Health / Rate, Spawn) + Walk;
@@ -603,7 +608,7 @@ namespace BSBalanceSim
 			}
 			Out.Skipped += static_cast<double>(Lives.size() - Shown);
 			Came += static_cast<double>(Lives.size());
-			for (size_t I = 0; I < Shown; ++I) { const FBSWaveEntry& E = Queue[static_cast<int32>(I)]; Run.Grant(1, Run.RollDrops(1, E.bElite ? TEXT("elite") : TEXT("normal"), Wave, E.Affix)); }
+			for (size_t I = 0; I < Shown; ++I) { const FBSWaveEntry& E = Queue[static_cast<int32>(I)]; Run.Grant(1, Run.RollDrops(1, E.bElite ? TEXT("elite") : TEXT("normal"), Wave, E.Affix, E.bElite ? 1.0 : BSWaveCompose::CrowdShare(Wave, W.Tables))); }
 			Out.WaveS += Last / 20.0;
 			if (Wave == 1 || Wave == 5 || Wave == 10) { Out.Early[Wave / 5] = Last; }
 			Clock += Last;

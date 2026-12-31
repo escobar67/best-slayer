@@ -26,13 +26,17 @@ put("\tFBSFlatJson Read(const std::string& File, bool bTuned)", "\tinline FStrin
 # Vie telle que la barre la montre : PV, dégâts reçus et armure, sans vol de vie ni esquive (Ehp les compte)
 put("struct FPower { double Wave = 0.0;", "struct FPower { double Bar = 0.0; double Wave = 0.0;")
 put("\t\tP.Ehp = S.GetOr(", "\t\tP.Bar = S.GetOr(TEXT(\"max_health\"), 100.f) / FMath::Max(S.GetOr(TEXT(\"damage_taken_mult\"), 1.f), 0.1f) * (1.0 + FMath::Max(S.GetOr(TEXT(\"armor\"), 0.f), 0.f) / 100.0);\n\t\tP.Ehp = S.GetOr(")
-put("\tFResult Simulate(const TCHAR* Hero,", '#include "Items/Tests/BSWaveCurve.h"\n\n\tFResult Simulate(const TCHAR* Hero,')
-put("\t\t\tOut.WaveS += Last / 20.0;\n", "\t\t\tOut.WaveS += Last / 20.0;\n\t\t\tBSWaveCurve::Note(Wave, Queue, W, Now(), Rate, Cap, Last);\n")
+put("\tFResult Simulate(const TCHAR* Hero,", '#include "Items/Tests/BSWaveCurve.h"\n#include "Items/Tests/BSWaveRhythm.h"\n\n\tFResult Simulate(const TCHAR* Hero,')
+put("\t\t\tOut.WaveS += Last / 20.0;\n", "\t\t\tOut.WaveS += Last / 20.0;\n\t\t\tBSWaveCurve::Note(Wave, Queue, W, Now(), Rate, Cap, Last);\n"
+    "\t\t\tBSWaveRhythm::NoteHero(Wave, Now().Wave * Use * (1.0 - Laid.Busy), Now().Ehp, Walk, Tier);\n")
+put("\t\tOut.Minutes = Clock / 60.0;\n", "\t\tOut.Minutes = Clock / 60.0;\n\t\tBSWaveRhythm::Finish(Seed, bTuned, Out.BossS);\n")
 # Les en-têtes relatifs du banc, vus depuis le dossier généré
 here = sys.argv[1].rsplit("/", 1)[0]
 s = s.replace('#include "../../', f'#include "{here}/../../')
 put('#include "BSItemFightDouble.h"', f'#include "{here}/BSItemFightDouble.h"')
 put('#include "Items/Tests/BSWaveCurve.h"', f'#include "{here}/BSWaveCurve.h"')
+put('#include "Items/Tests/BSWaveRhythm.h"', f'#include "{here}/BSWaveRhythm.h"')
+put('#include "Waves/BSWaveSchedule.h"', '#include "Waves/BSWaveSchedule.h"\n#include "Waves/BSWaveFlow.h"')
 # Cartes et réglages lus à part : le banc d'équilibre joue sans carte
 import json, os
 def flat(p, v, out):
