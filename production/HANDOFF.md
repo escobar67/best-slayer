@@ -11,6 +11,13 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-31, après-midi (Claude, même fil, PR 582) : **4e relecture (5,7/10 sur `89870032`), image refaite pour Unreal, sans copier Godot** (cadre fixé par Juan David à 11 h 21 UTC :
+  seul le gameplay se porte, le rendu vise l'AAA). Caméra : elle s'écarte des murs et passe par-dessus les obstacles bas (`presentation.json > camera_arm.room`), ne filme plus le ciel face à un
+  boss (`boss_close.head_screen`, `peak_share`). Robot de Sévère remis à portée (le Contremaître ne mourait pas) ; le pilote garde le boss à l'image et photographie enfin la frappe des ultimes
+  (`ultime_N_frappe`, `_suite` : avant, seulement la préparation). Pierre des dangers et des débris en vraie roche (`Data/matieres_effets/pierre_brisee.png`, ambientCG Rock030, CC0 ; lueur dans
+  les fentes, `setup_vfx_materials.py`) ; arrivée d'un ennemi = sol crevé (`BSVfxRecipes::GroundBreak`) au lieu de trois cônes ; orbe du Tireur en acide (`M_OrbAcid`, `setup_play_materials.py`) ;
+  lambeaux plus petits, un tiers de restes en moins ; préparation de l'ultime de Demain-9 (`DemainWindup`) ; Radôme éclairci (`arena_render_radome.json`) ; vie des boss (Q-105).
+  **Attend le PC : matières à refaire (matin.ps1 le fait), puis note.** Restent : portes gothiques au Radôme, ambiance de la Cour de jour, hub, écran de victoire, à-coups au premier Faucheur et Tireur.
 - 2026-12-31, fin de nuit (Claude, même fil, PR 582) : **3e relecture (6/10 sur `63f1910b`), défauts d'image corrigés sans le PC.** Passage PC : 1 229 tests, 0 rouge, 8 parties filmées
   sur 8 gagnées, coupé avant les 3 dernières. Héros brûlés en blanc = lampes d'effets en carré inverse, sans limite de près : nouvelle chute douce (`Vfx/BSSoftLamp.h`, à prendre pour
   toute lampe d'effet proche d'un corps) ; montants de porte cachés contre la caméra (`ABSMatchMarker::ClearView`) ; caméra qui suit la chute du boss sans viser le ciel (`BSBossCamera`) ;

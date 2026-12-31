@@ -664,6 +664,47 @@ namespace BSVfxRecipes
 		BossDisc(Sim, Cfg, Look, Center, RadiusCm, false);
 	}
 
+	void GroundBreak(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FLinearColor& Color, float LifeS, float Scale, int32 Seed)
+	{
+		constexpr int32 Stones = 5;
+		const FBSVfxFoeStones Foe(Sim);
+		const float Span = FMath::Max(LifeS, 0.3f);
+		Sim.FloorZ = static_cast<float>(Feet.Z);
+		const FLinearColor Rock = Mix(Cfg.Stone, FLinearColor(0.f, 0.f, 0.f), 0.25f);
+		for (int32 I = 0; I < Stones; ++I)
+		{
+			const int32 Pick = Seed * 11 + I;
+			const FVector Out = Yaw(FVector(1.0, 0.0, 0.0), 360.f * (static_cast<float>(I) + 0.6f * Hash(Pick, 181)) / static_cast<float>(Stones));
+			FBSVfxSpike S;
+			S.HeightCm = FMath::Lerp(34.f, 78.f, Hash(Pick, 182)) * Scale;
+			S.WidthCm = S.HeightCm * FMath::Lerp(0.75f, 1.2f, Hash(Pick, 183));
+			S.Base = Feet + Out * static_cast<double>(FMath::Lerp(30.f, 52.f, Hash(Pick, 184)) * Scale);
+			S.Dir = (Out * static_cast<double>(FMath::Lerp(0.45f, 1.f, Hash(Pick, 185))) + UpZ).GetSafeNormal(); // écartées par ce qui pousse dessous
+			S.DelayS = Span * 0.45f * static_cast<float>(I) / static_cast<float>(Stones);
+			S.Rise = Span * 0.35f;
+			S.Hold = Span - S.DelayS - S.Rise + 0.25f;
+			S.Fall = 0.4f;
+			S.bSolid = true;
+			S.Color = Mix(Rock, Cfg.Stone, Hash(Pick, 186));
+			Sim.Add(S);
+		}
+		// La couleur dit le genre d'attaque : elle monte du trou, au milieu des pierres, et finit avec la sortie
+		FBSVfxRamp Glow;
+		Glow.Body = Color;
+		Glow.Core = Mix(Color, FLinearColor(1.f, 1.f, 1.f), 0.25f);
+		Glow.Deep = Mix(Color, FLinearColor(0.f, 0.f, 0.f), 0.7f);
+		Glow.Dust = Cfg.Stone;
+		for (int32 I = 0; I < 4; ++I)
+		{
+			const int32 Pick = Seed * 11 + I;
+			const FVector Out = Yaw(FVector(1.0, 0.0, 0.0), 90.f * (static_cast<float>(I) + Hash(Pick, 187)));
+			const float K = static_cast<float>(I) / 4.f;
+			Tongue(Sim, Glow, Feet + Out * static_cast<double>(16.f * Scale), FMath::Lerp(0.6f, 1.5f, K) * Scale, 0.3f * Scale, Span * (1.05f - 0.55f * K), 1.6f, Out * 0.25, Span * 0.55f * K);
+		}
+		Sim.Burst(Cfg.Bursts.Debris, Emit(6.f, 0.8f, 0.8f * Scale, 1.f, 1.f, 40.f * Scale), Feet + UpZ * 10.0, UpZ, Rock);
+		Sim.Burst(Cfg.Bursts.Smoke, Emit(3.f, 0.8f, 0.8f * Scale, 1.1f, 0.5f, 40.f * Scale), Feet + UpZ * 15.0, UpZ, Cfg.Stone);
+	}
+
 	void TrapCatch(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FLinearColor& Mark, const FVector& Feet, int32 Count)
 	{
 		const float K = 1.f + 0.2f * static_cast<float>(FMath::Clamp(Count, 1, 4) - 1);
@@ -3278,6 +3319,51 @@ namespace BSVfxRecipes
 		Flare(Sim, Cfg, Feet + UpZ * 100.0, Cfg.DemainRamp.Core, bFull ? 1.6f : 0.8f);
 	}
 
+	void DemainWindup(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float LifeS)
+	{
+		constexpr int32 Hours = 7;
+		const float Span = FMath::Max(LifeS, 0.3f);
+		const int32 Seed = FMath::RoundToInt(static_cast<float>(Feet.X + Feet.Y));
+		const float Turn = 50.f * Hash(Seed, 191);
+		Sim.FloorZ = static_cast<float>(Feet.Z);
+		DemainCharge(Sim, Cfg, Feet, true);
+		for (int32 I = 0; I < Hours; ++I)
+		{
+			const FVector Out = Yaw(FVector(1, 0, 0), Turn + 360.f * (static_cast<float>(I) + 0.3f * Hash(Seed + I, 192)) / static_cast<float>(Hours));
+			const float Born = Span * 0.6f * static_cast<float>(I) / static_cast<float>(Hours);
+			const float Long = FMath::Lerp(170.f, 280.f, Hash(Seed + I, 193));
+			const FVector Down = (UpZ * -1.0 - Out * 0.22).GetSafeNormal(); // toutes penchées vers lui
+			FBSVfxSpear Hand;
+			Hand.From = Feet + Out * static_cast<double>(FMath::Lerp(190.f, 260.f, Hash(Seed + I, 194))) + UpZ * static_cast<double>(FMath::Lerp(330.f, 440.f, Hash(Seed + I, 195)));
+			Hand.Dir = Down;
+			Hand.LengthCm = Long;
+			Hand.WidthCm = 26.f;
+			Hand.Life = (Span - Born) * 1.3f + 0.1f; // encore franche quand la frappe part
+			Hand.Sweep = 0.12f;
+			Hand.Energy = 1.7f;
+			Hand.DelayS = Born;
+			Hand.Ramp = Cfg.DemainAt(I % 3);
+			Sim.Add(Hand);
+			if (I % 2 == 0)
+			{
+				// Le sol se décolle avant de casser : des pierres basses, lentes, jamais devant lui
+				FBSVfxSpike Stone;
+				Stone.HeightCm = FMath::Lerp(26.f, 48.f, Hash(Seed + I, 196));
+				Stone.WidthCm = Stone.HeightCm * 1.1f;
+				Stone.Base = Feet + Out * static_cast<double>(FMath::Lerp(120.f, 190.f, Hash(Seed + I, 197)));
+				Stone.Dir = (UpZ + Out * 0.5).GetSafeNormal();
+				Stone.DelayS = Born;
+				Stone.Rise = Span * 0.4f;
+				Stone.Hold = Span - Born;
+				Stone.Fall = 0.25f;
+				Stone.bSolid = true;
+				Stone.Color = Mix(Cfg.Stone, Cfg.DemainRamp.Body, 0.2f);
+				Sim.Add(Stone);
+			}
+		}
+		Light(Sim, Feet + UpZ * 220.0, Cfg.DemainRamp.Body, 3.f, 700.f, Span + 0.1f, Span * 0.8f);
+	}
+
 	void DemainMark(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Head)
 	{
 		FBSVfxClock C;
@@ -3329,7 +3415,7 @@ namespace BSVfxRecipes
 				Slate.Fall = 0.3f;
 				Slate.DelayS = Beat + 0.025f * static_cast<float>(K);
 				Slate.bSolid = true;
-				Slate.Color = Mix(Cfg.Stone, Ramp.Body, 0.25f + 0.2f * Hash(Pick, 11));
+				Slate.Color = Mix(Cfg.Stone, Ramp.Body, 0.06f + 0.14f * Hash(Pick, 11));
 				Slate.Seed = Pick;
 				Sim.Fit(Slate);
 				Sim.Add(Slate);

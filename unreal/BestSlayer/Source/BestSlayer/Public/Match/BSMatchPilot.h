@@ -89,6 +89,8 @@ private:
 	TMap<FString, FMoment> Moments;
 	TArray<TPair<FString, float>> Waiting;
 	TArray<FString> Shots;
+	/** Place du héros, de l'objectif et regard à chaque capture. */
+	TArray<FString> Views;
 	TArray<FString> ShotNames;
 
 	int32 Offers = 0;

@@ -80,6 +80,9 @@ private:
 	void Build();
 	/** Trait vers le ciel d'un événement, au-dessus de FromZ (cm) : colonne douce et cœur fin, visibles par-dessus la mêlée. */
 	void PutBeam(float FromZ = 400.f);
+	/** Arrivée : le sol crève là où l'ennemi va sortir (BSVfxRecipes::GroundBreak), à la place des éclats simples. */
+	void BreakGround();
+	bool bGroundBroken = false;
 	/** Faille : déchirure violette dessinée par les effets, tournée vers le joueur (Vfx/BSAaaRift.h). */
 	void TearOpen(float DeltaSeconds, float Fade);
 	/** Porte : écarte les lames de lumière du rideau selon Opening. */

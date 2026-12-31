@@ -63,6 +63,8 @@ public:
 	 * At et Share ne changent que pour une vraie chute : où elle a frappé, et la part de sa force.
 	 */
 	static bool CorpseLanded(const ABSBossBase* InBoss, int32 Index, float Age, float PlannedS, FVector& At, float& Share);
+	/** Plan de fin : retire les morceaux de boss qui couvrent le héros vu de Eye ; vrai si l'un d'eux est parti. */
+	static bool ClearSight(const UWorld* World, const FVector& Hero, const FVector& Eye);
 	/** Une entrée de boss tient la caméra du joueur local. */
 	static bool HoldsView(const UWorld* World);
 	/** Drapeau du profil « ce boss est déjà entré devant moi » : son arrivée suivante est courte (bosses.json > arrival_short). */

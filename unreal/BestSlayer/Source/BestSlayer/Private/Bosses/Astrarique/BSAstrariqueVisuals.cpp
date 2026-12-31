@@ -8,7 +8,10 @@
 #include "Bosses/Astrarique/BSAstrarique.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
@@ -67,7 +70,10 @@ namespace
 
 	/** Alignement : colonnes des marques, fil de visée et hauteur du laser (cm), ouverture et fermeture (s). */
 	constexpr float AstraPillarCm = 900.f;
-	constexpr float AstraPillarRadiusCm = 16.f;
+	constexpr float AstraPillarRadiusCm = 9.f;
+	/** Lunes, colonnes et rayon s'effacent contre l'objectif : tout à fait à moins de AstraLensNearCm, pleins AstraLensFadeCm plus loin. */
+	constexpr float AstraLensNearCm = 90.f;
+	constexpr float AstraLensFadeCm = 180.f;
 	constexpr float AstraPillarGrowS = 0.12f;
 	constexpr float AstraThreadRadiusCm = 5.f;
 	constexpr float AstraBeamHeightCm = 110.f;
@@ -278,6 +284,19 @@ void UBSAstrariqueVisuals::PlaceShape(UStaticMeshComponent* Shape, const FVector
 	{
 		Shape->SetWorldTransform(FTransform(Rotation, At, SizeCm / AstraShapeCm));
 	}
+}
+
+float UBSAstrariqueVisuals::LensRoom(const FVector& From, const FVector& To, float RadiusCm) const
+{
+	const UWorld* World = GetWorld();
+	const APlayerController* Seer = World ? World->GetFirstPlayerController() : nullptr;
+	if (!Seer || !Seer->PlayerCameraManager) { return 1.f; }
+	const FVector Eye = Seer->PlayerCameraManager->GetCameraLocation();
+	const FVector Way = To - From;
+	const double Length = FMath::Max(Way.Size(), 0.01);
+	const double Along = FMath::Clamp(FVector::DotProduct(Eye - From, Way) / Length, 0.0, Length);
+	const float Away = static_cast<float>(FVector::Dist(Eye, From + Way * (Along / Length))) - RadiusCm;
+	return FMath::SmoothStep(0.f, 1.f, FMath::Clamp((Away - AstraLensNearCm) / AstraLensFadeCm, 0.f, 1.f));
 }
 
 void UBSAstrariqueVisuals::PlaceRod(UStaticMeshComponent* Rod, const FVector& From, const FVector& To, float RadiusCm) const
@@ -700,8 +719,10 @@ void UBSAstrariqueVisuals::TickMoons(float Dt)
 		const bool bShown = i < Moons.Num();
 		const float Size = bShown ? RadiusCm * 2.f * FMath::Clamp(MoonGrow, 0.f, 1.f) : 0.f;
 		const FVector At = bShown ? Moons[i] - FVector(0.f, 0.f, (1.f - MoonRise) * RadiusCm * 2.f) : FVector::ZeroVector;
-		PlaceShape(MoonBodies[i], At, FRotator::ZeroRotator, FVector(Size));
-		PlaceShape(MoonHalos[i], At, FRotator::ZeroRotator, FVector(Size * AstraMoonHalo));
+		// Collée à l'objectif, la lune se retire : elle bouchait le bas de l'écran, barre de vie comprise
+		const float Room = LensRoom(At, At, RadiusCm);
+		PlaceShape(MoonBodies[i], At, FRotator::ZeroRotator, FVector(Size * Room));
+		PlaceShape(MoonHalos[i], At, FRotator::ZeroRotator, FVector(Size * AstraMoonHalo * Room));
 	}
 }
 
@@ -756,14 +777,14 @@ void UBSAstrariqueVisuals::TickAlignment(float Dt)
 		Links.Add(MakeShape(RodMesh, PillarMaterial));
 		PillarGrow.Add(0.f);
 	}
-	AstraLit(PillarMaterial, 5.f);
+	AstraLit(PillarMaterial, 3.f);
 	const FVector Up(0.f, 0.f, 1.f);
 	for (int32 i = 0; i < Pillars.Num(); ++i)
 	{
 		PillarGrow[i] = BSAstrariqueMath::Approach(PillarGrow[i], i < Lit ? 1.f : 0.f, Dt, AstraPillarGrowS);
 		const FVector Foot = Boss->GetMarkLocation(i);
 		// La lumière tombe du ciel : la colonne descend jusqu'à la marque.
-		PlaceRod(Pillars[i], Foot + Up * (AstraPillarCm * (1.f - AstraEase(PillarGrow[i]))), Foot + Up * AstraPillarCm, AstraPillarRadiusCm * PillarGrow[i]);
+		PlaceRod(Pillars[i], Foot + Up * (AstraPillarCm * (1.f - AstraEase(PillarGrow[i]))), Foot + Up * AstraPillarCm, AstraPillarRadiusCm * PillarGrow[i] * LensRoom(Foot, Foot + Up * AstraPillarCm, AstraPillarRadiusCm));
 		const FVector Crown = FVector(Boss->GetActorLocation().X, Boss->GetActorLocation().Y, Boss->GetGroundZ() + ShellSizeCm.Z * 0.95f);
 		const FVector Star = Foot + Up * AstraPillarCm;
 		PlaceRod(Links[i], Crown, Crown + (Star - Crown) * AstraEase(PillarGrow[i]), AstraThreadRadiusCm * 0.7f * PillarGrow[i]);
@@ -790,10 +811,11 @@ void UBSAstrariqueVisuals::TickAlignment(float Dt)
 	const float Kick = 1.f + 0.8f * FMath::Clamp(1.f - (BeamAge - AstraBeamOpenS) / 0.12f, 0.f, 1.f);
 	const float Shiver = 1.f + 0.05f * FMath::Sin(BeamAge * 70.f);
 	const float Width = HalfWidthCm * Open * AstraEase(BeamFade);
+	const float Seen = LensRoom(Start, Start + Dir * LengthCm, HalfWidthCm); // il garde sa largeur au loin, et s'ouvre devant l'objectif
 	AstraLit(BeamCoreMaterial, 16.f * BeamFade);
 	AstraLit(BeamSheathMaterial, 2.2f * BeamFade);
-	PlaceRod(BeamCore, Start, Start + Dir * LengthCm, Width * 0.42f * Shiver * Kick);
-	PlaceRod(BeamSheath, Start, Start + Dir * LengthCm, Width);
+	PlaceRod(BeamCore, Start, Start + Dir * LengthCm, Width * 0.3f * Shiver * Kick * Seen);
+	PlaceRod(BeamSheath, Start, Start + Dir * LengthCm, Width * Seen);
 	BeamTearIn -= Dt;
 	if (bBeam && BeamTearIn <= 0.f)
 	{
@@ -807,7 +829,7 @@ void UBSAstrariqueVisuals::TickAlignment(float Dt)
 	// Un astre à chaque bout : le rayon va de l'un à l'autre, jamais de section nette dans le vide.
 	for (int32 i = 0; i < BeamEnds.Num(); ++i)
 	{
-		PlaceShape(BeamEnds[i], Start + Dir * (LengthCm * static_cast<float>(i)), FRotator::ZeroRotator, FVector(Width * 2.1f * Shiver));
+		PlaceShape(BeamEnds[i], Start + Dir * (LengthCm * static_cast<float>(i)), FRotator::ZeroRotator, FVector(Width * 1.5f * Shiver * LensRoom(Start + Dir * (LengthCm * static_cast<float>(i)), Start + Dir * (LengthCm * static_cast<float>(i)), Width)));
 	}
 }
 

@@ -1411,7 +1411,7 @@ void ABSVfxWorld::OnDemain(const FBSDemain9EventInfo& Event)
 		}
 		break;
 	case EBSDemain9EventKind::UltimateWindup:
-		BSVfxRecipes::DemainCharge(Sim, Config, Feet, true);
+		BSVfxRecipes::DemainWindup(Sim, Config, Feet, static_cast<float>(Event.Ticks) * FBSDemain9Kit::TickSeconds);
 		break;
 	case EBSDemain9EventKind::UltimateRelease:
 		{

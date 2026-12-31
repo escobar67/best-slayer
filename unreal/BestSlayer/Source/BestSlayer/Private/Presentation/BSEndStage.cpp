@@ -25,9 +25,11 @@
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/Paths.h"
+#include "Presentation/BSBossStage.h"
 #include "Presentation/BSModelPresenter.h"
 #include "Stats/Stats.h"
 #include "UI/Menus/BSMenuDataLoader.h"
+#include "Vfx/BSSoftLamp.h"
 #include "Vfx/BSVfxWorld.h"
 #include "Waves/BSMatchFeed.h"
 
@@ -44,16 +46,18 @@ namespace BSEndStageDetail
 	/** Marge gardée autour du corps d'un boss (cm). */
 	constexpr double BulkMarginCm = 40.0;
 	/** Épaisseur prêtée à chaque os d'une dépouille : part du plus petit côté du corps, entre deux bornes (cm). */
-	constexpr float CorpseBoneShare = 0.4f;
+	constexpr float CorpseBoneShare = 0.8f;
 	constexpr float CorpseBoneMinCm = 60.f;
-	constexpr float CorpseBoneMaxCm = 170.f;
+	constexpr float CorpseBoneMaxCm = 230.f;
 	/** Une dépouille ne rapproche jamais l'œil sous cette part du plan : plutôt frôler ses pièces que filmer une ceinture. */
 	constexpr float CorpseFloor = 0.6f;
 	/** Écart tenu entre le héros et les os d'un boss abattu : part du plus petit côté du corps, entre deux bornes (cm), et vitesse de poussée. */
-	constexpr float CorpseShoveShare = 0.75f;
+	constexpr float CorpseShoveShare = 1.5f;
 	constexpr float CorpseShoveMinCm = 90.f;
-	constexpr float CorpseShoveMaxCm = 240.f;
+	constexpr float CorpseShoveMaxCm = 320.f;
 	constexpr float CorpseShoveCmS = 420.f;
+	/** Vue plus bouchée que cela en chemin : le plan de fin commence par une coupe. */
+	constexpr float CutUnder = 0.7f;
 	/** Lacets essayés, du plus proche du plan écrit au plus éloigné. */
 	constexpr float Swings[] = {0.f, -35.f, 35.f, -65.f, 65.f, -95.f, 95.f, -125.f, 125.f, 180.f};
 	/** Hauteurs essayées quand aucun lacet ne dégage le héros. */
@@ -398,6 +402,13 @@ void UBSEndStage::ChooseSide()
 		Fallen.Add(Bones);
 		Thick.Add(FMath::Clamp(static_cast<float>(Mesh->Bounds.BoxExtent.GetMin()) * BSEndStageDetail::CorpseBoneShare, BSEndStageDetail::CorpseBoneMinCm, BSEndStageDetail::CorpseBoneMaxCm));
 	}
+	const auto See = [&](float T)
+	{
+		const FBSEndShot::FPose Pose = Shot.At(T);
+		float Seen = FreeView(Pose.Aim, Pose.Eye, true);
+		for (int32 I = 0; I < Fallen.Num(); ++I) { Seen *= 1.f - 0.6f * FBSEndShot::Foreground(Pose, Fallen[I], Thick[I]); }
+		return Seen;
+	};
 	float Best = -1.f;
 	float Chosen = 0.f;
 	float Raised = 0.f;
@@ -409,13 +420,7 @@ void UBSEndStage::ChooseSide()
 			Shot.SetSwing(Swing);
 			// Milieu, fin et dérive du plan : le trajet compte autant que l'arrivée
 			float Score = 1.f;
-			for (const float T : {Shot.GetLastKey() * 0.45f, Shot.GetLastKey(), Shot.GetLastKey() + 4.f})
-			{
-				const FBSEndShot::FPose Pose = Shot.At(T);
-				float View = FreeView(Pose.Aim, Pose.Eye, true);
-				for (int32 I = 0; I < Fallen.Num(); ++I) { View *= 1.f - 0.6f * FBSEndShot::Foreground(Pose, Fallen[I], Thick[I]); }
-				Score = FMath::Min(Score, View);
-			}
+			for (const float T : {Shot.GetLastKey() * 0.45f, Shot.GetLastKey(), Shot.GetLastKey() + 4.f}) { Score = FMath::Min(Score, See(T)); }
 			if (Score > Best + 0.02f)
 			{
 				Best = Score;
@@ -430,6 +435,14 @@ void UBSEndStage::ChooseSide()
 	}
 	Shot.SetSwing(Chosen);
 	Shot.SetLift(Raised);
+	// L'épave s'écarte du plan retenu, et le raccord devient une coupe s'il doit traverser le corps : l'œil y passait en gros plan
+	const FBSEndShot::FPose End = Shot.At(Shot.GetLastKey());
+	bool bCut = UBSBossStage::ClearSight(GetWorld(), Shot.GetFeet() + FVector(0, 0, 100.0), End.Eye);
+	if (Fallen.Num() > 0)
+	{
+		for (int32 Step = 1; Step < 10; ++Step) { bCut = bCut || See(Shot.GetLastKey() * 0.1f * static_cast<float>(Step)) < BSEndStageDetail::CutUnder; }
+	}
+	Shot.SetCut(bCut);
 }
 
 void UBSEndStage::ClearCorpse(float PushCm) const
@@ -469,6 +482,8 @@ void UBSEndStage::PlaceLamps(AActor& Holder)
 		Lamp->SetIntensity(0.f);
 		Lamp->SetLightColor(Look.Color(Block + TEXT(".color")), true);
 		Lamp->SetAttenuationRadius(Look.N(Block + TEXT(".range"), 5.f) * 100.f);
+		// Sans elle, le crâne d'un boss couché à un pas du héros virait au blanc
+		BSSoftLamp::Dress(*Lamp, Lamp->AttenuationRadius);
 		Lamp->SetCastShadows(false);
 		Lamp->SetLightingChannels(true, true, false);
 		Lamp->RegisterComponent();

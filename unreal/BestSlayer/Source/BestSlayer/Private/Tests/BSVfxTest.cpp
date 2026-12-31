@@ -106,7 +106,7 @@ namespace BSVfxTestKit
 		case 43: DemainStep(S, C, Zero, FVector(400, 0, 0)); return true;
 		case 44: DemainEcho(S, C, Zero, Fwd, 250.f); return true;
 		case 45: DemainDive(S, C, Zero, 300.f, true); return true;
-		case 46: DemainCharge(S, C, Zero, true); DemainMark(S, C, FVector(0, 0, 210)); return true;
+		case 46: DemainCharge(S, C, Zero, true); DemainWindup(S, C, Zero, 0.6f); GroundBreak(S, C, Zero, FLinearColor(1.f, 0.1f, 0.05f), 0.6f, 1.f, 3); DemainMark(S, C, FVector(0, 0, 210)); return true;
 		case 47: DemainUltimate(S, C, Zero, 500.f); return true;
 		case 48: ZoneOmen(S, C, ZoneKindOf(C, TEXT("feu")), Zero, 260.f, 0.6f); return true;
 		case 49: ZoneOmen(S, C, ZoneKindOf(C, TEXT("foudre")), Zero, 260.f, 0.6f); return true;

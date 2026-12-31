@@ -169,4 +169,21 @@ BS_TEST(FBSArmWithinTest, "BestSlayer.Camera.JamaisDerriereLeMur")
 	BS_PASS;
 }
 
+BS_TEST(FBSArmRoomTest, "BestSlayer.Camera.DeLAirAutourDeLObjectif")
+{
+	FBSArmRoom::FConfig C;
+	C.SideM = 1.5f;
+	C.RiseM = 1.8f;
+	BS_NEAR("rien autour : rien ne bouge", FBSArmRoom::Shift(C, 1.5f, 1.5f), 0.f, 1e-5);
+	BS_NEAR("cuve collée à droite : l'objectif s'écarte à gauche", FBSArmRoom::Shift(C, 1.5f, 0.2f), -0.75f, 1e-4);
+	BS_NEAR("couloir : au milieu", FBSArmRoom::Shift(C, 0.4f, 0.4f), 0.f, 1e-5);
+	BS_TRUE("jamais plus que la moitié de la place d'en face", FMath::Abs(FBSArmRoom::Shift(C, 0.5f, 0.f)) <= 0.251f);
+	TArray<float> Free{0.6f, 5.f, 6.f};
+	BS_NEAR("obstacle bas dans le dos : on passe au-dessus, au plus juste", FBSArmRoom::Rise(C, 0.6f, Free), 1.2f, 1e-4);
+	BS_NEAR("bras assez long : on ne monte pas", FBSArmRoom::Rise(C, 3.f, Free), 0.f, 1e-5);
+	Free = TArray<float>{0.6f, 0.6f, 0.7f};
+	BS_NEAR("grand mur : monter ne sert à rien", FBSArmRoom::Rise(C, 0.6f, Free), 0.f, 1e-5);
+	BS_PASS;
+}
+
 #endif

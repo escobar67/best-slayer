@@ -178,6 +178,10 @@ void ABSMatchPilot::FlushShots()
 		const APawn* Seen = Seer ? Seer->GetPawn() : nullptr;
 		UE_LOG(LogBestSlayer, Log, TEXT("Capture demandée : %s (héros %s, objectif %s)"), *Path, Seen ? *Seen->GetActorLocation().ToCompactString() : TEXT("-"),
 			Seer && Seer->PlayerCameraManager ? *Seer->PlayerCameraManager->GetCameraLocation().ToCompactString() : TEXT("-"));
+		Views.Add(FString::Printf(TEXT("%s : héros %s, objectif %s, regard %s, visée %s"), *FPaths::GetBaseFilename(Path), Seen ? *Seen->GetActorLocation().ToCompactString() : TEXT("-"),
+			Seer && Seer->PlayerCameraManager ? *Seer->PlayerCameraManager->GetCameraLocation().ToCompactString() : TEXT("-"),
+			Seer && Seer->PlayerCameraManager ? *Seer->PlayerCameraManager->GetCameraRotation().ToString() : TEXT("-"),
+			Seer ? *Seer->GetControlRotation().ToString() : TEXT("-")));
 		return;
 	}
 }
@@ -351,7 +355,14 @@ void ABSMatchPilot::Obey(const FBSPilotOrder& Order, float Dt, ABSMatchDirector&
 	{
 		R.PressUltimate();
 		++Ultimates;
-		if (Ultimates <= 3) { ShootLater(FString(TEXT("ultime_")) + FString::FromInt(Ultimates), 0.6f); }
+		if (Ultimates <= 3)
+		{
+			// La préparation dure de 0,3 à 0,7 s : une seule image à 0,6 s ne montrait jamais la frappe
+			const FString Shot = FString(TEXT("ultime_")) + FString::FromInt(Ultimates);
+			ShootLater(Shot, 0.5f);
+			ShootLater(Shot + TEXT("_frappe"), 0.8f);
+			ShootLater(Shot + TEXT("_suite"), 1.2f);
+		}
 	}
 	if (Order.bInteract)
 	{
@@ -575,6 +586,7 @@ void ABSMatchPilot::WriteReport(const FString& Outcome)
 		Root->SetNumberField(TEXT("assets_precharges"), Preload->GetGate().Done);
 	}
 	Root->SetArrayField(TEXT("captures"), Names(Shots));
+	Root->SetArrayField(TEXT("vues"), Names(Views));
 
 	FString Text;
 	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&Text);

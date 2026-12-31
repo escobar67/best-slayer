@@ -73,3 +73,33 @@ struct BESTSLAYER_API FBSArmAside
 private:
 	FBSCalmSpring Part;
 };
+
+/**
+ * Place autour de l'objectif une fois posé : il s'écarte d'un mur qui prendrait un tiers de l'image, et passe au-dessus d'un
+ * obstacle bas dans le dos du héros au lieu de se coller à lui. Règle pure, en mètres et secondes.
+ */
+struct BESTSLAYER_API FBSArmRoom
+{
+	struct FConfig
+	{
+		/** Air voulu de chaque côté de l'objectif, et pas de côté au plus ; mesuré aussi AheadM devant. SideM nul : rien. */
+		float SideM = 0.f;
+		float MaxShiftM = 0.9f;
+		float AheadM = 1.2f;
+		/** Bras plus court que cela : on essaie de passer au-dessus, de RiseM au plus. RiseM nul : jamais. */
+		float ShortM = 2.4f;
+		float RiseM = 0.f;
+		float K = 7.f;
+		float MaxMS = 5.f;
+	};
+	/** Hauteurs essayées, de la plus basse à la plus haute. */
+	static constexpr int32 Steps = 3;
+	static float RiseAt(const FConfig& C, int32 I) { return C.RiseM * static_cast<float>(I + 1) / static_cast<float>(Steps); }
+	/** Pas de côté voulu (m, positif à droite), pour ces places libres à gauche et à droite. */
+	static float Shift(const FConfig& C, float LeftM, float RightM);
+	/** Hauteur voulue (m) : la plus basse qui rend nettement plus de bras. ArmM : bras sans monter ; Free : bras à chaque hauteur. */
+	static float Rise(const FConfig& C, float ArmM, const TArray<float>& Free);
+
+	FBSCalmSpring Side;
+	FBSCalmSpring Up;
+};
