@@ -246,7 +246,7 @@ float FBSEndShot::Foreground(const FPose& Pose, const TArray<FVector>& Bones, fl
 	return static_cast<float>(Eaten) / static_cast<float>(Columns);
 }
 
-FVector FBSEndShot::StepOut(const FVector& Feet, const TArray<FVector>& Points, float RadiusCm)
+FVector FBSEndShot::StepOut(const FVector& Feet, const TArray<FVector>& Points, float RadiusCm, TFunctionRef<bool(const FVector&)> Open)
 {
 	constexpr double StepCm = 40.0;
 	constexpr int32 Steps = 30;
@@ -271,7 +271,7 @@ FVector FBSEndShot::StepOut(const FVector& Feet, const TArray<FVector>& Points, 
 		{
 			const double A = 2.0 * PI * static_cast<double>(W) / Ways;
 			const FVector Go(FMath::Cos(A) * StepCm * S, FMath::Sin(A) * StepCm * S, 0.0);
-			if (Clear(Feet + Go)) { return Go; }
+			if (Clear(Feet + Go) && Open(Go)) { return Go; }
 		}
 	}
 	return FVector::ZeroVector;

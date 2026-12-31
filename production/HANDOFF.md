@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-31, 18 h (Claude, même fil, PR 582) : **6e relecture (6/10 sur `6c3c7e3f`), mort des boss, ultimes et fin de partie corrigés.** Passage PC : 1 233 tests, 0 rouge, 10 parties gagnées sur 11, 0 plantage.
+  Mort d'un boss : le plan s'élargit quand un mur bloque la caméra (`FBSFallShot::Widened`, `Framed`, `end_stage.fall.fov_max_deg`) et le héros sort de la dépouille (`FBSEndShot::StepOut`, seul le décor l'arrête).
+  Ultimes : la salle s'assombrit avant la frappe, pour les 4 héros (`Vfx/BSAaaUltHush`, `BSAaaUltStage`, `vfx_aaa.json > ult_stage`) ; images rémanentes de Demain-9, couronne de Sévère plus haute,
+  citadelle de Brèche en porte fortifiée (`BSVfxRecipes`). Une pierre haute posée exprès porte `FBSVfxSpike::bMonument`, sinon elle est rabotée de loin.
+  Un seul écran de victoire dans les captures du pilote ; éclair d'arrivée des boss moins laiteux ; chiffres de dégâts au-dessus des barres de vie ; le pilote n'est plus repoussé par un boss hors limites.
+  **Rien de cela n'a été compilé sur le PC ni vu en jeu : attend le PC, puis note.** Restent : blocs du Recycleur qui remplissent l'écran, violet commun à la Faille et à deux héros, sol brillant de la Fonderie, Sévère qui flotte.
 - 2026-12-31, soir (Claude, même fil, PR 582) : **5e relecture (5,5/10 sur `3a4dec1f`), caméra et dangers corrigés.** Passage PC : 1 230 tests, 0 rouge, 11 parties gagnées sur 11.
   Chute du boss final : plan large qui montre le géant en entier et le héros devant lui (`Presentation/BSFallShot`, `presentation.json > end_stage > fall`, option « Plans cinématiques » respectée) ;
   l'objectif ne descend plus sous 85 cm (`camera_arm.lens_floor_m`) ; un ennemi ou un boss qui bouche la vue du héros devient transparent, l'objectif dans son corps compris

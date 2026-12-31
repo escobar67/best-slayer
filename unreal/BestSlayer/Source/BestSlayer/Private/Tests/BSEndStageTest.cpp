@@ -145,6 +145,8 @@ BS_TEST(FBSEndStageCorpseTest, "BestSlayer.Presentation.EndStage.SortirDeLaDepou
 	BS_TRUE("il sort", Way.Size() > 1.0);
 	BS_TRUE("par le flanc le plus proche", Way.Y < 0.0 && Way.Size() < 320.0);
 	BS_TRUE("dehors, plus rien ne le pousse", FBSEndShot::StepOut(Feet + Way, Body, 150.f).Size() < 0.01);
+	const FVector Other = FBSEndShot::StepOut(Feet, Body, 150.f, [&Way](const FVector& Go) { return FVector::DotProduct(Go, Way) <= 0.0; });
+	BS_TRUE("un mur de ce côté : il sort de l'autre", !Other.IsNearlyZero() && FVector::DotProduct(Other, Way) <= 0.0);
 	for (FVector& P : Body) { P.Z = 600.0; }
 	BS_TRUE("un corps loin au-dessus de lui ne le pousse pas", FBSEndShot::StepOut(Feet, Body, 150.f).Size() < 0.01);
 	BS_PASS;
@@ -265,6 +267,10 @@ BS_TEST(FBSEndStageDissolveTest, "BestSlayer.Presentation.EndStage.Dissolve")
 BS_TEST(FBSEndStageFallTest, "BestSlayer.Presentation.EndStage.ChuteDuBoss")
 {
 	FBSFallShot::FRules Rules;
+	BS_NEAR("recul entier : champ voulu", FBSFallShot::Widened(Rules, 1.f), Rules.FovDeg, 0.01f);
+	BS_TRUE("mur proche : champ ouvert, jamais au-delà du plafond", FBSFallShot::Widened(Rules, 0.8f) > Rules.FovDeg + 5.f && FBSFallShot::Widened(Rules, 0.2f) <= Rules.FovMaxDeg);
+	BS_NEAR("recul de 80 % : même largeur au sol", 0.8f * FMath::Tan(FMath::DegreesToRadians(FBSFallShot::Widened(Rules, 0.8f)) * 0.5f), FMath::Tan(FMath::DegreesToRadians(Rules.FovDeg) * 0.5f), 0.001f);
+	BS_TRUE("cadrage tenu avant le plafond, perdu bien plus près", FBSFallShot::Framed(Rules, 0.8f) > 0.9f && FBSFallShot::Framed(Rules, 0.3f) < 0.5f && FBSFallShot::Framed(Rules, 1.f) > FBSFallShot::Framed(Rules, 0.8f));
 	for (const float Tall : {260.f, 480.f, 800.f})
 	{
 		for (const float Gap : {0.f, 180.f, 600.f, 1500.f})

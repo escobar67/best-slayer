@@ -609,6 +609,8 @@ void ABSAaaWorld::UnbindHero()
 		Run->OnLeveledUp.Remove(LevelHandle);
 	}
 	Punch.Cancel();
+	UltStage->Clear();
+	bImageDue = false;
 	if (const ACharacter* Hero = Cast<ACharacter>(HeroPawn.Get()))
 	{
 		if (bHeroSquashed && Hero->GetMesh()) { Hero->GetMesh()->SetRelativeScale3D(HeroBaseScale); }
@@ -885,7 +887,13 @@ void ABSAaaWorld::OnFantassinKit(const FBSFantassinEventData& Event)
 {
 	// Lancer de lame et ultime (`hero_skill.gd`, `hero_ultimate.gd`) : le corps accompagne le bras
 	if (Event.Type == EBSFantassinEvent::BladeThrow) { SquashHero(1.15f, 0.9f); }
-	else if (Event.Type == EBSFantassinEvent::UltWindup) { SquashHero(0.8f, 1.3f); }
+	else if (Event.Type == EBSFantassinEvent::UltWindup)
+	{
+		SquashHero(0.8f, 1.3f);
+		UltBegins(Event.Radius); // durée de la préparation (s)
+	}
+	else if (Event.Type == EBSFantassinEvent::UltRelease) { UltStrikes(); }
+	else if (Event.Type == EBSFantassinEvent::UltCancel) { UltFails(); }
 }
 
 void ABSAaaWorld::OnSevere(const FBSSevereEventInfo& Event)
@@ -915,17 +923,18 @@ void ABSAaaWorld::OnSevere(const FBSSevereEventInfo& Event)
 		break;
 	case EBSSevereEventKind::UltimateWindup:
 		SquashHero(0.86f, 1.22f); // elle se tend vers le haut, puis tout le corps pousse la vague
-		Punch.Charge(Event.Seconds);
+		UltBegins(Event.Seconds);
 		break;
 	case EBSSevereEventKind::UltimateWave:
 		if (Event.Name != TEXT("echo"))
 		{
 			SquashHero(1.24f, 0.8f);
-			Punch.Release();
+			UltStrikes();
 		}
 		break;
+	case EBSSevereEventKind::UltimateCancel:
 	case EBSSevereEventKind::Died:
-		Punch.Cancel();
+		UltFails();
 		break;
 	default:
 		break;
@@ -954,9 +963,22 @@ void ABSAaaWorld::OnDemain(const FBSDemain9EventInfo& Event)
 		break;
 	case EBSDemain9EventKind::UltimateWindup:
 		SquashHero(1.15f, 0.82f);
+		UltBegins(static_cast<float>(Event.Ticks) * FBSDemain9Kit::TickSeconds);
 		break;
 	case EBSDemain9EventKind::UltimateRelease:
 		SquashHero(0.8f, 1.28f);
+		UltStrikes();
+		bImageDue = true; // elle part, son image reste
+		break;
+	case EBSDemain9EventKind::UltimateStrike:
+		UltStage->Hush.Strike();
+		bImageDue = true;
+		break;
+	case EBSDemain9EventKind::UltimateEcho:
+		UltStage->Hush.Strike();
+		break;
+	case EBSDemain9EventKind::UltimateCancel:
+		UltFails();
 		break;
 	case EBSDemain9EventKind::UltimateLand:
 		SquashHero(1.25f, 0.78f);
@@ -996,6 +1018,13 @@ void ABSAaaWorld::OnBreche(const FBSBrecheEventInfo& Event)
 		break;
 	case EBSBrecheEventKind::UltWindup:
 		SquashHero(1.12f, 0.84f);
+		UltBegins(Event.DurationS);
+		break;
+	case EBSBrecheEventKind::UltRelease:
+		UltStrikes();
+		break;
+	case EBSBrecheEventKind::UltCancel:
+		UltFails();
 		break;
 	case EBSBrecheEventKind::RamStart:
 		SquashHero(1.25f, 0.8f);

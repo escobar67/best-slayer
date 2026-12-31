@@ -181,6 +181,7 @@ ABSAaaWorld::ABSAaaWorld()
 	PrimaryActorTick.TickGroup = TG_PostUpdateWork; // après la caméra : les images lui font face
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	HeroLook = CreateDefaultSubobject<UBSAaaHeroLook>(TEXT("HeroLook"));
+	UltStage = CreateDefaultSubobject<UBSAaaUltStage>(TEXT("UltStage"));
 	PunchView = CreateDefaultSubobject<UPostProcessComponent>(TEXT("PunchView"));
 	PunchView->SetupAttachment(RootComponent);
 	PunchView->bUnbound = true;
@@ -243,6 +244,7 @@ void ABSAaaWorld::BeginPlay()
 	Flip.Config.Load(Feedback, Aaa, LoadErrors);
 	Air.Load(Aaa, LoadErrors);
 	Punch.Load(SevereData, LoadErrors);
+	UltStage->Load(Aaa);
 	Laser.Config.Load(Bosses, LoadErrors);
 	HitConfig.Load(Feedback, EnemyData, LoadErrors);
 	LevelLook.Load(Aaa, LoadErrors);
@@ -309,6 +311,7 @@ void ABSAaaWorld::BeginPlay()
 		}
 	}
 	RimMaster = LoadMaster(RimPath);
+	UltStage->SetGhost(RimMaster);
 	SolidMaster = LoadObject<UMaterialInterface>(nullptr, SolidPath); // déjà signalé par ABSVfxWorld
 	if (UMaterialInterface* PunchMaster = LoadMaster(PunchPath))
 	{
@@ -460,6 +463,12 @@ void ABSAaaWorld::Tick(float DeltaSeconds)
 	Laser.Lights(Held);
 	PushLamps(Held);
 	PushPunch(DeltaSeconds);
+	UltStage->Step(DeltaSeconds, Gate.bPhotosensitive);
+	if (bImageDue)
+	{
+		bImageDue = false;
+		if (const ACharacter* Hero = Cast<ACharacter>(HeroPawn.Get())) { UltStage->LeaveImage(*Hero, Vfx->GetConfig().DemainAt(ImageCount++).Body); }
+	}
 	StepWeapon(DeltaSeconds);
 	HeroLook->Step(HeroPawn.Get(), HeroId, View, TanHalf, DeltaSeconds);
 }
@@ -542,6 +551,25 @@ void ABSAaaWorld::PushLamps(const TArray<FBSVfxLight>& Wanted)
 			Lamps[I]->SetIntensity(BSSoftLamp::Spare(Wanted[I].Energy * Candela * (Gate.bPhotosensitive ? Gate.SoftMix : 1.f), Wanted[I].At, Wanted[I].RangeCm, Feet));
 		}
 	}
+}
+
+void ABSAaaWorld::UltBegins(float WindupS)
+{
+	Punch.Charge(WindupS);
+	UltStage->Hush.Begin(WindupS);
+	ImageCount = 0;
+}
+
+void ABSAaaWorld::UltStrikes()
+{
+	Punch.Release();
+	UltStage->Hush.Strike();
+}
+
+void ABSAaaWorld::UltFails()
+{
+	Punch.Cancel();
+	UltStage->Hush.Cancel();
 }
 
 void ABSAaaWorld::PushPunch(float Dt)

@@ -406,7 +406,7 @@ void UBSNetGuestHudWidget::WatchBoss(const FBSNetGuestWorld& World, float Dt)
 		{
 			Entry.bRevealed = true;
 			Entry.CardAge = 0.f;
-			Flash(Entry.IntroFlash, Entry.bStaged ? 0.f : Entry.Shake); // mise en scène : secousse déjà jouée par elle
+			Flash(Entry.IntroFlash * 0.4f, Entry.bStaged ? 0.f : Entry.Shake); // mise en scène : secousse déjà jouée par elle
 		}
 	}
 	if (!Now || bBarClosed) { return; }

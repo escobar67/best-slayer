@@ -29,6 +29,8 @@ struct BESTSLAYER_API FBSFallShot
 		float HeroRoomCm = 330.f;
 		/** L'objectif ne descend pas sous cette hauteur (cm). */
 		float FloorCm = 110.f;
+		/** Champ le plus ouvert (degrés) : une caméra arrêtée par un mur élargit son champ au lieu de couper la tête du géant. */
+		float FovMaxDeg = 62.f;
 		/** Boss le plus petit et le plus grand cadrés (cm) : un os projeté au loin ne recule pas l'image. */
 		float TallMinCm = 260.f;
 		float TallMaxCm = 950.f;
@@ -54,6 +56,10 @@ struct BESTSLAYER_API FBSFallShot
 	static TArray<FPlace> Places();
 	/** Préférence pour un placement (0 à 1), à multiplier par la part de vue libre. */
 	static float Taste(const FPlace& Place);
+	/** Champ vertical quand l'objectif n'est qu'à Share (0 à 1) du recul voulu : le géant garde sa place dans l'image. */
+	static float Widened(const FRules& Rules, float Share);
+	/** Part du cadrage voulu gardée malgré ce recul écourté (0 à 1), champ élargi compris. */
+	static float Framed(const FRules& Rules, float Share);
 	/** Pose à T secondes du début du plan ; bStill : image fixe (« Plans cinématiques : réduits »). */
 	static FBSEndShot::FPose At(const FRules& Rules, const FScene& Scene, const FPlace& Place, float T, bool bStill);
 };

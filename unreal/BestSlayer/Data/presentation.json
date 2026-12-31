@@ -546,9 +546,10 @@
 		"ash_alpha": 0.85,
 		"focus_fstop": 2.0,
 		"fall": {
-			"_doc": "Chute du boss final (BSFallShot) : delay_s après le coup de grâce, la caméra coupe vers un plan large qui montre le géant tomber en entier, le héros devant lui ; -1 : jamais. fov_deg champ vertical, air place autour du boss debout, aim_up et aim_down hauteur visée (part de sa taille) debout puis à terre après drop_s, push_in avancée lente vers lui.",
+			"_doc": "Chute du boss final (BSFallShot) : delay_s après le coup de grâce, la caméra coupe vers un plan large qui montre le géant tomber en entier, le héros devant lui ; -1 : jamais. fov_deg champ vertical, fov_max_deg champ le plus ouvert quand un mur raccourcit le recul, air place autour du boss debout, aim_up et aim_down hauteur visée (part de sa taille) debout puis à terre après drop_s, push_in avancée lente vers lui.",
 			"delay_s": 0.45,
 			"fov_deg": 42.0,
+      "fov_max_deg": 62.0,
 			"air": 1.35,
 			"aim_up": 0.46,
 			"aim_down": 0.22,

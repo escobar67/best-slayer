@@ -31,7 +31,21 @@ TArray<FBSFallShot::FPlace> FBSFallShot::Places()
 float FBSFallShot::Taste(const FPlace& Place)
 {
 	// Derrière le boss, le héros disparaît ; de haut, le géant perd sa taille
-	return 1.f - 0.3f * FMath::Clamp((FMath::Abs(Place.SwingDeg) - 32.f) / 118.f, 0.f, 1.f) - 0.12f * FMath::Clamp((Place.LiftDeg + 5.f) / 31.f, 0.f, 1.f);
+	return 1.f - 0.37f * FMath::Clamp((FMath::Abs(Place.SwingDeg) - 32.f) / 118.f, 0.f, 1.f) - 0.12f * FMath::Clamp((Place.LiftDeg + 5.f) / 31.f, 0.f, 1.f);
+}
+
+float FBSFallShot::Widened(const FRules& Rules, float Share)
+{
+	const float Half = FMath::Tan(FMath::DegreesToRadians(Rules.FovDeg) * 0.5f) / FMath::Clamp(Share, 0.05f, 1.f);
+	return FMath::Min(FMath::RadiansToDegrees(FMath::Atan2(Half, 1.f)) * 2.f, FMath::Max(Rules.FovMaxDeg, Rules.FovDeg));
+}
+
+float FBSFallShot::Framed(const FRules& Rules, float Share)
+{
+	const float Near = FMath::Clamp(Share, 0.f, 1.f);
+	const float Kept = Near * FMath::Tan(FMath::DegreesToRadians(Widened(Rules, Near)) * 0.5f) / FMath::Tan(FMath::DegreesToRadians(Rules.FovDeg) * 0.5f);
+	// À cadrage égal, le plus de recul : un grand angle collé au corps le déforme
+	return FMath::Min(Kept, 1.f) * (0.8f + 0.2f * Near);
 }
 
 FBSEndShot::FPose FBSFallShot::At(const FRules& Rules, const FScene& Scene, const FPlace& Place, float T, bool bStill)

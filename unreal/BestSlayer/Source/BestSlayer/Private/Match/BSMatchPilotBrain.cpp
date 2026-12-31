@@ -235,7 +235,14 @@ FBSPilotOrder FBSMatchPilotBrain::Think(const FBSPilotView& View)
 
 	// Bord de l'arène : revenir vers le centre plutôt que glisser le long du mur
 	const FVector2D FromCenter = View.Me - View.Center;
-	if (FMath::Max(FMath::Abs(FromCenter.X), FMath::Abs(FromCenter.Y)) > View.HalfSizeM - 2.0)
+	// Boss resté au bord : un joueur va l'y chercher. Repoussé vers le centre, le pilote restait hors de portée jusqu'à la fin du temps
+	double Edge = View.HalfSizeM - 2.0;
+	if (Foe && Foe->bBoss)
+	{
+		const FVector2D There = Foe->At - View.Center;
+		Edge = FMath::Max(Edge, FMath::Max(FMath::Abs(There.X), FMath::Abs(There.Y)) + 1.0);
+	}
+	if (FMath::Max(FMath::Abs(FromCenter.X), FMath::Abs(FromCenter.Y)) > Edge)
 	{
 		Heading = MatchPilotAdd(Heading, FromCenter.GetSafeNormal(), -1.2).GetSafeNormal();
 	}

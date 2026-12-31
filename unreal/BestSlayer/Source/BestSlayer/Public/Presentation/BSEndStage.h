@@ -131,12 +131,14 @@ private:
 	bool bFallTried = false;
 	bool bFallStill = false;
 	float FallAge = 0.f;
+	/** Part du recul voulu que laissent les murs, adoucie ; 0 : plan pas encore commencé. */
+	float FallShare = 0.f;
 
 	/** Boss final abattu par cette partie, tant qu'il tombe ; nul sinon. */
 	const ABSBossBase* FallingBoss() const;
 	void TickFall(float Dt);
 	bool PlaceFall(APlayerController& PC, const ABSBossBase& Boss);
 	/** Part de vue libre d'une pose : murs entre le boss et l'œil, puis héros et pieds du boss visibles. */
-	float FallView(const FBSEndShot::FPose& Pose, FVector& OutEye) const;
+	float FallView(const FBSEndShot::FPose& Pose, FVector& OutEye, float& OutShare) const;
 	void EndFall(bool bGiveBack);
 };

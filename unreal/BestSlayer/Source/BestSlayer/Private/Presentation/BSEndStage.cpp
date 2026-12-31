@@ -433,6 +433,8 @@ void UBSEndStage::ChooseSide()
 			// Milieu, fin et dérive du plan : le trajet compte autant que l'arrivée
 			float Score = 1.f;
 			for (const float T : {Shot.GetLastKey() * 0.45f, Shot.GetLastKey(), Shot.GetLastKey() + 4.f}) { Score = FMath::Min(Score, See(T)); }
+			// À hauteur d'homme d'abord : de haut, il a l'air petit et l'image ne montre que le sol
+			Score *= 1.f - 0.006f * FMath::Max(Lift, 0.f);
 			if (Score > Best + 0.02f)
 			{
 				Best = Score;
@@ -440,7 +442,7 @@ void UBSEndStage::ChooseSide()
 				Raised = Lift;
 			}
 		}
-		if (Best >= 0.98f)
+		if (Best >= 0.98f - 0.006f * FMath::Max(Lift, 0.f))
 		{
 			break;
 		}
@@ -470,10 +472,20 @@ void UBSEndStage::ClearCorpse(float PushCm) const
 		const float Thick = FMath::Clamp(static_cast<float>(Mesh->Bounds.BoxExtent.GetMin()) * CorpseShoveShare, CorpseShoveMinCm, CorpseShoveMaxCm);
 		TArray<FVector> Points;
 		for (int32 Bone = 1; Bone < Mesh->GetNumBones(); ++Bone) { Points.Add(Mesh->GetBoneLocation(Mesh->GetBoneName(Bone))); }
-		const FVector Way = FBSEndShot::StepOut(FeetOfPawn(*Hero), Points, Thick);
+		// Seuls les murs l'arrêtent : pris dans la capsule du mort, il ne bougeait pas et finissait caché sous la dépouille
+		const FVector From = Hero->GetActorLocation();
+		const float Radius = Hero->GetSimpleCollisionRadius();
+		FCollisionQueryParams Query(SCENE_QUERY_STAT(BSEndStageShove), false, Hero);
+		Query.AddIgnoredActor(*It);
+		const auto Open = [&](const FVector& Go)
+		{
+			FHitResult Wall;
+			return !GetWorld()->SweepSingleByObjectType(Wall, From, From + Go, FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeSphere(Radius), Query);
+		};
+		const FVector Way = FBSEndShot::StepOut(FeetOfPawn(*Hero), Points, Thick, Open);
 		if (!Way.IsNearlyZero())
 		{
-			Hero->AddActorWorldOffset(Way.GetSafeNormal() * FMath::Min(Way.Size(), static_cast<double>(PushCm)), true);
+			Hero->SetActorLocation(From + Way.GetSafeNormal() * FMath::Min(Way.Size(), static_cast<double>(PushCm)), false, nullptr, ETeleportType::TeleportPhysics);
 			return;
 		}
 	}
@@ -621,6 +633,7 @@ void UBSEndStage::TickFall(float Dt)
 		const auto Read = [&Json](const TCHAR* Key, float& Out) { Out = Json.NumberOr(FString(TEXT("end_stage.fall.")) + Key, Out); };
 		Read(TEXT("delay_s"), FallRules.DelayS);
 		Read(TEXT("fov_deg"), FallRules.FovDeg);
+		Read(TEXT("fov_max_deg"), FallRules.FovMaxDeg);
 		Read(TEXT("air"), FallRules.Air);
 		Read(TEXT("aim_up"), FallRules.AimUp);
 		Read(TEXT("aim_down"), FallRules.AimDown);
@@ -638,7 +651,10 @@ void UBSEndStage::TickFall(float Dt)
 	const float T = FallAge - FallRules.DelayS;
 	const FBSEndShot::FPose Pose = FBSFallShot::At(FallRules, FallScene, FallPlace, T, bFallStill);
 	FVector Eye = Pose.Eye;
-	FallView(Pose, Eye);
+	float Share = 1.f;
+	FallView(Pose, Eye, Share);
+	// Le mur s'approche ou s'éloigne d'un coup, le champ jamais
+	FallShare = FallShare <= 0.f ? Share : FMath::Lerp(FallShare, Share, 1.f - FMath::Exp(-6.f * Dt));
 	const FRotator Turned = (Pose.Aim - Eye).Rotation();
 	// Le choc du corps contre le sol se sent aussi dans ce plan
 	const UBSBossStage* Bosses = GetWorld()->GetSubsystem<UBSBossStage>();
@@ -646,7 +662,7 @@ void UBSEndStage::TickFall(float Dt)
 	const FRotationMatrix Frame(Turned);
 	Eye += Frame.GetUnitAxis(EAxis::Y) * Felt.X + Frame.GetUnitAxis(EAxis::Z) * Felt.Y;
 	View->SetActorLocationAndRotation(Eye, Turned + FRotator(0.0, 0.0, Felt.Z));
-	View->GetCameraComponent()->SetFieldOfView(BSEndStageDetail::ToHorizontal(Pose.FovDeg, BSEndStageDetail::EndAspect(*PC)));
+	View->GetCameraComponent()->SetFieldOfView(BSEndStageDetail::ToHorizontal(FBSFallShot::Widened(FallRules, FallShare), BSEndStageDetail::EndAspect(*PC)));
 }
 
 bool UBSEndStage::PlaceFall(APlayerController& PC, const ABSBossBase& Boss)
@@ -661,14 +677,18 @@ bool UBSEndStage::PlaceFall(APlayerController& PC, const ABSBossBase& Boss)
 	FallScene.Boss = Boss.GetActorLocation();
 	FallScene.GroundZ = static_cast<float>(FMath::Min(Hero.Z, FallScene.Boss.Z - static_cast<double>(Half)));
 	// Bras et chaînes levés comptent, un morceau déjà projeté non
-	const double Top = FMath::Min(Mesh->Bounds.Origin.Z + Mesh->Bounds.BoxExtent.Z, FallScene.Boss.Z + static_cast<double>(Half) * 1.3);
+	double Top = FallScene.Boss.Z + static_cast<double>(Half) * 0.6;
+	for (int32 Bone = 1; Bone < Mesh->GetNumBones(); ++Bone) { Top = FMath::Max(Top, Mesh->GetBoneLocation(Mesh->GetBoneName(Bone)).Z); }
+	// Le crâne et les épaules dépassent leurs os
+	Top = FMath::Min(Top + static_cast<double>(Half) * 0.25, FallScene.Boss.Z + static_cast<double>(Half) * 2.2);
 	FallScene.TallCm = static_cast<float>(Top) - FallScene.GroundZ;
 
 	float Best = -1.f;
 	for (const FBSFallShot::FPlace& Place : FBSFallShot::Places())
 	{
 		FVector Eye;
-		const float Score = FallView(FBSFallShot::At(FallRules, FallScene, Place, 0.f, bFallStill), Eye) * FBSFallShot::Taste(Place);
+		float Share = 1.f;
+		const float Score = FallView(FBSFallShot::At(FallRules, FallScene, Place, 0.f, bFallStill), Eye, Share) * FBSFallShot::Taste(Place);
 		if (Score > Best + 0.01f)
 		{
 			Best = Score;
@@ -684,12 +704,13 @@ bool UBSEndStage::PlaceFall(APlayerController& PC, const ABSBossBase& Boss)
 	if (!View) { return false; }
 	View->GetCameraComponent()->bConstrainAspectRatio = false;
 	FallCamera = View;
+	FallShare = 0.f;
 	PC.SetViewTargetWithBlend(View, 0.f);
 	PC.PlayerCameraManager->SetGameCameraCutThisFrame();
 	return true;
 }
 
-float UBSEndStage::FallView(const FBSEndShot::FPose& Pose, FVector& OutEye) const
+float UBSEndStage::FallView(const FBSEndShot::FPose& Pose, FVector& OutEye, float& OutShare) const
 {
 	using namespace BSEndStageDetail;
 	FCollisionQueryParams Query(SCENE_QUERY_STAT(BSEndStageFall), false, FallCamera.Get());
@@ -710,7 +731,8 @@ float UBSEndStage::FallView(const FBSEndShot::FPose& Pose, FVector& OutEye) cons
 	};
 	OutEye = Pose.Aim + (Goal - Pose.Aim) * static_cast<double>(FMath::Max(Seen(Pose.Aim, Goal, EyeRadiusCm), 0.1f));
 	const double Full = (Pose.Eye - Pose.Aim).Size();
-	float Free = static_cast<float>((OutEye - Pose.Aim).Size() / FMath::Max(Full, 1.0));
+	OutShare = static_cast<float>((OutEye - Pose.Aim).Size() / FMath::Max(Full, 1.0));
+	float Free = FBSFallShot::Framed(FallRules, OutShare);
 	if (Seen(OutEye, FallScene.Hero + FVector(0, 0, 120.0), 8.f) < 0.95f) { Free *= 0.7f; }
 	if (Seen(OutEye, FVector(FallScene.Boss.X, FallScene.Boss.Y, static_cast<double>(FallScene.GroundZ) + 90.0), 8.f) < 0.9f) { Free *= 0.8f; }
 	return Free;

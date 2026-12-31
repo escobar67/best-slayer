@@ -184,6 +184,8 @@ struct BESTSLAYER_API FBSVfxSpike
 	float ThickCm = 0.f;
 	/** Largeur du sommet, en part de celle du pied. */
 	float TopRatio = 1.f;
+	/** Monument d'un ultime : garde sa hauteur vue de loin ; il ne s'efface que collé à l'œil. */
+	bool bMonument = false;
 };
 
 /** Ce que le joueur doit voir derrière un grand décor : ennemis (à la poitrine) et dangers (au sol), depuis l'œil. Relevé au départ d'un ultime. Vide : rien à garder. */

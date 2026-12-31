@@ -40,7 +40,7 @@ namespace BSVfxSimDetail
 		const float Gap = FMath::Max(static_cast<float>((S.Base + Way * Along - Eye).Size()) - S.WidthCm * 0.5f, 0.f);
 		const bool bTells = S.bFoe || S.Omen != 0;
 		const float Clear = SmoothStep(EyeSolidCm * 0.4f, EyeSolidCm, bTells ? Gap * 2.f : Gap);
-		return bTells ? Clear : Clear * Capped(S.HeightCm, S.Base + Way * 0.5, Eye, StoneSpan) / FMath::Max(S.HeightCm, 1.f);
+		return bTells || S.bMonument ? Clear : Clear * Capped(S.HeightCm, S.Base + Way * 0.5, Eye, StoneSpan) / FMath::Max(S.HeightCm, 1.f);
 	}
 
 	/** Part de vie écoulée, ou −1 tant que le retard n'est pas passé (Age < 0). */
@@ -205,10 +205,10 @@ namespace BSVfxSimDetail
 		Items.Add(Item);
 	}
 
-	/** Rang d'une pierre : ambiance, héros, coup ennemi, puis alerte. Budget plein, elle prend la place d'une pierre de rang égal ou inférieur, la plus avancée. */
+	/** Rang d'une pierre : ambiance, héros, monument de son ultime, coup ennemi, puis alerte. Budget plein, elle prend la place d'une pierre de rang égal ou inférieur, la plus avancée. */
 	inline int32 StoneRank(const FBSVfxSpike& S)
 	{
-		return S.Omen != 0 ? 2 : S.bFoe ? 1 : S.Tier == EBSVfxTier::Ambient ? -1 : 0;
+		return S.Omen != 0 ? 3 : S.bFoe ? 2 : S.bMonument ? 1 : S.Tier == EBSVfxTier::Ambient ? -1 : 0;
 	}
 
 	inline void AddStone(TArray<FBSVfxSpike>& Items, const FBSVfxSpike& Item, int32 Cap)
@@ -1422,7 +1422,10 @@ namespace BSVfxSightDetail
 		{
 			return -1.f;
 		}
-		return static_cast<float>(FMath::Max(Eye.Z + (Point.Z - Eye.Z) * K - Stone.Base.Z, 0.0));
+		const double Above = Eye.Z + (Point.Z - Eye.Z) * K - Stone.Base.Z;
+		// Pierre d'une voûte, bien au-dessus de la ligne et de la tête de l'ennemi : elle ne cache rien
+		if (Stone.Dir.Z >= 0.0 && Above < -90.0) { return -1.f; }
+		return static_cast<float>(FMath::Max(Above, 0.0));
 	}
 }
 

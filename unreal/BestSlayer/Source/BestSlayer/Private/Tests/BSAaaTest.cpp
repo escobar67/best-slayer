@@ -4,6 +4,7 @@
 #include "Bosses/BSCrapaudLogic.h"
 #include "Bosses/BSRecycleurLogic.h"
 #include "Vfx/BSAaaAir.h"
+#include "Vfx/BSAaaUltHush.h"
 #include "Vfx/BSAaaExtra.h"
 #include "Vfx/BSAaaHero.h"
 #include "Vfx/BSAaaHit.h"
@@ -480,6 +481,36 @@ BS_TEST(FBSAaaAirTest, "BestSlayer.Aaa.Air.OndesEtEcran")
 	P.Charge(0.3f);
 	for (int32 I = 0; I < 120; ++I) { P.Step(1.f / 60.f); }
 	BS_TRUE("Ultime coupé : l'écran se libère seul", !P.IsActive() && P.Barrel == 0.f);
+	BS_PASS;
+}
+
+BS_TEST(FBSAaaUltHushTest, "BestSlayer.Aaa.Heros.UltimePenombre")
+{
+	FBSUltHush H;
+	const auto Run = [&H](float Seconds) { for (float T = 0.f; T < Seconds; T += 1.f / 60.f) { H.Step(1.f / 60.f); } };
+	Run(1.f);
+	BS_NEAR("Rien sans ultime", H.Level(), 0.f, 0.0001f);
+	H.Begin(0.5f);
+	Run(0.25f);
+	BS_TRUE("Le monde se tait pendant la préparation", H.Level() > 0.3f && H.Level() < 0.8f);
+	Run(0.3f);
+	BS_NEAR("Nuit entière au coup", H.Level(), 1.f, 0.0001f);
+	for (int32 I = 0; I < 6; ++I)
+	{
+		H.Strike();
+		Run(0.3f);
+		BS_NEAR("Coups enchaînés : la nuit tient", H.Level(), 1.f, 0.0001f);
+	}
+	Run(H.HoldS + H.FadeS + 0.1f);
+	BS_NEAR("Le jour revient", H.Level(), 0.f, 0.0001f);
+	H.Begin(0.4f);
+	Run(0.2f);
+	H.Cancel();
+	Run(H.FadeS + 0.1f);
+	BS_NEAR("Ultime interrompu", H.Level(), 0.f, 0.0001f);
+	H.Begin(0.3f);
+	Run(0.3f + H.LostS + H.FadeS + 0.1f);
+	BS_NEAR("Coup jamais venu : la nuit ne reste pas", H.Level(), 0.f, 0.0001f);
 	BS_PASS;
 }
 

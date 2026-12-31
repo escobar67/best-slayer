@@ -464,7 +464,8 @@ void UBSAaaHeroLook::StepVeils(const APawn& Pawn, const FBSAaaView& View, float 
 		ABSBossBase* Boss = *It;
 		const float Half = Boss->GetSimpleCollisionHalfHeight();
 		const bool bBlocks = bHero && bPlay && !Boss->IsDead() && Occlusion.Blocks(View.At, Feet, Boss->GetActorLocation() - FVector(0, 0, Half), Half * 2.f, Boss->GetSimpleCollisionRadius() * Wider);
-		StepVeil(*Boss, bBlocks ? FBSAaaOcclusion::BlockTarget(false) : 0.f, Boss->IsDead(), Dt);
+		// Moins effacé qu'un ennemi : à 0,8 le géant disparaissait, et son coup avec lui
+		StepVeil(*Boss, bBlocks ? FBSAaaOcclusion::BlockTarget(true) : 0.f, Boss->IsDead(), Dt);
 	}
 	for (int32 I = Veils.Num() - 1; I >= 0; --I)
 	{
