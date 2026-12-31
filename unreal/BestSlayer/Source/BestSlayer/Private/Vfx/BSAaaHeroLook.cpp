@@ -13,6 +13,7 @@
 #include "Hero/Control/BSHeroEntranceComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "Presentation/BSEndStage.h"
 #include "Progression/BSProgressionSubsystem.h"
 #include "Vfx/BSVfxTypes.h"
 
@@ -253,7 +254,9 @@ void UBSAaaHeroLook::Step(APawn* Pawn, FName HeroId, const FBSAaaView& View, flo
 	{
 		// Un corps qui sort du sol ne se voit pas à travers lui (arrivée de Demain-9)
 		const UBSHeroEntranceComponent* Show = Pawn->FindComponentByClass<UBSHeroEntranceComponent>();
-		Lens->bEnabled = !Pawn->IsHidden() && !(Show && Show->ShouldHideXRay());
+		// Fin mise en scène : pas de silhouette à travers le corps du boss
+		const UBSEndStage* End = GetWorld()->GetSubsystem<UBSEndStage>();
+		Lens->bEnabled = !Pawn->IsHidden() && !(Show && Show->ShouldHideXRay()) && !(End && End->IsActive());
 	}
 	StepAura(*Pawn, Dt);
 	StepLamps(*Pawn, View);

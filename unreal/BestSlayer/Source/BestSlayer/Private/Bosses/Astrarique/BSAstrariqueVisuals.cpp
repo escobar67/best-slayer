@@ -137,12 +137,41 @@ namespace
 			Triangle(A, C, D, FVector::UpVector, true);
 		}
 
-		/** Éclat dressé : une base au sol, une pointe décalée. */
+		/** Gerbe de cristaux semée entre A et B : trois aiguilles étroites à facettes, inégales, écartées. Jamais une plaque dressée. */
 		void Spike(const FVector& A, const FVector& B, float HeightCm, float Lean)
 		{
 			const FVector Along = B - A;
-			const FVector Tip = A + Along * Lean + FVector(0.f, 0.f, HeightCm);
-			Triangle(A, B, Tip, FVector(-Along.Y, Along.X, 0.f).GetSafeNormal(), false);
+			const FVector Way = Along.GetSafeNormal();
+			const FVector Across(-Way.Y, Way.X, 0.f);
+			const float Half = FMath::Clamp(static_cast<float>(Along.Size()) * 0.09f, 2.f, 6.f);
+			for (int32 i = 0; i < 3; ++i)
+			{
+				const float Luck = FMath::Frac(Lean * 7.31f + 0.37f * static_cast<float>(i));
+				const float Size = i == 1 ? 1.f : 0.35f + 0.4f * Luck;
+				const FVector Foot = A + Along * (0.2f + 0.3f * static_cast<float>(i) + 0.12f * (Luck - 0.5f)) + Across * (Half * 3.f * (Luck - 0.5f));
+				const FVector Tip = Foot + (Way * (Lean - 0.5f) + Across * (Luck - 0.5f)) * (HeightCm * Size * 0.55f) + FVector(0.f, 0.f, HeightCm * Size);
+				const FVector P[3] = {Foot + Way * (Half * Size), Foot + (Across * 0.87f - Way * 0.5f) * (Half * Size), Foot - (Across * 0.87f + Way * 0.5f) * (Half * Size)};
+				for (int32 k = 0; k < 3; ++k)
+				{
+					const FVector Middle = (P[k] + P[(k + 1) % 3]) * 0.5f - Foot;
+					Triangle(P[k], P[(k + 1) % 3], Tip, Middle.GetSafeNormal(), true);
+				}
+			}
+		}
+
+		/** Voile d'un quartier en plaques disjointes, plus serrées vers le bord : le sol reste visible entre elles. */
+		void Cracked(const FVector& A, const FVector& B, float RadiusCm, int32 Seed)
+		{
+			constexpr int32 Rows = 10;
+			for (int32 i = 1; i < Rows; ++i)
+			{
+				const float K = static_cast<float>(i) / static_cast<float>(Rows);
+				if (BSAstrariqueMath::VisualHash(Seed * 13 + i) > 0.35f + 0.6f * K) { continue; }
+				const float R0 = RadiusCm * (K + 0.02f * BSAstrariqueMath::VisualHash(Seed * 17 + i));
+				const float R1 = RadiusCm * (K + 1.f / static_cast<float>(Rows) - 0.03f * BSAstrariqueMath::VisualHash(Seed * 19 + i));
+				const float S0 = 0.04f + 0.16f * BSAstrariqueMath::VisualHash(Seed * 23 + i), S1 = 0.96f - 0.16f * BSAstrariqueMath::VisualHash(Seed * 29 + i);
+				Quad(FMath::Lerp(A, B, S0) * R0, FMath::Lerp(A, B, S0 * 0.4f) * R1, FMath::Lerp(A, B, S1) * R1, FMath::Lerp(A, B, S1 * 0.92f) * R0);
+			}
 		}
 
 		/** Tétraèdre à facettes. */
@@ -636,7 +665,7 @@ void UBSAstrariqueVisuals::TickMoons(float Dt)
 	// Bandes au sol : montent avec la préparation, s'effacent quand les lunes partent (elles disent alors le danger).
 	BandGrow = Count > 0 && !bTurning ? 1.f : BSAstrariqueMath::Approach(BandGrow, 0.f, Dt, AstraMoonFadeS);
 	AstraLit(BandVeilMaterial, (0.12f + 0.2f * MoonRise) * BandGrow);
-	AstraLit(BandRimMaterial, (1.8f + 3.f * MoonRise) * BandGrow);
+	AstraLit(BandRimMaterial, (1.1f + 1.8f * MoonRise) * BandGrow);
 	OrbitBands->SetVisibility(BandGrow > 0.f && BandVeilMaterial != nullptr);
 
 	AstraLit(MoonHaloMaterial, AstraMoonGlow * FMath::Clamp(MoonGrow, 0.f, 1.f));
@@ -797,7 +826,7 @@ void UBSAstrariqueVisuals::BuildDialStage(int32 Stage, float RadiusCm)
 			// Bord en plaques cassées : chacune s'arrête à son propre rayon, jamais plus loin que la zone qui frappe.
 			const float Edge = RadiusCm * BSAstrariqueMath::BrokenEdge(Plate, AstraDialInset);
 			const float Band = AstraDialBandCm * (0.6f + BSAstrariqueMath::VisualHash(Plate + 31));
-			Veil.Triangle(FVector::ZeroVector, A * Edge, B * Edge, FVector::UpVector, true);
+			Veil.Cracked(A, B, Edge, Plate);
 			Rim.Quad(A * (Edge - Band), A * Edge, B * Edge, B * (Edge - Band));
 			Rim.Spike(A * Edge, B * Edge, AstraDialSpikeCm * (0.25f + BSAstrariqueMath::VisualHash(Plate + 7)), BSAstrariqueMath::VisualHash(Plate + 13));
 			// Front du télégraphe, dessiné au rayon plein puis réduit par l'échelle : un trait brisé, pas un arc net.
@@ -912,8 +941,8 @@ void UBSAstrariqueVisuals::TickDial(float Dt)
 		{
 			// Détonation : les éclats jaillissent, le voile flambe un instant puis tout s'éteint (jamais une flaque qui reste).
 			const float Fade = Blast * Blast;
-			AstraLit(DialVeils[s], 1.5f * Fade * Fade);
-			AstraLit(DialRims[s], 12.f * Fade);
+			AstraLit(DialVeils[s], 0.9f * Fade * Fade);
+			AstraLit(DialRims[s], 6.f * Fade);
 			DialBodies[s]->SetWorldScale3D(FVector(1.f, 1.f, 1.f + AstraDialBlastRise * (1.f - Fade)));
 			continue;
 		}
@@ -927,7 +956,7 @@ void UBSAstrariqueVisuals::TickDial(float Dt)
 		}
 		const float Pulse = 0.85f + 0.15f * FMath::Sin(Progress * Progress * 40.f);
 		AstraLit(DialVeils[s], 0.15f + 0.2f * Progress);
-		AstraLit(DialRims[s], (2.2f + 3.f * Progress) * Pulse);
+		AstraLit(DialRims[s], (1.2f + 1.8f * Progress) * Pulse);
 		DialBodies[s]->SetWorldScale3D(FVector(1.f, 1.f, 0.35f + 0.65f * AstraEase(Progress)));
 		DialFronts[s]->SetWorldScale3D(FVector(FMath::Max(Progress, 0.02f), FMath::Max(Progress, 0.02f), 1.f));
 	}

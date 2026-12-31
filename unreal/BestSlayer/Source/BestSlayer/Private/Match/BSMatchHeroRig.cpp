@@ -46,6 +46,9 @@ namespace
 {
 	/** Plan du héros à terre (s). */
 	constexpr float MatchDownShotS = 2.6f;
+	/** Ultime de Sévère : bras levés et flammes tiennent dans l'image, on voit qui brûle (cm de recul, tenue après le lâcher en s). */
+	constexpr float MatchCrownArmCm = 210.f;
+	constexpr float MatchCrownHoldS = 0.9f;
 }
 
 UBSMatchHeroRig::UBSMatchHeroRig()
@@ -1189,6 +1192,11 @@ void UBSMatchHeroRig::TickCamera(float Dt)
 	{
 		CastFovDeg = CastArmCm = 0.f;
 	}
+	const UBSSevereKitComponent* Crowned = Severe.Get();
+	CrownHoldS = Crowned && Crowned->IsUltimateWindup() ? MatchCrownHoldS : FMath::Max(CrownHoldS - Dt, 0.f);
+	const bool bCrown = CrownHoldS > 0.f && !bCalm && !IsDead() && !bEndShot;
+	CrownArmCm = FMath::FInterpTo(CrownArmCm, bCrown ? MatchCrownArmCm : 0.f, Dt, bCrown ? 9.f : 3.5f);
+	CastArmCm += CrownArmCm;
 	float VerticalDeg = static_cast<float>(UBSSettingsSubsystem::Current().Fov) + DashFovKick() + CastFovDeg;
 	BossCamera.Update(*Body, *Boom, VerticalDeg, CameraData, Dt);
 	VerticalDeg += BossCamera.FovAddDeg(CameraData);

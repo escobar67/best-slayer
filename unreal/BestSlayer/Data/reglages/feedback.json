@@ -38,6 +38,12 @@
     "rim.hit_reach_part",
     "rim.hit_far"
   ],
+  "boss_show": {
+    "_doc": "Éclats plein écran des boss : ils soulignent sans délaver l'image.",
+    "intro": {"flash_alpha": 0.28},
+    "phase": {"flash_alpha": 0.34},
+    "death": {"flash_alpha": 0.5}
+  },
   "flipbooks": {
     "_doc": "near_fade_m : flammes et fumées entre l'œil et le héros s'effacent ; à 3,2 m elles sont entières.",
     "near_fade_m": [1.4, 3.2]
