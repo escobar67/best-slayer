@@ -11,6 +11,7 @@
 #include "Components/AudioComponent.h"
 #include "Data/BSAssetPaths.h"
 #include "Data/BSGameDataSubsystem.h"
+#include "Data/BSGamePaths.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Enemies/BSEnemyProjectile.h"
 #include "Engine/Engine.h"
@@ -78,6 +79,7 @@ void UBSAudioSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	FBSAudioDataLoader::Load(DataDir, Config, Errors);
 	FBSAudioDataLoader::LoadCues(FBSAudioDataLoader::DefaultCuesFile(), Cues, Errors);
 	FBSAudioDataLoader::LoadOverlay(FBSAudioDataLoader::DefaultCuesFile(), Config, Errors);   // sons propres à Unreal
+	FBSAudioDataLoader::LoadOverlay(BSGamePaths::Project(TEXT("Data/audio_refonte.json")), Config, Errors);   // refonte des bruitages (tools/sfx_aaa)
 	FBSAudioDataLoader::LoadHeroSfx(DataDir, HeroId, HeroSfx, Errors);
 	ReadDodgeSound = FBSAudioDataLoader::LoadReadDodgeSound(DataDir);
 	for (const FString& E : Errors)

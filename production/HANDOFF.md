@@ -11,6 +11,9 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-31 (Claude, fil « Refaire les bruitages en qualité AAA », PR en brouillon posée sur la 582) : **223 événements sonores refaits pour Unreal, 864 fichiers.** Direction « La forge et la Faille »,
+  recettes et contrôles dans `unreal/tools/sfx_aaa/` (README), table `Data/audio_refonte.json` lue après `audio_cues.json` (une ligne dans `BSAudioSubsystem.cpp`, à rebaser si la 582 change ce fichier).
+  Retour arrière : vider `audio_overlay > events`. Contrôles des sons et de la mêlée verts, jamais écoutés en jeu. **Attend le PC** : compiler, `import_audio.py`, écouter. Reste : `embarquer.py` (compter ces sons).
 - 2026-12-31, nuit (Claude, même fil, PR 582) : **2e relecture sur le PC (5,5/10, plus sévère que la 1re), défauts de combat corrigés.** Passage PC sur `573219ee` : 1 228 tests, 0 rouge,
   10 parties gagnées sur 11. Écran noir au Radôme = un éclat de pierre des effets, énorme près de la lentille : taille bornée selon la distance à l'œil (`BSVfxSim.cpp`, `StoneSpan`) ;
   mort d'un boss cadrée 4 s et héros écarté de la dépouille (`BossCameraFallS`, `FBSEndShot::StepOut`, `UBSEndStage::ClearCorpse`) ; vêtements blancs moins brûlés (`PALE_KNEE`,

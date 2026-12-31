@@ -1,0 +1,2613 @@
+{
+ "_doc": "Refonte des bruitages. Écrit par unreal/tools/sfx_aaa/construire.py, ne pas modifier à la main : mêmes événements que audio.json et audio_cues.json (volume, bus, priorité inchangés), seuls les fichiers changent. Lu après audio_cues.json ; vider « events » rend les anciens sons.",
+ "audio_overlay": {
+  "events": {
+   "blade_catch": {
+    "volume_db": -2.4,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_blade_catch_1.ogg",
+     "ue_aaa_blade_catch_2.ogg",
+     "ue_aaa_blade_catch_3.ogg",
+     "ue_aaa_blade_catch_4.ogg"
+    ]
+   },
+   "blade_throw": {
+    "volume_db": 0.0,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_blade_throw_1.ogg",
+     "ue_aaa_blade_throw_2.ogg",
+     "ue_aaa_blade_throw_3.ogg",
+     "ue_aaa_blade_throw_4.ogg"
+    ]
+   },
+   "bos_astrarique_attack_alignment": {
+    "volume_db": 1.5,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.04,
+    "files": [
+     "ue_aaa_bos_astrarique_attack_alignment_1.ogg",
+     "ue_aaa_bos_astrarique_attack_alignment_2.ogg",
+     "ue_aaa_bos_astrarique_attack_alignment_3.ogg"
+    ]
+   },
+   "bos_astrarique_attack_dark_side": {
+    "volume_db": 1.5,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.04,
+    "files": [
+     "ue_aaa_bos_astrarique_attack_dark_side_1.ogg",
+     "ue_aaa_bos_astrarique_attack_dark_side_2.ogg",
+     "ue_aaa_bos_astrarique_attack_dark_side_3.ogg"
+    ]
+   },
+   "bos_astrarique_attack_dial": {
+    "volume_db": -1,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.04,
+    "files": [
+     "ue_aaa_bos_astrarique_attack_dial_1.ogg",
+     "ue_aaa_bos_astrarique_attack_dial_2.ogg",
+     "ue_aaa_bos_astrarique_attack_dial_3.ogg"
+    ]
+   },
+   "bos_astrarique_attack_orbits": {
+    "volume_db": -3,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.04,
+    "files": [
+     "ue_aaa_bos_astrarique_attack_orbits_1.ogg",
+     "ue_aaa_bos_astrarique_attack_orbits_2.ogg",
+     "ue_aaa_bos_astrarique_attack_orbits_3.ogg"
+    ]
+   },
+   "bos_astrarique_attack_pendulum": {
+    "volume_db": -3,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.04,
+    "files": [
+     "ue_aaa_bos_astrarique_attack_pendulum_1.ogg",
+     "ue_aaa_bos_astrarique_attack_pendulum_2.ogg",
+     "ue_aaa_bos_astrarique_attack_pendulum_3.ogg"
+    ]
+   },
+   "bos_astrarique_attack_perigee": {
+    "volume_db": -3,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.04,
+    "files": [
+     "ue_aaa_bos_astrarique_attack_perigee_1.ogg",
+     "ue_aaa_bos_astrarique_attack_perigee_2.ogg",
+     "ue_aaa_bos_astrarique_attack_perigee_3.ogg"
+    ]
+   },
+   "bos_astrarique_death": {
+    "volume_db": -1,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.0,
+    "duck": true,
+    "files": [
+     "ue_aaa_bos_astrarique_death_1.ogg"
+    ]
+   },
+   "bos_astrarique_hit": {
+    "pitch_var": 0.09,
+    "volume_db": -9.4,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_bos_astrarique_hit_1.ogg",
+     "ue_aaa_bos_astrarique_hit_2.ogg",
+     "ue_aaa_bos_astrarique_hit_3.ogg",
+     "ue_aaa_bos_astrarique_hit_4.ogg",
+     "ue_aaa_bos_astrarique_hit_5.ogg",
+     "ue_aaa_bos_astrarique_hit_6.ogg"
+    ]
+   },
+   "bos_astrarique_intro": {
+    "volume_db": -1.4,
+    "bus": "Effets",
+    "priority": 1,
+    "files": [
+     "ue_aaa_bos_astrarique_intro_1.ogg"
+    ]
+   },
+   "bos_astrarique_phase": {
+    "volume_db": 0,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.0,
+    "duck": true,
+    "files": [
+     "ue_aaa_bos_astrarique_phase_1.ogg"
+    ]
+   },
+   "bos_astrarique_strike_dark_side": {
+    "volume_db": 1,
+    "bus": "Effets",
+    "priority": 2,
+    "pitch_var": 0.04,
+    "files": [
+     "ue_aaa_bos_astrarique_strike_dark_side_1.ogg",
+     "ue_aaa_bos_astrarique_strike_dark_side_2.ogg",
+     "ue_aaa_bos_astrarique_strike_dark_side_3.ogg",
+     "ue_aaa_bos_astrarique_strike_dark_side_4.ogg"
+    ]
+   },
+   "bos_astrarique_strike_perigee": {
+    "volume_db": 0,
+    "bus": "Effets",
+    "priority": 2,
+    "pitch_var": 0.04,
+    "files": [
+     "ue_aaa_bos_astrarique_strike_perigee_1.ogg",
+     "ue_aaa_bos_astrarique_strike_perigee_2.ogg",
+     "ue_aaa_bos_astrarique_strike_perigee_3.ogg",
+     "ue_aaa_bos_astrarique_strike_perigee_4.ogg"
+    ]
+   },
+   "bos_astrarique_stunned": {
+    "volume_db": -3.1,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_bos_astrarique_stunned_1.ogg",
+     "ue_aaa_bos_astrarique_stunned_2.ogg"
+    ]
+   },
+   "bos_contremaitre_attack_chain": {
+    "volume_db": -1,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.04,
+    "files": [
+     "ue_aaa_bos_contremaitre_attack_chain_1.ogg",
+     "ue_aaa_bos_contremaitre_attack_chain_2.ogg",
+     "ue_aaa_bos_contremaitre_attack_chain_3.ogg"
+    ]
+   },
+   "bos_contremaitre_attack_exhaust": {
+    "volume_db": -1,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.04,
+    "files": [
+     "ue_aaa_bos_contremaitre_attack_exhaust_1.ogg",
+     "ue_aaa_bos_contremaitre_attack_exhaust_2.ogg",
+     "ue_aaa_bos_contremaitre_attack_exhaust_3.ogg"
+    ]
+   },
+   "bos_contremaitre_attack_furnace": {
+    "volume_db": -1,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.04,
+    "files": [
+     "ue_aaa_bos_contremaitre_attack_furnace_1.ogg",
+     "ue_aaa_bos_contremaitre_attack_furnace_2.ogg",
+     "ue_aaa_bos_contremaitre_attack_furnace_3.ogg"
+    ]
+   },
+   "bos_contremaitre_attack_hook": {
+    "volume_db": -3,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.04,
+    "files": [
+     "ue_aaa_bos_contremaitre_attack_hook_1.ogg",
+     "ue_aaa_bos_contremaitre_attack_hook_2.ogg",
+     "ue_aaa_bos_contremaitre_attack_hook_3.ogg"
+    ]
+   },
+   "bos_contremaitre_attack_leap": {
+    "volume_db": 1.5,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.04,
+    "files": [
+     "ue_aaa_bos_contremaitre_attack_leap_1.ogg",
+     "ue_aaa_bos_contremaitre_attack_leap_2.ogg",
+     "ue_aaa_bos_contremaitre_attack_leap_3.ogg"
+    ]
+   },
+   "bos_contremaitre_attack_pilon": {
+    "volume_db": -2,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.04,
+    "files": [
+     "ue_aaa_bos_contremaitre_attack_pilon_1.ogg",
+     "ue_aaa_bos_contremaitre_attack_pilon_2.ogg",
+     "ue_aaa_bos_contremaitre_attack_pilon_3.ogg"
+    ]
+   },
+   "bos_contremaitre_attack_purge": {
+    "volume_db": -3,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.04,
+    "files": [
+     "ue_aaa_bos_contremaitre_attack_purge_1.ogg",
+     "ue_aaa_bos_contremaitre_attack_purge_2.ogg",
+     "ue_aaa_bos_contremaitre_attack_purge_3.ogg"
+    ]
+   },
+   "bos_contremaitre_attack_ram": {
+    "volume_db": 1.5,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.04,
+    "files": [
+     "ue_aaa_bos_contremaitre_attack_ram_1.ogg",
+     "ue_aaa_bos_contremaitre_attack_ram_2.ogg",
+     "ue_aaa_bos_contremaitre_attack_ram_3.ogg"
+    ]
+   },
+   "bos_contremaitre_death": {
+    "volume_db": -1,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.0,
+    "duck": true,
+    "files": [
+     "ue_aaa_bos_contremaitre_death_1.ogg"
+    ]
+   },
+   "bos_contremaitre_hit": {
+    "pitch_var": 0.09,
+    "volume_db": -10.2,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_bos_contremaitre_hit_1.ogg",
+     "ue_aaa_bos_contremaitre_hit_2.ogg",
+     "ue_aaa_bos_contremaitre_hit_3.ogg",
+     "ue_aaa_bos_contremaitre_hit_4.ogg",
+     "ue_aaa_bos_contremaitre_hit_5.ogg",
+     "ue_aaa_bos_contremaitre_hit_6.ogg"
+    ]
+   },
+   "bos_contremaitre_intro": {
+    "volume_db": -0.8,
+    "bus": "Effets",
+    "priority": 1,
+    "files": [
+     "ue_aaa_bos_contremaitre_intro_1.ogg"
+    ]
+   },
+   "bos_contremaitre_phase": {
+    "volume_db": 0,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.0,
+    "duck": true,
+    "files": [
+     "ue_aaa_bos_contremaitre_phase_1.ogg"
+    ]
+   },
+   "bos_contremaitre_step": {
+    "_doc": "Pas lourd du boss. Prises réelles (OpenGameArt CC0 + banque de Juan David), tools/audio/build_boss_sounds_sfx.py, 2026-12-12.",
+    "pitch_var": 0.08,
+    "volume_db": -3.0,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_bos_contremaitre_step_1.ogg",
+     "ue_aaa_bos_contremaitre_step_2.ogg",
+     "ue_aaa_bos_contremaitre_step_3.ogg",
+     "ue_aaa_bos_contremaitre_step_4.ogg",
+     "ue_aaa_bos_contremaitre_step_5.ogg"
+    ]
+   },
+   "bos_contremaitre_stunned": {
+    "volume_db": -1.7,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_bos_contremaitre_stunned_1.ogg",
+     "ue_aaa_bos_contremaitre_stunned_2.ogg"
+    ]
+   },
+   "bos_grand_recycleur_attack_claws": {
+    "volume_db": -3,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.04,
+    "files": [
+     "ue_aaa_bos_grand_recycleur_attack_claws_1.ogg",
+     "ue_aaa_bos_grand_recycleur_attack_claws_2.ogg",
+     "ue_aaa_bos_grand_recycleur_attack_claws_3.ogg"
+    ]
+   },
+   "bos_grand_recycleur_attack_cubes": {
+    "volume_db": -1,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.04,
+    "files": [
+     "ue_aaa_bos_grand_recycleur_attack_cubes_1.ogg",
+     "ue_aaa_bos_grand_recycleur_attack_cubes_2.ogg",
+     "ue_aaa_bos_grand_recycleur_attack_cubes_3.ogg"
+    ]
+   },
+   "bos_grand_recycleur_attack_magnet": {
+    "volume_db": -1,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.04,
+    "files": [
+     "ue_aaa_bos_grand_recycleur_attack_magnet_1.ogg",
+     "ue_aaa_bos_grand_recycleur_attack_magnet_2.ogg",
+     "ue_aaa_bos_grand_recycleur_attack_magnet_3.ogg"
+    ]
+   },
+   "bos_grand_recycleur_attack_meltdown": {
+    "volume_db": 0.5,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.04,
+    "files": [
+     "ue_aaa_bos_grand_recycleur_attack_meltdown_1.ogg",
+     "ue_aaa_bos_grand_recycleur_attack_meltdown_2.ogg",
+     "ue_aaa_bos_grand_recycleur_attack_meltdown_3.ogg"
+    ]
+   },
+   "bos_grand_recycleur_attack_press": {
+    "volume_db": 0.5,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.04,
+    "files": [
+     "ue_aaa_bos_grand_recycleur_attack_press_1.ogg",
+     "ue_aaa_bos_grand_recycleur_attack_press_2.ogg",
+     "ue_aaa_bos_grand_recycleur_attack_press_3.ogg"
+    ]
+   },
+   "bos_grand_recycleur_attack_rebuild": {
+    "volume_db": -1,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.04,
+    "files": [
+     "ue_aaa_bos_grand_recycleur_attack_rebuild_1.ogg",
+     "ue_aaa_bos_grand_recycleur_attack_rebuild_2.ogg",
+     "ue_aaa_bos_grand_recycleur_attack_rebuild_3.ogg"
+    ]
+   },
+   "bos_grand_recycleur_attack_saws": {
+    "volume_db": -1,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.04,
+    "files": [
+     "ue_aaa_bos_grand_recycleur_attack_saws_1.ogg",
+     "ue_aaa_bos_grand_recycleur_attack_saws_2.ogg",
+     "ue_aaa_bos_grand_recycleur_attack_saws_3.ogg"
+    ]
+   },
+   "bos_grand_recycleur_attack_scrap": {
+    "volume_db": -3,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.04,
+    "files": [
+     "ue_aaa_bos_grand_recycleur_attack_scrap_1.ogg",
+     "ue_aaa_bos_grand_recycleur_attack_scrap_2.ogg",
+     "ue_aaa_bos_grand_recycleur_attack_scrap_3.ogg"
+    ]
+   },
+   "bos_grand_recycleur_death": {
+    "volume_db": -1,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.0,
+    "duck": true,
+    "files": [
+     "ue_aaa_bos_grand_recycleur_death_1.ogg"
+    ]
+   },
+   "bos_grand_recycleur_hit": {
+    "pitch_var": 0.09,
+    "volume_db": -10.3,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_bos_grand_recycleur_hit_1.ogg",
+     "ue_aaa_bos_grand_recycleur_hit_2.ogg",
+     "ue_aaa_bos_grand_recycleur_hit_3.ogg",
+     "ue_aaa_bos_grand_recycleur_hit_4.ogg",
+     "ue_aaa_bos_grand_recycleur_hit_5.ogg",
+     "ue_aaa_bos_grand_recycleur_hit_6.ogg"
+    ]
+   },
+   "bos_grand_recycleur_intro": {
+    "volume_db": -3.2,
+    "bus": "Effets",
+    "priority": 1,
+    "files": [
+     "ue_aaa_bos_grand_recycleur_intro_1.ogg"
+    ]
+   },
+   "bos_grand_recycleur_phase": {
+    "volume_db": 0,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.0,
+    "duck": true,
+    "files": [
+     "ue_aaa_bos_grand_recycleur_phase_1.ogg"
+    ]
+   },
+   "bos_grand_recycleur_step": {
+    "_doc": "Pas lourd du boss. Prises réelles (OpenGameArt CC0 + banque de Juan David), tools/audio/build_boss_sounds_sfx.py, 2026-12-12.",
+    "pitch_var": 0.08,
+    "volume_db": -3.0,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_bos_grand_recycleur_step_1.ogg",
+     "ue_aaa_bos_grand_recycleur_step_2.ogg",
+     "ue_aaa_bos_grand_recycleur_step_3.ogg",
+     "ue_aaa_bos_grand_recycleur_step_4.ogg",
+     "ue_aaa_bos_grand_recycleur_step_5.ogg"
+    ]
+   },
+   "bos_grand_recycleur_stunned": {
+    "volume_db": -3.1,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_bos_grand_recycleur_stunned_1.ogg",
+     "ue_aaa_bos_grand_recycleur_stunned_2.ogg"
+    ]
+   },
+   "bos_mere_crachat_attack_brood": {
+    "volume_db": -1,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.04,
+    "files": [
+     "ue_aaa_bos_mere_crachat_attack_brood_1.ogg",
+     "ue_aaa_bos_mere_crachat_attack_brood_2.ogg",
+     "ue_aaa_bos_mere_crachat_attack_brood_3.ogg"
+    ]
+   },
+   "bos_mere_crachat_attack_glands": {
+    "volume_db": -1,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.04,
+    "files": [
+     "ue_aaa_bos_mere_crachat_attack_glands_1.ogg",
+     "ue_aaa_bos_mere_crachat_attack_glands_2.ogg",
+     "ue_aaa_bos_mere_crachat_attack_glands_3.ogg"
+    ]
+   },
+   "bos_mere_crachat_attack_gulp": {
+    "volume_db": 1.5,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.04,
+    "files": [
+     "ue_aaa_bos_mere_crachat_attack_gulp_1.ogg",
+     "ue_aaa_bos_mere_crachat_attack_gulp_2.ogg",
+     "ue_aaa_bos_mere_crachat_attack_gulp_3.ogg"
+    ]
+   },
+   "bos_mere_crachat_attack_mortar": {
+    "volume_db": -1,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.04,
+    "files": [
+     "ue_aaa_bos_mere_crachat_attack_mortar_1.ogg",
+     "ue_aaa_bos_mere_crachat_attack_mortar_2.ogg",
+     "ue_aaa_bos_mere_crachat_attack_mortar_3.ogg"
+    ]
+   },
+   "bos_mere_crachat_attack_pounce": {
+    "volume_db": -1,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.04,
+    "files": [
+     "ue_aaa_bos_mere_crachat_attack_pounce_1.ogg",
+     "ue_aaa_bos_mere_crachat_attack_pounce_2.ogg",
+     "ue_aaa_bos_mere_crachat_attack_pounce_3.ogg"
+    ]
+   },
+   "bos_mere_crachat_attack_pustules": {
+    "volume_db": -3,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.04,
+    "files": [
+     "ue_aaa_bos_mere_crachat_attack_pustules_1.ogg",
+     "ue_aaa_bos_mere_crachat_attack_pustules_2.ogg",
+     "ue_aaa_bos_mere_crachat_attack_pustules_3.ogg"
+    ]
+   },
+   "bos_mere_crachat_death": {
+    "volume_db": -1,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.0,
+    "duck": true,
+    "files": [
+     "ue_aaa_bos_mere_crachat_death_1.ogg"
+    ]
+   },
+   "bos_mere_crachat_hit": {
+    "pitch_var": 0.09,
+    "volume_db": -7.6,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_bos_mere_crachat_hit_1.ogg",
+     "ue_aaa_bos_mere_crachat_hit_2.ogg",
+     "ue_aaa_bos_mere_crachat_hit_3.ogg",
+     "ue_aaa_bos_mere_crachat_hit_4.ogg",
+     "ue_aaa_bos_mere_crachat_hit_5.ogg",
+     "ue_aaa_bos_mere_crachat_hit_6.ogg"
+    ]
+   },
+   "bos_mere_crachat_intro": {
+    "volume_db": -1.1,
+    "bus": "Effets",
+    "priority": 1,
+    "files": [
+     "ue_aaa_bos_mere_crachat_intro_1.ogg"
+    ]
+   },
+   "bos_mere_crachat_phase": {
+    "volume_db": 0,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.0,
+    "duck": true,
+    "files": [
+     "ue_aaa_bos_mere_crachat_phase_1.ogg"
+    ]
+   },
+   "bos_mere_crachat_step": {
+    "pitch_var": 0.08,
+    "volume_db": -1.2,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_bos_mere_crachat_step_1.ogg",
+     "ue_aaa_bos_mere_crachat_step_2.ogg",
+     "ue_aaa_bos_mere_crachat_step_3.ogg",
+     "ue_aaa_bos_mere_crachat_step_4.ogg",
+     "ue_aaa_bos_mere_crachat_step_5.ogg"
+    ]
+   },
+   "bos_mere_crachat_stunned": {
+    "volume_db": -0.7,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_bos_mere_crachat_stunned_1.ogg",
+     "ue_aaa_bos_mere_crachat_stunned_2.ogg"
+    ]
+   },
+   "boss_charge_depart": {
+    "_doc": "Départ de charge du Bélier : jet de vapeur et pas qui s'emballent (audit des ondes P0-6).",
+    "volume_db": -9.0,
+    "pitch_var": 0.08,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_boss_charge_depart_1.ogg",
+     "ue_aaa_boss_charge_depart_2.ogg",
+     "ue_aaa_boss_charge_depart_3.ogg"
+    ]
+   },
+   "boss_corpse_fall": {
+    "volume_db": -2.2,
+    "bus": "Effets",
+    "priority": 1,
+    "files": [
+     "ue_aaa_boss_corpse_fall_1.ogg",
+     "ue_aaa_boss_corpse_fall_2.ogg"
+    ]
+   },
+   "boss_fonte_vague": {
+    "volume_db": -4.9,
+    "pitch_var": 0.08,
+    "bus": "Effets",
+    "priority": 1,
+    "files": [
+     "ue_aaa_boss_fonte_vague_1.ogg",
+     "ue_aaa_boss_fonte_vague_2.ogg",
+     "ue_aaa_boss_fonte_vague_3.ogg"
+    ]
+   },
+   "boss_grappin_plante": {
+    "_doc": "Crochet du grappin qui se plante : clang sec (remplace l'impact générique, audit des ondes P0-6).",
+    "volume_db": -8.0,
+    "pitch_var": 0.08,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_boss_grappin_plante_1.ogg",
+     "ue_aaa_boss_grappin_plante_2.ogg",
+     "ue_aaa_boss_grappin_plante_3.ogg"
+    ]
+   },
+   "boss_impact_astrarique": {
+    "volume_db": -2.7,
+    "pitch_var": 0.08,
+    "bus": "Effets",
+    "priority": 1,
+    "duck": true,
+    "files": [
+     "ue_aaa_boss_impact_astrarique_1.ogg",
+     "ue_aaa_boss_impact_astrarique_2.ogg",
+     "ue_aaa_boss_impact_astrarique_3.ogg",
+     "ue_aaa_boss_impact_astrarique_4.ogg",
+     "ue_aaa_boss_impact_astrarique_5.ogg"
+    ]
+   },
+   "boss_impact_contremaitre": {
+    "volume_db": -2.2,
+    "pitch_var": 0.08,
+    "bus": "Effets",
+    "priority": 1,
+    "duck": true,
+    "files": [
+     "ue_aaa_boss_impact_contremaitre_1.ogg",
+     "ue_aaa_boss_impact_contremaitre_2.ogg",
+     "ue_aaa_boss_impact_contremaitre_3.ogg",
+     "ue_aaa_boss_impact_contremaitre_4.ogg",
+     "ue_aaa_boss_impact_contremaitre_5.ogg"
+    ]
+   },
+   "boss_impact_grand_recycleur": {
+    "volume_db": -2.0,
+    "pitch_var": 0.08,
+    "bus": "Effets",
+    "priority": 1,
+    "duck": true,
+    "files": [
+     "ue_aaa_boss_impact_grand_recycleur_1.ogg",
+     "ue_aaa_boss_impact_grand_recycleur_2.ogg",
+     "ue_aaa_boss_impact_grand_recycleur_3.ogg",
+     "ue_aaa_boss_impact_grand_recycleur_4.ogg",
+     "ue_aaa_boss_impact_grand_recycleur_5.ogg"
+    ]
+   },
+   "boss_impact_mere_crachat": {
+    "volume_db": -1.3,
+    "pitch_var": 0.08,
+    "bus": "Effets",
+    "priority": 1,
+    "duck": true,
+    "files": [
+     "ue_aaa_boss_impact_mere_crachat_1.ogg",
+     "ue_aaa_boss_impact_mere_crachat_2.ogg",
+     "ue_aaa_boss_impact_mere_crachat_3.ogg",
+     "ue_aaa_boss_impact_mere_crachat_4.ogg",
+     "ue_aaa_boss_impact_mere_crachat_5.ogg"
+    ]
+   },
+   "boss_projectile_impact": {
+    "volume_db": -2,
+    "bus": "Effets",
+    "priority": 2,
+    "pitch_var": 0.06,
+    "files": [
+     "ue_aaa_boss_projectile_impact_1.ogg",
+     "ue_aaa_boss_projectile_impact_2.ogg",
+     "ue_aaa_boss_projectile_impact_3.ogg",
+     "ue_aaa_boss_projectile_impact_4.ogg",
+     "ue_aaa_boss_projectile_impact_5.ogg"
+    ]
+   },
+   "boss_slam": {
+    "volume_db": -5.6,
+    "bus": "Effets",
+    "priority": 1,
+    "duck": true,
+    "pitch_var": 0.05,
+    "files": [
+     "ue_aaa_boss_slam_1.ogg",
+     "ue_aaa_boss_slam_2.ogg",
+     "ue_aaa_boss_slam_3.ogg",
+     "ue_aaa_boss_slam_4.ogg"
+    ]
+   },
+   "breche_charge": {
+    "volume_db": -9.0,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_breche_charge_1.ogg",
+     "ue_aaa_breche_charge_2.ogg",
+     "ue_aaa_breche_charge_3.ogg"
+    ]
+   },
+   "breche_coup": {
+    "volume_db": -8.0,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_breche_coup_1.ogg",
+     "ue_aaa_breche_coup_2.ogg",
+     "ue_aaa_breche_coup_3.ogg",
+     "ue_aaa_breche_coup_4.ogg",
+     "ue_aaa_breche_coup_5.ogg"
+    ]
+   },
+   "breche_dash": {
+    "volume_db": -6.0,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_breche_dash_1.ogg",
+     "ue_aaa_breche_dash_2.ogg",
+     "ue_aaa_breche_dash_3.ogg",
+     "ue_aaa_breche_dash_4.ogg"
+    ]
+   },
+   "breche_finisher": {
+    "volume_db": -2.5,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_breche_finisher_1.ogg",
+     "ue_aaa_breche_finisher_2.ogg",
+     "ue_aaa_breche_finisher_3.ogg",
+     "ue_aaa_breche_finisher_4.ogg"
+    ]
+   },
+   "breche_garde": {
+    "volume_db": -2.9,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_breche_garde_1.ogg",
+     "ue_aaa_breche_garde_2.ogg",
+     "ue_aaa_breche_garde_3.ogg"
+    ]
+   },
+   "breche_impact": {
+    "pitch_var": 0.09,
+    "volume_db": -3.5,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_breche_impact_1.ogg",
+     "ue_aaa_breche_impact_2.ogg",
+     "ue_aaa_breche_impact_3.ogg",
+     "ue_aaa_breche_impact_4.ogg",
+     "ue_aaa_breche_impact_5.ogg",
+     "ue_aaa_breche_impact_6.ogg"
+    ]
+   },
+   "breche_lance": {
+    "volume_db": -4.5,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_breche_lance_1.ogg",
+     "ue_aaa_breche_lance_2.ogg",
+     "ue_aaa_breche_lance_3.ogg",
+     "ue_aaa_breche_lance_4.ogg"
+    ]
+   },
+   "breche_parade": {
+    "volume_db": -5.0,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_breche_parade_1.ogg",
+     "ue_aaa_breche_parade_2.ogg",
+     "ue_aaa_breche_parade_3.ogg",
+     "ue_aaa_breche_parade_4.ogg"
+    ]
+   },
+   "breche_plunge": {
+    "volume_db": -2.0,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_breche_plunge_1.ogg",
+     "ue_aaa_breche_plunge_2.ogg",
+     "ue_aaa_breche_plunge_3.ogg",
+     "ue_aaa_breche_plunge_4.ogg"
+    ]
+   },
+   "breche_shockwave": {
+    "files": [
+     "ue_aaa_breche_shockwave_1.ogg",
+     "ue_aaa_breche_shockwave_2.ogg",
+     "ue_aaa_breche_shockwave_3.ogg",
+     "ue_aaa_breche_shockwave_4.ogg"
+    ],
+    "bus": "Effets",
+    "volume_db": -9.0,
+    "priority": 2
+   },
+   "breche_skill_layer": {
+    "files": [
+     "ue_aaa_breche_skill_layer_1.ogg",
+     "ue_aaa_breche_skill_layer_2.ogg",
+     "ue_aaa_breche_skill_layer_3.ogg"
+    ],
+    "bus": "Effets",
+    "volume_db": -16.0,
+    "priority": 3
+   },
+   "breche_swing": {
+    "volume_db": -8.0,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_breche_swing_1.ogg",
+     "ue_aaa_breche_swing_2.ogg",
+     "ue_aaa_breche_swing_3.ogg",
+     "ue_aaa_breche_swing_4.ogg",
+     "ue_aaa_breche_swing_5.ogg",
+     "ue_aaa_breche_swing_6.ogg"
+    ]
+   },
+   "breche_thrust": {
+    "volume_db": -3.5,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_breche_thrust_1.ogg",
+     "ue_aaa_breche_thrust_2.ogg",
+     "ue_aaa_breche_thrust_3.ogg",
+     "ue_aaa_breche_thrust_4.ogg"
+    ]
+   },
+   "breche_ult_release": {
+    "volume_db": 1.5,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_breche_ult_release_1.ogg",
+     "ue_aaa_breche_ult_release_2.ogg",
+     "ue_aaa_breche_ult_release_3.ogg"
+    ]
+   },
+   "breche_ult_windup": {
+    "volume_db": -7.0,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_breche_ult_windup_1.ogg",
+     "ue_aaa_breche_ult_windup_2.ogg",
+     "ue_aaa_breche_ult_windup_3.ogg"
+    ]
+   },
+   "bulwark_pulse": {
+    "volume_db": -4.5,
+    "bus": "Effets",
+    "priority": 1,
+    "files": [
+     "ue_aaa_bulwark_pulse_1.ogg",
+     "ue_aaa_bulwark_pulse_2.ogg",
+     "ue_aaa_bulwark_pulse_3.ogg",
+     "ue_aaa_bulwark_pulse_4.ogg"
+    ]
+   },
+   "card_hover": {
+    "volume_db": -9,
+    "bus": "Interface",
+    "priority": 4,
+    "pitch_var": 0.05,
+    "ui": true,
+    "min_interval_s": 0.04,
+    "files": [
+     "ue_aaa_card_hover_1.ogg",
+     "ue_aaa_card_hover_2.ogg",
+     "ue_aaa_card_hover_3.ogg",
+     "ue_aaa_card_hover_4.ogg",
+     "ue_aaa_card_hover_5.ogg"
+    ]
+   },
+   "card_pick": {
+    "volume_db": -5.3,
+    "bus": "Interface",
+    "priority": 2,
+    "ui": true,
+    "files": [
+     "ue_aaa_card_pick_1.ogg",
+     "ue_aaa_card_pick_2.ogg",
+     "ue_aaa_card_pick_3.ogg",
+     "ue_aaa_card_pick_4.ogg"
+    ]
+   },
+   "coop_revive": {
+    "files": [
+     "ue_aaa_coop_revive_1.ogg",
+     "ue_aaa_coop_revive_2.ogg"
+    ],
+    "bus": "Effets",
+    "volume_db": -7.0,
+    "priority": 2
+   },
+   "crit": {
+    "volume_db": -4,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_crit_1.ogg",
+     "ue_aaa_crit_2.ogg",
+     "ue_aaa_crit_3.ogg",
+     "ue_aaa_crit_4.ogg",
+     "ue_aaa_crit_5.ogg",
+     "ue_aaa_crit_6.ogg"
+    ]
+   },
+   "dash": {
+    "volume_db": -7.2,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_dash_1.ogg",
+     "ue_aaa_dash_2.ogg",
+     "ue_aaa_dash_3.ogg",
+     "ue_aaa_dash_4.ogg",
+     "ue_aaa_dash_5.ogg"
+    ]
+   },
+   "demain_charge": {
+    "volume_db": -12.0,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_demain_charge_1.ogg",
+     "ue_aaa_demain_charge_2.ogg",
+     "ue_aaa_demain_charge_3.ogg"
+    ]
+   },
+   "demain_coup": {
+    "volume_db": -6.0,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_demain_coup_1.ogg",
+     "ue_aaa_demain_coup_2.ogg",
+     "ue_aaa_demain_coup_3.ogg",
+     "ue_aaa_demain_coup_4.ogg",
+     "ue_aaa_demain_coup_5.ogg"
+    ]
+   },
+   "demain_dash": {
+    "volume_db": -5.0,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_demain_dash_1.ogg",
+     "ue_aaa_demain_dash_2.ogg",
+     "ue_aaa_demain_dash_3.ogg",
+     "ue_aaa_demain_dash_4.ogg"
+    ]
+   },
+   "demain_echo": {
+    "volume_db": -3.5,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_demain_echo_1.ogg",
+     "ue_aaa_demain_echo_2.ogg",
+     "ue_aaa_demain_echo_3.ogg",
+     "ue_aaa_demain_echo_4.ogg"
+    ]
+   },
+   "demain_finisher": {
+    "volume_db": -3.0,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_demain_finisher_1.ogg",
+     "ue_aaa_demain_finisher_2.ogg",
+     "ue_aaa_demain_finisher_3.ogg",
+     "ue_aaa_demain_finisher_4.ogg"
+    ]
+   },
+   "demain_impact": {
+    "pitch_var": 0.09,
+    "volume_db": -3.5,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_demain_impact_1.ogg",
+     "ue_aaa_demain_impact_2.ogg",
+     "ue_aaa_demain_impact_3.ogg",
+     "ue_aaa_demain_impact_4.ogg",
+     "ue_aaa_demain_impact_5.ogg",
+     "ue_aaa_demain_impact_6.ogg"
+    ]
+   },
+   "demain_plunge": {
+    "volume_db": -2.0,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_demain_plunge_1.ogg",
+     "ue_aaa_demain_plunge_2.ogg",
+     "ue_aaa_demain_plunge_3.ogg",
+     "ue_aaa_demain_plunge_4.ogg"
+    ]
+   },
+   "demain_retour": {
+    "volume_db": -3.3,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_demain_retour_1.ogg",
+     "ue_aaa_demain_retour_2.ogg",
+     "ue_aaa_demain_retour_3.ogg"
+    ]
+   },
+   "demain_saut": {
+    "volume_db": -4.5,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_demain_saut_1.ogg",
+     "ue_aaa_demain_saut_2.ogg",
+     "ue_aaa_demain_saut_3.ogg",
+     "ue_aaa_demain_saut_4.ogg"
+    ]
+   },
+   "demain_swing": {
+    "volume_db": -8.5,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_demain_swing_1.ogg",
+     "ue_aaa_demain_swing_2.ogg",
+     "ue_aaa_demain_swing_3.ogg",
+     "ue_aaa_demain_swing_4.ogg",
+     "ue_aaa_demain_swing_5.ogg",
+     "ue_aaa_demain_swing_6.ogg"
+    ]
+   },
+   "demain_thrust": {
+    "volume_db": -3.5,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_demain_thrust_1.ogg",
+     "ue_aaa_demain_thrust_2.ogg",
+     "ue_aaa_demain_thrust_3.ogg",
+     "ue_aaa_demain_thrust_4.ogg"
+    ]
+   },
+   "demain_ult_release": {
+    "volume_db": -2.0,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_demain_ult_release_1.ogg",
+     "ue_aaa_demain_ult_release_2.ogg",
+     "ue_aaa_demain_ult_release_3.ogg"
+    ]
+   },
+   "demain_ult_windup": {
+    "volume_db": -6.0,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_demain_ult_windup_1.ogg",
+     "ue_aaa_demain_ult_windup_2.ogg",
+     "ue_aaa_demain_ult_windup_3.ogg"
+    ]
+   },
+   "enemy_arpenteur_death": {
+    "volume_db": -11.0,
+    "bus": "Effets",
+    "priority": 3,
+    "pitch_var": 0.05,
+    "files": [
+     "ue_aaa_enemy_arpenteur_death_1.ogg",
+     "ue_aaa_enemy_arpenteur_death_2.ogg",
+     "ue_aaa_enemy_arpenteur_death_3.ogg",
+     "ue_aaa_enemy_arpenteur_death_4.ogg"
+    ]
+   },
+   "enemy_bourdon_death": {
+    "volume_db": -11.0,
+    "bus": "Effets",
+    "priority": 3,
+    "pitch_var": 0.05,
+    "files": [
+     "ue_aaa_enemy_bourdon_death_1.ogg",
+     "ue_aaa_enemy_bourdon_death_2.ogg",
+     "ue_aaa_enemy_bourdon_death_3.ogg",
+     "ue_aaa_enemy_bourdon_death_4.ogg"
+    ]
+   },
+   "enemy_die": {
+    "volume_db": -12.6,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_enemy_die_1.ogg",
+     "ue_aaa_enemy_die_2.ogg",
+     "ue_aaa_enemy_die_3.ogg",
+     "ue_aaa_enemy_die_4.ogg",
+     "ue_aaa_enemy_die_5.ogg"
+    ]
+   },
+   "enemy_faucheur_death": {
+    "pitch_var": 0.05,
+    "volume_db": -7,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_enemy_faucheur_death_1.ogg",
+     "ue_aaa_enemy_faucheur_death_2.ogg",
+     "ue_aaa_enemy_faucheur_death_3.ogg",
+     "ue_aaa_enemy_faucheur_death_4.ogg"
+    ]
+   },
+   "enemy_fissureur_death": {
+    "pitch_var": 0.05,
+    "volume_db": -10.0,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_enemy_fissureur_death_1.ogg",
+     "ue_aaa_enemy_fissureur_death_2.ogg",
+     "ue_aaa_enemy_fissureur_death_3.ogg",
+     "ue_aaa_enemy_fissureur_death_4.ogg"
+    ]
+   },
+   "enemy_glaneur_death": {
+    "volume_db": -11.0,
+    "bus": "Effets",
+    "priority": 3,
+    "pitch_var": 0.05,
+    "files": [
+     "ue_aaa_enemy_glaneur_death_1.ogg",
+     "ue_aaa_enemy_glaneur_death_2.ogg",
+     "ue_aaa_enemy_glaneur_death_3.ogg",
+     "ue_aaa_enemy_glaneur_death_4.ogg"
+    ]
+   },
+   "enemy_petard_death": {
+    "pitch_var": 0.05,
+    "volume_db": -14.0,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_enemy_petard_death_1.ogg",
+     "ue_aaa_enemy_petard_death_2.ogg",
+     "ue_aaa_enemy_petard_death_3.ogg",
+     "ue_aaa_enemy_petard_death_4.ogg"
+    ]
+   },
+   "enemy_soigneur_death": {
+    "pitch_var": 0.05,
+    "volume_db": -11.0,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_enemy_soigneur_death_1.ogg",
+     "ue_aaa_enemy_soigneur_death_2.ogg",
+     "ue_aaa_enemy_soigneur_death_3.ogg",
+     "ue_aaa_enemy_soigneur_death_4.ogg"
+    ]
+   },
+   "enemy_tank_death": {
+    "pitch_var": 0.05,
+    "volume_db": -9.0,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_enemy_tank_death_1.ogg",
+     "ue_aaa_enemy_tank_death_2.ogg",
+     "ue_aaa_enemy_tank_death_3.ogg",
+     "ue_aaa_enemy_tank_death_4.ogg"
+    ]
+   },
+   "enemy_tireur_death": {
+    "pitch_var": 0.05,
+    "volume_db": -7,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_enemy_tireur_death_1.ogg",
+     "ue_aaa_enemy_tireur_death_2.ogg",
+     "ue_aaa_enemy_tireur_death_3.ogg",
+     "ue_aaa_enemy_tireur_death_4.ogg"
+    ]
+   },
+   "enemy_tireur_shot": {
+    "pitch_var": 0.05,
+    "volume_db": -5,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_enemy_tireur_shot_1.ogg",
+     "ue_aaa_enemy_tireur_shot_2.ogg",
+     "ue_aaa_enemy_tireur_shot_3.ogg",
+     "ue_aaa_enemy_tireur_shot_4.ogg",
+     "ue_aaa_enemy_tireur_shot_5.ogg",
+     "ue_aaa_enemy_tireur_shot_6.ogg"
+    ]
+   },
+   "enemy_volant_death": {
+    "pitch_var": 0.05,
+    "volume_db": -11.0,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_enemy_volant_death_1.ogg",
+     "ue_aaa_enemy_volant_death_2.ogg",
+     "ue_aaa_enemy_volant_death_3.ogg",
+     "ue_aaa_enemy_volant_death_4.ogg"
+    ]
+   },
+   "ennemi_frappe": {
+    "volume_db": -4,
+    "bus": "Effets",
+    "priority": 2,
+    "pitch_var": 0.06,
+    "files": [
+     "ue_aaa_ennemi_frappe_1.ogg",
+     "ue_aaa_ennemi_frappe_2.ogg",
+     "ue_aaa_ennemi_frappe_3.ogg",
+     "ue_aaa_ennemi_frappe_4.ogg",
+     "ue_aaa_ennemi_frappe_5.ogg"
+    ]
+   },
+   "esquive_lue": {
+    "_doc": "Esquive au dernier moment (hero_controller.json > read_dodge) : tintement de la lame rattrapée, réutilisé.",
+    "volume_db": -2.0,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_esquive_lue_1.ogg",
+     "ue_aaa_esquive_lue_2.ogg",
+     "ue_aaa_esquive_lue_3.ogg",
+     "ue_aaa_esquive_lue_4.ogg"
+    ]
+   },
+   "explosion": {
+    "volume_db": -6.6,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_explosion_1.ogg",
+     "ue_aaa_explosion_2.ogg",
+     "ue_aaa_explosion_3.ogg",
+     "ue_aaa_explosion_4.ogg",
+     "ue_aaa_explosion_5.ogg"
+    ]
+   },
+   "fantassin_blade_catch": {
+    "volume_db": -6.0,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_fantassin_blade_catch_1.ogg",
+     "ue_aaa_fantassin_blade_catch_2.ogg",
+     "ue_aaa_fantassin_blade_catch_3.ogg",
+     "ue_aaa_fantassin_blade_catch_4.ogg"
+    ]
+   },
+   "fantassin_blade_throw": {
+    "volume_db": -4.0,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_fantassin_blade_throw_1.ogg",
+     "ue_aaa_fantassin_blade_throw_2.ogg",
+     "ue_aaa_fantassin_blade_throw_3.ogg",
+     "ue_aaa_fantassin_blade_throw_4.ogg"
+    ]
+   },
+   "fantassin_dash": {
+    "volume_db": -6.0,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_fantassin_dash_1.ogg",
+     "ue_aaa_fantassin_dash_2.ogg",
+     "ue_aaa_fantassin_dash_3.ogg",
+     "ue_aaa_fantassin_dash_4.ogg"
+    ]
+   },
+   "fantassin_emprise_burst": {
+    "volume_db": -4.0,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_fantassin_emprise_burst_1.ogg",
+     "ue_aaa_fantassin_emprise_burst_2.ogg",
+     "ue_aaa_fantassin_emprise_burst_3.ogg",
+     "ue_aaa_fantassin_emprise_burst_4.ogg"
+    ]
+   },
+   "fantassin_emprise_rip": {
+    "volume_db": -9.0,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_fantassin_emprise_rip_1.ogg",
+     "ue_aaa_fantassin_emprise_rip_2.ogg",
+     "ue_aaa_fantassin_emprise_rip_3.ogg",
+     "ue_aaa_fantassin_emprise_rip_4.ogg"
+    ]
+   },
+   "fantassin_finisher": {
+    "volume_db": -2.0,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_fantassin_finisher_1.ogg",
+     "ue_aaa_fantassin_finisher_2.ogg",
+     "ue_aaa_fantassin_finisher_3.ogg",
+     "ue_aaa_fantassin_finisher_4.ogg"
+    ]
+   },
+   "fantassin_impact": {
+    "pitch_var": 0.09,
+    "volume_db": -2.5,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_fantassin_impact_1.ogg",
+     "ue_aaa_fantassin_impact_2.ogg",
+     "ue_aaa_fantassin_impact_3.ogg",
+     "ue_aaa_fantassin_impact_4.ogg",
+     "ue_aaa_fantassin_impact_5.ogg",
+     "ue_aaa_fantassin_impact_6.ogg"
+    ]
+   },
+   "fantassin_plunge": {
+    "volume_db": -2.0,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_fantassin_plunge_1.ogg",
+     "ue_aaa_fantassin_plunge_2.ogg",
+     "ue_aaa_fantassin_plunge_3.ogg",
+     "ue_aaa_fantassin_plunge_4.ogg"
+    ]
+   },
+   "fantassin_spin": {
+    "volume_db": -4.0,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_fantassin_spin_1.ogg",
+     "ue_aaa_fantassin_spin_2.ogg",
+     "ue_aaa_fantassin_spin_3.ogg"
+    ]
+   },
+   "fantassin_swing": {
+    "volume_db": -8.0,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_fantassin_swing_1.ogg",
+     "ue_aaa_fantassin_swing_2.ogg",
+     "ue_aaa_fantassin_swing_3.ogg",
+     "ue_aaa_fantassin_swing_4.ogg",
+     "ue_aaa_fantassin_swing_5.ogg",
+     "ue_aaa_fantassin_swing_6.ogg"
+    ]
+   },
+   "fantassin_thrust": {
+    "volume_db": -3.5,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_fantassin_thrust_1.ogg",
+     "ue_aaa_fantassin_thrust_2.ogg",
+     "ue_aaa_fantassin_thrust_3.ogg",
+     "ue_aaa_fantassin_thrust_4.ogg"
+    ]
+   },
+   "fantassin_ult_release": {
+    "volume_db": -1.0,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_fantassin_ult_release_1.ogg",
+     "ue_aaa_fantassin_ult_release_2.ogg",
+     "ue_aaa_fantassin_ult_release_3.ogg"
+    ]
+   },
+   "fantassin_ult_windup": {
+    "volume_db": -5.0,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_fantassin_ult_windup_1.ogg",
+     "ue_aaa_fantassin_ult_windup_2.ogg",
+     "ue_aaa_fantassin_ult_windup_3.ogg"
+    ]
+   },
+   "faucheur_frappe": {
+    "volume_db": -4,
+    "bus": "Effets",
+    "priority": 2,
+    "pitch_var": 0.05,
+    "files": [
+     "ue_aaa_faucheur_frappe_1.ogg",
+     "ue_aaa_faucheur_frappe_2.ogg",
+     "ue_aaa_faucheur_frappe_3.ogg",
+     "ue_aaa_faucheur_frappe_4.ogg",
+     "ue_aaa_faucheur_frappe_5.ogg"
+    ]
+   },
+   "finisher": {
+    "volume_db": -3.1,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_finisher_1.ogg",
+     "ue_aaa_finisher_2.ogg",
+     "ue_aaa_finisher_3.ogg",
+     "ue_aaa_finisher_4.ogg"
+    ]
+   },
+   "fissureur_eruption": {
+    "volume_db": -3,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.05,
+    "files": [
+     "ue_aaa_fissureur_eruption_1.ogg",
+     "ue_aaa_fissureur_eruption_2.ogg",
+     "ue_aaa_fissureur_eruption_3.ogg",
+     "ue_aaa_fissureur_eruption_4.ogg"
+    ]
+   },
+   "forge_frappe": {
+    "volume_db": -1.2,
+    "bus": "Effets",
+    "priority": 2,
+    "pitch_var": 0.03,
+    "files": [
+     "ue_aaa_forge_frappe_1.ogg",
+     "ue_aaa_forge_frappe_2.ogg",
+     "ue_aaa_forge_frappe_3.ogg",
+     "ue_aaa_forge_frappe_4.ogg",
+     "ue_aaa_forge_frappe_5.ogg",
+     "ue_aaa_forge_frappe_6.ogg"
+    ]
+   },
+   "foyer_palier": {
+    "min_interval_s": 1.0,
+    "volume_db": -7.0,
+    "bus": "Interface",
+    "priority": 3,
+    "ui": true,
+    "files": [
+     "ue_aaa_foyer_palier_1.ogg",
+     "ue_aaa_foyer_palier_2.ogg"
+    ]
+   },
+   "gate_open": {
+    "volume_db": -5.0,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_gate_open_1.ogg",
+     "ue_aaa_gate_open_2.ogg",
+     "ue_aaa_gate_open_3.ogg"
+    ]
+   },
+   "gem": {
+    "volume_db": -13.2,
+    "bus": "Effets",
+    "priority": 4,
+    "files": [
+     "ue_aaa_gem_1.ogg",
+     "ue_aaa_gem_2.ogg",
+     "ue_aaa_gem_3.ogg",
+     "ue_aaa_gem_4.ogg",
+     "ue_aaa_gem_5.ogg",
+     "ue_aaa_gem_6.ogg"
+    ]
+   },
+   "hero_hover": {
+    "volume_db": -17.0,
+    "bus": "Interface",
+    "priority": 4,
+    "ui": true,
+    "files": [
+     "ue_aaa_hero_hover_1.ogg",
+     "ue_aaa_hero_hover_2.ogg",
+     "ue_aaa_hero_hover_3.ogg",
+     "ue_aaa_hero_hover_4.ogg",
+     "ue_aaa_hero_hover_5.ogg"
+    ]
+   },
+   "hero_lock": {
+    "volume_db": -9.0,
+    "bus": "Interface",
+    "priority": 2,
+    "ui": true,
+    "files": [
+     "ue_aaa_hero_lock_1.ogg",
+     "ue_aaa_hero_lock_2.ogg"
+    ]
+   },
+   "hit": {
+    "pitch_var": 0.09,
+    "volume_db": -1.5,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_hit_1.ogg",
+     "ue_aaa_hit_2.ogg",
+     "ue_aaa_hit_3.ogg",
+     "ue_aaa_hit_4.ogg",
+     "ue_aaa_hit_5.ogg",
+     "ue_aaa_hit_6.ogg",
+     "ue_aaa_hit_7.ogg",
+     "ue_aaa_hit_8.ogg"
+    ]
+   },
+   "hurt": {
+    "volume_db": 0,
+    "bus": "Effets",
+    "priority": 2,
+    "pitch_var": 0.05,
+    "files": [
+     "ue_aaa_hurt_1.ogg",
+     "ue_aaa_hurt_2.ogg",
+     "ue_aaa_hurt_3.ogg",
+     "ue_aaa_hurt_4.ogg",
+     "ue_aaa_hurt_5.ogg"
+    ]
+   },
+   "hurt_heavy": {
+    "volume_db": 1,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.04,
+    "files": [
+     "ue_aaa_hurt_heavy_1.ogg",
+     "ue_aaa_hurt_heavy_2.ogg",
+     "ue_aaa_hurt_heavy_3.ogg",
+     "ue_aaa_hurt_heavy_4.ogg"
+    ]
+   },
+   "hurt_light": {
+    "volume_db": -2,
+    "bus": "Effets",
+    "priority": 2,
+    "pitch_var": 0.05,
+    "files": [
+     "ue_aaa_hurt_light_1.ogg",
+     "ue_aaa_hurt_light_2.ogg",
+     "ue_aaa_hurt_light_3.ogg",
+     "ue_aaa_hurt_light_4.ogg",
+     "ue_aaa_hurt_light_5.ogg"
+    ]
+   },
+   "imp_arpenteur_claque": {
+    "volume_db": -11.0,
+    "bus": "Effets",
+    "priority": 4,
+    "pitch_var": 0.09,
+    "files": [
+     "ue_aaa_imp_arpenteur_claque_1.ogg",
+     "ue_aaa_imp_arpenteur_claque_2.ogg",
+     "ue_aaa_imp_arpenteur_claque_3.ogg",
+     "ue_aaa_imp_arpenteur_claque_4.ogg",
+     "ue_aaa_imp_arpenteur_claque_5.ogg"
+    ]
+   },
+   "imp_arpenteur_masse": {
+    "volume_db": -13.0,
+    "bus": "Effets",
+    "priority": 4,
+    "pitch_var": 0.09,
+    "files": [
+     "ue_aaa_imp_arpenteur_masse_1.ogg",
+     "ue_aaa_imp_arpenteur_masse_2.ogg",
+     "ue_aaa_imp_arpenteur_masse_3.ogg",
+     "ue_aaa_imp_arpenteur_masse_4.ogg",
+     "ue_aaa_imp_arpenteur_masse_5.ogg"
+    ]
+   },
+   "imp_astrarique": {
+    "pitch_var": 0.08,
+    "volume_db": -7.0,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_imp_astrarique_1.ogg",
+     "ue_aaa_imp_astrarique_2.ogg",
+     "ue_aaa_imp_astrarique_3.ogg",
+     "ue_aaa_imp_astrarique_4.ogg",
+     "ue_aaa_imp_astrarique_5.ogg",
+     "ue_aaa_imp_astrarique_6.ogg"
+    ]
+   },
+   "imp_bourdon_claque": {
+    "volume_db": -11.0,
+    "bus": "Effets",
+    "priority": 4,
+    "pitch_var": 0.09,
+    "files": [
+     "ue_aaa_imp_bourdon_claque_1.ogg",
+     "ue_aaa_imp_bourdon_claque_2.ogg",
+     "ue_aaa_imp_bourdon_claque_3.ogg",
+     "ue_aaa_imp_bourdon_claque_4.ogg",
+     "ue_aaa_imp_bourdon_claque_5.ogg"
+    ]
+   },
+   "imp_bourdon_masse": {
+    "volume_db": -13.0,
+    "bus": "Effets",
+    "priority": 4,
+    "pitch_var": 0.09,
+    "files": [
+     "ue_aaa_imp_bourdon_masse_1.ogg",
+     "ue_aaa_imp_bourdon_masse_2.ogg",
+     "ue_aaa_imp_bourdon_masse_3.ogg",
+     "ue_aaa_imp_bourdon_masse_4.ogg",
+     "ue_aaa_imp_bourdon_masse_5.ogg"
+    ]
+   },
+   "imp_contremaitre": {
+    "pitch_var": 0.08,
+    "volume_db": -7.0,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_imp_contremaitre_1.ogg",
+     "ue_aaa_imp_contremaitre_2.ogg",
+     "ue_aaa_imp_contremaitre_3.ogg",
+     "ue_aaa_imp_contremaitre_4.ogg",
+     "ue_aaa_imp_contremaitre_5.ogg",
+     "ue_aaa_imp_contremaitre_6.ogg"
+    ]
+   },
+   "imp_faucheur_claque": {
+    "pitch_var": 0.09,
+    "volume_db": -6.7,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_imp_faucheur_claque_1.ogg",
+     "ue_aaa_imp_faucheur_claque_2.ogg",
+     "ue_aaa_imp_faucheur_claque_3.ogg",
+     "ue_aaa_imp_faucheur_claque_4.ogg",
+     "ue_aaa_imp_faucheur_claque_5.ogg"
+    ]
+   },
+   "imp_faucheur_masse": {
+    "pitch_var": 0.09,
+    "volume_db": -13.2,
+    "bus": "Effets",
+    "priority": 4,
+    "files": [
+     "ue_aaa_imp_faucheur_masse_1.ogg",
+     "ue_aaa_imp_faucheur_masse_2.ogg",
+     "ue_aaa_imp_faucheur_masse_3.ogg",
+     "ue_aaa_imp_faucheur_masse_4.ogg",
+     "ue_aaa_imp_faucheur_masse_5.ogg"
+    ]
+   },
+   "imp_fissureur_claque": {
+    "pitch_var": 0.09,
+    "volume_db": -9.9,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_imp_fissureur_claque_1.ogg",
+     "ue_aaa_imp_fissureur_claque_2.ogg",
+     "ue_aaa_imp_fissureur_claque_3.ogg",
+     "ue_aaa_imp_fissureur_claque_4.ogg",
+     "ue_aaa_imp_fissureur_claque_5.ogg"
+    ]
+   },
+   "imp_fissureur_masse": {
+    "pitch_var": 0.09,
+    "volume_db": -0.6,
+    "bus": "Effets",
+    "priority": 4,
+    "files": [
+     "ue_aaa_imp_fissureur_masse_1.ogg",
+     "ue_aaa_imp_fissureur_masse_2.ogg",
+     "ue_aaa_imp_fissureur_masse_3.ogg",
+     "ue_aaa_imp_fissureur_masse_4.ogg",
+     "ue_aaa_imp_fissureur_masse_5.ogg"
+    ]
+   },
+   "imp_glaneur_claque": {
+    "volume_db": -11.0,
+    "bus": "Effets",
+    "priority": 4,
+    "pitch_var": 0.09,
+    "files": [
+     "ue_aaa_imp_glaneur_claque_1.ogg",
+     "ue_aaa_imp_glaneur_claque_2.ogg",
+     "ue_aaa_imp_glaneur_claque_3.ogg",
+     "ue_aaa_imp_glaneur_claque_4.ogg",
+     "ue_aaa_imp_glaneur_claque_5.ogg"
+    ]
+   },
+   "imp_glaneur_masse": {
+    "volume_db": -13.0,
+    "bus": "Effets",
+    "priority": 4,
+    "pitch_var": 0.09,
+    "files": [
+     "ue_aaa_imp_glaneur_masse_1.ogg",
+     "ue_aaa_imp_glaneur_masse_2.ogg",
+     "ue_aaa_imp_glaneur_masse_3.ogg",
+     "ue_aaa_imp_glaneur_masse_4.ogg",
+     "ue_aaa_imp_glaneur_masse_5.ogg"
+    ]
+   },
+   "imp_grand_recycleur": {
+    "pitch_var": 0.08,
+    "volume_db": -7.0,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_imp_grand_recycleur_1.ogg",
+     "ue_aaa_imp_grand_recycleur_2.ogg",
+     "ue_aaa_imp_grand_recycleur_3.ogg",
+     "ue_aaa_imp_grand_recycleur_4.ogg",
+     "ue_aaa_imp_grand_recycleur_5.ogg",
+     "ue_aaa_imp_grand_recycleur_6.ogg"
+    ]
+   },
+   "imp_heros_breche": {
+    "volume_db": -3.8,
+    "bus": "Effets",
+    "priority": 3,
+    "pitch_var": 0.08,
+    "files": [
+     "ue_aaa_imp_heros_breche_1.ogg",
+     "ue_aaa_imp_heros_breche_2.ogg",
+     "ue_aaa_imp_heros_breche_3.ogg",
+     "ue_aaa_imp_heros_breche_4.ogg",
+     "ue_aaa_imp_heros_breche_5.ogg"
+    ]
+   },
+   "imp_heros_demain_9": {
+    "volume_db": -3.7,
+    "bus": "Effets",
+    "priority": 3,
+    "pitch_var": 0.08,
+    "files": [
+     "ue_aaa_imp_heros_demain_9_1.ogg",
+     "ue_aaa_imp_heros_demain_9_2.ogg",
+     "ue_aaa_imp_heros_demain_9_3.ogg",
+     "ue_aaa_imp_heros_demain_9_4.ogg",
+     "ue_aaa_imp_heros_demain_9_5.ogg"
+    ]
+   },
+   "imp_heros_fantassin": {
+    "volume_db": -3.6,
+    "bus": "Effets",
+    "priority": 3,
+    "pitch_var": 0.08,
+    "files": [
+     "ue_aaa_imp_heros_fantassin_1.ogg",
+     "ue_aaa_imp_heros_fantassin_2.ogg",
+     "ue_aaa_imp_heros_fantassin_3.ogg",
+     "ue_aaa_imp_heros_fantassin_4.ogg",
+     "ue_aaa_imp_heros_fantassin_5.ogg"
+    ]
+   },
+   "imp_heros_severe": {
+    "volume_db": -3.6,
+    "bus": "Effets",
+    "priority": 3,
+    "pitch_var": 0.08,
+    "files": [
+     "ue_aaa_imp_heros_severe_1.ogg",
+     "ue_aaa_imp_heros_severe_2.ogg",
+     "ue_aaa_imp_heros_severe_3.ogg",
+     "ue_aaa_imp_heros_severe_4.ogg",
+     "ue_aaa_imp_heros_severe_5.ogg"
+    ]
+   },
+   "imp_mere_crachat": {
+    "pitch_var": 0.08,
+    "volume_db": -7.0,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_imp_mere_crachat_1.ogg",
+     "ue_aaa_imp_mere_crachat_2.ogg",
+     "ue_aaa_imp_mere_crachat_3.ogg",
+     "ue_aaa_imp_mere_crachat_4.ogg",
+     "ue_aaa_imp_mere_crachat_5.ogg",
+     "ue_aaa_imp_mere_crachat_6.ogg"
+    ]
+   },
+   "imp_petard_claque": {
+    "pitch_var": 0.09,
+    "volume_db": -11.3,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_imp_petard_claque_1.ogg",
+     "ue_aaa_imp_petard_claque_2.ogg",
+     "ue_aaa_imp_petard_claque_3.ogg",
+     "ue_aaa_imp_petard_claque_4.ogg",
+     "ue_aaa_imp_petard_claque_5.ogg"
+    ]
+   },
+   "imp_petard_masse": {
+    "pitch_var": 0.09,
+    "volume_db": -15.2,
+    "bus": "Effets",
+    "priority": 4,
+    "files": [
+     "ue_aaa_imp_petard_masse_1.ogg",
+     "ue_aaa_imp_petard_masse_2.ogg",
+     "ue_aaa_imp_petard_masse_3.ogg",
+     "ue_aaa_imp_petard_masse_4.ogg",
+     "ue_aaa_imp_petard_masse_5.ogg"
+    ]
+   },
+   "imp_soigneur_claque": {
+    "pitch_var": 0.09,
+    "volume_db": -13.0,
+    "bus": "Effets",
+    "priority": 4,
+    "files": [
+     "ue_aaa_imp_soigneur_claque_1.ogg",
+     "ue_aaa_imp_soigneur_claque_2.ogg",
+     "ue_aaa_imp_soigneur_claque_3.ogg",
+     "ue_aaa_imp_soigneur_claque_4.ogg",
+     "ue_aaa_imp_soigneur_claque_5.ogg"
+    ]
+   },
+   "imp_soigneur_masse": {
+    "pitch_var": 0.09,
+    "volume_db": -14.0,
+    "bus": "Effets",
+    "priority": 4,
+    "files": [
+     "ue_aaa_imp_soigneur_masse_1.ogg",
+     "ue_aaa_imp_soigneur_masse_2.ogg",
+     "ue_aaa_imp_soigneur_masse_3.ogg",
+     "ue_aaa_imp_soigneur_masse_4.ogg",
+     "ue_aaa_imp_soigneur_masse_5.ogg"
+    ]
+   },
+   "imp_tank_claque": {
+    "pitch_var": 0.09,
+    "volume_db": -11.2,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_imp_tank_claque_1.ogg",
+     "ue_aaa_imp_tank_claque_2.ogg",
+     "ue_aaa_imp_tank_claque_3.ogg",
+     "ue_aaa_imp_tank_claque_4.ogg",
+     "ue_aaa_imp_tank_claque_5.ogg"
+    ]
+   },
+   "imp_tank_masse": {
+    "pitch_var": 0.09,
+    "volume_db": -13.0,
+    "bus": "Effets",
+    "priority": 4,
+    "files": [
+     "ue_aaa_imp_tank_masse_1.ogg",
+     "ue_aaa_imp_tank_masse_2.ogg",
+     "ue_aaa_imp_tank_masse_3.ogg",
+     "ue_aaa_imp_tank_masse_4.ogg",
+     "ue_aaa_imp_tank_masse_5.ogg"
+    ]
+   },
+   "imp_tireur_claque": {
+    "pitch_var": 0.09,
+    "volume_db": -10.9,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_imp_tireur_claque_1.ogg",
+     "ue_aaa_imp_tireur_claque_2.ogg",
+     "ue_aaa_imp_tireur_claque_3.ogg",
+     "ue_aaa_imp_tireur_claque_4.ogg",
+     "ue_aaa_imp_tireur_claque_5.ogg"
+    ]
+   },
+   "imp_tireur_masse": {
+    "pitch_var": 0.09,
+    "volume_db": -17.0,
+    "bus": "Effets",
+    "priority": 4,
+    "files": [
+     "ue_aaa_imp_tireur_masse_1.ogg",
+     "ue_aaa_imp_tireur_masse_2.ogg",
+     "ue_aaa_imp_tireur_masse_3.ogg",
+     "ue_aaa_imp_tireur_masse_4.ogg",
+     "ue_aaa_imp_tireur_masse_5.ogg"
+    ]
+   },
+   "imp_volant_claque": {
+    "pitch_var": 0.09,
+    "volume_db": -10.0,
+    "bus": "Effets",
+    "priority": 4,
+    "files": [
+     "ue_aaa_imp_volant_claque_1.ogg",
+     "ue_aaa_imp_volant_claque_2.ogg",
+     "ue_aaa_imp_volant_claque_3.ogg",
+     "ue_aaa_imp_volant_claque_4.ogg",
+     "ue_aaa_imp_volant_claque_5.ogg"
+    ]
+   },
+   "imp_volant_masse": {
+    "pitch_var": 0.09,
+    "volume_db": -13.0,
+    "bus": "Effets",
+    "priority": 4,
+    "files": [
+     "ue_aaa_imp_volant_masse_1.ogg",
+     "ue_aaa_imp_volant_masse_2.ogg",
+     "ue_aaa_imp_volant_masse_3.ogg",
+     "ue_aaa_imp_volant_masse_4.ogg",
+     "ue_aaa_imp_volant_masse_5.ogg"
+    ]
+   },
+   "impact_faille": {
+    "volume_db": -7,
+    "bus": "Effets",
+    "priority": 3,
+    "pitch_var": 0.06,
+    "files": [
+     "ue_aaa_impact_faille_1.ogg",
+     "ue_aaa_impact_faille_2.ogg",
+     "ue_aaa_impact_faille_3.ogg",
+     "ue_aaa_impact_faille_4.ogg",
+     "ue_aaa_impact_faille_5.ogg"
+    ]
+   },
+   "impact_feu": {
+    "volume_db": -7,
+    "bus": "Effets",
+    "priority": 3,
+    "pitch_var": 0.06,
+    "files": [
+     "ue_aaa_impact_feu_1.ogg",
+     "ue_aaa_impact_feu_2.ogg",
+     "ue_aaa_impact_feu_3.ogg",
+     "ue_aaa_impact_feu_4.ogg",
+     "ue_aaa_impact_feu_5.ogg"
+    ]
+   },
+   "impact_foudre": {
+    "volume_db": -7,
+    "bus": "Effets",
+    "priority": 3,
+    "pitch_var": 0.06,
+    "files": [
+     "ue_aaa_impact_foudre_1.ogg",
+     "ue_aaa_impact_foudre_2.ogg",
+     "ue_aaa_impact_foudre_3.ogg",
+     "ue_aaa_impact_foudre_4.ogg",
+     "ue_aaa_impact_foudre_5.ogg"
+    ]
+   },
+   "item_gain": {
+    "volume_db": -4.0,
+    "bus": "Interface",
+    "priority": 2,
+    "ui": true,
+    "files": [
+     "ue_aaa_item_gain_1.ogg",
+     "ue_aaa_item_gain_2.ogg",
+     "ue_aaa_item_gain_3.ogg",
+     "ue_aaa_item_gain_4.ogg",
+     "ue_aaa_item_gain_5.ogg"
+    ]
+   },
+   "item_gain_high": {
+    "volume_db": -2.0,
+    "bus": "Interface",
+    "priority": 2,
+    "ui": true,
+    "files": [
+     "ue_aaa_item_gain_high_1.ogg",
+     "ue_aaa_item_gain_high_2.ogg"
+    ]
+   },
+   "level_up": {
+    "volume_db": -0.2,
+    "bus": "Interface",
+    "priority": 2,
+    "ui": true,
+    "files": [
+     "ue_aaa_level_up_1.ogg",
+     "ue_aaa_level_up_2.ogg",
+     "ue_aaa_level_up_3.ogg"
+    ]
+   },
+   "lock_switch": {
+    "volume_db": -9,
+    "bus": "Interface",
+    "priority": 4,
+    "pitch_var": 0.05,
+    "ui": true,
+    "min_interval_s": 0.1,
+    "files": [
+     "ue_aaa_lock_switch_1.ogg",
+     "ue_aaa_lock_switch_2.ogg",
+     "ue_aaa_lock_switch_3.ogg"
+    ]
+   },
+   "lock_take": {
+    "volume_db": -8,
+    "bus": "Interface",
+    "priority": 4,
+    "pitch_var": 0.03,
+    "ui": true,
+    "min_interval_s": 0.1,
+    "files": [
+     "ue_aaa_lock_take_1.ogg",
+     "ue_aaa_lock_take_2.ogg",
+     "ue_aaa_lock_take_3.ogg"
+    ]
+   },
+   "menu_back": {
+    "volume_db": -10,
+    "bus": "Interface",
+    "priority": 3,
+    "pitch_var": 0.03,
+    "ui": true,
+    "files": [
+     "ue_aaa_menu_back_1.ogg",
+     "ue_aaa_menu_back_2.ogg",
+     "ue_aaa_menu_back_3.ogg"
+    ]
+   },
+   "menu_mode_pick": {
+    "files": [
+     "ue_aaa_menu_mode_pick_1.ogg",
+     "ue_aaa_menu_mode_pick_2.ogg",
+     "ue_aaa_menu_mode_pick_3.ogg"
+    ],
+    "bus": "Interface",
+    "volume_db": -12.0,
+    "priority": 2
+   },
+   "offer_open": {
+    "volume_db": -9.0,
+    "bus": "Interface",
+    "priority": 3,
+    "ui": true,
+    "files": [
+     "ue_aaa_offer_open_1.ogg",
+     "ue_aaa_offer_open_2.ogg"
+    ]
+   },
+   "pas_astre_geant": {
+    "volume_db": -8,
+    "bus": "Effets",
+    "priority": 3,
+    "pitch_var": 0.06,
+    "files": [
+     "ue_aaa_pas_astre_geant_1.ogg",
+     "ue_aaa_pas_astre_geant_2.ogg",
+     "ue_aaa_pas_astre_geant_3.ogg",
+     "ue_aaa_pas_astre_geant_4.ogg",
+     "ue_aaa_pas_astre_geant_5.ogg",
+     "ue_aaa_pas_astre_geant_6.ogg"
+    ]
+   },
+   "pas_dalle_geant": {
+    "volume_db": -8,
+    "bus": "Effets",
+    "priority": 3,
+    "pitch_var": 0.06,
+    "files": [
+     "ue_aaa_pas_dalle_geant_1.ogg",
+     "ue_aaa_pas_dalle_geant_2.ogg",
+     "ue_aaa_pas_dalle_geant_3.ogg",
+     "ue_aaa_pas_dalle_geant_4.ogg",
+     "ue_aaa_pas_dalle_geant_5.ogg",
+     "ue_aaa_pas_dalle_geant_6.ogg"
+    ]
+   },
+   "pas_metal_geant": {
+    "volume_db": -8,
+    "bus": "Effets",
+    "priority": 3,
+    "pitch_var": 0.06,
+    "files": [
+     "ue_aaa_pas_metal_geant_1.ogg",
+     "ue_aaa_pas_metal_geant_2.ogg",
+     "ue_aaa_pas_metal_geant_3.ogg",
+     "ue_aaa_pas_metal_geant_4.ogg",
+     "ue_aaa_pas_metal_geant_5.ogg",
+     "ue_aaa_pas_metal_geant_6.ogg"
+    ]
+   },
+   "pas_pierre_geant": {
+    "volume_db": -8,
+    "bus": "Effets",
+    "priority": 3,
+    "pitch_var": 0.06,
+    "files": [
+     "ue_aaa_pas_pierre_geant_1.ogg",
+     "ue_aaa_pas_pierre_geant_2.ogg",
+     "ue_aaa_pas_pierre_geant_3.ogg",
+     "ue_aaa_pas_pierre_geant_4.ogg",
+     "ue_aaa_pas_pierre_geant_5.ogg",
+     "ue_aaa_pas_pierre_geant_6.ogg"
+    ]
+   },
+   "petard_explosion": {
+    "pitch_var": 0.04,
+    "volume_db": -6.4,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_petard_explosion_1.ogg",
+     "ue_aaa_petard_explosion_2.ogg",
+     "ue_aaa_petard_explosion_3.ogg",
+     "ue_aaa_petard_explosion_4.ogg",
+     "ue_aaa_petard_explosion_5.ogg"
+    ]
+   },
+   "posture_brisee": {
+    "volume_db": -1.2,
+    "bus": "Effets",
+    "priority": 2,
+    "pitch_var": 0.04,
+    "files": [
+     "ue_aaa_posture_brisee_1.ogg",
+     "ue_aaa_posture_brisee_2.ogg",
+     "ue_aaa_posture_brisee_3.ogg",
+     "ue_aaa_posture_brisee_4.ogg"
+    ]
+   },
+   "pvp_lobby_swap": {
+    "files": [
+     "ue_aaa_pvp_lobby_swap_1.ogg",
+     "ue_aaa_pvp_lobby_swap_2.ogg",
+     "ue_aaa_pvp_lobby_swap_3.ogg",
+     "ue_aaa_pvp_lobby_swap_4.ogg",
+     "ue_aaa_pvp_lobby_swap_5.ogg"
+    ],
+    "bus": "Interface",
+    "volume_db": -15.0,
+    "priority": 3,
+    "ui": true
+   },
+   "rarete_1": {
+    "volume_db": -1,
+    "bus": "Interface",
+    "priority": 3,
+    "pitch_var": 0.0,
+    "ui": true,
+    "files": [
+     "ue_aaa_rarete_1_1.ogg",
+     "ue_aaa_rarete_1_2.ogg"
+    ]
+   },
+   "rarete_2": {
+    "volume_db": 1,
+    "bus": "Interface",
+    "priority": 3,
+    "pitch_var": 0.0,
+    "ui": true,
+    "files": [
+     "ue_aaa_rarete_2_1.ogg",
+     "ue_aaa_rarete_2_2.ogg"
+    ]
+   },
+   "rarete_3": {
+    "volume_db": 3,
+    "bus": "Interface",
+    "priority": 2,
+    "pitch_var": 0.0,
+    "ui": true,
+    "files": [
+     "ue_aaa_rarete_3_1.ogg",
+     "ue_aaa_rarete_3_2.ogg"
+    ]
+   },
+   "rarete_4": {
+    "volume_db": 5,
+    "bus": "Interface",
+    "priority": 2,
+    "pitch_var": 0.0,
+    "ui": true,
+    "files": [
+     "ue_aaa_rarete_4_1.ogg",
+     "ue_aaa_rarete_4_2.ogg"
+    ]
+   },
+   "rebond_1": {
+    "_doc": "Frappe au rebond : acier forgé, une note par cran de chaleur (ré, sol, la) ; hauteur fixe, l'oreille compte. trempe : marteau puis vapeur.",
+    "pitch_var": 0.0,
+    "min_interval_s": 0.05,
+    "volume_db": -9.0,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_rebond_1_1.ogg",
+     "ue_aaa_rebond_1_2.ogg",
+     "ue_aaa_rebond_1_3.ogg"
+    ]
+   },
+   "rebond_2": {
+    "pitch_var": 0.0,
+    "min_interval_s": 0.05,
+    "volume_db": -9.0,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_rebond_2_1.ogg",
+     "ue_aaa_rebond_2_2.ogg",
+     "ue_aaa_rebond_2_3.ogg"
+    ]
+   },
+   "rebond_3": {
+    "pitch_var": 0.0,
+    "min_interval_s": 0.05,
+    "volume_db": -8.0,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_rebond_3_1.ogg",
+     "ue_aaa_rebond_3_2.ogg",
+     "ue_aaa_rebond_3_3.ogg"
+    ]
+   },
+   "reception_dure_breche": {
+    "volume_db": -4,
+    "bus": "Effets",
+    "priority": 3,
+    "pitch_var": 0.05,
+    "files": [
+     "ue_aaa_reception_dure_breche_1.ogg",
+     "ue_aaa_reception_dure_breche_2.ogg",
+     "ue_aaa_reception_dure_breche_3.ogg",
+     "ue_aaa_reception_dure_breche_4.ogg"
+    ]
+   },
+   "reception_dure_demain_9": {
+    "volume_db": -4,
+    "bus": "Effets",
+    "priority": 3,
+    "pitch_var": 0.05,
+    "files": [
+     "ue_aaa_reception_dure_demain_9_1.ogg",
+     "ue_aaa_reception_dure_demain_9_2.ogg",
+     "ue_aaa_reception_dure_demain_9_3.ogg",
+     "ue_aaa_reception_dure_demain_9_4.ogg"
+    ]
+   },
+   "reception_dure_fantassin": {
+    "volume_db": -4,
+    "bus": "Effets",
+    "priority": 3,
+    "pitch_var": 0.05,
+    "files": [
+     "ue_aaa_reception_dure_fantassin_1.ogg",
+     "ue_aaa_reception_dure_fantassin_2.ogg",
+     "ue_aaa_reception_dure_fantassin_3.ogg",
+     "ue_aaa_reception_dure_fantassin_4.ogg"
+    ]
+   },
+   "reception_dure_severe": {
+    "volume_db": -4,
+    "bus": "Effets",
+    "priority": 3,
+    "pitch_var": 0.05,
+    "files": [
+     "ue_aaa_reception_dure_severe_1.ogg",
+     "ue_aaa_reception_dure_severe_2.ogg",
+     "ue_aaa_reception_dure_severe_3.ogg",
+     "ue_aaa_reception_dure_severe_4.ogg"
+    ]
+   },
+   "reflect": {
+    "_doc": "Renvoi d'orbe joué par chaque orbe à sa place (S28) : 3 prises et une variation de hauteur, pour qu'une rafale de renvois (Gorgée) ne fasse pas un seul son en peigne.",
+    "pitch_var": 0.05,
+    "volume_db": -6.0,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_reflect_1.ogg",
+     "ue_aaa_reflect_2.ogg",
+     "ue_aaa_reflect_3.ogg",
+     "ue_aaa_reflect_4.ogg"
+    ]
+   },
+   "severe_braise": {
+    "volume_db": -7.0,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_severe_braise_1.ogg",
+     "ue_aaa_severe_braise_2.ogg",
+     "ue_aaa_severe_braise_3.ogg"
+    ]
+   },
+   "severe_charge": {
+    "volume_db": -9.0,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_severe_charge_1.ogg",
+     "ue_aaa_severe_charge_2.ogg",
+     "ue_aaa_severe_charge_3.ogg"
+    ]
+   },
+   "severe_coup": {
+    "volume_db": -7.8,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_severe_coup_1.ogg",
+     "ue_aaa_severe_coup_2.ogg",
+     "ue_aaa_severe_coup_3.ogg",
+     "ue_aaa_severe_coup_4.ogg",
+     "ue_aaa_severe_coup_5.ogg"
+    ]
+   },
+   "severe_couronne": {
+    "volume_db": -7.0,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_severe_couronne_1.ogg",
+     "ue_aaa_severe_couronne_2.ogg",
+     "ue_aaa_severe_couronne_3.ogg"
+    ]
+   },
+   "severe_envol": {
+    "volume_db": -10.0,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_severe_envol_1.ogg",
+     "ue_aaa_severe_envol_2.ogg",
+     "ue_aaa_severe_envol_3.ogg"
+    ]
+   },
+   "severe_finisher": {
+    "volume_db": -2.5,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_severe_finisher_1.ogg",
+     "ue_aaa_severe_finisher_2.ogg",
+     "ue_aaa_severe_finisher_3.ogg",
+     "ue_aaa_severe_finisher_4.ogg"
+    ]
+   },
+   "severe_fireball": {
+    "files": [
+     "ue_aaa_severe_fireball_1.ogg",
+     "ue_aaa_severe_fireball_2.ogg",
+     "ue_aaa_severe_fireball_3.ogg",
+     "ue_aaa_severe_fireball_4.ogg"
+    ],
+    "bus": "Effets",
+    "volume_db": -11.0,
+    "priority": 3
+   },
+   "severe_glisse": {
+    "volume_db": -10.5,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_severe_glisse_1.ogg",
+     "ue_aaa_severe_glisse_2.ogg",
+     "ue_aaa_severe_glisse_3.ogg"
+    ]
+   },
+   "severe_impact": {
+    "pitch_var": 0.09,
+    "volume_db": -4.0,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_severe_impact_1.ogg",
+     "ue_aaa_severe_impact_2.ogg",
+     "ue_aaa_severe_impact_3.ogg",
+     "ue_aaa_severe_impact_4.ogg",
+     "ue_aaa_severe_impact_5.ogg",
+     "ue_aaa_severe_impact_6.ogg"
+    ]
+   },
+   "severe_onde": {
+    "volume_db": -6.0,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_severe_onde_1.ogg",
+     "ue_aaa_severe_onde_2.ogg",
+     "ue_aaa_severe_onde_3.ogg"
+    ]
+   },
+   "severe_outils": {
+    "volume_db": -9.0,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_severe_outils_1.ogg",
+     "ue_aaa_severe_outils_2.ogg",
+     "ue_aaa_severe_outils_3.ogg"
+    ]
+   },
+   "severe_plunge": {
+    "volume_db": -2.0,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_severe_plunge_1.ogg",
+     "ue_aaa_severe_plunge_2.ogg",
+     "ue_aaa_severe_plunge_3.ogg",
+     "ue_aaa_severe_plunge_4.ogg"
+    ]
+   },
+   "severe_pose": {
+    "pitch_var": 0.09,
+    "volume_db": -12.0,
+    "bus": "Effets",
+    "priority": 4,
+    "files": [
+     "ue_aaa_severe_pose_1.ogg",
+     "ue_aaa_severe_pose_2.ogg",
+     "ue_aaa_severe_pose_3.ogg"
+    ]
+   },
+   "severe_swing": {
+    "volume_db": -8.0,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_severe_swing_1.ogg",
+     "ue_aaa_severe_swing_2.ogg",
+     "ue_aaa_severe_swing_3.ogg",
+     "ue_aaa_severe_swing_4.ogg",
+     "ue_aaa_severe_swing_5.ogg",
+     "ue_aaa_severe_swing_6.ogg"
+    ]
+   },
+   "severe_thrust": {
+    "volume_db": -3.5,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_severe_thrust_1.ogg",
+     "ue_aaa_severe_thrust_2.ogg",
+     "ue_aaa_severe_thrust_3.ogg",
+     "ue_aaa_severe_thrust_4.ogg"
+    ]
+   },
+   "severe_ult_release": {
+    "volume_db": -1.0,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_severe_ult_release_1.ogg",
+     "ue_aaa_severe_ult_release_2.ogg",
+     "ue_aaa_severe_ult_release_3.ogg"
+    ]
+   },
+   "severe_ult_windup": {
+    "volume_db": -7.0,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_severe_ult_windup_1.ogg",
+     "ue_aaa_severe_ult_windup_2.ogg",
+     "ue_aaa_severe_ult_windup_3.ogg"
+    ]
+   },
+   "shield_block": {
+    "volume_db": -5.6,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_shield_block_1.ogg",
+     "ue_aaa_shield_block_2.ogg",
+     "ue_aaa_shield_block_3.ogg",
+     "ue_aaa_shield_block_4.ogg"
+    ]
+   },
+   "tank_masse": {
+    "volume_db": -3,
+    "bus": "Effets",
+    "priority": 1,
+    "pitch_var": 0.04,
+    "files": [
+     "ue_aaa_tank_masse_1.ogg",
+     "ue_aaa_tank_masse_2.ogg",
+     "ue_aaa_tank_masse_3.ogg",
+     "ue_aaa_tank_masse_4.ogg"
+    ]
+   },
+   "transformation": {
+    "volume_db": -1.1,
+    "bus": "Effets",
+    "priority": 3,
+    "files": [
+     "ue_aaa_transformation_1.ogg",
+     "ue_aaa_transformation_2.ogg"
+    ]
+   },
+   "trempe": {
+    "pitch_var": 0.03,
+    "volume_db": -6.0,
+    "bus": "Effets",
+    "priority": 1,
+    "files": [
+     "ue_aaa_trempe_1.ogg",
+     "ue_aaa_trempe_2.ogg",
+     "ue_aaa_trempe_3.ogg"
+    ]
+   },
+   "ultimate": {
+    "volume_db": -3.7,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_ultimate_1.ogg",
+     "ue_aaa_ultimate_2.ogg",
+     "ue_aaa_ultimate_3.ogg"
+    ]
+   },
+   "volant_impact": {
+    "_doc": "Impact du piqué : choc de carapace sur un coup sourd, au lieu de breche_plunge (audio.json).",
+    "pitch_var": 0.08,
+    "volume_db": -9.0,
+    "bus": "Effets",
+    "priority": 2,
+    "files": [
+     "ue_aaa_volant_impact_1.ogg",
+     "ue_aaa_volant_impact_2.ogg",
+     "ue_aaa_volant_impact_3.ogg",
+     "ue_aaa_volant_impact_4.ogg"
+    ]
+   },
+   "wall_slam": {
+    "volume_db": -5.0,
+    "bus": "Effets",
+    "priority": 3,
+    "pitch_var": 0.07,
+    "files": [
+     "ue_aaa_wall_slam_1.ogg",
+     "ue_aaa_wall_slam_2.ogg",
+     "ue_aaa_wall_slam_3.ogg",
+     "ue_aaa_wall_slam_4.ogg",
+     "ue_aaa_wall_slam_5.ogg"
+    ]
+   },
+   "wave_start": {
+    "volume_db": -4.8,
+    "bus": "Interface",
+    "priority": 2,
+    "ui": true,
+    "files": [
+     "ue_aaa_wave_start_1.ogg",
+     "ue_aaa_wave_start_2.ogg",
+     "ue_aaa_wave_start_3.ogg"
+    ]
+   }
+  }
+ }
+}
