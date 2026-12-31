@@ -82,7 +82,7 @@ namespace BSAaaRecipes
 
 	// --- Lame du héros ---
 	/** Coup d'épée : lame de lumière à tête nette et queue déchirée, au rayon exact qui touche. Side +1 / -1 : sens du coup ; Weight : ampleur (largeur et durée). */
-	BESTSLAYER_API void SwordArc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Chest, const FVector& Dir, float ReachCm, float HalfDeg, float Side, float TiltDeg, bool bFinisher, const FLinearColor& Color, float Weight = 1.f);
+	BESTSLAYER_API void SwordArc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Chest, const FVector& Dir, float ReachCm, float HalfDeg, float Side, float TiltDeg, bool bFinisher, const FLinearColor& Color, float Weight = 1.f, float CarryCm = 0.f, float CarryS = 0.2f);
 
 	// --- Ennemis ---
 	/** Ce dont un corps est fait : sa réponse au coup change de forme, pas seulement de couleur. */

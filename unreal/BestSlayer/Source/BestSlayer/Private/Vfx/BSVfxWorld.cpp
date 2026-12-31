@@ -914,19 +914,21 @@ void ABSVfxWorld::OnFantassin(const FBSCombatEventData& Event)
 		BSVfxRecipes::FantassinDash(Sim, Config, Feet, Event.Dir, C.DashSpeed * static_cast<float>(C.DashDurationTicks) * PerTick * MeterCm);
 		break;
 	case EBSCombatEvent::LungeStart:
+	{
 		bChargeFull = false;
+		float Side = 1.f;
+		float Tilt = -8.f;
+		const bool bPackCut = Body && Body->PackSlash(Event.bCharge ? TEXT("charge") : TEXT("dash"), Side, Tilt);
 		if (Combat->GetCombat().IsReturnCutActive())
 		{
-			float Side = 1.f;
-			float Tilt = -8.f;
-			if (Body) { Body->PackSlash(Event.bCharge ? TEXT("charge") : TEXT("dash"), Side, Tilt); }
 			BSVfxRecipes::FantassinReturnSlash(Sim, Config, Feet + FVector(0, 0, 115), Event.Dir, 240.f, 60.f, Side, Tilt);
 		}
 		if (!Event.bCharge && Combat->GetCombat().GetReflex().IsRushWeak()) { break; } // essoufflée : sa traînée terne (ABSAaaWorld::RushBreath)
 		BSVfxRecipes::FantassinThrust(Sim, Config, Feet, Event.Dir,
 			Event.bCharge ? Event.Reach * MeterCm : C.DashAttackStrikeSpeed * static_cast<float>(C.DashAttackStrikeTicks) * PerTick * MeterCm,
-			Event.bCharge ? Event.Ratio : 0.f);
+			Event.bCharge ? Event.Ratio : 0.f, bPackCut ? 0.5f : 1.f);
 		break;
+	}
 	case EBSCombatEvent::SwingActive:
 		if (Event.IsFirstActive() && Event.bMoulinet)
 		{

@@ -200,6 +200,9 @@ BS_TEST(FBSAnimHeroMoulinetTest, "BestSlayer.Animation.HeroMoulinetPlaysSpinAndT
 	BS_EQ("Tour complet du modèle demandé", Cues.Num(), 1);
 	BS_NEAR("Après 0,12 s", Cues[0].SpinDelayS, 0.12f, 1e-6);
 	BS_NEAR("En 0,3 s", Cues[0].SpinTurnS, 0.3f, 1e-6);
+	FBSHeroAnimator Slow(AnimTestHeroConfig());
+	Slow.OnSwing(2, true, 0.37f, 0.67f);
+	BS_NEAR("Armement long : le tour part 0,07 s avant la frappe", Slow.ConsumeCues()[0].SpinDelayS, 0.3f, 1e-5);
 	BS_PASS;
 }
 

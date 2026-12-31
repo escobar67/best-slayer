@@ -97,6 +97,8 @@ struct BESTSLAYER_API FBSHeroAnimConfig
 
 	/** Moulinet : tour complet du modèle (s) après un délai (hero_animator.gd > _spin_model). */
 	float SpinDelayS = 0.12f;
+	/** Avance du tour sur la frappe quand l'armement est plus long que SpinDelayS (s). */
+	float SpinLeadS = 0.07f;
 	float SpinTurnS = 0.3f;
 
 	FBSHeroAnimConfig();

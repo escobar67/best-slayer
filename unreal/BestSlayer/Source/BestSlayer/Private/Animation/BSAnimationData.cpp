@@ -346,6 +346,7 @@ bool BSAnimationData::LoadHero(const FString& AnimPath, const FString& DataDir, 
 	if (const TSharedPtr<FJsonObject> Spin = AnimJsonChild(H, TEXT("spin")))
 	{
 		AnimJsonNum(Spin, TEXT("delay_s"), Out.SpinDelayS);
+		AnimJsonNum(Spin, TEXT("lead_s"), Out.SpinLeadS);
 		AnimJsonNum(Spin, TEXT("turn_s"), Out.SpinTurnS);
 	}
 

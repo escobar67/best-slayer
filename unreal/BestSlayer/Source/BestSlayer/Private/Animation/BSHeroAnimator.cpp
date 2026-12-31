@@ -191,7 +191,8 @@ void FBSHeroAnimator::OnSwing(int32 Step, bool bMoulinet, float WindupS, float T
 		// Moulinet : tour complet du modèle, avec ou sans clip dédié (comme Godot)
 		FBSHeroAnimCue Cue;
 		Cue.bSpinModel = true;
-		Cue.SpinDelayS = Config.SpinDelayS;
+		// Le tour porte la frappe : après un long armement, il attend et part juste avant elle, avec sa traînée
+		Cue.SpinDelayS = FMath::Max(Config.SpinDelayS, WindupS - Config.SpinLeadS);
 		Cue.SpinTurnS = Config.SpinTurnS;
 		Cues.Add(Cue);
 	}

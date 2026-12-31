@@ -562,7 +562,7 @@ void BSAaaRecipes::OpenCore(FBSVfxMesh& Glow, const FBSVfxConfig& Cfg, const FBS
 	}
 }
 
-void BSAaaRecipes::SwordArc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Chest, const FVector& Dir, float ReachCm, float HalfDeg, float Side, float TiltDeg, bool bFinisher, const FLinearColor& Color, float Weight)
+void BSAaaRecipes::SwordArc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Chest, const FVector& Dir, float ReachCm, float HalfDeg, float Side, float TiltDeg, bool bFinisher, const FLinearColor& Color, float Weight, float CarryCm, float CarryS)
 {
 	using namespace BSAaaExtraDetail;
 	const FLinearColor White(1.f, 1.f, 1.f), Black(0.f, 0.f, 0.f);
@@ -577,6 +577,13 @@ void BSAaaRecipes::SwordArc(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVect
 	B.Ramp.Body = Color;
 	B.Ramp.Deep = BSVfxMath::Mix(Color, Black, 0.6f);
 	B.Sweep = 0.38f;
+	if (CarryCm > 0.f)
+	{
+		// Coup donné en fonçant : l'entaille part avec le héros ; restée sur place, elle barrerait l'image devant la caméra
+		B.TravelCm = CarryCm;
+		B.TravelS = CarryS;
+		B.NearCm = 280.f;
+	}
 	// Le tranchant d'abord ; puis des filets de plus en plus maigres et tardifs : la queue se déchire au lieu de pâlir d'un bloc
 	// Un tour complet reste ouvert et n'a qu'un tranchant : ses filets courts suivent la pointe, jamais des cercles emboîtés
 	const bool bTurn = HalfDeg > 120.f;

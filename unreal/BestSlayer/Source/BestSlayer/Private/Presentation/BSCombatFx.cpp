@@ -300,11 +300,11 @@ void ABSCombatFx::HandleCombatEvent(const FBSCombatEventData& Event)
 	const FVector Chest = H->GetActorLocation() + FVector(0, 0, 25);
 	// Lame de lumière des effets AAA ; l'arc plein ne sert plus que de repli, sans le monde des effets
 	ABSVfxWorld* Vfx = ABSVfxWorld::Find(this);
-	const auto Sword = [&](const FVector& Dir, float ReachCm, float HalfDeg, float Side, float Tilt, bool bFinisher, const FBSSlashLook& Look, float Weight = 1.f)
+	const auto Sword = [&](const FVector& Dir, float ReachCm, float HalfDeg, float Side, float Tilt, bool bFinisher, const FBSSlashLook& Look, float Weight = 1.f, float CarryCm = 0.f, float CarryS = 0.2f)
 	{
 		if (Vfx)
 		{
-			Vfx->Play(Chest, Look.LifeS, [&](FBSVfxSim& Air, const FBSVfxConfig& Cfg) { BSAaaRecipes::SwordArc(Air, Cfg, Chest, Dir, ReachCm, HalfDeg, Side, Tilt, bFinisher, Config.HeroColor, Weight); });
+			Vfx->Play(Chest, Look.LifeS, [&](FBSVfxSim& Air, const FBSVfxConfig& Cfg) { BSAaaRecipes::SwordArc(Air, Cfg, Chest, Dir, ReachCm, HalfDeg, Side, Tilt, bFinisher, Config.HeroColor, Weight, CarryCm, CarryS); });
 			return;
 		}
 		Sim.AddArc(Chest, Dir, ReachCm, HalfDeg, Side, Tilt, Look.WidthM * 100.f, Look.LifeS, Config.HeroColor);
@@ -340,8 +340,15 @@ void ABSCombatFx::HandleCombatEvent(const FBSCombatEventData& Event)
 	{
 		float Side = 1.f;
 		float Tilt = -8.f;
-		if (Body) { Body->PackSlash(Event.bCharge ? TEXT("charge") : TEXT("dash"), Side, Tilt); }
-		Sword(Event.Dir, 240.f, 60.f, Side, Tilt, false, Config.SlashDash);
+		float CarryCm = 0.f;
+		float CarryS = 0.2f;
+		if (Body && H->Combat && Body->PackSlash(Event.bCharge ? TEXT("charge") : TEXT("dash"), Side, Tilt))
+		{
+			const FBSCombatConfig& C = H->Combat->GetCombat().GetConfig();
+			CarryCm = Event.Reach * 100.f; // toute la course de la percée
+			CarryS = Event.Reach / FMath::Max(Event.bCharge ? C.ChargeStrikeSpeed : C.DashAttackStrikeSpeed, 1.f);
+		}
+		Sword(Event.Dir, 240.f, 60.f, Side, Tilt, false, Config.SlashDash, 1.f, CarryCm, CarryS);
 	}
 	else if (Event.Type == EBSCombatEvent::PlungeLand)
 	{

@@ -1275,20 +1275,22 @@ namespace BSVfxRecipes
 		Light(Sim, Feet + UpZ * 90.0 + F * (DistanceCm * 0.4f), R.Body, 1.2f, 350.f, 0.18f);
 	}
 
-	void FantassinThrust(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float LengthCm, float Charge)
+	void FantassinThrust(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, const FVector& Dir, float LengthCm, float Charge, float Presence)
 	{
-		const float Grow = 1.f + 0.4f * FMath::Clamp(Charge, 0.f, 1.f); // « grossit de 40 % à pleine charge »
+		// Presence < 1 : le geste est une taille portée en courant, la lance n'est plus que son sillage et le héros reste visible
+		const float Grow = (1.f + 0.4f * FMath::Clamp(Charge, 0.f, 1.f)) * Presence; // « grossit de 40 % à pleine charge »
 		const FBSVfxSheet& S = Cfg.Fantassin;
 		const FBSVfxRamp& R = Cfg.FantassinRamp;
 		const FVector F = Flat(Dir);
 		const FVector A = Feet + UpZ * 128.0 + F * 50.0 + Yaw(F, 90.f) * 42.0; // côté lame : le corps ne cache pas la lance
+		const float NearCm = Presence < 1.f ? 420.f : 0.f;
 		Sim.FloorZ = static_cast<float>(Feet.Z);
-		Spear(Sim, R, A, F, LengthCm + 60.f, S.N(TEXT("thrust_aaa.width")) * Grow, S.N(TEXT("thrust_aaa.life_s")), S.N(TEXT("thrust_aaa.energy")), S.N(TEXT("thrust_aaa.sweep_part")));
+		Spear(Sim, R, A, F, LengthCm + 60.f, S.N(TEXT("thrust_aaa.width")) * Grow, S.N(TEXT("thrust_aaa.life_s")), S.N(TEXT("thrust_aaa.energy")) * Presence, S.N(TEXT("thrust_aaa.sweep_part")), 0.f, NearCm);
 		for (int32 J = -1; J <= 1; J += 2)
 		{
 			// Sillages évasés de part et d'autre du héros : la percée se lit de dos
 			Spear(Sim, R, Feet + UpZ * (J > 0 ? 95.0 : 75.0) + Yaw(F, 90.f * static_cast<float>(J)) * 48.0, Yaw(F, 9.f * static_cast<float>(J)), LengthCm * 0.8f,
-				S.N(TEXT("thrust_aaa.width")) * Grow * 0.4f, S.N(TEXT("thrust_aaa.life_s")), S.N(TEXT("thrust_aaa.energy")) * 0.55f, S.N(TEXT("thrust_aaa.sweep_part")), 0.02f);
+				S.N(TEXT("thrust_aaa.width")) * Grow * 0.4f, S.N(TEXT("thrust_aaa.life_s")), S.N(TEXT("thrust_aaa.energy")) * 0.55f * Presence, S.N(TEXT("thrust_aaa.sweep_part")), 0.02f, NearCm);
 		}
 		for (int32 J = 0; J < 3; ++J)
 		{
@@ -1303,11 +1305,13 @@ namespace BSVfxRecipes
 		if (Charge > 0.f)
 		{
 			// Les deux lames de la charge partent avec la pointe et s'ouvrent en croix, face à la course
-			for (int32 I = 0; I < 4; ++I)
+			for (int32 I = Presence < 1.f ? 2 : 0; I < 4; ++I)
 			{
 				const float Far = I < 2 ? 0.3f : 0.85f; // deux croix sur la course, la seconde plus grande
 				FBSVfxBlade B = Sabre(R, A + F * (LengthCm * Far), (F + UpZ * 0.25).GetSafeNormal(), PI * (0.25f + 0.5f * static_cast<float>(I % 2)),
 					110.f * (0.4f + 0.6f * Charge) * (0.6f + Far), 28.f, 10.f, 2.4f);
+				B.Energy *= Presence;
+				B.NearCm = NearCm;
 				B.DelayS = 0.09f * Far;
 				B.Life = 0.26f;
 				B.Sweep = 0.3f;
