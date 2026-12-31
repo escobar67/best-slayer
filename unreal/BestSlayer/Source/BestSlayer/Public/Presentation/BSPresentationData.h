@@ -115,6 +115,8 @@ struct BESTSLAYER_API FBSPresentationData
 	float CameraBodyMarginM = 0.f;
 	/** Boss : épaisseur (m) de son corps autour de ses os ; 0 : sa capsule. */
 	float CameraBossFleshM = 0.f;
+	/** L'objectif ne descend jamais sous cette hauteur au-dessus des pieds du héros (m) ; 0 : sans limite. */
+	float CameraLensFloorM = 0.f;
 
 	/** Distance caméra → pivot (m) sous laquelle le héros n'est plus dessiné pour son joueur ; 0 = jamais. */
 	float HeroHideDistanceM = 0.f;

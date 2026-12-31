@@ -17,6 +17,20 @@
 - 2026-12-31 (Claude, fil « Refaire les bruitages en qualité AAA », PR 594 en brouillon posée sur la 582) : **223 événements sonores remontés pour Unreal avec de vraies banques pro (Sonniss GDC, BOOM Library), 864 fichiers.**
   La première version (CC0 et synthèse), refusée par Juan David (« très IA »), est retirée. Recettes, contrôles et juge dans `unreal/tools/sfx_aaa/` (README). **Les sons ne sont pas dans Git (dépôt public, licences)** :
   pack `bruitages-ue-pro.zip` à décompresser dans `unreal/BestSlayer/`, puis `import_audio.py`. Sans lui, anciens sons. Juge à l'aveugle 7,4/10, jamais écoutés en jeu. **Attend l'écoute de Juan David.** Reste : `embarquer.py`.
+- 2026-12-31, 18 h (Claude, même fil, PR 582) : **6e relecture (6/10 sur `6c3c7e3f`), mort des boss, ultimes et fin de partie corrigés.** Passage PC : 1 233 tests, 0 rouge, 10 parties gagnées sur 11, 0 plantage.
+  Mort d'un boss : le plan s'élargit quand un mur bloque la caméra (`FBSFallShot::Widened`, `Framed`, `end_stage.fall.fov_max_deg`) et le héros sort de la dépouille (`FBSEndShot::StepOut`, seul le décor l'arrête).
+  Ultimes : la salle s'assombrit avant la frappe, pour les 4 héros (`Vfx/BSAaaUltHush`, `BSAaaUltStage`, `vfx_aaa.json > ult_stage`) ; images rémanentes de Demain-9, couronne de Sévère plus haute,
+  citadelle de Brèche en porte fortifiée (`BSVfxRecipes`). Une pierre haute posée exprès porte `FBSVfxSpike::bMonument`, sinon elle est rabotée de loin.
+  Un seul écran de victoire dans les captures du pilote ; éclair d'arrivée des boss moins laiteux ; chiffres de dégâts au-dessus des barres de vie ; le pilote n'est plus repoussé par un boss hors limites.
+  **Rien de cela n'a été compilé sur le PC ni vu en jeu : attend le PC, puis note.** Restent : blocs du Recycleur qui remplissent l'écran, violet commun à la Faille et à deux héros, sol brillant de la Fonderie, Sévère qui flotte.
+- 2026-12-31, soir (Claude, même fil, PR 582) : **5e relecture (5,5/10 sur `3a4dec1f`), caméra et dangers corrigés.** Passage PC : 1 230 tests, 0 rouge, 11 parties gagnées sur 11.
+  Chute du boss final : plan large qui montre le géant en entier et le héros devant lui (`Presentation/BSFallShot`, `presentation.json > end_stage > fall`, option « Plans cinématiques » respectée) ;
+  l'objectif ne descend plus sous 85 cm (`camera_arm.lens_floor_m`) ; un ennemi ou un boss qui bouche la vue du héros devient transparent, l'objectif dans son corps compris
+  (`FBSAaaOcclusion::Blocks`, `UBSAaaHeroLook::StepVeils`, plaques portées comprises). Cadran et bandes des Orbites de l'Astrarique en dalles brisées communes (`FBSAaaZoneMark::Shape` 4 = quartier,
+  `UBSAstrariqueVisuals::FeedDial`, aussi chez un invité) ; rouleaux du Recycleur en métal usé avec grain (`GrinderDrum`) ; flammes du héros moins blanches, déchirées, pâles devant lui
+  (`FBSVfxSim::FlamePack`, `BeforeHero`). Le pilote ouvre maintenant le vrai écran de bilan : les anciennes captures `victoire_06s` ne montraient que le repli du HUD.
+  À-coups de 220 à 295 ms à chaque vague : c’était l’écriture des captures du pilote, pas le jeu (0 chargement bloquant en partie) ; le rapport les met à part (`a_coups_hors_captures`).
+  HUD : nom du boss jamais écrit deux fois à son arrivée, lignes de vague effacées sous une annonce, porte la plus proche mise en avant. **Attend le PC, puis note.** Restent : matières inégales (Contremaître, peau de Sévère).
 - 2026-12-31, après-midi (Claude, même fil, PR 582) : **4e relecture (5,7/10 sur `89870032`), image refaite pour Unreal, sans copier Godot** (cadre fixé par Juan David à 11 h 21 UTC :
   seul le gameplay se porte, le rendu vise l'AAA). Caméra : elle s'écarte des murs et passe par-dessus les obstacles bas (`presentation.json > camera_arm.room`), ne filme plus le ciel face à un
   boss (`boss_close.head_screen`, `peak_share`). Robot de Sévère remis à portée (le Contremaître ne mourait pas) ; le pilote garde le boss à l'image et photographie enfin la frappe des ultimes

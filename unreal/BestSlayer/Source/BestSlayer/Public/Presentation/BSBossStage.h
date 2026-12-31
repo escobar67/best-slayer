@@ -75,6 +75,8 @@ public:
 	void AddShake(float Trauma);
 	/** Coup de caméra de AmountM mètres depuis From. */
 	void AddKick(float AmountM, const FVector& From);
+	/** Secousse ressentie à cet instant par le joueur local (cm à droite, cm en haut, roulis en degrés), pour une caméra de cinéma. */
+	FVector FeltShake() const;
 	/** Part de Trauma ressentie par le héros local pour un choc du boss en At ; entière si FocusWithinCm est nul. */
 	float Felt(float Trauma, const FVector& At) const;
 	/** Même part, pour le boss suivi le plus proche du héros local. */

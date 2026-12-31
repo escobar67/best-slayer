@@ -70,7 +70,19 @@ FVector UBSHeroArmComponent::BlendLocations(const FVector& DesiredArmLocation, c
 	Fan.FreeM = static_cast<float>(bHitSomething ? FVector::Dist(Origin, TraceHitLocation) : Full) / 100.f;
 	const float Long = Ease.Step(Rules, static_cast<float>(Full) / 100.f, Fan, DeltaTime);
 	const FVector Lens = Long * 100.f >= static_cast<float>(Full) - 0.01f ? DesiredArmLocation : Origin + Way * (static_cast<double>(Long) * 100.0 / Full);
-	return KeepIn(Origin, GiveRoom(Origin, DesiredArmLocation, StepAside(Origin, Lens, DeltaTime), DeltaTime), DeltaTime);
+	return KeepIn(Origin, Lift(GiveRoom(Origin, DesiredArmLocation, StepAside(Origin, Lens, DeltaTime), DeltaTime)), DeltaTime);
+}
+
+FVector UBSHeroArmComponent::Lift(const FVector& Lens) const
+{
+	const float FloorM = FBSPresentationData::Get().CameraLensFloorM;
+	const AActor* Hero = GetOwner();
+	if (FloorM <= 0.f || !Hero) { return Lens; }
+	const double Low = Hero->GetActorLocation().Z - static_cast<double>(Hero->GetSimpleCollisionHalfHeight()) + static_cast<double>(FloorM * 100.f);
+	if (Lens.Z >= Low) { return Lens; }
+	// Sous un plafond bas, il monte de ce que le décor laisse
+	const FVector Up(Lens.X, Lens.Y, Low);
+	return Lens + (Up - Lens) * static_cast<double>(Reach(Lens, Up));
 }
 
 float UBSHeroArmComponent::RiseWanted(const FVector& Origin, const FVector& Wanted, float ArmM) const

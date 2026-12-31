@@ -67,9 +67,11 @@ public:
 	static float Foreground(const FPose& Pose, const TArray<FVector>& Bones, float RadiusCm);
 	/**
 	 * Pas à faire (cm, à plat) pour sortir d'une dépouille : le plus court des seize directions qui met Feet à RadiusCm de tous
-	 * les points à hauteur d'homme. Nul s'il est déjà dehors, ou si aucune issue n'est à moins de 12 m.
+	 * les points à hauteur d'homme. Nul s'il est déjà dehors, ou si aucune issue n'est à moins de 12 m. Open refuse un pas
+	 * (un mur sur le chemin) : l'issue suivante est alors essayée.
 	 */
-	static FVector StepOut(const FVector& Feet, const TArray<FVector>& Points, float RadiusCm);
+	static FVector StepOut(const FVector& Feet, const TArray<FVector>& Points, float RadiusCm, TFunctionRef<bool(const FVector&)> Open);
+	static FVector StepOut(const FVector& Feet, const TArray<FVector>& Points, float RadiusCm) { return StepOut(Feet, Points, RadiusCm, [](const FVector&) { return true; }); }
 	/** Vrai si une caméra de cinéma est décrite (sinon la caméra de jeu reste). */
 	bool HasShot() const { return Keys.Num() > 0; }
 

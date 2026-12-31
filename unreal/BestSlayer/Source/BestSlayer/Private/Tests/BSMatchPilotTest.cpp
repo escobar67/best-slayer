@@ -194,5 +194,10 @@ BS_TEST(FBSMatchPilotGoalTest, "BestSlayer.Match.PilotGoal")
 	V = MatchPilotView();
 	V.Me = FVector2D(24.0, 0.0);
 	BS_TRUE("revient vers le centre", Edge.Think(V).Move.X < -0.5);
+	V.HalfSizeM = 20.f;
+	V.Me = FVector2D(18.2, 3.0);
+	V.Foes.Add(MatchPilotFoe(1, 24.0, 3.0));
+	V.Foes[0].bBoss = true;
+	BS_TRUE("mais va chercher un boss resté au bord", FBSMatchPilotBrain().Think(V).Move.X > 0.5);
 	BS_PASS;
 }

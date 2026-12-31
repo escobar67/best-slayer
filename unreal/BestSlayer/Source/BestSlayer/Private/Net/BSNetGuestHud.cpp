@@ -406,7 +406,7 @@ void UBSNetGuestHudWidget::WatchBoss(const FBSNetGuestWorld& World, float Dt)
 		{
 			Entry.bRevealed = true;
 			Entry.CardAge = 0.f;
-			Flash(Entry.IntroFlash, Entry.bStaged ? 0.f : Entry.Shake); // mise en scène : secousse déjà jouée par elle
+			Flash(Entry.IntroFlash * 0.4f, Entry.bStaged ? 0.f : Entry.Shake); // mise en scène : secousse déjà jouée par elle
 		}
 	}
 	if (!Now || bBarClosed) { return; }
@@ -800,7 +800,9 @@ int32 UBSNetGuestHudWidget::PaintBossBar(const FGeometry& Geo, FSlateWindowEleme
 {
 	using namespace BSHudPaint;
 	using namespace BSNetGuestHudImpl;
-	FBSRunHudBoss Bar = FBSRunHudBoss::From(BSLangue::ShowKept(BossName), Tuning);
+	// Même règle que l'hôte : la carte-titre porte déjà le nom
+	const bool bCard = Entry.CardAge < Entry.CardS - 0.3f && Foe.IsValid() && !Foe->IsDead();
+	FBSRunHudBoss Bar = FBSRunHudBoss::From(bCard ? FString() : BSLangue::ShowKept(BossName), Tuning);
 	Bar.Fill = FBSHudReading::Ink(Danger(Palette::BossFill));
 	Bar.FillTop = FBSHudReading::Ink(Danger(Palette::BossFillTop));
 	Bar.bDead = Foe->IsDead();

@@ -106,6 +106,30 @@ float FBSAaaOcclusion::EnemyTarget(float EnemyDepthCm, float HeroDepthCm, float 
 	return Part * (bWindingUp ? FMath::Min(EnemyMax, WindupMax) : EnemyMax);
 }
 
+bool FBSAaaOcclusion::Blocks(const FVector& Lens, const FVector& HeroFeet, const FVector& Feet, float HeightCm, float RadiusCm) const
+{
+	// Le tronc suffit : un pied ou une tête cachés ne font pas perdre le héros
+	for (const float Part : {0.45f, 0.75f})
+	{
+		const FVector To = HeroFeet + FVector(0, 0, static_cast<double>(HeroHeightCm * Part));
+		const FVector Way = To - Lens;
+		const double Long = Way.Size();
+		if (Long < 1.0) { return false; }
+		// S'arrête avant le héros : un corps à son contact, à côté ou derrière, ne le cache pas
+		const double Last = 1.0 - DepthMarginCm / Long;
+		constexpr int32 Steps = 24;
+		int32 In = 0;
+		for (int32 I = 0; I <= Steps; ++I)
+		{
+			const FVector P = Lens + Way * (Last * I / Steps);
+			const double Dx = P.X - Feet.X, Dy = P.Y - Feet.Y;
+			In += Dx * Dx + Dy * Dy < static_cast<double>(RadiusCm * RadiusCm) && P.Z > Feet.Z && P.Z < Feet.Z + HeightCm ? 1 : 0;
+		}
+		if (In == 0) { return false; }
+	}
+	return true;
+}
+
 bool FBSAaaOcclusion::IsOccluder(float FrontCm, float CenterCm, float HeroCm) const
 {
 	return FrontCm > 0.f && CenterCm <= HeroCm + CenterBehindCm && FrontCm < HeroCm - DepthMarginCm;

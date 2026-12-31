@@ -2,6 +2,7 @@
 
 #include "../Match/BSMatchShapes.h"
 #include "Bosses/Astrarique/BSAstrarique.h"
+#include "Bosses/Astrarique/BSAstrariqueVisuals.h"
 #include "Bosses/BSBossBase.h"
 #include "Bosses/BSCrapaud.h"
 #include "Bosses/BSRecycleur.h"
@@ -9,7 +10,6 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Net/BSNetSpace.h"
-#include "ProceduralMeshComponent.h"
 #include "Vfx/BSVfxDanger.h"
 
 namespace BSNetBossDangersImpl
@@ -34,10 +34,6 @@ namespace BSNetBossDangersImpl
 	constexpr float WeightRadiusCm = 110.f;
 	constexpr float BeamHeightCm = 110.f;
 	constexpr float SpitArcCm = 700.f;
-	constexpr float DialLiftCm = 8.f;
-	constexpr int32 FanSteps = 14;
-	/** Part d'un quartier laissée libre de chaque côté : la frontière sûre se voit. */
-	constexpr float FanInset = 0.04f;
 
 	FBSNetZone Base(int32 NetId, int32 Id, EBSBossZoneShape Shape, const TCHAR* Attack, const FVector& CenterCm, const FLinearColor& Color)
 	{
@@ -226,7 +222,6 @@ void UBSNetDangerView::Drop(FShape& Shape)
 {
 	if (UStaticMeshComponent* Mesh = Shape.Outer.Get()) { Mesh->DestroyComponent(); }
 	if (UStaticMeshComponent* Mesh = Shape.Inner.Get()) { Mesh->DestroyComponent(); }
-	if (UProceduralMeshComponent* Mesh = Shape.Fan.Get()) { Mesh->DestroyComponent(); }
 }
 
 UStaticMeshComponent* UBSNetDangerView::Put(int32 Form, const FLinearColor& Color, float Glow)
@@ -295,75 +290,10 @@ void UBSNetDangerView::ShowBeam(const FBSNetZone& Zone, float WidthCm, float Hei
 
 void UBSNetDangerView::ShowDial(const FBSNetZone& Zone)
 {
-	FShape& S = ShapeOf(Zone.Id);
-	const int32 Sectors = FMath::Clamp(FMath::RoundToInt(Zone.SizeB), 2, 24);
-	if (!S.Fan.IsValid())
-	{
-		UMaterialInterface* Parent = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/BestSlayer/Materials/Play/M_Orb.M_Orb"), nullptr, LOAD_NoWarn | LOAD_Quiet);
-		if (!Parent)
-		{
-			return; // sans son matériau, un éventail opaque cacherait le sol au lieu de l'annoncer
-		}
-		UProceduralMeshComponent* Fan = NewObject<UProceduralMeshComponent>(GetOwner());
-		Fan->SetupAttachment(GetOwner()->GetRootComponent());
-		Fan->SetUsingAbsoluteLocation(true);
-		Fan->SetUsingAbsoluteRotation(true);
-		Fan->SetUsingAbsoluteScale(true);
-		Fan->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Fan->SetCanEverAffectNavigation(false);
-		Fan->SetCastShadow(false);
-		Fan->RegisterComponent();
-		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Parent, Fan);
-		Mid->SetVectorParameterValue(TEXT("Color"), BSVfxDanger::Seen(Zone.Color));
-		const int32 Stage = Zone.Attack == TEXT("dial_b") ? 1 : 0;
-		const float Radius = static_cast<float>(Zone.SizeA * BSNetSpace::CmPerM);
-		const float Width = UE_TWO_PI / static_cast<float>(Sectors);
-		const FVector First = BSNetSpace::DirToUnreal(Zone.Dir);
-		const float Start = FMath::Atan2(static_cast<float>(First.Y), static_cast<float>(First.X));
-		TArray<FVector> Points;
-		TArray<int32> Faces;
-		TArray<FVector> Normals;
-		TArray<FVector2D> Uvs;
-		TArray<FLinearColor> Tints;
-		TArray<FProcMeshTangent> Tangents;
-		const auto Corner = [&Points, &Normals, &Uvs](float Angle, float Reach)
-		{
-			Points.Add(BSAstrariqueMath::DirFromAngle(Angle) * Reach);
-			Normals.Add(FVector::UpVector);
-			Uvs.Add(FVector2D(0.5, 0.5));
-			return Points.Num() - 1;
-		};
-		for (int32 Q = 0; Q < Sectors; ++Q)
-		{
-			if (!BSAstrariqueMath::InDialStage(Q, Stage))
-			{
-				continue;
-			}
-			const float From = Start + Width * (static_cast<float>(Q) + BSNetBossDangersImpl::FanInset);
-			const float Span = Width * (1.f - 2.f * BSNetBossDangersImpl::FanInset);
-			for (int32 I = 0; I < BSNetBossDangersImpl::FanSteps; ++I)
-			{
-				// Bord cassé par plaques, jamais un arc net au sol
-				const float Edge = Radius * BSAstrariqueMath::BrokenEdge(Q * 31 + I, 0.05f);
-				const float A = From + Span * static_cast<float>(I) / static_cast<float>(BSNetBossDangersImpl::FanSteps);
-				const float B = From + Span * static_cast<float>(I + 1) / static_cast<float>(BSNetBossDangersImpl::FanSteps);
-				const int32 Hub = Corner(A, 0.f);
-				const int32 Left = Corner(A, Edge);
-				const int32 Right = Corner(B, Edge);
-				for (const int32 Index : {Hub, Right, Left, Hub, Left, Right}) { Faces.Add(Index); }
-			}
-		}
-		Fan->CreateMeshSection_LinearColor(0, Points, Faces, Normals, Uvs, Tints, Tangents, false);
-		Fan->SetMaterial(0, Mid);
-		Fan->SetWorldLocation(BSNetSpace::ToCm(Zone.Center) + FVector(0.0, 0.0, BSNetBossDangersImpl::DialLiftCm));
-		S.Fan = Fan;
-	}
-	if (UMaterialInstanceDynamic* Mid = Cast<UMaterialInstanceDynamic>(S.Fan->GetMaterial(0)))
-	{
-		// La lueur monte avec le compte à rebours, et s'emballe juste avant le coup
-		const float P = Zone.Progress;
-		Mid->SetScalarParameterValue(TEXT("Intensity"), 0.35f + 1.4f * P + (P > 0.85f ? 3.f * (P - 0.85f) / 0.15f : 0.f));
-	}
+	const FVector First = BSNetSpace::DirToUnreal(Zone.Dir);
+	const int32 Stage = Zone.Attack == TEXT("dial_b") ? 1 : 0;
+	UBSAstrariqueVisuals::FeedDial(this, 64 * Stage, BSNetSpace::ToCm(Zone.Center), FMath::Atan2(static_cast<float>(First.Y), static_cast<float>(First.X)),
+		FMath::Clamp(FMath::RoundToInt(Zone.SizeB), 2, 24), Stage, static_cast<float>(Zone.SizeA * BSNetSpace::CmPerM), Zone.Color, Zone.Progress);
 }
 
 void UBSNetDangerView::Show(const TArray<FBSNetZone>& All, int32 NetId, float DeltaSeconds)

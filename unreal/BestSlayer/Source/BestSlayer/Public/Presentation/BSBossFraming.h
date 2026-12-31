@@ -75,6 +75,8 @@ struct BESTSLAYER_API FBSBossFraming
 		/** Bras voulu avant ce cadrage, et bras possible avant le premier mur (m). */
 		float ArmM = 6.5f;
 		float FreeArmM = 100.f;
+		/** L'objectif ne passe jamais sous cette hauteur, bras relevé compris (m). Très bas : sans limite. */
+		float LensFloorM = -100.f;
 		/** Taille du boss (m). */
 		float TallM = 0.f;
 		/** Écart entre le regard et la direction du boss (degrés). */

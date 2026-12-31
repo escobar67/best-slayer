@@ -45,6 +45,16 @@
 #include "../UI/BSHudPaint.h"
 #include "../UI/Menus/BSMenuSlateCanvas.h"
 #include "UI/Menus/BSKeyGlyph.h"
+#include "Game/BSAutoPilot.h"
+
+namespace BSMatchHudEnd
+{
+	/** Fin mise en scène, écran de fin des menus ensuite. Le pilote de contrôle l'ouvre lui-même : il filme ce que voit le joueur. */
+	bool Staged(const UObject* Context)
+	{
+		return ABSMatchGameMode::MenusInCharge(Context) || ABSAutoPilot::Requested();
+	}
+}
 
 namespace
 {
@@ -452,7 +462,7 @@ void UBSMatchHudWidget::TickBossShow(const ABSBossBase* Now, float Dt, float Liv
 	Show.bRevealed = true;
 	Show.CardAge = 0.f;
 	Show.FlashAge = 0.f;
-	Show.FlashAlpha = Show.IntroFlash;
+	Show.FlashAlpha = Show.IntroFlash * 0.4f; // le boss entre : on le regarde, un voile blanc le cachait
 	if (ABSMatchDirector* D = Director()) { D->PunchBossReveal(Show.bStaged); }
 }
 
@@ -540,7 +550,7 @@ void UBSMatchHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTim
 	WatchBoss(GameDt, LiveDt);
 	// Les menus du jeu tiennent la fin : le HUD laisse la place à la mise en scène dès le dernier coup
 	constexpr float ShownFadeS = 0.25f;
-	const bool bWanted = bShown && !(D->IsOver() && ABSMatchGameMode::MenusInCharge(this));
+	const bool bWanted = bShown && !(D->IsOver() && BSMatchHudEnd::Staged(this));
 	ShownK = FMath::FInterpConstantTo(ShownK, bWanted ? 1.f : 0.f, InDeltaTime, 1.f / ShownFadeS);
 	const bool bUp = !D->IsHeroDown();
 	FeedK = bReduceMotion ? (bFeed ? 1.f : 0.f) : FMath::FInterpConstantTo(FeedK, bFeed ? 1.f : 0.f, LiveDt, 5.f);
@@ -855,7 +865,9 @@ int32 UBSMatchHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementList&
 	{
 		// Se remplit sous les yeux du joueur, pendant que le reste du HUD est encore effacé
 		const float BarA = Fade.Alpha() * HudOpacity * ShownK;
-		FBSRunHudBoss Bar = FBSRunHudBoss::From(BSLangue::ShowKept(BossName), Tuning);
+		// Sa carte-titre porte déjà son nom en grand, juste dessous : jamais écrit deux fois
+		const bool bCard = Show.CardAge < Show.CardS - 0.3f && !Boss->IsDead();
+		FBSRunHudBoss Bar = FBSRunHudBoss::From(bCard ? FString() : BSLangue::ShowKept(BossName), Tuning);
 		Bar.Fill = FBSHudReading::Ink(Danger(Palette::BossFill));
 		Bar.FillTop = FBSHudReading::Ink(Danger(Palette::BossFillTop));
 		Bar.bDead = Boss->IsDead();
@@ -885,9 +897,9 @@ int32 UBSMatchHudWidget::PaintTop(const FGeometry& Geo, FSlateWindowElementList&
 		TextCentered(Out, Layer, Geo, Cx, Under, Left, Readable(BodyFont, 20.f, S, BasePx), WithAlpha(Palette::Ivory, 0.92f * A), 2.f * S);
 		Under += Row(28.f) * S;
 	}
-	if (L.Kind == EBSWaveLineKind::BreakNext) { Under += BSHudGuides::PaintComing(Geo, Out, Layer, Under, D.GetRun().GetFlow().GetNewcomers(), A, GuideStyle(S)); }
-	// L'annonce affichée juste dessous dit déjà le nom et la consigne : ces lignes lui laissent la parole, sauf l'urgence
+	// L'annonce affichée juste dessous a la parole : ces lignes s'effacent devant elle sans bouger, sauf l'urgence
 	const float Yield = Reading.News.IsShowing() ? 1.f - Reading.News.Alpha() : 1.f;
+	if (L.Kind == EBSWaveLineKind::BreakNext) { Under += BSHudGuides::PaintComing(Geo, Out, Layer, Under, D.GetRun().GetFlow().GetNewcomers(), A * Yield, GuideStyle(S)); }
 	BSHudGuides::FStyle EventStyle = GuideStyle(S);
 	if (!bUrgent) { EventStyle.Alpha *= Yield; }
 	if (!Event.IsEmpty()) { Under += BSHudGuides::PaintEvent(Geo, Out, Layer, Under, Event, bUrgent, EventStyle); }
@@ -1266,7 +1278,7 @@ int32 UBSMatchHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Al
 	{
 		return Layer;
 	}
-	const bool bStagedEnd = D->IsOver() && ABSMatchGameMode::MenusInCharge(this);
+	const bool bStagedEnd = D->IsOver() && BSMatchHudEnd::Staged(this);
 	if (ShownK <= 0.001f && (bStagedEnd || !D->IsOver()))
 	{
 		return PaintBossShow(AllottedGeometry, OutDrawElements, Layer, S); // éclat du coup de grâce seul : l'écran de fin du jeu prend la suite
