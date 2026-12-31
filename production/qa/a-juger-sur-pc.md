@@ -24,6 +24,10 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 | P66 | Options, Image : « Belle image », 30 s de vague, « 60 images/s », 30 s, trois fois | une saccade au plus, ni plantage ni ombre perdue (repli : retirer `r.RayTracing.Enable` d'`ApplyRendering`) |
 | P67 | « Mesurer à nouveau » trois fois, puis `play_report.json` | palier stable, sinon recaler `profils_machine.json` ; `chargements_en_jeu` à 0 |
 | P68 | `livraison/rapport.txt` (jeu empaqueté, fait par `matin.ps1 -Retour`) | « livrable » ; Foyer, course de Brèche et sons présents dans le jeu empaqueté |
+| P121 | Cour, `stat unit` et `stat scenerendering` au centre puis dos au mur, avec 60 ennemis ; comparer à la PR 582 (décor découpé en cellules, A-35) | temps d'image et temps « Draw » plus bas ou égaux ; sinon monter `FBSDecorCellRule::MaxTriangles` ; aucun trou au bord de l'écran quand la caméra tourne vite |
+| P122 | Cour en « Très haute », mêmes places, captures avant et après | images identiques, brume comprise |
+| P123 | Une vague en qualité basse, moyenne et haute | le passage au modèle réduit ne se voit pas ; dangers aussi lisibles qu'en très haute ; aucune ombre de décor qui disparaît |
+| P124 | Cour, essayer `r.Shadow.Virtual.NonNanite.IncludeInCoarsePages 0` (nom à confirmer sur la 5.9) avec `stat gpu` | si les ombres coûtent nettement moins sans changer l'image, le poser dans `DefaultEngine.ini` |
 
 ## Rang 2 : est-ce qu'on y joue bien ?
 

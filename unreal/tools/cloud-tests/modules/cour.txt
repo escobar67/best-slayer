@@ -14,3 +14,6 @@ Private/Arena/Cour/BSCourPieces.cpp
 Private/Arena/Cour/BSCourDecor.cpp
 Private/Arena/Cour/BSCourCourt.cpp
 Private/Arena/Cour/BSCourObservatory.cpp
+Private/Arena/BSDecorCells.cpp
+Private/Core/BSQualityTiers.cpp
+Private/Arena/BSDecorCellsTest.cpp

@@ -7,6 +7,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/MeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Core/BSQualityLevel.h"
 #include "Data/BSGamePaths.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Enemies/BSSeparation.h"
@@ -147,6 +148,7 @@ void UBSEnemyCrowd::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 	const APlayerController* Player = GetWorld()->GetFirstPlayerController();
 	const APlayerCameraManager* Camera = Player != nullptr ? Player->PlayerCameraManager.Get() : nullptr;
+	Far.Reach = BSQualityLevel::FoeReach();   // le joueur peut changer de qualité en pleine partie
 	for (auto It = Ids.CreateIterator(); It; ++It)
 	{
 		const int32 Id = It->Value;

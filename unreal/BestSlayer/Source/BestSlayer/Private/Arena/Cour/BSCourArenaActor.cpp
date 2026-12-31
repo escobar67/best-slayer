@@ -1,6 +1,7 @@
 #include "Arena/Cour/BSCourArenaActor.h"
 
 #include "Arena/BSArenaLayout.h"
+#include "Arena/BSDecorCells.h"
 #include "BestSlayer.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/ArrowComponent.h"
@@ -355,8 +356,52 @@ bool ABSCourArenaActor::BuildDecor(const FBSCourDecor& Source)
 	const TArray<FVector2D> NoUV;
 	for (const FBSCourBlock& Block : Source.Blocks)
 	{
-		// ce qui porte ombre, ce qui n'en porte pas, le ciel : trois composants au plus par bloc
-		UProceduralMeshComponent* Parts[3] = {nullptr, nullptr, nullptr};
+		const auto NewMesh = [this, &Block](const TCHAR* Suffix, bool bShadow)
+		{
+			UProceduralMeshComponent* Mesh = CourNew<UProceduralMeshComponent>(this, *(FString(TEXT("Decor")) + Block.Name + Suffix));
+			Mesh->SetMobility(EComponentMobility::Movable);
+			Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Mesh->SetCanEverAffectNavigation(false);
+			Mesh->SetCastShadow(bShadow);
+			if (Block.bShadowOnly)
+			{
+				Mesh->SetVisibility(false);
+				Mesh->bCastHiddenShadow = true;
+				Mesh->bAffectDynamicIndirectLighting = false;
+			}
+			Mesh->SetRelativeTransform(FTransform(Block.AxisX, Block.AxisY, Block.AxisZ, Block.Origin));
+			Adopt(Mesh);
+			if (Block.Name == TEXT("Relief"))
+			{
+				SeedBound.AddUnique(Mesh);
+			}
+			if (Block.SpinRad != 0.0)
+			{
+				Spinners.Add(Mesh);
+				SpinRest.Add(Mesh->GetRelativeTransform().GetRotation());
+				SpinSpeed.Add(Block.SpinRad);
+			}
+			return Mesh;
+		};
+		const auto AddSection = [&NoUV](UProceduralMeshComponent& Mesh, UMaterialInterface* Material, const TArray<FVector>& Vertices,
+			const TArray<int32>& Triangles, const TArray<FVector>& Normals, const TArray<FVector2D>& UV1, const TArray<FLinearColor>& Colors,
+			const TArray<FVector>& Along)
+		{
+			TArray<FProcMeshTangent> Tangents;
+			Tangents.Reserve(Along.Num());
+			for (const FVector& T : Along)
+			{
+				Tangents.Emplace(T, false);
+			}
+			const int32 Index = Mesh.GetNumSections();
+			// bSRGBConversion à faux : ton, ouverture, phase et taille restent linéaires dans les canaux
+			Mesh.CreateMeshSection_LinearColor(Index, Vertices, Triangles, Normals, NoUV, UV1, NoUV, NoUV, Colors, Tangents, false, false);
+			Mesh.SetMaterial(Index, Material);
+		};
+		UMaterialInterface* Materials[static_cast<int32>(EBSCourMat::Count)] = {};
+		// ce qui se découpe : [0] porte ombre, [1] non. Le reste garde trois composants au plus par bloc, ciel à part.
+		TArray<FBSDecorSource> ToCut[2];
+		UProceduralMeshComponent* Whole[3] = {nullptr, nullptr, nullptr};
 		for (int32 i = 0; i < static_cast<int32>(EBSCourMat::Count); ++i)
 		{
 			const EBSCourMat Mat = static_cast<EBSCourMat>(i);
@@ -365,61 +410,48 @@ bool ABSCourArenaActor::BuildDecor(const FBSCourDecor& Source)
 			{
 				continue;
 			}
-			UMaterialInterface* Material = LoadCourMaterial(Mat);
-			if (!Material && CourNeedsOwnMaterial(Mat))
+			Materials[i] = LoadCourMaterial(Mat);
+			if (!Materials[i] && CourNeedsOwnMaterial(Mat))
 			{
 				continue;   // pas de matière : ni coque ni carrés gris
 			}
 			const bool bSky = Mat == EBSCourMat::Ciel;
-			const bool bShadow = Block.bCastShadow && FBSCourDecor::CastsShadow(Mat);
-			UProceduralMeshComponent*& Mesh = Parts[bSky ? 2 : (bShadow ? 0 : 1)];
+			const int32 Kind = bSky ? 2 : (Block.bCastShadow && FBSCourDecor::CastsShadow(Mat) ? 0 : 1);
+			if (Block.SpinRad == 0.0 && FBSCourDecor::CanCut(Mat))
+			{
+				ToCut[Kind].Add({&S.Vertices, &S.Triangles, i});
+				continue;
+			}
+			UProceduralMeshComponent*& Mesh = Whole[Kind];
 			if (!Mesh)
 			{
 				static const TCHAR* const Suffix[3] = {TEXT(""), TEXT("SansOmbre"), TEXT("Ciel")};
-				Mesh = CourNew<UProceduralMeshComponent>(this, *(FString(TEXT("Decor")) + Block.Name + Suffix[bSky ? 2 : (bShadow ? 0 : 1)]));
-				Mesh->SetMobility(EComponentMobility::Movable);
-				Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-				Mesh->SetCanEverAffectNavigation(false);
-				Mesh->SetCastShadow(bShadow);
-				if (Block.bShadowOnly)
-				{
-					Mesh->SetVisibility(false);
-					Mesh->bCastHiddenShadow = true;
-					Mesh->bAffectDynamicIndirectLighting = false;
-				}
-				Mesh->SetRelativeTransform(FTransform(Block.AxisX, Block.AxisY, Block.AxisZ, Block.Origin));
+				Mesh = NewMesh(Suffix[Kind], Kind == 0);
+				Mesh->SetBoundsScale(1.05f);   // la boîte n'a plus la pierre voisine pour marge : le vent pousse l'étoffe d'une dizaine de cm
 				if (bSky)
 				{
 					Mesh->bAffectDynamicIndirectLighting = false;
 					Mesh->bAffectDistanceFieldLighting = false;
-				}
-				if (bSky)
-				{
 					Mesh->ComponentTags.AddUnique(TEXT("CielPeint"));   // la « Nuit Néon » l'assombrit (BSMatchNight)
-				}
-				Adopt(Mesh);
-				if (Block.Name == TEXT("Relief"))
-				{
-					SeedBound.AddUnique(Mesh);
-				}
-				if (Block.SpinRad != 0.0)
-				{
-					Spinners.Add(Mesh);
-					SpinRest.Add(Mesh->GetRelativeTransform().GetRotation());
-					SpinSpeed.Add(Block.SpinRad);
+					Mesh->MarkRenderStateDirty();
 				}
 			}
-			TArray<FProcMeshTangent> Tangents;
-			Tangents.Reserve(S.Tangents.Num());
-			for (const FVector& T : S.Tangents)
-			{
-				Tangents.Emplace(T, false);
-			}
-			const int32 Index = Mesh->GetNumSections();
-			// bSRGBConversion à faux : ton, ouverture, phase et taille restent linéaires dans les canaux
-			Mesh->CreateMeshSection_LinearColor(Index, S.Vertices, S.Triangles, S.Normals, NoUV, S.UV1, NoUV, NoUV, S.Colors, Tangents, false, false);
-			Mesh->SetMaterial(Index, Material);
+			AddSection(*Mesh, Materials[i], S.Vertices, S.Triangles, S.Normals, S.UV1, S.Colors, S.Tangents);
 			bPaintedSky = bPaintedSky || bSky;
+		}
+		for (int32 Kind = 0; Kind < 2; ++Kind)
+		{
+			for (const FBSDecorCell& Cell : BSDecorCells::Split(ToCut[Kind]))
+			{
+				UProceduralMeshComponent* Mesh = NewMesh(Kind == 0 ? TEXT("Cellule") : TEXT("CelluleSansOmbre"), Kind == 0);
+				for (const FBSDecorPart& Part : Cell.Parts)
+				{
+					const FBSCourSection& S = Block.Sections[Part.Id];
+					AddSection(*Mesh, Materials[Part.Id], BSDecorCells::Pick(S.Vertices, Part.Vertices), Part.Triangles,
+						BSDecorCells::Pick(S.Normals, Part.Vertices), BSDecorCells::Pick(S.UV1, Part.Vertices),
+						BSDecorCells::Pick(S.Colors, Part.Vertices), BSDecorCells::Pick(S.Tangents, Part.Vertices));
+				}
+			}
 		}
 	}
 	return bPaintedSky;

@@ -11,6 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-31, soir (Claude, fil « Alléger le jeu pour les PC modestes », PR posée sur la 582) : **moins de travail pour la carte graphique, sans PC.**
+  Décor de la Cour découpé en cellules serrées (`Arena/BSDecorCells`, A-35) : 404 000 triangles de décor envoyés par image en moyenne avant, 288 000 après ; 153 000 avant et 55 000 après pour une page d'ombre redessinée.
+  Le prix : 170 appels de dessin par passe au lieu de 47.
+  Ennemis allégés plus tôt et moins de particules de coup en qualité basse à haute (`Data/niveaux_qualite.json`, `Core/BSQualityLevel`, A-36) ; « très haute » ne change pas.
+  Mesure rejouable : `bash unreal/tools/perf/mesure_image.sh`.
+  **Attend le PC** : compilation MSVC, images par seconde, lignes P121 à P124 de `a-juger-sur-pc.md`. Aucun gain d'images par seconde n'est prouvé.
 - 2026-12-31, 18 h (Claude, même fil, PR 582) : **6e relecture (6/10 sur `6c3c7e3f`), mort des boss, ultimes et fin de partie corrigés.** Passage PC : 1 233 tests, 0 rouge, 10 parties gagnées sur 11, 0 plantage.
   Mort d'un boss : le plan s'élargit quand un mur bloque la caméra (`FBSFallShot::Widened`, `Framed`, `end_stage.fall.fov_max_deg`) et le héros sort de la dépouille (`FBSEndShot::StepOut`, seul le décor l'arrête).
   Ultimes : la salle s'assombrit avant la frappe, pour les 4 héros (`Vfx/BSAaaUltHush`, `BSAaaUltStage`, `vfx_aaa.json > ult_stage`) ; images rémanentes de Demain-9, couronne de Sévère plus haute,

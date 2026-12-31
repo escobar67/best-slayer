@@ -1,0 +1,7 @@
+{
+	"_doc": "Ce que le jeu allège lui-même à chaque niveau de qualité, de 0 (basse) à 3 (très haute). Le moteur règle le reste (ombres, lumière indirecte, textures) avec les mêmes niveaux. Le niveau 3 vaut toujours 1 : c'est l'image de référence. Choisi au cloud avec tools/perf/mesure_image.sh, à juger sur le PC.",
+	"_ennemis_distance": "Multiplie les distances de foule_lointaine.json (niveau « distance d'affichage ») : à 0,5, un ennemi prend son maillage réduit deux fois plus près, sans passer sous planchers_m.",
+	"ennemis_distance": [0.45, 0.65, 0.85, 1.0],
+	"_effets_densite": "Part des particules gardée pour les coups et l'ambiance (niveau « effets »). Les zones de danger, les ultimes et les coups reçus ne sont jamais réduits.",
+	"effets_densite": [0.45, 0.65, 0.85, 1.0]
+}

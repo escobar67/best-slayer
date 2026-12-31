@@ -126,6 +126,17 @@ BS_TEST(FBSFarCrowdTest, "BestSlayer.Livrable.Voisins.Lointains")
 	BS_EQ("maillage à un seul niveau : plein", Far.LevelOf(40.f, 0, 1), 0);
 	BS_EQ("au seuil, pas de retour immédiat", Far.LevelOf(11.f, 1, 3), 1);
 	BS_EQ("retour franc sous la marge", Far.LevelOf(10.f, 1, 3), 0);
+	Far.Reach = 0.5f;
+	BS_EQ("qualité basse : premier niveau deux fois plus près", Far.LevelOf(6.5f, 0, 3), 1);
+	BS_EQ("qualité basse : second niveau aussi", Far.LevelOf(11.5f, 1, 3), 2);
+	BS_TRUE("qualité basse : pose espacée plus près", Far.IsSpaced(7.f, false, false));
+	Far.FloorsM.Add(10.f);
+	Far.FloorsM.Add(14.f);
+	BS_EQ("plancher : modèle plein en mêlée, même en qualité basse", Far.LevelOf(9.5f, 0, 3), 0);
+	BS_EQ("plancher du second niveau", Far.LevelOf(13.5f, 1, 3), 1);
+	BS_FALSE("plancher : pose à chaque image en mêlée", Far.IsSpaced(9.5f, false, false));
+	Far.Reach = 1.f;
+	BS_EQ("très haute : distances du fichier, plancher sans effet", Far.LevelOf(11.f, 0, 3), 0);
 	BS_TRUE("un marcheur lointain est espacé", Far.IsSpaced(14.f, false, false));
 	BS_FALSE("jamais celui qui frappe", Far.IsSpaced(30.f, true, true));
 	BS_TRUE("à 90°, la distance est la vraie", FMath::Abs(FBSFarCrowd::SeenM(1500.0, 90.f) - 15.f) < 0.01f);

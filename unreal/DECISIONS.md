@@ -197,6 +197,12 @@ Une cible morte est sautée (`TickUltimateTravel`) : si le dernier appui prévu 
 - **A-32. Braseros sans ombre portée**, comme Godot (`brazier_shadows` dans `arena_render_cour.json`).
 - ~~**A-33. Contre-lumière des personnages à 7 lux la nuit** dans la Cour et l'observatoire (2 en commun, 12 à la Fonderie, dont le sol est plus noir) ; de jour, valeur commune. À juger en jeu.~~ Remplacée par Q-53.
 - **A-34. Sol de jour : grandes plages usées et coulées de pluie**, dont le bord suit les dalles. Jamais de tache ronde, qui passerait pour une zone de danger.
+- **A-35. Décor de la Cour découpé en cellules** (`Arena/BSDecorCells`, 12 000 triangles au plus) : Unreal écarte un composant entier d'après sa boîte, et un côté de cour en un seul morceau partait en entier dès qu'un coin se voyait.
+  Mêmes triangles et mêmes matières. Étoffes, flammes, brume, ciel et pièces qui tournent restent entiers. Plus petites, les cellules coûteraient surtout des appels de dessin au processeur.
+  Le Radôme reste entier : 35 000 triangles, trop peu à gagner. Mesure : `bash unreal/tools/perf/mesure_image.sh`. Ne remplace pas A-16 (Nanite).
+- **A-36. Qualité basse à haute : ennemis allégés plus tôt, moins de particules** (`Data/niveaux_qualite.json`, lu selon `sg.ViewDistanceQuality` et `sg.EffectsQuality`). Jamais sous 10 m ressentis (`foule_lointaine.json > planchers_m`, R23).
+  Le niveau 3 (« très haute ») ne change pas ; dangers et ultimes ne sont jamais réduits.
+  Aucun `DefaultScalability.ini` : les paliers du moteur restent ceux d'Epic tant que rien n'est mesuré sur le PC.
 
 ### Hub et forge
 
