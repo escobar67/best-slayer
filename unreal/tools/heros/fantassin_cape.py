@@ -39,18 +39,15 @@ GRAIN_M = 0.0205                    # maille
 THICK_M = 0.0016
 EMISSIVE = 2.2                      # comme le corps
 # Contours (s, t), une pointe puis un creux : l'ourlet descend en biais de la colonne vers le bras
-MAIN = ((-0.05, 0.0), (-0.035, 0.16), (-0.055, 0.31), (-0.05, 0.36), (-0.015, 0.46), (0.03, 0.37), (0.075, 0.54), (0.105, 0.44), (0.15, 0.64), (0.18, 0.46), (0.235, 0.78),
-        (0.265, 0.69), (0.30, 0.82), (0.325, 0.50), (0.385, 0.87), (0.425, 0.78), (0.465, 0.94), (0.50, 0.82), (0.53, 0.91), (0.56, 0.64), (0.615, 0.97), (0.65, 0.87),
-        (0.705, 1.03), (0.735, 0.92), (0.765, 0.97), (0.79, 0.76), (0.86, 1.07), (0.90, 0.87), (0.935, 0.94), (0.965, 0.74), (1.00, 0.86), (1.02, 0.70), (1.06, 0.69),
-        (1.025, 0.55), (1.065, 0.52), (1.03, 0.40), (1.055, 0.33), (1.035, 0.18), (1.04, 0.0))
-OVER = ((0.02, 0.04), (0.03, 0.30), (0.075, 0.44), (0.12, 0.31), (0.17, 0.50), (0.235, 0.36), (0.30, 0.58), (0.37, 0.38), (0.44, 0.63), (0.49, 0.47), (0.53, 0.56), (0.60, 0.36), (0.68, 0.70),
-        (0.74, 0.48), (0.79, 0.60), (0.84, 0.36), (1.03, 0.68), (1.045, 0.45), (1.07, 0.40), (1.03, 0.22), (1.04, 0.04))
-UNDER = ((-0.05, 0.28), (-0.045, 0.60), (-0.02, 0.76), (0.02, 0.67), (0.06, 0.85), (0.10, 0.75), (0.15, 0.92), (0.20, 0.79), (0.25, 0.88), (0.30, 0.77), (0.35, 0.82), (0.40, 0.62), (0.40, 0.28))
+MAIN = ((-0.05, 0.0), (-0.04, 0.25), (-0.05, 0.42), (0.04, 0.40), (0.10, 0.60), (0.17, 0.52), (0.26, 0.80), (0.33, 0.69), (0.46, 0.95), (0.54, 0.80),
+        (0.68, 1.05), (0.77, 0.84), (0.90, 1.08), (0.97, 0.80), (1.05, 0.86), (1.03, 0.50), (1.05, 0.35), (1.04, 0.0))
+OVER = ((0.02, 0.04), (0.03, 0.30), (0.12, 0.42), (0.20, 0.33), (0.34, 0.56), (0.46, 0.41), (0.64, 0.65), (0.76, 0.47), (0.98, 0.66), (1.055, 0.40), (1.04, 0.04))
+UNDER = ((-0.03, 0.28), (-0.03, 0.62), (0.02, 0.74), (0.07, 0.66), (0.14, 0.84), (0.21, 0.74), (0.28, 0.80), (0.33, 0.60), (0.33, 0.28))
 FRONT = ((0.0, 0.0), (0.05, 0.30), (-0.02, 0.46), (0.10, 0.62), (0.16, 0.54), (0.27, 0.80), (0.36, 0.66), (0.48, 0.93), (0.58, 0.76), (0.70, 1.0), (0.80, 0.80), (0.92, 0.88), (0.96, 0.55), (1.03, 0.45), (1.0, 0.0))
 FRONT_UNDER = ((0.22, 0.25), (0.20, 0.80), (0.32, 1.10), (0.40, 0.98), (0.52, 1.26), (0.62, 1.08), (0.74, 1.20), (0.84, 0.95), (0.95, 1.0), (0.95, 0.25))
-HOLES = ((0.27, 0.56, 0.010, 0.022, 0.3), (0.47, 0.70, 0.013, 0.026, -0.4), (0.69, 0.72, 0.010, 0.020, 0.2), (0.88, 0.62, 0.014, 0.026, -0.2), (0.96, 0.42, 0.008, 0.016, 0.1))
-BOLTS = ((0.70, 1.0, -0.05, 0.29, 13), (0.465, 0.90, 0.1, 0.20, 11), (1.02, 0.62, -0.25, 0.20, 12), (0.40, 0.56, -0.3, 0.13, 8))    # (s, t, sens, longueur, largeur en px)
-THREADS = 70
+HOLES = ((0.47, 0.70, 0.011, 0.022, -0.4), (0.88, 0.62, 0.012, 0.024, -0.2))
+BOLTS = ((0.68, 1.03, -0.05, 0.30, 7), (0.46, 0.94, 0.1, 0.20, 6), (1.04, 0.64, -0.3, 0.22, 7), (0.90, 1.06, 0.1, 0.18, 6))    # (s, t, sens, longueur, largeur en px)
+THREADS = 14
 # Pan de devant : colonnes de haut en bas (gauche, derrière, haut), du sternum vers le bras
 FRONT_CUT = (((0.095, -0.122, 1.32), (0.085, -0.142, 1.18), (0.095, -0.150, 1.04), (0.110, -0.152, 0.90)),
              ((0.150, -0.118, 1.32), (0.150, -0.136, 1.18), (0.160, -0.145, 1.04), (0.170, -0.146, 0.90)),
@@ -329,13 +326,13 @@ def paint(line, gaps, under, rng):
     speck = np.clip(field(shape, 1.9, 10) - 2.6, 0, 1)                    # éclats de rouille, comme sur ses plaques
     for lining in (False, True):
         inside_top = np.where(t < 0.05, 0.05, inside_wine if lining else inside)
-        ramp = np.clip((t + 0.05 * big + 0.03 * mid + 0.03 * streak + 0.02 * dry + 0.05 * height - 0.26) / 0.44, 0, 1)
+        ramp = np.clip((t + 0.05 * big + 0.03 * mid + 0.03 * streak + 0.02 * dry + 0.05 * height - 0.44) / 0.52, 0, 1)
         ramp = ramp * ramp * (3 - 2 * ramp)
         if lining:
             ramp = ramp * np.clip((0.68 - s) / 0.2, 0.06, 1)                # prune vif près des jambes seulement
-            colour = np.array([46, 20, 36.0]) * (1 - ramp[..., None]) + np.array([76, 30, 50.0]) * ramp[..., None]
+            colour = np.array([38, 17, 29.0]) * (1 - ramp[..., None]) + np.array([60, 25, 40.0]) * ramp[..., None]
         else:
-            soot, deep, sea = np.array([50, 43, 52.0]), np.array([19, 66, 79.0]), np.array([22, 108, 120.0])
+            soot, deep, sea = np.array([42, 37, 43.0]), np.array([18, 52, 62.0]), np.array([20, 84, 95.0])
             low = np.clip(ramp * 2, 0, 1)[..., None]
             top = np.clip(ramp * 2 - 1, 0, 1)[..., None]
             colour = (soot * (1 - low) + deep * low) * (1 - top) + sea * top
@@ -350,7 +347,7 @@ def paint(line, gaps, under, rng):
         burnt = np.clip(1 - (inside_top - 0.004 - 0.0035 * mid) / 0.012, 0, 1)
         fray = np.clip(1 - inside_top / 0.0035, 0, 1) * np.clip(0.6 + 0.6 * pile, 0, 1)
         colour *= (1 - 0.62 * burnt)[..., None]
-        colour = colour * (1 - 0.55 * fray[..., None]) + np.array([78, 132, 138.0] if not lining else [112, 70, 92.0]) * 0.55 * fray[..., None]
+        colour = colour * (1 - 0.55 * fray[..., None]) + np.array([48, 92, 98.0] if not lining else [112, 70, 92.0]) * 0.55 * fray[..., None]
         # Cendre et boue séchées sur le bas, par plaques
         mud = np.clip((t - 0.62) / 0.4, 0, 1) * np.clip(0.55 + 0.8 * mid + 0.5 * streak - 0.4 * lift, 0, 1) * 0.30
         colour = colour * (1 - mud[..., None]) + np.array([64, 60, 57.0]) * (1 + 0.12 * fine + 0.1 * pile)[..., None] * mud[..., None]
@@ -364,14 +361,14 @@ def paint(line, gaps, under, rng):
         glow = np.clip(ember + core * (0.8 + 0.25 * mid) + halo, 0, 1) * rise
         colour = colour * (1 - core[..., None] * 0.8) + np.array([46, 200, 214.0]) * core[..., None] * 0.8
         relief = 9.0 * crumple + 1.2 * dry + 0.55 * weave + 0.7 * pile + 0.5 * fine - 5.0 * np.exp(-(far / 0.0022) ** 2) - 3.5 * burnt
-        rough = 0.84 + 0.05 * mid + 0.05 * burnt + 0.10 * mud - 0.08 * np.clip(lift, 0, 1)
+        rough = 0.93 + 0.05 * mid + 0.05 * burnt + 0.10 * mud - 0.08 * np.clip(lift, 0, 1)
         metal = np.zeros(shape)
         shade = np.clip(0.80 + 0.32 * lift, 0.35, 1.0)
         gx = np.gradient(gaussian_filter(relief, 0.6), axis=1) * 0.34
         gy = np.gradient(gaussian_filter(relief, 0.6), axis=0) * 0.34
         n = np.stack([-gx, gy, np.ones(shape)], -1)
         n /= np.linalg.norm(n, axis=-1)[..., None]
-        sides.append((colour, n * 127.5 + 127.5, np.stack([shade, rough, metal], -1) * 255, np.array([44, 222, 240.0]) * glow[..., None]))
+        sides.append((colour, n * 127.5 + 127.5, np.stack([shade, rough, metal], -1) * 255, np.array([30, 170, 190.0]) * 0.62 * glow[..., None]))
     # Hors du tissu : la couleur du bord le plus proche, pas de noir qui bave de loin
     near_by = [distance_transform_edt(~mask, return_distances=False, return_indices=True) for mask in (cloth, wine)]
     out = [np.clip(np.concatenate([one[tuple(near_by[0])], two[tuple(near_by[1])]], 1), 0, 255).astype(np.uint8) for one, two in zip(*sides)]
@@ -454,7 +451,7 @@ def main(source=GLB, target=None):
     for p, tri, rim, line, form, card, over, deep, faces_out in pieces:
         spot, way = volume(p, form, deep)
         if card is tier:                                                      # le grand lambeau de gauche se détache de la toile
-            over = over + 0.045 * np.clip((p[:, 0] - 0.75) / 0.25, 0, 1) * np.clip(p[:, 1] / 0.65, 0, 1) ** 2
+            over = over + 0.018 * np.clip((p[:, 0] - 0.75) / 0.25, 0, 1) * np.clip(p[:, 1] / 0.65, 0, 1) ** 2
         spot, turned_n, more = skin_of(p, tri, rim, spot, way, over)
         both = np.concatenate([p, p])
         side = np.r_[np.full(len(p), 0 if faces_out else 1), np.ones(len(p))]

@@ -217,7 +217,7 @@ namespace
 		void Go(const TCHAR* Name, double Seconds, double Rate, double AheadMs, double TurnDeg = 0.0, const TFunction<void()>& Each = TFunction<void()>())
 		{
 			const BSHeroClothClips::FClip* Clip = nullptr;
-			for (const BSHeroClothClips::FClip& One : Hero->Clips) { if (FString(One.Name) == Name) { Clip = &One; } }
+			for (const BSHeroClothClips::FClip& One : Hero->Clips) { if (One.Name && FString(One.Name) == Name) { Clip = &One; } }
 			const int32 Count = FMath::RoundToInt(static_cast<float>(Seconds * Rate));
 			const TArray<FBSPoseBone> Was = From;
 			TArray<FBSPoseBone> Now;
@@ -521,6 +521,37 @@ BS_TEST(FBSHeroClothWideTest, "BestSlayer.HeroCloth.LargeurDeLaCape")
 	}
 	// Les bouts d'os sont en retrait des bords du tissu ; coupe au repos : 27 cm d'un bout à l'autre, `fan` l'ouvre à la course
 	BS_TRUE("27 cm au moins entre les bouts des deux bords", Narrowest > 0.27);
+	BS_PASS;
+}
+
+BS_TEST(FBSHeroClothRightSideOutTest, "BestSlayer.HeroCloth.JamaisRetournee")
+{
+	// Revers, coup final et frappe montante font tournoyer le buste : la cape du Fantassin reste dans son dos, endroit dehors.
+	// Angle entre la toile (chaînes c et g) et le dos, contre celui de la coupe : 90°, elle passe de profil ; 180°, elle est
+	// retournée devant lui. 105° au plus, un éclair au départ du coup.
+	for (const double Rate : {30.0, 60.0, 144.0})
+	{
+		FClothPlay Play(TEXT("fantassin"));
+		const int32 Chest = Play.Skeleton.Find(TEXT("mixamorig_Spine2"));
+		const auto Outward = [](const FVector& C2, const FVector& G2, const FVector& C4) { return FVector::CrossProduct(G2 - C2, C4 - C2).GetSafeNormal(); };
+		const auto Bone = [&Play](const TCHAR* Name) { return Play.Skeleton.Global(Play.Skeleton.Rest, Play.Skeleton.Find(Name)).Pos; };
+		const FVector Cut = Play.Skeleton.Global(Play.Skeleton.Rest, Chest).Rot.Inverse().Rotate(Outward(Bone(TEXT("cape_c_2")), Bone(TEXT("cape_g_2")), Bone(TEXT("cape_c_4"))));
+		double Least = 1.0;
+		const auto Look = [&]
+		{
+			// Cinq points par chaîne, dans l'ordre d, c, m, g, e
+			const TArray<FVector> P = Play.Cloth.Points();
+			const FVector Back = Play.World.Child(Play.Skeleton.Global(Play.Pose, Chest)).Rot.Rotate(Cut);
+			Least = FMath::Min(Least, FVector::DotProduct(Outward(P[6], P[16], P[8]), Back));
+		};
+		Play.Go(TEXT("repos"), 0.6, Rate, 0.0);
+		Play.Go(TEXT("revers"), 0.42, Rate, 1.5, 0.0, Look);
+		Play.Go(TEXT("coup"), 0.75, Rate, 2.5, 0.0, Look);
+		Play.Go(TEXT("repos"), 0.5, Rate, 0.0, 0.0, Look);
+		Play.Go(TEXT("montee"), 0.75, Rate, 4.0, 0.0, Look);
+		Play.Go(TEXT("repos"), 0.5, Rate, 0.0, 0.0, Look);
+		BS_TRUE("la toile ne passe jamais devant le héros", Least > -0.26);
+	}
 	BS_PASS;
 }
 

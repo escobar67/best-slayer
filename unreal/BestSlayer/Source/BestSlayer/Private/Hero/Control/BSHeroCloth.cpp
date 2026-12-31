@@ -20,8 +20,6 @@ namespace
 	constexpr double ClothStance = 1.5;
 	/** Essais pour tenir l'allure `tip_ms` à l'image, du geste entier à la pointe retenue. */
 	constexpr int32 ClothTries = 8;
-	/** Buste qui tournoie : l'étoffe est emmenée à cette allure au plus (rad/s). */
-	constexpr double ClothSpinCap = 14.0;
 	/** Part de vitesse gardée par un point qui frotte le corps ou le sol. */
 	constexpr double ClothRub = 0.9;
 	/** Part d'une poussée du corps qui ne devient pas de la vitesse. */
@@ -39,8 +37,7 @@ namespace
 	constexpr double ClothSnapTurn = 1.2;
 	/** Penché du buste sans effet sur les bornes de l'étoffe ; au-delà (héros couché), elles s'ouvrent d'autant (radians). */
 	constexpr double ClothFreeTilt = 0.6;
-	/** Le buste tourne sans l'étoffe jusque-là (foulées) ; au-delà (coup tournoyant) il l'emmène (radians). Puis elle se recentre (1/s). */
-	constexpr double ClothFreeYaw = 0.6;
+	/** L'étoffe se recentre sur la garde du héros (1/s). */
 	constexpr double ClothRecentre = 4.0;
 	/** Part de sa borne qu'une étoffe couchée rend, vague après vague : tendue par un dash, elle ondule encore. */
 	constexpr double ClothBreath = 0.16;
@@ -147,6 +144,8 @@ void FBSHeroClothConfig::Load(const FBSFlatJson& File, const FString& HeroId)
 	SideDamping = Num(TEXT("side_damping"), SideDamping);
 	Follow = FMath::Clamp(Num(TEXT("follow"), Follow), 0.f, 1.f);
 	TurnShare = FMath::Clamp(Num(TEXT("turn_share"), TurnShare), 0.f, 1.f);
+	FreeYawDeg = FMath::Clamp(Num(TEXT("free_yaw_deg"), FreeYawDeg), 0.f, 90.f);
+	SpinRads = FMath::Max(Num(TEXT("spin_rads"), SpinRads), 0.f);
 	Hold = FMath::Clamp(Num(TEXT("hold"), Hold), 0.f, 1.f);
 	Fan = FMath::Max(Num(TEXT("fan"), Fan), 0.f);
 	TipMs = FMath::Max(Num(TEXT("tip_ms"), TipMs), 1.f);
@@ -671,8 +670,9 @@ double FBSHeroCloth::Face(const FBSPoseBone& World, double Seconds)
 	// L'écart à cette pose se referme, puis le buste reprend ce qui dépasse
 	double Off = bStarted ? Home + (Between(Right, Was) - Home) * std::exp(-ClothRecentre * Seconds) : Home;
 	const double Lead = std::atan2(std::sin(Twist - Off), std::cos(Twist - Off));
-	const double Pull = Lead - FMath::Clamp(Lead, -ClothFreeYaw, ClothFreeYaw);
-	Off += bStarted ? FMath::Clamp(Pull, -ClothSpinCap * Seconds, ClothSpinCap * Seconds) : Pull;
+	const double Free = FMath::DegreesToRadians(static_cast<double>(Config.FreeYawDeg));
+	const double Pull = Lead - FMath::Clamp(Lead, -Free, Free);
+	Off += bStarted ? FMath::Clamp(Pull, -static_cast<double>(Config.SpinRads) * Seconds, static_cast<double>(Config.SpinRads) * Seconds) : Pull;
 	Side = ClothSpin(Right, std::cos(Off), std::sin(Off));
 	Heading = FBSPoseQuat::AroundAxis(FVector(0.0, 0.0, 1.0), Off) * World.Rot;
 	return bStarted ? Between(Was, Side) : 0.0;

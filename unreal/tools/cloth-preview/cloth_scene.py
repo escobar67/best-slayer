@@ -38,6 +38,11 @@ SCENES = {
         "recul": [(0.5, "idle", True, 0, 0, 0), (1.6, "run", True, -4.5, 0, 0)],
         "choc": [(0.5, "idle", True, 0, 0, 0), (0.45, "kit__hit_front", False, -3, 0, 0), (0.7, "kit__hit_heavy", False, -7, 0, 0), (0.8, "idle", True, 0, 0, 0)],
         "ultime": [(0.4, "idle", True, 0, 0, 0), (1.6, "quaternius__ultimate", False, 0, 0, 0)],
+        # Les poses que le jeu montre vraiment à l'arrêt, et les coups qui font tournoyer le buste
+        "garde": [(4.0, "posture__idle", True, 0, 0, 0)],
+        "epaule": [(1.0, "posture__idle", True, 0, 0, 0), (4.0, "posture__idle_epaule", True, 0, 0, 0)],
+        "vrille": [(0.6, "run", True, 7, 0, 0), (0.8, "kit__spin", False, 2, 0, 0), (0.8, "posture__idle", True, 0, 0, 0)],
+        "charge": [(0.4, "posture__idle", True, 0, 0, 0), (1.0, "kit__charge_hold", True, 0, 0, 0), (0.7, "kit__charge_release", False, 3, 0, 0), (0.5, "posture__idle", True, 0, 0, 0)],
     },
     "severe": {
         "repos": [(3.0, "banque__Spell_Simple_Idle_Loop", True, 0, 0, 0)],

@@ -98,6 +98,11 @@ struct BESTSLAYER_API FBSHeroClothConfig
 	float Follow = 1.f;
 	/** Part d'un virage que l'étoffe fait avec le héros ; le reste l'ouvre vers l'extérieur. */
 	float TurnShare = 0.f;
+	/** Le buste tourne sans l'étoffe jusque-là (foulées) ; au-delà (coup tournoyant) il l'emmène. Une demi-cape, loin de la
+	 *  colonne, le veut petit : sinon le haut dépasse le bas et la toile se retourne. */
+	float FreeYawDeg = 34.4f;
+	/** Buste qui tournoie : l'étoffe est emmenée à cette allure au plus (rad/s). */
+	float SpinRads = 14.f;
 	/** Tenue de la nappe : 1, elle garde la largeur et les plis de sa coupe, face au dos du héros ; 0, chaque chaîne pend seule. */
 	float Hold = 0.f;
 	/** Largeur en plus à l'ourlet, en part de la coupe : la cape s'ouvre vers le bas. */

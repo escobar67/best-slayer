@@ -15,7 +15,8 @@ from cloth_scene import SCENES, SPEC, STATURE, UNREAL, Model, cloth_bones, self_
 OUT = os.path.join(UNREAL, "BestSlayer", "Source", "BestSlayer", "Private", "Tests", "BSHeroClothClips.inl")
 RATE = 20
 # (nom dans le test, scénario et rang du geste dans cloth_scene.SCENES)
-CLIPS = [("repos", "repos", 0), ("course", "course", 1), ("dash", "dash", 1), ("coup", "combo", 3), ("choc", "choc", 2)]
+CLIPS = [("repos", "repos", 0), ("course", "course", 1), ("dash", "dash", 1), ("coup", "combo", 3), ("choc", "choc", 2),
+         ("revers", "combo", 2), ("montee", "saut", 1)]
 
 
 def turned(model, pose):
@@ -75,7 +76,7 @@ def main(folder):
                 "// os du corps (x, y, z, w, dix-millièmes). Les os du corps viennent en tête, ceux de l'étoffe suivent.\n"
                 "namespace BSHeroClothClips\n{\n"
                 "\tstruct FClip { const TCHAR* Name; int32 Frames; double Seconds; bool bLoop; const int32* Data; };\n"
-                "\tstruct FHero { const TCHAR* Id; double Stature; int32 Bones; int32 Moving; const TCHAR* const* Names; const int32* Parents; const double* Rest; FClip Clips[5]; };\n"
+                "\tstruct FHero { const TCHAR* Id; double Stature; int32 Bones; int32 Moving; const TCHAR* const* Names; const int32* Parents; const double* Rest; FClip Clips[7]; };\n"
                 + text + "\tconst FHero Heroes[] = {\n" + ",\n".join(listed) + "\n\t};\n}\n")
     print(OUT, os.path.getsize(OUT) // 1024, "Ko")
 

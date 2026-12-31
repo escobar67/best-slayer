@@ -13,10 +13,10 @@
 ## Fait
 - 2026-12-31 (Claude, fil « Capes du Fantassin et de Sévère », branche `claude/project-thread-o4one9`, PR 588 posée sur la PR 595) : **cape du Fantassin modelée par-dessus son
   nouveau corps, étoffes de Sévère plus souples.** `unreal/tools/heros/fantassin_cape.py` : pièce à part, refaite le soir d'après le splash art (toile fine, doublure prune, pan de devant ; patron, plis, 20 os `cape_d/c/m/g/e`, poids, quatre cartes 2K), écrite
-  dans `props/chr_fantassin_tripo_jeu.glb`. Accrochée à `bs_epauliere` ; `waiting` retiré, `free_arm` ajouté (bras gauche libre, il soulève la cape). `glb_cloth.py` contrôle aussi une
+  dans `props/chr_fantassin_tripo_jeu.glb`. Cousue au dos (`mixamorig_Spine2`) : à `bs_epauliere`, elle se tordait et se retournait dans les coups (vu sur le PC le 31/12, corrigé le soir : réglages `free_yaw_deg`, `spin_rads`, test `JamaisRetournee`) ; `waiting` retiré, `free_arm` ajouté (bras gauche libre, il soulève la cape). `glb_cloth.py` contrôle aussi une
   étoffe faite en pièce à part. `BSHeroCloth` : une étoffe qui repart de zéro prend tout de suite la garde du héros et se pose en 2 s simulées ; `top_share` retient le haut des pans.
   `cloth-preview/vue_jeu.py` : étoffes vues par la caméra du jeu, sans PC. Q-106. Preuves : `production/qa/evidence/unreal-capes-2026-12-31/` (aperçus hors moteur).
-  **Jamais compilé MSVC ni vu en jeu : P121.** Reste : portraits et splash montrent encore l'ancienne cape.
+  **Version corrigée jamais vue en jeu : P121.** Reste : robe de Sévère ouverte dans le dos et froissée à la taille à l'arrêt (vu sur le PC) ; portraits et splash montrent encore l'ancienne cape.
 - 2026-12-31 (Claude, PR posée sur la 582) : **nouveau Fantassin sans cape dans Unreal** (modèle fourni par Juan David, Q-120). Préparé par `unreal/tools/heros/fantassin_sans_cape.py`
   (os remis au repère du jeu, 53 gestes recalés, poing fermé sur l'épée, lames contre le dos, lueur des fissures), masque de matières recuit, `etoffes.json > fantassin > waiting` : ni os
   ni simulation de cape, bras gauche libre. Preuves : `production/qa/evidence/unreal-fantassin-sans-cape-2026-12-31/`. **Jamais compilé MSVC ni vu en jeu : P120.**
