@@ -25,6 +25,8 @@ struct BESTSLAYER_API FBSOfferTuning
 	/** Offres de suite sans carte rare avant la protection contre la malchance ; 0 = désactivée. */
 	int32 PityAfterOffers = 0;
 	int32 RerollsPerGame = 3;
+	/** À partir de ce niveau, chaque offre a au moins une carte qui change la façon de jouer ; 0 = jamais. */
+	int32 TurningFromLevel = 0;
 
 	bool Load(const FBSFlatJson& Progression, TArray<FString>& OutErrors);
 };
@@ -45,6 +47,8 @@ struct BESTSLAYER_API FBSOfferRequest
 	/** Cartes que le joueur n'a pas encore ouvertes au Foyer. */
 	TArray<FString> LockedItems;
 	int32 PityMisses = 0;
+	/** Au moins une carte à effet dans l'offre (FBSOfferTuning::TurningFromLevel). */
+	bool bTurning = false;
 	/** Relance ou carte de remplacement : flux « loot_reroll », sans décaler les offres suivantes. */
 	bool bReroll = false;
 };
@@ -99,6 +103,11 @@ namespace BSLootOffer
 	 */
 	BESTSLAYER_API TArray<FBSItemDef> RollChoices(const FBSItemCatalog& Catalog, const FBSOfferTuning& Tuning, FBSRngStreams& Streams,
 		const FBSOfferRequest& Request, const FBSUniqueMaker& MakeUnique);
+
+	/** Carte qui change la façon de jouer : elle porte un effet, pas seulement des pourcentages. */
+	BESTSLAYER_API bool ChangesPlay(const FBSItemDef& Item);
+	/** Sans carte à effet, l'une des cartes ordinaires cède sa place à la moins rare qui en porte un ; tirage dans le flux de l'offre. */
+	BESTSLAYER_API TArray<FString> EnsureTurning(FBSGameRng& Rng, const TArray<FString>& Offer, const TArray<FBSItemDef>& Items, const FBSInventory& Owned);
 
 	/**
 	 * Clés de stats des augments de kit de HeroId qui n'apporteraient plus rien : la stat visée est à sa borne (plafond

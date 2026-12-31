@@ -337,7 +337,7 @@ namespace BSRunHudTestUtil
 			Files = LoadFiles();
 			BSMenuCatalog::Build(Files, FBSMenuAvailability(), Menu, Errors);
 			const FBSFlatJson Loot = bTuned ? TunedJson("reglages/loot_items.json") : Json("loot_items.json");
-			Data.Load(Loot, Json("progression.json"), bTuned ? TunedJson("reglages/currencies.json") : Json("currencies.json"), Json("mutators.json"), Json("stats.json"), Errors);
+			Data.Load(Loot, bTuned ? TunedJson("reglages/progression.json") : Json("progression.json"), bTuned ? TunedJson("reglages/currencies.json") : Json("currencies.json"), Json("mutators.json"), Json("stats.json"), Errors);
 			Forms.Load(Loot, Errors);
 			Art = CardArt();
 		}
@@ -356,6 +356,12 @@ namespace BSRunHudTestUtil
 	};
 	/** Vrai : les écrans lisent les réglages d'Unreal (cloud seulement). */
 	inline bool& Tuned() { static bool bOn = false; return bOn; }
+	/** Le temps d'un test, lit les réglages d'Unreal. */
+	struct FTunedScope
+	{
+		FTunedScope() { Tuned() = true; }
+		~FTunedScope() { Tuned() = false; }
+	};
 	inline const FWorld& World()
 	{
 		static FWorld W;
@@ -684,6 +690,93 @@ BS_TEST(FBSRunHudPreviewTest, "BestSlayer.Interface.CardBeforeAfter")
 	BS_FALSE("bonus annoncé en double", Says(TEXT("canalisation_commun"), TEXT("+30")));
 	BS_TRUE("effet spécial gardé", Says(TEXT("recharge_legendaire"), TEXT("foudroie")));
 	BS_TRUE("effet sans valeur gardé", Says(TEXT("vitalite_legendaire"), TEXT("onde")));
+	BS_PASS;
+}
+
+BS_TEST(FBSRunHudLookTest, "BestSlayer.Interface.CardSaysWhatChanges")
+{
+	// Une carte qui achève ou rapproche une transformation dit en une phrase ce qui changera à l'écran
+	using namespace BSRunHudTestUtil;
+	const FTunedScope Tuning;
+	int32 All = 0;
+	for (const FString& Hero : BSMenuCatalog::HeroIds())
+	{
+		FPlay P(Hero, {TEXT("puissance_commun"), TEXT("puissance_rare"), TEXT("canalisation_commun"), TEXT("canalisation_rare")});
+		for (const FBSItemDef& Item : World().Data.Items.ItemsForHero(Hero))
+		{
+			const FBSRunOfferView V = Offer(P, {*Item.Id});
+			if (V.Extras[0].Look.IsEmpty()) { continue; }
+			FRecorder C;
+			BSRunOfferBoard::Paint(C, V);
+			FString Joined;
+			for (const FRecorder::FLine& L : C.Lines) { Joined += L.Text + FString(TEXT(" ")); }
+			++All;
+			const bool bSays = Joined.Contains(V.Extras[0].Look);
+			BS_TRUE("la carte dit ce qui changera à l'écran", bSays);
+		}
+	}
+	BS_TRUE("des cartes mènent à une transformation", All > 40);
+	// Les cas serrés, aux trois formats : rien ne déborde, avec la phrase au-dessus de la jauge ou au bas de l'image
+	for (const float Width : {1440.f, 1920.f, 2520.f})
+	{
+		const FString Tail = Width < 1500.f ? TEXT("_4_3") : Width > 2000.f ? TEXT("_21_9") : TEXT("");
+		FPlay Dawn(TEXT("fantassin"), {TEXT("puissance_commun"), TEXT("canalisation_commun"), TEXT("canalisation_rare")});
+		FBSRunOfferView V = Offer(Dawn, {TEXT("canalisation_super_rare"), TEXT("recall_rust_marks_epique"), TEXT("puissance_rare")});
+		FRecorder C(Width);
+		BSRunOfferBoard::Paint(C, V);
+		BS_TRUE("offre lisible", Fault(C, *(FString(TEXT("offre_builds_apres")) + Tail)).IsEmpty());
+		for (FBSRunOfferExtra& E : V.Extras) { E.Look = FString(); }
+		FRecorder Old(Width);
+		BSRunOfferBoard::Paint(Old, V);
+		BS_TRUE("offre d'avant lisible", Fault(Old, *(FString(TEXT("offre_builds_avant")) + Tail)).IsEmpty());
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSRunHudTurningTest, "BestSlayer.Interface.OfferChangesPlay")
+{
+	// Dès le niveau 9, chaque offre a une carte à effet ; avant, rien ne change ; la même graine redonne les mêmes cartes
+	using namespace BSRunHudTestUtil;
+	const FTunedScope Tuning;
+	const int32 From = World().Data.Offers.TurningFromLevel;
+	BS_EQ("réglé au niveau 9", From, 9);
+	int32 Before = 0;
+	for (int32 Seed = 1; Seed <= 400; ++Seed)
+	{
+		for (const FString& Hero : BSMenuCatalog::HeroIds())
+		{
+			const TArray<FBSItemDef> Items = World().Data.Items.ItemsForHero(Hero);
+			const auto Roll = [&](bool bTurning)
+			{
+				FBSRngStreams Streams;
+				Streams.BeginMatch(static_cast<uint64>(Seed));
+				FBSOfferRequest Ask;
+				Ask.HeroId = Hero;
+				Ask.bTurning = bTurning;
+				Ask.Inventory.Add(TEXT("puissance_rare"));
+				Ask.LockedItems = World().Data.Items.Find(TEXT("frenesie")) ? TArray<FString>{TEXT("frenesie")} : TArray<FString>();
+				return BSLootOffer::RollChoices(World().Data.Items, World().Data.Offers, Streams, Ask, FBSUniqueMaker());
+			};
+			const TArray<FBSItemDef> Free = Roll(false), Kept = Roll(true), Again = Roll(true);
+			const auto Turns = [](const TArray<FBSItemDef>& Cards) { for (const FBSItemDef& C : Cards) { if (BSLootOffer::ChangesPlay(C)) { return true; } } return false; };
+			Before += Turns(Free) ? 0 : 1;
+			BS_TRUE("une carte change la façon de jouer", Turns(Kept));
+			BS_EQ("toujours trois cartes", Kept.Num(), 3);
+			int32 Same = 0;
+			for (int32 I = 0; I < 3; ++I)
+			{
+				BS_TRUE("même graine, mêmes cartes", Kept[I].Id == Again[I].Id);
+				BS_FALSE("une carte non ouverte ne sort jamais", Kept[I].Id == FString(TEXT("frenesie")));
+				Same += Kept[I].Id == Free[I].Id ? 1 : 0;
+			}
+			BS_TRUE("une seule carte cède sa place, et seulement s'il le faut", Same == (Turns(Free) ? 3 : 2));
+			BS_FALSE("deux cartes identiques", Kept[0].Id == Kept[1].Id || Kept[1].Id == Kept[2].Id || Kept[0].Id == Kept[2].Id);
+		}
+	}
+	BS_TRUE("sans la règle, des offres n'avaient que des pourcentages", Before > 0);
+#ifdef BS_CLOUD_TESTS
+	if (std::getenv("BS_FORMES")) { std::printf("offres sans carte à effet avant la règle : %d sur 1600\n", Before); }
+#endif
 	BS_PASS;
 }
 

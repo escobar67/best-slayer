@@ -253,6 +253,7 @@ TArray<FBSItemDef> FBSRunProgression::Roll(FBSPlayerProgress& P, bool bBoss, con
 	R.MinRarity = MinRarity;
 	R.PityMisses = P.PityMisses;
 	R.bReroll = bReroll;
+	R.bTurning = bFull && Data->Offers.TurningFromLevel > 0 && P.Level >= Data->Offers.TurningFromLevel;
 	R.LockedItems = LockedCards;
 	if (P.Stats)
 	{

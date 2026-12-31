@@ -42,6 +42,7 @@ bool FBSOfferTuning::Load(const FBSFlatJson& Progression, TArray<FString>& OutEr
 	KitOfferChance = BSProgressionNum::Exact(R.Num(TEXT("kit_offer_chance")));
 	PityAfterOffers = R.OptInt(TEXT("pity_after_offers"), 0);
 	RerollsPerGame = R.Int(TEXT("rerolls_per_game"));
+	TurningFromLevel = R.OptInt(TEXT("turning_from_level"), 0);
 	return OutErrors.Num() == Before;
 }
 
@@ -212,6 +213,39 @@ TArray<FString> BSLootOffer::ApplyPity(FBSGameRng& Rng, const TArray<FString>& O
 	return Out;
 }
 
+bool BSLootOffer::ChangesPlay(const FBSItemDef& Item)
+{
+	return !Item.Special.IsEmpty() || Item.Id == UniqueSlotId();
+}
+
+TArray<FString> BSLootOffer::EnsureTurning(FBSGameRng& Rng, const TArray<FString>& Offer, const TArray<FBSItemDef>& Items, const FBSInventory& Owned)
+{
+	using namespace BSLootOfferDetail;
+	TArray<int32> Plain, Kit;
+	for (int32 i = 0; i < Offer.Num(); ++i)
+	{
+		const FBSItemDef* Card = FindIn(Items, Offer[i]);
+		if (!Card) { continue; }
+		if (ChangesPlay(*Card)) { return Offer; }
+		(Card->IsKitItem() ? Kit : Plain).Add(i);
+	}
+	// L'augment du héros reste, tant qu'une autre carte peut céder sa place
+	const TArray<int32>& Places = Plain.Num() > 0 ? Plain : Kit;
+	if (Places.Num() == 0) { return Offer; }
+	const int32 Place = Places[Rng.PickIndex(Places.Num())];
+	TArray<int32> Candidates = Available(Items, Owned, Without(Offer, Place));
+	const int32 Floor = FindIn(Items, Offer[Place])->RarityRank(); // jamais moins rare que la carte remplacée
+	Candidates.RemoveAll([&Items, Floor](int32 i) { return !ChangesPlay(Items[i]) || Items[i].Id == UniqueSlotId() || Items[i].RarityRank() < Floor; });
+	int32 Lowest = 99;
+	for (const int32 i : Candidates) { Lowest = FMath::Min(Lowest, Items[i].RarityRank()); }
+	Candidates.RemoveAll([&Items, Lowest](int32 i) { return Items[i].RarityRank() != Lowest; });
+	if (Candidates.Num() == 0) { return Offer; }
+	SortById(Candidates, Items);
+	TArray<FString> Out = Offer;
+	Out[Place] = Items[Candidates[Rng.PickIndex(Candidates.Num())]].Id;
+	return Out;
+}
+
 TArray<FBSItemDef> BSLootOffer::RollChoices(const FBSItemCatalog& Catalog, const FBSOfferTuning& Tuning, FBSRngStreams& Streams,
 	const FBSOfferRequest& Request, const FBSUniqueMaker& MakeUnique)
 {
@@ -249,6 +283,7 @@ TArray<FBSItemDef> BSLootOffer::RollChoices(const FBSItemCatalog& Catalog, const
 	TArray<FString> Ids = Generate(*Rng, Weights, Items, Request.Inventory, Request.Count, Catalog.FindAffinity(Request.HeroId));
 	Ids = EnsureKitCard(*Rng, Ids, Items, Request.Inventory, Tuning.KitOfferChance);
 	Ids = ApplyPity(*Rng, Ids, Items, Request.Inventory, Request.PityMisses, Tuning.PityAfterOffers);
+	if (Request.bTurning) { Ids = EnsureTurning(*Rng, Ids, Items, Request.Inventory); }
 
 	const auto AddUnique = [&]()
 	{
