@@ -1,0 +1,2 @@
+﻿[2026.12.31-15.47.42:425][  0]LogBestSlayer: Partie de contrôle : captures et mesures dans ../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport
+[2026.12.31-15.50.44:900][747]LogBestSlayer: Partie de contrôle terminée (victoire) : ../../../../../Documents/bs-unreal-lot1/unreal/BestSlayer/Saved/PlayReport/play_report.json
