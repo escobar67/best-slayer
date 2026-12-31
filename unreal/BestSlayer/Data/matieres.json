@@ -1336,6 +1336,9 @@
 		},
 		"severe": {
 			"_signature": "Instruments de mesure et robe d'office.",
+			"sauf": [
+				"SEVERE_TRAINE"
+			],
 			"emplacements": {
 				"A": {
 					"planche": "laiton_gradue",
@@ -1357,9 +1360,9 @@
 						"gain": 1.0,
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
-						"rugosite_decalage": -0.023,
-						"compense": 1.034,
-						"metal": 0.767
+						"rugosite_decalage": -0.022,
+						"compense": 1.002,
+						"metal": 0.766
 					}
 				},
 				"C": {
@@ -1380,10 +1383,10 @@
 					},
 					"accord": {
 						"gain": 1.0,
-						"saturation": 0.934,
+						"saturation": 0.933,
 						"rugosite_echelle": 0.622,
 						"rugosite_decalage": 0.281,
-						"compense": 1.066,
+						"compense": 1.048,
 						"metal": 0
 					}
 				}

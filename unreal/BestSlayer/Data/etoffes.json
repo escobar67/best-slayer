@@ -143,12 +143,12 @@
 				"kit__dash_attack"
 			],
 			"colliders": [
-				{ "bone": "mixamorig_RightUpLeg", "to": "mixamorig_LeftUpLeg", "radius": 0.12 },
+				{ "bone": "mixamorig_RightUpLeg", "to": "mixamorig_LeftUpLeg", "radius": 0.15 },
 				{ "bone": "mixamorig_LeftUpLeg", "to": "mixamorig_LeftLeg", "radius": 0.1 },
 				{ "bone": "mixamorig_RightUpLeg", "to": "mixamorig_RightLeg", "radius": 0.1 },
 				{ "bone": "mixamorig_LeftLeg", "to": "mixamorig_LeftFoot", "radius": 0.105 },
 				{ "bone": "mixamorig_RightLeg", "to": "mixamorig_RightFoot", "radius": 0.105 },
-				{ "bone": "mixamorig_Hips", "to": "mixamorig_Spine1", "radius": 0.15 }
+				{ "bone": "mixamorig_Hips", "to": "mixamorig_Spine1", "radius": 0.185 }
 			],
 			"sheets": [
 				{
@@ -319,6 +319,20 @@
 								[-0.36, -0.17, 0.03]
 							]
 						}
+					]
+				},
+				{
+					"name": "traine",
+					"_doc": "Pan de dos modelé à part (unreal/tools/heros/severe_traine.py) : il ferme l'ouverture entre les deux pans, sous le drapé. Toujours la dernière nappe.",
+					"parent": "mixamorig_Hips",
+					"stiffness": [90, 34, 15, 8, 6],
+					"spread": [0.8, 1.15],
+					"chains": [
+						{ "name": "traine_a", "points": [[0.2, 0.01, 1.24], [0.21, 0.045, 0.98], [0.225, 0.055, 0.71], [0.25, 0.075, 0.48], [0.285, 0.1, 0.25], [0.32, 0.14, 0.03]] },
+						{ "name": "traine_b", "points": [[0.1, 0.03, 1.24], [0.105, 0.128, 0.98], [0.115, 0.132, 0.71], [0.125, 0.12, 0.48], [0.145, 0.15, 0.25], [0.165, 0.2, 0.03]] },
+						{ "name": "traine_c", "points": [[0, 0.03, 1.24], [0, 0.145, 0.98], [0, 0.15, 0.71], [0, 0.135, 0.48], [0, 0.165, 0.25], [0, 0.22, 0.03]] },
+						{ "name": "traine_d", "points": [[-0.1, 0.03, 1.24], [-0.105, 0.128, 0.98], [-0.115, 0.132, 0.71], [-0.125, 0.12, 0.48], [-0.145, 0.15, 0.25], [-0.165, 0.2, 0.03]] },
+						{ "name": "traine_e", "points": [[-0.2, 0.01, 1.24], [-0.21, 0.045, 0.98], [-0.225, 0.055, 0.71], [-0.25, 0.075, 0.48], [-0.285, 0.1, 0.25], [-0.32, 0.14, 0.03]] }
 					]
 				}
 			]

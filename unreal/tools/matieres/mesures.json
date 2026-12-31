@@ -626,14 +626,14 @@
 		},
 		"apres": {
 			"A": {
-				"luminance": 0.278,
+				"luminance": 0.279,
 				"saturation": 0.536,
 				"rugosite": 0.574,
 				"metal": 0.75,
-				"nu": 0.021,
+				"nu": 0.02,
 				"coulures": 0.0,
-				"teinte": 0.979,
-				"ecart": 0.502
+				"teinte": 0.98,
+				"ecart": 0.492
 			},
 			"C": {
 				"luminance": 0.017,
@@ -643,10 +643,10 @@
 				"nu": 0.0,
 				"coulures": 0.0,
 				"teinte": 1.0,
-				"ecart": 1.512
+				"ecart": 1.503
 			}
 		},
-		"empreinte": "17358ce9d0924998"
+		"empreinte": "259d56eb7e70dc86"
 	},
 	"breche": {
 		"avant": {

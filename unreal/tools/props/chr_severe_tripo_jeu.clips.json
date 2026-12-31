@@ -1,0 +1,387 @@
+{
+	"_doc": "Clips de severe exportés par unreal/tools/export_roster_glb.gd : nom dans le GLB → clip Godot, durée, boucle, méta (impact = s). kit_clips = roster_animator.gd > KIT_CLIPS (moment de jeu → clip dédié) ; profile = PROFILES après la banque (clips de repli et locomotion) ; props = accessoires placés par le jeu, hors du GLB du héros.",
+	"clips": {
+		"Air_Cast": {
+			"godot": "Air_Cast",
+			"length_s": 0.6667,
+			"loop": false,
+			"meta": {}
+		},
+		"Cast_Left": {
+			"godot": "Cast_Left",
+			"length_s": 0.4583,
+			"loop": false,
+			"meta": {}
+		},
+		"Cast_Right": {
+			"godot": "Cast_Right",
+			"length_s": 0.4583,
+			"loop": false,
+			"meta": {}
+		},
+		"Cast_Split": {
+			"godot": "Cast_Split",
+			"length_s": 0.6667,
+			"loop": false,
+			"meta": {}
+		},
+		"Charge": {
+			"godot": "Charge",
+			"length_s": 1.0417,
+			"loop": false,
+			"meta": {}
+		},
+		"Crown": {
+			"godot": "Crown",
+			"length_s": 0.7917,
+			"loop": false,
+			"meta": {}
+		},
+		"Dash": {
+			"godot": "Dash",
+			"length_s": 0.375,
+			"loop": false,
+			"meta": {}
+		},
+		"Death01": {
+			"godot": "Death01",
+			"length_s": 2.375,
+			"loop": false,
+			"meta": {}
+		},
+		"Float": {
+			"godot": "Float",
+			"length_s": 1.4583,
+			"loop": true,
+			"meta": {}
+		},
+		"Hit_Chest": {
+			"godot": "Hit_Chest",
+			"length_s": 0.3333,
+			"loop": false,
+			"meta": {}
+		},
+		"Hover": {
+			"godot": "Hover",
+			"length_s": 1.875,
+			"loop": true,
+			"meta": {}
+		},
+		"Idle": {
+			"godot": "Idle",
+			"length_s": 2.6667,
+			"loop": true,
+			"meta": {}
+		},
+		"Land": {
+			"godot": "Land",
+			"length_s": 0.5417,
+			"loop": false,
+			"meta": {}
+		},
+		"Rise": {
+			"godot": "Rise",
+			"length_s": 0.5417,
+			"loop": false,
+			"meta": {}
+		},
+		"Seal": {
+			"godot": "Seal",
+			"length_s": 0.5417,
+			"loop": false,
+			"meta": {}
+		},
+		"banque__Death01": {
+			"godot": "banque/Death01",
+			"length_s": 2.375,
+			"loop": false,
+			"meta": {}
+		},
+		"banque__Eclat_Double": {
+			"godot": "banque/Eclat_Double",
+			"length_s": 0.5,
+			"loop": false,
+			"meta": {}
+		},
+		"banque__Explosion": {
+			"godot": "banque/Explosion",
+			"length_s": 0.8,
+			"loop": false,
+			"meta": {}
+		},
+		"banque__Hit_Chest": {
+			"godot": "banque/Hit_Chest",
+			"length_s": 0.3333,
+			"loop": false,
+			"meta": {}
+		},
+		"banque__Hit_Head": {
+			"godot": "banque/Hit_Head",
+			"length_s": 0.4167,
+			"loop": false,
+			"meta": {}
+		},
+		"banque__Idle_Loop": {
+			"godot": "banque/Idle_Loop",
+			"length_s": 2.5,
+			"loop": true,
+			"meta": {}
+		},
+		"banque__Incantation": {
+			"godot": "banque/Incantation",
+			"length_s": 2.0,
+			"loop": true,
+			"meta": {}
+		},
+		"banque__Interact": {
+			"godot": "banque/Interact",
+			"length_s": 2.0,
+			"loop": false,
+			"meta": {}
+		},
+		"banque__Pistol_Aim_Neutral": {
+			"godot": "banque/Pistol_Aim_Neutral",
+			"length_s": 0.1667,
+			"loop": false,
+			"meta": {}
+		},
+		"banque__Pistol_Aim_Up": {
+			"godot": "banque/Pistol_Aim_Up",
+			"length_s": 0.1667,
+			"loop": false,
+			"meta": {}
+		},
+		"banque__Poussee_Double": {
+			"godot": "banque/Poussee_Double",
+			"length_s": 1.0,
+			"loop": false,
+			"meta": {}
+		},
+		"banque__Punch_Cross": {
+			"godot": "banque/Punch_Cross",
+			"length_s": 1.0,
+			"loop": false,
+			"meta": {}
+		},
+		"banque__Punch_Cross_Gauche": {
+			"godot": "banque/Punch_Cross_Gauche",
+			"length_s": 1.0,
+			"loop": false,
+			"meta": {}
+		},
+		"banque__Punch_Jab": {
+			"godot": "banque/Punch_Jab",
+			"length_s": 0.8333,
+			"loop": false,
+			"meta": {}
+		},
+		"banque__Spell_Simple_Enter": {
+			"godot": "banque/Spell_Simple_Enter",
+			"length_s": 0.5,
+			"loop": false,
+			"meta": {}
+		},
+		"banque__Spell_Simple_Exit": {
+			"godot": "banque/Spell_Simple_Exit",
+			"length_s": 0.4167,
+			"loop": false,
+			"meta": {}
+		},
+		"banque__Spell_Simple_Idle_Loop": {
+			"godot": "banque/Spell_Simple_Idle_Loop",
+			"length_s": 2.0833,
+			"loop": true,
+			"meta": {}
+		},
+		"banque__Spell_Simple_Shoot": {
+			"godot": "banque/Spell_Simple_Shoot",
+			"length_s": 0.5,
+			"loop": false,
+			"meta": {}
+		},
+		"kit__charge_release": {
+			"godot": "kit/charge_release",
+			"length_s": 0.67,
+			"loop": false,
+			"meta": {
+				"impact": 0.3015
+			}
+		},
+		"kit__combo_1": {
+			"godot": "kit/combo_1",
+			"length_s": 0.68,
+			"loop": false,
+			"meta": {
+				"impact": 0.102
+			}
+		},
+		"kit__combo_2": {
+			"godot": "kit/combo_2",
+			"length_s": 0.68,
+			"loop": false,
+			"meta": {
+				"impact": 0.102
+			}
+		},
+		"kit__combo_3": {
+			"godot": "kit/combo_3",
+			"length_s": 0.8,
+			"loop": false,
+			"meta": {
+				"impact": 0.333333333333333
+			}
+		},
+		"kit__dash": {
+			"godot": "kit/dash",
+			"length_s": 0.38,
+			"loop": false,
+			"meta": {}
+		},
+		"kit__dash_attack": {
+			"godot": "kit/dash_attack",
+			"length_s": 0.46,
+			"loop": false,
+			"meta": {
+				"impact": 0.164285714285714
+			}
+		},
+		"kit__ember_rise": {
+			"godot": "kit/ember_rise",
+			"length_s": 0.7,
+			"loop": false,
+			"meta": {
+				"impact": 0.2
+			}
+		},
+		"kit__hit_front": {
+			"godot": "kit/hit_front",
+			"length_s": 0.33,
+			"loop": false,
+			"meta": {}
+		},
+		"kit__hit_heavy": {
+			"godot": "kit/hit_heavy",
+			"length_s": 0.42,
+			"loop": false,
+			"meta": {}
+		},
+		"kit__jump_start": {
+			"godot": "kit/jump_start",
+			"length_s": 0.54,
+			"loop": false,
+			"meta": {}
+		},
+		"kit__land": {
+			"godot": "kit/land",
+			"length_s": 0.54,
+			"loop": false,
+			"meta": {}
+		},
+		"kit__plunge": {
+			"godot": "kit/plunge",
+			"length_s": 0.67,
+			"loop": false,
+			"meta": {
+				"impact": 0.3015
+			}
+		},
+		"kit__run_start": {
+			"godot": "kit/run_start",
+			"length_s": 0.3,
+			"loop": false,
+			"meta": {}
+		},
+		"kit__run_stop": {
+			"godot": "kit/run_stop",
+			"length_s": 0.36,
+			"loop": false,
+			"meta": {}
+		},
+		"kit__skill": {
+			"godot": "kit/skill",
+			"length_s": 0.54,
+			"loop": false,
+			"meta": {
+				"impact": 0.135
+			}
+		},
+		"kit__ult_windup": {
+			"godot": "kit/ult_windup",
+			"length_s": 0.8,
+			"loop": false,
+			"meta": {}
+		},
+		"kit__ultimate": {
+			"godot": "kit/ultimate",
+			"length_s": 0.79,
+			"loop": false,
+			"meta": {}
+		}
+	},
+	"kit_clips": {
+		"air": "Hover",
+		"attack_1": "kit__combo_1",
+		"attack_2": "kit__combo_2",
+		"attack_3": "kit__combo_3",
+		"charge": "banque__Incantation",
+		"charge_release": "kit__charge_release",
+		"dash": "kit__dash",
+		"dash_attack": "kit__dash_attack",
+		"hit": "kit__hit_front",
+		"hit_heavy": "kit__hit_heavy",
+		"jump": "kit__jump_start",
+		"jump_cancel": "kit__ember_rise",
+		"land": "kit__land",
+		"plunge": "kit__plunge",
+		"run_start": "kit__run_start",
+		"run_stop": "kit__run_stop",
+		"skill": "kit__skill",
+		"ult_windup": "kit__ult_windup",
+		"ultimate": "kit__ultimate"
+	},
+	"profile": {
+		"air": "Hover",
+		"charge": "banque__Spell_Simple_Enter",
+		"charge_hold": "banque__Incantation",
+		"combo": [
+			"banque__Punch_Cross_Gauche",
+			"banque__Punch_Cross",
+			"banque__Explosion"
+		],
+		"dash": "Dash",
+		"death": "banque__Death01",
+		"hit": "banque__Hit_Chest",
+		"idle": "banque__Spell_Simple_Idle_Loop",
+		"jump": "Rise",
+		"jump_time": 0.45,
+		"land": "Land",
+		"plunge": "Air_Cast",
+		"release": "banque__Punch_Cross",
+		"run": "Float",
+		"skill": "banque__Interact",
+		"stride": 6.5,
+		"ultimate": "Crown"
+	},
+	"props": [
+		{
+			"glb": "res://assets/models/weapons/wpn_croissant_severe.glb",
+			"node": "Outils",
+			"position_m": [
+				0.57,
+				0.83,
+				-0.22
+			],
+			"rotation_deg": [
+				0.0,
+				0.0,
+				0.0
+			],
+			"scale": [
+				1.0,
+				1.0,
+				1.0
+			]
+		}
+	],
+	"rig_yaw_deg_en_jeu": -179.999984741211
+}

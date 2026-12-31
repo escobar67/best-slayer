@@ -290,7 +290,7 @@ namespace
 
 BS_TEST(FBSHeroClothBonesTest, "BestSlayer.HeroCloth.OsDuModele")
 {
-	const int32 Wanted[3] = {20, 40, 12};
+	const int32 Wanted[3] = {20, 65, 12};
 	for (int32 I = 0; I < 3; ++I)
 	{
 		FClothRun Run(ClothHeroes[I]);
