@@ -56,7 +56,7 @@
 	},
 	"heroes": {
 		"fantassin": {
-			"_doc": "Demi-pan de laine lourde modelé par-dessus le corps (unreal/tools/heros/fantassin_cape.py) : il sort de sous l'épaulière gauche et tombe au mollet, sans couvrir le bras droit. cape_d longe la colonne, c, m, g s'écartent, e longe le bras gauche. Points changés : relancer fantassin_cape.py puis bake_clips.py. free_arm : la cape pend derrière le bras gauche, qui garde ses gestes entiers.",
+			"_doc": "Toile fine modelée par-dessus le corps (unreal/tools/heros/fantassin_cape.py) : elle sort de sous l'épaulière gauche et tombe en biais jusqu'au genou, sans couvrir le bras droit. cape_d longe la colonne, c, m, g s'écartent, e longe le bras gauche. Points changés : relancer fantassin_cape.py puis bake_clips.py. free_arm : la cape pend derrière le bras gauche, qui garde ses gestes entiers.",
 			"free_arm": true,
 			"enabled": true,
 			"gravity": 9.8,

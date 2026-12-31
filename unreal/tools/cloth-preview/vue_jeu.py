@@ -2,7 +2,7 @@
 modèle préparé, vrais clips, vraie simulation (cloth_scene.py). Complète render.py, qui cadre le héros seul en studio.
 
 Usage : python vue_jeu.py <heros> <prepare.glb> <dossier> <vue> <scénario:instant> [<scénario:instant> …]
-vue : jeu (caméra du joueur, recadrée sur le héros), dos (de près), cote (profil, pour lire la traînée).
+vue : jeu (caméra du joueur, recadrée sur le héros), dos (de près), cote (profil, pour lire la traînée), face (trois quarts avant gauche).
 Une image par instant, `<vue>_<scénario>_<instant>.png`. Lancer plusieurs fois en même temps pour aller plus vite ; BS_BROUILLON=1 : images d'essai.
 Il faut bpy, numpy et Pillow, et g++ pour la simulation.
 """
@@ -20,7 +20,7 @@ from cloth_scene import STATURE, UNREAL, Model, simulate, to_scene, track, turn_
 
 RATE = 60
 FOV_DEG = 70.0   # vertical (BSBossFraming.h > VerticalFovDeg)
-SIZES = {"jeu": (1280, 720), "dos": (560, 720), "cote": (560, 720)}
+SIZES = {"jeu": (1280, 720), "dos": (560, 720), "cote": (560, 720), "face": (560, 720)}
 
 
 def camera_rule():
@@ -74,7 +74,7 @@ def aim(s, view, ahead, lift):
         s.render.border_min_x, s.render.border_max_x, s.render.border_min_y, s.render.border_max_y = 0.16, 0.54, 0.08, 0.86
         return
     look = up * (0.95 + lift)
-    away = -ahead * 2.7 + right * 0.5 if view == "dos" else -right * 2.9 - ahead * 0.7
+    away = {"dos": -ahead * 2.7 + right * 0.5, "cote": -right * 2.9 - ahead * 0.7, "face": ahead * 2.6 - right * 1.0}[view]
     s.camera.location = look + away + up * 0.35
     s.camera.rotation_euler = (look - s.camera.location).to_track_quat("-Z", "Y").to_euler()
 

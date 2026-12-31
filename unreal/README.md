@@ -88,7 +88,7 @@ Lancer : `UnrealEditor.exe <uproject> "/Game/BestSlayer/Maps/L_Fonderie?game=/Sc
 
 Les modèles de la tranche (`tools/models.json`) : le **Fantassin** (corps Tripo, épée, lames et 53 clips,
 préparé par `tools/heros/fantassin_sans_cape.py`, cape posée par `tools/heros/fantassin_cape.py` dans `tools/props/` ; Godot n'y sert plus ; aperçu sans Unreal :
-`tools/heros/apercu.py` ; `models.json > budget` : 54 000 triangles cape comprise et cartes 4K, au-dessus de la norme, voulu), Faucheur, Tank, Pétard, Tireur et Contremaître (GLB Tripo du jeu).
+`tools/heros/apercu.py` ; `models.json > budget` : 56 000 triangles cape comprise et cartes 4K, au-dessus de la norme, voulu), Faucheur, Tank, Pétard, Tireur et Contremaître (GLB Tripo du jeu).
 
 Ajoutés pour la partie complète (Match) : **Sévère, Demain-9, Brèche** tels qu'en jeu (scènes `chr_<id>_tripo.tscn`
 exportées par `tools/export_roster_glb.gd <id>` : banque reciblée, kit, incantation de Demain-9 ; clips et accessoires
@@ -156,7 +156,7 @@ Règles :
   lerp(min, 1, r), le facteur reste 1) et le liseré `presentation.json > readability` (remplace celui
   du jeu ; `albedo` = part de la teinte de la matière). Relancer `setup_materials.py` après un changement. Contrôle sans Unreal : `tools/check_materials.py` (module cloud `modeles`).
 - **Cape du Fantassin** : pièce à part (matière `FANTASSIN_CAPE`), modelée par `tools/heros/fantassin_cape.py` dans `tools/props/chr_fantassin_tripo_jeu.glb` :
-  patron, plis, os, poids et quatre cartes 2K. Refaire après un changement de `points` (`etoffes.json > heroes > fantassin`) ou de `fantassin_sans_cape.py`, puis
+  patron, plis, os, poids et quatre cartes 2K, d'après le splash art ; doublure prune et pan de devant (sans simulation) compris. Refaire après un changement de `points` (`etoffes.json > heroes > fantassin`) ou de `fantassin_sans_cape.py`, puis
   `cloth-preview/bake_clips.py` et `prepare-models.ps1` ; l'ancienne cape est retirée d'abord. `free_arm` : la cape pend derrière le bras gauche, qui garde ses gestes
   et la soulève (`colliders`) ; `bs_lame_haut` et `bs_lame_bas`, repères rigides, la font passer sur la pointe basse de la lame gauche. `waiting` reste possible pour un corps sans cape.
   Deux os cuits dans les gestes : `bs_epauliere` (l'épaulière suit l'épaule sans entrer dans le cou ; la cape y est accrochée) et `bs_pan_g` (ourlet turquoise).

@@ -12,7 +12,7 @@
 
 ## Fait
 - 2026-12-31 (Claude, fil « Capes du Fantassin et de Sévère », branche `claude/project-thread-o4one9`, PR 588 posée sur la PR 595) : **cape du Fantassin modelée par-dessus son
-  nouveau corps, étoffes de Sévère plus souples.** `unreal/tools/heros/fantassin_cape.py` : pièce à part (patron, plis, sangle, 20 os `cape_d/c/m/g/e`, poids, quatre cartes 2K), écrite
+  nouveau corps, étoffes de Sévère plus souples.** `unreal/tools/heros/fantassin_cape.py` : pièce à part, refaite le soir d'après le splash art (toile fine, doublure prune, pan de devant ; patron, plis, 20 os `cape_d/c/m/g/e`, poids, quatre cartes 2K), écrite
   dans `props/chr_fantassin_tripo_jeu.glb`. Accrochée à `bs_epauliere` ; `waiting` retiré, `free_arm` ajouté (bras gauche libre, il soulève la cape). `glb_cloth.py` contrôle aussi une
   étoffe faite en pièce à part. `BSHeroCloth` : une étoffe qui repart de zéro prend tout de suite la garde du héros et se pose en 2 s simulées ; `top_share` retient le haut des pans.
   `cloth-preview/vue_jeu.py` : étoffes vues par la caméra du jeu, sans PC. Q-106. Preuves : `production/qa/evidence/unreal-capes-2026-12-31/` (aperçus hors moteur).
