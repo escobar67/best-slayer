@@ -165,15 +165,17 @@
 				}
 			},
 			"soigneur": {
-				"pelvis": "hips", "no_legs": true, "spine": ["chest"], "spine_keep": [1.0], "look_bones": ["chest", "head"], "look_share": [0.25, 0.75], "hit_bones": ["chest", "head"], "hit_share": [1.0, 0.0], "breath_bones": ["chest"], "breath_share": [1.0],
+				"_doc": "Une balance qui marche (blender/enemy_healer.py) : un trot de porteur, buste et mât d'un seul bloc. Les mains restent sur la chaîne : ses postures ne tournent ni les bras ni le fléau (Staff), seulement le buste, la tête et le creuset (Hook).",
+				"pelvis": "hips", "legs": [["thigh_L", "shin_L", "foot_L"], ["thigh_R", "shin_R", "foot_R"]], "spine": ["chest"], "spine_keep": [1.0], "look_bones": ["chest", "head"], "look_share": [0.15, 0.85], "hit_bones": ["chest", "head"], "hit_share": [1.0, 0.0], "breath_bones": ["chest"], "breath_share": [1.0],
+				"gait_clip": "move", "ref_speed_ms": 3.6, "cycle_s": 0.66, "cadence_exp": 0.45, "stride_legs": 0.95, "center_legs": 0.0, "lift_min_legs": 0.13, "duty": 0.56, "duty_min": 0.3,
+				"lean_gain": 0.35, "lean_max_deg": 7, "step_s": 0.18, "sway_m": 0.012,
 				"late_windup_clip": "idle", "late_strike_clip": "idle",
-				"travel_deg": 5,
 				"postures": {
 					"flinch": {"turn": [{"bone": "chest", "deg": [-12, 0, 0]}, {"bone": "head", "deg": [16, 0, 0]}], "shift_m": [0, -0.05, -0.03], "in_s": 0.05, "out_s": 0.14},
-					"broken": {"turn": [{"bone": "chest", "deg": [26, 0, 8]}, {"bone": "head", "deg": [26, 0, 0]}], "shift_m": [0, 0, -0.1], "in_s": 0.12, "out_s": 0.3},
-					"worn": {"turn": [{"bone": "chest", "deg": [14, 0, 5]}, {"bone": "head", "deg": [10, 0, 0]}], "shift_m": [0, 0, -0.04], "in_s": 0.2, "out_s": 0.4},
-					"late_windup": {"turn": [{"bone": "chest", "deg": [-4, -20, -10]}, {"bone": "head", "deg": [0, 16, 8]}, {"bone": "arm_r", "deg": [-30, 0, 0]}, {"bone": "Staff", "deg": [30, 0, 80]}, {"bone": "arm_l", "deg": [0, 0, 60]}], "shift_m": [-0.03, -0.05, -0.04], "in_s": 0.12, "out_s": 0.12},
-					"late_strike": {"turn": [{"bone": "chest", "deg": [12, 14, 0]}, {"bone": "head", "deg": [-8, -8, 0]}, {"bone": "arm_r", "deg": [-55, 0, 0]}, {"bone": "Staff", "deg": [112, 0, 0]}, {"bone": "arm_l", "deg": [35, 0, 30]}], "shift_m": [0, 0.06, -0.03], "in_s": 0.1, "out_s": 0.4}
+					"broken": {"turn": [{"bone": "chest", "deg": [24, 0, 9]}, {"bone": "head", "deg": [22, 0, 0]}], "shift_m": [0, 0, -0.16], "in_s": 0.12, "out_s": 0.3},
+					"worn": {"turn": [{"bone": "chest", "deg": [12, 0, 5]}, {"bone": "head", "deg": [8, 0, 0]}], "shift_m": [0, 0, -0.06], "in_s": 0.2, "out_s": 0.4},
+					"late_windup": {"turn": [{"bone": "hips", "deg": [-4, 24, 0]}, {"bone": "chest", "deg": [-14, 18, -8]}, {"bone": "head", "deg": [4, -38, 4]}], "shift_m": [0.03, -0.08, -0.06], "in_s": 0.12, "out_s": 0.12},
+					"late_strike": {"turn": [{"bone": "hips", "deg": [4, -26, 0]}, {"bone": "chest", "deg": [15, -20, 6]}, {"bone": "head", "deg": [-10, 40, 0]}, {"bone": "Hook", "deg": [34, 0, 0]}], "shift_m": [-0.03, 0.08, -0.06], "in_s": 0.1, "out_s": 0.4}
 				}
 			},
 			"volant": {

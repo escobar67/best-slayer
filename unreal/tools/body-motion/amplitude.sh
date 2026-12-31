@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tableau d'amplitude de tous les coups, sans moteur : bash unreal/tools/body-motion/amplitude.sh [avant]
 # « avant » coupe les gestes écrits (gestes.json) : le clip seul. Héros : heros_poses/ ; le reste : GLB du dépôt.
-# ENM_JEU : dossier de enm_soigneur_jeu.glb et enm_volant_jeu.glb (exports du jeu) ; absents, ces deux-là disent ÉCHEC.
+# ENM_JEU : dossier de enm_volant_jeu.glb (export du jeu) ; absent, il dit ÉCHEC.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; repo="$here/../../.."
 src="$repo/unreal/BestSlayer/Source/BestSlayer"; data="$repo/unreal/BestSlayer/Data"

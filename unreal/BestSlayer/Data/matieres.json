@@ -1121,31 +1121,56 @@
 			"niveau": "simple"
 		},
 		"soigneur": {
-			"_signature": "Encensoir de cuivre sous une bure usée.",
+			"_signature": "Fléau de cuivre verdi, ferrures de laiton et de fonte, veste matelassée couleur de cendre.",
 			"emplacements": {
 				"A": {
 					"planche": "cuivre_ronge",
-					"famille": "cuivre",
+					"famille": "vert_de_gris",
 					"carreau_cm": 70,
 					"relief": 0.5,
-					"ton_couleur": 0.4,
+					"ton_couleur": 0.25,
 					"ton_rugosite": 0.12,
 					"usure": 0.0,
 					"arete": 0.16,
 					"creux": 0.5,
-					"metal": 0.6,
+					"metal": 0.35,
 					"nu": {
-						"teinte": "#7E5840",
-						"rugosite": 0.4,
+						"teinte": "#8A6E45",
+						"rugosite": 0.45,
 						"metal": 0.95
 					},
 					"accord": {
 						"gain": 1.0,
 						"saturation": 1.0,
 						"rugosite_echelle": 1.0,
-						"rugosite_decalage": 0.045,
-						"compense": 0.891,
-						"metal": 0.6
+						"rugosite_decalage": 0.109,
+						"compense": 1.003,
+						"metal": 0.351
+					}
+				},
+				"B": {
+					"planche": "fer_martele",
+					"famille": "fer",
+					"carreau_cm": 70,
+					"relief": 0.5,
+					"ton_couleur": 0.25,
+					"ton_rugosite": 0.12,
+					"usure": 0.0,
+					"arete": 0.16,
+					"creux": 0.5,
+					"metal": 0.55,
+					"nu": {
+						"teinte": "#A8A29C",
+						"rugosite": 0.4,
+						"metal": 0.95
+					},
+					"accord": {
+						"gain": 1.0,
+						"saturation": 1.0,
+						"rugosite_echelle": 0.956,
+						"rugosite_decalage": 0.0,
+						"compense": 0.986,
+						"metal": 0.557
 					}
 				},
 				"C": {
@@ -1153,23 +1178,23 @@
 					"famille": "tissu",
 					"carreau_cm": 80,
 					"relief": 0.7,
-					"ton_couleur": 0.3,
+					"ton_couleur": 0.22,
 					"ton_rugosite": 0.05,
 					"usure": 0.0,
 					"arete": 0,
 					"creux": 0.5,
 					"metal": 0,
 					"nu": {
-						"teinte": "#1A120E",
+						"teinte": "#6E685C",
 						"rugosite": 0.95,
 						"metal": 0
 					},
 					"accord": {
 						"gain": 1.0,
 						"saturation": 1.0,
-						"rugosite_echelle": 0.831,
-						"rugosite_decalage": 0.129,
-						"compense": 1.019,
+						"rugosite_echelle": 0.997,
+						"rugosite_decalage": 0.0,
+						"compense": 1.03,
 						"metal": 0
 					}
 				}

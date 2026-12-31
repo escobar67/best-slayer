@@ -28,13 +28,13 @@ pose "$PROPS/enm_arpenteur.glb" attack_windup 0.8 arpenteur
 pose "$PROPS/enm_bourdon.glb" overload_windup 0.9 bourdon
 pose "$PROPS/enm_glaneur.glb" dump_windup 0.9 glaneur
 pose "$PROPS/enm_glaneur.glb" dump 0.2 glaneur_verse
+pose "$PROPS/enm_soigneur_jeu.glb" attack_windup 0.8 soigneur_prep
+pose "$PROPS/enm_soigneur_jeu.glb" attack 0.15 soigneur_impulsion
 if [[ -x "${GODOT:-}" ]]; then
-	for ID in soigneur volant; do
+	for ID in volant; do
 		(cd "$BS_REPO" && timeout 300 "$GODOT" --headless --path . -s unreal/tools/export_enemy_shapes_glb.gd -- "$ID" "$BS_OUT/$ID.glb" > /dev/null 2>&1) &
 	done
 	wait
-	pose "$BS_OUT/soigneur.glb" attack_windup 0.8 soigneur_prep
-	pose "$BS_OUT/soigneur.glb" attack 0.15 soigneur_impulsion
 	pose "$BS_OUT/volant.glb" attack_windup 0.7 volant_cabre
 	pose "$BS_OUT/volant.glb" attack 0.25 volant_pique
 	pose "$BS_OUT/volant.glb" grounded 0.3 volant_sol

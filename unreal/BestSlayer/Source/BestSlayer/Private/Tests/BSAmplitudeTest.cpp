@@ -28,7 +28,7 @@ namespace
 
 		static std::string Pose(const FStrikePlay& S) { return std::string(BS_BODY_DIR) + S.Model + ".txt"; }
 
-		/** Les modèles du soigneur et du volant sont des exports du jeu : pas dans le dépôt. */
+		/** Le modèle du volant est un export du jeu : pas dans le dépôt. */
 		static std::string Skin(const FStrikePlay& S) { return std::string(BS_BODY_DIR) + S.Model + ".peau"; }
 		static bool Here(const FStrikePlay& S) { return std::ifstream(Pose(S)).good(); }
 
