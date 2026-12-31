@@ -13,7 +13,8 @@ import unreal
 
 FPS = 30
 OUT = os.environ["BS_FILM_SORTIE"]
-PACK = "/Game/BestSlayer/AnimationsParagon/fantassin/"
+HEROS = os.environ.get("BS_FILM_HEROS") or "fantassin"
+PACK = "/Game/BestSlayer/AnimationsParagon/%s/" % HEROS
 LIB, SYS = unreal.GameplayStatics, unreal.SystemLibrary
 
 # moment, durée (s), [(instant, action)] ; actions : méthodes de Film
@@ -38,6 +39,24 @@ SCENE = [
     ("ultime dégagé", 2.4, [(0, "halte"), (0, "entoure"), (0.1, "ultime")]),        # trois ennemis seulement : le geste se lit
     ("mort", 3.0, [(0.1, "tue")]),
 ]
+COURTE = [          # les autres héros : une prise de moins d'une minute, sans combat
+    ("attente", 2.2, []),
+    ("course", 2.0, [(0, "avance")]),
+    ("arrêt", 1.0, [(0, "halte")]),
+    ("combo", 2.6, [(0.1 + 0.1 * i, "attaque") for i in range(12)]),
+    ("charge", 3.4, [(0.1, "attaque"), (0.1, "tient"), (1.9, "lâche")]),
+    ("compétence", 1.8, [(0.1, "lance")]),
+    ("dash", 1.2, [(0, "avance"), (0.05, "dash"), (0.4, "halte")]),
+    ("attaque après dash", 1.8, [(0, "avance"), (0.05, "dash"), (0.15, "attaque"), (0.4, "halte")]),
+    ("saut", 1.8, [(0.1, "saute")]),
+    ("plongée", 2.2, [(0.1, "saute"), (0.42, "attaque")]),
+    ("touché léger", 1.2, [(0, "halte"), (0.1, "touche")]),
+    ("touché lourd", 1.4, [(0.1, "frappe_fort")]),
+    ("_jauge", 3.5, [(0, "halte"), (0, "charge_jauge")]),
+    ("ultime dégagé", 3.2, [(0, "halte"), (0, "entoure"), (0.1, "ultime")]),
+    ("mort", 3.2, [(0.1, "tue")]),
+]
+SCENE = SCENE if HEROS == "fantassin" else COURTE
 FEW, PAUSE = 3, int(os.environ.get("BS_FILM_PAUSE", "23"))
 ONLY = [m.strip() for m in os.environ.get("BS_FILM_MOMENTS", "").split(",") if m.strip()]     # vide : toute la scène
 SCENE = [row for row in SCENE if not ONLY or row[0] in ONLY or row[0] == "_jauge" and any(m.startswith("ultime") for m in ONLY)]
@@ -56,6 +75,15 @@ class Film:
         self.watch, self.chosen = 0, []
         self.handle = unreal.register_slate_pre_tick_callback(self.tick)
 
+    def reset(self, safe):
+        """PV pleins et rien en attente, avec « safe » secondes d'invulnérabilité ; chaque héros a sa fonction."""
+        if hasattr(self.combat, "reset_combat"):
+            self.combat.reset_combat(1.0, safe)
+        elif hasattr(self.combat, "reset_breche"):
+            self.combat.reset_breche(safe, 1.0)
+        elif SCENE[self.index][0].startswith("_"):      # la réapparition joue l'arrivée : hors film seulement
+            self.combat.respawn_hero(self.hero.get_actor_location(), safe, 1.0)
+
     # --- actions ---
     def avance(self): self.move = True
     def halte(self): self.move = self.hunt = False
@@ -67,15 +95,15 @@ class Film:
     def lance(self): self.combat.press_skill()
 
     def chasse(self):
-        self.combat.reset_combat(1.0, 16.0)   # les ennemis ne coupent ni le combat ni l'ultime qui suit
+        self.reset(16.0)   # les ennemis ne coupent ni le combat ni l'ultime qui suit
         self.hunt = True
 
     def touche(self):
-        self.combat.reset_combat(1.0, 0.0)
+        self.reset(0.0)
         self.hurt(6)
 
     def frappe_fort(self):
-        self.combat.reset_combat(1.0, 0.0)
+        self.reset(0.0)
         self.hurt(20)
 
     def charge_jauge(self):
@@ -83,7 +111,7 @@ class Film:
             if self.rig.get_ultimate() >= 1.0:
                 break
             self.hurt(20)
-            self.combat.reset_combat(1.0, 0.0)
+            self.reset(0.0)
 
     def tue(self): self.hurt(99999)
 
@@ -95,7 +123,7 @@ class Film:
 
     def entoure(self):
         """Les ennemis les plus proches, posés en éventail devant le héros ; les autres restent cachés."""
-        self.combat.reset_combat(1.0, 0.0)          # sans invulnérabilité : le corps clignoterait
+        self.reset(0.0)          # sans invulnérabilité : le corps clignoterait
         foes = sorted((e for e in LIB.get_all_actors_of_class(self.world, unreal.BSEnemyBase) if not e.is_dead()), key=lambda e: e.get_distance_to(self.hero))
         self.chosen = foes[:FEW]
         for foe, turn in zip(self.chosen, (-50, 10, 70)):
@@ -125,7 +153,8 @@ class Film:
         return min(foes, key=lambda e: e.get_distance_to(self.hero)) if foes else None
 
     def begin(self):
-        found = [c for c in alive(unreal.BSHeroCombatComponent) if c.get_owner() and LIB.get_player_pawn(c, 0) == c.get_owner()]
+        kind = {"severe": "BSSevereKitComponent", "breche": "BSBrecheComponent", "demain_9": "BSDemain9KitComponent"}.get(HEROS, "BSHeroCombatComponent")
+        found = [c for c in alive(getattr(unreal, kind)) if c.get_owner() and LIB.get_player_pawn(c, 0) == c.get_owner()]
         if not found:
             return False
         self.combat, self.hero, self.world = found[0], found[0].get_owner(), found[0].get_world()

@@ -42,11 +42,11 @@
    "duree_s": 0.7,
    "boucle": false,
    "pied_le_plus_bas_cm": 2.72,
-   "secousse_main_cm": 17.9,
+   "secousse_main_cm": 16.9,
    "impact_s": 0.102,
    "mains_ecart_cm": [
-    52.9,
-    62.0
+    57.8,
+    65.9
    ],
    "bassin_course_cm": [
     4.7,
@@ -60,15 +60,15 @@
    "duree_s": 0.7,
    "boucle": false,
    "pied_le_plus_bas_cm": 4.24,
-   "secousse_main_cm": 36.0,
+   "secousse_main_cm": 36.9,
    "impact_s": 0.102,
    "mains_ecart_cm": [
-    58.7,
-    -23.7
+    53.8,
+    -25.6
    ],
    "bassin_course_cm": [
-    4.3,
-    4.1,
+    4.4,
+    4.0,
     10.2
    ]
   },
@@ -336,19 +336,19 @@
    ]
   },
   "kit__hit_front": {
-   "source": "Gideon HitReact_Front, recul doublé dès 0,05 s",
+   "source": "Gideon HitReact_Front, recul dès 0,05 s, puis petit dépassement vers l'avant",
    "images_par_s": 60,
    "duree_s": 0.3333,
    "boucle": false,
-   "pied_le_plus_bas_cm": 9.51,
-   "secousse_main_cm": 11.6,
+   "pied_le_plus_bas_cm": 9.12,
+   "secousse_main_cm": 11.5,
    "mains_ecart_cm": [
-    52.0,
-    58.7
+    51.9,
+    58.5
    ],
    "bassin_course_cm": [
     2.6,
-    13.8,
+    14.8,
     2.0
    ]
   },

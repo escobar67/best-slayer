@@ -20,6 +20,7 @@ if (Test-Path $Captures) { Get-ChildItem $Captures -Filter *.png | ForEach-Objec
 
 $env:BS_FILM_SORTIE = $Dossier
 $env:BS_FILM_MOMENTS = $Moments
+$env:BS_FILM_HEROS = $Heros
 $Script = (Join-Path $PSScriptRoot "filmer_heros.py").Replace("\", "/")
 $Arguments = "`"$Projet`" `"/Game/BestSlayer/Maps/L_Fonderie?game=/Script/BestSlayer.BSMatchGameMode?BSHero=$Heros`" -game -windowed -ResX=1280 -ResY=720" +
     " -BSNoMenu -BSSansReglages -BSSeed=7 -UseFixedTimeStep -FPS=30 -nosound -unattended -NoLiveCoding -ForceEnablePython" +
@@ -36,6 +37,6 @@ foreach ($Image in $Images) { Move-Item $Image.FullName ("$Dossier\images\{0:D5}
 Write-Host "$i images"
 if (-not $Ffmpeg) { $Ffmpeg = (Get-Command ffmpeg -ErrorAction SilentlyContinue).Source }
 if ($Ffmpeg -and $i -gt 0) {
-    & $Ffmpeg -y -loglevel error -framerate 30 -i "$Dossier\images\%05d.png" -c:v libx264 -crf 23 -maxrate 3500k -bufsize 7000k -pix_fmt yuv420p "$Sortie\fantassin-$Nom.mp4"
-    Get-Item "$Sortie\fantassin-$Nom.mp4" | ForEach-Object { "{0} : {1:N1} Mo" -f $_.FullName, ($_.Length / 1MB) }
+    & $Ffmpeg -y -loglevel error -framerate 30 -i "$Dossier\images\%05d.png" -c:v libx264 -crf 23 -maxrate 3500k -bufsize 7000k -pix_fmt yuv420p "$Sortie\$Heros-$Nom.mp4"
+    Get-Item "$Sortie\$Heros-$Nom.mp4" | ForEach-Object { "{0} : {1:N1} Mo" -f $_.FullName, ($_.Length / 1MB) }
 }
