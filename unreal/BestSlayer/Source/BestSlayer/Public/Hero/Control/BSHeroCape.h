@@ -111,7 +111,7 @@ private:
  */
 struct BESTSLAYER_API FBSHeroCapeArm
 {
-	float ArmMaxDeg = 22.f;
+	float ArmMaxDeg = 60.f;
 	float WristMaxDeg = 25.f;
 	/** Part de repos des doigts, 0 à 1. */
 	float FingersRest = 0.85f;

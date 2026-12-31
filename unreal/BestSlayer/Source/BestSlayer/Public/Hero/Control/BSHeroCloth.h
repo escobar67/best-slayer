@@ -9,6 +9,15 @@ struct BESTSLAYER_API FBSClothCollider
 {
 	FString Bone, To;
 	float RadiusM = 0.08f;
+	/** Nappe concernée (son nom ; vide : toutes), et de quel côté du membre elle doit rester : 1 derrière, -1 devant, 0 au
+	 *  plus court. Au plus court, une cape que le bras frôle finit devant lui et n'en revient pas. */
+	FString Sheet;
+	int32 Way = 0;
+	/** Largeur de toile soulevée de chaque côté de ce membre (m), en pente douce : sans elle, seule la chaîne touchée part et la
+	 *  cape se plie en deux. 0 : le rond du membre seul. */
+	float TentM = 0.f;
+	/** Avec un côté imposé (`behind`, `ahead`) : plus loin que ça du mauvais côté, la toile n'est pas ramenée (m). */
+	float DeepM = 0.45f;
 };
 
 /** Une chaîne d'os d'étoffe : ses os de haut en bas, et ses points au repos (gauche, derrière, haut ; mètres). */
@@ -21,6 +30,7 @@ struct BESTSLAYER_API FBSClothChain
 /** Nappe : chaînes voisines deux à deux, tissu tendu entre elles. */
 struct BESTSLAYER_API FBSClothSheet
 {
+	FString Name;
 	TArray<FBSClothChain> Chains;
 	/** La dernière chaîne est voisine de la première : l'étoffe fait le tour. */
 	bool bClosed = false;
@@ -70,6 +80,8 @@ struct BESTSLAYER_API FBSHeroClothConfig
 	bool bEnabled = false;
 	/** Le corps en place n'a pas encore sa cape (waiting) : ni os ni simulation, bras gauche libre. La fiche est gardée pour elle. */
 	bool bWaiting = false;
+	/** L'étoffe pend derrière le bras gauche (free_arm) : il garde ses gestes entiers. Faux : bridé sous le tissu (ArmMaxDeg). */
+	bool bFreeArm = false;
 	TArray<FBSClothSheet> Sheets;
 	TArray<FBSClothCollider> Colliders;
 	/** Clips dont la fin du geste fait claquer l'étoffe. */
@@ -88,16 +100,26 @@ struct BESTSLAYER_API FBSHeroClothConfig
 	/** Écart le plus grand de chaque os à la verticale de sa coupe, toute la chaîne comprise (degrés), et part de côté. */
 	float MaxSwingDeg = 100.f;
 	float MaxSideDeg = 90.f;
+	/** Part de ces bornes laissée au premier os, sous l'attache ; l'ourlet a tout. Moins de 1 : le haut ne se tord pas, le bas s'envole. */
+	float TopShare = 1.f;
 	/** Freinage du va-et-vient de gauche à droite (1/s). */
 	float SideDamping = 0.f;
 	/** Part du roulis du buste que la coupe suit : 1, l'étoffe est cousue au buste ; 0, elle pend du héros. */
 	float Follow = 1.f;
 	/** Part d'un virage que l'étoffe fait avec le héros ; le reste l'ouvre vers l'extérieur. */
 	float TurnShare = 0.f;
+	/** Le buste tourne sans l'étoffe jusque-là (foulées) ; au-delà (coup tournoyant) il l'emmène. Une demi-cape, loin de la
+	 *  colonne, le veut petit : sinon le haut dépasse le bas et la toile se retourne. */
+	float FreeYawDeg = 34.4f;
+	/** Buste qui tournoie : l'étoffe est emmenée à cette allure au plus (rad/s). */
+	float SpinRads = 14.f;
 	/** Tenue de la nappe : 1, elle garde la largeur et les plis de sa coupe, face au dos du héros ; 0, chaque chaîne pend seule. */
 	float Hold = 0.f;
 	/** Largeur en plus à l'ourlet, en part de la coupe : la cape s'ouvre vers le bas. */
 	float Fan = 0.f;
+	/** Part de la torsion de la toile suivie par chaque os (0 à 1) : une cape fine en a besoin, sinon sa doublure perce quand elle
+	 *  se gonfle ; une robe épaisse à plusieurs couches s'y froisse. */
+	float Face = 0.f;
 	/** Allure la plus forte d'un point, vue du héros (m/s) : 14 fait 23 cm par image à 60 images/s, l'œil suit encore. */
 	float TipMs = 14.f;
 	float TeleportM = 2.5f;
@@ -143,6 +165,8 @@ private:
 		FVector Hang = FVector::ZeroVector;
 		/** Bout de l'os sur la coupe, depuis le milieu des attaches de la nappe (m), et rotation de l'os au repos (modèle). */
 		FVector Spot = FVector::ZeroVector;
+		FVector Tip = FVector::ZeroVector;          // bout de l'os au repos (m)
+		FVector Across = FVector::ZeroVector;       // travers de l'étoffe au repos, vers les voisines (repère de l'os)
 		FBSPoseQuat Stand;
 		double LengthM = 0.0;
 		double Stiffness = 0.0;
@@ -180,6 +204,11 @@ private:
 		FVector A = FVector::ZeroVector;
 		FVector B = FVector::ZeroVector;
 		double RadiusM = 0.0;
+		/** Nappe concernée, -1 : toutes. */
+		int32 Sheet = -1;
+		int32 Way = 0;
+		double TentM = 0.0;
+		double DeepM = 0.0;
 		FVector StartA = FVector::ZeroVector;
 		FVector StartB = FVector::ZeroVector;
 		FVector EndA = FVector::ZeroVector;
@@ -197,10 +226,12 @@ private:
 	/** Direction de l'os J ramenée dans ses bornes : arrière, avant et côtés du héros. */
 	FVector Bound(const FChain& Chain, int32 J, const FVector& Dir) const;
 	/** Sort les os d'une chaîne du corps et du sol sans changer leur longueur. */
-	void Settle(const FChain& Chain, TArray<FVector>& P, double GroundZ) const;
+	void Settle(const FChain& Chain, TArray<FVector>& P, double GroundZ, int32 Tries) const;
 	/** Déplacement qui sort P du corps ; nul s'il est dehors. */
 	FVector PushOut(const FVector& P, int32 I, int32 J) const;
 	FVector NormalAt(const FChain& Chain, int32 J) const;
+	/** L'os tourné autour de lui-même pour que sa face suive celle de l'étoffe, lue entre ses deux voisines. */
+	FBSPoseQuat Faced(const FBSPoseQuat& Turned, const FJoint& Joint, int32 I, const FVector& Down) const;
 	/** ReachM : chemin le plus long d'un point montré depuis l'image d'avant (m), 0 sans limite. */
 	void Write(double Blend, double ReachM, const FBSPoseBone& World, TArray<FBSPoseBone>& Locals);
 
@@ -212,6 +243,12 @@ private:
 	TArray<FCapsule> Capsules;
 	/** Rayon de chaque capsule pour chaque point (points x capsules). */
 	TArray<double> Clear;
+	/** Direction du dos du buste : ce qui est « derrière un bras », penché ou tourné compris. Au début et à la fin de l'image. */
+	FVector Behind = FVector(0.0, -1.0, 0.0);
+	FVector BehindA = Behind;
+	FVector BehindB = Behind;
+	/** Nappe de chaque point. */
+	TArray<int32> SheetOf;
 	TArray<FString> Missing;
 	/** Points : position, position d'avant, vitesse (repère centré sur le héros, axes du monde). */
 	TArray<FVector> X;

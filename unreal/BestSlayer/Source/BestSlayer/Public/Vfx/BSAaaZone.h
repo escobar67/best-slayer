@@ -10,7 +10,7 @@
  */
 struct BESTSLAYER_API FBSAaaZoneMark
 {
-	/** 0 disque, 1 couloir, 2 couronne, 3 corps balayé (couloir aux bouts ronds, compris dans HalfAlong) : EBSBossZoneShape. */
+	/** 0 disque, 1 couloir, 2 couronne, 3 corps balayé (couloir aux bouts ronds, compris dans HalfAlong) : EBSBossZoneShape ; 4 quartier de disque (HalfDeg), sans décalque de suie. */
 	int32 Shape = 0;
 	FVector Center = FVector::ZeroVector;
 	FVector Dir = FVector(1, 0, 0);
@@ -18,6 +18,8 @@ struct BESTSLAYER_API FBSAaaZoneMark
 	float HalfAcross = 100.f, HalfAlong = 100.f;
 	/** Rayon intérieur d'une couronne. */
 	float InnerCm = 0.f;
+	/** Demi-ouverture d'un quartier (degrés), autour de Dir. */
+	float HalfDeg = 180.f;
 	FLinearColor Color = FLinearColor(1.f, 0.1f, 0.05f);
 	/** 0 = annoncé, 1 = le coup tombe (ou zone active). */
 	float Progress = 0.f;

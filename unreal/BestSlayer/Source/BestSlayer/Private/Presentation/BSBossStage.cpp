@@ -131,6 +131,20 @@ bool UBSBossStage::HoldsBody(const ABSBossBase* InBoss)
 	return Show && Show->Remains.IsValid() && Show->Remains->ThrowsPieces();
 }
 
+bool UBSBossStage::ClearSight(const UWorld* World, const FVector& Hero, const FVector& Eye)
+{
+	const UBSBossStage* Stage = World ? World->GetSubsystem<UBSBossStage>() : nullptr;
+	bool bAny = false;
+	if (Stage)
+	{
+		for (const FShow& Show : Stage->Shows)
+		{
+			if (Show.Remains.IsValid()) { bAny = Show.Remains->ClearSight(Hero, Eye) || bAny; }
+		}
+	}
+	return bAny;
+}
+
 bool UBSBossStage::CorpseLanded(const ABSBossBase* InBoss, int32 Index, float Age, float PlannedS, FVector& At, float& Share)
 {
 	const UWorld* W = InBoss ? InBoss->GetWorld() : nullptr;
@@ -942,6 +956,12 @@ FVector UBSBossStage::ShakeNow(const APawn* Pawn) const
 	const FVector S = Shake.Offset(Now, Setting);
 	const FVector2D K = Kick.Offset(Now, Setting);
 	return FVector((S.X + K.X) * BSBossStageDetail::StageCm, (S.Y + K.Y) * BSBossStageDetail::StageCm, S.Z);
+}
+
+FVector UBSBossStage::FeltShake() const
+{
+	const APlayerController* PC = LocalPlayer();
+	return ShakeNow(PC ? PC->GetPawn() : nullptr);
 }
 
 void UBSBossStage::TickCamera(float Dt)

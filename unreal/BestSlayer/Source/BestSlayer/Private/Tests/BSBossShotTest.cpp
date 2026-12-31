@@ -30,6 +30,8 @@ namespace
 		F.SideScreen = ShotNumber("side_screen");
 		F.HeroScreen = ShotNumber("hero_screen");
 		F.HeroKeepM = ShotNumber("hero_keep_m");
+		F.HeadScreen = ShotNumber("head_screen");
+		F.PeakShare = ShotNumber("peak_share");
 		F.HeroLastKeepM = ShotNumber("hero_last_keep_m");
 		F.MaxTiltDeg = ShotNumber("max_tilt_deg");
 		F.ExtraArmM = ShotNumber("extra_distance_m");
@@ -492,6 +494,24 @@ BS_TEST(FBSBossShotMotionTest, "BestSlayer.Camera.CadrageSansMalDeMer")
 		}
 		BS_TRUE("arrivé", S.Value > 9.5f);
 	}
+	BS_PASS;
+}
+
+BS_TEST(FBSBossShotSkyTest, "BestSlayer.Camera.UneArmeEnLAirNeFilmePasLeCiel")
+{
+	const FBSBossFraming Rules = ShotRules();
+	FBSBossFraming::FScene Scene;
+	Scene.PitchDeg = -10.f;
+	Scene.TallM = 7.8f;
+	Scene.VerticalFovDeg = 76.f;
+	const FBSBossFraming::FPoint Head{7.8f, 5.f, 0.f};
+	Scene.Points.Add(Head);
+	// Crochet lancé par-dessus la caméra : 11 m de haut, presque à l'aplomb du héros (Contremaître, 4e relecture)
+	Scene.Points.Add({11.f, 0.5f, 1.f});
+	FVector2D At = FVector2D::ZeroVector;
+	BS_TRUE("tête devant la caméra", FBSBossFraming::Project(Scene, Rules.Solve(Scene), Head, At));
+	std::printf("  tete du boss a %.2f de l'ecran, crochet en l'air\n", At.Y);
+	BS_TRUE("la tête reste dans la moitié haute", At.Y >= static_cast<double>(Rules.HeadScreen) - 0.02 && At.Y <= 0.76);
 	BS_PASS;
 }
 

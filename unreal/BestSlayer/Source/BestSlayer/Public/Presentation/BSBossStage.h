@@ -63,6 +63,8 @@ public:
 	 * At et Share ne changent que pour une vraie chute : où elle a frappé, et la part de sa force.
 	 */
 	static bool CorpseLanded(const ABSBossBase* InBoss, int32 Index, float Age, float PlannedS, FVector& At, float& Share);
+	/** Plan de fin : retire les morceaux de boss qui couvrent le héros vu de Eye ; vrai si l'un d'eux est parti. */
+	static bool ClearSight(const UWorld* World, const FVector& Hero, const FVector& Eye);
 	/** Une entrée de boss tient la caméra du joueur local. */
 	static bool HoldsView(const UWorld* World);
 	/** Drapeau du profil « ce boss est déjà entré devant moi » : son arrivée suivante est courte (bosses.json > arrival_short). */
@@ -73,6 +75,8 @@ public:
 	void AddShake(float Trauma);
 	/** Coup de caméra de AmountM mètres depuis From. */
 	void AddKick(float AmountM, const FVector& From);
+	/** Secousse ressentie à cet instant par le joueur local (cm à droite, cm en haut, roulis en degrés), pour une caméra de cinéma. */
+	FVector FeltShake() const;
 	/** Part de Trauma ressentie par le héros local pour un choc du boss en At ; entière si FocusWithinCm est nul. */
 	float Felt(float Trauma, const FVector& At) const;
 	/** Même part, pour le boss suivi le plus proche du héros local. */

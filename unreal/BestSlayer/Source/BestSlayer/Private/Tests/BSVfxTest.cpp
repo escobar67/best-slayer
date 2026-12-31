@@ -106,7 +106,7 @@ namespace BSVfxTestKit
 		case 43: DemainStep(S, C, Zero, FVector(400, 0, 0)); return true;
 		case 44: DemainEcho(S, C, Zero, Fwd, 250.f); return true;
 		case 45: DemainDive(S, C, Zero, 300.f, true); return true;
-		case 46: DemainCharge(S, C, Zero, true); DemainMark(S, C, FVector(0, 0, 210)); return true;
+		case 46: DemainCharge(S, C, Zero, true); DemainWindup(S, C, Zero, 0.6f); GroundBreak(S, C, Zero, FLinearColor(1.f, 0.1f, 0.05f), 0.6f, 1.f, 3); DemainMark(S, C, FVector(0, 0, 210)); return true;
 		case 47: DemainUltimate(S, C, Zero, 500.f); return true;
 		case 48: ZoneOmen(S, C, ZoneKindOf(C, TEXT("feu")), Zero, 260.f, 0.6f); return true;
 		case 49: ZoneOmen(S, C, ZoneKindOf(C, TEXT("foudre")), Zero, 260.f, 0.6f); return true;
@@ -1124,8 +1124,8 @@ BS_TEST(FBSVfxSignalTest, "BestSlayer.Vfx.Sim.SignalsAndFoesKeepTheirForce")
 	const float Full = Light(EMark::Hero, false);
 	BS_TRUE("De la lumière à mesurer", Full > 1.f);
 	BS_NEAR("Allié : 20 %", Light(EMark::Hero, true) / Full, 0.2f, 0.03f);
-	BS_NEAR("Signal : entier", Light(EMark::Signal, true) / Full, 1.f, 0.001f);
-	BS_NEAR("Ennemi : entier", Light(EMark::Foe, true) / Full, 1.f, 0.001f);
+	BS_NEAR("Signal : entier", Light(EMark::Signal, true) / Light(EMark::Signal, false), 1.f, 0.001f);
+	BS_NEAR("Ennemi : entier", Light(EMark::Foe, true) / Light(EMark::Foe, false), 1.f, 0.001f);
 	BS_PASS;
 }
 
@@ -1782,5 +1782,38 @@ BS_TEST(FBSVfxDialBurstTest, "BestSlayer.Vfx.Boss.DialLeavesSafeQuarters")
 		for (const FBSVfxLight& L : S.GetLights()) { BS_TRUE("Aucune lumière au cœur d'un quartier sûr", Check(L.At, 20.0)); }
 		BS_TRUE("Les quartiers qui frappent éclatent", Struck > 60);
 	}
+	BS_PASS;
+}
+
+BS_TEST(FBSVfxFlameTest, "BestSlayer.Vfx.Severe.FlammesLisibles")
+{
+	FBSVfxSim S;
+	const FVector Eye(-500, 0, 250);
+	BS_NEAR("Sans héros connu, rien ne pâlit", S.BeforeHero(FVector(-60, 0, 0), 20.f, Eye), 1.f, 0.0001f);
+	S.SetHeroAt(FVector(0, 0, 0));
+	BS_TRUE("Devant le héros, elle pâlit", S.BeforeHero(FVector(-60, 0, 0), 20.f, Eye) < 0.35f);
+	BS_NEAR("Derrière lui, elle garde sa force", S.BeforeHero(FVector(60, 0, 0), 20.f, Eye), 1.f, 0.0001f);
+	BS_NEAR("À côté de lui aussi", S.BeforeHero(FVector(-60, 160, 0), 20.f, Eye), 1.f, 0.0001f);
+	// Un brasier : chaque flamme rend de sa lumière à ses voisines, jamais un aplat blanc
+	const auto Glare = [&Eye](int32 Count)
+	{
+		FBSVfxSim Fire;
+		for (int32 I = 0; I < Count; ++I)
+		{
+			FBSVfxTongue T;
+			T.Base = FVector(300, 14.0 * I, 0);
+			T.Ramp.Core = FLinearColor(1.f, 0.88f, 0.6f);
+			T.Ramp.Body = FLinearColor(1.f, 0.32f, 0.04f);
+			T.Ramp.Deep = FLinearColor(0.17f, 0.003f, 0.001f);
+			Fire.Add(T);
+		}
+		Fire.Step(0.15f);
+		FBSVfxMesh Glow, Dust, Solid;
+		Fire.Build(Eye, Glow, Dust, Solid);
+		float Most = 0.f;
+		for (const FLinearColor& C : Glow.Colors) { Most = FMath::Max(Most, C.B * C.A); }
+		return Most;
+	};
+	BS_TRUE("Une flamme seule garde un cœur clair, dix serrées non", Glare(1) > 0.f && Glare(10) < 0.45f * Glare(1));
 	BS_PASS;
 }

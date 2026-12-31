@@ -20,8 +20,6 @@ namespace
 	constexpr double ClothStance = 1.5;
 	/** Essais pour tenir l'allure `tip_ms` à l'image, du geste entier à la pointe retenue. */
 	constexpr int32 ClothTries = 8;
-	/** Buste qui tournoie : l'étoffe est emmenée à cette allure au plus (rad/s). */
-	constexpr double ClothSpinCap = 14.0;
 	/** Part de vitesse gardée par un point qui frotte le corps ou le sol. */
 	constexpr double ClothRub = 0.9;
 	/** Part d'une poussée du corps qui ne devient pas de la vitesse. */
@@ -31,16 +29,17 @@ namespace
 	constexpr double ClothMaxBend = 0.6;
 	/** Essais pour sortir un os du corps en gardant sa longueur. */
 	constexpr int32 ClothSettles = 10;
-	/** Pas joués à vide avant la première image montrée : l'étoffe est déjà tombée. */
-	constexpr int32 ClothWarmSteps = 120;
-	/** Freinage pendant ces pas, le même pour toutes les étoffes (1/s) : proche de l'amorti critique, elles tombent sans osciller. */
-	constexpr double ClothWarmDamping = 8.0;
+	/** Essais pour l'image montrée : le bras y pousse la toile contre le corps, il faut contenter les deux. */
+	constexpr int32 ClothShownSettles = 40;
+	/** Pas joués à vide avant la première image montrée : l'étoffe est déjà tombée (2 s : une cape souple met plus d'une seconde à se poser). */
+	constexpr int32 ClothWarmSteps = 240;
+	/** Freinage pendant ces pas, le même pour toutes les étoffes (1/s) : au-dessus de l'amorti critique, elles tombent sans osciller. */
+	constexpr double ClothWarmDamping = 12.0;
 	/** Au-delà, un demi-tour en une image emmène toute l'étoffe (radians). */
 	constexpr double ClothSnapTurn = 1.2;
 	/** Penché du buste sans effet sur les bornes de l'étoffe ; au-delà (héros couché), elles s'ouvrent d'autant (radians). */
 	constexpr double ClothFreeTilt = 0.6;
-	/** Le buste tourne sans l'étoffe jusque-là (foulées) ; au-delà (coup tournoyant) il l'emmène (radians). Puis elle se recentre (1/s). */
-	constexpr double ClothFreeYaw = 0.6;
+	/** L'étoffe se recentre sur la garde du héros (1/s). */
 	constexpr double ClothRecentre = 4.0;
 	/** Part de sa borne qu'une étoffe couchée rend, vague après vague : tendue par un dash, elle ondule encore. */
 	constexpr double ClothBreath = 0.16;
@@ -48,6 +47,8 @@ namespace
 	constexpr double ClothKickCapMs = 9.0;
 	/** Une capsule garde au moins cette part de son rayon. */
 	constexpr double ClothClosest = 0.6;
+	/** Pente de la toile tendue par un bras, de part et d'autre (radians). */
+	constexpr double ClothTent = 1.05;
 	/** Vitesse mise en commun entre chaînes voisines, en 1/s. */
 	constexpr double ClothWeave = 25.0;
 
@@ -129,6 +130,7 @@ void FBSHeroClothConfig::Load(const FBSFlatJson& File, const FString& HeroId)
 	const auto Num = [&File, &Root](const TCHAR* Name, float Default) { return File.NumberOr(Root + TEXT(".") + Name, Default); };
 	bEnabled = File.BoolOr(Root + TEXT(".enabled"), false);
 	bWaiting = File.BoolOr(Root + TEXT(".waiting"), false);
+	bFreeArm = File.BoolOr(Root + TEXT(".free_arm"), false);
 	Gravity = Num(TEXT("gravity"), Gravity);
 	Damping = Num(TEXT("damping"), Damping);
 	Drag = Num(TEXT("drag"), Drag);
@@ -142,11 +144,15 @@ void FBSHeroClothConfig::Load(const FBSFlatJson& File, const FString& HeroId)
 	ThicknessM = Num(TEXT("thickness"), ThicknessM);
 	MaxSwingDeg = Num(TEXT("max_swing_deg"), MaxSwingDeg);
 	MaxSideDeg = Num(TEXT("max_side_deg"), MaxSideDeg);
+	TopShare = FMath::Clamp(Num(TEXT("top_share"), TopShare), 0.1f, 1.f);
 	SideDamping = Num(TEXT("side_damping"), SideDamping);
 	Follow = FMath::Clamp(Num(TEXT("follow"), Follow), 0.f, 1.f);
 	TurnShare = FMath::Clamp(Num(TEXT("turn_share"), TurnShare), 0.f, 1.f);
+	FreeYawDeg = FMath::Clamp(Num(TEXT("free_yaw_deg"), FreeYawDeg), 0.f, 90.f);
+	SpinRads = FMath::Max(Num(TEXT("spin_rads"), SpinRads), 0.f);
 	Hold = FMath::Clamp(Num(TEXT("hold"), Hold), 0.f, 1.f);
 	Fan = FMath::Max(Num(TEXT("fan"), Fan), 0.f);
+	Face = FMath::Clamp(Num(TEXT("face"), Face), 0.f, 1.f);
 	TipMs = FMath::Max(Num(TEXT("tip_ms"), TipMs), 1.f);
 	TeleportM = Num(TEXT("teleport_m"), TeleportM);
 	WhipClips = File.Texts(Root + TEXT(".whip_clips"));
@@ -159,6 +165,14 @@ void FBSHeroClothConfig::Load(const FBSFlatJson& File, const FString& HeroId)
 		C.Bone = File.TextOr(Key + TEXT(".bone"), FString());
 		C.To = File.TextOr(Key + TEXT(".to"), FString());
 		C.RadiusM = File.NumberOr(Key + TEXT(".radius"), C.RadiusM);
+		const TCHAR* const Fields[3] = {TEXT(".only"), TEXT(".behind"), TEXT(".ahead")};
+		for (int32 W = 0; W < 3; ++W)
+		{
+			const FString Named = File.TextOr(Key + Fields[W], FString());
+			if (!Named.IsEmpty()) { C.Sheet = Named; C.Way = W == 2 ? -1 : W; }
+		}
+		C.TentM = File.NumberOr(Key + TEXT(".tent"), 0.f);
+		C.DeepM = File.NumberOr(Key + TEXT(".deep"), C.DeepM);
 	}
 	const FString SheetsKey = Root + TEXT(".sheets");
 	const int32 SheetCount = File.ArrayNum(SheetsKey);
@@ -166,6 +180,7 @@ void FBSHeroClothConfig::Load(const FBSFlatJson& File, const FString& HeroId)
 	{
 		const FString Key = FBSFlatJson::Key(SheetsKey, I);
 		FBSClothSheet& Sheet = Sheets.AddDefaulted_GetRef();
+		Sheet.Name = File.TextOr(Key + TEXT(".name"), FString());
 		Sheet.Stiffness = File.Numbers(Key + TEXT(".stiffness"));
 		Sheet.bClosed = File.BoolOr(Key + TEXT(".closed"), false);
 		const TArray<float> Spread = File.Numbers(Key + TEXT(".spread"));
@@ -212,6 +227,7 @@ bool FBSHeroCloth::Setup(const FBSPoseSkeleton& InSkeleton, const FBSPoseFrame& 
 	X.Reset();
 	SideA.Reset();
 	SideB.Reset();
+	SheetOf.Reset();
 	bStarted = false;
 	if (!Config.bEnabled)
 	{
@@ -245,6 +261,7 @@ bool FBSHeroCloth::Setup(const FBSPoseSkeleton& InSkeleton, const FBSPoseFrame& 
 				Joint.Along = At.Rot.Inverse().Rotate(To.GetSafeNormal());
 				Joint.LengthM = To.Size() / Frame.UnitsPerM;
 				Joint.Spot = (At.Pos + To) * (1.0 / Frame.UnitsPerM);
+				Joint.Tip = Joint.Spot;
 				Joint.Stand = At.Rot;
 				const int32 Springs = Sheet.Stiffness.Num();
 				Joint.Stiffness = Springs > 0 ? static_cast<double>(Sheet.Stiffness[FMath::Min(J, Springs - 1)]) : 10.0;
@@ -259,6 +276,7 @@ bool FBSHeroCloth::Setup(const FBSPoseSkeleton& InSkeleton, const FBSPoseFrame& 
 					X.Add(FVector::ZeroVector);
 					SideA.Add(-1);
 					SideB.Add(-1);
+					SheetOf.Add(S);
 				}
 				Chains.Add(Chain);
 			}
@@ -296,6 +314,22 @@ bool FBSHeroCloth::Setup(const FBSPoseSkeleton& InSkeleton, const FBSPoseFrame& 
 				SideA[Link.B] = Link.A;
 			}
 		}
+		// Travers de l'étoffe au repos : chaque os garde sa face tournée comme la toile, sinon la doublure perce
+		for (int32 C = 0; C < Count && Missing.Num() == 0; ++C)
+		{
+			FChain& Chain = Chains[FirstChain + C];
+			for (int32 J = 0; J < Chain.Joints.Num(); ++J)
+			{
+				const int32 I = Chain.First + J + 1;
+				const auto Tip = [this, FirstChain, Count, J](int32 Point, const FVector& Else)
+				{
+					for (int32 K = FirstChain; K < FirstChain + Count; ++K) { if (Chains[K].First + J + 1 == Point) { return Chains[K].Joints[J].Tip; } }
+					return Else;
+				};
+				const FVector Mine = Chain.Joints[J].Tip;
+				Chain.Joints[J].Across = Chain.Joints[J].Stand.Inverse().Rotate(Tip(SideB[I], Mine) - Tip(SideA[I], Mine));
+			}
+		}
 		// Une chaîne sur deux : l'étoffe garde sa largeur au lieu de se ramasser en corde
 		for (int32 C = 0; C + 2 < Count && Missing.Num() == 0; ++C)
 		{
@@ -329,6 +363,13 @@ bool FBSHeroCloth::Setup(const FBSPoseSkeleton& InSkeleton, const FBSPoseFrame& 
 			const FBSPoseBone Rest = Skeleton.Global(Skeleton.Rest, Out.Bone);
 			Out.B = Rest.ToLocal(Skeleton.Global(Skeleton.Rest, To).Pos);
 			Out.RadiusM = static_cast<double>(C.RadiusM) * 100.0 / Frame.UnitsPerM + static_cast<double>(Config.ThicknessM);
+			for (int32 S = 0; S < Config.Sheets.Num(); ++S)
+			{
+				if (!C.Sheet.IsEmpty() && Config.Sheets[S].Name == C.Sheet) { Out.Sheet = S; }
+			}
+			Out.Way = C.Way;
+			Out.DeepM = static_cast<double>(C.DeepM);
+			Out.TentM = FMath::Max(static_cast<double>(C.TentM), Out.RadiusM * std::sin(ClothTent));
 			Capsules.Add(Out);
 		}
 	}
@@ -434,8 +475,29 @@ FVector FBSHeroCloth::PushOut(const FVector& P, int32 I, int32 J) const
 	for (int32 K = 0; K < Count; ++K)
 	{
 		const FCapsule& C = Capsules[K];
+		if (C.Sheet >= 0 && C.Sheet != SheetOf[I]) { continue; }
 		const double Radius = FMath::Min(Clear[I * Count + K], Clear[J * Count + K]);
 		const FVector Axis = C.NowB - C.NowA;
+		if (C.Way != 0)
+		{
+			// Vu de dos (ou de face), la toile est sur le membre : elle reste de son côté, jamais au plus court
+			const FVector Back = Behind * static_cast<double>(C.Way);
+			const FVector From = Out - C.NowA;
+			const FVector Flat = Axis - Back * FVector::DotProduct(Axis, Back);
+			const FVector Spot = From - Back * FVector::DotProduct(From, Back);
+			const double Wide = Flat.SizeSquared();
+			const double At = Wide > 1e-9 ? FMath::Clamp(FVector::DotProduct(Spot, Flat) / Wide, 0.0, 1.0) : 0.0;
+			const double Miss = (Spot - Flat * At).Size();
+			if (Miss < C.TentM)
+			{
+				// Le rond du membre, puis la toile tendue qui en redescend
+				const double Rim = Radius * std::sin(ClothTent);
+				const double Rise = Miss < Rim ? std::sqrt(Radius * Radius - Miss * Miss) : Radius * std::cos(ClothTent) - (Miss - Rim) * std::tan(ClothTent);
+				const double Short = FVector::DotProduct(C.NowA + Axis * At - Out, Back) + Rise;
+				if (Short > 0.0 && Short < C.DeepM) { Out = Out + Back * Short; }
+			}
+			continue;
+		}
 		const double Len2 = Axis.SizeSquared();
 		const double U = Len2 > 1e-9 ? FMath::Clamp(FVector::DotProduct(Out - C.NowA, Axis) / Len2, 0.0, 1.0) : 0.0;
 		const FVector Away = Out - (C.NowA + Axis * U);
@@ -449,10 +511,12 @@ FVector FBSHeroCloth::Bound(const FChain& Chain, int32 J, const FVector& Dir) co
 {
 	const double Low = static_cast<double>(J + 1) / static_cast<double>(Chain.Joints.Num());
 	const FVector Rest = Heading.Rotate(Chain.Joints[J].Hang);
+	const double High = Chain.Joints.Num() > 1 ? static_cast<double>(J) / static_cast<double>(Chain.Joints.Num() - 1) : 1.0;
+	const double Share = FMath::Lerp(static_cast<double>(Config.TopShare), 1.0, High);
 	const double Breath = 1.0 - ClothBreath * Low * (0.5 + 0.5 * std::sin(ClothTwoPi * (WaveTurns - Low * 0.8)));
-	FVector Out = ClothCone(Rest, Dir, FMath::DegreesToRadians(static_cast<double>(Config.MaxSwingDeg)) * Breath + Chain.Tilt);
+	FVector Out = ClothCone(Rest, Dir, FMath::DegreesToRadians(static_cast<double>(Config.MaxSwingDeg)) * Share * Breath + Chain.Tilt);
 	// De côté, la borne est plus courte : la laine d'un coureur traîne derrière lui, elle ne lui fouette pas les flancs
-	const double Most = std::sin(FMath::Min(FMath::DegreesToRadians(static_cast<double>(Config.MaxSideDeg)) + Chain.Tilt, 1.57));
+	const double Most = std::sin(FMath::Min(FMath::DegreesToRadians(static_cast<double>(Config.MaxSideDeg)) * Share + Chain.Tilt, 1.57));
 	const double Was = FVector::DotProduct(Out, Side);
 	const double Mid = FVector::DotProduct(Rest, Side);
 	const double Now = FMath::Clamp(Was, FMath::Max(Mid - Most, -1.0), FMath::Min(Mid + Most, 1.0));
@@ -465,7 +529,7 @@ FVector FBSHeroCloth::Bound(const FChain& Chain, int32 J, const FVector& Dir) co
 	return Out;
 }
 
-void FBSHeroCloth::Settle(const FChain& Chain, TArray<FVector>& P, double GroundZ) const
+void FBSHeroCloth::Settle(const FChain& Chain, TArray<FVector>& P, double GroundZ, int32 Tries) const
 {
 	for (int32 J = 0; J < Chain.Joints.Num(); ++J)
 	{
@@ -473,7 +537,7 @@ void FBSHeroCloth::Settle(const FChain& Chain, TArray<FVector>& P, double Ground
 		const double Length = Chain.Joints[J].LengthM;
 		FVector At = P[I + 1];
 		// Sortir puis rendre la longueur peut rentrer d'un rien : on recommence jusqu'à ce que les deux tiennent
-		for (int32 Try = 0; Try < ClothSettles; ++Try)
+		for (int32 Try = 0; Try < Tries; ++Try)
 		{
 			FVector To = At + PushOut((P[I] + At) * 0.5, I, I + 1) * 1.5;
 			To = To + PushOut(To, I + 1, I + 1) * 1.02;
@@ -533,7 +597,7 @@ void FBSHeroCloth::Constrain()
 		}
 		// Le corps passe en dernier : aucun réglage ne fait entrer l'étoffe dedans
 		Before = X;
-		for (const FChain& Chain : Chains) { Settle(Chain, X, Ground); }
+		for (const FChain& Chain : Chains) { Settle(Chain, X, Ground, ClothSettles); }
 		for (int32 I = 0; I < X.Num(); ++I) { Shoved[I] = Shoved[I] + (X[I] - Before[I]); }
 	}
 	for (int32 I = 0; I < X.Num(); ++I)
@@ -574,6 +638,7 @@ void FBSHeroCloth::Step(double U, const FBSClothWind& Wind, bool bWhip)
 	WaveTurns += StepS * (0.35 + 0.33 * AirMs);
 	const double Rise = -Air.Z * static_cast<double>(Config.Billow);
 
+	Behind = ClothMix(BehindA, BehindB, U).GetSafeNormal();
 	for (FCapsule& C : Capsules)
 	{
 		C.NowA = ClothMix(C.StartA, C.EndA, U);
@@ -667,10 +732,13 @@ double FBSHeroCloth::Face(const FBSPoseBone& World, double Seconds)
 	// L'écart à cette pose se referme, puis le buste reprend ce qui dépasse
 	double Off = bStarted ? Home + (Between(Right, Was) - Home) * std::exp(-ClothRecentre * Seconds) : Home;
 	const double Lead = std::atan2(std::sin(Twist - Off), std::cos(Twist - Off));
-	const double Pull = Lead - FMath::Clamp(Lead, -ClothFreeYaw, ClothFreeYaw);
-	Off += bStarted ? FMath::Clamp(Pull, -ClothSpinCap * Seconds, ClothSpinCap * Seconds) : Pull;
+	const double Free = FMath::DegreesToRadians(static_cast<double>(Config.FreeYawDeg));
+	const double Pull = Lead - FMath::Clamp(Lead, -Free, Free);
+	Off += bStarted ? FMath::Clamp(Pull, -static_cast<double>(Config.SpinRads) * Seconds, static_cast<double>(Config.SpinRads) * Seconds) : Pull;
 	Side = ClothSpin(Right, std::cos(Off), std::sin(Off));
 	Heading = FBSPoseQuat::AroundAxis(FVector(0.0, 0.0, 1.0), Off) * World.Rot;
+	BehindA = BehindB;
+	BehindB = (Chains[0].TurnB * Chains[0].Stand.Inverse()).Rotate(Frame.Forward) * -1.0;
 	return bStarted ? Between(Was, Side) : 0.0;
 }
 
@@ -690,10 +758,13 @@ void FBSHeroCloth::Tick(float Dt, const FBSPoseBone& World, const FBSClothWind& 
 	FrameVel = bWalked || !bFresh ? Moved * (1.0 / FMath::Max(bFresh ? WaitS : FrameS, 1e-6)) : FVector::ZeroVector;
 
 	Place(World, Locals);
+	const bool bWasStarted = bStarted;
+	// Repartie de zéro, l'étoffe prend tout de suite la garde du héros : sinon une cape large se met en place sous les yeux du joueur
+	bStarted = bStarted && !bFresh;
 	const double Turned = Face(World, bFresh ? 1.0 : FrameS);
 	LastPos = World.Pos;
 	// Le repère suit le héros ; en l'air, le sol reste où il était
-	FloorZ = bGrounded || !bStarted ? 0.0 : FMath::Min(FloorZ - Moved.Z, 0.0);
+	FloorZ = bGrounded || !bWasStarted ? 0.0 : FMath::Min(FloorZ - Moved.Z, 0.0);
 	if (bFresh)
 	{
 		Start(Locals, Wind);
@@ -718,9 +789,28 @@ void FBSHeroCloth::Tick(float Dt, const FBSPoseBone& World, const FBSClothWind& 
 	Write(DebtS / StepS, std::abs(Turned) > ClothSnapTurn ? 0.0 : static_cast<double>(Config.TipMs) * FrameS, World, Locals);
 }
 
+FBSPoseQuat FBSHeroCloth::Faced(const FBSPoseQuat& Turned, const FJoint& Joint, int32 I, const FVector& Down) const
+{
+	const FVector Across = Seen[SideB[I] < 0 ? I : SideB[I]] - Seen[SideA[I] < 0 ? I : SideA[I]];
+	const FVector Rest = Turned.Rotate(Joint.Across);
+	const FVector Now = Across - Down * FVector::DotProduct(Across, Down);
+	const FVector Was = Rest - Down * FVector::DotProduct(Rest, Down);
+	const double Wide = Joint.Across.Size();
+	if (Wide < 1e-6 || Now.Size() < 1e-6 || Was.Size() < 1e-6)
+	{
+		return Turned;
+	}
+	const double Angle = std::atan2(FVector::DotProduct(FVector::CrossProduct(Was, Now), Down), FVector::DotProduct(Was, Now));
+	// Voisines ramassées en corde ou étoffe à l'envers : le travers ne dit plus rien, l'os garde sa face sans à-coup
+	const double Told = FMath::Clamp(FMath::Min(Now.Size(), Was.Size()) / Wide * 3.0 - 0.3, 0.0, 1.0);
+	const double Sure = FMath::Clamp((static_cast<double>(UE_PI) - std::abs(Angle)) * 1.2, 0.0, 1.0);
+	return FBSPoseQuat::AroundAxis(Down, Angle * Told * Sure * static_cast<double>(Config.Face)) * Turned;
+}
+
 void FBSHeroCloth::Write(double Blend, double ReachM, const FBSPoseBone& World, TArray<FBSPoseBone>& Locals)
 {
 	Before = Seen;
+	Behind = BehindB;
 	for (FCapsule& C : Capsules)
 	{
 		C.NowA = C.EndA;
@@ -742,7 +832,7 @@ void FBSHeroCloth::Write(double Blend, double ReachM, const FBSPoseBone& World, 
 				const FVector Near = (Before[I + 1] - Seen[I]).GetSafeNormal();
 				Seen[I + 1] = Seen[I] + (Try == 0 ? Goal : ClothMix(Near, Goal, Share).GetSafeNormal()) * Chain.Joints[J].LengthM;
 			}
-			Settle(Chain, Seen, FloorZ + static_cast<double>(Config.ThicknessM));
+			Settle(Chain, Seen, FloorZ + static_cast<double>(Config.ThicknessM), ClothShownSettles);
 			for (int32 J = 1; J <= Chain.Joints.Num(); ++J) { Farthest = FMath::Max(Farthest, (Seen[Chain.First + J] - Before[Chain.First + J]).Size()); }
 			if (ReachM <= 0.0 || Farthest <= ReachM) { break; }
 		}
@@ -763,6 +853,7 @@ void FBSHeroCloth::Write(double Blend, double ReachM, const FBSPoseBone& World, 
 				const double Low = static_cast<double>(J + 1) / static_cast<double>(Chain.Joints.Num());
 				Turned = FBSPoseQuat::Slerp(Turned, FBSPoseQuat::Arc(Flat.Rotate(Joint.Along), To.GetSafeNormal()) * Flat, static_cast<double>(Config.Hold) * FMath::Min(0.5 + Low, 1.0));
 			}
+			if (Config.Face > 0.f) { Turned = Faced(Turned, Joint, Chain.First + J + 1, To.GetSafeNormal()); }
 			Locals[Joint.Bone].Rot = (Parent.Rot.Inverse() * Turned).Normalized();
 			Parent = Parent.Child(Locals[Joint.Bone]);
 		}

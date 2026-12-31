@@ -38,6 +38,11 @@ SCENES = {
         "recul": [(0.5, "idle", True, 0, 0, 0), (1.6, "run", True, -4.5, 0, 0)],
         "choc": [(0.5, "idle", True, 0, 0, 0), (0.45, "kit__hit_front", False, -3, 0, 0), (0.7, "kit__hit_heavy", False, -7, 0, 0), (0.8, "idle", True, 0, 0, 0)],
         "ultime": [(0.4, "idle", True, 0, 0, 0), (1.6, "quaternius__ultimate", False, 0, 0, 0)],
+        # Les poses que le jeu montre vraiment à l'arrêt, et les coups qui font tournoyer le buste
+        "garde": [(4.0, "posture__idle", True, 0, 0, 0)],
+        "epaule": [(1.0, "posture__idle", True, 0, 0, 0), (4.0, "posture__idle_epaule", True, 0, 0, 0)],
+        "vrille": [(0.6, "run", True, 7, 0, 0), (0.8, "kit__spin", False, 2, 0, 0), (0.8, "posture__idle", True, 0, 0, 0)],
+        "charge": [(0.4, "posture__idle", True, 0, 0, 0), (1.0, "kit__charge_hold", True, 0, 0, 0), (0.7, "kit__charge_release", False, 3, 0, 0), (0.5, "posture__idle", True, 0, 0, 0)],
     },
     "severe": {
         "repos": [(3.0, "banque__Spell_Simple_Idle_Loop", True, 0, 0, 0)],
@@ -223,7 +228,7 @@ def build():
     source = os.path.join(UNREAL, "BestSlayer", "Source", "BestSlayer")
     files = [os.path.join(HERE, "sim.cpp")] + [os.path.join(source, "Private", *p) for p in (
         ("Hero", "Control", "BSHeroCloth.cpp"), ("Hero", "Control", "BSHeroCape.cpp"), ("Hero", "Control", "BSHeroPoseMath.cpp"), ("Hero", "Common", "BSFlatJson.cpp"),
-        ("Animation", "BSBodyPose.cpp"), ("Animation", "BSBodyGait.cpp"), ("Animation", "BSBodyMood.cpp"))]
+        ("Animation", "BSBodyPose.cpp"), ("Animation", "BSBodyGait.cpp"), ("Animation", "BSBodyMood.cpp"), ("Animation", "BSGestureTrack.cpp"))]
     out = os.path.join(tempfile.gettempdir(), "bs-cloth-sim-{:08x}".format(zlib.crc32(HERE.encode())))   # un par copie du dépôt
     headers = [os.path.join(source, "Public", *p) for p in (("Hero", "Control", "BSHeroCloth.h"), ("Animation", "BSBodyPose.h"), ("Animation", "BSBodyGait.h"))]
     if not os.path.exists(out) or os.path.getmtime(out) < max(os.path.getmtime(f) for f in files + headers):
@@ -291,7 +296,7 @@ def simulate(model, hero, frames, arena="default", spec=None, alive=True, body=T
                 turn = yaw - np.pi / 2
                 f.write(struct.pack("<11d", dt, float(whip), float(place[2] <= 0.0), 0, 0, np.sin(turn / 2), np.cos(turn / 2), *place, 0.01 * scale))
                 f.write(bones(clip[2] if body else pose))
-        done = subprocess.run([build(), *paths[:4], hero, arena, "vivante" if alive else "figee", "1" if hero == "fantassin" else "0", *(paths[4:] if body else [])], check=True, capture_output=True, text=True).stdout.split()
+        done = subprocess.run([build(), *paths[:4], hero, arena, "vivante" if alive else "figee", "0" if json.load(open(SPEC, encoding="utf-8"))["heroes"][hero].get("free_arm", True) else "1", *(paths[4:] if body else [])], check=True, capture_output=True, text=True).stdout.split()
         turns = np.fromfile(paths[3]).reshape(len(frames), -1, 7)
     out = []
     back = np.linalg.inv(model.top)

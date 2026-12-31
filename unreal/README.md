@@ -86,9 +86,9 @@ Lancer : `UnrealEditor.exe <uproject> "/Game/BestSlayer/Maps/L_Fonderie?game=/Sc
 
 ## Modèles 3D (étape 2)
 
-Les modèles de la tranche (`tools/models.json`) : le **Fantassin** (corps Tripo **sans cape**, épée, lames et 53 clips,
-préparé par `tools/heros/fantassin_sans_cape.py` dans `tools/props/` ; Godot n'y sert plus ; aperçu sans Unreal :
-`tools/heros/apercu.py` ; `models.json > budget` : 42 000 triangles et cartes 4K, au-dessus de la norme, voulu), Faucheur, Tank, Pétard, Tireur et Contremaître (GLB Tripo du jeu).
+Les modèles de la tranche (`tools/models.json`) : le **Fantassin** (corps Tripo, épée, lames et 53 clips,
+préparé par `tools/heros/fantassin_sans_cape.py`, cape posée par `tools/heros/fantassin_cape.py` dans `tools/props/` ; Godot n'y sert plus ; aperçu sans Unreal :
+`tools/heros/apercu.py` ; `models.json > budget` : 71 000 triangles au plus (corps et armes 53 000, cape 17 000) et cartes 4K, au-dessus de la norme, voulu), Faucheur, Tank, Pétard, Tireur et Contremaître (GLB Tripo du jeu).
 
 Ajoutés pour la partie complète (Match) : **Sévère, Demain-9, Brèche** tels qu'en jeu (scènes `chr_<id>_tripo.tscn`
 exportées par `tools/export_roster_glb.gd <id>` : banque reciblée, kit, incantation de Demain-9 ; clips et accessoires
@@ -155,10 +155,11 @@ Règles :
   `models.json > look > roughness_min` (Contremaître, Grand Recycleur, Fissureur : carte cuite remappée
   lerp(min, 1, r), le facteur reste 1) et le liseré `presentation.json > readability` (remplace celui
   du jeu ; `albedo` = part de la teinte de la matière). Relancer `setup_materials.py` après un changement. Contrôle sans Unreal : `tools/check_materials.py` (module cloud `modeles`).
-- **Cape du Fantassin en attente** (`etoffes.json > heroes > fantassin > waiting`) : son corps n'en a pas encore. Rien n'est posé ni
-  simulé, le bras gauche est libre. Pour la poser : modeler la cape sur `chr_fantassin_tripo_jeu.glb`, refaire `points`, zones et couleurs,
-  retirer `waiting`, `cloth-preview/bake_clips.py`, `prepare-models.ps1`.
-  Deux os cuits dans les gestes : `bs_epauliere` (l'épaulière suit l'épaule sans entrer dans le cou : y accrocher la cape) et `bs_pan_g` (ourlet turquoise).
+- **Cape du Fantassin** : pièce à part (matière `FANTASSIN_CAPE`), modelée par `tools/heros/fantassin_cape.py` dans `tools/props/chr_fantassin_tripo_jeu.glb` :
+  patron, plis, os, poids et quatre cartes 2K, d'après le splash art ; doublure prune et pan de devant (sans simulation) compris. Refaire après un changement de `points` (`etoffes.json > heroes > fantassin`) ou de `fantassin_sans_cape.py`, puis
+  `cloth-preview/bake_clips.py` et `prepare-models.ps1` ; l'ancienne cape est retirée d'abord. `free_arm` : la cape pend derrière le bras gauche, qui garde ses gestes
+  et la soulève (`colliders`) ; `bs_lame_haut` et `bs_lame_bas`, repères rigides, la font passer sur la pointe basse de la lame gauche. `waiting` reste possible pour un corps sans cape.
+  Deux os cuits dans les gestes : `bs_epauliere` (l'épaulière suit l'épaule sans entrer dans le cou ; la cape y est accrochée) et `bs_pan_g` (ourlet turquoise).
 - **Étoffes** (cape du Fantassin, robe de Sévère, voile de Demain-9) : une seule fiche, `BestSlayer/Data/etoffes.json`,
   donne les chaînes d'os (`tools/glb_cloth.py`, lancé par `prepare-models.ps1`), leur simulation
   (`Hero/Control/BSHeroCloth`) et le vent de chaque arène. Points, zones ou chaînes changés : refaire les étapes 1 à 3 ;

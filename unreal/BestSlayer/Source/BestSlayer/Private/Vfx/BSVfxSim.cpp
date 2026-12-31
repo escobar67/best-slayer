@@ -545,22 +545,26 @@ void FBSVfxSim::BuildPiece(const FParticle& P, float SizeCm, const FVector& X, c
 		break;
 	case EBSVfxPiece::Cloth:
 	{
-		// Lambeau qui ondule : quatre lés, bas déchiré
-		constexpr int32 Lengths = 4;
+		// Lambeau étroit qui se tord : plis doux, bas effiloché. Large et plié net, il passait pour du carton
+		constexpr int32 Lengths = 6;
 		FVector L[Lengths + 1], R[Lengths + 1];
 		for (int32 I = 0; I <= Lengths; ++I)
 		{
 			const double T = static_cast<double>(I) / Lengths;
-			const double Wide = S * FMath::Lerp(0.62, 0.34, T) * (0.8 + 0.4 * Hash(P.Seed, 46 + I));
-			const FVector Mid = At + Axis * (S * (2.2 * T - 1.1)) + Y * (S * 0.34 * FMath::Sin(static_cast<float>(T) * 5.f + P.Age * 11.f + static_cast<float>(P.Seed % 7)));
-			L[I] = Mid - X * Wide + Axis * (I == Lengths ? S * 0.35 * Hash(P.Seed, 52) : 0.0);
-			R[I] = Mid + X * Wide - Axis * (I == Lengths ? S * 0.3 * Hash(P.Seed, 53) : 0.0);
+			const double Wide = S * FMath::Lerp(0.34, 0.1, T) * (0.65 + 0.7 * Hash(P.Seed, 46 + I));
+			const double Twist = 1.5 * T * (Hash(P.Seed, 55) - 0.5f) + 0.25 * FMath::Sin(P.Age * 7.f);
+			const FVector Lie = X * FMath::Cos(Twist) + Y * FMath::Sin(Twist);
+			const FVector Mid = At + Axis * (S * (2.0 * T - 1.0)) + Y * (S * 0.34 * FMath::Sin(static_cast<float>(T) * 5.f + P.Age * 11.f + static_cast<float>(P.Seed % 7)));
+			L[I] = Mid - Lie * Wide + Axis * (I == Lengths ? S * 0.35 * Hash(P.Seed, 52) : 0.0);
+			R[I] = Mid + Lie * Wide - Axis * (I == Lengths ? S * 0.3 * Hash(P.Seed, 53) : 0.0);
 		}
 		for (int32 I = 0; I < Lengths; ++I)
 		{
-			const FLinearColor& A = I % 2 == 0 ? Color : Dark;
-			const FLinearColor& B = I % 2 == 0 ? Dark : Color;
-			Solid.Quad(L[I], R[I], R[I + 1], L[I + 1], A, A, B, B, Sharp, Sharp, Sharp, Sharp);
+			const auto Fold = [&](int32 K) { return Mix(Dark, Color, 0.5f + 0.5f * FMath::Sin(static_cast<float>(K) * 1.7f + static_cast<float>(P.Seed % 5))); };
+			const FLinearColor A = Fold(I), B = Fold(I + 1);
+			// En mètres, V sous −2,5 : la matière y pose son grain (M_VfxSolid)
+			const auto Lay = [&](double Side, int32 K) { return FVector2D(S * 0.01 * Side + P.Seed % 5 * 0.37, -2.5 - S * 0.02 * K / Lengths); };
+			Solid.Quad(L[I], R[I], R[I + 1], L[I + 1], A, Mix(A, Dark, 0.4f), Mix(B, Dark, 0.4f), B, Lay(0.0, I), Lay(0.6, I), Lay(0.6, I + 1), Lay(0.0, I + 1));
 		}
 		break;
 	}
@@ -569,8 +573,9 @@ void FBSVfxSim::BuildPiece(const FParticle& P, float SizeCm, const FVector& X, c
 		// Tôle pliée en deux pans, bord clair où le métal est à nu
 		const FVector Fold = Y * (S * 0.42);
 		const FVector A = At - X * S - Axis * (S * 0.6), B = At - X * (S * 0.8) + Axis * (S * 0.7), C = At + Fold - Axis * (S * 0.75), D = At + Fold + Axis * (S * 0.55), E = At + X * (S * 0.95) - Axis * (S * 0.4), G = At + X * (S * 0.7) + Axis * (S * 0.75);
-		Solid.Quad(A, C, D, B, Dark, Color, Color, Pale, Sharp, Sharp, Sharp, Sharp);
-		Solid.Quad(C, E, G, D, Color, Pale, Color, Color, Sharp, Sharp, Sharp, Sharp);
+		const auto Lay = [&](double Side, double Along) { return FVector2D(S * 0.01 * Side + P.Seed % 5 * 0.37, -2.5 - S * 0.01 * Along); };
+		Solid.Quad(A, C, D, B, Dark, Color, Color, Pale, Lay(0.0, 0.0), Lay(1.0, 0.0), Lay(1.0, 1.3), Lay(0.0, 1.3));
+		Solid.Quad(C, E, G, D, Color, Pale, Color, Color, Lay(1.0, 0.0), Lay(2.0, 0.0), Lay(2.0, 1.2), Lay(1.0, 1.3));
 		if (!P.bFar)
 		{
 			const FVector Edge = Y * (S * -0.11);
@@ -1739,6 +1744,33 @@ void FBSVfxSim::BuildParticles(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMe
 	}
 }
 
+float FBSVfxSim::FlamePack(const FBSVfxTongue& T) const
+{
+	float Near = 0.f;
+	for (const FBSVfxTongue& Other : Tongues)
+	{
+		if (Other.bFoe || Other.Age < 0.f || Other.Age >= Other.Life || &Other == &T) { continue; }
+		const double Gap = FVector(Other.Base.X - T.Base.X, Other.Base.Y - T.Base.Y, 0.0).Size();
+		Near += FMath::Clamp(1.f - static_cast<float>(Gap) / 150.f, 0.f, 1.f);
+	}
+	// Elle-même (l'appel reçoit une copie) compte pour une
+	return FMath::Clamp((Near - 1.5f) / 4.f, 0.f, 1.f);
+}
+
+float FBSVfxSim::BeforeHero(const FVector& At, float RadiusCm, const FVector& Camera) const
+{
+	if (!bHeroAt) { return 1.f; }
+	const FVector Way(HeroAt.X - Camera.X, HeroAt.Y - Camera.Y, 0.0);
+	const double Length = Way.Size();
+	if (Length < 1.0) { return 1.f; }
+	const FVector Rel(At.X - Camera.X, At.Y - Camera.Y, 0.0);
+	const double Along = FVector::DotProduct(Rel, Way) / Length;
+	const float Aside = static_cast<float>(FMath::Abs(Rel.X * Way.Y - Rel.Y * Way.X) / Length);
+	if (Along <= 0.0 || Along >= Length) { return 1.f; }
+	const float Hides = 1.f - BSVfxMath::SmoothStep(40.f, 95.f, Aside - RadiusCm * 0.5f);
+	return 1.f - 0.72f * Hides * BSVfxMath::SmoothStep(0.f, 30.f, static_cast<float>(Length - Along));
+}
+
 void FBSVfxSim::BuildTongue(const FBSVfxTongue& T, const FVector& Camera, FBSVfxMesh& Glow) const
 {
 	using namespace BSVfxSimDetail;
@@ -1756,12 +1788,15 @@ void FBSVfxSim::BuildTongue(const FBSVfxTongue& T, const FVector& Camera, FBSVfx
 	const float Room = T.bFoe ? 1.f : (1.f - 0.35f * BladeCalm) * FBSVfxFoeBlow::Left(FoeBlows, T.Base);
 	// Dix cœurs clairs superposés font du blanc : serrés, ils gardent la couleur du feu
 	const float Dye = 1.f - Room;
-	const FLinearColor Heart = Mix(T.Ramp.Core, Mix(T.Ramp.Body, T.Ramp.Deep, 0.25f), FMath::Min(Dye * 1.6f, 1.f));
+	// Même raison pour des flammes nées côte à côte : chacune rend un peu de sa lumière à ses voisines
+	const float Pack = T.bFoe ? 0.f : FlamePack(T);
+	const FLinearColor Heart = Mix(T.Ramp.Core, Mix(T.Ramp.Body, T.Ramp.Deep, 0.25f), FMath::Min(Dye * 1.6f + (T.bFoe ? 0.f : 0.42f) + 0.6f * Pack, 1.f));
 	const FLinearColor Flesh = Mix(T.Ramp.Body, T.Ramp.Deep, 0.45f * Dye);
-	const float Fade = (1.f - SmoothStep(0.55f, 1.f, L)) * Room * FarFrom(T.Base + FVector(0, 0, T.HeightCm * 0.4f), Camera, T.bFoe ? 0.f : EyeGlowCm);
+	const float Fade = (1.f - SmoothStep(0.55f, 1.f, L)) * Room * FarFrom(T.Base + FVector(0, 0, T.HeightCm * 0.4f), Camera, T.bFoe ? 0.f : EyeGlowCm)
+		* (T.bFoe ? 1.f : BeforeHero(T.Base, T.RadiusCm, Camera)) * (1.f - 0.45f * Pack);
 	constexpr int32 Rows = 8;
 	FVector Mid[Rows + 1];
-	FVector Half[Rows + 1];
+	FVector Half[2][Rows + 1];
 	FLinearColor Core[Rows + 1];
 	FLinearColor Edge[Rows + 1];
 	for (int32 R = 0; R <= Rows; ++R)
@@ -1771,11 +1806,17 @@ void FBSVfxSim::BuildTongue(const FBSVfxTongue& T, const FVector& Camera, FBSVfx
 		const float Sway = (FMath::Sin(T.Age * 11.f - V * 5.f + static_cast<float>(T.Seed)) + 0.5f * FMath::Sin(T.Age * 19.f - V * 9.f + 1.7f * static_cast<float>(T.Seed))) * V * V;
 		Mid[R] = T.Base + FVector(0, 0, H * V) + T.Lean * (H * V * V) + Right * (Sway * T.RadiusCm * 0.55f);
 		const float W = T.RadiusCm * (V < 0.22f ? FMath::Lerp(0.55f, 1.f, V / 0.22f) : FMath::Pow(1.f - (V - 0.22f) / 0.78f, 0.8f));
-		Half[R] = Right * W;
+		// Les deux bords se creusent chacun à leur rythme : une flamme qui lèche, pas une goutte lisse
+		for (int32 B = 0; B < 2; ++B)
+		{
+			const float Beat = static_cast<float>(T.Seed) * 2.3f + 2.6f * static_cast<float>(B);
+			const float Bite = 0.5f + 0.5f * FMath::Sin(V * 12.f - T.Age * 17.f + Beat);
+			Half[B][R] = Right * (W * (1.f - 0.62f * SmoothStep(0.12f, 0.6f, V) * Bite));
+		}
 		const float Detach = SmoothStep((L - 0.45f) * 1.4f - 0.25f, (L - 0.45f) * 1.4f + 0.05f, V);
-		const float A = Fade * Detach * (1.f - V * V * 0.55f);
+		const float A = Fade * Detach * (1.f - V * V * 0.55f) * FMath::Lerp(0.12f, 1.f, SmoothStep(0.f, 0.32f, V)); // le pied se fond dans le sol
 		Core[R] = BSVfxMath::WithAlpha(V < 0.45f ? Mix(Heart, Flesh, V / 0.45f) : Mix(Flesh, T.Ramp.Deep, (V - 0.45f) / 0.55f),
-			Alpha(T.Energy * FMath::Lerp(1.5f, 0.8f, V), A));
+			Alpha(T.Energy * (T.bFoe ? FMath::Lerp(1.5f, 0.8f, V) : FMath::Lerp(0.78f, 0.75f, V)), A));
 		Edge[R] = BSVfxMath::WithAlpha(T.Ramp.Deep, Alpha(T.Energy * 0.35f, A));
 	}
 	for (int32 R = 0; R < Rows; ++R)
@@ -1785,7 +1826,7 @@ void FBSVfxSim::BuildTongue(const FBSVfxTongue& T, const FVector& Camera, FBSVfx
 		for (int32 S = -1; S <= 1; S += 2)
 		{
 			const float Sf = static_cast<float>(S);
-			Glow.Quad(Mid[R], Mid[R] + Half[R] * Sf, Mid[R + 1] + Half[R + 1] * Sf, Mid[R + 1], Core[R], Edge[R], Edge[R + 1], Core[R + 1],
+			Glow.Quad(Mid[R], Mid[R] + Half[(S + 1) / 2][R] * Sf, Mid[R + 1] + Half[(S + 1) / 2][R + 1] * Sf, Mid[R + 1], Core[R], Edge[R], Edge[R + 1], Core[R + 1],
 				Tag(0.f, V0, T.Seed), Tag(Sf, V0, T.Seed), Tag(Sf, V1, T.Seed), Tag(0.f, V1, T.Seed));
 		}
 	}

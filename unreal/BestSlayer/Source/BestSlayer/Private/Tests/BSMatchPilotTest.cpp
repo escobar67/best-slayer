@@ -80,6 +80,9 @@ BS_TEST(FBSMatchPilotFightTest, "BestSlayer.Match.PilotFight")
 	V.Foes.Reset();
 	V.Foes.Add(MatchPilotFoe(1, 2.0, 0.0));
 	BS_TRUE("Sévère recule devant le corps à corps", Gunner.Think(V).Move.X < 0.0);
+	// Elle se tenait à 8 m avec 7 m de portée : ses coups tombaient devant le boss, et le combat durait trois fois trop
+	const FBSPilotStyle Reach = FBSPilotStyle::Of(TEXT("severe"));
+	BS_TRUE("Sévère se tient à portée de ses croissants", Reach.KeepM + 1.f <= 7.f && Reach.AttackM <= 7.f);
 	BS_PASS;
 }
 
@@ -168,6 +171,14 @@ BS_TEST(FBSMatchPilotGoalTest, "BestSlayer.Match.PilotGoal")
 	V.Me = V.Goal;
 	BS_TRUE("appuie sur [Interagir]", Brain.Think(V).bInteract);
 	BS_FALSE("une fois par seconde au plus", Brain.Think(V).bInteract);
+
+	// Boss et sbire : il regarde le boss, sauf si le sbire est sur lui
+	FBSMatchPilotBrain Watch;
+	V = MatchPilotView();
+	V.Foes.Add(MatchPilotFoe(1, 6.0, 0.0));
+	V.Foes.Add(MatchPilotFoe(2, -4.0, 0.0));
+	V.Foes[0].bBoss = true;
+	BS_TRUE("garde le boss à l'image", Watch.Think(V).TargetId == 1);
 
 	// Obstacle : il pousse sans avancer, saute puis contourne
 	FBSMatchPilotBrain Stuck;

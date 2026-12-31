@@ -319,6 +319,8 @@ def check_cloth(mid, glb, errors):
         errors += ["{} : {}".format(mid, line) for line in glb_cloth.problems(spec, mid, dressed, glb)]
     except ValueError as wrong:
         errors.append("{} : {}".format(mid, wrong))
+    finally:
+        os.remove(dressed)
 
 
 def check_pieces(mid, model, models, errors):

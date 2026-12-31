@@ -699,19 +699,29 @@ def draped(face, weights, first, share=0.3):
     return any(sum(w for j, w in weights[v] if j >= first) > share for v in face)
 
 
-def loose_ends(spec, hero, glb, old=None):
+def loose_ends(spec, hero, glb, old=None, found=None):
     """Rideaux et miettes d'un modèle préparé (glb_cloth_fit.py). old : le même avant l'étoffe ; ce que son squelette étirait
-    déjà n'est pas compté. Sans lui, seule l'étoffe bouge, sur un corps au repos."""
+    déjà n'est pas compté. Sans lui, seule l'étoffe bouge, sur un corps au repos. found : liste où ranger les triangles étirés
+    (primitive, coins, poids des points, premier os d'étoffe)."""
     cloth = Cloth(glb, hero_sheets(spec, hero), None, None, bounds(spec, hero))
-    users = [n for n in cloth.nodes if n.get("skin") == 0 and "mesh" in n]
-    body = max(users, key=lambda n: glb.gltf["accessors"][glb.gltf["meshes"][n["mesh"]]["primitives"][0]["attributes"]["POSITION"]]["count"])
-    prim = glb.gltf["meshes"][body["mesh"]]["primitives"][0]
-    raw = glb.read(prim["attributes"]["POSITION"])
-    world = cloth.world(cloth.nodes.index(body))
-    points = [from_gltf(transform(world, v, 1.0)) for v in raw]
-    weights = [[(int(j), w) for j, w in zip(js, ws) if w > 0.0] for js, ws in zip(
-        read_any(glb, prim["attributes"]["JOINTS_0"]), read_any(glb, prim["attributes"]["WEIGHTS_0"]))]
     first = len(cloth.skin["joints"]) - len(expected_bones(spec, hero))
+    out = []
+    # Toute pièce qui porte de l'étoffe : le corps, ou une cape modelée à part (fantassin_cape.py)
+    for node in [n for n in cloth.nodes if n.get("skin") == 0 and "mesh" in n]:
+        for rank, prim in enumerate(glb.gltf["meshes"][node["mesh"]]["primitives"]):
+            joints = read_any(glb, prim["attributes"]["JOINTS_0"])
+            weights = [[(int(j), w) for j, w in zip(js, ws) if w > 0.0] for js, ws in zip(joints, read_any(glb, prim["attributes"]["WEIGHTS_0"]))]
+            if any(j >= first for held in weights for j, _ in held):
+                out += loose_in(cloth, node, rank, weights, first, old, found)
+    return out
+
+
+def loose_in(cloth, node, rank, weights, first, old, found):
+    glb = cloth.glb
+    prim = glb.gltf["meshes"][node["mesh"]]["primitives"][rank]
+    raw = glb.read(prim["attributes"]["POSITION"])
+    world = cloth.world(cloth.nodes.index(node))
+    points = [from_gltf(transform(world, v, 1.0)) for v in raw]
     triangles = [int(v[0]) for v in read_any(glb, prim["indices"])]
     weld = {}
     of = [weld.setdefault(tuple(round(c, 5) for c in p), i) for i, p in enumerate(points)]
@@ -721,10 +731,12 @@ def loose_ends(spec, hero, glb, old=None):
     poses = cloth.rig().poses(still=old is None)
     bad = fit.stretched(faces, raw, points, weights, poses)
     if old and bad:
-        attrs = old.gltf["meshes"][body["mesh"]]["primitives"][0]["attributes"]
+        attrs = old.gltf["meshes"][node["mesh"]]["primitives"][rank]["attributes"]
         was = [[(int(j), w) for j, w in zip(js, ws) if w > 0.0] for js, ws in zip(read_any(old, attrs["JOINTS_0"]), read_any(old, attrs["WEIGHTS_0"]))]
         ranks = [n for n in sorted(bad) if all(v < len(was) for v in faces[n]) and not draped(faces[n], weights, first)]
         bad -= {ranks[n] for n in fit.stretched([faces[n] for n in ranks], raw, points, was, poses, fit.RATIO * 0.9, fit.LONG_M * 0.9)}
+    if found is not None:
+        found += [(prim, faces[n], weights, first) for n in sorted(bad)]
     if bad:
         out.append("{} triangles d'étoffe étirés de plus de {:.0f} fois et {:.0f} cm dans les poses du jeu".format(len(bad), fit.RATIO, fit.LONG_M * 100))
     lone = cloth.crumbs(triangles, of, points)
@@ -778,6 +790,101 @@ def problems(spec, hero, path, before=None):
     return out
 
 
+def resew(spec, hero, glb):
+    """Modèle livré avec ses propres os d'étoffe : un point resté au corps entre deux points de cape tire un fil au premier
+    geste. Il prend les poids du point de cape de son triangle. Renvoie le nombre de points recousus."""
+    done = 0
+    for _ in range(4):
+        found = []
+        loose_ends(spec, hero, glb, None, found)
+        moved = {}
+        for prim, face, weights, first in found:
+            held = {v: sum(w for j, w in weights[v] if j >= first) for v in face}
+            best = max(face, key=held.get)
+            if held[best] > 0.5:
+                moved.update({v: (prim, best) for v in face if held[v] < 0.5})
+        if not moved:
+            break
+        for v, (prim, best) in moved.items():
+            for kind in ("JOINTS_0", "WEIGHTS_0"):
+                acc = glb.gltf["accessors"][prim["attributes"][kind]]
+                view = glb.gltf["bufferViews"][acc["bufferView"]]
+                size = 4 * {5121: 1, 5123: 2, 5126: 4}[acc["componentType"]]
+                start, stride = view.get("byteOffset", 0) + acc.get("byteOffset", 0), view.get("byteStride", size)
+                glb.bin[start + v * stride:start + v * stride + size] = glb.bin[start + best * stride:start + best * stride + size]
+        done += len(moved)
+    return done
+
+
+def write_skin(glb, prim, v, kind, values):
+    """Remplace les quatre os (JOINTS_0) ou les quatre poids (WEIGHTS_0) du point v, dans le format du fichier."""
+    acc = glb.gltf["accessors"][prim["attributes"][kind]]
+    view = glb.gltf["bufferViews"][acc["bufferView"]]
+    code, top = {5121: ("B", 255), 5123: ("H", 65535), 5126: ("f", 0)}[acc["componentType"]]
+    at = view.get("byteOffset", 0) + acc.get("byteOffset", 0) + v * view.get("byteStride", 4 * struct.calcsize(code))
+    if kind == "WEIGHTS_0" and top:
+        whole = [round(x * top) for x in values]
+        whole[0] += top - sum(whole)
+        values = whole
+    struct.pack_into("<4" + code, glb.bin, at, *values)
+
+
+def soften(spec, hero, glb, reach):
+    """Modèle livré avec ses propres os d'étoffe : adoucit le passage d'un pan à l'autre. La part d'étoffe de chaque point
+    est partagée comme la moyenne de ses voisins à moins de `reach` mètres au repos, même de l'autre côté d'une fente : deux
+    bords voisins partent ensemble. La part du corps ne change pas. Renvoie le nombre de points adoucis."""
+    mark = glb.gltf["asset"].setdefault("extras", {})
+    if reach <= 0.0 or mark.get("cloth_soften") == reach:
+        return 0
+    cloth = Cloth(glb, hero_sheets(spec, hero), None, None, bounds(spec, hero))
+    first = len(cloth.skin["joints"]) - len(expected_bones(spec, hero))
+    done = 0
+    for node in [n for n in cloth.nodes if n.get("skin") == 0 and "mesh" in n]:
+        world = cloth.world(cloth.nodes.index(node))
+        for prim in glb.gltf["meshes"][node["mesh"]]["primitives"]:
+            points = [from_gltf(transform(world, v, 1.0)) for v in glb.read(prim["attributes"]["POSITION"])]
+            skin = [[(int(j), w) for j, w in zip(js, ws) if w > 0.0] for js, ws in zip(
+                read_any(glb, prim["attributes"]["JOINTS_0"]), read_any(glb, prim["attributes"]["WEIGHTS_0"]))]
+            step = reach / 2.0
+            cells = {}
+            for v, held in enumerate(skin):
+                own = [(j, w) for j, w in held if j >= first]
+                if own:
+                    cell = cells.setdefault(tuple(math.floor(c / step) for c in points[v]), [0, [0.0] * 3, {}])
+                    cell[0] += 1
+                    cell[1] = [a + b for a, b in zip(cell[1], points[v])]
+                    for j, w in own:
+                        cell[2][j] = cell[2].get(j, 0.0) + w
+            # Un petit cube = un voisin, quel que soit son nombre de points : un ourlet dense ne tire pas tout à lui
+            spots = {}
+            for key, (count, total, held) in cells.items():
+                whole = sum(held.values())
+                spots[key] = ([c / count for c in total], {j: w / whole for j, w in held.items()})
+            for v, held in enumerate(skin):
+                share = sum(w for j, w in held if j >= first)
+                if share <= 0.0:
+                    continue
+                key = tuple(math.floor(c / step) for c in points[v])
+                mean = {}
+                for n in ((key[0] + a, key[1] + b, key[2] + c) for a in range(-2, 3) for b in range(-2, 3) for c in range(-2, 3)):
+                    if n in spots:
+                        near = 1.0 - dist(points[v], spots[n][0]) / reach
+                        for j, w in spots[n][1].items() if near > 0.0 else ():
+                            mean[j] = mean.get(j, 0.0) + w * near
+                whole = sum(mean.values())
+                if whole <= 0.0:
+                    continue
+                mixed = [(j, w) for j, w in held if j < first] + [(j, w / whole * share) for j, w in mean.items()]
+                mixed = sorted(mixed, key=lambda x: (-x[1], x[0]))[:4]
+                kept = sum(w for _, w in mixed)
+                mixed = [(j, w / kept) for j, w in mixed] + [(0, 0.0)] * (4 - len(mixed))
+                write_skin(glb, prim, v, "JOINTS_0", [j for j, _ in mixed])
+                write_skin(glb, prim, v, "WEIGHTS_0", [w for _, w in mixed])
+                done += 1
+    mark["cloth_soften"] = reach
+    return done
+
+
 def main(hero, path):
     with open(SPEC, encoding="utf-8") as f:
         spec = json.load(f)
@@ -787,7 +894,15 @@ def main(hero, path):
     glb = Glb(*read_glb(path))
     names = {n.get("name") for n in glb.gltf["nodes"]}
     if set(expected_bones(spec, hero)) <= names:
-        return "os d'étoffe déjà présents"
+        glb.bin = bytearray(glb.bin)
+        soft = soften(spec, hero, glb, float(spec["heroes"][hero].get("soften", 0.0)))
+        sewn = resew(spec, hero, glb)
+        if soft or sewn:
+            glb.write(path)
+        wrong = problems(spec, hero, path)
+        if wrong:
+            raise ValueError(" ; ".join(wrong))
+        return "os d'étoffe déjà présents, {} points adoucis, {} recousus".format(soft, sewn)
     if len(glb.gltf.get("skins", [])) != 1:
         raise ValueError("un seul squelette attendu")
     before = Glb(copy.deepcopy(glb.gltf), glb.bin)

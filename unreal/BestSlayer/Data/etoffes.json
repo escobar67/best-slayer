@@ -5,7 +5,8 @@
 		"chains : points = attaches des os de haut en bas, le dernier est l'ourlet. Deux chaînes qui se suivent sont voisines (tissu tendu entre elles).",
 		"Tissu reconnu par colours (une règle = conditions [r, v, b, min] toutes vraies) dans zones et hors de holes, ou whole_pieces : pièces entières comprises dans zones.",
 		"attach : fondu du corps vers l'étoffe, en os depuis l'attache. reach : distance aux chaînes où le tissu redevient corps (m). bridge : écart de poids à partir duquel un pont soudé au corps est retiré, à l'attache ; bridge_low : plus bas. mend : ces triangles sont rendus au tissu par bandes au lieu d'être retirés. weight_smooth : passes de lissage des poids d'une chaîne à l'autre, plus il y en a, plus les plis bougent en bloc. seam : deux morceaux à moins de cette distance (m) bougent ensemble, même non soudés. crumb_gap : une petite pièce à plus de cette distance (m) de tout le reste est une miette, retirée.",
-		"Simulation : gravity m/s² ; stiffness = rappel vers la coupe d'origine, par os (1/s²) ; damping, drag (air), lift (air pris de face) en 1/s ; ripple = vagues ; inertia = part du mouvement du héros ressentie ; billow = gonflement en montée et en chute ; whip = fouet à l'arrêt du geste sur les clips whip_clips ; echo_s = retard du voile ; hem_weight = poids de l'ourlet ; max_swing_deg = penché le plus grand de toute la chaîne, max_side_deg = part de côté ; side_damping = freinage du va-et-vient de gauche à droite (1/s) ; follow = part du roulis du buste suivie ; turn_share = part d'un virage faite avec le héros, le reste ouvre l'étoffe ; spread = écart toléré entre chaînes voisines ; hold = tenue de la nappe : 1, elle garde la largeur et les plis de sa coupe, face au dos du héros ; fan = largeur en plus vers le bas, en part de la coupe ; tip_ms = allure la plus forte d'un bout vu du héros (m/s, 14 par défaut : 23 cm par image à 60 images/s).",
+		"Simulation : gravity m/s² ; stiffness = rappel vers la coupe d'origine, par os (1/s²) ; damping, drag (air), lift (air pris de face) en 1/s ; ripple = vagues ; inertia = part du mouvement du héros ressentie ; billow = gonflement en montée et en chute ; whip = fouet à l'arrêt du geste sur les clips whip_clips ; echo_s = retard du voile ; hem_weight = poids de l'ourlet ; max_swing_deg = penché le plus grand de toute la chaîne, max_side_deg = part de côté ; top_share = part de ces deux bornes laissée au haut du pan (1 = partout pareil) ; side_damping = freinage du va-et-vient de gauche à droite (1/s) ; follow = part du roulis du buste suivie ; turn_share = part d'un virage faite avec le héros, le reste ouvre l'étoffe ; spread = écart toléré entre chaînes voisines ; hold = tenue de la nappe : 1, elle garde la largeur et les plis de sa coupe, face au dos du héros ; fan = largeur en plus vers le bas, en part de la coupe ; face = part de la torsion de la toile suivie par ses os : 1 pour une cape fine, 0 pour une robe épaisse ; tip_ms = allure la plus forte d'un bout vu du héros (m/s, 14 par défaut : 23 cm par image à 60 images/s).",
+		"colliders : membre (bone vers to, radius en m) qui repousse la toile au plus court. only = une seule nappe ; behind ou ahead = cette nappe reste derrière ou devant ce membre, vue du buste ; tent = largeur de toile soulevée de chaque côté (m) ; deep = au-delà de cette distance du mauvais côté, la toile n'est pas ramenée (m, 0,45 par défaut).",
 		"sleeve : manche refaite en miroir du bras droit, là où le modèle est vide sous la cape (os from vers os to, until = part de l'avant-bras couverte, grow = épaisseur, uv = couleur prise dans la texture).",
 		"Changer points, zones ou chaînes demande de relancer prepare-models.ps1 puis import_models.py ; le reste se lit au lancement."
 	],
@@ -56,27 +57,29 @@
 	},
 	"heroes": {
 		"fantassin": {
-			"_doc_waiting": "waiting true : le corps en place (unreal/tools/heros/fantassin_sans_cape.py) n'a pas encore de cape. Rien n'est posé ni simulé, le bras gauche est libre ; les réglages ci-dessous sont ceux de l'ancienne cape, base de la nouvelle. Une fois la cape modelée sur ce corps : refaire points, zones et couleurs, retirer waiting, relancer cloth-preview/bake_clips.py puis prepare-models.ps1.",
-			"waiting": true,
-			"_doc": "Pan de laine lourde pendu à la seule épaule cuirassée : il garde sa largeur et ses grands plis, bouge en bloc et s'ouvre du côté de l'épaulière, sans couvrir les lames ni la ceinture. cape_d, _m, _g dans le dos ; cape_v et _w devant l'épaule.",
+			"_doc": "Toile fine modelée par-dessus le corps (unreal/tools/heros/fantassin_cape.py) : cousue au dos (Spine2), pas à l'épaulière, dont chaque geste du bras gauche la tordait ; elle sort de sous l'épaulière gauche et tombe en biais jusqu'au genou, sans couvrir le bras droit. cape_d longe la colonne, c, m, g s'écartent, e longe le bras gauche. Points changés : relancer fantassin_cape.py puis bake_clips.py. free_arm : la cape pend derrière le bras gauche, qui garde ses gestes entiers.",
+			"free_arm": true,
 			"enabled": true,
 			"gravity": 9.8,
-			"damping": 13,
-			"drag": 3.0,
-			"lift": 0.5,
-			"ripple": 0.7,
-			"inertia": 0.6,
-			"billow": 0.8,
-			"whip": 1.1,
+			"damping": 8.5,
+			"drag": 4.0,
+			"lift": 0.25,
+			"ripple": 0.55,
+			"inertia": 0.5,
+			"billow": 0.4,
+			"whip": 0.7,
 			"thickness": 0.022,
-			"hem_weight": 1.7,
-			"max_swing_deg": 50,
-			"max_side_deg": 30,
-			"side_damping": 12.0,
+			"hem_weight": 1.8,
+			"max_swing_deg": 47,
+			"max_side_deg": 8,
+			"side_damping": 70,
 			"follow": 0.2,
-			"turn_share": 0.8,
+			"turn_share": 0.9,
+			"free_yaw_deg": 12,
+			"spin_rads": 40,
 			"hold": 1.0,
-			"fan": 0.3,
+			"fan": 1.0,
+			"face": 1.0,
 			"whip_clips": [
 				"kit__combo_3",
 				"kit__spin",
@@ -86,142 +89,65 @@
 			],
 			"colliders": [
 				{ "bone": "mixamorig_RightUpLeg", "to": "mixamorig_LeftUpLeg", "radius": 0.115 },
-				{ "bone": "mixamorig_LeftUpLeg", "to": "mixamorig_LeftLeg", "radius": 0.11 },
-				{ "bone": "mixamorig_RightUpLeg", "to": "mixamorig_RightLeg", "radius": 0.11 },
+				{ "bone": "mixamorig_LeftUpLeg", "to": "mixamorig_LeftLeg", "radius": 0.11, "only": "cape" },
+				{ "bone": "mixamorig_RightUpLeg", "to": "mixamorig_RightLeg", "radius": 0.11, "only": "cape" },
 				{ "bone": "mixamorig_LeftLeg", "to": "mixamorig_LeftFoot", "radius": 0.09 },
 				{ "bone": "mixamorig_RightLeg", "to": "mixamorig_RightFoot", "radius": 0.09 },
 				{ "bone": "mixamorig_Hips", "to": "mixamorig_Spine1", "radius": 0.125 },
-				{ "bone": "mixamorig_Spine1", "to": "mixamorig_Spine2", "radius": 0.115 }
+				{ "bone": "mixamorig_Spine1", "to": "mixamorig_Spine2", "radius": 0.115 },
+				{ "bone": "mixamorig_LeftArm", "to": "mixamorig_LeftForeArm", "radius": 0.08, "behind": "cape", "tent": 0.3 },
+				{ "bone": "mixamorig_LeftForeArm", "to": "mixamorig_LeftHand", "radius": 0.07, "behind": "cape", "tent": 0.3 },
+				{ "bone": "mixamorig_LeftHand", "to": "mixamorig_LeftHandMiddle1", "radius": 0.08, "behind": "cape", "tent": 0.3 },
+				{ "bone": "mixamorig_RightArm", "to": "mixamorig_RightForeArm", "radius": 0.07, "behind": "pan" },
+				{ "bone": "mixamorig_RightForeArm", "to": "mixamorig_RightHand", "radius": 0.07, "behind": "pan" },
+				{ "bone": "mixamorig_RightHand", "to": "mixamorig_RightHandMiddle1", "radius": 0.07, "behind": "pan" },
+				{ "bone": "mixamorig_LeftFoot", "to": "mixamorig_LeftToeBase", "radius": 0.08 },
+				{ "bone": "bs_lame_haut", "to": "bs_lame_bas", "radius": 0.045 }
 			],
-			"sleeve": {
-				"from": [
-					"mixamorig_RightArm",
-					"mixamorig_RightForeArm",
-					"mixamorig_RightHand"
-				],
-				"to": [
-					"mixamorig_LeftArm",
-					"mixamorig_LeftForeArm",
-					"mixamorig_LeftHand"
-				],
-				"until": 0.22,
-				"grow": 1.06,
-				"uv": [0.3288, 0.5658]
-			},
 			"sheets": [
 				{
 					"name": "cape",
-					"colours": [
-						[
-							[-1, 0.5, 0.5, 0.035],
-							[-1, -1, -1, -2.94]
-						],
-						[
-							[1, -1, 0, 0.05],
-							[0, -1, 1, 0.01],
-							[-1, 0, 0, -0.6]
-						]
-					],
-					"zones": [
-						[
-							[-0.03, -0.21, 0.25],
-							[0.42, 0.28, 1.3]
-						]
-					],
-					"holes": [
-						[
-							[-0.3, -0.3, 0.4],
-							[0.19, 0.095, 0.945]
-						],
-						[
-							[-0.3, 0.05, 0.4],
-							[0.045, 0.125, 0.9]
-						]
-					],
-					"attach": [0.05, 0.7],
-					"reach": [0.12, 0.2],
-					"mask_smooth": 6,
-					"mask_fade": [0.25, 0.5],
-					"bridge": 0.5,
-					"mend": true,
-					"weight_smooth": 24,
-					"seam": 0.012,
-					"crumb_gap": 0.005,
-					"stiffness": [140, 80, 35, 18],
-					"spread": [1.0, 1.8],
+					"parent": "mixamorig_Spine2",
+					"stiffness": [140, 72, 30, 14],
+					"spread": [1.4, 1.8],
 					"chains": [
-						{
-							"name": "cape_d",
-							"parent": "mixamorig_Hips",
-							"points": [
-								[0.045, 0.115, 1.25],
-								[0.035, 0.13, 1.08],
-								[0.06, 0.165, 0.92],
-								[0.085, 0.175, 0.76],
-								[0.1, 0.185, 0.56]
-							]
-						},
-						{
-							"name": "cape_m",
-							"parent": "mixamorig_Hips",
-							"points": [
-								[0.14, 0.125, 1.26],
-								[0.15, 0.145, 1.08],
-								[0.17, 0.17, 0.92],
-								[0.19, 0.16, 0.76],
-								[0.215, 0.15, 0.47]
-							]
-						},
-						{
-							"name": "cape_g",
-							"parent": "mixamorig_Hips",
-							"points": [
-								[0.235, 0.08, 1.26],
-								[0.27, 0.09, 1.08],
-								[0.3, 0.05, 0.92],
-								[0.3, 0.04, 0.76],
-								[0.3, 0.04, 0.52]
-							]
-						},
-						{
-							"name": "cape_v",
-							"parent": "mixamorig_Hips",
-							"points": [
-								[0.235, -0.04, 1.25],
-								[0.285, -0.04, 1.08],
-								[0.3, -0.06, 0.94],
-								[0.31, -0.05, 0.82]
-							]
-						},
-						{
-							"name": "cape_w",
-							"parent": "mixamorig_Hips",
-							"points": [
-								[0.13, -0.125, 1.25],
-								[0.16, -0.135, 1.1],
-								[0.21, -0.12, 0.96]
-							]
-						}
+						{ "name": "cape_d", "points": [[0.115, 0.125, 1.335], [0.1, 0.225, 1.1], [0.06, 0.245, 0.89], [0.01, 0.25, 0.69], [-0.03, 0.25, 0.5]] },
+						{ "name": "cape_c", "points": [[0.15, 0.13, 1.34], [0.155, 0.235, 1.1], [0.155, 0.25, 0.87], [0.155, 0.255, 0.67], [0.15, 0.255, 0.46]] },
+						{ "name": "cape_m", "points": [[0.2, 0.128, 1.34], [0.24, 0.225, 1.1], [0.26, 0.24, 0.87], [0.275, 0.245, 0.66], [0.285, 0.245, 0.44]] },
+						{ "name": "cape_g", "points": [[0.25, 0.11, 1.33], [0.32, 0.195, 1.1], [0.36, 0.205, 0.87], [0.39, 0.21, 0.67], [0.41, 0.21, 0.47]] },
+						{ "name": "cape_e", "points": [[0.3, 0.08, 1.31], [0.385, 0.13, 1.09], [0.44, 0.125, 0.88], [0.48, 0.12, 0.67], [0.51, 0.12, 0.48]] }
+					]
+				},
+				{
+					"name": "pan",
+					"parent": "mixamorig_Spine2",
+					"stiffness": [200, 110, 70],
+					"spread": [0.8, 1.3],
+					"chains": [
+						{ "name": "pan_a", "points": [[0.08, -0.122, 1.32], [0.075, -0.142, 1.2], [0.08, -0.15, 1.09], [0.09, -0.152, 0.98]] },
+						{ "name": "pan_b", "points": [[0.125, -0.118, 1.32], [0.125, -0.136, 1.2], [0.13, -0.145, 1.09], [0.135, -0.146, 0.98]] },
+						{ "name": "pan_c", "points": [[0.17, -0.092, 1.32], [0.175, -0.096, 1.2], [0.18, -0.104, 1.09], [0.185, -0.108, 0.98]] }
 					]
 				}
 			]
 		},
 		"severe": {
-			"_doc": "Soie lourde bordée d'or : gonfle quand il monte, se referme en retard quand il redescend ; l'ourlet pèse et traîne au sol.",
+			"_doc": "Soie lourde bordée d'or : elle part en longue traîne ondulante à la course, les deux pans jamais ensemble, gonfle quand il monte et se referme en retard quand il redescend.",
 			"enabled": true,
 			"gravity": 8.2,
-			"damping": 8,
-			"drag": 1.2,
+			"damping": 6.5,
+			"drag": 1.8,
 			"lift": 0.4,
-			"ripple": 0.7,
+			"ripple": 1.4,
 			"inertia": 0.5,
 			"billow": 1.5,
-			"whip": 0.9,
+			"whip": 1.7,
 			"thickness": 0.02,
 			"hem_weight": 1.6,
-			"max_swing_deg": 54,
-			"max_side_deg": 24,
-			"side_damping": 5.0,
+			"max_swing_deg": 62,
+			"max_side_deg": 14,
+			"top_share": 0.5,
+			"side_damping": 7,
 			"follow": 0.5,
 			"turn_share": 0.85,
 			"tip_ms": 7.5,
@@ -233,12 +159,14 @@
 				"kit__dash_attack"
 			],
 			"colliders": [
-				{ "bone": "mixamorig_RightUpLeg", "to": "mixamorig_LeftUpLeg", "radius": 0.12 },
+				{ "bone": "mixamorig_RightUpLeg", "to": "mixamorig_LeftUpLeg", "radius": 0.15 },
 				{ "bone": "mixamorig_LeftUpLeg", "to": "mixamorig_LeftLeg", "radius": 0.1 },
 				{ "bone": "mixamorig_RightUpLeg", "to": "mixamorig_RightLeg", "radius": 0.1 },
 				{ "bone": "mixamorig_LeftLeg", "to": "mixamorig_LeftFoot", "radius": 0.105 },
 				{ "bone": "mixamorig_RightLeg", "to": "mixamorig_RightFoot", "radius": 0.105 },
-				{ "bone": "mixamorig_Hips", "to": "mixamorig_Spine1", "radius": 0.15 }
+				{ "bone": "mixamorig_Hips", "to": "mixamorig_Spine1", "radius": 0.185 },
+				{ "bone": "mixamorig_RightForeArm", "to": "mixamorig_RightHand", "radius": 0.04, "ahead": "robe_d", "deep": 0.08 },
+				{ "bone": "mixamorig_RightHand", "to": "mixamorig_RightHandMiddle1", "radius": 0.06, "ahead": "robe_d", "deep": 0.08 }
 			],
 			"sheets": [
 				{
@@ -409,6 +337,20 @@
 								[-0.36, -0.17, 0.03]
 							]
 						}
+					]
+				},
+				{
+					"name": "traine",
+					"_doc": "Pan de dos modelé à part (unreal/tools/heros/severe_traine.py) : il ferme l'ouverture entre les deux pans, sous le drapé. Toujours la dernière nappe.",
+					"parent": "mixamorig_Hips",
+					"stiffness": [90, 34, 15, 8, 6],
+					"spread": [0.8, 1.15],
+					"chains": [
+						{ "name": "traine_a", "points": [[0.2, 0.01, 1.24], [0.21, 0.045, 0.98], [0.225, 0.055, 0.71], [0.25, 0.075, 0.48], [0.285, 0.1, 0.25], [0.32, 0.14, 0.03]] },
+						{ "name": "traine_b", "points": [[0.1, 0.03, 1.24], [0.105, 0.128, 0.98], [0.115, 0.132, 0.71], [0.125, 0.12, 0.48], [0.145, 0.15, 0.25], [0.165, 0.2, 0.03]] },
+						{ "name": "traine_c", "points": [[0, 0.03, 1.24], [0, 0.145, 0.98], [0, 0.15, 0.71], [0, 0.135, 0.48], [0, 0.165, 0.25], [0, 0.22, 0.03]] },
+						{ "name": "traine_d", "points": [[-0.1, 0.03, 1.24], [-0.105, 0.128, 0.98], [-0.115, 0.132, 0.71], [-0.125, 0.12, 0.48], [-0.145, 0.15, 0.25], [-0.165, 0.2, 0.03]] },
+						{ "name": "traine_e", "points": [[-0.2, 0.01, 1.24], [-0.21, 0.045, 0.98], [-0.225, 0.055, 0.71], [-0.25, 0.075, 0.48], [-0.285, 0.1, 0.25], [-0.32, 0.14, 0.03]] }
 					]
 				}
 			]

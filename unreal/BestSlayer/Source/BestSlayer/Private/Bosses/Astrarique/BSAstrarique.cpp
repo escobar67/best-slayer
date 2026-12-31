@@ -239,16 +239,12 @@ void ABSAstrarique::OnWindupStart(FName AttackId)
 	if (AttackId == AstraOrbits)
 	{
 		TArray<FBSAstrariqueRing> Rings = AstralData.RingsOf(Phases.Phase);
-		// Bandes au sol dessinées par UBSAstrariqueVisuals, à la portée exacte des orbes : chaque
-		// anneau tourne avec les siennes, ce que le décalque commun (M_DangerZone) ne sait pas montrer.
+		// Une bande par anneau, à la portée exacte des orbes : entre deux bandes, on est à l'abri
+		const float ReachCm = AstraM(N(TEXT("orb_radius"), 0.7f) + N(TEXT("hero_radius"), 0.5f));
 		for (FBSAstrariqueRing& Ring : Rings)
 		{
 			Ring.Radius = AstraM(Ring.Radius);
-			if (!AstralVisuals->DrawsOrbitBands())
-			{
-				const float ReachCm = AstraM(N(TEXT("orb_radius"), 0.7f) + N(TEXT("hero_radius"), 0.5f));
-				AddZone(EBSBossZoneShape::Annulus, AttackCenter, FVector::ForwardVector, FMath::Max(Ring.Radius - ReachCm, 0.f), Ring.Radius + ReachCm, TelegraphColor);
-			}
+			AddZone(EBSBossZoneShape::Annulus, AttackCenter, FVector::ForwardVector, FMath::Max(Ring.Radius - ReachCm, 0.f), Ring.Radius + ReachCm, TelegraphColor);
 		}
 		Orbits.Begin(AttackCenter, Rings);
 		OrbitClock = -BSUnits::Ticks(BSBossRules::TelegraphTicks(AttackCfg.Windup, Common.MinTelegraph));

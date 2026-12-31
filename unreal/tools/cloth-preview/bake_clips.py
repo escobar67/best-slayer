@@ -1,10 +1,11 @@
 """Vrais clips des héros à étoffe, réduits à ce que la simulation regarde (bassin, dos, jambes), pour les tests
 BestSlayer.HeroCloth : le test joue les gestes du jeu, pas un balancement inventé.
 Usage : python bake_clips.py <dossier des GLB préparés : <heros>.glb>   (il faut numpy) ; à refaire si un squelette, un
-clip ou une chaîne d'etoffes.json change. Écrit Private/Tests/BSHeroClothClips.inl.
+clip ou une chaîne d'etoffes.json change. Un héros dont le GLB manque dans le dossier garde sa table. Écrit Private/Tests/BSHeroClothClips.inl.
 """
 import json
 import os
+import re
 import sys
 
 import numpy as np
@@ -14,7 +15,8 @@ from cloth_scene import SCENES, SPEC, STATURE, UNREAL, Model, cloth_bones, self_
 OUT = os.path.join(UNREAL, "BestSlayer", "Source", "BestSlayer", "Private", "Tests", "BSHeroClothClips.inl")
 RATE = 20
 # (nom dans le test, scénario et rang du geste dans cloth_scene.SCENES)
-CLIPS = [("repos", "repos", 0), ("course", "course", 1), ("dash", "dash", 1), ("coup", "combo", 3), ("choc", "choc", 2)]
+CLIPS = [("repos", "repos", 0), ("course", "course", 1), ("dash", "dash", 1), ("coup", "combo", 3), ("choc", "choc", 2),
+         ("revers", "combo", 2), ("montee", "saut", 1)]
 
 
 def turned(model, pose):
@@ -34,7 +36,12 @@ def table(kind, name, rows):
 def main(folder):
     spec = json.load(open(SPEC, encoding="utf-8"))["heroes"]
     text, listed = "", []
+    kept = open(OUT, encoding="utf-8").read() if os.path.exists(OUT) else ""
     for hero in SCENES:
+        if not os.path.exists(os.path.join(folder, hero + ".glb")):
+            text += re.search(r"\tconst TCHAR\* const Names_{0}\[\].*?(?=\tconst TCHAR\* const Names_|\tconst FHero )".format(hero), kept, re.S).group(0)
+            listed.append(re.search(r'\t\t\{{TEXT\("{}"\).*?\}}\}}(?=,?\n)'.format(hero), kept).group(0))
+            continue
         model = Model(os.path.join(folder, hero + ".glb"))
         cloth = cloth_bones(hero)
         seen = {b for c in spec[hero]["colliders"] for b in (c["bone"], c["to"])}
@@ -69,7 +76,7 @@ def main(folder):
                 "// os du corps (x, y, z, w, dix-millièmes). Les os du corps viennent en tête, ceux de l'étoffe suivent.\n"
                 "namespace BSHeroClothClips\n{\n"
                 "\tstruct FClip { const TCHAR* Name; int32 Frames; double Seconds; bool bLoop; const int32* Data; };\n"
-                "\tstruct FHero { const TCHAR* Id; double Stature; int32 Bones; int32 Moving; const TCHAR* const* Names; const int32* Parents; const double* Rest; FClip Clips[5]; };\n"
+                "\tstruct FHero { const TCHAR* Id; double Stature; int32 Bones; int32 Moving; const TCHAR* const* Names; const int32* Parents; const double* Rest; FClip Clips[7]; };\n"
                 + text + "\tconst FHero Heroes[] = {\n" + ",\n".join(listed) + "\n\t};\n}\n")
     print(OUT, os.path.getsize(OUT) // 1024, "Ko")
 

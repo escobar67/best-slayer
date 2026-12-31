@@ -26,6 +26,7 @@
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
 #include "UI/BSOfferScreenWidget.h"
+#include "UI/Menus/BSMenuSubsystem.h"
 #include "UnrealClient.h"
 #include "Waves/BSMatchFeed.h"
 #include "Waves/BSWaveWorld.h"
@@ -138,8 +139,11 @@ void ABSMatchPilot::HandlePhase(EBSMatchPhase Phase, int32 Wave)
 	case EBSMatchPhase::Victory:
 	case EBSMatchPhase::Defeat:
 		// Le dernier coup au ralenti, la chute du corps, puis le bilan
-		for (const float AtS : {0.4f, 1.f, 1.8f, 3.f, 4.f, 6.f}) { Mark(AtS); }
-		EndAt = Clock + 8.f;
+		for (const float AtS : {0.4f, 1.f, 1.8f, 3.f, 4.f}) { Mark(AtS); }
+		// Puis l'écran de fin que voit vraiment le joueur : le bilan du HUD ne sert qu'aux parties sans menus
+		BilanAt = Clock + 5.f;
+		ShootLater(TEXT("bilan"), 7.5f);
+		EndAt = Clock + 9.f;
 		break;
 	default: break;
 	}
@@ -173,11 +177,16 @@ void ABSMatchPilot::FlushShots()
 		Waiting.RemoveAt(i);
 		FScreenshotRequest::RequestScreenshot(Path, true, false);
 		Shots.Add(Path);
+		ShotFrames = 3;
 		// Où étaient le héros et l'objectif : une image prise dans un mur se comprend sans rejouer la partie
 		const APlayerController* Seer = GetWorld()->GetFirstPlayerController();
 		const APawn* Seen = Seer ? Seer->GetPawn() : nullptr;
 		UE_LOG(LogBestSlayer, Log, TEXT("Capture demandée : %s (héros %s, objectif %s)"), *Path, Seen ? *Seen->GetActorLocation().ToCompactString() : TEXT("-"),
 			Seer && Seer->PlayerCameraManager ? *Seer->PlayerCameraManager->GetCameraLocation().ToCompactString() : TEXT("-"));
+		Views.Add(FString::Printf(TEXT("%s : héros %s, objectif %s, regard %s, visée %s"), *FPaths::GetBaseFilename(Path), Seen ? *Seen->GetActorLocation().ToCompactString() : TEXT("-"),
+			Seer && Seer->PlayerCameraManager ? *Seer->PlayerCameraManager->GetCameraLocation().ToCompactString() : TEXT("-"),
+			Seer && Seer->PlayerCameraManager ? *Seer->PlayerCameraManager->GetCameraRotation().ToString() : TEXT("-"),
+			Seer ? *Seer->GetControlRotation().ToString() : TEXT("-")));
 		return;
 	}
 }
@@ -351,7 +360,14 @@ void ABSMatchPilot::Obey(const FBSPilotOrder& Order, float Dt, ABSMatchDirector&
 	{
 		R.PressUltimate();
 		++Ultimates;
-		if (Ultimates <= 3) { ShootLater(FString(TEXT("ultime_")) + FString::FromInt(Ultimates), 0.6f); }
+		if (Ultimates <= 3)
+		{
+			// La préparation dure de 0,3 à 0,7 s : une seule image à 0,6 s ne montrait jamais la frappe
+			const FString Shot = FString(TEXT("ultime_")) + FString::FromInt(Ultimates);
+			ShootLater(Shot, 0.5f);
+			ShootLater(Shot + TEXT("_frappe"), 0.8f);
+			ShootLater(Shot + TEXT("_suite"), 1.2f);
+		}
 	}
 	if (Order.bInteract)
 	{
@@ -453,9 +469,18 @@ void ABSMatchPilot::Tick(float DeltaSeconds)
 	const bool bRunning = D && D->IsRunning();
 
 	FMoment& M = Moments.FindOrAdd(Moment);
-	if (Clock > 2.f && Real > 0.f)
+	if (ShotFrames > 0)
 	{
-		M.FrameMs.Add(Real * 1000.f); // les premières images chargent encore
+		--ShotFrames; // écrire la capture fige l'image environ 280 ms : c'est le prix du contrôle, pas du jeu
+	}
+	else if (Clock > 2.f && Real > 0.f) // les premières images chargent encore
+	{
+		M.FrameMs.Add(Real * 1000.f);
+		if (Real > 0.05f)
+		{
+			Hitches.Add(FString::Printf(TEXT("%.1f s, %s : %.0f ms, %d ennemis"), Clock, *Moment, Real * 1000.f, bRunning ? D->GetAliveEnemies() : 0));
+			UE_LOG(LogBestSlayer, Log, TEXT("À-coup : %s"), *Hitches.Last());
+		}
 	}
 	if (bRunning) { M.MaxAlive = FMath::Max(M.MaxAlive, D->GetAliveEnemies()); }
 
@@ -478,6 +503,11 @@ void ABSMatchPilot::Tick(float DeltaSeconds)
 		ShootLater(TEXT("mort_01s"), 1.f);
 		ShootLater(TEXT("mort_02s"), 2.f);
 		ShootLater(TEXT("mort_03s"), 3.f);
+	}
+	if (BilanAt > 0.f && Clock >= BilanAt)
+	{
+		BilanAt = -1.f;
+		if (UBSMenuSubsystem* Menus = GetWorld()->GetSubsystem<UBSMenuSubsystem>(); Menus && D) { Menus->OpenEnd(D->IsVictory()); }
 	}
 	FlushShots();
 
@@ -574,7 +604,9 @@ void ABSMatchPilot::WriteReport(const FString& Outcome)
 		Root->SetArrayField(TEXT("chargements_en_jeu_liste"), Names(Preload->GetStalls()));
 		Root->SetNumberField(TEXT("assets_precharges"), Preload->GetGate().Done);
 	}
+	Root->SetArrayField(TEXT("a_coups_hors_captures"), Names(Hitches));
 	Root->SetArrayField(TEXT("captures"), Names(Shots));
+	Root->SetArrayField(TEXT("vues"), Names(Views));
 
 	FString Text;
 	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&Text);
