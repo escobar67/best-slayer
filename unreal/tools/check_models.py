@@ -243,7 +243,13 @@ def check_cloth_data(models, errors):
         cape = (load(hero).get("cape") or {}) if os.path.exists(hero) else {}
         if cape.get("enabled") and not (spec["heroes"].get(mid) or {}).get("sheets"):
             errors.append("{} : cape activée dans heroes/{}.json, sans chaînes dans etoffes.json : elle resterait raide".format(mid, mid))
-    for mid in spec["heroes"]:
+    for mid, entry in spec["heroes"].items():
+        # Le jeu n'éteint l'étoffe que pour un corps qui n'en a pas les os ; oublié sur un corps qui a sa cape, elle resterait raide
+        glb = glb_materials.repo_glb(models[mid]) if mid in models else ""
+        if entry.get("waiting") and os.path.exists(glb):
+            bones = {n.get("name") for n in read_glb(glb)[0]["nodes"]}
+            if bones & set(glb_cloth.expected_bones(spec, mid)):
+                errors.append("etoffes.json > {} : waiting, alors que son GLB a des os d'étoffe".format(mid))
         names = glb_cloth.expected_bones(spec, mid)
         if mid not in models:
             errors.append("etoffes.json > {} : pas de modèle de ce nom".format(mid))
@@ -302,6 +308,9 @@ def check_cloth(mid, glb, errors):
     """Modèle exporté : étoffe posée sur une copie, comme prepare-models.ps1, puis comparée à l'original."""
     spec = load(glb_cloth.SPEC)
     if not glb_cloth.hero_sheets(spec, mid):
+        return
+    if spec["heroes"][mid].get("waiting"):
+        print("info     {} : corps sans cape, étoffe en attente (etoffes.json > waiting)".format(mid))
         return
     dressed = glb + ".etoffe.glb"
     shutil.copyfile(glb, dressed)
@@ -451,7 +460,7 @@ def main():
                 errors.append("{} : {} introuvable".format(mid, glb))
                 continue
         check_glb(mid, model, glb, errors)
-        if model.get("source") == "godot_export":
+        if not model.get("kind"):
             check_cloth(mid, glb, errors)
     check_cloth_data(models, errors)
     check_cloth_tools(errors)

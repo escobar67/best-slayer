@@ -37,6 +37,9 @@ BUDGETS = {"characters": (25000, 2048), "enemies": (24000, 2048), "bosses": (500
 
 
 def budget(model):
+    own = model.get("budget")      # models.json > budget : corps qui dépasse la norme en connaissance de cause
+    if own:
+        return own["triangles"], own["texture_px"]
     return BUDGETS.get(model["path"].split("/")[0], (None, 2048))
 LINEAR_HINTS = ("normal", "_rm", "_orm", "roughness", "metallic", "occlusion")
 

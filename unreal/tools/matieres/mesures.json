@@ -565,45 +565,45 @@
 	"fantassin": {
 		"avant": {
 			"A": {
-				"part": 0.38,
-				"luminance": 0.08,
-				"saturation": 0.034,
-				"rugosite": 0.736,
-				"ecart_rugosite": 0.197,
-				"metal": 0.582
+				"part": 0.113,
+				"luminance": 0.175,
+				"saturation": 0.109,
+				"rugosite": 0.467,
+				"ecart_rugosite": 0.079,
+				"metal": 0.07
 			},
 			"C": {
-				"part": 0.62,
-				"luminance": 0.014,
-				"saturation": 0.59,
-				"rugosite": 0.75,
-				"ecart_rugosite": 0.23,
-				"metal": 0.497
+				"part": 0.887,
+				"luminance": 0.026,
+				"saturation": 0.041,
+				"rugosite": 0.547,
+				"ecart_rugosite": 0.062,
+				"metal": 0.032
 			}
 		},
 		"apres": {
 			"A": {
-				"luminance": 0.08,
-				"saturation": 0.035,
-				"rugosite": 0.461,
+				"luminance": 0.175,
+				"saturation": 0.109,
+				"rugosite": 0.479,
 				"metal": 0.75,
-				"nu": 0.005,
+				"nu": 0.004,
 				"coulures": 0.0,
 				"teinte": 1.0,
-				"ecart": 0.056
+				"ecart": 0.011
 			},
 			"C": {
-				"luminance": 0.014,
-				"saturation": 0.594,
-				"rugosite": 0.839,
+				"luminance": 0.026,
+				"saturation": 0.045,
+				"rugosite": 0.827,
 				"metal": 0.0,
 				"nu": 0.0,
 				"coulures": 0.0,
 				"teinte": 1.0,
-				"ecart": 0.052
+				"ecart": 0.062
 			}
 		},
-		"empreinte": "eea7faafb33d1b21"
+		"empreinte": "91b081624a60b294"
 	},
 	"severe": {
 		"avant": {

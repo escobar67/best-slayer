@@ -57,8 +57,8 @@
 		"fantassin": {"color": "#299EFF", "core": "#DBFAFF", "width": 0.012, "intensity": 0.8, "speed": 2.2, "density": 9.0, "swell": 0.2, "glint": 1.6, "glint_from": 0.32, "glint_to": 1.17, "glint_speed": 0.55, "glint_width": 0.07, "mask_from": 0.14, "mask_to": 0.34},
 		"breche": {"color": "#C9A27A", "core": "#F4EBD6", "width": 0.012, "intensity": 0.3, "speed": 0.7, "density": 4.5, "swell": 0.3},
 		"severe": {"color": "#FF6B1F", "core": "#FFDB8C", "width": 0.012, "intensity": 1.15, "speed": 1.4, "density": 14.0, "swell": 0.35, "glint": 1.8, "glint_from": -0.28, "glint_to": 0.28, "glint_speed": 0.85, "glint_width": 0.06},
-		"_blade": "Lame du Fantassin dans l'os de sa main (chr_fantassin_tripo.tscn, axes glTF x, z, y) : origine et sens, longueur et rayon du masque.",
-		"blade": {"bone": "mixamorig_RightHand", "origin": [-0.009, -0.0136, 0.1112], "axis": [0.6717, 0.1554, 0.7243], "length": 1.2, "radius": 0.16}
+		"_blade": "Lame du Fantassin dans l'os de sa main (tools/heros/fantassin_sans_cape.py > SWORD_SHIFT, axes glTF x, z, y) : origine et sens, longueur et rayon du masque.",
+		"blade": {"bone": "mixamorig_RightHand", "origin": [0.017, 0.0454, 0.1052], "axis": [0.6717, 0.1554, 0.7243], "length": 1.2, "radius": 0.16}
 	},
 	"heat_stars": {
 		"_doc": "Étoiles d'un ennemi sonné : hauteur au-dessus de la capsule.",

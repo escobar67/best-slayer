@@ -26,6 +26,7 @@
 #include "Vfx/BSAaaExtra.h"
 #include "Vfx/BSAaaHeroLook.h"
 #include "Vfx/BSAaaZoneDecal.h"
+#include "Vfx/BSSoftLamp.h"
 #include "Vfx/BSVfxDanger.h"
 #include "Vfx/BSVfxWorld.h"
 
@@ -324,6 +325,7 @@ void ABSAaaWorld::BeginPlay()
 		Lamp->SetIntensity(0.f);
 		Lamp->SetCastShadows(false);
 		Lamp->SetLightingChannels(true, true, false);
+		BSSoftLamp::Dress(*Lamp, 400.f);
 		Lamp->SetVisibility(false);
 		Lamp->RegisterComponent();
 		Lamps.Add(Lamp);
@@ -527,6 +529,7 @@ void ABSAaaWorld::ShowBeams()
 void ABSAaaWorld::PushLamps(const TArray<FBSVfxLight>& Wanted)
 {
 	const float Candela = Vfx->GetConfig().CandelaPerEnergy;
+	const FVector Feet = HeroPawn.IsValid() ? HeroFeet() : FVector(0, 0, -1.0e6);
 	for (int32 I = 0; I < Lamps.Num(); ++I)
 	{
 		const bool bOn = I < Wanted.Num() && Wanted[I].Energy > 0.02f;
@@ -535,8 +538,8 @@ void ABSAaaWorld::PushLamps(const TArray<FBSVfxLight>& Wanted)
 		{
 			Lamps[I]->SetWorldLocation(Wanted[I].At);
 			Lamps[I]->SetLightColor(Wanted[I].Color);
-			Lamps[I]->SetAttenuationRadius(Wanted[I].RangeCm);
-			Lamps[I]->SetIntensity(Wanted[I].Energy * Candela * (Gate.bPhotosensitive ? Gate.SoftMix : 1.f));
+			BSSoftLamp::Reach(*Lamps[I], Wanted[I].RangeCm);
+			Lamps[I]->SetIntensity(BSSoftLamp::Spare(Wanted[I].Energy * Candela * (Gate.bPhotosensitive ? Gate.SoftMix : 1.f), Wanted[I].At, Wanted[I].RangeCm, Feet));
 		}
 	}
 }

@@ -50,6 +50,13 @@ TSharedPtr<FBSHeroPoseSetup> BSHeroDress::Build(const FString& Hero, const USkel
 	if (FPaths::FileExists(Path) && BSFlatJsonLoader::LoadFile(Path, File, Errors))
 	{
 		Out->Cloth.Load(File, Hero);
+		if (Out->Cloth.bWaiting)
+		{
+			// Corps sans cape (Fantassin du 31/12) : rien à simuler, et le bras gauche n'a plus à rester sous un tissu
+			Out->Cloth.bEnabled = false;
+			Out->Cape.bEnabled = false;
+			Out->bCapeArm = false;
+		}
 	}
 	HeroDressErrors(Errors);
 	int32 Lost = 0;
