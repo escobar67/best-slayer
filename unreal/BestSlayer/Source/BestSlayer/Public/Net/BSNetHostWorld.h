@@ -196,6 +196,8 @@ private:
 		bool bDead = false;
 		FBSNetGaugeFeed Stagger;
 		float StaggerShare = 0.f;
+		/** Exécution : ce que les invités en savent. */
+		FBSNetExecution Execution;
 	};
 	/** Objet du monde qui n'est ni un ennemi ni un boss. */
 	struct FThing

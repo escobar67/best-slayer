@@ -59,6 +59,8 @@ public:
 	 */
 	void SetStagedClip(const FString& Name, float DurationS, const FString& Key, bool bLoop);
 	void ClearStagedClip();
+	/** La mise en scène de ce nom tient le modèle. */
+	bool IsStagedAs(const FString& Key) const { return !Key.IsEmpty() && StagedKey == Key; }
 
 	/**
 	 * Vrai : UBSEnemyBody tient les clips de cet ennemi (Volant au sol) ; l'animateur garde sa pose et son suivi, mais ne

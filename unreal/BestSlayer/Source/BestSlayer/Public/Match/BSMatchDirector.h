@@ -245,6 +245,9 @@ public:
 	virtual void RewardMidBoss(int32 Wave) override;
 	virtual void CollectLoot() override;
 
+	/** Seul, toute la partie va à Share de son allure pendant RealS secondes réelles (exécution d'un boss). Rien en ligne. */
+	void SlowFor(float Share, float RealS);
+
 private:
 	struct FMarkEntry
 	{

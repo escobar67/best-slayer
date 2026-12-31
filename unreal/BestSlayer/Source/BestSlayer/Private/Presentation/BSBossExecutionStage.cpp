@@ -1,0 +1,322 @@
+#include "Presentation/BSBossExecutionStage.h"
+
+#include "Audio/BSAudioSubsystem.h"
+#include "BestSlayer.h"
+#include "Blueprint/UserWidget.h"
+#include "Bosses/BSBossBase.h"
+#include "Combat/BSFeedbackModels.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Core/BSSettingsSubsystem.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/PlayerController.h"
+#include "Hero/Common/BSFlatJsonLoader.h"
+#include "Match/BSMatchDirector.h"
+#include "Match/BSMatchHeroRig.h"
+#include "Net/BSNetSubsystem.h"
+#include "Presentation/BSBossStage.h"
+#include "Presentation/BSModelPresenter.h"
+#include "Tutorial/BSPracticeStage.h"
+#include "UI/Hud/BSExecutionSignWidget.h"
+#include "Vfx/BSAaaWorld.h"
+
+namespace BSBossExecutionStageDetail
+{
+	/** Nom de la mise en scène du geste, pour qu'il ne se confonde pas avec celle de la fin de partie. */
+	const TCHAR* const StagedKey = TEXT("execution");
+	/** Rendu avant la fin, le héros quitte son geste dès qu'il va plus vite que cela (cm/s). */
+	constexpr double FreedSpeedCm = 60.0;
+	/** Le signe se pose au torse : part de la demi-hauteur du boss, au-dessus de son milieu. */
+	constexpr double SignLift = 0.45;
+	constexpr int32 SignZ = 9; // au-dessus de la pince (8), sous le HUD (10)
+}
+
+TStatId UBSBossExecutionStage::GetStatId() const
+{
+	RETURN_QUICK_DECLARE_CYCLE_STAT(UBSBossExecutionStage, STATGROUP_Tickables);
+}
+
+bool UBSBossExecutionStage::DoesSupportWorldType(const EWorldType::Type WorldType) const
+{
+	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
+}
+
+void UBSBossExecutionStage::Deinitialize()
+{
+	Acts.Reset();
+	Slowed.Reset();
+	Super::Deinitialize();
+}
+
+void UBSBossExecutionStage::Load()
+{
+	if (bLoaded)
+	{
+		return;
+	}
+	bLoaded = true;
+	FBSFlatJson Bosses;
+	TArray<FString> Errors;
+	BSFlatJsonLoader::LoadDataFile(TEXT("bosses.json"), Bosses, Errors);
+	Config.Load(Bosses, Errors);
+	for (const FString& Error : Errors)
+	{
+		UE_LOG(LogBestSlayer, Error, TEXT("Exécution des boss : %s"), *Error);
+	}
+}
+
+const FBSBossExecutionConfig* UBSBossExecutionStage::Rules(UWorld* World)
+{
+	UBSBossExecutionStage* Stage = World ? World->GetSubsystem<UBSBossExecutionStage>() : nullptr;
+	if (!Stage)
+	{
+		return nullptr;
+	}
+	Stage->Load();
+	return Stage->Config.IsOn() ? &Stage->Config : nullptr;
+}
+
+float UBSBossExecutionStage::CloseUpOf(const AActor& Hero)
+{
+	const UWorld* World = Hero.GetWorld();
+	const UBSBossExecutionStage* Stage = World ? World->GetSubsystem<UBSBossExecutionStage>() : nullptr;
+	if (!Stage || UBSSettingsSubsystem::Current().bReduceMotion)
+	{
+		return 0.f;
+	}
+	const FAct* Act = Stage->Acts.FindByPredicate([&Hero](const FAct& One) { return One.bShown && One.Hero.Get() == &Hero; });
+	return Act ? Stage->Config.CloseUp(Act->AgeS, Act->BlowS, Act->EndS) : 0.f;
+}
+
+APlayerController* UBSBossExecutionStage::LocalPlayer() const
+{
+	APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	return PC && PC->IsLocalController() ? PC : nullptr;
+}
+
+void UBSBossExecutionStage::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	GiveBackPace();
+	for (TActorIterator<ABSBossBase> It(World); It; ++It)
+	{
+		ABSBossBase* Boss = *It;
+		if (IsValid(Boss) && !Acts.ContainsByPredicate([Boss](const FAct& One) { return One.Boss.Get() == Boss; }))
+		{
+			FAct Fresh;
+			Fresh.Boss = Boss;
+			Acts.Add(Fresh);
+		}
+	}
+	bool bAnySign = false;
+	for (int32 I = Acts.Num() - 1; I >= 0; --I)
+	{
+		FAct& Act = Acts[I];
+		Act.AgeS += DeltaTime;
+		ABSBossBase* Boss = Act.Boss.Get();
+		if (Boss) { Follow(Act, *Boss); }
+		else { Act.bFreed = true; }
+		if (Act.bShown)
+		{
+			ACharacter* Hero = Act.Hero.Get();
+			const UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(Hero);
+			if (!Rig || Rig->IsDead() || Act.AgeS >= Act.EndS || (Act.bFreed && Hero->GetVelocity().Size2D() > BSBossExecutionStageDetail::FreedSpeedCm)) { EndGesture(Act); }
+			else if (Boss && !Act.bFreed)
+			{
+				// Les kits tournent encore le corps vers leur dernier geste : il regarde sa victime jusqu'au bout
+				const FVector To = Boss->GetActorLocation() - Hero->GetActorLocation();
+				if (To.SizeSquared2D() > 1.0) { Hero->SetActorRotation(FRotator(0.0, To.Rotation().Yaw, 0.0)); }
+			}
+		}
+		bAnySign |= Act.Step == EBSExecutionStep::Open;
+		if (!Boss && !Act.bShown) { Acts.RemoveAt(I); }
+	}
+	if (bAnySign) { SeatSign(); }
+}
+
+void UBSBossExecutionStage::Follow(FAct& Act, ABSBossBase& Boss)
+{
+	const EBSExecutionStep Now = Boss.GetExecutionStep();
+	if (Now == Act.Step)
+	{
+		return;
+	}
+	const EBSExecutionStep Before = Act.Step;
+	Act.Step = Now;
+	if (Now == EBSExecutionStep::Open)
+	{
+		if (Act.bShown) { EndGesture(Act); }
+		Act.AgeS = 0.f;
+	}
+	else if (Now == EBSExecutionStep::Rush)
+	{
+		if (ACharacter* Hero = Cast<ACharacter>(Boss.GetExecutioner())) { BeginGesture(Act, Boss, *Hero); }
+	}
+	else if (Before == EBSExecutionStep::Rush && (Now == EBSExecutionStep::Struck || Now == EBSExecutionStep::Done))
+	{
+		ShowBlow(Act, Boss); // Done tout de suite : le coup l'a achevé, il est mort dans le même pas
+	}
+	if (Now == EBSExecutionStep::Cancelled && Act.bShown) { EndGesture(Act); } // coupé avant le coup : le geste n'a plus de sens
+	if (Now == EBSExecutionStep::Done || Now == EBSExecutionStep::None) { Act.bFreed = true; } // il s'achève, mais le joueur peut en sortir
+}
+
+void UBSBossExecutionStage::BeginGesture(FAct& Act, ABSBossBase& Boss, ACharacter& Hero)
+{
+	Load();
+	const UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(&Hero);
+	const FBSExecutionGesture* Gesture = Rig ? Config.Of(Rig->HeroId) : nullptr;
+	if (!Gesture)
+	{
+		return;
+	}
+	Act.Hero = &Hero;
+	Act.AgeS = 0.f;
+	Act.BlowS = Gesture->BlowS;
+	Act.EndS = Gesture->EndS;
+	Act.bShown = true;
+	Act.bFreed = false;
+	if (UBSModelPresenter* Model = Hero.FindComponentByClass<UBSModelPresenter>())
+	{
+		const FString Name = Config.ClipFor(Rig->HeroId, [Model](const FString& Asset) { return Model->ResolveClip(Asset).Length > 0.f; });
+		const FBSAnimClip Clip = Model->ResolveClip(Name);
+		if (Clip.Length > 0.f)
+		{
+			// Le coup du clip tombe quand le boss le reçoit
+			const float HitS = Clip.Impact > 0.f ? Clip.Impact : Clip.Length * Gesture->ClipHitShare;
+			Model->SetStagedClip(Name, Clip.Length * Gesture->BlowS / FMath::Max(HitS, 0.05f), BSBossExecutionStageDetail::StagedKey, false);
+		}
+	}
+	const UBSAudioSubsystem::FAside Low(&Boss, Rig->GetAsideDb());
+	UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>();
+	if (Audio && !Config.RushSound.IsEmpty()) { Audio->PlayEvent(Config.RushSound, Hero.GetActorLocation()); }
+}
+
+void UBSBossExecutionStage::ShowBlow(const FAct& Act, ABSBossBase& Boss)
+{
+	ACharacter* Hero = Act.Hero.Get();
+	if (!Hero)
+	{
+		return;
+	}
+	UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(Hero);
+	const FVector At = Boss.GetActorLocation();
+	const FVector Feet = At - FVector(0.0, 0.0, static_cast<double>(Boss.GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
+	if (UBSAudioSubsystem* Audio = GetWorld()->GetSubsystem<UBSAudioSubsystem>())
+	{
+		const UBSAudioSubsystem::FAside Low(&Boss, Rig ? Rig->GetAsideDb() : 0.f);
+		for (const FString& Sound : Config.BlowSounds) { Audio->PlayEvent(Sound, At); }
+	}
+	// Souffle et poussière d'un coup de boss, sous lui : la recette existe déjà
+	ABSAaaWorld::Shock(&Boss, TEXT("boss"), Feet, Boss.GetCapsuleComponent()->GetScaledCapsuleRadius());
+	UBSBossStage* Shaker = GetWorld()->GetSubsystem<UBSBossStage>();
+	const APlayerController* Player = LocalPlayer();
+	const bool bMine = Player && Player->GetPawn() == Hero;
+	if (Shaker) { Shaker->AddShake(bMine ? Config.Trauma : Shaker->Felt(Config.Trauma * 0.5f, At)); }
+	if (bMine && Rig) { Rig->RumbleBy(Config.Trauma); }
+	SlowDown(Boss, *Hero);
+}
+
+void UBSBossExecutionStage::EndGesture(FAct& Act)
+{
+	Act.bShown = false;
+	if (const ACharacter* Hero = Act.Hero.Get())
+	{
+		// La fin de partie a pu prendre le corps entre-temps : sa mise en scène reste
+		UBSModelPresenter* Model = Hero->FindComponentByClass<UBSModelPresenter>();
+		if (Model && Model->IsStagedAs(BSBossExecutionStageDetail::StagedKey)) { Model->ClearStagedClip(); }
+	}
+	Act.Hero.Reset();
+}
+
+void UBSBossExecutionStage::SlowDown(ABSBossBase& Boss, ACharacter& Hero)
+{
+	if (!FBSHitstopModel::bAllowed || Config.SlowS <= 0.f || Config.SlowPace >= 1.f)
+	{
+		return;
+	}
+	const UBSNetSubsystem* Net = UBSNetSubsystem::Of(this);
+	if (!Net || !Net->IsOnline())
+	{
+		// Seul : toute la partie ralentit, règles comprises, donc rien ne se décale
+		for (TActorIterator<ABSMatchDirector> It(GetWorld()); It; ++It) { It->SlowFor(Config.SlowPace, Config.SlowS); }
+		for (TActorIterator<ABSPracticeStage> It(GetWorld()); It; ++It) { It->SlowFor(Config.SlowPace, Config.SlowS); }
+		return;
+	}
+	// En ligne : l'horloge de la partie ne change jamais, chaque poste ne ralentit que ces deux corps
+	SlowUntil = GetWorld()->GetRealTimeSeconds() + static_cast<double>(Config.SlowS);
+	for (ACharacter* Each : {static_cast<ACharacter*>(&Boss), &Hero})
+	{
+		if (USkeletalMeshComponent* Mesh = Each->GetMesh())
+		{
+			Mesh->GlobalAnimRateScale = Config.SlowPace;
+			Slowed.AddUnique(Each);
+		}
+	}
+}
+
+void UBSBossExecutionStage::GiveBackPace()
+{
+	if (SlowUntil < 0.0 || GetWorld()->GetRealTimeSeconds() < SlowUntil)
+	{
+		return;
+	}
+	SlowUntil = -1.0;
+	for (const TWeakObjectPtr<ACharacter>& Each : Slowed)
+	{
+		if (USkeletalMeshComponent* Mesh = Each.IsValid() ? Each->GetMesh() : nullptr) { Mesh->GlobalAnimRateScale = 1.f; }
+	}
+	Slowed.Reset();
+}
+
+bool UBSBossExecutionStage::GetSign(const APlayerController& Player, FVector& OutAt, float& OutAgeS, bool& bOutInReach) const
+{
+	const APawn* Mine = Player.GetPawn();
+	const UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(Mine);
+	if (!Rig || Rig->IsDead() || Rig->IsEndShot() || Player.GetViewTarget() != Mine || UBSBossStage::HoldsView(GetWorld()))
+	{
+		return false;
+	}
+	const FBSExecutionGesture* Gesture = Config.Of(Rig->HeroId);
+	float Nearest = 0.f;
+	const FAct* Best = nullptr;
+	for (const FAct& Act : Acts)
+	{
+		const ABSBossBase* Boss = Act.Boss.Get();
+		if (!Boss || Act.Step != EBSExecutionStep::Open) { continue; }
+		const float Gap = Boss->GapTo(*Mine);
+		if (!Best || Gap < Nearest)
+		{
+			Best = &Act;
+			Nearest = Gap;
+		}
+	}
+	if (!Best || !Gesture)
+	{
+		return false;
+	}
+	const ABSBossBase* Boss = Best->Boss.Get();
+	OutAt = Boss->GetActorLocation() + FVector(0.0, 0.0, Boss->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() * BSBossExecutionStageDetail::SignLift);
+	OutAgeS = Best->AgeS;
+	bOutInReach = Nearest <= Gesture->ReachM * 100.f;
+	return true;
+}
+
+void UBSBossExecutionStage::SeatSign()
+{
+	APlayerController* Player = LocalPlayer();
+	if (!Player || !Player->GetLocalPlayer() || (Sign && Sign->GetOwningPlayer() == Player && Sign->IsInViewport()))
+	{
+		return;
+	}
+	Sign = CreateWidget<UBSExecutionSignWidget>(Player, UBSExecutionSignWidget::StaticClass());
+	if (!Sign) { return; }
+	Sign->SetVisibility(ESlateVisibility::HitTestInvisible);
+	Sign->AddToViewport(BSBossExecutionStageDetail::SignZ);
+}

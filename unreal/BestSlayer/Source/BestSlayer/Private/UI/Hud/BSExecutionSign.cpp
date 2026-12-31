@@ -1,0 +1,65 @@
+#include "UI/Hud/BSExecutionSign.h"
+
+#include "UI/Menus/BSKeyGlyph.h"
+#include "UI/Menus/BSMenuDraw.h"
+
+namespace BSExecutionSignDetail
+{
+	constexpr FBSMenuColor SignInk{0.027f, 0.035f, 0.051f, 1.f};
+	/** Or des récompenses : un étourdissement est mérité, l'exécution est son prix. */
+	constexpr FBSMenuColor SignGold{1.f, 0.788f, 0.235f, 1.f};
+	constexpr FBSMenuColor SignPale{1.f, 0.93f, 0.7f, 1.f};
+	constexpr float BladeHalfW = 11.f;
+	constexpr float BladeTop = 46.f;
+	constexpr float BladeTip = 34.f;
+	constexpr float RimPx = 4.f;
+	constexpr float KeyH = 40.f;
+	constexpr float BeatsPerS = 2.f;
+	constexpr float RiseS = 0.18f;
+}
+
+float FBSExecutionSign::Gap() const
+{
+	using namespace BSExecutionSignDetail;
+	const float Wide = 34.f;
+	const float Shut = 22.f;
+	if (bCalm) { return Shut; }
+	const float Beat = 0.5f + 0.5f * FMath::Cos(AgeS * BeatsPerS * 2.f * PI);
+	return FMath::Lerp(Shut, Wide, Beat);
+}
+
+void FBSExecutionSign::Paint(IBSMenuCanvas& C) const
+{
+	using namespace BSExecutionSignDetail;
+	const float In = bCalm ? 1.f : FMath::Clamp(AgeS / RiseS, 0.f, 1.f);
+	const float A = Alpha * In * (bInReach ? 1.f : 0.6f);
+	if (A <= 0.01f) { return; }
+	const float K = Zoom * (1.f + 0.6f * (1.f - In)); // il se pose sur le boss
+	const auto At = [this, K](float Dx, float Dy) { return FBSMenuPoint{X + Dx * K, Y + Dy * K}; };
+	if (bInReach) { C.Glow({X - 6.f * K, Y - 34.f * K, 12.f * K, 60.f * K}, 26.f * K, SignGold.WithA(0.28f * A)); }
+
+	// La lame, pointe en bas : talon, garde, fil clair d'un seul côté
+	const auto Blade = [&](float Grow, const FBSMenuColor& Tint)
+	{
+		C.Poly({At(-BladeHalfW - Grow, -18.f), At(0.f, -18.f - BladeHalfW - Grow), At(BladeHalfW + Grow, -18.f), At(0.f, BladeTip + Grow * 2.2f)}, Tint);
+		C.Poly({At(-3.f - Grow, -BladeTop - Grow), At(3.f + Grow, -BladeTop - Grow), At(3.f + Grow, -24.f), At(-3.f - Grow, -24.f)}, Tint);
+		C.Poly({At(-17.f - Grow, -30.f - Grow), At(17.f + Grow, -30.f - Grow), At(13.f + Grow, -24.f + Grow), At(-13.f - Grow, -24.f + Grow)}, Tint);
+	};
+	Blade(RimPx, SignInk.WithA(0.8f * A));
+	Blade(0.f, SignGold.WithA(A));
+	C.Poly({At(0.f, -18.f - BladeHalfW), At(BladeHalfW, -18.f), At(0.f, BladeTip)}, SignPale.WithA(A));
+
+	// Deux mâchoires qui se referment sur elle
+	const float Open = Gap();
+	for (const float Side : {-1.f, 1.f})
+	{
+		const TArray<FBSMenuPoint> Jaw = {At(Side * (Open + 12.f), -24.f), At(Side * Open, 0.f), At(Side * (Open + 12.f), 24.f)};
+		C.Stroke(Jaw, 9.f * K, SignInk.WithA(0.75f * A));
+		C.Stroke(Jaw, 4.5f * K, (bInReach ? SignPale : SignGold).WithA(A));
+	}
+	if (bInReach && !Key.IsEmpty())
+	{
+		const float H = KeyH * Zoom;
+		BSKeyGlyph::Draw(C, X - BSKeyGlyph::Width(C, Key, H) * 0.5f, Y + (BladeTip + 18.f) * Zoom + H * 0.5f, Key, H, A);
+	}
+}

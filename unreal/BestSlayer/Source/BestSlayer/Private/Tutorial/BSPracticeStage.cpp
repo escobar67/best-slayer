@@ -366,6 +366,16 @@ void ABSPracticeStage::Hold(const FBeat& Beat, bool bShake)
 	if (UBSMatchHeroRig* Rig = HeroRig()) { Rig->RumbleBy(Beat.Shake); }
 }
 
+void ABSPracticeStage::SlowFor(float Share, float RealS)
+{
+	const double Until = GetWorld()->GetRealTimeSeconds() + static_cast<double>(RealS);
+	if (RealS > 0.f && FBSHitstopModel::bAllowed && Until > SlowUntil)
+	{
+		UGameplayStatics::SetGlobalTimeDilation(this, Pace * FMath::Clamp(Share, BSPracticeStageDetail::SlowRate, 1.f));
+		SlowUntil = Until;
+	}
+}
+
 void ABSPracticeStage::EndSlow()
 {
 	if (SlowUntil >= 0.0)
@@ -412,6 +422,7 @@ void ABSPracticeStage::Summon(const FString& InBossId)
 	Spawned->ArenaCenter = GetActorLocation();
 	Spawned->ArenaHalfSizeM = BossEdgeM;
 	Spawned->bFinalBoss = false;
+	Spawned->bRareStagger = true;
 	Spawned->bAllowPhaseTimer = false;
 	const UGameInstance* Game = GetGameInstance();
 	const UBSGameDataSubsystem* Data = Game != nullptr ? Game->GetSubsystem<UBSGameDataSubsystem>() : nullptr;

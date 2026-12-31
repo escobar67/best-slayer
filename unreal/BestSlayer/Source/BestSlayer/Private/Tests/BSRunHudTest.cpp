@@ -12,6 +12,7 @@
 #include "Enemies/BSBestiaryLines.h"
 #include "UI/Hud/BSMerchantScreen.h"
 #include "UI/Hud/BSRunHudAnnounce.h"
+#include "UI/Hud/BSExecutionSign.h"
 #include "UI/Hud/BSRunHudBoss.h"
 #include "UI/Hud/BSRunHudCaptions.h"
 #include "UI/Hud/BSRunHudFill.h"
@@ -2401,6 +2402,60 @@ BS_TEST(FBSRarityBlindTest, "BestSlayer.Interface.RaretesDaltonisme")
 		BS_TRUE("Super rare et Épique aussi", BSRarityBlindUtil::Gap(TEXT("super_rare"), TEXT("epique"), Kind) > 24.f);
 		BS_TRUE("ni confondu avec Unique", BSRarityBlindUtil::Gap(TEXT("super_rare"), TEXT("unique"), Kind) > 24.f);
 	}
+	BS_PASS;
+}
+
+BS_TEST(FBSExecutionSignTest, "BestSlayer.Interface.SigneExecution")
+{
+	using namespace BSRunHudTestUtil;
+	// Arrange : offerte de loin, à portée, et à portée sans mouvement
+	FBSExecutionSign Sign;
+	Sign.X = 960.f;
+	Sign.Y = 420.f;
+	Sign.AgeS = 0.75f;
+	Sign.Key = TEXT("RT");
+	BSKeyGlyph::SetPadShown(true);
+	const auto Shown = [&Sign](bool bReach, bool bCalm)
+	{
+		FRecorder C(1920.f);
+		Sign.bInReach = bReach;
+		Sign.bCalm = bCalm;
+		Sign.Paint(C);
+		return C;
+	};
+	// Act / Assert
+	const FRecorder Far = Shown(false, false);
+	const FRecorder Near = Shown(true, false);
+	BS_FALSE("de loin : le signe seul, sans touche", Far.HasText(TEXT("RT")));
+	BS_TRUE("à portée : la touche d'attaque", Near.HasText(TEXT("RT")));
+	BS_TRUE("ni phrase ni mot, la touche seulement", Near.Lines.Num() == 1 && Far.Lines.Num() == 0);
+	const float Shut = Sign.Gap();
+	Sign.AgeS = 0.5f;
+	Sign.bCalm = false;
+	BS_TRUE("les mâchoires battent", FMath::Abs(Sign.Gap() - Shut) > 5.f);
+	Sign.bCalm = true;
+	const float Still = Sign.Gap();
+	Sign.AgeS = 0.75f;
+	BS_NEAR("mouvements réduits : rien ne bat", Sign.Gap(), Still, 1e-4);
+
+	FRecorder Page(1920.f);
+	for (int32 Row = 0; Row < 2; ++Row)
+	{
+		for (int32 Col = 0; Col < 3; ++Col)
+		{
+			FBSRunHudZoom Big(Page, 3.f, 640.f * static_cast<float>(Col), 540.f * static_cast<float>(Row));
+			FBSExecutionSign One;
+			One.X = 106.f;
+			One.Y = 70.f;
+			One.AgeS = Col == 0 ? 0.08f : Col == 1 ? 0.25f : 0.5f;
+			One.bInReach = Row == 1;
+			One.Key = Col == 2 ? TEXT("RT") : TEXT("Clic gauche");
+			BSKeyGlyph::SetPadShown(Col == 2);
+			One.Paint(Big);
+		}
+	}
+	BSKeyGlyph::SetPadShown(false);
+	Page.Save("hud_execution");
 	BS_PASS;
 }
 
