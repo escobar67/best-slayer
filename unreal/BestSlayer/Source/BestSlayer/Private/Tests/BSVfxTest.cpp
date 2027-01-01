@@ -1905,6 +1905,27 @@ BS_TEST(FBSVfxOwnHueTest, "BestSlayer.Vfx.Teintes.VioletReserveALaFaille")
 	BS_PASS;
 }
 
+BS_TEST(FBSVfxBossExecutionTest, "BestSlayer.Vfx.Boss.EntailleDExecution")
+{
+	FBSVfxConfig C;
+	BS_TRUE("Réglages", BSVfxTestKit::Config(C));
+	for (const TCHAR* Hero : {TEXT("fantassin"), TEXT("severe"), TEXT("demain_9"), TEXT("breche")})
+	{
+		FBSVfxSim S = BSVfxTestKit::Sim(C);
+		S.Density = 0.45f;
+		BSVfxRecipes::BossExecution(S, C, Hero, FVector(300, 0, 0), FVector(1, 0, 0), 560.f, 150.f);
+		float Longest = 0.f;
+		for (const FBSVfxSpear& L : S.GetSpears())
+		{
+			Longest = FMath::Max(Longest, L.LengthCm);
+			BS_TRUE("Bornée dans le temps", L.Life <= C.Budget.DriftMaxS);
+		}
+		BS_TRUE("Une entaille plus grande que le boss, même en qualité basse", Longest > 560.f);
+		BS_TRUE("La pierre se lève derrière lui, jamais devant", S.GetSpikes().Num() == 10 && !S.GetSpikes().ContainsByPredicate([](const FBSVfxSpike& K) { return K.Base.X < 300.0; }));
+	}
+	BS_PASS;
+}
+
 BS_TEST(FBSVfxUltimateShapeTest, "BestSlayer.Vfx.Ultimes.FormeSansDensite")
 {
 	FBSVfxConfig C;

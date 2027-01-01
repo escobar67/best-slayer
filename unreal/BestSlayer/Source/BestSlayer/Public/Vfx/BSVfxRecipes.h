@@ -221,6 +221,13 @@ namespace BSVfxRecipes
 	BESTSLAYER_API void BrecheCitadelWalls(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Center, const FVector& Facing, float RadiusCm, float DurS);
 	BESTSLAYER_API void DemainUltimate(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float RadiusCm);
 
+	/**
+	 * Coup d'exécution d'un boss étourdi (bosses.json > execution) : une entaille immense, à la taille du boss et dans la couleur
+	 * du héros, le traverse en biais ; sa ferraille part derrière lui et la pierre se lève dans le sens de son recul.
+	 * Feet : sous le boss. Dir : du héros vers lui. HeightCm, RadiusCm : sa taille.
+	 */
+	BESTSLAYER_API void BossExecution(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, FName HeroId, const FVector& Feet, const FVector& Dir, float HeightCm, float RadiusCm);
+
 	// --- Objets (Items/) : couleur de l'effet, `vfx.json > items` ---
 
 	/** Explosion : des crêtes de feu jaillissent du sol jusqu'au rayon exact (jamais un anneau). Density < 1 : version légère. */

@@ -21,6 +21,8 @@
 #include "Tutorial/BSPracticeStage.h"
 #include "UI/Hud/BSExecutionSignWidget.h"
 #include "Vfx/BSAaaWorld.h"
+#include "Vfx/BSVfxRecipes.h"
+#include "Vfx/BSVfxWorld.h"
 
 namespace BSBossExecutionStageDetail
 {
@@ -215,6 +217,15 @@ void UBSBossExecutionStage::ShowBlow(const FAct& Act, ABSBossBase& Boss)
 	}
 	// Souffle et poussière d'un coup de boss, sous lui : la recette existe déjà
 	ABSAaaWorld::Shock(&Boss, TEXT("boss"), Feet, Boss.GetCapsuleComponent()->GetScaledCapsuleRadius());
+	// L'entaille à sa taille, dans la couleur du héros, et sa ferraille qui part dans le sens du recul
+	if (ABSVfxWorld* Vfx = ABSVfxWorld::Find(&Boss); Vfx && Rig)
+	{
+		const UCapsuleComponent* Body = Boss.GetCapsuleComponent();
+		Vfx->Play(At, 1.1f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg)
+		{
+			BSVfxRecipes::BossExecution(Sim, Cfg, Rig->HeroId, Feet, At - Hero->GetActorLocation(), Body->GetScaledCapsuleHalfHeight() * 2.f, Body->GetScaledCapsuleRadius());
+		});
+	}
 	UBSBossStage* Shaker = GetWorld()->GetSubsystem<UBSBossStage>();
 	const APlayerController* Player = LocalPlayer();
 	const bool bMine = Player && Player->GetPawn() == Hero;

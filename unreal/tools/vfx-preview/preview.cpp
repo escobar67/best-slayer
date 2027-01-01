@@ -678,6 +678,10 @@ int main(int Argc, char** Argv)
 		{"demain_echo", {.04f, .1f, .2f, .35f}, [&](FBSVfxSim& S) { DemainEcho(S, C, FVector(350, 0, 0), F, 250.f); DemainMark(S, C, FVector(350, 0, 210)); }, {}},
 		{"demain_dive", {.05f, .12f, .25f, .35f}, [&](FBSVfxSim& S) { DemainDive(S, C, FVector(250, 0, 0), 300.f, true); }, {}},
 		{"demain_prepa", {.15f, .35f, .55f, .75f}, [&](FBSVfxSim& S) { DemainWindup(S, C, FVector(300, 0, 0), .6f); }, {}},
+		{"execution_fantassin", {.03f, .1f, .22f, .4f}, [&](FBSVfxSim& S) { D9Foe(FVector(380, 0, 0), true); D9FoeR = 150.f; D9FoeH = 560.f; BossExecution(S, C, TEXT("fantassin"), FVector(380, 0, 0), F, 560.f, 150.f); }, {}},
+		{"execution_severe", {.03f, .1f, .22f, .4f}, [&](FBSVfxSim& S) { D9Foe(FVector(380, 0, 0), true); D9FoeR = 150.f; D9FoeH = 560.f; BossExecution(S, C, TEXT("severe"), FVector(380, 0, 0), F, 560.f, 150.f); }, {}},
+		{"execution_demain_9", {.03f, .1f, .22f, .4f}, [&](FBSVfxSim& S) { D9Foe(FVector(380, 0, 0), true); D9FoeR = 150.f; D9FoeH = 560.f; BossExecution(S, C, TEXT("demain_9"), FVector(380, 0, 0), F, 560.f, 150.f); }, {}},
+		{"execution_breche", {.03f, .1f, .22f, .4f}, [&](FBSVfxSim& S) { D9Foe(FVector(380, 0, 0), true); D9FoeR = 150.f; D9FoeH = 560.f; BossExecution(S, C, TEXT("breche"), FVector(380, 0, 0), F, 560.f, 150.f); }, {}},
 		{"demain_ult", {.05f, .12f, .25f, .4f}, [&](FBSVfxSim& S) { DemainUltimate(S, C, FVector(300, 0, 0), 500.f); }, {}},
 		{"demain_step", {.04f, .1f, .16f, .3f}, [&](FBSVfxSim& S) { DemainStep(S, C, FVector(0, -250, 0), FVector(100, 200, 0)); }, {}},
 		// Demain-9, effets tenus : la vraie vitesse du dash (30 m/s, 10 images), de la percée (34 m/s) et la charge entière
