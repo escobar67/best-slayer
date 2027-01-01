@@ -44,7 +44,7 @@ void main() {
   vec3 h = dir * k; vec2 p = vec2(dot(h.xz - pied.xz, co), h.y + C.x);
   MOYENNE(o, Dechirure(p, vec3(0.0, C.x, -loin), Tps, Teinte, B.x, B.y, A.z, A.w, B.z))
   // Lampe de la porte au sol
-  if (dir.y < -0.02) { vec3 g = dir * (C.x / -dir.y); vec3 l = pied + vec3(-av.x * 1.1, 1.9, -av.y * 1.1) - g; float q = dot(l, l); fond += (0.02 + fond) * Teinte * C.y * (0.15 + A.z + A.w) * 1.9 / q / sqrt(q) * pow(max(1.0 - q / 60.0, 0.0), 2.0); }
+  if (dir.y < -0.02) { vec3 g = dir * (C.x / -dir.y); vec3 l = pied + vec3(-av.x * 1.1, 1.9, -av.y * 1.1) - g; float q = dot(l, l); fond += (0.02 + fond) * Teinte * C.y * (0.15 + A.z + A.w) * 1.9 / q / sqrt(q) * pow(max(1.0 - q / 60.0, 0.0), 2.0) * 1.5; }
   Sortie = vec4(mix(fond * (1.0 - o.a) + o.rgb, fond, C.z * texelFetch(Fond, ivec2(px), 0).r * 0.0), 1.0);
 }
 """
@@ -71,7 +71,7 @@ PORTES = {
     "porte_radome": ("2_radome", 3.1, (355, 580), 1.0, 0.0, 4.7, 1.25, 11.0, ROUGE),
     "porte_sortie": ("1_cour_ouverte", 3.37, (1150, 760), 1.1, 0.8, 4.7, 1.25, 3.0, ROUGE),
     "porte_fonderie": ("3_fonderie", 2.6, (208, 512), 1.0, 0.0, 4.7, 1.25, 5.0, ROUGE),
-    "porte_faille": ("4_faille", 3.7, (806, 735), 1.0, 0.0, 4.6, 1.15, 2.0, VIOLET),
+    "porte_faille": ("4_faille", 3.7, (806, 735), 1.0, 0.0, 5.2, 1.0, 2.0, VIOLET),
 }
 
 
@@ -79,7 +79,7 @@ def ciel(img, centre, axes):
     """Efface l'ancien portail : dans le jeu, on voit le ciel du parvis derrière la Porte (dégradé relevé sur la capture)."""
     trou = np.zeros(img.shape[:2], np.float32)
     cv2.ellipse(trou, centre, axes, 0, 0, 360, 1.0, -1, cv2.LINE_AA)
-    trou = cv2.GaussianBlur(trou, (0, 0), axes[0] * 0.02)
+    trou = cv2.GaussianBlur(trou, (0, 0), axes[0] * 0.008)
     k = np.clip((np.arange(img.shape[0]) - centre[1] + axes[1]) / (2.0 * axes[1]), 0, 1)[:, None, None]
     fond = np.array([93, 71, 59]) * (1 - k) + np.array([82, 61, 50]) * k
     return (img * (1 - trou[..., None]) + fond * trou[..., None]).astype(np.uint8)
@@ -104,7 +104,7 @@ def main():
             x0, y0 = int(cx - w / 2), max(int(cy - h / 2), 0)
             img = cv2.resize(img[y0:y0 + h, x0:x0 + w], (1920, 1080), interpolation=cv2.INTER_LANCZOS4)
             cx, cy, hx, hy = (cx - x0) * k, (cy - y0) * k, hx * k, hy * k
-        img = ciel(img, (int(cx), int(cy)), (int(hx * 1.09), int(hy * 1.09)))
+        img = ciel(img, (int(cx), int(cy)), (int(hx * 1.06), int(hy * 1.06)))
         base = S.lin(img.astype(np.float32))
         back, out = os.path.join(tmp, name + ".in"), os.path.join(tmp, name + ".out")
         base.tofile(back)
@@ -147,7 +147,7 @@ def film(dest, shots, kind, part, parts):
     else:
         img = cv2.imread(os.path.join(shots, "hub__hub_depart.png"))[157:427, 689:1169]
         img, mask = cv2.resize(img, (1920, 1080), interpolation=cv2.INTER_LANCZOS4), None
-        img = ciel(img, (960, 540), (440, 384))
+        img = ciel(img, (960, 540), (428, 373))
         zone = (420, 110, 1500, 970)
     # À moitié de la taille : quatre fois plus vite, assez pour juger le mouvement
     base = cv2.resize(S.lin(img.astype(np.float32)), (960, 540), interpolation=cv2.INTER_AREA)

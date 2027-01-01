@@ -108,10 +108,19 @@ float4 PorteArene(float2 p, float2 demi, float3 oeil, float T, float3 teinte)
 	loin = loin * loin * (0.35 + 0.65 * loin) * 1.35;
 	// La nuit du parvis l'étalonne : chauds retenus, blancs plafonnés, ombres bleues
 	float gris = dot(loin, float3(0.3, 0.55, 0.15));
-	loin = lerp(float3(gris, gris, gris) * float3(0.72, 0.92, 1.25), loin, 0.62);
-	loin = loin * 0.95 / (1.0 + 0.9 * max(max(loin.x, loin.y), loin.z));
+	float feu = smoothstep(0.10, 0.45, loin.x - loin.z); // seul le foyer garde sa chaleur
+	loin = lerp(float3(gris, gris, gris) * float3(0.50, 0.74, 1.10), loin * 1.25, 0.25 + 0.75 * feu);
+	loin = loin * 1.15 / (1.0 + 1.3 * max(max(loin.x, loin.y), loin.z)); // rien n'y brille plus que la foudre
+	// L'épaisseur de la brèche la met dans l'ombre : sombre contre les lèvres, claire au fond
+	loin = loin * lerp(0.08, 1.0, smoothstep(0.04, 0.44, -bord)) * (1.0 - 0.2 * smoothstep(0.0, -0.8, q.y));
 	// Brume de distance, éclairée par la brèche
 	float brume = Fbm(float3(p * 0.55 + glisse * fond * 0.5 + float2(T * 0.06, 0.0), T * 0.07));
+	// Deux nappes à 3 m et 8 m glissent à des vitesses différentes : la salle a des plans
+	float nappe = smoothstep(0.42, 0.72, Fbm(float3(p * 0.8 + glisse * 3.0 + float2(T * 0.10, 0.0), T * 0.09 + 3.0)));
+	float nappe2 = smoothstep(0.40, 0.75, Fbm(float3(p * 0.6 + glisse * 8.0 - float2(T * 0.07, 0.0), T * 0.06 + 8.0))) * smoothstep(0.35, -0.5, q.y);
+	float3 bleu = float3(0.10, 0.17, 0.26);
+	loin = lerp(loin, bleu * 0.30, 0.30 * nappe2);
+	loin = lerp(loin, bleu * 0.55 + teinte * 0.05, 0.16 * nappe * smoothstep(0.6, -0.3, q.y));
 	loin = loin * (1.0 - 0.35 * pres) + lerp(teinte, pale, 0.3) * (0.015 + 0.10 * pres * pres) * brume;
 
 	// 2. La paroi d'orage : un vrai volume, creusé autour de la brèche, éclairé par elle et par ses éclairs
@@ -155,15 +164,16 @@ float4 PorteArene(float2 p, float2 demi, float3 oeil, float T, float3 teinte)
 	// 3. Les brins : une dizaine de fils de foudre très fins, à des profondeurs différentes
 	float fin = Pixel * -oeil.z * 0.45 / min(demi.x, demi.y);
 	float fils = 0.0;
-	fils += 2.10 * Strand(dir, r, R, biais, T, 1.0, 0.055, max(0.0060, 1.6 * fin));
-	fils += 1.00 * Strand(dir, r, R + 0.012, biais, T, 2.0, 0.090, max(0.0030, fin));
-	fils += 0.90 * Strand(dir, r, R - 0.010, biais, T, 3.0, 0.075, max(0.0026, fin));
+	fils += 2.10 * Strand(dir, r, R, biais, T, 1.0, 0.055, max(0.0055, 2.5 * fin));
+	fils += 1.00 * Strand(dir, r, R + 0.012, biais, T, 2.0, 0.090, max(0.0030, 1.8 * fin));
+	fils += 0.90 * Strand(dir, r, R - 0.010, biais, T, 3.0, 0.075, max(0.0026, 1.6 * fin));
 	fils += 0.60 * Strand(dir, r, R + 0.050, biais, T, 4.0, 0.150, 0.0020);
 	fils += 0.60 * Strand(dir, r, R + 0.100, biais, T, 5.0, 0.190, 0.0018);
 	fils += 0.45 * Strand(dir, r, R - 0.045, biais, T, 6.0, 0.120, 0.0016);
 	float gaine = exp(-abs(bord) / sqrt(1.0 + min(biais * biais, 1.5)) * 17.0) * (0.35 + 0.9 * N3(float3(dir * 4.0, T * 1.7)));
 	fils *= exp(-max(abs(bord) - 0.14, 0.0) * 14.0); // la traîne d'un fil raide s'arrête avant de rayer la vue
-	couleur += pale * fils * 5.0 + teinte * gaine * 0.22;
+	float3 froid = teinte * float3(0.45, 0.85, 1.35); // le blanc reste au cœur du trait, sa gaine est bleue
+	couleur += lerp(froid, pale, saturate(fils * 1.6)) * fils * 5.0 + froid * gaine * 0.55;
 
 	// 4. Décharges vers les claveaux
 	for (int k = 0; k < 4; k++)
@@ -219,8 +229,8 @@ float4 PorteSouffle(float2 p, float2 demi, float T, float3 teinte)
 	float large = r < 1.0 ? 0.085 : 0.17; // elles mordent peu sur l'ouverture, plus loin sur la pierre
 	float nuee = exp(-(r - 1.0) * (r - 1.0) / (large * large)) * smoothstep(0.44, 0.60, v + 0.10 * (0.5 - abs(q.y)));
 	float3 clair = lerp(teinte, float3(0.34, 0.40, 0.56), 0.75) * (0.05 + 0.55 * saturate(0.15 + 6.0 * (v - v2)) * exp(-max(r - 0.86, 0.0) * 6.0));
-	float couvre = 0.85 * nuee;
-	return float4(lerp(teinte, float3(1.0, 1.0, 1.0), 0.25) * (0.07 * halo + 0.16 * brume) + clair * couvre, couvre);
+	float couvre = (r < 1.0 ? 0.70 : 0.42) * nuee; // la pierre reste nette sous les nuées
+	return float4(lerp(teinte, float3(1.0, 1.0, 1.0), 0.25) * (0.11 * halo + 0.16 * brume) + clair * couvre, couvre);
 }
 
 // --------------------------------------------------------------------------------- Portes des vagues et Faille
@@ -229,13 +239,15 @@ float Corps(float h, float graine)
 {
 	return pow(max(sin(3.1416 * pow(saturate(h), 0.60 + 0.45 * H1(graine + 2.0))), 0.0), 0.75 + 0.5 * H1(graine + 6.0));
 }
+// Un flanc s'ouvre plus que l'autre, et change de côté en montant : jamais un losange
+float Flanc(float h, float cote, float graine) { return 1.0 + 0.45 * cote * sin(h * 5.2 + 6.2832 * H1(graine + 23.0)); }
 // Axe (x) et demi-largeur (y) de la plaie à la hauteur h (0 au pied, 1 à la pointe)
 float2 Plaie(float h, float cote, float graine, float T)
 {
 	float corps = Corps(h, graine);
-	float axe = 0.42 * Bolt1(h * 4.3, graine) * smoothstep(0.0, 0.2, h) * smoothstep(1.0, 0.8, h) + 0.05 * sin(h * 5.0 + T * 0.9);
+	float axe = (0.42 * Bolt1(h * 4.3, graine) + 0.46 * Kink(h * 2.6, graine + 31.0)) * smoothstep(0.0, 0.2, h) * smoothstep(1.0, 0.8, h) + 0.05 * sin(h * 5.0 + T * 0.9);
 	float dents = 0.68 + 0.52 * Bolt1(h * 6.1, graine + 13.0 + cote * 7.0) + 0.13 * (N3(float3(h * 7.0, cote * 9.0 + graine, T * 1.3)) - 0.5);
-	return float2(axe, corps * dents);
+	return float2(axe, corps * dents * Flanc(h, cote, graine));
 }
 // Distance signée à la lèvre du côté de p (positive dehors) : x corrigée de la pente (traits), y brute (lueurs, sans stries)
 float2 Levre(float2 p, float haut, float large, float ouvert, float graine, float T)
@@ -258,10 +270,11 @@ float Doux(float x, float s) { float i = floor(x); float f = x - i; return lerp(
 float LevreDouce(float2 p, float haut, float large, float ouvert, float graine)
 {
 	float h = saturate(p.y / haut);
-	float axe = 0.21 * Doux(h * 4.3, graine) * smoothstep(0.0, 0.2, h) * smoothstep(1.0, 0.8, h);
+	float axe = (0.21 * Doux(h * 4.3, graine) + 0.46 * Doux(h * 2.6, graine + 31.0)) * smoothstep(0.0, 0.2, h) * smoothstep(1.0, 0.8, h);
 	float corps = Corps(h, graine);
 	float dents = 0.68 + 0.24 * lerp(Doux(h * 6.1, graine + 6.0), Doux(h * 6.1, graine + 20.0), smoothstep(-0.3, 0.3, p.x - axe));
-	float d = abs(p.x - axe) - dents * corps * large * ouvert;
+	float melange = smoothstep(-0.3, 0.3, p.x - axe) * 2.0 - 1.0;
+	float d = abs(p.x - axe) - dents * corps * Flanc(h, melange, graine) * large * ouvert;
 	float bout = max(p.y - haut, -p.y);
 	return bout > 0.0 ? length(float2(max(d, 0.0), bout)) : d;
 }
@@ -274,7 +287,8 @@ float BrinPlaie(float2 p, float d, float haut, float T, float id, float ecart, f
 	float d0 = Bolt1(y, path);
 	float d1 = Bolt1(y + 0.06, path);
 	float pente = (d1 - d0) / 0.06 * ecart * 2.6;
-	float lit = smoothstep(0.28, 0.7, N3(float3(p.y * 1.1 + id * 5.0, T * 1.2, cote * 4.0 + id)));
+	float lit = smoothstep(0.34, 0.62, N3(float3(p.y * 1.5 + id * 5.0, T * 1.2, cote * 4.0 + id)));
+	w *= 0.45 + 1.5 * N3(float3(p.y * 2.3 + id * 9.0, T * 0.8 + 4.0, cote * 6.0)); // le courant enfle et s'étrangle
 	return Wire((d - ecart * d0) / sqrt(1.0 + min(pente * pente, 5.0)), w) * lit * (0.3 + 0.7 * lerp((1.0 - life) * (1.0 - life), sin(3.1416 * life), Calme)) * smoothstep(-0.05, 0.1, p.y) * smoothstep(haut + 0.05, haut - 0.15, p.y);
 }
 
@@ -285,7 +299,7 @@ float4 Dechirure(float2 p, float3 oeil, float T, float3 teinte, float haut, floa
 	float2 glisse = ray.xy / max(ray.z, 0.05);
 	float3 pale = lerp(teinte, float3(1.0, 1.0, 1.0), 0.50);
 	// Le fond : le rouge tire vers la forge ; derrière le violet, une clarté lilas, presque blanche
-	float3 braise = teinte.z > teinte.x ? lerp(teinte, float3(0.85, 0.72, 1.0), 0.45) * 1.25 : lerp(teinte, float3(1.0, 0.35, 0.12), 0.20);
+	float3 braise = teinte.z > teinte.x ? lerp(teinte, float3(0.85, 0.72, 1.0), 0.45) * 0.55 : lerp(teinte, float3(1.0, 0.35, 0.12), 0.20);
 	// Une sortie écarte les lèvres d'une onde qui monte du sol vers la pointe
 	float onde = p.y / haut - 0.25 - 0.7 * (1.0 - elan);
 	float ample = ouvert * (1.0 + elan * (0.14 + 0.42 * exp(-onde * onde * 22.0)));
@@ -318,10 +332,10 @@ float4 Dechirure(float2 p, float3 oeil, float T, float3 teinte, float haut, floa
 			{
 				float n2 = Fbm(c + warp * 0.85 + float3(0.16, 0.14, -0.24));
 				float jour = exp(-3.6 * max(n2 - 0.38, 0.0)) * saturate(0.25 + 4.6 * (n - n2));
-				float levre = exp(-max(creux, 0.0) * 4.4 - z * 0.45);
+				float levre = exp(-max(creux, 0.0) * (teinte.z > teinte.x ? 7.0 : 4.4) - z * 0.45);
 				float2 foyer = s - float2(0.0, haut * 0.42);
 				float fond = smoothstep(0.5, 3.4, z) * exp(-dot(foyer, foyer) * 0.55);
-				float3 recu = lerp(teinte, pale, 0.10) * 1.9 * levre * jour + braise * (0.012 * n * n + (0.45 + 4.0 * elan) * fond * (0.35 + jour)) * exp(-z * 0.18);
+				float3 recu = lerp(teinte, pale, 0.10) * 1.9 * levre * jour + braise * (0.03 * n * n + (1.1 + 3.6 * elan) * fond * (0.35 + jour)) * exp(-z * 0.18);
 				float pris = 1.0 - exp(-dens * 24.0 / pas);
 				lueur += reste * pris * recu;
 				reste *= 1.0 - pris;
@@ -329,7 +343,7 @@ float4 Dechirure(float2 p, float3 oeil, float T, float3 teinte, float haut, floa
 		}
 		// Le brasier du fond, entre les nuées : c'est lui qui découpe le monstre qui sort
 		float2 f = p + glisse * 3.6 - float2(0.0, haut * 0.42);
-		lueur += reste * braise * (0.35 + 4.0 * elan) * exp(-dot(f, f) * 0.9) * (0.5 + 0.9 * Fbm(float3(f * 1.6, T * 0.8)));
+		lueur += reste * braise * (0.9 + 3.6 * elan) * exp(-dot(f, f) * 0.9) * (0.5 + 0.9 * Fbm(float3(f * 1.6, T * 0.8)));
 		couleur = lueur;
 	}
 
@@ -350,6 +364,20 @@ float4 Dechirure(float2 p, float3 oeil, float T, float3 teinte, float haut, floa
 	float la = Fbm(float3(p.x * 1.9, p.y * 1.0 - T * 1.1, T * 0.35 + graine));
 	float lambeau = smoothstep(0.40, 0.68, la + 0.30 * exp(-hors * 3.0) - 0.06) * exp(-hors * (3.4 - 1.2 * elan));
 	couleur += lerp(teinte, braise, 0.5) * (1.0 - dedans) * (0.34 * lambeau + 0.08 * exp(-hors * 2.2)) * (0.35 + 0.65 * ouvert) * smoothstep(-0.1, 0.25, p.y);
+
+	// La plaie brûle au pied : l'air y rougeoie au ras des dalles et des braises en montent
+	float pied = exp(-max(p.y, 0.0) * 3.2) * exp(-p.x * p.x * 0.55) * smoothstep(-0.12, 0.05, p.y);
+	couleur += teinte * pied * (0.10 + 0.55 * elan + 0.22 * ouvert) * (0.35 + 1.1 * Fbm(float3(p.x * 1.6, p.y * 2.6 - T * 0.9, T * 0.4 + graine))) * (1.0 - 0.6 * dedans);
+	for (int b = 0; b < 3; b++)
+	{
+		float id = float(b);
+		float2 g = float2(p.x + 0.12 * sin(p.y * 3.0 + T * 1.3 + id * 2.0), p.y - T * (0.9 + 0.35 * id)) * (2.4 + 0.9 * id);
+		float2 cell = floor(g);
+		float hz = H1(cell.x + cell.y * 31.0 + id * 71.0);
+		float2 c = frac(g) - 0.5 - 0.3 * float2(sin(hz * 40.0), cos(hz * 70.0));
+		float grain2 = 1.0 - smoothstep(0.0, max(0.018 + 0.030 * frac(hz * 91.0), 1.3 * Pixel * loin), length(float2(c.x + 0.3 * c.y * sin(hz * 50.0), c.y * 0.30)));
+		couleur += lerp(pale, braise, 0.80) * grain2 * step(0.84, hz) * (0.6 + 2.4 * frac(hz * 37.0) + 3.0 * elan) * (1.0 - 0.6 * dedans) * ouvert * exp(-hors * 2.2) * smoothstep(0.0, 0.15, p.y) * smoothstep(haut, haut * 0.35, p.y);
+	}
 
 	// 4. Des éclairs s'arrachent des lèvres, se ramifient et meurent en l'air
 	for (int k = 0; k < 6; k++)
@@ -384,14 +412,17 @@ float4 Dechirure(float2 p, float3 oeil, float T, float3 teinte, float haut, floa
 	float flotte = 0.0;
 	if (teinte.z > teinte.x)
 	{
-		for (int e = 0; e < 5; e++)
+		for (int e = 0; e < 9; e++)
 		{
 			float id = float(e);
-			float cx = (e == 1 || e == 3 ? -1.0 : 1.0) * (large * 0.95 + 0.20 + 0.45 * H1(id + 41.0));
-			float2 v = p - float2(cx * (0.35 + 0.65 * min(ouvert, 1.0)), haut * (0.26 + 0.145 * id) + 0.10 * sin(T * (0.7 + 0.2 * id) + id * 2.0));
-			v = Turn2(v, (cx > 0.0 ? 1.0 : -1.0) * (0.25 + 0.35 * H1(id + 47.0)) + 0.10 * sin(T * 0.5 + id));
-			float hh = 0.28 + 0.34 * H1(id + 43.0);
-			float ww = hh * (0.24 + 0.12 * H1(id + 45.0));
+			float cote2 = frac(id * 0.5) > 0.25 ? -1.0 : 1.0;
+			float gros = H1(id + 43.0) * H1(id + 53.0); // beaucoup d'esquilles, peu de grands éclats
+			float hf = haut * (0.16 + 0.085 * id);
+			float cx = Plaie(hf / haut, cote2, graine, T).x + cote2 * (large * 1.05 + 0.12 + 0.75 * H1(id + 41.0));
+			float2 v = p - float2(cx * (0.35 + 0.65 * min(ouvert, 1.0)), hf + 0.10 * sin(T * (0.7 + 0.2 * id) + id * 2.0));
+			v = Turn2(v, cote2 * (-0.3 + 1.3 * H1(id + 47.0)) + 0.16 * sin(T * 0.6 + id));
+			float hh = 0.07 + 0.50 * gros;
+			float ww = hh * (0.22 + 0.30 * H1(id + 45.0)) * (v.x > 0.0 ? 1.0 : 0.45 + 0.4 * H1(id + 49.0)) * (0.35 + 0.65 * abs(cos(T * 0.45 + id * 1.7))); // il tourne sur lui-même
 			// Éclat de verre : deux facettes, une arête, un bord cassé
 			float k = v.y / hh + 0.25;
 			float bordE = (abs(v.x) - ww * (1.0 - saturate(k > 0.0 ? k / 1.25 : -k / 0.75))) * 0.93;
@@ -402,7 +433,7 @@ float4 Dechirure(float2 p, float3 oeil, float T, float3 teinte, float haut, floa
 			float ciel = Fbm(float3(w * 1.3, T * 0.25 + id));
 			float face = v.x > 0.06 * sin(v.y * 9.0 + id) ? 1.0 : 0.45;
 			couleur = couleur * (1.0 - plein) + plein * face * (teinte * 0.10 + braise * 0.9 * smoothstep(0.45, 0.75, ciel));
-			couleur += pale * 2.6 * Wire(bordE, Fil(0.006, loin)) * saturate(ouvert * 2.0) * (0.35 + 0.65 * face) + teinte * 0.10 * exp(-max(bordE, 0.0) * 9.0) * saturate(ouvert);
+			couleur += pale * 3.2 * Wire(bordE, Fil(0.004, loin)) * saturate(ouvert * 2.0) * (face > 0.9 ? 1.0 : 0.06) * smoothstep(0.35, 0.65, N3(float3(v * 7.0, id + T * 0.6))) + teinte * 0.10 * exp(-max(bordE, 0.0) * 9.0) * saturate(ouvert);
 			flotte = max(flotte, plein);
 		}
 	}

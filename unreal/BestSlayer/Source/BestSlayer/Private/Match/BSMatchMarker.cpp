@@ -703,7 +703,7 @@ float ABSMatchMarker::GateOpen(float DeltaSeconds, float Fade)
 	Tear.Seed = FMath::RoundToInt(static_cast<float>(FMath::Abs(Tear.Foot.X * 0.13 + Tear.Foot.Y * 0.07))) % 997;
 	Tear.bCalm = Vfx->GetFlashGate().bPhotosensitive;
 	Light->SetWorldLocation(Tear.Foot + Tear.Toward * (110.0 * static_cast<double>(SizeK)) + FVector(0, 0, 190.0 * static_cast<double>(SizeK)));
-	float Candela = (8.f * Tear.Crack + 26.f * FMath::Min(Tear.Open, 1.f) + (Tear.bCalm ? 0.f : 24.f) * BSAaaTear::Surge(Look, SurgeS)) * Fade;
+	float Candela = (12.f * Tear.Crack + 39.f * FMath::Min(Tear.Open, 1.f) + (Tear.bCalm ? 0.f : 36.f) * BSAaaTear::Surge(Look, SurgeS)) * Fade;
 	const APlayerController* Viewer = GetWorld()->GetFirstPlayerController();
 	if (const APawn* Hero = Viewer ? Viewer->GetPawn() : nullptr)
 	{
