@@ -16,6 +16,8 @@ REPO = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
 CPP = os.path.join(REPO, "unreal", "BestSlayer", "Source", "BestSlayer", "Private", "Arena", "Radome", "BSRadomeDecor.cpp")
 
 assets, customs = {}, []
+colors = []   # nœud branché sur la couleur de base de chaque matière
+parameters, overrides, parents = [], [], {}   # comme check_cour.py : lus par l'aperçu (cour/preview_hlsl.py)
 
 
 def glb_meshes(path):
@@ -67,6 +69,8 @@ class StaticMesh(Obj):
 class Tools(Obj):
     def create_asset(self, name, root, cls, factory):
         a = assets["{}/{}".format(root, name)] = Obj("{}/{}".format(root, name), str(cls))
+        if cls == "MaterialParameterCollection":
+            a.props["scalar_parameters"] = []
         return a
 
     def import_asset_tasks(self, tasks):
@@ -84,11 +88,27 @@ class Mel(Obj):
     def create_material_expression(self, mat, cls, x, y):
         e = Obj(cls=cls)
         if cls == "MaterialExpressionCustom":
+            e.owner = mat.name
             customs.append(e)
+        if "Parameter" in cls:
+            parameters.append(((cls, mat.name), e))
         return e
+
+    def set_material_instance_parent(self, mi, parent):
+        parents[mi.name] = parent.name
+
+    def set_material_instance_scalar_parameter_value(self, mi, key, value):
+        overrides.append((mi.name, parents[mi.name], key, value))
+
+    set_material_instance_vector_parameter_value = set_material_instance_scalar_parameter_value
 
     def connect_material_expressions(self, src, out, dst, pin):
         dst.links[pin] = src
+        return True
+
+    def connect_material_property(self, src, out, prop):
+        if prop == "MP_BASE_COLOR":
+            colors.append(src)
         return True
 
 
@@ -120,8 +140,12 @@ class Unreal(types.ModuleType):
                    "MaterialVectorCoordTransformSource", "MaterialVectorCoordTransform", "MaterialPositionTransformSource"):
             return Names()
         if key in ("Vector", "Rotator", "LinearColor", "Name", "CustomInput", "AssetImportTask", "MaterialFactoryNew",
-                   "MaterialInstanceConstantFactoryNew"):
-            return lambda *a: Obj(cls=key)
+                   "MaterialInstanceConstantFactoryNew", "MaterialParameterCollectionFactoryNew", "CollectionScalarParameter"):
+            def make(*args):
+                made = Obj(cls=key)
+                made.args = args
+                return made
+            return make
         return key
 
 
@@ -154,7 +178,12 @@ for module, node in re.findall(r'\{TEXT\("(\w+)"\), TEXT\("(\w+)"\)', pieces):
     if "/Game/BestSlayer/Arena/Radome/Modules/SM_{}_{}".format(module, node) not in assets:
         errors.append("module SM_{}_{} attendu par le C++, jamais importé".format(module, node))
 
-TYPES = {"MaterialExpressionScalarParameter": "float", "MaterialExpressionTime": "float", "MaterialExpressionPixelDepth": "float",
+# le décor perd ses couleurs au fil de la partie : au moins une matière passe par ce nœud, relié à la collection
+faded = [c for c in colors if c.props.get("description") == "Saturation du décor"]
+if not faded or any(c.links["Sat"].cls != "MaterialExpressionCollectionParameter" for c in faded):
+    errors.append("saturation du décor jamais branchée sur la couleur de base")
+
+TYPES = {"MaterialExpressionScalarParameter": "float", "MaterialExpressionTime": "float", "MaterialExpressionCollectionParameter": "float", "MaterialExpressionPixelDepth": "float",
          "MaterialExpressionTextureCoordinate": "float2", "MaterialExpressionSceneTexture": "float4"}
 try:
     import slangpy
@@ -195,8 +224,9 @@ for e in customs:
         except RuntimeError as error:
             errors.append("{} : {}".format(e.props["description"], str(error)[:600]))
 
-for line in errors:
-    print("ÉCHEC ", line)
-print("{} matières, {} modules, {} nœuds HLSL {}, {} avertissement(s), {} erreur(s)".format(len(report["materials"]), len(report["modules"]),
-      len(customs), "compilés" if compiler else "NON compilés (slangpy absent)", len(report["warnings"]), len(errors)))
-sys.exit(1 if errors else 0)
+if __name__ == "__main__":
+    for line in errors:
+        print("ÉCHEC ", line)
+    print("{} matières, {} modules, {} nœuds HLSL {}, {} avertissement(s), {} erreur(s)".format(len(report["materials"]), len(report["modules"]),
+          len(customs), "compilés" if compiler else "NON compilés (slangpy absent)", len(report["warnings"]), len(errors)))
+    sys.exit(1 if errors else 0)

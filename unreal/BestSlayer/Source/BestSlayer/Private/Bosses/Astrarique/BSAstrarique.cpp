@@ -17,6 +17,7 @@ namespace
 	const FName AstraPendulum(TEXT("pendulum"));
 	const FName AstraAlignment(TEXT("alignment"));
 	const FName AstraDial(TEXT("dial"));
+	const FName AstraEcho(TEXT("echo"));
 	/** Type des dégâts : Faille (astrarique.gd > enemy_opts). */
 	const FName AstraDamageType(TEXT("faille"));
 
@@ -156,6 +157,68 @@ void ABSAstrarique::BossTick(float Dt)
 	}
 }
 
+// --- Ripostes, écho et parallaxe (réglages Unreal) -------------------------------------------------------------------
+
+void ABSAstrarique::OnRiposteStart(FName AttackId)
+{
+	CleanupEffects();
+	ClearZones();
+	AttackCenter = FeetLocation();
+	AstralCue(TEXT("bos_astrarique_windup_") + AttackId.ToString(), GetActorLocation());
+}
+
+void ABSAstrarique::OnStrikeLanded(const FBSBossBarrage& Barrage, const FBSBossStrike& Strike, bool bLoud)
+{
+	// Elle joue elle-même ses sons (BossSound se tait pour elle) : une note par lune, un souffle pour les rayons
+	if (bLoud && Barrage.bScripted) { AstralCue(TEXT("bos_astrarique_strike_") + Barrage.Attack.ToString(), Strike.Center); }
+}
+
+void ABSAstrarique::OnPincer()
+{
+	if (IsGuardClosed())
+	{
+		AstralCue(TEXT("bos_astrarique_parallax"), GetActorLocation());
+		BreakOpen(Boss.GetNumber(TEXT("pincer.open"), 0.f));
+	}
+}
+
+FBSBossStrike ABSAstrarique::EchoLine(const FVector& From, const FVector& Dir, float LengthCm, float WidthCm) const
+{
+	FBSBossStrike S;
+	S.Shape = FBSBossStrike::EShape::Corridor;
+	S.Center = From;
+	S.Dir = Dir;
+	S.SizeA = LengthCm;
+	S.SizeB = WidthCm;
+	S.At = AttackNumber(AstraEcho, TEXT("delay"), 1.f);
+	S.Warn = AttackNumber(AstraEcho, TEXT("warn"), 0.9f);
+	return S;
+}
+
+void ABSAstrarique::FinishWithEcho(const TArray<FBSBossStrike>& Replay)
+{
+	if (Phases.Phase < 2 || !HasAttack(AstraEcho) || Replay.Num() == 0)
+	{
+		FinishActive();
+		return;
+	}
+	TArray<FBSBossStrike> Strikes = Replay;
+	const float Gap = AttackNumber(AstraEcho, TEXT("gap"), 0.f);
+	for (int32 i = 0; i < Strikes.Num() && CurrentAttack == AstraPendulum; ++i)
+	{
+		Strikes[i].At += Gap * static_cast<float>(i);
+	}
+	const FName Done = CurrentAttack;
+	// L'ouverture rétrécit avec la difficulté, jamais au point de couper la fin de l'écho
+	const float Open = OptionalNumber(Done, TEXT("echo_recover"), -1.f);
+	FinishActive(Open < 0.f ? Open : FMath::Max(Open, Strikes.Last().At + 0.2f));
+	if (State == EBSBossState::Recover) // un enchaînement (Cauchemar) prend la place de l'écho : jamais les deux
+	{
+		AstralCue(TEXT("bos_astrarique_echo"), GetActorLocation());
+		StartMemory(AstraEcho, Strikes);
+	}
+}
+
 void ABSAstrarique::OnPhaseEntered(int32 NewPhase)
 {
 	AstralCue(TEXT("bos_astrarique_phase"), GetActorLocation());
@@ -176,16 +239,12 @@ void ABSAstrarique::OnWindupStart(FName AttackId)
 	if (AttackId == AstraOrbits)
 	{
 		TArray<FBSAstrariqueRing> Rings = AstralData.RingsOf(Phases.Phase);
-		// Bandes au sol dessinées par UBSAstrariqueVisuals, à la portée exacte des orbes : chaque
-		// anneau tourne avec les siennes, ce que le décalque commun (M_DangerZone) ne sait pas montrer.
+		// Une bande par anneau, à la portée exacte des orbes : entre deux bandes, on est à l'abri
+		const float ReachCm = AstraM(N(TEXT("orb_radius"), 0.7f) + N(TEXT("hero_radius"), 0.5f));
 		for (FBSAstrariqueRing& Ring : Rings)
 		{
 			Ring.Radius = AstraM(Ring.Radius);
-			if (!AstralVisuals->DrawsOrbitBands())
-			{
-				const float ReachCm = AstraM(N(TEXT("orb_radius"), 0.7f) + N(TEXT("hero_radius"), 0.5f));
-				AddZone(EBSBossZoneShape::Annulus, AttackCenter, FVector::ForwardVector, FMath::Max(Ring.Radius - ReachCm, 0.f), Ring.Radius + ReachCm, TelegraphColor);
-			}
+			AddZone(EBSBossZoneShape::Annulus, AttackCenter, FVector::ForwardVector, FMath::Max(Ring.Radius - ReachCm, 0.f), Ring.Radius + ReachCm, TelegraphColor);
 		}
 		Orbits.Begin(AttackCenter, Rings);
 		OrbitClock = -BSUnits::Ticks(BSBossRules::TelegraphTicks(AttackCfg.Windup, Common.MinTelegraph));
@@ -306,7 +365,7 @@ bool ABSAstrarique::OnRelease(FName AttackId)
 	{
 		// Les marques s'effacent, le couloir reste plein sous le laser tant qu'il frappe.
 		const int32 KeepId = AxisZone;
-		Zones.RemoveAll([KeepId](const FBSBossZone& Zone) { return Zone.Id != KeepId; });
+		Zones.RemoveAll([KeepId](const FBSBossZone& Zone) { return Zone.Id != KeepId && !Zone.bOwnClock; });
 		MarksLit = 0;
 		BeamHit.Reset();
 		bBeamOn = true;
@@ -437,7 +496,14 @@ void ABSAstrarique::TickPendulum()
 	}
 	if (IsStillActive() && Pendulum.IsFinished(HasTarget()))
 	{
-		FinishActive();
+		// Le balancier revient : les lignes repassent à rebours
+		TArray<FBSBossStrike> Back;
+		for (int32 i = Pendulum.Lines.Num() - 1; i >= 0; --i)
+		{
+			const FBSAstrariquePendulum::FLine& Line = Pendulum.Lines[i];
+			Back.Add(EchoLine(Line.From, Line.Dir, Pendulum.Length, Pendulum.HalfWidth * 2.f));
+		}
+		FinishWithEcho(Back);
 	}
 }
 
@@ -487,7 +553,9 @@ void ABSAstrarique::TickAlignment()
 		bBeamOn = false;
 		AxisZone = 0;
 		ClearZones();
-		FinishActive();
+		// L'axe a tourné d'un quart de ciel, autour du même point visé
+		const FVector Turned = BSBossRiposteRules::Turned(AxisDir, 90.f);
+		FinishWithEcho({EchoLine(AxisThrough - Turned * (LengthCm * 0.5f), Turned, LengthCm, HalfWidthCm * 2.f)});
 	}
 }
 
@@ -501,7 +569,14 @@ void ABSAstrarique::TickDial()
 		if (IsStillActive())
 		{
 			DialStage = -1;
-			FinishActive();
+			// Les aiguilles : une ligne sur chaque frontière de quartier. Ce qui était le bord sûr ne l'est plus.
+			TArray<FBSBossStrike> Hands;
+			for (int32 i = 0; i < DialSectors; ++i)
+			{
+				Hands.Add(EchoLine(AttackCenter, BSAstrariqueMath::DirFromAngle(DialStart + UE_TWO_PI * static_cast<float>(i) / static_cast<float>(DialSectors)),
+					AstraM(N(TEXT("radius"), 14.f)), AstraM(AttackNumber(AstraEcho, TEXT("hand_width"), 1.6f))));
+			}
+			FinishWithEcho(Hands);
 		}
 	}
 }

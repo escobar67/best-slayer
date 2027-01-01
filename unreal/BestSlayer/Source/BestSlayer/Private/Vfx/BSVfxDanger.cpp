@@ -121,6 +121,10 @@ FLinearColor BSVfxDanger::Arrival(const FString& TypeId)
 	{
 		return BSVfxMath::ToLinear(FBSRgb{1.f, 0.55f, 0.1f});
 	}
+	if (TypeId == TEXT("arpenteur"))
+	{
+		return BSVfxMath::ToLinear(FBSRgb{0.61f, 0.3f, 1.f}); // Faille
+	}
 	if (TypeId == TEXT("soigneur"))
 	{
 		return BSVfxMath::ToLinear(FBSRgb{0.91f, 1.f, 0.96f}); // aucune attaque : pas de couleur de danger

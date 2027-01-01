@@ -1,0 +1,10 @@
+# Module lecture_golden (BestSlayer.LectureGolden.*) : codes de graine et champ de graine du lancement, clips d'animation
+# des ennemis et des boss, cadence de course, regroupement et plafond des chiffres de dégâts, comparés au VRAI jeu Godot.
+# Références : Private/Tests/Golden/BSLectureGolden.h, régénéré par
+#   godot --headless --path . unreal/tools/cloud-tests/modules/lecture_golden.tscn
+# Aucune donnée : les cas portent leurs réglages et les seuils de Godot.
+Private/UI/Menus/BSMenuSeed.cpp
+Private/Presentation/BSClipRules.cpp
+Private/Presentation/BSCombatFxSim.cpp
+Private/Combat/BSCombatMath.cpp
+Private/Tests/Golden/BSLectureGoldenTest.cpp

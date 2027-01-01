@@ -2,6 +2,7 @@
 
 #include "BSNetOfferCards.h"
 #include "BestSlayer.h"
+#include "Data/BSGamePaths.h"
 #include "Engine/World.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Hub/BSForgeSubsystem.h"
@@ -21,7 +22,7 @@ void FBSNetPvpDesk::Open(UWorld& World, const FString& HeroId, int32 Slot)
 {
 	FBSFlatJson Json;
 	TArray<FString> Errors;
-	BSFlatJsonLoader::LoadFile(FPaths::Combine(FPaths::ProjectDir(), TEXT("Data/pvp_forge.json")), Json, Errors);
+	BSFlatJsonLoader::LoadFile(BSGamePaths::Project(TEXT("Data/pvp_forge.json")), Json, Errors);
 	for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Error, TEXT("Réseau, forge du Débordement : %s"), *Error); }
 	Cfg = FBSPvpForgeConfig::Load(Json);
 	UBSForgeSubsystem* Shop = World.GetSubsystem<UBSForgeSubsystem>();

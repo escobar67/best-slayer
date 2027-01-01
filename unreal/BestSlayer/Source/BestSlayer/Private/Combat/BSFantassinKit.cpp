@@ -276,11 +276,16 @@ void FBSFantassinKit::Act(const FBSCombatTickInput& In, bool bSkillPressed, bool
 	{
 		return;
 	}
-	if (bSkillPressed && !Combat.IsStaggered())
+	FBSHeroReflex& Reflex = Combat.GetReflex();
+	const bool bHurt = Combat.IsStaggered();
+	const EBSPressAnswer SkillAnswer = bHurt ? EBSPressAnswer::Wait : HasBladeOut() ? EBSPressAnswer::Now : Reflex.Within(CooldownTicks);
+	if (Reflex.Take(EBSHeroAction::Skill, bSkillPressed, SkillAnswer) && !bHurt)
 	{
 		UseSkill(In, Combat, World);
 	}
-	if (bUltimatePressed && !Combat.IsStaggered())
+	const EBSPressAnswer UltAnswer = !Gauge.IsFull() || Combat.IsUltimateWindingUp() ? EBSPressAnswer::Never
+		: bHurt ? EBSPressAnswer::Wait : EBSPressAnswer::Now;
+	if (Reflex.Take(EBSHeroAction::Ultimate, bUltimatePressed, UltAnswer) && !bHurt)
 	{
 		UseUltimate(In, Combat);
 	}
@@ -601,7 +606,7 @@ void FBSFantassinKit::AddMarks(uint64 TargetId, int32 Count, IBSHeroWorld& World
 	}
 	const int32 Before = M->Count;
 	M->Count = FMath::Min(M->Count + Count, MarkLimit());
-	M->Left = Config.MarkDuration;
+	M->Left = HeroMarkS > 0.f && World.IsHero(TargetId) ? HeroMarkS : Config.MarkDuration;
 	FVector Feet = FVector(0, 0, 0);
 	World.TargetFeet(TargetId, Feet);
 	FBSFantassinEventData& E = Emit(EBSFantassinEvent::EmpriseMark, Feet);

@@ -80,7 +80,7 @@ private:
 		FString Event;
 		int64 T = 0;
 		bool bHasPos = false;
-		FVector Pos;
+		FVector Pos = FVector(0.0, 0.0, 0.0);
 	};
 
 	/** Voix la moins importante, puis la plus ancienne ; jamais un P1 ni une voix de Excluded. -1 si aucune. */

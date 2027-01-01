@@ -6,6 +6,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "Hub/BSHubPractice.h"
 #include "UI/Menus/BSMenuHubLayout.h"
+#include "Vfx/BSHubPortal.h"
 #include "BSMenuHubActor.generated.h"
 
 class UCapsuleComponent;
@@ -83,6 +84,10 @@ public:
 	/** Départ du héros, face à la Porte de l'Arène. */
 	FTransform GetHeroStart() const;
 	ABSMenuHubDummy* GetDummy() const { return Dummy; }
+	/** Voile de la Porte à la couleur choisie au Foyer ; aucune : le bleu froid du lieu. */
+	void TintVeil(const FBSMenuHearth& State);
+	/** Les vasques de ces ouvrages (« lame », « trait »…) flambent haut, puis retombent à leur taille. */
+	void Flare(const TArray<FString>& Genres);
 
 	/** Maillage d'une liste de faces : une section par matière. */
 	static void BuildMesh(UProceduralMeshComponent* Mesh, const TArray<FBSMenuHubFace>& Faces);
@@ -91,6 +96,7 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
 	struct FFlame
@@ -105,6 +111,10 @@ private:
 	/** Repli en volumes simples : flammes et braises des vasques et du foyer, redessinées à chaque image. */
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UProceduralMeshComponent> Fires;
 	TArray<FBSMenuHubFire> Hearths;
+	/** Flambée en cours : feux touchés, leur hauteur de repos, et son début (Clock). */
+	TArray<int32> Flaring;
+	TArray<float> FlareRest;
+	float FlareAt = -100.f;
 	void TickFires();
 	/** Décor en maillages importés (contacts et distances pour Lumen) ; faux s'ils manquent ou datent d'un autre plan. */
 	bool RaiseDecor(const TArray<FBSMenuHubFace>& Faces);
@@ -116,6 +126,11 @@ private:
 	TArray<int32> GroupOf;
 	bool bTongues = false;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> VeilGlow;
+	/** Tourbillon de la Porte, dessiné par l'acteur des effets ; sans lui, le voile uni reste. */
+	BSHubPortal::FPortal Vortex;
+	bool bVortex = false;
+	/** Confie le tourbillon à l'acteur des effets, dès qu'il est prêt ; le voile uni s'efface alors. */
+	void RaiseVortex();
 	UPROPERTY(Transient) TObjectPtr<ABSMenuHubDummy> Dummy;
 	TArray<FFlame> Flames;
 	float Clock = 0.f;

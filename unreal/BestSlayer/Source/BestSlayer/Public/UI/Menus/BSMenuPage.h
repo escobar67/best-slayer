@@ -6,6 +6,8 @@
 #include "CoreMinimal.h"
 #include "UI/Menus/BSMenuCanvas.h"
 #include "UI/Menus/BSMenuTexts.h"
+#include "UI/Menus/BSTextFit.h"
+#include "Core/BSLangue.h"
 
 /** Commandes comprises par tous les menus ; le moteur y traduit clavier et manette (BSMenuWidget). */
 enum class EBSMenuInput : uint8
@@ -32,7 +34,7 @@ enum class EBSMenuInput : uint8
 };
 
 /** Sons d'interface, traduits en Cue par le moteur (audio_cues.json). */
-enum class EBSMenuSound : uint8 { Focus, Accept, Back, Refuse, Open, HeroFocus, HeroLock, Mode, Victory };
+enum class EBSMenuSound : uint8 { Focus, Accept, Back, Refuse, Open, HeroFocus, HeroLock, Mode, Victory, Kindle };
 
 /** Demande au jeu : « launch », « resume », « quit »… et son argument. */
 struct FBSMenuEvent
@@ -49,6 +51,9 @@ struct FBSMenuEnv
 	/** Touches d'onglets au clavier : les places Q et E d'un QWERTY, donc A et E en AZERTY. */
 	FString PrevTabKey = TEXT("Q");
 	FString NextTabKey = TEXT("E");
+	/** Frappe et saut, tels que le joueur les a réglés : clavier, puis manette. */
+	FString AttackKey[2] = {FString(TEXT("Clic gauche")), FString(TEXT("RT"))};
+	FString JumpKey[2] = {FString(TEXT("Espace")), FString(TEXT("A"))};
 	/** Animations réduites : tout est posé d'emblée, aucun glissement. */
 	bool bReduceMotion = false;
 	/** Mode photosensible : pas d'éclair. */
@@ -124,6 +129,9 @@ public:
 };
 
 /** Fenêtre « Oui / Non » : le focus commence sur Non, un appui distrait n'abandonne jamais une partie. */
+/** Matières des écrans (BSMenuDraw.h). */
+enum class EBSMatter : uint8;
+
 struct FBSMenuConfirm
 {
 	bool bOpen = false;
@@ -147,6 +155,8 @@ public:
 	FBSMenuScreen& operator=(const FBSMenuScreen&) = delete;
 
 	FBSMenuEnv Env;
+	/** De quoi est faite la fenêtre qui demande confirmation : la matière du lieu, l'ardoise par défaut. */
+	virtual EBSMatter Stuff() const;
 	TArray<FBSMenuEvent> Events;
 	TArray<EBSMenuSound> Sounds;
 
@@ -157,7 +167,13 @@ public:
 	void PointerMove(const FBSMenuPoint& P);
 	void PointerDown(const FBSMenuPoint& P);
 	/** Le bouton de la souris est relâché (fin du glissement d'un curseur). */
-	void PointerUp() { DragId = FString(); }
+	void PointerUp()
+	{
+		DragId = FString();
+		OnRelease();
+	}
+	/** Touche de validation relâchée, ou écran qui perd la main : un maintien en cours s'arrête. */
+	void Release() { OnRelease(); }
 	/** Molette : +1 vers le haut. */
 	void Wheel(float Delta) { OnWheel(Delta); }
 	/** Caractères tapés ou collés dans le champ en cours de saisie. */
@@ -187,6 +203,8 @@ public:
 private:
 	/** Appareil des pastilles affichées (A ou Entrée). */
 	bool bTagsForPad = false;
+	/** Écartement retenu pour la taille de texte du joueur (dessin seulement). */
+	mutable FBSTextFit::FMemory TextRoom;
 
 protected:
 	/** Dernière position du pointeur : un menu qui s'ouvre sous une souris immobile ne vole pas le focus. */
@@ -195,11 +213,17 @@ protected:
 	FBSMenuPage Page;
 	FBSMenuConfirm Confirm;
 	float Width = 1920.f;
+	/** Taille de texte pour laquelle les places sont calculées. */
+	float LaidScale = 1.f;
+	/** Langue dans laquelle les éléments sont écrits (BSLangue::Revision). */
+	int32 LaidLangue = 0;
 	float Time = 0.f;
 
 	/** Reconstruit les éléments (taille, état ou périphérique changés). */
 	virtual void Rebuild() = 0;
 	virtual void OnTick(float) {}
+	/** Bouton ou touche de validation relâchés. */
+	virtual void OnRelease() {}
 	virtual void OnAccept(const FBSMenuItem& Item) = 0;
 	virtual void OnBack() = 0;
 	/** Gauche / droite sur une ligne de réglage : Step = −1 ou +1. */

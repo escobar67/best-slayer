@@ -20,6 +20,8 @@ import unreal
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+sys.path.append(os.path.dirname(HERE))
+import decor_saturation   # noqa: E402
 import fonderie_look as look   # noqa: E402
 
 REPO = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
@@ -182,7 +184,9 @@ class Mat:
         mel.connect_material_expressions(src, "", e, "")
         return e
 
-    def out(self, node, prop):
+    def out(self, node, prop, decor=False):
+        """decor : couleur de pierre ou de fer, qui perd sa saturation au fil de la partie (decor_saturation.py)."""
+        node = decor_saturation.fade(self.m, node, report) if decor else node
         if mel.connect_material_property(node, "", prop) is False:
             report["errors"].append("{} : sortie {} non branchée".format(self.name, prop))
 
@@ -280,7 +284,7 @@ def surface_master(noise, render):
     m.scalar("Nuit", 1.0)   # part de jour de la brume lumineuse (mutateur Nuit Néon, BSMatchNight.cpp)
     m.vector("Moyenne", (0.16, 0.12, 0.08, 0)).vector("Teinte", (0.15, 0.15, 0.15, 0)).vector("Usure", (0.3, 0.3, 0.3, 0.5))
     m.vector("Salete", (0.05, 0.06, 0.03, 0.8)).vector("Reglages", (0.5, 0.25, 0.5, 1.0)).vector("Matiere", (0.7, 0.98, 0.0, 0.0))
-    m.out(m.custom("couleur", SURFACE + "return max(col * (1.0 - haze), 0.0);", F3), MP.MP_BASE_COLOR)
+    m.out(m.custom("couleur", SURFACE + "return max(col * (1.0 - haze), 0.0);", F3), MP.MP_BASE_COLOR, decor=True)
     m.out(m.custom("brume", SURFACE + "return {} * haze * {} * Nuit;".format(f3(render["fog_color"]), num(look.HAZE["gain"])), F3), MP.MP_EMISSIVE_COLOR)
     m.out(m.custom("normale", "float2 n = (Texture2DSample(Normale, NormaleSampler, Uv0 * Reglages.x).xy * 2.0 - 1.0) * Reglages.w;\n"
                    "return normalize(float3(n, 1.0));", F3), MP.MP_NORMAL)
@@ -371,7 +375,66 @@ FFonderieFissure fissure;
 """
 
 
-def floor_code(arena, f=look.FLOOR):
+def mould_code(m=look.MOULD):
+    """Moule du Contremaître incrusté dans le dallage : distance signée à la pièce la plus proche (même calcul que preview.mould)."""
+    rows = [m["runner"]] + list(m["parts"])
+    return """
+float iron = 1e3;
+float slot = 1e3;
+float run = 0.0;      // le long du bord de la pièce la plus proche
+float2 out_way = 0.0; // et sa sortie
+{{
+    static const float4 box[{n}] = {{ {boxes} }};
+    static const float4 turn[{n}] = {{ {turns} }};   // cosinus, sinus, arrondi, évasement
+    static const float4 cut[{ns}] = {{ {cuts} }};
+    static const float2 cut_turn[{ns}] = {{ {cut_turns} }};
+    float2 q = float2(p.x, abs(p.y));
+    for (int k = 0; k < {n}; k++)
+    {{
+        float2 o = q - box[k].xy;
+        float2 l = float2(turn[k].x * o.x + turn[k].y * o.y, -turn[k].y * o.x + turn[k].x * o.y);
+        float2 a = abs(l) - box[k].zw * float2(1.0, 1.0 + turn[k].w * clamp(l.x / box[k].z, -1.0, 1.0)) + turn[k].z;
+        float e = length(max(a, 0.0)) + min(max(a.x, a.y), 0.0) - turn[k].z;
+        if (e < iron)
+        {{
+            iron = e;
+            run = a.x > a.y ? l.y : l.x;
+            float2 g = (a.x > a.y ? float2(1.0, 0.0) : float2(0.0, 1.0)) * sign(l);
+            out_way = float2(turn[k].x * g.x - turn[k].y * g.y, turn[k].y * g.x + turn[k].x * g.y) * float2(1.0, p.y < 0.0 ? -1.0 : 1.0);
+        }}
+    }}
+    for (int j = 0; j < {ns}; j++)
+    {{
+        float2 o = q - cut[j].xy;
+        float2 a = abs(float2(cut_turn[j].x * o.x + cut_turn[j].y * o.y, -cut_turn[j].y * o.x + cut_turn[j].x * o.y)) - cut[j].zw;
+        slot = min(slot, max(a.x, a.y));
+    }}
+}}
+float hold = lerp({calm}, 1.0, smoothstep({calm_from}, {calm_to}, length(p)));
+float2 stud = float2((frac(run / {bolt_step} + 0.5) - 0.5) * {bolt_step}, iron + {bolt_in});
+float bolt = length(stud);
+iron = min(iron, max(abs(frac(run / {lug_step}) - 0.5) * {lug_step} - {lug_half}, abs(iron - {lug_out} * 0.5) - {lug_out} * 0.6));   // ergots
+float plate = smoothstep(0.008, -0.008, iron) * hold;
+float head = smoothstep({bolt_r} + 0.005, {bolt_r} - 0.005, bolt) * hold;
+float rim = max(smoothstep({lip_half} + 0.004, {lip_half} - 0.004, abs(iron)), smoothstep(0.014, 0.008, abs(slot - 0.012)) * step(iron, 0.0));
+rim = max(rim * lerp(0.45, 1.0, smoothstep(0.38, 0.56, FN_N3(p * 1.7 + 0.6))) * hold, head * 0.75);
+float dent = (iron + {groove_at}) / {groove_half};
+float groove = max(smoothstep(1.1, 0.7, abs(dent)), smoothstep(0.004, -0.004, slot));
+groove = max(groove, smoothstep(0.022, 0.012, abs(bolt - {bolt_r} - 0.012))) * hold;
+col *= 1.0 - 0.45 * smoothstep(0.16, 0.0, iron) * step(0.0, iron) * hold;   // crasse tassée contre la fonte
+// l'arête plonge vers la rainure, la tête du boulon vers son bord (même repère que les fissures)
+float2 fall = -out_way * clamp(dent, -1.0, 1.0) * step(abs(dent), 1.4);
+lip += {bump} * hold * fall.yx;
+""".format(n=len(rows), boxes=", ".join("float4({})".format(", ".join(num(v) for v in r[:4])) for r in rows),
+           turns=", ".join("float4({}, {}, {}, {})".format(num(math.cos(math.radians(r[4]))), num(math.sin(math.radians(r[4]))), num(r[5]), num(r[6])) for r in rows),
+           ns=len(m["slots"]), cuts=", ".join("float4({})".format(", ".join(num(v) for v in r[:4])) for r in m["slots"]),
+           cut_turns=", ".join("float2({}, {})".format(num(math.cos(math.radians(r[4]))), num(math.sin(math.radians(r[4])))) for r in m["slots"]),
+           calm=num(m["calm"]), calm_from=num(m["calm_from"]), calm_to=num(m["calm_to"]),
+           bolt_step=num(m["bolt"][0]), bolt_in=num(m["bolt"][1]), bolt_r=num(m["bolt"][2]), lug_step=num(m["lug"][0]), lug_half=num(m["lug"][1]), lug_out=num(m["lug"][2]),
+           lip_half=num(m["lip_half"]), groove_at=num(m["groove_at"]), groove_half=num(m["groove_half"]), bump=num(m["bump"]))
+
+
+def floor_code(arena, f=look.FLOOR, mould=False):
     """Dalles sombres, usées, fissurées, un peu humides ; flaques rares près des bords (même calcul que preview.floor)."""
     mean, _ = look.TEXTURES[f["tex"]]
     soot = "\n".join("soot = max(soot, 1.0 - smoothstep({}, {}, length(p - float2({}, {})) + (macro - 0.5) * 2.0));".format(
@@ -418,6 +481,7 @@ col = lerp(col, {wear} * grey, worn * smoothstep(0.35, 0.6, spot) * {edge_wear})
 col = lerp(col, {wear} * grey, chip * {chip_gain});
 col *= 1.0 - crack * {crack_dark};
 col = lerp(col, {moss}, smoothstep(0.52, 0.7, spot * 0.5 + FN_N3(p * 0.45 + 1.9) * 0.6) * smoothstep({moss_from}, {moss_to}, edge) * 0.8);
+{mould}
 // suie au pied des îlots
 float soot = 0.0;
 {soot}
@@ -436,7 +500,11 @@ float3 own = frac(tone * float3(37.31, 71.93, 113.17));
 rough *= 1.0 - {gloss} + 1.5 * {gloss} * own.z;
 rough = lerp(rough, {rough_wet}, wet);
 rough = saturate(lerp(rough, {puddle_rough}, pud) + (crack + chip) * 0.25 + worn * {wear_rough});
-""".format(tile=num(f["tile"]), mean=f3(mean), sat=num(f["sat"]), albedo=f3(f["albedo"]), tone=num(f["tone"]), drift=num(f["drift"]),
+{mould_rough}
+""".format(mould=mould_code() + "col = lerp(col, {} * (0.7 + 0.6 * macro) * (0.75 + 0.5 * spot), plate);\ncol = lerp(col, {}, rim);\ncol *= 1.0 - groove * {};".format(
+               f3(look.MOULD["iron"]), f3(look.MOULD["lip"]), num(look.MOULD["groove"])) if mould else "",
+           mould_rough="rough = lerp(lerp(lerp(rough, {} + 0.16 * spot, plate * (1.0 - pud)), {}, rim * (1.0 - pud)), 0.9, groove * (1.0 - pud));".format(num(look.MOULD["rough"]), num(look.MOULD["lip_rough"])) if mould else "",
+           tile=num(f["tile"]), mean=f3(mean), sat=num(f["sat"]), albedo=f3(f["albedo"]), tone=num(f["tone"]), drift=num(f["drift"]),
            crack_from=num(1.0 - f["crack_share"]), crack_scale=num(f["crack_scale"]), crack_dark=num(1.0 - f["crack_dark"]), chip_gain=num(f["chip"]), edge_wear=num(f["edge_wear"]), gloss=num(f["slab_gloss"]),
            wear=f3(f["wear"]), moss=f3(f["moss"]), soot=soot, soot_color=f3(f["soot"]), joint=f3(f["joint"]),
            wet_centre=num(f["wet_centre"]), wear_rough=num(f["wear_rough"]), wet_amount=num(f["wet_amount"]), puddle_from=num(f["puddle_from"]), puddle_to=num(f["puddle_to"]), wet_dark=num(f["wet_dark"]),
@@ -446,7 +514,7 @@ rough = saturate(lerp(rough, {puddle_rough}, pud) + (crack + chip) * 0.25 + worn
 
 def build_floor(arena, noise):
     t = photo(look.FLOOR["tex"])
-    code = floor_code(arena)
+    code = floor_code(arena, mould=True)
     with open(COURT, encoding="utf-8") as f:
         court = json.load(f)
     wide = floor_code(court, look.court_floor(court))
@@ -457,7 +525,7 @@ def build_floor(arena, noise):
         m.uv("Uv0").uv("Uv1", 1).uv("Uv2", 2).arena_position().tex("Bruit", noise, LINEAR)
         m.tex("Albedo", t["albedo"], COLOR).tex("Normale", t["normal"], NORMAL).tex("Rugosite", t["rough"], GREY).scalar("Joint", joint)
         m.tex("Hauteur", t["height"], GREY).add("CamVec", m.node(unreal.MaterialExpressionCameraVectorWS)).add("VN", m.node(unreal.MaterialExpressionVertexNormalWS))
-        m.out(m.custom("couleur", code_ + "return max(col, 0.0);", F3), MP.MP_BASE_COLOR)
+        m.out(m.custom("couleur", code_ + "return max(col, 0.0);", F3), MP.MP_BASE_COLOR, decor=True)
         m.out(m.custom("normale", code_ + "float2 n = (Texture2DSample(Normale, NormaleSampler, uv).xy * 2.0 - 1.0) * {} * (1.0 - pud);\n"
                        "n += (lip + (own.xy - 0.5) * 2.0 * {}) * (1.0 - pud);\n"
                        "return normalize(float3(n, 1.0));".format(num(look.FLOOR["normal"]), num(look.FLOOR["slab_tilt"])), F3), MP.MP_NORMAL)
@@ -480,7 +548,7 @@ float2 Uv0 = abs(VN.z) > 0.5 ? M.xy : (abs(VN.x) > abs(VN.y) ? M.yz : M.xz);
 float2 Uv1 = float2(1.0, 1.0);
 float2 Uv2 = float2(1.0, 0.5);
 """ + code
-    m.out(m.custom("couleur", torn + "return max(col, 0.0);", F3), MP.MP_BASE_COLOR)
+    m.out(m.custom("couleur", torn + "return max(col, 0.0);", F3), MP.MP_BASE_COLOR, decor=True)
     m.out(m.custom("rugosite", torn + "return rough;", F1), MP.MP_ROUGHNESS)
     instance(slot, m.done(nanite=False))
 
@@ -787,6 +855,9 @@ def build_modules():
         dress(mesh, module, spec, sms)
         box = mesh.get_bounding_box()
         size = [box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z]
+        # dress agrandit exprès la boîte des escarbilles : la marge posée ne compte pas dans la taille du module
+        more, less = (mesh.get_editor_property(p) for p in ("positive_bounds_extension", "negative_bounds_extension"))
+        size = [s - e for s, e in zip(size, (more.x + less.x, more.y + less.y, more.z + less.z))]
         report["modules"][module] = [round(v, 1) for v in size]
         # repère attendu : X = x, Y = z, Z = y du module, en cm. Un import qui tourne ou change l'échelle se voit ici.
         lo, hi = spec["box"]

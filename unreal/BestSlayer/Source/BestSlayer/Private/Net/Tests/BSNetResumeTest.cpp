@@ -141,6 +141,27 @@ BS_TEST(FBSNetEndWhileLoadingTest, "BestSlayer.Net.EndWhileRejoining")
 	BS_PASS;
 }
 
+/** Jeu relancé en pleine partie : son héros reste absent, donc épargné, tant que son voile n'est pas levé. */
+BS_TEST(FBSNetSlowReturnTest, "BestSlayer.Net.SlowReturn")
+{
+	BSNetTestKit::FTable T;
+	BS_TRUE("partie", T.Play(2));
+	T.Run(7.0);
+	const FBSNetTicket Ticket = T.A.Game.Ticket;
+	T.A.bOn = false;
+	T.Run(17.0);
+	T.C.VeilTicks = 40 * 60;
+	T.C.Session.Join(FString(TEXT("10.0.0.1")), FString(TEXT("severe")), &Ticket, T.Net.Now, 1700000000 + T.Net.Now / 1000);
+	BS_TRUE("arène en cours", T.Until([&T]() { return T.C.Session.GetState() == EBSNetState::Loading; }, 20.0));
+	T.Run(38.0);
+	BS_TRUE("sous son voile : toujours absent, la partie des autres continue",
+		T.C.Session.GetState() == EBSNetState::Loading && T.Host.Game.Hero(2)->bAbsent && T.B.Session.GetState() == EBSNetState::Running);
+	BS_TRUE("voile levé : il revient", T.Until([&T]() { return T.C.Session.GetState() == EBSNetState::Running && !T.C.Session.IsReconnecting(); }, 6.0));
+	BS_FALSE("il voit le jeu en revenant", T.C.bVeiledStart);
+	BS_FALSE("son héros est de nouveau là", T.Host.Game.Hero(2)->bAbsent);
+	BS_PASS;
+}
+
 BS_TEST(FBSNetLateReturnTest, "BestSlayer.Net.LateReturn")
 {
 	// Câble débranché pendant que l'hôte finit la partie et en lance une autre : le vrai motif, et ses gains
@@ -185,7 +206,8 @@ BS_TEST(FBSNetResumeStateTest, "BestSlayer.Net.ResumeState")
 	FBSNetZone Zone;
 	Zone.Boss = Kept;
 	Zone.Id = 3;
-	T.Host.Session.World()->SetLasting({ Zone.ToEvent() });
+	T.Host.Session.World()->SetLasting({ Zone.ToEvent(),
+		FBSNetEvent(EBSNetEvent::Match).Text(TEXT("mue")).Text(TEXT("1:28:105,-3,31")).Flag(true).Num(12.0).Vec(FVector(0.0, 0.0, 0.0)) });
 	const int32 Quiet = T.A.Game.QuietSpawns;
 	const int32 Live = T.A.Game.LiveSpawns;
 	BS_TRUE("reprise", T.Until([&T]() { return !T.A.Session.IsReconnecting(); }, 30.0));
@@ -198,6 +220,7 @@ BS_TEST(FBSNetResumeStateTest, "BestSlayer.Net.ResumeState")
 	BS_EQ("celui mort pendant l'absence s'efface sans mourir à l'écran", T.A.Game.Forgotten, 1);
 	BS_EQ("aucune mort jouée", T.A.Game.Kills, 0);
 	BS_EQ("zone en cours dans l'image", T.A.Game.QuietFx, 1);
+	BS_TRUE("pièges de l'arène dans l'image", T.A.Game.QuietTraps == FString(TEXT("1:28:105,-3,31")));
 	BS_EQ("aucune image de secours", T.A.World.Counters.HashDiff, 0);
 	T.Host.Session.ItemsChanged(2);
 	T.Run(0.3);
@@ -272,6 +295,10 @@ BS_TEST(FBSNetForgeStateTest, "BestSlayer.Net.ForgeState")
 	Offer.ItemId = FString(TEXT("coeur"));
 	Offer.Choices = { FString(TEXT("echo")), FString(TEXT("braise")) };
 	State.Forged.Offers.Add(Offer);
+	State.Forged.Rerolls = 4;
+	State.Forged.Debts = 2;
+	State.Forged.Burned.Add(FString(TEXT("cadence_commun")));
+	State.Forged.Gifts.Add(FString(TEXT("geste_braise_cadence")));
 	BS_EQ("seule la forge a changé", State.Changed(FBSNetSlotState()), static_cast<int32>(FBSNetSlotState::Forge));
 	FBSNetWriter W;
 	State.Write(W, FBSNetSlotState::Forge);
@@ -283,6 +310,10 @@ BS_TEST(FBSNetForgeStateTest, "BestSlayer.Net.ForgeState")
 	BS_TRUE("propositions gardées dans l'ordre", Back.Forged.Offers[0].Choices.Num() == 2 && Back.Forged.Offers[0].Choices[1] == FString(TEXT("braise")));
 	Back.Forged.Tracks[0].Rank = 3;
 	BS_EQ("un rang de plus repart", Back.Changed(State), static_cast<int32>(FBSNetSlotState::Forge));
+	BS_TRUE("braises, dettes et relances relues", Back.Forged.Rerolls == 4 && Back.Forged.Debts == 2 && Back.Forged.Burned.Num() == 1 && Back.Forged.Burned[0] == State.Forged.Burned[0] && Back.Forged.Gifts.Num() == 1 && Back.Forged.Gifts[0] == State.Forged.Gifts[0]);
+	FBSNetSlotState Burnt = State;
+	Burnt.Forged.Burned.Add(FString(TEXT("lame_affutee")));
+	BS_EQ("un objet brûlé de plus repart", Burnt.Changed(State), static_cast<int32>(FBSNetSlotState::Forge));
 
 	// Un message coupé ne laisse jamais une forge à moitié lue
 	TArray<uint8> Cut = W.Bytes;
@@ -308,6 +339,13 @@ BS_TEST(FBSNetResumeWhisperTest, "BestSlayer.Net.Resume.Whisper")
 	One.bBig = true;
 	One.Cue = FString();
 	BS_TRUE("réplique de boss à un seul", FBSNetWhisper::From(One.ToText()).bBig && !FBSNetWhisper::From(One.ToText()).IsFor(2));
+	One.Rank = 4;
+	One.Cue = FString(TEXT("boss.vocal"));
+	const FBSNetWhisper Voice = FBSNetWhisper::From(One.ToText());
+	BS_TRUE("le rang de l'annonce voyage avec elle", Voice.Rank == 4 && Voice.Cue == One.Cue && Voice.Slot == 3 && All.Rank == FBSNetWhisper::RankEvent);
+	FBSNetWhisper Rage;
+	Rage.Rank = 3;
+	BS_TRUE("rage du boss, à toute l'équipe", FBSNetWhisper::From(Rage.ToText()).Rank == 3 && FBSNetWhisper::From(Rage.ToText()).IsFor(4) && FBSNetWhisper::From(Rage.ToText()).Cue.IsEmpty());
 	// Texte abîmé : jamais de perte d'une annonce de partie
 	for (const TCHAR* Bad : { TEXT(""), TEXT("small"), TEXT("small:"), TEXT("small:x:"), TEXT("big:3"), TEXT("other") })
 	{

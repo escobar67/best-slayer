@@ -180,8 +180,10 @@ struct BESTSLAYER_API FBSMatchModels
 	struct FEventModel { FString Id; FString Path; };
 	TArray<FEventModel> Events;
 	FString BreachChest;
+	/** Porte des vagues. */
+	FString Gate;
 
-	/** Lit `events.<id>` et `breach_chest` ; les clés inconnues ou numériques sont ignorées. */
+	/** Lit `events.<id>`, `breach_chest` et `gate` ; les clés inconnues ou numériques sont ignorées. */
 	static FBSMatchModels Read(const FBSFlatJson& Json);
 	/** Modèle d'un événement : celui de events.json d'abord (convoi), sinon celui de match_models.json. */
 	FString ForEvent(const FBSEventDef& Def) const;
@@ -396,6 +398,13 @@ class BESTSLAYER_API FBSRiftDirector
 {
 public:
 	void Setup(const FBSRiftConfig& InConfig, const FBSPoiPlacement& InPlacement, const FString& InMode, FBSRngStreams* InRng, IBSMatchEventPorts* InPorts);
+
+	/** Mutateur : chance d'ouverture et nombre par partie ; 0 garde ceux des données. */
+	void Tune(double Chance, int32 Most)
+	{
+		if (Chance > 0.0) { Config.OpenChance = Chance; }
+		if (Most > 0) { Config.MaxPerMatch = Most; }
+	}
 
 	/** Début de pause ; bBusy : un point d'intérêt d'événement est déjà posé. Vrai si un portail s'ouvre. */
 	bool OnBreakStarted(int32 Wave, bool bBossNext, bool bBusy, const TArray<FBSEventHero>& Heroes);

@@ -27,6 +27,7 @@
 #include "ProceduralMeshComponent.h"
 #include "Vfx/BSAaaExtra.h"
 #include "Vfx/BSAaaWorld.h"
+#include "Vfx/BSSoftLamp.h"
 #include "Vfx/BSVfxWorld.h"
 
 namespace BSCombatFxActor
@@ -177,6 +178,7 @@ void ABSCombatFx::BeginPlay()
 		Light->SetAttenuationRadius(FMath::Min(Config.LightRangeM * 100.f, ABSAaaWorld::HitLightRangeCm));
 		Light->SetCastShadows(false);
 		Light->SetLightingChannels(true, true, false);
+		BSSoftLamp::Dress(*Light, Light->AttenuationRadius);
 		Light->SetVisibility(false);
 		Light->RegisterComponent();
 		Lights.Add(Light);
@@ -397,7 +399,8 @@ float ABSCombatFx::KeptShare(const AActor& Target, FName Type, float BlockedWith
 void ABSCombatFx::ShowNumber(const AActor& Target, int32 Damage, bool bCrit, FName Type, float BlockedWithinS)
 {
 	const ABSHeroCharacter* H = Hero.Get();
-	if (!H)
+	const ABSBossBase* Boss = Cast<ABSBossBase>(&Target);
+	if (!H || (Boss && Boss->IsDead())) // un boss qui tombe ne se couvre plus de chiffres
 	{
 		return;
 	}
@@ -411,8 +414,8 @@ void ABSCombatFx::ShowNumber(const AActor& Target, int32 Damage, bool bCrit, FNa
 	const IBSHittable* Hittable = Cast<IBSHittable>(&Target);
 	const bool bOwnPoint = Hittable && Hittable->GetStrikePoint(H->GetActorLocation(), At);
 	FVector Label = At;
-	// Au-dessus de la tête des petits, à hauteur de regard sur un boss
-	Label.Z = bOwnPoint ? At.Z + 110.0 : FMath::Min(Center.Z + Half + 15.0, At.Z + 110.0);
+	// Au-dessus de la barre de vie des petits, à hauteur de regard sur un boss
+	Label.Z = bOwnPoint ? At.Z + 110.0 : FMath::Min(Center.Z + Half + 52.0, At.Z + 110.0);
 	Numbers.bBusy = ABSVfxWorld::IsCrowded(this);
 	const int32 Before = Numbers.GetBorn();
 	Numbers.Add(static_cast<int32>(Target.GetUniqueID()), static_cast<float>(GetWorld()->GetTimeSeconds()), static_cast<float>(Damage), bCrit, Label,
@@ -468,6 +471,7 @@ void ABSCombatFx::HandleBossDied()
 		}
 		Bosses.RemoveAt(I);
 	}
+	if (Bosses.Num() == 0) { Numbers.Clear(); }
 }
 
 void ABSCombatFx::Flash(const FVector& At, float Energy, const FLinearColor& Color)

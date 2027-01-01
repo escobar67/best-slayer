@@ -1,7 +1,9 @@
 #include "Core/BSSaveNoticeWidget.h"
+#include "Core/BSLangue.h"
 
 #include "Core/BSProfileSubsystem.h"
 #include "Core/BSSettingsSubsystem.h"
+#include "HAL/PlatformTime.h"
 #include "UI/BSHudPaint.h"
 
 namespace BSSaveNoticeDraw
@@ -16,6 +18,9 @@ namespace BSSaveNoticeDraw
 	constexpr float TextPx = 18.f;
 	constexpr float IconRadius = 12.f;
 	constexpr float TurnsPerSecond = 1.2f;
+	/** Compteur d'images : part de la largeur, et haut de sa plaque. */
+	constexpr float FpsAcross = 0.72f;
+	constexpr float FpsTop = 6.f;
 
 	void Ring(FSlateWindowElementList& Out, int32 Layer, const FGeometry& Geo, const FVector2f& Center, float R, float From, float Sweep, float Thick, const FLinearColor& Color)
 	{
@@ -46,6 +51,10 @@ void UBSSaveNoticeWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaT
 	{
 		Profile->GetNotice().Tick(Dt);
 	}
+	// Temps réel : au ralenti ou en pause, l'image continue de sortir à sa cadence
+	const double Now = FPlatformTime::Seconds();
+	if (LastFrameAt > 0.0) { Rate.Add(static_cast<float>(Now - LastFrameAt)); }
+	LastFrameAt = Now;
 	Spin = FMath::Fmod(Spin + Dt * UE_TWO_PI * BSSaveNoticeDraw::TurnsPerSecond, UE_TWO_PI);
 }
 
@@ -55,15 +64,24 @@ int32 UBSSaveNoticeWidget::NativePaint(const FPaintArgs& Args, const FGeometry& 
 	using namespace BSHudPaint;
 	using namespace BSSaveNoticeDraw;
 	const int32 Layer = Super::NativePaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId, InWidgetStyle, bParentEnabled) + 1;
-	const UBSProfileSubsystem* Profile = UBSProfileSubsystem::Get();
-	if (Profile == nullptr)
-	{
-		return Layer;
-	}
-	const FBSSaveNotice& Notice = Profile->GetNotice();
 	const FVector2f Screen(AllottedGeometry.GetLocalSize());
 	const float S = Scale1080(AllottedGeometry);
 	const FSlateFontInfo Body = Readable(Font, TextPx, S, S);
+	if (UBSSettingsSubsystem::Current().bShowFps && Rate.GetFps() > 0)
+	{
+		const FText Label = FText::FromString(BS_SAY("%d images/s", Rate.GetFps()));
+		const FVector2f Size = Measure(Label, Body);
+		const FVector2f Plate(Size.X + 20.f * S, Size.Y + 6.f * S);
+		const FVector2f Pos(Screen.X * FpsAcross - Plate.X * 0.5f, FpsTop * S);
+		Box(OutDrawElements, Layer, AllottedGeometry, Pos, Plate, WithAlpha(Palette::Ink, 0.6f));
+		Text(OutDrawElements, Layer + 1, AllottedGeometry, Pos + FVector2f(10.f * S, 3.f * S), Label, Body, Palette::Ivory, 1.f * S);
+	}
+	const UBSProfileSubsystem* Profile = UBSProfileSubsystem::Get();
+	if (Profile == nullptr)
+	{
+		return Layer + 2;
+	}
+	const FBSSaveNotice& Notice = Profile->GetNotice();
 	const float Right = Screen.X - Margin * S;
 	if (const float A = Notice.GetIconAlpha(); A > 0.f)
 	{
@@ -72,7 +90,7 @@ int32 UBSSaveNoticeWidget::NativePaint(const FPaintArgs& Args, const FGeometry& 
 		Ring(OutDrawElements, Layer, AllottedGeometry, Center, IconRadius * S, 0.f, UE_TWO_PI, 2.f * S, WithAlpha(Palette::TextDim, 0.35f * A));
 		Ring(OutDrawElements, Layer + 1, AllottedGeometry, Center, IconRadius * S, Turn, UE_PI * 0.9f, 3.f * S, WithAlpha(Palette::Steel, A));
 		Diamond(OutDrawElements, Layer + 1, AllottedGeometry, Center, 3.f * S, 0.f, WithAlpha(Palette::Steel, A));
-		const FText Label = FText::FromString(TEXT("Sauvegarde"));
+		const FText Label = FText::FromString(BS_TR("Sauvegarde"));
 		const FVector2f Size = Measure(Label, Body);
 		Text(OutDrawElements, Layer + 1, AllottedGeometry, FVector2f(Center.X - (IconRadius + 10.f) * S - Size.X, Center.Y - Size.Y * 0.5f),
 			Label, Body, WithAlpha(Palette::TextDim, A), 2.f * S);

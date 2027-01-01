@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Core/BSHoldLatch.h"
 #include "CoreMinimal.h"
 #include "Match/BSMatchGameMode.h"
 #include "Match/BSMatchPlayerController.h"
@@ -96,13 +97,13 @@ private:
 	/** Appuis lus depuis la dernière trame. */
 	int32 Pressed = 0;
 	bool bAttackHeld = false;
+	/** Attaque tenue sans garder le bouton (option de confort). */
+	FBSHoldLatch Latch;
 	bool bCouldPlay = false;
 	/** Le héros obéissait à l'image d'avant. */
 	bool bWasFree = false;
 	bool bArrivalDue = true;
 	FVector2D GuestWalk = FVector2D(0.0, 0.0);
 	FVector2D GuestTurn = FVector2D(0.0, 0.0);
-	float MouseSpeed = 1.f;
-	float StickSpeed = 1.f;
-	float UpSign = 1.f;
+	FBSLookScale LookScale;
 };

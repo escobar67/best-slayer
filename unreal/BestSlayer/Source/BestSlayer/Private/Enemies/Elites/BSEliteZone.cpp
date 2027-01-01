@@ -8,6 +8,7 @@
 #include "Data/BSGameDataTypes.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
+#include "Enemies/BSEnemyBase.h"
 #include "GameFramework/Pawn.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
@@ -93,6 +94,7 @@ ABSEliteZone* ABSEliteZone::SpawnZone(UWorld* World, const FBSEliteZoneSpec& Spe
 	if (Zone)
 	{
 		Zone->SourceActor = SourceElite;
+		Zone->SourceId = BSEnemyWorld::IdOf(SourceElite);
 		Zone->ZoneColor = EliteZoneColor(Spec.DamageType);
 		Zone->Clock.Begin(Spec);
 		Zone->FinishSpawning(Xf);
@@ -191,6 +193,7 @@ void ABSEliteZone::HurtHeroes(double Amount)
 	Packet.bSoft = !GetSpec().IsBurst();
 	Packet.Tag = TEXT("hazard");
 	Packet.Source = SourceActor;
+	Packet.SourceId = SourceId;
 
 	const FBSNetFixedZone Zone(Center, RadiusCm);
 	TSet<AActor*> Done;

@@ -11,6 +11,8 @@
 #include "Vfx/BSAaaFlip.h"
 #include "Vfx/BSAaaHit.h"
 #include "Vfx/BSAaaLaser.h"
+#include "Enemies/BSEnemyFx.h"
+#include "Vfx/BSAaaUltStage.h"
 #include "Vfx/BSAaaZone.h"
 #include "Vfx/BSVfxFeedback.h"
 #include "BSAaaWorld.generated.h"
@@ -105,10 +107,22 @@ public:
 
 	/** Esquive au dernier moment du héros local : éclat doré de part et d'autre du buste (`hero_hurt.gd`). */
 	static void ReadDodge(const AActor* Hero);
+	/** Clic juste (Heat 0 à 1) ou Trempe du héros local, au bout de son arme. */
+	static void Rebound(const AActor* Hero, float Heat, bool bTemper);
+	/** Le héros local perd la chaleur de son arme. */
+	static void CoolWeapon(const AActor* Hero);
+	/** Attaque de dash essoufflée du héros local (bWhole : la prochaine est de nouveau entière). */
+	static void RushBreath(const AActor* Hero, bool bWhole);
+	/** Chaleur de l'arme du héros local (0 à 1), à chaque image : à 1 elle sème du métal et sa lueur bat, la Trempe est prête. */
+	static void SetWeaponHeat(const AActor* Hero, float Heat);
 	/** Vrai pendant l'arrêt sur image du héros local : les effets déjà nés s'arrêtent avec lui. */
 	static bool IsHitstop(const UObject* Context);
-	/** Danger annoncé ou installé près du héros, mesuré à sa vraie forme (cône du Tank compris) : 1 à moins de 1 m, 0 au-delà de 2,2 m. Ses lames s'effacent alors devant. */
+	/** Danger annoncé ou installé près du héros, mesuré à sa vraie forme (zones des boss et des Élites, et ABSEnemyBase::DangerZones de chaque ennemi) : 1 à moins de 1 m, 0 au-delà de 2,2 m. Ses lames s'effacent alors devant. */
 	static float DangerNear(const UObject* Context);
+	/** Distance à plat (cm) d'un point au danger annoncé le plus proche ; vide s'il n'y en a aucun (FBSVfxSim::SetDangers). */
+	static TFunction<float(const FVector&)> DangerGap(const UObject* Context);
+	/** Ennemis et dangers à garder visibles depuis la caméra locale (FBSVfxSim::Sight). */
+	static FBSVfxSight SightLines(const UObject* Context);
 
 	void SetPhotosensitive(bool bOn);
 	/** Option « photosensible » : aucune lumière brève à l'impact. */
@@ -134,6 +148,15 @@ private:
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> SolidMesh;
 	UPROPERTY() TObjectPtr<UBSAaaHeroLook> HeroLook;
 	UPROPERTY() TObjectPtr<UPostProcessComponent> PunchView;
+	/** Pénombre des ultimes et images laissées par Demain-9. */
+	UPROPERTY() TObjectPtr<UBSAaaUltStage> UltStage;
+	/** Une image de Demain-9 à prendre cette frame, une fois son corps arrivé sur la cible. */
+	bool bImageDue = false;
+	int32 ImageCount = 0;
+	/** Ultime du héros local, quel qu'il soit : préparation, coup, abandon. */
+	void UltBegins(float WindupS);
+	void UltStrikes();
+	void UltFails();
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> PunchMaterial;
 	UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Beams;
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> BeamMaterials;
@@ -183,8 +206,10 @@ private:
 	FBSAaaParry Parry;
 
 	// --- Zones ---
-	struct FZone { uint64 Key = 0; FBSAaaZoneMark Mark; bool bFed = false; float LastStep = 0.f; };
-	struct FBurn { FBSAaaZoneMark Mark; float Age = 0.f; };
+	struct FZone { uint64 Key = 0; FBSAaaZoneMark Mark; bool bFed = false; float LastStep = 0.f; FBSFloorPatch Floor; };
+	/** bUnder : le danger dure, ses dalles vivantes sont déjà dessinées. */
+	struct FBurn { FBSAaaZoneMark Mark; float Age = 0.f; FBSFloorPatch Floor; bool bUnder = false; };
+	FBSFloorPatch::FProbe ZoneProbe() const;
 	TArray<FZone> Zones;
 	TArray<FBurn> Burns;
 	int32 ZoneDecalsUsed = 0;
@@ -211,6 +236,9 @@ private:
 	/** Chaîne du Contremaître de cette image (arête chaude, DrawGlow). */
 	FVector ChainFrom = FVector::ZeroVector, ChainTo = FVector::ZeroVector;
 	float ChainSag = 0.f, ChainK = 0.f, ChainDustIn = 0.f;
+	/** Le Contremaître lance la chaîne de son propre modèle (UBSBossStage::ChainOf) : ligne affichée et arête du crochet. */
+	TArray<FVector> OwnPath, OwnEdge;
+	bool bOwnChain = false;
 	/** Tête au bout de la chaîne : direction du crochet (nulle pour la masse), taille, rotation. */
 	FVector HeadDir = FVector::ZeroVector;
 	float HeadCm = 84.f, HeadSpin = 0.f;
@@ -239,6 +267,10 @@ private:
 		FVector BaseScale = FVector::OneVector, SetScale = FVector::ZeroVector;
 		FBSVfxFlashGate::FShow Show;
 		double SoftAt = -1.0;
+		/** Point touché, dans le repère du corps : l'éclat le suit. */
+		FVector HitLocal = FVector::ZeroVector;
+		/** Axe horizontal du coup, dans le même repère : la distance à l'éclat ne se compte pas le long de lui. */
+		FVector HitDirLocal = FVector::ZeroVector;
 		bool bRigid = false, bWearing = false, bScaled = false;
 	};
 	TArray<FBody> Bodies;
@@ -248,7 +280,7 @@ private:
 	FBody* BodyOf(AActor* Actor);
 	void Release(FBody& Body);
 	void StepBodies(float Dt);
-	void Strike(AActor* Target, const FLinearColor& Color, bool bCrit, bool bHeavy);
+	void Strike(AActor* Target, const FVector& At, const FLinearColor& Color, bool bCrit, bool bHeavy);
 	UFUNCTION() void HandleEnemyDied(ABSEnemyBase* Enemy, bool bKilledByHero);
 
 	/** Annonces des ennemis (BSEnemyCues) : choc au mur. */
@@ -267,6 +299,10 @@ private:
 	TWeakObjectPtr<UBSBrecheComponent> Breche;
 	FDelegateHandle SpawnHandle, HitHandle, FantassinHandle, FantassinHitHandle, FantassinKitHandle, BrecheHandle, ItemHandle, LevelHandle;
 	FLinearColor HeroColor = FLinearColor::White;
+	float WeaponHeat = 0.f;
+	float WeaponDripIn = 0.f;
+	int32 WeaponDrips = 0;
+	void StepWeapon(float Dt);
 	FName HeroId;
 	int32 HitsHeard = 0;
 	void BindHero();
@@ -301,7 +337,7 @@ private:
 	struct FOrb { TWeakObjectPtr<ABSEnemyProjectile> Actor; int32 Key = 0; };
 	TArray<FOrb> Orbs;
 	int32 NextOrb = 1;
-	FLinearColor OrbColor, OrbReflected;
+	FLinearColor OrbColor = FLinearColor(0.f, 0.f, 0.f), OrbReflected = FLinearColor(0.f, 0.f, 0.f);
 	void StepOrbs(float Dt);
 
 	void WatchSpawn(AActor* Spawned);

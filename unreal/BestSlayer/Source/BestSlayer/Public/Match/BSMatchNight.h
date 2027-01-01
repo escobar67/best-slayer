@@ -42,9 +42,9 @@ private:
 
 	struct FSun { TWeakObjectPtr<UDirectionalLightComponent> Light; float Day = 0.f; };
 	struct FSky { TWeakObjectPtr<USkyLightComponent> Light; float Day = 0.f; };
-	struct FFog { TWeakObjectPtr<UExponentialHeightFogComponent> Fog; float Density = 0.f; FLinearColor Color; FLinearColor Albedo; };
+	struct FFog { TWeakObjectPtr<UExponentialHeightFogComponent> Fog; float Density = 0.f; FLinearColor Color = FLinearColor(0.f, 0.f, 0.f); FLinearColor Albedo = FLinearColor(0.f, 0.f, 0.f); };
 	struct FEye { TWeakObjectPtr<UPostProcessComponent> Volume; float Day = 0.f; };
-	struct FPaint { FName Name; FLinearColor Day; };
+	struct FPaint { FName Name; FLinearColor Day = FLinearColor(0.f, 0.f, 0.f); };
 	struct FRebound { TWeakObjectPtr<UPointLightComponent> Light; float Day = 0.f; };
 	TArray<FSun> Suns;
 	TArray<FRebound> Rebounds;

@@ -1,0 +1,17 @@
+{
+	"_doc": "Plafonds d’Unreal (I4 du dernier audit). skill_damage_mult : la somme des bonus de compétence s’écrase plus tôt (3 dans Godot) ; sans cela un héros qui vit de sa compétence, Sévère surtout, abat le boss final deux fois plus vite que les autres.",
+	"stats": {
+		"skill_damage_mult": {
+			"soft_cap": 1.5
+		}
+	},
+	"item_stat_map": {
+		"damage_taken_mult": {
+			"stat": "damage_taken_mult",
+			"layer": "add"
+		}
+	},
+	"_nouveau": [
+		"item_stat_map.damage_taken_mult"
+	]
+}

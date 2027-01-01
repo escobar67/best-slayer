@@ -98,7 +98,7 @@ void FBSAaaAir::Build(const FBSAaaView& View, FBSAaaQuads& Out) const
 		const float R1 = S.RadiusCm * FMath::Max(Front(T), 0.02f);
 		const float R0 = FMath::Max(R1 - S.RadiusCm * Width, 0.f);
 		const FVector Base = S.At + FVector(0, 0, 6);
-		struct FPoint { FVector P; FLinearColor C; FVector2D Offset; };
+		struct FPoint { FVector P = FVector::ZeroVector; FLinearColor C = FLinearColor(0.f, 0.f, 0.f); FVector2D Offset = FVector2D::ZeroVector; };
 		const auto At = [&](int32 Side, int32 Row)
 		{
 			const int32 Wrapped = Side % Sides;

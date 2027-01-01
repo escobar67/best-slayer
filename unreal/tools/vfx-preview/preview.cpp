@@ -19,6 +19,7 @@
 #include "Presentation/BSForgeDoorModel.h"
 #include "Vfx/BSAaaRift.h"
 #include "Vfx/BSDemainFx.h"
+#include "Vfx/BSHubPortal.h"
 #include "Vfx/BSVfxRecipes.h"
 
 using namespace BSVfxRecipes;
@@ -206,6 +207,13 @@ namespace
 	/** Lévitation du mannequin (cm). */
 	float BodyLift = 0.f;
 
+	/** Dalles brisées : la part incandescente (A) approche M_VfxSlab ; la vraie matière est dans aaa-preview. */
+	void DrawSlabs(FBSVfxMesh M)
+	{
+		for (FLinearColor& Q : M.Colors) { const float K = 1.f + 7.f * Q.A * Q.A; Q = FLinearColor(Q.R * K, Q.G * K, Q.B * K, 1.f); }
+		DrawMesh(M, Solid);
+	}
+
 	void Render(const FBSVfxSim& S, const char* Path, const std::function<void(FBSVfxMesh&, FBSVfxMesh&)>& Draw)
 	{
 		Img.assign(W * H, Px{0.02f, 0.022f, 0.03f});
@@ -244,10 +252,12 @@ namespace
 		Box(HeroAt, 16, 28, BodyLift + 90, BodyLift + 150, Body);
 		Box(HeroAt, 12, 12, BodyLift + 152, BodyLift + 180, Body);
 		if (Props) { Props(); }
-		FBSVfxMesh G, D, So;
+		FBSVfxMesh G, D, So, Slabs;
+		G.Stone = &Slabs;
 		S.Build(Cam, G, D, So);
 		if (Draw) { Draw(G, D); }
 		DrawMesh(So, Solid);
+		DrawSlabs(Slabs);
 		DrawMesh(D, Dust);
 		DrawMesh(G, Glow);
 		if (FILE* F = std::fopen(Path, "wb"))
@@ -490,6 +500,11 @@ int main(int Argc, char** Argv)
 		BSAaaRift::FTear R; R.Foot = WholeRiftAt; R.Toward = FVector(-1, 0, 0); R.AgeS = TimeS; R.SizeK = K; R.EnergyRef = C.Budget.EnergyRef;
 		BSAaaRift::Draw(G, D, C.MatchRift, R, Cam);
 	};
+	const auto HubPortal = [&](FBSVfxMesh& G, FBSVfxMesh& D)
+	{
+		BSHubPortal::FPortal P; P.Heart = FVector(1500, 0, 440); P.Side = FVector(0, -1, 0); P.Out = FVector(-1, 0, 0); P.HalfWide = 372.f; P.HalfTall = 317.f; P.TimeS = TimeS * 4.f; P.EnergyRef = C.Budget.EnergyRef;
+		BSHubPortal::Draw(G, D, P, Cam);
+	};
 	const std::vector<Shot> Shots = {
 		{"boss_corpse_choc", {.05f, .2f, .5f, 1.f}, [&](FBSVfxSim& S) { CorpseFall(S, C, Boss, 1.f, 2.f, false); }, {}},
 		{"boss_corpse_vague", {.15f, .4f, .7f, 1.3f}, [&](FBSVfxSim& S) { CorpseFall(S, C, Boss, 1.f, 2.f, false); CorpseFall(S, C, Boss, 0.f, 2.f, true); }, {}},
@@ -522,6 +537,30 @@ int main(int Argc, char** Argv)
 		{"objet_bouclier_tenu", {.1f, .3f, .7f, 1.1f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) { if (std::fmod(T, .32f) < 1.f / 60.f) { ItemHeldShield(S, C, FVector(0, 0, 0), T, BSItemCueFx::ColorOf(C, TEXT("skill_ward"), FString())); } }},
 		{"objet_charges_tenues", {.1f, .3f, .7f, 1.1f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) { if (std::fmod(T, .32f) < 1.f / 60.f) { ItemHeldCharges(S, C, FVector(0, 0, 0), T, 3, BSItemCueFx::ColorOf(C, TEXT("skill_empower"), FString())); } }},
 		{"objet_riposte_tenue", {.1f, .3f, .7f, 1.1f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) { if (std::fmod(T, .32f) < 1.f / 60.f) { ItemHeldRiposte(S, C, FVector(0, 0, 0), T, BSItemCueFx::ColorOf(C, TEXT("last_breath"), FString())); } }},
+		{"objet_ecorce_tenue", {.1f, .3f, .7f, 1.1f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) { if (std::fmod(T, .2f) < 1.f / 60.f) { ItemHeldBark(S, C, FVector(0, 0, 0), FLinearColor(0.2f, 0.7f, 1.f)); } }},
+		{"objet_ralenti_tenu", {.1f, .3f, .7f, 1.1f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) { if (std::fmod(T, .2f) < 1.f / 60.f) { ItemHeldHeavy(S, C, FVector(0, 0, 0), T, FLinearColor(0.2f, 0.7f, 1.f)); } }},
+		{"objet_armure_fendue", {.1f, .3f, .7f, 1.1f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) { if (std::fmod(T, .2f) < 1.f / 60.f) { ItemHeldCracked(S, C, FVector(0, 0, 0), FLinearColor(0.2f, 0.7f, 1.f)); } }},
+		{"geste_nid", {.3f, .62f, .78f, .94f}, [&](FBSVfxSim& S) { BSItemCueFx::Play(S, C, ItemCue(TEXT("geste_nid"), EBSItemCue::Ready, FVector(3, 1.9, 0), FVector(3, 1.9, 0), 3.2f)); }, [&](FBSVfxSim& S, float T) { for (int I = 0; I < 1; ++I) { const float At = 0.7f + I * 0.f; if (T >= At && T < At + 1.f / 60.f) { BSItemCueFx::Play(S, C, ItemCue(TEXT("geste_nid"), EBSItemCue::Burst, FVector(3, 1.9, 0), FVector(0, 0, 0), 3.2f)); } } }},
+		{"geste_pas_de_cendre", {.15f, .32f, .6f, 1.f}, [&](FBSVfxSim& S) { BSItemCueFx::Play(S, C, ItemCue(TEXT("geste_pas_de_cendre"), EBSItemCue::Ready, FVector(3, 1.9, 0), FVector(3, 1.9, 0), 4.0f)); }, [&](FBSVfxSim& S, float T) { for (int I = 0; I < 3; ++I) { const float At = 0.25f + I * 0.3f; if (T >= At && T < At + 1.f / 60.f) { BSItemCueFx::Play(S, C, ItemCue(TEXT("geste_pas_de_cendre"), EBSItemCue::Burst, FVector(3, 1.9, 0), FVector(0, 0, 0), 4.0f)); } } }},
+		{"geste_faille_ouverte", {.15f, .36f, .72f, 1.45f}, [&](FBSVfxSim& S) { BSItemCueFx::Play(S, C, ItemCue(TEXT("geste_faille_ouverte"), EBSItemCue::Ready, FVector(3, 1.9, 0), FVector(3, 1.9, 0), 2.4f)); }, [&](FBSVfxSim& S, float T) { for (int I = 0; I < 4; ++I) { const float At = 0.3f + I * 0.35f; if (T >= At && T < At + 1.f / 60.f) { BSItemCueFx::Play(S, C, ItemCue(TEXT("geste_faille_ouverte"), EBSItemCue::Burst, FVector(3, 1.9, 0), FVector(0, 0, 0), 2.4f)); } } }},
+		{"geste_sceau_jumeau", {.15f, .6f, .88f, 1.f}, [&](FBSVfxSim& S) { BSItemCueFx::Play(S, C, ItemCue(TEXT("geste_sceau_jumeau"), EBSItemCue::Ready, FVector(3, 1.9, 0), FVector(3, 1.9, 0), 2.8f)); }, [&](FBSVfxSim& S, float T) { for (int I = 0; I < 1; ++I) { const float At = 0.8f + I * 0.f; if (T >= At && T < At + 1.f / 60.f) { BSItemCueFx::Play(S, C, ItemCue(TEXT("geste_sceau_jumeau"), EBSItemCue::Burst, FVector(3, 1.9, 0), FVector(0, 0, 0), 2.8f)); } } }},
+		{"geste_deuxieme_passage", {.2f, .5f, .7f, .85f}, [&](FBSVfxSim& S) { BSItemCueFx::Play(S, C, ItemCue(TEXT("geste_deuxieme_passage"), EBSItemCue::Ready, FVector(3, 1.9, 0), FVector(3, 1.9, 0), 2.4f)); }, [&](FBSVfxSim& S, float T) { for (int I = 0; I < 1; ++I) { const float At = 0.6f + I * 0.f; if (T >= At && T < At + 1.f / 60.f) { BSItemCueFx::Play(S, C, ItemCue(TEXT("geste_deuxieme_passage"), EBSItemCue::Burst, FVector(3, 1.9, 0), FVector(0, 0, 0), 2.4f)); } } }},
+		{"geste_paradoxe", {.12f, .24f, .38f, .5f}, [&](FBSVfxSim& S) { BSItemCueFx::Play(S, C, ItemCue(TEXT("geste_paradoxe"), EBSItemCue::Ready, FVector(3, 1.9, 0), FVector(3, 1.9, 0), 3.0f)); }, [&](FBSVfxSim& S, float T) { for (int I = 0; I < 1; ++I) { const float At = 0.3f + I * 0.f; if (T >= At && T < At + 1.f / 60.f) { BSItemCueFx::Play(S, C, ItemCue(TEXT("geste_paradoxe"), EBSItemCue::Burst, FVector(3, 1.9, 0), FVector(0, 0, 0), 3.0f)); } } }},
+		{"geste_braise_canalisation", {.15f, .45f, .6f, .75f}, [&](FBSVfxSim& S) { BSItemCueFx::Play(S, C, ItemCue(TEXT("geste_braise_canalisation"), EBSItemCue::Ready, FVector(3, 1.9, 0), FVector(3, 1.9, 0), 3.2f)); }, [&](FBSVfxSim& S, float T) { for (int I = 0; I < 1; ++I) { const float At = 0.5f + I * 0.f; if (T >= At && T < At + 1.f / 60.f) { BSItemCueFx::Play(S, C, ItemCue(TEXT("geste_braise_canalisation"), EBSItemCue::Burst, FVector(3, 1.9, 0), FVector(0, 0, 0), 3.2f)); } } }},
+		{"geste_lame_aimant", {.03f, .1f, .2f, .32f}, [&](FBSVfxSim& S) { BSItemCueFx::Play(S, C, ItemCue(TEXT("geste_lame_aimant"), EBSItemCue::Burst, FVector(3, 1.9, 0), FVector(0, 0, 0), 4.2f)); }, {}},
+		{"geste_marteau", {.03f, .1f, .2f, .32f}, [&](FBSVfxSim& S) { BSItemCueFx::Play(S, C, ItemCue(TEXT("geste_marteau"), EBSItemCue::Burst, FVector(3, 1.9, 0), FVector(0, 0, 0), 1.7f)); }, {}},
+		{"geste_harpon", {.03f, .1f, .2f, .32f}, [&](FBSVfxSim& S) { BSItemCueFx::Play(S, C, ItemCue(TEXT("geste_harpon"), EBSItemCue::Burst, FVector(0, 0, 0), FVector(0, 0, 0), 6.0f)); }, {}},
+		{"geste_point_mort", {.06f, .3f, .8f, 1.05f}, [&](FBSVfxSim& S) { BSItemCueFx::Play(S, C, ItemCue(TEXT("geste_point_mort"), EBSItemCue::Burst, FVector(3, 1.9, 0), FVector(0, 0, 0), 2.8f)); }, {}},
+		{"geste_temps_mort", {.06f, .3f, .7f, .95f}, [&](FBSVfxSim& S) { BSItemCueFx::Play(S, C, ItemCue(TEXT("geste_temps_mort"), EBSItemCue::Burst, FVector(0, 0, 0), FVector(0, 0, 0), 3.4f)); }, {}},
+		{"geste_braise_puissance", {.03f, .1f, .2f, .32f}, [&](FBSVfxSim& S) { BSItemCueFx::Play(S, C, ItemCue(TEXT("geste_braise_puissance"), EBSItemCue::Burst, FVector(3, 1.9, 0), FVector(0, 0, 0), 2.8f)); }, {}},
+		{"geste_mur_roulant", {.08f, .2f, .35f, .5f}, [&](FBSVfxSim& S) { BSItemCueFx::Play(S, C, ItemCue(TEXT("geste_mur_roulant"), EBSItemCue::Line, FVector(.5, 0, .9), FVector(13, 0, .9), 1.4f)); }, {}},
+		{"geste_trainee", {.05f, .13f, .22f, .34f}, [&](FBSVfxSim& S) { BSItemCueFx::Play(S, C, ItemCue(TEXT("geste_trainee"), EBSItemCue::Line, FVector(1, -4, .9), FVector(1, 2, .9), 1.0f)); }, {}},
+		{"geste_contre_pied", {.05f, .13f, .22f, .34f}, [&](FBSVfxSim& S) { BSItemCueFx::Play(S, C, ItemCue(TEXT("geste_contre_pied"), EBSItemCue::Line, FVector(1, -4, .9), FVector(1, 2, .9), 1.1f)); }, {}},
+		{"geste_soleil_froid", {.3f, .5f, .62f, .74f}, [&](FBSVfxSim& S) { BSItemCueFx::Play(S, C, ItemCue(TEXT("geste_soleil_froid"), EBSItemCue::Ready, FVector(3, 1.9, 0), FVector(3, 1.9, 0), 1.0f)); }, [&](FBSVfxSim& S, float T) { if (T >= .55f && T < .55f + 1.f / 60.f) { BSItemCueFx::Play(S, C, ItemCue(TEXT("geste_soleil_froid"), EBSItemCue::Line, FVector(3, 1.9, .9), FVector(0, 0, .9), 1.0f)); } }},
+		{"geste_couloir", {.05f, .13f, .22f, .34f}, [&](FBSVfxSim& S) { BSItemCueFx::Play(S, C, ItemCue(TEXT("geste_couloir"), EBSItemCue::Line, FVector(7, 2, .9), FVector(0, 0, .9), 1.1f)); }, {}},
+		{"geste_taille_croix", {.05f, .13f, .22f, .34f}, [&](FBSVfxSim& S) { BSItemCueFx::Play(S, C, ItemCue(TEXT("geste_taille_croix"), EBSItemCue::Line, FVector(1, 0, .9), FVector(7, 0, .9), 0.8f)); BSItemCueFx::Play(S, C, ItemCue(TEXT("geste_taille_croix"), EBSItemCue::Line, FVector(4, -3, .9), FVector(4, 3, .9), .8f)); }, {}},
+		{"geste_braise_cadence", {.05f, .13f, .22f, .34f}, [&](FBSVfxSim& S) { BSItemCueFx::Play(S, C, ItemCue(TEXT("geste_braise_cadence"), EBSItemCue::Line, FVector(.5, 0, .9), FVector(7.5, 0, .9), 0.7f)); }, {}},
+		{"geste_braise_recharge", {.05f, .13f, .22f, .34f}, [&](FBSVfxSim& S) { BSItemCueFx::Play(S, C, ItemCue(TEXT("geste_braise_recharge"), EBSItemCue::Line, FVector(1, -4, .9), FVector(1, 2, .9), 1.0f)); }, {}},
 		{"petard", {.03f, .1f, .2f, .4f}, [&](FBSVfxSim& S) { PetardExplosion(S, C, FVector(400, 0, 60), 0.f, 250.f); }, {}},
 		{"elite_feu", {.25f, .5f, .66f, 1.6f}, [&](FBSVfxSim& S) { ZoneOmen(S, C, ZoneKindOf(C, TEXT("feu")), FVector(400, 0, 0), 260.f, .6f); }, [&](FBSVfxSim& S, float T) {
 			if (T >= .6f && T < .617f) { ZoneStrike(S, C, ZoneKindOf(C, TEXT("feu")), FVector(400, 0, 0), 260.f); S.StartZone(MakeZone(ZoneKindOf(C, TEXT("feu")), 7, FVector(400, 0, 0), 260.f, -1.f)); } }},
@@ -569,7 +608,7 @@ int main(int Argc, char** Argv)
 		{"fantassin_emprise_eclat", {.03f, .1f, .2f, .4f}, [&](FBSVfxSim& S) { FantassinEmpriseBurst(S, C, FVector(400, 0, 0), FVector(400, 0, 0), 300.f); }, {}},
 		{"fantassin_tempete", {.15f, .28f, .36f, .6f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
 			if (T < .3f) { FantassinStormGather(S, C, Z0, 8, T / .3f); }
-			else if (T < .317f) { FantassinStormRelease(S, C, FVector(0, 0, 50), Z0, 8); }
+			else if (T < .317f) { FantassinStormRelease(S, C, FVector(0, 0, 50), Z0, F, 8); }
 			if (T >= .3f) { for (int I = 0; I < 8; ++I) { const FVector D = BSVfxMath::Yaw(F, 45.f * I); FantassinBladeCross(S, C, FVector(0, 0, 110) + D * (80 + (T - .3f) * 1500), FantassinBladeAxis(C, D), FantassinBladeSpin(I, T), 1.f, .4f); } } }},
 		{"fantassin_moulinet_lame", {.04f, .1f, .16f, .24f}, [&](FBSVfxSim& S) { FantassinSpinThrow(S, C, FVector(0, 0, 90), F, 8, 500.f); }, [&](FBSVfxSim& S, float T) {
 			for (int I = 0; I < 8; ++I) { const FVector D = BSVfxMath::Yaw(F, 45.f * I); FantassinBladeCross(S, C, FVector(0, 0, 110) + D * (80 + T * 1500), FantassinBladeAxis(C, D), FantassinBladeSpin(I, T), 1.f, .4f); } }},
@@ -622,6 +661,9 @@ int main(int Argc, char** Argv)
 		{"breche_pull", {.1f, .25f, .4f, .55f}, [&](FBSVfxSim& S) { BrechePull(S, C, Z0, 600.f, .5f); }, {}},
 		{"breche_wave", {.05f, .15f, .3f, .5f}, [&](FBSVfxSim& S) { BrecheWave(S, C, Z0, F, 500.f, .35f, 1.f); }, {}},
 		{"breche_line", {.08f, .2f, .35f, .6f}, [&](FBSVfxSim& S) { BrecheLine(S, C, Z0, F, 900.f, 200.f); }, {}},
+		{"breche_ultime", {.12f, .3f, .5f, .75f}, [&](FBSVfxSim& S) { BrecheDisc(S, C, Z0, F, 830.f, .48f, 1.f); BrecheCitadelWalls(S, C, Z0, F, 830.f, .48f); }, {}},
+		{"breche_coup_fort", {.03f, .1f, .2f, .32f}, [&](FBSVfxSim& S) { BrecheHit(S, C, FVector(250, 60, 0), F, true); }, {}},
+		{"severe_coup_fort", {.04f, .1f, .18f, .28f}, [&](FBSVfxSim& S) { SevereHit(S, C, FVector(300, 40, 90), F, true); }, {}},
 		{"breche_guard", {.1f, .52f, .58f, .7f}, [](FBSVfxSim&) {}, [&](FBSVfxSim& S, float T) {
 			BrecheGuard(S, C, Z0, F, .6f);
 			if (T > .5f && T < .517f) { BrecheGuardHit(S, C, Z0, F, true); } }},
@@ -631,6 +673,7 @@ int main(int Argc, char** Argv)
 		{"demain_elan_echo", {.034f, .1f, .167f, .22f}, [&](FBSVfxSim& S) { D9Foe(FVector(560, 0, 0), true); D9.Reset(); HeroAt = FVector(467, 0, 0); D9Eye(); D9.Echo(S, C, Z0, HeroAt, 120.f); FBSDemainTarget Foe; Foe.Feet = D9FoeAt; Foe.RadiusCm = 32.f; FBSDemainFx::EchoHit(S, C, F, Foe, Cam); }, {}},
 		{"demain_echo", {.04f, .1f, .2f, .35f}, [&](FBSVfxSim& S) { DemainEcho(S, C, FVector(350, 0, 0), F, 250.f); DemainMark(S, C, FVector(350, 0, 210)); }, {}},
 		{"demain_dive", {.05f, .12f, .25f, .35f}, [&](FBSVfxSim& S) { DemainDive(S, C, FVector(250, 0, 0), 300.f, true); }, {}},
+		{"demain_prepa", {.15f, .35f, .55f, .75f}, [&](FBSVfxSim& S) { DemainWindup(S, C, FVector(300, 0, 0), .6f); }, {}},
 		{"demain_ult", {.05f, .12f, .25f, .4f}, [&](FBSVfxSim& S) { DemainUltimate(S, C, FVector(300, 0, 0), 500.f); }, {}},
 		{"demain_step", {.04f, .1f, .16f, .3f}, [&](FBSVfxSim& S) { DemainStep(S, C, FVector(0, -250, 0), FVector(100, 200, 0)); }, {}},
 		// Demain-9, effets tenus : la vraie vitesse du dash (30 m/s, 10 images), de la percée (34 m/s) et la charge entière
@@ -663,6 +706,8 @@ int main(int Argc, char** Argv)
 		{"faille_partie_loin", {.45f, 1.6f, 3.2f, 3.4f}, [](FBSVfxSim&) {}, [](FBSVfxSim&, float) {}, [&](FBSVfxMesh& G, FBSVfxMesh& D) {
 			BSAaaRift::FTear R; R.Foot = FVector(2600, 200, 0); R.Toward = FVector(-1, 0, 0); R.AgeS = TimeS; R.EnergyRef = C.Budget.EnergyRef; R.Fade = TimeS > 3.3f ? .5f : 1.f; BSAaaRift::Draw(G, D, C.MatchRift, R, Cam); }, true, FVector(-420, 60, 260), FVector(900, 0, 120)},
 		// La Faille telle que la partie la montre (pierres, rayon de repérage, lumière), à sa taille puis à 0,6 (tutoriel)
+		{"portail_hub", {.5f, 1.5f, 2.5f, 3.4f}, [&](FBSVfxSim& S) { S.FloorZ = 0.f; }, [](FBSVfxSim&, float) {}, [&](FBSVfxMesh& G, FBSVfxMesh& D) { HubPortal(G, D); }, true, FVector(500, 0, 300), FVector(1500, 0, 440)},
+		{"portail_biais", {.5f, 1.5f, 2.5f, 3.4f}, [&](FBSVfxSim& S) { S.FloorZ = 0.f; }, [](FBSVfxSim&, float) {}, [&](FBSVfxMesh& G, FBSVfxMesh& D) { HubPortal(G, D); }, true, FVector(700, 700, 200), FVector(1500, 0, 440)},
 		{"faille_complete", {.45f, 1.2f, 1.6f, 3.2f}, [&](FBSVfxSim& S) { RiftLamp(S, 1.f); }, [](FBSVfxSim&, float) {}, [&](FBSVfxMesh& G, FBSVfxMesh& D) { WholeRift(G, D, 1.f); }, true, FVector(-620, 90, 260), FVector(500, 0, 330)},
 		{"faille_tutoriel", {.45f, 1.2f, 1.6f, 3.2f}, [&](FBSVfxSim& S) { RiftLamp(S, .6f); }, [](FBSVfxSim&, float) {}, [&](FBSVfxMesh& G, FBSVfxMesh& D) { WholeRift(G, D, .6f); }, true, FVector(-620, 90, 260), FVector(500, 0, 330)},
 		{"arrivee_saut", {.24f, .4f, .8f, 1.4f}, [&](FBSVfxSim& S) { BSArrivalFx::LeapGust(S, C, LeapCfg, FVector(1000, 0, 0)); }, [&](FBSVfxSim& S, float T) {
@@ -744,6 +789,28 @@ int main(int Argc, char** Argv)
 			Props = [] {
 				for (const FVector& At : {FVector(450, 250, 0), FVector(450, -150, 0), FVector(650, 60, 0), FVector(300, -380, 0), FVector(900, -260, 0)})
 				{
+					Box(At, 20.f, 28.f, 0.f, 150.f, FLinearColor(.16f, .05f, .05f));
+					Box(At, 12.f, 12.f, 152.f, 180.f, FLinearColor(.16f, .05f, .05f));
+				}
+			};
+		}
+		const char* Crowd = std::getenv("BS_CROWD");
+		if (Crowd && Sh.Name.rfind("geste_", 0) == 0)
+		{
+			// Objets lus en pleine mêlée : caméra de jeu (3,9 m, épaule 1,1 m, -10°) et BS_CROWD ennemis autour du geste
+			const FVector Aim(.9848, 0, -.1736);
+			Fov = 102.f;
+			Cam = FVector(0, 110, 160) - Aim * 390.0;
+			Look(Cam + Aim * 100.0);
+			const int Foes = std::atoi(Crowd);
+			Props = [Foes, Aim] {
+				for (int I = 0; I < Foes; ++I)
+				{
+					const float A = 2.399963f * I, R = 130.f + 105.f * std::sqrt(static_cast<float>(I));
+					const FVector At(330.f + R * std::cos(A), 90.f + R * std::sin(A), 0);
+					const FVector To = At - Cam;
+					const double Ahead = To.X * Aim.X, Off = std::abs(To.Y);
+					if (At.Size() < 110.0 || (Ahead < 330.0 && Off < 150.0)) { continue; }
 					Box(At, 20.f, 28.f, 0.f, 150.f, FLinearColor(.16f, .05f, .05f));
 					Box(At, 12.f, 12.f, 152.f, 180.f, FLinearColor(.16f, .05f, .05f));
 				}

@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Items/BSWeaponForge.h"
+#include "Match/BSTeamDeeds.h"
 #include "Net/BSNetHandshake.h"
 
 class FBSFlatJson;
@@ -30,6 +31,8 @@ struct BESTSLAYER_API FBSNetCatalog
 	/** Arènes proposées en ligne, et celle par défaut. */
 	TArray<FString> Maps;
 	FString DefaultMap;
+	/** Épreuves du Banc d'épreuve (mutators.json > epreuve), dans l'ordre du fichier ; vide : pas de Banc en ligne. */
+	TArray<FString> Trials;
 	/** Signal d'équipe (hud.json > team_signal) : délai et distance au plus. */
 	int32 SignalCooldownMs = 600;
 	double SignalBoundM = 300.0;
@@ -39,6 +42,7 @@ struct BESTSLAYER_API FBSNetCatalog
 	bool ValidHero(const FString& Id) const { return Heroes.Contains(Id); }
 	/** Lit arena_maps.json, arena_waves.json et hud.json aplatis. Les héros et les modes sont ceux du code. */
 	bool Load(const FBSFlatJson& MapsJson, const FBSFlatJson& Waves, const FBSFlatJson& Hud, TArray<FString>& Errors);
+	void LoadTrials(const FBSFlatJson& Mutators);
 };
 
 /** Réglages d'une partie choisis au salon. */
@@ -47,8 +51,17 @@ struct BESTSLAYER_API FBSNetOptions
 	FString Mode = FString(TEXT("tranche"));
 	FString Difficulty = FString(TEXT("normal"));
 	FString Map;
+	/** Épreuves choisies par l'hôte, pour toute l'équipe. */
+	TArray<FString> Trials;
 	bool IsPvp() const { return Mode == FBSNetCatalog::Pvp(); }
 	bool Valid(const FBSNetCatalog& Catalog) const;
+	/** Épreuves connues seulement, une fois chacune, dans l'ordre du catalogue ; aucune en duel. */
+	void Tidy(const FBSNetCatalog& Catalog);
+	/** « t_garde,t_releve », pour l'adresse d'une partie. */
+	FString TrialText() const;
+	void SetTrialText(const FString& Text);
+	void Write(FBSNetWriter& W) const;
+	void Read(FBSNetReader& R);
 };
 
 /** Nom d'un joueur : saisi par un inconnu, montré chez tous les autres. */
@@ -70,6 +83,10 @@ struct BESTSLAYER_API FBSNetPlayer
 	bool bReady = false;
 	/** Tenu par un bot de l'hôte (Débordement). */
 	bool bBot = false;
+	/** Boss déjà vus entrer dans son profil, un bit chacun (FBSNetCareer::MaskOf) ; connu de l'hôte seul. */
+	int32 SeenBosses = 0;
+	/** Carte que son Foyer lui a promise (BSHearth::PromiseRank), 0 : aucune ; connue de l'hôte seul. */
+	int32 Promise = 0;
 };
 
 /** Salon : joueurs triés par emplacement et réglages. */
@@ -159,6 +176,11 @@ struct BESTSLAYER_API FBSNetRun
 	int32 MaxStreak = 0;
 	int32 BossesKilled = 0;
 	float BestBossS = 0.f;
+	/** Ce qui l'a frappé en dernier (FBSNetCareer::CodeOf) et boss tombés, un bit chacun : braises et trophées du Foyer. */
+	int32 Killer = 0;
+	int32 Bosses = 0;
+	/** Poinçons des épreuves de l'équipe : chacun les touche dans son profil, s'il gagne. */
+	int32 Stamps = 0;
 	void Write(FBSNetWriter& W) const;
 	void Read(FBSNetReader& R);
 	bool operator==(const FBSNetRun& O) const;
@@ -331,6 +353,12 @@ struct BESTSLAYER_API FBSNetEnded
 	/** Débordement : équipe gagnante (0 aucune, 1 rouge, 2 bleue) et motif ; chaque poste en tire son résultat. */
 	int32 PvpWinner = 0;
 	FString PvpReason;
+	/** Boss debout à la défaite (FBSNetCareer::CodeOf ; 0 : aucun) et la vie qui lui restait, en %. */
+	int32 Boss = 0;
+	int32 BossLeft = 0;
+	/** Ce que chacun a fait, quatre au plus : le bilan d'équipe. */
+	static constexpr int32 TeamMax = 4;
+	TArray<FBSTeamMate> Team;
 	void Write(FBSNetWriter& W) const;
 	bool Read(FBSNetReader& R);
 };

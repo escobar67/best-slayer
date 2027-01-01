@@ -30,6 +30,8 @@ public:
 	EBSNetNat GetNat() const { return Nat; }
 	/** Adresse à donner aux amis ; vide si le port n'est pas ouvert. */
 	const FString& GetPublicAddress() const { return PublicAddress; }
+	/** Port à donner avec cette adresse. */
+	int32 GetPublicPort() const { return PublicPort; }
 
 	/** Attend les fils encore en cours, WaitMs au plus, puis leur demande d'abandonner. */
 	static void Finish(int32 WaitMs);
@@ -38,5 +40,6 @@ private:
 	TSharedPtr<FBSNetPortJob> Job;
 	EBSNetNat Nat = EBSNetNat::None;
 	FString PublicAddress;
+	int32 PublicPort = 0;
 	double RenewAtS = 0.0;
 };

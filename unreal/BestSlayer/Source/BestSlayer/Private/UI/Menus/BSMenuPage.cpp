@@ -1,6 +1,9 @@
 #include "UI/Menus/BSMenuPage.h"
 
+#include "UI/BSComfort.h"
+#include "UI/Menus/BSKeyGlyph.h"
 #include "UI/Menus/BSMenuDraw.h"
+#include "Core/BSLangue.h"
 
 namespace BSMenuPageDetail
 {
@@ -174,11 +177,16 @@ void FBSMenuPage::Tick(float Dt, bool bInstant)
 	}
 }
 
+EBSMatter FBSMenuScreen::Stuff() const { return EBSMatter::Slate; }
+
 void FBSMenuScreen::Resize(float NewWidth)
 {
-	if (NewWidth > 0.f && (FMath::Abs(NewWidth - Width) > 0.5f || Page.Items.Num() == 0))
+	const float Scale = BSComfort::Get().TextScale;
+	if (NewWidth > 0.f && (FMath::Abs(NewWidth - Width) > 0.5f || Page.Items.Num() == 0 || Scale != LaidScale || LaidLangue != BSLangue::Revision()))
 	{
+		LaidLangue = BSLangue::Revision();
 		Width = NewWidth;
+		LaidScale = Scale;
 		Rebuild();
 		LayoutConfirm();
 	}
@@ -404,7 +412,7 @@ void FBSMenuScreen::PointerDown(const FBSMenuPoint& P)
 	if (Item.bEnabled && Item.Kind == EBSMenuItemKind::Option)
 	{
 		// Moitié gauche de la valeur : précédent ; ailleurs : suivant
-		const FBSMenuRect Track = BSMenuDraw::SliderTrack(Item.Rect);
+		const FBSMenuRect Track = BSMenuDraw::ChoiceTrack(Item.Rect);
 		OnAdjust(Item, P.X >= Track.X && P.X < Track.X + Track.W * 0.5f ? -1 : 1);
 		return;
 	}
@@ -421,9 +429,11 @@ void FBSMenuScreen::DrawItems(IBSMenuCanvas& Canvas) const
 
 void FBSMenuScreen::Paint(IBSMenuCanvas& Canvas) const
 {
-	OnPaint(Canvas);
-	if (Confirm.bOpen)
+	BSKeyGlyph::SetPadShown(Env.bPad);
+	const FBSComfort& Look = BSComfort::Get();
+	FBSTextFit::Run(Canvas, Look.TextScale, Look.bContrast, TextRoom, [this](IBSMenuCanvas& C)
 	{
-		BSMenuDraw::ConfirmWindow(Canvas, Confirm, Texts, Env);
-	}
+		OnPaint(C);
+		if (Confirm.bOpen) { BSMenuDraw::ConfirmWindow(C, Confirm, Texts, Env, Stuff()); }
+	});
 }

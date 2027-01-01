@@ -1,4 +1,5 @@
 #include "../../Tests/BSTestMacros.h"
+#include "Core/BSLangue.h"
 #include "BSCoreTestData.h"
 #include "Core/BSCoreMenuBridge.h"
 #include "Core/BSSettingsStore.h"
@@ -53,6 +54,44 @@ BS_TEST(FBSCoreMenuSettingsTest, "BestSlayer.Core.Menus.Reglages")
 	BS_PASS;
 }
 
+BS_TEST(FBSCoreMenuAaaRowsTest, "BestSlayer.Core.Menus.ReglagesAAA")
+{
+	FBSMemoryDisk Disk;
+	{
+		FBSSettingsStore Store(Disk);
+		Store.Load();
+		FBSMenuSettings M = BSCoreMenuBridge::ToMenu(Store.Get());
+		BS_TRUE("mêmes valeurs de départ des deux côtés", BSCoreMenuBridge::ToMenu(FBSGameSettings()).StickDeadZone == FBSMenuSettings().StickDeadZone
+			&& M.VerticalLook == FBSMenuSettings().VerticalLook && M.Sharpness == FBSMenuSettings().Sharpness && M.Textures == FBSMenuSettings().Textures);
+		M.Textures = 0; M.ViewDistance = 1; M.Reflections = 2; M.GlobalLight = 0;
+		M.Sharpness = 0.6f; M.bMotionBlur = true; M.bShowFps = true; M.bBackgroundSound = true;
+		M.VerticalLook = 0.7f; M.bInvertX = true; M.StickDeadZone = 0.3f;
+		Store.Change(BSCoreMenuBridge::FromMenu(M, Store.Get()));
+	}
+	FBSSettingsStore Again(Disk);
+	Again.Load();
+	const FBSGameSettings& S = Again.Get();
+	BS_TRUE("paliers relus du disque", S.Textures == 0 && S.ViewDistance == 1 && S.Reflections == 2 && S.GlobalLight == 0);
+	BS_TRUE("interrupteurs relus", S.bMotionBlur && S.bShowFps && S.bBackgroundSound && S.bInvertX);
+	BS_NEAR("netteté", S.Sharpness, 0.6, 1e-6);
+	BS_NEAR("zone morte", S.StickDeadZone, 0.3, 1e-6);
+
+	FBSGameSettings L;
+	L.MouseSensitivity = 2.0;
+	L.PadSensitivity = 0.5;
+	L.VerticalLook = 0.5;
+	FBSLookScale Look = BSSettingsModel::LookOf(L);
+	BS_NEAR("souris à plat", Look.MouseX, 2.f, 1e-5);
+	BS_NEAR("souris en hauteur : moitié", FMath::Abs(Look.MouseY), 1.f, 1e-5);
+	BS_NEAR("stick en hauteur : moitié", FMath::Abs(Look.PadY), 0.25f, 1e-5);
+	const FBSLookScale Straight = Look;
+	L.bInvertX = true;
+	L.bInvertY = true;
+	Look = BSSettingsModel::LookOf(L);
+	BS_TRUE("axes inversés, à la souris comme au stick", Look.MouseX == -Straight.MouseX && Look.PadX == -Straight.PadX && Look.MouseY == -Straight.MouseY && Look.PadY == -Straight.PadY);
+	BS_PASS;
+}
+
 BS_TEST(FBSCoreMenuMasteryTest, "BestSlayer.Core.Menus.MaitriseDeFin")
 {
 	BS_FALSE("rien de compté, rien à montrer", BSCoreMenuBridge::ToMenu(FBSMetaReport()).bKnown);
@@ -91,11 +130,12 @@ BS_TEST(FBSCoreMenuCommandsTest, "BestSlayer.Core.Menus.PageDesCommandes")
 {
 	FBSBindings Keys = BSSettingsModel::DefaultBindings();
 	TArray<BSCoreMenuBridge::FCommandLine> Page = BSCoreMenuBridge::Commands(Keys, FBSKeyLayout::Azerty());
-	BS_EQ("lignes", Page.Num(), 13);
-	BS_TRUE("étal", Page[11].Keys == FString(TEXT("1  2  3")) && Page[11].Pad == FString(TEXT("Croix ←  Croix ↑  Croix →")));
-	BS_TRUE("pause", Page[12].Keys == FString(TEXT("Échap, P")) && Page[12].Pad == FString(TEXT("Start")));
+	BS_EQ("lignes", Page.Num(), 14);
+	BS_TRUE("étal", Page[12].Keys == FString(TEXT("1  2  3")) && Page[12].Pad == FString(TEXT("Croix ←  Croix ↑  Croix →")));
+	BS_TRUE("pause", Page[13].Keys == FString(TEXT("Échap, P")) && Page[13].Pad == FString(TEXT("Start")));
 	BS_TRUE("bouton de souris des cartes", Page[8].Keys == FString(TEXT("C, Souris 4")) && Page[8].Id == "open_offer");
 	BS_TRUE("signal", Page[10].Keys == FString(TEXT("Clic molette, G")) && Page[10].Id == "team_signal");
+	BS_TRUE("cible", Page[11].Keys == FString(TEXT("A")) && Page[11].Pad == FString(TEXT("R3")) && Page[11].Id == "lock_target");
 	BS_TRUE("dash à deux boutons", Page[6].Pad == FString(TEXT("RB, B")));
 	BS_TRUE("déplacement", Page[0].Keys == FString(TEXT("Z Q S D")) && Page[0].Pad == FString(TEXT("Stick gauche")));
 	BS_TRUE("caméra", Page[1].Keys == FString(TEXT("Souris")) && Page[1].Pad == FString(TEXT("Stick droit")));
@@ -108,8 +148,8 @@ BS_TEST(FBSCoreMenuCommandsTest, "BestSlayer.Core.Menus.PageDesCommandes")
 	BSSettingsModel::Assign(Keys, "dash", "P");
 	BSSettingsModel::Assign(Keys, "skill", "Ampersand");
 	Page = BSCoreMenuBridge::Commands(Keys, FBSKeyLayout::Azerty());
-	BS_TRUE("P prise par le dash", Page[12].Keys == FString(TEXT("Échap")));
-	BS_TRUE("1 prise par la compétence", Page[11].Keys == FString(TEXT("Pavé 1  2  3")));
+	BS_TRUE("P prise par le dash", Page[13].Keys == FString(TEXT("Échap")));
+	BS_TRUE("1 prise par la compétence", Page[12].Keys == FString(TEXT("Pavé 1  2  3")));
 	BS_PASS;
 }
 
@@ -135,10 +175,21 @@ BS_TEST(FBSCoreMenuProfileTest, "BestSlayer.Core.Menus.Profil")
 	BS_EQ("abandons", Menu.Abandons, 1);
 	BS_EQ("éliminations", Menu.Kills, 60);
 	BS_NEAR("record", Menu.BestTime, 724.f, 0.01f);
+	{
+		FBSMemoryDisk Other;
+		FBSProfileStore Short(Other, SaveConfig());
+		Short.Load();
+		Short.BeginMatch(43, "arena_solo_tranche", "fantassin");
+		Short.RecordMatch(EBSMatchResult::Won, Measures("fantassin", 320.0));
+		const FBSMenuProfile Seen = BSCoreMenuBridge::ToMenu(Short, &NameOfHero);
+		BS_TRUE("partie courte : à sa place, joueur et héros", Seen.ShortTime == 320.f && Seen.BestTime == 0.f && Seen.Heroes[0].ShortTime == 320.f && Seen.Heroes[0].BestTime == 0.f);
+		const FBSMenuRunRecord Said = BSCoreMenuBridge::ToMenu(Short.GetLastReport()).Record;
+		BS_TRUE("l'écran de fin le reçoit", Said.bShort && Said.bNew && Said.Time == 320.f);
+	}
 	BS_TRUE("points de maîtrise", Menu.Pm > 0);
 	BS_EQ("cinq lignes au plus", Menu.Recent.Num(), 5);
-	BS_TRUE("la plus récente d'abord", Menu.Recent[0] == FString(TEXT("Abandon  ·  Fantassin  ·  12:04")));
-	BS_TRUE("puis la victoire", Menu.Recent[1] == FString(TEXT("Victoire  ·  Fantassin  ·  12:04")));
+	BS_TRUE("la plus récente d'abord", BSLangue::Show(Menu.Recent[0]) == FString(TEXT("Abandon  ·  Fantassin  ·  12:04")));
+	BS_TRUE("puis la victoire", BSLangue::Show(Menu.Recent[1]) == FString(TEXT("Victoire  ·  Fantassin  ·  12:04")));
 	BS_TRUE("rien à reprendre", Menu.Suspended.IsEmpty());
 	BS_EQ("une ligne rejouable par partie", Menu.RecentRuns.Num(), Menu.Recent.Num());
 	BS_TRUE("sans choix gardé, pas de graine", Menu.RecentRuns[0].SeedText.IsEmpty());

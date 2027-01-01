@@ -1,0 +1,19 @@
+{
+	"_doc": "Ce qui se charge en tâche de fond pendant l'accueil et l'écran de chargement, puis reste en mémoire jusqu'à la partie suivante (UBSRunPreload). Chemins relatifs à /Game/BestSlayer, comparés par leur début : un ennemi, un boss, un effet ou un son ajouté plus tard y entre sans toucher au code. Le héros vient de presentation.json (son modèle, ses clips, ses accessoires). Le test BestSlayer.Livrable.Preload.Coverage refuse un asset nommé par le code ou les données qu'aucune ligne ne couvre.",
+	"toujours": ["Materials/", "Vfx/", "Models/enemies/", "Models/bosses/", "Models/props/prp_", "Arena/Fonderie/Porte/", "Arena/Fonderie/Kit/MI_FonderieKit_DalleLevee", "Audio/sfx/", "Audio/music/"],
+	"arenes": {
+		"fonderie": ["Arena/Fonderie/", "Arena/Materials/"],
+		"radome": ["Arena/Radome/", "Arena/Materials/"],
+		"cour": ["Arena/Cour/", "Arena/Fonderie/", "Arena/Materials/"],
+		"debordement": ["Arena/Fonderie/", "Arena/Materials/"],
+		"proto_portails": ["Arena/Fonderie/", "Arena/Materials/"],
+		"cour_jour": ["Arena/Cour/", "Arena/Fonderie/", "Arena/Materials/"]
+	},
+	"_hors_partie": "Hub et cartes : jamais demandés pendant une vague.",
+	"hors_partie": ["Maps/", "Arena/Hub/", "Models/props/hub_"],
+	"_attente_max_s": "Le voile attend la fin du chargement, au plus ce temps après l'ouverture de la carte ; ensuite la partie s'ouvre et le reste arrive en fond.",
+	"attente_max_s": 60,
+	"_en_vol": "Assets demandés à la fois : assez pour occuper le disque, assez peu pour que l'accueil reste fluide.",
+	"en_vol": 48,
+	"en_vol_accueil": 6
+}

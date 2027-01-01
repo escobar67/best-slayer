@@ -118,7 +118,7 @@ def kind_of(src, out):
         return WIDTH[src.props["output_type"]]
     if cls == "ComponentMask":
         return "float" if sum(bool(src.props.get(c)) for c in "rgba") == 1 else "float3"
-    if out == "A" or cls in ("ScalarParameter", "Constant", "Time", "PixelDepth", "DepthFade", "TwoSidedSign"):
+    if out == "A" or cls in ("ScalarParameter", "Constant", "Fresnel", "Time", "PixelDepth", "DepthFade", "TwoSidedSign"):
         return "float"
     if cls in ("TextureCoordinate", "ScreenPosition") or out == "Size":
         return "float2"
@@ -164,6 +164,7 @@ for n in nodes:
 WHERE = {"BSAaaZoneDecal.cpp": {"Material": "M_DangerZone"},
          "BSAaaHeroLook.cpp": {"LensMaterial": "M_AaaHeroOutline", "AuraMaterial": "M_AaaAura", "Skin": "M_AaaFade"},
          "../PvP/BSPvpTeamOutline.cpp": {"LensMaterial": "M_AaaTeamOutline"},
+         "BSAaaUltStage.cpp": {"Skin": "M_AaaHitRim"},
          "BSAaaWorldHits.cpp": {"Mid": "M_AaaHitRim"},
          "BSAaaWorld.cpp": {"PunchMaterial": "M_AaaPunch", "BeamMaterials[I]": "M_AaaBeam", "Mid": ("M_AaaFlipAdd", "M_AaaFlipMix", "M_AaaBeam")}}
 checked = 0

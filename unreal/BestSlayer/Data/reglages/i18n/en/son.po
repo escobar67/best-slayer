@@ -1,0 +1,134 @@
+# Textes anglais propres à Unreal : options du son et sous-titres des sons. Le français est la clé. Mode d'emploi : ../README.md
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Sous-titrer les sons : oui"
+msgstr "Sound captions: on"
+
+msgid "Sous-titrer les sons : non"
+msgstr "Sound captions: off"
+
+msgid "Chaque danger s'écrit, avec sa direction."
+msgstr "Every danger is written out, with its direction."
+
+msgid "Souffles, douleur et cris des héros."
+msgstr "Heroes' breaths, pain and battle cries."
+
+msgid "Les gros coups baissent, les bruits faibles montent : tout s'entend sans réveiller personne."
+msgstr "Big hits get softer, faint sounds get louder: hear everything without waking anyone up."
+
+msgid "Coups et dangers arrivent pareils aux deux oreilles ; musique et ambiance gardent leur largeur. Les sous-titres donnent la direction."
+msgstr "Hits and dangers sound the same in both ears; music and ambience stay wide. Captions show the direction."
+
+msgid "Voix"
+msgstr "Voices"
+
+msgid "Mode nuit"
+msgstr "Night mode"
+
+msgid "Son mono"
+msgstr "Mono audio"
+
+msgid "Contremaître : grappin"
+msgstr "Foreman: grapple"
+
+msgid "Contremaître : masse au sol"
+msgstr "Foreman: ground slam"
+
+msgid "Contremaître : chaîne qui tourne"
+msgstr "Foreman: spinning chain"
+
+msgid "Contremaître : coulée de fonte"
+msgstr "Foreman: molten iron"
+
+msgid "Contremaître : charge"
+msgstr "Foreman: charge"
+
+msgid "Contremaître : grand saut"
+msgstr "Foreman: big leap"
+
+msgid "Contremaître : scorie sous lui"
+msgstr "Foreman: slag beneath him"
+
+msgid "Contremaître : vapeur au dos"
+msgstr "Foreman: steam behind him"
+
+msgid "Recycleur : griffes"
+msgstr "Recycler: claws"
+
+msgid "Recycleur : presse"
+msgstr "Recycler: press"
+
+msgid "Recycleur : cubes lancés"
+msgstr "Recycler: thrown cubes"
+
+msgid "Recycleur : scies"
+msgstr "Recycler: saws"
+
+msgid "Recycleur : aimant"
+msgstr "Recycler: magnet"
+
+msgid "Recycleur : le cœur s'emballe"
+msgstr "Recycler: core overheating"
+
+msgid "Recycleur : blocs autour de lui"
+msgstr "Recycler: blocks around him"
+
+msgid "Recycleur : griffes dans son dos"
+msgstr "Recycler: claws behind him"
+
+msgid "Mère-Crachat : mortier"
+msgstr "Spitmother: mortar"
+
+msgid "Mère-Crachat : jet qui te suit"
+msgstr "Spitmother: jet tracking you"
+
+msgid "Mère-Crachat : couvée"
+msgstr "Spitmother: brood"
+
+msgid "Mère-Crachat : elle t'aspire"
+msgstr "Spitmother: pulling you in"
+
+msgid "Mère-Crachat : pustules"
+msgstr "Spitmother: pustules"
+
+msgid "Mère-Crachat : jets dorsaux"
+msgstr "Spitmother: back jets"
+
+msgid "Mère-Crachat : bond"
+msgstr "Spitmother: leap"
+
+msgid "Astrarique : lunes en cercle"
+msgstr "Astrarique: circling moons"
+
+msgid "Astrarique : pendule"
+msgstr "Astrarique: pendulum"
+
+msgid "Astrarique : rayon en ligne"
+msgstr "Astrarique: straight beam"
+
+msgid "Astrarique : cadran au sol"
+msgstr "Astrarique: dial on the ground"
+
+msgid "Astrarique : lunes au ras du sol"
+msgstr "Astrarique: low moons"
+
+msgid "Astrarique : regard dans son dos"
+msgstr "Astrarique: gaze behind him"
+
+msgid "Le Tank écrase le sol"
+msgstr "The Tank slams the ground"
+
+msgid "Le Bourdon surcharge"
+msgstr "The Tollbell overloads"
+
+msgid "L'écho de l'Élite frappe"
+msgstr "The Elite's echo strikes"
+
+msgid "Ton cœur s'emballe"
+msgstr "Your heart is racing"
+
+msgid "Un crachat s'écrase"
+msgstr "A glob of spit lands"

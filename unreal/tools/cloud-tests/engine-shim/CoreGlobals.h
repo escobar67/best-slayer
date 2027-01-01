@@ -4,3 +4,4 @@
 #include "EngineGlobals.h"
 bool IsRunningCommandlet();
 bool IsInGameThread();
+extern bool GIsEditor;

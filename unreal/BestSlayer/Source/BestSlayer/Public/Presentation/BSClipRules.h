@@ -26,7 +26,8 @@ namespace BSClipRules
 
 	/**
 	 * Clip d'un boss (boss_model.gd > clip_for). Has : clips du modèle (alias compris) ; vide si aucun clip ne
-	 * convient (pas même « idle ») : l'appelant ne change alors rien.
+	 * convient (pas même « idle ») : l'appelant ne change alors rien. Comme Godot, un boss lent au choix ou au
+	 * repositionnement (et un état inconnu) demande « idle » tel quel : l'appelant ne joue rien s'il manque.
 	 */
 	BESTSLAYER_API FString BossClip(int32 State, const FString& Attack, float SpeedMS, float MoveThresholdMS,
 		const TSet<FString>& Has, const FString& Playing, bool bAttackDone);
@@ -36,6 +37,12 @@ namespace BSClipRules
 
 	/** Vitesse de lecture du cycle de course (hero_animator.gd : RUN_SPEED_REF à vitesse 1, bornée 0,6 – 1,6). */
 	BESTSLAYER_API float RunRate(float SpeedMS, float RunSpeedRefMS);
+
+	/**
+	 * Avance un clip de Step secondes. Un clip simple s'arrête à sa dernière image et Over compte le temps passé depuis : un geste
+	 * écrit continue dessus. Un pas nul (arrêt sur coup) ne change rien : ni le clip ni son geste ne reculent.
+	 */
+	BESTSLAYER_API void Advance(float& Time, float& Over, float Step, float Length, bool bLoop);
 
 	/** Poids du clip entrant pendant un fondu de BlendS secondes, Elapsed après son départ (0 → 1). */
 	BESTSLAYER_API float BlendAlpha(float Elapsed, float BlendS);

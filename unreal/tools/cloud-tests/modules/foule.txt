@@ -1,0 +1,19 @@
+# Module foule (BestSlayer.Crowd.*) : foule de 60 lisible. Trois rangs de lumière (Data/contour_personnages.json > rangs, même
+# règle que tools/arena/foule/rang.py), taille des Élites, plaques d'armure sur le corps, couleurs réservées. La fixture lance aussi
+# check_couleurs.py : une valeur d'écran servie comme linéaire fait échouer la suite. Fixture : foule.fixture.sh.
+Private/Combat/BSCombatMath.cpp
+Private/Hero/Common/BSFlatJson.cpp
+Private/Progression/BSGameRng.cpp
+Private/Waves/BSWaveTables.cpp
+Private/Enemies/BSEnemyRules.cpp
+Private/Enemies/BSEnemyBrains.cpp
+Private/Enemies/BSEnemyReaction.cpp
+Private/Enemies/BSEnemySpecialBrains.cpp
+Private/Enemies/BSLateAttack.cpp
+Private/Enemies/BSArmorPlates.cpp
+Private/Enemies/Elites/BSEliteRules.cpp
+Private/Presentation/BSCrowdRank.cpp
+Private/Vfx/BSVfxTypes.cpp
+Private/UI/BSHudModels.cpp
+Private/Vfx/BSVfxDanger.cpp
+Private/Tests/BSCrowdRankTest.cpp

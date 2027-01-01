@@ -2,6 +2,7 @@
 
 #include "BSMatchTestData.h"
 #include "BSTestMacros.h"
+#include "Core/BSLangue.h"
 
 #include "Match/BSMatchBlocks.h"
 #include "Match/BSMatchEvents.h"
@@ -372,6 +373,7 @@ BS_TEST(FBSMatchCoopTest, "BestSlayer.Match.CoopRevive")
 	MatchTestTicks(S, Near, 119);
 	const TArray<FBSMatchEvent> Events = S.TakeEvents();
 	BS_EQ("relevé", MatchTestCount(Events, EBSMatchEventKind::HeroRevived), 1);
+	BS_TRUE("le bilan crédite le sauveteur, pas le sauvé", S.RevivesGivenBy(2) == 1 && S.RevivesGivenBy(1) == 0 && S.FallsOf(1) == 1 && S.FallsOf(2) == 0);
 	BS_NEAR("à 50 % des PV", Events.Last().HealthRatio, 0.5, 1e-5);
 	BS_EQ("par le joueur 2", Events.Last().Other, 2);
 	BS_NEAR("plus long la fois d'après", BSReviveRules::DurationSeconds(Cfg.Revive, 1), 4.5, 1e-5);
@@ -478,6 +480,7 @@ BS_TEST(FBSMatchEventsUnrealModelsTest, "BestSlayer.Match.Events.UnrealModels")
 	Json.AddText(TEXT("events.autel_pacte"), TEXT("res://assets/models/props/prp_autel_pacte.glb"));
 	Json.AddText(TEXT("events.marchand_louche"), TEXT("res://assets/models/props/prp_marchand_louche.glb"));
 	Json.AddText(TEXT("events.convoi_ecrase"), TEXT("res://autre.glb"));
+	Json.AddText(TEXT("gate"), TEXT("res://assets/models/props/prp_porte_vague.glb"));
 	Json.AddText(TEXT("breach_chest"), TEXT("res://assets/models/props/prp_coffre_faille.glb"));
 	Json.AddNumber(TEXT("events.faille_instable"), 1.f);
 	Json.AddText(TEXT("events.anomalie_rage.sub"), TEXT("res://x.glb"));
@@ -492,6 +495,7 @@ BS_TEST(FBSMatchEventsUnrealModelsTest, "BestSlayer.Match.Events.UnrealModels")
 	BS_TRUE("autel", Models.ForEvent(*Altar) == TEXT("res://assets/models/props/prp_autel_pacte.glb"));
 	BS_TRUE("convoi : events.json d'abord", Models.ForEvent(*Convoy) == TEXT("res://assets/models/props/prp_convoi_epave.glb"));
 	BS_TRUE("anomalie sans modèle", Models.ForEvent(*Rage).IsEmpty());
+	BS_TRUE("porte", Models.Gate == TEXT("res://assets/models/props/prp_porte_vague.glb"));
 	BS_TRUE("coffre", Models.BreachChest == TEXT("res://assets/models/props/prp_coffre_faille.glb"));
 	BS_EQ("clés numériques et imbriquées ignorées", Models.Events.Num(), 3);
 	BS_TRUE("table vide : formes simples", FBSMatchModels::Read(FBSFlatJson()).BreachChest.IsEmpty());
@@ -532,7 +536,7 @@ BS_TEST(FBSMatchPactTest, "BestSlayer.Match.Events.Pact")
 	BS_TRUE("posé", T.Events.StartEvent(TEXT("autel_pacte"), 3, T.Heroes));
 	const double R = T.Events.PoiPos().Size();
 	BS_TRUE("dans l'anneau", R >= 5.0 && R <= 12.0);
-	BS_TRUE("invite", T.Events.Prompt(T.Heroes[0]).Contains(TEXT("10 %")));
+	BS_TRUE("invite", BSLangue::Show(T.Events.Prompt(T.Heroes[0])).Contains(TEXT("10 %")));
 	BS_TRUE("le pacte attend une touche", T.Events.PromptActs(T.Heroes[0]));
 	BS_TRUE("mort refusé", T.Events.Interact(MatchTestEventHero(1, 0.0, 0.0, false)) == TEXT("dead"));
 	BS_TRUE("pacte 1", T.Events.Interact(T.Heroes[0]).IsEmpty());

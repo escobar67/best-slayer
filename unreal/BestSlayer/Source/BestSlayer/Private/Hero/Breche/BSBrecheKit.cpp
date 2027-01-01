@@ -454,7 +454,7 @@ void FBSBrecheKit::TickInner(const FBSBrecheTickInput& In)
 	bool bOverrideZ = false;
 	FVector V = Body.BeginTick(In.Velocity, In.bGrounded, bOverrideZ);
 	// Seuls le dash et le saut ont une mémoire d'entrée (`tick_input_buffers`) : les autres appuis valent pour ce tick
-	Body.PressInputs(false, In.bDashPressed, In.bJumpPressed, false);
+	Body.OfferMoves(In.bDashPressed, In.bJumpPressed);
 	KitInvulnTicks = FMath::Max(KitInvulnTicks - 1, 0);
 	RuptureTicks = FMath::Max(RuptureTicks - 1, 0);
 
@@ -514,7 +514,7 @@ void FBSBrecheKit::TickInner(const FBSBrecheTickInput& In)
 		GuardLeft = FMath::Max(GuardLeft - TickSeconds, 0.f);
 		if (GuardLeft <= 0.f)
 		{
-			if (Stock > 0.f && Config.bAutoThrow)
+			if (Config.bAutoThrow && (Stock > 0.f || Config.ClickThrowsS > 0.f))
 			{
 				ThrowGuard(AimFlat(In), false);
 			}
@@ -539,17 +539,27 @@ void FBSBrecheKit::TickInner(const FBSBrecheTickInput& In)
 
 	// Ordre de `hero_tick.gd` : charge, attaque, compétence, ultime, puis saut, chute et dash. Un clic refusé est perdu ;
 	// un clic du même tick que le bélier l'arme.
+	FBSHeroReflex& Reflex = Body.Reflex;
+	Reflex.BeginTick(Body.IsStaggered() || bPlunging || PlungeRecover > 0, In.bGrounded);
 	TickCharge(In);
-	const bool bRamInput = In.bDashPressed && RamReady(In.bGrounded);
-	if (In.bAttackPressed && !bRamInput)
+	const bool bRamInput = (In.bDashPressed || Reflex.IsHeld(EBSHeroAction::Dash)) && RamReady(In.bGrounded);
+	if (In.bAttackPressed && bAttacking && !bRamInput && Reflex.ClickInSwing())
+	{
+		bAttackBuffered = true; // clic juste : gardé jusqu'à la fin du coup, même long
+		Reflex.ForgetPress();
+	}
+	else if (!bRamInput && Reflex.Take(EBSHeroAction::Attack, In.bAttackPressed, AttackAnswer(In)))
 	{
 		RequestAttack(In, V);
 	}
-	if (In.bSkillPressed)
+	const bool bHeldUp = Body.IsStaggered() || UltWindupLeft >= 0 || PlungeRecover > 0 || Body.IsDashing();
+	if (Reflex.Take(EBSHeroAction::Skill, In.bSkillPressed, bHeldUp ? EBSPressAnswer::Wait
+		: GuardLeft > 0.f ? EBSPressAnswer::Now : Reflex.Within(Body.SkillTicks())))
 	{
 		TrySkill(In);
 	}
-	if (In.bUltimatePressed)
+	if (Reflex.Take(EBSHeroAction::Ultimate, In.bUltimatePressed, !Gauge.IsFull() ? EBSPressAnswer::Never
+		: bHeldUp || bPlunging ? EBSPressAnswer::Wait : EBSPressAnswer::Now))
 	{
 		TryUltimate(In, V);
 	}
@@ -580,6 +590,10 @@ void FBSBrecheKit::TickInner(const FBSBrecheTickInput& In)
 			bOverrideZ = true;
 		}
 		V = Body.Steer(V, In.MoveDir, MoveFactor(), In.bGrounded);
+		if (bAttacking && In.bGrounded)
+		{
+			Reflex.ApplyStep(V, AttackDirection, BrecheFlat(In.MoveDir) * (Body.GetConfig().MoveSpeed * MoveFactor()), Runner, In.StepRoomM);
+		}
 		if (bPlunging)
 		{
 			V.Z = -Config.PlungeFallSpeed;
@@ -598,6 +612,7 @@ void FBSBrecheKit::TickInner(const FBSBrecheTickInput& In)
 			}
 		}
 	}
+	Body.SettleMoves(In.bDashPressed, In.bJumpPressed);
 	UpdateFacing(In);
 	Move.Velocity = V;
 	Move.bOverrideZ = bOverrideZ;
@@ -628,9 +643,44 @@ void FBSBrecheKit::UpdateFacing(const FBSBrecheTickInput& In)
 // ---------------------------------------------------------------------------------------------------------------------
 // Combo : « Droite, gauche, rupture »
 
+bool FBSBrecheKit::ClickThrows() const
+{
+	return Config.ClickThrowsS > 0.f && GuardLeft > 0.f && ClockSeconds - GuardPosedAt >= static_cast<double>(Config.ClickThrowsS)
+		&& !Body.IsDead() && !Body.IsStaggered() && !Body.IsDashing() && !bCharging && UltWindupLeft < 0 && PlungeRecover <= 0;
+}
+
+EBSPressAnswer FBSBrecheKit::AttackAnswer(const FBSBrecheTickInput& In) const
+{
+	if (ClickThrows())
+	{
+		return EBSPressAnswer::Now; // le combo reprend par le lancer : un joueur lent ne perd plus la garde entière
+	}
+	if (Body.IsDead() || bCharging || (GuardLeft > 0.f && !Body.IsDashing()))
+	{
+		return EBSPressAnswer::Never; // en garde, le clic ne sert à rien : rien à garder
+	}
+	const bool bRupture = RuptureTicks > 0 && In.bGrounded && !bAttacking && !Body.IsStaggered();
+	if (Body.IsDashing() || bRupture)
+	{
+		return EBSPressAnswer::Now;
+	}
+	if (Body.IsStaggered() || bPlunging || PlungeRecover > 0 || UltWindupLeft >= 0)
+	{
+		return EBSPressAnswer::Wait;
+	}
+	const bool bPlungeNow = !In.bGrounded && !Body.Reflex.IsThrownUp() && Body.TicksSinceFloor() >= PlungeAirborneTicks && Runner.Phase == FBSAttackRunner::EPhase::Recovery;
+	return !bAttacking || bPlungeNow || Runner.TicksLeft() <= 1 ? EBSPressAnswer::Now : EBSPressAnswer::Wait;
+}
+
 void FBSBrecheKit::RequestAttack(const FBSBrecheTickInput& In, FVector& V)
 {
 	const bool bDashing = Body.IsDashing();
+	if (ClickThrows())
+	{
+		ThrowGuard(AimFlat(In), true);
+		WallSwing = 1.f;
+		return;
+	}
 	// Rupture chargée : clic juste après une Poussée pleine, au sol → coup 3 (convergence) tout de suite
 	if (RuptureTicks > 0 && !Body.IsDead() && !Body.IsStaggered() && In.bGrounded && !bAttacking && !bDashing)
 	{
@@ -659,7 +709,7 @@ void FBSBrecheKit::RequestAttack(const FBSBrecheTickInput& In, FVector& V)
 		return;
 	}
 	// En l'air : chute du rempart, aussi depuis la récupération d'un coup
-	if (!In.bGrounded && Body.TicksSinceFloor() >= PlungeAirborneTicks
+	if (!In.bGrounded && !Body.Reflex.IsThrownUp() && Body.TicksSinceFloor() >= PlungeAirborneTicks
 		&& (!bAttacking || Runner.Phase == FBSAttackRunner::EPhase::Recovery))
 	{
 		StartPlunge(In, V);
@@ -693,6 +743,8 @@ void FBSBrecheKit::StartSwing(const FBSBrecheTickInput& In)
 	const float Pitch = FMath::DegreesToRadians(FMath::Clamp(In.AimPitchDeg, -89.f, 89.f));
 	StrikeDirection = AttackDirection * FMath::Cos(Pitch) + FVector(0, 0, FMath::Sin(Pitch));
 	FacingDir = AttackDirection;
+	Body.Reflex.SwingStarted(bFinisher);
+	Body.Reflex.PlanStep(bFinisher, Runner.Phases[1]);
 	BodyDir = AttackDirection; // le corps se tourne net : les remparts partent de sa nouvelle pose
 	WallSwing = 1.f;
 	FBSBrecheEventData& D = Emit(EBSBrecheEvent::SwingStart);
@@ -712,7 +764,10 @@ void FBSBrecheKit::ProcessSwing(const FBSBrecheTickInput& In, FVector& V)
 	{
 		// `rempart_combo` : coup 1 → rempart droit, coup 2 → gauche, Rupture → les deux qui convergent
 		FImpact Impact;
-		Impact.Damage = Config.ComboDamage[Step];
+		Body.Reflex.SwingStruck();
+		Impact.Damage = Config.ComboDamage[Step] * Body.Reflex.Factor();
+		Impact.Swing = Body.Reflex.CurrentSwing();
+		Impact.bTemper = Body.Reflex.IsTempered();
 		Impact.Knockback = Config.ComboKnockback[Step];
 		Impact.Tag = Step == 2 ? TEXT("finisher") : TEXT("combo");
 		int32 Sides = Step == 0 ? 2 : 1;
@@ -722,7 +777,7 @@ void FBSBrecheKit::ProcessSwing(const FBSBrecheTickInput& In, FVector& V)
 			Sides = 3;
 			Impact.bConvergence = true;
 			Impact.ConvergenceDistance = Config.Convergence * RangeMult;
-			Impact.Radius = Config.ShockRadius;
+			Impact.Radius = Config.ShockRadius * (Config.bShockFollowsRange ? RangeMult : 1.f);
 		}
 		LaunchRemparts(StrikeDirection, Config.Range * RangeMult, Sides, Impact);
 		if (Step == 2)
@@ -737,6 +792,7 @@ void FBSBrecheKit::ProcessSwing(const FBSBrecheTickInput& In, FVector& V)
 	if (Ev == FBSAttackRunner::EEvent::Done)
 	{
 		bAttacking = false;
+		Body.Reflex.SwingEnded();
 		if (Step == 2)
 		{
 			Runner.CloseCombo();
@@ -764,6 +820,7 @@ void FBSBrecheKit::CancelAttack()
 	{
 		Emit(EBSBrecheEvent::AttackCancelled);
 	}
+	Body.Reflex.Interrupted(false);
 	bAttacking = false;
 	bAttackBuffered = false;
 	bPlungeLink = false;
@@ -907,6 +964,7 @@ FBSKitHitResult FBSBrecheKit::KitHit(uint64 Id, const FImpact& Impact, const FVe
 	Hit.Knockback = Impact.Knockback;
 	Hit.From = Origin;
 	Hit.Tag = Impact.Tag;
+	Hit.Blow = Impact.Swing;
 	// `_breche_hit` et `_hit` frappent en « faille » (sans armure) ; Poussée, chute et faille en ligne restent physiques
 	Hit.DamageType = Impact.bPhysical ? TEXT("physique") : TEXT("faille");
 	Hit.bArea = Impact.bArea || Impact.bSkill || Impact.bConvergence || Impact.Tag == TEXT("dash_attack");
@@ -946,12 +1004,20 @@ bool FBSBrecheKit::HitOnce(uint64 Id, int32 Registry, const FImpact& Impact, con
 		return false;
 	}
 	Registries[Registry].Ids.Add(Id);
-	const bool bFirst = Registries[Registry].Ids.Num() == 1;
-	const FBSKitHitResult R = KitHit(Id, Impact, Origin);
+	const int32 Before = Registries[Registry].Ids.Num() - 1;
+	const bool bFirst = Before == 0;
+	FImpact Struck = Impact;
+	if (Impact.bConvergence || Impact.bSkill || Impact.Tag == TEXT("citadelle"))
+	{
+		// Acier résonant : chaque ennemi pris par le même coup le fait sonner plus fort pour le suivant
+		Struck.Damage *= 1.f + Config.ResonancePerHit * static_cast<float>(FMath::Min(Before, Config.ResonanceMax));
+	}
+	const FBSKitHitResult R = KitHit(Id, Struck, Origin);
 	if (R.Final <= 0)
 	{
 		return false;
 	}
+	Body.Reflex.SwingTouched(Impact.Swing);
 	if (Impact.StunS > 0.f)
 	{
 		World->Stun(Id, Impact.StunS);
@@ -961,7 +1027,7 @@ bool FBSBrecheKit::HitOnce(uint64 Id, int32 Registry, const FImpact& Impact, con
 		|| Impact.Tag == TEXT("plunge") || Impact.Tag == TEXT("faille_ligne");
 	if (bStruck || bFirst)
 	{
-		ImpactFeel(Impact.Tag == TEXT("citadelle") ? EFeel::Ultimate : (bHeavy ? EFeel::Heavy : EFeel::Hit), Id);
+		ImpactFeel(Impact.Tag == TEXT("citadelle") ? EFeel::Ultimate : Impact.bTemper ? EFeel::Temper : (bHeavy ? EFeel::Heavy : EFeel::Hit), Id);
 	}
 	if (bStruck)
 	{
@@ -986,6 +1052,12 @@ void FBSBrecheKit::ImpactFeel(EFeel Kind, uint64 Id)
 	{
 		Ms = Config.HitstopUltimateMs;
 		Shake = Config.ShakeUltimate;
+		Kick = Config.KickFinisherM;
+	}
+	else if (Kind == EFeel::Temper)
+	{
+		Ms = Config.HitstopTemperMs;
+		Shake = Config.ShakeTemper;
 		Kick = Config.KickFinisherM;
 	}
 	else if (Kind == EFeel::Heavy)
@@ -1102,6 +1174,15 @@ void FBSBrecheKit::CloseGuard()
 	Emit(EBSBrecheEvent::GuardClose).Dir = FacingDir;
 }
 
+void FBSBrecheKit::BreakGuard()
+{
+	CancelCharge();
+	if (GuardLeft <= 0.f) { return; }
+	Stock = 0.f;
+	RiposteUntil = -100.0;
+	CloseGuard();
+}
+
 void FBSBrecheKit::ThrowGuard(const FVector& Dir, bool bRecast)
 {
 	CloseGuard();
@@ -1126,6 +1207,12 @@ void FBSBrecheKit::ThrowGuard(const FVector& Dir, bool bRecast)
 	E.Ratio = Stock;
 	E.Dir = ThrowDir;
 	LaunchRemparts(ThrowDir, Config.SkillRange, 3, Impact);
+	if (Config.ThrowRuptureTicks > 0)
+	{
+		// La garde ne coupe plus le combo : elle le mène droit à la Rupture, l'acier encore chaud
+		RuptureTicks = FMath::Max(RuptureTicks, Config.ThrowRuptureTicks);
+		Body.Reflex.ShiftHeat(Config.ThrowRuptureHeat);
+	}
 	Stock = 0.f;
 	EmitSound(TEXT("skill_throw"), TEXT("breche_lance"), Position);
 	EmitSound(TEXT("skill_layer"), TEXT("breche_skill_layer"), Position);
@@ -1244,6 +1331,7 @@ void FBSBrecheKit::StartRam(const FBSBrecheTickInput& In)
 			Cue(TEXT("armored_ram"));
 		}
 	}
+	Body.Reflex.RushStarted();
 	FBSBrecheEventData& E = Emit(EBSBrecheEvent::RamStart);
 	E.Dir = Dir;
 	E.bFlag = RamStock > 0.f;
@@ -1264,9 +1352,12 @@ void FBSBrecheKit::RamSegment(const FVector& From, const FVector& To)
 		}
 		RamHits.Add(Id);
 		FImpact Impact;
-		Impact.Damage = Config.RamDamage * StatOr(TEXT("ram_damage_mult"), 1.f);
+		// Martelé, le bélier s'essouffle ; seule l'onde qui le suit compte (EndRam) : esquiver ne fatigue pas
+		Impact.Damage = Config.RamDamage * StatOr(TEXT("ram_damage_mult"), 1.f) * Body.Reflex.RushFactor();
+		if (Body.Reflex.IsRushTired()) { Body.Reflex.TellWeak(); }
 		Impact.Knockback = Config.RamKnockback;
 		Impact.Tag = TEXT("breche_belier");
+		Impact.Swing = Body.Reflex.RushBlow();
 		if (KitHit(Id, Impact, From - Dir * RamOriginBack).Final > 0)
 		{
 			FVector Feet = To;
@@ -1298,19 +1389,21 @@ void FBSBrecheKit::EndRam(const FBSBrecheTickInput& In, FVector& V)
 	bRamArmed = false;
 	WallSwing = 1.f;
 	V = FVector(0, 0, V.Z);
-	PlungeRecover = Config.RamWaveRecoverTicks;
+	const int32 Recover = Config.RamWaveRecoverTicks + (Body.Reflex.IsRushTired() ? Body.Reflex.Config.RushTireRecover : 0);
+	PlungeRecover = Recover;
 	if (Config.bRamCooldownAfterRecover)
 	{
 		FBSDashModel& Dash = Body.GetDash();
 		// La recharge entière repart de la fin de la récupération (−1 : ce tick a déjà été décompté)
-		Dash.CooldownTicksTotal += Config.RamWaveRecoverTicks;
+		Dash.CooldownTicksTotal += Recover;
 		Dash.CooldownTicksLeft = Dash.CooldownTicksTotal - 1;
 	}
 	// Onde d'arrivée (`ram_burst`) ; le stock d'un Bélier blindé s'ajoute aux dégâts
 	FImpact Impact;
-	Impact.Damage = Config.RamWaveDamage * StatOr(TEXT("ram_damage_mult"), 1.f) + RamStock;
+	Impact.Damage = Config.RamWaveDamage * StatOr(TEXT("ram_damage_mult"), 1.f) * Body.Reflex.RushYield() + RamStock;
 	Impact.Knockback = Config.RamWaveKnockback;
 	Impact.Tag = RamStock > 0.f ? TEXT("belier_blinde") : TEXT("dash_attack");
+	Impact.Swing = Body.Reflex.RushBlow(); // la course et son onde : une seule frappe
 	StartWave(World->FloorPoint(In.Position), Config.RamWaveRadius * StatOr(TEXT("ram_wave_mult"), 1.f), RamWaveS,
 		Impact, RamWaveFractures, NewRegistry());
 	RamStock = 0.f;
@@ -1359,6 +1452,13 @@ void FBSBrecheKit::TickCharge(const FBSBrecheTickInput& In)
 			if (Ratio < 0.f)
 			{
 				CancelCharge();
+				if (Body.Reflex.Config.bEarlyReleaseAttack && In.bGrounded && GuardLeft <= 0.f)
+				{
+					// Relâché trop tôt : un clic un peu long, le combo reprend là où la charge l'avait coupé
+					Step = FMath::Max(ChargeLinkStep, 0);
+					Runner.ComboWindowLeft = ChargeLinkStep >= 0 ? 1 : 0;
+					StartSwing(In);
+				}
 			}
 			else
 			{
@@ -1391,6 +1491,7 @@ void FBSBrecheKit::TickCharge(const FBSBrecheTickInput& In)
 	if (HeldTicks >= Config.ChargeHoldTicks && PlungeRecover <= 0 && !Body.IsStaggered() && UltWindupLeft < 0
 		&& Runner.Phase != FBSAttackRunner::EPhase::Windup && Runner.Phase != FBSAttackRunner::EPhase::Active)
 	{
+		ChargeLinkStep = (bAttacking || Runner.ComboWindowLeft > 0) && Step != 2 ? Step : -1;
 		CancelAttack();
 		bComboHitLive = false;
 		Runner.CloseCombo();
@@ -1826,6 +1927,7 @@ void FBSBrecheKit::StandDown()
 		Body.GetDash().Stop();
 		Emit(EBSBrecheEvent::RamEnd).Dir = RamDir;
 	}
+	Body.Reflex.ForgetPress();
 	Body.DashBuffer.Consume();
 	Body.JumpBuffer.Consume();
 }

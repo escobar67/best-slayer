@@ -39,6 +39,8 @@ struct BESTSLAYER_API FBSWaveInput
 {
 	/** Horloge de rythme de la partie (s) : ne pas l'avancer pendant un pas où Flow.HoldsPaceClock() est vrai. */
 	double PaceSeconds = 0.0;
+	/** Avancée de la partie (min) pour la taille de la foule ; négatif : PaceSeconds. */
+	double CrowdMinutes = -1.0;
 	/** Héros vivants (points au sol). Aucun : les apparitions attendent. */
 	TArray<FVector2D> LivingHeroes;
 	/** Direction du regard de chaque héros vivant (même ordre) ; facultatif, sert à PickBossPoint. */
@@ -181,6 +183,11 @@ public:
 	void AddAmbush(const TArray<FBSWaveEntry>& Entries, const TArray<FVector2D>& Points, const FBSWaveInput& In, TArray<FBSWaveEvent>& Out);
 	/** Renfort appelé par le boss, écarté des héros ; ignoré hors du combat de boss. */
 	void AddBossAdd(const FString& TypeId, const FVector2D& Point, const FBSWaveInput& In, TArray<FBSWaveEvent>& Out);
+	/**
+	 * Un ennemi de plus pendant une vague (elle ne finit pas sans lui) ou un boss (renfort) : annoncé au sol comme les autres,
+	 * jamais collé à un héros.
+	 */
+	void AddExtra(const FBSWaveEntry& Entry, const FVector2D& Point, const FBSWaveInput& In, TArray<FBSWaveEvent>& Out);
 	/** Point d'arrivée d'un boss sans porte à lui ; le boss final arrive devant le héros. Consomme « spawns » comme Godot. */
 	FVector2D PickBossPoint(bool bFinalBoss, const FBSWaveInput& In);
 
@@ -212,6 +219,8 @@ public:
 	bool HoldsPaceClock() const { return bHoldsPace; }
 	/** Un boss vient après la pause en cours. */
 	bool IsBossNext() const;
+	/** Pendant une pause : types qui sortent pour la première fois à la vague suivante (« tireur,petard »), ou « elites » ; vide : rien de neuf, ou un boss. Ne tire aucun hasard. */
+	FString GetNewcomers() const;
 	/** Ennemis encore à annoncer / déjà annoncés. */
 	int32 GetQueuedCount() const { return Queue.Num(); }
 	int32 GetAnnouncedCount() const;

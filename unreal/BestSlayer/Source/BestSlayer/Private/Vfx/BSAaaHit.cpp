@@ -38,6 +38,9 @@ bool FBSAaaHitConfig::Load(const FBSFlatJson& Feedback, const FBSFlatJson& Enemi
 	CritEmission = RimNum(TEXT(".crit_emission"));
 	Sharpness = RimNum(TEXT(".hit_sharpness"));
 	Tint = RimNum(TEXT(".hit_tint"));
+	ReachCm = Feedback.NumberOr(TEXT("rim.hit_reach_cm"), 0.f);
+	ReachPart = Feedback.NumberOr(TEXT("rim.hit_reach_part"), 0.f);
+	Far = Feedback.NumberOr(TEXT("rim.hit_far"), 1.f);
 	Hit = Hex(TEXT("rim.hit_color"));
 	SquashLight = Num(Feedback, TEXT("hit_common.squash.light"));
 	SquashHeavy = Num(Feedback, TEXT("hit_common.squash.heavy"));

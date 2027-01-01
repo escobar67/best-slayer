@@ -367,9 +367,9 @@ void FBSNetReplicator::SetStatus(const TArray<int32>& Values, const FString& Spe
 void FBSNetReplicator::SetDowns(const FBSNetEvent& Downs)
 {
 	FBSNetEvent Rounded(EBSNetEvent::Downs);   // clé sans les secondes qui s'écoulent : emplacement et réanimation à 2 %
-	for (int32 I = 0; I + 3 < Downs.Fields.Num(); I += 4)
+	for (int32 I = 0; I + 4 < Downs.Fields.Num(); I += 5)
 	{
-		Rounded.Int(Downs.IntAt(I)).Num(0.0).Num(BSNetWire::RoundAway(Downs.NumAt(I + 2) * 50.f)).Vec(FVector::ZeroVector);
+		Rounded.Int(Downs.IntAt(I)).Num(0.0).Num(BSNetWire::RoundAway(Downs.NumAt(I + 2) * 50.f)).Vec(FVector::ZeroVector).Int(Downs.IntAt(I + 4));
 	}
 	const TArray<uint8> Key = BSNetReplicatorKeys::KeyOf(Rounded);
 	bDownsDirty = bDownsDirty || (!BSNetReplicatorKeys::SameBytes(Key, DownsKey) && (DownsKey.Num() > 0 || Downs.Fields.Num() > 0));

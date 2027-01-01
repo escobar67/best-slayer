@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimInstanceProxy.h"
+#include "Animation/BSBodyDriver.h"
 #include "Presentation/BSClipRules.h"
 #include "BSClipAnimInstance.generated.h"
 
@@ -13,6 +14,8 @@ struct FBSClipPlayback
 {
 	UAnimSequence* Sequence = nullptr;
 	float Time = 0.f;
+	/** Temps écoulé après la fin d'un clip sans boucle (s) : un geste écrit finit son retour. */
+	float Over = 0.f;
 	float Rate = 1.f;
 	bool bLoop = false;
 	/** Bras gauche et droit échangés. */
@@ -28,11 +31,33 @@ struct FBSBoneSpin
 	float Angle = 0.f;
 };
 
+/** Geste d'un boss prêt à poser : os, rotations (rad) et montée du corps (cm) dans le repère du maillage. */
+struct FBSBodyGesture
+{
+	TArray<FName> Bones;
+	TArray<FVector> Turns;
+	/** Par os : déplacement (repère et unités du maillage) et part de taille ajoutée. */
+	TArray<FVector> Moves;
+	TArray<float> Grows;
+	FVector Lift = FVector::ZeroVector;
+};
+
 /** Chaîne posée par la physique (BSBossRemains) : os du poing au crochet, et leurs articulations plus le bout, dans le repère du maillage. */
 struct FBSBoneRope
 {
 	TArray<FName> Bones;
 	TArray<FVector> Points;
+	/** Pointe du crochet dans le repère de son os, où elle doit regarder (repère du maillage), et part de ce tour ; 0 : libre. */
+	FVector Prong = FVector::ZeroVector;
+	FVector ProngTo = FVector::ZeroVector;
+	double ProngShare = 0.0;
+};
+
+/** Corps qui tombe de son poids (BSBossRemains) : place entière de certains os dans le repère du maillage, les autres suivent. */
+struct FBSBoneLay
+{
+	TArray<FName> Bones;
+	TArray<FTransform> Places;
 };
 
 /** Côté évaluation (fils de travail) : copie de l'état du jeu à chaque image, pile de clips et leurs poids. */
@@ -48,14 +73,21 @@ struct FBSClipAnimProxy : public FAnimInstanceProxy
 	FVector FlinchAxis = FVector::ZeroVector;
 	float FlinchAngle = 0.f;
 	TArray<TPair<FName, float>> FlinchBones;
+	FBSBodyGesture Gesture;
 	TArray<FBSBoneSpin> Spins;
 	FBSBoneRope Rope;
+	FBSBoneLay Lay;
 	/** Os de bras → os d'en face, parents d'abord. */
 	TArray<TPair<FName, FName>> ArmPairs;
+	/** Corps vivant : jambes, pieds, regard, choc, souffle (BSBodyPose). Éteint ou non relié : fondu enchaîné d'origine. */
+	FBSBodyRunner Living;
 
 protected:
 	virtual void PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds) override;
 	virtual bool Evaluate(FPoseContext& Output) override;
+	/** Pose avant les pieds : clips (et allure), penché du coup, pièces tournantes, geste de riposte. */
+	void EvaluateClips(FPoseContext& Output);
+	void EvaluateRope(FPoseContext& Output) const;
 };
 
 /**
@@ -101,10 +133,20 @@ public:
 	/** Os qui tournent sur eux-mêmes par-dessus le clip ; liste vide : aucun. */
 	void SetSpins(const TArray<FBSBoneSpin>& InSpins) { Spins = InSpins; }
 	const TArray<FBSBoneSpin>& GetSpins() const { return Spins; }
+	/** Os tournés par le geste d'une riposte de boss, sous les pieds tenus et le choc ; geste vide : aucun. */
+	void SetGesture(const FBSBodyGesture& InGesture);
+	const FBSBodyGesture& GetGesture() const { return Gesture; }
+
+	/** Corps vivant de ce personnage ; à régler une fois par le présentateur. */
+	FBSBodyDriver& Body() { return Living; }
+	const FBSBodyDriver& Body() const { return Living; }
 
 	/** Chaîne couchée par la physique, à la place du clip ; vide : aucune. */
 	void SetRope(const FBSBoneRope& InRope) { Rope = InRope; }
 	const FBSBoneRope& GetRope() const { return Rope; }
+	/** Corps posé par sa chute, à la place du clip et des pieds tenus ; vide : aucun. La chaîne se pose par-dessus. */
+	void SetLay(const FBSBoneLay& InLay) { Lay = InLay; }
+	const FBSBoneLay& GetLay() const { return Lay; }
 
 	/** État lu par le proxy (fil du jeu). */
 	const TArray<FBSClipPlayback>& GetClips() const { return Clips; }
@@ -126,10 +168,13 @@ private:
 	FVector FlinchAxis = FVector::ZeroVector;
 	float FlinchAngle = 0.f;
 	TArray<FBSBoneSpin> Spins;
+	FBSBodyGesture Gesture;
 	FBSBoneRope Rope;
+	FBSBoneLay Lay;
 	TArray<TPair<FName, FName>> ArmPairs;
+	FBSBodyDriver Living;
 
 	/** Lâche les Count clips les plus anciens. */
 	void DropOldest(int32 Count);
-	static void Advance(FBSClipPlayback& Clip, float Dt);
+	void Advance(FBSClipPlayback& Clip, float Dt) const;
 };

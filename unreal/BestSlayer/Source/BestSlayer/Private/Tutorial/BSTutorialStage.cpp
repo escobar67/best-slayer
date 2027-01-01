@@ -10,12 +10,13 @@
 #include "Components/SceneComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
-#include "Data/BSGameDataSubsystem.h"
+#include "Data/BSGamePaths.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/HUD.h"
 #include "Hero/Breche/BSBrecheComponent.h"
+#include "Hero/Common/BSHeroReflexLink.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Kismet/GameplayStatics.h"
 #include "Match/BSMatchFx.h"
@@ -37,6 +38,7 @@
 #include "UI/Menus/BSMenuTravel.h"
 #include "Vfx/BSVfxRecipes.h"
 #include "Vfx/BSVfxWorld.h"
+#include "Core/BSLangue.h"
 
 namespace BSTutorialStageDetail
 {
@@ -101,8 +103,7 @@ bool ABSTutorialStage::Begin(ABSTrainingController& InPlayer)
 	FBSFlatJson Art;
 	const bool bRead = BSFlatJsonLoader::LoadDataFile(TEXT("tutorial.json"), Json, Errors) && BSTutorial::Parse(Json, Config, Errors)
 		&& BSFlatJsonLoader::LoadDataFile(TEXT("loot_items.json"), Loot, Errors);
-	const FString ArtPath = FPaths::Combine(UBSGameDataSubsystem::ResolveDataDirectory(), TEXT(".."), TEXT("ui"), TEXT("cards"));
-	BSFlatJsonLoader::LoadFile(FPaths::Combine(ArtPath, TEXT("card_art.json")), Art, Errors); // sans elle : cartes sans emblème
+	BSFlatJsonLoader::LoadFile(BSGamePaths::Asset(TEXT("ui/cards/card_art.json")), Art, Errors); // sans elle : cartes sans emblème
 	for (const FString& Error : Errors)
 	{
 		UE_LOG(LogBestSlayer, Error, TEXT("Tutoriel : %s"), *Error);
@@ -183,6 +184,7 @@ bool ABSTutorialStage::Begin(ABSTrainingController& InPlayer)
 	BSTrainingHeroes::SetShield(InPlayer.GetPawn(), true);
 	Overlay = MakeShared<FBSTutorialOverlay>(Catalog, Config, Model);
 	ReadHero(*Overlay);
+	WriteSounds(*Overlay);
 	OnSettings();
 	InPlayer.SetOverlay(Overlay);
 	BindCombos();
@@ -390,6 +392,7 @@ void ABSTutorialStage::BindCombos()
 	{
 		return;
 	}
+	BSHeroReflexLink::Listen(*Body, this, [this](const FBSHeroReflexEvent& Event) { ShowCombo(Coach.Hear(Event)); });
 	if (UBSHeroCombatComponent* Fantassin = Body->FindComponentByClass<UBSHeroCombatComponent>())
 	{
 		FantassinMoves = Fantassin->OnCombatEvent.AddWeakLambda(this, [this](const FBSCombatEventData& Event)
@@ -437,6 +440,7 @@ void ABSTutorialStage::HandleDemain9Move(const FBSDemain9EventInfo& Event)
 	if (Event.Kind == EBSDemain9EventKind::SwingStart) { NoteSwing(Event.Step, Event.bFinisher); }
 	if (Event.Kind != EBSDemain9EventKind::Cue) { return; }
 	if (Event.Cue == EBSDemain9CueKind::DashFollowUp) { ShowCombo(TEXT("dash_followup")); }
+	else if (Event.Cue == EBSDemain9CueKind::EchoRipe) { ShowCombo(TEXT("echo_ripe")); }
 	else if (Event.Cue == EBSDemain9CueKind::ChargeFollowUp) { ShowCombo(TEXT("charge_followup")); }
 }
 
@@ -462,6 +466,7 @@ void ABSTutorialStage::WatchHero(float Dt)
 		Body->GetCharacterMovement()->StopMovementImmediately();
 		Body->SetActorLocation(Place->GetHeroStart().GetLocation() + FVector(0.0, 0.0, 10.0), false, nullptr, ETeleportType::TeleportPhysics);
 	}
+	if (const FBSHeroReflex* Reflex = BSHeroReflexLink::Of(*Body)) { ShowCombo(Coach.Watch(*Reflex)); }
 	const FVector Feet = HeroFeet();
 	const bool bFalling = Body->GetCharacterMovement()->IsFalling();
 	const float Dash = Rig->GetDashCooldown();
@@ -592,7 +597,7 @@ void ABSTutorialStage::ReadScreen()
 		const FBSMenuStation& S = Stations[I];
 		const FVector2D Plan(S.X, S.Z);
 		FBSMenuHubLabel Label;
-		Label.Text = S.Title;
+		Label.Text = PC->GetCatalog().T(FString(TEXT("tuto.station.")) + S.Id); // la langue peut changer pendant la leçon
 		Label.Tint = S.Color;
 		Label.bInside = I == NearStation;
 		Label.Distance = static_cast<float>(FVector2D::Distance(At, Plan));
@@ -607,10 +612,10 @@ void ABSTutorialStage::ReadScreen()
 			continue; // un mannequin au repos se passe de nom : l'écran reste dégagé
 		}
 		FBSMenuHubLabel Label;
-		Label.Text = TEXT("MANNEQUIN");
+		Label.Text = BS_TR("Mannequin");
 		Label.Sub = FString::FromInt(Target.Meter.GetLast());
-		if (!Target.Meter.GetLastMove().IsEmpty()) { Label.Sub += TEXT("  ·  ") + Target.Meter.GetLastMove(); }
-		Label.Sub += FString::Printf(TEXT("  ·  %d dégâts/s"), FMath::RoundToInt(Target.Meter.Dps(Overlay->Time)));
+		if (!Target.Meter.GetLastMove().IsEmpty()) { Label.Sub += TEXT("  ·  ") + BSLangue::Tr(Target.Meter.GetLastMove()); }
+		Label.Sub += FString(TEXT("  ·  ")) + BS_SAY("%d dégâts/s", FMath::RoundToInt(Target.Meter.Dps(Overlay->Time)));
 		Label.Distance = static_cast<float>(FVector2D::Distance(At, Target.At));
 		Label.bInFront = Project(PointAt(Target.At, BSMenuHub::DummyLabelHeight), Label.Anchor);
 		Overlay->Labels.Add(Label);

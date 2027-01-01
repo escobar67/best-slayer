@@ -94,7 +94,11 @@ enum class EBSEnemyAction : uint8
 	/** Soigneur : les soins partent. */
 	Heal,
 	/** Volant : balayage du piqué sur le pas écoulé. */
-	DiveSweep
+	DiveSweep,
+	/** Deuxième attaque, commune à tous les types (BSLateAttack.h). */
+	Late,
+	/** Bestiaire : le coup part dans ses zones (BSBestiaryBrains.h). */
+	StrikeZones
 };
 
 /** Réponse du cerveau pour un pas. */
@@ -397,6 +401,20 @@ struct BESTSLAYER_API FBSOrbState
 	float ReflectDamageMult = 2.f;
 	bool bReflected = false;
 
+	/**
+	 * Orbe de garde (Tireur, deuxième attaque) : elle file GuardTravel cm, s'arrête GuardHold s, vise, puis repart à
+	 * GuardReturnSpeed. GuardTravel à 0 : une orbe ordinaire. Un renvoi du héros annule tout.
+	 */
+	float GuardTravel = 0.f;
+	float GuardHold = 0.f;
+	float GuardReturnSpeed = 0.f;
+	/** Arrêtée en l'air ; temps restant avant qu'elle reparte. */
+	bool bHolding = false;
+	float HoldLeft = 0.f;
+	bool IsGuard() const { return GuardTravel > 0.f || bHolding; }
+	/** Elle s'arrête et vise dans Aim (au moment où Advance rend bStopped). */
+	void AimBack(const FVector& Aim);
+
 	/** Durée de vie après un renvoi (s, projectile.gd). */
 	static constexpr float ReflectedLifetime = 3.f;
 	/** Recul de l'orbe sur le héros (m/s) et sur un ennemi une fois renvoyé (projectile.gd). */
@@ -405,6 +423,9 @@ struct BESTSLAYER_API FBSOrbState
 
 	/** Avance d'un pas ; renvoie le déplacement (cm). Faux dans bAlive quand la durée de vie est écoulée. */
 	FVector Advance(float Dt, bool& bAlive);
+	/** Ce pas : l'orbe de garde vient de s'arrêter, ou de repartir. */
+	bool bStopped = false;
+	bool bReleased = false;
 
 	/** Renvoi (une seule fois) vers NewDirection, mise à plat ; faux si déjà renvoyé. */
 	bool Reflect(const FVector& NewDirection);

@@ -19,6 +19,7 @@
 #include "Vfx/BSAaaExtra.h"
 #include "Vfx/BSAaaWorld.h"
 #include "Vfx/BSDemainFx.h"
+#include "Vfx/BSSoftLamp.h"
 #include "Vfx/BSVfxWorld.h"
 
 namespace
@@ -26,9 +27,9 @@ namespace
 	/** Code couleur du jeu, en linéaire. */
 	FLinearColor MatchDamageColor(FName Type)
 	{
-		if (Type == TEXT("feu")) { return FLinearColor(1.f, 0.32f, 0.04f); }
-		if (Type == TEXT("faille")) { return FLinearColor(0.42f, 0.13f, 1.f); }
-		if (Type == TEXT("foudre")) { return FLinearColor(0.12f, 0.42f, 1.f); }
+		if (Type == TEXT("feu")) { return FLinearColor::FromSRGBColor(FColor(255, 138, 31)); }
+		if (Type == TEXT("faille")) { return FLinearColor::FromSRGBColor(FColor(155, 77, 255)); }
+		if (Type == TEXT("foudre")) { return FLinearColor::FromSRGBColor(FColor(63, 168, 255)); }
 		return FLinearColor(0.62f, 0.78f, 0.86f);
 	}
 
@@ -77,6 +78,7 @@ void ABSMatchFx::BeginPlay()
 		Light->SetAttenuationRadius(FMath::Min(Config.LightRangeM * 100.f, ABSAaaWorld::HitLightRangeCm));
 		Light->SetCastShadows(false);
 		Light->SetLightingChannels(true, true, false);
+		BSSoftLamp::Dress(*Light, Light->AttenuationRadius);
 		Light->SetVisibility(false);
 		Light->RegisterComponent();
 		Lights.Add(Light);
@@ -185,8 +187,8 @@ void ABSMatchFx::ShowNumber(const AActor& Target, int32 Damage, bool bCrit, FNam
 	const IBSHittable* Hittable = Cast<IBSHittable>(&Target);
 	const bool bOwnPoint = Hittable && Hittable->GetStrikePoint(Hero->GetActorLocation(), At);
 	FVector Label = At;
-	// Au-dessus de la tête des petits, à hauteur de regard sur un boss
-	Label.Z = bOwnPoint ? At.Z + 110.0 : FMath::Min(Center.Z + Half + 15.0, At.Z + 110.0);
+	// Au-dessus de la barre de vie des petits, à hauteur de regard sur un boss
+	Label.Z = bOwnPoint ? At.Z + 110.0 : FMath::Min(Center.Z + Half + 52.0, At.Z + 110.0);
 	Numbers.bBusy = ABSVfxWorld::IsCrowded(this);
 	const int32 Before = Numbers.GetBorn();
 	Numbers.Add(static_cast<int32>(Target.GetUniqueID()), static_cast<float>(GetWorld()->GetTimeSeconds()), static_cast<float>(Damage), bCrit, Label,

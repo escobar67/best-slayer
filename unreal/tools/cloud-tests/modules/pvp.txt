@@ -23,6 +23,9 @@ Private/Arena/BSFonderieKit.cpp
 Private/Core/BSSaveJson.cpp
 Private/Core/BSSettingsModel.cpp
 Private/PvP/BSPvpHud.cpp
+Private/PvP/BSPvpItems.cpp
+Private/PvP/BSPvpAuras.cpp
+Private/PvP/Tests/BSPvpItemsTest.cpp
 Private/PvP/BSPvpVitals.cpp
 Private/PvP/BSPvpEnd.cpp
 Private/PvP/BSPvpLobby.cpp
@@ -41,6 +44,16 @@ Private/UI/Hud/BSRunHudStats.cpp
 Private/UI/Hud/BSRunOfferBoard.cpp
 Private/UI/Menus/BSMenuCatalog.cpp
 Private/UI/Menus/BSMenuDraw.cpp
+Private/UI/BSComfort.cpp
+Private/UI/Hud/BSRunHudFocus.cpp
+Private/UI/Hud/BSRunHudBoard.cpp
+Private/UI/Hud/BSRunHudGauges.cpp
+Private/UI/Hud/BSRunHudBoss.cpp
+Private/UI/Hud/BSFoeBars.cpp
+Private/UI/Hud/BSRunHudCaptions.cpp
+Private/UI/Hud/BSLockMark.cpp
+Private/UI/Menus/BSKeyGlyph.cpp
+Private/UI/Menus/BSTextFit.cpp
 Private/UI/Menus/BSMenuPage.cpp
 Private/UI/Menus/BSMenuPause.cpp
 Private/UI/Menus/BSMenuSeed.cpp
@@ -76,10 +89,14 @@ Private/PvP/Tests/BSPvpScreensTest.cpp
 Private/PvP/Tests/BSPvpFxTest.cpp
 Private/PvP/Tests/BSPvpVitalsTest.cpp
 Private/PvP/Tests/BSPvpDuelGuardTest.cpp
+Private/PvP/Tests/BSPvpSettingsTest.cpp
 Private/PvP/Tests/BSPvpOfferBandTest.cpp
 Private/PvP/Tests/BSPvpForgeTest.cpp
 Private/PvP/Tests/BSPvpForgeBandTest.cpp
 # Forge du Débordement : règles de la forge solo
+# Cartes et objets de duel (E5)
+Private/Progression/BSLootOffer.cpp
+Private/Progression/BSPvpCards.cpp
 Private/Progression/BSItemCatalog.cpp
 Private/Progression/BSWallet.cpp
 Private/Items/BSItemStatMap.cpp
@@ -90,6 +107,7 @@ Private/Items/BSEnchantments.cpp
 Private/Items/BSHeroInventory.cpp
 Private/Items/BSWeaponForge.cpp
 Private/Items/BSItemEffects.cpp
+Private/Items/BSItemGesture.cpp
 Private/Items/BSItemsData.cpp
 Private/Hub/BSForgeSheetModel.cpp
 Private/Hub/BSForgeSession.cpp

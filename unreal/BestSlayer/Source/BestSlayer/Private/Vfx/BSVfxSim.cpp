@@ -1,5 +1,6 @@
 #include "Vfx/BSVfxSim.h"
 
+#include "Vfx/BSBrokenGround.h"
 #include "Vfx/BSVfxFeedback.h"
 
 namespace BSVfxSimDetail
@@ -8,13 +9,38 @@ namespace BSVfxSimDetail
 
 	/** À plus de tant de fois sa taille, une pierre naît sans sa cassure à mi-hauteur : elle ne se verrait pas. */
 	constexpr float SmallTimes = 13.f;
-	/** Une dalle d'onde ne vit que 1,1 m de course : l'œil n'a pas le temps d'y lire une cassure. */
-	constexpr float WaveTimes = 7.f;
 
 	/** 1 loin de l'œil, 0 contre lui : ce qui reste derrière le héros ne grossit pas devant la caméra. */
 	float FarFrom(const FVector& At, const FVector& Camera, float NearCm)
 	{
 		return NearCm > 0.f ? BSVfxMath::SmoothStep(NearCm * 0.4f, NearCm, static_cast<float>((At - Camera).Size())) : 1.f;
+	}
+
+	/** Tout éclat ou débris entre l'œil et le héros s'efface avant de cacher le combat ; à la distance du héros il est entier. */
+	constexpr float EyeGlowCm = 330.f;
+	constexpr float EyeSolidCm = 260.f;
+	/** Plus grande part de la distance à l'œil qu'une pierre du héros occupe, en hauteur : un quart d'image, jamais un mur. */
+	constexpr float StoneSpan = 0.24f;
+	/** De même pour la demi-taille d'un débris et pour un éclat de lumière. */
+	constexpr float ChunkSpan = 0.042f;
+	constexpr float ShardSpan = 0.03f;
+
+	/** Taille tenue sous Span fois la distance à l'œil. */
+	float Capped(float SizeCm, const FVector& At, const FVector& Eye, float Span)
+	{
+		return FMath::Min(SizeCm, static_cast<float>((At - Eye).Size()) * Span);
+	}
+
+	/** Part de sa taille que garde une pierre vue d'ici : nulle contre l'œil (de n'importe quel bout), tenue à StoneSpan plus loin.
+	 *  Une pierre d'ennemi garde sa taille, qui dit où il frappe ; elle ne s'efface que collée à l'œil. */
+	float StoneShare(const FBSVfxSpike& S, const FVector& Eye)
+	{
+		const FVector Way = S.Dir.GetSafeNormal() * static_cast<double>(S.HeightCm);
+		const double Along = FMath::Clamp(FVector::DotProduct(Eye - S.Base, Way) / FMath::Max(Way.SizeSquared(), 1.0), 0.0, 1.0);
+		const float Gap = FMath::Max(static_cast<float>((S.Base + Way * Along - Eye).Size()) - S.WidthCm * 0.5f, 0.f);
+		const bool bTells = S.bFoe || S.Omen != 0;
+		const float Clear = SmoothStep(EyeSolidCm * 0.4f, EyeSolidCm, bTells ? Gap * 2.f : Gap);
+		return bTells || S.bMonument ? Clear : Clear * Capped(S.HeightCm, S.Base + Way * 0.5, Eye, StoneSpan) / FMath::Max(S.HeightCm, 1.f);
 	}
 
 	/** Part de vie écoulée, ou −1 tant que le retard n'est pas passé (Age < 0). */
@@ -37,7 +63,12 @@ namespace BSVfxSimDetail
 		const FLinearColor& Side, const FLinearColor& Cap, int32 Seed, bool bFar = false, const FVector* Eye = nullptr)
 	{
 		const FVector Heart = Base + Top * 0.45;
-		const auto Face3 = [&](const FVector& A, const FVector& B, const FVector& C, const FLinearColor& Ca, const FLinearColor& Cb, const FLinearColor& Cc)
+		// Place sur la face, en mètres, V sous −2,5 : la matière y pose le grain de la pierre et ses fentes (M_VfxSolid)
+		const auto Lay = [Seed](const FVector& P, const FVector& O, const FVector& U, const FVector& W)
+		{
+			return FVector2D(FVector::DotProduct(P - O, U) * 0.01 + static_cast<double>(Seed % 5) * 0.37, -2.5 - FMath::Abs(FVector::DotProduct(P - O, W)) * 0.01);
+		};
+		const auto Face3 = [&](const FVector& A, const FVector& B, const FVector& C, const FLinearColor& Ca, const FLinearColor& Cb, const FLinearColor& Cc, const FVector& U)
 		{
 			if (Eye)
 			{
@@ -46,12 +77,14 @@ namespace BSVfxSimDetail
 				const double Turned = FVector::DotProduct(Raw, (*Eye - Mean).GetSafeNormal()) * (FVector::DotProduct(Raw, Mean - Heart) < 0.0 ? -1.0 : 1.0);
 				if (Turned < -0.1) { return; } // marge : la caméra peut avancer d'une image
 			}
-			Out.Tri(A, B, C, Ca, Cb, Cc, Sharp, Sharp, Sharp);
+			const FVector W = ((C - A) - U * FVector::DotProduct(C - A, U)).GetSafeNormal();
+			Out.Tri(A, B, C, Ca, Cb, Cc, Lay(A, A, U, W), Lay(B, A, U, W), Lay(C, A, U, W));
 		};
 		const auto Face4 = [&](const FVector& A, const FVector& B, const FVector& C, const FVector& D, const FLinearColor& Low, const FLinearColor& High)
 		{
-			Face3(A, B, C, Low, Low, High);
-			Face3(A, C, D, Low, High, High);
+			const FVector U = (B - A).GetSafeNormal();
+			Face3(A, B, C, Low, Low, High, U);
+			Face3(A, C, D, Low, High, High, U);
 		};
 		const auto Jit = [Seed](int32 I, int32 Salt) { return Hash(Seed * 7 + I, Salt) - 0.5f; };
 		const FVector Corner[4] = {-Du - Dv, Du - Dv, Du + Dv, -Du + Dv};
@@ -80,8 +113,9 @@ namespace BSVfxSimDetail
 			Face4(Mid[I], Mid[J], Lid[J], Lid[I], Rise0, Crest);
 		}
 		const FLinearColor Worn = Shade(Cap, 0.86f);
-		Face3(Lid[0], Lid[1], Lid[2], Cap, Worn, Cap);
-		Face3(Lid[0], Lid[2], Lid[3], Cap, Cap, Worn);
+		const FVector Flatly = (Lid[1] - Lid[0]).GetSafeNormal();
+		Face3(Lid[0], Lid[1], Lid[2], Cap, Worn, Cap, Flatly);
+		Face3(Lid[0], Lid[2], Lid[3], Cap, Cap, Worn, Flatly);
 	}
 
 	template <typename T>
@@ -115,6 +149,30 @@ namespace BSVfxSimDetail
 		Items.Add(Item);
 	}
 
+	/** Comme AddCapped, par étage : l'ambiance laisse sa place d'abord, puis le héros ; un danger ne cède qu'à un danger. */
+	template <typename T>
+	void AddByTier(TArray<T>& Items, const T& Item, int32 Cap)
+	{
+		if (Cap <= 0)
+		{
+			return;
+		}
+		if (Items.Num() >= Cap)
+		{
+			int32 Out = 0;
+			for (int32 I = 1; I < Items.Num(); ++I)
+			{
+				if (Items[I].Tier > Items[Out].Tier) { Out = I; }
+			}
+			if (Items[Out].Tier < Item.Tier)
+			{
+				return;
+			}
+			Items.RemoveAt(Out);
+		}
+		Items.Add(Item);
+	}
+
 	/** Comme AddCapped, mais une marque d'alerte ne laisse sa place qu'à une autre alerte : un danger annoncé reste lisible. */
 	template <typename T>
 	void AddKeepingOmens(TArray<T>& Items, const T& Item, int32 Cap)
@@ -125,12 +183,12 @@ namespace BSVfxSimDetail
 		}
 		if (Items.Num() >= Cap)
 		{
-			int32 Out = 0;
-			while (Out < Items.Num() && Items[Out].Omen != 0)
+			int32 Out = -1;
+			for (int32 I = 0; I < Items.Num(); ++I)
 			{
-				++Out;
+				if (Items[I].Omen == 0 && (Out < 0 || Items[I].Tier > Items[Out].Tier)) { Out = I; }
 			}
-			if (Out == Items.Num())
+			if (Out < 0)
 			{
 				if (Item.Omen == 0)
 				{
@@ -138,15 +196,19 @@ namespace BSVfxSimDetail
 				}
 				Out = 0;
 			}
+			else if (Item.Omen == 0 && Items[Out].Tier < Item.Tier)
+			{
+				return;
+			}
 			Items.RemoveAt(Out);
 		}
 		Items.Add(Item);
 	}
 
-	/** Rang d'une pierre : héros, coup ennemi, puis alerte. Budget plein, elle prend la place d'une pierre de rang égal ou inférieur, la plus avancée. */
+	/** Rang d'une pierre : ambiance, héros, monument de son ultime, coup ennemi, puis alerte. Budget plein, elle prend la place d'une pierre de rang égal ou inférieur, la plus avancée. */
 	inline int32 StoneRank(const FBSVfxSpike& S)
 	{
-		return S.Omen != 0 ? 2 : S.bFoe ? 1 : 0;
+		return S.Omen != 0 ? 3 : S.bFoe ? 2 : S.bMonument ? 1 : S.Tier == EBSVfxTier::Ambient ? -1 : 0;
 	}
 
 	inline void AddStone(TArray<FBSVfxSpike>& Items, const FBSVfxSpike& Item, int32 Cap)
@@ -183,6 +245,25 @@ namespace BSVfxSimDetail
 		}
 		Items.Add(Item);
 	}
+}
+
+void FBSVfxSim::SetDangers(const TFunction<float(const FVector&)>& InGap)
+{
+	bDangers = static_cast<bool>(InGap);
+	if (bDangers)
+	{
+		DangerGap = InGap; // gardé après la fin du danger, le temps que l'ambiance remonte
+	}
+}
+
+float FBSVfxSim::Quiet(EBSVfxTier InTier, const FVector& At) const
+{
+	if (InTier != EBSVfxTier::Ambient || QuietNow <= 0.f || Budget.QuietShare >= 1.f || !DangerGap)
+	{
+		return 1.f;
+	}
+	const float Near = 1.f - BSVfxMath::SmoothStep(Budget.QuietCm, Budget.QuietCm * 1.35f, DangerGap(At));
+	return FMath::Lerp(1.f, Budget.QuietShare, Near * QuietNow);
 }
 
 float FBSVfxSim::TakeFlash()
@@ -324,17 +405,17 @@ void FBSVfxSim::AddParticle(const FParticle& P)
 	{
 		return;
 	}
-	// Plafond atteint : un coup prend la place de l'ambiance, sinon de la particule la plus proche de sa fin
+	// Plafond atteint : l'étage le plus bas cède d'abord, puis, à étage égal, la particule la plus proche de sa fin
+	const auto Weight = [](const FParticle& Q) { return Q.bAmbient ? 10.f : 2.f * static_cast<float>(Q.Tier) + FMath::Min(Q.Age / FMath::Max(Q.Life, 0.01f), 1.f); };
 	int32 Worst = -1;
-	float WorstAge = 0.5f;
-	for (int32 I = 0; I < Particles.Num(); ++I)
+	float Most = 2.f * static_cast<float>(P.Tier) + 0.5f;
+	for (int32 I = 0; I < Particles.Num() && Most < 10.f; ++I)
 	{
-		const float Share = Particles[I].bAmbient ? 2.f : Particles[I].Age / FMath::Max(Particles[I].Life, 0.01f);
-		if (Share > WorstAge)
+		const float Share = Weight(Particles[I]);
+		if (Share > Most)
 		{
-			WorstAge = Share;
+			Most = Share;
 			Worst = I;
-			if (Particles[I].bAmbient) { break; }
 		}
 	}
 	if (Worst >= 0)
@@ -346,7 +427,7 @@ void FBSVfxSim::AddParticle(const FParticle& P)
 		// L'éclair d'une touche passe avant une poussière : il prend la place de la plus ancienne
 		for (FParticle& Old : Particles)
 		{
-			if (Old.Kind != EBSVfxPart::Flare)
+			if (Old.Kind != EBSVfxPart::Flare && Old.Tier >= P.Tier)
 			{
 				Old = P;
 				return;
@@ -397,12 +478,154 @@ void FBSVfxSim::Burst(const FBSVfxBurst& Preset, const FBSVfxEmit& Emit, const F
 		P.Seed = Id;
 		P.Color = Color;
 		P.bLoud = bFoeStones || bSignal;
+		P.Tier = Rank(EBSVfxTier::None, false);
 		P.bFar = P.Kind == EBSVfxPart::Chunk && SeenSmall(P.Pos, P.Size);
 		AddParticle(P);
 	}
 }
 
-void FBSVfxSim::TimeShards(const FVector& At, int32 Count, float SpeedM, float HangS, const FLinearColor& Color)
+int32 FBSVfxSim::CountPieces() const
+{
+	int32 Out = 0;
+	for (const FParticle& P : Particles) { Out += P.Piece != EBSVfxPiece::Block ? 1 : 0; }
+	return Out;
+}
+
+void FBSVfxSim::Shed(const FBSVfxRemains& From, const FVector& At, const FVector& Way, float Share, float SpreadCm, float SpeedM)
+{
+	using namespace BSVfxMath;
+	int32 Room = PiecesMax - CountPieces();
+	const FVector F = Way.IsNearlyZero() ? FVector(0, 0, 1) : Flat(Way);
+	for (const FBSVfxPieceLook& Look : From.Pieces)
+	{
+		// La part se tire au sort sous un morceau : un petit coup donne tantôt un os, tantôt un bout de drap
+		const float Want = static_cast<float>(Look.Count) * Share * Density;
+		int32 Count = FMath::FloorToInt(Want);
+		Count += Hash(++Serial, 20) < Want - static_cast<float>(Count) ? 1 : 0;
+		for (int32 I = 0; I < Count && Room > 0; ++I, --Room)
+		{
+			const int32 Id = ++Serial;
+			const bool bSoft = Look.Shape == EBSVfxPiece::Cloth;
+			const FVector Out = (Yaw(F, 210.f * (Hash(Id, 0) - 0.5f)) + FVector(0, 0, FMath::Lerp(0.25f, 1.2f, Hash(Id, 1)))).GetSafeNormal();
+			FParticle P;
+			P.Kind = EBSVfxPart::Chunk;
+			P.Piece = Look.Shape;
+			P.Pos = At + Yaw(F, 360.f * Hash(Id, 2)) * static_cast<double>(16.f * Hash(Id, 3)) + FVector(0, 0, SpreadCm * (2.f * Hash(Id, 4) - 1.f));
+			P.Vel = Out * (SpeedM * CmPerM * FMath::Lerp(0.6f, 1.25f, Hash(Id, 5)));
+			P.Life = bSoft ? FMath::Lerp(1.0f, 1.5f, Hash(Id, 6)) : FMath::Lerp(0.9f, 1.35f, Hash(Id, 6));
+			P.Size = FMath::Lerp(Look.Size0, Look.Size1, Hash(Id, 7));
+			P.Gravity = bSoft ? -620.f : -1750.f;
+			P.Damp = bSoft ? 2.6f : 0.4f; // le drap plane, le reste tombe
+			P.Floor = FloorZ;
+			P.Spin = 2.f * PI * Hash(Id, 8);
+			P.SpinRate = (bSoft ? 5.f : 15.f) * (Hash(Id, 9) * 2.f - 1.f);
+			P.Seed = Id;
+			P.Color = Look.Color;
+			P.bLoud = bFoeStones || bSignal;
+			P.Tier = Rank(EBSVfxTier::None, false);
+			P.bFar = SeenSmall(P.Pos, P.Size);
+			AddParticle(P);
+		}
+	}
+}
+
+void FBSVfxSim::BuildPiece(const FParticle& P, float SizeCm, const FVector& X, const FVector& Y, const FVector& Axis, const FLinearColor& Color, FBSVfxMesh& Solid) const
+{
+	using namespace BSVfxSimDetail;
+	const double S = SizeCm;
+	const FVector At = P.Pos;
+	const FLinearColor Pale = Mix(Color, FLinearColor(1.f, 1.f, 1.f), 0.14f), Dark(Color.R * 0.5f, Color.G * 0.5f, Color.B * 0.5f, 1.f);
+	switch (P.Piece)
+	{
+	case EBSVfxPiece::Bone:
+		// Fût mince, deux têtes
+		Block(Solid, At - Axis * S, X * (S * 0.13), Y * (S * 0.13), Axis * (S * 2.0), 0.9f, Color, Pale, P.Seed, true);
+		Block(Solid, At - Axis * (S * 1.15), X * (S * 0.3), Y * (S * 0.22), Axis * (S * 0.36), 0.7f, Pale, Pale, P.Seed + 1, true);
+		if (!P.bFar) { Block(Solid, At + Axis * (S * 0.8), X * (S * 0.26), Y * (S * 0.2), Axis * (S * 0.34), 0.6f, Pale, Pale, P.Seed + 2, true); }
+		break;
+	case EBSVfxPiece::Cloth:
+	{
+		// Lambeau étroit qui se tord : plis doux, bas effiloché. Large et plié net, il passait pour du carton
+		constexpr int32 Lengths = 6;
+		FVector L[Lengths + 1], R[Lengths + 1];
+		for (int32 I = 0; I <= Lengths; ++I)
+		{
+			const double T = static_cast<double>(I) / Lengths;
+			const double Wide = S * FMath::Lerp(0.34, 0.1, T) * (0.65 + 0.7 * Hash(P.Seed, 46 + I));
+			const double Twist = 1.5 * T * (Hash(P.Seed, 55) - 0.5f) + 0.25 * FMath::Sin(P.Age * 7.f);
+			const FVector Lie = X * FMath::Cos(Twist) + Y * FMath::Sin(Twist);
+			const FVector Mid = At + Axis * (S * (2.0 * T - 1.0)) + Y * (S * 0.34 * FMath::Sin(static_cast<float>(T) * 5.f + P.Age * 11.f + static_cast<float>(P.Seed % 7)));
+			L[I] = Mid - Lie * Wide + Axis * (I == Lengths ? S * 0.35 * Hash(P.Seed, 52) : 0.0);
+			R[I] = Mid + Lie * Wide - Axis * (I == Lengths ? S * 0.3 * Hash(P.Seed, 53) : 0.0);
+		}
+		for (int32 I = 0; I < Lengths; ++I)
+		{
+			const auto Fold = [&](int32 K) { return Mix(Dark, Color, 0.5f + 0.5f * FMath::Sin(static_cast<float>(K) * 1.7f + static_cast<float>(P.Seed % 5))); };
+			const FLinearColor A = Fold(I), B = Fold(I + 1);
+			// En mètres, V sous −2,5 : la matière y pose son grain (M_VfxSolid)
+			const auto Lay = [&](double Side, int32 K) { return FVector2D(S * 0.01 * Side + P.Seed % 5 * 0.37, -2.5 - S * 0.02 * K / Lengths); };
+			Solid.Quad(L[I], R[I], R[I + 1], L[I + 1], A, Mix(A, Dark, 0.4f), Mix(B, Dark, 0.4f), B, Lay(0.0, I), Lay(0.6, I), Lay(0.6, I + 1), Lay(0.0, I + 1));
+		}
+		break;
+	}
+	case EBSVfxPiece::Plate:
+	{
+		// Tôle pliée en deux pans, bord clair où le métal est à nu
+		const FVector Fold = Y * (S * 0.42);
+		const FVector A = At - X * S - Axis * (S * 0.6), B = At - X * (S * 0.8) + Axis * (S * 0.7), C = At + Fold - Axis * (S * 0.75), D = At + Fold + Axis * (S * 0.55), E = At + X * (S * 0.95) - Axis * (S * 0.4), G = At + X * (S * 0.7) + Axis * (S * 0.75);
+		const auto Lay = [&](double Side, double Along) { return FVector2D(S * 0.01 * Side + P.Seed % 5 * 0.37, -2.5 - S * 0.01 * Along); };
+		Solid.Quad(A, C, D, B, Dark, Color, Color, Pale, Lay(0.0, 0.0), Lay(1.0, 0.0), Lay(1.0, 1.3), Lay(0.0, 1.3));
+		Solid.Quad(C, E, G, D, Color, Pale, Color, Color, Lay(1.0, 0.0), Lay(2.0, 0.0), Lay(2.0, 1.2), Lay(1.0, 1.3));
+		if (!P.bFar)
+		{
+			const FVector Edge = Y * (S * -0.11);
+			Solid.Quad(A, C, C + Edge, A + Edge, Pale, Pale, Dark, Dark, Sharp, Sharp, Sharp, Sharp);
+			Solid.Quad(C, E, E + Edge, C + Edge, Pale, Pale, Dark, Dark, Sharp, Sharp, Sharp, Sharp);
+			Solid.Quad(E, G, G + Edge, E + Edge, Pale, Pale, Dark, Dark, Sharp, Sharp, Sharp, Sharp);
+		}
+		break;
+	}
+	case EBSVfxPiece::Glass:
+	{
+		// Éclat triangulaire à arête vive : une face claire, une sombre
+		const FVector Tip = At + Axis * (S * 1.3), Low = At - Axis * (S * 0.8) + X * (S * 0.25), Side = At + X * (S * 0.62), Back = At - X * (S * 0.4) - Axis * (S * 0.2), Ridge = At + Y * (S * 0.2);
+		const FLinearColor Glint = Mix(Color, FLinearColor(1.f, 1.f, 1.f), 0.45f);
+		Solid.Tri(Tip, Side, Ridge, Glint, Color, Glint, Sharp, Sharp, Sharp);
+		Solid.Tri(Side, Low, Ridge, Color, Dark, Glint, Sharp, Sharp, Sharp);
+		Solid.Tri(Low, Back, Ridge, Dark, Dark, Color, Sharp, Sharp, Sharp);
+		Solid.Tri(Back, Tip, Ridge, Dark, Color, Color, Sharp, Sharp, Sharp);
+		break;
+	}
+	case EBSVfxPiece::Ring:
+	{
+		// Roue ou cerclage cassé : il manque un quart du tour, deux dents
+		constexpr int32 Steps = 8;
+		const int32 Kept = P.bFar ? 5 : 6;
+		for (int32 I = 0; I < Kept; ++I)
+		{
+			const float A0 = 2.f * PI * static_cast<float>(I) / Steps, A1 = 2.f * PI * static_cast<float>(I + 1) / Steps;
+			const FVector D0 = X * FMath::Cos(A0) + Axis * FMath::Sin(A0), D1 = X * FMath::Cos(A1) + Axis * FMath::Sin(A1);
+			const double Out = S * (I % 3 == 1 ? 1.28 : 1.0);
+			Solid.Quad(At + D0 * (S * 0.62), At + D1 * (S * 0.62), At + D1 * Out, At + D0 * Out, Dark, Dark, Color, Color, Sharp, Sharp, Sharp, Sharp);
+			Solid.Quad(At + D0 * Out, At + D1 * Out, At + D1 * Out + Y * (S * 0.26), At + D0 * Out + Y * (S * 0.26), Pale, Pale, Color, Color, Sharp, Sharp, Sharp, Sharp);
+		}
+		break;
+	}
+	case EBSVfxPiece::Rod:
+	{
+		// Tige pliée : tube de cuivre, osier, rayon de roue
+		const FVector Knee = Axis * (S * 0.95) + X * (S * 0.5);
+		Block(Solid, At - Axis * (S * 1.1), X * (S * 0.1), Y * (S * 0.1), Axis * (S * 1.15), 0.95f, Color, Pale, P.Seed, true);
+		Block(Solid, At + Axis * (S * 0.02), X * (S * 0.095), Y * (S * 0.095), Knee, 0.8f, Color, Pale, P.Seed + 1, true);
+		break;
+	}
+	default:
+		// Rivet : petit, trapu, tête claire
+		Block(Solid, At, X * (S * 0.6), Y * (S * 0.6), Axis * (S * 0.75), 0.6f, Color, Pale, P.Seed, true);
+	}
+}
+
+void FBSVfxSim::TimeShards(const FVector& At, int32 Count, float SpeedM, float HangS, const FLinearColor& Color, const TArray<FLinearColor>* Hues)
 {
 	using namespace BSVfxMath;
 	for (int32 I = 0; I < Count; ++I)
@@ -418,7 +641,8 @@ void FBSVfxSim::TimeShards(const FVector& At, int32 Count, float SpeedM, float H
 		P.Size = FMath::Lerp(7.f, 16.f, Hash(Id, 3));
 		P.Spin = 2.f * PI * Hash(Id, 4);
 		P.Seed = Id;
-		P.Color = Color;
+		P.Color = Hues && Hues->Num() > 0 ? (*Hues)[Id % Hues->Num()] : Color;
+		P.Tier = Rank(EBSVfxTier::None, false);
 		AddParticle(P);
 	}
 }
@@ -427,6 +651,7 @@ void FBSVfxSim::Add(const FBSVfxTongue& T)
 {
 	FBSVfxTongue N = T;
 	N.bFoe = T.bFoe || bFoeStones || bSignal || T.Omen != 0;
+	N.Tier = Rank(T.Tier, T.Omen != 0);
 	N.Age = -T.DelayS;
 	N.Seed = ++Serial;
 	BSVfxSimDetail::AddKeepingOmens(Tongues, N, Budget.Tongues);
@@ -436,18 +661,20 @@ void FBSVfxSim::Add(const FBSVfxBlade& B)
 {
 	FBSVfxBlade N = B;
 	N.bFoe = B.bFoe || bFoeStones || bSignal;
+	N.Tier = Rank(B.Tier, false);
 	N.Age = -B.DelayS;
 	N.Seed = ++Serial;
-	BSVfxSimDetail::AddCapped(Blades, N, Budget.Blades);
+	BSVfxSimDetail::AddByTier(Blades, N, Budget.Blades);
 }
 
 void FBSVfxSim::Add(const FBSVfxSpear& S)
 {
 	FBSVfxSpear N = S;
 	N.bFoe = S.bFoe || bFoeStones || bSignal;
+	N.Tier = Rank(S.Tier, false);
 	N.Age = -S.DelayS;
 	N.Seed = ++Serial;
-	BSVfxSimDetail::AddCapped(Spears, N, Budget.Spears);
+	BSVfxSimDetail::AddByTier(Spears, N, Budget.Spears);
 }
 
 void FBSVfxSim::Add(const FBSVfxSpike& S)
@@ -456,6 +683,7 @@ void FBSVfxSim::Add(const FBSVfxSpike& S)
 	N.Age = -S.DelayS;
 	N.Seed = ++Serial;
 	N.bFoe = S.bFoe || bFoeStones;
+	N.Tier = Rank(S.Tier, S.Omen != 0);
 	Fit(N);
 	N.bFar = N.HeightCm < 35.f || SeenSmall(N.Base, N.HeightCm); // sous 35 cm, la cassure ne se lit jamais
 	BSVfxSimDetail::AddStone(Spikes, N, Budget.Spikes);
@@ -476,6 +704,10 @@ void FBSVfxSim::NoteFoeBlow(const FVector& At, float ReachCm)
 
 void FBSVfxSim::Fit(FBSVfxSpike& Stone) const
 {
+	if (Stone.bSolid && Stone.Omen == 0 && !Stone.bFoe && !bFoeStones)
+	{
+		Sight.Clear(Stone);
+	}
 	if (Fence.ReachCm <= 0.f || !Stone.bSolid)
 	{
 		return;
@@ -515,6 +747,7 @@ void FBSVfxSim::Fit(FBSVfxSpike& Stone) const
 void FBSVfxSim::Add(const FBSVfxLight& L)
 {
 	FBSVfxLight N = L;
+	N.Tier = Rank(L.Tier, false);
 	N.Age = -L.DelayS;
 	if (L.Rise < 0.15f && L.Life < 0.7f)
 	{
@@ -541,8 +774,8 @@ void FBSVfxSim::StartWave(const FBSVfxWave& W)
 	EndWave(W.Id);
 	FBSVfxWave N = W;
 	N.Density = Density;
-	N.Eye = LastEye;
-	N.bEye = bLastEye;
+	// Dalles à la taille de la course ; plus de quatre ondes à la fois : plus larges, aucune en moins
+	N.SideCm = (N.R1 < 700.f ? 60.f : N.R1 < 1500.f ? 78.f : 108.f) * (Waves.Num() >= 4 ? 1.4f : 1.f);
 	BSVfxSimDetail::AddCapped(Waves, N, 8);
 }
 
@@ -561,6 +794,7 @@ void FBSVfxSim::StartZone(const FBSVfxZone& Z)
 {
 	StopZone(Z.Id);
 	FBSVfxZone N = Z;
+	N.Tier = Rank(Z.Tier, false);
 	N.Density = Density;
 	N.Debt.Reset();
 	for (int32 I = 0; I < N.Kind.Layers.Num(); ++I)
@@ -685,6 +919,7 @@ void FBSVfxSim::FeedTrail(int32 Key, const FVector& At, float RadiusCm, float Li
 	Found->Ramp = Ramp;
 	Found->NearCm = NearCm;
 	Found->bFed = true;
+	Found->Tier = Rank(EBSVfxTier::None, false);
 	if (Found->Points.Num() > 0)
 	{
 		const double Gap = (At - Found->Points.Last().At).Size();
@@ -726,6 +961,7 @@ FVector FBSVfxWisp::Path(float T) const
 void FBSVfxSim::Add(const FBSVfxWisp& W)
 {
 	FBSVfxWisp N = W;
+	N.Tier = Rank(W.Tier, false);
 	N.Age = -W.DelayS;
 	N.Seed = ++Serial;
 	BSVfxSimDetail::AddCapped(Wisps, N, 40);
@@ -750,13 +986,16 @@ void FBSVfxSim::Hold(const FBSVfxBlade& B)
 	{
 		FBSVfxBlade N = B;
 		N.bFoe = B.bFoe || bFoeStones || bSignal;
+		N.Tier = Rank(B.Tier, false);
 		Held.Add(N);
 	}
 }
 
 void FBSVfxSim::Hold(const FBSVfxLight& L)
 {
-	HeldLights.Add(L);
+	FBSVfxLight N = L;
+	N.Tier = Rank(L.Tier, false);
+	HeldLights.Add(N);
 }
 
 void FBSVfxSim::Hold(const FBSVfxSpear& S)
@@ -765,6 +1004,7 @@ void FBSVfxSim::Hold(const FBSVfxSpear& S)
 	{
 		FBSVfxSpear N = S;
 		N.bFoe = S.bFoe || bFoeStones || bSignal;
+		N.Tier = Rank(S.Tier, false);
 		N.Age = S.Age > 0.f ? S.Age : N.Sweep * N.Life; // sans âge donné : tout juste déployée
 		N.Seed = S.Seed != 0 ? S.Seed : 901 + HeldSpears.Num(); // la même à chaque image : la matière ne scintille pas
 		HeldSpears.Add(N);
@@ -777,6 +1017,7 @@ void FBSVfxSim::Hold(const FBSVfxTongue& T)
 	{
 		FBSVfxTongue N = T;
 		N.bFoe = T.bFoe || bFoeStones || bSignal || T.Omen != 0;
+		N.Tier = Rank(T.Tier, T.Omen != 0);
 		HeldTongues.Add(N);
 	}
 }
@@ -808,6 +1049,7 @@ void FBSVfxSim::Step(float Dt)
 {
 	using namespace BSVfxMath;
 	HitShare.Step(Dt);
+	QuietNow = FMath::Clamp(QuietNow + (bDangers ? Dt : -Dt) / 0.12f, 0.f, 1.f);
 	for (int32 I = FoeBlows.Num() - 1; I >= 0; --I)
 	{
 		FoeBlows[I].Age += Dt;
@@ -1053,6 +1295,7 @@ void FBSVfxSim::EmitWave(FBSVfxWave& W, float Dt)
 void FBSVfxSim::EmitZone(FBSVfxZone& Z, float Dt)
 {
 	using namespace BSVfxMath;
+	const FBSVfxTierScope Same(*this, Z.Tier); // ses flammes et ses braises gardent son étage
 	const bool bBurst = Z.Kick >= 1.f;
 	Z.Kick = FMath::Max(Z.Kick - Dt / 0.2f, 0.f);
 	const bool bLane = Z.B > 0.f;
@@ -1165,6 +1408,79 @@ void FBSVfxSim::EmitZone(FBSVfxZone& Z, float Dt)
 	}
 }
 
+namespace BSVfxSightDetail
+{
+	/** Hauteur de la ligne œil-point au-dessus du pied de la pierre ; négatif si elle ne passe pas par elle. */
+	float Over(const FVector& Eye, const FVector& Point, const FBSVfxSpike& Stone)
+	{
+		const FVector Way(Point.X - Eye.X, Point.Y - Eye.Y, 0.0);
+		const FVector Mid = Stone.Base + Stone.Dir * static_cast<double>(Stone.HeightCm * 0.5f);
+		const FVector To(Mid.X - Eye.X, Mid.Y - Eye.Y, 0.0);
+		const double Far = Way.Size();
+		const double K = Far > 1.0 ? (To.X * Way.X + To.Y * Way.Y) / (Far * Far) : -1.0;
+		if (K <= 0.0 || K >= 1.0 || (To - Way * K).Size() > static_cast<double>(Stone.WidthCm) * 0.6)
+		{
+			return -1.f;
+		}
+		const double Above = Eye.Z + (Point.Z - Eye.Z) * K - Stone.Base.Z;
+		// Pierre d'une voûte, bien au-dessus de la ligne et de la tête de l'ennemi : elle ne cache rien
+		if (Stone.Dir.Z >= 0.0 && Above < -90.0) { return -1.f; }
+		return static_cast<float>(FMath::Max(Above, 0.0));
+	}
+}
+
+float FBSVfxSight::LowestOver(const FBSVfxSpike& Stone) const
+{
+	float Low = -1.f;
+	for (const FVector& Point : Points)
+	{
+		const float Pass = BSVfxSightDetail::Over(Eye, Point, Stone);
+		if (Pass >= 0.f && (Low < 0.f || Pass < Low)) { Low = Pass; }
+	}
+	return Low;
+}
+
+bool FBSVfxSight::Hides(const FBSVfxSpike& Stone, const FVector& Point) const
+{
+	const float Pass = BSVfxSightDetail::Over(Eye, Point, Stone);
+	return Pass >= 0.f && Pass < Stone.HeightCm * static_cast<float>(FMath::Abs(Stone.Dir.Z));
+}
+
+bool FBSVfxSight::Veils(const FVector& A, const FVector& B, float WidthCm) const
+{
+	constexpr int32 Steps = 12;
+	constexpr double BodyCm = 45.0;
+	const double Near = static_cast<double>(WidthCm) * 0.5 + BodyCm;
+	for (const FVector& Point : Points)
+	{
+		const FVector Way = Point - Eye;
+		const double Far = FMath::Max(Way.SizeSquared(), 1.0);
+		for (int32 I = 0; I <= Steps; ++I)
+		{
+			const FVector To = A + (B - A) * (static_cast<double>(I) / Steps) - Eye;
+			const double K = FVector::DotProduct(To, Way) / Far;
+			if (K > 0.0 && K < 1.0 && (To - Way * K).SizeSquared() < Near * Near) { return true; }
+		}
+	}
+	return false;
+}
+
+void FBSVfxSight::Clear(FBSVfxSpike& Stone) const
+{
+	constexpr float LowWallCm = 140.f, SlackCm = 12.f, StubCm = 45.f;
+	const float Pass = LowestOver(Stone);
+	if (Pass >= 0.f && Pass < Stone.HeightCm)
+	{
+		Stone.HeightCm = FMath::Clamp(Pass - SlackCm, StubCm, LowWallCm);
+	}
+}
+
+void FBSVfxSim::RankLights(TArray<FBSVfxLight>& Lamps)
+{
+	const auto Rank = [](const FBSVfxLight& L) { return L.Tier == EBSVfxTier::None ? EBSVfxTier::Strike : L.Tier; };
+	Lamps.Sort([Rank](const FBSVfxLight& A, const FBSVfxLight& B) { return Rank(A) != Rank(B) ? Rank(A) < Rank(B) : A.Now() > B.Now(); });
+}
+
 void FBSVfxSim::ZoneLights(TArray<FBSVfxLight>& Out) const
 {
 	for (const FBSVfxZone& Z : Zones)
@@ -1182,6 +1498,8 @@ void FBSVfxSim::ZoneLights(TArray<FBSVfxLight>& Out) const
 		L.Energy = Z.Kind.LightEnergy * On * Z.Intensity
 			* (1.f + Z.Kind.Flicker * FBSVfxZone::FlickerAt(Z.Age * Z.Kind.FlickerHz) + 1.5f * Z.Kick);
 		L.RangeCm = (bLane ? Z.A * 0.75f : Z.A) * Z.Kind.LightRangeMult;
+		L.Energy *= Quiet(Z.Tier, Z.At);
+		L.Tier = Z.Tier;
 		L.Life = 1.f;
 		Out.Add(L);
 	}
@@ -1190,6 +1508,7 @@ void FBSVfxSim::ZoneLights(TArray<FBSVfxLight>& Out) const
 		FBSVfxLight L = Steady;
 		L.Age = L.Rise = 0.f; // pleine énergie : c'est l'appelant qui la dose à chaque image
 		L.Life = 1.f;
+		L.Energy *= Quiet(L.Tier, L.At);
 		Out.Add(L);
 	}
 }
@@ -1249,17 +1568,19 @@ void FBSVfxSim::Build(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust,
 	LastEye = Camera;
 	bLastEye = true;
 	BuildParticles(Camera, Glow, Dust, Solid);
-	for (const FBSVfxTongue& T : Tongues) { BuildTongue(T, Camera, Glow); }
-	for (const FBSVfxBlade& B : Blades) { BuildBlade(B, false, Camera, Glow); }
-	for (const FBSVfxBlade& B : Held) { BuildBlade(B, true, Camera, Glow); }
-	for (const FBSVfxTongue& T : HeldTongues) { BuildTongue(T, Camera, Glow); }
-	for (const FBSVfxSpear& S : Spears) { BuildSpear(S, Camera, Glow); }
-	for (const FBSVfxSpear& S : HeldSpears) { BuildSpear(S, Camera, Glow); }
-	for (const FBSVfxSpike& S : Spikes) { BuildSpike(S, Glow, Solid); }
-	for (const FBSVfxWave& W : Waves) { BuildWave(W, Glow, Solid); }
-	for (const FBSVfxTrail& T : Trails) { BuildTrail(T, Camera, Glow); }
+	// L'ambiance baisse près d'un danger : même forme, moins de lumière
+	const auto Calmed = [this](auto Piece, const FVector& At) { Piece.Energy *= Quiet(Piece.Tier, At); return Piece; };
+	for (const FBSVfxTongue& T : Tongues) { BuildTongue(Calmed(T, T.Base), Camera, Glow); }
+	for (const FBSVfxBlade& B : Blades) { BuildBlade(Calmed(B, B.Center + B.Dir * static_cast<double>(B.R1 * 0.7f)), false, Camera, Glow); }
+	for (const FBSVfxBlade& B : Held) { BuildBlade(Calmed(B, B.Center), true, Camera, Glow); }
+	for (const FBSVfxTongue& T : HeldTongues) { BuildTongue(Calmed(T, T.Base), Camera, Glow); }
+	for (const FBSVfxSpear& S : Spears) { BuildSpear(Calmed(S, S.From + S.Dir * static_cast<double>(S.LengthCm * 0.5f)), Camera, Glow); }
+	for (const FBSVfxSpear& S : HeldSpears) { BuildSpear(Calmed(S, S.From + S.Dir * static_cast<double>(S.LengthCm * 0.5f)), Camera, Glow); }
+	for (const FBSVfxSpike& S : Spikes) { BuildSpike(Calmed(S, S.Base), Glow, Solid); }
+	for (const FBSVfxWave& W : Waves) { BuildWave(W, Glow); }
+	for (const FBSVfxTrail& T : Trails) { BuildTrail(Calmed(T, T.Points.Num() > 0 ? T.Points.Last().At : FVector::ZeroVector), Camera, Glow); }
 	for (const FBSVfxZone& Z : Zones) { BuildMelt(Z, Glow, Solid); }
-	for (const FBSVfxWisp& W : Wisps) { BuildWisp(W, Camera, Glow); }
+	for (const FBSVfxWisp& W : Wisps) { BuildWisp(Calmed(W, W.From), Camera, Glow); }
 	for (const FBSVfxPips& P : Pips) { BuildPips(P, Camera, Marks ? *Marks : Glow); }
 	for (const FBSVfxAnchor& A : Anchors)
 	{
@@ -1335,7 +1656,8 @@ void FBSVfxSim::BuildParticles(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMe
 		if (P.Kind == EBSVfxPart::Chunk)
 		{
 			// Débris : bloc 1 × 0,55 × 0,8 qui culbute et rentre dans le sol en fin de vie
-			const float S = Size * FMath::Clamp((1.f - T) / 0.2f, 0.f, 1.f) * 0.5f;
+			const float S = Capped(Size * FMath::Clamp((1.f - T) / 0.2f, 0.f, 1.f) * 0.5f, P.Pos, Camera, ChunkSpan) * FarFrom(P.Pos, Camera, EyeSolidCm);
+			if (S < 0.05f) { continue; }
 			const FVector Axis = FVector(Hash(P.Seed, 40) - 0.5f, Hash(P.Seed, 41) - 0.5f, Hash(P.Seed, 42) - 0.5f).GetSafeNormal();
 			FVector U, V;
 			Basis(Axis, U, V);
@@ -1345,10 +1667,17 @@ void FBSVfxSim::BuildParticles(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMe
 			const FVector Y = V * C - U * Sn;
 			const float Tone = FMath::Lerp(0.75f, 1.2f, Hash(P.Seed, 43));
 			const FLinearColor Col(P.Color.R * Tone, P.Color.G * Tone, P.Color.B * Tone, 1.f);
+			if (P.Piece != EBSVfxPiece::Block)
+			{
+				BuildPiece(P, S * 2.f, X, Y, Axis, Col, Solid);
+				continue;
+			}
 			Block(Solid, P.Pos - Axis * (S * 0.8f), X * S, Y * (S * 0.55f), Axis * (S * FMath::Lerp(1.2f, 2.3f, Hash(P.Seed, 45))), FMath::Lerp(0.55f, 0.95f, Hash(P.Seed, 44)), Col, Col, P.Seed, P.bFar);
 			continue;
 		}
-		const float Left = P.bLoud ? 1.f : FBSVfxFoeBlow::Left(FoeBlows, P.Pos);
+		const float Clear = FarFrom(P.Pos, Camera, EyeGlowCm);
+		if (Clear <= 0.f) { continue; }
+		const float Left = (P.bLoud ? 1.f : FBSVfxFoeBlow::Left(FoeBlows, P.Pos) * Quiet(P.Tier, P.Pos)) * Clear;
 		if (P.Kind == EBSVfxPart::Flare)
 		{
 			// Éclat en étoile irrégulière : jamais un disque
@@ -1370,12 +1699,12 @@ void FBSVfxSim::BuildParticles(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMe
 		}
 		if (P.Kind == EBSVfxPart::Shard)
 		{
-			const float S = Size * FMath::Clamp((P.Life - P.Age) / 0.12f, 0.f, 1.f);
+			const float S = Capped(Size, P.Pos, Camera, ShardSpan) * FMath::Clamp((P.Life - P.Age) / 0.12f, 0.f, 1.f);
 			const FVector D = FVector(FMath::Cos(P.Spin), FMath::Sin(P.Spin), Hash(P.Seed, 45) * 2.f - 1.f).GetSafeNormal();
 			const FVector Side = FVector::CrossProduct(D, View).GetSafeNormal();
 			// L'arrêt net se lit : éclat vif pendant l'élan, puis tenu plus bas
 			const FLinearColor Bright = BSVfxMath::WithAlpha(Mix(P.Color, FLinearColor(1.f, 1.f, 1.f), 0.35f), Alpha((P.Age < P.Dash ? 3.4f : 2.f) * Left, 1.f));
-			const FLinearColor Dim = BSVfxMath::WithAlpha(P.Color, Alpha(1.6f, 1.f));
+			const FLinearColor Dim = BSVfxMath::WithAlpha(P.Color, Alpha(1.6f * Clear, 1.f));
 			Glow.Tri(P.Pos - D * (S * 0.9f), P.Pos + Side * (S * 0.3f), P.Pos + D * (S * 0.9f), Dim, Bright, Dim, Sharp, Sharp, Sharp);
 			Glow.Tri(P.Pos - D * (S * 0.9f), P.Pos + D * (S * 0.9f), P.Pos - Side * (S * 0.3f), Dim, Dim, Dim, Sharp, Sharp, Sharp);
 			continue;
@@ -1411,11 +1740,38 @@ void FBSVfxSim::BuildParticles(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMe
 		const FVector Up = (Up0 * C - Right0 * S) * Size;
 		// Une bouffée collée à la caméra s'efface : jamais un écran bouché
 		const float Near = SmoothStep(80.f, 260.f, FMath::Sqrt(static_cast<float>(Puff.Dist)));
-		const FLinearColor Col = BSVfxMath::WithAlpha(P.Color, P.Alpha * FMath::Clamp(T / 0.12f, 0.f, 1.f) * (1.f - T) * Near * (P.bLoud ? 1.f : Calm));
+		const FLinearColor Col = BSVfxMath::WithAlpha(P.Color, P.Alpha * FMath::Clamp(T / 0.12f, 0.f, 1.f) * (1.f - T) * Near * (P.bLoud ? 1.f : Calm * Quiet(P.Tier, P.Pos)));
 		const float V = 10.f * static_cast<float>(1 + P.Seed % 8);
 		Dust.Quad(P.Pos - Right - Up, P.Pos + Right - Up, P.Pos + Right + Up, P.Pos - Right + Up, Col, Col, Col, Col,
 			FVector2D(0.0, V), FVector2D(1.0, V), FVector2D(1.0, V + 1.f), FVector2D(0.0, V + 1.f));
 	}
+}
+
+float FBSVfxSim::FlamePack(const FBSVfxTongue& T) const
+{
+	float Near = 0.f;
+	for (const FBSVfxTongue& Other : Tongues)
+	{
+		if (Other.bFoe || Other.Age < 0.f || Other.Age >= Other.Life || &Other == &T) { continue; }
+		const double Gap = FVector(Other.Base.X - T.Base.X, Other.Base.Y - T.Base.Y, 0.0).Size();
+		Near += FMath::Clamp(1.f - static_cast<float>(Gap) / 150.f, 0.f, 1.f);
+	}
+	// Elle-même (l'appel reçoit une copie) compte pour une
+	return FMath::Clamp((Near - 1.5f) / 4.f, 0.f, 1.f);
+}
+
+float FBSVfxSim::BeforeHero(const FVector& At, float RadiusCm, const FVector& Camera) const
+{
+	if (!bHeroAt) { return 1.f; }
+	const FVector Way(HeroAt.X - Camera.X, HeroAt.Y - Camera.Y, 0.0);
+	const double Length = Way.Size();
+	if (Length < 1.0) { return 1.f; }
+	const FVector Rel(At.X - Camera.X, At.Y - Camera.Y, 0.0);
+	const double Along = FVector::DotProduct(Rel, Way) / Length;
+	const float Aside = static_cast<float>(FMath::Abs(Rel.X * Way.Y - Rel.Y * Way.X) / Length);
+	if (Along <= 0.0 || Along >= Length) { return 1.f; }
+	const float Hides = 1.f - BSVfxMath::SmoothStep(40.f, 95.f, Aside - RadiusCm * 0.5f);
+	return 1.f - 0.72f * Hides * BSVfxMath::SmoothStep(0.f, 30.f, static_cast<float>(Length - Along));
 }
 
 void FBSVfxSim::BuildTongue(const FBSVfxTongue& T, const FVector& Camera, FBSVfxMesh& Glow) const
@@ -1435,12 +1791,15 @@ void FBSVfxSim::BuildTongue(const FBSVfxTongue& T, const FVector& Camera, FBSVfx
 	const float Room = T.bFoe ? 1.f : (1.f - 0.35f * BladeCalm) * FBSVfxFoeBlow::Left(FoeBlows, T.Base);
 	// Dix cœurs clairs superposés font du blanc : serrés, ils gardent la couleur du feu
 	const float Dye = 1.f - Room;
-	const FLinearColor Heart = Mix(T.Ramp.Core, Mix(T.Ramp.Body, T.Ramp.Deep, 0.25f), FMath::Min(Dye * 1.6f, 1.f));
+	// Même raison pour des flammes nées côte à côte : chacune rend un peu de sa lumière à ses voisines
+	const float Pack = T.bFoe ? 0.f : FlamePack(T);
+	const FLinearColor Heart = Mix(T.Ramp.Core, Mix(T.Ramp.Body, T.Ramp.Deep, 0.25f), FMath::Min(Dye * 1.6f + (T.bFoe ? 0.f : 0.42f) + 0.6f * Pack, 1.f));
 	const FLinearColor Flesh = Mix(T.Ramp.Body, T.Ramp.Deep, 0.45f * Dye);
-	const float Fade = (1.f - SmoothStep(0.55f, 1.f, L)) * Room;
+	const float Fade = (1.f - SmoothStep(0.55f, 1.f, L)) * Room * FarFrom(T.Base + FVector(0, 0, T.HeightCm * 0.4f), Camera, T.bFoe ? 0.f : EyeGlowCm)
+		* (T.bFoe ? 1.f : BeforeHero(T.Base, T.RadiusCm, Camera)) * (1.f - 0.45f * Pack);
 	constexpr int32 Rows = 8;
 	FVector Mid[Rows + 1];
-	FVector Half[Rows + 1];
+	FVector Half[2][Rows + 1];
 	FLinearColor Core[Rows + 1];
 	FLinearColor Edge[Rows + 1];
 	for (int32 R = 0; R <= Rows; ++R)
@@ -1450,11 +1809,17 @@ void FBSVfxSim::BuildTongue(const FBSVfxTongue& T, const FVector& Camera, FBSVfx
 		const float Sway = (FMath::Sin(T.Age * 11.f - V * 5.f + static_cast<float>(T.Seed)) + 0.5f * FMath::Sin(T.Age * 19.f - V * 9.f + 1.7f * static_cast<float>(T.Seed))) * V * V;
 		Mid[R] = T.Base + FVector(0, 0, H * V) + T.Lean * (H * V * V) + Right * (Sway * T.RadiusCm * 0.55f);
 		const float W = T.RadiusCm * (V < 0.22f ? FMath::Lerp(0.55f, 1.f, V / 0.22f) : FMath::Pow(1.f - (V - 0.22f) / 0.78f, 0.8f));
-		Half[R] = Right * W;
+		// Les deux bords se creusent chacun à leur rythme : une flamme qui lèche, pas une goutte lisse
+		for (int32 B = 0; B < 2; ++B)
+		{
+			const float Beat = static_cast<float>(T.Seed) * 2.3f + 2.6f * static_cast<float>(B);
+			const float Bite = 0.5f + 0.5f * FMath::Sin(V * 12.f - T.Age * 17.f + Beat);
+			Half[B][R] = Right * (W * (1.f - 0.62f * SmoothStep(0.12f, 0.6f, V) * Bite));
+		}
 		const float Detach = SmoothStep((L - 0.45f) * 1.4f - 0.25f, (L - 0.45f) * 1.4f + 0.05f, V);
-		const float A = Fade * Detach * (1.f - V * V * 0.55f);
+		const float A = Fade * Detach * (1.f - V * V * 0.55f) * FMath::Lerp(0.12f, 1.f, SmoothStep(0.f, 0.32f, V)); // le pied se fond dans le sol
 		Core[R] = BSVfxMath::WithAlpha(V < 0.45f ? Mix(Heart, Flesh, V / 0.45f) : Mix(Flesh, T.Ramp.Deep, (V - 0.45f) / 0.55f),
-			Alpha(T.Energy * FMath::Lerp(1.5f, 0.8f, V), A));
+			Alpha(T.Energy * (T.bFoe ? FMath::Lerp(1.5f, 0.8f, V) : FMath::Lerp(0.78f, 0.75f, V)), A));
 		Edge[R] = BSVfxMath::WithAlpha(T.Ramp.Deep, Alpha(T.Energy * 0.35f, A));
 	}
 	for (int32 R = 0; R < Rows; ++R)
@@ -1464,7 +1829,7 @@ void FBSVfxSim::BuildTongue(const FBSVfxTongue& T, const FVector& Camera, FBSVfx
 		for (int32 S = -1; S <= 1; S += 2)
 		{
 			const float Sf = static_cast<float>(S);
-			Glow.Quad(Mid[R], Mid[R] + Half[R] * Sf, Mid[R + 1] + Half[R + 1] * Sf, Mid[R + 1], Core[R], Edge[R], Edge[R + 1], Core[R + 1],
+			Glow.Quad(Mid[R], Mid[R] + Half[(S + 1) / 2][R] * Sf, Mid[R + 1] + Half[(S + 1) / 2][R + 1] * Sf, Mid[R + 1], Core[R], Edge[R], Edge[R + 1], Core[R + 1],
 				Tag(0.f, V0, T.Seed), Tag(Sf, V0, T.Seed), Tag(Sf, V1, T.Seed), Tag(0.f, V1, T.Seed));
 		}
 	}
@@ -1580,7 +1945,7 @@ void FBSVfxSim::BuildSpear(const FBSVfxSpear& S, const FVector& Camera, FBSVfxMe
 			// Fuseau : les deux bouts finissent en pointe, jamais coupés droit
 			const float W = T < 0.62f ? FMath::Lerp(0.02f, 1.f, SmoothStep(0.f, 0.62f, T)) : FMath::Lerp(1.f, 0.f, (T - 0.62f) / 0.38f);
 			const float Slim = S.TipCm > 0.f ? FMath::Lerp(S.TipThin, 1.f, SmoothStep(S.TipCm, S.TipCm * 1.6f, S.LengthCm * Head * (1.f - T))) : 1.f;
-			const float Far = FarFrom(Mid[I], Camera, S.NearCm) * Slim;
+			const float Far = FarFrom(Mid[I], Camera, FMath::Max(S.NearCm, EyeGlowCm)) * Slim;
 			const float Left = S.bFoe ? 1.f : FBSVfxFoeBlow::Left(FoeBlows, Mid[I]);
 			Half[I] = Wide * (W * Far);
 			const float Tear = SmoothStep(L * 1.3f - 0.4f, L * 1.3f - 0.05f, T);
@@ -1610,21 +1975,51 @@ void FBSVfxSim::BuildSpike(const FBSVfxSpike& S, FBSVfxMesh& Glow, FBSVfxMesh& S
 	}
 	const float Up = 1.f - FMath::Pow(1.f - FMath::Clamp(S.Age / FMath::Max(S.Rise, 0.01f), 0.f, 1.f), 3.f);
 	const float Down = FMath::Clamp((S.Age - S.Rise - S.Hold) / FMath::Max(S.Fall, 0.01f), 0.f, 1.f);
-	const float K = Up * (1.f - Down * Down);
+	const float Share = S.bSolid && bLastEye ? StoneShare(S, LastEye) : 1.f;
+	if (Share < 0.03f)
+	{
+		return;
+	}
+	const float K = Up * (1.f - Down * Down) * Share;
 	const FVector D = S.Dir.GetSafeNormal();
 	FVector U, V;
 	Basis(D, U, V);
 	const float Turn = 2.f * PI * Hash(S.Seed, 70);
-	const FVector X = (U * FMath::Cos(Turn) + V * FMath::Sin(Turn)) * (S.WidthCm * 0.5f);
-	const FVector Y = (V * FMath::Cos(Turn) - U * FMath::Sin(Turn)) * (S.WidthCm * 0.32f);
+	const FVector X = (U * FMath::Cos(Turn) + V * FMath::Sin(Turn)) * (S.WidthCm * 0.5f * Share);
+	const FVector Y = (V * FMath::Cos(Turn) - U * FMath::Sin(Turn)) * (S.WidthCm * 0.32f * Share);
 	const FVector Tip = D * (S.HeightCm * K);
+	if (S.bSolid && !S.Face.IsNearlyZero())
+	{
+		const FVector Wide = FVector::CrossProduct(D, S.Face).GetSafeNormal();
+		const FVector Deep = FVector::CrossProduct(Wide, D).GetSafeNormal();
+		const FVector Du = Wide * static_cast<double>(S.WidthCm * 0.5f * Share), Dv = Deep * static_cast<double>(S.ThickCm * 0.5f * Share);
+		const FVector Ring[4] = {-Du - Dv, Du - Dv, Du + Dv, -Du + Dv};
+		const auto Tone = [&S](float Shade) { return FLinearColor(S.Color.R * Shade, S.Color.G * Shade, S.Color.B * Shade, 1.f); };
+		for (int32 I = 0; I < 4; ++I)
+		{
+			// Arêtes nettes, une face sur deux dans l'ombre, plus sombre au pied
+			const FVector A = S.Base + Ring[I], B = S.Base + Ring[(I + 1) % 4], C = S.Base + Tip + Ring[(I + 1) % 4] * static_cast<double>(S.TopRatio), E = S.Base + Tip + Ring[I] * static_cast<double>(S.TopRatio);
+			const float Side = I % 2 == 0 ? 1.f : 0.55f;
+			Solid.Tri(A, B, C, Tone(0.5f * Side), Tone(0.5f * Side), Tone(1.05f * Side), Sharp, Sharp, Sharp);
+			Solid.Tri(A, C, E, Tone(0.5f * Side), Tone(1.05f * Side), Tone(1.05f * Side), Sharp, Sharp, Sharp);
+		}
+		for (const double End : {0.0, 1.0})
+		{
+			const FVector At = S.Base + Tip * End;
+			const double Wider = End > 0.5 ? static_cast<double>(S.TopRatio) : 1.0;
+			const FLinearColor Lid = Tone(End > 0.5 ? 1.2f : 0.5f);
+			Solid.Tri(At + Ring[0] * Wider, At + Ring[1] * Wider, At + Ring[2] * Wider, Lid, Lid, Lid, Sharp, Sharp, Sharp);
+			Solid.Tri(At + Ring[0] * Wider, At + Ring[2] * Wider, At + Ring[3] * Wider, Lid, Lid, Lid, Sharp, Sharp, Sharp);
+		}
+		return;
+	}
 	if (S.bSolid)
 	{
 		const bool bFar = S.bFar;
 		// Fût cassé : un pied large, une épaule brisée de travers, une pointe décalée
 		const float Snap = FMath::Lerp(0.42f, 0.66f, Hash(S.Seed, 71));
 		const FVector Slip = X * (0.5 * (Hash(S.Seed, 72) - 0.5f)) + Y * (0.7 * (Hash(S.Seed, 73) - 0.5f));
-		const FVector Foot = S.Base - D * static_cast<double>(FMath::Clamp(S.HeightCm * 0.16f, 6.f, 22.f)), Shoulder = Tip * static_cast<double>(Snap) + Slip;
+		const FVector Foot = S.Base - D * static_cast<double>(FMath::Clamp(S.HeightCm * Share * 0.16f, 6.f, 22.f)), Shoulder = Tip * static_cast<double>(Snap) + Slip;
 		const FLinearColor Raw(S.Color.R * 0.5f, S.Color.G * 0.5f, S.Color.B * 0.5f, 1.f), Fresh = Mix(S.Color, FLinearColor(1.f, 1.f, 1.f), 0.12f);
 		const int32 Cut = FMath::FloorToInt(Hash(S.Seed, 75) * 4.f);
 		if (Cut == 1)
@@ -1661,7 +2056,7 @@ void FBSVfxSim::BuildSpike(const FBSVfxSpike& S, FBSVfxMesh& Glow, FBSVfxMesh& S
 	}
 }
 
-void FBSVfxSim::BuildWave(const FBSVfxWave& W, FBSVfxMesh& Glow, FBSVfxMesh& Solid) const
+void FBSVfxSim::BuildWave(const FBSVfxWave& W, FBSVfxMesh& Glow) const
 {
 	using namespace BSVfxSimDetail;
 	const float R = W.Radius();
@@ -1671,69 +2066,42 @@ void FBSVfxSim::BuildWave(const FBSVfxWave& W, FBSVfxMesh& Glow, FBSVfxMesh& Sol
 	{
 		return;
 	}
-	// Dalles d'environ 60 cm, en deux rangs décalés : le front (haut) et la traîne (bas). Entre elles, des vides :
-	// une vague de pavés arrachés, jamais un anneau.
-	for (int32 Row = 0; Row < 2; ++Row)
+	// Le sol du lieu saute au passage du coup : ses dalles sont ancrées au monde, le front les arrache une à une, puis
+	// elles retombent derrière lui. Rien ne glisse sur le sol, aucun anneau ne grandit.
+	FBSGroundShape Band;
+	Band.Center = W.Center;
+	Band.Along = Band.Across = R + HalfW;
+	Band.InnerCm = FMath::Max(R - HalfW, 0.f);
+	TArray<BSBrokenGround::FPiece> Pieces;
+	BSBrokenGround::Pieces(Band, Pieces, W.SideCm, FBSVfxWave::SlabOverCm);
+	FBSVfxMesh& Rock = Glow.Stone ? *Glow.Stone : Glow;
+	// Effets réduits : la même bande au même endroit, sans pan qui bondit ni front qui flambe
+	const bool bCalm = BSBrokenGround::IsCalm();
+	const FLinearColor Hot = Mix(W.Look.Ember, W.Look.Flash, bCalm ? 0.f : 0.12f);
+	const float Warm = bCalm ? 0.34f : FMath::Clamp(0.42f + 0.1f * W.Look.EmberEnergy, 0.42f, 0.85f);
+	const float Tint = FMath::Lerp(0.03f, 0.6f, BSBrokenGround::Stone().Day);
+	for (const BSBrokenGround::FPiece& Piece : Pieces)
 	{
-		const float Mid = Row == 0 ? 0.48f : -0.48f;
-		const float Deep = HalfW * 0.42f; // les deux rangs couvrent la bande d'un bord à l'autre
-		const float Ring = R + HalfW * Mid;
-		if (Ring < 5.f)
-		{
-			continue;
-		}
-		const int32 N = FMath::Clamp(FMath::RoundToInt(2.f * PI * Ring / (Row == 0 ? 58.f : 74.f)), 10, 200); // front épaule contre épaule
-		const float Step = 360.f / static_cast<float>(N);
-		for (int32 I = 0; I < N; ++I)
-		{
-			// La graine change tous les 1,1 m de course : de nouvelles dalles se lèvent, l'ancienne rangée retombe
-			const int32 Lap = FMath::FloorToInt(R / 110.f + Hash(I + W.Id * 31, 80 + Row));
-			const float Frac = Wrap(R / 110.f + Hash(I + W.Id * 31, 80 + Row), 1.f);
-			const int32 Id = I * 53 + Lap * 911 + W.Id * 7 + Row * 17;
-			// Pans de dalles inégaux ; entre eux, des gravats bas : la bande touche là aussi, elle ne disparaît pas
-			const float Deg = Step * (static_cast<float>(I) + 0.6f * (Hash(Id, 83) - 0.5f));
-			const float Lane = W.Lane(Deg);
-			const bool bRubble = Lane < 0.22f;
-			// Le rang de front est complet : tout l'anneau blesse, aucun trou où se glisser (V40). Seule la traîne est clairsemée
-			if (Row == 1 && Hash(Id, 81) < 0.3f)
-			{
-				continue;
-			}
-			const float Bump = FMath::Sin(PI * FMath::Clamp(Frac, 0.f, 1.f));
-			const float Noise = Hash(Id, 82);
-			const float Height = W.CrestCm * W.Look.HeightMult * Power * (bRubble ? (Row == 0 ? 0.56f : 0.42f) + 0.25f * Noise : FMath::Max(Lane * (0.4f + 0.95f * Noise * Noise), Row == 0 ? 0.62f : 0.42f)) * (0.55f + 0.45f * Bump)
-				* FMath::Max(FBSVfxWave::Profile(Row == 0 ? 0.1f : -0.5f), 0.25f);
-			const FVector D = Yaw(FVector(1, 0, 0), Deg);
-			const FVector Side = Yaw(D, 90.f + 12.f * (Hash(Id, 84) - 0.5f));
-			const FVector Radial = Yaw(D, 12.f * (Hash(Id, 85) - 0.5f));
-			// Un gros bloc sur quatre, des plaques, des éclats : jamais deux dalles pareilles de suite
-			const float Pick = Hash(Id, 86);
-			const float HalfSide = PI * Ring / static_cast<float>(N) * (Row == 0 ? FMath::Lerp(0.95f, 1.35f, Pick) : bRubble ? FMath::Lerp(0.45f, 0.95f, Pick) : Pick > 0.74f ? FMath::Lerp(1.2f, 1.5f, Hash(Id, 94)) : FMath::Lerp(0.38f, 0.95f, Pick));
-			// La dalle bascule vers l'avant : crête dans la bande, jamais au-delà du bord qui touche
-			const float Reach = FMath::Max(Deep * (bRubble ? FMath::Lerp(0.25f, 0.5f, Pick) : FMath::Lerp(0.55f, 1.f, Hash(Id, 95))) - HalfSide * 0.1f, 4.f);
-			const float Slack = Deep - Reach - HalfSide * 0.1f;
-			const float At = Ring + FMath::Max(Slack, 0.f) * (2.f * Hash(Id, 96) - 1.f);
-			const FVector Base = W.Center + D * At - FVector(0, 0, 8);
-			// Jugé à la naissance de la dalle : elle ne change pas de forme sous les yeux du joueur
-			// Gravats bas et rang de traîne n'ont jamais de cassure : petite ou cachée par le front, elle ne se lit pas
-			const bool bFar = bRubble || Row == 1 || (W.bEye && (W.Center + D * static_cast<double>(At - 110.f * Frac) - W.Eye).Size() > static_cast<double>(W.CrestCm * W.Look.HeightMult * WaveTimes));
-			const FVector Top = FVector(0, 0, Height + 8.f) + Radial * (Reach * 0.35f) + Side * (HalfSide * 0.45f * (Hash(Id, 93) - 0.5f));
-			const FLinearColor Stone = Mix(W.Look.Stone, W.Look.Rim, 0.12f + 0.2f * Hash(Id, 87));
-			const FLinearColor Cap = Mix(W.Look.Stone, W.Look.Rim, 0.35f + 0.4f * Hash(Id, 88));
-			Block(Solid, Base, Side * HalfSide, Radial * Reach, Top, FMath::Lerp(0.3f, 0.7f, Hash(Id, 89)), Stone, Cap, Id, bFar, bShowBacks ? nullptr : &LastEye);
-			// Braise dans les joints : un segment court au pied de la dalle, côté front, une sur deux
-			if (W.Look.EmberEnergy > 0.f && Hash(Id, 90) < (Row == 0 ? 2.f : 1.f) * (bRubble ? 0.8f : W.Look.Molten > 0.f ? 0.95f : 0.62f))
-			{
-				const float Heat = (Row == 0 ? 1.f : 0.4f) * (bRubble ? 0.75f : 1.f);
-				const FVector Foot = W.Center + D * (At + Reach * 0.9f) + FVector(0, 0, 3);
-				const FVector Lip = Foot + FVector(0, 0, Height * FMath::Lerp(0.35f, 0.75f, Hash(Id, 91)) + 6.f) + Radial * (Reach * 0.1f);
-				const FVector S0 = Side * (HalfSide * (Row == 0 ? 1.05f : FMath::Lerp(0.4f, 0.9f, Hash(Id, 92))));
-				const FLinearColor Hot = BSVfxMath::WithAlpha(Mix(W.Look.Ember, W.Look.Flash, 0.35f), Alpha(W.Look.EmberEnergy * Heat, Power));
-				const FLinearColor Cool = BSVfxMath::WithAlpha(W.Look.Ember, 0.f);
-				Glow.Quad(Foot - S0, Foot + S0, Lip + S0 * 0.5, Lip - S0 * 0.5, Hot, Hot, Cool, Cool,
-					Tag(-1.f, 0.f, Id), Tag(1.f, 0.f, Id), Tag(1.f, 0.9f, Id), Tag(-1.f, 0.9f, Id));
-			}
-		}
+		const FVector2D H = Piece.Heart();
+		const FVector Out = FVector(H.X - W.Center.X, H.Y - W.Center.Y, 0.0);
+		const float Far = static_cast<float>(Out.Size());
+		const float Across = FMath::Clamp((Far - R) / HalfW, -1.f, 1.f);
+		const float Lane = W.Lane(FMath::RadiansToDegrees(static_cast<float>(FMath::Atan2(Out.Y, Out.X))));
+		// Des pans entiers se dressent, entre eux un remous bas ; partout la bande reste levée, puisqu'elle blesse partout
+		const float Luck = Hash(Piece.Id, 82);
+		const float Pile = FMath::Clamp(Lane, 0.f, 1.f);
+		const float Pan = bCalm ? FMath::Lerp(0.35f, 0.6f, Luck) : Luck > 0.8f ? FMath::Lerp(0.8f, 1.45f, Pile) : FMath::Lerp(0.22f, 0.95f, Pile) * FMath::Lerp(0.3f, 1.2f, Luck);
+		const float Leap = Across > 0.f ? FMath::Lerp(1.f, 0.72f, Across * Across) : FMath::Lerp(1.f, 0.34f, -Across);
+		const float Rise = FMath::Max(W.CrestCm * W.Look.HeightMult * Power * Pan * Leap, 10.f * Power);
+		const float Turn = (Hash(Piece.Id, 84) - 0.5f) * 130.f;
+		const FVector Up = Yaw(Far > 1.f ? Out / static_cast<double>(Far) : FVector(1, 0, 0), Turn);
+		double Z[BSBrokenGround::FPiece::Max];
+		for (int32 I = 0; I < Piece.Num; ++I) { Z[I] = W.Center.Z; }
+		// Le front brûle, la traîne refroidit ; les pans bas restent presque froids : pas de trait de feu continu
+		const float Heat = Warm * Power * (Across > 0.f ? 1.f : FMath::Lerp(1.f, 0.35f, -Across)) * FMath::Lerp(0.4f, 1.f, Hash(Piece.Id, 88)) * FMath::Lerp(0.5f, 1.f, FMath::Max(Pile, Luck > 0.8f ? 1.f : 0.f));
+		// Une dalle sur deux reste de pierre nue et à peine tiède : le front est un sol qui saute, pas un ruban peint
+		const float Paint = BSBrokenGround::PaintOf(Piece.Id, 0.52f);
+		BSBrokenGround::Slab(Piece, Z, FVector2D(Up.X, Up.Y), Rise, Heat * (Paint < 0.3f ? 0.45f : 1.f), Hot, Tint * Paint, Waves.Num() > 4 || Pieces.Num() > 260 ? 1 : 0, Rock);
 	}
 }
 
@@ -1761,7 +2129,7 @@ void FBSVfxSim::BuildMelt(const FBSVfxZone& Z, FBSVfxMesh& Glow, FBSVfxMesh& Sol
 		const float T = X - static_cast<float>(I);
 		return FMath::Lerp(Hash(I + Seed, Salt), Hash(I + 1 + Seed, Salt), T * T * (3.f - 2.f * T));
 	};
-	struct FPoint { FVector At; FLinearColor Hot; };
+	struct FPoint { FVector At = FVector::ZeroVector; FLinearColor Hot = FLinearColor(0.f, 0.f, 0.f); };
 	const auto Spot = [&](int32 R, int32 C)
 	{
 		// Front en lobes tant qu'il avance ; arrivé au bout, il couvre toute la longueur qui brûle

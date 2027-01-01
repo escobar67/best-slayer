@@ -55,8 +55,8 @@ private:
 	struct FRun
 	{
 		FString Name;
-		FVector2D StartG;
-		FVector2D DirG;
+		FVector2D StartG = FVector2D(0.0, 0.0);
+		FVector2D DirG = FVector2D(0.0, 0.0);
 		float Duration = 0.f;
 		float JumpAt = -1.f;
 		float Settle = 0.6f;
@@ -66,8 +66,8 @@ private:
 	{
 		TWeakObjectPtr<ACharacter> Body;
 		FString Name;
-		FVector Goal;
-		FVector Last;
+		FVector Goal = FVector(0.0, 0.0, 0.0);
+		FVector Last = FVector(0.0, 0.0, 0.0);
 		float Travelled = 0.f;
 		float NavPathLength = 0.f;
 		float GridPathLength = 0.f;
@@ -80,7 +80,7 @@ private:
 	struct FShot
 	{
 		FString Name;
-		FVector2D HeroG;
+		FVector2D HeroG = FVector2D(0.0, 0.0);
 		float YawDeg = 0.f;
 		bool bWide = false;
 	};

@@ -16,7 +16,8 @@ import bpy
 from mathutils import Vector
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
-GLB = {t: os.path.join(REPO, "assets/models/enemies/enm_%s_tripo_rig.glb" % t) for t in ("faucheur", "tank", "tireur", "petard")}
+GLB = {t: os.path.join(REPO, "assets/models/enemies/enm_%s_tripo_rig.glb" % t) for t in ("faucheur",)}
+GLB.update({t: os.path.join(REPO, "unreal/tools/props/enm_%s_tripo_rig.glb" % t) for t in ("tank", "tireur", "petard")})   # refaits : blender/enemy_trio.py
 FPS = 24.0
 
 

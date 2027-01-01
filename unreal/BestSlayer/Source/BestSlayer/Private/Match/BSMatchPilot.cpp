@@ -1,6 +1,7 @@
 #include "Match/BSMatchPilot.h"
 
 #include "BestSlayer.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Bosses/BSBossBase.h"
 #include "Components/CapsuleComponent.h"
 #include "Dom/JsonObject.h"
@@ -9,7 +10,9 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "HAL/PlatformMisc.h"
+#include "GameFramework/Pawn.h"
 #include "InputCoreTypes.h"
+#include "Loading/BSRunPreload.h"
 #include "Match/BSMatchDirector.h"
 #include "Match/BSMatchGameMode.h"
 #include "Match/BSMatchHeroRig.h"
@@ -23,6 +26,7 @@
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
 #include "UI/BSOfferScreenWidget.h"
+#include "UI/Menus/BSMenuSubsystem.h"
 #include "UnrealClient.h"
 #include "Waves/BSMatchFeed.h"
 #include "Waves/BSWaveWorld.h"
@@ -77,6 +81,7 @@ void ABSMatchPilot::BeginPlay()
 	Super::BeginPlay();
 	bKeepAlive = FParse::Param(FCommandLine::Get(), TEXT("BSAutoPlayKeepAlive"));
 	FParse::Value(FCommandLine::Get(), TEXT("BSAutoPlayTimeout="), TimeoutS);
+	FParse::Value(FCommandLine::Get(), TEXT("BSAutoPlayPower="), Power);
 	if (UBSMatchFeed* Feed = UBSMatchFeed::Of(this))
 	{
 		Feed->OnPhase.AddUObject(this, &ABSMatchPilot::HandlePhase);
@@ -121,7 +126,9 @@ void ABSMatchPilot::HandlePhase(EBSMatchPhase Phase, int32 Wave)
 	MomentClock = 0.f;
 	const auto Mark = [this](float AtS)
 	{
-		const FString Seconds = FString(AtS < 10.f ? TEXT("_0") : TEXT("_")) + FString::FromInt(FMath::RoundToInt(AtS)) + TEXT("s");
+		const FString Seconds = FMath::IsNearlyEqual(AtS, FMath::RoundToFloat(AtS))
+			? FString(AtS < 10.f ? TEXT("_0") : TEXT("_")) + FString::FromInt(FMath::RoundToInt(AtS)) + TEXT("s")
+			: FString::Printf(TEXT("_%04dms"), FMath::RoundToInt(AtS * 1000.f));
 		ShootLater(Moment + Seconds, AtS);
 	};
 	switch (Phase)
@@ -131,10 +138,12 @@ void ABSMatchPilot::HandlePhase(EBSMatchPhase Phase, int32 Wave)
 	case EBSMatchPhase::Boss: Mark(3.f); Mark(12.f); Mark(30.f); Mark(60.f); break;
 	case EBSMatchPhase::Victory:
 	case EBSMatchPhase::Defeat:
-		// Le dernier coup au ralenti, puis le bilan
-		Mark(1.f);
-		Mark(4.f);
-		EndAt = Clock + 6.f;
+		// Le dernier coup au ralenti, la chute du corps, puis le bilan
+		for (const float AtS : {0.4f, 1.f, 1.8f, 3.f, 4.f}) { Mark(AtS); }
+		// Puis l'écran de fin que voit vraiment le joueur : le bilan du HUD ne sert qu'aux parties sans menus
+		BilanAt = Clock + 5.f;
+		ShootLater(TEXT("bilan"), 7.5f);
+		EndAt = Clock + 9.f;
 		break;
 	default: break;
 	}
@@ -168,7 +177,16 @@ void ABSMatchPilot::FlushShots()
 		Waiting.RemoveAt(i);
 		FScreenshotRequest::RequestScreenshot(Path, true, false);
 		Shots.Add(Path);
-		UE_LOG(LogBestSlayer, Log, TEXT("Capture demandée : %s"), *Path);
+		ShotFrames = 3;
+		// Où étaient le héros et l'objectif : une image prise dans un mur se comprend sans rejouer la partie
+		const APlayerController* Seer = GetWorld()->GetFirstPlayerController();
+		const APawn* Seen = Seer ? Seer->GetPawn() : nullptr;
+		UE_LOG(LogBestSlayer, Log, TEXT("Capture demandée : %s (héros %s, objectif %s)"), *Path, Seen ? *Seen->GetActorLocation().ToCompactString() : TEXT("-"),
+			Seer && Seer->PlayerCameraManager ? *Seer->PlayerCameraManager->GetCameraLocation().ToCompactString() : TEXT("-"));
+		Views.Add(FString::Printf(TEXT("%s : héros %s, objectif %s, regard %s, visée %s"), *FPaths::GetBaseFilename(Path), Seen ? *Seen->GetActorLocation().ToCompactString() : TEXT("-"),
+			Seer && Seer->PlayerCameraManager ? *Seer->PlayerCameraManager->GetCameraLocation().ToCompactString() : TEXT("-"),
+			Seer && Seer->PlayerCameraManager ? *Seer->PlayerCameraManager->GetCameraRotation().ToString() : TEXT("-"),
+			Seer ? *Seer->GetControlRotation().ToString() : TEXT("-")));
 		return;
 	}
 }
@@ -270,10 +288,10 @@ void ABSMatchPilot::See(FBSPilotView& Out, const ABSMatchDirector& D, const UBSM
 		{
 			FBSPilotZone Zone;
 			Zone.Shape = Z.Shape == EBSBossZoneShape::Disc ? FBSPilotZone::EShape::Disc
-				: (Z.Shape == EBSBossZoneShape::Corridor ? FBSPilotZone::EShape::Corridor : FBSPilotZone::EShape::Annulus);
+				: (Z.Shape == EBSBossZoneShape::Corridor || Z.Shape == EBSBossZoneShape::Sweep ? FBSPilotZone::EShape::Corridor : FBSPilotZone::EShape::Annulus);
 			Zone.Center = MatchPilotFlat(Z.Center);
 			Zone.Direction = FVector2D(Z.Direction.X, Z.Direction.Y).GetSafeNormal();
-			Zone.A = Z.SizeA / 100.f;
+			Zone.A = (Z.Shape == EBSBossZoneShape::Sweep ? Z.SizeA + 0.5f * Z.SizeB : Z.SizeA) / 100.f;
 			Zone.B = Z.SizeB / 100.f;
 			Zone.Progress = Z.Progress;
 			Out.Zones.Add(Zone);
@@ -342,7 +360,14 @@ void ABSMatchPilot::Obey(const FBSPilotOrder& Order, float Dt, ABSMatchDirector&
 	{
 		R.PressUltimate();
 		++Ultimates;
-		if (Ultimates <= 3) { ShootLater(FString(TEXT("ultime_")) + FString::FromInt(Ultimates), 0.6f); }
+		if (Ultimates <= 3)
+		{
+			// La préparation dure de 0,3 à 0,7 s : une seule image à 0,6 s ne montrait jamais la frappe
+			const FString Shot = FString(TEXT("ultime_")) + FString::FromInt(Ultimates);
+			ShootLater(Shot, 0.5f);
+			ShootLater(Shot + TEXT("_frappe"), 0.8f);
+			ShootLater(Shot + TEXT("_suite"), 1.2f);
+		}
 	}
 	if (Order.bInteract)
 	{
@@ -364,6 +389,7 @@ void ABSMatchPilot::Drive(float Dt, ABSMatchDirector& D)
 		bReady = true;
 		PC->SetPiloted(true);
 		Brain.Configure(R->HeroId.ToString());
+		if (Power > 1.f) { R->AddModifier(TEXT("damage_mult"), EBSStatLayer::Mult, Power, MatchPilotHelp); }
 	}
 	KeepAlive(*R);
 
@@ -443,9 +469,18 @@ void ABSMatchPilot::Tick(float DeltaSeconds)
 	const bool bRunning = D && D->IsRunning();
 
 	FMoment& M = Moments.FindOrAdd(Moment);
-	if (Clock > 2.f && Real > 0.f)
+	if (ShotFrames > 0)
 	{
-		M.FrameMs.Add(Real * 1000.f); // les premières images chargent encore
+		--ShotFrames; // écrire la capture fige l'image environ 280 ms : c'est le prix du contrôle, pas du jeu
+	}
+	else if (Clock > 2.f && Real > 0.f) // les premières images chargent encore
+	{
+		M.FrameMs.Add(Real * 1000.f);
+		if (Real > 0.05f)
+		{
+			Hitches.Add(FString::Printf(TEXT("%.1f s, %s : %.0f ms, %d ennemis"), Clock, *Moment, Real * 1000.f, bRunning ? D->GetAliveEnemies() : 0));
+			UE_LOG(LogBestSlayer, Log, TEXT("À-coup : %s"), *Hitches.Last());
+		}
 	}
 	if (bRunning) { M.MaxAlive = FMath::Max(M.MaxAlive, D->GetAliveEnemies()); }
 
@@ -453,6 +488,26 @@ void ABSMatchPilot::Tick(float DeltaSeconds)
 	if (bRunning && !bOffer && !D->IsOver() && !GetWorld()->IsPaused())
 	{
 		Drive(FMath::Min(DeltaSeconds, 0.1f), *D);
+	}
+	IdlePause = bRunning && !bOffer && !D->IsOver() && GetWorld()->IsPaused() ? IdlePause + Real : 0.f;
+	if (IdlePause > 2.f)
+	{
+		UE_LOG(LogBestSlayer, Warning, TEXT("Partie de contrôle : pause ouverte par une touche du clavier, refermée"));
+		IdlePause = 0.f;
+		if (ABSMatchPlayerController* PC = Controller()) { PC->ClosePause(); }
+	}
+	if (D && D->IsBossFalling() && !ShotNames.Contains(TEXT("mort_0300ms")))
+	{
+		// Le coup de grâce au ralenti et la chute : la phase « victoire » ne s'annonce qu'une fois le corps à terre
+		ShootLater(TEXT("mort_0300ms"), 0.3f);
+		ShootLater(TEXT("mort_01s"), 1.f);
+		ShootLater(TEXT("mort_02s"), 2.f);
+		ShootLater(TEXT("mort_03s"), 3.f);
+	}
+	if (BilanAt > 0.f && Clock >= BilanAt)
+	{
+		BilanAt = -1.f;
+		if (UBSMenuSubsystem* Menus = GetWorld()->GetSubsystem<UBSMenuSubsystem>(); Menus && D) { Menus->OpenEnd(D->IsVictory()); }
 	}
 	FlushShots();
 
@@ -472,6 +527,7 @@ void ABSMatchPilot::WriteReport(const FString& Outcome)
 	Root->SetNumberField(TEXT("duree_s"), Clock);
 	Root->SetNumberField(TEXT("remises_en_vie_aide_capture"), Revives);
 	Root->SetBoolField(TEXT("aide_degats_recus_divises_par_4"), bHelped);
+	Root->SetNumberField(TEXT("aide_degats_infliges"), Power);
 	Root->SetNumberField(TEXT("coups_au_boss_pendant_sa_charge"), HitsDuringCharge);
 	Root->SetNumberField(TEXT("images_a_portee_pendant_sa_charge"), ChargeFramesInReach);
 
@@ -542,7 +598,15 @@ void ABSMatchPilot::WriteReport(const FString& Outcome)
 		Root->SetNumberField(TEXT("ms_99e_centile"), MatchPilotP99(All));
 		Root->SetNumberField(TEXT("images_au_dessus_16_6_ms"), All.FilterByPredicate([](float V) { return V > 16.7f; }).Num());
 	}
+	if (const UBSRunPreload* Preload = UBSRunPreload::Of(this))
+	{
+		Root->SetNumberField(TEXT("chargements_en_jeu"), Preload->GetStalls().Num());
+		Root->SetArrayField(TEXT("chargements_en_jeu_liste"), Names(Preload->GetStalls()));
+		Root->SetNumberField(TEXT("assets_precharges"), Preload->GetGate().Done);
+	}
+	Root->SetArrayField(TEXT("a_coups_hors_captures"), Names(Hitches));
 	Root->SetArrayField(TEXT("captures"), Names(Shots));
+	Root->SetArrayField(TEXT("vues"), Names(Views));
 
 	FString Text;
 	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&Text);

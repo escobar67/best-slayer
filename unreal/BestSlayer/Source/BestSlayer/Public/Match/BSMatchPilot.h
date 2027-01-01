@@ -66,8 +66,14 @@ private:
 	float Clock = 0.f;
 	float MomentClock = 0.f;
 	float EndAt = -1.f;
+	/** Ouverture de l'écran de fin du joueur ; négatif : aucune. */
+	float BilanAt = -1.f;
 	float TimeoutS = 900.f;
 	bool bKeepAlive = false;
+	/** Dégâts du héros multipliés (-BSAutoPlayPower=) : voir la mort d'un boss sans attendre dix vagues. */
+	float Power = 1.f;
+	/** Temps passé en pause sans écran de cartes : quelqu'un a touché le clavier, la partie repart seule. */
+	float IdlePause = 0.f;
 	bool bReady = false;
 	bool bHelped = false;
 	bool bReported = false;
@@ -85,6 +91,11 @@ private:
 	TMap<FString, FMoment> Moments;
 	TArray<TPair<FString, float>> Waiting;
 	TArray<FString> Shots;
+	/** Images de plus de 50 ms, hors captures : quand, dans quelle phase. */
+	TArray<FString> Hitches;
+	int32 ShotFrames = 0;
+	/** Place du héros, de l'objectif et regard à chaque capture. */
+	TArray<FString> Views;
 	TArray<FString> ShotNames;
 
 	int32 Offers = 0;

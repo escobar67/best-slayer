@@ -9,6 +9,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Data/BSGameDataSubsystem.h"
+#include "Data/BSGamePaths.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
@@ -39,7 +40,7 @@ namespace BSPvpEndStageImpl
 		FString Clip;
 		const FString Sheet = FPaths::Combine(UBSGameDataSubsystem::ResolveDataDirectory(), FString::Printf(TEXT("heroes/%s.json"), *HeroId));
 		if (FBSPvpJsonNumbers::FromFile(Sheet, Ignored).Text(TEXT("poses.victory_variant"), Clip) && !Clip.IsEmpty()) { return Clip; }
-		const FString Shared = FPaths::Combine(FPaths::ProjectDir(), TEXT("Data/presentation.json"));
+		const FString Shared = BSGamePaths::Project(TEXT("Data/presentation.json"));
 		return FBSPvpJsonNumbers::FromFile(Shared, Ignored).Text(FString(TEXT("end_stage.victory_clips.")) + HeroId, Clip) ? Clip : FString();
 	}
 
@@ -47,7 +48,7 @@ namespace BSPvpEndStageImpl
 	{
 		TArray<FString> Ignored;
 		FString Clip;
-		const FBSPvpJsonNumbers Shared = FBSPvpJsonNumbers::FromFile(FPaths::Combine(FPaths::ProjectDir(), TEXT("Data/presentation.json")), Ignored);
+		const FBSPvpJsonNumbers Shared = FBSPvpJsonNumbers::FromFile(BSGamePaths::Project(TEXT("Data/presentation.json")), Ignored);
 		if (!Shared.Text(FString(TEXT("models.")) + HeroId + TEXT(".hero_clips.death"), Clip)) { Shared.Text(TEXT("hero_clips.death"), Clip); }
 		return Clip;
 	}
@@ -81,7 +82,7 @@ bool ABSPvpEndStage::Build(ABSPvpDirector& Director, EBSPvpEndResult Result, boo
 		return false;
 	}
 	TArray<FString> Errors;
-	const FBSPvpJsonNumbers Data = FBSPvpJsonNumbers::FromFile(FPaths::Combine(FPaths::ProjectDir(), TEXT("Data/pvp_fin.json")), Errors);
+	const FBSPvpJsonNumbers Data = FBSPvpJsonNumbers::FromFile(BSGamePaths::Project(TEXT("Data/pvp_fin.json")), Errors);
 	for (const FString& Error : Errors) { UE_LOG(LogBestSlayer, Warning, TEXT("Écran de fin : %s"), *Error); }
 	const FVector Middle = GetActorLocation();
 	const FVector Foot = Tower->GetActorLocation() - Middle;

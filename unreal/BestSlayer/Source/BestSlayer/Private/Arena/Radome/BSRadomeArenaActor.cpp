@@ -12,6 +12,7 @@
 #include "Components/PostProcessComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
+#include "Data/BSGamePaths.h"
 #include "Engine/CollisionProfile.h"
 #include "Engine/StaticMesh.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
@@ -56,7 +57,7 @@ FString ABSRadomeArenaActor::ModulePath(const FString& Module, const FString& No
 
 FString ABSRadomeArenaActor::CalibrationPath()
 {
-	return FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("Data/arena_render_radome.json"));
+	return BSGamePaths::Project(TEXT("Data/arena_render_radome.json"));
 }
 
 ABSRadomeArenaActor::ABSRadomeArenaActor()
@@ -94,6 +95,9 @@ ABSRadomeArenaActor::ABSRadomeArenaActor()
 	Rim = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("ContreJour"));
 	Rim->SetupAttachment(Root);
 	Rim->SetMobility(EComponentMobility::Movable);
+	ColdFill = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("AppointFroid"));
+	ColdFill->SetupAttachment(Root);
+	ColdFill->SetMobility(EComponentMobility::Movable);
 
 	SkyAtmosphere = CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("Atmosphere"));
 	SkyAtmosphere->SetupAttachment(Root);
@@ -124,7 +128,7 @@ void ABSRadomeArenaActor::BeginPlay()
 	{
 		Rebuild();
 	}
-	BSAaaZoneDecal::SetDay(GetWorld(), bBuilt && Layout.Look.bDayZones);
+	BSAaaZoneDecal::SetPlace(GetWorld(), TEXT("radome"), bBuilt && Layout.Look.bDayZones);
 	for (const FString& Error : BuildErrors)
 	{
 		UE_LOG(LogBestSlayer, Error, TEXT("Radôme : %s"), *Error);
@@ -373,8 +377,23 @@ void ABSRadomeArenaActor::BuildLighting(const FBSRadomeDecor& Source, bool bPain
 	Rim->SetVolumetricScatteringIntensity(0.f);
 	Rim->MarkRenderStateDirty();
 
+	// tout est orange au couchant : l'ombre passe au bleu, et le feu comme le rouge des coups ressortent
+	const FVector SunDir = BSArenaSpace::GodotLightDirectionToUnreal(L.SunRotationDeg);
+	ColdFill->SetVisibility(Calib.ColdFillLux > 0.f);
+	ColdFill->SetRelativeRotation(FRotator(-Calib.ColdFillElevationDeg, FVector(-SunDir.X, -SunDir.Y, 0.0).Rotation().Yaw, 0.f));
+	ColdFill->SetIntensity(Calib.ColdFillLux);
+	ColdFill->SetLightColor(Calib.ColdFillTint, true);
+	ColdFill->SpecularScale = 0.f;
+	ColdFill->SetAtmosphereSunLight(false);
+	ColdFill->ForwardShadingPriority = -2;
+	ColdFill->SetCastShadows(false);
+	ColdFill->SetVolumetricScatteringIntensity(0.f);
+	ColdFill->SetIndirectLightingIntensity(0.f);
+	ColdFill->MarkRenderStateDirty();
+
 	SkyAtmosphere->SetVisibility(!bPaintedSky);
 	SkyLight->SetIntensity(L.AmbientEnergy * Calib.SkyLightPerEnergy);
+	SkyLight->SetLightColor(Calib.SkyLightTint);
 	SkyLight->bLowerHemisphereIsBlack = false;
 	SkyLight->SetLowerHemisphereColor(RadomeLinear(L.FogColor) * 0.25f);
 	SkyLight->MarkRenderStateDirty();

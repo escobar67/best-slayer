@@ -38,6 +38,8 @@ public:
 
 	/** Appelle un boss (bosses.json) ; celui qui est là disparaît d'abord. */
 	void Summon(const FString& BossId);
+	/** Fait venir un ennemi à règle (BSPractice::FoeOrder) ; il s'ajoute au boss présent. */
+	void SummonFoe(const FString& TypeId);
 	/** Retire boss, renforts, tirs et zones, sans butin. */
 	void ClearFoes();
 	ABSBossBase* GetBoss() const { return Boss.Get(); }
@@ -64,12 +66,14 @@ private:
 		float Power = 1.f;
 	};
 	TArray<FFall> Falls;
+	int32 FallsDone = 0;
 	float FallShake = 0.6f;
 	float ChimeDelayS = 0.8f;
 	float DeathAge = -1.f;
 	float ChimeAt = -1.f;
 	FVector FallAt = FVector::ZeroVector;
 	double SlowUntil = -1.0;
+	float Pace = 1.f;
 	/** Renfort annoncé au sol, qui sort un instant après. */
 	struct FAdd
 	{

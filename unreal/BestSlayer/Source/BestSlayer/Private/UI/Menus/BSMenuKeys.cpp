@@ -1,4 +1,6 @@
 #include "UI/Menus/BSMenuKeys.h"
+#include "Core/BSLangue.h"
+#include "UI/Menus/BSKeyGlyph.h"
 
 TArray<FBSMenuKeyRow> FBSMenuKeyEditor::Rows() const
 {
@@ -10,8 +12,8 @@ TArray<FBSMenuKeyRow> FBSMenuKeyEditor::Rows() const
 		if (!Def.bWired) { continue; }
 		FBSMenuKeyRow Row;
 		Row.Id = BSSaveJson::FromUtf8(Def.Id);
-		Row.Group = Def.Group;
-		Row.Label = Def.Label;
+		Row.Group = BSLangue::Tr(FString(Def.Group));
+		Row.Label = BSLangue::Tr(FString(Def.Label));
 		for (int32 I = 0; I < 2; ++I)
 		{
 			const EBSBindSlot Place = I == 0 ? EBSBindSlot::Keyboard : EBSBindSlot::Gamepad;
@@ -70,7 +72,7 @@ FString FBSMenuKeyEditor::ClearLoss(const FString& Id, bool bPad) const
 	{
 		if (BSSettingsModel::SlotOf(Extra) == Place) { return FString(); } // B fait toujours le dash
 	}
-	return FString(Def->Label) + FString(bPad ? TEXT(" n'aura plus de bouton à la manette.") : TEXT(" n'aura plus de touche au clavier ni à la souris."));
+	return BSLangue::Fill(bPad ? BS_TR("%s n'aura plus de bouton à la manette.") : BS_TR("%s n'aura plus de touche au clavier ni à la souris."), {BSLangue::Tr(FString(Def->Label))});
 }
 
 void FBSMenuKeyEditor::Press(const FString& KeyName)
@@ -85,7 +87,7 @@ void FBSMenuKeyEditor::Press(const FString& KeyName)
 	if (BSSettingsModel::SlotOf(BSSettingsModel::Canonical(Now.ToPhysical(Key))) != Session.GetSlot())
 	{
 		Session.Begin(Session.GetAction(), Session.GetSlot());   // le temps repart : il faut lire puis changer d'appareil
-		Note = IsForPad() ? TEXT("Cette case attend un bouton de la manette.") : TEXT("Cette case attend une touche du clavier ou un bouton de la souris.");
+		Note = IsForPad() ? BS_TR("Cette case attend un bouton de la manette.") : BS_TR("Cette case attend une touche du clavier ou un bouton de la souris.");
 		return;
 	}
 	PressPhysical(Key, Now);
@@ -116,7 +118,7 @@ FString FBSMenuKeyEditor::Outcome(const std::string& Key) const
 	const FBSBindings& Before = Store.GetBindings();
 	FBSBindings After = Before;
 	BSSettingsModel::Assign(After, Session.GetAction(), Key);
-	FString Out = ActionLabel() + FString(TEXT(" prendra ")) + BSSettingsModel::LabelOf(Key, Now) + FString(TEXT("."));
+	FString Out = BS_SAY("%s prendra %s.", ActionLabel(), BSKeyGlyph::Spoken(BSSettingsModel::LabelOf(Key, Now)));
 	for (const FBSInputActionDef& Def : BSSettingsModel::Actions())
 	{
 		if (!Def.bWired || Session.GetAction() == Def.Id || After.Get(Def.Id, Place) == Before.Get(Def.Id, Place)) { continue; }
@@ -126,9 +128,9 @@ FString FBSMenuKeyEditor::Outcome(const std::string& Key) const
 		{
 			if (Next.empty() && BSSettingsModel::SlotOf(Extra) == Place) { Next = Extra; }
 		}
-		Out = Out + FString(TEXT(" ")) + FString(Def.Label);
-		if (Next.empty()) { Out = Out + FString(Place == EBSBindSlot::Gamepad ? TEXT(" n'aura plus de bouton.") : TEXT(" n'aura plus de touche.")); }
-		else { Out = Out + FString(bKeeps ? TEXT(" gardera ") : TEXT(" prendra ")) + BSSettingsModel::LabelOf(Next, Now) + FString(TEXT(".")); }
+		const FString Name = BSLangue::Tr(FString(Def.Label));
+		if (Next.empty()) { Out = Out + FString(TEXT(" ")) + BSLangue::Fill(Place == EBSBindSlot::Gamepad ? BS_TR("%s n'aura plus de bouton.") : BS_TR("%s n'aura plus de touche."), {Name}); }
+		else { Out = Out + FString(TEXT(" ")) + BSLangue::Fill(bKeeps ? BS_TR("%s gardera %s.") : BS_TR("%s prendra %s."), {Name, BSKeyGlyph::Spoken(BSSettingsModel::LabelOf(Next, Now))}); }
 	}
 	return Out;
 }
@@ -136,7 +138,7 @@ FString FBSMenuKeyEditor::Outcome(const std::string& Key) const
 FString FBSMenuKeyEditor::ActionLabel() const
 {
 	const FBSInputActionDef* const Def = BSSettingsModel::FindAction(Session.GetAction());
-	return Def != nullptr ? FString(Def->Label) : FString();
+	return Def != nullptr ? BSLangue::Tr(FString(Def->Label)) : FString();
 }
 
 FString FBSMenuKeyEditor::CurrentLabel() const

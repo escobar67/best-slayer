@@ -87,11 +87,12 @@ namespace BSCourMesh
 		const FVector* Na, const FVector* Nb, const FVector* Nc)
 	{
 		FVector N = CourCross(B - A, C - A);
-		if (N.SizeSquared() < 1.0e-14)
+		const double Size = std::sqrt(N.SizeSquared());
+		if (Size < 1.0e-7)
 		{
 			return;
 		}
-		N = N.GetSafeNormal();
+		N = N * (1.0 / Size); // GetSafeNormal d'Unreal rend zéro sous 1 cm² (mètres) : la face serait noire
 		if (FVector::DotProduct(N, Outward) < 0.0)
 		{
 			std::swap(B, C);

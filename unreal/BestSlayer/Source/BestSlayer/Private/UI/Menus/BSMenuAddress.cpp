@@ -1,5 +1,7 @@
 #include "UI/Menus/BSMenuAddress.h"
 
+#include "Net/BSNetCode.h"
+
 namespace BSMenuAddressDetail
 {
 	constexpr int32 PortMin = 1024;
@@ -158,6 +160,11 @@ FString BSMenuAddress::Fault(const FString& Address)
 {
 	using namespace BSMenuAddressDetail;
 	if (Address.IsEmpty()) { return FString(TEXT("fail.empty")); }
+	if (BSNetCode::IsMeant(Address))
+	{
+		const FString Wrong = BSNetCode::Read(Address).Error;
+		return Wrong.IsEmpty() ? FString() : FString(TEXT("fail.")) + Wrong;
+	}
 	const FParts P = Split(Address);
 	if (P.bBroken || Address.Len() > MaxLen || !(IsIp(P.Host) || IsName(P.Host))) { return FString(TEXT("fail.bad_address")); }
 	return PortOk(P) ? FString() : FString(TEXT("fail.bad_port"));
@@ -166,6 +173,7 @@ FString BSMenuAddress::Fault(const FString& Address)
 FString BSMenuAddress::Find(const FString& Text)
 {
 	using namespace BSMenuAddressDetail;
+	if (const FString Code = BSNetCode::Find(Text); !Code.IsEmpty()) { return Code; }
 	TArray<FString> Words;
 	int32 From = 0;
 	for (int32 I = 0; I <= Text.Len(); ++I)
@@ -199,6 +207,13 @@ bool BSMenuAddress::IsPublic(const FString& Address)
 {
 	using namespace BSMenuAddressDetail;
 	if (Address.IsEmpty()) { return false; }
+	if (BSNetCode::IsDoubtful(Address)) { return true; } // peut-être un code à un signe près : il en dirait trop
+	if (BSNetCode::IsMeant(Address))
+	{
+		// Un code contient l'adresse : c'est elle qu'on juge. Mal recopié, il en dit encore presque tout : masqué
+		const BSNetCode::FRead Code = BSNetCode::Read(Address);
+		return !Code.IsOk() || IsPublic(Code.Address);
+	}
 	const FString Host = Split(Address).Host;
 	int32 V[4];
 	if (ReadV4(Host, V))

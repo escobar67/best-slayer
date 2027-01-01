@@ -145,9 +145,9 @@ public:
 	int32 NumArcs() const { return Arcs.Num(); }
 
 private:
-	struct FSpark { FVector Pos; FVector Vel; float Age; float Life; FLinearColor Color; };
-	struct FFlash { FVector Pos; FVector Dir; float Age; float Life; float SizeCm; float Spin; bool bCut; FLinearColor Color; };
-	struct FArc { FVector Center; FVector Dir; float Radius; float HalfDeg; float Side; float TiltDeg; float Width; float Age; float Life; FLinearColor Color; };
+	struct FSpark { FVector Pos = FVector::ZeroVector; FVector Vel = FVector::ZeroVector; float Age = 0.f; float Life = 0.f; FLinearColor Color = FLinearColor(0.f, 0.f, 0.f); };
+	struct FFlash { FVector Pos = FVector::ZeroVector; FVector Dir = FVector::ZeroVector; float Age = 0.f; float Life = 0.f; float SizeCm = 0.f; float Spin = 0.f; bool bCut = false; FLinearColor Color = FLinearColor(0.f, 0.f, 0.f); };
+	struct FArc { FVector Center = FVector::ZeroVector; FVector Dir = FVector::ZeroVector; float Radius = 0.f; float HalfDeg = 0.f; float Side = 0.f; float TiltDeg = 0.f; float Width = 0.f; float Age = 0.f; float Life = 0.f; FLinearColor Color = FLinearColor(0.f, 0.f, 0.f); };
 
 	float Hash(int32 I, int32 K) const;
 
@@ -231,6 +231,8 @@ public:
 	/** Enregistre un coup ; renvoie le total affiché, 0 si le chiffre n'apparaît pas (plafond). */
 	int32 Add(int32 TargetId, float NowS, float Amount, bool bCrit, const FVector& At, const FLinearColor& Color = FLinearColor(1.f, 1.f, 1.f));
 	void Prune(float NowS);
+	/** Le dernier boss tombe : plus un chiffre par-dessus sa mort, que le ralenti garderait à l'écran. */
+	void Clear() { Items.Reset(); }
 	/** Pose les nouveaux chiffres et voile ceux qui passent sur le héros. Views : un par chiffre, même ordre. */
 	void Arrange(float NowS, float Dt, float Scale, const TArray<FBSNumberView>& Views, const FBSScreenBox& Hero);
 	/** Écran surchargé : les coups se regroupent plus longtemps. */

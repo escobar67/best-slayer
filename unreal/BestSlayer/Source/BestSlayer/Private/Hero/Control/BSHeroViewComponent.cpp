@@ -3,6 +3,7 @@
 #include "BestSlayer.h"
 #include "Bosses/BSBossBase.h"
 #include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "CollisionQueryParams.h"
 #include "CollisionShape.h"
 #include "Combat/BSHittable.h"
@@ -17,8 +18,10 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Hero/Control/BSHeroLensComponent.h"
+#include "Hero/Control/BSHeroLockComponent.h"
 #include "Hero/Severe/BSSevereKitComponent.h"
 #include "Match/BSMatchHeroRig.h"
+#include "Presentation/BSBossStage.h"
 #include "Presentation/BSPresentationData.h"
 #include "PvP/BSHeroRoster.h"
 #include "PvP/BSPvpHeroes.h"
@@ -131,7 +134,8 @@ bool UBSHeroViewComponent::Lens(FVector& OutAt, FVector& OutAxis) const
 		return false;
 	}
 	OutAt = Cam->GetComponentLocation();
-	const FRotator Tilt = Cam->GetRelativeRotation();
+	FRotator Tilt = Cam->GetRelativeRotation();
+	Tilt.Pitch -= static_cast<double>(AimDropDeg);
 	if (const USpringArmComponent* Boom = Arm.Get())
 	{
 		// La prise du bras, pas l'objectif : une secousse ou un recul de caméra ne dévie pas le tir (hero_camera.gd)
@@ -149,8 +153,29 @@ bool UBSHeroViewComponent::Lens(FVector& OutAt, FVector& OutAxis) const
 		OutAxis = Turned.GetForwardVector();
 		return true;
 	}
-	OutAxis = Cam->GetForwardVector();
+	OutAxis = (Cam->GetComponentRotation() - FRotator(static_cast<double>(AimDropDeg), 0.0, 0.0)).Vector();
 	return true;
+}
+
+void UBSHeroViewComponent::NoteAimDrop(const AActor& Hero, float Deg)
+{
+	if (UBSHeroViewComponent* Look = Hero.FindComponentByClass<UBSHeroViewComponent>()) { Look->AimDropDeg = Deg; }
+}
+
+FVector UBSHeroViewComponent::AimAxis(const APlayerController& Player)
+{
+	const UBSHeroViewComponent* Look = Player.GetPawn() ? Player.GetPawn()->FindComponentByClass<UBSHeroViewComponent>() : nullptr;
+	FRotator At = Player.PlayerCameraManager ? Player.PlayerCameraManager->GetCameraRotation() : Player.GetControlRotation();
+	if (Look && Player.GetViewTarget() == Player.GetPawn()) { At.Pitch -= static_cast<double>(Look->AimDropDeg); }
+	return At.Vector();
+}
+
+float UBSHeroViewComponent::AimScreenDrop(const APlayerController* Player)
+{
+	const UBSHeroViewComponent* Look = Player && Player->GetPawn() ? Player->GetPawn()->FindComponentByClass<UBSHeroViewComponent>() : nullptr;
+	if (!Look || Look->AimDropDeg <= 0.f || !Player->PlayerCameraManager || Player->GetViewTarget() != Player->GetPawn()) { return 0.f; }
+	const float Half = UBSHeroLensComponent::VerticalFov(Player->PlayerCameraManager->GetFOVAngle(), UBSHeroLensComponent::ScreenAspect(Player)) * 0.5f;
+	return FMath::Tan(FMath::DegreesToRadians(Look->AimDropDeg)) / FMath::Max(FMath::Tan(FMath::DegreesToRadians(Half)), 0.01f);
 }
 
 bool UBSHeroViewComponent::SolveAim(float& OutYawDeg, float& OutPitchDeg) const
@@ -162,6 +187,18 @@ bool UBSHeroViewComponent::SolveAim(float& OutYawDeg, float& OutPitchDeg) const
 		return false;
 	}
 	const FVector Chest = HeroFeet(*GetOwner()) + FVector(0.0, 0.0, static_cast<double>(AimConfig.OriginHeightM) * HeroViewCm);
+	// Cible verrouillée : le regard la rejoint en douceur, les coups n'attendent pas
+	if (const UBSHeroLockComponent* Lock = GetOwner()->FindComponentByClass<UBSHeroLockComponent>())
+	{
+		FVector Held;
+		if (Lock->AimPoint(At, Axis, Held))
+		{
+			const FBSAimAngles OnFoe = FBSHeroAimRules::AimFrom(Chest, Held, Axis, HeroFoeNearestCm);
+			OutYawDeg = OnFoe.YawDeg;
+			OutPitchDeg = OnFoe.PitchDeg;
+			return true;
+		}
+	}
 	// Le rayon part à la hauteur du héros : un ennemi entre la caméra et son dos ne retourne pas la visée
 	const FVector From = At + Axis * FMath::Max(FVector::DotProduct(Chest - At, Axis), 0.0);
 	FVector Point = At + Axis * (static_cast<double>(AimConfig.MaxRangeM) * HeroViewCm);
@@ -234,11 +271,17 @@ void UBSHeroViewComponent::NotePlacedLook()
 TArray<FVector> UBSHeroViewComponent::Foes(double RangeCm, double HeightCm, bool bBosses, bool bRivals) const
 {
 	TArray<FVector> Out;
+	for (const ACharacter* Foe : FoeBodies(RangeCm, bBosses, bRivals)) { Out.Add(HeroFeet(*Foe) + FVector(0.0, 0.0, HeightCm)); }
+	return Out;
+}
+
+TArray<ACharacter*> UBSHeroViewComponent::FoeBodies(double RangeCm, bool bBosses, bool bRivals) const
+{
+	TArray<ACharacter*> Out;
 	const FVector Hero = HeroFeet(*GetOwner());
-	const auto Note = [&Out, &Hero, RangeCm, HeightCm](const ACharacter& Foe)
+	const auto Note = [&Out, &Hero, RangeCm](ACharacter& Foe)
 	{
-		const FVector Feet = HeroFeet(Foe);
-		if (FVector::DistSquared(Feet, Hero) <= RangeCm * RangeCm) { Out.Add(Feet + FVector(0.0, 0.0, HeightCm)); }
+		if (FVector::DistSquared(HeroFeet(Foe), Hero) <= RangeCm * RangeCm) { Out.Add(&Foe); }
 	};
 	// En PvP, un monstre de l'autre côté du mur ne menace personne ici : ni foule, ni aide à la visée
 	const bool bSplit = UBSPvpHeroTag::Of(GetOwner()) != nullptr;
@@ -323,7 +366,8 @@ void UBSHeroViewComponent::TickCrowd(float Dt, USpringArmComponent& Boom, APlaye
 	const float User = FBSHeroCameraRules::UserPitch(static_cast<float>(FRotator::NormalizeAxis(Look.Pitch)), PitchAddDeg, P.PitchMinDeg, P.PitchMaxDeg);
 	PitchAddDeg = FBSHeroCameraRules::PitchAssist(User, -CameraConfig.CrowdExtraPitchDeg * Crowd.Weight, P.PitchMinDeg, P.PitchMaxDeg);
 	const float Total = User + PitchAddDeg;
-	if (!FMath::IsNearlyEqual(Total, static_cast<float>(FRotator::NormalizeAxis(Look.Pitch)), 0.0005f))
+	// Vue tenue par l'entrée d'un boss : la part de foule suit son cours, mais l'image n'en bouge pas, ni pendant ni au retour
+	if (!UBSBossStage::HoldsView(GetWorld()) && !FMath::IsNearlyEqual(Total, static_cast<float>(FRotator::NormalizeAxis(Look.Pitch)), 0.0005f))
 	{
 		Look.Pitch = Total;
 		Player.SetControlRotation(Look);

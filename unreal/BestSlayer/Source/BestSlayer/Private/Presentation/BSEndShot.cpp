@@ -1,5 +1,7 @@
 #include "Presentation/BSEndShot.h"
 
+#include <cmath>
+
 namespace BSEndShotDetail
 {
 	constexpr float ElevMaxDeg = 84.f;
@@ -100,6 +102,7 @@ void FBSEndShot::Begin(const FBSVfxSheet& Look, const FVector& Feet, const FVect
 	MinHeightCm = Look.Json.NumberOr(TEXT("min_height_m"), 0.3f) * 100.f;
 	Anchor = Feet;
 	SwingDeg = 0.f;
+	LiftDeg = 0.f;
 
 	// Repère du plan : le dos du héros est à 0, son visage à 180. Godot prend le côté de la caméra de jeu, et montre le dos
 	// d'un héros qui lui faisait face ; ici le visage est toujours cadré.
@@ -136,12 +139,12 @@ FBSEndShot::FValues FBSEndShot::Sample(float T) const
 FBSEndShot::FPose FBSEndShot::At(float T) const
 {
 	const FValues V = Sample(bStill ? GetLastKey() : T);
-	const float W = bStill ? 1.f : BSEndShotDetail::Curve(3, T / BlendS);
+	const float W = bStill || bCut ? 1.f : BSEndShotDetail::Curve(3, T / BlendS);
 	const FVector Right(-FMath::Sin(RefYaw), FMath::Cos(RefYaw), 0.0);
 	const FVector Goal = Anchor + FVector(0, 0, V.AimUpM * 100.f) + Right * (V.AimSideM * 100.f);
 	FPose P;
 	P.Aim = From.Aim + (Goal - From.Aim) * W;
-	P.Eye = Orbit(P.Aim, RefYaw, FMath::Lerp(FromYaw, V.Yaw + SwingDeg, W), FMath::Lerp(FromElev, V.Elev, W), FMath::Lerp(FromDist, V.DistM * 100.f, W));
+	P.Eye = Orbit(P.Aim, RefYaw, FMath::Lerp(FromYaw, V.Yaw + SwingDeg, W), FMath::Lerp(FromElev, V.Elev + LiftDeg, W), FMath::Lerp(FromDist, V.DistM * 100.f, W));
 	P.Eye.Z = FMath::Max(P.Eye.Z, Anchor.Z + static_cast<double>(FMath::Min(MinHeightCm, static_cast<float>(From.Eye.Z - Anchor.Z))));
 	P.FovDeg = FMath::Lerp(From.FovDeg, V.Fov > 0.f ? V.Fov : From.FovDeg, W);
 	return P;
@@ -188,6 +191,90 @@ float FBSEndShot::FreeShare(const FVector& Origin, const FVector& Goal, const FV
 		return Out >= 1.0 ? 0.f : 1.f;
 	}
 	return static_cast<float>(In);
+}
+
+float FBSEndShot::FreePast(const FVector& Origin, const FVector& Goal, const FVector& Ball, float RadiusCm)
+{
+	const FVector Way = Goal - Origin;
+	const double Length = Way.Size();
+	const double Radius = static_cast<double>(RadiusCm);
+	if (Length < 1.0 || (Ball - Origin).Size() <= Radius)
+	{
+		return 1.f;
+	}
+	const double Along = FMath::Clamp(FVector::DotProduct(Ball - Origin, Way) / Length, 0.0, Length);
+	if ((Ball - (Origin + Way * (Along / Length))).Size() >= Radius)
+	{
+		return 1.f;
+	}
+	return static_cast<float>(FMath::Max(Along - Radius, 0.0) / Length);
+}
+
+float FBSEndShot::BoneRadius(const FVector& Origin, const FVector& Bone, float RadiusCm)
+{
+	return FMath::Min(RadiusCm, static_cast<float>((Bone - Origin).Size()) * 0.85f);
+}
+
+float FBSEndShot::Foreground(const FPose& Pose, const TArray<FVector>& Bones, float RadiusCm)
+{
+	constexpr int32 Columns = 10;
+	constexpr double Wide = 16.0 / 9.0;
+	const FVector Look = Pose.Aim - Pose.Eye;
+	const double Reach = Look.Size();
+	const FVector Ahead = Look.GetSafeNormal();
+	const FVector Right = FVector::CrossProduct(FVector(0, 0, 1), Ahead).GetSafeNormal();
+	const FVector Up = FVector::CrossProduct(Ahead, Right);
+	const double Half = std::tan(static_cast<double>(FMath::DegreesToRadians(FMath::Clamp(Pose.FovDeg, 5.f, 150.f))) * 0.5);
+	bool Hit[Columns] = {};
+	for (const FVector& Bone : Bones)
+	{
+		const FVector To = Bone - Pose.Eye;
+		const double Depth = FVector::DotProduct(To, Ahead);
+		if (Depth < -static_cast<double>(RadiusCm) || Depth > Reach - 30.0) { continue; } // derrière l'œil ou derrière le héros
+		const double Near = FMath::Max(Depth, 40.0);
+		const double Size = static_cast<double>(RadiusCm) / (Near * Half);
+		if (std::fabs(FVector::DotProduct(To, Up) / (Near * Half)) - Size > 1.0) { continue; } // hors cadre, en haut ou en bas
+		const double Mid = FVector::DotProduct(To, Right) / (Near * Half * Wide);
+		for (int32 Column = 0; Column < Columns; ++Column)
+		{
+			const double At = (static_cast<double>(Column) + 0.5) / static_cast<double>(Columns) * 2.0 - 1.0;
+			Hit[Column] = Hit[Column] || std::fabs(At - Mid) < Size / Wide;
+		}
+	}
+	int32 Eaten = 0;
+	for (const bool bHit : Hit) { Eaten += bHit ? 1 : 0; }
+	return static_cast<float>(Eaten) / static_cast<float>(Columns);
+}
+
+FVector FBSEndShot::StepOut(const FVector& Feet, const TArray<FVector>& Points, float RadiusCm, TFunctionRef<bool(const FVector&)> Open)
+{
+	constexpr double StepCm = 40.0;
+	constexpr int32 Steps = 30;
+	constexpr int32 Ways = 16;
+	constexpr double ManCm = 200.0;
+	const double Radius = static_cast<double>(RadiusCm);
+	const auto Clear = [&](const FVector& At)
+	{
+		for (const FVector& P : Points)
+		{
+			// Une pièce qui passe bien au-dessus de sa tête ne le gêne pas
+			if (P.Z - Radius > Feet.Z + ManCm) { continue; }
+			const double X = P.X - At.X, Y = P.Y - At.Y;
+			if (X * X + Y * Y < Radius * Radius) { return false; }
+		}
+		return true;
+	};
+	if (Clear(Feet)) { return FVector::ZeroVector; }
+	for (int32 S = 1; S <= Steps; ++S)
+	{
+		for (int32 W = 0; W < Ways; ++W)
+		{
+			const double A = 2.0 * PI * static_cast<double>(W) / Ways;
+			const FVector Go(FMath::Cos(A) * StepCm * S, FMath::Sin(A) * StepCm * S, 0.0);
+			if (Clear(Feet + Go) && Open(Go)) { return Go; }
+		}
+	}
+	return FVector::ZeroVector;
 }
 
 FVector FBSEndShot::LampAt(const FVector& OffsetM, const FVector& Eye) const

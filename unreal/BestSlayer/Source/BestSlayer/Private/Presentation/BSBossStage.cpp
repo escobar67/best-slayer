@@ -12,6 +12,8 @@
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/SpotLightComponent.h"
+#include "Core/BSProfileSubsystem.h"
+#include "Data/BSGamePaths.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/HitResult.h"
 #include "Engine/LocalPlayer.h"
@@ -28,6 +30,7 @@
 #include "Hero/Demain9/BSDemain9KitComponent.h"
 #include "Match/BSMatchDirector.h"
 #include "Match/BSMatchHeroRig.h"
+#include "Match/BSMatchPlayerController.h"
 #include "Presentation/BSBossRemains.h"
 #include "Presentation/BSModelPresenter.h"
 #include "Presentation/BSRecyclerScraps.h"
@@ -96,7 +99,7 @@ void UBSBossStage::LoadTuning()
 	FBSFlatJson Feedback;
 	BSFlatJsonLoader::LoadDataFile(TEXT("bosses.json"), BossJson, Errors);
 	BSFlatJsonLoader::LoadDataFile(TEXT("feedback.json"), Feedback, Errors);
-	BSFlatJsonLoader::LoadFile(FPaths::ProjectDir() / TEXT("Data/depouilles.json"), RemainBoxes, Errors);
+	BSFlatJsonLoader::LoadFile(BSGamePaths::Project(TEXT("Data/depouilles.json")), RemainBoxes, Errors);
 	for (const FString& Error : Errors)
 	{
 		UE_LOG(LogBestSlayer, Warning, TEXT("Arrivée des boss : %s"), *Error);
@@ -106,10 +109,15 @@ void UBSBossStage::LoadTuning()
 	Tuning.TurnK = Feedback.NumberOr(TEXT("boss_focus.turn_k"), Tuning.TurnK);
 	Tuning.AimUpM = Feedback.NumberOr(TEXT("boss_focus.aim_up_m"), Tuning.AimUpM);
 	Tuning.PitchBiasDeg = Feedback.NumberOr(TEXT("boss_focus.pitch_bias_deg"), Tuning.PitchBiasDeg);
+	Tuning.MaxUpDeg = Feedback.NumberOr(TEXT("boss_focus.max_up_deg"), Tuning.MaxUpDeg);
 	Tuning.MaxExtraS = Feedback.NumberOr(TEXT("boss_focus.max_extra_s"), Tuning.MaxExtraS);
 	Tuning.FrameShare = Feedback.NumberOr(TEXT("boss_focus.frame_share"), Tuning.FrameShare);
 	Tuning.MinFovDeg = Feedback.NumberOr(TEXT("boss_focus.min_fov_deg"), Tuning.MinFovDeg);
 	Tuning.ZoomK = Feedback.NumberOr(TEXT("boss_focus.zoom_k"), Tuning.ZoomK);
+	Tuning.GiveBackS = Feedback.NumberOr(TEXT("boss_focus.give_back_s"), Tuning.GiveBackS);
+	Release.ReleaseDeg = Feedback.NumberOr(TEXT("boss_focus.release_deg"), 0.f);
+	Release.GraceS = Feedback.NumberOr(TEXT("boss_focus.release_grace_s"), 0.f);
+	Release.ForgetDegS = Feedback.NumberOr(TEXT("boss_focus.release_forget_deg_s"), Release.ForgetDegS);
 	Shake.MaxOffset = Feedback.NumberOr(TEXT("shake_max_offset"), Shake.MaxOffset);
 	Shake.MaxRollDeg = Feedback.NumberOr(TEXT("shake_max_roll_deg"), Shake.MaxRollDeg);
 	Shake.Decay = Feedback.NumberOr(TEXT("shake_decay_per_s"), Shake.Decay);
@@ -121,6 +129,44 @@ bool UBSBossStage::HoldsBody(const ABSBossBase* InBoss)
 	const UBSBossStage* Stage = W ? W->GetSubsystem<UBSBossStage>() : nullptr;
 	const FShow* Show = Stage ? Stage->Shows.FindByPredicate([InBoss](const FShow& One) { return One.Actor.Get() == InBoss; }) : nullptr;
 	return Show && Show->Remains.IsValid() && Show->Remains->ThrowsPieces();
+}
+
+bool UBSBossStage::ClearSight(const UWorld* World, const FVector& Hero, const FVector& Eye)
+{
+	const UBSBossStage* Stage = World ? World->GetSubsystem<UBSBossStage>() : nullptr;
+	bool bAny = false;
+	if (Stage)
+	{
+		for (const FShow& Show : Stage->Shows)
+		{
+			if (Show.Remains.IsValid()) { bAny = Show.Remains->ClearSight(Hero, Eye) || bAny; }
+		}
+	}
+	return bAny;
+}
+
+bool UBSBossStage::CorpseLanded(const ABSBossBase* InBoss, int32 Index, float Age, float PlannedS, FVector& At, float& Share)
+{
+	const UWorld* W = InBoss ? InBoss->GetWorld() : nullptr;
+	const UBSBossStage* Stage = W ? W->GetSubsystem<UBSBossStage>() : nullptr;
+	const FShow* Show = Stage ? Stage->Shows.FindByPredicate([InBoss](const FShow& One) { return One.Actor.Get() == InBoss; }) : nullptr;
+	if (!Show || !Show->Remains.IsValid() || !Show->Remains->FallsFreely())
+	{
+		return Age >= PlannedS;
+	}
+	constexpr float LongestS = 4.f; // une chute qui n'en finit pas ne retient pas la fin de la partie
+	if (Show->Remains->NumLandings() <= Index) { return Age >= PlannedS + LongestS; }
+	At = Show->Remains->LandingAt(Index);
+	Share = Show->Remains->LandingShare(Index);
+	return true;
+}
+
+const FBSBossChain* UBSBossStage::ChainOf(const ABSBossBase* InBoss)
+{
+	const UWorld* W = InBoss ? InBoss->GetWorld() : nullptr;
+	const UBSBossStage* Stage = W ? W->GetSubsystem<UBSBossStage>() : nullptr;
+	const FShow* Show = Stage ? Stage->Shows.FindByPredicate([InBoss](const FShow& One) { return One.Actor.Get() == InBoss; }) : nullptr;
+	return Show && Show->Chain.IsValid() && Show->Chain->ShowsThrow() ? Show->Chain.Get() : nullptr;
 }
 
 bool UBSBossStage::HoldsView(const UWorld* World)
@@ -236,13 +282,14 @@ void UBSBossStage::Watch(ABSBossBase& Actor)
 		FVector Center = FVector(Actor.ArenaCenter.X, Actor.ArenaCenter.Y, FeetOf(Actor).Z);
 		Scraps = ABSRecyclerScraps::Ensure(*GetWorld(), 1, Center, Actor.ArenaHalfSizeM - 3.f);
 		Show.Recycler = MakeShared<FBSRecyclerShow>();
-		Show.Recycler->Begin(*Recycleur, Scraps, BossJson);
+		Show.Recycler->Begin(*Recycleur, Scraps, Actor.bShortArrival ? BSBossArrival::Overlay(BossJson, TEXT("grand_recycleur.arrival"), FString(TEXT("grand_recycleur.")) + BSBossArrival::ShortKey()) : BossJson);
 	}
 	if (Actor.GetBossState() == EBSBossState::Intro)
 	{
 		const APlayerController* Watcher = LocalPlayer();
 		const APawn* Near = Watcher ? Watcher->GetPawn() : nullptr;
 		Show.bFocus = Tuning.bEnabled && !Actor.ActorHasTag(TwinTag) && (FocusWithinCm <= 0.f || (Near && FVector::Dist2D(Near->GetActorLocation(), Actor.GetActorLocation()) <= static_cast<double>(FocusWithinCm)));
+		if (Show.bFocus) { Release.Begin(); }
 		if (IsStagingOn())
 		{
 			BeginStage(Show, Actor);
@@ -286,7 +333,8 @@ void UBSBossStage::BeginStage(FShow& Show, ABSBossBase& Actor)
 {
 	const FString Id = Actor.BossId.ToString();
 	FBSVfxSheet Sheet;
-	Sheet.Take(BossJson, Id + TEXT(".arrival"), Id + TEXT(".arrival"));
+	const FString Block = Id + TEXT(".arrival");
+	Sheet.Take(Actor.bShortArrival ? BSBossArrival::Overlay(BossJson, Block, Id + TEXT(".") + BSBossArrival::ShortKey()) : BossJson, Block, Block);
 	const bool bWantsDoor = Sheet.Json.TextOr(TEXT("style"), FString()) == TEXT("door");
 	const bool bTwin = Actor.ActorHasTag(TwinTag);
 	const bool bDoor = bWantsDoor && bUseDoor && !bTwin && FindDoor();
@@ -299,7 +347,7 @@ void UBSBossStage::BeginStage(FShow& Show, ABSBossBase& Actor)
 	{
 		return;
 	}
-	const float IntroS = Actor.GetBossData().IntroTime;
+	float IntroS = Actor.GetBossData().IntroTime;
 	if (IntroS <= 0.5f)
 	{
 		return;
@@ -352,6 +400,8 @@ void UBSBossStage::BeginStage(FShow& Show, ABSBossBase& Actor)
 				}
 			}
 			Place.Path.Add(FVector2D(EndCm, Place.Spot.Z));
+			// Arrivée courte : une cour plus profonde que la fiche se traverse à la même allure
+			if (Actor.bShortArrival) { IntroS += FMath::Max(Place.WalkScale - 1.f, 0.f) * FMath::Max(Sheet.N(TEXT("walk.1")) - Sheet.N(TEXT("walk.0")), 0.f); }
 		}
 		Actor.SetActorLocation(Place.Spot + FVector(0, 0, Actor.GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 2.0), false, nullptr,
 			ETeleportType::TeleportPhysics);
@@ -403,6 +453,24 @@ void UBSBossStage::TickShow(FShow& Show, ABSBossBase& Actor, float Dt)
 			Show.Recycler->TickDeath(Show.LastAt, Dt);
 		}
 	}
+	if (!Show.bChainTried && Actor.GetMesh() && Actor.GetMesh()->GetSkeletalMeshAsset())
+	{
+		Show.bChainTried = true;
+		const TSharedPtr<FBSBossChain> Chain = MakeShared<FBSBossChain>();
+		if (Chain->Begin(Actor, BossJson)) { Show.Chain = Chain; }
+	}
+	if (Show.Chain.IsValid())
+	{
+		if (Show.Remains.IsValid() && Show.Remains->HoldsRope())
+		{
+			Show.Chain->End();
+			Show.Chain.Reset();
+		}
+		else
+		{
+			Show.Chain->Tick(Actor, Dt); // mort en plein lancer : elle revient au poing avant de tomber
+		}
+	}
 	if (Actor.IsDead())
 	{
 		if (!Show.Remains.IsValid())
@@ -419,8 +487,15 @@ void UBSBossStage::TickShow(FShow& Show, ABSBossBase& Actor, float Dt)
 	const bool bIntro = Actor.GetBossState() == EBSBossState::Intro;
 	if (Show.bFocus)
 	{
-		const float Limit = (Actor.IntroTimeOverride >= 0.f ? Actor.IntroTimeOverride : Actor.GetBossData().IntroTime) + Tuning.MaxExtraS;
+		const float Whole = Actor.IntroTimeOverride >= 0.f ? Actor.IntroTimeOverride : Actor.GetBossData().IntroTime;
+		const float Limit = Tuning.GiveBackS > 0.f ? Whole - Tuning.GiveBackS : Whole + Tuning.MaxExtraS;
+		// La vue et l'écran de jeu reviennent un peu avant que le boss puisse frapper
 		Show.bFocus = bIntro && Show.Age < Limit;
+	}
+	if (!Show.bNoted && Show.bStaged && Show.Arrival.GetTime() >= Show.RevealS && !Actor.ActorHasTag(TwinTag))
+	{
+		Show.bNoted = true;
+		if (UBSProfileSubsystem* Profile = UBSProfileSubsystem::Get()) { Profile->GetStore().MarkGuideSeen(TCHAR_TO_UTF8(*SeenFlag(Actor.BossId.ToString()))); }
 	}
 	if (!Show.bStaged)
 	{
@@ -446,6 +521,7 @@ void UBSBossStage::TickShow(FShow& Show, ABSBossBase& Actor, float Dt)
 	if (Recycleur && Show.Arrival.GetStyle() == EBSArrivalStyle::Assemble)
 	{
 		APlayerController* PC = LocalPlayer();
+		if (PC && (!MayHold(PC->GetPawn()) || !Show.bFocus)) { PC = nullptr; } // gros plan rendu avec le reste de la vue
 		Show.Recycler->TickBuild(*Recycleur, Show.Arrival, PC, Dt, PC ? ShakeNow(PC->GetPawn()) : FVector::ZeroVector);
 	}
 	if (UBSModelPresenter* Presenter = Actor.FindComponentByClass<UBSModelPresenter>())
@@ -849,6 +925,16 @@ APlayerController* UBSBossStage::LocalPlayer() const
 	return PC && PC->IsLocalController() ? PC : nullptr;
 }
 
+bool UBSBossStage::MayHold(const APawn* Pawn) const
+{
+	if (!Pawn || Release.IsFree())
+	{
+		return false;
+	}
+	const UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(Pawn);
+	return !Rig || !Rig->IsDead(); // à terre, il regarde ses alliés et son retour
+}
+
 float UBSBossStage::AspectOf(const APlayerController& PC) const
 {
 	if (const ULocalPlayer* Local = PC.GetLocalPlayer(); Local && Local->ViewportClient)
@@ -870,6 +956,12 @@ FVector UBSBossStage::ShakeNow(const APawn* Pawn) const
 	const FVector S = Shake.Offset(Now, Setting);
 	const FVector2D K = Kick.Offset(Now, Setting);
 	return FVector((S.X + K.X) * BSBossStageDetail::StageCm, (S.Y + K.Y) * BSBossStageDetail::StageCm, S.Z);
+}
+
+FVector UBSBossStage::FeltShake() const
+{
+	const APlayerController* PC = LocalPlayer();
+	return ShakeNow(PC ? PC->GetPawn() : nullptr);
 }
 
 void UBSBossStage::TickCamera(float Dt)
@@ -903,10 +995,18 @@ void UBSBossStage::TickCamera(float Dt)
 	if (!bStill || !FMath::IsNearlyEqual(Cam->FieldOfView, LensLeftFov, 0.001f)) { LensBaseFov = Cam->FieldOfView; }
 	Lens = Cam;
 
+	ABSMatchPlayerController* Hand = Cast<ABSMatchPlayerController>(PC);
+	if (bHolding)
+	{
+		// La main du joueur, jamais l'écart de rotation : la foule qui se vide remonte le tangage toute seule
+		const FVector2D Asked = Hand ? Hand->TakeLookAsked() : FVector2D::ZeroVector;
+		Release.Step(static_cast<float>(Asked.X), static_cast<float>(Asked.Y), Dt);
+	}
+	const bool bMayHold = MayHold(Pawn);
 	const FShow* Star = nullptr;
 	for (const FShow& Show : Shows)
 	{
-		if (Show.bFocus && Show.Actor.IsValid())
+		if (bMayHold && Show.bFocus && Show.Actor.IsValid())
 		{
 			Star = &Show;
 		}
@@ -932,6 +1032,7 @@ void UBSBossStage::TickCamera(float Dt)
 		if (!bHolding)
 		{
 			bHolding = true;
+			if (Hand) { Hand->TakeLookAsked(); } // les gestes d'avant l'entrée ne comptent pas
 			const FRotator Now = PC->GetControlRotation();
 			HeldYaw = static_cast<float>(Now.Yaw);
 			HeldPitch = static_cast<float>(FRotator::NormalizeAxis(Now.Pitch));
@@ -942,7 +1043,7 @@ void UBSBossStage::TickCamera(float Dt)
 		{
 			HeldYaw = BSBossArrival::ApproachDeg(HeldYaw, Yaw, Tuning.TurnK, Dt);
 			const float Tilt = static_cast<float>(LensBaseRot.Pitch);
-			HeldPitch = BSBossArrival::ApproachDeg(HeldPitch, FMath::Clamp(Pitch + Tuning.PitchBiasDeg - Tilt, -60.f, 60.f), Tuning.TurnK, Dt);
+			HeldPitch = BSBossArrival::ApproachDeg(HeldPitch, FMath::Clamp(FMath::Min(Pitch + Tuning.PitchBiasDeg, Tuning.MaxUpDeg) - Tilt, -60.f, 60.f), Tuning.TurnK, Dt);
 		}
 		PC->SetControlRotation(FRotator(HeldPitch, HeldYaw, 0.f));
 		if (UBSHeroViewComponent* Look = Pawn->FindComponentByClass<UBSHeroViewComponent>()) { Look->NotePlacedLook(); }

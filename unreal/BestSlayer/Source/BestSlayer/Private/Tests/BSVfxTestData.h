@@ -10,6 +10,7 @@
 #ifdef BS_CLOUD_TESTS
 #include "BSVfxJsonFixture.h"
 #else
+#include "Data/BSDataTuning.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
 #include "Misc/Paths.h"
 #endif
@@ -31,6 +32,8 @@ namespace BSVfxTestData
 		}
 		return true;
 	}
+	/** Fichier du jeu avec ses réglages propres à Unreal (reglages/). */
+	inline bool LoadTuned(const TCHAR* Name, FBSFlatJson& Out) { return Load(*(FString(Name) + TEXT("_regle.json")), Out); }
 	inline bool LoadVfx(FBSFlatJson& Out) { return Load(TEXT("vfx.json"), Out); }
 	inline bool LoadRemains(FBSFlatJson& Out) { return Load(TEXT("depouilles.json"), Out); }
 #else
@@ -38,6 +41,12 @@ namespace BSVfxTestData
 	{
 		TArray<FString> Errors;
 		return BSFlatJsonLoader::LoadDataFile(Relative, Out, Errors);
+	}
+	/** Le lecteur du moteur applique reglages/, même quand les tests tournent sous -BSSansReglages. */
+	inline bool LoadTuned(const TCHAR* Name, FBSFlatJson& Out)
+	{
+		const BSDataTuning::FScopedOn Tuned;
+		return Load(*(FString(Name) + TEXT(".json")), Out);
 	}
 	inline bool LoadVfx(FBSFlatJson& Out)
 	{

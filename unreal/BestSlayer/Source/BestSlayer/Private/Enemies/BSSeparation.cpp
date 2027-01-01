@@ -8,7 +8,12 @@ namespace
 	constexpr double SeparationSameSpotCm = 0.01;
 }
 
-void FBSSeparation::Sense(const FVector& Pos, const TArray<FVector>& Neighbours, double MinDist, double Lookahead)
+bool FBSSeparation::IsSameSpot(const FVector& A, const FVector& B)
+{
+	return FVector(A.X - B.X, A.Y - B.Y, 0.0).Size() <= SeparationSameSpotCm;
+}
+
+void FBSSeparation::Sense(const FVector& Pos, const TArray<FVector>& Neighbours, double MinDist, double Lookahead, const TArray<int32>* Ranks)
 {
 	Aways.Reset();
 	Push = FVector(0, 0, 0);
@@ -21,7 +26,7 @@ void FBSSeparation::Sense(const FVector& Pos, const TArray<FVector>& Neighbours,
 		{
 			continue;
 		}
-		const double Angle = SeparationGoldenAngle * static_cast<double>(i + 1);
+		const double Angle = SeparationGoldenAngle * static_cast<double>((Ranks != nullptr ? (*Ranks)[i] : i) + 1);
 		const FVector Away = Dist > SeparationSameSpotCm ? Off / Dist : FVector(FMath::Cos(Angle), -FMath::Sin(Angle), 0.0);
 		Aways.Add(Away);
 		if (Dist < MinDist)

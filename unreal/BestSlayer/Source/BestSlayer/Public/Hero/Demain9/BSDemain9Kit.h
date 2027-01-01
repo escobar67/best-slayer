@@ -63,6 +63,8 @@ struct BESTSLAYER_API FBSDemain9Input
 	FVector Position = FVector(0, 0, 0);
 	/** Vitesse réellement gardée par le mouvement (m/s). */
 	FVector Velocity = FVector(0, 0, 0);
+	/** Place libre jusqu'à la cible dans l'axe du coup (m) ; négative = pas de cible, aucun pas imposé. */
+	float StepRoomM = -1.f;
 };
 
 /** Ce que le corps doit faire à ce tick. */
@@ -164,6 +166,8 @@ enum class EBSDemain9Cue : uint8
 	EchoMarksReset,
 	/** Augment « Temps rendu » : la réserve de Temps volé est remplie. */
 	ReserveRefill,
+	/** L'écho resté au départ est mûr : rappeler maintenant le fait frapper bien plus fort. */
+	EchoRipe,
 };
 
 struct BESTSLAYER_API FBSDemain9EventData
@@ -211,6 +215,8 @@ struct BESTSLAYER_API FBSDemain9HitRecord
 	bool bArea = false;
 	/** Coup renforcé par une esquive lue. */
 	bool bEmpowered = false;
+	/** Numéro de la frappe (FBSKitHit::Blow). */
+	int32 Blow = 0;
 	FVector From = FVector(0, 0, 0);
 };
 
@@ -269,6 +275,8 @@ public:
 
 	void Configure(const FBSDemain9Config& InConfig);
 	const FBSDemain9Config& GetConfig() const { return Config; }
+	/** Duel : préparation d'ultime d'au moins MinS secondes, pour qu'un adversaire ait le temps de la voir. */
+	void HoldUltWindup(float MinS) { Config.UltWindup = FMath::Max(Config.UltWindup, MinS); }
 
 	/** Stats du héros (catalogue `stats.json`, augments) : à charger avant Configure ou après, sans effet sur l'état. */
 	FBSHeroStats Stats;
@@ -329,6 +337,8 @@ public:
 	const FBSUltimateGauge& GetGauge() const { return Gauge; }
 	FBSUltimateGauge& GetGauge() { return Gauge; }
 	bool IsAttacking() const { return bAttacking; }
+	/** Un coup du combo peut partir à ce tick sans nouveau clic : la visée aimantée doit être à jour. */
+	bool WantsSwingAim() const { return bAttacking || bAttackBuffered || bCharging || Body.Reflex.IsHeld(EBSHeroAction::Attack); }
 	bool IsDashing() const { return Body.IsDashing(); }
 	bool IsLunging() const { return StrikeTicksLeft > 0; }
 	bool IsCharging() const { return bCharging; }
@@ -361,6 +371,8 @@ public:
 	/** Ancre posée : point (m) et ratio 0..1 du temps qui reste ; faux sans ancre. */
 	bool AnchorPoint(FVector& Out) const;
 	float AnchorRatio() const;
+	/** L'écho est mûr : c'est le bon moment du rappel. */
+	bool IsEchoRipe() const;
 	bool IsAnchorHeld() const { return bAnchorHeld; }
 	/** Vrai si la cible porte une marque de l'Aller-retour. */
 	bool IsMarked(uint64 Id) const;
@@ -428,6 +440,10 @@ private:
 	FBSKitHitResult Land(IBSHeroWorld& World, uint64 Id, FBSKitHit Hit);
 
 	// --- Combo (hero_attack.gd) ---
+	EBSPressAnswer AttackAnswer(const FBSDemain9Input& In) const;
+	void RunActions(const FBSDemain9Input& In, IBSHeroWorld& World, bool bDashPressed, bool bJumpPressed);
+	/** Début protégé de la percée (`dash_attack.invulnerable_ticks`) ; toute la ruée si elle suit une esquive lue. */
+	bool IsDashStrikeGuarded() const;
 	void RequestAttack(const FBSDemain9Input& In, IBSHeroWorld& World);
 	void StartSwing(const FBSDemain9Input& In);
 	void ResetState();
@@ -474,12 +490,18 @@ private:
 	void UseSkill(const FBSDemain9Input& In, IBSHeroWorld& World);
 	void KitUseSkill(const FVector& Direction, IBSHeroWorld& World);
 	void ReturnToAnchor(IBSHeroWorld& World);
+	/** Le retour coupe de Start à Finish : dégâts, marques récoltées, remboursements. */
+	void CutReturn(const FVector& Start, const FVector& Finish, float Share, IBSHeroWorld& World);
+	/** Bout de l'aller : d'où part l'écho laissé seul (FBSDemain9Config::EchoReturns). */
+	FVector OutboundEnd = FVector(0, 0, 0);
 	void StepBy(const FVector& Offset, IBSHeroWorld& World);
 	void MarkOutbound(const FVector& Start, const FVector& Finish, IBSHeroWorld& World);
 	void Mark(uint64 Id, float Duration, IBSHeroWorld& World);
 	void ClearAnchor();
 	/** Retire la marque I et le signale. */
 	void ClearMark(int32 I, bool bConsumed);
+	/** Chaque marque récoltée par le retour éclate sur ses voisins (FBSDemain9Config::MarkBurstRatio). */
+	void BurstMarks(const TArray<uint64>& Harvested, IBSHeroWorld& World);
 	FBSKitHitResult KitHit(IBSHeroWorld& World, uint64 Id, float Damage, const FVector& Origin, const FString& Tag);
 	/** Ressenti d'un appui ou d'un écho de l'ultime : petite secousse sans gel, ou palier « ultimate » pour le coup final. */
 	void UltimateFeel(bool bFinal, const TArray<uint64>& Touched);
@@ -552,6 +574,8 @@ private:
 	// Charge, Piqué, échos
 	int32 IdleTicks = 999;
 	int32 HoldTicks = 0;
+	/** Coup coupé par la charge, à reprendre si elle est relâchée trop tôt (−1 = aucun). */
+	int32 ChargeLinkStep = -1;
 	bool bHoldEligible = false;
 	bool bCharging = false;
 	int32 ChargeTicks = 0;

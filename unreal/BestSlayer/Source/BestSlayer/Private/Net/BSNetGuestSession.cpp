@@ -332,6 +332,8 @@ void FBSNetGuestSession::SendChoice()
 	FBSNetWriter W = BSNetGuestImpl::Head(EBSNetMsg::Choice);
 	W.Text(HeroChoice);
 	W.Bool(bReadyChoice);
+	W.U8(SeenBosses ? SeenBosses() & 0xFF : 0);
+	W.U8(Promise ? Promise() & 0xFF : 0);
 	Send(W);
 }
 
@@ -599,6 +601,8 @@ void FBSNetGuestSession::OnPeerMessage(int32 Peer, EBSNetChannel Channel, const 
 		State = EBSNetState::Loading;
 		// Plafond de l'hôte (2 délais) plus le chargement de sa propre arène : au-delà, « go » ne viendra plus
 		DeadlineMs = Now + static_cast<int64>(3.f * Config.ReadyTimeoutS * 1000.f);
+		// Un sixième de la limite dure reste au trajet et aux derniers réglages de l'arène
+		ReadyByMs = Now + static_cast<int64>(2.f * Config.ReadyTimeoutS * 1000.f * 5.f / 6.f);
 		BeatMs = Now;
 		Link.SetLoading(IBSNetTransport::HostPeer, true);
 		Game.LoadArena(Setup);

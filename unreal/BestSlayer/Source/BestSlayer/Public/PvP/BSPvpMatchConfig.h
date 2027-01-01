@@ -91,6 +91,9 @@ struct BESTSLAYER_API FBSPvpBotConfig
 	int32 BurstMax = 6;
 	float BreatheMinS = 0.35f;
 	float BreatheMaxS = 0.8f;
+	/** Objets adverses visibles : coups au plus d'affilée sur un porteur de Garde brisée, et distance (m) où il souffle ensuite. */
+	int32 BreakerBurst = 2;
+	float BreakerClearM = 4.2f;
 
 	float AvoidMargin = 1.f;
 	float WaypointReach = 1.5f;

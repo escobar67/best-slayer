@@ -225,6 +225,8 @@ namespace BSCourLayoutImpl
 		{
 			CourColor(Render, TEXT("jour.fog_color"), TEXT("#A2ADBF"), L.FogColor);   // les données de Godot tirent sur le mauve, réservé à la Faille
 			L.StarRotationDeg = CourVec3(Render, TEXT("jour.sun_rotation_deg"), L.StarRotationDeg);
+			L.StarEnergy = Render.NumberOr(TEXT("jour.moon_energy"), L.StarEnergy);
+			L.StarSoftDeg = Render.NumberOr(TEXT("jour.moon_soft_deg"), L.StarSoftDeg);
 			L.FogStartM = Render.NumberOr(TEXT("jour.fog_start_m"), L.FogStartM);
 			L.VolFogScale = Render.NumberOr(TEXT("jour.vol_fog_scale"), L.VolFogScale);
 			L.FogDensity = FMath::Max(R.Opt(TEXT("lighting_jour.fog_density"), 0.0018f), Grade.NumberOr(Id + TEXT("fog_density_min"), 0.f));
@@ -490,7 +492,8 @@ double FBSCourLayout::GroundHeight(const FVector2D& P) const
 double FBSCourLayout::WalkHeight(const FVector2D& P) const
 {
 	using namespace BSCourLayoutImpl;
-	double Y = GroundHeight(P);
+	const double Ground = GroundHeight(P);
+	double Y = 0.0;
 	for (const FBSCourFeature& F : Features)
 	{
 		if (F.Kind == EBSCourFeature::Dais)
@@ -504,7 +507,8 @@ double FBSCourLayout::WalkHeight(const FVector2D& P) const
 			Y = std::fmax(Y, CourRamp(std::fmax(In, End), F.Run, F.Height));
 		}
 	}
-	return Y;
+	// Hors d'une rampe, le sol nu : un dais ailleurs dans la cour ne comble pas le bassin
+	return Y > 0.0 ? Y : Ground;
 }
 
 bool FBSCourLayout::IsOpen(const FVector2D& P, double Radius) const
@@ -754,6 +758,7 @@ FBSCourCalibration FBSCourCalibration::Parse(const FBSFlatJson& Json)
 	C.FillElevationDeg = Json.NumberOr(TEXT("fill_elevation_deg"), C.FillElevationDeg);
 	C.GalleryCd = Json.NumberOr(TEXT("gallery_cd"), C.GalleryCd);
 	C.DayGalleryCd = Json.NumberOr(TEXT("day_gallery_cd"), C.DayGalleryCd);
+	C.LastStarCd = Json.NumberOr(TEXT("last_star_cd"), C.LastStarCd);
 	C.FogDensityScale = Json.NumberOr(TEXT("fog_density_scale"), C.FogDensityScale);
 	C.FogHeightFalloff = Json.NumberOr(TEXT("fog_height_falloff"), C.FogHeightFalloff);
 	C.VolumetricExtinctionScale = Json.NumberOr(TEXT("volumetric_extinction_scale"), C.VolumetricExtinctionScale);

@@ -1,5 +1,6 @@
 #include "Presentation/BSEndStage.h"
 
+#include "Arena/BSArenaStage.h"
 #include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
 #include "Bosses/BSBossBase.h"
@@ -9,8 +10,10 @@
 #include "Combat/BSEnemyHit.h"
 #include "CollisionQueryParams.h"
 #include "CollisionShape.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Data/BSGamePaths.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/HitResult.h"
@@ -22,11 +25,16 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Hero/Common/BSFlatJsonLoader.h"
+#include "Match/BSMatchDirector.h"
+#include "Match/BSMatchGameMode.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/Paths.h"
+#include "Presentation/BSArmEase.h"
+#include "Presentation/BSBossStage.h"
 #include "Presentation/BSModelPresenter.h"
 #include "Stats/Stats.h"
 #include "UI/Menus/BSMenuDataLoader.h"
+#include "Vfx/BSSoftLamp.h"
 #include "Vfx/BSVfxWorld.h"
 #include "Waves/BSMatchFeed.h"
 
@@ -42,8 +50,23 @@ namespace BSEndStageDetail
 	constexpr float EyeRadiusCm = 22.f;
 	/** Marge gardée autour du corps d'un boss (cm). */
 	constexpr double BulkMarginCm = 40.0;
+	/** Épaisseur prêtée à chaque os d'une dépouille : part du plus petit côté du corps, entre deux bornes (cm). */
+	constexpr float CorpseBoneShare = 0.8f;
+	constexpr float CorpseBoneMinCm = 60.f;
+	constexpr float CorpseBoneMaxCm = 230.f;
+	/** Une dépouille ne rapproche jamais l'œil sous cette part du plan : plutôt frôler ses pièces que filmer une ceinture. */
+	constexpr float CorpseFloor = 0.6f;
+	/** Écart tenu entre le héros et les os d'un boss abattu : part du plus petit côté du corps, entre deux bornes (cm), et vitesse de poussée. */
+	constexpr float CorpseShoveShare = 1.5f;
+	constexpr float CorpseShoveMinCm = 90.f;
+	constexpr float CorpseShoveMaxCm = 320.f;
+	constexpr float CorpseShoveCmS = 420.f;
+	/** Vue plus bouchée que cela en chemin : le plan de fin commence par une coupe. */
+	constexpr float CutUnder = 0.7f;
 	/** Lacets essayés, du plus proche du plan écrit au plus éloigné. */
-	constexpr float Swings[] = {0.f, -35.f, 35.f, -65.f, 65.f, -95.f, 95.f, -125.f, 125.f};
+	constexpr float Swings[] = {0.f, -35.f, 35.f, -65.f, 65.f, -95.f, 95.f, -125.f, 125.f, 180.f};
+	/** Hauteurs essayées quand aucun lacet ne dégage le héros. */
+	constexpr float Lifts[] = {0.f, 14.f, 28.f};
 
 	float EndAspect(const APlayerController& PC)
 	{
@@ -137,7 +160,7 @@ bool UBSEndStage::Begin(bool bWon)
 	FBSFlatJson Feedback, Hud, Presentation;
 	BSFlatJsonLoader::LoadDataFile(TEXT("feedback.json"), Feedback, Errors);
 	BSFlatJsonLoader::LoadDataFile(TEXT("hud.json"), Hud, Errors);
-	BSFlatJsonLoader::LoadFile(FPaths::ProjectDir() / TEXT("Data/presentation.json"), Presentation, Errors);
+	BSFlatJsonLoader::LoadFile(BSGamePaths::Project(TEXT("Data/presentation.json")), Presentation, Errors);
 	for (const FString& Error : Errors)
 	{
 		UE_LOG(LogBestSlayer, Warning, TEXT("Fin de partie : %s"), *Error);
@@ -168,6 +191,7 @@ bool UBSEndStage::Begin(bool bWon)
 		ShotLook = FBSVfxSheet();
 		ShotLook.Take(Feedback, FString(TEXT("defeat_stage")), FString(TEXT("defeat_stage")));
 	}
+	if (bWon) { ClearCorpse(1200.f); } // reste du chemin d'un coup : le plan de fin commence par une coupe
 	HeroPawn = Hero;
 	Watcher = PC;
 	Age = 0.f;
@@ -269,6 +293,13 @@ bool UBSEndStage::PlaceCamera(APlayerController& PC, const APawn& Hero)
 	View->GetCameraComponent()->SetFieldOfView(Lens.GetFOVAngle());
 	View->GetCameraComponent()->bConstrainAspectRatio = false;
 	ChooseSide();
+	// La chute était déjà filmée de loin : le plan de fin est une coupe sur le visage du héros, pas un grand tour
+	if (FallCamera.IsValid())
+	{
+		Shot.SetCut(true);
+		EndFall(false);
+		PC.PlayerCameraManager->SetGameCameraCutThisFrame();
+	}
 	GradeCamera(*View, 0.f, static_cast<float>(FVector::Dist(Eye, Shot.At(0.f).Aim)));
 	PlaceLamps(*View);
 	PC.SetViewTargetWithBlend(View, 0.f);
@@ -328,7 +359,7 @@ FVector UBSEndStage::GroundedFeet() const
 	return bGround && !Ground.bStartPenetrating ? FVector(Feet.X, Feet.Y, Ground.ImpactPoint.Z) : Feet;
 }
 
-float UBSEndStage::FreeView(const FVector& Aim, const FVector& Eye) const
+float UBSEndStage::FreeView(const FVector& Aim, const FVector& Eye, bool bFrank) const
 {
 	using namespace BSEndStageDetail;
 	float Free = 1.f;
@@ -347,6 +378,20 @@ float UBSEndStage::FreeView(const FVector& Aim, const FVector& Eye) const
 		{
 			continue;
 		}
+		if (const ABSBossBase* Fallen = Cast<ABSBossBase>(Boss); Fallen && Fallen->IsDead())
+		{
+			// Boss effondré : sa boîte englobe le héros venu l'achever et collait l'œil contre lui ; ses os disent où il est
+			const USkeletalMeshComponent* Mesh = Boss->GetMesh();
+			const float Bone0 = FMath::Clamp(static_cast<float>(Mesh->Bounds.BoxExtent.GetMin()) * CorpseBoneShare, CorpseBoneMinCm, CorpseBoneMaxCm);
+			float Past = 1.f;
+			for (int32 Bone = 1; Bone < Mesh->GetNumBones(); ++Bone)
+			{
+				const FVector At = Mesh->GetBoneLocation(Mesh->GetBoneName(Bone));
+				Past = FMath::Min(Past, FBSEndShot::FreePast(Aim, Eye, At, FBSEndShot::BoneRadius(Aim, At, Bone0)));
+			}
+			Free = FMath::Min(Free, bFrank ? Past : FMath::Max(Past, CorpseFloor));
+			continue;
+		}
 		const FBox Body = Boss->GetMesh()->Bounds.GetBox();
 		const FVector Margin(BulkMarginCm, BulkMarginCm, BulkMarginCm);
 		Free = FMath::Min(Free, FBSEndShot::FreeShare(Aim, Eye, Body.Min - Margin, Body.Max + Margin));
@@ -356,26 +401,94 @@ float UBSEndStage::FreeView(const FVector& Aim, const FVector& Eye) const
 
 void UBSEndStage::ChooseSide()
 {
+	// Dépouilles : leurs os et leur épaisseur, relevés une fois pour les trente plans essayés
+	TArray<TArray<FVector>> Fallen;
+	TArray<float> Thick;
+	for (const TWeakObjectPtr<AActor>& One : Bulky)
+	{
+		const ABSBossBase* Boss = Cast<ABSBossBase>(One.Get());
+		const USkeletalMeshComponent* Mesh = Boss && Boss->IsDead() && !Boss->IsHidden() ? Boss->GetMesh() : nullptr;
+		if (!Mesh) { continue; }
+		TArray<FVector> Bones;
+		for (int32 Bone = 1; Bone < Mesh->GetNumBones(); ++Bone) { Bones.Add(Mesh->GetBoneLocation(Mesh->GetBoneName(Bone))); }
+		Fallen.Add(Bones);
+		Thick.Add(FMath::Clamp(static_cast<float>(Mesh->Bounds.BoxExtent.GetMin()) * BSEndStageDetail::CorpseBoneShare, BSEndStageDetail::CorpseBoneMinCm, BSEndStageDetail::CorpseBoneMaxCm));
+	}
+	const auto See = [&](float T)
+	{
+		const FBSEndShot::FPose Pose = Shot.At(T);
+		float Seen = FreeView(Pose.Aim, Pose.Eye, true);
+		for (int32 I = 0; I < Fallen.Num(); ++I) { Seen *= 1.f - 0.6f * FBSEndShot::Foreground(Pose, Fallen[I], Thick[I]); }
+		return Seen;
+	};
 	float Best = -1.f;
 	float Chosen = 0.f;
-	for (const float Swing : BSEndStageDetail::Swings)
+	float Raised = 0.f;
+	for (const float Lift : BSEndStageDetail::Lifts)
 	{
-		Shot.SetSwing(Swing);
-		// Milieu et fin du plan : le trajet compte autant que l'arrivée
-		const FBSEndShot::FPose Mid = Shot.At(Shot.GetLastKey() * 0.45f);
-		const FBSEndShot::FPose End = Shot.At(Shot.GetLastKey());
-		const float Score = FMath::Min(FreeView(Mid.Aim, Mid.Eye), FreeView(End.Aim, End.Eye));
-		if (Score > Best + 0.02f)
+		Shot.SetLift(Lift);
+		for (const float Swing : BSEndStageDetail::Swings)
 		{
-			Best = Score;
-			Chosen = Swing;
+			Shot.SetSwing(Swing);
+			// Milieu, fin et dérive du plan : le trajet compte autant que l'arrivée
+			float Score = 1.f;
+			for (const float T : {Shot.GetLastKey() * 0.45f, Shot.GetLastKey(), Shot.GetLastKey() + 4.f}) { Score = FMath::Min(Score, See(T)); }
+			// À hauteur d'homme d'abord : de haut, il a l'air petit et l'image ne montre que le sol
+			Score *= 1.f - 0.006f * FMath::Max(Lift, 0.f);
+			if (Score > Best + 0.02f)
+			{
+				Best = Score;
+				Chosen = Swing;
+				Raised = Lift;
+			}
 		}
-		if (Score >= 0.98f)
+		if (Best >= 0.98f - 0.006f * FMath::Max(Lift, 0.f))
 		{
 			break;
 		}
 	}
 	Shot.SetSwing(Chosen);
+	Shot.SetLift(Raised);
+	// L'épave s'écarte du plan retenu, et le raccord devient une coupe s'il doit traverser le corps : l'œil y passait en gros plan
+	const FBSEndShot::FPose End = Shot.At(Shot.GetLastKey());
+	bool bCut = UBSBossStage::ClearSight(GetWorld(), Shot.GetFeet() + FVector(0, 0, 100.0), End.Eye);
+	if (Fallen.Num() > 0)
+	{
+		for (int32 Step = 1; Step < 10; ++Step) { bCut = bCut || See(Shot.GetLastKey() * 0.1f * static_cast<float>(Step)) < BSEndStageDetail::CutUnder; }
+	}
+	Shot.SetCut(bCut);
+}
+
+void UBSEndStage::ClearCorpse(float PushCm) const
+{
+	using namespace BSEndStageDetail;
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	APawn* Hero = PC && PC->IsLocalController() ? PC->GetPawn() : nullptr;
+	if (!Hero || GetWorld()->GetNetMode() == NM_Client) { return; } // un invité est placé par l'hôte
+	for (TActorIterator<ABSBossBase> It(GetWorld()); It; ++It)
+	{
+		const USkeletalMeshComponent* Mesh = It->GetMesh();
+		if (!It->IsDead() || It->IsHidden() || !Mesh || Mesh->GetNumBones() < 2) { continue; }
+		const float Thick = FMath::Clamp(static_cast<float>(Mesh->Bounds.BoxExtent.GetMin()) * CorpseShoveShare, CorpseShoveMinCm, CorpseShoveMaxCm);
+		TArray<FVector> Points;
+		for (int32 Bone = 1; Bone < Mesh->GetNumBones(); ++Bone) { Points.Add(Mesh->GetBoneLocation(Mesh->GetBoneName(Bone))); }
+		// Seuls les murs l'arrêtent : pris dans la capsule du mort, il ne bougeait pas et finissait caché sous la dépouille
+		const FVector From = Hero->GetActorLocation();
+		const float Radius = Hero->GetSimpleCollisionRadius();
+		FCollisionQueryParams Query(SCENE_QUERY_STAT(BSEndStageShove), false, Hero);
+		Query.AddIgnoredActor(*It);
+		const auto Open = [&](const FVector& Go)
+		{
+			FHitResult Wall;
+			return !GetWorld()->SweepSingleByObjectType(Wall, From, From + Go, FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeSphere(Radius), Query);
+		};
+		const FVector Way = FBSEndShot::StepOut(FeetOfPawn(*Hero), Points, Thick, Open);
+		if (!Way.IsNearlyZero())
+		{
+			Hero->SetActorLocation(From + Way.GetSafeNormal() * FMath::Min(Way.Size(), static_cast<double>(PushCm)), false, nullptr, ETeleportType::TeleportPhysics);
+			return;
+		}
+	}
 }
 
 void UBSEndStage::PlaceLamps(AActor& Holder)
@@ -393,6 +506,8 @@ void UBSEndStage::PlaceLamps(AActor& Holder)
 		Lamp->SetIntensity(0.f);
 		Lamp->SetLightColor(Look.Color(Block + TEXT(".color")), true);
 		Lamp->SetAttenuationRadius(Look.N(Block + TEXT(".range"), 5.f) * 100.f);
+		// Sans elle, le crâne d'un boss couché à un pas du héros virait au blanc
+		BSSoftLamp::Dress(*Lamp, Lamp->AttenuationRadius);
 		Lamp->SetCastShadows(false);
 		Lamp->SetLightingChannels(true, true, false);
 		Lamp->RegisterComponent();
@@ -456,6 +571,10 @@ void UBSEndStage::Tick(float DeltaTime)
 	}
 	if (!bActive)
 	{
+		const double FallNow = W->GetRealTimeSeconds();
+		TickFall(FMath::Clamp(static_cast<float>(FallNow - LastRealS), 0.f, 0.25f));
+		LastRealS = FallNow;
+		ClearCorpse(BSEndStageDetail::CorpseShoveCmS * DeltaTime);
 		return;
 	}
 	if (!Camera.IsValid() || !HeroPawn.IsValid())
@@ -473,6 +592,164 @@ void UBSEndStage::Tick(float DeltaTime)
 	TickHero();
 	TickCamera(Dt);
 	TickLight();
+}
+
+const ABSBossBase* UBSEndStage::FallingBoss() const
+{
+	const ABSMatchGameMode* Match = GetWorld()->GetAuthGameMode<ABSMatchGameMode>();
+	if (!Match || !Match->GetDirector() || !Match->GetDirector()->IsBossFalling()) { return nullptr; }
+	for (TActorIterator<ABSBossBase> It(GetWorld()); It; ++It)
+	{
+		if (It->IsDead() && It->bFinalBoss && !It->IsHidden()) { return *It; }
+	}
+	return nullptr;
+}
+
+void UBSEndStage::TickFall(float Dt)
+{
+	const ABSBossBase* Boss = FallingBoss();
+	if (!Boss)
+	{
+		// Le corps parti, l'annonce de la victoire suit : la vue n'est rendue que si rien ne la prend
+		const ABSMatchGameMode* Match = GetWorld()->GetAuthGameMode<ABSMatchGameMode>();
+		const bool bStillFalling = Match && Match->GetDirector() && Match->GetDirector()->IsBossFalling();
+		if (!bStillFalling)
+		{
+			EndFall(true);
+			bFallTried = false;
+			FallAge = 0.f;
+			return;
+		}
+	}
+	FallAge += Dt;
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (!PC || !PC->IsLocalController() || !PC->GetPawn() || !PC->PlayerCameraManager) { return; }
+	if (!bFallRead)
+	{
+		bFallRead = true;
+		TArray<FString> Errors;
+		FBSFlatJson Json;
+		BSFlatJsonLoader::LoadFile(BSGamePaths::Project(TEXT("Data/presentation.json")), Json, Errors);
+		const auto Read = [&Json](const TCHAR* Key, float& Out) { Out = Json.NumberOr(FString(TEXT("end_stage.fall.")) + Key, Out); };
+		Read(TEXT("delay_s"), FallRules.DelayS);
+		Read(TEXT("fov_deg"), FallRules.FovDeg);
+		Read(TEXT("fov_max_deg"), FallRules.FovMaxDeg);
+		Read(TEXT("air"), FallRules.Air);
+		Read(TEXT("aim_up"), FallRules.AimUp);
+		Read(TEXT("aim_down"), FallRules.AimDown);
+		Read(TEXT("drop_s"), FallRules.DropS);
+		Read(TEXT("push_in"), FallRules.PushIn);
+	}
+	if (!bFallTried && Boss && FallRules.DelayS >= 0.f && FallAge >= FallRules.DelayS)
+	{
+		bFallTried = true;
+		// Une autre mise en scène tient déjà l'image (mort du héros au même instant) : elle la garde
+		if (BSEndStageDetail::CVarEndStaging.GetValueOnGameThread() > 0 && PC->GetViewTarget() == PC->GetPawn()) { PlaceFall(*PC, *Boss); }
+	}
+	ACameraActor* View = FallCamera.Get();
+	if (!View) { return; }
+	const float T = FallAge - FallRules.DelayS;
+	const FBSEndShot::FPose Pose = FBSFallShot::At(FallRules, FallScene, FallPlace, T, bFallStill);
+	FVector Eye = Pose.Eye;
+	float Share = 1.f;
+	FallView(Pose, Eye, Share);
+	// Le mur s'approche ou s'éloigne d'un coup, le champ jamais
+	FallShare = FallShare <= 0.f ? Share : FMath::Lerp(FallShare, Share, 1.f - FMath::Exp(-6.f * Dt));
+	const FRotator Turned = (Pose.Aim - Eye).Rotation();
+	// Le choc du corps contre le sol se sent aussi dans ce plan
+	const UBSBossStage* Bosses = GetWorld()->GetSubsystem<UBSBossStage>();
+	const FVector Felt = Bosses ? Bosses->FeltShake() : FVector::ZeroVector;
+	const FRotationMatrix Frame(Turned);
+	Eye += Frame.GetUnitAxis(EAxis::Y) * Felt.X + Frame.GetUnitAxis(EAxis::Z) * Felt.Y;
+	View->SetActorLocationAndRotation(Eye, Turned + FRotator(0.0, 0.0, Felt.Z));
+	View->GetCameraComponent()->SetFieldOfView(BSEndStageDetail::ToHorizontal(FBSFallShot::Widened(FallRules, FallShare), BSEndStageDetail::EndAspect(*PC)));
+}
+
+bool UBSEndStage::PlaceFall(APlayerController& PC, const ABSBossBase& Boss)
+{
+	const int32 Cinematic = BSMenuOptions::CinematicOf(BSMenuDataLoader::LoadSettings());
+	const USkeletalMeshComponent* Mesh = Boss.GetMesh();
+	if (Cinematic >= 2 || !Mesh) { return false; }
+	bFallStill = Cinematic == 1;
+	const FVector Hero = BSEndStageDetail::FeetOfPawn(*PC.GetPawn());
+	const float Half = Boss.GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	FallScene.Hero = Hero;
+	FallScene.Boss = Boss.GetActorLocation();
+	FallScene.GroundZ = static_cast<float>(FMath::Min(Hero.Z, FallScene.Boss.Z - static_cast<double>(Half)));
+	// Bras et chaînes levés comptent, un morceau déjà projeté non
+	double Top = FallScene.Boss.Z + static_cast<double>(Half) * 0.6;
+	for (int32 Bone = 1; Bone < Mesh->GetNumBones(); ++Bone) { Top = FMath::Max(Top, Mesh->GetBoneLocation(Mesh->GetBoneName(Bone)).Z); }
+	// Le crâne et les épaules dépassent leurs os
+	Top = FMath::Min(Top + static_cast<double>(Half) * 0.25, FallScene.Boss.Z + static_cast<double>(Half) * 2.2);
+	FallScene.TallCm = static_cast<float>(Top) - FallScene.GroundZ;
+
+	float Best = -1.f;
+	for (const FBSFallShot::FPlace& Place : FBSFallShot::Places())
+	{
+		FVector Eye;
+		float Share = 1.f;
+		const float Score = FallView(FBSFallShot::At(FallRules, FallScene, Place, 0.f, bFallStill), Eye, Share) * FBSFallShot::Taste(Place);
+		if (Score > Best + 0.01f)
+		{
+			Best = Score;
+			FallPlace = Place;
+		}
+	}
+	// Aucun recul nulle part : la caméra de jeu montre mieux
+	constexpr float Least = 0.4f;
+	if (Best < Least) { return false; }
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACameraActor* View = GetWorld()->SpawnActor<ACameraActor>(ACameraActor::StaticClass(), FTransform(PC.PlayerCameraManager->GetCameraRotation(), PC.PlayerCameraManager->GetCameraLocation()), Params);
+	if (!View) { return false; }
+	View->GetCameraComponent()->bConstrainAspectRatio = false;
+	FallCamera = View;
+	FallShare = 0.f;
+	PC.SetViewTargetWithBlend(View, 0.f);
+	PC.PlayerCameraManager->SetGameCameraCutThisFrame();
+	return true;
+}
+
+float UBSEndStage::FallView(const FBSEndShot::FPose& Pose, FVector& OutEye, float& OutShare) const
+{
+	using namespace BSEndStageDetail;
+	FCollisionQueryParams Query(SCENE_QUERY_STAT(BSEndStageFall), false, FallCamera.Get());
+	FVector Goal = Pose.Eye;
+	FBSArenaStage Arena;
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		if (!BSArenaStage::Describe(*It, Arena)) { continue; }
+		// Derrière les balustrades de la Cour, l'image se prend dans le vide
+		if (Arena.ViewHalfM > 0.f) { Goal = FBSArmEase::Within(Pose.Aim, Goal, Arena.Center, static_cast<double>(Arena.ViewHalfM * 100.f)); }
+		break;
+	}
+	const auto Seen = [&](const FVector& From, const FVector& To, float RadiusCm)
+	{
+		FHitResult Hit;
+		const bool bHit = GetWorld()->SweepSingleByObjectType(Hit, From, To, FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeSphere(RadiusCm), Query);
+		return bHit && !Hit.bStartPenetrating ? Hit.Time : 1.f;
+	};
+	OutEye = Pose.Aim + (Goal - Pose.Aim) * static_cast<double>(FMath::Max(Seen(Pose.Aim, Goal, EyeRadiusCm), 0.1f));
+	const double Full = (Pose.Eye - Pose.Aim).Size();
+	OutShare = static_cast<float>((OutEye - Pose.Aim).Size() / FMath::Max(Full, 1.0));
+	float Free = FBSFallShot::Framed(FallRules, OutShare);
+	if (Seen(OutEye, FallScene.Hero + FVector(0, 0, 120.0), 8.f) < 0.95f) { Free *= 0.7f; }
+	if (Seen(OutEye, FVector(FallScene.Boss.X, FallScene.Boss.Y, static_cast<double>(FallScene.GroundZ) + 90.0), 8.f) < 0.9f) { Free *= 0.8f; }
+	return Free;
+}
+
+void UBSEndStage::EndFall(bool bGiveBack)
+{
+	ACameraActor* View = FallCamera.Get();
+	FallCamera.Reset();
+	if (!View) { return; }
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (bGiveBack && PC && PC->GetViewTarget() == View)
+	{
+		PC->SetViewTargetWithBlend(PC->GetPawn(), 0.f);
+		if (PC->PlayerCameraManager) { PC->PlayerCameraManager->SetGameCameraCutThisFrame(); }
+	}
+	View->Destroy();
 }
 
 void UBSEndStage::TickDissolve()
@@ -550,7 +827,7 @@ void UBSEndStage::TickCamera(float Dt)
 	}
 	Shot.Follow(GroundedFeet(), Dt);
 	const FBSEndShot::FPose Pose = Shot.At(Age);
-	const float Wanted = FMath::Clamp(FreeView(Pose.Aim, Pose.Eye), 0.15f, 1.f);
+	const float Wanted = FMath::Clamp(FreeView(Pose.Aim, Pose.Eye, false), 0.15f, 1.f);
 	Room = Dt > 0.f ? FBSEndShot::EaseRoom(Room, Wanted, Dt) : 1.f;
 	const FVector Eye = Pose.Aim + (Pose.Eye - Pose.Aim) * static_cast<double>(Room);
 	View->SetActorLocationAndRotation(Eye, (Pose.Aim - Eye).Rotation());

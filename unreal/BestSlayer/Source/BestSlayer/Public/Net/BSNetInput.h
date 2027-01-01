@@ -18,6 +18,8 @@ struct BESTSLAYER_API FBSNetInputFrame
 	double AimYaw = 0.0;
 	double AimPitch = 0.0;
 	bool bHasAim = false;
+	/** Place devant pour le pas imposé (m), mesurée chez le joueur ; négative : pas de cible. L'hôte la réduit, jamais l'inverse. */
+	double StepRoomM = -1.0;
 };
 
 /** Paquet d'entrées (portage d'input_channel.gd) : les N dernières trames, pour survivre à une rafale de pertes. */
@@ -25,6 +27,11 @@ namespace BSNetInputCodec
 {
 	constexpr int32 HeaderBytes = 5;
 	constexpr int32 FrameBytes = 10;
+	/** Bit libre des boutons tenus : la trame porte une place de pas, d'un octet, rangée après les trames. */
+	constexpr int32 StepBit = 128;
+	/** Un cran de place (m), et la plus grande envoyée. */
+	constexpr double StepUnitM = 0.02;
+	constexpr int32 StepMax = 255;
 	constexpr int32 MaxFrames = 16;
 	/** Un tick plus vieux de plus de ResetGap ticks = compteur de l'invité remis à zéro, pas un doublon. */
 	constexpr int64 ResetGap = 600;

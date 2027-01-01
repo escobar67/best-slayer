@@ -22,6 +22,8 @@ struct BESTSLAYER_API FBSArenaStage
 	double BossExitM = 0.0;
 	/** Demi-côté du sol (m) d'une arène sans fiche dans arena_maps.json (l'observatoire) ; 0 : les mesures de sa fiche valent. */
 	float PlayHalfM = 0.f;
+	/** Demi-côté (m) que l'objectif de la caméra ne dépasse jamais : au-delà, il passe derrière les balustrades ; 0 : les murs suffisent. */
+	float ViewHalfM = 0.f;
 
 	/** Contre-lumière des personnages propre à l'arène (lux) ; négatif : valeur commune de presentation.json > character_fill. */
 	float CharacterFillLux = -1.f;

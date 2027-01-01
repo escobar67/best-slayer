@@ -133,6 +133,25 @@ private:
 	bool bOpen = false;
 };
 
+/** Dalles que soulèvent les fissures d'un Fissureur, tant qu'il est là. */
+namespace BSFissureRules
+{
+	enum class ESlabs : uint8 { Keep, Wipe, Draw };
+	/** Une image : redessiner les dalles, les retirer (plus aucune fissure, mais elles se voient encore) ou n'y pas toucher. */
+	inline ESlabs Slabs(int32 OpenFissures, int32 ShownVertices)
+	{
+		return OpenFissures > 0 ? ESlabs::Draw : ShownVertices > 0 ? ESlabs::Wipe : ESlabs::Keep;
+	}
+
+	/** Mort ou chassé par un boss : ses fissures s'éteignent avec lui, annoncées comme en feu. OnEnd(Fissure) pour chacune. */
+	template <typename TOpen, typename TEnd>
+	void Quit(TArray<TOpen>& Open, TEnd&& OnEnd)
+	{
+		for (const TOpen& Each : Open) { OnEnd(Each); }
+		Open.Reset();
+	}
+}
+
 /** Enfoncement du corps du Fissureur (présentation) : 0 posé au sol, 1 sous terre. */
 struct BESTSLAYER_API FBSFissureurBody
 {

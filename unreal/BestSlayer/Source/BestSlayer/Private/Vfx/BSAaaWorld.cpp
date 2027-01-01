@@ -8,6 +8,7 @@
 #include "Components/DecalComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/PostProcessComponent.h"
+#include "Data/BSGamePaths.h"
 #include "Enemies/BSEnemyBase.h"
 #include "Enemies/BSEnemyCues.h"
 #include "Enemies/BSEnemyProjectile.h"
@@ -25,6 +26,7 @@
 #include "Vfx/BSAaaExtra.h"
 #include "Vfx/BSAaaHeroLook.h"
 #include "Vfx/BSAaaZoneDecal.h"
+#include "Vfx/BSSoftLamp.h"
 #include "Vfx/BSVfxDanger.h"
 #include "Vfx/BSVfxWorld.h"
 
@@ -179,6 +181,7 @@ ABSAaaWorld::ABSAaaWorld()
 	PrimaryActorTick.TickGroup = TG_PostUpdateWork; // après la caméra : les images lui font face
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	HeroLook = CreateDefaultSubobject<UBSAaaHeroLook>(TEXT("HeroLook"));
+	UltStage = CreateDefaultSubobject<UBSAaaUltStage>(TEXT("UltStage"));
 	PunchView = CreateDefaultSubobject<UPostProcessComponent>(TEXT("PunchView"));
 	PunchView->SetupAttachment(RootComponent);
 	PunchView->bUnbound = true;
@@ -231,7 +234,7 @@ void ABSAaaWorld::BeginPlay()
 
 	TArray<FString> LoadErrors;
 	FBSFlatJson Bosses, EnemyData, SevereData, Loot;
-	BSFlatJsonLoader::LoadFile(FPaths::ProjectDir() / TEXT("Data/vfx_aaa.json"), Aaa, LoadErrors);
+	BSFlatJsonLoader::LoadFile(BSGamePaths::Project(TEXT("Data/vfx_aaa.json")), Aaa, LoadErrors);
 	BSFlatJsonLoader::LoadDataFile(TEXT("feedback.json"), Feedback, LoadErrors);
 	BSFlatJsonLoader::LoadDataFile(TEXT("bosses.json"), Bosses, LoadErrors);
 	BSFlatJsonLoader::LoadDataFile(TEXT("enemies.json"), EnemyData, LoadErrors);
@@ -241,6 +244,7 @@ void ABSAaaWorld::BeginPlay()
 	Flip.Config.Load(Feedback, Aaa, LoadErrors);
 	Air.Load(Aaa, LoadErrors);
 	Punch.Load(SevereData, LoadErrors);
+	UltStage->Load(Aaa);
 	Laser.Config.Load(Bosses, LoadErrors);
 	HitConfig.Load(Feedback, EnemyData, LoadErrors);
 	LevelLook.Load(Aaa, LoadErrors);
@@ -307,6 +311,7 @@ void ABSAaaWorld::BeginPlay()
 		}
 	}
 	RimMaster = LoadMaster(RimPath);
+	UltStage->SetGhost(RimMaster);
 	SolidMaster = LoadObject<UMaterialInterface>(nullptr, SolidPath); // déjà signalé par ABSVfxWorld
 	if (UMaterialInterface* PunchMaster = LoadMaster(PunchPath))
 	{
@@ -323,6 +328,7 @@ void ABSAaaWorld::BeginPlay()
 		Lamp->SetIntensity(0.f);
 		Lamp->SetCastShadows(false);
 		Lamp->SetLightingChannels(true, true, false);
+		BSSoftLamp::Dress(*Lamp, 400.f);
 		Lamp->SetVisibility(false);
 		Lamp->RegisterComponent();
 		Lamps.Add(Lamp);
@@ -457,6 +463,13 @@ void ABSAaaWorld::Tick(float DeltaSeconds)
 	Laser.Lights(Held);
 	PushLamps(Held);
 	PushPunch(DeltaSeconds);
+	UltStage->Step(DeltaSeconds, Gate.bPhotosensitive);
+	if (bImageDue)
+	{
+		bImageDue = false;
+		if (const ACharacter* Hero = Cast<ACharacter>(HeroPawn.Get())) { UltStage->LeaveImage(*Hero, Vfx->GetConfig().DemainAt(ImageCount++).Body); }
+	}
+	StepWeapon(DeltaSeconds);
 	HeroLook->Step(HeroPawn.Get(), HeroId, View, TanHalf, DeltaSeconds);
 }
 
@@ -525,6 +538,7 @@ void ABSAaaWorld::ShowBeams()
 void ABSAaaWorld::PushLamps(const TArray<FBSVfxLight>& Wanted)
 {
 	const float Candela = Vfx->GetConfig().CandelaPerEnergy;
+	const FVector Feet = HeroPawn.IsValid() ? HeroFeet() : FVector(0, 0, -1.0e6);
 	for (int32 I = 0; I < Lamps.Num(); ++I)
 	{
 		const bool bOn = I < Wanted.Num() && Wanted[I].Energy > 0.02f;
@@ -533,10 +547,29 @@ void ABSAaaWorld::PushLamps(const TArray<FBSVfxLight>& Wanted)
 		{
 			Lamps[I]->SetWorldLocation(Wanted[I].At);
 			Lamps[I]->SetLightColor(Wanted[I].Color);
-			Lamps[I]->SetAttenuationRadius(Wanted[I].RangeCm);
-			Lamps[I]->SetIntensity(Wanted[I].Energy * Candela * (Gate.bPhotosensitive ? Gate.SoftMix : 1.f));
+			BSSoftLamp::Reach(*Lamps[I], Wanted[I].RangeCm);
+			Lamps[I]->SetIntensity(BSSoftLamp::Spare(Wanted[I].Energy * Candela * (Gate.bPhotosensitive ? Gate.SoftMix : 1.f), Wanted[I].At, Wanted[I].RangeCm, Feet));
 		}
 	}
+}
+
+void ABSAaaWorld::UltBegins(float WindupS)
+{
+	Punch.Charge(WindupS);
+	UltStage->Hush.Begin(WindupS);
+	ImageCount = 0;
+}
+
+void ABSAaaWorld::UltStrikes()
+{
+	Punch.Release();
+	UltStage->Hush.Strike();
+}
+
+void ABSAaaWorld::UltFails()
+{
+	Punch.Cancel();
+	UltStage->Hush.Cancel();
 }
 
 void ABSAaaWorld::PushPunch(float Dt)
@@ -621,9 +654,12 @@ void ABSAaaWorld::FeedZone(const UObject* Host, int32 ZoneId, const FBSAaaZoneMa
 				FBurn& Burn = W->Burns.AddDefaulted_GetRef();
 				Burn.Mark = Zone.Mark;
 				Burn.Mark.Progress = 1.f;
+				Burn.bUnder = true;
 			}
 			Zone.LastStep = FMath::Max(Mark.Progress - Zone.Mark.Progress, 0.f);
+			const FBSAaaZoneMark Before = Zone.Mark;
 			Zone.Mark = Mark;
+			BSAaaZone::KeepSlabs(Zone.Mark, &Before);
 			Zone.bFed = true;
 			return;
 		}
@@ -631,6 +667,7 @@ void ABSAaaWorld::FeedZone(const UObject* Host, int32 ZoneId, const FBSAaaZoneMa
 	FZone& Zone = W->Zones.AddDefaulted_GetRef();
 	Zone.Key = Key;
 	Zone.Mark = Mark;
+	BSAaaZone::KeepSlabs(Zone.Mark, nullptr);
 	Zone.bFed = true;
 }
 
@@ -641,8 +678,14 @@ void ABSAaaWorld::StepZones(float Dt)
 		FZone& Zone = Zones[I];
 		if (!Zone.bFed)
 		{
+			if (Zone.Mark.Release > 0.5f)
+			{
+				Zones.RemoveAt(I); // son porteur l'a déjà éteinte jusqu'au bout
+				continue;
+			}
 			FBurn& Burn = Burns.AddDefaulted_GetRef();
 			Burn.Mark = Zone.Mark;
+			Burn.Floor = Zone.Floor;
 			if (Zone.Mark.bPersistent || !BSAaaZone::Struck(Zone.Mark.Progress, Zone.LastStep))
 			{
 				// Interrompue ou simplement finie : elle se retire vite, sans l'éclat d'un coup
@@ -672,7 +715,7 @@ void ABSAaaWorld::StepZones(float Dt)
 		{
 			Burn.Mark.Flash = FMath::Min(Burn.Mark.Flash, 0.4f);
 		}
-		ShowDecal(Burn.Mark);
+		if (!Burn.Mark.bDormant && Burn.Mark.Shape != 4) { ShowDecal(Burn.Mark); } // rien n'a brûlé : pas de suie
 	}
 }
 
@@ -711,29 +754,54 @@ void ABSAaaWorld::ShowDecal(const FBSAaaZoneMark& Mark)
 	++ZoneDecalsUsed;
 }
 
+FBSFloorPatch::FProbe ABSAaaWorld::ZoneProbe() const
+{
+	return [Self = TWeakObjectPtr<const ABSAaaWorld>(this)](const FVector& At, float& OutZ)
+	{
+		const ABSAaaWorld* W = Self.Get();
+		FHitResult Hit;
+		if (!W || !W->GetWorld() || !W->GetWorld()->LineTraceSingleByObjectType(Hit, At + FVector(0.0, 0.0, BSEnemyFx::FloorProbeUpCm), At - FVector(0.0, 0.0, BSEnemyFx::FloorProbeDownCm),
+			FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionQueryParams(SCENE_QUERY_STAT(BSZoneFloor), false, W)) || Hit.bStartPenetrating)
+		{
+			return false;
+		}
+		OutZ = static_cast<float>(Hit.ImpactPoint.Z);
+		return true;
+	};
+}
+
 // --- Lumière partagée ----------------------------------------------------------------------------------------------
 
 void ABSAaaWorld::DrawGlow(FBSVfxMesh& Glow)
 {
-	const auto Seen = [](FBSAaaZoneMark Mark)
-	{
-		Mark.Color = BSVfxDanger::SeenZone(Mark.Color);
-		return Mark;
-	};
-	for (const FZone& Zone : Zones)
-	{
-		BSAaaZone::Curtain(Seen(Zone.Mark), Clock, Glow, Gate.bPhotosensitive);
-	}
-	for (const FBurn& Burn : Burns)
-	{
-		BSAaaZone::Curtain(Seen(Burn.Mark), Clock, Glow, Gate.bPhotosensitive);
-	}
 	const float EnergyRef = Vfx.IsValid() ? Vfx->GetEnergyRef() : 4.f;
+	// Aucune limite de nombre : toutes les zones ont leurs dalles, seul le décalque de suie est compté (ShowDecal)
+	const auto Ground = [&](FBSAaaZoneMark Mark, FBSFloorPatch& Floor)
+	{
+		if (!Floor.IsAround(Mark.Center))
+		{
+			Floor.Open(Mark.Center, FMath::Max(Mark.HalfAlong, Mark.Shape % 2 == 1 ? Mark.HalfAcross : 0.f) * (Mark.Shape % 2 == 1 ? 1.45f : 1.f) + 60.f, ZoneProbe());
+		}
+		BSAaaZone::Break(Mark, Clock, [&Floor](const FVector& P) { return Floor.Z(P); }, View.At, EnergyRef, Glow, Gate.bPhotosensitive);
+	};
+	for (FZone& Zone : Zones) { Ground(Zone.Mark, Zone.Floor); }
+	for (FBurn& Burn : Burns)
+	{
+		if (!Burn.bUnder) { Ground(Burn.Mark, Burn.Floor); }
+	}
 	Laser.Build(View, EnergyRef, Glow);
 	if (ChainK > 0.01f)
 	{
-		BSAaaRecipes::ChainHeat(Glow, View, ChainFrom, ChainTo, ChainSag, Clock, ChainK, EnergyRef, Gate.bPhotosensitive);
-		BSAaaRecipes::HeadHeat(Glow, View, ChainTo, HeadDir, HeadCm, HeadSpin, FMath::Max(ChainK, 0.6f), EnergyRef);
+		if (bOwnChain)
+		{
+			BSAaaRecipes::PathHeat(Glow, View, OwnPath, Clock, ChainK, EnergyRef, Gate.bPhotosensitive);
+			BSAaaRecipes::EdgeHeat(Glow, View, OwnEdge, 17.f, FMath::Max(ChainK, 0.6f), EnergyRef);
+		}
+		else
+		{
+			BSAaaRecipes::ChainHeat(Glow, View, ChainFrom, ChainTo, ChainSag, Clock, ChainK, EnergyRef, Gate.bPhotosensitive);
+			BSAaaRecipes::HeadHeat(Glow, View, ChainTo, HeadDir, HeadCm, HeadSpin, FMath::Max(ChainK, 0.6f), EnergyRef);
+		}
 	}
 	if (const ABSCrapaud* Boss = ToadBoss.Get(); Boss && GulpK > 0.01f)
 	{

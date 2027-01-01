@@ -48,8 +48,12 @@ public:
 	void Close();
 	bool IsOpen() const { return Families.Num() > 0; }
 
-	/** Remet à la liaison tout ce qui est arrivé. */
-	void Poll(FBSNetUdpLink& Link, int64 NowMs);
+	/** Reçoit un datagramme et l'adresse d'où il vient. */
+	using FSink = TFunction<void(const FString&, const TArray<uint8>&)>;
+	/** Remet tout ce qui est arrivé. */
+	void Poll(const FSink& Sink, int64 NowMs);
+	/** Autorise l'envoi à tout le réseau local (recherche de salons) ; faux si le système refuse. */
+	bool AllowBroadcast();
 	virtual void SendTo(const FString& Address, const TArray<uint8>& Bytes) override;
 
 	/** La recherche du nom saisi a échoué ; vrai une seule fois. */
@@ -95,7 +99,7 @@ private:
 	void Remember(const FString& Key, const TSharedPtr<FInternetAddr>& Address);
 	void TakeResolved();
 	void SendNow(const FString& Address, const TArray<uint8>& Bytes);
-	void DrainDelayed(FBSNetUdpLink& Link, int64 NowMs);
+	void DrainDelayed(const FSink& Sink, int64 NowMs);
 
 	TArray<FFamily> Families;
 	TArray<FKnown> Known;

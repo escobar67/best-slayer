@@ -62,6 +62,11 @@ public:
 	void SetName(const FString& Name) { NameChoice = Name; }
 	bool ChooseHero(const FString& HeroId);
 	bool SetReady(bool bReady);
+	/**
+	 * L'invité est encore derrière son voile (bVeiled) et l'hôte peut l'attendre : ne pas se dire prêt. Faux avant la limite
+	 * dure de l'hôte (2 délais) : une machine très lente entre alors en jeu, le reste de ses fichiers arrive en fond.
+	 */
+	bool HoldsReady(bool bVeiled) const { return State == EBSNetState::Loading && bVeiled && Now < ReadyByMs; }
 	/** Arène chargée ; InWorld : répliques de cette partie, à garder jusqu'à ShowLobby ou ShowMenu. */
 	void ArenaReady(FBSNetReplica* InWorld);
 	/** Trame que le héros local vient de jouer. */
@@ -88,6 +93,10 @@ public:
 	 */
 	double PredictedHostTick(uint32 SimTick) const;
 	TArray<FBSNetNotice> TakeNotices();
+	/** Boss déjà vus entrer dans le profil de ce joueur, un bit chacun ; dit à l'hôte avec le héros et « prêt ». */
+	TFunction<int32()> SeenBosses;
+	/** Carte promise par son Foyer (BSHearth::PromiseRank), dite avec eux. */
+	TFunction<int32()> Promise;
 	FCounters Counters;
 
 	virtual void OnPeerConnected(int32 Peer) override;
@@ -152,6 +161,8 @@ private:
 	int64 DeadlineMs = 0;
 	int64 RetryMs = 0;
 	int64 BeatMs = 0;
+	/** Dernier instant où il peut encore se dire prêt sans être renvoyé. */
+	int64 ReadyByMs = 0;
 	int64 TicketMs = 0;
 	double HostRttMs = 0.0;
 };

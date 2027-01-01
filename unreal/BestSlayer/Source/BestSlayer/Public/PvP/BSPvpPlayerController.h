@@ -9,7 +9,7 @@ class FBSPvpKeyTaker;
 /**
  * Commandes du Débordement : celles d'une partie (ABSMatchPlayerController), plus les menus du PvP. Une touche prise par le
  * menu des envois, la demande d'un allié ou la question d'abandon n'arrive pas au héros : A n'y fait pas sauter.
- * B / R3 : envois ; C / LB : bande de cartes, puis prendre ; Échap, P / Start : quitter.
+ * B / L3 : envois ; C / LB : bande de cartes, puis prendre ; Échap, P / Start : quitter.
  */
 UCLASS()
 class BESTSLAYER_API ABSPvpPlayerController : public ABSMatchPlayerController

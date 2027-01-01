@@ -2,7 +2,17 @@
 
 int32 FBSItemSpecials::Count(const FString& Special) const
 {
-	return Entries.Count(Special);
+	return FMath::Max(Entries.Count(Special), 0);
+}
+
+void FBSItemSpecials::Drop(const FString& Special)
+{
+	if (Special.IsEmpty()) { return; }
+	Entries.Add(Special);
+	for (FBSInventory::FEntry& Entry : Entries.Entries)
+	{
+		if (Entry.Id == Special) { Entry.Count -= 2; }
+	}
 }
 
 void FBSItemSpecials::Add(const FString& Special)

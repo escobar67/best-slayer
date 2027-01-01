@@ -1,5 +1,6 @@
 #include "Arena/BSArenaLayout.h"
 
+#include "Data/BSGameDataLoader.h"
 #include "BestSlayer.h"
 #include "Dom/JsonObject.h"
 #include "Misc/FileHelper.h"
@@ -35,22 +36,10 @@ bool BSArenaSpace::ParseHexColor(const FString& Hex, FLinearColor& Out)
 
 namespace
 {
+	/** Lecture commune : les réglages propres à Unreal (`Data/reglages`) s'appliquent aussi aux arènes. */
 	TSharedPtr<FJsonObject> ReadJson(const FString& Path, TArray<FString>& Errors)
 	{
-		FString Text;
-		if (!FFileHelper::LoadFileToString(Text, *Path))
-		{
-			Errors.Add(FString::Printf(TEXT("Arène : fichier introuvable %s"), *Path));
-			return nullptr;
-		}
-		TSharedPtr<FJsonObject> Obj;
-		const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Text);
-		if (!FJsonSerializer::Deserialize(Reader, Obj) || !Obj.IsValid())
-		{
-			Errors.Add(FString::Printf(TEXT("Arène : JSON illisible %s"), *Path));
-			return nullptr;
-		}
-		return Obj;
+		return FBSGameDataLoader::ReadJsonFile(Path, Errors);
 	}
 
 	TSharedPtr<FJsonObject> Child(const TSharedPtr<FJsonObject>& Obj, const TCHAR* Key, const FString& Where, TArray<FString>& Errors)

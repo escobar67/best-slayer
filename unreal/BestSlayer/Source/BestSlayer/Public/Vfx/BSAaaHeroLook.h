@@ -8,7 +8,7 @@
 #include "Vfx/BSVfxTypes.h"
 #include "BSAaaHeroLook.generated.h"
 
-class ABSEnemyBase;
+class ACharacter;
 class APawn;
 class UMaterialInstanceDynamic;
 class UMeshComponent;
@@ -37,6 +37,10 @@ public:
 	void Step(APawn* Pawn, FName HeroId, const FBSAaaView& View, float TanHalf, float Dt);
 	/** Un coup vient de partir : l'aura de l'arme sursaute à peine. */
 	void Swing(bool bFinisher);
+	/** Endroit du monde où brille l'arme du héros (main qui la tient), à défaut devant son buste. */
+	FVector WeaponAt(const APawn& Pawn) const;
+	/** Frappe au rebond : la lueur de l'arme monte avec la chaleur (0 à 1) et bat quand elle est pleine. */
+	void SetWeaponHeat(float Heat) { WeaponHeat = Heat; }
 
 protected:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -52,9 +56,16 @@ private:
 	/** Un ennemi qui s'efface : ses matériaux d'origine, rendus dès qu'il redevient opaque. */
 	struct FVeil
 	{
-		TWeakObjectPtr<ABSEnemyBase> Enemy;
-		TArray<TStrongObjectPtr<UMaterialInterface>> Originals; // retenue : une matière dynamique n'a plus d'autre porteur sous le voile
-		TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> Skins;
+		struct FSlot
+		{
+			TWeakObjectPtr<UMeshComponent> Mesh;
+			int32 Index = 0;
+			TStrongObjectPtr<UMaterialInterface> Original; // retenue : une matière dynamique n'a plus d'autre porteur sous le voile
+			TWeakObjectPtr<UMaterialInstanceDynamic> Skin;
+		};
+		/** Ennemi, boss ou bloc de ferraille. */
+		TWeakObjectPtr<AActor> Foe;
+		TArray<FSlot> Slots;
 		float Now = 0.f;
 	};
 
@@ -70,6 +81,7 @@ private:
 	int32 ShownSlot = 0;
 	int32 Stencil = 201;
 	int32 WornMeshes = 0;
+	float WeaponHeat = 0.f;
 	bool bAura = false;
 	float RescanIn = 0.f;
 
@@ -79,7 +91,10 @@ private:
 	void Tag(APawn& Pawn);
 	void StepAura(const APawn& Pawn, float Dt);
 	void StepLamps(const APawn& Pawn, const FBSAaaView& View);
+	static FVector GlowAt(const APawn& Pawn, const FBSAaaGlowLight& Glow);
 	void StepVeils(const APawn& Pawn, const FBSAaaView& View, float TanHalf, float Dt);
+	/** Voile d'un corps : Want, sa transparence visée (0 : opaque). */
+	void StepVeil(AActor& Foe, float Want, bool bDead, float Dt);
 	void Wear(FVeil& Veil) const;
 	static void Restore(FVeil& Veil);
 	int32 PlayerSlot() const;

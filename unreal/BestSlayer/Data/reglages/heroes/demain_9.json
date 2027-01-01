@@ -1,0 +1,53 @@
+{
+  "_nouveau": [
+    "attack.heat_bonus",
+    "attack.temper_bonus",
+    "attack.step_m",
+    "attack.finisher_step_m",
+    "dash_attack.invulnerable_ticks",
+    "skill.mark_burst_ratio",
+    "skill.mark_burst_radius",
+    "skill.echo_returns",
+    "skill.departure_echo",
+    "skill.departure_radius",
+    "skill.sweet_from",
+    "skill.sweet_mult",
+    "skill.early_mult",
+    "skill.lost_mult",
+    "dash_attack.tire_s",
+    "dash_attack.tire_mult",
+    "dash_attack.tire_cools",
+    "dash_attack.tire_recover_ticks"
+  ],
+  "attack": {
+    "combo_damage": [
+      14.0,
+      16.0,
+      32.0
+    ],
+    "heat_bonus": 0.14,
+    "temper_bonus": 0.4,
+    "step_m": 0.45,
+    "finisher_step_m": 1.0
+  },
+  "dash_attack": {
+    "invulnerable_ticks": 4,
+    "tire_s": 3.0,
+    "tire_mult": 0.15,
+    "tire_cools": true,
+    "tire_recover_ticks": 10
+  },
+  "skill": {
+    "mark_bonus": 44,
+    "mark_burst_ratio": 0.25,
+    "mark_burst_radius": 3.0,
+    "echo_returns": 0.8,
+    "departure_echo": 45,
+    "departure_radius": 2.8,
+    "damage": 28,
+    "sweet_from": 0.5,
+    "sweet_mult": 1.6,
+    "early_mult": 0.5,
+    "lost_mult": 1.2
+  }
+}

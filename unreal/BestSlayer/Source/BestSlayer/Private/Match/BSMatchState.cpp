@@ -283,6 +283,7 @@ bool FBSMatchState::StepRevive(FDown& Down, const TArray<FBSMatchHero>& Heroes)
 		return false;
 	}
 	AddCount(RevivesReceived, Down.Slot);
+	AddCount(RevivesGiven, Down.Revive.Rescuer);
 	FBSMatchEvent& E = Emit(EBSMatchEventKind::HeroRevived, Down.Slot);
 	E.Other = Down.Revive.Rescuer;
 	E.Pos = Down.Pos;
@@ -297,6 +298,7 @@ void FBSMatchState::NoteHeroDied(int32 Slot, const FVector2D& Pos)
 	{
 		return;
 	}
+	AddCount(Falls, Slot);
 	FDown Down;
 	Down.Slot = Slot;
 	Down.Pos = Pos;

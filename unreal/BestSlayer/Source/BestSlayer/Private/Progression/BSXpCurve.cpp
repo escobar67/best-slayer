@@ -18,6 +18,7 @@ bool FBSXpCurve::Load(const FBSFlatJson& Progression, TArray<FString>& OutErrors
 	LevelBonusDamageAdd = R.Opt(TEXT("level_bonus_damage_add"), LevelBonusDamageAdd);
 	ShareDistanceM = R.Opt(TEXT("xp_share_distance"), ShareDistanceM);
 	ShareFraction = R.Opt(TEXT("xp_share_fraction"), ShareFraction);
+	DownedShare = R.Opt(TEXT("xp_downed_share"), DownedShare);
 	PickupRadiusM = R.Opt(TEXT("pickup_radius"), PickupRadiusM);
 	GemMagnetAccel = R.Opt(TEXT("gem_magnet_accel"), GemMagnetAccel);
 	GemMagnetMaxSpeed = R.Opt(TEXT("gem_magnet_max_speed"), GemMagnetMaxSpeed);
@@ -83,9 +84,15 @@ TArray<int32> FBSXpCurve::Shares(int32 Picker, const TArray<FBSXpReceiver>& Hero
 			Out[i] = Value;
 			continue;
 		}
+		if (!Heroes[i].bAlive)
+		{
+			// À terre il ne peut pas se rapprocher : la distance ne compte pas
+			Out[i] = BSProgressionNum::Round(static_cast<double>(Value) * static_cast<double>(FMath::Clamp(DownedShare, 0.f, 1.f)));
+			continue;
+		}
 		const double Dx = Heroes[i].At.X - Heroes[Picker].At.X;
 		const double Dy = Heroes[i].At.Y - Heroes[Picker].At.Y;
-		if (Heroes[i].bAlive && Dx * Dx + Dy * Dy <= Reach * Reach) { Out[i] = Part; }
+		if (Dx * Dx + Dy * Dy <= Reach * Reach) { Out[i] = Part; }
 	}
 	return Out;
 }

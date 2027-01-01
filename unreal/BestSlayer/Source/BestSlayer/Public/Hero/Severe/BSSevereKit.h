@@ -158,6 +158,8 @@ public:
 	 */
 	void Configure(const FBSSevereConfig& InConfig, const FBSHeroStats& Catalog);
 	const FBSSevereConfig& GetConfig() const { return Config; }
+	/** Duel : préparation d'ultime d'au moins MinS secondes, pour qu'un adversaire ait le temps de la voir. */
+	void HoldUltWindup(float MinS) { Config.UltWindup = FMath::Max(Config.UltWindup, MinS); }
 
 	/** Avance d'un tick (1/60 s). */
 	void Tick(const FBSSevereTickInput& In, IBSHeroWorld& World);
@@ -199,6 +201,8 @@ public:
 	const FBSUltimateGauge& GetGauge() const { return Gauge; }
 	FBSUltimateGauge& GetGauge() { return Gauge; }
 	const FBSSevereCrescents& GetCrescents() const { return Crescents; }
+	/** 1 : l'ennemi visé est au fil, à la distance où le finisher frappe le plus fort. Les croissants s'allument. */
+	float GetEdgeLit() const { return EdgeLit; }
 	const FBSKitBolts& GetBolts() const { return Bolts; }
 	const FBSAttackRunner& GetRunner() const { return Runner; }
 	bool IsAttacking() const { return bAttacking; }
@@ -256,6 +260,9 @@ private:
 	void UpdateBodyRotation(float Dt, const FVector& InputDir);
 
 	// Attaque
+	EBSPressAnswer AttackAnswer() const;
+	/** Début protégé de la Comète (`dash_attack.invulnerable_ticks`) ; toute la ruée si elle suit une esquive lue. */
+	bool IsDashStrikeGuarded() const;
 	void RequestAttack();
 	void StartAttack();
 	void ProcessAttack();
@@ -347,6 +354,8 @@ private:
 	FBSUltimateGauge Gauge;
 	FBSAttackRunner Runner;
 	FBSSevereCrescents Crescents;
+	void WatchEdge(float Dt);
+	float EdgeLit = 0.f;
 	FBSKitBolts Bolts;
 
 	TArray<FBSSevereEventData> Events;
@@ -375,6 +384,11 @@ private:
 	// Attaque
 	bool bAttacking = false;
 	bool bAttackBuffered = false;
+	/** Frappe au rebond : multiplicateur de chaque croissant, fixé à son lancer. */
+	float CrescentFactor[3] = {1.f, 1.f, 1.f};
+	/** Coup qui a lancé chaque croissant, et s'il est une Trempe : le croissant touche plus tard. */
+	int32 CrescentSwing[3] = {0, 0, 0};
+	bool bCrescentTemper = false;
 	bool bComboHitLive = false;
 	/** Lien en attente après une Comète qui a touché (`_pending_combo_link = "dash"`). */
 	bool bPendingDashLink = false;
@@ -386,6 +400,8 @@ private:
 	// Dash et Comète
 	int32 TicksSinceDash = 999;
 	int32 StrikeTicksLeft = 0;
+	/** Dégâts de la Comète en cours : moindres si elle est martelée (FBSHeroReflex::RushYield). */
+	float StrikeDamage = 0.f;
 	int32 StrikeRecover = 0;
 	bool bSealCarried = false;
 	bool bDashStrikeConnected = false;

@@ -11,6 +11,120 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2026-12-31, nuit (Claude, fil « Vulcain », PR posée sur la 582) : **Vulcain n'est plus un robot forgeron** (demande de Juan David, Q-121). Nouveau buste peint au hub, vieux demi-dieu déchu, dark fantasy ;
+  `FBSMenuHubOverlay::PaintSmith` refait (buste ancré au bas de l'écran, une seule ombre, texte plus grand, lueur et éclats animés) ; phrases sans acier ni forge ; ancien robot retiré de `render_lieux.py`.
+  Images refaites par `unreal/tools/vulcain_buste.py`. Relu 8/10. **Attend le PC** : ligne P121 de `a-juger-sur-pc.md`.
+- 2026-12-31, soir (Claude, fil « Ajouter les réglages du menu Échap », PR posée sur la 582) : **options au complet, et qui agissent dans le Play de l'éditeur.**
+  Sensibilité et luminosité existaient, mais l'image ne changeait pas en jouant depuis l'éditeur, et Échap y arrêtait la partie. Décisions S-34 à S-37.
+  Nouveaux : textures, décor lointain, éclairage, reflets, netteté, flou, compteur d'images/s, témoins de luminosité, vitesse verticale, axe horizontal, zone morte, son en arrière-plan.
+  En partie, le panneau se range à gauche et laisse voir le jeu. Deux relecteurs neufs : 6/10 puis 6,5/10 ; corrections de la seconde pas renotées.
+  Images : `production/qa/evidence/unreal-options-2026-12-31/` (interface dessinée au cloud sur une vraie capture du jeu). Témoins refaits par `unreal/tools/temoins_luminosite.py`.
+  Restent : DLSS/FSR, HDR, choix du moniteur, « Garder cet affichage ? » après un changement de fenêtre, libellés trop petits à 150 %.
+  **Jamais compilé avec MSVC ni vu en jeu : P101 à P104.**
+- 2026-12-31, 18 h (Claude, même fil, PR 582) : **6e relecture (6/10 sur `6c3c7e3f`), mort des boss, ultimes et fin de partie corrigés.** Passage PC : 1 233 tests, 0 rouge, 10 parties gagnées sur 11, 0 plantage.
+  Mort d'un boss : le plan s'élargit quand un mur bloque la caméra (`FBSFallShot::Widened`, `Framed`, `end_stage.fall.fov_max_deg`) et le héros sort de la dépouille (`FBSEndShot::StepOut`, seul le décor l'arrête).
+  Ultimes : la salle s'assombrit avant la frappe, pour les 4 héros (`Vfx/BSAaaUltHush`, `BSAaaUltStage`, `vfx_aaa.json > ult_stage`) ; images rémanentes de Demain-9, couronne de Sévère plus haute,
+  citadelle de Brèche en porte fortifiée (`BSVfxRecipes`). Une pierre haute posée exprès porte `FBSVfxSpike::bMonument`, sinon elle est rabotée de loin.
+  Un seul écran de victoire dans les captures du pilote ; éclair d'arrivée des boss moins laiteux ; chiffres de dégâts au-dessus des barres de vie ; le pilote n'est plus repoussé par un boss hors limites.
+  Aussi : le rideau de lumière d'une porte s'affine et s'éteint près de l'objectif (`ABSMatchMarker::GateAway`), il barrait l'écran au sortir de la porte ; les blocs du Recycleur deviennent transparents contre la caméra ou devant le héros (`FBSAaaOcclusion::BlockNear`).
+  Vu sur le PC le 31/12 à 21 h 30 (1 205 tests, 0 rouge, 10 parties sur 11, 0 plantage ; preuves `unreal-matin-2026-12-31-2004`) : mort des boss bien cadrée. Repris ensuite, à revoir : pénombre des ultimes trop forte (`dark` 0,4), traits de lumière des portes supprimés de près, grandes aiguilles de Demain-9 effacées près de l'objectif.
+  **Consigne de Juan David (31/12) : plus de série de 11 parties à chaque correction ; filmer la courte scène concernée et montrer avant / après.** Restent : violet commun à la Faille et à deux héros, sol brillant de la Fonderie, Sévère qui flotte.
+- 2026-12-31, soir (Claude, même fil, PR 582) : **5e relecture (5,5/10 sur `3a4dec1f`), caméra et dangers corrigés.** Passage PC : 1 230 tests, 0 rouge, 11 parties gagnées sur 11.
+  Chute du boss final : plan large qui montre le géant en entier et le héros devant lui (`Presentation/BSFallShot`, `presentation.json > end_stage > fall`, option « Plans cinématiques » respectée) ;
+  l'objectif ne descend plus sous 85 cm (`camera_arm.lens_floor_m`) ; un ennemi ou un boss qui bouche la vue du héros devient transparent, l'objectif dans son corps compris
+  (`FBSAaaOcclusion::Blocks`, `UBSAaaHeroLook::StepVeils`, plaques portées comprises). Cadran et bandes des Orbites de l'Astrarique en dalles brisées communes (`FBSAaaZoneMark::Shape` 4 = quartier,
+  `UBSAstrariqueVisuals::FeedDial`, aussi chez un invité) ; rouleaux du Recycleur en métal usé avec grain (`GrinderDrum`) ; flammes du héros moins blanches, déchirées, pâles devant lui
+  (`FBSVfxSim::FlamePack`, `BeforeHero`). Le pilote ouvre maintenant le vrai écran de bilan : les anciennes captures `victoire_06s` ne montraient que le repli du HUD.
+  À-coups de 220 à 295 ms à chaque vague : c’était l’écriture des captures du pilote, pas le jeu (0 chargement bloquant en partie) ; le rapport les met à part (`a_coups_hors_captures`).
+  HUD : nom du boss jamais écrit deux fois à son arrivée, lignes de vague effacées sous une annonce, porte la plus proche mise en avant. **Attend le PC, puis note.** Restent : matières inégales (Contremaître, peau de Sévère).
+- 2026-12-31, après-midi (Claude, même fil, PR 582) : **4e relecture (5,7/10 sur `89870032`), image refaite pour Unreal, sans copier Godot** (cadre fixé par Juan David à 11 h 21 UTC :
+  seul le gameplay se porte, le rendu vise l'AAA). Caméra : elle s'écarte des murs et passe par-dessus les obstacles bas (`presentation.json > camera_arm.room`), ne filme plus le ciel face à un
+  boss (`boss_close.head_screen`, `peak_share`). Robot de Sévère remis à portée (le Contremaître ne mourait pas) ; le pilote garde le boss à l'image et photographie enfin la frappe des ultimes
+  (`ultime_N_frappe`, `_suite` : avant, seulement la préparation). Pierre des dangers et des débris en vraie roche (`Data/matieres_effets/pierre_brisee.png`, ambientCG Rock030, CC0 ; lueur dans
+  les fentes, `setup_vfx_materials.py`) ; arrivée d'un ennemi = sol crevé (`BSVfxRecipes::GroundBreak`) au lieu de trois cônes ; orbe du Tireur en acide (`M_OrbAcid`, `setup_play_materials.py`) ;
+  lambeaux plus petits, un tiers de restes en moins ; préparation de l'ultime de Demain-9 (`DemainWindup`) ; Radôme éclairci (`arena_render_radome.json`) ; vie des boss (Q-105).
+  **Attend le PC : matières à refaire (matin.ps1 le fait), puis note.** Restent : portes gothiques au Radôme, ambiance de la Cour de jour, hub, écran de victoire, à-coups au premier Faucheur et Tireur.
+- 2026-12-31, fin de nuit (Claude, même fil, PR 582) : **3e relecture (6/10 sur `63f1910b`), défauts d'image corrigés sans le PC.** Passage PC : 1 229 tests, 0 rouge, 8 parties filmées
+  sur 8 gagnées, coupé avant les 3 dernières. Héros brûlés en blanc = lampes d'effets en carré inverse, sans limite de près : nouvelle chute douce (`Vfx/BSSoftLamp.h`, à prendre pour
+  toute lampe d'effet proche d'un corps) ; montants de porte cachés contre la caméra (`ABSMatchMarker::ClearView`) ; caméra qui suit la chute du boss sans viser le ciel (`BSBossCamera`) ;
+  plan de victoire qui fuit une dépouille au premier plan (`FBSEndShot::Foreground`) ; plus de chiffres sur un boss mort ; bandes des Orbites de l'Astrarique en dalles disjointes ;
+  colonne sombre derrière le bilan ; consigne du convoi lisible, effacée sous une annonce ; vie des boss (Q-105). **Rien de cela n'a été vu en jeu : attend le PC.**
+  Restent : antenne du Radôme en bas d'écran, héros mêlé aux ennemis au corps à corps, ultime de Demain-9 à juger à son sommet, éclats de pierre encore bruts.
+- 2026-12-31, nuit (Claude, même fil, PR 582) : **2e relecture sur le PC (5,5/10, plus sévère que la 1re), défauts de combat corrigés.** Passage PC sur `573219ee` : 1 228 tests, 0 rouge,
+  10 parties gagnées sur 11. Écran noir au Radôme = un éclat de pierre des effets, énorme près de la lentille : taille bornée selon la distance à l'œil (`BSVfxSim.cpp`, `StoneSpan`) ;
+  mort d'un boss cadrée 4 s et héros écarté de la dépouille (`BossCameraFallS`, `FBSEndShot::StepOut`, `UBSEndStage::ClearCorpse`) ; vêtements blancs moins brûlés (`PALE_KNEE`,
+  `setup_materials.py`, matières à refaire) ; Cadran de l'Astrarique en aiguilles et plaques disjointes au lieu de triangles crème ; caméra qui recule pendant l'ultime de Sévère
+  (`MatchCrownArmCm`) ; voile et texte plus clair en haut du HUD (`BSHudGuides::PaintTopShade`) ; vie des boss en partie rapide (Q-105). **Attend le PC** : même passage, puis note.
+  Restent : décor du parvis, ambiance du Radôme et de la Cour de jour, décor de premier plan devant la caméra.
+- 2026-12-30, 23 h (Claude, même fil, PR 582) : **défauts de la relecture (6,5/10) corrigés, avant le dernier passage PC.**
+  Porte des vagues en vrai modèle (`prp_porte_vague.glb`, `arena_traps.py > build_porte`) ; portail du parvis en tourbillon (`Vfx/BSHubPortal`) et lune sur l'arrivée ;
+  l'objectif ne sort plus de la Cour (`FBSArmEase::Within`, `FBSArenaStage::ViewHalfM`, cause du passage à travers le mur non trouvée, positions écrites au journal
+  des captures) ; entrée d'un boss sans contre-plongée (`boss_focus.max_up_deg`), éclat sous les bandes noires ; nom d'un lieu effacé sous une annonce, avis de la
+  forge sur fond plein ; éclats, flammes et débris effacés entre l'œil et le héros (`EyeGlowCm`, `EyeSolidCm`, `flipbooks.near_fade_m`) ; grain et fentes sur les
+  débris de pierre (`M_VfxSolid`, à refaire par `setup_vfx_materials.py`) ; messages du moteur coupés en jeu. **Attend le PC** : même passage, puis note finale.
+- 2026-12-30, fin de soirée (Claude, même fil, PR 582) : **images du PC relues, puis corrigées.** 4 boss meurent en jeu, 0 test rouge sur 1 227. Bilan de fin
+  directe affiché 1,9 s après la chute (il couvrait le plan de fin) et titre sorti des bandes noires (`BSMatchHud.cpp`) ; plan de fin qui contourne ou survole la dépouille
+  (`BSEndStage::ChooseSide`, `FBSEndShot::BoneRadius` et `SetLift`) ; voile en haut du HUD pour les ciels clairs ; captures `mort_*` de la partie de contrôle ;
+  `import_models.py` vide le dossier sur le disque quand l'éditeur refuse. PR 583 (relief du sol) fusionnée dans cette branche.
+  Partie rapide : vie propre à chaque boss final (Q-105), Astrarique tombait en 13 s et le Recycleur tenait 7 minutes. **Attend le PC** : même passage.
+- 2026-12-30, nuit (Claude, même fil, PR 582) : **sur le PC, aucun réglage propre à Unreal n'était lu.** `BSGamePaths::EditorAssets` rendait un chemin relatif
+  (« ../../../Documents/… »), que `BSDataTuning::FileFor` compare à un chemin absolu : `Data/reglages` était ignoré en silence, en jeu comme dans les tests. Tout ce que
+  la PR 567 règle par ces fichiers (combat, boss, objets, HUD, cartes) n'a donc jamais été vu en jeu. Corrigé, avec une ligne au journal au démarrage, une erreur si le dossier
+  manque, et le test `BestSlayer.Data.ReglagesPoses`. Les notes et les captures du PC d'avant ce commit jugent le jeu SANS ces réglages.
+- 2026-12-30, soir (Claude, même fil, PR 582) : **premier passage sur le PC, puis corrections.** Compile, se lance, aucun plantage en jeu, mais corps blancs.
+  Cause : `Carte.Sample` dans la matière des pièces, interdit en lancer de rayons, le maître entier ne compilait plus (`matiere_noeuds.py`, garde ajoutée dans `check_matieres.py`).
+  Aussi : clips absents recherchés sur le disque à chaque apparition (`BSModelPresenter::Clip`), test de musique qui plantait et coupait toute la série, tests qui
+  mesuraient les textes à 0,45 cadratin (`BSTestPaint.h` lit les vraies polices), réglages rendus aux tests qui les vérifient (`BSDataTuning::FScopedOn`), empreinte du
+  parvis comparée par sommes. Neuf : `BS_COMME_PC=1 bash run.sh menus interface` joue ici les tests comme le PC ; `-BSFinalWave=1 -BSAutoPlayPower=4` filme la mort
+  d'un boss tout de suite (4 parties `-direct` dans `matin.ps1 -Retour`) ; une partie de contrôle mise en pause par le clavier repart seule. **Attend le PC** : même passage.
+- 2026-12-30 (Claude, fil « Rendre Unreal aussi complet que Godot ») : **version jouable, corrections de l'audit et derniers manques réunis** sur
+  `claude/project-thread-nyxdc1` (PR 580 + PR 567 + ce fil). Chaîne du Contremaître avec ses propres maillons (`BSChainSim`, `BSBossChain`) ; vraie chute du
+  Contremaître, de la Mère-Crachat et du Recycleur (`BSBodyFall`), fracas au vrai point de choc ; décor qui perd ses couleurs au fil de la partie (`BSArenaFade`,
+  `decor_saturation.py`, `MPC_BS_Decor`). Décisions Q-99 à Q-104, relecture AAA 7,5/10 puis ses 4 défauts corrigés. Preuves : `production/qa/evidence/unreal-parite-2026-12-30/` (aperçus hors moteur).
+  **Attend le PC** : compiler, `matin.ps1 -Retour` (nouveau modèle `bos_contremaitre_maillon`, matières des arènes refaites), puis juger les trois morts, la chaîne
+  sur le corps couché et les couleurs après 20 minutes. Le contrôle `horde` reste rouge (Q-98).
+- 2026-12-30 (Claude, PC de Juan David, « dernière version jouable ») : **premier passage complet sous Unreal 5.9 réel** (bcb379c6, `claude/project-thread-z2gjur`).
+  Corrigé : boss tous en signature rouge (`BSVfxConfig.cpp`, `EndsWith("")` est faux dans Unreal), vecteurs non initialisés, `WalkHeight` qui ignorait les
+  bassins de la Cour, normales nulles de la Cour, `setup_materials.py` / `import_models.py` / `build_fonderie*.py` (fonctions absentes en 5.9).
+  Tests : 996 passent, 2 échouent, propres aux tests : `Menus.Parvis` (empreinte de hub_decor.glb, arrondis MSVC) et `Menus.Roster` (portraits factices).
+  Aussi : plan de victoire collé au héros par la boîte de la dépouille du boss final (`BSEndStage.cpp`), croix du Fantassin cachée pendant le lancer
+  (`BSBladePresenter.cpp`), texte jaune des ombres retiré de l'écran (`DefaultEngine.ini`). Contrôle AAA avant ces trois reprises : 5,5/10.
+  Prochaine étape : coût des ombres de la Cour (maillages sans Nanite), portails et débris trop lisses, ultime de Sévère brûlé, héros masqué dans le Radôme.
+- 2026-12-30 (Claude, fil « Corriger la sensibilité souris Unreal ») : **souris Unreal doublée** (S-33). `presentation.json > camera.mouse_rad_per_px`
+  passe de 0,0025 à 0,005, repli C++ aligné dans `BSPresentationData.h`, contrôle ajouté à `BestSlayer.Play.PresentationDataLoads`. Le curseur d'Options
+  (10 à 300 %) existait déjà. **Attend le PC** : compiler, puis juger la vitesse en jeu.
+- 2026-12-27 (Claude, fil « Corriger le jeu Unreal sans PC », PR 567) : **dernière passe d'image, après un audit neuf à 7,6/10.**
+  Décisions Q-66 à Q-98. Gestes écrits par-dessus les clips (`Data/gestes.json`), dangers au sol en dalles levées (`Vfx/BSBrokenGround`), rangs de lumière en
+  foule (`Enemies/BSCrowdRank`), pièges d'arène rééquilibrés (Q-85), Tank, Tireur et Pétard resculptés, Radôme et Cour rééclairés, équilibre des héros terminé.
+  Reprise du 30 (Q-92 à Q-98) : bords des dangers en pierre cassée (juge 8,7), boss dégagé à 60 ennemis (juge 8,3). Image du jeu à 8,0/10 avant ces deux passes.
+  **`run.sh horde` est ROUGE** : `verifier.py` relève 38 dépassements sur 56 vues et arrête le module avant ses 3 tests C++, verts quand on les lance à part. Aucun seuil baissé.
+  Contrôles neufs : `check_couleurs.py`, `check_trio.py`, `arena/foule/verifier.py`. **Attend le PC** : `matin.ps1 -Retour`, puis P93 à P97. Jamais vu en jeu.
+- 2026-12-26 (Claude, fil « Pousser le jeu plus loin, sans PC ») : **l'arène se transforme après chaque boss** (Unreal seulement, choix de Juan David, Q-65).
+  Règles pures `Match/BSArenaShift`, mise en scène `Match/BSArenaShiftStage`, réglages `unreal/BestSlayer/Data/arena_mue.json`. Posé par `ABSMatchDirector::TickShift`
+  une fois la dépouille à terre, avant les cartes ; remis en place à la reprise ; coop : événement `mue`, protocole 117. Les apparitions évitent les pièges.
+  Modèles : `unreal/tools/blender/arena_traps.py` vers `unreal/tools/props/prp_mue_*.glb`. Tests : `run.sh arene_mue net`. **Attend le PC** : jamais compilé par MSVC,
+  jamais vu en jeu ; `prepare-models.ps1`, `import_models.py`, puis ligne P92 de `production/qa/a-juger-sur-pc.md`.
+- 2026-12-26 (Claude, fil « Corriger le jeu Unreal sans PC », PR 567) : **une vingtaine de lots assemblés sans jamais compiler sur le PC.**
+  Décisions Q-01 à Q-64 dans `unreal/DECISIONS.md`, section 11. Rien n'a été vu en jeu.
+  **Réglages superposés** : `unreal/BestSlayer/Data/reglages/<même chemin>.json` se pose sur `assets/data/`, qui ne bouge pas. Une clé retirée rend la
+  valeur de Godot. `-BSSansReglages` coupe tout : c'est ainsi que tournent les tests du PC, pour comparer avec Godot. Mode d'emploi : `reglages/README.md`.
+  **Lots, jeu** : héros, caméra, animation, capes, ennemis, bestiaire (Arpenteur, Bourdon, Glaneur), boss, économie, Foyer, partie, joueurs (codes, duel).
+  **Lots, image et son** : matières, horde (contour, sols, Élites), cartes, écrans, HUD (deux passes), textes français et anglais, son, musique, mixage.
+  **Lots, livraison** : jeu empaqueté (`unreal/tools/livrer.ps1`), profils d'image selon le PC. Équilibre des héros : fini le 27.
+  Protocole réseau 116. La musique se refait avec `unreal/tools/music/` (`derive_music_layers.py` n'existe plus).
+  **« Ton tueur »** reste refusé, voir l'entrée du 25.
+  **Attend le PC**, une seule commande, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -Retour` (voir `unreal/README.md`, « Sur le PC »).
+  Elle compile, teste, réimporte modèles, matières, sons et décors, met de côté les anciens sons sans source (`Saved\anciens-sons`), joue une partie par
+  héros et par boss, puis empaquette le jeu. Essayée à blanc sur le cloud, étape par étape et panne par panne, avec de faux programmes ; jamais
+  encore avec le vrai Unreal. Elle finit par un bilan : tout est vert, ou les lignes ROUGE et ORANGE. La même commande reprend tout. Ensuite : `production/qa/a-juger-sur-pc.md`, lignes P62 à P91.
+  Plus gros risques : `USpringArmComponent::BlendLocations`, `UInputDeviceSubsystem`, matières qui compilent, coût de 60 ennemis et des quatre lampes.
+  **Tranché** : la partie courte donne ses gains et ses statistiques, avec un record de temps à elle ; il ne bat jamais celui d'une partie complète (S-10).
+  **Relancer les contrôles du cloud**, depuis la racine :
+  `bash unreal/tools/cloud-tests/run.sh [module...]` (logique, un module ou tous) ; `bash unreal/tools/cloud-tests/check-engine.sh` (syntaxe sans moteur) ;
+  `python3 unreal/tools/cloud-tests/tuned_data.py . --check` (réglages) ; puis `check_textes.py`, `check_sounds.py`, `check_melee_mix.py`,
+  `check_matieres.py`, `check_models.py` et `check_embarque.py`, tous dans `unreal/tools/`.
+- 2026-12-25 (Claude, fil « Pousser le jeu plus loin, sans PC ») : **« Ton tueur » retiré de la version Unreal**, à la demande de Juan David (idée jugée peu
+  claire et peu amusante). PR 570, 571 et 572 annulées ; ne pas la reproposer. Gardé : la réparation des modules de test `economie` et `equilibre`.
 - 2026-12-30 (Claude, fil « Améliorer le ressenti du combat ») : **relief du sol de la Fonderie sous Unreal** (idée tirée
   d'un réel de Juan David, déjà en place sous Godot). `build_fonderie_kit.py > RELIEF` : parallaxe du grain (carte de
   hauteur `pierre_grain/height.jpg`, trois lectures) sur le dessus des dalles, creux ombrés, et fissures devenues de vraies
@@ -5500,3 +5614,17 @@ Même méthode que les PR 498, 542, 569 et 574 : le jeu Godot calcule, le C++ do
 **À l'intégration de la PR 567** : `interface_golden.txt` reprend les sources (hors tests) de pvp.txt, menus.txt et core.txt ; la PR 567 en ajoute (BSHearth, BSKeyGlyph, Hud/…) : refaire la liste avec la même commande (en tête du fichier), sinon l'édition des liens échoue.
 
 **Attend le PC** : `Automation RunTests BestSlayer.InterfaceGolden` (jamais compilé avec MSVC).
+
+## 2026-12-30 (nuit) — Unreal : codes de graine, champ de graine, clips d'animation des ennemis et des boss, chiffres de dégâts comparés à Godot (claude/nuit-1230-golden → claude/project-thread-4xk2a2-cloud) [Fait, Claude]
+
+Même méthode que les PR 498, 542, 569, 574 et 576 : le jeu Godot calcule, le C++ doit retrouver les mêmes résultats.
+
+**Fait**
+- `unreal/tools/cloud-tests/modules/lecture_golden.golden.gd` (+ `.tscn`, `.txt`) écrit `Private/Tests/Golden/BSLectureGolden.h` : 9 290 cas (7 785 fonctions, 1 505 pas). Régénérer : `godot --headless --path . unreal/tools/cloud-tests/modules/lecture_golden.tscn`.
+- `BSLectureGoldenTest.cpp`, 3 tests `BestSlayer.LectureGolden.*` : codes de graine (encodage, lecture, codes recopiés de travers : minuscules, espaces, O/I/L, fautes, longueur) et champ de graine du lancement (mots libres, accents, émojis, bords) ; clips des ennemis et des boss (tous les états, vitesses, clips présents ou non), coups permis, cadence de course ; plafond et regroupement des chiffres de dégâts (pas à pas).
+- **Écart réel corrigé (vu rouge, 26 cas)** : `BSMenuSeed::Parse` ne retirait aux bords que l'espace et la tabulation, et hachait le texte par unité de code. Un mot collé avec un retour à la ligne (« graine⏎ ») ou un mot accentué (« été », « Fantassin vs Sévère ») ouvrait donc une autre partie que sous Godot. Désormais : bords ≤ 32 retirés comme `strip_edges`, hachage par point de code Unicode (UTF-16 sous Unreal, UTF-8 au cloud).
+- **Petit écart aligné (vu rouge, 252 cas)** : `BSClipRules::BossClip` renvoyait « » au lieu de « idle » pour un boss immobile au choix ou au repositionnement dont le modèle n'a pas de clip `idle`. Aucun effet visible (les deux animateurs ne jouent rien si le clip manque) ; le test `BossClipFollowsState` a été ajusté au comportement de Godot.
+
+**Vérifié** : module 3/3 ; 9 familles de valeurs faussées → 9 écarts vus ; tous les modules cloud 985/985 ; check-engine 520 .cpp, 0 erreur ; tête de la PR 567 : lecture_golden, menus et animation 77/77.
+
+**Attend le PC** : `Automation RunTests BestSlayer.LectureGolden` (jamais compilé avec MSVC) ; dans le jeu, taper « été » dans le champ de graine des deux versions doit donner la même partie.

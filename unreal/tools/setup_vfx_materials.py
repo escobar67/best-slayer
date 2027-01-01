@@ -200,6 +200,39 @@ def dust():
     finish(mat)
 
 
+FACET = r"""
+// Pas de dérivées d'écran en lancer de rayons : sans cette garde la matière ne compile pas
+#if RAYHITGROUPSHADER
+float3 n = V;
+return n / max(length(n), 0.00001);
+#else
+float3 a = ddx(P);
+float3 b = ddy(P);
+float3 n = cross(a, b);
+n = n / max(length(n), 0.00001);
+n = dot(n, V) < 0.0 ? -n : n;
+// Relief de la pierre cassée, posé dans le repère de la facette (tiré des UV en mètres)
+float2 ua = ddx(UV);
+float2 ub = ddy(UV);
+float3 pb = cross(b, n);
+float3 pa = cross(n, a);
+float3 t = pb * ua.x + pa * ub.x;
+float3 s = pb * ua.y + pa * ub.y;
+float k = 1.0 / sqrt(max(max(dot(t, t), dot(s, s)), 1e-12));
+float2 m = (Rock.xy * 2.0 - 1.0) * On;
+n = n + (t * m.x + s * m.y) * k;
+return n / max(length(n), 0.00001);
+#endif
+"""
+
+# Grain des débris de pierre : seules les faces qui portent leur place en mètres (V sous -2) en reçoivent
+GRAIN = r"""
+float On = UV.y < -2.0 ? 1.0 : 0.0;
+float K = (0.30 + 1.35 * Rock.z) * (1.0 - 0.6 * Deep);
+return C * lerp(1.0, K, On);
+"""
+
+
 def solid():
     mat = fresh_material("M_VfxSolid")
     mat.set_editor_property("two_sided", True)
@@ -210,28 +243,107 @@ def solid():
     # Relative à la caméra : un simple float3 (la position absolue est en double précision, illisible dans un nœud Custom)
     pos.set_editor_property("world_position_shader_offset", unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE)
     cam = expr(mat, unreal.MaterialExpressionCameraVectorWS, -1100, 400)
-    normal = custom(mat, "M_VfxSolid : facette", r"""
-// Pas de dérivées d'écran en lancer de rayons : sans cette garde la matière ne compile pas
-#if RAYHITGROUPSHADER
-float3 n = V;
-#else
-float3 n = cross(ddx(P), ddy(P));
-#endif
-n = n / max(length(n), 0.00001);
-return dot(n, V) < 0.0 ? -n : n;
-""", [("P", pos, ""), ("V", cam, "")], F3, -500, 300)
+    uv = expr(mat, unreal.MaterialExpressionTextureCoordinate, -1500, 600)
+    stone = rock(mat, -1100, 750)
+    on = custom(mat, "M_VfxSolid : pierre ou métal", "return UV.y < -2.0 ? 1.0 : 0.0;", [("UV", uv, "")], F1, -800, 600)
+    normal = custom(mat, "M_VfxSolid : facette", FACET, [("P", pos, ""), ("V", cam, ""), ("UV", uv, ""), ("Rock", stone, "RGB"), ("On", on, "")], F3, -500, 300)
     rough = expr(mat, unreal.MaterialExpressionConstant, -500, 500)
     rough.set_editor_property("r", 0.82)
-    link(vc, "", MP.MP_BASE_COLOR, "M_VfxSolid > couleur")
+    grain = custom(mat, "M_VfxSolid : grain", GRAIN, [("C", vc, ""), ("UV", uv, ""), ("Rock", stone, "RGB"), ("Deep", stone, "A")], F3, -500, 0)
+    link(grain, "", MP.MP_BASE_COLOR, "M_VfxSolid > couleur")
     link(normal, "", MP.MP_NORMAL, "M_VfxSolid > normale")
     link(rough, "", MP.MP_ROUGHNESS, "M_VfxSolid > rugosité")
     finish(mat)
 
 
+# Dalles brisées des dangers (Vfx/BSBrokenGround) : couleur de sommet en racine carrée, pour que la pierre sombre garde
+# ses nuances sur 8 bits ; A = part incandescente ; UV en mètres, propres à chaque dalle.
+SLAB = r"""
+// Rock : relief (xy), clair de la pierre (z, moyenne 0,5) ; Deep : fentes. Vraie roche (ambientCG Rock030, CC0)
+float3 tone = Code * Code;
+"""
+SLAB_BASE = SLAB + r"""
+float worn = (0.30 + 1.35 * Rock.z) * (1.0 - 0.6 * Deep);
+return tone * worn * (1.0 - 0.92 * saturate(Heat * 2.2));
+"""
+# La chaleur sort des fentes de la roche et ne gagne les plats que lorsque la dalle brûle vraiment : jamais un aplat
+SLAB_GLOW = SLAB + r"""
+float vein = smoothstep(0.3, 1.0, Deep + 0.35 * (Rock.z - 0.5));
+// Reste de braise sur les plats : la zone garde sa couleur de loin
+float ash = 0.09 * saturate(Heat * 2.0) * (0.4 + 1.2 * Rock.z);
+float reach = saturate(Heat * 1.25);
+float eaten = saturate(ash + vein * (0.35 + 1.1 * reach) + saturate(reach * 1.4 - 0.6) * (0.1 + 1.1 * Rock.z * Rock.z)) * saturate(Heat * 3.0);
+float3 hot = tone + eaten * eaten * eaten * 0.16 * (tone.x + tone.y + tone.z) * float3(1.0, 0.5, 0.45);
+return hot * eaten * (0.3 + 0.95 * reach) * Gain;
+"""
+
+
+ROCK_FILE = os.path.join(PROJECT, "Data", "matieres_effets", "pierre_brisee.png")
+ROCK_PATH = ROOT + "/T_VfxPierre"
+
+
+def import_rock():
+    """Pierre cassée commune aux dalles et aux débris : relief (RG), clair (B), fentes (A)."""
+    task = unreal.AssetImportTask()
+    for prop, value in (("filename", ROCK_FILE), ("destination_path", ROOT), ("destination_name", "T_VfxPierre"),
+                        ("automated", True), ("replace_existing", True), ("save", True)):
+        task.set_editor_property(prop, value)
+    tools.import_asset_tasks([task])
+    texture = unreal.load_asset(ROCK_PATH)
+    if not isinstance(texture, unreal.Texture2D):
+        report["errors"].append("pierre_brisee.png non importée")
+        return
+    texture.set_editor_property("srgb", False)   # des données, pas une couleur
+    texture.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_BC7)
+    eal.save_loaded_asset(texture, only_if_is_dirty=False)
+
+
+def rock(mat, x, y):
+    # Une répétition tous les 1,7 m : les fentes se lisent encore depuis la caméra de jeu
+    uv = expr(mat, unreal.MaterialExpressionTextureCoordinate, x - 300, y)
+    uv.set_editor_property("u_tiling", 0.6)
+    uv.set_editor_property("v_tiling", 0.6)
+    tex = expr(mat, unreal.MaterialExpressionTextureSampleParameter2D, x, y)
+    tex.set_editor_property("parameter_name", "Pierre")
+    default = unreal.load_asset(ROCK_PATH)
+    if default:
+        tex.set_editor_property("texture", default)
+    tex.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+    if not mel.connect_material_expressions(uv, "", tex, "UVs"):
+        report["errors"].append("{} : UV de la pierre non branchées".format(mat.get_name()))
+    return tex
+
+
+def slab():
+    mat = fresh_material("M_VfxSlab")
+    mat.set_editor_property("two_sided", True)
+    mat.set_editor_property("tangent_space_normal", False)
+    vc = expr(mat, unreal.MaterialExpressionVertexColor, -1100, 0)
+    uv = expr(mat, unreal.MaterialExpressionTextureCoordinate, -1100, 150)
+    pos = expr(mat, unreal.MaterialExpressionWorldPosition, -1100, 250)
+    pos.set_editor_property("world_position_shader_offset", unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE)
+    cam = expr(mat, unreal.MaterialExpressionCameraVectorWS, -1100, 400)
+    gain = scalar(mat, "Gain", 5.5, -1100, 550)
+    stone = rock(mat, -800, 700)
+    ins = [("Code", vc, ""), ("Heat", vc, "A"), ("Rock", stone, "RGB"), ("Deep", stone, "A")]
+    on = expr(mat, unreal.MaterialExpressionConstant, -800, 900)
+    on.set_editor_property("r", 1.0)
+    base = custom(mat, "Dalle : pierre", SLAB_BASE, ins, F3, -500, 0)
+    glowing = custom(mat, "Dalle : tranche incandescente", SLAB_GLOW, ins + [("Gain", gain, "")], F3, -500, 150)
+    normal = custom(mat, "Dalle : facette", FACET, [("P", pos, ""), ("V", cam, ""), ("UV", uv, ""), ("Rock", stone, "RGB"), ("On", on, "")], F3, -500, 300)
+    rough = expr(mat, unreal.MaterialExpressionConstant, -500, 500)
+    rough.set_editor_property("r", 0.78)
+    link(base, "", MP.MP_BASE_COLOR, "M_VfxSlab > couleur")
+    link(glowing, "", MP.MP_EMISSIVE_COLOR, "M_VfxSlab > lumière")
+    link(normal, "", MP.MP_NORMAL, "M_VfxSlab > normale")
+    link(rough, "", MP.MP_ROUGHNESS, "M_VfxSlab > rugosité")
+    finish(mat)
+
+
 def crater():
     mat = fresh_material("M_VfxCrater")
-    mat.set_editor_property("material_domain", unreal.MaterialDomain.MD_DEFERRED_DECAL)
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property("material_domain", unreal.MaterialDomain.MD_DEFERRED_DECAL)
     uv = expr(mat, unreal.MaterialExpressionTextureCoordinate, -1100, -150)
     color = vector(mat, "Color", unreal.LinearColor(0.02, 0.02, 0.02, 1.0), -1100, 0)
     opacity = scalar(mat, "Opacity", 0.75, -1100, 200)
@@ -258,7 +370,7 @@ return float3(1.0, 0.27, 0.05) * ember * Heat * 6.0;
 def main():
     if not eal.does_directory_exist(ROOT):
         eal.make_directory(ROOT)
-    for step in (glow, mark, dust, solid, crater):
+    for step in (import_rock, glow, mark, dust, solid, slab, crater):
         try:
             step()
         except Exception as exc:  # le rapport garde l'erreur, les autres matériaux se font quand même

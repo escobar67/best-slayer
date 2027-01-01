@@ -1,5 +1,7 @@
 #include "Game/BSPlayerController.h"
 
+#include "HAL/PlatformTime.h"
+#include "UI/BSComfort.h"
 #include "Combat/BSHeroCombatComponent.h"
 #include "Core/BSInputBinder.h"
 #include "Core/BSSettingsSubsystem.h"
@@ -183,9 +185,9 @@ void ABSPlayerController::OnLookMouse(const FInputActionValue& Value)
 {
 	// Souris : rad par pixel (réglage du jeu Godot) ; vers le haut de l'écran = caméra qui monte
 	const FVector2D D = Value.Get<FVector2D>();
-	const FBSGameSettings& Mine = UBSSettingsSubsystem::Current();
-	const float DegPerPx = FMath::RadiansToDegrees(FBSPresentationData::Get().MouseRadPerPx) * static_cast<float>(Mine.MouseSensitivity);
-	AddLook(D.X * DegPerPx, D.Y * DegPerPx * (Mine.bInvertY ? -1.f : 1.f));
+	const FBSLookScale Scale = BSSettingsModel::LookOf(UBSSettingsSubsystem::Current());
+	const float DegPerPx = FMath::RadiansToDegrees(FBSPresentationData::Get().MouseRadPerPx);
+	AddLook(D.X * DegPerPx * Scale.MouseX, D.Y * DegPerPx * Scale.MouseY);
 }
 
 void ABSPlayerController::OnLookStick(const FInputActionValue& Value) { StickLook = Value.Get<FVector2D>(); }
@@ -195,14 +197,17 @@ void ABSPlayerController::OnAttack(const FInputActionValue& Value)
 {
 	if (ABSPlayableHero* H = Hero(); H && H->Combat && AllowsKey(BSHeroButton::Attack))
 	{
-		H->Combat->PressAttack();
-		H->Combat->SetAttackHeld(true);
+		Latch.LatchS = BSComfort::Get().HoldLatchS;
+		const bool bHit = Latch.Press(FPlatformTime::Seconds());
+		if (bHit) { H->Combat->PressAttack(); }
+		H->Combat->SetAttackHeld(bHit);
 	}
 }
 
 void ABSPlayerController::OnAttackStop(const FInputActionValue& Value)
 {
-	if (ABSPlayableHero* H = Hero(); H && H->Combat)
+	const bool bKept = Latch.Release(FPlatformTime::Seconds(), BSComfort::Get().bHoldToggle);
+	if (ABSPlayableHero* H = Hero(); H && H->Combat && !bKept)
 	{
 		H->Combat->SetAttackHeld(false);
 	}
@@ -269,15 +274,16 @@ void ABSPlayerController::PlayerTick(float DeltaTime)
 	Super::PlayerTick(DeltaTime);
 	if (!StickLook.IsNearlyZero())
 	{
-		const FBSGameSettings& Mine = UBSSettingsSubsystem::Current();
-		const float DegS = FMath::RadiansToDegrees(FBSPresentationData::Get().GamepadRadS) * static_cast<float>(Mine.PadSensitivity);
-		AddLook(StickLook.X * DegS * DeltaTime, StickLook.Y * DegS * DeltaTime * (Mine.bInvertY ? -1.f : 1.f));
+		const FBSLookScale Scale = BSSettingsModel::LookOf(UBSSettingsSubsystem::Current());
+		const float DegS = FMath::RadiansToDegrees(FBSPresentationData::Get().GamepadRadS);
+		AddLook(StickLook.X * DegS * DeltaTime * Scale.PadX, StickLook.Y * DegS * DeltaTime * Scale.PadY);
 	}
 	ABSPlayableHero* H = Hero();
 	if (!H || !H->Combat || bAutoPiloted)
 	{
 		return;
 	}
+	if (Latch.Follow(!H->Combat->IsDead())) { H->Combat->SetAttackHeld(false); } // K.O. et retour : plus rien n'est accroché
 	// Déplacement relatif au lacet de la caméra ; la visée suit la caméra (coups dans la direction regardée)
 	const FRotator View = GetControlRotation();
 	const FRotator YawOnly(0.f, View.Yaw, 0.f);

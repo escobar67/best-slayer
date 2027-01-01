@@ -8,6 +8,7 @@
 #include "Progression/BSLootOffer.h"
 #include "Progression/BSMutators.h"
 #include "Progression/BSOfferLedger.h"
+#include "Progression/BSPvpCards.h"
 #include "Progression/BSStatTools.h"
 #include "Progression/BSWallet.h"
 #include "Progression/BSXpCurve.h"
@@ -26,6 +27,8 @@ struct BESTSLAYER_API FBSProgressionData
 	FBSWalletConfig Wallet;
 	FBSDropTables Drops;
 	FBSMutatorCatalog Mutators;
+	/** Cartes du Débordement ; éteintes tant que LoadDuel ne les a pas lues. */
+	FBSPvpCards Duel;
 	/** `stats.json` aplati : catalogue des stats et `item_stat_map`. */
 	FBSFlatJson Stats;
 	/** `arena_waves.json > coop_scale_per_player`. */
@@ -34,6 +37,8 @@ struct BESTSLAYER_API FBSProgressionData
 	/** Faux (erreurs nommées) si un fichier est incomplet. */
 	bool Load(const FBSFlatJson& LootItems, const FBSFlatJson& Progression, const FBSFlatJson& Currencies,
 		const FBSFlatJson& MutatorsJson, const FBSFlatJson& StatsJson, TArray<FString>& OutErrors);
+	/** `pvp_items.json`, après Load : ses cartes se retrouvent aussi par Items.Find. */
+	bool LoadDuel(const IBSPvpNumbers& PvpItems, TArray<FString>& OutErrors);
 };
 
 /** Progression d'un joueur dans la partie. */
@@ -52,6 +57,10 @@ struct BESTSLAYER_API FBSPlayerProgress
 	FBSWallet Wallet;
 	/** Offres complètes de suite sans carte rare. */
 	int32 PityMisses = 0;
+	/** Débordement : offres de suite sans carte spéciale libre. */
+	int32 SpecialMisses = 0;
+	/** Carte promise par le Foyer, due à sa première offre qui peut la porter ; vide : rien n'est dû. */
+	FString Promised;
 	/** Stats du héros, tenues par son kit ; nullptr tant qu'il n'est pas branché (AttachStats). */
 	FBSHeroStats* Stats = nullptr;
 };
@@ -96,6 +105,8 @@ public:
 	/** Les données doivent vivre plus longtemps que la partie. */
 	explicit FBSRunProgression(FBSProgressionData&&) = delete;
 
+	/** Foyer du joueur : cartes et mutateurs pas encore ouverts, retirés des tirages. À poser avant Begin ; vide : tout sort. */
+	void SetLocked(const TArray<FString>& Cards, const TArray<FString>& InMutators) { LockedCards = Cards; LockedMutators = InMutators; }
 	/** Nouvelle partie : tout est remis à zéro. Mode : clé de `count_by_mode` (« complete », « tranche »…) pour les mutateurs. */
 	void Begin(uint64 Seed, const FString& Mode);
 	/** Fin de partie : offres annulées, ressources expirées ; plus aucune demande n'est acceptée. */
@@ -111,6 +122,14 @@ public:
 	const FBSMutatorSet& Mutators() const { return ActiveMutators; }
 	/** Remplace les mutateurs tirés (reprise, essai) et les repose sur les héros branchés. */
 	void SetMutators(const TArray<FString>& Ids);
+	/**
+	 * Ajoute les épreuves choisies par le joueur. Le tirage de la partie est refait avec la même graine, sans ce qui pèse au même
+	 * endroit qu'elles : jamais « deux fois plus fragile » par malchance. Mode vide : les mutateurs en place ne sont pas retirés.
+	 */
+	void AddTrials(const TArray<FString>& Trials, uint64 Seed, const FString& Mode);
+
+	/** Le Foyer doit cette carte au joueur : sa première offre la contient, sans rien changer aux tirages. Vide : rien. */
+	void Promise(int32 Slot, const FString& ItemId);
 
 	/** Inscrit un joueur (emplacement 1 à 10) ; faux si l'emplacement est pris ou invalide. */
 	bool AddPlayer(int32 Slot, const FString& HeroId);
@@ -181,6 +200,8 @@ private:
 	FBSPlayerProgress* FindPlayer(int32 Slot);
 	EBSOfferRefusal OfferRefusal(int32 Slot, int32 OfferId) const;
 	TArray<FBSItemDef> Roll(FBSPlayerProgress& P, bool bBoss, const FString& MinRarity, bool bReroll, int32 Count);
+	/** Offre de niveau du Débordement : attaque, défense, spéciale. */
+	TArray<FBSItemDef> RollDuel(FBSPlayerProgress& P, bool bReroll, bool bFull);
 	void Take(FBSPlayerProgress& P, const FBSItemDef& Item);
 	void ApplyLevelBonus(FBSPlayerProgress& P, int32 Level) const;
 
@@ -189,7 +210,11 @@ private:
 	FBSOfferLedger Ledger;
 	FBSRerollState Rerolls;
 	FBSMutatorSet ActiveMutators;
+	void KeepPromise(FBSPlayerProgress& P, TArray<FBSItemDef>& Cards, const FString& MinRarity) const;
+	TArray<FString> LockedCards;
+	TArray<FString> LockedMutators;
 	bool bRunning = false;
+	bool bDuelCards = false;
 	/** 0 : tous les joueurs inscrits. */
 	int32 LootShare = 0;
 };

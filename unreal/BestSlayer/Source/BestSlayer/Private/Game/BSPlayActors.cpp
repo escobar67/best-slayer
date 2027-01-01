@@ -24,7 +24,10 @@ namespace
 		return Model;
 	}
 
-	const TCHAR* OrbMaterialPath = TEXT("/Game/BestSlayer/Materials/Play/M_Orb.M_Orb");
+	const TCHAR* OrbMaterialPath = TEXT("/Game/BestSlayer/Materials/Play/M_OrbAcid.M_OrbAcid");
+	/** Force du liquide et de son noyau : au-delà, la boule vire au disque blanc. */
+	constexpr float OrbBodyGlow = 1.5f;
+	constexpr float OrbCoreGlow = 2.6f;
 }
 
 ABSPlayFaucheur::ABSPlayFaucheur() { Model = MakePresenter(this, TEXT("faucheur")); }
@@ -38,6 +41,9 @@ ABSPlayPetard::ABSPlayPetard() { Model = MakePresenter(this, TEXT("petard")); }
 ABSPlayFissureur::ABSPlayFissureur() { Model = MakePresenter(this, TEXT("fissureur")); }
 ABSPlaySoigneur::ABSPlaySoigneur() { Model = MakePresenter(this, TEXT("soigneur")); }
 ABSPlayVolant::ABSPlayVolant() { Model = MakePresenter(this, TEXT("volant")); }
+ABSPlayArpenteur::ABSPlayArpenteur() { Model = MakePresenter(this, TEXT("arpenteur")); }
+ABSPlayBourdon::ABSPlayBourdon() { Model = MakePresenter(this, TEXT("bourdon")); }
+ABSPlayGlaneur::ABSPlayGlaneur() { Model = MakePresenter(this, TEXT("glaneur")); }
 
 ABSPlayContremaitre::ABSPlayContremaitre()
 {
@@ -60,7 +66,7 @@ ABSPlayOrb::ABSPlayOrb()
 	Core->SetupAttachment(Body);
 	Core->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Core->SetCastShadow(false);
-	Core->SetRelativeScale3D(FVector(0.55f));
+	Core->SetRelativeScale3D(FVector(0.42f));
 	if (Sphere.Succeeded())
 	{
 		Body->SetStaticMesh(Sphere.Object);
@@ -98,10 +104,8 @@ void ABSPlayOrb::BeginPlay()
 		CoreMaterial = UMaterialInstanceDynamic::Create(Material, this);
 		Body->SetMaterial(0, BodyMaterial);
 		Core->SetMaterial(0, CoreMaterial);
-		if (CoreMaterial)
-		{
-			CoreMaterial->SetScalarParameterValue(TEXT("Intensity"), 30.f);
-		}
+		if (BodyMaterial) { BodyMaterial->SetScalarParameterValue(TEXT("Intensity"), OrbBodyGlow); }
+		if (CoreMaterial) { CoreMaterial->SetScalarParameterValue(TEXT("Intensity"), OrbCoreGlow); }
 	}
 	Paint(BodyColor, CoreColor);
 }

@@ -56,7 +56,8 @@ FString BSClipRules::BossClip(int32 State, const FString& Attack, float SpeedMS,
 		return FirstOf(Has, {FString(TEXT("intro")), Idle});
 	case BossChoose:
 	case BossReposition:
-		return SpeedMS > MoveThresholdMS ? FirstOf(Has, {FString(TEXT("move")), Idle}) : FirstOf(Has, {Idle});
+		// Lent : « idle » tel quel, comme boss_model.gd (l'appelant ne joue rien si le modèle ne l'a pas)
+		return SpeedMS > MoveThresholdMS ? FirstOf(Has, {FString(TEXT("move")), Idle}) : Idle;
 	case BossWindup:
 		return FirstOf(Has, {FString(TEXT("windup_")) + Attack, FString(TEXT("windup")), Idle});
 	case BossActive:
@@ -77,7 +78,7 @@ FString BSClipRules::BossClip(int32 State, const FString& Attack, float SpeedMS,
 	case BossDead:
 		return FirstOf(Has, {FString(TEXT("death")), Idle});
 	default:
-		return FirstOf(Has, {Idle});
+		return Idle;
 	}
 }
 
@@ -89,6 +90,19 @@ bool BSClipRules::BossHitAllowed(int32 State)
 float BSClipRules::RunRate(float SpeedMS, float RunSpeedRefMS)
 {
 	return FMath::Clamp(SpeedMS / FMath::Max(RunSpeedRefMS, 0.1f), 0.6f, 1.6f);
+}
+
+void BSClipRules::Advance(float& Time, float& Over, float Step, float Length, bool bLoop)
+{
+	if (bLoop)
+	{
+		Time = FMath::Fmod(Time + Step, Length);
+		Time = Time < 0.f ? Time + Length : Time;
+		return;
+	}
+	const float Whole = Time + Over + Step;
+	Time = FMath::Clamp(Whole, 0.f, Length);
+	Over = FMath::Max(Whole - Length, 0.f);
 }
 
 float BSClipRules::BlendAlpha(float Elapsed, float BlendS)

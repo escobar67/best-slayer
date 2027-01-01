@@ -122,13 +122,17 @@ namespace BSNetPlay
 	BESTSLAYER_API EBSNetMenuAct OnLaunch(EBSNetState State);
 	/** Options de carte du Débordement en ligne : les quatre héros par emplacement, qui est un joueur, la place d'ici. */
 	BESTSLAYER_API FString DuelOptions(const FBSNetSetup& Setup, bool bHost);
+	/** Place du viseur à l'écran ; Drop : sa descente devant un boss (part de la demi-hauteur, UBSHeroViewComponent::AimScreenDrop). */
+	BESTSLAYER_API FVector2D Reticle(const FVector2D& Screen, double Drop);
 	/**
-	 * Cible désignée par le centre de l'écran : l'ennemi le plus proche du centre, sinon un objet, sinon rien (−1) : c'est
+	 * Cible désignée par le viseur (Center) : l'ennemi le plus proche du viseur, sinon un objet, sinon rien (−1) : c'est
 	 * alors un ralliement au sol. À écart égal (à 8 px près), le plus proche en mètres. K : hauteur de l'écran / 720.
 	 */
 	BESTSLAYER_API int32 PickSignal(const FVector2D& Center, double K, const TArray<FBSNetSignalTarget>& Targets, const FBSNetSignalTuning& Tuning);
 	/** Point du sol (Z = FloorZ) sur le rayon From → Dir quand le décor n'est pas touché, à MaxRange au plus. */
 	BESTSLAYER_API FVector GroundOnPlane(const FVector& From, const FVector& Dir, double FloorZ, double MaxRange);
+	/** Hôte muet : le motif dit ce que le joueur a tapé, un code, un nom de PC qui est peut-être un code, ou une adresse. */
+	BESTSLAYER_API FString WhySilent(const FString& Typed, const FString& Code);
 	/** Texte du jeu (fr.po) d'un motif de fin ou de refus : « net.refuse.full », « net.fail.empty », « net.notice.host_left ». */
 	BESTSLAYER_API FString TextKey(const FString& Code, bool bRefused);
 }

@@ -13,7 +13,7 @@
 struct BESTSLAYER_API FBSPilotFoe
 {
 	int32 Id = 0;
-	FVector2D At;
+	FVector2D At = FVector2D(0.0, 0.0);
 	float RadiusM = 0.4f;
 	bool bBoss = false;
 	/** Prépare une attaque. */
@@ -25,7 +25,7 @@ struct BESTSLAYER_API FBSPilotZone
 {
 	enum class EShape : uint8 { Disc, Corridor, Annulus };
 	EShape Shape = EShape::Disc;
-	FVector2D Center;
+	FVector2D Center = FVector2D(0.0, 0.0);
 	/** Couloir : sens, longueur A et largeur B ; disque : rayon A ; couronne : rayons A (intérieur) et B (extérieur). */
 	FVector2D Direction = FVector2D(1.0, 0.0);
 	float A = 0.f;
@@ -57,7 +57,7 @@ struct BESTSLAYER_API FBSPilotStyle
 struct BESTSLAYER_API FBSPilotView
 {
 	float Dt = 0.f;
-	FVector2D Me;
+	FVector2D Me = FVector2D(0.0, 0.0);
 	bool bDead = false;
 	/** A perdu des PV depuis la dernière image. */
 	bool bHurt = false;
@@ -69,11 +69,11 @@ struct BESTSLAYER_API FBSPilotView
 	TArray<FBSPilotZone> Zones;
 	/** Point d'intérêt, portail ou coffre à rejoindre. */
 	bool bGoal = false;
-	FVector2D Goal;
+	FVector2D Goal = FVector2D(0.0, 0.0);
 	/** Une invite [Interagir] est affichée. */
 	bool bPrompt = false;
 	/** Carré jouable. */
-	FVector2D Center;
+	FVector2D Center = FVector2D(0.0, 0.0);
 	float HalfSizeM = 25.f;
 };
 
@@ -81,9 +81,9 @@ struct BESTSLAYER_API FBSPilotView
 struct BESTSLAYER_API FBSPilotOrder
 {
 	/** Direction voulue, longueur ≤ 1. */
-	FVector2D Move;
+	FVector2D Move = FVector2D(0.0, 0.0);
 	bool bLook = false;
-	FVector2D LookAt;
+	FVector2D LookAt = FVector2D(0.0, 0.0);
 	int32 TargetId = 0;
 	bool bAttack = false;
 	bool bHold = false;
@@ -119,7 +119,7 @@ private:
 	float HoldClock = 0.f;
 	/** Temps passé avec un point à rejoindre : au-delà, il y va même au milieu des ennemis. */
 	float GoalWait = 0.f;
-	FVector2D StuckAt;
+	FVector2D StuckAt = FVector2D(0.0, 0.0);
 	float StuckClock = 0.f;
 	float DetourLeft = 0.f;
 };

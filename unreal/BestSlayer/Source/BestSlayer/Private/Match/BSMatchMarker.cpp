@@ -17,6 +17,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Vfx/BSVfxDanger.h"
 #include "Vfx/BSAaaRift.h"
+#include "Vfx/BSVfxRecipes.h"
 #include "Vfx/BSVfxWorld.h"
 
 namespace
@@ -76,10 +77,21 @@ namespace
 	constexpr int32 MatchCurtainBlades = 9;
 	/** Intensités des repères ramenées sous le blanc : le code couleur doit survivre au bloom. */
 	constexpr float MatchGlowK = 0.42f;
+	/** Lumière d'une porte : fermée, une lueur froide ; ouverte, sa teinte. Au-dessus, elle virait au blanc pur (captures du PC, 30/12). */
+	constexpr float MatchGateGlow = 2.2f;
+	/** Une pièce de porte plus près de l'œil que cela (cm) s'efface ; elle revient un peu plus loin, sans clignoter. */
+	constexpr float MatchGateHideCm = 190.f;
+	constexpr float MatchGateShowCm = 250.f;
+	/** Porte entre l'œil et le combat (cm) : ses traits de lumière naissent à la première distance et sont entiers à la seconde. Plus près, il ne reste que la pierre :
+	 *  un trait plein vu de près n'est plus de la lumière, c'est une barre peinte (captures du PC, 31/12). */
+	constexpr float MatchGateDimCm = 650.f;
+	constexpr float MatchGateFullCm = 1300.f;
 	/** Pièces de la cassure de la Faille Instable, posées avant son trait vers le ciel. */
 	constexpr int32 MatchBreachSlit = 3;
 	/** Corps simples et trait de la Faille, posés en premier et remplacés par la déchirure dessinée. */
 	constexpr int32 MatchRiftBodies = 4;
+	/** Éclats simples d'une arrivée, posés en premier : montrés seulement sans l'acteur des effets. */
+	constexpr int32 MatchSpawnBodies = 3;
 	/** Signe d'équipe au-dessus d'un envoi : hauteur (cm), plus haut que l'éclat et qu'un héros, et force. */
 	constexpr float MatchCrestZ = 240.f;
 	constexpr float MatchCrestGlow = 2.6f; // sous le blanc : la teinte de l'équipe reste franche
@@ -154,7 +166,7 @@ bool ABSMatchMarker::PutModel()
 	const BSMatchBlocks::EModel Which = Kind == EBSMatchMark::Altar ? BSMatchBlocks::EModel::Altar
 		: Kind == EBSMatchMark::Merchant ? BSMatchBlocks::EModel::Merchant
 		: Kind == EBSMatchMark::Chest ? BSMatchBlocks::EModel::Chest
-		: Kind == EBSMatchMark::Convoy ? BSMatchBlocks::EModel::Convoy : BSMatchBlocks::EModel::None;
+		: Kind == EBSMatchMark::Convoy ? BSMatchBlocks::EModel::Convoy : BSMatchBlocks::EModel::None; // une porte ne bloque personne
 	for (const FBSMarkerBlock& Block : BSMatchBlocks::Of(Which))
 	{
 		// Héros seuls : pions bloqués, tout le reste ignoré (caméra, coups, projectiles) ; hors navigation
@@ -210,8 +222,28 @@ void ABSMatchMarker::PutBeam(float FromZ)
 	Put(static_cast<int32>(MatchForm::Cylinder), Middle, FVector(10, 10, HighCm), FRotator::ZeroRotator, FMath::Lerp(Color, FLinearColor::White, 0.35f), 7.f);
 }
 
+void ABSMatchMarker::PutCurtain()
+{
+	for (int32 i = 0; i < MatchCurtainBlades; ++i)
+	{
+		// Fuseaux effilés aux deux bouts : des filets d'énergie, pas des barres
+		Curtain.Add(Put(static_cast<int32>(MatchForm::Sphere), FVector::ZeroVector, FVector(3, 5, 200), FRotator::ZeroRotator, Color, MatchGateGlow));
+	}
+	SpreadCurtain();
+	Light->SetRelativeLocation(FVector(110, 0, 170));
+}
+
+float ABSMatchMarker::GateAway() const
+{
+	const APlayerController* Viewer = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	if (!Viewer || !Viewer->PlayerCameraManager) { return 1.f; }
+	const float Far = static_cast<float>(FVector::Dist2D(Viewer->PlayerCameraManager->GetCameraLocation(), GetActorLocation()));
+	return FMath::Clamp((Far - MatchGateDimCm) / (MatchGateFullCm - MatchGateDimCm), 0.f, 1.f);
+}
+
 void ABSMatchMarker::SpreadCurtain()
 {
+	const float Away = GateAway();
 	const float K = FMath::InterpEaseInOut(0.f, 1.f, FMath::Clamp(Opening, 0.f, 1.f), 2.f);
 	for (int32 i = 0; i < Curtain.Num(); ++i)
 	{
@@ -222,7 +254,8 @@ void ABSMatchMarker::SpreadCurtain()
 		const float Sway = FMath::Sin(Age * (1.3f + 0.21f * i) + 1.9f * i);
 		const float High = FMath::Lerp(150.f + 14.f * Sway, 190.f + 90.f * FMath::Abs(Way) + 12.f * Sway, K);
 		Curtain[i]->SetRelativeLocation(FVector(0.f, Y + 3.f * Sway * K, High * 0.5f + 6.f));
-		BSMatchShapes::Resize(Curtain[i], FVector(3.f, FMath::Lerp(4.f, 9.f, K), High));
+		// Au loin la lame garde son trait ; de près elle s'affine jusqu'à disparaître
+		BSMatchShapes::Resize(Curtain[i], FVector(3.f, FMath::Lerp(4.f, 9.f, K), High) * FVector(FMath::Max(Away, 0.02f), FMath::Max(Away, 0.02f), 1.f));
 	}
 }
 
@@ -284,6 +317,19 @@ void ABSMatchMarker::Build()
 		break;
 	case EBSMatchMark::Gate:
 		Color = MatchCold;
+		if (PutModel())
+		{
+			// Porte modélisée : la lumière court dans la rainure des rails, devant et derrière
+			for (const float Side : {-1.f, 1.f})
+			{
+				for (const float Face : {-1.f, 1.f})
+				{
+					Put(Form(MatchForm::Cube), FVector(35 * Face, 172 * Side, 136), FVector(4, 5, 182), FRotator::ZeroRotator, Color, MatchGateGlow);
+				}
+			}
+			PutCurtain();
+			break;
+		}
 		for (const float Side : {-1.f, 1.f})
 		{
 			// Montants à redans, trait de lumière sur les deux faces : la porte se lit de l'arène comme de l'extérieur
@@ -292,7 +338,7 @@ void ABSMatchMarker::Build()
 			Put(Form(MatchForm::Cone), FVector(0, 192 * Side, 392), FVector(40, 40, 120), FRotator(0, 0, 9 * Side), MatchStone, 0.f);
 			for (const float Face : {-1.f, 1.f})
 			{
-				Put(Form(MatchForm::Cube), FVector(26 * Face, 172 * Side, 168), FVector(5, 11, 236), FRotator::ZeroRotator, Color, 6.f);
+				Put(Form(MatchForm::Cube), FVector(26 * Face, 172 * Side, 168), FVector(5, 6, 236), FRotator::ZeroRotator, Color, MatchGateGlow);
 			}
 		}
 		// Linteau brisé au milieu, sa clé descend dans l'ouverture
@@ -301,12 +347,7 @@ void ABSMatchMarker::Build()
 			Put(Form(MatchForm::Cube), FVector(0, 88 * Side, 338), FVector(58, 190, 34), FRotator(0, 0, 5 * Side), MatchStone, 0.f);
 		}
 		Put(Form(MatchForm::Cube), FVector(0, 0, 334), FVector(66, 46, 62), FRotator(0, 0, 45), MatchIron, 0.f);
-		for (int32 i = 0; i < MatchCurtainBlades; ++i)
-		{
-			Curtain.Add(Put(Form(MatchForm::Cube), FVector::ZeroVector, FVector(3, 5, 200), FRotator::ZeroRotator, Color, 6.f));
-		}
-		SpreadCurtain();
-		Light->SetRelativeLocation(FVector(110, 0, 170));
+		PutCurtain();
 		break;
 	case EBSMatchMark::Altar:
 		Color = MatchCold;
@@ -567,6 +608,7 @@ void ABSMatchMarker::Tick(float DeltaSeconds)
 	{
 		// Montée continue jusqu'à la sortie, puis ils se dissipent en grandissant
 		const float K = Life > 0.f ? FMath::Clamp(Age / Life, 0.f, 1.f) : 1.f;
+		BreakGround();
 		SetActorScale3D(FVector(FMath::Lerp(1.35f, 1.f, Fade), FMath::Lerp(1.35f, 1.f, Fade), FMath::Max((0.12f + 0.88f * K) * Fade, 0.01f)) * SizeK);
 		Shine((0.45f + 1.8f * K * K) * Fade);
 		// Le signe d'équipe est lisible dès la première image : il ne monte pas avec les éclats, il s'efface avec eux
@@ -587,6 +629,7 @@ void ABSMatchMarker::Tick(float DeltaSeconds)
 		SetActorScale3D(FVector(1.f, 1.f, FMath::Max(Rise * Fade, 0.01f)));
 		Shine((0.35f + 0.5f * Pulse + 2.3f * Opening) * Fade);
 		SpreadCurtain();
+		ClearView();
 		Candela = (4.f + 24.f * Opening) * Fade;
 		break;
 	case EBSMatchMark::Finale:
@@ -640,6 +683,41 @@ void ABSMatchMarker::Tick(float DeltaSeconds)
 		break;
 	}
 	Light->SetIntensity(Candela);
+}
+
+void ABSMatchMarker::ClearView()
+{
+	const APlayerController* Viewer = GetWorld()->GetFirstPlayerController();
+	if (!Viewer || !Viewer->PlayerCameraManager) { return; }
+	const FVector Eye = Viewer->PlayerCameraManager->GetCameraLocation();
+	ForEachComponent<UStaticMeshComponent>(false, [&Eye](UStaticMeshComponent* Piece)
+	{
+		// Une lame de lumière contre l'objectif barrait toute l'image et cachait le héros
+		const float Gap = FMath::Sqrt(static_cast<float>(Piece->Bounds.GetBox().ComputeSquaredDistanceToPoint(Eye)));
+		if (Gap < MatchGateHideCm) { Piece->SetVisibility(false); }
+		else if (Gap > MatchGateShowCm) { Piece->SetVisibility(true); }
+	});
+	if (GateAway() <= 0.f)
+	{
+		for (int32 i = 0; i < Glowing.Num(); ++i) { if (Shades[i].Glow > 0.f) { Glowing[i]->SetVisibility(false); } }
+	}
+}
+
+void ABSMatchMarker::BreakGround()
+{
+	// Une seule fois, au premier pas : la couleur de l'annonce est alors connue
+	ABSVfxWorld* Vfx = bGroundBroken ? nullptr : ABSVfxWorld::Find(this);
+	bGroundBroken = true;
+	if (!Vfx)
+	{
+		return;
+	}
+	for (int32 i = 0; i < FMath::Min(MatchSpawnBodies, Glowing.Num()); ++i) { Glowing[i]->SetVisibility(false); }
+	const FVector Feet = GetActorLocation();
+	const float Left = Life > 0.f ? Life : FMath::Max(FadeLeft, 0.5f);
+	const FLinearColor Lit = Shades.Num() > 0 ? Shades[0].Color : Color;
+	const int32 Seed = FMath::RoundToInt(static_cast<float>(FMath::Abs(Feet.X * 0.13 + Feet.Y * 0.07))) % 997;
+	Vfx->Play(Feet, Left, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg) { BSVfxRecipes::GroundBreak(Sim, Cfg, Feet, Lit, Left, SizeK, Seed); });
 }
 
 void ABSMatchMarker::TearOpen(float DeltaSeconds, float Fade)

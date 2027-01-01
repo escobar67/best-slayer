@@ -39,6 +39,9 @@ public:
 	FBSProfileStore& GetStore() { return *Store; }
 	const FBSProfileStore& GetStore() const { return *Store; }
 
+	/** Ce que le joueur n'a pas encore ouvert au Foyer (« carte », « mutateur », « arene »). */
+	TArray<FString> HearthLocked(const char* Kind) const;
+
 	/** Écriture en plein combat : un fichier tenu par un autre programme n'est pas attendu, l'image ne se fige pas. */
 	void DuringPlay(TFunctionRef<void(FBSProfileStore&)> Work);
 

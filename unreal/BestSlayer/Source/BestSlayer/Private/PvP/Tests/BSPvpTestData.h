@@ -65,22 +65,32 @@ namespace BSPvpTestData
 	inline const IBSPvpNumbers& EndStage() { static const FFixtureNumbers N("pvp_fin.json"); return N; }
 	inline const IBSPvpNumbers& Outline() { static const FFixtureNumbers N("vfx_aaa.json"); return N; }
 	inline const IBSPvpNumbers& Progression() { static const FFixtureNumbers N("progression.json"); return N; }
+	inline const IBSPvpNumbers& Items() { static const FFixtureNumbers N("pvp_items.json"); return N; }
+	inline const IBSPvpNumbers& Hero(const char* Id) { static std::map<std::string, FFixtureNumbers> M; return M.try_emplace(Id, (std::string("heroes/") + Id + ".json").c_str()).first->second; }
+	/** Tels que le jeu Unreal les lit, Data/reglages compris. */
+	inline const IBSPvpNumbers& TunedHero(const char* Id) { static std::map<std::string, FFixtureNumbers> M; return M.try_emplace(Id, (std::string("reglages/heroes/") + Id + ".json").c_str()).first->second; }
+	inline const IBSPvpNumbers& TunedPvp() { static const FFixtureNumbers N("reglages/pvp.json"); return N; }
+	inline const IBSPvpNumbers& TunedItems() { static const FFixtureNumbers N("reglages/pvp_items.json"); return N; }
+	inline const IBSPvpNumbers& TunedHud() { static const FFixtureNumbers N("reglages/hud.json"); return N; }
 }
 
 #else
 
+#include "Data/BSDataTuning.h"
 #include "Data/BSGameDataSubsystem.h"
 #include "Misc/Paths.h"
 #include "PvP/BSPvpJsonNumbers.h"
 
 namespace BSPvpTestData
 {
-	inline const IBSPvpNumbers& File(const TCHAR* Name)
+	/** bTuned : avec Data/reglages, même sous -BSSansReglages ; sinon comme le reste de la passe. */
+	inline const IBSPvpNumbers& File(const TCHAR* Name, bool bTuned = false)
 	{
-		static TMap<FString, TSharedPtr<FBSPvpJsonNumbers>> Cache;
-		TSharedPtr<FBSPvpJsonNumbers>& Slot = Cache.FindOrAdd(Name);
+		static TMap<FString, TSharedPtr<FBSPvpJsonNumbers>> Cache[2];
+		TSharedPtr<FBSPvpJsonNumbers>& Slot = Cache[bTuned ? 1 : 0].FindOrAdd(Name);
 		if (!Slot.IsValid())
 		{
+			const TUniquePtr<BSDataTuning::FScopedOn> On = bTuned ? MakeUnique<BSDataTuning::FScopedOn>() : nullptr;
 			TArray<FString> Errors;
 			Slot = MakeShared<FBSPvpJsonNumbers>(FBSPvpJsonNumbers::FromFile(UBSGameDataSubsystem::ResolveDataDirectory() / Name, Errors));
 		}
@@ -98,6 +108,13 @@ namespace BSPvpTestData
 		return N;
 	}
 	inline const IBSPvpNumbers& Progression() { return File(TEXT("progression.json")); }
+	inline const IBSPvpNumbers& Items() { return File(TEXT("pvp_items.json")); }
+	inline const IBSPvpNumbers& Hero(const char* Id) { return File(*(FString(TEXT("heroes/")) + UTF8_TO_TCHAR(Id) + TEXT(".json"))); }
+	/** Tels que le jeu Unreal les lit, Data/reglages compris. */
+	inline const IBSPvpNumbers& TunedHero(const char* Id) { return File(*(FString(TEXT("heroes/")) + UTF8_TO_TCHAR(Id) + TEXT(".json")), true); }
+	inline const IBSPvpNumbers& TunedPvp() { return File(TEXT("pvp.json"), true); }
+	inline const IBSPvpNumbers& TunedItems() { return File(TEXT("pvp_items.json"), true); }
+	inline const IBSPvpNumbers& TunedHud() { return File(TEXT("hud.json"), true); }
 }
 
 #endif

@@ -4,8 +4,13 @@ Private/Hero/Control/BSHeroPoseMath.cpp
 Private/UI/BSHudModels.cpp
 Private/Vfx/BSVfxTypes.cpp
 Private/Vfx/BSVfxSim.cpp
+Private/Vfx/BSBrokenGround.cpp
 Private/Vfx/BSVfxConfig.cpp
 Private/Vfx/BSVfxRecipes.cpp
 Private/Vfx/BSVfxFeedback.cpp
+Private/Presentation/BSChainSim.cpp
+Private/Presentation/BSBodyFall.cpp
 Private/Presentation/BSRemains.cpp
+Private/Tests/BSChainSimTest.cpp
+Private/Tests/BSBodyFallTest.cpp
 Private/Tests/BSRemainsTest.cpp

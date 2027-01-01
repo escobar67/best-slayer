@@ -11,6 +11,8 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "Hero/Control/BSHeroArmComponent.h"
+#include "Hero/Control/BSHeroViewComponent.h"
 #include "Presentation/BSModelPresenter.h"
 #include "Presentation/BSPresentationData.h"
 
@@ -24,7 +26,7 @@ ABSPlayableHero::ABSPlayableHero()
 	Model->ModelId = TEXT("fantassin");
 	BSPresentation::ApplyBody(GetCapsuleComponent(), TEXT("fantassin"));
 
-	CameraArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraArm"));
+	CameraArm = CreateDefaultSubobject<UBSHeroArmComponent>(TEXT("CameraArm"));
 	CameraArm->SetupAttachment(RootComponent);
 	CameraArm->bUsePawnControlRotation = true;
 	CameraArm->bDoCollisionTest = true;
@@ -90,18 +92,20 @@ void ABSPlayableHero::Tick(float DeltaSeconds)
 	const FBSGameSettings& Mine = UBSSettingsSubsystem::Current();
 	Combat->ScreenShakeSetting = static_cast<float>(Mine.ScreenShake) * (Mine.bReduceMotion ? 0.2f : 1.f);
 	Combat->bMeleeAimAssist = Mine.bAimAssist;
-	const float VerticalDeg = static_cast<float>(Mine.Fov) + Combat->GetDashFovKick() + CameraData.BossFightFovAddDeg * BossCamera.GetFightShare();
+	float VerticalDeg = static_cast<float>(Mine.Fov) + Combat->GetDashFovKick();
 	if (CameraArm)
 	{
-		const float FeetZ = static_cast<float>(GetActorLocation().Z) - GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
-		BossCamera.Update(GetWorld(), GetActorLocation(), FeetZ, Camera, GetControlRotation().GetNormalized().Pitch, VerticalDeg, CameraData, DeltaSeconds);
+		BossCamera.Update(*this, *CameraArm, VerticalDeg, CameraData, DeltaSeconds);
 		CameraArm->TargetArmLength = BossCamera.ArmLengthCm(CameraData);
+		CameraArm->SocketOffset.Z = -static_cast<double>(BossCamera.DropCm());
+		VerticalDeg += BossCamera.FovAddDeg(CameraData);
 	}
 	// Ressenti des coups : décalage (cm) dans le repère de la caméra et roulis ; jamais figé par le gel d'image
 	const FVector Feedback = Combat->GetCameraFeedback(Camera->GetComponentRotation());
 	// Boss géant : l'image se relève pour le garder entier, la visée (rotation de contrôle) ne change pas
 	Camera->SetRelativeLocationAndRotation(FVector(0.f, Feedback.X, Feedback.Y),
 		FRotator(BossCamera.GetTiltDeg(), 0.f, Feedback.Z));
+	UBSHeroViewComponent::NoteAimDrop(*this, BossCamera.GetAimDropDeg());
 	UpdateNearCamera(P.HeroHideDistanceM);
 
 	// Champ de vision : fov vertical des réglages du jeu Godot, converti en horizontal pour l'écran, + kick du dash

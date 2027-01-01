@@ -42,14 +42,36 @@ public:
 	/** Lacet ajouté au plan (degrés) pour contourner un boss ou un mur ; il s'installe avec le raccord. */
 	void SetSwing(float Deg) { SwingDeg = Deg; }
 	float GetSwing() const { return SwingDeg; }
+	/** Hauteur ajoutée au plan (degrés) : passer au-dessus d'une dépouille qui entoure le héros. */
+	void SetLift(float Deg) { LiftDeg = Deg; }
+	float GetLift() const { return LiftDeg; }
 	/** Part de la distance écrite (cadrage plus serré que Godot si < 1). */
 	void SetReach(float Share) { ReachShare = FMath::Clamp(Share, 0.2f, 2.f); }
 	/** Plan fixe : coupe franche vers la dernière clé, sans orbite ni dérive (option « Plans cinématiques : réduits »). */
 	void SetStill(bool bOn) { bStill = bOn; }
+	/** Le plan commence par une coupe au lieu d'un raccord : le trajet traverserait une dépouille. Les clés jouent quand même. */
+	void SetCut(bool bOn) { bCut = bOn; }
+	bool IsCut() const { return bCut || bStill; }
 	/** Instant de la dernière clé (s). */
 	float GetLastKey() const { return Keys.Num() > 0 ? Keys.Last() : 0.f; }
 	/** Part du trajet Origin → Goal libre avant la boîte ; 1 sans obstacle, ou si Origin est déjà dedans et Goal dehors. */
 	static float FreeShare(const FVector& Origin, const FVector& Goal, const FVector& BoxMin, const FVector& BoxMax);
+	/** Part du trajet Origin → Goal libre avant une boule (un os d'une dépouille) ; 1 si elle est à l'écart ou touche déjà Origin. */
+	static float FreePast(const FVector& Origin, const FVector& Goal, const FVector& Ball, float RadiusCm);
+	/** Épaisseur d'un os, bornée pour que le héros collé à la dépouille reste dehors : les plans qui la traversent comptent encore. */
+	static float BoneRadius(const FVector& Origin, const FVector& Bone, float RadiusCm);
+	/**
+	 * Part de l'image (0 à 1) mangée par une dépouille au premier plan : ses os devant le héros, projetés sur dix colonnes.
+	 * Un corps à côté du trajet ne coupe pas la vue du héros, mais il remplit la moitié de l'écran.
+	 */
+	static float Foreground(const FPose& Pose, const TArray<FVector>& Bones, float RadiusCm);
+	/**
+	 * Pas à faire (cm, à plat) pour sortir d'une dépouille : le plus court des seize directions qui met Feet à RadiusCm de tous
+	 * les points à hauteur d'homme. Nul s'il est déjà dehors, ou si aucune issue n'est à moins de 12 m. Open refuse un pas
+	 * (un mur sur le chemin) : l'issue suivante est alors essayée.
+	 */
+	static FVector StepOut(const FVector& Feet, const TArray<FVector>& Points, float RadiusCm, TFunctionRef<bool(const FVector&)> Open);
+	static FVector StepOut(const FVector& Feet, const TArray<FVector>& Points, float RadiusCm) { return StepOut(Feet, Points, RadiusCm, [](const FVector&) { return true; }); }
 	/** Vrai si une caméra de cinéma est décrite (sinon la caméra de jeu reste). */
 	bool HasShot() const { return Keys.Num() > 0; }
 
@@ -68,8 +90,10 @@ private:
 	float Side = 1.f;
 	float RefYaw = 0.f;
 	float SwingDeg = 0.f;
+	float LiftDeg = 0.f;
 	float ReachShare = 1.f;
 	bool bStill = false;
+	bool bCut = false;
 	FVector Anchor = FVector::ZeroVector;
 	FPose From;
 	float FromYaw = 0.f, FromElev = 0.f, FromDist = 400.f;
@@ -85,7 +109,7 @@ struct BESTSLAYER_API FBSEndMotes
 	float RadiusCm = 250.f, HeightCm = 100.f, RiseCm = 50.f;
 	float SpeedMin = 20.f, SpeedMax = 70.f;
 	float SizeCm = 2.5f, ScaleMin = 0.5f, ScaleMax = 1.f;
-	FLinearColor Tint;
+	FLinearColor Tint = FLinearColor(0.f, 0.f, 0.f);
 	bool bAsh = false;
 
 	/** Look : bloc victory_stage ou defeat_stage. */

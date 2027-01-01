@@ -11,6 +11,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Presentation/BSBossStage.h"
 #include "ProceduralMeshComponent.h"
 #include "Vfx/BSAaaExtra.h"
 #include "Vfx/BSVfxWorld.h"
@@ -23,7 +24,8 @@ namespace BSAaaBossDetail
 	constexpr double SpitApexCm = 700.0;
 	/** Clés des traînes de crachat, hors des plages d'ABSVfxWorld. */
 	constexpr int32 SpitTrail = 300000;
-	const FLinearColor GrinderRed(0.9f, 0.1f, 0.05f);
+	/** Les broyeurs du bord brûlent (type « feu ») : l'orange du feu, chez l'hôte comme chez l'invité (BSNetBossDangers). */
+	const FLinearColor GrinderFire = FLinearColor::FromSRGBColor(FColor(255, 138, 31));
 	constexpr float DrumRadiusCm = 95.f;
 	constexpr float DrumDegPerS = 260.f;
 }
@@ -170,6 +172,7 @@ void ABSAaaWorld::StepForeman(float Dt)
 {
 	SolidBuffer.Reset();
 	ChainK = 0.f;
+	bOwnChain = false;
 	const ABSContremaitre* Boss = Foreman.Get();
 	if (!Boss || Boss->IsDead() || Boss->IsHidden()) // caché : la partie est finie, son attaque s'arrête avec lui
 	{
@@ -190,9 +193,17 @@ void ABSAaaWorld::StepForeman(float Dt)
 			break;
 		}
 	}
+	// Il lance la chaîne de son modèle (Juan David, 2026-12-10) : ses os et ses maillons, ici seulement la chaleur
+	if (const FBSBossChain* Own = Step != EBSHookStep::None || bWhirl ? UBSBossStage::ChainOf(Boss) : nullptr)
+	{
+		bOwnChain = true;
+		Own->Shown(OwnPath, OwnEdge);
+		if (OwnPath.Num() > 0) { Hand = OwnPath[0]; }
+	}
 	if (Step != EBSHookStep::None)
 	{
-		const FVector Hook = Boss->GetHookPoint();
+		FVector Hook = Boss->GetHookPoint();
+		if (bOwnChain && Step == EBSHookStep::Anchored) { Hook.Z = Boss->GetActorLocation().Z - static_cast<double>(Boss->GetSimpleCollisionHalfHeight()) + 20.0; } // il s'est planté au sol
 		const FVector Line = Hook - Hand;
 		// Tendue quand elle tire, molle quand elle vole ou pend
 		const float Slack = Step == EBSHookStep::Pull ? 0.01f : Step == EBSHookStep::Fly ? 0.05f : 0.09f;
@@ -200,10 +211,10 @@ void ABSAaaWorld::StepForeman(float Dt)
 		ChainTo = Hook;
 		ChainSag = static_cast<float>(Line.Size()) * Slack;
 		ChainK = Step == EBSHookStep::Fly || Step == EBSHookStep::Pull ? 1.f : 0.45f;
-		BSAaaRecipes::Chain(SolidBuffer, Hand, Hook, ChainSag, 34.f);
+		if (!bOwnChain) { BSAaaRecipes::Chain(SolidBuffer, Hand, Hook, ChainSag, 34.f); }
 		HeadDir = Line.IsNearlyZero() ? Boss->GetActorForwardVector() : Line.GetSafeNormal();
 		HeadCm = 84.f;
-		BSAaaRecipes::Hook(SolidBuffer, Hook, HeadDir, HeadCm);
+		if (!bOwnChain) { BSAaaRecipes::Hook(SolidBuffer, Hook, HeadDir, HeadCm); }
 		if (static_cast<int32>(Step) != HookStepSeen)
 		{
 			const bool bHard = Step == EBSHookStep::Anchored || Step == EBSHookStep::Pull;
@@ -234,11 +245,11 @@ void ABSAaaWorld::StepForeman(float Dt)
 		ChainTo = Mass;
 		ChainSag = static_cast<float>(Out.Size()) * 0.02f;
 		ChainK = 1.f;
-		BSAaaRecipes::Chain(SolidBuffer, Hand, Mass, ChainSag, 34.f);
+		if (!bOwnChain) { BSAaaRecipes::Chain(SolidBuffer, Hand, Mass, ChainSag, 34.f); }
 		HeadDir = FVector::ZeroVector;
 		HeadCm = 74.f;
 		HeadSpin = FMath::Fmod(Clock * 420.f, 360.f);
-		BSAaaRecipes::Weight(SolidBuffer, Mass, HeadCm, HeadSpin);
+		if (!bOwnChain) { BSAaaRecipes::Weight(SolidBuffer, Mass, HeadCm, HeadSpin); }
 		HeatDebt += Dt * 40.f;
 		const int32 Count = FMath::FloorToInt(HeatDebt);
 		if (Count > 0)
@@ -344,7 +355,7 @@ void ABSAaaWorld::StepRecycler(float Dt)
 	{
 		const float FloorZ = static_cast<float>(Boss->GetActorLocation().Z) - Boss->GetSimpleCollisionHalfHeight();
 		const FVector Center(Boss->ArenaCenter.X, Boss->ArenaCenter.Y, FloorZ);
-		BSAaaZone::GrinderBands(Center, Boss->GetGrinderInnerEdgeCm(), Boss->GetGrinderWidthCm(), GrinderRed, Bands);
+		BSAaaZone::GrinderBands(Center, Boss->GetGrinderInnerEdgeCm(), Boss->GetGrinderWidthCm(), GrinderFire, Bands);
 		for (int32 I = 0; I < Bands.Num(); ++I)
 		{
 			FeedZone(Boss, 900000 + I, Bands[I]);

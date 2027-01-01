@@ -7,7 +7,7 @@
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
-#include "Data/BSGameDataSubsystem.h"
+#include "Data/BSGamePaths.h"
 #include "Engine/HitResult.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInterface.h"
@@ -69,7 +69,7 @@ void ABSPvpFanal::Raise(EBSPvpTeam InTeam, const FBSDebordementLayout& Layout, c
 	TArray<uint8> Bytes;
 	TArray<FBSPvpModelPart> Parts;
 	FString Error;
-	const FString Path = FPaths::Combine(UBSGameDataSubsystem::ResolveDataDirectory(), TEXT("../models/pvp/prp_fanal.glb"));
+	const FString Path = BSGamePaths::Asset(TEXT("models/pvp/prp_fanal.glb"));
 	if (!FFileHelper::LoadFileToArray(Bytes, *Path))
 	{
 		Error = TEXT("fichier absent");

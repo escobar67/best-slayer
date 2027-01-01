@@ -25,6 +25,8 @@ public:
 	TArray<FEntry> Entries;
 
 	void AddNumber(const FString& Key, float Value);
+	/** Remplace un nombre déjà lu, ou l'ajoute. */
+	void SetNumber(const FString& Key, float Value);
 	void AddText(const FString& Key, const FString& Value);
 
 	bool Has(const FString& Key) const { return Find(Key) != nullptr; }

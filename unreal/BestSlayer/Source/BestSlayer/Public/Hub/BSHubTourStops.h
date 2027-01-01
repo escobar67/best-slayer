@@ -9,8 +9,8 @@ namespace BSHubTour
 	{
 		const TCHAR* Name;
 		/** Repère du hub (m, axes de Godot), mêmes vues que unreal/tools/hub_preview.py : les images se comparent deux à deux. */
-		FVector Eye;
-		FVector Target;
+		FVector Eye = FVector(0.0, 0.0, 0.0);
+		FVector Target = FVector(0.0, 0.0, 0.0);
 		/** Vue de jeu : caméra et interface du héros, Eye et Target ignorés. */
 		bool bGameView = false;
 		/** Un coup part juste avant la capture (éclair du mannequin). */

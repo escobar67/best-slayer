@@ -56,6 +56,10 @@ void FBSMusicModel::LayersFor(const FBSMusicConfig& Cfg, float I, float Out[3])
 	{
 		const FBSMusicScore& Score = Cfg.Score;
 		Out[0] = Score.Wave[0];
+		if (Score.BaseFullAt > 0.f)
+		{
+			Out[0] += (1.f - Score.Wave[0]) * FMath::Clamp(I / Score.BaseFullAt, 0.f, 1.f);
+		}
 		for (int32 L = 1; L < LayerCount; ++L)
 		{
 			const float Share = FMath::Clamp(I / FMath::Max(Score.FullAt[L - 1], 0.01f), 0.f, 1.f);
@@ -119,7 +123,7 @@ FBSMusicTarget FBSMusicModel::Targets(const FBSMusicConfig& Cfg, EBSMusicPhase P
 	{
 	case EBSMusicPhase::Menu:
 		T.Theme = HubTheme();
-		Copy3(Cfg.MenuLayers, T.Layers);
+		Copy3(Cfg.Score.bOn ? Cfg.Score.Menu : Cfg.MenuLayers, T.Layers);
 		return T;
 	case EBSMusicPhase::Prep:
 		T.Layers[0] = 1.f;
@@ -172,6 +176,20 @@ void FBSMusicModel::BossLayers(const FBSMusicConfig& Cfg, bool bIntro, int32 Pha
 		}
 	}
 	DeadCut(bHeroDead, Out);
+}
+
+void FBSMusicModel::BossMelee(const FBSMusicConfig& Cfg, float Intensity, float InOut[3])
+{
+	const float From = Cfg.Score.BossMelee[0], Full = Cfg.Score.BossMelee[1];
+	if (!Cfg.Score.bOn || Full <= From)
+	{
+		return;
+	}
+	const float K = FMath::Clamp((Intensity - From) / (Full - From), 0.f, 1.f);
+	for (int32 I = 0; I < LayerCount; ++I)
+	{
+		InOut[I] = FMath::Max(InOut[I], InOut[I] + (Cfg.BossLastLayers[I] - InOut[I]) * K);
+	}
 }
 
 void FBSMusicModel::BossPhaseOf(float HealthRatio, const TArray<float>& Thresholds, int32& OutPhase, int32& OutCount)

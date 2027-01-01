@@ -80,10 +80,18 @@ private:
 	void Build();
 	/** Trait vers le ciel d'un événement, au-dessus de FromZ (cm) : colonne douce et cœur fin, visibles par-dessus la mêlée. */
 	void PutBeam(float FromZ = 400.f);
+	/** Arrivée : le sol crève là où l'ennemi va sortir (BSVfxRecipes::GroundBreak), à la place des éclats simples. */
+	void BreakGround();
+	bool bGroundBroken = false;
 	/** Faille : déchirure violette dessinée par les effets, tournée vers le joueur (Vfx/BSAaaRift.h). */
 	void TearOpen(float DeltaSeconds, float Fade);
 	/** Porte : écarte les lames de lumière du rideau selon Opening. */
+	void PutCurtain();
 	void SpreadCurtain();
+	/** Recul de l'œil par rapport à la porte : 0 dedans, 1 à pleine distance. */
+	float GateAway() const;
+	/** Porte : ses pièces collées à la caméra s'effacent, le combat reste visible à travers. */
+	void ClearView();
 	UStaticMeshComponent* Put(int32 Form, const FVector& At, const FVector& Size, const FRotator& Turn, const FLinearColor& Color, float Glow);
 	/** Règle l'éclat de pièces lumineuses, chacune gardant sa couleur et sa force propres ; Count < 0 : jusqu'à la dernière. */
 	void Shine(float K, int32 First = 0, int32 Count = -1);
@@ -95,7 +103,7 @@ private:
 	/** Couleur et force de départ de chaque partie lumineuse, dans l'ordre de Glowing. */
 	struct FShade
 	{
-		FLinearColor Color;
+		FLinearColor Color = FLinearColor(0.f, 0.f, 0.f);
 		float Glow;
 	};
 	TArray<FShade> Shades;

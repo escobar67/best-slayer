@@ -1,20 +1,14 @@
 #include "Data/BSGameDataSubsystem.h"
 
 #include "BestSlayer.h"
+#include "Data/BSDataTuning.h"
 #include "Data/BSGameDataLoader.h"
-#include "Misc/ConfigCacheIni.h"
+#include "Data/BSGamePaths.h"
 #include "Misc/Paths.h"
 
 FString UBSGameDataSubsystem::ResolveDataDirectory()
 {
-	FString Relative = TEXT("../../assets/data");
-	if (GConfig)
-	{
-		GConfig->GetString(TEXT("/Script/BestSlayer.BSGameDataSettings"), TEXT("DataDirectory"), Relative, GEngineIni);
-	}
-	FString Absolute = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir(), Relative);
-	FPaths::NormalizeDirectoryName(Absolute);
-	return Absolute;
+	return BSGamePaths::Asset(TEXT("data"));
 }
 
 void UBSGameDataSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -33,4 +27,8 @@ void UBSGameDataSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	{
 		UE_LOG(LogBestSlayer, Error, TEXT("%s"), *Error);
 	}
+	const FString Tuning = BSDataTuning::FileFor(Dir / TEXT("bosses.json"));
+	if (Tuning.IsEmpty()) { UE_LOG(LogBestSlayer, Log, TEXT("Réglages d'Unreal coupés : valeurs du jeu Godot")); }
+	else if (FPaths::FileExists(Tuning)) { UE_LOG(LogBestSlayer, Log, TEXT("Réglages d'Unreal posés depuis %s"), *BSDataTuning::Directory()); }
+	else { UE_LOG(LogBestSlayer, Error, TEXT("Réglages d'Unreal introuvables : %s"), *Tuning); }
 }

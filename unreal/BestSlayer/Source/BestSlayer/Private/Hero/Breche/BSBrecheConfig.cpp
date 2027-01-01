@@ -59,6 +59,7 @@ bool FBSBrecheConfig::Parse(const FBSFlatJson& Hero, const FBSFlatJson& Controll
 	B.HitstopHurtMs = F.Int(TEXT("hitstop_ms.hurt"));
 	// Dash propre au héros : le bélier (`breche.json > dash` : speed, ticks)
 	B.ApplyHeroDash(Hero);
+	B.ReadReflex(Hero, Controller);
 	Out.Armor = B.Armor;
 
 	Out.ComboDamage = H.Nums(TEXT("attack.combo_damage"), 3);
@@ -75,6 +76,10 @@ bool FBSBrecheConfig::Parse(const FBSFlatJson& Hero, const FBSFlatJson& Controll
 	Out.SkillRange = H.Num(TEXT("skill.range"));
 	Out.SkillCooldown = H.Num(TEXT("skill.cooldown"));
 	Out.GuardTime = H.Num(TEXT("skill.guard_time"));
+	Out.bShockFollowsRange = Hero.NumberOr(TEXT("attack.shock_follows_range"), 0.f) != 0.f;
+	Out.ClickThrowsS = Hero.NumberOr(TEXT("skill.click_throws_s"), 0.f);
+	Out.ThrowRuptureTicks = FMath::RoundToInt(Hero.NumberOr(TEXT("skill.rupture_ticks"), 0.f));
+	Out.ThrowRuptureHeat = FMath::RoundToInt(Hero.NumberOr(TEXT("skill.rupture_heat"), 0.f));
 	Out.GuardDamageMult = H.Num(TEXT("skill.guard_damage_mult"));
 	Out.ImpactConversion = H.Num(TEXT("skill.impact_conversion"));
 	Out.ImpactCap = H.Num(TEXT("skill.impact_cap"));
@@ -101,6 +106,8 @@ bool FBSBrecheConfig::Parse(const FBSFlatJson& Hero, const FBSFlatJson& Controll
 
 	Out.ArmorDamagePerPoint = H.Num(TEXT("passive.armor_damage_per_point"));
 	Out.ArmorDamageCap = H.Num(TEXT("passive.armor_damage_cap"));
+	Out.ResonancePerHit = Hero.NumberOr(TEXT("passive.resonance_per_hit"), 0.f);
+	Out.ResonanceMax = FMath::RoundToInt(Hero.NumberOr(TEXT("passive.resonance_max"), 0.f));
 
 	Out.RamSpeed = H.Num(TEXT("dash.speed"));
 	Out.RamTicks = H.Int(TEXT("dash.ticks"));
@@ -175,6 +182,8 @@ bool FBSBrecheConfig::Parse(const FBSFlatJson& Hero, const FBSFlatJson& Controll
 	Out.HitstopUltimateMs = F.Int(TEXT("hitstop_ms.ultimate"));
 	Out.ShakeHit = F.Num(TEXT("shake.hit"));
 	Out.ShakeFinisher = F.Num(TEXT("shake.finisher"));
+	Out.HitstopTemperMs = F.OptInt(TEXT("hitstop_ms.temper"), Out.HitstopHeavyMs);
+	Out.ShakeTemper = F.Opt(TEXT("shake.temper"), Out.ShakeFinisher);
 	Out.ShakeUltimate = F.Num(TEXT("shake.ultimate"));
 	Out.KickLightM = F.Num(TEXT("shake.kick.light_m"));
 	Out.KickFinisherM = F.Num(TEXT("shake.kick.finisher_m"));

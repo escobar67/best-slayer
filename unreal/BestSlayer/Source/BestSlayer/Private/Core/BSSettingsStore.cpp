@@ -1,4 +1,5 @@
 #include "Core/BSSettingsStore.h"
+#include "Core/BSLangue.h"
 
 #include <algorithm>
 
@@ -146,7 +147,7 @@ bool FBSSettingsStore::Save()
 		// Ce sont les valeurs de départ qui partiraient à la place des choix du joueur
 		if (OnSaveFailed)
 		{
-			OnSaveFailed(TEXT("Tes options sont tenues par un autre programme : le jeu réessaiera à la fermeture."));
+			OnSaveFailed(BS_TR("Tes options sont tenues par un autre programme : le jeu réessaiera à la fermeture."));
 		}
 		return false;
 	}
@@ -163,7 +164,7 @@ bool FBSSettingsStore::Save()
 	{
 		if (OnSaveFailed)
 		{
-			OnSaveFailed(TEXT("Tes options n'ont pas pu être enregistrées. Le jeu réessaiera à la fermeture."));
+			OnSaveFailed(BS_TR("Tes options n'ont pas pu être enregistrées. Le jeu réessaiera à la fermeture."));
 		}
 		bDirty = true;   // EndEdit, à la fermeture, réessaie
 		return false;
@@ -280,8 +281,8 @@ bool FBSRebindSession::Begin(const std::string& InAction, EBSBindSlot InSlot)
 	Pending.clear();
 	State = EState::Waiting;
 	Left = TimeoutS;
-	Message = Slot == EBSBindSlot::Gamepad ? TEXT("Appuie sur un bouton de la manette. Start ou Échap pour annuler.")
-		: TEXT("Appuie sur une touche ou un bouton de la souris. Échap pour annuler.");
+	Message = Slot == EBSBindSlot::Gamepad ? BS_TR("Appuie sur un bouton de la manette. Start ou Échap pour annuler.")
+		: BS_TR("Appuie sur une touche ou un bouton de la souris. Échap pour annuler.");
 	return true;
 }
 
@@ -307,12 +308,12 @@ bool FBSRebindSession::Press(const std::string& ShownKey, const FBSKeyLayout& La
 	}
 	if (!BSSettingsModel::IsBindable(Key))
 	{
-		Message = TEXT("Cette touche ne peut pas être choisie. Essaie-en une autre.");
+		Message = BS_TR("Cette touche ne peut pas être choisie. Essaie-en une autre.");
 		return true;
 	}
 	if (!BSSettingsModel::CanServe(Action, Key))
 	{
-		Message = TEXT("La molette ne se maintient pas. Choisis une autre touche.");
+		Message = BS_TR("La molette ne se maintient pas. Choisis une autre touche.");
 		return true;
 	}
 	Pending = Key;
@@ -323,7 +324,7 @@ bool FBSRebindSession::Press(const std::string& ShownKey, const FBSKeyLayout& La
 		// Une action que le jeu ne lit pas encore échange sans bruit : le joueur ne la voit nulle part
 		if (Def.bWired && Action != Def.Id && !BSSettingsModel::CanShare(Action, Def.Id) && Now.Get(Def.Id, Slot) == Key)
 		{
-			Others = Others + (Others.IsEmpty() ? FString() : FString(TEXT(", "))) + FString(Def.Label);
+			Others = Others + (Others.IsEmpty() ? FString() : FString(TEXT(", "))) + BSLangue::Tr(FString(Def.Label));
 		}
 	}
 	if (Others.IsEmpty())
@@ -332,14 +333,14 @@ bool FBSRebindSession::Press(const std::string& ShownKey, const FBSKeyLayout& La
 		return true;
 	}
 	State = EState::AskSwap;
-	const FString Taken = BSSettingsModel::LabelOf(Key, Layout) + FString(TEXT(" sert déjà à : ")) + Others;
+	const FString Taken = BSLangue::Tr(BSSettingsModel::LabelOf(Key, Layout));
 	FString Bare;
 	for (const std::string& Lost : BSSettingsModel::LeftWithout(Now, Action, Key))
 	{
-		Bare = Bare + (Bare.IsEmpty() ? FString() : FString(TEXT(", "))) + FString(BSSettingsModel::FindAction(Lost)->Label);
+		Bare = Bare + (Bare.IsEmpty() ? FString() : FString(TEXT(", "))) + BSLangue::Tr(FString(BSSettingsModel::FindAction(Lost)->Label));
 	}
-	Message = Bare.IsEmpty() ? Taken + FString(TEXT(". Échanger ?"))
-		: Taken + FString(Slot == EBSBindSlot::Gamepad ? TEXT(". Plus aucun bouton pour : ") : TEXT(". Plus aucune touche pour : ")) + Bare + FString(TEXT(". Continuer ?"));
+	Message = Bare.IsEmpty() ? BS_SAY("%s sert déjà à : %s. Échanger ?", Taken, Others)
+		: BSLangue::Fill(Slot == EBSBindSlot::Gamepad ? BS_TR("%s sert déjà à : %s. Plus aucun bouton pour : %s. Continuer ?") : BS_TR("%s sert déjà à : %s. Plus aucune touche pour : %s. Continuer ?"), {Taken, Others, Bare});
 	return true;
 }
 

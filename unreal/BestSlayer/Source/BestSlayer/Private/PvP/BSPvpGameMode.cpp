@@ -11,6 +11,7 @@
 #include "HAL/PlatformMisc.h"
 #include "Hero/Control/BSHeroViewComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "Loading/BSRunPreload.h"
 #include "Match/BSMatchFx.h"
 #include "Match/BSMatchHeroRig.h"
 #include "Misc/CommandLine.h"
@@ -29,6 +30,7 @@
 #include "UI/Menus/BSMenuTravel.h"
 #include "Vfx/BSVfxWorld.h"
 #include "Waves/BSMatchFeed.h"
+#include "Core/BSLangue.h"
 
 namespace BSPvpGameModeImpl
 {
@@ -136,6 +138,9 @@ void ABSPvpGameMode::StartPlay()
 {
 	Super::StartPlay();
 	UWorld* World = GetWorld();
+	FBSPreloadRun Load;
+	Load.Arena = TEXT("debordement");
+	UBSRunPreload::Prepare(this, Load, bDirect); // au salon, tout arrive derrière les choix
 	if (!World || !PlaceArena())
 	{
 		bBroken = true;
@@ -307,7 +312,7 @@ void ABSPvpGameMode::GoHome()
 	const bool bFailed = bBroken || (Director && !Director->GetFailure().IsEmpty());
 	if (UBSMenuSubsystem* Menus = GetWorld()->GetSubsystem<UBSMenuSubsystem>())
 	{
-		Menus->GoHome(TEXT("versus"), bFailed ? FString(TEXT("Le Débordement n'a pas pu démarrer. Le reste du jeu n'est pas touché.")) : FString());
+		Menus->GoHome(TEXT("versus"), bFailed ? FString(BS_TR("Le Débordement n'a pas pu démarrer. Le reste du jeu n'est pas touché.")) : FString());
 	}
 }
 

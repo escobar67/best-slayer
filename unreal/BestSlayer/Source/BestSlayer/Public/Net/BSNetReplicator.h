@@ -128,8 +128,8 @@ private:
 	void DrainHits(TArray<FBSNetHit>& Out);
 	void FlushFrames(uint32 Tick);
 
-	FVector Lo;
-	FVector Hi;
+	FVector Lo = FVector(0.0, 0.0, 0.0);
+	FVector Hi = FVector(0.0, 0.0, 0.0);
 	int32 MaxHits;
 	int32 PvpPeriod;
 	FBSNetIds Ids;
