@@ -10,6 +10,8 @@ namespace
 	constexpr double BodyRad = BodyPi / 180.0;
 	/** Une pose restée longtemps sans calcul (hors écran) reprend sans à-coup. */
 	constexpr double BodyMaxStepS = 0.1;
+	/** Temps que met une tenue (à genoux, usée) à se défaire quand un geste entier commence (s). */
+	constexpr double BodyPostureFadeS = 0.8;
 	/** Saut de position (cm) pris pour une téléportation : les pieds repartent de zéro. */
 	constexpr double BodyTeleportCm = 200.0;
 
@@ -901,6 +903,9 @@ void FBSBodyPose::Plant(const FBSBodyInput& In, TArray<FBSPoseBone>& Locals)
 void FBSBodyPose::Posture(const FBSBodyInput& In, double Dt, TArray<FBSPoseBone>& Locals)
 {
 	const double Alive = In.Kind == EBSBodyClip::Full ? 0.0 : In.Weight;
+	// Un geste entier (la mort) prend un corps à genoux : la tenue se défait pendant qu'il commence, au lieu de le relever en une image
+	PostureShare = FMath::Clamp(PostureShare + (In.Kind == EBSBodyClip::Full ? -Dt : Dt) / BodyPostureFadeS, 0.0, 1.0);
+	const double Kept = BSBodyMath::Smooth01(PostureShare) * In.Weight;
 	const auto Tilt = [this](const FVector& Deg) { return Tilted(Deg); };
 	ShakeS = ShakeS + Dt;
 	DragLegs = -1.0;
@@ -916,9 +921,10 @@ void FBSBodyPose::Posture(const FBSBodyInput& In, double Dt, TArray<FBSPoseBone>
 			if (PostureNow[P] >= To || PostureHeld[P] > 0.0) { PostureHeld[P] += Dt; }
 			if (PostureHeld[P] > Held.HoldS) { To = 0.0; }
 		}
+		if (In.Kind == EBSBodyClip::Full) { To = PostureNow[P] = PostureShare > 0.0 ? PostureNow[P] : 0.0; } // PostureShare seule la défait ; elle n'y naît jamais
 		const double Pace = Dt / FMath::Max(static_cast<double>(To > PostureNow[P] ? Held.InS : Held.OutS), 0.01);
 		PostureNow[P] = PostureNow[P] + FMath::Clamp(To - PostureNow[P], -Pace, Pace);
-		const double Part = BSBodyMath::Smooth01(PostureNow[P]) * Alive;
+		const double Part = BSBodyMath::Smooth01(PostureNow[P]) * Kept;
 		if (Part <= 1e-4) { continue; }
 		// Sursaut orienté : entier de face, à demi de côté, et de dos le corps est poussé un peu plus bas au lieu de se renverser
 		double Back = 1.0, Side = 0.0;
@@ -954,6 +960,7 @@ void FBSBodyPose::Posture(const FBSBodyInput& In, double Dt, TArray<FBSPoseBone>
 			Turn(Locals, Pelvis, Tilt(FVector(std::sin(ShakeS * 71.0) * 0.5, std::sin(ShakeS * 57.0 + In.Seed), std::sin(ShakeS * 83.0)) * Big));
 		}
 	}
+	PosturePart = Posed;
 	for (int32 I = 0; I < FloorBones.Num() && Posed > 0.0; ++I)
 	{
 		if (FloorBones[I] < 0) { continue; }
@@ -1165,7 +1172,8 @@ void FBSBodyPose::HoldFeet(const FBSBodyInput& In, double Dt)
 
 void FBSBodyPose::Solve(const FBSBodyInput& In, double Dt, TArray<FBSPoseBone>& Locals)
 {
-	const double WantFeet = Config.bFeet && In.bGround && In.Kind != EBSBodyClip::Full ? In.Weight : 0.0;
+	// Mort à genoux : tant que la tenue abaisse le corps, les jambes restent pliées sur les pieds du clip, sinon elles passent sous le sol
+	const double WantFeet = Config.bFeet && In.bGround ? (In.Kind == EBSBodyClip::Full ? FMath::Min(PosturePart * 6.0, 1.0) : In.Weight) : 0.0;
 	FeetWeight = FeetWeight + FMath::Clamp(WantFeet - FeetWeight, -Dt / 0.12, Dt / 0.12);
 	if (Dip > 1e-3) { Shift(Locals, Pelvis, Frame.Up * -Dip); }
 	if (FeetWeight <= 0.0 || Legs.Num() == 0)

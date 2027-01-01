@@ -778,6 +778,28 @@ BS_TEST(FBSBodyBossStunTest, "BestSlayer.Body.BossEtourdis")
 			Rig.Play("idle", true, 1.0, 0.15);
 			Run(1.5, false, false, 0.0);
 			BS_TRUE("il se relève", (Top() - Up).Size() < 40.0);
+			Under = 0.0; Clock = 0.0;
+			Rig.Play("death", false, 1.0, 0.15);
+			Run(1.0, false, false, 0.0);
+			const double Plain = Under;
+			std::printf("  tué debout : peau %.0f cm sous le sol (%s, %.2f s)\n", -Under, *Rig.Model.Skeleton.Names[Where], When);
+			Rig.Play("idle", true, 1.0, 0.15);
+			Run(1.5, false, false, 0.0);
+			// Tué à genoux (le cas courant) : il part de sa pose à genoux, jamais d'un bond debout
+			Rig.Play("stunned", true, 1.0, 0.15);
+			Run(1.5, true, false, 0.0);
+			Rig.Play("death", false, 1.0, 0.15);
+			double Leap = 0.0;
+			Under = 0.0; Clock = 0.0;
+			for (int K = 0; K < 60; ++K)
+			{
+				const FVector Was = Top();
+				Run(Dt, false, false, 0.0);
+				Leap = FMath::Max(Leap, (Top() - Was).Size());
+			}
+			std::printf("  %s, tué à genoux : %.0f cm au plus en une image, peau %.0f cm sous le sol (%s)\n", B.Id, Leap, -Under, *Rig.Model.Skeleton.Names[Where]);
+			BS_TRUE("rien de plus sous le sol que tué debout", Under > Plain - 30.0);
+			BS_TRUE("sa mort ne le relève pas d'un coup", Leap < B.Fall * 30.0);
 		}
 	}
 	BS_PASS;
