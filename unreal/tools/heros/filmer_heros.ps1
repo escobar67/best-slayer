@@ -22,8 +22,9 @@ $env:BS_FILM_SORTIE = $Dossier
 $env:BS_FILM_MOMENTS = $Moments
 $env:BS_FILM_HEROS = $Heros
 $Script = (Join-Path $PSScriptRoot "filmer_heros.py").Replace("\", "/")
+# Jamais -BSSansReglages ici : le film montrerait les valeurs de Godot, pas le jeu que le joueur a en main
 $Arguments = "`"$Projet`" `"/Game/BestSlayer/Maps/L_Fonderie?game=/Script/BestSlayer.BSMatchGameMode?BSHero=$Heros`" -game -windowed -ResX=1280 -ResY=720" +
-    " -BSNoMenu -BSSansReglages -BSSeed=7 -UseFixedTimeStep -FPS=30 -nosound -unattended -NoLiveCoding -ForceEnablePython" +
+    " -BSNoMenu -BSSeed=7 -UseFixedTimeStep -FPS=30 -nosound -unattended -NoLiveCoding -ForceEnablePython" +
     " `"-dpcvars=bs.Anim.Pack=$Pack`" `"-ExecCmds=py $Script`" `"-abslog=$Dossier\jeu.log`""
 $Jeu = Start-Process (Join-Path $EngineDir "Engine\Binaries\Win64\UnrealEditor.exe") $Arguments -PassThru
 if (-not $Jeu.WaitForExit(480000)) { $Jeu.Kill(); throw "Scène trop longue, jeu lancé ici arrêté (journal : $Dossier\jeu.log)" }

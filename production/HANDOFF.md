@@ -11,6 +11,7 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2027-01-01, fin d'après-midi (Claude, PR 595) : **les films des héros montraient les valeurs de Godot**, car `filmer_heros.ps1` lançait le jeu avec `-BSSansReglages`. Retiré. Le saut de caméra de l'ultime de Sévère venait de là. En plus : pincement et coup de lentille adoucis (`reglages/heroes/severe.json > ult_camera`), recul pendant l'ultime 210 → 150 cm. À revoir en film avec les vrais réglages.
 - 2027-01-01, après-midi (Claude, PR 595) : **défauts vus dans les films des héros corrigés.** Pendant l'arrêt sur image, le héros qui file reste à 40 cm au plus de sa capsule (`BSHitstopReturn::Held`, charge de Demain-9 qui sortait de l'image). La caméra de mort vise le bassin (`FBSHeroShotInput::PelvisOffsetM`), car les nouvelles morts tombent en arrière.
   Coup 2 de Sévère : flamme née de la vraie main gauche. Bélier de Brèche : deux fois moins de débris, dalles sous la hanche. Aiguilles d'Élan de Demain-9 plus courtes et plus écartées (`vfx.json > demain_9 > charge`). Ultimes : recul de caméra en 0,28 s (Sévère) et 0,22 s (Demain-9) au lieu de 0,08.
   Cloud : 12 modules verts. Restent à voir en jeu sur le PC. Connu : pose de plongée de Brèche visible deux images seulement quand elle plonge de bas ; pieds qui glissent (Sévère après sa compétence, Fantassin à l'atterrissage).
