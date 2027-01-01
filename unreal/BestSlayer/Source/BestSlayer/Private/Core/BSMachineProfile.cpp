@@ -52,6 +52,10 @@ void FBSMachineRules::Apply(FBSGameSettings& S, int32 Profile, const FBSMachineR
 	S.bGlow = true;
 	S.Shadows = -1;
 	S.Effects = -1;
+	S.Textures = -1;
+	S.ViewDistance = -1;
+	S.Reflections = -1;
+	S.GlobalLight = -1;
 	S.bAdaptive = true;
 	if (Profile == EBSImageProfile::Sixty)
 	{
@@ -94,7 +98,8 @@ bool BSMachine::SameImage(const FBSGameSettings& A, const FBSGameSettings& B)
 {
 	return A.Quality == B.Quality && A.bHardwareRays == B.bHardwareRays && FMath::Abs(A.RenderScale - B.RenderScale) < 0.001 && A.RenderLines == B.RenderLines
 		&& A.bNativeResolution == B.bNativeResolution && A.bTemporalAA == B.bTemporalAA && A.bAmbientOcclusion == B.bAmbientOcclusion && A.bGlow == B.bGlow
-		&& A.Shadows == B.Shadows && A.Effects == B.Effects && A.bAdaptive == B.bAdaptive;
+		&& A.Shadows == B.Shadows && A.Effects == B.Effects
+		&& A.Textures == B.Textures && A.ViewDistance == B.ViewDistance && A.Reflections == B.Reflections && A.GlobalLight == B.GlobalLight && A.bAdaptive == B.bAdaptive;
 }
 
 float BSMachine::TargetFps(int32 FpsCap, bool bVSync, int32 ScreenHz)

@@ -1,12 +1,13 @@
 #pragma once
 
 #include "Blueprint/UserWidget.h"
+#include "Core/BSFrameGuard.h"
 #include "CoreMinimal.h"
 #include "Fonts/SlateFontInfo.h"
 #include "BSSaveNoticeWidget.generated.h"
 
 /**
- * Icône « Sauvegarde » et messages au joueur, en bas à droite (save_indicator.gd), au-dessus des menus comme du combat.
+ * Icône « Sauvegarde », compteur d'images et messages au joueur, en bas à droite (save_indicator.gd), au-dessus des menus comme du combat.
  * Posé par UBSCoreWorldLink dans chaque monde ; lit UBSProfileSubsystem::GetNotice, ne prend ni souris ni clavier.
  */
 UCLASS()
@@ -23,4 +24,6 @@ protected:
 private:
 	FSlateFontInfo Font;
 	float Spin = 0.f;
+	FBSFrameRate Rate;
+	double LastFrameAt = 0.0;
 };
