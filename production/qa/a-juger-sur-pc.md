@@ -138,6 +138,10 @@ Commande de départ, tous programmes Unreal fermés : `unreal\tools\matin.ps1 -R
 | P61 | Musique : cinq premières vagues, une pause, une vague pleine, un boss ; relancer `import_audio.py` avant | la batterie porte la vague ; le calme ne sonne pas étouffé ; pas d'entrées et sorties répétées ; reprise de boucle inaudible | S08, S48 à S51 |
 | P100 | Sol de la Fonderie, caméra basse, en marchant et en tournant autour d'une fissure ; relancer `build_fonderie.py` avant | les fissures se creusent et montrent leur paroi ; le grain ne « nage » pas sous les pieds ; ni scintillement au loin, ni perte d'images par seconde | — |
 | P120 | Fantassin sans cape. Avant : `prepare-models.ps1`, `import_models.py`, `setup_play_materials.py`, `setup_materials.py`, compiler. Puis hub, course, trois coups, dash, ultime, mort | import sans erreur, aucun reste de cape ; poing fermé sur l'épée ; traînée au fil de la lame ; lames contre le dos ; fissures qui luisent sans brûler ; bottes au sol | Q-120 |
+| P101 | Play dans l'éditeur, Échap pendant un combat, puis Maj+Échap | le menu de pause s'ouvre et le Play continue ; Maj+Échap l'arrête. Sinon : Préférences de l'éditeur, Raccourcis, « Stop » | S-35 |
+| P102 | Play, Options : luminosité à 70 puis 140 %, qualité Basse puis Haute, finesse 50 %, netteté 100 %, textures Basses, flou ; puis arrêter le Play | chaque réglage se voit derrière le menu ; la luminosité ne change pas la couleur du menu lui-même ; après l'arrêt, l'éditeur a son image d'avant ; noter la durée du premier changement de qualité (shaders) | S-34 |
+| P103 | Options, Écran : témoins de luminosité sur l'écran réel ; compteur d'images pendant une vague et un boss | à 100 %, Faucheur deviné, Pétard invisible ; le compteur ne couvre rien du HUD et suit `stat fps` | S-36 |
+| P104 | Souris à 50 puis 200 %, vitesse verticale, deux axes inversés, zone morte des sticks à 5 puis 40 % ; Alt+Tab avec et sans son | chaque ligne se sent aussitôt, cible verrouillée comprise ; valeurs gardées au lancement suivant | — |
 
 ## Ensuite
 

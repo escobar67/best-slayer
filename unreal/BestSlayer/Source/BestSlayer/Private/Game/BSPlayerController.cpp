@@ -185,9 +185,9 @@ void ABSPlayerController::OnLookMouse(const FInputActionValue& Value)
 {
 	// Souris : rad par pixel (réglage du jeu Godot) ; vers le haut de l'écran = caméra qui monte
 	const FVector2D D = Value.Get<FVector2D>();
-	const FBSGameSettings& Mine = UBSSettingsSubsystem::Current();
-	const float DegPerPx = FMath::RadiansToDegrees(FBSPresentationData::Get().MouseRadPerPx) * static_cast<float>(Mine.MouseSensitivity);
-	AddLook(D.X * DegPerPx, D.Y * DegPerPx * (Mine.bInvertY ? -1.f : 1.f));
+	const FBSLookScale Scale = BSSettingsModel::LookOf(UBSSettingsSubsystem::Current());
+	const float DegPerPx = FMath::RadiansToDegrees(FBSPresentationData::Get().MouseRadPerPx);
+	AddLook(D.X * DegPerPx * Scale.MouseX, D.Y * DegPerPx * Scale.MouseY);
 }
 
 void ABSPlayerController::OnLookStick(const FInputActionValue& Value) { StickLook = Value.Get<FVector2D>(); }
@@ -274,9 +274,9 @@ void ABSPlayerController::PlayerTick(float DeltaTime)
 	Super::PlayerTick(DeltaTime);
 	if (!StickLook.IsNearlyZero())
 	{
-		const FBSGameSettings& Mine = UBSSettingsSubsystem::Current();
-		const float DegS = FMath::RadiansToDegrees(FBSPresentationData::Get().GamepadRadS) * static_cast<float>(Mine.PadSensitivity);
-		AddLook(StickLook.X * DegS * DeltaTime, StickLook.Y * DegS * DeltaTime * (Mine.bInvertY ? -1.f : 1.f));
+		const FBSLookScale Scale = BSSettingsModel::LookOf(UBSSettingsSubsystem::Current());
+		const float DegS = FMath::RadiansToDegrees(FBSPresentationData::Get().GamepadRadS);
+		AddLook(StickLook.X * DegS * DeltaTime * Scale.PadX, StickLook.Y * DegS * DeltaTime * Scale.PadY);
 	}
 	ABSPlayableHero* H = Hero();
 	if (!H || !H->Combat || bAutoPiloted)

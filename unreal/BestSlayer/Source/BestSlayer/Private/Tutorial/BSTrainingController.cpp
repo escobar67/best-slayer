@@ -4,6 +4,7 @@
 #include "Audio/BSAudioSubsystem.h"
 #include "BestSlayer.h"
 #include "Core/BSLangue.h"
+#include "Core/BSCoreMenuBridge.h"
 #include "Core/BSInputBinder.h"
 #include "Core/BSSettingsSubsystem.h"
 #include "Blueprint/UserWidget.h"
@@ -442,7 +443,7 @@ void ABSTrainingController::PlaySound(EBSMenuSound Sound) const
 void ABSTrainingController::ApplySettings()
 {
 	Settings = BSMenuDataLoader::LoadSettings();
-	SetLookOptions(Settings.MouseSensitivity, Settings.PadSensitivity, Settings.bInvertY);
+	SetLookOptions(BSCoreMenuBridge::LookOf(Settings));
 	if (UBSMatchHeroRig* R = UBSMatchHeroRig::Of(GetPawn()))
 	{
 		R->SetReduceMotion(Settings.bReduceMotion);

@@ -1553,6 +1553,8 @@ void ABSVfxWorld::OnBreche(const FBSBrecheEventInfo& Event)
 		break;
 	case EBSBrecheEventKind::Push:
 		BSVfxRecipes::BrechePush(Sim, Config, Feet, Dir, Event.RadiusCm, Event.HalfAngleDeg);
+		bBrecheSlam = true;
+		BrecheSlamDir = Dir;
 		break;
 	case EBSBrecheEventKind::Leap:
 		// Ouverte dans le sens du saut (Godot : à l'opposé de la caméra) : elle montre où part Brèche
@@ -1560,6 +1562,8 @@ void ABSVfxWorld::OnBreche(const FBSBrecheEventInfo& Event)
 		break;
 	case EBSBrecheEventKind::PlungeLand:
 		BSVfxRecipes::BrecheDisc(Sim, Config, Ground, HeroFacing(), Event.RadiusCm, 0.28f, 0.8f);
+		bBrecheSlam = true;
+		BrecheSlamDir = HeroFacing();
 		break;
 	case EBSBrecheEventKind::PlungeLine:
 		BSVfxRecipes::BrecheLine(Sim, Config, Ground, Dir, Event.RadiusCm, Event.WidthCm);
@@ -1701,11 +1705,13 @@ void ABSVfxWorld::FeedHero(float Dt)
 			const FVector Near = Fist - HeroFeet();
 			BrecheFistSpeed[Hand] = (Near - BrecheFistAt[Hand]).Size() / FMath::Max(static_cast<double>(Dt), 0.001);
 			BrecheFistAt[Hand] = Near;
+			if (bBrecheSlam) { BSVfxRecipes::BrecheFist(Sim, Config, Fist, BrecheSlamDir, true); }
 			if (BrecheSwingS < 0.45f && BrecheFistSpeed[Hand] > 450.0)
 			{
 				BSVfxRecipes::BrecheFistTrail(Sim, Config, BSVfxActor::FistKey + Hand, Fist);
 			}
 		}
+		bBrecheSlam = false;
 		BrecheEdgeS += Dt;
 		const float EdgePop = FMath::Square(1.f - FMath::Clamp(BrecheEdgeS / FMath::Max(Config.BrecheMoves.N(TEXT("edge_pop_s")), 0.01f), 0.f, 1.f));
 		for (int32 Side = 0; Side < 2; ++Side)

@@ -1,4 +1,5 @@
 #include "UI/Menus/BSMenuOptions.h"
+#include "BSMenuSilhouettes.h"
 #include "Core/BSLangue.h"
 #include "UI/Menus/BSKeyGlyph.h"
 
@@ -10,8 +11,14 @@ namespace BSMenuOptionsDetail
 {
 	using namespace BSMenuTint;
 
-	constexpr int32 TabCount = 5;
-	constexpr int32 CommandsTab = 4;
+	constexpr int32 TabCount = 6;
+	// La caméra d'abord : c'est ce qu'un joueur règle en premier
+	constexpr int32 PlayTab = 0;
+	constexpr int32 ScreenTab = 1;
+	constexpr int32 VideoTab = 2;
+	constexpr int32 SoundTab = 3;
+	constexpr int32 ComfortTab = 4;
+	constexpr int32 CommandsTab = 5;
 	// Page des commandes : deux colonnes, sans défilement
 	constexpr float KeyColumn = 552.f;
 	constexpr float KeyCap = 142.f;
@@ -38,19 +45,23 @@ namespace BSMenuOptionsDetail
 		return FpsCount - 1;
 	}
 
-	// Page vidéo : deux colonnes sous la ligne du profil
-	constexpr int32 VideoTab = 1;
+	// Pages en deux colonnes, au-dessus de l'aide
 	constexpr float VideoColumn = 556.f;
-	constexpr float VideoPitch = 48.f;
-	// Page confort : deux colonnes aussi, lignes plus hautes (lue par qui a besoin de grand)
-	constexpr int32 ComfortTab = 3;
-	constexpr float ComfortPitch = 60.f;
-	// Page du jeu : douze lignes au-dessus de l'aide
-	constexpr int32 PlayTab = 2;
-	constexpr float PlayPitch = 53.f;
+	constexpr float VideoPitch = 52.f;
+	constexpr float ScreenPitch = 54.f;
+	constexpr float ComfortPitch = 60.f; // lue par qui a besoin de grand
+	constexpr float PlayPitch = 62.f;
+	// Témoins de luminosité : quatre ennemis, du plus noir au plus net
+	constexpr float GaugeH = 136.f;
+	constexpr float GaugeTextH = 72.f;
+	constexpr float GaugeTone[] = {0.006f, 0.045f, 0.13f, 0.28f};
+	/** Voile sur le jeu : presque levé là où l'on règle l'image. */
+	constexpr float VeilFull = 0.72f;
+	constexpr float VeilThin = 0.12f;
 
 	/** Réglages que pose un profil : en toucher un, c'est quitter le profil. */
-	const TCHAR* const ProfileRows[] = {TEXT("quality"), TEXT("rays"), TEXT("shadows"), TEXT("fx"), TEXT("lines"), TEXT("render_scale"), TEXT("adaptive"), TEXT("taa"), TEXT("ssao"), TEXT("glow")};
+	const TCHAR* const ProfileRows[] = {TEXT("quality"), TEXT("rays"), TEXT("shadows"), TEXT("fx"), TEXT("lines"), TEXT("render_scale"), TEXT("adaptive"), TEXT("taa"), TEXT("ssao"), TEXT("glow"),
+		TEXT("textures"), TEXT("distance"), TEXT("reflections"), TEXT("gi")};
 
 	/** 0 : 1080 lignes, 1 : 1440, 2 : autant que l'écran. */
 	int32 LinesIndex(const FBSMenuSettings& S) { return S.bNativeResolution ? 2 : (S.RenderLines >= 1440 ? 1 : 0); }
@@ -120,7 +131,10 @@ FBSMenuSettings BSMenuOptions::Clamp(const FBSMenuSettings& In)
 	S.PadSensitivity = FMath::Clamp(S.PadSensitivity, 0.1f, 3.f);
 	S.Fov = FMath::Clamp(S.Fov, 60.f, 110.f);
 	S.Shadows = FMath::Clamp(S.Shadows, -1, 2);
-	S.EffectsQuality = FMath::Clamp(S.EffectsQuality, -1, 2);
+	for (int32* V : {&S.EffectsQuality, &S.Textures, &S.ViewDistance, &S.Reflections, &S.GlobalLight}) { *V = FMath::Clamp(*V, -1, 2); }
+	S.Sharpness = FMath::Clamp(S.Sharpness, 0.f, 1.f);
+	S.VerticalLook = FMath::Clamp(S.VerticalLook, 0.3f, 2.f);
+	S.StickDeadZone = FMath::Clamp(S.StickDeadZone, 0.05f, 0.5f);
 	S.ScreenShake = FMath::Clamp(S.ScreenShake, 0.f, 1.f);
 	S.Vibration = FMath::Clamp(S.Vibration, 0.f, 1.f);
 	S.NumberSize = FMath::Clamp(S.NumberSize, 0.5f, 2.f);
@@ -182,6 +196,17 @@ FString BSMenuOptions::HelpOf(const FString& Id)
 		{TEXT("taa"), BS_N("Adoucit les bords et reconstruit la finesse perdue. À couper si l'image paraît floue.")},
 		{TEXT("ssao"), BS_N("Ombres douces dans les creux et sous les objets.")},
 		{TEXT("glow"), BS_N("Lueur autour des lumières vives et des effets.")},
+		{TEXT("textures"), BS_N("Finesse des matières. Joue surtout sur la mémoire de la carte graphique.")},
+		{TEXT("distance"), BS_N("Jusqu'où le décor garde tous ses détails. Soulage aussi le processeur.")},
+		{TEXT("reflections"), BS_N("Reflets sur le métal, l'eau et les sols polis.")},
+		{TEXT("gi"), BS_N("Lumière qui rebondit d'un mur à l'autre. Pèse lourd sur la carte graphique.")},
+		{TEXT("sharpness"), BS_N("Accentue les contours. Utile quand la 3D est calculée plus petite que l'écran.")},
+		{TEXT("blur"), BS_N("Traînée quand la caméra tourne. Coupé, les ennemis restent nets.")},
+		{TEXT("show_fps"), BS_N("Petit compteur en haut de l'écran, en partie comme dans les menus.")},
+		{TEXT("background"), BS_N("Le jeu s'entend encore quand tu passes sur une autre fenêtre.")},
+		{TEXT("vertical"), BS_N("Vitesse de haut en bas, par rapport à celle de gauche à droite. Souris et stick.")},
+		{TEXT("invert_x"), BS_N("Pousser à droite fait regarder à gauche.")},
+		{TEXT("dead_zone"), BS_N("Monte-la si la caméra ou le héros bouge tout seul, baisse-la pour des sticks plus vifs.")},
 		{TEXT("vibration"), BS_N("Force des vibrations de la manette.")},
 		{TEXT("shake"), BS_N("Force des secousses de caméra aux impacts.")},
 		{TEXT("mouse"), BS_N("Vitesse de la caméra à la souris.")},
@@ -239,8 +264,11 @@ float* FBSMenuOptionsScreen::SliderOf(const FString& Id, float& Lo, float& Hi, f
 	if (Is(TEXT("hud_opacity"))) { Lo = BSMenuOptions::HudBounds().OpacityMin; Hi = BSMenuOptions::HudBounds().OpacityMax; return &Settings.HudOpacity; }
 	if (Is(TEXT("text_scale"))) { Lo = BSComfort::TextMin; Hi = BSComfort::TextMax; return &Settings.TextScale; }
 	if (Is(TEXT("speed"))) { Lo = 0.8f; return &Settings.GameSpeed; }
-	if (Is(TEXT("mouse"))) { Lo = 0.1f; Hi = 3.f; Step = 0.1f; return &Settings.MouseSensitivity; }
-	if (Is(TEXT("pad"))) { Lo = 0.1f; Hi = 3.f; Step = 0.1f; return &Settings.PadSensitivity; }
+	if (Is(TEXT("mouse"))) { Lo = 0.1f; Hi = 3.f; return &Settings.MouseSensitivity; }
+	if (Is(TEXT("pad"))) { Lo = 0.1f; Hi = 3.f; return &Settings.PadSensitivity; }
+	if (Is(TEXT("vertical"))) { Lo = 0.3f; Hi = 2.f; return &Settings.VerticalLook; }
+	if (Is(TEXT("dead_zone"))) { Lo = 0.05f; Hi = 0.5f; return &Settings.StickDeadZone; }
+	if (Is(TEXT("sharpness"))) { return &Settings.Sharpness; }
 	if (Is(TEXT("fov"))) { Lo = 60.f; Hi = 110.f; Step = 1.f; return &Settings.Fov; }
 	if (Is(TEXT("shake"))) { return &Settings.ScreenShake; }
 	if (Is(TEXT("numbers"))) { Lo = 0.5f; Hi = 2.f; Step = 0.1f; return &Settings.NumberSize; }
@@ -255,7 +283,7 @@ void FBSMenuOptionsScreen::Rebuild()
 	const FBSMenuRect F = Frame();
 	const float X = F.X + 48.f;
 	const float W = F.W - 96.f;
-	const FString Tabs[TabCount] = {T(TEXT("options.audio")), T(TEXT("options.video")), T(TEXT("options.jeu")), BS_TR("Confort"), T(TEXT("options.commandes"))};
+	const FString Tabs[TabCount] = {T(TEXT("options.jeu")), BS_TR("Écran"), BS_TR("Graphismes"), T(TEXT("options.audio")), BS_TR("Confort"), T(TEXT("options.commandes"))};
 	const float TabW = (W - static_cast<float>(TabCount - 1) * 12.f) / static_cast<float>(TabCount);
 	for (int32 I = 0; I < TabCount; ++I)
 	{
@@ -269,7 +297,8 @@ void FBSMenuOptionsScreen::Rebuild()
 	}
 	float Y = F.Y + 206.f;
 	Heads.Reset();
-	const float Pitch = Tab == VideoTab ? VideoPitch : (Tab == ComfortTab ? ComfortPitch : (Tab == PlayTab ? PlayPitch : 68.f));
+	constexpr float Pitches[TabCount] = {PlayPitch, ScreenPitch, VideoPitch, 68.f, ComfortPitch, 68.f};
+	const float Pitch = Pitches[Tab];
 	float RowX = X;
 	float RowW = W;
 	auto Row = [&](const TCHAR* Id, const FString& Label, EBSMenuItemKind Kind, const FString& Value, float Ratio)
@@ -306,7 +335,9 @@ void FBSMenuOptionsScreen::Rebuild()
 		Heads.Add(FKeyGroup{Title, RowX, Y + 24.f});
 		Y += 38.f;
 	};
-	if (Tab == 0)
+	Gauge = FBSMenuRect();
+	const float RightX = F.Right() - 48.f - VideoColumn;
+	if (Tab == SoundTab)
 	{
 		Slide(TEXT("master"), T(TEXT("options.volume_general")));
 		Slide(TEXT("music"), T(TEXT("options.musique")));
@@ -316,12 +347,43 @@ void FBSMenuOptionsScreen::Rebuild()
 		Slide(TEXT("interface"), T(TEXT("options.interface")));
 		Switch(TEXT("night"), BS_TR("Mode nuit"), Settings.bNight);
 		Switch(TEXT("mono"), BS_TR("Son mono"), Settings.bMono);
+		Switch(TEXT("background"), BS_TR("Son en arrière-plan"), Settings.bBackgroundSound);
 	}
-	else if (Tab == 1)
+	else if (Tab == ScreenTab)
 	{
 		const TCHAR* Modes[] = {TEXT("options.plein_ecran"), TEXT("options.plein_ecran_fenetre"), TEXT("options.fenetre")};
+		const float Top = Y;
+		Column(X, Top);
+		Head(BS_TR("Image"));
+		Slide(TEXT("brightness"), BS_TR("Luminosité"));
+		Gauge = {RowX, Y + 8.f, RowW, GaugeH};
+		Y = Gauge.Bottom() + GaugeTextH;
+		Head(BS_TR("Affichage"));
+		const bool bBorderless = Settings.WindowMode == 1;
+		Pick(TEXT("window"), T(TEXT("options.mode_d_affichage")), Machine.bWindow ? T(Modes[Settings.WindowMode]) : BS_TR("Celui de l'éditeur"));
+		Out[Out.Num() - 1].bEnabled = Machine.bWindow;
+		Pick(TEXT("window_size"), BS_TR("Taille"), !Machine.bWindow || bBorderless || Settings.WindowLines == 0 ? BS_TR("Automatique") : FString::FromInt(Settings.WindowLines) + FString(TEXT("p")));
+		Out[Out.Num() - 1].bEnabled = Machine.bWindow && !bBorderless;
+		Slide(TEXT("fov"), T(TEXT("options.champ_de_vision")));
+		Column(RightX, Top);
+		Head(BS_TR("images|Cadence"));
+		Pick(TEXT("fps"), T(TEXT("options.limite_d_images_s")),
+			Settings.FpsLimit == 0 ? T(TEXT("options.illimite")) : Texts.Format(TEXT("options.fps"), {FString::FromInt(Settings.FpsLimit)}));
+		Switch(TEXT("vsync"), T(TEXT("options.synchronisation_verticale")), Settings.bVSync);
+		Switch(TEXT("show_fps"), BS_TR("Afficher les images/s"), Settings.bShowFps);
+		Head(BS_TR("Finesse de l'image"));
+		const FString Ceil[] = {FString(TEXT("1080p")), FString(TEXT("1440p")), BS_TR("Tout l'écran")};
+		Pick(TEXT("lines"), BS_TR("Résolution 3D max"), Ceil[LinesIndex(Settings)]);
+		Slide(TEXT("render_scale"), BS_TR("Résolution 3D"));
+		// À la taille de l'écran, l'échelle ne commande plus rien
+		Out[Out.Num() - 1].bEnabled = !Settings.bNativeResolution;
+		Switch(TEXT("adaptive"), BS_TR("Résolution dynamique"), Settings.bAdaptive);
+		Slide(TEXT("sharpness"), BS_TR("Netteté"));
+	}
+	else if (Tab == VideoTab)
+	{
 		const FString Levels[] = {T(TEXT("options.fx_quality.low")), T(TEXT("options.fx_quality.medium")), T(TEXT("options.fx_quality.high")), BS_TR("Très haute")};
-		const FString Details[] = {BS_TR("Selon la qualité"), Levels[0], Levels[1], Levels[2]};
+		const FString Details[] = {BS_SAY("Auto (%s)", Levels[Settings.Quality]), Levels[0], Levels[1], Levels[3]}; // BSSettingsSubsystem, LevelOf : 0, 1 et 3
 		if (Machine.ForProfile)
 		{
 			const FString Profiles[] = {BS_TR("Ce PC"), BS_TR("60 images/s"), BS_TR("Belle image"), BS_TR("Personnalisée")};
@@ -329,39 +391,15 @@ void FBSMenuOptionsScreen::Rebuild()
 		}
 		const float Top = Y + 6.f;
 		Column(X, Top);
-		Head(BS_TR("Écran"));
-		Pick(TEXT("window"), T(TEXT("options.mode_d_affichage")), T(Modes[Settings.WindowMode]));
-		const bool bBorderless = Settings.WindowMode == 1;
-		Pick(TEXT("window_size"), BS_TR("Taille"), bBorderless || Settings.WindowLines == 0 ? BS_TR("Automatique") : FString::FromInt(Settings.WindowLines) + FString(TEXT("p")));
-		Out[Out.Num() - 1].bEnabled = !bBorderless;
-		Slide(TEXT("brightness"), BS_TR("Luminosité"));
-		Slide(TEXT("fov"), T(TEXT("options.champ_de_vision")));
-		Head(BS_TR("images|Cadence"));
-		Pick(TEXT("fps"), T(TEXT("options.limite_d_images_s")),
-			Settings.FpsLimit == 0 ? T(TEXT("options.illimite")) : Texts.Format(TEXT("options.fps"), {FString::FromInt(Settings.FpsLimit)}));
-		Switch(TEXT("vsync"), T(TEXT("options.synchronisation_verticale")), Settings.bVSync);
-		Switch(TEXT("adaptive"), BS_TR("Finesse adaptative"), Settings.bAdaptive);
-		const FString Ceil[] = {FString(TEXT("1080p")), FString(TEXT("1440p")), BS_TR("Tout l'écran")};
-		Pick(TEXT("lines"), BS_TR("3D calculée en"), Ceil[LinesIndex(Settings)]);
-		Slide(TEXT("render_scale"), BS_TR("Finesse de la 3D"));
-		// À la taille de l'écran, l'échelle ne commande plus rien
-		Out[Out.Num() - 1].bEnabled = !Settings.bNativeResolution;
-		Column(F.Right() - 48.f - VideoColumn, Top);
-		Head(BS_TR("Lumière et détail"));
+		Head(BS_TR("Détail"));
 		Pick(TEXT("quality"), BS_TR("Qualité graphique"), Levels[Settings.Quality]);
-		Switch(TEXT("rays"), BS_TR("Ray tracing"), Settings.bHardwareRays);
-		if (!Machine.bRays)
-		{
-			Out[Out.Num() - 1].Value = BS_TR("Non pris en charge");
-			Out[Out.Num() - 1].bEnabled = false;
-		}
+		Pick(TEXT("textures"), BS_TR("Textures"), Details[Settings.Textures + 1]);
 		Pick(TEXT("shadows"), T(TEXT("options.ombres")), Details[Settings.Shadows + 1]);
 		Pick(TEXT("fx"), T(TEXT("options.fx_quality")), Details[Settings.EffectsQuality + 1]);
-		Switch(TEXT("taa"), T(TEXT("options.taa")), Settings.bTemporalAA);
-		Switch(TEXT("ssao"), T(TEXT("options.occlusion_ambiante_ssao")), Settings.bAmbientOcclusion);
-		Switch(TEXT("glow"), T(TEXT("options.halo_lumineux_glow")), Settings.bGlow);
+		Pick(TEXT("distance"), BS_TR("Décor lointain"), Details[Settings.ViewDistance + 1]);
 		if (Machine.ForProfile)
 		{
+			Y += 8.f;
 			Head(BS_TR("Ce PC"));
 			FBSMenuItem Measure;
 			Measure.Id = TEXT("measure");
@@ -370,27 +408,55 @@ void FBSMenuOptionsScreen::Rebuild()
 			Measure.Rect = {RowX + RowW - 250.f, Y + 6.f, 250.f, 48.f};
 			Out.Add(Measure);
 		}
+		Column(RightX, Top);
+		Head(BS_TR("Lumière"));
+		Pick(TEXT("gi"), BS_TR("Éclairage"), Details[Settings.GlobalLight + 1]);
+		Pick(TEXT("reflections"), BS_TR("Reflets"), Details[Settings.Reflections + 1]);
+		Switch(TEXT("rays"), BS_TR("Ray tracing"), Settings.bHardwareRays);
+		if (!Machine.bRays)
+		{
+			Out[Out.Num() - 1].Value = BS_TR("Non pris en charge");
+			Out[Out.Num() - 1].bEnabled = false;
+		}
+		Switch(TEXT("ssao"), BS_TR("Ombres de contact"), Settings.bAmbientOcclusion);
+		Switch(TEXT("glow"), T(TEXT("options.halo_lumineux_glow")), Settings.bGlow);
+		Y += 8.f;
+		Head(BS_TR("Mouvement"));
+		Switch(TEXT("taa"), T(TEXT("options.taa")), Settings.bTemporalAA);
+		// « Moins d'animation » le coupe d'office
+		Switch(TEXT("blur"), BS_TR("Flou de mouvement"), Settings.bMotionBlur && !Settings.bReduceMotion);
+		Out[Out.Num() - 1].bEnabled = !Settings.bReduceMotion;
 	}
-	else if (Tab == 2)
+	else if (Tab == PlayTab)
 	{
+		const float Top = Y;
+		Column(X, Top);
 		if (bAimWired)
 		{
+			Head(BS_TR("Souris et caméra"));
 			Slide(TEXT("mouse"), T(TEXT("options.sensibilite_souris")));
-			Slide(TEXT("pad"), T(TEXT("options.sensibilite_manette")));
+			Slide(TEXT("vertical"), BS_TR("Vitesse verticale"));
 			Switch(TEXT("invert"), T(TEXT("options.inverser_l_axe_vertical")), Settings.bInvertY);
+			Switch(TEXT("invert_x"), BS_TR("Inverser l'axe horizontal"), Settings.bInvertX);
 		}
-		Switch(TEXT("assist"), T(TEXT("options.aim_assist")), Settings.bAimAssist);
+		Head(BS_TR("Manette"));
+		if (bAimWired) { Slide(TEXT("pad"), T(TEXT("options.sensibilite_manette"))); }
+		Slide(TEXT("dead_zone"), BS_TR("Zone morte des sticks"));
+		Slide(TEXT("vibration"), BS_TR("Vibrations"));
+		Column(RightX, Top);
+		Head(BS_TR("Combat"));
+		Switch(TEXT("assist"), BS_TR("Aide à la visée"), Settings.bAimAssist);
 		const TCHAR* Locks[] = {BS_N("Appuyer"), BS_N("Tenir"), BS_N("Jamais")};
 		Pick(TEXT("lock"), BS_TR("Verrouillage de cible"), BSLangue::Tr(FString(Locks[Settings.LockMode])));
-		Switch(TEXT("lock_next"), BS_TR("Cible suivante automatique"), Settings.bLockNext);
+		Switch(TEXT("lock_next"), BS_TR("Cible suivante auto"), Settings.bLockNext);
 		Out[Out.Num() - 1].bEnabled = Settings.LockMode < 2;
 		Switch(TEXT("aim_cursor"), T(TEXT("options.aim_cursor")), Settings.bAimCursor);
-		Switch(TEXT("reserve"), T(TEXT("options.offer_reserve")), Settings.bOfferReserve);
-		Slide(TEXT("vibration"), T(TEXT("options.vibrations")));
+		Switch(TEXT("reserve"), BS_TR("Cartes en réserve"), Settings.bOfferReserve);
+		Head(BS_TR("Impacts"));
 		Slide(TEXT("shake"), T(TEXT("options.secousse_de_l_ecran")));
 		Switch(TEXT("hitstop"), T(TEXT("options.arret_sur_image_a")), Settings.bHitstop);
 	}
-	else if (Tab == 3)
+	else if (Tab == ComfortTab)
 	{
 		const TCHAR* Blind[] = {TEXT("options.colorblind.none"), TEXT("options.colorblind.protanopia"), TEXT("options.colorblind.deuteranopia"), TEXT("options.colorblind.tritanopia")};
 		const float Top = Y;
@@ -566,8 +632,15 @@ void FBSMenuOptionsScreen::AfterKey(bool bAnswered)
 	if (!bAnswered) { Sound(Fresh.Num() > 0 ? EBSMenuSound::Accept : EBSMenuSound::Back); }
 }
 
+float FBSMenuOptionsScreen::VeilWanted() const
+{
+	using namespace BSMenuOptionsDetail;
+	return Tab == ScreenTab || Tab == VideoTab ? VeilThin : VeilFull;
+}
+
 void FBSMenuOptionsScreen::OnTick(float Dt)
 {
+	Veil = Env.bReduceMotion ? VeilWanted() : FMath::Lerp(Veil, VeilWanted(), FMath::Clamp(Dt * 8.f, 0.f, 1.f));
 	if (!Keys) { return; }
 	FreshAge += Dt;
 	if (Keys->IsAsking() && !Confirm.bOpen)
@@ -669,7 +742,7 @@ void FBSMenuOptionsScreen::OnAccept(const FBSMenuItem& Item)
 	}
 	else if (Item.Id == FString(TEXT("defaults")))
 	{
-		Ask(BS_TR("Rétablir les réglages ?"), BS_TR("Son, vidéo, jeu et confort reviennent à leurs valeurs par défaut."), T(TEXT("confirm.ok")), T(TEXT("confirm.cancel")), {TEXT("defaults"), FString()});
+		Ask(BS_TR("Rétablir cette page ?"), BS_TR("Elle reprend ses valeurs par défaut. Les autres onglets ne changent pas."), T(TEXT("confirm.ok")), T(TEXT("confirm.cancel")), {TEXT("defaults"), FString()});
 	}
 	else if (Item.Kind == EBSMenuItemKind::Option)
 	{
@@ -760,6 +833,14 @@ void FBSMenuOptionsScreen::OnAdjust(const FBSMenuItem& Item, int32 Step)
 	else if (Is(TEXT("flash"))) { Settings.bPhotosensitive = !Settings.bPhotosensitive; }
 	else if (Is(TEXT("reserve"))) { Settings.bOfferReserve = !Settings.bOfferReserve; }
 	else if (Is(TEXT("invert"))) { Settings.bInvertY = !Settings.bInvertY; }
+	else if (Is(TEXT("invert_x"))) { Settings.bInvertX = !Settings.bInvertX; }
+	else if (Is(TEXT("textures"))) { Settings.Textures = CycleDetail(Settings.Textures, Step); }
+	else if (Is(TEXT("distance"))) { Settings.ViewDistance = CycleDetail(Settings.ViewDistance, Step); }
+	else if (Is(TEXT("reflections"))) { Settings.Reflections = CycleDetail(Settings.Reflections, Step); }
+	else if (Is(TEXT("gi"))) { Settings.GlobalLight = CycleDetail(Settings.GlobalLight, Step); }
+	else if (Is(TEXT("blur"))) { Settings.bMotionBlur = !Settings.bMotionBlur; }
+	else if (Is(TEXT("show_fps"))) { Settings.bShowFps = !Settings.bShowFps; }
+	else if (Is(TEXT("background"))) { Settings.bBackgroundSound = !Settings.bBackgroundSound; }
 	else if (Is(TEXT("shadows"))) { Settings.Shadows = CycleDetail(Settings.Shadows, Step); }
 	else if (Is(TEXT("fx"))) { Settings.EffectsQuality = CycleDetail(Settings.EffectsQuality, Step); }
 	else if (Is(TEXT("lines")))
@@ -811,12 +892,44 @@ void FBSMenuOptionsScreen::OnSlide(const FBSMenuItem& Item, float Ratio)
 	}
 }
 
+void FBSMenuOptionsScreen::RestoreTab()
+{
+	using namespace BSMenuOptionsDetail;
+	const FBSMenuSettings Start;
+	const auto Back = [this, &Start](auto... Fields) { ((Settings.*Fields = Start.*Fields), ...); };
+	using S = FBSMenuSettings;
+	if (Tab == PlayTab)
+	{
+		Back(&S::MouseSensitivity, &S::VerticalLook, &S::bInvertY, &S::bInvertX, &S::PadSensitivity, &S::StickDeadZone, &S::Vibration, &S::bAimAssist, &S::LockMode, &S::bLockNext,
+			&S::bAimCursor, &S::bOfferReserve, &S::ScreenShake, &S::bHitstop);
+	}
+	else if (Tab == ScreenTab)
+	{
+		Back(&S::Brightness, &S::WindowMode, &S::WindowLines, &S::Fov, &S::FpsLimit, &S::bVSync, &S::bShowFps, &S::bNativeResolution, &S::RenderLines, &S::RenderScale, &S::bAdaptive, &S::Sharpness);
+		if (Settings.Profile < 3) { PickProfile(Settings.Profile); } // la résolution fait partie du profil d'image
+	}
+	else if (Tab == VideoTab)
+	{
+		Back(&S::Quality, &S::Textures, &S::Shadows, &S::EffectsQuality, &S::ViewDistance, &S::GlobalLight, &S::Reflections, &S::bHardwareRays, &S::bAmbientOcclusion, &S::bGlow, &S::bTemporalAA, &S::bMotionBlur);
+		PickProfile(0); // l'image de départ est celle de ce PC, pas le maximum
+	}
+	else if (Tab == ComfortTab)
+	{
+		// La langue reste : la perdre ici rendrait la page illisible à qui vient de la choisir
+		Back(&S::TextScale, &S::bHighContrast, &S::KeyArt, &S::HudScale, &S::HudOpacity, &S::NumberSize, &S::Colorblind, &S::bHoldToggle, &S::GameSpeed, &S::bCaptions, &S::Cinematic, &S::bBossFraming,
+			&S::bReduceMotion, &S::bPhotosensitive);
+	}
+	else
+	{
+		Back(&S::Master, &S::Music, &S::Effects, &S::Ambience, &S::Voices, &S::Interface, &S::bNight, &S::bMono, &S::bBackgroundSound);
+	}
+}
+
 void FBSMenuOptionsScreen::OnConfirmed(const FBSMenuEvent& E)
 {
 	if (E.Id == FString(TEXT("defaults")))
 	{
-		Settings = FBSMenuSettings();
-		PickProfile(0); // l'image de départ est celle de ce PC, pas le maximum
+		RestoreTab();
 		Changed(false);
 		return;
 	}
@@ -845,7 +958,7 @@ void FBSMenuOptionsScreen::OnPaint(IBSMenuCanvas& C) const
 	const float K = Env.bReduceMotion ? 1.f : BSMenuDraw::Ease(Time, 0.f, 0.18f);
 	if (bOverGame)
 	{
-		C.Box({0.f, 0.f, W, IBSMenuCanvas::Height}, InkGround.WithA(0.72f * K));
+		C.Box({0.f, 0.f, W, IBSMenuCanvas::Height}, InkGround.WithA(Veil * K));
 	}
 	else
 	{
@@ -881,10 +994,11 @@ void FBSMenuOptionsScreen::OnPaint(IBSMenuCanvas& C) const
 	{
 		if (const FBSMenuItem* At = Page.Find(TEXT("measure")))
 		{
-			const float Left = F.Right() - 48.f - VideoColumn + 24.f;
+			const float Left = F.X + 48.f + 24.f;
 			(void)C.Paragraph(Left, At->Rect.Y + 20.f, At->Rect.X - Left - 20.f, Machine.Bench.IsEmpty() ? BS_TR("Pas encore mesuré.") : Machine.Bench, BSMenuDraw::Body(18.f, Dim), 24.f, 2);
 		}
 	}
+	if (Tab == ScreenTab) { PaintGauge(C); }
 	DrawItems(C);
 	if (const FBSMenuItem* Now = Page.Focused())
 	{
@@ -913,6 +1027,36 @@ void FBSMenuOptionsScreen::OnPaint(IBSMenuCanvas& C) const
 		C.TextFit(F.X + Inset, F.Bottom() - 108.f, F.W - 2.f * Inset, Help, BSMenuDraw::Body(20.f, Soft), 18.f);
 	}
 	if (WantsKey()) { PaintCapture(C); }
+}
+
+/**
+ * Quatre ennemis dans le noir de l'arène. La luminosité ne touche que la 3D, pas les menus : les témoins refont ici le même calcul
+ * (puissance 1 / luminosité, celle du gamma de la vue dans UBSSettingsSubsystem::ApplyRendering).
+ */
+void FBSMenuOptionsScreen::PaintGauge(IBSMenuCanvas& C) const
+{
+	using namespace BSMenuOptionsDetail;
+	const FBSMenuRect& R = Gauge;
+	const FBSMenuColor Black{0.f, 0.f, 0.f, 1.f};
+	C.Box(R, Black);
+	C.Frame(R, 1.f, Steel.WithA(0.28f));
+	const float Foot = R.Bottom() - 14.f;
+	const float Unit = (R.H - 30.f) / static_cast<float>(BSMenuSilhouettes::Rows);
+	const auto Foe = [&](int32 I, const auto& Bars)
+	{
+		const float Tone = FMath::Pow(GaugeTone[I], 1.f / FMath::Max(Settings.Brightness, 0.1f));
+		const FBSMenuColor Lit{Tone, Tone, Tone, 1.f};
+		const float Mid = R.X + R.W * (0.125f + 0.25f * static_cast<float>(I));
+		for (const BSMenuSilhouettes::FBar& B : Bars)
+		{
+			C.Box({Mid + static_cast<float>(B.X0) * Unit, Foot - static_cast<float>(B.Y1) * Unit, static_cast<float>(B.X1 - B.X0) * Unit, static_cast<float>(B.Y1 - B.Y0) * Unit}, Lit);
+		}
+	};
+	Foe(0, BSMenuSilhouettes::Petard);
+	Foe(1, BSMenuSilhouettes::Faucheur);
+	Foe(2, BSMenuSilhouettes::Tireur);
+	Foe(3, BSMenuSilhouettes::Tank);
+	(void)C.Paragraph(R.X + 24.f, R.Bottom() + 26.f, R.W - 48.f, BS_TR("La deuxième forme se devine à peine. La première reste invisible."), BSMenuDraw::Body(18.f, Soft), 24.f, 2);
 }
 
 void FBSMenuOptionsScreen::PaintKeys(IBSMenuCanvas& C) const

@@ -16,6 +16,10 @@ Lot « caméra » (24/12/2026) :
 - `GameFramework/PlayerController.h` : HiddenPrimitiveComponents, `TArray<TWeakObjectPtr<UPrimitiveComponent>>` public (BSHeroLensComponent.cpp ; docs Epic 4.27 et 5.x)
 - `Components/SkinnedMeshComponent.h` : GetParentBone(FName), rend None à la racine ; `Components/SceneComponent.h` : IsAttachedTo (BSHeroLensComponent.cpp)
 
+Réglages du menu Échap (31/12/2026) :
+
+- `Scalability.h` : FQualityLevels (champs et SetFromSingleQualityLevel), GetQualityLevels, SetQualityLevels(Levels, bForce) ; `GameFramework/GameUserSettings.h` : Set/Get de Texture, ViewDistance, Reflection, GlobalIllumination Quality ; `Engine/Engine.h` : UEngine::GetMaxFPS ; `Misc/App.h` : Get/SetUnfocusedVolumeMultiplier ; `Slate/SceneViewport.h` : FSceneViewport::SetGammaOverride (vu dans la doc d'Epic 5.8) ; `Engine/GameViewportClient.h` : GetGameViewport (BSSettingsSubsystem.cpp)
+
 Lot « livrable » (24/12/2026), les plus neuves d'abord :
 
 - `Windows/WindowsHWrapper.h` : GetActiveWindow, MonitorFromWindow, GetMonitorInfoW, MONITORINFOEXW, EnumDisplaySettingsW, DEVMODEW (BSScreenRate.cpp) ; user32 est déjà lié pour BSKeyboardLayout.cpp

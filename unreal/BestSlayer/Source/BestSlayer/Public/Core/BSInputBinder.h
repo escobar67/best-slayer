@@ -54,6 +54,8 @@ public:
 	static bool IsDown(const APlayerController& From, const TCHAR* Id);
 	/** Cette touche commande cette action, telle que le joueur l'a réglée. */
 	static bool IsKeyOf(const FKey& Key, const TCHAR* Id);
+	/** Zone morte choisie par le joueur, la même pour tous les sticks. */
+	static float StickDeadZone();
 	/** Touche qui déclenche encore une action, fixe ou non, prête à afficher (« 1 », ou « Pavé 1 » si 1 est prise) ; « — » sinon. */
 	FString LabelOf(const UInputAction* Action, bool bGamepad) const;
 
@@ -67,6 +69,8 @@ private:
 	UPROPERTY(Transient) TArray<FBSBoundAction> Yielding;
 	TArray<FKey> YieldingKeys;
 	FDelegateHandle ChangedHandle;
+	/** Zone morte écrite dans les lignes du moment ; négative : aucun stick posé. */
+	float PosedZone = -1.f;
 
 	UInputAction* Find(const FString& Id) const;
 	void Map(UInputAction* Action, const FKey& Key, EBSMapKind Kind);
