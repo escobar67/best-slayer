@@ -379,6 +379,8 @@ protected:
 	FName CurrentAttack;
 	EBSBossState State = EBSBossState::Intro;
 	int32 StateTicks = 0;
+	/** Il se relève d'un étourdissement (Common.RiseTime) : ni pas ni coup. */
+	bool bRising = false;
 	float Health = 0.f;
 	float MaxHealth = 0.f;
 	float MoveSpeedCm = 0.f;

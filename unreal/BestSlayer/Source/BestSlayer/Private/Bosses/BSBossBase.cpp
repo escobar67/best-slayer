@@ -250,6 +250,12 @@ void ABSBossBase::StepBoss(float Dt)
 			{
 				StartPhaseChange();
 			}
+			else if (Common.RiseTime > 0.f)
+			{
+				// Il se relève d'abord : aucune annonce de coup tant qu'il est encore à genoux
+				Enter(EBSBossState::Reposition);
+				bRising = true;
+			}
 			else
 			{
 				Enter(EBSBossState::Choose);
@@ -270,6 +276,11 @@ void ABSBossBase::StepBoss(float Dt)
 		}
 		break;
 	case EBSBossState::Reposition:
+		if (bRising)
+		{
+			if (StateTicks >= BSBossRules::ToTicks(Common.RiseTime)) { Enter(EBSBossState::Choose); }
+			break;
+		}
 		if (StateTicks >= BSBossRules::ToTicks(Common.RepositionTime))
 		{
 			Enter(EBSBossState::Choose);
@@ -634,6 +645,7 @@ void ABSBossBase::Enter(EBSBossState NewState)
 {
 	State = NewState;
 	StateTicks = 0;
+	bRising = false;
 	if (NewState != EBSBossState::Windup)
 	{
 		SetGlow(0.f);

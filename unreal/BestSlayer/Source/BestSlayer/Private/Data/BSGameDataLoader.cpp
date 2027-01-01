@@ -533,6 +533,7 @@ bool FBSGameDataLoader::ParseBossCommon(const TSharedPtr<FJsonObject>& BossesJso
 	ReadNumber(Selection, TEXT("repeat_weight_mult"), Out.RepeatWeightMult, Where + TEXT(" > selection"), OutErrors);
 	ReadInt(Selection, TEXT("max_repeats"), Out.MaxRepeats, Where + TEXT(" > selection"), OutErrors);
 	ReadOptionalNumber(Selection, TEXT("reposition_time"), Out.RepositionTime);
+	ReadOptionalNumber(Selection, TEXT("rise_time"), Out.RiseTime);
 	ReadOptionalNumber(Selection, TEXT("phase_recover_mult"), Out.PhaseRecoverMult);
 	const TSharedPtr<FJsonObject> Stagger = GetJsonObject(BossesJson, TEXT("stagger"), Where, OutErrors);
 	ReadNumberMap(Stagger, Out.Stagger);

@@ -29,6 +29,9 @@
 		"contremaitre.grappin_chaine.last_link",
 		"contremaitre.model.shatter.vanish.hot_tint",
 		"contremaitre.model.ragdoll.more",
+		"contremaitre.model.ragdoll.gravity_mps2",
+		"contremaitre.model.shatter.chain_ground.most_mps",
+		"selection.rise_time",
 		"contremaitre.model.ragdoll.blocks",
 		"contremaitre.model.ragdoll.knees",
 		"contremaitre.model.ragdoll.arms",
@@ -97,6 +100,10 @@
 		"astrarique.attacks.dark_side",
 		"astrarique.attacks.echo"
 	],
+	"selection": {
+		"_doc": "rise_time : temps (s) où un boss se relève d'un étourdissement, sans avancer ni annoncer de coup. Avant, il armait son marteau encore à genoux.",
+		"rise_time": 0.9
+	},
 	"stagger": {
 		"_doc": "Étourdissement mérité, contre les boss d'une partie et de l'Entraînement (pas au Débordement) : rare_threshold remplace le premier seuil (100), chaque étourdissement relève le suivant de rare_growth fois ce premier seuil, rare_cap fois au plus. Visé : 2 à 3 étourdissements sur 60 à 90 s, avec les gestes réels des quatre héros (banc BossExecution). Celui de l'Astrarique est plus bas en Cauchemar : arena_waves.json > difficulties.cauchemar.boss_stagger_cap.",
 		"rare_threshold": 160.0,
@@ -177,6 +184,8 @@
 				"_blocks_doc": "Pantin d'Unreal (BSBodyFall), sur les os de Godot : blocks = morceaux rigides (bas, gauche, droite, haut, puis le reste), knees = plient vers l'avant, arms = restent hors du torse, limb_gain = débattement en plus (à 50° les hanches le gardaient plié en deux), more = points en plus (sans les pieds, leur pointe traverse le sol).",
 				"blocks": [["Hips", "LeftUpLeg", "RightUpLeg", "Spine1"], ["Spine1", "LeftArm", "RightArm", "Neck", "Head"]],
 				"knees": ["LeftLeg", "RightLeg"],
+				"_poids_doc": "gravity_mps2 : plus forte que la vraie, un colosse de 6 m qui tombe à 9,8 m/s² semble flotter ; at_s : il s'effondre de la pose où la mort le prend ; landing_fall_mps : vitesse qui compte comme un choc (poussière, secousse, fracas).",
+				"at_s": 0.45, "gravity_mps2": 14.0, "landing_fall_mps": 2.0,
 				"topple_mps": 6.5, "drop_mps": 0.0,
 				"limb_gain": {"LeftUpLeg": 1.9, "RightUpLeg": 1.9},
 				"arms": ["LeftArm", "LeftForeArm", "RightArm", "RightForeArm"],
@@ -192,6 +201,7 @@
 				"attack_exhaust": "attack_ram"
 			},
 			"shatter": {
+				"chain_ground": {"gravity": 26.0, "most_mps": 7.0},
 				"vanish": {
 					"edge_color": "#FF6000",
 					"hot_tint": 0.8,

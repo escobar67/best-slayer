@@ -277,6 +277,7 @@ private:
 	/** Share : part de l'opacité des sommets (effets en retrait d'un allié). */
 	void PushMesh(UProceduralMeshComponent* Mesh, FBSVfxMesh& Buffer, FBSVfxTier& Tier, float Dt, float Share = 1.f, bool bRoot = false) const;
 	void PushLights();
+	void TellLights() const;
 	void PushCraters();
 	UMaterialInstanceDynamic* Dress(UProceduralMeshComponent* Mesh, const TCHAR* Path, const TCHAR* Fallback);
 };

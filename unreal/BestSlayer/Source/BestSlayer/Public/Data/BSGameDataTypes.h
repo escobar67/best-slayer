@@ -274,6 +274,8 @@ struct BESTSLAYER_API FBSBossCommonData
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float RepeatWeightMult = 0.5f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) int32 MaxRepeats = 2;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float RepositionTime = 0.f;
+	/** Temps pour se relever après un étourdissement, sans avancer ni préparer de coup (s). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float RiseTime = 0.f;
 	/** Récupération × PhaseRecoverMult^(phase − 1). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float PhaseRecoverMult = 1.f;
 	/** Jauge de déséquilibre (stagger) : toutes les valeurs, sous leur nom JSON. */

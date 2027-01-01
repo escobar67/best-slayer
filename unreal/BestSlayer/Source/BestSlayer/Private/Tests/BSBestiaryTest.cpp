@@ -572,6 +572,13 @@ BS_TEST(FBSBestiaryWeight, "BestSlayer.Bestiary.WavesKeepTheirWeight")
 			{
 				FBSWaveTables T;
 				Tables(Seed, T, Side == 1);
+				// On pèse les nouveaux types, à budget égal. L'arène pleine (Q-130) ajoute des ennemis plus légers : ses tests sont WavesFull.CrowdShare et les durées d'Équilibre.
+				if (Side == 1)
+				{
+					T.BudgetBase = T.Rhythm.PlainBase;
+					T.BudgetGrowth = T.Rhythm.PlainGrowth;
+					T.BudgetGrowthLate = T.Rhythm.PlainGrowthLate;
+				}
 				FBSRngStreams Rng;
 				Rng.BeginMatch(Seed);
 				std::set<std::string> Seen;

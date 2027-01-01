@@ -80,6 +80,8 @@ private:
 	TArray<FVector> Before;
 	TArray<double> Lengths;
 	float GravityCm = 1400.f, Drag = 0.5f, RadiusCm = 8.f, Friction = 0.6f;
+	/** Vitesse la plus forte d'un maillon de côté (cm/s), et presque rien vers le haut ; 0 = libre, comme dans Godot. */
+	double MostCmS = 0.0;
 	int32 Iterations = 10;
 	float Debt = 0.f;
 	void StepOnce(const FVector& Hand, float Dt, double FloorZ);

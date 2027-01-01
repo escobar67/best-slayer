@@ -1182,6 +1182,15 @@ namespace BSVfxRecipes
 		}
 		if (!bLast)
 		{
+			// Chaque choc chasse déjà la poussière de sous lui, de tous côtés : le poids se voit à l'image même de l'impact
+			constexpr int32 Jets = 12;
+			const float Out = Look.WaveM * BodyScale * CmPerM * 0.5f;
+			for (int32 I = 0; I < Jets; ++I)
+			{
+				const FVector D = Yaw(FVector(1, 0, 0), 360.f * (static_cast<float>(I) + 0.8f * Hash(I, 137)) / static_cast<float>(Jets));
+				const float Far = FMath::Lerp(0.35f, 0.8f, Hash(I, 138));
+				Sim.Burst(Cfg.Bursts.Smoke, Emit(2.f, 2.6f * Power, 1.1f * Half, 1.2f, 1.1f, 20.f, 0.02f), Feet + D * static_cast<double>(Out * Far) + UpZ * 20.0, D + UpZ * 0.2, Mix(Look.Dust, FLinearColor(1.f, 1.f, 1.f), 0.12f));
+			}
 			return;
 		}
 		// La poussière court au ras du sol : des paquets inégaux, chacun plus loin et plus tard, jamais un anneau fermé
@@ -3619,7 +3628,7 @@ namespace BSVfxRecipes
 			Wound.LengthCm = E.H * 0.95f;
 			Wound.From = E.Face - Cut * static_cast<double>(Wound.LengthCm * 0.5f);
 			Wound.WidthCm = E.H * 0.03f;
-			Wound.Life = 0.7f;
+			Wound.Life = 0.34f; // plus longue, elle restait figée devant le boss après le coup
 			Wound.Sweep = 0.14f;
 			Wound.Energy = 2.4f;
 			Wound.DelayS = 0.05f;
