@@ -265,6 +265,8 @@ void ABSVfxWorld::BeginPlay()
 		UE_LOG(LogBestSlayer, Warning, TEXT("Effets : %s"), *Error);
 	}
 	Sim.Budget = Config.Budget;
+	// Les gestes d'un allié sont de l'ambiance pour moi : ils s'effacent près d'un danger. Un adversaire (part entière) garde tout
+	if (bCompanion && CompanionShare < 1.f) { Sim.NowTier = EBSVfxTier::Ambient; }
 	// Une seule limite de flashs pour l'écran, quel que soit le nombre de héros
 	Sim.FlashGate = Leader.IsValid() ? &Leader->FlashGate : &FlashGate;
 

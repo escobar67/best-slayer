@@ -57,6 +57,27 @@ private:
 	TArray<FMark> Recent;
 };
 
+/** Place d'un coup du héros parmi ceux du même instant : un seul coup entier à l'écran, deux rappels, puis rien que le corps qui réagit. */
+enum class EBSVfxHitRole : uint8 { Full, Echo, Mute };
+
+/** Plafond des impacts simultanés : la cible du joueur garde son coup entier, les voisins touchés du même geste s'effacent devant elle. */
+struct BESTSLAYER_API FBSVfxHitRoles
+{
+	/** Durée (s) pendant laquelle un coup entier tient les suivants à l'état de rappel. */
+	static constexpr float HoldS = 0.14f;
+	static constexpr int32 EchoMax = 2;
+	/** bAimed : cible dans l'axe du héros ; Weight : 0 léger à 3 fin de combo. Un coup mieux visé ou plus fort reprend la place entière, une fois. */
+	EBSVfxHitRole Take(double NowS, bool bAimed, int32 Weight);
+	/** Cible dans l'axe : moins de 20° du regard du héros. */
+	static bool Aimed(const FVector& Hero, const FVector& Facing, const FVector& Target);
+	void Reset() { *this = FBSVfxHitRoles(); }
+
+private:
+	double FullAtS = -1.0e9;
+	bool bFullAimed = false;
+	int32 FullWeight = 0, Echoes = 0, Fulls = 0;
+};
+
 /** Dégradé d'une énergie : cœur (le plus chaud), corps, bord. */
 struct BESTSLAYER_API FBSVfxRamp
 {

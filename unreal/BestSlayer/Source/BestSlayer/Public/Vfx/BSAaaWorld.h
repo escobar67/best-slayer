@@ -204,6 +204,8 @@ private:
 	/** Morts fondues dans la dernière planche ; la troisième la relance, plus large, au milieu de la grappe. */
 	int32 DeathsMerged = 0;
 	int32 HitSerial = 0;
+	/** Un seul coup entier à la fois sur tout l'écran. */
+	FBSVfxHitRoles HitRoles;
 	/** Coups parés : le même coup ne joue pas en plus l'impact d'un coup qui porte. */
 	FBSAaaParry Parry;
 

@@ -1251,7 +1251,7 @@ namespace BSVfxRecipes
 		// Le poids : un éclat rouge de corps à corps et une bouffée rasante
 		Flare(Sim, Cfg, Hit + UpZ * 35.0, T.Color(TEXT("light_color")), T.N(TEXT("flare")));
 		Sim.Burst(Cfg.Bursts.Smoke, Emit(T.N(TEXT("dust")), 0.9f, 0.4f, 0.55f, 0.45f, ReachCm * 0.3f), Hit, Flat(Dir) + UpZ * 0.1, Iron.Dust);
-		Light(Sim, Hit + UpZ * 70.0, T.Color(TEXT("light_color")), T.N(TEXT("light_energy")), ReachCm * 1.6f, 0.15f);
+		Light(Sim, Hit + UpZ * 70.0, T.Color(TEXT("light_color")), T.N(TEXT("light_energy")), ReachCm * 1.05f, 0.15f); // la lueur reste dans le secteur
 	}
 
 	void OrbFlight(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, int32 Key, const FVector& At, const FVector& Dir, bool bReflected, float MovedCm, float& DripCm)
@@ -2015,8 +2015,8 @@ namespace BSVfxRecipes
 			Sim.Burst(Cfg.Bursts.Sparks, Emit(S.N(TEXT("ultimate.sparks")) / 8.f, 1.3f, 0.6f), Chest + D * 150.0, (D + UpZ * 0.35).GetSafeNormal(), Mix(R.Core, R.Body, 0.75f));
 			Sim.Burst(Cfg.Bursts.Embers, Emit(3.f, 1.6f, 0.7f, 1.f, 1.f, 40.f), Chest + D * 190.0 - UpZ * 40.0, D, R.Body);
 		}
-		Light(Sim, Feet + UpZ * 150.0, R.Body, S.N(TEXT("ultimate.light_energy")), 1100.f, 0.35f);
-		Light(Sim, Floor + UpZ * 260.0, R.Body, S.N(TEXT("ultimate.light_energy")) * 0.7f, 1200.f, 0.45f, 0.03f, StormLandS); // le sol et les ennemis restent éclairés au second temps
+		Light(Sim, Feet + UpZ * 150.0, R.Body, S.N(TEXT("ultimate.light_energy")) * 0.8f, 480.f, 0.3f); // elle tient autour de lui : le sol de l'arène garde sa couleur
+		Light(Sim, Floor + UpZ * 260.0, R.Body, S.N(TEXT("ultimate.light_energy")) * 0.55f, 560.f, 0.4f, 0.03f, StormLandS); // le second temps éclaire ceux qu'il touche, pas l'arène
 		if (Cfg.FantassinHeavy.Ultimate > 0.f) { FantassinJaws(Sim, Cfg, Floor, Count); }
 	}
 
@@ -3331,6 +3331,16 @@ namespace BSVfxRecipes
 		}
 	}
 
+	/** Citron plein : le cœur s'éclaircit à peine, le bord descend vers un jaune-vert profond. Jamais blanc plat, jamais kaki. */
+	static FBSVfxRamp DemainGlow(const FBSVfxRamp& Ramp)
+	{
+		FBSVfxRamp R = Ramp;
+		R.Body = FLinearColor(Ramp.Body.R * 0.86f, Ramp.Body.G * 0.9f, Ramp.Body.B * 0.35f);
+		R.Core = Mix(Ramp.Body, FLinearColor(1.f, 1.f, 1.f), 0.25f);
+		R.Deep = Mix(R.Body, FLinearColor(0.f, 0.f, 0.f), 0.55f);
+		return R;
+	}
+
 	static void DemainLance(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& From, const FVector& Dir, float LengthCm, float WidthM, float LifeS, float Fade, float DelayS = 0.f)
 	{
 		Spear(Sim, Cfg.DemainAt(FMath::RoundToInt(DelayS * 60.f)), From, Dir, LengthCm, WidthM * Cfg.DemainHeavy.Girth, LifeS, Cfg.Demain9.N(TEXT("aaa.volume_energy")) * 1.05f * Fade, 0.25f, DelayS);
@@ -3529,54 +3539,230 @@ namespace BSVfxRecipes
 		Sim.Add(C);
 	}
 
+	namespace
+	{
+		/** Repère d'une exécution : tout se mesure sur le boss. */
+		struct FExecution
+		{
+			FVector Feet, F, Side, Chest, Face;
+			float H = 500.f, R = 150.f;
+		};
+
+		/** Croissant dressé face à la caméra, de la taille du boss : il passe par At, son ventre tourné vers Out. */
+		FBSVfxBlade ExecutionArc(const FBSVfxRamp& Ramp, const FVector& At, const FVector& Out, float RadiusCm, float HalfDeg, float WidthCm, float LifeS, float Energy, float Side)
+		{
+			FBSVfxBlade B;
+			B.Ramp = Ramp;
+			B.Dir = Out.GetSafeNormal();
+			B.R0 = B.R1 = RadiusCm;
+			B.Center = At - B.Dir * static_cast<double>(RadiusCm - WidthCm * 0.5f);
+			B.HalfDeg = HalfDeg;
+			B.WidthCm = WidthCm;
+			B.ThickCm = WidthCm * 0.3f;
+			B.TiltDeg = 90.f;
+			B.Side = Side;
+			B.Life = LifeS;
+			B.Sweep = 0.16f;
+			B.Energy = Energy;
+			B.bStays = true;
+			return B;
+		}
+
+		/** Fantassin : une seule taille immense, d'une hanche à l'épaule opposée. La plaie reste ouverte, sa ferraille sort dans le sens de la lame. */
+		void ExecuteFantassin(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FExecution& E)
+		{
+			const FBSVfxRamp& R = Cfg.FantassinRamp;
+			const FVector Cut = (UpZ * 0.72 - E.Side).GetSafeNormal(); // de bas à droite vers haut à gauche : le retour de sa grande épée
+			const FVector Belly = (UpZ * 1.0 + E.Side * 0.72).GetSafeNormal();
+			FBSVfxBlade Great = ExecutionArc(R, E.Face, Belly, E.H * 0.86f, 52.f, E.H * 0.17f, 0.42f, 2.7f, 1.f);
+			Sim.Add(Great);
+			// La plaie : un trait mince et blanc qui tient, une fois la lame passée
+			FBSVfxSpear Wound;
+			Wound.Ramp = R;
+			Wound.Dir = Cut;
+			Wound.LengthCm = E.H * 0.95f;
+			Wound.From = E.Face - Cut * static_cast<double>(Wound.LengthCm * 0.5f);
+			Wound.WidthCm = E.H * 0.03f;
+			Wound.Life = 0.7f;
+			Wound.Sweep = 0.14f;
+			Wound.Energy = 2.4f;
+			Wound.DelayS = 0.05f;
+			Wound.bStays = true;
+			Sim.Add(Wound);
+			// La ferraille s'ouvre le long de la plaie, de la hanche à l'épaule
+			for (int32 I = 0; I < 5; ++I)
+			{
+				const float K = static_cast<float>(I) / 4.f;
+				const FVector At = E.Face + Cut * static_cast<double>(E.H * 0.8f * (K - 0.5f));
+				const FVector Out = (Cut * 0.9 + Belly * (I % 2 == 0 ? 0.8 : -0.8) - E.F * 0.2).GetSafeNormal();
+				Sim.Burst(Cfg.Bursts.Scrap, Emit(5.f, 1.3f, 2.4f, 1.2f, 1.f, 20.f, 0.03f + 0.05f * K), At, Out, Cfg.Metal);
+				Sim.Burst(Cfg.Bursts.Sparks, Emit(5.f, 1.5f, 1.3f, 1.f, 1.f, 10.f, 0.03f + 0.05f * K), At, Out, Mix(R.Core, R.Body, 0.5f));
+			}
+			Sim.Burst(Cfg.Bursts.Rock, Emit(5.f, 1.7f, 2.2f, 1.2f, 1.f, 30.f, 0.06f), E.Chest + Cut * static_cast<double>(E.H * 0.3f), Cut + UpZ * 0.4, Mix(Cfg.Metal, Cfg.Stone, 0.5f));
+		}
+
+		/** Sévère : une colonne de braises jaillit sous le boss, le traverse de bas en haut, puis l'ouvre en deux. */
+		void ExecuteSevere(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FExecution& E)
+		{
+			const FBSVfxRamp& R = Cfg.SevereRamp;
+			const FVector Root = E.Feet - E.F * static_cast<double>(E.R * 0.85f);
+			// La colonne : un fût serré de langues, la plus haute au centre
+			for (int32 I = 0; I < 7; ++I)
+			{
+				const float Off = static_cast<float>(I) - 3.f;
+				const float K = 1.f - FMath::Abs(Off) / 3.6f;
+				Tongue(Sim, R, Root + E.Side * static_cast<double>(Off * E.R * 0.15f) + E.F * static_cast<double>(20.f * Hash(I, 721)), E.H * (0.4f + 1.1f * K) / CmPerM, E.R * (0.2f + 0.16f * K) / CmPerM,
+					0.5f + 0.1f * K, 1.7f + 0.8f * K, E.Side * static_cast<double>(0.03f * Off), 0.015f * FMath::Abs(Off));
+			}
+			// Son cœur, un trait blanc qui perce le crâne
+			FBSVfxSpear Core;
+			Core.Ramp = R;
+			Core.Dir = UpZ;
+			Core.From = Root;
+			Core.LengthCm = E.H * 1.6f;
+			Core.WidthCm = E.R * 0.34f;
+			Core.Life = 0.5f;
+			Core.Sweep = 0.2f;
+			Core.Energy = 2.3f;
+			Core.bStays = true;
+			Sim.Add(Core);
+			// Puis il s'ouvre : le feu sort par les deux flancs, en nappes qui s'écartent comme des vantaux
+			for (int32 S = -1; S <= 1; S += 2)
+			{
+				for (int32 I = 0; I < 4; ++I)
+				{
+					const float K = static_cast<float>(I) / 3.f;
+					const FVector At = E.Feet - E.F * static_cast<double>(E.R * 0.6f) + E.Side * static_cast<double>(static_cast<float>(S) * E.R * 0.08f) + UpZ * static_cast<double>(E.H * FMath::Lerp(0.22f, 0.8f, K));
+					const FVector Out = (E.Side * static_cast<double>(S) + UpZ * static_cast<double>(FMath::Lerp(-0.1f, 0.85f, K)) - E.F * 0.1).GetSafeNormal();
+					FBSVfxSpear Leaf;
+					Leaf.Ramp = R;
+					Leaf.From = At;
+					Leaf.Dir = Out;
+					Leaf.LengthCm = E.H * FMath::Lerp(0.5f, 0.72f, Hash(I + 4 * S, 722));
+					Leaf.WidthCm = E.R * 0.3f;
+					Leaf.Life = 0.36f;
+					Leaf.Sweep = 0.3f;
+					Leaf.Energy = 1.5f;
+					Leaf.DelayS = 0.11f + 0.025f * K;
+					Leaf.bStays = true;
+					Sim.Add(Leaf);
+				}
+				Sim.Burst(Cfg.Bursts.Scrap, Emit(8.f, 1.3f, 2.2f, 1.3f, 1.f, 30.f, 0.12f), E.Chest + E.Side * static_cast<double>(static_cast<float>(S) * E.R * 0.4f), E.Side * static_cast<double>(S) + UpZ * 0.6, Mix(Cfg.Metal, R.Deep, 0.3f));
+			}
+			for (int32 I = 0; I < 4; ++I)
+			{
+				Sim.Burst(Cfg.Bursts.Embers, Emit(9.f, 2.6f, 1.7f, 1.1f, 1.f, E.R * 0.5f, 0.03f * static_cast<float>(I)), Root + UpZ * static_cast<double>(E.H * 0.25f * static_cast<float>(I + 1)), UpZ, R.Body);
+			}
+			Sim.Burst(Cfg.Bursts.Smoke, Emit(5.f, 1.6f, 1.2f, 1.1f, 0.6f, E.R * 0.4f, 0.2f), E.Chest + UpZ * static_cast<double>(E.H * 0.4f), UpZ, Cfg.Soot);
+		}
+
+		/** Brèche : un pan de rempart entier se dresse, percute le boss de plein fouet et vole en blocs autour de lui. */
+		void ExecuteBreche(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FExecution& E)
+		{
+			const FBSVfxRamp Edge = RampartEdge(Cfg);
+			constexpr float HitS = 0.1f;
+			// Le pan : trois assises jointives, merlons compris, couchées vers le boss
+			for (int32 I = 0; I < 5; ++I)
+			{
+				const float Off = static_cast<float>(I) - 2.f;
+				FBSVfxSpike Wall;
+				Wall.Base = E.Feet - E.F * static_cast<double>(E.R * 1.25f) + E.Side * static_cast<double>(Off * E.R * 0.52f);
+				Wall.Dir = (UpZ + E.F * 0.22).GetSafeNormal();
+				Wall.Face = E.F * -1.0;
+				Wall.HeightCm = E.H * (I % 2 == 0 ? 0.74f : 0.6f);
+				Wall.WidthCm = E.R * 0.53f;
+				Wall.ThickCm = E.R * 0.26f;
+				Wall.Rise = 0.07f;
+				Wall.Hold = HitS + 0.02f - 0.07f;
+				Wall.Fall = 0.09f;
+				Wall.bSolid = true;
+				Wall.bMonument = true;
+				Wall.Color = RampartStone(Cfg, 730 + I);
+				Wall.Seed = 730 + I;
+				Sim.Add(Wall);
+				if (I % 2 == 0) { RampartGlint(Sim, Edge, Wall, E.F * -1.0); }
+			}
+			// Le choc : une fente d'ivoire court en travers du torse, courte et large
+			for (int32 I = 0; I < 5; ++I)
+			{
+				const float Turn = 36.f * static_cast<float>(I) + 16.f * Hash(I, 731);
+				const FVector D = E.Side * static_cast<double>(FMath::Cos(FMath::DegreesToRadians(Turn))) + UpZ * static_cast<double>(FMath::Sin(FMath::DegreesToRadians(Turn)));
+				Spear(Sim, Edge, E.Face + D * static_cast<double>(E.R * 0.2f), D, E.H * FMath::Lerp(0.3f, 0.46f, Hash(I, 732)), E.R * 0.0022f, 0.24f, 1.7f, 0.25f, HitS);
+			}
+			// Il éclate : de vrais blocs, gros, lancés de part et d'autre du boss et au-dessus de lui
+			for (int32 I = 0; I < 8; ++I)
+			{
+				const float Off = 2.f * (static_cast<float>(I) + 0.5f) / 8.f - 1.f;
+				const FVector Out = (E.Side * static_cast<double>(Off * 1.5f) + UpZ * static_cast<double>(0.35f + 0.7f * (1.f - FMath::Abs(Off))) + E.F * 0.45).GetSafeNormal();
+				const FVector At = E.Face + E.Side * static_cast<double>(Off * E.R) + UpZ * static_cast<double>(E.H * 0.12f * (Hash(I, 733) - 0.3f));
+				Sim.Burst(Cfg.Bursts.Rock, Emit(3.f, 1.9f, 3.1f, 1.35f, 1.f, 30.f, HitS), At, Out, RampartStone(Cfg, 740 + I));
+				Sim.Burst(Cfg.Bursts.Debris, Emit(3.f, 1.6f, 2.f, 1.2f, 1.f, 30.f, HitS), At, Out, RampartStone(Cfg, 750 + I));
+			}
+			Sim.Burst(Cfg.Bursts.Smoke, Emit(7.f, 2.2f, 1.15f, 1.f, 0.6f, E.R * 0.8f, HitS), E.Chest - UpZ * 80.0, UpZ * 0.3 + E.F * 0.4, Cfg.BrecheRamp.Dust);
+		}
+
+		/** Demain-9 : le talon fend le boss de haut en bas ; un temps plus tard, son écho refait le geste à côté, et deux aiguilles marquent l'heure dans le torse. */
+		void ExecuteDemain(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FExecution& E)
+		{
+			const FBSVfxRamp R = DemainGlow(Cfg.DemainRamp);
+			constexpr float EchoS = 0.14f;
+			// Le talon : un grand croissant vertical, lancé du crâne aux pieds
+			Sim.Add(ExecutionArc(R, E.Face + E.Side * static_cast<double>(E.R * 0.35f), E.Side, E.H * 0.66f, 66.f, E.H * 0.13f, 0.3f, 2.5f, -1.f));
+			// L'écho : même geste, plus mince, décalé de l'autre côté et en retard
+			FBSVfxBlade Echo = ExecutionArc(R, E.Face - E.Side * static_cast<double>(E.R * 0.55f) + UpZ * 30.0, E.Side, E.H * 0.6f, 60.f, E.H * 0.07f, 0.36f, 1.3f, -1.f);
+			Echo.DelayS = EchoS;
+			Sim.Add(Echo);
+			// Les deux aiguilles : la grande et la petite, plantées au cœur, elles tiennent seules à la fin
+			for (int32 I = 0; I < 2; ++I)
+			{
+				FBSVfxSpear Hand;
+				Hand.Ramp = R;
+				Hand.From = E.Face - E.F * 20.0;
+				const float Turn = FMath::DegreesToRadians(I == 0 ? 62.f : 150.f);
+				Hand.Dir = (E.Side * static_cast<double>(FMath::Cos(Turn)) + UpZ * static_cast<double>(FMath::Sin(Turn))).GetSafeNormal();
+				Hand.LengthCm = E.H * (I == 0 ? 0.72f : 0.44f);
+				Hand.WidthCm = E.H * (I == 0 ? 0.055f : 0.07f);
+				Hand.Life = 0.62f;
+				Hand.Sweep = 0.1f;
+				Hand.Energy = 2.1f;
+				Hand.DelayS = EchoS + 0.05f + 0.06f * static_cast<float>(I);
+				Hand.bStays = true;
+				Sim.Add(Hand);
+			}
+			Sim.TimeShards(E.Face, 14, 7.f, 0.4f, R.Body, &Cfg.DemainSilk);
+			Sim.Burst(Cfg.Bursts.Scrap, Emit(12.f, 1.5f, 2.2f, 1.2f, 1.f, E.R * 0.4f, 0.05f), E.Chest, UpZ * -0.2 + E.Side + E.F * 0.3, Cfg.Metal);
+			Sim.Burst(Cfg.Bursts.Scrap, Emit(8.f, 1.3f, 1.8f, 1.2f, 1.f, E.R * 0.4f, EchoS), E.Chest, UpZ * 0.5 - E.Side + E.F * 0.3, Cfg.Metal);
+		}
+	}
+
 	void BossExecution(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, FName HeroId, const FVector& Feet, const FVector& Dir, float HeightCm, float RadiusCm)
 	{
-		const FBSVfxRamp& R = HeroId == TEXT("severe") ? Cfg.SevereRamp : HeroId == TEXT("breche") ? Cfg.BrecheRamp : HeroId == TEXT("demain_9") ? Cfg.DemainRamp : Cfg.FantassinRamp;
-		const FVector F = Flat(Dir);
-		const FVector Side = Yaw(F, 90.f);
-		const float H = FMath::Clamp(HeightCm, 300.f, 900.f);
-		const FVector Chest = Feet + UpZ * static_cast<double>(H * 0.5f);
-		// Devant le torse, côté caméra : l'entaille reste lisible sur le corps
-		const FVector Face = Chest - F * static_cast<double>(RadiusCm * 1.05f);
+		FExecution E;
+		E.Feet = Feet;
+		E.F = Flat(Dir);
+		E.Side = Yaw(E.F, 90.f);
+		E.H = FMath::Clamp(HeightCm, 300.f, 900.f);
+		E.R = RadiusCm;
+		E.Chest = Feet + UpZ * static_cast<double>(E.H * 0.5f);
+		// Devant le torse, côté caméra : le coup se lit sur le corps, et le héros reste devant lui
+		E.Face = E.Chest - E.F * static_cast<double>(RadiusCm * 1.05f);
 		Sim.FloorZ = static_cast<float>(Feet.Z);
-		// L'entaille : un seul trait, de la hanche à l'épaule et au-delà, puis sa contre-taille plus courte
-		for (int32 I = 0; I < 2; ++I)
-		{
-			const FVector Way = (UpZ * (I == 0 ? 1.0 : 0.55) + Side * (I == 0 ? 0.8 : -1.0)).GetSafeNormal();
-			FBSVfxSpear Cut;
-			Cut.Ramp = R;
-			Cut.Dir = Way;
-			Cut.LengthCm = H * (I == 0 ? 1.35f : 0.85f);
-			Cut.From = Face - Way * static_cast<double>(Cut.LengthCm * 0.5f);
-			Cut.WidthCm = H * (I == 0 ? 0.085f : 0.05f);
-			Cut.Life = I == 0 ? 0.6f : 0.42f;
-			Cut.Sweep = I == 0 ? 0.12f : 0.18f;
-			Cut.Energy = I == 0 ? 2.6f : 1.5f;
-			Cut.DelayS = 0.05f * static_cast<float>(I);
-			Cut.bStays = true;
-			Sim.Add(Cut);
-		}
-		// La force le traverse : des traits inégaux sortent dans son dos, dans le sens du recul
-		for (int32 I = 0; I < 7; ++I)
-		{
-			const float Turn = 26.f * (static_cast<float>(I) - 3.f) + 14.f * (Hash(I, 701) - 0.5f);
-			const FVector Out = (Yaw(F, Turn) + UpZ * static_cast<double>(FMath::Lerp(-0.05f, 0.75f, Hash(I, 702)))).GetSafeNormal();
-			Spear(Sim, R, Chest + Out * static_cast<double>(RadiusCm * 0.7f), Out, H * FMath::Lerp(0.45f, 0.85f, Hash(I, 703)), H * 0.00035f, FMath::Lerp(0.26f, 0.4f, Hash(I, 704)), 1.6f, 0.2f, 0.02f * Hash(I, 705));
-		}
-		Flare(Sim, Cfg, Face, R.Core, H * 0.0055f, 1.5f);
-		Light(Sim, Face - F * 60.0, R.Body, 6.f, H * 2.2f, 0.3f);
-		// Sa matière : ferraille et étincelles arrachées au torse, gerbe vers l'arrière
-		Sim.Burst(Cfg.Bursts.Scrap, Emit(16.f, 1.5f, 1.7f, 1.3f, 1.f, RadiusCm * 0.5f), Chest, F + UpZ * 0.55, Cfg.Metal);
-		Sim.Burst(Cfg.Bursts.Sparks, Emit(26.f, 1.6f, 1.4f, 1.3f, 1.f, RadiusCm * 0.3f), Face, UpZ * 0.7 + Side * 0.6 - F * 0.2, Mix(R.Core, R.Body, 0.35f));
-		Sim.Burst(Cfg.Bursts.Sparks, Emit(20.f, 1.8f, 1.2f, 1.2f, 1.f, RadiusCm * 0.3f), Chest, F + UpZ * 0.3, Mix(R.Core, R.Body, 0.6f));
+		const FBSVfxRamp& R = HeroId == TEXT("severe") ? Cfg.SevereRamp : HeroId == TEXT("breche") ? Cfg.BrecheRamp : HeroId == TEXT("demain_9") ? Cfg.DemainRamp : Cfg.FantassinRamp;
+		if (HeroId == TEXT("severe")) { ExecuteSevere(Sim, Cfg, E); }
+		else if (HeroId == TEXT("breche")) { ExecuteBreche(Sim, Cfg, E); }
+		else if (HeroId == TEXT("demain_9")) { ExecuteDemain(Sim, Cfg, E); }
+		else { ExecuteFantassin(Sim, Cfg, E); }
+		// Commun aux quatre : un éclat bref, et une lumière qui reste sur le boss au lieu de peindre le sol
+		Flare(Sim, Cfg, E.Face, R.Core, E.H * 0.0032f);
+		Light(Sim, E.Face - E.F * 40.0, R.Body, 4.5f, E.H * 0.7f, 0.26f);
 		// Le sol se lève sur la trace de ses pieds : deux sillons inégaux, derrière lui
 		for (int32 I = 0; I < 10; ++I)
 		{
 			const float Foot = I % 2 == 0 ? -1.f : 1.f;
 			const float K = static_cast<float>(I / 2) / 4.f;
 			FBSVfxSpike Slab;
-			Slab.Base = Feet + Side * static_cast<double>(Foot * RadiusCm * FMath::Lerp(0.55f, 1.15f, K)) + F * static_cast<double>(RadiusCm * FMath::Lerp(0.5f, 2.3f, K));
-			Slab.Dir = (UpZ + F * 0.55 + Side * static_cast<double>(Foot * 0.35f)).GetSafeNormal();
+			Slab.Base = Feet + E.Side * static_cast<double>(Foot * RadiusCm * FMath::Lerp(0.55f, 1.15f, K)) + E.F * static_cast<double>(RadiusCm * FMath::Lerp(0.5f, 2.3f, K));
+			Slab.Dir = (UpZ + E.F * 0.55 + E.Side * static_cast<double>(Foot * 0.35f)).GetSafeNormal();
 			Slab.HeightCm = FMath::Lerp(60.f, 150.f, K) * FMath::Lerp(0.75f, 1.2f, Hash(I, 706));
 			Slab.WidthCm = Slab.HeightCm * 0.55f;
 			Slab.Rise = 0.06f;
@@ -3589,7 +3775,7 @@ namespace BSVfxRecipes
 			Sim.Fit(Slab);
 			Sim.Add(Slab);
 		}
-		Sim.Burst(Cfg.Bursts.Debris, Emit(12.f, 1.3f, 1.2f, 1.1f, 1.f, RadiusCm), Feet + UpZ * 15.0, UpZ + F * 0.7, Cfg.Stone);
+		Sim.Burst(Cfg.Bursts.Debris, Emit(8.f, 1.3f, 1.2f, 1.1f, 1.f, RadiusCm), Feet + UpZ * 15.0, UpZ + E.F * 0.7, Cfg.Stone);
 	}
 
 	void DemainUltimate(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, const FVector& Feet, float RadiusCm)
@@ -3600,7 +3786,10 @@ namespace BSVfxRecipes
 		Sim.FloorZ = static_cast<float>(Feet.Z);
 		const FBSVfxKeepIn Keep(Sim, Feet, FVector(1, 0, 0), R, 180.f);
 		// Premier temps : une seule aiguille immense tombe du ciel, l'heure exacte
-		Spear(Sim, Ramp, Feet + UpZ * 760.0, UpZ * -1.0, 745.f, 0.44f, 0.26f, Full * 1.6f, 0.22f, 0.f, 560.f);
+		// Son corps garde la couleur : le blanc ne vit qu'au cœur, un halo large fond les bords dans l'air
+		const FBSVfxRamp Warm = DemainGlow(Ramp);
+		Spear(Sim, Warm, Feet + UpZ * 760.0, UpZ * -1.0, 745.f, 0.44f, 0.26f, Full * 1.35f, 0.22f, 0.f, 560.f);
+		Spear(Sim, Warm, Feet + UpZ * 760.0, UpZ * -1.0, 745.f, 1.25f, 0.3f, Full * 0.22f, 0.22f, 0.f, 560.f);
 		if (Cfg.DemainHeavy.Ultimate > 0.f)
 		{
 			// Trois secondes d'avance : deux autres aiguilles, une par seconde, plantées de travers autour de la première
@@ -3609,8 +3798,9 @@ namespace BSVfxRecipes
 				const FVector Side = Yaw(FVector(1, 0, 0), 40.f * Hash(FMath::RoundToInt(static_cast<float>(Feet.X + Feet.Y)), 7) + 70.f + 160.f * static_cast<float>(I));
 				const FVector Foot = Feet + Side * static_cast<double>(R * 0.55f);
 				const FVector Lean = (UpZ + Side * 0.24).GetSafeNormal();
-				Spear(Sim, Cfg.DemainAt(I + 1), Foot + Lean * 820.0, Lean * -1.0, 810.f, 0.62f * Cfg.DemainHeavy.Ultimate, 0.34f, Full * 0.75f, 0.2f, 0.08f * static_cast<float>(I + 1), 700.f);
-				Light(Sim, Foot + UpZ * 130.0, Ramp.Body, 2.4f, R * 1.6f, 0.16f, 0.02f, 0.08f * static_cast<float>(I + 1));
+				Spear(Sim, Warm, Foot + Lean * 820.0, Lean * -1.0, 810.f, 0.5f * Cfg.DemainHeavy.Ultimate, 0.34f, Full * 0.72f, 0.2f, 0.08f * static_cast<float>(I + 1), 700.f);
+				Spear(Sim, Warm, Foot + Lean * 820.0, Lean * -1.0, 810.f, 1.3f * Cfg.DemainHeavy.Ultimate, 0.38f, Full * 0.16f, 0.2f, 0.08f * static_cast<float>(I + 1), 700.f);
+				Light(Sim, Foot + UpZ * 110.0, Ramp.Body, 1.8f, R * 0.6f, 0.16f, 0.02f, 0.08f * static_cast<float>(I + 1));
 			}
 		}
 		// Le cadran : douze heures dressées juste en dedans du bord du coup, qui s'allument l'une après l'autre dans le sens de l'horloge.
@@ -3621,14 +3811,14 @@ namespace BSVfxRecipes
 			const FVector D = Yaw(FVector(1, 0, 0), 30.f * static_cast<float>(I));
 			const bool bQuarter = I % 3 == 0;
 			FBSVfxSpear Hour;
-			Hour.Ramp = Cfg.DemainAt(I % 3 == 0 ? 0 : 1);
+			Hour.Ramp = Warm;
 			Hour.From = Feet + D * static_cast<double>(R * 0.94f) + UpZ * 12.0;
 			Hour.Dir = (UpZ + D * 0.1).GetSafeNormal();
 			Hour.LengthCm = bQuarter ? 360.f : 170.f;
 			Hour.WidthCm = bQuarter ? 30.f : 15.f;
 			Hour.Life = 0.62f - 0.022f * static_cast<float>(I);
 			Hour.Sweep = 0.14f;
-			Hour.Energy = Full * (bQuarter ? 0.8f : 0.55f);
+			Hour.Energy = Full * (bQuarter ? 0.7f : 0.5f);
 			Hour.DelayS = 0.05f + 0.022f * static_cast<float>(I);
 			Hour.NearCm = 520.f;
 			Hour.bStays = true;
@@ -3638,8 +3828,9 @@ namespace BSVfxRecipes
 			Sim.Add(Hour);
 		}
 		Flare(Sim, Cfg, Feet + UpZ * 60.0, Ramp.Body, 1.5f);
-		Light(Sim, Feet + UpZ * 130.0, Ramp.Body, 4.f, R * 2.f, 0.16f);
-		Light(Sim, Feet + UpZ * 240.0, Ramp.Body, 2.6f, R * 2.4f, 0.4f, 0.04f, 0.12f);
+		// La lumière tient dans le coup : elle dore le pied de l'aiguille, le reste du sol garde sa pierre
+		Light(Sim, Feet + UpZ * 110.0, Ramp.Body, 3.2f, R * 0.85f, 0.16f);
+		Light(Sim, Feet + UpZ * 190.0, Ramp.Body, 1.8f, R * 1.0f, 0.34f, 0.04f, 0.12f);
 		// Deuxième temps : l'instant casse. Le sol se soulève en rayons jusqu'au bord exact, de plus en plus haut
 		constexpr float Beat = 0.13f;
 		const float Turn = 40.f * Hash(FMath::RoundToInt(static_cast<float>(Feet.X + Feet.Y)), 7);
@@ -3660,11 +3851,11 @@ namespace BSVfxRecipes
 				Slate.Fall = 0.3f;
 				Slate.DelayS = Beat + 0.025f * static_cast<float>(K);
 				Slate.bSolid = true;
-				Slate.Color = Mix(Cfg.Stone, Ramp.Dust, 0.25f + 0.35f * Hash(Pick, 11)); // de la pierre soulevée : seule la lumière lui donne la teinte
+				Slate.Color = Mix(Cfg.Stone, FLinearColor(0.02f, 0.02f, 0.022f), 0.2f + 0.3f * Hash(Pick, 11)); // pierre franche et sombre : teintée, elle virait au kaki
 				Slate.Seed = Pick;
 				Sim.Fit(Slate);
 				Sim.Add(Slate);
-				if (K == 3) { RampartGlint(Sim, Ramp, Slate, D); }
+				if (K >= 2) { RampartGlint(Sim, Warm, Slate, D); } // l'instant luit dans la cassure, sur les deux rangs du bord
 			}
 			if (I % 2 == 0) { DemainLance(Sim, Cfg, Feet + D * static_cast<double>(R * 0.12f) + UpZ * static_cast<double>(FMath::Lerp(35.f, 110.f, Hash(I, 5))), D, R * 0.86f, 0.14f, 0.26f, 1.f, Beat); }
 		}
@@ -3682,7 +3873,7 @@ namespace BSVfxRecipes
 			Left.Energy = Full * 0.8f;
 			Left.bStays = true;
 			Left.DelayS = Beat + 0.05f;
-			Left.Ramp = Ramp;
+			Left.Ramp = Warm;
 			Sim.Add(Left);
 		}
 		Sim.TimeShards(Feet + UpZ * 90.0, 16, 6.f, 0.5f, Ramp.Body, &Cfg.DemainSilk);
