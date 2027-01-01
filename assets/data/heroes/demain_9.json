@@ -235,8 +235,8 @@
     "style": "aaa",
     "aaa": {
       "ult_camera": {
-        "zoom_fov_deg": -13.0,
-        "zoom_distance": -1.5,
+        "zoom_fov_deg": -7.0,
+        "zoom_distance": -0.6,
         "snap_fov_deg": 8.0,
         "snap_distance": 1.1,
         "snap_s": 0.08,

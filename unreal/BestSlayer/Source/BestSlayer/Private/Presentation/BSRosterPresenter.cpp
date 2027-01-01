@@ -206,7 +206,8 @@ void UBSRosterPresenter::HandleDemain9(const FBSDemain9EventInfo& DemainEvent)
 	case EBSDemain9EventKind::DiveLand: Animator->OnMove(EBSRosterAnim::DiveLand); break;
 	case EBSDemain9EventKind::AnchorPlaced: Animator->OnMove(EBSRosterAnim::Skill); break;
 	case EBSDemain9EventKind::Return: Animator->OnMove(EBSRosterAnim::SkillAlt); break;
-	case EBSDemain9EventKind::UltimateWindup: Animator->OnMove(EBSRosterAnim::UltWindup); break;
+	// Tenu un peu plus que prévu : le premier coup le remplace, sans une image d'attente entre les deux
+	case EBSDemain9EventKind::UltimateWindup: Animator->OnMove(EBSRosterAnim::UltWindup, Animator->GetConfig().Hold(EBSRosterAnim::UltWindup) + 0.15f); break;
 	case EBSDemain9EventKind::UltimateStrike: Animator->OnMove(EBSRosterAnim::UltStep); break;
 	case EBSDemain9EventKind::AttackCancelled:
 	case EBSDemain9EventKind::ChargeCancel:
