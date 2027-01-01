@@ -16,7 +16,8 @@
   Calcul, Cour de nuit, par image : 404 000 triangles de décor dessinés à l'ancienne au départ, 288 000 avec les cellules, 54 000 une fois les maillages Nanite fabriqués, sans compter ce que Nanite dessine lui-même (son coût suit la taille à l'écran et ne se calcule pas ici) ; 25 appels de dessin par passe au lieu de 47.
   Textures comptées : 160 Mo au plus pour une partie, rien à réduire (A-38, `unreal/tools/perf/mesure_textures.py`).
   Lot du 31/12, dans la même PR : décor en cellules (A-35), ennemis et particules selon la qualité (`Data/niveaux_qualite.json`, A-36), « très haute » inchangée. Mesure : `bash unreal/tools/perf/mesure_image.sh`.
-  **Attend le PC** : compilation MSVC, `build_cour.py`, puis P150 à P154 de `a-juger-sur-pc.md`. Aucun gain d'images par seconde n'est prouvé. Premières API à regarder si MSVC refuse : `BSDecorNanite.cpp`.
+  **Installé sur le PC le 2027-01-01** : compilé par MSVC sans erreur, 109 maillages Nanite fabriqués, 0 refait au second passage, 65 tests `BestSlayer.Arena` verts sur 65. `build_cour.py` se lance avec `-AllowCommandletRendering`.
+  **Reste** : P151 à P154 de `a-juger-sur-pc.md`, en jeu. Aucun gain d'images par seconde n'est encore mesuré.
 - 2026-12-31, nuit (Claude, fil « Vulcain », PR posée sur la 582) : **Vulcain n'est plus un robot forgeron** (demande de Juan David, Q-121). Nouveau buste peint au hub, vieux demi-dieu déchu, dark fantasy ;
   `FBSMenuHubOverlay::PaintSmith` refait (buste ancré au bas de l'écran, une seule ombre, texte plus grand, lueur et éclats animés) ; phrases sans acier ni forge ; ancien robot retiré de `render_lieux.py`.
   Images refaites par `unreal/tools/vulcain_buste.py`. Relu 8/10. **Attend le PC** : ligne P121 de `a-juger-sur-pc.md`.

@@ -1,7 +1,8 @@
 """Textures, matières et cartes de la Cour des Astres Morts et de l'observatoire (Python de l'éditeur Unreal).
 
 Lancer (éditeur fermé) :
-  UnrealEditor-Cmd.exe "<abs>/BestSlayer.uproject" -run=pythonscript -script="<abs>/unreal/tools/arena/cour/build_cour.py" -unattended -stdout
+  UnrealEditor-Cmd.exe "<abs>/BestSlayer.uproject" -run=pythonscript -script="<abs>/unreal/tools/arena/cour/build_cour.py" -unattended -stdout -AllowCommandletRendering
+(-AllowCommandletRendering est obligatoire en 5.9 : sans lui, M_Cour_Pierre n'est pas recompilée et le rapport garde une erreur.)
 
 Fait, sans rien demander :
  1. importe la pierre, le bruit et les dalles scannées du jeu dans /Game/BestSlayer/Textures/cour ;
