@@ -2,6 +2,7 @@
 
 #include "Arena/BSArenaLayout.h"
 #include "Arena/BSDecorCells.h"
+#include "../BSDecorNanite.h"
 #include "BestSlayer.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/ArrowComponent.h"
@@ -77,6 +78,47 @@ namespace BSCourActorImpl
 		default:
 			return false;
 		}
+	}
+
+	/** Maillages Nanite du décor (build_cour.py), nommés par leur empreinte. */
+	const FString CourNaniteFolder = TEXT("/Game/BestSlayer/Arena/Cour/Nanite");
+
+	/** Vrai si le bloc est le même à chaque partie : ses morceaux se fabriquent une fois pour toutes. Le relief suit la graine. */
+	bool CourIsFixed(const FBSCourBlock& Block)
+	{
+		return Block.Name != TEXT("Relief") && !Block.bShadowOnly;
+	}
+
+	/** Pierre et métal du bloc, à découper : [0] porte ombre, [1] non. */
+	void CourToCut(const FBSCourBlock& Block, TArray<FBSDecorSource> (&Out)[2])
+	{
+		for (int32 i = 0; i < static_cast<int32>(EBSCourMat::Count); ++i)
+		{
+			const EBSCourMat Mat = static_cast<EBSCourMat>(i);
+			const FBSCourSection& S = Block.Section(Mat);
+			if (!S.IsEmpty() && FBSCourDecor::CanCut(Mat))
+			{
+				Out[Block.bCastShadow && FBSCourDecor::CastsShadow(Mat) ? 0 : 1].Add({&S.Vertices, &S.Triangles, i});
+			}
+		}
+	}
+
+	/** Maillage d'une cellule : une partie par matière. */
+	TArray<FBSDecorMeshPart> CourParts(const FBSCourBlock& Block, const FBSDecorCell& Cell)
+	{
+		TArray<FBSDecorMeshPart> Out;
+		for (const FBSDecorPart& Part : Cell.Parts)
+		{
+			const FBSCourSection& S = Block.Sections[Part.Id];
+			FBSDecorMeshPart& Mesh = Out.AddDefaulted_GetRef();
+			Mesh.Id = Part.Id;
+			Mesh.Vertices = BSDecorCells::Pick(S.Vertices, Part.Vertices);
+			Mesh.Normals = BSDecorCells::Pick(S.Normals, Part.Vertices);
+			Mesh.Tangents = BSDecorCells::Pick(S.Tangents, Part.Vertices);
+			Mesh.Colors = BSDecorCells::Pick(S.Colors, Part.Vertices);
+			Mesh.Triangles = Part.Triangles;
+		}
+		return Out;
 	}
 
 	/** Boîte ou maillage invisible, qui arrête tout et compte pour la navigation. */
@@ -240,9 +282,53 @@ void ABSCourArenaActor::Rebuild()
 	MarkSeedBound(0);
 	const TUniquePtr<FBSCourDecor> Source = MakeUnique<FBSCourDecor>();   // plusieurs Mo : pas sur la pile
 	FBSCourDecor::Build(Layout, *Source);
+	NanitePieces = ClassicPieces = 0;
 	const bool bPaintedSky = BuildDecor(*Source);
+	if (BSDecorNanite::IsEnabled() && ClassicPieces > 0)
+	{
+		UE_LOG(LogBestSlayer, Display, TEXT("%s : %d morceaux du décor sans maillage Nanite à jour, construits au lancement (%d prêts) ; lancer unreal/tools/arena/cour/build_cour.py"),
+			*MapId.ToString(), ClassicPieces, NanitePieces);
+	}
 	BuildLighting(*Source, bPaintedSky);
 	bBuilt = true;
+}
+
+TArray<FString> ABSCourArenaActor::BakeDecor()
+{
+	using namespace BSCourActorImpl;
+	TArray<FString> Out;
+	if (!bBuilt)
+	{
+		Rebuild();
+	}
+	if (!bBuilt)
+	{
+		return Out;   // JSON illisibles : voir GetBuildErrors
+	}
+	const TUniquePtr<FBSCourDecor> Source = MakeUnique<FBSCourDecor>();
+	FBSCourDecor::Build(Layout, *Source);
+	for (const FBSCourBlock& Block : Source->Blocks)
+	{
+		if (!CourIsFixed(Block))
+		{
+			continue;
+		}
+		TArray<FBSDecorSource> ToCut[2];
+		CourToCut(Block, ToCut);
+		for (const TArray<FBSDecorSource>& Side : ToCut)
+		{
+			for (const FBSDecorCell& Cell : BSDecorCells::Split(Side))
+			{
+				const TArray<FBSDecorMeshPart> Parts = CourParts(Block, Cell);
+				const FString Key = BSDecorCells::Key(Parts);
+				if (BSDecorNanite::Find(CourNaniteFolder, Key) || BSDecorNanite::Make(CourNaniteFolder, Key, Parts))
+				{
+					Out.AddUnique(BSDecorNanite::PackageOf(CourNaniteFolder, Key));
+				}
+			}
+		}
+	}
+	return Out;
 }
 
 void ABSCourArenaActor::ClearBuilt()
@@ -352,35 +438,41 @@ UMaterialInterface* ABSCourArenaActor::LoadCourMaterial(EBSCourMat Mat)
 bool ABSCourArenaActor::BuildDecor(const FBSCourDecor& Source)
 {
 	using namespace BSCourActorImpl;
+	const bool bNanite = BSDecorNanite::IsEnabled();
 	bool bPaintedSky = false;
 	const TArray<FVector2D> NoUV;
 	for (const FBSCourBlock& Block : Source.Blocks)
 	{
-		const auto NewMesh = [this, &Block](const TCHAR* Suffix, bool bShadow)
+		const auto Pose = [this, &Block](UMeshComponent& Mesh, bool bShadow)
 		{
-			UProceduralMeshComponent* Mesh = CourNew<UProceduralMeshComponent>(this, *(FString(TEXT("Decor")) + Block.Name + Suffix));
-			Mesh->SetMobility(EComponentMobility::Movable);
-			Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			Mesh->SetCanEverAffectNavigation(false);
-			Mesh->SetCastShadow(bShadow);
+			Mesh.SetMobility(EComponentMobility::Movable);
+			Mesh.SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Mesh.SetCanEverAffectNavigation(false);
+			Mesh.SetCastShadow(bShadow);
 			if (Block.bShadowOnly)
 			{
-				Mesh->SetVisibility(false);
-				Mesh->bCastHiddenShadow = true;
-				Mesh->bAffectDynamicIndirectLighting = false;
+				Mesh.SetVisibility(false);
+				Mesh.bCastHiddenShadow = true;
+				Mesh.bAffectDynamicIndirectLighting = false;
 			}
-			Mesh->SetRelativeTransform(FTransform(Block.AxisX, Block.AxisY, Block.AxisZ, Block.Origin));
-			Adopt(Mesh);
+			Mesh.SetRelativeTransform(FTransform(Block.AxisX, Block.AxisY, Block.AxisZ, Block.Origin));
+			Adopt(&Mesh);
 			if (Block.Name == TEXT("Relief"))
 			{
-				SeedBound.AddUnique(Mesh);
+				SeedBound.AddUnique(&Mesh);
 			}
 			if (Block.SpinRad != 0.0)
 			{
-				Spinners.Add(Mesh);
-				SpinRest.Add(Mesh->GetRelativeTransform().GetRotation());
+				Mesh.bAffectDistanceFieldLighting = false;   // Lumen sans rayons matériels referait sa carte de distances à chaque image
+				Spinners.Add(&Mesh);
+				SpinRest.Add(Mesh.GetRelativeTransform().GetRotation());
 				SpinSpeed.Add(Block.SpinRad);
 			}
+		};
+		const auto NewMesh = [this, &Block, &Pose](const TCHAR* Suffix, bool bShadow)
+		{
+			UProceduralMeshComponent* Mesh = CourNew<UProceduralMeshComponent>(this, *(FString(TEXT("Decor")) + Block.Name + Suffix));
+			Pose(*Mesh, bShadow);
 			return Mesh;
 		};
 		const auto AddSection = [&NoUV](UProceduralMeshComponent& Mesh, UMaterialInterface* Material, const TArray<FVector>& Vertices,
@@ -399,8 +491,9 @@ bool ABSCourArenaActor::BuildDecor(const FBSCourDecor& Source)
 			Mesh.SetMaterial(Index, Material);
 		};
 		UMaterialInterface* Materials[static_cast<int32>(EBSCourMat::Count)] = {};
-		// ce qui se découpe : [0] porte ombre, [1] non. Le reste garde trois composants au plus par bloc, ciel à part.
 		TArray<FBSDecorSource> ToCut[2];
+		CourToCut(Block, ToCut);
+		// ce qui ne se découpe pas garde trois composants au plus par bloc, ciel à part
 		UProceduralMeshComponent* Whole[3] = {nullptr, nullptr, nullptr};
 		for (int32 i = 0; i < static_cast<int32>(EBSCourMat::Count); ++i)
 		{
@@ -417,10 +510,9 @@ bool ABSCourArenaActor::BuildDecor(const FBSCourDecor& Source)
 			}
 			const bool bSky = Mat == EBSCourMat::Ciel;
 			const int32 Kind = bSky ? 2 : (Block.bCastShadow && FBSCourDecor::CastsShadow(Mat) ? 0 : 1);
-			if (Block.SpinRad == 0.0 && FBSCourDecor::CanCut(Mat))
+			if (FBSCourDecor::CanCut(Mat))
 			{
-				ToCut[Kind].Add({&S.Vertices, &S.Triangles, i});
-				continue;
+				continue;   // dans ToCut
 			}
 			UProceduralMeshComponent*& Mesh = Whole[Kind];
 			if (!Mesh)
@@ -443,13 +535,25 @@ bool ABSCourArenaActor::BuildDecor(const FBSCourDecor& Source)
 		{
 			for (const FBSDecorCell& Cell : BSDecorCells::Split(ToCut[Kind]))
 			{
-				UProceduralMeshComponent* Mesh = NewMesh(Kind == 0 ? TEXT("Cellule") : TEXT("CelluleSansOmbre"), Kind == 0);
-				for (const FBSDecorPart& Part : Cell.Parts)
+				const TArray<FBSDecorMeshPart> Parts = CourParts(Block, Cell);
+				UStaticMesh* Ready = bNanite && CourIsFixed(Block) ? BSDecorNanite::Find(CourNaniteFolder, BSDecorCells::Key(Parts)) : nullptr;
+				if (Ready)
 				{
-					const FBSCourSection& S = Block.Sections[Part.Id];
-					AddSection(*Mesh, Materials[Part.Id], BSDecorCells::Pick(S.Vertices, Part.Vertices), Part.Triangles,
-						BSDecorCells::Pick(S.Normals, Part.Vertices), BSDecorCells::Pick(S.UV1, Part.Vertices),
-						BSDecorCells::Pick(S.Colors, Part.Vertices), BSDecorCells::Pick(S.Tangents, Part.Vertices));
+					UStaticMeshComponent* Fixed = CourNew<UStaticMeshComponent>(this, *(FString(TEXT("Nanite")) + Block.Name));
+					Fixed->SetStaticMesh(Ready);
+					for (int32 P = 0; P < Parts.Num(); ++P)
+					{
+						Fixed->SetMaterial(P, Materials[Parts[P].Id]);
+					}
+					Pose(*Fixed, Kind == 0);
+					++NanitePieces;
+					continue;
+				}
+				ClassicPieces += CourIsFixed(Block) ? 1 : 0;
+				UProceduralMeshComponent* Mesh = NewMesh(Kind == 0 ? TEXT("Cellule") : TEXT("CelluleSansOmbre"), Kind == 0);
+				for (const FBSDecorMeshPart& Part : Parts)
+				{
+					AddSection(*Mesh, Materials[Part.Id], Part.Vertices, Part.Triangles, Part.Normals, NoUV, Part.Colors, Part.Tangents);
 				}
 			}
 		}

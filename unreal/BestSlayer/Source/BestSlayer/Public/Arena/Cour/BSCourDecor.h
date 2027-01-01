@@ -122,7 +122,7 @@ struct BESTSLAYER_API FBSCourDecor
 	static const TCHAR* PlaceName(EBSCourPlace Place);
 	/** Vrai si la matière porte une ombre (faux pour les sols, flammes, brume, ciel, lointains). */
 	static bool CastsShadow(EBSCourMat Mat);
-	/** Vrai si la section se découpe en cellules (BSDecorCells) : pierre et métal fixes. Faux pour ce que la matière déplace ou mélange (étoffes, flammes, brume, ciel). */
+	/** Vrai si la section se découpe en cellules (BSDecorCells) et passe en Nanite : pierre et métal. Faux pour ce que la matière déplace ou mélange (étoffes, flammes, brume, ciel). */
 	static bool CanCut(EBSCourMat Mat);
 	/** Vacillement d'un brasero (`arena_cour.gd > brazier_flicker`), autour de 1. */
 	static float BrazierFlicker(float Time, int32 Index);

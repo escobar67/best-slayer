@@ -161,9 +161,6 @@ bool FBSCourDecor::CanCut(EBSCourMat Mat)
 	case EBSCourMat::Escarbille:
 	case EBSCourMat::Brume:        // transparente : l'ordre de tri changerait
 	case EBSCourMat::Ciel:
-	case EBSCourMat::PaleMobile:   // pièces qui tournent
-	case EBSCourMat::BronzeMobile:
-	case EBSCourMat::Lune:
 		return false;
 	default:
 		return true;

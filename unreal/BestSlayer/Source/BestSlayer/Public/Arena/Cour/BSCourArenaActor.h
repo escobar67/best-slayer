@@ -23,7 +23,7 @@ class USkyLightComponent;
  *
  * - Relief : tiré de la graine de la partie, identique à Godot (estrades, bassins, socles, fûts, terrasses).
  * - Collisions : mêmes formes que Godot ; le décor n'en a pas et ne compte pas pour la navigation.
- * - Décor : FBSCourDecor, un composant par côté de la cour ; les anneaux de l'astrolabe tournent.
+ * - Décor : FBSCourDecor, en morceaux (BSDecorCells) ; maillages Nanite si build_cour.py les a fabriqués ; les anneaux de l'astrolabe tournent.
  * - Lumière : astre, contre-jour qui suit la caméra, lumière du héros, braseros qui vacillent, brume, exposition fixe.
  *
  * Repère : nord = +X, est = +Y (BSRadomeSpace). Mêmes points de jeu que ABSRadomeArenaActor.
@@ -47,6 +47,17 @@ public:
 	/** Reconstruit l'arène (après un changement des JSON). */
 	UFUNCTION(CallInEditor, BlueprintCallable, Category = "Best Slayer|Cour")
 	void Rebuild();
+
+	/**
+	 * Fabrique les maillages du décor fixe qui manquent et rend le nom de tous ceux de cette carte. Éditeur seulement :
+	 * build_cour.py y allume Nanite, les enregistre et retire les anciens.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Best Slayer|Cour")
+	TArray<FString> BakeDecor();
+
+	/** Morceaux du décor fixe posés en Nanite ; construits au lancement faute de maillage à jour. */
+	int32 GetNanitePieces() const { return NanitePieces; }
+	int32 GetClassicPieces() const { return ClassicPieces; }
 
 	/** Prend la graine de la partie : relief refait seulement s'il change. Sans effet sur l'observatoire. */
 	void SetMatchSeed(int32 Seed);
@@ -162,5 +173,7 @@ private:
 	TArray<FQuat> SpinRest;
 	TArray<double> SpinSpeed;
 	double Clock = 0.0;
+	int32 NanitePieces = 0;
+	int32 ClassicPieces = 0;
 	bool bBuilt = false;
 };

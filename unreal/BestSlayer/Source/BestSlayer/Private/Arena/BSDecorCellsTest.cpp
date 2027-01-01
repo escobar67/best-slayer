@@ -119,6 +119,88 @@ BS_TEST(FBSDecorCellsEdgeTest, "BestSlayer.Arena.Cells.Edges")
 	BS_PASS;
 }
 
+BS_TEST(FBSDecorKeyTest, "BestSlayer.Arena.Cells.NaniteKeys")
+{
+	// morceaux du décor fixe de la Cour, comme ABSCourArenaActor les fabrique
+	const auto Keys = [](EBSCourPlace Place, uint64 Seed, double Noise, double ShiftCm, TArray<FString>& Out, int32& Painted)
+	{
+		bool bOk = false;
+		FBSCourLayout L = BSCourTestData::Read(Place, bOk);
+		L.Generate(FBSCourLayout::ReliefSeedOf(Seed));
+		L.ClearBossWay();
+		const std::unique_ptr<FBSCourDecor> D = std::make_unique<FBSCourDecor>();
+		FBSCourDecor::Build(L, *D);
+		for (FBSCourBlock& B : D->Blocks)
+		{
+			TArray<FBSDecorSource> Sources;
+			for (int32 M = 0; M < static_cast<int32>(EBSCourMat::Count); ++M)
+			{
+				// avant la découpe, et pas le même pour chaque sommet : un autre compilateur n'arrondit pas pareil
+				for (int32 I = 0; I < B.Sections[M].Vertices.Num(); ++I)
+				{
+					FVector& V = B.Sections[M].Vertices[I];
+					V = V * (1.0 + Noise * ((I * 7) % 5 - 2)) + FVector(0.0, 0.0, I % 3 == 0 ? ShiftCm : 0.0);
+				}
+				if (B.Name != TEXT("Relief") && !B.bShadowOnly && FBSCourDecor::CanCut(static_cast<EBSCourMat>(M)) && !B.Sections[M].IsEmpty())
+				{
+					Sources.Add({&B.Sections[M].Vertices, &B.Sections[M].Triangles, M});
+					for (const FVector2D& U : B.Sections[M].UV1) { Painted += U.X != 0.0 || U.Y != 0.0 ? 1 : 0; }
+				}
+			}
+			for (const FBSDecorCell& Cell : BSDecorCells::Split(Sources))
+			{
+				TArray<FBSDecorMeshPart> Parts;
+				for (const FBSDecorPart& Part : Cell.Parts)
+				{
+					const FBSCourSection& S = B.Sections[Part.Id];
+					FBSDecorMeshPart Mesh;
+					Mesh.Id = Part.Id;
+					Mesh.Vertices = BSDecorCells::Pick(S.Vertices, Part.Vertices);
+					Mesh.Normals = BSDecorCells::Pick(S.Normals, Part.Vertices);
+					Mesh.Colors = BSDecorCells::Pick(S.Colors, Part.Vertices);
+					Mesh.Triangles = Part.Triangles;
+					Parts.Add(Mesh);
+				}
+				Out.Add(BSDecorCells::Key(Parts));
+			}
+		}
+		return bOk;
+	};
+	const auto Same = [](const TArray<FString>& A, const TArray<FString>& B)
+	{
+		int32 Count = 0;
+		for (int32 I = 0; I < FMath::Min(A.Num(), B.Num()); ++I) { Count += A[I] == B[I] ? 1 : 0; }
+		return Count;
+	};
+	int32 Painted = 0;
+	TArray<FString> Night, Other, Moved, Day;
+	for (const EBSCourPlace Place : {EBSCourPlace::Nuit, EBSCourPlace::Jour, EBSCourPlace::Observatoire})
+	{
+		TArray<FString> Clean, Rough;
+		int32 None = 0;
+		Keys(Place, 7, 0.0, 0.0, Clean, None);
+		Keys(Place, 7, 1e-15, 0.0, Rough, None);
+		BS_EQ("derniers bits des flottants : mêmes morceaux", Same(Clean, Rough), Clean.Num());
+	}
+	BS_TRUE("nuit lue", Keys(EBSCourPlace::Nuit, 7, 0.0, 0.0, Night, Painted));
+	Keys(EBSCourPlace::Nuit, 99, 0.0, 0.0, Other, Painted);
+	Keys(EBSCourPlace::Nuit, 7, 0.0, 0.01, Moved, Painted);
+	Keys(EBSCourPlace::Jour, 7, 0.0, 0.0, Day, Painted);
+	BS_TRUE("le décor fixe donne des morceaux", Night.Num() > 40 && Night[0].Len() == 16);
+	BS_EQ("autre graine : mêmes morceaux, rien à refaire", Same(Night, Other), Night.Num());
+	BS_EQ("un sommet sur trois monté d'un dixième de millimètre : tous refaits", Same(Night, Moved), 0);
+	int32 Twins = 0, Shared = 0;
+	for (int32 I = 0; I < Night.Num(); ++I)
+	{
+		for (int32 J = I + 1; J < Night.Num(); ++J) { Twins += Night[I] == Night[J] ? 1 : 0; }
+		Shared += Day.Contains(Night[I]) ? 1 : 0;
+	}
+	BS_EQ("deux morceaux, deux noms", Twins, 0);
+	BS_TRUE("la nuit et le jour partagent leur pierre", Shared * 2 > Night.Num());
+	BS_EQ("aucune coordonnée de texture à transporter", Painted, 0);
+	BS_PASS;
+}
+
 BS_TEST(FBSQualityTiersTest, "BestSlayer.Arena.Cells.QualityTiers")
 {
 	FBSQualityTiers Tiers;

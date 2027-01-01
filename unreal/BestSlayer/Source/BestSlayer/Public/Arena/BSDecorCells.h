@@ -46,8 +46,25 @@ struct FBSDecorCellRule
 	double MinSizeCm = 600.0;
 };
 
+/** Une matière d'un morceau de décor, prête à devenir un maillage (sommets en cm). */
+struct FBSDecorMeshPart
+{
+	int32 Id = 0;
+	TArray<FVector> Vertices;
+	TArray<FVector> Normals;
+	TArray<FVector> Tangents;
+	TArray<FLinearColor> Colors;
+	TArray<int32> Triangles;
+};
+
 namespace BSDecorCells
 {
+	/**
+	 * Empreinte d'un morceau, 16 caractères : elle nomme son maillage Nanite. Le décor change, l'empreinte change, et l'ancien maillage
+	 * n'est plus trouvé : jamais un vieux décor à l'écran. Insensible aux derniers bits des flottants (éditeur et jeu compilé).
+	 */
+	BESTSLAYER_API FString Key(const TArray<FBSDecorMeshPart>& Parts);
+
 	/** Coupe les sections ensemble, le long du plus grand côté. Déterministe ; chaque triangle va dans une seule cellule. */
 	BESTSLAYER_API TArray<FBSDecorCell> Split(const TArray<FBSDecorSource>& Sources, const FBSDecorCellRule& Rule = FBSDecorCellRule());
 

@@ -8,13 +8,15 @@ Fait, sans rien demander :
  2. porte les shaders du jeu (arena_stone, arena_floor, arena_ciel, nebuleuse, arena_decor_flat) en matières maîtres
     M_Cour_* (nœuds HLSL) et crée les instances MI_Cour_<Nuit|Jour|Obs>_* lues par ABSCourArenaActor, réglées d'après
     arena_layout.json, arena_waves.json, arena_grade.json et Data/arena_render_cour.json ;
- 3. crée (ou refait) les cartes L_Cour, L_CourJour et L_AstresMorts.
+ 3. crée (ou refait) les cartes L_Cour, L_CourJour et L_AstresMorts ;
+ 4. fabrique en maillages Nanite la pierre et le métal du décor (sauf le relief, tiré de la graine de chaque partie).
 Rapport : BestSlayer/Saved/cour-build.json. Vérification sans moteur : python3 check_cour.py (même dossier) ; images :
 python3 preview_hlsl.py (le HLSL de ce fichier, exécuté pixel par pixel sur le vrai décor).
 """
 import json
 import math
 import os
+import re
 import sys
 
 import unreal
@@ -31,12 +33,13 @@ REPORT = os.path.join(PROJECT, "Saved", "cour-build.json")
 TEX_ROOT = "/Game/BestSlayer/Textures/cour"
 COUR_ROOT = "/Game/BestSlayer/Arena/Cour"
 # carte Unreal, identifiant d'arène
+NANITE_ROOT = COUR_ROOT + "/Nanite"   # BSCourArenaActor.cpp > CourNaniteFolder
 MAPS = (("L_Cour", "cour"), ("L_CourJour", "cour_jour"), ("L_AstresMorts", "astres_morts"))
 
 tools = unreal.AssetToolsHelpers.get_asset_tools()
 mel = unreal.MaterialEditingLibrary
 eal = unreal.EditorAssetLibrary
-report = {"textures": [], "materials": [], "maps": [], "warnings": [], "errors": []}
+report = {"textures": [], "materials": [], "maps": [], "nanite": {"maillages": 0, "neufs": 0, "retires": 0}, "warnings": [], "errors": []}
 
 F3 = unreal.CustomMaterialOutputType.CMOT_FLOAT3
 GREY = unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_GRAYSCALE
@@ -260,6 +263,8 @@ FRd rd;
 
 FRAME = NOISE + """
 float3 G = float3(Pos.y, Pos.z, -Pos.x) * 0.01;
+float3 Gx = float3(PosX.y, PosX.z, -PosX.x) * 0.01;   // pente de G d'un pixel à l'autre
+float3 Gy = float3(PosY.y, PosY.z, -PosY.x) * 0.01;
 float3 N = normalize(float3(VN.y, VN.z, -VN.x));
 float shade = VC.r;
 float open_sky = VC.g;
@@ -274,6 +279,31 @@ OUT = {"couleur": "\ncol = lerp(dot(col, float3(0.2126, 0.7152, 0.0722)).xxx, co
        "creux": "\nreturn float3(ao, ao, ao) * lerp(0.40, 1.0, open_sky);"}
 
 
+def graded(body):
+    """
+    Chaque lecture de texture reçoit sa pente (SampleGrad) : Nanite colore la pierre hors du pixel shader, où Texture2DSample lit
+    la texture en pleine taille, et la pierre lointaine scintillerait. Les UV sont des sommes de G : la pente s'écrit en y
+    remplaçant G par Gx ou Gy, sans les décalages constants.
+    """
+    def slope(uv, axis):
+        uv = re.sub(r"\s*\+\s*float2\([\d.]+, [\d.]+\)$", "", uv)
+        return re.sub(r"\bG\.", "G" + axis + ".", re.sub(r"\b(ux|uy|uz|uv)\b", lambda m: "(" + slope(named[m.group(1)], axis) + ")", uv))
+
+    named = dict(re.findall(r"^float2 (ux|uy|uz|uv) = (.+);$", body, re.M))
+    out, at = "", 0
+    for call in re.finditer(r"Texture2DSample\((\w+), (\w+), ", body):
+        depth, end = 1, call.end()
+        while depth:
+            depth += {"(": 1, ")": -1}.get(body[end], 0)
+            end += 1
+        uv = body[call.end():end - 1]
+        if "G." not in slope(uv, "") and "G." not in uv and not any(k in uv for k in named):
+            raise ValueError("lecture de texture sans pente connue : " + uv)
+        out += body[at:call.start()] + "Texture2DSampleGrad({}, {}, {}, {}, {})".format(call.group(1), call.group(2), uv, slope(uv, "x"), slope(uv, "y"))
+        at = end
+    return out + body[at:]
+
+
 def surface(name, body, scalars=None, vectors=None, maps=None, uv1=False, time=False, two_sided=False, sway=False, glow=False):
     """
     Matière opaque écrite en HLSL. `body` (après FRAME) définit col, tex_r, tilt, metal, spec ; il peut changer emit et ao.
@@ -282,6 +312,8 @@ def surface(name, body, scalars=None, vectors=None, maps=None, uv1=False, time=F
     mat = fresh_material(name)
     mat.set_editor_property("tangent_space_normal", False)
     mat.set_editor_property("two_sided", two_sided)
+    if not sway:
+        optional_property(mat, "used_with_nanite", True)   # sans ce drapeau, le jeu lancé hors de l'éditeur montre la pierre en gris
     pos = expr(mat, unreal.MaterialExpressionLocalPosition, -1700, -400)
     origins = getattr(unreal, "LocalPositionOrigin", None)
     if origins is None or not optional_property(pos, "local_origin", origins.PRIMITIVE):
@@ -290,6 +322,11 @@ def surface(name, body, scalars=None, vectors=None, maps=None, uv1=False, time=F
     inputs = [("Pos", pos, ""),
               ("VN", turned(mat, expr(mat, unreal.MaterialExpressionVertexNormalWS, -1900, -300), "WORLD", "LOCAL", -1700, -300), ""),
               ("VC", vertex_color, "")]
+    # par des nœuds, pas par ddx dans le HLSL : le moteur sait les remplacer hors du pixel shader (Nanite, rayons)
+    for pin, cls, y in (("PosX", unreal.MaterialExpressionDDX, -500), ("PosY", unreal.MaterialExpressionDDY, -600)):
+        step = expr(mat, cls, -1500, y)
+        link(pos, "", step, "")
+        inputs.append((pin, step, ""))
     clock = expr(mat, unreal.MaterialExpressionTime, -1700, 0) if time or sway else None
     if uv1 or sway:
         uv = expr(mat, unreal.MaterialExpressionTextureCoordinate, -1700, -100)
@@ -300,7 +337,7 @@ def surface(name, body, scalars=None, vectors=None, maps=None, uv1=False, time=F
     if time:
         inputs.append(("TimeS", clock, ""))
     inputs += parameters(mat, dict({"Sat": 1.0}, **(scalars or {})), vectors, maps)
-    code = FRAME + body
+    code = FRAME + graded(body)
 
     def node(kind, y):
         return custom(mat, "{}_{}".format(name, kind), code + OUT[kind], inputs, F3, -400, y)
@@ -1072,6 +1109,49 @@ def build_map(level, map_id):
     report["maps"].append(path)
 
 
+def nanite_mesh(path):
+    """Allume Nanite sur un maillage que BakeDecor vient de fabriquer, et l'enregistre ; faux s'il était déjà prêt."""
+    mesh = unreal.load_object(None, "{}.{}".format(path, path.split("/")[-1]))
+    settings = mesh.get_editor_property("nanite_settings")
+    if settings.get_editor_property("enabled") and settings.get_editor_property("position_precision") == 5:
+        return False   # fabriqué et enregistré par un passage précédent
+    settings.set_editor_property("enabled", True)
+    # même grille de 1/32 cm pour tous : laissée au choix du moteur, elle change d'un morceau à l'autre et ouvre des fentes aux coutures
+    settings.set_editor_property("position_precision", 5)
+    # maillage de repli entier : rayons matériels, et cartes sans Nanite, voient le même décor
+    settings.set_editor_property("fallback_target", unreal.NaniteFallbackTarget.PERCENT_TRIANGLES)
+    settings.set_editor_property("fallback_percent_triangles", 1.0)
+    mesh.set_editor_property("nanite_settings", settings)
+    if not eal.save_loaded_asset(mesh):
+        raise RuntimeError("maillage non enregistré : " + path)
+    return True
+
+
+def build_nanite():
+    """Décor fixe des trois cartes. Un maillage porte l'empreinte de sa forme : seul ce qui a changé se refait."""
+    # posée dans la carte ouverte, qui n'est pas enregistrée ensuite
+    eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    arena = eas.spawn_actor_from_class(unreal.BSCourArenaActor, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
+    wanted = set()
+    for level, map_id in MAPS:
+        arena.set_editor_property("map_id", unreal.Name(map_id))
+        arena.rebuild()
+        pieces = [str(p) for p in arena.bake_decor()]
+        if not pieces:
+            raise RuntimeError("aucun maillage pour " + level)
+        for path in pieces:
+            if path not in wanted and nanite_mesh(path):
+                report["nanite"]["neufs"] += 1
+            wanted.add(path)
+    eas.destroy_actor(arena)
+    for asset in eal.list_assets(NANITE_ROOT, recursive=False, include_folder=False):
+        path = str(asset).split(".")[0]
+        if path not in wanted:   # forme d'une ancienne version du décor : plus personne ne la cherche
+            eal.delete_asset(path)
+            report["nanite"]["retires"] += 1
+    report["nanite"]["maillages"] = len(wanted)
+
+
 def main():
     def read(*parts):
         with open(os.path.join(*parts), encoding="utf-8") as f:
@@ -1081,6 +1161,7 @@ def main():
     render = read(PROJECT, "Data", "arena_render_cour.json")
     steps = [("matières", lambda: build_materials(arena, waves, grade, render))]
     steps += [(level, lambda level=level, map_id=map_id: build_map(level, map_id)) for level, map_id in MAPS]
+    steps.append(("Nanite", build_nanite))
     for label, step in steps:
         try:
             step()
@@ -1089,7 +1170,7 @@ def main():
     os.makedirs(os.path.dirname(REPORT), exist_ok=True)
     with open(REPORT, "w", encoding="utf-8") as f:
         json.dump(report, f, ensure_ascii=False, indent=2)
-    unreal.log("Best Slayer : Cour des Astres Morts construite, {} erreur(s), rapport {}".format(len(report["errors"]), REPORT))
+    unreal.log("Best Slayer : Cour des Astres Morts construite, {} maillages Nanite, {} erreur(s), rapport {}".format(report["nanite"]["maillages"], len(report["errors"]), REPORT))
 
 
 main()

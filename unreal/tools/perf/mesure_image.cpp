@@ -164,33 +164,37 @@ int main(int Argc, char** Argv)
 		L.ClearBossWay();
 		const auto D = std::make_unique<FBSCourDecor>();
 		FBSCourDecor::Build(L, *D);
-		std::vector<FPiece> Before, After;
+		std::vector<FPiece> Before, After, Classic;   // Classic : ce qui reste dessiné à l'ancienne une fois les maillages Nanite fabriqués
 		for (const FBSCourBlock& B : D->Blocks)
 		{
 			FPiece Old[3], Whole[3];
 			TArray<FBSDecorSource> ToCut[2];
+			std::vector<TArray<FVector>> Places(static_cast<size_t>(EBSCourMat::Count));   // sommets dans le monde : l'astrolabe est posé de biais
 			for (int32 M = 0; M < static_cast<int32>(EBSCourMat::Count); ++M)
 			{
 				const EBSCourMat Mat = static_cast<EBSCourMat>(M);
 				const FBSCourSection& S = B.Sections[M];
 				if (S.IsEmpty()) { continue; }
-				TArray<FVector> Posed;
+				TArray<FVector>& Posed = Places[static_cast<size_t>(M)];
 				for (const FVector& V : S.Vertices) { Posed.Add(B.AxisX * V.X + B.AxisY * V.Y + B.AxisZ * V.Z + B.Origin); }
 				const int Kind = Mat == EBSCourMat::Ciel ? 2 : (B.bCastShadow && FBSCourDecor::CastsShadow(Mat) ? 0 : 1);
 				Old[Kind] = Boxed(Posed, S.Triangles, Old[Kind]);
-				if (B.SpinRad == 0.0 && FBSCourDecor::CanCut(Mat)) { ToCut[Kind].Add({&S.Vertices, &S.Triangles, M}); }
+				if (FBSCourDecor::CanCut(Mat)) { ToCut[Kind].Add({&Posed, &S.Triangles, M}); }
 				else { Whole[Kind] = Boxed(Posed, S.Triangles, Whole[Kind]); }
 			}
 			for (int Kind = 0; Kind < 3; ++Kind)
 			{
 				Old[Kind].bShadow = Whole[Kind].bShadow = Kind == 0;
 				if (Old[Kind].Triangles) { Before.push_back(Old[Kind]); }
-				if (Whole[Kind].Triangles) { After.push_back(Whole[Kind]); }
+				if (Whole[Kind].Triangles) { After.push_back(Whole[Kind]); Classic.push_back(Whole[Kind]); }
 				if (Kind < 2) { AddCells(After, ToCut[Kind], Rule, Kind == 0); }
+				if (Kind < 2 && (B.Name == "Relief" || B.bShadowOnly)) { AddCells(Classic, ToCut[Kind], Rule, Kind == 0); }
 			}
 		}
 		const FVector Light = Unit(BSArenaSpace::GodotLightDirectionToUnreal(L.Look.StarRotationDeg));
 		Say(Place == EBSCourPlace::Nuit ? "Cour nuit" : (Place == EBSCourPlace::Jour ? "Cour jour" : "Observatoire"), Measure(Before, L.InnerHalf() * 100.0, Light), Measure(After, L.InnerHalf() * 100.0, Light));
+		const FTotal C = Measure(Classic, L.InnerHalf() * 100.0, Light);
+		std::printf("%-12s Nanite : reste à l'ancienne %7.0f triangles (pire %7.0f), %4.0f appels ; page d'ombre %7.0f (pire %7.0f), %3.0f appels\n", "", C.Triangles, C.Worst, C.Draws, C.Page, C.WorstPage, C.PageDraws);
 	}
 	{
 		FBSFlatJson Arena, Maps, Grade;

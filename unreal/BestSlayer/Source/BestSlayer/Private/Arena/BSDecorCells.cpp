@@ -1,5 +1,7 @@
 #include "Arena/BSDecorCells.h"
 
+#include <cmath>
+
 int32 FBSDecorCell::TriangleCount() const
 {
 	int32 Count = 0;
@@ -62,13 +64,15 @@ namespace BSDecorCellsImpl
 		FVector Min = Items[0].Center, Max = Items[0].Center;
 		for (const FItem& Item : Items) { Grow(Min, Max, Item.Center); }
 		const FVector Size = Max - Min;
-		const int32 Axis = Size.X >= Size.Y && Size.X >= Size.Z ? 0 : (Size.Y >= Size.Z ? 1 : 2);
+		// un décor symétrique donne des égalités exactes, que le dernier bit d'un flottant ferait basculer : marge sur chaque choix
+		constexpr double Tie = 0.0137;
+		const int32 Axis = Size.X + Tie >= Size.Y && Size.X + Tie >= Size.Z ? 0 : (Size.Y + Tie >= Size.Z ? 1 : 2);
 		const auto Along = [Axis](const FVector& P) { return Axis == 0 ? P.X : (Axis == 1 ? P.Y : P.Z); };
-		if (Items.Num() > Rule.MaxTriangles && Along(Size) > Rule.MinSizeCm)
+		if (Items.Num() > Rule.MaxTriangles && Along(Size) > Rule.MinSizeCm + Tie)
 		{
 			// au milieu de la boîte, pas des triangles : une pièce très fine n'attire pas toutes les coupes.
 			// Les deux côtés sont servis : le premier et le dernier triangle le long de l'axe sont de part et d'autre du milieu.
-			const double Middle = (Along(Min) + Along(Max)) * 0.5;
+			const double Middle = (Along(Min) + Along(Max)) * 0.5 + Tie;
 			TArray<FItem> Low, High;
 			for (const FItem& Item : Items) { (Along(Item.Center) < Middle ? Low : High).Add(Item); }
 			Items.Empty();
@@ -105,4 +109,67 @@ TArray<FBSDecorCell> BSDecorCells::Split(const TArray<FBSDecorSource>& Sources, 
 	}
 	if (Items.Num() > 0) { Cut(Sources, Rule, Items, Slots, Out); }
 	return Out;
+}
+
+namespace BSDecorKeyImpl
+{
+	/** À augmenter si la façon de fabriquer les maillages change (BSDecorNanite, build_cour.py > NANITE). */
+	constexpr int64 DecorKeyVersion = 1;
+
+	struct FDecorHash
+	{
+		uint64 Value = 1469598103934665603ull;
+
+		void Add(int64 X)
+		{
+			for (int32 Byte = 0; Byte < 8; ++Byte)
+			{
+				Value = (Value ^ ((static_cast<uint64>(X) >> (Byte * 8)) & 0xffull)) * 1099511628211ull;
+			}
+		}
+
+		/** Moyenne arrondie. Le décalage éloigne les valeurs rondes, fréquentes ici, du bord d'un arrondi. */
+		void Mean(double Sum, int32 Count, double Step) { Add(static_cast<int64>(std::floor(Sum / FMath::Max(Count, 1) / Step + 0.3183))); }
+	};
+}
+
+FString BSDecorCells::Key(const TArray<FBSDecorMeshPart>& Parts)
+{
+	using namespace BSDecorKeyImpl;
+	FDecorHash H;
+	H.Add(DecorKeyVersion);
+	for (const FBSDecorMeshPart& Part : Parts)
+	{
+		H.Add(Part.Id);
+		H.Add(Part.Vertices.Num());
+		H.Add(Part.Triangles.Num());
+		for (const int32 T : Part.Triangles) { H.Add(T); }
+		// place et forme : chaque sommet pèse selon son rang, deux sommets échangés se voient
+		const auto Sum = [&H](const TArray<FVector>& From, double Step)
+		{
+			FVector Plain(0, 0, 0), Ranked(0, 0, 0);
+			for (int32 I = 0; I < From.Num(); ++I)
+			{
+				Plain = Plain + From[I];
+				Ranked = Ranked + From[I] * (1.0 + (I % 97) * 0.01);
+			}
+			for (const FVector& S : {Plain, Ranked})
+			{
+				H.Mean(S.X, From.Num(), Step);
+				H.Mean(S.Y, From.Num(), Step);
+				H.Mean(S.Z, From.Num(), Step);
+			}
+		};
+		Sum(Part.Vertices, 1e-5);
+		Sum(Part.Normals, 1e-6);
+		double R = 0.0, G = 0.0, B = 0.0, A = 0.0;
+		for (const FLinearColor& C : Part.Colors) { R += C.R; G += C.G; B += C.B; A += C.A; }
+		for (const double Channel : {R, G, B, A}) { H.Mean(Channel, Part.Colors.Num(), 1e-5); }
+	}
+	TCHAR Text[17] = {};
+	for (int32 I = 0; I < 16; ++I)
+	{
+		Text[I] = TEXT("0123456789abcdef")[(H.Value >> (60 - 4 * I)) & 0xfull];
+	}
+	return FString(Text);
 }

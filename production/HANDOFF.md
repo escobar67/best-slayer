@@ -11,12 +11,12 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
-- 2026-12-31, soir (Claude, fil « Alléger le jeu pour les PC modestes », PR posée sur la 582) : **moins de travail pour la carte graphique, sans PC.**
-  Décor de la Cour découpé en cellules serrées (`Arena/BSDecorCells`, A-35) : 404 000 triangles de décor envoyés par image en moyenne avant, 288 000 après ; 153 000 avant et 55 000 après pour une page d'ombre redessinée.
-  Le prix : 170 appels de dessin par passe au lieu de 47.
-  Ennemis allégés plus tôt et moins de particules de coup en qualité basse à haute (`Data/niveaux_qualite.json`, `Core/BSQualityLevel`, A-36) ; « très haute » ne change pas.
-  Mesure rejouable : `bash unreal/tools/perf/mesure_image.sh`.
-  **Attend le PC** : compilation MSVC, images par seconde, lignes P121 à P124 de `a-juger-sur-pc.md`. Aucun gain d'images par seconde n'est prouvé.
+- 2027-01-01 (Claude, fil « Alléger le jeu pour les PC modestes », PR 598 posée sur la 582) : **décor fixe de la Cour et de l'observatoire prêt à passer en Nanite** (A-37, demande de Juan David : « on cherche du AAA »).
+  `ABSCourArenaActor::BakeDecor` fabrique les maillages dans l'éditeur, `build_cour.py` les règle et les enregistre ; sans eux, le décor se construit au lancement comme avant. Couper pour comparer : `bs.Arena.Nanite 0`.
+  Calcul, Cour de nuit, par image : 404 000 triangles de décor dessinés à l'ancienne au départ, 288 000 avec les cellules, 54 000 une fois les maillages Nanite fabriqués, sans compter ce que Nanite dessine lui-même (son coût suit la taille à l'écran et ne se calcule pas ici) ; 25 appels de dessin par passe au lieu de 47.
+  Textures comptées : 160 Mo au plus pour une partie, rien à réduire (A-38, `unreal/tools/perf/mesure_textures.py`).
+  Lot du 31/12, dans la même PR : décor en cellules (A-35), ennemis et particules selon la qualité (`Data/niveaux_qualite.json`, A-36), « très haute » inchangée. Mesure : `bash unreal/tools/perf/mesure_image.sh`.
+  **Attend le PC** : compilation MSVC, `build_cour.py`, puis P150 à P154 de `a-juger-sur-pc.md`. Aucun gain d'images par seconde n'est prouvé. Premières API à regarder si MSVC refuse : `BSDecorNanite.cpp`.
 - 2026-12-31, nuit (Claude, fil « Vulcain », PR posée sur la 582) : **Vulcain n'est plus un robot forgeron** (demande de Juan David, Q-121). Nouveau buste peint au hub, vieux demi-dieu déchu, dark fantasy ;
   `FBSMenuHubOverlay::PaintSmith` refait (buste ancré au bas de l'écran, une seule ombre, texte plus grand, lueur et éclats animés) ; phrases sans acier ni forge ; ancien robot retiré de `render_lieux.py`.
   Images refaites par `unreal/tools/vulcain_buste.py`. Relu 8/10. **Attend le PC** : ligne P121 de `a-juger-sur-pc.md`.
