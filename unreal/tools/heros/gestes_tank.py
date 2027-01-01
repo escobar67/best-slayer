@@ -59,6 +59,11 @@ def bake(folder, out_json, notes):
     for f in range(3, 11):                     # le reciblage retourne les bras en une image : un arc régulier à la place
         for bone in ("arm_L", "arm_R", "forearm_R"):
             slam[bone][f] = between(slam[bone][2:3], slam[bone][11:12], np.array([((f - 2) / 9) ** 1.3]))[0]
+    stay = ramp(n, (0.02, 0), (0.15, 1), (0.66, 1), (1.15, 0))                                      # accroupi, pas plié en deux : le casque et le bouclier restent face au joueur
+    slam = bend(bend(slam, "torso", SIDE, -50 * stay), "head", SIDE, -20 * stay)
+    for bone in slam:
+        if bone.endswith("_L") and ("arm" in bone or "hand" in bone) or "shield" in bone or "bouclier" in bone:
+            slam[bone] = between(slam[bone], np.repeat(idle[bone][:1], n, 0), 0.75 * stay)
     end = guard(n)
     slam = {b: between(v, end[b], ramp(n, (0.66, 0), (1.15, 1))) for b, v in slam.items()}
     k.keep("attack", "Steel_Ability_GroundSmash_End, écrasement à 0,15 s", k.ground(slam), impact=0.15)
@@ -74,6 +79,7 @@ def bake(folder, out_json, notes):
     n = count(hit)
     end = guard(n)
     hit = {b: between(v, end[b], ramp(n, (0.10, 0), (0.33, 1))) for b, v in hit.items()}
+    hit = bend(hit, "torso", SIDE, -9 * ramp(n, (0, 0), (0.05, 1), (0.12, 1), (0.33, 0)))
     k.keep("hit", "Steel_HitReact_Front, resserré", k.ground(hit))
 
     # Mort : les genoux cèdent, il tient une seconde de trop, puis s'abat face contre terre, le bouclier sous lui

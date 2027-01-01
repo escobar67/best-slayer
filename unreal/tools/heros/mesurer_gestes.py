@@ -14,7 +14,7 @@ import sys
 import numpy as np
 
 OS = ["Hips", "Spine2", "Head"] + [s + b for s in ("Left", "Right") for b in ("Arm", "ForeArm", "Hand", "UpLeg", "Leg", "Foot", "ToeBase")]
-TURN, TWIST, STILL, SPAN, SLIDE, LOW = 60.0, 90.0, 0.1, 5, 10.0, 4.0
+TURN, TWIST, STILL, SPAN, SLIDE, LOW, AIR = 60.0, 90.0, 0.1, 5, 10.0, 4.0, 25.0
 NEXT = {"Hips": "Spine2", "Spine2": "Head", **{s + a: s + b for s in ("Left", "Right") for a, b in (("Arm", "ForeArm"), ("ForeArm", "Hand"), ("UpLeg", "Leg"), ("Leg", "Foot"), ("Foot", "ToeBase"))}}
 UNDER = {**{s + a: s + b for s in ("Left", "Right") for b, a in (("Arm", "ForeArm"), ("ForeArm", "Hand"), ("UpLeg", "Leg"), ("Leg", "Foot"))}}
 
@@ -48,6 +48,8 @@ def measure(rows):
     for side in ("Left", "Right"):
         toe = data[:, OS.index(side + "ToeBase"), :3]
         floor = np.percentile(toe[:, 2], 5)
+        if floor > AIR:                    # Sévère flotte : ses pieds ne touchent jamais le sol, rien ne glisse
+            continue
         for a, b in runs(toe[:, 2] < floor + LOW):
             if b - a < 2:
                 continue

@@ -1318,7 +1318,7 @@ def bake(folder, out_json, notes):
     n = len(plant[HAND])                       # la lame sort du sol coude près du corps, avant que le jeu ne reprenne l'attente (0,37 s)
     soil = pack.world(still, still)
     spots = {side: pack.world(plant, plant)[M + side + "Foot"][:, :3] for side in ("Left", "Right")}
-    w = ramp(n, (0, 0), (0.10, 1))[:, None] * [1, 1, 0]                                          # le jeu reprend l'attente à 0,37 s : les pieds se posent déjà à leur place
+    w = np.array([1.0, 1.0, 0.0])                                                              # les pieds tombent droit sur leur place de garde : rien ne glisse après le contact
     plant = pack.reach(plant, {side: v + (soil[M + side + "Foot"][0, :3] - v) * w for side, v in spots.items()})
     path = lambda *stops: np.stack([ramp(n, *[(t, p[i]) for t, p in stops]) for i in range(3)], 1)
     w = ramp(n, (0.19, 0), (0.24, 1), (0.50, 1), (0.64, 0))

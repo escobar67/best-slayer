@@ -84,7 +84,13 @@ def bake(folder, out_json, notes):
     run = crouch(run, 0.8)
     run = bend(run, "Hips", SIDE, 5)
     b = 2 * np.pi * np.arange(count(run)) / (count(run) - 1)
-    run = scythe(run, -38 + 7 * np.sin(b + 0.6), 26 + 7 * np.sin(2 * b + 0.8), 10 + 8 * np.sin(b))      # portée en arrière, elle fouette à chaque foulée
+    dst = pack.world(run, run)
+    wide = dst[M + "LeftArm"][:, :2] - dst[M + "RightArm"][:, :2]
+    yaw = np.degrees(np.arctan2(wide[:, 1], wide[:, 0]))
+    square = yaw.mean() + 0.35 * (yaw - yaw.mean())                                                  # épaules face à la proie : les pointes se lisent de face
+    for bone, share in (("Spine", 0.4), ("Spine1", 0.35), ("Spine2", 0.25)):
+        run = bend(run, bone, SPIN, -share * square)
+    run = scythe(run, 4 + 9 * np.sin(b + 0.6), 30 + 7 * np.sin(2 * b + 0.8), 8 * np.sin(b))             # portée haute sur le côté : sa lame dépasse toujours de face, elle fouette à chaque foulée
     k.keep("move", "Greystone Jog_Fwd ({:.1f} m/s au sol) pour les jambes, TravelMode_Fwd pour le buste".format(ground), run, loop=True)
 
     # Annonce : il se ramasse sous la faux levée, puis tremble au sommet. Le jeu l'étire à 0,55 s.
@@ -122,6 +128,7 @@ def bake(folder, out_json, notes):
     n = count(death)
     begin = {b: np.repeat(v[:1], n, 0) for b, v in idle.items()}
     death = {b: between(begin[b], v, ramp(n, (0, 0), (0.08, 1))) for b, v in death.items()}
+    death[HIPS][:, :2] = idle[HIPS][:1, :2] + 0.25 * (death[HIPS][:, :2] - idle[HIPS][:1, :2])            # soulevé sur place : il retombe là où il se tenait
     laid = scythe(death, 150, -3, 80)      # la faux retombe à plat avec le corps
     death["faux"] = between(death["faux"], laid["faux"], ramp(n, (0.55, 0), (0.85, 1)))
     k.keep("death", "Greystone Death, faux couchée", death, feet=False)

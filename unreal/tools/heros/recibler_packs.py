@@ -47,10 +47,12 @@ ALL_PACKS = {
     "gideon": {"root": "/Game/ParagonGideon/Characters/Heroes/Gideon", "mesh": "Meshes/Gideon"},
     "steel": {"root": "/Game/ParagonSteel/Characters/Heroes/Steel", "mesh": "Meshes/Steel"},
     "countess": {"root": "/Game/ParagonCountess/Characters/Heroes/Countess", "mesh": "Meshes/SM_Countess"},
+    "riktor": {"root": "/Game/ParagonRiktor/Characters/Heroes/Riktor", "mesh": "Meshes/Riktor"},
+    "sevarog": {"root": "/Game/ParagonSevarog/Characters/Heroes/Sevarog", "mesh": "Meshes/Sevarog"},
     "dramatic": {"root": "/Game/DramaticDeath", "mesh": "Demo/ControlRig/Characters/Mannequins/Meshes/SKM_Manny"},      # Darkania Works, CC-BY : à citer dans les crédits
 }
 PACKS = {k: ALL_PACKS[k] for k in {"severe": ("gideon",), "breche": ("steel",), "demain_9": ("greystone", "kwang", "gideon", "steel"), "faucheur": ("countess", "greystone"), "tank": ("steel",), "fissureur": ("steel",),
-                                   "contremaitre": ("steel", "greystone"), "grand_recycleur": ("steel",)}.get(WHO, ("greystone", "kwang"))}      # packs dont le héros prend ses gestes
+                                   "contremaitre": ("steel", "greystone", "riktor"), "grand_recycleur": ("steel", "sevarog")}.get(WHO, ("greystone", "kwang"))}      # packs dont le héros prend ses gestes
 if os.environ.get("BS_PACKS"):      # essai d'un pack de plus, sans refaire les autres
     PACKS = {k: ALL_PACKS[k] for k in os.environ["BS_PACKS"].split(",")}
 LIB = unreal.EditorAssetLibrary
@@ -113,7 +115,7 @@ SOURCE, TARGET = unreal.RetargetSourceOrTarget.SOURCE, unreal.RetargetSourceOrTa
 
 
 SUFFIX = "_" + WHO if OTHER else ""
-OURS = ("IK_" + WHO,) + tuple("RTG_" + k + SUFFIX for k in PACKS) + (("IK_steel", "IK_dramatic") if WHO == "breche" else ("IK_countess",) if WHO == "severe" else () if OTHER else ("IK_greystone", "IK_kwang"))
+OURS = ("IK_" + WHO,) + tuple("RTG_" + k + SUFFIX for k in PACKS) + (("IK_steel", "IK_dramatic") if WHO == "breche" else ("IK_countess",) if WHO == "severe" else ("IK_riktor",) if WHO == "contremaitre" else ("IK_sevarog",) if WHO == "grand_recycleur" else () if OTHER else ("IK_greystone", "IK_kwang"))
 
 
 def fresh(name, factory, kind):
@@ -225,6 +227,13 @@ def rigs():
 
 
 GESTES = {
+    "riktor": """Idle Idle_Combat Jog_Fwd Ability_Hook_Start Ability_Hook_Cast Ability_Hook_Pull Ability_Hook_Targeting Ability_Lockdown Ability_ShockingPunch Ability_ShockingPunch_v3
+        Ability_Ultimate Ability_Ultimate_Targeting_Pose PrimaryAttack_A_Slow PrimaryAttack_A_Slow_Recovery PrimaryAttack_B_Slow PrimaryAttack_B_Slow_Recovery PrimaryAttack_C_Slow PrimaryAttack_Air
+        Bound Cast Death_Fwd Emote_Taunt_BellyLaugh_T1 HitReact_Front HitReact_Left KnockBack Jump_Start Jump_Apex Jump_Land_Additive Jump_Recovery LevelStart Sprint_Fwd Stun_Start Stun_Loop
+        TravelMode_Start""".split(),
+    "sevarog": """Idle Jog_Fwd Walk_Fwd Swing1_Slow Swing1_Return2Idle Swing2_Slow Swing2_Return2Idle Swing3_Slow Swing3_Return2Idle Swing1_Medium Swing2_Medium Swing3_Medium Swing_In_Air Ultimate_Swing_120fps
+        Ultimate_Targeting Ultimate_Targeting_Loop Subjugation Soul_Siphon Soul_Siphon_Targeting Soul_Siphon_Targeting_Loop Bound Cast Death_front Hitreact_Front Hitreact_Left Knock_back LevelStart
+        Stun_Start Stun_Loop Jump_Land Speedburst Stage_4 Victory_Emote""".split(),
     "countess": """Primary_Attack_A_Normal Primary_Attack_B_Normal Primary_Attack_Normal Primary_Attack_A_Slow Primary_Attack_B_Slow Primary_Attack_Slow
         Ability_E Ability_Q Ability_RMB Ability_R_target_transition Ability_Ultimate Attack_Melee_Air Cast Death Hitreact_Fwd Knock_Bwd LevelStart Jump_Start Jump_Land TravelMode_Start""".split(),
     "dramatic": ["SK_DramaticDeath_06", "SK_DramaticDeath_10"],
