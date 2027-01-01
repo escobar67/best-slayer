@@ -4,7 +4,7 @@
 #include "UI/Menus/BSMenuCanvas.h"
 
 /**
- * Signe posé sur un boss à genoux : une lame d'or qui pointe sur lui entre deux mâchoires, et la touche d'attaque dessous quand le
+ * Signe posé sur un boss à genoux : une lame d'ivoire, cernée de noir, qui pointe sur lui entre deux mâchoires, et la touche d'attaque dessous quand le
  * héros est assez près. SANS moteur : dessiné sur IBSMenuCanvas, donc testé et regardé au cloud.
  */
 struct BESTSLAYER_API FBSExecutionSign

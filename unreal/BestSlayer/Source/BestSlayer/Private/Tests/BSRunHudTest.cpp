@@ -2521,6 +2521,7 @@ BS_TEST(FBSExecutionSignTest, "BestSlayer.Interface.SigneExecution")
 	BS_FALSE("de loin : le signe seul, sans touche", Far.HasText(TEXT("RT")));
 	BS_TRUE("à portée : la touche d'attaque", Near.HasText(TEXT("RT")));
 	BS_TRUE("ni phrase ni mot, la touche seulement", Near.Lines.Num() == 1 && Far.Lines.Num() == 0);
+	BS_TRUE("la touche se lit de loin", Near.Lines[0].Px >= 28.f);
 	const float Shut = Sign.Gap();
 	Sign.AgeS = 0.5f;
 	Sign.bCalm = false;
@@ -2535,10 +2536,10 @@ BS_TEST(FBSExecutionSignTest, "BestSlayer.Interface.SigneExecution")
 	{
 		for (int32 Col = 0; Col < 3; ++Col)
 		{
-			FBSRunHudZoom Big(Page, 3.f, 640.f * static_cast<float>(Col), 540.f * static_cast<float>(Row));
+			FBSRunHudZoom Big(Page, 1.2f, 640.f * static_cast<float>(Col), 540.f * static_cast<float>(Row));
 			FBSExecutionSign One;
-			One.X = 106.f;
-			One.Y = 70.f;
+			One.X = 266.f;
+			One.Y = 170.f;
 			One.AgeS = Col == 0 ? 0.08f : Col == 1 ? 0.25f : 0.5f;
 			One.bInReach = Row == 1;
 			One.Key = Col == 2 ? TEXT("RT") : TEXT("Clic gauche");

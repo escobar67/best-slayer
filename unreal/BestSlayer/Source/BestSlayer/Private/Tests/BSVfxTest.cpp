@@ -1913,7 +1913,7 @@ BS_TEST(FBSVfxBossExecutionTest, "BestSlayer.Vfx.Boss.EntailleDExecution")
 	{
 		FBSVfxSim S = BSVfxTestKit::Sim(C);
 		S.Density = 0.45f;
-		BSVfxRecipes::BossExecution(S, C, Hero, FVector(300, 0, 0), FVector(1, 0, 0), 560.f, 150.f);
+		BSVfxRecipes::BossExecution(S, C, Hero, FVector(300, 0, 0), FVector(200, 0, 280), FVector(1, 0, 0), 560.f, 150.f);
 		float Longest = 0.f;
 		for (const FBSVfxSpear& L : S.GetSpears())
 		{

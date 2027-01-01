@@ -3529,15 +3529,15 @@ namespace BSVfxRecipes
 		Sim.Add(C);
 	}
 
-	void BossExecution(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, FName HeroId, const FVector& Feet, const FVector& Dir, float HeightCm, float RadiusCm)
+	void BossExecution(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, FName HeroId, const FVector& Feet, const FVector& Impact, const FVector& Dir, float HeightCm, float RadiusCm)
 	{
 		const FBSVfxRamp& R = HeroId == TEXT("severe") ? Cfg.SevereRamp : HeroId == TEXT("breche") ? Cfg.BrecheRamp : HeroId == TEXT("demain_9") ? Cfg.DemainRamp : Cfg.FantassinRamp;
 		const FVector F = Flat(Dir);
 		const FVector Side = Yaw(F, 90.f);
 		const float H = FMath::Clamp(HeightCm, 300.f, 900.f);
-		const FVector Chest = Feet + UpZ * static_cast<double>(H * 0.5f);
+		const FVector Chest = Impact + F * static_cast<double>(RadiusCm * 0.5f);
 		// Devant le torse, côté caméra : l'entaille reste lisible sur le corps
-		const FVector Face = Chest - F * static_cast<double>(RadiusCm * 1.05f);
+		const FVector Face = Impact - F * static_cast<double>(RadiusCm * 0.15f);
 		Sim.FloorZ = static_cast<float>(Feet.Z);
 		// L'entaille : un seul trait, de la hanche à l'épaule et au-delà, puis sa contre-taille plus courte
 		for (int32 I = 0; I < 2; ++I)

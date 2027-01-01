@@ -19,6 +19,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Net/BSNetFixedZone.h"
+#include "Hero/Common/BSUltimateGauge.h"
 #include "Presentation/BSBossExecutionStage.h"
 #include "PvP/BSHeroRoster.h"
 #include "Vfx/BSVfxWorld.h"
@@ -850,6 +851,8 @@ void ABSBossBase::StrikeExecution()
 	Hit.Tag = Tag;
 	Hit.Direction = Away;
 	Rig->Land(Hit);
+	// Sa récompense ; la jauge de l'hôte fait foi, l'invité la suit
+	if (FBSUltimateGauge* Gauge = Rig->MutableGauge()) { Gauge->Add(ExecutionRules->UltShare * Gauge->MaxCharge); }
 }
 
 void ABSBossBase::CancelExecution()

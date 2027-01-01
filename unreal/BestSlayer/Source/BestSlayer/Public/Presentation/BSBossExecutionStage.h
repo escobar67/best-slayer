@@ -30,6 +30,10 @@ public:
 	static const FBSBossExecutionConfig* Rules(UWorld* World);
 	/** Resserrement de la caméra de ce héros (0 à 1) ; toujours 0 en mouvements réduits. */
 	static float CloseUpOf(const AActor& Hero);
+	/** Ce que la caméra de ce héros doit tenir pendant son geste : point frappé (monde) et hauteur de son bond (m). Faux : rien. */
+	static bool FocusOf(const AActor& Hero, FVector& OutChest, float& OutRiseM);
+	/** Torse du boss tel qu'il est posé ; Toward : d'où vient le coup (nul : au centre du torse). */
+	static FVector ChestOf(const ABSBossBase& Boss, const FBSBossExecutionConfig& Table, const AActor* Toward);
 	/** Le signe à montrer à ce joueur : place dans le monde, âge (s), et son héros est-il assez près. Faux : rien. */
 	bool GetSign(const APlayerController& Player, FVector& OutAt, float& OutAgeS, bool& bOutInReach) const;
 
@@ -46,6 +50,11 @@ private:
 		float AgeS = 0.f;
 		float BlowS = 0.f;
 		float EndS = 0.f;
+		/** Point frappé (monde), suivi jusqu'au coup ; pieds du héros au départ du bond, fente et bond voulus (m). */
+		FVector Chest = FVector::ZeroVector;
+		FVector2D Leap = FVector2D::ZeroVector;
+		/** Bond à cet instant (m). */
+		float RiseM = 0.f;
 		/** Un geste est à l'image : son clip tient le corps du héros. */
 		bool bShown = false;
 		/** Le boss l'a rendu avant la fin : le clip s'arrête dès que le héros bouge. */
@@ -58,6 +67,8 @@ private:
 	/** En ligne, seuls ces corps ralentissent, jusqu'à SlowUntil (s, temps réel). */
 	TArray<TWeakObjectPtr<ACharacter>> Slowed;
 	double SlowUntil = -1.0;
+	/** Fin de l'arrêt sur image, où le ralenti prend la suite (s, temps réel). */
+	double SlowFrom = -1.0;
 
 	UPROPERTY(Transient) TObjectPtr<UBSExecutionSignWidget> Sign;
 
@@ -67,6 +78,8 @@ private:
 	void ShowBlow(const FAct& Act, ABSBossBase& Boss);
 	void EndGesture(FAct& Act);
 	void SlowDown(ABSBossBase& Boss, ACharacter& Hero);
+	void SetPace(float Pace, float RealS);
+	void MoveBody(FAct& Act, const ABSBossBase* Boss);
 	void GiveBackPace();
 	void SeatSign();
 	APlayerController* LocalPlayer() const;

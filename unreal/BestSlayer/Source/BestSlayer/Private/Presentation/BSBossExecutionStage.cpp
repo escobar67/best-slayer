@@ -30,7 +30,10 @@ namespace BSBossExecutionStageDetail
 	const TCHAR* const StagedKey = TEXT("execution");
 	/** Rendu avant la fin, le héros quitte son geste dès qu'il va plus vite que cela (cm/s). */
 	constexpr double FreedSpeedCm = 60.0;
-	/** Le signe se pose sur le torse du boss affaissé : part de sa demi-hauteur, au-dessus de son milieu. */
+	/** Arrêt sur image, et recouvrement avec le ralenti qui suit (s). */
+	constexpr float StopPace = 0.f;
+	constexpr float JoinS = 0.05f;
+	/** Sans os de torse, le signe et le coup se posent là : part de la demi-hauteur du boss, au-dessus de son milieu. */
 	constexpr double SignLift = 0.12;
 	constexpr int32 SignZ = 9; // au-dessus de la pince (8), sous le HUD (10)
 }
@@ -92,6 +95,35 @@ float UBSBossExecutionStage::CloseUpOf(const AActor& Hero)
 	return Act ? Stage->Config.CloseUp(Act->AgeS, Act->BlowS, Act->EndS) : 0.f;
 }
 
+bool UBSBossExecutionStage::FocusOf(const AActor& Hero, FVector& OutChest, float& OutRiseM)
+{
+	const UWorld* World = Hero.GetWorld();
+	const UBSBossExecutionStage* Stage = World ? World->GetSubsystem<UBSBossExecutionStage>() : nullptr;
+	const FAct* Act = Stage ? Stage->Acts.FindByPredicate([&Hero](const FAct& One) { return One.bShown && One.Hero.Get() == &Hero; }) : nullptr;
+	if (!Act || Act->Chest.IsZero())
+	{
+		return false;
+	}
+	OutChest = Act->Chest;
+	OutRiseM = Act->RiseM;
+	return true;
+}
+
+FVector UBSBossExecutionStage::ChestOf(const ABSBossBase& Boss, const FBSBossExecutionConfig& Table, const AActor* Toward)
+{
+	const FBSExecutionChest* Chest = Table.Chests.Find(Boss.BossId);
+	const USkeletalMeshComponent* Mesh = Boss.GetMesh();
+	FVector At = Boss.GetActorLocation() + FVector(0.0, 0.0, Boss.GetCapsuleComponent()->GetScaledCapsuleHalfHeight() * BSBossExecutionStageDetail::SignLift);
+	if (Chest && Mesh && Mesh->DoesSocketExist(Chest->Bone)) { At = Mesh->GetSocketLocation(Chest->Bone) + FVector(0.0, 0.0, static_cast<double>(Chest->UpM) * 100.0); }
+	if (Toward && Chest)
+	{
+		const FVector Way = Toward->GetActorLocation() - At;
+		const double Far = Way.Size2D();
+		if (Far > 1.0) { At += FVector(Way.X, Way.Y, 0.0) / Far * FMath::Min(static_cast<double>(Chest->PadM) * 100.0, Far * 0.5); } // sa peau, du côté du coup
+	}
+	return At;
+}
+
 APlayerController* UBSBossExecutionStage::LocalPlayer() const
 {
 	APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
@@ -105,6 +137,11 @@ void UBSBossExecutionStage::Tick(float DeltaTime)
 	if (!World)
 	{
 		return;
+	}
+	if (SlowFrom >= 0.0 && World->GetRealTimeSeconds() >= SlowFrom)
+	{
+		SlowFrom = -1.0;
+		SetPace(Config.SlowPace, Config.SlowS);
 	}
 	GiveBackPace();
 	for (TActorIterator<ABSBossBase> It(World); It; ++It)
@@ -129,13 +166,14 @@ void UBSBossExecutionStage::Tick(float DeltaTime)
 		{
 			ACharacter* Hero = Act.Hero.Get();
 			const UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(Hero);
-			if (!Rig || Rig->IsDead() || Act.AgeS >= Act.EndS || (Act.bFreed && Hero->GetVelocity().Size2D() > BSBossExecutionStageDetail::FreedSpeedCm)) { EndGesture(Act); }
+			if (!Rig || Rig->IsDead() || Act.AgeS >= Act.EndS || (Act.bFreed && Act.RiseM < 0.2f && Hero->GetVelocity().Size2D() > BSBossExecutionStageDetail::FreedSpeedCm)) { EndGesture(Act); }
 			else if (Boss && !Act.bFreed)
 			{
 				// Les kits tournent encore le corps vers leur dernier geste : il regarde sa victime jusqu'au bout
 				const FVector To = Boss->GetActorLocation() - Hero->GetActorLocation();
 				if (To.SizeSquared2D() > 1.0) { Hero->SetActorRotation(FRotator(0.0, To.Rotation().Yaw, 0.0)); }
 			}
+			if (Act.bShown) { MoveBody(Act, Boss); }
 		}
 		bAnySign |= Act.Step == EBSExecutionStep::Open;
 		if (!Boss && !Act.bShown) { Acts.RemoveAt(I); }
@@ -183,6 +221,8 @@ void UBSBossExecutionStage::BeginGesture(FAct& Act, ABSBossBase& Boss, ACharacte
 	Act.BlowS = Gesture->BlowS;
 	Act.EndS = Gesture->EndS;
 	Act.bShown = true;
+	Act.Chest = ChestOf(Boss, Config, &Hero);
+	Act.RiseM = 0.f;
 	Act.bFreed = false;
 	if (UBSModelPresenter* Model = Hero.FindComponentByClass<UBSModelPresenter>())
 	{
@@ -191,7 +231,7 @@ void UBSBossExecutionStage::BeginGesture(FAct& Act, ABSBossBase& Boss, ACharacte
 		if (Clip.Length > 0.f)
 		{
 			// Le coup du clip tombe quand le boss le reçoit
-			const float HitS = Clip.Impact > 0.f ? Clip.Impact : Clip.Length * Gesture->ClipHitShare;
+			const float HitS = Name == Gesture->Fallback && Gesture->FallbackHitShare > 0.f ? Clip.Length * Gesture->FallbackHitShare : Clip.Impact > 0.f ? Clip.Impact : Clip.Length * Gesture->ClipHitShare;
 			Model->SetStagedClip(Name, Clip.Length * Gesture->BlowS / FMath::Max(HitS, 0.05f), BSBossExecutionStageDetail::StagedKey, false);
 		}
 	}
@@ -223,7 +263,7 @@ void UBSBossExecutionStage::ShowBlow(const FAct& Act, ABSBossBase& Boss)
 		const UCapsuleComponent* Body = Boss.GetCapsuleComponent();
 		Vfx->Play(At, 1.1f, [&](FBSVfxSim& Sim, const FBSVfxConfig& Cfg)
 		{
-			BSVfxRecipes::BossExecution(Sim, Cfg, Rig->HeroId, Feet, At - Hero->GetActorLocation(), Body->GetScaledCapsuleHalfHeight() * 2.f, Body->GetScaledCapsuleRadius());
+			BSVfxRecipes::BossExecution(Sim, Cfg, Rig->HeroId, Feet, Act.Chest, At - Hero->GetActorLocation(), Body->GetScaledCapsuleHalfHeight() * 2.f, Body->GetScaledCapsuleRadius());
 		});
 	}
 	UBSBossStage* Shaker = GetWorld()->GetSubsystem<UBSBossStage>();
@@ -241,6 +281,7 @@ void UBSBossExecutionStage::EndGesture(FAct& Act)
 	{
 		// La fin de partie a pu prendre le corps entre-temps : sa mise en scène reste
 		UBSModelPresenter* Model = Hero->FindComponentByClass<UBSModelPresenter>();
+		if (Model) { Model->DropStagedOffset(); } // coupé en plein bond, il retombe
 		if (Model && Model->IsStagedAs(BSBossExecutionStageDetail::StagedKey)) { Model->ClearStagedClip(); }
 	}
 	Act.Hero.Reset();
@@ -252,24 +293,53 @@ void UBSBossExecutionStage::SlowDown(ABSBossBase& Boss, ACharacter& Hero)
 	{
 		return;
 	}
+	Slowed = {&Boss, &Hero};
+	// L'image s'arrête sur l'impact, puis le ralenti prend la suite ; les deux se touchent, sans une image à pleine allure entre eux
+	const float StopS = Config.StopMs / 1000.f;
+	SlowFrom = GetWorld()->GetRealTimeSeconds() + static_cast<double>(StopS);
+	SetPace(BSBossExecutionStageDetail::StopPace, StopS + BSBossExecutionStageDetail::JoinS);
+}
+
+void UBSBossExecutionStage::SetPace(float Pace, float RealS)
+{
 	const UBSNetSubsystem* Net = UBSNetSubsystem::Of(this);
 	if (!Net || !Net->IsOnline())
 	{
 		// Seul : toute la partie ralentit, règles comprises, donc rien ne se décale
-		for (TActorIterator<ABSMatchDirector> It(GetWorld()); It; ++It) { It->SlowFor(Config.SlowPace, Config.SlowS); }
-		for (TActorIterator<ABSPracticeStage> It(GetWorld()); It; ++It) { It->SlowFor(Config.SlowPace, Config.SlowS); }
+		for (TActorIterator<ABSMatchDirector> It(GetWorld()); It; ++It) { It->SlowFor(Pace, RealS); }
+		for (TActorIterator<ABSPracticeStage> It(GetWorld()); It; ++It) { It->SlowFor(Pace, RealS); }
 		return;
 	}
 	// En ligne : l'horloge de la partie ne change jamais, chaque poste ne ralentit que ces deux corps
-	SlowUntil = GetWorld()->GetRealTimeSeconds() + static_cast<double>(Config.SlowS);
-	for (ACharacter* Each : {static_cast<ACharacter*>(&Boss), &Hero})
+	SlowUntil = GetWorld()->GetRealTimeSeconds() + static_cast<double>(RealS);
+	for (const TWeakObjectPtr<ACharacter>& Each : Slowed)
 	{
-		if (USkeletalMeshComponent* Mesh = Each->GetMesh())
-		{
-			Mesh->GlobalAnimRateScale = Config.SlowPace;
-			Slowed.AddUnique(Each);
-		}
+		if (USkeletalMeshComponent* Mesh = Each.IsValid() ? Each->GetMesh() : nullptr) { Mesh->GlobalAnimRateScale = Pace; }
 	}
+}
+
+void UBSBossExecutionStage::MoveBody(FAct& Act, const ABSBossBase* Boss)
+{
+	const ACharacter* Hero = Act.Hero.Get();
+	const UBSMatchHeroRig* Rig = UBSMatchHeroRig::Of(Hero);
+	const FBSExecutionGesture* Gesture = Rig ? Config.Of(Rig->HeroId) : nullptr;
+	UBSModelPresenter* Model = Hero ? Hero->FindComponentByClass<UBSModelPresenter>() : nullptr;
+	if (!Gesture || !Model)
+	{
+		return;
+	}
+	const FVector Feet = Hero->GetActorLocation() - FVector(0.0, 0.0, static_cast<double>(Hero->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
+	if (Boss && Act.Step == EBSExecutionStep::Rush)
+	{
+		// Il s'affaisse encore : le torse se suit jusqu'au coup, puis ne bouge plus
+		Act.Chest = ChestOf(*Boss, Config, Hero);
+		Act.Leap = Config.Leap(Rig->HeroId, static_cast<float>(FVector::Dist2D(Act.Chest, Feet)) / 100.f, static_cast<float>(Act.Chest.Z - Feet.Z) / 100.f);
+	}
+	const float Share = FBSBossExecutionConfig::LeapAt(*Gesture, Act.AgeS);
+	const FVector To = Act.Chest - Feet;
+	Act.RiseM = Share * static_cast<float>(Act.Leap.Y);
+	// Le corps seul quitte sa capsule : ni l'hôte ni les règles n'en savent rien
+	Model->SetStagedOffset(FVector(To.X, To.Y, 0.0).GetSafeNormal() * (static_cast<double>(Share) * Act.Leap.X * 100.0) + FVector(0.0, 0.0, static_cast<double>(Act.RiseM) * 100.0));
 }
 
 void UBSBossExecutionStage::GiveBackPace()
@@ -313,7 +383,7 @@ bool UBSBossExecutionStage::GetSign(const APlayerController& Player, FVector& Ou
 		return false;
 	}
 	const ABSBossBase* Boss = Best->Boss.Get();
-	OutAt = Boss->GetActorLocation() + FVector(0.0, 0.0, Boss->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() * BSBossExecutionStageDetail::SignLift);
+	OutAt = ChestOf(*Boss, Config, Mine);
 	OutAgeS = Best->AgeS;
 	bOutInReach = Nearest <= Gesture->ReachM * 100.f;
 	return true;

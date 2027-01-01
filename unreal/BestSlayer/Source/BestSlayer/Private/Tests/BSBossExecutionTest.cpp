@@ -13,6 +13,9 @@
 namespace BSBossExecutionTest
 {
 	const char* const Heroes[] = {"fantassin", "severe", "demain_9", "breche"};
+	/** Torse des boss étourdis, peau comprise, du centre du boss vers le héros (m) : os relevés par body-motion/etourdi.sh, plus up_m et pad_m. */
+	struct FChest { const char* Boss; float AheadM; float HeightM; };
+	const FChest Chests[] = {{"contremaitre", 0.99f + 1.2f, 4.39f}, {"mere_crachat", 0.83f + 1.f, 1.54f}, {"grand_recycleur", -0.22f + 1.3f, 2.12f + 0.9f}, {"astrarique", 0.17f + 1.2f, 1.88f}};
 
 	/** Ce que le vrai kit doit à la jauge, et ses dégâts, par seconde de frappe pleine. */
 	struct FKit { double Gauge = 0.0, Dps = 0.0; };
@@ -230,38 +233,57 @@ BS_TEST(FBSBossExecutionGestureTest, "BestSlayer.BossExecution.GesteEtDuree")
 
 BS_TEST(FBSBossExecutionCameraTest, "BestSlayer.BossExecution.HerosDansLImage")
 {
-	// Au plus serré, bras court et champ étroit : le héros reste entier, quels que soient le regard, le mur et le relevé du boss
+	// Au coup, pour chaque torse relevé sur les poses étourdies (etourdi.sh) : le héros, son bond et le point frappé tiennent dans
+	// l'image, et lui en prend au moins le quart, quels que soient le regard du joueur et le relevé du boss
 	const FBSBossExecutionConfig C = BSBossDuel::Execution();
-	int32 Lowered = 0;
-	for (const float Arm : {2.f, 3.2f, 4.5f, 6.8f, 8.2f})
+	for (const auto& Chest : BSBossExecutionTest::Chests)
 	{
-		for (const float Pitch : {-20.f, -10.f, 0.f, 8.f})
+		for (const char* Hero : BSBossExecutionTest::Heroes)
 		{
-			for (const float Fov : {64.f, 76.f, 90.f})
+			const FBSExecutionGesture& G = *C.Of(FName(Hero));
+			const float Gap = BSBossDuel::Body(FName(Chest.Boss)) + 0.38f + G.StandM - Chest.AheadM;
+			const FVector2D Leap = C.Leap(FName(Hero), Gap, Chest.HeightM);
+			// Ce que son arme ne couvre pas du chemin jusqu'au torse
+			BS_TRUE("sa lame atteint le torse", static_cast<double>(Gap - G.BladeM) - Leap.X < 0.15);
+			if (G.LeapM > 2.f) { BS_TRUE("à sa hauteur, pas au tibia", static_cast<double>(Chest.HeightM - G.HandM) - Leap.Y < 0.5); }
+			for (const float Arm : {2.5f, 3.6f})
 			{
-				for (const float Tilt : {0.f, 12.f, 26.5f, 43.f})
+				for (const float Pitch : {-20.f, -10.f, 0.f, 8.f})
 				{
 					FBSBossFraming::FScene Scene;
 					Scene.PitchDeg = Pitch;
-					Scene.VerticalFovDeg = Fov;
-					Scene.ArmM = FMath::Max(Arm - C.CloseM, 1.95f);
+					Scene.VerticalFovDeg = 76.f - C.CloseFovDeg;
+					Scene.ArmM = FMath::Min(Arm, C.CloseArmM);
 					FBSBossFraming::FShot Shot;
-					Shot.FovAddDeg = -C.CloseFovDeg;
-					const float Most = FBSBossFraming::HeroTiltDeg(Scene, Shot, C.HeroKeepM, C.HeroScreen);
-					// Même calcul que la caméra : jamais plus bas que la visée du joueur
-					Shot.TiltDeg = Tilt - FMath::Clamp(Tilt - Most, 0.f, Tilt);
-					Lowered += Shot.TiltDeg < Tilt ? 1 : 0;
-					FBSBossFraming::FPoint Shin;
-					Shin.HeightM = C.HeroKeepM;
-					FVector2D At;
-					BS_TRUE("le héros est devant la caméra", FBSBossFraming::Project(Scene, Shot, Shin, At));
-					if (Most >= 0.f) { BS_TRUE("ses jambes restent dans l'image", At.Y >= -static_cast<double>(C.HeroScreen) - 1e-3); }
-					else { BS_NEAR("sinon la caméra garde la visée du joueur", Shot.TiltDeg, 0.0, 1e-4); }
+					const float Rise = static_cast<float>(Leap.Y);
+					Shot.DropM = -Rise * C.CloseRiseShare;
+					FBSBossFraming::FPoint Point, Feet, Head;
+					Point.HeightM = Chest.HeightM;
+					Point.AheadM = Gap;
+					Feet.HeightM = Rise;
+					Head.HeightM = Rise + 1.8f;
+					Feet.AheadM = Head.AheadM = static_cast<float>(Leap.X);
+					Shot.TiltDeg = FBSBossFraming::BetweenDeg(Scene, Shot, Rise, Point);
+					FVector2D P, F, H;
+					BS_TRUE("devant la caméra", FBSBossFraming::Project(Scene, Shot, Point, P) && FBSBossFraming::Project(Scene, Shot, Feet, F) && FBSBossFraming::Project(Scene, Shot, Head, H));
+					BS_TRUE("le point frappé est dans l'image", FMath::Abs(P.Y) < 0.95);
+					BS_TRUE("le héros est entier", F.Y > -1.0 && H.Y < 1.0);
+					BS_TRUE("il tient un quart de l'image", (H.Y - F.Y) * 0.5 >= 0.25);
 				}
 			}
 		}
 	}
-	BS_TRUE("la règle sert", Lowered > 40);
+	// Le bond : plein au coup, au sol au départ et avant la fin
+	for (const char* Hero : BSBossExecutionTest::Heroes)
+	{
+		const FBSExecutionGesture& G = *C.Of(FName(Hero));
+		BS_NEAR("au sol au départ", FBSBossExecutionConfig::LeapAt(G, 0.f), 0.0, 1e-4);
+		BS_NEAR("plein au coup", FBSBossExecutionConfig::LeapAt(G, G.BlowS), 1.0, 1e-3);
+		BS_NEAR("au sol avant la fin", FBSBossExecutionConfig::LeapAt(G, G.EndS - 0.02f), 0.0, 1e-4);
+		for (float T = 0.f; T < G.EndS; T += 1.f / 60.f) { BS_TRUE("sans saut", FMath::Abs(FBSBossExecutionConfig::LeapAt(G, T + 1.f / 60.f) - FBSBossExecutionConfig::LeapAt(G, T)) < 0.15f); }
+	}
+	BS_TRUE("arrêt sur image de 3 à 5 images, puis près d'une demi-seconde de ralenti", C.StopMs >= 50.f && C.StopMs <= 84.f && C.SlowS >= 0.45f && C.SlowS <= 0.5f);
+	BS_TRUE("une part d'ultime, pas un ultime", C.UltShare >= 0.1f && C.UltShare <= 0.2f);
 	BS_PASS;
 }
 

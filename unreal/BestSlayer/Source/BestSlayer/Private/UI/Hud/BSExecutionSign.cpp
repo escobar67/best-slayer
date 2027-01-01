@@ -6,16 +6,20 @@
 namespace BSExecutionSignDetail
 {
 	constexpr FBSMenuColor SignInk{0.027f, 0.035f, 0.051f, 1.f};
-	/** Or des récompenses : un étourdissement est mérité, l'exécution est son prix. */
-	constexpr FBSMenuColor SignGold{1.f, 0.788f, 0.235f, 1.f};
-	constexpr FBSMenuColor SignPale{1.f, 0.93f, 0.7f, 1.f};
+	/** Ivoire : l'or reste aux récompenses ramassées. */
+	constexpr FBSMenuColor SignBone{0.86f, 0.82f, 0.73f, 1.f};
+	constexpr FBSMenuColor SignPale{1.f, 0.975f, 0.91f, 1.f};
+	/** Taille de la lame, lisible devant un boss de neuf mètres. */
+	constexpr float Size = 2.f;
 	constexpr float BladeHalfW = 11.f;
 	constexpr float BladeTop = 46.f;
 	constexpr float BladeTip = 34.f;
-	constexpr float RimPx = 4.f;
-	constexpr float KeyH = 40.f;
+	constexpr float RimPx = 4.5f;
+	constexpr float KeyH = 80.f;
 	constexpr float BeatsPerS = 2.f;
-	constexpr float RiseS = 0.18f;
+	constexpr float RiseS = 0.22f;
+	/** À l'ouverture, son contour s'écarte et s'éteint (s). */
+	constexpr float BurstS = 0.5f;
 }
 
 float FBSExecutionSign::Gap() const
@@ -32,11 +36,13 @@ void FBSExecutionSign::Paint(IBSMenuCanvas& C) const
 {
 	using namespace BSExecutionSignDetail;
 	const float In = bCalm ? 1.f : FMath::Clamp(AgeS / RiseS, 0.f, 1.f);
-	const float A = Alpha * In * (bInReach ? 1.f : 0.6f);
+	const float A = Alpha * FMath::Min(In * 3.f, 1.f) * (bInReach ? 1.f : 0.75f);
 	if (A <= 0.01f) { return; }
-	const float K = Zoom * (1.f + 0.6f * (1.f - In)); // il se pose sur le boss
+	// Il s'abat sur le boss, rebondit, puis bat
+	const float Beat = bCalm ? 0.f : 0.05f * (0.5f - 0.5f * FMath::Cos(AgeS * BeatsPerS * 2.f * PI)) + 0.18f * FMath::Sin(PI * FMath::Clamp((AgeS - RiseS) / 0.2f, 0.f, 1.f));
+	const float K = Zoom * Size * (1.f + 0.9f * (1.f - In) + Beat);
 	const auto At = [this, K](float Dx, float Dy) { return FBSMenuPoint{X + Dx * K, Y + Dy * K}; };
-	if (bInReach) { C.Glow({X - 6.f * K, Y - 34.f * K, 12.f * K, 60.f * K}, 26.f * K, SignGold.WithA(0.28f * A)); }
+	if (bInReach) { C.Glow({X - 6.f * K, Y - 34.f * K, 12.f * K, 60.f * K}, 26.f * K, SignBone.WithA(0.28f * A)); }
 
 	// La lame, pointe en bas : talon, garde, fil clair d'un seul côté
 	const auto Blade = [&](float Grow, const FBSMenuColor& Tint)
@@ -45,8 +51,15 @@ void FBSExecutionSign::Paint(IBSMenuCanvas& C) const
 		C.Poly({At(-3.f - Grow, -BladeTop - Grow), At(3.f + Grow, -BladeTop - Grow), At(3.f + Grow, -24.f), At(-3.f - Grow, -24.f)}, Tint);
 		C.Poly({At(-17.f - Grow, -30.f - Grow), At(17.f + Grow, -30.f - Grow), At(13.f + Grow, -24.f + Grow), At(-13.f - Grow, -24.f + Grow)}, Tint);
 	};
-	Blade(RimPx, SignInk.WithA(0.8f * A));
-	Blade(0.f, SignGold.WithA(A));
+	if (const float Spread = AgeS / BurstS; !bCalm && Spread < 1.f)
+	{
+		// Un losange net qui s'écarte, sans voile sur le boss
+		const float Out = 10.f + 34.f * Spread;
+		const TArray<FBSMenuPoint> Edge = {At(0.f, -18.f - BladeHalfW - Out), At(BladeHalfW + Out, -12.f), At(0.f, BladeTip + Out * 1.4f), At(-BladeHalfW - Out, -12.f), At(0.f, -18.f - BladeHalfW - Out)};
+		C.Stroke(Edge, 4.f * K * (1.f - Spread), SignPale.WithA(0.9f * A * (1.f - Spread)));
+	}
+	Blade(RimPx, SignInk.WithA(0.92f * A));
+	Blade(0.f, SignBone.WithA(A));
 	C.Poly({At(0.f, -18.f - BladeHalfW), At(BladeHalfW, -18.f), At(0.f, BladeTip)}, SignPale.WithA(A));
 
 	// Deux mâchoires qui se referment sur elle
@@ -54,12 +67,12 @@ void FBSExecutionSign::Paint(IBSMenuCanvas& C) const
 	for (const float Side : {-1.f, 1.f})
 	{
 		const TArray<FBSMenuPoint> Jaw = {At(Side * (Open + 12.f), -24.f), At(Side * Open, 0.f), At(Side * (Open + 12.f), 24.f)};
-		C.Stroke(Jaw, 9.f * K, SignInk.WithA(0.75f * A));
-		C.Stroke(Jaw, 4.5f * K, (bInReach ? SignPale : SignGold).WithA(A));
+		C.Stroke(Jaw, 11.f * K, SignInk.WithA(0.9f * A));
+		C.Stroke(Jaw, 4.5f * K, (bInReach ? SignPale : SignBone).WithA(A));
 	}
 	if (bInReach && !Key.IsEmpty())
 	{
 		const float H = KeyH * Zoom;
-		BSKeyGlyph::Draw(C, X - BSKeyGlyph::Width(C, Key, H) * 0.5f, Y + (BladeTip + 18.f) * Zoom + H * 0.5f, Key, H, A);
+		BSKeyGlyph::Draw(C, X - BSKeyGlyph::Width(C, Key, H) * 0.5f, Y + (BladeTip + 18.f) * Zoom * Size + H * 0.5f, Key, H, A);
 	}
 }

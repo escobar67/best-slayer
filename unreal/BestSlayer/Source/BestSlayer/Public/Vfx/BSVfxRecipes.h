@@ -224,9 +224,9 @@ namespace BSVfxRecipes
 	/**
 	 * Coup d'exécution d'un boss étourdi (bosses.json > execution) : une entaille immense, à la taille du boss et dans la couleur
 	 * du héros, le traverse en biais ; sa ferraille part derrière lui et la pierre se lève dans le sens de son recul.
-	 * Feet : sous le boss. Dir : du héros vers lui. HeightCm, RadiusCm : sa taille.
+	 * Feet : sous le boss. Impact : point frappé, sur la peau de son torse, du côté du héros. Dir : du héros vers lui. HeightCm, RadiusCm : sa taille.
 	 */
-	BESTSLAYER_API void BossExecution(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, FName HeroId, const FVector& Feet, const FVector& Dir, float HeightCm, float RadiusCm);
+	BESTSLAYER_API void BossExecution(FBSVfxSim& Sim, const FBSVfxConfig& Cfg, FName HeroId, const FVector& Feet, const FVector& Impact, const FVector& Dir, float HeightCm, float RadiusCm);
 
 	// --- Objets (Items/) : couleur de l'effet, `vfx.json > items` ---
 

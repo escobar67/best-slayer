@@ -23,7 +23,7 @@ struct BESTSLAYER_API FBSBossCamera
 	/** Longueur du bras (cm), recul de boss compris. */
 	float ArmLengthCm(const FBSCameraData& Data) const;
 	/** Descente de l'objectif (cm), à poser en négatif dans SocketOffset.Z du bras. */
-	float DropCm() const { return Lens.Drop.Value * 100.f; }
+	float DropCm() const { return (Lens.Drop.Value - CloseRiseM) * 100.f; }
 	/** Relevé de l'image (degrés). */
 	float GetTiltDeg() const { return Lens.Tilt.Value - CloseTiltDeg; }
 	/** Part de ce relevé que la visée ne suit pas (degrés) : voir UBSHeroViewComponent::NoteAimDrop. */
@@ -36,8 +36,10 @@ private:
 	const ABSBossBase* Choose(const ACharacter& Hero, double RangeCm);
 
 	float FightShare = 0.f;
-	/** Exécution d'un boss : bras raccourci (m), champ resserré et image rabaissée (degrés) à cet instant. */
+	/** Exécution d'un boss, à cet instant : part du bras (0 à 1) ramenée à CloseArmM, montée de l'objectif (m), champ resserré et image rabaissée (degrés) à cet instant. */
+	float CloseShare = 0.f;
 	float CloseArmM = 0.f;
+	float CloseRiseM = 0.f;
 	float CloseFovDeg = 0.f;
 	float CloseTiltDeg = 0.f;
 	/** Temps écoulé depuis que le boss cadré est à terre. */

@@ -222,11 +222,21 @@ FBSAnimClip UBSModelPresenter::ResolveClip(const FString& Asset)
 
 void UBSModelPresenter::SetBodyLift(float LiftCm)
 {
+	BodyLiftCm = LiftCm;
 	const ACharacter* Character = Cast<ACharacter>(GetOwner());
 	if (USkeletalMeshComponent* SkMesh = Character ? Character->GetMesh() : nullptr)
 	{
-		SkMesh->SetRelativeLocation(MeshBaseLocation + CorpseOffsetCm + FVector(0.f, 0.f, LiftCm));
+		SkMesh->SetRelativeLocation(MeshBaseLocation + CorpseOffsetCm + StagedOffsetCm + FVector(0.f, 0.f, LiftCm));
 	}
+}
+
+void UBSModelPresenter::SetStagedOffset(const FVector& WorldCm)
+{
+	const AActor* Body = GetOwner();
+	bStagedDrop = false;
+	if (!Body || (WorldCm.IsNearlyZero() && StagedOffsetCm.IsNearlyZero())) { return; }
+	StagedOffsetCm = Body->GetActorRotation().UnrotateVector(WorldCm);
+	SetBodyLift(BodyLiftCm);
 }
 
 bool UBSModelPresenter::ShowsKitProps() const
@@ -494,6 +504,12 @@ void UBSModelPresenter::LightLimb()
 void UBSModelPresenter::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	if (bStagedDrop)
+	{
+		StagedOffsetCm = FMath::VInterpTo(StagedOffsetCm, FVector::ZeroVector, DeltaTime, 14.f);
+		if (StagedOffsetCm.Size() < 1.0) { StagedOffsetCm = FVector::ZeroVector; bStagedDrop = false; }
+		SetBodyLift(BodyLiftCm);
+	}
 	TintOverlay();
 	if (!Anim())
 	{

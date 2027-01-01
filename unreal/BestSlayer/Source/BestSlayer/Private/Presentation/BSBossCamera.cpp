@@ -67,8 +67,13 @@ void FBSBossCamera::Update(const ACharacter& Hero, USpringArmComponent& Boom, fl
 	// Un bras plus court ne traverse aucun mur, et la visée ne bouge pas : le joueur garde sa caméra
 	const FBSBossExecutionConfig* Execution = UBSBossExecutionStage::Rules(Hero.GetWorld());
 	const float Close = Execution ? UBSBossExecutionStage::CloseUpOf(Hero) : 0.f;
-	CloseArmM = Close > 0.f ? Close * Execution->CloseM : 0.f;
+	FVector ChestAt = FVector::ZeroVector;
+	float HeroRiseM = 0.f;
+	const bool bFocus = Close > 0.f && UBSBossExecutionStage::FocusOf(Hero, ChestAt, HeroRiseM);
+	CloseShare = Close;
+	CloseArmM = Close > 0.f ? Execution->CloseArmM : 0.f;
 	CloseFovDeg = Close > 0.f ? Close * Execution->CloseFovDeg : 0.f;
+	CloseRiseM = bFocus ? Close * HeroRiseM * Execution->CloseRiseShare : 0.f;
 	CloseTiltDeg = 0.f;
 
 	FBSBossFraming Rules = P.BossFraming;
@@ -147,16 +152,15 @@ void FBSBossCamera::Update(const ACharacter& Hero, USpringArmComponent& Boom, fl
 		if (RealM < WantM - 0.01f) { Scene.FreeArmM = RealM; }
 	}
 	Lens.Step(Rules, P.BossPace, &Scene, DeltaSeconds);
-	if (Close > 0.f)
+	if (bFocus)
 	{
-		// De plus près, l'image relevée vers le boss couperait celui qui frappe : elle se rabaisse juste assez pour lui
+		// L'image pose celui qui frappe en bas, à la hauteur de son bond, et garde le torse qu'il frappe ; sa visée ne bouge pas
 		FBSBossFraming::FScene Near = Scene;
 		Near.ArmM = ArmLengthCm(Data) / 100.f;
 		FBSBossFraming::FShot Shot;
-		Shot.DropM = Lens.Drop.Value;
+		Shot.DropM = Lens.Drop.Value - CloseRiseM;
 		Shot.FovAddDeg = Lens.Fov.Value - CloseFovDeg;
-		const float Most = FBSBossFraming::HeroTiltDeg(Near, Shot, Execution->HeroKeepM, Execution->HeroScreen);
-		CloseTiltDeg = Close * FMath::Clamp(Lens.Tilt.Value - Most, 0.f, FMath::Max(Lens.Tilt.Value, 0.f));
+		CloseTiltDeg = Close * (Lens.Tilt.Value - FBSBossFraming::BetweenDeg(Near, Shot, HeroRiseM, Place(ChestAt, 0.f)));
 	}
 	if (Own) { Own->SetBossStance(Lens.Shoulder.Value * 100.f, Lens.Tilt.Value > BossCameraRaisedDeg ? P.BossPace.CornerHoldS : 0.f); }
 }
@@ -166,5 +170,5 @@ float FBSBossCamera::ArmLengthCm(const FBSCameraData& Data) const
 	const float Plain = Data.Distance + Data.BossFightExtraDistance * FightShare + Lens.Arm.Value;
 	// Jamais si près que le héros s'effacerait devant la caméra (hero_hide_distance_m, et sa marge de retour)
 	const float Nearest = FMath::Min(Plain, FBSPresentationData::Get().HeroHideDistanceM * 1.5f);
-	return FMath::Max(Plain - CloseArmM, Nearest) * 100.f;
+	return FMath::Max(FMath::Lerp(Plain, FMath::Min(Plain, CloseArmM), CloseShare), Nearest) * 100.f;
 }
