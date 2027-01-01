@@ -143,7 +143,10 @@ def bake(folder, out_json, notes):
     three = bend(three, "Hips", SIDE, ramp(n, (0, 0), (0.18, -10), (0.333, 2), (0.55, 0), (0.8, 0)))
     three = upright(three, ramp(n, (0.22, 0), (0.333, 1), (0.52, 1), (0.74, 0)))
     three = hands(three, left=(64, 26, -12), right=(64, 26, -12), w=ramp(n, (0.28, 0), (0.35, 1), (0.52, 1), (0.74, 0)))
-    k.keep("kit__combo_3", "Gideon Cosmic_Rift, bras au ciel puis abattus", settle(three, 0.50), impact=0.333, how="fixe", feet=False)
+    follow = ramp(n, (0.20, 0), (0.28, 12), (0.36, -10), (0.48, -26), (0.80, 0))       # le buste finit le geste, puis revient
+    three = bend(bend(bend(three, "Hips", SPIN, 0.35 * follow), "Spine1", SPIN, 0.65 * follow), "Head", SPIN, -0.5 * follow)
+    three = bend(three, "Spine1", SIDE, ramp(n, (0.30, 0), (0.40, 12), (0.80, 0)))
+    k.keep("kit__combo_3", "Gideon Cosmic_Rift, bras au ciel puis abattus", settle(three, 0.62), impact=0.333, how="fixe", feet=False)
 
     # --- charge : le jeu échange les deux bras de ce geste (presentation.json > charge_pose.mirror_arms), on les échange donc d'avance ---
     t2 = np.arange(2 * FPS + 1) / FPS
@@ -254,14 +257,14 @@ def bake(folder, out_json, notes):
         hang = sample(rest, np.zeros(n))
         return {b: hang[b] if b in LEGS else v for b, v in tracks.items()}
     def rising(n):
-        up = legs(with_legs(pose("TravelMode_Hover_Fwd", 0.5, n), n), (6, 4), (12, 10))
+        up = legs(with_legs(pose("TravelMode_Hover_Fwd", 0.5, n), n), (-16, 4), (-10, 6))
         up = bend(bend(up, "Hips", SIDE, -6.0), "Spine1", SIDE, -8.0)
         return hands(up, left=(30, -30, -46), right=(30, -30, -46))
     def summit(n):
-        up = legs(with_legs(pose("CosmicRift", 0.5, n), n), (-46, 62), (-22, 48))
+        up = legs(with_legs(pose("CosmicRift", 0.5, n), n), (-36, 42), (-32, 22))
         return hands(bend(up, "Hips", SPIN, -14.0), left=(66, 4, 8), right=(66, 10, -2))
     def falling(n):
-        up = legs(with_legs(pose("CosmicRift", 0.5, n), n), (-16, 8), (4, 14))
+        up = legs(with_legs(pose("CosmicRift", 0.5, n), n), (-16, 8), (-12, 8))
         up = bend(bend(up, "Hips", SIDE, 10.0), "Head", SIDE, 8.0)
         return hands(up, left=(40, -8, 58), right=(52, -4, 40))
 

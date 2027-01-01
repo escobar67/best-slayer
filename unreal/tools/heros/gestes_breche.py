@@ -271,21 +271,21 @@ def bake(folder, out_json, notes):
     k.keep("kit__ult_windup", "ramassé, puis les deux poings montent au ciel, corps arqué", wind)
     last = {b: v[-1:] for b, v in k.ready["kit__ult_windup"].items()}
 
-    ult = part(smash, [(0, 0.05), (0.25, 0.07), (0.30, 0.21), (0.40, 0.30), (0.62, 0.48), (0.86, 0.66), (1.20, 0.80)])
+    ult = part(smash, [(0, 0.05), (0.25, 0.07), (0.275, 0.21), (0.40, 0.30), (0.62, 0.48), (0.86, 0.66), (1.20, 0.80)])
     n = count(ult)
     ult[HIPS][:, :2] = 0
-    ult = {b: between(np.repeat(last[b], n, 0), v, ramp(n, (0.25, 0), (0.30, 1))) for b, v in ult.items()}
-    down = ramp(n, (0.25, 0), (0.30, 1), (0.62, 1), (0.95, 0))
+    ult = {b: between(np.repeat(last[b], n, 0), v, ramp(n, (0.25, 0), (0.275, 1))) for b, v in ult.items()}
+    down = ramp(n, (0.25, 0), (0.275, 1), (0.62, 1), (0.95, 0))
     ground = feet(ult)
     base = {s: v.copy() for s, v in ground.items()}
     ground["Left"] = base["Left"] + np.stack([12 * down, 22 * down, 0 * down], 1)
     ground["Right"] = base["Right"] + np.stack([-10 * down, -22 * down, 0 * down], 1)
-    ult = shift(ult, y=ramp(n, (0.25, 0), (0.30, 10), (0.62, 6), (1.0, 0)), z=ramp(n, (0.25, 0), (0.30, -22), (0.38, -8), (0.47, -20), (0.58, -14), (0.95, 0)))
+    ult = shift(ult, y=ramp(n, (0.25, 0), (0.30, 10), (0.62, 6), (1.0, 0)), z=ramp(n, (0.25, 0), (0.275, -22), (0.38, -8), (0.47, -20), (0.58, -14), (0.95, 0)))
     ult = bend(ult, "Hips", SIDE, -14 * down)
     ult = bend(ult, "Spine1", SIDE, -24 * down)
     ult = bend(ult, "Neck", SIDE, -26 * down)
     ult = bend(ult, "Head", SIDE, -22 * down)
-    fists = ramp(n, (0.25, 0), (0.30, 1), (0.60, 1), (0.84, 0))
+    fists = ramp(n, (0.25, 0), (0.275, 1), (0.60, 1), (0.84, 0))
     thud = ramp(n, (0.30, 0), (0.37, 5), (0.45, 0))
     ult = place(ult, left=np.stack([24 + 0 * thud, 56 + 0 * thud, 11 + thud], 1), right=np.stack([24 + 0 * thud, 56 + 0 * thud, 11 + thud], 1), w=fists)
     k.keep("kit__ultimate", "Steel GroundSmash_End, les deux poings plantés au sol, tête levée, bassin qui rebondit, redressé dès 0,62 s", settle(pack.reach(ult, ground), 0.80), impact=0.30, how="fixe")
@@ -321,21 +321,35 @@ def bake(folder, out_json, notes):
     big = bend(big, "Hips", SPIN, ramp(n, (0, 4), (0.06, 16), (0.20, 16), (0.42, 0)))
     k.keep("kit__hit_heavy", "Steel KnockBack_Bwd sur des pieds qui reculent d'un pas, puis le corps retombe vers l'avant", settle(pack.reach(big, ground), 0.50))
 
-    # --- mort : il chancelle, un genou, une main, puis tombe sur le dos ; le bassin rebondit ---
-    drop = part(take("Death_B"), [(0, 0.0), (0.30, 0.50), (0.72, 1.06), (1.02, 1.24)])
-    dst = pack.world(drop, drop)
-    left = dst[M + "LeftUpLeg"][:, :2] - dst[M + "RightUpLeg"][:, :2]
-    yaw = np.degrees(np.unwrap(np.arctan2(left[:, 1], left[:, 0])))
-    drop[HIPS][:, :2] *= 0.4
-    drop = bend(drop, "Hips", SPIN, -0.75 * (yaw - yaw[0]))
-    fall = part(pack.model_clip("Death01", FPS), [(0, 0.96), (0.22, 1.10), (0.44, 1.34), (1.38, 2.40)])
-    drop = join([(drop, 0), (fall, 0.30)])
-    n = count(drop)
-    drop = {b: between(v, drop[b], ramp(n, (0, 0), (0.14, 1))) for b, v in still(n).items()}
-    drop = bend(drop, "Spine1", SIDE, -ramp(n, (0, 0), (0.07, 18), (0.28, 0)))
-    drop = place(drop, right=(44, -14, 10), w=ramp(n, (0.74, 0), (0.94, 1), (1.14, 1), (1.34, 0)))
-    drop = shift(drop, z=ramp(n, (1.26, 0), (1.34, 7), (1.44, 0), (1.50, 2), (1.58, 0)))
-    k.keep("Death01", "Steel Death_B jusqu'au genou, main au sol, puis chute sur le dos du modèle, rebond du bassin", drop)
+    # --- mort : genou à 0,33 s, bassin à 0,57 s, dos à 0,85 s ; à chaque image, le point le plus bas du corps touche le sol ---
+    n = int(2.4 * FPS) + 1
+    up = still(n)
+    here = feet(up)
+    knee = shift(up, y=-4, z=47 - up[HIPS][:, 2])
+    for bone, axis, deg in (("Hips", SIDE, 8), ("Hips", ROLL, -8), ("Spine1", SIDE, 16), ("Head", SIDE, 24), ("RightFoot", SIDE, 48)):
+        knee = bend(knee, bone, axis, deg)
+    knee = pack.reach(knee, {"Left": here["Left"] + [6, 8, 0], "Right": here["Right"] * [1, 0, 0] + [-4, -46, 16]})
+    knee = place(hands(knee, left=(10, 24, -38)), right=(40, 8, 8))
+    sit = shift(up, y=-40, z=15 - up[HIPS][:, 2])
+    for bone, axis, deg in (("Hips", SIDE, -38), ("Spine1", SIDE, 12), ("Head", SIDE, 22)):
+        sit = bend(sit, bone, axis, deg)
+    sit = pack.reach(sit, {"Left": here["Left"] + [8, 10, 0], "Right": here["Right"] * [1, 0, 1] + [-10, 12, 0]})
+    sit = place(sit, left=(50, -26, 9), right=(50, -26, 9))
+    down = pack.model_clip("Death01", FPS)
+    lie = sample(down, np.linspace(1.9, down[0], n))
+    lie[HIPS][:, :2] += -lie[HIPS][:1, :2] + [0, -48]
+    fall = {b: between(between(between(up[b], knee[b], ramp(n, (0.04, 0), (0.33, 1))), sit[b], ramp(n, (0.38, 0), (0.57, 1))), lie[b], ramp(n, (0.60, 0), (0.86, 1))) for b in up if b in lie}
+    fall = bend(fall, "Spine1", SIDE, -ramp(n, (0, 0), (0.07, 20), (0.24, 0)))      # le choc d'abord
+    fall = bend(fall, "Head", SIDE, -ramp(n, (0.80, 0), (0.88, 14), (1.0, 0)))
+
+    def touch(tracks):
+        dst = pack.world(tracks, tracks)
+        low = [v for v in k.soles(dst).values()] + [dst[M + b][:, 2] - r for b, r in (("Hips", 13), ("LeftLeg", 7), ("RightLeg", 7), ("Spine2", 12), ("Head", 9), ("LeftHand", 4), ("RightHand", 4))]
+        return np.min(low, axis=0)
+    fall = shift(fall, z=-touch(fall))
+    steps = feet(fall)
+    fall = shift(fall, z=ramp(n, (0.57, 0), (0.63, 5), (0.70, 0), (0.88, 0), (0.95, 4), (1.03, 0)))      # le bassin rebondit, les pieds restent au sol
+    k.keep("Death01", "attente de Steel : genou à terre, assis, puis le dos du modèle ; rebond du bassin", pack.reach(fall, steps))
 
     for name in ("kit__combo_1", "kit__combo_2", "kit__combo_3", "kit__charge_release", "kit__ultimate", "kit__dash_attack", "kit__run_stop", "kit__hit_front", "kit__hit_heavy"):
         joins[name + " (fin) vers attente"] = gaps(k.at(name, k.report[name]["duree_s"])[1], 0, k.at("Idle_Shield_Loop", 0)[1], 0)

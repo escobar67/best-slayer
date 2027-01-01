@@ -244,6 +244,11 @@
 				"run_stop": "kit__run_stop",
 				"charge": "kit__charge_hold",
 				"charge_release": "kit__charge_release",
+				"charge_pose": {
+					"_doc": "L'onde et l'arrêt sur image partent avec le signal : le relâché s'ouvre sur sa pose d'impact, sans fondu, sinon l'arrêt fige le poing encore armé.",
+					"release_lead_s": 0.0,
+					"release_blend_s": 0.0
+				},
 				"skill": "kit__guard_up",
 				"skill_alt": "kit__skill_throw",
 				"jump_cancel": "kit__leap",

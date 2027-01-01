@@ -161,7 +161,8 @@ void FBSRosterAnimator::OnMove(EBSRosterAnim Move, float HoldS)
 		break;
 	case EBSRosterAnim::PlungeLand:
 		// Chute du rempart et bélier : la frappe tombe avec le signal
-		Strike(Move, HoldTime, RosterStrike, 0.f);
+		// Sans fondu : l'arrêt sur image du choc suit aussitôt et figerait la pose d'avant
+		Play(Move, HoldTime, RosterStrike, Config.Get(Move).Impact, 0.f);
 		break;
 	case EBSRosterAnim::Dive:
 	case EBSRosterAnim::DiveBounce:

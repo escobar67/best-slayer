@@ -323,10 +323,10 @@
    "duree_s": 1.2,
    "boucle": false,
    "pied_le_plus_bas_cm": 0.0,
-   "secousse_main_cm": 92.7,
+   "secousse_main_cm": 171.2,
    "impact_s": 0.3,
    "mains_ecart_cm": [
-    23.9,
+    23.8,
     24.0
    ],
    "bassin_course_cm": [
@@ -370,20 +370,20 @@
    ]
   },
   "Death01": {
-   "source": "Steel Death_B jusqu'au genou, main au sol, puis chute sur le dos du modèle, rebond du bassin",
+   "source": "attente de Steel : genou à terre, assis, puis le dos du modèle ; rebond du bassin",
    "images_par_s": 60,
    "duree_s": 2.4,
    "boucle": false,
    "pied_le_plus_bas_cm": -0.0,
-   "secousse_main_cm": 6.2,
+   "secousse_main_cm": 2.9,
    "mains_ecart_cm": [
-    17.7,
-    43.2
+    13.0,
+    39.0
    ],
    "bassin_course_cm": [
-    6.6,
-    71.9,
-    73.1
+    0.6,
+    40.0,
+    79.7
    ]
   }
  },

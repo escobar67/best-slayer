@@ -78,15 +78,15 @@
    "duree_s": 0.8,
    "boucle": false,
    "pied_le_plus_bas_cm": 7.77,
-   "secousse_main_cm": 26.8,
+   "secousse_main_cm": 22.9,
    "impact_s": 0.333,
    "mains_ecart_cm": [
-    59.9,
-    61.2
+    66.0,
+    52.1
    ],
    "bassin_course_cm": [
     3.7,
-    10.7,
+    10.6,
     17.8
    ]
   },
@@ -305,7 +305,7 @@
    "images_par_s": 60,
    "duree_s": 6.0,
    "boucle": false,
-   "pied_le_plus_bas_cm": 17.93,
+   "pied_le_plus_bas_cm": 8.95,
    "secousse_main_cm": 1.5,
    "mains_ecart_cm": [
     62.7,

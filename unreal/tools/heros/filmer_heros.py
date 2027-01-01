@@ -74,7 +74,7 @@ class Film:
         self.wait, self.clock, self.index = 0, 0, 0
         self.done, self.log, self.move, self.hunt, self.press, self.notes = set(), [], False, False, 0, []
         self.watch, self.chosen = 0, []
-        self.arrival, self.arrived = 0, False
+        self.arrival, self.arrived, self.halted = 0, False, False
         self.handle = unreal.register_slate_pre_tick_callback(self.tick)
 
     def reset(self, safe):
@@ -252,6 +252,12 @@ class Film:
             if self.watch > PAUSE:
                 self.watch = 0
                 self.attaque()
+        halted = unreal.GameplayStatics.is_game_paused(self.world)
+        if halted and not self.halted:        # cartes de niveau ou menu : l'image resterait figée jusqu'à la fin
+            self.notes.append("%s %.2f s : partie en pause, %s" % (name, now, [w.get_class().get_name() for w in unreal.ObjectIterator(unreal.UserWidget) if w.is_in_viewport() and w.is_visible()]))
+            for screen in alive(unreal.BSOfferScreenWidget):
+                self.notes.append("cartes ouvertes : %s, PV %.0f" % (screen.is_offer_open(), self.rig.get_health()))
+        self.halted = halted
         if not name.startswith("_"):
             mesh, height = self.hero.get_component_by_class(unreal.SkeletalMeshComponent), lambda v: round(v.z - self.hero.get_actor_location().z, 1)
             self.log.append({"moment": name, "t": round(now, 3), "geste": self.show.get_playing_clip(), "héros_z": round(self.hero.get_actor_location().z, 1),

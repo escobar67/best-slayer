@@ -1078,6 +1078,9 @@ class Kitchen:
         return got, self.pack.world(got, got)
 
 
+HEAVY = (14, 16, 14, 8)      # coup lourd du Fantassin : bassin, buste, nuque, tête redressés (degrés)
+
+
 def bake(folder, out_json, notes):
     """Gestes du jeu : extraits, boucles, élans retendus, enchaînements. Écrit Saved/reciblage/cuit/*.json, les chiffres du jeu et la note."""
     kitchen = Kitchen(folder)
@@ -1315,6 +1318,10 @@ def bake(folder, out_json, notes):
     step = ramp(n, (0.02, 0), (0.13, 1), (0.42, 1), (0.66, 0))
     goals[back] += np.stack([0 * step, -25 * step, 9 * (ramp(n, (0.02, 0), (0.07, 1), (0.13, 0)) + ramp(n, (0.42, 0), (0.54, 1), (0.66, 0)))], 1)
     strong[M + "Hips"][:, 1] -= 11 * step
+    strong = pack.reach(strong, goals, 3 * step)
+    clear = ramp(n, (0, 0.5), (0.05, 1), (0.30, 1), (0.55, 0))      # de dos, la tête passait derrière l'épaule : buste redressé, nuque relevée
+    for bone, axis, deg in (("Hips", (-1, 0, 0), HEAVY[0]), ("Spine1", (-1, 0, 0), HEAVY[1]), ("Neck", (-1, 0, 0), HEAVY[2]), ("Head", (-1, 0, 0), HEAVY[3])):
+        strong = lean(pack, strong, M + bone, axis, deg * clear)
     strong = pack.reach(strong, goals, 3 * step)
     for bone in slow:                          # le poing reste fermé
         if bone.startswith(HAND) and bone != HAND:
