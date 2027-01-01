@@ -56,6 +56,9 @@ def bake(folder, out_json, notes):
     legs = {b: np.repeat(v[:1], n, 0) for b, v in idle.items()}
     slam = {b: between(k.over(legs, slam)[b], v, ramp(n, (0.02, 0), (0.15, 1))) for b, v in slam.items()}
     slam = bend(slam, "torso", SIDE, ramp(n, (0, -13), (0.10, 0)))
+    for f in range(3, 11):                     # le reciblage retourne les bras en une image : un arc régulier à la place
+        for bone in ("arm_L", "arm_R", "forearm_R"):
+            slam[bone][f] = between(slam[bone][2:3], slam[bone][11:12], np.array([((f - 2) / 9) ** 1.3]))[0]
     end = guard(n)
     slam = {b: between(v, end[b], ramp(n, (0.66, 0), (1.15, 1))) for b, v in slam.items()}
     k.keep("attack", "Steel_Ability_GroundSmash_End, écrasement à 0,15 s", k.ground(slam), impact=0.15)
@@ -73,14 +76,18 @@ def bake(folder, out_json, notes):
     hit = {b: between(v, end[b], ramp(n, (0.10, 0), (0.33, 1))) for b, v in hit.items()}
     k.keep("hit", "Steel_HitReact_Front, resserré", k.ground(hit))
 
-    # Mort : il bascule en arrière, le bouclier retombe sur lui
-    fall = part(take("Steel_Death_B"), [(0, 0.03), (1.0, 1.55), (1.4, 2.2)])
+    # Mort : les genoux cèdent, il tient une seconde de trop, puis s'abat face contre terre, le bouclier sous lui
+    fall = part(take("Steel_Knockdown_Enter"), [(0, 0.03), (0.30, 0.30), (0.45, 0.40), (1.4, 0.47)])
     n = count(fall)
     fall = {b: between(np.repeat(idle[b][:1], n, 0), v, ramp(n, (0, 0), (0.12, 1))) for b, v in fall.items()}
-    fall["hips"][:, :2] = fall["hips"][:1, :2] + 0.25 * (fall["hips"][:, :2] - fall["hips"][:1, :2])      # il tombe sur place, le jeu ne le pousse pas
+    fall["hips"][:, :2] = idle["hips"][:1, :2] + 0.3 * (fall["hips"][:, :2] - idle["hips"][:1, :2])
+    fall = bend(fall, "torso", SIDE, -16 * ramp(n, (0.38, 0), (0.56, 1)) * (1 - ramp(n, (0.60, 0), (0.80, 1))))      # dernier sursaut avant de tomber
+    s = np.clip((np.arange(n) / FPS - 0.60) / 0.34, 0, 1)
+    tip = 62 * s ** 2.2 - 5 * np.sin(np.pi * np.clip((np.arange(n) / FPS - 0.94) / 0.2, 0, 1))      # accélère comme une masse, puis rebondit un peu
+    fall = bend(bend(fall, "hips", SIDE, tip), "hips", ROLL, 9 * s ** 2)
     low = k.above(fall)
-    fall["hips"][:, 2] -= np.where(np.arange(n) / FPS > 0.9, low, np.minimum(low, 0))
-    k.keep("death", "Steel_Death_B, recul réduit au quart", fall)
+    fall["hips"][:, 2] -= low
+    k.keep("death", "Steel_Knockdown_Enter, puis bascule vers l'avant", fall)
     k.finish("du Tank repris de Steel", "tools/heros/gestes_tank.py", out_json, notes)
 
 

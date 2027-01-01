@@ -381,7 +381,7 @@ def cuire():
                 unreal.log_error("BS piste refusée : {} {}".format(name, bone))
         control.close_bracket(False)
         LIB.save_loaded_asset(sequence)
-        write("relu_cuit/" + entry, dump(sequence, hero, ["mixamorig_" + b for b in ("Hips", "RightHand", "LeftHand", "RightHandMiddle2", "LeftFoot", "RightFoot", "Head")]))
+        write("relu_cuit/" + entry, dump(sequence, hero, [b for b in tracks if not b.startswith("mixamorig_") or b[10:] in ("Hips", "RightHand", "LeftHand", "RightHandMiddle2", "LeftFoot", "RightFoot", "Head")]))
         unreal.log("BS geste {} : {} images, {:.3f} s".format(name, count, sequence.get_play_length()))
 
 

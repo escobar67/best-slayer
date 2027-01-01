@@ -93,21 +93,21 @@ def bake(folder, out_json, notes):
     lift = part(blow, [(0, 0.03), (0.20, 0.13), (0.34, 0.185), (n / FPS, 0.20)])
     w = ramp(n + 1, (0, 0), (0.22, 1))
     wind = {b: between(guard(n + 1, n / FPS)[b], v, w) for b, v in lift.items()}
-    wind = bend(wind, "Spine1", SIDE, ramp(n + 1, (0.1, 0), (0.34, -12), (n / FPS, -17)))        # armé en arrière
+    wind = bend(wind, "Spine1", SIDE, ramp(n + 1, (0.1, 0), (0.34, 8), (n / FPS, 3)))        # armé en arrière, mais le masque reste face à la proie
     wind = bend(wind, "Spine2", SPIN, ramp(n + 1, (0.1, 0), (0.36, -12), (n / FPS, -16)))
-    wind = bend(wind, "Head", SIDE, ramp(n + 1, (0.1, 0), (0.34, 14)))                           # il ne quitte pas la proie des yeux
+    wind = bend(wind, "Head", SIDE, ramp(n + 1, (0.1, 0), (0.34, 24)))                           # il ne quitte pas la proie des yeux
     end = n / FPS
-    wind = scythe(wind, ramp(n + 1, (0, 23), (0.30, -48), (end, -60)), ramp(n + 1, (0, 9), (0.06, 2), (0.32, 62), (end, 70)), ramp(n + 1, (0, -12), (0.30, 25), (end, 30)))
+    wind = scythe(wind, ramp(n + 1, (0, 23), (0.30, -2), (end, -10)), ramp(n + 1, (0, 9), (0.06, 2), (0.32, 58), (end, 66)), ramp(n + 1, (0, -12), (0.30, 0), (end, 4)))
     k.keep("attack_windup", "Greystone Attack_B_Med, 0,03 à 0,20 s, retenu", wind)
 
     # Coup : la faux tombe pendant la fente (0 à 0,2 s), traverse, puis il se dégage
     fall = part(blow, [(0, 0.20), (0.10, 0.33), (0.20, 0.46), (0.36, 0.60), (0.56, 0.80), (0.94, 1.28)])
     n = count(fall)
-    for bone, axis, top in (("Spine1", SIDE, -17), ("Spine2", SPIN, -16), ("Head", SIDE, 14)):
+    for bone, axis, top in (("Spine1", SIDE, 3), ("Spine2", SPIN, -16), ("Head", SIDE, 24)):
         fall = bend(fall, bone, axis, ramp(n, (0, top), (0.09, 0)))
     w = ramp(n, (0.52, 0), (0.92, 1))
     fall = {b: between(v, guard(n)[b], w) for b, v in fall.items()}
-    fall = scythe(fall, ramp(n, (0, -60), (0.17, 128), (0.34, 142), (0.56, 138), (0.90, 23)), ramp(n, (0, 70), (0.12, 2), (0.20, -14), (0.56, -8), (0.72, 20), (0.92, 9)), ramp(n, (0, 30), (0.10, -35), (0.56, -30), (0.9, -12)))
+    fall = scythe(fall, ramp(n, (0, -10), (0.17, 128), (0.34, 142), (0.56, 138), (0.90, 23)), ramp(n, (0, 66), (0.12, 2), (0.20, -14), (0.56, -8), (0.72, 20), (0.92, 9)), ramp(n, (0, 4), (0.10, -35), (0.56, -30), (0.9, -12)))
     k.keep("attack", "Greystone Attack_B_Med, 0,20 à 1,28 s", fall, impact=0.1, how="fixe")
 
     # Touché : 0,37 s dans le jeu, la frappe le tord puis il revient
@@ -122,7 +122,9 @@ def bake(folder, out_json, notes):
     n = count(death)
     begin = {b: np.repeat(v[:1], n, 0) for b, v in idle.items()}
     death = {b: between(begin[b], v, ramp(n, (0, 0), (0.08, 1))) for b, v in death.items()}
-    k.keep("death", "Greystone Death", death, feet=False)
+    laid = scythe(death, 150, -3, 80)      # la faux retombe à plat avec le corps
+    death["faux"] = between(death["faux"], laid["faux"], ramp(n, (0.55, 0), (0.85, 1)))
+    k.keep("death", "Greystone Death, faux couchée", death, feet=False)
 
     at = lambda name, s: k.at(name, s)[1]
     joins = {"annonce vers coup": gaps(at("attack_windup", k.report["attack_windup"]["duree_s"]), 0, at("attack", 0), 0),
