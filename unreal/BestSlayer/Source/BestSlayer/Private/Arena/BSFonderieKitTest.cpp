@@ -87,7 +87,7 @@ namespace BSFonderieKitTest
 	/** Posé dans la cour : sol, socles, îlots, éboulis (cotes vérifiées à part), ciel et particules (sans matière). */
 	bool InsideByDesign(const FString& Module)
 	{
-		return FBSFonderieKit::IsEffect(Module) || Module.StartsWith(TEXT("sol")) || Module == TEXT("socle") || Module == TEXT("eboulis") || Module.StartsWith(TEXT("ilot"))
+		return FBSFonderieKit::IsEffect(Module) || Module.StartsWith(TEXT("sol")) || Module == TEXT("socle") || Module == TEXT("eboulis") || Module.StartsWith(TEXT("eclats")) || Module.StartsWith(TEXT("ilot"))
 			|| Module == TEXT("dalle_porte") || Module == TEXT("poche") || Module == TEXT("grande_roue");
 	}
 }
@@ -157,6 +157,11 @@ void CheckCourt(const FBSArenaLayout& L)
 			++Rubble;
 			BSFonderieKitTest::Check(BSFonderieKitTest::Text(TEXT("éboulis bas (%.0f cm)"), B.Max.Z), B.Max.Z <= 35.0);
 			BSFonderieKitTest::Check(BSFonderieKitTest::Text(TEXT("éboulis collé au muret (%.0f cm)"), Intrusion(B, Half)), Intrusion(B, Half) <= 95.0);
+		}
+		else if (Module.StartsWith(TEXT("eclats")))
+		{
+			Check(Text("éclats sous la cheville (%.1f cm)", B.Max.Z), B.Max.Z <= 9.0);
+			Check(Text("éclats au pied du muret (%.0f cm dans la cour)", Intrusion(B, Half)), Intrusion(B, Half) <= 180.0);
 		}
 		else if (Module == TEXT("dalle_porte"))
 		{

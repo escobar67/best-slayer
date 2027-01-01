@@ -43,6 +43,13 @@ namespace BSMenuHubLayoutDetail
 		}
 	};
 
+	/** Hasard stable de 0 à 1 : le hub est le même à chaque visite. */
+	float Roll(float Key)
+	{
+		const float S = FMath::Sin(Key * 12.9898f + 4.137f) * 437.585f;
+		return S - static_cast<float>(FMath::FloorToInt(S));
+	}
+
 	/** Construit les faces ; chaque méthode reprend une pièce du kit de Godot. */
 	class FKit
 	{
@@ -54,6 +61,8 @@ namespace BSMenuHubLayoutDetail
 		TArray<FBSMenuHubFire> Fires;
 		TArray<FVector> Wicks;
 		TArray<FBSMenuHubProp> Props;
+		/** Décalage de texture donné aux prochaines faces (FBSMenuHubFace::Seed). */
+		float Seed = 0.f;
 
 		void Quad(const FVector& A, const FVector& B, const FVector& C, const FVector& D, EMat M)
 		{
@@ -63,6 +72,7 @@ namespace BSMenuHubLayoutDetail
 			F.C = C;
 			F.D = D;
 			F.Mat = M;
+			F.Seed = Seed;
 			Faces.Add(F);
 		}
 
@@ -543,9 +553,36 @@ namespace BSMenuHubLayoutDetail
 		{
 			const float H = Terrace * static_cast<float>(I + 1) / static_cast<float>(Steps);
 			const float Z = Front - (static_cast<float>(I) + 0.5f) * Tread;
-			K.Box(W, {StairW, H, Tread}, {0, H * 0.5f, Z}, EMat::Pale);
-			// Nez de marche : l'ombre sous le bord dessine l'escalier de loin
-			K.Box(W, {StairW, 0.05f, 0.1f}, {0, H - 0.02f, Z + Tread * 0.5f + 0.03f}, EMat::Pale);
+			K.Box(W, {StairW, H - 0.03f, Tread - 0.03f}, {0, (H - 0.03f) * 0.5f, Z - 0.015f}, EMat::Void);   // fond des joints
+			float X = -StairW * 0.5f;
+			for (int32 N = 0; X < StairW * 0.5f - 0.05f; ++N)   // blocs taillés, un peu affaissés ; le nez manque aux plus abîmés
+			{
+				const float Key = static_cast<float>(I) * 19.7f + static_cast<float>(N) * 2.3f + 5.f;
+				float Len = 1.1f + 1.3f * Roll(Key);
+				Len = StairW * 0.5f - X - Len < 0.6f ? StairW * 0.5f - X : Len;
+				const float Mid = X + Len * 0.5f, Sink = 0.018f * Roll(Key * 1.7f) * Roll(Key * 1.7f), Back = 0.012f * Roll(Key * 2.9f);
+				const EMat M = Roll(Key * 3.7f) < 0.3f ? EMat::DallePale : EMat::Dalle;
+				K.Seed = 0.01f + 11.9f * Roll(Key * 4.9f);
+				K.Box(W, {Len - 0.012f, H - Sink, Tread - Back}, {Mid, (H - Sink) * 0.5f, Z - Back * 0.5f}, M);
+				// Nez de marche : l'ombre sous le bord dessine l'escalier de loin
+				float From = X + 0.006f;
+				const float To = X + Len - 0.006f, Bite = Roll(Key * 6.1f) < 0.4f ? 0.12f + 0.3f * Roll(Key * 6.7f) : 0.f;
+				if (Bite > 0.f)   // éclat : le nez s'arrête, puis reprend
+				{
+					const float At = From + (To - From - Bite) * Roll(Key * 7.9f);
+					if (At - From > 0.08f)
+					{
+						K.Box(W, {At - From, 0.05f, 0.1f}, {(At + From) * 0.5f, H - Sink - 0.02f, Z + Tread * 0.5f + 0.03f - Back}, M, 0.f, 0.f, 0.f);
+					}
+					From = At + Bite;
+				}
+				if (To - From > 0.08f)
+				{
+					K.Box(W, {To - From, 0.05f, 0.1f}, {(To + From) * 0.5f, H - Sink - 0.02f, Z + Tread * 0.5f + 0.03f - Back}, M);
+				}
+				K.Seed = 0.f;
+				X += Len;
+			}
 		}
 	}
 
@@ -643,13 +680,210 @@ namespace BSMenuHubLayoutDetail
 
 	// ------------------------------------------------------------------------------- Allée centrale
 
+	/** Filet de bronze incrusté, posé par barres : jeu entre les barres, quelques-unes tordues ou arrachées (il reste leur gorge noire). */
+	void Filet(FKit& K, const FFrame& W, float X, float Wide)
+	{
+		float Z = -7.6f;
+		for (int32 I = 0; Z < 5.75f; ++I)
+		{
+			const float Key = X * 3.7f + static_cast<float>(I);
+			const float Len = FMath::Min(0.5f + 1.1f * Roll(Key), 5.8f - Z);
+			const float Mid = Z + Len * 0.5f;
+			K.Box(W, {Wide + 0.018f, 0.003f, Len}, {X, 0.0015f, Mid}, EMat::Void);
+			if (Roll(Key * 1.9f + 3.f) > 0.34f)
+			{
+				const bool bBent = Roll(Key * 2.7f + 1.f) < 0.3f;
+				K.Box(W, {Wide, 0.012f, Len - 0.014f - 0.05f * Roll(Key * 5.1f)}, {X + (bBent ? 0.012f : 0.f), 0.005f + (bBent ? 0.008f : 0.f), Mid}, EMat::Bronze,
+					bBent ? 0.014f : 0.f, bBent ? 0.02f : 0.f);
+			}
+			Z += Len;
+		}
+	}
+
+	/** Pavés déchaussés et éclats, de part et d'autre de l'allée et au pied des marches ; rien ne dépasse de 7 cm. */
+	void Broken(FKit& K, const FFrame& W)
+	{
+		const FVector Spots[] = {{5.9f, 0, 4.6f}, {5.2f, 0, 1.6f}, {-5.7f, 0, 2.9f}, {-5.4f, 0, 6.4f}, {6.4f, 0, -2.9f}, {-5.6f, 0, -3.2f}, {3.5f, 0, -7.9f}, {-2.6f, 0, -8.1f}, {8.6f, 0, 6.2f}, {-8.4f, 0, 5.2f}};
+		int32 S = 0;
+		for (const FVector& C : Spots)
+		{
+			const float Base = static_cast<float>(++S) * 17.3f;
+			for (int32 I = 0; I < 6; ++I)   // pavés sortis de leur lit
+			{
+				const float Key = Base + static_cast<float>(I), A = 2.f * Pi * Roll(Key), D = 0.2f + 0.65f * Roll(Key + 0.5f), Size = 0.16f + 0.14f * Roll(Key * 1.7f);
+				K.Box(W, {Size * 1.3f, 0.09f, Size}, C + FVector(FMath::Cos(A) * D, -0.012f + 0.02f * Roll(Key * 2.3f), FMath::Sin(A) * D), I % 2 == 0 ? EMat::DallePale : EMat::Dalle,
+					0.22f * (Roll(Key * 3.1f) - 0.5f), 2.f * Pi * Roll(Key * 4.3f), 0.22f * (Roll(Key * 5.9f) - 0.5f));
+			}
+			for (int32 I = 0; I < 22; ++I)   // éclats
+			{
+				const float Key = Base * 1.3f + static_cast<float>(I) * 1.1f, A = 2.f * Pi * Roll(Key), U = Roll(Key + 0.5f), D = 0.15f + 1.5f * U * U, Size = 0.025f + 0.06f * Roll(Key * 1.7f) * (1.f - 0.5f * U);
+				K.Box(W, {Size * 1.5f, Size * 0.7f, Size}, C + FVector(FMath::Cos(A) * D, Size * 0.2f, FMath::Sin(A) * D), I % 3 == 0 ? EMat::DallePale : EMat::DalleSombre,
+					0.9f * (Roll(Key * 3.1f) - 0.5f), 2.f * Pi * Roll(Key * 4.3f), 0.9f * (Roll(Key * 5.9f) - 0.5f));
+			}
+		}
+	}
+
+	/** Dalle : contour convexe (sens trigonométrique vu de dessus), dessus incliné, arête abattue, chant jusqu'au lit. */
+	void Slab(FKit& K, const FFrame& W, const TArray<FVector2D>& Ring, float Top, const FVector2D& Lean, EMat M)
+	{
+		const int32 N = Ring.Num();
+		FVector2D Mid(0, 0);
+		for (const FVector2D& P : Ring) { Mid = Mid + P * (1.0 / static_cast<double>(N)); }
+		auto At = [&](int32 I, float In, float Down)
+		{
+			const FVector2D P = Ring[I % N], D = P - Mid;
+			const FVector2D Q = P - D * (In / FMath::Max(D.Size(), 0.05));
+			return W.At(FVector(Q.X, FMath::Min(Top + (Q.X - Mid.X) * Lean.X + (Q.Y - Mid.Y) * Lean.Y, 0.012) - Down, Q.Y));
+		};
+		constexpr float In = 0.020f, Chamfer = 0.011f;
+		for (int32 I = 0; I < N; ++I)
+		{
+			K.Quad(At(I, 0.f, Chamfer), At(I + 1, 0.f, Chamfer), At(I + 1, In, 0.f), At(I, In, 0.f), M);
+			K.Quad(At(I, 0.f, 0.09f), At(I + 1, 0.f, 0.09f), At(I + 1, 0.f, Chamfer), At(I, 0.f, Chamfer), M);
+		}
+		for (int32 I = 1; I + 1 < N; I += 2)
+		{
+			K.Quad(At(0, In, 0.f), At(I, In, 0.f), At(I + 1, In, 0.f), At(FMath::Min(I + 2, N - 1), In, 0.f), M);
+		}
+	}
+
+	/** Dalle entière, écornée ou éclatée selon Harm (0 à 1). X0..Z1 en mètres ; joint compris. */
+	void Flag(FKit& K, const FFrame& W, float X0, float Z0, float X1, float Z1, float Key, float Harm)
+	{
+		const float G = 0.008f + 0.008f * Roll(Key * 1.3f), Tone = Roll(Key * 2.1f);
+		const EMat M = Tone < 0.27f ? EMat::DallePale : (Tone < 0.72f ? EMat::Dalle : EMat::DalleSombre);
+		auto Jit = [Key](int32 I) { return 0.016f * (Roll(Key * 3.3f + static_cast<float>(I)) - 0.5f); };
+		// sens trigonométrique vu de dessus (x à droite, z vers le bas)
+		TArray<FVector2D> C = {{X0 + G + Jit(0), Z1 - G + Jit(1)}, {X1 - G + Jit(2), Z1 - G + Jit(3)}, {X1 - G + Jit(4), Z0 + G + Jit(5)}, {X0 + G + Jit(6), Z0 + G + Jit(7)}};
+		K.Seed = 0.01f + 11.9f * Roll(Key * 4.7f);
+		const float Low = Roll(Key * 5.3f), Fate = Roll(Key * 6.1f);
+		const float Top = -0.001f - 0.013f * Low * Low * Low;
+		const FVector2D Lean(0.008f * (Roll(Key * 7.7f) - 0.5f), 0.008f * (Roll(Key * 8.3f) - 0.5f));
+		if (Fate < Harm * 0.5f && X1 - X0 > 0.6f && Z1 - Z0 > 0.6f)
+		{
+			const EMat Torn = Tone < 0.5f ? EMat::Dalle : EMat::DalleSombre;   // jamais la pierre claire : brisée, elle attirait l'œil au sol
+			// éclatée : quatre morceaux affaissés, parfois un de parti sur ses gravats
+			const FVector2D Heart(X0 + (X1 - X0) * (0.34f + 0.32f * Roll(Key * 9.1f)), Z0 + (Z1 - Z0) * (0.34f + 0.32f * Roll(Key * 9.7f)));
+			FVector2D Side[4];
+			for (int32 I = 0; I < 4; ++I) { Side[I] = C[I] + (C[(I + 1) % 4] - C[I]) * (0.28f + 0.44f * Roll(Key * 10.3f + static_cast<float>(I))); }
+			const int32 Gone = Roll(Key * 11.9f) < 0.55f ? static_cast<int32>(Roll(Key * 12.7f) * 3.99f) : -1;
+			for (int32 I = 0; I < 4; ++I)
+			{
+				const TArray<FVector2D> Bit = {C[I], Side[I], Heart, Side[(I + 3) % 4]};
+				const FVector2D Mid = (Bit[0] + Bit[1] + Bit[2] + Bit[3]) * 0.25;
+				const float P = Key * 13.1f + static_cast<float>(I) * 3.7f;
+				if (I == Gone)
+				{
+					for (int32 J = 0; J < 16; ++J)
+					{
+						const float Q = P + static_cast<float>(J) * 1.9f, Size = 0.03f + 0.07f * Roll(Q) * Roll(Q);
+						const FVector2D Spot = Mid + (Bit[J % 4] - Mid) * (0.85f * Roll(Q * 1.7f));
+						K.Box(W, {Size * 1.5f, Size * 0.8f, Size}, {Spot.X, -0.048f + Size * 0.3f, Spot.Y}, J % 4 == 0 ? EMat::DallePale : Torn, 0.8f * (Roll(Q * 2.3f) - 0.5f), 2.f * Pi * Roll(Q * 3.1f), 0.8f * (Roll(Q * 4.1f) - 0.5f));
+					}
+					continue;
+				}
+				TArray<FVector2D> Loose;
+				for (const FVector2D& V : Bit) { Loose.Add(Mid + (V - Mid) * 0.982); }
+				Slab(K, W, Loose, -0.003f - 0.022f * Roll(P), FVector2D(0.05f * (Roll(P * 1.3f) - 0.5f), 0.05f * (Roll(P * 1.7f) - 0.5f)), Torn);
+			}
+		}
+		else if (Fate < Harm * 1.5f)
+		{
+			// écornée : un angle cassé, l'éclat est resté à côté
+			const int32 I = static_cast<int32>(Roll(Key * 14.3f) * 3.99f);
+			const FVector2D Old = C[I], To = C[(I + 1) % 4] - Old, From = C[(I + 3) % 4] - Old;
+			const FVector2D A = Old + From * ((0.08f + 0.16f * Roll(Key * 15.1f)) / FMath::Max(From.Size(), 0.1)), B = Old + To * ((0.08f + 0.16f * Roll(Key * 15.7f)) / FMath::Max(To.Size(), 0.1));
+			TArray<FVector2D> Cut;
+			for (int32 J = 0; J < 4; ++J)
+			{
+				if (J == I) { Cut.Add(A); Cut.Add(B); }
+				else { Cut.Add(C[J]); }
+			}
+			Slab(K, W, Cut, Top, Lean, M);
+			for (int32 J = 0; J < 3; ++J)
+			{
+				const float Q = Key * 16.3f + static_cast<float>(J), Size = 0.03f + 0.05f * Roll(Q);
+				const FVector2D Spot = Old + (To * Roll(Q * 1.9f) + From * Roll(Q * 2.7f)) * 0.07;
+				K.Box(W, {Size * 1.5f, Size * 0.6f, Size}, {Spot.X, -0.040f + Size * 0.3f, Spot.Y}, EMat::DalleSombre, 0.5f * (Roll(Q * 2.3f) - 0.5f), 2.f * Pi * Roll(Q * 3.1f), 0.f);
+			}
+		}
+		else
+		{
+			Slab(K, W, C, Top, Lean, M);
+		}
+		K.Seed = 0.f;
+	}
+
+	/** Dallage du parvis, pierre à pierre : grandes dalles saines dans l'allée, appareil plus petit et plus cassé sur les côtés. */
+	void Paving(FKit& K, const FFrame& W)
+	{
+		const float North = -BSMenuHubLayout::HalfZ - 0.72f, South = SouthIn + 0.1f, East = SideIn + 0.1f;
+		const FVector2D Wounds[] = {{5.9, 4.6}, {5.4, 1.6}, {-5.9, 2.9}, {-5.6, 6.6}, {6.6, -2.9}, {-5.8, -2.6}, {4.6, -8.6}, {-5.0, -9.2}, {8.8, 6.4}, {-8.6, 5.2}, {13.5, 1.5}, {-13.5, 9.0}};
+		auto Harm = [&Wounds](float X, float Z)
+		{
+			float Out = 0.10f;
+			for (const FVector2D& P : Wounds) { Out = FMath::Max(Out, 1.0f - 0.55f * static_cast<float>((FVector2D(X, Z) - P).Size())); }
+			return Out;
+		};
+		// bandes en x : côté ouest, bordure des filets, allée, bordure, côté est
+		const float Bands[][2] = {{-East, -3.24f}, {-3.24f, -2.80f}, {-2.80f, 2.80f}, {2.80f, 3.24f}, {3.24f, East}};
+		for (int32 B = 0; B < 5; ++B)
+		{
+			const bool bAisle = B == 2, bEdge = B == 1 || B == 3;
+			float Z = North;
+			for (int32 Row = 0; Z < South - 0.05f; ++Row)
+			{
+				const float Key = static_cast<float>(B) * 311.f + static_cast<float>(Row) * 23.9f + 1.7f;
+				float Deep = bAisle ? 1.15f + 0.45f * Roll(Key) : (bEdge ? 0.9f + 0.7f * Roll(Key) : 0.72f + 0.38f * Roll(Key));
+				Deep = South - Z - Deep < 0.5f ? South - Z : Deep;
+				float X = Bands[B][0];
+				const float End = Bands[B][1];
+				for (int32 N = 0; X < End - 0.02f; ++N)
+				{
+					const float Q = Key + static_cast<float>(N) * 3.1f;
+					float Long = bEdge ? End - X : (bAisle ? 1.35f + 0.95f * Roll(Q * 1.1f) : 0.75f + 0.95f * Roll(Q * 1.1f));
+					Long = End - X - Long < 0.55f ? End - X : Long;
+					const float Hurt = bAisle ? 0.07f : (bEdge ? 0.05f : Harm(X + Long * 0.5f, Z + Deep * 0.5f));
+					if (!bAisle && !bEdge && Long < 1.25f && Deep > 1.0f && Roll(Q * 1.9f) < 0.5f)   // deux petites l'une derrière l'autre
+					{
+						Flag(K, W, X, Z, X + Long, Z + Deep * 0.5f, Q * 1.37f, Hurt);
+						Flag(K, W, X, Z + Deep * 0.5f, X + Long, Z + Deep, Q * 1.71f, Hurt);
+					}
+					else
+					{
+						Flag(K, W, X, Z, X + Long, Z + Deep, Q * 1.37f, Hurt);
+					}
+					X += Long;
+				}
+				Z += Deep;
+			}
+		}
+		// pied des murs et des marches : gravats tombés, en tas inégaux, trois tailles
+		for (int32 I = 0; I < 34; ++I)
+		{
+			const float Key = 901.f + static_cast<float>(I) * 5.3f, Big = Roll(Key), T = Roll(Key * 1.9f) - 0.5f;
+			const int32 Wall = I % 4;
+			if (Wall == 3 && FMath::Abs(T) * 2.f * SideIn < 5.9f) { continue; }   // rien devant les marches
+			for (int32 J = 0; J < 8 + static_cast<int32>(26.f * Big); ++J)
+			{
+				const float Q = Key * 1.3f + static_cast<float>(J) * 2.3f, U = Roll(Q), Out = 0.06f + (0.35f + 0.5f * Big) * U * U, Along = (0.5f + 0.8f * Big) * (Roll(Q * 1.7f) + Roll(Q * 2.9f) - 1.f);
+				const float Pick = Roll(Q * 3.7f), Size = Pick < 0.65f ? 0.02f + 0.02f * U : (Pick < 0.93f ? 0.05f + 0.03f * U : 0.09f + 0.03f * U);
+				const FVector P = Wall == 0 ? FVector(-SideIn + Out, 0, T * 18.f + Along) : Wall == 1 ? FVector(SideIn - Out, 0, T * 18.f + Along) : Wall == 2 ? FVector(T * 2.f * SideIn + Along, 0, SouthIn - Out)
+					: FVector(T * 2.f * SideIn + Along, 0, North + Out);
+				K.Seed = 0.01f + 11.9f * Pick;
+				K.Box(W, {Size * 1.5f, Size * 0.75f, Size}, P + FVector(0, Size * 0.22f, 0), J % 3 == 0 ? EMat::DallePale : EMat::DalleSombre, 0.9f * (Roll(Q * 4.3f) - 0.5f), 2.f * Pi * Roll(Q * 5.1f), 0.9f * (Roll(Q * 6.7f) - 0.5f));
+			}
+		}
+		K.Seed = 0.f;
+	}
+
 	void Avenue(FKit& K, const FFrame& W)
 	{
 		// Trois paires de vasques et deux filets de bronze : du départ, l'œil suit l'allée jusqu'à la Porte
 		for (const float S : {-1.f, 1.f})
 		{
-			K.Box(W, {0.09f, 0.012f, 13.4f}, {S * 2.9f, 0.006f, -0.9f}, EMat::Bronze);
-			K.Box(W, {0.05f, 0.012f, 13.4f}, {S * 3.12f, 0.006f, -0.9f}, EMat::Bronze);
+			Filet(K, W, S * 2.9f, 0.09f);
+			Filet(K, W, S * 3.12f, 0.05f);
 			for (const float Z : {-5.2f, -0.6f, 4.f})
 			{
 				const FVector Foot(S * 4.f, 0, Z);
@@ -680,6 +914,14 @@ namespace BSMenuHubLayoutDetail
 		{
 			K.Box(W, {0.06f, 0.012f, 6.f}, {-10.4f + S * 2.4f, 0.034f, -5.6f}, EMat::Bronze);
 			K.Box(W, {4.86f, 0.012f, 0.06f}, {-10.4f, 0.034f, -5.6f + S * 3.f}, EMat::Bronze);
+		}
+		for (int32 I = 0; I < 150; ++I)   // brins échappés : la natte s'effiloche sur la pierre
+		{
+			const float Key = static_cast<float>(I) * 1.37f, T = Roll(Key) - 0.5f, Out = 0.10f * Roll(Key * 1.9f) * (I % 6 == 0 ? 6.f : 1.f);
+			const bool bSide = I % 2 == 0;
+			const float Sg = I % 4 < 2 ? 1.f : -1.f;
+			const FVector At = bSide ? FVector(-10.4f + Sg * (2.6f + Out), 0.008f, -5.6f + T * 6.4f) : FVector(-10.4f + T * 5.2f, 0.008f, -5.6f + Sg * (3.2f + Out));
+			K.Box(W, {0.012f, 0.007f, 0.14f + 0.2f * Roll(Key * 2.9f)}, At, EMat::Straw, 0.f, (bSide ? Pi * 0.5f : 0.f) + 1.5f * (Roll(Key * 4.1f) - 0.5f));
 		}
 		K.Cloth(W, {-16.4f, 3.9f, -6.4f}, 8, 5, EMat::Cloth, [](float U, float V)
 			{ return FVector(V * 4.2f, -V * 1.1f - FMath::Sin(U * Pi * 2.f) * FMath::Sin(U * Pi * 2.f) * 0.12f - FMath::Sin(V * Pi) * 0.25f, (0.5f - U) * 7.8f); });
@@ -1085,11 +1327,13 @@ FBSMenuHubDecor BSMenuHubLayout::Build()
 	FBSMenuHubDecor Out;
 	FKit K(Out.Faces);
 	const FFrame W;
-	K.Box(W, {90.f, 1.f, 76.f}, {0, -0.5f, -8.f}, EMat::Floor);
+	K.Box(W, {90.f, 1.f, 76.f}, {0, -0.55f, -8.f}, EMat::Floor);   // lit du dallage, visible au fond des joints
+	Paving(K, W);
 	// Les lumières chaudes sont comptées : stations et terrasse d'abord, galeries ensuite
 	Portal(K, W, Out);
 	TerraceAndStairs(K, W);
 	Avenue(K, W);
+	Broken(K, W);
 	Training(K, W);
 	Furniture(K, W);
 	for (const float S : {-1.f, 1.f})

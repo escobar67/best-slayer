@@ -590,10 +590,13 @@
    "materials": [
     "Joint",
     "Dalle",
+    "PierreSombre",
     "Tole",
     "Vide",
     "Rouille",
-    "Fonte"
+    "Fonte",
+    "FonteSol",
+    "Acier"
    ],
    "box": [
     [
@@ -603,7 +606,7 @@
     ],
     [
      32.0,
-     0.007,
+     0.02,
      32.0
     ]
    ]
@@ -613,6 +616,7 @@
     "JointCour",
     "Tole",
     "DalleCour",
+    "PierreSombre",
     "Vide",
     "Rouille",
     "Fonte"
@@ -625,8 +629,44 @@
     ],
     [
      48.0,
-     0.007,
+     0.02,
      48.0
+    ]
+   ]
+  },
+  "eclats_a": {
+   "materials": [
+    "PierreSombre",
+    "PierreSale"
+   ],
+   "box": [
+    [
+     -3.689,
+     -0.049,
+     -1.287
+    ],
+    [
+     3.142,
+     0.069,
+     -0.024
+    ]
+   ]
+  },
+  "eclats_b": {
+   "materials": [
+    "PierreSombre",
+    "PierreSale"
+   ],
+   "box": [
+    [
+     -3.789,
+     -0.042,
+     -1.064
+    ],
+    [
+     3.864,
+     0.065,
+     -0.046
     ]
    ]
   },

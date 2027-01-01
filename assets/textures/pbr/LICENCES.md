@@ -34,3 +34,16 @@ copier la matière ici sous un nom de surface (`<surface>_<matière>/`) et ajout
   medieval_blocks_03, rustic_stone_wall_02, cracked_concrete_wall, rock_face_03, rusty_metal_02, metal_plate,
   corrugated_iron, velour_velvet, rough_linen, brown_leather.
 | `ardoise_toit/` | Poly Haven (https://polyhaven.com/a/roof_slates_02) | roof_slates_02, 2K JPG (pans de la flèche du Fanal) |
+
+## Planches d'usure d'Unreal
+
+`unreal/BestSlayer/SourceAssets/Usure/` (`relief.png`, `taches.png`, `casse.png`, `gravats.png`), cuites par `unreal/tools/arena/usure/cuire_usure.py`. Toutes les sources sont en CC0.
+
+| Source | Ce qu'on en tire |
+|---|---|
+| Poly Haven, https://polyhaven.com/a/cracked_concrete | fissures (hauteur) |
+| Poly Haven, https://polyhaven.com/a/rock_boulder_cracked | éclats (hauteur) |
+| Poly Haven, https://polyhaven.com/a/concrete_floor_damaged_01 | taches (couleur) |
+| Poly Haven, https://polyhaven.com/a/rubble | gravats au fond des trous (hauteur, couleur) |
+| ambientCG, https://ambientcg.com/view?id=Leaking003 | coulures (opacité) |
+| ambientCG, https://ambientcg.com/view?id=Metal053C | rouille (couleur) |

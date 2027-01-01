@@ -11,6 +11,18 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2027-01-01 (Claude, fil « imperfections », PR 596, posée sur la 582) : **la casse devient de la vraie géométrie.** Hub : dallage pierre par pierre, marches ébréchées, gravats au pied des murs (`BSMenuHubLayout.cpp`).
+  Fonderie : sol en plaques d'acier boulonnées, éclats au sol dans les modules `eclats_a` / `eclats_b` (`build_kit.py`, `BSFonderieKit.cpp`). Cour : vrai dallage, impacts et tas de gravats (`BSCourCourt.cpp`). Radôme : panneaux sciés, joints de bitume, piste brisée (`BSRadomeDecor.cpp`), donc plus de sol plat.
+  Tests cloud : arènes 36 / 36, menus 43 / 43 ; matières 0 erreur. Quatre relectures à froid, lecteurs différents : 6,8 ; 6,9 ; 7,0 ; 6,3 pour la dernière (Fonderie 7, nuit 6,5, jour 6, Radôme 6, hub 5,5). **L'objectif de 9 n'est pas atteint.** Images : `production/qa/evidence/imperfections-2027-01-01/`.
+  Restent : cassures qui semblent peintes de près (Cour de jour, Radôme), murs et arches trop répétés, lointain du hub en aplats, mêlée peu détachée au Radôme, ennemis trop lisses face au décor.
+  Jamais compilé par Unreal. **Attend le PC** (P120). Après un changement de géométrie du hub, relancer `tools/hub_decor.py`, sinon le test `Menus.Parvis` est rouge.
+- 2026-12-31, nuit (Claude, fil « imperfections », branche `claude/project-thread-9njtn1`, posée sur la PR 582) : **sols, murs et métaux abîmés dans les quatre lieux.** Deux planches communes
+  (`SourceAssets/Usure`, photos CC0, `tools/arena/usure/cuire_usure.py`) et une couche HLSL commune (`tools/arena/usure/usure.py`) : fissures creusées, éclats, coulures, taches, rouille.
+  Posée dans `build_fonderie_kit.py`, `build_fonderie.py` (M_ArenaPBR, M_ArenaFloor, donc le hub), `build_cour.py`, `build_radome.py` ; force par matière : `Abime`. Aucun C++ touché, aucune matière nouvelle.
+  Contrôles : `check_fonderie.py`, `check_cour.py`, `check_radome.py`, nouveau `usure/check_usure.py`. Avant / après au cloud : `BS_SANS_USURE=1` (`hub_preview.py`), `--sans-usure=1` (`cour/preview_hlsl.py`).
+  Trois relectures à froid sur images du cloud : 5,5 puis 6,5 puis 6,5/10 ; une dernière passe (bords ébréchés, grandes coulures, sol de la Cour plus calme au centre) n'a pas été notée. Images : `production/qa/evidence/imperfections-2026-12-31/`.
+  Restent : sol du Radôme encore plat, façade nord de la Fonderie discrète de loin, usure pas encore liée aux arêtes au hub, lisibilité en pleine foule non vérifiée.
+  **Attend le PC** : refaire les matières, juger en mouvement et mesurer le coût (P120).
 - 2026-12-31, nuit (Claude, fil « Vulcain », PR posée sur la 582) : **Vulcain n'est plus un robot forgeron** (demande de Juan David, Q-121). Nouveau buste peint au hub, vieux demi-dieu déchu, dark fantasy ;
   `FBSMenuHubOverlay::PaintSmith` refait (buste ancré au bas de l'écran, une seule ombre, texte plus grand, lueur et éclats animés) ; phrases sans acier ni forge ; ancien robot retiré de `render_lieux.py`.
   Images refaites par `unreal/tools/vulcain_buste.py`. Relu 8/10. **Attend le PC** : ligne P121 de `a-juger-sur-pc.md`.

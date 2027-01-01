@@ -39,6 +39,7 @@ SURFACES = {
     "Rouille":      _m("metal_plaques_rouille", 0.70, (0.098, 0.056, 0.040), 0.5, (0.55, 0.95), 0.25, 1.0, ((0.24, 0.19, 0.165), 0.55), ((0.030, 0.018, 0.013), 0.7), 0.55),
     "Acier":        _m("porte_fer_forge", 0.60, (0.105, 0.112, 0.122), 0.5, (0.38, 0.72), 0.75, 1.0, (STEEL, 0.75), ((0.055, 0.030, 0.020), 0.7), 0.35),
     "Fonte":        _m("porte_fer_forge", 0.80, (0.094, 0.098, 0.105), 0.3, (0.50, 0.85), 0.45, 0.8, ((0.19, 0.19, 0.195), 0.75), ((0.060, 0.032, 0.020), 0.9), 0.55),
+    "FonteSol":     _m("porte_fer_forge", 0.80, (0.084, 0.088, 0.096), 0.15, (0.22, 0.54), 0.85, 1.4, ((0.255, 0.262, 0.275), 0.95), ((0.036, 0.021, 0.014), 0.85)),   # moule du Contremaître : acier nu, arêtes polies par les pas, rouille au creux
     "Tole":         _m("metal_plaques_rouille", 0.90, (0.034, 0.033, 0.034), 0.4, (0.42, 0.80), 0.4, 1.0, ((0.075, 0.07, 0.068), 0.5), ((0.024, 0.015, 0.011), 0.8)),   # plaques du sol, à la valeur des dalles
     "Cuivre":       _m("cuivre_patine", 0.70, (0.190, 0.098, 0.062), 0.8, (0.35, 0.70), 0.8, 1.0, ((0.46, 0.27, 0.19), 0.7), ((0.060, 0.100, 0.085), 0.8), 0.4),
     "Verdi":        _m("cuivre_patine", 0.70, (0.085, 0.120, 0.105), 0.2, (0.60, 0.90), 0.3, 1.0, ((0.34, 0.20, 0.14), 0.6), ((0.045, 0.050, 0.035), 0.6), 0.5),
@@ -50,6 +51,21 @@ SURFACES = {
     "Bronze":       _m("cuivre_patine", 0.90, (0.147, 0.102, 0.048), 0.5, (0.42, 0.72), 0.6, 0.8, ((0.30, 0.21, 0.11), 0.6), ((0.030, 0.028, 0.020), 0.8)),   # incrustations des dalles de porte (gate_slabs.inlay_color)
     "Vide":         _m("pierre_grain", 1.0, (0.004, 0.004, 0.005), 0.0, (0.95, 1.0), 0.0, 0.0, ((0, 0, 0), 0.0), ((0, 0, 0), 0.0)),
 }
+
+# Couche d'usure des murs et des machines (usure/usure.py) : seuils des zones abîmées, pierre fraîche (rapportée à `wear`), noirceur
+# des fissures, force du relief, teinte des coulures (multipliée) et de la rouille (rapportée
+# à la valeur de la matière : sombre, l'orange reste au feu qui blesse)
+USURE = {"wall_calm": 0.30, "wall_torn": 0.56, "wall_fresh": 0.80, "wall_crack": 0.74, "wall_bump": 1.0, "casse_m": 13.0, "casse_from": 0.32, "casse_to": 0.50, "casse_fond": 0.52, "run": (0.34, 0.30, 0.27), "rust": (0.68, 0.41, 0.27)}
+_STONE, _IRON, _NONE = (1.0, 0.0, 1.0, 0.24), (0.0, 1.0, 0.7, 0.40), (0.0, 0.0, 0.0, 0.40)
+DAMAGE = {"PierreLointaine": (0.9, 0.0, 1.0, 0.16), "TailleLointaine": (0.7, 0.0, 0.8, 0.20), "PierreTaille": (1.0, 0.0, 1.0, 0.30), "PierreSale": (1.0, 0.0, 0.7, 0.32),
+          "Rouille": (0.0, 0.8, 0.6, 0.4), "FonteSol": (0.0, 0.40, 0.0, 0.45), "Cuivre": (0.0, 0.0, 0.7, 0.4), "Verdi": (0.0, 0.0, 0.7, 0.4), "Bronze": _NONE, "Cadran": (0.25, 0.0, 0.6, 0.5),
+          "Toile": (0.0, 0.0, 0.6, 0.4), "Charbon": _NONE, "Vide": _NONE, "TubeMort": _NONE, "Ardoise": (0.5, 0.0, 0.5, 0.5)}
+
+
+def damage(slot):
+    """Part de l'usure pour une matière : (fissures et éclats, rouille, coulures, scans par mètre)."""
+    return DAMAGE.get(slot, _IRON if SURFACES[slot]["metal"] >= 0.3 else _STONE)
+
 
 # Sol (choix de Juan David du 2026-12-21, image de référence) : grandes dalles sombres, usées, fissurées, un peu humides, brillant
 # satiné ; flaques rares, vers les bords. Les reflets restent plus faibles que les télégraphes : rugosité ≥ rough_wet au centre.
@@ -64,19 +80,19 @@ MOULD = {
     # fentes noires : grille du foyer dans le torse, doigts, lames des jambières
     "slots": ((11.7, 0.0, 2.0, 0.13, 0), (11.7, 0.85, 1.9, 0.13, 0), (11.7, 1.7, 1.6, 0.13, 0), (-3.4, 11.2, 0.8, 0.07, -4), (-3.4, 12.1, 0.8, 0.07, -4), (-12.6, 4.1, 3.6, 0.1, 5),
               (14.0, 5.5, 0.1, 2.1, 24), (3.2, 10.9, 0.1, 1.0, -8), (18.5, 0.45, 0.1, 0.35, 0)),
-    # fonte plus sombre et plus lisse que la pierre, arête polie par les pas, rainure où la suie s'est tassée (demi-largeurs en m)
-    "iron": (0.0245, 0.0193, 0.016), "lip": (0.074, 0.068, 0.060), "groove": 0.86, "rough": 0.25, "lip_rough": 0.2,
-    "lip_half": 0.0175, "groove_at": 0.046, "groove_half": 0.025, "bump": 0.55,
-    # boulons le long du bord (pas, retrait, rayon) et ergots qui verrouillent chaque pièce dans la pierre (pas, demi-largeur, saillie)
-    "bolt": (0.8, 0.2, 0.052), "lug": (2.4, 0.10, 0.12),
-    "calm_from": 3.0, "calm_to": 9.0, "calm": 0.55,   # au centre, le motif se fait discret : les zones de danger y restent seules
+    "rust": (0.030, 0.0155, 0.0095),   # rouille bue par la pierre autour des plaques
+    "bolt": (0.62, 0.13, 0.040),          # boulons le long du bord : pas, retrait, rayon (m)
 }
 
 FLOOR = {
     "tex": "pierre_grain", "tile": 0.33, "albedo": (0.0296, 0.0317, 0.0354), "sat": 0.15, "tone": 0.42, "drift": 0.0, "normal": 0.68, "edge_wear": 0.9,
     "rough": (0.36, 0.68), "rough_wet": 0.27, "wet_dark": 0.72, "wet_amount": 0.92, "wet_centre": 1.0, "wear_rough": 0.25,
     "puddle_rough": 0.09, "puddle_from": 17.5, "puddle_to": 22.5,
-    "crack_scale": 0.42, "crack_share": 0.62, "crack_dark": 0.22, "chip": 0.8,   # chip : arêtes ébréchées le long des fissures
+    # usure (usure/usure.py) : harm = part abîmée d'une dalle saine, d'une dalle brisée ; crack_share = part de dalles brisées ; crack_tile = scans par mètre
+    # fresh : pierre fraîche des éclats, rapportée à wear ; grease / pale : taches grasses, sels blanchis
+    "harm": (0.18, 1.35), "crack_share": 0.62, "crack_tile": 0.24, "crack_dark": 0.08, "chip": 0.85, "fresh": 0.95, "lip": 1.5, "grease": 0.45, "pale": 0.55, "harm_rough": 0.38,
+    # plaques parties sur des gravats (usure.casser) : côté de la planche (m), part des dalles touchées, clarté du fond rapportée à wear, calme autour du centre (m)
+    "casse_m": 10.0, "casse_share": 0.80, "casse_fond": 0.80, "casse_calm": (1.5, 5.5),
     # parallaxe : creux du grain et des fissures (m) ; relief_steep : plancher de l'angle du regard, contre l'étirement au loin ;
     # hollow : creux du grain (début, fin, part d'ombre)
     "relief": 0.08, "crack_deep": 0.035, "relief_steep": 0.30, "hollow": (0.42, 0.66, 0.4),

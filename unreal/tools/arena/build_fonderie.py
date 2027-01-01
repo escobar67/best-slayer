@@ -23,8 +23,9 @@ import sys
 import unreal
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [os.path.join(TOOLS, "fonderie"), TOOLS]
+sys.path[:0] = [os.path.join(TOOLS, "fonderie"), TOOLS, os.path.join(TOOLS, "usure")]
 import decor_saturation  # noqa: E402 — module voisin
+import usure  # noqa: E402 — fissures, éclats, rouille et coulures
 
 REPO = os.path.normpath(os.path.join(TOOLS, "..", "..", ".."))
 PROJECT = os.path.join(REPO, "unreal", "BestSlayer")
@@ -186,20 +187,25 @@ def build_pbr_master(defaults):
     tint = vector_rgb(mat, "Teinte", unreal.LinearColor(1, 1, 1, 1), -900, -600)
     colored = multiply(mat, desat, "", tint, "", -500, -450)
     base = multiply(mat, colored, "", scalar(mat, "Valeur", 1.0, -700, -200), "", -300, -400)
-    mel.connect_material_property(decor_saturation.fade(mat, base, report), "", unreal.MaterialProperty.MP_BASE_COLOR)
-
     flat = expr(mat, unreal.MaterialExpressionConstant3Vector, -700, 80)
     flat.set_editor_property("constant", unreal.LinearColor(0, 0, 1, 1))
     nrm = lerp(mat, flat, "", normal, "RGB", scalar(mat, "Relief", 1.0, -700, 160), "", -400, 40)
-    mel.connect_material_property(nrm, "", unreal.MaterialProperty.MP_NORMAL)
-
     rgh = lerp(mat, scalar(mat, "RugositeMin", 0.6, -700, 260), "", scalar(mat, "RugositeMax", 0.95, -700, 340), "",
                rough, "R", -400, 300)
-    mel.connect_material_property(rgh, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    # couche d'usure (usure/usure.py) par-dessus : Abime = (pierre abîmée, métal rouillé), nulle par défaut
+    inputs = [("Base", base, ""), ("Rgh", rgh, ""), ("Met", scalar(mat, "Metal", 0.0, -400, 800), ""), ("Uv", uv0, ""),
+              ("Pos", expr(mat, unreal.MaterialExpressionLocalPosition, -1400, 900), ""), ("VN", expr(mat, unreal.MaterialExpressionVertexNormalWS, -1400, 1000), ""),
+              ("Abime", vector_rgb(mat, "Abime", unreal.LinearColor(0, 0, 0, 0), -1400, 1100), "")] + usure.noeuds(unreal, mat, report)
+    col = custom(mat, "PbrCouleur", usure.ARENA_PBR + "return max(col, 0.0);", inputs, F3, -100, -400)
+    mel.connect_material_property(decor_saturation.fade(mat, col, report), "", unreal.MaterialProperty.MP_BASE_COLOR)
+    worn = custom(mat, "PbrNormale", usure.ARENA_PBR + "return normalize(float3(Nrm.xy + tilt.xy, max(Nrm.z, 0.2)));", inputs + [("Nrm", nrm, "")], F3, -100, 40)
+    mel.connect_material_property(worn, "", unreal.MaterialProperty.MP_NORMAL)
+    misc = custom(mat, "PbrRugositeMetal", usure.ARENA_PBR + "return float3(saturate(tex_r), saturate(metal), 0.0);", inputs, F3, -100, 300)
+    mel.connect_material_property(mask(mat, misc, "r", 200, 300), "", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.connect_material_property(mask(mat, misc, "g", 200, 400), "", unreal.MaterialProperty.MP_METALLIC)
 
     occ = lerp(mat, constant(mat, 1.0, -700, 560), "", ao, "R", scalar(mat, "ForceAO", 1.0, -700, 640), "", -400, 600)
     mel.connect_material_property(occ, "", unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
-    mel.connect_material_property(scalar(mat, "Metal", 0.0, -400, 800), "", unreal.MaterialProperty.MP_METALLIC)
 
     mel.recompile_material(mat)
     eal.save_loaded_asset(mat)
@@ -298,7 +304,7 @@ F4 = unreal.CustomMaterialOutputType.CMOT_FLOAT4
 
 # Sol de pierre : portage de assets/shaders/pbr_floor.gdshader (étapes 1, 3 et 4 ; pas les plaques encastrées ni le
 # parallaxe). Repère : p = (x, z) de Godot en m = (Y, -X) d'Unreal / 100, centre de la cour à l'origine de l'acteur.
-FLOOR_PROLOGUE = """
+FLOOR_PROLOGUE = usure.HLSL + """
 float2 p = float2(Pos.y, -Pos.x) * 0.01;
 float m_big = Texture2DSample(Macro, MacroSampler, p / 47.0).r;
 float m_mix = Texture2DSample(Macro, MacroSampler, p / 13.0 + float2(0.41, 0.17)).b;
@@ -340,6 +346,7 @@ ao *= 1.0 - crev * 0.5;
 float polish = Rough.z * smoothstep(0.62, 0.85, height) * smoothstep(0.3, 0.7, m_big);
 rough = lerp(rough, rough * 0.55, polish);
 col *= 1.0 + polish * 0.12;
+""" + usure.ARENA_SOL + """
 if (Edge.x > 0.0)
 {
     col *= lerp(1.0, Edge.z, smoothstep(Edge.x - Edge.y, Edge.x, edge_d));
@@ -399,7 +406,7 @@ def build_floor_master(tex, macro):
     stone_m = scalar(mat, "TailleDalle", 6.0, -1300, 600)
     inputs = [("Pos", pos, ""), ("VN", vn, ""), ("Tint", tint, ""), ("CrevTint", crev, ""), ("StoneM", stone_m, "")]
     inputs += [(k, e, "") for k, e in t.items()]
-    inputs += [(k, e, "") for k, e in v.items()]
+    inputs += [(k, e, "") for k, e in v.items()] + usure.noeuds(unreal, mat, report)
     col = custom(mat, "SolCouleur", FLOOR_PROLOGUE + "return col;", inputs, F3, -700, -300)
     nrm = custom(mat, "SolNormale", FLOOR_PROLOGUE + "return normalize(VN + tilt);", inputs, F3, -700, 0)
     misc = custom(mat, "SolRugositeAO", FLOOR_PROLOGUE + "return float3(rough, ao_out, 0.0);", inputs, F3, -700, 300)
@@ -619,7 +626,7 @@ def build_instances(arena, render, pbr, emissive, floor_mat, molten, noise):
              {"Echelle": 1.0 / stone["scan_tile_m"], "Desaturation": 1.0 - stone["scan_saturation"],
               "Valeur": stone["scan_contrast"] / max(stone["scan_mean"], 0.01), "Relief": stone["scan_normal_strength"],
               "ForceAO": stone["scan_ao_strength"], "RugositeMin": 0.7, "RugositeMax": 0.98, "Metal": 0.0},
-             {"Teinte": srgb_to_linear(stone["scan_tint"])}, pbr_textures(t))
+             {"Teinte": srgb_to_linear(stone["scan_tint"]), "Abime": L(1.0, 0.0, 0.0, 0.0)}, pbr_textures(t))
 
     # Fond des alcôves : pierre de château, couleur de fond (alcoves.back_color)
     dark = scans["dark"]
@@ -628,7 +635,7 @@ def build_instances(arena, render, pbr, emissive, floor_mat, molten, noise):
              {"Echelle": 1.0 / dark["tile_m"], "Desaturation": 0.85, "Valeur": 1.0 / max(dark["mean"], 0.01),
               "Relief": dark["normal"], "RugositeMin": arena["alcoves"]["back_roughness"] - 0.1,
               "RugositeMax": arena["alcoves"]["back_roughness"], "Metal": 0.0},
-             {"Teinte": srgb_to_linear(arena["alcoves"]["back_color"])}, pbr_textures(t))
+             {"Teinte": srgb_to_linear(arena["alcoves"]["back_color"]), "Abime": L(1.0, 0.0, 0.0, 0.0)}, pbr_textures(t))
 
     # Fer rouillé : plaques rouillées, teinte grise des îlots (islands.metal_tint) ; la rouille reste peu saturée
     rust = scans["rust"]
@@ -636,7 +643,7 @@ def build_instances(arena, render, pbr, emissive, floor_mat, molten, noise):
     instance("MI_Fonderie_Rouille", pbr,
              {"Echelle": 1.0 / rust["tile_m"], "Desaturation": 0.45, "Valeur": 0.33 / max(rust["mean"], 0.01),
               "Relief": 1.0, "RugositeMin": 0.55, "RugositeMax": 0.92, "Metal": islands["metal_metallic"]},
-             {"Teinte": srgb_to_linear(islands["metal_tint"])}, pbr_textures(t))
+             {"Teinte": srgb_to_linear(islands["metal_tint"]), "Abime": L(0.0, 0.7, 0.0, 0.0)}, pbr_textures(t))
 
     # Acier forgé : porte de fer, métal sombre
     steel = scans["steel"]
@@ -644,7 +651,7 @@ def build_instances(arena, render, pbr, emissive, floor_mat, molten, noise):
     instance("MI_Fonderie_Acier", pbr,
              {"Echelle": 1.0 / steel["tile_m"], "Desaturation": 0.7, "Valeur": 0.2 / max(steel["mean"], 0.01),
               "Relief": steel["normal"], "RugositeMin": 0.35, "RugositeMax": 0.75, "Metal": floor["metal_metallic"]},
-             {"Teinte": srgb_to_linear(floor["metal_tint"])}, pbr_textures(t))
+             {"Teinte": srgb_to_linear(floor["metal_tint"]), "Abime": L(0.0, 0.9, 0.0, 0.0)}, pbr_textures(t))
 
     forges = arena["forges"]
     instance("MI_Fonderie_Braise", emissive, {"Intensite": render["ember_emissive"], "Respiration": 1.3},

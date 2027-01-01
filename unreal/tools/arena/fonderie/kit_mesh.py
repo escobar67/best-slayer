@@ -34,6 +34,7 @@ class Kit:
         self.fixed = self.bm.faces.layers.int.new("uvfixe")   # 1 : uv de la face déjà posées ; 2 : uv du monde sans décalage
         self.uv = self.bm.loops.layers.uv.new("UVMap")
         self.count = 0
+        self.posees = set()   # pièces minces posées à plat : sans ombre cuite sur ce qu'elles couvrent (une dalle n'a que ses coins pour la porter)
 
     # --- bas niveau -------------------------------------------------------------------------------------------------
     def mat(self, name):
@@ -320,7 +321,7 @@ class Kit:
                 loop[self.uv].uv = (uv[0] + o[0], -uv[1] + o[1])
         # occlusion : rayons cosinus depuis chaque coin (sommet, normale de la face lissée)
         verts = [v.co.copy() for v in bm.verts]
-        polys = [[v.index for v in f.verts] for f in bm.faces]
+        polys = [[v.index for v in f.verts] for f in bm.faces if f[self.part] not in self.posees]
         if ground:
             b = len(verts)
             verts += [Vector((-60, -60, -0.002)), Vector((60, -60, -0.002)), Vector((60, 60, -0.002)), Vector((-60, 60, -0.002))]

@@ -35,7 +35,12 @@ def planar_uv(p, n):
     return -ux * math.copysign(1, ny), -uz
 
 
-def face_uv(poly, mat):
+def face_uv(poly, mat, seed=0.0):
+    """Coordonnées de la pièce, décalées de son tirage (FBSMenuHubFace::ShiftUV)."""
+    return [(u + seed, v + (seed * 7.31) % 12.0) for u, v in flat_uv(poly, mat)]
+
+
+def flat_uv(poly, mat):
     """Mêmes coordonnées que BSMenuHubActor.cpp (Gather, OrientUV)."""
     a, b, c = (Vector(p) for p in poly[:3])
     n = (b - a).cross(c - a)
@@ -74,17 +79,17 @@ def main():
             v = [float(x) for x in parts[1:]]
             q = [v[i:i + 3] for i in (1, 4, 7, 10)]
             poly = q[:3] if q[2] == q[3] else q
-            zones.setdefault(zone(poly), []).append((int(v[0]), poly))
+            zones.setdefault(zone(poly), []).append((int(v[0]), poly, v[13]))
         elif parts[0] == "stamp":
             stamp = parts[1:]
     mats = {}
     for name, faces in sorted(zones.items()):
         verts, index, uvs, slots = [], [], [], []
-        used = sorted({m for m, _ in faces})
-        for mat, poly in faces:
+        used = sorted({m for m, _, _ in faces})
+        for mat, poly, seed in faces:
             index.append(list(range(len(verts), len(verts) + len(poly))))
             verts.extend((p[0], -p[2], p[1]) for p in poly)
-            uvs.extend((u, 1.0 - v) for u, v in face_uv(poly, mat))   # l'export glTF retourne V
+            uvs.extend((u, 1.0 - v) for u, v in face_uv(poly, mat, seed))   # l'export glTF retourne V
             slots.append(used.index(mat))
         mesh = bpy.data.meshes.new(name)
         mesh.from_pydata(verts, [], index)

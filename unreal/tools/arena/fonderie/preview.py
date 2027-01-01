@@ -171,6 +171,49 @@ def tex(name, kind, uv, color):
     return S(S.node("ShaderNodeTexImage", {0: uv}, image=img).outputs[0])
 
 
+USURE = os.path.join(REPO, "unreal", "BestSlayer", "SourceAssets", "Usure")
+
+
+def planche(name, uv):
+    """Planche d'usure (usure/usure.py) : ses trois voies."""
+    img = bpy.data.images.load(os.path.join(USURE, name + ".png"), check_existing=True)
+    img.colorspace_settings.name = "Non-Color"
+    return split(S(S.node("ShaderNodeTexImage", {0: uv}, image=img).outputs[0]))
+
+
+def usure_lire(uv, zone):
+    """usure.HLSL > lire : fissure, éclat, pente (x, y vers le haut de l'image)."""
+    r, g, b = planche("relief", uv)
+    k = step(0.0, 0.45, zone)
+    deep, edge = (1.0 - 2.0 * b).sat(), S.math("MAXIMUM", 1.0 - zone, 0.3)
+    crack = S.math("MAXIMUM", step(edge, edge + 0.30, deep), S.math("MINIMUM", deep, 0.3) * 1.1 * step(0.0, 0.5, zone))
+    return (crack, step(1.15 - zone, 1.30 - zone, (2.0 * b - 1.0).sat()), (r * 2.0 - 1.0) * k, (1.0 - g * 2.0) * k)
+
+
+def casser(uv, uv_gravats, zone):
+    """usure.HLSL > casser : fond de gravats, ton à multiplier, pente (x, y vers le haut de l'image)."""
+    img = bpy.data.images.load(os.path.join(USURE, "casse.png"), check_existing=True)
+    img.colorspace_settings.name, img.alpha_mode = "Non-Color", "CHANNEL_PACKED"
+    t = S.node("ShaderNodeTexImage", {0: uv}, image=img)
+    r, g, b = split(S(t.outputs[0]))
+    a = S(t.outputs[1])
+    gr, gg, gb = planche("gravats", uv_gravats)
+    k = step(0.25, 0.55, zone)
+    bed = step(0.50, 0.80, b) * k
+    tone = (1.0 + k * (2.0 * a - 1.0)) * (1.0 + bed * (1.3 * gb - 0.75)) * (1.0 + 0.16 * k * step(0.15, 0.38, b) * (1.0 - bed)) * (1.0 + 0.24 * (2.0 * gb - 1.0) * (1.0 - bed))
+    part = 0.16 + 0.84 * bed
+    return bed, tone, (r * 2.0 - 1.0) * k + (gr * 2.0 - 1.0) * part, (1.0 - g * 2.0) * k + (1.0 - gg * 2.0) * part
+
+
+def penche(name, uv, force, keep, px, py):
+    """Carte de relief d'une photo, plus la pente de l'usure, dans le même repère."""
+    r, g, _ = split(tex(name, "normal", uv, False))
+    x, y = (r * 2.0 - 1.0) * force * keep + px, (g * 2.0 - 1.0) * force * keep + py
+    k = S.math("SQRT", x * x + y * y + 1.0)
+    c = vec(x / k * 0.5 + 0.5, y / k * 0.5 + 0.5, S.math("DIVIDE", 0.5, k) + 0.5)
+    return S(S.node("ShaderNodeNormalMap", {"Strength": 1.0, "Color": c}, uv_map="UVMap").outputs[0])
+
+
 def uvs(i):
     return S(S.node("ShaderNodeUVMap", uv_map=("UVMap", "UVMap.001", "UVMap.002")[i]).outputs[0])
 
@@ -191,7 +234,7 @@ def masks():
     return a, 1.0 - b, c, 1.0 - d
 
 
-def surface(m):
+def surface(m, slot):
     mean, _ = look.TEXTURES[m["tex"]]
     ao, sharp, clean, tone = masks()
     uv = cscale(uvs(0), m["tile"])
@@ -217,29 +260,48 @@ def surface(m):
         joint = (1.0 - step(0.012, 0.045, S.math("MINIMUM", dx, dy) / math.sqrt(m["course"] / 0.62))) * (1.0 - S.math("ABSOLUTE", nz))
         block = S.math("FRACT", S.math("SINE", row * 78.233 + col * 37.719) * 43758.5453)
         c = cscale(c, (0.72 + 0.56 * block) * (1.0 - joint * 0.72))
-    if m["streak"]:
-        s = step(0.50, 0.72, noise(vec(px * 1.6, py * 1.6, pz * 0.10), 1.0, 3.0)) * (1.0 - S.math("ABSOLUTE", nz))
-        c = cscale(c, 1.0 - s * m["streak"] * 0.55)
+    nx, ny = [S.math("ABSOLUTE", v) for v in split(S(S.node("ShaderNodeNewGeometry").outputs["Normal"]))[:2]]
+    side = step(0.35, 0.65, nx / (nx + ny + 1e-4))
+    U = look.USURE
+    crack_k, rust_k, run_k, per_m = look.damage(slot)
+    worn = 1.0 - sharp
+    ox, oy = S.math("FRACT", tone * 37.31), S.math("FRACT", tone * 71.93)
+    cu, cv, _ = split(uvs(0))
+    zone = ((step(U["wall_calm"], U["wall_torn"], noise(pos, 0.23, 4.0)) + 0.35 * worn + 0.45 * step(0.62, 0.95, oy)) * crack_k).sat()
+    crack, chip, sx, sy = usure_lire(vec(cu * per_m + ox, cv * per_m - oy), zone)
+    bed, tone_k, kx, ky = casser(vec(cu / U["casse_m"] + ox, cv / U["casse_m"] - oy), vec(cu * 0.42, cv * 0.42), ((step(U["casse_from"], U["casse_to"], noise(pos, 0.17, 4.0)) + 0.25 * worn) * crack_k).sat())
+    sx, sy = sx * (1.0 - bed) + kx, sy * (1.0 - bed) + ky
+    along = px + (py - px) * side
+    runs = planche("taches", vec(along * 0.24, pz * 0.19))[0] * (1.0 - S.math("ABSOLUTE", nz)) * step(0.30, 0.62, noise(pos, 0.13, 4.0)) * run_k
+    c = cmul(c, cmix((1.0, 1.0, 1.0), U["run"], runs.sat()))
+    eat = ((step(0.36, 0.64, noise(pos, 0.41, 4.0)) + 0.5 * worn) * rust_k).sat()
+    rust = step(1.0 - eat, 1.25 - eat, planche("taches", vec(cu * 0.62 + ox, cv * 0.62 - oy))[1])
     dirt, k = m["dirt"]
     spot = noise(pos, 2.2, 5.0, 0.65)
     c = cmix(c, cscale(dirt, 0.4 + 0.9 * grey), step(0.25, 0.75, (1.0 - clean) * 1.1 + (spot - 0.5) * 0.9 * step(0.0, 0.2, 1.0 - clean)) * k)
     wear, k = m["wear"]
     c = cmix(c, cscale(wear, grey), (1.0 - sharp) * step(0.30, 0.62, spot) * k)
+    c = cmix(c, cscale(cscale(U["rust"], sum(m["albedo"]) / 3.0 * (0.55 + 0.9 * grey)), 0.6 + 0.8 * spot), rust)
+    c = cmix(c, cscale(wear, U["wall_fresh"] * (0.55 + 0.45 * grey)), chip)
+    c = cscale(c, 1.0 - crack * U["wall_crack"])
+    c = cscale(cmix(c, cscale(wear, U["casse_fond"] * (0.55 + 0.45 * grey)), bed), tone_k)
+    chip = S.math("MAXIMUM", chip, bed)
     c = cscale(c, 0.35 + 0.65 * ao)
     r = tex(m["tex"], "rough", uv, False)
     rough = (m["rough"][0] + (m["rough"][1] - m["rough"][0]) * r + (0.12 * (1.0 - ao))).sat()
+    rough = rough + (0.95 - rough) * S.math("MAXIMUM", rust, S.math("MAXIMUM", chip, crack))
     H = look.HAZE
     haze = step(H["near"], H["far"], S.math("MAXIMUM", S.math("ABSOLUTE", px), S.math("ABSOLUTE", py))) * (1.0 - (1.0 - H["top"]) * step(H["low_m"], H["high_m"], pz))
     c = cscale(c, 1.0 - haze)
-    nm = S.node("ShaderNodeNormalMap", {"Strength": m["normal"], "Color": tex(m["tex"], "normal", uv, False)}, uv_map="UVMap")
-    principled(c, rough, m["metal"] * (1.0 - haze), S(nm.outputs[0]), (rgb(RENDER["fog_color"]), haze * H["gain"]))
+    n = penche(m["tex"], uv, m["normal"], 1.0 - 0.6 * chip, sx * U["wall_bump"], sy * U["wall_bump"])
+    principled(c, rough, m["metal"] * (1.0 - haze) * (1.0 - rust), n, (rgb(RENDER["fog_color"]), haze * H["gain"]))
 
 
 def mould(px, py):
-    """Moule du Contremaître incrusté (même calcul que build_fonderie_kit.mould_code) : plaque, arête, rainure, crasse, creux."""
+    """Distance au moule du Contremaître (même calcul que build_fonderie_kit.mould_code), pour la crasse et la rouille au contact."""
     m = look.MOULD
     qy = S.math("ABSOLUTE", py)
-    iron = run = None
+    iron = None
     for x, y, hx, hy, deg, r, flare in [m["runner"]] + list(m["parts"]):
         ca, sa = math.cos(math.radians(deg)), math.sin(math.radians(deg))
         ox, oy = px - x, qy - y
@@ -249,35 +311,8 @@ def mould(px, py):
         ay = S.math("ABSOLUTE", ly) - (1.0 + along * flare) * hy + r
         ux, uy = S.math("MAXIMUM", ax, 0.0), S.math("MAXIMUM", ay, 0.0)
         d = S.math("SQRT", ux * ux + uy * uy) + S.math("MINIMUM", S.math("MAXIMUM", ax, ay), 0.0) - r
-        side = S.math("GREATER_THAN", ax, ay)
-        go = lx + (ly - lx) * side
-        if iron is None:
-            iron, run = d, go
-        else:
-            run = run + (go - run) * S.math("LESS_THAN", d, iron)
-            iron = S.math("MINIMUM", iron, d)
-    slot = None
-    for x, y, hx, hy, deg in m["slots"]:
-        ca, sa = math.cos(math.radians(deg)), math.sin(math.radians(deg))
-        ox, oy = px - x, qy - y
-        d = S.math("MAXIMUM", S.math("ABSOLUTE", ox * ca + oy * sa) - hx, S.math("ABSOLUTE", oy * ca - ox * sa) - hy)
-        slot = d if slot is None else S.math("MINIMUM", slot, d)
-    near = lambda half, soft, x: 1.0 - step(half - soft, half + soft, S.math("ABSOLUTE", x))
-    hold = m["calm"] + (1.0 - m["calm"]) * step(m["calm_from"], m["calm_to"], S.math("SQRT", px * px + py * py))
-    pitch, inset, radius = m["bolt"]
-    bx, by = (S.math("FRACT", run / pitch + 0.5) - 0.5) * pitch, iron + inset
-    bolt = S.math("SQRT", bx * bx + by * by)
-    pitch, half, reach = m["lug"]
-    iron = S.math("MINIMUM", iron, S.math("MAXIMUM", S.math("ABSOLUTE", S.math("FRACT", run / pitch) - 0.5) * pitch - half, S.math("ABSOLUTE", iron - reach * 0.5) - reach * 0.6))
-    plate = (1.0 - step(-0.008, 0.008, iron)) * hold
-    head = (1.0 - step(radius - 0.005, radius + 0.005, bolt)) * hold
-    inside = S.math("LESS_THAN", iron, 0.0)
-    lip = S.math("MAXIMUM", near(m["lip_half"], 0.004, iron), near(0.011, 0.003, slot - 0.012) * inside)
-    lip = S.math("MAXIMUM", lip * (0.45 + 0.55 * step(0.38, 0.56, noise(vec(px + 0.6, py + 0.6), 1.7, 3.0))) * hold, head * 0.75)
-    dent = near(m["groove_half"] * 0.9, m["groove_half"] * 0.2, iron + m["groove_at"])
-    groove = S.math("MAXIMUM", S.math("MAXIMUM", dent, 1.0 - step(-0.004, 0.004, slot)), near(0.017, 0.005, bolt - radius - 0.012)) * hold
-    grime = (1.0 - step(0.0, 0.16, iron)) * (1.0 - inside) * hold
-    return plate, lip, groove, grime
+        iron = d if iron is None else S.math("MINIMUM", iron, d)
+    return iron
 
 
 def floor(joint):
@@ -293,28 +328,43 @@ def floor(joint):
     d = cmix(vec(grey, grey, grey), d, f["sat"])
     macro = noise(flat, 0.16, 4.0)
     c = cscale(cmul(d, f["albedo"]), (1.0 - f["tone"] + 2 * f["tone"] * tone) * (0.55 + 0.9 * macro) * (1.0 + f["drift"] * 2.0 * (noise(vec(px + 200.0, py + 200.0), 0.047, 4.0) - 0.5)))
-    # fissures : cellules déformées, sur une partie des dalles seulement
-    warp = noise(flat, 1.3, 4.0) - 0.5
-    cell = S(S.node("ShaderNodeTexVoronoi", {"Vector": vec(px + warp * 0.9, py + warp * 0.7), "Scale": f["crack_scale"]}, feature="DISTANCE_TO_EDGE").outputs[0])
-    # largeur irrégulière, tracé interrompu, arêtes ébréchées plus claires
-    share = step(1.0 - f["crack_share"], 1.0 - f["crack_share"] + 0.05, tone) * step(0.36, 0.50, noise(vec(px + 3.0, py + 8.0), 0.8, 3.0))
-    width = 0.0012 + 0.0075 * step(0.35, 0.68, noise(vec(px + 8.3, py + 1.1), 1.1, 3.0))
-    chip = (1.0 - step(0.0, 1.0, (cell - width) / (0.004 + 0.020 * step(0.42, 0.62, noise(vec(px + 5.0, py), 4.3, 3.0))))) * share
-    crack = (1.0 - step(0.35, 1.25, cell / width)) * share
-    # usure des arêtes et passage
+    # usure : dalles brisées ou seulement ébréchées, chacune lit un autre endroit du scan (la parallaxe des fissures n'est pas dans l'aperçu)
     spot = noise(flat, 3.1, 5.0, 0.65)
-    c = cmix(c, cscale(f["wear"], grey), (1.0 - sharp) * step(0.35, 0.6, spot) * f["edge_wear"])
-    c = cmix(c, cscale(f["wear"], grey), chip * f["chip"])
-    c = cscale(c, 1.0 - crack * (1.0 - f["crack_dark"]))
+    worn = 1.0 - sharp
+    torn = 1.0 - f["crack_share"]
+    zone = f["harm"][0] + (f["harm"][1] - f["harm"][0]) * step(torn, torn + 0.35, S.math("FRACT", tone * 23.57))
+    zone = (zone * (0.60 + 0.80 * noise(vec(px + 6.2, py + 6.2), 0.31, 4.0)) + 0.30 * worn).sat()
+    cu, cv, _ = split(uvs(0))
+    crack, chip, sx, sy = usure_lire(vec(cu * f["crack_tile"] + S.math("FRACT", tone * 37.31), cv * f["crack_tile"] - S.math("FRACT", tone * 71.93)), zone)
+    grease = pale = 0.0
+    if joint:
+        crack = chip = sx = sy = S.math("MULTIPLY", tone, 0.0)
+    else:
+        c = cmix(c, cscale(f["wear"], f["fresh"] * (0.55 + 0.45 * grey)), chip * f["chip"])
+        c = cscale(c, 1.0 - crack * (1.0 - f["crack_dark"]))
+        c = cmix(c, cscale(f["wear"], f["fresh"] * (0.55 + 0.45 * grey)), step(0.12, 0.45, S.math("SQRT", sx * sx + sy * sy)) * (1.0 - crack) * (1.0 - 0.6 * chip) * 0.6)
+        share = 1.0 - f["casse_share"]
+        torn_k = step(share, share + 0.25, S.math("FRACT", tone * 51.91)) * (0.65 + 0.9 * noise(vec(px + 3.3, py + 3.3), 0.19, 4.0)) * step(f["casse_calm"][0], f["casse_calm"][1], S.math("SQRT", px * px + py * py))
+        ku, kv = cu + 7.0 * S.math("FRACT", tone * 37.31), cv - 7.0 * S.math("FRACT", tone * 71.93)
+        bed, tone_k, kx, ky = casser(vec(ku / f["casse_m"], kv / f["casse_m"]), vec(ku * 0.42, kv * 0.42), torn_k.sat())
+        c = cscale(cmix(c, cscale(f["wear"], f["casse_fond"] * (0.55 + 0.45 * grey)), bed), tone_k)
+        sx, sy = sx * (1.0 - bed) + kx * (1.0 / f["lip"]), sy * (1.0 - bed) + ky * (1.0 / f["lip"])
+        chip = S.math("MAXIMUM", chip, bed)
+        _, _, stain = planche("taches", cscale(vec(py, -1.0 * px), 0.155))
+        where = noise(vec(px + 20.0, py + 20.0), 0.12, 4.0)
+        grease = step(0.50, 0.74, stain) * step(0.44, 0.60, where)
+        pale = (1.0 - step(0.20, 0.44, stain)) * (1.0 - step(0.40, 0.54, where))
+        c = cscale(c, (1.0 - f["grease"] * grease) * (1.0 + f["pale"] * pale))
+    c = cmix(c, cscale(f["wear"], grey), worn * step(0.35, 0.6, spot) * f["edge_wear"])
     # mousse des bords, suie autour des îlots et des feux
     edge = S.math("MAXIMUM", S.math("ABSOLUTE", px), S.math("ABSOLUTE", py))
     c = cmix(c, f["moss"], step(0.52, 0.7, spot * 0.5 + noise(flat, 0.45, 3.0) * 0.6) * step(f["moss_from"], f["moss_to"], edge) * 0.8)
-    plate = groove = lip = 0.0
     if not DEBORDEMENT:
-        plate, lip, groove, grime = mould(px, py)
-        c = cscale(c, 1.0 - 0.45 * grime)
-        c = cmix(c, cscale(cscale(vec(*look.MOULD["iron"]), 0.7 + 0.6 * macro), 0.75 + 0.5 * spot), plate)
-        c = cscale(cmix(c, look.MOULD["lip"], lip), 1.0 - groove * look.MOULD["groove"])
+        iron = mould(px, py)
+        outside = S.math("GREATER_THAN", iron, 0.0)
+        drunk = (1.0 - step(0.0, 0.55, iron + 0.5 * (noise(vec(px + 2.2, py + 2.2), 1.3, 4.0) - 0.4))) * step(0.40, 0.62, noise(vec(px + 35.0, py + 35.0), 0.33, 4.0)) * outside
+        c = cmix(c, cscale(look.MOULD["rust"], 0.6 + 0.8 * grey), drunk * 0.55)
+        c = cscale(c, 1.0 - 0.6 * (1.0 - step(0.0, 0.13, iron)) * outside)
     soot = 0.0
     spots = [(i["pos"], max(i["size"][0], i["size"][2]) * 0.5) for i in ARENA["islands"]["items"]]
     for (gx, gz), r in spots:
@@ -333,17 +383,10 @@ def floor(joint):
     ra, rb, rc = (S.math("FRACT", tone * k) for k in (37.31, 71.93, 113.17))   # hasards propres à la dalle
     rough = rough * (1.0 - f["slab_gloss"] + 1.5 * f["slab_gloss"] * rc)
     rough = rough + (f["rough_wet"] - rough) * wet
-    rough = (rough + (f["puddle_rough"] - rough) * pud + (crack + chip) * 0.25 + (1.0 - sharp) * f["wear_rough"]).sat()
-    if not DEBORDEMENT:
-        dry = 1.0 - pud
-        rough = rough + (look.MOULD["rough"] + 0.16 * spot - rough) * (plate * dry)
-        rough = rough + (look.MOULD["lip_rough"] - rough) * (lip * dry)
-        rough = rough + (0.9 - rough) * (groove * dry)
-    bump = S.node("ShaderNodeBump", {"Strength": 0.7, "Distance": 0.014, "Height": 1.0 - crack * 0.6 - chip * 0.4 - groove})
-    nm = S.node("ShaderNodeNormalMap", {"Strength": f["normal"] * (1.0 - pud), "Color": tex(f["tex"], "normal", uv, False)}, uv_map="UVMap")
-    S.put(bump.inputs["Normal"], S(nm.outputs[0]))
+    rough = (rough + (f["puddle_rough"] - rough) * pud + (crack + chip) * f["harm_rough"] + 0.12 * pale - 0.05 * grease + (1.0 - sharp) * f["wear_rough"]).sat()
+    calm = (1.0 - pud) * f["lip"]
     lean = cscale(vec(ra - 0.5, rb - 0.5), 2.0 * f["slab_tilt"] * (1.0 - pud))
-    n = S.node("ShaderNodeVectorMath", {0: S(bump.outputs[0]), 1: lean}, operation="ADD")
+    n = S.node("ShaderNodeVectorMath", {0: penche(f["tex"], uv, f["normal"], 1.0 - pud, sx * calm, sy * calm), 1: lean}, operation="ADD")
     principled(c, rough, 0.0, S(S.node("ShaderNodeVectorMath", {0: S(n.outputs[0])}, operation="NORMALIZE").outputs[0]))
 
 
@@ -375,7 +418,7 @@ def material(name):
     F = ARENA["forges"]
     u, v, _ = split(uvs(0)) if name not in look.SURFACES else (0, 0, 0)
     if name in look.SURFACES:
-        surface(look.SURFACES[name])
+        surface(look.SURFACES[name], name)
     elif name in ("Dalle", "Joint", "DalleCour", "JointCour"):
         floor(name.startswith("Joint"))
     elif name in look.EMISSIVES:

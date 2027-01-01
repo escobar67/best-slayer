@@ -180,7 +180,7 @@ faded = [c for c in colors if c.props.get("description") == "Saturation du déco
 if not faded or any(c.links["Sat"].cls != "MaterialExpressionCollectionParameter" for c in faded):
     errors.append("saturation du décor jamais branchée sur la couleur de base")
 
-TYPES = {"MaterialExpressionScalarParameter": "float", "MaterialExpressionTime": "float", "MaterialExpressionCollectionParameter": "float", "MaterialExpressionPixelDepth": "float",
+TYPES = {"MaterialExpressionScalarParameter": "float", "MaterialExpressionQualitySwitch": "float", "MaterialExpressionTime": "float", "MaterialExpressionCollectionParameter": "float", "MaterialExpressionPixelDepth": "float",
          "MaterialExpressionTextureCoordinate": "float2", "MaterialExpressionSceneTexture": "float4"}
 try:
     import slangpy

@@ -193,7 +193,7 @@ namespace BSCourCourtImpl
 	/** Gravats et poussière de pierre au pied des murs : hors du combat, plus bas que la cheville. */
 	void Rubble(FCourBuilder& M, const FBSCourLayout& L)
 	{
-		for (int32 k = 0; k < 90; ++k)
+		for (int32 k = 0; k < 170; ++k)
 		{
 			const double T = (CourHash(k * 1.13) * 2.0 - 1.0) * 29.0, Out = 28.6 + 1.3 * CourHash(k * 2.77);
 			const bool bNorth = k % 3 == 0;
@@ -205,6 +205,74 @@ namespace BSCourCourtImpl
 			const double W = 0.07 + 0.2 * CourHash(k * 4.1) * CourHash(k * 6.3);
 			const FCourFrame F = FCourFrame().Moved(P.X, W * 0.25, P.Y).Turned(k * 1.7).Rolled(0.35 * CourHash(k * 3.3));
 			M.Stone(EMat::Milieu, F, FVector(0, 0, 0), FVector(W * 1.5, W * 0.8, W), W * 0.15, 0.3 + 0.4 * CourHash(k * 8.1));
+		}
+	}
+
+	/** Éboulis tombés de la galerie : tas serrés contre le mur ou le pied des marches, trois tailles de pierre, les petites roulées plus loin. */
+	void Heaps(FCourBuilder& M, const FBSCourLayout& L)
+	{
+		auto Flat = [&L](const FVector2D& P) { return std::fabs(L.WalkHeight(P)) < 0.001; };
+		for (int32 k = 0; k < 20; ++k)
+		{
+			const double T = (CourHash(k * 2.17 + 4.0) * 2.0 - 1.0) * 27.0, Big = CourHash(k * 3.91);
+			const int32 Side = k % 4;
+			auto At = [Side](double Along, double Out) { return Side == 0 ? FVector2D(Along, -Out) : Side == 1 ? FVector2D(Along, Out) : Side == 2 ? FVector2D(-Out, Along) : FVector2D(Out, Along); };
+			double Wall = 29.7;
+			while (Wall > 20.0 && !Flat(At(T, Wall))) { Wall -= 0.1; }
+			if (Wall <= 20.0)
+			{
+				continue;
+			}
+			const bool bGallery = Wall > 28.5;   // au pied des marches, on passe : rien de plus haut que la cheville
+			const int32 Count = 8 + static_cast<int32>(15.0 * Big);
+			for (int32 i = 0; i < Count; ++i)
+			{
+				const double U = CourHash(k * 7.3 + i * 1.9), V = CourHash(k * 5.1 + i * 2.7) + CourHash(k * 8.7 + i * 3.1) - 1.0, Pick = CourHash(k * 1.7 + i * 4.3);
+				const FVector2D P = At(T + V * (0.7 + 1.1 * Big), Wall - 0.05 - (0.5 + 0.8 * Big) * U * U);
+				if (!Flat(P))
+				{
+					continue;
+				}
+				double W = Pick < 0.55 ? 0.03 + 0.05 * U : (Pick < 0.88 ? 0.09 + 0.08 * (1.0 - U) : 0.2 + 0.16 * (1.0 - U));
+				W = bGallery ? W : FMath::Min(W, 0.085);
+				const FCourFrame F = FCourFrame().Moved(P.X, W * 0.22, P.Y).Turned(k + i * 2.3).Rolled(0.5 * (CourHash(k * 3.3 + i) - 0.3));
+				M.Stone(Pick > 0.7 ? EMat::Pale : EMat::Milieu, F, FVector(0, 0, 0), FVector(W * 1.5, W * 0.8, W), W * 0.13, 0.35 + 0.4 * CourHash(i * 8.1 + k));
+			}
+		}
+	}
+
+	/** Impacts : dalles soulevées et éclats, par foyers loin du centre. Rien ne dépasse de 7 cm : on marche dessus sans accrocher. */
+	void Impacts(FCourBuilder& M, const FBSCourLayout& L)
+	{
+		for (int32 k = 0; k < 26; ++k)
+		{
+			const double A = CourTau * (k + 0.7 * CourHash(k * 3.1)) / 26.0, R = 8.0 + 16.0 * CourHash(k * 5.3);
+			const FVector2D C(std::cos(A) * R, std::sin(A) * R);
+			auto Flat = [&L](const FVector2D& P) { return std::fabs(L.WalkHeight(P)) < 0.001; };
+			for (int32 i = 0; i < 4; ++i)   // morceaux de dalle basculés
+			{
+				const double B = CourTau * (i + 0.6 * CourHash(k + i * 7.7)) / 4.0, D = 0.32 + 0.34 * CourHash(k * 1.9 + i);
+				const FVector2D P(C.X + std::cos(B) * D, C.Y + std::sin(B) * D);
+				if (!Flat(P) || !Flat(C))
+				{
+					continue;
+				}
+				const double W = 0.34 + 0.24 * CourHash(k * 2.3 + i * 1.3);
+				const FCourFrame F = FCourFrame().Moved(P.X, -0.005, P.Y).Turned(B + 0.7 * CourHash(k + i)).Rolled(0.05 + 0.07 * CourHash(k * 4.7 + i));
+				M.Stone(EMat::Sol, F, FVector(0, 0, 0), FVector(W, 0.06, W * (0.6 + 0.3 * CourHash(i * 3.3 + k))), 0.012, 0.5);
+			}
+			for (int32 i = 0; i < 14; ++i)   // éclats projetés, de plus en plus rares
+			{
+				const double B = CourTau * CourHash(k * 9.1 + i * 1.7), U = CourHash(k * 6.7 + i * 2.9), D = 0.25 + 1.9 * U * U;
+				const FVector2D P(C.X + std::cos(B) * D, C.Y + std::sin(B) * D);
+				if (!Flat(P) || !Flat(C))
+				{
+					continue;
+				}
+				const double W = 0.035 + 0.085 * CourHash(k + i * 5.1) * (1.0 - 0.5 * U);
+				const FCourFrame F = FCourFrame().Moved(P.X, W * 0.22, P.Y).Turned(B * 3.0).Rolled(0.5 * CourHash(k * 3.3 + i));
+				M.Stone(EMat::Milieu, F, FVector(0, 0, 0), FVector(W * 1.5, W * 0.7, W), W * 0.15, 0.42);
+			}
 		}
 	}
 
@@ -1056,6 +1124,8 @@ void FBSCourDecor::FillRelief(const FBSCourLayout& L, FBSCourBlock& Block)
 		}
 	}
 	Rubble(Relief, L);
+	Heaps(Relief, L);
+	Impacts(Relief, L);
 	for (const FVector2D& P : L.SlabPoints())
 	{
 		GateSlab(Relief, P, L.WalkHeight(P), L.SlabSize);

@@ -12,6 +12,7 @@ import gzip
 import json
 import math
 import os
+import random
 import re
 import struct
 import sys
@@ -21,6 +22,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import fonderie_look as look  # noqa: E402
 from kit_mesh import Kit, V  # noqa: E402
 
 REPO = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
@@ -1045,18 +1047,148 @@ COURT_GRATES = [(s * x, z, lx, lz, lx > lz) for s in (-1, 1) for x, z, lx, lz in
 def sol(k):
     """Dallage de la cour."""
     paving(k, HALF, 13.5, GRATES, "Dalle", "Joint")
+    moule(k)
+    raser(k)
 
 
 @module("sol_debordement", moss=0.0, ground=False, ao_dist=0.25, rays=10)
 def sol_debordement(k):
     """Dallage de la grande cour du PvP : mêmes dalles, posées jusqu'à ses murs."""
     paving(k, COURT["half"], COURT["floor"]["inlay_clear_half"], COURT_GRATES, "DalleCour", "JointCour")
+    raser(k)
+
+
+def raser(k, top=0.0195):
+    """Rien ne dépasse la collision de plus de 2 cm : une pointe d'éclat ou un boulon plus haut est émoussé."""
+    for v in k.bm.verts:
+        v.co.z = min(v.co.z, top)
+
+
+def moule(k):
+    """Moule du Contremaître : vraies plaques de fonte posées sur le dallage (fonderie_look.MOULD), chanfrein, boulons bombés et grilles à cadre.
+    Dessus à 2 cm au plus, boulons compris : rien n'accroche le pied, et l'arête prend la lumière."""
+    m = look.MOULD
+    joints = random.Random(41)   # tirage à part
+
+    def piece(x, y, hx, hy, deg, r, flare, side, top, bolts):
+        c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+
+        def at(lx, ly):   # repère de la pièce → module (x de la cour = y du moule, z = -x du moule)
+            return side * (y + lx * s + ly * c), -(x + lx * c - ly * s)
+
+        ring = []
+        for ex, ey, a0 in ((1, 1, 0), (-1, 1, 90), (-1, -1, 180), (1, -1, 270)):
+            wy = hy * (1.0 + ex * flare)
+            for q in (0, 30, 60, 90):
+                a = math.radians(a0 + q)
+                ring.append((ex * (hx - r) + r * math.cos(a), ey * (wy - r) + r * math.sin(a)))
+        # une plaque ne se coule pas d'un seul tenant : tronçons de 1,2 à 2 m, jeu franc entre eux, chacun à sa hauteur et avec ses boulons
+        n = max(1, round(2 * hx / 1.55))
+        cuts = [-hx - 1.0] + [-hx + 2 * hx * (i + joints.uniform(-0.16, 0.16)) / n for i in range(1, n)] + [hx + 1.0]
+        for lo, hi in zip(cuts, cuts[1:]):
+            part = coupe(coupe(ring, 1, lo + 0.007), -1, -(hi - 0.007))
+            if len(part) < 3:
+                continue
+            high = top - joints.choice((0.0, 0.0, 0.002, 0.004)) if n > 1 else top
+            lean = joints.uniform(-0.0006, 0.0006)
+            k.hull("FonteSol", [V(*flat(at(*q), -0.05)) for q in part], [V(*flat(at(*q), high + lean * q[1])) for q in part], 0.008, 2)
+            k.posees.add(k.count)
+            if bolts:
+                boulons(part, at, high)
+
+    def flat(p, y):
+        return p[0], y, p[1]
+
+    def coupe(ring, sign, lim):
+        """Contour convexe gardé du côté sign·x ≥ lim."""
+        out = []
+        for (ax, ay), (bx, by) in zip(ring, ring[1:] + ring[:1]):
+            da, db = sign * ax - lim, sign * bx - lim
+            if da >= 0:
+                out.append((ax, ay))
+            if (da >= 0) != (db >= 0):
+                t = da / (da - db)
+                out.append((ax + (bx - ax) * t, ay + (by - ay) * t))
+        return out
+
+    def boulons(part, at, top):
+        pitch, inset, radius = m["bolt"]
+        x0, x1 = min(q[0] for q in part), max(q[0] for q in part)
+        for q0, q1 in zip(part, part[1:] + part[:1]):
+            long = math.hypot(q1[0] - q0[0], q1[1] - q0[1])
+            if long < 0.5:
+                continue
+            nx, ny = -(q1[1] - q0[1]) / long, (q1[0] - q0[0]) / long   # vers l'intérieur : contour dans le sens direct
+            n = max(2, round((long - 2 * inset) / pitch) + 1)
+            for i in range(n):
+                t = (inset + (long - 2 * inset) * i / (n - 1)) / long
+                a, b = at(q0[0] + (q1[0] - q0[0]) * t + nx * inset, q0[1] + (q1[1] - q0[1]) * t + ny * inset)
+                if joints.random() < 0.12:   # boulon perdu : il reste son trou
+                    k.lathe("Vide", (a, top - 0.002, b), (0, 1, 0), [(radius * 0.8, 0), (radius * 0.8, 0.003)], 10)
+                else:
+                    k.lathe("Vide", (a, top - 0.002, b), (0, 1, 0), [(radius * 1.55, 0), (radius * 1.55, 0.0028)], 12)   # crasse tassée autour de la tête
+                    k.posees.add(k.count)
+                    k.lathe("Acier", (a, top - 0.001, b), (0, 1, 0), [(radius * 1.15, 0), (radius * 1.15, 0.0045), (radius * 0.9, 0.0075), (radius * 0.35, 0.0085)], 10)
+                k.posees.add(k.count)
+
+    piece(*m["runner"], 1, 0.004, False)
+    tops = {}
+    for i, part in enumerate(m["parts"]):
+        tops[i] = 0.007 + 0.005 * (i % 2)   # deux épaisseurs : une pièce qui en recouvre une autre garde son bord
+        for side in ((1,) if part[1] == 0.0 else (1, -1)):
+            piece(*part, side, tops[i], min(part[2], part[3]) > 0.5)
+    for x, y, hx, hy, deg in m["slots"]:   # fentes : fond noir et cadre en relief
+        top = min(((math.hypot(x - p[0], y - p[1]), tops[i]) for i, p in enumerate(m["parts"])))[1]
+        c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+        for side in ((1,) if y == 0.0 else (1, -1)):
+            def at(lx, ly):
+                return side * (y + lx * s + ly * c), -(x + lx * c - ly * s)
+            def bar(mat, lx, ly, wx, wy, low, high, bevel):
+                pts = [at(lx + a * wx, ly + b * wy) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+                k.hull(mat, [V(a, low, b) for a, b in pts], [V(a, high, b) for a, b in pts], bevel)
+                k.posees.add(k.count)
+            bar("Vide", 0, 0, hx, hy, top - 0.01, top + 0.001, 0.0)
+            for e in (-1, 1):
+                bar("FonteSol", 0, e * (hy + 0.014), hx + 0.028, 0.014, top - 0.01, top + 0.007, 0.004)
+                bar("FonteSol", e * (hx + 0.014), 0, 0.014, hy, top - 0.01, top + 0.007, 0.004)
+            n = int(max(hx, hy) * 2 / 0.42)
+            for i in range(1, n):
+                t = -1 + 2 * i / n
+                bar("FonteSol", *((t * hx, 0, 0.014, hy) if hx > hy else (0, t * hy, hx, 0.014)), top - 0.01, top + 0.006, 0.003)
+
+
+def eclat(k, x, z, r, y=0.0, mat="PierreSombre"):
+    """Éclat de pierre anguleux, posé à plat."""
+    k.box(mat, (x, y + r * 0.28, z), (r * 2.0, r * 0.8, r * 1.3), 0.0, (k.rng.uniform(-16, 16), k.rng.uniform(0, 180), k.rng.uniform(-16, 16)), taper=0.7, jitter=r * 0.22)
+
+
+def miettes(k, tas):
+    """Éclats tombés du mur sur une travée : tas serrés au pied du muret, trois tailles, quelques cailloux qui ont roulé. Sous la cheville (≤ 9 cm)."""
+    for t, big in tas:
+        for _ in range(int(14 + 44 * big)):
+            out = 0.07 + abs(k.rng.gauss(0, 0.16 + 0.34 * big))
+            x = t + k.rng.gauss(0, 0.25 + 0.55 * big)
+            if abs(x) < H - 0.1 and out < 1.7:
+                u = k.rng.random()
+                r = 0.014 + 0.016 * k.rng.random() if u < 0.62 else 0.030 + 0.022 * k.rng.random() if u < 0.92 else 0.055 + 0.022 * k.rng.random()
+                eclat(k, x, -out, r * (1.0 if out < 0.7 else 0.6), -0.006, "PierreSale" if k.rng.random() < 0.35 else "PierreSombre")
+
+
+@module("eclats_a", moss=0.0, ground=False)
+def eclats_a(k):
+    miettes(k, ((-2.9, 0.35), (-0.4, 1.0), (2.6, 0.15)))
+
+
+@module("eclats_b", moss=0.0, ground=False)
+def eclats_b(k):
+    miettes(k, ((-3.3, 0.1), (1.3, 0.55), (3.1, 0.8)))
 
 
 def paving(k, half, clear, grates, stone, gap):
     """Grandes dalles posées une à une (référence), joints creux, grilles de caniveau. x, z de la cour ; dessus à y ≤ 0. clear : pierre seule en deçà."""
     lim = half + 0.05
     k.box(gap, (0, -0.13, 0), (2 * (half + 8), 0.1, 2 * (half + 8)), 0.0, fixed=2)
+    casse = random.Random(int(half * 10))   # tirage à part : le dessin du dallage ne bouge pas
     rects = [(x - lx / 2 - 0.02, z - lz / 2 - 0.02, x + lx / 2 + 0.02, z + lz / 2 + 0.02) for x, z, lx, lz, _ in grates]
 
     def slab(x0, z0, x1, z1):
@@ -1092,7 +1224,40 @@ def paving(k, half, clear, grates, stone, gap):
                 for sz in (-1, 0, 1):
                     k.bolt("Tole", (cx + sx * ((x1 - x0) / 2 - 0.09), -0.008, cz + sz * ((z1 - z0) / 2 - 0.09)), (0, 1, 0), 0.022, False)
             return
+        if far > clear * 0.62 and min(x1 - x0, z1 - z0) > 0.9 and casse.random() < 0.085:
+            pave, k.rng = k.rng, casse
+            brisee(x0 + g, z0 + g, x1 - g, z1 - g)
+            k.rng = pave
+            return
         k.hull(stone, [V(x, -0.09, z) for x, z in pts], [V(x, sink + t, z) for (x, z), t in zip(pts, ts)], 0.013)
+
+    def brisee(x0, z0, x1, z1):
+        """Dalle éclatée pour de vrai : morceaux affaissés et basculés, un ou deux partis en gravats. Creux de 5 cm au plus, rien ne dépasse de 2 cm."""
+        nx, nz = max(2, round((x1 - x0) / 0.62)), 2
+        xs = [x0 + (x1 - x0) * i / nx for i in range(nx + 1)]
+        grid = {}
+        for i in range(nx + 1):
+            for j in range(nz + 1):
+                edge_x, edge_z = i in (0, nx), j in (0, nz)
+                grid[i, j] = (xs[i] + (0 if edge_x else k.rng.uniform(-0.17, 0.17)), z0 + (z1 - z0) * j / nz + (0 if edge_z else k.rng.uniform(-0.17, 0.17)))
+        gone = {(k.rng.randrange(nx), k.rng.randrange(nz))} | ({(k.rng.randrange(nx), k.rng.randrange(nz))} if nx > 2 else set())
+        for i in range(nx):
+            for j in range(nz):
+                quad = [grid[i, j], grid[i + 1, j], grid[i + 1, j + 1], grid[i, j + 1]]
+                cx, cz = sum(p[0] for p in quad) / 4, sum(p[1] for p in quad) / 4
+                if (i, j) in gone:
+                    for _ in range(26):
+                        u, v = k.rng.random(), k.rng.random()
+                        px = (quad[0][0] * (1 - u) + quad[1][0] * u) * (1 - v) + (quad[3][0] * (1 - u) + quad[2][0] * u) * v
+                        pz = (quad[0][1] * (1 - u) + quad[1][1] * u) * (1 - v) + (quad[3][1] * (1 - u) + quad[2][1] * u) * v
+                        eclat(k, px, pz, 0.022 + 0.055 * k.rng.random() ** 2, -0.062)
+                    continue
+                low = 0.004 + 0.026 * k.rng.random() ** 1.5
+                ax, az = k.rng.uniform(-0.035, 0.035), k.rng.uniform(-0.035, 0.035)
+                shrink = [(cx + (px - cx) * 0.975, cz + (pz - cz) * 0.975) for px, pz in quad]
+                k.hull(stone, [V(px, -0.09, pz) for px, pz in shrink], [V(px, min(-low + ax * (px - cx) + az * (pz - cz), 0.016), pz) for px, pz in shrink], 0.012)
+        for _ in range(9):   # éclats projetés autour
+            eclat(k, k.rng.uniform(x0 - 0.35, x1 + 0.35), k.rng.uniform(z0 - 0.35, z1 + 0.35), 0.010 + 0.011 * k.rng.random(), -0.004)
 
     # rangs de hauteurs inégales, joints décalés, quelques dalles doubles : même dessin que la référence
     z = -lim

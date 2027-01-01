@@ -200,7 +200,7 @@ faded = [c for c in colors if c.props.get("description") == "Saturation du déco
 if not faded or any(c.links["Sat"].cls != "MaterialExpressionCollectionParameter" for c in faded):
     errors.append("saturation du décor jamais branchée sur la couleur de base")
 
-TYPES = {"MaterialExpressionPerInstanceRandom": "float", "MaterialExpressionAppendVector": "float4", "MaterialExpressionScalarParameter": "float", "MaterialExpressionTime": "float", "MaterialExpressionCollectionParameter": "float", "MaterialExpressionPixelDepth": "float",
+TYPES = {"MaterialExpressionPerInstanceRandom": "float", "MaterialExpressionQualitySwitch": "float", "MaterialExpressionAppendVector": "float4", "MaterialExpressionScalarParameter": "float", "MaterialExpressionTime": "float", "MaterialExpressionCollectionParameter": "float", "MaterialExpressionPixelDepth": "float",
          "MaterialExpressionTextureCoordinate": "float2", "MaterialExpressionSceneTexture": "float4"}
 try:
     import slangpy
@@ -233,7 +233,7 @@ for e in customs:
     if compiler:
         try:
             compiler.load_module_from_source(e.props["description"], text)
-        except RuntimeError as error:
+        except Exception as error:
             errors.append("{} : {}".format(e.props["description"], str(error)[:600]))
 
 for line in errors:

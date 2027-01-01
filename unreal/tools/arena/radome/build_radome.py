@@ -21,8 +21,9 @@ import tempfile
 import unreal
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(TOOLS))
+sys.path[:0] = [os.path.dirname(TOOLS), os.path.join(os.path.dirname(TOOLS), "usure")]
 import decor_saturation  # noqa: E402 — module voisin
+import usure  # noqa: E402 — fissures, éclats, rouille et coulures communs aux arènes
 
 REPO = os.path.normpath(os.path.join(TOOLS, "..", "..", "..", ".."))
 PROJECT = os.path.join(REPO, "unreal", "BestSlayer")
@@ -218,7 +219,7 @@ struct FRd
 FRd rd;
 """
 
-FRAME = NOISE + """
+FRAME = NOISE + usure.HLSL + """
 float3 G = float3(Pos.y, Pos.z, -Pos.x) * 0.01;
 float3 N = normalize(float3(VN.y, VN.z, -VN.x));
 float shade = VC.r;
@@ -291,6 +292,8 @@ def surface(name, body, textures=None, scalars=None, vectors=None, extra=None, t
         v.set_editor_property("parameter_name", key)
         v.set_editor_property("default_value", color(value))
         inputs.append((key, v, ""))   # sortie par défaut = RGB
+    if "UsureOn" in body:
+        inputs += usure.noeuds(unreal, mat, report)
     for key, cls in (extra or {}).items():
         inputs.append((key, expr(mat, cls, -900, 900), ""))
     code = FRAME + body
@@ -349,7 +352,7 @@ def body_track(paver_inner, paver_width, track):
     radome_asphalt.gdshader : asphalte mat, fissures, anneaux peints usés, pavés, flaques en périphérie seulement.
     `track` (arena_render_radome.json) : clarté, matité et force des fissures propres à Unreal.
     """
-    return """
+    return ("""
 float3 p = float3(G.x, 0.0, G.z);
 float n = rd.fbm(p * 0.35);
 // chaque plaque relit la photo tournée et décalée au hasard : les mêmes fissures ne reviennent pas tous les 5 m
@@ -399,12 +402,34 @@ float broken = smoothstep(0.42, 0.5, rd.noise(p * 0.3)) * lerp(0.45, 1.0, worn);
 float width = (0.0016 + 0.0032 * rd.noise(p * 1.3 + 2.0)) * lerp(0.8, 1.7, worn);
 col *= 1.0 + 0.22 * CRACKS * broken * smoothstep(width * 4.0, width * 1.5, c);
 float open_crack = smoothstep(width, width * 0.35, c) * broken;
-col = lerp(col, crack * 0.5, open_crack * CRACKS);
+col = lerp(col, crack * (0.55 + 1.3 * smoothstep(0.50, 0.72, rd.noise(p * 31.0))), open_crack * CRACKS);   // au fond, des cailloux prennent encore le jour
 float r = length(G.xz);
+float metal = 0.0;
+// bitume éclaté : fissures et nids-de-poule scannés, à la suite des grandes fissures
+""" + usure.pierre("0.25 * broken + lerp(0.62, 1.0, smoothstep(5.0, 14.0, r)) * (0.35 + smoothstep(0.28, 0.58, usure.lent(G * 0.38 + 3.0)))", 0.15, 1.20, 0.82, 0.60, 0.0, 0.40, "0.61",
+                            casse="0.20 + 0.80 * smoothstep(5.0, 10.0, r) * smoothstep(0.38, 0.58, usure.lent(G * 0.29 + 6.0))", fond="float3(1.95, 1.78, 1.5)") + """
+// la piste a été coulée par bandes de 5 m, sciée en travers tous les 7,5 m : joints droits, garnis de bitume, rongés et arrachés par endroits.
+// Ils donnent l'échelle, et les fissures s'y arrêtent : chaque panneau a son ton
+float2 pn_p = float2(G.x + 0.02 * (rd.noise(p * 0.9) - 0.5), -G.z + 0.02 * (rd.noise(p * 0.9 + 5.0) - 0.5));
+float2 pn_c = floor(pn_p / float2(5.0, 7.5) + 0.5);
+float2 pn_d = abs(frac(pn_p / float2(5.0, 7.5) + 0.5) - 0.5);
+pn_d = (0.5 - pn_d) * float2(5.0, 7.5);
+float pn_bord = min(pn_d.x, pn_d.y);
+col *= lerp(0.82, 1.20, rd.hash(float3(pn_c, 3.0)));
+float pn_large = 0.010 + 0.042 * smoothstep(0.52, 0.72, rd.fbm(p * 1.7 + 51.0));   // lèvre arrachée
+float pn_joint = 1.0 - smoothstep(pn_large, pn_large + 0.010, pn_bord);
+col *= 1.0 + 0.35 * smoothstep(pn_large + 0.05, pn_large + 0.012, pn_bord) * (1.0 - pn_joint);
+col = lerp(col, crack * (0.50 + 1.2 * smoothstep(0.55, 0.72, rd.noise(p * 27.0))), 0.90 * pn_joint);
+tilt += (pn_d.x < pn_d.y ? float3(sign(frac(pn_p.x / 5.0 + 0.5) - 0.5), 0.0, 0.0) : float3(0.0, 0.0, -sign(frac(pn_p.y / 7.5 + 0.5) - 0.5))) * 0.45 * smoothstep(pn_large + 0.03, pn_large, pn_bord) * (1.0 - pn_joint);
+// sable soufflé de la toundra, tassé dans le joint et débordé autour, par longueurs ; ailleurs le bitume est resté noir
+float pn_sable = smoothstep(0.44, 0.58, rd.fbm(p * 0.45 + 57.0)) * max(pn_joint, 0.6 * smoothstep(pn_large + 0.16, pn_large, pn_bord) * smoothstep(0.42, 0.60, rd.fbm(p * 6.0 + 9.0)));
+col = lerp(col, float3(0.085, 0.072, 0.055) * (0.7 + 0.6 * rd.noise(p * 63.0)), 0.75 * pn_sable);
+us_fente = max(us_fente, pn_joint);
+col *= float3(1.16, 1.02, 0.86);   // bitume cuit par le soleil : sous le ciel doré, un gris neutre tournait au violet, couleur de la Faille
 float wear = smoothstep(0.35, 0.6, rd.fbm(p * 1.4));
 float ring = 1.0 - smoothstep(LINE_W * 0.5, LINE_W * 0.5 + 0.02, abs(r - LINE_R));
 ring += (1.0 - smoothstep(INNER_W * 0.5, INNER_W * 0.5 + 0.02, abs(r - INNER_R))) * 0.8;
-col = lerp(col, PAINT, saturate(ring) * wear);
+col = lerp(col, PAINT, saturate(ring) * wear * (1.0 - us_fente));
 // le sol raconte : le « 12 » géant de la station, au pochoir, lisible en arrivant ; la ligne qui mène au dôme ; et ce qui est
 // sorti par la brèche, traîné en travers du chiffre. Peinture morte, effacée au centre où les zones de danger restent seules.
 float2 q = float2(G.x, -G.z);
@@ -445,12 +470,22 @@ for (int b = 0; b < 4; b++)
 float bite = 0.10 * (rd.fbm(p * 5.0 + 3.0) - 0.42);
 float coat = min(min(sten, lead), bay) + bite;
 float keep = 0.62 * rd.fbm(p * 0.75 + 5.0) + 0.38 * rd.fbm(p * 3.4 + 9.0);
-float flake = smoothstep(0.435, 0.45, keep) * (1.0 - 0.9 * open_crack);
+float flake = smoothstep(0.435, 0.45, keep) * (1.0 - 0.9 * open_crack) * (1.0 - us_fente);
 float quiet = lerp(0.55, 1.0, smoothstep(3.0, 8.0, r));
 float inside = smoothstep(0.012, -0.012, coat);
 col *= 1.0 - 0.30 * inside * (1.0 - flake) * quiet;
-col = lerp(col, PAINT * 0.86 * (0.82 + 0.36 * rd.noise(p * 7.0)), inside * flake * 0.75 * quiet);
+float grimy = smoothstep(0.30, 0.66, 0.6 * rd.fbm(p * 1.1 + 27.0) + 0.4 * rd.fbm(p * 6.0 + 2.0));   // peinture encrassée par plaques, pas un aplat blanc
+col = lerp(col, PAINT * lerp(float3(0.34, 0.31, 0.27), float3(0.86, 0.84, 0.80), grimy) * (0.82 + 0.36 * rd.noise(p * 7.0)), inside * flake * lerp(0.48, 0.66, smoothstep(9.0, 16.0, r)) * quiet);
+// épaisseur de l'écaille : sa tranche au jour, et son ombre sur le bitume juste à côté
+float shell = inside * quiet * (1.0 - us_fente);
+col *= 1.0 - 0.45 * shell * smoothstep(0.418, 0.436, keep) * (1.0 - smoothstep(0.436, 0.444, keep));
+col *= 1.0 + 0.40 * shell * smoothstep(0.444, 0.450, keep) * (1.0 - smoothstep(0.450, 0.470, keep));
 tex_r = lerp(tex_r, 0.62, inside * flake * quiet);
+// la couche de peinture est mince et sèche : elle lisse l'enrobé, et les gravillons la percent un à un
+float coated = inside * flake * quiet;
+float pips = smoothstep(0.50, 0.82, 0.55 * rd.noise(p * 41.0) + 0.45 * rd.noise(p * 87.0 + 3.0)) * smoothstep(0.40, 0.72, rd.fbm(p * 1.3 + 19.0));
+col = lerp(col, crack * (1.1 + 1.6 * rd.noise(p * 71.0)), 0.55 * pips * coated);
+tilt = tilt * (1.0 - 0.65 * coated) + float3(rd.noise(p * 52.0) - 0.5, 0.0, rd.noise(p * 52.0 + 9.0) - 0.5) * 0.22 * coated;
 col = lerp(col, crack * 0.32, skid * (0.55 + 0.45 * rd.noise(p * 9.0)) * 0.85 * quiet);
 // usure large : dalles refaites plus sombres, plages poncées par le vent
 float wide_wear = rd.fbm(p * 0.075 + 23.0);
@@ -511,9 +546,8 @@ float damp = smoothstep(WetLevel - 0.07, WetLevel, fp) * wet_here * (1.0 - pv);
 col *= (1.0 - 0.38 * damp) * (1.0 - 0.45 * pud);
 tilt *= 1.0 - pud;
 tex_r = lerp(lerp(tex_r, tex_r * 0.6, damp), WetRough, pud);
-float metal = 0.0;
 float spec = SPEC_DRY * (1.0 - max(damp, pud));   // asphalte sec presque sans reflet : le contre-jour ne dore pas le centre
-""".replace("GAIN", "{:.4f}".format(float(track.get("albedo_gain", 1.0)))).replace("MATTE", "{:.4f}".format(float(track.get("matte", 0.0)))) \
+""").replace("GAIN", "{:.4f}".format(float(track.get("albedo_gain", 1.0)))).replace("MATTE", "{:.4f}".format(float(track.get("matte", 0.0)))) \
         .replace("SPEC_DRY", "{:.4f}".format(float(track.get("specular", 0.3)))) \
         .replace("CRACKS", "{:.4f}".format(float(track.get("cracks", 0.45)))) \
         .replace("LINE_R", "28.1").replace("LINE_W", "0.28").replace("INNER_R", "26.0").replace("INNER_W", "0.08") \
@@ -549,7 +583,7 @@ float spec = 0.4;
 """.replace("GRASS_REF", "float3(0.10, 0.09, 0.05)").replace("GRASS", f3((0.34, 0.32, 0.25))).replace("MOSS", f3((0.27, 0.29, 0.22))) \
     .replace("GRAVEL", f3((0.34, 0.34, 0.33))).replace("SNOW", f3((0.86, 0.88, 0.92)))
 
-BODY_CONCRETE = TRIPLANAR + """
+BODY_CONCRETE = (TRIPLANAR + """
 col *= lerp(0.72, 1.06, shade) * (1.15 + 0.25 * rd.fbm(G * 0.4));
 // normale de détail : grain fin visible de près
 float2 du = w.y > 0.5 ? G.xz : (w.x > w.z ? G.zy : G.xy);
@@ -567,8 +601,10 @@ else
 {
     col = lerp(col, DIRT, smoothstep(0.45, 0.75, rd.fbm(G * 0.5)) * 0.5);
 }
+""" + usure.pierre("0.50 + 0.50 * smoothstep(0.32, 0.60, usure.lent(G * 0.62)) + 0.25 * smoothstep(1.4, 0.0, G.y)", 0.17, 1.35, 0.80, 1.1, 0.95, 0.40, "float2(frac(shade * 37.31), frac(shade * 71.93))", "float3(0.44, 0.33, 0.25)",
+                                casse="smoothstep(0.42, 0.66, usure.lent(G * 0.47 + 1.0)) + 0.35 * smoothstep(1.2, 0.0, G.y)", casse_m=7.0) + """
 float spec = 0.4;
-""".replace("DIRT", f3((0.24, 0.24, 0.22))).replace("MOSS", f3((0.30, 0.33, 0.22)))
+""").replace("DIRT", f3((0.24, 0.24, 0.22))).replace("MOSS", f3((0.30, 0.33, 0.22)))
 
 BODY_PANEL = TRIPLANAR + """
 float edge = min(Bary.x, min(Bary.y, 1.0 - Bary.x - Bary.y));
@@ -619,6 +655,7 @@ float grey = dot(col, float3(0.2126, 0.7152, 0.0722));
 col = lerp(float3(grey, grey, grey), col, Saturation);
 col *= lerp(0.7, 1.1, shade) * (0.8 + 0.4 * rd.fbm(G * 0.7));
 metal = 0.3 * (1.0 - smoothstep(0.35, 0.65, rd.fbm(G * 2.1)));
+""" + usure.fer("0.75 * smoothstep(0.35, 0.65, usure.lent(G * 0.9))", 0.8) + """
 float spec = 0.5;
 """
 
@@ -632,6 +669,7 @@ col *= lerp(1.0 - 0.45 * Wear, 1.0, smoothstep(0.0, 0.5, G.y));
 float tex_r = Rough + (b - 0.5) * 0.3;
 float metal = Metal * (1.0 - smoothstep(0.5, 0.72, b) * Wear);
 float3 tilt = float3(rd.noise(G * 40.0) - 0.5, 0.0, rd.noise(G * 40.0 + 9.0) - 0.5) * Bump;
+""" + usure.fer("Abime * Wear * (0.7 + 1.1 * smoothstep(0.35, 0.65, usure.lent(G * 1.3)))") + """
 float spec = 0.45;
 """
 
@@ -1004,7 +1042,7 @@ def build_materials(arena, look, profile, render):
     make_instance("Herbe", surface("M_Radome_Herbe", BODY_GRASS, two_sided=True))
     make_instance("Lac", surface("M_Radome_Lac", BODY_LAKE, extra={"TimeS": unreal.MaterialExpressionTime}))
 
-    plain = surface("M_Radome_Uni", BODY_PLAIN, scalars={"Rough": 0.7, "Metal": 0.0, "Wear": 0.35, "Bump": 0.12},
+    plain = surface("M_Radome_Uni", BODY_PLAIN, scalars={"Rough": 0.7, "Metal": 0.0, "Wear": 0.35, "Bump": 0.12, "Abime": 1.0},
                     vectors={"Tint": (0.5, 0.5, 0.5), "Dirt": (0.16, 0.14, 0.12)}, two_sided=True)
     islands = arena["islands"]
     slabs = json.load(open(os.path.join(DATA, "arena_maps.json"), encoding="utf-8"))["maps"]["radome"]["arena_overrides"]["gate_slabs"]
@@ -1023,7 +1061,7 @@ def build_materials(arena, look, profile, render):
         "Bronze": (slabs["inlay_color"], 0.55, 0.6, 0.3),
     }
     for name, (tint, rough, metal, wear) in flat.items():
-        make_instance(name, plain, {"Rough": rough, "Metal": metal, "Wear": wear}, {"Tint": color(tint)})
+        make_instance(name, plain, {"Rough": rough, "Metal": metal, "Wear": wear, "Abime": 0.0 if name in ("Bache", "Sombre", "Dalle", "Peinture") else 1.0}, {"Tint": color(tint)})
     build_lamp(float(render.get("lamp_nits", 12.0)))
     build_sky(look, render.get("sky", {}))
     for system in look.get("atmosphere", []):

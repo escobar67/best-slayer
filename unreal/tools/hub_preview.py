@@ -18,16 +18,18 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, "..", ".."))
 # Mêmes unités que le jeu : lune en lux (puissance du soleil de Blender), lampes en candelas (4π W par candela)
 CD_PER_ENERGY = 9.0
-NAMES = ["Floor", "Pale", "Mid", "Dark", "Cloth", "Iron", "Bronze", "Wood", "Straw", "Slate", "Flame", "Cold", "Far", "Core", "Void"]
-HUB = {"Cloth": "MI_Hub_Drap", "Bronze": "MI_Hub_Bronze", "Wood": "MI_Hub_Bois", "Straw": "MI_Hub_Paille", "Slate": "MI_Hub_Ardoise"}
+NAMES = ["Floor", "Pale", "Mid", "Dark", "Cloth", "Iron", "Bronze", "Wood", "Straw", "Slate", "Flame", "Cold", "Far", "Core", "Void", "DallePale", "Dalle", "DalleSombre"]
+HUB = {"DallePale": "MI_Hub_DallePale", "Dalle": "MI_Hub_Dalle", "DalleSombre": "MI_Hub_DalleSombre", "Cloth": "MI_Hub_Drap", "Bronze": "MI_Hub_Bronze", "Wood": "MI_Hub_Bois", "Straw": "MI_Hub_Paille", "Slate": "MI_Hub_Ardoise"}
 PBR = "assets/textures/pbr/"
 # Matières de la Fonderie, telles que build_fonderie.py les règle (valeurs lues dans arena_fonderie.json, arrondies)
 SHARED = {
-    "Floor": {"dossier": PBR + "sol_dalles_chateau", "moyenne": 0.25, "motif_m": 3.0, "desaturation": 0.85, "teinte": "#464c56", "relief": 1.0, "rugosite": [0.7, 0.95], "metal": 0.0, "ao": 1.0},
+    "Floor": {"dossier": PBR + "sol_dalles_chateau", "moyenne": 0.25, "motif_m": 6.0, "desaturation": 0.85, "teinte": "#464c56", "relief": 1.0, "rugosite": [0.7, 0.95], "metal": 0.0, "ao": 1.0},
     "Pale": {"dossier": PBR + "mur_grand_appareil", "moyenne": 0.3, "motif_m": 3.0, "desaturation": 0.85, "teinte": "#6d7078", "relief": 1.0, "rugosite": [0.7, 0.98], "metal": 0.0, "ao": 1.0},
     "Dark": {"dossier": PBR + "mur_chateau", "moyenne": 0.25, "motif_m": 3.0, "desaturation": 0.85, "teinte": "#3a3e46", "relief": 1.0, "rugosite": [0.8, 0.95], "metal": 0.0, "ao": 1.0},
-    "Iron": {"dossier": PBR + "porte_fer_forge", "moyenne": 0.2, "motif_m": 1.5, "desaturation": 0.7, "teinte": "#3a3d42", "relief": 1.0, "rugosite": [0.4, 0.75], "metal": 0.9, "ao": 0.0},
+    "Iron": {"dossier": PBR + "porte_fer_forge", "moyenne": 0.2, "motif_m": 1.5, "desaturation": 0.7, "teinte": "#3a3d42", "relief": 1.0, "rugosite": [0.4, 0.75], "metal": 0.9, "ao": 0.0, "abime": [0.0, 0.9]},
 }
+for _nom, _k in (("Floor", 1.0), ("Pale", 1.0), ("Dark", 1.0)):
+    SHARED[_nom]["abime"] = [_k, 0.0]
 SHARED["Mid"] = SHARED["Pale"]
 # caméra (x, y, z de Godot), cible
 VIEWS = {
@@ -58,6 +60,144 @@ def linear(h):
     h = h.lstrip("#")
     c = [int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4)]
     return tuple(v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c)
+
+
+def usure(mat, name, spec, uv, color, rough, normal):
+    """Couche d'usure de arena/usure/usure.py (ARENA_SOL pour le sol, ARENA_PBR ailleurs), mêmes nombres : (couleur, rugosité, normale, métal)."""
+    n, link = mat.node_tree.nodes, mat.node_tree.links.new
+
+    def m(op, *args):
+        x = n.new("ShaderNodeMath")
+        x.operation = op
+        for i, a in enumerate(args):
+            if hasattr(a, "is_output"):
+                link(a, x.inputs[i])
+            else:
+                x.inputs[i].default_value = a
+        return x.outputs[0]
+
+    add, sub, mul = (lambda a, b: m("ADD", a, b)), (lambda a, b: m("SUBTRACT", a, b)), (lambda a, b: m("MULTIPLY", a, b))
+
+    def step(a, b, x):
+        r = n.new("ShaderNodeMapRange")
+        r.interpolation_type = "SMOOTHSTEP"
+        for i, v in enumerate((x, a, b)):
+            if hasattr(v, "is_output"):
+                link(v, r.inputs[i])
+            else:
+                r.inputs[i].default_value = v
+        return r.outputs[0]
+
+    def split(v):
+        x = n.new("ShaderNodeSeparateXYZ")
+        link(v, x.inputs[0])
+        return x.outputs[:]
+
+    def read(sheet, u, v):
+        c, t = n.new("ShaderNodeCombineXYZ"), n.new("ShaderNodeTexImage")
+        link(u, c.inputs[0])
+        link(v, c.inputs[1])
+        t.image = bpy.data.images.load(os.path.join(REPO, "unreal/BestSlayer/SourceAssets/Usure", sheet + ".png"), check_existing=True)
+        t.image.colorspace_settings.name, t.image.alpha_mode = "Non-Color", "CHANNEL_PACKED"   # A de casse.png est une donnée, pas une découpe
+        link(c.outputs[0], t.inputs[0])
+        return split(t.outputs[0]) + [t.outputs[1]]
+
+    def scale(c, k):
+        x = n.new("ShaderNodeVectorMath")
+        x.operation = "SCALE"
+        link(c, x.inputs[0])
+        link(k, x.inputs["Scale"])
+        return x.outputs[0]
+
+    def mix(t, a, b, mode="MIX"):
+        x = n.new("ShaderNodeMix")
+        x.data_type, x.blend_type = "RGBA", mode
+        for i, v in ((0, t), (6, a), (7, b)):
+            if hasattr(v, "is_output"):
+                link(v, x.inputs[i])
+            else:
+                x.inputs[i].default_value = v if i == 0 else (*v, 1)
+        return x.outputs[2]
+
+    geo = n.new("ShaderNodeNewGeometry")
+    x, y, z = split(geo.outputs["Position"])
+    up = split(geo.outputs["Normal"])[2]
+    G = (x, z, mul(y, -1.0))   # est, haut, sud
+
+    def slow(k, o):
+        a, b, c = (add(mul(v, k), o) for v in G)
+        one = m("SINE", add(mul(a, 1.7), mul(1.3, m("SINE", add(mul(b, 1.1), mul(c, 0.9))))))
+        two = m("SINE", add(add(mul(c, 1.9), mul(1.4, m("SINE", sub(mul(a, 1.3), mul(b, 0.7))))), 2.1))
+        return add(0.5, add(mul(one, 0.25), mul(two, 0.25)))
+
+    stone, iron = spec.get("abime", (0.0, 0.0))
+    metal, floor = spec["metal"], name == "Floor"
+    lum = n.new("ShaderNodeRGBToBW")
+    link(color, lum.inputs[0])
+    u, v, _ = split(uv)
+    flat = step(0.70, 0.72, m("ABSOLUTE", up))
+    if stone > 0:
+        zone = add(0.42, step(0.28, 0.56, slow(0.50, 1.7))) if floor else mul(stone, add(0.45, step(0.30, 0.60, slow(0.75, 0.0))))
+        zone = m("MINIMUM", zone, 1.0)
+        per_m, fresh = (0.17, 1.60) if floor else (0.19, 1.55)
+        r, g, b, _ = read("relief", mul(u, per_m), mul(v, per_m))
+        deep = m("MAXIMUM", sub(1.0, mul(2.0, b)), 0.0)
+        edge = m("MAXIMUM", sub(1.0, zone), 0.3)
+        crack = m("MAXIMUM", step(edge, add(edge, 0.30), deep), mul(mul(m("MINIMUM", deep, 0.3), 1.1), step(0.0, 0.5, zone)))
+        chip = step(sub(1.15, zone), sub(1.30, zone), sub(mul(2.0, b), 1.0))
+        k = step(0.0, 0.45, zone)
+        px, py = mul(sub(mul(r, 2.0), 1.0), k), mul(sub(1.0, mul(g, 2.0)), k)
+        plage = slow(0.23, 4.0)
+        t = read("taches", mul(u, 0.14), mul(v, 0.14))
+        s = 0.65 if floor else 0.6
+        grease, dry = mul(step(0.50, 0.75, t[2]), step(0.45, 0.65, plage)), mul(sub(1.0, step(0.20, 0.44, t[2])), sub(1.0, step(0.35, 0.55, plage)))
+        ground = mul(sub(1.0, mul(s, grease)), add(1.0, mul(0.8 * s, dry)))
+        rough = add(rough, mul(flat, sub(mul(0.10, dry), mul(0.14, grease))))
+        wide = read("taches", add(mul(u, 0.085), 0.37), sub(mul(v, 0.060), 0.37))[0]
+        run = m("MINIMUM", mul(m("MAXIMUM", mul(read("taches", mul(u, 0.24), mul(v, 0.17))[0], step(0.35, 0.70, plage)), mul(0.85, wide)), 0.0 if floor else 1.1), 1.0)
+        color = mix(flat, mix(run, color, mix(1.0, color, (0.36, 0.33, 0.30), "MULTIPLY")), scale(color, ground))
+        half = mix(0.5, color, lum.outputs[0])
+        color = mix(chip, color, scale(half, m("ADD", fresh, 0.0)))
+        rim = mul(mul(step(0.12, 0.45, m("SQRT", add(mul(px, px), mul(py, py)))), sub(1.0, crack)), sub(1.0, mul(0.6, chip)))
+        color = mix(mul(0.75, rim), color, scale(mix(0.5, color, lum.outputs[0]), m("ADD", 1.45, 0.0)))
+        color = scale(color, sub(1.0, mul(0.86 if floor else 0.82, crack)))
+        # usure.HLSL > casser : plaques parties, gravats au fond
+        if floor:
+            far = m("SQRT", add(mul(G[0], G[0]), mul(G[2], G[2])))
+            torn, per_m = add(0.22, mul(mul(0.78, step(2.0, 5.5, far)), step(0.30, 0.52, slow(0.33, 2.6)))), 1 / 9.0
+        else:
+            torn, per_m = mul(stone, add(0.10, mul(0.90, step(0.42, 0.66, slow(0.40, 5.0))))), 1 / 9.0
+        cr, cg, cb, ca = read("casse", add(mul(u, per_m), 0.60 if floor else 0.0), sub(mul(v, per_m), 0.21 if floor else 0.0))
+        gr, gg, gb, _ = read("gravats", mul(u, 0.42), mul(v, 0.42))
+        k = step(0.25, 0.55, torn)
+        bed = mul(step(0.50, 0.80, cb), k)
+        tone = mul(mul(add(1.0, mul(k, sub(mul(2.0, ca), 1.0))), add(1.0, mul(bed, sub(add(0.25, mul(1.3, gb)), 1.0)))), add(1.0, mul(mul(mul(0.16, k), step(0.15, 0.38, cb)), sub(1.0, bed))))
+        tone = mul(tone, add(1.0, mul(mul(0.24, sub(mul(2.0, gb), 1.0)), sub(1.0, bed))))
+        part = add(0.16, mul(0.84, bed))
+        color = scale(mix(bed, color, scale(mix(0.6, color, lum.outputs[0]), m("ADD", 0.60 if floor else 0.80, 0.0))), tone)
+        keep = sub(1.0, bed)
+        px = add(mul(px, keep), add(mul(k, sub(mul(2.0, cr), 1.0)), mul(part, sub(mul(2.0, gr), 1.0))))
+        py = add(mul(py, keep), add(mul(k, sub(1.0, mul(2.0, cg))), mul(part, sub(1.0, mul(2.0, gg)))))
+        if floor:
+            px, py = mul(px, 1.5), mul(py, 1.5)   # relief=1.5 ; les fissures y passent aussi, à peine plus creusées qu'en jeu
+        wear = m("MAXIMUM", m("MAXIMUM", crack, chip), bed)
+        rough = add(mul(rough, sub(1.0, wear)), mul(0.93, wear))
+        if not floor:
+            foot = mul(sub(1.0, step(0.0, 1.0, add(G[1], mul(0.7, sub(slow(1.9, 0.0), 0.5))))), sub(1.0, flat))
+            color = mix(foot, color, mix(1.0, color, (0.50, 0.49, 0.44), "MULTIPLY"))
+        bend = n.new("ShaderNodeCombineXYZ")
+        a, b, c = split(normal)
+        link(add(a, mul(px, 0.7)), bend.inputs[0])
+        link(add(b, mul(py, 0.7)), bend.inputs[1])
+        link(c, bend.inputs[2])
+        normal = bend.outputs[0]
+    if iron > 0:
+        zone = m("MINIMUM", mul(iron, add(0.25, mul(0.75, step(0.35, 0.65, slow(1.1, 0.0))))), 1.0)
+        rust = step(sub(1.0, zone), sub(1.25, zone), read("taches", mul(u, 0.62), mul(v, 0.62))[1])
+        color = mix(rust, color, scale(mix(1.0, (0.68, 0.41, 0.27), (1.0, 1.0, 1.0), "MULTIPLY"), add(mul(0.35, lum.outputs[0]), 0.035)))
+        rough = add(mul(rough, sub(1.0, rust)), mul(0.95, rust))
+        metal = mul(sub(1.0, rust), spec["metal"])
+    return color, rough, normal, metal
 
 
 def material(name, spec):
@@ -114,15 +254,20 @@ def material(name, spec):
         link(out, shade.inputs[0])
         link(image("ao", True), shade.inputs[1])
         out = shade.outputs[0]
-    link(out, bsdf.inputs["Base Color"])
     rough = n.new("ShaderNodeMapRange")
     rough.inputs["To Min"].default_value, rough.inputs["To Max"].default_value = spec["rugosite"]
     link(image("rough", True), rough.inputs[0])
-    link(rough.outputs[0], bsdf.inputs["Roughness"])
-    bsdf.inputs["Metallic"].default_value = spec["metal"]
     normal = n.new("ShaderNodeNormalMap")
     normal.inputs["Strength"].default_value = spec["relief"]
-    link(image("normal", True), normal.inputs["Color"])
+    out, matte, slope, metal = usure(mat, name, spec, uv.outputs[0], out, rough.outputs[0], image("normal", True)) if any(spec.get("abime", ())) and "BS_SANS_USURE" not in os.environ \
+        else (out, rough.outputs[0], image("normal", True), spec["metal"])
+    link(out, bsdf.inputs["Base Color"])
+    link(matte, bsdf.inputs["Roughness"])
+    if hasattr(metal, "is_output"):
+        link(metal, bsdf.inputs["Metallic"])
+    else:
+        bsdf.inputs["Metallic"].default_value = metal
+    link(slope, normal.inputs["Color"])
     link(normal.outputs[0], bsdf.inputs["Normal"])
     return mat
 
@@ -399,7 +544,7 @@ def main():
             tongue(v, to_blender(VIEWS[view][0]))
         elif parts[0] == "f":
             q = [v[i:i + 3] for i in (1, 4, 7, 10)]
-            faces.setdefault(NAMES[int(v[0])], []).append(q[:3] if q[2] == q[3] else q)
+            faces.setdefault(NAMES[int(v[0])], []).append((q[:3] if q[2] == q[3] else q, v[13]))
         else:
             lamp = bpy.data.lights.new("lampe", "POINT")
             lamp.color = [c ** 2.2 for c in v[3:6]]
@@ -413,7 +558,7 @@ def main():
             bpy.context.collection.objects.link(o)
     for name, polys in faces.items():
         verts, index, uvs = [], [], []
-        for poly in polys:
+        for poly, seed in polys:
             a, b, c = (Vector(p) for p in poly[:3])
             n = (b - a).cross(c - a)
             index.append(list(range(len(verts), len(verts) + len(poly))))
@@ -426,7 +571,7 @@ def main():
                 if abs(long[1]) > abs(long[0]):
                     flat = [(v, -u) for u, v in flat]
             verts.extend(to_blender(p) for p in poly)
-            uvs.extend(flat)
+            uvs.extend((u + seed, v - (seed * 7.31) % 12.0) for u, v in flat)
         mesh = bpy.data.meshes.new(name)
         mesh.from_pydata(verts, [], index)
         layer = mesh.uv_layers.new(name="UVMap")

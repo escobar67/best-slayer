@@ -32,6 +32,8 @@ def load(path, srgb):
 
 
 NOISE = load(os.path.join(REPO, "unreal", "BestSlayer", "SourceAssets", "Fonderie", "bruit_fonderie.png"), False)
+USURE = {name: load(os.path.join(REPO, "unreal", "BestSlayer", "SourceAssets", "Usure", png + ".png"), False)
+         for name, png in (("UsureRelief", "relief"), ("UsureTaches", "taches"), ("UsureCasse", "casse"), ("UsureGravats", "gravats"))}
 TEXEL = """
 struct FTex { StructuredBuffer<float4> data; };
 struct FNone { int unused; };
@@ -119,9 +121,9 @@ def main():
         np.save(os.path.join(OUT, "ciel.npy"), sky)
     pbr = lambda n, k: load(os.path.join(REPO, "assets", "textures", "pbr", n, k + ".jpg"), k == "albedo")
     f = look.FLOOR["tex"]
-    fa = {"Uv0": "uv * 48.0", "Uv1": "float2(1.0, 1.0)", "Pos": "float3((0.5 - uv.y) * 4800.0, (uv.x - 0.5) * 4800.0, 0.0)", "Joint": "0.0",
+    fa = {"Uv0": "uv * 48.0", "Uv1": "float2(1.0, 1.0)", "Pos": "float3((0.5 - uv.y) * 4800.0, (uv.x - 0.5) * 4800.0, 0.0)", "Joint": "0.0", "UsureOn": "1.0",
           "Uv2": "float2(1.0, frac(sin(dot(floor(uv * 20.0), float2(12.9, 78.2))) * 43758.5))"}
-    maps = {"Bruit": NOISE, "Albedo": pbr(f, "albedo"), "Rugosite": pbr(f, "rough")}
+    maps = {**USURE, "Bruit": NOISE, "Albedo": pbr(f, "albedo"), "Rugosite": pbr(f, "rough")}
     fa.update(CamVec="float3(0.0, 0.0, 1.0)", VN="float3(0.0, 0.0, 1.0)")
     maps["Hauteur"] = pbr(f, "height")
     save("hlsl_sol", run("M_FonderieKit_Dalle_couleur", fa, maps, 960, 960), 6.0)
@@ -135,8 +137,9 @@ def main():
         args = {"Uv0": "uv * 8.0", "Uv1": "float2(1.0, uv.x > 0.9 ? 0.3 : 1.0)", "Uv2": "float2(saturate(1.3 - uv.y), 0.5)", "VN": "float3(1.0, 0.0, 0.0)",
                 "Pos": "float3(2400.0, uv.x * 800.0, (1.0 - uv.y) * 800.0)", "Moyenne": v(look.TEXTURES[s["tex"]][0], 0), "Teinte": v(s["albedo"], 0),
                 "Usure": v(*s["wear"]), "Salete": v(*s["dirt"]), "Reglages": "float4({}, {}, {}, {})".format(s["tile"], s["sat"], s["streak"], s["normal"]),
-                "Matiere": "float4({}, {}, {}, {})".format(*s["rough"], s["metal"], s["course"])}
-        save("hlsl_" + slot.lower(), run("M_FonderieKit_couleur", args, {"Bruit": NOISE, "Albedo": pbr(s["tex"], "albedo"), "Rugosite": pbr(s["tex"], "rough")}, 640, 640), 2.0)
+                "Matiere": "float4({}, {}, {}, {})".format(*s["rough"], s["metal"], s["course"]), "UsureOn": "1.0",
+                "Abime": "float4({}, {}, {}, {})".format(*look.damage(slot))}
+        save("hlsl_" + slot.lower(), run("M_FonderieKit_couleur", args, {**USURE, "Bruit": NOISE, "Albedo": pbr(s["tex"], "albedo"), "Rugosite": pbr(s["tex"], "rough")}, 640, 640), 2.0)
     fx = {"Uv0": "uv", "TimeS": "3.0", "Rnd": "0.37"}
     save("hlsl_flamme", run("M_FonderieKit_Flamme_lumiere", fx, {"Bruit": NOISE}, 384, 512), 0.4)
     save("hlsl_vapeur", run("M_FonderieKit_Vapeur_opacite", fx, {"Bruit": NOISE}, 384, 512))
