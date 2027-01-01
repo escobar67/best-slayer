@@ -690,9 +690,9 @@ namespace BSMenuHubLayoutDetail
 			const float Len = FMath::Min(0.5f + 1.1f * Roll(Key), 5.8f - Z);
 			const float Mid = Z + Len * 0.5f;
 			K.Box(W, {Wide + 0.018f, 0.003f, Len}, {X, 0.0015f, Mid}, EMat::Void);
-			if (Roll(Key * 1.9f + 3.f) > 0.2f)
+			if (Roll(Key * 1.9f + 3.f) > 0.34f)
 			{
-				const bool bBent = Roll(Key * 2.7f + 1.f) < 0.22f;
+				const bool bBent = Roll(Key * 2.7f + 1.f) < 0.3f;
 				K.Box(W, {Wide, 0.012f, Len - 0.014f - 0.05f * Roll(Key * 5.1f)}, {X + (bBent ? 0.012f : 0.f), 0.005f + (bBent ? 0.008f : 0.f), Mid}, EMat::Bronze,
 					bBent ? 0.014f : 0.f, bBent ? 0.02f : 0.f);
 			}
@@ -761,6 +761,7 @@ namespace BSMenuHubLayoutDetail
 		const FVector2D Lean(0.008f * (Roll(Key * 7.7f) - 0.5f), 0.008f * (Roll(Key * 8.3f) - 0.5f));
 		if (Fate < Harm * 0.5f && X1 - X0 > 0.6f && Z1 - Z0 > 0.6f)
 		{
+			const EMat Torn = Tone < 0.5f ? EMat::Dalle : EMat::DalleSombre;   // jamais la pierre claire : brisée, elle attirait l'œil au sol
 			// éclatée : quatre morceaux affaissés, parfois un de parti sur ses gravats
 			const FVector2D Heart(X0 + (X1 - X0) * (0.34f + 0.32f * Roll(Key * 9.1f)), Z0 + (Z1 - Z0) * (0.34f + 0.32f * Roll(Key * 9.7f)));
 			FVector2D Side[4];
@@ -777,13 +778,13 @@ namespace BSMenuHubLayoutDetail
 					{
 						const float Q = P + static_cast<float>(J) * 1.9f, Size = 0.03f + 0.07f * Roll(Q) * Roll(Q);
 						const FVector2D Spot = Mid + (Bit[J % 4] - Mid) * (0.85f * Roll(Q * 1.7f));
-						K.Box(W, {Size * 1.5f, Size * 0.8f, Size}, {Spot.X, -0.048f + Size * 0.3f, Spot.Y}, J % 3 == 0 ? EMat::DallePale : EMat::DalleSombre, 0.8f * (Roll(Q * 2.3f) - 0.5f), 2.f * Pi * Roll(Q * 3.1f), 0.8f * (Roll(Q * 4.1f) - 0.5f));
+						K.Box(W, {Size * 1.5f, Size * 0.8f, Size}, {Spot.X, -0.048f + Size * 0.3f, Spot.Y}, J % 4 == 0 ? EMat::DallePale : Torn, 0.8f * (Roll(Q * 2.3f) - 0.5f), 2.f * Pi * Roll(Q * 3.1f), 0.8f * (Roll(Q * 4.1f) - 0.5f));
 					}
 					continue;
 				}
 				TArray<FVector2D> Loose;
 				for (const FVector2D& V : Bit) { Loose.Add(Mid + (V - Mid) * 0.982); }
-				Slab(K, W, Loose, -0.003f - 0.022f * Roll(P), FVector2D(0.05f * (Roll(P * 1.3f) - 0.5f), 0.05f * (Roll(P * 1.7f) - 0.5f)), M);
+				Slab(K, W, Loose, -0.003f - 0.022f * Roll(P), FVector2D(0.05f * (Roll(P * 1.3f) - 0.5f), 0.05f * (Roll(P * 1.7f) - 0.5f)), Torn);
 			}
 		}
 		else if (Fate < Harm * 1.5f)

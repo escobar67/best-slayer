@@ -416,11 +416,14 @@ float2 pn_d = abs(frac(pn_p / float2(5.0, 7.5) + 0.5) - 0.5);
 pn_d = (0.5 - pn_d) * float2(5.0, 7.5);
 float pn_bord = min(pn_d.x, pn_d.y);
 col *= lerp(0.82, 1.20, rd.hash(float3(pn_c, 3.0)));
-float pn_large = 0.016 + 0.060 * smoothstep(0.52, 0.72, rd.fbm(p * 1.7 + 51.0));   // lèvre arrachée
+float pn_large = 0.010 + 0.042 * smoothstep(0.52, 0.72, rd.fbm(p * 1.7 + 51.0));   // lèvre arrachée
 float pn_joint = 1.0 - smoothstep(pn_large, pn_large + 0.010, pn_bord);
 col *= 1.0 + 0.35 * smoothstep(pn_large + 0.05, pn_large + 0.012, pn_bord) * (1.0 - pn_joint);
 col = lerp(col, crack * (0.50 + 1.2 * smoothstep(0.55, 0.72, rd.noise(p * 27.0))), 0.90 * pn_joint);
 tilt += (pn_d.x < pn_d.y ? float3(sign(frac(pn_p.x / 5.0 + 0.5) - 0.5), 0.0, 0.0) : float3(0.0, 0.0, -sign(frac(pn_p.y / 7.5 + 0.5) - 0.5))) * 0.45 * smoothstep(pn_large + 0.03, pn_large, pn_bord) * (1.0 - pn_joint);
+// sable soufflé de la toundra, tassé dans le joint et débordé autour, par longueurs ; ailleurs le bitume est resté noir
+float pn_sable = smoothstep(0.44, 0.58, rd.fbm(p * 0.45 + 57.0)) * max(pn_joint, 0.6 * smoothstep(pn_large + 0.16, pn_large, pn_bord) * smoothstep(0.42, 0.60, rd.fbm(p * 6.0 + 9.0)));
+col = lerp(col, float3(0.085, 0.072, 0.055) * (0.7 + 0.6 * rd.noise(p * 63.0)), 0.75 * pn_sable);
 us_fente = max(us_fente, pn_joint);
 col *= float3(1.16, 1.02, 0.86);   // bitume cuit par le soleil : sous le ciel doré, un gris neutre tournait au violet, couleur de la Faille
 float wear = smoothstep(0.35, 0.6, rd.fbm(p * 1.4));
@@ -473,6 +476,10 @@ float inside = smoothstep(0.012, -0.012, coat);
 col *= 1.0 - 0.30 * inside * (1.0 - flake) * quiet;
 float grimy = smoothstep(0.30, 0.66, 0.6 * rd.fbm(p * 1.1 + 27.0) + 0.4 * rd.fbm(p * 6.0 + 2.0));   // peinture encrassée par plaques, pas un aplat blanc
 col = lerp(col, PAINT * lerp(float3(0.34, 0.31, 0.27), float3(0.86, 0.84, 0.80), grimy) * (0.82 + 0.36 * rd.noise(p * 7.0)), inside * flake * lerp(0.48, 0.66, smoothstep(9.0, 16.0, r)) * quiet);
+// épaisseur de l'écaille : sa tranche au jour, et son ombre sur le bitume juste à côté
+float shell = inside * quiet * (1.0 - us_fente);
+col *= 1.0 - 0.45 * shell * smoothstep(0.418, 0.436, keep) * (1.0 - smoothstep(0.436, 0.444, keep));
+col *= 1.0 + 0.40 * shell * smoothstep(0.444, 0.450, keep) * (1.0 - smoothstep(0.450, 0.470, keep));
 tex_r = lerp(tex_r, 0.62, inside * flake * quiet);
 // la couche de peinture est mince et sèche : elle lisse l'enrobé, et les gravillons la percent un à un
 float coated = inside * flake * quiet;
