@@ -136,4 +136,28 @@ def short(source, target, take, prefix):
         print(path, os.path.getsize(path) // 1000, "Ko")
 
 
-short(*sys.argv[1:5]) if len(sys.argv) > 5 else single(*sys.argv[1:5]) if len(sys.argv) > 3 else main(*sys.argv[1:3])
+def scenes(source, target, take, prefix, *wanted):
+    """Image entière du jeu, 6 par ligne : « moment:début:nombre:pas » par planche."""
+    font = ImageFont.truetype("arial.ttf", 15)
+    with open(os.path.join(source, take, "journal.json"), encoding="utf-8") as handle:
+        log = json.load(handle)["images"]
+    for want in wanted:
+        moment, start, count, step = want.split(":")
+        here = [i for i, row in enumerate(log) if row["moment"] == moment and row["t"] >= float(start) - 0.01]
+        picks = here[:: int(step)][: int(count)]
+        sheet = Image.new("RGB", (6 * 450, -(-len(picks) // 6) * 253))
+        for n, i in enumerate(picks):
+            with Image.open(os.path.join(source, take, "images", "%05d.png" % i)) as shot:
+                cell = shot.convert("RGB").resize((450, 253), Image.LANCZOS)
+            draw = ImageDraw.Draw(cell)
+            draw.rectangle((0, 0, 450, 18), fill=(20, 60, 50))
+            draw.text((4, 1), "%s  %.2f s  %s" % (moment, log[i]["t"], str(log[i]["geste"]).split("__")[-1]), font=font, fill="white")
+            sheet.paste(cell, (n % 6 * 450, n // 6 * 253))
+        name = moment.translate(str.maketrans("éèêà ", "eeea-"))
+        sheet.save(os.path.join(target, "%s-%s.jpg" % (prefix, name)), quality=82)
+
+
+if len(sys.argv) > 5 and ":" in sys.argv[5]:
+    scenes(*sys.argv[1:])
+else:
+    short(*sys.argv[1:5]) if len(sys.argv) > 5 else single(*sys.argv[1:5]) if len(sys.argv) > 3 else main(*sys.argv[1:3])

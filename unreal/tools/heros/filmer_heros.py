@@ -131,6 +131,37 @@ class Film:
         self.notes.append("jauge d'ultime au moment de l'appui : %.2f" % self.rig.get_ultimate())
         self.combat.press_ultimate()
 
+    def clear_spot(self):
+        """Le point du sol le plus loin de tout mur et de toute caisse, à la hauteur du sol d'où part le héros."""
+        here, Draw = self.hero.get_actor_location(), unreal.DrawDebugTrace.NONE
+        def first(a, b):
+            found = SYS.line_trace_single(self.world, a, b, unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, False, [self.hero], Draw, True)
+            return found.to_tuple() if found and found.to_tuple()[0] else None
+        def floor(x, y):
+            found = first(unreal.Vector(x, y, here.z + 60), unreal.Vector(x, y, here.z - 400))
+            return found[4].z if found else None
+        base, best = floor(here.x, here.y), (0.0, here)
+        for i in range(-10, 11):
+            for j in range(-10, 11):
+                x, y = i * 250.0, j * 250.0
+                ground = floor(x, y)
+                if base is None or ground is None or abs(ground - base) > 12:
+                    continue
+                free = 1500.0
+                for k in range(24):
+                    way = unreal.Rotator(roll=0, pitch=0, yaw=k * 15).get_forward_vector()
+                    for up in (-50.0, 40.0, 160.0):
+                        at = unreal.Vector(x, y, here.z + up)
+                        found = first(at, at + way * 1500.0)
+                        if found:
+                            free = min(free, (found[4] - at).length())
+                    if free <= best[0]:
+                        break
+                if free > best[0]:
+                    best = (free, unreal.Vector(x, y, here.z))
+        self.notes.append("zone dégagée : %.0f cm libres autour de (%.0f, %.0f)" % (best[0], best[1].x, best[1].y))
+        return best[1]
+
     def guette(self): self.watch = 1
 
     def entoure(self):
@@ -222,6 +253,7 @@ class Film:
             self.pc.set_actor_tick_enabled(False)
             self.combat.set_editor_property("blink_on_hurt", False)   # un corps qui clignote ne se juge pas
             self.yaw = self.pc.get_control_rotation().yaw
+            self.spot = self.clear_spot()
             self.clock = 0
         if self.index >= len(SCENE):
             self.end("scène complète")
@@ -229,6 +261,8 @@ class Film:
         name, span, acts = SCENE[self.index]
         if self.clock == 0:                   # l'entrée du héros remet le clignotement : il est recoupé à chaque moment
             self.combat.set_editor_property("blink_on_hurt", False)
+            if name != "arrêt":               # chaque moment repart du même point, loin des murs et des caisses
+                self.hero.set_actor_location(self.spot, False, True)
         now = self.clock / FPS
         if self.hunt:
             foe = self.nearest()

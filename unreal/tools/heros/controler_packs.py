@@ -1656,7 +1656,8 @@ def blades(folder, path):
 
 def main():
     folder, action, rest = sys.argv[1], sys.argv[2], sys.argv[3:]
-    pack = Pack(folder)
+    from monstres import SOLES, Monster
+    pack = (Monster if os.path.basename(os.path.normpath(folder)) in SOLES else Pack)(folder)
     if action == "corriger":
         os.makedirs(os.path.join(folder, "corrige"), exist_ok=True)
         for name in pack.names(rest):
@@ -1669,11 +1670,10 @@ def main():
     elif action == "lames":
         blades(folder, rest[0])
     elif action == "verifier_cuits":
-        pack = Pack(folder)
         for entry in sorted(os.listdir(os.path.join(folder, "cuit"))):
-            want, got = pack.baked(entry[:-5])[1], {b: np.array(k) for b, k in load(os.path.join(folder, "relu_cuit", entry))["os"].items()}
+            want, got = pack.world(*[{b: np.array(k) for b, k in load(os.path.join(folder, "cuit", entry))["os_locaux"].items()}] * 2), {b: np.array(k) for b, k in load(os.path.join(folder, "relu_cuit", entry))["os"].items()}
             worst = max(np.linalg.norm(want[b][:, :3] - got[b][:, :3], axis=1).max() for b in got)
-            print("{:20} écart au plus {:.3f} cm, {} images".format(entry[:-5], worst, len(got[HAND])))
+            print("{:20} écart au plus {:.3f} cm, {} images".format(entry[:-5], worst, len(next(iter(got.values())))))
     elif action in ("film", "film_cuit"):
         if rest[1].startswith("suite"):
             film(folder, rest[0], rest[1:], True, count=42, step=1 / 30)

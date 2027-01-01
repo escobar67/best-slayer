@@ -1,0 +1,21 @@
+{
+ "_doc": "Prise h1 du 2027-01-01 en zone dégagée, poses et effets corrigés (mesurer_gestes.py, 30 images/s). Seuils : 60° entre deux images, 10 cm de glisse.",
+ "prise": "scène complète [] ['zone dégagée : 900 cm libres autour de (-1500, -1500)', \"jauge d'ultime au moment de l'appui : 1.00\", \"mort 3.10 s : partie en pause, ['BSSaveNoticeWidget', 'BSOfferScreenWidget', 'BSMatchHudWidget', 'BSRunHudWidget', 'BSMenuWidget', 'BSForgeNoticeWidget', 'BSDamageNumbersWidget']\", 'cartes ouvertes : True, PV 86']",
+ "mesures": [
+  "attente glisse droit 1.33 à 2.07 Spell_Simple_Idle_Loop 11 cm",
+  "arrêt glisse droit 0.30 à 0.73 Spell_Simple_Idle_Loop 27 cm",
+  "combo sauts 0.17 combo_1>combo_1 RightArm 122° ; 0.17 combo_1>combo_1 RightForeArm 112° ; 0.20 combo_1>combo_1 RightArm 128° ; 0.20 combo_1>combo_1 RightForeArm 117° ; 0.67 combo_3>combo_3 RightArm 83° ; 0.67 combo_3>combo_3 RightForeArm 67° ; 0.70 combo_3>combo_3 RightArm 110° ; 0.70 combo_3>combo_3 RightForeArm 116° ; 1.33 combo_1>combo_1 RightArm 121° ; 1.33 combo_1>combo_1 RightForeArm 108° ; 1.37 combo_1>combo_1 RightArm 125° ; 1.37 combo_1>combo_1 RightForeArm 113°",
+  "combo glisse gauche 0.47 à 0.67 combo_3 15 cm ; droit 1.00 à 1.17 combo_3 21 cm ; droit 1.30 à 1.47 combo_1 26 cm",
+  "charge sauts 0.17 combo_1>combo_1 RightArm 122° ; 0.17 combo_1>combo_1 RightForeArm 110° ; 0.20 combo_1>combo_1 RightArm 126° ; 0.20 combo_1>combo_1 RightForeArm 115°",
+  "charge glisse gauche 1.07 à 2.20 charge_release 45 cm ; droit 1.07 à 1.60 Incantation 21 cm",
+  "compétence glisse gauche 0.43 à 1.30 Spell_Simple_Idle_Loop 58 cm",
+  "saut glisse gauche 1.37 à 1.77 land 22 cm ; droit 1.30 à 1.43 land 31 cm ; droit 1.57 à 1.77 land 11 cm",
+  "ultime dégagé sauts 0.30 ult_windup>ult_windup RightForeArm 84° ; 0.53 ult_windup>ult_windup LeftForeArm 64° ; 0.57 ult_windup>ult_windup LeftForeArm 61°",
+  "ultime dégagé vrille 0.90 ultimate RightHand 92°",
+  "ultime dégagé glisse gauche 0.17 à 0.23 ult_windup 30 cm",
+  "mort sauts 1.03 Death01>Death01 LeftLeg 90° ; 1.03 Death01>Death01 LeftUpLeg 81° ; 3.10 Death01>Spell_Simple_Idle_Loop Hips 77° ; 3.10 Death01>Spell_Simple_Idle_Loop LeftFoot 83° ; 3.10 Death01>Spell_Simple_Idle_Loop LeftLeg 89° ; 3.10 Death01>Spell_Simple_Idle_Loop RightFoot 103° ; 3.10 Death01>Spell_Simple_Idle_Loop RightLeg 103° ; 3.10 Death01>Spell_Simple_Idle_Loop RightUpLeg 65° ; 3.10 Death01>Spell_Simple_Idle_Loop Spine2 72°",
+  "mort vrille 1.03 Death01 LeftLeg 168° ; 1.03 Death01 LeftFoot 101°",
+  "mort figé 2.47 à 3.07 Death01 (arrêt) ; 3.10 à 3.57 Spell_Simple_Idle_Loop (arrêt)",
+  "mort glisse gauche 0.37 à 0.83 Death01 31 cm ; droit 0.37 à 0.53 Death01 17 cm"
+ ]
+}
