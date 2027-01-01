@@ -4,6 +4,7 @@
     scenes.py plan <dossier de travail> <dossier des GLB>        écrit plan.json (prises de plaques.py)
     scenes.py ordres <dossier de travail>                        écrit scene.txt (ordres de preview.cpp)
     scenes.py planches <dossier de travail> <dossier de sortie>  assemble les images
+    scenes.py resume <dossier de travail> <fichier.jpg>          une planche pour toutes les formes, recadrée sur le héros
 BS_FORME=<id> : une seule transformation. BS_LINES : hauteur des images (540).
 """
 import json
@@ -243,9 +244,28 @@ def planches(work, dest):
                 img = ton(src)
                 img.save(os.path.join(dest, "%s-%s-%s.png" % (forme, hero, n)))
                 sheet.paste(img.resize((w, h), Image.LANCZOS), (c * w, r * (h + 26) + 26))
+        for n in ("2-coup", "3-final", "5-geste"):
+            ton(os.path.join(work, "raw", "%s-%s-apres-%s.raw" % (forme, hero, n))).save(os.path.join(dest, "%s-%s-apres-%s.png" % (forme, hero, n)))
         path = os.path.join(dest, "planche-%s-%s.jpg" % (forme, hero))
         sheet.save(path, quality=88)
         print(path)
 
 
-{"plan": plan, "ordres": ordres, "planches": planches}[sys.argv[1]](*sys.argv[2:])
+def resume(work, path):
+    colonnes = [("Avant, au repos", "avant-0-repos"), ("Au repos", "apres-0-repos"), ("Avant, 3e coup", "avant-4-final"), ("3e coup", "apres-4-final"), ("Geste", "apres-6-geste")]
+    font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 15)
+    w, h, top = 400, 250, 24
+    rows = [f for f in FORMES if f[:2] != ("arcaniste", "breche")]
+    sheet = Image.new("RGB", (w * len(colonnes), (h + top) * len(rows)), (18, 18, 22))
+    draw = ImageDraw.Draw(sheet)
+    for r, (forme, hero, _) in enumerate(rows):
+        for c, (title, n) in enumerate(colonnes):
+            img = ton(os.path.join(work, "raw", "%s-%s-%s.raw" % (forme, hero, n)))
+            x, y, z = int(TAILLE[0] * 0.13), int(TAILLE[1] * 0.14), int(TAILLE[0] * 0.58)
+            sheet.paste(img.crop((x, y, x + z, y + z * h // w)).resize((w, h), Image.LANCZOS), (c * w, r * (h + top) + top))
+            draw.text((c * w + 6, r * (h + top) + 3), (TITRES[forme] + " : " + title.lower()) if c == 1 else title, fill=(235, 235, 235), font=font)
+    sheet.save(path, quality=84)
+    print(path)
+
+
+{"plan": plan, "ordres": ordres, "planches": planches, "resume": resume}[sys.argv[1]](*sys.argv[2:])
