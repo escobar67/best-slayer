@@ -49,6 +49,9 @@ public:
 	void SetReach(float Share) { ReachShare = FMath::Clamp(Share, 0.2f, 2.f); }
 	/** Plan fixe : coupe franche vers la dernière clé, sans orbite ni dérive (option « Plans cinématiques : réduits »). */
 	void SetStill(bool bOn) { bStill = bOn; }
+	/** Le plan commence par une coupe au lieu d'un raccord : le trajet traverserait une dépouille. Les clés jouent quand même. */
+	void SetCut(bool bOn) { bCut = bOn; }
+	bool IsCut() const { return bCut || bStill; }
 	/** Instant de la dernière clé (s). */
 	float GetLastKey() const { return Keys.Num() > 0 ? Keys.Last() : 0.f; }
 	/** Part du trajet Origin → Goal libre avant la boîte ; 1 sans obstacle, ou si Origin est déjà dedans et Goal dehors. */
@@ -64,9 +67,11 @@ public:
 	static float Foreground(const FPose& Pose, const TArray<FVector>& Bones, float RadiusCm);
 	/**
 	 * Pas à faire (cm, à plat) pour sortir d'une dépouille : le plus court des seize directions qui met Feet à RadiusCm de tous
-	 * les points à hauteur d'homme. Nul s'il est déjà dehors, ou si aucune issue n'est à moins de 12 m.
+	 * les points à hauteur d'homme. Nul s'il est déjà dehors, ou si aucune issue n'est à moins de 12 m. Open refuse un pas
+	 * (un mur sur le chemin) : l'issue suivante est alors essayée.
 	 */
-	static FVector StepOut(const FVector& Feet, const TArray<FVector>& Points, float RadiusCm);
+	static FVector StepOut(const FVector& Feet, const TArray<FVector>& Points, float RadiusCm, TFunctionRef<bool(const FVector&)> Open);
+	static FVector StepOut(const FVector& Feet, const TArray<FVector>& Points, float RadiusCm) { return StepOut(Feet, Points, RadiusCm, [](const FVector&) { return true; }); }
 	/** Vrai si une caméra de cinéma est décrite (sinon la caméra de jeu reste). */
 	bool HasShot() const { return Keys.Num() > 0; }
 
@@ -88,6 +93,7 @@ private:
 	float LiftDeg = 0.f;
 	float ReachShare = 1.f;
 	bool bStill = false;
+	bool bCut = false;
 	FVector Anchor = FVector::ZeroVector;
 	FPose From;
 	float FromYaw = 0.f, FromElev = 0.f, FromDist = 400.f;

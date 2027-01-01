@@ -8,7 +8,7 @@
 #include "Vfx/BSVfxTypes.h"
 #include "BSAaaHeroLook.generated.h"
 
-class ABSEnemyBase;
+class ACharacter;
 class APawn;
 class UMaterialInstanceDynamic;
 class UMeshComponent;
@@ -56,9 +56,16 @@ private:
 	/** Un ennemi qui s'efface : ses matériaux d'origine, rendus dès qu'il redevient opaque. */
 	struct FVeil
 	{
-		TWeakObjectPtr<ABSEnemyBase> Enemy;
-		TArray<TStrongObjectPtr<UMaterialInterface>> Originals; // retenue : une matière dynamique n'a plus d'autre porteur sous le voile
-		TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> Skins;
+		struct FSlot
+		{
+			TWeakObjectPtr<UMeshComponent> Mesh;
+			int32 Index = 0;
+			TStrongObjectPtr<UMaterialInterface> Original; // retenue : une matière dynamique n'a plus d'autre porteur sous le voile
+			TWeakObjectPtr<UMaterialInstanceDynamic> Skin;
+		};
+		/** Ennemi, boss ou bloc de ferraille. */
+		TWeakObjectPtr<AActor> Foe;
+		TArray<FSlot> Slots;
 		float Now = 0.f;
 	};
 
@@ -86,6 +93,8 @@ private:
 	void StepLamps(const APawn& Pawn, const FBSAaaView& View);
 	static FVector GlowAt(const APawn& Pawn, const FBSAaaGlowLight& Glow);
 	void StepVeils(const APawn& Pawn, const FBSAaaView& View, float TanHalf, float Dt);
+	/** Voile d'un corps : Want, sa transparence visée (0 : opaque). */
+	void StepVeil(AActor& Foe, float Want, bool bDead, float Dt);
 	void Wear(FVeil& Veil) const;
 	static void Restore(FVeil& Veil);
 	int32 PlayerSlot() const;

@@ -30,6 +30,11 @@ public:
 	bool Tick(ABSBossBase& Boss, float Dt);
 	/** Des pièces partent, ou vont partir, du modèle. */
 	bool ThrowsPieces() const { return bPieces; }
+	/**
+	 * Retire les morceaux posés sur le héros ou entre lui et l'œil du plan de fin (cm) ; vrai si l'un d'eux est parti :
+	 * l'image doit alors commencer par une coupe.
+	 */
+	bool ClearSight(const FVector& Hero, const FVector& Eye);
 	/** Os par nom, tel quel ou avec « : » après « mixamorig » ; None s'il manque. */
 	static FName BoneNamed(const ABSBossBase& Boss, const FString& Name);
 	/** Pose de repos dans le repère du maillage. */

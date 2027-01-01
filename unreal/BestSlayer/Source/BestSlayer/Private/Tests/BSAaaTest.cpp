@@ -4,6 +4,7 @@
 #include "Bosses/BSCrapaudLogic.h"
 #include "Bosses/BSRecycleurLogic.h"
 #include "Vfx/BSAaaAir.h"
+#include "Vfx/BSAaaUltHush.h"
 #include "Vfx/BSAaaExtra.h"
 #include "Vfx/BSAaaHero.h"
 #include "Vfx/BSAaaHit.h"
@@ -233,6 +234,11 @@ BS_TEST(FBSAaaGrinderTest, "BestSlayer.Aaa.Zones.BroyeursExacts")
 	FBSVfxMesh Drum;
 	BSAaaZone::GrinderDrum(4000.f, 60.f, Drum);
 	BS_TRUE("Rouleau sain", Drum.Vertices.Num() > 500 && Sane(Drum));
+	bool bGrain = true, bInside = true;
+	for (const FVector2D& Uv : Drum.UVs) { bGrain = bGrain && Uv.Y < -2.0; }
+	for (const FVector& V : Drum.Vertices) { bInside = bInside && FVector(0, V.Y, V.Z).Size() < 60.0 * 1.13 && FMath::Abs(V.X) < 2020.0; }
+	BS_TRUE("Le métal porte sa matière partout", bGrain);
+	BS_TRUE("Aucune dent hors du rouleau", bInside);
 	BS_PASS;
 }
 
@@ -256,10 +262,11 @@ BS_TEST(FBSAaaZoneTest, "BestSlayer.Aaa.Zones.DallesEtBattement")
 	BS_EQ("Vert : acide", BSAaaZone::PatternOf(FLinearColor(0.1f, 0.9f, 0.03f)), 1);
 	BS_EQ("Bleu : énergie", BSAaaZone::PatternOf(FLinearColor(0.05f, 0.4f, 1.f)), 2);
 	BS_EQ("Violet : énergie", BSAaaZone::PatternOf(FLinearColor(0.3f, 0.06f, 1.f)), 2);
-	for (int32 Shape = 0; Shape < 3; ++Shape)
+	for (const int32 Shape : {0, 1, 2, 4})
 	{
 		FBSAaaZoneMark M;
 		M.Shape = Shape;
+		M.HalfDeg = 45.f; // lu par le quartier seul
 		M.HalfAlong = 400.f;
 		M.HalfAcross = 150.f;
 		M.InnerCm = 250.f;
@@ -275,6 +282,33 @@ BS_TEST(FBSAaaZoneTest, "BestSlayer.Aaa.Zones.DallesEtBattement")
 		FBSVfxMesh Off;
 		BSAaaZone::Break(M, 1.3f, nullptr, FVector(-600, 0, 300), 4.f, Off);
 		BS_EQ("Consumée : plus rien", Off.Vertices.Num(), 0);
+	}
+	BS_PASS;
+}
+
+BS_TEST(FBSAaaQuarterTest, "BestSlayer.Aaa.Zones.QuartiersDuCadran")
+{
+	// Les quartiers montrés sont ceux qui blessent (BSAstrariqueMath::DialHits), et l'autre étape reste sûre
+	for (const int32 Sectors : {4, 6})
+	{
+		const float Width = 360.f / static_cast<float>(Sectors);
+		for (int32 I = 0; I < 720; ++I)
+		{
+			const float Deg = 0.25f + 0.5f * static_cast<float>(I), Ray = 60.f + 1500.f * BSVfxMath::Hash(I, 5);
+			const FVector P(Ray * FMath::Cos(FMath::DegreesToRadians(Deg)), Ray * FMath::Sin(FMath::DegreesToRadians(Deg)), 0.0);
+			bool bShown = false;
+			for (int32 S = 0; S < Sectors; S += 2)
+			{
+				FBSAaaZoneMark M;
+				M.Shape = 4;
+				M.HalfAlong = M.HalfAcross = 1400.f;
+				M.HalfDeg = Width * 0.5f;
+				const float Mid = FMath::DegreesToRadians(Width * (static_cast<float>(S) + 0.5f));
+				M.Dir = FVector(FMath::Cos(Mid), FMath::Sin(Mid), 0.0);
+				bShown = bShown || M.Covers(P);
+			}
+			BS_EQ("Quartier montré = quartier qui frappe", bShown ? 1 : 0, Ray <= 1400.f && static_cast<int32>(Deg / Width) % 2 == 0 ? 1 : 0);
+		}
 	}
 	BS_PASS;
 }
@@ -450,6 +484,36 @@ BS_TEST(FBSAaaAirTest, "BestSlayer.Aaa.Air.OndesEtEcran")
 	BS_PASS;
 }
 
+BS_TEST(FBSAaaUltHushTest, "BestSlayer.Aaa.Heros.UltimePenombre")
+{
+	FBSUltHush H;
+	const auto Run = [&H](float Seconds) { for (float T = 0.f; T < Seconds; T += 1.f / 60.f) { H.Step(1.f / 60.f); } };
+	Run(1.f);
+	BS_NEAR("Rien sans ultime", H.Level(), 0.f, 0.0001f);
+	H.Begin(0.5f);
+	Run(0.25f);
+	BS_TRUE("Le monde se tait pendant la préparation", H.Level() > 0.3f && H.Level() < 0.8f);
+	Run(0.3f);
+	BS_NEAR("Nuit entière au coup", H.Level(), 1.f, 0.0001f);
+	for (int32 I = 0; I < 6; ++I)
+	{
+		H.Strike();
+		Run(0.3f);
+		BS_NEAR("Coups enchaînés : la nuit tient", H.Level(), 1.f, 0.0001f);
+	}
+	Run(H.HoldS + H.FadeS + 0.1f);
+	BS_NEAR("Le jour revient", H.Level(), 0.f, 0.0001f);
+	H.Begin(0.4f);
+	Run(0.2f);
+	H.Cancel();
+	Run(H.FadeS + 0.1f);
+	BS_NEAR("Ultime interrompu", H.Level(), 0.f, 0.0001f);
+	H.Begin(0.3f);
+	Run(0.3f + H.LostS + H.FadeS + 0.1f);
+	BS_NEAR("Coup jamais venu : la nuit ne reste pas", H.Level(), 0.f, 0.0001f);
+	BS_PASS;
+}
+
 BS_TEST(FBSAaaOcclusionTest, "BestSlayer.Aaa.Heros.Occultation")
 {
 	FAll D;
@@ -462,6 +526,18 @@ BS_TEST(FBSAaaOcclusionTest, "BestSlayer.Aaa.Heros.Occultation")
 	BS_TRUE("Collé à la caméra : s'efface même sans couvrir", O.EnemyTarget(200.f, 800.f, 0.f, false) > 0.6f);
 	BS_TRUE("Le mur devant cache", O.IsOccluder(300.f, 400.f, 800.f));
 	BS_TRUE("Le mur du fond ne cache pas", !O.IsOccluder(300.f, 900.f, 800.f));
+	// Grand corps contre l'objectif : sa boîte à l'écran n'existe plus, la vue est pourtant bouchée
+	const FVector Lens(-450, 0, 230), HeroFeet(0, 0, 0);
+	BS_TRUE("Objectif dans le corps : il s'efface", O.Blocks(Lens, HeroFeet, FVector(-420, 30, 0), 260.f, 130.f));
+	BS_TRUE("Boss entre les deux", O.Blocks(Lens, HeroFeet, FVector(-250, 60, 0), 500.f, 220.f));
+	BS_TRUE("Boss derrière le héros : entier", !O.Blocks(Lens, HeroFeet, FVector(320, 0, 0), 500.f, 220.f));
+	BS_TRUE("Boss à côté : entier", !O.Blocks(Lens, HeroFeet, FVector(-200, 420, 0), 500.f, 220.f));
+	BS_TRUE("Petit corps au ras du sol : entier", !O.Blocks(Lens, HeroFeet, FVector(-150, 0, 0), 60.f, 60.f));
+	// Bloc du Recycleur (2 m de côté) : voilé contre l'objectif, entier dès qu'il laisse de l'air
+	const FVector Block(0, 0, 100);
+	BS_TRUE("Bloc contre l'objectif : voilé", FBSAaaOcclusion::BlockNear(FVector(-250, 0, 160), Block, 100.f) > 0.7f);
+	BS_TRUE("Bloc à mi-chemin : voilé en partie", FBSAaaOcclusion::BlockNear(FVector(-420, 0, 160), Block, 100.f) > 0.1f && FBSAaaOcclusion::BlockNear(FVector(-420, 0, 160), Block, 100.f) < 0.65f);
+	BS_TRUE("Bloc au loin : entier", FBSAaaOcclusion::BlockNear(FVector(-600, 0, 160), Block, 100.f) <= 0.001f);
 	float F = 0.f;
 	for (int32 I = 0; I < 12; ++I) { F = O.Approach(F, 0.65f, 1.f / 60.f); }
 	BS_TRUE("Efface vite", F > 0.6f);

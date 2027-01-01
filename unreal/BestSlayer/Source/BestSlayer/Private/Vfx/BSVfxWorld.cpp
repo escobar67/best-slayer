@@ -1442,7 +1442,7 @@ void ABSVfxWorld::OnDemain(const FBSDemain9EventInfo& Event)
 		}
 		break;
 	case EBSDemain9EventKind::UltimateWindup:
-		BSVfxRecipes::DemainCharge(Sim, Config, Feet, true);
+		BSVfxRecipes::DemainWindup(Sim, Config, Feet, static_cast<float>(Event.Ticks) * FBSDemain9Kit::TickSeconds);
 		break;
 	case EBSDemain9EventKind::UltimateRelease:
 		{
@@ -1745,6 +1745,8 @@ void ABSVfxWorld::Tick(float DeltaSeconds)
 	Sim.OpenFlash(GetWorld()->GetTimeSeconds());
 	FeedOrbs(DeltaSeconds);
 	FeedHero(DeltaSeconds);
+	if (HeroPawn.IsValid()) { Sim.SetHeroAt(HeroFeet()); }
+	else { Sim.ForgetHero(); }
 	Sim.SetFrozen(ABSAaaWorld::IsHitstop(this));
 	Sim.SetBladeCalm(FMath::FInterpTo(Sim.GetBladeCalm(), ABSAaaWorld::DangerNear(this), DeltaSeconds, 12.f));
 	Sim.SetDangers(ABSAaaWorld::DangerGap(this));

@@ -12,6 +12,7 @@
 #include "Vfx/BSAaaHit.h"
 #include "Vfx/BSAaaLaser.h"
 #include "Enemies/BSEnemyFx.h"
+#include "Vfx/BSAaaUltStage.h"
 #include "Vfx/BSAaaZone.h"
 #include "Vfx/BSVfxFeedback.h"
 #include "BSAaaWorld.generated.h"
@@ -147,6 +148,15 @@ private:
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> SolidMesh;
 	UPROPERTY() TObjectPtr<UBSAaaHeroLook> HeroLook;
 	UPROPERTY() TObjectPtr<UPostProcessComponent> PunchView;
+	/** Pénombre des ultimes et images laissées par Demain-9. */
+	UPROPERTY() TObjectPtr<UBSAaaUltStage> UltStage;
+	/** Une image de Demain-9 à prendre cette frame, une fois son corps arrivé sur la cible. */
+	bool bImageDue = false;
+	int32 ImageCount = 0;
+	/** Ultime du héros local, quel qu'il soit : préparation, coup, abandon. */
+	void UltBegins(float WindupS);
+	void UltStrikes();
+	void UltFails();
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> PunchMaterial;
 	UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Beams;
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> BeamMaterials;

@@ -9,6 +9,8 @@ namespace
 	/** Un ennemi au-delà de cette distance laisse le temps d'aller à un événement ; au-delà de l'attente, il y va quand même. */
 	constexpr double MatchPilotCalmM = 7.0;
 	constexpr float MatchPilotGoalWaitS = 10.f;
+	/** Avance (m) du boss dans le choix de la cible. */
+	constexpr double MatchPilotBossPullM = 6.0;
 
 	FVector2D MatchPilotAdd(const FVector2D& A, const FVector2D& B, double Share) { return FVector2D(A.X + B.X * Share, A.Y + B.Y * Share); }
 	FVector2D MatchPilotSide(const FVector2D& Dir) { return FVector2D(-Dir.Y, Dir.X); }
@@ -52,10 +54,10 @@ FBSPilotStyle FBSPilotStyle::Of(const FString& HeroId)
 	FBSPilotStyle Out;
 	if (HeroId == TEXT("severe"))
 	{
-		// Tireuse : elle garde ses distances et tient le tir
-		Out.KeepM = 7.f;
-		Out.AttackM = 13.f;
-		Out.SkillM = 11.f;
+		// Tireuse : elle garde ses distances sans sortir de sa portée (croissants 7 m, compétence 4,7 m plus son rayon)
+		Out.KeepM = 4.5f;
+		Out.AttackM = 6.5f;
+		Out.SkillM = 6.f;
 		Out.HoldS = 1.4f;
 		Out.HoldEveryS = 5.f;
 	}
@@ -78,13 +80,15 @@ const FBSPilotFoe* FBSMatchPilotBrain::Choose(const FBSPilotView& View)
 {
 	const FBSPilotFoe* Best = nullptr;
 	const FBSPilotFoe* Kept = nullptr;
+	// Un joueur garde le boss à l'image ; il ne s'en détourne que pour un ennemi sur lui
+	const auto Weigh = [&View](const FBSPilotFoe& Foe) { return MatchPilotGap(Foe, View.Me) - (Foe.bBoss ? MatchPilotBossPullM : 0.0); };
 	for (const FBSPilotFoe& Foe : View.Foes)
 	{
 		if (Foe.Id == Target) { Kept = &Foe; }
-		if (!Best || MatchPilotGap(Foe, View.Me) < MatchPilotGap(*Best, View.Me)) { Best = &Foe; }
+		if (!Best || Weigh(Foe) < Weigh(*Best)) { Best = &Foe; }
 	}
 	// Garde sa cible tant qu'une autre n'est pas nettement plus près : la caméra ne saute pas de l'une à l'autre
-	if (Kept && MatchPilotGap(*Kept, View.Me) < MatchPilotGap(*Best, View.Me) + 1.5) { Best = Kept; }
+	if (Kept && Weigh(*Kept) < Weigh(*Best) + 1.5) { Best = Kept; }
 	Target = Best ? Best->Id : 0;
 	return Best;
 }
@@ -231,7 +235,14 @@ FBSPilotOrder FBSMatchPilotBrain::Think(const FBSPilotView& View)
 
 	// Bord de l'arène : revenir vers le centre plutôt que glisser le long du mur
 	const FVector2D FromCenter = View.Me - View.Center;
-	if (FMath::Max(FMath::Abs(FromCenter.X), FMath::Abs(FromCenter.Y)) > View.HalfSizeM - 2.0)
+	// Boss resté au bord : un joueur va l'y chercher. Repoussé vers le centre, le pilote restait hors de portée jusqu'à la fin du temps
+	double Edge = View.HalfSizeM - 2.0;
+	if (Foe && Foe->bBoss)
+	{
+		const FVector2D There = Foe->At - View.Center;
+		Edge = FMath::Max(Edge, FMath::Max(FMath::Abs(There.X), FMath::Abs(There.Y)) + 1.0);
+	}
+	if (FMath::Max(FMath::Abs(FromCenter.X), FMath::Abs(FromCenter.Y)) > Edge)
 	{
 		Heading = MatchPilotAdd(Heading, FromCenter.GetSafeNormal(), -1.2).GetSafeNormal();
 	}

@@ -95,6 +95,7 @@ bool UBSRunPreload::ReadRules()
 		FBSPreloadHero Hero;
 		Hero.Id = Pair.Key.ToString();
 		Hero.Folders.Add(TEXT("Models/") + Pair.Value.Path + TEXT("/"));
+		if (!Pair.Value.PackPath.IsEmpty()) { Hero.Folders.Add(Pair.Value.PackPath + TEXT("/")); } // gestes du pack : sinon chaque premier coup les lit sur le disque
 		for (const TPair<FString, FName>& Prop : Pair.Value.Props)
 		{
 			if (const FBSModelEntry* Model = Show.FindModel(Prop.Value)) { Hero.Folders.Add(TEXT("Models/") + Model->Path + TEXT("/")); }

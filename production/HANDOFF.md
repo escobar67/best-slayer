@@ -11,6 +11,10 @@
   anciennes lignes, déjà intégrées ou abandonnées.
 
 ## Fait
+- 2027-01-01, nuit (Claude, PR 595) : **gestes des quatre héros refaits** avec les packs gratuits d'Epic : Fantassin 25, Sévère 22, Brèche 16, Demain-9 7. Fichiers sur le PC seulement ; sans eux, chaque héros garde ses anciens gestes.
+  Outils : `unreal/tools/heros/gestes_severe.py`, `gestes_breche.py`, `gestes_demain9.py`. Calage d'un relâché propre au pack : `presentation.json > clip_pack > charge_pose`. Arrêt sur image : un clip lancé sans fondu prend sa pose tout de suite (`BSModelPresenter`).
+  **Gel corrigé** : une montée de niveau pendant la mort du héros mettait la partie en pause en pleine chute ; les cartes attendent son retour (`UBSProgressionSubsystem::SendQueued`).
+  PC : compilé, 259 tests ciblés sur 259 (toujours avec `-BSSansReglages`, comme `build-and-test.ps1`), courtes scènes filmées, aucune vague entière. Images : `production/qa/evidence/animations-*/jeu-*.jpg`. Attend l'essai de Juan David.
 - 2026-12-31, nuit (Claude, PR 595) : **gestes du Fantassin refaits en entier** avec deux packs gratuits d'Epic (Greystone, Kwang), sur le PC seulement (`Content/BestSlayer/AnimationsParagon/`, ignoré par git : dépôt public).
   Traînées calées sur la lame (`presentation.json > clip_pack > slashes`, mesures `lames-impact.json`), vrille en phase avec la frappe (`spin.lead_s`), coup reçu presque sans fondu (`blend_s.hit`). Outils : `unreal/tools/heros/recibler_packs.py`, `controler_packs.py`, `filmer_heros.ps1`.
   PC : 161 tests ciblés, 0 rouge. Relectures AAA sur images du jeu : 6,5, 6 puis 6,9/10. Reste : ultime trop figé après l'impact, croix de charge à l'écart de la lame, arc de vrille un peu haut. `bs.Anim.Pack 0/1` compare avec les anciens gestes.
@@ -21,6 +25,29 @@
   (os remis au repère du jeu, 53 gestes recalés, poing fermé sur l'épée, lames contre le dos, lueur des fissures), masque de matières recuit, `etoffes.json > fantassin > waiting` : ni os
   ni simulation de cape, bras gauche libre. Preuves : `production/qa/evidence/unreal-fantassin-sans-cape-2026-12-31/`. **Jamais compilé MSVC ni vu en jeu : P120.**
   Reste : modeler la cape sur ce corps (mode d'emploi : `unreal/README.md`) ; la part Fantassin de la PR 588 (ancienne cape) devient caduque ; portraits et splash montrent encore la cape.
+- 2026-12-31, 18 h (Claude, même fil, PR 582) : **6e relecture (6/10 sur `6c3c7e3f`), mort des boss, ultimes et fin de partie corrigés.** Passage PC : 1 233 tests, 0 rouge, 10 parties gagnées sur 11, 0 plantage.
+  Mort d'un boss : le plan s'élargit quand un mur bloque la caméra (`FBSFallShot::Widened`, `Framed`, `end_stage.fall.fov_max_deg`) et le héros sort de la dépouille (`FBSEndShot::StepOut`, seul le décor l'arrête).
+  Ultimes : la salle s'assombrit avant la frappe, pour les 4 héros (`Vfx/BSAaaUltHush`, `BSAaaUltStage`, `vfx_aaa.json > ult_stage`) ; images rémanentes de Demain-9, couronne de Sévère plus haute,
+  citadelle de Brèche en porte fortifiée (`BSVfxRecipes`). Une pierre haute posée exprès porte `FBSVfxSpike::bMonument`, sinon elle est rabotée de loin.
+  Un seul écran de victoire dans les captures du pilote ; éclair d'arrivée des boss moins laiteux ; chiffres de dégâts au-dessus des barres de vie ; le pilote n'est plus repoussé par un boss hors limites.
+  Aussi : le rideau de lumière d'une porte s'affine et s'éteint près de l'objectif (`ABSMatchMarker::GateAway`), il barrait l'écran au sortir de la porte ; les blocs du Recycleur deviennent transparents contre la caméra ou devant le héros (`FBSAaaOcclusion::BlockNear`).
+  Vu sur le PC le 31/12 à 21 h 30 (1 205 tests, 0 rouge, 10 parties sur 11, 0 plantage ; preuves `unreal-matin-2026-12-31-2004`) : mort des boss bien cadrée. Repris ensuite, à revoir : pénombre des ultimes trop forte (`dark` 0,4), traits de lumière des portes supprimés de près, grandes aiguilles de Demain-9 effacées près de l'objectif.
+  **Consigne de Juan David (31/12) : plus de série de 11 parties à chaque correction ; filmer la courte scène concernée et montrer avant / après.** Restent : violet commun à la Faille et à deux héros, sol brillant de la Fonderie, Sévère qui flotte.
+- 2026-12-31, soir (Claude, même fil, PR 582) : **5e relecture (5,5/10 sur `3a4dec1f`), caméra et dangers corrigés.** Passage PC : 1 230 tests, 0 rouge, 11 parties gagnées sur 11.
+  Chute du boss final : plan large qui montre le géant en entier et le héros devant lui (`Presentation/BSFallShot`, `presentation.json > end_stage > fall`, option « Plans cinématiques » respectée) ;
+  l'objectif ne descend plus sous 85 cm (`camera_arm.lens_floor_m`) ; un ennemi ou un boss qui bouche la vue du héros devient transparent, l'objectif dans son corps compris
+  (`FBSAaaOcclusion::Blocks`, `UBSAaaHeroLook::StepVeils`, plaques portées comprises). Cadran et bandes des Orbites de l'Astrarique en dalles brisées communes (`FBSAaaZoneMark::Shape` 4 = quartier,
+  `UBSAstrariqueVisuals::FeedDial`, aussi chez un invité) ; rouleaux du Recycleur en métal usé avec grain (`GrinderDrum`) ; flammes du héros moins blanches, déchirées, pâles devant lui
+  (`FBSVfxSim::FlamePack`, `BeforeHero`). Le pilote ouvre maintenant le vrai écran de bilan : les anciennes captures `victoire_06s` ne montraient que le repli du HUD.
+  À-coups de 220 à 295 ms à chaque vague : c’était l’écriture des captures du pilote, pas le jeu (0 chargement bloquant en partie) ; le rapport les met à part (`a_coups_hors_captures`).
+  HUD : nom du boss jamais écrit deux fois à son arrivée, lignes de vague effacées sous une annonce, porte la plus proche mise en avant. **Attend le PC, puis note.** Restent : matières inégales (Contremaître, peau de Sévère).
+- 2026-12-31, après-midi (Claude, même fil, PR 582) : **4e relecture (5,7/10 sur `89870032`), image refaite pour Unreal, sans copier Godot** (cadre fixé par Juan David à 11 h 21 UTC :
+  seul le gameplay se porte, le rendu vise l'AAA). Caméra : elle s'écarte des murs et passe par-dessus les obstacles bas (`presentation.json > camera_arm.room`), ne filme plus le ciel face à un
+  boss (`boss_close.head_screen`, `peak_share`). Robot de Sévère remis à portée (le Contremaître ne mourait pas) ; le pilote garde le boss à l'image et photographie enfin la frappe des ultimes
+  (`ultime_N_frappe`, `_suite` : avant, seulement la préparation). Pierre des dangers et des débris en vraie roche (`Data/matieres_effets/pierre_brisee.png`, ambientCG Rock030, CC0 ; lueur dans
+  les fentes, `setup_vfx_materials.py`) ; arrivée d'un ennemi = sol crevé (`BSVfxRecipes::GroundBreak`) au lieu de trois cônes ; orbe du Tireur en acide (`M_OrbAcid`, `setup_play_materials.py`) ;
+  lambeaux plus petits, un tiers de restes en moins ; préparation de l'ultime de Demain-9 (`DemainWindup`) ; Radôme éclairci (`arena_render_radome.json`) ; vie des boss (Q-105).
+  **Attend le PC : matières à refaire (matin.ps1 le fait), puis note.** Restent : portes gothiques au Radôme, ambiance de la Cour de jour, hub, écran de victoire, à-coups au premier Faucheur et Tireur.
 - 2026-12-31, fin de nuit (Claude, même fil, PR 582) : **3e relecture (6/10 sur `63f1910b`), défauts d'image corrigés sans le PC.** Passage PC : 1 229 tests, 0 rouge, 8 parties filmées
   sur 8 gagnées, coupé avant les 3 dernières. Héros brûlés en blanc = lampes d'effets en carré inverse, sans limite de près : nouvelle chute douce (`Vfx/BSSoftLamp.h`, à prendre pour
   toute lampe d'effet proche d'un corps) ; montants de porte cachés contre la caméra (`ABSMatchMarker::ClearView`) ; caméra qui suit la chute du boss sans viser le ciel (`BSBossCamera`) ;

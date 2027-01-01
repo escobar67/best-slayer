@@ -139,7 +139,7 @@ FBSEndShot::FValues FBSEndShot::Sample(float T) const
 FBSEndShot::FPose FBSEndShot::At(float T) const
 {
 	const FValues V = Sample(bStill ? GetLastKey() : T);
-	const float W = bStill ? 1.f : BSEndShotDetail::Curve(3, T / BlendS);
+	const float W = bStill || bCut ? 1.f : BSEndShotDetail::Curve(3, T / BlendS);
 	const FVector Right(-FMath::Sin(RefYaw), FMath::Cos(RefYaw), 0.0);
 	const FVector Goal = Anchor + FVector(0, 0, V.AimUpM * 100.f) + Right * (V.AimSideM * 100.f);
 	FPose P;
@@ -246,7 +246,7 @@ float FBSEndShot::Foreground(const FPose& Pose, const TArray<FVector>& Bones, fl
 	return static_cast<float>(Eaten) / static_cast<float>(Columns);
 }
 
-FVector FBSEndShot::StepOut(const FVector& Feet, const TArray<FVector>& Points, float RadiusCm)
+FVector FBSEndShot::StepOut(const FVector& Feet, const TArray<FVector>& Points, float RadiusCm, TFunctionRef<bool(const FVector&)> Open)
 {
 	constexpr double StepCm = 40.0;
 	constexpr int32 Steps = 30;
@@ -271,7 +271,7 @@ FVector FBSEndShot::StepOut(const FVector& Feet, const TArray<FVector>& Points, 
 		{
 			const double A = 2.0 * PI * static_cast<double>(W) / Ways;
 			const FVector Go(FMath::Cos(A) * StepCm * S, FMath::Sin(A) * StepCm * S, 0.0);
-			if (Clear(Feet + Go)) { return Go; }
+			if (Clear(Feet + Go) && Open(Go)) { return Go; }
 		}
 	}
 	return FVector::ZeroVector;

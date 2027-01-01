@@ -5,6 +5,7 @@
 #include "BSVfxTestData.h"
 #include "Presentation/BSDissolve.h"
 #include "Presentation/BSEndShot.h"
+#include "Presentation/BSFallShot.h"
 
 namespace BSEndStageTestKit
 {
@@ -108,6 +109,10 @@ BS_TEST(FBSEndStageRoomTest, "BestSlayer.Presentation.EndStage.Room")
 	Turned.SetSwing(65.f);
 	BS_TRUE("le contournement garde le raccord", (Turned.At(0.f).Eye - Eye).Size() < 0.5);
 	const float Last = Plain.GetLastKey();
+	FBSEndShot Cut = From(Look, 0.f, Eye, Dir);
+	Cut.SetCut(true);
+	BS_TRUE("coupe : le plan ne part pas de la caméra de jeu", (Cut.At(0.f).Eye - Eye).Size() > 100.0);
+	BS_TRUE("coupe : il finit au même endroit", (Cut.At(Last).Eye - Plain.At(Last).Eye).Size() < 1.0);
 	BS_TRUE("et arrive ailleurs", (Turned.At(Last).Eye - Plain.At(Last).Eye).Size() > 150.0);
 	BS_NEAR("à la même hauteur", static_cast<float>(Turned.At(Last).Eye.Z), static_cast<float>(Plain.At(Last).Eye.Z), 1.f);
 
@@ -140,6 +145,8 @@ BS_TEST(FBSEndStageCorpseTest, "BestSlayer.Presentation.EndStage.SortirDeLaDepou
 	BS_TRUE("il sort", Way.Size() > 1.0);
 	BS_TRUE("par le flanc le plus proche", Way.Y < 0.0 && Way.Size() < 320.0);
 	BS_TRUE("dehors, plus rien ne le pousse", FBSEndShot::StepOut(Feet + Way, Body, 150.f).Size() < 0.01);
+	const FVector Other = FBSEndShot::StepOut(Feet, Body, 150.f, [&Way](const FVector& Go) { return FVector::DotProduct(Go, Way) <= 0.0; });
+	BS_TRUE("un mur de ce côté : il sort de l'autre", !Other.IsNearlyZero() && FVector::DotProduct(Other, Way) <= 0.0);
 	for (FVector& P : Body) { P.Z = 600.0; }
 	BS_TRUE("un corps loin au-dessus de lui ne le pousse pas", FBSEndShot::StepOut(Feet, Body, 150.f).Size() < 0.01);
 	BS_PASS;
@@ -254,5 +261,55 @@ BS_TEST(FBSEndStageDissolveTest, "BestSlayer.Presentation.EndStage.Dissolve")
 	const FLinearColor Steel = Toned.HotOf(Toned.TintOf(TEXT("tank"))), Rust = Toned.HotOf(Toned.TintOf(TEXT("faucheur")));
 	BS_TRUE("le Tank part en bleu acier, le Faucheur en rouille", Steel.B > 1.5f * Steel.R && Rust.R > 2.f * Rust.B);
 	BS_TRUE("jamais crème", Steel.R < 0.4f * Toned.Hot.R && Rust.B < 0.4f * Toned.Hot.B);
+	BS_PASS;
+}
+
+BS_TEST(FBSEndStageFallTest, "BestSlayer.Presentation.EndStage.ChuteDuBoss")
+{
+	FBSFallShot::FRules Rules;
+	BS_NEAR("recul entier : champ voulu", FBSFallShot::Widened(Rules, 1.f), Rules.FovDeg, 0.01f);
+	BS_TRUE("mur proche : champ ouvert, jamais au-delà du plafond", FBSFallShot::Widened(Rules, 0.8f) > Rules.FovDeg + 5.f && FBSFallShot::Widened(Rules, 0.2f) <= Rules.FovMaxDeg);
+	BS_NEAR("recul de 80 % : même largeur au sol", 0.8f * FMath::Tan(FMath::DegreesToRadians(FBSFallShot::Widened(Rules, 0.8f)) * 0.5f), FMath::Tan(FMath::DegreesToRadians(Rules.FovDeg) * 0.5f), 0.001f);
+	BS_TRUE("cadrage tenu avant le plafond, perdu bien plus près", FBSFallShot::Framed(Rules, 0.8f) > 0.9f && FBSFallShot::Framed(Rules, 0.3f) < 0.5f && FBSFallShot::Framed(Rules, 1.f) > FBSFallShot::Framed(Rules, 0.8f));
+	for (const float Tall : {260.f, 480.f, 800.f})
+	{
+		for (const float Gap : {0.f, 180.f, 600.f, 1500.f})
+		{
+			FBSFallShot::FScene Scene;
+			Scene.Boss = FVector(400, -900, 120);
+			Scene.Hero = Scene.Boss + FVector(Gap * 0.6, Gap * 0.8, 0);
+			Scene.GroundZ = 120.f;
+			Scene.TallCm = Tall;
+			for (const FBSFallShot::FPlace& Place : FBSFallShot::Places())
+			{
+				const float Taste = FBSFallShot::Taste(Place);
+				BS_TRUE("préférence entre 0,5 et 1", Taste > 0.5f && Taste <= 1.f);
+				const FBSEndShot::FPose Start = FBSFallShot::At(Rules, Scene, Place, 0.f, false);
+				const FVector Way = (Start.Aim - Start.Eye).GetSafeNormal();
+				const float Half = Rules.FovDeg * 0.5f;
+				const auto Off = [&](const FVector& P)
+				{
+					const FVector D = (P - Start.Eye).GetSafeNormal();
+					return FMath::RadiansToDegrees(FMath::Abs(FMath::Asin(FMath::Clamp(static_cast<float>(D.Z), -1.f, 1.f)) - FMath::Asin(FMath::Clamp(static_cast<float>(Way.Z), -1.f, 1.f))));
+				};
+				if (Place.LiftDeg < 0.f)
+				{
+					BS_TRUE("tête du boss dans l'image", Off(Scene.Boss + FVector(0, 0, Tall)) < Half + 1.f);
+					BS_TRUE("pieds du boss dans l'image", Off(Scene.Boss) < Half + 1.f);
+				}
+				FVector Last = Start.Eye;
+				for (int32 I = 0; I <= 300; ++I)
+				{
+					const FBSEndShot::FPose P = FBSFallShot::At(Rules, Scene, Place, static_cast<float>(I) / 60.f, false);
+					BS_TRUE("jamais sous le sol", P.Eye.Z >= Scene.GroundZ + Rules.FloorCm - 0.1);
+					BS_TRUE("aucun saut", (P.Eye - Last).Size() < 12.0);
+					BS_TRUE("le héros ne touche pas l'objectif", FVector(P.Eye.X - Scene.Hero.X, P.Eye.Y - Scene.Hero.Y, 0).Size() > 150.0);
+					Last = P.Eye;
+				}
+				const FBSEndShot::FPose A = FBSFallShot::At(Rules, Scene, Place, 0.f, true), B = FBSFallShot::At(Rules, Scene, Place, 3.f, true);
+				BS_TRUE("plans réduits : image fixe", (A.Eye - B.Eye).Size() < 0.01 && (A.Aim - B.Aim).Size() < 0.01);
+			}
+		}
+	}
 	BS_PASS;
 }

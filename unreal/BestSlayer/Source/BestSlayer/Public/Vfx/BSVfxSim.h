@@ -184,6 +184,8 @@ struct BESTSLAYER_API FBSVfxSpike
 	float ThickCm = 0.f;
 	/** Largeur du sommet, en part de celle du pied. */
 	float TopRatio = 1.f;
+	/** Monument d'un ultime : garde sa hauteur vue de loin ; il ne s'efface que collé à l'œil. */
+	bool bMonument = false;
 };
 
 /** Ce que le joueur doit voir derrière un grand décor : ennemis (à la poitrine) et dangers (au sol), depuis l'œil. Relevé au départ d'un ultime. Vide : rien à garder. */
@@ -553,6 +555,11 @@ public:
 	/** 0 à 1 : un danger est annoncé tout près. Les lames gardent leur tranchant, puis s'amincissent et s'effacent. */
 	void SetBladeCalm(float K) { BladeCalm = K; }
 	float GetBladeCalm() const { return BladeCalm; }
+	/** Place du héros : une flamme à lui, née entre la caméra et son corps, pâlit pour le laisser voir. */
+	void SetHeroAt(const FVector& Feet) { HeroAt = Feet; bHeroAt = true; }
+	void ForgetHero() { bHeroAt = false; }
+	/** Part de force (1 : entière) d'une lueur de héros posée ici, quand elle passe devant lui. */
+	float BeforeHero(const FVector& At, float RadiusCm, const FVector& Camera) const;
 	/**
 	 * Dangers de cette image : InGap rend la distance à plat (cm) d'un point au danger le plus proche, 0 dedans. Vide : aucun danger ;
 	 * l'étage Ambient remonte alors en douceur.
@@ -634,6 +641,8 @@ private:
 	float QuietNow = 0.f;
 	double FlashNowS = 0.0;
 	float BladeCalm = 0.f;
+	FVector HeroAt = FVector::ZeroVector;
+	bool bHeroAt = false;
 	float FlashScale = 1.f;
 	bool bFlashAsked = false;
 
@@ -674,6 +683,8 @@ private:
 
 	void BuildPiece(const FParticle& P, float SizeCm, const FVector& X, const FVector& Y, const FVector& Axis, const FLinearColor& Color, FBSVfxMesh& Solid) const;
 	void BuildParticles(const FVector& Camera, FBSVfxMesh& Glow, FBSVfxMesh& Dust, FBSVfxMesh& Solid) const;
+	/** 0 seule, 1 au milieu d'un brasier : part de lumière qu'une flamme cède à ses voisines. */
+	float FlamePack(const FBSVfxTongue& T) const;
 	void BuildTongue(const FBSVfxTongue& T, const FVector& Camera, FBSVfxMesh& Glow) const;
 	void BuildBlade(const FBSVfxBlade& B, bool bHeld, const FVector& Camera, FBSVfxMesh& Glow) const;
 	void BuildSpear(const FBSVfxSpear& S, const FVector& Camera, FBSVfxMesh& Glow) const;

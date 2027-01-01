@@ -253,6 +253,21 @@ namespace
 	float Fbm(float X, float Y) { return 0.65f * Value(X, Y) + 0.35f * Value(X * 2.3f + 5.1f, Y * 2.3f + 1.7f); }
 	float Smooth(float A, float B, float X) { const float T = Sat((X - A) / (B - A)); return T * T * (3 - 2 * T); }
 
+	FTex Stone;
+	void Read(const FTex& T, Hlsl::float2 UV, Hlsl::float3& Rgb, float& A)
+	{
+		const float X = UV.x * T.Size - 0.5f, Y = UV.y * T.Size - 0.5f;
+		const int Ix = (int)std::floor(X), Iy = (int)std::floor(Y);
+		float O[4] = {};
+		for (int K = 0; K < 4; ++K)
+		{
+			const int Px0 = std::clamp(Ix + (K & 1), 0, T.Size - 1), Py0 = std::clamp(Iy + (K >> 1), 0, T.Size - 1);
+			const float Wt = ((K & 1) ? X - Ix : 1 - (X - Ix)) * ((K >> 1) ? Y - Iy : 1 - (Y - Iy));
+			for (int C = 0; C < 4; ++C) { O[C] += Wt * T.Data[(Py0 * T.Size + Px0) * 4 + C] / 255.f; }
+		}
+		Rgb = Hlsl::float3(O[0], O[1], O[2]);
+		A = O[3];
+	}
 	/** Mode : 0 volumes, 1 poussière, 2 lumière, 3 pierre brisée (M_VfxSlab). */
 	void DrawMesh(const FBSVfxMesh& M, int Mode)
 	{
@@ -262,8 +277,14 @@ namespace
 			const auto Code = [&](int I) { return std::floor(std::sqrt(Sat(A[I])) * 255.f + 0.5f) / 255.f; };
 			const Hlsl::float3 C(Code(0), Code(1), Code(2));
 			const Hlsl::float2 UV(A[4], A[5]);
-			const Px L = Lit(P, N, Of(Hlsl::SLAB_BASE(C, A[3], UV))) * SlabSun;
-			return Px{L.R * SlabTint.R, L.G * SlabTint.G, L.B * SlabTint.B} + Of(Hlsl::SLAB_GLOW(C, A[3], UV, 5.5f));
+			Hlsl::float3 Rock;
+			float Deep = 0.f;
+			Read(Stone, Hlsl::float2(Hlsl::frac(UV.x * 0.6f), Hlsl::frac(UV.y * 0.6f)), Rock, Deep);
+			// Relief approché : repère quelconque de la facette
+			const FVector Tx = FVector::CrossProduct(N, FMath::Abs(N.Z) > 0.7 ? FVector(0, 1, 0) : FVector(0, 0, 1)).GetSafeNormal(), Ty = FVector::CrossProduct(N, Tx);
+			const FVector Bump = (N + Tx * (Rock.x * 2.0 - 1.0) + Ty * (Rock.y * 2.0 - 1.0)).GetSafeNormal();
+			const Px L = Lit(P, Bump, Of(Hlsl::SLAB_BASE(C, A[3], Rock, Deep))) * SlabSun;
+			return Px{L.R * SlabTint.R, L.G * SlabTint.G, L.B * SlabTint.B} + Of(Hlsl::SLAB_GLOW(C, A[3], Rock, Deep, 5.5f));
 		};
 		const FShade Glow = [](const float* A, const FVector&, const FVector&, float, float Gap, Px Back)
 		{
@@ -315,20 +336,7 @@ namespace
 		}
 	}
 
-	void Read(const FTex& T, Hlsl::float2 UV, Hlsl::float3& Rgb, float& A)
-	{
-		const float X = UV.x * T.Size - 0.5f, Y = UV.y * T.Size - 0.5f;
-		const int Ix = (int)std::floor(X), Iy = (int)std::floor(Y);
-		float O[4] = {};
-		for (int K = 0; K < 4; ++K)
-		{
-			const int Px0 = std::clamp(Ix + (K & 1), 0, T.Size - 1), Py0 = std::clamp(Iy + (K >> 1), 0, T.Size - 1);
-			const float Wt = ((K & 1) ? X - Ix : 1 - (X - Ix)) * ((K >> 1) ? Y - Iy : 1 - (Y - Iy));
-			for (int C = 0; C < 4; ++C) { O[C] += Wt * T.Data[(Py0 * T.Size + Px0) * 4 + C] / 255.f; }
-		}
-		Rgb = Hlsl::float3(O[0], O[1], O[2]);
-		A = O[3];
-	}
+
 
 	constexpr float SunFloor = 0.75f; // rend le gris de la vraie Cour de jour à l'écran : 85, 85, 87 (unreal/tools/arena/cour/preview_hlsl.py)
 	struct FScene
@@ -596,6 +604,15 @@ int main(int Argc, char** Argv)
 		std::printf("données illisibles\n");
 		return 1;
 	}
+	if (FILE* F = std::fopen((Textures + "/pierre_brisee.rgba").c_str(), "rb"))
+	{
+		Stone.Size = 512;
+		Stone.Data.resize(512 * 512 * 4);
+		const bool bRead = std::fread(Stone.Data.data(), 1, Stone.Data.size(), F) == Stone.Data.size();
+		std::fclose(F);
+		if (!bRead) { return 1; }
+	}
+	else { std::printf("pierre_brisee absente\n"); return 1; }
 	for (const FBSAaaSheet& Sheet : FlipCfg.Sheets)
 	{
 		FTex T;
@@ -776,6 +793,11 @@ int main(int Argc, char** Argv)
 		}
 	};
 	const std::vector<FShot> Shots = {
+		{"arrivee_sol", {.15f, .35f, .55f, .8f}, [&](FScene& S, float T) {
+			if (T > Dt * 1.01f) { return; }
+			BSVfxRecipes::GroundBreak(S.Sim, C, FVector(250, -120, 0), BSVfxDanger::Seen(BSVfxDanger::Arrival(TEXT("faucheur"))), .6f, 1.f, 3);
+			BSVfxRecipes::GroundBreak(S.Sim, C, FVector(320, 170, 0), BSVfxDanger::Seen(BSVfxDanger::Arrival(TEXT("tireur"))), .6f, 1.f, 8);
+			BSVfxRecipes::GroundBreak(S.Sim, C, FVector(700, 60, 0), BSVfxDanger::Seen(BSVfxDanger::Arrival(TEXT("tank"))), .6f, 1.8f, 5); }},
 		{"zone_disque_rouge", {.3f, .72f, .88f, 1.f}, [&](FScene& S, float T) { Life(S, T, 0, FVector(350, 0, 0), 350, 350, 0, Red, 37); }},
 		// V79 et V92 : les cinq couleurs à 15 m de la caméra, au soleil ; première image sans zone (sol de référence pour mesurer l'écart)
 		{"zone_jour_cour", {.01f, .3f, .6f, .88f}, [&](FScene& S, float T) { S.Day = 1.f; Five(S, T); }, HighEye, HighAim},
@@ -788,13 +810,17 @@ int main(int Argc, char** Argv)
 		{"zone_flaque_acide", {.2f, .9f, 1.68f, 2.0f}, [&](FScene& S, float T) {
 			S.Zones.clear(); FBSAaaZoneMark Z = Zone(0, FVector(330, 60, 0), 170, 170, 0, FLinearColor(.11f, .34f, .03f), .95f, std::clamp((T - 1.7f) / .7f, 0.f, 1.f), 74); Z.Flash = 0; Z.bPersistent = true; S.Zones.push_back(Z);
 			if (T < 1.7f) { BSAaaRecipes::AcidPuddle(S.Sim, C, FVector(330, 60, 0), 170.f, T / 1.7f, Dt, Debt, Serial); } }},
+		// Cadran de l'Astrarique : quatre quartiers, deux frappent ; le héros se tient dans un quartier sûr
+		{"cadran", {.3f, .72f, .97f, 1.04f}, [&](FScene& S, float T) {
+			S.Zones.clear();
+			for (int I = 0; I < 2; ++I) { FBSAaaZoneMark Z = Zone(4, FVector(700, 0, 0), 1400, 1400, 0, Violet, std::min(T, 1.f), std::clamp((T - 1.f) / .4f, 0.f, 1.f), 700 + 26 * I); const float A = (135.f + 180.f * I) * Pi / 180.f; Z.Dir = FVector(std::cos(A), std::sin(A), 0); Z.HalfDeg = 45.f; S.Zones.push_back(Z); } }, HighEye, HighAim},
 		{"broyeurs", {.2f, .5f, .8f, 1.1f}, [&](FScene& S, float T) {
 			TArray<FBSAaaZoneMark> B; BSAaaZone::GrinderBands(FVector(300, 0, 0), 900.f, 300.f, Red, B); S.Zones.clear(); for (const FBSAaaZoneMark& Z : B) { S.Zones.push_back(Z); }
 			for (int I = 0; I < 1; ++I) { ++Serial; const FBSAaaZoneMark& Z = B[Serial % 4]; FBSVfxEmit Em; Em.Count = 3;
 				S.Sim.Burst(C.Bursts.Sparks, Em, Z.Center + Z.Dir * (Z.HalfAlong * (2.f * BSVfxMath::Hash(Serial, 1) - 1.f)) + FVector(0, 0, 66), ((FVector(300, 0, 0) - Z.Center).GetSafeNormal() * .5 + Up).GetSafeNormal(), C.Fire.Color); }
 			S.Extra = [B, T](FBSVfxMesh&, FBSVfxMesh& So) { for (const FBSAaaZoneMark& Z : B) { FBSVfxMesh D; BSAaaZone::GrinderDrum(Z.HalfAlong * 2, 95.f, D); const float An = T * 260.f * Pi / 180.f; const FVector Side(-Z.Dir.Y, Z.Dir.X, 0);
 				for (int I = 0; I < D.Triangles.Num(); I += 3) { FVector Q[3]; for (int K = 0; K < 3; ++K) { const FVector L = D.Vertices[D.Triangles[I + K]]; Q[K] = Z.Center + Z.Dir * L.X + Side * (L.Y * std::cos(An) - L.Z * std::sin(An)) + FVector(0, 0, L.Y * std::sin(An) + L.Z * std::cos(An)); }
-					const FLinearColor Tone = D.Colors[D.Triangles[I]]; So.Tri(Q[0], Q[1], Q[2], Tone, Tone, Tone, FVector2D(0, -1), FVector2D(0, -1), FVector2D(0, -1)); } } }; }, FVector(-520, 140, 420), FVector(450, 0, 0)},
+					const int A = D.Triangles[I], B2 = D.Triangles[I + 1], C2 = D.Triangles[I + 2]; So.Tri(Q[0], Q[1], Q[2], D.Colors[A], D.Colors[B2], D.Colors[C2], D.UVs[A], D.UVs[B2], D.UVs[C2]); } } }; }, FVector(-520, 140, 420), FVector(450, 0, 0)},
 		{"laser_charge_puis_tir", {.7f, 1.15f, 1.32f, 1.8f}, [&](FScene& S, float T) {
 			S.Actors = [&] { Body(Toad, BigShape, Toadskin); };
 			FBSAaaLaserPose P; P.bShown = true; P.bLocked = T > 1.f; P.bFiring = T > 1.25f; P.Mouth = Mouth; P.Dir = JetDir; P.LengthCm = 1500; P.Charge = std::min(T / 1.25f, 1.f); P.Fire = P.bFiring ? 1.f : 0.f;

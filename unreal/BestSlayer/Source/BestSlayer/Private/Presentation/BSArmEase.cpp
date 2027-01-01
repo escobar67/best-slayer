@@ -12,6 +12,8 @@ namespace
 	constexpr float ArmAsideMargin = 0.55f;
 	constexpr float ArmAsideK = 14.f;
 	constexpr float ArmAsidePerS = 4.f;
+	/** Monter au-dessus d'un obstacle doit rendre au moins cela de bras (m). */
+	constexpr float ArmRiseGainM = 0.8f;
 }
 
 float FBSArmEase::Carry(float FreeM, float Out, float In)
@@ -91,4 +93,23 @@ float FBSArmAside::Step(float WantM, const TArray<float>& Reach, float Dt)
 	}
 	Part.Step(Free, ArmAsideK, ArmAsidePerS, Dt);
 	return WantM * FMath::Clamp(Part.Value, 0.f, 1.f);
+}
+
+float FBSArmRoom::Shift(const FConfig& C, float LeftM, float RightM)
+{
+	const float Left = FMath::Max(C.SideM - LeftM, 0.f);
+	const float Right = FMath::Max(C.SideM - RightM, 0.f);
+	// Couloir : chaque côté pousse, l'objectif se tient au milieu ; il ne prend jamais plus que la place d'en face
+	const float Want = FMath::Clamp(Left - Right, -C.MaxShiftM, C.MaxShiftM);
+	return Want > 0.f ? FMath::Min(Want, RightM * 0.5f) : -FMath::Min(-Want, LeftM * 0.5f);
+}
+
+float FBSArmRoom::Rise(const FConfig& C, float ArmM, const TArray<float>& Free)
+{
+	if (ArmM >= C.ShortM) { return 0.f; }
+	for (int32 I = 0; I < Free.Num(); ++I)
+	{
+		if (Free[I] >= C.ShortM && Free[I] > ArmM + ArmRiseGainM) { return RiseAt(C, I); }
+	}
+	return 0.f;
 }

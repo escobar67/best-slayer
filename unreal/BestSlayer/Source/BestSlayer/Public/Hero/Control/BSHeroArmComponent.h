@@ -26,7 +26,15 @@ private:
 	/** Lens, décalé à droite du pas de côté que laisse le décor. */
 	FVector StepAside(const FVector& Origin, const FVector& Lens, float DeltaTime);
 
+	/** Lens, écarté des murs de côté et passé au-dessus d'un obstacle bas. Wanted : place voulue sans décor. */
+	FVector GiveRoom(const FVector& Origin, const FVector& Wanted, const FVector& Lens, float DeltaTime);
+	/** Monte (m) à prévoir pour ce bras. */
+	float RiseWanted(const FVector& Origin, const FVector& Wanted, float ArmM) const;
+
 	FBSArmEase Ease;
+	FBSArmRoom Room;
+	/** Bras au-dessus de l'obstacle (m), à cette image. */
+	float HighM = 0.f;
 	FBSArmAside Aside;
 	float AsideCm = 0.f;
 	float BossHoldS = 0.f;
@@ -36,5 +44,7 @@ private:
 	double RoomHalf = 0.0;
 	bool bRoomKnown = false;
 	float RoomLookS = 0.f;
+	/** Objectif jamais au ras du sol (presentation.json > camera_arm > lens_floor_m). */
+	FVector Lift(const FVector& Lens) const;
 	FVector KeepIn(const FVector& Origin, const FVector& Lens, float DeltaTime);
 };

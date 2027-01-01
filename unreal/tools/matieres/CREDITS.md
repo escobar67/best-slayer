@@ -16,5 +16,6 @@ Grain tiré de photos CC0 1.0 (domaine public, sans attribution obligatoire) ; d
 | cristal_astral | dessin seul |
 | acier_affute | dessin seul |
 | basalte | ambientCG Rock030 |
+| `Data/matieres_effets/pierre_brisee` (dangers et débris) | ambientCG Rock030 |
 
 ambientCG : https://ambientcg.com (licence CC0 1.0). Photos du dépôt : `assets/textures/pbr/LICENCES.md`.
